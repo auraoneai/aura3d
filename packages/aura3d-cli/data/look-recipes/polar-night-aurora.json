@@ -1,0 +1,55 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "polar-night-aurora",
+  "title": "Polar Night Aurora",
+  "family": "nature",
+  "camera": "tilt",
+  "movement": "loop",
+  "light": "night",
+  "tags": [
+    "aurora",
+    "polar",
+    "northern lights",
+    "night sky",
+    "cold",
+    "moonlight",
+    "garden",
+    "glow",
+    "pond",
+    "magical"
+  ],
+  "signature": "A cold blue night where an aurora hangs over a glowing garden pond and moonlit hills.",
+  "mechanism": "looks.preset('polar-night') has no HDRI, a #8fb0d8 key at 0.5, deep fog #04070d (35–200), a -0.2 temperature grade and the cinematic-film post preset; the moon-garden set template adds auroraNightSky, crystalWater, lushGrass and VSM shadows.",
+  "risk": "The aurora ribbon and pond reflection animate on their own clocks, so on a tilt the reflection drifts out of sync with the sky and low light shows noise in the grade.",
+  "check": "Tilt up from the pond to the sky over 3 s; the pond reflection must show the aurora's colour on the same frames and the sky gradient must not band (no steps larger than 2 code values).",
+  "build": {
+    "form": "Low camera with the pond in the foreground and the moon high right.",
+    "surface": "Subsurface moon orb and wet-pavement pond carry the glow; keep everything else dark.",
+    "optics": "Wide lens, slow tilts; let the moon act as the key direction.",
+    "timing": "Seamless loops of 6–10 s, matching the aurora's drift."
+  },
+  "control": {
+    "description": "Same moon-garden set, tilt and frames without the polar-night preset.",
+    "overrides": {
+      "lookPreset": null
+    }
+  },
+  "transfer": {
+    "keep": "Cold key, near-black fog and the pond reflection.",
+    "change": "Swap garden dressing for the new location; keep the water plane for the reflection."
+  },
+  "entry": [
+    {
+      "symbol": "looks.preset",
+      "note": "Mount the preset group with scene().add(looks.preset(id)); overrides clamp through clampLookOverrides."
+    },
+    {
+      "symbol": "auroraNightSky",
+      "note": "Set flag that enables the aurora sky on the set."
+    }
+  ],
+  "apply": {
+    "lookPreset": "polar-night",
+    "setTemplateId": "moon-garden"
+  }
+}

@@ -413,10 +413,14 @@ export function buildFoleySfxClips(
     const sfx: FoleySfxId = ev.sfx;
     const seed = Number.isFinite(ev.seed) ? (ev.seed as number) >>> 0 : hashSeed(ev.id);
     const pan = Number.isFinite(ev.pan) ? Math.max(-1, Math.min(1, ev.pan as number)) : 0;
-    const key = `${sfx}|${seed}|${pan}`;
+    // Contact SFX (LR-WP-7) are parametric: material / wet / intensity are part of the clip identity.
+    const contact = ev.source === "contact" && ev.contact
+      ? { material: ev.contact.material, wet: ev.contact.wet === true, intensity: ev.contact.intensity, effector: ev.contact.effector }
+      : undefined;
+    const key = `${sfx}|${seed}|${pan}${contact ? `|${contact.material}|${contact.wet}|${contact.intensity}` : ""}`;
     let pcm = bank.get(key);
     if (!pcm) {
-      pcm = synthSfx(sfx, { seed, pan, sampleRate });
+      pcm = synthSfx(sfx, { seed, pan, sampleRate, ...(contact ? { contact } : {}) });
       bank.set(key, pcm);
     }
     const gain = Number.isFinite(ev.gain) ? (ev.gain as number) : SFX_DEFAULT_GAIN[sfx];

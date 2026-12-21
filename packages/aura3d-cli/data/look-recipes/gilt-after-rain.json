@@ -1,0 +1,50 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "gilt-after-rain",
+  "title": "Gilt After-Rain Sandstone",
+  "family": "optics",
+  "camera": "tilt",
+  "movement": "reveal",
+  "light": "day",
+  "tags": [
+    "gold",
+    "sandstone",
+    "warm",
+    "after rain",
+    "late afternoon",
+    "architecture",
+    "glow",
+    "stone",
+    "historic",
+    "facade"
+  ],
+  "signature": "Wet sandstone facades lit warm gold against a cool cleared sky, with strong warm-cool separation.",
+  "mechanism": "looks.preset(\"after-rain-gilt\") applies the Edinburgh optics extension with a high warm sunlit boost and a warm highlight print tint over cyan-split shadows.",
+  "risk": "Warm boost on sunlit faces and cool shadows can produce a hard colour seam that crawls along edges as a tilt reveals a facade.",
+  "check": "Tilt up a facade over 3 s and check the warm-to-cool boundary on one cornice moves smoothly with the geometry without colour flicker.",
+  "build": {
+    "form": "Stone architecture with carved detail and strong vertical lines.",
+    "surface": "Warm, porous materials (sandstone, brick) with a slight wet sheen.",
+    "optics": "Low sun from the side to rake across carved detail.",
+    "timing": "Slow tilts (3–4 s) up a building suit the reveal."
+  },
+  "control": {
+    "description": "Same shot, seed, camera and frames with the after-rain-gilt preset removed, so the default lighting shows what the after-rain optics add.",
+    "overrides": {
+      "lookPreset": null
+    }
+  },
+  "transfer": {
+    "keep": "Keep low raking sun and warm stone versus cool sky.",
+    "change": "Change the building and sun azimuth to fit the new facade."
+  },
+  "entry": [
+    {
+      "symbol": "looks.preset",
+      "note": "Routes after-rain-gilt to the Edinburgh optics extension."
+    }
+  ],
+  "apply": {
+    "lookPreset": "after-rain-gilt"
+  }
+}

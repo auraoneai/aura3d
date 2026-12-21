@@ -133,5 +133,64 @@
       "arrow-reveal"
     ],
     "accent": "#C1440E"
+  },
+  "recipe": {
+    "schema": "aura3d.look-recipe/1.0",
+    "id": "war-room-campaign-look",
+    "title": "War Room Campaign look",
+    "family": "cinematography",
+    "camera": "crane",
+    "movement": "transfer",
+    "light": "practical",
+    "tags": [
+      "war-room",
+      "tactical-map",
+      "military-history",
+      "campaign",
+      "routes",
+      "crane",
+      "print-film",
+      "kodak-2383",
+      "diorama",
+      "timeline"
+    ],
+    "signature": "A tactical tabletop map where advancing routes sweep across contested ground under a print-film grade.",
+    "mechanism": "set.enhancement641.templateId history-diorama with dioramaArchetype tactical-map, graded by resolveLookPostPassSpec kodak-2383 (effects.filmStock).",
+    "risk": "Route lines alias during the high crane, and grain hides thin front-line markings.",
+    "check": "On the reveal crane, the encirclement route must read as one continuous line at the highest point.",
+    "build": {
+      "form": "Map table filling the frame, units as blocks.",
+      "surface": "Muted map, bold route colours.",
+      "optics": "Crane from low to high, print-film grade.",
+      "timing": "Crane with the advance, cross-dissolve, hold on decisive ground."
+    },
+    "control": {
+      "description": "Print-film pass removed (lookPostPass none). Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+      "overrides": {
+        "lookPostPass": "none"
+      }
+    },
+    "transfer": {
+      "keep": "Crane over the advance and readable route lines.",
+      "change": "Map, units and routes."
+    },
+    "entry": [
+      {
+        "symbol": "buildSet641RenderItems",
+        "note": "Builds the 6.4.1 set template pieces and materials."
+      },
+      {
+        "symbol": "resolveLookPostPassSpec",
+        "note": "Maps set.enhancement641.lookPostPass to the real post-pass builder."
+      },
+      {
+        "symbol": "effects.filmStock",
+        "note": "Film-stock curve, grain and halation pass behind the print-film post ids."
+      }
+    ],
+    "apply": {
+      "setTemplateId": "history-diorama",
+      "lookPostPass": "kodak-2383"
+    }
   }
 }

@@ -58,8 +58,49 @@ export const FOLEY_SFX_PRIORITY: Readonly<Record<FoleySfxId, number>> = {
   marker: 40,
   click: 35,
   keystroke: 30,
-  data_tick: 20
+  data_tick: 20,
+  // Contact SFX are placed by `foley contact` (never by auto triggers); listed for completeness.
+  footstep: 58,
+  grip_take: 57,
+  scuff: 36,
+  cloth_brush: 34,
+  grip_release: 33,
+  toe_off: 25
 };
+
+/** Minimum spacing between two `source: "contact"` events (footsteps can land 80 ms apart). */
+export const CONTACT_MIN_SPACING_SEC = 0.08;
+
+/**
+ * Merge contact events into `existing` under the `foley auto` spacing rules: a contact event keeps
+ * ≥ {@link FOLEY_MIN_SPACING_SEC} from every non-contact event (non-contact events always win —
+ * contact Foley augments, never replaces) and ≥ {@link CONTACT_MIN_SPACING_SEC} from other contact
+ * events (earlier-listed / higher-gain wins). The density ceiling does not apply to contact events:
+ * they are diegetic and tied to picture. Returns the accepted contact events and the dropped ones.
+ */
+export function mergeContactEvents(
+  existing: readonly SoundEvent[],
+  contact: readonly SoundEvent[]
+): { readonly accepted: SoundEvent[]; readonly dropped: SoundEvent[] } {
+  const fixed = existing.filter((e) => e.source !== "contact");
+  const ranked = [...contact].sort((a, b) => (b.gain ?? 0) - (a.gain ?? 0) || a.t - b.t || a.id.localeCompare(b.id));
+  const accepted: SoundEvent[] = [];
+  const dropped: SoundEvent[] = [];
+  const usedIds = new Set(fixed.map((e) => e.id));
+  for (const ev of ranked) {
+    const clash =
+      usedIds.has(ev.id) ||
+      fixed.some((f) => Math.abs(f.t - ev.t) < FOLEY_MIN_SPACING_SEC - 1e-9) ||
+      accepted.some((a) => Math.abs(a.t - ev.t) < CONTACT_MIN_SPACING_SEC - 1e-9);
+    if (clash) dropped.push(ev);
+    else {
+      accepted.push(ev);
+      usedIds.add(ev.id);
+    }
+  }
+  const byTime = (a: SoundEvent, b: SoundEvent): number => a.t - b.t || a.id.localeCompare(b.id);
+  return { accepted: accepted.sort(byTime), dropped: dropped.sort(byTime) };
+}
 
 interface Candidate {
   readonly t: number;
@@ -134,7 +175,8 @@ export function autoPlaceFoley(doc: EpisodeDocument, foleyMap: FoleyMap = DEFAUL
   for (const beat of beats) push("explainer3d:enter", beat.startSec);
 
   // Existing fixed (non-auto) events reserve their slots; punch events get a low-end companion.
-  const fixed = (doc.soundEvents ?? []).filter((e) => e.source !== "auto");
+  // Contact events do not reserve slots: auto triggers win and `foley contact` re-merges around them.
+  const fixed = (doc.soundEvents ?? []).filter((e) => e.source !== "auto" && e.source !== "contact");
   const punchSfx = foleyMap.punch?.sfx;
   for (const ev of [...fixed].sort((a, b) => a.t - b.t || a.id.localeCompare(b.id))) {
     if (ev.punch && punchSfx && ev.sfx !== punchSfx) push("punch", ev.t, ev.pan ?? 0, ev.id);

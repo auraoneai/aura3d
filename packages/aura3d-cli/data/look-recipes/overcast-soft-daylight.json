@@ -1,0 +1,53 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "overcast-soft-daylight",
+  "title": "Overcast Soft Daylight",
+  "family": "nature",
+  "camera": "follow",
+  "movement": "transfer",
+  "light": "overcast",
+  "tags": [
+    "overcast",
+    "cloudy",
+    "soft light",
+    "diffuse",
+    "grey sky",
+    "documentary",
+    "muted",
+    "calm",
+    "flat light"
+  ],
+  "signature": "Shadowless grey daylight with gently muted colour, where shape comes from the soft sky rather than a sun.",
+  "mechanism": "looks.preset('overcast') keeps the autumn_field_puresky_1k IBL at 0.9 intensity, a cool #e8edf2 key at 2.2, grey fog #8f9aa3 (25–150), a 0.9 saturation grade and the daylight-outdoor post preset.",
+  "risk": "With soft light, forms go flat when the subject moves away from camera, and the fog starts eating mid-ground detail on a follow shot.",
+  "check": "Follow the subject for 4 s while it walks 5 m away; its silhouette contrast against the background must stay above 1.5:1 on the last frame.",
+  "build": {
+    "form": "Rely on silhouette and value separation, since there is no hard shadow to model the form.",
+    "surface": "Saturated accent colours read well against the muted grade; wet surfaces look natural here.",
+    "optics": "Slightly longer lens (50–85 mm) to compress the grey background.",
+    "timing": "Steady follow moves; avoid long static holds that expose the lack of contrast."
+  },
+  "control": {
+    "description": "Same follow move and blocking with the overcast preset removed.",
+    "overrides": {
+      "lookPreset": null
+    }
+  },
+  "transfer": {
+    "keep": "Low contrast, muted saturation and the grey horizon fog.",
+    "change": "Push fog further back for wider shots so the mid-ground survives."
+  },
+  "entry": [
+    {
+      "symbol": "looks.preset",
+      "note": "Mount the preset group with scene().add(looks.preset(id)); overrides clamp through clampLookOverrides."
+    },
+    {
+      "symbol": "looks.describe",
+      "note": "Read the preset's v0 hdri, key, fog, background and grade before adjusting anything."
+    }
+  ],
+  "apply": {
+    "lookPreset": "overcast"
+  }
+}

@@ -131,7 +131,7 @@ export const pilotSaturnEarthDocDocument: EpisodeDocument = {
       narration("se-l2", 14.0, 27.5, "From the equator it slices directly overhead like a razor-thin blade of sunlight. From mid-latitudes it blooms into wide golden ribbons framing every horizon."),
       narration("se-l3", 28.0, 35.5, "Yet giving Earth Saturn's rings would rewrite far more than our view of the sky."),
       narration("se-l4", 36.5, 49.5, "Rings are born inside the Roche limit—about nine thousand five hundred kilometers above Earth—where planetary gravity tears any approaching moon into trillions of fragments."),
-      narration("se-l5", 50.0, 64.5, "Collisions flatten that debris into a disc tens of thousands of kilometers wide, yet often thinner than a ten-story building."),
+      narration("se-l5", 50.0, 64.5, "Collisions flatten that debris into a disc two hundred eighty-two thousand kilometers across, yet often thinner than a ten-story building."),
       narration("se-l6", 65.0, 71.5, "Seen edge-on from orbital twilight, the entire ring plane almost vanishes into a hairline."),
       narration("se-l7", 72.5, 87.5, "Because Earth tilts twenty-three point four degrees, those rings cast massive, moving shadows across the winter hemisphere."),
       narration("se-l8", 88.0, 104.5, "Sunlight blocked for months at a time would chill subtropical oceans, supercharge jet streams, and reshape global monsoons."),

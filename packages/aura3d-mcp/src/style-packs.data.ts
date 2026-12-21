@@ -126,6 +126,67 @@ export const STYLE_PACKS: readonly Record<string, unknown>[] = [
         "arrow-reveal"
       ],
       "accent": "#1A73E8"
+    },
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "before-after-split-look",
+      "title": "Before After Split look",
+      "family": "graphic",
+      "camera": "track",
+      "movement": "transfer",
+      "light": "studio",
+      "tags": [
+        "before-after",
+        "split-screen",
+        "comparison",
+        "product",
+        "clean-studio",
+        "rail-dolly",
+        "highlight",
+        "push-slide",
+        "proof",
+        "bright"
+      ],
+      "signature": "A bright neutral studio cut down the middle, the rail sliding from the before half to the after half while one detail is highlighted.",
+      "mechanism": "set.enhancement641.templateId studio with lookPostPass none keeps the grade neutral; a wetPavement studio floor gives a soft reflection under both halves, and label-leaders call out the changed detail.",
+      "risk": "The floor reflection can shift between halves as the rail crosses the split line, which reads as a lighting change instead of a product change.",
+      "check": "On the build beat, compare mean floor luminance left vs right of the split; the difference should stay under 5 percent while the rail moves.",
+      "build": {
+        "form": "Two matched subjects on one plinth line, split exactly at frame centre.",
+        "surface": "Neutral studio greys with a soft gloss floor; one accent colour reserved for the highlight.",
+        "optics": "Long lens, low distortion, no grade so the comparison is honest.",
+        "timing": "Rail moves at constant speed across the split; push-slide transitions land on the after side."
+      },
+      "control": {
+        "description": "Floor swapped from wetPavement to standard. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "materialFamily": {
+            "wetPavement": "standard"
+          }
+        }
+      },
+      "transfer": {
+        "keep": "The centred split, matched lighting on both halves and a single highlight colour.",
+        "change": "Subjects, highlight target and which side the rail settles on."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "wetPavement",
+          "note": "Glossy floor material family used by the set floor."
+        },
+        {
+          "symbol": "applyStylePack",
+          "note": "Writes the pack set, post pass and lookRecipeId into the episode document."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "studio",
+        "lookPostPass": "none"
+      }
     }
   },
   {
@@ -259,6 +320,69 @@ export const STYLE_PACKS: readonly Record<string, unknown>[] = [
         "big-number-left"
       ],
       "accent": "#E85D04"
+    },
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "chain-reaction-look",
+      "title": "Chain Reaction look",
+      "family": "science",
+      "camera": "track",
+      "movement": "transfer",
+      "light": "practical",
+      "tags": [
+        "domino",
+        "chain-reaction",
+        "cause-and-effect",
+        "garage",
+        "physics",
+        "whip-pan",
+        "motion-blur",
+        "workshop",
+        "rail",
+        "momentum"
+      ],
+      "signature": "A domino run racing through a damp garage bay, the rail picking up speed with the run and whip-panning between stages.",
+      "mechanism": "set.enhancement641.templateId garage (galvanized door, wood bench, damp concrete) with no post pass; effects.motionBlur at a half shutter smears the whip-pans while the explainer3d chain-reaction beat drives the pieces.",
+      "risk": "Screen-space blur double-outlines the falling pieces during whip-pans, and static props smear when the rail accelerates.",
+      "check": "On the build beat, the static workbench edge must show one blurred outline, not two, in frames where the rail is fastest.",
+      "build": {
+        "form": "A readable path of pieces from bench to floor, each stage visible from the rail.",
+        "surface": "Galvanized zinc, honey wood and damp concrete; pieces in one saturated accent.",
+        "optics": "Medium lens at piece height, half-shutter blur only during fast moves.",
+        "timing": "Rail speed follows the run; hold on the last piece falling before the whip out."
+      },
+      "control": {
+        "description": "Motion blur removed. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "motionBlur": null
+        }
+      },
+      "transfer": {
+        "keep": "Rail speed tied to the cause chain and the hold on the final effect.",
+        "change": "The pieces, the path layout and which garage props frame each stage."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "effects.motionBlur",
+          "note": "Velocity motion blur; shutter and samples come from apply.motionBlur."
+        },
+        {
+          "symbol": "planChainReaction",
+          "note": "Plans the baked chain-reaction explainer3d beat."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "garage",
+        "lookPostPass": "none",
+        "motionBlur": {
+          "shutter": 0.5,
+          "samples": 12
+        }
+      }
     }
   },
   {
@@ -386,6 +510,67 @@ export const STYLE_PACKS: readonly Record<string, unknown>[] = [
         "arrow-reveal"
       ],
       "accent": "#F7D354"
+    },
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "chalkboard-logic-look",
+      "title": "Chalkboard Logic look",
+      "family": "graphic",
+      "camera": "locked",
+      "movement": "growth",
+      "light": "studio",
+      "tags": [
+        "chalkboard",
+        "proof",
+        "reasoning",
+        "diagram",
+        "flow-arrows",
+        "locked-frame",
+        "education",
+        "logic",
+        "cross-dissolve",
+        "stepwise"
+      ],
+      "signature": "A locked board where chalk circles and flow arrows build a proof one step at a time.",
+      "mechanism": "set.enhancement641.templateId studio with lookPostPass none; the frame stays locked and the label-leaders and chain-reaction beats draw each step over the warm studio backdrop.",
+      "risk": "With a locked frame, any floor reflection shimmer or lighting drift is the only motion and pulls the eye away from the chalk.",
+      "check": "On the reveal beat, frame-to-frame luminance of the background outside the board must vary under 2 percent apart from the scripted flash.",
+      "build": {
+        "form": "One board plane filling two thirds of the frame, steps placed left to right.",
+        "surface": "Matte dark board, chalk-white strokes, one accent for the conclusion.",
+        "optics": "Locked orthographic-feeling framing, slight scale-in only.",
+        "timing": "One step per beat; cross-dissolve between steps; hold on the finished board."
+      },
+      "control": {
+        "description": "Studio floor swapped from wetPavement to standard. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "materialFamily": {
+            "wetPavement": "standard"
+          }
+        }
+      },
+      "transfer": {
+        "keep": "The locked frame, stepwise reveal and the single conclusion accent.",
+        "change": "The proof content and step count."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "wetPavement",
+          "note": "Glossy floor material family used by the set floor."
+        },
+        {
+          "symbol": "applyStylePack",
+          "note": "Writes the pack set, post pass and lookRecipeId into the episode document."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "studio",
+        "lookPostPass": "none"
+      }
     }
   },
   {
@@ -521,6 +706,66 @@ export const STYLE_PACKS: readonly Record<string, unknown>[] = [
         "arrow-reveal"
       ],
       "accent": "#E4572E"
+    },
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "city-scale-compare-look",
+      "title": "City Scale Compare look",
+      "family": "science",
+      "camera": "crane",
+      "movement": "growth",
+      "light": "day",
+      "tags": [
+        "scale",
+        "comparison",
+        "meadow",
+        "sunny",
+        "stacks",
+        "big-numbers",
+        "crane",
+        "print-film",
+        "kodak-2383",
+        "aerial",
+        "units"
+      ],
+      "signature": "Stacks of everyday units rising out of a sunlit meadow, the crane climbing with each stack under a warm print-film grade.",
+      "mechanism": "set.enhancement641.templateId meadow (clover grass, botanical trees, brook) graded by resolveLookPostPassSpec kodak-2383, which mounts effects.filmStock with the 2383 print curve.",
+      "risk": "Film grain crawls on the flat sky during the long crane up, and the warm print shoulder can clip the sunlit tops of the tallest stack.",
+      "check": "On the reveal aerial, the brightest stack top must stay below clipped white and grain must not flicker frame to frame on the sky region.",
+      "build": {
+        "form": "Stacks lined up on the meadow, one unit kept life-size beside them for scale.",
+        "surface": "Clover meadow, wood trunks, matte unit blocks in a few clear colours.",
+        "optics": "Wide lens for the aerial, medium for the ground-level setup; print-film grade.",
+        "timing": "Crane rises in step with stack growth; whip-pan to the next comparison."
+      },
+      "control": {
+        "description": "Post pass removed (lookPostPass none). Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "lookPostPass": "none"
+        }
+      },
+      "transfer": {
+        "keep": "The life-size reference unit, the crane-with-growth timing and the warm print grade.",
+        "change": "The units, the quantities and stack spacing."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "resolveLookPostPassSpec",
+          "note": "Maps set.enhancement641.lookPostPass to the real post-pass builder."
+        },
+        {
+          "symbol": "effects.filmStock",
+          "note": "Film-stock curve, grain and halation pass behind the print-film post ids."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "meadow",
+        "lookPostPass": "kodak-2383"
+      }
     }
   },
   {
@@ -653,6 +898,69 @@ export const STYLE_PACKS: readonly Record<string, unknown>[] = [
         "split-contrast"
       ],
       "accent": "#FFC400"
+    },
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "countdown-bar-race-look",
+      "title": "Countdown Bar Race look",
+      "family": "graphic",
+      "camera": "push-in",
+      "movement": "transfer",
+      "light": "studio",
+      "tags": [
+        "bar-race",
+        "ranking",
+        "countdown",
+        "shorts",
+        "vertical",
+        "data",
+        "flash",
+        "push",
+        "leaderboard",
+        "counter"
+      ],
+      "signature": "Ranked bars racing in a warm studio while the camera keeps pushing toward whoever leads.",
+      "mechanism": "set.enhancement641.templateId studio, lookPostPass none, with the data-columns explainer3d beat and a short-shutter effects.motionBlur for the snap pushes.",
+      "risk": "Bar labels blur unreadably during the snap push, and flash transitions can mask a swap the viewer needed to see.",
+      "check": "On the build beat, every visible bar label must pass readcheck in the frame where positions swap.",
+      "build": {
+        "form": "Bars on a shared baseline, leader nearest the camera.",
+        "surface": "Matte bars in distinct hues on a warm studio floor.",
+        "optics": "Medium lens, short shutter so labels stay sharp.",
+        "timing": "Push continuously; hold 0.8 s on the final ranking."
+      },
+      "control": {
+        "description": "Motion blur removed. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "motionBlur": null
+        }
+      },
+      "transfer": {
+        "keep": "Push toward the leader and readable labels at every swap.",
+        "change": "The dataset, bar count and colour order."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "effects.motionBlur",
+          "note": "Velocity motion blur; shutter and samples come from apply.motionBlur."
+        },
+        {
+          "symbol": "planDataColumns",
+          "note": "Plans the data-columns explainer3d beat."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "studio",
+        "lookPostPass": "none",
+        "motionBlur": {
+          "shutter": 0.25,
+          "samples": 8
+        }
+      }
     }
   },
   {
@@ -791,6 +1099,67 @@ export const STYLE_PACKS: readonly Record<string, unknown>[] = [
         "split-contrast"
       ],
       "accent": "#00C2A8"
+    },
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "data-skyline-look",
+      "title": "Data Skyline look",
+      "family": "architecture",
+      "camera": "track",
+      "movement": "growth",
+      "light": "studio",
+      "tags": [
+        "data",
+        "skyline",
+        "columns",
+        "dataset",
+        "city",
+        "rail",
+        "growth",
+        "monument-type",
+        "studio",
+        "glide"
+      ],
+      "signature": "Data columns grow into a skyline while the rail glides low between them and rises over the roofline.",
+      "mechanism": "set.enhancement641.templateId studio with lookPostPass none; data-columns and monument-type beats build the skyline, and the studio wetPavement floor reflects the column bases.",
+      "risk": "Column reflections on the gloss floor detach from their bases as the columns grow, so the bars appear to float.",
+      "check": "On the build beat, each column base must meet its reflection with no visible gap while it grows.",
+      "build": {
+        "form": "Rows of columns on a grid, tallest at the reveal point.",
+        "surface": "Matte columns, gloss studio floor, one accent for the record value.",
+        "optics": "Low wide lens between columns, rising to a high angle.",
+        "timing": "Rail climbs with growth; push-slide transitions between rows."
+      },
+      "control": {
+        "description": "Floor swapped from wetPavement to standard. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "materialFamily": {
+            "wetPavement": "standard"
+          }
+        }
+      },
+      "transfer": {
+        "keep": "The low glide between columns and the rise above the skyline.",
+        "change": "The dataset and grid layout."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "wetPavement",
+          "note": "Glossy floor material family used by the set floor."
+        },
+        {
+          "symbol": "planDataColumns",
+          "note": "Plans the data-columns explainer3d beat."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "studio",
+        "lookPostPass": "none"
+      }
     }
   },
   {
@@ -931,6 +1300,65 @@ export const STYLE_PACKS: readonly Record<string, unknown>[] = [
         "big-number-left"
       ],
       "accent": "#C8462B"
+    },
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "editorial-relief-map-look",
+      "title": "Editorial Relief Map look",
+      "family": "print",
+      "camera": "crane",
+      "movement": "reveal",
+      "light": "studio",
+      "tags": [
+        "relief-map",
+        "engraving",
+        "cross-hatch",
+        "geography",
+        "terrain",
+        "diorama",
+        "ink",
+        "routes",
+        "crane",
+        "documentary"
+      ],
+      "signature": "A tabletop relief map rendered as an engraving, its ridges described by cross-hatch lines as the crane drops into the valley.",
+      "mechanism": "set.enhancement641.templateId history-diorama with dioramaArchetype architectural-relief; resolveLookPostPassSpec engraving-hatch mounts looks.npr engraving-hatch, a tonal-art-map hatch post pass.",
+      "risk": "Screen-space hatching swims across the terrain during the crane down instead of sticking to the slopes.",
+      "check": "On the hook crane, track one ridge for 24 frames: hatch lines should keep their orientation relative to the slope, not slide with the screen.",
+      "build": {
+        "form": "Readable ridges and one hero valley, landmarks raised above the relief.",
+        "surface": "Pale paper terrain, ink routes, one highlight colour for places.",
+        "optics": "Medium-long lens, slow crane, hatch pass after tone-mapping.",
+        "timing": "Slow moves only; ink-wipe transitions; hold on the settled relief."
+      },
+      "control": {
+        "description": "Engraving pass removed (lookPostPass none). Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "lookPostPass": "none"
+        }
+      },
+      "transfer": {
+        "keep": "Engraved hatch shading, slow crane and ink-coloured routes.",
+        "change": "The terrain, landmarks and route paths."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "resolveLookPostPassSpec",
+          "note": "Maps set.enhancement641.lookPostPass to the real post-pass builder."
+        },
+        {
+          "symbol": "looks.npr",
+          "note": "NPR post presets (engraving-hatch, moebius-ink)."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "history-diorama",
+        "lookPostPass": "engraving-hatch"
+      }
     }
   },
   {
@@ -1061,6 +1489,67 @@ export const STYLE_PACKS: readonly Record<string, unknown>[] = [
         "no-text"
       ],
       "accent": "#F05A28"
+    },
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "engineering-cutaway-look",
+      "title": "Engineering Cutaway look",
+      "family": "sculpture",
+      "camera": "orbit",
+      "movement": "reveal",
+      "light": "studio",
+      "tags": [
+        "cutaway",
+        "cross-section",
+        "machine",
+        "clipping-plane",
+        "exploded-view",
+        "labels",
+        "engineering",
+        "orbit",
+        "studio",
+        "parts"
+      ],
+      "signature": "A machine sliced open by a sweeping clipping plane while the camera orbits and labels name each part.",
+      "mechanism": "set.enhancement641.templateId studio with lookPostPass none; the cutaway explainer3d beat sweeps a clipping plane, exploded-view separates parts, and VSM shadows ground the assembly.",
+      "risk": "The clip cap and shadows disagree while the plane sweeps, so the cut face looks hollow or the shadow still shows removed parts.",
+      "check": "On the reveal beat, the floor shadow under the assembly must shrink as the clipping plane removes material.",
+      "build": {
+        "form": "One machine centred, cut plane perpendicular to the main axis.",
+        "surface": "Brushed metal parts, solid cap colour on the cut face.",
+        "optics": "Three-quarter orbit, medium lens.",
+        "timing": "Orbit slowly; plane sweep across the reveal beat; cross-dissolve between stages."
+      },
+      "control": {
+        "description": "Studio floor swapped from wetPavement to standard. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "materialFamily": {
+            "wetPavement": "standard"
+          }
+        }
+      },
+      "transfer": {
+        "keep": "The sweeping cut, orbit and part labels.",
+        "change": "The machine and which axis is cut."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "shadows.vsm",
+          "note": "Virtual shadow maps behind set.vsmShadows."
+        },
+        {
+          "symbol": "planCutaway",
+          "note": "Plans the cutaway clipping-plane explainer3d beat."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "studio",
+        "lookPostPass": "none"
+      }
     }
   },
   {
@@ -1197,6 +1686,65 @@ export const STYLE_PACKS: readonly Record<string, unknown>[] = [
         "subject-right-text-left"
       ],
       "accent": "#FFB23E"
+    },
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "flat-vector-cosmos-look",
+      "title": "Flat Vector Cosmos look",
+      "family": "graphic",
+      "camera": "orbit",
+      "movement": "reveal",
+      "light": "space",
+      "tags": [
+        "space",
+        "planets",
+        "flat-shaded",
+        "ink-outline",
+        "ligne-claire",
+        "nebula",
+        "orbit",
+        "science",
+        "cosmic",
+        "iris"
+      ],
+      "signature": "Flat-coloured planets with clean ink outlines circling in a violet nebula field.",
+      "mechanism": "set.enhancement641.templateId cosmic-stage with cosmicPreset nebula-deep (sky.nebula backdrop); resolveLookPostPassSpec moebius-ink mounts looks.npr moebius-ink for contour lines and flat fills.",
+      "risk": "Ink contours flicker on the planet limb during the fast orbit snap, and the nebula picks up stray outlines.",
+      "check": "On the hook orbit snap, the planet limb outline must stay one continuous line with no frame-to-frame breaks.",
+      "build": {
+        "form": "Few bodies, large, clearly separated.",
+        "surface": "Flat fills, bold outlines, nebula kept soft.",
+        "optics": "Medium lens orbit; pull out to the full system for the reveal.",
+        "timing": "Fast snap in, slow orbit after; iris transitions."
+      },
+      "control": {
+        "description": "Ink pass removed (lookPostPass none). Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "lookPostPass": "none"
+        }
+      },
+      "transfer": {
+        "keep": "Flat fills, ink outlines and the slow orbit.",
+        "change": "Bodies, colours and orbit radii."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "looks.npr",
+          "note": "NPR post presets (engraving-hatch, moebius-ink)."
+        },
+        {
+          "symbol": "sky.nebula",
+          "note": "Deep-field emission nebula backdrop."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "cosmic-stage",
+        "lookPostPass": "moebius-ink"
+      }
     }
   },
   {
@@ -1329,6 +1877,69 @@ export const STYLE_PACKS: readonly Record<string, unknown>[] = [
         "big-number-left"
       ],
       "accent": "#39FF88"
+    },
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "flight-radar-replay-look",
+      "title": "Flight Radar Replay look",
+      "family": "science",
+      "camera": "orbit",
+      "movement": "transfer",
+      "light": "space",
+      "tags": [
+        "flight",
+        "radar",
+        "globe",
+        "arcs",
+        "routes",
+        "journey",
+        "orbit",
+        "glitch",
+        "counters",
+        "documentary"
+      ],
+      "signature": "Glowing arcs trace a journey over a dark globe while radar pings mark each stop.",
+      "mechanism": "set.enhancement641.templateId cosmic-stage with lookPostPass none; globe-arcs draw the route and a short effects.motionBlur softens the orbit follow.",
+      "risk": "Thin arcs alias or strobe while the camera orbits, and glitch transitions double the arc head.",
+      "check": "On the build beat, the arc head must advance smoothly with no repeated position in consecutive frames.",
+      "build": {
+        "form": "Globe centred, route arcs lifted off the surface.",
+        "surface": "Dark globe, bright arc colour, small pings.",
+        "optics": "Medium lens orbit, light blur only.",
+        "timing": "Arc progress follows narration; hold on the destination."
+      },
+      "control": {
+        "description": "Motion blur removed. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "motionBlur": null
+        }
+      },
+      "transfer": {
+        "keep": "Arc-led orbit and pings at stops.",
+        "change": "Route, stops and arc colour."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "effects.motionBlur",
+          "note": "Velocity motion blur; shutter and samples come from apply.motionBlur."
+        },
+        {
+          "symbol": "world.planet",
+          "note": "Atmospheric planet with optional rings for the cosmic stage."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "cosmic-stage",
+        "lookPostPass": "none",
+        "motionBlur": {
+          "shutter": 0.35,
+          "samples": 8
+        }
+      }
     }
   },
   {
@@ -1461,6 +2072,65 @@ export const STYLE_PACKS: readonly Record<string, unknown>[] = [
         "center-hook"
       ],
       "accent": "#E63946"
+    },
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "halftone-editorial-look",
+      "title": "Halftone Editorial look",
+      "family": "print",
+      "camera": "push-in",
+      "movement": "reveal",
+      "light": "studio",
+      "tags": [
+        "halftone",
+        "newsprint",
+        "engraving",
+        "editorial",
+        "marker",
+        "strikethrough",
+        "push",
+        "ink-wipe",
+        "print",
+        "documentary"
+      ],
+      "signature": "Studio exhibits printed like a newspaper page, hatched shading and marker highlights as the camera pushes in.",
+      "mechanism": "set.enhancement641.templateId studio graded by resolveLookPostPassSpec engraving-hatch (looks.npr engraving-hatch) so tones read as printed line work.",
+      "risk": "Hatch frequency beats against fine detail during the hard push, producing moiré on the exhibit.",
+      "check": "On the reveal push, the exhibit surface must show no moiré bands in an FFT or visual crop across 12 frames.",
+      "build": {
+        "form": "One exhibit per beat, large in frame.",
+        "surface": "Paper-white backdrop, dark ink, one marker colour.",
+        "optics": "Medium lens push; avoid very fine textures.",
+        "timing": "Motivated pushes; ink-wipe between exhibits."
+      },
+      "control": {
+        "description": "Print pass removed (lookPostPass none). Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "lookPostPass": "none"
+        }
+      },
+      "transfer": {
+        "keep": "Printed shading, marker accent and the push grammar.",
+        "change": "Exhibits and headline content."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "resolveLookPostPassSpec",
+          "note": "Maps set.enhancement641.lookPostPass to the real post-pass builder."
+        },
+        {
+          "symbol": "looks.npr",
+          "note": "NPR post presets (engraving-hatch, moebius-ink)."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "studio",
+        "lookPostPass": "engraving-hatch"
+      }
     }
   },
   {
@@ -1589,6 +2259,67 @@ export const STYLE_PACKS: readonly Record<string, unknown>[] = [
         "arrow-reveal"
       ],
       "accent": "#E07A5F"
+    },
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "isometric-case-room-look",
+      "title": "Isometric Case Room look",
+      "family": "architecture",
+      "camera": "locked",
+      "movement": "transfer",
+      "light": "practical",
+      "tags": [
+        "isometric",
+        "office",
+        "locked-frame",
+        "process",
+        "labels",
+        "case-study",
+        "room",
+        "workflow",
+        "documentary",
+        "desks"
+      ],
+      "signature": "A locked isometric office where a subject walks between labelled desks and the lighting points out the culprit.",
+      "mechanism": "set.enhancement641.templateId office (oak floor, brushed-metal desks, velvet seating) with lookPostPass none; label-leaders tag each zone.",
+      "risk": "Specular glints on the brushed-metal desks crawl as the subject passes, reading as flicker in a locked frame.",
+      "check": "On the setup beat, desk highlight luminance must change smoothly with no single-frame spikes.",
+      "build": {
+        "form": "Whole floor in one iso frame, zones evenly spaced.",
+        "surface": "Warm oak, brushed metal, matte labels.",
+        "optics": "Locked long lens to flatten perspective.",
+        "timing": "Subject motion carries the story; lighting shift on the reveal."
+      },
+      "control": {
+        "description": "Desk material swapped from brushedMetal to standard. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "materialFamily": {
+            "brushedMetal": "standard"
+          }
+        }
+      },
+      "transfer": {
+        "keep": "The locked iso frame and zone labels.",
+        "change": "Room layout and the process shown."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "brushedMetal",
+          "note": "Brushed metal material family on the office desks."
+        },
+        {
+          "symbol": "applyStylePack",
+          "note": "Writes the pack set, post pass and lookRecipeId into the episode document."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "office",
+        "lookPostPass": "none"
+      }
     }
   },
   {
@@ -1717,6 +2448,69 @@ export const STYLE_PACKS: readonly Record<string, unknown>[] = [
         "center-hook"
       ],
       "accent": "#E4002B"
+    },
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "kinetic-type-poster-look",
+      "title": "Kinetic Type Poster look",
+      "family": "graphic",
+      "camera": "push-in",
+      "movement": "impact",
+      "light": "studio",
+      "tags": [
+        "kinetic-type",
+        "typography",
+        "monument",
+        "poster",
+        "shorts",
+        "vertical",
+        "flash",
+        "impact",
+        "counter",
+        "facts"
+      ],
+      "signature": "Monumental 3D words slam into a warm studio while the camera snaps in and tilts up the phrase.",
+      "mechanism": "set.enhancement641.templateId studio with lookPostPass none; monument-type beats build the letters and effects.motionBlur smears the snap pushes.",
+      "risk": "Blur on the snap push leaves letters unreadable on the frame that should land the word.",
+      "check": "On the payoff hold, the phrase must pass readcheck within 3 frames of the hold starting.",
+      "build": {
+        "form": "Letters as solid blocks, one word per beat.",
+        "surface": "Matte type on warm studio floor, one accent word.",
+        "optics": "Low wide lens for scale, tilt up for the reveal.",
+        "timing": "Snap push then hard hold; flash transitions."
+      },
+      "control": {
+        "description": "Motion blur removed. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "motionBlur": null
+        }
+      },
+      "transfer": {
+        "keep": "Snap-then-hold rhythm and monumental letter scale.",
+        "change": "Words and accent colour."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "effects.motionBlur",
+          "note": "Velocity motion blur; shutter and samples come from apply.motionBlur."
+        },
+        {
+          "symbol": "planMonumentType",
+          "note": "Plans the monument-type explainer3d beat."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "studio",
+        "lookPostPass": "none",
+        "motionBlur": {
+          "shutter": 0.4,
+          "samples": 8
+        }
+      }
     }
   },
   {
@@ -1852,6 +2646,69 @@ export const STYLE_PACKS: readonly Record<string, unknown>[] = [
         "center-hook"
       ],
       "accent": "#FF6B35"
+    },
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "launch-day-reel-look",
+      "title": "Launch Day Reel look",
+      "family": "cinematography",
+      "camera": "push-in",
+      "movement": "reveal",
+      "light": "studio",
+      "tags": [
+        "launch",
+        "product",
+        "reel",
+        "broadcast-desk",
+        "features",
+        "whip-pan",
+        "cta",
+        "upbeat",
+        "logo",
+        "demo"
+      ],
+      "signature": "A broadcast desk set where quick pushes and whip-pans move from product name to feature wall to proof.",
+      "mechanism": "set.enhancement641.templateId broadcast-desk (walnut and brushed-metal desk, screen plane) with lookPostPass none; effects.motionBlur covers the whip-pans.",
+      "risk": "Whip-pans smear the on-screen UI into illegible streaks that persist after the pan lands.",
+      "check": "On the reveal whip, the feature wall text must be readable by the second frame after the pan stops.",
+      "build": {
+        "form": "Desk foreground, screen plane behind, product on the desk.",
+        "surface": "Walnut, brushed metal, gloss floor.",
+        "optics": "Medium lens, blur only during pans.",
+        "timing": "Quick pushes, one whip per section, logo hold at the end."
+      },
+      "control": {
+        "description": "Motion blur removed. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "motionBlur": null
+        }
+      },
+      "transfer": {
+        "keep": "Push and whip rhythm with a clean landing on each feature.",
+        "change": "Product, features and screen content."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "effects.motionBlur",
+          "note": "Velocity motion blur; shutter and samples come from apply.motionBlur."
+        },
+        {
+          "symbol": "applyStylePack",
+          "note": "Writes the pack set, post pass and lookRecipeId into the episode document."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "broadcast-desk",
+        "lookPostPass": "none",
+        "motionBlur": {
+          "shutter": 0.5,
+          "samples": 12
+        }
+      }
     }
   },
   {
@@ -1986,6 +2843,65 @@ export const STYLE_PACKS: readonly Record<string, unknown>[] = [
         "subject-right-text-left"
       ],
       "accent": "#B3241E"
+    },
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "noir-dossier-look",
+      "title": "Noir Dossier look",
+      "family": "cinematography",
+      "camera": "follow",
+      "movement": "reveal",
+      "light": "practical",
+      "tags": [
+        "noir",
+        "dossier",
+        "investigation",
+        "evidence",
+        "handheld",
+        "print-film",
+        "kodak-2383",
+        "red-string",
+        "stamps",
+        "shadows"
+      ],
+      "signature": "Case files and an evidence board on a broadcast desk, shot handheld in contrasty print-film tones.",
+      "mechanism": "set.enhancement641.templateId broadcast-desk graded by resolveLookPostPassSpec kodak-2383 (effects.filmStock 2383 print curve and grain).",
+      "risk": "Handheld drift plus film grain makes small document text shimmer, and deep shadows crush to flat black.",
+      "check": "On the payoff hold, the key document text must pass readcheck and shadow regions must keep detail above the black floor.",
+      "build": {
+        "form": "Board centre, desk foreground, files angled toward camera.",
+        "surface": "Paper, red string, rubber stamps, dark walnut.",
+        "optics": "Handheld medium lens, print-film grade.",
+        "timing": "Drift and rack toward evidence; hard cuts; locked hold on the key document."
+      },
+      "control": {
+        "description": "Print-film pass removed (lookPostPass none). Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "lookPostPass": "none"
+        }
+      },
+      "transfer": {
+        "keep": "Handheld drift, contrasty print grade and the locked key-document hold.",
+        "change": "Evidence items and board layout."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "resolveLookPostPassSpec",
+          "note": "Maps set.enhancement641.lookPostPass to the real post-pass builder."
+        },
+        {
+          "symbol": "effects.filmStock",
+          "note": "Film-stock curve, grain and halation pass behind the print-film post ids."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "broadcast-desk",
+        "lookPostPass": "kodak-2383"
+      }
     }
   },
   {
@@ -2119,6 +3035,67 @@ export const STYLE_PACKS: readonly Record<string, unknown>[] = [
         "big-number-left"
       ],
       "accent": "#3DDC97"
+    },
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "orbital-network-look",
+      "title": "Orbital Network look",
+      "family": "science",
+      "camera": "orbit",
+      "movement": "flow",
+      "light": "space",
+      "tags": [
+        "planet",
+        "rings",
+        "network",
+        "arcs",
+        "global",
+        "routes",
+        "orbit",
+        "night-side",
+        "space",
+        "flows"
+      ],
+      "signature": "A ringed world wrapped in glowing arcs that multiply as the camera orbits across the night side.",
+      "mechanism": "set.enhancement641.templateId cosmic-stage with cosmicPreset earth-saturn-rings (world.planet with rings) and lookPostPass none; globe-arcs draw the network.",
+      "risk": "Ring shadow and arc glow both flicker as the orbit crosses the terminator, and dense arcs merge into noise.",
+      "check": "On the reveal pull-out, individual arcs must stay distinguishable and the ring shadow edge must move smoothly.",
+      "build": {
+        "form": "Planet with rings centred, arcs lifted above the surface.",
+        "surface": "Night-side lights, bright arc colour, pale rings.",
+        "optics": "Medium lens orbit, pull out for the full mesh.",
+        "timing": "Arcs multiply per beat; cross-dissolve; slow orbit into the rings at the end."
+      },
+      "control": {
+        "description": "Planet subsurface material swapped to standard. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "materialFamily": {
+            "subsurface": "standard"
+          }
+        }
+      },
+      "transfer": {
+        "keep": "Orbit across the night side and arcs that multiply per beat.",
+        "change": "Network data and arc colours."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "world.planet",
+          "note": "Atmospheric planet with optional rings for the cosmic stage."
+        },
+        {
+          "symbol": "planGlobeArcs",
+          "note": "Plans the globe-arcs explainer3d beat."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "cosmic-stage",
+        "lookPostPass": "none"
+      }
     }
   },
   {
@@ -2247,6 +3224,65 @@ export const STYLE_PACKS: readonly Record<string, unknown>[] = [
         "center-hook"
       ],
       "accent": "#D1495B"
+    },
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "paper-storybook-look",
+      "title": "Paper Storybook look",
+      "family": "painterly",
+      "camera": "track",
+      "movement": "reveal",
+      "light": "day",
+      "tags": [
+        "watercolour",
+        "storybook",
+        "meadow",
+        "painterly",
+        "warm",
+        "hand-drawn",
+        "paper-tear",
+        "gentle",
+        "rail",
+        "quotes"
+      ],
+      "signature": "A meadow painted in soft watercolour washes, the rail gliding along a path toward the gathering.",
+      "mechanism": "set.enhancement641.templateId meadow graded by resolveLookPostPassSpec watercolour, which mounts looks.stylized watercolour (world-pinned wash and paper grain).",
+      "risk": "Wash pigment and paper grain can slide over the meadow during the rail move, breaking the painted-on-paper illusion.",
+      "check": "On the setup rail, a tree edge's wash bleed should travel with the tree, not stay fixed to the screen.",
+      "build": {
+        "form": "Simple meadow shapes, a clear path, characters small in frame.",
+        "surface": "Soft greens, warm paper, gentle shadows.",
+        "optics": "Wide lens, slow rail, watercolour pass.",
+        "timing": "Gentle glides; paper-tear transitions; long holds."
+      },
+      "control": {
+        "description": "Watercolour pass removed (lookPostPass none). Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "lookPostPass": "none"
+        }
+      },
+      "transfer": {
+        "keep": "Watercolour wash, slow rail and soft palette.",
+        "change": "Story beats, characters and path."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "resolveLookPostPassSpec",
+          "note": "Maps set.enhancement641.lookPostPass to the real post-pass builder."
+        },
+        {
+          "symbol": "looks.stylized",
+          "note": "World-pinned painterly passes (watercolour, painted-valley, oil-paint)."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "meadow",
+        "lookPostPass": "watercolour"
+      }
     }
   },
   {
@@ -2375,6 +3411,65 @@ export const STYLE_PACKS: readonly Record<string, unknown>[] = [
         "no-text"
       ],
       "accent": "#FF5A36"
+    },
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "product-turntable-look",
+      "title": "Product Turntable look",
+      "family": "cinematography",
+      "camera": "orbit",
+      "movement": "turn",
+      "light": "studio",
+      "tags": [
+        "product",
+        "turntable",
+        "orbit",
+        "studio",
+        "exploded-view",
+        "labels",
+        "print-film",
+        "kodak-2383",
+        "reveal",
+        "hero"
+      ],
+      "signature": "A product turning in a warm studio under a light sweep, parts separating with crisp labels.",
+      "mechanism": "set.enhancement641.templateId studio graded by resolveLookPostPassSpec kodak-2383 (effects.filmStock 2383 curve); exploded-view separates parts.",
+      "risk": "Grain and print shoulder flatten specular sweeps on glossy parts as the turntable rotates.",
+      "check": "On the hook light sweep, the highlight must travel across the product without clipping to flat white.",
+      "build": {
+        "form": "Product centred on a plinth, parts split along one axis.",
+        "surface": "Product materials with a soft gloss floor.",
+        "optics": "Medium lens orbit, print-film grade.",
+        "timing": "Slow orbit, parts separate on reveal, hold on the hero angle."
+      },
+      "control": {
+        "description": "Print-film pass removed (lookPostPass none). Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "lookPostPass": "none"
+        }
+      },
+      "transfer": {
+        "keep": "Slow turntable orbit, light sweep and part labels.",
+        "change": "Product, parts and label text."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "resolveLookPostPassSpec",
+          "note": "Maps set.enhancement641.lookPostPass to the real post-pass builder."
+        },
+        {
+          "symbol": "effects.filmStock",
+          "note": "Film-stock curve, grain and halation pass behind the print-film post ids."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "studio",
+        "lookPostPass": "kodak-2383"
+      }
     }
   },
   {
@@ -2505,6 +3600,69 @@ export const STYLE_PACKS: readonly Record<string, unknown>[] = [
         "corner-stamp"
       ],
       "accent": "#FF3D7F"
+    },
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "quiz-countdown-look",
+      "title": "Quiz Countdown look",
+      "family": "graphic",
+      "camera": "push-in",
+      "movement": "impact",
+      "light": "studio",
+      "tags": [
+        "quiz",
+        "trivia",
+        "countdown",
+        "timer",
+        "vertical",
+        "shorts",
+        "push",
+        "answer",
+        "stamp",
+        "iris"
+      ],
+      "signature": "A vertical trivia card: pushes onto each option while a timer ticks, then a stamped answer.",
+      "mechanism": "set.enhancement641.templateId studio with lookPostPass none; a short effects.motionBlur shutter on the fast answer push.",
+      "risk": "The fast push on the answer blurs the stamp, so the payoff lands soft.",
+      "check": "On the payoff hold, the answer stamp must pass readcheck within 2 frames of the hold.",
+      "build": {
+        "form": "Question top, options stacked, timer visible throughout.",
+        "surface": "Bright matte cards on warm studio.",
+        "optics": "Medium lens, short blur.",
+        "timing": "Slow push during timer, snap on the answer, iris out."
+      },
+      "control": {
+        "description": "Motion blur removed. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "motionBlur": null
+        }
+      },
+      "transfer": {
+        "keep": "Timer-paced pushes and the stamped payoff.",
+        "change": "Question, options and answer."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "effects.motionBlur",
+          "note": "Velocity motion blur; shutter and samples come from apply.motionBlur."
+        },
+        {
+          "symbol": "applyStylePack",
+          "note": "Writes the pack set, post pass and lookRecipeId into the episode document."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "studio",
+        "lookPostPass": "none",
+        "motionBlur": {
+          "shutter": 0.3,
+          "samples": 8
+        }
+      }
     }
   },
   {
@@ -2629,6 +3787,67 @@ export const STYLE_PACKS: readonly Record<string, unknown>[] = [
         "corner-stamp"
       ],
       "accent": "#D7263D"
+    },
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "receipt-unroll-look",
+      "title": "Receipt Unroll look",
+      "family": "graphic",
+      "camera": "overhead",
+      "movement": "growth",
+      "light": "studio",
+      "tags": [
+        "receipt",
+        "unroll",
+        "top-down",
+        "locked-frame",
+        "total",
+        "stamp",
+        "line-items",
+        "shorts",
+        "paper",
+        "cost"
+      ],
+      "signature": "A paper receipt unrolling line by line from a locked top-down frame until the total is stamped.",
+      "mechanism": "set.enhancement641.templateId studio with lookPostPass none; the receipt lies on the studio wetPavement floor, which gives a faint reflection under the paper.",
+      "risk": "The floor reflection under the unrolling paper shimmers, and the scripted light flicker can hide line items.",
+      "check": "On the build beat, each new line item must be readable in the first frame it is fully visible.",
+      "build": {
+        "form": "Receipt running top to bottom of the frame.",
+        "surface": "White paper, dark type, gloss floor.",
+        "optics": "Locked top-down, slight push only.",
+        "timing": "One line per beat, hard cuts, hold on the total."
+      },
+      "control": {
+        "description": "Floor swapped from wetPavement to standard. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "materialFamily": {
+            "wetPavement": "standard"
+          }
+        }
+      },
+      "transfer": {
+        "keep": "Locked top-down frame and line-by-line reveal.",
+        "change": "Items and total."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "wetPavement",
+          "note": "Glossy floor material family used by the set floor."
+        },
+        {
+          "symbol": "applyStylePack",
+          "note": "Writes the pack set, post pass and lookRecipeId into the episode document."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "studio",
+        "lookPostPass": "none"
+      }
     }
   },
   {
@@ -2763,6 +3982,66 @@ export const STYLE_PACKS: readonly Record<string, unknown>[] = [
         "center-hook"
       ],
       "accent": "#FF9F1C"
+    },
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "silicon-descent-look",
+      "title": "Silicon Descent look",
+      "family": "science",
+      "camera": "crane",
+      "movement": "reveal",
+      "light": "practical",
+      "tags": [
+        "silicon",
+        "chip",
+        "transistor",
+        "descent",
+        "tungsten",
+        "tungsten-500t",
+        "film-stock",
+        "crane",
+        "layers",
+        "glitch",
+        "scale"
+      ],
+      "signature": "A warm tungsten crane dive through a chip package down to the transistor gate.",
+      "mechanism": "set.enhancement641.templateId studio with vsmShadows and atmosphericVfx, graded by resolveLookPostPassSpec tungsten-500t (effects.filmStock tungsten-500t: warm balance and halation).",
+      "risk": "Halation blooms around bright layer edges during the descent, and glitch transitions double-expose the layers.",
+      "check": "On the reveal descent, bright layer edges must keep a halo under a few pixels and no layer should appear twice in a frame.",
+      "build": {
+        "form": "Layers stacked vertically so the crane passes through each.",
+        "surface": "Dark substrate, warm metal traces, teal accent.",
+        "optics": "Wide lens dive, tungsten film grade.",
+        "timing": "Continuous descent; glitch cuts between scales; hold at nanometre scale."
+      },
+      "control": {
+        "description": "Tungsten pass removed (lookPostPass none). Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "lookPostPass": "none"
+        }
+      },
+      "transfer": {
+        "keep": "Continuous descent through scales and the warm tungsten grade.",
+        "change": "Device and layer stack."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "resolveLookPostPassSpec",
+          "note": "Maps set.enhancement641.lookPostPass to the real post-pass builder."
+        },
+        {
+          "symbol": "effects.filmStock",
+          "note": "Film-stock curve, grain and halation pass behind the print-film post ids."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "studio",
+        "lookPostPass": "tungsten-500t"
+      }
     }
   },
   {
@@ -2893,6 +4172,67 @@ export const STYLE_PACKS: readonly Record<string, unknown>[] = [
         "subject-right-text-left"
       ],
       "accent": "#7C5CFF"
+    },
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "spatial-saas-tour-look",
+      "title": "Spatial SaaS Tour look",
+      "family": "graphic",
+      "camera": "track",
+      "movement": "transfer",
+      "light": "studio",
+      "tags": [
+        "saas",
+        "app-windows",
+        "terminal",
+        "dashboard",
+        "broadcast-desk",
+        "rail",
+        "product",
+        "workspace",
+        "floating",
+        "ui"
+      ],
+      "signature": "Floating app windows and terminals over a broadcast desk, the rail gliding from panel to panel.",
+      "mechanism": "set.enhancement641.templateId broadcast-desk with lookPostPass none; the desk's gloss floor reflects the windows.",
+      "risk": "Window reflections on the gloss floor double the UI and compete with the real panels during the glide.",
+      "check": "On the setup beat, the main window must be the brightest UI element in frame, above its floor reflection.",
+      "build": {
+        "form": "Windows layered in depth, main window at eye level.",
+        "surface": "Light UI panels, dark desk, gloss floor.",
+        "optics": "Medium lens rail.",
+        "timing": "Glide, settle, push-slide to the next panel."
+      },
+      "control": {
+        "description": "Floor swapped from wetPavement to standard. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "materialFamily": {
+            "wetPavement": "standard"
+          }
+        }
+      },
+      "transfer": {
+        "keep": "Layered windows and the glide-settle rhythm.",
+        "change": "UI content and panel order."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "wetPavement",
+          "note": "Glossy floor material family used by the set floor."
+        },
+        {
+          "symbol": "applyStylePack",
+          "note": "Writes the pack set, post pass and lookRecipeId into the episode document."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "broadcast-desk",
+        "lookPostPass": "none"
+      }
     }
   },
   {
@@ -3023,6 +4363,65 @@ export const STYLE_PACKS: readonly Record<string, unknown>[] = [
         "no-text"
       ],
       "accent": "#E0A458"
+    },
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "tungsten-docu-essay-look",
+      "title": "Tungsten Docu Essay look",
+      "family": "cinematography",
+      "camera": "follow",
+      "movement": "reveal",
+      "light": "practical",
+      "tags": [
+        "documentary",
+        "essay",
+        "archival",
+        "artifact",
+        "tungsten",
+        "tungsten-500t",
+        "handheld",
+        "warm",
+        "timeline",
+        "quotes"
+      ],
+      "signature": "Archival artifacts on a pedestal in warm tungsten light, the camera drifting handheld between them.",
+      "mechanism": "set.enhancement641.templateId history-diorama with dioramaArchetype artifact-pedestal, graded by resolveLookPostPassSpec tungsten-500t (effects.filmStock).",
+      "risk": "Handheld drift with grain makes the artifact edges shimmer, and the warm grade can push skin-like materials orange.",
+      "check": "On the payoff hold, the artifact edge must stay steady and its colour stay within the pack palette.",
+      "build": {
+        "form": "One artifact per pedestal, dark surround.",
+        "surface": "Warm wood, aged metal, dark floor.",
+        "optics": "Handheld medium lens, tungsten grade.",
+        "timing": "Slow drifts, cross-dissolve, hold in warm light."
+      },
+      "control": {
+        "description": "Tungsten pass removed (lookPostPass none). Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "lookPostPass": "none"
+        }
+      },
+      "transfer": {
+        "keep": "Warm tungsten grade and slow handheld drift.",
+        "change": "Artifacts and timeline."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "resolveLookPostPassSpec",
+          "note": "Maps set.enhancement641.lookPostPass to the real post-pass builder."
+        },
+        {
+          "symbol": "effects.filmStock",
+          "note": "Film-stock curve, grain and halation pass behind the print-film post ids."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "history-diorama",
+        "lookPostPass": "tungsten-500t"
+      }
     }
   },
   {
@@ -3160,6 +4559,65 @@ export const STYLE_PACKS: readonly Record<string, unknown>[] = [
         "arrow-reveal"
       ],
       "accent": "#C1440E"
+    },
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "war-room-campaign-look",
+      "title": "War Room Campaign look",
+      "family": "cinematography",
+      "camera": "crane",
+      "movement": "transfer",
+      "light": "practical",
+      "tags": [
+        "war-room",
+        "tactical-map",
+        "military-history",
+        "campaign",
+        "routes",
+        "crane",
+        "print-film",
+        "kodak-2383",
+        "diorama",
+        "timeline"
+      ],
+      "signature": "A tactical tabletop map where advancing routes sweep across contested ground under a print-film grade.",
+      "mechanism": "set.enhancement641.templateId history-diorama with dioramaArchetype tactical-map, graded by resolveLookPostPassSpec kodak-2383 (effects.filmStock).",
+      "risk": "Route lines alias during the high crane, and grain hides thin front-line markings.",
+      "check": "On the reveal crane, the encirclement route must read as one continuous line at the highest point.",
+      "build": {
+        "form": "Map table filling the frame, units as blocks.",
+        "surface": "Muted map, bold route colours.",
+        "optics": "Crane from low to high, print-film grade.",
+        "timing": "Crane with the advance, cross-dissolve, hold on decisive ground."
+      },
+      "control": {
+        "description": "Print-film pass removed (lookPostPass none). Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "lookPostPass": "none"
+        }
+      },
+      "transfer": {
+        "keep": "Crane over the advance and readable route lines.",
+        "change": "Map, units and routes."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "resolveLookPostPassSpec",
+          "note": "Maps set.enhancement641.lookPostPass to the real post-pass builder."
+        },
+        {
+          "symbol": "effects.filmStock",
+          "note": "Film-stock curve, grain and halation pass behind the print-film post ids."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "history-diorama",
+        "lookPostPass": "kodak-2383"
+      }
     }
   }
 ];
@@ -3290,7 +4748,13 @@ export const EXPLAINER_CATALOG = {
     "shutter",
     "stamp",
     "impact_thud",
-    "swell_reverse"
+    "swell_reverse",
+    "footstep",
+    "scuff",
+    "toe_off",
+    "grip_take",
+    "grip_release",
+    "cloth_brush"
   ],
   "scoreBeds": [
     "editorial_pulse",
@@ -3355,7 +4819,8 @@ export const EXPLAINER_CATALOG = {
     "storyboard --script <file> [--style <id>] [--format short|long-form] [--llm]",
     "lint [--strict]",
     "readcheck [--preflight] [--aspect 16:9|9:16|both]",
-    "foley auto|add|list|clear|render-bank",
+    "foley auto|contact|add|list|clear|render-bank",
+    "proof [--beat <shotId>] [--aspect 16:9|9:16|both] [--control]",
     "bed --procedural <ScoreBedId>",
     "overlay add --kind <ExplainerOverlayKind> --data <json|@file>",
     "explain3d add|list|remove",
@@ -3364,3 +4829,4264 @@ export const EXPLAINER_CATALOG = {
     "localize --lang <bcp47,...>"
   ]
 } as const;
+
+/** Look recipes (`aura3d.look-recipe/1.0`): standalone CLI recipes, then each style pack's `recipe`. */
+export const LOOK_RECIPES: readonly { readonly source: "standalone" | "style-pack"; readonly packId?: string; readonly recipe: Record<string, unknown> }[] = [
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "after-rain-silver-street",
+      "title": "After-Rain Silver Street",
+      "family": "optics",
+      "camera": "follow",
+      "movement": "transfer",
+      "light": "day",
+      "tags": [
+        "silver",
+        "cobblestones",
+        "wet street",
+        "after rain",
+        "reflections",
+        "crisp",
+        "contrast",
+        "daylight",
+        "urban",
+        "stone"
+      ],
+      "signature": "Rain-wet stone streets shining silver under a crisp, high-contrast clearing sky.",
+      "mechanism": "looks.preset(\"after-rain-silver\") applies the Edinburgh optics extension with a higher split-reflection balance (0.72) so wet ground mirrors the camera sky, a stronger cobalt zenith and a punchier print contrast.",
+      "risk": "Mirror-like street reflections can detach from the objects casting them when a followed subject moves, and contrast makes specular crawl obvious on cobbles.",
+      "check": "Follow a walking subject for 3 s and confirm its reflection stays attached at the contact point on every sampled frame with no crawling sparkle on the stones.",
+      "build": {
+        "form": "Streets, lanes and squares with long receding paving.",
+        "surface": "Low-roughness stone or wetPavement on the ground; dry walls for contrast.",
+        "optics": "Shoot slightly against the light so the street catches the bright sky.",
+        "timing": "Follow moves at walking pace keep reflections readable."
+      },
+      "control": {
+        "description": "Same shot, seed, camera and frames with the after-rain-silver preset removed, so the default lighting shows what the after-rain optics add.",
+        "overrides": {
+          "lookPreset": null
+        }
+      },
+      "transfer": {
+        "keep": "Keep a reflective ground plane and against-the-light framing.",
+        "change": "Change the paving material and the sky rotation to suit the new street."
+      },
+      "entry": [
+        {
+          "symbol": "looks.preset",
+          "note": "Routes after-rain-silver to the Edinburgh optics extension."
+        },
+        {
+          "symbol": "material.wetPavement",
+          "note": "Wet ground material that carries the silver reflections."
+        }
+      ],
+      "apply": {
+        "lookPreset": "after-rain-silver"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "after-rain-white-light",
+      "title": "After-Rain White Break",
+      "family": "optics",
+      "camera": "push-in",
+      "movement": "reveal",
+      "light": "day",
+      "tags": [
+        "after rain",
+        "clearing",
+        "bright",
+        "white sky",
+        "wet",
+        "daylight",
+        "fresh",
+        "cobalt",
+        "reflections",
+        "city"
+      ],
+      "signature": "A bright, washed daylight just after a shower: near-white cloud break, cool cobalt zenith and clean wet highlights on every surface.",
+      "mechanism": "looks.preset(\"after-rain-white\") routes to the Edinburgh optics extension: a dual-HDRI split (separate camera sky and IBL exposure), a long aerial depth of about 160 m and a gentle sigmoid print grade with a light cobalt zenith.",
+      "risk": "Bright wet highlights clip and pop as the camera pushes in, and the split sky/IBL can disagree on grazing reflections when the camera angle changes.",
+      "check": "During a 3 s push-in, measure the brightest wet highlight per frame: it should roll off smoothly (no frame jumps to pure white) and reflections should keep the sky's colour.",
+      "build": {
+        "form": "Open streets, plazas or rooftops with plenty of sky in frame.",
+        "surface": "Give floors and roofs low roughness so they pick up the bright break.",
+        "optics": "Keep exposure slightly under so the white sky holds detail; the preset lowers camera-sky EV.",
+        "timing": "Slow reveals (3–5 s) suit the calm, airy mood."
+      },
+      "control": {
+        "description": "Same shot, seed, camera and frames with the after-rain-white preset removed, so the default lighting shows what the after-rain optics add.",
+        "overrides": {
+          "lookPreset": null
+        }
+      },
+      "transfer": {
+        "keep": "Keep the bright sky break, wet low-roughness ground and long aerial depth.",
+        "change": "Change the sky rotation to put the brightest cloud behind the new subject."
+      },
+      "entry": [
+        {
+          "symbol": "looks.preset",
+          "note": "Accepts the after-rain-white id and routes it to the Edinburgh optics extension."
+        },
+        {
+          "symbol": "looks.edinburgh",
+          "note": "Direct builder with options for the same preset."
+        }
+      ],
+      "apply": {
+        "lookPreset": "after-rain-white"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "alpine-snow-glare",
+      "title": "Alpine Snow Glare",
+      "family": "nature",
+      "camera": "crane",
+      "movement": "reveal",
+      "light": "day",
+      "tags": [
+        "snow",
+        "alpine",
+        "mountain",
+        "winter",
+        "bright",
+        "glare",
+        "cold",
+        "white",
+        "ski",
+        "high key"
+      ],
+      "signature": "Bright white snow under a strong cool sun, with pale blue haze over distant ridges.",
+      "mechanism": "looks.preset('alpine-snow') uses the autumn_field_puresky_1k IBL, a strong #f4f8ff key at 3.2 with shadows, pale fog #c6d4de (45–260), a neutral grade and the daylight-outdoor post preset.",
+      "risk": "Snow clips to white as the crane rises and catches more sky, and blue shadow detail disappears when exposure is not held.",
+      "check": "Crane up 3 m over 4 s; the brightest snow region must stay below full white in at least 90% of its pixels and shadow areas must keep a visible blue tint.",
+      "build": {
+        "form": "Give the snow form with slopes and drifts; flat white planes read as blank.",
+        "surface": "Rough white with a slight blue in shadow; dark subjects pop against it.",
+        "optics": "Expose for the snow; long views benefit from the far fog distance.",
+        "timing": "Rising crane reveals over 4–6 s."
+      },
+      "control": {
+        "description": "Same terrain, crane and frames with the alpine-snow preset removed.",
+        "overrides": {
+          "lookPreset": null
+        }
+      },
+      "transfer": {
+        "keep": "Strong key, pale fog and held exposure.",
+        "change": "Reduce key intensity for close-ups of white objects."
+      },
+      "entry": [
+        {
+          "symbol": "looks.preset",
+          "note": "Mount the preset group with scene().add(looks.preset(id)); overrides clamp through clampLookOverrides."
+        },
+        {
+          "symbol": "looks.describe",
+          "note": "Read the preset's v0 hdri, key, fog, background and grade before adjusting anything."
+        }
+      ],
+      "apply": {
+        "lookPreset": "alpine-snow"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "anime-cel-ramp",
+      "title": "Anime Cel Ramp",
+      "family": "graphic",
+      "camera": "follow",
+      "movement": "impact",
+      "light": "day",
+      "tags": [
+        "anime",
+        "cel shading",
+        "toon",
+        "manga",
+        "outline",
+        "cartoon",
+        "stylized",
+        "character",
+        "flat shading"
+      ],
+      "signature": "Shading snapped into two or three hard cel bands with a solid outline around each character.",
+      "mechanism": "looks.npr('anime-cel') post pass quantizes shading into a cel ramp and ships a Z-offset inverted-hull outline companion material for the meshes.",
+      "risk": "Cel band edges jitter across a moving character, and hull outlines thicken or break at silhouette corners during fast motion.",
+      "check": "Follow the character for 3 s; outline thickness must stay within ±1 px and band edges must not flicker on the face.",
+      "build": {
+        "form": "Simple character shapes with clear silhouettes.",
+        "surface": "Flat albedo; skip normal maps.",
+        "optics": "Mid shots following action.",
+        "timing": "Snappy action beats of 1–3 s."
+      },
+      "control": {
+        "description": "Same character and follow with the NPR pass removed.",
+        "overrides": {
+          "npr": null
+        }
+      },
+      "transfer": {
+        "keep": "Hard cel bands and outlines.",
+        "change": "Tune band count to the character design."
+      },
+      "entry": [
+        {
+          "symbol": "looks.npr",
+          "note": "Returns the NPR builder; mount its .postPass on app.post."
+        }
+      ],
+      "apply": {
+        "npr": "anime-cel"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "arena-fight-hardlight",
+      "title": "Arena Fight Hard Light",
+      "family": "cinematography",
+      "camera": "follow",
+      "movement": "impact",
+      "light": "studio",
+      "tags": [
+        "fight",
+        "arena",
+        "action",
+        "combat",
+        "hard light",
+        "pink rim",
+        "motion blur",
+        "fast",
+        "punch",
+        "game"
+      ],
+      "signature": "Hard white top light and a hot pink rim on fighters, with motion blur smearing fast strikes.",
+      "mechanism": "looks.preset('arena-fight') uses the studio_small_08_1k IBL, a #f4f6f8 key at 2.2, a #ff5fa2 rim at 1.6, a #141519 background, a 1.15 contrast grade and the arena-fight post preset; effects.motionBlur at shutter 0.5 with 12 samples blurs fast limbs.",
+      "risk": "Motion blur double-outlines limbs on fast camera whips and smears the background, so impacts lose their frame of contact.",
+      "check": "On the strike beat, the frame of contact must show the fist sharp enough to read (blur length under 12 px) while the frames before show visible smear.",
+      "build": {
+        "form": "Two fighters in a clear arena; keep the floor simple.",
+        "surface": "Skin, cloth and armour; the rim needs glossy edges.",
+        "optics": "35 mm following the action; avoid whip pans faster than 180°/s.",
+        "timing": "Fast cuts around 1–2 s; hold the contact frame."
+      },
+      "control": {
+        "description": "Same fight, follow and frames with motion blur removed, so only the blur changes.",
+        "overrides": {
+          "motionBlur": null
+        }
+      },
+      "transfer": {
+        "keep": "Hard key, pink rim and blur on strikes.",
+        "change": "Lower shutter for slower choreography."
+      },
+      "entry": [
+        {
+          "symbol": "looks.preset",
+          "note": "Mount the preset group with scene().add(looks.preset(id)); overrides clamp through clampLookOverrides."
+        },
+        {
+          "symbol": "effects.motionBlur",
+          "note": "GPU velocity motion blur; shutter and samples v2 fields."
+        }
+      ],
+      "apply": {
+        "lookPreset": "arena-fight",
+        "motionBlur": {
+          "shutter": 0.5,
+          "samples": 12
+        }
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "character-showcase-rim",
+      "title": "Character Showcase Rim",
+      "family": "cinematography",
+      "camera": "orbit",
+      "movement": "turn",
+      "light": "studio",
+      "tags": [
+        "character",
+        "hero",
+        "rim light",
+        "showcase",
+        "portrait",
+        "game character",
+        "turnaround",
+        "blue rim",
+        "dramatic"
+      ],
+      "signature": "A character lit by a warm front key with a cool blue rim carving the silhouette out of a dark grey backdrop.",
+      "mechanism": "looks.preset('character-showcase') uses the studio_small_08_1k IBL, a #fff4e8 key at 2.2, a #7d9dd4 rim at 1.4 from behind (35°/210°), a #272a31 background and the arena-fight post preset.",
+      "risk": "As the character turns, the rim disappears on the side facing away from the rim light and the silhouette merges with the background.",
+      "check": "Turn the character 360° over 6 s; the rim must be visible on at least one edge in every frame (edge luminance above background by 20%).",
+      "build": {
+        "form": "Full-body or three-quarter framing; leave headroom for the rim.",
+        "surface": "Cloth and skin read the warm key; hair and armour catch the rim.",
+        "optics": "50 mm at chest height.",
+        "timing": "Turnarounds of 6 s or slow orbits."
+      },
+      "control": {
+        "description": "Same character, orbit and frames with the character-showcase preset removed.",
+        "overrides": {
+          "lookPreset": null
+        }
+      },
+      "transfer": {
+        "keep": "Warm key versus cool rim contrast.",
+        "change": "Rotate the rim azimuth to suit the character's pose."
+      },
+      "entry": [
+        {
+          "symbol": "looks.preset",
+          "note": "Mount the preset group with scene().add(looks.preset(id)); overrides clamp through clampLookOverrides."
+        },
+        {
+          "symbol": "heroRig",
+          "note": "Warm key, cool fill and back rim sized to a subject."
+        }
+      ],
+      "apply": {
+        "lookPreset": "character-showcase"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "cinematic-anamorphic-grade",
+      "title": "Cinematic Desk Grade",
+      "family": "cinematography",
+      "camera": "push-in",
+      "movement": "reveal",
+      "light": "studio",
+      "tags": [
+        "cinematic",
+        "film",
+        "moody",
+        "teal orange",
+        "news desk",
+        "broadcast",
+        "dramatic",
+        "low key",
+        "anchor"
+      ],
+      "signature": "A low-key warm key against cool blue-grey shadows on a broadcast desk, graded like a feature film.",
+      "mechanism": "looks.preset('cinematic') has no HDRI, a 0.32 neutral fill, a #ffe0c0 key at 2.3 from 30°/55°, a #a9caff rim at 1.2, a #303942 background, a 1.12 contrast and 0.9 saturation grade and the cinematic-film post preset; the broadcast-desk set template adds the walnut desk and screen plane.",
+      "risk": "The low fill means faces and the desk screen fall into shadow as the push-in changes the angle, and the film post preset can make the screen look grey.",
+      "check": "Push in from wide to medium over 4 s; the desk screen's content must stay readable (text contrast above 3:1) on every frame.",
+      "build": {
+        "form": "Desk in the lower third, screen behind; leave negative space.",
+        "surface": "Walnut and brushed metal; screen is emissive.",
+        "optics": "40–50 mm, slow push-ins.",
+        "timing": "Reveals of 4–6 s."
+      },
+      "control": {
+        "description": "Same desk set and push-in with the cinematic preset removed.",
+        "overrides": {
+          "lookPreset": null
+        }
+      },
+      "transfer": {
+        "keep": "Low fill, warm key versus cool rim.",
+        "change": "Lift fill for faces with dark skin tones."
+      },
+      "entry": [
+        {
+          "symbol": "looks.preset",
+          "note": "Mount the preset group with scene().add(looks.preset(id)); overrides clamp through clampLookOverrides."
+        },
+        {
+          "symbol": "looks.describe",
+          "note": "Read the preset's v0 hdri, key, fog, background and grade before adjusting anything."
+        }
+      ],
+      "apply": {
+        "lookPreset": "cinematic",
+        "setTemplateId": "broadcast-desk"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "clear-noon-meadow",
+      "title": "Clear Noon Meadow",
+      "family": "nature",
+      "camera": "track",
+      "movement": "flow",
+      "light": "day",
+      "tags": [
+        "daylight",
+        "meadow",
+        "grass",
+        "sunny",
+        "blue sky",
+        "noon",
+        "brook",
+        "trees",
+        "pastoral",
+        "outdoor"
+      ],
+      "signature": "A high warm sun over clover grass and a turquoise brook, with crisp shadows and a pale blue haze behind the trees.",
+      "mechanism": "looks.preset('outdoor-day') mounts the autumn_field_puresky_1k IBL, a 3.0 key at 48° elevation with shadows, horizon-matched fog (40–220) and the daylight-outdoor post preset; the meadow set template adds lushGrass, botanicalFoliage, crystalWater and VSM shadows.",
+      "risk": "On a lateral track the grass blades shimmer and the brook's wet-pavement highlight crawls across the water instead of staying pinned to the sun angle.",
+      "check": "Track 2 m sideways over 3 s; the brook specular must keep the same screen-relative position to the sun disc and grass must not flicker frame to frame (diff of a static patch below 4%).",
+      "build": {
+        "form": "Keep a low foreground hedge, a mid-ground subject and two tree clusters so the haze has depth to work across.",
+        "surface": "Clover grass and wet-pavement water carry the look; keep the subject matte so it does not compete with the brook highlight.",
+        "optics": "Normal lens around 35–50 mm at eye height; let fog separate the tree line.",
+        "timing": "Slow tracks of 4–6 s; grass motion should read as wind, not as aliasing."
+      },
+      "control": {
+        "description": "Same meadow set, camera track, seed and frames with the outdoor-day preset removed (engine default environment).",
+        "overrides": {
+          "lookPreset": null
+        }
+      },
+      "transfer": {
+        "keep": "High sun angle, horizon-matched fog and the three depth layers.",
+        "change": "Swap the brook for a path or field when the subject is not water-related; keep the key direction."
+      },
+      "entry": [
+        {
+          "symbol": "looks.preset",
+          "note": "Mount the preset group with scene().add(looks.preset(id)); overrides clamp through clampLookOverrides."
+        },
+        {
+          "symbol": "looks.describe",
+          "note": "Read the preset's v0 hdri, key, fog, background and grade before adjusting anything."
+        },
+        {
+          "symbol": "lushGrass",
+          "note": "Set flag on Set641EnhancementSpec that enables the sculpted grass."
+        }
+      ],
+      "apply": {
+        "lookPreset": "outdoor-day",
+        "setTemplateId": "meadow"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "comic-halftone-dots",
+      "title": "Comic Halftone Dots",
+      "family": "print",
+      "camera": "push-in",
+      "movement": "impact",
+      "light": "day",
+      "tags": [
+        "halftone",
+        "comic",
+        "pop art",
+        "ben-day dots",
+        "cmyk",
+        "print",
+        "newspaper",
+        "retro",
+        "punchy"
+      ],
+      "signature": "Rotated CMYK halftone dots and ink contours make 3D scenes look like a printed comic page.",
+      "mechanism": "looks.npr('comic-halftone') post pass screens colour into CMYK dots at offset-press angles (C 15°, M 75°, Y 0°, K 45°) and adds ink contours.",
+      "risk": "Dots are screen-space, so moiré and dot crawl appear when surfaces move or scale on a push-in.",
+      "check": "Push in 30% over 2 s; no moiré band wider than 20 px may appear on a flat-coloured surface.",
+      "build": {
+        "form": "Bold shapes with large flat areas.",
+        "surface": "Saturated primaries; fine textures fight the dots.",
+        "optics": "Punchy push-ins and static frames.",
+        "timing": "Short beats of 1–3 s with hard impacts."
+      },
+      "control": {
+        "description": "Same scene and push-in with the NPR pass removed.",
+        "overrides": {
+          "npr": null
+        }
+      },
+      "transfer": {
+        "keep": "Dot screen and contours.",
+        "change": "Scale dot size to output resolution."
+      },
+      "entry": [
+        {
+          "symbol": "looks.npr",
+          "note": "Returns the NPR builder; mount its .postPass on app.post."
+        }
+      ],
+      "apply": {
+        "npr": "comic-halftone"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "crystal-brook-water",
+      "title": "Crystal Brook Water",
+      "family": "nature",
+      "camera": "track",
+      "movement": "flow",
+      "light": "day",
+      "tags": [
+        "water",
+        "brook",
+        "stream",
+        "turquoise",
+        "clear",
+        "meadow",
+        "nature",
+        "reflection",
+        "sunny",
+        "river"
+      ],
+      "signature": "A clear turquoise brook through a sunny meadow, catching sky reflections and bright glints.",
+      "mechanism": "The meadow set template's crystalWater brook uses the wetPavement material family for its low-roughness surface, under the outdoor-day look; water.surface or world.water can replace it for a dedicated water plane.",
+      "risk": "Glints on the water flicker frame to frame under motion, and the brook edge can look like a hard seam against the grass.",
+      "check": "Track along the brook for 3 s and count glints that appear for only one frame; there should be none, and the bank edge should stay soft.",
+      "build": {
+        "form": "Winding water channel through a green meadow.",
+        "surface": "Clear, slightly turquoise water against lush grass.",
+        "optics": "Bright sun high in the sky for sparkle.",
+        "timing": "Slow tracks along the water show flow and reflection."
+      },
+      "control": {
+        "description": "Same meadow set, seed, camera and frames with the brook's wetPavement material swapped to standard, so the water loses its reflective response.",
+        "overrides": {
+          "materialFamily": {
+            "wetPavement": "standard"
+          }
+        }
+      },
+      "transfer": {
+        "keep": "Keep the meadow set and high sun.",
+        "change": "Change brook placement and surrounding foliage."
+      },
+      "entry": [
+        {
+          "symbol": "water.surface",
+          "note": "Dedicated water surface plane."
+        },
+        {
+          "symbol": "world.water",
+          "note": "World water system for rivers and lakes."
+        },
+        {
+          "symbol": "crystalWater",
+          "note": "Set enhancement flag that turns on the meadow brook."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "meadow",
+        "lookPreset": "outdoor-day"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "deep-space-station",
+      "title": "Deep Space Station",
+      "family": "science",
+      "camera": "orbit",
+      "movement": "turn",
+      "light": "space",
+      "tags": [
+        "space",
+        "station",
+        "sci-fi",
+        "planet",
+        "stars",
+        "metal deck",
+        "dark",
+        "spacecraft",
+        "orbit",
+        "cold"
+      ],
+      "signature": "A brushed-metal deck floating in black space, a ringed planet glowing behind under one hard sun.",
+      "mechanism": "looks.preset('space') has no HDRI, a neutral 1.0 fill, a hard white key at 3.5, a pure #000000 background, a 1.15 contrast grade and the space post preset; the space-station set template builds the galvanized deck, brushed-metal pylons and planet with VSM shadows.",
+      "risk": "Hard specular on brushed metal flickers during an orbit and the black background makes any temporal noise or aliasing on edges obvious.",
+      "check": "Orbit the deck 120° over 5 s; pylon edges must show no crawling (edge-pixel count variance under 5%) and specular must not strobe on/off.",
+      "build": {
+        "form": "Deck, pylons and planet at three depths; the planet sells scale.",
+        "surface": "Brushed metal and galvanized zinc; avoid matte surfaces that disappear in black.",
+        "optics": "Wide lens, slow orbit; keep the sun out of frame.",
+        "timing": "Turns of 5–8 s."
+      },
+      "control": {
+        "description": "Same station set and orbit without the space preset.",
+        "overrides": {
+          "lookPreset": null
+        }
+      },
+      "transfer": {
+        "keep": "Pure black background and single hard key.",
+        "change": "Replace the planet with the subject's world."
+      },
+      "entry": [
+        {
+          "symbol": "looks.preset",
+          "note": "Mount the preset group with scene().add(looks.preset(id)); overrides clamp through clampLookOverrides."
+        },
+        {
+          "symbol": "vsmShadows",
+          "note": "Set flag enabling virtual shadow maps on the deck."
+        }
+      ],
+      "apply": {
+        "lookPreset": "space",
+        "setTemplateId": "space-station"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "dem-relief-tabletop",
+      "title": "DEM Relief Tabletop",
+      "family": "architecture",
+      "camera": "crane",
+      "movement": "reveal",
+      "light": "studio",
+      "tags": [
+        "terrain",
+        "relief map",
+        "elevation",
+        "tabletop",
+        "diorama",
+        "geography",
+        "history",
+        "landscape model",
+        "dem",
+        "map"
+      ],
+      "signature": "Real-world terrain rendered as a tabletop relief model, lit low so ridges and valleys read clearly.",
+      "mechanism": "world.terrainDem loads a real DEM tile into the history-diorama set (via dynamicInputs.demTile), finished with the edinburgh-35mm film stock post pass.",
+      "risk": "Too much vertical exaggeration makes peaks spike and shadows flicker on crane moves, and DEM seams can show at tile edges.",
+      "check": "Crane over the relief for 4 s and check peak shadows move smoothly and no tile seam line is visible.",
+      "build": {
+        "form": "A real elevation tile scaled to tabletop size.",
+        "surface": "Matte terrain colour by height; avoid shiny surfaces.",
+        "optics": "Low raking key light across the ridges.",
+        "timing": "Slow crane reveals over the table."
+      },
+      "control": {
+        "description": "Same document, seed, camera, lens, lights and frames with lookPostPass set to none, so the frame without the edinburgh-35mm pass is the comparison.",
+        "overrides": {
+          "lookPostPass": "none"
+        }
+      },
+      "transfer": {
+        "keep": "Keep the tabletop scale and raking light.",
+        "change": "Change the DEM tile and vertical exaggeration for the new location."
+      },
+      "entry": [
+        {
+          "symbol": "world.terrainDem",
+          "note": "Loads a DEM tile as terrain."
+        },
+        {
+          "symbol": "dynamicInputs",
+          "note": "demTile field on the set enhancement in animation-studio."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "history-diorama",
+        "lookPostPass": "edinburgh-35mm"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "edinburgh-35mm-print",
+      "title": "Edinburgh 35mm Print",
+      "family": "cinematography",
+      "camera": "orbit",
+      "movement": "turn",
+      "light": "overcast",
+      "tags": [
+        "35mm",
+        "film",
+        "soft contrast",
+        "documentary",
+        "natural",
+        "subtle grain",
+        "print",
+        "muted",
+        "realistic",
+        "overcast"
+      ],
+      "signature": "A gentle 35mm print with soft contrast, slightly muted colour and a cool lift in the shadows.",
+      "mechanism": "effects.filmStock with the edinburgh-35mm stock (the default stock) applies the softest shoulder and contrast of the three curves, saturation 0.94 and moderate grain.",
+      "risk": "Its subtle curve is easy to lose under a heavy look preset, and moderate grain can alias on fine textures during an orbit.",
+      "check": "Orbit a textured object for 4 s and compare a fine-detail patch across frames; detail should hold without moiré from the grain.",
+      "build": {
+        "form": "Natural, documentary subjects and everyday objects.",
+        "surface": "Matte, realistic materials.",
+        "optics": "Soft overcast or window light.",
+        "timing": "Any pace; orbits show its gentle roll-off on curved surfaces."
+      },
+      "control": {
+        "description": "Same document, seed, camera, lens, lights and frames with the post pass set to none, so the frame without the edinburgh-35mm print curve is the comparison.",
+        "overrides": {
+          "lookPostPass": "none"
+        }
+      },
+      "transfer": {
+        "keep": "Keep soft light and natural materials.",
+        "change": "Change subject freely; the curve is neutral enough for most stories."
+      },
+      "entry": [
+        {
+          "symbol": "effects.filmStock",
+          "note": "effects.filmStock({ stock: \"edinburgh-35mm\" }) builds the print-curve post pass."
+        },
+        {
+          "symbol": "resolveLookPostPassSpec",
+          "note": "Maps the set's lookPostPass \"edinburgh-35mm\" to the film-stock pass in animation-studio."
+        }
+      ],
+      "apply": {
+        "filmStock": "edinburgh-35mm",
+        "lookPostPass": "edinburgh-35mm"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "emission-nebula-backdrop",
+      "title": "Emission Nebula Backdrop",
+      "family": "science",
+      "camera": "track",
+      "movement": "flow",
+      "light": "space",
+      "tags": [
+        "nebula",
+        "galaxy",
+        "milky way",
+        "space",
+        "stars",
+        "cosmic",
+        "backdrop",
+        "colourful",
+        "deep space",
+        "astronomy"
+      ],
+      "signature": "A deep-space backdrop of glowing gas clouds and dense star fields that frames foreground objects in colour.",
+      "mechanism": "sky.nebula adds a baked or raymarched Milky Way and emission nebula sky (carina, orion, crab or deep-violet) behind the scene under the space look preset.",
+      "risk": "Raymarched nebula detail can shimmer under camera motion and fine stars can twinkle from aliasing rather than design.",
+      "check": "Track sideways for 3 s and compare a star-dense patch across frames; stars should move consistently with parallax and not blink.",
+      "build": {
+        "form": "Place foreground subjects against the brightest nebula region.",
+        "surface": "Keep foreground materials dark or metallic to frame the colour.",
+        "optics": "Let the nebula be the main light colour; keep the key subtle.",
+        "timing": "Slow drifts suit the vast scale."
+      },
+      "control": {
+        "description": "Same shot, seed, camera and frames with the space look preset removed, so the nebula is shown without the space lighting and grade.",
+        "overrides": {
+          "lookPreset": null
+        }
+      },
+      "transfer": {
+        "keep": "Keep a dark foreground silhouetted against the nebula.",
+        "change": "Change the nebula variant to fit the colour story."
+      },
+      "entry": [
+        {
+          "symbol": "sky.nebula",
+          "note": "Builds the nebula and star-field sky."
+        }
+      ],
+      "apply": {
+        "lookPreset": "space"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "engraving-hatch-relief",
+      "title": "Engraved Relief Map",
+      "family": "print",
+      "camera": "crane",
+      "movement": "reveal",
+      "light": "golden",
+      "tags": [
+        "engraving",
+        "crosshatch",
+        "etching",
+        "relief map",
+        "history",
+        "terrain",
+        "banknote",
+        "antique",
+        "diorama",
+        "woodcut"
+      ],
+      "signature": "A tabletop relief rendered as fine engraved cross-hatching, tone built from line density like an old map plate.",
+      "mechanism": "looks.npr('engraving-hatch') builds a six-tier tonal art map of procedural cross-hatching in a post pass; lookPostPass 'engraving-hatch' mounts it on the history-diorama set template through resolveLookPostPassSpec.",
+      "risk": "Hatching is screen-anchored, so on a crane move lines slide over the terrain and dense tiers shimmer as tone changes.",
+      "check": "Crane down over the relief for 4 s; hatch tiers in a mid-tone region must not flicker between tiers (tier change no more than once per 10 frames).",
+      "build": {
+        "form": "Strong relief with clear ridges; flat terrain gives no tonal range.",
+        "surface": "Matte materials; let the hatch provide texture.",
+        "optics": "Overhead to three-quarter angles, slow moves.",
+        "timing": "Cranes of 4–8 s."
+      },
+      "control": {
+        "description": "Same diorama and crane with the lookPostPass switched to none.",
+        "overrides": {
+          "lookPostPass": "none"
+        }
+      },
+      "transfer": {
+        "keep": "Hatch density as tone and a low raking key.",
+        "change": "Swap the diorama archetype for the story's place."
+      },
+      "entry": [
+        {
+          "symbol": "looks.npr",
+          "note": "Returns the NPR builder; mount its .postPass on app.post."
+        },
+        {
+          "symbol": "resolveLookPostPassSpec",
+          "note": "Maps the animation-studio lookPostPass id to the real engine post pass."
+        }
+      ],
+      "apply": {
+        "npr": "engraving-hatch",
+        "lookPostPass": "engraving-hatch",
+        "setTemplateId": "history-diorama"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "firth-estuary-light",
+      "title": "Firth Estuary Light",
+      "family": "optics",
+      "camera": "pull-back",
+      "movement": "reveal",
+      "light": "day",
+      "tags": [
+        "estuary",
+        "horizon",
+        "sea",
+        "cobalt",
+        "polarized",
+        "clear air",
+        "after rain",
+        "coastline",
+        "blue",
+        "wide"
+      ],
+      "signature": "A deep cobalt sky over a wide water horizon, with clear air that keeps far shores crisp and slightly teal.",
+      "mechanism": "looks.preset(\"after-rain-firth\") uses the Edinburgh optics extension with the strongest zenith cobalt polarization of the after-rain set, warm sunlit boost and a high-contrast print.",
+      "risk": "Polarized sky darkening depends on view direction, so a pull-back or pan can make the zenith shift tone noticeably between frames.",
+      "check": "Over a 4 s pull-back, plot mean sky luminance per frame in the top third of the frame; it should change monotonically without a sudden step.",
+      "build": {
+        "form": "Wide horizons: coast, bridges, estuaries, open plains.",
+        "surface": "Water or wet flats in the foreground to mirror the cobalt sky.",
+        "optics": "Keep the sun to the side so the polarized band reads across the frame.",
+        "timing": "Pull-backs that end on the full horizon land the reveal."
+      },
+      "control": {
+        "description": "Same shot, seed, camera and frames with the after-rain-firth preset removed, so the default lighting shows what the after-rain optics add.",
+        "overrides": {
+          "lookPreset": null
+        }
+      },
+      "transfer": {
+        "keep": "Keep the wide horizon and side sun.",
+        "change": "Change the foreground subject; the sky treatment carries over to any open landscape."
+      },
+      "entry": [
+        {
+          "symbol": "looks.preset",
+          "note": "Routes after-rain-firth to the Edinburgh optics extension."
+        },
+        {
+          "symbol": "looks.edinburgh",
+          "note": "Exposes polarization and teal strength options."
+        }
+      ],
+      "apply": {
+        "lookPreset": "after-rain-firth"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "gilt-after-rain",
+      "title": "Gilt After-Rain Sandstone",
+      "family": "optics",
+      "camera": "tilt",
+      "movement": "reveal",
+      "light": "day",
+      "tags": [
+        "gold",
+        "sandstone",
+        "warm",
+        "after rain",
+        "late afternoon",
+        "architecture",
+        "glow",
+        "stone",
+        "historic",
+        "facade"
+      ],
+      "signature": "Wet sandstone facades lit warm gold against a cool cleared sky, with strong warm-cool separation.",
+      "mechanism": "looks.preset(\"after-rain-gilt\") applies the Edinburgh optics extension with a high warm sunlit boost and a warm highlight print tint over cyan-split shadows.",
+      "risk": "Warm boost on sunlit faces and cool shadows can produce a hard colour seam that crawls along edges as a tilt reveals a facade.",
+      "check": "Tilt up a facade over 3 s and check the warm-to-cool boundary on one cornice moves smoothly with the geometry without colour flicker.",
+      "build": {
+        "form": "Stone architecture with carved detail and strong vertical lines.",
+        "surface": "Warm, porous materials (sandstone, brick) with a slight wet sheen.",
+        "optics": "Low sun from the side to rake across carved detail.",
+        "timing": "Slow tilts (3–4 s) up a building suit the reveal."
+      },
+      "control": {
+        "description": "Same shot, seed, camera and frames with the after-rain-gilt preset removed, so the default lighting shows what the after-rain optics add.",
+        "overrides": {
+          "lookPreset": null
+        }
+      },
+      "transfer": {
+        "keep": "Keep low raking sun and warm stone versus cool sky.",
+        "change": "Change the building and sun azimuth to fit the new facade."
+      },
+      "entry": [
+        {
+          "symbol": "looks.preset",
+          "note": "Routes after-rain-gilt to the Edinburgh optics extension."
+        }
+      ],
+      "apply": {
+        "lookPreset": "after-rain-gilt"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "golden-hour-rake",
+      "title": "Golden Hour Rake",
+      "family": "cinematography",
+      "camera": "push-in",
+      "movement": "reveal",
+      "light": "golden",
+      "tags": [
+        "golden hour",
+        "sunset",
+        "warm",
+        "long shadows",
+        "raking light",
+        "amber",
+        "dusk",
+        "nostalgic",
+        "film",
+        "outdoor"
+      ],
+      "signature": "A low amber sun rakes across the ground and throws long shadows toward camera while the sky burns orange.",
+      "mechanism": "looks.preset('golden-hour') uses the kloppenheim_06_puresky_1k IBL, a #ffb46b key at 12° elevation with shadows, warm fog #c98a5a (30–180), a +0.25 temperature grade and the cinematic-film post preset.",
+      "risk": "At 12° elevation shadows are very long, so small subject motion makes them swing across the frame and shadow acne appears on flat ground during a push-in.",
+      "check": "During a 3 s push-in, sample the ground under the subject every 10 frames; shadow edges must stay continuous with no acne stripes and the subject's lit side must stay above mid-grey.",
+      "build": {
+        "form": "Place the subject so the shadow falls diagonally toward the lens; texture on the ground makes the rake visible.",
+        "surface": "Rough materials (wood, soil, stone) show the grazing light best; avoid mirror metals that blow out.",
+        "optics": "Shoot into the light at three-quarter angle; fog does the atmosphere, so do not add extra bloom.",
+        "timing": "Slow push-ins of 4–8 s; the reveal lands when the subject crosses the sun axis."
+      },
+      "control": {
+        "description": "Same framing, push-in and frames with the golden-hour preset removed so only the default environment lights the scene.",
+        "overrides": {
+          "lookPreset": null
+        }
+      },
+      "transfer": {
+        "keep": "Low key elevation and shadows pointing toward camera.",
+        "change": "Rotate the sun azimuth to match the new subject's best side; tone down fog for close-ups."
+      },
+      "entry": [
+        {
+          "symbol": "looks.preset",
+          "note": "Mount the preset group with scene().add(looks.preset(id)); overrides clamp through clampLookOverrides."
+        },
+        {
+          "symbol": "looks.describe",
+          "note": "Read the preset's v0 hdri, key, fog, background and grade before adjusting anything."
+        }
+      ],
+      "apply": {
+        "lookPreset": "golden-hour"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "illustrated-flat-light",
+      "title": "Illustrated Flat Light",
+      "family": "graphic",
+      "camera": "track",
+      "movement": "transfer",
+      "light": "studio",
+      "tags": [
+        "illustrated",
+        "flat",
+        "storybook",
+        "friendly",
+        "pastel",
+        "soft",
+        "cartoon",
+        "explainer",
+        "saturated"
+      ],
+      "signature": "Friendly saturated colour on a teal-blue backdrop, lit softly so shapes read like an illustration.",
+      "mechanism": "looks.preset('illustrated') has no HDRI, a 0.75 neutral fill, a #fff4d5 key at 1.75, a #7094a1 background and a 1.16 saturation grade; its post preset is not applied (applyPostPreset false).",
+      "risk": "High fill flattens objects when they move side by side, so overlapping props merge into one shape on a track.",
+      "check": "Track across two overlapping props for 3 s; their shared edge must keep at least 15% luminance difference on every frame.",
+      "build": {
+        "form": "Simple chunky shapes with distinct colours.",
+        "surface": "Matte, saturated materials; avoid realism.",
+        "optics": "Orthographic-feeling long lens.",
+        "timing": "Smooth tracks of 3–5 s."
+      },
+      "control": {
+        "description": "Same props and track with the illustrated preset removed.",
+        "overrides": {
+          "lookPreset": null
+        }
+      },
+      "transfer": {
+        "keep": "High fill and saturation boost.",
+        "change": "Repaint the palette to the story's colours."
+      },
+      "entry": [
+        {
+          "symbol": "looks.preset",
+          "note": "Mount the preset group with scene().add(looks.preset(id)); overrides clamp through clampLookOverrides."
+        },
+        {
+          "symbol": "looks.describe",
+          "note": "Read the preset's v0 hdri, key, fog, background and grade before adjusting anything."
+        }
+      ],
+      "apply": {
+        "lookPreset": "illustrated"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "industrial-garage-sodium",
+      "title": "Industrial Garage",
+      "family": "material",
+      "camera": "orbit",
+      "movement": "impact",
+      "light": "practical",
+      "tags": [
+        "garage",
+        "workshop",
+        "industrial",
+        "concrete",
+        "metal",
+        "tools",
+        "gritty",
+        "car",
+        "damp floor",
+        "mechanic"
+      ],
+      "signature": "A damp concrete bay with a galvanized shutter, tools and a glossy car fender under hard, slightly cool light.",
+      "mechanism": "looks.preset('interior-industrial') uses the studio_small_08_1k IBL, a #e8ecef key at 2.0 from 55°/20°, a #101216 background, a 1.1 contrast grade and the arena-fight post preset; the garage set template builds a wet-pavement concrete floor, galvanized-zinc door, wood bench and car-paint fender.",
+      "risk": "The damp floor's reflections slide away from objects' contact points during an orbit, so props appear to float.",
+      "check": "Orbit 90° over 4 s; each prop's reflection must stay attached to its base (no gap larger than 2 px at contact).",
+      "build": {
+        "form": "Bench, door and fender give strong silhouettes; keep the floor visible.",
+        "surface": "Wet-pavement concrete is the defining surface; car paint gives one saturated hit.",
+        "optics": "Low orbit 0.6–1 m high to see the floor reflections.",
+        "timing": "Orbits of 4–6 s ending on an impact beat."
+      },
+      "control": {
+        "description": "Same garage, orbit and frames with the floor swapped from wetPavement to standard, so the damp reflections are the only change.",
+        "overrides": {
+          "materialFamily": {
+            "wetPavement": "standard"
+          }
+        }
+      },
+      "transfer": {
+        "keep": "Hard key, dark background and the damp floor.",
+        "change": "Swap the fender for the new hero prop; keep the floor."
+      },
+      "entry": [
+        {
+          "symbol": "looks.preset",
+          "note": "Mount the preset group with scene().add(looks.preset(id)); overrides clamp through clampLookOverrides."
+        },
+        {
+          "symbol": "makeSet641Material",
+          "note": "Creates the garage-concrete wetPavement floor."
+        }
+      ],
+      "apply": {
+        "lookPreset": "interior-industrial",
+        "setTemplateId": "garage"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "kerr-black-hole-lensing",
+      "title": "Kerr Black Hole Lensing",
+      "family": "science",
+      "camera": "orbit",
+      "movement": "turn",
+      "light": "space",
+      "tags": [
+        "black hole",
+        "kerr",
+        "lensing",
+        "accretion disk",
+        "relativity",
+        "space",
+        "doppler",
+        "photon ring",
+        "astronomy",
+        "gravity"
+      ],
+      "signature": "A dark shadow ringed by a bright, lopsided accretion disk whose far side is bent up over the top by gravity.",
+      "mechanism": "world.blackHole builds a relativistic Schwarzschild LUT or Kerr spin black hole with a Doppler-beamed accretion disk; the cosmic-stage set (kerr-black-hole preset) hosts it under the space look.",
+      "risk": "The thin photon ring aliases and shimmers on an orbit, and the Doppler-bright side can flicker when the disk sampling is coarse.",
+      "check": "Orbit 90° over 4 s and inspect the photon ring in a 200 px crop each frame; it should stay a continuous ring with no crawling stair-steps.",
+      "build": {
+        "form": "Centre the black hole with room for the lensed disk above and below.",
+        "surface": "Keep the disk hot and bright against a dark starfield.",
+        "optics": "Use a moderate inclination so the lensed far side shows.",
+        "timing": "Slow orbits (≥ 4 s for 90°) let the lensing change read."
+      },
+      "control": {
+        "description": "Same cosmic-stage document, seed, camera and frames with the space look preset removed, so the black hole is seen under default lighting.",
+        "overrides": {
+          "lookPreset": null
+        }
+      },
+      "transfer": {
+        "keep": "Keep a dark background and slow orbit.",
+        "change": "Change spin, inclination and disk temperature via blackHoleParams for a new story beat."
+      },
+      "entry": [
+        {
+          "symbol": "world.blackHole",
+          "note": "Builds the black hole and accretion disk."
+        },
+        {
+          "symbol": "cosmicPreset",
+          "note": "Set kerr-black-hole on the cosmic-stage set enhancement."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "cosmic-stage",
+        "lookPreset": "space"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "kodak-2383-print",
+      "title": "Kodak 2383 Print",
+      "family": "cinematography",
+      "camera": "push-in",
+      "movement": "reveal",
+      "light": "studio",
+      "tags": [
+        "film print",
+        "kodak",
+        "2383",
+        "cinematic",
+        "contrast",
+        "warm highlights",
+        "film grain",
+        "movie",
+        "rich colour",
+        "theatrical"
+      ],
+      "signature": "A rich theatrical print: deep neutral blacks, saturated colour and warm, gently rolled highlights.",
+      "mechanism": "effects.filmStock with the kodak-2383 stock applies an analytic print curve (low toe floor, steep toe, early shoulder, contrast 1.24, saturation 1.08) with cyan shadows and fine grain; the animation-studio set mounts it via lookPostPass.",
+      "risk": "Grain that is not seeded per frame can freeze into a static screen pattern, and the strong contrast crushes dark detail on moving subjects.",
+      "check": "On a 3 s push-in, check grain changes each frame (no frozen pattern) and that the darkest shadow patch on the subject stays above pure black.",
+      "build": {
+        "form": "Any subject; the print curve suits product, drama and documentary alike.",
+        "surface": "Avoid already high-contrast textures; the curve adds contrast.",
+        "optics": "Expose a little bright; the steep toe deepens shadows.",
+        "timing": "Works at any pace; push-ins sell the theatrical feel."
+      },
+      "control": {
+        "description": "Same document, seed, camera, lens, lights and frames with the post pass set to none, so the frame without the kodak-2383 print curve is the comparison.",
+        "overrides": {
+          "lookPostPass": "none"
+        }
+      },
+      "transfer": {
+        "keep": "Keep the print curve and moderate exposure.",
+        "change": "Change the key light warmth to match the new story mood."
+      },
+      "entry": [
+        {
+          "symbol": "effects.filmStock",
+          "note": "effects.filmStock({ stock: \"kodak-2383\" }) builds the print-curve post pass."
+        },
+        {
+          "symbol": "resolveLookPostPassSpec",
+          "note": "Maps the set's lookPostPass \"kodak-2383\" to the film-stock pass in animation-studio."
+        }
+      ],
+      "apply": {
+        "filmStock": "kodak-2383",
+        "lookPostPass": "kodak-2383"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "loch-mirror-calm",
+      "title": "Loch Mirror Calm",
+      "family": "optics",
+      "camera": "locked",
+      "movement": "loop",
+      "light": "day",
+      "tags": [
+        "loch",
+        "lake",
+        "mirror",
+        "calm water",
+        "highlands",
+        "reflection",
+        "still",
+        "mountains",
+        "after rain",
+        "serene"
+      ],
+      "signature": "A still highland lake that mirrors hills and cleared sky almost perfectly, with soft teal distance.",
+      "mechanism": "looks.preset(\"after-rain-loch\") applies the Edinburgh optics extension, balancing camera sky and IBL on grazing reflections so the water mirror matches the sky above it.",
+      "risk": "Any ripple or water animation can make the mirror image shimmer and break, and sky versus reflection colour mismatches show on a locked frame.",
+      "check": "On a locked 5 s shot, compare the mean colour of a sky patch and its mirrored patch in the water each second; the difference should stay small and stable.",
+      "build": {
+        "form": "Symmetric compositions with a horizon near the middle.",
+        "surface": "Very smooth water and dark, matte surrounding hills.",
+        "optics": "Soft daylight; avoid hard sun glints on the water.",
+        "timing": "Long locked holds or slow loops let the stillness read."
+      },
+      "control": {
+        "description": "Same shot, seed, camera and frames with the after-rain-loch preset removed, so the default lighting shows what the after-rain optics add.",
+        "overrides": {
+          "lookPreset": null
+        }
+      },
+      "transfer": {
+        "keep": "Keep the mirror water and centred horizon.",
+        "change": "Change the surrounding landforms and their silhouettes."
+      },
+      "entry": [
+        {
+          "symbol": "looks.preset",
+          "note": "Routes after-rain-loch to the Edinburgh optics extension."
+        },
+        {
+          "symbol": "water.surface",
+          "note": "Water plane that carries the mirror reflection."
+        }
+      ],
+      "apply": {
+        "lookPreset": "after-rain-loch"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "moebius-ink-line",
+      "title": "Ligne Claire Ink",
+      "family": "print",
+      "camera": "pull-back",
+      "movement": "reveal",
+      "light": "day",
+      "tags": [
+        "ink",
+        "line art",
+        "comic",
+        "ligne claire",
+        "outline",
+        "hatching",
+        "graphic novel",
+        "contour",
+        "bande dessinee"
+      ],
+      "signature": "Clean wobbling ink contours around every shape, hatched shadows and flat bright colour like a printed album.",
+      "mechanism": "looks.npr('moebius-ink') post pass draws wobble Sobel contours, hatches shadows and flattens to a ligne-claire palette; the animation-studio lookPostPass 'moebius-ink' mounts the same pass through resolveLookPostPassSpec.",
+      "risk": "The pass is screen-space (not world-pinned), so hatching swims across surfaces when the camera moves and contour wobble can look like flicker.",
+      "check": "On a 3 s pull-back, hatching in a large shadow area must not visibly slide relative to the surface (compare a 64 px patch every 10 frames).",
+      "build": {
+        "form": "Clear silhouettes with gaps between objects so contours read.",
+        "surface": "Flat colours; noisy textures turn into ink clutter.",
+        "optics": "Wide shots with slow moves keep swimming small.",
+        "timing": "Slow pull-backs of 4–6 s."
+      },
+      "control": {
+        "description": "Same scene and pull-back with the lookPostPass switched to none, keeping everything else.",
+        "overrides": {
+          "lookPostPass": "none"
+        }
+      },
+      "transfer": {
+        "keep": "Thick contours and flat palette.",
+        "change": "Adjust ink colour to the episode palette."
+      },
+      "entry": [
+        {
+          "symbol": "looks.npr",
+          "note": "Returns the NPR builder; mount its .postPass on app.post."
+        },
+        {
+          "symbol": "resolveLookPostPassSpec",
+          "note": "Maps the animation-studio lookPostPass id to the real engine post pass."
+        }
+      ],
+      "apply": {
+        "npr": "moebius-ink",
+        "lookPostPass": "moebius-ink"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "neon-arcade-glow",
+      "title": "Neon Arcade Glow",
+      "family": "graphic",
+      "camera": "push-in",
+      "movement": "loop",
+      "light": "night",
+      "tags": [
+        "arcade",
+        "neon",
+        "retro",
+        "game",
+        "cyan",
+        "glow",
+        "synthwave",
+        "night",
+        "saturated",
+        "fun"
+      ],
+      "signature": "Saturated cyan neon in a dim blue arcade, lighter fog than a night street, everything glowing.",
+      "mechanism": "looks.preset('neon-arcade') has no HDRI, a #7d9dd4 key at 0.7, half-density fog #12151c (60–320), a 1.15 contrast and saturation grade and the neon-night post preset with a #4de8ff accent.",
+      "risk": "Saturated emissives clip and lose their hue on a push-in as they fill more of the frame, and bloom pulses.",
+      "check": "Push in on a cyan sign over 3 s; the sign must keep its cyan hue (not white) in its centre on the last frame.",
+      "build": {
+        "form": "Cabinets and signs at several depths.",
+        "surface": "Emissive panels and glossy floors.",
+        "optics": "Wide lens, low height.",
+        "timing": "Loops of 4–8 s synced to music."
+      },
+      "control": {
+        "description": "Same arcade and push-in with the neon-arcade preset removed.",
+        "overrides": {
+          "lookPreset": null
+        }
+      },
+      "transfer": {
+        "keep": "Saturated emissives and light fog.",
+        "change": "Swap the accent colour for the brand."
+      },
+      "entry": [
+        {
+          "symbol": "looks.preset",
+          "note": "Mount the preset group with scene().add(looks.preset(id)); overrides clamp through clampLookOverrides."
+        },
+        {
+          "symbol": "looks.describe",
+          "note": "Read the preset's v0 hdri, key, fog, background and grade before adjusting anything."
+        }
+      ],
+      "apply": {
+        "lookPreset": "neon-arcade"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "neon-night-city",
+      "title": "Neon Night City",
+      "family": "cinematography",
+      "camera": "track",
+      "movement": "flow",
+      "light": "night",
+      "tags": [
+        "neon",
+        "night",
+        "city",
+        "cyberpunk",
+        "rain",
+        "reflections",
+        "blue",
+        "urban",
+        "street",
+        "noir"
+      ],
+      "signature": "A near-black street lit by cool moonlight and neon accents, with dense blue-black fog swallowing the distance.",
+      "mechanism": "looks.preset('night-city') has no HDRI (background exception), a neutral 0.85 fill, a weak #7d9dd4 key at 0.7, fog #070a12 (30–160), a -0.1 temperature grade and the neon-night post preset; environments.nightCinematic adds a cool 0.78 IBL for emissive-friendly reflections.",
+      "risk": "Emissive signs bloom and smear on a fast track, and dark areas band or crush to pure black when the camera moves through the fog.",
+      "check": "Track past a lit sign over 2 s; the sign's bloom radius must stay within 10% between first and last frame and the darkest 5% of pixels must not clip to 0.",
+      "build": {
+        "form": "Line the frame with emissive props at different depths so the fog grades them.",
+        "surface": "Glossy and wet materials pick up the neon; use emissive strength, not extra lights, for signs.",
+        "optics": "Wide lens close to the street; keep the horizon in fog.",
+        "timing": "Medium-speed tracks; hold on reflections for a beat."
+      },
+      "control": {
+        "description": "Same street, emissives and track with the night-city preset removed; the nightCinematic environment stays.",
+        "overrides": {
+          "lookPreset": null
+        }
+      },
+      "transfer": {
+        "keep": "Near-black base, cool key and emissive-only colour.",
+        "change": "Pick sign colours from the new brand palette; keep fog density."
+      },
+      "entry": [
+        {
+          "symbol": "looks.preset",
+          "note": "Mount the preset group with scene().add(looks.preset(id)); overrides clamp through clampLookOverrides."
+        },
+        {
+          "symbol": "environments.nightCinematic",
+          "note": "Cool low-key IBL with room for emissive lighting."
+        }
+      ],
+      "apply": {
+        "lookPreset": "night-city",
+        "environment": "nightCinematic"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "neutral-office-daylight",
+      "title": "Neutral Office Daylight",
+      "family": "architecture",
+      "camera": "track",
+      "movement": "transfer",
+      "light": "studio",
+      "tags": [
+        "office",
+        "workplace",
+        "neutral",
+        "clean",
+        "desk",
+        "monitors",
+        "corporate",
+        "saas",
+        "window",
+        "daylight"
+      ],
+      "signature": "A clean neutral office with oak floor, glowing monitors and a sunlit window, colour kept true.",
+      "mechanism": "looks.preset('interior-neutral') uses the studio_small_08_1k IBL, a #f2f4f7 key at 1.8 with shadows, a #17181b background, a neutral grade and the product-studio post preset; the office set template adds oak floor, desks, monitors and plants.",
+      "risk": "Monitor emissives and the window vista flicker or pulse as the track moves exposure across them.",
+      "check": "Track along the desks for 3 s; monitor screen luminance must vary less than 5% frame to frame.",
+      "build": {
+        "form": "Desks in rows give the track parallax; keep the window as a background plane.",
+        "surface": "Oak wood, brushed metal and velvet chairs; screens are emissive only.",
+        "optics": "35–50 mm at seated eye height.",
+        "timing": "Steady tracks of 3–5 s between desks."
+      },
+      "control": {
+        "description": "Same office set and track with the interior-neutral preset removed.",
+        "overrides": {
+          "lookPreset": null
+        }
+      },
+      "transfer": {
+        "keep": "Neutral white balance and the window as background.",
+        "change": "Swap monitor content and plants for the new brand."
+      },
+      "entry": [
+        {
+          "symbol": "looks.preset",
+          "note": "Mount the preset group with scene().add(looks.preset(id)); overrides clamp through clampLookOverrides."
+        },
+        {
+          "symbol": "looks.describe",
+          "note": "Read the preset's v0 hdri, key, fog, background and grade before adjusting anything."
+        }
+      ],
+      "apply": {
+        "lookPreset": "interior-neutral",
+        "setTemplateId": "office"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "north-sea-haar",
+      "title": "North Sea Haar",
+      "family": "optics",
+      "camera": "track",
+      "movement": "reveal",
+      "light": "day",
+      "tags": [
+        "haar",
+        "sea fog",
+        "mist",
+        "coastal",
+        "muted",
+        "teal",
+        "after rain",
+        "moody",
+        "fog",
+        "harbour"
+      ],
+      "signature": "A cold coastal mist that swallows the distance in teal-grey haze while foreground shapes stay readable.",
+      "mechanism": "looks.preset(\"after-rain-haar\") uses the Edinburgh optics extension with a short 90 m aerial depth, strong far-valley teal, heavier IBL horizon desaturation and reduced saturation for a misty print.",
+      "risk": "With short aerial depth, objects fade in and out abruptly as a tracking camera changes their distance, and banding can appear in the smooth haze gradient.",
+      "check": "Track sideways for 4 s past three objects at 20 m, 60 m and 120 m; their haze amount should change smoothly with distance and the sky gradient should show no banding steps.",
+      "build": {
+        "form": "Layer the scene in depth: a clear foreground, a mid-ground and a far line that disappears into mist.",
+        "surface": "Use muted, damp materials; strong colours fight the desaturated print.",
+        "optics": "Keep lighting soft; the haze is the light source in this look.",
+        "timing": "Slow lateral tracks show the depth layering best."
+      },
+      "control": {
+        "description": "Same shot, seed, camera and frames with the after-rain-haar preset removed, so the default lighting shows what the after-rain optics add.",
+        "overrides": {
+          "lookPreset": null
+        }
+      },
+      "transfer": {
+        "keep": "Keep depth layering and the short aerial distance.",
+        "change": "Change the far-air colour mood through the preset's options when the new location is warmer."
+      },
+      "entry": [
+        {
+          "symbol": "looks.preset",
+          "note": "Accepts after-rain-haar and routes to the Edinburgh optics extension."
+        },
+        {
+          "symbol": "looks.edinburgh",
+          "note": "Exposes the aerial depth and teal options."
+        }
+      ],
+      "apply": {
+        "lookPreset": "after-rain-haar"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "oil-impasto-strokes",
+      "title": "Oil Impasto Strokes",
+      "family": "painterly",
+      "camera": "orbit",
+      "movement": "turn",
+      "light": "studio",
+      "tags": [
+        "oil",
+        "impasto",
+        "brushstrokes",
+        "painterly",
+        "canvas",
+        "thick paint",
+        "fine art",
+        "texture",
+        "gallery"
+      ],
+      "signature": "Thick, ridged brushstrokes that sit on the object's surface and catch a small specular glint where the paint ridges face the key light.",
+      "mechanism": "looks.npr(\"oil-impasto-strokes\") generates world-pinned brushstroke splats oriented along surface curvature and light isophotes, with a post pass that adds bristle furrows and ridge specular.",
+      "risk": "Strokes must stay glued to the surface during an orbit; if splat density is too low the silhouette breaks into gaps, and ridge glints can sparkle frame to frame on fast turns.",
+      "check": "On a 4 s orbit, sample frames at 0 s, 2 s and 4 s and confirm a chosen stroke stays on the same surface patch (no screen-space swimming) and the silhouette has no holes.",
+      "build": {
+        "form": "Favour broad, curved forms with clear planes; thin wires and tiny props turn into stroke noise.",
+        "surface": "Keep base colours flat and saturated so the stroke field supplies the texture.",
+        "optics": "Use one strong key light so ridge glints read as directional relief.",
+        "timing": "Slow orbits and turntables (≥ 4 s per half turn) let the relief read without glint flicker."
+      },
+      "control": {
+        "description": "Same shot, seed, camera and lights with the NPR preset removed, so the plain shaded mesh shows what the strokes add.",
+        "overrides": {
+          "npr": null
+        }
+      },
+      "transfer": {
+        "keep": "Keep world-pinned strokes, one key light and slow camera moves.",
+        "change": "Change stroke colours and scale to the new subject's size; larger subjects need larger strokes."
+      },
+      "entry": [
+        {
+          "symbol": "looks.npr",
+          "note": "Builds the oil-impasto-strokes NPR look and its post pass."
+        },
+        {
+          "symbol": "generateOilImpastoSplatField",
+          "note": "Rendering helper that places the oriented stroke splats."
+        }
+      ],
+      "apply": {
+        "npr": "oil-impasto-strokes"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "oil-paint-impasto-pass",
+      "title": "Oil Paint Pass",
+      "family": "painterly",
+      "camera": "orbit",
+      "movement": "turn",
+      "light": "studio",
+      "tags": [
+        "oil paint",
+        "painterly",
+        "canvas",
+        "brush",
+        "art",
+        "gallery",
+        "classic",
+        "texture",
+        "warm",
+        "still life"
+      ],
+      "signature": "The whole frame reads like an oil painting, with blended colour patches and canvas-like texture over the shaded scene.",
+      "mechanism": "lookPostPass oil-paint mounts looks.stylized(\"oil-paint\").postPass, a screen-domain painterly filter over the shaded frame.",
+      "risk": "As a post filter, its brush patches can shimmer or swim during orbits, especially on high-contrast edges.",
+      "check": "Orbit for 4 s and compare a high-contrast edge across consecutive frames; patches should change gradually, not flicker.",
+      "build": {
+        "form": "Still-life style subjects with clear, large shapes.",
+        "surface": "Rich, warm materials that suit painting.",
+        "optics": "One soft key and a modest fill.",
+        "timing": "Slow orbits keep the patch motion calm."
+      },
+      "control": {
+        "description": "Same document, seed, camera, lens, lights and frames with lookPostPass set to none, so the frame without the oil-paint pass is the comparison.",
+        "overrides": {
+          "lookPostPass": "none"
+        }
+      },
+      "transfer": {
+        "keep": "Keep large shapes and slow moves.",
+        "change": "Change the palette through set lighting rather than the pass."
+      },
+      "entry": [
+        {
+          "symbol": "looks.stylized",
+          "note": "Builds the oil-paint look and its postPass."
+        },
+        {
+          "symbol": "resolveLookPostPassSpec",
+          "note": "Maps lookPostPass oil-paint to the stylized pass."
+        }
+      ],
+      "apply": {
+        "lookPostPass": "oil-paint"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "overcast-soft-daylight",
+      "title": "Overcast Soft Daylight",
+      "family": "nature",
+      "camera": "follow",
+      "movement": "transfer",
+      "light": "overcast",
+      "tags": [
+        "overcast",
+        "cloudy",
+        "soft light",
+        "diffuse",
+        "grey sky",
+        "documentary",
+        "muted",
+        "calm",
+        "flat light"
+      ],
+      "signature": "Shadowless grey daylight with gently muted colour, where shape comes from the soft sky rather than a sun.",
+      "mechanism": "looks.preset('overcast') keeps the autumn_field_puresky_1k IBL at 0.9 intensity, a cool #e8edf2 key at 2.2, grey fog #8f9aa3 (25–150), a 0.9 saturation grade and the daylight-outdoor post preset.",
+      "risk": "With soft light, forms go flat when the subject moves away from camera, and the fog starts eating mid-ground detail on a follow shot.",
+      "check": "Follow the subject for 4 s while it walks 5 m away; its silhouette contrast against the background must stay above 1.5:1 on the last frame.",
+      "build": {
+        "form": "Rely on silhouette and value separation, since there is no hard shadow to model the form.",
+        "surface": "Saturated accent colours read well against the muted grade; wet surfaces look natural here.",
+        "optics": "Slightly longer lens (50–85 mm) to compress the grey background.",
+        "timing": "Steady follow moves; avoid long static holds that expose the lack of contrast."
+      },
+      "control": {
+        "description": "Same follow move and blocking with the overcast preset removed.",
+        "overrides": {
+          "lookPreset": null
+        }
+      },
+      "transfer": {
+        "keep": "Low contrast, muted saturation and the grey horizon fog.",
+        "change": "Push fog further back for wider shots so the mid-ground survives."
+      },
+      "entry": [
+        {
+          "symbol": "looks.preset",
+          "note": "Mount the preset group with scene().add(looks.preset(id)); overrides clamp through clampLookOverrides."
+        },
+        {
+          "symbol": "looks.describe",
+          "note": "Read the preset's v0 hdri, key, fog, background and grade before adjusting anything."
+        }
+      ],
+      "apply": {
+        "lookPreset": "overcast"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "painted-valley-world",
+      "title": "Painted Valley World",
+      "family": "painterly",
+      "camera": "crane",
+      "movement": "reveal",
+      "light": "day",
+      "tags": [
+        "painted",
+        "landscape",
+        "meadow",
+        "storybook",
+        "illustration",
+        "valley",
+        "soft",
+        "pastoral",
+        "brush",
+        "world-pinned"
+      ],
+      "signature": "A sunny meadow that reads like a painted landscape, with soft brush texture pinned to the world rather than the screen.",
+      "mechanism": "lookPostPass painted-valley mounts looks.stylized(\"painted-valley\").postPass on the meadow set template (lush grass, botanical foliage, brook) for a world-pinned painted grade.",
+      "risk": "If the paint texture is not world-pinned it swims across the landscape during a crane, and grass motion can turn to mush under the filter.",
+      "check": "Crane up for 4 s and confirm a texture mark on a hill stays on the hill across the move, and grass blades remain distinguishable.",
+      "build": {
+        "form": "Open landscapes with rolling hills, trees and a brook.",
+        "surface": "Saturated natural greens and sky blues.",
+        "optics": "Bright, soft daylight.",
+        "timing": "Rising crane reveals over the valley suit the look."
+      },
+      "control": {
+        "description": "Same document, seed, camera, lens, lights and frames with lookPostPass set to none, so the frame without the painted-valley pass is the comparison.",
+        "overrides": {
+          "lookPostPass": "none"
+        }
+      },
+      "transfer": {
+        "keep": "Keep the meadow set and slow crane reveals.",
+        "change": "Change the hero subject placed in the valley."
+      },
+      "entry": [
+        {
+          "symbol": "looks.stylized",
+          "note": "Builds the painted-valley world-pinned look and its postPass."
+        },
+        {
+          "symbol": "resolveLookPostPassSpec",
+          "note": "Maps lookPostPass painted-valley to the stylized pass."
+        }
+      ],
+      "apply": {
+        "lookPostPass": "painted-valley",
+        "setTemplateId": "meadow"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "polar-night-aurora",
+      "title": "Polar Night Aurora",
+      "family": "nature",
+      "camera": "tilt",
+      "movement": "loop",
+      "light": "night",
+      "tags": [
+        "aurora",
+        "polar",
+        "northern lights",
+        "night sky",
+        "cold",
+        "moonlight",
+        "garden",
+        "glow",
+        "pond",
+        "magical"
+      ],
+      "signature": "A cold blue night where an aurora hangs over a glowing garden pond and moonlit hills.",
+      "mechanism": "looks.preset('polar-night') has no HDRI, a #8fb0d8 key at 0.5, deep fog #04070d (35–200), a -0.2 temperature grade and the cinematic-film post preset; the moon-garden set template adds auroraNightSky, crystalWater, lushGrass and VSM shadows.",
+      "risk": "The aurora ribbon and pond reflection animate on their own clocks, so on a tilt the reflection drifts out of sync with the sky and low light shows noise in the grade.",
+      "check": "Tilt up from the pond to the sky over 3 s; the pond reflection must show the aurora's colour on the same frames and the sky gradient must not band (no steps larger than 2 code values).",
+      "build": {
+        "form": "Low camera with the pond in the foreground and the moon high right.",
+        "surface": "Subsurface moon orb and wet-pavement pond carry the glow; keep everything else dark.",
+        "optics": "Wide lens, slow tilts; let the moon act as the key direction.",
+        "timing": "Seamless loops of 6–10 s, matching the aurora's drift."
+      },
+      "control": {
+        "description": "Same moon-garden set, tilt and frames without the polar-night preset.",
+        "overrides": {
+          "lookPreset": null
+        }
+      },
+      "transfer": {
+        "keep": "Cold key, near-black fog and the pond reflection.",
+        "change": "Swap garden dressing for the new location; keep the water plane for the reflection."
+      },
+      "entry": [
+        {
+          "symbol": "looks.preset",
+          "note": "Mount the preset group with scene().add(looks.preset(id)); overrides clamp through clampLookOverrides."
+        },
+        {
+          "symbol": "auroraNightSky",
+          "note": "Set flag that enables the aurora sky on the set."
+        }
+      ],
+      "apply": {
+        "lookPreset": "polar-night",
+        "setTemplateId": "moon-garden"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "portrait-soft-key",
+      "title": "Portrait Soft Key",
+      "family": "cinematography",
+      "camera": "locked",
+      "movement": "turn",
+      "light": "studio",
+      "tags": [
+        "portrait",
+        "headshot",
+        "soft light",
+        "interview",
+        "face",
+        "talking head",
+        "flattering",
+        "warm skin",
+        "close-up"
+      ],
+      "signature": "A flattering warm key on a face with a gentle cool rim and a muted plum backdrop.",
+      "mechanism": "looks.preset('portrait') has no HDRI and zero environment intensity, a 0.55 neutral fill, a #fff1e5 key at 1.9 from 40°/38°, a #dae5ff rim at 0.85 and a #484048 background; its post preset is not applied (applyPostPreset false), framing 0.55–0.9.",
+      "risk": "Head turns move the nose shadow across the cheek and the low fill lets eye sockets go dark.",
+      "check": "Over a 2 s head turn of 30°, both eyes must stay above 25% luminance on every frame.",
+      "build": {
+        "form": "Head and shoulders filling 55–90% of frame height.",
+        "surface": "Skin and hair; avoid glossy props near the face.",
+        "optics": "85 mm equivalent, locked camera at eye height.",
+        "timing": "Long locked holds; let the performance move."
+      },
+      "control": {
+        "description": "Same locked frame and performance with the portrait preset removed.",
+        "overrides": {
+          "lookPreset": null
+        }
+      },
+      "transfer": {
+        "keep": "Warm key at 40° and soft fill.",
+        "change": "Rotate the key azimuth to the subject's better side."
+      },
+      "entry": [
+        {
+          "symbol": "looks.preset",
+          "note": "Mount the preset group with scene().add(looks.preset(id)); overrides clamp through clampLookOverrides."
+        },
+        {
+          "symbol": "looks.describe",
+          "note": "Read the preset's v0 hdri, key, fog, background and grade before adjusting anything."
+        }
+      ],
+      "apply": {
+        "lookPreset": "portrait"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "product-studio-sweep",
+      "title": "Product Studio Sweep",
+      "family": "optics",
+      "camera": "orbit",
+      "movement": "turn",
+      "light": "studio",
+      "tags": [
+        "product",
+        "studio",
+        "turntable",
+        "packshot",
+        "softbox",
+        "clean",
+        "commercial",
+        "hero shot",
+        "reflections",
+        "e-commerce"
+      ],
+      "signature": "A product on a soft studio sweep with broad softbox highlights and a floor that fades into the background.",
+      "mechanism": "looks.preset('product-studio') uses the studio_small_08_1k IBL, a white 2.4 key with shadows, a #2b2f36 background and the product-studio post preset; environments.productHero adds soft product reflections and the studio set template a wet-pavement spec floor with VSM shadows.",
+      "risk": "On a turntable the softbox highlight jumps between faces and the contact shadow can detach from the product base.",
+      "check": "Rotate the product 360° over 6 s; the highlight must travel continuously across surfaces and the contact shadow must stay under the base every frame.",
+      "build": {
+        "form": "One hero product centred on a plinth; nothing else in frame.",
+        "surface": "Glossy and metallic finishes show the softbox; matte products need the rim.",
+        "optics": "50–85 mm, camera slightly above product height.",
+        "timing": "Turntable or orbit of 6–10 s, steady speed."
+      },
+      "control": {
+        "description": "Same product, studio set, productHero environment and orbit with only the product-studio preset removed.",
+        "overrides": {
+          "lookPreset": null
+        }
+      },
+      "transfer": {
+        "keep": "Soft broad highlights and a seamless floor.",
+        "change": "Shift the background tone to the product's contrast colour."
+      },
+      "entry": [
+        {
+          "symbol": "looks.preset",
+          "note": "Mount the preset group with scene().add(looks.preset(id)); overrides clamp through clampLookOverrides."
+        },
+        {
+          "symbol": "environments.productHero",
+          "note": "Soft product photography IBL."
+        },
+        {
+          "symbol": "heroStage",
+          "note": "Studio IBL plus hero rig and fading floor."
+        }
+      ],
+      "apply": {
+        "lookPreset": "product-studio",
+        "environment": "productHero",
+        "setTemplateId": "studio"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "ps1-retro-wobble",
+      "title": "PS1 Retro Wobble",
+      "family": "graphic",
+      "camera": "follow",
+      "movement": "loop",
+      "light": "practical",
+      "tags": [
+        "ps1",
+        "retro",
+        "low poly",
+        "90s",
+        "vertex snap",
+        "dither",
+        "nostalgia",
+        "psx",
+        "lo-fi",
+        "game"
+      ],
+      "signature": "Vertices snap and wobble, textures warp affinely and colour drops to dithered 15-bit like a 1990s console.",
+      "mechanism": "looks.npr('ps1-retro') adds a clip-space vertex-snap and affine-UV companion material plus an RGB555 Bayer-dither post pass.",
+      "risk": "Vertex snapping jitters more as the camera moves, and on a follow the subject can wobble enough to look broken rather than retro.",
+      "check": "Follow the subject for 3 s; its silhouette must stay within ±2 px of its unsnapped position per frame.",
+      "build": {
+        "form": "Low-poly models with chunky textures.",
+        "surface": "Small textures; avoid smooth gradients.",
+        "optics": "Wide FOV, low resolution feel.",
+        "timing": "Looping gameplay-like moves of 4–6 s."
+      },
+      "control": {
+        "description": "Same scene and follow with the NPR pass removed.",
+        "overrides": {
+          "npr": null
+        }
+      },
+      "transfer": {
+        "keep": "Vertex snap and dither.",
+        "change": "Reduce snap for close-ups."
+      },
+      "entry": [
+        {
+          "symbol": "looks.npr",
+          "note": "Returns the NPR builder; mount its .postPass on app.post."
+        }
+      ],
+      "apply": {
+        "npr": "ps1-retro"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "rain-slick-pavement",
+      "title": "Rain-Slick Pavement",
+      "family": "material",
+      "camera": "follow",
+      "movement": "transfer",
+      "light": "night",
+      "tags": [
+        "rain",
+        "wet",
+        "puddles",
+        "neon",
+        "reflections",
+        "night city",
+        "street",
+        "pavement",
+        "asphalt",
+        "urban",
+        "noir"
+      ],
+      "signature": "Night streets where neon signs and lamps smear into long, glossy reflections across wet pavement.",
+      "mechanism": "material.wetPavement gives the ground a wet, low-roughness response with puddle variation, lit by the night-city look and the nightCinematic environment; weather.wetGround can drive wetness alongside rain.",
+      "risk": "Reflections detach from contact points when subjects move, and screen-space reflections can vanish at frame edges during a follow.",
+      "check": "Follow a walking subject for 3 s and check its reflection stays attached at the feet and does not cut off as it nears the frame edge.",
+      "build": {
+        "form": "Streets with signage, lamps and storefront emissives.",
+        "surface": "Wet pavement or asphalt ground; dry, darker walls.",
+        "optics": "Many small coloured practicals; keep the key light weak.",
+        "timing": "Follow at walking pace so reflections stretch and move."
+      },
+      "control": {
+        "description": "Same shot, seed, camera, lights and frames with the wet pavement swapped to a standard dry material.",
+        "overrides": {
+          "materialFamily": {
+            "wetPavement": "standard"
+          }
+        }
+      },
+      "transfer": {
+        "keep": "Keep wet ground and many coloured practicals.",
+        "change": "Change sign colours and street layout for the new location."
+      },
+      "entry": [
+        {
+          "symbol": "material.wetPavement",
+          "note": "Wet ground material for puddles and glossy reflections."
+        },
+        {
+          "symbol": "weather.wetGround",
+          "note": "Weather-driven wetness on the ground."
+        },
+        {
+          "symbol": "environments.nightCinematic",
+          "note": "Cool low-key environment for night scenes."
+        }
+      ],
+      "apply": {
+        "lookPreset": "night-city",
+        "environment": "nightCinematic"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "ringed-planet-limb",
+      "title": "Ringed Planet Limb",
+      "family": "science",
+      "camera": "pull-back",
+      "movement": "reveal",
+      "light": "space",
+      "tags": [
+        "planet",
+        "rings",
+        "saturn",
+        "atmosphere",
+        "limb",
+        "orbit",
+        "space",
+        "astronomy",
+        "terminator",
+        "scale"
+      ],
+      "signature": "A planet whose thin atmosphere glows at the limb, with rings casting a crisp shadow across the globe.",
+      "mechanism": "world.planet renders a Rayleigh/Mie/ozone atmosphere from ground to orbit with optional shadowed rings, mounted on the cosmic-stage set under the space look.",
+      "risk": "The atmospheric limb glow can band or pulse as distance changes in a pull-back, and ring shadows can shimmer along the terminator.",
+      "check": "Pull back for 4 s and track the limb glow width as a fraction of planet radius; it should change smoothly with no banding steps.",
+      "build": {
+        "form": "Frame the planet off-centre with the terminator visible.",
+        "surface": "Keep ring material thin and slightly translucent.",
+        "optics": "Light from one distant sun at a raking angle.",
+        "timing": "Pull-backs from the limb to the full planet sell scale."
+      },
+      "control": {
+        "description": "Same cosmic-stage document, seed, camera and frames with the space look preset removed, so the planet is seen under default lighting.",
+        "overrides": {
+          "lookPreset": null
+        }
+      },
+      "transfer": {
+        "keep": "Keep raking sunlight and a visible terminator.",
+        "change": "Change planet preset, ring presence and tilt via planetParams."
+      },
+      "entry": [
+        {
+          "symbol": "world.planet",
+          "note": "Builds the atmospheric planet and its rings."
+        },
+        {
+          "symbol": "cosmicPreset",
+          "note": "earth-saturn-rings or mars-orbit on the cosmic-stage set."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "cosmic-stage",
+        "lookPreset": "space"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "sumi-e-ink-wash",
+      "title": "Sumi-e Ink Wash",
+      "family": "painterly",
+      "camera": "track",
+      "movement": "flow",
+      "light": "overcast",
+      "tags": [
+        "sumi-e",
+        "ink wash",
+        "brush",
+        "rice paper",
+        "calligraphy",
+        "zen",
+        "monochrome",
+        "east asian",
+        "watercolor",
+        "minimal"
+      ],
+      "signature": "Diluted black ink washes bleeding at wet edges over grainy rice paper, colour reduced to tones of ink.",
+      "mechanism": "looks.npr('sumi-e-wash') post pass dilutes tone into ink washes, adds wet-edge bleed and a rice-paper grain.",
+      "risk": "Paper grain is fixed to the screen, so on a track the scene slides under a static texture and wet edges flicker.",
+      "check": "Track 3 s; wet-edge bleed around the main subject must stay the same width (±2 px) across frames.",
+      "build": {
+        "form": "Sparse composition with empty space.",
+        "surface": "Low-detail forms; ink does the texture.",
+        "optics": "Long lens, gentle tracks.",
+        "timing": "Slow flowing moves of 5–8 s."
+      },
+      "control": {
+        "description": "Same scene and track with the NPR pass removed.",
+        "overrides": {
+          "npr": null
+        }
+      },
+      "transfer": {
+        "keep": "Monochrome ink and empty space.",
+        "change": "Add one colour accent for the subject if needed."
+      },
+      "entry": [
+        {
+          "symbol": "looks.npr",
+          "note": "Returns the NPR builder; mount its .postPass on app.post."
+        }
+      ],
+      "apply": {
+        "npr": "sumi-e-wash"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "sunfall-polarized-print",
+      "title": "Sunfall Polarized Print",
+      "family": "cinematography",
+      "camera": "track",
+      "movement": "reveal",
+      "light": "golden",
+      "tags": [
+        "sunfall",
+        "polarized",
+        "daylight",
+        "cinema print",
+        "depth",
+        "warm",
+        "film",
+        "sunset",
+        "landscape",
+        "aerial perspective"
+      ],
+      "signature": "A warm, late daylight film print where depth separates the frame: near subjects warm and contrasty, distance cooled and softened.",
+      "mechanism": "looks.preset(\"sunfall-cinema\") routes to the Edinburgh optics extension's depth-aware polarized daylight print, grading by scene depth rather than only by colour.",
+      "risk": "Because the grade reads depth, objects crossing depth bands during a track can change colour visibly, and depth edges can halo.",
+      "check": "Track past a foreground post for 3 s and confirm its colour stays constant while the background shifts, with no bright halo along its edge.",
+      "build": {
+        "form": "Clear depth layering: foreground subject, mid-ground and far landscape.",
+        "surface": "Natural materials with warm albedo.",
+        "optics": "Low sun behind or to the side of the subject.",
+        "timing": "Steady tracking moves show the depth separation."
+      },
+      "control": {
+        "description": "Same shot, seed, camera and frames with the sunfall-cinema preset removed, so the ungraded scene shows the depth grade's contribution.",
+        "overrides": {
+          "lookPreset": null
+        }
+      },
+      "transfer": {
+        "keep": "Keep strong depth layering and a low sun.",
+        "change": "Change the subject and landscape; keep the far plane open."
+      },
+      "entry": [
+        {
+          "symbol": "looks.preset",
+          "note": "Routes sunfall-cinema to the Edinburgh optics extension."
+        },
+        {
+          "symbol": "looks.edinburgh",
+          "note": "Direct builder for the same depth-aware print."
+        }
+      ],
+      "apply": {
+        "lookPreset": "sunfall-cinema"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "tungsten-500t-night",
+      "title": "Tungsten 500T Night",
+      "family": "cinematography",
+      "camera": "track",
+      "movement": "flow",
+      "light": "practical",
+      "tags": [
+        "tungsten",
+        "500t",
+        "night",
+        "film",
+        "grain",
+        "practical lights",
+        "warm",
+        "halation",
+        "moody",
+        "interior"
+      ],
+      "signature": "Night interiors under practical lamps: warm highlights, blue-cyan shadows and visible, lively grain.",
+      "mechanism": "effects.filmStock with the tungsten-500t stock applies the strongest cyan shadow split and warm highlight tint of the three stocks, an early shoulder and the heaviest default grain; lookPostPass mounts it in animation-studio sets.",
+      "risk": "Heavy grain on a dark frame boils noticeably and can trip compression into blocking on fast moves.",
+      "check": "Track for 3 s through a dim area and measure frame-to-frame noise in a flat dark patch; it should be fine-grained and not form blocks in the encoded MP4.",
+      "build": {
+        "form": "Interiors and streets lit by visible lamps and screens.",
+        "surface": "Warm practical emissives against cooler fill.",
+        "optics": "Keep practicals in frame; the stock is tuned for warm tungsten sources.",
+        "timing": "Slower tracks keep the grain from overwhelming detail."
+      },
+      "control": {
+        "description": "Same document, seed, camera, lens, lights and frames with the post pass set to none, so the frame without the tungsten-500t print curve is the comparison.",
+        "overrides": {
+          "lookPostPass": "none"
+        }
+      },
+      "transfer": {
+        "keep": "Keep visible practical lamps and the warm/cool split.",
+        "change": "Change the practicals' positions to frame the new subject."
+      },
+      "entry": [
+        {
+          "symbol": "effects.filmStock",
+          "note": "effects.filmStock({ stock: \"tungsten-500t\" }) builds the print-curve post pass."
+        },
+        {
+          "symbol": "resolveLookPostPassSpec",
+          "note": "Maps the set's lookPostPass \"tungsten-500t\" to the film-stock pass in animation-studio."
+        }
+      ],
+      "apply": {
+        "filmStock": "tungsten-500t",
+        "lookPostPass": "tungsten-500t"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "underwater-caustic-blue",
+      "title": "Underwater Blue",
+      "family": "nature",
+      "camera": "follow",
+      "movement": "flow",
+      "light": "underwater",
+      "tags": [
+        "underwater",
+        "ocean",
+        "sea",
+        "deep",
+        "blue",
+        "teal",
+        "murky",
+        "marine",
+        "diving",
+        "aquatic"
+      ],
+      "signature": "A teal-blue underwater world where everything fades into dense green-blue murk within a few metres.",
+      "mechanism": "looks.preset('underwater') has no HDRI, a 0.65 neutral fill, a #9fd4c8 key at 1.6, short fog #05202b (5–60), a -0.15 temperature grade and the underwater post preset; environments.underwater provides the world underwater environment.",
+      "risk": "Short fog makes the subject pop in and out as distance changes on a follow, and fog banding is visible in smooth gradients.",
+      "check": "Follow a subject swimming from 3 m to 8 m over 4 s; its contrast must fall smoothly (no step larger than 10% between consecutive frames).",
+      "build": {
+        "form": "Keep subjects within 10 m; use silhouettes against the murk.",
+        "surface": "Low-saturation materials; emissive accents read like bioluminescence.",
+        "optics": "Wide lens close to the subject; avoid long lenses.",
+        "timing": "Slow floating follows of 4–8 s."
+      },
+      "control": {
+        "description": "Same follow and subject with the underwater preset removed, keeping the underwater environment.",
+        "overrides": {
+          "lookPreset": null
+        }
+      },
+      "transfer": {
+        "keep": "Short teal fog and cool key.",
+        "change": "Adjust fog far distance for larger subjects like whales or wrecks."
+      },
+      "entry": [
+        {
+          "symbol": "looks.preset",
+          "note": "Mount the preset group with scene().add(looks.preset(id)); overrides clamp through clampLookOverrides."
+        },
+        {
+          "symbol": "environments.underwater",
+          "note": "World underwater environment builder."
+        }
+      ],
+      "apply": {
+        "lookPreset": "underwater",
+        "environment": "underwater"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "virtual-shadow-soft-contact",
+      "title": "Virtual Shadow Soft Contact",
+      "family": "sculpture",
+      "camera": "orbit",
+      "movement": "turn",
+      "light": "studio",
+      "tags": [
+        "shadows",
+        "soft shadows",
+        "contact shadow",
+        "grounding",
+        "studio",
+        "product",
+        "vsm",
+        "realistic",
+        "plinth",
+        "turntable"
+      ],
+      "signature": "Objects sit firmly on the floor with crisp contact shadows that soften smoothly with distance.",
+      "mechanism": "shadows.vsm (virtual shadow maps) plus shadows.contact give detailed, softening shadows; the animation-studio studio set enables them with set.enhancement641.vsmShadows under the interior-neutral look.",
+      "risk": "Shadow edges can crawl or pop as virtual pages update during an orbit, and contact shadows can lift off at the base.",
+      "check": "Orbit for 4 s and compare the shadow under the object's base every 0.5 s; it should stay attached with no popping edge.",
+      "build": {
+        "form": "Objects on a simple floor or plinth.",
+        "surface": "Neutral matte floor so shadows read clearly.",
+        "optics": "One dominant key with soft fill.",
+        "timing": "Slow turntable or orbit moves."
+      },
+      "control": {
+        "description": "Same studio set, look, seed, camera and frames with virtual shadow maps and real shadow casting turned off, so the comparison shows exactly what the soft contact shadows add.",
+        "overrides": {
+          "shadows": null
+        }
+      },
+      "transfer": {
+        "keep": "Keep the simple floor and dominant key.",
+        "change": "Change subject and plinth; shadows adapt automatically."
+      },
+      "entry": [
+        {
+          "symbol": "shadows.vsm",
+          "note": "Virtual shadow maps for detailed soft shadows."
+        },
+        {
+          "symbol": "shadows.contact",
+          "note": "Screen-space contact shadows at the base."
+        },
+        {
+          "symbol": "vsmShadows",
+          "note": "Set enhancement flag in animation-studio."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "studio",
+        "lookPreset": "interior-neutral"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "volumetric-campfire",
+      "title": "Volumetric Campfire",
+      "family": "cinematography",
+      "camera": "push-in",
+      "movement": "flow",
+      "light": "practical",
+      "tags": [
+        "fire",
+        "campfire",
+        "flames",
+        "warm",
+        "glow",
+        "night",
+        "volumetric",
+        "embers",
+        "flicker",
+        "cosy"
+      ],
+      "signature": "Living volumetric flames that throw warm, flickering light over faces and surroundings in an otherwise dark space.",
+      "mechanism": "effects.fire builds a volumetric fire node lit within the interior-industrial look, with the tungsten-500t film stock warming highlights and adding grain.",
+      "risk": "Flame volume can show slicing or banding when the camera moves through it, and flicker can strobe if the fire time is not deterministic.",
+      "check": "Push in for 3 s toward the fire and check the flame volume shows no slice lines and that the same frame rendered twice is identical.",
+      "build": {
+        "form": "Place the fire low and central with subjects around it.",
+        "surface": "Rough, matte surroundings catch the warm light best.",
+        "optics": "Keep other light weak so the fire leads.",
+        "timing": "Slow push-ins let flicker and glow read."
+      },
+      "control": {
+        "description": "Same shot, seed, camera, fire and frames with the film stock removed, so the fire is seen without the tungsten print curve and grain.",
+        "overrides": {
+          "filmStock": null
+        }
+      },
+      "transfer": {
+        "keep": "Keep the fire as the main light and a dark surround.",
+        "change": "Change fire size and placement for the new scene."
+      },
+      "entry": [
+        {
+          "symbol": "effects.fire",
+          "note": "Builds the volumetric fire node."
+        },
+        {
+          "symbol": "effects.filmStock",
+          "note": "tungsten-500t print curve for warm highlights."
+        }
+      ],
+      "apply": {
+        "lookPreset": "interior-industrial",
+        "filmStock": "tungsten-500t"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "warm-interior-kitchen",
+      "title": "Warm Interior Kitchen",
+      "family": "architecture",
+      "camera": "push-in",
+      "movement": "transfer",
+      "light": "practical",
+      "tags": [
+        "kitchen",
+        "interior",
+        "warm",
+        "cozy",
+        "home",
+        "cooking",
+        "wood",
+        "tiles",
+        "pendant lamps",
+        "domestic"
+      ],
+      "signature": "A cosy kitchen of honey wood, glazed tile and brushed steel under a warm amber key.",
+      "mechanism": "looks.preset('interior-warm') uses the studio_small_08_1k IBL, a #ffe3c2 key at 2.0 with shadows, a dark #1c1712 background, a +0.15 temperature grade and the cinematic-film post preset; the kitchen set template builds wood cabinets, ceramic tile and brushed-metal appliances.",
+      "risk": "Brushed-metal appliances flash as the camera pushes in and the warm grade turns skin and wood the same orange.",
+      "check": "Push in 1.5 m over 3 s toward the counter; appliance highlights must not exceed 3 frames of clipping and the wood and ceramic must stay distinct in hue (at least 15° apart).",
+      "build": {
+        "form": "Counter-height staging with cabinets behind; keep the hero action on the counter.",
+        "surface": "Wood, ceramic and brushed metal are the palette; add one cool accent to break the warmth.",
+        "optics": "35 mm at counter height, gentle push-ins.",
+        "timing": "Hand-off moves between stations of 3–5 s."
+      },
+      "control": {
+        "description": "Same kitchen set and push-in with the interior-warm preset removed.",
+        "overrides": {
+          "lookPreset": null
+        }
+      },
+      "transfer": {
+        "keep": "Warm key, dark background and wood-dominant palette.",
+        "change": "Swap cabinet colour or tile for the new home; keep the warm temperature."
+      },
+      "entry": [
+        {
+          "symbol": "looks.preset",
+          "note": "Mount the preset group with scene().add(looks.preset(id)); overrides clamp through clampLookOverrides."
+        },
+        {
+          "symbol": "makeSet641Material",
+          "note": "Builds the set's wood, ceramic and brushed-metal materials."
+        }
+      ],
+      "apply": {
+        "lookPreset": "interior-warm",
+        "setTemplateId": "kitchen"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "watercolour-wash-pass",
+      "title": "Watercolour Wash",
+      "family": "painterly",
+      "camera": "track",
+      "movement": "flow",
+      "light": "day",
+      "tags": [
+        "watercolour",
+        "watercolor",
+        "wash",
+        "paper",
+        "soft",
+        "storybook",
+        "gentle",
+        "pastel",
+        "illustration",
+        "children"
+      ],
+      "signature": "Soft colour washes with pooled edges and visible paper, like a gentle storybook illustration.",
+      "mechanism": "lookPostPass watercolour mounts looks.stylized(\"watercolour\").postPass, which softens shading into washes with edge darkening and paper grain.",
+      "risk": "Paper grain fixed to the screen makes moving objects look like they slide under the paper, and wash edges can crawl on fast motion.",
+      "check": "Track for 3 s past a subject and check wash edges follow its silhouette without crawling; the paper grain should read as a steady texture.",
+      "build": {
+        "form": "Simple, rounded forms and readable silhouettes.",
+        "surface": "Light, pastel base colours.",
+        "optics": "Bright, soft daylight with gentle shadows.",
+        "timing": "Gentle, slow tracks and drifts suit the calm mood."
+      },
+      "control": {
+        "description": "Same document, seed, camera, lens, lights and frames with lookPostPass set to none, so the frame without the watercolour pass is the comparison.",
+        "overrides": {
+          "lookPostPass": "none"
+        }
+      },
+      "transfer": {
+        "keep": "Keep simple forms and slow moves.",
+        "change": "Change pastel colours to fit the new story."
+      },
+      "entry": [
+        {
+          "symbol": "looks.stylized",
+          "note": "Builds the watercolour look and its postPass."
+        },
+        {
+          "symbol": "resolveLookPostPassSpec",
+          "note": "Maps lookPostPass watercolour to the stylized pass."
+        }
+      ],
+      "apply": {
+        "lookPostPass": "watercolour"
+      }
+    }
+  },
+  {
+    "source": "standalone",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "whip-pan-shutter",
+      "title": "Whip-Pan Shutter",
+      "family": "optics",
+      "camera": "track",
+      "movement": "transfer",
+      "light": "studio",
+      "tags": [
+        "motion blur",
+        "whip pan",
+        "shutter",
+        "fast",
+        "speed",
+        "action",
+        "cinematic",
+        "transition",
+        "blur",
+        "180 degree"
+      ],
+      "signature": "Fast camera swings smear into a single clean blur, like a real film camera with a half-open shutter.",
+      "mechanism": "effects.motionBlur adds per-object velocity blur (shutter 0.5, 16 samples), with temporal sub-frame accumulation for camera whips, under the cinematic look.",
+      "risk": "Screen-space blur alone double-outlines static objects on a fast pan, and too few samples leave visible stepping.",
+      "check": "On a 0.4 s whip across a static sign, check the sign shows one smooth blurred outline, not two or more ghost copies.",
+      "build": {
+        "form": "Bold, high-contrast shapes that show blur direction clearly.",
+        "surface": "Any material; strong edges make the effect readable.",
+        "optics": "Keep exposure steady; the shutter does the work.",
+        "timing": "Short, fast whips (0.3–0.6 s) between holds."
+      },
+      "control": {
+        "description": "Same shot, seed, camera path and frames with motion blur removed, so the sharp strobed whip is the comparison.",
+        "overrides": {
+          "motionBlur": null
+        }
+      },
+      "transfer": {
+        "keep": "Keep the half-open shutter and fast whip timing.",
+        "change": "Change subjects at the start and end of the whip."
+      },
+      "entry": [
+        {
+          "symbol": "effects.motionBlur",
+          "note": "Motion blur with shutter and samples settings."
+        }
+      ],
+      "apply": {
+        "lookPreset": "cinematic",
+        "motionBlur": {
+          "shutter": 0.5,
+          "samples": 16,
+          "temporalSubframes": 8
+        }
+      }
+    }
+  },
+  {
+    "source": "style-pack",
+    "packId": "before-after-split",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "before-after-split-look",
+      "title": "Before After Split look",
+      "family": "graphic",
+      "camera": "track",
+      "movement": "transfer",
+      "light": "studio",
+      "tags": [
+        "before-after",
+        "split-screen",
+        "comparison",
+        "product",
+        "clean-studio",
+        "rail-dolly",
+        "highlight",
+        "push-slide",
+        "proof",
+        "bright"
+      ],
+      "signature": "A bright neutral studio cut down the middle, the rail sliding from the before half to the after half while one detail is highlighted.",
+      "mechanism": "set.enhancement641.templateId studio with lookPostPass none keeps the grade neutral; a wetPavement studio floor gives a soft reflection under both halves, and label-leaders call out the changed detail.",
+      "risk": "The floor reflection can shift between halves as the rail crosses the split line, which reads as a lighting change instead of a product change.",
+      "check": "On the build beat, compare mean floor luminance left vs right of the split; the difference should stay under 5 percent while the rail moves.",
+      "build": {
+        "form": "Two matched subjects on one plinth line, split exactly at frame centre.",
+        "surface": "Neutral studio greys with a soft gloss floor; one accent colour reserved for the highlight.",
+        "optics": "Long lens, low distortion, no grade so the comparison is honest.",
+        "timing": "Rail moves at constant speed across the split; push-slide transitions land on the after side."
+      },
+      "control": {
+        "description": "Floor swapped from wetPavement to standard. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "materialFamily": {
+            "wetPavement": "standard"
+          }
+        }
+      },
+      "transfer": {
+        "keep": "The centred split, matched lighting on both halves and a single highlight colour.",
+        "change": "Subjects, highlight target and which side the rail settles on."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "wetPavement",
+          "note": "Glossy floor material family used by the set floor."
+        },
+        {
+          "symbol": "applyStylePack",
+          "note": "Writes the pack set, post pass and lookRecipeId into the episode document."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "studio",
+        "lookPostPass": "none"
+      }
+    }
+  },
+  {
+    "source": "style-pack",
+    "packId": "chain-reaction",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "chain-reaction-look",
+      "title": "Chain Reaction look",
+      "family": "science",
+      "camera": "track",
+      "movement": "transfer",
+      "light": "practical",
+      "tags": [
+        "domino",
+        "chain-reaction",
+        "cause-and-effect",
+        "garage",
+        "physics",
+        "whip-pan",
+        "motion-blur",
+        "workshop",
+        "rail",
+        "momentum"
+      ],
+      "signature": "A domino run racing through a damp garage bay, the rail picking up speed with the run and whip-panning between stages.",
+      "mechanism": "set.enhancement641.templateId garage (galvanized door, wood bench, damp concrete) with no post pass; effects.motionBlur at a half shutter smears the whip-pans while the explainer3d chain-reaction beat drives the pieces.",
+      "risk": "Screen-space blur double-outlines the falling pieces during whip-pans, and static props smear when the rail accelerates.",
+      "check": "On the build beat, the static workbench edge must show one blurred outline, not two, in frames where the rail is fastest.",
+      "build": {
+        "form": "A readable path of pieces from bench to floor, each stage visible from the rail.",
+        "surface": "Galvanized zinc, honey wood and damp concrete; pieces in one saturated accent.",
+        "optics": "Medium lens at piece height, half-shutter blur only during fast moves.",
+        "timing": "Rail speed follows the run; hold on the last piece falling before the whip out."
+      },
+      "control": {
+        "description": "Motion blur removed. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "motionBlur": null
+        }
+      },
+      "transfer": {
+        "keep": "Rail speed tied to the cause chain and the hold on the final effect.",
+        "change": "The pieces, the path layout and which garage props frame each stage."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "effects.motionBlur",
+          "note": "Velocity motion blur; shutter and samples come from apply.motionBlur."
+        },
+        {
+          "symbol": "planChainReaction",
+          "note": "Plans the baked chain-reaction explainer3d beat."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "garage",
+        "lookPostPass": "none",
+        "motionBlur": {
+          "shutter": 0.5,
+          "samples": 12
+        }
+      }
+    }
+  },
+  {
+    "source": "style-pack",
+    "packId": "chalkboard-logic",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "chalkboard-logic-look",
+      "title": "Chalkboard Logic look",
+      "family": "graphic",
+      "camera": "locked",
+      "movement": "growth",
+      "light": "studio",
+      "tags": [
+        "chalkboard",
+        "proof",
+        "reasoning",
+        "diagram",
+        "flow-arrows",
+        "locked-frame",
+        "education",
+        "logic",
+        "cross-dissolve",
+        "stepwise"
+      ],
+      "signature": "A locked board where chalk circles and flow arrows build a proof one step at a time.",
+      "mechanism": "set.enhancement641.templateId studio with lookPostPass none; the frame stays locked and the label-leaders and chain-reaction beats draw each step over the warm studio backdrop.",
+      "risk": "With a locked frame, any floor reflection shimmer or lighting drift is the only motion and pulls the eye away from the chalk.",
+      "check": "On the reveal beat, frame-to-frame luminance of the background outside the board must vary under 2 percent apart from the scripted flash.",
+      "build": {
+        "form": "One board plane filling two thirds of the frame, steps placed left to right.",
+        "surface": "Matte dark board, chalk-white strokes, one accent for the conclusion.",
+        "optics": "Locked orthographic-feeling framing, slight scale-in only.",
+        "timing": "One step per beat; cross-dissolve between steps; hold on the finished board."
+      },
+      "control": {
+        "description": "Studio floor swapped from wetPavement to standard. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "materialFamily": {
+            "wetPavement": "standard"
+          }
+        }
+      },
+      "transfer": {
+        "keep": "The locked frame, stepwise reveal and the single conclusion accent.",
+        "change": "The proof content and step count."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "wetPavement",
+          "note": "Glossy floor material family used by the set floor."
+        },
+        {
+          "symbol": "applyStylePack",
+          "note": "Writes the pack set, post pass and lookRecipeId into the episode document."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "studio",
+        "lookPostPass": "none"
+      }
+    }
+  },
+  {
+    "source": "style-pack",
+    "packId": "city-scale-compare",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "city-scale-compare-look",
+      "title": "City Scale Compare look",
+      "family": "science",
+      "camera": "crane",
+      "movement": "growth",
+      "light": "day",
+      "tags": [
+        "scale",
+        "comparison",
+        "meadow",
+        "sunny",
+        "stacks",
+        "big-numbers",
+        "crane",
+        "print-film",
+        "kodak-2383",
+        "aerial",
+        "units"
+      ],
+      "signature": "Stacks of everyday units rising out of a sunlit meadow, the crane climbing with each stack under a warm print-film grade.",
+      "mechanism": "set.enhancement641.templateId meadow (clover grass, botanical trees, brook) graded by resolveLookPostPassSpec kodak-2383, which mounts effects.filmStock with the 2383 print curve.",
+      "risk": "Film grain crawls on the flat sky during the long crane up, and the warm print shoulder can clip the sunlit tops of the tallest stack.",
+      "check": "On the reveal aerial, the brightest stack top must stay below clipped white and grain must not flicker frame to frame on the sky region.",
+      "build": {
+        "form": "Stacks lined up on the meadow, one unit kept life-size beside them for scale.",
+        "surface": "Clover meadow, wood trunks, matte unit blocks in a few clear colours.",
+        "optics": "Wide lens for the aerial, medium for the ground-level setup; print-film grade.",
+        "timing": "Crane rises in step with stack growth; whip-pan to the next comparison."
+      },
+      "control": {
+        "description": "Post pass removed (lookPostPass none). Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "lookPostPass": "none"
+        }
+      },
+      "transfer": {
+        "keep": "The life-size reference unit, the crane-with-growth timing and the warm print grade.",
+        "change": "The units, the quantities and stack spacing."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "resolveLookPostPassSpec",
+          "note": "Maps set.enhancement641.lookPostPass to the real post-pass builder."
+        },
+        {
+          "symbol": "effects.filmStock",
+          "note": "Film-stock curve, grain and halation pass behind the print-film post ids."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "meadow",
+        "lookPostPass": "kodak-2383"
+      }
+    }
+  },
+  {
+    "source": "style-pack",
+    "packId": "countdown-bar-race",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "countdown-bar-race-look",
+      "title": "Countdown Bar Race look",
+      "family": "graphic",
+      "camera": "push-in",
+      "movement": "transfer",
+      "light": "studio",
+      "tags": [
+        "bar-race",
+        "ranking",
+        "countdown",
+        "shorts",
+        "vertical",
+        "data",
+        "flash",
+        "push",
+        "leaderboard",
+        "counter"
+      ],
+      "signature": "Ranked bars racing in a warm studio while the camera keeps pushing toward whoever leads.",
+      "mechanism": "set.enhancement641.templateId studio, lookPostPass none, with the data-columns explainer3d beat and a short-shutter effects.motionBlur for the snap pushes.",
+      "risk": "Bar labels blur unreadably during the snap push, and flash transitions can mask a swap the viewer needed to see.",
+      "check": "On the build beat, every visible bar label must pass readcheck in the frame where positions swap.",
+      "build": {
+        "form": "Bars on a shared baseline, leader nearest the camera.",
+        "surface": "Matte bars in distinct hues on a warm studio floor.",
+        "optics": "Medium lens, short shutter so labels stay sharp.",
+        "timing": "Push continuously; hold 0.8 s on the final ranking."
+      },
+      "control": {
+        "description": "Motion blur removed. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "motionBlur": null
+        }
+      },
+      "transfer": {
+        "keep": "Push toward the leader and readable labels at every swap.",
+        "change": "The dataset, bar count and colour order."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "effects.motionBlur",
+          "note": "Velocity motion blur; shutter and samples come from apply.motionBlur."
+        },
+        {
+          "symbol": "planDataColumns",
+          "note": "Plans the data-columns explainer3d beat."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "studio",
+        "lookPostPass": "none",
+        "motionBlur": {
+          "shutter": 0.25,
+          "samples": 8
+        }
+      }
+    }
+  },
+  {
+    "source": "style-pack",
+    "packId": "data-skyline",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "data-skyline-look",
+      "title": "Data Skyline look",
+      "family": "architecture",
+      "camera": "track",
+      "movement": "growth",
+      "light": "studio",
+      "tags": [
+        "data",
+        "skyline",
+        "columns",
+        "dataset",
+        "city",
+        "rail",
+        "growth",
+        "monument-type",
+        "studio",
+        "glide"
+      ],
+      "signature": "Data columns grow into a skyline while the rail glides low between them and rises over the roofline.",
+      "mechanism": "set.enhancement641.templateId studio with lookPostPass none; data-columns and monument-type beats build the skyline, and the studio wetPavement floor reflects the column bases.",
+      "risk": "Column reflections on the gloss floor detach from their bases as the columns grow, so the bars appear to float.",
+      "check": "On the build beat, each column base must meet its reflection with no visible gap while it grows.",
+      "build": {
+        "form": "Rows of columns on a grid, tallest at the reveal point.",
+        "surface": "Matte columns, gloss studio floor, one accent for the record value.",
+        "optics": "Low wide lens between columns, rising to a high angle.",
+        "timing": "Rail climbs with growth; push-slide transitions between rows."
+      },
+      "control": {
+        "description": "Floor swapped from wetPavement to standard. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "materialFamily": {
+            "wetPavement": "standard"
+          }
+        }
+      },
+      "transfer": {
+        "keep": "The low glide between columns and the rise above the skyline.",
+        "change": "The dataset and grid layout."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "wetPavement",
+          "note": "Glossy floor material family used by the set floor."
+        },
+        {
+          "symbol": "planDataColumns",
+          "note": "Plans the data-columns explainer3d beat."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "studio",
+        "lookPostPass": "none"
+      }
+    }
+  },
+  {
+    "source": "style-pack",
+    "packId": "editorial-relief-map",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "editorial-relief-map-look",
+      "title": "Editorial Relief Map look",
+      "family": "print",
+      "camera": "crane",
+      "movement": "reveal",
+      "light": "studio",
+      "tags": [
+        "relief-map",
+        "engraving",
+        "cross-hatch",
+        "geography",
+        "terrain",
+        "diorama",
+        "ink",
+        "routes",
+        "crane",
+        "documentary"
+      ],
+      "signature": "A tabletop relief map rendered as an engraving, its ridges described by cross-hatch lines as the crane drops into the valley.",
+      "mechanism": "set.enhancement641.templateId history-diorama with dioramaArchetype architectural-relief; resolveLookPostPassSpec engraving-hatch mounts looks.npr engraving-hatch, a tonal-art-map hatch post pass.",
+      "risk": "Screen-space hatching swims across the terrain during the crane down instead of sticking to the slopes.",
+      "check": "On the hook crane, track one ridge for 24 frames: hatch lines should keep their orientation relative to the slope, not slide with the screen.",
+      "build": {
+        "form": "Readable ridges and one hero valley, landmarks raised above the relief.",
+        "surface": "Pale paper terrain, ink routes, one highlight colour for places.",
+        "optics": "Medium-long lens, slow crane, hatch pass after tone-mapping.",
+        "timing": "Slow moves only; ink-wipe transitions; hold on the settled relief."
+      },
+      "control": {
+        "description": "Engraving pass removed (lookPostPass none). Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "lookPostPass": "none"
+        }
+      },
+      "transfer": {
+        "keep": "Engraved hatch shading, slow crane and ink-coloured routes.",
+        "change": "The terrain, landmarks and route paths."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "resolveLookPostPassSpec",
+          "note": "Maps set.enhancement641.lookPostPass to the real post-pass builder."
+        },
+        {
+          "symbol": "looks.npr",
+          "note": "NPR post presets (engraving-hatch, moebius-ink)."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "history-diorama",
+        "lookPostPass": "engraving-hatch"
+      }
+    }
+  },
+  {
+    "source": "style-pack",
+    "packId": "engineering-cutaway",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "engineering-cutaway-look",
+      "title": "Engineering Cutaway look",
+      "family": "sculpture",
+      "camera": "orbit",
+      "movement": "reveal",
+      "light": "studio",
+      "tags": [
+        "cutaway",
+        "cross-section",
+        "machine",
+        "clipping-plane",
+        "exploded-view",
+        "labels",
+        "engineering",
+        "orbit",
+        "studio",
+        "parts"
+      ],
+      "signature": "A machine sliced open by a sweeping clipping plane while the camera orbits and labels name each part.",
+      "mechanism": "set.enhancement641.templateId studio with lookPostPass none; the cutaway explainer3d beat sweeps a clipping plane, exploded-view separates parts, and VSM shadows ground the assembly.",
+      "risk": "The clip cap and shadows disagree while the plane sweeps, so the cut face looks hollow or the shadow still shows removed parts.",
+      "check": "On the reveal beat, the floor shadow under the assembly must shrink as the clipping plane removes material.",
+      "build": {
+        "form": "One machine centred, cut plane perpendicular to the main axis.",
+        "surface": "Brushed metal parts, solid cap colour on the cut face.",
+        "optics": "Three-quarter orbit, medium lens.",
+        "timing": "Orbit slowly; plane sweep across the reveal beat; cross-dissolve between stages."
+      },
+      "control": {
+        "description": "Studio floor swapped from wetPavement to standard. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "materialFamily": {
+            "wetPavement": "standard"
+          }
+        }
+      },
+      "transfer": {
+        "keep": "The sweeping cut, orbit and part labels.",
+        "change": "The machine and which axis is cut."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "shadows.vsm",
+          "note": "Virtual shadow maps behind set.vsmShadows."
+        },
+        {
+          "symbol": "planCutaway",
+          "note": "Plans the cutaway clipping-plane explainer3d beat."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "studio",
+        "lookPostPass": "none"
+      }
+    }
+  },
+  {
+    "source": "style-pack",
+    "packId": "flat-vector-cosmos",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "flat-vector-cosmos-look",
+      "title": "Flat Vector Cosmos look",
+      "family": "graphic",
+      "camera": "orbit",
+      "movement": "reveal",
+      "light": "space",
+      "tags": [
+        "space",
+        "planets",
+        "flat-shaded",
+        "ink-outline",
+        "ligne-claire",
+        "nebula",
+        "orbit",
+        "science",
+        "cosmic",
+        "iris"
+      ],
+      "signature": "Flat-coloured planets with clean ink outlines circling in a violet nebula field.",
+      "mechanism": "set.enhancement641.templateId cosmic-stage with cosmicPreset nebula-deep (sky.nebula backdrop); resolveLookPostPassSpec moebius-ink mounts looks.npr moebius-ink for contour lines and flat fills.",
+      "risk": "Ink contours flicker on the planet limb during the fast orbit snap, and the nebula picks up stray outlines.",
+      "check": "On the hook orbit snap, the planet limb outline must stay one continuous line with no frame-to-frame breaks.",
+      "build": {
+        "form": "Few bodies, large, clearly separated.",
+        "surface": "Flat fills, bold outlines, nebula kept soft.",
+        "optics": "Medium lens orbit; pull out to the full system for the reveal.",
+        "timing": "Fast snap in, slow orbit after; iris transitions."
+      },
+      "control": {
+        "description": "Ink pass removed (lookPostPass none). Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "lookPostPass": "none"
+        }
+      },
+      "transfer": {
+        "keep": "Flat fills, ink outlines and the slow orbit.",
+        "change": "Bodies, colours and orbit radii."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "looks.npr",
+          "note": "NPR post presets (engraving-hatch, moebius-ink)."
+        },
+        {
+          "symbol": "sky.nebula",
+          "note": "Deep-field emission nebula backdrop."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "cosmic-stage",
+        "lookPostPass": "moebius-ink"
+      }
+    }
+  },
+  {
+    "source": "style-pack",
+    "packId": "flight-radar-replay",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "flight-radar-replay-look",
+      "title": "Flight Radar Replay look",
+      "family": "science",
+      "camera": "orbit",
+      "movement": "transfer",
+      "light": "space",
+      "tags": [
+        "flight",
+        "radar",
+        "globe",
+        "arcs",
+        "routes",
+        "journey",
+        "orbit",
+        "glitch",
+        "counters",
+        "documentary"
+      ],
+      "signature": "Glowing arcs trace a journey over a dark globe while radar pings mark each stop.",
+      "mechanism": "set.enhancement641.templateId cosmic-stage with lookPostPass none; globe-arcs draw the route and a short effects.motionBlur softens the orbit follow.",
+      "risk": "Thin arcs alias or strobe while the camera orbits, and glitch transitions double the arc head.",
+      "check": "On the build beat, the arc head must advance smoothly with no repeated position in consecutive frames.",
+      "build": {
+        "form": "Globe centred, route arcs lifted off the surface.",
+        "surface": "Dark globe, bright arc colour, small pings.",
+        "optics": "Medium lens orbit, light blur only.",
+        "timing": "Arc progress follows narration; hold on the destination."
+      },
+      "control": {
+        "description": "Motion blur removed. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "motionBlur": null
+        }
+      },
+      "transfer": {
+        "keep": "Arc-led orbit and pings at stops.",
+        "change": "Route, stops and arc colour."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "effects.motionBlur",
+          "note": "Velocity motion blur; shutter and samples come from apply.motionBlur."
+        },
+        {
+          "symbol": "world.planet",
+          "note": "Atmospheric planet with optional rings for the cosmic stage."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "cosmic-stage",
+        "lookPostPass": "none",
+        "motionBlur": {
+          "shutter": 0.35,
+          "samples": 8
+        }
+      }
+    }
+  },
+  {
+    "source": "style-pack",
+    "packId": "halftone-editorial",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "halftone-editorial-look",
+      "title": "Halftone Editorial look",
+      "family": "print",
+      "camera": "push-in",
+      "movement": "reveal",
+      "light": "studio",
+      "tags": [
+        "halftone",
+        "newsprint",
+        "engraving",
+        "editorial",
+        "marker",
+        "strikethrough",
+        "push",
+        "ink-wipe",
+        "print",
+        "documentary"
+      ],
+      "signature": "Studio exhibits printed like a newspaper page, hatched shading and marker highlights as the camera pushes in.",
+      "mechanism": "set.enhancement641.templateId studio graded by resolveLookPostPassSpec engraving-hatch (looks.npr engraving-hatch) so tones read as printed line work.",
+      "risk": "Hatch frequency beats against fine detail during the hard push, producing moiré on the exhibit.",
+      "check": "On the reveal push, the exhibit surface must show no moiré bands in an FFT or visual crop across 12 frames.",
+      "build": {
+        "form": "One exhibit per beat, large in frame.",
+        "surface": "Paper-white backdrop, dark ink, one marker colour.",
+        "optics": "Medium lens push; avoid very fine textures.",
+        "timing": "Motivated pushes; ink-wipe between exhibits."
+      },
+      "control": {
+        "description": "Print pass removed (lookPostPass none). Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "lookPostPass": "none"
+        }
+      },
+      "transfer": {
+        "keep": "Printed shading, marker accent and the push grammar.",
+        "change": "Exhibits and headline content."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "resolveLookPostPassSpec",
+          "note": "Maps set.enhancement641.lookPostPass to the real post-pass builder."
+        },
+        {
+          "symbol": "looks.npr",
+          "note": "NPR post presets (engraving-hatch, moebius-ink)."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "studio",
+        "lookPostPass": "engraving-hatch"
+      }
+    }
+  },
+  {
+    "source": "style-pack",
+    "packId": "isometric-case-room",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "isometric-case-room-look",
+      "title": "Isometric Case Room look",
+      "family": "architecture",
+      "camera": "locked",
+      "movement": "transfer",
+      "light": "practical",
+      "tags": [
+        "isometric",
+        "office",
+        "locked-frame",
+        "process",
+        "labels",
+        "case-study",
+        "room",
+        "workflow",
+        "documentary",
+        "desks"
+      ],
+      "signature": "A locked isometric office where a subject walks between labelled desks and the lighting points out the culprit.",
+      "mechanism": "set.enhancement641.templateId office (oak floor, brushed-metal desks, velvet seating) with lookPostPass none; label-leaders tag each zone.",
+      "risk": "Specular glints on the brushed-metal desks crawl as the subject passes, reading as flicker in a locked frame.",
+      "check": "On the setup beat, desk highlight luminance must change smoothly with no single-frame spikes.",
+      "build": {
+        "form": "Whole floor in one iso frame, zones evenly spaced.",
+        "surface": "Warm oak, brushed metal, matte labels.",
+        "optics": "Locked long lens to flatten perspective.",
+        "timing": "Subject motion carries the story; lighting shift on the reveal."
+      },
+      "control": {
+        "description": "Desk material swapped from brushedMetal to standard. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "materialFamily": {
+            "brushedMetal": "standard"
+          }
+        }
+      },
+      "transfer": {
+        "keep": "The locked iso frame and zone labels.",
+        "change": "Room layout and the process shown."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "brushedMetal",
+          "note": "Brushed metal material family on the office desks."
+        },
+        {
+          "symbol": "applyStylePack",
+          "note": "Writes the pack set, post pass and lookRecipeId into the episode document."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "office",
+        "lookPostPass": "none"
+      }
+    }
+  },
+  {
+    "source": "style-pack",
+    "packId": "kinetic-type-poster",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "kinetic-type-poster-look",
+      "title": "Kinetic Type Poster look",
+      "family": "graphic",
+      "camera": "push-in",
+      "movement": "impact",
+      "light": "studio",
+      "tags": [
+        "kinetic-type",
+        "typography",
+        "monument",
+        "poster",
+        "shorts",
+        "vertical",
+        "flash",
+        "impact",
+        "counter",
+        "facts"
+      ],
+      "signature": "Monumental 3D words slam into a warm studio while the camera snaps in and tilts up the phrase.",
+      "mechanism": "set.enhancement641.templateId studio with lookPostPass none; monument-type beats build the letters and effects.motionBlur smears the snap pushes.",
+      "risk": "Blur on the snap push leaves letters unreadable on the frame that should land the word.",
+      "check": "On the payoff hold, the phrase must pass readcheck within 3 frames of the hold starting.",
+      "build": {
+        "form": "Letters as solid blocks, one word per beat.",
+        "surface": "Matte type on warm studio floor, one accent word.",
+        "optics": "Low wide lens for scale, tilt up for the reveal.",
+        "timing": "Snap push then hard hold; flash transitions."
+      },
+      "control": {
+        "description": "Motion blur removed. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "motionBlur": null
+        }
+      },
+      "transfer": {
+        "keep": "Snap-then-hold rhythm and monumental letter scale.",
+        "change": "Words and accent colour."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "effects.motionBlur",
+          "note": "Velocity motion blur; shutter and samples come from apply.motionBlur."
+        },
+        {
+          "symbol": "planMonumentType",
+          "note": "Plans the monument-type explainer3d beat."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "studio",
+        "lookPostPass": "none",
+        "motionBlur": {
+          "shutter": 0.4,
+          "samples": 8
+        }
+      }
+    }
+  },
+  {
+    "source": "style-pack",
+    "packId": "launch-day-reel",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "launch-day-reel-look",
+      "title": "Launch Day Reel look",
+      "family": "cinematography",
+      "camera": "push-in",
+      "movement": "reveal",
+      "light": "studio",
+      "tags": [
+        "launch",
+        "product",
+        "reel",
+        "broadcast-desk",
+        "features",
+        "whip-pan",
+        "cta",
+        "upbeat",
+        "logo",
+        "demo"
+      ],
+      "signature": "A broadcast desk set where quick pushes and whip-pans move from product name to feature wall to proof.",
+      "mechanism": "set.enhancement641.templateId broadcast-desk (walnut and brushed-metal desk, screen plane) with lookPostPass none; effects.motionBlur covers the whip-pans.",
+      "risk": "Whip-pans smear the on-screen UI into illegible streaks that persist after the pan lands.",
+      "check": "On the reveal whip, the feature wall text must be readable by the second frame after the pan stops.",
+      "build": {
+        "form": "Desk foreground, screen plane behind, product on the desk.",
+        "surface": "Walnut, brushed metal, gloss floor.",
+        "optics": "Medium lens, blur only during pans.",
+        "timing": "Quick pushes, one whip per section, logo hold at the end."
+      },
+      "control": {
+        "description": "Motion blur removed. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "motionBlur": null
+        }
+      },
+      "transfer": {
+        "keep": "Push and whip rhythm with a clean landing on each feature.",
+        "change": "Product, features and screen content."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "effects.motionBlur",
+          "note": "Velocity motion blur; shutter and samples come from apply.motionBlur."
+        },
+        {
+          "symbol": "applyStylePack",
+          "note": "Writes the pack set, post pass and lookRecipeId into the episode document."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "broadcast-desk",
+        "lookPostPass": "none",
+        "motionBlur": {
+          "shutter": 0.5,
+          "samples": 12
+        }
+      }
+    }
+  },
+  {
+    "source": "style-pack",
+    "packId": "noir-dossier",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "noir-dossier-look",
+      "title": "Noir Dossier look",
+      "family": "cinematography",
+      "camera": "follow",
+      "movement": "reveal",
+      "light": "practical",
+      "tags": [
+        "noir",
+        "dossier",
+        "investigation",
+        "evidence",
+        "handheld",
+        "print-film",
+        "kodak-2383",
+        "red-string",
+        "stamps",
+        "shadows"
+      ],
+      "signature": "Case files and an evidence board on a broadcast desk, shot handheld in contrasty print-film tones.",
+      "mechanism": "set.enhancement641.templateId broadcast-desk graded by resolveLookPostPassSpec kodak-2383 (effects.filmStock 2383 print curve and grain).",
+      "risk": "Handheld drift plus film grain makes small document text shimmer, and deep shadows crush to flat black.",
+      "check": "On the payoff hold, the key document text must pass readcheck and shadow regions must keep detail above the black floor.",
+      "build": {
+        "form": "Board centre, desk foreground, files angled toward camera.",
+        "surface": "Paper, red string, rubber stamps, dark walnut.",
+        "optics": "Handheld medium lens, print-film grade.",
+        "timing": "Drift and rack toward evidence; hard cuts; locked hold on the key document."
+      },
+      "control": {
+        "description": "Print-film pass removed (lookPostPass none). Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "lookPostPass": "none"
+        }
+      },
+      "transfer": {
+        "keep": "Handheld drift, contrasty print grade and the locked key-document hold.",
+        "change": "Evidence items and board layout."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "resolveLookPostPassSpec",
+          "note": "Maps set.enhancement641.lookPostPass to the real post-pass builder."
+        },
+        {
+          "symbol": "effects.filmStock",
+          "note": "Film-stock curve, grain and halation pass behind the print-film post ids."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "broadcast-desk",
+        "lookPostPass": "kodak-2383"
+      }
+    }
+  },
+  {
+    "source": "style-pack",
+    "packId": "orbital-network",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "orbital-network-look",
+      "title": "Orbital Network look",
+      "family": "science",
+      "camera": "orbit",
+      "movement": "flow",
+      "light": "space",
+      "tags": [
+        "planet",
+        "rings",
+        "network",
+        "arcs",
+        "global",
+        "routes",
+        "orbit",
+        "night-side",
+        "space",
+        "flows"
+      ],
+      "signature": "A ringed world wrapped in glowing arcs that multiply as the camera orbits across the night side.",
+      "mechanism": "set.enhancement641.templateId cosmic-stage with cosmicPreset earth-saturn-rings (world.planet with rings) and lookPostPass none; globe-arcs draw the network.",
+      "risk": "Ring shadow and arc glow both flicker as the orbit crosses the terminator, and dense arcs merge into noise.",
+      "check": "On the reveal pull-out, individual arcs must stay distinguishable and the ring shadow edge must move smoothly.",
+      "build": {
+        "form": "Planet with rings centred, arcs lifted above the surface.",
+        "surface": "Night-side lights, bright arc colour, pale rings.",
+        "optics": "Medium lens orbit, pull out for the full mesh.",
+        "timing": "Arcs multiply per beat; cross-dissolve; slow orbit into the rings at the end."
+      },
+      "control": {
+        "description": "Planet subsurface material swapped to standard. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "materialFamily": {
+            "subsurface": "standard"
+          }
+        }
+      },
+      "transfer": {
+        "keep": "Orbit across the night side and arcs that multiply per beat.",
+        "change": "Network data and arc colours."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "world.planet",
+          "note": "Atmospheric planet with optional rings for the cosmic stage."
+        },
+        {
+          "symbol": "planGlobeArcs",
+          "note": "Plans the globe-arcs explainer3d beat."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "cosmic-stage",
+        "lookPostPass": "none"
+      }
+    }
+  },
+  {
+    "source": "style-pack",
+    "packId": "paper-storybook",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "paper-storybook-look",
+      "title": "Paper Storybook look",
+      "family": "painterly",
+      "camera": "track",
+      "movement": "reveal",
+      "light": "day",
+      "tags": [
+        "watercolour",
+        "storybook",
+        "meadow",
+        "painterly",
+        "warm",
+        "hand-drawn",
+        "paper-tear",
+        "gentle",
+        "rail",
+        "quotes"
+      ],
+      "signature": "A meadow painted in soft watercolour washes, the rail gliding along a path toward the gathering.",
+      "mechanism": "set.enhancement641.templateId meadow graded by resolveLookPostPassSpec watercolour, which mounts looks.stylized watercolour (world-pinned wash and paper grain).",
+      "risk": "Wash pigment and paper grain can slide over the meadow during the rail move, breaking the painted-on-paper illusion.",
+      "check": "On the setup rail, a tree edge's wash bleed should travel with the tree, not stay fixed to the screen.",
+      "build": {
+        "form": "Simple meadow shapes, a clear path, characters small in frame.",
+        "surface": "Soft greens, warm paper, gentle shadows.",
+        "optics": "Wide lens, slow rail, watercolour pass.",
+        "timing": "Gentle glides; paper-tear transitions; long holds."
+      },
+      "control": {
+        "description": "Watercolour pass removed (lookPostPass none). Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "lookPostPass": "none"
+        }
+      },
+      "transfer": {
+        "keep": "Watercolour wash, slow rail and soft palette.",
+        "change": "Story beats, characters and path."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "resolveLookPostPassSpec",
+          "note": "Maps set.enhancement641.lookPostPass to the real post-pass builder."
+        },
+        {
+          "symbol": "looks.stylized",
+          "note": "World-pinned painterly passes (watercolour, painted-valley, oil-paint)."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "meadow",
+        "lookPostPass": "watercolour"
+      }
+    }
+  },
+  {
+    "source": "style-pack",
+    "packId": "product-turntable",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "product-turntable-look",
+      "title": "Product Turntable look",
+      "family": "cinematography",
+      "camera": "orbit",
+      "movement": "turn",
+      "light": "studio",
+      "tags": [
+        "product",
+        "turntable",
+        "orbit",
+        "studio",
+        "exploded-view",
+        "labels",
+        "print-film",
+        "kodak-2383",
+        "reveal",
+        "hero"
+      ],
+      "signature": "A product turning in a warm studio under a light sweep, parts separating with crisp labels.",
+      "mechanism": "set.enhancement641.templateId studio graded by resolveLookPostPassSpec kodak-2383 (effects.filmStock 2383 curve); exploded-view separates parts.",
+      "risk": "Grain and print shoulder flatten specular sweeps on glossy parts as the turntable rotates.",
+      "check": "On the hook light sweep, the highlight must travel across the product without clipping to flat white.",
+      "build": {
+        "form": "Product centred on a plinth, parts split along one axis.",
+        "surface": "Product materials with a soft gloss floor.",
+        "optics": "Medium lens orbit, print-film grade.",
+        "timing": "Slow orbit, parts separate on reveal, hold on the hero angle."
+      },
+      "control": {
+        "description": "Print-film pass removed (lookPostPass none). Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "lookPostPass": "none"
+        }
+      },
+      "transfer": {
+        "keep": "Slow turntable orbit, light sweep and part labels.",
+        "change": "Product, parts and label text."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "resolveLookPostPassSpec",
+          "note": "Maps set.enhancement641.lookPostPass to the real post-pass builder."
+        },
+        {
+          "symbol": "effects.filmStock",
+          "note": "Film-stock curve, grain and halation pass behind the print-film post ids."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "studio",
+        "lookPostPass": "kodak-2383"
+      }
+    }
+  },
+  {
+    "source": "style-pack",
+    "packId": "quiz-countdown",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "quiz-countdown-look",
+      "title": "Quiz Countdown look",
+      "family": "graphic",
+      "camera": "push-in",
+      "movement": "impact",
+      "light": "studio",
+      "tags": [
+        "quiz",
+        "trivia",
+        "countdown",
+        "timer",
+        "vertical",
+        "shorts",
+        "push",
+        "answer",
+        "stamp",
+        "iris"
+      ],
+      "signature": "A vertical trivia card: pushes onto each option while a timer ticks, then a stamped answer.",
+      "mechanism": "set.enhancement641.templateId studio with lookPostPass none; a short effects.motionBlur shutter on the fast answer push.",
+      "risk": "The fast push on the answer blurs the stamp, so the payoff lands soft.",
+      "check": "On the payoff hold, the answer stamp must pass readcheck within 2 frames of the hold.",
+      "build": {
+        "form": "Question top, options stacked, timer visible throughout.",
+        "surface": "Bright matte cards on warm studio.",
+        "optics": "Medium lens, short blur.",
+        "timing": "Slow push during timer, snap on the answer, iris out."
+      },
+      "control": {
+        "description": "Motion blur removed. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "motionBlur": null
+        }
+      },
+      "transfer": {
+        "keep": "Timer-paced pushes and the stamped payoff.",
+        "change": "Question, options and answer."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "effects.motionBlur",
+          "note": "Velocity motion blur; shutter and samples come from apply.motionBlur."
+        },
+        {
+          "symbol": "applyStylePack",
+          "note": "Writes the pack set, post pass and lookRecipeId into the episode document."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "studio",
+        "lookPostPass": "none",
+        "motionBlur": {
+          "shutter": 0.3,
+          "samples": 8
+        }
+      }
+    }
+  },
+  {
+    "source": "style-pack",
+    "packId": "receipt-unroll",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "receipt-unroll-look",
+      "title": "Receipt Unroll look",
+      "family": "graphic",
+      "camera": "overhead",
+      "movement": "growth",
+      "light": "studio",
+      "tags": [
+        "receipt",
+        "unroll",
+        "top-down",
+        "locked-frame",
+        "total",
+        "stamp",
+        "line-items",
+        "shorts",
+        "paper",
+        "cost"
+      ],
+      "signature": "A paper receipt unrolling line by line from a locked top-down frame until the total is stamped.",
+      "mechanism": "set.enhancement641.templateId studio with lookPostPass none; the receipt lies on the studio wetPavement floor, which gives a faint reflection under the paper.",
+      "risk": "The floor reflection under the unrolling paper shimmers, and the scripted light flicker can hide line items.",
+      "check": "On the build beat, each new line item must be readable in the first frame it is fully visible.",
+      "build": {
+        "form": "Receipt running top to bottom of the frame.",
+        "surface": "White paper, dark type, gloss floor.",
+        "optics": "Locked top-down, slight push only.",
+        "timing": "One line per beat, hard cuts, hold on the total."
+      },
+      "control": {
+        "description": "Floor swapped from wetPavement to standard. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "materialFamily": {
+            "wetPavement": "standard"
+          }
+        }
+      },
+      "transfer": {
+        "keep": "Locked top-down frame and line-by-line reveal.",
+        "change": "Items and total."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "wetPavement",
+          "note": "Glossy floor material family used by the set floor."
+        },
+        {
+          "symbol": "applyStylePack",
+          "note": "Writes the pack set, post pass and lookRecipeId into the episode document."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "studio",
+        "lookPostPass": "none"
+      }
+    }
+  },
+  {
+    "source": "style-pack",
+    "packId": "silicon-descent",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "silicon-descent-look",
+      "title": "Silicon Descent look",
+      "family": "science",
+      "camera": "crane",
+      "movement": "reveal",
+      "light": "practical",
+      "tags": [
+        "silicon",
+        "chip",
+        "transistor",
+        "descent",
+        "tungsten",
+        "tungsten-500t",
+        "film-stock",
+        "crane",
+        "layers",
+        "glitch",
+        "scale"
+      ],
+      "signature": "A warm tungsten crane dive through a chip package down to the transistor gate.",
+      "mechanism": "set.enhancement641.templateId studio with vsmShadows and atmosphericVfx, graded by resolveLookPostPassSpec tungsten-500t (effects.filmStock tungsten-500t: warm balance and halation).",
+      "risk": "Halation blooms around bright layer edges during the descent, and glitch transitions double-expose the layers.",
+      "check": "On the reveal descent, bright layer edges must keep a halo under a few pixels and no layer should appear twice in a frame.",
+      "build": {
+        "form": "Layers stacked vertically so the crane passes through each.",
+        "surface": "Dark substrate, warm metal traces, teal accent.",
+        "optics": "Wide lens dive, tungsten film grade.",
+        "timing": "Continuous descent; glitch cuts between scales; hold at nanometre scale."
+      },
+      "control": {
+        "description": "Tungsten pass removed (lookPostPass none). Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "lookPostPass": "none"
+        }
+      },
+      "transfer": {
+        "keep": "Continuous descent through scales and the warm tungsten grade.",
+        "change": "Device and layer stack."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "resolveLookPostPassSpec",
+          "note": "Maps set.enhancement641.lookPostPass to the real post-pass builder."
+        },
+        {
+          "symbol": "effects.filmStock",
+          "note": "Film-stock curve, grain and halation pass behind the print-film post ids."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "studio",
+        "lookPostPass": "tungsten-500t"
+      }
+    }
+  },
+  {
+    "source": "style-pack",
+    "packId": "spatial-saas-tour",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "spatial-saas-tour-look",
+      "title": "Spatial SaaS Tour look",
+      "family": "graphic",
+      "camera": "track",
+      "movement": "transfer",
+      "light": "studio",
+      "tags": [
+        "saas",
+        "app-windows",
+        "terminal",
+        "dashboard",
+        "broadcast-desk",
+        "rail",
+        "product",
+        "workspace",
+        "floating",
+        "ui"
+      ],
+      "signature": "Floating app windows and terminals over a broadcast desk, the rail gliding from panel to panel.",
+      "mechanism": "set.enhancement641.templateId broadcast-desk with lookPostPass none; the desk's gloss floor reflects the windows.",
+      "risk": "Window reflections on the gloss floor double the UI and compete with the real panels during the glide.",
+      "check": "On the setup beat, the main window must be the brightest UI element in frame, above its floor reflection.",
+      "build": {
+        "form": "Windows layered in depth, main window at eye level.",
+        "surface": "Light UI panels, dark desk, gloss floor.",
+        "optics": "Medium lens rail.",
+        "timing": "Glide, settle, push-slide to the next panel."
+      },
+      "control": {
+        "description": "Floor swapped from wetPavement to standard. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "materialFamily": {
+            "wetPavement": "standard"
+          }
+        }
+      },
+      "transfer": {
+        "keep": "Layered windows and the glide-settle rhythm.",
+        "change": "UI content and panel order."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "wetPavement",
+          "note": "Glossy floor material family used by the set floor."
+        },
+        {
+          "symbol": "applyStylePack",
+          "note": "Writes the pack set, post pass and lookRecipeId into the episode document."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "broadcast-desk",
+        "lookPostPass": "none"
+      }
+    }
+  },
+  {
+    "source": "style-pack",
+    "packId": "tungsten-docu-essay",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "tungsten-docu-essay-look",
+      "title": "Tungsten Docu Essay look",
+      "family": "cinematography",
+      "camera": "follow",
+      "movement": "reveal",
+      "light": "practical",
+      "tags": [
+        "documentary",
+        "essay",
+        "archival",
+        "artifact",
+        "tungsten",
+        "tungsten-500t",
+        "handheld",
+        "warm",
+        "timeline",
+        "quotes"
+      ],
+      "signature": "Archival artifacts on a pedestal in warm tungsten light, the camera drifting handheld between them.",
+      "mechanism": "set.enhancement641.templateId history-diorama with dioramaArchetype artifact-pedestal, graded by resolveLookPostPassSpec tungsten-500t (effects.filmStock).",
+      "risk": "Handheld drift with grain makes the artifact edges shimmer, and the warm grade can push skin-like materials orange.",
+      "check": "On the payoff hold, the artifact edge must stay steady and its colour stay within the pack palette.",
+      "build": {
+        "form": "One artifact per pedestal, dark surround.",
+        "surface": "Warm wood, aged metal, dark floor.",
+        "optics": "Handheld medium lens, tungsten grade.",
+        "timing": "Slow drifts, cross-dissolve, hold in warm light."
+      },
+      "control": {
+        "description": "Tungsten pass removed (lookPostPass none). Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "lookPostPass": "none"
+        }
+      },
+      "transfer": {
+        "keep": "Warm tungsten grade and slow handheld drift.",
+        "change": "Artifacts and timeline."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "resolveLookPostPassSpec",
+          "note": "Maps set.enhancement641.lookPostPass to the real post-pass builder."
+        },
+        {
+          "symbol": "effects.filmStock",
+          "note": "Film-stock curve, grain and halation pass behind the print-film post ids."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "history-diorama",
+        "lookPostPass": "tungsten-500t"
+      }
+    }
+  },
+  {
+    "source": "style-pack",
+    "packId": "war-room-campaign",
+    "recipe": {
+      "schema": "aura3d.look-recipe/1.0",
+      "id": "war-room-campaign-look",
+      "title": "War Room Campaign look",
+      "family": "cinematography",
+      "camera": "crane",
+      "movement": "transfer",
+      "light": "practical",
+      "tags": [
+        "war-room",
+        "tactical-map",
+        "military-history",
+        "campaign",
+        "routes",
+        "crane",
+        "print-film",
+        "kodak-2383",
+        "diorama",
+        "timeline"
+      ],
+      "signature": "A tactical tabletop map where advancing routes sweep across contested ground under a print-film grade.",
+      "mechanism": "set.enhancement641.templateId history-diorama with dioramaArchetype tactical-map, graded by resolveLookPostPassSpec kodak-2383 (effects.filmStock).",
+      "risk": "Route lines alias during the high crane, and grain hides thin front-line markings.",
+      "check": "On the reveal crane, the encirclement route must read as one continuous line at the highest point.",
+      "build": {
+        "form": "Map table filling the frame, units as blocks.",
+        "surface": "Muted map, bold route colours.",
+        "optics": "Crane from low to high, print-film grade.",
+        "timing": "Crane with the advance, cross-dissolve, hold on decisive ground."
+      },
+      "control": {
+        "description": "Print-film pass removed (lookPostPass none). Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "overrides": {
+          "lookPostPass": "none"
+        }
+      },
+      "transfer": {
+        "keep": "Crane over the advance and readable route lines.",
+        "change": "Map, units and routes."
+      },
+      "entry": [
+        {
+          "symbol": "buildSet641RenderItems",
+          "note": "Builds the 6.4.1 set template pieces and materials."
+        },
+        {
+          "symbol": "resolveLookPostPassSpec",
+          "note": "Maps set.enhancement641.lookPostPass to the real post-pass builder."
+        },
+        {
+          "symbol": "effects.filmStock",
+          "note": "Film-stock curve, grain and halation pass behind the print-film post ids."
+        }
+      ],
+      "apply": {
+        "setTemplateId": "history-diorama",
+        "lookPostPass": "kodak-2383"
+      }
+    }
+  }
+];

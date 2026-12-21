@@ -53,3 +53,22 @@ lilies, broom) — procedural primitives/emissive materials, no third-party art.
   in the public domain (naturalearthdata.com). It was simplified for size.
 - Style packs (`style-packs/*.json`) are original Aura3D works with descriptive names. They do
   not use or imitate any channel's name or branding.
+
+## Look recipes, review, slop lint and runbook: credited ideas
+
+- Look recipes, matched control takes, the proof beat, the cold/informed review passes, the rig
+  and contact gates, contact Foley and temporal shutter sampling follow workflow concepts from
+  [`petergpt/cpp-3d-styles`](https://github.com/petergpt/cpp-3d-styles) (MIT, Copyright (c) 2026
+  petergpt and contributors). No code, recipe text or media were copied; every recipe in
+  `packages/aura3d-cli/data/look-recipes/` and every style-pack `look` block is written for
+  Aura3D's own looks, sets and post passes.
+- Workflow ideas inspired by: `heygen-com/hyperframes`, `nexu-io/open-design`,
+  `xai-org/grok-build` and `xai-org/xai-sdk-python` (Apache-2.0); `Nutlope/hallmark`,
+  `Leonxlnx/taste-skill` and `arjun988/blender-skills` (MIT). These cover the relative-timing
+  references and named eases, slop-lint tiers and waivers, the anti-repeat log, the runbook and
+  slideshow-risk gate, fit-to-slot narration, the cost ledger, the episode MCP edit tools and the
+  skill metadata. All of it is a fresh TypeScript implementation; no source files, prompt text or
+  themes were copied.
+- OTIO export (`scripts/export-otio.ts`) writes the public OpenTimelineIO JSON schema; no
+  OpenTimelineIO code is bundled.
+

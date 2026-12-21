@@ -51,7 +51,9 @@ import {
   type ConceptKind,
   type DirectorOverlayKind
 } from "../src/director/concepts.js";
-import { chooseHookFormula, type HookFormula, type HookFormulaId } from "../src/director/hooks.js";
+import { chooseHookFormula, HOOK_FORMULAS, HOOK_FORMULA_IDS, type HookFormula, type HookFormulaId } from "../src/director/hooks.js";
+import { orderByFreshness, readEpisodeLog, storyboardHints, varyHookFormula, type StoryboardVariationHints } from "../src/anti-repeat.js";
+import { markProofBeat } from "../src/proof-beat.js";
 import {
   loadStylePacks,
   shotLengthBand,
@@ -62,6 +64,7 @@ import {
   type StylePack
 } from "../src/style-pack.js";
 import { argFlag, argOpt, loadWorkingDoc, saveWorkingDoc } from "./lib/doc-store.js";
+import { createCostRecorder, estimateChatUsd, prismChatActual, type CostRecorder } from "../src/cost-ledger.js";
 import { CAPTION_CHARS_16X9, CAPTION_CHARS_9X16, CAPTION_MAX_ROWS, wrapCaption } from "./pacing-lint.js";
 
 // ---------------------------------------------------------------------------
@@ -362,7 +365,8 @@ function choose3D(
 function railFor(grammar: CameraGrammar, role: ShotGrammarBeat, index: number, s: Vec3, hook?: HookFormula): ShotCameraRailSpec {
   const side = index % 2 === 0 ? 1 : -1;
   const orbit = (deg: number, r: number, y: number): Vec3 => lift(s, [Math.sin((deg * Math.PI) / 180) * r, y, Math.cos((deg * Math.PI) / 180) * r]);
-  const base = { lookAtFrom: s, lookAtTo: s, ease: "ease-in-out" as const };
+  // power2.inOut (engine timeline.ease) is the rail ease named in Part III P3-WP-5.
+  const base = { lookAtFrom: s, lookAtTo: s, ease: "power2.inOut" as const };
   if (hook) {
     switch (hook.camera) {
       case "snap-push":
@@ -502,6 +506,8 @@ export interface BuildStoryboardOptions {
   readonly format?: "short" | "long-form";
   /** Per-beat annotations from `--llm` (same length as the segmented beats). */
   readonly annotations?: readonly LlmBeatAnnotation[];
+  /** Anti-repeat hints (P3-WP-7): vary the hook formula and overlay order against recent episodes. */
+  readonly variation?: StoryboardVariationHints;
 }
 
 export interface StoryboardResult {
@@ -592,7 +598,11 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
     const end = Math.round((t + len) * 100) / 100;
     t = end;
 
-    const hook = role === "hook" ? chooseHookFormula(text, concept) : undefined;
+    const primaryHook = role === "hook" ? chooseHookFormula(text, concept) : undefined;
+    const hook =
+      primaryHook && opts.variation
+        ? HOOK_FORMULAS[varyHookFormula(primaryHook.id, HOOK_FORMULA_IDS, opts.variation, (id) => HOOK_FORMULAS[id].overlays.some((k) => overlayBuildable(k, text)))]
+        : primaryHook;
     const recent = overlays.slice(-2).map((o) => o.kind as DirectorOverlayKind);
     let overlayKind: DirectorOverlayKind;
     let data: OverlayDataPayload | undefined;
@@ -607,7 +617,8 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
         overlayKind = chooseOverlay(CONCEPT_TO_VISUAL[concept].overlays, text, recent, pack);
       }
     } else {
-      overlayKind = chooseOverlay(hook ? hook.overlays : CONCEPT_TO_VISUAL[concept].overlays, text, recent, pack);
+      const pool = hook ? hook.overlays : CONCEPT_TO_VISUAL[concept].overlays;
+      overlayKind = chooseOverlay(opts.variation ? orderByFreshness(pool, opts.variation) : pool, text, recent, pack);
     }
     data ??= extractOverlayData(overlayKind, text);
 
@@ -625,10 +636,15 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
       overlayKind === "end-card" ? endTitle : hook ? hook.headline(text) : isNumberKind && keyLabel ? keyLabel : headlineFor(text, 5);
     const ovStart = Math.round((start + (i === 0 ? 0.2 : 0.3)) * 100) / 100;
     const ovEnd = Math.round(Math.max(ovStart + 0.8, end - 0.1) * 100) / 100;
+    const shotId = `sb-${String(i + 1).padStart(2, "0")}`;
+    const ovEndClamped = Math.min(ovEnd, end);
     const card: EditorialOverlayCard = {
       id: `sb-ov-${String(i + 1).padStart(2, "0")}`,
       startSec: ovStart,
-      endSec: Math.min(ovEnd, end),
+      endSec: ovEndClamped,
+      // Relative ref (P3-WP-4) so retiming the shot carries the overlay; absolute fields kept.
+      start: { with: shotId, offset: Math.round((ovStart - start) * 100) / 100 },
+      durationSec: Math.round((ovEndClamped - ovStart) * 100) / 100,
       kind: overlayKind,
       headline,
       ...(overlayKind === "end-card" ? { subtext: "Watch next" } : isNumberKind || hook ? { subtext: headlineFor(text, 6) } : {}),
@@ -650,7 +666,7 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
       const picked = choose3D(pickable, text, subject, annIs3d ? undefined : pack, doc.set.enhancement641?.templateId);
       if (picked) {
         kind3d = picked.kind;
-        beats3d.push({ id: `sb-3d-${String(i + 1).padStart(2, "0")}`, kind: picked.kind, startSec: start, endSec: end, anchor: subject, seed: 1000 + i, params: picked.params });
+        beats3d.push({ id: `sb-3d-${String(i + 1).padStart(2, "0")}`, kind: picked.kind, startSec: start, endSec: end, start: { with: shotId, offset: 0 }, anchor: subject, seed: 1000 + i, params: picked.params });
       }
     }
     prev3d = kind3d !== undefined;
@@ -658,7 +674,7 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
     const rail = railFor(grammar, role, i, subject, hook);
     const preset = PRESET_BY_ROLE[role];
     shots.push({
-      shotId: `sb-${String(i + 1).padStart(2, "0")}`,
+      shotId,
       presetId: preset,
       startTime: start,
       endTime: end,
@@ -752,6 +768,8 @@ export interface PrismClientOptions {
   readonly model?: string;
   readonly fetchImpl?: typeof fetch;
   readonly timeoutMs?: number;
+  /** Cost ledger recorder (estimate → `episodeBudgetUsd` check → actual), P3-WP-9. */
+  readonly recorder?: CostRecorder;
 }
 
 const VISUAL_IDS = [...STYLE_PACK_OVERLAY_KINDS, ...EXPLAINER_3D_KINDS];
@@ -835,23 +853,34 @@ export async function classifyBeatsWithPrism(beatTexts: readonly string[], pack:
   const doFetch = opts.fetchImpl ?? fetch;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? LLM_TIMEOUT_MS);
+  const messages = buildLlmMessages(beatTexts, pack);
   try {
-    const res = await doFetch(`${baseUrl}/v1/chat/completions`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model,
-        temperature: 0,
-        messages: buildLlmMessages(beatTexts, pack),
-        response_format: { type: "json_schema", json_schema: { name: "storyboard_beats", schema: storyboardLlmSchema() } }
-      }),
-      signal: controller.signal
-    });
-    if (!res.ok) throw new Error(`Prism HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
-    const body = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-    const content = body.choices?.[0]?.message?.content;
-    if (typeof content !== "string" || content.length === 0) throw new Error("Prism response has no message content");
-    return parseLlmAnnotations(content, beatTexts);
+    const send = async (): Promise<{ content: string; body: { usage?: Record<string, unknown> }; headers: Headers }> => {
+      const res = await doFetch(`${baseUrl}/v1/chat/completions`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model,
+          temperature: 0,
+          messages,
+          response_format: { type: "json_schema", json_schema: { name: "storyboard_beats", schema: storyboardLlmSchema() } }
+        }),
+        signal: controller.signal
+      });
+      if (!res.ok) throw new Error(`Prism HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
+      const body = (await res.json()) as { choices?: { message?: { content?: string } }[]; usage?: Record<string, unknown> };
+      const content = body.choices?.[0]?.message?.content;
+      if (typeof content !== "string" || content.length === 0) throw new Error("Prism response has no message content");
+      return { content, body, headers: res.headers };
+    };
+    const reply = opts.recorder
+      ? await opts.recorder.run(
+          { route: "prism/chat", purpose: `storyboard llm (${beatTexts.length} beats)`, estimateUsd: estimateChatUsd({ model, inputChars: messages.reduce((a, m) => a + m.content.length, 0), outputTokens: beatTexts.length * 90 }) },
+          send,
+          (r) => prismChatActual(r.body, model, r.headers)
+        )
+      : await send();
+    return parseLlmAnnotations(reply.content, beatTexts);
   } catch (err) {
     if (err instanceof Error && err.name === "AbortError") throw new Error(`Prism request timed out after ${opts.timeoutMs ?? LLM_TIMEOUT_MS} ms`);
     throw err;
@@ -880,6 +909,8 @@ export interface RunStoryboardOptions {
   readonly prism?: PrismClientOptions;
   /** Packs to resolve `style` against (default: `loadStylePacks()`). */
   readonly packs?: readonly StylePack[];
+  /** Anti-repeat hints; default: read from the project episode log for working-document runs, none for `doc` runs; `false` disables. */
+  readonly variation?: StoryboardVariationHints | false;
 }
 
 export interface RunStoryboardResult extends StoryboardResult {
@@ -914,7 +945,9 @@ export async function runStoryboard(opts: RunStoryboardOptions): Promise<RunStor
       llm.fallbackReason = "dry run: Prism not called (rule-based preview)";
     } else {
       try {
-        annotations = await classifyBeatsWithPrism(beatTexts, pack, opts.prism);
+        // Ledger every live call; injected fetch (tests) stays off the on-disk ledger unless a recorder is passed.
+        const recorder = opts.prism?.recorder ?? (opts.prism?.fetchImpl ? undefined : createCostRecorder({ budgetUsd: current.episodeBudgetUsd }));
+        annotations = await classifyBeatsWithPrism(beatTexts, pack, { ...opts.prism, ...(recorder ? { recorder } : {}) });
         llm.used = true;
       } catch (err) {
         llm.fallbackReason = err instanceof Error ? err.message : String(err);
@@ -922,7 +955,15 @@ export async function runStoryboard(opts: RunStoryboardOptions): Promise<RunStor
     }
   }
 
-  const built = buildStoryboard(current, text, { pack, format, annotations });
+  let variation: StoryboardVariationHints | undefined = opts.variation === false ? undefined : opts.variation;
+  if (opts.variation === undefined && !opts.doc) {
+    try {
+      variation = storyboardHints(readEpisodeLog().entries);
+    } catch {
+      variation = undefined; // an unreadable log never blocks storyboarding
+    }
+  }
+  const built = buildStoryboard(current, text, { pack, format, annotations, ...(variation ? { variation } : {}) });
   let doc = built.doc;
   let foleySource: RunStoryboardResult["foleySource"] = "none";
   if (opts.foley !== false) {
@@ -950,6 +991,9 @@ export async function runStoryboard(opts: RunStoryboardOptions): Promise<RunStor
     }
     doc = { ...doc, soundEvents: events };
   }
+
+  // LR-WP-4: mark the hardest beat (deterministic score) as the `scene proof` window.
+  doc = markProofBeat(doc);
 
   const v = validateEpisodeDocumentShape(doc);
   if (!v.ok) throw new Error(`REJECTED — storyboard would break the scene:\n - ${v.errors.join("\n - ")}`);

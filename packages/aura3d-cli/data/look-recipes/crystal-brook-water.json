@@ -1,0 +1,61 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "crystal-brook-water",
+  "title": "Crystal Brook Water",
+  "family": "nature",
+  "camera": "track",
+  "movement": "flow",
+  "light": "day",
+  "tags": [
+    "water",
+    "brook",
+    "stream",
+    "turquoise",
+    "clear",
+    "meadow",
+    "nature",
+    "reflection",
+    "sunny",
+    "river"
+  ],
+  "signature": "A clear turquoise brook through a sunny meadow, catching sky reflections and bright glints.",
+  "mechanism": "The meadow set template's crystalWater brook uses the wetPavement material family for its low-roughness surface, under the outdoor-day look; water.surface or world.water can replace it for a dedicated water plane.",
+  "risk": "Glints on the water flicker frame to frame under motion, and the brook edge can look like a hard seam against the grass.",
+  "check": "Track along the brook for 3 s and count glints that appear for only one frame; there should be none, and the bank edge should stay soft.",
+  "build": {
+    "form": "Winding water channel through a green meadow.",
+    "surface": "Clear, slightly turquoise water against lush grass.",
+    "optics": "Bright sun high in the sky for sparkle.",
+    "timing": "Slow tracks along the water show flow and reflection."
+  },
+  "control": {
+    "description": "Same meadow set, seed, camera and frames with the brook's wetPavement material swapped to standard, so the water loses its reflective response.",
+    "overrides": {
+      "materialFamily": {
+        "wetPavement": "standard"
+      }
+    }
+  },
+  "transfer": {
+    "keep": "Keep the meadow set and high sun.",
+    "change": "Change brook placement and surrounding foliage."
+  },
+  "entry": [
+    {
+      "symbol": "water.surface",
+      "note": "Dedicated water surface plane."
+    },
+    {
+      "symbol": "world.water",
+      "note": "World water system for rivers and lakes."
+    },
+    {
+      "symbol": "crystalWater",
+      "note": "Set enhancement flag that turns on the meadow brook."
+    }
+  ],
+  "apply": {
+    "setTemplateId": "meadow",
+    "lookPreset": "outdoor-day"
+  }
+}

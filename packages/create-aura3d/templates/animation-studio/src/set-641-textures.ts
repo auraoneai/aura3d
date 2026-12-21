@@ -625,8 +625,17 @@ export interface Set641MaterialOpts {
   readonly emissiveStrength?: number;
 }
 
+/** LR-WP-3 matched control takes: families swapped for every material built while the remap is set. */
+let activeFamilyRemap: Partial<Record<SetMaterialFamily, SetMaterialFamily>> = {};
+
+/** Set (or clear with `undefined`) the material-family remap the 6.4.1 set builder applies. */
+export function setSet641MaterialFamilyRemap(remap: Partial<Record<SetMaterialFamily, SetMaterialFamily>> | undefined): void {
+  activeFamilyRemap = remap ?? {};
+}
+
 export function makeSet641Material(opts: Set641MaterialOpts): RenderMaterial {
-  const family = opts.family ?? "standard";
+  const requested = opts.family ?? "standard";
+  const family = activeFamilyRemap[requested] ?? requested;
   const hasEmissive = Boolean(opts.emissiveStrength && opts.emissiveStrength > 0.001);
   if (opts.style === "toon" && !opts.textureKind && !hasEmissive) {
     return new AnimationToonMaterial({

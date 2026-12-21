@@ -1,0 +1,53 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "oil-impasto-strokes",
+  "title": "Oil Impasto Strokes",
+  "family": "painterly",
+  "camera": "orbit",
+  "movement": "turn",
+  "light": "studio",
+  "tags": [
+    "oil",
+    "impasto",
+    "brushstrokes",
+    "painterly",
+    "canvas",
+    "thick paint",
+    "fine art",
+    "texture",
+    "gallery"
+  ],
+  "signature": "Thick, ridged brushstrokes that sit on the object's surface and catch a small specular glint where the paint ridges face the key light.",
+  "mechanism": "looks.npr(\"oil-impasto-strokes\") generates world-pinned brushstroke splats oriented along surface curvature and light isophotes, with a post pass that adds bristle furrows and ridge specular.",
+  "risk": "Strokes must stay glued to the surface during an orbit; if splat density is too low the silhouette breaks into gaps, and ridge glints can sparkle frame to frame on fast turns.",
+  "check": "On a 4 s orbit, sample frames at 0 s, 2 s and 4 s and confirm a chosen stroke stays on the same surface patch (no screen-space swimming) and the silhouette has no holes.",
+  "build": {
+    "form": "Favour broad, curved forms with clear planes; thin wires and tiny props turn into stroke noise.",
+    "surface": "Keep base colours flat and saturated so the stroke field supplies the texture.",
+    "optics": "Use one strong key light so ridge glints read as directional relief.",
+    "timing": "Slow orbits and turntables (≥ 4 s per half turn) let the relief read without glint flicker."
+  },
+  "control": {
+    "description": "Same shot, seed, camera and lights with the NPR preset removed, so the plain shaded mesh shows what the strokes add.",
+    "overrides": {
+      "npr": null
+    }
+  },
+  "transfer": {
+    "keep": "Keep world-pinned strokes, one key light and slow camera moves.",
+    "change": "Change stroke colours and scale to the new subject's size; larger subjects need larger strokes."
+  },
+  "entry": [
+    {
+      "symbol": "looks.npr",
+      "note": "Builds the oil-impasto-strokes NPR look and its post pass."
+    },
+    {
+      "symbol": "generateOilImpastoSplatField",
+      "note": "Rendering helper that places the oriented stroke splats."
+    }
+  ],
+  "apply": {
+    "npr": "oil-impasto-strokes"
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "north-sea-haar",
+  "title": "North Sea Haar",
+  "family": "optics",
+  "camera": "track",
+  "movement": "reveal",
+  "light": "day",
+  "tags": [
+    "haar",
+    "sea fog",
+    "mist",
+    "coastal",
+    "muted",
+    "teal",
+    "after rain",
+    "moody",
+    "fog",
+    "harbour"
+  ],
+  "signature": "A cold coastal mist that swallows the distance in teal-grey haze while foreground shapes stay readable.",
+  "mechanism": "looks.preset(\"after-rain-haar\") uses the Edinburgh optics extension with a short 90 m aerial depth, strong far-valley teal, heavier IBL horizon desaturation and reduced saturation for a misty print.",
+  "risk": "With short aerial depth, objects fade in and out abruptly as a tracking camera changes their distance, and banding can appear in the smooth haze gradient.",
+  "check": "Track sideways for 4 s past three objects at 20 m, 60 m and 120 m; their haze amount should change smoothly with distance and the sky gradient should show no banding steps.",
+  "build": {
+    "form": "Layer the scene in depth: a clear foreground, a mid-ground and a far line that disappears into mist.",
+    "surface": "Use muted, damp materials; strong colours fight the desaturated print.",
+    "optics": "Keep lighting soft; the haze is the light source in this look.",
+    "timing": "Slow lateral tracks show the depth layering best."
+  },
+  "control": {
+    "description": "Same shot, seed, camera and frames with the after-rain-haar preset removed, so the default lighting shows what the after-rain optics add.",
+    "overrides": {
+      "lookPreset": null
+    }
+  },
+  "transfer": {
+    "keep": "Keep depth layering and the short aerial distance.",
+    "change": "Change the far-air colour mood through the preset's options when the new location is warmer."
+  },
+  "entry": [
+    {
+      "symbol": "looks.preset",
+      "note": "Accepts after-rain-haar and routes to the Edinburgh optics extension."
+    },
+    {
+      "symbol": "looks.edinburgh",
+      "note": "Exposes the aerial depth and teal options."
+    }
+  ],
+  "apply": {
+    "lookPreset": "after-rain-haar"
+  }
+}

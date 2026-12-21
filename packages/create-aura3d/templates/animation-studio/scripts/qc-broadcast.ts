@@ -1,8 +1,8 @@
 #!/usr/bin/env tsx
 /**
- * qc-broadcast.ts — Generalized 9-gate YouTube Broadcast QC CLI.
+ * qc-broadcast.ts — Generalized 11-gate YouTube Broadcast QC CLI.
  *
- * Evaluates 9 explicit broadcast gates and writes `qc.json` (`BroadcastQcReport`, schema 1.1):
+ * Evaluates 11 explicit broadcast gates and writes `qc.json` (`BroadcastQcReport`, schema 1.2):
  *   1. `ffprobeStream`       — 1920x1080 or 1080x1920 (or preview with `--allow-preview`), h264, yuv420p, >= 24fps, 48 kHz stereo audio
  *   2. `realGpuProvenance`   — reads `plate-manifest.json`; fails SwiftShader/llvmpipe/software, dpr < 1, or frameStride > 1 unless `--allow-swiftshader`
  *   3. `dHashMotionDelta`    — samples >= 4 timestamps via FFmpeg raw RGB24, computes 64-bit dHashes, fails if >= 50% consecutive transitions have hammingDistance === 0
@@ -16,16 +16,29 @@
  *                              video's aspect, matches the document's episode id + text fingerprint, and
  *                              probed the composition being graded (missing report tolerated only with
  *                              `--allow-preview` / `--allow-missing-readcheck`)
+ *  10. `slopLint`            — `src/qc/slop-lint.ts` on the document (+ readcheck boxes, flash result and the
+ *                              anti-repeat log): floor findings fail, reflex findings fail unless waived in
+ *                              `editorial.slopWaivers`, finish findings are reported only
+ *  11. `slideshowRisk`       — `src/runbook.ts`: > 30 % of runtime in shots where nothing moves fails; advisory
+ *                              (always passes, still reported) with `--allow-preview`
+ *
+ * Optional non-gating `cost` section: `dist/episodes/cost/ledger.json` summarized as `{ totalUsd, byRoute }`.
+ * A passing final (non-preview) run appends the episode to `<project>/.aura3d/episodes.log.json`.
  *
  * Non-blocking `advisories` (pacing lint RL001–RL012 from `scripts/pacing-lint.ts`) never affect `passed`.
  *
  * Usage:
  *   tsx scripts/qc-broadcast.ts --dir <dir> [--video <mp4>] [--plate-manifest <json>]
  *     [--beat-sheet <json>] [--document <json>] [--captions <srt|vtt>] [--readcheck <json>] [--composition <id>]
+ *     [--cost-ledger <json>] [--no-episode-log]
  *     [--allow-swiftshader] [--allow-silent] [--allow-preview] [--allow-missing-readcheck]
  */
 
-import { textFingerprint } from "../src/readcheck/core.js";
+import { readEpisodeLog, recordEpisode, type EpisodeLogEntry } from "../src/anti-repeat.js";
+import type { EpisodeDocument } from "../src/episode-document.js";
+import { runSlopLint, type SlopFinding, type SlopReport } from "../src/qc/slop-lint.js";
+import { textFingerprint, type ReadcheckReport } from "../src/readcheck/core.js";
+import { analyzeSlideshowRiskAllAspects, type SlideshowShotRisk } from "../src/runbook.js";
 import { execFile, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -67,6 +80,8 @@ export interface PlateManifestLike {
   readonly captionsVtt?: string;
   readonly captionsSrt?: string;
   readonly shots?: ReadonlyArray<ShotVarietyInput>;
+  /** `scene render --skip-proof` ran the full render without a matching `scene proof` (LR-WP-4). */
+  readonly proofSkipped?: boolean;
 }
 
 export interface ShotVarietyInput {
@@ -147,8 +162,45 @@ export interface TextSafetyGate extends BroadcastQcGateBase {
   readonly issueCount: number;
 }
 
+export interface SlopLintGate extends BroadcastQcGateBase {
+  readonly floor: number;
+  readonly reflexUnwaived: number;
+  readonly finish: number;
+  readonly waived: readonly string[];
+  readonly houseStyle: boolean;
+  readonly findings: readonly SlopFinding[];
+}
+
+export interface SlideshowRiskGate extends BroadcastQcGateBase {
+  /** True when the gate only advises (preview): `passed` stays true even when `risky`. */
+  readonly advisory: boolean;
+  /** The plan would render as stills (> 30 % of runtime flagged). */
+  readonly risky: boolean;
+  readonly aspect: string | null;
+  readonly flaggedFraction: number;
+  readonly flaggedSec: number;
+  readonly runtimeSec: number;
+  readonly flaggedShots: readonly string[];
+}
+
+export interface CostLedgerEntryLike {
+  readonly at: string;
+  readonly route: string;
+  readonly purpose: string;
+  readonly usd: number;
+  readonly estimated: boolean;
+}
+
+export interface CostSummary {
+  readonly ledgerPath: string;
+  readonly totalUsd: number;
+  readonly byRoute: Readonly<Record<string, number>>;
+  readonly entries: number;
+  readonly estimatedUsd: number;
+}
+
 export interface BroadcastQcReport {
-  readonly schema: "aura3d.broadcast-qc/1.1";
+  readonly schema: "aura3d.broadcast-qc/1.2";
   readonly episodeId: string | null;
   readonly checkedAt: string;
   readonly videoPath: string;
@@ -163,9 +215,15 @@ export interface BroadcastQcReport {
     readonly paidTierRights: BroadcastQcGateBase;
     readonly captionsAndVariety: BroadcastQcGateBase;
     readonly textSafety: TextSafetyGate;
+    readonly slopLint: SlopLintGate;
+    readonly slideshowRisk: SlideshowRiskGate;
   };
   /** Pacing lint advisories (never affect `passed`). */
   readonly advisories: readonly PacingAdvisoryLike[];
+  /** Per-episode spend from `dist/episodes/cost/ledger.json` (non-gating; absent when no ledger). */
+  readonly cost?: CostSummary;
+  /** Anti-repeat log written by a passing final run (null when not recorded). */
+  readonly episodeLog?: { readonly path: string | null; readonly error?: string };
 }
 
 export interface BroadcastQcOptions {
@@ -189,6 +247,122 @@ export interface BroadcastQcOptions {
    * `sourceVideoPath`.
    */
   readonly compositionId?: string;
+  /** Explicit cost ledger (default discovery: `<dir>/../cost/ledger.json`, `<template>/dist/episodes/cost/ledger.json`). */
+  readonly costLedgerPath?: string;
+  /** Project whose `.aura3d/episodes.log.json` is read (slop finish rules) and appended (default: template root). */
+  readonly projectDir?: string;
+  /** Append a passing final run to the anti-repeat log (default true; never in preview). */
+  readonly recordEpisodeLog?: boolean;
+}
+
+/** Pure gate-10 evaluation. `doc` null → skipped (passes only in preview). */
+export function evaluateSlopLintGate(
+  doc: EpisodeDocument | null,
+  inputs: {
+    readonly readcheck?: ReadcheckReport | null;
+    readonly flashSafety?: { readonly passed: boolean; readonly maxGeneralFlashesPerSec?: number; readonly maxRedFlashesPerSec?: number } | null;
+    readonly log?: readonly EpisodeLogEntry[];
+    readonly allowPreview?: boolean;
+  } = {}
+): SlopLintGate {
+  if (!doc) {
+    const passed = Boolean(inputs.allowPreview);
+    return {
+      passed,
+      skipped: true,
+      floor: 0,
+      reflexUnwaived: 0,
+      finish: 0,
+      waived: [],
+      houseStyle: false,
+      findings: [],
+      reason: passed ? "no episode document; slop lint skipped (preview)" : "no episode document found. Fix: pass --document <json>."
+    };
+  }
+  const report: SlopReport = runSlopLint({
+    doc,
+    ...(inputs.readcheck !== undefined ? { readcheck: inputs.readcheck } : {}),
+    ...(inputs.flashSafety !== undefined ? { flashSafety: inputs.flashSafety } : {}),
+    ...(inputs.log ? { log: inputs.log } : {})
+  });
+  const blocking = report.findings.filter((f) => f.tier === "floor" || (f.tier === "reflex" && !f.waived));
+  return {
+    passed: report.passed,
+    floor: report.counts.floor,
+    reflexUnwaived: report.counts.reflexUnwaived,
+    finish: report.counts.finish,
+    waived: report.waived,
+    houseStyle: report.houseStyle,
+    findings: report.findings,
+    ...(report.invalidWaivers.length > 0 ? { invalidWaivers: report.invalidWaivers } : {}),
+    ...(!report.passed
+      ? { reason: [...new Set(blocking.map((f) => `${f.tier}:${f.rule}`))].join(", ") + ". Fix: run `scene slop` for details." }
+      : {})
+  };
+}
+
+/** Pure gate-11 evaluation: advisory (never failing) in preview, blocking otherwise. */
+export function evaluateSlideshowRiskGate(doc: EpisodeDocument | null, opts: { readonly allowPreview?: boolean } = {}): SlideshowRiskGate {
+  const advisory = Boolean(opts.allowPreview);
+  if (!doc || !Array.isArray(doc.shots) || doc.shots.length === 0) {
+    return {
+      passed: advisory,
+      skipped: true,
+      advisory,
+      risky: false,
+      aspect: null,
+      flaggedFraction: 0,
+      flaggedSec: 0,
+      runtimeSec: 0,
+      flaggedShots: [],
+      reason: advisory ? "no shots in document; slideshow risk not evaluated (preview)" : "no shots in document; slideshow risk cannot be evaluated"
+    };
+  }
+  const r = analyzeSlideshowRiskAllAspects(doc);
+  const flagged = r.shots.filter((s: SlideshowShotRisk) => s.flagged).map((s) => s.shotId);
+  const risky = r.failed;
+  const pct = `${(r.flaggedFraction * 100).toFixed(0)}%`;
+  return {
+    passed: advisory || !risky,
+    advisory,
+    risky,
+    aspect: r.aspect,
+    flaggedFraction: r.flaggedFraction,
+    flaggedSec: r.flaggedSec,
+    runtimeSec: r.runtimeSec,
+    flaggedShots: flagged,
+    ...(risky
+      ? {
+          reason: `${pct} of runtime (${r.aspect}) is static: no rail move ≥ 2% of subject distance, no 3D beat, no character motion, ≤ 1 overlay${advisory ? " (advisory in preview)" : ""}. Fix: add camera rails, explainer3d beats or overlays to: ${flagged.join(", ")}`
+        }
+      : {})
+  };
+}
+
+/** Summarize a parsed cost ledger (`{ entries: CostEntry[] }`); null for anything else. */
+export function summarizeCostLedger(ledger: unknown, ledgerPath: string): CostSummary | null {
+  const entries = (ledger as { entries?: unknown } | null)?.entries;
+  if (!Array.isArray(entries)) return null;
+  const byRoute: Record<string, number> = {};
+  let total = 0;
+  let estimated = 0;
+  let count = 0;
+  for (const e of entries as Partial<CostLedgerEntryLike>[]) {
+    if (!e || typeof e.usd !== "number" || !Number.isFinite(e.usd)) continue;
+    const route = typeof e.route === "string" && e.route ? e.route : "unknown";
+    byRoute[route] = (byRoute[route] ?? 0) + e.usd;
+    total += e.usd;
+    if (e.estimated === true) estimated += e.usd;
+    count += 1;
+  }
+  const r6 = (x: number): number => Math.round(x * 1e6) / 1e6;
+  return {
+    ledgerPath,
+    totalUsd: r6(total),
+    byRoute: Object.fromEntries(Object.entries(byRoute).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => [k, r6(v)])),
+    entries: count,
+    estimatedUsd: r6(estimated)
+  };
 }
 
 const EDITORIAL_OUTPUT_RE = /^([A-Za-z][A-Za-z0-9]*)-(?:16x9|9x16)\.mp4$/;
@@ -326,6 +500,19 @@ export function isMusicProvenanceRightsClean(
 }
 
 /** Loads the pacing linter lazily; returns [] when it is unavailable or throws. */
+/** LR-WP-4 advisory: the plate was rendered with `--skip-proof` (never affects `passed`). */
+export function proofSkippedAdvisories(manifest: PlateManifestLike | null | undefined): PacingAdvisoryLike[] {
+  if (manifest?.proofSkipped !== true) return [];
+  return [
+    {
+      code: "PROOF_SKIPPED",
+      severity: "warn",
+      message: "the full render ran with --skip-proof: the hardest beat was not proven at final quality for this document",
+      fix: "run `pnpm scene proof`, review proof.json's MP4s, then re-render without --skip-proof"
+    }
+  ];
+}
+
 export async function loadPacingAdvisories(doc: unknown): Promise<PacingAdvisoryLike[]> {
   if (!doc) return [];
   try {
@@ -990,7 +1177,7 @@ function discoverCaptionInDir(outDir: string, manifest: PlateManifestLike | null
 }
 
 /**
- * Runs all 9 Broadcast QC gates (+ non-blocking pacing advisories) on an episode output
+ * Runs all 11 Broadcast QC gates (+ non-blocking pacing advisories and the cost summary) on an episode output
  * directory and writes `qc.json`.
  */
 export async function runBroadcastQc(options: BroadcastQcOptions = {}): Promise<BroadcastQcReport> {
@@ -1301,6 +1488,25 @@ export async function runBroadcastQc(options: BroadcastQcOptions = {}): Promise<
         expectedComposition: resolveGradedComposition(videoPath, options.compositionId)
       });
 
+  // Gate 10: slopLint
+  const episodeDoc = doc as unknown as EpisodeDocument | null;
+  const projectDir = resolve(options.projectDir ?? TEMPLATE_ROOT);
+  let episodeLogEntries: EpisodeLogEntry[] = [];
+  try {
+    episodeLogEntries = [...readEpisodeLog(projectDir).entries];
+  } catch {
+    episodeLogEntries = [];
+  }
+  const slopLint = evaluateSlopLintGate(episodeDoc, {
+    readcheck: (readcheckReport as unknown as ReadcheckReport | null) ?? null,
+    flashSafety: flashSafetyWcag,
+    log: episodeLogEntries,
+    allowPreview
+  });
+
+  // Gate 11: slideshowRisk (advisory in preview)
+  const slideshowRisk = evaluateSlideshowRiskGate(episodeDoc, { allowPreview });
+
   const gates = {
     ffprobeStream,
     realGpuProvenance,
@@ -1310,20 +1516,50 @@ export async function runBroadcastQc(options: BroadcastQcOptions = {}): Promise<
     flashSafetyWcag,
     paidTierRights,
     captionsAndVariety,
-    textSafety
+    textSafety,
+    slopLint,
+    slideshowRisk
   };
 
-  const advisories = await loadPacingAdvisories(doc);
+  const advisories = [...(await loadPacingAdvisories(doc)), ...proofSkippedAdvisories(plateManifest)];
+
+  // Optional cost section (non-gating).
+  const costLedgerPath = findFirstExisting([
+    options.costLedgerPath ? resolve(options.costLedgerPath) : undefined,
+    join(outDir, "..", "cost", "ledger.json"),
+    join(TEMPLATE_ROOT, "dist", "episodes", "cost", "ledger.json")
+  ]);
+  let cost: CostSummary | null = null;
+  if (costLedgerPath) {
+    try {
+      cost = summarizeCostLedger(JSON.parse(readFileSync(costLedgerPath, "utf8")), costLedgerPath);
+    } catch {
+      cost = null;
+    }
+  }
 
   const passed = Object.values(gates).every((g) => g.passed === true);
+
+  // Anti-repeat log: only finished (passing, non-preview) episodes are recorded.
+  let episodeLog: BroadcastQcReport["episodeLog"];
+  if (passed && !allowPreview && episodeDoc && options.recordEpisodeLog !== false) {
+    try {
+      episodeLog = { path: recordEpisode(episodeDoc, { passed }, { projectDir }).path };
+    } catch (err) {
+      episodeLog = { path: null, error: err instanceof Error ? err.message : String(err) };
+    }
+  }
+
   const report: BroadcastQcReport = {
-    schema: "aura3d.broadcast-qc/1.1",
+    schema: "aura3d.broadcast-qc/1.2",
     episodeId: doc?.id ?? beatSheet?.episodeId ?? null,
     checkedAt: new Date().toISOString(),
     videoPath,
     passed,
     gates,
-    advisories
+    advisories,
+    ...(cost ? { cost } : {}),
+    ...(episodeLog ? { episodeLog } : {})
   };
 
   writeFileSync(join(outDir, "qc.json"), `${JSON.stringify(report, null, 2)}\n`);
@@ -1343,6 +1579,8 @@ function parseCliArgs(argv: readonly string[]): BroadcastQcOptions {
   let allowPreview = false;
   let allowMissingReadcheck = false;
   let compositionId: string | undefined;
+  let costLedgerPath: string | undefined;
+  let recordEpisodeLog = true;
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]!;
@@ -1367,6 +1605,9 @@ function parseCliArgs(argv: readonly string[]): BroadcastQcOptions {
     else if (arg === "--allow-missing-readcheck") allowMissingReadcheck = true;
     else if (arg === "--composition" && next()) compositionId = argv[++i]!;
     else if (arg.startsWith("--composition=")) compositionId = arg.slice("--composition=".length);
+    else if (arg === "--cost-ledger" && next()) costLedgerPath = resolve(process.cwd(), argv[++i]!);
+    else if (arg.startsWith("--cost-ledger=")) costLedgerPath = resolve(process.cwd(), arg.slice("--cost-ledger=".length));
+    else if (arg === "--no-episode-log") recordEpisodeLog = false;
   }
 
   return {
@@ -1381,7 +1622,9 @@ function parseCliArgs(argv: readonly string[]): BroadcastQcOptions {
     allowSilent,
     allowPreview,
     ...(allowMissingReadcheck ? { allowMissingReadcheck } : {}),
-    ...(compositionId ? { compositionId } : {})
+    ...(compositionId ? { compositionId } : {}),
+    ...(costLedgerPath ? { costLedgerPath } : {}),
+    ...(recordEpisodeLog ? {} : { recordEpisodeLog })
   };
 }
 
@@ -1403,7 +1646,9 @@ if (isDirectMain(import.meta.url)) {
         .filter(([, g]) => !g.passed)
         .map(([k]) => k);
       if (report.passed) {
-        console.log(`[qc-broadcast] PASS (${report.episodeId ?? report.videoPath}): all 9 gates green`);
+        console.log(`[qc-broadcast] PASS (${report.episodeId ?? report.videoPath}): all ${Object.keys(report.gates).length} gates green`);
+        if (report.gates.slideshowRisk.risky) console.log(`[qc-broadcast] advisory: ${report.gates.slideshowRisk.reason ?? "slideshow risk"}`);
+        if (report.cost) console.log(`[qc-broadcast] cost: $${report.cost.totalUsd.toFixed(4)} across ${report.cost.entries} call(s)`);
         const warns = report.advisories.filter((a) => a.severity === "warn").length;
         if (report.advisories.length > 0) {
           console.log(`[qc-broadcast] advisories: ${report.advisories.length} (${warns} warn) — non-blocking, see qc.json`);

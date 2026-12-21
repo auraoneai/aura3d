@@ -9,6 +9,7 @@
   },
   "include": [
     "src/episode-document.ts",
+    "src/timing.ts",
     "src/style-pack.ts",
     "src/readcheck",
     "src/audio",
@@ -32,7 +33,27 @@
     "scripts/ingest-source.ts",
     "scripts/localize.ts",
     "scripts/explain3d-cli.ts",
-    "scripts/compose-editorial.ts"
+    "scripts/compose-editorial.ts",
+    "scripts/export-otio.ts",
+    "src/qc",
+    "src/anti-repeat.ts",
+    "src/runbook.ts",
+    "scripts/slop-lint.ts",
+    "scripts/style-deal.ts",
+    "scripts/runbook-cli.ts",
+    "src/cost-ledger.ts",
+    "scripts/cost-cli.ts",
+    "scripts/review.ts",
+    "scripts/proof.ts",
+    "src/proof-beat.ts",
+    "scripts/publish-youtube.ts",
+    "src/rig",
+    "src/animation-episode-validator.ts",
+    "src/look-control.ts",
+    "src/render/temporal-shutter.ts",
+    "src/render/virtual-clock.ts",
+    "scripts/render-control.ts",
+    "scripts/pre-render-lint-cli.ts"
   ],
   "exclude": []
 }

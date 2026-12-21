@@ -30,6 +30,7 @@
  *   animation-scene editorial cutaway --id <id> --image <path> --layout <pip|split|full-frame> --start <s> --end <s> [--caption "..."] [--credit "..."] | --remove --id <id>
  *   animation-scene editorial fetch-cutaway --query "..." --id <id> --start <s> --end <s> [--source nasa|wikimedia|prism-image] [--layout pip|split|full-frame] [--dry-run]
  *   animation-scene render [--range a-b] [--aspect 16:9|9:16|both] [--fps 24|30|60] [--export-plates] [--alpha] [--format webm|mp4|both] [--parallel <N>] [--require-real-gpu] [--allow-swiftshader] [--backend auto|webgpu|webgl2]
+ *   animation-scene proof [--beat <shotId>] [--aspect 16:9|9:16|both] [--control] [--dry-run]   (render refuses a full final render without it; --skip-proof overrides)
  *   animation-scene compose [--composition <id>] [--ratio 16:9|9:16|both] [--render-plates] [--dry-run]
  *   animation-scene mix [--video <mp4>] [--beat-sheet <json>] [--out <mp4>]
  *   animation-scene qc [--dir <dir>] [--video <mp4>] [--allow-swiftshader] [--allow-silent]
@@ -544,6 +545,9 @@ function printUsage(): void {
   console.log('  editorial fetch-cutaway --query "..." --id <id> --start <s> --end <s> [--source nasa|wikimedia|prism-image] [--layout pip|split|full-frame] [--dry-run]');
   console.log("  render [--range a-b] [--aspect 16:9|9:16|both] [--fps 24|30|60] [--export-plates] [--alpha]");
   console.log("         [--format webm|mp4|both] [--parallel <N>] [--require-real-gpu] [--allow-swiftshader] [--backend auto|webgpu|webgl2]");
+  console.log("         [--subframes auto|N] [--shutter <deg>] [--control [--recipe <id>]]   (temporal shutter; matched control take → dist/episodes/scene-control/compare.json)");
+  console.log("         [--skip-proof]  (a full --quality final render needs a matching `proof` first)");
+  console.log("  proof [--beat <shotId>] [--aspect 16:9|9:16|both] [--control] [--dry-run] [--json]  (hardest beat ±1 s, final quality + audio)");
   console.log("  compose [--composition <id>] [--ratio 16:9|9:16|both] [--render-plates] [--dry-run]");
   console.log("  mix [--video <mp4>] [--beat-sheet <json>] [--out <mp4>]");
   console.log("  qc [--dir <dir>] [--video <mp4>] [--readcheck <json>] [--allow-swiftshader] [--allow-silent] [--allow-missing-readcheck]");
@@ -552,15 +556,21 @@ function printUsage(): void {
   console.log("\nExplainerMotion:");
   console.log("  new --from-repo <owner/repo|https-url|dir> [--style <pack>] [--aspect 16:9|9:16]");
   console.log("  style list [--category <c>] | show <id> | apply <id> [--keep-set] [--keep-editorial] [--keep-audio] | validate [<id>|--all]");
+  console.log("  style deal [--count 3] [--avoid 5] [--seed n] [--aspect 16:9|9:16] [--json]");
+  console.log("  slop [--json]                   # slop lint (floor/reflex/finish tiers)");
+  console.log("  status [--json]                 # runbook stage status + slideshow risk");
   console.log("  storyboard --script <file> [--style <id>] [--format short|long-form] [--llm] [--dry-run]");
-  console.log("  lint [--strict] [--json]");
+  console.log("  lint [--strict] [--json] [--pre-render]");
   console.log("  readcheck [--preflight] [--aspect 16:9|9:16|both] [--samples <n>] [--json]");
   console.log("  overlay add --kind <kind> --id <id> --start <s> --end <s> --headline \"...\" [--data <json|@file>] [--box x,y,w,h] [--portrait-box x,y,w,h]");
   console.log("  explain3d add --kind <kind> --id <id> --start <s> --end <s> --params <json|@file> | list | remove --id <id>");
-  console.log("  foley auto [--replace] | add --t <s> --sfx <id> [--gain g] [--pan p] [--punch] | list | clear | render-bank");
+  console.log("  foley auto [--replace] | contact [--replace] | add --t <s> --sfx <id> [--gain g] [--pan p] [--punch] | list | clear | render-bank");
   console.log("  bed --procedural <editorial_pulse|minimal_pad|cyber_grid|docu_drone|bento_warm|finance_drive|cosmic_drift|archive_strings>");
   console.log("  thumbnail lab [--hooks @hooks.json|--llm-hooks] [--at 1.2,4.5,8] [--layouts <ids>] [--vertical] [--out <dir>]");
-  console.log("  localize --lang <bcp47,...> [--voice-map @voices.json] [--dry-run]");
+  console.log("  localize --lang <bcp47,...> [--voice-map @voices.json] [--dry-run] [--no-fit-slots]");
+  console.log("  review [--pass cold|informed] [--video <mp4>] [--model <id>] [--hook] [--fix-loop [--max 3]] [--json]");
+  console.log("  cost [--json]");
+  console.log("  export --otio [--out <file.otio>] [--aspect 16:9|9:16] [--json]");
   console.log("\nthe agent you're already using (Claude Code / Codex / …) drives these — no separate LLM.");
 }
 
@@ -811,6 +821,8 @@ switch (cmd) {
     if (hasFlag("allow-prototype-audio")) args.push("--allow-prototype-audio");
     if (hasFlag("no-update-doc")) args.push("--no-update-doc");
     if (hasFlag("dry-run")) args.push("--dry-run");
+    if (hasFlag("fit-slots")) args.push("--fit-slots");
+    if (hasFlag("allow-over-budget")) args.push("--allow-over-budget");
     process.exitCode = runDocMutatingScript("audio-prism.ts", args);
     break;
   }
@@ -1171,6 +1183,19 @@ switch (cmd) {
       console.error(`invalid --parallel "${parallelRaw}" (expected positive integer)`);
       process.exit(1);
     }
+    // LR-WP-4: a full final-quality render needs a proof for the current document fingerprint.
+    const proofMod = await import("./proof.js");
+    const skipProof = hasFlag("skip-proof");
+    const fullFinal = proofMod.isFullFinalRender({ quality: quality ?? process.env.AURA_QUALITY, range: range ?? process.env.AURA_PREVIEW_RANGE });
+    if (fullFinal && !skipProof) {
+      const gate = proofMod.checkProofGate(loadDoc());
+      if (!gate.ok) {
+        console.error(gate.message);
+        process.exitCode = 1;
+        break;
+      }
+      console.log(`[render] ${gate.message}`);
+    }
 
     const forwardArgs: string[] = [];
     if (range) forwardArgs.push("--range", range);
@@ -1185,7 +1210,9 @@ switch (cmd) {
     if (parallel > 1) forwardArgs.push("--parallel", String(parallel));
 
     const scriptName = parallel > 1 ? "render-parallel.ts" : "render-live.ts";
-    process.exitCode = runTemplateScript(scriptName, forwardArgs, {
+    const subframes = opt("subframes");
+    const shutter = opt("shutter");
+    const renderEnv: Record<string, string | undefined> = {
       AURA_DOCUMENT: DOC_PATH,
       AURA_OUTPUT_DIR: outDir,
       ...(range ? { AURA_PREVIEW_RANGE: range } : {}),
@@ -1198,10 +1225,31 @@ switch (cmd) {
       ...(hasFlag("alpha") ? { AURA_ALPHA: "1" } : {}),
       ...(hasFlag("require-real-gpu") ? { AURA_REQUIRE_REAL_GPU: "1" } : {}),
       ...(hasFlag("allow-swiftshader") ? { AURA_ALLOW_SWIFTSHADER: "1" } : {}),
-      ...(parallel > 1 ? { AURA_PARALLEL: String(parallel) } : {})
-    });
+      ...(parallel > 1 ? { AURA_PARALLEL: String(parallel) } : {}),
+      // LR-WP-8 temporal shutter (env, so render-parallel workers inherit it).
+      ...(subframes ? { AURA_SUBFRAMES: subframes } : {}),
+      ...(shutter ? { AURA_SHUTTER: shutter } : {})
+    };
+    process.exitCode = runTemplateScript(scriptName, forwardArgs, renderEnv);
+    if (fullFinal && skipProof && process.exitCode === 0) {
+      const patched = proofMod.markPlateManifestsProofSkipped(resolve(TEMPLATE_DIR, outDir));
+      console.warn(`[render] --skip-proof: no proof checked; recorded proofSkipped in ${patched.length} plate manifest(s)`);
+    }
+    // LR-WP-3: matched control take (same frames, recipe control.overrides) + compare.json.
+    if (hasFlag("control") && process.exitCode === 0) {
+      const { runControlTake } = await import("./render-control.js");
+      process.exitCode = runControlTake({
+        docPath: DOC_PATH,
+        lookDir: resolve(TEMPLATE_DIR, outDir),
+        recipeId: opt("recipe"),
+        run: (env) => runTemplateScript(scriptName, forwardArgs, { ...renderEnv, ...env })
+      });
+    }
     break;
   }
+  case "proof":
+    await runExplainerVerb(async () => (await import("./proof.js")).runProofVerb, argv.slice(1));
+    break;
   case "compose": {
     const composition = opt("composition");
     const ratio = opt("ratio");
@@ -1325,13 +1373,24 @@ switch (cmd) {
     break;
   }
   case "style":
-    await runExplainerVerb(async () => (await import("./style-pack-cli.js")).runStyleVerb, argv.slice(1));
+    if (argv[1] === "deal") {
+      await runExplainerVerb(async () => (await import("./style-deal.js")).runStyleDealVerb, argv.slice(2));
+    } else {
+      await runExplainerVerb(async () => (await import("./style-pack-cli.js")).runStyleVerb, argv.slice(1));
+    }
+    break;
+  case "slop":
+    await runExplainerVerb(async () => (await import("./slop-lint.js")).runSlopLintVerb, argv.slice(1));
+    break;
+  case "status":
+    await runExplainerVerb(async () => (await import("./runbook-cli.js")).runStatusVerb, argv.slice(1));
     break;
   case "storyboard":
     await runExplainerVerb(async () => (await import("./storyboard.js")).runStoryboardVerb, argv.slice(1));
     break;
   case "lint":
-    await runExplainerVerb(async () => (await import("./pacing-lint.js")).runPacingLintVerb, argv.slice(1));
+    if (argv.includes("--pre-render")) await runExplainerVerb(async () => (await import("./pre-render-lint-cli.js")).runPreRenderLintVerb, argv.slice(1));
+    else await runExplainerVerb(async () => (await import("./pacing-lint.js")).runPacingLintVerb, argv.slice(1));
     break;
   case "readcheck":
     await runExplainerVerb(async () => (await import("./readcheck.js")).runReadcheckVerb, argv.slice(1));
@@ -1347,6 +1406,15 @@ switch (cmd) {
     break;
   case "localize":
     await runExplainerVerb(async () => (await import("./localize.js")).runLocalizeVerb, argv.slice(1));
+    break;
+  case "review":
+    await runExplainerVerb(async () => (await import("./review.js")).runReviewVerb, argv.slice(1));
+    break;
+  case "cost":
+    await runExplainerVerb(async () => (await import("./cost-cli.js")).runCostVerb, argv.slice(1));
+    break;
+  case "export":
+    await runExplainerVerb(async () => (await import("./export-otio.js")).runExportVerb, argv.slice(1));
     break;
   case "overlay": {
     // ExplainerMotion alias: `overlay add ...` == `editorial overlay ...`.

@@ -12,6 +12,7 @@
  */
 
 import { validateExplainer3DBeats } from "./explainer3d/validate";
+import { resolveTimeline } from "./timing";
 import {
   EXPLAINER_OVERLAY_KINDS,
   validateEpisodeDocumentShape,
@@ -24,6 +25,7 @@ import {
   type SetLookPostPassId,
   type SetRenderHost,
   type SetTemplate641Id,
+  type ContactMaterial,
   type ShotCameraRailSpec,
   type Vec3
 } from "./episode-document";
@@ -104,7 +106,23 @@ const VALID_OVERLAY_KINDS = new Set<string>([
 
 const VALID_CUTAWAY_LAYOUTS = new Set(["pip", "split", "full-frame"]);
 const VALID_TRANSITIONS = new Set(["cut", "fade", "onetake-carry"]);
-const VALID_RAIL_EASES = new Set(["linear", "smoothstep", "ease-in-out"]);
+const VALID_RAIL_EASES = new Set([
+  "linear", "smoothstep", "ease-in-out",
+  // Named eases (engine `timeline.ease`, P3-WP-5).
+  "power1.in", "power1.out", "power1.inOut", "power2.in", "power2.out", "power2.inOut",
+  "power3.in", "power3.out", "power3.inOut", "power4.in", "power4.out", "power4.inOut",
+  "back.out", "back.inOut", "elastic.out", "expo.out", "expo.inOut", "sine.inOut"
+]);
+const RAIL_STEPS_RE = /^steps\(\s*([1-9]\d*)\s*\)$/;
+const RAIL_BEZIER_RE = /^cubic-bezier\(\s*([-\d.e+]+)\s*,\s*([-\d.e+]+)\s*,\s*([-\d.e+]+)\s*,\s*([-\d.e+]+)\s*\)$/i;
+
+function isValidRailEase(ease: string): boolean {
+  if (VALID_RAIL_EASES.has(ease) || RAIL_STEPS_RE.test(ease)) return true;
+  const m = RAIL_BEZIER_RE.exec(ease);
+  if (!m) return false;
+  const [x1, y1, x2, y2] = [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4])];
+  return [x1, y1, x2, y2].every(Number.isFinite) && x1 >= 0 && x1 <= 1 && x2 >= 0 && x2 <= 1;
+}
 const VALID_EDITORIAL_TRANSITIONS = new Set<string>([
   "onetake-carry", "cut", "cross-dissolve",
   "flash", "whip-pan", "paper-tear", "ink-wipe", "glitch", "iris", "push-slide"
@@ -112,6 +130,66 @@ const VALID_EDITORIAL_TRANSITIONS = new Set<string>([
 const VALID_RENDER_HOSTS = new Set<SetRenderHost>(["auto", "aura-app", "low-level"]);
 const VALID_DEM_BIOMES = new Set<DemAutoBiome>(["temperate", "alpine", "desert", "volcanic", "mars", "lunar"]);
 const VALID_PLANET_PRESETS = new Set<DynamicPlanetPreset>(["earth", "mars", "saturn", "titan", "exoplanet"]);
+
+const VALID_CONTACT_MATERIALS = new Set<ContactMaterial>([
+  "wood",
+  "metal",
+  "glass",
+  "cloth",
+  "paper",
+  "skin",
+  "stone",
+  "water",
+  "snow",
+  "grass"
+]);
+
+/**
+ * `blocking[].shots[].contacts` checks: unique ids, a non-empty effector, a finite window with
+ * 0 ≤ start < end ≤ duration, targets that name a real prop / character (not the contact's own
+ * character), and a known material.
+ */
+export function validateContactSpecs(doc: EpisodeDocument): string[] {
+  const errors: string[] = [];
+  const charIds = new Set(doc.assets.characters.map((c) => c.id));
+  const propIds = new Set(doc.assets.props.map((p) => p.id));
+  const seen = new Set<string>();
+  for (const b of doc.blocking) {
+    for (const s of b.shots) {
+      for (const c of s.contacts ?? []) {
+        const label = `contact "${c.id}" (${b.characterId} in ${s.shotId})`;
+        if (!c.id || !c.id.trim()) errors.push(`${b.characterId} in ${s.shotId}: contact is missing id`);
+        else if (seen.has(c.id)) errors.push(`duplicate contact id "${c.id}"`);
+        else seen.add(c.id);
+        if (typeof c.effector !== "string" || !c.effector.trim()) errors.push(`${label} must name an effector`);
+        const w = c.window;
+        if (!Array.isArray(w) || w.length !== 2 || !Number.isFinite(w[0]) || !Number.isFinite(w[1])) {
+          errors.push(`${label} window must be [start, end] seconds`);
+        } else if (!(w[0] >= 0 && w[0] < w[1] && w[1] <= doc.duration + 1e-6)) {
+          errors.push(`${label} window [${w[0]}, ${w[1]}] must satisfy 0 <= start < end <= duration (${doc.duration}s)`);
+        }
+        const t = c.target as { kind?: unknown; propId?: unknown; characterId?: unknown; bone?: unknown } | undefined;
+        if (!t || (t.kind !== "ground" && t.kind !== "prop" && t.kind !== "character")) {
+          errors.push(`${label} target.kind must be "ground", "prop" or "character"`);
+        } else if (t.kind === "prop" && (typeof t.propId !== "string" || !propIds.has(t.propId))) {
+          errors.push(`${label} targets unknown prop "${String(t.propId)}"`);
+        } else if (t.kind === "character") {
+          if (typeof t.characterId !== "string" || !charIds.has(t.characterId)) {
+            errors.push(`${label} targets unknown character "${String(t.characterId)}"`);
+          } else if (t.characterId === b.characterId) {
+            errors.push(`${label} targets its own character; self-contact is not a supported target`);
+          }
+          if (typeof t.bone !== "string" || !t.bone.trim()) errors.push(`${label} character target must name a bone`);
+        }
+        if (c.material !== undefined && !VALID_CONTACT_MATERIALS.has(c.material)) {
+          errors.push(`${label} has invalid material "${String(c.material)}"`);
+        }
+        if (c.wet !== undefined && typeof c.wet !== "boolean") errors.push(`${label} wet must be a boolean`);
+      }
+    }
+  }
+  return errors;
+}
 
 function isFiniteVec3(v: Vec3 | undefined): boolean {
   return Boolean(v && v.length === 3 && Number.isFinite(v[0]) && Number.isFinite(v[1]) && Number.isFinite(v[2]));
@@ -128,12 +206,14 @@ function validateCameraRail(label: string, rail: ShotCameraRailSpec, errors: str
   if (rail.fovTo !== undefined && (!Number.isFinite(rail.fovTo) || rail.fovTo <= 10 || rail.fovTo >= 140)) {
     errors.push(`${label}.fovTo must be in (10, 140)`);
   }
-  if (rail.ease !== undefined && !VALID_RAIL_EASES.has(rail.ease)) {
+  if (rail.ease !== undefined && !isValidRailEase(rail.ease)) {
     errors.push(`${label}.ease "${String(rail.ease)}" is invalid`);
   }
 }
 
-export function validateEpisodeDocument(doc: EpisodeDocument, opts: ValidateOptions = {}): EpisodeDocumentValidation {
+export function validateEpisodeDocument(input: EpisodeDocument, opts: ValidateOptions = {}): EpisodeDocumentValidation {
+  // Relative timing (P3-WP-4): coherence checks run on resolved times; shape surfaces resolver errors.
+  const doc = resolveTimeline(input).doc;
   const shape = validateEpisodeDocumentShape(doc);
   // Per-kind 3D explainer parameter checks (the same ones the stage host enforces at mount),
   // so `scene validate` rejects a beat before a real-GPU render does.
@@ -437,6 +517,9 @@ export function validateEpisodeDocument(doc: EpisodeDocument, opts: ValidateOpti
       errors.push("audioMaster.duckReleaseMs must be a finite non-negative number");
     }
   }
+
+  // 9b. Declared contacts (Part II §II.2.3): window inside the episode, known character/prop targets.
+  errors.push(...validateContactSpecs(doc));
 
   // 10. Validate optional YouTube release metadata.
   const yt = doc.youtube;

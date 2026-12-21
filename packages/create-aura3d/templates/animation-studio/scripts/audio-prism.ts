@@ -12,7 +12,16 @@
  *   tsx scripts/audio-prism.ts [--document <doc.json>] [--out-dir <dir>]
  *     [--provider elevenlabs|cartesia] [--voice <voiceId>] [--model <modelId>]
  *     [--music-stem <id>] [--music-prompt "<prompt>"] [--procedural-bed <ScoreBedId>] [--gap-sec 0.35]
- *     [--dry-run] [--no-update-doc] [--allow-prototype-audio]
+ *     [--fit-slots] [--allow-over-budget] [--dry-run] [--no-update-doc] [--allow-prototype-audio]
+ *
+ * Cost ledger (P3-WP-9): every voice/music call is estimated before it is sent (refused when
+ * the estimate would exceed the remaining `episodeBudgetUsd` unless `--allow-over-budget`) and
+ * recorded after it returns in `dist/episodes/cost/ledger.json`.
+ *
+ * `--fit-slots` (P3-WP-8): each take is fitted into the line's existing document window
+ * (`startTime..endTime`, e.g. source-language timing kept by `localize`) — ≤ 5 % over → atempo;
+ * else ≤ 2 glossary-safe Prism shortenings (re-synthesized); then atempo ≤ 1.15× with a 0.05 s
+ * margin; else `RL014` (info) and the take is kept so `--repace` extends the shot.
  */
 
 import { execFileSync } from "node:child_process";
@@ -25,6 +34,22 @@ import type { ScoreBedId } from "../src/episode-document.js";
 import { isScoreBedId, synthScoreBed } from "../src/audio/score-beds.js";
 import { hashSeed } from "../src/audio/prng.js";
 import { encodeWavFloat32Stereo } from "./mix-broadcast.js";
+import {
+  createCostRecorder,
+  defaultLedgerPath,
+  prismCostHeaderUsd,
+  roundUsd,
+  type CostRecorder
+} from "../src/cost-ledger.js";
+import {
+  atempoArgs,
+  createPrismShortener,
+  fitLineToSlot,
+  scaleWordTimes,
+  type FitSlotResult,
+  type Shortener
+} from "../src/audio/fit-to-slot.js";
+import { maskGlossary, unmaskGlossary } from "./localize.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -153,6 +178,8 @@ export interface EpisodeDocumentLike {
     readonly duckAttackMs?: number;
     readonly duckReleaseMs?: number;
   };
+  /** Spend cap (USD) for paid provider calls on this episode (P3-WP-9). */
+  readonly episodeBudgetUsd?: number;
   readonly [key: string]: unknown;
 }
 
@@ -214,6 +241,20 @@ export interface BroadcastBeatSheet {
     readonly date: string;
     readonly musicProvenance?: MusicProvenance;
   };
+  /** `--fit-slots` result per line (P3-WP-8). */
+  readonly fitSlots?: readonly BeatSheetFitEntry[];
+}
+
+export interface BeatSheetFitEntry {
+  readonly lineId: string;
+  readonly action: FitSlotResult["action"];
+  readonly slotSec: number;
+  readonly atempo: number;
+  readonly finalSec: number;
+  readonly shortenAttempts: number;
+  readonly takes: number;
+  readonly textChanged: boolean;
+  readonly advisory?: FitSlotResult["advisory"];
 }
 
 export interface AudioPrismOptions {
@@ -238,6 +279,18 @@ export interface AudioPrismOptions {
   readonly templateRoot?: string;
   readonly prismBaseUrl?: string;
   readonly env?: NodeJS.ProcessEnv;
+  /** Fit each take into the line's document window (P3-WP-8). */
+  readonly fitSlots?: boolean;
+  /** Proceed even when a call's estimate exceeds the remaining `episodeBudgetUsd`. */
+  readonly allowOverBudget?: boolean;
+  /** Cost ledger recorder (default `dist/episodes/cost/ledger.json` under `templateRoot`). */
+  readonly costRecorder?: CostRecorder;
+  /** Line shortener for `--fit-slots` (default: Prism chat shortener, recorded in the ledger). */
+  readonly shorten?: Shortener;
+  /** ffmpeg runner for atempo re-timing (default: resolved ffmpeg binary). */
+  readonly runFfmpeg?: (args: readonly string[]) => void;
+  /** Audio duration probe (default: ffprobe). */
+  readonly probeDuration?: (audioPath: string) => number;
 }
 
 export interface AudioPrismResult {
@@ -479,6 +532,16 @@ export function estimateAudioPrismCost(params: {
       ? ((params.musicDurationSec ?? 0) / 60) * 0.15
       : 0;
   return Math.round((ttsCost + musicCost) * 10_000) / 10_000;
+}
+
+/** Per-call TTS estimate (USD) for one line of `characters` (same rates as {@link estimateAudioPrismCost}). */
+export function estimateTtsLineUsd(characters: number, provider: VoiceProviderId): number {
+  return roundUsd(Math.max(0, characters) * (provider === "cartesia" ? 0.000045 : 0.0002));
+}
+
+/** Per-call Eleven Music estimate (USD) for `durationSec` (`$0.15/min`, 10 s minimum length). */
+export function estimateMusicUsd(durationSec: number): number {
+  return roundUsd((Math.max(10, Math.min(300, durationSec)) / 60) * 0.15);
 }
 
 /** Resolves a reusable channel music stem ID from `assets/music-stems/<id>.{mp3,wav}`. */
@@ -910,6 +973,7 @@ export function applyBeatSheetToDocument<T extends EpisodeDocumentLike>(
     if (!matched) return line;
     return {
       ...line,
+      text: matched.text,
       startTime: matched.startSec,
       endTime: matched.endSec,
       audioFile: matched.audioFile,
@@ -980,7 +1044,7 @@ async function synthesizeElevenLabsLine(params: {
   readonly modelId: string;
   readonly text: string;
   readonly outFile: string;
-}): Promise<{ prismKey: string; alignment: ElevenLabsCharAlignment | null }> {
+}): Promise<{ prismKey: string; alignment: ElevenLabsCharAlignment | null; costUsd: number | null }> {
   const endpoint = `${params.baseUrl.replace(/\/$/, "")}/v1/voice/elevenlabs/v1/text-to-speech/${encodeURIComponent(params.voiceId)}/with-timestamps?output_format=mp3_44100_128`;
   for (let attempt = 1; attempt <= 5; attempt += 1) {
     const res = await fetch(endpoint, {
@@ -1012,7 +1076,8 @@ async function synthesizeElevenLabsLine(params: {
         writeFileSync(params.outFile, Buffer.from(payload.audio_base64, "base64"));
         return {
           prismKey: res.headers.get("x-prism-voice-key") ?? "unknown",
-          alignment: payload.alignment ?? payload.normalized_alignment ?? null
+          alignment: payload.alignment ?? payload.normalized_alignment ?? null,
+          costUsd: prismCostHeaderUsd(res.headers)
         };
       }
     }
@@ -1032,7 +1097,7 @@ async function synthesizeCartesiaLine(params: {
   readonly modelId: string;
   readonly text: string;
   readonly outFile: string;
-}): Promise<{ prismKey: string; rawTimestamps: unknown }> {
+}): Promise<{ prismKey: string; rawTimestamps: unknown; costUsd: number | null }> {
   const endpoint = `${params.baseUrl.replace(/\/$/, "")}/v1/voice/cartesia/tts/bytes`;
   for (let attempt = 1; attempt <= 5; attempt += 1) {
     const res = await fetch(endpoint, {
@@ -1069,7 +1134,8 @@ async function synthesizeCartesiaLine(params: {
       }
       return {
         prismKey: res.headers.get("x-prism-voice-key") ?? "unknown",
-        rawTimestamps: parsedTs
+        rawTimestamps: parsedTs,
+        costUsd: prismCostHeaderUsd(res.headers)
       };
     }
     if (res.ok && contentType.includes("json")) {
@@ -1084,7 +1150,8 @@ async function synthesizeCartesiaLine(params: {
         writeFileSync(params.outFile, Buffer.from(b64, "base64"));
         return {
           prismKey: res.headers.get("x-prism-voice-key") ?? "unknown",
-          rawTimestamps: payload.word_timestamps ?? payload
+          rawTimestamps: payload.word_timestamps ?? payload,
+          costUsd: prismCostHeaderUsd(res.headers)
         };
       }
     }
@@ -1103,7 +1170,7 @@ async function generateElevenMusicBed(params: {
   readonly prompt: string;
   readonly durationSec: number;
   readonly outFile: string;
-}): Promise<{ prismKey: string }> {
+}): Promise<{ prismKey: string; costUsd: number | null }> {
   const endpoint = `${params.baseUrl.replace(/\/$/, "")}/v1/voice/elevenlabs/v1/music?output_format=mp3_44100_128`;
   const musicLengthMs = Math.max(10_000, Math.min(300_000, Math.round(params.durationSec * 1000)));
   for (let attempt = 1; attempt <= 5; attempt += 1) {
@@ -1122,7 +1189,7 @@ async function generateElevenMusicBed(params: {
     if (res.ok && contentType.startsWith("audio/")) {
       mkdirSync(dirname(params.outFile), { recursive: true });
       writeFileSync(params.outFile, Buffer.from(await res.arrayBuffer()));
-      return { prismKey: res.headers.get("x-prism-voice-key") ?? "unknown" };
+      return { prismKey: res.headers.get("x-prism-voice-key") ?? "unknown", costUsd: prismCostHeaderUsd(res.headers) };
     }
     const errBody = (await res.text()).slice(0, 200);
     if (attempt === 5) {
@@ -1131,6 +1198,21 @@ async function generateElevenMusicBed(params: {
     await new Promise((r) => setTimeout(r, 3000 * attempt));
   }
   throw new Error("Eleven Music exhausted retries");
+}
+
+/** Proper nouns kept verbatim when `--fit-slots` shortens a line (cast, speakers, source, brand). */
+export function audioGlossaryTerms(doc: EpisodeDocumentLike): string[] {
+  const terms = new Set<string>();
+  const assets = doc.assets as { characters?: readonly { id?: unknown }[] } | undefined;
+  for (const c of assets?.characters ?? []) if (typeof c.id === "string") terms.add(c.id);
+  for (const l of doc.dialogue?.lines ?? []) if (l.speakerId) terms.add(l.speakerId);
+  const source = doc.sourcePayload as { name?: unknown; installCommand?: unknown } | undefined;
+  if (typeof source?.name === "string") terms.add(source.name);
+  if (typeof source?.installCommand === "string") terms.add(source.installCommand);
+  const brand = doc.editorial?.brandTitle;
+  if (typeof brand === "string") terms.add(brand);
+  terms.delete("narrator");
+  return [...terms].filter((t) => t.trim().length >= 2);
 }
 
 /**
@@ -1189,6 +1271,41 @@ export async function runAudioPrism(options: AudioPrismOptions = {}): Promise<Au
   };
   const proceduralProvenance: MusicProvenance = { source: "procedural", paidTierVerified: true };
 
+  const recorder =
+    options.costRecorder ??
+    createCostRecorder({
+      ledgerPath: defaultLedgerPath(templateRoot),
+      budgetUsd: doc.episodeBudgetUsd,
+      allowOverBudget: options.allowOverBudget
+    });
+  const probe = options.probeDuration ?? probeAudioDurationSec;
+  const runFfmpeg =
+    options.runFfmpeg ??
+    ((args: readonly string[]): void => {
+      execFileSync(resolveFfBinary("ffmpeg"), [...args], { stdio: "pipe" });
+    });
+  const fitSlots = Boolean(options.fitSlots);
+  const fitEntries: BeatSheetFitEntry[] = [];
+  const glossaryTermList = audioGlossaryTerms(doc);
+  const glossary = {
+    mask: (t: string) => maskGlossary(t, glossaryTermList),
+    unmask: unmaskGlossary
+  };
+  const slotOf = (line: DialogueLineLike): number => roundSec((Number(line.endTime) || 0) - (Number(line.startTime) || 0));
+  const pushFit = (line: DialogueLineLike, r: FitSlotResult): void => {
+    fitEntries.push({
+      lineId: line.lineId,
+      action: r.action,
+      slotSec: r.slotSec,
+      atempo: r.atempo,
+      finalSec: r.finalSec,
+      shortenAttempts: r.shortenAttempts,
+      takes: r.takes.length,
+      textChanged: r.text !== line.text,
+      ...(r.advisory ? { advisory: r.advisory } : {})
+    });
+  };
+
   mkdirSync(outDir, { recursive: true });
 
   if (dryRun) {
@@ -1197,19 +1314,30 @@ export async function runAudioPrism(options: AudioPrismOptions = {}): Promise<Au
 
     for (let i = 0; i < docLines.length; i += 1) {
       const line = docLines[i]!;
-      const dur = estimateDryRunLineDurationSec(line.text);
-      const startSec = roundSec(cursorSec);
+      let dur = estimateDryRunLineDurationSec(line.text);
+      let text = line.text;
+      if (fitSlots && slotOf(line) > 0) {
+        // Dry-run never calls Prism: the ladder runs on estimates without the shorten step.
+        const r = await fitLineToSlot(
+          { lineId: line.lineId, text, slotSec: slotOf(line), takeSec: dur },
+          { measure: async (t) => estimateDryRunLineDurationSec(t) }
+        );
+        pushFit(line, r);
+        text = r.text;
+        dur = r.finalSec;
+      }
+      const startSec = roundSec(fitSlots ? Math.max(cursorSec, Number(line.startTime) || 0) : cursorSec);
       const endSec = roundSec(startSec + dur);
       const audioFile = join(linesDir, `${line.lineId}.mp3`);
       plannedLines.push({
         lineId: line.lineId,
         speakerId: line.speakerId,
-        text: line.text,
+        text,
         audioFile,
         startSec,
         endSec,
         durationSec: dur,
-        words: estimateWordTimestamps(line.text, dur, startSec),
+        words: estimateWordTimestamps(text, dur, startSec),
         provider,
         voiceId,
         prismKey: "dry-run",
@@ -1238,6 +1366,7 @@ export async function runAudioPrism(options: AudioPrismOptions = {}): Promise<Au
       totalCharacters,
       estimatedCostUsd,
       lines: plannedLines,
+      ...(fitSlots ? { fitSlots: fitEntries } : {}),
       ...(proceduralBedPath
         ? { musicBedPath: proceduralBedPath, musicDurationSec: dryProceduralDur }
         : resolvedStem
@@ -1307,6 +1436,19 @@ export async function runAudioPrism(options: AudioPrismOptions = {}): Promise<Au
     );
   }
 
+  // Pre-flight: refuse the whole run up front when its estimate already exceeds the budget,
+  // so a capped episode is not left with half its lines synthesized.
+  recorder.guard({
+    route: `prism/voice/${provider}`,
+    purpose: "audio-sync preflight (all lines + music)",
+    estimateUsd: estimateAudioPrismCost({
+      totalCharacters,
+      provider,
+      musicDurationSec: Math.max(plannedMusicDur, 15),
+      musicFromPrompt: usePromptMusic
+    })
+  });
+
   mkdirSync(linesDir, { recursive: true });
   const synthesizedLines: BroadcastBeatSheetLine[] = [];
   let cursorSec = docLines.length > 0 ? Math.max(0, Math.min(docLines[0]!.startTime ?? 0, 1.0)) : 0;
@@ -1315,71 +1457,111 @@ export async function runAudioPrism(options: AudioPrismOptions = {}): Promise<Au
   let allPaidVerified = true;
   const maxTierAttempts = 12;
 
-  for (let i = 0; i < docLines.length; i += 1) {
-    const line = docLines[i]!;
-    const outFile = join(linesDir, `${line.lineId}.mp3`);
-    let prismKey = "unknown";
-    let tier = "unknown";
-    let rawAlignment: ElevenLabsCharAlignment | null = null;
-    let rawCartesiaTs: unknown = null;
+  interface SynthTake {
+    readonly file: string;
+    readonly prismKey: string;
+    readonly tier: string;
+    readonly alignment: ElevenLabsCharAlignment | null;
+    readonly cartesiaTs: unknown;
+  }
 
+  /** One take of `text` into `outFile`: tier-retry loop, every attempt estimated + recorded. */
+  const synthTake = async (lineId: string, text: string, outFile: string, label: string): Promise<SynthTake> => {
+    const characters = [...text].length;
     for (let attempt = 1; attempt <= maxTierAttempts; attempt += 1) {
-      if (provider === "elevenlabs") {
-        const res = await synthesizeElevenLabsLine({
-          baseUrl,
-          apiKey,
-          voiceId,
-          modelId,
-          text: line.text,
-          outFile
-        });
-        prismKey = res.prismKey;
-        rawAlignment = res.alignment;
-      } else {
-        const res = await synthesizeCartesiaLine({
-          baseUrl,
-          apiKey,
-          voiceId,
-          modelId,
-          text: line.text,
-          outFile
-        });
-        prismKey = res.prismKey;
-        rawCartesiaTs = res.rawTimestamps;
-      }
-
-      tier = tierByKey.get(prismKey) ?? "unknown";
+      const spec = {
+        route: `prism/voice/${provider}`,
+        purpose: `tts ${lineId}${label}${attempt > 1 ? ` (tier retry ${attempt})` : ""}`,
+        estimateUsd: estimateTtsLineUsd(characters, provider),
+        units: { characters }
+      };
+      const res =
+        provider === "elevenlabs"
+          ? await recorder.run(
+              spec,
+              () => synthesizeElevenLabsLine({ baseUrl, apiKey, voiceId, modelId, text, outFile }),
+              (r) => ({ usd: r.costUsd ?? estimateTtsLineUsd(characters, provider) })
+            ).then((r) => ({ prismKey: r.prismKey, alignment: r.alignment, cartesiaTs: null as unknown }))
+          : await recorder.run(
+              spec,
+              () => synthesizeCartesiaLine({ baseUrl, apiKey, voiceId, modelId, text, outFile }),
+              (r) => ({ usd: r.costUsd ?? estimateTtsLineUsd(characters, provider) })
+            ).then((r) => ({ prismKey: r.prismKey, alignment: null, cartesiaTs: r.rawTimestamps }));
+      const tier = tierByKey.get(res.prismKey) ?? "unknown";
       if (isPaidTier(tier) || allowPrototypeAudio) {
-        break;
+        return { file: outFile, prismKey: res.prismKey, tier, alignment: res.alignment, cartesiaTs: res.cartesiaTs };
       }
       if (attempt === maxTierAttempts) {
         rmSync(outFile, { force: true });
         throw new Error(
-          `PAID_TIER_REQUIRED: line "${line.lineId}" routed to non-paid tier "${tier}" (key ${prismKey}) ${attempt} times.`
+          `PAID_TIER_REQUIRED: line "${lineId}" routed to non-paid tier "${tier}" (key ${res.prismKey}) ${attempt} times.`
         );
       }
     }
+    throw new Error(`PAID_TIER_REQUIRED: line "${lineId}" exhausted tier retries`);
+  };
 
-    if (!isPaidTier(tier)) {
+  const shorten = options.shorten ?? createPrismShortener({ apiKey, baseUrl, recorder });
+
+  for (let i = 0; i < docLines.length; i += 1) {
+    const line = docLines[i]!;
+    const outFile = join(linesDir, `${line.lineId}.mp3`);
+    let chosen = await synthTake(line.lineId, line.text, outFile, "");
+    let text = line.text;
+    let durationSec = probe(outFile);
+    let atempo = 1;
+
+    if (fitSlots && slotOf(line) > 0) {
+      const takeFiles: SynthTake[] = [chosen];
+      const r = await fitLineToSlot(
+        { lineId: line.lineId, text: line.text, slotSec: slotOf(line), takeSec: durationSec, lang: doc.dialogue?.language ?? "en" },
+        {
+          measure: async (t, idx) => {
+            const take = await synthTake(line.lineId, t, join(linesDir, `${line.lineId}.take${idx}.mp3`), ` fit-to-slot take ${idx}`);
+            takeFiles[idx] = take;
+            return probe(take.file);
+          },
+          shorten,
+          glossary
+        }
+      );
+      pushFit(line, r);
+      const picked = takeFiles[r.takeIndex] ?? chosen;
+      if (picked.file !== outFile) copyFileSync(picked.file, outFile);
+      for (const t of takeFiles) if (t && t.file !== outFile) rmSync(t.file, { force: true });
+      chosen = { ...picked, file: outFile };
+      text = r.text;
+      atempo = r.atempo;
+      if (atempo > 1) {
+        const tmp = join(linesDir, `${line.lineId}.atempo.mp3`);
+        runFfmpeg(atempoArgs(outFile, tmp, atempo));
+        copyFileSync(tmp, outFile);
+        rmSync(tmp, { force: true });
+      }
+      durationSec = probe(outFile);
+    }
+
+    if (!isPaidTier(chosen.tier)) {
       allPaidVerified = false;
     }
-    lastKey = prismKey;
-    lastTier = tier;
+    lastKey = chosen.prismKey;
+    lastTier = chosen.tier;
 
-    const durationSec = probeAudioDurationSec(outFile);
-    const startSec = roundSec(cursorSec);
+    const startSec = roundSec(fitSlots ? Math.max(cursorSec, Number(line.startTime) || 0) : cursorSec);
     const endSec = roundSec(startSec + durationSec);
-    const words =
+    const rawDur = durationSec * atempo;
+    const baseWords =
       provider === "elevenlabs"
-        ? rawAlignment
-          ? alignmentCharsToWords(rawAlignment, startSec)
-          : estimateWordTimestamps(line.text, durationSec, startSec)
-        : cartesiaTimestampsToWords(rawCartesiaTs, line.text, durationSec, startSec);
+        ? chosen.alignment
+          ? alignmentCharsToWords(chosen.alignment, startSec)
+          : estimateWordTimestamps(text, rawDur, startSec)
+        : cartesiaTimestampsToWords(chosen.cartesiaTs, text, rawDur, startSec);
+    const words = scaleWordTimes(baseWords, startSec, atempo);
 
     synthesizedLines.push({
       lineId: line.lineId,
       speakerId: line.speakerId,
-      text: line.text,
+      text,
       audioFile: outFile,
       startSec,
       endSec,
@@ -1387,8 +1569,8 @@ export async function runAudioPrism(options: AudioPrismOptions = {}): Promise<Au
       words,
       provider,
       voiceId,
-      prismKey,
-      tier
+      prismKey: chosen.prismKey,
+      tier: chosen.tier
     });
 
     cursorSec = endSec + (i < docLines.length - 1 ? gapSec : 0.5);
@@ -1428,14 +1610,28 @@ export async function runAudioPrism(options: AudioPrismOptions = {}): Promise<Au
     let bedKey = "unknown";
     let bedTier = "unknown";
 
+    const bedDurationSec = Math.max(totalDurationSec, 15);
     for (let attempt = 1; attempt <= maxTierAttempts; attempt += 1) {
-      const res = await generateElevenMusicBed({
-        baseUrl,
-        apiKey,
-        prompt: musicPrompt,
-        durationSec: Math.max(totalDurationSec, 15),
-        outFile: bedFile
-      });
+      const res = await recorder.run(
+        {
+          route: "prism/voice/elevenlabs-music",
+          purpose: `music bed${attempt > 1 ? ` (tier retry ${attempt})` : ""}`,
+          estimateUsd: estimateMusicUsd(bedDurationSec),
+          units: { seconds: roundSec(bedDurationSec) }
+        },
+        () =>
+          generateElevenMusicBed({
+            baseUrl,
+            apiKey,
+            prompt: musicPrompt,
+            durationSec: bedDurationSec,
+            outFile: bedFile
+          }),
+        (r) => {
+          const billedSec = probe(bedFile);
+          return { usd: r.costUsd ?? estimateMusicUsd(billedSec), units: { seconds: billedSec } };
+        }
+      );
       bedKey = res.prismKey;
       bedTier = elTiers.get(bedKey) ?? "unknown";
       if (isPaidTier(bedTier) || allowPrototypeAudio) break;
@@ -1448,7 +1644,7 @@ export async function runAudioPrism(options: AudioPrismOptions = {}): Promise<Au
     const musicPaid = isPaidTier(bedTier);
     if (!musicPaid) allPaidVerified = false;
     musicBedPath = bedFile;
-    musicDurationSec = probeAudioDurationSec(bedFile);
+    musicDurationSec = probe(bedFile);
     musicProvenance = {
       source: "eleven-music",
       prismKey: bedKey,
@@ -1473,6 +1669,7 @@ export async function runAudioPrism(options: AudioPrismOptions = {}): Promise<Au
     totalCharacters,
     estimatedCostUsd,
     lines: synthesizedLines,
+    ...(fitSlots ? { fitSlots: fitEntries } : {}),
     ...(musicBedPath ? { musicBedPath } : {}),
     ...(musicStem && !proceduralBed ? { musicBedId: musicStem } : {}),
     ...(musicPrompt && !proceduralBed ? { musicPrompt } : {}),
@@ -1522,8 +1719,9 @@ const AUDIO_PRISM_USAGE = `Usage: tsx scripts/audio-prism.ts [--document <doc.js
   [--provider elevenlabs|cartesia] [--voice <voiceId>] [--model <modelId>]
   [--music-stem <id>] [--music-prompt "<prompt>"] [--procedural-bed <ScoreBedId>] [--gap-sec 0.35]
   [--format short|long-form] [--min-shot-sec <s>] [--max-shot-sec <s>] [--repace|--no-repace|--repace-only]
-  [--dry-run] [--no-update-doc] [--allow-prototype-audio]
-Without --dry-run this calls paid Kiro Prism voice/music endpoints.`;
+  [--fit-slots] [--allow-over-budget] [--dry-run] [--no-update-doc] [--allow-prototype-audio]
+Without --dry-run this calls paid Kiro Prism voice/music endpoints (recorded in dist/episodes/cost/ledger.json,
+capped by episodeBudgetUsd).`;
 
 export function parseCliArgs(argv: readonly string[]): AudioPrismOptions {
   let documentPath: string | undefined;
@@ -1543,6 +1741,8 @@ export function parseCliArgs(argv: readonly string[]): AudioPrismOptions {
   let minShotSec: number | undefined;
   let maxShotSec: number | undefined;
   let allowPrototypeAudio = false;
+  let fitSlots = false;
+  let allowOverBudget = false;
 
   const parseProceduralBed = (v: string): ScoreBedId => {
     if (isScoreBedId(v)) return v;
@@ -1605,6 +1805,8 @@ export function parseCliArgs(argv: readonly string[]): AudioPrismOptions {
     else if (arg === "--no-repace") repace = false;
     else if (arg === "--repace-only") repaceOnly = true;
     else if (arg === "--allow-prototype-audio") allowPrototypeAudio = true;
+    else if (arg === "--fit-slots") fitSlots = true;
+    else if (arg === "--allow-over-budget") allowOverBudget = true;
     else if (arg === "--help" || arg === "-h") throw new AudioPrismUsageRequest();
     else {
       // Unknown flags must never fall through to a paid synthesis run.
@@ -1629,7 +1831,9 @@ export function parseCliArgs(argv: readonly string[]): AudioPrismOptions {
     format,
     minShotSec,
     maxShotSec,
-    allowPrototypeAudio
+    allowPrototypeAudio,
+    ...(fitSlots ? { fitSlots } : {}),
+    ...(allowOverBudget ? { allowOverBudget } : {})
   };
 }
 

@@ -1,0 +1,54 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "moebius-ink-line",
+  "title": "Ligne Claire Ink",
+  "family": "print",
+  "camera": "pull-back",
+  "movement": "reveal",
+  "light": "day",
+  "tags": [
+    "ink",
+    "line art",
+    "comic",
+    "ligne claire",
+    "outline",
+    "hatching",
+    "graphic novel",
+    "contour",
+    "bande dessinee"
+  ],
+  "signature": "Clean wobbling ink contours around every shape, hatched shadows and flat bright colour like a printed album.",
+  "mechanism": "looks.npr('moebius-ink') post pass draws wobble Sobel contours, hatches shadows and flattens to a ligne-claire palette; the animation-studio lookPostPass 'moebius-ink' mounts the same pass through resolveLookPostPassSpec.",
+  "risk": "The pass is screen-space (not world-pinned), so hatching swims across surfaces when the camera moves and contour wobble can look like flicker.",
+  "check": "On a 3 s pull-back, hatching in a large shadow area must not visibly slide relative to the surface (compare a 64 px patch every 10 frames).",
+  "build": {
+    "form": "Clear silhouettes with gaps between objects so contours read.",
+    "surface": "Flat colours; noisy textures turn into ink clutter.",
+    "optics": "Wide shots with slow moves keep swimming small.",
+    "timing": "Slow pull-backs of 4–6 s."
+  },
+  "control": {
+    "description": "Same scene and pull-back with the lookPostPass switched to none, keeping everything else.",
+    "overrides": {
+      "lookPostPass": "none"
+    }
+  },
+  "transfer": {
+    "keep": "Thick contours and flat palette.",
+    "change": "Adjust ink colour to the episode palette."
+  },
+  "entry": [
+    {
+      "symbol": "looks.npr",
+      "note": "Returns the NPR builder; mount its .postPass on app.post."
+    },
+    {
+      "symbol": "resolveLookPostPassSpec",
+      "note": "Maps the animation-studio lookPostPass id to the real engine post pass."
+    }
+  ],
+  "apply": {
+    "npr": "moebius-ink",
+    "lookPostPass": "moebius-ink"
+  }
+}

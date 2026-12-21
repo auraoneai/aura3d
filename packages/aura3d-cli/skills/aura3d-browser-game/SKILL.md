@@ -1,6 +1,9 @@
 ---
 name: aura3d-browser-game
 description: Builds a playable Aura3D browser game route on the public genre kits with typed assets, deterministic input, reset, an objective, and a genre look recipe driven through the look-dev loop. Use when working in the `mini-game`, `racing-starter`, `falling-blocks-starter`, `fighting-game`, or `character-controller` templates, calling `game.platformer`, `game.racing`, `game.fallingBlocks`, `game.fighting`, or `game.evidence`, or running `assets validate-game` or `assets certify-game-geometry`.
+when-to-use: Building or fixing a playable game route on the genre kits or one of the game templates.
+compatibility: [real-gpu, remote-render]
+related-skills: [aura3d-art-direction, aura3d-assets, aura3d-character-animation, aura3d-game-art, aura3d-evidence-review]
 ---
 
 # Aura3D browser game

@@ -124,5 +124,64 @@
       "center-hook"
     ],
     "accent": "#D1495B"
+  },
+  "recipe": {
+    "schema": "aura3d.look-recipe/1.0",
+    "id": "paper-storybook-look",
+    "title": "Paper Storybook look",
+    "family": "painterly",
+    "camera": "track",
+    "movement": "reveal",
+    "light": "day",
+    "tags": [
+      "watercolour",
+      "storybook",
+      "meadow",
+      "painterly",
+      "warm",
+      "hand-drawn",
+      "paper-tear",
+      "gentle",
+      "rail",
+      "quotes"
+    ],
+    "signature": "A meadow painted in soft watercolour washes, the rail gliding along a path toward the gathering.",
+    "mechanism": "set.enhancement641.templateId meadow graded by resolveLookPostPassSpec watercolour, which mounts looks.stylized watercolour (world-pinned wash and paper grain).",
+    "risk": "Wash pigment and paper grain can slide over the meadow during the rail move, breaking the painted-on-paper illusion.",
+    "check": "On the setup rail, a tree edge's wash bleed should travel with the tree, not stay fixed to the screen.",
+    "build": {
+      "form": "Simple meadow shapes, a clear path, characters small in frame.",
+      "surface": "Soft greens, warm paper, gentle shadows.",
+      "optics": "Wide lens, slow rail, watercolour pass.",
+      "timing": "Gentle glides; paper-tear transitions; long holds."
+    },
+    "control": {
+      "description": "Watercolour pass removed (lookPostPass none). Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+      "overrides": {
+        "lookPostPass": "none"
+      }
+    },
+    "transfer": {
+      "keep": "Watercolour wash, slow rail and soft palette.",
+      "change": "Story beats, characters and path."
+    },
+    "entry": [
+      {
+        "symbol": "buildSet641RenderItems",
+        "note": "Builds the 6.4.1 set template pieces and materials."
+      },
+      {
+        "symbol": "resolveLookPostPassSpec",
+        "note": "Maps set.enhancement641.lookPostPass to the real post-pass builder."
+      },
+      {
+        "symbol": "looks.stylized",
+        "note": "World-pinned painterly passes (watercolour, painted-valley, oil-paint)."
+      }
+    ],
+    "apply": {
+      "setTemplateId": "meadow",
+      "lookPostPass": "watercolour"
+    }
   }
 }

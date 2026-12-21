@@ -1,0 +1,55 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "whip-pan-shutter",
+  "title": "Whip-Pan Shutter",
+  "family": "optics",
+  "camera": "track",
+  "movement": "transfer",
+  "light": "studio",
+  "tags": [
+    "motion blur",
+    "whip pan",
+    "shutter",
+    "fast",
+    "speed",
+    "action",
+    "cinematic",
+    "transition",
+    "blur",
+    "180 degree"
+  ],
+  "signature": "Fast camera swings smear into a single clean blur, like a real film camera with a half-open shutter.",
+  "mechanism": "effects.motionBlur adds per-object velocity blur (shutter 0.5, 16 samples), with temporal sub-frame accumulation for camera whips, under the cinematic look.",
+  "risk": "Screen-space blur alone double-outlines static objects on a fast pan, and too few samples leave visible stepping.",
+  "check": "On a 0.4 s whip across a static sign, check the sign shows one smooth blurred outline, not two or more ghost copies.",
+  "build": {
+    "form": "Bold, high-contrast shapes that show blur direction clearly.",
+    "surface": "Any material; strong edges make the effect readable.",
+    "optics": "Keep exposure steady; the shutter does the work.",
+    "timing": "Short, fast whips (0.3–0.6 s) between holds."
+  },
+  "control": {
+    "description": "Same shot, seed, camera path and frames with motion blur removed, so the sharp strobed whip is the comparison.",
+    "overrides": {
+      "motionBlur": null
+    }
+  },
+  "transfer": {
+    "keep": "Keep the half-open shutter and fast whip timing.",
+    "change": "Change subjects at the start and end of the whip."
+  },
+  "entry": [
+    {
+      "symbol": "effects.motionBlur",
+      "note": "Motion blur with shutter and samples settings."
+    }
+  ],
+  "apply": {
+    "lookPreset": "cinematic",
+    "motionBlur": {
+      "shutter": 0.5,
+      "samples": 16,
+      "temporalSubframes": 8
+    }
+  }
+}

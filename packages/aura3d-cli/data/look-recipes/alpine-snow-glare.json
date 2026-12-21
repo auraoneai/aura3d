@@ -1,0 +1,54 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "alpine-snow-glare",
+  "title": "Alpine Snow Glare",
+  "family": "nature",
+  "camera": "crane",
+  "movement": "reveal",
+  "light": "day",
+  "tags": [
+    "snow",
+    "alpine",
+    "mountain",
+    "winter",
+    "bright",
+    "glare",
+    "cold",
+    "white",
+    "ski",
+    "high key"
+  ],
+  "signature": "Bright white snow under a strong cool sun, with pale blue haze over distant ridges.",
+  "mechanism": "looks.preset('alpine-snow') uses the autumn_field_puresky_1k IBL, a strong #f4f8ff key at 3.2 with shadows, pale fog #c6d4de (45–260), a neutral grade and the daylight-outdoor post preset.",
+  "risk": "Snow clips to white as the crane rises and catches more sky, and blue shadow detail disappears when exposure is not held.",
+  "check": "Crane up 3 m over 4 s; the brightest snow region must stay below full white in at least 90% of its pixels and shadow areas must keep a visible blue tint.",
+  "build": {
+    "form": "Give the snow form with slopes and drifts; flat white planes read as blank.",
+    "surface": "Rough white with a slight blue in shadow; dark subjects pop against it.",
+    "optics": "Expose for the snow; long views benefit from the far fog distance.",
+    "timing": "Rising crane reveals over 4–6 s."
+  },
+  "control": {
+    "description": "Same terrain, crane and frames with the alpine-snow preset removed.",
+    "overrides": {
+      "lookPreset": null
+    }
+  },
+  "transfer": {
+    "keep": "Strong key, pale fog and held exposure.",
+    "change": "Reduce key intensity for close-ups of white objects."
+  },
+  "entry": [
+    {
+      "symbol": "looks.preset",
+      "note": "Mount the preset group with scene().add(looks.preset(id)); overrides clamp through clampLookOverrides."
+    },
+    {
+      "symbol": "looks.describe",
+      "note": "Read the preset's v0 hdri, key, fog, background and grade before adjusting anything."
+    }
+  ],
+  "apply": {
+    "lookPreset": "alpine-snow"
+  }
+}

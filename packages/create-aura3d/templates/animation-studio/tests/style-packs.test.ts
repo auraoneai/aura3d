@@ -14,6 +14,7 @@ import {
   loadStylePacks,
   readStylePackFiles,
   suggestStylePackId,
+  validateLookRecipe,
   validateStylePack,
   type StylePack
 } from "../src/style-pack";
@@ -122,6 +123,58 @@ describe("validateStylePack", () => {
   });
 });
 
+describe("style pack look recipes", () => {
+  const base = byId("noir-dossier");
+
+  it("every pack carries a valid recipe consistent with its set", () => {
+    for (const p of packs) {
+      expect(validateLookRecipe(p.recipe), p.id).toEqual([]);
+      expect(p.recipe.id, p.id).toBe(`${p.id}-look`);
+      expect(p.recipe.apply.setTemplateId, p.id).toBe(p.set.templateId);
+      expect(p.recipe.apply.lookPostPass, p.id).toBe(p.set.lookPostPass);
+      expect(Object.keys(p.recipe.control.overrides), p.id).toHaveLength(1);
+      expect(p.recipe.tags.length, p.id).toBeGreaterThanOrEqual(5);
+      expect(p.recipe.entry.length, p.id).toBeGreaterThanOrEqual(1);
+    }
+    expect(new Set(packs.map((p) => p.recipe.id)).size).toBe(packs.length);
+  });
+
+  it("requires the recipe and rejects drift from the pack's set", () => {
+    const missing = clone(base) as unknown as Record<string, any>;
+    delete missing.recipe;
+    expect(validateStylePack(missing, "noir-dossier").join(" ")).toMatch(/recipe: required/);
+    const drift = clone(base) as unknown as Record<string, any>;
+    drift.recipe.id = "something-else";
+    drift.recipe.apply.lookPostPass = "watercolour";
+    const text = validateStylePack(drift, "noir-dossier").join("\n");
+    expect(text).toMatch(/recipe\.id: must be "noir-dossier-look"/);
+    expect(text).toMatch(/recipe\.apply\.lookPostPass: must equal set\.lookPostPass/);
+  });
+
+  it("rejects empty fields, bad tag counts, multi-key controls and unknown engine ids", () => {
+    const p = clone(base) as unknown as Record<string, any>;
+    p.recipe.signature = " ";
+    p.recipe.tags = ["one", "two"];
+    p.recipe.entry = [];
+    p.recipe.control.overrides = { lookPostPass: "none", motionBlur: null };
+    p.recipe.apply.filmStock = "velvia-50";
+    const text = validateStylePack(p, "noir-dossier").join("\n");
+    expect(text).toMatch(/recipe\.signature: must be a non-empty string/);
+    expect(text).toMatch(/recipe\.tags: must list 5–20/);
+    expect(text).toMatch(/recipe\.entry: must list at least one/);
+    expect(text).toMatch(/exactly one mechanism/);
+    expect(text).toMatch(/recipe\.apply\.filmStock: "velvia-50"/);
+  });
+
+  it("scans the recipe with the forbidden-attribution rule", () => {
+    const p = clone(base) as unknown as Record<string, any>;
+    p.recipe.transfer.keep = "keep the red string, inspired by a crime channel";
+    const errors = validateStylePack(p, "noir-dossier");
+    expect(errors.some((e) => e.includes("$.recipe.transfer.keep") && e.includes("forbidden attribution"))).toBe(true);
+    expect(validateLookRecipe(p.recipe).some((e) => e.includes("forbidden attribution"))).toBe(true);
+  });
+});
+
 describe("applyStylePack", () => {
   it("is pure and preserves cast, shots, dialogue, blocking and dressing", () => {
     const before = clone(moonGardenDocument);
@@ -145,6 +198,7 @@ describe("applyStylePack", () => {
     const pack = byId("orbital-network");
     const out = applyStylePack(emptyDocument, pack);
     expect(out.stylePackId).toBe("orbital-network");
+    expect(out.lookRecipeId).toBe("orbital-network-look");
     expect(out.set.enhancement641).toMatchObject({ templateId: "cosmic-stage", lookPostPass: "none", cosmicPreset: "earth-saturn-rings" });
     expect(out.editorial).toMatchObject({ fps: 30, overlays: [], captionPreset: pack.editorial.captionPreset, transitionStyle: pack.editorial.transition, accentColor: pack.palette.accent, palette: pack.palette, typography: pack.typography, beatPunch: { enabled: pack.editorial.beatPunch } });
     expect(out.editorial!.aspectRatios).toEqual(pack.supports);
@@ -179,6 +233,7 @@ describe("applyStylePack", () => {
     expect(out.editorial).toEqual(doc.editorial);
     expect(out.audioMaster).toEqual(doc.audioMaster);
     expect(out.stylePackId).toBe("paper-storybook");
+    expect(out.lookRecipeId).toBe(doc.lookRecipeId);
   });
 });
 

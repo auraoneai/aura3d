@@ -1,0 +1,58 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "arena-fight-hardlight",
+  "title": "Arena Fight Hard Light",
+  "family": "cinematography",
+  "camera": "follow",
+  "movement": "impact",
+  "light": "studio",
+  "tags": [
+    "fight",
+    "arena",
+    "action",
+    "combat",
+    "hard light",
+    "pink rim",
+    "motion blur",
+    "fast",
+    "punch",
+    "game"
+  ],
+  "signature": "Hard white top light and a hot pink rim on fighters, with motion blur smearing fast strikes.",
+  "mechanism": "looks.preset('arena-fight') uses the studio_small_08_1k IBL, a #f4f6f8 key at 2.2, a #ff5fa2 rim at 1.6, a #141519 background, a 1.15 contrast grade and the arena-fight post preset; effects.motionBlur at shutter 0.5 with 12 samples blurs fast limbs.",
+  "risk": "Motion blur double-outlines limbs on fast camera whips and smears the background, so impacts lose their frame of contact.",
+  "check": "On the strike beat, the frame of contact must show the fist sharp enough to read (blur length under 12 px) while the frames before show visible smear.",
+  "build": {
+    "form": "Two fighters in a clear arena; keep the floor simple.",
+    "surface": "Skin, cloth and armour; the rim needs glossy edges.",
+    "optics": "35 mm following the action; avoid whip pans faster than 180°/s.",
+    "timing": "Fast cuts around 1–2 s; hold the contact frame."
+  },
+  "control": {
+    "description": "Same fight, follow and frames with motion blur removed, so only the blur changes.",
+    "overrides": {
+      "motionBlur": null
+    }
+  },
+  "transfer": {
+    "keep": "Hard key, pink rim and blur on strikes.",
+    "change": "Lower shutter for slower choreography."
+  },
+  "entry": [
+    {
+      "symbol": "looks.preset",
+      "note": "Mount the preset group with scene().add(looks.preset(id)); overrides clamp through clampLookOverrides."
+    },
+    {
+      "symbol": "effects.motionBlur",
+      "note": "GPU velocity motion blur; shutter and samples v2 fields."
+    }
+  ],
+  "apply": {
+    "lookPreset": "arena-fight",
+    "motionBlur": {
+      "shutter": 0.5,
+      "samples": 12
+    }
+  }
+}

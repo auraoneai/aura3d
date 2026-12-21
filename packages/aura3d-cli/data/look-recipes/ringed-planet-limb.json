@@ -1,0 +1,55 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "ringed-planet-limb",
+  "title": "Ringed Planet Limb",
+  "family": "science",
+  "camera": "pull-back",
+  "movement": "reveal",
+  "light": "space",
+  "tags": [
+    "planet",
+    "rings",
+    "saturn",
+    "atmosphere",
+    "limb",
+    "orbit",
+    "space",
+    "astronomy",
+    "terminator",
+    "scale"
+  ],
+  "signature": "A planet whose thin atmosphere glows at the limb, with rings casting a crisp shadow across the globe.",
+  "mechanism": "world.planet renders a Rayleigh/Mie/ozone atmosphere from ground to orbit with optional shadowed rings, mounted on the cosmic-stage set under the space look.",
+  "risk": "The atmospheric limb glow can band or pulse as distance changes in a pull-back, and ring shadows can shimmer along the terminator.",
+  "check": "Pull back for 4 s and track the limb glow width as a fraction of planet radius; it should change smoothly with no banding steps.",
+  "build": {
+    "form": "Frame the planet off-centre with the terminator visible.",
+    "surface": "Keep ring material thin and slightly translucent.",
+    "optics": "Light from one distant sun at a raking angle.",
+    "timing": "Pull-backs from the limb to the full planet sell scale."
+  },
+  "control": {
+    "description": "Same cosmic-stage document, seed, camera and frames with the space look preset removed, so the planet is seen under default lighting.",
+    "overrides": {
+      "lookPreset": null
+    }
+  },
+  "transfer": {
+    "keep": "Keep raking sunlight and a visible terminator.",
+    "change": "Change planet preset, ring presence and tilt via planetParams."
+  },
+  "entry": [
+    {
+      "symbol": "world.planet",
+      "note": "Builds the atmospheric planet and its rings."
+    },
+    {
+      "symbol": "cosmicPreset",
+      "note": "earth-saturn-rings or mars-orbit on the cosmic-stage set."
+    }
+  ],
+  "apply": {
+    "setTemplateId": "cosmic-stage",
+    "lookPreset": "space"
+  }
+}

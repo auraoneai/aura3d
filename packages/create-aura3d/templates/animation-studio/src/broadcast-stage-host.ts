@@ -56,6 +56,7 @@ import {
   type Explainer3DRig,
   type Label3DBox
 } from "./explainer3d/index";
+import { createSeekAccumulate, decodeDataUrlRgba, type SeekAccumulateResult } from "./render/seek-accumulate";
 
 export interface BroadcastStageHostOptions {
   readonly aspect?: AspectRatioId;
@@ -112,6 +113,10 @@ type BroadcastStageWindow = Window & {
   __AURA_LIVE_ROUTE_ERROR__?: string;
   __auraCollectLabelBoxes__?: (time: number) => Promise<readonly Label3DBox[]>;
   __auraDisposeStage__?: () => void;
+  /** LR-WP-8 temporal shutter: average the frames at `time + offsets[i]`, then burn labels once. */
+  __auraSeekAccumulate__?: (time: number, offsets: readonly number[]) => Promise<SeekAccumulateResult<BroadcastStageSeekProof>>;
+  /** P3-WP-6 determinism shim installed by render-live (`src/render/virtual-clock.ts`). */
+  __auraVirtualClock__?: { set(t: number, frameIndex?: number): void };
 };
 
 /** The mounted stage the readcheck label export reads from (one host per page). */
@@ -3139,6 +3144,7 @@ export async function mountBroadcastStageHost(
 
   const seekAt = async (time: number): Promise<BroadcastStageSeekProof> => {
     const safeTime = Number.isFinite(time) && time >= 0 ? time : 0;
+    liveWindow.__auraVirtualClock__?.set(safeTime);
     const frameState = director.applyToAuraApp(app, safeTime, aspect);
     hooks.updateAtTime(app, safeTime);
     updateExplainers(safeTime, frameState.camera);
@@ -3199,14 +3205,24 @@ export async function mountBroadcastStageHost(
   };
   liveWindow.__auraDisposeStage__ = disposeStage;
   window.addEventListener("pagehide", disposeStage, { once: true });
-  liveWindow.__auraCapturePng__ = async (): Promise<string> => {
+  const captureUnlabeledPng = async (): Promise<string> => {
     let dataUrl: string | undefined;
     if (typeof app.screenshotAsync === "function") {
       const shot = await app.screenshotAsync();
       if (shot?.dataUrl) dataUrl = shot.dataUrl;
     }
-    return burnWorldLabels(app, canvas, dataUrl ?? canvas.toDataURL("image/png"));
+    return dataUrl ?? canvas.toDataURL("image/png");
   };
+  liveWindow.__auraCapturePng__ = async (): Promise<string> => burnWorldLabels(app, canvas, await captureUnlabeledPng());
+  liveWindow.__auraSeekAccumulate__ = createSeekAccumulate<BroadcastStageSeekProof>({
+    seek: seekAt,
+    statefulSeek: true,
+    captureDisplay: async () => decodeDataUrlRgba(await captureUnlabeledPng()),
+    // AuraApp.getFrameCapture reads linear HDR only when every draw item carries a runtime id; the
+    // broadcast stage's set pieces do not, so this host accumulates the display-referred frames.
+    linearUnavailableReason: "broadcast stage host has no linear HDR readback (AuraApp.getFrameCapture needs a runtime id on every draw item)",
+    burnLabels: (dataUrl) => burnWorldLabels(app, canvas, dataUrl)
+  });
   liveWindow.__AURA_LIVE_ROUTE_READY__ = {
     ready: true,
     backend: String(activeBackend),

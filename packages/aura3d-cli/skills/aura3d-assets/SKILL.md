@@ -1,6 +1,9 @@
 ---
 name: aura3d-assets
 description: Finds, admits, inspects, validates, and types GLB/glTF, texture, environment, and audio assets through the Aura3D CLI so scenes use `model(assets.x)`. Use when a prompt names a real object, the user brings a GLB, or the task touches `assets search`, `assets resolve`, `assets add`, `assets convert`, `assets generate`, `assets normalize`, `assets preview`, `assets inspect`, `assets validate`, `assets typegen`, `aura.assets.json`, or `src/aura-assets.ts`.
+when-to-use: Whenever a scene needs a real model, texture, environment or audio file; resolve and admit it before writing model() code.
+compatibility: [node>=22, network]
+related-skills: [aura3d-scene-authoring, aura3d-character-animation, aura3d-evidence-review]
 ---
 
 # Aura3D assets

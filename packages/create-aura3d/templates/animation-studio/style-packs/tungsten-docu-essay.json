@@ -126,5 +126,64 @@
       "no-text"
     ],
     "accent": "#E0A458"
+  },
+  "recipe": {
+    "schema": "aura3d.look-recipe/1.0",
+    "id": "tungsten-docu-essay-look",
+    "title": "Tungsten Docu Essay look",
+    "family": "cinematography",
+    "camera": "follow",
+    "movement": "reveal",
+    "light": "practical",
+    "tags": [
+      "documentary",
+      "essay",
+      "archival",
+      "artifact",
+      "tungsten",
+      "tungsten-500t",
+      "handheld",
+      "warm",
+      "timeline",
+      "quotes"
+    ],
+    "signature": "Archival artifacts on a pedestal in warm tungsten light, the camera drifting handheld between them.",
+    "mechanism": "set.enhancement641.templateId history-diorama with dioramaArchetype artifact-pedestal, graded by resolveLookPostPassSpec tungsten-500t (effects.filmStock).",
+    "risk": "Handheld drift with grain makes the artifact edges shimmer, and the warm grade can push skin-like materials orange.",
+    "check": "On the payoff hold, the artifact edge must stay steady and its colour stay within the pack palette.",
+    "build": {
+      "form": "One artifact per pedestal, dark surround.",
+      "surface": "Warm wood, aged metal, dark floor.",
+      "optics": "Handheld medium lens, tungsten grade.",
+      "timing": "Slow drifts, cross-dissolve, hold in warm light."
+    },
+    "control": {
+      "description": "Tungsten pass removed (lookPostPass none). Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+      "overrides": {
+        "lookPostPass": "none"
+      }
+    },
+    "transfer": {
+      "keep": "Warm tungsten grade and slow handheld drift.",
+      "change": "Artifacts and timeline."
+    },
+    "entry": [
+      {
+        "symbol": "buildSet641RenderItems",
+        "note": "Builds the 6.4.1 set template pieces and materials."
+      },
+      {
+        "symbol": "resolveLookPostPassSpec",
+        "note": "Maps set.enhancement641.lookPostPass to the real post-pass builder."
+      },
+      {
+        "symbol": "effects.filmStock",
+        "note": "Film-stock curve, grain and halation pass behind the print-film post ids."
+      }
+    ],
+    "apply": {
+      "setTemplateId": "history-diorama",
+      "lookPostPass": "tungsten-500t"
+    }
   }
 }

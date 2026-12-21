@@ -136,5 +136,64 @@
       "big-number-left"
     ],
     "accent": "#C8462B"
+  },
+  "recipe": {
+    "schema": "aura3d.look-recipe/1.0",
+    "id": "editorial-relief-map-look",
+    "title": "Editorial Relief Map look",
+    "family": "print",
+    "camera": "crane",
+    "movement": "reveal",
+    "light": "studio",
+    "tags": [
+      "relief-map",
+      "engraving",
+      "cross-hatch",
+      "geography",
+      "terrain",
+      "diorama",
+      "ink",
+      "routes",
+      "crane",
+      "documentary"
+    ],
+    "signature": "A tabletop relief map rendered as an engraving, its ridges described by cross-hatch lines as the crane drops into the valley.",
+    "mechanism": "set.enhancement641.templateId history-diorama with dioramaArchetype architectural-relief; resolveLookPostPassSpec engraving-hatch mounts looks.npr engraving-hatch, a tonal-art-map hatch post pass.",
+    "risk": "Screen-space hatching swims across the terrain during the crane down instead of sticking to the slopes.",
+    "check": "On the hook crane, track one ridge for 24 frames: hatch lines should keep their orientation relative to the slope, not slide with the screen.",
+    "build": {
+      "form": "Readable ridges and one hero valley, landmarks raised above the relief.",
+      "surface": "Pale paper terrain, ink routes, one highlight colour for places.",
+      "optics": "Medium-long lens, slow crane, hatch pass after tone-mapping.",
+      "timing": "Slow moves only; ink-wipe transitions; hold on the settled relief."
+    },
+    "control": {
+      "description": "Engraving pass removed (lookPostPass none). Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+      "overrides": {
+        "lookPostPass": "none"
+      }
+    },
+    "transfer": {
+      "keep": "Engraved hatch shading, slow crane and ink-coloured routes.",
+      "change": "The terrain, landmarks and route paths."
+    },
+    "entry": [
+      {
+        "symbol": "buildSet641RenderItems",
+        "note": "Builds the 6.4.1 set template pieces and materials."
+      },
+      {
+        "symbol": "resolveLookPostPassSpec",
+        "note": "Maps set.enhancement641.lookPostPass to the real post-pass builder."
+      },
+      {
+        "symbol": "looks.npr",
+        "note": "NPR post presets (engraving-hatch, moebius-ink)."
+      }
+    ],
+    "apply": {
+      "setTemplateId": "history-diorama",
+      "lookPostPass": "engraving-hatch"
+    }
   }
 }

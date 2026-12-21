@@ -1,6 +1,9 @@
 ---
 name: aura3d-animation-studio
-description: Directs the unified Aura3D 6.4.2 Animation & YouTube Broadcast Factory end to end: previs, Audio-First Master Clock, 10 built-in 6.4.2 sets, true createAuraApp Broadcast Stage Host, real-GPU 16:9 and 9:16 streaming image2pipe renders, Remotion hybrid editorial compositing, ExplainerMotion style packs, storyboard, explainer overlays and 3D explainer beats, procedural Foley, -14 LUFS mastering, 9-gate broadcast QC with text-safety readcheck, A/B/C thumbnail lab, and Unlisted-first YouTube upload. Use when working in the `animation-studio` template, running `aura3d animation scene <verb>` or `pnpm scene`, editing `dist/scene/working.document.json`, or producing, rendering, compositing, or publishing an animated episode, YouTube Short, or mini-documentary.
+description: Directs the unified Aura3D 6.4.2 Animation & YouTube Broadcast Factory end to end: previs, Audio-First Master Clock, 10 built-in 6.4.2 sets, true createAuraApp Broadcast Stage Host, real-GPU 16:9 and 9:16 streaming image2pipe renders, Remotion hybrid editorial compositing, ExplainerMotion style packs, storyboard, explainer overlays and 3D explainer beats, procedural Foley, -14 LUFS mastering, 11-gate broadcast QC with slop lint and text-safety readcheck, A/B/C thumbnail lab, and Unlisted-first YouTube upload. Use when working in the `animation-studio` template, running `aura3d animation scene <verb>` or `pnpm scene`, editing `dist/scene/working.document.json`, or producing, rendering, compositing, or publishing an animated episode, YouTube Short, or mini-documentary.
+when-to-use: Producing an animated episode, Short or explainer in the animation-studio template, from previs through QC and publish, including agent edits of the working document.
+compatibility: [node>=22, monorepo, real-gpu, remote-render, prism, network]
+related-skills: [aura3d-character-animation, aura3d-art-direction, aura3d-assets, aura3d-evidence-review]
 ---
 
 # Aura3D 6.4.2 Animation & YouTube Broadcast Factory
@@ -120,7 +123,7 @@ consistent across cuts so intercut `16:9` and `9:16` shots share one world.
    pnpm scene compose --composition ShortsVertical --ratio 9:16
    ```
 
-9. Run exact `readcheck`, master audio, pass 9-gate broadcast QC, run the
+9. Run exact `readcheck`, master audio, pass 11-gate broadcast QC, run the
    thumbnail lab, and upload `Unlisted`-first for YouTube Content ID Checks:
 
    ```sh
@@ -130,9 +133,10 @@ consistent across cuts so intercut `16:9` and `9:16` shots share one world.
    ```
 
    `mix` runs 48 kHz stereo `-14 LUFS` / `-1.0 dBTP` mastering with `120ms`/`280ms`
-   look-ahead speech ducking (`<= 33 ms` sync). `qc` checks 9 gates (`ffprobeStream`,
+   look-ahead speech ducking (`<= 33 ms` sync). `qc` checks 11 gates (`ffprobeStream`,
    `realGpuProvenance`, non-duplicate `dHashMotionDelta`, `audioLoudness`, `avSync`,
-   `flashSafetyWcag`, `paidTierRights`, `captionsAndVariety`, `textSafety`) + pacing `advisories`.
+   `flashSafetyWcag`, `paidTierRights`, `captionsAndVariety`, `textSafety`, `slopLint`,
+   `slideshowRisk`). `scene proof` gates the final render; `scene review` gates public upload.
    Characters: `pnpm scene:determinism` + `tools/animation-studio-gate-suite/index.ts`, then evidence-review.
 
 ## Stop and report
@@ -141,8 +145,7 @@ consistent across cuts so intercut `16:9` and `9:16` shots share one world.
   never hand-edit `working.document.json` to fake a pass.
 - No real GPU is available for `final`, or `realGpuProvenance` / `dHashMotionDelta`
   fails: stop and label `prototype` — never ship SwiftShader or frozen-dHash output.
-- Any of the 9 broadcast QC gates or 17 animation-studio gates fails: stop, label
-  `prototype`, and name the failing gate.
+- Any of the 11 broadcast QC gates or 19 animation-studio gates fails: stop, label `prototype`, name it.
 - Never substitute Three.js/R3F, paid `fal.ai` video, local AI weights, or static
   CSS pan/zoom stills as Aura3D animation.
 

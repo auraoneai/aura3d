@@ -1,5 +1,6 @@
 /**
- * pacing-lint.ts — retention / pacing advisories RL001–RL012 (ExplainerMotion WP-9, PRD §3.6).
+ * pacing-lint.ts — retention / pacing advisories RL001–RL013 (ExplainerMotion WP-9, PRD §3.6;
+ * RL013 contact Foley coverage, Part II LR-WP-7).
  *
  *   tsx scripts/pacing-lint.ts [--strict] [--json]
  *
@@ -34,6 +35,10 @@ export const CAPTION_CHARS_16X9 = 42;
 export const CAPTION_CHARS_9X16 = 28;
 /** Captions are shown in at most this many rows. */
 export const CAPTION_MAX_ROWS = 2;
+/** RL013: a declared contact needs a sound event within this many seconds of its onset. */
+export const CONTACT_SOUND_TOLERANCE_SEC = 0.06;
+/** RL009: two contact events may be this close (footsteps); every other pair keeps 0.25 s. */
+export const CONTACT_MIN_SPACING_SEC = 0.08;
 
 const EPS = 1e-6;
 const PUNCH_KINDS = new Set(["stamp", "counter", "metric"]);
@@ -260,26 +265,47 @@ export function runPacingLint(doc: EpisodeDocument, pack?: StylePack): PacingAdv
     }
   }
 
-  // RL009 — SFX density and spacing.
-  const events = [...(doc.soundEvents ?? [])].sort((a, b) => a.t - b.t);
-  if (events.length > 0 && doc.duration > 0 && events.length / doc.duration > 1 / 0.6 + EPS) {
+  // RL009 — SFX density and spacing. Contact Foley (footsteps, grips) is diegetic and tied to
+  // picture: it is exempt from the density ceiling and may sit 80 ms from another contact event.
+  const allEvents = [...(doc.soundEvents ?? [])].sort((a, b) => a.t - b.t);
+  const densityEvents = allEvents.filter((e) => e.source !== "contact");
+  if (densityEvents.length > 0 && doc.duration > 0 && densityEvents.length / doc.duration > 1 / 0.6 + EPS) {
     out.push({
       code: "RL009",
       severity: "warn",
-      message: `${events.length} sound events in ${round(doc.duration)} s exceeds 1 per 0.6 s`,
+      message: `${densityEvents.length} sound events in ${round(doc.duration)} s exceeds 1 per 0.6 s`,
       fix: "remove the lowest-priority SFX (data_tick, whoosh) until density ≤ 1/0.6 s"
     });
   }
-  for (let i = 1; i < events.length; i += 1) {
-    const gap = events[i]!.t - events[i - 1]!.t;
-    if (gap < 0.25 - EPS) {
+  for (let i = 1; i < allEvents.length; i += 1) {
+    const gap = allEvents[i]!.t - allEvents[i - 1]!.t;
+    const minGap = allEvents[i]!.source === "contact" && allEvents[i - 1]!.source === "contact" ? CONTACT_MIN_SPACING_SEC : 0.25;
+    if (gap < minGap - EPS) {
       out.push({
         code: "RL009",
         severity: "warn",
-        t: events[i]!.t,
-        message: `sound events ${events[i - 1]!.id} and ${events[i]!.id} are ${round(gap)} s apart (min 0.25 s)`,
-        fix: `move or drop ${events[i]!.id}`
+        t: allEvents[i]!.t,
+        message: `sound events ${allEvents[i - 1]!.id} and ${allEvents[i]!.id} are ${round(gap)} s apart (min ${minGap} s)`,
+        fix: `move or drop ${allEvents[i]!.id}`
       });
+    }
+  }
+
+  // RL013 — a declared contact (blocking shots[].contacts) with no sound event within ±60 ms of its onset.
+  for (const b of doc.blocking ?? []) {
+    for (const sb of b.shots) {
+      for (const c of sb.contacts ?? []) {
+        const onset = c.window[0];
+        if (allEvents.some((e) => Math.abs(e.t - onset) <= CONTACT_SOUND_TOLERANCE_SEC + EPS)) continue;
+        out.push({
+          code: "RL013",
+          severity: "info",
+          t: onset,
+          shotId: sb.shotId,
+          message: `contact ${c.id} (${b.characterId} ${c.effector}) at ${round(onset)} s has no sound event within ±${CONTACT_SOUND_TOLERANCE_SEC * 1000} ms`,
+          fix: "run `animation-scene foley contact --replace` after a render, or add a footstep/grip sound at the contact onset"
+        });
+      }
     }
   }
 

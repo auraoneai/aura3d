@@ -1,0 +1,50 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "sumi-e-ink-wash",
+  "title": "Sumi-e Ink Wash",
+  "family": "painterly",
+  "camera": "track",
+  "movement": "flow",
+  "light": "overcast",
+  "tags": [
+    "sumi-e",
+    "ink wash",
+    "brush",
+    "rice paper",
+    "calligraphy",
+    "zen",
+    "monochrome",
+    "east asian",
+    "watercolor",
+    "minimal"
+  ],
+  "signature": "Diluted black ink washes bleeding at wet edges over grainy rice paper, colour reduced to tones of ink.",
+  "mechanism": "looks.npr('sumi-e-wash') post pass dilutes tone into ink washes, adds wet-edge bleed and a rice-paper grain.",
+  "risk": "Paper grain is fixed to the screen, so on a track the scene slides under a static texture and wet edges flicker.",
+  "check": "Track 3 s; wet-edge bleed around the main subject must stay the same width (±2 px) across frames.",
+  "build": {
+    "form": "Sparse composition with empty space.",
+    "surface": "Low-detail forms; ink does the texture.",
+    "optics": "Long lens, gentle tracks.",
+    "timing": "Slow flowing moves of 5–8 s."
+  },
+  "control": {
+    "description": "Same scene and track with the NPR pass removed.",
+    "overrides": {
+      "npr": null
+    }
+  },
+  "transfer": {
+    "keep": "Monochrome ink and empty space.",
+    "change": "Add one colour accent for the subject if needed."
+  },
+  "entry": [
+    {
+      "symbol": "looks.npr",
+      "note": "Returns the NPR builder; mount its .postPass on app.post."
+    }
+  ],
+  "apply": {
+    "npr": "sumi-e-wash"
+  }
+}

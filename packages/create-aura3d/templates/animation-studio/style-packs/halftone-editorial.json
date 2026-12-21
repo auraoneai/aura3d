@@ -128,5 +128,64 @@
       "center-hook"
     ],
     "accent": "#E63946"
+  },
+  "recipe": {
+    "schema": "aura3d.look-recipe/1.0",
+    "id": "halftone-editorial-look",
+    "title": "Halftone Editorial look",
+    "family": "print",
+    "camera": "push-in",
+    "movement": "reveal",
+    "light": "studio",
+    "tags": [
+      "halftone",
+      "newsprint",
+      "engraving",
+      "editorial",
+      "marker",
+      "strikethrough",
+      "push",
+      "ink-wipe",
+      "print",
+      "documentary"
+    ],
+    "signature": "Studio exhibits printed like a newspaper page, hatched shading and marker highlights as the camera pushes in.",
+    "mechanism": "set.enhancement641.templateId studio graded by resolveLookPostPassSpec engraving-hatch (looks.npr engraving-hatch) so tones read as printed line work.",
+    "risk": "Hatch frequency beats against fine detail during the hard push, producing moiré on the exhibit.",
+    "check": "On the reveal push, the exhibit surface must show no moiré bands in an FFT or visual crop across 12 frames.",
+    "build": {
+      "form": "One exhibit per beat, large in frame.",
+      "surface": "Paper-white backdrop, dark ink, one marker colour.",
+      "optics": "Medium lens push; avoid very fine textures.",
+      "timing": "Motivated pushes; ink-wipe between exhibits."
+    },
+    "control": {
+      "description": "Print pass removed (lookPostPass none). Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+      "overrides": {
+        "lookPostPass": "none"
+      }
+    },
+    "transfer": {
+      "keep": "Printed shading, marker accent and the push grammar.",
+      "change": "Exhibits and headline content."
+    },
+    "entry": [
+      {
+        "symbol": "buildSet641RenderItems",
+        "note": "Builds the 6.4.1 set template pieces and materials."
+      },
+      {
+        "symbol": "resolveLookPostPassSpec",
+        "note": "Maps set.enhancement641.lookPostPass to the real post-pass builder."
+      },
+      {
+        "symbol": "looks.npr",
+        "note": "NPR post presets (engraving-hatch, moebius-ink)."
+      }
+    ],
+    "apply": {
+      "setTemplateId": "studio",
+      "lookPostPass": "engraving-hatch"
+    }
   }
 }

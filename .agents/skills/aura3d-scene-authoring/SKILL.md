@@ -1,6 +1,9 @@
 ---
 name: aura3d-scene-authoring
 description: Turns a scene prompt into editable `@aura3d/engine` source by picking a scene kit or prompt plan, mounting it, and repairing weak screenshots with the look-dev loop. Use when writing a scene or route from a prompt, choosing among `sceneKits.*`, `prefabs.*`, or `primitives.*`, or using `definePromptPlan` or `promptPlanToScene`.
+when-to-use: Turning a scene prompt into editable engine source with a scene kit or prompt plan.
+compatibility: [real-gpu]
+related-skills: [aura3d-art-direction, aura3d-assets, aura3d-materials-environments]
 ---
 
 # Aura3D scene authoring

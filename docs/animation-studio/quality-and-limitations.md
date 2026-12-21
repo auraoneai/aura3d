@@ -108,12 +108,13 @@ failing** on the precise thing it claims to catch.
 
 ---
 
-## Broadcast QC (`pnpm scene qc`) — 9 gates
+## Broadcast QC (`pnpm scene qc`) — 11 gates
 
-`scripts/qc-broadcast.ts` writes `qc.json` (`aura3d.broadcast-qc/1.1`). Its verdict is the
-AND of nine gates: `ffprobeStream`, `realGpuProvenance`, `dHashMotionDelta`,
-`audioLoudness`, `avSync`, `flashSafetyWcag`, `paidTierRights`, `captionsAndVariety`, and
-**`textSafety`**.
+`scripts/qc-broadcast.ts` writes `qc.json` (`aura3d.broadcast-qc/1.2`). Its verdict is the
+AND of eleven gates: `ffprobeStream`, `realGpuProvenance`, `dHashMotionDelta`,
+`audioLoudness`, `avSync`, `flashSafetyWcag`, `paidTierRights`, `captionsAndVariety`,
+**`textSafety`**, `slopLint` (floor rules of `pnpm scene slop`) and `slideshowRisk` (reported
+but not blocking in preview). A non-gating `cost` section summarizes the cost ledger.
 
 `textSafety` passes only when `dist/episodes/qc/readcheck.json` exists, was produced in
 `exact` mode, reports no issues, covers the aspect of the video under QC, and matches the

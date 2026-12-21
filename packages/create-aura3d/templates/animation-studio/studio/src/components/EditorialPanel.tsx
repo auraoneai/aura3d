@@ -66,7 +66,7 @@ const PIPELINE_STAGES: readonly PipelineStageDef[] = [
   { id: "render-plates", label: "Render Plates", cli: "animation-scene render --export-plates --format both", icon: "film" },
   { id: "compose", label: "Compose", cli: "animation-scene compose", icon: "layers" },
   { id: "mix", label: "Mix -14 LUFS", cli: "animation-scene mix", icon: "sound" },
-  { id: "qc", label: "8-Gate QC", cli: "animation-scene qc --allow-silent", icon: "check" },
+  { id: "qc", label: "Broadcast QC", cli: "animation-scene qc --allow-silent", icon: "check" },
   { id: "thumbnail", label: "Thumbnail", cli: "animation-scene thumbnail", icon: "image" },
   { id: "publish-dry-run", label: "Publish Dry-Run", cli: "animation-scene publish --dry-run", icon: "share" }
 ];
@@ -118,6 +118,26 @@ function formatQcGateSummary(key: string, gate: BroadcastQcGateInfo): { label: s
     case "textSafety": {
       const issues = typeof gate.issueCount === "number" ? `${gate.issueCount} issue${gate.issueCount === 1 ? "" : "s"}` : null;
       return { label: "Text", detail: gate.reason ?? (gate.passed ? "Readcheck clean" : issues ?? "Text unsafe") };
+    }
+    case "slopLint": {
+      const floor = typeof gate.floor === "number" ? gate.floor : 0;
+      const reflex = typeof gate.reflexUnwaived === "number" ? gate.reflexUnwaived : 0;
+      const finish = typeof gate.finish === "number" ? gate.finish : 0;
+      const waived = Array.isArray(gate.waived) ? gate.waived.length : 0;
+      const house = gate.houseStyle === true ? " · house style" : "";
+      if (gate.skipped) return { label: "Slop", detail: gate.reason ?? "Skipped" };
+      return {
+        label: "Slop",
+        detail: gate.passed
+          ? `Clean${finish > 0 ? ` · ${finish} note${finish === 1 ? "" : "s"}` : ""}${waived > 0 ? ` · ${waived} waived` : ""}${house}`
+          : `${floor} floor · ${reflex} reflex${waived > 0 ? ` · ${waived} waived` : ""}${house}`
+      };
+    }
+    case "slideshowRisk": {
+      const frac = typeof gate.flaggedFraction === "number" ? `${Math.round(gate.flaggedFraction * 100)}% static` : null;
+      const advisory = gate.advisory === true && gate.risky === true ? " (advisory)" : "";
+      if (gate.skipped) return { label: "Motion plan", detail: gate.reason ?? "Skipped" };
+      return { label: "Motion plan", detail: frac ? `${frac}${advisory}` : gate.reason ?? (gate.passed ? "Moving shots" : "Slideshow risk") };
     }
     default:
       return { label: key, detail: gate.reason ?? (gate.passed ? "PASS" : "FAIL") };
@@ -886,7 +906,7 @@ export function EditorialPanel({ data, docExists, onRefreshDocument, onToast }: 
           </div>
         </div>
 
-        {/* Right: Empty Plate CTA OR Completed Preview + 8-Gate QC + 1280x720 Thumbnail */}
+        {/* Right: Empty Plate CTA OR Completed Preview + Broadcast QC + 1280x720 Thumbnail */}
         <div className="ed-right">
           {isEmptyState ? (
             /* State 2: Empty (No Plate Yet) */
@@ -967,13 +987,15 @@ export function EditorialPanel({ data, docExists, onRefreshDocument, onToast }: 
             </div>
           )}
 
-          {/* 8-Gate Broadcast QC Card */}
+          {/* Broadcast QC Card (9 gates on 1.1 reports, 11 on 1.2) */}
           <div className="ed-qc-card">
             <div className="ed-sec-h">
-              <span>8-Gate Broadcast QC</span>
+              <span>{qcReport ? `${Object.keys(qcReport.gates).length}-Gate` : "Broadcast"} QC</span>
               {qcReport ? (
                 <span className={"ed-badge " + (qcReport.passed ? "ok" : "bad")}>
-                  {qcReport.passed ? "8/8 PASS" : "FAIL"}
+                  {qcReport.passed
+                    ? `${Object.keys(qcReport.gates).length}/${Object.keys(qcReport.gates).length} PASS`
+                    : `FAIL ${Object.values(qcReport.gates).filter((g) => !g.passed).length}`}
                 </span>
               ) : (
                 <span className="ed-badge">Not Run</span>
@@ -998,9 +1020,38 @@ export function EditorialPanel({ data, docExists, onRefreshDocument, onToast }: 
               </div>
             ) : (
               <div className="ed-table-empty">
-                Run <b>8-Gate QC</b> to verify FFprobe stream, Real-GPU provenance, Non-Duplicate dHash Motion Delta, -14 LUFS loudness, A/V sync, WCAG flash safety, PAID_TIERS rights &amp; shot variety.
+                Run <b>Broadcast QC</b> to verify FFprobe stream, Real-GPU provenance, Non-Duplicate dHash Motion Delta, -14 LUFS loudness, A/V sync, WCAG flash safety, PAID_TIERS rights, shot variety, text safety, slop lint &amp; slideshow risk.
               </div>
             )}
+            {qcReport?.gates.slopLint?.findings && qcReport.gates.slopLint.findings.length > 0 ? (
+              <ul className="ed-table-empty" style={{ listStyle: "none", margin: "6px 0 0" }} aria-label="Slop lint findings">
+                {qcReport.gates.slopLint.findings.slice(0, 8).map((f, i) => (
+                  <li
+                    key={`${f.rule}-${i}`}
+                    style={{ color: f.tier === "finish" || f.waived ? "var(--tx-faint)" : "var(--bad)" }}
+                    title={f.message}
+                  >
+                    <b>{f.tier}</b> {f.rule}
+                    {typeof f.t === "number" ? ` @ ${f.t.toFixed(1)}s` : ""}
+                    {f.waived ? " (waived)" : ""}
+                  </li>
+                ))}
+                {qcReport.gates.slopLint.findings.length > 8 ? <li>+{qcReport.gates.slopLint.findings.length - 8} more (scene slop)</li> : null}
+              </ul>
+            ) : null}
+            {qcReport?.gates.slideshowRisk?.risky && qcReport.gates.slideshowRisk.flaggedShots?.length ? (
+              <div className="ed-table-empty" title={qcReport.gates.slideshowRisk.reason}>
+                Static shots: {qcReport.gates.slideshowRisk.flaggedShots.join(", ")}
+              </div>
+            ) : null}
+            {qcReport?.cost ? (
+              <div className="ed-table-empty">
+                Spend: ${qcReport.cost.totalUsd.toFixed(4)}
+                {Object.keys(qcReport.cost.byRoute).length > 0
+                  ? ` (${Object.entries(qcReport.cost.byRoute).map(([route, usd]) => `${route} $${usd.toFixed(4)}`).join(", ")})`
+                  : ""}
+              </div>
+            ) : null}
           </div>
 
           {/* 1280x720 YouTube Thumbnail Card */}

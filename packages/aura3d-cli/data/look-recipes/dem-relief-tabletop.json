@@ -1,0 +1,55 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "dem-relief-tabletop",
+  "title": "DEM Relief Tabletop",
+  "family": "architecture",
+  "camera": "crane",
+  "movement": "reveal",
+  "light": "studio",
+  "tags": [
+    "terrain",
+    "relief map",
+    "elevation",
+    "tabletop",
+    "diorama",
+    "geography",
+    "history",
+    "landscape model",
+    "dem",
+    "map"
+  ],
+  "signature": "Real-world terrain rendered as a tabletop relief model, lit low so ridges and valleys read clearly.",
+  "mechanism": "world.terrainDem loads a real DEM tile into the history-diorama set (via dynamicInputs.demTile), finished with the edinburgh-35mm film stock post pass.",
+  "risk": "Too much vertical exaggeration makes peaks spike and shadows flicker on crane moves, and DEM seams can show at tile edges.",
+  "check": "Crane over the relief for 4 s and check peak shadows move smoothly and no tile seam line is visible.",
+  "build": {
+    "form": "A real elevation tile scaled to tabletop size.",
+    "surface": "Matte terrain colour by height; avoid shiny surfaces.",
+    "optics": "Low raking key light across the ridges.",
+    "timing": "Slow crane reveals over the table."
+  },
+  "control": {
+    "description": "Same document, seed, camera, lens, lights and frames with lookPostPass set to none, so the frame without the edinburgh-35mm pass is the comparison.",
+    "overrides": {
+      "lookPostPass": "none"
+    }
+  },
+  "transfer": {
+    "keep": "Keep the tabletop scale and raking light.",
+    "change": "Change the DEM tile and vertical exaggeration for the new location."
+  },
+  "entry": [
+    {
+      "symbol": "world.terrainDem",
+      "note": "Loads a DEM tile as terrain."
+    },
+    {
+      "symbol": "dynamicInputs",
+      "note": "demTile field on the set enhancement in animation-studio."
+    }
+  ],
+  "apply": {
+    "setTemplateId": "history-diorama",
+    "lookPostPass": "edinburgh-35mm"
+  }
+}

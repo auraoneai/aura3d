@@ -131,5 +131,65 @@
       "arrow-reveal"
     ],
     "accent": "#E4572E"
+  },
+  "recipe": {
+    "schema": "aura3d.look-recipe/1.0",
+    "id": "city-scale-compare-look",
+    "title": "City Scale Compare look",
+    "family": "science",
+    "camera": "crane",
+    "movement": "growth",
+    "light": "day",
+    "tags": [
+      "scale",
+      "comparison",
+      "meadow",
+      "sunny",
+      "stacks",
+      "big-numbers",
+      "crane",
+      "print-film",
+      "kodak-2383",
+      "aerial",
+      "units"
+    ],
+    "signature": "Stacks of everyday units rising out of a sunlit meadow, the crane climbing with each stack under a warm print-film grade.",
+    "mechanism": "set.enhancement641.templateId meadow (clover grass, botanical trees, brook) graded by resolveLookPostPassSpec kodak-2383, which mounts effects.filmStock with the 2383 print curve.",
+    "risk": "Film grain crawls on the flat sky during the long crane up, and the warm print shoulder can clip the sunlit tops of the tallest stack.",
+    "check": "On the reveal aerial, the brightest stack top must stay below clipped white and grain must not flicker frame to frame on the sky region.",
+    "build": {
+      "form": "Stacks lined up on the meadow, one unit kept life-size beside them for scale.",
+      "surface": "Clover meadow, wood trunks, matte unit blocks in a few clear colours.",
+      "optics": "Wide lens for the aerial, medium for the ground-level setup; print-film grade.",
+      "timing": "Crane rises in step with stack growth; whip-pan to the next comparison."
+    },
+    "control": {
+      "description": "Post pass removed (lookPostPass none). Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+      "overrides": {
+        "lookPostPass": "none"
+      }
+    },
+    "transfer": {
+      "keep": "The life-size reference unit, the crane-with-growth timing and the warm print grade.",
+      "change": "The units, the quantities and stack spacing."
+    },
+    "entry": [
+      {
+        "symbol": "buildSet641RenderItems",
+        "note": "Builds the 6.4.1 set template pieces and materials."
+      },
+      {
+        "symbol": "resolveLookPostPassSpec",
+        "note": "Maps set.enhancement641.lookPostPass to the real post-pass builder."
+      },
+      {
+        "symbol": "effects.filmStock",
+        "note": "Film-stock curve, grain and halation pass behind the print-film post ids."
+      }
+    ],
+    "apply": {
+      "setTemplateId": "meadow",
+      "lookPostPass": "kodak-2383"
+    }
   }
 }

@@ -1,0 +1,53 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "portrait-soft-key",
+  "title": "Portrait Soft Key",
+  "family": "cinematography",
+  "camera": "locked",
+  "movement": "turn",
+  "light": "studio",
+  "tags": [
+    "portrait",
+    "headshot",
+    "soft light",
+    "interview",
+    "face",
+    "talking head",
+    "flattering",
+    "warm skin",
+    "close-up"
+  ],
+  "signature": "A flattering warm key on a face with a gentle cool rim and a muted plum backdrop.",
+  "mechanism": "looks.preset('portrait') has no HDRI and zero environment intensity, a 0.55 neutral fill, a #fff1e5 key at 1.9 from 40°/38°, a #dae5ff rim at 0.85 and a #484048 background; its post preset is not applied (applyPostPreset false), framing 0.55–0.9.",
+  "risk": "Head turns move the nose shadow across the cheek and the low fill lets eye sockets go dark.",
+  "check": "Over a 2 s head turn of 30°, both eyes must stay above 25% luminance on every frame.",
+  "build": {
+    "form": "Head and shoulders filling 55–90% of frame height.",
+    "surface": "Skin and hair; avoid glossy props near the face.",
+    "optics": "85 mm equivalent, locked camera at eye height.",
+    "timing": "Long locked holds; let the performance move."
+  },
+  "control": {
+    "description": "Same locked frame and performance with the portrait preset removed.",
+    "overrides": {
+      "lookPreset": null
+    }
+  },
+  "transfer": {
+    "keep": "Warm key at 40° and soft fill.",
+    "change": "Rotate the key azimuth to the subject's better side."
+  },
+  "entry": [
+    {
+      "symbol": "looks.preset",
+      "note": "Mount the preset group with scene().add(looks.preset(id)); overrides clamp through clampLookOverrides."
+    },
+    {
+      "symbol": "looks.describe",
+      "note": "Read the preset's v0 hdri, key, fog, background and grade before adjusting anything."
+    }
+  ],
+  "apply": {
+    "lookPreset": "portrait"
+  }
+}

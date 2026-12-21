@@ -4,11 +4,12 @@
  * A Style Pack is a validated JSON bundle (`style-packs/<id>.json`) of look, camera grammar,
  * editorial, audio and pacing defaults. `applyStylePack` projects a pack onto an
  * `EpisodeDocument` purely: it only writes `set.enhancement641`, `set.clearColor`, `editorial`
- * style fields, `audioMaster` procedural bed/Foley and `stylePackId`. Cast, shots, dialogue,
+ * style fields, `audioMaster` procedural bed/Foley, `stylePackId` and `lookRecipeId`. Cast, shots, dialogue,
  * blocking and set dressing are never touched.
  *
  * Packs are original and descriptive. The validator rejects channel handles, "inspired by"
- * attributions and subscriber counts anywhere in a pack (`FORBIDDEN_ATTRIBUTION_RE`).
+ * attributions and subscriber counts anywhere in a pack (`FORBIDDEN_ATTRIBUTION_RE`), including its
+ * look `recipe` (ExplainerMotion Part II `LookRecipe`).
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
@@ -91,6 +92,8 @@ export interface StylePack {
   readonly shotGrammar: readonly { readonly beat: ShotGrammarBeat; readonly camera: string; readonly graphic: string }[];
   readonly rules: { readonly darkUiAllowed: boolean; readonly holdAfterPunchSec: number; readonly maxOnscreenTextItems: number };
   readonly thumbnail: { readonly layouts: readonly ThumbnailLayoutId[]; readonly accent: string };
+  /** The pack's look as a testable recipe (`aura3d.look-recipe/1.0`); id `<pack id>-look`. */
+  readonly recipe: LookRecipe;
 }
 
 // ---------------------------------------------------------------------------
@@ -148,6 +151,275 @@ export const FORBIDDEN_ATTRIBUTION_RE = /@[A-Za-z0-9_]{3,}|inspired by|subscribe
 
 const HEX_RE = /^#[0-9A-Fa-f]{6}$/;
 const KEBAB_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+// ---------------------------------------------------------------------------
+// Look recipe (ExplainerMotion Part II, `aura3d.look-recipe/1.0`)
+//
+// Structurally identical copy of packages/aura3d-cli/src/look/recipe.ts (types, id lists and
+// validateLookRecipe). Scaffolded projects cannot import @aura3d/cli at runtime, so the template
+// carries its own copy; tests/unit/aura3d-cli/look-recipes.test.ts asserts both key lists, id
+// lists and validator verdicts stay identical. Edit both files together.
+// ---------------------------------------------------------------------------
+export const LOOK_RECIPE_SCHEMA = "aura3d.look-recipe/1.0" as const;
+
+export type LookFamily = "optics" | "cinematography" | "graphic" | "painterly" | "material" | "nature" | "architecture" | "science" | "sculpture" | "print" | "textile" | "surreal";
+export type LookCamera = "locked" | "push-in" | "pull-back" | "track" | "follow" | "orbit" | "overhead" | "tilt" | "crane";
+export type LookMovement = "turn" | "reveal" | "transfer" | "flow" | "impact" | "growth" | "decay" | "loop";
+export type LookLight = "day" | "golden" | "overcast" | "night" | "studio" | "practical" | "underwater" | "space";
+export type LookBackend = "webgpu" | "webgl2";
+
+
+export interface LookControlOverrides {
+  readonly lookPreset?: string | null;
+  readonly npr?: string | null;
+  readonly filmStock?: string | null;
+  readonly lookPostPass?: SetLookPostPassId;
+  readonly materialFamily?: Partial<Record<string, string>>;
+  readonly motionBlur?: null;
+  readonly weather?: null;
+  /** Remove VSM / real shadow maps (`set.enhancement641.vsmShadows` + `set.realShadows` off in animation-studio). */
+  readonly shadows?: null;
+}
+
+export interface LookRecipeApply {
+  /** `looks.preset` id. */
+  readonly lookPreset?: string;
+  /** `looks.npr` id. */
+  readonly npr?: string;
+  /** `effects.filmStock` stock. */
+  readonly filmStock?: string;
+  readonly setTemplateId?: SetTemplate641Id;
+  readonly lookPostPass?: SetLookPostPassId;
+  /** `environments.*` builder id. */
+  readonly environment?: string;
+  readonly motionBlur?: { readonly shutter: number; readonly samples?: number; readonly temporalSubframes?: number };
+}
+
+export interface LookRecipe {
+  readonly schema: typeof LOOK_RECIPE_SCHEMA;
+  readonly id: string;
+  readonly title: string;
+  readonly family: LookFamily;
+  readonly camera: LookCamera;
+  readonly movement: LookMovement;
+  readonly light: LookLight;
+  readonly tags: readonly string[];
+  /** One sentence: what the viewer sees that makes this look recognisable. */
+  readonly signature: string;
+  /** How Aura3D produces it: the engine nodes/presets/passes involved. */
+  readonly mechanism: string;
+  /** What usually breaks in motion with this look. */
+  readonly risk: string;
+  /** The one observable check to run on the moving test (frame range or beat). */
+  readonly check: string;
+  readonly build: { readonly form: string; readonly surface: string; readonly optics: string; readonly timing: string };
+  /** Matched control: overrides that remove the look's defining mechanism, everything else locked. */
+  readonly control: { readonly description: string; readonly overrides: LookControlOverrides };
+  readonly transfer: { readonly keep: string; readonly change: string };
+  readonly entry: readonly { readonly symbol: string; readonly note: string }[];
+  readonly apply: LookRecipeApply;
+  /** Optional: backends the applied look needs; omitted = both. */
+  readonly backends?: readonly LookBackend[];
+  readonly proof?: { readonly still?: string; readonly clip?: string; readonly verifiedAt?: string; readonly gpu?: string };
+}
+
+export const LOOK_FAMILIES: readonly LookFamily[] = ["optics", "cinematography", "graphic", "painterly", "material", "nature", "architecture", "science", "sculpture", "print", "textile", "surreal"];
+export const LOOK_CAMERAS: readonly LookCamera[] = ["locked", "push-in", "pull-back", "track", "follow", "orbit", "overhead", "tilt", "crane"];
+export const LOOK_MOVEMENTS: readonly LookMovement[] = ["turn", "reveal", "transfer", "flow", "impact", "growth", "decay", "loop"];
+export const LOOK_LIGHTS: readonly LookLight[] = ["day", "golden", "overcast", "night", "studio", "practical", "underwater", "space"];
+export const LOOK_BACKENDS: readonly LookBackend[] = ["webgpu", "webgl2"];
+
+/** packages/engine/src/contracts/world.ts `AuraBiomeId` + contracts/looks.ts `AuraStudioLookId`. */
+export const ENGINE_LOOK_IDS: readonly string[] = [
+  "outdoor-day", "golden-hour", "overcast", "night-city", "polar-night", "alpine-snow", "interior-warm", "interior-neutral",
+  "interior-industrial", "space", "underwater",
+  "product-studio", "character-showcase", "arena-fight", "neon-arcade", "portrait", "cinematic", "illustrated"
+];
+/** packages/engine/src/agent-api/looks/looks.ts `NPR_LOOK_PRESET_ID_SET` (also the `looks.npr` ids). */
+export const NPR_PRESET_IDS: readonly string[] = ["moebius-ink", "engraving-hatch", "comic-halftone", "sumi-e-wash", "anime-cel", "ps1-retro", "oil-impasto-strokes"];
+/** packages/engine/src/agent-api/looks/looks.ts `EDINBURGH_LOOK_PRESET_ID_SET` (the ids `looks.preset` routes to optics). */
+export const EDINBURGH_PRESET_IDS: readonly string[] = ["after-rain-white", "after-rain-haar", "after-rain-silver", "after-rain-firth", "after-rain-gilt", "after-rain-loch", "sunfall-cinema"];
+/** Every id `looks.preset(id)` accepts: engine looks, the `studio|interior|daylight` profile aliases, `plain`, NPR and Edinburgh presets. */
+export const LOOK_PRESET_IDS: readonly string[] = [...ENGINE_LOOK_IDS, "studio", "interior", "daylight", "plain", ...NPR_PRESET_IDS, ...EDINBURGH_PRESET_IDS];
+/** packages/rendering/src/post/StylizedLooksShaders.ts `FILM_STOCK_PRESETS` keys (`effects.filmStock({ stock })`). */
+export const FILM_STOCK_IDS: readonly string[] = ["edinburgh-35mm", "kodak-2383", "tungsten-500t"];
+/** packages/engine/src/agent-api/nodes/environments.ts `envSourceBuilders` / `prd02EnvironmentBuilders` and environments.composite.ts world builders. */
+export const ENVIRONMENT_IDS: readonly string[] = ["studio", "materialLab", "productHero", "nightCinematic", "metalStudio", "glassStudio", "neutral", "outdoor", "room", "space", "underwater"];
+/** templates/animation-studio/src/episode-document.ts `SetMaterialFamily` (control `materialFamily` swaps). */
+export const MATERIAL_FAMILY_IDS: readonly string[] = ["standard", "velvet", "subsurface", "carPaint", "galvanizedZinc", "wetPavement", "brushedMetal", "ceramic", "wood", "meadowClover"];
+/** packages/engine/src/agent-api/nodes/types.ts motion-blur v2 `samples` set (8|12|16). */
+export const MOTION_BLUR_SAMPLES: readonly number[] = [8, 12, 16];
+
+/** Top-level `LookRecipe` keys, in declaration order (the template copy must match). */
+export const LOOK_RECIPE_KEYS: readonly string[] = [
+  "schema", "id", "title", "family", "camera", "movement", "light", "tags", "signature", "mechanism", "risk", "check",
+  "build", "control", "transfer", "entry", "apply", "backends", "proof"
+];
+export const LOOK_RECIPE_APPLY_KEYS: readonly string[] = ["lookPreset", "npr", "filmStock", "setTemplateId", "lookPostPass", "environment", "motionBlur"];
+export const LOOK_CONTROL_OVERRIDE_KEYS: readonly string[] = ["lookPreset", "npr", "filmStock", "lookPostPass", "materialFamily", "motionBlur", "weather", "shadows"];
+
+/** Channel handles, "inspired by" credits and subscriber counts are banned (same rule as style packs). */
+export const RECIPE_FORBIDDEN_ATTRIBUTION_RE = /@[A-Za-z0-9_]{3,}|inspired by|subscribers/i;
+
+const SYMBOL_RE = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/;
+
+function recipeNonEmpty(errors: string[], label: string, value: unknown): void {
+  if (typeof value !== "string" || value.trim().length === 0) errors.push(`${label}: must be a non-empty string`);
+}
+
+function recipeOneOf(errors: string[], label: string, value: unknown, allowed: readonly (string | number)[]): void {
+  if (!(allowed as readonly unknown[]).includes(value)) errors.push(`${label}: ${JSON.stringify(value)} is not one of ${allowed.join(", ")}`);
+}
+
+function recipeUnknownKeys(errors: string[], label: string, obj: Record<string, unknown>, allowed: readonly string[]): void {
+  for (const key of Object.keys(obj)) if (!allowed.includes(key)) errors.push(`${label}: unknown key "${key}"`);
+}
+
+function recipeForbidden(value: unknown, path: string, hits: string[]): void {
+  if (typeof value === "string") {
+    if (RECIPE_FORBIDDEN_ATTRIBUTION_RE.test(value)) hits.push(`${path}: forbidden attribution text "${value}"`);
+  } else if (Array.isArray(value)) {
+    value.forEach((item, i) => recipeForbidden(item, `${path}[${i}]`, hits));
+  } else if (isObject(value)) {
+    for (const [k, item] of Object.entries(value)) {
+      if (RECIPE_FORBIDDEN_ATTRIBUTION_RE.test(k)) hits.push(`${path}: forbidden attribution text in key "${k}"`);
+      recipeForbidden(item, `${path}.${k}`, hits);
+    }
+  }
+}
+
+/** Number of concrete mechanisms a recipe applies (used by `looks find --simple`). */
+export function applyMechanismCount(recipe: Pick<LookRecipe, "apply">): number {
+  return Object.values(recipe.apply ?? {}).filter((v) => v !== undefined).length;
+}
+
+/**
+ * Validate a parsed recipe. Returns every error (empty = valid); never throws. `fileId` (JSON basename)
+ * must equal `id` when given.
+ */
+export function validateLookRecipe(input: unknown, fileId?: string): string[] {
+  const errors: string[] = [];
+  if (!isObject(input)) return ["recipe must be a JSON object"];
+  const r = input as Record<string, any>;
+  recipeUnknownKeys(errors, "recipe", r, LOOK_RECIPE_KEYS);
+  if (r.schema !== LOOK_RECIPE_SCHEMA) errors.push(`schema: must be "${LOOK_RECIPE_SCHEMA}"`);
+  if (typeof r.id !== "string" || !KEBAB_RE.test(r.id)) errors.push(`id: ${JSON.stringify(r.id)} must be kebab-case`);
+  if (fileId !== undefined && r.id !== fileId) errors.push(`id: ${JSON.stringify(r.id)} must equal filename "${fileId}"`);
+  for (const key of ["title", "signature", "mechanism", "risk", "check"] as const) recipeNonEmpty(errors, key, r[key]);
+  recipeOneOf(errors, "family", r.family, LOOK_FAMILIES);
+  recipeOneOf(errors, "camera", r.camera, LOOK_CAMERAS);
+  recipeOneOf(errors, "movement", r.movement, LOOK_MOVEMENTS);
+  recipeOneOf(errors, "light", r.light, LOOK_LIGHTS);
+
+  if (!Array.isArray(r.tags) || r.tags.length < 5 || r.tags.length > 20) {
+    errors.push("tags: must list 5–20 search terms");
+  } else {
+    r.tags.forEach((t: unknown, i: number) => recipeNonEmpty(errors, `tags[${i}]`, t));
+    if (new Set(r.tags.map((t: unknown) => String(t).toLowerCase())).size !== r.tags.length) errors.push("tags: duplicate tag");
+  }
+
+  if (!isObject(r.build)) errors.push("build: required");
+  else {
+    recipeUnknownKeys(errors, "build", r.build, ["form", "surface", "optics", "timing"]);
+    for (const key of ["form", "surface", "optics", "timing"]) recipeNonEmpty(errors, `build.${key}`, r.build[key]);
+  }
+  if (!isObject(r.transfer)) errors.push("transfer: required");
+  else {
+    recipeUnknownKeys(errors, "transfer", r.transfer, ["keep", "change"]);
+    recipeNonEmpty(errors, "transfer.keep", r.transfer.keep);
+    recipeNonEmpty(errors, "transfer.change", r.transfer.change);
+  }
+  if (!Array.isArray(r.entry) || r.entry.length === 0) errors.push("entry: must list at least one API entry point");
+  else r.entry.forEach((e: unknown, i: number) => {
+    if (!isObject(e)) { errors.push(`entry[${i}]: must be { symbol, note }`); return; }
+    if (typeof e.symbol !== "string" || !SYMBOL_RE.test(e.symbol)) errors.push(`entry[${i}].symbol: ${JSON.stringify(e.symbol)} must be a dotted identifier`);
+    recipeNonEmpty(errors, `entry[${i}].note`, e.note);
+  });
+
+  // apply
+  const apply = isObject(r.apply) ? r.apply : undefined;
+  if (!apply) errors.push("apply: required");
+  else {
+    recipeUnknownKeys(errors, "apply", apply, LOOK_RECIPE_APPLY_KEYS);
+    if (applyMechanismCount({ apply } as Pick<LookRecipe, "apply">) === 0) errors.push("apply: must set at least one mechanism");
+    if (apply.lookPreset !== undefined) recipeOneOf(errors, "apply.lookPreset", apply.lookPreset, LOOK_PRESET_IDS);
+    if (apply.npr !== undefined) recipeOneOf(errors, "apply.npr", apply.npr, NPR_PRESET_IDS);
+    if (apply.filmStock !== undefined) recipeOneOf(errors, "apply.filmStock", apply.filmStock, FILM_STOCK_IDS);
+    if (apply.setTemplateId !== undefined) recipeOneOf(errors, "apply.setTemplateId", apply.setTemplateId, SET_TEMPLATE_IDS);
+    if (apply.lookPostPass !== undefined) recipeOneOf(errors, "apply.lookPostPass", apply.lookPostPass, LOOK_POST_PASS_IDS);
+    if (apply.environment !== undefined) recipeOneOf(errors, "apply.environment", apply.environment, ENVIRONMENT_IDS);
+    if (apply.motionBlur !== undefined) {
+      const mb = apply.motionBlur;
+      if (!isObject(mb)) errors.push("apply.motionBlur: must be { shutter, samples?, temporalSubframes? }");
+      else {
+        recipeUnknownKeys(errors, "apply.motionBlur", mb, ["shutter", "samples", "temporalSubframes"]);
+        if (typeof mb.shutter !== "number" || !(mb.shutter > 0 && mb.shutter <= 1)) errors.push("apply.motionBlur.shutter: must be an exposure fraction in (0, 1]");
+        if (mb.samples !== undefined) recipeOneOf(errors, "apply.motionBlur.samples", mb.samples, MOTION_BLUR_SAMPLES);
+        if (mb.temporalSubframes !== undefined && (typeof mb.temporalSubframes !== "number" || !Number.isInteger(mb.temporalSubframes) || mb.temporalSubframes < 1 || mb.temporalSubframes > 16)) {
+          errors.push("apply.motionBlur.temporalSubframes: must be an integer 1..16");
+        }
+      }
+    }
+  }
+
+  // control: exactly one override, and it must remove/swap something the recipe really uses.
+  if (!isObject(r.control)) errors.push("control: required");
+  else {
+    recipeUnknownKeys(errors, "control", r.control, ["description", "overrides"]);
+    recipeNonEmpty(errors, "control.description", r.control.description);
+    const ov = r.control.overrides;
+    if (!isObject(ov) || Object.keys(ov).length === 0) errors.push("control.overrides: must be a non-empty object");
+    else {
+      recipeUnknownKeys(errors, "control.overrides", ov, LOOK_CONTROL_OVERRIDE_KEYS);
+      if (Object.keys(ov).length !== 1) errors.push("control.overrides: must change exactly one mechanism (one key)");
+      for (const key of ["lookPreset", "npr", "filmStock"] as const) {
+        if (!(key in ov)) continue;
+        const allowed = key === "lookPreset" ? LOOK_PRESET_IDS : key === "npr" ? NPR_PRESET_IDS : FILM_STOCK_IDS;
+        if (ov[key] !== null) recipeOneOf(errors, `control.overrides.${key}`, ov[key], allowed);
+        if (apply && apply[key] === undefined) errors.push(`control.overrides.${key}: the recipe does not apply a ${key} to remove or swap`);
+        if (apply && ov[key] !== null && ov[key] === apply[key]) errors.push(`control.overrides.${key}: must differ from apply.${key}`);
+      }
+      if ("lookPostPass" in ov) {
+        recipeOneOf(errors, "control.overrides.lookPostPass", ov.lookPostPass, LOOK_POST_PASS_IDS);
+        if (apply && apply.lookPostPass === undefined) errors.push("control.overrides.lookPostPass: the recipe does not apply a lookPostPass to swap");
+        if (apply && ov.lookPostPass === apply.lookPostPass) errors.push("control.overrides.lookPostPass: must differ from apply.lookPostPass");
+      }
+      if ("motionBlur" in ov) {
+        if (ov.motionBlur !== null) errors.push("control.overrides.motionBlur: must be null (remove)");
+        if (apply && apply.motionBlur === undefined) errors.push("control.overrides.motionBlur: the recipe does not apply motion blur to remove");
+      }
+      if ("weather" in ov && ov.weather !== null) errors.push("control.overrides.weather: must be null (remove)");
+      if ("shadows" in ov && ov.shadows !== null) errors.push("control.overrides.shadows: must be null (remove)");
+      if ("materialFamily" in ov) {
+        const mf = ov.materialFamily;
+        if (!isObject(mf) || Object.keys(mf).length !== 1) errors.push("control.overrides.materialFamily: must swap exactly one family { from: to }");
+        else for (const [from, to] of Object.entries(mf)) {
+          recipeOneOf(errors, "control.overrides.materialFamily key", from, MATERIAL_FAMILY_IDS);
+          recipeOneOf(errors, `control.overrides.materialFamily.${from}`, to, MATERIAL_FAMILY_IDS);
+          if (from === to) errors.push("control.overrides.materialFamily: from and to must differ");
+        }
+      }
+    }
+  }
+
+  if (r.backends !== undefined) {
+    if (!Array.isArray(r.backends) || r.backends.length === 0) errors.push("backends: must list at least one backend when present");
+    else r.backends.forEach((b: unknown, i: number) => recipeOneOf(errors, `backends[${i}]`, b, LOOK_BACKENDS));
+  }
+  if (r.proof !== undefined) {
+    if (!isObject(r.proof)) errors.push("proof: must be an object");
+    else {
+      recipeUnknownKeys(errors, "proof", r.proof, ["still", "clip", "verifiedAt", "gpu"]);
+      for (const key of ["still", "clip", "verifiedAt", "gpu"]) if (r.proof[key] !== undefined) recipeNonEmpty(errors, `proof.${key}`, r.proof[key]);
+    }
+  }
+
+  const hits: string[] = [];
+  recipeForbidden(input, "$", hits);
+  errors.push(...hits);
+  return errors;
+}
+
 
 // ---------------------------------------------------------------------------
 // Colour helpers (WCAG 2.x relative luminance / contrast)
@@ -398,6 +670,21 @@ export function validateStylePack(input: unknown, fileId?: string): string[] {
     checkHex(errors, "thumbnail.accent", pack.thumbnail.accent);
   }
 
+  // Look recipe: full schema check, plus consistency with the pack's own set (the whole-pack
+  // attribution walk below already covers the recipe's strings).
+  if (pack.recipe === undefined) {
+    errors.push("recipe: required (aura3d.look-recipe/1.0 block)");
+  } else {
+    errors.push(...validateLookRecipe(pack.recipe).filter((e) => !e.includes("forbidden attribution")).map((e) => `recipe.${e}`));
+    if (isObject(pack.recipe)) {
+      if (typeof pack.id === "string" && pack.recipe.id !== `${pack.id}-look`) errors.push(`recipe.id: must be "${pack.id}-look"`);
+      if (isObject(pack.recipe.apply) && isObject(pack.set)) {
+        if (pack.recipe.apply.setTemplateId !== pack.set.templateId) errors.push(`recipe.apply.setTemplateId: must equal set.templateId "${String(pack.set.templateId)}"`);
+        if (pack.recipe.apply.lookPostPass !== pack.set.lookPostPass) errors.push(`recipe.apply.lookPostPass: must equal set.lookPostPass "${String(pack.set.lookPostPass)}"`);
+      }
+    }
+  }
+
   errors.push(...findForbiddenAttribution(input));
   return errors;
 }
@@ -516,10 +803,12 @@ function withoutUndefined<T extends object>(obj: T): T {
 /**
  * Project `pack` onto `doc` and return a NEW document. Pure and idempotent: applying the same
  * pack twice yields a deep-equal document. Never touches cast, shots, dialogue, blocking or set
- * dressing.
+ * dressing. Records `lookRecipeId` (the pack's `recipe.id`) unless `keepSet`.
  */
 export function applyStylePack(doc: EpisodeDocument, pack: StylePack, opts: ApplyStylePackOptions = {}): EpisodeDocument {
   let next: EpisodeDocument = { ...doc, stylePackId: pack.id };
+  // The pack's look recipe travels with its set; keepSet leaves the current look (and its id) alone.
+  if (!opts.keepSet) next = { ...next, lookRecipeId: pack.recipe.id };
 
   if (!opts.keepSet) {
     const prev: Partial<Set641EnhancementSpec> = doc.set.enhancement641 ?? {};
@@ -592,6 +881,7 @@ export function diffStylePackApply(before: EpisodeDocument, after: EpisodeDocume
     if (sa !== sb) out.push(`${path}: ${sa ?? "(unset)"} -> ${sb ?? "(unset)"}`);
   };
   cmp("stylePackId", before.stylePackId, after.stylePackId);
+  cmp("lookRecipeId", before.lookRecipeId, after.lookRecipeId);
   cmp("set.clearColor", before.set.clearColor, after.set.clearColor);
   const e1 = before.set.enhancement641 as Record<string, unknown> | undefined;
   const e2 = after.set.enhancement641 as Record<string, unknown> | undefined;

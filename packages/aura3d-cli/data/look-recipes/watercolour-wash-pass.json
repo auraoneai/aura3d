@@ -1,0 +1,54 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "watercolour-wash-pass",
+  "title": "Watercolour Wash",
+  "family": "painterly",
+  "camera": "track",
+  "movement": "flow",
+  "light": "day",
+  "tags": [
+    "watercolour",
+    "watercolor",
+    "wash",
+    "paper",
+    "soft",
+    "storybook",
+    "gentle",
+    "pastel",
+    "illustration",
+    "children"
+  ],
+  "signature": "Soft colour washes with pooled edges and visible paper, like a gentle storybook illustration.",
+  "mechanism": "lookPostPass watercolour mounts looks.stylized(\"watercolour\").postPass, which softens shading into washes with edge darkening and paper grain.",
+  "risk": "Paper grain fixed to the screen makes moving objects look like they slide under the paper, and wash edges can crawl on fast motion.",
+  "check": "Track for 3 s past a subject and check wash edges follow its silhouette without crawling; the paper grain should read as a steady texture.",
+  "build": {
+    "form": "Simple, rounded forms and readable silhouettes.",
+    "surface": "Light, pastel base colours.",
+    "optics": "Bright, soft daylight with gentle shadows.",
+    "timing": "Gentle, slow tracks and drifts suit the calm mood."
+  },
+  "control": {
+    "description": "Same document, seed, camera, lens, lights and frames with lookPostPass set to none, so the frame without the watercolour pass is the comparison.",
+    "overrides": {
+      "lookPostPass": "none"
+    }
+  },
+  "transfer": {
+    "keep": "Keep simple forms and slow moves.",
+    "change": "Change pastel colours to fit the new story."
+  },
+  "entry": [
+    {
+      "symbol": "looks.stylized",
+      "note": "Builds the watercolour look and its postPass."
+    },
+    {
+      "symbol": "resolveLookPostPassSpec",
+      "note": "Maps lookPostPass watercolour to the stylized pass."
+    }
+  ],
+  "apply": {
+    "lookPostPass": "watercolour"
+  }
+}

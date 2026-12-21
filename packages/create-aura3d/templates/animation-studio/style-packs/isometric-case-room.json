@@ -124,5 +124,66 @@
       "arrow-reveal"
     ],
     "accent": "#E07A5F"
+  },
+  "recipe": {
+    "schema": "aura3d.look-recipe/1.0",
+    "id": "isometric-case-room-look",
+    "title": "Isometric Case Room look",
+    "family": "architecture",
+    "camera": "locked",
+    "movement": "transfer",
+    "light": "practical",
+    "tags": [
+      "isometric",
+      "office",
+      "locked-frame",
+      "process",
+      "labels",
+      "case-study",
+      "room",
+      "workflow",
+      "documentary",
+      "desks"
+    ],
+    "signature": "A locked isometric office where a subject walks between labelled desks and the lighting points out the culprit.",
+    "mechanism": "set.enhancement641.templateId office (oak floor, brushed-metal desks, velvet seating) with lookPostPass none; label-leaders tag each zone.",
+    "risk": "Specular glints on the brushed-metal desks crawl as the subject passes, reading as flicker in a locked frame.",
+    "check": "On the setup beat, desk highlight luminance must change smoothly with no single-frame spikes.",
+    "build": {
+      "form": "Whole floor in one iso frame, zones evenly spaced.",
+      "surface": "Warm oak, brushed metal, matte labels.",
+      "optics": "Locked long lens to flatten perspective.",
+      "timing": "Subject motion carries the story; lighting shift on the reveal."
+    },
+    "control": {
+      "description": "Desk material swapped from brushedMetal to standard. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+      "overrides": {
+        "materialFamily": {
+          "brushedMetal": "standard"
+        }
+      }
+    },
+    "transfer": {
+      "keep": "The locked iso frame and zone labels.",
+      "change": "Room layout and the process shown."
+    },
+    "entry": [
+      {
+        "symbol": "buildSet641RenderItems",
+        "note": "Builds the 6.4.1 set template pieces and materials."
+      },
+      {
+        "symbol": "brushedMetal",
+        "note": "Brushed metal material family on the office desks."
+      },
+      {
+        "symbol": "applyStylePack",
+        "note": "Writes the pack set, post pass and lookRecipeId into the episode document."
+      }
+    ],
+    "apply": {
+      "setTemplateId": "office",
+      "lookPostPass": "none"
+    }
   }
 }

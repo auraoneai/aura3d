@@ -1,0 +1,56 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "engraving-hatch-relief",
+  "title": "Engraved Relief Map",
+  "family": "print",
+  "camera": "crane",
+  "movement": "reveal",
+  "light": "golden",
+  "tags": [
+    "engraving",
+    "crosshatch",
+    "etching",
+    "relief map",
+    "history",
+    "terrain",
+    "banknote",
+    "antique",
+    "diorama",
+    "woodcut"
+  ],
+  "signature": "A tabletop relief rendered as fine engraved cross-hatching, tone built from line density like an old map plate.",
+  "mechanism": "looks.npr('engraving-hatch') builds a six-tier tonal art map of procedural cross-hatching in a post pass; lookPostPass 'engraving-hatch' mounts it on the history-diorama set template through resolveLookPostPassSpec.",
+  "risk": "Hatching is screen-anchored, so on a crane move lines slide over the terrain and dense tiers shimmer as tone changes.",
+  "check": "Crane down over the relief for 4 s; hatch tiers in a mid-tone region must not flicker between tiers (tier change no more than once per 10 frames).",
+  "build": {
+    "form": "Strong relief with clear ridges; flat terrain gives no tonal range.",
+    "surface": "Matte materials; let the hatch provide texture.",
+    "optics": "Overhead to three-quarter angles, slow moves.",
+    "timing": "Cranes of 4–8 s."
+  },
+  "control": {
+    "description": "Same diorama and crane with the lookPostPass switched to none.",
+    "overrides": {
+      "lookPostPass": "none"
+    }
+  },
+  "transfer": {
+    "keep": "Hatch density as tone and a low raking key.",
+    "change": "Swap the diorama archetype for the story's place."
+  },
+  "entry": [
+    {
+      "symbol": "looks.npr",
+      "note": "Returns the NPR builder; mount its .postPass on app.post."
+    },
+    {
+      "symbol": "resolveLookPostPassSpec",
+      "note": "Maps the animation-studio lookPostPass id to the real engine post pass."
+    }
+  ],
+  "apply": {
+    "npr": "engraving-hatch",
+    "lookPostPass": "engraving-hatch",
+    "setTemplateId": "history-diorama"
+  }
+}

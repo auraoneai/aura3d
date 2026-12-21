@@ -1,0 +1,59 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "clear-noon-meadow",
+  "title": "Clear Noon Meadow",
+  "family": "nature",
+  "camera": "track",
+  "movement": "flow",
+  "light": "day",
+  "tags": [
+    "daylight",
+    "meadow",
+    "grass",
+    "sunny",
+    "blue sky",
+    "noon",
+    "brook",
+    "trees",
+    "pastoral",
+    "outdoor"
+  ],
+  "signature": "A high warm sun over clover grass and a turquoise brook, with crisp shadows and a pale blue haze behind the trees.",
+  "mechanism": "looks.preset('outdoor-day') mounts the autumn_field_puresky_1k IBL, a 3.0 key at 48° elevation with shadows, horizon-matched fog (40–220) and the daylight-outdoor post preset; the meadow set template adds lushGrass, botanicalFoliage, crystalWater and VSM shadows.",
+  "risk": "On a lateral track the grass blades shimmer and the brook's wet-pavement highlight crawls across the water instead of staying pinned to the sun angle.",
+  "check": "Track 2 m sideways over 3 s; the brook specular must keep the same screen-relative position to the sun disc and grass must not flicker frame to frame (diff of a static patch below 4%).",
+  "build": {
+    "form": "Keep a low foreground hedge, a mid-ground subject and two tree clusters so the haze has depth to work across.",
+    "surface": "Clover grass and wet-pavement water carry the look; keep the subject matte so it does not compete with the brook highlight.",
+    "optics": "Normal lens around 35–50 mm at eye height; let fog separate the tree line.",
+    "timing": "Slow tracks of 4–6 s; grass motion should read as wind, not as aliasing."
+  },
+  "control": {
+    "description": "Same meadow set, camera track, seed and frames with the outdoor-day preset removed (engine default environment).",
+    "overrides": {
+      "lookPreset": null
+    }
+  },
+  "transfer": {
+    "keep": "High sun angle, horizon-matched fog and the three depth layers.",
+    "change": "Swap the brook for a path or field when the subject is not water-related; keep the key direction."
+  },
+  "entry": [
+    {
+      "symbol": "looks.preset",
+      "note": "Mount the preset group with scene().add(looks.preset(id)); overrides clamp through clampLookOverrides."
+    },
+    {
+      "symbol": "looks.describe",
+      "note": "Read the preset's v0 hdri, key, fog, background and grade before adjusting anything."
+    },
+    {
+      "symbol": "lushGrass",
+      "note": "Set flag on Set641EnhancementSpec that enables the sculpted grass."
+    }
+  ],
+  "apply": {
+    "lookPreset": "outdoor-day",
+    "setTemplateId": "meadow"
+  }
+}

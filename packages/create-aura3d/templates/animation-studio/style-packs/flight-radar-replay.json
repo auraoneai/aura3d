@@ -128,5 +128,68 @@
       "big-number-left"
     ],
     "accent": "#39FF88"
+  },
+  "recipe": {
+    "schema": "aura3d.look-recipe/1.0",
+    "id": "flight-radar-replay-look",
+    "title": "Flight Radar Replay look",
+    "family": "science",
+    "camera": "orbit",
+    "movement": "transfer",
+    "light": "space",
+    "tags": [
+      "flight",
+      "radar",
+      "globe",
+      "arcs",
+      "routes",
+      "journey",
+      "orbit",
+      "glitch",
+      "counters",
+      "documentary"
+    ],
+    "signature": "Glowing arcs trace a journey over a dark globe while radar pings mark each stop.",
+    "mechanism": "set.enhancement641.templateId cosmic-stage with lookPostPass none; globe-arcs draw the route and a short effects.motionBlur softens the orbit follow.",
+    "risk": "Thin arcs alias or strobe while the camera orbits, and glitch transitions double the arc head.",
+    "check": "On the build beat, the arc head must advance smoothly with no repeated position in consecutive frames.",
+    "build": {
+      "form": "Globe centred, route arcs lifted off the surface.",
+      "surface": "Dark globe, bright arc colour, small pings.",
+      "optics": "Medium lens orbit, light blur only.",
+      "timing": "Arc progress follows narration; hold on the destination."
+    },
+    "control": {
+      "description": "Motion blur removed. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+      "overrides": {
+        "motionBlur": null
+      }
+    },
+    "transfer": {
+      "keep": "Arc-led orbit and pings at stops.",
+      "change": "Route, stops and arc colour."
+    },
+    "entry": [
+      {
+        "symbol": "buildSet641RenderItems",
+        "note": "Builds the 6.4.1 set template pieces and materials."
+      },
+      {
+        "symbol": "effects.motionBlur",
+        "note": "Velocity motion blur; shutter and samples come from apply.motionBlur."
+      },
+      {
+        "symbol": "world.planet",
+        "note": "Atmospheric planet with optional rings for the cosmic stage."
+      }
+    ],
+    "apply": {
+      "setTemplateId": "cosmic-stage",
+      "lookPostPass": "none",
+      "motionBlur": {
+        "shutter": 0.35,
+        "samples": 8
+      }
+    }
   }
 }

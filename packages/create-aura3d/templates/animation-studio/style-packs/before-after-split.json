@@ -122,5 +122,66 @@
       "arrow-reveal"
     ],
     "accent": "#1A73E8"
+  },
+  "recipe": {
+    "schema": "aura3d.look-recipe/1.0",
+    "id": "before-after-split-look",
+    "title": "Before After Split look",
+    "family": "graphic",
+    "camera": "track",
+    "movement": "transfer",
+    "light": "studio",
+    "tags": [
+      "before-after",
+      "split-screen",
+      "comparison",
+      "product",
+      "clean-studio",
+      "rail-dolly",
+      "highlight",
+      "push-slide",
+      "proof",
+      "bright"
+    ],
+    "signature": "A bright neutral studio cut down the middle, the rail sliding from the before half to the after half while one detail is highlighted.",
+    "mechanism": "set.enhancement641.templateId studio with lookPostPass none keeps the grade neutral; a wetPavement studio floor gives a soft reflection under both halves, and label-leaders call out the changed detail.",
+    "risk": "The floor reflection can shift between halves as the rail crosses the split line, which reads as a lighting change instead of a product change.",
+    "check": "On the build beat, compare mean floor luminance left vs right of the split; the difference should stay under 5 percent while the rail moves.",
+    "build": {
+      "form": "Two matched subjects on one plinth line, split exactly at frame centre.",
+      "surface": "Neutral studio greys with a soft gloss floor; one accent colour reserved for the highlight.",
+      "optics": "Long lens, low distortion, no grade so the comparison is honest.",
+      "timing": "Rail moves at constant speed across the split; push-slide transitions land on the after side."
+    },
+    "control": {
+      "description": "Floor swapped from wetPavement to standard. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+      "overrides": {
+        "materialFamily": {
+          "wetPavement": "standard"
+        }
+      }
+    },
+    "transfer": {
+      "keep": "The centred split, matched lighting on both halves and a single highlight colour.",
+      "change": "Subjects, highlight target and which side the rail settles on."
+    },
+    "entry": [
+      {
+        "symbol": "buildSet641RenderItems",
+        "note": "Builds the 6.4.1 set template pieces and materials."
+      },
+      {
+        "symbol": "wetPavement",
+        "note": "Glossy floor material family used by the set floor."
+      },
+      {
+        "symbol": "applyStylePack",
+        "note": "Writes the pack set, post pass and lookRecipeId into the episode document."
+      }
+    ],
+    "apply": {
+      "setTemplateId": "studio",
+      "lookPostPass": "none"
+    }
   }
 }

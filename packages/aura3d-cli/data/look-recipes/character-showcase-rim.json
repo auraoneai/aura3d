@@ -1,0 +1,53 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "character-showcase-rim",
+  "title": "Character Showcase Rim",
+  "family": "cinematography",
+  "camera": "orbit",
+  "movement": "turn",
+  "light": "studio",
+  "tags": [
+    "character",
+    "hero",
+    "rim light",
+    "showcase",
+    "portrait",
+    "game character",
+    "turnaround",
+    "blue rim",
+    "dramatic"
+  ],
+  "signature": "A character lit by a warm front key with a cool blue rim carving the silhouette out of a dark grey backdrop.",
+  "mechanism": "looks.preset('character-showcase') uses the studio_small_08_1k IBL, a #fff4e8 key at 2.2, a #7d9dd4 rim at 1.4 from behind (35°/210°), a #272a31 background and the arena-fight post preset.",
+  "risk": "As the character turns, the rim disappears on the side facing away from the rim light and the silhouette merges with the background.",
+  "check": "Turn the character 360° over 6 s; the rim must be visible on at least one edge in every frame (edge luminance above background by 20%).",
+  "build": {
+    "form": "Full-body or three-quarter framing; leave headroom for the rim.",
+    "surface": "Cloth and skin read the warm key; hair and armour catch the rim.",
+    "optics": "50 mm at chest height.",
+    "timing": "Turnarounds of 6 s or slow orbits."
+  },
+  "control": {
+    "description": "Same character, orbit and frames with the character-showcase preset removed.",
+    "overrides": {
+      "lookPreset": null
+    }
+  },
+  "transfer": {
+    "keep": "Warm key versus cool rim contrast.",
+    "change": "Rotate the rim azimuth to suit the character's pose."
+  },
+  "entry": [
+    {
+      "symbol": "looks.preset",
+      "note": "Mount the preset group with scene().add(looks.preset(id)); overrides clamp through clampLookOverrides."
+    },
+    {
+      "symbol": "heroRig",
+      "note": "Warm key, cool fill and back rim sized to a subject."
+    }
+  ],
+  "apply": {
+    "lookPreset": "character-showcase"
+  }
+}

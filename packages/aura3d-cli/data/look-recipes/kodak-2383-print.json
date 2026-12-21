@@ -1,0 +1,55 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "kodak-2383-print",
+  "title": "Kodak 2383 Print",
+  "family": "cinematography",
+  "camera": "push-in",
+  "movement": "reveal",
+  "light": "studio",
+  "tags": [
+    "film print",
+    "kodak",
+    "2383",
+    "cinematic",
+    "contrast",
+    "warm highlights",
+    "film grain",
+    "movie",
+    "rich colour",
+    "theatrical"
+  ],
+  "signature": "A rich theatrical print: deep neutral blacks, saturated colour and warm, gently rolled highlights.",
+  "mechanism": "effects.filmStock with the kodak-2383 stock applies an analytic print curve (low toe floor, steep toe, early shoulder, contrast 1.24, saturation 1.08) with cyan shadows and fine grain; the animation-studio set mounts it via lookPostPass.",
+  "risk": "Grain that is not seeded per frame can freeze into a static screen pattern, and the strong contrast crushes dark detail on moving subjects.",
+  "check": "On a 3 s push-in, check grain changes each frame (no frozen pattern) and that the darkest shadow patch on the subject stays above pure black.",
+  "build": {
+    "form": "Any subject; the print curve suits product, drama and documentary alike.",
+    "surface": "Avoid already high-contrast textures; the curve adds contrast.",
+    "optics": "Expose a little bright; the steep toe deepens shadows.",
+    "timing": "Works at any pace; push-ins sell the theatrical feel."
+  },
+  "control": {
+    "description": "Same document, seed, camera, lens, lights and frames with the post pass set to none, so the frame without the kodak-2383 print curve is the comparison.",
+    "overrides": {
+      "lookPostPass": "none"
+    }
+  },
+  "transfer": {
+    "keep": "Keep the print curve and moderate exposure.",
+    "change": "Change the key light warmth to match the new story mood."
+  },
+  "entry": [
+    {
+      "symbol": "effects.filmStock",
+      "note": "effects.filmStock({ stock: \"kodak-2383\" }) builds the print-curve post pass."
+    },
+    {
+      "symbol": "resolveLookPostPassSpec",
+      "note": "Maps the set's lookPostPass \"kodak-2383\" to the film-stock pass in animation-studio."
+    }
+  ],
+  "apply": {
+    "filmStock": "kodak-2383",
+    "lookPostPass": "kodak-2383"
+  }
+}

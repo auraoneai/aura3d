@@ -9,6 +9,9 @@
  * - Auto-generates YouTube description chapter timestamps (`0:00 ...`) from `doc.shots` & `editorial.overlays`.
  * - `--dry-run` validates everything offline and writes `youtube-manifest.json` with zero network calls.
  * - `--unpublish <videoId>` reverts a published video to `private` and clears `publishAt`.
+ * - `--privacy public` requires an automated independent review (`scene review`, LR-WP-5) that is
+ *   `approved` for the exact SHA-256 of the MP4 being uploaded
+ *   (`dist/episodes/review/<sha256>.json`); `unlisted`/`private` only warn when it is missing.
  *
  * Usage:
  *   tsx scripts/publish-youtube.ts --dir <dir> [--document <doc.json>]
@@ -17,7 +20,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -71,6 +74,8 @@ export interface YouTubeReleaseManifest {
   readonly episodeId: string;
   readonly qcPassed: true;
   readonly qcSha256: string;
+  /** Independent review status for the exact uploaded file (LR-WP-5). */
+  readonly review: YouTubeReviewStatus;
   readonly chaptersText: string;
   readonly files: {
     readonly videoPath: string;
@@ -116,8 +121,20 @@ export interface YouTubeReleaseManifest {
   } | null;
 }
 
+export interface YouTubeReviewStatus {
+  readonly videoSha256: string;
+  readonly approved: boolean;
+  readonly reportPath: string | null;
+  readonly firstWord?: string;
+  readonly warning?: string;
+}
+
 export interface BuildYouTubeManifestOptions {
   readonly dir: string;
+  /** Review reports dir (default `dist/episodes/review`). */
+  readonly reviewDir?: string;
+  /** Receives the review warning for unlisted/private uploads (default `console.warn`). */
+  readonly warn?: (message: string) => void;
   readonly docPath?: string;
   readonly privacy?: YouTubePrivacyStatus;
   readonly publishAt?: string;
@@ -154,6 +171,53 @@ export interface UnpublishYouTubeResult {
 
 function sha256Hex(content: string | Buffer): string {
   return createHash("sha256").update(content).digest("hex");
+}
+
+/** Streaming SHA-256 of a file (same digest `scene review` keys its reports by). */
+export function sha256OfFile(path: string): string {
+  const hash = createHash("sha256");
+  const fd = openSync(path, "r");
+  try {
+    const buf = Buffer.allocUnsafe(1 << 20);
+    for (;;) {
+      const n = readSync(fd, buf, 0, buf.length, null);
+      if (n <= 0) break;
+      hash.update(buf.subarray(0, n));
+    }
+  } finally {
+    closeSync(fd);
+  }
+  return hash.digest("hex");
+}
+
+/**
+ * Review gate (LR-WP-5): `public` needs `dist/episodes/review/<sha256>.json` with
+ * `approved: true` for this exact file; `unlisted`/`private` return a warning instead.
+ */
+export function checkPublishReview(videoPath: string, privacy: YouTubePrivacyStatus, reviewDir: string): YouTubeReviewStatus {
+  const videoSha256 = sha256OfFile(videoPath);
+  const reportPath = join(reviewDir, `${videoSha256}.json`);
+  const report = ((): { fileSha256?: string; approved?: boolean; hook?: boolean; firstWord?: string } | null => {
+    if (!existsSync(reportPath)) return null;
+    try {
+      return JSON.parse(readFileSync(reportPath, "utf8")) as { fileSha256?: string; approved?: boolean; hook?: boolean; firstWord?: string };
+    } catch {
+      return null;
+    }
+  })();
+  const valid = report !== null && report.fileSha256 === videoSha256 && report.hook !== true;
+  const approved = valid && report!.approved === true;
+  if (approved) return { videoSha256, approved: true, reportPath, ...(report!.firstWord ? { firstWord: report!.firstWord } : {}) };
+  const why = !valid
+    ? `no independent review for this exact file (sha256 ${videoSha256.slice(0, 12)}…)`
+    : `the review for this exact file (sha256 ${videoSha256.slice(0, 12)}…) is not approved (firstWord=${report!.firstWord ?? "?"})`;
+  if (privacy === "public") {
+    throw new Error(
+      `REVIEW_REQUIRED: a public (or scheduled --publish-at) upload needs an approved independent review: ${why}. ` +
+        "Run `pnpm scene review --video <mp4>` (then fix blocking markers with `--fix-loop`), or publish unlisted/private."
+    );
+  }
+  return { videoSha256, approved: false, reportPath: valid ? reportPath : null, ...(report?.firstWord ? { firstWord: report.firstWord } : {}), warning: `${why}; uploading ${privacy} without review approval` };
 }
 
 /** Formats seconds into canonical YouTube chapter timestamp (`0:00`, `1:05`, `1:02:03`). */
@@ -240,7 +304,9 @@ export function buildYouTubeReleaseManifest({
   docPath,
   privacy,
   publishAt,
-  nowMs = Date.now()
+  nowMs = Date.now(),
+  reviewDir,
+  warn = (m: string) => console.warn(`[publish-youtube] warning: ${m}`)
 }: BuildYouTubeManifestOptions): YouTubeReleaseManifest {
   if (!dir) {
     throw new Error("Missing required --dir <broadcastOutputDir>");
@@ -313,6 +379,10 @@ export function buildYouTubeReleaseManifest({
     );
   }
 
+  // A scheduled `publishAt` flips the video to public later, so it needs the same approval.
+  const review = checkPublishReview(videoPath, effectivePublishAt ? "public" : privacyStatus, resolve(reviewDir ?? join(TEMPLATE_ROOT, "dist", "episodes", "review")));
+  if (review.warning) warn(review.warning);
+
   const madeForKids = doc.youtube?.madeForKids ?? false;
   const containsSyntheticMedia = doc.youtube?.containsSyntheticMedia ?? true;
   const language = doc.dialogue?.language ?? "en";
@@ -340,6 +410,7 @@ export function buildYouTubeReleaseManifest({
     episodeId,
     qcPassed: true,
     qcSha256: sha256Hex(qcRaw),
+    review,
     chaptersText,
     files: {
       videoPath,

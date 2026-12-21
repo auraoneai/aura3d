@@ -1,0 +1,54 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "golden-hour-rake",
+  "title": "Golden Hour Rake",
+  "family": "cinematography",
+  "camera": "push-in",
+  "movement": "reveal",
+  "light": "golden",
+  "tags": [
+    "golden hour",
+    "sunset",
+    "warm",
+    "long shadows",
+    "raking light",
+    "amber",
+    "dusk",
+    "nostalgic",
+    "film",
+    "outdoor"
+  ],
+  "signature": "A low amber sun rakes across the ground and throws long shadows toward camera while the sky burns orange.",
+  "mechanism": "looks.preset('golden-hour') uses the kloppenheim_06_puresky_1k IBL, a #ffb46b key at 12° elevation with shadows, warm fog #c98a5a (30–180), a +0.25 temperature grade and the cinematic-film post preset.",
+  "risk": "At 12° elevation shadows are very long, so small subject motion makes them swing across the frame and shadow acne appears on flat ground during a push-in.",
+  "check": "During a 3 s push-in, sample the ground under the subject every 10 frames; shadow edges must stay continuous with no acne stripes and the subject's lit side must stay above mid-grey.",
+  "build": {
+    "form": "Place the subject so the shadow falls diagonally toward the lens; texture on the ground makes the rake visible.",
+    "surface": "Rough materials (wood, soil, stone) show the grazing light best; avoid mirror metals that blow out.",
+    "optics": "Shoot into the light at three-quarter angle; fog does the atmosphere, so do not add extra bloom.",
+    "timing": "Slow push-ins of 4–8 s; the reveal lands when the subject crosses the sun axis."
+  },
+  "control": {
+    "description": "Same framing, push-in and frames with the golden-hour preset removed so only the default environment lights the scene.",
+    "overrides": {
+      "lookPreset": null
+    }
+  },
+  "transfer": {
+    "keep": "Low key elevation and shadows pointing toward camera.",
+    "change": "Rotate the sun azimuth to match the new subject's best side; tone down fog for close-ups."
+  },
+  "entry": [
+    {
+      "symbol": "looks.preset",
+      "note": "Mount the preset group with scene().add(looks.preset(id)); overrides clamp through clampLookOverrides."
+    },
+    {
+      "symbol": "looks.describe",
+      "note": "Read the preset's v0 hdri, key, fog, background and grade before adjusting anything."
+    }
+  ],
+  "apply": {
+    "lookPreset": "golden-hour"
+  }
+}

@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { CREATE_AURA3D_TEMPLATES, writeAgentSkills, selectSkills, readSkillsManifest } from "../../packages/create-aura3d/src/index";
 import { BUNDLED_DOCS_DIR, CANONICAL_SKILLS_DIR, SKILL_MIRRORS, expectedMirror, listTree, skillNames } from "./shared";
 import { runCraftRatio, type CraftFileReport } from "./craft-ratio";
+import { SKILL_COMPATIBILITY, parseSkillFrontmatter, validateSkillMetadata } from "../../packages/aura3d-cli/src/skills-bundle";
 
 const MAX_BODY_LINES = 150;
 const GITHUB_BLOB = "https://github.com/auraoneai/aura3d/blob/main/";
@@ -210,6 +211,17 @@ export function checkFactRowCitations(rowStatus: ReadonlyMap<string, string>, re
   return failures;
 }
 
+/** P3-WP-12 compatibility vocabulary (defined with the parser in packages/aura3d-cli/src/skills-bundle.ts so
+ *  `aura3d skills details|bundle` enforce the same contract): real-gpu, remote-render, node>=22, prism, network, monorepo. */
+export const COMPATIBILITY_VOCABULARY: readonly string[] = SKILL_COMPATIBILITY;
+
+/** P3-WP-12: `when-to-use`, `compatibility` (fixed vocabulary) and `related-skills` (must exist) on a SKILL.md. */
+export function checkSkillMetadata(rel: string, skill: string, text: string, knownSkills: readonly string[]): string[] {
+  const fm = parseSkillFrontmatter(text);
+  if (!fm) return [`${rel}: missing frontmatter`];
+  return validateSkillMetadata(rel, skill, fm, knownSkills);
+}
+
 // ---------------------------------------------------------------------------
 // File-level checker
 // ---------------------------------------------------------------------------
@@ -224,6 +236,7 @@ interface CheckCtx {
   readonly sceneFlags: ReadonlySet<string>;
   readonly exportSet: ReadonlySet<string>;
   readonly engineNamespaces: ReadonlyMap<string, string>;
+  readonly knownSkills: readonly string[];
   readonly failures: string[];
 }
 const failIn = (ctx: CheckCtx, msg: string) => ctx.failures.push(msg);
@@ -242,6 +255,7 @@ function checkMarkdown(ctx: CheckCtx, skill: string, path: string, isSkill: bool
       const body = text.slice(fm[0].length).split("\n").length;
       if (body > MAX_BODY_LINES) failIn(ctx, `${rel}: body is ${body} lines (max ${MAX_BODY_LINES})`);
       if (SECTION_ORDER_SKILLS.has(skill)) for (const f of checkSectionOrder(rel, text)) failIn(ctx, f);
+      for (const f of checkSkillMetadata(rel, skill, text, ctx.knownSkills)) failIn(ctx, f);
     }
   }
   fencedBlocks(text).forEach((block, i) => { for (const f of checkFencedBlock(rel, i, block)) failIn(ctx, f); });
@@ -438,11 +452,11 @@ function main(): void {
 
   const { exportSet, engineNamespaces } = buildExportSet(repoRoot);
 
+  const names = skillNames(repoRoot);
   const ctx: CheckCtx = {
-    repoRoot, skillsRoot, sitemap, helpCommands, helpFlags, sceneVerbs, sceneFlags, exportSet, engineNamespaces, failures
+    repoRoot, skillsRoot, sitemap, helpCommands, helpFlags, sceneVerbs, sceneFlags, exportSet, engineNamespaces, knownSkills: names, failures
   };
 
-  const names = skillNames(repoRoot);
   const manifest = readSkillsManifest(skillsRoot);
   for (const name of Object.keys(manifest.skills)) if (!names.includes(name)) fail(`manifest lists missing skill ${name}`);
   for (const name of names) if (!(name in manifest.skills)) fail(`skill ${name} is not in manifest.json`);

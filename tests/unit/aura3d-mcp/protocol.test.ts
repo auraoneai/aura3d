@@ -11,6 +11,8 @@ type Reply = { result?: Record<string, unknown>; error?: { code: number } };
 
 const EXPECTED_TOOLS = [
   "animation_explainer_catalog",
+  "animation_look_recipe_get",
+  "animation_look_recipes_find",
   "animation_style_pack_get",
   "animation_style_packs_list",
   "assets_generate",
@@ -18,6 +20,10 @@ const EXPECTED_TOOLS = [
   "assets_resolve",
   "check_deploy",
   "compare_takes",
+  "episode_frame",
+  "episode_inspect",
+  "episode_look",
+  "episode_patch",
   "explain_error",
   "get_recipe",
   "get_symbol",

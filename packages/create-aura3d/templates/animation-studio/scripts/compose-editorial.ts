@@ -41,6 +41,8 @@ import type {
   PlateShotEntry,
   WordTimestamp,
 } from "../editorial/src/types.js";
+import type { EpisodeDocument } from "../src/episode-document.js";
+import { resolveTimeline } from "../src/timing.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 export const TEMPLATE_ROOT = resolve(__dirname, "..");
@@ -561,8 +563,9 @@ export function buildCompositionProps(options: {
   readonly plateManifest: Aura3DPlateManifest | null;
   readonly plateBaseUrl?: string;
   readonly cutawayUrlMap?: Readonly<Record<string, string>>;
+  readonly reviewMarkers?: EditorialCompositionProps["reviewMarkers"];
 }): EditorialCompositionProps {
-  const { ratio, composition, doc, plateManifest, plateBaseUrl, cutawayUrlMap } = options;
+  const { ratio, composition, doc, plateManifest, plateBaseUrl, cutawayUrlMap, reviewMarkers } = options;
 
   // Merge document dialogue/shots into manifest when manifest lacks them
   let hydratedManifest: Aura3DPlateManifest | undefined;
@@ -642,7 +645,21 @@ export function buildCompositionProps(options: {
     ...(cutawayUrlMap && Object.keys(cutawayUrlMap).length > 0 ? { cutawayUrlMap } : {}),
     ...(soundEvents.length > 0 ? { soundEvents } : {}),
     ...(doc?.locale && doc.locale !== "en" ? { locale: doc.locale } : {}),
+    ...(reviewMarkers && reviewMarkers.length > 0 ? { reviewMarkers } : {}),
   };
+}
+
+export const DEFAULT_REVIEW_MARKERS_PATH = resolve(TEMPLATE_ROOT, "dist", "episodes", "review", "review-markers.json");
+
+/** Review markers (LR-WP-5) written by `scene review`; shown only in Remotion Studio, never in renders. */
+export function readReviewMarkersFile(path: string = DEFAULT_REVIEW_MARKERS_PATH): EditorialCompositionProps["reviewMarkers"] {
+  if (!existsSync(path)) return undefined;
+  try {
+    const parsed = JSON.parse(readFileSync(path, "utf8")) as { reviewMarkers?: unknown };
+    return Array.isArray(parsed.reviewMarkers) ? (parsed.reviewMarkers as EditorialCompositionProps["reviewMarkers"]) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function parseFrameRate(raw: string | undefined): number {
@@ -870,7 +887,8 @@ export async function runComposeEditorial(argv: readonly string[]): Promise<Edit
 
   let doc: EpisodeDocumentSubset | null = null;
   if (existsSync(opts.documentPath)) {
-    doc = readJsonFile<EpisodeDocumentSubset>(opts.documentPath);
+    // Relative timing (P3-WP-4): compose from the resolved copy.
+    doc = resolveTimeline(readJsonFile<EpisodeDocument>(opts.documentPath)).doc as unknown as EpisodeDocumentSubset;
   } else if (opts.documentExplicit) {
     throw new Error(`Document file not found: ${opts.documentPath}`);
   } else if (!opts.plateManifestPath && !opts.composition) {
@@ -895,6 +913,7 @@ export async function runComposeEditorial(argv: readonly string[]): Promise<Edit
 
   const renders: EditorialRenderRecord[] = [];
   const docDir = doc ? dirname(opts.documentPath) : null;
+  const reviewMarkers = readReviewMarkersFile();
 
   for (const ratio of ratios) {
     const startedAt = Date.now();
@@ -923,6 +942,7 @@ export async function runComposeEditorial(argv: readonly string[]): Promise<Edit
         plateManifest,
         plateBaseUrl: previewBaseUrl,
         cutawayUrlMap: previewCutawayMap,
+        reviewMarkers,
       });
       const cmd = buildRemotionCommand({ composition, outputPath, propsPath: propsFilePath });
       const plannedCommandString = cmd.display.join(" ");
@@ -963,6 +983,7 @@ export async function runComposeEditorial(argv: readonly string[]): Promise<Edit
         plateManifest,
         plateBaseUrl: server.plateBaseUrl,
         cutawayUrlMap: server.cutawayUrlMap,
+        reviewMarkers,
       });
 
       writeFileSync(propsFilePath, `${JSON.stringify(props, null, 2)}\n`, "utf8");

@@ -1,0 +1,55 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "edinburgh-35mm-print",
+  "title": "Edinburgh 35mm Print",
+  "family": "cinematography",
+  "camera": "orbit",
+  "movement": "turn",
+  "light": "overcast",
+  "tags": [
+    "35mm",
+    "film",
+    "soft contrast",
+    "documentary",
+    "natural",
+    "subtle grain",
+    "print",
+    "muted",
+    "realistic",
+    "overcast"
+  ],
+  "signature": "A gentle 35mm print with soft contrast, slightly muted colour and a cool lift in the shadows.",
+  "mechanism": "effects.filmStock with the edinburgh-35mm stock (the default stock) applies the softest shoulder and contrast of the three curves, saturation 0.94 and moderate grain.",
+  "risk": "Its subtle curve is easy to lose under a heavy look preset, and moderate grain can alias on fine textures during an orbit.",
+  "check": "Orbit a textured object for 4 s and compare a fine-detail patch across frames; detail should hold without moiré from the grain.",
+  "build": {
+    "form": "Natural, documentary subjects and everyday objects.",
+    "surface": "Matte, realistic materials.",
+    "optics": "Soft overcast or window light.",
+    "timing": "Any pace; orbits show its gentle roll-off on curved surfaces."
+  },
+  "control": {
+    "description": "Same document, seed, camera, lens, lights and frames with the post pass set to none, so the frame without the edinburgh-35mm print curve is the comparison.",
+    "overrides": {
+      "lookPostPass": "none"
+    }
+  },
+  "transfer": {
+    "keep": "Keep soft light and natural materials.",
+    "change": "Change subject freely; the curve is neutral enough for most stories."
+  },
+  "entry": [
+    {
+      "symbol": "effects.filmStock",
+      "note": "effects.filmStock({ stock: \"edinburgh-35mm\" }) builds the print-curve post pass."
+    },
+    {
+      "symbol": "resolveLookPostPassSpec",
+      "note": "Maps the set's lookPostPass \"edinburgh-35mm\" to the film-stock pass in animation-studio."
+    }
+  ],
+  "apply": {
+    "filmStock": "edinburgh-35mm",
+    "lookPostPass": "edinburgh-35mm"
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "neutral-office-daylight",
+  "title": "Neutral Office Daylight",
+  "family": "architecture",
+  "camera": "track",
+  "movement": "transfer",
+  "light": "studio",
+  "tags": [
+    "office",
+    "workplace",
+    "neutral",
+    "clean",
+    "desk",
+    "monitors",
+    "corporate",
+    "saas",
+    "window",
+    "daylight"
+  ],
+  "signature": "A clean neutral office with oak floor, glowing monitors and a sunlit window, colour kept true.",
+  "mechanism": "looks.preset('interior-neutral') uses the studio_small_08_1k IBL, a #f2f4f7 key at 1.8 with shadows, a #17181b background, a neutral grade and the product-studio post preset; the office set template adds oak floor, desks, monitors and plants.",
+  "risk": "Monitor emissives and the window vista flicker or pulse as the track moves exposure across them.",
+  "check": "Track along the desks for 3 s; monitor screen luminance must vary less than 5% frame to frame.",
+  "build": {
+    "form": "Desks in rows give the track parallax; keep the window as a background plane.",
+    "surface": "Oak wood, brushed metal and velvet chairs; screens are emissive only.",
+    "optics": "35–50 mm at seated eye height.",
+    "timing": "Steady tracks of 3–5 s between desks."
+  },
+  "control": {
+    "description": "Same office set and track with the interior-neutral preset removed.",
+    "overrides": {
+      "lookPreset": null
+    }
+  },
+  "transfer": {
+    "keep": "Neutral white balance and the window as background.",
+    "change": "Swap monitor content and plants for the new brand."
+  },
+  "entry": [
+    {
+      "symbol": "looks.preset",
+      "note": "Mount the preset group with scene().add(looks.preset(id)); overrides clamp through clampLookOverrides."
+    },
+    {
+      "symbol": "looks.describe",
+      "note": "Read the preset's v0 hdri, key, fog, background and grade before adjusting anything."
+    }
+  ],
+  "apply": {
+    "lookPreset": "interior-neutral",
+    "setTemplateId": "office"
+  }
+}

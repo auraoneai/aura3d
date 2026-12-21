@@ -1,0 +1,55 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "warm-interior-kitchen",
+  "title": "Warm Interior Kitchen",
+  "family": "architecture",
+  "camera": "push-in",
+  "movement": "transfer",
+  "light": "practical",
+  "tags": [
+    "kitchen",
+    "interior",
+    "warm",
+    "cozy",
+    "home",
+    "cooking",
+    "wood",
+    "tiles",
+    "pendant lamps",
+    "domestic"
+  ],
+  "signature": "A cosy kitchen of honey wood, glazed tile and brushed steel under a warm amber key.",
+  "mechanism": "looks.preset('interior-warm') uses the studio_small_08_1k IBL, a #ffe3c2 key at 2.0 with shadows, a dark #1c1712 background, a +0.15 temperature grade and the cinematic-film post preset; the kitchen set template builds wood cabinets, ceramic tile and brushed-metal appliances.",
+  "risk": "Brushed-metal appliances flash as the camera pushes in and the warm grade turns skin and wood the same orange.",
+  "check": "Push in 1.5 m over 3 s toward the counter; appliance highlights must not exceed 3 frames of clipping and the wood and ceramic must stay distinct in hue (at least 15° apart).",
+  "build": {
+    "form": "Counter-height staging with cabinets behind; keep the hero action on the counter.",
+    "surface": "Wood, ceramic and brushed metal are the palette; add one cool accent to break the warmth.",
+    "optics": "35 mm at counter height, gentle push-ins.",
+    "timing": "Hand-off moves between stations of 3–5 s."
+  },
+  "control": {
+    "description": "Same kitchen set and push-in with the interior-warm preset removed.",
+    "overrides": {
+      "lookPreset": null
+    }
+  },
+  "transfer": {
+    "keep": "Warm key, dark background and wood-dominant palette.",
+    "change": "Swap cabinet colour or tile for the new home; keep the warm temperature."
+  },
+  "entry": [
+    {
+      "symbol": "looks.preset",
+      "note": "Mount the preset group with scene().add(looks.preset(id)); overrides clamp through clampLookOverrides."
+    },
+    {
+      "symbol": "makeSet641Material",
+      "note": "Builds the set's wood, ceramic and brushed-metal materials."
+    }
+  ],
+  "apply": {
+    "lookPreset": "interior-warm",
+    "setTemplateId": "kitchen"
+  }
+}

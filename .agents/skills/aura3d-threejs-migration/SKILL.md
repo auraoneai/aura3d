@@ -1,6 +1,9 @@
 ---
 name: aura3d-threejs-migration
 description: Brings a three.js project into Aura3D, the complete engine around the renderer, by picking the matching migration template, rewriting to `@aura3d/engine` public APIs with the `aura3d migrate three` codemod, and recording each manual rewrite in the migration notes. Use when porting three.js or R3F code, reading `THREE.*` imports, running the `aura3d migrate three` codemod, or scaffolding a migration template (formerly `three-compat-*`).
+when-to-use: Porting three.js or R3F code into Aura3D with the migrate codemod and migration notes.
+compatibility: [node>=22]
+related-skills: [aura3d-core, aura3d-scene-authoring, aura3d-materials-environments]
 ---
 
 # Aura3D three.js migration

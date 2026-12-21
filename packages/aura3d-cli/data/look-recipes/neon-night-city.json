@@ -1,0 +1,55 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "neon-night-city",
+  "title": "Neon Night City",
+  "family": "cinematography",
+  "camera": "track",
+  "movement": "flow",
+  "light": "night",
+  "tags": [
+    "neon",
+    "night",
+    "city",
+    "cyberpunk",
+    "rain",
+    "reflections",
+    "blue",
+    "urban",
+    "street",
+    "noir"
+  ],
+  "signature": "A near-black street lit by cool moonlight and neon accents, with dense blue-black fog swallowing the distance.",
+  "mechanism": "looks.preset('night-city') has no HDRI (background exception), a neutral 0.85 fill, a weak #7d9dd4 key at 0.7, fog #070a12 (30–160), a -0.1 temperature grade and the neon-night post preset; environments.nightCinematic adds a cool 0.78 IBL for emissive-friendly reflections.",
+  "risk": "Emissive signs bloom and smear on a fast track, and dark areas band or crush to pure black when the camera moves through the fog.",
+  "check": "Track past a lit sign over 2 s; the sign's bloom radius must stay within 10% between first and last frame and the darkest 5% of pixels must not clip to 0.",
+  "build": {
+    "form": "Line the frame with emissive props at different depths so the fog grades them.",
+    "surface": "Glossy and wet materials pick up the neon; use emissive strength, not extra lights, for signs.",
+    "optics": "Wide lens close to the street; keep the horizon in fog.",
+    "timing": "Medium-speed tracks; hold on reflections for a beat."
+  },
+  "control": {
+    "description": "Same street, emissives and track with the night-city preset removed; the nightCinematic environment stays.",
+    "overrides": {
+      "lookPreset": null
+    }
+  },
+  "transfer": {
+    "keep": "Near-black base, cool key and emissive-only colour.",
+    "change": "Pick sign colours from the new brand palette; keep fog density."
+  },
+  "entry": [
+    {
+      "symbol": "looks.preset",
+      "note": "Mount the preset group with scene().add(looks.preset(id)); overrides clamp through clampLookOverrides."
+    },
+    {
+      "symbol": "environments.nightCinematic",
+      "note": "Cool low-key IBL with room for emissive lighting."
+    }
+  ],
+  "apply": {
+    "lookPreset": "night-city",
+    "environment": "nightCinematic"
+  }
+}

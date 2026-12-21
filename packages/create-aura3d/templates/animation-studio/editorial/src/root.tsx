@@ -12,6 +12,7 @@ import { Voice20 } from "./scenes/Voice20";
 import type { EditorialCompositionProps } from "./types";
 import { ReadcheckProbe } from "./components/readcheck/ReadcheckProbe";
 import { LocaleScope } from "./components/locale/LocaleContext";
+import { ReviewMarkers, shouldShowReviewMarkers } from "./components/review/ReviewMarkers";
 
 /**
  * Wraps a composition so `props.readcheckProbe === true` mounts the ReadcheckProbe overlay,
@@ -25,6 +26,8 @@ function withReadcheckProbe(
       <>
         <Scene {...props} />
         {props.readcheckProbe ? <ReadcheckProbe /> : null}
+        {/* Dev-only review markers: Studio only, never in a render/compose. */}
+        {props.reviewMarkers && shouldShowReviewMarkers(props.reviewMarkers) ? <ReviewMarkers markers={props.reviewMarkers} /> : null}
       </>
     );
     // Only localized documents get the lang/dir scope, so default renders stay byte-identical.

@@ -126,5 +126,66 @@
       "subject-right-text-left"
     ],
     "accent": "#7C5CFF"
+  },
+  "recipe": {
+    "schema": "aura3d.look-recipe/1.0",
+    "id": "spatial-saas-tour-look",
+    "title": "Spatial SaaS Tour look",
+    "family": "graphic",
+    "camera": "track",
+    "movement": "transfer",
+    "light": "studio",
+    "tags": [
+      "saas",
+      "app-windows",
+      "terminal",
+      "dashboard",
+      "broadcast-desk",
+      "rail",
+      "product",
+      "workspace",
+      "floating",
+      "ui"
+    ],
+    "signature": "Floating app windows and terminals over a broadcast desk, the rail gliding from panel to panel.",
+    "mechanism": "set.enhancement641.templateId broadcast-desk with lookPostPass none; the desk's gloss floor reflects the windows.",
+    "risk": "Window reflections on the gloss floor double the UI and compete with the real panels during the glide.",
+    "check": "On the setup beat, the main window must be the brightest UI element in frame, above its floor reflection.",
+    "build": {
+      "form": "Windows layered in depth, main window at eye level.",
+      "surface": "Light UI panels, dark desk, gloss floor.",
+      "optics": "Medium lens rail.",
+      "timing": "Glide, settle, push-slide to the next panel."
+    },
+    "control": {
+      "description": "Floor swapped from wetPavement to standard. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+      "overrides": {
+        "materialFamily": {
+          "wetPavement": "standard"
+        }
+      }
+    },
+    "transfer": {
+      "keep": "Layered windows and the glide-settle rhythm.",
+      "change": "UI content and panel order."
+    },
+    "entry": [
+      {
+        "symbol": "buildSet641RenderItems",
+        "note": "Builds the 6.4.1 set template pieces and materials."
+      },
+      {
+        "symbol": "wetPavement",
+        "note": "Glossy floor material family used by the set floor."
+      },
+      {
+        "symbol": "applyStylePack",
+        "note": "Writes the pack set, post pass and lookRecipeId into the episode document."
+      }
+    ],
+    "apply": {
+      "setTemplateId": "broadcast-desk",
+      "lookPostPass": "none"
+    }
   }
 }

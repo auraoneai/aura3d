@@ -38,17 +38,21 @@ import {
 } from "./episode-document";
 // I2 — GLOBAL BLEND/alpha ghost fix policy + cel/render-mode clarification (one canonical home).
 import { forceOpaqueAcrossRenderItems } from "./render-modes";
+import { createRigCollector, type RigCollectorCharacter, type RigCollectorProp } from "./rig/collector";
+import type { RigFrameCollect, RigSampleLayout } from "./rig/samples";
 import {
   applyCharacterFaceRig,
   createSceneDirectorRuntime,
   type AspectRatioId
 } from "./scene-director-runtime";
+import { resolveTimeline } from "./timing";
 import {
   detectGpuRendererLabel,
   mountBroadcastStageHost,
   type BroadcastStageHostOptions
 } from "./broadcast-stage-host";
 import { buildSet641RenderItems } from "./set-641-builder";
+import { createSeekAccumulate, type SeekAccumulateResult } from "./render/seek-accumulate";
 import { makeSet641Material } from "./set-641-textures";
 import {
   loadSharedClipLibrary,
@@ -182,6 +186,14 @@ type LiveRouteWindow = Window & {
   __auraSeek__?: (time: number, options?: LiveSeekOptions) => LiveRouteSeekProof;
   __AURA_LIVE_ROUTE_HEADLESS__?: boolean;
   __AURA_LIVE_ROUTE_ERROR__?: string;
+  /** LR-WP-6: skeleton layout (bones, parents, stretch tags, skin offsets) for `rig-samples.json`. */
+  __auraRigSampleLayout__?: () => RigSampleLayout;
+  /** LR-WP-6: bone world positions + prop boxes for the frame the last `__auraSeek__` posed. */
+  __auraCollectRigSamples__?: (time: number) => RigFrameCollect;
+  /** LR-WP-8 temporal shutter: average the frames at `time + offsets[i]` (labels are burned by render-live afterwards). */
+  __auraSeekAccumulate__?: (time: number, offsets: readonly number[]) => Promise<SeekAccumulateResult<LiveRouteSeekProof>>;
+  /** P3-WP-6 determinism shim installed by render-live (`src/render/virtual-clock.ts`). */
+  __auraVirtualClock__?: { set(t: number, frameIndex?: number): void };
 };
 
 interface LiveCharacter {
@@ -293,9 +305,11 @@ const SHADOW_MATERIAL = new PBRMaterial({
  * exposes the headless `__auraSeek__` hook + ready proof, and renders.
  */
 export async function mountScenePlayer(
-  doc: EpisodeDocument,
+  input: EpisodeDocument,
   opts: MountScenePlayerOptions = {}
 ): Promise<void> {
+  // Relative timing (P3-WP-4): render the resolved copy; persisted documents keep their TimeRefs.
+  const doc = resolveTimeline(input).doc;
   // Delegate Broadcast Stages (`cosmic-stage`, `history-diorama`, `broadcast-desk`),
   // `renderHost: "aura-app"`, `dynamicInputs`, or 0-character `lookPostPass` scenes
   // to the true `createAuraApp` Broadcast Stage Host (`broadcast-stage-host.ts`).
@@ -766,6 +780,7 @@ export async function mountScenePlayer(
   let governor = createPerformanceGovernor("conservative");
   let lastPoseAtMs = 0;
   const poseAt = (time: number, options: LiveSeekOptions = {}): LiveRouteSeekProof => {
+    liveWindow.__auraVirtualClock__?.set(time);
     const nowMs = performance.now();
     const frameMs = lastPoseAtMs === 0 ? 1000 / 60 : Math.min(250, Math.max(0, nowMs - lastPoseAtMs));
     lastPoseAtMs = nowMs;
@@ -993,6 +1008,49 @@ export async function mountScenePlayer(
   };
 
   liveWindow.__auraSeek__ = poseAt;
+  // LR-WP-8: the low-level host poses statelessly, so subframes run first and a final seek re-poses `t`
+  // for the rig collector. Frames are read from the canvas (display-referred; no linear readback here).
+  liveWindow.__auraSeekAccumulate__ = createSeekAccumulate<LiveRouteSeekProof>({
+    seek: async (time) => poseAt(time),
+    captureDisplay: async () => {
+      const copy = document.createElement("canvas");
+      copy.width = width;
+      copy.height = height;
+      const ctx = copy.getContext("2d", { willReadFrequently: true });
+      if (!ctx) throw new Error("scene-player: 2D canvas unavailable for temporal shutter");
+      ctx.drawImage(canvas, 0, 0, width, height);
+      return { width, height, data: ctx.getImageData(0, 0, width, height).data };
+    },
+    linearUnavailableReason: "low-level scene player has no linear HDR readback",
+    burnLabels: async (dataUrl) => dataUrl
+  });
+  // LR-WP-6 rig-integrity + contact sampling: reads the pose `poseAt` just applied (no re-pose).
+  const rigCollector = createRigCollector({
+    characters: characters.map(
+      (c): RigCollectorCharacter => ({
+        id: c.id,
+        root: c.actor.pipeline.resources.scene.root as unknown as RigCollectorCharacter["root"],
+        asset: c.actor.pipeline.asset as unknown as RigCollectorCharacter["asset"]
+      })
+    ),
+    props: doc.setDressing.flatMap((placement): RigCollectorProp[] => {
+      const actor = propActors.get(placement.propId);
+      if (!actor) return [];
+      return [
+        {
+          propId: placement.propId,
+          root: actor.pipeline.resources.scene.root as unknown as RigCollectorProp["root"],
+          asset: actor.pipeline.asset as unknown as RigCollectorProp["asset"],
+          position: placement.position,
+          scale: placement.scale,
+          feetOffset: placement.feetOffset
+        }
+      ];
+    }),
+    groundHeight: 0
+  });
+  liveWindow.__auraRigSampleLayout__ = () => rigCollector.layout();
+  liveWindow.__auraCollectRigSamples__ = (time: number) => rigCollector.collect(time);
   liveWindow.__AURA_LIVE_ROUTE_READY__ = {
     ready: true,
     backend: renderer.device.kind,

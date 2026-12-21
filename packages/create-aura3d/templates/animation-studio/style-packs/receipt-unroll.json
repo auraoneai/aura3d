@@ -120,5 +120,66 @@
       "corner-stamp"
     ],
     "accent": "#D7263D"
+  },
+  "recipe": {
+    "schema": "aura3d.look-recipe/1.0",
+    "id": "receipt-unroll-look",
+    "title": "Receipt Unroll look",
+    "family": "graphic",
+    "camera": "overhead",
+    "movement": "growth",
+    "light": "studio",
+    "tags": [
+      "receipt",
+      "unroll",
+      "top-down",
+      "locked-frame",
+      "total",
+      "stamp",
+      "line-items",
+      "shorts",
+      "paper",
+      "cost"
+    ],
+    "signature": "A paper receipt unrolling line by line from a locked top-down frame until the total is stamped.",
+    "mechanism": "set.enhancement641.templateId studio with lookPostPass none; the receipt lies on the studio wetPavement floor, which gives a faint reflection under the paper.",
+    "risk": "The floor reflection under the unrolling paper shimmers, and the scripted light flicker can hide line items.",
+    "check": "On the build beat, each new line item must be readable in the first frame it is fully visible.",
+    "build": {
+      "form": "Receipt running top to bottom of the frame.",
+      "surface": "White paper, dark type, gloss floor.",
+      "optics": "Locked top-down, slight push only.",
+      "timing": "One line per beat, hard cuts, hold on the total."
+    },
+    "control": {
+      "description": "Floor swapped from wetPavement to standard. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+      "overrides": {
+        "materialFamily": {
+          "wetPavement": "standard"
+        }
+      }
+    },
+    "transfer": {
+      "keep": "Locked top-down frame and line-by-line reveal.",
+      "change": "Items and total."
+    },
+    "entry": [
+      {
+        "symbol": "buildSet641RenderItems",
+        "note": "Builds the 6.4.1 set template pieces and materials."
+      },
+      {
+        "symbol": "wetPavement",
+        "note": "Glossy floor material family used by the set floor."
+      },
+      {
+        "symbol": "applyStylePack",
+        "note": "Writes the pack set, post pass and lookRecipeId into the episode document."
+      }
+    ],
+    "apply": {
+      "setTemplateId": "studio",
+      "lookPostPass": "none"
+    }
   }
 }

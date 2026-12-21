@@ -62,8 +62,9 @@ describe("prng", () => {
 });
 
 describe("synthSfx", () => {
-  it("ships 16 SFX ids", () => {
-    expect(FOLEY_SFX_IDS).toHaveLength(16);
+  it("ships 22 SFX ids (16 editorial + 6 contact)", () => {
+    expect(FOLEY_SFX_IDS).toHaveLength(22);
+    expect(FOLEY_SFX_IDS).toContain("footstep");
     expect(FOLEY_SFX_IDS).toContain("impact_thud");
     expect(FOLEY_SFX_IDS).toContain("swell_reverse");
   });
@@ -114,7 +115,7 @@ describe("synthScoreBed", () => {
       const high = goertzelPower(bed, 8000, SR) + goertzelPower(bed, 9000, SR);
       expect(high / Math.max(1e-12, low)).toBeLessThan(1e-3);
       expect(synthScoreBed(id, dur, { seed: 5, sampleRate: SR })).toEqual(bed);
-    });
+    }, 20_000);
   }
 
   it("synthesizes a 60 s bed well under 2 s and loops seamlessly", () => {

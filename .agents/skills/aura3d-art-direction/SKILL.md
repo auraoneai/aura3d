@@ -1,6 +1,9 @@
 ---
 name: aura3d-art-direction
 description: Sets the visual target and runs the look-dev loop for any Aura3D scene or game: genre look recipe, reference frames, look preset, capture, rubric judgement and iteration. Use when starting or finishing any scene, game, product viewer or template, or when a screenshot looks flat, dark, empty, floaty or placeholder-like.
+when-to-use: Before the first build of any visual route and whenever a capture reads flat, dark, empty or placeholder-like; owns the look-dev loop.
+compatibility: [real-gpu, remote-render]
+related-skills: [aura3d-scene-authoring, aura3d-materials-environments, aura3d-evidence-review]
 ---
 
 Start with [threejs-to-aura3d.md](https://github.com/auraoneai/aura3d/blob/main/docs/agents/threejs-to-aura3d.md) when the author knows
@@ -61,6 +64,7 @@ Run until every rubric category scores >= 7, or 6 rounds, or 2 rounds with no ga
 2. Judge: open each PNG and fill `look-judgement.json` against `references/quality-bar.md`; validate with `aura3d look judge --validate look-judgement.json`. Read `aura3d look lint` plus `app.diagnostics().look`.
 3. Change the single highest-leverage thing: lint codes first, then the lowest category. One change per round.
 4. Repeat. Record remaining gaps with their lint code or engine limitation — never paint over a gap with fake geometry.
+5. Before calling a look done, compare it against its matched control take: `aura3d look control --recipe <id>` (episodes: `pnpm scene render --control`) captures the same shots with the recipe's `control.overrides`, everything else locked, and writes `compare.json`. Feed its pairs to `compare_takes` and answer its judge prompt: what does the look add, and does it survive motion?
 
 Hard checklist (all must hold before claiming done):
 

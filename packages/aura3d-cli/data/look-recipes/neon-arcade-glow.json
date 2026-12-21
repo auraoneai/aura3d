@@ -1,0 +1,54 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "neon-arcade-glow",
+  "title": "Neon Arcade Glow",
+  "family": "graphic",
+  "camera": "push-in",
+  "movement": "loop",
+  "light": "night",
+  "tags": [
+    "arcade",
+    "neon",
+    "retro",
+    "game",
+    "cyan",
+    "glow",
+    "synthwave",
+    "night",
+    "saturated",
+    "fun"
+  ],
+  "signature": "Saturated cyan neon in a dim blue arcade, lighter fog than a night street, everything glowing.",
+  "mechanism": "looks.preset('neon-arcade') has no HDRI, a #7d9dd4 key at 0.7, half-density fog #12151c (60–320), a 1.15 contrast and saturation grade and the neon-night post preset with a #4de8ff accent.",
+  "risk": "Saturated emissives clip and lose their hue on a push-in as they fill more of the frame, and bloom pulses.",
+  "check": "Push in on a cyan sign over 3 s; the sign must keep its cyan hue (not white) in its centre on the last frame.",
+  "build": {
+    "form": "Cabinets and signs at several depths.",
+    "surface": "Emissive panels and glossy floors.",
+    "optics": "Wide lens, low height.",
+    "timing": "Loops of 4–8 s synced to music."
+  },
+  "control": {
+    "description": "Same arcade and push-in with the neon-arcade preset removed.",
+    "overrides": {
+      "lookPreset": null
+    }
+  },
+  "transfer": {
+    "keep": "Saturated emissives and light fog.",
+    "change": "Swap the accent colour for the brand."
+  },
+  "entry": [
+    {
+      "symbol": "looks.preset",
+      "note": "Mount the preset group with scene().add(looks.preset(id)); overrides clamp through clampLookOverrides."
+    },
+    {
+      "symbol": "looks.describe",
+      "note": "Read the preset's v0 hdri, key, fog, background and grade before adjusting anything."
+    }
+  ],
+  "apply": {
+    "lookPreset": "neon-arcade"
+  }
+}

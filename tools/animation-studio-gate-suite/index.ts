@@ -10,6 +10,8 @@ import { createAnimationStudioVisualQualityReport } from "../animation-studio-vi
 import { createPerformanceBudgetReport } from "../animation-studio-performance-budget-gate/index.js";
 import { createAnimationStudioReadinessReport } from "../animation-studio-readiness/index.js";
 import { createNoFakeProofReport } from "../animation-studio-no-fake-proof-gate/index.js";
+import { createRigIntegrityGateReport } from "../animation-studio-rig-integrity-gate/index.js";
+import { createContactGateReport } from "../animation-studio-contact-gate/index.js";
 
 /**
  * Animation Studio GATE SUITE — PRD Phase H (H1).
@@ -31,6 +33,8 @@ import { createNoFakeProofReport } from "../animation-studio-no-fake-proof-gate/
  *  - motion quality              → motion-quality
  *  - visual quality / UI wiring  → visual-quality
  *  - performance / budget        → performance-budget
+ *  - rigid bone length drift     → rig-integrity (Part II LR-WP-6; reads rig-samples.json)
+ *  - grip / plant contact        → contact (Part II LR-WP-6; reads rig-samples.json)
  *  - NO FAKE PROOF (the meta-rule) → no-fake-proof
  *
  * The "no fake proof" rule is enforced FIRST and is hard: the suite runs the
@@ -75,6 +79,8 @@ export interface GateSuiteOptions {
   readonly prompt?: string;
   /** Set true only when the prompt legitimately requested moon-garden content. */
   readonly allowMoonGarden?: boolean;
+  /** EpisodeDocument JSON (relative to root); makes its declared contacts authoritative for the contact gate. */
+  readonly documentPath?: string;
 }
 
 const defaultSummaryPath =
@@ -188,6 +194,33 @@ export function createGateSuiteReport(
     blockers: performance.breaches
   });
 
+  // --- rig integrity: rigid bone length drift (fails closed without rig-samples.json). ---
+  const rigIntegrity = createRigIntegrityGateReport(root, {
+    summaryPath: summaryRel,
+    ...(options.packageDir ? { packageDir: options.packageDir } : {}),
+    generatedAt
+  });
+  gates.push({
+    id: "rig-integrity",
+    measures: "rig integrity — rigid bone length drift ≤ 1.0 % of frame-0 rest length (stretch bones excluded)",
+    ok: rigIntegrity.ok,
+    blockers: rigIntegrity.blockers
+  });
+
+  // --- contact: declared grips / plants hold (fails closed on missing samples). ---
+  const contact = createContactGateReport(root, {
+    summaryPath: summaryRel,
+    ...(options.packageDir ? { packageDir: options.packageDir } : {}),
+    ...(options.documentPath ? { documentPath: options.documentPath } : {}),
+    generatedAt
+  });
+  gates.push({
+    id: "contact",
+    measures: "contact — signed gap in [−2, +3] mm, slip ≤ 5 mm, ground stance drift ≤ 2 mm over each declared window",
+    ok: contact.ok,
+    blockers: contact.blockers
+  });
+
   // --- NO FAKE PROOF, second pass: scan THIS suite's own gate reports for hard-coded passes. ---
   // We persist each report first so the no-fake-proof scan reads real files, never trusts memory.
   const reportFiles = persistGateInputs(root, generatedAt, {
@@ -197,7 +230,11 @@ export function createGateSuiteReport(
     "subtitle-timing": subtitle,
     "prompt-specificity": promptSpecificity,
     "visual-quality": visualQuality,
-    "performance-budget": performance
+    "performance-budget": performance,
+    // The §II.2.2 records carry a schema-mandated `passed` verdict computed by the gate; the chain
+    // scan checks the measured gate inputs, so persist those without the embedded record.
+    "rig-integrity": { ...rigIntegrity, boneDrift: null } as { ok: boolean },
+    contact: { ...contact, contactReport: null } as { ok: boolean }
   });
   const noFakeProofChain = createNoFakeProofReport(root, {
     summaryPath: summaryRel,
@@ -286,7 +323,8 @@ if (
     summaryPath: typeof args.summary === "string" ? args.summary : undefined,
     packageDir: typeof args["package-dir"] === "string" ? args["package-dir"] : undefined,
     prompt: typeof args.prompt === "string" ? args.prompt : undefined,
-    allowMoonGarden: args["allow-moon-garden"] === true
+    allowMoonGarden: args["allow-moon-garden"] === true,
+    documentPath: typeof args.document === "string" ? args.document : undefined
   });
   writeGateSuiteReport(root, report, typeof args.out === "string" ? args.out : defaultOut);
   for (const gate of report.gates) {

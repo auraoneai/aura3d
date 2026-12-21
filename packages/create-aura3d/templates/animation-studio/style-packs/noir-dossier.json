@@ -130,5 +130,64 @@
       "subject-right-text-left"
     ],
     "accent": "#B3241E"
+  },
+  "recipe": {
+    "schema": "aura3d.look-recipe/1.0",
+    "id": "noir-dossier-look",
+    "title": "Noir Dossier look",
+    "family": "cinematography",
+    "camera": "follow",
+    "movement": "reveal",
+    "light": "practical",
+    "tags": [
+      "noir",
+      "dossier",
+      "investigation",
+      "evidence",
+      "handheld",
+      "print-film",
+      "kodak-2383",
+      "red-string",
+      "stamps",
+      "shadows"
+    ],
+    "signature": "Case files and an evidence board on a broadcast desk, shot handheld in contrasty print-film tones.",
+    "mechanism": "set.enhancement641.templateId broadcast-desk graded by resolveLookPostPassSpec kodak-2383 (effects.filmStock 2383 print curve and grain).",
+    "risk": "Handheld drift plus film grain makes small document text shimmer, and deep shadows crush to flat black.",
+    "check": "On the payoff hold, the key document text must pass readcheck and shadow regions must keep detail above the black floor.",
+    "build": {
+      "form": "Board centre, desk foreground, files angled toward camera.",
+      "surface": "Paper, red string, rubber stamps, dark walnut.",
+      "optics": "Handheld medium lens, print-film grade.",
+      "timing": "Drift and rack toward evidence; hard cuts; locked hold on the key document."
+    },
+    "control": {
+      "description": "Print-film pass removed (lookPostPass none). Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+      "overrides": {
+        "lookPostPass": "none"
+      }
+    },
+    "transfer": {
+      "keep": "Handheld drift, contrasty print grade and the locked key-document hold.",
+      "change": "Evidence items and board layout."
+    },
+    "entry": [
+      {
+        "symbol": "buildSet641RenderItems",
+        "note": "Builds the 6.4.1 set template pieces and materials."
+      },
+      {
+        "symbol": "resolveLookPostPassSpec",
+        "note": "Maps set.enhancement641.lookPostPass to the real post-pass builder."
+      },
+      {
+        "symbol": "effects.filmStock",
+        "note": "Film-stock curve, grain and halation pass behind the print-film post ids."
+      }
+    ],
+    "apply": {
+      "setTemplateId": "broadcast-desk",
+      "lookPostPass": "kodak-2383"
+    }
   }
 }

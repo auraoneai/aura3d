@@ -1,0 +1,55 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "underwater-caustic-blue",
+  "title": "Underwater Blue",
+  "family": "nature",
+  "camera": "follow",
+  "movement": "flow",
+  "light": "underwater",
+  "tags": [
+    "underwater",
+    "ocean",
+    "sea",
+    "deep",
+    "blue",
+    "teal",
+    "murky",
+    "marine",
+    "diving",
+    "aquatic"
+  ],
+  "signature": "A teal-blue underwater world where everything fades into dense green-blue murk within a few metres.",
+  "mechanism": "looks.preset('underwater') has no HDRI, a 0.65 neutral fill, a #9fd4c8 key at 1.6, short fog #05202b (5–60), a -0.15 temperature grade and the underwater post preset; environments.underwater provides the world underwater environment.",
+  "risk": "Short fog makes the subject pop in and out as distance changes on a follow, and fog banding is visible in smooth gradients.",
+  "check": "Follow a subject swimming from 3 m to 8 m over 4 s; its contrast must fall smoothly (no step larger than 10% between consecutive frames).",
+  "build": {
+    "form": "Keep subjects within 10 m; use silhouettes against the murk.",
+    "surface": "Low-saturation materials; emissive accents read like bioluminescence.",
+    "optics": "Wide lens close to the subject; avoid long lenses.",
+    "timing": "Slow floating follows of 4–8 s."
+  },
+  "control": {
+    "description": "Same follow and subject with the underwater preset removed, keeping the underwater environment.",
+    "overrides": {
+      "lookPreset": null
+    }
+  },
+  "transfer": {
+    "keep": "Short teal fog and cool key.",
+    "change": "Adjust fog far distance for larger subjects like whales or wrecks."
+  },
+  "entry": [
+    {
+      "symbol": "looks.preset",
+      "note": "Mount the preset group with scene().add(looks.preset(id)); overrides clamp through clampLookOverrides."
+    },
+    {
+      "symbol": "environments.underwater",
+      "note": "World underwater environment builder."
+    }
+  ],
+  "apply": {
+    "lookPreset": "underwater",
+    "environment": "underwater"
+  }
+}
