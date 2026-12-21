@@ -728,6 +728,7 @@ type AuraGeneratedAssetDefinitions = {
   readonly "siegeBirdTripleBody": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "siegeBirdTripleWing": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "siegeBirdTripleWingR": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "siegeCatapult": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "siegeCrate": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "siegeFarCrystalCrater": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "siegeFarCurtainWall": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
@@ -160559,6 +160560,143 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       ],
       "dependencies": [],
       "thumbnailUrl": "/aura-assets/siegeBirdTripleWingR.thumb.svg",
+      "quality": "candidate",
+      "role": "prop"
+    },
+  },
+  "siegeCatapult": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/siegeCatapult.28ef1565.glb",
+    hash: "sha256-28ef15657f06f06832fe8398b2607aa374bcda5ecc8f36488f16dd3818db080f",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-28ef15657f06f06832fe8398b2607aa374bcda5ecc8f36488f16dd3818db080f"
+    },
+    bounds: [
+      1.906,
+      1.364,
+      1.024
+    ],
+    sizeBytes: 2864576,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/models/wave2/siege-catapult.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-17T17:16:01.000Z",
+        "evidence": [
+          "Shipped as /models/wave2/siege-catapult.glb in 6a598159cd (Aura3D 6.4.1, '4 Meshy hero GLBs') as the Slingshot Siege launch-bastion catapult; admitted to the typed catalogue unchanged (same sha256)."
+        ],
+        "checkedAt": "2026-12-21T19:54:15.277Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/models/wave2/siege-catapult.glb",
+      "outputPath": "public/aura-assets/siegeCatapult.28ef1565.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.953,
+          -0.682,
+          -0.513
+        ],
+        "max": [
+          0.953,
+          0.682,
+          0.511
+        ],
+        "size": [
+          1.906,
+          1.364,
+          1.024
+        ],
+        "center": [
+          0,
+          0,
+          -0.001
+        ],
+        "maxDimension": 1.906,
+        "grounded": false
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "alphaMode": "OPAQUE",
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "unknown",
+        "messages": [
+          "No orientation metadata detected; facing direction cannot be proven."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/siegeCatapult.thumb.png",
       "quality": "candidate",
       "role": "prop"
     },

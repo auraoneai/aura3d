@@ -21,6 +21,7 @@ import {
   windmillHubWorld,
   windmillSailPose
 } from "../../../apps/showcase-slingshot-siege/src/art/idolModels";
+import { assets } from "../../../apps/showcase-slingshot-siege/src/aura-assets.route";
 
 type Node = { kind?: string; position?: readonly number[]; rotation?: readonly number[]; instanceWind?: unknown; name?: string; asset?: { url?: string }; runtime?: { id?: string }; scaleMode?: string; children?: readonly Node[] };
 const json = (n: unknown): Node => (typeof (n as { toJSON?: () => unknown }).toJSON === "function" ? (n as { toJSON: () => Node }).toJSON() : (n as Node));
@@ -53,12 +54,15 @@ describe("slingshot-siege Idol models", () => {
     expect(y + 1.215 * sy).toBeCloseTo(1.89, 2);
     expect(0.325 * sx).toBeCloseTo(0.22, 2);
     expect(x).toBeCloseTo(-7.79, 2);
-    // The base's socket rim (local -0.10, 0.71, 0.10) sits under the fork's foot.
+    // Since 6.4.1 the base is the Meshy siege catapult (centred GLB, admitted as siegeCatapult): the fork's foot stands
+    // inside the catapult's body (no floating yoke) and the prong tips, where the bands attach, clear its top.
     const b = SLING_BASE_PLACEMENT;
-    expect(b.position[0] - 0.1 * b.scale).toBeCloseTo(-7.79, 2);
-    expect(b.position[2] + 0.1 * b.scale).toBeCloseTo(0, 2);
-    expect(b.position[1] + 0.71 * b.scale).toBeGreaterThan(y);
-    expect(b.position[1] + 0.71 * b.scale - y).toBeLessThan(0.08);
+    const half = (assets.siegeCatapult.bounds as readonly number[]).map((d) => (d / 2) * b.scale);
+    expect(Math.abs(x - b.position[0])).toBeLessThan(half[0]! - 0.1);
+    expect(Math.abs(0 - b.position[2])).toBeLessThan(half[2]! - 0.1);
+    expect(y).toBeGreaterThan(b.position[1] - half[1]!);
+    expect(y).toBeLessThan(b.position[1] + half[1]!);
+    expect(y + 1.215 * sy).toBeGreaterThan(b.position[1] + half[1]! + 0.3);
   });
 
   it("far islands and landmarks draw Idol models", () => {

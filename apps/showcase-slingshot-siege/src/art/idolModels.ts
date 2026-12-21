@@ -8,17 +8,9 @@
  * presenter's pose/scale tweens, the replay data and the camera are untouched. Fortress blocks, crates, barrels and
  * planks in the physics pools stay procedural (their box dimensions are the collision shapes).
  */
-import { defineAuraAssets, model, type AuraNodeBuilder, type AuraSceneNode } from "@aura3d/engine";
+import { model, type AuraNodeBuilder, type AuraSceneNode } from "@aura3d/engine";
 import { assets } from "../aura-assets.route";
 
-const WAVE2_ASSETS = defineAuraAssets({
-  siegeCatapult: {
-    type: "model",
-    format: "glb",
-    url: "/models/wave2/siege-catapult.glb?v=28ef15657f06",
-    hash: "sha256-28ef15657f06f06832fe8398b2607aa374bcda5ecc8f36488f16dd3818db080f"
-  }
-} as const);
 import type { AmmoId } from "../game/ammo";
 import {
   FG_BARRELS,
@@ -200,12 +192,17 @@ export function idolRaiderNode(slot: number, runtimeId: string): NodeOut {
  * the tips land on the band anchors `FORK_TIPS` in main.ts ([-7.79, 1.89, +/-0.22]) and 0.88 tall so its foot sits in
  * the socket (y 0.82). The bands and the pouch stay the stage's own nodes.
  */
-export const SLING_BASE_PLACEMENT = { position: [-7.54, 0.98, 0] as V3, rotationY: Math.PI, scale: 0.78 } as const;
+export const SLING_BASE_PLACEMENT = { position: [-7.54, 0.83, 0] as V3, rotationY: Math.PI, scale: 0.78 } as const;
 export const SLING_FORK_PLACEMENT = { position: [-7.79, 0.82, 0] as V3, rotationY: Math.PI * 0.5, scale: [0.68, 0.88, 0.68] as V3 } as const;
 
-/** Hero Meshy PBR medieval siege catapult mounted flush onto the timber launch bastion, facing +X toward the fortress. */
+/**
+ * Hero Meshy PBR medieval siege catapult (6.4.1) on the timber launch bastion, facing +X toward the fortress, with the
+ * Idol Y-fork rising out of its cradle. The GLB is centred on its origin (1.906 x 1.364 x 1.024, y -0.682..0.682), so at
+ * scale 0.78 its base is 0.53 m under the node: y 0.83 sinks it 0.12-0.16 m into the 0.42-0.46 m deck (the Idol
+ * grounding bar; at y 0.98 it hovered up to 3 cm over the deck edge). Admitted to the typed catalogue as `siegeCatapult`.
+ */
 export function idolSlingshotBaseNode(runtimeId: string): NodeOut {
-  return model(WAVE2_ASSETS.siegeCatapult, {
+  return model(assets.siegeCatapult, {
     name: "slingshot-base",
     position: SLING_BASE_PLACEMENT.position,
     rotation: [0, SLING_BASE_PLACEMENT.rotationY, 0],
