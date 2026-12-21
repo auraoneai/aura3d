@@ -182,7 +182,12 @@ const particlesContributor: FrameContributor = {
   collect(items: RenderItem[], ctx: FrameContributorContext): RenderItem[] {
     closeParticleScopeFrame();
     const vfx = (ctx.source as Prd07FrameSource).vfx;
-    if (vfx) particleScope(() => vfx.feed(particlePassFor(ctx.device)));
+    if (vfx) particleScope(() => {
+      const pass = particlePassFor(ctx.device);
+      vfx.feed(pass);
+      // Compute-sourced batches (effects.gpuParticles) dispatch here, before any render pass of the frame opens.
+      pass.collectCompute(ctx);
+    });
     return items;
   },
   transparentItems(ctx: FrameContributorContext): TransparentQueueItem[] {

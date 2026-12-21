@@ -8,6 +8,7 @@
 // vertex alpha at merge time (≤ 512 decals — trivial).
 
 import type { RibbonGeometry } from "./RibbonBatch";
+import type { Texture } from "../Texture";
 
 export type AuraVec3 = readonly [number, number, number];
 export type AuraVec4 = readonly [number, number, number, number];
@@ -50,6 +51,11 @@ export interface DecalSlotOptions {
   readonly life?: number;
   readonly fadeIn?: number;
   readonly fadeOut?: number;
+  /**
+   * Albedo texture the decal samples (straight-alpha, UV from the geometry). Decals sharing a `pageKey` must share it;
+   * the first slot of a group supplies the group's texture. Absent: the pass's `resolveTexture(pageKey)` or flat colour.
+   */
+  readonly texture?: Texture | null;
 }
 
 export interface DecalGeometry {
@@ -60,6 +66,8 @@ export interface DecalGeometry {
   readonly pageKey: string;
   readonly blend: DecalBlendMode;
   readonly polygonOffset: { readonly factor: number; readonly units: number } | null;
+  /** Group albedo texture carried by its slots (see {@link DecalSlotOptions.texture}). */
+  readonly texture?: Texture;
 }
 
 interface DecalSlot extends Required<Pick<DecalSlotOptions, "id" | "pageKey" | "geometry">> {
@@ -72,6 +80,7 @@ interface DecalSlot extends Required<Pick<DecalSlotOptions, "id" | "pageKey" | "
   life: number;
   fadeIn: number;
   fadeOut: number;
+  texture: Texture | null;
 }
 
 /** α at age `t` for the fade-in/hold/fade-out life curve. */
@@ -139,7 +148,8 @@ export class DecalBatch {
       spawnTime,
       life: options.life ?? Number.POSITIVE_INFINITY,
       fadeIn: options.fadeIn ?? 0,
-      fadeOut: options.fadeOut ?? 0
+      fadeOut: options.fadeOut ?? 0,
+      texture: options.texture ?? null
     });
     return true;
   }
@@ -227,6 +237,7 @@ export class DecalBatch {
         io += slot.geometry.indices.length;
         triangles += slot.geometry.indices.length / 3;
       }
+      const texture = group.items.find((slot) => slot.texture && !slot.texture.disposed)?.texture ?? undefined;
       out.push({
         vertices,
         indices,
@@ -234,7 +245,8 @@ export class DecalBatch {
         triangleCount: triangles,
         pageKey,
         blend: group.blend,
-        polygonOffset: group.polygonOffset
+        polygonOffset: group.polygonOffset,
+        ...(texture ? { texture } : {})
       });
     }
     return out;
