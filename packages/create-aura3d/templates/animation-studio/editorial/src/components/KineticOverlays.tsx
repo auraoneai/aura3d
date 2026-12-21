@@ -1,4 +1,6 @@
 import React from "react";
+import { useEditorialLocale } from "./locale/LocaleContext";
+import { lowerThirdAnchor, mirrorOverlaysForRtl } from "./locale/locale-logic";
 import { AbsoluteFill, Img, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import {
   COLORS,
@@ -377,7 +379,7 @@ export const ChapterSlate: React.FC<ChapterSlateProps> = ({
       <div
         style={{
           position: "absolute",
-          top: isPortrait ? 132 : 76,
+          top: isPortrait ? 140 : 76,
           left: isPortrait ? 48 : 88,
           right: isPortrait ? 136 : 88,
           opacity: env,
@@ -403,7 +405,8 @@ export const ChapterSlate: React.FC<ChapterSlateProps> = ({
               alignItems: "center",
               gap: 12,
               fontFamily: FONT_MONO,
-              fontSize: 16,
+              fontSize: 22,
+              lineHeight: "30px",
               fontWeight: 700,
               letterSpacing: 3,
               color: accentColor,
@@ -427,7 +430,7 @@ export const ChapterSlate: React.FC<ChapterSlateProps> = ({
             letterSpacing={-1.2}
           />
           {subtext ? (
-            <div data-rc="subtext" style={{ fontSize: 21, color: COLORS.muted, lineHeight: 1.3 }}>{subtext}</div>
+            <div data-rc="subtext" style={{ fontSize: 24, color: COLORS.muted, lineHeight: 1.3 }}>{subtext}</div>
           ) : null}
         </div>
       </div>
@@ -449,7 +452,8 @@ export const ChapterSlate: React.FC<ChapterSlateProps> = ({
         data-rc="eyebrow"
         style={{
           fontFamily: FONT_MONO,
-          fontSize: isPortrait ? 22 : 22,
+          fontSize: 24,
+          lineHeight: "30px",
           fontWeight: 700,
           letterSpacing: 4,
           color: accentColor,
@@ -699,7 +703,7 @@ export const MetricBadge: React.FC<MetricBadgeProps> = ({
         data-rc="label"
         style={{
           fontFamily: FONT_DISPLAY,
-          fontSize: isPortrait ? 22 : 21,
+          fontSize: 24,
           fontWeight: 720,
           color: COLORS.fg,
           lineHeight: 1.2,
@@ -837,9 +841,9 @@ export const WordHighlightCaptions: React.FC<WordHighlightCaptionsProps> = ({
       }
     : {
         position: "absolute",
-        left: isPortrait ? 52 : 160,
-        right: isPortrait ? 52 : 160,
-        bottom: isPortrait ? 180 : 68,
+        left: isPortrait ? 72 : 160,
+        right: isPortrait ? 72 : 160,
+        bottom: isPortrait ? 232 : 100,
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
@@ -855,7 +859,8 @@ export const WordHighlightCaptions: React.FC<WordHighlightCaptionsProps> = ({
           data-rc="speaker"
           style={{
             fontFamily: FONT_MONO,
-            fontSize: shortsSafeArea ? 18 : 16,
+            fontSize: 22,
+            lineHeight: "30px",
             fontWeight: 700,
             letterSpacing: 2,
             textTransform: "uppercase",
@@ -1189,10 +1194,12 @@ export const BrandBug: React.FC<BrandBugProps> = ({
   const isPortrait = height > width;
   const normalized = brandTitle.trim() || "AURAONE";
 
-  const rightInset = shortsSafeArea ? 136 : isPortrait ? 48 : 72;
-  const bottomInset = shortsSafeArea ? 300 : 54;
-  const topInset = isPortrait ? 64 : 48;
-  const leftInset = isPortrait ? 48 : 72;
+  // Text box must sit inside the readcheck safe zone (16:9 x 96–1824 / y 72–988;
+  // 9:16 x 72–1008 / y 140–1700); the pill's 8px/16px padding sits outside the text box.
+  const rightInset = shortsSafeArea ? 136 : isPortrait ? 64 : 88;
+  const bottomInset = shortsSafeArea ? 300 : isPortrait ? 232 : 100;
+  const topInset = isPortrait ? 140 : 66;
+  const leftInset = isPortrait ? 64 : 88;
 
   const posStyle: React.CSSProperties =
     position === "top-left"
@@ -1218,7 +1225,8 @@ export const BrandBug: React.FC<BrandBugProps> = ({
         backgroundColor: "rgba(7, 12, 21, 0.56)",
         border: "1px solid rgba(255, 255, 255, 0.12)",
         fontFamily: FONT_DISPLAY,
-        fontSize: isPortrait ? 22 : 22,
+        fontSize: 24,
+        lineHeight: "30px",
         fontWeight: 800,
         letterSpacing: 3,
         color: "rgba(247, 249, 252, 0.88)",
@@ -1293,8 +1301,10 @@ export const OverlayDeck: React.FC<OverlayDeckProps> = ({
   const { fps, width, height } = useVideoConfig();
   const isPortrait = height > width;
   const currentSec = frame / Math.max(1, fps);
+  const { rtl } = useEditorialLocale();
 
   if (!overlays || overlays.length === 0) return null;
+  overlays = mirrorOverlaysForRtl(overlays, rtl);
 
   const explainerCtx = overlays.some((card) => isExplainerOverlayKind(card.kind))
     ? createExplainerContext({
@@ -1334,7 +1344,7 @@ export const OverlayDeck: React.FC<OverlayDeckProps> = ({
               startSec={card.startSec}
               endSec={card.endSec}
               accentColor={accentColor}
-              position={card.position === "top-left" ? "top-left" : "bottom-left"}
+              position={lowerThirdAnchor(rtl && card.position === "top-right" ? "top-left" : card.position, rtl)}
               bottomOffset={shortsSafeArea ? 312 : 164}
               sideOffset={isPortrait ? 48 : 76}
             />
@@ -1402,7 +1412,8 @@ export const OverlayDeck: React.FC<OverlayDeckProps> = ({
                 background:
                   "linear-gradient(180deg, rgba(6, 11, 20, 0.88) 0%, rgba(6, 11, 20, 0.72) 55%, rgba(6, 11, 20, 0.92) 100%)",
                 opacity: env,
-                padding: isPortrait ? "140px 48px 300px 48px" : "80px 100px",
+                // Top padding clears the top-right brand bug (y 66–96) so the eyebrow never collides.
+                padding: isPortrait ? "200px 72px 300px 72px" : "120px 100px 110px 100px",
                 justifyContent: "space-between",
                 pointerEvents: "none",
               }}
@@ -1411,8 +1422,10 @@ export const OverlayDeck: React.FC<OverlayDeckProps> = ({
                 <div
                   data-rc="eyebrow"
                   style={{
+                    display: "inline-block",
                     fontFamily: FONT_MONO,
-                    fontSize: 18,
+                    fontSize: 24,
+                    lineHeight: "30px",
                     letterSpacing: 3,
                     color: accentColor,
                     marginBottom: 14,
@@ -1507,19 +1520,23 @@ export const OverlayDeck: React.FC<OverlayDeckProps> = ({
         const startFrame = secToFrame(card.startSec, fps);
         const endFrame = secToFrame(card.endSec, fps);
         const env = windowEnvelope(frame, startFrame, endFrame, 12, 12);
-        const rightInset = shortsSafeArea ? 136 : isPortrait ? 48 : 88;
+        // Card text must sit inside the readcheck safe zone and below the brand bug, which is
+        // top-left in 9:16 (y 140–180) and top-right in 16:9 (y 66–96): anchor 9:16 top cards at
+        // y 204 and 16:9 top-right cards at y 120 so neither collides with it.
+        const rightInset = shortsSafeArea ? 136 : isPortrait ? 64 : 88;
         const bottomInset = shortsSafeArea ? 312 : 148;
+        const sideInset = isPortrait ? 64 : 88;
 
         const posStyle: React.CSSProperties =
           card.position === "top-right"
-            ? { top: isPortrait ? 140 : 80, right: rightInset }
+            ? { top: isPortrait ? 204 : 120, right: rightInset }
             : card.position === "bottom-left"
-              ? { bottom: bottomInset, left: isPortrait ? 48 : 88 }
+              ? { bottom: bottomInset, left: sideInset }
               : card.position === "bottom-center"
                 ? { bottom: bottomInset, left: "50%", transform: "translateX(-50%)" }
                 : card.position === "center"
                   ? { top: "46%", left: "50%", transform: "translate(-50%, -50%)", textAlign: "center" }
-                  : { top: isPortrait ? 140 : 80, left: isPortrait ? 48 : 88 };
+                  : { top: isPortrait ? 204 : 80, left: sideInset };
 
         return (
           <div

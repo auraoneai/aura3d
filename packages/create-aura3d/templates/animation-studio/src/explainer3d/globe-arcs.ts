@@ -18,6 +18,7 @@ import {
   type V3
 } from "./math.js";
 import {
+  EXPLAINER_LABEL_SIZE,
   rigNodeId,
   setRigVisible,
   type Explainer3DBeat,
@@ -112,7 +113,7 @@ export function planGlobeArcs(beat: Explainer3DBeat, p: Explainer3DParamsOf<"glo
         .toJSON()
     );
     const labelNode = labels
-      .billboard(pin.label, { name: lab, position: [...labelPos], anchorWorldPosition: [...surface], leader: true, size: 0.3 })
+      .billboard(pin.label, { name: lab, position: [...labelPos], anchorWorldPosition: [...surface], leader: true, size: EXPLAINER_LABEL_SIZE })
       .runtime({ id: lab })
       .toJSON();
     nodes.push(labelNode);

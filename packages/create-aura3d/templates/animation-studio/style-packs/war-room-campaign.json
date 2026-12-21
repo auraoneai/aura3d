@@ -61,8 +61,8 @@
     "beatPunch": false
   },
   "explainer3d": [
-    "terrain-route",
-    "label-leaders"
+    "label-leaders",
+    "monument-type"
   ],
   "audio": {
     "proceduralBed": "archive_strings",

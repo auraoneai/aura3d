@@ -11,6 +11,7 @@ import { Trailer15 } from "./scenes/Trailer15";
 import { Voice20 } from "./scenes/Voice20";
 import type { EditorialCompositionProps } from "./types";
 import { ReadcheckProbe } from "./components/readcheck/ReadcheckProbe";
+import { LocaleScope } from "./components/locale/LocaleContext";
 
 /**
  * Wraps a composition so `props.readcheckProbe === true` mounts the ReadcheckProbe overlay,
@@ -19,12 +20,16 @@ import { ReadcheckProbe } from "./components/readcheck/ReadcheckProbe";
 function withReadcheckProbe(
   Scene: React.FC<EditorialCompositionProps>
 ): React.FC<EditorialCompositionProps> {
-  const Wrapped: React.FC<EditorialCompositionProps> = (props) => (
-    <>
-      <Scene {...props} />
-      {props.readcheckProbe ? <ReadcheckProbe /> : null}
-    </>
-  );
+  const Wrapped: React.FC<EditorialCompositionProps> = (props) => {
+    const body = (
+      <>
+        <Scene {...props} />
+        {props.readcheckProbe ? <ReadcheckProbe /> : null}
+      </>
+    );
+    // Only localized documents get the lang/dir scope, so default renders stay byte-identical.
+    return props.locale ? <LocaleScope locale={props.locale}>{body}</LocaleScope> : body;
+  };
   Wrapped.displayName = `WithReadcheckProbe(${Scene.displayName ?? Scene.name ?? "Scene"})`;
   return Wrapped;
 }

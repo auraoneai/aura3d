@@ -9,6 +9,7 @@ import {
   easeOutCubic,
   eulerFromDirection,
   orbitPose,
+  projectToNdc,
   resolveLeaderSide,
   v3add,
   v3length,
@@ -17,6 +18,7 @@ import {
   type V3
 } from "./math.js";
 import {
+  EXPLAINER_LABEL_SIZE,
   rigNodeId,
   setRigVisible,
   type Explainer3DBeat,
@@ -28,6 +30,22 @@ import {
 
 const LEADER_REACH = 0.95;
 const LEADER_LIFT = 0.42;
+const LABEL_SIZE = EXPLAINER_LABEL_SIZE;
+/** Highest NDC y a label may sit at before it flips below its anchor (16:9 safe top ≈ y 72 px + glyph height). */
+const SAFE_TOP_NDC = 0.78;
+/** Widest NDC |x| a label box edge may reach (safe zone x 96/1920 ≈ 72/1080 ≈ 0.9 NDC, with margin). */
+const SAFE_SIDE_NDC = 0.86;
+
+/**
+ * Half-width of a label box in NDC x. Mirrors the engine label layer's pixel estimate
+ * (`text.length * fontSize * 0.58 + 12` at 19 px for EXPLAINER_LABEL_SIZE) over a 1080 px short side.
+ */
+function labelHalfWidthNdc(text: string, aspect: number): number {
+  const shortSidePx = 1080;
+  const frameWidthPx = aspect >= 1 ? shortSidePx * aspect : shortSidePx;
+  const boxPx = text.length * 19 * 0.58 + 12;
+  return boxPx / frameWidthPx;
+}
 const DRAW_SEC = 0.35;
 
 export function planLabelLeaders(beat: Explainer3DBeat, p: Explainer3DParamsOf<"label-leaders">, anchor: V3): Explainer3DPlan {
@@ -56,11 +74,11 @@ export function planLabelLeaders(beat: Explainer3DBeat, p: Explainer3DParamsOf<"
         .runtime({ id: line })
         .toJSON()
     );
-    const labelNode = labels.billboard(a.text, { name: lab, position: [...labelPos], size: 0.32, leader: false }).runtime({ id: lab }).toJSON();
+    const labelNode = labels.billboard(a.text, { name: lab, position: [...labelPos], size: LABEL_SIZE, leader: false }).runtime({ id: lab }).toJSON();
     nodes.push(labelNode);
     labelNodes.push(labelNode);
     ids.push(dot, line, lab);
-    return { dot, line, lab, wp, sideSpec: a.side };
+    return { dot, line, lab, wp, sideSpec: a.side, text: a.text };
   });
   const duration = beat.endSec - beat.startSec;
   let spread = 1;
@@ -91,7 +109,26 @@ export function planLabelLeaders(beat: Explainer3DBeat, p: Explainer3DParamsOf<"
             const appear = 0.1 + i * 0.18;
             const k = easeOutCubic((tl - appear) / DRAW_SEC);
             const side = resolveLeaderSide(part.sideSpec, part.wp, centroid, ctx?.camera, ctx?.aspect);
-            const labelPos = v3add(v3add(part.wp, v3scale(right, side * LEADER_REACH)), [0, LEADER_LIFT, 0]);
+            let lateral = v3add(part.wp, v3scale(right, side * LEADER_REACH));
+            let labelPos = v3add(lateral, [0, LEADER_LIFT, 0]);
+            if (ctx?.camera) {
+              const aspect = ctx.aspect ?? 16 / 9;
+              // Keep the label box inside the frame's side safe bands (narrow 9:16 frames clipped
+              // outer callouts): flip to the other side of its anchor when it would leave them.
+              const ndc = projectToNdc(ctx.camera, aspect, labelPos);
+              const halfW = labelHalfWidthNdc(part.text, aspect);
+              if (ndc && Math.abs(ndc[0]) + halfW > SAFE_SIDE_NDC) {
+                const flipped = v3add(part.wp, v3scale(right, -side * LEADER_REACH));
+                const ndcFlipped = projectToNdc(ctx.camera, aspect, v3add(flipped, [0, LEADER_LIFT, 0]));
+                if (ndcFlipped && Math.abs(ndcFlipped[0]) < Math.abs(ndc[0])) {
+                  lateral = flipped;
+                  labelPos = v3add(lateral, [0, LEADER_LIFT, 0]);
+                }
+              }
+              // Keep the label inside the frame's top safe band: drop it below the anchor instead.
+              const ndcTop = projectToNdc(ctx.camera, aspect, labelPos);
+              if (ndcTop && ndcTop[1] > SAFE_TOP_NDC) labelPos = v3add(lateral, [0, -LEADER_LIFT, 0]);
+            }
             const dir = v3sub(labelPos, part.wp);
             const len = v3length(dir) * k;
             setRigVisible(dot, tl >= appear);

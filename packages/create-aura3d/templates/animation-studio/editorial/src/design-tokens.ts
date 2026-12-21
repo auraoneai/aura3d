@@ -25,11 +25,47 @@ export const COLORS = {
   coral: "#FF7B6B",
 } as const;
 
-export const FONT_DISPLAY =
-  'Inter, "SF Pro Display", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+/**
+ * Non-Latin fallback faces appended to every stack (before the generic family). Fonts only
+ * apply to glyphs earlier faces lack, so Latin rendering is unchanged while CJK, Arabic and
+ * Hebrew text from `scene localize` gets consistent system faces instead of ad-hoc fallback.
+ */
+export const LOCALE_FALLBACK_FACES =
+  '"PingFang SC", "Hiragino Sans", "Noto Sans CJK SC", "Noto Sans CJK JP", "Noto Sans CJK KR", "Apple SD Gothic Neo", "Microsoft YaHei", "Geeza Pro", "Noto Sans Arabic", "Noto Sans Hebrew", "Arial Hebrew"';
 
-export const FONT_MONO =
-  '"JetBrains Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+/** Insert `LOCALE_FALLBACK_FACES` before the trailing generic family of a CSS font stack. */
+export function withLocaleFallbacks(stack: string): string {
+  const generic = /,\s*(sans-serif|serif|monospace|cursive|fantasy|system-ui)\s*$/i;
+  const m = stack.match(generic);
+  return m ? `${stack.slice(0, m.index)}, ${LOCALE_FALLBACK_FACES}${m[0]}` : `${stack}, ${LOCALE_FALLBACK_FACES}`;
+}
+
+export const FONT_DISPLAY = withLocaleFallbacks(
+  'Inter, "SF Pro Display", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+);
+
+export const FONT_MONO = withLocaleFallbacks(
+  '"JetBrains Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace'
+);
+
+const CJK_LANGS: ReadonlySet<string> = new Set(["zh", "ja", "ko"]);
+const RTL_LANGS: ReadonlySet<string> = new Set(["ar", "he", "iw", "fa", "ur"]);
+
+export interface LocaleInfo {
+  /** BCP-47 tag used for the `lang` attribute (drives Han glyph selection: zh vs ja vs ko). */
+  readonly lang: string;
+  readonly cjk: boolean;
+  readonly rtl: boolean;
+  readonly dir: "ltr" | "rtl";
+}
+
+/** Locale facts for an EpisodeDocument `locale` (default "en"). */
+export function localeInfo(locale?: string | null): LocaleInfo {
+  const lang = (locale ?? "").trim() || "en";
+  const primary = lang.toLowerCase().split(/[-_]/)[0] ?? "en";
+  const rtl = RTL_LANGS.has(primary);
+  return { lang, cjk: CJK_LANGS.has(primary), rtl, dir: rtl ? "rtl" : "ltr" };
+}
 
 /**
  * Style Pack font tokens → system font stacks only (no webfont downloads; the
@@ -37,16 +73,20 @@ export const FONT_MONO =
  */
 export const FONT_TOKENS: Readonly<Record<FontToken, string>> = {
   "display-grotesk": FONT_DISPLAY,
-  "editorial-serif":
-    '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif',
-  "serif-italic":
-    '"Hoefler Text", "Iowan Old Style", Georgia, "Palatino Linotype", "Times New Roman", serif',
+  "editorial-serif": withLocaleFallbacks(
+    '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif'
+  ),
+  "serif-italic": withLocaleFallbacks(
+    '"Hoefler Text", "Iowan Old Style", Georgia, "Palatino Linotype", "Times New Roman", serif'
+  ),
   mono: FONT_MONO,
-  rounded:
-    'ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Varela Round", system-ui, -apple-system, sans-serif',
-  "condensed-impact":
-    'Impact, Haettenschweiler, "Arial Narrow Bold", "Franklin Gothic Bold", "Helvetica Neue", Arial, sans-serif',
-  handwritten: '"Bradley Hand", "Segoe Print", "Chalkboard SE", "Comic Sans MS", "Marker Felt", cursive',
+  rounded: withLocaleFallbacks(
+    'ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Varela Round", system-ui, -apple-system, sans-serif'
+  ),
+  "condensed-impact": withLocaleFallbacks(
+    'Impact, Haettenschweiler, "Arial Narrow Bold", "Franklin Gothic Bold", "Helvetica Neue", Arial, sans-serif'
+  ),
+  handwritten: withLocaleFallbacks('"Bradley Hand", "Segoe Print", "Chalkboard SE", "Comic Sans MS", "Marker Felt", cursive'),
 };
 
 export interface ResolvedFonts {

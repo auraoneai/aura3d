@@ -111,6 +111,8 @@ export interface EpisodeDocumentSubset {
   readonly youtube?: {
     readonly title?: string;
   };
+  /** BCP-47 locale (forwarded so the editorial layer sets lang/dir and mirrors RTL anchors). */
+  readonly locale?: string;
   /** ExplainerMotion Foley events (beat punch source). */
   readonly soundEvents?: readonly { readonly id: string; readonly t: number; readonly sfx: string; readonly punch?: boolean }[];
 }
@@ -639,6 +641,7 @@ export function buildCompositionProps(options: {
     ...(plateVideoUrl ? { plateVideoUrl } : {}),
     ...(cutawayUrlMap && Object.keys(cutawayUrlMap).length > 0 ? { cutawayUrlMap } : {}),
     ...(soundEvents.length > 0 ? { soundEvents } : {}),
+    ...(doc?.locale && doc.locale !== "en" ? { locale: doc.locale } : {}),
   };
 }
 

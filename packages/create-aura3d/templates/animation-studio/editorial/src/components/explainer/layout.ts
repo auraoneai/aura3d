@@ -169,9 +169,27 @@ function anchorBox(size: { w: number; h: number }, position: OverlayCardPosition
   }
 }
 
-/** Clamps a pixel box into the safe zone (and the Shorts right rail when requested). */
-export function clampBoxToSafeZone(box: PixelBox, width: number, height: number, shortsSafeArea: boolean): PixelBox {
+/**
+ * Explainer cards lay out inside the readcheck safe zone minus an inset: `BRAND_BAND` at the top
+ * keeps them clear of the channel brand bug (top-left in 9:16, top-right in 16:9; it measured
+ * y 140–180 / 66–96), and `EDGE_INSET` absorbs glyph overhang and entrance transforms that put
+ * text 1 px past the box edge on real renders.
+ */
+export const BRAND_BAND_PX = { portrait: 64, landscape: 40 } as const;
+export const EDGE_INSET_PX = 8;
+
+export function cardZoneFor(width: number, height: number): SafeZone {
   const zone = safeZoneFor(width, height);
+  const portrait = height > width;
+  const k = Math.min(width, height) / 1080;
+  const inset = EDGE_INSET_PX * k;
+  const band = (portrait ? BRAND_BAND_PX.portrait : BRAND_BAND_PX.landscape) * k;
+  return { x0: zone.x0 + inset, y0: zone.y0 + band, x1: zone.x1 - inset, y1: zone.y1 - inset };
+}
+
+/** Clamps a pixel box into the card zone (and the Shorts right rail when requested). */
+export function clampBoxToSafeZone(box: PixelBox, width: number, height: number, shortsSafeArea: boolean): PixelBox {
+  const zone = cardZoneFor(width, height);
   const portrait = height > width;
   const w = Math.min(box.w, zone.x1 - zone.x0);
   const h = Math.min(box.h, zone.y1 - zone.y0);
@@ -211,7 +229,7 @@ export function resolveOverlayBox(
   const defaults = EXPLAINER_DEFAULT_BOXES[kind];
   const norm = portrait ? defaults.portrait : defaults.landscape;
   const px: PixelBox = { x: norm.x * width, y: norm.y * height, w: norm.w * width, h: norm.h * height };
-  const placed = card.position ? anchorBox(px, card.position, safeZoneFor(width, height)) : px;
+  const placed = card.position ? anchorBox(px, card.position, cardZoneFor(width, height)) : px;
   return clampBoxToSafeZone(placed, width, height, shortsSafeArea);
 }
 

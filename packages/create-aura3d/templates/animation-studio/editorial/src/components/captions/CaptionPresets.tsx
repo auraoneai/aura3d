@@ -32,15 +32,17 @@ function captionPlacement(
   shortsSafeArea: boolean,
   anchor: "bottom" | "center" | "ticker"
 ): React.CSSProperties {
-  const right = shortsSafeArea ? 136 : isPortrait ? 52 : 160;
-  const left = isPortrait ? 52 : 160;
+  // Text boxes must end inside the readcheck safe zone: 16:9 bottom edge ≤ 988 px (→ ≥ 92 px
+  // from the bottom) and x 96–1824; 9:16 bottom ≤ 1700 px (→ ≥ 220 px) and x 72–1008.
+  const right = shortsSafeArea ? 136 : isPortrait ? 72 : 160;
+  const left = isPortrait ? 72 : 160;
   if (anchor === "center") {
     return { position: "absolute", left, right, top: isPortrait ? "50%" : "56%", transform: "translateY(-50%)" };
   }
   if (anchor === "ticker") {
-    return { position: "absolute", left: 0, right: 0, bottom: shortsSafeArea ? 300 : isPortrait ? 180 : 72 };
+    return { position: "absolute", left: 0, right: 0, bottom: shortsSafeArea ? 300 : isPortrait ? 232 : 100 };
   }
-  return { position: "absolute", left, right, bottom: shortsSafeArea ? 300 : isPortrait ? 200 : 76 };
+  return { position: "absolute", left, right, bottom: shortsSafeArea ? 300 : isPortrait ? 232 : 100 };
 }
 
 function useCaptionFrame(dialogue: readonly PlateDialogueEntry[], wordsPerPage: number): CaptionFrame | null {
@@ -65,7 +67,8 @@ const SpeakerChip: React.FC<{ readonly name: string; readonly color: string; rea
       padding: "4px 12px",
       borderRadius: 999,
       fontFamily: font,
-      fontSize: 18,
+      fontSize: 22,
+      lineHeight: "30px",
       fontWeight: 700,
       letterSpacing: 2,
       textTransform: "uppercase",

@@ -51,6 +51,7 @@ import {
 import {
   bindExplainer3DPlan,
   planExplainer3DBeats,
+  labelBurnInstruction,
   projectedLabelBox,
   type Explainer3DRig,
   type Label3DBox
@@ -134,12 +135,75 @@ export async function collectProjectedLabelBoxes(t: number): Promise<Label3DBox[
   const stage = activeLabelStage;
   if (!stage) return [];
   if (Math.abs(stage.lastRenderedTime() - t) > 1e-6) await stage.seek(t);
-  const projected = stage.app.diagnostics().labels ?? [];
-  const cssW = stage.canvas.clientWidth || stage.canvas.width;
-  const cssH = stage.canvas.clientHeight || stage.canvas.height;
-  const sx = stage.canvas.width / Math.max(1, cssW);
-  const sy = stage.canvas.height / Math.max(1, cssH);
-  return projected.filter((label) => label.visible).map((label) => projectedLabelBox(label, sx, sy));
+  const { labels: shown, sx, sy } = visibleStageLabels(stage.app, stage.canvas);
+  return shown.map((label) => projectedLabelBox(label, sx, sy));
+}
+
+type StageProjectedLabel = NonNullable<ReturnType<AuraApp["diagnostics"]>["labels"]>[number];
+
+/**
+ * Engine-projected world labels that are actually on screen, plus the CSS→plate pixel scale.
+ * A label whose runtime node is hidden (`setVisible(false)`, e.g. an explainer rig outside its
+ * beat window) is dropped even when the projection still reports it: the engine projects hidden
+ * labels at the world origin rather than marking them invisible.
+ */
+function visibleStageLabels(
+  app: AuraApp,
+  canvas: HTMLCanvasElement
+): { readonly labels: readonly StageProjectedLabel[]; readonly sx: number; readonly sy: number } {
+  const projected = app.diagnostics().labels ?? [];
+  const cssW = canvas.clientWidth || canvas.width;
+  const cssH = canvas.clientHeight || canvas.height;
+  const nodes = (app as unknown as { nodes?: { get(id: string): { readonly visible?: boolean } | undefined } }).nodes;
+  const labels = projected.filter((label) => label.visible && nodes?.get(label.id)?.visible !== false);
+  return { labels, sx: canvas.width / Math.max(1, cssW), sy: canvas.height / Math.max(1, cssH) };
+}
+
+/**
+ * Paint the on-screen world labels onto a captured plate frame. Engine `labels.*` render as DOM
+ * overlays, so a canvas pixel capture never contains them; without this, every explainer callout
+ * (label leaders, globe pins, chart ticks, exploded-view parts) would be missing from the video.
+ * Geometry comes from `labelBurnInstruction`, the same box readcheck measures.
+ */
+async function burnWorldLabels(app: AuraApp, canvas: HTMLCanvasElement, dataUrl: string): Promise<string> {
+  const { labels: shown, sx, sy } = visibleStageLabels(app, canvas);
+  const instructions = shown
+    .map((label) => labelBurnInstruction(label, sx, sy))
+    .filter((i): i is NonNullable<typeof i> => i !== null);
+  if (instructions.length === 0) return dataUrl;
+  const img = new Image();
+  img.src = dataUrl;
+  await img.decode();
+  const out = document.createElement("canvas");
+  out.width = img.naturalWidth || canvas.width;
+  out.height = img.naturalHeight || canvas.height;
+  const ctx = out.getContext("2d");
+  if (!ctx) return dataUrl;
+  ctx.drawImage(img, 0, 0);
+  for (const ins of instructions) {
+    const { x0, y0, x1, y1 } = ins.box;
+    ctx.globalAlpha = ins.alpha;
+    if (ins.leader) {
+      ctx.strokeStyle = ins.color;
+      ctx.lineWidth = Math.max(1.5, ins.fontPx * 0.09);
+      ctx.beginPath();
+      ctx.moveTo(ins.leader.x0, ins.leader.y0);
+      ctx.lineTo(ins.leader.x1, ins.leader.y1);
+      ctx.stroke();
+    }
+    const r = Math.min(10, (y1 - y0) / 2);
+    ctx.fillStyle = ins.background;
+    ctx.beginPath();
+    ctx.roundRect(x0, y0, x1 - x0, y1 - y0, r);
+    ctx.fill();
+    ctx.fillStyle = ins.color;
+    ctx.font = `700 ${ins.fontPx.toFixed(1)}px Inter, "SF Pro Display", system-ui, -apple-system, "PingFang SC", "Noto Sans CJK SC", "Geeza Pro", sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(ins.text, (x0 + x1) / 2, (y0 + y1) / 2, Math.max(1, x1 - x0 - 8));
+  }
+  ctx.globalAlpha = 1;
+  return out.toDataURL("image/png");
 }
 
 const BANNED_WARNING_RE =
@@ -3136,11 +3200,12 @@ export async function mountBroadcastStageHost(
   liveWindow.__auraDisposeStage__ = disposeStage;
   window.addEventListener("pagehide", disposeStage, { once: true });
   liveWindow.__auraCapturePng__ = async (): Promise<string> => {
+    let dataUrl: string | undefined;
     if (typeof app.screenshotAsync === "function") {
       const shot = await app.screenshotAsync();
-      if (shot?.dataUrl) return shot.dataUrl;
+      if (shot?.dataUrl) dataUrl = shot.dataUrl;
     }
-    return canvas.toDataURL("image/png");
+    return burnWorldLabels(app, canvas, dataUrl ?? canvas.toDataURL("image/png"));
   };
   liveWindow.__AURA_LIVE_ROUTE_READY__ = {
     ready: true,

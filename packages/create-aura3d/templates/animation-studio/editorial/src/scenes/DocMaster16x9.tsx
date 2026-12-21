@@ -248,6 +248,13 @@ export const DocMaster16x9: React.FC<EditorialCompositionProps> = ({
         const coveredByExplicit = explicitChapterOverlays.some(
           (ov) => ov.startSec <= shot.startSec + 0.5 && ov.endSec >= shot.startSec
         );
+        // A beat that already carries its own headline card (storyboarded explainers put one on
+        // every shot) owns the top-left text slot; stacking an automatic slate there collides.
+        // The chapter still reaches YouTube via the mixed MP4's chapter metadata.
+        const headlinedBeat = (editorial?.overlays ?? []).some(
+          (ov) => ov.kind !== "chapter" && ov.startSec < slateEnd && ov.endSec > shot.startSec
+        );
+        if (headlinedBeat) return null;
         if (coveredByExplicit || currentSec < shot.startSec || currentSec > slateEnd) {
           return null;
         }

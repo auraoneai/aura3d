@@ -286,3 +286,29 @@ describe("CLI argument guards (no file writes, no paid calls)", () => {
     expect(checkAudioSyncArgs(["--voice", "v1", "--procedural-bed=docu_drone", "--repace", "--dry-run"])).toEqual({});
   });
 });
+
+describe("scene mix default video", () => {
+  it("prefers the latest passing editorial render, then the 3D plate", async () => {
+    const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const { tmpdir } = await import("node:os");
+    const { resolveDefaultMixVideo } = await import("../scripts/mix-broadcast");
+    const root = mkdtempSync(join(tmpdir(), "mixvid-"));
+    try {
+      expect(resolveDefaultMixVideo(root)).toBeUndefined();
+      mkdirSync(join(root, "dist/episodes/scene"), { recursive: true });
+      writeFileSync(join(root, "dist/episodes/scene/episode-3d.mp4"), "x");
+      expect(resolveDefaultMixVideo(root)).toBe(join(root, "dist/episodes/scene/episode-3d.mp4"));
+      mkdirSync(join(root, "dist/episodes/editorial"), { recursive: true });
+      const ed = join(root, "dist/episodes/editorial/DocMaster16x9-16x9.mp4");
+      writeFileSync(ed, "x");
+      writeFileSync(
+        join(root, "dist/episodes/editorial/editorial-summary.json"),
+        JSON.stringify({ renders: [{ outputPath: join(root, "missing.mp4"), passed: true }, { outputPath: ed, passed: true }] })
+      );
+      expect(resolveDefaultMixVideo(root)).toBe(ed);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});

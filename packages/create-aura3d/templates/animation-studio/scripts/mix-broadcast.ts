@@ -32,6 +32,34 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const TEMPLATE_ROOT = resolve(__dirname, "..");
 
+
+/**
+ * Default video for `scene mix` when `--video` is omitted: the most recent passing render listed in
+ * `dist/episodes/editorial/editorial-summary.json` (the composited episode), else the raw 3D plate
+ * `dist/episodes/scene/episode-3d.mp4`. Without this, `scene mix` wrote only `master.wav` and the
+ * documented `mix → qc` sequence had no broadcast MP4 to check.
+ */
+export function resolveDefaultMixVideo(templateRoot: string): string | undefined {
+  const summaryPath = join(templateRoot, "dist", "episodes", "editorial", "editorial-summary.json");
+  if (existsSync(summaryPath)) {
+    try {
+      const summary = JSON.parse(readFileSync(summaryPath, "utf8")) as {
+        readonly renders?: readonly { readonly outputPath?: string; readonly passed?: boolean }[];
+      };
+      const renders = (summary.renders ?? []).filter((r) => r.passed !== false && typeof r.outputPath === "string");
+      for (let i = renders.length - 1; i >= 0; i -= 1) {
+        const out = renders[i]!.outputPath!;
+        const abs = isAbsolute(out) ? out : resolve(templateRoot, out);
+        if (existsSync(abs)) return abs;
+      }
+    } catch {
+      // A malformed summary falls through to the plate.
+    }
+  }
+  const plate = join(templateRoot, "dist", "episodes", "scene", "episode-3d.mp4");
+  return existsSync(plate) ? plate : undefined;
+}
+
 export const DEFAULT_SAMPLE_RATE = 48_000;
 /** -18.06 dB base music bed level relative to full-scale speech. */
 export const BASE_BED_GAIN = 0.125;
@@ -678,7 +706,8 @@ export async function mixBroadcastAudio(options: MixBroadcastOptions = {}): Prom
   const releaseMs = options.releaseMs ?? doc?.audioMaster?.duckReleaseMs ?? DEFAULT_RELEASE_MS;
   const fadeOutMs = options.fadeOutMs ?? DEFAULT_FADE_OUT_MS;
 
-  const videoPath = options.videoPath ? resolve(options.videoPath) : undefined;
+  const videoPath = options.videoPath ? resolve(options.videoPath) : resolveDefaultMixVideo(TEMPLATE_ROOT);
+  if (!options.videoPath && videoPath) console.log(`[mix-broadcast] video: ${videoPath} (latest composed render; pass --video to override)`);
   const videoDurationSec = videoPath && existsSync(videoPath) ? await probeMediaDurationSec(videoPath) : null;
   const durationSec = Math.max(0.5, videoDurationSec ?? beatSheet.totalDurationSec ?? doc?.duration ?? 10);
 

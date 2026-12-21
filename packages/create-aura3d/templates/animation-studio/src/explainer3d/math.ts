@@ -826,6 +826,58 @@ export function projectedLabelBox(label: ProjectedLabelLike, scaleX = 1, scaleY 
   };
 }
 
+/** One engine world label to paint onto a captured plate frame (plate pixels). */
+export interface LabelBurnInstruction {
+  readonly text: string;
+  readonly box: { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number };
+  readonly fontPx: number;
+  readonly color: string;
+  readonly background: string;
+  readonly alpha: number;
+  /** Leader line from the box edge to the projected anchor (plate pixels), when the label has one. */
+  readonly leader?: { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number };
+}
+
+/**
+ * Burn-in layout for an engine-projected label. Engine `labels.*` are DOM overlays, so a canvas
+ * pixel capture never contains them; the plate renderer paints these instead. The box is exactly
+ * `projectedLabelBox`'s, so what viewers see is what readcheck measured.
+ */
+export function labelBurnInstruction(
+  label: ProjectedLabelLike & {
+    readonly color?: string;
+    readonly background?: string;
+    readonly leader?: boolean;
+    readonly anchorX?: number;
+    readonly anchorY?: number;
+  },
+  scaleX = 1,
+  scaleY = 1
+): LabelBurnInstruction | null {
+  if (!label.visible || !label.text.trim()) return null;
+  const b = projectedLabelBox(label, scaleX, scaleY);
+  if (b.alpha <= 0.01) return null;
+  const leader =
+    label.leader && label.anchorX !== undefined && label.anchorY !== undefined
+      ? (() => {
+          const ax = label.anchorX * scaleX;
+          const ay = label.anchorY * scaleY;
+          const cx = clamp(ax, b.x0, b.x1);
+          const cy = clamp(ay, b.y0, b.y1);
+          return Math.hypot(ax - cx, ay - cy) > 2 ? { x0: cx, y0: cy, x1: ax, y1: ay } : undefined;
+        })()
+      : undefined;
+  return {
+    text: label.text,
+    box: { x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1 },
+    fontPx: Math.max(11, label.fontSize * scaleY),
+    color: label.color && label.color.trim() ? label.color : "#f8fafc",
+    background: label.background && label.background.trim() ? label.background : "rgba(7, 12, 21, 0.78)",
+    alpha: b.alpha,
+    ...(leader ? { leader } : {})
+  };
+}
+
 /**
  * Readcheck sample times for plate label export: every shot start + 0.3 s and every 0.5 s,
  * clipped to `[0, duration)`, deduped, sorted, evenly thinned to at most `cap` (shot samples kept first).

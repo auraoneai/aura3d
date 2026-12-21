@@ -168,6 +168,13 @@ export function setRigVisible(handle: RigNodeHandle | undefined, visible: boolea
   if (handle && handle.visible !== visible) handle.setVisible(visible);
 }
 
+/**
+ * World `size` for explainer world labels. The engine maps size → CSS font px as
+ * `round(size * 46)` (clamped 11–26); a ≥ 28 px readcheck line box needs ≥ 17 px font, so every
+ * rig label uses at least this size.
+ */
+export const EXPLAINER_LABEL_SIZE = 0.42;
+
 /** Runtime id / label name convention for explainer nodes. */
 export function rigNodeId(beatId: string, part: string): string {
   return `x3d:${beatId}:${part}`;

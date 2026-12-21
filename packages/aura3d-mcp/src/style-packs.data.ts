@@ -855,8 +855,8 @@ export const STYLE_PACKS: readonly Record<string, unknown>[] = [
       "beatPunch": false
     },
     "explainer3d": [
-      "terrain-route",
-      "label-leaders"
+      "label-leaders",
+      "monument-type"
     ],
     "audio": {
       "proceduralBed": "editorial_pulse",
@@ -3088,8 +3088,8 @@ export const STYLE_PACKS: readonly Record<string, unknown>[] = [
       "beatPunch": false
     },
     "explainer3d": [
-      "terrain-route",
-      "label-leaders"
+      "label-leaders",
+      "monument-type"
     ],
     "audio": {
       "proceduralBed": "archive_strings",

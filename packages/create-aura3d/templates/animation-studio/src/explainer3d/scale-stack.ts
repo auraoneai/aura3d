@@ -7,6 +7,7 @@ import { instances, labels, material, model, type AuraSceneNode } from "@aura3d/
 import { modelAssetBounds, requireModelAsset } from "./cutaway.js";
 import { clamp01, composeMatrixInto, hashStringSeed, layoutBounds, orbitPose, revealCount, stackLayout, v3add, type V3 } from "./math.js";
 import {
+  EXPLAINER_LABEL_SIZE,
   rigNodeId,
   setRigVisible,
   type Explainer3DBeat,
@@ -49,7 +50,7 @@ export function planScaleStack(beat: Explainer3DBeat, p: Explainer3DParamsOf<"sc
   }
   const countLabelId = id("count");
   const countLabel = labels
-    .billboard(`${p.count.toLocaleString("en-US")} ×`, { name: countLabelId, position: [...v3add(anchor, [0, box.max[1] + 0.35, 0])], size: 0.36 })
+    .billboard(`${p.count.toLocaleString("en-US")} ×`, { name: countLabelId, position: [...v3add(anchor, [0, box.max[1] + 0.35, 0])], size: EXPLAINER_LABEL_SIZE })
     .runtime({ id: countLabelId })
     .toJSON();
   nodes.push(countLabel);

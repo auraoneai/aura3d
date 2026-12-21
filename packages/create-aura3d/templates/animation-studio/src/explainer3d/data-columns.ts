@@ -6,6 +6,7 @@
 import { charts, labels, type AuraSceneNode } from "@aura3d/engine";
 import { clamp01, columnGrowProgress, lerp, v3add, type V3 } from "./math.js";
 import {
+  EXPLAINER_LABEL_SIZE,
   rigNodeId,
   setRigVisible,
   type Explainer3DBeat,
@@ -120,7 +121,7 @@ export function planDataColumns(beat: Explainer3DBeat, p: Explainer3DParamsOf<"d
   const halfSpan = ((grid - 1) / 2) * BAR_SPACING;
   (p.colLabels ?? []).forEach((text, c) => {
     const nid = id(`col${c}`);
-    const node = labels.axisTick(text, { name: nid, position: [...v3add(anchor, [(c - (grid - 1) / 2) * BAR_SPACING, 0.14, halfSpan + 1.02])], size: 0.24 }).runtime({ id: nid }).toJSON();
+    const node = labels.axisTick(text, { name: nid, position: [...v3add(anchor, [(c - (grid - 1) / 2) * BAR_SPACING, 0.14, halfSpan + 1.02])], size: EXPLAINER_LABEL_SIZE }).runtime({ id: nid }).toJSON();
     nodes.push(node);
     labelNodes.push(node);
     ids.push(nid);
@@ -128,7 +129,7 @@ export function planDataColumns(beat: Explainer3DBeat, p: Explainer3DParamsOf<"d
   });
   (p.rowLabels ?? []).forEach((text, r) => {
     const nid = id(`row${r}`);
-    const node = labels.axisTick(text, { name: nid, position: [...v3add(anchor, [-halfSpan - 1.02, 0.14, (r - (grid - 1) / 2) * BAR_SPACING])], size: 0.24 }).runtime({ id: nid }).toJSON();
+    const node = labels.axisTick(text, { name: nid, position: [...v3add(anchor, [-halfSpan - 1.02, 0.14, (r - (grid - 1) / 2) * BAR_SPACING])], size: EXPLAINER_LABEL_SIZE }).runtime({ id: nid }).toJSON();
     nodes.push(node);
     labelNodes.push(node);
     ids.push(nid);

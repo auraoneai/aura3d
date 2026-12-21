@@ -444,3 +444,38 @@ describe("explain3d CLI", () => {
     expect(await runExplain3dVerb(["bogus"])).toBe(1);
   }, 60_000);
 });
+
+describe("plate label burn-in", () => {
+  it("paints exactly the box readcheck measures, and skips hidden labels", async () => {
+    const { labelBurnInstruction, projectedLabelBox } = await import("../src/explainer3d/math");
+    const label = {
+      text: "Result is",
+      x: 500,
+      y: 300,
+      fontSize: 19,
+      visible: true,
+      occlusionOpacity: 1,
+      color: "#ffffff",
+      background: "rgba(0,0,0,0.5)",
+      leader: true,
+      anchorX: 500,
+      anchorY: 400
+    };
+    const ins = labelBurnInstruction(label, 1, 1)!;
+    const box = projectedLabelBox(label, 1, 1);
+    expect(ins.box).toEqual({ x0: box.x0, y0: box.y0, x1: box.x1, y1: box.y1 });
+    expect(box.y1 - box.y0).toBeGreaterThanOrEqual(28);
+    expect(ins.leader).toMatchObject({ x1: 500, y1: 400 });
+    expect(labelBurnInstruction({ ...label, visible: false })).toBeNull();
+    expect(labelBurnInstruction({ ...label, text: "  " })).toBeNull();
+    const scaled = labelBurnInstruction(label, 2, 2)!;
+    expect(scaled.fontPx).toBe(38);
+    expect(scaled.box.x0).toBeCloseTo(box.x0 * 2, 6);
+  });
+
+  it("sizes every rig label to a readable >= 28 px line box", async () => {
+    const { EXPLAINER_LABEL_SIZE } = await import("../src/explainer3d/types");
+    const fontPx = Math.max(11, Math.min(26, Math.round(EXPLAINER_LABEL_SIZE * 46)));
+    expect(fontPx * 1.35 + 6).toBeGreaterThanOrEqual(28);
+  });
+});

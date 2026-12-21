@@ -7,6 +7,7 @@ import { labels, model, type AuraSceneNode } from "@aura3d/engine";
 import { modelAssetBounds, requireModelAsset } from "./cutaway.js";
 import { explodedOffsets, explodeProgress, orbitPose, v3add, v3normalize, v3scale, type V3 } from "./math.js";
 import {
+  EXPLAINER_LABEL_SIZE,
   rigNodeId,
   setRigVisible,
   type Explainer3DBeat,
@@ -34,7 +35,7 @@ export function planExplodedView(beat: Explainer3DBeat, p: Explainer3DParamsOf<"
     const nid = id(`label${i}`);
     const k = parts.indexOf(l.part);
     const pos = v3add(v3add(anchor, k >= 0 ? offsets[k]! : [0, 0, 0]), [0, size * 0.35, 0]);
-    const node = labels.billboard(l.label, { name: nid, position: [...pos], size: 0.3, leader: true, anchorWorldPosition: [...v3add(anchor, k >= 0 ? offsets[k]! : [0, 0, 0])] }).runtime({ id: nid }).toJSON();
+    const node = labels.billboard(l.label, { name: nid, position: [...pos], size: EXPLAINER_LABEL_SIZE, leader: true, anchorWorldPosition: [...v3add(anchor, k >= 0 ? offsets[k]! : [0, 0, 0])] }).runtime({ id: nid }).toJSON();
     nodes.push(node);
     labelNodes.push(node);
     ids.push(nid);

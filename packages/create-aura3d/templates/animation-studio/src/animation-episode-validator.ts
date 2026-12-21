@@ -11,6 +11,7 @@
  * only keep a scene from being broken, not make it good.
  */
 
+import { validateExplainer3DBeats } from "./explainer3d/validate";
 import {
   EXPLAINER_OVERLAY_KINDS,
   validateEpisodeDocumentShape,
@@ -134,7 +135,9 @@ function validateCameraRail(label: string, rail: ShotCameraRailSpec, errors: str
 
 export function validateEpisodeDocument(doc: EpisodeDocument, opts: ValidateOptions = {}): EpisodeDocumentValidation {
   const shape = validateEpisodeDocumentShape(doc);
-  const errors: string[] = [...shape.errors];
+  // Per-kind 3D explainer parameter checks (the same ones the stage host enforces at mount),
+  // so `scene validate` rejects a beat before a real-GPU render does.
+  const errors: string[] = [...shape.errors, ...validateExplainer3DBeats(doc.explainer3d ?? [])];
   const warnings: string[] = [];
 
   // 0. An empty cast is a valid skeleton (fresh prompt-built scene) — warn so the agent knows

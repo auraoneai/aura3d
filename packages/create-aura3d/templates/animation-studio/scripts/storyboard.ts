@@ -74,6 +74,43 @@ const ABBREVIATIONS = [
 const ABBREV_RE = new RegExp(`(?:^|\\s|\\()(?:${ABBREVIATIONS.map((a) => a.replace(/\./g, "\\.")).join("|")})$`, "i");
 
 /** Split narration into sentences without breaking on abbreviations, initials or decimals. */
+
+/** Fit lon/lat places into normalized [u, v] tile coordinates (north up, 12% margin). */
+
+/**
+ * Map free text onto the engine's extruded `text3D` glyph set (A–Z, 0–9, space, '.', '-'):
+ * uppercase, "×" → "X", "%" → " PCT", "$" → "USD ", thousands separators dropped, anything
+ * else removed. Returns "" when nothing printable remains (the beat is then skipped).
+ */
+export function toMonumentText(raw: string): string {
+  return raw
+    .toUpperCase()
+    .replace(/[×x✕]/gi, "X")
+    .replace(/%/g, " PCT")
+    .replace(/\$/g, "USD ")
+    .replace(/(\d),(?=\d{3}\b)/g, "$1")
+    .replace(/[–—]/g, "-")
+    .replace(/[^A-Z0-9 .\-]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function normalizeRouteToTile(
+  places: readonly { readonly lon: number; readonly lat: number }[]
+): (readonly [number, number])[] {
+  const lons = places.map((p) => p.lon);
+  const lats = places.map((p) => p.lat);
+  const [minLon, maxLon, minLat, maxLat] = [Math.min(...lons), Math.max(...lons), Math.min(...lats), Math.max(...lats)];
+  const span = Math.max(maxLon - minLon, maxLat - minLat, 1e-6);
+  const margin = 0.12;
+  const scale = (1 - 2 * margin) / span;
+  // Keep aspect: centre the shorter axis inside the tile.
+  const offU = (1 - (maxLon - minLon) * scale) / 2;
+  const offV = (1 - (maxLat - minLat) * scale) / 2;
+  const round = (n: number): number => Math.round(Math.min(1, Math.max(0, n)) * 1e4) / 1e4;
+  return places.map((p) => [round(offU + (p.lon - minLon) * scale), round(offV + (maxLat - p.lat) * scale)] as const);
+}
+
 export function splitSentences(text: string): string[] {
   const clean = text.replace(/\r\n?/g, "\n").replace(/^\s*#.*$/gm, "").replace(/\s*\n\s*\n\s*/g, "\n\n");
   const out: string[] = [];
@@ -237,7 +274,9 @@ export function buildExplainer3DParams(kind: Explainer3DKind, text: string, subj
       };
     case "terrain-route":
       if (places.length < 2) return undefined;
-      return { kind, route: places.slice(0, 8).map((p) => [p.lon, p.lat] as const), flyover: true };
+      // The terrain rig takes normalized [u, v] tile coordinates (0..1, north up), not lon/lat:
+      // fit the places' bounding box into the tile with a 12% margin.
+      return { kind, route: normalizeRouteToTile(places.slice(0, 8)), flyover: true };
     case "data-columns":
       if (values.length === 0) return undefined;
       return {
@@ -255,7 +294,7 @@ export function buildExplainer3DParams(kind: Explainer3DKind, text: string, subj
     }
     case "monument-type": {
       const n = values[0];
-      const word = n ? formatNumber(n) : headlineFor(text, 2).toUpperCase();
+      const word = toMonumentText(n ? formatNumber(n) : headlineFor(text, 2));
       if (!word || word.length > 18) return undefined;
       return { kind, text: word, depth: 0.4, material: "concrete", riseSec: 0.8 };
     }
@@ -277,13 +316,25 @@ export function buildExplainer3DParams(kind: Explainer3DKind, text: string, subj
   }
 }
 
+/**
+ * 3D beat kinds that clash with a set's own geometry: a `history-diorama` already models its
+ * relief and route on the tabletop, so a second free-standing `terrain-route` heightfield at the
+ * same anchor cuts straight through the table (seen on real-GPU plates).
+ */
+export const SET_INCOMPATIBLE_3D: Readonly<Partial<Record<string, readonly Explainer3DKind[]>>> = {
+  // Only callouts sit on the tabletop; rigs with their own large geometry would intersect it.
+  "history-diorama": ["terrain-route", "globe-arcs", "data-columns", "scale-stack", "chain-reaction", "cutaway", "exploded-view"]
+};
+
 function choose3D(
   candidates: readonly Explainer3DKind[],
   text: string,
   subject: Vec3,
-  pack: StylePack | undefined
+  pack: StylePack | undefined,
+  setTemplateId?: string
 ): { kind: Explainer3DKind; params: Explainer3DParams } | undefined {
-  const allowed = pack ? candidates.filter((k) => (pack.explainer3d ?? []).includes(k)) : candidates;
+  const blocked = new Set<Explainer3DKind>((setTemplateId && SET_INCOMPATIBLE_3D[setTemplateId]) || []);
+  const allowed = (pack ? candidates.filter((k) => (pack.explainer3d ?? []).includes(k)) : candidates).filter((k) => !blocked.has(k));
   for (const kind of orderByPack(allowed, pack?.explainer3d)) {
     const params = buildExplainer3DParams(kind, text, subject);
     if (params) return { kind, params };
@@ -581,7 +632,7 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
     const want3d = role === "hook" || role === "reveal" || Boolean(annIs3d) || (pack !== undefined && !prev3d && role !== "cta");
     if (want3d && role !== "cta") {
       const candidates = annIs3d ? [annIs3d] : hook ? hook.explainer3d : CONCEPT_TO_VISUAL[concept].explainer3d;
-      const picked = choose3D(candidates, text, subject, annIs3d ? undefined : pack);
+      const picked = choose3D(candidates, text, subject, annIs3d ? undefined : pack, doc.set.enhancement641?.templateId);
       if (picked) {
         kind3d = picked.kind;
         beats3d.push({ id: `sb-3d-${String(i + 1).padStart(2, "0")}`, kind: picked.kind, startSec: start, endSec: end, anchor: subject, seed: 1000 + i, params: picked.params });

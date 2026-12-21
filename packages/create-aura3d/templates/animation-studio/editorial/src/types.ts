@@ -260,4 +260,6 @@ export interface EditorialCompositionProps extends Record<string, unknown> {
   readonly readcheckProbe?: boolean;
   /** Procedural Foley events (beat punch source). */
   readonly soundEvents?: readonly EditorialSoundEvent[];
+  /** EpisodeDocument `locale` (BCP-47). Sets `lang`/`dir` and mirrors overlay anchors for RTL. */
+  readonly locale?: string;
 }

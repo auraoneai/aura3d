@@ -16,13 +16,16 @@ import { chooseHookFormula, HOOK_FORMULA_IDS, HOOK_FORMULAS } from "../src/direc
 import { applyStylePack, loadStylePacks, type StylePack } from "../src/style-pack";
 import {
   buildStoryboard,
+  normalizeRouteToTile,
   parseLlmAnnotations,
+  toMonumentText,
   runStoryboard,
   segmentBeats,
   splitSentences,
   storyboardBeatTexts
 } from "../scripts/storyboard";
 import { runPacingLint, wrapCaption } from "../scripts/pacing-lint";
+import { validateExplainer3DBeats } from "../src/explainer3d/validate";
 
 const FIXTURE = readFileSync(join(__dirname, "fixtures", "explainer-vancouver.txt"), "utf8");
 const packs = loadStylePacks();
@@ -105,6 +108,37 @@ describe("segmentation", () => {
     const long = segmentBeats([`${"word ".repeat(40).trim()}.`], [1.8, 3.5]);
     expect(long.length).toBeGreaterThan(1);
   });
+});
+
+describe("storyboard 3D beats", () => {
+  it("normalizes terrain routes to 0..1 tile coordinates, north up", () => {
+    const r = normalizeRouteToTile([{ lon: -123.1, lat: 49.3 }, { lon: 114.2, lat: 22.3 }]);
+    for (const [u, v] of r) {
+      expect(u).toBeGreaterThanOrEqual(0);
+      expect(u).toBeLessThanOrEqual(1);
+      expect(v).toBeGreaterThanOrEqual(0);
+      expect(v).toBeLessThanOrEqual(1);
+    }
+    expect(r[0]![1]).toBeLessThan(r[1]![1]); // the northern place sits higher (smaller v)
+    expect(normalizeRouteToTile([{ lon: 10, lat: 10 }, { lon: 10, lat: 10 }])).toEqual([[0.5, 0.5], [0.5, 0.5]]);
+  });
+
+  it("maps monument text onto the extruded glyph set", () => {
+    expect(toMonumentText("10×")).toBe("10X");
+    expect(toMonumentText("100,000")).toBe("100000");
+    expect(toMonumentText("42%")).toBe("42 PCT");
+    expect(toMonumentText("$2.5M")).toBe("USD 2.5M");
+    expect(toMonumentText("café ☕")).toBe("CAF");
+    expect(toMonumentText("★")).toBe("");
+  });
+
+  for (const id of ["editorial-relief-map", "flat-vector-cosmos", "data-skyline", "war-room-campaign", "kinetic-type-poster", "city-scale-compare", "chain-reaction", "orbital-network", "flight-radar-replay", "silicon-descent"]) {
+    it(`emits 3D beats the stage host accepts (${id})`, () => {
+      const p = pack(id);
+      const r = buildStoryboard(applyStylePack(emptyDocument, p), FIXTURE, { pack: p, format: "long-form" });
+      expect(validateExplainer3DBeats(r.doc.explainer3d ?? [])).toEqual([]);
+    });
+  }
 });
 
 describe("storyboard", () => {
@@ -314,5 +348,17 @@ describe("pacing lint", () => {
     expect(codes(doc)).toContain("RL012");
     const fixed = { ...doc, shots: [shot("s1", 0, 5, { cameraPortrait: { presetId: "medium" } }), ...d.shots.slice(1)] };
     expect(codes(fixed)).not.toContain("RL012");
+  });
+});
+
+describe("storyboard set compatibility", () => {
+  it("never places free-standing 3D geometry on a history-diorama tabletop", async () => {
+    const { SET_INCOMPATIBLE_3D } = await import("../scripts/storyboard");
+    for (const id of ["editorial-relief-map", "war-room-campaign", "tungsten-docu-essay"]) {
+      const p = pack(id);
+      const r = buildStoryboard(applyStylePack(emptyDocument, p), FIXTURE, { pack: p, format: "long-form" });
+      const blocked = SET_INCOMPATIBLE_3D["history-diorama"] ?? [];
+      for (const b of r.doc.explainer3d ?? []) expect(blocked).not.toContain(b.kind);
+    }
   });
 });
