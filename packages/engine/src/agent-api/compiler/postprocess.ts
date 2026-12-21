@@ -229,6 +229,11 @@ export function createProductionRuntimePostprocess(
   let effectiveAaMode: AuraAntiAliasMode = reconstruction.requested ? "taa" : authoredAaMode;
   let effectiveAaExact = authoredAntiAlias?.exact === true;
   const displayOnlyOutput = authoredPostContext?.output?.toneMapping === "none";
+  // `compat.post: "3.0"` draws the 3.x chain, whose unauthored AA is FXAA. The tier row's TAA needs the v2 HDR targets.
+  if (!reconstruction.requested && authoredAaMode === "auto" && authoredPostContext?.compatPost3 === true && canvasDefaults?.antiAliasExplicit === undefined) {
+    effectiveAaMode = "fxaa";
+    effectiveAaExact = true;
+  }
   if (!reconstruction.requested && authoredAaMode === "auto" && canvasDefaults !== undefined) {
     if (canvasDefaults.antiAliasExplicit === false) {
       effectiveAaMode = "off";

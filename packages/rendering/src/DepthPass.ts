@@ -52,7 +52,7 @@ import { selectShaderFeatureBits } from "./program/FeatureSelect";
 import { qrCoreGeneratorOn, qrMaterialsLobeProgramsOn } from "./renderer/qrSubFlags";
 import { ScreenSpaceLineMaterial } from "./ScreenSpaceLineMaterial";
 import { createClippedScreenSpaceLineShader, LINE_CLIP_INVERSE_TRANSFORM } from "./forward/ScreenSpaceLineClipping";
-import { certifiedDefaultScreenLineSource } from "./renderer/TrustedShaderLibrary";
+import { certifiedDepthLineSource } from "./renderer/TrustedShaderLibrary";
 import { assertSpecializedLineDepthClipRange, createSpecializedLineDepthShader } from "./shadows/SpecializedDepthShader";
 import { customDepthIsDefaultOpaque, customForwardDiscards, deriveForwardAlphaDepth, logDepthParamsForProjection, resolveCustomAlphaDepth } from "./shadows/CustomAlphaDepth";
 import { expandPointQuads, pointQuadDepthProgram, pointQuadGeometry, pointsFromIndexQuads, pointSceneTransforms, skinPoints, type PointQuadDepthVariant } from "./shadows/PointQuadDepth";
@@ -1654,7 +1654,7 @@ export class DepthPass extends BaseRenderPass {
     assertDepthClippingSupported(source, clip, device);
     if ((clip.groups.length > 0 || lineProgramFor(source) || alphaSpecializedDraw(source, (this.options.clippingPass ?? "shadow") === "shadow") === "line")
       && specializedClippedPrimitive(source, DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME) === "line"
-      && !certifiedDefaultScreenLineSource(this.shaderLibrary)) {
+      && !certifiedDepthLineSource(this.shaderLibrary)) {
       throw new RenderDeviceError("Clipped screen-space line depth requires an authenticated line shader source", "DEPTH_CLIPPING_PROGRAM_UNSUPPORTED", { label: source.label });
     }
     // A shadow proxy may have a different primitive than the visible geometry.
@@ -1993,7 +1993,7 @@ export class DepthPass extends BaseRenderPass {
     const key = `line:${logarithmic ? 1 : 0}:${alpha ? 1 : 0}:${program?.key ?? ""}`;
     let module = cache.modules.get(key);
     if (!module) {
-      const line = certifiedDefaultScreenLineSource(this.shaderLibrary);
+      const line = certifiedDepthLineSource(this.shaderLibrary);
       if (!line) throw new RenderDeviceError("Clipped screen-space line depth requires an authenticated line shader source", "DEPTH_CLIPPING_PROGRAM_UNSUPPORTED", {});
       module = new ShaderModule(applyLineNodes(createSpecializedLineDepthShader(createClippedScreenSpaceLineShader(line), { logarithmic, alpha }), program));
       cache.modules.set(key, module);

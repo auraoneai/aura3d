@@ -1550,7 +1550,7 @@ export class Renderer {
     if (unsupported || this.renderingViews || this.activeRasterViewport) throw new Error("FRAME_CAPTURE_VIEW");
     this.capture!.resolve(scene, this.width, this.height, options.items, items => {
       const pass = new ForwardPass({ ...options, items, disableCombinedDraw: true, outputColorSpace: "linear",
-        shaderLibrary: this.shaderLibrary, qualityTier: this.liveQualityTier()?.settings,
+        shaderLibrary: this.shaderLibrary, qualityTier: this.liveQualityTier()?.settings, blockOnPrograms: true,
         onPendingProgramDraw: () => { throw new Error("FRAME_CAPTURE_PROGRAM_PENDING"); } });
       withRendererQrFlags(this.device, () => pass.execute({ device: this.device, width: this.width, height: this.height }));
     });

@@ -17,8 +17,6 @@ const VERTEX_UPLOAD = VertexBuffer.prototype.upload;
 const VERTEX_READ = VertexBuffer.prototype.readBytes;
 const INDEX_UPLOAD = IndexBuffer.prototype.upload;
 const INDEX_READ = IndexBuffer.prototype.assertReadable;
-const VERTEX_UPLOAD_ATTEMPT = Object.getOwnPropertyDescriptor(VertexBuffer.prototype, "hasAttemptedUpload")!.get!;
-const INDEX_UPLOAD_ATTEMPT = Object.getOwnPropertyDescriptor(IndexBuffer.prototype, "hasAttemptedUpload")!.get!;
 const VERTEX_REVISION = Object.getOwnPropertyDescriptor(VertexBuffer.prototype, "revision")!.get!;
 const INDEX_REVISION = Object.getOwnPropertyDescriptor(IndexBuffer.prototype, "revision")!.get!;
 
@@ -585,7 +583,9 @@ function inspectCpuAuthority(source: Geometry): readonly VertexBuffer[] {
     if (buffer.byteLength !== stride * buffer.vertexCount) {
       throw new RenderDeviceError("Point source stream layout changed after allocation", "WEBGPU_POINT_QUAD_SOURCE_LAYOUT_CHANGED");
     }
-    if (VERTEX_UPLOAD_ATTEMPT.call(buffer)) throw new RenderDeviceError("Point source vertex data has attempted upload and lacks CPU authority", "WEBGPU_POINT_QUAD_SOURCE_AUTHORITY_UNAVAILABLE");
+    // An owned buffer's uploads are one-way copies of its CPU data (a shadow or depth pass uploads the same points before
+    // the forward pass draws them), so only a borrowed stream, which the GPU writes, lacks CPU authority.
+    if (buffer.ownership === "borrowed") throw new RenderDeviceError("Point source vertex data is a borrowed GPU stream and lacks CPU authority", "WEBGPU_POINT_QUAD_SOURCE_AUTHORITY_UNAVAILABLE");
   }
   const index = source.indexBuffer;
   if (index) {
@@ -593,7 +593,6 @@ function inspectCpuAuthority(source: Geometry): readonly VertexBuffer[] {
       throw new RenderDeviceError("Point source index buffer overrides lack CPU authority", "WEBGPU_POINT_QUAD_SOURCE_AUTHORITY_UNAVAILABLE");
     }
     index.assertReadable();
-    if (INDEX_UPLOAD_ATTEMPT.call(index)) throw new RenderDeviceError("Point source indices have attempted upload and lack CPU authority", "WEBGPU_POINT_QUAD_SOURCE_AUTHORITY_UNAVAILABLE");
   }
   return buffers;
 }

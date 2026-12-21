@@ -91,7 +91,7 @@ import { QUALITY_TIERS, type AuraQualityTierSettings } from "./contracts/quality
 import { rendererQrFlags } from "./renderer/FrameGraph";
 import { DIRECT_MULTISCATTER_UNIFORM, directMultiscatterModel } from "./program/directMultiscatter";
 import { PROGRAM_OUTPUT_TONE_FEATURE, directOutputTone } from "./output/directOutputTone";
-import { qrCoreGeneratorOn, qrE3CompilerLightingOn, qrGeneratedProgramsOn, qrMaterialsLobeProgramsOn, rendererProgramCache, rendererProgramCachePeek, rendererAuraFrame } from "./renderer/qrSubFlags";
+import { qrCoreGeneratorOn, qrE3CompilerLightingOn, qrGeneratedProgramsOn, qrMaterialsLobeProgramsOn, blockingProgramCache, rendererProgramCache, rendererProgramCachePeek, rendererAuraFrame } from "./renderer/qrSubFlags";
 import { isTrustedQrFlags, type QrFlags } from "./contracts/core";
 import { PRD02_IBL_FEATURE, type EnvironmentProbe } from "./contracts/environment";
 import { packA3DEnvironmentUniforms } from "./environment/EnvUniforms";
@@ -1249,6 +1249,8 @@ export interface ForwardPassOptions {
   readonly items: readonly RenderItem[];
   /** @internal Report an actual forward draw skipped while a generated program is pending. */
   readonly onPendingProgramDraw?: (draw: PendingProgramDraw) => void;
+  /** @internal One-off passes (frame capture) compile a missing program variant in this call instead of skipping the draw. */
+  readonly blockOnPrograms?: boolean;
   /** @internal Sorting camera when it differs from the shading camera. */
   readonly sortCameraPosition?: readonly [number, number, number];
   /** @internal Renderer-owned weighted accumulation or revealage submission. */
@@ -2829,7 +2831,7 @@ export class ForwardPass extends BaseRenderPass {
         && (baseMaterial.graphMaterial || baseMaterial.pairedClipping || baseMaterial.sources.wgsl?.rawTransforms?.includes("u_geometryMatrix") === true)));
     if (item.instanceTransforms && !gpuStreams?.instanceMatrices && !gpuInstanceStream(item, device, "forward") && (baseMaterial.renderState.cullMode !== "none" || baseMaterial.renderState.forceSinglePass === false) && instancedItemNeedsPerInstanceCullState(item, usesGeometryMatrix)) {
       if (hasInstanceVertexStreams(item.geometry)) throw new RenderDeviceError("Per-instance vertex streams cannot be expanded for mixed culling", "INSTANCE_STREAM_EXPANSION_UNSUPPORTED", {});
-      for (const expanded of expandInstancedRenderItem(item, this.options.cameraViewProjectionMatrix)) {
+      for (const expanded of expandInstancedRenderItem(item, this.options.cameraViewProjectionMatrix, !item.instanceAttributes?.length)) {
         this.drawItem(device, expanded);
       }
       return;
@@ -4328,7 +4330,7 @@ export class ForwardPass extends BaseRenderPass {
   private lastPendingProgramKey: string | undefined;
 
   private programCache(device: RenderDevice): ProgramCacheLike {
-    this.generatorProgramCache ??= rendererProgramCache(device, rendererQrFlags(device));
+    this.generatorProgramCache ??= this.options.blockOnPrograms ? blockingProgramCache(device, rendererQrFlags(device)) : rendererProgramCache(device, rendererQrFlags(device));
     return this.generatorProgramCache;
   }
 
@@ -6324,7 +6326,8 @@ export function instancedItemNeedsPerInstanceCullState(item: RenderItem, usesGeo
     const negative = geometry
       ? hasNegativeHandedness(multiplyMat4(multiplyMat4(base, mat4FromArrayLike(source, offset)), geometry))
       : instanceProductHasNegativeHandedness(base, source, offset);
-    if (negative || negative !== baseNegative) { result = true; break; }
+    // A draw whose instances all share the model's winding flips its cull state once (`renderStateForItem`).
+    if (negative !== baseNegative) { result = true; break; }
   }
   if (isStatic) {
     const modelCopy = new Float32Array(16);
@@ -6386,13 +6389,19 @@ function instanceBase(item: RenderItem & { readonly [INSTANCE_BASE]?: number }):
   return item[INSTANCE_BASE] ?? 0;
 }
 
-function expandInstancedRenderItem(item: RenderItem, cameraViewProjection?: Float32Array | readonly number[]): readonly RenderItem[] {
+/**
+ * One draw per instance. `keepInstance` keeps each draw a batch of one (identity transform plus its own colour), so a
+ * program compiled for instancing still receives its instance attributes and the instance colour still applies; without
+ * it the draws are plain items for shaders that cannot instance.
+ */
+function expandInstancedRenderItem(item: RenderItem, cameraViewProjection?: Float32Array | readonly number[], keepInstance = false): readonly RenderItem[] {
   const source = validateInstanceTransformSource(item);
   const baseModel = toMat4Values(item.modelMatrix ?? identityMatrix(), "modelMatrix", item.label);
   const baseModelViewProjection = item.modelViewProjectionMatrix
     ? toMat4Values(item.modelViewProjectionMatrix, "modelViewProjectionMatrix", item.label)
     : multiplyMat4(toMat4Values(cameraViewProjection ?? identityMatrix(), "cameraViewProjectionMatrix"), baseModel);
-  const { instanceTransforms: _instanceTransforms, instanceCount: _instanceCount, normalMatrix: _normalMatrix, ...baseItem } = item;
+  const { instanceTransforms: _instanceTransforms, instanceCount: _instanceCount, normalMatrix: _normalMatrix, instanceColors, ...baseItem } = item;
+  const colorStride = instanceColors ? instanceColors.length / (source.length / 16) : 0;
   const skipCollapsed = item.geometry.topology !== "points";
   const expanded: (RenderItem & { [INSTANCE_BASE]: number })[] = [];
   for (let offset = 0; offset < source.length; offset += 16) {
@@ -6402,6 +6411,10 @@ function expandInstancedRenderItem(item: RenderItem, cameraViewProjection?: Floa
     const modelMatrix = multiplyMat4(baseModel, instanceMatrix);
     expanded.push({
       ...baseItem,
+      ...(keepInstance ? {
+        instanceTransforms: new Float32Array(identityMatrix()),
+        ...(instanceColors ? { instanceColors: Float32Array.from(instanceColors.slice(index * colorStride, (index + 1) * colorStride) as ArrayLike<number>) } : {})
+      } : instanceColors ? { instanceColors } : {}),
       [INSTANCE_BASE]: instanceBase(item) + index,
       label: item.label ? `${item.label}#instance-${index}` : undefined,
       modelMatrix: new Float32Array(modelMatrix),

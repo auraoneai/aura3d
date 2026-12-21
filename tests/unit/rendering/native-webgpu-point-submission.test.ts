@@ -173,16 +173,16 @@ describe("checked WebGPU point-quad submission", () => {
     } finally { await first.close(); await second.close(); }
   });
 
-  it("rejects unmarked source edits and an attempted upload after acquisition", async () => {
+  it("rejects unmarked source edits, and draws a source another pass uploaded (a shadow caster)", async () => {
     const edited = await fixture();
     const uploaded = await fixture();
     try {
       edited.source.vertexBuffer.floats[0] = 42;
       expect(() => edited.device.drawNativePointQuads(edited.command, edited.context)).toThrow(/source.*changed/i);
       uploaded.source.vertexBuffer.upload(uploaded.device);
-      expect(() => uploaded.device.drawNativePointQuads(uploaded.command, uploaded.context)).toThrow(/upload|authority/i);
+      expect(() => uploaded.device.drawNativePointQuads(uploaded.command, uploaded.context)).not.toThrow();
       expect(edited.submissions).toHaveLength(0);
-      expect(uploaded.submissions).toHaveLength(0);
+      expect(uploaded.submissions).toHaveLength(1);
     } finally { await edited.close(); await uploaded.close(); }
   });
 

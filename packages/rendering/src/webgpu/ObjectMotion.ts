@@ -61,6 +61,8 @@ fn motion(current: vec2<f32>, previous: vec2<f32>) -> vec2<f32> {
 @fragment fn main(@builtin(position) position: vec4<f32>, @location(0) current: vec4<f32>,
     @location(1) previous: vec4<f32>, @location(2) previousView: vec4<f32>, @location(3) world: vec3f${code.varyings}) -> @location(0) vec4<f32> {
   let invalid = vec4<f32>(0.0, 0.0, 0.0, 3.0e38);
+  // Coverage samples its maps with implicit derivatives, so it runs before any position-dependent return.
+  ${code.sample}
   if (aura.u_a3dMotionPass > 1.5) {
     let ndc = (position.xy / aura.u_a3dMotionViewport - 0.5) * vec2<f32>(2.0, -2.0) - aura.u_a3dMotionJitter;
     let a = aura.u_a3dMotionInverseCurrent * vec4<f32>(ndc, 0.25, 1.0);
@@ -71,7 +73,6 @@ fn motion(current: vec2<f32>, previous: vec2<f32>) -> vec2<f32> {
     if (abs(p.w) < 1e-20) { return invalid; }
     return vec4<f32>(motion(ndc, p.xy / p.w), 0.0, invalid.a);
   }
-  ${code.sample}
   if (aura.u_a3dMotionPass > 0.5) {
     return vec4<f32>(aura.u_a3dMotionReactive, 0.0, 0.0, 1.0);
   }
