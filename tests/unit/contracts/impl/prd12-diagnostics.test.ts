@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as contracts from "@aura3d/engine-runtime/contracts";
 import * as engine from "@aura3d/engine";
+// The C-31 sections register from the core lane barrels (lanes/prd12.ts via lanes/core.ts). createAuraApp loads
+// them before it mounts; since 67548f711e the public root no longer imports them eagerly, so these app-less
+// checks load the barrel the sections come from.
+import "../../../../packages/engine/src/lanes/core";
 
 const SECTIONS = contracts.diagnosticsSectionsAll();
 const appliedLook = SECTIONS.find((section) => section.key === "appliedLook");
