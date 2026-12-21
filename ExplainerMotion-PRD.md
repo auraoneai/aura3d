@@ -893,3 +893,126 @@ Paths relative to `packages/create-aura3d/templates/animation-studio/` (T) unles
 
 ## II.6 Out of Scope
 Porting any C++ code, films or media from the source; reproducing its recipe texts; third-party footage reconstructions; a mandatory specific reviewer model; replacing deterministic QC with model review.
+
+---
+
+# Part III — Agent Editing, Timeline, Slop Lint, Review Markers & Production Runbook (P3-WP-1 … P3-WP-12)
+
+> **Execution Policy:** Authorized for immediate autonomous product code implementation (`CODE_COMPLETE_GO`).
+> **Blueprint Discipline:** Same as Parts I–II.
+
+**Source audit (2026-12-21, read-only via GitHub API; nothing cloned or executed):** 16 repos — `xai-org/grok-build` (Apache-2.0), `xai-org/plugin-marketplace` (no licence → ideas only), `xai-org/xai-cookbook` (beta licence → ideas/numbers only), `xai-org/xai-sdk-python` (Apache-2.0), `Leonxlnx/taste-skill` (MIT), `nexu-io/open-design` (Apache-2.0), `Nutlope/hallmark` (MIT), `greensock/GSAP` (proprietary no-charge → ideas only), `heygen-com/hyperframes` (Apache-2.0), `remotion-dev/remotion` (Remotion License — already a dependency), `OpenMontageInc/OpenMontage` (AGPL-3.0 → ideas only), `Comfy-Org/ComfyUI` (GPL-3.0 → ideas only), `mrdoob/three.js` (MIT, cannot ship — exclusivity), `ahujasid/mcp-for-blender` (now GPL-3.0 → ideas only), `arjun988/blender-skills` (MIT), `sparkjsdev/spark` (MIT, three.js-based → not needed: Aura3D already ships native Gaussian splats via `gaussianSplat()`/`splats`).
+
+**Rules:** No code, prompt text, themes, photo libraries or media are copied from any of these. Every item below is a fresh Aura3D/TypeScript implementation of an idea. Apache/MIT ideas are credited in `asset-licenses.md` ("Workflow ideas inspired by: hyperframes, open-design, grok-build, xai-sdk-python (Apache-2.0); hallmark, taste-skill, blender-skills (MIT)"). Copyleft/proprietary sources (OpenMontage, ComfyUI, mcp-for-blender, GSAP) are named only as prior art, never as code sources. Rejected outright: bundling GSAP/three.js/Spark/HyperFrames/@remotion/three; local model inference; voice cloning or real-person likeness remakes; CC BY-SA photo sets; human approval gates.
+
+## III.1 What we take (ranked by value)
+
+| # | WP | Idea → Aura3D surface | Effort |
+|---|---|---|---|
+| 1 | P3-WP-1 | **Episode editing MCP tools** — look / inspect / JSON-patch / render-one-frame loop on `working.document.json` (hyperframes Studio-style handle editing) | M |
+| 2 | P3-WP-2 | **Slop lint QC gate** for frames + editorial (hallmark/taste-skill taxonomy, re-expressed for video) with Floor / Reflex(waivable) / Finish tiers | M |
+| 3 | P3-WP-3 | **Review markers** — the independent reviewer (Part II LR-WP-5) writes timestamped markers; `scene review --fix-loop` iterates until no blocking marker; fixed first word `recapture\|rebuild\|fix\|ship` + ≤ 8 ranked findings + "must not dilute" | S |
+| 4 | P3-WP-4 | **Relative timing** — `start: { after: <id>, offset }` on shots, overlays, 3D beats, sound events; resolver keeps edits ripple-safe | M |
+| 5 | P3-WP-5 | **Timeline sequencing** — `timeline.sequence()` with labels, position params (`<`, `>`, `+=`, `-=`, label±), nesting, stagger, 20 named eases; used by explainer beats + camera rails | M |
+| 6 | P3-WP-6 | **Determinism shim + episode lint** — virtual clock (Date/performance.now/rAF read film time; Math.random/crypto.getRandomValues seeded per frame) injected into plate renders; `scene lint --pre-render` rules (fonts loaded, media present, overlapping cue ids, z-order, negative windows…) | M |
+| 7 | P3-WP-7 | **Anti-repeat log** — per-project `.aura3d/episodes.log.json` of pack / overlay kinds / beat order / caption preset / thumbnail layout; `style deal` offers 3 packs avoiding the last N; mirror test; `--seed` replay | S |
+| 8 | P3-WP-8 | **Fit-to-slot narration** in `localize`/`audio-sync` — ≤ 5 % over → speed; else shorten via Prism ≤ 2 tries; then speed ≤ 1.15× with 0.05 margin; per-take cost ledger | S |
+| 9 | P3-WP-9 | **Per-episode cost ledger** — every Prism call (TTS, LLM, image) records USD; QC report + `scene cost`; `audioMaster.budgetUsd`/`episodeBudgetUsd` cap with pre-call estimate | S |
+| 10 | P3-WP-10 | **OTIO export** — `scene export --otio` (OpenTimelineIO JSON: tracks for plate, editorial render, narration, bed, Foley with source ranges + markers) for Resolve/Premiere handoff | M |
+| 11 | P3-WP-11 | **Production runbook + slideshow-risk gate** — `episode.runbook` stages (brief → storyboard → proof → render → compose → review → publish) each with required artifacts & success criteria, CLI `scene status`; pre-compose gate rejects plans that would render as stills with slow pans | M |
+| 12 | P3-WP-12 | **Skill metadata & routing** — `when-to-use`, `compatibility`, `related-skills` frontmatter across all 13 Aura3D skills (validated by `check:skills`), router table in `aura3d-core`; pinned plugin bundle manifest (`aura3d skills bundle --pin <sha>`) | S |
+
+**Deferred (recorded, not built in Part III):** `scene reverse <ref.mp4>` (cut detection → storyboard seed; L), best-of-3 generated keyframes for cutaways (needs Prism image route budget), splat-world generation via a hosted provider, SVG→extruded mesh engine node, Remotion `@remotion/transitions`/`captions`/`media-parser`/`luts` adoption (requires confirming Remotion company-licence eligibility first), Lambda/Cloud Run compose.
+
+## III.2 Contracts
+
+```ts
+// P3-WP-4 — T/src/episode-document.ts (additive)
+export type TimeRef = number | { readonly after: string; readonly offset?: number } | { readonly with: string; readonly offset?: number } | { readonly label: string; readonly offset?: number };
+// ShotSpec.start?: TimeRef (when present, startTime/endTime are derived; duration from `durationSec`)
+// EditorialOverlayCard.start?: TimeRef & durationSec?; Explainer3DBeat.start?; SoundEvent.at?: TimeRef
+// EpisodeDocument.labels?: Record<string, number>
+export function resolveTimeline(doc: EpisodeDocument): { doc: EpisodeDocument; errors: string[] }; // cycles, unknown ids → errors
+
+// P3-WP-5 — packages/engine/src/agent-api/nodes/timelineSequence.ts (pure; no engine imports)
+export type EaseName = "linear" | "power1.in" | "power1.out" | "power1.inOut" | "power2.in" | "power2.out" | "power2.inOut" | "power3.in" | "power3.out" | "power3.inOut" | "power4.in" | "power4.out" | "power4.inOut" | "back.out" | "back.inOut" | "elastic.out" | "expo.out" | "expo.inOut" | "sine.inOut" | "steps(n)" | `cubic-bezier(${number},${number},${number},${number})`;
+export interface SequenceItem { readonly id?: string; readonly at?: string | number; readonly duration: number; readonly ease?: EaseName; readonly stagger?: { readonly each: number; readonly from?: "start" | "center" | "end" | number; readonly count: number }; readonly children?: readonly SequenceItem[] }
+export function sequence(items: readonly SequenceItem[]): { readonly duration: number; readonly labels: Record<string, number>; resolve(id: string): { start: number; end: number }; progress(id: string, t: number, index?: number): number };
+export function ease(name: EaseName, x: number): number;
+
+// P3-WP-2 — T/src/qc/slop-lint.ts
+export type SlopTier = "floor" | "reflex" | "finish";
+export interface SlopFinding { readonly rule: string; readonly tier: SlopTier; readonly t?: number; readonly overlayId?: string; readonly message: string; readonly evidence?: Record<string, number | string> }
+export interface SlopWaiver { readonly rule: string; readonly reason: string; readonly evidence: string } // EditorialSpec.slopWaivers?: SlopWaiver[]
+export interface SlopReport { readonly schema: "aura3d.slop-lint/1.0"; readonly passed: boolean; readonly findings: readonly SlopFinding[]; readonly waived: readonly string[]; readonly houseStyle: boolean }
+
+// P3-WP-3 — T/scripts/review.ts additions
+export interface ReviewMarker { readonly id: string; readonly t: number; readonly axis: ReviewAxis; readonly blocking: boolean; readonly note: string; readonly resolvedBy?: string }
+// ReviewReport gains: firstWord: "recapture" | "rebuild" | "fix" | "ship"; findings ≤ 8 ranked; mustNotDilute: string[]; markers: ReviewMarker[]
+
+// P3-WP-9 — T/src/cost-ledger.ts
+export interface CostEntry { readonly at: string; readonly route: string; readonly purpose: string; readonly usd: number; readonly estimated: boolean; readonly units?: Record<string, number> }
+// dist/episodes/cost/ledger.json; QC report gains `cost: { totalUsd, byRoute }`
+
+// P3-WP-11 — T/src/runbook.ts
+export type RunbookStage = "brief" | "storyboard" | "proof" | "render" | "compose" | "review" | "publish";
+export interface RunbookStageSpec { readonly stage: RunbookStage; readonly requires: readonly string[]; readonly produces: readonly string[]; readonly success: readonly string[] }
+```
+
+## III.3 Work packages
+
+### P3-WP-1 — Episode editing MCP tools *(Wave 1)*
+`packages/aura3d-mcp/src/episodeTools.ts` + registration in `tools.ts`:
+- `episode_look { projectDir, at?, aspect? }` → compact summary (one line per shot/overlay/3D beat/sound event active at `at` or overall), document fingerprint.
+- `episode_inspect { projectDir, path }` → JSON at a JSON-Pointer path (`/editorial/overlays/3`) plus schema hints and allowed values (from `EXPLAINER_OVERLAY_KINDS`, `EXPLAINER_KIND_DATA_TYPES`, transitions, presets).
+- `episode_patch { projectDir, ops: RFC6902[] , dryRun? }` → applies to `working.document.json` (or `AURA_DOCUMENT`), runs `validateEpisodeDocument`, rejects on errors, pushes undo history (same 50-step file the scene CLI uses), returns diff summary.
+- `episode_frame { projectDir, t, aspect, layer: "plate"|"editorial" }` → launches the existing preview path for one frame (plate via `render --range t-t`, editorial via Remotion `renderStill`), returns PNG path. Uses remote/GPU host when `AURA3D_RENDER_HOST` is set; otherwise returns the exact command to run.
+Tests: patch validation/undo round-trip, pointer inspection, look summaries (no rendering).
+
+### P3-WP-2 — Slop lint gate *(Wave 1)*
+`T/src/qc/slop-lint.ts` (pure, document-level) + `T/scripts/slop-lint.ts` CLI (`scene slop [--json]`) + QC gate 10 `slopLint` in `qc-broadcast.ts` (schema `aura3d.broadcast-qc/1.2`; floor findings fail; reflex findings fail unless waived with reason+evidence; finish findings reported). Rules (video-adapted, numbers ours):
+- **Floor:** invented statistics (numbers in overlays/thumbnail not present in dialogue or `sourcePayload`), pure `#000000`/`#FFFFFF` full-frame cards, words-per-frame > 28 (9:16) / 40 (16:9) for any 1 s window, text under 28 px (delegates to readcheck), flash safety (delegates).
+- **Reflex:** purple→blue / cyan-on-dark gradient tokens in palette (hue band 250–290° → 190–230°), accent coverage > 8 % of frame area over a shot (from overlay boxes × accent fills), single accented/italic word in a headline, tracked-caps eyebrow ≤ 15 px, buzzword lexicon in overlay/thumbnail text (seamless, robust, unlock, leverage, revolutionize, game-changer, cutting-edge, supercharge, next-level, elevate, empower, delve…), "learn more →"/"click here" CTAs, ≥ 3 consecutive shots with identical overlay kind, card-in-card (overlay box fully inside another for > 1 s), "counting marks" (≥ 24 identical small repeated elements in a frame), stock "hero + three cards" end-card layout.
+- **Finish:** same caption preset as ≥ 3 of the last 5 episodes (from P3-WP-7 log), single caption colour across a long-form episode, thumbnail layout repeat.
+- > 3 waivers on one episode sets `houseStyle: true` (reported).
+Tests per rule (positive + negative fixtures).
+
+### P3-WP-3 — Review markers & fix loop *(Wave 2; depends on Part II LR-WP-5 `review.ts`)*
+Implement LR-WP-5 if not yet present, with these additions: response schema requires `firstWord`, ≤ 8 ranked findings, `mustNotDilute`, and `markers[]` (one per objection, `blocking` = major or on story/performance axis with REVISE/RETHINK). Write markers into the editorial props (`reviewMarkers`) so `editorial:studio` shows them as `<Sequence>`-anchored labels in Remotion Studio (dev-only layer, never rendered in compose). `scene review --fix-loop [--max 3]`: review → print blocking markers → (agent edits via P3-WP-1 tools) → re-render changed window → re-review; stop at 0 blocking markers or max iterations; each iteration appends to `review-history.json`. Hook-frame review: `scene review --hook` reviews the first 3 s at final quality before full render.
+
+### P3-WP-4 — Relative timing *(Wave 1)*
+Resolver in `T/src/timing.ts`: topological resolution of `TimeRef`s across shots/overlays/3D beats/sound events/labels; `validateEpisodeDocumentShape` calls it; `scene retime` and `storyboard` emit relative refs for overlays (`{ with: shotId, offset: 0.3 }`) so shot retiming carries overlays. Persisted docs keep refs; renderers consume the resolved copy (`resolveTimeline(doc).doc`). Tests: chains, offsets, cycles rejected, unknown ids, ripple on shot duration change.
+
+### P3-WP-5 — Timeline sequencing *(Wave 1)*
+Pure module in the engine (`packages/engine/src/agent-api/nodes/timelineSequence.ts`), exported as `timeline.sequence` and `timeline.ease` alongside existing `timeline.loop/once` (`packages/engine/src/agent-api/nodes/timeline.ts`); add to public surface docs via generators. Explainer 3D rigs and storyboard camera rails use named eases (`expo.out` for reveals, `power2.inOut` for rails, `back.out` for pops). Tests: position parser (`<`, `>`, `+=0.5`, `-=0.2`, `label+=1`), nesting, stagger from center/end/index, ease endpoints/monotonicity (except back/elastic), steps(n).
+
+### P3-WP-6 — Determinism shim + pre-render lint *(Wave 1)*
+`T/src/render/virtual-clock.ts`: installs into the render page before app code (via `page.addInitScript` in `render-live.ts`) — overrides `Date.now`, `new Date()` (no-arg), `performance.now`, `requestAnimationFrame` (queue flushed by seek), and seeds `Math.random`/`crypto.getRandomValues` from `hash(episodeId, frameIndex)`; exposes `__auraVirtualClock__.set(t)` called by `__auraSeek__`. New QC check `determinism` (in `render-live-summary.json`): re-render 3 sampled frames out of order and compare dHash (Hamming ≤ 2). `scene lint --pre-render` rules: missing asset files, unresolved TimeRefs, duplicate ids across cue types, overlays with endSec ≤ startSec, fonts referenced by typography tokens not available (system-stack check), sound events outside duration, explainer3d beats without set compatibility.
+
+### P3-WP-7 — Anti-repeat log *(Wave 1)*
+`.aura3d/episodes.log.json` appended by `scene publish` and `scene qc` pass: `{ episodeId, at, stylePackId, overlayKinds[], beatRoles[], captionPreset, transition, thumbnailLayout, hookFormula }`. `scene style deal [--count 3] [--avoid 5] [--seed n]` proposes packs avoiding the last N packs and caption presets, with a "mirror test" (score similarity to last 5 episodes; reject candidates > 0.7). Storyboard reads the log to vary hook formulas and overlay order. Tests: deterministic with seed, avoidance window, mirror score.
+
+### P3-WP-8 — Fit-to-slot narration *(Wave 2)*
+`T/src/audio/fit-to-slot.ts`: given a line's slot (from master clock or source-language timing) and synthesized duration: if over ≤ 5 % → `atempo` factor; else ask Prism (chat) to shorten preserving glossary tokens, ≤ 2 attempts; then speed up to 1.15× leaving 0.05 s margin; else flag `RL014` and let `repace` extend the shot. Wired into `localize` (per locale) and `audio-sync --fit-slots`. Every take recorded in the cost ledger. Tests with mocked TTS durations and translator.
+
+### P3-WP-9 — Cost ledger *(Wave 1)*
+`T/src/cost-ledger.ts` + adoption in `audio-prism.ts`, `localize.ts`, `storyboard.ts --llm`, `thumbnail-lab.ts --llm-hooks`, `review.ts`: estimate before call, actual after (from response usage or provider pricing table), append to ledger; `episodeBudgetUsd` (EpisodeDocument) blocks calls whose estimate would exceed the remaining budget (clear error, `--allow-over-budget` override). `scene cost [--json]`; QC report `cost` section (non-gating).
+
+### P3-WP-10 — OTIO export *(Wave 2)*
+`T/scripts/export-otio.ts` (`scene export --otio [--out file.otio]`): OpenTimelineIO JSON (`Timeline.1` → `Stack.1` → `Track.1` video: plate clip + editorial render clip; audio tracks: narration lines (one clip per beat-sheet line with source ranges), music bed, Foley events; markers for chapters, review markers, proof beat). Rational times at the episode fps; media references as relative paths. Validated by a JSON schema test and a round-trip parse of clip counts/durations. No OTIO Python dependency.
+
+### P3-WP-11 — Runbook + slideshow-risk gate *(Wave 2)*
+`T/src/runbook.ts`: default runbook (stages, required artifacts by path pattern, success criteria referencing gate names); `scene status` prints stage, missing artifacts, next command; storyboard/proof/render/compose/review/publish update `episode.runbookState`. **Slideshow-risk gate** (pre-compose, QC advisory → fail at final): per shot, if camera rail displacement < 2 % of subject distance AND no explainer3d beat AND no character motion AND only one overlay → flag; > 30 % of runtime flagged fails.
+
+### P3-WP-12 — Skill metadata, routing, pinned bundle *(Wave 1)*
+Add `when-to-use`, `compatibility` (e.g. `real-gpu`, `node>=22`, `remote-render`), `related-skills` to all 13 `packages/aura3d-cli/skills/*/SKILL.md` frontmatters; extend `tools/agent-skills/check.ts` to validate them (related skills must exist; compatibility vocabulary fixed). Router table in `aura3d-core/SKILL.md` (≤ 150-line budget). `aura3d skills bundle --out dir [--pin <sha>]` emits a plugin bundle manifest (`plugin.json`: name, version, license, skills list, MCP server entry, git SHA) for marketplace submission; `aura3d skills details` prints contents. `pnpm skills:sync`.
+
+## III.4 Verification
+
+### Phase A
+- [ ] Typecheck: template (`tsconfig.explainer.json` + default), editorial, `@aura3d/cli`, `@aura3d/mcp`, engine timeline module (`node tools/typecheck/sharded.mjs --project tsconfig.check.json` shard covering engine).
+- [ ] Tests: `tests/unit/aura3d-mcp/episode-tools.test.ts`, `T/tests/slop-lint.test.ts`, `T/tests/review-markers.test.ts`, `T/tests/timing.test.ts`, `tests/unit/engine/timeline-sequence.test.ts`, `T/tests/virtual-clock.test.ts`, `T/tests/pre-render-lint.test.ts`, `T/tests/anti-repeat.test.ts`, `T/tests/fit-to-slot.test.ts`, `T/tests/cost-ledger.test.ts`, `T/tests/export-otio.test.ts`, `T/tests/runbook.test.ts`, `tests/unit/agent-skills/*` (frontmatter checks).
+- [ ] Regression: all Part I/II suites, gate suite, MCP protocol tool list updated; `pnpm skills:sync && pnpm check:skills`; `node tools/style-packs/sync.mjs --check`.
+
+### Phase B (real GPU, with Part II Phase B)
+- [ ] Both reference episodes pass QC with gate 10 `slopLint` and the `determinism` check; OTIO export opens (schema + clip count) for both; review fix-loop runs to zero blocking markers or records remaining ones.
