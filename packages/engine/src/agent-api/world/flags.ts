@@ -98,12 +98,15 @@ export function worldBuilderFlags(owner?: object): QrFlags {
   } else {
     // Preserve the single-app builder convenience without choosing one app's
     // flags when several apps are registered. A failed startup is not live.
-    // A public facade that has not booted yet counts as a live app with its declared flags.
+    // A public `createAuraApp` facade is a live app from creation: before it boots it answers with its declared
+    // flags, afterwards with the core app it mounted.
     const app = soleLiveAuraApp();
     const pending = pendingAppFlagDeclarations();
-    const sole = app && pending.size === 0
-      ? ownedDeclarations.get(app)?.source
-      : !app && pending.size === 1 ? pending.values().next().value as BuilderDeclaration : null;
+    const sole = app === undefined
+      ? null
+      : ownedDeclarations.get(app)?.source
+        ?? ownedDeclarations.get(mountedAuraApp(app))?.source
+        ?? (pending.has(app) ? pending.get(app) as BuilderDeclaration : null);
     source = declared ?? sole ?? null;
   }
   if (source !== null && isResolvedFlags(source)) return source;

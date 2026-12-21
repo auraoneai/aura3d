@@ -39,7 +39,7 @@ describe("runtime handles across scene edits", () => {
     }
   });
 
-  it("preserves explicit parenting, material and morph state across unrelated edits", () => {
+  it("preserves explicit parenting, material and morph state across unrelated edits", async () => {
     const app = emptyApp();
     try {
       const parent = app.nodes.add!(group("g", []).runtime({ id: "g" }));
@@ -54,6 +54,9 @@ describe("runtime handles across scene edits", () => {
       expect(parent.getObjectById?.("c")).toBe(child);
       expect(app.nodes.get("c")).toBe(child);
       expect(child.getWorldPosition()).toEqual([3, 0, 0]);
+      // The compiled node state is the mounted core's: once the app has mounted, the handle taken before (on a cold
+      // page, the lazily booting facade's) resolves to the core handle it was bound to.
+      await app.ready();
       expect(runtimeNodeQueryState(child)?.node.material).toEqual(metal);
       expect(child.morphInfluence("shape")).toBe(0.5);
     } finally {

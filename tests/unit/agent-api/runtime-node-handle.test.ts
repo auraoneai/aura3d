@@ -14,7 +14,7 @@ const poseAt = (x: number, focus = 0): AnimationPose => ({
 });
 
 describe("runtime node handle", () => {
-  it("mutates transform, visibility, animation, effects, and bounds through the public handle", () => {
+  it("mutates transform, visibility, animation, effects, and bounds through the public handle", async () => {
     const app = createAuraApp(null, {
       autoStart: false,
       scene: scene().add(
@@ -25,6 +25,9 @@ describe("runtime node handle", () => {
           .runtime(game.runtimeNode("fighter", { tags: ["fighter", "hurtbox"] }))
       )
     });
+    // The full handle state (snapshot bounds, animation and pose bindings, imported evidence) is the mounted core
+    // handle's: await the app first, the documented contract since 6.1.3.
+    await app.ready();
     const fighter = app.nodes.require("fighter");
 
     fighter
@@ -77,7 +80,7 @@ describe("runtime node handle", () => {
     app.dispose();
   });
 
-  it("stores animation poses and morph targets on runtime node snapshots", () => {
+  it("stores animation poses and morph targets on runtime node snapshots", async () => {
     const app = createAuraApp(null, {
       autoStart: false,
       scene: scene().add(
@@ -86,6 +89,7 @@ describe("runtime node handle", () => {
           .runtime(game.runtimeNode("fighter", { tags: ["fighter"] }))
       )
     });
+    await app.ready();
     const fighter = app.nodes.require("fighter");
 
     fighter
@@ -122,7 +126,7 @@ describe("runtime node handle", () => {
     app.dispose();
   });
 
-  it("applies AnimationController pose and morph targets to bound runtime nodes", () => {
+  it("applies AnimationController pose and morph targets to bound runtime nodes", async () => {
     const app = createAuraApp(null, {
       autoStart: false,
       scene: scene().add(
@@ -131,6 +135,7 @@ describe("runtime node handle", () => {
           .runtime(game.runtimeNode("fighter", { tags: ["fighter"] }))
       )
     });
+    await app.ready();
     const fighter = app.nodes.require("fighter");
     const controller = new AnimationController<"idle" | "jab">({
       id: "fighter-animation",
@@ -198,7 +203,7 @@ describe("runtime node handle", () => {
     app.dispose();
   });
 
-  it("exposes imported GLB evidence and structured missing binding diagnostics on runtime nodes", () => {
+  it("exposes imported GLB evidence and structured missing binding diagnostics on runtime nodes", async () => {
     const app = createAuraApp(null, {
       autoStart: false,
       scene: scene().add(
@@ -207,6 +212,7 @@ describe("runtime node handle", () => {
           .runtime(game.runtimeNode("hero", { tags: ["character", "imported-glb"] }))
       )
     });
+    await app.ready();
     const hero = app.nodes.require("hero");
 
     const evidence = createRuntimeNodeImportedAssetEvidence({

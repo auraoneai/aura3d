@@ -95,7 +95,7 @@ describe("instanced physics: one body per instance", () => {
     }
   });
 
-  test("a mounted app keeps per-instance bodies in sync with setInstances and releases them on removal", () => {
+  test("a mounted app keeps per-instance bodies in sync with setInstances and releases them on removal", async () => {
     const app = createAuraApp(undefined as never, {
       physics: { gravity: [0, 0, 0] },
       scene: scene().add(instances.box({
@@ -103,6 +103,8 @@ describe("instanced physics: one body per instance", () => {
         transforms: [{ position: [0, 1, 0] }, { position: [4, 1, 0] }]
       }).physics({ type: "static" }).runtime({ id: "posts" }))
     });
+    // Imperative app.physics calls wait for the mount (docs/concepts/physics.md): the bodies exist once it resolves.
+    await app.ready();
     try {
       const hit = (x: number) => app.physics.queries.raycast([x, 10, 0], down);
       expect(hit(0)?.point[1]).toBeCloseTo(2, 3);
@@ -142,7 +144,7 @@ describe("instanced physics: one body per instance", () => {
     }
   });
 
-  test("bindNodes writes dynamic per-instance bodies back into the batch instance transforms", () => {
+  test("bindNodes writes dynamic per-instance bodies back into the batch instance transforms", async () => {
     const app = createAuraApp(undefined as never, {
       physics: { gravity: [0, -9.81, 0], bindNodes: true },
       scene: scene()
@@ -152,6 +154,7 @@ describe("instanced physics: one body per instance", () => {
           transforms: [{ position: [0, 3, 0] }, { position: [4, 6, 0] }]
         }).physics({ type: "dynamic", mass: 1 }).runtime({ id: "dice" }))
     });
+    await app.ready();
     try {
       for (let step = 0; step < 240; step += 1) app.physics.step(1 / 60);
       const node = app.nodes.require("dice").snapshot() as unknown as AuraModelNode | AuraPrimitiveNode;

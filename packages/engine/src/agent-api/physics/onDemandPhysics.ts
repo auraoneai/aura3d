@@ -107,6 +107,8 @@ export function createOnDemandPhysicsFacade(host: OnDemandPhysicsHost): OnDemand
   return {
     facade,
     flush() {
+      // Nothing queued: do not touch the real runtime (reading it can itself start a backend load).
+      if (queued.length === 0) return;
       const real = host.real() as unknown as Record<string, (...args: unknown[]) => () => void>;
       for (const entry of queued.splice(0)) {
         if (entry.cancelled) continue;
