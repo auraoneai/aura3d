@@ -1,0 +1,130 @@
+{
+  "schema": "aura3d.style-pack/1.0",
+  "id": "tungsten-docu-essay",
+  "title": "Tungsten Docu Essay",
+  "tagline": "Warm archival dioramas, quotes and dated timelines for reflective essays.",
+  "category": "documentary",
+  "supports": [
+    "16:9",
+    "9:16"
+  ],
+  "palette": {
+    "ink": "#F3E9D9",
+    "paper": "#231A14",
+    "accent": "#E0A458",
+    "accent2": "#A63D40",
+    "shadow": "#0E0A07",
+    "extra": [
+      "#6B4E3D"
+    ]
+  },
+  "typography": {
+    "display": "serif-italic",
+    "body": "editorial-serif",
+    "label": "mono",
+    "typeBudgetPerBeat": 1
+  },
+  "set": {
+    "templateId": "history-diorama",
+    "lookPostPass": "tungsten-500t",
+    "dioramaArchetype": "artifact-pedestal",
+    "vsmShadows": true,
+    "atmosphericVfx": true,
+    "clearColor": "#231A14"
+  },
+  "camera": {
+    "grammar": "handheld-doc",
+    "shotLengthSec": {
+      "short": [
+        2,
+        3.5
+      ],
+      "longForm": [
+        5,
+        8
+      ]
+    }
+  },
+  "editorial": {
+    "composition16x9": "DocMaster16x9",
+    "composition9x16": "ShortsVertical",
+    "captionPreset": "editorial-serif",
+    "transition": "cross-dissolve",
+    "preferredOverlays": [
+      "quote",
+      "timeline",
+      "date-stamp",
+      "polaroid"
+    ],
+    "beatPunch": false
+  },
+  "explainer3d": [
+    "monument-type",
+    "label-leaders"
+  ],
+  "audio": {
+    "proceduralBed": "archive_strings",
+    "foleyMap": {
+      "shot-cut": {
+        "sfx": "paper_flip",
+        "gain": 0.3
+      },
+      "overlay:title": {
+        "sfx": "chime",
+        "gain": 0.35
+      },
+      "chapter": {
+        "sfx": "swell_reverse",
+        "gain": 0.4
+      },
+      "explainer3d:enter": {
+        "sfx": "swell_reverse",
+        "gain": 0.35
+      }
+    }
+  },
+  "shotGrammar": [
+    {
+      "beat": "hook",
+      "camera": "slow handheld push onto the artifact",
+      "graphic": "date stamp sets the year"
+    },
+    {
+      "beat": "setup",
+      "camera": "handheld drift around the pedestal",
+      "graphic": "quote with the first voice"
+    },
+    {
+      "beat": "build",
+      "camera": "handheld toward a second artifact",
+      "graphic": "timeline adds the next date"
+    },
+    {
+      "beat": "reveal",
+      "camera": "handheld settle on the turning-point object",
+      "graphic": "monument type names the idea"
+    },
+    {
+      "beat": "payoff",
+      "camera": "hold in warm light",
+      "graphic": "quote lands the reflection"
+    },
+    {
+      "beat": "cta",
+      "camera": "slow drift into darkness",
+      "graphic": "end card"
+    }
+  ],
+  "rules": {
+    "darkUiAllowed": true,
+    "holdAfterPunchSec": 1.1,
+    "maxOnscreenTextItems": 1
+  },
+  "thumbnail": {
+    "layouts": [
+      "subject-right-text-left",
+      "no-text"
+    ],
+    "accent": "#E0A458"
+  }
+}

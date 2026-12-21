@@ -1,0 +1,135 @@
+{
+  "schema": "aura3d.style-pack/1.0",
+  "id": "launch-day-reel",
+  "title": "Launch Day Reel",
+  "tagline": "Upbeat launch film structure: stars, install, features, proof and call to action.",
+  "category": "product",
+  "supports": [
+    "16:9",
+    "9:16"
+  ],
+  "palette": {
+    "ink": "#1A1A2E",
+    "paper": "#FFF8F0",
+    "accent": "#FF6B35",
+    "accent2": "#3A86FF",
+    "shadow": "#8D99AE",
+    "extra": [
+      "#06D6A0",
+      "#FFD166"
+    ]
+  },
+  "typography": {
+    "display": "rounded",
+    "body": "display-grotesk",
+    "label": "mono",
+    "typeBudgetPerBeat": 2
+  },
+  "set": {
+    "templateId": "broadcast-desk",
+    "lookPostPass": "none",
+    "vsmShadows": true,
+    "clearColor": "#FFF1E3"
+  },
+  "camera": {
+    "grammar": "motivated-push",
+    "shotLengthSec": {
+      "short": [
+        1.8,
+        3.2
+      ],
+      "longForm": [
+        4,
+        6.5
+      ]
+    }
+  },
+  "editorial": {
+    "composition16x9": "Demo30",
+    "composition9x16": "ShortsVertical",
+    "captionPreset": "karaoke-pop",
+    "transition": "whip-pan",
+    "preferredOverlays": [
+      "counter",
+      "window-terminal",
+      "compare-split",
+      "flow",
+      "end-card"
+    ],
+    "beatPunch": true
+  },
+  "explainer3d": [
+    "monument-type",
+    "label-leaders"
+  ],
+  "audio": {
+    "proceduralBed": "bento_warm",
+    "foleyMap": {
+      "shot-cut": {
+        "sfx": "whoosh",
+        "gain": 0.35
+      },
+      "overlay:counter": {
+        "sfx": "data_tick",
+        "gain": 0.45
+      },
+      "overlay:window-terminal": {
+        "sfx": "keystroke",
+        "gain": 0.4
+      },
+      "overlay:title": {
+        "sfx": "pop",
+        "gain": 0.45
+      },
+      "punch": {
+        "sfx": "impact_thud",
+        "gain": 0.45
+      }
+    }
+  },
+  "shotGrammar": [
+    {
+      "beat": "hook",
+      "camera": "quick push onto the product name",
+      "graphic": "counter rolls up the star count"
+    },
+    {
+      "beat": "setup",
+      "camera": "push to the problem prop",
+      "graphic": "compare split names the pain"
+    },
+    {
+      "beat": "build",
+      "camera": "push onto the screen",
+      "graphic": "terminal types the install command"
+    },
+    {
+      "beat": "reveal",
+      "camera": "whip to the feature wall",
+      "graphic": "flow shows the three features"
+    },
+    {
+      "beat": "payoff",
+      "camera": "hold on the proof shot",
+      "graphic": "counter lands the adoption number"
+    },
+    {
+      "beat": "cta",
+      "camera": "pull back with logo",
+      "graphic": "end card with the call to action"
+    }
+  ],
+  "rules": {
+    "darkUiAllowed": false,
+    "holdAfterPunchSec": 0.7,
+    "maxOnscreenTextItems": 2
+  },
+  "thumbnail": {
+    "layouts": [
+      "big-number-left",
+      "split-contrast",
+      "center-hook"
+    ],
+    "accent": "#FF6B35"
+  }
+}

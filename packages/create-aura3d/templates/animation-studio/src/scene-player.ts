@@ -149,6 +149,8 @@ const AURA_APP_STAGE_TEMPLATES = new Set(["cosmic-stage", "history-diorama", "br
  * (`broadcast-stage-host.ts`) vs. the classic low-level `Renderer` path.
  */
 export function shouldUseAuraAppHost(doc: EpisodeDocument): boolean {
+  // ExplainerMotion Decision 9: 3D explainer beats mount only on the `createAuraApp` host.
+  if (doc.explainer3d && doc.explainer3d.length > 0) return true;
   const enh = doc.set.enhancement641;
   if (!enh) return false;
   if (enh.renderHost === "aura-app") return true;

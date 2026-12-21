@@ -1,0 +1,138 @@
+{
+  "schema": "aura3d.style-pack/1.0",
+  "id": "data-skyline",
+  "title": "Data Skyline",
+  "tagline": "3D column skylines and racing bars that turn datasets into a city.",
+  "category": "data",
+  "supports": [
+    "16:9",
+    "9:16"
+  ],
+  "palette": {
+    "ink": "#EAF2F8",
+    "paper": "#0D1B2A",
+    "accent": "#00C2A8",
+    "accent2": "#FFB703",
+    "shadow": "#050B12",
+    "extra": [
+      "#FB5607",
+      "#8338EC"
+    ]
+  },
+  "typography": {
+    "display": "display-grotesk",
+    "body": "display-grotesk",
+    "label": "mono",
+    "typeBudgetPerBeat": 2
+  },
+  "set": {
+    "templateId": "studio",
+    "lookPostPass": "none",
+    "vsmShadows": true,
+    "clearColor": "#0D1B2A"
+  },
+  "camera": {
+    "grammar": "rail-dolly",
+    "shotLengthSec": {
+      "short": [
+        1.8,
+        3.5
+      ],
+      "longForm": [
+        4,
+        8
+      ]
+    }
+  },
+  "editorial": {
+    "composition16x9": "Data15",
+    "composition9x16": "ShortsVertical",
+    "captionPreset": "lower-ticker",
+    "transition": "push-slide",
+    "preferredOverlays": [
+      "bar-race",
+      "bar-chart",
+      "line-chart",
+      "counter",
+      "donut"
+    ],
+    "beatPunch": true
+  },
+  "explainer3d": [
+    "data-columns",
+    "monument-type"
+  ],
+  "audio": {
+    "proceduralBed": "finance_drive",
+    "foleyMap": {
+      "shot-cut": {
+        "sfx": "whoosh",
+        "gain": 0.3
+      },
+      "overlay:bar-chart": {
+        "sfx": "data_tick",
+        "gain": 0.45
+      },
+      "overlay:line-chart": {
+        "sfx": "data_tick",
+        "gain": 0.4
+      },
+      "overlay:counter": {
+        "sfx": "data_tick",
+        "gain": 0.45
+      },
+      "explainer3d:enter": {
+        "sfx": "riser",
+        "gain": 0.4
+      },
+      "punch": {
+        "sfx": "impact_thud",
+        "gain": 0.45
+      }
+    }
+  },
+  "shotGrammar": [
+    {
+      "beat": "hook",
+      "camera": "rail glide low between rising columns",
+      "graphic": "counter shows the leader's total"
+    },
+    {
+      "beat": "setup",
+      "camera": "rail along the first row",
+      "graphic": "bar chart labels the categories"
+    },
+    {
+      "beat": "build",
+      "camera": "rail climbs as columns grow",
+      "graphic": "bar race reorders the leaders"
+    },
+    {
+      "beat": "reveal",
+      "camera": "rail rises above the skyline",
+      "graphic": "data columns reveal the outlier"
+    },
+    {
+      "beat": "payoff",
+      "camera": "hold on the tallest column",
+      "graphic": "donut lands the share"
+    },
+    {
+      "beat": "cta",
+      "camera": "rail drifts off the edge",
+      "graphic": "end card"
+    }
+  ],
+  "rules": {
+    "darkUiAllowed": true,
+    "holdAfterPunchSec": 0.8,
+    "maxOnscreenTextItems": 2
+  },
+  "thumbnail": {
+    "layouts": [
+      "big-number-left",
+      "split-contrast"
+    ],
+    "accent": "#00C2A8"
+  }
+}

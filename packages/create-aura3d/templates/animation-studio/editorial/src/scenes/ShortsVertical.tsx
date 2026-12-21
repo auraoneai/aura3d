@@ -1,6 +1,8 @@
 import React from "react";
 import { AbsoluteFill, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { Aura3DPlate } from "../components/Aura3DPlate";
+import { CaptionLayer } from "../components/captions/CaptionPresets";
+import { EditorialPlateFx } from "../components/transitions/Transitions";
 import {
   AnimatedLine,
   ArchivalCutawayLayer,
@@ -10,11 +12,8 @@ import {
   WordHighlightCaptions,
 } from "../components/KineticOverlays";
 import {
-  COLORS,
   EASE_OUT_EXPO,
-  FONT_DISPLAY,
-  FONT_MONO,
-  resolveAccent,
+  resolveEditorialStyle,
   safeInterpolate,
   secToFrame,
 } from "../design-tokens";
@@ -40,13 +39,15 @@ export const ShortsVertical: React.FC<EditorialCompositionProps> = ({
   cutawayBaseUrl,
   cutawayUrlMap,
   subjectTrack,
+  soundEvents,
 }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
-  const accent = resolveAccent(editorial);
+  const { colors, fonts, accent } = resolveEditorialStyle(editorial);
   const shortsSafeArea = editorial?.shortsSafeArea ?? true;
   const wordHighlight = editorial?.wordHighlightCaptions ?? true;
   const burnCaptions = editorial?.burnCaptions ?? true;
+  const captionPreset = editorial?.captionPreset;
 
   const titleOverlay = editorial?.overlays?.find(
     (card) => card.kind === "title" && card.startSec <= 0.5
@@ -90,14 +91,22 @@ export const ShortsVertical: React.FC<EditorialCompositionProps> = ({
   return (
     <StudioBackdrop accentColor={accent}>
       {/* Full-bleed native 9:16 Aura3D plate (transparent alpha shines over StudioBackdrop) */}
-      <Aura3DPlate
-        plateManifest={plateManifest}
-        plateBaseUrl={plateBaseUrl}
-        plateVideoUrl={plateVideoUrl}
-        subjectTrack={subjectTrack}
+      <EditorialPlateFx
+        editorial={editorial}
+        shots={plateManifest?.shots}
+        soundEvents={soundEvents}
         accentColor={accent}
-        fallbackLabel={title ?? "ShortsVertical · 9:16 Stage"}
-      />
+        colors={colors}
+      >
+        <Aura3DPlate
+          plateManifest={plateManifest}
+          plateBaseUrl={plateBaseUrl}
+          plateVideoUrl={plateVideoUrl}
+          subjectTrack={subjectTrack}
+          accentColor={accent}
+          fallbackLabel={title ?? "ShortsVertical · 9:16 Stage"}
+        />
+      </EditorialPlateFx>
 
       {/* Subtle top & bottom gradient scrims so captions and hook stay ultra-legible */}
       <AbsoluteFill
@@ -159,7 +168,7 @@ export const ShortsVertical: React.FC<EditorialCompositionProps> = ({
               borderRadius: 999,
               backgroundColor: accent,
               color: "#050A12",
-              fontFamily: FONT_MONO,
+              fontFamily: fonts.label,
               fontSize: 20,
               fontWeight: 820,
               letterSpacing: 2,
@@ -192,10 +201,10 @@ export const ShortsVertical: React.FC<EditorialCompositionProps> = ({
               <div
                 style={{
                   marginTop: 12,
-                  fontFamily: FONT_DISPLAY,
+                  fontFamily: fonts.display,
                   fontSize: 26,
                   fontWeight: 550,
-                  color: COLORS.muted,
+                  color: colors.muted,
                   lineHeight: 1.25,
                 }}
               >
@@ -224,16 +233,32 @@ export const ShortsVertical: React.FC<EditorialCompositionProps> = ({
         }
         accentColor={accent}
         shortsSafeArea={shortsSafeArea}
+        palette={colors}
+        fonts={fonts}
+        imageBaseUrl={cutawayBaseUrl}
+        imageUrlMap={cutawayUrlMap}
       />
 
       {/* Word-highlighted captions strictly inside YouTube Shorts safe area */}
       {burnCaptions && plateManifest?.dialogue && plateManifest.dialogue.length > 0 ? (
-        <WordHighlightCaptions
-          dialogue={plateManifest.dialogue}
-          accentColor={accent}
-          wordHighlight={wordHighlight}
-          shortsSafeArea={shortsSafeArea}
-        />
+        captionPreset && captionPreset !== "word-highlight" ? (
+          <CaptionLayer
+            dialogue={plateManifest.dialogue}
+            accentColor={accent}
+            wordHighlight={wordHighlight}
+            shortsSafeArea={shortsSafeArea}
+            preset={captionPreset}
+            palette={colors}
+            fonts={fonts}
+          />
+        ) : (
+          <WordHighlightCaptions
+            dialogue={plateManifest.dialogue}
+            accentColor={accent}
+            wordHighlight={wordHighlight}
+            shortsSafeArea={shortsSafeArea}
+          />
+        )
       ) : null}
     </StudioBackdrop>
   );

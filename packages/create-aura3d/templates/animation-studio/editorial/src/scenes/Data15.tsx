@@ -1,13 +1,14 @@
 import React from "react";
 import { useCurrentFrame } from "remotion";
 import { Aura3DPlate } from "../components/Aura3DPlate";
+import { EditorialPlateFx } from "../components/transitions/Transitions";
 import {
   AnimatedLine,
   BrandBug,
   OverlayDeck,
   StudioBackdrop,
 } from "../components/KineticOverlays";
-import { COLORS, FONT_DISPLAY, FONT_MONO, progress, resolveAccent } from "../design-tokens";
+import { progress, resolveEditorialStyle } from "../design-tokens";
 import type { DataMetricBar, EditorialCompositionProps } from "../types";
 
 const DEFAULT_METRICS: readonly DataMetricBar[] = [
@@ -29,9 +30,10 @@ export const Data15: React.FC<EditorialCompositionProps> = ({
   editorial,
   plateBaseUrl,
   plateVideoUrl,
+  soundEvents,
 }) => {
   const frame = useCurrentFrame();
-  const accent = resolveAccent(editorial);
+  const { colors, fonts, accent } = resolveEditorialStyle(editorial);
   const series = metrics && metrics.length > 0 ? metrics : DEFAULT_METRICS;
 
   const hasPlate = Boolean(
@@ -50,14 +52,22 @@ export const Data15: React.FC<EditorialCompositionProps> = ({
   return (
     <StudioBackdrop accentColor={accent}>
       {hasPlate ? (
-        <Aura3DPlate
-          plateManifest={plateManifest}
-          plateBaseUrl={plateBaseUrl}
-          plateVideoUrl={plateVideoUrl}
-          scrimOpacity={0.72}
-          vignette
+        <EditorialPlateFx
+          editorial={editorial}
+          shots={plateManifest?.shots}
+          soundEvents={soundEvents}
           accentColor={accent}
-        />
+          colors={colors}
+        >
+          <Aura3DPlate
+            plateManifest={plateManifest}
+            plateBaseUrl={plateBaseUrl}
+            plateVideoUrl={plateVideoUrl}
+            scrimOpacity={0.72}
+            vignette
+            accentColor={accent}
+          />
+        </EditorialPlateFx>
       ) : null}
 
       <div style={{ position: "absolute", left: 130, top: 112, right: 130 }}>
@@ -72,9 +82,9 @@ export const Data15: React.FC<EditorialCompositionProps> = ({
         <div
           style={{
             marginTop: 18,
-            fontFamily: FONT_DISPLAY,
+            fontFamily: fonts.display,
             fontSize: 28,
-            color: COLORS.muted,
+            color: colors.muted,
             opacity: progress(frame, 14, 34),
           }}
         >
@@ -92,7 +102,7 @@ export const Data15: React.FC<EditorialCompositionProps> = ({
           left: 165,
           top: 332,
           overflow: "visible",
-          fontFamily: FONT_MONO,
+          fontFamily: fonts.label,
         }}
       >
         {[0, 0.25, 0.5, 0.75, 1].map((tickRatio) => {
@@ -111,7 +121,7 @@ export const Data15: React.FC<EditorialCompositionProps> = ({
               <text
                 x={plotLeft - 18}
                 y={y + 8}
-                fill={COLORS.muted}
+                fill={colors.muted}
                 fontSize="24"
                 textAnchor="end"
               >
@@ -128,7 +138,7 @@ export const Data15: React.FC<EditorialCompositionProps> = ({
           const x = centerX - barWidth * 0.5;
           const y = 460 - heightPx;
           const displayedVal = Math.round(datum.value * barProg);
-          const fill = datum.highlight ? COLORS.green : accent;
+          const fill = datum.highlight ? colors.green : accent;
 
           return (
             <g key={`${datum.label}-${idx}`}>
@@ -143,9 +153,9 @@ export const Data15: React.FC<EditorialCompositionProps> = ({
               <text
                 x={centerX}
                 y={512}
-                fill={COLORS.fg}
+                fill={colors.fg}
                 fontSize="30"
-                fontFamily={FONT_DISPLAY}
+                fontFamily={fonts.display}
                 fontWeight="700"
                 textAnchor="middle"
               >
@@ -154,7 +164,7 @@ export const Data15: React.FC<EditorialCompositionProps> = ({
               <text
                 x={centerX}
                 y={Math.max(28, y - 16)}
-                fill={COLORS.fg}
+                fill={colors.fg}
                 fontSize="30"
                 fontWeight="700"
                 textAnchor="middle"
@@ -167,7 +177,7 @@ export const Data15: React.FC<EditorialCompositionProps> = ({
         })}
       </svg>
 
-      <OverlayDeck overlays={editorial?.overlays} accentColor={accent} />
+      <OverlayDeck overlays={editorial?.overlays} accentColor={accent} palette={colors} fonts={fonts} />
 
       <BrandBug brandTitle={editorial?.brandTitle} accentColor={accent} position="bottom-left" />
     </StudioBackdrop>

@@ -1,0 +1,38 @@
+{
+  "//": "Scoped typecheck for ExplainerMotion modules (schema + scripts + new src modules). Run: npx tsc -p tsconfig.explainer.json",
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": [
+      "node"
+    ]
+  },
+  "include": [
+    "src/episode-document.ts",
+    "src/style-pack.ts",
+    "src/readcheck",
+    "src/audio",
+    "src/explainer3d/types.ts",
+    "src/explainer3d/math.ts",
+    "src/explainer3d/validate.ts",
+    "src/director/concepts.ts",
+    "src/director/hooks.ts",
+    "src/director/launch-film.ts",
+    "scripts/lib",
+    "scripts/qc-broadcast.ts",
+    "scripts/mix-broadcast.ts",
+    "scripts/thumbnail-compose.ts",
+    "scripts/audio-prism.ts",
+    "scripts/readcheck.ts",
+    "scripts/foley.ts",
+    "scripts/style-pack-cli.ts",
+    "scripts/storyboard.ts",
+    "scripts/pacing-lint.ts",
+    "scripts/thumbnail-lab.ts",
+    "scripts/ingest-source.ts",
+    "scripts/localize.ts",
+    "scripts/explain3d-cli.ts",
+    "scripts/compose-editorial.ts"
+  ],
+  "exclude": []
+}

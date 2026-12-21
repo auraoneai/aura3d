@@ -1,0 +1,967 @@
+/**
+ * storyboard.ts — script → beats → shots / overlays / explainer3d / dialogue / soundEvents
+ * (ExplainerMotion WP-9 "Director brain").
+ *
+ *   tsx scripts/storyboard.ts --script narration.txt [--style <pack-id>] [--format short|long-form]
+ *                             [--llm] [--dry-run] [--no-foley] [--json]
+ *
+ * Pipeline: abbreviation-safe sentence split → beats merged/split into the pack's cadence band
+ * (timed with `estimateSpeechDuration`) → rule-based concept classification (or Kiro Prism with
+ * `--llm`, falling back to rules on any failure) → visual mapping (pack preferences, then
+ * `CONCEPT_TO_VISUAL`) with data payloads → contiguous shots from t=0, one overlay per shot,
+ * optional 3D explainer beats, a caption-sized dialogue skeleton and Foley events. The edit is
+ * one undo step. Real timing comes later from `audio-sync` + `repace`.
+ */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import {
+  estimateSpeechDuration,
+  EXPLAINER_3D_KINDS,
+  EXPLAINER_KIND_DATA_TYPES,
+  sampleBlocking,
+  validateEpisodeDocumentShape,
+  type CharacterBlocking,
+  type DialogueLine,
+  type EditorialOverlayCard,
+  type EditorialSpec,
+  type EpisodeDocument,
+  type Explainer3DBeat,
+  type Explainer3DKind,
+  type Explainer3DParams,
+  type ExplainerOverlayKind,
+  type FoleySfxId,
+  type FoleyTrigger,
+  type OverlayDataPayload,
+  type ShotCameraRailSpec,
+  type ShotSpec,
+  type SoundEvent,
+  type Vec3
+} from "../src/episode-document.js";
+import {
+  CONCEPT_KINDS,
+  CONCEPT_TO_VISUAL,
+  DATA_REQUIRED_KINDS,
+  classifyBeat,
+  extractNumbers,
+  extractOverlayData,
+  findPlaces,
+  formatNumber,
+  headlineFor,
+  type ConceptKind,
+  type DirectorOverlayKind
+} from "../src/director/concepts.js";
+import { chooseHookFormula, type HookFormula, type HookFormulaId } from "../src/director/hooks.js";
+import {
+  loadStylePacks,
+  shotLengthBand,
+  STYLE_PACK_OVERLAY_KINDS,
+  suggestStylePackId,
+  type CameraGrammar,
+  type ShotGrammarBeat,
+  type StylePack
+} from "../src/style-pack.js";
+import { argFlag, argOpt, loadWorkingDoc, saveWorkingDoc } from "./lib/doc-store.js";
+import { CAPTION_CHARS_16X9, CAPTION_CHARS_9X16, CAPTION_MAX_ROWS, wrapCaption } from "./pacing-lint.js";
+
+// ---------------------------------------------------------------------------
+// Sentence segmentation + beat merging
+// ---------------------------------------------------------------------------
+const ABBREVIATIONS = [
+  "Mr", "Mrs", "Ms", "Dr", "Prof", "Sr", "Jr", "St", "Mt", "vs", "etc", "e.g", "i.e", "approx", "No", "Inc", "Ltd", "Co", "Corp",
+  "Jan", "Feb", "Mar", "Apr", "Jun", "Jul", "Aug", "Sep", "Sept", "Oct", "Nov", "Dec", "U.S", "U.K", "U.N", "E.U", "a.m", "p.m", "Fig", "approx"
+];
+const ABBREV_RE = new RegExp(`(?:^|\\s|\\()(?:${ABBREVIATIONS.map((a) => a.replace(/\./g, "\\.")).join("|")})$`, "i");
+
+/** Split narration into sentences without breaking on abbreviations, initials or decimals. */
+export function splitSentences(text: string): string[] {
+  const clean = text.replace(/\r\n?/g, "\n").replace(/^\s*#.*$/gm, "").replace(/\s*\n\s*\n\s*/g, "\n\n");
+  const out: string[] = [];
+  for (const para of clean.split(/\n\n+/)) {
+    const flat = para.replace(/\s+/g, " ").trim();
+    if (!flat) continue;
+    let start = 0;
+    for (let i = 0; i < flat.length; i += 1) {
+      const ch = flat[i]!;
+      if (ch !== "." && ch !== "!" && ch !== "?") continue;
+      // Consume trailing punctuation / closing quotes.
+      let end = i + 1;
+      while (end < flat.length && /[.!?"”')\]]/.test(flat[end]!)) end += 1;
+      const next = flat[end];
+      if (next !== undefined && next !== " ") continue; // 3.5, U.S.A., example.com
+      const head = flat.slice(start, i);
+      if (ch === "." && ABBREV_RE.test(head)) continue;
+      if (ch === "." && /(?:^|\s)[A-Z]$/.test(head)) continue; // initials: "J. R. Smith"
+      const after = flat.slice(end + 1);
+      if (ch === "." && /^[a-z]/.test(after)) continue; // lowercase continuation → not a boundary
+      const sentence = flat.slice(start, end).trim();
+      if (sentence) out.push(sentence);
+      start = end + 1;
+      i = end;
+    }
+    const tail = flat.slice(start).trim();
+    if (tail) out.push(tail);
+  }
+  return out;
+}
+
+function splitLong(sentence: string, maxSec: number): string[] {
+  if (estimateSpeechDuration(sentence) <= maxSec) return [sentence];
+  const words = sentence.split(/\s+/).filter(Boolean);
+  if (words.length < 2) return [sentence];
+  // Balanced bisection: prefer the clause boundary (`,;:—–`) nearest the middle, else the middle
+  // word, so neither half becomes a one-word orphan beat.
+  const mid = words.length / 2;
+  let cut = Math.round(mid);
+  let best = Number.POSITIVE_INFINITY;
+  for (let i = 1; i < words.length; i += 1) {
+    if (/[,;:—–]$/.test(words[i - 1]!) && Math.abs(i - mid) < best && Math.abs(i - mid) <= words.length / 4) {
+      best = Math.abs(i - mid);
+      cut = i;
+    }
+  }
+  cut = Math.min(words.length - 1, Math.max(1, cut));
+  return [...splitLong(words.slice(0, cut).join(" "), maxSec), ...splitLong(words.slice(cut).join(" "), maxSec)];
+}
+
+/** Merge/split sentences into beat texts whose speech estimate sits inside `[min, max]` seconds. */
+export function segmentBeats(sentences: readonly string[], band: readonly [number, number]): string[] {
+  const [min, max] = band;
+  const units = sentences.flatMap((s) => splitLong(s, max));
+  const beats: string[] = [];
+  let cur = "";
+  for (const unit of units) {
+    if (!cur) {
+      cur = unit;
+    } else if (estimateSpeechDuration(cur) < min && estimateSpeechDuration(`${cur} ${unit}`) <= max) {
+      cur = `${cur} ${unit}`;
+    } else {
+      beats.push(cur);
+      cur = unit;
+    }
+  }
+  if (cur) {
+    const prev = beats[beats.length - 1];
+    if (prev !== undefined && estimateSpeechDuration(cur) < min && estimateSpeechDuration(`${prev} ${cur}`) <= max) {
+      beats[beats.length - 1] = `${prev} ${cur}`;
+    } else beats.push(cur);
+  }
+  return beats;
+}
+
+// ---------------------------------------------------------------------------
+// Roles, visuals and payloads
+// ---------------------------------------------------------------------------
+/** Assign shot-grammar roles: hook first, cta last, payoff before it, one reveal in between. */
+export function assignRoles(beatTexts: readonly string[]): ShotGrammarBeat[] {
+  const n = beatTexts.length;
+  if (n === 0) return [];
+  if (n === 1) return ["hook"];
+  if (n === 2) return ["hook", "payoff"];
+  const roles: ShotGrammarBeat[] = beatTexts.map((_, i) => (i === 0 ? "hook" : i === n - 1 ? "cta" : i === 1 ? "setup" : "build"));
+  if (n >= 4) roles[n - 2] = "payoff";
+  if (n >= 5) {
+    const candidates = Array.from({ length: n - 4 }, (_, k) => k + 2);
+    const weighted = candidates.find((i) => extractNumbers(beatTexts[i]!).some((x) => !x.isYear));
+    roles[weighted ?? candidates[Math.floor(candidates.length * 0.6)]!] = "reveal";
+  } else if (n === 3) {
+    roles[1] = "payoff";
+  }
+  return roles;
+}
+
+export interface LlmBeatAnnotation {
+  readonly concept: ConceptKind;
+  readonly visual?: string;
+  readonly data?: OverlayDataPayload;
+}
+
+export interface StoryboardBeat {
+  readonly index: number;
+  readonly text: string;
+  readonly role: ShotGrammarBeat;
+  readonly concept: ConceptKind;
+  readonly overlayKind: DirectorOverlayKind;
+  readonly explainer3dKind?: Explainer3DKind;
+  readonly hookFormula?: HookFormulaId;
+  readonly startSec: number;
+  readonly endSec: number;
+  readonly classifiedBy: "rules" | "llm";
+}
+
+function orderByPack<T extends string>(candidates: readonly T[], preferred: readonly string[] | undefined): T[] {
+  if (!preferred || preferred.length === 0) return [...candidates];
+  const inPack = preferred.filter((k): k is T => (candidates as readonly string[]).includes(k));
+  return [...inPack, ...candidates.filter((k) => !inPack.includes(k))];
+}
+
+function overlayBuildable(kind: DirectorOverlayKind, text: string): boolean {
+  if (kind === "polaroid" || kind === "halftone-panel") return false; // need a licensed image path
+  if (kind === "metric") return extractNumbers(text).length > 0;
+  if (!DATA_REQUIRED_KINDS.has(kind)) return true;
+  return extractOverlayData(kind, text) !== undefined;
+}
+
+function chooseOverlay(
+  candidates: readonly DirectorOverlayKind[],
+  text: string,
+  avoid: readonly (DirectorOverlayKind | undefined)[],
+  pack: StylePack | undefined
+): DirectorOverlayKind {
+  const ordered = orderByPack(candidates, pack?.editorial.preferredOverlays);
+  const usable = ordered.filter((k) => overlayBuildable(k, text));
+  const fresh = usable.find((k) => !(avoid.length >= 2 && avoid.every((a) => a === k)));
+  if (fresh) return fresh;
+  const fallbacks: DirectorOverlayKind[] = ["highlighter", "callout", "sketch-circle"];
+  return fallbacks.find((k) => !(avoid.length >= 2 && avoid.every((a) => a === k))) ?? "callout";
+}
+
+function lift(v: Vec3, d: Vec3): Vec3 {
+  return [+(v[0] + d[0]).toFixed(3), +(v[1] + d[1]).toFixed(3), +(v[2] + d[2]).toFixed(3)];
+}
+
+/** Build 3D explainer params from a beat, or undefined when the text cannot support the kind. */
+export function buildExplainer3DParams(kind: Explainer3DKind, text: string, subject: Vec3): Explainer3DParams | undefined {
+  const places = findPlaces(text);
+  const numbers = extractNumbers(text);
+  const values = numbers.filter((n) => !n.isYear);
+  switch (kind) {
+    case "globe-arcs":
+      if (places.length === 0) return undefined;
+      return {
+        kind,
+        planet: "earth",
+        arcs: places.slice(1, 6).map((p, i) => ({ fromLonLat: [places[i]!.lon, places[i]!.lat] as const, toLonLat: [p.lon, p.lat] as const, altitude: 0.18 })),
+        pins: places.slice(0, 6).map((p) => ({ lonLat: [p.lon, p.lat] as const, label: p.name })),
+        cameraOrbitDeg: 30
+      };
+    case "terrain-route":
+      if (places.length < 2) return undefined;
+      return { kind, route: places.slice(0, 8).map((p) => [p.lon, p.lat] as const), flyover: true };
+    case "data-columns":
+      if (values.length === 0) return undefined;
+      return {
+        kind,
+        dataset: [values.slice(0, 8).map((n) => n.value)],
+        colLabels: values.slice(0, 8).map((n) => formatNumber(n)),
+        theme: "light-analytics",
+        growSec: 1.2
+      };
+    case "scale-stack": {
+      const n = values[0];
+      if (!n || n.value < 2) return undefined;
+      const count = Math.min(400, Math.max(2, Math.round(n.value > 1000 ? 100 : n.value)));
+      return { kind, unitSize: [0.4, 0.4, 0.4], count, layout: count <= 40 ? "tower" : "grid" };
+    }
+    case "monument-type": {
+      const n = values[0];
+      const word = n ? formatNumber(n) : headlineFor(text, 2).toUpperCase();
+      if (!word || word.length > 18) return undefined;
+      return { kind, text: word, depth: 0.4, material: "concrete", riseSec: 0.8 };
+    }
+    case "label-leaders": {
+      const words = headlineFor(text, 6).split(/\s+/);
+      const labels = [words.slice(0, 2).join(" "), words.slice(2, 4).join(" "), words.slice(4, 6).join(" ")].filter(Boolean);
+      if (labels.length === 0) return undefined;
+      const offsets: Vec3[] = [[-0.9, 1.2, 0], [0.9, 0.8, 0], [0, 1.8, 0]];
+      return { kind, anchors: labels.map((t, i) => ({ worldPos: lift(subject, offsets[i]!), text: t, side: "auto" as const })) };
+    }
+    case "chain-reaction":
+      return { kind, pieces: 24, path: "spiral", spacing: 0.32, pieceSize: [0.08, 0.5, 0.24], triggerAtSec: 0.3 };
+    case "cutaway":
+    case "exploded-view":
+      // Both need an admitted asset key (`aura3d assets resolve`); the storyboard never invents one.
+      return undefined;
+    default:
+      return undefined;
+  }
+}
+
+function choose3D(
+  candidates: readonly Explainer3DKind[],
+  text: string,
+  subject: Vec3,
+  pack: StylePack | undefined
+): { kind: Explainer3DKind; params: Explainer3DParams } | undefined {
+  const allowed = pack ? candidates.filter((k) => (pack.explainer3d ?? []).includes(k)) : candidates;
+  for (const kind of orderByPack(allowed, pack?.explainer3d)) {
+    const params = buildExplainer3DParams(kind, text, subject);
+    if (params) return { kind, params };
+  }
+  return undefined;
+}
+
+// ---------------------------------------------------------------------------
+// Camera
+// ---------------------------------------------------------------------------
+function railFor(grammar: CameraGrammar, role: ShotGrammarBeat, index: number, s: Vec3, hook?: HookFormula): ShotCameraRailSpec {
+  const side = index % 2 === 0 ? 1 : -1;
+  const orbit = (deg: number, r: number, y: number): Vec3 => lift(s, [Math.sin((deg * Math.PI) / 180) * r, y, Math.cos((deg * Math.PI) / 180) * r]);
+  const base = { lookAtFrom: s, lookAtTo: s, ease: "ease-in-out" as const };
+  if (hook) {
+    switch (hook.camera) {
+      case "snap-push":
+        return { ...base, from: lift(s, [0, 0.5, 7.5]), to: lift(s, [0, 0.3, 4.2]), fovFrom: 42, fovTo: 38 };
+      case "crane-drop":
+        return { ...base, from: lift(s, [0, 6, 7]), to: lift(s, [0, 1.4, 5]) };
+      case "orbit-sweep":
+        return { ...base, from: orbit(-40, 7, 2.5), to: orbit(10, 5, 1.2) };
+      case "rack-push":
+        return { ...base, from: lift(s, [0.8, 0.6, 6.5]), to: lift(s, [0.2, 0.4, 4.8]), fovFrom: 45, fovTo: 36 };
+    }
+  }
+  switch (grammar) {
+    case "motivated-push":
+      return { ...base, from: lift(s, [0.4 * side, 0.5, 6]), to: lift(s, [0.2 * side, 0.35, 4.5]) };
+    case "orbit-reveal":
+      return role === "reveal"
+        ? { ...base, from: orbit(-20 * side, 4.5, 0.8), to: orbit(25 * side, 7, 2.2) }
+        : { ...base, from: orbit(-18 * side, 5.5, 1), to: orbit(18 * side, 5.5, 1) };
+    case "locked-ortho":
+      return { ...base, from: lift(s, [5, 5, 5]), to: lift(s, [4.8, 4.8, 4.8]), fovFrom: 30, fovTo: 29 };
+    case "rail-dolly":
+      return { ...base, from: lift(s, [-2 * side, 1.1, 5]), to: lift(s, [2 * side, 1.1, 5]) };
+    case "handheld-doc":
+      return { ...base, from: lift(s, [0.3 * side, 1.5, 5]), to: lift(s, [-0.2 * side, 1.42, 4.6]) };
+    case "crane-scale":
+      return role === "reveal" || role === "cta"
+        ? { ...base, from: lift(s, [0, 1.4, 5]), to: lift(s, [0, 5.5, 7.5]) }
+        : { ...base, from: lift(s, [0, 4, 6.5]), to: lift(s, [0, 1.5, 5]) };
+  }
+}
+
+const PRESET_BY_ROLE: Record<ShotGrammarBeat, string> = {
+  hook: "tracking",
+  setup: "establishing",
+  build: "medium",
+  reveal: "crane",
+  payoff: "close-up",
+  cta: "establishing"
+};
+
+function portraitFor(rail: ShotCameraRailSpec, preset: string, subject: Vec3): NonNullable<ShotSpec["cameraPortrait"]> {
+  // Independent 9:16 framing: pull back ~35 % and raise slightly so tall subjects fit (no center-crop).
+  const pull = (v: Vec3): Vec3 => lift(subject, [(v[0] - subject[0]) * 1.35, (v[1] - subject[1]) * 1.2 + 0.3, (v[2] - subject[2]) * 1.35]);
+  return { presetId: preset, cameraSubject: subject, fov: 58, rail: { ...rail, from: pull(rail.from), to: pull(rail.to), fovFrom: undefined, fovTo: undefined } };
+}
+
+// ---------------------------------------------------------------------------
+// Dialogue + Foley
+// ---------------------------------------------------------------------------
+/** Split beat text into caption-sized lines (≤ CAPTION_MAX_ROWS rows at `limit` chars). */
+export function captionChunks(text: string, limit: number): string[] {
+  const rows = wrapCaption(text, limit);
+  const out: string[] = [];
+  for (let i = 0; i < rows.length; i += CAPTION_MAX_ROWS) out.push(rows.slice(i, i + CAPTION_MAX_ROWS).join(" "));
+  return out;
+}
+
+export const DEFAULT_FOLEY_MAP: Partial<Record<FoleyTrigger, { readonly sfx: FoleySfxId; readonly gain: number }>> = {
+  "shot-cut": { sfx: "whoosh", gain: 0.3 },
+  chapter: { sfx: "swell_reverse", gain: 0.35 },
+  "overlay:title": { sfx: "pop", gain: 0.4 },
+  "overlay:metric": { sfx: "data_tick", gain: 0.4 },
+  "overlay:counter": { sfx: "data_tick", gain: 0.45 },
+  "overlay:stamp": { sfx: "stamp", gain: 0.55 },
+  "overlay:highlighter": { sfx: "marker", gain: 0.4 },
+  "overlay:map-route": { sfx: "whoosh", gain: 0.35 },
+  "overlay:map-pin": { sfx: "pop", gain: 0.45 },
+  "overlay:window-terminal": { sfx: "keystroke", gain: 0.4 },
+  "overlay:bar-chart": { sfx: "data_tick", gain: 0.4 },
+  "overlay:line-chart": { sfx: "data_tick", gain: 0.4 },
+  "overlay:strike": { sfx: "marker", gain: 0.45 },
+  "explainer3d:enter": { sfx: "swell_reverse", gain: 0.35 },
+  punch: { sfx: "impact_thud", gain: 0.5 }
+};
+
+const SFX_PRIORITY: Partial<Record<FoleySfxId, number>> = { stamp: 5, impact_thud: 5, sub_drop: 5, pop: 4, chime: 3, marker: 3, whoosh: 2, swell_reverse: 2, data_tick: 1 };
+/** Minimum spacing between storyboard SFX (satisfies lint RL009 spacing and density). */
+export const STORYBOARD_SFX_SPACING_SEC = 0.6;
+
+/** Deterministic built-in placement used when `src/audio/foley-auto` is not available. */
+export function placeStoryboardFoley(
+  doc: EpisodeDocument,
+  foleyMap: Partial<Record<FoleyTrigger, { readonly sfx: FoleySfxId; readonly gain: number }>>,
+  punchTimes: readonly number[] = []
+): SoundEvent[] {
+  type Cand = { t: number; sfx: FoleySfxId; gain: number; punch: boolean; prio: number };
+  const cands: Cand[] = [];
+  const add = (trigger: FoleyTrigger, t: number, punch = false, bonus = 0): void => {
+    const e = foleyMap[trigger];
+    if (!e || !(t >= 0 && t <= doc.duration)) return;
+    cands.push({ t: Math.round(t * 1000) / 1000, sfx: e.sfx, gain: e.gain, punch, prio: (SFX_PRIORITY[e.sfx] ?? 2) + bonus });
+  };
+  for (const s of doc.shots) {
+    if (s.startTime > 0) add("shot-cut", s.startTime);
+    if (s.chapterTitle) add("chapter", s.startTime, false, 0.5);
+  }
+  for (const o of doc.editorial?.overlays ?? []) add(`overlay:${o.kind}` as FoleyTrigger, o.startSec);
+  for (const b of doc.explainer3d ?? []) add("explainer3d:enter", b.startSec);
+  for (const t of punchTimes) add("punch", t, true, 10);
+  cands.sort((a, b) => b.prio - a.prio || a.t - b.t);
+  const accepted: Cand[] = [];
+  for (const c of cands) {
+    if (accepted.every((a) => Math.abs(a.t - c.t) >= STORYBOARD_SFX_SPACING_SEC)) accepted.push(c);
+  }
+  return accepted
+    .sort((a, b) => a.t - b.t)
+    .map((c, i) => ({ id: `sb-sfx-${String(i + 1).padStart(3, "0")}`, t: c.t, sfx: c.sfx, gain: c.gain, ...(c.punch ? { punch: true } : {}), source: "storyboard" as const }));
+}
+
+type AutoPlaceFoley = (doc: EpisodeDocument, foleyMap: StylePack["audio"]["foleyMap"]) => SoundEvent[];
+
+async function loadAutoPlaceFoley(): Promise<AutoPlaceFoley | undefined> {
+  const specifier = "../src/audio/foley-auto.js";
+  try {
+    const mod = (await import(/* @vite-ignore */ specifier)) as { autoPlaceFoley?: AutoPlaceFoley };
+    return typeof mod.autoPlaceFoley === "function" ? mod.autoPlaceFoley : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function sanitizeEvents(events: readonly SoundEvent[], duration: number): SoundEvent[] {
+  const sorted = events.filter((e) => e.t >= 0 && e.t <= duration).sort((a, b) => a.t - b.t);
+  const out: SoundEvent[] = [];
+  // Preserve each event's origin ("auto" from foley-auto stays "auto" so `foley auto --replace`
+  // can later swap that layer); only fill in a source when one is missing.
+  for (const e of sorted) if (out.every((a) => Math.abs(a.t - e.t) >= 0.25)) out.push({ ...e, source: e.source ?? "storyboard" });
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Core build (pure)
+// ---------------------------------------------------------------------------
+export interface BuildStoryboardOptions {
+  readonly pack?: StylePack;
+  readonly format?: "short" | "long-form";
+  /** Per-beat annotations from `--llm` (same length as the segmented beats). */
+  readonly annotations?: readonly LlmBeatAnnotation[];
+}
+
+export interface StoryboardResult {
+  readonly doc: EpisodeDocument;
+  readonly beats: readonly StoryboardBeat[];
+  readonly format: "short" | "long-form";
+  readonly band: readonly [number, number];
+  readonly warnings: readonly string[];
+  /** Punch landing times (seconds) used for Foley `punch` events. */
+  readonly punchTimes: readonly number[];
+}
+
+/** First `# Title` line of a script, if any. */
+export function scriptTitle(script: string): string | undefined {
+  const m = /^\s*#\s+(.+?)\s*$/m.exec(script);
+  return m ? m[1] : undefined;
+}
+
+function aspectsFor(doc: EpisodeDocument, pack: StylePack | undefined, format: "short" | "long-form" | undefined): ("16:9" | "9:16")[] {
+  if (format) {
+    // An explicit format decides the primary aspect: Shorts are vertical-first, long-form 16:9-first.
+    const primary = format === "short" ? "9:16" : "16:9";
+    const existing = doc.editorial?.aspectRatios ?? [];
+    return [primary, ...existing.filter((a) => a !== primary)];
+  }
+  if (doc.editorial?.aspectRatios?.length) return [...doc.editorial.aspectRatios];
+  if (pack) return [...pack.supports];
+  return doc.youtube?.format === "short" ? ["9:16"] : ["16:9"];
+}
+
+function withPrimaryAspect(editorial: EditorialSpec, aspects: readonly ("16:9" | "9:16")[], pack: StylePack | undefined): EditorialSpec {
+  const primary = aspects[0]!;
+  if (editorial.aspectRatios[0] === primary) return editorial;
+  const composition =
+    primary === "9:16" ? (pack?.editorial.composition9x16 ?? "ShortsVertical") : (pack?.editorial.composition16x9 ?? "DocMaster16x9");
+  return { ...editorial, aspectRatios: [...aspects], composition, ...(primary === "9:16" ? { shortsSafeArea: true } : {}) };
+}
+
+/** Segment the script into beat texts for `format` (exposed so `--llm` can annotate the same beats). */
+export function storyboardBeatTexts(script: string, format: "short" | "long-form", pack?: StylePack): string[] {
+  return segmentBeats(splitSentences(script), shotLengthBand(format, pack));
+}
+
+export function resolveStoryboardFormat(doc: EpisodeDocument, pack?: StylePack, format?: "short" | "long-form"): "short" | "long-form" {
+  if (format) return format;
+  if (doc.youtube?.format) return doc.youtube.format;
+  return aspectsFor(doc, pack, undefined)[0] === "9:16" ? "short" : "long-form";
+}
+
+/** Build the storyboarded document (no I/O, no Foley). Throws when the script has no text. */
+export function buildStoryboard(doc: EpisodeDocument, script: string, opts: BuildStoryboardOptions = {}): StoryboardResult {
+  const { pack } = opts;
+  const format = resolveStoryboardFormat(doc, pack, opts.format);
+  const band = shotLengthBand(format, pack);
+  const texts = storyboardBeatTexts(script, format, pack);
+  if (texts.length === 0) throw new Error("script has no narration text");
+  const aspects = aspectsFor(doc, pack, opts.format);
+  const portrait = aspects.includes("9:16");
+  const captionLimit = portrait ? CAPTION_CHARS_9X16 : CAPTION_CHARS_16X9;
+  const roles = assignRoles(texts);
+  const grammar: CameraGrammar = pack?.camera.grammar ?? "motivated-push";
+  const subject: Vec3 = doc.shots[0]?.cameraSubject ?? [0, 1, 0];
+  const warnings: string[] = [];
+  const annotations = opts.annotations && opts.annotations.length === texts.length ? opts.annotations : undefined;
+  if (opts.annotations && !annotations) warnings.push(`LLM returned ${opts.annotations.length} beats for ${texts.length}; using rules`);
+
+  const shots: ShotSpec[] = [];
+  const overlays: EditorialOverlayCard[] = [];
+  const beats3d: Explainer3DBeat[] = [];
+  const beats: StoryboardBeat[] = [];
+  const lines: DialogueLine[] = [];
+  const punchTimes: number[] = [];
+  const speakerId = doc.dialogue?.lines[0]?.speakerId ?? doc.assets.characters[0]?.id ?? "narrator";
+  const transitionIn: ShotSpec["transitionIn"] =
+    pack?.editorial.transition === "onetake-carry" ? "onetake-carry" : pack?.editorial.transition === "cross-dissolve" ? "fade" : "cut";
+  const endTitle = doc.youtube?.title ?? doc.editorial?.brandTitle ?? doc.editorial?.thumbnail?.title ?? scriptTitle(script) ?? headlineFor(texts[0]!, 5);
+
+  let t = 0;
+  let prev3d = false;
+  for (let i = 0; i < texts.length; i += 1) {
+    const text = texts[i]!;
+    const role = roles[i]!;
+    const ann = annotations?.[i];
+    const concept = ann?.concept ?? classifyBeat(text);
+    const est = estimateSpeechDuration(text);
+    const len = Math.round(Math.min(band[1], Math.max(band[0], est + 0.1)) * 100) / 100;
+    const start = t;
+    const end = Math.round((t + len) * 100) / 100;
+    t = end;
+
+    const hook = role === "hook" ? chooseHookFormula(text, concept) : undefined;
+    const recent = overlays.slice(-2).map((o) => o.kind as DirectorOverlayKind);
+    let overlayKind: DirectorOverlayKind;
+    let data: OverlayDataPayload | undefined;
+    const annVisual = ann?.visual;
+    if (role === "cta" || (roles.length === 2 && i === 1)) {
+      overlayKind = "end-card";
+    } else if (annVisual && (STYLE_PACK_OVERLAY_KINDS as readonly string[]).includes(annVisual) && annVisual !== "polaroid" && annVisual !== "halftone-panel") {
+      overlayKind = annVisual as DirectorOverlayKind;
+      const allowed = (EXPLAINER_KIND_DATA_TYPES as Record<string, readonly string[]>)[overlayKind];
+      data = ann?.data && allowed?.includes(ann.data.type) ? ann.data : undefined;
+      if (!data && DATA_REQUIRED_KINDS.has(overlayKind) && !overlayBuildable(overlayKind, text)) {
+        overlayKind = chooseOverlay(CONCEPT_TO_VISUAL[concept].overlays, text, recent, pack);
+      }
+    } else {
+      overlayKind = chooseOverlay(hook ? hook.overlays : CONCEPT_TO_VISUAL[concept].overlays, text, recent, pack);
+    }
+    data ??= extractOverlayData(overlayKind, text);
+
+    const nums = extractNumbers(text);
+    const keyNumber = nums.find((n) => !n.isYear) ?? nums[0];
+    const isNumberKind = overlayKind === "counter" || overlayKind === "metric";
+    const headline =
+      overlayKind === "end-card" ? endTitle : hook ? hook.headline(text) : isNumberKind && keyNumber ? formatNumber(keyNumber) : headlineFor(text, 5);
+    const ovStart = Math.round((start + (i === 0 ? 0.2 : 0.3)) * 100) / 100;
+    const ovEnd = Math.round(Math.max(ovStart + 0.8, end - 0.1) * 100) / 100;
+    const card: EditorialOverlayCard = {
+      id: `sb-ov-${String(i + 1).padStart(2, "0")}`,
+      startSec: ovStart,
+      endSec: Math.min(ovEnd, end),
+      kind: overlayKind,
+      headline,
+      ...(overlayKind === "end-card" ? { subtext: "Watch next" } : isNumberKind || hook ? { subtext: headlineFor(text, 6) } : {}),
+      ...(isNumberKind && keyNumber ? { metricValue: formatNumber(keyNumber) } : {}),
+      ...(data ? { data } : {})
+    };
+    overlays.push(card);
+    if ((hook?.punch && (overlayKind === "counter" || overlayKind === "stamp" || overlayKind === "strike" || overlayKind === "metric")) || overlayKind === "stamp") {
+      punchTimes.push(Math.round((ovStart + 0.35) * 1000) / 1000);
+    }
+
+    // 3D beat: hook and reveal always try; other beats try when the pack lists a matching kind.
+    let kind3d: Explainer3DKind | undefined;
+    const annIs3d = annVisual && (EXPLAINER_3D_KINDS as readonly string[]).includes(annVisual) ? (annVisual as Explainer3DKind) : undefined;
+    const want3d = role === "hook" || role === "reveal" || Boolean(annIs3d) || (pack !== undefined && !prev3d && role !== "cta");
+    if (want3d && role !== "cta") {
+      const candidates = annIs3d ? [annIs3d] : hook ? hook.explainer3d : CONCEPT_TO_VISUAL[concept].explainer3d;
+      const picked = choose3D(candidates, text, subject, annIs3d ? undefined : pack);
+      if (picked) {
+        kind3d = picked.kind;
+        beats3d.push({ id: `sb-3d-${String(i + 1).padStart(2, "0")}`, kind: picked.kind, startSec: start, endSec: end, anchor: subject, seed: 1000 + i, params: picked.params });
+      }
+    }
+    prev3d = kind3d !== undefined;
+
+    const rail = railFor(grammar, role, i, subject, hook);
+    const preset = PRESET_BY_ROLE[role];
+    shots.push({
+      shotId: `sb-${String(i + 1).padStart(2, "0")}`,
+      presetId: preset,
+      startTime: start,
+      endTime: end,
+      cameraSubject: subject,
+      cameraRail: rail,
+      ...(portrait ? { cameraPortrait: portraitFor(rail, preset, subject) } : {}),
+      ...(i > 0 ? { transitionIn } : {}),
+      ...(format === "long-form" && (role === "setup" || role === "reveal" || role === "payoff") ? { chapterTitle: headlineFor(text, 4) } : {})
+    });
+
+    // Dialogue skeleton: caption-sized lines spread across the speech window.
+    const chunks = captionChunks(text, captionLimit);
+    const windowStart = start + 0.05;
+    const windowLen = Math.max(0.2, end - start - 0.1);
+    const ests = chunks.map((c) => estimateSpeechDuration(c));
+    const total = ests.reduce((a, b) => a + b, 0);
+    const scale = total > windowLen ? windowLen / total : 1;
+    let cursor = windowStart;
+    chunks.forEach((chunk, k) => {
+      const d = ests[k]! * scale;
+      const lineStart = Math.round(cursor * 1000) / 1000;
+      const lineEnd = Math.round(Math.min(end - 0.05, cursor + d) * 1000) / 1000;
+      lines.push({ lineId: `sb-l${String(i + 1).padStart(2, "0")}${chunks.length > 1 ? `-${k + 1}` : ""}`, speakerId, text: chunk, startTime: lineStart, endTime: lineEnd });
+      cursor += d;
+    });
+
+    beats.push({
+      index: i,
+      text,
+      role,
+      concept,
+      overlayKind,
+      ...(kind3d ? { explainer3dKind: kind3d } : {}),
+      ...(hook ? { hookFormula: hook.id } : {}),
+      startSec: start,
+      endSec: end,
+      classifiedBy: ann ? "llm" : "rules"
+    });
+  }
+
+  const duration = t;
+  const blocking: CharacterBlocking[] = doc.blocking.map((cb) => {
+    const fallback = { position: [0, 0, 0] as Vec3, yaw: 0, clip: cb.shots[0]?.clip ?? "idle" };
+    return {
+      characterId: cb.characterId,
+      shots: shots.map((s) => {
+        const tOld = Math.min(s.startTime, Math.max(0, doc.duration - 1e-3));
+        const sampled = sampleBlocking(doc, cb.characterId, tOld, fallback);
+        return { shotId: s.shotId, clip: sampled.clip, waypoints: [{ time: s.startTime, position: sampled.position, yaw: sampled.yaw }] };
+      })
+    };
+  });
+
+  const editorialSeed: EditorialSpec | undefined = doc.editorial && opts.format ? withPrimaryAspect(doc.editorial, aspects, pack) : doc.editorial;
+  const editorialBase: EditorialSpec = editorialSeed ?? {
+    composition: aspects[0] === "9:16" ? (pack?.editorial.composition9x16 ?? "ShortsVertical") : (pack?.editorial.composition16x9 ?? "DocMaster16x9"),
+    fps: 30,
+    aspectRatios: aspects,
+    overlays: [],
+    ...(portrait ? { shortsSafeArea: true } : {})
+  };
+  const cutaways = editorialBase.cutaways
+    ?.filter((c) => c.startSec < duration)
+    .map((c) => (c.endSec > duration ? { ...c, endSec: duration } : c));
+  const editorial: EditorialSpec = { ...editorialBase, overlays, ...(cutaways ? { cutaways } : {}) };
+
+  const next: EpisodeDocument = {
+    ...doc,
+    duration,
+    shots,
+    blocking,
+    dialogue: { language: doc.dialogue?.language ?? doc.locale ?? "en", lines },
+    editorial,
+    explainer3d: beats3d,
+    soundEvents: [],
+    ...(doc.youtube && opts.format ? { youtube: { ...doc.youtube, format } } : {})
+  };
+  return { doc: next, beats, format, band, warnings, punchTimes };
+}
+
+// ---------------------------------------------------------------------------
+// Kiro Prism (--llm)
+// ---------------------------------------------------------------------------
+const DEFAULT_PRISM_BASE_URL = "https://prism.auraone.ai";
+const DEFAULT_STORYBOARD_MODEL = "claude-sonnet-5.5";
+const LLM_TIMEOUT_MS = 45_000;
+
+export interface PrismClientOptions {
+  readonly apiKey?: string;
+  readonly baseUrl?: string;
+  readonly model?: string;
+  readonly fetchImpl?: typeof fetch;
+  readonly timeoutMs?: number;
+}
+
+const VISUAL_IDS = [...STYLE_PACK_OVERLAY_KINDS, ...EXPLAINER_3D_KINDS];
+
+export function storyboardLlmSchema(): Record<string, unknown> {
+  return {
+    type: "object",
+    additionalProperties: false,
+    required: ["beats"],
+    properties: {
+      beats: {
+        type: "array",
+        items: {
+          type: "object",
+          required: ["text", "concept", "visual"],
+          properties: {
+            text: { type: "string" },
+            concept: { type: "string", enum: [...CONCEPT_KINDS] },
+            visual: { type: "string", enum: VISUAL_IDS },
+            data: { type: "object" }
+          }
+        }
+      }
+    }
+  };
+}
+
+function buildLlmMessages(beatTexts: readonly string[], pack?: StylePack): { role: "system" | "user"; content: string }[] {
+  return [
+    {
+      role: "system",
+      content:
+        "You are a motion-graphics explainer director. For each narration beat choose the concept and ONE visual. " +
+        `Concepts: ${CONCEPT_KINDS.join(", ")}. Visuals (overlay or 3D kinds): ${VISUAL_IDS.join(", ")}. ` +
+        "Optionally add `data` matching the visual (series {type,labels,values}, counter {type,from,to,prefix?,suffix?}, " +
+        "compare {type,left:{label,value?},right:{label,value?}}, geo {type,points:[{id,label,lon,lat}],routes?}, graph {type,nodes,edges}, " +
+        "layers {type,layers:[{label}]}, events {type,events:[{at,label}]}, lines {type,lines}). Only use numbers present in the beat text. " +
+        "Return JSON {\"beats\":[{\"text\",\"concept\",\"visual\",\"data\"?}]} with exactly one entry per input beat, same order, text copied verbatim."
+    },
+    {
+      role: "user",
+      content: JSON.stringify({ style: pack ? { id: pack.id, preferredOverlays: pack.editorial.preferredOverlays, explainer3d: pack.explainer3d ?? [] } : null, beats: beatTexts })
+    }
+  ];
+}
+
+/** Rough token/cost estimate for `--llm --dry-run` (chars/4 tokens; Sonnet-class list prices). */
+export function estimateLlmCost(beatTexts: readonly string[], pack?: StylePack): { inputTokens: number; outputTokens: number; usd: number } {
+  const chars = buildLlmMessages(beatTexts, pack).reduce((a, m) => a + m.content.length, 0) + JSON.stringify(storyboardLlmSchema()).length;
+  const inputTokens = Math.ceil(chars / 4);
+  const outputTokens = beatTexts.length * 90;
+  const usd = Math.round(((inputTokens * 3 + outputTokens * 15) / 1e6) * 10000) / 10000;
+  return { inputTokens, outputTokens, usd };
+}
+
+/** Validate an LLM response body against the beat list; throws with the reason on mismatch. */
+export function parseLlmAnnotations(content: string, beatTexts: readonly string[]): LlmBeatAnnotation[] {
+  const stripped = content.trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
+  const parsed = JSON.parse(stripped) as { beats?: unknown };
+  if (!Array.isArray(parsed.beats)) throw new Error("response has no beats array");
+  if (parsed.beats.length !== beatTexts.length) throw new Error(`response has ${parsed.beats.length} beats, expected ${beatTexts.length}`);
+  return parsed.beats.map((raw, i) => {
+    const b = raw as { concept?: unknown; visual?: unknown; data?: unknown };
+    if (typeof b.concept !== "string" || !(CONCEPT_KINDS as readonly string[]).includes(b.concept)) throw new Error(`beat ${i + 1}: invalid concept ${String(b.concept)}`);
+    const visual = typeof b.visual === "string" && (VISUAL_IDS as readonly string[]).includes(b.visual) ? b.visual : undefined;
+    let data: OverlayDataPayload | undefined;
+    if (visual && b.data && typeof b.data === "object" && typeof (b.data as { type?: unknown }).type === "string") {
+      const allowed = (EXPLAINER_KIND_DATA_TYPES as Record<string, readonly string[]>)[visual];
+      if (allowed?.includes((b.data as { type: string }).type)) data = b.data as OverlayDataPayload;
+    }
+    return { concept: b.concept as ConceptKind, ...(visual ? { visual } : {}), ...(data ? { data } : {}) };
+  });
+}
+
+/** Classify beats through Kiro Prism chat completions. Throws on any transport/shape failure. */
+export async function classifyBeatsWithPrism(beatTexts: readonly string[], pack: StylePack | undefined, opts: PrismClientOptions = {}): Promise<LlmBeatAnnotation[]> {
+  const apiKey = opts.apiKey ?? process.env.PRISM_API_KEY;
+  if (!apiKey) throw new Error("PRISM_API_KEY is not set");
+  const baseUrl = (opts.baseUrl ?? process.env.PRISM_BASE_URL ?? DEFAULT_PRISM_BASE_URL).replace(/\/+$/, "");
+  const model = opts.model ?? process.env.PRISM_STORYBOARD_MODEL ?? DEFAULT_STORYBOARD_MODEL;
+  const doFetch = opts.fetchImpl ?? fetch;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? LLM_TIMEOUT_MS);
+  try {
+    const res = await doFetch(`${baseUrl}/v1/chat/completions`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model,
+        temperature: 0,
+        messages: buildLlmMessages(beatTexts, pack),
+        response_format: { type: "json_schema", json_schema: { name: "storyboard_beats", schema: storyboardLlmSchema() } }
+      }),
+      signal: controller.signal
+    });
+    if (!res.ok) throw new Error(`Prism HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    const body = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+    const content = body.choices?.[0]?.message?.content;
+    if (typeof content !== "string" || content.length === 0) throw new Error("Prism response has no message content");
+    return parseLlmAnnotations(content, beatTexts);
+  } catch (err) {
+    if (err instanceof Error && err.name === "AbortError") throw new Error(`Prism request timed out after ${opts.timeoutMs ?? LLM_TIMEOUT_MS} ms`);
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Orchestration
+// ---------------------------------------------------------------------------
+export interface RunStoryboardOptions {
+  /** Path to the narration script (plain text). */
+  readonly script?: string;
+  /** Narration text (takes precedence over `script`). */
+  readonly scriptText?: string;
+  /** Style pack id (default: the document's `stylePackId`). */
+  readonly style?: string;
+  readonly format?: "short" | "long-form";
+  readonly llm?: boolean;
+  readonly dryRun?: boolean;
+  /** Place Foley sound events (default true). */
+  readonly foley?: boolean;
+  /** Operate on this document instead of the working document (never persisted). */
+  readonly doc?: EpisodeDocument;
+  readonly prism?: PrismClientOptions;
+  /** Packs to resolve `style` against (default: `loadStylePacks()`). */
+  readonly packs?: readonly StylePack[];
+}
+
+export interface RunStoryboardResult extends StoryboardResult {
+  readonly saved: boolean;
+  readonly llm: { readonly requested: boolean; readonly used: boolean; readonly fallbackReason?: string; readonly estimate?: ReturnType<typeof estimateLlmCost> };
+  readonly foleySource: "foley-auto" | "storyboard-builtin" | "none";
+  readonly packId?: string;
+}
+
+export async function runStoryboard(opts: RunStoryboardOptions): Promise<RunStoryboardResult> {
+  const text = opts.scriptText ?? (opts.script ? readFileSync(resolve(opts.script), "utf8") : undefined);
+  if (text === undefined) throw new Error("missing --script <file>");
+  const current = opts.doc ?? loadWorkingDoc();
+  const packId = opts.style ?? current.stylePackId;
+  let pack: StylePack | undefined;
+  if (packId) {
+    const packs = opts.packs ?? loadStylePacks();
+    pack = packs.find((p) => p.id === packId);
+    if (!pack) {
+      const hint = suggestStylePackId(packId, packs.map((p) => p.id));
+      throw new Error(`unknown style pack "${packId}"${hint ? ` (did you mean "${hint}"?)` : ""}`);
+    }
+  }
+  const format = resolveStoryboardFormat(current, pack, opts.format);
+  const beatTexts = storyboardBeatTexts(text, format, pack);
+
+  let annotations: LlmBeatAnnotation[] | undefined;
+  const llm: { requested: boolean; used: boolean; fallbackReason?: string; estimate?: ReturnType<typeof estimateLlmCost> } = { requested: Boolean(opts.llm), used: false };
+  if (opts.llm) {
+    llm.estimate = estimateLlmCost(beatTexts, pack);
+    if (opts.dryRun) {
+      llm.fallbackReason = "dry run: Prism not called (rule-based preview)";
+    } else {
+      try {
+        annotations = await classifyBeatsWithPrism(beatTexts, pack, opts.prism);
+        llm.used = true;
+      } catch (err) {
+        llm.fallbackReason = err instanceof Error ? err.message : String(err);
+      }
+    }
+  }
+
+  const built = buildStoryboard(current, text, { pack, format, annotations });
+  let doc = built.doc;
+  let foleySource: RunStoryboardResult["foleySource"] = "none";
+  if (opts.foley !== false) {
+    const foleyMap = pack?.audio.foleyMap ?? DEFAULT_FOLEY_MAP;
+    const auto = await loadAutoPlaceFoley();
+    let events: SoundEvent[] | undefined;
+    if (auto) {
+      try {
+        const placed = auto(doc, foleyMap);
+        if (Array.isArray(placed)) {
+          events = sanitizeEvents(placed, doc.duration);
+          foleySource = "foley-auto";
+        }
+      } catch {
+        events = undefined;
+      }
+    }
+    if (!events) {
+      events = placeStoryboardFoley(doc, foleyMap, built.punchTimes);
+      foleySource = "storyboard-builtin";
+    } else {
+      // Keep the storyboard's punch landings even when foley-auto placed the rest.
+      const punch = placeStoryboardFoley({ ...doc, shots: [], editorial: { ...doc.editorial!, overlays: [] }, explainer3d: [] }, { punch: foleyMap.punch ?? DEFAULT_FOLEY_MAP.punch }, built.punchTimes);
+      events = sanitizeEvents([...punch, ...events.filter((e) => punch.every((p) => Math.abs(p.t - e.t) >= 0.25))], doc.duration);
+    }
+    doc = { ...doc, soundEvents: events };
+  }
+
+  const v = validateEpisodeDocumentShape(doc);
+  if (!v.ok) throw new Error(`REJECTED — storyboard would break the scene:\n - ${v.errors.join("\n - ")}`);
+  let saved = false;
+  if (!opts.dryRun && !opts.doc) {
+    saveWorkingDoc(doc, current);
+    saved = true;
+  }
+  return { ...built, doc, saved, llm, foleySource, ...(pack ? { packId: pack.id } : {}) };
+}
+
+/** Entry point for `animation-scene storyboard …`. */
+export async function runStoryboardVerb(argv: readonly string[]): Promise<number> {
+  const json = argFlag(argv, "json");
+  const script = argOpt(argv, "script");
+  const formatRaw = argOpt(argv, "format");
+  if (!script || (formatRaw && formatRaw !== "short" && formatRaw !== "long-form")) {
+    const msg = "usage: storyboard --script <file> [--style <id>] [--format short|long-form] [--llm] [--dry-run] [--no-foley] [--json]";
+    if (json) console.log(JSON.stringify({ ok: false, error: msg }, null, 2));
+    else console.error(msg);
+    return 2;
+  }
+  try {
+    const result = await runStoryboard({
+      script,
+      style: argOpt(argv, "style"),
+      format: formatRaw as "short" | "long-form" | undefined,
+      llm: argFlag(argv, "llm"),
+      dryRun: argFlag(argv, "dry-run"),
+      foley: !argFlag(argv, "no-foley")
+    });
+    if (json) {
+      console.log(
+        JSON.stringify(
+          {
+            ok: true,
+            saved: result.saved,
+            packId: result.packId ?? null,
+            format: result.format,
+            band: result.band,
+            duration: result.doc.duration,
+            llm: result.llm,
+            foleySource: result.foleySource,
+            warnings: result.warnings,
+            beats: result.beats,
+            counts: {
+              shots: result.doc.shots.length,
+              overlays: result.doc.editorial?.overlays.length ?? 0,
+              explainer3d: result.doc.explainer3d?.length ?? 0,
+              soundEvents: result.doc.soundEvents?.length ?? 0,
+              dialogueLines: result.doc.dialogue?.lines.length ?? 0
+            }
+          },
+          null,
+          2
+        )
+      );
+      return 0;
+    }
+    if (result.llm.requested && !result.llm.used) console.warn(`storyboard: --llm fell back to rules (${result.llm.fallbackReason})`);
+    if (result.llm.estimate) {
+      const e = result.llm.estimate;
+      console.log(`llm estimate: ~${e.inputTokens} input + ~${e.outputTokens} output tokens (≈ $${e.usd.toFixed(4)})`);
+    }
+    for (const w of result.warnings) console.warn(`warn: ${w}`);
+    console.log(`${"#".padEnd(3)} ${"WINDOW".padEnd(13)} ${"ROLE".padEnd(7)} ${"CONCEPT".padEnd(13)} ${"OVERLAY".padEnd(16)} ${"3D".padEnd(14)} TEXT`);
+    for (const b of result.beats) {
+      const win = `${b.startSec.toFixed(2)}–${b.endSec.toFixed(2)}`;
+      console.log(`${String(b.index + 1).padEnd(3)} ${win.padEnd(13)} ${b.role.padEnd(7)} ${b.concept.padEnd(13)} ${b.overlayKind.padEnd(16)} ${(b.explainer3dKind ?? "-").padEnd(14)} ${b.text.length > 60 ? `${b.text.slice(0, 59)}…` : b.text}`);
+    }
+    const d = result.doc;
+    console.log(
+      `${result.saved ? "storyboarded" : "dry run"}: ${d.shots.length} shots, ${d.editorial?.overlays.length ?? 0} overlays, ${d.explainer3d?.length ?? 0} 3D beats, ` +
+        `${d.soundEvents?.length ?? 0} sound events (${result.foleySource}), ${d.duration.toFixed(2)} s ${result.format}${result.packId ? ` · pack ${result.packId}` : ""}`
+    );
+    if (result.saved) console.log("next: pnpm scene audio-sync → pnpm scene lint (undo with: pnpm scene undo)");
+    return 0;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (json) console.log(JSON.stringify({ ok: false, error: message }, null, 2));
+    else console.error(`storyboard: ${message}`);
+    return 1;
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  runStoryboardVerb(process.argv.slice(2)).then((code) => process.exit(code));
+}

@@ -1,0 +1,130 @@
+{
+  "schema": "aura3d.style-pack/1.0",
+  "id": "engineering-cutaway",
+  "title": "Engineering Cutaway",
+  "tagline": "Clean studio cutaways that slice machines open and label every part.",
+  "category": "engineering",
+  "supports": [
+    "16:9",
+    "9:16"
+  ],
+  "palette": {
+    "ink": "#1B1F24",
+    "paper": "#ECEFF1",
+    "accent": "#F05A28",
+    "accent2": "#2C7DA0",
+    "shadow": "#607D8B",
+    "extra": [
+      "#B0BEC5"
+    ]
+  },
+  "typography": {
+    "display": "display-grotesk",
+    "body": "display-grotesk",
+    "label": "mono",
+    "typeBudgetPerBeat": 2
+  },
+  "set": {
+    "templateId": "studio",
+    "lookPostPass": "none",
+    "vsmShadows": true,
+    "clearColor": "#DDE3E6"
+  },
+  "camera": {
+    "grammar": "orbit-reveal",
+    "shotLengthSec": {
+      "short": [
+        1.8,
+        3.5
+      ],
+      "longForm": [
+        4.5,
+        8
+      ]
+    }
+  },
+  "editorial": {
+    "composition16x9": "DocMaster16x9",
+    "composition9x16": "ShortsVertical",
+    "captionPreset": "bold-box",
+    "transition": "cross-dissolve",
+    "preferredOverlays": [
+      "callout",
+      "flow",
+      "metric",
+      "iso-stack"
+    ],
+    "beatPunch": false
+  },
+  "explainer3d": [
+    "cutaway",
+    "label-leaders",
+    "exploded-view"
+  ],
+  "audio": {
+    "proceduralBed": "minimal_pad",
+    "foleyMap": {
+      "shot-cut": {
+        "sfx": "whoosh",
+        "gain": 0.3
+      },
+      "explainer3d:enter": {
+        "sfx": "swell_reverse",
+        "gain": 0.4
+      },
+      "overlay:metric": {
+        "sfx": "click",
+        "gain": 0.4
+      },
+      "overlay:title": {
+        "sfx": "chime",
+        "gain": 0.35
+      }
+    }
+  },
+  "shotGrammar": [
+    {
+      "beat": "hook",
+      "camera": "slow orbit as the clipping plane starts slicing",
+      "graphic": "single label on the hidden part"
+    },
+    {
+      "beat": "setup",
+      "camera": "orbit to a three-quarter view",
+      "graphic": "callout states the function"
+    },
+    {
+      "beat": "build",
+      "camera": "push toward the moving assembly",
+      "graphic": "flow shows energy path"
+    },
+    {
+      "beat": "reveal",
+      "camera": "clipping plane sweeps through the core",
+      "graphic": "label leaders name inner parts"
+    },
+    {
+      "beat": "payoff",
+      "camera": "hold on the cut section",
+      "graphic": "metric lands the tolerance"
+    },
+    {
+      "beat": "cta",
+      "camera": "orbit out to the full machine",
+      "graphic": "end card"
+    }
+  ],
+  "rules": {
+    "darkUiAllowed": false,
+    "holdAfterPunchSec": 0.8,
+    "maxOnscreenTextItems": 2
+  },
+  "thumbnail": {
+    "layouts": [
+      "subject-right-text-left",
+      "arrow-reveal",
+      "no-text"
+    ],
+    "accent": "#F05A28"
+  }
+}

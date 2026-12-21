@@ -1,0 +1,133 @@
+{
+  "schema": "aura3d.style-pack/1.0",
+  "id": "orbital-network",
+  "title": "Orbital Network",
+  "tagline": "A ringed world wrapped in glowing arcs for networks, routes and global flows.",
+  "category": "science",
+  "supports": [
+    "16:9",
+    "9:16"
+  ],
+  "palette": {
+    "ink": "#E6F1FF",
+    "paper": "#0B1020",
+    "accent": "#3DDC97",
+    "accent2": "#5AA9E6",
+    "shadow": "#03050C",
+    "extra": [
+      "#FF6B6B"
+    ]
+  },
+  "typography": {
+    "display": "display-grotesk",
+    "body": "display-grotesk",
+    "label": "mono",
+    "typeBudgetPerBeat": 2
+  },
+  "set": {
+    "templateId": "cosmic-stage",
+    "lookPostPass": "none",
+    "cosmicPreset": "earth-saturn-rings",
+    "atmosphericVfx": true,
+    "clearColor": "#0B1020"
+  },
+  "camera": {
+    "grammar": "orbit-reveal",
+    "shotLengthSec": {
+      "short": [
+        1.8,
+        3.5
+      ],
+      "longForm": [
+        4,
+        8
+      ]
+    }
+  },
+  "editorial": {
+    "composition16x9": "DocMaster16x9",
+    "composition9x16": "ShortsVertical",
+    "captionPreset": "word-highlight",
+    "transition": "cross-dissolve",
+    "preferredOverlays": [
+      "map-route",
+      "map-pin",
+      "counter",
+      "flow"
+    ],
+    "beatPunch": false
+  },
+  "explainer3d": [
+    "globe-arcs",
+    "label-leaders"
+  ],
+  "audio": {
+    "proceduralBed": "cyber_grid",
+    "foleyMap": {
+      "shot-cut": {
+        "sfx": "whoosh",
+        "gain": 0.3
+      },
+      "overlay:map-route": {
+        "sfx": "radar_ping",
+        "gain": 0.45
+      },
+      "overlay:map-pin": {
+        "sfx": "pop",
+        "gain": 0.45
+      },
+      "explainer3d:enter": {
+        "sfx": "swell_reverse",
+        "gain": 0.4
+      },
+      "overlay:counter": {
+        "sfx": "data_tick",
+        "gain": 0.4
+      }
+    }
+  },
+  "shotGrammar": [
+    {
+      "beat": "hook",
+      "camera": "orbit sweep across the night side",
+      "graphic": "first arc launches between two hubs"
+    },
+    {
+      "beat": "setup",
+      "camera": "orbit settles over the first region",
+      "graphic": "map pin names the hub"
+    },
+    {
+      "beat": "build",
+      "camera": "orbit continues as arcs multiply",
+      "graphic": "route overlay traces the main path"
+    },
+    {
+      "beat": "reveal",
+      "camera": "pull out to see the full mesh",
+      "graphic": "globe arcs light the whole network"
+    },
+    {
+      "beat": "payoff",
+      "camera": "hold on the glowing planet",
+      "graphic": "counter lands the link count"
+    },
+    {
+      "beat": "cta",
+      "camera": "slow orbit into the rings",
+      "graphic": "end card"
+    }
+  ],
+  "rules": {
+    "darkUiAllowed": true,
+    "holdAfterPunchSec": 0.8,
+    "maxOnscreenTextItems": 2
+  },
+  "thumbnail": {
+    "layouts": [
+      "subject-right-text-left",
+      "big-number-left"
+    ],
+    "accent": "#3DDC97"
+  }
+}

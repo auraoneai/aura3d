@@ -10,6 +10,34 @@ import { ShortsVertical } from "./scenes/ShortsVertical";
 import { Trailer15 } from "./scenes/Trailer15";
 import { Voice20 } from "./scenes/Voice20";
 import type { EditorialCompositionProps } from "./types";
+import { ReadcheckProbe } from "./components/readcheck/ReadcheckProbe";
+
+/**
+ * Wraps a composition so `props.readcheckProbe === true` mounts the ReadcheckProbe overlay,
+ * which logs `[data-rc]` text boxes for `scene readcheck` (exact mode). No-op otherwise.
+ */
+function withReadcheckProbe(
+  Scene: React.FC<EditorialCompositionProps>
+): React.FC<EditorialCompositionProps> {
+  const Wrapped: React.FC<EditorialCompositionProps> = (props) => (
+    <>
+      <Scene {...props} />
+      {props.readcheckProbe ? <ReadcheckProbe /> : null}
+    </>
+  );
+  Wrapped.displayName = `WithReadcheckProbe(${Scene.displayName ?? Scene.name ?? "Scene"})`;
+  return Wrapped;
+}
+
+const ProbedShortsVertical = withReadcheckProbe(ShortsVertical);
+const ProbedDocMaster16x9 = withReadcheckProbe(DocMaster16x9);
+const ProbedEpisodeCut = withReadcheckProbe(EpisodeCut);
+const ProbedHero3D12 = withReadcheckProbe(Hero3D12);
+const ProbedDemo30 = withReadcheckProbe(Demo30);
+const ProbedTrailer15 = withReadcheckProbe(Trailer15);
+const ProbedData15 = withReadcheckProbe(Data15);
+const ProbedPortrait12 = withReadcheckProbe(Portrait12);
+const ProbedVoice20 = withReadcheckProbe(Voice20);
 
 function makeMetadataCalculator(defaults: {
   readonly width: number;
@@ -77,7 +105,7 @@ export const EditorialRoot: React.FC = () => {
     <>
       <Composition
         id="ShortsVertical"
-        component={ShortsVertical}
+        component={ProbedShortsVertical}
         width={1080}
         height={1920}
         fps={30}
@@ -108,7 +136,7 @@ export const EditorialRoot: React.FC = () => {
 
       <Composition
         id="DocMaster16x9"
-        component={DocMaster16x9}
+        component={ProbedDocMaster16x9}
         width={1920}
         height={1080}
         fps={30}
@@ -139,7 +167,7 @@ export const EditorialRoot: React.FC = () => {
 
       <Composition
         id="EpisodeCut"
-        component={EpisodeCut}
+        component={ProbedEpisodeCut}
         width={1920}
         height={1080}
         fps={24}
@@ -169,7 +197,7 @@ export const EditorialRoot: React.FC = () => {
 
       <Composition
         id="Hero3D12"
-        component={Hero3D12}
+        component={ProbedHero3D12}
         width={1920}
         height={1080}
         fps={30}
@@ -197,7 +225,7 @@ export const EditorialRoot: React.FC = () => {
 
       <Composition
         id="Demo30"
-        component={Demo30}
+        component={ProbedDemo30}
         width={1920}
         height={1080}
         fps={30}
@@ -225,7 +253,7 @@ export const EditorialRoot: React.FC = () => {
 
       <Composition
         id="Trailer15"
-        component={Trailer15}
+        component={ProbedTrailer15}
         width={1920}
         height={1080}
         fps={30}
@@ -252,7 +280,7 @@ export const EditorialRoot: React.FC = () => {
 
       <Composition
         id="Data15"
-        component={Data15}
+        component={ProbedData15}
         width={1920}
         height={1080}
         fps={30}
@@ -280,7 +308,7 @@ export const EditorialRoot: React.FC = () => {
 
       <Composition
         id="Portrait12"
-        component={Portrait12}
+        component={ProbedPortrait12}
         width={1080}
         height={1920}
         fps={30}
@@ -308,7 +336,7 @@ export const EditorialRoot: React.FC = () => {
 
       <Composition
         id="Voice20"
-        component={Voice20}
+        component={ProbedVoice20}
         width={1920}
         height={1080}
         fps={30}

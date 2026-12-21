@@ -1,0 +1,128 @@
+{
+  "schema": "aura3d.style-pack/1.0",
+  "id": "product-turntable",
+  "title": "Product Turntable",
+  "tagline": "A warm studio turntable with crisp part labels for product reveals.",
+  "category": "product",
+  "supports": [
+    "16:9",
+    "9:16"
+  ],
+  "palette": {
+    "ink": "#141414",
+    "paper": "#F5F2ED",
+    "accent": "#FF5A36",
+    "accent2": "#2D6A4F",
+    "shadow": "#8C857B",
+    "extra": [
+      "#D4A373"
+    ]
+  },
+  "typography": {
+    "display": "display-grotesk",
+    "body": "display-grotesk",
+    "label": "mono",
+    "typeBudgetPerBeat": 2
+  },
+  "set": {
+    "templateId": "studio",
+    "lookPostPass": "kodak-2383",
+    "vsmShadows": true,
+    "clearColor": "#EDE8E1"
+  },
+  "camera": {
+    "grammar": "orbit-reveal",
+    "shotLengthSec": {
+      "short": [
+        1.8,
+        3.5
+      ],
+      "longForm": [
+        4,
+        7
+      ]
+    }
+  },
+  "editorial": {
+    "composition16x9": "Demo30",
+    "composition9x16": "ShortsVertical",
+    "captionPreset": "bold-box",
+    "transition": "cross-dissolve",
+    "preferredOverlays": [
+      "title",
+      "callout",
+      "metric",
+      "compare-split"
+    ],
+    "beatPunch": false
+  },
+  "explainer3d": [
+    "label-leaders",
+    "exploded-view"
+  ],
+  "audio": {
+    "proceduralBed": "minimal_pad",
+    "foleyMap": {
+      "shot-cut": {
+        "sfx": "whoosh",
+        "gain": 0.3
+      },
+      "overlay:title": {
+        "sfx": "chime",
+        "gain": 0.4
+      },
+      "overlay:metric": {
+        "sfx": "click",
+        "gain": 0.4
+      },
+      "explainer3d:enter": {
+        "sfx": "swell_reverse",
+        "gain": 0.35
+      }
+    }
+  },
+  "shotGrammar": [
+    {
+      "beat": "hook",
+      "camera": "slow turntable orbit with a light sweep",
+      "graphic": "title names the product"
+    },
+    {
+      "beat": "setup",
+      "camera": "orbit to the hero angle",
+      "graphic": "callout states the main promise"
+    },
+    {
+      "beat": "build",
+      "camera": "orbit closer to the detail",
+      "graphic": "label leaders name materials"
+    },
+    {
+      "beat": "reveal",
+      "camera": "orbit around as parts separate",
+      "graphic": "exploded view shows internals"
+    },
+    {
+      "beat": "payoff",
+      "camera": "hold on the hero angle",
+      "graphic": "metric lands the spec"
+    },
+    {
+      "beat": "cta",
+      "camera": "orbit out to the full product",
+      "graphic": "end card"
+    }
+  ],
+  "rules": {
+    "darkUiAllowed": false,
+    "holdAfterPunchSec": 0.8,
+    "maxOnscreenTextItems": 2
+  },
+  "thumbnail": {
+    "layouts": [
+      "subject-right-text-left",
+      "no-text"
+    ],
+    "accent": "#FF5A36"
+  }
+}

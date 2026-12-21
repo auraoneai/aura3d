@@ -481,3 +481,29 @@ describe("assets_generate MCP tool", () => {
     expect(liveBody.result.argv).not.toContain("--dry-run");
   });
 });
+
+describe("ExplainerMotion animation tools", () => {
+  const byName = (name: string) => TOOLS.find((t) => t.name === name)!;
+  const ctx = {} as Parameters<(typeof TOOLS)[number]["call"]>[1];
+
+  it("lists the explainer catalog with overlay kinds, 3D kinds, SFX and beds", async () => {
+    const res = (await byName("animation_explainer_catalog").call({}, ctx)) as ToolResult;
+    const cat = JSON.parse(res.text) as Record<string, unknown[]>;
+    expect(cat.overlayKinds).toContain("map-route");
+    expect(cat.explainer3dKinds).toContain("globe-arcs");
+    expect(cat.sfx).toContain("whoosh");
+    expect(cat.scoreBeds).toContain("cosmic_drift");
+  });
+
+  it("lists style packs and rejects unknown ids", async () => {
+    const list = (await byName("animation_style_packs_list").call({}, ctx)) as ToolResult;
+    const parsed = JSON.parse(list.text) as { count: number; packs: Array<{ id: string }> };
+    expect(parsed.count).toBe(parsed.packs.length);
+    const miss = (await byName("animation_style_pack_get").call({ id: "no-such-pack" }, ctx)) as ToolResult;
+    expect(miss.isError).toBe(true);
+    if (parsed.packs[0]) {
+      const hit = (await byName("animation_style_pack_get").call({ id: parsed.packs[0].id }, ctx)) as ToolResult;
+      expect(JSON.parse(hit.text).id).toBe(parsed.packs[0].id);
+    }
+  });
+});

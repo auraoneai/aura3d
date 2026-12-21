@@ -11,7 +11,7 @@
  * Usage:
  *   tsx scripts/audio-prism.ts [--document <doc.json>] [--out-dir <dir>]
  *     [--provider elevenlabs|cartesia] [--voice <voiceId>] [--model <modelId>]
- *     [--music-stem <id>] [--music-prompt "<prompt>"] [--gap-sec 0.35]
+ *     [--music-stem <id>] [--music-prompt "<prompt>"] [--procedural-bed <ScoreBedId>] [--gap-sec 0.35]
  *     [--dry-run] [--no-update-doc] [--allow-prototype-audio]
  */
 
@@ -20,6 +20,11 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync
 import { createRequire } from "node:module";
 import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+
+import type { ScoreBedId } from "../src/episode-document.js";
+import { isScoreBedId, synthScoreBed } from "../src/audio/score-beds.js";
+import { hashSeed } from "../src/audio/prng.js";
+import { encodeWavFloat32Stereo } from "./mix-broadcast.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -180,7 +185,7 @@ export interface BroadcastBeatSheetLine {
 }
 
 export interface MusicProvenance {
-  readonly source: "stem-library" | "eleven-music";
+  readonly source: "stem-library" | "eleven-music" | "procedural";
   readonly stemId?: string;
   readonly prismKey?: string;
   readonly tier?: string;
@@ -219,6 +224,8 @@ export interface AudioPrismOptions {
   readonly modelId?: string;
   readonly musicStem?: string;
   readonly musicPrompt?: string;
+  /** $0 procedural score bed (`src/audio/score-beds.ts`); replaces stem/Eleven Music, no Prism music call. */
+  readonly proceduralBed?: ScoreBedId;
   readonly gapSec?: number;
   readonly dryRun?: boolean;
   readonly updateDocument?: boolean;
@@ -1166,8 +1173,21 @@ export async function runAudioPrism(options: AudioPrismOptions = {}): Promise<Au
 
   const totalCharacters = docLines.reduce((acc, l) => acc + String(l.text ?? "").length, 0);
   const plannedMusicDur = Math.max(doc.duration || 30, 15);
-  const resolvedStem = musicStem ? resolveMusicStemPath(musicStem, templateRoot) : null;
-  const usePromptMusic = !resolvedStem && Boolean(musicPrompt && musicPrompt.trim().length > 0);
+  const proceduralBed = options.proceduralBed;
+  if (proceduralBed !== undefined && !isScoreBedId(proceduralBed)) {
+    throw new Error(`Invalid --procedural-bed "${String(proceduralBed)}".`);
+  }
+  const resolvedStem = !proceduralBed && musicStem ? resolveMusicStemPath(musicStem, templateRoot) : null;
+  const usePromptMusic = !proceduralBed && !resolvedStem && Boolean(musicPrompt && musicPrompt.trim().length > 0);
+  const proceduralBedPath = proceduralBed ? join(musicDir, `procedural-${proceduralBed}.wav`) : null;
+  const writeProceduralBed = (durationSec: number): number => {
+    const dur = Math.max(1, durationSec);
+    const pcm = synthScoreBed(proceduralBed!, dur, { seed: hashSeed(`${doc.id}:${proceduralBed}`), sampleRate: 48_000 });
+    mkdirSync(musicDir, { recursive: true });
+    writeFileSync(proceduralBedPath!, encodeWavFloat32Stereo(pcm, 48_000));
+    return roundSec(pcm.length / 2 / 48_000);
+  };
+  const proceduralProvenance: MusicProvenance = { source: "procedural", paidTierVerified: true };
 
   mkdirSync(outDir, { recursive: true });
 
@@ -1208,6 +1228,7 @@ export async function runAudioPrism(options: AudioPrismOptions = {}): Promise<Au
       musicFromPrompt: usePromptMusic
     });
 
+    const dryProceduralDur = proceduralBed ? writeProceduralBed(totalDurationSec || plannedMusicDur) : undefined;
     const beatSheet: BroadcastBeatSheet = {
       schema: "aura3d.beat-sheet/1.0",
       episodeId: doc.id,
@@ -1217,7 +1238,9 @@ export async function runAudioPrism(options: AudioPrismOptions = {}): Promise<Au
       totalCharacters,
       estimatedCostUsd,
       lines: plannedLines,
-      ...(resolvedStem
+      ...(proceduralBedPath
+        ? { musicBedPath: proceduralBedPath, musicDurationSec: dryProceduralDur }
+        : resolvedStem
         ? { musicBedPath: resolvedStem, musicBedId: musicStem, musicDurationSec: totalDurationSec }
         : usePromptMusic
           ? {
@@ -1232,7 +1255,9 @@ export async function runAudioPrism(options: AudioPrismOptions = {}): Promise<Au
         tier: "dry-run",
         paidTierVerified: false,
         date: today,
-        ...(resolvedStem
+        ...(proceduralBedPath
+          ? { musicProvenance: proceduralProvenance }
+          : resolvedStem
           ? {
               musicProvenance: {
                 source: "stem-library",
@@ -1380,7 +1405,11 @@ export async function runAudioPrism(options: AudioPrismOptions = {}): Promise<Au
   let musicDurationSec: number | undefined;
   let musicProvenance: MusicProvenance | undefined;
 
-  if (resolvedStem) {
+  if (proceduralBedPath) {
+    musicDurationSec = writeProceduralBed(Math.max(totalDurationSec, 1));
+    musicBedPath = proceduralBedPath;
+    musicProvenance = proceduralProvenance;
+  } else if (resolvedStem) {
     mkdirSync(musicDir, { recursive: true });
     const ext = extname(resolvedStem) || ".mp3";
     const copiedStem = join(musicDir, `stem-${musicStem}${ext}`);
@@ -1445,8 +1474,8 @@ export async function runAudioPrism(options: AudioPrismOptions = {}): Promise<Au
     estimatedCostUsd,
     lines: synthesizedLines,
     ...(musicBedPath ? { musicBedPath } : {}),
-    ...(musicStem ? { musicBedId: musicStem } : {}),
-    ...(musicPrompt ? { musicPrompt } : {}),
+    ...(musicStem && !proceduralBed ? { musicBedId: musicStem } : {}),
+    ...(musicPrompt && !proceduralBed ? { musicPrompt } : {}),
     ...(musicDurationSec !== undefined ? { musicDurationSec } : {}),
     provenance: {
       provider,
@@ -1482,6 +1511,20 @@ export async function runAudioPrism(options: AudioPrismOptions = {}): Promise<Au
   };
 }
 
+class AudioPrismUsageRequest extends Error {
+  constructor() {
+    super("usage requested");
+    this.name = "AudioPrismUsageRequest";
+  }
+}
+
+const AUDIO_PRISM_USAGE = `Usage: tsx scripts/audio-prism.ts [--document <doc.json>] [--out-dir <dir>]
+  [--provider elevenlabs|cartesia] [--voice <voiceId>] [--model <modelId>]
+  [--music-stem <id>] [--music-prompt "<prompt>"] [--procedural-bed <ScoreBedId>] [--gap-sec 0.35]
+  [--format short|long-form] [--min-shot-sec <s>] [--max-shot-sec <s>] [--repace|--no-repace|--repace-only]
+  [--dry-run] [--no-update-doc] [--allow-prototype-audio]
+Without --dry-run this calls paid Kiro Prism voice/music endpoints.`;
+
 function parseCliArgs(argv: readonly string[]): AudioPrismOptions {
   let documentPath: string | undefined;
   let outDir: string | undefined;
@@ -1490,6 +1533,7 @@ function parseCliArgs(argv: readonly string[]): AudioPrismOptions {
   let modelId: string | undefined;
   let musicStem: string | undefined;
   let musicPrompt: string | undefined;
+  let proceduralBed: ScoreBedId | undefined;
   let gapSec: number | undefined;
   let dryRun = false;
   let updateDocument = true;
@@ -1500,6 +1544,10 @@ function parseCliArgs(argv: readonly string[]): AudioPrismOptions {
   let maxShotSec: number | undefined;
   let allowPrototypeAudio = false;
 
+  const parseProceduralBed = (v: string): ScoreBedId => {
+    if (isScoreBedId(v)) return v;
+    throw new Error(`Invalid --procedural-bed "${v}". Expected a ScoreBedId (e.g. editorial_pulse, cosmic_drift).`);
+  };
   const parseFormat = (v: string): BroadcastFormat => {
     if (v === "short" || v === "long-form") return v;
     throw new Error(`Invalid --format "${v}". Expected "short" or "long-form".`);
@@ -1532,6 +1580,8 @@ function parseCliArgs(argv: readonly string[]): AudioPrismOptions {
     else if (arg.startsWith("--music-stem=")) musicStem = arg.slice("--music-stem=".length);
     else if (arg === "--music-prompt" && next()) musicPrompt = argv[++i]!;
     else if (arg.startsWith("--music-prompt=")) musicPrompt = arg.slice("--music-prompt=".length);
+    else if (arg === "--procedural-bed" && next()) proceduralBed = parseProceduralBed(argv[++i]!);
+    else if (arg.startsWith("--procedural-bed=")) proceduralBed = parseProceduralBed(arg.slice("--procedural-bed=".length));
     else if (arg === "--gap-sec" && next()) gapSec = Number(argv[++i]!);
     else if (arg.startsWith("--gap-sec=")) gapSec = Number(arg.slice("--gap-sec=".length));
     else if (arg === "--format" && next()) format = parseFormat(argv[++i]!);
@@ -1546,6 +1596,11 @@ function parseCliArgs(argv: readonly string[]): AudioPrismOptions {
     else if (arg === "--no-repace") repace = false;
     else if (arg === "--repace-only") repaceOnly = true;
     else if (arg === "--allow-prototype-audio") allowPrototypeAudio = true;
+    else if (arg === "--help" || arg === "-h") throw new AudioPrismUsageRequest();
+    else {
+      // Unknown flags must never fall through to a paid synthesis run.
+      throw new Error(`Unknown argument "${arg}". Run with --help for usage (use --dry-run to estimate cost).`);
+    }
   }
 
   return {
@@ -1556,6 +1611,7 @@ function parseCliArgs(argv: readonly string[]): AudioPrismOptions {
     modelId,
     musicStem,
     musicPrompt,
+    proceduralBed,
     gapSec,
     dryRun,
     updateDocument,
@@ -1579,8 +1635,21 @@ function isDirectMain(metaUrl: string): boolean {
   }
 }
 
+function parseCliArgsOrExit(argv: readonly string[]): AudioPrismOptions {
+  try {
+    return parseCliArgs(argv);
+  } catch (err) {
+    if (err instanceof AudioPrismUsageRequest) {
+      console.log(AUDIO_PRISM_USAGE);
+      process.exit(0);
+    }
+    console.error(`[audio-prism] ${err instanceof Error ? err.message : String(err)}`);
+    process.exit(2);
+  }
+}
+
 if (isDirectMain(import.meta.url)) {
-  const cliOpts = parseCliArgs(process.argv.slice(2));
+  const cliOpts = parseCliArgsOrExit(process.argv.slice(2));
   if (cliOpts.repaceOnly) {
     try {
       const docPath = resolve(cliOpts.documentPath ?? join(TEMPLATE_ROOT, "dist", "scene", "working.document.json"));

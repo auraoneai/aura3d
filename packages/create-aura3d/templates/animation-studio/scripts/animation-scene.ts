@@ -45,8 +45,13 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { compilePromptEpisodePlan, type CameraPresetId } from "@aura3d/engine";
 import {
+  EXPLAINER_OVERLAY_KINDS,
   summarizeDocument,
+  type CaptionPresetId,
   type CosmicStagePreset,
+  type NormalizedBox,
+  type OverlayDataPayload,
+  type TransitionStyleId,
   type DioramaArchetype,
   type EditorialCompositionId,
   type EditorialCutawayCard,
@@ -84,6 +89,7 @@ import type { DirectorSceneInput } from "../src/director/director-heuristics.js"
 import { generateSceneFromPrompt } from "../src/director/prompt-scene.js";
 import { SET_TEMPLATES, getSetTemplate, pickSetForPrompt } from "../src/set-templates.js";
 import { resolveAsset, resolveLocalGlb, type ResolvedAsset } from "./resolve-asset.js";
+import { readJsonArg } from "./lib/doc-store.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const TEMPLATE_DIR = resolve(__dirname, "..");
@@ -148,8 +154,38 @@ const VALID_OVERLAY_KINDS = new Set<EditorialOverlayCard["kind"]>([
   "date-stamp",
   "callout",
   "metric",
-  "end-card"
+  "end-card",
+  ...EXPLAINER_OVERLAY_KINDS
 ]);
+
+const VALID_TRANSITIONS = new Set<TransitionStyleId>([
+  "onetake-carry", "cut", "cross-dissolve", "flash", "whip-pan", "paper-tear", "ink-wipe", "glitch", "iris", "push-slide"
+]);
+
+const VALID_CAPTION_PRESETS = new Set<CaptionPresetId>([
+  "word-highlight", "cinema-yellow", "bold-box", "karaoke-pop", "editorial-serif", "typewriter", "outline-impact", "lower-ticker"
+]);
+
+function parseNormalizedBox(raw: string | undefined, flag: string): NormalizedBox | undefined {
+  if (raw === undefined) return undefined;
+  const parts = raw.split(",").map((v) => Number(v.trim()));
+  if (parts.length !== 4 || parts.some((v) => !Number.isFinite(v) || v < 0 || v > 1)) {
+    console.error(`invalid --${flag} "${raw}" (expected x,y,w,h with each value in 0..1)`);
+    process.exit(1);
+  }
+  return { x: parts[0]!, y: parts[1]!, w: parts[2]!, h: parts[3]! };
+}
+
+/** Runs an ExplainerMotion sub-CLI (module exporting `run*Verb(argv): Promise<number>`). */
+async function runExplainerVerb(load: () => Promise<(argv: readonly string[]) => Promise<number>>, rest: readonly string[]): Promise<void> {
+  try {
+    const verb = await load();
+    process.exitCode = await verb(rest);
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : String(err));
+    process.exitCode = 1;
+  }
+}
 
 const VALID_OVERLAY_POSITIONS = new Set<NonNullable<EditorialOverlayCard["position"]>>([
   "top-left",
@@ -509,14 +545,49 @@ function printUsage(): void {
   console.log("         [--format webm|mp4|both] [--parallel <N>] [--require-real-gpu] [--allow-swiftshader] [--backend auto|webgpu|webgl2]");
   console.log("  compose [--composition <id>] [--ratio 16:9|9:16|both] [--render-plates] [--dry-run]");
   console.log("  mix [--video <mp4>] [--beat-sheet <json>] [--out <mp4>]");
-  console.log("  qc [--dir <dir>] [--video <mp4>] [--allow-swiftshader] [--allow-silent]");
+  console.log("  qc [--dir <dir>] [--video <mp4>] [--readcheck <json>] [--allow-swiftshader] [--allow-silent] [--allow-missing-readcheck]");
   console.log('  thumbnail [--at <s>] [--from-frame <png>] [--video <mp4>] [--title "..."] [--subtitle "..."] [--accent "#..."] [--out <png>]');
   console.log("  publish [--dir <dir>] [--privacy unlisted|private|public] [--publish-at <iso>] [--dry-run] [--unpublish <videoId>]");
+  console.log("\nExplainerMotion:");
+  console.log("  new --from-repo <owner/repo|https-url|dir> [--style <pack>] [--aspect 16:9|9:16]");
+  console.log("  style list [--category <c>] | show <id> | apply <id> [--keep-set] [--keep-editorial] [--keep-audio] | validate [<id>|--all]");
+  console.log("  storyboard --script <file> [--style <id>] [--format short|long-form] [--llm] [--dry-run]");
+  console.log("  lint [--strict] [--json]");
+  console.log("  readcheck [--preflight] [--aspect 16:9|9:16|both] [--samples <n>] [--json]");
+  console.log("  overlay add --kind <kind> --id <id> --start <s> --end <s> --headline \"...\" [--data <json|@file>] [--box x,y,w,h] [--portrait-box x,y,w,h]");
+  console.log("  explain3d add --kind <kind> --id <id> --start <s> --end <s> --params <json|@file> | list | remove --id <id>");
+  console.log("  foley auto [--replace] | add --t <s> --sfx <id> [--gain g] [--pan p] [--punch] | list | clear | render-bank");
+  console.log("  bed --procedural <editorial_pulse|minimal_pad|cyber_grid|docu_drone|bento_warm|finance_drive|cosmic_drift|archive_strings>");
+  console.log("  thumbnail lab [--hooks @hooks.json|--llm-hooks] [--at 1.2,4.5,8] [--layouts <ids>] [--vertical] [--out <dir>]");
+  console.log("  localize --lang <bcp47,...> [--voice-map @voices.json] [--dry-run]");
   console.log("\nthe agent you're already using (Claude Code / Codex / …) drives these — no separate LLM.");
 }
 
 switch (cmd) {
   case "new": {
+    const fromRepo = opt("from-repo");
+    if (fromRepo) {
+      try {
+        const { ingestSource } = await import("./ingest-source.js");
+        const { buildLaunchFilmDocument } = await import("../src/director/launch-film.js");
+        const payload = await ingestSource(fromRepo);
+        const aspectRaw = opt("aspect");
+        const aspect = aspectRaw === "9:16" ? "9:16" : "16:9";
+        const styleId = opt("style") ?? "launch-day-reel";
+        let doc = buildLaunchFilmDocument(payload, { aspect, stylePackId: styleId });
+        const { loadStylePacks, applyStylePack } = await import("../src/style-pack.js");
+        const pack = loadStylePacks().find((p) => p.id === styleId);
+        if (pack) doc = applyStylePack(doc, pack, {});
+        else console.warn(`style pack "${styleId}" not found; launch film kept its defaults`);
+        persist(doc, []);
+        console.log(`new launch film from ${payload.kind} source "${payload.name}" → ${DOC_PATH}`);
+        console.log(summarizeDocument(doc));
+      } catch (err) {
+        console.error(err instanceof Error ? err.message : String(err));
+        process.exitCode = 1;
+      }
+      break;
+    }
     const from = opt("from");
     const prompt = opt("prompt");
     if (!from && !prompt) {
@@ -718,6 +789,7 @@ switch (cmd) {
     passVal("model");
     passVal("music-stem");
     passVal("music-prompt");
+    passVal("procedural-bed");
     passVal("gap-sec");
     passVal("format");
     passVal("min-shot", "min-shot-sec");
@@ -798,15 +870,16 @@ switch (cmd) {
         }
       }
 
-      if (
-        transition !== undefined &&
-        transition !== "onetake-carry" &&
-        transition !== "cut" &&
-        transition !== "cross-dissolve"
-      ) {
-        console.error(`invalid --transition "${transition}" (expected onetake-carry|cut|cross-dissolve)`);
+      if (transition !== undefined && !VALID_TRANSITIONS.has(transition as TransitionStyleId)) {
+        console.error(`invalid --transition "${transition}" (expected ${[...VALID_TRANSITIONS].join("|")})`);
         process.exit(1);
       }
+      const captionPreset = opt("caption-preset");
+      if (captionPreset !== undefined && !VALID_CAPTION_PRESETS.has(captionPreset as CaptionPresetId)) {
+        console.error(`invalid --caption-preset "${captionPreset}" (expected ${[...VALID_CAPTION_PRESETS].join("|")})`);
+        process.exit(1);
+      }
+      const beatPunch = parseOnOff(opt("beat-punch"), "beat-punch");
 
       const patch: Partial<EditorialSpec> = {
         ...(compRaw !== undefined ? { composition: compRaw as EditorialCompositionId } : {}),
@@ -817,14 +890,16 @@ switch (cmd) {
         ...(captions !== undefined ? { burnCaptions: captions } : {}),
         ...(wordHighlight !== undefined ? { wordHighlightCaptions: wordHighlight } : {}),
         ...(shortsSafe !== undefined ? { shortsSafeArea: shortsSafe } : {}),
-        ...(transition !== undefined ? { transitionStyle: transition } : {}),
+        ...(transition !== undefined ? { transitionStyle: transition as TransitionStyleId } : {}),
+        ...(captionPreset !== undefined ? { captionPreset: captionPreset as CaptionPresetId } : {}),
+        ...(beatPunch !== undefined ? { beatPunch: { enabled: beatPunch } } : {}),
         ...(plateSource !== undefined ? { plateSource } : {})
       };
 
       if (Object.keys(patch).length === 0) {
         console.error(
           'usage: editorial set --composition <id> [--fps 24|30|60] [--ratios 16:9,9:16] [--brand "..."] [--accent "#..."] ' +
-            "[--captions on|off] [--word-highlight on|off] [--shorts-safe on|off]"
+            "[--captions on|off] [--word-highlight on|off] [--shorts-safe on|off] [--transition <id>] [--caption-preset <id>] [--beat-punch on|off]"
         );
         process.exit(1);
       }
@@ -863,9 +938,12 @@ switch (cmd) {
       const subtext = opt("subtext");
       const metric = opt("metric");
       const position = opt("position");
+      const dataRaw = opt("data");
+      const box = parseNormalizedBox(opt("box"), "box");
+      const portraitBox = parseNormalizedBox(opt("portrait-box"), "portrait-box");
       if (!id || !kind || !headline || startRaw === undefined || endRaw === undefined) {
         console.error(
-          'usage: editorial overlay --id <id> --kind <title|chapter|lower-third|date-stamp|callout|metric|end-card> --headline "..." --start <s> --end <s> [--subtext "..."] [--metric "..."] [--position "..."]'
+          'usage: editorial overlay --id <id> --kind <title|chapter|lower-third|date-stamp|callout|metric|end-card|<explainer kind>> --headline "..." --start <s> --end <s> [--subtext "..."] [--metric "..."] [--position "..."] [--data <json|@file>] [--box x,y,w,h] [--portrait-box x,y,w,h]'
         );
         process.exit(1);
       }
@@ -887,7 +965,10 @@ switch (cmd) {
         endSec,
         ...(subtext !== undefined ? { subtext } : {}),
         ...(metric !== undefined ? { metricValue: metric } : {}),
-        ...(position !== undefined ? { position: position as EditorialOverlayCard["position"] } : {})
+        ...(position !== undefined ? { position: position as EditorialOverlayCard["position"] } : {}),
+        ...(dataRaw !== undefined ? { data: readJsonArg<OverlayDataPayload>(dataRaw) } : {}),
+        ...(box ? { box } : {}),
+        ...(portraitBox ? { portraitBox } : {})
       };
       applyEdit((d) => upsertEditorialOverlay(d, card));
     } else if (sub === "cutaway") {
@@ -1198,17 +1279,22 @@ switch (cmd) {
   case "qc": {
     const args: string[] = [];
     if (existsSync(DOC_PATH)) args.push("--document", DOC_PATH);
-    for (const flag of ["dir", "video", "plate-manifest", "beat-sheet", "captions"]) {
+    for (const flag of ["dir", "video", "plate-manifest", "beat-sheet", "captions", "readcheck"]) {
       const v = opt(flag);
       if (v !== undefined) args.push(`--${flag}`, v);
     }
     if (hasFlag("allow-swiftshader")) args.push("--allow-swiftshader");
     if (hasFlag("allow-silent")) args.push("--allow-silent");
     if (hasFlag("allow-preview")) args.push("--allow-preview");
+    if (hasFlag("allow-missing-readcheck")) args.push("--allow-missing-readcheck");
     process.exitCode = runTemplateScript("qc-broadcast.ts", args);
     break;
   }
   case "thumbnail": {
+    if (argv[1] === "lab") {
+      await runExplainerVerb(async () => (await import("./thumbnail-lab.js")).runThumbnailLabVerb, argv.slice(2));
+      break;
+    }
     const args: string[] = [];
     if (existsSync(DOC_PATH)) args.push("--document", DOC_PATH);
     for (const flag of ["at", "from-frame", "video", "title", "subtitle", "accent", "out"]) {
@@ -1227,6 +1313,40 @@ switch (cmd) {
     }
     if (hasFlag("dry-run")) args.push("--dry-run");
     process.exitCode = runTemplateScript("publish-youtube.ts", args);
+    break;
+  }
+  case "style":
+    await runExplainerVerb(async () => (await import("./style-pack-cli.js")).runStyleVerb, argv.slice(1));
+    break;
+  case "storyboard":
+    await runExplainerVerb(async () => (await import("./storyboard.js")).runStoryboardVerb, argv.slice(1));
+    break;
+  case "lint":
+    await runExplainerVerb(async () => (await import("./pacing-lint.js")).runPacingLintVerb, argv.slice(1));
+    break;
+  case "readcheck":
+    await runExplainerVerb(async () => (await import("./readcheck.js")).runReadcheckVerb, argv.slice(1));
+    break;
+  case "foley":
+    await runExplainerVerb(async () => (await import("./foley.js")).runFoleyVerb, argv.slice(1));
+    break;
+  case "bed":
+    await runExplainerVerb(async () => (await import("./foley.js")).runBedVerb, argv.slice(1));
+    break;
+  case "explain3d":
+    await runExplainerVerb(async () => (await import("./explain3d-cli.js")).runExplain3dVerb, argv.slice(1));
+    break;
+  case "localize":
+    await runExplainerVerb(async () => (await import("./localize.js")).runLocalizeVerb, argv.slice(1));
+    break;
+  case "overlay": {
+    // ExplainerMotion alias: `overlay add ...` == `editorial overlay ...`.
+    const sub = argv[1] === "add" ? argv.slice(2) : argv.slice(1);
+    const child = spawnSync(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), "editorial", "overlay", ...sub], {
+      stdio: "inherit",
+      env: process.env
+    });
+    process.exitCode = child.status ?? 1;
     break;
   }
   case "--help":

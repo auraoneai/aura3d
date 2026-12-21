@@ -7,6 +7,10 @@ camera) and renders it with a generic player — no per-scene code, no separate 
 It ships as the `animation-studio` starter template
 (`npx create-aura3d@latest my-app --template animation-studio`).
 
+For explainer videos (style packs, storyboard, data/map overlays, 3D explainer beats, procedural
+Foley, text-safety QC, thumbnail lab, launch films, localization) see
+[ExplainerMotion](explainer-motion.md).
+
 ---
 
 ## The core idea: the agent IS the director

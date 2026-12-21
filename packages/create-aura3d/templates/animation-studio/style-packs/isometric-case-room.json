@@ -1,0 +1,128 @@
+{
+  "schema": "aura3d.style-pack/1.0",
+  "id": "isometric-case-room",
+  "title": "Isometric Case Room",
+  "tagline": "A locked isometric office where every object is labelled and every process flows.",
+  "category": "documentary",
+  "supports": [
+    "16:9",
+    "9:16"
+  ],
+  "palette": {
+    "ink": "#22223B",
+    "paper": "#F2EFE9",
+    "accent": "#E07A5F",
+    "accent2": "#3D85A8",
+    "shadow": "#9A8C98",
+    "extra": [
+      "#81B29A",
+      "#F2CC8F"
+    ]
+  },
+  "typography": {
+    "display": "display-grotesk",
+    "body": "display-grotesk",
+    "label": "mono",
+    "typeBudgetPerBeat": 2
+  },
+  "set": {
+    "templateId": "office",
+    "lookPostPass": "none",
+    "vsmShadows": true,
+    "clearColor": "#F2EFE9"
+  },
+  "camera": {
+    "grammar": "locked-ortho",
+    "shotLengthSec": {
+      "short": [
+        1.8,
+        3.5
+      ],
+      "longForm": [
+        4,
+        8
+      ]
+    }
+  },
+  "editorial": {
+    "composition16x9": "EpisodeCut",
+    "composition9x16": "ShortsVertical",
+    "captionPreset": "bold-box",
+    "transition": "push-slide",
+    "preferredOverlays": [
+      "flow",
+      "callout",
+      "iso-stack",
+      "compare-split"
+    ],
+    "beatPunch": false
+  },
+  "explainer3d": [
+    "label-leaders"
+  ],
+  "audio": {
+    "proceduralBed": "docu_drone",
+    "foleyMap": {
+      "shot-cut": {
+        "sfx": "click",
+        "gain": 0.35
+      },
+      "overlay:title": {
+        "sfx": "pop",
+        "gain": 0.4
+      },
+      "overlay:metric": {
+        "sfx": "data_tick",
+        "gain": 0.4
+      },
+      "explainer3d:enter": {
+        "sfx": "pop",
+        "gain": 0.35
+      }
+    }
+  },
+  "shotGrammar": [
+    {
+      "beat": "hook",
+      "camera": "locked iso frame with a slow scale-in",
+      "graphic": "label leaders tag the room's key objects"
+    },
+    {
+      "beat": "setup",
+      "camera": "locked frame, subject moves between desks",
+      "graphic": "flow diagram of the first step"
+    },
+    {
+      "beat": "build",
+      "camera": "locked frame on the next room zone",
+      "graphic": "flow adds the bottleneck node"
+    },
+    {
+      "beat": "reveal",
+      "camera": "locked frame, lighting shifts to the culprit object",
+      "graphic": "callout names the cause"
+    },
+    {
+      "beat": "payoff",
+      "camera": "locked wide of the whole floor",
+      "graphic": "iso stack sums the layers"
+    },
+    {
+      "beat": "cta",
+      "camera": "locked wide with slow fade",
+      "graphic": "end card"
+    }
+  ],
+  "rules": {
+    "darkUiAllowed": false,
+    "holdAfterPunchSec": 0.8,
+    "maxOnscreenTextItems": 2
+  },
+  "thumbnail": {
+    "layouts": [
+      "subject-right-text-left",
+      "arrow-reveal"
+    ],
+    "accent": "#E07A5F"
+  }
+}

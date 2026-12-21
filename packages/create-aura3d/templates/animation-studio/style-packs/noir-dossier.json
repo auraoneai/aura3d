@@ -1,0 +1,134 @@
+{
+  "schema": "aura3d.style-pack/1.0",
+  "id": "noir-dossier",
+  "title": "Noir Dossier",
+  "tagline": "Case-file photographs, red string and rubber stamps for investigative stories.",
+  "category": "documentary",
+  "supports": [
+    "16:9",
+    "9:16"
+  ],
+  "palette": {
+    "ink": "#EDE6D6",
+    "paper": "#1A1716",
+    "accent": "#B3241E",
+    "accent2": "#D8B46A",
+    "shadow": "#000000",
+    "extra": [
+      "#6B5E4E"
+    ]
+  },
+  "typography": {
+    "display": "condensed-impact",
+    "body": "mono",
+    "label": "mono",
+    "typeBudgetPerBeat": 2
+  },
+  "set": {
+    "templateId": "broadcast-desk",
+    "lookPostPass": "kodak-2383",
+    "vsmShadows": true,
+    "clearColor": "#1A1716"
+  },
+  "camera": {
+    "grammar": "handheld-doc",
+    "shotLengthSec": {
+      "short": [
+        1.8,
+        3.5
+      ],
+      "longForm": [
+        4.5,
+        8
+      ]
+    }
+  },
+  "editorial": {
+    "composition16x9": "DocMaster16x9",
+    "composition9x16": "ShortsVertical",
+    "captionPreset": "typewriter",
+    "transition": "cut",
+    "preferredOverlays": [
+      "polaroid",
+      "red-yarn",
+      "stamp",
+      "timeline",
+      "quote",
+      "date-stamp"
+    ],
+    "beatPunch": true
+  },
+  "explainer3d": [
+    "label-leaders"
+  ],
+  "audio": {
+    "proceduralBed": "docu_drone",
+    "foleyMap": {
+      "shot-cut": {
+        "sfx": "shutter",
+        "gain": 0.4
+      },
+      "overlay:stamp": {
+        "sfx": "stamp",
+        "gain": 0.6
+      },
+      "overlay:title": {
+        "sfx": "keystroke",
+        "gain": 0.35
+      },
+      "chapter": {
+        "sfx": "paper_flip",
+        "gain": 0.4
+      },
+      "punch": {
+        "sfx": "impact_thud",
+        "gain": 0.5
+      }
+    }
+  },
+  "shotGrammar": [
+    {
+      "beat": "hook",
+      "camera": "handheld push onto the evidence board",
+      "graphic": "stamp slams CLASSIFIED over the subject"
+    },
+    {
+      "beat": "setup",
+      "camera": "slow handheld drift across the desk",
+      "graphic": "polaroid drops with the first name"
+    },
+    {
+      "beat": "build",
+      "camera": "rack toward the second file",
+      "graphic": "red yarn connects two clues"
+    },
+    {
+      "beat": "reveal",
+      "camera": "handheld whip to the board center",
+      "graphic": "timeline exposes the gap"
+    },
+    {
+      "beat": "payoff",
+      "camera": "locked hold on the key document",
+      "graphic": "quote card with the admission"
+    },
+    {
+      "beat": "cta",
+      "camera": "slow pull back into shadow",
+      "graphic": "end card"
+    }
+  ],
+  "rules": {
+    "darkUiAllowed": true,
+    "holdAfterPunchSec": 1,
+    "maxOnscreenTextItems": 2
+  },
+  "thumbnail": {
+    "layouts": [
+      "corner-stamp",
+      "split-contrast",
+      "subject-right-text-left"
+    ],
+    "accent": "#B3241E"
+  }
+}

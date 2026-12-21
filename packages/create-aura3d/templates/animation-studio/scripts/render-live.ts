@@ -32,6 +32,7 @@ import {
 } from "./render-core.js";
 import { buildSkeletonStrip } from "./skeleton-overlay.js";
 import { renderModeNotes, resolveRenderMode } from "../src/render-modes.js";
+import { labelSampleTimes } from "../src/explainer3d/math.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -412,6 +413,35 @@ interface SeekProofShape {
   }[];
 }
 
+/** Projected 3D label box (structurally identical to readcheck `ReadcheckBox`). */
+interface LabelBoxShape {
+  readonly text: string;
+  readonly role: string;
+  readonly source: "overlay" | "caption" | "label3d";
+  readonly x0: number;
+  readonly y0: number;
+  readonly x1: number;
+  readonly y1: number;
+  readonly alpha: number;
+}
+
+/** `label-boxes.json` (structurally identical to readcheck `LabelBoxesFile`). */
+interface LabelBoxesFileShape {
+  readonly schema: "aura3d.label-boxes/1.0";
+  readonly aspect: "16:9" | "9:16";
+  readonly width: number;
+  readonly height: number;
+  readonly samples: readonly { readonly t: number; readonly boxes: readonly LabelBoxShape[] }[];
+}
+
+/** Read the Broadcast Stage Host's projected label boxes for the frame just rendered at `time`. */
+async function collectLabelBoxesAt(page: Page, time: number): Promise<readonly LabelBoxShape[]> {
+  return page.evaluate(async (t) => {
+    const win = window as unknown as { __auraCollectLabelBoxes__?: (time: number) => Promise<readonly LabelBoxShape[]> };
+    return typeof win.__auraCollectLabelBoxes__ === "function" ? await win.__auraCollectLabelBoxes__(t) : [];
+  }, time);
+}
+
 async function seekAndReadPixels(
   page: Page,
   time: number,
@@ -698,6 +728,18 @@ async function renderSingleAspect(params: {
     | undefined;
 
   const totalToCapture = Math.max(1, lastFrame - firstFrame);
+
+  // Readcheck label export: sample frames (every shot start + 0.3 s, every 0.5 s, cap 120) snapped
+  // to the capture grid; boxes are read right after that frame renders (no extra seek). The legacy
+  // low-level host exposes no label projection → empty samples.
+  const labelSampleFrames = new Set<number>();
+  if (renderHost === "aura-app") {
+    for (const ts of labelSampleTimes(doc.shots.map((sh) => sh.startTime), episodeDuration, 120)) {
+      const frame = Math.round(ts * frameRate);
+      if (frame >= firstFrame && frame < lastFrame) labelSampleFrames.add(frame);
+    }
+  }
+  const labelSamples: { t: number; boxes: readonly LabelBoxShape[] }[] = [];
   const dHashStep = Math.max(1, Math.floor(totalToCapture / 8));
 
   try {
@@ -711,6 +753,9 @@ async function renderSingleAspect(params: {
       const t = i / frameRate;
       const result = await seekAndReadPixels(page, t, width, height);
       const proof = result.proof;
+      if (labelSampleFrames.has(i)) {
+        labelSamples.push({ t: Number(t.toFixed(3)), boxes: await collectLabelBoxesAt(page, t) });
+      }
       const shotId = proof.shot?.shotId ?? "unknown";
       const capText = (proof.caption?.text ?? "").trim();
 
@@ -920,6 +965,10 @@ async function renderSingleAspect(params: {
     }
   }
 
+  // Write `label-boxes.json` (projected 3D label boxes for `scene readcheck`).
+  const labelBoxesFile: LabelBoxesFileShape = { schema: "aura3d.label-boxes/1.0", aspect, width, height, samples: labelSamples };
+  writeFileSync(resolve(outDir, "label-boxes.json"), `${JSON.stringify(labelBoxesFile, null, 2)}\n`, "utf8");
+
   // Write `plate-manifest.json` (`Aura3DPlateManifest` schema 1.1).
   const rel = (p: string): string => relative(outDir, p).replace(/\\/g, "/");
   const renderedDurationSec = Number((capturedCount / frameRate).toFixed(3));
@@ -964,7 +1013,8 @@ async function renderSingleAspect(params: {
       ...(sh.chapterTitle ? { chapterTitle: sh.chapterTitle } : {})
     })),
     audioOwnedBy: doc.audioMaster ? "prism" : "auravoice",
-    engineTts: false
+    engineTts: false,
+    labelBoxesPath: "label-boxes.json"
   };
   const manifestPath = resolve(outDir, "plate-manifest.json");
   writeFileSync(manifestPath, `${JSON.stringify(plateManifest, null, 2)}\n`, "utf8");

@@ -111,6 +111,8 @@ export interface EpisodeDocumentSubset {
   readonly youtube?: {
     readonly title?: string;
   };
+  /** ExplainerMotion Foley events (beat punch source). */
+  readonly soundEvents?: readonly { readonly id: string; readonly t: number; readonly sfx: string; readonly punch?: boolean }[];
 }
 
 export interface FfprobeValidationReport {
@@ -609,7 +611,18 @@ export function buildCompositionProps(options: {
     ...(doc?.editorial?.cutaways ? { cutaways: doc.editorial.cutaways } : {}),
     ...(doc?.editorial?.thumbnail ? { thumbnail: doc.editorial.thumbnail } : {}),
     ...(doc?.editorial?.plateSource ? { plateSource: doc.editorial.plateSource } : {}),
+    // ExplainerMotion style fields (style packs / WP-5): forwarded verbatim when present.
+    ...(doc?.editorial?.captionPreset ? { captionPreset: doc.editorial.captionPreset } : {}),
+    ...(doc?.editorial?.beatPunch ? { beatPunch: doc.editorial.beatPunch } : {}),
+    ...(doc?.editorial?.palette ? { palette: doc.editorial.palette } : {}),
+    ...(doc?.editorial?.typography ? { typography: doc.editorial.typography } : {}),
   };
+  const soundEvents = (doc?.soundEvents ?? []).map((ev) => ({
+    id: ev.id,
+    t: ev.t,
+    sfx: ev.sfx,
+    ...(ev.punch ? { punch: true } : {}),
+  }));
 
   const title = doc?.youtube?.title ?? doc?.title ?? doc?.prompt;
   const plateVideoUrl =
@@ -625,6 +638,7 @@ export function buildCompositionProps(options: {
     ...(plateBaseUrl ? { plateBaseUrl } : {}),
     ...(plateVideoUrl ? { plateVideoUrl } : {}),
     ...(cutawayUrlMap && Object.keys(cutawayUrlMap).length > 0 ? { cutawayUrlMap } : {}),
+    ...(soundEvents.length > 0 ? { soundEvents } : {}),
   };
 }
 

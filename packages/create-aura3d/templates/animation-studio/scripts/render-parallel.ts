@@ -30,6 +30,36 @@ const TEMPLATE_ROOT = resolve(__dirname, "..");
 const MONOREPO_ROOT = resolve(TEMPLATE_ROOT, "../../../..");
 const RENDER_LIVE_SCRIPT = resolve(__dirname, "render-live.ts");
 
+
+interface SliceLabelBoxesFile {
+  readonly schema: "aura3d.label-boxes/1.0";
+  readonly aspect: "16:9" | "9:16";
+  readonly width: number;
+  readonly height: number;
+  readonly samples: readonly { readonly t: number; readonly boxes: readonly unknown[] }[];
+}
+
+/** Merge shard `label-boxes.json` files (absolute sample times) into one sorted file, or null when none exist. */
+export function mergeSliceLabelBoxes(paths: readonly string[]): SliceLabelBoxesFile | null {
+  const files: SliceLabelBoxesFile[] = [];
+  for (const p of paths) {
+    if (!existsSync(p)) continue;
+    const parsed = JSON.parse(readFileSync(p, "utf8")) as SliceLabelBoxesFile;
+    if (parsed && parsed.schema === "aura3d.label-boxes/1.0" && Array.isArray(parsed.samples)) files.push(parsed);
+  }
+  const first = files[0];
+  if (!first) return null;
+  const byT = new Map<number, SliceLabelBoxesFile["samples"][number]>();
+  for (const f of files) for (const sample of f.samples) if (!byT.has(sample.t)) byT.set(sample.t, sample);
+  return {
+    schema: "aura3d.label-boxes/1.0",
+    aspect: first.aspect,
+    width: first.width,
+    height: first.height,
+    samples: [...byT.values()].sort((a, b) => a.t - b.t)
+  };
+}
+
 export type ParallelAspectArg = "16:9" | "9:16" | "both";
 export type ParallelFormatArg = "webm" | "mp4" | "both";
 export type ParallelQualityArg = "preview" | "final";
@@ -506,6 +536,18 @@ async function renderParallelSingleAspect(params: {
     return JSON.parse(readFileSync(p, "utf8")) as Aura3DPlateManifest;
   });
 
+  // Merge per-slice 3D label boxes (readcheck input). Sample times are absolute episode seconds,
+  // so the merge is a sorted concatenation de-duplicated by timestamp.
+  const mergedLabelBoxes = mergeSliceLabelBoxes(
+    results.map((r, i) => {
+      const rel = sliceManifests[i]?.labelBoxesPath;
+      return rel ? resolve(r.sliceDir, rel) : resolve(r.sliceDir, "label-boxes.json");
+    })
+  );
+  if (mergedLabelBoxes) {
+    writeFileSync(resolve(outDir, "label-boxes.json"), `${JSON.stringify(mergedLabelBoxes, null, 2)}\n`, "utf8");
+  }
+
   // Concatenate MP4 and/or WebM losslessly via `ffmpeg -f concat -c copy`.
   let mergedMp4Rel = "";
   let mergedWebmRel: string | undefined;
@@ -613,7 +655,8 @@ async function renderParallelSingleAspect(params: {
       ...(shot.chapterTitle ? { chapterTitle: shot.chapterTitle } : {})
     })),
     audioOwnedBy: doc.audioMaster ? "prism" : "auravoice",
-    engineTts: false
+    engineTts: false,
+    ...(mergedLabelBoxes ? { labelBoxesPath: "label-boxes.json" } : {})
   };
 
   writeFileSync(resolve(outDir, "plate-manifest.json"), `${JSON.stringify(mergedManifest, null, 2)}\n`, "utf8");
@@ -665,7 +708,8 @@ export async function runRenderParallel(config: RenderParallelCliConfig): Promis
           final: prefixed(manifest.stills.final)
         },
         captionsVtt: prefixed(manifest.captionsVtt),
-        captionsSrt: prefixed(manifest.captionsSrt)
+        captionsSrt: prefixed(manifest.captionsSrt),
+        ...(manifest.labelBoxesPath ? { labelBoxesPath: prefixed(manifest.labelBoxesPath) } : {})
       };
       writeFileSync(
         resolve(config.outputDir, `plate-manifest-${ratioTag}.json`),

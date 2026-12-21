@@ -1,0 +1,128 @@
+{
+  "schema": "aura3d.style-pack/1.0",
+  "id": "paper-storybook",
+  "title": "Paper Storybook",
+  "tagline": "Watercolour meadows, hand-drawn circles and gentle quotes for warm stories.",
+  "category": "storybook",
+  "supports": [
+    "16:9",
+    "9:16"
+  ],
+  "palette": {
+    "ink": "#3B2F2F",
+    "paper": "#FBF5E9",
+    "accent": "#D1495B",
+    "accent2": "#00798C",
+    "shadow": "#A68A64",
+    "extra": [
+      "#EDAE49",
+      "#66A182"
+    ]
+  },
+  "typography": {
+    "display": "handwritten",
+    "body": "serif-italic",
+    "label": "handwritten",
+    "typeBudgetPerBeat": 1
+  },
+  "set": {
+    "templateId": "meadow",
+    "lookPostPass": "watercolour",
+    "atmosphericVfx": true,
+    "clearColor": "#F4E9D2"
+  },
+  "camera": {
+    "grammar": "rail-dolly",
+    "shotLengthSec": {
+      "short": [
+        2,
+        3.5
+      ],
+      "longForm": [
+        4.5,
+        8
+      ]
+    }
+  },
+  "editorial": {
+    "composition16x9": "EpisodeCut",
+    "composition9x16": "ShortsVertical",
+    "captionPreset": "editorial-serif",
+    "transition": "paper-tear",
+    "preferredOverlays": [
+      "sketch-circle",
+      "quote",
+      "highlighter",
+      "title"
+    ],
+    "beatPunch": false
+  },
+  "explainer3d": [
+    "label-leaders"
+  ],
+  "audio": {
+    "proceduralBed": "bento_warm",
+    "foleyMap": {
+      "shot-cut": {
+        "sfx": "paper_flip",
+        "gain": 0.4
+      },
+      "overlay:title": {
+        "sfx": "chime",
+        "gain": 0.35
+      },
+      "overlay:highlighter": {
+        "sfx": "marker",
+        "gain": 0.35
+      },
+      "chapter": {
+        "sfx": "paper_flip",
+        "gain": 0.45
+      }
+    }
+  },
+  "shotGrammar": [
+    {
+      "beat": "hook",
+      "camera": "gentle rail glide over the meadow",
+      "graphic": "sketch circle draws around the hero"
+    },
+    {
+      "beat": "setup",
+      "camera": "slow rail along the path",
+      "graphic": "quote card with the opening line"
+    },
+    {
+      "beat": "build",
+      "camera": "rail toward the gathering",
+      "graphic": "highlighter sweeps the key word"
+    },
+    {
+      "beat": "reveal",
+      "camera": "rail lifts to reveal the valley",
+      "graphic": "sketch circle frames the surprise"
+    },
+    {
+      "beat": "payoff",
+      "camera": "hold on the hero at rest",
+      "graphic": "quote lands the moral"
+    },
+    {
+      "beat": "cta",
+      "camera": "rail drifts into the sky",
+      "graphic": "end card"
+    }
+  ],
+  "rules": {
+    "darkUiAllowed": false,
+    "holdAfterPunchSec": 1,
+    "maxOnscreenTextItems": 1
+  },
+  "thumbnail": {
+    "layouts": [
+      "subject-right-text-left",
+      "center-hook"
+    ],
+    "accent": "#D1495B"
+  }
+}

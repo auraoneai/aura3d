@@ -1,0 +1,134 @@
+{
+  "schema": "aura3d.style-pack/1.0",
+  "id": "silicon-descent",
+  "title": "Silicon Descent",
+  "tagline": "A warm tungsten dive into chips, stacks and layers, from package to transistor.",
+  "category": "engineering",
+  "supports": [
+    "16:9",
+    "9:16"
+  ],
+  "palette": {
+    "ink": "#F2E9DC",
+    "paper": "#121417",
+    "accent": "#FF9F1C",
+    "accent2": "#2EC4B6",
+    "shadow": "#050607",
+    "extra": [
+      "#6C5B7B"
+    ]
+  },
+  "typography": {
+    "display": "condensed-impact",
+    "body": "display-grotesk",
+    "label": "mono",
+    "typeBudgetPerBeat": 2
+  },
+  "set": {
+    "templateId": "studio",
+    "lookPostPass": "tungsten-500t",
+    "vsmShadows": true,
+    "atmosphericVfx": true,
+    "clearColor": "#121417"
+  },
+  "camera": {
+    "grammar": "crane-scale",
+    "shotLengthSec": {
+      "short": [
+        1.8,
+        3.5
+      ],
+      "longForm": [
+        4,
+        8
+      ]
+    }
+  },
+  "editorial": {
+    "composition16x9": "Hero3D12",
+    "composition9x16": "ShortsVertical",
+    "captionPreset": "outline-impact",
+    "transition": "glitch",
+    "preferredOverlays": [
+      "iso-stack",
+      "counter",
+      "window-terminal",
+      "metric"
+    ],
+    "beatPunch": true
+  },
+  "explainer3d": [
+    "exploded-view",
+    "label-leaders",
+    "scale-stack"
+  ],
+  "audio": {
+    "proceduralBed": "cyber_grid",
+    "foleyMap": {
+      "shot-cut": {
+        "sfx": "glitch",
+        "gain": 0.3
+      },
+      "overlay:counter": {
+        "sfx": "data_tick",
+        "gain": 0.45
+      },
+      "overlay:window-terminal": {
+        "sfx": "keystroke",
+        "gain": 0.35
+      },
+      "explainer3d:enter": {
+        "sfx": "riser",
+        "gain": 0.4
+      },
+      "punch": {
+        "sfx": "sub_drop",
+        "gain": 0.5
+      }
+    }
+  },
+  "shotGrammar": [
+    {
+      "beat": "hook",
+      "camera": "crane dive straight down onto the package",
+      "graphic": "counter shows the transistor count"
+    },
+    {
+      "beat": "setup",
+      "camera": "descending crane through the lid",
+      "graphic": "iso stack names the first layers"
+    },
+    {
+      "beat": "build",
+      "camera": "continue the descent to the die",
+      "graphic": "exploded view separates layers"
+    },
+    {
+      "beat": "reveal",
+      "camera": "final descent to the gate scale",
+      "graphic": "label leaders call out the gate"
+    },
+    {
+      "beat": "payoff",
+      "camera": "hold at nanometre scale",
+      "graphic": "metric lands the feature size"
+    },
+    {
+      "beat": "cta",
+      "camera": "crane rises back to the package",
+      "graphic": "end card"
+    }
+  ],
+  "rules": {
+    "darkUiAllowed": true,
+    "holdAfterPunchSec": 0.8,
+    "maxOnscreenTextItems": 2
+  },
+  "thumbnail": {
+    "layouts": [
+      "big-number-left",
+      "center-hook"
+    ],
+    "accent": "#FF9F1C"
+  }
+}

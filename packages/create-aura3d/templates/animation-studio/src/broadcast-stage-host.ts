@@ -30,6 +30,7 @@ import {
   type AuraApp,
   type AuraCustomGeometrySpec,
   type AuraSceneBuilder,
+  type AuraSceneNode,
   type AuraTextureRef
 } from "@aura3d/engine";
 import {
@@ -47,6 +48,13 @@ import {
   createSceneDirectorRuntime,
   type AspectRatioId
 } from "./scene-director-runtime";
+import {
+  bindExplainer3DPlan,
+  planExplainer3DBeats,
+  projectedLabelBox,
+  type Explainer3DRig,
+  type Label3DBox
+} from "./explainer3d/index";
 
 export interface BroadcastStageHostOptions {
   readonly aspect?: AspectRatioId;
@@ -101,7 +109,38 @@ type BroadcastStageWindow = Window & {
   __auraCapturePng__?: () => Promise<string>;
   __AURA_LIVE_ROUTE_HEADLESS__?: boolean;
   __AURA_LIVE_ROUTE_ERROR__?: string;
+  __auraCollectLabelBoxes__?: (time: number) => Promise<readonly Label3DBox[]>;
+  __auraDisposeStage__?: () => void;
 };
+
+/** The mounted stage the readcheck label export reads from (one host per page). */
+let activeLabelStage:
+  | {
+      readonly app: AuraApp;
+      readonly canvas: HTMLCanvasElement;
+      readonly lastRenderedTime: () => number;
+      readonly seek: (time: number) => Promise<unknown>;
+    }
+  | undefined;
+
+/**
+ * Screen-space boxes (plate pixels) for every world label the engine projected at episode time `t`
+ * — explainer rig `labelNodes()` and any other scene `labels.*` node — in the readcheck
+ * `ReadcheckBox` shape (`role/source: "label3d"`). Reads the engine's own per-frame projection
+ * (`app.diagnostics().labels`, the data `collectLabelTelemetry` consumes); seeks first only when
+ * `t` is not the frame just rendered. Returns `[]` before a stage is mounted.
+ */
+export async function collectProjectedLabelBoxes(t: number): Promise<Label3DBox[]> {
+  const stage = activeLabelStage;
+  if (!stage) return [];
+  if (Math.abs(stage.lastRenderedTime() - t) > 1e-6) await stage.seek(t);
+  const projected = stage.app.diagnostics().labels ?? [];
+  const cssW = stage.canvas.clientWidth || stage.canvas.width;
+  const cssH = stage.canvas.clientHeight || stage.canvas.height;
+  const sx = stage.canvas.width / Math.max(1, cssW);
+  const sy = stage.canvas.height / Math.max(1, cssH);
+  return projected.filter((label) => label.visible).map((label) => projectedLabelBox(label, sx, sy));
+}
 
 const BANNED_WARNING_RE =
   /WGSL_TRANSLATION_PENDING|WEBGPU_DOF_COMBINATION_UNSUPPORTED|VFX_[A-Z0-9_]*WGSL_MISSING|CUSTOM_SHADER_WGSL_MISSING|OPTION_IGNORED/;
@@ -2946,6 +2985,13 @@ export async function mountBroadcastStageHost(
 
   const { builder: stageScene, hooks } = await buildBroadcastScene(doc, aspect, alphaMode, initialState.camera);
 
+  // ExplainerMotion WP-6: explainer3d rig nodes join the mount scene (labels must exist at mount
+  // for the engine world-label layer to project them); rigs bind after `app.ready()`.
+  const explainerPlans = await planExplainer3DBeats(doc);
+  for (const plan of explainerPlans) {
+    for (const node of plan.nodes) stageScene.add(node as AuraSceneNode);
+  }
+
   // Mount TRUE `createAuraApp` with deterministic offline-capture settings:
   // - `autoStart: false` (manual deterministic stepping only)
   // - `preserveDrawingBuffer: true` (canvas readback stays intact)
@@ -2990,9 +3036,18 @@ export async function mountBroadcastStageHost(
     await postWithWhenReady.whenReady();
   }
 
+  // 3b. Bind explainer3d rigs (chain-reaction bakes its fixed-step physics here, once).
+  const explainerRigs: Explainer3DRig[] = [];
+  for (const plan of explainerPlans) explainerRigs.push(await bindExplainer3DPlan(app, plan));
+  const explainerAspect = width / height;
+  const updateExplainers = (time: number, cam: { readonly position: Vec3; readonly target: Vec3; readonly fov: number }): void => {
+    for (const rig of explainerRigs) rig.update(time, { camera: cam, aspect: explainerAspect });
+  };
+
   // 4. Apply frame-0 pose and run 2 deterministic warm-up `app.stepAsync(0)` frames before readiness!
   director.applyToAuraApp(app, 0, aspect);
   hooks.updateAtTime(app, 0);
+  updateExplainers(0, initialState.camera);
   const stepDeterministic = async (dt: number): Promise<void> => {
     if (typeof app.stepAsync === "function") {
       await app.stepAsync(dt);
@@ -3012,6 +3067,9 @@ export async function mountBroadcastStageHost(
   const activeBackend = activeDiag.backendSelection?.active ?? activeDiag.backend ?? "webgl2";
   const glRenderer = await detectGpuRendererLabel(canvas, String(activeBackend));
   const engineWarnings = [...new Set([...collectEngineWarnings(app), ...runtimeShaderErrors])];
+  for (const rig of explainerRigs) {
+    for (const warning of rig.warnings) console.warn(`[explainer3d] ${warning}`);
+  }
 
   let lastRenderedTime = 0;
 
@@ -3019,6 +3077,7 @@ export async function mountBroadcastStageHost(
     const safeTime = Number.isFinite(time) && time >= 0 ? time : 0;
     const frameState = director.applyToAuraApp(app, safeTime, aspect);
     hooks.updateAtTime(app, safeTime);
+    updateExplainers(safeTime, frameState.camera);
 
     // Deterministic simulated-time step (zero wall-clock drift; handles forward & rewind seeks).
     if (safeTime < lastRenderedTime - 1e-6) {
@@ -3065,6 +3124,17 @@ export async function mountBroadcastStageHost(
   };
 
   liveWindow.__auraSeek__ = seekAt;
+  activeLabelStage = { app, canvas, lastRenderedTime: () => lastRenderedTime, seek: seekAt };
+  liveWindow.__auraCollectLabelBoxes__ = collectProjectedLabelBoxes;
+  let stageDisposed = false;
+  const disposeStage = (): void => {
+    if (stageDisposed) return;
+    stageDisposed = true;
+    for (const rig of explainerRigs) rig.dispose();
+    if (activeLabelStage?.app === app) activeLabelStage = undefined;
+  };
+  liveWindow.__auraDisposeStage__ = disposeStage;
+  window.addEventListener("pagehide", disposeStage, { once: true });
   liveWindow.__auraCapturePng__ = async (): Promise<string> => {
     if (typeof app.screenshotAsync === "function") {
       const shot = await app.screenshotAsync();

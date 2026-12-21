@@ -171,6 +171,7 @@ export interface BroadcastQcGateInfo {
   glRenderer?: string;
   driftSec?: number;
   maxGeneralFlashesPerSec?: number;
+  issueCount?: number;
   [key: string]: unknown;
 }
 
@@ -189,7 +190,11 @@ export interface BroadcastQcReport {
     flashSafetyWcag: BroadcastQcGateInfo;
     paidTierRights: BroadcastQcGateInfo;
     captionsAndVariety: BroadcastQcGateInfo;
+    /** Gate 9 (aura3d.broadcast-qc/1.1): readcheck text safety. Absent on 1.0 reports. */
+    textSafety?: BroadcastQcGateInfo;
   };
+  /** Non-blocking pacing advisories (RL001–RL012). */
+  advisories?: ReadonlyArray<{ code: string; severity: "info" | "warn"; t?: number; shotId?: string; message: string; fix?: string }>;
 }
 
 export interface BeatSheetSummary {

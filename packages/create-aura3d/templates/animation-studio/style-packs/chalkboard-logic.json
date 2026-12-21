@@ -1,0 +1,127 @@
+{
+  "schema": "aura3d.style-pack/1.0",
+  "id": "chalkboard-logic",
+  "title": "Chalkboard Logic",
+  "tagline": "Chalk-style circles and flow arrows for stepwise reasoning and proofs.",
+  "category": "science",
+  "supports": [
+    "16:9",
+    "9:16"
+  ],
+  "palette": {
+    "ink": "#F1F4EE",
+    "paper": "#1E3B33",
+    "accent": "#F7D354",
+    "accent2": "#8FD3F4",
+    "shadow": "#0F211C",
+    "extra": [
+      "#F28CA0"
+    ]
+  },
+  "typography": {
+    "display": "handwritten",
+    "body": "handwritten",
+    "label": "mono",
+    "typeBudgetPerBeat": 2
+  },
+  "set": {
+    "templateId": "studio",
+    "lookPostPass": "none",
+    "clearColor": "#1E3B33"
+  },
+  "camera": {
+    "grammar": "locked-ortho",
+    "shotLengthSec": {
+      "short": [
+        1.8,
+        3.5
+      ],
+      "longForm": [
+        4.5,
+        8
+      ]
+    }
+  },
+  "editorial": {
+    "composition16x9": "EpisodeCut",
+    "composition9x16": "ShortsVertical",
+    "captionPreset": "typewriter",
+    "transition": "cross-dissolve",
+    "preferredOverlays": [
+      "sketch-circle",
+      "flow",
+      "donut",
+      "callout"
+    ],
+    "beatPunch": false
+  },
+  "explainer3d": [
+    "label-leaders",
+    "chain-reaction"
+  ],
+  "audio": {
+    "proceduralBed": "minimal_pad",
+    "foleyMap": {
+      "shot-cut": {
+        "sfx": "marker",
+        "gain": 0.3
+      },
+      "overlay:title": {
+        "sfx": "marker",
+        "gain": 0.35
+      },
+      "overlay:highlighter": {
+        "sfx": "marker",
+        "gain": 0.35
+      },
+      "explainer3d:enter": {
+        "sfx": "click",
+        "gain": 0.35
+      }
+    }
+  },
+  "shotGrammar": [
+    {
+      "beat": "hook",
+      "camera": "locked board with slow scale-in",
+      "graphic": "sketch circle rings the puzzle"
+    },
+    {
+      "beat": "setup",
+      "camera": "locked board",
+      "graphic": "flow writes the first premise"
+    },
+    {
+      "beat": "build",
+      "camera": "locked board, slight push",
+      "graphic": "flow adds the inference"
+    },
+    {
+      "beat": "reveal",
+      "camera": "locked board, light flash on the result",
+      "graphic": "sketch circle rings the answer"
+    },
+    {
+      "beat": "payoff",
+      "camera": "hold on the finished board",
+      "graphic": "donut shows the odds"
+    },
+    {
+      "beat": "cta",
+      "camera": "locked board fades",
+      "graphic": "end card"
+    }
+  ],
+  "rules": {
+    "darkUiAllowed": true,
+    "holdAfterPunchSec": 0.9,
+    "maxOnscreenTextItems": 2
+  },
+  "thumbnail": {
+    "layouts": [
+      "center-hook",
+      "arrow-reveal"
+    ],
+    "accent": "#F7D354"
+  }
+}

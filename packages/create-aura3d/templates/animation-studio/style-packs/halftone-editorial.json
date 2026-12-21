@@ -1,0 +1,132 @@
+{
+  "schema": "aura3d.style-pack/1.0",
+  "id": "halftone-editorial",
+  "title": "Halftone Editorial",
+  "tagline": "Newsprint halftones, marker highlights and strikethrough corrections.",
+  "category": "documentary",
+  "supports": [
+    "16:9",
+    "9:16"
+  ],
+  "palette": {
+    "ink": "#111111",
+    "paper": "#F4F0E6",
+    "accent": "#E63946",
+    "accent2": "#1D3557",
+    "shadow": "#6D6A63",
+    "extra": [
+      "#FFD166"
+    ]
+  },
+  "typography": {
+    "display": "condensed-impact",
+    "body": "editorial-serif",
+    "label": "mono",
+    "typeBudgetPerBeat": 2
+  },
+  "set": {
+    "templateId": "studio",
+    "lookPostPass": "engraving-hatch",
+    "clearColor": "#F4F0E6"
+  },
+  "camera": {
+    "grammar": "motivated-push",
+    "shotLengthSec": {
+      "short": [
+        1.8,
+        3.5
+      ],
+      "longForm": [
+        4,
+        8
+      ]
+    }
+  },
+  "editorial": {
+    "composition16x9": "DocMaster16x9",
+    "composition9x16": "ShortsVertical",
+    "captionPreset": "editorial-serif",
+    "transition": "ink-wipe",
+    "preferredOverlays": [
+      "halftone-panel",
+      "highlighter",
+      "strike",
+      "quote",
+      "line-chart"
+    ],
+    "beatPunch": true
+  },
+  "explainer3d": [
+    "monument-type"
+  ],
+  "audio": {
+    "proceduralBed": "editorial_pulse",
+    "foleyMap": {
+      "shot-cut": {
+        "sfx": "paper_flip",
+        "gain": 0.35
+      },
+      "overlay:highlighter": {
+        "sfx": "marker",
+        "gain": 0.45
+      },
+      "overlay:strike": {
+        "sfx": "marker",
+        "gain": 0.5
+      },
+      "overlay:line-chart": {
+        "sfx": "data_tick",
+        "gain": 0.35
+      },
+      "punch": {
+        "sfx": "stamp",
+        "gain": 0.5
+      }
+    }
+  },
+  "shotGrammar": [
+    {
+      "beat": "hook",
+      "camera": "motivated push onto the headline object",
+      "graphic": "strike corrects the common belief"
+    },
+    {
+      "beat": "setup",
+      "camera": "push continues to the detail",
+      "graphic": "highlighter marks the source phrase"
+    },
+    {
+      "beat": "build",
+      "camera": "push toward the second exhibit",
+      "graphic": "line chart draws the trend"
+    },
+    {
+      "beat": "reveal",
+      "camera": "hard push on the turning point",
+      "graphic": "halftone panel shows the moment"
+    },
+    {
+      "beat": "payoff",
+      "camera": "hold on the exhibit",
+      "graphic": "quote lands the conclusion"
+    },
+    {
+      "beat": "cta",
+      "camera": "slow pull back",
+      "graphic": "end card"
+    }
+  ],
+  "rules": {
+    "darkUiAllowed": false,
+    "holdAfterPunchSec": 0.8,
+    "maxOnscreenTextItems": 2
+  },
+  "thumbnail": {
+    "layouts": [
+      "split-contrast",
+      "corner-stamp",
+      "center-hook"
+    ],
+    "accent": "#E63946"
+  }
+}

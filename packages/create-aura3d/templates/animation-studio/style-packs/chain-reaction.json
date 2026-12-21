@@ -1,0 +1,133 @@
+{
+  "schema": "aura3d.style-pack/1.0",
+  "id": "chain-reaction",
+  "title": "Chain Reaction",
+  "tagline": "Baked-physics domino runs in a garage that show how one cause tips the next.",
+  "category": "engineering",
+  "supports": [
+    "16:9",
+    "9:16"
+  ],
+  "palette": {
+    "ink": "#2B2118",
+    "paper": "#F7F1E3",
+    "accent": "#E85D04",
+    "accent2": "#0077B6",
+    "shadow": "#8A7A66",
+    "extra": [
+      "#FFBA08",
+      "#6A994E"
+    ]
+  },
+  "typography": {
+    "display": "rounded",
+    "body": "display-grotesk",
+    "label": "mono",
+    "typeBudgetPerBeat": 2
+  },
+  "set": {
+    "templateId": "garage",
+    "lookPostPass": "none",
+    "vsmShadows": true,
+    "clearColor": "#E9E0CF"
+  },
+  "camera": {
+    "grammar": "rail-dolly",
+    "shotLengthSec": {
+      "short": [
+        1.8,
+        3.5
+      ],
+      "longForm": [
+        4,
+        8
+      ]
+    }
+  },
+  "editorial": {
+    "composition16x9": "EpisodeCut",
+    "composition9x16": "ShortsVertical",
+    "captionPreset": "karaoke-pop",
+    "transition": "whip-pan",
+    "preferredOverlays": [
+      "counter",
+      "flow",
+      "callout",
+      "stamp"
+    ],
+    "beatPunch": true
+  },
+  "explainer3d": [
+    "chain-reaction",
+    "label-leaders"
+  ],
+  "audio": {
+    "proceduralBed": "bento_warm",
+    "foleyMap": {
+      "shot-cut": {
+        "sfx": "whoosh",
+        "gain": 0.3
+      },
+      "explainer3d:enter": {
+        "sfx": "click",
+        "gain": 0.45
+      },
+      "overlay:counter": {
+        "sfx": "data_tick",
+        "gain": 0.45
+      },
+      "overlay:stamp": {
+        "sfx": "stamp",
+        "gain": 0.5
+      },
+      "punch": {
+        "sfx": "impact_thud",
+        "gain": 0.5
+      }
+    }
+  },
+  "shotGrammar": [
+    {
+      "beat": "hook",
+      "camera": "rail tracks the first domino tipping",
+      "graphic": "counter starts at one"
+    },
+    {
+      "beat": "setup",
+      "camera": "rail along the line",
+      "graphic": "flow names the first link"
+    },
+    {
+      "beat": "build",
+      "camera": "rail speeds up with the run",
+      "graphic": "counter climbs"
+    },
+    {
+      "beat": "reveal",
+      "camera": "rail lifts to show the whole path",
+      "graphic": "chain reaction completes the spiral"
+    },
+    {
+      "beat": "payoff",
+      "camera": "hold on the last piece falling",
+      "graphic": "stamp lands the outcome"
+    },
+    {
+      "beat": "cta",
+      "camera": "rail out across the garage",
+      "graphic": "end card"
+    }
+  ],
+  "rules": {
+    "darkUiAllowed": false,
+    "holdAfterPunchSec": 0.8,
+    "maxOnscreenTextItems": 2
+  },
+  "thumbnail": {
+    "layouts": [
+      "arrow-reveal",
+      "big-number-left"
+    ],
+    "accent": "#E85D04"
+  }
+}

@@ -9,7 +9,10 @@ import {
   safeInterpolate,
   secToFrame,
   windowEnvelope,
+  type EditorialPalette,
+  type ResolvedFonts,
 } from "../design-tokens";
+import { createExplainerContext, isExplainerOverlayKind, renderExplainerOverlay } from "./explainer";
 import type {
   EditorialCutawayCard,
   EditorialOverlayCard,
@@ -88,6 +91,8 @@ export interface AnimatedLineProps {
   readonly maxWidth?: number | string;
   readonly textAlign?: "left" | "center" | "right";
   readonly style?: React.CSSProperties;
+  /** Readcheck role emitted as `data-rc` on the text node (default "headline"). */
+  readonly rcRole?: string;
 }
 
 export const AnimatedLine: React.FC<AnimatedLineProps> = ({
@@ -102,6 +107,7 @@ export const AnimatedLine: React.FC<AnimatedLineProps> = ({
   maxWidth = "100%",
   textAlign = "left",
   style,
+  rcRole = "headline",
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -128,6 +134,7 @@ export const AnimatedLine: React.FC<AnimatedLineProps> = ({
       }}
     >
       <div
+        data-rc={rcRole}
         style={{
           fontFamily: FONT_DISPLAY,
           fontSize,
@@ -296,6 +303,7 @@ export const LowerThird: React.FC<LowerThirdProps> = ({
       />
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
         <div
+          data-rc="headline"
           style={{
             fontFamily: FONT_DISPLAY,
             fontSize: isPortrait ? 32 : 34,
@@ -309,6 +317,7 @@ export const LowerThird: React.FC<LowerThirdProps> = ({
         </div>
         {subtext ? (
           <div
+            data-rc="subtext"
             style={{
               fontFamily: FONT_DISPLAY,
               fontSize: isPortrait ? 22 : 21,
@@ -400,7 +409,7 @@ export const ChapterSlate: React.FC<ChapterSlateProps> = ({
               color: accentColor,
             }}
           >
-            <span>{eyebrow}</span>
+            <span data-rc="eyebrow">{eyebrow}</span>
             <span
               style={{
                 height: 2,
@@ -418,7 +427,7 @@ export const ChapterSlate: React.FC<ChapterSlateProps> = ({
             letterSpacing={-1.2}
           />
           {subtext ? (
-            <div style={{ fontSize: 21, color: COLORS.muted, lineHeight: 1.3 }}>{subtext}</div>
+            <div data-rc="subtext" style={{ fontSize: 21, color: COLORS.muted, lineHeight: 1.3 }}>{subtext}</div>
           ) : null}
         </div>
       </div>
@@ -437,6 +446,7 @@ export const ChapterSlate: React.FC<ChapterSlateProps> = ({
       }}
     >
       <div
+        data-rc="eyebrow"
         style={{
           fontFamily: FONT_MONO,
           fontSize: isPortrait ? 22 : 22,
@@ -468,6 +478,7 @@ export const ChapterSlate: React.FC<ChapterSlateProps> = ({
       />
       {subtext ? (
         <div
+          data-rc="subtext"
           style={{
             marginTop: 20,
             fontSize: isPortrait ? 28 : 32,
@@ -560,6 +571,7 @@ export const DateStampBadge: React.FC<DateStampBadgeProps> = ({
         }}
       />
       <span
+        data-rc="date"
         style={{
           fontFamily: FONT_MONO,
           fontSize: isPortrait ? 26 : 24,
@@ -573,6 +585,7 @@ export const DateStampBadge: React.FC<DateStampBadgeProps> = ({
       </span>
       {subtext ? (
         <span
+          data-rc="subtext"
           style={{
             fontFamily: FONT_DISPLAY,
             fontSize: isPortrait ? 20 : 19,
@@ -669,6 +682,7 @@ export const MetricBadge: React.FC<MetricBadgeProps> = ({
       }}
     >
       <div
+        data-rc="value"
         style={{
           fontFamily: FONT_MONO,
           fontSize: isPortrait ? 42 : 44,
@@ -682,6 +696,7 @@ export const MetricBadge: React.FC<MetricBadgeProps> = ({
         {value}
       </div>
       <div
+        data-rc="label"
         style={{
           fontFamily: FONT_DISPLAY,
           fontSize: isPortrait ? 22 : 21,
@@ -694,6 +709,7 @@ export const MetricBadge: React.FC<MetricBadgeProps> = ({
       </div>
       {subtext ? (
         <div
+          data-rc="subtext"
           style={{
             fontFamily: FONT_DISPLAY,
             fontSize: 17,
@@ -836,6 +852,7 @@ export const WordHighlightCaptions: React.FC<WordHighlightCaptionsProps> = ({
     <div style={containerStyle} data-shorts-safe={shortsSafeArea ? "true" : "false"}>
       {showSpeaker && activeEntry.speaker ? (
         <div
+          data-rc="speaker"
           style={{
             fontFamily: FONT_MONO,
             fontSize: shortsSafeArea ? 18 : 16,
@@ -854,6 +871,7 @@ export const WordHighlightCaptions: React.FC<WordHighlightCaptionsProps> = ({
       ) : null}
 
       <div
+        data-rc="caption"
         style={{
           display: "flex",
           flexWrap: "wrap",
@@ -1217,11 +1235,11 @@ export const BrandBug: React.FC<BrandBugProps> = ({
         }}
       />
       {isAuraOne ? (
-        <span>
+        <span data-rc="brand">
           AURA<span style={{ color: accentColor }}>ONE</span>
         </span>
       ) : (
-        <span>{normalized.toUpperCase()}</span>
+        <span data-rc="brand">{normalized.toUpperCase()}</span>
       )}
     </div>
   );
@@ -1235,6 +1253,30 @@ export interface OverlayDeckProps {
   readonly accentColor?: string;
   readonly shortsSafeArea?: boolean;
   readonly skipKinds?: readonly EditorialOverlayCard["kind"][];
+  /** Style Pack palette for explainer overlays (defaults to COLORS). */
+  readonly palette?: EditorialPalette;
+  /** Style Pack fonts for explainer overlays (defaults to the stock stacks). */
+  readonly fonts?: ResolvedFonts;
+  /** Base URL / explicit map for explainer image payloads (polaroid, halftone-panel). */
+  readonly imageBaseUrl?: string;
+  readonly imageUrlMap?: Readonly<Record<string, string>>;
+}
+
+const BASE_OVERLAY_KINDS: ReadonlySet<string> = new Set([
+  "title",
+  "chapter",
+  "lower-third",
+  "date-stamp",
+  "callout",
+  "metric",
+  "end-card",
+]);
+const warnedUnknownKinds = new Set<string>();
+
+function warnUnknownOverlayKind(kind: string): void {
+  if (warnedUnknownKinds.has(kind)) return;
+  warnedUnknownKinds.add(kind);
+  console.warn(`[OverlayDeck] unknown overlay kind "${kind}" — card not rendered`);
 }
 
 export const OverlayDeck: React.FC<OverlayDeckProps> = ({
@@ -1242,6 +1284,10 @@ export const OverlayDeck: React.FC<OverlayDeckProps> = ({
   accentColor = COLORS.accent,
   shortsSafeArea = false,
   skipKinds,
+  palette,
+  fonts,
+  imageBaseUrl,
+  imageUrlMap,
 }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
@@ -1250,11 +1296,34 @@ export const OverlayDeck: React.FC<OverlayDeckProps> = ({
 
   if (!overlays || overlays.length === 0) return null;
 
+  const explainerCtx = overlays.some((card) => isExplainerOverlayKind(card.kind))
+    ? createExplainerContext({
+        frame,
+        fps,
+        width,
+        height,
+        accentColor,
+        shortsSafeArea,
+        palette,
+        fonts,
+        imageBaseUrl,
+        imageUrlMap,
+      })
+    : null;
+
   return (
     <>
       {overlays.map((card, idx) => {
         if (skipKinds?.includes(card.kind)) return null;
         if (currentSec < card.startSec || currentSec > card.endSec) return null;
+
+        if (isExplainerOverlayKind(card.kind)) {
+          return explainerCtx ? renderExplainerOverlay(card, explainerCtx) : null;
+        }
+        if (!BASE_OVERLAY_KINDS.has(card.kind)) {
+          warnUnknownOverlayKind(card.kind);
+          return null;
+        }
 
         if (card.kind === "lower-third") {
           return (
@@ -1340,6 +1409,7 @@ export const OverlayDeck: React.FC<OverlayDeckProps> = ({
             >
               <div>
                 <div
+                  data-rc="eyebrow"
                   style={{
                     fontFamily: FONT_MONO,
                     fontSize: 18,
@@ -1358,7 +1428,7 @@ export const OverlayDeck: React.FC<OverlayDeckProps> = ({
                   letterSpacing={-1.8}
                 />
                 {card.subtext ? (
-                  <div style={{ marginTop: 14, fontSize: 26, color: COLORS.muted }}>
+                  <div data-rc="subtext" style={{ marginTop: 14, fontSize: 26, color: COLORS.muted }}>
                     {card.subtext}
                   </div>
                 ) : null}
@@ -1390,7 +1460,7 @@ export const OverlayDeck: React.FC<OverlayDeckProps> = ({
                       color: COLORS.muted,
                     }}
                   >
-                    NEXT EPISODE SLOT (YOUTUBE END-SCREEN SAFE ZONE)
+                    <span data-rc="background">NEXT EPISODE SLOT (YOUTUBE END-SCREEN SAFE ZONE)</span>
                   </div>
                   <div
                     style={{
@@ -1408,7 +1478,7 @@ export const OverlayDeck: React.FC<OverlayDeckProps> = ({
                       letterSpacing: 1.5,
                     }}
                   >
-                    SUBSCRIBE
+                    <span data-rc="background">SUBSCRIBE</span>
                   </div>
                   <div
                     style={{
@@ -1425,7 +1495,7 @@ export const OverlayDeck: React.FC<OverlayDeckProps> = ({
                       color: COLORS.muted,
                     }}
                   >
-                    PLAYLIST SLOT (YOUTUBE END-SCREEN SAFE ZONE)
+                    <span data-rc="background">PLAYLIST SLOT (YOUTUBE END-SCREEN SAFE ZONE)</span>
                   </div>
                 </div>
               ) : null}
@@ -1476,6 +1546,7 @@ export const OverlayDeck: React.FC<OverlayDeckProps> = ({
             />
             {card.subtext ? (
               <div
+                data-rc="subtext"
                 style={{
                   marginTop: 8,
                   fontFamily: FONT_DISPLAY,

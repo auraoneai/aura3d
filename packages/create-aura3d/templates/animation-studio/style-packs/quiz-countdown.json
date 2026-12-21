@@ -1,0 +1,130 @@
+{
+  "schema": "aura3d.style-pack/1.0",
+  "id": "quiz-countdown",
+  "title": "Quiz Countdown",
+  "tagline": "Vertical-first trivia with a ticking counter and a stamped answer.",
+  "category": "shorts",
+  "supports": [
+    "9:16"
+  ],
+  "palette": {
+    "ink": "#0F0F1A",
+    "paper": "#E9F5FF",
+    "accent": "#FF3D7F",
+    "accent2": "#3A0CA3",
+    "shadow": "#7A8CA3",
+    "extra": [
+      "#4CC9F0",
+      "#F9C74F"
+    ]
+  },
+  "typography": {
+    "display": "rounded",
+    "body": "rounded",
+    "label": "condensed-impact",
+    "typeBudgetPerBeat": 1
+  },
+  "set": {
+    "templateId": "studio",
+    "lookPostPass": "none",
+    "clearColor": "#E9F5FF"
+  },
+  "camera": {
+    "grammar": "motivated-push",
+    "shotLengthSec": {
+      "short": [
+        1.8,
+        3
+      ],
+      "longForm": [
+        4,
+        6
+      ]
+    }
+  },
+  "editorial": {
+    "composition16x9": "EpisodeCut",
+    "composition9x16": "ShortsVertical",
+    "captionPreset": "karaoke-pop",
+    "transition": "iris",
+    "preferredOverlays": [
+      "counter",
+      "stamp",
+      "compare-split",
+      "title"
+    ],
+    "beatPunch": true
+  },
+  "explainer3d": [
+    "monument-type"
+  ],
+  "audio": {
+    "proceduralBed": "cyber_grid",
+    "foleyMap": {
+      "shot-cut": {
+        "sfx": "pop",
+        "gain": 0.35
+      },
+      "overlay:counter": {
+        "sfx": "click",
+        "gain": 0.45
+      },
+      "overlay:stamp": {
+        "sfx": "stamp",
+        "gain": 0.6
+      },
+      "overlay:title": {
+        "sfx": "chime",
+        "gain": 0.4
+      },
+      "punch": {
+        "sfx": "impact_thud",
+        "gain": 0.5
+      }
+    }
+  },
+  "shotGrammar": [
+    {
+      "beat": "hook",
+      "camera": "snap push onto the question",
+      "graphic": "title asks the question"
+    },
+    {
+      "beat": "setup",
+      "camera": "push on option A",
+      "graphic": "compare split shows both options"
+    },
+    {
+      "beat": "build",
+      "camera": "slow push as the timer runs",
+      "graphic": "counter ticks down"
+    },
+    {
+      "beat": "reveal",
+      "camera": "fast push on the answer",
+      "graphic": "stamp marks the right answer"
+    },
+    {
+      "beat": "payoff",
+      "camera": "hold on the answer",
+      "graphic": "counter lands the fun fact"
+    },
+    {
+      "beat": "cta",
+      "camera": "pull back",
+      "graphic": "end card with next question tease"
+    }
+  ],
+  "rules": {
+    "darkUiAllowed": false,
+    "holdAfterPunchSec": 0.7,
+    "maxOnscreenTextItems": 2
+  },
+  "thumbnail": {
+    "layouts": [
+      "center-hook",
+      "corner-stamp"
+    ],
+    "accent": "#FF3D7F"
+  }
+}

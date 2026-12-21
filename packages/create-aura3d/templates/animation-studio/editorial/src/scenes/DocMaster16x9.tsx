@@ -1,6 +1,8 @@
 import React from "react";
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import { Aura3DPlate } from "../components/Aura3DPlate";
+import { CaptionLayer } from "../components/captions/CaptionPresets";
+import { EditorialPlateFx } from "../components/transitions/Transitions";
 import {
   AnimatedLine,
   ArchivalCutawayLayer,
@@ -11,11 +13,8 @@ import {
   WordHighlightCaptions,
 } from "../components/KineticOverlays";
 import {
-  COLORS,
   EASE_OUT_EXPO,
-  FONT_DISPLAY,
-  FONT_MONO,
-  resolveAccent,
+  resolveEditorialStyle,
   safeInterpolate,
   secToFrame,
   windowEnvelope,
@@ -40,13 +39,15 @@ export const DocMaster16x9: React.FC<EditorialCompositionProps> = ({
   plateVideoUrl,
   cutawayBaseUrl,
   cutawayUrlMap,
+  soundEvents,
 }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
   const currentSec = frame / Math.max(1, fps);
-  const accent = resolveAccent(editorial);
+  const { colors, fonts, accent } = resolveEditorialStyle(editorial);
   const burnCaptions = editorial?.burnCaptions ?? true;
   const wordHighlight = editorial?.wordHighlightCaptions ?? false;
+  const captionPreset = editorial?.captionPreset;
 
   const explicitTitleOverlays = (editorial?.overlays ?? []).filter(
     (card) => card.kind === "title"
@@ -70,14 +71,22 @@ export const DocMaster16x9: React.FC<EditorialCompositionProps> = ({
 
   return (
     <StudioBackdrop accentColor={accent}>
-      <Aura3DPlate
-        plateManifest={plateManifest}
-        plateBaseUrl={plateBaseUrl}
-        plateVideoUrl={plateVideoUrl}
-        vignette
+      <EditorialPlateFx
+        editorial={editorial}
+        shots={plateManifest?.shots}
+        soundEvents={soundEvents}
         accentColor={accent}
-        fallbackLabel={title ?? "DocMaster16x9 · 16:9 Documentary Stage"}
-      />
+        colors={colors}
+      >
+        <Aura3DPlate
+          plateManifest={plateManifest}
+          plateBaseUrl={plateBaseUrl}
+          plateVideoUrl={plateVideoUrl}
+          vignette
+          accentColor={accent}
+          fallbackLabel={title ?? "DocMaster16x9 · 16:9 Documentary Stage"}
+        />
+      </EditorialPlateFx>
 
       {/* Subtle cinematic top/bottom readability gradient */}
       <AbsoluteFill
@@ -100,8 +109,8 @@ export const DocMaster16x9: React.FC<EditorialCompositionProps> = ({
             transform: `translate3d(${((1 - introEnv) * -20).toFixed(2)}px, 0, 0)`,
             padding: "22px 28px",
             borderRadius: 18,
-            backgroundColor: COLORS.surfaceGlass,
-            border: `1px solid ${COLORS.border}`,
+            backgroundColor: colors.surfaceGlass,
+            border: `1px solid ${colors.border}`,
             borderLeft: `5px solid ${accent}`,
             backdropFilter: "blur(14px)",
             boxShadow: "0 20px 56px rgba(0, 0, 0, 0.52)",
@@ -110,7 +119,7 @@ export const DocMaster16x9: React.FC<EditorialCompositionProps> = ({
         >
           <div
             style={{
-              fontFamily: FONT_MONO,
+              fontFamily: fonts.label,
               fontSize: 15,
               fontWeight: 700,
               letterSpacing: 3.2,
@@ -132,9 +141,9 @@ export const DocMaster16x9: React.FC<EditorialCompositionProps> = ({
             <div
               style={{
                 marginTop: 8,
-                fontFamily: FONT_DISPLAY,
+                fontFamily: fonts.display,
                 fontSize: 21,
-                color: COLORS.muted,
+                color: colors.muted,
                 lineHeight: 1.3,
               }}
             >
@@ -185,8 +194,8 @@ export const DocMaster16x9: React.FC<EditorialCompositionProps> = ({
               transform: `translate3d(${slideX.toFixed(2)}px, ${fadeLiftY.toFixed(2)}px, 0)`,
               padding: "20px 28px",
               borderRadius: 18,
-              backgroundColor: COLORS.surfaceGlass,
-              border: `1px solid ${COLORS.border}`,
+              backgroundColor: colors.surfaceGlass,
+              border: `1px solid ${colors.border}`,
               borderLeft: `5px solid ${accent}`,
               backdropFilter: "blur(14px)",
               boxShadow: "0 20px 56px rgba(0, 0, 0, 0.52)",
@@ -196,7 +205,7 @@ export const DocMaster16x9: React.FC<EditorialCompositionProps> = ({
           >
             <div
               style={{
-                fontFamily: FONT_MONO,
+                fontFamily: fonts.label,
                 fontSize: 14,
                 fontWeight: 700,
                 letterSpacing: 3,
@@ -219,10 +228,10 @@ export const DocMaster16x9: React.FC<EditorialCompositionProps> = ({
               <div
                 style={{
                   marginTop: 8,
-                  fontFamily: FONT_DISPLAY,
+                  fontFamily: fonts.display,
                   fontSize: 20,
                   fontWeight: 520,
-                  color: COLORS.muted,
+                  color: colors.muted,
                   lineHeight: 1.3,
                 }}
               >
@@ -270,16 +279,32 @@ export const DocMaster16x9: React.FC<EditorialCompositionProps> = ({
         accentColor={accent}
         shortsSafeArea={false}
         skipKinds={["title"]}
+        palette={colors}
+        fonts={fonts}
+        imageBaseUrl={cutawayBaseUrl}
+        imageUrlMap={cutawayUrlMap}
       />
 
       {/* Subtle broadcast subtitle bar */}
       {burnCaptions && plateManifest?.dialogue && plateManifest.dialogue.length > 0 ? (
-        <WordHighlightCaptions
-          dialogue={plateManifest.dialogue}
-          accentColor={accent}
-          wordHighlight={wordHighlight}
-          shortsSafeArea={false}
-        />
+        captionPreset && captionPreset !== "word-highlight" ? (
+          <CaptionLayer
+            dialogue={plateManifest.dialogue}
+            accentColor={accent}
+            wordHighlight={wordHighlight}
+            shortsSafeArea={false}
+            preset={captionPreset}
+            palette={colors}
+            fonts={fonts}
+          />
+        ) : (
+          <WordHighlightCaptions
+            dialogue={plateManifest.dialogue}
+            accentColor={accent}
+            wordHighlight={wordHighlight}
+            shortsSafeArea={false}
+          />
+        )
       ) : null}
 
       {/* Channel watermark */}

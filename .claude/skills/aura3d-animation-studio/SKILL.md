@@ -1,6 +1,6 @@
 ---
 name: aura3d-animation-studio
-description: Directs the unified Aura3D 6.4.2 Animation & YouTube Broadcast Factory end to end: previs, Audio-First Master Clock, 10 built-in 6.4.2 sets, true createAuraApp Broadcast Stage Host, real-GPU 16:9 and 9:16 streaming image2pipe renders, Remotion hybrid editorial compositing, -14 LUFS mastering, 8-gate dHash broadcast QC, 1280x720 thumbnails, and Unlisted-first YouTube upload. Use when working in the `animation-studio` template, running `aura3d animation scene <verb>` or `pnpm scene`, editing `dist/scene/working.document.json`, or producing, rendering, compositing, or publishing an animated episode, YouTube Short, or mini-documentary.
+description: Directs the unified Aura3D 6.4.2 Animation & YouTube Broadcast Factory end to end: previs, Audio-First Master Clock, 10 built-in 6.4.2 sets, true createAuraApp Broadcast Stage Host, real-GPU 16:9 and 9:16 streaming image2pipe renders, Remotion hybrid editorial compositing, ExplainerMotion style packs, storyboard, explainer overlays and 3D explainer beats, procedural Foley, -14 LUFS mastering, 9-gate broadcast QC with text-safety readcheck, A/B/C thumbnail lab, and Unlisted-first YouTube upload. Use when working in the `animation-studio` template, running `aura3d animation scene <verb>` or `pnpm scene`, editing `dist/scene/working.document.json`, or producing, rendering, compositing, or publishing an animated episode, YouTube Short, or mini-documentary.
 ---
 
 # Aura3D 6.4.2 Animation & YouTube Broadcast Factory
@@ -74,12 +74,23 @@ consistent across cuts so intercut `16:9` and `9:16` shots share one world.
    stems (automatic `PAID_TIERS` rights check; `--dry-run` estimates cost), writes
    `dist/episodes/audio/beat-sheet.json`, and locks word timestamps. `repace`
    aligns shot cuts to spoken beats (`1.8–3.5s` Shorts; `4–8s` Docs).
-5. Run `aura3d animation scene show` and `aura3d animation scene validate`; confirm
+5. **ExplainerMotion (explainers, Shorts, docs):** apply a style pack, storyboard
+   the script, place Foley, lint pacing, and preflight text safety:
+
+   ```sh
+   pnpm scene style apply editorial-relief-map   # style list | show <id>
+   pnpm scene storyboard --script narration.txt --format short
+   pnpm scene explain3d add --kind globe-arcs --id g1 --start 2 --end 6 --params @arcs.json
+   pnpm scene foley auto && pnpm scene lint && pnpm scene readcheck --preflight
+   ```
+
+   See [explainer-director](references/explainer-director.md) · [style-packs](references/style-packs.md) · [foley-and-score](references/foley-and-score.md).
+6. Run `aura3d animation scene show` and `aura3d animation scene validate`; confirm
    `coherence: PASS` before rendering.
 
 ### Stage 2 — Real-GPU Streaming `image2pipe` 3D Plate Render
 
-6. Capture preview windows first, then real-GPU `final` plates (`16:9` `1920x1080`
+7. Capture preview windows first, then real-GPU `final` plates (`16:9` `1920x1080`
    and independent `9:16` `1080x1920` portrait framing — never blind center-crop):
 
    ```sh
@@ -96,7 +107,7 @@ consistent across cuts so intercut `16:9` and `9:16` shots share one world.
 
 ### Stage 3 — Remotion Hybrid Editorial, `-14 LUFS` Mix, 8-Gate QC & Upload
 
-7. Configure `editorial/` (9 zero-Three.js compositions: `ShortsVertical`,
+8. Configure `editorial/` (9 zero-Three.js compositions: `ShortsVertical`,
    `DocMaster16x9`, `EpisodeCut`, `Demo30`, `Trailer15`, `Hero3D12`, `Data15`,
    `Portrait12`, `Voice20` consuming `<Aura3DPlate>`), add word-highlighted
    captions, local plates (`editorial cutaway`), or public-domain NASA/Wikimedia
@@ -109,22 +120,20 @@ consistent across cuts so intercut `16:9` and `9:16` shots share one world.
    pnpm scene compose --composition ShortsVertical --ratio 9:16
    ```
 
-8. Master audio, pass 8-gate broadcast QC, build the `1280x720` `< 2 MB`
-   thumbnail, and upload `Unlisted`-first for YouTube Content ID Checks:
+9. Run exact `readcheck`, master audio, pass 9-gate broadcast QC, run the
+   thumbnail lab, and upload `Unlisted`-first for YouTube Content ID Checks:
 
    ```sh
-   pnpm scene mix
-   pnpm scene qc
-   pnpm scene thumbnail --title "Spinning Black Hole" --at 4.5
+   pnpm scene readcheck && pnpm scene mix && pnpm scene qc
+   pnpm scene thumbnail lab --at 1.2,4.5,8   # A/B/C, 168 px legibility, evidence check
    pnpm scene publish --privacy unlisted --dry-run   # revert with --unpublish <videoId>
    ```
 
    `mix` runs 48 kHz stereo `-14 LUFS` / `-1.0 dBTP` mastering with `120ms`/`280ms`
-   look-ahead speech ducking (`<= 33 ms` sync). `qc` checks 8 gates (`ffprobeStream`,
+   look-ahead speech ducking (`<= 33 ms` sync). `qc` checks 9 gates (`ffprobeStream`,
    `realGpuProvenance`, non-duplicate `dHashMotionDelta`, `audioLoudness`, `avSync`,
-   `flashSafetyWcag`, `paidTierRights`, `captionsAndVariety`). For character-episode
-   renders, also run `pnpm scene:determinism` and `tools/animation-studio-gate-suite/index.ts`,
-   then hand the claim label to `aura3d-evidence-review`.
+   `flashSafetyWcag`, `paidTierRights`, `captionsAndVariety`, `textSafety`) + pacing `advisories`.
+   Characters: `pnpm scene:determinism` + `tools/animation-studio-gate-suite/index.ts`, then evidence-review.
 
 ## Stop and report
 
@@ -132,7 +141,7 @@ consistent across cuts so intercut `16:9` and `9:16` shots share one world.
   never hand-edit `working.document.json` to fake a pass.
 - No real GPU is available for `final`, or `realGpuProvenance` / `dHashMotionDelta`
   fails: stop and label `prototype` — never ship SwiftShader or frozen-dHash output.
-- Any of the 8 broadcast QC gates or 17 animation-studio gates fails: stop, label
+- Any of the 9 broadcast QC gates or 17 animation-studio gates fails: stop, label
   `prototype`, and name the failing gate.
 - Never substitute Three.js/R3F, paid `fal.ai` video, local AI weights, or static
   CSS pan/zoom stills as Aura3D animation.

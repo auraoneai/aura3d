@@ -1,0 +1,132 @@
+{
+  "schema": "aura3d.style-pack/1.0",
+  "id": "countdown-bar-race",
+  "title": "Countdown Bar Race",
+  "tagline": "Ranked bars race to the finish while a counter counts the stakes.",
+  "category": "shorts",
+  "supports": [
+    "9:16",
+    "16:9"
+  ],
+  "palette": {
+    "ink": "#FFFFFF",
+    "paper": "#161616",
+    "accent": "#FFC400",
+    "accent2": "#00B4D8",
+    "shadow": "#000000",
+    "extra": [
+      "#EF476F",
+      "#06D6A0",
+      "#8338EC"
+    ]
+  },
+  "typography": {
+    "display": "condensed-impact",
+    "body": "display-grotesk",
+    "label": "mono",
+    "typeBudgetPerBeat": 2
+  },
+  "set": {
+    "templateId": "studio",
+    "lookPostPass": "none",
+    "clearColor": "#161616"
+  },
+  "camera": {
+    "grammar": "motivated-push",
+    "shotLengthSec": {
+      "short": [
+        1.8,
+        3.5
+      ],
+      "longForm": [
+        4,
+        7
+      ]
+    }
+  },
+  "editorial": {
+    "composition16x9": "Data15",
+    "composition9x16": "ShortsVertical",
+    "captionPreset": "outline-impact",
+    "transition": "flash",
+    "preferredOverlays": [
+      "bar-race",
+      "counter",
+      "bar-chart",
+      "stamp"
+    ],
+    "beatPunch": true
+  },
+  "explainer3d": [
+    "data-columns"
+  ],
+  "audio": {
+    "proceduralBed": "finance_drive",
+    "foleyMap": {
+      "shot-cut": {
+        "sfx": "whoosh",
+        "gain": 0.35
+      },
+      "overlay:bar-chart": {
+        "sfx": "data_tick",
+        "gain": 0.45
+      },
+      "overlay:counter": {
+        "sfx": "data_tick",
+        "gain": 0.5
+      },
+      "overlay:stamp": {
+        "sfx": "stamp",
+        "gain": 0.55
+      },
+      "punch": {
+        "sfx": "sub_drop",
+        "gain": 0.5
+      }
+    }
+  },
+  "shotGrammar": [
+    {
+      "beat": "hook",
+      "camera": "snap push onto the race start",
+      "graphic": "counter shows the year"
+    },
+    {
+      "beat": "setup",
+      "camera": "push along the pack",
+      "graphic": "bar race starts moving"
+    },
+    {
+      "beat": "build",
+      "camera": "push as positions swap",
+      "graphic": "bar race overtakes"
+    },
+    {
+      "beat": "reveal",
+      "camera": "push onto the new leader",
+      "graphic": "counter jumps to the leader's value"
+    },
+    {
+      "beat": "payoff",
+      "camera": "hold on the final ranking",
+      "graphic": "stamp crowns the winner"
+    },
+    {
+      "beat": "cta",
+      "camera": "pull back",
+      "graphic": "end card"
+    }
+  ],
+  "rules": {
+    "darkUiAllowed": true,
+    "holdAfterPunchSec": 0.7,
+    "maxOnscreenTextItems": 2
+  },
+  "thumbnail": {
+    "layouts": [
+      "big-number-left",
+      "split-contrast"
+    ],
+    "accent": "#FFC400"
+  }
+}

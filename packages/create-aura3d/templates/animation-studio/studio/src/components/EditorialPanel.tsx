@@ -115,6 +115,10 @@ function formatQcGateSummary(key: string, gate: BroadcastQcGateInfo): { label: s
       return { label: "Rights", detail: gate.skipped ? "Silent bypass" : gate.reason ?? (gate.passed ? "PAID_TIERS" : "Unverified tier") };
     case "captionsAndVariety":
       return { label: "Variety", detail: gate.reason ?? (gate.passed ? "Captions + Rhythm" : "Variety warning") };
+    case "textSafety": {
+      const issues = typeof gate.issueCount === "number" ? `${gate.issueCount} issue${gate.issueCount === 1 ? "" : "s"}` : null;
+      return { label: "Text", detail: gate.reason ?? (gate.passed ? "Readcheck clean" : issues ?? "Text unsafe") };
+    }
     default:
       return { label: key, detail: gate.reason ?? (gate.passed ? "PASS" : "FAIL") };
   }

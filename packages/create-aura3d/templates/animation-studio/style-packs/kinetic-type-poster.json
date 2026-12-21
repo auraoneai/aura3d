@@ -1,0 +1,128 @@
+{
+  "schema": "aura3d.style-pack/1.0",
+  "id": "kinetic-type-poster",
+  "title": "Kinetic Type Poster",
+  "tagline": "Monumental 3D type and slamming counters for punchy vertical facts.",
+  "category": "shorts",
+  "supports": [
+    "9:16",
+    "16:9"
+  ],
+  "palette": {
+    "ink": "#0E0E0E",
+    "paper": "#F7F052",
+    "accent": "#E4002B",
+    "accent2": "#1B1BFF",
+    "shadow": "#3A3A3A"
+  },
+  "typography": {
+    "display": "condensed-impact",
+    "body": "display-grotesk",
+    "label": "condensed-impact",
+    "typeBudgetPerBeat": 1
+  },
+  "set": {
+    "templateId": "studio",
+    "lookPostPass": "none",
+    "vsmShadows": true,
+    "clearColor": "#F7F052"
+  },
+  "camera": {
+    "grammar": "motivated-push",
+    "shotLengthSec": {
+      "short": [
+        1.8,
+        3
+      ],
+      "longForm": [
+        4,
+        7
+      ]
+    }
+  },
+  "editorial": {
+    "composition16x9": "Trailer15",
+    "composition9x16": "ShortsVertical",
+    "captionPreset": "outline-impact",
+    "transition": "flash",
+    "preferredOverlays": [
+      "counter",
+      "stamp",
+      "highlighter",
+      "title"
+    ],
+    "beatPunch": true
+  },
+  "explainer3d": [
+    "monument-type"
+  ],
+  "audio": {
+    "proceduralBed": "finance_drive",
+    "foleyMap": {
+      "shot-cut": {
+        "sfx": "whoosh",
+        "gain": 0.4
+      },
+      "overlay:counter": {
+        "sfx": "data_tick",
+        "gain": 0.5
+      },
+      "overlay:stamp": {
+        "sfx": "stamp",
+        "gain": 0.6
+      },
+      "explainer3d:enter": {
+        "sfx": "impact_thud",
+        "gain": 0.5
+      },
+      "punch": {
+        "sfx": "sub_drop",
+        "gain": 0.55
+      }
+    }
+  },
+  "shotGrammar": [
+    {
+      "beat": "hook",
+      "camera": "snap push into the rising monument word",
+      "graphic": "counter slams the number"
+    },
+    {
+      "beat": "setup",
+      "camera": "low angle push along the letters",
+      "graphic": "highlighter on the qualifier"
+    },
+    {
+      "beat": "build",
+      "camera": "push past the first word to the second",
+      "graphic": "counter climbs again"
+    },
+    {
+      "beat": "reveal",
+      "camera": "dramatic tilt up the full phrase",
+      "graphic": "monument type completes the claim"
+    },
+    {
+      "beat": "payoff",
+      "camera": "locked hold on the phrase",
+      "graphic": "stamp seals the verdict"
+    },
+    {
+      "beat": "cta",
+      "camera": "pull back with flash out",
+      "graphic": "end card"
+    }
+  ],
+  "rules": {
+    "darkUiAllowed": false,
+    "holdAfterPunchSec": 0.7,
+    "maxOnscreenTextItems": 1
+  },
+  "thumbnail": {
+    "layouts": [
+      "big-number-left",
+      "center-hook"
+    ],
+    "accent": "#E4002B"
+  }
+}

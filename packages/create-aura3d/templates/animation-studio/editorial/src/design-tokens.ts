@@ -1,5 +1,12 @@
 import { Easing, interpolate } from "remotion";
-import type { EditorialSpec, PlateShotEntry, SubjectTrackKeyframe } from "./types";
+import type {
+  EditorialSpec,
+  FontToken,
+  PlateShotEntry,
+  StylePalette,
+  StyleTypography,
+  SubjectTrackKeyframe,
+} from "./types";
 
 export const COLORS = {
   bg: "#070C15",
@@ -23,6 +30,96 @@ export const FONT_DISPLAY =
 
 export const FONT_MONO =
   '"JetBrains Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+
+/**
+ * Style Pack font tokens → system font stacks only (no webfont downloads; the
+ * Remotion render host falls back through each stack deterministically).
+ */
+export const FONT_TOKENS: Readonly<Record<FontToken, string>> = {
+  "display-grotesk": FONT_DISPLAY,
+  "editorial-serif":
+    '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif',
+  "serif-italic":
+    '"Hoefler Text", "Iowan Old Style", Georgia, "Palatino Linotype", "Times New Roman", serif',
+  mono: FONT_MONO,
+  rounded:
+    'ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Varela Round", system-ui, -apple-system, sans-serif',
+  "condensed-impact":
+    'Impact, Haettenschweiler, "Arial Narrow Bold", "Franklin Gothic Bold", "Helvetica Neue", Arial, sans-serif',
+  handwritten: '"Bradley Hand", "Segoe Print", "Chalkboard SE", "Comic Sans MS", "Marker Felt", cursive',
+};
+
+export interface ResolvedFonts {
+  readonly display: string;
+  readonly body: string;
+  readonly label: string;
+  readonly mono: string;
+  /** True when the display token is an italic face (serif-italic). */
+  readonly displayItalic: boolean;
+}
+
+/** Resolves StyleTypography tokens to font stacks; defaults reproduce the stock look exactly. */
+export function resolveFonts(typography?: StyleTypography): ResolvedFonts {
+  if (!typography) {
+    return { display: FONT_DISPLAY, body: FONT_DISPLAY, label: FONT_MONO, mono: FONT_MONO, displayItalic: false };
+  }
+  return {
+    display: FONT_TOKENS[typography.display] ?? FONT_DISPLAY,
+    body: FONT_TOKENS[typography.body] ?? FONT_DISPLAY,
+    label: FONT_TOKENS[typography.label ?? "mono"] ?? FONT_MONO,
+    mono: FONT_MONO,
+    displayItalic: typography.display === "serif-italic",
+  };
+}
+
+export type EditorialPalette = { readonly [K in keyof typeof COLORS]: string };
+
+function parseHex(hex: string): [number, number, number] | null {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return null;
+  const n = Number.parseInt(m[1], 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function rgba(rgb: readonly [number, number, number], a: number): string {
+  return `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${a})`;
+}
+
+function mixHex(a: readonly [number, number, number], b: readonly [number, number, number], t: number): string {
+  const c = a.map((v, i) => Math.round(v + (b[i] - v) * t));
+  return `#${c.map((v) => v.toString(16).padStart(2, "0")).join("").toUpperCase()}`;
+}
+
+/**
+ * Applies a Style Pack palette over COLORS: `paper` → backgrounds/surfaces,
+ * `ink` → foreground text, `accent`/`accent2` → accents. Without a palette (or
+ * with malformed hex values) the stock COLORS object is returned unchanged.
+ */
+export function resolvePalette(palette?: StylePalette): EditorialPalette {
+  if (!palette) return COLORS;
+  const ink = parseHex(palette.ink);
+  const paper = parseHex(palette.paper);
+  const accent = parseHex(palette.accent);
+  if (!ink || !paper || !accent) return COLORS;
+  const accent2 = palette.accent2 ? parseHex(palette.accent2) : null;
+  const extra = (palette.extra ?? []).map(parseHex).filter((c): c is [number, number, number] => c !== null);
+  return {
+    bg: mixHex(paper, [0, 0, 0], 0),
+    bgAlt: mixHex(paper, ink, 0.05),
+    surface: mixHex(paper, ink, 0.08),
+    surfaceGlass: rgba(paper, 0.88),
+    surfaceSoft: rgba(paper, 0.74),
+    panel: mixHex(paper, ink, 0.14),
+    border: rgba(ink, 0.22),
+    borderStrong: rgba(accent, 0.55),
+    fg: mixHex(ink, ink, 0),
+    muted: mixHex(ink, paper, 0.35),
+    accent: mixHex(accent, accent, 0),
+    green: accent2 ? mixHex(accent2, accent2, 0) : COLORS.green,
+    amber: extra[0] ? mixHex(extra[0], extra[0], 0) : COLORS.amber,
+    coral: extra[1] ? mixHex(extra[1], extra[1], 0) : COLORS.coral,
+  };
+}
 
 export const CLAMP = {
   extrapolateLeft: "clamp" as const,
@@ -196,4 +293,24 @@ export function formatTimecode(frame: number, fps: number): string {
   const ss = totalSec % 60;
   const mm = Math.floor(totalSec / 60);
   return `${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}.${String(ff).padStart(2, "0")}`;
+}
+
+export interface EditorialStyle {
+  readonly colors: EditorialPalette;
+  readonly fonts: ResolvedFonts;
+  readonly accent: string;
+  /** True when a Style Pack palette or typography override is active. */
+  readonly styled: boolean;
+}
+
+/**
+ * Resolves the editorial look (palette, fonts, accent). Without `editorial.palette` /
+ * `editorial.typography` it returns the stock COLORS, FONT_DISPLAY/FONT_MONO and
+ * `resolveAccent(editorial)` — byte-identical to the pre-Style-Pack defaults.
+ */
+export function resolveEditorialStyle(editorial?: EditorialSpec): EditorialStyle {
+  const colors = resolvePalette(editorial?.palette);
+  const fonts = resolveFonts(editorial?.typography);
+  const accent = editorial?.accentColor || (editorial?.palette ? colors.accent : COLORS.accent);
+  return { colors, fonts, accent, styled: Boolean(editorial?.palette || editorial?.typography) };
 }

@@ -1,0 +1,136 @@
+{
+  "schema": "aura3d.style-pack/1.0",
+  "id": "flat-vector-cosmos",
+  "title": "Flat Vector Cosmos",
+  "tagline": "Bold flat-shaded planets, inked orbits and bright counters for space science.",
+  "category": "science",
+  "supports": [
+    "9:16",
+    "16:9"
+  ],
+  "palette": {
+    "ink": "#F5F1E8",
+    "paper": "#14193A",
+    "accent": "#FFB23E",
+    "accent2": "#53D3C9",
+    "shadow": "#0A0D22",
+    "extra": [
+      "#E8577A",
+      "#7B6CF6"
+    ]
+  },
+  "typography": {
+    "display": "rounded",
+    "body": "display-grotesk",
+    "label": "rounded",
+    "typeBudgetPerBeat": 2
+  },
+  "set": {
+    "templateId": "cosmic-stage",
+    "lookPostPass": "moebius-ink",
+    "cosmicPreset": "nebula-deep",
+    "atmosphericVfx": true,
+    "clearColor": "#14193A"
+  },
+  "camera": {
+    "grammar": "orbit-reveal",
+    "shotLengthSec": {
+      "short": [
+        2,
+        3.5
+      ],
+      "longForm": [
+        4,
+        8
+      ]
+    }
+  },
+  "editorial": {
+    "composition16x9": "DocMaster16x9",
+    "composition9x16": "ShortsVertical",
+    "captionPreset": "karaoke-pop",
+    "transition": "iris",
+    "preferredOverlays": [
+      "counter",
+      "donut",
+      "compare-split",
+      "sketch-circle"
+    ],
+    "beatPunch": true
+  },
+  "explainer3d": [
+    "globe-arcs",
+    "label-leaders",
+    "scale-stack"
+  ],
+  "audio": {
+    "proceduralBed": "cosmic_drift",
+    "foleyMap": {
+      "shot-cut": {
+        "sfx": "whoosh",
+        "gain": 0.35
+      },
+      "overlay:counter": {
+        "sfx": "data_tick",
+        "gain": 0.45
+      },
+      "overlay:title": {
+        "sfx": "chime",
+        "gain": 0.4
+      },
+      "explainer3d:enter": {
+        "sfx": "swell_reverse",
+        "gain": 0.45
+      },
+      "punch": {
+        "sfx": "sub_drop",
+        "gain": 0.5
+      }
+    }
+  },
+  "shotGrammar": [
+    {
+      "beat": "hook",
+      "camera": "fast orbit snap onto the planet limb",
+      "graphic": "counter spins up the headline number"
+    },
+    {
+      "beat": "setup",
+      "camera": "slow orbit around the body",
+      "graphic": "label leader names the feature"
+    },
+    {
+      "beat": "build",
+      "camera": "orbit widens to include a second body",
+      "graphic": "arcs draw between the two"
+    },
+    {
+      "beat": "reveal",
+      "camera": "pull out to the full system",
+      "graphic": "scale stack compares sizes"
+    },
+    {
+      "beat": "payoff",
+      "camera": "hold on the system with gentle drift",
+      "graphic": "donut lands the share"
+    },
+    {
+      "beat": "cta",
+      "camera": "slow drift to deep field",
+      "graphic": "end card"
+    }
+  ],
+  "rules": {
+    "darkUiAllowed": true,
+    "holdAfterPunchSec": 0.8,
+    "maxOnscreenTextItems": 2
+  },
+  "thumbnail": {
+    "layouts": [
+      "big-number-left",
+      "center-hook",
+      "subject-right-text-left"
+    ],
+    "accent": "#FFB23E"
+  }
+}

@@ -1,0 +1,140 @@
+{
+  "schema": "aura3d.style-pack/1.0",
+  "id": "editorial-relief-map",
+  "title": "Editorial Relief Map",
+  "tagline": "Engraved terrain, inked routes and highlighted places for geography-driven explainers.",
+  "category": "documentary",
+  "supports": [
+    "16:9",
+    "9:16"
+  ],
+  "palette": {
+    "ink": "#1F2A2E",
+    "paper": "#F3EBDD",
+    "accent": "#C8462B",
+    "accent2": "#2F6F8F",
+    "shadow": "#5B5246",
+    "extra": [
+      "#8FA37A",
+      "#D9C7A3"
+    ]
+  },
+  "typography": {
+    "display": "editorial-serif",
+    "body": "display-grotesk",
+    "label": "condensed-impact",
+    "typeBudgetPerBeat": 2
+  },
+  "set": {
+    "templateId": "history-diorama",
+    "lookPostPass": "engraving-hatch",
+    "dioramaArchetype": "architectural-relief",
+    "vsmShadows": true,
+    "clearColor": "#E9DFCC"
+  },
+  "camera": {
+    "grammar": "crane-scale",
+    "shotLengthSec": {
+      "short": [
+        1.8,
+        3.5
+      ],
+      "longForm": [
+        4.5,
+        8
+      ]
+    }
+  },
+  "editorial": {
+    "composition16x9": "DocMaster16x9",
+    "composition9x16": "ShortsVertical",
+    "captionPreset": "editorial-serif",
+    "transition": "ink-wipe",
+    "preferredOverlays": [
+      "map-pin",
+      "highlighter",
+      "map-route",
+      "timeline",
+      "counter"
+    ],
+    "beatPunch": false
+  },
+  "explainer3d": [
+    "terrain-route",
+    "label-leaders"
+  ],
+  "audio": {
+    "proceduralBed": "editorial_pulse",
+    "foleyMap": {
+      "shot-cut": {
+        "sfx": "paper_flip",
+        "gain": 0.35
+      },
+      "overlay:map-pin": {
+        "sfx": "pop",
+        "gain": 0.5
+      },
+      "overlay:map-route": {
+        "sfx": "marker",
+        "gain": 0.45
+      },
+      "overlay:highlighter": {
+        "sfx": "marker",
+        "gain": 0.4
+      },
+      "chapter": {
+        "sfx": "swell_reverse",
+        "gain": 0.4
+      },
+      "explainer3d:enter": {
+        "sfx": "whoosh",
+        "gain": 0.35
+      }
+    }
+  },
+  "shotGrammar": [
+    {
+      "beat": "hook",
+      "camera": "crane down from high relief onto the hero valley",
+      "graphic": "single pin drops on the place in question"
+    },
+    {
+      "beat": "setup",
+      "camera": "slow lateral dolly along the ridge line",
+      "graphic": "highlighter sweeps the constraint word"
+    },
+    {
+      "beat": "build",
+      "camera": "push toward the second landmark",
+      "graphic": "route draws between the two places"
+    },
+    {
+      "beat": "reveal",
+      "camera": "crane up to reveal the whole basin",
+      "graphic": "terrain route lights the full path"
+    },
+    {
+      "beat": "payoff",
+      "camera": "hold on the settled relief",
+      "graphic": "counter lands the key figure"
+    },
+    {
+      "beat": "cta",
+      "camera": "gentle pull back to the map edge",
+      "graphic": "end card with next-episode title"
+    }
+  ],
+  "rules": {
+    "darkUiAllowed": false,
+    "holdAfterPunchSec": 0.9,
+    "maxOnscreenTextItems": 2
+  },
+  "thumbnail": {
+    "layouts": [
+      "subject-right-text-left",
+      "corner-stamp",
+      "big-number-left"
+    ],
+    "accent": "#C8462B"
+  }
+}

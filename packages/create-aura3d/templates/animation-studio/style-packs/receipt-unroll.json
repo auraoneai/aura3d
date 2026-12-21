@@ -1,0 +1,124 @@
+{
+  "schema": "aura3d.style-pack/1.0",
+  "id": "receipt-unroll",
+  "title": "Receipt Unroll",
+  "tagline": "A paper receipt unrolls line by line until the total gets stamped.",
+  "category": "shorts",
+  "supports": [
+    "9:16",
+    "16:9"
+  ],
+  "palette": {
+    "ink": "#1C1C1C",
+    "paper": "#FAF7F0",
+    "accent": "#D7263D",
+    "accent2": "#1B998B",
+    "shadow": "#9E9A91"
+  },
+  "typography": {
+    "display": "mono",
+    "body": "mono",
+    "label": "condensed-impact",
+    "typeBudgetPerBeat": 2
+  },
+  "set": {
+    "templateId": "studio",
+    "lookPostPass": "none",
+    "clearColor": "#EFEBE2"
+  },
+  "camera": {
+    "grammar": "locked-ortho",
+    "shotLengthSec": {
+      "short": [
+        1.8,
+        3.5
+      ],
+      "longForm": [
+        4,
+        7
+      ]
+    }
+  },
+  "editorial": {
+    "composition16x9": "EpisodeCut",
+    "composition9x16": "ShortsVertical",
+    "captionPreset": "bold-box",
+    "transition": "cut",
+    "preferredOverlays": [
+      "receipt",
+      "stamp",
+      "counter",
+      "strike"
+    ],
+    "beatPunch": true
+  },
+  "audio": {
+    "proceduralBed": "editorial_pulse",
+    "foleyMap": {
+      "shot-cut": {
+        "sfx": "click",
+        "gain": 0.35
+      },
+      "overlay:stamp": {
+        "sfx": "stamp",
+        "gain": 0.6
+      },
+      "overlay:counter": {
+        "sfx": "data_tick",
+        "gain": 0.45
+      },
+      "overlay:strike": {
+        "sfx": "marker",
+        "gain": 0.45
+      },
+      "punch": {
+        "sfx": "impact_thud",
+        "gain": 0.45
+      }
+    }
+  },
+  "shotGrammar": [
+    {
+      "beat": "hook",
+      "camera": "locked top-down with a quick scale-in",
+      "graphic": "receipt starts printing the first line"
+    },
+    {
+      "beat": "setup",
+      "camera": "locked frame",
+      "graphic": "receipt adds the hidden fee"
+    },
+    {
+      "beat": "build",
+      "camera": "locked frame, slight push",
+      "graphic": "receipt keeps unrolling"
+    },
+    {
+      "beat": "reveal",
+      "camera": "locked frame, light flicker",
+      "graphic": "strike crosses out the advertised price"
+    },
+    {
+      "beat": "payoff",
+      "camera": "hold on the total",
+      "graphic": "stamp slams the real total"
+    },
+    {
+      "beat": "cta",
+      "camera": "locked frame fades",
+      "graphic": "end card"
+    }
+  ],
+  "rules": {
+    "darkUiAllowed": false,
+    "holdAfterPunchSec": 0.8,
+    "maxOnscreenTextItems": 2
+  },
+  "thumbnail": {
+    "layouts": [
+      "big-number-left",
+      "corner-stamp"
+    ],
+    "accent": "#D7263D"
+  }
+}

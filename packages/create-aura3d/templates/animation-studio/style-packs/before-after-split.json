@@ -1,0 +1,126 @@
+{
+  "schema": "aura3d.style-pack/1.0",
+  "id": "before-after-split",
+  "title": "Before After Split",
+  "tagline": "A clean split screen that proves the change with one highlighted detail.",
+  "category": "product",
+  "supports": [
+    "16:9",
+    "9:16"
+  ],
+  "palette": {
+    "ink": "#202124",
+    "paper": "#F8F9FA",
+    "accent": "#1A73E8",
+    "accent2": "#D93025",
+    "shadow": "#9AA0A6",
+    "extra": [
+      "#188038"
+    ]
+  },
+  "typography": {
+    "display": "display-grotesk",
+    "body": "display-grotesk",
+    "label": "mono",
+    "typeBudgetPerBeat": 2
+  },
+  "set": {
+    "templateId": "studio",
+    "lookPostPass": "none",
+    "clearColor": "#F1F3F4"
+  },
+  "camera": {
+    "grammar": "rail-dolly",
+    "shotLengthSec": {
+      "short": [
+        1.8,
+        3.5
+      ],
+      "longForm": [
+        4,
+        7
+      ]
+    }
+  },
+  "editorial": {
+    "composition16x9": "Demo30",
+    "composition9x16": "ShortsVertical",
+    "captionPreset": "bold-box",
+    "transition": "push-slide",
+    "preferredOverlays": [
+      "compare-split",
+      "highlighter",
+      "metric",
+      "strike"
+    ],
+    "beatPunch": false
+  },
+  "explainer3d": [
+    "label-leaders"
+  ],
+  "audio": {
+    "proceduralBed": "editorial_pulse",
+    "foleyMap": {
+      "shot-cut": {
+        "sfx": "whoosh",
+        "gain": 0.3
+      },
+      "overlay:highlighter": {
+        "sfx": "marker",
+        "gain": 0.4
+      },
+      "overlay:metric": {
+        "sfx": "click",
+        "gain": 0.4
+      },
+      "overlay:strike": {
+        "sfx": "marker",
+        "gain": 0.45
+      }
+    }
+  },
+  "shotGrammar": [
+    {
+      "beat": "hook",
+      "camera": "rail across the split line",
+      "graphic": "compare split shows before and after"
+    },
+    {
+      "beat": "setup",
+      "camera": "rail onto the before side",
+      "graphic": "strike crosses out the old way"
+    },
+    {
+      "beat": "build",
+      "camera": "rail onto the after side",
+      "graphic": "highlighter marks the change"
+    },
+    {
+      "beat": "reveal",
+      "camera": "rail back to center",
+      "graphic": "compare split adds numbers"
+    },
+    {
+      "beat": "payoff",
+      "camera": "hold on the after side",
+      "graphic": "metric lands the improvement"
+    },
+    {
+      "beat": "cta",
+      "camera": "rail out",
+      "graphic": "end card"
+    }
+  ],
+  "rules": {
+    "darkUiAllowed": false,
+    "holdAfterPunchSec": 0.8,
+    "maxOnscreenTextItems": 2
+  },
+  "thumbnail": {
+    "layouts": [
+      "split-contrast",
+      "arrow-reveal"
+    ],
+    "accent": "#1A73E8"
+  }
+}

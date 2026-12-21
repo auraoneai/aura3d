@@ -24,7 +24,7 @@ export type EditorialCompositionId =
 
 export type AspectRatioId = "16:9" | "9:16";
 
-export type OverlayCardKind =
+export type BaseOverlayKind =
   | "title"
   | "chapter"
   | "lower-third"
@@ -32,6 +32,72 @@ export type OverlayCardKind =
   | "callout"
   | "metric"
   | "end-card";
+
+/** ExplainerMotion overlay kinds (mirrors src/episode-document.ts). */
+export type ExplainerOverlayKind =
+  | "line-chart" | "bar-chart" | "bar-race" | "donut" | "counter" | "compare-split"
+  | "map-route" | "map-pin" | "flow" | "iso-stack" | "timeline"
+  | "highlighter" | "stamp" | "strike" | "quote" | "receipt"
+  | "window-terminal" | "sketch-circle" | "red-yarn" | "polaroid" | "halftone-panel";
+
+export const EXPLAINER_OVERLAY_KINDS: readonly ExplainerOverlayKind[] = [
+  "line-chart", "bar-chart", "bar-race", "donut", "counter", "compare-split",
+  "map-route", "map-pin", "flow", "iso-stack", "timeline",
+  "highlighter", "stamp", "strike", "quote", "receipt",
+  "window-terminal", "sketch-circle", "red-yarn", "polaroid", "halftone-panel"
+];
+
+export type OverlayCardKind = BaseOverlayKind | ExplainerOverlayKind;
+
+export interface NormalizedBox { readonly x: number; readonly y: number; readonly w: number; readonly h: number }
+
+export type OverlayDataPayload =
+  | { readonly type: "series"; readonly labels: readonly string[]; readonly values: readonly number[]; readonly unit?: string; readonly highlightIndex?: number }
+  | { readonly type: "multi-series"; readonly labels: readonly string[]; readonly series: readonly { readonly name: string; readonly values: readonly number[]; readonly color?: string }[] }
+  | { readonly type: "segments"; readonly segments: readonly { readonly label: string; readonly value: number; readonly color?: string }[] }
+  | { readonly type: "counter"; readonly from: number; readonly to: number; readonly prefix?: string; readonly suffix?: string; readonly decimals?: number }
+  | { readonly type: "geo"; readonly points: readonly { readonly id: string; readonly label?: string; readonly lon: number; readonly lat: number }[]; readonly routes?: readonly { readonly from: string; readonly to: string }[]; readonly focus?: { readonly lon: number; readonly lat: number; readonly zoom: number } }
+  | { readonly type: "graph"; readonly nodes: readonly { readonly id: string; readonly label: string }[]; readonly edges: readonly { readonly from: string; readonly to: string; readonly label?: string }[] }
+  | { readonly type: "layers"; readonly layers: readonly { readonly label: string; readonly color?: string }[] }
+  | { readonly type: "events"; readonly events: readonly { readonly at: string; readonly label: string }[] }
+  | { readonly type: "lines"; readonly lines: readonly string[]; readonly prompt?: string }
+  | { readonly type: "compare"; readonly left: { readonly label: string; readonly value?: string }; readonly right: { readonly label: string; readonly value?: string } }
+  | { readonly type: "image"; readonly imagePath: string; readonly sourceCredit?: string };
+
+export type CaptionPresetId =
+  | "word-highlight" | "cinema-yellow" | "bold-box" | "karaoke-pop" | "editorial-serif"
+  | "typewriter" | "outline-impact" | "lower-ticker";
+
+export type TransitionStyleId =
+  | "onetake-carry" | "cut" | "cross-dissolve"
+  | "flash" | "whip-pan" | "paper-tear" | "ink-wipe" | "glitch" | "iris" | "push-slide";
+
+export type FontToken =
+  | "display-grotesk" | "editorial-serif" | "serif-italic" | "mono" | "rounded" | "condensed-impact" | "handwritten";
+
+export interface StylePalette {
+  readonly ink: string;
+  readonly paper: string;
+  readonly accent: string;
+  readonly accent2?: string;
+  readonly shadow?: string;
+  readonly extra?: readonly string[];
+}
+
+export interface StyleTypography {
+  readonly display: FontToken;
+  readonly body: FontToken;
+  readonly label?: FontToken;
+  readonly typeBudgetPerBeat: 1 | 2 | 3;
+}
+
+/** Subset of the parent SoundEvent consumed by editorial (beat punch). */
+export interface EditorialSoundEvent {
+  readonly id: string;
+  readonly t: number;
+  readonly sfx: string;
+  readonly punch?: boolean;
+}
 
 export type OverlayCardPosition =
   | "top-left"
@@ -49,6 +115,9 @@ export interface EditorialOverlayCard {
   readonly subtext?: string;
   readonly metricValue?: string;
   readonly position?: OverlayCardPosition;
+  readonly data?: OverlayDataPayload;
+  readonly box?: NormalizedBox;
+  readonly portraitBox?: NormalizedBox;
 }
 
 export type CutawayLayout = "pip" | "split" | "full-frame";
@@ -82,7 +151,11 @@ export interface EditorialSpec {
   readonly wordHighlightCaptions?: boolean;
   /** Reserve YouTube Shorts right-rail (>=120px) & bottom-bar (>=280px) safe margins in 9:16. */
   readonly shortsSafeArea?: boolean;
-  readonly transitionStyle?: "onetake-carry" | "cut" | "cross-dissolve";
+  readonly transitionStyle?: TransitionStyleId;
+  readonly captionPreset?: CaptionPresetId;
+  readonly beatPunch?: { readonly enabled: boolean; readonly scale?: number; readonly frames?: number };
+  readonly palette?: StylePalette;
+  readonly typography?: StyleTypography;
   readonly overlays: readonly EditorialOverlayCard[];
   readonly cutaways?: readonly EditorialCutawayCard[];
   readonly thumbnail?: ThumbnailSpec;
@@ -137,6 +210,7 @@ export interface Aura3DPlateManifest {
   readonly shots: readonly PlateShotEntry[];
   readonly audioOwnedBy: "auravoice" | "prism";
   readonly engineTts: false;
+  readonly labelBoxesPath?: string;
 }
 
 export interface SubjectTrackKeyframe {
@@ -182,4 +256,8 @@ export interface EditorialCompositionProps extends Record<string, unknown> {
   readonly metrics?: readonly DataMetricBar[];
   /** Optional kinetic beats for Trailer15. */
   readonly beats?: readonly TrailerBeat[];
+  /** When true, ReadcheckProbe logs `[data-rc]` text boxes for the readcheck gate. */
+  readonly readcheckProbe?: boolean;
+  /** Procedural Foley events (beat punch source). */
+  readonly soundEvents?: readonly EditorialSoundEvent[];
 }

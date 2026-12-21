@@ -1,23 +1,29 @@
 #!/usr/bin/env tsx
 /**
- * qc-broadcast.ts — Generalized 8-gate YouTube Broadcast QC CLI.
+ * qc-broadcast.ts — Generalized 9-gate YouTube Broadcast QC CLI.
  *
- * Evaluates 8 explicit broadcast gates and writes `qc.json` (`BroadcastQcReport`):
+ * Evaluates 9 explicit broadcast gates and writes `qc.json` (`BroadcastQcReport`, schema 1.1):
  *   1. `ffprobeStream`       — 1920x1080 or 1080x1920 (or preview with `--allow-preview`), h264, yuv420p, >= 24fps, 48 kHz stereo audio
  *   2. `realGpuProvenance`   — reads `plate-manifest.json`; fails SwiftShader/llvmpipe/software, dpr < 1, or frameStride > 1 unless `--allow-swiftshader`
  *   3. `dHashMotionDelta`    — samples >= 4 timestamps via FFmpeg raw RGB24, computes 64-bit dHashes, fails if >= 50% consecutive transitions have hammingDistance === 0
  *   4. `audioLoudness`       — -14 LUFS +/- 1.5 LU and true peak <= -1.0 dBTP (bypassed with `--allow-silent`)
  *   5. `avSync`              — |videoDuration - audioDuration| <= max(0.033s, 1/fps) (bypassed with `--allow-silent`)
  *   6. `flashSafetyWcag`     — WCAG 2.3.1 sRGB-to-linear luminance + saturated-red flash tracker (<= 3 flashes/sec rolling window)
- *   7. `paidTierRights`      — `beat-sheet.json` `provenance.paidTierVerified === true` (bypassed with `--allow-silent`)
+ *   7. `paidTierRights`      — `beat-sheet.json` `provenance.paidTierVerified === true`; a `procedural`
+ *                              music bed is rights-clean by construction (bypassed with `--allow-silent`)
  *   8. `captionsAndVariety`  — non-empty `.srt`/`.vtt` + shot variety & non-boilerplate hook title check
+ *   9. `textSafety`          — `readcheck.json` exists with `mode: "exact"` and `passed: true`
+ *                              (missing report tolerated only with `--allow-preview`)
+ *
+ * Non-blocking `advisories` (pacing lint RL001–RL012 from `scripts/pacing-lint.ts`) never affect `passed`.
  *
  * Usage:
  *   tsx scripts/qc-broadcast.ts --dir <dir> [--video <mp4>] [--plate-manifest <json>]
- *     [--beat-sheet <json>] [--document <json>] [--captions <srt|vtt>]
- *     [--allow-swiftshader] [--allow-silent] [--allow-preview]
+ *     [--beat-sheet <json>] [--document <json>] [--captions <srt|vtt>] [--readcheck <json>]
+ *     [--allow-swiftshader] [--allow-silent] [--allow-preview] [--allow-missing-readcheck]
  */
 
+import { textFingerprint } from "../src/readcheck/core.js";
 import { execFile, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -121,8 +127,26 @@ export interface BroadcastQcGateBase {
   readonly [key: string]: unknown;
 }
 
+/**
+ * Structural mirror of `PacingAdvisory` from `scripts/pacing-lint.ts` (kept local so QC never
+ * hard-depends on the linter module being present).
+ */
+export interface PacingAdvisoryLike {
+  readonly code: string;
+  readonly severity: "info" | "warn";
+  readonly t?: number;
+  readonly shotId?: string;
+  readonly message: string;
+  readonly fix?: string;
+}
+
+export interface TextSafetyGate extends BroadcastQcGateBase {
+  readonly readcheckPath: string | null;
+  readonly issueCount: number;
+}
+
 export interface BroadcastQcReport {
-  readonly schema: "aura3d.broadcast-qc/1.0";
+  readonly schema: "aura3d.broadcast-qc/1.1";
   readonly episodeId: string | null;
   readonly checkedAt: string;
   readonly videoPath: string;
@@ -136,7 +160,10 @@ export interface BroadcastQcReport {
     readonly flashSafetyWcag: WcagFlashResult;
     readonly paidTierRights: BroadcastQcGateBase;
     readonly captionsAndVariety: BroadcastQcGateBase;
+    readonly textSafety: TextSafetyGate;
   };
+  /** Pacing lint advisories (never affect `passed`). */
+  readonly advisories: readonly PacingAdvisoryLike[];
 }
 
 export interface BroadcastQcOptions {
@@ -150,6 +177,110 @@ export interface BroadcastQcOptions {
   readonly allowSilent?: boolean;
   readonly allowPreview?: boolean;
   readonly sampleCount?: number;
+  /** Explicit `readcheck.json` path (default discovery: `<dir>/readcheck.json`, `<dir>/qc/readcheck.json`, `<dir>/../qc/readcheck.json`). */
+  readonly readcheckPath?: string;
+  /** Tolerate a missing readcheck report (defaults to `allowPreview`). */
+  readonly allowMissingReadcheck?: boolean;
+}
+
+interface ReadcheckReportLike {
+  readonly schema?: string;
+  readonly mode?: string;
+  readonly passed?: boolean;
+  readonly episodeId?: string;
+  readonly textFingerprint?: string;
+  readonly aspects?: Readonly<Record<string, { readonly passed?: boolean; readonly issues?: readonly unknown[] } | undefined>>;
+}
+
+/** Pure gate-9 evaluation from a parsed `readcheck.json` (null = not found). */
+export function evaluateTextSafetyGate(
+  report: ReadcheckReportLike | null,
+  readcheckPath: string | null,
+  options: {
+    readonly allowMissingReadcheck?: boolean;
+    /** Aspect of the video under QC; the report must contain a passing result for it. */
+    readonly requiredAspect?: "16:9" | "9:16" | null;
+    /** Episode id + text fingerprint of the document under QC; a mismatch means a stale report. */
+    readonly expectedEpisodeId?: string | null;
+    readonly expectedFingerprint?: string | null;
+  } = {}
+): TextSafetyGate {
+  if (!report) {
+    return options.allowMissingReadcheck
+      ? {
+          passed: true,
+          skipped: true,
+          readcheckPath,
+          issueCount: 0,
+          reason: "readcheck.json missing; tolerated via allowMissingReadcheck (preview)"
+        }
+      : {
+          passed: false,
+          readcheckPath,
+          issueCount: 0,
+          reason: "readcheck.json not found. Fix: run `scene readcheck` (exact) after compose."
+        };
+  }
+  const aspects = Object.entries(report.aspects ?? {}).filter(([, a]) => Boolean(a));
+  const issueCount = aspects.reduce((n, [, a]) => n + (a?.issues?.length ?? 0), 0);
+  const failedAspects = aspects.filter(([, a]) => a?.passed !== true).map(([k]) => k);
+  const schemaOk = report.schema === "aura3d.readcheck/1.0";
+  const exact = report.mode === "exact";
+  const required = options.requiredAspect ?? null;
+  const requiredOk = !required || report.aspects?.[required]?.passed === true;
+  const episodeOk = !options.expectedEpisodeId || !report.episodeId || report.episodeId === options.expectedEpisodeId;
+  const freshOk = !options.expectedFingerprint || report.textFingerprint === options.expectedFingerprint;
+  const ok =
+    schemaOk && exact && report.passed === true && aspects.length > 0 && failedAspects.length === 0 &&
+    requiredOk && episodeOk && freshOk;
+  return {
+    passed: ok,
+    readcheckPath,
+    issueCount,
+    mode: report.mode ?? "unknown",
+    aspects: aspects.map(([k]) => k),
+    ...(!ok
+      ? {
+          reason: [
+            !schemaOk ? `schema=${String(report.schema)} (expected aura3d.readcheck/1.0)` : "",
+            !exact ? `mode=${String(report.mode)} (QC requires an exact readcheck, not preflight)` : "",
+            aspects.length === 0 ? "no aspects checked" : "",
+            !requiredOk ? `video aspect ${required} was not checked (run \`scene readcheck --aspect ${required}\`)` : "",
+            !episodeOk ? `report is for episode "${report.episodeId}", not "${options.expectedEpisodeId}"` : "",
+            !freshOk ? "report is stale: overlays/dialogue/shots changed since readcheck ran (re-run `scene readcheck`)" : "",
+            report.passed !== true || failedAspects.length > 0
+              ? `${issueCount} text-safety issue(s)${failedAspects.length ? ` in ${failedAspects.join(", ")}` : ""}`
+              : ""
+          ]
+            .filter(Boolean)
+            .join("; ")
+        }
+      : {})
+  };
+}
+
+/** Beat-sheet music provenance is rights-clean when paid-tier verified or self-generated (`procedural`). */
+export function isMusicProvenanceRightsClean(
+  musicProvenance: { readonly source?: string; readonly paidTierVerified?: boolean } | undefined | null
+): boolean {
+  if (!musicProvenance) return true;
+  return musicProvenance.paidTierVerified === true || musicProvenance.source === "procedural";
+}
+
+/** Loads the pacing linter lazily; returns [] when it is unavailable or throws. */
+export async function loadPacingAdvisories(doc: unknown): Promise<PacingAdvisoryLike[]> {
+  if (!doc) return [];
+  try {
+    // Cast through unknown keeps QC structurally decoupled from the linter's exact types (WP-9).
+    const mod = (await import("./pacing-lint.js")) as unknown as {
+      runPacingLint?: (doc: unknown, pack?: unknown) => readonly PacingAdvisoryLike[];
+    };
+    if (typeof mod.runPacingLint !== "function") return [];
+    const out = mod.runPacingLint(doc);
+    return Array.isArray(out) ? [...out] : [];
+  } catch {
+    return [];
+  }
 }
 
 /**
@@ -801,7 +932,8 @@ function discoverCaptionInDir(outDir: string, manifest: PlateManifestLike | null
 }
 
 /**
- * Runs all 8 Broadcast QC gates on an episode output directory and writes `qc.json`.
+ * Runs all 9 Broadcast QC gates (+ non-blocking pacing advisories) on an episode output
+ * directory and writes `qc.json`.
  */
 export async function runBroadcastQc(options: BroadcastQcOptions = {}): Promise<BroadcastQcReport> {
   const outDir = resolve(options.dir ?? join(TEMPLATE_ROOT, "dist", "episodes", "broadcast"));
@@ -1017,7 +1149,7 @@ export async function runBroadcastQc(options: BroadcastQcOptions = {}): Promise<
     const lineTierFailures = (beatSheet.lines ?? [])
       .filter((l) => !PAID_TIERS.has(String(l.tier ?? "").toLowerCase()))
       .map((l) => `${l.lineId}:${l.tier ?? "unknown"}`);
-    const musicOk = prov?.musicProvenance ? prov.musicProvenance.paidTierVerified === true : true;
+    const musicOk = isMusicProvenanceRightsClean(prov?.musicProvenance);
     const ok =
       prov?.paidTierVerified === true &&
       prov?.prototypeOverrideUsed !== true &&
@@ -1030,6 +1162,7 @@ export async function runBroadcastQc(options: BroadcastQcOptions = {}): Promise<
       paidTierVerified: Boolean(prov?.paidTierVerified),
       prototypeOverrideUsed: Boolean(prov?.prototypeOverrideUsed),
       lineTierFailures,
+      musicSource: prov?.musicProvenance?.source ?? null,
       beatSheetPath,
       ...(!ok
         ? {
@@ -1077,6 +1210,38 @@ export async function runBroadcastQc(options: BroadcastQcOptions = {}): Promise<
       : {})
   };
 
+  // Gate 9: textSafety
+  const readcheckPath = findFirstExisting([
+    options.readcheckPath ? resolve(options.readcheckPath) : undefined,
+    join(outDir, "readcheck.json"),
+    join(outDir, "qc", "readcheck.json"),
+    join(outDir, "..", "qc", "readcheck.json")
+  ]);
+  let readcheckReport: ReadcheckReportLike | null = null;
+  let readcheckParseError: string | null = null;
+  if (readcheckPath) {
+    try {
+      readcheckReport = JSON.parse(readFileSync(readcheckPath, "utf8")) as ReadcheckReportLike;
+    } catch (err) {
+      readcheckParseError = err instanceof Error ? err.message : String(err);
+    }
+  }
+  const textSafety: TextSafetyGate = readcheckParseError
+    ? { passed: false, readcheckPath, issueCount: 0, reason: `readcheck.json unreadable: ${readcheckParseError}` }
+    : evaluateTextSafetyGate(readcheckReport, readcheckPath, {
+        allowMissingReadcheck: options.allowMissingReadcheck ?? allowPreview,
+        requiredAspect:
+          probed.width === 1080 && probed.height === 1920
+            ? "9:16"
+            : probed.width === 1920 && probed.height === 1080
+              ? "16:9"
+              : probed.height > probed.width
+                ? "9:16"
+                : "16:9",
+        expectedEpisodeId: doc?.id ?? null,
+        expectedFingerprint: doc ? textFingerprint(doc) : null
+      });
+
   const gates = {
     ffprobeStream,
     realGpuProvenance,
@@ -1085,17 +1250,21 @@ export async function runBroadcastQc(options: BroadcastQcOptions = {}): Promise<
     avSync,
     flashSafetyWcag,
     paidTierRights,
-    captionsAndVariety
+    captionsAndVariety,
+    textSafety
   };
+
+  const advisories = await loadPacingAdvisories(doc);
 
   const passed = Object.values(gates).every((g) => g.passed === true);
   const report: BroadcastQcReport = {
-    schema: "aura3d.broadcast-qc/1.0",
+    schema: "aura3d.broadcast-qc/1.1",
     episodeId: doc?.id ?? beatSheet?.episodeId ?? null,
     checkedAt: new Date().toISOString(),
     videoPath,
     passed,
-    gates
+    gates,
+    advisories
   };
 
   writeFileSync(join(outDir, "qc.json"), `${JSON.stringify(report, null, 2)}\n`);
@@ -1109,9 +1278,11 @@ function parseCliArgs(argv: readonly string[]): BroadcastQcOptions {
   let beatSheetPath: string | undefined;
   let documentPath: string | undefined;
   let captionsPath: string | undefined;
+  let readcheckPath: string | undefined;
   let allowSwiftshader = false;
   let allowSilent = false;
   let allowPreview = false;
+  let allowMissingReadcheck = false;
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]!;
@@ -1128,9 +1299,12 @@ function parseCliArgs(argv: readonly string[]): BroadcastQcOptions {
     else if (arg.startsWith("--document=")) documentPath = resolve(process.cwd(), arg.slice("--document=".length));
     else if (arg === "--captions" && next()) captionsPath = resolve(process.cwd(), argv[++i]!);
     else if (arg.startsWith("--captions=")) captionsPath = resolve(process.cwd(), arg.slice("--captions=".length));
+    else if (arg === "--readcheck" && next()) readcheckPath = resolve(process.cwd(), argv[++i]!);
+    else if (arg.startsWith("--readcheck=")) readcheckPath = resolve(process.cwd(), arg.slice("--readcheck=".length));
     else if (arg === "--allow-swiftshader") allowSwiftshader = true;
     else if (arg === "--allow-silent") allowSilent = true;
     else if (arg === "--allow-preview") allowPreview = true;
+    else if (arg === "--allow-missing-readcheck") allowMissingReadcheck = true;
   }
 
   return {
@@ -1140,9 +1314,11 @@ function parseCliArgs(argv: readonly string[]): BroadcastQcOptions {
     beatSheetPath,
     documentPath,
     captionsPath,
+    ...(readcheckPath ? { readcheckPath } : {}),
     allowSwiftshader,
     allowSilent,
-    allowPreview
+    allowPreview,
+    ...(allowMissingReadcheck ? { allowMissingReadcheck } : {})
   };
 }
 
@@ -1164,7 +1340,11 @@ if (isDirectMain(import.meta.url)) {
         .filter(([, g]) => !g.passed)
         .map(([k]) => k);
       if (report.passed) {
-        console.log(`[qc-broadcast] PASS (${report.episodeId ?? report.videoPath}): all 8 gates green`);
+        console.log(`[qc-broadcast] PASS (${report.episodeId ?? report.videoPath}): all 9 gates green`);
+        const warns = report.advisories.filter((a) => a.severity === "warn").length;
+        if (report.advisories.length > 0) {
+          console.log(`[qc-broadcast] advisories: ${report.advisories.length} (${warns} warn) — non-blocking, see qc.json`);
+        }
         process.exit(0);
       } else {
         console.error(`[qc-broadcast] FAIL (${report.episodeId ?? report.videoPath}): failed gates = ${failed.join(", ")}`);

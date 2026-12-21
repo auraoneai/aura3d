@@ -1,0 +1,135 @@
+{
+  "schema": "aura3d.style-pack/1.0",
+  "id": "city-scale-compare",
+  "title": "City Scale Compare",
+  "tagline": "Stacks of real-world units on a sunny meadow make big numbers feel physical.",
+  "category": "data",
+  "supports": [
+    "16:9",
+    "9:16"
+  ],
+  "palette": {
+    "ink": "#1D2B1F",
+    "paper": "#F6F3E7",
+    "accent": "#E4572E",
+    "accent2": "#3F88C5",
+    "shadow": "#7A8B69",
+    "extra": [
+      "#F3A712",
+      "#29335C"
+    ]
+  },
+  "typography": {
+    "display": "condensed-impact",
+    "body": "display-grotesk",
+    "label": "display-grotesk",
+    "typeBudgetPerBeat": 2
+  },
+  "set": {
+    "templateId": "meadow",
+    "lookPostPass": "kodak-2383",
+    "vsmShadows": true,
+    "clearColor": "#CFE3F0"
+  },
+  "camera": {
+    "grammar": "crane-scale",
+    "shotLengthSec": {
+      "short": [
+        1.8,
+        3.5
+      ],
+      "longForm": [
+        4,
+        8
+      ]
+    }
+  },
+  "editorial": {
+    "composition16x9": "Data15",
+    "composition9x16": "ShortsVertical",
+    "captionPreset": "bold-box",
+    "transition": "whip-pan",
+    "preferredOverlays": [
+      "counter",
+      "bar-chart",
+      "compare-split",
+      "metric"
+    ],
+    "beatPunch": true
+  },
+  "explainer3d": [
+    "scale-stack",
+    "data-columns",
+    "monument-type"
+  ],
+  "audio": {
+    "proceduralBed": "finance_drive",
+    "foleyMap": {
+      "shot-cut": {
+        "sfx": "whoosh",
+        "gain": 0.35
+      },
+      "overlay:counter": {
+        "sfx": "data_tick",
+        "gain": 0.5
+      },
+      "overlay:bar-chart": {
+        "sfx": "pop",
+        "gain": 0.4
+      },
+      "explainer3d:enter": {
+        "sfx": "riser",
+        "gain": 0.4
+      },
+      "punch": {
+        "sfx": "impact_thud",
+        "gain": 0.55
+      }
+    }
+  },
+  "shotGrammar": [
+    {
+      "beat": "hook",
+      "camera": "crane up a towering stack",
+      "graphic": "counter races to the headline total"
+    },
+    {
+      "beat": "setup",
+      "camera": "ground-level dolly beside a single unit",
+      "graphic": "metric names the unit"
+    },
+    {
+      "beat": "build",
+      "camera": "crane up as the stack grows",
+      "graphic": "bar chart compares cities"
+    },
+    {
+      "beat": "reveal",
+      "camera": "crane to aerial over all stacks",
+      "graphic": "scale stack beside a landmark"
+    },
+    {
+      "beat": "payoff",
+      "camera": "hold on the tallest stack",
+      "graphic": "counter lands the comparison"
+    },
+    {
+      "beat": "cta",
+      "camera": "pull back across the meadow",
+      "graphic": "end card"
+    }
+  ],
+  "rules": {
+    "darkUiAllowed": false,
+    "holdAfterPunchSec": 0.9,
+    "maxOnscreenTextItems": 2
+  },
+  "thumbnail": {
+    "layouts": [
+      "big-number-left",
+      "split-contrast",
+      "arrow-reveal"
+    ],
+    "accent": "#E4572E"
+  }
+}

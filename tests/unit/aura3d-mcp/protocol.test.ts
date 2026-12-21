@@ -10,6 +10,9 @@ import { context, makeProject, repoRoot } from "./helpers.js";
 type Reply = { result?: Record<string, unknown>; error?: { code: number } };
 
 const EXPECTED_TOOLS = [
+  "animation_explainer_catalog",
+  "animation_style_pack_get",
+  "animation_style_packs_list",
   "assets_generate",
   "assets_inspect",
   "assets_resolve",

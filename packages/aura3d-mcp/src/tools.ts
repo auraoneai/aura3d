@@ -13,6 +13,7 @@ import { runPlaytest, type PlaytestInputStep } from "./playtest.js";
 import { runProfileScene } from "./profiler.js";
 import { handleReferenceGridTool } from "./referenceGrid.js";
 import { handleCompareTakesTool, type CompareTakeInputSpec } from "./compareTakes.js";
+import { STYLE_PACKS, EXPLAINER_CATALOG } from "./style-packs.data.js";
 
 export const MAX_ANSWER_CHARS = 8900;
 
@@ -678,6 +679,53 @@ const compareTakesTool: ToolDef = {
   }
 };
 
+type StylePackRow = Record<string, unknown> & { id?: string; title?: string; tagline?: string; category?: string; supports?: unknown };
+
+const animationStylePacksListTool: ToolDef = {
+  name: "animation_style_packs_list",
+  description: "List the Animation Studio ExplainerMotion style packs (original explainer looks: set, post pass, palette, captions, transitions, score bed, Foley map). Apply one with `aura3d animation scene style apply <id>`.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      category: { type: "string", description: "Filter: product, shorts, science, documentary, history, data, engineering, storybook" },
+      query: { type: "string", description: "Case-insensitive text filter over id, title and tagline" }
+    }
+  },
+  call(args) {
+    const category = str(args, "category")?.toLowerCase();
+    const query = str(args, "query")?.toLowerCase();
+    const rows = (STYLE_PACKS as readonly StylePackRow[])
+      .filter((p) => !category || String(p.category).toLowerCase() === category)
+      .filter((p) => !query || `${p.id} ${p.title} ${p.tagline}`.toLowerCase().includes(query))
+      .map((p) => ({ id: p.id, title: p.title, tagline: p.tagline, category: p.category, supports: p.supports }));
+    return { text: clip(JSON.stringify({ count: rows.length, packs: rows }, null, 2)) };
+  }
+};
+
+const animationStylePackGetTool: ToolDef = {
+  name: "animation_style_pack_get",
+  description: "Full ExplainerMotion style pack JSON (palette, typography, set/look, camera grammar, editorial presets, 3D explainer kinds, audio bed + Foley map, 6-beat shot grammar, rules, thumbnail layouts).",
+  inputSchema: { type: "object", properties: { id: { type: "string", description: "Style pack id, e.g. editorial-relief-map" } }, required: ["id"] },
+  call(args) {
+    const id = str(args, "id");
+    const pack = (STYLE_PACKS as readonly StylePackRow[]).find((p) => p.id === id);
+    if (!pack) {
+      const ids = (STYLE_PACKS as readonly StylePackRow[]).map((p) => p.id).join(", ");
+      return { text: `Unknown style pack "${id ?? ""}". Available: ${ids}`, isError: true };
+    }
+    return { text: clip(JSON.stringify(pack, null, 2)) };
+  }
+};
+
+const animationExplainerCatalogTool: ToolDef = {
+  name: "animation_explainer_catalog",
+  description: "Catalog of Animation Studio ExplainerMotion building blocks: explainer overlay kinds and the data payload types each accepts, 3D explainer beat kinds, procedural Foley SFX ids, score beds, caption presets, transitions, Foley triggers, thumbnail layouts and the scene CLI verbs.",
+  inputSchema: { type: "object", properties: {} },
+  call() {
+    return { text: clip(JSON.stringify(EXPLAINER_CATALOG, null, 2)) };
+  }
+};
+
 export const TOOL_ALIASES: Readonly<Record<string, string>> = {
   "aura.scene.check": "scene_check",
   "aura.playtest": "playtest",
@@ -709,7 +757,10 @@ export const TOOLS: readonly ToolDef[] = [
   profileSceneTool,
   assetsGenerateTool,
   referenceGridTool,
-  compareTakesTool
+  compareTakesTool,
+  animationStylePacksListTool,
+  animationStylePackGetTool,
+  animationExplainerCatalogTool
 ];
 
 export interface ResourceDef {

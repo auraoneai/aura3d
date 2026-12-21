@@ -1,0 +1,137 @@
+{
+  "schema": "aura3d.style-pack/1.0",
+  "id": "war-room-campaign",
+  "title": "War Room Campaign",
+  "tagline": "Tactical tabletop maps, advancing routes and dated timelines for military history.",
+  "category": "history",
+  "supports": [
+    "16:9",
+    "9:16"
+  ],
+  "palette": {
+    "ink": "#F0E6D2",
+    "paper": "#2A2520",
+    "accent": "#C1440E",
+    "accent2": "#5E8C61",
+    "shadow": "#120F0C",
+    "extra": [
+      "#3E5C76",
+      "#D9B44A"
+    ]
+  },
+  "typography": {
+    "display": "editorial-serif",
+    "body": "editorial-serif",
+    "label": "mono",
+    "typeBudgetPerBeat": 2
+  },
+  "set": {
+    "templateId": "history-diorama",
+    "lookPostPass": "kodak-2383",
+    "dioramaArchetype": "tactical-map",
+    "vsmShadows": true,
+    "atmosphericVfx": true,
+    "clearColor": "#2A2520"
+  },
+  "camera": {
+    "grammar": "crane-scale",
+    "shotLengthSec": {
+      "short": [
+        1.8,
+        3.5
+      ],
+      "longForm": [
+        5,
+        8
+      ]
+    }
+  },
+  "editorial": {
+    "composition16x9": "DocMaster16x9",
+    "composition9x16": "ShortsVertical",
+    "captionPreset": "editorial-serif",
+    "transition": "cross-dissolve",
+    "preferredOverlays": [
+      "map-route",
+      "timeline",
+      "date-stamp",
+      "map-pin",
+      "counter"
+    ],
+    "beatPunch": false
+  },
+  "explainer3d": [
+    "terrain-route",
+    "label-leaders"
+  ],
+  "audio": {
+    "proceduralBed": "archive_strings",
+    "foleyMap": {
+      "shot-cut": {
+        "sfx": "paper_flip",
+        "gain": 0.35
+      },
+      "overlay:map-route": {
+        "sfx": "marker",
+        "gain": 0.45
+      },
+      "overlay:map-pin": {
+        "sfx": "stamp",
+        "gain": 0.45
+      },
+      "chapter": {
+        "sfx": "swell_reverse",
+        "gain": 0.45
+      },
+      "explainer3d:enter": {
+        "sfx": "impact_thud",
+        "gain": 0.4
+      }
+    }
+  },
+  "shotGrammar": [
+    {
+      "beat": "hook",
+      "camera": "crane down onto the contested ground",
+      "graphic": "date stamp sets the moment"
+    },
+    {
+      "beat": "setup",
+      "camera": "slow dolly along the front line",
+      "graphic": "map pin marks the first position"
+    },
+    {
+      "beat": "build",
+      "camera": "crane over the advance",
+      "graphic": "map route draws the movement"
+    },
+    {
+      "beat": "reveal",
+      "camera": "crane high to show the encirclement",
+      "graphic": "terrain route lights the full campaign"
+    },
+    {
+      "beat": "payoff",
+      "camera": "hold on the decisive ground",
+      "graphic": "counter lands the losses"
+    },
+    {
+      "beat": "cta",
+      "camera": "crane up and away",
+      "graphic": "end card"
+    }
+  ],
+  "rules": {
+    "darkUiAllowed": true,
+    "holdAfterPunchSec": 1,
+    "maxOnscreenTextItems": 2
+  },
+  "thumbnail": {
+    "layouts": [
+      "subject-right-text-left",
+      "corner-stamp",
+      "arrow-reveal"
+    ],
+    "accent": "#C1440E"
+  }
+}

@@ -1,0 +1,132 @@
+{
+  "schema": "aura3d.style-pack/1.0",
+  "id": "flight-radar-replay",
+  "title": "Flight Radar Replay",
+  "tagline": "Globe arcs, radar pings and live counters to replay journeys across the planet.",
+  "category": "documentary",
+  "supports": [
+    "16:9",
+    "9:16"
+  ],
+  "palette": {
+    "ink": "#DDF4E4",
+    "paper": "#07150F",
+    "accent": "#39FF88",
+    "accent2": "#FFB347",
+    "shadow": "#020805",
+    "extra": [
+      "#4FC3F7"
+    ]
+  },
+  "typography": {
+    "display": "mono",
+    "body": "display-grotesk",
+    "label": "mono",
+    "typeBudgetPerBeat": 2
+  },
+  "set": {
+    "templateId": "cosmic-stage",
+    "lookPostPass": "none",
+    "atmosphericVfx": true,
+    "clearColor": "#07150F"
+  },
+  "camera": {
+    "grammar": "orbit-reveal",
+    "shotLengthSec": {
+      "short": [
+        1.8,
+        3.5
+      ],
+      "longForm": [
+        4,
+        8
+      ]
+    }
+  },
+  "editorial": {
+    "composition16x9": "DocMaster16x9",
+    "composition9x16": "ShortsVertical",
+    "captionPreset": "lower-ticker",
+    "transition": "glitch",
+    "preferredOverlays": [
+      "map-route",
+      "counter",
+      "map-pin",
+      "timeline"
+    ],
+    "beatPunch": false
+  },
+  "explainer3d": [
+    "globe-arcs",
+    "label-leaders"
+  ],
+  "audio": {
+    "proceduralBed": "docu_drone",
+    "foleyMap": {
+      "shot-cut": {
+        "sfx": "radar_ping",
+        "gain": 0.3
+      },
+      "overlay:map-route": {
+        "sfx": "radar_ping",
+        "gain": 0.45
+      },
+      "overlay:map-pin": {
+        "sfx": "radar_ping",
+        "gain": 0.4
+      },
+      "overlay:counter": {
+        "sfx": "data_tick",
+        "gain": 0.4
+      },
+      "explainer3d:enter": {
+        "sfx": "whoosh",
+        "gain": 0.35
+      }
+    }
+  },
+  "shotGrammar": [
+    {
+      "beat": "hook",
+      "camera": "orbit onto the departure point",
+      "graphic": "map pin pings the origin"
+    },
+    {
+      "beat": "setup",
+      "camera": "orbit along the track",
+      "graphic": "counter shows elapsed time"
+    },
+    {
+      "beat": "build",
+      "camera": "orbit follows the arc",
+      "graphic": "map route extends the path"
+    },
+    {
+      "beat": "reveal",
+      "camera": "pull out to the whole globe",
+      "graphic": "globe arcs show every leg"
+    },
+    {
+      "beat": "payoff",
+      "camera": "hold on the destination",
+      "graphic": "counter lands the distance"
+    },
+    {
+      "beat": "cta",
+      "camera": "orbit away",
+      "graphic": "end card"
+    }
+  ],
+  "rules": {
+    "darkUiAllowed": true,
+    "holdAfterPunchSec": 0.8,
+    "maxOnscreenTextItems": 2
+  },
+  "thumbnail": {
+    "layouts": [
+      "subject-right-text-left",
+      "big-number-left"
+    ],
+    "accent": "#39FF88"
+  }
+}

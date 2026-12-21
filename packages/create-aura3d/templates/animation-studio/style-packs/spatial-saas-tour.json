@@ -1,0 +1,130 @@
+{
+  "schema": "aura3d.style-pack/1.0",
+  "id": "spatial-saas-tour",
+  "title": "Spatial SaaS Tour",
+  "tagline": "Floating app windows, terminals and data flows on a broadcast desk set.",
+  "category": "product",
+  "supports": [
+    "16:9",
+    "9:16"
+  ],
+  "palette": {
+    "ink": "#E8ECF4",
+    "paper": "#10131C",
+    "accent": "#7C5CFF",
+    "accent2": "#29D3A0",
+    "shadow": "#05060A",
+    "extra": [
+      "#FF7AB6"
+    ]
+  },
+  "typography": {
+    "display": "display-grotesk",
+    "body": "display-grotesk",
+    "label": "mono",
+    "typeBudgetPerBeat": 2
+  },
+  "set": {
+    "templateId": "broadcast-desk",
+    "lookPostPass": "none",
+    "clearColor": "#10131C"
+  },
+  "camera": {
+    "grammar": "rail-dolly",
+    "shotLengthSec": {
+      "short": [
+        1.8,
+        3.5
+      ],
+      "longForm": [
+        4,
+        8
+      ]
+    }
+  },
+  "editorial": {
+    "composition16x9": "Demo30",
+    "composition9x16": "ShortsVertical",
+    "captionPreset": "karaoke-pop",
+    "transition": "push-slide",
+    "preferredOverlays": [
+      "window-terminal",
+      "flow",
+      "compare-split",
+      "metric"
+    ],
+    "beatPunch": true
+  },
+  "explainer3d": [
+    "label-leaders"
+  ],
+  "audio": {
+    "proceduralBed": "cyber_grid",
+    "foleyMap": {
+      "shot-cut": {
+        "sfx": "whoosh",
+        "gain": 0.3
+      },
+      "overlay:window-terminal": {
+        "sfx": "keystroke",
+        "gain": 0.4
+      },
+      "overlay:metric": {
+        "sfx": "data_tick",
+        "gain": 0.4
+      },
+      "overlay:title": {
+        "sfx": "pop",
+        "gain": 0.4
+      },
+      "punch": {
+        "sfx": "sub_drop",
+        "gain": 0.4
+      }
+    }
+  },
+  "shotGrammar": [
+    {
+      "beat": "hook",
+      "camera": "rail glide past floating windows",
+      "graphic": "terminal types the one-line install"
+    },
+    {
+      "beat": "setup",
+      "camera": "rail settles on the main window",
+      "graphic": "flow shows the data path"
+    },
+    {
+      "beat": "build",
+      "camera": "rail to the second panel",
+      "graphic": "flow adds the integration"
+    },
+    {
+      "beat": "reveal",
+      "camera": "rail pulls back to the whole workspace",
+      "graphic": "compare split shows before and after"
+    },
+    {
+      "beat": "payoff",
+      "camera": "hold on the dashboard",
+      "graphic": "metric lands the speedup"
+    },
+    {
+      "beat": "cta",
+      "camera": "rail drifts out",
+      "graphic": "end card with the install command"
+    }
+  ],
+  "rules": {
+    "darkUiAllowed": true,
+    "holdAfterPunchSec": 0.8,
+    "maxOnscreenTextItems": 2
+  },
+  "thumbnail": {
+    "layouts": [
+      "split-contrast",
+      "subject-right-text-left"
+    ],
+    "accent": "#7C5CFF"
+  }
+}

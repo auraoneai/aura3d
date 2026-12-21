@@ -400,11 +400,17 @@ export interface EditorialOverlayCard {
   readonly id: string;
   readonly startSec: number;
   readonly endSec: number;
-  readonly kind: "title" | "chapter" | "lower-third" | "date-stamp" | "callout" | "metric" | "end-card";
+  readonly kind: BaseOverlayKind | ExplainerOverlayKind;
   readonly headline: string;
   readonly subtext?: string;
   readonly metricValue?: string;
   readonly position?: "top-left" | "top-right" | "bottom-left" | "bottom-center" | "center";
+  /** Structured data for explainer overlay kinds (charts, maps, diagrams, terminals…). */
+  readonly data?: OverlayDataPayload;
+  /** Normalized 0..1 frame-space box overriding `position` (re-flowed into the safe zone). */
+  readonly box?: NormalizedBox;
+  /** Optional independent 9:16 box (never blind center-crop). */
+  readonly portraitBox?: NormalizedBox;
 }
 
 export interface EditorialCutawayCard {
@@ -423,6 +429,12 @@ export interface ThumbnailSpec {
   readonly subtitle?: string;
   readonly atSec?: number;
   readonly accentColor?: string;
+  /** Up to 5 short hook lines tested by `thumbnail lab`. */
+  readonly hooks?: readonly string[];
+  /** Up to 3 layout ids tested by `thumbnail lab`. */
+  readonly layouts?: readonly ThumbnailLayoutId[];
+  /** Also produce a 1080x1920 vertical cover. */
+  readonly vertical?: boolean;
 }
 
 export interface EditorialSpec {
@@ -436,7 +448,15 @@ export interface EditorialSpec {
   readonly wordHighlightCaptions?: boolean;
   /** Reserve YouTube Shorts right-rail & bottom-bar safe margins in 9:16 compositions. */
   readonly shortsSafeArea?: boolean;
-  readonly transitionStyle?: "onetake-carry" | "cut" | "cross-dissolve";
+  readonly transitionStyle?: TransitionStyleId;
+  /** Caption look (default `word-highlight` when wordHighlightCaptions, else plain). */
+  readonly captionPreset?: CaptionPresetId;
+  /** Scale punch on the composited plate at `soundEvents[].punch`. */
+  readonly beatPunch?: { readonly enabled: boolean; readonly scale?: number; readonly frames?: number };
+  /** Style-pack palette overriding editorial COLORS. */
+  readonly palette?: StylePalette;
+  /** Style-pack typography tokens. */
+  readonly typography?: StyleTypography;
   readonly overlays: readonly EditorialOverlayCard[];
   readonly cutaways?: readonly EditorialCutawayCard[];
   readonly thumbnail?: ThumbnailSpec;
@@ -454,6 +474,10 @@ export interface BroadcastAudioSpec {
   readonly truePeakDbtp?: number;
   readonly duckAttackMs?: number;
   readonly duckReleaseMs?: number;
+  /** $0 procedural score bed used when no musicBedId / Prism music is unavailable / previs. */
+  readonly proceduralBed?: ScoreBedId;
+  /** Procedural Foley bus settings (`soundEvents`). */
+  readonly foley?: { readonly auto: boolean; readonly busGainDb?: number; readonly duckUnderSpeechDb?: number };
 }
 
 export interface YouTubeReleaseSpec {
@@ -510,6 +534,223 @@ export interface Aura3DPlateManifest {
   }[];
   readonly audioOwnedBy: "auravoice" | "prism";
   readonly engineTts: false;
+  /** Relative path (from the manifest dir) to projected 3D label boxes for readcheck. */
+  readonly labelBoxesPath?: string;
+}
+
+
+// ---------------------------------------------------------------------------
+// ExplainerMotion (style packs, explainer overlays, Foley, 3D explainer beats)
+// ---------------------------------------------------------------------------
+export type StylePackCategory =
+  | "product" | "shorts" | "science" | "documentary" | "history" | "data" | "engineering" | "storybook";
+
+export type CaptionPresetId =
+  | "word-highlight" | "cinema-yellow" | "bold-box" | "karaoke-pop" | "editorial-serif"
+  | "typewriter" | "outline-impact" | "lower-ticker";
+
+export type TransitionStyleId =
+  | "onetake-carry" | "cut" | "cross-dissolve"
+  | "flash" | "whip-pan" | "paper-tear" | "ink-wipe" | "glitch" | "iris" | "push-slide";
+
+export type ScoreBedId =
+  | "editorial_pulse" | "minimal_pad" | "cyber_grid" | "docu_drone" | "bento_warm" | "finance_drive"
+  | "cosmic_drift" | "archive_strings";
+
+export type FoleySfxId =
+  | "whoosh" | "pop" | "click" | "keystroke" | "marker" | "riser" | "sub_drop" | "chime"
+  | "radar_ping" | "paper_flip" | "data_tick" | "glitch" | "shutter" | "stamp" | "impact_thud" | "swell_reverse";
+
+export type FoleyTrigger =
+  | "shot-cut" | "chapter" | "overlay:title" | "overlay:metric" | "overlay:counter" | "overlay:stamp"
+  | "overlay:highlighter" | "overlay:map-route" | "overlay:map-pin" | "overlay:window-terminal"
+  | "overlay:bar-chart" | "overlay:line-chart" | "overlay:strike" | "explainer3d:enter" | "punch";
+
+export interface SoundEvent {
+  readonly id: string;
+  /** Seconds on the episode clock. */
+  readonly t: number;
+  readonly sfx: FoleySfxId;
+  /** Linear 0..1 (defaults per SFX table). */
+  readonly gain?: number;
+  /** -1..1 stereo pan. */
+  readonly pan?: number;
+  readonly seed?: number;
+  /** Also drives the editorial beat punch. */
+  readonly punch?: boolean;
+  readonly source: "manual" | "auto" | "storyboard";
+}
+
+export type BaseOverlayKind = "title" | "chapter" | "lower-third" | "date-stamp" | "callout" | "metric" | "end-card";
+
+export type ExplainerOverlayKind =
+  | "line-chart" | "bar-chart" | "bar-race" | "donut" | "counter" | "compare-split"
+  | "map-route" | "map-pin" | "flow" | "iso-stack" | "timeline"
+  | "highlighter" | "stamp" | "strike" | "quote" | "receipt"
+  | "window-terminal" | "sketch-circle" | "red-yarn" | "polaroid" | "halftone-panel";
+
+export const EXPLAINER_OVERLAY_KINDS: readonly ExplainerOverlayKind[] = [
+  "line-chart", "bar-chart", "bar-race", "donut", "counter", "compare-split",
+  "map-route", "map-pin", "flow", "iso-stack", "timeline",
+  "highlighter", "stamp", "strike", "quote", "receipt",
+  "window-terminal", "sketch-circle", "red-yarn", "polaroid", "halftone-panel"
+];
+
+export const BASE_OVERLAY_KINDS: readonly BaseOverlayKind[] = [
+  "title", "chapter", "lower-third", "date-stamp", "callout", "metric", "end-card"
+];
+
+export interface NormalizedBox { readonly x: number; readonly y: number; readonly w: number; readonly h: number }
+
+export type OverlayDataPayload =
+  | { readonly type: "series"; readonly labels: readonly string[]; readonly values: readonly number[]; readonly unit?: string; readonly highlightIndex?: number }
+  | { readonly type: "multi-series"; readonly labels: readonly string[]; readonly series: readonly { readonly name: string; readonly values: readonly number[]; readonly color?: string }[] }
+  | { readonly type: "segments"; readonly segments: readonly { readonly label: string; readonly value: number; readonly color?: string }[] }
+  | { readonly type: "counter"; readonly from: number; readonly to: number; readonly prefix?: string; readonly suffix?: string; readonly decimals?: number }
+  | { readonly type: "geo"; readonly points: readonly { readonly id: string; readonly label?: string; readonly lon: number; readonly lat: number }[]; readonly routes?: readonly { readonly from: string; readonly to: string }[]; readonly focus?: { readonly lon: number; readonly lat: number; readonly zoom: number } }
+  | { readonly type: "graph"; readonly nodes: readonly { readonly id: string; readonly label: string }[]; readonly edges: readonly { readonly from: string; readonly to: string; readonly label?: string }[] }
+  | { readonly type: "layers"; readonly layers: readonly { readonly label: string; readonly color?: string }[] }
+  | { readonly type: "events"; readonly events: readonly { readonly at: string; readonly label: string }[] }
+  | { readonly type: "lines"; readonly lines: readonly string[]; readonly prompt?: string }
+  | { readonly type: "compare"; readonly left: { readonly label: string; readonly value?: string }; readonly right: { readonly label: string; readonly value?: string } }
+  | { readonly type: "image"; readonly imagePath: string; readonly sourceCredit?: string };
+
+export type OverlayDataType = OverlayDataPayload["type"];
+
+/** Which `data.type` each explainer overlay kind accepts (undefined data is always allowed). */
+export const EXPLAINER_KIND_DATA_TYPES: Readonly<Record<ExplainerOverlayKind, readonly OverlayDataType[]>> = {
+  "line-chart": ["series", "multi-series"],
+  "bar-chart": ["series", "multi-series"],
+  "bar-race": ["multi-series"],
+  donut: ["segments"],
+  counter: ["counter"],
+  "compare-split": ["compare"],
+  "map-route": ["geo"],
+  "map-pin": ["geo"],
+  flow: ["graph"],
+  "iso-stack": ["layers"],
+  timeline: ["events"],
+  highlighter: [],
+  stamp: [],
+  strike: ["compare"],
+  quote: ["lines"],
+  receipt: ["lines", "segments"],
+  "window-terminal": ["lines"],
+  "sketch-circle": [],
+  "red-yarn": ["graph"],
+  polaroid: ["image"],
+  "halftone-panel": ["image"]
+};
+
+export type FontToken =
+  | "display-grotesk" | "editorial-serif" | "serif-italic" | "mono" | "rounded" | "condensed-impact" | "handwritten";
+
+export interface StylePalette {
+  readonly ink: string;
+  readonly paper: string;
+  readonly accent: string;
+  readonly accent2?: string;
+  readonly shadow?: string;
+  readonly extra?: readonly string[];
+}
+
+export interface StyleTypography {
+  readonly display: FontToken;
+  readonly body: FontToken;
+  readonly label?: FontToken;
+  readonly typeBudgetPerBeat: 1 | 2 | 3;
+}
+
+export type ThumbnailLayoutId =
+  | "big-number-left" | "subject-right-text-left" | "split-contrast" | "center-hook"
+  | "corner-stamp" | "arrow-reveal" | "no-text";
+
+export type Explainer3DKind =
+  | "globe-arcs" | "data-columns" | "cutaway" | "exploded-view" | "scale-stack"
+  | "chain-reaction" | "monument-type" | "label-leaders" | "terrain-route";
+
+export const EXPLAINER_3D_KINDS: readonly Explainer3DKind[] = [
+  "globe-arcs", "data-columns", "cutaway", "exploded-view", "scale-stack",
+  "chain-reaction", "monument-type", "label-leaders", "terrain-route"
+];
+
+export type Explainer3DParams =
+  | { readonly kind: "globe-arcs"; readonly planet: DynamicPlanetPreset; readonly arcs: readonly { readonly fromLonLat: readonly [number, number]; readonly toLonLat: readonly [number, number]; readonly color?: string; readonly altitude?: number }[]; readonly pins?: readonly { readonly lonLat: readonly [number, number]; readonly label: string }[]; readonly cameraOrbitDeg?: number }
+  | { readonly kind: "data-columns"; readonly dataset: readonly (readonly number[])[]; readonly rowLabels?: readonly string[]; readonly colLabels?: readonly string[]; readonly theme?: "dark-analytics" | "light-analytics" | "neon-analytics"; readonly growSec?: number }
+  | { readonly kind: "cutaway"; readonly assetKey: string; readonly plane: { readonly normal: Vec3; readonly fromOffset: number; readonly toOffset: number }; readonly capColor?: string }
+  | { readonly kind: "exploded-view"; readonly assetKey: string; readonly axis: Vec3; readonly maxSpread: number; readonly partOrder?: readonly string[]; readonly labels?: readonly { readonly part: string; readonly label: string }[] }
+  | { readonly kind: "scale-stack"; readonly unitAssetKey?: string; readonly unitSize: Vec3; readonly count: number; readonly layout: "tower" | "grid" | "pile"; readonly referenceAssetKey?: string }
+  | { readonly kind: "chain-reaction"; readonly pieces: number; readonly path: "line" | "arc" | "spiral"; readonly spacing: number; readonly pieceSize: Vec3; readonly triggerAtSec: number }
+  | { readonly kind: "monument-type"; readonly text: string; readonly depth: number; readonly material?: "concrete" | "brass" | "marble" | "neon"; readonly riseSec?: number }
+  | { readonly kind: "label-leaders"; readonly anchors: readonly { readonly worldPos: Vec3; readonly text: string; readonly side?: "left" | "right" | "auto" }[] }
+  | { readonly kind: "terrain-route"; readonly demTile?: string; readonly route: readonly (readonly [number, number])[]; readonly lineColor?: string; readonly flyover?: boolean };
+
+export interface Explainer3DBeat {
+  readonly id: string;
+  readonly kind: Explainer3DKind;
+  readonly startSec: number;
+  readonly endSec: number;
+  /** World-space origin of the rig. */
+  readonly anchor?: Vec3;
+  readonly seed?: number;
+  readonly params: Explainer3DParams;
+}
+
+export interface SourcePayload {
+  readonly kind: "github" | "local" | "url";
+  readonly name: string;
+  readonly tagline: string;
+  readonly url?: string;
+  readonly stars?: number;
+  readonly language?: string;
+  readonly license?: string;
+  readonly installCommand?: string;
+  /** Up to 5 feature lines (README H2/H3 or bullets). */
+  readonly features: readonly string[];
+  readonly ogImagePath?: string;
+  readonly fetchedAt: string;
+}
+
+const BCP47_RE = /^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*$/;
+
+/** Additive ExplainerMotion checks (overlay payloads, sound events, 3D beats, locale). */
+export function validateExplainerMotionFields(doc: EpisodeDocument): string[] {
+  const errors: string[] = [];
+  const explainerKinds = new Set<string>(EXPLAINER_OVERLAY_KINDS);
+  for (const card of doc.editorial?.overlays ?? []) {
+    if (card.data && explainerKinds.has(card.kind)) {
+      const allowed = EXPLAINER_KIND_DATA_TYPES[card.kind as ExplainerOverlayKind];
+      if (!allowed.includes(card.data.type)) {
+        errors.push(`overlay ${card.id}: kind ${card.kind} does not accept data.type ${card.data.type} (allowed: ${allowed.join(", ") || "none"})`);
+      }
+    }
+    for (const b of [card.box, card.portraitBox]) {
+      if (b && [b.x, b.y, b.w, b.h].some((v) => !Number.isFinite(v) || v < 0 || v > 1)) {
+        errors.push(`overlay ${card.id}: box values must be within 0..1`);
+      }
+    }
+  }
+  for (const ev of doc.soundEvents ?? []) {
+    if (!(ev.t >= 0 && ev.t <= doc.duration)) errors.push(`sound event ${ev.id}: t=${ev.t} outside [0, ${doc.duration}]`);
+  }
+  const beats = doc.explainer3d ?? [];
+  for (const beat of beats) {
+    if (beat.params.kind !== beat.kind) errors.push(`explainer3d ${beat.id}: params.kind ${beat.params.kind} != kind ${beat.kind}`);
+    if (!(beat.startSec >= 0 && beat.endSec <= doc.duration + 1e-6 && beat.endSec > beat.startSec)) {
+      errors.push(`explainer3d ${beat.id}: window [${beat.startSec}, ${beat.endSec}] outside episode duration ${doc.duration}`);
+    }
+  }
+  for (let i = 0; i < beats.length; i += 1) {
+    for (let j = i + 1; j < beats.length; j += 1) {
+      const a = beats[i]!;
+      const b = beats[j]!;
+      if (a.kind === b.kind && a.startSec < b.endSec && b.startSec < a.endSec) {
+        errors.push(`explainer3d ${a.id} and ${b.id}: overlapping ${a.kind} beats`);
+      }
+    }
+  }
+  if (doc.locale !== undefined && !BCP47_RE.test(doc.locale)) errors.push(`locale "${doc.locale}" is not a BCP-47 tag`);
+  return errors;
 }
 
 // ---------------------------------------------------------------------------
@@ -569,6 +810,16 @@ export interface EpisodeDocument {
   readonly audioMaster?: BroadcastAudioSpec;
   /** Optional YouTube Data API v3 release & disclosure metadata. */
   readonly youtube?: YouTubeReleaseSpec;
+  /** Applied ExplainerMotion style pack id (`style-packs/<id>.json`). */
+  readonly stylePackId?: string;
+  /** Procedural Foley events on the episode clock. */
+  readonly soundEvents?: readonly SoundEvent[];
+  /** Aura3D-native 3D explainer beats mounted by the broadcast stage host. */
+  readonly explainer3d?: readonly Explainer3DBeat[];
+  /** BCP-47 locale of dialogue/overlay text (default "en"). */
+  readonly locale?: string;
+  /** Source metadata from `new --from-repo`. */
+  readonly sourcePayload?: SourcePayload;
 }
 
 // ---------------------------------------------------------------------------
@@ -712,6 +963,7 @@ export function validateEpisodeDocumentShape(doc: EpisodeDocument): DocumentVali
   for (const d of doc.setDressing) {
     if (!propIds.has(d.propId)) errors.push(`set dressing references unknown prop ${d.propId}`);
   }
+  errors.push(...validateExplainerMotionFields(doc));
   return { ok: errors.length === 0, errors };
 }
 

@@ -108,6 +108,29 @@ failing** on the precise thing it claims to catch.
 
 ---
 
+## Broadcast QC (`pnpm scene qc`) — 9 gates
+
+`scripts/qc-broadcast.ts` writes `qc.json` (`aura3d.broadcast-qc/1.1`). Its verdict is the
+AND of nine gates: `ffprobeStream`, `realGpuProvenance`, `dHashMotionDelta`,
+`audioLoudness`, `avSync`, `flashSafetyWcag`, `paidTierRights`, `captionsAndVariety`, and
+**`textSafety`**.
+
+`textSafety` passes only when `dist/episodes/qc/readcheck.json` exists, was produced in
+`exact` mode, and reports no issues. `pnpm scene readcheck` measures every text box in both
+aspects: overlay and caption boxes from the real Remotion DOM (`[data-rc]` nodes probed with
+`renderStill`), and 3D label boxes projected during the plate render (`label-boxes.json`).
+It flags text outside the frame (14 px edge pad), outside the aspect's safe zone (16:9
+`x 96–1824, y 72–988`; 9:16 `x 72–1008, y 140–1700`), inside the Shorts right rail, under
+28 px tall, or overlapping other text by more than 32 % of the smaller box.
+
+`qc.json` also carries `advisories` from the pacing linter (`RL001`–`RL012`). Advisories
+never change `passed`.
+
+Limits: `readcheck --preflight` estimates text width from per-font advance tables and is an
+authoring aid only; the exact mode needs a composed editorial bundle and a browser, so run it
+on the remote render host. Text baked into plate pixels (for example `text3D` monument type)
+is not measured as text; judge it with the look-dev loop.
+
 ## Running the gates
 
 ```bash

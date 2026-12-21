@@ -1,6 +1,8 @@
 import React from "react";
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import { Aura3DPlate } from "../components/Aura3DPlate";
+import { CaptionLayer } from "../components/captions/CaptionPresets";
+import { EditorialPlateFx } from "../components/transitions/Transitions";
 import {
   AnimatedLine,
   ArchivalCutawayLayer,
@@ -11,10 +13,7 @@ import {
   WordHighlightCaptions,
 } from "../components/KineticOverlays";
 import {
-  COLORS,
-  FONT_DISPLAY,
-  FONT_MONO,
-  resolveAccent,
+  resolveEditorialStyle,
   secToFrame,
   windowEnvelope,
 } from "../design-tokens";
@@ -35,13 +34,15 @@ export const EpisodeCut: React.FC<EditorialCompositionProps> = ({
   cutawayBaseUrl,
   cutawayUrlMap,
   subjectTrack,
+  soundEvents,
 }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
   const isPortrait = height > width;
-  const accent = resolveAccent(editorial);
+  const { colors, fonts, accent } = resolveEditorialStyle(editorial);
   const burnCaptions = editorial?.burnCaptions ?? true;
   const wordHighlight = editorial?.wordHighlightCaptions ?? false;
+  const captionPreset = editorial?.captionPreset;
   const shortsSafeArea = isPortrait ? (editorial?.shortsSafeArea ?? true) : false;
 
   const hasExplicitTitle = Boolean(
@@ -53,15 +54,23 @@ export const EpisodeCut: React.FC<EditorialCompositionProps> = ({
 
   return (
     <StudioBackdrop accentColor={accent}>
-      <Aura3DPlate
-        plateManifest={plateManifest}
-        plateBaseUrl={plateBaseUrl}
-        plateVideoUrl={plateVideoUrl}
-        subjectTrack={subjectTrack}
-        vignette
+      <EditorialPlateFx
+        editorial={editorial}
+        shots={plateManifest?.shots}
+        soundEvents={soundEvents}
         accentColor={accent}
-        fallbackLabel={title ?? "EpisodeCut · 3D Narrative Master"}
-      />
+        colors={colors}
+      >
+        <Aura3DPlate
+          plateManifest={plateManifest}
+          plateBaseUrl={plateBaseUrl}
+          plateVideoUrl={plateVideoUrl}
+          subjectTrack={subjectTrack}
+          vignette
+          accentColor={accent}
+          fallbackLabel={title ?? "EpisodeCut · 3D Narrative Master"}
+        />
+      </EditorialPlateFx>
 
       <AbsoluteFill
         style={{
@@ -91,7 +100,7 @@ export const EpisodeCut: React.FC<EditorialCompositionProps> = ({
           >
             <div
               style={{
-                fontFamily: FONT_MONO,
+                fontFamily: fonts.label,
                 fontSize: 16,
                 letterSpacing: 3.5,
                 color: accent,
@@ -111,9 +120,9 @@ export const EpisodeCut: React.FC<EditorialCompositionProps> = ({
               <div
                 style={{
                   marginTop: 8,
-                  fontFamily: FONT_DISPLAY,
+                  fontFamily: fonts.display,
                   fontSize: 24,
-                  color: COLORS.muted,
+                  color: colors.muted,
                 }}
               >
                 {subtitle}
@@ -135,16 +144,33 @@ export const EpisodeCut: React.FC<EditorialCompositionProps> = ({
         overlays={editorial?.overlays}
         accentColor={accent}
         shortsSafeArea={shortsSafeArea}
+        palette={colors}
+        fonts={fonts}
+        imageBaseUrl={cutawayBaseUrl}
+        imageUrlMap={cutawayUrlMap}
       />
 
       {burnCaptions && plateManifest?.dialogue && plateManifest.dialogue.length > 0 ? (
-        <WordHighlightCaptions
-          dialogue={plateManifest.dialogue}
-          accentColor={accent}
-          wordHighlight={wordHighlight}
-          shortsSafeArea={shortsSafeArea}
-          showSpeaker
-        />
+        captionPreset && captionPreset !== "word-highlight" ? (
+          <CaptionLayer
+            dialogue={plateManifest.dialogue}
+            accentColor={accent}
+            wordHighlight={wordHighlight}
+            shortsSafeArea={shortsSafeArea}
+            showSpeaker
+            preset={captionPreset}
+            palette={colors}
+            fonts={fonts}
+          />
+        ) : (
+          <WordHighlightCaptions
+            dialogue={plateManifest.dialogue}
+            accentColor={accent}
+            wordHighlight={wordHighlight}
+            shortsSafeArea={shortsSafeArea}
+            showSpeaker
+          />
+        )
       ) : null}
 
       <BrandBug

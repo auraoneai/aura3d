@@ -12,6 +12,7 @@
  */
 
 import {
+  EXPLAINER_OVERLAY_KINDS,
   validateEpisodeDocumentShape,
   type CosmicStagePreset,
   type DemAutoBiome,
@@ -89,20 +90,24 @@ const VALID_COMPOSITIONS = new Set<EditorialCompositionId>([
   "Voice20"
 ]);
 
-const VALID_OVERLAY_KINDS = new Set([
+const VALID_OVERLAY_KINDS = new Set<string>([
   "title",
   "chapter",
   "lower-third",
   "date-stamp",
   "callout",
   "metric",
-  "end-card"
+  "end-card",
+  ...EXPLAINER_OVERLAY_KINDS
 ]);
 
 const VALID_CUTAWAY_LAYOUTS = new Set(["pip", "split", "full-frame"]);
 const VALID_TRANSITIONS = new Set(["cut", "fade", "onetake-carry"]);
 const VALID_RAIL_EASES = new Set(["linear", "smoothstep", "ease-in-out"]);
-const VALID_EDITORIAL_TRANSITIONS = new Set(["onetake-carry", "cut", "cross-dissolve"]);
+const VALID_EDITORIAL_TRANSITIONS = new Set<string>([
+  "onetake-carry", "cut", "cross-dissolve",
+  "flash", "whip-pan", "paper-tear", "ink-wipe", "glitch", "iris", "push-slide"
+]);
 const VALID_RENDER_HOSTS = new Set<SetRenderHost>(["auto", "aura-app", "low-level"]);
 const VALID_DEM_BIOMES = new Set<DemAutoBiome>(["temperate", "alpine", "desert", "volcanic", "mars", "lunar"]);
 const VALID_PLANET_PRESETS = new Set<DynamicPlanetPreset>(["earth", "mars", "saturn", "titan", "exoplanet"]);

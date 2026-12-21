@@ -39,3 +39,17 @@ lilies, broom) — procedural primitives/emissive materials, no third-party art.
 2. Author a real **moon-garden set** + props (broom, glow-stones, lilies) or source license-clean equivalents.
 3. Record/synthesize **dialogue audio** (none ships; AuraVoice is timing metadata only).
 4. Re-run `assets validate-animation-studio --require-license --no-placeholders` against the new assets and update this file.
+
+## ExplainerMotion: ported algorithms (MIT) and map data
+- Several ExplainerMotion modules re-implement ideas and algorithms from
+  [`doorlessai/explainer-video`](https://github.com/doorlessai/explainer-video) under the
+  MIT License, Copyright (c) 2026 Crazy Mei. These are: the readcheck text-collision and
+  edge thresholds (`src/readcheck/core.ts`), the Foley SFX and score-bed recipes
+  (`src/audio/foley-synth.ts`, `src/audio/score-beds.ts`, ported from Python to TypeScript),
+  the explainer overlay concepts (`editorial/src/components/explainer/*`), the thumbnail
+  checks (`scripts/thumbnail-lab.ts`) and repository ingestion
+  (`scripts/ingest-source.ts`). No source files, demo scenes, images or audio were copied.
+- `editorial/src/data/world-110m.json` is derived from **Natural Earth** 1:110m data, which is
+  in the public domain (naturalearthdata.com). It was simplified for size.
+- Style packs (`style-packs/*.json`) are original Aura3D works with descriptive names. They do
+  not use or imitate any channel's name or branding.
