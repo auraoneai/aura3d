@@ -12,7 +12,11 @@
  * after moving geometry keeps the radiance of cells that are still surfaces.
  */
 import { VoxelIndirectLighting, type VoxelLightingQuality } from "./VoxelIndirectLighting";
-import type { SceneRayTracer, SceneTraceLight, TraceVec3 } from "./SceneRayTracer";
+import type { SceneRayTracer, SceneTraceLight } from "./SceneRayTracer";
+import {
+  buildSceneTraceGeometry, sampleSceneTraceAlbedo, sceneTraceUv, SCENE_TRACE_MATERIAL_FLOATS,
+  type SceneTraceGeometry, type SceneTraceMesh, type TraceVec3
+} from "./SceneTraceGeometry";
 
 export interface SceneRadianceCacheOptions {
   readonly bounds: { readonly min: TraceVec3; readonly max: TraceVec3 };
@@ -85,53 +89,72 @@ export class SceneRadianceCache {
   /** Completed full relight passes since the last rebuild. */
   get completedPasses(): number { return this.completed; }
 
-  /** Rebuild the surface cells from triangle lists (world space). Clears cached radiance. */
-  rebuild(meshes: readonly { readonly positions: ArrayLike<number>; readonly indices?: ArrayLike<number>; readonly albedo: TraceVec3; readonly emission?: TraceVec3 }[]): void {
+  /**
+   * Rebuild the surface cells from the flattened scene (`SceneTraceGeometry`) or from triangle lists (world space).
+   * Every triangle is voxelized (no cap); each sample point takes the material's albedo times its base-colour
+   * texture at the sample's UV. Cells that remain surface cells keep their radiance.
+   */
+  rebuild(source: SceneTraceGeometry | readonly SceneTraceMesh[]): void {
+    const geometry = Array.isArray(source) ? buildSceneTraceGeometry(source as readonly SceneTraceMesh[]) : source as SceneTraceGeometry;
     const n = this.resolution;
     const { min, max } = this.volume.bounds;
     const cell = [0, 1, 2].map((a) => (max[a]! - min[a]!) / n);
+    const minCell = Math.min(...cell);
     // Per cell and per facing bucket (dominant normal axis and sign: 6 buckets) accumulate area, albedo, emission,
-    // normal and centroid. A thin wall puts both of its faces in one cell; separate buckets keep them from cancelling.
-    const accum = new Map<number, number[][]>();
-    for (const mesh of meshes) {
-      const count = mesh.indices ? mesh.indices.length : mesh.positions.length / 3;
-      const emission = mesh.emission ?? [0, 0, 0];
-      for (let t = 0; t + 2 < count; t += 3) {
-        const v = [0, 1, 2].map((k) => {
-          const i = mesh.indices ? mesh.indices[t + k]! : t + k;
-          return [mesh.positions[i * 3]!, mesh.positions[i * 3 + 1]!, mesh.positions[i * 3 + 2]!];
-        });
-        const e1 = [0, 1, 2].map((a) => v[1]![a]! - v[0]![a]!), e2 = [0, 1, 2].map((a) => v[2]![a]! - v[0]![a]!);
-        const cr = [e1[1]! * e2[2]! - e1[2]! * e2[1]!, e1[2]! * e2[0]! - e1[0]! * e2[2]!, e1[0]! * e2[1]! - e1[1]! * e2[0]!];
-        const twice = Math.hypot(cr[0]!, cr[1]!, cr[2]!);
-        if (twice < 1e-12) continue;
-        const normal = cr.map((c) => c / twice);
-        const axis = Math.abs(normal[0]!) >= Math.abs(normal[1]!) && Math.abs(normal[0]!) >= Math.abs(normal[2]!) ? 0 : Math.abs(normal[1]!) >= Math.abs(normal[2]!) ? 1 : 2;
-        const bucket = axis * 2 + (normal[axis]! >= 0 ? 0 : 1);
-        // Sample the triangle densely enough that every crossed cell gets at least one point.
-        const longest = Math.max(Math.hypot(e1[0]!, e1[1]!, e1[2]!), Math.hypot(e2[0]!, e2[1]!, e2[2]!));
-        const steps = Math.min(256, Math.max(1, Math.ceil(longest / (Math.min(...cell) * 0.5))));
-        const samples = (steps + 1) * (steps + 2) / 2;
-        const area = twice * 0.5 / samples;
-        for (let i = 0; i <= steps; i += 1) for (let j = 0; j <= steps - i; j += 1) {
-          const a = i / steps, b = j / steps;
-          const p = [0, 1, 2].map((k) => v[0]![k]! + e1[k]! * a + e2[k]! * b);
-          const c = p.map((x, k) => Math.floor((x - min[k]!) / cell[k]!));
-          if (c.some((x) => x < 0 || x >= n || !Number.isFinite(x))) continue;
-          const index = (c[2]! * n + c[1]!) * n + c[0]!;
-          let buckets = accum.get(index);
-          if (!buckets) { buckets = []; accum.set(index, buckets); }
-          let entry = buckets[bucket];
-          if (!entry) { entry = new Array(13).fill(0); buckets[bucket] = entry; }
-          entry[0] += area;
-          for (let k = 0; k < 3; k += 1) {
-            entry[1 + k] += mesh.albedo[k]! * area;
-            entry[4 + k] += emission[k]! * area;
-            entry[7 + k] += normal[k]! * area;
-            entry[10 + k] += p[k]! * area;
-          }
+    // normal and centroid (13 floats per entry). A thin wall puts both faces in one cell; buckets keep them apart.
+    const entryOf = new Map<number, number>();
+    let entries = new Float64Array(13 * 1024);
+    let entryCount = 0;
+    const pos = geometry.positions, mats = geometry.materials;
+    for (let t = 0; t < geometry.triangleCount; t += 1) {
+      const o = t * 9;
+      const ax = pos[o]!, ay = pos[o + 1]!, az = pos[o + 2]!;
+      const e1x = pos[o + 3]! - ax, e1y = pos[o + 4]! - ay, e1z = pos[o + 5]! - az;
+      const e2x = pos[o + 6]! - ax, e2y = pos[o + 7]! - ay, e2z = pos[o + 8]! - az;
+      const cx = e1y * e2z - e1z * e2y, cy = e1z * e2x - e1x * e2z, cz = e1x * e2y - e1y * e2x;
+      const twice = Math.hypot(cx, cy, cz);
+      if (twice < 1e-12) continue;
+      const nx = cx / twice, ny = cy / twice, nz = cz / twice;
+      const axis = Math.abs(nx) >= Math.abs(ny) && Math.abs(nx) >= Math.abs(nz) ? 0 : Math.abs(ny) >= Math.abs(nz) ? 1 : 2;
+      const bucket = axis * 2 + ((axis === 0 ? nx : axis === 1 ? ny : nz) >= 0 ? 0 : 1);
+      const m = geometry.materialIds[t]!, mo = m * SCENE_TRACE_MATERIAL_FLOATS;
+      const textured = mats[mo + 3]! >= 0;
+      // Sample the triangle densely enough that every crossed cell gets at least one point.
+      const longest = Math.max(Math.hypot(e1x, e1y, e1z), Math.hypot(e2x, e2y, e2z));
+      const steps = Math.min(256, Math.max(1, Math.ceil(longest / (minCell * 0.5))));
+      const area = twice * 0.5 / ((steps + 1) * (steps + 2) / 2);
+      for (let i = 0; i <= steps; i += 1) for (let j = 0; j <= steps - i; j += 1) {
+        const u = i / steps, v = j / steps;
+        const px = ax + e1x * u + e2x * v, py = ay + e1y * u + e2y * v, pz = az + e1z * u + e2z * v;
+        const gx = Math.floor((px - min[0]) / cell[0]!), gy = Math.floor((py - min[1]) / cell[1]!), gz = Math.floor((pz - min[2]) / cell[2]!);
+        if (!(gx >= 0 && gx < n && gy >= 0 && gy < n && gz >= 0 && gz < n)) continue;
+        const key = ((gz * n + gy) * n + gx) * 6 + bucket;
+        let e = entryOf.get(key);
+        if (e === undefined) {
+          e = entryCount++;
+          if (e * 13 + 13 > entries.length) { const grown = new Float64Array(entries.length * 2); grown.set(entries); entries = grown; }
+          entryOf.set(key, e);
         }
+        let r = mats[mo]!, g = mats[mo + 1]!, b = mats[mo + 2]!;
+        if (textured) {
+          const [tu, tv] = sceneTraceUv(geometry, t, u, v);
+          const texel = sampleSceneTraceAlbedo(geometry.atlas, mats, m, tu, tv);
+          r *= texel[0]; g *= texel[1]; b *= texel[2];
+        }
+        const w = e * 13;
+        entries[w] += area;
+        entries[w + 1] += r * area; entries[w + 2] += g * area; entries[w + 3] += b * area;
+        entries[w + 4] += mats[mo + 4]! * area; entries[w + 5] += mats[mo + 5]! * area; entries[w + 6] += mats[mo + 6]! * area;
+        entries[w + 7] += nx * area; entries[w + 8] += ny * area; entries[w + 9] += nz * area;
+        entries[w + 10] += px * area; entries[w + 11] += py * area; entries[w + 12] += pz * area;
       }
+    }
+    const accum = new Map<number, number[][]>();
+    for (const [key, e] of entryOf) {
+      const index = Math.floor(key / 6), bucket = key % 6;
+      let buckets = accum.get(index);
+      if (!buckets) { buckets = []; accum.set(index, buckets); }
+      buckets[bucket] = Array.from(entries.subarray(e * 13, e * 13 + 13));
     }
     const previousCells = this.cellOf;
     this.cells = [];
@@ -180,6 +203,31 @@ export class SceneRadianceCache {
     this.volume.clear();
     this.publish(this.cells.map((c) => c.index));
   }
+
+  /**
+   * Surface cells packed for the WebGPU relight kernel: 4 vec4 per cell, `(center, bitcast(voxel index))`,
+   * `(normal, 0)`, `(albedo, 0)`, `(emission, 0)`, followed (at vec4 offset `cellOfOffset`) by the voxel → cell
+   * map (`-1` for non-surface voxels) as packed i32 words.
+   */
+  gpuCellData(): { readonly data: Float32Array; readonly cellCount: number; readonly cellOfOffset: number } {
+    const count = this.cells.length;
+    const cellOfOffset = count * 4;
+    const n3 = this.resolution ** 3;
+    const data = new Float32Array((cellOfOffset + Math.ceil(n3 / 4)) * 4);
+    const words = new Uint32Array(data.buffer);
+    this.cells.forEach((c, i) => {
+      const o = i * 16;
+      data[o] = c.center[0]; data[o + 1] = c.center[1]; data[o + 2] = c.center[2]; words[o + 3] = c.index;
+      data[o + 4] = c.normal[0]; data[o + 5] = c.normal[1]; data[o + 6] = c.normal[2];
+      data[o + 8] = c.albedo[0]; data[o + 9] = c.albedo[1]; data[o + 10] = c.albedo[2];
+      data[o + 12] = c.emission[0]; data[o + 13] = c.emission[1]; data[o + 14] = c.emission[2];
+    });
+    new Int32Array(data.buffer, cellOfOffset * 16, n3).set(this.cellOf);
+    return { data, cellCount: count, cellOfOffset };
+  }
+
+  /** True for the first surface build (radiance starts from zero); later builds keep radiance of persisting cells. */
+  get builds(): number { return this.surfaceCellsBuilt; }
 
   /** Restart convergence from zero radiance, keeping surface cells. */
   invalidate(): void {

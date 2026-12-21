@@ -5,22 +5,34 @@
  * radiance cache (voxel source).
  *
  * Loaded lazily by the production renderer only when the scene authors one of these nodes. It wraps the frame's
- * render source with the renderer's advanced-lighting carrier: before batching it flattens the opaque items into a
- * BVH (`SceneRayTracer`, rebuilt only when geometry or transforms change), spends the node's per-frame budget
- * tracing DDGI probes, and stamps every eligible lit draw with the probe atlas so the generated forward programs
- * (GLSL and WGSL) add the probe irradiance as local diffuse light. Items the generated program cannot shade are
- * left unstamped and counted in `report().unlitDraws`.
+ * render source with the renderer's advanced-lighting carrier: before batching it flattens every opaque triangle and
+ * instance into `SceneTraceGeometry` (materials, base-colour texture atlas; no triangle cap) and its SAH BVH
+ * (rebuilt only when geometry or transforms change: refit in place when the topology is unchanged, built in a Web
+ * Worker for scenes above `SYNC_BVH_TRIANGLES`, while the previous BVH keeps tracing), then updates the lighting:
+ *
+ * - WebGPU: the BVH and scene live in storage buffers and WGSL compute kernels (`GpuSceneTracer`) trace every DDGI
+ *   probe each frame (within a ray budget derived from `maxUpdateMs`), relight the radiance cache and voxel
+ *   reflection volumes with one full pass per frame, and gather lightmap passes. The DDGI atlas and voxel pyramids
+ *   stay on the GPU and are bound directly by the forward programs.
+ * - WebGL2, or WebGPU after device loss / without compute (`GI_GPU_TRACER_*` diagnostics): the CPU tracer
+ *   (`SceneRayTracer`) runs the same algorithms within each node's per-frame time budget.
+ *
+ * Every eligible lit draw is stamped with its source so the generated forward programs (GLSL and WGSL) add the
+ * indirect light. Items the generated program cannot shade are left unstamped and counted in `report().unlitDraws`.
  */
 import { prd02ItemIrradianceBindings, type CollectedLight, type RenderItem, type RenderSource } from "@aura3d/rendering";
 import {
   DDGIProbeField, SceneRadianceCache, SceneRayTracer, stampAdvancedLightingBinding, traceLightsFromCollected, traceMeshesFromRenderItems,
-  ADVANCED_LIGHTING_BINDING, stampVoxelReflection, type AdvancedLightingFrame, type VoxelReflectionSource, type AdvancedLightingSource, type DDGIProbeFieldOptions, type SceneTraceLight
+  ADVANCED_LIGHTING_BINDING, stampVoxelReflection, buildSceneTraceGeometry, buildSceneBvh, buildSceneBvhAsync, refitSceneBvh,
+  GpuSceneTracer, GpuDdgiField, GpuRadianceVolume, GpuLightmapGather, createProgressiveLightmapRenderData, NativeLightmapBake,
+  type AdvancedLightingFrame, type VoxelReflectionSource, type AdvancedLightingSource, type DDGIProbeFieldOptions, type SceneTraceLight,
+  type SceneTraceGeometry, type SceneBvh, type GpuTraceDevice, type GpuTraceOwner, type VoxelIndirectRenderData, type DDGIProbeFieldRenderData
 } from "@aura3d/rendering/lighting";
 import type { AuraSceneNode } from "../nodes/types.js";
 import { ADVANCED_LIGHTING_PREPARE_FRAME, advancedLightingOrigin, type AdvancedLightingPrepareFrame } from "./advancedLightingBridge.js";
 import { itemWorldMatrix, lightmapIneligibility, prepareLightmapTarget, startLightmapBake } from "./sceneLightmaps.js";
 import type { Geometry } from "@aura3d/rendering";
-import type { NativeBakedLightmapRenderData, NativeLightmapBake } from "@aura3d/rendering/lighting";
+import type { NativeBakedLightmapRenderData } from "@aura3d/rendering/lighting";
 import { sceneLightingNodes, voxelReflectionNodes } from "./sceneLighting.js";
 
 /** Quality tier names as the renderer resolves them. */
@@ -32,6 +44,8 @@ export interface SceneLightingDriverOptions {
   /** True when the item's material routes to the generated forward program (the only program sampling probes). */
   readonly eligible: (item: RenderItem) => boolean;
   readonly warn: (message: string) => void;
+  /** Use WebGPU compute when the frame's device is WebGPU (default true). False forces the CPU tracer. */
+  readonly gpu?: boolean;
 }
 
 export interface SceneLightingLightmapReport {
@@ -44,6 +58,22 @@ export interface SceneLightingLightmapReport {
 }
 
 export interface SceneLightingReport {
+  /** Where scene rays are traced: WebGPU compute kernels or the CPU tracer. */
+  readonly backend: "webgpu-compute" | "cpu";
+  /** The scene BVH: triangles traced (all of them), nodes, last build time and where it ran. */
+  readonly bvh: null | {
+    readonly triangles: number;
+    readonly nodes: number;
+    readonly state: "ready" | "building";
+    readonly lastBuildMs: number;
+    readonly site: "main-thread" | "worker" | "refit";
+    readonly refits: number;
+  };
+  /** WebGPU path: ms from the last GI submit to GPU completion, and the dispatches of the last frame. */
+  readonly gpu: null | {
+    readonly lastGpuMs: number | null;
+    readonly dispatches: readonly { readonly kernel: string; readonly groups: readonly [number, number] }[];
+  };
   readonly lightmaps: readonly SceneLightingLightmapReport[];
   readonly voxelReflections: null | {
     readonly resolution: number;
@@ -62,7 +92,12 @@ export interface SceneLightingReport {
     readonly convergedProbes: number;
     readonly inactiveProbes: number;
     readonly lastUpdateMs: number;
+    /** Rays per probe update. */
     readonly raysPerFrame: number;
+    /** Probes traced per frame (all probes on WebGPU unless the ray budget is smaller). */
+    readonly probesPerFrame: number;
+    /** `Σ|ΔE| / Σ|E|` of the last update's irradiance texels; converged below 0.02. */
+    readonly relativeChange: number;
     readonly triangles: number;
     readonly stampedDraws: number;
     readonly unlitDraws: number;
@@ -153,6 +188,15 @@ function isTraceable(item: RenderItem): boolean {
 const MAX_DEFAULT_LIGHTMAP_TARGETS = 16;
 const QUICK_PASS_SAMPLES = 8;
 
+interface LightmapGpuState {
+  /** CPU raster of the atlas (no tracing): records each surface texel's position and normal, encodes its index. */
+  raster: NativeLightmapBake | null;
+  texels: number[];
+  indexMap: Float32Array | null;
+  coverage: Uint8Array | null;
+  gather: GpuLightmapGather | null;
+}
+
 interface LightmapState {
   readonly name: string;
   readonly signature: string;
@@ -162,7 +206,21 @@ interface LightmapState {
   mapSamples: number;
   job: NativeLightmapBake | null;
   jobSamples: number;
+  gpu: LightmapGpuState | null;
   error?: string;
+}
+
+/** Scenes up to this many triangles build their BVH synchronously; larger ones build in a worker. */
+export const SYNC_BVH_TRIANGLES = 131072;
+/** WebGPU ray budget per millisecond of a node's update budget (primary rays; shadow rays come on top). */
+const GPU_RAYS_PER_MS = 400_000;
+/** Samples per texel per GPU lightmap pass. */
+const GPU_LIGHTMAP_PASS_SAMPLES = 8;
+
+interface TraceState {
+  readonly geometry: SceneTraceGeometry;
+  readonly bvh: SceneBvh | null;
+  readonly tracer: SceneRayTracer;
 }
 
 export function createSceneLightingDriver(options: SceneLightingDriverOptions): SceneLightingDriver | null {
@@ -183,7 +241,7 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
     : undefined;
   const rays = config?.raysPerProbe ?? (low ? 32 : options.tier === "ultra" ? 128 : 64);
   const field = config ? new DDGIProbeField({ ...config.probeGrid, raysPerProbe: rays, ...(config.intensity !== undefined ? { intensity: config.intensity } : {}) }) : null;
-  // Probe updates are CPU ray tracing; the budget is per-frame wall time. Low tier halves it (slower convergence).
+  // CPU path: probe updates spend this wall time per frame. Low tier halves it (slower convergence).
   const budgetMs = Math.max(0.05, (config?.maxUpdateMs ?? 0.4) * (low ? 0.5 : 1));
 
   // --- Radiance cache -----------------------------------------------------------------------------------------
@@ -234,14 +292,19 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
   const sky = field?.skyRadiance ?? ([0.25, 0.3, 0.38] as const);
   let warnedTargets = false;
 
-  let tracer: SceneRayTracer | null = null;
+  // --- Scene tracing state --------------------------------------------------------------------------------------
+  let trace: TraceState | null = null;
+  let buildPending = false;
+  let readyBuild: { geometry: SceneTraceGeometry; bvh: SceneBvh; site: "worker" | "main-thread"; ms: number } | null = null;
+  let lastBuildMs = 0;
+  let lastBuildSite: "main-thread" | "worker" | "refit" = "main-thread";
+  let refits = 0;
   let signature = "";
   let lightKey = "";
   let lastUpdateMs = 0;
   let stamped = 0;
   let unlit = 0;
   let disposed = false;
-  let warnedTruncated = false;
   // A scene or light change invalidates radiance: run full probe updates for a few frames to re-converge quickly.
   let warmFrames = 0;
   let lastFrameIndex = -1;
@@ -252,13 +315,146 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
   let relightPending = false;
   const ownPackets = new WeakSet<object>();
 
+  // --- WebGPU compute ---------------------------------------------------------------------------------------------
+  let gpuDecided = false;
+  let gpu: GpuSceneTracer | null = null;
+  let gpuSceneFits = true;
+  let gpuDdgi: GpuDdgiField | null = null;
+  let gpuCache: GpuRadianceVolume | null = null;
+  let gpuRefl: GpuRadianceVolume | null = null;
+  let gpuLightKey = "";
+  let warnedCapacity = "";
+  let ddgiProbesPerFrame = 0;
+
+  const gpuActive = (): boolean => gpu !== null && gpuSceneFits && gpu.failure === null;
+
+  const decideGpu = (frame: AdvancedLightingFrame): void => {
+    if (gpuDecided) return;
+    gpuDecided = true;
+    if (options.gpu === false || frame.device.kind !== "webgpu") return;
+    try {
+      const owner = frame.device as unknown as GpuTraceOwner & { readonly nativeGpuDevice?: GpuTraceDevice };
+      const native = owner.nativeGpuDevice;
+      if (!native || typeof native.createComputePipeline !== "function" || typeof owner.borrowSampledTexture !== "function") {
+        options.warn("GI_GPU_TRACER_UNAVAILABLE: this WebGPU device exposes no compute pipelines to the scene lighting; scene rays are traced on the CPU tracer.");
+        return;
+      }
+      gpu = new GpuSceneTracer(native, owner);
+    } catch (error) {
+      gpu = null;
+      options.warn(`GI_GPU_TRACER_UNAVAILABLE: ${String((error as Error)?.message ?? error)}; scene rays are traced on the CPU tracer.`);
+    }
+  };
+
+  const releaseGpuSystems = (): void => {
+    for (const release of [() => gpuDdgi?.dispose(), () => gpuCache?.dispose(), () => gpuRefl?.dispose(),
+      ...[...lightmaps.values()].map((state) => () => state.gpu?.gather?.dispose())]) {
+      try { release(); } catch { /* the device may already be gone */ }
+    }
+    gpuDdgi = null; gpuCache = null; gpuRefl = null;
+    for (const state of lightmaps.values()) state.gpu = null;
+  };
+
+  /** Switch to the CPU tracer for the rest of this mount (device loss, a failed GPU call). */
+  const fallBackToCpu = (reason: string): void => {
+    if (!gpu) return;
+    options.warn(`GI_GPU_TRACER_LOST: ${reason}; scene lighting continues on the CPU tracer and re-converges.`);
+    releaseGpuSystems();
+    try { gpu.dispose(); } catch { /* lost */ }
+    gpu = null;
+    // CPU state restarts from its own copies; force full rebuilds of the voxel volumes.
+    cacheBuilt = false; reflBuilt = false; warmFrames = 4;
+  };
+
+  const ensureGpuSystems = (): void => {
+    if (!gpu || !trace) return;
+    if (field && !gpuDdgi) {
+      gpuDdgi = new GpuDdgiField(gpu, field, Math.max(65536, Math.round((config?.maxUpdateMs ?? 0.4) * (low ? 0.5 : 1) * GPU_RAYS_PER_MS)));
+      ddgiProbesPerFrame = gpuDdgi.maxProbesPerUpdate;
+    }
+    if (cache && !gpuCache) { gpuCache = new GpuRadianceVolume(gpu, cache); cacheBuilt = false; }
+    if (reflOwnsCache && reflCache && !gpuRefl) { gpuRefl = new GpuRadianceVolume(gpu, reflCache); reflBuilt = false; }
+  };
+
+  const install = (geometry: SceneTraceGeometry, bvh: SceneBvh | null, site: "main-thread" | "worker" | "refit", ms: number): void => {
+    if (!trace) warmFrames = 4;
+    trace = { geometry, bvh, tracer: new SceneRayTracer(geometry, bvh ?? undefined) };
+    lastBuildMs = ms; lastBuildSite = site;
+    if (site === "refit") refits += 1;
+    if (gpu && gpu.failure === null) {
+      const failure = bvh ? gpu.capacity(bvh.triangleCount, bvh.nodeCount) : null;
+      gpuSceneFits = failure === null;
+      if (failure) {
+        const key = `${failure.resource}:${failure.requiredBytes}`;
+        if (warnedCapacity !== key) {
+          warnedCapacity = key;
+          options.warn(`GI_GPU_SCENE_LIMIT: the scene's ${failure.resource === "triangles" ? `${bvh!.triangleCount} triangles need` : `${bvh!.nodeCount} BVH nodes need`} ${failure.requiredBytes} bytes of GPU storage; this device's storage binding limit is ${failure.limitBytes} bytes (${failure.maxElements} ${failure.resource === "triangles" ? "triangles" : "nodes"}). All triangles are traced on the CPU tracer instead.`);
+        }
+        return;
+      }
+      try {
+        if (bvh) {
+          if (site === "refit") gpu.refitScene(geometry, bvh);
+          else gpu.uploadScene(geometry, bvh);
+        }
+        gpuLightKey = "";
+        ensureGpuSystems();
+      } catch (error) { fallBackToCpu(String((error as Error)?.message ?? error)); }
+    }
+  };
+
+  const rebuildScene = (traceable: readonly RenderItem[]): boolean => {
+    const started = performance.now();
+    const geometry = buildSceneTraceGeometry(traceMeshesFromRenderItems(traceable), { maxLayers: gpu?.limits.maxTextureArrayLayers ?? 256 });
+    if (geometry.unreadableTextures.length) {
+      options.warn(`GI_TEXTURE_UNREADABLE: ${geometry.unreadableTextures.join(", ")} have no CPU-readable texels; rays hitting them use the material's constant base colour.`);
+    }
+    if (trace?.bvh && geometry.topologyKey === trace.geometry.topologyKey) {
+      refitSceneBvh(trace.bvh, geometry.positions);
+      install(geometry, trace.bvh, "refit", performance.now() - started);
+      return true;
+    }
+    if (geometry.triangleCount === 0) { install(geometry, null, "main-thread", performance.now() - started); return true; }
+    if (geometry.triangleCount <= SYNC_BVH_TRIANGLES) {
+      install(geometry, buildSceneBvh(geometry.positions, geometry.materialIds), "main-thread", performance.now() - started);
+      return true;
+    }
+    // Large scenes build off the main thread; the previous BVH (if any) keeps tracing until this one is installed.
+    buildPending = true;
+    void buildSceneBvhAsync(geometry.positions, geometry.materialIds).then(({ bvh, site }) => {
+      buildPending = false;
+      if (!disposed) readyBuild = { geometry, bvh, site, ms: performance.now() - started };
+    }, (error) => { buildPending = false; options.warn(`GI_BVH_BUILD_FAILED: ${String((error as Error)?.message ?? error)}`); });
+    return false;
+  };
+
   const bakeSignature = (item: RenderItem): string => {
     const m = itemWorldMatrix(item);
     return `${identity(item.geometry)}:${item.geometry.vertexBuffer.revision}:${Array.from({ length: 16 }, (_, i) => (m[i] ?? 0).toFixed(4)).join(",")}`;
   };
 
+  const publishGpuLightmap = (state: LightmapState, gather: GpuLightmapGather, pass: number, accum: Float32Array): void => {
+    const g = state.gpu;
+    if (!g || g.gather !== gather || !g.indexMap || !g.coverage) return;
+    const atlas = state.prepared.atlas;
+    const pixels = new Float32Array(atlas.width * atlas.height * 3);
+    for (let i = 0; i < g.coverage.length; i += 1) {
+      if (!g.coverage[i]) continue;
+      const k = g.indexMap[i]!;
+      const count = accum[k * 4 + 3]!;
+      if (!(count > 0)) continue;
+      const scale = Math.PI / count;
+      pixels[i * 3] = accum[k * 4]! * scale; pixels[i * 3 + 1] = accum[k * 4 + 1]! * scale; pixels[i * 3 + 2] = accum[k * 4 + 2]! * scale;
+    }
+    const map = createProgressiveLightmapRenderData({ width: atlas.width, height: atlas.height, pixels, coverage: g.coverage, uvChannel: 1, gutter: atlas.gutter, texelDensity: atlas.texelDensity });
+    state.map?.texture.dispose();
+    state.map = map;
+    state.mapSamples = Math.min(bakeSamples, (pass + 1) * gather.samplesPerPass);
+  };
+
   const updateLightmaps = (items: readonly RenderItem[], traced: readonly SceneTraceLight[], relight: boolean) => {
-    if (!bake || !tracer) return;
+    if (!bake || !trace) return;
+    const tracer = trace.tracer;
     const seen = new Set<string>();
     let candidates = 0;
     for (const item of items) {
@@ -280,21 +476,62 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
       const current = lightmaps.get(name);
       if (current && current.signature === sig) {
         // Keep the applied map until the new quick pass replaces it.
-        if (relight && !current.error) { current.job = null; current.jobSamples = 0; current.mapSamples = 0; }
+        if (relight && !current.error) {
+          current.job = null; current.jobSamples = 0; current.mapSamples = 0;
+          if (current.gpu) { current.gpu.gather?.dispose(); current.gpu.gather = null; }
+        }
         continue;
       }
       current?.map?.texture.dispose();
+      current?.gpu?.gather?.dispose();
       try {
         const prepared = prepareLightmapTarget(item, bakeResolution);
-        lightmaps.set(name, { name, signature: sig, resolution: bakeResolution, prepared, map: null, mapSamples: 0, job: null, jobSamples: 0 });
+        lightmaps.set(name, { name, signature: sig, resolution: bakeResolution, prepared, map: null, mapSamples: 0, job: null, jobSamples: 0, gpu: null });
       } catch (error) {
-        lightmaps.set(name, { name, signature: sig, resolution: bakeResolution, prepared: undefined as never, map: null, mapSamples: 0, job: null, jobSamples: 0, error: String((error as Error).message ?? error) });
+        lightmaps.set(name, { name, signature: sig, resolution: bakeResolution, prepared: undefined as never, map: null, mapSamples: 0, job: null, jobSamples: 0, gpu: null, error: String((error as Error).message ?? error) });
         options.warn(`LIGHTMAP_ATLAS_FAILED: "${name}": ${String((error as Error).message ?? error)}`);
       }
     }
-    // Progressive bake: quick low-sample pass first, then the full pass; one budget across all targets per frame.
     const deadline = performance.now() + bakeBudgetMs;
-    const maxDistance = bake.maxDistance ?? (tracer.bounds ? Math.hypot(...[0, 1, 2].map((a) => tracer!.bounds!.max[a]! - tracer!.bounds!.min[a]!)) : 100);
+    const maxDistance = bake.maxDistance ?? (tracer.bounds ? Math.hypot(...[0, 1, 2].map((a) => tracer.bounds!.max[a]! - tracer.bounds!.min[a]!)) : 100);
+    if (gpuActive() && gpu) {
+      // GPU: rasterize each atlas once on the CPU (texel positions and normals, no tracing), then gather passes.
+      let rayBudget = Math.round(bakeBudgetMs * GPU_RAYS_PER_MS);
+      for (const state of lightmaps.values()) {
+        if (state.error) continue;
+        if (!state.gpu) {
+          const texels: number[] = [];
+          const raster = new NativeLightmapBake({
+            atlas: { ...state.prepared.atlas, uvChannel: 1 },
+            mesh: { positions: state.prepared.positions, normals: state.prepared.normals, uvs: state.prepared.uvs, indices: state.prepared.indices },
+            lights: [],
+            indirect: (position, normal) => { const k = texels.length / 8; texels.push(position[0], position[1], position[2], 0, normal[0], normal[1], normal[2], 0); return [k, 0, 0]; }
+          });
+          state.gpu = { raster, texels, indexMap: null, coverage: null, gather: null };
+        }
+        const g = state.gpu;
+        if (g.raster) {
+          while (g.raster.status !== "complete" && performance.now() < deadline) {
+            const step = g.raster.step(4096);
+            if (step.status === "failed" || step.status === "cancelled") { state.error = `bake ${step.status}`; break; }
+          }
+          if (g.raster.status !== "complete") continue;
+          const result = g.raster.result();
+          g.indexMap = Float32Array.from({ length: result.coverage.length }, (_, i) => result.irradiance[i * 3]!);
+          g.coverage = result.coverage;
+          g.raster = null;
+        }
+        if (!g.gather && !(state.map && state.mapSamples >= bakeSamples)) {
+          const gather = new GpuLightmapGather(gpu, Float32Array.from(g.texels), bakeSamples, GPU_LIGHTMAP_PASS_SAMPLES, sky, maxDistance);
+          gather.onPass = (pass, accum) => publishGpuLightmap(state, gather, pass, accum);
+          g.gather = gather;
+        }
+        if (g.gather && rayBudget > 0) rayBudget -= g.gather.step(rayBudget);
+        if (g.gather?.done) { g.gather.dispose(); g.gather = null; }
+      }
+      return;
+    }
+    // CPU: progressive bake, quick low-sample pass first, then the full pass; one budget across all targets per frame.
     for (const state of lightmaps.values()) {
       if (state.error || (state.map && state.mapSamples >= bakeSamples && !state.job)) continue;
       if (!state.job) {
@@ -322,22 +559,52 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
     return geometry;
   };
 
+  /** One frame of GPU lighting work; returns false when the GPU path failed (the caller then runs the CPU path). */
+  const updateGpu = (traced: readonly SceneTraceLight[], nextLights: string, sceneChanged: boolean, frameIndex: number, items: readonly RenderItem[], relight: boolean): boolean => {
+    const t = gpu!;
+    try {
+      if (gpuLightKey !== nextLights) { t.setLights(traced); gpuLightKey = nextLights; }
+      if (!t.hasScene) return true;
+      const started = performance.now();
+      if (gpuDdgi) gpuDdgi.update();
+      if (cache && gpuCache && (cacheDynamic || !cacheBuilt || gpuCache.completedPasses < cache.bounces + 1)) {
+        if (!cacheBuilt || (cacheDynamic && sceneChanged)) { cache.rebuild(trace!.geometry); gpuCache.rebuild(); cacheBuilt = true; }
+        gpuCache.update();
+      }
+      if (reflOwnsCache && reflCache && gpuRefl && (frameIndex % reflInterval === 0 || !reflBuilt)) {
+        if (!reflBuilt || sceneChanged) { reflCache.rebuild(trace!.geometry); gpuRefl.rebuild(); reflBuilt = true; }
+        gpuRefl.update();
+      }
+      cacheUpdateMs = performance.now() - started;
+      updateLightmaps(items, traced, relight);
+      t.submit();
+    } catch (error) {
+      fallBackToCpu(String((error as Error)?.message ?? error));
+      return false;
+    }
+    if (t.failure) { fallBackToCpu(t.failure); return false; }
+    return true;
+  };
+
   const prepare = (items: readonly RenderItem[], frame: AdvancedLightingFrame, lights: readonly CollectedLight[]): readonly RenderItem[] => {
+    decideGpu(frame);
+    if (gpu && (frame.device.contextLost || frame.device.disposed)) fallBackToCpu("the WebGPU device was lost");
+    if (gpu && gpu.failure) fallBackToCpu(gpu.failure);
     const traceable = items.filter(isTraceable);
     const nextSignature = sceneSignature(traceable);
     let sceneChanged = false;
-    // Moving geometry rebuilds the BVH at most every 200 ms; the first build warms every system at full rate.
+    // Moving geometry rebuilds (or refits) the BVH at most every 200 ms; the first build warms every system at full rate.
     const now = performance.now();
-    if (!tracer || (nextSignature !== signature && now - lastTracerBuild >= 200)) {
-      if (!tracer) warmFrames = 4;
-      tracer = new SceneRayTracer(traceMeshesFromRenderItems(traceable));
+    if (readyBuild) {
+      const ready = readyBuild;
+      readyBuild = null;
+      install(ready.geometry, ready.bvh, ready.site, ready.ms);
+      sceneChanged = true;
+    }
+    if (!buildPending && nextSignature !== signature && (!trace || now - lastTracerBuild >= 200)) {
       signature = nextSignature;
       lastTracerBuild = now;
-      sceneChanged = true;
-      if (tracer.truncated && !warnedTruncated) {
-        warnedTruncated = true;
-        options.warn(`GI_SCENE_TRUNCATED: the scene tracer keeps the first ${tracer.triangleCount} triangles of the scene.`);
-      }
+      if (rebuildScene(traceable)) sceneChanged = true;
     }
     const traced = traceLightsFromCollected(lights);
     const nextLights = lightSignature(traced);
@@ -345,63 +612,76 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
     // A light change is absorbed by the budgeted updates (hysteresis); only the first frame warms at full rate.
     if (lightsChanged) lightKey = nextLights;
     // One update per frame: reflection-probe faces and extra views of the same frame reuse it.
-    if (frame.frameIndex !== lastFrameIndex) {
+    if (trace && frame.frameIndex !== lastFrameIndex) {
       lastFrameIndex = frame.frameIndex;
       const started = performance.now();
-      if (field) {
-        // While warming, update every probe so the first frames already carry indirect light.
-        field.update(tracer, traced, warmFrames > 0 ? 1e9 : budgetMs, warmFrames > 0 ? field.volume.totalProbes : undefined);
-      }
-      if (reflOwnsCache && reflCache && (frame.frameIndex % reflInterval === 0 || !reflBuilt)) {
-        if (!reflBuilt || sceneChanged) { reflCache.rebuild(traceMeshesFromRenderItems(traceable)); reflBuilt = true; }
-        reflCache.update(tracer, traced, reflBudgetMs);
-      }
-      if (cache && (cacheDynamic || !cacheBuilt || cache.completedPasses < cache.bounces + 1)) {
-        if (!cacheBuilt || (cacheDynamic && sceneChanged)) { cache.rebuild(traceMeshesFromRenderItems(traceable)); cacheBuilt = true; }
-        const cacheStarted = performance.now();
-        cache.update(tracer, traced, cacheBudgetMs);
-        cacheUpdateMs = performance.now() - cacheStarted;
-      }
-      if (warmFrames > 0) warmFrames -= 1;
       // A moved occluder or light restarts every bake once the scene has settled (a mesh's own move re-atlases
       // just that mesh); the previous maps stay applied meanwhile.
       if ((sceneChanged || lightsChanged) && lightmaps.size > 0) { relightPending = true; lastChangeFrame = frame.frameIndex; }
       const relight = relightPending && frame.frameIndex - lastChangeFrame >= RELIGHT_SETTLE_FRAMES;
       if (relight) relightPending = false;
-      updateLightmaps(items, traced, relight);
+      if (!(gpuActive() && updateGpu(traced, nextLights, sceneChanged, frame.frameIndex, items, relight))) {
+        const tracer = trace.tracer;
+        if (field) {
+          // While warming, update every probe so the first frames already carry indirect light.
+          const summary = field.update(tracer, traced, warmFrames > 0 ? 1e9 : budgetMs, warmFrames > 0 ? field.volume.totalProbes : undefined);
+          ddgiProbesPerFrame = summary.probesUpdated;
+        }
+        if (reflOwnsCache && reflCache && (frame.frameIndex % reflInterval === 0 || !reflBuilt)) {
+          if (!reflBuilt || sceneChanged) { reflCache.rebuild(trace.geometry); reflBuilt = true; }
+          reflCache.update(tracer, traced, reflBudgetMs);
+        }
+        if (cache && (cacheDynamic || !cacheBuilt || cache.completedPasses < cache.bounces + 1)) {
+          if (!cacheBuilt || (cacheDynamic && sceneChanged)) { cache.rebuild(trace.geometry); cacheBuilt = true; }
+          const cacheStarted = performance.now();
+          cache.update(tracer, traced, cacheBudgetMs);
+          cacheUpdateMs = performance.now() - cacheStarted;
+        }
+        if (warmFrames > 0) warmFrames -= 1;
+        updateLightmaps(items, traced, relight);
+      }
       lastUpdateMs = performance.now() - started;
     }
     let ddgiSource: AdvancedLightingSource | undefined;
     if (field) {
-      const data = field.renderData();
+      const gd = gpuActive() ? gpuDdgi : null;
+      const data: DDGIProbeFieldRenderData = gd ? gd.renderData() : field.renderData();
       const revision = data.revision;
       ddgiSource = {
         kind: "ddgi", data, intensity: field.volume.intensity,
-        assertCurrent: () => { if (disposed || field.revision !== revision) throw new Error("ADVANCED_LIGHTING_FRAME_STALE: DDGI probes changed while rendering"); },
-        current: () => field.renderData()
+        assertCurrent: () => { if (disposed || (gd ? gd.revision : field.revision) !== revision) throw new Error("ADVANCED_LIGHTING_FRAME_STALE: DDGI probes changed while rendering"); },
+        current: () => (gd ? gd.renderData() : field.renderData())
       };
     }
+    const volumeData = (volume: GpuRadianceVolume | null, owner: SceneRadianceCache): { data: VoxelIndirectRenderData; current: () => VoxelIndirectRenderData; revision: () => number } => {
+      const gv = gpuActive() ? volume : null;
+      return gv
+        ? { data: gv.renderData(), current: () => gv.renderData(), revision: () => gv.revision }
+        : { data: owner.volume.renderData(), current: () => owner.volume.renderData(), revision: () => owner.volume.revision };
+    };
     let cacheSource: AdvancedLightingSource | undefined;
     if (cache) {
-      const data = cache.volume.renderData();
-      const revision = cache.volume.revision;
+      const source = volumeData(gpuCache, cache);
+      const data = source.data;
+      const revision = data.revision;
       const diagonal = Math.hypot(...[0, 1, 2].map((a) => data.bounds.max[a]! - data.bounds.min[a]!));
       cacheSource = {
         kind: "voxel", data, intensity: 1, maxDistance: diagonal,
-        assertCurrent: () => { if (disposed || cache.volume.revision !== revision) throw new Error("ADVANCED_LIGHTING_FRAME_STALE: radiance cache changed while rendering"); },
-        current: () => cache.volume.renderData()
+        assertCurrent: () => { if (disposed || source.revision() !== revision) throw new Error("ADVANCED_LIGHTING_FRAME_STALE: radiance cache changed while rendering"); },
+        current: source.current
       };
     }
     let reflSource: VoxelReflectionSource | undefined;
     if (reflCache && reflConfig) {
-      const data = reflCache.volume.renderData();
-      const revision = reflCache.volume.revision;
+      const source = volumeData(reflOwnsCache ? gpuRefl : gpuCache, reflCache);
+      const data = source.data;
+      const revision = data.revision;
       reflSource = {
         data,
         intensity: reflConfig.intensity ?? 1,
         mirrorRoughness: reflConfig.roughnessCones === false ? 1.01 : (reflConfig.mirrorRoughnessThreshold ?? 0.12),
         maxDistance: Math.hypot(...[0, 1, 2].map((a) => data.bounds.max[a]! - data.bounds.min[a]!)),
-        assertCurrent: () => { if (disposed || reflCache.volume.revision !== revision) throw new Error("ADVANCED_LIGHTING_FRAME_STALE: voxel reflections changed while rendering"); }
+        assertCurrent: () => { if (disposed || source.revision() !== revision) throw new Error("ADVANCED_LIGHTING_FRAME_STALE: voxel reflections changed while rendering"); }
       };
     }
     const reflect = (item: RenderItem): RenderItem => {
@@ -473,10 +753,16 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
       return { ...source, [ADVANCED_LIGHTING_PREPARE_FRAME]: chained };
     },
     report(): SceneLightingReport {
+      const onGpu = gpuActive();
+      const current = trace as TraceState | null;
       return {
+        backend: onGpu ? "webgpu-compute" : "cpu",
+        bvh: current ? { triangles: current.geometry.triangleCount, nodes: current.bvh?.nodeCount ?? 0, state: buildPending ? "building" : "ready",
+          lastBuildMs, site: lastBuildSite, refits } : (buildPending ? { triangles: 0, nodes: 0, state: "building", lastBuildMs, site: lastBuildSite, refits } : null),
+        gpu: onGpu && gpu ? { lastGpuMs: (gpu as GpuSceneTracer).lastGpuMs, dispatches: (gpu as GpuSceneTracer).lastDispatches } : null,
         lightmaps: [...lightmaps.values()].map((state) => ({
           name: state.name,
-          state: state.error ? "failed" : !state.map ? (state.job ? "baking" : "pending") : state.job || state.mapSamples < bakeSamples ? "refining" : "complete",
+          state: state.error ? "failed" : !state.map ? (state.job || state.gpu ? "baking" : "pending") : state.job || state.gpu?.gather || state.mapSamples < bakeSamples ? "refining" : "complete",
           samples: state.mapSamples,
           resolution: state.resolution,
           ...(state.error ? { error: state.error } : {})
@@ -484,18 +770,21 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
         voxelReflections: reflCache ? { resolution: reflCache.resolution, sharedWithRadianceCache: !reflOwnsCache, stampedDraws: reflStamped } : null,
         radianceCache: cache ? {
           resolution: cache.resolution,
-          surfaceCells: cache.surfaceCells,
-          completedPasses: cache.completedPasses,
+          surfaceCells: onGpu && gpuCache ? (gpuCache as GpuRadianceVolume).surfaceCells : cache.surfaceCells,
+          completedPasses: onGpu && gpuCache ? (gpuCache as GpuRadianceVolume).completedPasses : cache.completedPasses,
           lastUpdateMs: cacheUpdateMs,
           stampedDraws: cacheStamped
         } : null,
         ddgi: field ? {
           probes: field.volume.totalProbes,
-          convergedProbes: field.convergedProbes,
-          inactiveProbes: Array.from({ length: field.volume.totalProbes }, (_, i) => field.isProbeActive(i) ? 0 : 1).reduce<number>((a, b) => a + b, 0),
+          convergedProbes: onGpu && gpuDdgi ? (gpuDdgi as GpuDdgiField).convergedProbes : field.convergedProbes,
+          inactiveProbes: onGpu && gpuDdgi ? (gpuDdgi as GpuDdgiField).inactiveProbes
+            : Array.from({ length: field.volume.totalProbes }, (_, i) => field.isProbeActive(i) ? 0 : 1).reduce<number>((a, b) => a + b, 0),
           lastUpdateMs,
           raysPerFrame: rays,
-          triangles: (tracer as SceneRayTracer | null)?.triangleCount ?? 0,
+          probesPerFrame: ddgiProbesPerFrame,
+          relativeChange: onGpu && gpuDdgi ? (gpuDdgi as GpuDdgiField).lastRelativeChange : field.lastRelativeChange,
+          triangles: current?.geometry.triangleCount ?? 0,
           stampedDraws: stamped,
           unlitDraws: unlit
         } : null
@@ -504,6 +793,9 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
     dispose(): void {
       if (disposed) return;
       disposed = true;
+      releaseGpuSystems();
+      try { gpu?.dispose(); } catch { /* lost */ }
+      gpu = null;
       field?.dispose();
       cache?.dispose();
       if (reflOwnsCache) reflCache?.dispose();

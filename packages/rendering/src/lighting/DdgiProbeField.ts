@@ -63,6 +63,9 @@ export class DDGIProbeField {
   private renderTexture: Texture | null = null;
   private disposed = false;
   private readonly changes = new NativeLightingResourceEvents();
+  private changedSum = 0;
+  private magnitudeSum = 0;
+  private lastChange = 1;
 
   constructor(options: DDGIProbeFieldOptions = {}) {
     this.volume = new DDGIVolume(options);
@@ -87,6 +90,12 @@ export class DDGIProbeField {
 
   onChange(listener: (change: NativeLightingResourceChange) => void): () => void { return this.changes.subscribe(listener); }
 
+  /**
+   * Relative irradiance change of the last update: `Σ|E'−E| / Σ|E'|` over the updated irradiance texels (sqrt-encoded
+   * values, as stored). Converged probes change by less than 0.02 per update.
+   */
+  get lastRelativeChange(): number { return this.lastChange; }
+
   /** Probes updated at least once. */
   get convergedProbes(): number { let n = 0; for (const u of this.updates) if (u > 0) n += 1; return n; }
 
@@ -109,6 +118,7 @@ export class DDGIProbeField {
     const atlasWidth = layout.texture.width;
     const atlas = (layout.texture.getMipLevel(0)!.data as Float32Array).slice();
     let probes = 0;
+    this.changedSum = 0; this.magnitudeSum = 0;
     while (probes < Math.min(maxProbes, v.totalProbes)) {
       const index = this.cursor;
       this.cursor = (this.cursor + 1) % v.totalProbes;
@@ -141,6 +151,7 @@ export class DDGIProbeField {
       probes += 1;
       if (performance.now() - started >= budgetMs) break;
     }
+    this.lastChange = this.magnitudeSum > 0 ? this.changedSum / this.magnitudeSum : 0;
     this.version += 1;
     this.changes.emit(this.version);
     let inactive = 0;
@@ -176,7 +187,11 @@ export class DDGIProbeField {
         const next = irradiance
           ? [Math.sqrt(Math.PI * a / w), Math.sqrt(Math.PI * b / w), Math.sqrt(Math.PI * c / w)]
           : [a / w, b / w, 0];
-        for (let k = 0; k < 3; k += 1) data[off + k] = data[off + k]! * (1 - blend) + next[k]! * blend;
+        for (let k = 0; k < 3; k += 1) {
+          const value = data[off + k]! * (1 - blend) + next[k]! * blend;
+          if (irradiance) { this.changedSum += Math.abs(value - data[off + k]!); this.magnitudeSum += Math.abs(value); }
+          data[off + k] = value;
+        }
         data[off + 3] = irradiance ? activeAlpha : 1;
       }
       copyGutter(data, atlasWidth, tx, ty, oct);

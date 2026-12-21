@@ -8,3 +8,6 @@ export * from "./SceneRayTracer.js";
 export * from "./DdgiProbeField.js";
 export * from "./SceneRadianceCache.js";
 export * from "./VoxelReflectionBindings.js";
+export * from "./SceneTraceGeometry.js";
+export * from "./SceneBvh.js";
+export * from "./GpuSceneTracer.js";

@@ -1,30 +1,24 @@
 /**
- * CPU ray-traced scene lighting shared by the DDGI probe field, the radiance cache and the lightmap baker.
+ * CPU ray-traced scene lighting shared by the DDGI probe field, the radiance cache and the lightmap baker, and the
+ * reference implementation the WebGPU compute tracer (`GpuSceneTracer`, `SCENE_TRACE_WGSL`) mirrors line for line.
  *
- * `SceneRayTracer` flattens the frame's opaque render items (world-space triangles, per-triangle base colour and
- * emission) into the SAH BVH of `buildPathTraceBvh` and traces rays against it with `intersectPathTraceBvh`. It also
- * evaluates direct light at a hit point (directional, point and spot lights from the frame's `CollectedLight`s, with
- * BVH shadow rays), so every consumer computes outgoing diffuse radiance the same way.
+ * `SceneRayTracer` traces the flattened scene (`SceneTraceGeometry`: every triangle and instance of the frame's
+ * opaque draws, no truncation) against the SAH BVH of `buildPathTraceBvhBuffers`. A hit returns the material's
+ * linear albedo (base colour times the base-colour texture sampled at the hit UV), emission and the geometric
+ * normal; alpha-tested materials let rays pass through texels below their cutoff. `directIrradiance` evaluates the
+ * frame's directional, point, spot and rect-area lights at a hit with BVH shadow rays, so every consumer computes
+ * outgoing diffuse radiance the same way.
  */
-import { buildPathTraceBvh, intersectPathTraceBvh, type PathTraceBvh } from "../pathtracing/WebGpuPathTracer";
 import type { CollectedLight } from "../LightCollector";
-import type { RenderItem } from "../contracts/renderItem";
+import { buildSceneBvh, type SceneBvh } from "./SceneBvh";
+import {
+  buildSceneTraceGeometry, sceneTraceSurface, sceneTraceUv, sampleSceneTraceAlbedo, SCENE_TRACE_MATERIAL_FLOATS,
+  type SceneTraceGeometry, type SceneTraceMesh, type TraceVec3
+} from "./SceneTraceGeometry";
 
-export type TraceVec3 = readonly [number, number, number];
+export { traceMeshesFromRenderItems, buildSceneTraceGeometry, type SceneTraceMesh, type SceneTraceGeometry, type TraceVec3 } from "./SceneTraceGeometry";
 
-/** One opaque world-space triangle list with a single diffuse material. */
-export interface SceneTraceMesh {
-  /** World-space xyz triples. */
-  readonly positions: ArrayLike<number>;
-  /** Triangle indices; omit for a non-indexed list. */
-  readonly indices?: ArrayLike<number>;
-  /** Linear diffuse albedo in [0, 1]. */
-  readonly albedo: TraceVec3;
-  /** Linear emitted radiance. Default black. */
-  readonly emission?: TraceVec3;
-}
-
-/** A ray hit with the geometric normal (not flipped toward the ray) and the material it hit. */
+/** A ray hit with the geometric normal (flipped toward the ray origin) and the material it hit. */
 export interface SceneTraceHit {
   readonly distance: number;
   readonly point: TraceVec3;
@@ -36,238 +30,243 @@ export interface SceneTraceHit {
   readonly emission: TraceVec3;
 }
 
-/** A light reduced to what the tracer evaluates. */
+/** A light reduced to what the tracers evaluate. */
 export interface SceneTraceLight {
-  readonly kind: "directional" | "point" | "spot";
+  readonly kind: "directional" | "point" | "spot" | "rect";
   readonly color: TraceVec3;
   readonly intensity: number;
   readonly position: TraceVec3;
-  /** Direction the light travels (unit). */
+  /** Direction the light travels (unit); the emitting side of a rect light. */
   readonly direction: TraceVec3;
   readonly range: number;
   readonly spotAngle: number;
   readonly penumbra: number;
   readonly castsShadow: boolean;
+  /** Inverse-power distance falloff exponent of point, spot and rect lights (default 2). */
+  readonly decay?: number;
+  /** Rect lights: half-extent axes (world units) and whether both faces emit. */
+  readonly right?: TraceVec3;
+  readonly up?: TraceVec3;
+  readonly twoSided?: boolean;
 }
 
-/** Most triangles one tracer accepts; larger scenes are truncated with `truncated = true`. */
-export const SCENE_TRACER_MAX_TRIANGLES = 262144;
 const RAY_EPSILON = 1e-3;
+/** Stratified points (in [-1, 1]²) at which a rect light is sampled, per shading point. */
+export const RECT_LIGHT_SAMPLES: readonly (readonly [number, number])[] = [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]];
 
 function dot(a: TraceVec3, b: TraceVec3): number { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 
-export class SceneRayTracer {
-  readonly triangleCount: number;
-  readonly truncated: boolean;
-  private readonly bvh: PathTraceBvh | null;
-  private readonly normals: Float32Array;
-  private readonly albedo: Float32Array;
-  private readonly emission: Float32Array;
-  readonly bounds: { readonly min: TraceVec3; readonly max: TraceVec3 } | null;
+interface RawHit { t: number; slot: number; u: number; v: number }
 
-  constructor(meshes: readonly SceneTraceMesh[]) {
-    const positions: number[] = [];
-    const materialIds: number[] = [];
-    const albedo: number[] = [];
-    const emission: number[] = [];
-    let triangles = 0;
-    let truncated = false;
-    const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
-    for (let m = 0; m < meshes.length; m += 1) {
-      const mesh = meshes[m]!;
-      const count = mesh.indices ? mesh.indices.length : mesh.positions.length / 3;
-      albedo.push(...mesh.albedo.map((v) => Math.min(1, Math.max(0, v))));
-      emission.push(...(mesh.emission ?? [0, 0, 0]).map((v) => Math.max(0, v)));
-      for (let i = 0; i + 2 < count; i += 3) {
-        if (triangles >= SCENE_TRACER_MAX_TRIANGLES) { truncated = true; break; }
-        for (let k = 0; k < 3; k += 1) {
-          const v = mesh.indices ? mesh.indices[i + k]! : i + k;
-          for (let c = 0; c < 3; c += 1) {
-            const value = mesh.positions[v * 3 + c]!;
-            positions.push(value);
-            if (value < min[c]!) min[c] = value;
-            if (value > max[c]!) max[c] = value;
-          }
-        }
-        materialIds.push(m);
-        triangles += 1;
-      }
-    }
-    this.triangleCount = triangles;
-    this.truncated = truncated;
-    this.albedo = Float32Array.from(albedo);
-    this.emission = Float32Array.from(emission);
-    this.normals = new Float32Array(triangles * 3);
-    for (let t = 0; t < triangles; t += 1) {
-      const o = t * 9;
-      const e1 = [positions[o + 3]! - positions[o]!, positions[o + 4]! - positions[o + 1]!, positions[o + 5]! - positions[o + 2]!];
-      const e2 = [positions[o + 6]! - positions[o]!, positions[o + 7]! - positions[o + 1]!, positions[o + 8]! - positions[o + 2]!];
-      const n = [e1[1]! * e2[2]! - e1[2]! * e2[1]!, e1[2]! * e2[0]! - e1[0]! * e2[2]!, e1[0]! * e2[1]! - e1[1]! * e2[0]!];
-      const l = Math.hypot(n[0]!, n[1]!, n[2]!) || 1;
-      this.normals[t * 3] = n[0]! / l; this.normals[t * 3 + 1] = n[1]! / l; this.normals[t * 3 + 2] = n[2]! / l;
-    }
-    this.bvh = triangles > 0 ? buildPathTraceBvh({ positions, materialIds }) : null;
-    this.bounds = triangles > 0 ? { min: [min[0]!, min[1]!, min[2]!], max: [max[0]!, max[1]!, max[2]!] } : null;
+export class SceneRayTracer {
+  readonly geometry: SceneTraceGeometry;
+  readonly bvh: SceneBvh | null;
+  readonly triangleCount: number;
+  /** Always false: the tracer keeps every triangle. Kept for diagnostics compatibility. */
+  readonly truncated = false;
+  readonly bounds: { readonly min: TraceVec3; readonly max: TraceVec3 } | null;
+  private readonly stack = new Int32Array(64);
+
+  /** Trace `meshes` (built synchronously), or a prebuilt geometry with its BVH (`buildSceneBvhAsync`). */
+  constructor(source: readonly SceneTraceMesh[] | SceneTraceGeometry, bvh?: SceneBvh) {
+    this.geometry = Array.isArray(source) ? buildSceneTraceGeometry(source as readonly SceneTraceMesh[]) : source as SceneTraceGeometry;
+    this.triangleCount = this.geometry.triangleCount;
+    this.bvh = this.triangleCount > 0 ? (bvh ?? buildSceneBvh(this.geometry.positions, this.geometry.materialIds)) : null;
+    this.bounds = this.geometry.bounds;
   }
 
-  /** Closest hit along a normalized direction, or `null`. */
+  /** Material alpha at a BVH slot hit (1 for opaque materials). */
+  private passes(slot: number, u: number, v: number): boolean {
+    const tri = this.bvh!.triIndices[slot]!;
+    const m = this.geometry.materialIds[tri]!;
+    const cutoff = this.geometry.materials[m * SCENE_TRACE_MATERIAL_FLOATS + 7]!;
+    if (!(cutoff > 0) || this.geometry.materials[m * SCENE_TRACE_MATERIAL_FLOATS + 3]! < 0) return false;
+    const [tu, tv] = sceneTraceUv(this.geometry, tri, u, v);
+    return sampleSceneTraceAlbedo(this.geometry.atlas, this.geometry.materials, m, tu, tv)[3] < cutoff;
+  }
+
+  /** Closest (or, with `anyHit`, first) non-cut-out hit; mirrors `sceneTraceClosest` / `sceneTraceAny` in WGSL. */
+  private intersect(origin: TraceVec3, direction: TraceVec3, maxDistance: number, anyHit: boolean): RawHit | null {
+    const bvh = this.bvh;
+    if (!bvh) return null;
+    const nb = bvh.nodeBuffer, links = bvh.nodeLinks, tb = bvh.triangleBuffer;
+    const len = Math.hypot(direction[0], direction[1], direction[2]);
+    if (!(len > 1e-9)) return null;
+    const dx = direction[0] / len, dy = direction[1] / len, dz = direction[2] / len;
+    const ox = origin[0], oy = origin[1], oz = origin[2];
+    const ix = Math.abs(dx) > 1e-9 ? 1 / dx : 1e9, iy = Math.abs(dy) > 1e-9 ? 1 / dy : 1e9, iz = Math.abs(dz) > 1e-9 ? 1 / dz : 1e9;
+    const slab = (n: number, tMax: number): number => {
+      const o = n * 8;
+      const tx1 = (nb[o]! - ox) * ix, tx2 = (nb[o + 4]! - ox) * ix;
+      const ty1 = (nb[o + 1]! - oy) * iy, ty2 = (nb[o + 5]! - oy) * iy;
+      const tz1 = (nb[o + 2]! - oz) * iz, tz2 = (nb[o + 6]! - oz) * iz;
+      const tmin = Math.max(Math.min(tx1, tx2), Math.min(ty1, ty2), Math.min(tz1, tz2));
+      const tmax = Math.min(Math.max(tx1, tx2), Math.max(ty1, ty2), Math.max(tz1, tz2));
+      return tmax >= Math.max(1e-5, tmin) && tmin < tMax ? tmin : Infinity;
+    };
+    const stack = this.stack;
+    let sp = 0;
+    stack[sp++] = 0;
+    let best: RawHit | null = null;
+    let bestT = maxDistance;
+    while (sp > 0) {
+      const node = stack[--sp]!;
+      if (slab(node, bestT) === Infinity) continue;
+      const first = links[node * 2]!, count = links[node * 2 + 1]!;
+      if (count > 0) {
+        for (let slot = first; slot < first + count; slot += 1) {
+          const t0 = slot * 16;
+          const e1x = tb[t0 + 4]!, e1y = tb[t0 + 5]!, e1z = tb[t0 + 6]!;
+          const e2x = tb[t0 + 8]!, e2y = tb[t0 + 9]!, e2z = tb[t0 + 10]!;
+          const px = dy * e2z - dz * e2y, py = dz * e2x - dx * e2z, pz = dx * e2y - dy * e2x;
+          const det = e1x * px + e1y * py + e1z * pz;
+          if (Math.abs(det) < 1e-8) continue;
+          const inv = 1 / det;
+          const tx = ox - tb[t0]!, ty = oy - tb[t0 + 1]!, tz = oz - tb[t0 + 2]!;
+          const u = (tx * px + ty * py + tz * pz) * inv;
+          if (u < 0 || u > 1) continue;
+          const qx = ty * e1z - tz * e1y, qy = tz * e1x - tx * e1z, qz = tx * e1y - ty * e1x;
+          const v = (dx * qx + dy * qy + dz * qz) * inv;
+          if (v < 0 || u + v > 1) continue;
+          const t = (e2x * qx + e2y * qy + e2z * qz) * inv;
+          if (t > 1e-5 && t < bestT && !this.passes(slot, u, v)) {
+            bestT = t;
+            best = { t, slot, u, v };
+            if (anyHit) return best;
+          }
+        }
+      } else {
+        const left = first, right = first + 1;
+        const dl = slab(left, bestT), dr = slab(right, bestT);
+        if (dl < dr) {
+          if (dr < Infinity && sp < 64) stack[sp++] = right;
+          if (dl < Infinity && sp < 64) stack[sp++] = left;
+        } else {
+          if (dl < Infinity && sp < 64) stack[sp++] = left;
+          if (dr < Infinity && sp < 64) stack[sp++] = right;
+        }
+      }
+    }
+    return best;
+  }
+
+  /** Closest hit along a direction, or `null`. */
   trace(origin: TraceVec3, direction: TraceVec3, maxDistance = 1e6): SceneTraceHit | null {
-    if (!this.bvh) return null;
-    const hit = intersectPathTraceBvh(this.bvh, origin, direction, maxDistance);
-    if (!hit.hit) return null;
-    const t = hit.triangleIndex;
-    const geometric: TraceVec3 = [this.normals[t * 3]!, this.normals[t * 3 + 1]!, this.normals[t * 3 + 2]!];
-    const backface = dot(geometric, direction) > 0;
-    const m = hit.materialId;
+    const raw = this.intersect(origin, direction, maxDistance, false);
+    if (!raw) return null;
+    const tb = this.bvh!.triangleBuffer, o = raw.slot * 16;
+    const geometric: TraceVec3 = [tb[o + 12]!, tb[o + 13]!, tb[o + 14]!];
+    const len = Math.hypot(direction[0], direction[1], direction[2]);
+    const d: TraceVec3 = [direction[0] / len, direction[1] / len, direction[2] / len];
+    const backface = dot(geometric, d) > 0;
+    const surface = sceneTraceSurface(this.geometry, this.bvh!.triIndices[raw.slot]!, raw.u, raw.v);
     return {
-      distance: hit.distance,
-      point: hit.point,
+      distance: raw.t,
+      point: [origin[0] + d[0] * raw.t, origin[1] + d[1] * raw.t, origin[2] + d[2] * raw.t],
       normal: backface ? [-geometric[0], -geometric[1], -geometric[2]] : geometric,
       backface,
-      albedo: [this.albedo[m * 3]!, this.albedo[m * 3 + 1]!, this.albedo[m * 3 + 2]!],
-      emission: [this.emission[m * 3]!, this.emission[m * 3 + 1]!, this.emission[m * 3 + 2]!]
+      albedo: surface.albedo,
+      emission: surface.emission
     };
   }
 
   /** True when nothing blocks the segment from `origin` along `direction` for `distance`. */
   visible(origin: TraceVec3, direction: TraceVec3, distance: number): boolean {
-    if (!this.bvh) return true;
-    return !intersectPathTraceBvh(this.bvh, origin, direction, Math.max(RAY_EPSILON, distance - RAY_EPSILON)).hit;
+    return this.intersect(origin, direction, Math.max(RAY_EPSILON, distance - RAY_EPSILON), true) === null;
   }
 
   /**
-   * Direct irradiance (W/m², linear RGB) reaching `point` with surface `normal` from `lights`, shadowed by BVH
-   * rays for lights that cast shadows. Punctual lights use inverse-square falloff with the renderer's smooth range
-   * window `(1 - (d / range)^4)^2`; spot lights fade over their penumbra.
+   * Direct irradiance (linear RGB) reaching `point` with surface `normal` from `lights`, shadowed by BVH rays for
+   * lights that cast shadows. Punctual lights fall off as `1 / d^decay` with the renderer's smooth range window
+   * `(1 - (d / range)^4)^2`; spot lights fade over their penumbra; rect lights integrate their area at
+   * `RECT_LIGHT_SAMPLES` with the emitter's cosine (one-sided unless `twoSided`).
    */
   directIrradiance(point: TraceVec3, normal: TraceVec3, lights: readonly SceneTraceLight[]): [number, number, number] {
     let r = 0, g = 0, b = 0;
     const origin: TraceVec3 = [point[0] + normal[0] * RAY_EPSILON, point[1] + normal[1] * RAY_EPSILON, point[2] + normal[2] * RAY_EPSILON];
     for (const light of lights) {
-      let toLight: TraceVec3, distance: number, falloff: number;
-      if (light.kind === "directional") {
-        toLight = [-light.direction[0], -light.direction[1], -light.direction[2]];
-        distance = 1e6;
-        falloff = 1;
-      } else {
-        const dx = light.position[0] - point[0], dy = light.position[1] - point[1], dz = light.position[2] - point[2];
-        distance = Math.hypot(dx, dy, dz);
-        if (distance < 1e-5) continue;
-        toLight = [dx / distance, dy / distance, dz / distance];
-        falloff = 1 / Math.max(distance * distance, 1e-4);
-        if (light.range > 0) {
-          const ratio = distance / light.range;
-          if (ratio >= 1) continue;
-          const window = 1 - ratio ** 4;
-          falloff *= window * window;
-        }
-        if (light.kind === "spot") {
-          const cos = -dot(toLight, light.direction);
-          const outer = Math.cos(light.spotAngle);
-          const inner = Math.cos(light.spotAngle * (1 - Math.min(1, Math.max(0, light.penumbra))));
-          if (cos <= outer) continue;
-          const t = Math.min(1, (cos - outer) / Math.max(inner - outer, 1e-4));
-          falloff *= t * t * (3 - 2 * t);
-        }
-      }
-      const ndl = dot(normal, toLight);
-      if (ndl <= 0) continue;
-      if (light.castsShadow && !this.visible(origin, toLight, distance)) continue;
-      const e = light.intensity * falloff * ndl;
+      const e = this.lightIrradiance(light, point, normal, origin);
       r += light.color[0] * e; g += light.color[1] * e; b += light.color[2] * e;
     }
     return [r, g, b];
   }
-}
 
-/** Reduce collected lights to traced lights (rect lights are traced as spot-free points at their centre). */
-export function traceLightsFromCollected(lights: readonly CollectedLight[], maxLights = 16): SceneTraceLight[] {
-  const traced = lights
-    .filter((light) => light.intensity > 0)
-    .map((light): SceneTraceLight => ({
-      kind: light.kind === "directional" ? "directional" : light.kind === "spot" ? "spot" : "point",
-      color: light.color,
-      intensity: light.kind === "rect-area" ? light.intensity * (light.width ?? 1) * (light.height ?? 1) : light.intensity,
-      position: light.position,
-      direction: light.direction,
-      range: light.range,
-      spotAngle: light.spotAngle,
-      penumbra: light.penumbra,
-      castsShadow: true
-    }));
-  const luminance = (light: SceneTraceLight) => light.intensity * (0.2126 * light.color[0] + 0.7152 * light.color[1] + 0.0722 * light.color[2]);
-  return traced.sort((a, b) => luminance(b) - luminance(a)).slice(0, maxLights);
-}
-
-function readVec(value: unknown, fallback: TraceVec3): TraceVec3 {
-  if ((Array.isArray(value) || ArrayBuffer.isView(value)) && (value as ArrayLike<number>).length >= 3) {
-    const v = value as ArrayLike<number>;
-    if ([v[0], v[1], v[2]].every((n) => typeof n === "number" && Number.isFinite(n))) return [v[0]!, v[1]!, v[2]!];
-  }
-  return fallback;
-}
-
-function multiply(a: ArrayLike<number>, b: ArrayLike<number>): Float64Array {
-  const out = new Float64Array(16);
-  for (let c = 0; c < 4; c += 1) for (let r = 0; r < 4; r += 1) {
+  private lightIrradiance(light: SceneTraceLight, point: TraceVec3, normal: TraceVec3, origin: TraceVec3): number {
+    if (light.kind === "directional") {
+      const toLight: TraceVec3 = [-light.direction[0], -light.direction[1], -light.direction[2]];
+      const ndl = dot(normal, toLight);
+      if (ndl <= 0) return 0;
+      if (light.castsShadow && !this.visible(origin, toLight, 1e6)) return 0;
+      return light.intensity * ndl;
+    }
+    const samples = light.kind === "rect" ? RECT_LIGHT_SAMPLES : [[0, 0] as const];
+    const right = light.right ?? [0, 0, 0], up = light.up ?? [0, 0, 0];
     let sum = 0;
-    for (let k = 0; k < 4; k += 1) sum += a[k * 4 + r]! * b[c * 4 + k]!;
-    out[c * 4 + r] = sum;
+    for (const [sx, sy] of samples) {
+      const lx = light.position[0] + right[0] * sx + up[0] * sy;
+      const ly = light.position[1] + right[1] * sx + up[1] * sy;
+      const lz = light.position[2] + right[2] * sx + up[2] * sy;
+      const dx = lx - point[0], dy = ly - point[1], dz = lz - point[2];
+      const distance = Math.hypot(dx, dy, dz);
+      if (distance < 1e-5) continue;
+      const toLight: TraceVec3 = [dx / distance, dy / distance, dz / distance];
+      let falloff = 1 / Math.max(distance ** (light.decay ?? 2), 1e-4);
+      if (light.range > 0) {
+        const ratio = distance / light.range;
+        if (ratio >= 1) continue;
+        const window = 1 - ratio ** 4;
+        falloff *= window * window;
+      }
+      if (light.kind === "spot") {
+        const cos = -dot(toLight, light.direction);
+        const outer = Math.cos(light.spotAngle);
+        const inner = Math.cos(light.spotAngle * (1 - Math.min(1, Math.max(0, light.penumbra))));
+        if (cos <= outer) continue;
+        const t = Math.min(1, (cos - outer) / Math.max(inner - outer, 1e-4));
+        falloff *= t * t * (3 - 2 * t);
+      } else if (light.kind === "rect") {
+        const cos = -dot(toLight, light.direction);
+        const facing = light.twoSided ? Math.abs(cos) : Math.max(0, cos);
+        if (facing <= 0) continue;
+        falloff *= facing / samples.length;
+      }
+      const ndl = dot(normal, toLight);
+      if (ndl <= 0) continue;
+      if (light.castsShadow && !this.visible(origin, toLight, distance)) continue;
+      sum += light.intensity * falloff * ndl;
+    }
+    return sum;
   }
-  return out;
 }
 
 /**
- * Flatten opaque triangle render items into tracer meshes: world positions through `modelMatrix` times
- * `geometryMatrix` (and each instance transform), albedo from `u_baseColor` and emission from
- * `u_emissiveColor * u_emissiveStrength`. Lines, points, blended and unlit-without-normal items are skipped.
+ * Reduce collected lights to traced lights: every light with positive intensity (no count cap). Rect-area lights
+ * keep their rectangle (`right`/`up` half axes) and radiate `intensity · width · height` over it.
  */
-export function traceMeshesFromRenderItems(items: readonly RenderItem[], maxInstances = 4096): SceneTraceMesh[] {
-  const meshes: SceneTraceMesh[] = [];
-  const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
-  for (const item of items) {
-    const geometry = item.geometry;
-    if (!geometry || geometry.topology !== "triangles") continue;
-    const format = geometry.vertexBuffer.format;
-    if (!format.hasAttribute("position") || !format.hasAttribute("normal")) continue;
-    const material = item.material && "baseMaterial" in item.material ? (item.material as { baseMaterial: RenderItem["material"] }).baseMaterial : item.material;
-    const parameter = (name: string): unknown => (material as { getParameter?: (n: string) => unknown } | undefined)?.getParameter?.(name);
-    const blend = (material as { blendMode?: string; renderState?: { blend?: unknown } } | undefined)?.blendMode;
-    if (blend === "additive") continue;
-    const base = readVec(parameter("u_baseColor"), [0.8, 0.8, 0.8]);
-    const emissiveColor = readVec(parameter("u_emissiveColor"), [0, 0, 0]);
-    const strength = typeof parameter("u_emissiveStrength") === "number" ? parameter("u_emissiveStrength") as number : 1;
-    const vertexCount = geometry.vertexBuffer.vertexCount;
-    const local = new Float64Array(vertexCount * 3);
-    for (let v = 0; v < vertexCount; v += 1) {
-      const p = geometry.vertexBuffer.getDecodedAttribute(v, "position");
-      local[v * 3] = p[0]!; local[v * 3 + 1] = p[1]!; local[v * 3 + 2] = p[2]!;
-    }
-    const indices = geometry.indexBuffer?.data;
-    const model = item.modelMatrix && item.modelMatrix.length >= 16 ? item.modelMatrix : identity;
-    const shaped = item.geometryMatrix && item.geometryMatrix.length >= 16 ? multiply(model, item.geometryMatrix) : model;
-    const instances: ArrayLike<number>[] = [];
-    if (item.instanceTransforms && item.instanceTransforms.length >= 16) {
-      const count = Math.min(maxInstances, item.instanceCount ?? Math.floor(item.instanceTransforms.length / 16));
-      for (let i = 0; i < count; i += 1) instances.push(multiply(shaped, Array.prototype.slice.call(item.instanceTransforms, i * 16, i * 16 + 16)));
-    } else instances.push(shaped);
-    for (const m of instances) {
-      const world = new Float32Array(vertexCount * 3);
-      for (let v = 0; v < vertexCount; v += 1) {
-        const x = local[v * 3]!, y = local[v * 3 + 1]!, z = local[v * 3 + 2]!;
-        world[v * 3] = m[0]! * x + m[4]! * y + m[8]! * z + m[12]!;
-        world[v * 3 + 1] = m[1]! * x + m[5]! * y + m[9]! * z + m[13]!;
-        world[v * 3 + 2] = m[2]! * x + m[6]! * y + m[10]! * z + m[14]!;
-      }
-      meshes.push({
-        positions: world,
-        ...(indices ? { indices } : {}),
-        albedo: base,
-        emission: [emissiveColor[0] * strength, emissiveColor[1] * strength, emissiveColor[2] * strength]
-      });
-    }
-  }
-  return meshes;
+export function traceLightsFromCollected(lights: readonly CollectedLight[]): SceneTraceLight[] {
+  return lights
+    .filter((light) => light.intensity > 0)
+    .map((light): SceneTraceLight => {
+      const rect = light.kind === "rect-area" && light.right && light.up;
+      const hw = (light.width ?? 1) * 0.5, hh = (light.height ?? 1) * 0.5;
+      return {
+        kind: light.kind === "directional" ? "directional" : light.kind === "spot" ? "spot" : rect ? "rect" : "point",
+        color: light.color,
+        intensity: light.kind === "rect-area" ? light.intensity * (light.width ?? 1) * (light.height ?? 1) : light.intensity,
+        position: light.position,
+        direction: light.direction,
+        range: light.range,
+        spotAngle: light.spotAngle,
+        penumbra: light.penumbra,
+        castsShadow: true,
+        decay: light.decay ?? 2,
+        ...(rect ? {
+          right: [light.right![0] * hw, light.right![1] * hw, light.right![2] * hw] as TraceVec3,
+          up: [light.up![0] * hh, light.up![1] * hh, light.up![2] * hh] as TraceVec3,
+          twoSided: light.twoSided === true
+        } : {})
+      };
+    });
 }
 
 /** `count` unit directions on a spherical Fibonacci lattice rotated by `rotation` (radians about a tilted axis). */
@@ -302,20 +301,12 @@ export function gatherIndirectIrradiance(tracer: SceneRayTracer, lights: readonl
   secondary?: (point: TraceVec3, normal: TraceVec3) => TraceVec3): [number, number, number] {
   const len = Math.hypot(normal[0], normal[1], normal[2]) || 1;
   const n: TraceVec3 = [normal[0] / len, normal[1] / len, normal[2] / len];
-  const up: TraceVec3 = Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
-  let tx = up[1] * n[2] - up[2] * n[1], ty = up[2] * n[0] - up[0] * n[2], tz = up[0] * n[1] - up[1] * n[0];
-  const tl = Math.hypot(tx, ty, tz) || 1; tx /= tl; ty /= tl; tz /= tl;
-  const bx = n[1] * tz - n[2] * ty, by = n[2] * tx - n[0] * tz, bz = n[0] * ty - n[1] * tx;
+  const [t, bt] = tangentFrame(n);
   const origin: TraceVec3 = [point[0] + n[0] * 2e-3, point[1] + n[1] * 2e-3, point[2] + n[2] * 2e-3];
   const rotation = fract(seed * 0.6180339887);
   let r = 0, g = 0, b = 0;
   for (let i = 0; i < samples; i += 1) {
-    // Stratified Hammersley point, Cranley-Patterson rotated per texel.
-    const u1 = fract((i + 0.5) / samples + rotation);
-    const u2 = fract(radicalInverse(i) + rotation * 0.7548776662);
-    const radius = Math.sqrt(u1), phi = 2 * Math.PI * u2;
-    const x = radius * Math.cos(phi), y = radius * Math.sin(phi), z = Math.sqrt(Math.max(0, 1 - u1));
-    const dir: TraceVec3 = [tx * x + bx * y + n[0] * z, ty * x + by * y + n[1] * z, tz * x + bz * y + n[2] * z];
+    const dir = cosineHemisphere(n, t, bt, fract((i + 0.5) / samples + rotation), fract(radicalInverse(i) + rotation * 0.7548776662));
     const hit = tracer.trace(origin, dir, maxDistance);
     if (!hit) { r += sky[0]; g += sky[1]; b += sky[2]; continue; }
     if (hit.backface) continue;
@@ -329,8 +320,23 @@ export function gatherIndirectIrradiance(tracer: SceneRayTracer, lights: readonl
   return [r * scale, g * scale, b * scale];
 }
 
-function fract(value: number): number { return value - Math.floor(value); }
-function radicalInverse(index: number): number {
+/** Orthonormal tangent and bitangent of a unit normal (same construction as the WGSL kernels). */
+export function tangentFrame(n: TraceVec3): [TraceVec3, TraceVec3] {
+  const up: TraceVec3 = Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+  let tx = up[1] * n[2] - up[2] * n[1], ty = up[2] * n[0] - up[0] * n[2], tz = up[0] * n[1] - up[1] * n[0];
+  const tl = Math.hypot(tx, ty, tz) || 1; tx /= tl; ty /= tl; tz /= tl;
+  return [[tx, ty, tz], [n[1] * tz - n[2] * ty, n[2] * tx - n[0] * tz, n[0] * ty - n[1] * tx]];
+}
+
+/** Cosine-weighted hemisphere direction for the unit-square point (u1, u2). */
+export function cosineHemisphere(n: TraceVec3, t: TraceVec3, b: TraceVec3, u1: number, u2: number): TraceVec3 {
+  const radius = Math.sqrt(u1), phi = 2 * Math.PI * u2;
+  const x = radius * Math.cos(phi), y = radius * Math.sin(phi), z = Math.sqrt(Math.max(0, 1 - u1));
+  return [t[0] * x + b[0] * y + n[0] * z, t[1] * x + b[1] * y + n[1] * z, t[2] * x + b[2] * y + n[2] * z];
+}
+
+export function fract(value: number): number { return value - Math.floor(value); }
+export function radicalInverse(index: number): number {
   let bits = index >>> 0;
   bits = ((bits << 16) | (bits >>> 16)) >>> 0;
   bits = (((bits & 0x55555555) << 1) | ((bits & 0xaaaaaaaa) >>> 1)) >>> 0;

@@ -2132,7 +2132,16 @@ export class WebGPUDevice implements RenderDevice {
       const requestedFeatures = !options.device
         ? [...requiredFeatures, ...optionalFeatures.filter((feature) => Boolean(adapter.features?.has(feature)) && !requiredFeatures.includes(feature))]
         : requiredFeatures;
-      device = await requestDevice(adapter, options.device, requestedFeatures, requiredLimits);
+      // Large storage buffers (the GPU scene tracer's BVH and triangle buffers for multi-million-triangle scenes) need
+      // the adapter's real limits, not the WebGPU defaults; request them whenever the adapter offers more.
+      const optionalLimits: Record<string, number> = {};
+      if (!options.device) {
+        for (const [name, defaultValue] of [["maxStorageBufferBindingSize", 134217728], ["maxBufferSize", 268435456]] as const) {
+          const offered = adapter.limits?.[name];
+          if (requiredLimits[name] === undefined && typeof offered === "number" && Number.isSafeInteger(offered) && offered > defaultValue) optionalLimits[name] = offered;
+        }
+      }
+      device = await requestDevice(adapter, options.device, requestedFeatures, { ...requiredLimits, ...optionalLimits });
       if (device && typeof device === "object") {
         const managedOwner = managedNativeDevices.get(device);
         if ((managedOwner && managedOwner !== lease) || (lease && nativeDeviceOwners.get(device)?.size) ||
@@ -12780,7 +12789,8 @@ fn fs_mipmap_blit(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
   }
 
   /** Bind a producer's ordinary GPUTexture without copying it or assuming ownership.
-   * WebGPU has no GPUTexture.device getter. Supply the creating GPUDevice explicitly. */
+   * WebGPU has no GPUTexture.device getter. Supply the creating GPUDevice explicitly.
+   * Accepts rgba8unorm(-srgb), bgra8unorm(-srgb), rgba16float and rgba32float (unfilterable; textureLoad only). */
   borrowSampledTexture(options: {
     producerDevice: object;
     generation: number;
@@ -12801,12 +12811,14 @@ fn fs_mipmap_blit(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
     }
     if (!(native.usage & TEXTURE_USAGE.TEXTURE_BINDING) || native.dimension !== "2d" ||
         native.depthOrArrayLayers !== 1 || native.sampleCount !== 1 ||
-        !["rgba8unorm", "rgba8unorm-srgb", "bgra8unorm", "bgra8unorm-srgb", "rgba16float"].includes(native.format)) {
+        !["rgba8unorm", "rgba8unorm-srgb", "bgra8unorm", "bgra8unorm-srgb", "rgba16float", "rgba32float"].includes(native.format)) {
       throw new RenderDeviceError("Expected a sampleable single-sample 2D color GPUTexture", "WEBGPU_SAMPLED_TEXTURE_REQUIRED");
     }
+    // rgba32float is unfilterable: it binds only where the program reads it with textureLoad (compute-produced
+    // lighting atlases such as the GPU DDGI probes, radiance cache and voxel reflection volumes).
     const texture = new BorrowedWebGPUTexture({
       width: native.width, height: native.height, mipLevelCount: native.mipLevelCount,
-      usage: ["sampled"], format: native.format === "rgba16float" ? "rgba16f" : "rgba8",
+      usage: ["sampled"], format: native.format === "rgba16float" ? "rgba16f" : native.format === "rgba32float" ? "rgba32f" : "rgba8",
       colorSpace: native.format.endsWith("-srgb") ? "srgb" : "linear",
       generateMipmaps: false, flipY: false, label: "texture.external"
     });

@@ -539,6 +539,11 @@ export class VoxelIndirectLighting {
     this.changed();
   }
 
+  /** Tracing limits the shaders read with this volume (also used by GPU-produced copies of it). */
+  get tracingLimits(): { readonly sceneVisibility: boolean; readonly maxConeSteps: number; readonly hemisphereCones: number } {
+    return { sceneVisibility: this.visibilityRays, maxConeSteps: this.limits.maxConeSteps, hemisphereCones: this.limits.hemisphereCones };
+  }
+
   /** Return a caller-owned immutable-by-convention copy for upload or inspection. */
   snapshot(): VoxelVolumeSnapshot {
     this.assertLive();
