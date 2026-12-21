@@ -468,7 +468,8 @@ describe("custom graph depth submissions", () => {
       const pass = new DepthPass({ casters: [{ geometry, material: first }, { geometry, material: second }], cameraPosition: [10, -3, 7], timeSeconds: 2 });
       pass.execute({ device, width: 24, height: 16 });
       expect(device.drawCommands.map((draw) => draw.uniforms?.get("u_auraGraph_resource_offset"))).toEqual([[3, 4, 5], [-2, 7, 9]]);
-      expect(device.drawCommands.map((draw) => draw.uniforms?.get("u_cameraPosition"))).toEqual([[10, -3, 7], [10, -3, 7]]);
+      // Depth passes store the eye as a Float32Array (18fd691561); compare values.
+      expect(device.drawCommands.map((draw) => Array.from(draw.uniforms?.get("u_cameraPosition") as ArrayLike<number>))).toEqual([[10, -3, 7], [10, -3, 7]]);
       first.clearOverride("u_auraGraph_resource_offset");
       material.setParameter("u_auraGraph_resource_offset", [8, 9, 10]);
       pass.execute({ device, width: 24, height: 16 });
@@ -514,7 +515,7 @@ describe("custom graph depth submissions", () => {
     try {
       device.beginFrame(8, 8);
       new DepthPass({ casters: [{ geometry, material }] }).execute({ device, width: 8, height: 8 });
-      expect(device.drawCommands[0]?.uniforms?.get("u_cameraPosition")).toEqual([0, 0, 1]);
+      expect(Array.from(device.drawCommands[0]?.uniforms?.get("u_cameraPosition") as ArrayLike<number>)).toEqual([0, 0, 1]);
       expect(() => new DepthPass({ casters: [{ geometry, material }], cameraPosition: [0, NaN, 0] }).execute({ device, width: 8, height: 8 })).toThrow(/finite vec3/);
       expect(device.drawCommands).toHaveLength(1);
       device.endFrame();

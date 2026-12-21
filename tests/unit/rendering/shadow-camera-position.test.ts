@@ -65,7 +65,8 @@ function expectEye(draws: readonly DrawCommand[], eye: readonly number[], clip =
   expect(draws.length).toBeGreaterThan(0);
   for (const draw of draws) {
     expect(draw.label).toContain(":custom-depth");
-    expect(draw.uniforms?.get("u_cameraPosition")).toEqual(eye);
+    // Depth passes store the eye as a Float32Array (18fd691561); compare values.
+    expect(Array.from(draw.uniforms?.get("u_cameraPosition") as ArrayLike<number>)).toEqual(eye);
     expect(draw.uniforms?.get("u_a3dClipRange")).toBe(clip);
   }
 }
