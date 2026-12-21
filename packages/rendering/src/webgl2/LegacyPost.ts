@@ -15,6 +15,30 @@ import { BLOOM_FUSED_BLUR_TAP_BUDGET, bloomLevelBlursIn2d } from "./BloomFusion"
 // split is opt-in via `fxaa: { variant: "r185" }`; the legacy in-shader
 // `u_hasFxaa` taps stay the default path.
 import { FXAA_185_FRAGMENT_GLSL } from "../post/shaders/fxaa.glsl";
+import { antiAliasStrength, smaaEdgeModeIndex, type SmaaEdgeMode } from "../reference/SmaaPixels";
+
+// The legacy chain's SMAA 1x runs the same three programs the v2 graph's S11 stage runs. Like S11 (§8.14) the
+// programs and lookup tables load lazily on the first `smaa` frame, so a flag-off frame without SMAA never carries
+// them; until they arrive the frame presents without SMAA and records `SMAA_PENDING` (never a silent substitution).
+type LegacySmaaModules = {
+  readonly glsl: typeof import("../post/shaders/smaa.glsl");
+  readonly textures: typeof import("../post/smaa/textures");
+};
+let legacySmaaModules: LegacySmaaModules | null = null;
+let legacySmaaLoad: Promise<void> | null = null;
+
+/** Settles once the legacy SMAA programs/lookups requested so far have loaded (or failed). */
+export function legacySmaaSettled(): Promise<void> {
+  return legacySmaaLoad ?? Promise.resolve();
+}
+
+function legacySmaaReady(): LegacySmaaModules | null {
+  if (legacySmaaModules) return legacySmaaModules;
+  legacySmaaLoad ??= Promise.all([import("../post/shaders/smaa.glsl"), import("../post/smaa/textures")])
+    .then(([glsl, textures]) => { legacySmaaModules = { glsl, textures }; })
+    .catch(() => { legacySmaaLoad = null; });
+  return null;
+}
 import { recordPostSkipped, recordPostStage, setSelectiveBloomSkipped } from "../renderer/postSkipped";
 import { vignetteColorRgb } from "../post/vignetteColor";
 import type { PostPipelineOptions } from "../contracts/post";
@@ -213,6 +237,20 @@ export class WebGL2LegacyPostPipeline {
 
   nativeFxaaFinalizeProgram: WebGLProgram | null = null;
 
+  smaaEdgesProgram: WebGLProgram | null = null;
+
+  smaaWeightsProgram: WebGLProgram | null = null;
+
+  smaaBlendProgram: WebGLProgram | null = null;
+
+  /** R8 area (81x1, LINEAR) and search (256x1, NEAREST) lookups, generated once (`post/smaa/textures.ts`). */
+  smaaAreaTexture: WebGLTexture | null = null;
+
+  smaaSearchTexture: WebGLTexture | null = null;
+
+  /** Source-sized RGBA8 edges + weights intermediates of the legacy SMAA stage. */
+  smaaResources: { readonly width: number; readonly height: number; readonly textures: readonly [WebGLTexture, WebGLTexture]; readonly framebuffers: readonly [WebGLFramebuffer, WebGLFramebuffer] } | null = null;
+
   motionBlurVelocitySize: { readonly width: number; readonly height: number } | null = null;
 
   motionBlurVelocityTexture: WebGLTexture | null = null;
@@ -350,6 +388,12 @@ export class WebGL2LegacyPostPipeline {
 
     const colorPass = options.passes.find((pass) => pass.name === "color-grade");
     const fxaaPass = options.passes.find((pass) => pass.name === "fxaa");
+    // SMAA 1x (compat.post "3.0" / flag-off chain): the finished LDR frame lands in a ping-pong slot and the three
+    // S11 programs write the output. Absent, the present path is unchanged.
+    const requestedSmaa = options.passes.find((pass) => pass.name === "smaa");
+    const smaaModules = requestedSmaa ? legacySmaaReady() : null;
+    if (requestedSmaa && !smaaModules) recordPostSkipped("SMAA_PENDING:legacy-chain", options.postFrameContext?.diagnosticToken);
+    const smaaPass = smaaModules ? requestedSmaa : undefined;
     const bloomOptions = bloomPass ? normalizeNativeBloomOptions(bloomPass.options) : undefined;
     const depthOfFieldOptions = depthOfFieldPass ? normalizeNativeDepthOfFieldOptions(depthOfFieldPass.options) : undefined;
     const motionBlurOptions = motionBlurPass
@@ -366,7 +410,7 @@ export class WebGL2LegacyPostPipeline {
     // dedicated r185 FXAA + triangular-dither program writes the output, so
     // the FXAA taps no longer re-run `finalColorAt` per tap.
     const fxaaSplit = (fxaaPass?.options as { readonly variant?: unknown } | undefined)?.variant === "r185";
-    const bloomResources = bloomOptions || depthOfFieldOptions || motionBlurOptions || ssaoOptions || ssrOptions || taaOptions || outlineOptions || fxaaSplit
+    const bloomResources = bloomOptions || depthOfFieldOptions || motionBlurOptions || ssaoOptions || ssrOptions || taaOptions || outlineOptions || fxaaSplit || smaaPass
       ? this.ensureBloomPingPongResources(source.width, source.height, sourceIsHdr && Boolean(bloomOptions))
       : undefined;
     if (bloomOptions && !sourceIsHdr) {
@@ -541,7 +585,34 @@ export class WebGL2LegacyPostPipeline {
         );
         temporarySourceIndex = outlineTargetIndex;
       }
-      if (fxaaSplit && bloomResources) {
+      const spatialPasses = depthOfFieldOptions || motionBlurOptions || ssaoOptions || ssrOptions || taaOptions || outlineOptions;
+      if (smaaPass && bloomResources) {
+        // The plan never pairs SMAA with FXAA; an `fxaa` descriptor here keeps its in-shader taps.
+        const smaaSourceIndex: 0 | 1 = temporarySourceIndex === 0 ? 1 : 0;
+        this.drawNativeLdrStage(
+          ldrSourceHandle,
+          bloomResources.framebuffers[smaaSourceIndex],
+          source.width,
+          source.height,
+          vertexArray,
+          spatialPasses ? undefined : tonePass,
+          spatialPasses ? undefined : colorPass,
+          fxaaPass,
+          options.toneMappingDefaults
+        );
+        this.executeNativeSmaa(
+          bloomResources.textures[smaaSourceIndex],
+          webglOutputTarget?.framebuffer ?? null,
+          outputWidth,
+          outputHeight,
+          source.width,
+          source.height,
+          vertexArray,
+          (smaaPass.options as { readonly edgeMode?: SmaaEdgeMode }).edgeMode,
+          (smaaPass.options as { readonly intensity?: number }).intensity,
+          smaaModules!
+        );
+      } else if (fxaaSplit && bloomResources) {
         const fxaaScratchIndex: 0 | 1 = temporarySourceIndex === 0 ? 1 : 0;
         this.drawNativeLdrStage(
           ldrSourceHandle,
@@ -561,7 +632,8 @@ export class WebGL2LegacyPostPipeline {
           outputHeight,
           source.width,
           source.height,
-          vertexArray
+          vertexArray,
+          (fxaaPass?.options as { readonly intensity?: number } | undefined)?.intensity
         );
       } else {
         this.drawNativeLdrStage(
@@ -973,7 +1045,12 @@ export class WebGL2LegacyPostPipeline {
     if ((loc = this.uniformLocation(program, "u_sharpening")) !== null) gl.uniform1f(loc, numberOption(colorOptions, "sharpening", 0));
     if ((loc = this.uniformLocation(program, "u_hasFxaa")) !== null) gl.uniform1i(loc, fxaaPass ? 1 : 0);
     if ((loc = this.uniformLocation(program, "u_edgeThreshold")) !== null) gl.uniform1f(loc, numberOption(fxaaOptions, "edgeThreshold", 0.125));
-    if ((loc = this.uniformLocation(program, "u_subpixelBlend")) !== null) gl.uniform1f(loc, numberOption(fxaaOptions, "subpixelBlend", 0.75));
+    // `effects.antiAlias({ intensity })` scales the blend toward the neighbour average (1 = unchanged).
+    if ((loc = this.uniformLocation(program, "u_subpixelBlend")) !== null) {
+      const strength = antiAliasStrength(fxaaOptions.intensity);
+      const blend = numberOption(fxaaOptions, "subpixelBlend", 0.75);
+      gl.uniform1f(loc, strength === 1 ? blend : blend * strength);
+    }
     if (toneVignette) {
       if ((loc = this.uniformLocation(program, "u_vignetteIntensity")) !== null) gl.uniform1f(loc, toneVignette.intensity);
       if ((loc = this.uniformLocation(program, "u_vignetteSmoothness")) !== null) gl.uniform1f(loc, toneVignette.smoothness);
@@ -2757,7 +2834,8 @@ void main() {
     outputHeight: number,
     sourceWidth: number,
     sourceHeight: number,
-    vertexArray: WebGLVertexArrayObject
+    vertexArray: WebGLVertexArrayObject,
+    intensity?: number
   ): void {
     const program = this.ensureNativeFxaaFinalizeProgram();
     this.host.lifecycle.bindOutput(framebuffer, outputWidth, outputHeight);
@@ -2767,15 +2845,161 @@ void main() {
     this.host.gl.uniform1i(this.uniformLocation(program, "u_source"), 0);
     this.host.gl.uniform2f(this.uniformLocation(program, "u_texelSize"), 1 / sourceWidth, 1 / sourceHeight);
     this.host.gl.uniform2f(this.uniformLocation(program, "u_outputTexel"), 1 / outputWidth, 1 / outputHeight);
+    this.host.gl.uniform1f(this.uniformLocation(program, "u_aaIntensity"), antiAliasStrength(intensity));
     this.host.gl.drawArrays(this.host.gl.TRIANGLES, 0, 3);
   }
 
-  createFullscreenProgram(fragmentSource: string, label: string): WebGLProgram {
+  /**
+   * SMAA 1x on the legacy chain: edges -> weights -> neighbourhood blend, the same programs as the v2 S11 stage
+   * (`post/shaders/smaa.glsl.ts`). `sourceTexture` is the finished display-encoded frame at source size; the blend
+   * writes `framebuffer` at the output size (the blend's taps step one source texel).
+   */
+  executeNativeSmaa(
+    sourceTexture: WebGLTexture,
+    framebuffer: WebGLFramebuffer | null,
+    outputWidth: number,
+    outputHeight: number,
+    sourceWidth: number,
+    sourceHeight: number,
+    vertexArray: WebGLVertexArrayObject,
+    edgeMode: SmaaEdgeMode | undefined,
+    intensity: number | undefined,
+    modules: LegacySmaaModules
+  ): void {
+    const gl = this.host.gl;
+    const resources = this.ensureSmaaResources(sourceWidth, sourceHeight);
+    const { area, search } = this.ensureSmaaLookupTextures(modules.textures);
+    this.smaaEdgesProgram ??= this.createFullscreenProgram(modules.glsl.SMAA_EDGES_GLSL, "webgl2-legacy-smaa-edges", true);
+    this.smaaWeightsProgram ??= this.createFullscreenProgram(modules.glsl.SMAA_WEIGHTS_GLSL, "webgl2-legacy-smaa-weights", true);
+    this.smaaBlendProgram ??= this.createFullscreenProgram(modules.glsl.SMAA_BLEND_GLSL, "webgl2-legacy-smaa-blend", true);
+    const texel = [1 / sourceWidth, 1 / sourceHeight] as const;
+
+    this.host.lifecycle.bindOutput(resources.framebuffers[0], sourceWidth, sourceHeight);
+    gl.useProgram(this.smaaEdgesProgram);
+    gl.bindVertexArray(vertexArray);
+    this.bindFullscreenTexture(0, sourceTexture);
+    gl.uniform1i(this.uniformLocation(this.smaaEdgesProgram, "u_color"), 0);
+    gl.uniform1i(this.uniformLocation(this.smaaEdgesProgram, "u_edgeMode"), smaaEdgeModeIndex(edgeMode));
+    gl.uniform2f(this.uniformLocation(this.smaaEdgesProgram, "u_resolution"), texel[0], texel[1]);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    this.host.lifecycle.bindOutput(resources.framebuffers[1], sourceWidth, sourceHeight);
+    gl.useProgram(this.smaaWeightsProgram);
+    this.bindFullscreenTexture(0, resources.textures[0]);
+    this.bindFullscreenTexture(1, area);
+    this.bindFullscreenTexture(2, search);
+    gl.uniform1i(this.uniformLocation(this.smaaWeightsProgram, "u_edges"), 0);
+    gl.uniform1i(this.uniformLocation(this.smaaWeightsProgram, "u_area"), 1);
+    gl.uniform1i(this.uniformLocation(this.smaaWeightsProgram, "u_search"), 2);
+    gl.uniform2f(this.uniformLocation(this.smaaWeightsProgram, "u_resolution"), texel[0], texel[1]);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    this.host.lifecycle.bindOutput(framebuffer, outputWidth, outputHeight);
+    gl.useProgram(this.smaaBlendProgram);
+    this.bindFullscreenTexture(0, resources.textures[1]);
+    this.bindFullscreenTexture(1, sourceTexture);
+    gl.uniform1i(this.uniformLocation(this.smaaBlendProgram, "u_weights"), 0);
+    gl.uniform1i(this.uniformLocation(this.smaaBlendProgram, "u_color"), 1);
+    gl.uniform2f(this.uniformLocation(this.smaaBlendProgram, "u_resolution"), texel[0], texel[1]);
+    gl.uniform1f(this.uniformLocation(this.smaaBlendProgram, "u_aaIntensity"), antiAliasStrength(intensity));
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    this.host.stateCache.invalidate();
+  }
+
+  ensureSmaaLookupTextures(lookups: LegacySmaaModules["textures"]): { readonly area: WebGLTexture; readonly search: WebGLTexture } {
+    if (this.smaaAreaTexture && this.smaaSearchTexture) return { area: this.smaaAreaTexture, search: this.smaaSearchTexture };
+    const gl = this.host.gl;
+    const textureUnit0 = this.host.lifecycle.captureTextureUnit0();
+    const created: WebGLTexture[] = [];
+    try {
+      const upload = (pixels: Uint8Array, filter: number): WebGLTexture => {
+        const texture = gl.createTexture();
+        if (!texture) throw new RenderDeviceError("Failed to allocate WebGL2 SMAA lookup texture", "WEBGL_ALLOCATION_FAILED");
+        created.push(texture);
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, pixels.length, 1, 0, gl.RED, gl.UNSIGNED_BYTE, pixels);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        return texture;
+      };
+      const area = upload(lookups.generateSmaaAreaData(), gl.LINEAR);
+      const search = upload(lookups.generateSmaaSearchData(), gl.NEAREST);
+      this.smaaAreaTexture = area;
+      this.smaaSearchTexture = search;
+      return { area, search };
+    } catch (error) {
+      for (const texture of created) gl.deleteTexture(texture);
+      throw error;
+    } finally {
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+      this.host.lifecycle.restoreTextureUnit0(textureUnit0);
+      this.host.stateCache.invalidate();
+    }
+  }
+
+  ensureSmaaResources(width: number, height: number): NonNullable<WebGL2LegacyPostPipeline["smaaResources"]> {
+    const current = this.smaaResources;
+    if (current && current.width === width && current.height === height) return current;
+    this.disposeSmaaResources();
+    const gl = this.host.gl;
+    const textureUnit0 = this.host.lifecycle.captureTextureUnit0();
+    const previousFramebuffer = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
+    const textures: WebGLTexture[] = [];
+    const framebuffers: WebGLFramebuffer[] = [];
+    try {
+      for (let index = 0; index < 2; index += 1) {
+        const texture = gl.createTexture();
+        const fb = gl.createFramebuffer();
+        if (texture) textures.push(texture);
+        if (fb) framebuffers.push(fb);
+        if (!texture || !fb) throw new RenderDeviceError("Failed to allocate WebGL2 SMAA targets", "WEBGL_ALLOCATION_FAILED", { width, height, index });
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+        const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+        if (status !== gl.FRAMEBUFFER_COMPLETE) {
+          throw new RenderDeviceError("WebGL2 SMAA framebuffer status is invalid", "FRAMEBUFFER_INVALID", { width, height, index, status });
+        }
+      }
+      const resources = { width, height, textures: [textures[0]!, textures[1]!] as const, framebuffers: [framebuffers[0]!, framebuffers[1]!] as const };
+      this.smaaResources = resources;
+      return resources;
+    } catch (error) {
+      for (const texture of textures) gl.deleteTexture(texture);
+      for (const fb of framebuffers) gl.deleteFramebuffer(fb);
+      throw error;
+    } finally {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, previousFramebuffer);
+      this.host.lifecycle.restoreTextureUnit0(textureUnit0);
+      this.host.stateCache.invalidate();
+    }
+  }
+
+  disposeSmaaResources(): void {
+    if (!this.smaaResources) return;
+    for (const texture of this.smaaResources.textures) this.host.gl.deleteTexture(texture);
+    for (const fb of this.smaaResources.framebuffers) this.host.gl.deleteFramebuffer(fb);
+    this.smaaResources = null;
+  }
+
+  createFullscreenProgram(fragmentSource: string, label: string, withUv = false): WebGLProgram {
+    // `withUv`: the S11 SMAA programs read `v_uv` (the v2 graph's fullscreen varying); the triangle covers [0, 2] so
+    // the visible [0, 1] range maps to the frame.
     const vertex = this.host.device.compileShader(this.host.gl.VERTEX_SHADER, `#version 300 es
 precision highp float;
-void main() {
+${withUv ? "out vec2 v_uv;\n" : ""}void main() {
   vec2 position = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
-  gl_Position = vec4(position * 2.0 - 1.0, 0.0, 1.0);
+${withUv ? "  v_uv = position;\n" : ""}  gl_Position = vec4(position * 2.0 - 1.0, 0.0, 1.0);
 }
 `, label);
     const fragment = this.host.device.compileShader(this.host.gl.FRAGMENT_SHADER, fragmentSource, label);

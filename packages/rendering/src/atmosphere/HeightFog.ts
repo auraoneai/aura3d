@@ -37,6 +37,8 @@ export interface Prd07FogSpec {
   readonly legacyOpacityCap?: boolean;
   /** Legacy scalar — only read when legacyOpacityCap restores the §11 cap. */
   readonly intensity?: number;
+  /** `atmosphere.volumetric.noise`: 3D density noise of the froxel medium (`resolveVolumetricNoise`). */
+  readonly noise?: import("../VolumetricFog").VolumetricFogNoiseSpec | boolean;
 }
 
 /** §6.6 C-21 frozen defaults — applied at resolve time, not by the builder. */

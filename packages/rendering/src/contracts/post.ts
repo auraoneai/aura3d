@@ -112,6 +112,12 @@ export interface PostPipelineOptions {
   /** Request bounded reuse of WebGPU scene depth-of-field targets between shots. */
   readonly keepDofTargetsWarm?: boolean;
   readonly smaaEdgeMode?: "color" | "luma" | "alpha";
+  /**
+   * `effects.antiAlias({ intensity })`: post-AA strength in [0, 1] for the S11 FXAA and SMAA stages. Each stage scales
+   * its per-pixel blend by it (FXAA's contrast-weighted blend amount, SMAA's edge weights), so 0 leaves the frame
+   * unfiltered and 1 (or omitted) is the full filter, bit-identical to a frame without the field.
+   */
+  readonly antiAliasIntensity?: number;
   readonly antiAliasing: "msaa" | "taa" | "smaa" | "ssaa" | "fxaa" | "off"; readonly renderScale?: number;
   readonly depthRange: { readonly near: number; readonly far: number; readonly projection: "perspective" | "orthographic" };
   readonly indirectLight?: {

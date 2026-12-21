@@ -25,6 +25,20 @@ import { particlePortableBindings, particleWgsl } from "./shaders/particle.wgsl"
 import { sceneDepthLinearizeUniform } from "../DepthConvention";
 
 const MAX_PARTICLE_PROGRAMS = 12;
+
+/** `effects.flipbook({ atlas })` per-frame rects packed into the 64-entry `u_frameRects` array (cached per list). */
+const frameRectsCache = new WeakMap<readonly number[], Float32Array>();
+function frameRectsUniform(desc: ParticleBatchDescriptor): Float32Array | null {
+  const rects = desc.frameRects;
+  if (!rects || rects.length < 4) return null;
+  let packed = frameRectsCache.get(rects);
+  if (!packed) {
+    packed = new Float32Array(64 * 4);
+    packed.set(rects.slice(0, 64 * 4));
+    frameRectsCache.set(rects, packed);
+  }
+  return packed;
+}
 /** Largest on-screen particle diameter (share of the viewport height) for batches that do not set `maxScreen`: nothing grows into a screen-filling disc. */
 export const DEFAULT_PARTICLE_MAX_SCREEN = 0.1;
 
@@ -304,7 +318,8 @@ export class ParticleBatchPass {
       unpremultiplyOutput: res.unpremultiplyOutput,
       proceduralSoftDot: batch.desc.atlas.width <= 1,
       fogAnalytic: false,
-      straightAlpha: batch.desc.atlasStraightAlpha === true
+      straightAlpha: batch.desc.atlasStraightAlpha === true,
+      ...(frameRectsUniform(batch.desc) ? { frameRects: true } : {})
     };
     // WebGPU uses the WGSL twin (shaders/particle.wgsl.ts); a device that still reports WGSL_PROGRAM_MISSING skips with one warning.
     if (this.wgslUnavailable) return;
@@ -317,7 +332,7 @@ export class ParticleBatchPass {
     const uniforms = new Map<string, import("../RenderDevice").UniformValue>([
       ["u_view", camera?.viewMatrix ?? IDENTITY],
       ["u_viewProjection", camera?.viewProjectionMatrix ?? IDENTITY],
-      ["u_atlasRect", [0, 0, 1, 1]],
+      ["u_atlasRect", batch.desc.atlasRect ? [...batch.desc.atlasRect] : [0, 0, 1, 1]],
       ["u_grid", batch.desc.atlasGrid ? [batch.desc.atlasGrid[0], batch.desc.atlasGrid[1]] : [1, 1]],
       ["u_atlas", new TextureBinding({ name: "u_atlas", texture: batch.desc.atlas })],
       ["u_nearFade", batch.desc.nearFade ?? 0.5],
@@ -328,6 +343,8 @@ export class ParticleBatchPass {
       ["u_fogColor", [0, 0, 0]],
       ["u_fogDensity", 0]
     ]);
+    const rects = frameRectsUniform(batch.desc);
+    if (rects) uniforms.set("u_frameRects", rects);
     if (softParticles && depth) {
       const raster = offscreen ?? ctx;
       const texture = depth.source.texture!;

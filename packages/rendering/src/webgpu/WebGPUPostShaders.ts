@@ -876,7 +876,12 @@ fn fs_smaa_weights(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
 
 export const WEBGPU_SMAA_BLEND_FRAGMENT = /* wgsl */ `struct SmaaParams {
   resolution: vec2<f32>,
-  _pad: vec2<f32>,
+  size: vec2<f32>,
+  // effects.antiAlias({ intensity }): scales every blend weight; 1 is the full filter.
+  intensity: f32,
+  _pad0: f32,
+  _pad1: f32,
+  _pad2: f32,
 };
 @group(0) @binding(0) var<uniform> u_params: SmaaParams;
 @group(0) @binding(1) var u_linear_smp: sampler;
@@ -908,9 +913,9 @@ fn fs_smaa_blend(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
   // The right and upper neighbours own the edges on those sides; they store what this pixel takes from them.
   let right = select(0.0, textureSampleLevel(u_weights_tex, u_linear_smp, uv + dx, 0.0).b, uv.x + dx.x < 1.0);
   let up = select(0.0, textureSampleLevel(u_weights_tex, u_linear_smp, uv + dy, 0.0).a, uv.y + dy.y < 1.0);
-  let sum = left + right + down + up;
+  let sum = (left + right + down + up) * u_params.intensity;
   if (sum <= 0.0) { return center; }
-  let scale = 1.0 / max(sum, 1.0);
+  let scale = u_params.intensity / max(sum, 1.0);
   let total = min(sum, 1.0);
   // RGB is straight alpha on input/output. Mix associated linear light so hidden colours in transparent texels
   // cannot bleed into edges.

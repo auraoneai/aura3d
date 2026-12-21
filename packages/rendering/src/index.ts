@@ -421,6 +421,8 @@ export { createExternalParityDepthBinding, runExternalParitySSAO } from "./postp
 export { runExternalParityDepthOfField } from "./postprocess/DepthOfFieldPass";
 export { runExternalParityColorGrade } from "./postprocess/ColorGradingPass";
 export type { ExternalParityColorGradePreset } from "./postprocess/ColorGradingPass";
+export { smaaPixels, smaaEdgeModeIndex, validateSmaaOptions } from "./reference/SmaaPixels";
+export type { SmaaEdgeMode, SmaaOptions, SmaaResult } from "./reference/SmaaPixels";
 export { PostProcessComposer, createPostProcessCapabilityReport } from "./postprocess/EffectComposer";
 export type { PostGraphReport, PostInsertAt, PostPassDescriptor, PostPipelineOptions, PostSpace } from "./contracts/post";
 export type { NativePostEffect } from "./post/NativeEffectShaders";

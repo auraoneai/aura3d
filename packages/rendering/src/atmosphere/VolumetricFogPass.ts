@@ -76,9 +76,15 @@ export interface VolumetricFogPassInput {
   readonly sunColor: readonly [number, number, number];
   readonly ambientColor: readonly [number, number, number];
   readonly clouds?: CloudDeck | null;
+  /**
+   * `atmosphere.volumetric.noise` (resolved by `resolveVolumetricNoise`): the medium's density is multiplied by
+   * `1 + (n · 2 − 1) · noiseStrength`, n a 3D value noise at `(p − noiseWind · noiseSpeed · t) · noiseScale`.
+   * Absent / strength 0 = a uniform medium (the pre-noise frame).
+   */
   readonly noiseScale?: number;
   readonly noiseSpeed?: number;
   readonly noiseStrength?: number;
+  readonly noiseWind?: readonly [number, number, number];
   /** Scene depth texture for the apply pass. */
   readonly sceneDepth: Texture | null;
   readonly depthLinearize: readonly [number, number, number, number];
@@ -116,6 +122,7 @@ const VOLUMETRIC_INJECT_PORTABLE_BINDINGS: readonly PortableShaderBinding[] = [
   { name: "u_noiseScale", kind: "float" },
   { name: "u_noiseSpeed", kind: "float" },
   { name: "u_noiseStrength", kind: "float" },
+  { name: "u_noiseWind", kind: "vec3" },
   { name: "u_time", kind: "float" },
   { name: "u_sunDirection", kind: "vec3" },
   { name: "u_sunColor", kind: "vec3" },
@@ -252,7 +259,7 @@ fn a3dHG(mu: f32, g: f32) -> f32 {
   let relative = (aura.u_invView * vec4<f32>(viewDir * zk, 0.0)).xyz;
   let p = aura.u_cameraPosition + relative;
   var sigma = a3dInjectHeightDensity(p) + a3dInjectVolumeDensity(p);
-  if (aura.u_noiseStrength > 0.0) { sigma += (a3dVolNoise(p * aura.u_noiseScale + vec3<f32>(0.0, 0.0, -aura.u_time * aura.u_noiseSpeed)) * 2.0 - 1.0) * aura.u_noiseStrength; }
+  if (aura.u_noiseStrength > 0.0) { sigma *= max(0.0, 1.0 + (a3dVolNoise((p - aura.u_noiseWind * (aura.u_time * aura.u_noiseSpeed)) * aura.u_noiseScale) * 2.0 - 1.0) * aura.u_noiseStrength); }
   sigma = clamp(sigma, 0.0, 100.0);
   let cloud = a3dCloudDensity(relative);
   if (sigma + cloud <= 0.0) { return vec4<f32>(0.0); }
@@ -465,6 +472,7 @@ export class VolumetricFogPass {
     const noiseScale = input.noiseScale ?? 0;
     const noiseSpeed = input.noiseSpeed ?? 0;
     const noiseStrength = input.noiseStrength ?? 0;
+    const noiseWind = input.noiseWind ?? [0, 0, 1];
     const geometry = fullscreenTriangle();
     const vertexBuffer = geometry.vertexBuffer.upload(this.device);
 
@@ -475,7 +483,7 @@ export class VolumetricFogPass {
     const volumes = packFogVolumes(input.volumes);
     const inject = this.program("inject");
     const lighting = this.grid.temporal ? JSON.stringify([input.sunColor, input.sunDirection, input.ambientColor, packed, ...volumes,
-      input.clouds?.bounds, input.clouds?.tint, input.clouds?.environment?.seed, noiseScale, noiseStrength, noiseSpeed]) : "";
+      input.clouds?.bounds, input.clouds?.tint, input.clouds?.environment?.seed, noiseScale, noiseStrength, noiseSpeed, noiseWind]) : "";
     const prev = this.previous;
     const historyValid = Boolean(this.grid.temporal && !ctx.cameraCut && prev && vp &&
       camera && camera.projection !== "orthographic" &&
@@ -518,6 +526,7 @@ export class VolumetricFogPass {
       u.set("u_noiseScale", noiseScale);
       u.set("u_noiseSpeed", noiseSpeed);
       u.set("u_noiseStrength", noiseStrength);
+      u.set("u_noiseWind", [noiseWind[0], noiseWind[1], noiseWind[2]]);
       u.set("u_time", ctx.timeSeconds);
       u.set("u_sunDirection", [...input.sunDirection]);
       u.set("u_sunColor", [...input.sunColor]);

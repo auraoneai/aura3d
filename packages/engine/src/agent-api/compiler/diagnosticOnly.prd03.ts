@@ -14,7 +14,6 @@ export const PRD03_DIAGNOSTIC_ONLY_FIELDS: Readonly<Record<string, { readonly re
   "effect.colorGrade.shadows": { reason: "C-13: recorded, no legacy consumer; Phase 5/6 grade v2", ownerPrd: 3 },
   "effect.colorGrade.highlights": { reason: "C-13: recorded, no legacy consumer; Phase 5/6 grade v2", ownerPrd: 3 },
   "effect.colorGrade.lut": { reason: "C-13: LUT authoring recorded, no legacy consumer; Phase 5 v2 LUT stage", ownerPrd: 3 },
-  "effect.antiAlias.intensity": { reason: "C-13: mode selects the pass; intensity has no FXAA consumer", ownerPrd: 3 }
 };
 
 /**

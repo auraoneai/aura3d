@@ -141,6 +141,8 @@ precision highp float;
 uniform sampler2D u_weights;
 uniform sampler2D u_color;
 uniform vec2 u_resolution;
+// effects.antiAlias({ intensity }): scales every blend weight; drivers bind 1 for the full filter.
+uniform float u_aaIntensity;
 in vec2 v_uv;
 out vec4 outColor;
 
@@ -167,9 +169,9 @@ vec4 SMAANeighborhoodBlendingPS(vec2 uv) {
   // The right and upper neighbours own the edges on those sides; they store what this pixel takes from them.
   float right = uv.x + dx.x < 1.0 ? texture(u_weights, uv + dx).b : 0.0;
   float up = uv.y + dy.y < 1.0 ? texture(u_weights, uv + dy).a : 0.0;
-  float sum = left + right + down + up;
+  float sum = (left + right + down + up) * u_aaIntensity;
   if (sum <= 0.0) return center;
-  float scale = 1.0 / max(sum, 1.0);
+  float scale = u_aaIntensity / max(sum, 1.0);
   float total = min(sum, 1.0);
   vec4 premultiplied = vec4(a3dToLinear(center.rgb) * center.a, center.a) * (1.0 - total);
   premultiplied += a3dPremultipliedLinear(texture(u_color, uv - dx)) * (left * scale);

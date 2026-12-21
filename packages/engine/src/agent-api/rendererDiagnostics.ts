@@ -91,6 +91,7 @@ export function createRendererDiagnosticReport(
       {
         colorGrade: Boolean(colorGradeNode),
         fxaa: fxaaRequested,
+        smaa: (antiAliasNode?.mode as string | undefined) === "smaa",
         outline: Boolean(outlineNode),
         ssr: Boolean(ssrNode),
         depthOfField: Boolean(dofNode),
@@ -303,6 +304,7 @@ function requestedRendererPostProcessPasses(
   extra: {
     readonly colorGrade?: boolean;
     readonly fxaa?: boolean;
+    readonly smaa?: boolean;
     readonly outline?: boolean;
     readonly ssr?: boolean;
     readonly depthOfField?: boolean;
@@ -310,7 +312,7 @@ function requestedRendererPostProcessPasses(
     readonly taaWithheld?: boolean;
   } = {}
 ): readonly string[] {
-  if (!hasBloom && !ambientOcclusion && !contactOcclusion && !extra.colorGrade && !extra.fxaa
+  if (!hasBloom && !ambientOcclusion && !contactOcclusion && !extra.colorGrade && !extra.fxaa && !extra.smaa
     && !extra.outline && !extra.ssr && !extra.depthOfField && !extra.motionBlurWithheld && !extra.taaWithheld) return [];
   const passes = ["render"];
   if (ambientOcclusion || contactOcclusion) passes.push("ssao");
@@ -320,6 +322,7 @@ function requestedRendererPostProcessPasses(
   if (extra.depthOfField) passes.push("depth-of-field");
   if (extra.outline) passes.push("outline");
   if (extra.fxaa) passes.push("fxaa");
+  if (extra.smaa) passes.push("smaa");
   // Withheld intents stay visible in the request list with an explicit suffix
   // so requested-vs-actual never silently agrees on an unexecuted pass.
   if (extra.motionBlurWithheld) passes.push("motion-blur");

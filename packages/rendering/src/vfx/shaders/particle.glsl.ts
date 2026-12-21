@@ -17,10 +17,15 @@ export interface ParticleProgramDefines {
   readonly fogAnalytic: boolean;
   /** Atlas texels are straight (non-premultiplied) alpha — premultiply after the sRGB decode (procedural flipbook sheets). */
   readonly straightAlpha?: boolean;
+  /** `effects.flipbook({ atlas })` per-frame rects: frame f samples `u_frameRects[f]` instead of a grid cell. */
+  readonly frameRects?: boolean;
 }
 
+/** Size of the `u_frameRects` uniform array (one vec4 rect per frame). */
+export const PARTICLE_MAX_FRAME_RECTS = 64;
+
 export function particleProgramKey(d: ParticleProgramDefines): string {
-  return `prd07.particle.${d.stretch ? "S" : ""}${d.frameBlend ? "F" : ""}${d.softParticles ? "O" : ""}${d.blendAdditive ? "B" : ""}${d.blendAdditiveFallback ? "A" : ""}${d.unpremultiplyOutput ? "U" : ""}${d.proceduralSoftDot ? "P" : ""}${d.fogAnalytic ? "G" : ""}${d.straightAlpha ? "T" : ""}`;
+  return `prd07.particle.${d.stretch ? "S" : ""}${d.frameBlend ? "F" : ""}${d.softParticles ? "O" : ""}${d.blendAdditive ? "B" : ""}${d.blendAdditiveFallback ? "A" : ""}${d.unpremultiplyOutput ? "U" : ""}${d.proceduralSoftDot ? "P" : ""}${d.fogAnalytic ? "G" : ""}${d.straightAlpha ? "T" : ""}${d.frameRects ? "R" : ""}`;
 }
 
 const VERT_BODY = `
@@ -40,6 +45,9 @@ uniform mat4 u_view;
 uniform mat4 u_viewProjection;
 uniform vec4 u_atlasRect;
 uniform vec2 u_grid;
+#ifdef FRAME_RECTS
+uniform vec4 u_frameRects[64];
+#endif
 // Largest on-screen particle diameter as a fraction of the viewport height; 0 leaves the size uncapped.
 uniform float u_maxScreen;
 
@@ -98,8 +106,15 @@ void main() {
   v_frameT = f - f0;
   vec2 cell = vec2(1.0) / u_grid;
   vec2 local = a_corner * 0.5 + 0.5;
+#ifdef FRAME_RECTS
+  vec4 r0 = u_frameRects[int(f0)];
+  vec4 r1 = u_frameRects[int(f1)];
+  v_uv0 = r0.xy + local * r0.zw;
+  v_uv1 = r1.xy + local * r1.zw;
+#else
   v_uv0 = u_atlasRect.xy + (vec2(mod(f0, u_grid.x), u_grid.y - 1.0 - floor(f0 / u_grid.x)) + local) * cell * u_atlasRect.zw;
   v_uv1 = u_atlasRect.xy + (vec2(mod(f1, u_grid.x), u_grid.y - 1.0 - floor(f1 / u_grid.x)) + local) * cell * u_atlasRect.zw;
+#endif
   v_color = a_color;
   v_fog = a_rotFrameMisc.z;
 }
@@ -225,7 +240,7 @@ export function particleVertexSource(d: ParticleProgramDefines): string {
   return `#version 300 es
 precision highp float;
 precision highp int;
-${define("STRETCH", d.stretch)}${VERT_BODY}`;
+${define("STRETCH", d.stretch)}${d.frameRects ? "#define FRAME_RECTS 1\n" : ""}${VERT_BODY}`;
 }
 
 /** Full fragment stage source for a define set. */

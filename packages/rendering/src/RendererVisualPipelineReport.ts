@@ -59,7 +59,8 @@ export type RendererVisualPostprocessPassName =
   | "ssr"
   | "taa"
   | "outline"
-  | "fxaa";
+  | "fxaa"
+  | "smaa";
 
 export type RendererUnsupportedVisualCapability =
   | "display-p3-output"
@@ -83,6 +84,7 @@ export interface RendererVisualPostprocessDescriptor {
   readonly taa?: TAAOptions | false;
   readonly outline?: OutlineOptions | boolean;
   readonly fxaa?: FXAAOptions | boolean;
+  readonly smaa?: import("./reference/SmaaPixels").SmaaOptions | boolean;
 }
 
 export interface RendererCanvasBackingInput {
@@ -669,6 +671,7 @@ function collectPostprocessPassNames(postprocess: RendererVisualPostprocessDescr
   if (postprocess.taa) passes.push("taa");
   if (postprocess.outline) passes.push("outline");
   if (postprocess.fxaa) passes.push("fxaa");
+  if (postprocess.smaa) passes.push("smaa");
   return passes;
 }
 
