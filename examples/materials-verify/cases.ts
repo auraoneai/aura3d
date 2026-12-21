@@ -45,7 +45,7 @@ function row(materials: readonly PbrOptions[], names: readonly string[] = []): S
   let built = stage();
   const start = -((materials.length - 1) * SPACING) / 2;
   materials.forEach((options, index) => {
-    built = built.add(primitives.sphere({ name: names[index] ?? `sphere-${index}`, position: [start + index * SPACING, 0, 0], scale: 0.5, material: material.pbr(options) }));
+    built = built.add(primitives.sphere({ name: names[index] ?? `sphere-${index}`, position: [start + index * SPACING, 0, 0], material: material.pbr(options) }));
   });
   return built;
 }

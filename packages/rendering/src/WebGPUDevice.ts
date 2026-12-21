@@ -1198,6 +1198,11 @@ class WebGPUShaderProgram implements RenderShaderProgram {
   public sharedUniformSizes: readonly number[] = [];
   /** 6.0 a3d_ssr: a portable program whose fragment also returns the SSR material guides (locations 1 and 2). */
   public writesSsrGuides = false;
+  /**
+   * A portable program whose stages never read `aura.<uniform>`. An automatic pipeline layout omits a binding no stage
+   * uses, while the draw always supplies the uniform buffer, so such a program needs an explicit layout.
+   */
+  public portableUniformUnused = false;
 
   constructor(
     public readonly id: number,
@@ -3754,6 +3759,8 @@ export class WebGPUDevice implements RenderDevice {
     shader.nativeInputs = nativeVertexInputs(nativeSources.vertex, nativeSources.entryPoints[0]);
     shader.sharedUniformSizes = Object.freeze([...(sources.webgpu?.sharedUniformSizes ?? [])]);
     shader.writesSsrGuides = nativeSources.uniformLayout === "portable" && sources.webgpu?.ssrGuides === true;
+    shader.portableUniformUnused = nativeSources.uniformLayout === "portable"
+      && ![nativeSources.vertex, nativeSources.fragment].some((code) => /\baura\s*\./.test(code.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "")));
     shader.projectionOverride = declaresZeroToOneProjectionOverride(nativeSources.vertex);
     this.shaders.add(shader);
     if (nativeSources.weighted) this.#weightedShaders.add(shader);
@@ -10421,7 +10428,8 @@ export class WebGPUDevice implements RenderDevice {
     }
     const resources = command.nativeStorageBindings ?? [];
     const declarations = shader.storageBindings;
-    if (bindingIndex === 1 && !declarations && !shader.sharedUniformSizes.length) return null;
+    if (bindingIndex === 1 && !declarations && !shader.sharedUniformSizes.length
+      && !(shader.portableUniformUnused && this.device.createBindGroupLayout && this.device.createPipelineLayout)) return null;
     if (resources.length && !declarations) {
       throw new RenderDeviceError("Portable texture bindings require explicit shader storage metadata", "WEBGPU_PORTABLE_STORAGE_GROUP_UNSUPPORTED");
     }

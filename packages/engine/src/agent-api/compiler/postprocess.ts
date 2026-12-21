@@ -73,11 +73,12 @@ function linkRootDofTwin(legacy: RendererPostProcessOptions["depthOfField"], nat
  * "never set" answer High, except in GU47 E-G's `A3D_QR_TIERS` post-only mode
  * (`tiers.post`): once the app has rendered a frame, its device's tier
  * (capped at High, `resolvePostOnlyTier`), so phones stop paying for High
- * post while the rest of the tiers lane stays off.
+ * post while the rest of the tiers lane stays off. Otherwise the mount tier answers: the tier `renderer.quality`
+ * names, else `medium` on coarse pointers and `high` elsewhere (`visualDefaultsTier`).
  */
 export function resolvePostQualityTier(requested: AuraQualityTier | "auto" | null, canvas?: HTMLCanvasElement | OffscreenCanvas): AuraQualityTier {
   if (requested && requested !== "auto") return requested;
-  return runtimeQualityStateFor(canvas)?.postTier ?? postOnlyTierFor(canvas) ?? (mediaMatches("(pointer: coarse)") ? "medium" : "high");
+  return runtimeQualityStateFor(canvas)?.postTier ?? postOnlyTierFor(canvas) ?? visualDefaultsFor(canvas)?.tier ?? (mediaMatches("(pointer: coarse)") ? "medium" : "high");
 }
 
 /** Stable mounted owner and original scene, before any per-frame wrapper is built. */

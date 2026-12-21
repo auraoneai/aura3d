@@ -88,6 +88,18 @@ async function capture(app: AuraApp): Promise<Frame> {
   return { width: image.width, height: image.height, data: context.getImageData(0, 0, image.width, image.height).data };
 }
 
+/** Steps one frame and reads the canvas in the same task: the presented frame itself, with that step's object motion. */
+function stepAndRead(app: AuraApp, stage: HTMLElement): Frame {
+  app.step(DT);
+  const source = stage.querySelector("canvas")!;
+  const canvas = document.createElement("canvas");
+  canvas.width = source.width; canvas.height = source.height;
+  const context = canvas.getContext("2d", { willReadFrequently: true })!;
+  context.drawImage(source, 0, 0);
+  keepOnPage(canvas);
+  return { width: canvas.width, height: canvas.height, data: context.getImageData(0, 0, canvas.width, canvas.height).data };
+}
+
 const luma = (frame: Frame, x: number, y: number): number => {
   const o = (Math.min(frame.height - 1, Math.max(0, y)) * frame.width + Math.min(frame.width - 1, Math.max(0, x))) * 4;
   return (0.2126 * frame.data[o]! + 0.7152 * frame.data[o + 1]! + 0.0722 * frame.data[o + 2]!) / 255;
@@ -392,7 +404,8 @@ const motionBlurObject: TemporalCase = {
       let angle = 0;
       // 9 rad/s: spoke tips 0.8 m out move ~0.12 m per frame, tens of pixels at this framing.
       await stepFrames(app, this.warmupFrames, () => { angle += 9 * DT; wheel.setRotation(0, 0, angle); });
-      return { app, frame: await capture(app) };
+      angle += 9 * DT; wheel.setRotation(0, 0, angle);
+      return { app, frame: stepAndRead(app, stage) };
     };
     const sharp = await run(false);
     const sharpFrame = sharp.frame; sharp.app.dispose();

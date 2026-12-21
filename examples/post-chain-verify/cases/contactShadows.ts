@@ -4,8 +4,8 @@
  * builds `contactShadowCases[id]({ contact })`, and sets `data-aura3d-ready` after the first complete frame plus
  * `settleSeconds`. `?contact=off` builds the same frame without the effect: pass criteria compare the two captures.
  *
- * Every case puts a 1 m subject on a floor so its base meets the floor inside the march length, with each light placed
- * so the shadow map alone leaves a gap at the contact line (light high above, short subject, map bias). The pass
+ * Every case puts a 1 m subject on a floor so its base meets the floor inside the march length. The subject does not cast
+ * into the shadow maps (a map shadow would already cover the whole march length), so the pair isolates the effect. The pass
  * criteria and frame budgets are listed in `examples/post-chain-verify/cases-contact-shadows.json`.
  */
 import { camera, effects, lights, material, primitives, scene, type AuraSceneBuilder } from "@aura3d/engine";
@@ -29,8 +29,9 @@ function stage(floorMaterial = material.pbr({ color: "#9aa2ae", roughness: 0.85 
     .add(primitives.plane({ name: "floor", size: [10, 10], material: floorMaterial, castShadow: false, receiveShadow: true }));
 }
 
+/** The subject stays out of the shadow maps, so every dark floor pixel beside it comes from the contact march. */
 const subject = (x = 0, color = "#e2e8f0") =>
-  primitives.box({ name: `subject-${x}`, size: [1, 1, 1], material: material.pbr({ color, roughness: 0.6 }), castShadow: true }).position(x, 0.5, 0);
+  primitives.box({ name: `subject-${x}`, size: [1, 1, 1], material: material.pbr({ color, roughness: 0.6 }), castShadow: false }).position(x, 0.5, 0);
 
 const withContact = (builder: AuraSceneBuilder, ctx: ContactShadowCaseContext): AuraSceneBuilder =>
   ctx.contact ? builder.add(effects.contactShadows(CONTACT)) : builder;

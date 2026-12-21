@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CONSUMED_EFFECT_VALUES, lowerEffectNode } from "../../../packages/engine/src/production-runtime/effects/EffectNodeLowering";
-import { RENDERER_PASS_EFFECTS } from "../../../packages/engine/src/agent-api/vfx/lookLint";
+import { PARTICLE_SYSTEM_EFFECTS, RENDERER_PASS_EFFECTS } from "../../../packages/engine/src/agent-api/vfx/lookLint";
 import { lookLint } from "../../../packages/engine/src/contracts/looks";
 import { registerPrd07LookLintRules } from "../../../packages/engine/src/agent-api/vfx/lookLint";
 import type { AuraSceneSnapshot } from "../../../packages/engine/src/agent-api/nodes/types";
@@ -14,6 +14,11 @@ describe("look/fake-effect-names: renderer-pass effects are never 'pixel-less'",
       return lowered.type === "other" && RENDERER_PASS_CONSUMERS.has(lowered.consumer);
     });
     expect([...RENDERER_PASS_EFFECTS].sort()).toEqual([...expected].sort());
+  });
+
+  it("a running app reports no consumed effect as pixel-less", () => {
+    const covered = new Set([...RENDERER_PASS_EFFECTS, ...PARTICLE_SYSTEM_EFFECTS]);
+    expect(CONSUMED_EFFECT_VALUES.filter((effect) => !covered.has(effect))).toEqual([]);
   });
 
   it("fog/bloom/colour grade are not reported while an unbacked rain emitter still is", () => {
