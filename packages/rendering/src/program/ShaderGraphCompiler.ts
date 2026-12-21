@@ -1,3 +1,4 @@
+import { CONTACT_SHADOW_LIGHT_FACTOR_GLSL, contactShadowLightFactorWgsl } from "../shaders/chunks/contact_shadow_mask.glsl";
 import { graphPcssGlsl, graphPcssWgsl } from "../shadows/GraphPcss";
 import { graphSurface, surfaceModel, validateSurface } from "./GraphSurface";
 import { GRAPH_CLIPPING_GLSL, GRAPH_CLIPPING_WGSL } from "../shaders/portableClipping";
@@ -1532,11 +1533,7 @@ uniform sampler2D u_contactShadowMask;
 uniform float u_contactShadowMaskStrength;
 uniform vec2 u_contactShadowMaskViewport;
 uniform float u_contactShadowLightIndex;
-float auraGraphContactShadow(vec2 screen) {
-  if (u_contactShadowMaskStrength <= 0.0) return 1.0;
-  float mask = textureLod(u_contactShadowMask, screen / u_contactShadowMaskViewport, 0.0).r;
-  return mix(1.0, mask, clamp(u_contactShadowMaskStrength, 0.0, 1.0));
-}
+${CONTACT_SHADOW_LIGHT_FACTOR_GLSL}
 // @graph-shadow end contact
 // @graph-shadow begin directional
 uniform sampler2D u_shadowMapTexture;
@@ -1802,7 +1799,7 @@ AuraGraphLight auraGraphSampleLight(ivec2 list, int i, vec3 world, vec3 n) {
   if (s.z > 0.5 && d.w < 0.5) visibility *= auraGraphShadow(world, n, l);
 // @graph-shadow end directional
 // @graph-shadow begin contact
-  if (s.z > 0.5 && d.w < 0.5 && index == int(u_contactShadowLightIndex)) visibility *= auraGraphContactShadow(gl_FragCoord.xy);
+  visibility *= a3dContactShadowLightFactor(index);
 // @graph-shadow end contact
 // @graph-shadow begin cascade
   if (s.z > 0.5 && d.w < 0.5) visibility *= auraGraphSunShadow(world, n, l);
@@ -1855,11 +1852,7 @@ fn auraGraph${title}Pcf(uv: vec2<f32>, depth: f32, n: vec3<f32>, l: vec3<f32>) -
 
 const GRAPH_DIRECT_WGSL = `
 // @graph-shadow begin contact
-fn auraGraphContactShadow(screen: vec2<f32>) -> f32 {
-  if (aura.u_contactShadowMaskStrength <= 0.0) { return 1.0; }
-  let mask = textureSampleLevel(u_contactShadowMaskTexture, u_contactShadowMaskSampler, screen / aura.u_contactShadowMaskViewport, 0.0).r;
-  return mix(1.0, mask, clamp(aura.u_contactShadowMaskStrength, 0.0, 1.0));
-}
+${contactShadowLightFactorWgsl("auraGraphContactShadowLight", "u_contactShadowMaskTexture", "u_contactShadowMaskSampler", "aura.u_contactShadowLightSlots", "aura.u_contactShadowMaskLayout", "aura.u_contactShadowMaskStrength", "aura.u_contactShadowMaskViewport")}
 // @graph-shadow end contact
 ${VARIANCE_RECEIVER_WGSL}
 fn auraGraphSamplePixel(image: texture_2d<f32>, imageSampler: sampler, pixel: vec2<i32>) -> vec4<f32> {
@@ -2071,7 +2064,7 @@ fn auraGraphSampleLight(list: vec2<i32>, i: i32, world: vec3<f32>, n: vec3<f32>,
   if (s.z > 0.5 && d.w < 0.5) { visibility *= auraGraphShadow(world, n, l, contactScreen); }
 // @graph-shadow end directional
 // @graph-shadow begin contact
-  if (s.z > 0.5 && d.w < 0.5 && lightIndex == i32(aura.u_contactShadowLightIndex)) { visibility *= auraGraphContactShadow(contactScreen); }
+  visibility *= auraGraphContactShadowLight(lightIndex, contactScreen);
 // @graph-shadow end contact
 // @graph-shadow begin cascade
   if (s.z > 0.5 && d.w < 0.5) { visibility *= auraGraphSunShadow(world, n, l, contactScreen); }
