@@ -86,7 +86,7 @@ const EXPECTED: Readonly<Record<string, string>> = {
   "lit-ibl:wgsl": "9c1fb0aed4569919721cd3b28f87fba9455fe32c37898f6a8c8ea8a5aa979405",
   "lit-rim:glsl300es": "e23c87e9a86791e0998791c5421d839aadd765ae4cbc9cd2db8c14c7dfb8cd36",
   "lit-rim:wgsl": "63bfbd4a5b3dcb89335089719d2f0a24d32a9289aa5385171291777f29ffb710",
-  "lit-clearcoat:glsl300es": "2f1e801fcdba43f93f4a6c36642f7da5c18aaeb6199095e5639d82cfe463e772",
+  "lit-clearcoat:glsl300es": "765cc8790dd4d37c9dafbed52db7578b7d97d0b7bc3286a4a9600a215005f42b",
   "lit-clearcoat:wgsl": "23c36de8f1ce2753f4c370502a0756ca023710e4c86b2118cddd3660aa43bf9f",
   "lit-direct-output:glsl300es": "cb27afdf015d668c82bf8f4bd216ed7f013dc1757b89267f96f93828cb9b3b20",
   "lit-direct-output:wgsl": "ebc219b6dedb0f1011b7df2f26d363eef26f0242b14073e369d2c3e4debac9b2",

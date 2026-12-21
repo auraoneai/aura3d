@@ -608,9 +608,11 @@ describe("WebGPU-shaped renderer transmission", () => {
       if (direct) expect(passLabels.lastIndexOf("opaque-pass")).toBeGreaterThan(copyPass);
       expect(glassPass).toBeGreaterThan(direct ? passLabels.lastIndexOf("opaque-pass") : copyPass);
       if (mappedVolume) {
-        const bindings = groups.find((group) => group.entries.some((entry) => entry.binding === 59));
-        expect(bindings?.entries.map((entry) => entry.binding)).toEqual(expect.arrayContaining([54, 55, 59, 60, 61, 62]));
-        expect((bindings!.entries.find((entry) => entry.binding === 60)!.resource as { texture: unknown }).texture).toBe(device.getNativeTexture(map));
+        // The transmission and thickness maps are one texture with one sampler state: the transmission slot reads the
+        // thickness binding (61/62, the owner in lobe order) instead of taking its own (59/60).
+        const bindings = groups.find((group) => group.entries.some((entry) => entry.binding === 61));
+        expect(bindings?.entries.map((entry) => entry.binding)).toEqual(expect.arrayContaining([54, 55, 61, 62]));
+        expect(bindings?.entries.some((entry) => entry.binding === 59 || entry.binding === 60)).toBe(false);
         expect((bindings!.entries.find((entry) => entry.binding === 62)!.resource as { texture: unknown }).texture).toBe(device.getNativeTexture(map));
       }
       expect(renderer.transmissionDiagnostics()).toMatchObject([{ targetActive: true, mipCount: direct ? 3 : 2 }]);

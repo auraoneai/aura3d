@@ -43,6 +43,12 @@ export interface MaterialExtensionFeature {
   readonly maps: readonly string[];
   /** UV selection is structural; per-slot transforms remain live uniforms. */
   readonly mapUvSets?: Readonly<Record<string, 0 | 1 | 2 | 3>>;
+  /**
+   * Slots of this extension that read another active slot's sampler because both bind the same texture with the same
+   * sampler state (glTF packs, for example, clearcoat R and clearcoat roughness G in one image): slot -> slot owning the
+   * sampler. The program declares one sampler for the group; each slot keeps its own UV set, transform and channel.
+   */
+  readonly mapShares?: Readonly<Record<string, string>>;
   readonly bits: Readonly<Record<string, string | number | boolean>>;
 }
 

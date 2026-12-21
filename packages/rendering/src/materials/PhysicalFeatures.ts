@@ -364,6 +364,17 @@ function textureParamNames(slot: string): TextureParamNames {
   return names;
 }
 
+const textureShareIds = new WeakMap<object, number>();
+let nextTextureShareId = 1;
+/** Texture identity plus every sampler field that changes a sample: equal keys can read through one sampler binding. */
+function textureShareKey(binding: TextureBinding): string {
+  const texture = binding.texture!;
+  let id = textureShareIds.get(texture);
+  if (id === undefined) { id = nextTextureShareId++; textureShareIds.set(texture, id); }
+  const sampler = binding.sampler;
+  return `${id}|${sampler.minFilter}|${sampler.magFilter}|${sampler.addressU}|${sampler.addressV}|${sampler.addressW ?? ""}|${sampler.maxAnisotropy}|${sampler.mirror}|${sampler.compare ?? ""}|${sampler.compareFunction ?? ""}`;
+}
+
 function computeLivePhysicalMapFeatures<T extends PhysicalFeatureSet>(
   record: T,
   source: { getParameter(name: string): UniformValue | undefined },
@@ -440,6 +451,23 @@ function computeLivePhysicalMapFeatures<T extends PhysicalFeatureSet>(
     }
     return { ...ext, maps: [...slots], mapUvSets, bits };
   });
+  // Lobe slots that bind the same texture with the same sampler state share one sampler in the program (glTF packs
+  // clearcoat R / roughness G, sheen colour RGB / roughness A, iridescence R / thickness G and similar pairs into one
+  // image). The first slot in lobe order owns it; each slot keeps its UV set, transform and channel.
+  const owners = new Map<string, string>();
+  const sharedExtensions = resolvedExtensions.map((ext) => {
+    if (!PHYSICAL_LOBE_MAP_BITS[ext.lobe] || ext.maps.length === 0) return ext;
+    const shares: Record<string, string> = {};
+    for (const slot of ext.maps) {
+      const binding = source.getParameter(textureParamNames(slot).texture);
+      if (!isTextureBinding(binding) || !binding.texture) continue;
+      const key = textureShareKey(binding);
+      const owner = owners.get(key);
+      if (owner === undefined) owners.set(key, slot);
+      else shares[slot] = owner;
+    }
+    return Object.keys(shares).length ? { ...ext, mapShares: shares } : ext;
+  });
   // Keep authored factors and maps for animation. Only the live render key drops inactive lobes.
   const factorAllowsLobe = (name: string) => {
     const value = source.getParameter(name);
@@ -454,7 +482,7 @@ function computeLivePhysicalMapFeatures<T extends PhysicalFeatureSet>(
   // volume then attenuates by Beer-Lambert).
   const hasDiffuseTransmission = resolvedExtensions.some((ext) =>
     (ext.lobe === "diffuse-transmission" || ext.lobe === "KHR_materials_diffuse_transmission"));
-  const extensions = resolvedExtensions.filter((ext) => {
+  const extensions = sharedExtensions.filter((ext) => {
     switch (ext.lobe) {
       case "transmission": case "KHR_materials_transmission": return hasTransmission;
       case "volume": case "KHR_materials_volume":

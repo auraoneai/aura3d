@@ -29,7 +29,11 @@ const FACTORS: Readonly<Record<string, Record<string, unknown>>> = {
   KHR_materials_diffuse_transmission: { diffuseTransmissionFactor: 1, diffuseTransmissionColorFactor: [1, 1, 1] }
 };
 
-export function lobeTextureSphere(extensionNames: readonly string[], options: { readonly skinned?: boolean } = {}): Buffer {
+/**
+ * `packed: true` makes every texture property reference one shared image and texture (index 0), as glTF exporters do
+ * when they pack extension channels (clearcoat R + roughness G, sheen colour RGB + roughness A, ...) into one map.
+ */
+export function lobeTextureSphere(extensionNames: readonly string[], options: { readonly skinned?: boolean; readonly packed?: boolean } = {}): Buffer {
   const around = 48, down = 24;
   const positions: number[] = [], uvs: number[] = [], indices: number[] = [];
   for (let row = 0; row <= down; row += 1) {
@@ -64,6 +68,11 @@ export function lobeTextureSphere(extensionNames: readonly string[], options: { 
     const entry: Record<string, unknown> = { ...FACTORS[name] };
     let slotIndex = 0;
     for (const [property, color] of Object.entries(slots)) {
+      if (options.packed) {
+        if (textures.length === 0) textures.push({ source: builder.image(encodePng(2, 2, [[255, 200, 128, 220], [255, 200, 128, 220], [255, 200, 128, 220], [255, 200, 128, 220]]), "image/png") });
+        entry[property] = { index: 0 };
+        continue;
+      }
       const image = builder.image(encodePng(2, 2, [color, color, color, color]), "image/png");
       textures.push({ source: image });
       entry[property] = { index: textures.length - 1, ...(slotIndex % 2 === 1 ? { texCoord: 1 } : {}) };

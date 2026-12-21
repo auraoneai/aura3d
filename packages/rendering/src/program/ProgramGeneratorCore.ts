@@ -1494,6 +1494,8 @@ function extensionLobeChunks(f: ProgramFeatures, flags: QrFlags | undefined, sta
   const iblSeen = new Set<string>();
   const directSeen = new Set<string>();
   const mapSeen = new Set<string>();
+  // Sampler shares are honoured only when the owning slot is itself an active map of a matched lobe.
+  const activeMapSlots = new Set(f.extensions.filter((e) => lobes.some((l) => matches(e, l))).flatMap((e) => e.maps));
   for (const lobe of lobes) {
     const ext = f.extensions.find((e) => matches(e, lobe));
     if (!ext) continue;
@@ -1519,6 +1521,11 @@ function extensionLobeChunks(f: ProgramFeatures, flags: QrFlags | undefined, sta
         out.mapDeclarations.push(`#define A3D_FRAME_MATCH_${defineToken(slot)} (u_generatedTangentUv == 0.0 || u_generatedTangentUv == ${uvSet + 1}.0)`);
       }
       out.mapDeclarations.push(`uniform mat3 u_${slot}TextureUvTransform;\n#define A3D_LOBE_UV_${defineToken(slot)} (u_${slot}TextureUvTransform * vec3(${uv}, 1.0)).xy`);
+      // A slot binding the same texture and sampler as another active slot reads that slot's sampler (one texture unit).
+      const owner = ext.mapShares?.[slot];
+      if (owner !== undefined && owner !== slot && activeMapSlots.has(owner) && ext.mapShares?.[owner] === undefined) {
+        out.mapDeclarations.push(`#define A3D_SHARE_${defineToken(slot)}\n#define u_${slot}Texture u_${owner}Texture`);
+      }
     }
     emitDeclaration(state, lobe.chunks.pars);
     if (lobe.chunks.fragment && !fragmentSeen.has(lobe.chunks.fragment)) {
