@@ -6,7 +6,10 @@
  * math, strict energy conservation, zero top-level side effects, and `RangeError` input guards.
  */
 
-export type VoxelVec3 = readonly [number, number, number];
+import type { Vec3Tuple as VoxelVec3 } from "@aura3d/math";
+
+/** Readonly `[x, y, z]` tuple: `Vec3Tuple` from `@aura3d/math`, one declaration shared by the voxel lighting and voxel destruction modules. */
+export type { VoxelVec3 };
 export type VoxelResolution = 32 | 64 | 128;
 export type RadianceCacheResolution = 32 | 64;
 export type RadianceCacheBounces = 1 | 2 | 3;

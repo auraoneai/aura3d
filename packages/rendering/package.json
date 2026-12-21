@@ -64,6 +64,10 @@
     "./procedural-soundscape": {
       "types": "./dist/audio/ProceduralSoundscape.d.ts",
       "import": "./dist/audio/ProceduralSoundscape.js"
+    },
+    "./wireframe-edges": {
+      "types": "./dist/geometry/WireframeEdges.d.ts",
+      "import": "./dist/geometry/WireframeEdges.js"
     }
   },
   "main": "./dist/index.js",

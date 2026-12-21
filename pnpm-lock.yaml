@@ -457,6 +457,9 @@ importers:
 
   packages/physics:
     dependencies:
+      '@aura3d/math':
+        specifier: workspace:*
+        version: link:../math
       '@aura3d/physics-rapier':
         specifier: workspace:*
         version: link:../physics-rapier

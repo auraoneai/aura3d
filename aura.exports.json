@@ -519,6 +519,10 @@
       "packages/rendering/src/audio/ProceduralSoundscape.ts"
     ],
     [
+      "@aura3d/rendering/wireframe-edges",
+      "packages/rendering/src/geometry/WireframeEdges.ts"
+    ],
+    [
       "@aura3d/rendering/world",
       "packages/rendering/src/world/index.ts"
     ],
@@ -1139,6 +1143,9 @@
       },
       "./procedural-soundscape": {
         "source": "src/audio/ProceduralSoundscape.ts"
+      },
+      "./wireframe-edges": {
+        "source": "src/geometry/WireframeEdges.ts"
       }
     },
     "packages/scene": {

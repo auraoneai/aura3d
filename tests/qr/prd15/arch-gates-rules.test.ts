@@ -80,6 +80,37 @@ describe("arch-gates unique-ownership", () => {
       "packages/third/src/index.ts": "export const scene = { load() {} };"
     })).toHaveLength(1);
   });
+
+  it("treats a typed const identity alias as the same declaration, but not a wrapper", () => {
+    const pkgs = (engine: string) => checkUniqueOwnership(fixture({
+      "tsconfig.base.json": JSON.stringify({ compilerOptions: { noLib: true, types: [] } }),
+      "aura.exports.json": "{}",
+      "packages/assets/src/index.ts": "export function loadFont(url: string): string { return url; }\n",
+      "packages/engine/src/index.ts": engine
+    }));
+    expect(pkgs(`import { loadFont as _loadFont } from "../../assets/src/index";
+      export const loadFont: typeof _loadFont = _loadFont;`)).toEqual([]);
+    expect(pkgs(`import { loadFont as _loadFont } from "../../assets/src/index";
+      export const loadFont: typeof _loadFont = (url) => _loadFont(url);`)).toHaveLength(1);
+  });
+
+  it("accepts a lean facade that forwards the original loader through a Symbol.for registry", () => {
+    const run = (bound: string) => checkUniqueOwnership(fixture({
+      "tsconfig.base.json": JSON.stringify({ compilerOptions: { noLib: true, types: [] } }),
+      "aura.exports.json": "{}",
+      "packages/assets/src/index.ts": "export function loadDocument() {}\nexport const scene = { load: loadDocument };\n",
+      "packages/engine/src/public/fullSurface.ts": `import { loadDocument, scene as other } from "../../../assets/src/index";
+        void other;
+        (globalThis as any)[Symbol.for("fixture.loader")] = ${bound};`,
+      "packages/engine/src/index.ts": `import "./public/fullSurface";
+        const KEY = Symbol.for("fixture.loader");
+        function make() {}
+        Object.defineProperty(make, "load", { get() { return (globalThis as any)[KEY]; } });
+        export const scene: { (): void; readonly load: () => void } = make as never;`
+    }));
+    expect(run("loadDocument")).toEqual([]);
+    expect(run("() => loadDocument()")).toHaveLength(1);
+  });
 });
 
 describe("arch-gates layering", () => {

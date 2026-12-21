@@ -61,6 +61,7 @@ export const aliasEntries = [
   ["@aura3d/rendering/webgpu", "./packages/rendering/src/webgpu.ts"],
   ["@aura3d/rendering/advanced-runtime", "./packages/rendering/src/advanced-runtime/index.ts"],
   ["@aura3d/rendering/procedural-soundscape", "./packages/rendering/src/audio/ProceduralSoundscape.ts"],
+  ["@aura3d/rendering/wireframe-edges", "./packages/rendering/src/geometry/WireframeEdges.ts"],
   ["@aura3d/rendering/world", "./packages/rendering/src/world/index.ts"],
   ["@aura3d/rendering", "./packages/rendering/src/index.ts"],
   ["@aura3d/controls", "./packages/controls/src/index.ts"],

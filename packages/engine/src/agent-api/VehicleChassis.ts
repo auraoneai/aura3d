@@ -28,7 +28,10 @@
  * than an opinion about a screenshot.
  */
 
-export type VehicleVec3 = readonly [number, number, number];
+import type { VehicleVec3 } from "@aura3d/physics";
+
+/** Readonly `[x, y, z]` tuple; the same declaration `@aura3d/physics` exports for its Pacejka vehicle kit. */
+export type { VehicleVec3 } from "@aura3d/physics";
 
 /** Surface sample under one contact point. */
 export interface VehicleSurfaceSample {

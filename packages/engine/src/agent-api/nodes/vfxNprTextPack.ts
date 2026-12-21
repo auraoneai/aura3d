@@ -52,8 +52,8 @@ import {
   type AudioBandName,
   type AudioBeatEvent,
   type AudioReactiveFrame,
-  type AudioReactiveOptions,
-  type AudioReactiveSource,
+  type AudioReactiveAnalyzerOptions,
+  type AudioReactiveAnalyzerSource,
   type AuraPixelVfxPreset,
   type BlueprintWireframeOptions,
   type BokehDofOptions,
@@ -93,8 +93,8 @@ export type {
   AudioBandName,
   AudioBeatEvent,
   AudioReactiveFrame,
-  AudioReactiveOptions,
-  AudioReactiveSource,
+  AudioReactiveAnalyzerOptions,
+  AudioReactiveAnalyzerSource,
   AuraPixelVfxPreset,
   BlueprintWireframeOptions,
   BokehDofOptions,
@@ -229,7 +229,15 @@ export function effectsGpuParticles(options: AuraGpuParticlesOptions = {}): Aura
 /* 2. effectsAudioReactive                                                   */
 /* ========================================================================= */
 
-export interface AuraAudioReactiveOptions extends AudioReactiveOptions {
+/**
+ * @deprecated Renamed to `AudioReactiveAnalyzerOptions` in `@aura3d/rendering` (the bare name belongs to
+ * `@aura3d/engine/game`'s `audioReactive()` follower). Kept here as an alias.
+ */
+export type AudioReactiveOptions = AudioReactiveAnalyzerOptions;
+/** @deprecated Renamed to `AudioReactiveAnalyzerSource` in `@aura3d/rendering`. Kept here as an alias. */
+export type AudioReactiveSource = AudioReactiveAnalyzerSource;
+
+export interface AuraAudioReactiveOptions extends AudioReactiveAnalyzerOptions {
   readonly name?: string;
 }
 
