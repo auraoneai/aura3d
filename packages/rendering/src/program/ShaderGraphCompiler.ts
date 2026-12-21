@@ -1441,7 +1441,7 @@ function noiseDeclarations(target: ShaderGraphTarget): string {
 fn auraGraph_noiseHash(cell: vec4<f32>) -> f32 {
   let tile = cell - floor(cell / 256.0) * 256.0;
   let bits = vec4<u32>(tile);
-  var h = bits.x * 1664525u ^ bits.y * 1013904223u ^ bits.z * 747796405u ^ bits.w * 2891336453u ^ 277803737u;
+  var h = (bits.x * 1664525u) ^ (bits.y * 1013904223u) ^ (bits.z * 747796405u) ^ (bits.w * 2891336453u) ^ 277803737u;
   h = (h ^ (h >> 16u)) * 2246822519u;
   h = (h ^ (h >> 13u)) * 3266489917u;
   h = h ^ (h >> 16u);

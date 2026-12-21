@@ -284,10 +284,10 @@ function writeViteConfig(tempDir) {
   const cameraFullEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "nodes", "camera.ts");
   const stubCameraRigsEntry = path.join(repoRoot, "packages", "engine", "src", "contracts", "camera.ts");
   const gameCameraRigsEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "GameCameraRigs.ts");
-  const frontierSystemsEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "nodes", "frontierSystems.ts");
+  const frontierSystemsEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "packs", "frontierSystems.ts");
   const underwaterOceanEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "world", "underwaterAndOcean.ts");
-  const directingPackEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "nodes", "directingPack.ts");
-  const nextGenLightingEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "nodes", "nextGenLighting.ts");
+  const directingPackEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "packs", "directingPack.ts");
+  const nextGenLightingEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "packs", "nextGenLighting.ts");
   const looksV64InstallEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "looks", "looksV64Install.ts");
   const materialPurePresetsEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "nodes", "materialPurePresets.ts");
   const instancesPureEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "nodes", "instances.ts");

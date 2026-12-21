@@ -91,7 +91,7 @@ fn curlTurbulence(p: vec3<f32>) -> vec3<f32> {
 }
 
 fn respawnParticle(idx: u32) -> GpuParticle {
-  let baseSeed = idx * 1664525u ^ u32(params.dtTimeCountSeed.w) ^ u32(params.dtTimeCountSeed.y * 1000.0) ^ (u32(params.frameInfo.z) * 2654435761u);
+  let baseSeed = (idx * 1664525u) ^ u32(params.dtTimeCountSeed.w) ^ u32(params.dtTimeCountSeed.y * 1000.0) ^ (u32(params.frameInfo.z) * 2654435761u);
   let r0 = rand01(baseSeed + 1u);
   let r1 = rand01(baseSeed + 2u);
   let r2 = rand01(baseSeed + 3u);
