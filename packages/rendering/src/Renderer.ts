@@ -4431,7 +4431,9 @@ export class Renderer {
     const vp = toMat4(options.viewProjection, "viewProjection");
     for (const item of options.items) {
       const expected = multiplyMat4(vp, toMat4(item.modelMatrix ?? identityMat4(), "modelMatrix", item.label));
-      if (item.modelViewProjectionMatrix && (item.modelViewProjectionMatrix.length !== 16 || !Array.from(item.modelViewProjectionMatrix).every((value, index) => value === expected[index]))) {
+      // Projected items carry the camera product as Float32 (multiplyMat4ToFloat32), so the camera's own product
+      // matches either exactly or as its float32 rounding; anything else is a custom per-item projection.
+      if (item.modelViewProjectionMatrix && (item.modelViewProjectionMatrix.length !== 16 || !Array.from(item.modelViewProjectionMatrix).every((value, index) => value === expected[index] || value === Math.fround(expected[index]!)))) {
         return unsupported("custom per-item projection matrices are unsupported");
       }
     }

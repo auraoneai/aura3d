@@ -8,6 +8,9 @@
  */
 
 import { afterEach, describe, expect, it } from "vitest";
+// The root barrel registers only the core lane (WP04 lean-bundle split); the flag-on
+// draw needs lane prd06's `prd06.deform` feature (the u_boneTexture program).
+import "../../../../packages/rendering/src/lanes/index";
 import { Renderer, SkinnedLitMaterial } from "@aura3d/rendering";
 import { resolveQrFlags } from "../../../../packages/engine/src/contracts/flags";
 import { setRendererQrFlags } from "../../../../packages/rendering/src/renderer/FrameGraph";

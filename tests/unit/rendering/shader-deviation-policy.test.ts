@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(HERE, "..", "..", "..");
-const REGISTER = readFileSync(join(REPO_ROOT, "docs", "rendering", "pbr-gltf-correctness.md"), "utf8");
+// 716c0bd969 archived the Q0 register (unchanged) under docs/archive/rendering; it is still the deviation register.
+const REGISTER = readFileSync(join(REPO_ROOT, "docs", "archive", "rendering", "pbr-gltf-correctness.md"), "utf8");
 
 /**
  * Q0 deviation-policy gate (muse3jsparity-PRD Part Q, box 2).

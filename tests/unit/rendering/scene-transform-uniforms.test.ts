@@ -176,8 +176,9 @@ function expectMatrixClose(actual: UniformValue | undefined, expected: readonly 
 }
 
 function expectVec3Close(actual: UniformValue | undefined, expected: readonly [number, number, number]): void {
-  expect(Array.isArray(actual)).toBe(true);
-  const values = actual as readonly number[];
+  // 8bf5ddc769 (6.1.3 hot path): the forward pass uploads u_cameraPosition as a reused Float32Array.
+  expect(Array.isArray(actual) || actual instanceof Float32Array).toBe(true);
+  const values = Array.from(actual as ArrayLike<number>);
   expect(values).toHaveLength(3);
   for (let index = 0; index < expected.length; index += 1) {
     expect(values[index]).toBeCloseTo(expected[index]!, 6);

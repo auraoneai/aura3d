@@ -229,10 +229,13 @@ test("a malformed input fails only its own resource even when its URL's decode i
 test("an absolute cross-origin URL held by an earlier holder is loaded privately, not shared, when its queued resource runs", async () => {
   // Native 5.0: was "a cached URL rejected by the prefetch protocol guard is left for a normal worker"; there is
   // no prefetch guard. Decode sharing is limited to app-same-origin (or explicitly scoped) request identities, so an
-  // absolute URL that is not provably same-origin (here `javascript:`, no document origin) is partitioned: the
-  // normal worker fetches and decodes its own copy.
+  // absolute credentialed URL that is not provably same-origin (here `javascript:`, no document origin) is
+  // partitioned: the normal worker fetches and decodes its own copy. Since 6.3.2 (fde9839867) a content-hashed asset
+  // defaults to `credentials: "omit"`, a reusable identity that may share; this case declares its credentials.
   const mock = mockImages();
-  const unsafe = asset("javascript:bad");
+  const unsafe = defineAuraAssets({ map: { type: "texture", format: "png", url: "javascript:bad",
+    hash: createHash("sha256").update("javascript:bad").digest("hex"), request: { credentials: "include" } } }).map;
+  expect(unsafe.request?.credentials).toBe("include");
   const primary = resource("primary", { texture: unsafe });
   const primed = run([{ resources: [primary] }]);
   await vi.waitFor(() => expect(mock.jobs).toHaveLength(1));
@@ -255,6 +258,25 @@ test("an absolute cross-origin URL held by an earlier holder is loaded privately
   expect(mock.counts.get(unsafe.url)).toBe(2);
   mock.release();
   await done;
+});
+
+test("a content-hashed cross-origin URL (default credentials: omit) shares the earlier holder's decode", async () => {
+  // 6.3.2 (fde9839867): `defineAuraAssets` defaults hashed assets to `credentials: "omit"`; no ambient cookies reach
+  // the request and the hash pins the bytes, so the identity is reusable and the queued resource reuses the decode.
+  const mock = mockImages();
+  const hashed = asset("javascript:shared");
+  expect(hashed.request?.credentials).toBe("omit");
+  const primary = resource("primary", { texture: hashed });
+  const primed = run([{ resources: [primary] }]);
+  await vi.waitFor(() => expect(mock.jobs).toHaveLength(1));
+  mock.job(hashed.url).land();
+  await primed;
+  const queued = resource("shared", { texture: hashed });
+  await run([{ resources: [queued] }]);
+  expect(queued.textureStatus).toBe("textured");
+  expect(imageOf(queued)).toBe(imageOf(primary));
+  expect(mock.counts.get(hashed.url)).toBe(1);
+  mock.release();
 });
 
 test("a malformed queue head fails fast on its worker and its successor proceeds", async () => {

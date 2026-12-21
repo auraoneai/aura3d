@@ -16,6 +16,12 @@ import { shaderFeaturesFor, type ProgramFeatures } from "../../../../packages/re
 import { featureGeneratorIncompatibility, selectShaderFeatureBits } from "../../../../packages/rendering/src/program/FeatureSelect";
 import { normalizeProgramFeatures } from "../../../../packages/rendering/src/program/ProgramFeatures";
 import { generateProgramImpl } from "../../../../packages/rendering/src/program/ProgramGenerator";
+import { isStaticForwardShaderFeature } from "../../../../packages/rendering/src/contracts/program";
+import { isStaticForwardMaterialLobe, materialLobes } from "../../../../packages/rendering/src/contracts/materialLobes";
+import { staticForwardFeatureInputs } from "../../../../packages/rendering/src/ForwardPass";
+import { MockRenderDevice } from "../../../../packages/rendering/src/RenderDevice";
+import { PBRMaterial } from "../../../../packages/rendering/src/PBRMaterial";
+import { Geometry } from "../../../../packages/rendering/src/Geometry";
 
 const FLAGS = resolveQrFlags({ env: { A3D_QR: "world,animation,-lighting,-core" } });
 const LIGHT1 = { dir: 1, point: 0, spot: 0, rect: 0, clustered: false, hemisphere: false } as const;
@@ -136,5 +142,25 @@ describe("#1143 lane-10 features on the generated-program path", () => {
     };
     expect(names("prd10.wind")).toEqual(["u_windAssetHeight", "u_windDirStrength", "u_windGust", "u_windNoise"]);
     expect(names("prd10.caustics")).toEqual(["u_causticAtlas", "u_causticScale", "u_causticStrength", "u_causticSunDir", "u_waterHeight"]);
+  });
+
+  it("caustics and foliage translucency keep the forward feature memo, and a caustics label is part of its key", () => {
+    // World is default-on: a lane feature or lobe the static memo cannot trust re-derives every draw's program
+    // features every frame (tests/unit/rendering/frame-submission-budget.test.ts).
+    expect(isStaticForwardShaderFeature(feature("prd10.caustics"))).toBe(true);
+    const foliage = materialLobes(FLAGS).find((lobe) => lobe.id === "prd10.foliageTranslucency");
+    expect(foliage).toBeDefined();
+    expect(isStaticForwardMaterialLobe(foliage!)).toBe(true);
+    // Two draws of one material differ only by the caustics label: their static keys must differ.
+    const device = new MockRenderDevice();
+    Object.defineProperty(device, "kind", { value: "webgl2" });
+    const material = new PBRMaterial({ name: "seabed" });
+    const geometry = Geometry.litCube(1);
+    const key = (label: string) => staticForwardFeatureInputs(device, { geometry, material, label } as never, FLAGS, undefined);
+    const plain = key("seabed"), lit = key("prd10.caustics:seabed");
+    expect(plain).toBeDefined();
+    expect(lit).toBeDefined();
+    expect(lit).not.toEqual(plain);
+    material.dispose(); geometry.dispose(); device.dispose();
   });
 });

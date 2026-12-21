@@ -14,6 +14,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
 import * as rendering from "../../../../packages/rendering/src";
+import { DirectionalLight } from "@aura3d/scene";
 import { Geometry, PBRMaterial, Renderer, type RenderSource } from "../../../../packages/rendering/src";
 import * as batching from "../../../../packages/rendering/src/batching";
 import { allShaderChunks, registerShaderChunk, shaderChunk } from "../../../../packages/rendering/src/contracts/program";
@@ -47,13 +48,25 @@ describe("#90 FrameStats scopes", () => {
       const stats = renderer.frameStats;
       expect(stats).toBeDefined();
       const scope = vi.spyOn(stats!, "scope");
-      const source: RenderSource = {
-        renderItems: [{ geometry: Geometry.litCube(1), material: new PBRMaterial({ name: "issues-90" }), label: "issues-90" }]
+      const renderItems = [{ geometry: Geometry.litCube(1), material: new PBRMaterial({ name: "issues-90" }), label: "issues-90", castShadow: true }];
+      // A frame that requests shadows (with a shadow-casting light) submits, and scopes, its shadow phase.
+      const sunLight = new DirectionalLight("sun");
+      sunLight.castsShadow = true;
+      const sun = {
+        kind: "directional", color: [1, 1, 1], intensity: 2, position: [3, 10, 3], direction: [-0.3, -1, -0.2], range: 0, spotAngle: 0, penumbra: 0,
+        castsShadow: true, layerMask: 1, source: sunLight
       };
+      const source = { renderItems, collectedLights: [sun], shadow: true } as unknown as RenderSource;
       renderer.render(source, undefined);
       const names = scope.mock.calls.map((call) => call[0]);
       expect(names).toContain("shadow");
       expect(names).toContain("forward");
+      // ef953286b4 (6.1.3 hot path): a frame without shadows skips the shadow phase, so it has no shadow scope.
+      scope.mockClear();
+      renderer.render({ renderItems }, undefined);
+      const unshadowed = scope.mock.calls.map((call) => call[0]);
+      expect(unshadowed).not.toContain("shadow");
+      expect(unshadowed).toContain("forward");
     } finally {
       renderer.dispose();
     }
@@ -189,7 +202,7 @@ describe("#94 invalidateGpuObjects", () => {
     // the host carries a real sampler registry registered on it.
     const listeners: (() => void)[] = [];
     const invalidate = vi.fn(() => { for (const listener of listeners) listener(); });
-    host.stateCache = new Proxy({}, { get: (_t, prop) => (prop === "invalidate" ? invalidate : prop === "onInvalidate" ? (listener: () => void) => { listeners.push(listener); } : (...a: unknown[]) => (a.at(-1) as () => void)?.()) });
+    host.stateCache = new Proxy({}, { get: (_t, prop) => (prop === "invalidate" ? invalidate : prop === "onInvalidate" ? (listener: () => void) => { listeners.push(listener); } : (...a: unknown[]) => { const last = a.at(-1); if (typeof last === "function") (last as () => void)(); }) });
     const registry = new WebGL2SamplerRegistry(host as never);
     registry.activeTextureUnitIndex = 3;
     registry.textureUnitBindings.set(0, {} as WebGLTexture);

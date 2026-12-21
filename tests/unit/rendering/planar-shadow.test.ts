@@ -48,6 +48,18 @@ describe("shadows.planar", () => {
     }
   });
 
+  // Loaded late on purpose: importing the full surface installs the material extensions globally, which would hide a
+  // planar shadow that (like before) only works when that side effect ran. The case above runs without it.
+  it("builds its material exactly like the full material.basic", async () => {
+    const { material: fullMaterial } = await import("../../../packages/engine/src/agent-api/nodes/material");
+    const spec = shadows.planar({ ...caster, opacity: 0.4, stencilBit: 8 }).toJSON().material!;
+    const expected = fullMaterial.basic({
+      color: "#000000", opacity: 0.4, transparent: true, side: "double", forceSinglePass: true, depthTest: true, depthWrite: false,
+      polygonOffset: { factor: -1, units: -1 }, stencil: { func: "not-equal", ref: 8, funcMask: 8, writeMask: 8, zPass: "replace" }
+    } as never);
+    expect(JSON.parse(JSON.stringify(spec))).toEqual(JSON.parse(JSON.stringify(expected)));
+  });
+
   it("projects from a point onto a vertical plane without mutating source data", () => {
     const positions = new Float32Array([2, 0, 0, 2, 1, 0, 2, 0, 1]);
     const geometry = shadows.planarGeometry({ positions, plane: { point: [0, 0, 0], normal: [1, 0, 0] },

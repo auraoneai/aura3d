@@ -4,6 +4,8 @@ import type { AuraColor, AuraPrimitiveNode, AuraVec3 } from "./types.js";
 import { AuraNodeBuilder } from "./builder.js";
 import { primitive, primitives } from "./primitives.js";
 import { material } from "./materialTslBridge.js";
+import { basicMaterial } from "./material.classic.js";
+import { carryMaterialRenderOptions } from "./materialOptionCarrier.js";
 import { defineAuraDynamicGeometry } from "../RootGeometry.js";
 import { planarGeometry, type AuraPlanarShadowOptions } from "./planarShadow.js";
 import {
@@ -12,6 +14,16 @@ import {
   type AuraWavefrontContactShadowOptions
 } from "../packs/nextGenLighting.js";
 import { shadowsAtlas, shadowsRayTraced, shadowsVsm } from "../packs/virtualShadows.js";
+
+/**
+ * `material.basic` exactly as the full material surface builds it (nodes/material.ts): the classic basic material with
+ * the carried render options. Called directly rather than through the lean `materialTslBridge` proxy, whose stencil /
+ * polygon-offset path needs the full surface installed as a side effect that production bundles tree-shake away when
+ * an app uses `shadows` without `material` (it then threw "material.basic requires the full @aura3d/engine material
+ * surface").
+ */
+const carriedBasic = (options: Parameters<typeof basicMaterial>[0] & Record<string, unknown>) =>
+  carryMaterialRenderOptions("material.basic", options, basicMaterial, { extra: ["depthWrite"] });
 
 /** Add this world-space mesh at the scene root. Each depth-passing fragment claims its stencil bit once per frame. */
 function planarShadow(options: AuraPlanarShadowOptions): AuraNodeBuilder<AuraPrimitiveNode> {
@@ -23,7 +35,7 @@ function planarShadow(options: AuraPlanarShadowOptions): AuraNodeBuilder<AuraPri
     name: options.name ?? "planar shadow",
     geometry: defineAuraDynamicGeometry(planarGeometry(options)),
     castShadow: false, receiveShadow: false, renderOrder: options.renderOrder,
-    material: material.basic({
+    material: carriedBasic({
       color: options.color ?? "#000000", opacity: options.opacity ?? 0.35, transparent: true,
       side: "double", forceSinglePass: true, depthTest: true, depthWrite: false,
       polygonOffset: { factor: -1, units: -1 },
