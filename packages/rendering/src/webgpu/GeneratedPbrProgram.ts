@@ -1324,8 +1324,7 @@ ${projectors.length ? PROJECTED_SPOT_WGSL : ""}
 ${mode.wetness ? PRD07_WETNESS_WGSL : ""}
 ${mode.prd07Fog ? prd07FogWgsl() : ""}
 ${directEnabled ? DIRECT_LIGHT_WGSL : ""}
-${f.lights.rect ? RECT_LIGHT_WGSL : ""}
-${areaShapes ? AREA_LIGHT_SHAPES_WGSL : ""}
+${f.lights.rect ? RECT_LIGHT_WGSL : ""}${areaShapes ? `\n${AREA_LIGHT_SHAPES_WGSL}` : ""}
 ${(f.shadows.cascades || f.shadows.localShadows) && directEnabled ? VARIANCE_RECEIVER_WGSL : ""}
 ${f.shadows.cascades && directEnabled ? cascadeReceiverWgsl(f.shadows.cascades, FORWARD_SHADOW_WGSL + (contactHardening ? `\n${FORWARD_SHADOW_PCSS_WGSL}` : ""), contactHardening) : ""}
 ${pointShadow ? standaloneShadowWgsl("point") : ""}
@@ -1564,8 +1563,8 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
       decay = 2.0;
       effectiveColorIntensity.a = a3dPhotometricCandela(u_a3dPhotometricAtlasTexture, vec4i(photoOffsets), vec2i(photoMeta.xy),
         photoMeta.zw, input.worldPosition - positionRange.xyz, directionKind.xyz);
-    }` : "let decay = select(areaRight.x, 2.0, directionKind.w > 2.5);"}
-    ${f.lights.rect && areaShapes ? `var sampleCount = 1u;
+    }` : "let decay = select(areaRight.x, 2.0, directionKind.w > 2.5);"}${f.lights.rect && areaShapes ? `
+    var sampleCount = 1u;
     var grid: GeneratedRectGrid;
     var areaFrame: GeneratedAreaFrame;
     var areaShadow = 1.0;
@@ -1640,8 +1639,8 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
     ${f.shadows.localShadows ? `${f.lights.rect ? "if (directionKind.w < 2.5) { " : ""}light.radiance *= generatedLocalShadow(directionKind.w, areaRight.w,
       positionRange.xyz, input.worldPosition, n, light.direction);${f.lights.rect ? " }" : ""}` : ""}
     let lightDfg = textureSampleLevel(u_dfgLutTexture, u_dfgLutSampler, vec2f(roughness, clamp(dot(n, light.direction), 0.0, 1.0)), 0.0).rg;
-    ${areaShapes && f.lights.rect ? "var" : "let"} directResult = ${physicalDirect}(n, view, light.direction, light.radiance, pbr, viewDfg, lightDfg${packedArgument});
-    ${areaShapes && f.lights.rect ? "directResult.specular *= areaSpecularScale;" : ""}
+    ${areaShapes && f.lights.rect ? "var" : "let"} directResult = ${physicalDirect}(n, view, light.direction, light.radiance, pbr, viewDfg, lightDfg${packedArgument});${areaShapes && f.lights.rect ? `
+    directResult.specular *= areaSpecularScale;` : ""}
     ${mode.sheen && independentPhysicalPreview ? `let sheenLightCosine = clamp(dot(n, light.direction), 0.0, 1.0);
     let sheenLightWeight = a3dFastSheenShape(sheenLightCosine, sheenExponent, sheenOffset);
     let sheenDirectCompensation = a3dFastSheenCompensation(sheenViewWeight, sheenLightWeight, sheenIntensity);
