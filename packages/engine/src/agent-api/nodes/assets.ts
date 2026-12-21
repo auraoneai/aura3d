@@ -1,6 +1,7 @@
 // PRD-15 Phase 3 carve-out (CONTRACTS.md §3.2) — verbatim move from agent-api/index.ts; 0 changed logic lines.
 
 import type { AuraAssetDefinition, AuraAssetRef, AuraAssetMap, AuraSceneNode } from "./types.js";
+import { markDefaultCredentials } from "./assetRequestDefaults.js";
 
 export const auraAssetRefBrand: unique symbol = Symbol("AuraAssetRef");
 
@@ -41,7 +42,7 @@ export function defineAuraAssets<const T extends Record<string, AuraAssetDefinit
       && definition.request?.credentials === undefined
       && definition.request?.securityContext === undefined
       && definition.request?.headers === undefined
-      ? { ...definition.request, credentials: "omit" as const }
+      ? markDefaultCredentials({ ...definition.request, credentials: "omit" as const })
       : undefined;
     refs[id] = {
       ...definition,

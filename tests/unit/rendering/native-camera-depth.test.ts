@@ -15,6 +15,10 @@ import {
 import { resolveProductionCameraDepth } from "../../../packages/engine/src/agent-api/compiler/cameraDepth.js";
 import { createCameraProjection as createRootCameraProjection } from "../../../packages/engine/src/agent-api/RootRuntimeSupport.js";
 import { resolveQrFlags } from "../../../packages/engine/src/contracts/flags.js";
+// A3D_QR_CORE draws use the C-02 program generator, which lane prd01 provides. Since 6.1.3 lanes load lazily on the
+// first createAuraApp mount, so a renderer-level test must load the lane itself; without it the renderer falls back
+// to the stub legacy cache (logged as program-generator-missing), whose programs cannot write logarithmic depth.
+import "../../../packages/engine/src/lanes/prd01.js";
 import { Geometry } from "../../../packages/rendering/src/Geometry.js";
 import { UnlitMaterial } from "../../../packages/rendering/src/UnlitMaterial.js";
 import { Renderer } from "../../../packages/rendering/src/Renderer.js";

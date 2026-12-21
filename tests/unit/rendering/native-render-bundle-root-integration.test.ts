@@ -17,6 +17,9 @@ import { generateProgramImpl, GENERATED_PROGRAM_MARKER } from "../../../packages
 import { normalizeProgramFeatures } from "../../../packages/rendering/src/program/ProgramFeatures";
 import type { PostViewHistory } from "../../../packages/rendering/src/post/PostGraph";
 import type { WebGPUDeviceLike, WebGPULike } from "../../../packages/rendering/src/WebGPUDevice";
+// Static import: StereoOutputs pulls the whole @aura3d/rendering barrel. A cold dynamic import inside the stereo test
+// took ~4 s of its 5 s budget (the three presents take ~40 ms), so under load the test timed out.
+import { StereoOutput } from "../../../packages/addons/src/effects/StereoOutputs";
 
 type Buffer = { label: string; bytes: Uint8Array; destroy: ReturnType<typeof vi.fn> };
 type Group = { label?: string; entries: readonly { binding: number; resource: { buffer?: Buffer; texture?: object } }[] };
@@ -516,7 +519,6 @@ describe("native bundles through the public Renderer frame", () => {
 
 describe("native afterimage authored-frame transactions", () => {
   it("submits separate stereo eye histories and drops only the cut eye before GPU presentation", async () => {
-    const { StereoOutput } = await import("../../../packages/addons/src/effects/StereoOutputs");
     const f = await afterimageRendererFixture();
     Object.assign(f.native, { createBindGroupLayout: () => ({}), createPipelineLayout: () => ({}) });
     const canvasTexture = { createView: () => ({}) };

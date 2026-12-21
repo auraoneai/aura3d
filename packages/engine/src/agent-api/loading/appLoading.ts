@@ -6,6 +6,7 @@
  * `createAuraApp({ onAssetProgress, onAssetError })` and the `app.ready()` stall watcher, and it stops with the app.
  */
 import { LoadContext, mergeAssetRequestOptions, redactAssetUrl } from "@aura3d/assets/runtime";
+import { assetRequestOverApp } from "../nodes/assetRequestDefaults.js";
 import type { AssetRequestOptions } from "@aura3d/assets/browser";
 import type { AuraAppAssetEventScope } from "../assetEvents.js";
 
@@ -249,7 +250,7 @@ export function createAppLoading(options: AuraLoadingOptions = {}, closed?: Abor
     resolveRequest(url, request, signal) {
       return {
         url: resolveUrl(url),
-        request: mergeAssetRequestOptions(requestDefaults(), request),
+        request: (() => { const defaults = requestDefaults(); return mergeAssetRequestOptions(defaults, assetRequestOverApp(request, defaults)); })(),
         signal: new LoadContext({ signal: closed }).signalFor(signal)
       };
     },

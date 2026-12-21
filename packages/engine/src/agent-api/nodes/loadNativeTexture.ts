@@ -1,4 +1,5 @@
 import { AssetManager, createAssetTransportTracker, mergeAssetRequestOptions } from "@aura3d/assets/runtime";
+import { assetRequestOverApp } from "./assetRequestDefaults.js";
 import type { AssetIntegrity, AssetLoadProgress, AssetRequestOptions } from "@aura3d/assets/browser";
 import type { AssetTransportTracker, ImageFormatLoader, NativeImageAsset, NativeImageParser, NativeBlockFormat } from "@aura3d/assets/importers";
 import { assetEventScopeForApp, type AuraAppAssetEventScope } from "../assetEvents.js";
@@ -173,7 +174,9 @@ function snapshotNativeTextureRequest(
   const policies = [defaults.allowedOrigins, assetRequest.allowedOrigins, callerRequest.allowedOrigins]
     .filter((policy): policy is readonly string[] => policy !== undefined);
   const allowedOrigins = policies[0]?.filter(origin => policies.every(policy => policy.includes(origin)));
-  const request = mergeAssetRequestOptions(mergeAssetRequestOptions(defaults, assetRequest), {
+  // A hashed asset's defaulted `credentials: "omit"` yields to the app's loading credentials.
+  const ownRequest = assetRequestOverApp(asset.request, defaults) === asset.request ? assetRequest : mergeAssetRequestOptions({}, assetRequestOverApp(asset.request, defaults));
+  const request = mergeAssetRequestOptions(mergeAssetRequestOptions(defaults, ownRequest), {
     ...callerRequest,
     ...(allowedOrigins === undefined ? {} : { allowedOrigins }),
     integrity,

@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as contracts from "@aura3d/engine-runtime/contracts";
 import * as engine from "@aura3d/engine";
+// Since 6.1.3 `@aura3d/engine` no longer registers lanes eagerly: `createAuraApp` imports `lanes/core.js` on first
+// mount. Load the lane barrel explicitly so the sections are registered as they are in a mounted app.
+import "@aura3d/engine-runtime/lanes";
 
 const SECTIONS = contracts.diagnosticsSectionsAll();
 const appliedLook = SECTIONS.find((section) => section.key === "appliedLook");

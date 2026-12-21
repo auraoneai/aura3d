@@ -129,8 +129,10 @@ describe("typed bitmap asset policy", () => {
     expect(one.key).not.toContain("private-value");
     (first.request as { securityContext?: string }).securityContext = "private-generation-2";
     expect(matchesPreparedBitmapAssetLoad(firstPlan, first)).toBe(false);
-    const unsafe = await identifyPreparedBitmapAssetLoad(prepareBitmapAssetLoad(asset()));
-    expect(unsafe.reusable).toBe(false);
+    // Ambient credentials written by the author are not reusable. Since 6.3.2 a hashed asset with no request
+    // defaults to credentials "omit" (defineAuraAssets) and is reusable.
+    expect((await identifyPreparedBitmapAssetLoad(prepareBitmapAssetLoad(asset({ credentials: "same-origin" })))).reusable).toBe(false);
+    expect((await identifyPreparedBitmapAssetLoad(prepareBitmapAssetLoad(asset()))).reusable).toBe(true);
     for (const cache of ["no-store", "reload", "no-cache"] as const) {
       const identity = await identifyPreparedBitmapAssetLoad(prepareBitmapAssetLoad(asset({ credentials: "omit", cache })));
       expect(identity.reusable).toBe(false);
@@ -221,7 +223,11 @@ describe("primitive bitmap material ownership", () => {
     vi.mocked(fetch).mockClear();
     expect(await loadTwoMaps({ credentials: "include", securityContext: "generation" })).toBe(1);
     vi.mocked(fetch).mockClear();
-    expect(await loadTwoMaps({})).toBe(2);
+    // Since 6.3.2 a content-hashed asset without an authored credential policy defaults to credentials "omit"
+    // (defineAuraAssets), so it is shared; ambient credentials written by the author still prevent reuse.
+    expect(await loadTwoMaps({})).toBe(1);
+    vi.mocked(fetch).mockClear();
+    expect(await loadTwoMaps({ credentials: "same-origin" })).toBe(2);
     vi.mocked(fetch).mockClear();
     expect(await loadTwoMaps({ credentials: "omit", cache: "no-store" })).toBe(2);
   });
