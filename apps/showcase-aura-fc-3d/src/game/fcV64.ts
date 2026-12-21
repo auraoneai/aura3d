@@ -187,13 +187,14 @@ export function bindFcGpuBanner(app: { nodes: { get(id: string): AuraRuntimeNode
 /* ========================================================================== */
 
 export interface FcCrowdSpacer {
-  stepAndBlend(
-    players: readonly PlayerState[],
-    commands: Map<string, PlayerCommand>,
-    ballOwnerId: string | null,
-    controlledId: string | null,
-    dt: number
-  ): void;
+  /**
+   * Blend the last ORCA solve onto one off-ball outfield AI player's planned command (keepers, the ball owner and the
+   * user-controlled player keep their command). Called per player inside the sim's plan -> move loop, so each player
+   * still plans against the players already moved this step (the pre-6.4.1 kickoff-defence semantics).
+   */
+  blend(p: PlayerState, cmd: PlayerCommand, ballOwnerId: string | null, controlledId: string | null): PlayerCommand;
+  /** Feed this step's planned (pre-blend) commands as preferred velocities and advance the ORCA solve used by the next blend. */
+  step(players: readonly PlayerState[], commands: ReadonlyMap<string, PlayerCommand>, dt: number): void;
   reset(): void;
   readonly agentCount: number;
 }
@@ -226,7 +227,25 @@ export function createFcCrowdSpacer(): FcCrowdSpacer {
       crowd = buildCrowd();
       registered.clear();
     },
-    stepAndBlend(players, commands, ballOwnerId, controlledId, dt) {
+    blend(p, cmd, ballOwnerId, controlledId) {
+      // Blend ORCA avoidance gently onto off-ball non-keeper AI players to keep passing lanes & spacing crisp
+      if (p.isKeeper || p.id === ballOwnerId || p.id === controlledId || !registered.has(p.id)) return cmd;
+      const st = crowd.getAgent(p.id);
+      if (!st) return cmd;
+      const speed = Math.hypot(st.velocity[0], st.velocity[2]);
+      if (speed <= 0.25) return cmd;
+      const maxS = cmd.sprint ? 6.4 : 4.8;
+      const orcaX = st.velocity[0] / maxS;
+      const orcaZ = st.velocity[2] / maxS;
+      return {
+        ...cmd,
+        move: [
+          cmd.move[0] * 0.72 + orcaX * 0.28,
+          cmd.move[1] * 0.72 + orcaZ * 0.28
+        ]
+      };
+    },
+    step(players, commands, dt) {
       for (const p of players) {
         if (!registered.has(p.id)) {
           crowd.addAgent({
@@ -245,30 +264,7 @@ export function createFcCrowdSpacer(): FcCrowdSpacer {
         crowd.setTarget(p.id, [p.x + mvx * 0.5, 0, p.z + mvz * 0.5]);
         crowd.setPreferredVelocity(p.id, [mvx, 0, mvz]);
       }
-
       crowd.step(Math.max(1 / 240, Math.min(0.05, dt)));
-
-      // Blend ORCA avoidance gently onto off-ball non-keeper AI players to keep passing lanes & spacing crisp
-      for (const p of players) {
-        if (p.isKeeper || p.id === ballOwnerId || p.id === controlledId) continue;
-        const cmd = commands.get(p.id);
-        if (!cmd) continue;
-        const st = crowd.getAgent(p.id);
-        if (!st) continue;
-        const speed = Math.hypot(st.velocity[0], st.velocity[2]);
-        if (speed > 0.25) {
-          const maxS = cmd.sprint ? 6.4 : 4.8;
-          const orcaX = st.velocity[0] / maxS;
-          const orcaZ = st.velocity[2] / maxS;
-          commands.set(p.id, {
-            ...cmd,
-            move: [
-              cmd.move[0] * 0.72 + orcaX * 0.28,
-              cmd.move[1] * 0.72 + orcaZ * 0.28
-            ]
-          });
-        }
-      }
     }
   };
 }
