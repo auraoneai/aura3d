@@ -10,10 +10,8 @@
 import { DIAGNOSTIC_ONLY_FIELDS, registerOptionCoverage, type OptionCoverageRow } from "../../contracts/compiler";
 
 export const PRD10_DIAGNOSTIC_ONLY: Readonly<Record<string, { readonly reason: string; readonly ownerPrd: number }>> = {
-  "instances.model.static": { reason: "T3.8: stamps §7.1.5 placements on the node; inert without A3D_QR_WORLD (no scatter handler)", ownerPrd: 10 },
-  "instances.model.chunkSize": { reason: "T3.8: placements chunk size (default 32 at >256 instances); inert without A3D_QR_WORLD", ownerPrd: 10 },
-  "instances.model.shadowLod": { reason: "T3.8: placements shadow LOD; inert without A3D_QR_WORLD", ownerPrd: 10 },
-  "instances.model.impostor": { reason: "T3.8: placements impostor ref; inert without A3D_QR_WORLD", ownerPrd: 10 }
+  // instances.model static / chunkSize / shadowLod / impostor are consumed (instances-model lane); material.practical
+  // is consumed by compiler/practicalEmission.ts.
 };
 
 Object.assign(DIAGNOSTIC_ONLY_FIELDS, PRD10_DIAGNOSTIC_ONLY);
@@ -63,12 +61,6 @@ registerOptionCoverage([
   row("world.street", "path", "straight", "curved"),
   row("world.street", "blocks", 4, 8),
   row("world.kits", "set", "city", "forest"),
-  // instances.model (the DIAGNOSTIC_ONLY fields above)
-  row("instances.model", "static", true, false),
-  row("instances.model", "chunkSize", 64, 128),
-  row("instances.model", "shadowLod", "impostor", "mesh"),
-  row("instances.model", "wind", true, false),
-  row("instances.model", "impostor", true, false),
   // material.practical — wired (row 26): compiler/practicalEmission.ts scales the emission uniform by the
   // biome / time-of-day practical scale (production-runtime/world/PracticalScale.ts).
   row("material", "practical", true, false)

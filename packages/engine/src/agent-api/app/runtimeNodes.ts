@@ -1192,30 +1192,9 @@ function assertNoGeneratedInstanceLightMutation(handle: AuraRuntimeNodeHandle): 
 }
 
 function assertMutableInstanceBuffer(handle: AuraRuntimeNodeHandle): void {
+  // Batches with draw options (`lod`, `static`, `chunkSize`, `shadowLod`, `impostor`) are drawn from the live
+  // instance matrices; a change re-chunks (and re-merges a static batch) on the next frame.
   assertNoGeneratedInstanceLightMutation(handle);
-  const node = runtimeParentedNodes.get(handle)?.localNode ?? parityL7NodeSpecs.get(handle);
-  if (node?.kind === "model" && (node as { readonly placements?: unknown }).placements !== undefined && !isWindOnlyInstanceBatch(node)) {
-    throw new Error("INSTANCE_SCATTER_RUNTIME_UNSUPPORTED: packed placements cannot follow live instance changes; rebuild the batch.");
-  }
-}
-
-/**
- * `instances.model({ wind })` stamps the PRD-10 placements block only because `wind` is a world option, but the wind
- * itself (GU47 E-G `instanceWind`) deforms the ordinary instance draw from its live instance matrices; a model node's
- * placements are never promoted to a scatter node. Such a batch is as mutable as any other (tree clearance hides
- * trees through `setInstances`). Batches with any other world option (static, chunkSize, shadowLod, impostor) stay packed.
- */
-function isWindOnlyInstanceBatch(node: object): boolean {
-  const spec = node as {
-    readonly placements?: { readonly wind?: boolean; readonly impostor?: unknown; readonly shadowLod?: unknown; readonly chunkSize?: unknown };
-    readonly instanceWind?: unknown;
-    readonly unappliedOptions?: readonly string[];
-  };
-  const placements = spec.placements;
-  if (!placements || placements.wind !== true || spec.instanceWind === undefined) return false;
-  if (placements.impostor !== undefined || placements.shadowLod !== undefined || placements.chunkSize !== undefined) return false;
-  // `static` is not packed into the block; the builder reports it as an unapplied option.
-  return !(spec.unappliedOptions ?? []).some((note) => note.includes('option "static"'));
 }
 
 /** Resolve the live group owning a tagged LOD subtree without sharing state across mounts. */

@@ -1168,7 +1168,14 @@ export interface AuraModelNode extends AuraTransformSpec {
   readonly instanceColors?: readonly AuraColor[];
   /** GU47 E-D: what `instanceColors` multiply; stamped by `instances.model({ instanceColorTarget })` (lane E-G). Absent = `"base"`. */
   readonly instanceColorTarget?: AuraInstanceColorTarget;
+  /** Per-instance distance LOD of `instances.model({ lod })`: level `k` draws while the instance is within `levels[k].maxDistance`. */
   readonly instanceLod?: { readonly levels: readonly { readonly maxDistance: number }[]; readonly hysteresis?: number };
+  /**
+   * `instances.model` draw options (`static`, `chunkSize`, `shadowLod`, `impostor`, `maxInstancesPerDraw`), normalized.
+   * Present only when one is set; the production render input then draws the batch through
+   * `instances-model/InstancedModelBatching.ts`.
+   */
+  readonly instanceBatching?: import("../../instances-model/InstancedModelBatching.js").AuraInstanceBatchingSpec;
   /** P2 culling telemetry stamped by `instances.model`: centroid + bounding radius over instance positions. */
   readonly instanceCulling?: { readonly instanceCount: number; readonly centroid: AuraVec3; readonly boundingRadius: number; readonly cullable: true };
   /** P2 D1 fallback diagnostic stamped by `instances.model` when the material is not instancing-aware. */

@@ -82,6 +82,7 @@ import { assertPrd07RendererLeaseAvailable, assertPrd07RendererOperation, beginP
   type Prd07RendererOperation } from "@aura3d/rendering";
 import type { AtmosphereRenderSnapshot } from "../../production-runtime/effects/LiveAtmosphere.js";
 import { reportLookHdriMissing } from "./environmentFallback.js";
+import { findPathTraceSpecs } from "../pathtrace/state.js";
 
 function sceneHasNodeKind(nodes: readonly AuraSceneNode[], kinds: ReadonlySet<string>): boolean {
   for (const node of nodes) {
@@ -1363,6 +1364,26 @@ export async function createProductionRuntimeSceneRenderer(
       dispose() {
         lensFlaresImpl?.dispose();
       }
+    };
+    // `renderer.pathTrace`: progressive GPU path tracer over the frame (loaded on demand when a scene holds the node).
+    let pathTracerImpl: import("./pathTrace.js").ProductionPathTracer | undefined = findPathTraceSpecs(snapshot.nodes).length > 0
+      ? (await import("./pathTrace.js")).createProductionPathTracer(productionRenderer, (message) => { runtimeWarnings.add(message); }, explicitMountQualityTier(rendererOptions))
+      : undefined;
+    ensureMountActive();
+    let pathTracerLoading: Promise<unknown> | undefined;
+    const preparePathTrace = (source: ProductionRendererInput["source"], camera: ProductionRendererInput["camera"]): ProductionRendererInput["source"] => {
+      if (!pathTracerImpl) {
+        if (findPathTraceSpecs(liveSceneNodes()).length > 0) {
+          pathTracerLoading ??= import("./pathTrace.js").then((mod) => {
+            if (disposed || mountAbort.signal.aborted) return;
+            pathTracerImpl ??= mod.createProductionPathTracer(productionRenderer, (message) => { runtimeWarnings.add(message); }, explicitMountQualityTier(rendererOptions));
+            notifyCommittedResource();
+          });
+        }
+        return source;
+      }
+      const live = (runtimeNodes as { sceneWithRuntimeAdditions?: () => AuraSceneSnapshot | undefined } | undefined)?.sceneWithRuntimeAdditions?.() ?? snapshot;
+      return pathTracerImpl.prepare(source, live, camera, canvas.width, canvas.height);
     };
     const prepareLensFlares = (source: ProductionRendererInput["source"], time: number): ProductionRendererInput["source"] =>
       lensFlares.prepare(
@@ -2724,12 +2745,12 @@ export async function createProductionRuntimeSceneRenderer(
             validateFrameInput(input);
             // threejs-parity SC-04: while an XR eye is installed on this canvas, render with its matrices and eye position.
             const xrFrame = applyXRViewOverride(canvas, input);
-            const isFastRetained = retainedFrameState?.input === input && xrFrame.source === input.source && !paritySurfacesImpl && !lensFlaresImpl;
+            const isFastRetained = retainedFrameState?.input === input && xrFrame.source === input.source && !paritySurfacesImpl && !lensFlaresImpl && !pathTracerImpl;
             const baseSource = isFastRetained
               ? xrFrame.source
-              : prepareLensFlares(paritySurfaces.prepare(
+              : preparePathTrace(prepareLensFlares(paritySurfaces.prepare(
                   xrFrame.source, snapshot, runtimeNodes, time, canvas.width / Math.max(1, canvas.height), canvas
-                ), time);
+                ), time), xrFrame.camera as ProductionRendererInput["camera"]);
             const source = wrapSceneLighting(baseSource);
             assertRendererOpen();
             const frameBridge = rootRenderSourceForFrame(input);
@@ -2794,7 +2815,7 @@ export async function createProductionRuntimeSceneRenderer(
                 xrFrame.source, snapshot, runtimeNodes, time, canvas.width / Math.max(1, canvas.height), canvas
               );
               assertRendererOpen();
-              const baseSource = prepareLensFlares(preparedSource, time);
+              const baseSource = preparePathTrace(prepareLensFlares(preparedSource, time), xrFrame.camera as ProductionRendererInput["camera"]);
               const source = wrapSceneLighting(baseSource);
               assertRendererOpen();
               const frameBridge = rootRenderSourceForFrame(input);
@@ -3140,6 +3161,7 @@ export async function createProductionRuntimeSceneRenderer(
           cleanup(() => bindRuntimeEnvironmentLoadingScope(productionRenderer.device, undefined));
           cleanup(() => backgroundImage?.dispose());
           cleanup(() => paritySurfaces.dispose());
+          cleanup(() => pathTracerImpl?.dispose());
           disposeLensFlares();
           cleanup(() => resetPrd07ProbeSnapshot(productionRenderer, runtimeNodes ?? productionRenderer.device));
           // The device and actor sources remain owned until unpublication and

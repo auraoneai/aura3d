@@ -82,10 +82,8 @@ const probeClipB = { kind: "aura-clip-group", scope: "material", revision: 0, di
 const probeCustomA = { glsl: { fragment: "out vec4 outColor; void main(){outColor=vec4(0.25);}" } } as const;
 const probeCustomB = { glsl: { fragment: "out vec4 outColor; void main(){outColor=vec4(0.75);}" } } as const;
 const customGeometryUnsupported = unsupportedFor<Omit<AuraCustomGeometrySpec, "kind">>();
-const modelInstancesIgnored = unsupportedFor<AuraInstancedModelOptions>();
 /** S5-WP19-04: instance batch / variant / lod / wrinkle context for the loaded-GLB actor probes (optionProbes.models.test.ts). */
 const probeInstanceLights = { offset: [0, 1, 0], color: "#ffcc88", power: 10, distance: 5 } as const;
-const probeImpostor = ({ kind: "aura-asset-ref", id: "optionProbeImpostor", type: "texture", format: "png", url: "/aura-assets/option-probe-impostor.png", hash: "sha256-0000000000000000000000000000000000000000000000000000000000000000" }) as unknown as AuraAssetRef<"texture">;
 
 const aMaterial = { color: "#ff0000" } as const;
 const bMaterial = { color: "#00ff00" } as const;
@@ -660,12 +658,13 @@ export const OPTION_COVERAGE_ROWS: OptionCoverageRow[] = [
   modelInstances("instances.model", "lights", probeInstanceLights, { ...probeInstanceLights, offset: [0, 3, 0] }, "actor.instanceLights"),
   modelInstances("instances.model", "wind", false, true, "actor.windLabel"),
   modelInstances("instances.model", "collider", false, "bounds", "actor.physicsBodies"),
-  modelInstancesIgnored("instances.model", "lod", { levels: [{ maxDistance: 10 }] }, { levels: [{ maxDistance: 10 }, { maxDistance: 40 }], hysteresis: 2 }, "actor.option-ignored", "per-instance LOD switching is not implemented, so instances.model \"lod\" is reported as OPTION_IGNORED; remove it, or use model(asset, { lod }) for an imported MSFT_lod chain"),
-  modelInstancesIgnored("instances.model", "maxInstancesPerDraw", 64, 1, "actor.option-ignored", "the renderer draws each mesh's instances in one batch, so instances.model \"maxInstancesPerDraw\" is reported as OPTION_IGNORED; remove it"),
-  modelInstancesIgnored("instances.model", "static", true, false, "actor.option-ignored", "the scatter placements block is never promoted to a world scatter node, so instances.model \"static\" is reported as OPTION_IGNORED; remove it"),
-  modelInstancesIgnored("instances.model", "chunkSize", 16, 64, "actor.option-ignored", "the scatter placements block is never promoted to a world scatter node, so instances.model \"chunkSize\" is reported as OPTION_IGNORED; remove it"),
-  modelInstancesIgnored("instances.model", "shadowLod", "none", "impostor", "actor.option-ignored", "the scatter placements block is never promoted to a world scatter node, so instances.model \"shadowLod\" is reported as OPTION_IGNORED; remove it or use castShadow"),
-  modelInstancesIgnored("instances.model", "impostor", "none", probeImpostor, "actor.option-ignored", "the scatter placements block is never promoted to a world scatter node, so instances.model \"impostor\" is reported as OPTION_IGNORED; remove it"),
+  // Draw options (instances-model/InstancedModelBatching.ts): each changes the submitted batch draws.
+  modelInstances("instances.model", "lod", { levels: [{ maxDistance: 0.001 }] }, { levels: [{ maxDistance: 1e6 }], hysteresis: 2 }, "actor.renderItem.lodLevel"),
+  modelInstances("instances.model", "maxInstancesPerDraw", 64, 1, "actor.renderItems.count"),
+  modelInstances("instances.model", "static", false, true, "actor.renderItem.instanceTransforms"),
+  modelInstances("instances.model", "chunkSize", 64, 1, "actor.renderItems.count"),
+  modelInstances("instances.model", "shadowLod", "none", "impostor", "actor.renderItems.labels"),
+  modelInstances("instances.model", "impostor", "none", { atlas: "auto", distance: 0.001 }, "actor.renderItems.labels"),
   modelInstances("instances.model", "embeddedLights", false, true, "actor.embeddedLights"),
   // S5-WP19-04: fields scene fog never reads are recorded as OPTION_IGNORED (an `option-ignored`
   // degradation; strict mounts throw).

@@ -164,11 +164,11 @@ describe("(b) wind-swayed instances.model under a parent group", () => {
     } finally { registry.dispose(); }
   });
 
-  it("batches with other packed world options still reject live instance changes", () => {
+  it("batches with other draw options accept live instance changes too (drawn from the live matrices)", () => {
     const { flat, registry } = mount([windTrees({ static: true }).runtime({ id: "packed" }).toJSON()]);
     void flat;
     try {
-      expect(() => registry.require("packed").setInstances([{ position: [3, 0, 0] }])).toThrow(/INSTANCE_SCATTER_RUNTIME_UNSUPPORTED/);
+      expect(() => registry.require("packed").setInstances([{ position: [3, 0, 0] }])).not.toThrow();
     } finally { registry.dispose(); }
   });
 });

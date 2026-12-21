@@ -18,7 +18,7 @@ export interface SubmitDrawBindings {
   /** Require an actual native submission; such a draw cannot be deferred. */
   readonly checked?: boolean;
   readonly mirrored?: boolean;
-  readonly instanceBinding: { readonly count: number; readonly attributes?: readonly InstanceVertexAttribute[] };
+  readonly instanceBinding: { readonly count: number; readonly attributes?: readonly InstanceVertexAttribute[]; readonly indirect?: DrawCommand["indirect"] };
 }
 
 /**
@@ -43,7 +43,8 @@ export function createForwardDrawCommand(
     ...(indexBuffer === undefined && drawRange.start > 0 ? { firstVertex: drawRange.start } : {}),
     uniforms,
     ...(nativeStorageBindings !== undefined ? { nativeStorageBindings } : {}),
-    ...(item.instanceTransforms ? { instanceCount: instanceBinding.count } : instanceCount !== 1 ? { instanceCount } : {}),
+    ...(instanceBinding.indirect ? { indirect: instanceBinding.indirect }
+      : item.instanceTransforms ? { instanceCount: instanceBinding.count } : instanceCount !== 1 ? { instanceCount } : {}),
     ...(instanceBinding.attributes ? { instanceAttributes: instanceBinding.attributes } : {})
   });
   if (item.bundleGroup) Object.assign(command, { bundleGroup: item.bundleGroup });

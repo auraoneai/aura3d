@@ -299,6 +299,8 @@ export class RendererShadowOrchestrator {
     readonly frameCamera?: Prd02BridgeFrameCamera;
     /** Every visible item of the frame (shadow receivers); lets the sun cascades skip a cascade no item selects. */
     readonly receivers?: readonly RenderItem[];
+    /** An off-frame capture: the prd02 bridge renders into capture-owned maps (see `Prd02BridgeInput.capture`). */
+    readonly capture?: boolean;
   }): ForwardShadowMapOptions | undefined {
     if (!options.shadowOptions || options.shadowOptions.enabled === false) {
       return undefined;
@@ -320,6 +322,7 @@ export class RendererShadowOrchestrator {
         timeSeconds: options.timeSeconds,
         ...(options.frameCamera ? { frameCamera: options.frameCamera } : {}),
         ...(options.receivers ? { receivers: options.receivers } : {}),
+        ...(options.capture ? { capture: true } : {}),
         // PRD 11: the app's live C-27 tier sizes the bridged cascades (undefined → high).
         tier: prd11LiveQualityTier(rendererQrFlags(this.host.device))?.settings,
         flags: rendererQrFlags()

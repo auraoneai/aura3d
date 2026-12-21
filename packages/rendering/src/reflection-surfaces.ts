@@ -12,3 +12,5 @@ export type {
   ReflectionSurfaceReport,
   ReflectionSurfaceSupportStatus,
 } from "./ReflectionSurfaces";
+export { LiveReflectionSurface, LiveReflectionSurfaceMaterial, resolveLiveReflectionSurfaceOptions } from "./LiveReflectionSurface";
+export type { LiveReflectionCaptureSource, LiveReflectionSurfaceFrame, LiveReflectionSurfaceKind, LiveReflectionSurfaceOptions, LiveReflectionSurfaceUpdate } from "./LiveReflectionSurface";

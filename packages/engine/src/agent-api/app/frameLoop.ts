@@ -1,5 +1,6 @@
 // PRD-15 Phase 3 carve-out (CONTRACTS.md §3.2) — verbatim move from agent-api/index.ts; 0 changed logic lines.
 
+import { findPathTraceSpecs } from "../pathtrace/state.js";
 import type { AuraLabelNode, AuraSceneSnapshot, AuraFrameInfo, AuraRuntimeNodeRegistry, AuraCreateAppOptions, WebGLRenderController, WebGLSceneRenderer } from "../nodes/types.js";
 import { createParentFit } from "./parentFit.js";
 import { bindLazyFrameDiagnostics, deviceFrameCounters, rethrowShaderFailure, type MutableDiagnostics } from "../diagnostics.js";
@@ -1256,6 +1257,8 @@ export function shouldContinuouslyRender(snapshot: AuraSceneSnapshot): boolean {
   // Declared clock consumers (custom shader reading uTime, world.water, drifting sky clouds): the scene
   // looks frozen after one frame otherwise. A pinned capture time (`camera.captureTime`) keeps it idle.
   if (snapshot.camera.captureTime === undefined && sceneConsumesClock(snapshot.nodes)) return true;
+  // `renderer.pathTrace` accumulates samples on every frame until it converges.
+  if (findPathTraceSpecs(snapshot.nodes).some((spec) => spec.enabled)) return true;
   return snapshot.nodes.some((node) => {
     if ("runtime" in node && node.runtime?.mutable !== false) return true;
     if ((node.kind === "model" || node.kind === "primitive") && node.animation) return true;

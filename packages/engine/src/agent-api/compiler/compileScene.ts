@@ -13,6 +13,7 @@ import { mixedSplatRoots } from "./runtimeDraws.js";
 // `CompiledSceneImpl` carries the mount state `updateCompiledScene` needs each
 // frame so the flag-off path through `renderer.ts` stays byte-identical.
 
+import { ensureInstancedModelBatching, nodeUsesInstancedModelBatching, retireInstancedModelBatch } from "./instancedModelBatchingSlot.js";
 import type {
   AuraAssetRef,
   AuraSceneNode,
@@ -242,6 +243,7 @@ function modelSplatDraws(entries: readonly ProductionRuntimeActorEntry[]): Runti
 }
 
 function retireCompiledActor(ctx: MountSceneCompileContext, actor: TypedGLBActor): void {
+  retireInstancedModelBatch(actor);
   for (const { renderer } of mixedClouds.get(actor) ?? []) renderer.dispose();
   mixedClouds.delete(actor);
   mixedSplatRoots.delete(actor);
@@ -1543,7 +1545,8 @@ export class CompiledSceneImpl implements CompiledScene {
           const [{ createTypedGLBActor }, { applyModelTintBridge }, { detectWebGPUCompressedTextureCapabilities, typedGLBActorDecoderOptions }] = await Promise.all([
             import("../../production-runtime/TypedGLBActor.js"),
             import("./modelMaterials.js"),
-            import("../AssetDecoders.js")
+            import("../AssetDecoders.js"),
+            nodeUsesInstancedModelBatching(modelNode) ? ensureInstancedModelBatching() : undefined
           ]);
           const mountCaps = resolveMountCompressedTextureCapabilities(ctx) ?? (
             (ctx.renderer as { readonly device?: { readonly kind?: string } } | undefined)?.device?.kind === "webgpu"
@@ -1971,6 +1974,7 @@ async function compileSceneReal(snapshot: AuraSceneSnapshot, ctx: SceneCompileCo
    * Loaded here rather than imported at module scope (WS-2.2). This function is only reached when the
    * scene contains a typed GLB, so the glTF loader is downloaded exactly when it is needed.
    */
+  if (modelNodes.some(nodeUsesInstancedModelBatching)) await ensureInstancedModelBatching();
   const actorEntries: ProductionRuntimeActorEntry[] = modelNodes.length > 0
     ? await (async () => {
         const [{ createTypedGLBActor }, { applyModelTintBridge }, { detectWebGPUCompressedTextureCapabilities, typedGLBActorDecoderOptions }] = await Promise.all([

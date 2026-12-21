@@ -14,6 +14,21 @@ import type { TextureBinding } from "../TextureBinding";
 import type { ClippingGroupInput } from "../ClippingPlanes";
 import type { TemporalIdentity } from "./velocity";
 
+/** GPU-written instance stream of one draw (see `RenderItem.gpuInstances`). */
+export interface RenderItemGpuInstanceStream {
+  /** Column-major mat4 per instance (64-byte stride); a vertex buffer (vertex buffers also carry STORAGE usage on WebGPU). */
+  readonly matrices: import("../RenderDevice").RenderBuffer;
+  /** Linear RGBA per instance (16-byte stride). */
+  readonly colors?: import("../RenderDevice").RenderBuffer;
+  /** Indexed-indirect argument record (20 bytes) in a buffer created by `createIndirectStorageBuffer`. */
+  readonly indirect: { readonly buffer: import("../RenderDevice").RenderBuffer; readonly offset: number };
+}
+
+export interface RenderItemGpuInstances extends RenderItemGpuInstanceStream {
+  readonly device: import("../RenderDevice").RenderDevice;
+  readonly shadow?: RenderItemGpuInstanceStream;
+}
+
 /**
  * A native WebGPU `GPUBuffer` that a producer (a compute simulation) owns and writes on the same `GPUDevice` the
  * renderer draws with. The renderer never writes, maps or destroys it; it only binds it as a vertex buffer.
@@ -147,6 +162,14 @@ export interface RenderItem {
   readonly instanceAttributes?: readonly RenderItemInstanceAttribute[];
   /** GPU-resident vertex / instance buffers written by a compute producer; see {@link RenderItemGpuStreams}. */
   readonly gpuStreams?: RenderItemGpuStreams;
+  /**
+   * WebGPU GPU-driven instances: a compute pass has written this draw's instance matrices (and colours) into
+   * `matrices` and its indexed-indirect arguments (5 u32: indexCount, instanceCount, firstIndex, baseVertex,
+   * firstInstance) at `indirect`. On `device` the forward pass binds these buffers and draws indirect; shadow depth
+   * passes use `shadow` when given. On any other device the item draws `instanceTransforms` as usual, which must stay
+   * set to the full instance list (it also feeds bounds and culling).
+   */
+  readonly gpuInstances?: RenderItemGpuInstances;
   readonly boundingBoxCenter?: readonly [number, number, number];
   /**
    * Coarser stand-in for the shadow depth passes (same vertex format as `geometry`). A dense instanced node is drawn once per cascade

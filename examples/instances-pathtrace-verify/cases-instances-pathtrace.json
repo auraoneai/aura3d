@@ -1,0 +1,2454 @@
+{
+ "route": "examples/instances-pathtrace-verify (build: pnpm exec vite build --config examples/instances-pathtrace-verify/vite.config.ts -> examples/instances-pathtrace-verify/dist; serve dist at /instances-pathtrace-verify/)",
+ "notes": [
+  "Every case must reach body[data-aura3d-ready=true]; 'error' means boot/mount failed: report window.__v.",
+  "Both backends are forced with allowFallback:false; diag.backend must equal the case backend.",
+  "Report per case: ready state, all shots, diag JSON, pass/fail per mustShow line, the animation check and the frame-time budget.",
+  "Assets: assets/library/environments/nature/kenney-mini-forest-tree.glb and -rocks-high.glb (committed, SHA-256 pinned).",
+  "Canvas 1280x720 at DPR 1. Both backends forced with allowFallback:false.",
+  "renderer.pathTrace row 33: traced image composited over raster at after-taa; samples accumulate while still.",
+  "Report per case: ready state, 4 shots, diag JSON at each eval, pass/fail per mustShow line, D1/D2 values.",
+  "pt-gpu-stream runs on WebGL2 only: BorrowedWebGLVertexStream (VertexBuffer's GPU-only stream) is a WebGL2-only API (the VertexBuffer constructor rejects other devices), so a WebGPU frame cannot contain such a mesh; WebGPU GPU-authoritative buffers are read through ComputeBuffer.read (mapAsync), covered by unit tests.",
+  "Both backends forced with allowFallback:false; diag.backend must equal the case backend.",
+  "Frame-time budget per case: frame time after warm-up (frames 60-180): median <= 16.7 ms and p95 <= 25 ms on the M-series GPU at 1280x720.",
+  "WebGL2 and WebGPU shots of the same case must match in layout; mean abs diff between backends in the surface region < 12/255.",
+  "Cases listed in cases/reflection.ts reflectionAppOptions must merge those options into createAuraApp (renderer.quality: 'low' for the *-low-tier cases)."
+ ],
+ "cases": [
+  {
+   "name": "inst-reference-webgl2",
+   "url": "/instances-pathtrace-verify/?case=inst-reference&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    4000,
+    6000
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 1500,
+     "key": "diagEarly",
+     "expr": "JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "a forest of ~400 low-poly trees receding to the horizon on green ground with sun shadows",
+    "this frame is the comparison reference for inst-static, inst-max-per-draw (expect mean abs pixel diff < 2/255 against it)",
+    "no WebGL/WebGPU error in diag.errors; __v.status == 'ready'; diag.backend equals the case backend",
+    "frame is not black (mean luma > 20) and has no NaN/magenta/flat-pink pixels",
+    "frame time: diag.frameMs.median <= 16.7 ms and p95 <= 25 ms at 1280x720 (both backends, Apple M-series)"
+   ],
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "inst-reference-webgpu",
+   "url": "/instances-pathtrace-verify/?case=inst-reference&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    4000,
+    6000
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 1500,
+     "key": "diagEarly",
+     "expr": "JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "a forest of ~400 low-poly trees receding to the horizon on green ground with sun shadows",
+    "this frame is the comparison reference for inst-static, inst-max-per-draw (expect mean abs pixel diff < 2/255 against it)",
+    "no WebGL/WebGPU error in diag.errors; __v.status == 'ready'; diag.backend equals the case backend",
+    "frame is not black (mean luma > 20) and has no NaN/magenta/flat-pink pixels",
+    "frame time: diag.frameMs.median <= 16.7 ms and p95 <= 25 ms at 1280x720 (both backends, Apple M-series)"
+   ],
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "inst-lod-impostor-webgl2",
+   "url": "/instances-pathtrace-verify/?case=inst-lod-impostor&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    4000,
+    6000
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 1500,
+     "key": "diagEarly",
+     "expr": "JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "near trees (<25 m) full detail; trees 25-120 m visibly the same silhouettes and colours (reduced meshes, no holes or missing trunks)",
+    "trees beyond 120 m are present as camera-facing impostor cards with the tree's colours and silhouette (not missing, not grey squares, no visible quad edges)",
+    "mean abs pixel diff against inst-reference < 6/255 over the whole frame (LOD must not change the look noticeably)",
+    "webgl2: diag.instances.forest.levels has 3 non-zero entries and impostor > 0",
+    "no WebGL/WebGPU error in diag.errors; __v.status == 'ready'; diag.backend equals the case backend",
+    "frame is not black (mean luma > 20) and has no NaN/magenta/flat-pink pixels",
+    "frame time: diag.frameMs.median <= 16.7 ms and p95 <= 25 ms at 1280x720 (both backends, Apple M-series)"
+   ],
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "inst-lod-impostor-webgpu",
+   "url": "/instances-pathtrace-verify/?case=inst-lod-impostor&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    4000,
+    6000
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 1500,
+     "key": "diagEarly",
+     "expr": "JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "near trees (<25 m) full detail; trees 25-120 m visibly the same silhouettes and colours (reduced meshes, no holes or missing trunks)",
+    "trees beyond 120 m are present as camera-facing impostor cards with the tree's colours and silhouette (not missing, not grey squares, no visible quad edges)",
+    "mean abs pixel diff against inst-reference < 6/255 over the whole frame (LOD must not change the look noticeably)",
+    "both backends (webgpu stats come from the CPU path only before the GPU path starts; read the 1st-shot diag): diag.instances.forest.levels has 3 non-zero entries and impostor > 0",
+    "webgpu only: diag.instances.<name>.path == 'gpu' by the 2nd shot (compute-selected LOD with indirect draws); webgl2: path == 'cpu'",
+    "no WebGL/WebGPU error in diag.errors; __v.status == 'ready'; diag.backend equals the case backend",
+    "frame is not black (mean luma > 20) and has no NaN/magenta/flat-pink pixels",
+    "frame time: diag.frameMs.median <= 16.7 ms and p95 <= 25 ms at 1280x720 (both backends, Apple M-series)"
+   ],
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "inst-lod-cull-webgl2",
+   "url": "/instances-pathtrace-verify/?case=inst-lod-cull&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    4000,
+    6000
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 1500,
+     "key": "diagEarly",
+     "expr": "JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "trees exist only out to ~70 m; beyond that ground only (instances past the last level are culled)",
+    "webgl2: diag.instances.forest.culled > 0 and levels[0] > 0 and levels[1] > 0",
+    "no WebGL/WebGPU error in diag.errors; __v.status == 'ready'; diag.backend equals the case backend",
+    "frame is not black (mean luma > 20) and has no NaN/magenta/flat-pink pixels",
+    "frame time: diag.frameMs.median <= 16.7 ms and p95 <= 25 ms at 1280x720 (both backends, Apple M-series)"
+   ],
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "inst-lod-cull-webgpu",
+   "url": "/instances-pathtrace-verify/?case=inst-lod-cull&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    4000,
+    6000
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 1500,
+     "key": "diagEarly",
+     "expr": "JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "trees exist only out to ~70 m; beyond that ground only (instances past the last level are culled)",
+    "both backends (webgpu stats come from the CPU path only before the GPU path starts; read the 1st-shot diag): diag.instances.forest.culled > 0 and levels[0] > 0 and levels[1] > 0",
+    "no WebGL/WebGPU error in diag.errors; __v.status == 'ready'; diag.backend equals the case backend",
+    "frame is not black (mean luma > 20) and has no NaN/magenta/flat-pink pixels",
+    "frame time: diag.frameMs.median <= 16.7 ms and p95 <= 25 ms at 1280x720 (both backends, Apple M-series)"
+   ],
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "inst-lod-dolly-webgl2",
+   "url": "/instances-pathtrace-verify/?case=inst-lod-dolly&backend=webgl2",
+   "durationMs": 17000,
+   "shotsAt": [
+    5000,
+    10000,
+    15000
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 1500,
+     "key": "diagEarly",
+     "expr": "JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "the forest slides toward the camera and back; every shot shows a continuous forest with no holes, no trees popping out of existence, no flicker between shots 2 and 3 (hysteresis)",
+    "near trees in the 15 s shot are full detail (forest moved ~120 m closer)",
+    "no WebGL/WebGPU error in diag.errors; __v.status == 'ready'; diag.backend equals the case backend",
+    "frame is not black (mean luma > 20) and has no NaN/magenta/flat-pink pixels",
+    "frame time: diag.frameMs.median <= 16.7 ms and p95 <= 25 ms at 1280x720 (both backends, Apple M-series)"
+   ],
+   "diagExpect": {
+    "backend": "webgl2"
+   },
+   "animation": "mean abs pixel diff between the 5 s and 15 s shots > 3/255 (the forest moved)"
+  },
+  {
+   "name": "inst-lod-dolly-webgpu",
+   "url": "/instances-pathtrace-verify/?case=inst-lod-dolly&backend=webgpu",
+   "durationMs": 17000,
+   "shotsAt": [
+    5000,
+    10000,
+    15000
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 1500,
+     "key": "diagEarly",
+     "expr": "JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "the forest slides toward the camera and back; every shot shows a continuous forest with no holes, no trees popping out of existence, no flicker between shots 2 and 3 (hysteresis)",
+    "near trees in the 15 s shot are full detail (forest moved ~120 m closer)",
+    "no WebGL/WebGPU error in diag.errors; __v.status == 'ready'; diag.backend equals the case backend",
+    "frame is not black (mean luma > 20) and has no NaN/magenta/flat-pink pixels",
+    "frame time: diag.frameMs.median <= 16.7 ms and p95 <= 25 ms at 1280x720 (both backends, Apple M-series)"
+   ],
+   "diagExpect": {
+    "backend": "webgpu"
+   },
+   "animation": "mean abs pixel diff between the 5 s and 15 s shots > 3/255 (the forest moved)"
+  },
+  {
+   "name": "inst-impostor-band-webgl2",
+   "url": "/instances-pathtrace-verify/?case=inst-impostor-band&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    4000,
+    6000
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 1500,
+     "key": "diagEarly",
+     "expr": "JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "trees nearer than 40 m are meshes, farther trees are impostor cards; at the 40 m boundary there is no gap and the cards' colours match the meshes (green canopy, brown trunk)",
+    "cards are lit consistently with the sun direction (sunlit side brighter)",
+    "no WebGL/WebGPU error in diag.errors; __v.status == 'ready'; diag.backend equals the case backend",
+    "frame is not black (mean luma > 20) and has no NaN/magenta/flat-pink pixels",
+    "frame time: diag.frameMs.median <= 16.7 ms and p95 <= 25 ms at 1280x720 (both backends, Apple M-series)"
+   ],
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "inst-impostor-band-webgpu",
+   "url": "/instances-pathtrace-verify/?case=inst-impostor-band&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    4000,
+    6000
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 1500,
+     "key": "diagEarly",
+     "expr": "JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "trees nearer than 40 m are meshes, farther trees are impostor cards; at the 40 m boundary there is no gap and the cards' colours match the meshes (green canopy, brown trunk)",
+    "cards are lit consistently with the sun direction (sunlit side brighter)",
+    "no WebGL/WebGPU error in diag.errors; __v.status == 'ready'; diag.backend equals the case backend",
+    "frame is not black (mean luma > 20) and has no NaN/magenta/flat-pink pixels",
+    "frame time: diag.frameMs.median <= 16.7 ms and p95 <= 25 ms at 1280x720 (both backends, Apple M-series)"
+   ],
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "inst-static-webgl2",
+   "url": "/instances-pathtrace-verify/?case=inst-static&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    4000,
+    6000
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 1500,
+     "key": "diagEarly",
+     "expr": "JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "image matches inst-reference: mean abs pixel diff < 2/255",
+    "diag.instances.forest.mergedGeometries > 0 and diag.drawCalls is smaller than in inst-reference",
+    "no WebGL/WebGPU error in diag.errors; __v.status == 'ready'; diag.backend equals the case backend",
+    "frame is not black (mean luma > 20) and has no NaN/magenta/flat-pink pixels",
+    "frame time: diag.frameMs.median <= 16.7 ms and p95 <= 25 ms at 1280x720 (both backends, Apple M-series)"
+   ],
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "inst-static-webgpu",
+   "url": "/instances-pathtrace-verify/?case=inst-static&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    4000,
+    6000
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 1500,
+     "key": "diagEarly",
+     "expr": "JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "image matches inst-reference: mean abs pixel diff < 2/255",
+    "diag.instances.forest.mergedGeometries > 0 and diag.drawCalls is smaller than in inst-reference",
+    "no WebGL/WebGPU error in diag.errors; __v.status == 'ready'; diag.backend equals the case backend",
+    "frame is not black (mean luma > 20) and has no NaN/magenta/flat-pink pixels",
+    "frame time: diag.frameMs.median <= 16.7 ms and p95 <= 25 ms at 1280x720 (both backends, Apple M-series)"
+   ],
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "inst-static-lod-webgl2",
+   "url": "/instances-pathtrace-verify/?case=inst-static-lod&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    4000,
+    6000
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 1500,
+     "key": "diagEarly",
+     "expr": "JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "image close to inst-lod-impostor without the impostor band (far trees culled beyond 120 m); whole 24 m chunks switch level together, no per-tree holes",
+    "no WebGL/WebGPU error in diag.errors; __v.status == 'ready'; diag.backend equals the case backend",
+    "frame is not black (mean luma > 20) and has no NaN/magenta/flat-pink pixels",
+    "frame time: diag.frameMs.median <= 16.7 ms and p95 <= 25 ms at 1280x720 (both backends, Apple M-series)"
+   ],
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "inst-static-lod-webgpu",
+   "url": "/instances-pathtrace-verify/?case=inst-static-lod&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    4000,
+    6000
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 1500,
+     "key": "diagEarly",
+     "expr": "JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "image close to inst-lod-impostor without the impostor band (far trees culled beyond 120 m); whole 24 m chunks switch level together, no per-tree holes",
+    "no WebGL/WebGPU error in diag.errors; __v.status == 'ready'; diag.backend equals the case backend",
+    "frame is not black (mean luma > 20) and has no NaN/magenta/flat-pink pixels",
+    "frame time: diag.frameMs.median <= 16.7 ms and p95 <= 25 ms at 1280x720 (both backends, Apple M-series)"
+   ],
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "inst-chunks-webgl2",
+   "url": "/instances-pathtrace-verify/?case=inst-chunks&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    4000,
+    6000
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 1500,
+     "key": "diagEarly",
+     "expr": "JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "camera looks along -X: trees visible on the left half of the forest only (that is what the view sees)",
+    "webgl2: diag.instances.forest.visibleChunks < diag.instances.forest.chunks and culled > 0",
+    "no WebGL/WebGPU error in diag.errors; __v.status == 'ready'; diag.backend equals the case backend",
+    "frame is not black (mean luma > 20) and has no NaN/magenta/flat-pink pixels",
+    "frame time: diag.frameMs.median <= 16.7 ms and p95 <= 25 ms at 1280x720 (both backends, Apple M-series)"
+   ],
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "inst-chunks-webgpu",
+   "url": "/instances-pathtrace-verify/?case=inst-chunks&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    4000,
+    6000
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 1500,
+     "key": "diagEarly",
+     "expr": "JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "camera looks along -X: trees visible on the left half of the forest only (that is what the view sees)",
+    "both backends (webgpu stats come from the CPU path only before the GPU path starts; read the 1st-shot diag): diag.instances.forest.visibleChunks < diag.instances.forest.chunks and culled > 0",
+    "webgpu only: diag.instances.<name>.path == 'gpu' by the 2nd shot (compute-selected LOD with indirect draws); webgl2: path == 'cpu'",
+    "no WebGL/WebGPU error in diag.errors; __v.status == 'ready'; diag.backend equals the case backend",
+    "frame is not black (mean luma > 20) and has no NaN/magenta/flat-pink pixels",
+    "frame time: diag.frameMs.median <= 16.7 ms and p95 <= 25 ms at 1280x720 (both backends, Apple M-series)"
+   ],
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "inst-shadow-lod1-webgl2",
+   "url": "/instances-pathtrace-verify/?case=inst-shadow-lod1&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    4000,
+    6000
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 1500,
+     "key": "diagEarly",
+     "expr": "JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "every tree casts a sun shadow on the ground; shadow shapes match the trees (slightly simpler outlines are fine)",
+    "no shadow acne or missing shadows; trees themselves look the same as without shadowLod",
+    "no WebGL/WebGPU error in diag.errors; __v.status == 'ready'; diag.backend equals the case backend",
+    "frame is not black (mean luma > 20) and has no NaN/magenta/flat-pink pixels",
+    "frame time: diag.frameMs.median <= 16.7 ms and p95 <= 25 ms at 1280x720 (both backends, Apple M-series)"
+   ],
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "inst-shadow-lod1-webgpu",
+   "url": "/instances-pathtrace-verify/?case=inst-shadow-lod1&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    4000,
+    6000
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 1500,
+     "key": "diagEarly",
+     "expr": "JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "every tree casts a sun shadow on the ground; shadow shapes match the trees (slightly simpler outlines are fine)",
+    "no shadow acne or missing shadows; trees themselves look the same as without shadowLod",
+    "no WebGL/WebGPU error in diag.errors; __v.status == 'ready'; diag.backend equals the case backend",
+    "frame is not black (mean luma > 20) and has no NaN/magenta/flat-pink pixels",
+    "frame time: diag.frameMs.median <= 16.7 ms and p95 <= 25 ms at 1280x720 (both backends, Apple M-series)"
+   ],
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "inst-shadow-impostor-webgl2",
+   "url": "/instances-pathtrace-verify/?case=inst-shadow-impostor&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    4000,
+    6000
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 1500,
+     "key": "diagEarly",
+     "expr": "JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "every tree casts a tree-shaped shadow (canopy blob plus trunk) on the ground: the impostor silhouette, not a square card shadow",
+    "trees themselves are drawn as full meshes; no visible impostor cards in the colour image",
+    "no WebGL/WebGPU error in diag.errors; __v.status == 'ready'; diag.backend equals the case backend",
+    "frame is not black (mean luma > 20) and has no NaN/magenta/flat-pink pixels",
+    "frame time: diag.frameMs.median <= 16.7 ms and p95 <= 25 ms at 1280x720 (both backends, Apple M-series)"
+   ],
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "inst-shadow-impostor-webgpu",
+   "url": "/instances-pathtrace-verify/?case=inst-shadow-impostor&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    4000,
+    6000
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 1500,
+     "key": "diagEarly",
+     "expr": "JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "every tree casts a tree-shaped shadow (canopy blob plus trunk) on the ground: the impostor silhouette, not a square card shadow",
+    "trees themselves are drawn as full meshes; no visible impostor cards in the colour image",
+    "no WebGL/WebGPU error in diag.errors; __v.status == 'ready'; diag.backend equals the case backend",
+    "frame is not black (mean luma > 20) and has no NaN/magenta/flat-pink pixels",
+    "frame time: diag.frameMs.median <= 16.7 ms and p95 <= 25 ms at 1280x720 (both backends, Apple M-series)"
+   ],
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "inst-max-per-draw-webgl2",
+   "url": "/instances-pathtrace-verify/?case=inst-max-per-draw&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    4000,
+    6000
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 1500,
+     "key": "diagEarly",
+     "expr": "JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "image matches inst-reference: mean abs pixel diff < 2/255 (every tree drawn)",
+    "diag.drawCalls is at least 58 more than in inst-reference (ceil(400/7) draws per mesh)",
+    "no WebGL/WebGPU error in diag.errors; __v.status == 'ready'; diag.backend equals the case backend",
+    "frame is not black (mean luma > 20) and has no NaN/magenta/flat-pink pixels",
+    "frame time: diag.frameMs.median <= 16.7 ms and p95 <= 25 ms at 1280x720 (both backends, Apple M-series)"
+   ],
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "inst-max-per-draw-webgpu",
+   "url": "/instances-pathtrace-verify/?case=inst-max-per-draw&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    4000,
+    6000
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 1500,
+     "key": "diagEarly",
+     "expr": "JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "image matches inst-reference: mean abs pixel diff < 2/255 (every tree drawn)",
+    "diag.drawCalls is at least 58 more than in inst-reference (ceil(400/7) draws per mesh)",
+    "no WebGL/WebGPU error in diag.errors; __v.status == 'ready'; diag.backend equals the case backend",
+    "frame is not black (mean luma > 20) and has no NaN/magenta/flat-pink pixels",
+    "frame time: diag.frameMs.median <= 16.7 ms and p95 <= 25 ms at 1280x720 (both backends, Apple M-series)"
+   ],
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "inst-rocks-all-webgl2",
+   "url": "/instances-pathtrace-verify/?case=inst-rocks-all&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    4000,
+    6000
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 1500,
+     "key": "diagEarly",
+     "expr": "JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "a 40 x 40 rock field with sun shadows, near rocks detailed, far rocks as impostor cards, no holes",
+    "frame time: diag.frameMs.median <= 16.7 ms and p95 <= 25 ms at 1280x720 (both backends, Apple M-series)",
+    "no WebGL/WebGPU error in diag.errors; __v.status == 'ready'; diag.backend equals the case backend",
+    "frame is not black (mean luma > 20) and has no NaN/magenta/flat-pink pixels",
+    "frame time: diag.frameMs.median <= 16.7 ms and p95 <= 25 ms at 1280x720 (both backends, Apple M-series)"
+   ],
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "inst-rocks-all-webgpu",
+   "url": "/instances-pathtrace-verify/?case=inst-rocks-all&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    4000,
+    6000
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 1500,
+     "key": "diagEarly",
+     "expr": "JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "a 40 x 40 rock field with sun shadows, near rocks detailed, far rocks as impostor cards, no holes",
+    "frame time: diag.frameMs.median <= 16.7 ms and p95 <= 25 ms at 1280x720 (both backends, Apple M-series)",
+    "no WebGL/WebGPU error in diag.errors; __v.status == 'ready'; diag.backend equals the case backend",
+    "frame is not black (mean luma > 20) and has no NaN/magenta/flat-pink pixels",
+    "frame time: diag.frameMs.median <= 16.7 ms and p95 <= 25 ms at 1280x720 (both backends, Apple M-series)"
+   ],
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "pt-cornell-webgl2",
+   "url": "/instances-pathtrace-verify/?case=pt-cornell&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    2000,
+    2500,
+    7000,
+    7500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 2900,
+     "key": "diag2900",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 3500,
+     "key": "diag3500",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 6000,
+     "key": "diag6000",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7800,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "body reaches data-aura3d-ready=true; diag.backend equals the case backend; diag.pathTrace.backend equals the case backend",
+    "diag.pathTrace.status is 'accumulating' or 'converged' (never 'unavailable'); diag.pathTrace.warnings has no PATH_TRACE_FRAME_FAILED / PATH_TRACE_BACKEND_UNAVAILABLE entry; diag.errors empty",
+    "frame is not black (mean luma > 20) and has no NaN/magenta pixels",
+    "red left wall and green right wall bleed colour onto the white floor and back wall near their edges",
+    "bright square ceiling lamp lights the room from above; soft contact shadows under both spheres",
+    "left sphere is a mirror reflecting the red wall and the room; right sphere is clear glass showing a refracted, inverted view with a caustic-bright spot on the floor beneath it",
+    "frame-time budget: diag.pathTrace.lastFrameMs (CPU pack + submit on a still frame) <= 8 ms; effective trace rate: diag.pathTrace.samples at the 6000 ms eval >= 60 (>= 10 traced frames/s at 1280x720, 1 spp)"
+   ],
+   "convergence": "convergence: mean abs RGB diff (0-255) between shots at 2000/2500 ms is D1, between 7000/7500 ms is D2; require D2 < 0.5*D1 and D2 < 2.0 (noise falls as samples accumulate; a still camera keeps accumulating, diag.pathTrace.resets == 0)",
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "pt-cornell-webgpu",
+   "url": "/instances-pathtrace-verify/?case=pt-cornell&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    2000,
+    2500,
+    7000,
+    7500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 2900,
+     "key": "diag2900",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 3500,
+     "key": "diag3500",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 6000,
+     "key": "diag6000",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7800,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "body reaches data-aura3d-ready=true; diag.backend equals the case backend; diag.pathTrace.backend equals the case backend",
+    "diag.pathTrace.status is 'accumulating' or 'converged' (never 'unavailable'); diag.pathTrace.warnings has no PATH_TRACE_FRAME_FAILED / PATH_TRACE_BACKEND_UNAVAILABLE entry; diag.errors empty",
+    "frame is not black (mean luma > 20) and has no NaN/magenta pixels",
+    "red left wall and green right wall bleed colour onto the white floor and back wall near their edges",
+    "bright square ceiling lamp lights the room from above; soft contact shadows under both spheres",
+    "left sphere is a mirror reflecting the red wall and the room; right sphere is clear glass showing a refracted, inverted view with a caustic-bright spot on the floor beneath it",
+    "frame-time budget: diag.pathTrace.lastFrameMs (CPU pack + submit on a still frame) <= 8 ms; effective trace rate: diag.pathTrace.samples at the 6000 ms eval >= 60 (>= 10 traced frames/s at 1280x720, 1 spp)"
+   ],
+   "convergence": "convergence: mean abs RGB diff (0-255) between shots at 2000/2500 ms is D1, between 7000/7500 ms is D2; require D2 < 0.5*D1 and D2 < 2.0 (noise falls as samples accumulate; a still camera keeps accumulating, diag.pathTrace.resets == 0)",
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "pt-cornell-oidn-webgl2",
+   "url": "/instances-pathtrace-verify/?case=pt-cornell-oidn&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    2000,
+    2500,
+    7000,
+    7500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 2900,
+     "key": "diag2900",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 3500,
+     "key": "diag3500",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 6000,
+     "key": "diag6000",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7800,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "body reaches data-aura3d-ready=true; diag.backend equals the case backend; diag.pathTrace.backend equals the case backend",
+    "diag.pathTrace.status is 'accumulating' or 'converged' (never 'unavailable'); diag.pathTrace.warnings has no PATH_TRACE_FRAME_FAILED / PATH_TRACE_BACKEND_UNAVAILABLE entry; diag.errors empty",
+    "frame is not black (mean luma > 20) and has no NaN/magenta pixels",
+    "same room as pt-cornell; diag.pathTrace.denoiser is 'ffx-oidn-fp16-webgpu' or 'hush-atrous-webgpu' on WebGPU (f16 absent) and 'ffx-oidn-bilateral-webgl2' on WebGL2",
+    "frame-time budget: diag.pathTrace.lastFrameMs (CPU pack + submit on a still frame) <= 8 ms; effective trace rate: diag.pathTrace.samples at the 6000 ms eval >= 60 (>= 10 traced frames/s at 1280x720, 1 spp)"
+   ],
+   "convergence": "convergence: mean abs RGB diff (0-255) between shots at 2000/2500 ms is D1, between 7000/7500 ms is D2; require D2 < 0.5*D1 and D2 < 2.0 (noise falls as samples accumulate; a still camera keeps accumulating, diag.pathTrace.resets == 0)",
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "pt-cornell-oidn-webgpu",
+   "url": "/instances-pathtrace-verify/?case=pt-cornell-oidn&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    2000,
+    2500,
+    7000,
+    7500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 2900,
+     "key": "diag2900",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 3500,
+     "key": "diag3500",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 6000,
+     "key": "diag6000",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7800,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "body reaches data-aura3d-ready=true; diag.backend equals the case backend; diag.pathTrace.backend equals the case backend",
+    "diag.pathTrace.status is 'accumulating' or 'converged' (never 'unavailable'); diag.pathTrace.warnings has no PATH_TRACE_FRAME_FAILED / PATH_TRACE_BACKEND_UNAVAILABLE entry; diag.errors empty",
+    "frame is not black (mean luma > 20) and has no NaN/magenta pixels",
+    "same room as pt-cornell; diag.pathTrace.denoiser is 'ffx-oidn-fp16-webgpu' or 'hush-atrous-webgpu' on WebGPU (f16 absent) and 'ffx-oidn-bilateral-webgl2' on WebGL2",
+    "frame-time budget: diag.pathTrace.lastFrameMs (CPU pack + submit on a still frame) <= 8 ms; effective trace rate: diag.pathTrace.samples at the 6000 ms eval >= 60 (>= 10 traced frames/s at 1280x720, 1 spp)"
+   ],
+   "convergence": "convergence: mean abs RGB diff (0-255) between shots at 2000/2500 ms is D1, between 7000/7500 ms is D2; require D2 < 0.5*D1 and D2 < 2.0 (noise falls as samples accumulate; a still camera keeps accumulating, diag.pathTrace.resets == 0)",
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "pt-cornell-raw-webgl2",
+   "url": "/instances-pathtrace-verify/?case=pt-cornell-raw&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    2000,
+    2500,
+    7000,
+    7500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 2900,
+     "key": "diag2900",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 3500,
+     "key": "diag3500",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 6000,
+     "key": "diag6000",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7800,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "body reaches data-aura3d-ready=true; diag.backend equals the case backend; diag.pathTrace.backend equals the case backend",
+    "diag.pathTrace.status is 'accumulating' or 'converged' (never 'unavailable'); diag.pathTrace.warnings has no PATH_TRACE_FRAME_FAILED / PATH_TRACE_BACKEND_UNAVAILABLE entry; diag.errors empty",
+    "frame is not black (mean luma > 20) and has no NaN/magenta pixels",
+    "same room as pt-cornell, denoiser 'none': visibly grainier at the 2000 ms shot than pt-cornell at the same time (raw running mean)",
+    "frame-time budget: diag.pathTrace.lastFrameMs (CPU pack + submit on a still frame) <= 8 ms; effective trace rate: diag.pathTrace.samples at the 6000 ms eval >= 60 (>= 10 traced frames/s at 1280x720, 1 spp)"
+   ],
+   "convergence": "convergence: mean abs RGB diff (0-255) between shots at 2000/2500 ms is D1, between 7000/7500 ms is D2; require D2 < 0.5*D1 and D2 < 2.0 (noise falls as samples accumulate; a still camera keeps accumulating, diag.pathTrace.resets == 0)",
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "pt-cornell-raw-webgpu",
+   "url": "/instances-pathtrace-verify/?case=pt-cornell-raw&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    2000,
+    2500,
+    7000,
+    7500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 2900,
+     "key": "diag2900",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 3500,
+     "key": "diag3500",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 6000,
+     "key": "diag6000",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7800,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "body reaches data-aura3d-ready=true; diag.backend equals the case backend; diag.pathTrace.backend equals the case backend",
+    "diag.pathTrace.status is 'accumulating' or 'converged' (never 'unavailable'); diag.pathTrace.warnings has no PATH_TRACE_FRAME_FAILED / PATH_TRACE_BACKEND_UNAVAILABLE entry; diag.errors empty",
+    "frame is not black (mean luma > 20) and has no NaN/magenta pixels",
+    "same room as pt-cornell, denoiser 'none': visibly grainier at the 2000 ms shot than pt-cornell at the same time (raw running mean)",
+    "frame-time budget: diag.pathTrace.lastFrameMs (CPU pack + submit on a still frame) <= 8 ms; effective trace rate: diag.pathTrace.samples at the 6000 ms eval >= 60 (>= 10 traced frames/s at 1280x720, 1 spp)"
+   ],
+   "convergence": "convergence: mean abs RGB diff (0-255) between shots at 2000/2500 ms is D1, between 7000/7500 ms is D2; require D2 < 0.5*D1 and D2 < 2.0 (noise falls as samples accumulate; a still camera keeps accumulating, diag.pathTrace.resets == 0)",
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "pt-textured-webgl2",
+   "url": "/instances-pathtrace-verify/?case=pt-textured&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    2000,
+    2500,
+    7000,
+    7500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 2900,
+     "key": "diag2900",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 3500,
+     "key": "diag3500",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 6000,
+     "key": "diag6000",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7800,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "body reaches data-aura3d-ready=true; diag.backend equals the case backend; diag.pathTrace.backend equals the case backend",
+    "diag.pathTrace.status is 'accumulating' or 'converged' (never 'unavailable'); diag.pathTrace.warnings has no PATH_TRACE_FRAME_FAILED / PATH_TRACE_BACKEND_UNAVAILABLE entry; diag.errors empty",
+    "frame is not black (mean luma > 20) and has no NaN/magenta pixels",
+    "ground shows a white / blue checker texture (not flat colour) with sun shadows of both boxes",
+    "left box shows vertical ridges from its normal map catching the sun",
+    "right panel glows orange/dark checker from its emissive texture and casts orange light on the ground in front of it",
+    "frame-time budget: diag.pathTrace.lastFrameMs (CPU pack + submit on a still frame) <= 8 ms; effective trace rate: diag.pathTrace.samples at the 6000 ms eval >= 60 (>= 10 traced frames/s at 1280x720, 1 spp)"
+   ],
+   "convergence": "convergence: mean abs RGB diff (0-255) between shots at 2000/2500 ms is D1, between 7000/7500 ms is D2; require D2 < 0.5*D1 and D2 < 2.0 (noise falls as samples accumulate; a still camera keeps accumulating, diag.pathTrace.resets == 0)",
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "pt-textured-webgpu",
+   "url": "/instances-pathtrace-verify/?case=pt-textured&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    2000,
+    2500,
+    7000,
+    7500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 2900,
+     "key": "diag2900",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 3500,
+     "key": "diag3500",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 6000,
+     "key": "diag6000",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7800,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "body reaches data-aura3d-ready=true; diag.backend equals the case backend; diag.pathTrace.backend equals the case backend",
+    "diag.pathTrace.status is 'accumulating' or 'converged' (never 'unavailable'); diag.pathTrace.warnings has no PATH_TRACE_FRAME_FAILED / PATH_TRACE_BACKEND_UNAVAILABLE entry; diag.errors empty",
+    "frame is not black (mean luma > 20) and has no NaN/magenta pixels",
+    "ground shows a white / blue checker texture (not flat colour) with sun shadows of both boxes",
+    "left box shows vertical ridges from its normal map catching the sun",
+    "right panel glows orange/dark checker from its emissive texture and casts orange light on the ground in front of it",
+    "frame-time budget: diag.pathTrace.lastFrameMs (CPU pack + submit on a still frame) <= 8 ms; effective trace rate: diag.pathTrace.samples at the 6000 ms eval >= 60 (>= 10 traced frames/s at 1280x720, 1 spp)"
+   ],
+   "convergence": "convergence: mean abs RGB diff (0-255) between shots at 2000/2500 ms is D1, between 7000/7500 ms is D2; require D2 < 0.5*D1 and D2 < 2.0 (noise falls as samples accumulate; a still camera keeps accumulating, diag.pathTrace.resets == 0)",
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "pt-lights-webgl2",
+   "url": "/instances-pathtrace-verify/?case=pt-lights&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    2000,
+    2500,
+    7000,
+    7500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 2900,
+     "key": "diag2900",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 3500,
+     "key": "diag3500",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 6000,
+     "key": "diag6000",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7800,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "body reaches data-aura3d-ready=true; diag.backend equals the case backend; diag.pathTrace.backend equals the case backend",
+    "diag.pathTrace.status is 'accumulating' or 'converged' (never 'unavailable'); diag.pathTrace.warnings has no PATH_TRACE_FRAME_FAILED / PATH_TRACE_BACKEND_UNAVAILABLE entry; diag.errors empty",
+    "frame is not black (mean luma > 20) and has no NaN/magenta pixels",
+    "warm orange pool of light on the floor near the left (point light) with a sharp shadow of the pillar",
+    "blue spot cone on the floor around the ball with a soft-edged circular falloff",
+    "soft white area-light highlight from the back rect light with a soft shadow of the ball",
+    "frame-time budget: diag.pathTrace.lastFrameMs (CPU pack + submit on a still frame) <= 8 ms; effective trace rate: diag.pathTrace.samples at the 6000 ms eval >= 60 (>= 10 traced frames/s at 1280x720, 1 spp)"
+   ],
+   "convergence": "convergence: mean abs RGB diff (0-255) between shots at 2000/2500 ms is D1, between 7000/7500 ms is D2; require D2 < 0.5*D1 and D2 < 2.0 (noise falls as samples accumulate; a still camera keeps accumulating, diag.pathTrace.resets == 0)",
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "pt-lights-webgpu",
+   "url": "/instances-pathtrace-verify/?case=pt-lights&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    2000,
+    2500,
+    7000,
+    7500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 2900,
+     "key": "diag2900",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 3500,
+     "key": "diag3500",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 6000,
+     "key": "diag6000",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7800,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "body reaches data-aura3d-ready=true; diag.backend equals the case backend; diag.pathTrace.backend equals the case backend",
+    "diag.pathTrace.status is 'accumulating' or 'converged' (never 'unavailable'); diag.pathTrace.warnings has no PATH_TRACE_FRAME_FAILED / PATH_TRACE_BACKEND_UNAVAILABLE entry; diag.errors empty",
+    "frame is not black (mean luma > 20) and has no NaN/magenta pixels",
+    "warm orange pool of light on the floor near the left (point light) with a sharp shadow of the pillar",
+    "blue spot cone on the floor around the ball with a soft-edged circular falloff",
+    "soft white area-light highlight from the back rect light with a soft shadow of the ball",
+    "frame-time budget: diag.pathTrace.lastFrameMs (CPU pack + submit on a still frame) <= 8 ms; effective trace rate: diag.pathTrace.samples at the 6000 ms eval >= 60 (>= 10 traced frames/s at 1280x720, 1 spp)"
+   ],
+   "convergence": "convergence: mean abs RGB diff (0-255) between shots at 2000/2500 ms is D1, between 7000/7500 ms is D2; require D2 < 0.5*D1 and D2 < 2.0 (noise falls as samples accumulate; a still camera keeps accumulating, diag.pathTrace.resets == 0)",
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "pt-instanced-alpha-webgl2",
+   "url": "/instances-pathtrace-verify/?case=pt-instanced-alpha&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    2000,
+    2500,
+    7000,
+    7500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 2900,
+     "key": "diag2900",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 3500,
+     "key": "diag3500",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 6000,
+     "key": "diag6000",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7800,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "body reaches data-aura3d-ready=true; diag.backend equals the case backend; diag.pathTrace.backend equals the case backend",
+    "diag.pathTrace.status is 'accumulating' or 'converged' (never 'unavailable'); diag.pathTrace.warnings has no PATH_TRACE_FRAME_FAILED / PATH_TRACE_BACKEND_UNAVAILABLE entry; diag.errors empty",
+    "frame is not black (mean luma > 20) and has no NaN/magenta pixels",
+    "a 20x20 grid of crates with checker sides; circular holes cut through every face (alpha cut-out) so the ground and inner faces show through",
+    "sun shadows on the ground also have the circular holes (alpha-tested shadow rays)",
+    "diag.pathTrace.instances == 401 (400 crates + ground) and diag.pathTrace.triangles small (box mesh shared: <= 100)",
+    "frame-time budget: diag.pathTrace.lastFrameMs (CPU pack + submit on a still frame) <= 8 ms; effective trace rate: diag.pathTrace.samples at the 6000 ms eval >= 60 (>= 10 traced frames/s at 1280x720, 1 spp)"
+   ],
+   "convergence": "convergence: mean abs RGB diff (0-255) between shots at 2000/2500 ms is D1, between 7000/7500 ms is D2; require D2 < 0.5*D1 and D2 < 2.0 (noise falls as samples accumulate; a still camera keeps accumulating, diag.pathTrace.resets == 0)",
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "pt-instanced-alpha-webgpu",
+   "url": "/instances-pathtrace-verify/?case=pt-instanced-alpha&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    2000,
+    2500,
+    7000,
+    7500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 2900,
+     "key": "diag2900",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 3500,
+     "key": "diag3500",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 6000,
+     "key": "diag6000",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7800,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "body reaches data-aura3d-ready=true; diag.backend equals the case backend; diag.pathTrace.backend equals the case backend",
+    "diag.pathTrace.status is 'accumulating' or 'converged' (never 'unavailable'); diag.pathTrace.warnings has no PATH_TRACE_FRAME_FAILED / PATH_TRACE_BACKEND_UNAVAILABLE entry; diag.errors empty",
+    "frame is not black (mean luma > 20) and has no NaN/magenta pixels",
+    "a 20x20 grid of crates with checker sides; circular holes cut through every face (alpha cut-out) so the ground and inner faces show through",
+    "sun shadows on the ground also have the circular holes (alpha-tested shadow rays)",
+    "diag.pathTrace.instances == 401 (400 crates + ground) and diag.pathTrace.triangles small (box mesh shared: <= 100)",
+    "frame-time budget: diag.pathTrace.lastFrameMs (CPU pack + submit on a still frame) <= 8 ms; effective trace rate: diag.pathTrace.samples at the 6000 ms eval >= 60 (>= 10 traced frames/s at 1280x720, 1 spp)"
+   ],
+   "convergence": "convergence: mean abs RGB diff (0-255) between shots at 2000/2500 ms is D1, between 7000/7500 ms is D2; require D2 < 0.5*D1 and D2 < 2.0 (noise falls as samples accumulate; a still camera keeps accumulating, diag.pathTrace.resets == 0)",
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "pt-environment-webgl2",
+   "url": "/instances-pathtrace-verify/?case=pt-environment&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    2000,
+    2500,
+    7000,
+    7500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 2900,
+     "key": "diag2900",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 3500,
+     "key": "diag3500",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 6000,
+     "key": "diag6000",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7800,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "body reaches data-aura3d-ready=true; diag.backend equals the case backend; diag.pathTrace.backend equals the case backend",
+    "diag.pathTrace.status is 'accumulating' or 'converged' (never 'unavailable'); diag.pathTrace.warnings has no PATH_TRACE_FRAME_FAILED / PATH_TRACE_BACKEND_UNAVAILABLE entry; diag.errors empty",
+    "frame is not black (mean luma > 20) and has no NaN/magenta pixels",
+    "chrome sphere mirrors the studio environment; brushed gold sphere shows a blurred reflection; the floor shows soft environment lighting, no black background inside the spheres",
+    "frame-time budget: diag.pathTrace.lastFrameMs (CPU pack + submit on a still frame) <= 8 ms; effective trace rate: diag.pathTrace.samples at the 6000 ms eval >= 60 (>= 10 traced frames/s at 1280x720, 1 spp)"
+   ],
+   "convergence": "convergence: mean abs RGB diff (0-255) between shots at 2000/2500 ms is D1, between 7000/7500 ms is D2; require D2 < 0.5*D1 and D2 < 2.0 (noise falls as samples accumulate; a still camera keeps accumulating, diag.pathTrace.resets == 0)",
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "pt-environment-webgpu",
+   "url": "/instances-pathtrace-verify/?case=pt-environment&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    2000,
+    2500,
+    7000,
+    7500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 2900,
+     "key": "diag2900",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 3500,
+     "key": "diag3500",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 6000,
+     "key": "diag6000",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7800,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "body reaches data-aura3d-ready=true; diag.backend equals the case backend; diag.pathTrace.backend equals the case backend",
+    "diag.pathTrace.status is 'accumulating' or 'converged' (never 'unavailable'); diag.pathTrace.warnings has no PATH_TRACE_FRAME_FAILED / PATH_TRACE_BACKEND_UNAVAILABLE entry; diag.errors empty",
+    "frame is not black (mean luma > 20) and has no NaN/magenta pixels",
+    "chrome sphere mirrors the studio environment; brushed gold sphere shows a blurred reflection; the floor shows soft environment lighting, no black background inside the spheres",
+    "frame-time budget: diag.pathTrace.lastFrameMs (CPU pack + submit on a still frame) <= 8 ms; effective trace rate: diag.pathTrace.samples at the 6000 ms eval >= 60 (>= 10 traced frames/s at 1280x720, 1 spp)"
+   ],
+   "convergence": "convergence: mean abs RGB diff (0-255) between shots at 2000/2500 ms is D1, between 7000/7500 ms is D2; require D2 < 0.5*D1 and D2 < 2.0 (noise falls as samples accumulate; a still camera keeps accumulating, diag.pathTrace.resets == 0)",
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "pt-reset-webgl2",
+   "url": "/instances-pathtrace-verify/?case=pt-reset&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    2000,
+    2500,
+    7000,
+    7500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 2900,
+     "key": "diag2900",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 3500,
+     "key": "diag3500",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 6000,
+     "key": "diag6000",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7800,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "body reaches data-aura3d-ready=true; diag.backend equals the case backend; diag.pathTrace.backend equals the case backend",
+    "diag.pathTrace.status is 'accumulating' or 'converged' (never 'unavailable'); diag.pathTrace.warnings has no PATH_TRACE_FRAME_FAILED / PATH_TRACE_BACKEND_UNAVAILABLE entry; diag.errors empty",
+    "frame is not black (mean luma > 20) and has no NaN/magenta pixels",
+    "after the camera jumps at 3000 ms the view is from the right; diag at 3500 ms shows pathTrace.resets >= 1 and pathTrace.samples < the 2900 ms value; by 7000 ms samples climb again (> 3500 ms value)",
+    "frame-time budget: diag.pathTrace.lastFrameMs (CPU pack + submit on a still frame) <= 8 ms; effective trace rate: diag.pathTrace.samples at the 6000 ms eval >= 60 (>= 10 traced frames/s at 1280x720, 1 spp)"
+   ],
+   "convergence": "reset: samples drop after the 3000 ms camera jump and rise again; D2 (7000/7500) < 2.0",
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "pt-reset-webgpu",
+   "url": "/instances-pathtrace-verify/?case=pt-reset&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    2000,
+    2500,
+    7000,
+    7500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 2900,
+     "key": "diag2900",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 3500,
+     "key": "diag3500",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 6000,
+     "key": "diag6000",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7800,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "body reaches data-aura3d-ready=true; diag.backend equals the case backend; diag.pathTrace.backend equals the case backend",
+    "diag.pathTrace.status is 'accumulating' or 'converged' (never 'unavailable'); diag.pathTrace.warnings has no PATH_TRACE_FRAME_FAILED / PATH_TRACE_BACKEND_UNAVAILABLE entry; diag.errors empty",
+    "frame is not black (mean luma > 20) and has no NaN/magenta pixels",
+    "after the camera jumps at 3000 ms the view is from the right; diag at 3500 ms shows pathTrace.resets >= 1 and pathTrace.samples < the 2900 ms value; by 7000 ms samples climb again (> 3500 ms value)",
+    "frame-time budget: diag.pathTrace.lastFrameMs (CPU pack + submit on a still frame) <= 8 ms; effective trace rate: diag.pathTrace.samples at the 6000 ms eval >= 60 (>= 10 traced frames/s at 1280x720, 1 spp)"
+   ],
+   "convergence": "reset: samples drop after the 3000 ms camera jump and rise again; D2 (7000/7500) < 2.0",
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "pt-low-tier-webgl2",
+   "url": "/instances-pathtrace-verify/?case=pt-low-tier&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    2000,
+    2500,
+    7000,
+    7500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 2900,
+     "key": "diag2900",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 3500,
+     "key": "diag3500",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 6000,
+     "key": "diag6000",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7800,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "body reaches data-aura3d-ready=true; diag.backend equals the case backend; diag.pathTrace.backend equals the case backend",
+    "diag.pathTrace.status is 'accumulating' or 'converged' (never 'unavailable'); diag.pathTrace.warnings has no PATH_TRACE_FRAME_FAILED / PATH_TRACE_BACKEND_UNAVAILABLE entry; diag.errors empty",
+    "frame is not black (mean luma > 20) and has no NaN/magenta pixels",
+    "same room as pt-cornell; diag.pathTrace.width ~= half the canvas width (resolutionScale 0.5 on renderer.quality 'low'); image slightly softer but correct",
+    "frame-time budget: diag.pathTrace.lastFrameMs (CPU pack + submit on a still frame) <= 8 ms; effective trace rate: diag.pathTrace.samples at the 6000 ms eval >= 60 (>= 10 traced frames/s at 1280x720, 1 spp)"
+   ],
+   "convergence": "convergence: mean abs RGB diff (0-255) between shots at 2000/2500 ms is D1, between 7000/7500 ms is D2; require D2 < 0.5*D1 and D2 < 2.0 (noise falls as samples accumulate; a still camera keeps accumulating, diag.pathTrace.resets == 0)",
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "pt-low-tier-webgpu",
+   "url": "/instances-pathtrace-verify/?case=pt-low-tier&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    2000,
+    2500,
+    7000,
+    7500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 2900,
+     "key": "diag2900",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 3500,
+     "key": "diag3500",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 6000,
+     "key": "diag6000",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7800,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "body reaches data-aura3d-ready=true; diag.backend equals the case backend; diag.pathTrace.backend equals the case backend",
+    "diag.pathTrace.status is 'accumulating' or 'converged' (never 'unavailable'); diag.pathTrace.warnings has no PATH_TRACE_FRAME_FAILED / PATH_TRACE_BACKEND_UNAVAILABLE entry; diag.errors empty",
+    "frame is not black (mean luma > 20) and has no NaN/magenta pixels",
+    "same room as pt-cornell; diag.pathTrace.width ~= half the canvas width (resolutionScale 0.5 on renderer.quality 'low'); image slightly softer but correct",
+    "frame-time budget: diag.pathTrace.lastFrameMs (CPU pack + submit on a still frame) <= 8 ms; effective trace rate: diag.pathTrace.samples at the 6000 ms eval >= 60 (>= 10 traced frames/s at 1280x720, 1 spp)"
+   ],
+   "convergence": "convergence: mean abs RGB diff (0-255) between shots at 2000/2500 ms is D1, between 7000/7500 ms is D2; require D2 < 0.5*D1 and D2 < 2.0 (noise falls as samples accumulate; a still camera keeps accumulating, diag.pathTrace.resets == 0)",
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "pt-custom-material-webgl2",
+   "url": "/instances-pathtrace-verify/?case=pt-custom-material&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    2000,
+    2500,
+    7000,
+    7500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 2900,
+     "key": "diag2900",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 3500,
+     "key": "diag3500",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 6000,
+     "key": "diag6000",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7800,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "body reaches data-aura3d-ready=true; diag.backend equals the case backend; diag.pathTrace.backend equals the case backend",
+    "diag.pathTrace.status is 'accumulating' or 'converged' (never 'unavailable'); diag.pathTrace.warnings has no PATH_TRACE_FRAME_FAILED / PATH_TRACE_BACKEND_UNAVAILABLE entry; diag.errors empty",
+    "frame is not black (mean luma > 20) and has no NaN/magenta pixels",
+    "left sphere shows its own shader: horizontal orange / dark-blue stripes exactly as the raster draws them (not grey, not flat)",
+    "right mirror sphere reflects the left sphere as orange (its declared baseColor uniform) and the floor between them is tinted warm by bounced light",
+    "diag.pathTrace.warnings has no PATH_TRACE_CUSTOM_MATERIAL_UNDECLARED entry",
+    "frame-time budget: diag.pathTrace.lastFrameMs (CPU pack + submit on a still frame) <= 8 ms; effective trace rate: diag.pathTrace.samples at the 6000 ms eval >= 60 (>= 10 traced frames/s at 1280x720, 1 spp)"
+   ],
+   "convergence": "convergence: mean abs RGB diff (0-255) between shots at 2000/2500 ms is D1, between 7000/7500 ms is D2; require D2 < 0.5*D1 and D2 < 2.0 (noise falls as samples accumulate; a still camera keeps accumulating, diag.pathTrace.resets == 0)",
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "pt-custom-material-webgpu",
+   "url": "/instances-pathtrace-verify/?case=pt-custom-material&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    2000,
+    2500,
+    7000,
+    7500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 2900,
+     "key": "diag2900",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 3500,
+     "key": "diag3500",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 6000,
+     "key": "diag6000",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7800,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "body reaches data-aura3d-ready=true; diag.backend equals the case backend; diag.pathTrace.backend equals the case backend",
+    "diag.pathTrace.status is 'accumulating' or 'converged' (never 'unavailable'); diag.pathTrace.warnings has no PATH_TRACE_FRAME_FAILED / PATH_TRACE_BACKEND_UNAVAILABLE entry; diag.errors empty",
+    "frame is not black (mean luma > 20) and has no NaN/magenta pixels",
+    "left sphere shows its own shader: horizontal orange / dark-blue stripes exactly as the raster draws them (not grey, not flat)",
+    "right mirror sphere reflects the left sphere as orange (its declared baseColor uniform) and the floor between them is tinted warm by bounced light",
+    "diag.pathTrace.warnings has no PATH_TRACE_CUSTOM_MATERIAL_UNDECLARED entry",
+    "frame-time budget: diag.pathTrace.lastFrameMs (CPU pack + submit on a still frame) <= 8 ms; effective trace rate: diag.pathTrace.samples at the 6000 ms eval >= 60 (>= 10 traced frames/s at 1280x720, 1 spp)"
+   ],
+   "convergence": "convergence: mean abs RGB diff (0-255) between shots at 2000/2500 ms is D1, between 7000/7500 ms is D2; require D2 < 0.5*D1 and D2 < 2.0 (noise falls as samples accumulate; a still camera keeps accumulating, diag.pathTrace.resets == 0)",
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "pt-gpu-stream-webgl2",
+   "url": "/instances-pathtrace-verify/?case=pt-gpu-stream&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    2000,
+    2500,
+    7000,
+    7500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 2900,
+     "key": "diag2900",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 3500,
+     "key": "diag3500",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 6000,
+     "key": "diag6000",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7800,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "body reaches data-aura3d-ready=true; diag.backend equals the case backend; diag.pathTrace.backend equals the case backend",
+    "diag.pathTrace.status is 'accumulating' or 'converged' (never 'unavailable'); diag.pathTrace.warnings has no PATH_TRACE_FRAME_FAILED / PATH_TRACE_BACKEND_UNAVAILABLE entry; diag.errors empty",
+    "frame is not black (mean luma > 20) and has no NaN/magenta pixels",
+    "a red box (positions only in a WebGL buffer, attached via attachRootRenderSource) stands left of the blue sphere with a ray-traced sun shadow on the floor",
+    "diag at 2900 ms: pathTrace.pendingGeometry == 0 and pathTrace.triangles >= 12 + sphere triangles (the borrowed box is in the BVH); no PATH_TRACE_GEOMETRY_READBACK_FAILED warning",
+    "the box is reflected/bounced like the other geometry (floor under it darkened by its occlusion)",
+    "frame-time budget: diag.pathTrace.lastFrameMs (CPU pack + submit on a still frame) <= 8 ms; effective trace rate: diag.pathTrace.samples at the 6000 ms eval >= 60 (>= 10 traced frames/s at 1280x720, 1 spp)"
+   ],
+   "convergence": "convergence: mean abs RGB diff (0-255) between shots at 2000/2500 ms is D1, between 7000/7500 ms is D2; require D2 < 0.5*D1 and D2 < 2.0 (noise falls as samples accumulate; a still camera keeps accumulating, diag.pathTrace.resets == 0)",
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "pt-stereo-webgl2",
+   "url": "/instances-pathtrace-verify/?case=pt-stereo&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    2000,
+    2500,
+    7000,
+    7500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 2900,
+     "key": "diag2900",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 3500,
+     "key": "diag3500",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 6000,
+     "key": "diag6000",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7800,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "body reaches data-aura3d-ready=true; diag.backend equals the case backend; diag.pathTrace.backend equals the case backend",
+    "diag.pathTrace.status is 'accumulating' or 'converged' (never 'unavailable'); diag.pathTrace.warnings has no PATH_TRACE_FRAME_FAILED / PATH_TRACE_BACKEND_UNAVAILABLE entry; diag.errors empty",
+    "frame is not black (mean luma > 20) and has no NaN/magenta pixels",
+    "two side-by-side views of the Cornell room from horizontally offset eyes, both path traced (colour bleeding, mirror and glass spheres in each half)",
+    "diag.pathTrace.views has length 2, each with samples >= 30 at 6000 ms and resets == 0; both views converge (D2 < 0.5*D1 measured per half)",
+    "frame-time budget: diag.pathTrace.lastFrameMs (CPU pack + submit on a still frame) <= 8 ms; effective trace rate: diag.pathTrace.samples at the 6000 ms eval >= 60 (>= 10 traced frames/s at 1280x720, 1 spp)"
+   ],
+   "convergence": "convergence: mean abs RGB diff (0-255) between shots at 2000/2500 ms is D1, between 7000/7500 ms is D2; require D2 < 0.5*D1 and D2 < 2.0 (noise falls as samples accumulate; a still camera keeps accumulating, diag.pathTrace.resets == 0)",
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "pt-stereo-webgpu",
+   "url": "/instances-pathtrace-verify/?case=pt-stereo&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    2000,
+    2500,
+    7000,
+    7500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 2900,
+     "key": "diag2900",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 3500,
+     "key": "diag3500",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 6000,
+     "key": "diag6000",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7800,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "body reaches data-aura3d-ready=true; diag.backend equals the case backend; diag.pathTrace.backend equals the case backend",
+    "diag.pathTrace.status is 'accumulating' or 'converged' (never 'unavailable'); diag.pathTrace.warnings has no PATH_TRACE_FRAME_FAILED / PATH_TRACE_BACKEND_UNAVAILABLE entry; diag.errors empty",
+    "frame is not black (mean luma > 20) and has no NaN/magenta pixels",
+    "two side-by-side views of the Cornell room from horizontally offset eyes, both path traced (colour bleeding, mirror and glass spheres in each half)",
+    "diag.pathTrace.views has length 2, each with samples >= 30 at 6000 ms and resets == 0; both views converge (D2 < 0.5*D1 measured per half)",
+    "frame-time budget: diag.pathTrace.lastFrameMs (CPU pack + submit on a still frame) <= 8 ms; effective trace rate: diag.pathTrace.samples at the 6000 ms eval >= 60 (>= 10 traced frames/s at 1280x720, 1 spp)"
+   ],
+   "convergence": "convergence: mean abs RGB diff (0-255) between shots at 2000/2500 ms is D1, between 7000/7500 ms is D2; require D2 < 0.5*D1 and D2 < 2.0 (noise falls as samples accumulate; a still camera keeps accumulating, diag.pathTrace.resets == 0)",
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "pt-camera-array-webgl2",
+   "url": "/instances-pathtrace-verify/?case=pt-camera-array&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    2000,
+    2500,
+    7000,
+    7500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 2900,
+     "key": "diag2900",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 3500,
+     "key": "diag3500",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 6000,
+     "key": "diag6000",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7800,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "body reaches data-aura3d-ready=true; diag.backend equals the case backend; diag.pathTrace.backend equals the case backend",
+    "diag.pathTrace.status is 'accumulating' or 'converged' (never 'unavailable'); diag.pathTrace.warnings has no PATH_TRACE_FRAME_FAILED / PATH_TRACE_BACKEND_UNAVAILABLE entry; diag.errors empty",
+    "frame is not black (mean luma > 20) and has no NaN/magenta pixels",
+    "four quadrant views of the room from four cameras (front, left, high, right), all path traced",
+    "diag.pathTrace.views has length 4, each view's width ~= half the canvas width, samples >= 30 at 6000 ms, resets == 0",
+    "frame-time budget: diag.pathTrace.lastFrameMs (CPU pack + submit on a still frame) <= 8 ms; effective trace rate: diag.pathTrace.samples at the 6000 ms eval >= 60 (>= 10 traced frames/s at 1280x720, 1 spp)"
+   ],
+   "convergence": "convergence: mean abs RGB diff (0-255) between shots at 2000/2500 ms is D1, between 7000/7500 ms is D2; require D2 < 0.5*D1 and D2 < 2.0 (noise falls as samples accumulate; a still camera keeps accumulating, diag.pathTrace.resets == 0)",
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "pt-camera-array-webgpu",
+   "url": "/instances-pathtrace-verify/?case=pt-camera-array&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    2000,
+    2500,
+    7000,
+    7500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 2900,
+     "key": "diag2900",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 3500,
+     "key": "diag3500",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 6000,
+     "key": "diag6000",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7800,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "body reaches data-aura3d-ready=true; diag.backend equals the case backend; diag.pathTrace.backend equals the case backend",
+    "diag.pathTrace.status is 'accumulating' or 'converged' (never 'unavailable'); diag.pathTrace.warnings has no PATH_TRACE_FRAME_FAILED / PATH_TRACE_BACKEND_UNAVAILABLE entry; diag.errors empty",
+    "frame is not black (mean luma > 20) and has no NaN/magenta pixels",
+    "four quadrant views of the room from four cameras (front, left, high, right), all path traced",
+    "diag.pathTrace.views has length 4, each view's width ~= half the canvas width, samples >= 30 at 6000 ms, resets == 0",
+    "frame-time budget: diag.pathTrace.lastFrameMs (CPU pack + submit on a still frame) <= 8 ms; effective trace rate: diag.pathTrace.samples at the 6000 ms eval >= 60 (>= 10 traced frames/s at 1280x720, 1 spp)"
+   ],
+   "convergence": "convergence: mean abs RGB diff (0-255) between shots at 2000/2500 ms is D1, between 7000/7500 ms is D2; require D2 < 0.5*D1 and D2 < 2.0 (noise falls as samples accumulate; a still camera keeps accumulating, diag.pathTrace.resets == 0)",
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "reflection-planar-webgl2",
+   "url": "/instances-pathtrace-verify/?case=reflection-planar&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "three posts (red left, green centre-back, blue right) stand on the mirror; each has a sharp upside-down copy directly below its base, same colour, touching the base with no gap or offset",
+    "the reflection of the blue post is the tallest and the green the shortest, matching the posts",
+    "no geometry from below the plane leaks into the mirror (oblique clip): the mirror area outside the reflections shows sky/environment colour, not black and not the posts' undersides",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels",
+    "the surface item is drawn: diag render items include a label containing ' live ' and the case's kind"
+   ],
+   "frameBudget": "frame time after warm-up (frames 60-180): median <= 16.7 ms and p95 <= 25 ms on the M-series GPU at 1280x720",
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "reflection-planar-webgpu",
+   "url": "/instances-pathtrace-verify/?case=reflection-planar&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "three posts (red left, green centre-back, blue right) stand on the mirror; each has a sharp upside-down copy directly below its base, same colour, touching the base with no gap or offset",
+    "the reflection of the blue post is the tallest and the green the shortest, matching the posts",
+    "no geometry from below the plane leaks into the mirror (oblique clip): the mirror area outside the reflections shows sky/environment colour, not black and not the posts' undersides",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels",
+    "the surface item is drawn: diag render items include a label containing ' live ' and the case's kind"
+   ],
+   "frameBudget": "frame time after warm-up (frames 60-180): median <= 16.7 ms and p95 <= 25 ms on the M-series GPU at 1280x720",
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "reflection-planar-rough-webgl2",
+   "url": "/instances-pathtrace-verify/?case=reflection-planar-rough&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "same layout as reflection-planar but the reflected posts are visibly blurred (edge width of a reflected post > 3 px, vs <= 1.5 px in reflection-planar at the same pixel)",
+    "reflection colours are still recognisable (red/green/blue hue within 20 degrees)",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels",
+    "the surface item is drawn: diag render items include a label containing ' live ' and the case's kind"
+   ],
+   "frameBudget": "frame time after warm-up (frames 60-180): median <= 16.7 ms and p95 <= 25 ms on the M-series GPU at 1280x720",
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "reflection-planar-rough-webgpu",
+   "url": "/instances-pathtrace-verify/?case=reflection-planar-rough&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "same layout as reflection-planar but the reflected posts are visibly blurred (edge width of a reflected post > 3 px, vs <= 1.5 px in reflection-planar at the same pixel)",
+    "reflection colours are still recognisable (red/green/blue hue within 20 degrees)",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels",
+    "the surface item is drawn: diag render items include a label containing ' live ' and the case's kind"
+   ],
+   "frameBudget": "frame time after warm-up (frames 60-180): median <= 16.7 ms and p95 <= 25 ms on the M-series GPU at 1280x720",
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "reflection-glass-webgl2",
+   "url": "/instances-pathtrace-verify/?case=reflection-glass&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "the checkerboard wall is visible through the 4x3 m pane in the frame centre, slightly bent (rippled distortion: straight tile edges show waviness of 1-6 px inside the pane, straight outside it)",
+    "inside the pane the image is tinted faint blue-white and slightly darker than the same tiles seen outside the pane (mean luma ratio inside/outside 0.6-0.97)",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels",
+    "the surface item is drawn: diag render items include a label containing ' live ' and the case's kind"
+   ],
+   "frameBudget": "frame time after warm-up (frames 60-180): median <= 16.7 ms and p95 <= 25 ms on the M-series GPU at 1280x720",
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "reflection-glass-webgpu",
+   "url": "/instances-pathtrace-verify/?case=reflection-glass&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "the checkerboard wall is visible through the 4x3 m pane in the frame centre, slightly bent (rippled distortion: straight tile edges show waviness of 1-6 px inside the pane, straight outside it)",
+    "inside the pane the image is tinted faint blue-white and slightly darker than the same tiles seen outside the pane (mean luma ratio inside/outside 0.6-0.97)",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels",
+    "the surface item is drawn: diag render items include a label containing ' live ' and the case's kind"
+   ],
+   "frameBudget": "frame time after warm-up (frames 60-180): median <= 16.7 ms and p95 <= 25 ms on the M-series GPU at 1280x720",
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "reflection-glass-thick-webgl2",
+   "url": "/instances-pathtrace-verify/?case=reflection-glass-thick&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "same view as reflection-glass, but the tiles seen through the pane are much darker (thickness 1.5, absorption 1.2: luma ratio inside/outside < 0.35) while the checker pattern is still discernible (contrast between neighbouring tiles > 10/255)",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels",
+    "the surface item is drawn: diag render items include a label containing ' live ' and the case's kind"
+   ],
+   "frameBudget": "frame time after warm-up (frames 60-180): median <= 16.7 ms and p95 <= 25 ms on the M-series GPU at 1280x720",
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "reflection-glass-thick-webgpu",
+   "url": "/instances-pathtrace-verify/?case=reflection-glass-thick&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "same view as reflection-glass, but the tiles seen through the pane are much darker (thickness 1.5, absorption 1.2: luma ratio inside/outside < 0.35) while the checker pattern is still discernible (contrast between neighbouring tiles > 10/255)",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels",
+    "the surface item is drawn: diag render items include a label containing ' live ' and the case's kind"
+   ],
+   "frameBudget": "frame time after warm-up (frames 60-180): median <= 16.7 ms and p95 <= 25 ms on the M-series GPU at 1280x720",
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "reflection-water-shallow-deep-webgl2",
+   "url": "/instances-pathtrace-verify/?case=reflection-water-shallow-deep&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "looking down at the water: on the left (shallow, 0.2 m) the sand-coloured bed is clearly visible and bright; moving right the bed fades into blue-green; at the right edge (6 m) the water is dark blue-green with the bed barely visible",
+    "monotonic absorption: mean red channel of the water region decreases left to right across at least 4 of 5 equal vertical strips; red/blue ratio drops from > 0.8 on the left to < 0.4 on the right",
+    "the red tower behind the water is reflected in the far water surface (a red streak below the tower base), and the surface shows wave distortion (ripples move between the two shots)",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels",
+    "the surface item is drawn: diag render items include a label containing ' live ' and the case's kind"
+   ],
+   "frameBudget": "frame time after warm-up (frames 60-180): median <= 16.7 ms and p95 <= 25 ms on the M-series GPU at 1280x720",
+   "diagExpect": {
+    "backend": "webgl2"
+   },
+   "animation": "mean abs pixel diff in the water region between shot 1 and shot 2 > 1.0/255 (animated waves)"
+  },
+  {
+   "name": "reflection-water-shallow-deep-webgpu",
+   "url": "/instances-pathtrace-verify/?case=reflection-water-shallow-deep&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "looking down at the water: on the left (shallow, 0.2 m) the sand-coloured bed is clearly visible and bright; moving right the bed fades into blue-green; at the right edge (6 m) the water is dark blue-green with the bed barely visible",
+    "monotonic absorption: mean red channel of the water region decreases left to right across at least 4 of 5 equal vertical strips; red/blue ratio drops from > 0.8 on the left to < 0.4 on the right",
+    "the red tower behind the water is reflected in the far water surface (a red streak below the tower base), and the surface shows wave distortion (ripples move between the two shots)",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels",
+    "the surface item is drawn: diag render items include a label containing ' live ' and the case's kind"
+   ],
+   "frameBudget": "frame time after warm-up (frames 60-180): median <= 16.7 ms and p95 <= 25 ms on the M-series GPU at 1280x720",
+   "diagExpect": {
+    "backend": "webgpu"
+   },
+   "animation": "mean abs pixel diff in the water region between shot 1 and shot 2 > 1.0/255 (animated waves)"
+  },
+  {
+   "name": "reflection-water-moving-webgl2",
+   "url": "/instances-pathtrace-verify/?case=reflection-water-moving&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "as reflection-water-shallow-deep, plus a yellow sphere above the water with its reflection below it",
+    "the sphere and its reflection move together: the reflection's x position in shot 2 differs from shot 1 by the same amount as the sphere's (within 8 px)",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels",
+    "the surface item is drawn: diag render items include a label containing ' live ' and the case's kind"
+   ],
+   "frameBudget": "frame time after warm-up (frames 60-180): median <= 16.7 ms and p95 <= 25 ms on the M-series GPU at 1280x720",
+   "diagExpect": {
+    "backend": "webgl2"
+   },
+   "animation": "sphere and reflection centroids both move > 20 px between shots"
+  },
+  {
+   "name": "reflection-water-moving-webgpu",
+   "url": "/instances-pathtrace-verify/?case=reflection-water-moving&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "as reflection-water-shallow-deep, plus a yellow sphere above the water with its reflection below it",
+    "the sphere and its reflection move together: the reflection's x position in shot 2 differs from shot 1 by the same amount as the sphere's (within 8 px)",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels",
+    "the surface item is drawn: diag render items include a label containing ' live ' and the case's kind"
+   ],
+   "frameBudget": "frame time after warm-up (frames 60-180): median <= 16.7 ms and p95 <= 25 ms on the M-series GPU at 1280x720",
+   "diagExpect": {
+    "backend": "webgpu"
+   },
+   "animation": "sphere and reflection centroids both move > 20 px between shots"
+  },
+  {
+   "name": "reflection-planar-shadow-webgl2",
+   "url": "/instances-pathtrace-verify/?case=reflection-planar-shadow&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "a white wall stands on the mirror with a dark post in front of it; the post casts a dark shadow band on the wall (wall luma inside the shadow < 0.6 x the lit wall luma)",
+    "SHADOW IN THE MIRROR: the wall's mirror image below the floor line shows the same dark shadow band at the mirrored position (mirrored-shadow luma < 0.65 x the mirrored lit-wall luma); a reflection with a uniformly lit wall FAILS",
+    "the slab on the right casts a shadow on the floor and its reflection shows the slab's shaded underside, not a lit one",
+    "diag render items include a label containing 'live planar-reflector'",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels"
+   ],
+   "frameBudget": "frame time after warm-up (frames 60-180): median <= 16.7 ms and p95 <= 25 ms on the M-series GPU at 1280x720",
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "reflection-planar-shadow-webgpu",
+   "url": "/instances-pathtrace-verify/?case=reflection-planar-shadow&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "a white wall stands on the mirror with a dark post in front of it; the post casts a dark shadow band on the wall (wall luma inside the shadow < 0.6 x the lit wall luma)",
+    "SHADOW IN THE MIRROR: the wall's mirror image below the floor line shows the same dark shadow band at the mirrored position (mirrored-shadow luma < 0.65 x the mirrored lit-wall luma); a reflection with a uniformly lit wall FAILS",
+    "the slab on the right casts a shadow on the floor and its reflection shows the slab's shaded underside, not a lit one",
+    "diag render items include a label containing 'live planar-reflector'",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels"
+   ],
+   "frameBudget": "frame time after warm-up (frames 60-180): median <= 16.7 ms and p95 <= 25 ms on the M-series GPU at 1280x720",
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "reflection-planar-low-tier-webgl2",
+   "url": "/instances-pathtrace-verify/?case=reflection-planar-low-tier&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "same layout as reflection-planar; the reflections are visibly softer/lower resolution than reflection-planar (captured at 128 px instead of 512) but still show all three posts with correct colours",
+    "diag runtime warnings (window.__diag().warnings or the app's runtime warning list) contain a line starting 'REFLECTION_QUALITY_REDUCED: planar-reflector \"mirror\": quality tier \"low\" captures at 128 px (authored 512) every 2 frames'",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels"
+   ],
+   "frameBudget": "frame time median <= 12 ms after warm-up (low tier halves capture cadence)",
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "reflection-planar-low-tier-webgpu",
+   "url": "/instances-pathtrace-verify/?case=reflection-planar-low-tier&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "same layout as reflection-planar; the reflections are visibly softer/lower resolution than reflection-planar (captured at 128 px instead of 512) but still show all three posts with correct colours",
+    "diag runtime warnings (window.__diag().warnings or the app's runtime warning list) contain a line starting 'REFLECTION_QUALITY_REDUCED: planar-reflector \"mirror\": quality tier \"low\" captures at 128 px (authored 512) every 2 frames'",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels"
+   ],
+   "frameBudget": "frame time median <= 12 ms after warm-up (low tier halves capture cadence)",
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "reflection-mirror-low-tier-webgl2",
+   "url": "/instances-pathtrace-verify/?case=reflection-mirror-low-tier&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "the legacy surfaces.mirror shows the red and blue posts reflected, at reduced resolution",
+    "diag runtime warnings contain a line starting 'REFLECTION_QUALITY_REDUCED: mirror \"legacy-mirror\": quality tier \"low\" captures at 128 px (authored 512) every 2 frames'",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels"
+   ],
+   "frameBudget": "frame time median <= 12 ms after warm-up",
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "reflection-mirror-low-tier-webgpu",
+   "url": "/instances-pathtrace-verify/?case=reflection-mirror-low-tier&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "the legacy surfaces.mirror shows the red and blue posts reflected, at reduced resolution",
+    "diag runtime warnings contain a line starting 'REFLECTION_QUALITY_REDUCED: mirror \"legacy-mirror\": quality tier \"low\" captures at 128 px (authored 512) every 2 frames'",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels"
+   ],
+   "frameBudget": "frame time median <= 12 ms after warm-up",
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  }
+ ]
+}

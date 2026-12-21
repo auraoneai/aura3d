@@ -122,14 +122,16 @@ describe("pivoted instance authoring", () => {
 
   it.each([
     { static: false }, { chunkSize: 8 }, { shadowLod: "none" as const }, { wind: false }, { impostor: "none" as const }
-  ])("rejects a pivot before preparing scatter placement for %o", (world) => {
-    expect(() => instances.model(asset, { transforms: [pivoted], ...world })).toThrow(/INSTANCE_SCATTER_TRANSFORM_UNSUPPORTED/);
+  ])("draws a pivoted batch with %o from its live instance matrices (no packed scatter block)", (world) => {
+    const node = instances.model(asset, { transforms: [pivoted], ...world }).toJSON() as { placements?: unknown };
+    expect(node.placements).toBeUndefined();
   });
 
   it("rejects unsupported light and scatter orientation combinations before producing a group", () => {
     expect(() => instances.model(asset, { transforms: [pivoted], lights })).toThrow(/INSTANCE_LIGHT_TRANSFORM_UNSUPPORTED/);
     expect(() => instanceLightNodes("probe", [pivoted], lights)).toThrow(/INSTANCE_LIGHT_TRANSFORM_UNSUPPORTED/);
-    expect(() => instances.model(asset, { transforms: [{ quaternion: halfTurn }], static: true })).toThrow(/INSTANCE_SCATTER_TRANSFORM_UNSUPPORTED/);
+    // Packing-incompatible orientations draw from the live matrices; only the packed scatter block is omitted.
+    expect((instances.model(asset, { transforms: [{ quaternion: halfTurn }], static: true }).toJSON() as { placements?: unknown; instanceBatching?: unknown }).instanceBatching).toEqual({ static: true });
     expect(() => instances.model(asset, { transforms: [{ rotationOrder: "ZYX" }], lights })).toThrow(/INSTANCE_LIGHT_TRANSFORM_UNSUPPORTED/);
     expect(() => instances.model(asset, { rotationOrder: "XYZ", transforms: [{}], lights })).toThrow(/INSTANCE_LIGHT_TRANSFORM_UNSUPPORTED/);
     expect(() => instances.model(asset, { transforms: [{ pivot: [0, 0, 0], rotationOrder: "XYZ" }], static: true })).not.toThrow();

@@ -1,4 +1,5 @@
 import { drawStateOf } from "../sceneMath.js";
+import { ensureInstancedModelBatching, instancedModelBatchingModule, nodeUsesInstancedModelBatching } from "./instancedModelBatchingSlot.js";
 import { DepthPreviewMaterial, PortableShaderMaterial } from "@aura3d/rendering";
 import { surfaceOutputs } from "../nodes/depthPreviewTarget.js";
 import { mixedSplatRoots } from "./runtimeDraws.js";
@@ -733,7 +734,8 @@ export function assertFramePivotSupported(
   if (node.kind === "primitive") {
     assertPrimitivePivotSupported({ ...node, pivot: localPivot, instances: transforms }, pivoted);
   } else {
-    if ((node.lod !== undefined && node.lod !== false) || node.instanceLod || lodMarkerOf(node)) {
+    // `instanceLod` is evaluated on the composed (pivot-included) instance roots, so it is pivot-safe.
+    if ((node.lod !== undefined && node.lod !== false) || lodMarkerOf(node)) {
       throw new Error("PIVOT_UNSUPPORTED_LOD: pivoted models cannot use distance LOD.");
     }
     if (transforms?.length && actor?.pipeline?.asset?.skins?.length) {
@@ -1178,7 +1180,13 @@ function createProductionRuntimeRendererInputOwned(
     const bloomWeight = bloomMaterial?.bloom;
     const cubeCameraEnvMap = bloomMaterial?.envMap?.cubeCamera;
     const frustumCulled = modelInstances && actorPivoted ? false : currentNode.frustumCulled;
-    const submittedActorItems: RenderItem[] = new Array(actorItems.length);
+    // `instances.model` draw options (lod / static / chunkSize / shadowLod / impostor / maxInstancesPerDraw).
+    const batchingNeeded = nativeMatrices !== undefined && localActorItems !== undefined && nodeUsesInstancedModelBatching(currentNode);
+    const batching = batchingNeeded ? instancedModelBatchingModule() : undefined;
+    if (batchingNeeded && !batching) void ensureInstancedModelBatching();
+    const batchTemplates: RenderItem[] | undefined = batching ? [] : undefined;
+    const batchLocals: ArrayLike<number>[] | undefined = batching ? [] : undefined;
+    const submittedActorItems: RenderItem[] = batching ? [] : new Array(actorItems.length);
     for (let itemIndex = 0; itemIndex < actorItems.length; itemIndex += 1) {
       const item = actorItems[itemIndex]!;
       const localItem = localActorItems?.[itemIndex];
@@ -1204,6 +1212,14 @@ function createProductionRuntimeRendererInputOwned(
       if (cubeCameraEnvMap) next.cubeCameraEnvMap = cubeCameraEnvMap;
       if (nativeMatrices) next.instanceTransforms = nativeMatrices;
       if (nativeColors) next.instanceColors = nativeColors;
+      if (batchTemplates && batchLocals && localItem) {
+        delete next.instanceTransforms;
+        delete next.instanceColors;
+        next.geometry = localItem.geometry;
+        batchTemplates.push(next as unknown as RenderItem);
+        batchLocals.push(localItem.modelMatrix ?? identityMat4());
+        continue;
+      }
       if (nativeMatrices && localItem) {
         next.modelMatrix = identityMat4();
         next.instanceTransforms = composeModelInstanceMatrices(nativeMatrices, localItem.modelMatrix ?? identityMat4());
@@ -1212,6 +1228,30 @@ function createProductionRuntimeRendererInputOwned(
       submittedActorItems[itemIndex] = identified;
       items.push(identified);
       actorQueryItems?.push(identified);
+    }
+    if (batching && batchTemplates && batchLocals && nativeMatrices) {
+      const expanded = batching.expandInstancedModelBatch(entry.actor, {
+        name: currentNode.name ?? currentNode.runtime?.id ?? currentNode.asset.id,
+        actor: entry.actor,
+        lod: currentNode.instanceLod,
+        spec: currentNode.instanceBatching ?? {},
+        roots: nativeMatrices,
+        ...(nativeColors instanceof Float32Array ? { colors: nativeColors } : nativeColors ? { colors: Float32Array.from(nativeColors) } : {}),
+        templates: batchTemplates,
+        locals: batchLocals,
+        cameraPosition,
+        viewProjection: viewProjectionMatrix,
+        lights: collectedLights,
+        environment: environmentLighting,
+        forceInstanced: (currentNode as { readonly instanceWind?: unknown }).instanceWind !== undefined,
+        warn: (message) => runtimeWarnings.add(message)
+      });
+      for (const item of expanded) {
+        const identified = withAdvancedLightingOrigin(item, currentNode);
+        submittedActorItems.push(identified);
+        items.push(identified);
+        actorQueryItems?.push(identified);
+      }
     }
     textureResidency?.observeActor(entry.actor, submittedActorItems, cameraPosition);
     // Evidence follows the exact submitted instances and model matrices.

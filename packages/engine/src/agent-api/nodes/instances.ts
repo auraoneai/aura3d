@@ -22,6 +22,7 @@ import type { AuraWindSpec } from "../../contracts/world.js";
 import { registerFrameContributor, type FrameContributor } from "@aura3d/rendering/contracts";
 import { setPrd10WindState } from "@aura3d/rendering/world";
 import type { RenderItem } from "@aura3d/rendering";
+import type { AuraInstanceBatchingSpec } from "../../instances-model/InstancedModelBatching.js";
 import type { AuraQuat } from "../../contracts/sceneGraph.js";
 import { assertValidPivot, hasNonzeroPivot } from "../pivotGuard.js";
 
@@ -151,20 +152,62 @@ export interface AuraInstanceLightsOptions {
   readonly distance: number;
 }
 
+/**
+ * `instances.model({ impostor })` object form: the atlas source plus band and bake settings.
+ * `atlas: "auto"` bakes a 64- or 144-view hemi-octahedral atlas from the loaded model at mount (per-vertex albedo
+ * from base colour, vertex colours and CPU-side base-colour textures). A texture asset is a baked albedo atlas whose
+ * `metadata.impostor` names the normal/depth atlas and layout (see `InstanceImpostorAssetMetadata`).
+ */
+export interface AuraInstanceImpostorOptions {
+  readonly atlas?: AuraAssetRef<"texture"> | "auto";
+  /** Camera distance (m) where the impostor band starts when `lod` is not set (default 10 x model radius x mean scale). */
+  readonly distance?: number;
+  /** Views for the runtime bake (default 64). */
+  readonly views?: 64 | 144;
+  /** Texels per view tile for the runtime bake, 4..128 (default 32). */
+  readonly tileResolution?: number;
+}
+
 /** `instances.model` options. */
 export type AuraInstancedModelOptions = AuraModelOptions & {
   readonly transforms: readonly AuraTransformSpec[];
   readonly colors?: readonly AuraColor[];
+  /**
+   * Per-instance distance LOD. Level `k` draws while the instance's distance to the camera is at most
+   * `levels[k].maxDistance` (ascending; `Infinity` allowed); `hysteresis` (m) widens each boundary so instances do
+   * not flicker between levels. Beyond the last level an instance is drawn as an impostor card when `impostor` is
+   * set and culled otherwise. Mesh levels come from the asset's `MSFT_lod` chain, else from vertex-clustered
+   * reductions of the level-0 mesh (about half the triangles per level). Selection runs per instance on the CPU in
+   * visible chunks on both backends.
+   */
   readonly lod?: { readonly levels: readonly { readonly maxDistance: number }[]; readonly hysteresis?: number };
   readonly instancingAware?: boolean;
+  /** Split each mesh's instances into draws of at most this many instances (positive integer). */
   readonly maxInstancesPerDraw?: number;
-  // PRD-10 §4.1 world options — any set marks the node for scatter promotion.
+  /**
+   * Merge the batch into static meshes: each (chunk, LOD level, mesh) is one pre-transformed geometry per distinct
+   * instance colour (capped at 1M vertices per geometry). LOD is then chosen per chunk by its distance to the camera.
+   * With `wind` the instances stay instanced (each must sway) and only their instance buffers are static.
+   */
   readonly static?: boolean;
+  /**
+   * Spatial chunk size in metres on world X/Z. Each chunk is its own set of draws, frustum-culled by its bounds;
+   * LOD is only re-evaluated for instances in visible chunks. Defaults to 32 when another draw option is set and the
+   * batch has more than 256 instances.
+   */
   readonly chunkSize?: number;
+  /**
+   * Shadow representation: `"none"` (default) casts the drawn level, `"lod1"` casts LOD 1 (or the drawn level when
+   * coarser), `"impostor"` casts the impostor card silhouette for every instance (light-facing, alpha-tested).
+   */
   readonly shadowLod?: "none" | "lod1" | "impostor";
   /** Wind sway; GU47 E-G: works without the WORLD lane (see `AuraInstanceWindOption`). */
   readonly wind?: AuraInstanceWindOption;
-  readonly impostor?: AuraAssetRef<"texture"> | "none";
+  /**
+   * Octahedral impostor far band. `"auto"` bakes the atlas from the model; a texture asset is a pre-baked atlas
+   * (`metadata.impostor`); the object form also sets the band distance and bake size; `"none"` turns it off.
+   */
+  readonly impostor?: AuraAssetRef<"texture"> | "auto" | "none" | AuraInstanceImpostorOptions;
   /** GU47 E-G: what the instance `colors` tint (default `"base"`). */
   readonly instanceColorTarget?: InstanceColorTarget;
   /** GU47 E-G: one point light per instance; the builder then returns a group (model + lights). */
@@ -585,7 +628,6 @@ function instancedModel<TAsset extends AuraAssetRef<"model">>(asset: TAsset, opt
 function instancedModel<TAsset extends AuraAssetRef<"model">>(asset: TAsset, options: AuraInstancedModelOptions): AuraNodeBuilder<AuraModelNode>;
 function instancedModel<TAsset extends AuraAssetRef<"model">>(asset: TAsset, options: AuraInstancedModelOptions): AuraNodeBuilder<AuraModelNode> | AuraNodeBuilder<AuraGroupNode> {
   const pivoted = validateInstancePivots(options, options.transforms);
-  if (hasWorldPlacements(options)) assertPackedInstanceTransformsSupported("SCATTER", options, options.transforms, pivoted);
   if (options.lights) assertPackedInstanceTransformsSupported("LIGHT", options, options.transforms, pivoted);
   const model = instancedModelNode(asset, options, pivoted);
   if (!options.lights) return model;
@@ -613,6 +655,10 @@ function validateInstancePivots(node: AuraTransformSpec, transforms: readonly Au
     throw new Error("INSTANCE_PIVOT_LOOK_AT_UNSUPPORTED: pivoted instances cannot currently use lookAt; use a rotation or quaternion instead.");
   }
   return pivoted;
+}
+
+function packableScatterTransforms(node: AuraTransformSpec, transforms: readonly AuraTransformSpec[], pivoted: boolean): boolean {
+  try { assertPackedInstanceTransformsSupported("SCATTER", node, transforms, pivoted); return true; } catch { return false; }
 }
 
 function hasWorldPlacements(options: AuraInstancedModelOptions): boolean {
@@ -714,12 +760,20 @@ function instancedModelNode<TAsset extends AuraAssetRef<"model">>(asset: TAsset,
     // PRD-10 T3.8: world options present ⇒ stamp the §7.1.5 placements block
     // (structural extension of the model node; promoted to `kind:"scatter"` by
     // the C-36 world handler under A3D_QR_WORLD — see compiler/world.ts).
-    const worldOpted = hasWorldPlacements(options);
+    // The packed block feeds the world scatter records (diagnostics); drawing reads the live instance matrices, so a
+    // batch whose transforms the mat3x4 XYZ packing cannot represent simply carries no block.
+    const worldOpted = hasWorldPlacements(options) && packableScatterTransforms(options, options.transforms, pivoted);
     const instanceWind = resolveInstanceWind(options.wind);
     const placements = worldOpted
-      ? packScatterPlacements(asset, options.transforms, options.colors, { ...options, wind: options.wind === undefined ? undefined : instanceWind !== null })
+      ? packScatterPlacements(asset, options.transforms, options.colors, {
+          ...(options.shadowLod !== undefined ? { shadowLod: options.shadowLod } : {}),
+          ...(options.chunkSize !== undefined ? { chunkSize: options.chunkSize } : {}),
+          ...(options.impostor === "none" || isTextureAssetRef(options.impostor) ? { impostor: options.impostor } : {}),
+          wind: options.wind === undefined ? undefined : instanceWind !== null
+        })
       : undefined;
     const ignoredOptions = instanceDiagnostics(base, options.transforms, pivoted);
+    const instanceBatching = normalizeInstanceBatching(options, options.transforms.length);
     const node: AuraModelNode & { readonly placements?: AuraScatterPlacement; readonly instanceColorTarget?: InstanceColorTarget; readonly instanceWind?: AuraInstanceWind } = {
       ...base,
       ...(pivoted ? { frustumCulled: false } : {}),
@@ -750,30 +804,57 @@ function instancedModelNode<TAsset extends AuraAssetRef<"model">>(asset: TAsset,
         cullable: true as const
       } } : {}),
       ...(built.diagnostics.fallbackWarning ? { instancedModelWarning: built.diagnostics.fallbackWarning.diagnostic } : {}),
-      ...unappliedInstancedModelOptions(options)
+      ...(instanceBatching ? { instanceBatching } : {})
     };
     return new AuraNodeBuilder<AuraModelNode>(node);
 }
 
-/**
- * S5-WP19-04: options `instances.model` accepts and records but no runtime
- * consumer applies. The compiler reports each as an `option-ignored`
- * degradation (strict mode throws) instead of silently drawing without it.
- */
-const UNAPPLIED_INSTANCED_MODEL_OPTIONS: Readonly<Record<string, string>> = {
-  lod: "per-instance LOD switching is not implemented; every instance draws the full model. Remove it, or use model(asset, { lod }) for an imported MSFT_lod chain",
-  maxInstancesPerDraw: "the renderer draws each mesh's instances in one batch without a per-draw cap. Remove it",
-  static: "the scatter placements block it stamps is never promoted to a world scatter node. Remove it",
-  chunkSize: "the scatter placements block it configures is never promoted to a world scatter node. Remove it",
-  shadowLod: "the scatter placements block it configures is never promoted to a world scatter node. Remove it, or use castShadow",
-  impostor: "the scatter placements block it configures is never promoted to a world scatter node. Remove it",
-};
+function isTextureAssetRef(value: unknown): value is AuraAssetRef<"texture"> {
+  return typeof value === "object" && value !== null && (value as { kind?: unknown }).kind === "aura-asset-ref" && (value as { type?: unknown }).type === "texture";
+}
 
-function unappliedInstancedModelOptions(options: AuraInstancedModelOptions): { readonly unappliedOptions?: readonly string[] } {
-  const notes = Object.entries(UNAPPLIED_INSTANCED_MODEL_OPTIONS)
-    .filter(([key]) => Reflect.get(options, key) !== undefined)
-    .map(([key, why]) => `OPTION_IGNORED instances.model: option "${key}" is accepted but not applied at runtime, so it has no effect: ${why}.`);
-  return notes.length ? { unappliedOptions: notes } : {};
+/** Validate and normalize the draw options into the node's `instanceBatching` block (undefined when none is set). */
+export function normalizeInstanceBatching(options: AuraInstancedModelOptions, instanceCount: number): AuraInstanceBatchingSpec | undefined {
+  const { static: isStatic, chunkSize, shadowLod, impostor, maxInstancesPerDraw, lod } = options;
+  if (isStatic !== undefined && typeof isStatic !== "boolean") throw new TypeError("instances.model static must be a boolean.");
+  if (chunkSize !== undefined && !(Number.isFinite(chunkSize) && chunkSize > 0)) throw new RangeError("instances.model chunkSize must be a positive finite number of metres.");
+  if (shadowLod !== undefined && shadowLod !== "none" && shadowLod !== "lod1" && shadowLod !== "impostor") throw new RangeError('instances.model shadowLod must be "none", "lod1" or "impostor".');
+  if (maxInstancesPerDraw !== undefined && !(Number.isInteger(maxInstancesPerDraw) && maxInstancesPerDraw > 0)) throw new RangeError("instances.model maxInstancesPerDraw must be a positive integer.");
+  if (lod) {
+    if (!Array.isArray(lod.levels) || lod.levels.length === 0) throw new RangeError("instances.model lod needs at least one level.");
+    lod.levels.forEach((level, index) => {
+      if (typeof level.maxDistance !== "number" || Number.isNaN(level.maxDistance) || level.maxDistance <= 0) throw new RangeError(`instances.model lod level ${index} maxDistance must be a positive number (or Infinity).`);
+    });
+    if (lod.hysteresis !== undefined && !(Number.isFinite(lod.hysteresis) && lod.hysteresis >= 0)) throw new RangeError("instances.model lod hysteresis must be a non-negative finite number.");
+  }
+  let impostorSpec: AuraInstanceBatchingSpec["impostor"];
+  if (impostor !== undefined && impostor !== "none") {
+    const object = typeof impostor === "object" && !isTextureAssetRef(impostor) ? impostor as AuraInstanceImpostorOptions : undefined;
+    const atlas = object ? object.atlas ?? "auto" : impostor as AuraAssetRef<"texture"> | "auto";
+    if (atlas !== "auto" && !isTextureAssetRef(atlas)) throw new TypeError('instances.model impostor must be "auto", "none", a texture asset or { atlas, distance, views, tileResolution }.');
+    if (object?.distance !== undefined) {
+      if (!(Number.isFinite(object.distance) && object.distance > 0)) throw new RangeError("instances.model impostor.distance must be a positive finite number.");
+      if (lod) throw new RangeError("instances.model impostor.distance cannot be combined with lod: the impostor band starts beyond the last lod level.");
+    }
+    if (object?.views !== undefined && object.views !== 64 && object.views !== 144) throw new RangeError("instances.model impostor.views must be 64 or 144.");
+    if (object?.tileResolution !== undefined && !(Number.isInteger(object.tileResolution) && object.tileResolution >= 4 && object.tileResolution <= 128)) throw new RangeError("instances.model impostor.tileResolution must be an integer in [4, 128].");
+    impostorSpec = {
+      atlas,
+      ...(object?.distance !== undefined ? { distance: object.distance } : {}),
+      ...(object?.views !== undefined ? { views: object.views } : {}),
+      ...(object?.tileResolution !== undefined ? { tileResolution: object.tileResolution } : {})
+    };
+  }
+  const any = isStatic !== undefined || chunkSize !== undefined || (shadowLod !== undefined && shadowLod !== "none") || impostorSpec !== undefined || maxInstancesPerDraw !== undefined;
+  if (!any) return undefined;
+  const resolvedChunk = chunkSize ?? (instanceCount > 256 ? 32 : undefined);
+  return {
+    ...(isStatic ? { static: true } : {}),
+    ...(resolvedChunk !== undefined ? { chunkSize: resolvedChunk } : {}),
+    ...(shadowLod !== undefined && shadowLod !== "none" ? { shadowLod } : {}),
+    ...(impostorSpec ? { impostor: impostorSpec } : {}),
+    ...(maxInstancesPerDraw !== undefined ? { maxInstancesPerDraw } : {})
+  };
 }
 
 /** `instances.model` reads the `model()` options plus these (anim-phys-06). Lazy to avoid ESM cycle TDZ via `@aura3d/engine/worker`. */

@@ -1251,6 +1251,18 @@ export interface RendererProbeFaceOptions {
     readonly viewMatrix: Float32Array | readonly number[];
     readonly projectionMatrix: Float32Array | readonly number[];
   };
+  /**
+   * Shadow the capture like the main view: with the source's `shadow` options enabled, the sun cascades and the
+   * shadowed spot / point lights are rendered fitted to this camera (into capture-owned maps that never touch the
+   * main frame's) and bound to the capture's draws. `viewProjectionMatrix` is the camera the cascades are fitted
+   * to; pass the un-clipped frustum when the raster projection carries an oblique near plane. Ignored when
+   * `shadowMap` is given.
+   */
+  readonly shadow?: {
+    readonly viewProjectionMatrix: Float32Array | readonly number[];
+    readonly viewMatrix: Float32Array | readonly number[];
+    readonly cameraPosition: readonly [number, number, number];
+  };
 }
 
 /** Renderer-owned, deterministic pass over validated portable material graphs. */
@@ -1814,12 +1826,12 @@ export class Renderer {
     if (frameContext) producePrd07RendererContext(prd07View, frameContext);
     const photometricFrame = this.photometricFrame(`probe:${face}`);
     const projectedSpotFrame = this.projectedSpotFrame(`probe:${face}`);
-    const shared: ForwardPassOptions = {
+    const sharedFor = (shadowMap: ForwardShadowMapOptions | undefined): ForwardPassOptions => ({
       items,
       photometricFrame,
       projectedSpotFrame,
       lights: collectRenderLights(source),
-      shadowMap: options.shadowMap,
+      shadowMap,
       environmentLighting: this.environmentLightingCache.collect(this.device, source),
       environmentFog: prd07View && rendererQrFlags(this.device).on("A3D_QR_VFX_FOG")
         ? prd07RendererLegacyFog(prd07View, frameCamera) : collectEnvironmentFog(source),
@@ -1835,16 +1847,20 @@ export class Renderer {
       // library has no screen-space line, custom or portable shaders: Tidebound failed "Shader is not registered:
       // aura3d/screen-space-line" and fell to the safety-net reload). Sharing it also shares the device program cache.
       shaderLibrary: this.shaderLibrary
-    };
+    });
     const graph = (this.probeGraph ??= new RenderGraph());
     graph.clear();
-    // Probe faces have no transmission capture or opaque-phase consumers, so
-    // one forward queue preserves renderOrder without a phase barrier.
-    graph.addPass(new ForwardPass({ ...shared, framePass: { name: "prd01.probe.opaque", writes: ["aura.probe.color"] } }));
     const previous = this.device.getRenderTarget?.() ?? null;
+    const ownedShadowPasses: Array<{ dispose(): void }> = [];
+    const ownedShadowTargets: RenderTarget[] = [];
     this.device.beginFrame(target.width, target.height);
     const packedLoopFrame = beginPackedLoopFrame(this.device);
     try {
+      const shadowMap = options.shadowMap ?? (options.shadow && !options.skyOnly
+        ? this.probeFaceShadowMap(source, items, options.shadow, ownedShadowPasses, ownedShadowTargets) : undefined);
+      // Probe faces have no transmission capture or opaque-phase consumers, so
+      // one forward queue preserves renderOrder without a phase barrier.
+      graph.addPass(new ForwardPass({ ...sharedFor(shadowMap), framePass: { name: "prd01.probe.opaque", writes: ["aura.probe.color"] } }));
       this.device.setRenderTarget(target);
       this.device.clear(this.clearColor);
       if (probeSky) probeSky.drawSky(new Float32Array(vp));
@@ -1856,6 +1872,8 @@ export class Renderer {
         try { this.finishPhotometricFrame(photometricFrame); }
         finally { try { this.finishProjectedSpotFrame(projectedSpotFrame); } finally { this.finishPackedLoopFrame(packedLoopFrame); } }
         graph.clear();
+        for (const pass of ownedShadowPasses) pass.dispose();
+        for (const owned of ownedShadowTargets) owned.dispose();
       }
     }
     return this.device.getDiagnostics();
@@ -1864,6 +1882,35 @@ export class Renderer {
       restoreFlags();
       if (owned) endPrd07RendererOperation(operation);
     }
+  }
+
+  /** `renderProbeFace({ shadow })`: the source's shadows fitted to the capture camera (see `RendererProbeFaceOptions.shadow`). */
+  private probeFaceShadowMap(
+    source: RenderSource | Iterable<RenderItem> | Scene,
+    receivers: readonly RenderItem[],
+    camera: NonNullable<RendererProbeFaceOptions["shadow"]>,
+    ownedShadowPasses: Array<{ dispose(): void }>,
+    ownedTargets: RenderTarget[]
+  ): ForwardShadowMapOptions | undefined {
+    const shadowOptions = collectRendererShadowOptions(source);
+    if (!shadowOptions || shadowOptions.enabled === false) return undefined;
+    // Casters come from the whole source, not the capture-culled list: an occluder outside the capture frustum
+    // still shadows what the capture sees.
+    const casters = collectRenderItemsWithDiagnostics(source, undefined, undefined, false, undefined, this).items
+      .filter((item) => item.castShadow !== false && !item.environmentCube);
+    const viewProjection = toMat4(camera.viewProjectionMatrix, "viewProjection", "probe face shadow camera");
+    return this.executeRendererShadowMap({
+      shadowOptions,
+      source,
+      items: casters,
+      lights: collectRenderLights(source),
+      ownedTargets,
+      ownedShadowPasses,
+      cameraPosition: camera.cameraPosition,
+      frameCamera: shadowFrameCamera(viewProjection, camera.cameraPosition, camera.viewMatrix),
+      receivers,
+      capture: true
+    });
   }
 
   /**
@@ -8602,6 +8649,8 @@ export class Renderer {
     readonly frameCamera?: Prd02BridgeFrameCamera;
     /** Every visible item of the frame (shadow receivers); lets the sun cascades skip a cascade no item selects. */
     readonly receivers?: readonly RenderItem[];
+    /** An off-frame capture (`renderProbeFace({ shadow })`): capture-owned maps, main-frame state untouched. */
+    readonly capture?: boolean;
   }): ForwardShadowMapOptions | undefined {
     const run = (): ForwardShadowMapOptions | undefined => withRendererQrFlags(this.device, () => this.host.shadows.executeRendererShadowMap(options));
     return options.shadowOptions && options.shadowOptions.enabled !== false ? this.inspectPhase("shadow-maps", ["scene.shadowCasters"], ["shadow.map"], run) : run();

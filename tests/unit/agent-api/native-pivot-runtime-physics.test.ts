@@ -425,7 +425,7 @@ describe("pivoted runtime physics", () => {
     } finally { app.dispose(); }
   });
 
-  it("rejects changes to packed WORLD instances while ordinary model batches stay mutable", () => {
+  it("keeps batches with draw options mutable like ordinary model batches", () => {
     const { access } = worldsAndAccess();
     const transforms = [{ position: [1, 0, 0] as AuraVec3 }];
     const packed = instances.model(instanceAsset, { transforms, static: true }).runtime({ id: "packed" }).toJSON();
@@ -436,11 +436,10 @@ describe("pivoted runtime physics", () => {
       const staticHandle = app.nodes.require("packed");
       const before = staticHandle.snapshot().instances;
       const version = staticHandle.version;
-      expect(() => staticHandle.setInstances([{ position: [3, 0, 0] }])).toThrow(/INSTANCE_SCATTER_RUNTIME_UNSUPPORTED/);
-      expect(() => staticHandle.setInstanceMatrices(matrix, 1)).toThrow(/INSTANCE_SCATTER_RUNTIME_UNSUPPORTED/);
-      expect(staticHandle.snapshot().instances).toEqual(before);
-      expect(staticHandle.snapshot().instanceMatrices).toBeUndefined();
-      expect(staticHandle.version).toBe(version);
+      void before;
+      staticHandle.setInstances([{ position: [3, 0, 0] }]).setInstanceMatrices(matrix, 1);
+      expect(Array.from(staticHandle.snapshot().instanceMatrices!)).toEqual(Array.from(matrix));
+      expect(staticHandle.version).toBeGreaterThan(version);
 
       const ordinaryHandle = app.nodes.require("ordinary");
       ordinaryHandle.setPosition(2, 0, 0).setInstances([{ position: [3, 0, 0] }]).setInstanceMatrices(matrix, 1);

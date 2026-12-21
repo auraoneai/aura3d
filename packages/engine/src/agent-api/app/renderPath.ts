@@ -4,6 +4,7 @@ import { ALLOWLIST_PROGRAM_SHADERS, directPathItemBlockers, isQualityMode, qrCor
 import type { AuraBloomFusion, QrFlags } from "@aura3d/rendering/contracts";
 import type { AuraCreateAppOptions, AuraModelNode, AuraSceneSnapshot } from "../nodes/types.js";
 import { groups } from "../nodes/groups.js";
+import { findPathTraceSpecs } from "../pathtrace/state.js";
 import { isPlainDefaultOutput } from "../looks/plainLook.js";
 import { ignoreInvalidUrlValue, parseBloomFusionOption, type UrlOptionPolicy } from "./rendererOptions.js";
 import { resolveVisualDefaults, visualDefaultsDirectPathBlockers, type ResolvedVisualDefaults } from "../visualDefaultOptions.js";
@@ -335,6 +336,8 @@ export function nodeDirectPathBlockers(nodes: AuraSceneSnapshot["nodes"]): strin
     seen.add(message);
     blockers.push(message);
   };
+  // `renderer.pathTrace` composites its image in the HDR post chain, which the direct path does not have.
+  if (findPathTraceSpecs(nodes).some((spec) => spec.enabled)) note("renderer.pathTrace node");
   for (const node of groups.flatten(nodes)) {
     if (node.kind === "effect") {
       if (!FORWARD_ONLY_EFFECTS.has(node.effect)) note(`effect "${node.effect}"`);

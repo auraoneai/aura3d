@@ -2747,7 +2747,7 @@ export class ForwardPass extends BaseRenderPass {
     // Large instanced draws: submit only the instances whose bounding sphere meets this pass's view frustum.
     // Compaction changes the original instance indices used by TSL and the shadow pass.
     const gpuStreams = resolveItemGpuStreams(device, item);
-    const culled = shader.reflection.uniforms.has("u_a3dInstanceBase") || gpuStreams?.instanceMatrices ? null : this.cullInstancesToView(item, baseMaterial, device);
+    const culled = shader.reflection.uniforms.has("u_a3dInstanceBase") || gpuStreams?.instanceMatrices || gpuInstanceStream(item, device, "forward") ? null : this.cullInstancesToView(item, baseMaterial, device);
     if (culled !== null) {
       if (culled.count === 0) return;
       item = { ...item, instanceTransforms: culled.transforms, ...(item.instanceCount !== undefined ? { instanceCount: culled.count } : {}), ...(culled.colors ? { instanceColors: culled.colors } : {}) };
@@ -2755,7 +2755,7 @@ export class ForwardPass extends BaseRenderPass {
     const usesGeometryMatrix = shader.reflection.uniforms.has("u_geometryMatrix")
       && (generated || (baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphSourcesPristine
         && (baseMaterial.graphMaterial || baseMaterial.pairedClipping || baseMaterial.sources.wgsl?.rawTransforms?.includes("u_geometryMatrix") === true)));
-    if (item.instanceTransforms && !gpuStreams?.instanceMatrices && (baseMaterial.renderState.cullMode !== "none" || baseMaterial.renderState.forceSinglePass === false) && instancedItemNeedsPerInstanceCullState(item, usesGeometryMatrix)) {
+    if (item.instanceTransforms && !gpuStreams?.instanceMatrices && !gpuInstanceStream(item, device, "forward") && (baseMaterial.renderState.cullMode !== "none" || baseMaterial.renderState.forceSinglePass === false) && instancedItemNeedsPerInstanceCullState(item, usesGeometryMatrix)) {
       if (hasInstanceVertexStreams(item.geometry)) throw new RenderDeviceError("Per-instance vertex streams cannot be expanded for mixed culling", "INSTANCE_STREAM_EXPANSION_UNSUPPORTED", {});
       for (const expanded of expandInstancedRenderItem(item, this.options.cameraViewProjectionMatrix)) {
         this.drawItem(device, expanded);
@@ -3638,7 +3638,7 @@ export class ForwardPass extends BaseRenderPass {
           if (generated !== (staticCapture.generatedRequested === true)
             || (generated && (!staticCapture.generated || staticCapture.generated.program !== shader
               || !staticGeneratedUnlitFeaturesSafe(staticCapture.generated.features)))
-            || nativePoint || combined || usePacked || geometry !== item.geometry || !submittedIndex || customSsrShaderKeyFor(baseMaterial, device) !== undefined
+            || nativePoint || combined || usePacked || ("indirect" in instanceBinding && instanceBinding.indirect !== undefined) || geometry !== item.geometry || !submittedIndex || customSsrShaderKeyFor(baseMaterial, device) !== undefined
             || pipeline.createDrawCommand !== staticPairPipelineCommand || advancedLighting || photometric?.active || projected?.active
             || clipping.groups.length || generatedContact || receiverContactIndex >= 0 || this.options.nativeDepthCoverage) return false;
           staticCapture.command = createForwardDrawCommand(pipeline, submittedGeometry, instanceBinding.count, submittedRange, drawBindings);
@@ -3813,9 +3813,11 @@ export class ForwardPass extends BaseRenderPass {
     shader: RenderShaderProgram,
     uniforms: Map<string, UniformValue>,
     generated: boolean
-  ): { readonly count: number; readonly attributes?: readonly InstanceVertexAttribute[]; readonly buffers?: readonly RenderBuffer[] } {
+  ): { readonly count: number; readonly attributes?: readonly InstanceVertexAttribute[]; readonly buffers?: readonly RenderBuffer[]; readonly indirect?: DrawCommand["indirect"] } {
     if (!generated) return applyInstanceBinding(device, item, shader, uniforms);
-    const authored = this.applyGeneratedInstanceBinding(device, item, shader, uniforms);
+    // WebGPU GPU-driven instances (`RenderItem.gpuInstances`): compute-written matrices, indirect draw.
+    const gpu = gpuInstanceStream(item, device, "forward");
+    const authored = gpu ? gpuIndirectInstanceBinding(device, item, shader, gpu) : this.applyGeneratedInstanceBinding(device, item, shader, uniforms);
     // A WGSL stage that reads the instance colour needs a stream even when the item has no colours (white).
     if (!item.instanceColors && !authored.attributes?.some((attribute) => attribute.shaderName === "a_instanceColor")) {
       const white = whiteInstanceColorAttribute(device, shader, authored.count);
@@ -7495,6 +7497,34 @@ function plainInstanceBinding(device: RenderDevice, shader: RenderShaderProgram,
 }
 
 /** GU47 E-D: a `material.custom` vertex shader that reads `instanceMatrix` (the adapter declares these inputs for it). */
+/**
+ * The GPU-written instance stream of an item for this pass, or undefined when the item has none, the buffers belong to
+ * another device, or the device is not WebGPU (the item then draws `instanceTransforms`).
+ */
+export function gpuInstanceStream(item: Pick<RenderItem, "gpuInstances">, device: RenderDevice, pass: "forward" | "shadow"): import("./contracts/renderItem").RenderItemGpuInstanceStream | undefined {
+  const gpu = item.gpuInstances;
+  if (!gpu || gpu.device !== device || device.kind !== "webgpu") return undefined;
+  return pass === "shadow" ? gpu.shadow ?? gpu : gpu;
+}
+
+function gpuIndirectInstanceBinding(
+  device: RenderDevice,
+  item: RenderItem,
+  shader: RenderShaderProgram,
+  gpu: import("./contracts/renderItem").RenderItemGpuInstanceStream
+): { readonly count: number; readonly attributes: readonly InstanceVertexAttribute[]; readonly indirect: NonNullable<DrawCommand["indirect"]> } {
+  const colorAttribute = materialInstanceColorTarget(item.material) === "emissive" && device.kind !== "webgpu" ? A3D_INSTANCE_EMISSIVE_ATTRIBUTE : "a_instanceColor";
+  const bindColors = gpu.colors !== undefined && shader.reflection.attributes.has(colorAttribute);
+  return {
+    count: item.instanceTransforms ? item.instanceTransforms.length / 16 : 1,
+    attributes: [
+      ...INSTANCE_MATRIX_ATTRIBUTE_NAMES.map((shaderName, column) => ({ buffer: gpu.matrices, shaderName, components: 4 as const, offset: column * 16, stride: 64, divisor: 1 })),
+      ...(bindColors ? [{ buffer: gpu.colors!, shaderName: colorAttribute, components: 4 as const, offset: 0, stride: 16, divisor: 1 }] : [])
+    ],
+    indirect: { buffer: gpu.indirect.buffer, offset: gpu.indirect.offset }
+  };
+}
+
 function supportsAuthorInstancing(shader: RenderShaderProgram): boolean {
   return shader.reflection.uniforms.has("u_a3dInstancing") && INSTANCE_MATRIX_ATTRIBUTE_NAMES.every((name) => shader.reflection.attributes.has(name));
 }

@@ -66,21 +66,12 @@ function coverageRowsFor(key: string) {
   return OPTION_COVERAGE_ROWS.filter((row) => `${row.builder}.${row.field}` === key);
 }
 
-const ignoredRow = (key: string): boolean =>
-  coverageRowsFor(key).some((row) => row.disposition === "unsupported" && /option-ignored/.test(row.observation ?? ""));
 
 /**
  * Fields that really have no consumer yet, each with a probe that proves it. The probe must return true only when the
  * field is still unread (or reported as OPTION_IGNORED, which the option probe suites verify end to end).
  */
-const STILL_UNCONSUMED: Readonly<Record<string, () => boolean | Promise<boolean>>> = {
-  // Row 18 (instances.model per-instance LOD / scatter promotion) owns these; the compiler reports each as
-  // OPTION_IGNORED (tests/qr/prd15/compiler/optionProbes.models.test.ts "options the runtime does not apply").
-  "instances.model.static": () => ignoredRow("instances.model.static"),
-  "instances.model.chunkSize": () => ignoredRow("instances.model.chunkSize"),
-  "instances.model.shadowLod": () => ignoredRow("instances.model.shadowLod"),
-  "instances.model.impostor": () => ignoredRow("instances.model.impostor")
-};
+const STILL_UNCONSUMED: Readonly<Record<string, () => boolean | Promise<boolean>>> = {};
 
 /** A world-space box seen by a camera; `camera` patches the spec. */
 function cameraSnapshot(camera: Record<string, unknown>): AuraSceneSnapshot {
@@ -151,6 +142,12 @@ const CONSUMED: Readonly<Record<string, () => boolean | Promise<boolean>>> = {
   "material.ior": runtimeRowExists("material.pbr.ior", "material.metal.ior"),
   "model.materialOverrides": runtimeRowExists("model.materialOverrides"),
   "model.variant": runtimeRowExists("model.variant"),
+  // Row 18: instances.model per-instance LOD, static merge, chunking, shadow LOD and impostors change the submitted batch
+  // draws (instances-model/InstancedModelBatching.ts; optionProbes.models.test.ts).
+  "instances.model.static": runtimeRowExists("instances.model.static"),
+  "instances.model.chunkSize": runtimeRowExists("instances.model.chunkSize"),
+  "instances.model.shadowLod": runtimeRowExists("instances.model.shadowLod"),
+  "instances.model.impostor": runtimeRowExists("instances.model.impostor"),
   "light.power": () => JSON.stringify(lightCandela(800)) !== JSON.stringify(lightCandela(3200)),
   "camera.up": () => JSON.stringify(viewProjection({ up: [0, 1, 0] })) !== JSON.stringify(viewProjection({ up: [1, 1, 0] })),
   "camera.roll": () => JSON.stringify(viewProjection({ roll: 0 })) !== JSON.stringify(viewProjection({ roll: 0.4 })),
@@ -185,9 +182,12 @@ describe("DIAGNOSTIC_ONLY_FIELDS drift guard (row 30)", () => {
     expect(missing, "listed as diagnostic-only without an unconsumed-proof probe in this test").toEqual([]);
   });
 
-  it.each(Object.entries(STILL_UNCONSUMED))("%s is still unconsumed", async (key, proof) => {
-    expect(listedKeys(), `${key} has an unconsumed proof but is no longer listed; delete its probe`).toContain(key);
-    expect(await proof()).toBe(true);
+  it("every unconsumed proof still holds for a listed field", async () => {
+    // Empty today: every formerly listed field is consumed (CONSUMED below). A new row adds its proof here.
+    for (const [key, proof] of Object.entries(STILL_UNCONSUMED)) {
+      expect(listedKeys(), `${key} has an unconsumed proof but is no longer listed; delete its probe`).toContain(key);
+      expect(await proof(), key).toBe(true);
+    }
   });
 
   it("no listed field also has a verified runtime option-coverage row", () => {

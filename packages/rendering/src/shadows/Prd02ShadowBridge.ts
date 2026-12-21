@@ -303,6 +303,11 @@ export function prd02LookupConsumerExists(items: readonly RenderItem[]): boolean
  * recreated when the resolved config changes (map size / cascades / filter).
  */
 const shadowSystems = new WeakMap<RenderDevice, { config: ShadowSystemConfigInput; key: string; system: Prd02ShadowSystem }>();
+/**
+ * Off-frame captures (live reflection surfaces) render their own maps fitted to the capture camera. They get a
+ * separate system so a capture never overwrites, reuses or re-keys the main frame's maps.
+ */
+const captureShadowSystems = new WeakMap<RenderDevice, { config: ShadowSystemConfigInput; key: string; system: Prd02ShadowSystem }>();
 
 /**
  * The config fields that shape the system's targets, fits and depth programs. Receiver-side sampling values
@@ -313,8 +318,9 @@ export function shadowSystemStructuralKey(config: ShadowSystemConfigInput): stri
   return `${config.enabled}|${config.maxDistance}|${config.splitLambda}|${config.blend ?? 0}|${config.filter}`;
 }
 
-export function shadowSystemForDevice(device: RenderDevice, config: ShadowSystemConfigInput): Prd02ShadowSystem {
-  const existing = shadowSystems.get(device);
+export function shadowSystemForDevice(device: RenderDevice, config: ShadowSystemConfigInput, capture = false): Prd02ShadowSystem {
+  const cache = capture ? captureShadowSystems : shadowSystems;
+  const existing = cache.get(device);
   const key = shadowSystemStructuralKey(config);
   if (existing && existing.key === key) {
     if (existing.config !== config) {
@@ -331,7 +337,7 @@ export function shadowSystemForDevice(device: RenderDevice, config: ShadowSystem
   }
   existing?.system.dispose();
   const system = new Prd02ShadowSystem(device, config);
-  shadowSystems.set(device, { config, key, system });
+  cache.set(device, { config, key, system });
   return system;
 }
 
@@ -447,6 +453,12 @@ export interface Prd02BridgeInput {
   readonly receivers?: readonly RenderItem[];
   readonly flags: QrFlags;
   readonly tier?: AuraQualityTierSettings;
+  /**
+   * An off-frame capture (`Renderer.renderProbeFace` with `shadow`): renders the sun cascades and local tiles fitted
+   * to the capture camera into a capture-owned system, always fresh, and leaves the main frame's observation,
+   * bridged frame, diagnostics, frozen views and light update flags untouched.
+   */
+  readonly capture?: boolean;
 }
 
 /** Structural frame camera handed to the bridge by the renderer (#1141). */
@@ -494,10 +506,12 @@ export function shadowFrameCamera(
  * casters are local lights binds a strength-0 sun map plus its tiles.
  */
 export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardShadowMapOptions | undefined {
-  bridgedFrames.delete(input.device);
-  const observed = takeFrameObservation(input.device);
-  lastBridgeDevice = input.device;
+  const capture = input.capture === true;
+  if (!capture) bridgedFrames.delete(input.device);
+  const observed = capture ? undefined : takeFrameObservation(input.device);
+  if (!capture) lastBridgeDevice = input.device;
   const bail = (reason: string, diagnostics?: Prd02ShadowDiagnostics): undefined => {
+    if (capture) return undefined;
     bridgeReasons.set(input.device, reason);
     if (reason !== "lookup-consumer") {
       recordPrd02ShadowDiagnostics(input.device, diagnostics ?? { shadows: [], droppedFeatures: [] });
@@ -567,7 +581,7 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
   const defaultContactHardening = rawConfig.contactHardening !== undefined
     && override?.filter !== "pcss"
     && shadowOptionsOf(input.source)?.prd02Shadows?.contactHardening?.defaulted === true;
-  if (sun && rawConfig.enabled && defaultContactHardening && runtimeClamp?.eligibleCosts) {
+  if (!capture && sun && rawConfig.enabled && defaultContactHardening && runtimeClamp?.eligibleCosts) {
     runtimeClamp.eligibleCosts.shadowTaps = true;
   }
   const contactHardeningSteppedDown = defaultContactHardening && runtimeClamp?.defaultContactHardening === false;
@@ -600,8 +614,8 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
     ? { ...governed, mapSize: deviceLimit, mapSizeClamped: true }
     : governed;
   if (!config.enabled) return bail("config-disabled");
-  bridgeReasons.set(input.device, "rendered");
-  const system = shadowSystemForDevice(input.device, config);
+  if (!capture) bridgeReasons.set(input.device, "rendered");
+  const system = shadowSystemForDevice(input.device, config, capture);
   const near = camera.near ?? 0.1;
   // Only legacy per-item receivers may safely ignore the extent of the receiver.
   const cameraWorld = concrete?.transform.worldMatrix;
@@ -610,11 +624,12 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
   const viewMatrix = input.frameCamera?.viewMatrix;
   // `autoUpdate: false` (ShadowUpdatePolicy.ts) or per-light `localShadow.autoUpdate === false`:
   // reuse the maps of the last rendered frame while it still matches.
-  const baseUpdateRequest = shadowUpdateRequestOf(input.source);
+  // A capture always renders fresh maps for its own camera; update policies govern the main frame's maps only.
+  const baseUpdateRequest = capture ? undefined : shadowUpdateRequestOf(input.source);
   const localLightObjects = localLights.map((entry) => entry.light);
   const sunManual = sunLight?.localShadow?.autoUpdate === false || sunLight?.source?.shadow?.autoUpdate === false;
   const anyLocalManual = localLightObjects.some((light) => light.localShadow?.autoUpdate === false || light.source?.shadow?.autoUpdate === false);
-  const hasPerLightPolicy = sunManual || anyLocalManual;
+  const hasPerLightPolicy = !capture && (sunManual || anyLocalManual);
   const updateRequest = baseUpdateRequest ?? (hasPerLightPolicy ? { autoUpdate: false as const, version: 0 } : undefined);
   const sunKey = updateRequest ? frozenShadowKey({
     generation: (input.device as { readonly generation?: number }).generation,
@@ -680,6 +695,7 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
   };
   const rendered = (result: ForwardShadowMapOptions): ForwardShadowMapOptions => {
     const kept = !!reused || (!sun && !updateRequest && system.reusedLocalAtlas);
+    if (capture) return result;
     if (kept) bridgeReasons.set(input.device, "reused");
     clearLightNeedsUpdate();
     if (views) {
@@ -697,7 +713,7 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
     return result;
   };
   // A kept frame is sampled by later frames, whose receivers may select a cascade this frame's receivers do not.
-  const cascadeUse = !updateRequest && (input.device as { skipUnusedShadowCascades?: boolean }).skipUnusedShadowCascades === true
+  const cascadeUse = !capture && !updateRequest && (input.device as { skipUnusedShadowCascades?: boolean }).skipUnusedShadowCascades === true
     && (eye !== undefined || viewMatrix !== undefined) && input.receivers !== undefined && !prd02LookupConsumerExists(input.receivers)
     ? { receivers: input.receivers, camera: {
       perFragment: programCacheSlot.provided || input.receivers.some(item => (baseMaterialOf(item) as { graphMaterial?: boolean } | undefined)?.graphMaterial),
@@ -729,8 +745,10 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
     if (!localShadows.rawTexture && !localShadows.texture) {
       return bail("no-local-tiles", prd02ShadowSystemDiagnostics(config, system, false));
     }
-    bridgedFrames.set(input.device, { uniforms, config, system, reused: !!reused || (!updateRequest && system.reusedLocalAtlas) });
-    recordPrd02ShadowDiagnostics(input.device, prd02ShadowSystemDiagnostics(config, system, true, !!reused));
+    if (!capture) {
+      bridgedFrames.set(input.device, { uniforms, config, system, reused: !!reused || (!updateRequest && system.reusedLocalAtlas) });
+      recordPrd02ShadowDiagnostics(input.device, prd02ShadowSystemDiagnostics(config, system, true, !!reused));
+    }
     return rendered(localOnlyShadowMap(localShadows));
   }
   const steppedDownContactHardening = contactHardeningSteppedDown ? rawConfig.contactHardening : undefined;
@@ -751,8 +769,10 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
       prd02ShadowSystemDiagnostics(config, system, false)
     );
   }
-  bridgedFrames.set(input.device, { uniforms, config, system, reused: !!reused });
-  recordPrd02ShadowDiagnostics(input.device, prd02ShadowSystemDiagnostics(config, system, true, !!reused));
+  if (!capture) {
+    bridgedFrames.set(input.device, { uniforms, config, system, reused: !!reused });
+    recordPrd02ShadowDiagnostics(input.device, prd02ShadowSystemDiagnostics(config, system, true, !!reused));
+  }
   const resolved = maps as { fit: (typeof fits)[number]; map: Omit<ForwardShadowMapOptions, "cascades"> }[];
   const first = resolved[0]!.map;
   if (resolved.length === 1) return rendered({ ...first, localShadows });
