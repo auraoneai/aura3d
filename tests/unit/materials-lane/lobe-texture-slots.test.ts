@@ -80,3 +80,54 @@ describe.each(["webgpu", "webgl2"] as const)("every physical-extension texture i
     });
   }
 });
+
+/** `material.pbr` map option -> the shader resource it binds. */
+const PBR_MAPS: Readonly<Record<string, string>> = {
+  clearcoatMap: "u_clearcoatTexture", clearcoatRoughnessMap: "u_clearcoatRoughnessTexture", clearcoatNormalMap: "u_clearcoatNormalTexture",
+  sheenColorMap: "u_sheenColorTexture", sheenRoughnessMap: "u_sheenRoughnessTexture", iridescenceMap: "u_iridescenceTexture",
+  iridescenceThicknessMap: "u_iridescenceThicknessTexture", anisotropyMap: "u_anisotropyTexture", specularIntensityMap: "u_specularTexture",
+  specularColorMap: "u_specularColorTexture", transmissionMap: "u_transmissionTexture", thicknessMap: "u_volumeThicknessTexture",
+  diffuseRoughnessMap: "u_diffuseRoughnessTexture"
+};
+const PBR_GROUPS = [
+  ["clearcoatMap", "clearcoatRoughnessMap", "clearcoatNormalMap", "sheenColorMap", "sheenRoughnessMap"],
+  ["iridescenceMap", "iridescenceThicknessMap", "anisotropyMap"],
+  ["specularIntensityMap", "specularColorMap", "diffuseRoughnessMap"],
+  ["transmissionMap", "thicknessMap"]
+] as const;
+
+describe.each(["webgpu", "webgl2"] as const)("every material.pbr lobe map is sampled on %s", (backend) => {
+  for (const group of PBR_GROUPS) {
+    it(group.join(" + "), { timeout: 120_000 }, async () => {
+      const recorder = backend === "webgpu" ? materialsRootDevice() : fakeGlCanvas();
+      const { camera, createAuraApp, lights, material, primitives, scene, texture } = await import("../../../packages/engine/src/public/index");
+      const map = () => texture.data({ width: 2, height: 2, data: new Uint8Array(16).fill(200) });
+      const spec = material.pbr({
+        color: "#888888", roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.2, sheen: 1, sheenColor: "#ff8080", iridescence: 1,
+        anisotropy: 0.7, specularIntensity: 1, specularColor: "#ffffff", diffuseRoughness: 0.5,
+        ...(group.includes("transmissionMap" as never) ? { transmission: 1, thickness: 0.5 } : {}),
+        ...Object.fromEntries(group.map((key) => [key, map()]))
+      });
+      const app = createAuraApp(recorder.canvas, {
+        scene: scene().camera(camera.perspective({ position: [0, 0, 4], target: [0, 0, 0] }))
+          .add(lights.directional({ position: [2, 3, 4], target: [0, 0, 0], intensity: 2 }))
+          .add(primitives.sphere({ name: "sphere", material: spec })),
+        renderer: { backend, allowFallback: false },
+        autoStart: false, resize: false, diagnostics: false, pixelRatio: 1, strict: true
+      });
+      try {
+        await app.ready();
+        for (let frame = 0; frame < 4; frame += 1) await app.stepAsync(1 / 60);
+        expect((app.diagnostics() as { errors?: readonly unknown[] }).errors ?? []).toEqual([]);
+        const sources = backend === "webgpu" ? (recorder as ReturnType<typeof materialsRootDevice>).modules : (recorder as ReturnType<typeof fakeGlCanvas>).programSources;
+        const program = sources.filter((source) => group.some((key) => source.includes(PBR_MAPS[key]!))).sort((a, b) => b.length - a.length)[0];
+        expect(program, "lit program").toBeDefined();
+        const text = backend === "webgpu" ? program! : preprocess(splitLinkedProgram(program!).fragment, "frag");
+        for (const key of group) {
+          const pattern = backend === "webgpu" ? new RegExp(`textureSample\\w*\\(\\s*${PBR_MAPS[key]}(?:Texture)?\\b`) : new RegExp(`\\btexture\\w*\\s*\\(\\s*${PBR_MAPS[key]}\\b`);
+          expect(text, `${key} sampled`).toMatch(pattern);
+        }
+      } finally { app.dispose(); }
+    });
+  }
+});

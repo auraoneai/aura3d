@@ -16,6 +16,7 @@ import { lights } from "./nodes/lights.js";
 import { material } from "./nodes/material.js";
 import { neon } from "./nodes/neon.js";
 import { particles } from "./nodes/particles.js";
+import { primitives } from "./nodes/primitives.js";
 import { product } from "./nodes/product.js";
 import { sceneKitPerformanceBudgets } from "./devtools/sceneKitBudgets.js";
 import { solar } from "./nodes/solar.js";
@@ -326,10 +327,11 @@ export function buildSceneKitWithGames(games: SceneKitGames, id: AuraSceneKitId,
       lights.rect({ name: "material lab front fill rect light", position: [0, 1.58, 2.4], intensity: 0.74, width: 3.2, height: 0.72 }).toJSON(),
       effects.contactOcclusion({ intensity: 0.34, radius: 0.72 }).toJSON(),
       interactions.orbit().toJSON(),
-      labels.hud("Materials: metal, glass, rubber", { name: "material scene kit hud" }).toJSON()
+      ...materialLabExtensionRow(),
+      labels.hud("Materials: metal, glass, rubber, emissive, clearcoat + physical extensions", { name: "material scene kit hud" }).toJSON()
     ];
     const qa = material.visualQA(nodes);
-    return { background: "#10151f", nodes, camera: options.camera ?? camera.materials(), structuralScore: qa.score, problems: qa.problems, evidence: ["metal/glass/rubber/emissive/clearcoat swatches", "reflection cards and labels", "controlled material-lab lighting", "material distinctness QA"] };
+    return { background: "#10151f", nodes, camera: options.camera ?? camera.materials(), structuralScore: qa.score, problems: qa.problems, evidence: ["metal/glass/rubber/emissive/clearcoat swatches", `physical extension row: ${MATERIAL_LAB_EXTENSIONS.map((entry) => entry.extension).join(", ")}`, "reflection cards and labels", "controlled material-lab lighting", "material distinctness QA"] };
   }
   if (id === "cityBlock") {
     const state = city.createState({ blocks: options.blocks ?? 20, litWindows: true, timeOfDay: options.timeOfDay ?? "night" });
@@ -369,4 +371,30 @@ export function buildSceneKitWithGames(games: SceneKitGames, id: AuraSceneKitId,
   const diagnostics = product.diagnostics(asset, nodes, { stageStyle: options.stageStyle, captureFrame: options.captureFrame });
   const qa = product.visualQA(nodes, diagnostics);
   return { background: "#f6f8fb", nodes, camera: options.camera ?? camera.product(), structuralScore: qa.score, problems: qa.problems, evidence: ["typed asset provenance", "centered/seated plinth placement", "clean product photography lighting"] };
+}
+
+
+/**
+ * The front row of `sceneKits.materialLab()`: one small sphere per physical material extension the renderer shades,
+ * in front of the five-class swatch row, each named after its extension. Each sets only the scalar inputs of its
+ * extension, so the row reads as a side-by-side comparison under the lab's environment and key light.
+ */
+const MATERIAL_LAB_EXTENSIONS = [
+  { extension: "KHR_materials_sheen", name: "velvet sheen extension swatch", spec: { color: "#3a0b2e", roughness: 0.9, sheen: 1, sheenColor: "#ff7ad9", sheenRoughness: 0.35 } },
+  { extension: "KHR_materials_iridescence", name: "thin-film iridescence extension swatch", spec: { color: "#2a2e33", metalness: 1, roughness: 0.18, iridescence: 1, iridescenceIOR: 1.3, iridescenceThicknessRange: [250, 650] } },
+  { extension: "KHR_materials_anisotropy", name: "brushed anisotropy extension swatch", spec: { color: "#c9ccd1", metalness: 1, roughness: 0.32, anisotropy: 0.85, anisotropyRotation: 0 } },
+  { extension: "KHR_materials_specular", name: "amber specular-colour extension swatch", spec: { color: "#101014", roughness: 0.2, specularIntensity: 0.8, specularColor: "#ffb030" } },
+  { extension: "KHR_materials_ior", name: "high-ior extension swatch", spec: { color: "#0b0b10", roughness: 0.15, ior: 2.4 } },
+  { extension: "KHR_materials_dispersion", name: "dispersive glass extension swatch", spec: { color: "#ffffff", roughness: 0, transmission: 1, thickness: 1, ior: 1.6, dispersion: 6 } },
+  { extension: "KHR_materials_volume", name: "amber volume glass extension swatch", spec: { color: "#ffffff", roughness: 0.05, transmission: 1, thickness: 1.2, attenuationColor: "#ff8a1c", attenuationDistance: 0.4 } },
+  { extension: "KHR_materials_transmission", name: "frosted transmission extension swatch", spec: { color: "#f4f8ff", roughness: 0.45, transmission: 1, thickness: 0.6 } },
+  { extension: "KHR_materials_diffuse_roughness", name: "rough clay diffuse-roughness extension swatch", spec: { color: "#c98b5e", roughness: 1, diffuseRoughness: 1 } }
+] as const;
+
+function materialLabExtensionRow(): AuraSceneNode[] {
+  const spacing = 0.72;
+  const start = -((MATERIAL_LAB_EXTENSIONS.length - 1) * spacing) / 2;
+  return MATERIAL_LAB_EXTENSIONS.map((entry, index) =>
+    primitives.sphere({ name: entry.name, material: material.pbr(entry.spec as Parameters<typeof material.pbr>[0]) })
+      .position(start + index * spacing, 0.34, 1.32).scale(0.56).toJSON());
 }
