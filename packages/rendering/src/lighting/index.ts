@@ -4,3 +4,5 @@ export * from "./NativeLightProbeGrid.js";
 export * from "./NativeLightBaking.js";
 export * from "./VoxelIndirectLighting.js";
 export * from "./AdvancedLightingBindings.js";
+export * from "./SceneRayTracer.js";
+export * from "./DdgiProbeField.js";

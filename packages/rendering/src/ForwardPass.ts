@@ -75,7 +75,7 @@ import { MAX_LIGHTS_PER_CLUSTER, type ClusteredForwardLightingOptions, type Clus
 import { allShaderFeatures, isStaticForwardShaderFeature, potentiallyActiveShaderFeatures, programCacheSlot, shaderFeaturesFor, type ProgramCacheLike, type ProgramFeatures, type ShaderFeature } from "./contracts/program";
 import { materialLobes, potentiallyActiveMaterialLobes } from "./contracts/materialLobes";
 import { SHADOW_CONTACT_HARDENING_FEATURE, directLightLoopBound, totalLightCount } from "./program/ProgramFeatures";
-import { normalizeProgramFeatures, PROGRAM_CLIPPING_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, PROGRAM_REVERSED_FOG_DEPTH_FEATURE, PROGRAM_OUTPUT_SRGB_FEATURE, PROGRAM_TRANSPARENCY_FEATURE, NATIVE_PROBE_GRID_FEATURE, NATIVE_VOXEL_INDIRECT_FEATURE, NATIVE_BAKED_LIGHTMAP_FEATURE, LEGACY_POINT_SHADOW_FEATURE, LEGACY_SPOT_SHADOW_FEATURE, PHOTOMETRIC_PROFILE_FEATURE, PROJECTED_SPOT_FEATURE, DEPTH_COVERAGE_FEATURE } from "./program/ProgramFeatures";
+import { normalizeProgramFeatures, PROGRAM_CLIPPING_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, PROGRAM_REVERSED_FOG_DEPTH_FEATURE, PROGRAM_OUTPUT_SRGB_FEATURE, PROGRAM_TRANSPARENCY_FEATURE, NATIVE_PROBE_GRID_FEATURE, NATIVE_VOXEL_INDIRECT_FEATURE, NATIVE_DDGI_FEATURE, NATIVE_BAKED_LIGHTMAP_FEATURE, LEGACY_POINT_SHADOW_FEATURE, LEGACY_SPOT_SHADOW_FEATURE, PHOTOMETRIC_PROFILE_FEATURE, PROJECTED_SPOT_FEATURE, DEPTH_COVERAGE_FEATURE } from "./program/ProgramFeatures";
 import { weightedTransparencyIneligibility, type WeightedTransparencyBindings, type WeightedTransparencyPhase } from "./transparency/WeightedTransparency";
 import { featuresForGeometry, geometryHasSkin, materialFeatureWarning, materialRoutesToGeneratedProgram, withLiveAlphaCutoff } from "./program/MaterialFeatures";
 import { bindShaderFeatureUniforms, selectShaderFeatureBits, stockArrayMatches } from "./program/FeatureSelect";
@@ -5535,7 +5535,7 @@ function requiresGeneratedEffectsProgram(features: ProgramFeatures): boolean {
     || features.extensions.length > 0 || features.shadows.contact || features.lights.rect > 0 || features.features[PROGRAM_CLIPPING_FEATURE] === true
     || features.features[LEGACY_POINT_SHADOW_FEATURE] === true || features.features[LEGACY_SPOT_SHADOW_FEATURE] === true
     || features.features[PRD02_LOCAL_PROBE_FEATURE] === true || features.features[PRD02_IRRADIANCE_VOLUME_FEATURE] === true
-    || features.features[NATIVE_PROBE_GRID_FEATURE] === true || features.features[NATIVE_VOXEL_INDIRECT_FEATURE] === true
+    || features.features[NATIVE_PROBE_GRID_FEATURE] === true || features.features[NATIVE_VOXEL_INDIRECT_FEATURE] === true || features.features[NATIVE_DDGI_FEATURE] === true
     || features.features[NATIVE_BAKED_LIGHTMAP_FEATURE] !== undefined;
 }
 
@@ -6431,7 +6431,8 @@ export function hasActiveSpecularResponse(
     f["a3d.sceneGuide"] !== undefined ||
     f[PRD02_LOCAL_PROBE_FEATURE] !== undefined ||
     f[NATIVE_PROBE_GRID_FEATURE] !== undefined ||
-    f[NATIVE_VOXEL_INDIRECT_FEATURE] !== undefined
+    f[NATIVE_VOXEL_INDIRECT_FEATURE] !== undefined ||
+    f[NATIVE_DDGI_FEATURE] !== undefined
   ) {
     return true;
   }

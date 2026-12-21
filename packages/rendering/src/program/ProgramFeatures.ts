@@ -38,6 +38,8 @@ export const NATIVE_PROBE_GRID_FEATURE = "a3d.nativeProbeGrid";
 export const NATIVE_VOXEL_INDIRECT_FEATURE = "a3d.nativeVoxelIndirect";
 export const NATIVE_BAKED_LIGHTMAP_FEATURE = "a3d.nativeBakedLightmap";
 export const NATIVE_LIGHTMAP_UV_FEATURE = "a3d.nativeLightmapUv";
+/** Ray-traced DDGI probe atlas (`DDGIProbeField`), sampled as local diffuse irradiance. */
+export const NATIVE_DDGI_FEATURE = "a3d.nativeDdgi";
 
 /** Independent legacy punctual shadow maps, selected only for matching lights. */
 export const LEGACY_POINT_SHADOW_FEATURE = "a3d.legacyPointShadow";

@@ -8,7 +8,7 @@
  * backend, median and p95 frame interval in ms, the app's lighting/scene warnings) and sets
  * `data-gi-verify="done"` on <body>. Capture the canvas after `data-gi-verify="done"`.
  */
-import { camera, createAuraApp, lighting, lights, material, primitives, scene, type AuraApp } from "@aura3d/engine";
+import { camera, createAuraApp, effects, lighting, lights, material, primitives, scene, type AuraApp } from "@aura3d/engine";
 
 type Backend = "webgl2" | "webgpu";
 type SceneBuilder = ReturnType<typeof scene>;
@@ -50,6 +50,14 @@ function manyLights(depthSlices: number): SceneBuilder {
 const CASES: readonly VerifyCase[] = [
   { id: "clustered-512", build: () => manyLights(16), note: "512 point lights, lighting.clustered (16 froxel depth slices)" },
   { id: "clustered-512-tiles", build: () => manyLights(1), note: "512 point lights, lighting.clustered({ depthSlices: 1 }): 2D tiles only (speedup baseline)" },
+  { id: "ddgi-room", build: () => room()
+      .add(lights.point({ name: "key", position: [0, 2.6, 0.5], intensity: 25, distance: 8, castShadow: true }))
+      .add(effects.globalIllumination({ model: "ddgi", maxUpdateMs: 2, probeGrid: { probeCount: [6, 4, 6], origin: [-1.8, 0.25, -1.8], spacing: [0.72, 0.85, 0.72] } })),
+    note: "Cornell box + effects.globalIllumination({ model: \"ddgi\" }): red/green bleeding onto the white floor and back wall" },
+  { id: "ddgi-room-ssgi", build: () => room()
+      .add(lights.point({ name: "key", position: [0, 2.6, 0.5], intensity: 25, distance: 8, castShadow: true }))
+      .add(effects.globalIllumination({ model: "ssgi" })),
+    note: "Cornell box + SSGI (screen-space model), the WebGPU no-skip check" },
   { id: "room-direct", build: () => room().add(lights.point({ name: "key", position: [0, 2.6, 0.5], intensity: 25, distance: 8, castShadow: true })), note: "Cornell box, direct light only (GI reference: no bleeding)" }
 ];
 

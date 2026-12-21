@@ -60,3 +60,22 @@ export function resolveSceneClusteredLighting(
   };
   return { options: { ...fromNode, ...appOption }, warnings };
 }
+
+const ssgiFallbackTargets = new WeakSet<object>();
+
+/**
+ * Mark a mount whose renderer cannot sample ray-traced probes (no generated forward program): its
+ * `effects.globalIllumination({ model: "auto" | "ddgi" })` node is then served by the screen-space GI pass.
+ */
+export function setGlobalIlluminationSsgiFallback(target: object, on: boolean): void {
+  if (on) ssgiFallbackTargets.add(target); else ssgiFallbackTargets.delete(target);
+}
+
+export function globalIlluminationSsgiFallback(target: object | undefined): boolean {
+  return target !== undefined && ssgiFallbackTargets.has(target);
+}
+
+/** True when the scene authors a node the per-frame scene-lighting driver serves. */
+export function sceneLightingDriverNeeded(nodes: readonly AuraSceneNode[]): boolean {
+  return sceneLightingNodes(nodes, "global-illumination").length > 0;
+}

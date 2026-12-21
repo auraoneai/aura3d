@@ -1361,7 +1361,7 @@ export class RendererPostprocessPipeline {
     if (nativePost?.nativeTaa) throw new RenderDeviceError("TAA requires a compatible native postprocess chain", "WEBGPU_TAA_NATIVE_REQUIRED");
     if (nativePost?.nativeDepthOfField) throw new RenderDeviceError("Depth of field requires a compatible native postprocess chain", "WEBGPU_DOF_NATIVE_REQUIRED");
     if (nativePost?.nativeSceneDepthOfField) recordPostSkipped("WEBGPU_DOF_SKIPPED:native-chain", postprocess.postFrameContext?.diagnosticToken);
-    if (nativePost?.nativeIndirectLight) recordPostSkipped("WEBGPU_SSGI_NATIVE_CHAIN_UNAVAILABLE", postprocess.postFrameContext?.diagnosticToken);
+    if (nativePost?.nativeIndirectLight) this.applyUnfusedScreenLight(current, nativePost.nativeIndirectLight, "ssgi", postprocess.postFrameContext?.diagnosticToken);
     if (nativePost?.nativeAmbientOcclusion) recordPostSkipped("WEBGPU_AO_NATIVE_CHAIN_UNAVAILABLE", postprocess.postFrameContext?.diagnosticToken);
     if (nativePost?.autoExposure) throw new RenderDeviceError("WebGPU auto exposure requires a compatible native postprocess chain", "WEBGPU_AUTO_EXPOSURE_NATIVE_REQUIRED");
     if (nativePost?.nativeEffects?.length) throw new RenderDeviceError("Native WebGPU effects require a compatible postprocess chain", "WEBGPU_NATIVE_EFFECTS_UNAVAILABLE");
@@ -1434,6 +1434,19 @@ export class RendererPostprocessPipeline {
       }
       if (target) current = target;
     }
+  }
+
+  /**
+   * The fused native chain could not take this frame (it carries a per-pass stage), so run SSGI on the WebGPU
+   * device in place on the forward target before those passes. Only a target the device cannot copy into records
+   * `WEBGPU_SSGI_NATIVE_CHAIN_UNAVAILABLE`.
+   */
+  private applyUnfusedScreenLight(current: RenderTarget, request: { readonly options: unknown; readonly camera: unknown }, kind: "ssgi",
+    token: Parameters<typeof recordPostSkipped>[1]): void {
+    const device = this.host.device as RenderDevice & { applyWebGPUScreenLightInPlace?: (target: RenderTarget, request: never, kind: "ssgi", token?: unknown) => boolean };
+    const applied = device.kind === "webgpu" && typeof device.applyWebGPUScreenLightInPlace === "function"
+      && device.applyWebGPUScreenLightInPlace(current, request as never, kind, token);
+    if (!applied) recordPostSkipped("WEBGPU_SSGI_NATIVE_CHAIN_UNAVAILABLE", token);
   }
 
   private executeFusedLdrPostprocess(
@@ -1552,7 +1565,7 @@ export class RendererPostprocessPipeline {
     if (nativePost?.nativeTaa) throw new RenderDeviceError("TAA requires a compatible native postprocess chain", "WEBGPU_TAA_NATIVE_REQUIRED");
     if (nativePost?.nativeDepthOfField) throw new RenderDeviceError("Depth of field requires a compatible native postprocess chain", "WEBGPU_DOF_NATIVE_REQUIRED");
     if (nativePost?.nativeSceneDepthOfField) recordPostSkipped("WEBGPU_DOF_SKIPPED:native-chain", postprocess.postFrameContext?.diagnosticToken);
-    if (nativePost?.nativeIndirectLight) recordPostSkipped("WEBGPU_SSGI_NATIVE_CHAIN_UNAVAILABLE", postprocess.postFrameContext?.diagnosticToken);
+    if (nativePost?.nativeIndirectLight) this.applyUnfusedScreenLight(current, nativePost.nativeIndirectLight, "ssgi", postprocess.postFrameContext?.diagnosticToken);
     if (nativePost?.nativeAmbientOcclusion) recordPostSkipped("WEBGPU_AO_NATIVE_CHAIN_UNAVAILABLE", postprocess.postFrameContext?.diagnosticToken);
     if (nativePost?.autoExposure) throw new RenderDeviceError("WebGPU auto exposure requires a compatible native postprocess chain", "WEBGPU_AUTO_EXPOSURE_NATIVE_REQUIRED");
     if (nativePost?.nativeEffects?.length) throw new RenderDeviceError("Native WebGPU effects require a compatible postprocess chain", "WEBGPU_NATIVE_EFFECTS_UNAVAILABLE");

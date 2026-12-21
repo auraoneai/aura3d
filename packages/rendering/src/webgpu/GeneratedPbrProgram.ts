@@ -27,6 +27,7 @@ import { A3D_PRD04_SHEEN_FAST_WGSL } from "../shaders/independent-wgsl/SheenFast
 import { NATIVE_PROBE_WGSL } from "../shaders/advanced-lighting/native-probe.wgsl";
 import { NATIVE_VOXEL_WGSL } from "../shaders/advanced-lighting/native-voxel.wgsl";
 import { NATIVE_LIGHTMAP_WGSL } from "../shaders/advanced-lighting/native-lightmap.wgsl";
+import { DDGI_SAMPLE_WGSL } from "../shaders/advanced-lighting/native-ddgi";
 import { PROJECTED_SPOT_WGSL, projectorSuffixes } from "../lighting/ProjectedSpotShader";
 import { PHOTOMETRIC_PROFILE_WGSL } from "../lighting/shaders/PhotometricProfile.wgsl";
 import { DEPTH_COVERAGE_FEATURE, PHOTOMETRIC_PROFILE_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, depthCoverageUnsupportedReason, directLightLoopBound } from "../program/ProgramFeatures";
@@ -84,8 +85,8 @@ export type GeneratedPbrTextureResource = {
   readonly dimension: "2d-array";
   readonly sampleType: "unfilterable-float";
 } | {
-  readonly uniform: "u_a3dNativeProbeTexture" | "u_a3dNativeVoxelTexture" | "u_a3dNativeLightmapTexture";
-  readonly textureBinding: 56 | 57 | 58;
+  readonly uniform: "u_a3dNativeProbeTexture" | "u_a3dNativeVoxelTexture" | "u_a3dNativeLightmapTexture" | "u_a3dNativeDdgiTexture";
+  readonly textureBinding: 56 | 57 | 58 | 140;
   readonly dimension: "2d";
   readonly sampleType: "unfilterable-float";
 } | {
@@ -360,7 +361,7 @@ export function deformationUniforms(uniforms: ReadonlyMap<string, UniformValue>)
   };
 }
 
-function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: boolean; normalMap: boolean; diffuseMap: boolean; bumpMap: boolean; metalRoughMap: boolean; occlusionMap: boolean; emissiveMap: boolean; lobeMaps: LobeMaps; uv0: boolean; uv1: boolean; uv2: boolean; uv3: boolean; ibl: boolean; sampled: "none" | "cube" | "equirect"; procedural: boolean; localProbe: boolean; volume: boolean; advanced: "none" | "probe" | "voxel" | "lightmap"; lightmapUv: 0 | 1; lightmapAdd: boolean; directBound: number; sheen: boolean; coat: boolean; iridescence: boolean; anisotropy: boolean; transmission: boolean; transmissionDegraded: boolean; diffuseTransmission: boolean; materialVolume: boolean; dispersion: boolean; tangent: boolean; fraction: boolean; outputSrgb: boolean; wetness: boolean; prd07Fog: boolean; wind: boolean; rim: boolean; instanceEmissive: boolean; alphaToCoverage: boolean; skinning: 4 | 8 | null; morph: GeneratedPbrMorph | null; jointKinds: readonly ("float" | "uint" | "sint" | null)[] } {
+function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: boolean; normalMap: boolean; diffuseMap: boolean; bumpMap: boolean; metalRoughMap: boolean; occlusionMap: boolean; emissiveMap: boolean; lobeMaps: LobeMaps; uv0: boolean; uv1: boolean; uv2: boolean; uv3: boolean; ibl: boolean; sampled: "none" | "cube" | "equirect"; procedural: boolean; localProbe: boolean; volume: boolean; advanced: "none" | "probe" | "voxel" | "lightmap" | "ddgi"; lightmapUv: 0 | 1; lightmapAdd: boolean; directBound: number; sheen: boolean; coat: boolean; iridescence: boolean; anisotropy: boolean; transmission: boolean; transmissionDegraded: boolean; diffuseTransmission: boolean; materialVolume: boolean; dispersion: boolean; tangent: boolean; fraction: boolean; outputSrgb: boolean; wetness: boolean; prd07Fog: boolean; wind: boolean; rim: boolean; instanceEmissive: boolean; alphaToCoverage: boolean; skinning: 4 | 8 | null; morph: GeneratedPbrMorph | null; jointKinds: readonly ("float" | "uint" | "sint" | null)[] } {
   const f = descriptor.features;
   if (!f || f.pass !== "forward" || f.lighting !== "lit") unsupported("pass", "anything except forward lit materials");
   const depthCoverageIssue = depthCoverageUnsupportedReason(f);
@@ -391,7 +392,7 @@ function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: bool
     if (!["prd02.ibl", "prd02.shadowFilter", "prd03.indirectFraction", "prd04.tangentFrame", "prd04.transmissionTarget", "prd06.deform", "a3d.packedLoopColor", "prd07.wetness", "prd07.fog", "prd10.wind", "prd04.rim", INSTANCE_COLOR_TARGET_FEATURE, ALPHA_TO_COVERAGE_FEATURE].includes(item.id) && !STANDARD_SLOT_FEATURE_IDS.includes(item.id)) unsupported("activeFeatures", `contributor ${item.id}`);
     active.set(item.id, item.value);
   }
-  const structural = new Set([ALPHA_HASH, SOURCE_PREMULTIPLIED, OUTPUT_PREMULTIPLIED, OUTPUT_HOOK_FEATURE, MATERIAL_OUTPUT, SSR_GUIDES, "a3d.sceneGuide", "prd02.ibl", "prd02.shadowFilter", "prd03.indirectFraction", "prd02.localProbe", "prd02.irradianceVolume", "prd04.tangentFrame", "prd04.geometryTangent", "prd04.transmissionTarget", "prd06.deform", "prd06.joint0Type", "prd06.joint1Type", "a3d.output.srgb", "a3d.clipping", "a3d.packedLoopColor", "a3d.independentPhysicalPreview", "a3d.nativeProbeGrid", "a3d.nativeVoxelIndirect", "a3d.nativeBakedLightmap", "a3d.nativeLightmapUv", "a3d.legacyPointShadow", "a3d.legacySpotShadow", "a3d.shadowContactHardening", "a3d.photometricProfile", "a3d.projectedSpot", "a3d.projectedSpotCount", "prd07.wetness", "prd07.fog", "prd10.wind", "prd04.rim", INSTANCE_COLOR_TARGET_FEATURE, ALPHA_TO_COVERAGE_FEATURE, DEPTH_COVERAGE_FEATURE, PROGRAM_LOG_DEPTH_FEATURE]);
+  const structural = new Set([ALPHA_HASH, SOURCE_PREMULTIPLIED, OUTPUT_PREMULTIPLIED, OUTPUT_HOOK_FEATURE, MATERIAL_OUTPUT, SSR_GUIDES, "a3d.sceneGuide", "prd02.ibl", "prd02.shadowFilter", "prd03.indirectFraction", "prd02.localProbe", "prd02.irradianceVolume", "prd04.tangentFrame", "prd04.geometryTangent", "prd04.transmissionTarget", "prd06.deform", "prd06.joint0Type", "prd06.joint1Type", "a3d.output.srgb", "a3d.clipping", "a3d.packedLoopColor", "a3d.independentPhysicalPreview", "a3d.nativeProbeGrid", "a3d.nativeVoxelIndirect", "a3d.nativeDdgi", "a3d.nativeBakedLightmap", "a3d.nativeLightmapUv", "a3d.legacyPointShadow", "a3d.legacySpotShadow", "a3d.shadowContactHardening", "a3d.photometricProfile", "a3d.projectedSpot", "a3d.projectedSpotCount", "prd07.wetness", "prd07.fog", "prd10.wind", "prd04.rim", INSTANCE_COLOR_TARGET_FEATURE, ALPHA_TO_COVERAGE_FEATURE, DEPTH_COVERAGE_FEATURE, PROGRAM_LOG_DEPTH_FEATURE]);
   for (const id of STANDARD_SLOT_FEATURE_IDS) structural.add(id); // r187 parity (s08): displacementMap, alphaMap, lightMap
   const slots = standardSlotMode(descriptor, unsupported);
   for (const [name, value] of Object.entries(f.features)) {
@@ -532,14 +533,15 @@ function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: bool
   const localProbe = f.features["prd02.localProbe"] === true;
   const volume = f.features["prd02.irradianceVolume"] === true;
   const probe = f.features["a3d.nativeProbeGrid"], voxel = f.features["a3d.nativeVoxelIndirect"], lightmap = f.features["a3d.nativeBakedLightmap"];
+  const ddgi = f.features["a3d.nativeDdgi"];
   const lightmapUv = f.features["a3d.nativeLightmapUv"];
-  if ((probe !== undefined && probe !== false && probe !== true) || (voxel !== undefined && voxel !== false && voxel !== true)
+  if ((probe !== undefined && probe !== false && probe !== true) || (voxel !== undefined && voxel !== false && voxel !== true) || (ddgi !== undefined && ddgi !== false && ddgi !== true)
     || (lightmap !== undefined && lightmap !== false && lightmap !== "replace-diffuse" && lightmap !== "add-indirect")
     || (lightmap && lightmapUv !== 0 && lightmapUv !== 1) || (!lightmap && lightmapUv !== undefined && lightmapUv !== false)) {
     unsupported("advancedLighting", "invalid advanced diffuse-lighting metadata");
   }
-  const advanced: "none" | "probe" | "voxel" | "lightmap" = probe === true ? "probe" : voxel === true ? "voxel" : lightmap ? "lightmap" : "none";
-  if (Number(probe === true) + Number(voxel === true) + Number(Boolean(lightmap)) + Number(volume) > 1 || (lightmap && (transmissionLobe || diffuseTransmission)) || (diffuseTransmission && materialVolume)) {
+  const advanced: "none" | "probe" | "voxel" | "lightmap" | "ddgi" = probe === true ? "probe" : voxel === true ? "voxel" : ddgi === true ? "ddgi" : lightmap ? "lightmap" : "none";
+  if (Number(probe === true) + Number(voxel === true) + Number(ddgi === true) + Number(Boolean(lightmap)) + Number(volume) > 1 || (lightmap && (transmissionLobe || diffuseTransmission)) || (diffuseTransmission && materialVolume)) {
     unsupported("advancedLighting", "conflicting advanced diffuse-lighting sources");
   }
   const baseMap = Boolean(f.maps.baseColor);
@@ -587,9 +589,9 @@ function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: bool
     ALPHA_MASK: f.alphaMode === "mask", ALPHA_BLEND: f.alphaMode === "blend",
     LIGHT_HEMISPHERE: procedural, LIGHTS_CLUSTERED: f.lights.clustered, A3D_ENV_SAMPLE: f.environment !== "none", ENVMAP_TYPE_CUBE_UV: f.environment === "pmrem-cube", ENVMAP_TYPE_EQUIRECT: f.environment === "equirect",
     A3D_PRD02_IBL: ibl, A3D_INDIRECT_FRACTION: fraction, A3D_LOCAL_PROBE: localProbe, A3D_IRRADIANCE_VOLUME: volume, A3D_PACKED_LOOP_COLOR: packedLoopColor,
-    A3D_NATIVE_PROBE_GRID: advanced === "probe", A3D_NATIVE_VOXEL_INDIRECT: advanced === "voxel", A3D_NATIVE_BAKED_LIGHTMAP: advanced === "lightmap",
+    A3D_NATIVE_PROBE_GRID: advanced === "probe", A3D_NATIVE_VOXEL_INDIRECT: advanced === "voxel", A3D_NATIVE_DDGI: advanced === "ddgi", A3D_NATIVE_BAKED_LIGHTMAP: advanced === "lightmap",
     A3D_NATIVE_LIGHTMAP_ADD: lightmap === "add-indirect", A3D_NATIVE_LIGHTMAP_UV1: advanced === "lightmap" && lightmapUv === 1,
-    A3D_LOCAL_DIFFUSE_IRRADIANCE: volume || advanced === "probe" || advanced === "voxel",
+    A3D_LOCAL_DIFFUSE_IRRADIANCE: volume || advanced === "probe" || advanced === "voxel" || advanced === "ddgi",
     A3D_LOBE_SHEEN: sheen, A3D_LOBE_EMISSIVE_STRENGTH: extensionIds.has("emissive-strength"), A3D_LOBE_EMISSIVE_STRENGTH_MAP: emissiveMapBit,
     A3D_LOBE_IOR: extensionIds.has("ior"), A3D_LOBE_IOR_IOR: Boolean(iorBit), A3D_LOBE_SPECULAR: extensionIds.has("specular"),
     A3D_LOBE_TRANSMISSION: transmissionLobe, A3D_LOBE_TRANSMISSION_MAP: lobeMaps.transmission !== undefined, A3D_TRANSMISSION: transmissionTarget,
@@ -1176,6 +1178,7 @@ export function createGeneratedPbrProgram(descriptor: GeneratedPbrDescriptor): G
   if (mode.advanced === "probe") resources.push({ uniform: "u_a3dNativeProbeTexture", textureBinding: 56, dimension: "2d", sampleType: "unfilterable-float" });
   if (mode.advanced === "voxel") resources.push({ uniform: "u_a3dNativeVoxelTexture", textureBinding: 57, dimension: "2d", sampleType: "unfilterable-float" });
   if (mode.advanced === "lightmap") resources.push({ uniform: "u_a3dNativeLightmapTexture", textureBinding: 58, dimension: "2d", sampleType: "unfilterable-float" });
+  if (mode.advanced === "ddgi") resources.push({ uniform: "u_a3dNativeDdgiTexture", textureBinding: 140, dimension: "2d", sampleType: "unfilterable-float" });
   if (f.lights.clustered) {
     resources.push({ uniform: "u_clusterLightData", textureBinding: 73, dimension: "2d", sampleType: "unfilterable-float" });
     resources.push({ uniform: "u_clusterLightIndices", textureBinding: 74, dimension: "2d", sampleType: "unfilterable-float" });
@@ -1260,7 +1263,7 @@ fn generatedWorldNormal(normal: vec3f, transform: mat4x4f) -> vec3f {
   // lighting as the substrate instead of the uniform ambient term alone.
   const sheenIrradiance = mode.ibl ? "irradiance + material.ambientIrradiance.rgb * A3D_PHYSICAL_PI + hemi"
     : mode.sampled !== "none" || mode.procedural ? "material.ambient.rgb * material.ambient.a + irradiance"
-    : mode.localProbe || (mode.volume || mode.advanced === "probe" || mode.advanced === "voxel") ? "material.ambient.rgb * material.ambient.a + localIrradiance"
+    : mode.localProbe || (mode.volume || mode.advanced === "probe" || mode.advanced === "voxel" || mode.advanced === "ddgi") ? "material.ambient.rgb * material.ambient.a + localIrradiance"
     : "material.ambient.rgb * material.ambient.a";
   const authoredFrame = mode.tangent ? `let hasTangent = dot(input.tangent.xyz, input.tangent.xyz) > 0.0;
   var authoredTangentPresent = hasTangent;
@@ -1272,7 +1275,7 @@ fn generatedWorldNormal(normal: vec3f, transform: mat4x4f) -> vec3f {
   const encoded = transfer + "(color)" + (policy % 3 === 2 ? " + vec3f(a3dMaterialNoise(input.position.xy))" : "");
   const tag = !mode.outputSrgb && f.alphaMode !== "blend" && !mode.alphaToCoverage && policy ? " + " + (4 * policy) + ".0" : "";
   const fraction = mode.fraction && f.alphaMode !== "blend" && !mode.alphaToCoverage;
-  const advancedDiffuse = mode.advanced === "probe" || mode.advanced === "voxel";
+  const advancedDiffuse = mode.advanced === "probe" || mode.advanced === "voxel" || mode.advanced === "ddgi";
   const localDiffuse = mode.volume || advancedDiffuse;
   const irradiance = (global: string, normalDirection = "n"): string => mode.volume ? `generatedVolumeIrradiance(input.worldPosition, ${normalDirection}, ${global})`
     : advancedDiffuse ? `generatedAdvancedIrradiance(input.worldPosition, ${normalDirection}, ${global})` : global;
@@ -1295,6 +1298,10 @@ fn generatedAdvancedIrradiance(world: vec3f, normal: vec3f, global: vec3f) -> ve
 fn generatedAdvancedIrradiance(world: vec3f, normal: vec3f, global: vec3f) -> vec3f {
   let value = a3dNativeVoxelIrradiance(u_a3dNativeVoxelTextureTexture, world, normal, material.advancedMin.xyz, material.advancedMax.xyz,
     vec3i(material.advancedDimensions.xyz), material.advancedLevels, i32(material.advancedConfig.x), i32(material.advancedConfig.y), i32(material.advancedConfig.z), material.advancedConfig.w);
+  return mix(global, value.rgb * material.advancedIntensity.x, value.a);
+}` : mode.advanced === "ddgi" ? `${DDGI_SAMPLE_WGSL}
+fn generatedAdvancedIrradiance(world: vec3f, normal: vec3f, global: vec3f) -> vec3f {
+  let value = a3dDdgiIrradiance(u_a3dNativeDdgiTextureTexture, world, normal, material.advancedMin, material.advancedMax, material.advancedDimensions, material.advancedConfig);
   return mix(global, value.rgb * material.advancedIntensity.x, value.a);
 }` : mode.advanced === "lightmap" ? NATIVE_LIGHTMAP_WGSL : "";
   const burley = f.diffuseModel === "burley" && directEnabled ? `fn generatedBurley(n: vec3f, view: vec3f, light: vec3f, roughness: f32) -> f32 {
@@ -2134,7 +2141,7 @@ export function packGeneratedPbrMaterialUniforms(uniforms: ReadonlyMap<string, U
   const pointRects = numbers(uniforms, "u_pointShadowFaceRects", 24, ZEROS_24);
   const pointSamples = numbers(uniforms, "u_pointShadowPcfSamples", 128, ZEROS_128);
   const spotSamples = numbers(uniforms, "u_spotShadowPcfSamples", 128, ZEROS_128);
-  const advancedSources = ["u_a3dNativeProbe", "u_a3dNativeVoxel", "u_a3dNativeLightmap"].filter(prefix => uniforms.has(`${prefix}Texture`));
+  const advancedSources = ["u_a3dNativeProbe", "u_a3dNativeVoxel", "u_a3dNativeDdgi", "u_a3dNativeLightmap"].filter(prefix => uniforms.has(`${prefix}Texture`));
   if (advancedSources.length > 1) throw new RenderDeviceError("Conflicting advanced lighting packets", "WEBGPU_ADVANCED_LIGHTING_INVALID");
   const advancedPrefix = advancedSources[0] ?? "u_a3dNativeLightmap";
   const advancedLevels = numbers(uniforms, "u_a3dNativeVoxelLevels", 28, ZEROS_28);
@@ -2239,7 +2246,7 @@ export function packGeneratedPbrMaterialUniforms(uniforms: ReadonlyMap<string, U
     advancedMin: numbers(uniforms, `${advancedPrefix}Min`, 4, [0, 0, 0, 0]),
     advancedMax: numbers(uniforms, `${advancedPrefix}Max`, 4, [1, 1, 1, 0]),
     advancedDimensions: numbers(uniforms, advancedPrefix === "u_a3dNativeVoxel" ? `${advancedPrefix}Resolution` : `${advancedPrefix}Dimensions`, 4, [1, 1, 1, 0]),
-    advancedConfig: numbers(uniforms, "u_a3dNativeVoxelConfig", 4, [0, 0, 0, 0]),
+    advancedConfig: numbers(uniforms, advancedPrefix === "u_a3dNativeDdgi" ? "u_a3dNativeDdgiConfig" : "u_a3dNativeVoxelConfig", 4, [0, 0, 0, 0]),
     advancedIntensity: [scalar(uniforms, `${advancedPrefix}Intensity`, 0), scalar(uniforms, "u_a3dNativeProbeOutside", 0), slotValues.lightScaleUv[0]!, slotValues.lightScaleUv[1]!],
     advancedLevels: rows(advancedLevels, 7, 4),
     transmissionTransform: numbers(uniforms, "u_transmissionTextureUvTransform", 9, IDENTITY3),

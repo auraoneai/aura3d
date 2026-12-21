@@ -1475,6 +1475,19 @@ describe("generated PBR irradiance-volume WebGPU bindings", () => {
     device.draw({ ...draw, vertexBuffer: detailVertices, vertexFormat: VertexFormat.P3N3T4T2T2, shader: lightmapShader, uniforms: lightmapUniforms });
     expect(groups.filter(group => group.layout.index === 0).at(-1)!.entries.map(entry => entry.binding)).toEqual([0, 3, 4, 58]);
     expect(layouts.some(layout => layout.entries?.some(entry => entry.binding === 58 && entry.texture?.sampleType === "unfilterable-float"))).toBe(true);
+    // DDGI atlas: 2x2x2 probes, 8+2 irradiance tiles over 16+2 visibility tiles.
+    const ddgiTexture = loadTexture(4 * 18, 2 * 10 + 2 * 18);
+    const ddgiUniforms = new Map<string, UniformValue>([["u_dfgLut", new TextureBinding({ name: "u_dfgLut", texture: dfg })],
+      ["u_a3dNativeDdgiTexture", new TextureBinding({ name: "u_a3dNativeDdgiTexture", texture: ddgiTexture, sampler: nearest })],
+      ["u_a3dNativeDdgiMin", [-1, -1, -1, 0.1]], ["u_a3dNativeDdgiMax", [2, 2, 2, 0]], ["u_a3dNativeDdgiDimensions", [2, 2, 2, 8]],
+      ["u_a3dNativeDdgiConfig", [16, 20, 1e-4, 0]], ["u_a3dNativeDdgiIntensity", 1]]);
+    const ddgiShader = programFor({ "a3d.nativeDdgi": true });
+    device.draw({ ...draw, shader: ddgiShader, uniforms: ddgiUniforms });
+    expect(groups.filter(group => group.layout.index === 0).at(-1)!.entries.map(entry => entry.binding)).toEqual([0, 3, 4, 140]);
+    expect(layouts.some(layout => layout.entries?.some(entry => entry.binding === 140 && entry.texture?.sampleType === "unfilterable-float"))).toBe(true);
+    const malformedDdgi = new Map(ddgiUniforms); malformedDdgi.set("u_a3dNativeDdgiConfig", [16, 21, 1e-4, 0]);
+    expect(() => device.draw({ ...draw, shader: ddgiShader, uniforms: malformedDdgi })).toThrow(/DDGI/);
+    ddgiTexture.dispose();
     probeTexture.dispose(); voxelTexture.dispose(); lightmapTexture.dispose();
     device.endFrame(); device.dispose(); volumes.forEach((texture) => texture.dispose()); dfg.dispose(); wrongSizeTexture.dispose();
     detailTextures.forEach((texture) => texture.dispose()); encoded.dispose(); diffuseFactorTexture.dispose(); anisotropyTexture.dispose(); environmentTexture.dispose();
@@ -1841,6 +1854,8 @@ describe("offline generated PBR shader validation", () => {
         diffuseModel: "burley", lights: { ...lights, dir: 1 }, features: {} })),
       createGeneratedPbrProgram(descriptor({ environment: "none", features: { "a3d.nativeProbeGrid": true } })),
       createGeneratedPbrProgram(descriptor({ environment: "none", features: { "a3d.nativeVoxelIndirect": true } })),
+      createGeneratedPbrProgram(descriptor({ environment: "none", features: { "a3d.nativeDdgi": true } })),
+      createGeneratedPbrProgram(descriptor({ lights: { ...lights, dir: 1 }, features: { "prd02.ibl": true, "a3d.nativeDdgi": true } })),
       createGeneratedPbrProgram(descriptor({ environment: "none", features: { "a3d.nativeBakedLightmap": "replace-diffuse", "a3d.nativeLightmapUv": 1 } })),
       createGeneratedPbrProgram(descriptor({ environment: "none", features: { "prd04.transmissionTarget": true }, extensions: [
         { lobe: "transmission", maps: ["transmission"], mapUvSets: { transmission: 1 }, bits: { map: true } },

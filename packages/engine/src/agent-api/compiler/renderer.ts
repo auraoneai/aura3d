@@ -39,7 +39,7 @@ import { updateRuntimePhotometricLights } from "./lights.js";
 import { runtimeMaterialRevision, runtimeNodeHandleForSceneNode, setRuntimeQueryRenderItems, type RuntimeMaterialChange } from "../app/runtimeNodes.js";
 import { createAppTextureResidency, type AppTextureResidency } from "./textureResidency.js";
 import { createAdvancedLightingBridge, type AdvancedLightingBridge } from "./advancedLightingBridge.js";
-import { resolveSceneClusteredLighting } from "./sceneLighting.js";
+import { resolveSceneClusteredLighting, sceneLightingDriverNeeded, setGlobalIlluminationSsgiFallback } from "./sceneLighting.js";
 import { qrCoreGeneratorOn } from "@aura3d/rendering";
 import { assertWarmupActive, programCacheSlot } from "@aura3d/rendering/contracts";
 import { materialRoutesToGeneratedProgram } from "@aura3d/rendering";
@@ -803,6 +803,12 @@ export async function createProductionRuntimeSceneRenderer(
   let disposeHdriEnvironment: (() => void) | null = null;
   let textureResidency: AppTextureResidency | undefined;
   let advancedLightingBridge: AdvancedLightingBridge | undefined;
+  let sceneLightingDriver: import("./sceneLightingDriver.js").SceneLightingDriver | null | undefined;
+  /** Advanced-lighting attachments first, then the scene-lighting driver (it skips draws already stamped). */
+  const wrapSceneLighting = <T extends import("@aura3d/rendering").RenderSource>(base: T): T => {
+    const attached = advancedLightingBridge?.wrapSource(base) ?? base;
+    return sceneLightingDriver ? sceneLightingDriver.wrapSource(attached) : attached;
+  };
   let releasePrd07Renderer: (() => void) | undefined;
   try {
     ensureMountActive();
@@ -876,6 +882,33 @@ export async function createProductionRuntimeSceneRenderer(
         }
       }
     });
+    // Ray-traced scene lighting (`effects.globalIllumination` DDGI): loaded only when the scene authors it.
+    if (sceneLightingDriverNeeded(flattened)) {
+      const generatedReady = (() => {
+        const device = productionRenderer.device;
+        const capabilities = new Set<string>(device.info.capabilities ?? []);
+        return (device.kind === "webgl2" || (device.kind === "webgpu"
+          && ["native-render-pipeline", "native-sampled-textures", "canvas-surface"].every((feature) => capabilities.has(feature))))
+          && qrCoreGeneratorOn(flags) && programCacheSlot.provided;
+      })();
+      if (!generatedReady) {
+        setGlobalIlluminationSsgiFallback(canvas, true);
+        sceneLightingWarnings.add("GI_DDGI_UNAVAILABLE: this renderer has no generated forward program to sample DDGI probes; effects.globalIllumination is served by screen-space GI.");
+      } else {
+        const { createSceneLightingDriver } = await import("./sceneLightingDriver.js");
+        ensureMountActive();
+        const tierSettings = resolveTierSettings(explicitMountQualityTier(rendererOptions) ?? "high");
+        sceneLightingDriver = createSceneLightingDriver({
+          nodes: flattened,
+          tier: explicitMountQualityTier(rendererOptions) ?? "high",
+          eligible: (item) => {
+            const material = item.material && "baseMaterial" in item.material ? item.material.baseMaterial : item.material;
+            return Boolean(material) && materialRoutesToGeneratedProgram(material!, { core: true, lobes: false }, { flags, tier: tierSettings });
+          },
+          warn: (message) => { sceneLightingWarnings.add(message); }
+        });
+      }
+    }
     const rendererPerfControl = (productionRenderer as unknown as Record<symbol, {
       setLazyFrameInspection(enabled: boolean): void;
       withLightweightFrameDiagnostics<T>(fn: () => T): T;
@@ -2652,7 +2685,7 @@ export async function createProductionRuntimeSceneRenderer(
               : prepareLensFlares(paritySurfaces.prepare(
                   xrFrame.source, snapshot, runtimeNodes, time, canvas.width / Math.max(1, canvas.height), canvas
                 ), time);
-            const source = advancedLightingBridge?.wrapSource(baseSource) ?? baseSource;
+            const source = wrapSceneLighting(baseSource);
             assertRendererOpen();
             const frameBridge = rootRenderSourceForFrame(input);
             const hasUserBridge = Boolean(htmlCanvas && frameBridge && getRootRenderSource(htmlCanvas, runtimeOwner) === frameBridge && isUserRootRenderSource(htmlCanvas, frameBridge));
@@ -2715,7 +2748,7 @@ export async function createProductionRuntimeSceneRenderer(
               );
               assertRendererOpen();
               const baseSource = prepareLensFlares(preparedSource, time);
-              const source = advancedLightingBridge?.wrapSource(baseSource) ?? baseSource;
+              const source = wrapSceneLighting(baseSource);
               assertRendererOpen();
               const frameBridge = rootRenderSourceForFrame(input);
               const hasUserBridge = Boolean(htmlCanvas && frameBridge && getRootRenderSource(htmlCanvas, runtimeOwner) === frameBridge && isUserRootRenderSource(htmlCanvas, frameBridge));
@@ -2773,6 +2806,7 @@ export async function createProductionRuntimeSceneRenderer(
               // Lower the same authored views used by render, without running
               // cube or mirror captures during program warmup.
               const views = paritySurfaces.prepareViews(snapshot, runtimeNodes, time, { width: canvas.width, height: canvas.height });
+              // Precompile has no live frame: per-frame scene lighting (DDGI) attaches at render time only.
               const source = advancedLightingBridge?.wrapSource(input.source) ?? input.source;
               assertRendererOpen();
               return await productionRenderer.precompile(views ? { source, views } : source, input.camera, options);
@@ -3053,6 +3087,7 @@ export async function createProductionRuntimeSceneRenderer(
           cleanup(() => releaseRenderInputCache?.());
           cleanup(() => releasePrd07Renderer?.());
           cleanup(() => advancedLightingBridge?.dispose());
+    cleanup(() => { sceneLightingDriver?.dispose(); setGlobalIlluminationSsgiFallback(canvas, false); });
           cleanup(() => disposeHdriEnvironment?.());
           cleanup(() => bindRuntimeEnvironmentLoadingScope(productionRenderer.device, undefined));
           cleanup(() => backgroundImage?.dispose());
@@ -3112,6 +3147,7 @@ export async function createProductionRuntimeSceneRenderer(
     cleanup(stopMount);
     cleanup(() => releasePrd07Renderer?.());
     cleanup(() => advancedLightingBridge?.dispose());
+    cleanup(() => { sceneLightingDriver?.dispose(); setGlobalIlluminationSsgiFallback(canvas, false); });
     if (textureResidency) {
       try {
         textureResidency.dispose();
