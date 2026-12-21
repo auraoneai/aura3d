@@ -985,7 +985,7 @@
     ]
   },
   "packages/rendering/src/shaders/physical-wgsl/sheen.wgsl.ts": {
-    "sha256": "ca82429a45a752a90b24f56d66b8de50f0a1198e36d111cec46597b265249a20",
+    "sha256": "17bf75ef52ddd155bc5701e4f25ee5a92c40eaa51a340af4007623a57dc6c2ef",
     "license": "MIT (Aura3D package license)",
     "owner": "WP-04 (S5-WP04-05)",
     "replacementStatus": "independent",
@@ -993,7 +993,8 @@
       "Rewritten 2026-11-02 as the WGSL companion of Aura's independently authored GLSL chunk shaders/physical/sheen.glsl.ts (operation-for-operation), from published equations cited in the header: KHR_materials_sheen albedo scaling; Estevez & Kulla 2017 eq. 2 Charlie D; Neubelt & Pettineo 2013 V; Aura's own preintegrated albedo table (sheenAlbedoLut.ts). The previous twin's attributed per-line references were removed with the code they described.",
       "Similarity of the WGSL body vs the attributed twin at HEAD 4b10add78 (comments stripped, 8-token shingles): 14.4% containment, longest shared run 19 tokens = public function signatures.",
       "Tests: tests/qr/prd04/unit/wgsl-twins.test.ts, tests/qr/prd04/unit/prd04-chunks.test.ts, tests/unit/rendering/native-physical-numeric-harness.test.ts (production-WGSL arity/registry checks and the S5-WP04-06 numeric plan).",
-      "Re-reviewed 2026-11-14 after 5.5.3 (8e7c24dc0) changed the bytes: the edits only add numeric guards (roughness floor 1e-4 -> 0.002, saturate() on dot products, half-float 65504 clamps on lobe output; sheen D_Charlie also returns 0 at nh=1 and floors sin^2 at 1/128). No code was copied or re-derived from another implementation; replacement status, license and owner unchanged. Digest refreshed to the 5.5.3 bytes."
+      "Re-reviewed 2026-11-14 after 5.5.3 (8e7c24dc0) changed the bytes: the edits only add numeric guards (roughness floor 1e-4 -> 0.002, saturate() on dot products, half-float 65504 clamps on lobe output; sheen D_Charlie also returns 0 at nh=1 and floors sin^2 at 1/128). No code was copied or re-derived from another implementation; replacement status, license and owner unchanged. Digest refreshed to the 5.5.3 bytes.",
+      "Re-reviewed 2026-12-21 after 2226461d4 changed the bytes: the IBL sheen lookup reads Aura's regenerated 64 x 64 albedo table (sheenAlbedoLut.ts) on cubic-warped axes (cbrt(x) * 63) instead of the 16 x 16 linear grid; the array length and grid size now come from the table module. No code was copied or re-derived from another implementation; replacement status, license and owner unchanged."
     ]
   },
   "packages/rendering/src/shaders/physical-wgsl/anisotropy.wgsl.ts": {
@@ -1074,13 +1075,14 @@
     ]
   },
   "packages/rendering/src/shaders/physical/sheenAlbedoLut.ts": {
-    "sha256": "13445db4bb62dab345e6f84bc04d5b406db9fea2f0c7e66c38db1be84624a318",
+    "sha256": "1f5e33340012c51ea20a6eb934d929f635d144b5e9887fdac31ef00ced779509",
     "license": "MIT (Aura3D package license)",
     "owner": "WP-04 (S5-WP04-05)",
     "replacementStatus": "independent",
     "reviewEvidence": [
       "Moved verbatim 2026-11-02 out of shaders/physical/sheen.glsl.ts so the GLSL chunk and its WGSL companion share one table without an import cycle. The data is Aura's own preintegration of the Charlie x Neubelt sheen BRDF (8192 Hammersley points per cell, documented in the file).",
-      "Tests: tests/unit/rendering/native-physical-numeric-harness.test.ts (table read vs the independent hemisphere integral within 0.5% at the case samples)."
+      "Tests: tests/unit/rendering/native-physical-numeric-harness.test.ts (table read vs the independent hemisphere integral within 0.5% at the case samples).",
+      "Re-reviewed 2026-12-21 after 2226461d4 replaced the 16 x 16 table with a 64 x 64 cubic-warped table. The data is now written by Aura's own reproducible generator tools/materials/sheen-albedo-lut.mjs (16384 Hammersley points per cell over the Charlie half-vector distribution); `node tools/materials/sheen-albedo-lut.mjs --check` reproduces the committed bytes exactly. Still Aura-generated data, not copied from any engine."
     ],
     "candidateReviews": [
       {
@@ -1093,14 +1095,15 @@
     ]
   },
   "packages/rendering/src/shaders/physical/lobe_calls.glsl.ts": {
-    "sha256": "3d149df79c58263c9abcf1429c168ddf20272dcf0b85964c04fd6cea18b914b0",
+    "sha256": "10a6e0136c6fb841852b388463992d98b4d114617346a6c64a078f65e54702fb",
     "license": "MIT (Aura3D package license)",
     "owner": "WP-04 (S5-WP04-05)",
     "replacementStatus": "independent",
     "reviewEvidence": [
       "Aura-authored pars/call splice chunks. 2026-11-02: the remaining comment citations of another engine's composition order were replaced by the Khronos KHR_materials_* layer definitions they implement; no shader code changed in that edit.",
       "Tests: tests/qr/prd04/unit/prd04-chunks.test.ts, tests/qr/prd04/unit/wgsl-twins.test.ts.",
-      "2026-12-15 UTC agent review of changes since 61acb5b51. 442f52c1f, 91fb3aaad and e2009aea3 extend the local shader splice points with skin attenuation and wrap lighting, strand highlights, per-axis coat scaling and UV-aware tangent selection."
+      "2026-12-15 UTC agent review of changes since 61acb5b51. 442f52c1f, 91fb3aaad and e2009aea3 extend the local shader splice points with skin attenuation and wrap lighting, strand highlights, per-axis coat scaling and UV-aware tangent selection.",
+      "2026-12-21 UTC agent review of changes since the 2026-12-15 record. 024f72c8d attenuates KHR_materials_diffuse_transmission through a KHR_materials_volume with Beer-Lambert over the node-scaled thickness (cube root of |det|), per the Khronos extension definitions; 0431ea480 adds A3D_SHARE_* guards so slots binding one texture share a sampler. Aura-authored splice code only; no code copied from another implementation."
     ]
   },
   "packages/rendering/src/environment/probeBuild.ts": {
