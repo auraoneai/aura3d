@@ -18,12 +18,14 @@ import {
   lights,
   material,
   primitives,
+  resolveQrFlags,
   scene,
   texture,
   type AuraApp,
   type AuraSceneBuilder
 } from "@aura3d/engine";
-import { Geometry, Renderer, UnlitMaterial, createDepthTextureBinding, resolveQrFlags, setRendererQrFlags } from "@aura3d/rendering";
+import { Geometry, Renderer, UnlitMaterial, createDepthTextureBinding } from "@aura3d/rendering";
+import { setRendererQrFlags } from "@aura3d/rendering/lanes";
 
 type Backend = "webgl2" | "webgpu";
 type Quality = "low" | "medium" | "high" | "ultra";

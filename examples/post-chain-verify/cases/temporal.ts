@@ -355,8 +355,11 @@ const taaInstancedMorph: TemporalCase = {
         orbiters.setInstances(ring(phase));
         face.setMorphTarget("Surprised", 0.5 + 0.5 * Math.sin(i * 0.4));
       });
+      // Hold the morph at its last weight while the instances keep moving: the face must settle after deforming. (A weight
+      // still changing between the two frames would count the brow's real motion as flicker.)
+      await stepFrames(app, 8, () => { phase += 1.2 * DT; orbiters.setInstances(ring(phase)); });
       const a = await capture(app);
-      await stepFrames(app, 1, () => { phase += 1.2 * DT; orbiters.setInstances(ring(phase)); face.setMorphTarget("Surprised", 0.5 + 0.5 * Math.sin(48 * 0.4)); });
+      await stepFrames(app, 1, () => { phase += 1.2 * DT; orbiters.setInstances(ring(phase)); });
       const b = await capture(app);
       // Upper band carries only instances over the background (robot body sits in the centre column).
       const band: Region = { x0: 0.05, y0: 0.12, x1: 0.3, y1: 0.35 };
