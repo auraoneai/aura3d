@@ -168,8 +168,12 @@ describe("legacy forward shaders", () => {
   });
 
   it("multiplies the mask only on the non-point shadow branch", () => {
+    // invariant: the GLSL light loops are string templates in these modules; the mask factor must sit on the non-point
+    // branch of every shadow ternary, which only the template text shows (compiled variants depend on runtime defines).
     for (const file of ["ShaderLibrary.ts", "ShaderLibraryCore.ts"]) {
       const source = readFileSync(`packages/rendering/src/${file}`, "utf8");
+      const ternaries = [...source.matchAll(/kind > 0\.5 && kind < 1\.5 \? a3d\w*PointShadowFactor\([^)]*\) : (a3d\w+ShadowFactor\([^)]*\)[^,]*),/g)];
+      expect(ternaries.length, `${file} shadow ternaries`).toBeGreaterThan(0);
       for (const match of source.matchAll(/kind > 0\.5 && kind < 1\.5 \? a3d\w*PointShadowFactor\([^)]*\) : (a3d\w+ShadowFactor\([^)]*\)[^,]*),/g)) {
         expect(match[1], file).toContain("lightIndex == int(u_contactShadowLightIndex)");
         // Single-light path kept verbatim for programs compiled without A3D_CONTACT_MASK_LIGHTS (no published mask), so
@@ -1263,6 +1267,8 @@ describe("prd02.contactShadows contributor publishes the mask to forward shading
 
 describe("effects.contactShadows() is no longer lowered to SSAO", () => {
   it("postBridge no longer exports contactShadowsAsOcclusion and compiler/postprocess does not call it", () => {
+    // invariant: the removed SSAO lowering must not come back under any call path; absence of the symbol in both
+    // modules is the only complete check (a behavioural probe covers one scene, not every caller).
     const bridge = readFileSync("packages/engine/src/agent-api/postBridge.ts", "utf8");
     const post = readFileSync("packages/engine/src/agent-api/compiler/postprocess.ts", "utf8");
     expect(bridge).not.toContain("contactShadowsAsOcclusion");
