@@ -280,6 +280,10 @@ export type PlanarReflectionSceneRenderer = (frame: PlanarReflectionFrame) => vo
 
 export interface PlanarReflectionCaptureOptions {
   readonly resolution?: number;
+  /** Colour format of the mirror target (default `"rgba8"`); `"rgba16f"` keeps linear HDR radiance for live surfaces. */
+  readonly format?: "rgba8" | "rgba16f";
+  /** `true` gives the mirror target a sampleable `depthTexture` (default: a renderbuffer). */
+  readonly sampledDepth?: boolean;
   readonly clipBias?: number;
   readonly clearColor?: readonly [number, number, number, number];
   readonly label?: string;
@@ -335,8 +339,8 @@ export class PlanarReflectionCapture {
       width: this.resolution,
       height: this.resolution,
       label: `${this.label}-mirror-target`,
-      format: "rgba8",
-      depth: "renderbuffer",
+      format: options.format ?? "rgba8",
+      depth: options.sampledDepth ? "texture" : "renderbuffer",
       sampleCount: 1,
     });
   }
@@ -439,6 +443,10 @@ export class PlanarReflectionCapture {
 
 export interface GlassRefractionCaptureOptions {
   readonly resolution?: number;
+  /** Colour format of the scene-colour target (default `"rgba8"`); `"rgba16f"` keeps linear HDR radiance. */
+  readonly format?: "rgba8" | "rgba16f";
+  /** `true` gives the scene-colour target a sampleable `depthTexture` (default: a renderbuffer). */
+  readonly sampledDepth?: boolean;
   readonly absorption?: number;
   readonly maxBlurTexels?: number;
   readonly clearColor?: readonly [number, number, number, number];
@@ -498,8 +506,8 @@ export class GlassRefractionCapture {
       width: this.resolution,
       height: this.resolution,
       label: `${this.label}-scene-color-target`,
-      format: "rgba8",
-      depth: "renderbuffer",
+      format: options.format ?? "rgba8",
+      depth: options.sampledDepth ? "texture" : "renderbuffer",
       sampleCount: 1,
     });
   }

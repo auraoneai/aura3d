@@ -30,7 +30,8 @@ import { createCameraProjection } from "../RootRuntimeSupport.js";
 import { invertMat4, lookAtMat4, multiplyMat4, type Mat4 } from "@aura3d/scene/math";
 import { computeStereoEyes } from "../stereoMath.js";
 import { isAuraCameraArrayNode, isAuraCameraStereoNode, isAuraCubeCameraNode, type AuraCameraArrayNode, type AuraCameraStereoNode, type AuraCubeCameraNode } from "../nodes/cameras.js";
-import { isAuraGlassSurfaceNode, isAuraMirrorSurfaceNode, type AuraGlassSurfaceNode, type AuraMirrorSurfaceNode } from "../nodes/surfaces.js";
+import { isAuraGlassSurfaceNode, isAuraMirrorSurfaceNode, isAuraReflectionSurfaceNode, type AuraGlassSurfaceNode, type AuraMirrorSurfaceNode, type AuraReflectionSurfaceNode } from "../nodes/surfaces.js";
+import { LiveReflectionSurface, liveReflectionPaneAxes, reflectionCaptureQualityFor, type LiveReflectionSurfaceFrame, type LiveReflectionSurfaceOptions, type ReflectionCaptureQuality } from "@aura3d/rendering";
 
 import { surfaceFrame } from "./paneProjection.js";
 import { localMatrixOf } from "../sceneGraph.js";
@@ -155,6 +156,24 @@ export function createProductionParitySurfaces(
   const shapes = new Map<string, { signature: string; geometry: Geometry }>();
   const glasses = new Map<string, GlassState>();
   const glassKey = (node: AuraGlassSurfaceNode): string => node.runtime?.id ?? node.name ?? "glass";
+  const reflections = new Map<string, { readonly surface: LiveReflectionSurface; readonly signature: string; readonly capture: LiveReflectionSurface }>();
+  const reflectionKey = (node: AuraReflectionSurfaceNode): string => node.runtime?.id ?? node.name ?? node.reflection;
+  const ensureReflection = (node: AuraReflectionSurfaceNode, key: string, name: string): LiveReflectionSurface => {
+    const options = liveReflectionOptions(node, name);
+    const signature = JSON.stringify(options);
+    let state = reflections.get(key);
+    if (state && state.signature !== signature) {
+      state.surface.dispose();
+      reflections.delete(key);
+      state = undefined;
+    }
+    if (!state) {
+      const surface = new LiveReflectionSurface(renderer, { ...options, onDiagnostic: warn });
+      state = { surface, signature, capture: surface };
+      reflections.set(key, state);
+    }
+    return state.surface;
+  };
   const cubeCameras = new Map<string, CubeCameraState>();
   const cubeBindings = new Map<string, TextureBinding>();
   const publishedCubes = new Map<string, CubeCameraReflectionCapture>();
@@ -173,9 +192,24 @@ export function createProductionParitySurfaces(
   const mirrorKey = (node: AuraMirrorSurfaceNode): string => node.runtime?.id ?? node.name ?? "mirror";
   const cubeKey = (node: AuraCubeCameraNode): string => node.runtime?.id ?? node.name ?? "cube-camera";
 
-  const ensureMirror = (node: AuraMirrorSurfaceNode, key: string): MirrorState => {
+  // Tier / governor capture scaling for `surfaces.mirror` and `surfaces.glass` (same policy as live surfaces).
+  const paneCadence = new Map<string, { note?: string; frames: number; last?: { readonly texture: import("@aura3d/rendering").Texture; readonly revision: number; readonly transmission: number } }>();
+  const paneQuality = (key: string, label: string, authored: number): ReflectionCaptureQuality & { readonly due: boolean } => {
+    const quality = reflectionCaptureQualityFor(renderer.device, authored);
+    let entry = paneCadence.get(key);
+    if (!entry) paneCadence.set(key, entry = { frames: Number.POSITIVE_INFINITY });
+    if (quality.note !== entry.note) {
+      warn(quality.note ? `REFLECTION_QUALITY_REDUCED: ${label}: ${quality.note}.` : `REFLECTION_QUALITY_RESTORED: ${label} captures at ${quality.resolution} px every frame.`);
+      entry.note = quality.note;
+    }
+    entry.frames += 1;
+    const due = entry.frames >= quality.interval || !entry.last;
+    if (due) entry.frames = 0;
+    return { ...quality, due };
+  };
+  const ensureMirror = (node: AuraMirrorSurfaceNode, key: string, resolution: number): MirrorState => {
     let state = mirrors.get(key);
-    if (state && state.capture.resolution !== node.resolution) {
+    if (state && state.capture.resolution !== resolution) {
       state.capture.dispose();
       mirrors.delete(key);
       state = undefined;
@@ -184,7 +218,7 @@ export function createProductionParitySurfaces(
       state = {
         node,
         capture: new PlanarReflectionCapture(renderer.device, node.position?.[1] ?? 0, {
-          resolution: node.resolution,
+          resolution,
           label: `${key}-mirror`
         })
       };
@@ -297,6 +331,7 @@ export function createProductionParitySurfaces(
     const flattened = groups.flatten(snapshot.nodes);
     const mirrorNodes = flattened.filter(isAuraMirrorSurfaceNode);
     const glassNodes = flattened.filter(isAuraGlassSurfaceNode);
+    const reflectionNodes = (flattened as readonly { readonly kind: string }[]).filter(isAuraReflectionSurfaceNode) as unknown as AuraReflectionSurfaceNode[];
     const cubeNodes = flattened.filter(isAuraCubeCameraNode);
     if (source.views !== undefined && flattened.some((node) => isAuraCameraArrayNode(node) || isAuraCameraStereoNode(node))) {
       throw new RangeError("CAMERA_VIEWS_SOURCE_CONFLICT: authored camera groups cannot replace existing source views");
@@ -305,12 +340,13 @@ export function createProductionParitySurfaces(
     let views = preparedViews.views ?? source.views;
     const used = new Set<string>();
     const retire = () => {
-      for (const cache of [mirrors, glasses]) {
+      for (const cache of [mirrors, glasses, reflections]) {
         for (const [key, state] of cache) if (!used.has(key)) {
           state.capture.dispose();
           cache.delete(key);
         }
       }
+      for (const key of paneCadence.keys()) if (!used.has(key)) paneCadence.delete(key);
       for (const [key, state] of shapes) if (!used.has(key)) {
         state.geometry.dispose();
         shapes.delete(key);
@@ -322,7 +358,7 @@ export function createProductionParitySurfaces(
       preparedViews.commit();
       return prepared;
     };
-    if (mirrorNodes.length === 0 && cubeNodes.length === 0 && glassNodes.length === 0) return withViews(source);
+    if (mirrorNodes.length === 0 && cubeNodes.length === 0 && glassNodes.length === 0 && reflectionNodes.length === 0) return withViews(source);
 
     const webgpuCubeCapture = renderer.device.kind === "webgpu" && cubeNodes.length > 0;
     if (webgpuCubeCapture && !asynchronous) {
@@ -423,8 +459,17 @@ export function createProductionParitySurfaces(
             const direct = renderer.device.kind === "webgpu";
             let transmission = 1;
             let result;
-            if (node.surface === "mirror") {
-              const state = ensureMirror(node, key);
+            const quality = paneQuality(key, `${node.surface} "${name}"`, node.resolution);
+            const cadence = paneCadence.get(key)!;
+            if (!quality.due && cadence.last) {
+              result = cadence.last;
+              transmission = cadence.last.transmission;
+              if (node.surface === "mirror") {
+                ensureMirror(node, key, quality.resolution);
+                if (ids?.includes(name)) receivers.set(name, mirrorFootprint(pane.modelMatrix, node.geometry));
+              }
+            } else if (node.surface === "mirror") {
+              const state = ensureMirror(node, key, quality.resolution);
               const capture = direct ? state.capture.captureTexture.bind(state.capture) : state.capture.capture.bind(state.capture);
               result = capture(frame => {
                 renderer.render({ ...scene, renderTarget: frame.renderTarget, cameraPosition: [...frame.mirror.eye] }, {
@@ -434,7 +479,7 @@ export function createProductionParitySurfaces(
               }, eye, pane.target, pane.vertical, pane.projectionMatrix, { point: pane.centre, normal: pane.normal });
               if (ids?.includes(name)) receivers.set(name, mirrorFootprint(pane.modelMatrix, node.geometry));
             } else {
-              const resolution = direct ? Math.max(1, Math.round(node.resolution / (1 + 8 * node.roughness))) : node.resolution;
+              const resolution = direct ? Math.max(1, Math.round(quality.resolution / (1 + 8 * node.roughness))) : quality.resolution;
               let state = glasses.get(key);
               if (state && (state.resolution !== resolution || state.absorption !== node.absorption)) {
                 state.capture.dispose();
@@ -460,6 +505,7 @@ export function createProductionParitySurfaces(
                 result = sampled;
               } else result = state.capture.capture(render, optics);
             }
+            if (quality.due) cadence.last = { texture: result.texture, revision: result.revision, transmission };
             const triangles = node.geometry ?? rectangle;
             const signature = JSON.stringify([triangles, pane.uv(0, 0), pane.uv(0, 1)]);
             let shape = shapes.get(key);
@@ -490,10 +536,34 @@ export function createProductionParitySurfaces(
             warn(`${node.surface} "${name}" capture failed (${error instanceof Error ? error.message : String(error)})`);
           }
         }
+        for (const node of reflectionNodes) {
+          const name = reflectionKey(node);
+          const ordinal = occurrences.get(name) ?? 0;
+          occurrences.set(name, ordinal + 1);
+          const key = JSON.stringify(["reflection", name, ordinal, viewId]);
+          try {
+            const matrix = (node.runtime?.id ? runtimeNodes?.visibleNodeWorldMatrix?.(node.runtime.id) : undefined)
+              ?? worldTransformOf(node)?.matrix ?? localMatrixOf(node, new Float32Array(16));
+            used.add(key);
+            const surface = ensureReflection(node, key, name);
+            const update = surface.update({
+              renderItems: [...baseItems()], collectedLights: source.collectedLights,
+              environmentLighting: source.environmentLighting, environmentFog: source.environmentFog,
+              frustumCulling: source.frustumCulling, ...(source.shadow !== undefined ? { shadow: source.shadow } : {})
+            }, eye, liveReflectionFrame(node, matrix));
+            if (!update) {
+              warn(`reflection "${name}" skipped: the camera lies in the surface plane`);
+              continue;
+            }
+            items.push(update.item);
+          } catch (error) {
+            warn(`reflection "${name}" capture failed (${error instanceof Error ? error.message : String(error)})`);
+          }
+        }
         return items;
       };
       const extraItems = views?.length ? [] : captureEye(mainEye, null);
-      if (views?.length && (mirrorNodes.length || glassNodes.length)) {
+      if (views?.length && (mirrorNodes.length || glassNodes.length || reflectionNodes.length)) {
         views = views.map((view, index) => ({
           ...view, additionalRenderItems: [...(view.additionalRenderItems ?? []), ...captureEye(view.cameraPosition ?? mainEye, view.id ?? index)]
         }));
@@ -543,6 +613,9 @@ export function createProductionParitySurfaces(
       for (const state of mirrors.values()) state.capture.dispose();
       for (const state of glasses.values()) state.capture.dispose();
       glasses.clear();
+      for (const state of reflections.values()) state.capture.dispose();
+      reflections.clear();
+      paneCadence.clear();
       for (const state of cubeCameras.values()) if (state.capture !== publishedCubes.get(cubeKey(state.node))) state.capture.dispose();
       for (const capture of publishedCubes.values()) capture.dispose();
       publishedCubes.clear();
@@ -555,6 +628,48 @@ export function createProductionParitySurfaces(
   };
 }
 
+
+/** Live-surface options of a `surfaces.reflection` node (placement comes from the per-frame transform). */
+export function liveReflectionOptions(node: AuraReflectionSurfaceNode, id: string): LiveReflectionSurfaceOptions {
+  const { tint, deepColor, waterAbsorption, ...rest } = node.optics;
+  const rgb = (value: string | readonly [number, number, number]) => {
+    const [r, g, b] = colorToLinearRgba(value as never);
+    return [r, g, b] as const;
+  };
+  return {
+    ...rest,
+    kind: node.reflection,
+    id,
+    size: node.size,
+    ...(tint !== undefined ? { tint: rgb(tint) } : {}),
+    ...(deepColor !== undefined ? { deepColor: rgb(deepColor) } : {}),
+    ...(waterAbsorption !== undefined ? { waterAbsorption: [waterAbsorption[0], waterAbsorption[1], waterAbsorption[2]] as const } : {})
+  };
+}
+
+/** The world pane of a `surfaces.reflection` node under `matrix` (column-major world transform). */
+export function liveReflectionFrame(node: AuraReflectionSurfaceNode, matrix: ArrayLike<number>): LiveReflectionSurfaceFrame {
+  const glass = node.reflection === "refractor-glass";
+  const baseNormal = node.plane?.normal ?? (glass ? [0, 0, 1] : [0, 1, 0]);
+  const baseUp = node.plane?.up ?? (Math.abs(baseNormal[1]) / Math.hypot(...baseNormal) > 0.999 ? [0, 0, -1] : [0, 1, 0]);
+  const { axisU, axisV } = liveReflectionPaneAxes(baseNormal, baseUp);
+  const linear = (v: readonly number[]): [number, number, number] => [
+    matrix[0]! * v[0]! + matrix[4]! * v[1]! + matrix[8]! * v[2]!,
+    matrix[1]! * v[0]! + matrix[5]! * v[1]! + matrix[9]! * v[2]!,
+    matrix[2]! * v[0]! + matrix[6]! * v[1]! + matrix[10]! * v[2]!
+  ];
+  const x = linear(axisU.map((c) => c * node.size[0]));
+  const y = linear(axisV.map((c) => c * node.size[1]));
+  const width = Math.hypot(...x);
+  const u: [number, number, number] = [x[0] / width, x[1] / width, x[2] / width];
+  const n = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]];
+  const nl = Math.hypot(n[0]!, n[1]!, n[2]!);
+  if (!(width > 1e-8) || !(nl > 1e-12)) throw new RangeError("surfaces.reflection transform collapses the pane");
+  const normal = [n[0]! / nl, n[1]! / nl, n[2]! / nl] as const;
+  const v: [number, number, number] = [normal[1] * u[2] - normal[2] * u[1], normal[2] * u[0] - normal[0] * u[2], normal[0] * u[1] - normal[1] * u[0]];
+  const height = y[0] * v[0] + y[1] * v[1] + y[2] * v[2];
+  return { centre: [matrix[12]!, matrix[13]!, matrix[14]!], axisU: u, axisV: v, size: [width, height] };
+}
 
 const toPixelRect = (viewport: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }, size: { readonly width: number; readonly height: number }) => {
   const x = Math.min(size.width - 1, Math.max(0, Math.round(viewport.x * size.width)));

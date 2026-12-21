@@ -8,6 +8,9 @@ import type {
   PlanarReflectionCaptureResult
 } from "./PlanarReflection";
 import type { WaterReflectionRefractionResult } from "./OceanSurface";
+import type { Renderer } from "./Renderer";
+import type { LiveReflectionCaptureSource, LiveReflectionSurface, LiveReflectionSurfaceFrame, LiveReflectionSurfaceOptions, LiveReflectionSurfaceUpdate } from "./LiveReflectionSurface";
+import { LiveReflectionSurface as LiveReflectionSurfaceClass } from "./LiveReflectionSurface";
 import {
   createReflectionProbe,
   type CubeCameraReflectionCapture,
@@ -44,6 +47,14 @@ export interface ReflectionSurfaceOptions {
   readonly glass?: GlassRefractionCaptureResult;
   readonly water?: WaterReflectionRefractionResult;
   readonly ssr?: ScreenSpaceReflectionPass;
+  /**
+   * The renderer that draws the frame. With it, `planar-reflector`, `refractor-glass` and `water-refraction`
+   * surfaces own their captures (`LiveReflectionSurface`): call `surface.update(scene, eye)` before each frame
+   * and submit the returned item. A `mirror` / `glass` / `water` capture result, when given, takes precedence.
+   */
+  readonly renderer?: Renderer;
+  /** Live-surface optics for the three live kinds (see `LiveReflectionSurfaceOptions`). */
+  readonly live?: Omit<LiveReflectionSurfaceOptions, "kind" | "id" | "size" | "roughness">;
 }
 
 export interface ReflectionSurfaceReport {
@@ -67,13 +78,48 @@ export interface ReflectionSurface {
   readonly glass?: GlassRefractionCaptureResult;
   readonly water?: WaterReflectionRefractionResult;
   readonly ssr?: ScreenSpaceReflectionPass;
+  /** The renderer-owned captures and program of a live surface (`options.renderer`). */
+  readonly live?: LiveReflectionSurface;
+  /**
+   * Live surfaces only: capture `scene` for `eye` and return this frame's surface item (also published as
+   * `item`). `frame` overrides the pane placement for a moving surface.
+   */
+  update?(scene: LiveReflectionCaptureSource, eye: readonly [number, number, number], frame?: LiveReflectionSurfaceFrame): LiveReflectionSurfaceUpdate | undefined;
+  /** Releases the captures, program and geometry of a live surface (no-op otherwise). */
+  dispose?(): void;
   readonly report: ReflectionSurfaceReport;
 }
 
+/**
+ * A reflection surface and its support report.
+ *
+ * - `planar-reflector`, `refractor-glass`, `water-refraction`: with `renderer`, the surface is live
+ *   (`LiveReflectionSurface`): it owns its mirror / refraction captures and one GLSL + WGSL program, and
+ *   `surface.update(scene, eye)` returns the item to draw this frame (WebGL2 and WebGPU alike). With a
+ *   `mirror` / `glass` / `water` capture result it draws that capture instead. With neither it is a
+ *   descriptor (`status: "helper"`) naming what it needs. In scenes use `surfaces.reflection({ kind })`.
+ * - `reflective-floor`: a mirror-bound floor with `mirror`, else a staged PBR floor (`helper`).
+ * - `cube-probe`: live with a `CubeCameraReflectionCapture`, else a probe descriptor.
+ * - `screen-space-reflection`: live while its `ScreenSpaceReflectionPass` has a result.
+ *
+ * @example
+ * ```ts
+ * import { createReflectionSurface, Renderer } from "@aura3d/rendering";
+ * const renderer = await Renderer.create({ backend: "webgpu" });
+ * const water = createReflectionSurface({ id: "pond", kind: "water-refraction", renderer, size: [20, 20] });
+ * const frame = water.update!({ renderItems: sceneItems }, cameraEye);
+ * renderer.render({ renderItems: [...sceneItems, ...(frame ? [frame.item] : [])] }, camera);
+ * ```
+ */
 export function createReflectionSurface(options: ReflectionSurfaceOptions): ReflectionSurface {
   if (!options.id.trim()) throw new Error("Reflection surface id is required.");
   const kind = options.kind;
   if (!isReflectionSurfaceKind(kind)) throw new Error(`Unsupported reflection surface kind: ${String(kind)}`);
+
+  if (options.renderer && isLiveKind(kind) && !(kind === "planar-reflector" && options.mirror)
+    && !(kind === "refractor-glass" && options.glass) && !(kind === "water-refraction" && options.water)) {
+    return createLiveSurface(options, kind, options.renderer);
+  }
 
   if (kind === "screen-space-reflection" && options.ssr) {
     const pass = options.ssr;
@@ -236,7 +282,44 @@ export function createReflectionSurface(options: ReflectionSurfaceOptions): Refl
   return {
     id: options.id,
     kind,
-    report: report(options.id, kind, "unsupported", "claim-boundary descriptor", false, rendererRequirements(kind), unsupportedReflectionRequests(kind))
+    report: isLiveKind(kind)
+      ? report(options.id, kind, "helper", "descriptor awaiting a renderer or capture binding", false, rendererRequirements(kind), unsupportedReflectionRequests(kind))
+      : report(options.id, kind, "unsupported", "claim-boundary descriptor", false, rendererRequirements(kind), unsupportedReflectionRequests(kind))
+  };
+}
+
+function isLiveKind(kind: ReflectionSurfaceKind): kind is LiveReflectionSurfaceOptions["kind"] {
+  return kind === "planar-reflector" || kind === "refractor-glass" || kind === "water-refraction";
+}
+
+const LIVE_HELPERS: Readonly<Record<LiveReflectionSurfaceOptions["kind"], string>> = {
+  "planar-reflector": "live mirror capture (oblique near-plane clip) drawn with wave distortion, roughness blur and environment fill",
+  "refractor-glass": "live capture behind the pane drawn with ripple distortion, roughness blur, Beer-Lambert thickness absorption and Fresnel reflection",
+  "water-refraction": "live mirror + refraction captures drawn with wave distortion, depth-based Beer-Lambert absorption from the refraction depth and a Fresnel mix"
+};
+
+function createLiveSurface(options: ReflectionSurfaceOptions, kind: LiveReflectionSurfaceOptions["kind"], renderer: Renderer): ReflectionSurface {
+  const live = new LiveReflectionSurfaceClass(renderer, {
+    ...options.live,
+    kind,
+    id: options.id,
+    ...(options.size ? { size: validateSize(options.size) } : {}),
+    ...(options.roughness !== undefined ? { roughness: unit(options.roughness, "reflection surface roughness") } : {}),
+    ...(options.y !== undefined && options.live?.position === undefined
+      ? { position: [0, finite(options.y, "reflection surface y"), 0] as const } : {})
+  });
+  let last: LiveReflectionSurfaceUpdate | undefined;
+  return {
+    id: options.id,
+    kind,
+    live,
+    get item() { return last?.item; },
+    update(scene, eye, frame) {
+      last = live.update(scene, eye, frame);
+      return last;
+    },
+    dispose() { live.dispose(); },
+    report: report(options.id, kind, "implemented", LIVE_HELPERS[kind], true, [], [])
   };
 }
 
@@ -283,11 +366,9 @@ function report(
 function rendererRequirements(kind: ReflectionSurfaceKind): readonly string[] {
   switch (kind) {
     case "planar-reflector":
-      return ["mirror-camera-render-target", "clip-plane-support", "reflector-material-binding"];
     case "refractor-glass":
-      return ["scene-color-refraction-source", "depth-aware-thickness", "transmission-material-binding"];
     case "water-refraction":
-      return ["water-reflection-target", "water-refraction-target", "caustic-or-absorption-model"];
+      return ["renderer option or capture result"];
     case "screen-space-reflection":
       return ["depth-normal-history-inputs", "ssr-ray-march-pass", "temporal-denoise"];
     case "cube-probe":
@@ -300,11 +381,11 @@ function rendererRequirements(kind: ReflectionSurfaceKind): readonly string[] {
 function unsupportedReflectionRequests(kind: ReflectionSurfaceKind): readonly string[] {
   switch (kind) {
     case "planar-reflector":
-      return ["Planar reflector helper is not implemented; no mirror render target or clip-plane path exists in this contract."];
+      return ["Descriptor only: pass `renderer` (live capture) or a `mirror` capture result to draw this planar reflector."];
     case "refractor-glass":
-      return ["Glass/refractor helper is not implemented; material alpha/transmission must not be claimed as scene-space refraction."];
+      return ["Descriptor only: pass `renderer` (live capture) or a `glass` capture result to draw this refractor."];
     case "water-refraction":
-      return ["Water reflection/refraction helper is not implemented; procedural water remains separate and must disclose no true refraction."];
+      return ["Descriptor only: pass `renderer` (live capture) or a `water` capture result to draw this water surface."];
     case "screen-space-reflection":
       return ["SSR requires a successfully executed ScreenSpaceReflectionPass with live scene color/depth and normal-mask targets."];
     case "cube-probe":

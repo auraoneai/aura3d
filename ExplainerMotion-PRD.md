@@ -639,3 +639,257 @@ Paths relative to `packages/create-aura3d/templates/animation-studio/` unless th
 
 - **Explicitly out of scope (`Separate work`):** porting any `explainer-video` demo scene HTML; Three.js anything; edge-tts / OpenSpeaker; their Playwright screenshot renderer; their gallery site/i18n READMEs; YouTube channel imitation branding; new npm package or `@aura3d/cli` version bump (template + skill ship via the normal batched release); `apps/animation-studio-web` UI for style browsing (follow-up); paid `fal.ai` video (remains purged).
 - **Execution invariants:** zero `AskQuestion` prompts, zero human sign-off gates, zero external LLM/Prism critic loops, zero local Docker; heavy browser/GPU work remote; all LLM calls via Kiro Prism with deterministic fallbacks; determinism (`f(t, seed)`) for every visual/audio generator; additive schema only.
+
+---
+
+# Part II — Look Recipes, Control Takes, Review & Craft Gates (LR-WP-1 … LR-WP-8)
+
+> **Execution Policy:** Authorized for immediate autonomous product code implementation (`CODE_COMPLETE_GO`).
+> **Blueprint Discipline:** Same as Part I — treat as a read-only blueprint during execution; frozen denominator.
+
+**Source audit:** `petergpt/cpp-3d-styles` @ `21d98c1` (MIT, © 2026 petergpt and contributors) — 630 numbered six-second C++ style films, each with a JSON recipe; a `code-to-video-cpp` agent skill with ten craft references (filmmaking, motion, performance, photography, rendering, sound, direction, screening, printing, atlas). Reviewed 2026-12-21; clone deleted.
+
+**What we adopt:** *ideas and workflow only*, rebuilt natively on Aura3D/TypeScript. **What we reject:** every line of its C++ renderer and film code (a CPU rasteriser is a separate 3D engine — Aura3D exclusivity), the *Sora in C++* and *Parkour* reconstructions (third-party OpenAI/Apple footage), its 1.1 GB media library, the 630 recipe texts (they describe C++ functions we do not have; copying them would mislead agents), and its hard-wired requirement for one named reviewer model + plugin. All Aura3D recipes below are written from scratch for our own looks, sets and post passes; no upstream text is reproduced. Credit the *ideas* in `asset-licenses.md` ("Workflow concepts inspired by petergpt/cpp-3d-styles (MIT)").
+
+## II.1 Executive Summary & Autonomous Decisions
+
+- **Objective:** Turn our looks from "a list of settings" into **testable recipes** an agent can find from a brief, adapt, prove in motion against a matched control, and get independently reviewed — and add the two craft gates (rigid-limb drift, grip contact), contact-driven Foley and shutter-sampled motion blur that the source showed matter most in practice.
+- **Autonomous decisions:**
+  1. **One recipe schema for everything look-shaped.** `LookRecipe` (`aura3d.look-recipe/1.0`) is embedded as `recipe` inside every ExplainerMotion style pack and also stands alone for engine looks (`looks.preset`, `looks.npr`, `effects.filmStock`, `environments.*`, set templates). Standalone recipes live in `packages/aura3d-cli/data/look-recipes/*.json` so they ship with the CLI and MCP, not only the template.
+  2. **Search reuses `@aura3d/mcp`'s BM25** (`packages/aura3d-mcp/src/bm25.ts: tokenize/buildIndex/search`) — no SQLite dependency. The index is built at CLI start from the recipe JSON (≈ 100 recipes, < 5 ms).
+  3. **Control takes are a render flag, not a new renderer.** `--control` renders the same document with the recipe's `control` overrides applied (e.g. `lookPostPass: "none"`, wet → dry material), same seed, camera, lens, light and frames. Comparison goes through the existing `compare_takes` MCP tool and `aura3d look judge`.
+  4. **"Prove the hardest beat"** reuses `render --range`. The storyboard marks one beat `proofBeat: true` (the beat with the hardest action, by a deterministic score); `scene proof` renders that window plus 1 s either side at **final** quality with sound and blocks `render` (non-proof) until a proof exists for the current document fingerprint, unless `--skip-proof`.
+  5. **Reviews are separate verdicts, model-agnostic.** `scene review` sends the *exact delivered MP4* (frames at source cadence + mixed audio) to a vision+audio model through Kiro Prism (default `acct/claude-opus-5.5`; overridable), cold (no brief) first, then informed. Output: story / picture / performance / sound verdicts each `KEEP | REVISE | RETHINK`, every objection timestamped. A film is approved only with an explicit `KEEP` on all applicable axes for the file's SHA-256. Review is **advisory to QC** (QC stays deterministic) but **required for `publish --privacy public`**.
+  6. **Craft gates join the existing gate suite** under `tools/animation-studio-*`, wired into `tools/animation-studio-gate-suite/index.ts`, each failing closed on missing evidence (matches the no-fake-proof principle). Thresholds: rigid bone length drift ≤ 1.0 % (warn ≥ 0.5 %); grip contact gap ∈ [−2 mm, +3 mm] at declared contact frames, tangential slip ≤ 5 mm over a hold.
+  7. **Contact Foley** derives events from the same per-frame data the gates use (foot/hand contact state changes), so picture and sound share one clock. It augments, never replaces, `foley auto` triggers.
+  8. **Shutter sampling** uses the engine's existing `effects.motionBlur` (`packages/engine/src/agent-api/nodes/effects.ts:323`, bridge params `shutter, maxBlur, samples, tileSize, timeScale` in `postBridge.ts:1252`) for screen-space blur, plus a new *temporal* accumulation mode in the render path (N sub-frame seeks averaged in linear light before tone-map) for fast pans where screen-space blur double-outlines. Adaptive: sub-samples scale with projected camera speed.
+
+## II.2 Data Model & Interfaces
+
+### II.2.1 `LookRecipe` — `packages/aura3d-cli/src/look/recipe.ts` (shared types) and embedded in `StylePack.recipe`
+
+```ts
+export type LookFamily = "optics" | "cinematography" | "graphic" | "painterly" | "material" | "nature" | "architecture" | "science" | "sculpture" | "print" | "textile" | "surreal";
+export type LookCamera = "locked" | "push-in" | "pull-back" | "track" | "follow" | "orbit" | "overhead" | "tilt" | "crane";
+export type LookMovement = "turn" | "reveal" | "transfer" | "flow" | "impact" | "growth" | "decay" | "loop";
+export type LookLight = "day" | "golden" | "overcast" | "night" | "studio" | "practical" | "underwater" | "space";
+
+export interface LookRecipe {
+  readonly schema: "aura3d.look-recipe/1.0";
+  readonly id: string;                         // kebab-case, unique across packs + standalone recipes
+  readonly title: string;
+  readonly family: LookFamily;
+  readonly camera: LookCamera;
+  readonly movement: LookMovement;
+  readonly light: LookLight;
+  readonly tags: readonly string[];            // 5–20 search terms (materials, light, motion, mood)
+  /** One sentence: what the viewer sees that makes this look recognisable. */
+  readonly signature: string;
+  /** How Aura3D produces it: the engine nodes/presets/passes involved. */
+  readonly mechanism: string;
+  /** What usually breaks in motion with this look. */
+  readonly risk: string;
+  /** The one observable check to run on the moving test (frame range or beat). */
+  readonly check: string;
+  /** Build guidance split by concern. */
+  readonly build: { readonly form: string; readonly surface: string; readonly optics: string; readonly timing: string };
+  /** Matched control: overrides that remove the look's defining mechanism, everything else locked. */
+  readonly control: { readonly description: string; readonly overrides: LookControlOverrides };
+  /** Adapting to a new subject: what to keep, what to change. */
+  readonly transfer: { readonly keep: string; readonly change: string };
+  /** Aura3D API entry points an agent should open first. */
+  readonly entry: readonly { readonly symbol: string; readonly note: string }[];
+  /** Concrete settings this recipe applies (consumed by `look apply` / style packs). */
+  readonly apply: {
+    readonly lookPreset?: string;              // looks.preset id
+    readonly npr?: string;                     // looks.npr id
+    readonly filmStock?: string;               // effects.filmStock stock
+    readonly setTemplateId?: SetTemplate641Id;
+    readonly lookPostPass?: SetLookPostPassId;
+    readonly environment?: string;             // environments.* id
+    readonly motionBlur?: { readonly shutter: number; readonly samples?: number; readonly temporalSubframes?: number };
+  };
+  /** Reference proof: a rendered still/clip key in evidence once verified on real GPU. */
+  readonly proof?: { readonly still?: string; readonly clip?: string; readonly verifiedAt?: string; readonly gpu?: string };
+}
+
+export interface LookControlOverrides {
+  readonly lookPreset?: string | null;         // null = remove
+  readonly npr?: string | null;
+  readonly filmStock?: string | null;
+  readonly lookPostPass?: SetLookPostPassId;
+  readonly materialFamily?: Partial<Record<string, string>>; // e.g. { wetPavement: "standard" }
+  readonly motionBlur?: null;
+  readonly weather?: null;
+}
+```
+
+`StylePack` (`packages/create-aura3d/templates/animation-studio/src/style-pack.ts:56`) gains `readonly recipe: LookRecipe` (required; validator enforces all string fields non-empty, `tags.length` 5–20, `control.overrides` non-empty, `entry.length ≥ 1`, and the existing forbidden-attribution regex over the recipe too).
+
+### II.2.2 Proof, control, review, gate records
+
+```ts
+// T/src/episode-document.ts (all optional)
+export interface ShotSpec { /* existing */ readonly proofBeat?: boolean }
+export interface EpisodeDocument { /* existing */ readonly lookRecipeId?: string }
+
+// dist/episodes/proof/proof.json
+export interface ProofRecord {
+  readonly schema: "aura3d.proof/1.0";
+  readonly docFingerprint: string;            // textFingerprint + shots/explainer3d/set hash (see LR-WP-4)
+  readonly range: readonly [number, number];
+  readonly aspect: "16:9" | "9:16";
+  readonly mp4: string; readonly control?: { readonly mp4: string; readonly recipeId: string };
+  readonly realGpuVerified: boolean; readonly createdAt: string;
+}
+
+// dist/episodes/review/review.json
+export type ReviewVerdict = "KEEP" | "REVISE" | "RETHINK";
+export interface ReviewObjection { readonly axis: ReviewAxis; readonly t: number; readonly severity: "minor" | "major"; readonly note: string }
+export type ReviewAxis = "story" | "picture" | "performance" | "sound";
+export interface ReviewReport {
+  readonly schema: "aura3d.review/1.0";
+  readonly fileSha256: string; readonly durationSec: number;
+  readonly reviewer: { readonly model: string; readonly route: "prism"; readonly pass: "cold" | "informed" };
+  readonly coverage: { readonly framesSampled: number; readonly cadenceFps: number; readonly audioWindowsSec: readonly (readonly [number, number])[]; readonly gaps: readonly string[] };
+  readonly firstImpression: string;           // cold pass only, before any brief
+  readonly verdicts: Partial<Record<ReviewAxis, ReviewVerdict>>;
+  readonly objections: readonly ReviewObjection[];
+  readonly strongestMoment?: { readonly t: number; readonly why: string };
+  readonly approved: boolean;                 // all applicable axes KEEP, no major objection
+}
+
+// tools/animation-studio-rig-integrity-gate + contact gate reports
+export interface BoneDriftReport { readonly schema: "aura3d.bone-drift/1.0"; readonly passed: boolean; readonly maxDriftPct: number; readonly worst: readonly { readonly characterId: string; readonly bone: string; readonly t: number; readonly restLen: number; readonly len: number; readonly driftPct: number }[] }
+export interface ContactReport { readonly schema: "aura3d.contact/1.0"; readonly passed: boolean; readonly contacts: readonly { readonly id: string; readonly characterId: string; readonly effector: string; readonly target: string; readonly window: readonly [number, number]; readonly minGapMm: number; readonly maxGapMm: number; readonly slipMm: number; readonly passed: boolean }[] }
+```
+
+### II.2.3 Contact declaration (for gates + Foley)
+
+```ts
+// T/src/episode-document.ts — optional on CharacterBlocking shots
+export interface ContactSpec {
+  readonly id: string;
+  readonly effector: "left-hand" | "right-hand" | "left-foot" | "right-foot" | string; // bone name allowed
+  readonly target: { readonly kind: "prop"; readonly propId: string; readonly surface?: string } | { readonly kind: "ground" } | { readonly kind: "character"; readonly characterId: string; readonly bone: string };
+  readonly window: readonly [number, number];  // seconds, episode clock
+  readonly material?: "wood" | "metal" | "glass" | "cloth" | "paper" | "skin" | "stone" | "water" | "snow" | "grass";
+  readonly wet?: boolean;
+}
+// CharacterBlocking.shots[i].contacts?: readonly ContactSpec[]
+```
+
+### II.2.4 CLI / MCP surface
+
+| Command | Purpose |
+|---|---|
+| `aura3d looks find "<brief>" [--family f] [--simple] [--json]` | Up to 3 recipes ranked by BM25 over title/signature/tags/mechanism; `--simple` prefers recipes with ≤ 2 mechanisms |
+| `aura3d looks show <id>` | Full recipe |
+| `aura3d looks apply <id> [--doc path]` | Apply `recipe.apply` to a scene source (`aura.look.json`) or an animation-studio document |
+| `aura3d look control --recipe <id> [--route /]` | Capture the same shots with `control.overrides` applied (wraps `look capture`) |
+| `pnpm scene proof [--beat <shotId>] [--aspect …] [--control]` | Render the proof window at final quality (+ optional matched control) |
+| `pnpm scene render … [--skip-proof]` | Now requires a proof for the current fingerprint |
+| `pnpm scene review [--pass cold\|informed] [--video <mp4>] [--model <id>]` | Independent review → `review.json` |
+| `pnpm scene publish --privacy public` | Requires `review.json.approved` for the file's SHA-256 |
+| MCP `animation_look_recipes_find`, `animation_look_recipe_get` | Same search/show for agents |
+
+## II.3 File-by-File Breakdown
+
+Paths relative to `packages/create-aura3d/templates/animation-studio/` (T) unless rooted.
+
+| File | Action | WP | Change |
+|---|---|---|---|
+| `packages/aura3d-cli/src/look/recipe.ts` | CREATE | LR-1 | `LookRecipe` types, `loadLookRecipes(dirs)`, `validateLookRecipe`, `LOOK_RECIPE_SCHEMA` |
+| `packages/aura3d-cli/data/look-recipes/*.json` | CREATE | LR-1 | ≥ 40 original standalone recipes: every `looks.preset`, all 8 `SetLookPostPassId` passes, NPR presets (`moebius-ink`, `engraving-hatch`, `comic-halftone`, `sumi-e-wash`, …), film stocks, 10 set templates, `world.blackHole`, `world.planet`, `sky.nebula`, wet pavement, water, `effects.fire`, VSM soft shadows, motion blur |
+| `T/src/style-pack.ts` | MODIFY | LR-1 | `StylePack.recipe: LookRecipe`; validator; `applyStylePack` records `lookRecipeId` |
+| `T/style-packs/*.json` (24) | MODIFY | LR-1 | Author a full `recipe` block per pack (original text, grounded in that pack's set/post/camera) |
+| `packages/aura3d-cli/src/look/find.ts` | CREATE | LR-2 | `looks find/show/apply` commands; BM25 via shared tokenizer |
+| `packages/aura3d-cli/src/commands/prd13/index.ts` | MODIFY | LR-2 | Register `looks find`, `looks show`, `looks apply`, `look control` |
+| `packages/aura3d-mcp/src/tools.ts`, `style-packs.data.ts`, `tools/style-packs/sync.mjs` | MODIFY | LR-2 | Two recipe tools; sync embeds standalone recipes + pack recipes |
+| `packages/aura3d-cli/src/look/control.ts` | CREATE | LR-3 | `look control`: capture with overrides; writes `control/` beside the take and a `compare.json` usable by `compare_takes` |
+| `T/src/look-control.ts` | CREATE | LR-3 | `applyControlOverrides(doc, recipe): EpisodeDocument` (pure) |
+| `T/scripts/render-live.ts`, `T/scripts/animation-scene.ts` | MODIFY | LR-3/4 | `--control` flag; `proof` verb; proof requirement + `--skip-proof` |
+| `T/scripts/proof.ts` | CREATE | LR-4 | `selectProofBeat(doc)`, `docRenderFingerprint(doc)`, `runProof(opts)` |
+| `T/scripts/storyboard.ts` | MODIFY | LR-4 | Mark `proofBeat` on the highest-difficulty shot |
+| `T/scripts/review.ts` | CREATE | LR-5 | Frame + audio extraction, Prism request, schema validation, cold/informed passes |
+| `T/scripts/publish-youtube.ts` | MODIFY | LR-5 | Public publish requires approved review for the file SHA |
+| `tools/animation-studio-rig-integrity-gate/index.ts` | CREATE | LR-6 | Bone-length drift gate from the render's per-bone world positions |
+| `tools/animation-studio-contact-gate/index.ts` | CREATE | LR-6 | Signed-gap + slip gate for declared contacts |
+| `T/scripts/render-live.ts` | MODIFY | LR-6 | Emit `rig-samples.json` (per frame: bone world positions for every character, prop surface samples for contact targets) |
+| `tools/animation-studio-gate-suite/index.ts` | MODIFY | LR-6 | Aggregate the two new gates |
+| `T/src/audio/contact-foley.ts` | CREATE | LR-7 | `contactEventsFromSamples(rigSamples, contacts)`, `synthContactSfx(event)` (heel, sole, scuff, toe-off, grip, release × material × wet) |
+| `T/src/audio/foley-synth.ts` | MODIFY | LR-7 | New ids: `footstep_heel`, `footstep_scuff`, `toe_off`, `grip_take`, `grip_release`, `cloth_brush` |
+| `T/scripts/foley.ts` | MODIFY | LR-7 | `foley contact` subcommand |
+| `T/src/render/temporal-shutter.ts` | CREATE | LR-8 | `planSubframes(cameraTrack, t, fps, shutter)`, `accumulateLinear(frames)` |
+| `T/src/broadcast-stage-host.ts` | MODIFY | LR-8 | `__auraSeekAccumulate__(t, offsets[])` reading back linear HDR via `getFrameCapture` before tone-map |
+| `T/scripts/render-live.ts` | MODIFY | LR-8 | `--shutter <deg>` / `--subframes auto|N`; adaptive planning; manifest records sampling |
+| Skills: `aura3d-art-direction`, `aura3d-evidence-review`, `aura3d-character-animation`, `aura3d-animation-studio` + `references/*` | MODIFY/CREATE | LR-1…8 | Workflow text (≤ 150-line bodies), new references `look-recipes.md`, `review-protocol.md`, `contact-and-rigs.md` |
+| `docs/animation-studio/explainer-motion.md`, `docs/agents/art-direction.md` | MODIFY | all | User docs |
+| Tests (see II.5) | CREATE | all | One test file per WP |
+
+## II.4 Work Packages
+
+### LR-WP-1 — Look recipe schema + library *(Wave 1)*
+1. Implement `recipe.ts` types + validator (§II.2.1). Load order: `packages/aura3d-cli/data/look-recipes/` then any `style-packs/*.json` `recipe` blocks; duplicate ids are an error.
+2. Author **≥ 40 standalone recipes** covering every engine look surface listed in §II.3, each written from our own engine knowledge: signature, mechanism (exact node/preset names), the risk seen in motion (e.g. hatch patterns swimming when screen-anchored; film grain flicker; wet reflections detaching from contact points; black-hole lensing aliasing at the photon ring), a concrete check, a control that removes exactly one mechanism, keep/change transfer notes and `entry` symbols verified with `get_symbol`.
+3. Add a `recipe` to all 24 style packs (same rules). Validate with `pnpm scene style validate --all`.
+4. Edge cases: unknown preset ids in `apply` fail validation by checking against the engine's exported preset lists; recipes whose `apply` needs WebGPU-only features declare `"backends": ["webgpu"]` (optional field) and `looks apply` warns on WebGL2 routes.
+
+### LR-WP-2 — Look search *(Wave 1)*
+1. `looks find`: build BM25 over `title`, `signature`, `tags` (×2 weight), `mechanism`, `family/camera/movement/light` facets; return top 3 with one-line reasons (matched terms). Filters `--family`, `--light`, `--camera`. `--simple` re-ranks by number of `apply` mechanisms ascending.
+2. `looks show` prints recipe; `looks apply` writes `apply` into `aura.look.json` (scene projects) or the animation-studio working doc (`set.enhancement641.lookPostPass`, `lookRecipeId`, motion blur settings) via `doc-store` with undo.
+3. MCP tools mirror find/show; `sync.mjs` embeds recipes; `--check` guards drift.
+4. Skill text (`aura3d-art-direction`): "From a brief: `aura3d looks find` → pick ≤ 3 → `looks show` the chosen one → `looks apply`."
+
+### LR-WP-3 — Matched control takes *(Wave 2, after LR-1)*
+1. `applyControlOverrides(doc, recipe)`: apply only `control.overrides`; assert seed, camera rails, lens, lights, blocking, duration unchanged (pure function + unit test).
+2. `scene render --control` renders into `dist/episodes/scene-control/`; `look control` (scene projects) captures the same shot list with overrides via the existing capture runner.
+3. Emit `compare.json` with both takes' still paths + telemetry so `compare_takes` and `look judge --compare` produce a side-by-side contact sheet and a judge prompt asking "what does the look add, and does it survive motion?"
+4. The look-dev loop in `aura3d-art-direction` requires a control comparison before a look is called done.
+
+### LR-WP-4 — Prove the hardest beat *(Wave 2)*
+1. `selectProofBeat(doc)`: score each shot = explainer3d beat present (+3, chain-reaction/exploded-view +2), character contact windows (+2 each), camera speed percentile (+0–3), overlay density (+1), dialogue overlap (+1); highest wins; ties → earliest. Storyboard writes `proofBeat: true`.
+2. `scene proof`: renders `[start−1, end+1]` at final quality, both requested aspects, with the current mix's audio muxed (procedural bed + Foley if no narration yet), optional `--control`. Writes `proof.json` with `docRenderFingerprint` (hash of shots, blocking, explainer3d, set, editorial, audio master settings).
+3. `scene render` (full, non-preview) refuses when no proof matches the fingerprint: error names the proof command; `--skip-proof` overrides and is recorded in the plate manifest (`proofSkipped: true`), which QC surfaces as an advisory.
+
+### LR-WP-5 — Independent review with separate verdicts *(Wave 2)*
+1. `review.ts`: hash the MP4; extract frames at source cadence for every shot boundary ±0.5 s and every 0.5 s elsewhere (cap 240), plus contiguous audio windows (≤ 30 s each) covering the full duration; record coverage and any gaps.
+2. **Cold pass:** send only media + duration; ask for first impression, then per-axis verdict and timestamped objections (JSON schema enforced). **Informed pass** (`--pass informed`): include the brief/script and the cold report; label it informed.
+3. `approved = all applicable axes KEEP && no major objection`. Silent films skip `sound` only if the mix is verified silent. Store under `dist/episodes/review/<sha256>.json`.
+4. `publish --privacy public` requires an approved review for the exact file SHA; `unlisted`/`private` warn only. QC report gets `advisories` entries for any REVISE/RETHINK.
+5. Edge cases: Prism unavailable → no review file, publish public blocked with a clear message; reviewer returns invalid JSON → retry once with schema reminder, then fail.
+
+### LR-WP-6 — Rig integrity & contact gates *(Wave 1)*
+1. `render-live.ts` samples, per rendered frame (or every frame in `--range` proofs), world positions of every skeletal bone of every character plus contact target surface points (prop bounding surfaces from `assets inspect` bounds; ground plane) → `rig-samples.json` (float32 base64 per character).
+2. **Bone drift gate:** rest length from frame 0 (or bind pose); per frame `|len − rest| / rest`; fail if any rigid bone > 1.0 % (bones tagged `stretch` in rig metadata are skipped); report worst 10.
+3. **Contact gate:** for each `ContactSpec`, signed gap from effector tip (hand: average of fingertip/palm points; foot: heel/toe) to target surface; pass if gap ∈ [−2, +3] mm throughout the window and tangential slip ≤ 5 mm; ground contacts also require ≤ 2 mm vertical drift during stance.
+4. Both gates fail closed when samples are missing; added to the gate suite and the character-animation skill's stop conditions.
+
+### LR-WP-7 — Contact-driven Foley *(Wave 3, after LR-6)*
+1. `contactEventsFromSamples`: from `rig-samples.json` + `ContactSpec`s, detect onsets (gap crosses into contact with approach speed > threshold), holds, slips (tangential speed spikes) and releases; derive intensity from approach speed and body mass estimate.
+2. New SFX synthesized from parameters, not samples: heel transient + body thump, sole damping, scuff noise band, toe-off click, grip take/release, cloth brush; material sets spectrum/decay, `wet` adds splash component.
+3. `foley contact [--replace]` writes `SoundEvent`s with `source: "contact"` (extend union), merged with `foley auto` under the existing spacing rules except contact events may be 80 ms apart (footsteps).
+4. Lint rule `RL013` (advisory): a declared contact with no sound event within ±60 ms.
+
+### LR-WP-8 — Temporal shutter sampling *(Wave 3)*
+1. `planSubframes`: given the camera track, compute projected screen speed of the subject and frame corners at `t`; `N = clamp(ceil(speedPx / 8), 1, 16)` (or fixed `--subframes N`); offsets spread across `shutter` (default 180°) centred on `t`.
+2. Host `__auraSeekAccumulate__`: for each offset seek deterministically, read linear HDR (`getFrameCapture`), accumulate in float, divide, then tone-map once; labels burned after accumulation. Fallback when linear capture unavailable: accumulate display-space with a manifest warning.
+3. `render-live` enables temporal mode with `--subframes` or when a recipe's `apply.motionBlur.temporalSubframes` is set; screen-space `effects.motionBlur` remains for per-object blur. Manifest records `{ shutterDeg, subframes: "auto"|N, maxSubframesUsed }`.
+4. Proof: a fast whip-pan fixture shows a single blurred outline on the static sign (dHash/edge-count check in test).
+
+## II.5 Verification & Acceptance
+
+### Phase A — `CODE_COMPLETE_GO`
+- [ ] All files in §II.3 present; zero TODO/stubs; ≥ 40 standalone recipes + 24 pack recipes validate (`aura3d looks validate --all`, `pnpm scene style validate --all`).
+- [ ] Typecheck: template `tsconfig.explainer.json`, editorial, `pnpm --filter @aura3d/cli exec tsc --noEmit`, `pnpm --filter @aura3d/mcp exec tsc --noEmit`.
+- [ ] Tests: `tests/unit/aura3d-cli/look-recipes.test.ts` (schema, search ranking for 10 briefs, apply), `T/tests/look-control.test.ts` (only overrides change), `T/tests/proof.test.ts` (beat scoring, fingerprint, render refusal), `T/tests/review.test.ts` (coverage planning, verdict aggregation, publish gate; Prism mocked), `tests/unit/tools/animation-studio-rig-integrity-gate.test.ts` + `…-contact-gate.test.ts` (synthetic drifting thumb fails at 1 %, clean rig passes; penetrating pinch fails, held grip passes; missing samples fail closed), `T/tests/contact-foley.test.ts` (onset detection, material spectra deterministic), `T/tests/temporal-shutter.test.ts` (subframe planning, linear accumulation exactness).
+- [ ] Regression: Part I test set + gate suite + MCP tests stay green; `node tools/style-packs/sync.mjs --check`; `pnpm skills:sync && pnpm check:skills`.
+
+### Phase B — Real-GPU acceptance (Daytona Mac, same flow as Part I Phase B)
+- [ ] `relief` and `cosmos` episodes: `scene proof` + `--control` pairs rendered; `look judge --compare` contact sheets saved.
+- [ ] A character fixture episode (cast with a grip + walk) passes rig-integrity and contact gates; `foley contact` events audible and in sync (avSync gate).
+- [ ] Whip-pan fixture renders with `--subframes auto`; static sign shows one blurred outline.
+- [ ] `scene review` cold + informed on both reference episodes; reports saved; publish-public gate proven to block without approval.
+
+## II.6 Out of Scope
+Porting any C++ code, films or media from the source; reproducing its recipe texts; third-party footage reconstructions; a mandatory specific reviewer model; replacing deterministic QC with model review.

@@ -1,0 +1,519 @@
+{
+ "route": "examples/instances-pathtrace-verify (cases from cases/reflection.ts; serve dist at /instances-pathtrace-verify/)",
+ "notes": [
+  "Both backends forced with allowFallback:false; diag.backend must equal the case backend.",
+  "Frame-time budget per case: frame time after warm-up (frames 60-180): median <= 16.7 ms and p95 <= 25 ms on the M-series GPU at 1280x720.",
+  "WebGL2 and WebGPU shots of the same case must match in layout; mean abs diff between backends in the surface region < 12/255.",
+  "Cases listed in cases/reflection.ts reflectionAppOptions must merge those options into createAuraApp (renderer.quality: 'low' for the *-low-tier cases)."
+ ],
+ "cases": [
+  {
+   "name": "reflection-planar-webgl2",
+   "url": "/instances-pathtrace-verify/?case=reflection-planar&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "three posts (red left, green centre-back, blue right) stand on the mirror; each has a sharp upside-down copy directly below its base, same colour, touching the base with no gap or offset",
+    "the reflection of the blue post is the tallest and the green the shortest, matching the posts",
+    "no geometry from below the plane leaks into the mirror (oblique clip): the mirror area outside the reflections shows sky/environment colour, not black and not the posts' undersides",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels",
+    "the surface item is drawn: diag render items include a label containing ' live ' and the case's kind"
+   ],
+   "frameBudget": "frame time after warm-up (frames 60-180): median <= 16.7 ms and p95 <= 25 ms on the M-series GPU at 1280x720",
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "reflection-planar-webgpu",
+   "url": "/instances-pathtrace-verify/?case=reflection-planar&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "three posts (red left, green centre-back, blue right) stand on the mirror; each has a sharp upside-down copy directly below its base, same colour, touching the base with no gap or offset",
+    "the reflection of the blue post is the tallest and the green the shortest, matching the posts",
+    "no geometry from below the plane leaks into the mirror (oblique clip): the mirror area outside the reflections shows sky/environment colour, not black and not the posts' undersides",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels",
+    "the surface item is drawn: diag render items include a label containing ' live ' and the case's kind"
+   ],
+   "frameBudget": "frame time after warm-up (frames 60-180): median <= 16.7 ms and p95 <= 25 ms on the M-series GPU at 1280x720",
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "reflection-planar-rough-webgl2",
+   "url": "/instances-pathtrace-verify/?case=reflection-planar-rough&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "same layout as reflection-planar but the reflected posts are visibly blurred (edge width of a reflected post > 3 px, vs <= 1.5 px in reflection-planar at the same pixel)",
+    "reflection colours are still recognisable (red/green/blue hue within 20 degrees)",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels",
+    "the surface item is drawn: diag render items include a label containing ' live ' and the case's kind"
+   ],
+   "frameBudget": "frame time after warm-up (frames 60-180): median <= 16.7 ms and p95 <= 25 ms on the M-series GPU at 1280x720",
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "reflection-planar-rough-webgpu",
+   "url": "/instances-pathtrace-verify/?case=reflection-planar-rough&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "same layout as reflection-planar but the reflected posts are visibly blurred (edge width of a reflected post > 3 px, vs <= 1.5 px in reflection-planar at the same pixel)",
+    "reflection colours are still recognisable (red/green/blue hue within 20 degrees)",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels",
+    "the surface item is drawn: diag render items include a label containing ' live ' and the case's kind"
+   ],
+   "frameBudget": "frame time after warm-up (frames 60-180): median <= 16.7 ms and p95 <= 25 ms on the M-series GPU at 1280x720",
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "reflection-glass-webgl2",
+   "url": "/instances-pathtrace-verify/?case=reflection-glass&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "the checkerboard wall is visible through the 4x3 m pane in the frame centre, slightly bent (rippled distortion: straight tile edges show waviness of 1-6 px inside the pane, straight outside it)",
+    "inside the pane the image is tinted faint blue-white and slightly darker than the same tiles seen outside the pane (mean luma ratio inside/outside 0.6-0.97)",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels",
+    "the surface item is drawn: diag render items include a label containing ' live ' and the case's kind"
+   ],
+   "frameBudget": "frame time after warm-up (frames 60-180): median <= 16.7 ms and p95 <= 25 ms on the M-series GPU at 1280x720",
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "reflection-glass-webgpu",
+   "url": "/instances-pathtrace-verify/?case=reflection-glass&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "the checkerboard wall is visible through the 4x3 m pane in the frame centre, slightly bent (rippled distortion: straight tile edges show waviness of 1-6 px inside the pane, straight outside it)",
+    "inside the pane the image is tinted faint blue-white and slightly darker than the same tiles seen outside the pane (mean luma ratio inside/outside 0.6-0.97)",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels",
+    "the surface item is drawn: diag render items include a label containing ' live ' and the case's kind"
+   ],
+   "frameBudget": "frame time after warm-up (frames 60-180): median <= 16.7 ms and p95 <= 25 ms on the M-series GPU at 1280x720",
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "reflection-glass-thick-webgl2",
+   "url": "/instances-pathtrace-verify/?case=reflection-glass-thick&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "same view as reflection-glass, but the tiles seen through the pane are much darker (thickness 1.5, absorption 1.2: luma ratio inside/outside < 0.35) while the checker pattern is still discernible (contrast between neighbouring tiles > 10/255)",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels",
+    "the surface item is drawn: diag render items include a label containing ' live ' and the case's kind"
+   ],
+   "frameBudget": "frame time after warm-up (frames 60-180): median <= 16.7 ms and p95 <= 25 ms on the M-series GPU at 1280x720",
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "reflection-glass-thick-webgpu",
+   "url": "/instances-pathtrace-verify/?case=reflection-glass-thick&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "same view as reflection-glass, but the tiles seen through the pane are much darker (thickness 1.5, absorption 1.2: luma ratio inside/outside < 0.35) while the checker pattern is still discernible (contrast between neighbouring tiles > 10/255)",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels",
+    "the surface item is drawn: diag render items include a label containing ' live ' and the case's kind"
+   ],
+   "frameBudget": "frame time after warm-up (frames 60-180): median <= 16.7 ms and p95 <= 25 ms on the M-series GPU at 1280x720",
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "reflection-water-shallow-deep-webgl2",
+   "url": "/instances-pathtrace-verify/?case=reflection-water-shallow-deep&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "looking down at the water: on the left (shallow, 0.2 m) the sand-coloured bed is clearly visible and bright; moving right the bed fades into blue-green; at the right edge (6 m) the water is dark blue-green with the bed barely visible",
+    "monotonic absorption: mean red channel of the water region decreases left to right across at least 4 of 5 equal vertical strips; red/blue ratio drops from > 0.8 on the left to < 0.4 on the right",
+    "the red tower behind the water is reflected in the far water surface (a red streak below the tower base), and the surface shows wave distortion (ripples move between the two shots)",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels",
+    "the surface item is drawn: diag render items include a label containing ' live ' and the case's kind"
+   ],
+   "frameBudget": "frame time after warm-up (frames 60-180): median <= 16.7 ms and p95 <= 25 ms on the M-series GPU at 1280x720",
+   "diagExpect": {
+    "backend": "webgl2"
+   },
+   "animation": "mean abs pixel diff in the water region between shot 1 and shot 2 > 1.0/255 (animated waves)"
+  },
+  {
+   "name": "reflection-water-shallow-deep-webgpu",
+   "url": "/instances-pathtrace-verify/?case=reflection-water-shallow-deep&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "looking down at the water: on the left (shallow, 0.2 m) the sand-coloured bed is clearly visible and bright; moving right the bed fades into blue-green; at the right edge (6 m) the water is dark blue-green with the bed barely visible",
+    "monotonic absorption: mean red channel of the water region decreases left to right across at least 4 of 5 equal vertical strips; red/blue ratio drops from > 0.8 on the left to < 0.4 on the right",
+    "the red tower behind the water is reflected in the far water surface (a red streak below the tower base), and the surface shows wave distortion (ripples move between the two shots)",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels",
+    "the surface item is drawn: diag render items include a label containing ' live ' and the case's kind"
+   ],
+   "frameBudget": "frame time after warm-up (frames 60-180): median <= 16.7 ms and p95 <= 25 ms on the M-series GPU at 1280x720",
+   "diagExpect": {
+    "backend": "webgpu"
+   },
+   "animation": "mean abs pixel diff in the water region between shot 1 and shot 2 > 1.0/255 (animated waves)"
+  },
+  {
+   "name": "reflection-water-moving-webgl2",
+   "url": "/instances-pathtrace-verify/?case=reflection-water-moving&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "as reflection-water-shallow-deep, plus a yellow sphere above the water with its reflection below it",
+    "the sphere and its reflection move together: the reflection's x position in shot 2 differs from shot 1 by the same amount as the sphere's (within 8 px)",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels",
+    "the surface item is drawn: diag render items include a label containing ' live ' and the case's kind"
+   ],
+   "frameBudget": "frame time after warm-up (frames 60-180): median <= 16.7 ms and p95 <= 25 ms on the M-series GPU at 1280x720",
+   "diagExpect": {
+    "backend": "webgl2"
+   },
+   "animation": "sphere and reflection centroids both move > 20 px between shots"
+  },
+  {
+   "name": "reflection-water-moving-webgpu",
+   "url": "/instances-pathtrace-verify/?case=reflection-water-moving&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "as reflection-water-shallow-deep, plus a yellow sphere above the water with its reflection below it",
+    "the sphere and its reflection move together: the reflection's x position in shot 2 differs from shot 1 by the same amount as the sphere's (within 8 px)",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels",
+    "the surface item is drawn: diag render items include a label containing ' live ' and the case's kind"
+   ],
+   "frameBudget": "frame time after warm-up (frames 60-180): median <= 16.7 ms and p95 <= 25 ms on the M-series GPU at 1280x720",
+   "diagExpect": {
+    "backend": "webgpu"
+   },
+   "animation": "sphere and reflection centroids both move > 20 px between shots"
+  },
+  {
+   "name": "reflection-planar-shadow-webgl2",
+   "url": "/instances-pathtrace-verify/?case=reflection-planar-shadow&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "a white wall stands on the mirror with a dark post in front of it; the post casts a dark shadow band on the wall (wall luma inside the shadow < 0.6 x the lit wall luma)",
+    "SHADOW IN THE MIRROR: the wall's mirror image below the floor line shows the same dark shadow band at the mirrored position (mirrored-shadow luma < 0.65 x the mirrored lit-wall luma); a reflection with a uniformly lit wall FAILS",
+    "the slab on the right casts a shadow on the floor and its reflection shows the slab's shaded underside, not a lit one",
+    "diag render items include a label containing 'live planar-reflector'",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels"
+   ],
+   "frameBudget": "frame time after warm-up (frames 60-180): median <= 16.7 ms and p95 <= 25 ms on the M-series GPU at 1280x720",
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "reflection-planar-shadow-webgpu",
+   "url": "/instances-pathtrace-verify/?case=reflection-planar-shadow&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "a white wall stands on the mirror with a dark post in front of it; the post casts a dark shadow band on the wall (wall luma inside the shadow < 0.6 x the lit wall luma)",
+    "SHADOW IN THE MIRROR: the wall's mirror image below the floor line shows the same dark shadow band at the mirrored position (mirrored-shadow luma < 0.65 x the mirrored lit-wall luma); a reflection with a uniformly lit wall FAILS",
+    "the slab on the right casts a shadow on the floor and its reflection shows the slab's shaded underside, not a lit one",
+    "diag render items include a label containing 'live planar-reflector'",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels"
+   ],
+   "frameBudget": "frame time after warm-up (frames 60-180): median <= 16.7 ms and p95 <= 25 ms on the M-series GPU at 1280x720",
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "reflection-planar-low-tier-webgl2",
+   "url": "/instances-pathtrace-verify/?case=reflection-planar-low-tier&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "same layout as reflection-planar; the reflections are visibly softer/lower resolution than reflection-planar (captured at 128 px instead of 512) but still show all three posts with correct colours",
+    "diag runtime warnings (window.__diag().warnings or the app's runtime warning list) contain a line starting 'REFLECTION_QUALITY_REDUCED: planar-reflector \"mirror\": quality tier \"low\" captures at 128 px (authored 512) every 2 frames'",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels"
+   ],
+   "frameBudget": "frame time median <= 12 ms after warm-up (low tier halves capture cadence)",
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "reflection-planar-low-tier-webgpu",
+   "url": "/instances-pathtrace-verify/?case=reflection-planar-low-tier&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "same layout as reflection-planar; the reflections are visibly softer/lower resolution than reflection-planar (captured at 128 px instead of 512) but still show all three posts with correct colours",
+    "diag runtime warnings (window.__diag().warnings or the app's runtime warning list) contain a line starting 'REFLECTION_QUALITY_REDUCED: planar-reflector \"mirror\": quality tier \"low\" captures at 128 px (authored 512) every 2 frames'",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels"
+   ],
+   "frameBudget": "frame time median <= 12 ms after warm-up (low tier halves capture cadence)",
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "reflection-mirror-low-tier-webgl2",
+   "url": "/instances-pathtrace-verify/?case=reflection-mirror-low-tier&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "the legacy surfaces.mirror shows the red and blue posts reflected, at reduced resolution",
+    "diag runtime warnings contain a line starting 'REFLECTION_QUALITY_REDUCED: mirror \"legacy-mirror\": quality tier \"low\" captures at 128 px (authored 512) every 2 frames'",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels"
+   ],
+   "frameBudget": "frame time median <= 12 ms after warm-up",
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "reflection-mirror-low-tier-webgpu",
+   "url": "/instances-pathtrace-verify/?case=reflection-mirror-low-tier&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "the legacy surfaces.mirror shows the red and blue posts reflected, at reduced resolution",
+    "diag runtime warnings contain a line starting 'REFLECTION_QUALITY_REDUCED: mirror \"legacy-mirror\": quality tier \"low\" captures at 128 px (authored 512) every 2 frames'",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels"
+   ],
+   "frameBudget": "frame time median <= 12 ms after warm-up",
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  }
+ ]
+}
