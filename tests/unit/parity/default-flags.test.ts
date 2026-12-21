@@ -121,8 +121,13 @@ describe("which parity flags are read by engine code", () => {
     // checks generated-sprite camera matrices only when LINES is on, and the
     // ForwardPass.ts clipped-sprite guard refuses a clipped sprite unless the
     // LINES-gated generated billboard path is active. Neither renders anything.
+    // The shadows-2 alpha cut-out casters (DepthPass.ts depthAlphaNeedsRasterCamera)
+    // mirror that forward gate: a masked sprite's depth/shadow draw faces the raster
+    // camera only when its forward draw is the LINES-gated generated billboard, so the
+    // shadow footprint matches what forward actually drew. It adds no flag-on path.
     expect([...new Set(readBy.get("A3D_PARITY_LINES"))].sort()).toEqual([
       "packages/engine/src/agent-api/compiler/lines.ts",
+      "packages/rendering/src/DepthPass.ts",
       "packages/rendering/src/ForwardPass.ts",
       "packages/rendering/src/Renderer.ts"
     ]);

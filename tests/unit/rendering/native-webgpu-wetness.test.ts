@@ -53,7 +53,11 @@ describe("native WebGPU wetness program", () => {
     expect(program.fragment).toContain(PRD07_WETNESS_WGSL);
     expect(program.fragment).toContain("let base = vec4f(a3dWetAlbedo(max(dryBase.rgb, vec3f(0.0)), 1.0), dryBase.a);");
     expect(program.fragment).toContain("let roughness = clamp(a3dWetRoughness(dryRoughness), 0.0525, 1.0);");
-    expect(program.fragment.indexOf("a3dWetRoughness(dryRoughness)")).toBeLessThan(program.fragment.indexOf("let diffuseColor"));
+    // Anchor on the fragment body's own diffuse colour: the shared PHYSICAL_LIGHTING_WGSL helper (emitted before the
+    // entry point) declares its own `let diffuseColor` since the energy-preserving Oren-Nayar change (64e56722b4).
+    const bodyDiffuse = program.fragment.indexOf("let diffuseColor = clamp(base.rgb");
+    expect(bodyDiffuse).toBeGreaterThan(0);
+    expect(program.fragment.indexOf("a3dWetRoughness(dryRoughness)")).toBeLessThan(bodyDiffuse);
     // No puddle-noise binding: the native response uses the neutral noise value.
     expect(program.resources.map(({ uniform }) => uniform as string)).not.toContain("u_puddleNoise");
 

@@ -20,10 +20,21 @@ function extractFunctionBody(source: string, name: string): string {
   throw new Error(`Unable to extract body for ${name}`);
 }
 
+// The materials lane (row 26, practical-light scaling) wrapped the builder: the exported
+// createProductionPrimitiveMaterial now delegates to createProductionPrimitiveMaterialUntracked
+// and only records practical emission on the result. The physical-parameter mapping lives in the
+// untracked builder, so the pins read it there and also prove the exported entry point still routes
+// every primitive through it.
+function physicalMaterialBuilder(source: string): string {
+  const entry = extractFunctionBody(source, "createProductionPrimitiveMaterial");
+  expect(entry).toContain("createProductionPrimitiveMaterialUntracked(node)");
+  return extractFunctionBody(source, "createProductionPrimitiveMaterialUntracked");
+}
+
 describe("P3 material.physical mount proof", () => {
   it("every physical extension param reaches a PBRMaterial factor (none dropped at mount)", () => {
     const source = readFileSync(resolve(process.cwd(), "packages/engine/src/agent-api/compiler/primitives.ts"), "utf8");
-    const materialBuilder = extractFunctionBody(source, "createProductionPrimitiveMaterial");
+    const materialBuilder = physicalMaterialBuilder(source);
 
     // Each requested extension maps onto a renderer factor. Deleting any line
     // below re-creates the WS-2.1a parameter drop and fails this test — the
@@ -45,7 +56,7 @@ describe("P3 material.physical mount proof", () => {
 
   it("instanced fast path forwards surface extensions and expands transmissive/volume materials", () => {
     const source = readFileSync(resolve(process.cwd(), "packages/engine/src/agent-api/compiler/primitives.ts"), "utf8");
-    const materialBuilder = extractFunctionBody(source, "createProductionPrimitiveMaterial");
+    const materialBuilder = physicalMaterialBuilder(source);
 
     // Surface physical extensions (clearcoat, sheen, anisotropy, iridescence, ior, specular)
     // are forwarded onto InstancedPBRMaterial; transmissive/volumetric materials expand.
