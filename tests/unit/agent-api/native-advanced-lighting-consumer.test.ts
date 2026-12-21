@@ -277,6 +277,9 @@ describe("production advanced lighting bridge", () => {
     const device = renderer.device as MockRenderDevice;
     const appOptions = { scene: scene(), autoStart: false, qualityRebuild: { flags: { A3D_QR_LIGHTING: true } } };
     const a = createAuraApp(null, appOptions), b = createAuraApp(null, appOptions);
+    // createAuraApp returns a facade until the lazily imported core app mounts; `app.nodes` (the advanced
+    // lighting owner) and `app.lighting` are the mounted app's only after ready().
+    await Promise.all([a.ready(), b.ready()]);
     const geometry = Geometry.box(), material = new PBRMaterial();
     const item: RenderItem = { geometry, material, boundingBoxCenter: [0, 0, 0] };
     const sourceA = { renderItems: [item], cameraPolicy: "identity" as const,
