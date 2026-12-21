@@ -152,6 +152,7 @@ export class VelocityHistory implements TemporalHistoryLike {
   private frame = 0;
   private implicit = false;
   private committedFrame?: TemporalFrameId;
+  private beforeCommit?: { readonly viewProjection?: Float32Array; readonly projection?: Float32Array; readonly committedFrame?: TemporalFrameId };
   private currentCoverage: VelocityCoverage = emptyCoverage();
   private preparedJitter: readonly [number, number] = [0, 0];
 
@@ -321,12 +322,34 @@ export class VelocityHistory implements TemporalHistoryLike {
   }
   commit(frameId: TemporalFrameId | undefined = this.activeFrame): void {
     if (frameId === undefined || frameId !== this.activeFrame || frameId === this.committedFrame || !this.prepared) return;
+    this.beforeCommit = { viewProjection: this.previousViewProjection, projection: this.previousProjection, committedFrame: this.committedFrame };
     this.previousViewProjection = new Float32Array(this.prepared.unjittered);
     this.previousProjection = this.preparedProjection ? new Float32Array(this.preparedProjection) : undefined;
     this.previousModels = new Map(this.pendingModels);
     this.previousPoses = new Map(this.pendingPoses);
     this.committedFrame = frameId;
     this.frame += 1;
+  }
+
+  /**
+   * Undo the last commit, so the next frame redraws that instant against the same previous poses, camera and jitter.
+   * False when a newer frame has begun or the commit was already undone.
+   */
+  rewind(): boolean {
+    const before = this.beforeCommit;
+    if (!before || this.committedFrame === undefined || this.committedFrame !== this.activeFrame) return false;
+    this.previousViewProjection = before.viewProjection;
+    this.previousProjection = before.projection;
+    // `prepare` kept the maps that were current before the commit replaced them.
+    this.previousModels = this.framePreviousModels;
+    this.previousPoses = this.framePreviousPoses;
+    this.committedFrame = before.committedFrame;
+    this.activeFrame = undefined;
+    this.prepared = undefined;
+    this.implicit = false;
+    this.frame -= 1;
+    this.beforeCommit = undefined;
+    return true;
   }
   cancel(frameId: TemporalFrameId | undefined = this.activeFrame): boolean {
     if (frameId === undefined || frameId !== this.activeFrame || frameId === this.committedFrame) return false;

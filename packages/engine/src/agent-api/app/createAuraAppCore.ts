@@ -3341,6 +3341,7 @@ export function createAuraAppWithPhysicsWorldAccess(
        * populated in this task. Rendering uses the app's simulated clock, the same as `step()`.
        */
       if (productionController && !disposed && !productionController.busy?.()) {
+        productionController.rewindTemporalHistory?.();
         productionController.render(runtimeTime * 1000);
       } else if (productionController && !disposed) {
         /*
@@ -3359,6 +3360,7 @@ export function createAuraAppWithPhysicsWorldAccess(
       await asyncSteps;
       await productionController?.whenIdle?.();
       if (productionController && !disposed && !productionController.busy?.()) {
+        productionController.rewindTemporalHistory?.();
         productionController.render(runtimeTime * 1000);
         // A WebGPU mount that adopted asynchronous frames for probe capture queues
         // that render instead of drawing it here: wait for it, so the capture shows

@@ -2846,6 +2846,11 @@ export class Renderer {
       return true;
     });
   }
+  /** The next frame redraws the instant just drawn (a screenshot): it reuses that frame's temporal inputs. */
+  rewindTemporalHistory(): void {
+    if (this.disposed || this.pendingAuthoredFrame) return;
+    this.withTemporalHistoryOperation(() => this.temporalHistory?.rewind());
+  }
   resetTemporalHistory(reason = "explicit-reset"): void {
     this.withTemporalHistoryOperation(() => {
       if (this.disposed) throw new RenderDeviceError("Renderer is disposed", "DISPOSED_DEVICE");

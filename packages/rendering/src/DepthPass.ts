@@ -25,6 +25,7 @@ import { BaseRenderPass, type RenderPassContext } from "./RenderPass";
 import { ShaderModule } from "./ShaderModule";
 import { reflectShaderSources } from "./ShaderReflection";
 import { isTextureBinding, TextureBinding } from "./TextureBinding";
+import { applySceneDepthUniforms } from "./forward/sceneDepthBinding";
 import { createLeanCoreShaderLibrary, DEFAULT_DEPTH_SHADER_NAME, DEFAULT_INSTANCED_PBR_SHADER_NAME, DEFAULT_INSTANCED_UNLIT_SHADER_NAME, DEFAULT_NORMAL_MAPPED_PBR_SHADER_NAME, DEFAULT_PBR_SHADER_NAME, DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME, DEFAULT_SKINNED_LIT_EIGHT_INFLUENCE_SHADER_NAME, DEFAULT_SKINNED_LIT_SHADER_NAME, DEFAULT_SKINNED_UNLIT_EIGHT_INFLUENCE_SHADER_NAME, DEFAULT_SKINNED_UNLIT_SHADER_NAME, DEFAULT_TEXTURED_PBR_SHADER_NAME, DEFAULT_TEXTURED_UNLIT_SHADER_NAME, DEFAULT_UNLIT_SHADER_NAME, type ShaderLibrary } from "./ShaderLibraryCore";
 import { applyForwardDrawHooksToDepth, gpuInstanceStream, hasForwardDrawHooks, instancedItemNeedsPerInstanceCullState, normalMatrixFromModel, physicalVertexColorsForGeometry, renderItemHasNegativeHandedness, toMat4Uniform, type RenderItem } from "./ForwardPass";
 import type { DepthVariantFeature, ShadowCasterVariantKey } from "./contracts/shadows";
@@ -2593,6 +2594,8 @@ export class DepthPass extends BaseRenderPass {
       }
       if (reflected.has("u_a3dInstanceBase")) uniforms.set("u_a3dInstanceBase", instanceBase);
       if (reflected.has("u_a3dInstancing")) uniforms.set("u_a3dInstancing", instanced ? 1 : 0);
+      // `material.custom({ sceneDepth: true })`: a depth pass has no opaque depth copy yet, so the helpers see "no occluder".
+      applySceneDepthUniforms(device, shader, uniforms, undefined, false, false);
       // Plain portable WGSL casters read the same matrix columns as their forward pass.
       const identityAttributes = instanced || hasInstanceVertexStreams(caster) ? undefined
         : identityInstanceAttributes(device, shader, transforms ? 1 : drawInstanceCount);

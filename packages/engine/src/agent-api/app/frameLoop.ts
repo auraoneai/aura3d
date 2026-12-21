@@ -1014,6 +1014,9 @@ export async function startProductionRender(
       // Reset after the active submission, before the next one can consume history.
       resetHistory(reason);
     },
+    rewindTemporalHistory() {
+      if (!disposed && pendingFrames === 0) renderer.rewindTemporalHistory?.();
+    },
     pause() {
       if (animationHandle && typeof cancelAnimationFrame !== "undefined") cancelAnimationFrame(animationHandle);
       animationHandle = 0;
