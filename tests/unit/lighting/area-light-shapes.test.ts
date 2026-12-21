@@ -51,13 +51,15 @@ const nodeOf = (builder: { toJSON(): unknown }) => builder.toJSON() as Record<st
 describe("lights.area → node → collected light → packed uniforms", () => {
   const base = { position: [0, 3, 0] as const, direction: [0, -1, 0] as const, intensity: 5 };
 
-  it("a plain rect keeps the pre-existing node and packing (no area fields, up.w 0)", () => {
+  it("a plain rect keeps its cheap packing (up.w 0) and draws its width along the authored right axis", () => {
     const node = nodeOf(lightsArea({ ...base, shape: "rect", size: [2, 1] }));
     expect(node.light).toBe("rect");
     expect(node.areaShape).toBeUndefined();
-    expect(node.areaRight).toBeUndefined();
     expect(node.anisotropy).toBeUndefined();
     const light = rectOf(collect([node]));
+    // Facing straight down, the frame used to fall back to one that swapped width and height.
+    const down = rectOf(collect([nodeOf(lightsArea({ ...base, shape: "rect", size: [2, 0.6], direction: [0, -1, 0], up: [0, 0, 1] }))]));
+    expect(Math.abs(LightUniforms.pack([down]).data[16]!)).toBeCloseTo(1, 6);
     expect(light.areaShape).toBeUndefined();
     expect(light.width).toBe(2);
     expect(light.height).toBe(1);

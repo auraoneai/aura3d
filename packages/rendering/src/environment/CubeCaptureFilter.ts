@@ -3,6 +3,7 @@ import { mipRoughness, mipCountForFaceSize, sourcePyramid, type PrefilterCubeSou
 import type { RenderDevice, RenderResourceCopyOptions, RenderTarget, UniformValue } from "../RenderDevice";
 import { RenderPipeline } from "../RenderPipeline";
 import { ShaderModule } from "../ShaderModule";
+import { Sampler } from "../Sampler";
 import { TextureBinding } from "../TextureBinding";
 import { VertexBuffer } from "../VertexBuffer";
 import { Texture } from "../Texture";
@@ -54,8 +55,10 @@ function filterResourcesFor(device: RenderDevice): FilterResources {
 /** One scratch target per level, valid only until the next iteration. */
 function* filteredFaces(device: RenderDevice, source: Texture, levels: number, first: number, samples: number, signal?: AbortSignal) {
   const { pipeline, vertexBuffer } = filterResourcesFor(device);
-  const binding = new TextureBinding({ name: "u_source", texture: source, expectedDimension: "cube", required: true });
   const mipSize = source.mipLevelCount > 1 ? source.width : 0;
+  // The default sampler has no mip filter, so textureLod would keep reading level 0.
+  const binding = new TextureBinding({ name: "u_source", texture: source, expectedDimension: "cube", required: true,
+    ...(mipSize ? { sampler: Sampler.trilinear({ wrap: "clamp" }) } : {}) });
   for (let level = first; level < levels; level++) {
     const size = source.width >> level;
     const roughness = mipRoughness(level, levels);
@@ -89,7 +92,7 @@ export function filterProbeSync(device: RenderDevice, input: PrefilterCubeSource
     faceSize: size >> i, faces: i === 0 ? input.faces.slice() : new Array<Float32Array>(6)
   }));
   const pyramid = sourcePyramid(input);
-  const source = new Texture({ width: size, height: size, format: "rgba16f", filter: "linear",
+  const source = new Texture({ width: size, height: size, format: "rgba16f",
     cubeFaces: CUBE_FACE_ORDER.map((face, i) => ({ face, mipLevels: pyramid.map((level) => (
       { width: level.faceSize, height: level.faceSize, data: Uint16Array.from(level.faces[i]!, floatToHalf) }
     )) }))

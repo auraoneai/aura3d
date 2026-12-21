@@ -10,7 +10,7 @@ import { MockRenderDevice } from "../../../packages/rendering/src/RenderDevice";
 import { toHalfFloat, fromHalfFloat } from "../../../packages/rendering/src/textures/TextureFormatInfo";
 import { Geometry } from "../../../packages/rendering/src/Geometry";
 import { Prd02ShadowSystem } from "../../../packages/rendering/src/shadows/ShadowSystem";
-import { DEFAULT_VARIANCE_SETTINGS, varianceKernel, VarianceShadowPass, varianceShader } from "../../../packages/rendering/src/shadows/VarianceShadow";
+import { DEFAULT_VARIANCE_SETTINGS, sunVarianceSettings, varianceKernel, VarianceShadowPass, varianceShader } from "../../../packages/rendering/src/shadows/VarianceShadow";
 import { generateProgramImpl } from "../../../packages/rendering/src/program/ProgramGenerator";
 import { normalizeProgramFeatures } from "../../../packages/rendering/src/program/ProgramFeatures";
 import { prd02BridgeShadowFilterKernel } from "../../../packages/rendering/src/shadows/Prd02ShadowBridge";
@@ -28,6 +28,14 @@ describe("variance shadow maps", () => {
     expect(() => resolveVarianceShadow("spot", { filter: "vsm", lightBleedReduction: 1 })).toThrow("SHADOW_LIGHT_BLEED_INVALID");
     expect(() => resolveVarianceShadow("spot", { filter: "vsm", varianceFloor: 0 })).toThrow("SHADOW_VARIANCE_FLOOR_INVALID");
     expect(prd02BridgeShadowFilterKernel("vsm", 3).samples).toHaveLength(1);
+  });
+
+  it("gives the sun a floor of one texel of depth, so a small caster far from the light still shadows", () => {
+    const scaled = (width: number, depth: number) => [1 / width, 0, 0, 0, 0, 1 / width, 0, 0, 0, 0, 1 / depth, 0, 0, 0, 0, 1];
+    expect(resolveVarianceShadow("directional", { filter: "vsm" })).not.toHaveProperty("varianceFloor");
+    const { varianceFloor } = sunVarianceSettings(undefined, scaled(16, 800), 2048);
+    expect(Math.sqrt(varianceFloor!) * 800).toBeLessThan(0.1); // metres; the fixed floor was 3.6 m
+    expect(sunVarianceSettings({ ...variance, varianceFloor: 1e-3 }, scaled(16, 800), 2048).varianceFloor).toBe(1e-3);
   });
 
   it.each([3, 7, 15])("shares a normalized Gaussian across axes with %i taps", blurSamples => {

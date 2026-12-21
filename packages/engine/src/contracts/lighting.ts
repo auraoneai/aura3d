@@ -86,7 +86,7 @@ export interface AuraShadowOptions {
   /** VSM only. Odd Gaussian tap count per axis in [1,31], default 7. The two passes filter nearest caster
    * depths for directional and spot lights. Point lights must explicitly choose a different filter. */
   readonly blurSamples?: number;
-  /** Minimum variance in normalized depth squared [1e-8,1], default 0.00002. */
+  /** Minimum variance in normalized depth squared [1e-8,1]. Default 0.00002 for spots; one shadow texel of depth for the sun. */
   readonly varianceFloor?: number;
   /** Suppress light leakage by remapping the one-sided probability bound from this threshold to 1. Default 0.2, range [0,0.99]. */
   readonly lightBleedReduction?: number;

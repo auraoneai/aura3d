@@ -6,7 +6,10 @@
  * (`Prd02ShadowBridge.RECT_SHADOW_HALF_ANGLE`). The receiver then runs real PCSS against that tile:
  * 1. Blocker search: the emitter, seen from the receiver and projected onto the tile's near plane, bounds the texels
  *    that can hold an occluder. A stratified grid (or disc, for round emitters) over that projected emitter collects
- *    the mean blocker depth (linear tile depth, recovered from the tile's own depth mapping).
+ *    the mean blocker depth (linear tile depth, recovered from the tile's own depth mapping), plus the receiver's own
+ *    texel. An occluder counts only when it hides part of the emitter at its own depth: the foot of a post next to the
+ *    receiver covers search texels without blocking anything there, and averaging it in collapsed the penumbra to a
+ *    hard, speckled shadow.
  * 2. Penumbra: an occluder at depth `wb` in front of a receiver at depth `wr` spreads the emitter over
  *    `E * (wr - wb) / wb` at the receiver, so the filter kernel is the emitter's half axes scaled by
  *    `(wr - wb) / (wb * wr)` in tile UV per unit-depth emitter extent.
@@ -18,7 +21,7 @@
  *   tile's regular filter (spot / point tiles, rects with `filter: "pcf" | "hard" | "vsm"`).
  * - limits: x = 1 for a two-sided panel's front tile (the back tile is the next tile), y / z = largest blocker-search
  *   and penumbra radius in atlas texels, w = emitter shape (0 parallelogram, 1 ellipse) + 2 * tap tier
- *   (0 quality 16 + 25 taps, 1 balanced 9 + 16, 2 economy 4 + 9).
+ *   (0 quality 17 + 25 taps, 1 balanced 10 + 16, 2 economy 5 + 9).
  *
  * Programs get this only with `AREA_SHADOW_PCSS_FEATURE` (a draw whose shaded lights include a rect light with an
  * atlas slot), so every other program keeps its text.
@@ -38,7 +41,7 @@ export const AREA_SHADOW_MAX_PENUMBRA_TEXELS = 40;
 
 export type AreaShadowTapTier = "quality" | "balanced" | "economy";
 
-/** Blocker-search and filter taps per tier (square grids). */
+/** Blocker-search and filter taps per tier (square grids; the search adds the receiver's own texel). */
 export const AREA_SHADOW_TAPS: Readonly<Record<AreaShadowTapTier, { readonly blocker: number; readonly filter: number }>> = {
   quality: { blocker: 16, filter: 25 },
   balanced: { blocker: 9, filter: 16 },
@@ -234,22 +237,28 @@ float a3dAreaShadowTile(int tile, vec3 lightPosition, vec3 worldPosition, vec3 n
   int blockerSide = tier == 0 ? 4 : (tier == 1 ? 3 : 2);
   int filterSide = tier == 0 ? 5 : (tier == 1 ? 4 : 3);
   float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-  vec2 jitter = fract(vec2(noise, noise * 1.61803399 + 0.5));
+  vec2 jitter = vec2(noise, fract(52.9829189 * fract(dot(gl_FragCoord.xy + vec2(47.0, 17.0), vec2(0.00583715, 0.06711056)))));
   // 1. Blocker search over the emitter projected onto the near plane.
   float searchScale = (wr - nearW) / (wr * nearW);
   vec2 searchR = a3dAreaClampAxis(axes.xy * searchScale, limits.y * texel.x);
   vec2 searchU = a3dAreaClampAxis(axes.zw * searchScale, limits.y * texel.x);
   float blockerDepth = 0.0;
   float blockers = 0.0;
-  for (int i = 0; i < 16; ++i) {
-    if (i >= blockerSide * blockerSide) break;
-    vec2 k = a3dAreaKernelTap(i, blockerSide, jitter, ellipse);
+  vec2 searchSize = vec2(length(searchR), length(searchU));
+  vec2 emitterSize = vec2(length(axes.xy), length(axes.zw));
+  for (int i = 0; i < 17; ++i) {
+    if (i > blockerSide * blockerSide) break;
+    vec2 k = i == blockerSide * blockerSide ? vec2(0.0) : a3dAreaKernelTap(i, blockerSide, jitter, ellipse);
     vec2 offset = k.x * searchR + k.y * searchU;
     vec2 tap = (floor(clamp(uv + offset, lo, hi) / texel) + 0.5) * texel;
     float stored = texture(u_localShadowAtlas, tap).r;
     if (stored < reference + dot(gradient, tap - uv) - margin) {
-      blockerDepth += beta / min(stored - alpha, -0.000001);
-      blockers += 1.0;
+      float w = clamp(beta / min(stored - alpha, -0.000001), nearW, wr);
+      vec2 reach = abs(k) * searchSize / (emitterSize * ((wr - w) / (w * wr)) + texel.x);
+      if ((ellipse < 0.5 ? max(reach.x, reach.y) : length(reach)) <= 1.0) {
+        blockerDepth += w;
+        blockers += 1.0;
+      }
     }
   }
   if (blockers < 0.5) return 1.0;
@@ -361,19 +370,26 @@ fn generatedAreaShadowTile(tile: i32, lightPosition: vec3f, world: vec3f, normal
   let blockerSide = select(select(2, 3, tier == 1), 4, tier == 0);
   let filterSide = select(select(3, 4, tier == 1), 5, tier == 0);
   let noise = fract(52.9829189 * fract(dot(fragCoord, vec2f(0.06711056, 0.00583715))));
-  let jitter = fract(vec2f(noise, noise * 1.61803399 + 0.5));
+  let jitter = vec2f(noise, fract(52.9829189 * fract(dot(fragCoord + vec2f(47.0, 17.0), vec2f(0.00583715, 0.06711056)))));
   let searchScale = (wr - nearW) / (wr * nearW);
   let searchR = generatedAreaClampAxis(axes.xy * searchScale, limits.y * texel.x);
   let searchU = generatedAreaClampAxis(axes.zw * searchScale, limits.y * texel.x);
   var blockerDepth = 0.0;
   var blockers = 0.0;
-  for (var i = 0; i < blockerSide * blockerSide; i += 1) {
-    let k = generatedAreaKernelTap(i, blockerSide, jitter, ellipse);
+  let searchSize = vec2f(length(searchR), length(searchU));
+  let emitterSize = vec2f(length(axes.xy), length(axes.zw));
+  for (var i = 0; i <= blockerSide * blockerSide; i += 1) {
+    var k = vec2f(0.0);
+    if (i < blockerSide * blockerSide) { k = generatedAreaKernelTap(i, blockerSide, jitter, ellipse); }
     let tap = (floor(clamp(uv + k.x * searchR + k.y * searchU, lo, hi) / texel) + vec2f(0.5)) * texel;
     let stored = generatedAtlasDepth(tap).r;
     if (stored < reference + dot(gradient, tap - uv) - margin) {
-      blockerDepth += beta / min(stored - alpha, -0.000001);
-      blockers += 1.0;
+      let w = clamp(beta / min(stored - alpha, -0.000001), nearW, wr);
+      let reach = abs(k) * searchSize / (emitterSize * ((wr - w) / (w * wr)) + vec2f(texel.x));
+      if (select(length(reach), max(reach.x, reach.y), ellipse < 0.5) <= 1.0) {
+        blockerDepth += w;
+        blockers += 1.0;
+      }
     }
   }
   if (blockers < 0.5) { return 1.0; }

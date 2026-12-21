@@ -10,12 +10,25 @@ import type { AtlasTile } from "./ShadowAtlas";
 
 export interface VarianceSettings {
   readonly blurSamples: number;
-  readonly varianceFloor: number;
+  /** Unset: 2e-5 for spots, one shadow texel of depth for the sun ({@link sunVarianceSettings}). */
+  readonly varianceFloor?: number;
   readonly lightBleedReduction: number;
 }
-export const DEFAULT_VARIANCE_SETTINGS: VarianceSettings = { blurSamples: 7, varianceFloor: 2e-5, lightBleedReduction: 0.2 };
+export const DEFAULT_VARIANCE_SETTINGS = { blurSamples: 7, varianceFloor: 2e-5, lightBleedReduction: 0.2 } as const satisfies VarianceSettings;
 
-export function varianceKernel({ blurSamples, varianceFloor, lightBleedReduction }: VarianceSettings) {
+/**
+ * Sun settings with a default floor of one shadow texel of depth. The floor is a variance of normalized depth, and a
+ * sun map spans hundreds of metres: a fixed 2e-5 stood for metres there, so shadows of crates and posts all but vanished.
+ * `viewProjection` maps world to [0,1]^3 (orthographic, column-major), `size` is the map's edge in texels.
+ */
+export function sunVarianceSettings(settings: VarianceSettings | undefined, viewProjection: ArrayLike<number>, size: number): VarianceSettings {
+  if (settings?.varianceFloor !== undefined) return settings;
+  const row = (r: number): number => Math.hypot(viewProjection[r]!, viewProjection[r + 4]!, viewProjection[r + 8]!);
+  const deviation = row(2) / Math.max(row(0) * size, 1e-12);
+  return { ...(settings ?? DEFAULT_VARIANCE_SETTINGS), varianceFloor: Math.min(DEFAULT_VARIANCE_SETTINGS.varianceFloor, Math.max(1e-8, deviation * deviation)) };
+}
+
+export function varianceKernel({ blurSamples, varianceFloor = DEFAULT_VARIANCE_SETTINGS.varianceFloor, lightBleedReduction }: VarianceSettings) {
   if (!Number.isInteger(blurSamples) || blurSamples < 1 || blurSamples > 31 || !(blurSamples & 1)
     || !(varianceFloor >= 1e-8 && varianceFloor <= 1) || !(lightBleedReduction >= 0 && lightBleedReduction <= 0.99)) {
     throw new RangeError("SHADOW_VARIANCE_SETTINGS_INVALID");

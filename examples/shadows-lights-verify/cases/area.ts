@@ -9,7 +9,7 @@ type AreaOptions = Parameters<typeof lights.area>[0];
 
 function stage(light: AreaOptions): AuraSceneBuilder {
   return scene()
-    .camera(camera.perspective({ position: [0, 2.4, 6], target: [0, 0.6, 0], fov: 45 }))
+    .camera(camera.perspective({ position: [0, 2.4, 6], target: [0, 0, 1.2], fov: 50 }))
     .add(primitives.plane({ name: "glossy-floor", size: [12, 1, 12], material: material.pbr({ color: "#1a1c20", roughness: 0.12, metallic: 0 }) }))
     .add(primitives.sphere({ name: "rough-ball", size: 0.9, material: material.pbr({ color: "#c8ccd2", roughness: 0.75 }) }).position(-1.6, 0.45, 0.2))
     .add(primitives.sphere({ name: "chrome-ball", size: 0.9, material: material.pbr({ color: "#e6e6e6", roughness: 0.08, metallic: 1 }) }).position(0, 0.45, 0.6))
@@ -88,10 +88,10 @@ export const AREA_CASES: readonly VerifyCase[] = [
     id: "area-anisotropic",
     title: "lights.area disc radius 0.25, anisotropic 0.85 along x, over a semi-glossy floor",
     build: () => scene()
-      .camera(camera.perspective({ position: [0, 2.4, 6], target: [0, 0.4, 0], fov: 45 }))
+      .camera(camera.perspective({ position: [0, 2.4, 6], target: [0, 0, 1.2], fov: 50 }))
       .add(primitives.plane({ name: "semi-gloss-floor", size: [12, 1, 12], material: material.pbr({ color: "#202228", roughness: 0.3 }) }))
       .add(primitives.sphere({ name: "satin-ball", size: 1, material: material.pbr({ color: "#d0d4da", roughness: 0.35, metallic: 1 }) }).position(0, 0.5, 0))
-      .add(lights.area({ name: "aniso", shape: "disc", position: [0, 2.2, 1.6], direction: [0, -1, 0], up: [0, 0, 1], size: [0.25, 0.25], intensity: 30, anisotropic: true, anisotropy: 0.85 })),
+      .add(lights.area({ name: "aniso", shape: "disc", position: [0, 1.4, 1.6], direction: [0, -1, 0], up: [0, 0, 1], size: [0.25, 0.25], intensity: 30, anisotropic: true, anisotropy: 0.85 })),
     frameBudgetMs: { webgl2: 9, webgpu: 9 },
     criteria: ["the floor highlight of the small disc is clearly stretched along the x axis (at least 2x wider than an isotropic disc of the same size would be), not a round spot",
       "the satin ball's highlight is elongated horizontally",

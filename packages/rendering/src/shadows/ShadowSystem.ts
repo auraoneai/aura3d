@@ -55,7 +55,7 @@ import { expandLogicalBatchItems } from "../batching/BatchMembers";
 
 import { ShadowTileClear } from "./ShadowTileClear";
 import { VirtualShadowClipmap, vsmLevelLayout, vsmPackedDrawViewProjection, VSM_MAX_SAMPLED_LEVELS, type VirtualClipmapFrame, type VsmLevelSlot } from "./VirtualShadowClipmap";
-import { VarianceShadowPass, DEFAULT_VARIANCE_SETTINGS, varianceKernel, type VarianceSettings } from "./VarianceShadow";
+import { VarianceShadowPass, DEFAULT_VARIANCE_SETTINGS, sunVarianceSettings, varianceKernel, type VarianceSettings } from "./VarianceShadow";
 
 /** Structural match of the compiler's ShadowSystemConfig (engine-side type). */
 export interface ShadowSystemConfigInput {
@@ -999,14 +999,14 @@ export class Prd02ShadowSystem {
     if (this.config.filter === "vsm" && this.lastClipmap) {
       // Virtual levels keep their moment maps between frames: only the redrawn pages (grown by the blur radius) are
       // re-filtered; an invalidated level is filtered whole once.
-      const settings = this.config.variance ?? DEFAULT_VARIANCE_SETTINGS;
-      const radius = (settings.blurSamples - 1) / 2;
+      const radius = ((this.config.variance ?? DEFAULT_VARIANCE_SETTINGS).blurSamples - 1) / 2;
       this.variancePass ??= new VarianceShadowPass(this.device);
       for (const level of this.lastClipmap.levels) {
         const index = level.fit.index;
         const targetIndex = level.slot.target;
         const source = this.cascadeTargets[targetIndex]!;
         const size = source.height;
+        const settings = sunVarianceSettings(this.config.variance, level.fit.viewProjection, size);
         // The level's own square: the whole target, or its half of a packed target.
         const x0 = level.slot.half === 1 ? size : 0;
         const full = { x: x0, y: 0, width: size, height: size };
@@ -1028,11 +1028,11 @@ export class Prd02ShadowSystem {
         this.variancePassCount += 2 * rects.length;
       }
     } else if (this.config.filter === "vsm") {
-      for (const { index } of this.lastFits) {
+      for (const { index, viewProjection } of this.lastFits) {
         if (skip?.has(index)) continue;
         const source = this.cascadeTargets[index]!;
         const rect = { x: 0, y: 0, width: source.width, height: source.height };
-        const settings = this.config.variance ?? DEFAULT_VARIANCE_SETTINGS;
+        const settings = sunVarianceSettings(this.config.variance, viewProjection, source.width);
         this.variancePass ??= new VarianceShadowPass(this.device);
         this.filteredCascades.set(index, this.variancePass.filter(source, "cascade-" + index, [{ rect, settings }]));
         this.variancePassCount += 2;
