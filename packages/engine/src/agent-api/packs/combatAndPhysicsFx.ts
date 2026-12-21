@@ -29,14 +29,10 @@ import {
 } from "@aura3d/rendering";
 import {
   AvbdStructureSolver,
-  sliceMeshByPlane,
   type AvbdBlockSpec,
   type AvbdMaterialPreset,
   type AvbdStepStats,
-  type AvbdWeldSpec,
-  type SliceMeshOptions,
-  type SliceableMeshData,
-  type SlicedMeshHalf
+  type AvbdWeldSpec
 } from "@aura3d/physics/solverless";
 import {
   PbfFluidSolver,
@@ -46,9 +42,7 @@ import {
 } from "@aura3d/physics/solverless";
 import {
   defineAuraCustomGeometry,
-  defineAuraDynamicGeometry,
-  normalizeGeometryAttributes,
-  type AuraCustomGeometrySpec
+  defineAuraDynamicGeometry
 } from "../RootGeometry.js";
 import { auraColorToHex, parseAuraColorLinear } from "../color.js";
 import { AuraNodeBuilder } from "../nodes/builder.js";
@@ -76,7 +70,6 @@ import type {
   AuraMaterialSpec,
   AuraPointsNode,
   AuraPrimitiveNode,
-  AuraPrimitiveOptions,
   AuraVec3
 } from "../nodes/types.js";
 
@@ -565,73 +558,10 @@ export function worldDestructible(options: WorldDestructibleOptions): AuraDestru
 }
 
 /* ========================================================================= */
-/* 6. geometrySliceSolid                                                     */
+/* 6. geometrySliceSolid (packs/geometrySliceSolid.ts)                       */
 /* ========================================================================= */
 
-export interface GeometrySliceSolidResult {
-  readonly positive: AuraCustomGeometrySpec;
-  readonly negative: AuraCustomGeometrySpec;
-  readonly cutLoopCount: number;
-  readonly planeNormal: readonly [number, number, number];
-  readonly planeOffset: number;
-  readonly positiveStats: { readonly outerTriangles: number; readonly capTriangles: number };
-  readonly negativeStats: { readonly outerTriangles: number; readonly capTriangles: number };
-  positiveNode(options?: Omit<AuraPrimitiveOptions, "geometry">): AuraNodeBuilder<AuraPrimitiveNode>;
-  negativeNode(options?: Omit<AuraPrimitiveOptions, "geometry">): AuraNodeBuilder<AuraPrimitiveNode>;
-}
-
-function halfToCustomGeometrySpec(half: SlicedMeshHalf): AuraCustomGeometrySpec {
-  return defineAuraCustomGeometry({
-    positions: half.positions,
-    normals: half.normals,
-    uvs: half.uvs,
-    indices: half.indices,
-    groups: half.groups.map((g) => ({ start: g.start, count: g.count, materialIndex: g.materialIndex }))
-  });
-}
-
-/** 1-line exact runtime solid mesh plane-slicer returning closed capped `{ positive, negative }` geometries. */
-export function geometrySliceSolid(
-  geometryInput: AuraCustomGeometrySpec | SliceableMeshData,
-  planeNormal: AuraVec3,
-  planeOffset: number,
-  options: SliceMeshOptions = {}
-): GeometrySliceSolidResult {
-  let meshData: SliceableMeshData;
-  if ("kind" in geometryInput && geometryInput.kind === "aura-custom-geometry") {
-    const normalized = normalizeGeometryAttributes(geometryInput);
-    meshData = {
-      positions: normalized.positions,
-      normals: normalized.normals,
-      uvs: normalized.uvs,
-      indices: normalized.indices
-    };
-  } else {
-    meshData = geometryInput as SliceableMeshData;
-  }
-
-  const sliced = sliceMeshByPlane(meshData, planeNormal, planeOffset, options);
-  const positive = halfToCustomGeometrySpec(sliced.positive);
-  const negative = halfToCustomGeometrySpec(sliced.negative);
-
-  return {
-    positive,
-    negative,
-    cutLoopCount: sliced.cutLoopCount,
-    planeNormal: sliced.planeNormal,
-    planeOffset: sliced.planeOffset,
-    positiveStats: {
-      outerTriangles: sliced.positive.outerTriangleCount,
-      capTriangles: sliced.positive.capTriangleCount
-    },
-    negativeStats: {
-      outerTriangles: sliced.negative.outerTriangleCount,
-      capTriangles: sliced.negative.capTriangleCount
-    },
-    positiveNode: (nodeOpts = {}) => primitive("custom", { ...nodeOpts, geometry: positive }),
-    negativeNode: (nodeOpts = {}) => primitive("custom", { ...nodeOpts, geometry: negative })
-  };
-}
+export { geometrySliceSolid, type GeometrySliceSolidResult } from "./geometrySliceSolid.js";
 
 /* ========================================================================= */
 /* 7. physicsParticleFluids                                                  */

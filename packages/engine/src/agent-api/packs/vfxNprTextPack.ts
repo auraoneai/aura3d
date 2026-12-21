@@ -18,7 +18,7 @@ import { lights } from "../nodes/lights.js";
 import { primitive } from "../nodes/primitives.js";
 import { text3D } from "../nodes/text3d.js";
 import { registerEffectHandle } from "../../production-runtime/effects/EffectHandleRegistry.js";
-import { createLiveDataTexture, flipRowsRgba8, type AuraLiveDataTexture } from "../nodes/liveDataTexture.js";
+import { createLiveDataTexture, flipRowsRgba8, type AuraLiveDataTexture } from "../materials/liveDataTexture.js";
 import type {
   AuraAssetRef,
   AuraColor,

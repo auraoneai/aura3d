@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { resolveQrFlags } from "../../../packages/engine/src/contracts/flags";
 import { createDegradationSink } from "../../../packages/engine/src/agent-api/compiler/degradation";
 import { resolveRendererCompileOption, runMountPrecompile } from "../../../packages/engine/src/agent-api/app/frameLoop";
-import { applyRendererDebug, resolveRendererDebugOption } from "../../../packages/engine/src/agent-api/app/rendererDebug";
+import { applyRendererDebug, resolveRendererDebugOption } from "../../../packages/engine/src/agent-api/compiler/rendererDebug";
 import { applyRendererMsaa, resolveRendererMsaaOption } from "../../../packages/engine/src/agent-api/app/rendererMsaa";
 import { automaticResolutionScaleFloor, resolveAppPixelRatio } from "../../../packages/engine/src/agent-api/app/pixelRatio";
 import { canvasContextHasMsaa } from "../../../packages/engine/src/agent-api/app/renderPath";

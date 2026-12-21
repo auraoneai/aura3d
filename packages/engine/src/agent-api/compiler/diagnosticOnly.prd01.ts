@@ -18,7 +18,7 @@
  *   - `renderer.compile`: `runMountPrecompile` in `app/frameLoop.ts` warms programs/pipelines before the first frame.
  *   - `renderer.strictMount`: `createAuraAppCore` mount failure / first-frame handling and the mount-scoped
  *     degradation sink in `compiler/renderer.ts`.
- *   - `renderer.debug`: `app/rendererDebug.ts` (WebGPU debug groups + validation scopes) and WebGL2
+ *   - `renderer.debug`: `compiler/rendererDebug.ts` (WebGPU debug groups + validation scopes) and WebGL2
  *     `errorCheckMode: "strict"`.
  *   - `material.ior`: lowered into the PBR render item (`compiler/primitives.ts`, `compiler/textures.ts`).
  *   - `primitive.tessellation`: removed as a phantom entry: no primitive builder declares a `tessellation` option

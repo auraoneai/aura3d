@@ -44,6 +44,7 @@ import {
 } from "@aura3d/rendering";
 import { invertMat4, PathTraceSceneBuilder, PT_TEXTURE_WIDTH, type PathTraceSceneBuffers } from "./sceneData.js";
 import { PT_FULLSCREEN_VERTEX_GLSL, PT_MARKER, PT_TRACE_FRAGMENT_GLSL, ptTraceComputeWgsl } from "./shaders.js";
+import { ptDenoiseMarkerGlsl, PT_COPY_FRAGMENT_GLSL_TEMPLATE } from "@aura3d/rendering/engine-shaders";
 
 export type ScenePathTraceDenoise = "hush" | "oidn" | "none";
 
@@ -428,16 +429,9 @@ function atlasTexture(scene: PathTraceSceneBuffers, usage?: ("sampled" | "copy-d
   });
 }
 
-const DENOISE_MARKER_GLSL = (source: string): string => source.replace("#version 300 es", `#version 300 es\n// ${PT_MARKER}`);
+const DENOISE_MARKER_GLSL = (source: string): string => ptDenoiseMarkerGlsl(source, PT_MARKER);
 
-export const PT_COPY_FRAGMENT_GLSL = `#version 300 es
-// ${PT_MARKER}
-precision highp float;
-uniform highp sampler2D u_color;
-in vec2 v_uv;
-out vec4 outColor;
-void main() { outColor = texelFetch(u_color, ivec2(gl_FragCoord.xy), 0); }
-`;
+export const PT_COPY_FRAGMENT_GLSL = PT_COPY_FRAGMENT_GLSL_TEMPLATE(PT_MARKER);
 
 /** The WebGL2 denoise fragment programs: Hush a-trous and the FFX / OIDN beauty fallback. */
 export function pathTraceDenoiseGlsl(mode: ScenePathTraceDenoise): string {

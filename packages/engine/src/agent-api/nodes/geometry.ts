@@ -35,7 +35,7 @@ import { PRIMITIVE_OPTION_KEYS, primitive } from "./primitives.js";
 import type { geometry as GeometryJSONType } from "@aura3d/assets/runtime";
 const GEOMETRY_JSON_LOADERS_KEY = Symbol.for("aura3d.assets.geometryJsonLoaders");
 import { lazyNamespace } from "../lazyNamespace.js";
-import { geometrySliceSolid } from "../packs/combatAndPhysicsFx.js";
+import { geometrySliceSolid } from "../packs/geometrySliceSolid.js";
 import { geometryImpactCrumple } from "../packs/directingPack.js";
 
 

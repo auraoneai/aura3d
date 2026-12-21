@@ -49,7 +49,6 @@ import { ParticleGpuSim, ParticleGpuSimInitializationError, particleGpuSimAvaila
 import { hasPrd07ManagedFrameContext, producePrd07ManagedFrame } from "./Prd07FrameState";
 import { prd07RendererContextSnapshot } from "./Prd07RendererBridge";
 import { sceneDepthLinearizeUniform } from "../DepthConvention";
-import { FRAME_RESOURCES } from "../contracts/frameGraph";
 import type { RenderPass, RenderPassContext } from "../RenderPass";
 import { invertMat4 } from "@aura3d/scene";
 import { skyPassFor } from "../atmosphere/SkyBackgroundPass";

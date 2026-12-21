@@ -28,7 +28,7 @@ import { registerFrameContributor, type FrameContributor } from "@aura3d/renderi
 import type { NodeHandler } from "../../contracts/compiler.js";
 import { AuraRuntimeError } from "../../contracts/runtimeError.js";
 import type { AuraCustomMaterialSpec, AuraVec3 } from "../nodes/types.js";
-import { runtimeNodeQueryState } from "../app/runtimeNodes.js";
+import { runtimeNodeQueryState } from "../runtimeNodeQuerySeam.js";
 import { createCustomShaderMaterial, type AuraCustomShaderMaterial } from "./customMaterial.js";
 import { frameDelta, registryOf, runtimeWorldPosition, visible, worldMatrixOf, type TimeTracker, type TransformNode } from "./worldHandlerShared.js";
 import {
