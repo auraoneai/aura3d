@@ -1,8 +1,8 @@
 /**
  * PRD-03 §8.8 Phase 7 — S7 motion blur WGSL twins, McGuire 2012 tile
  * reconstruction: per-tile max velocity → 3×3 tile-neighborhood max →
- * per-pixel taps along the neighbor-max direction with a soft depth
- * compare (0.05 m). All inputs texelFetch-only.
+ * per-pixel taps along the neighbor-max direction, weighted by how far the
+ * tap's and the pixel's own motion reach (see the GLSL twin). All inputs texelFetch-only.
  */
 
 export const MB_TILE_MAX_WGSL = /* wgsl */ `// MB_TILE_SIZE — pipeline-overridable (authored motionBlur.tileSize, 16 default).
@@ -63,6 +63,17 @@ export const MB_RECONSTRUCT_WGSL = /* wgsl */ `struct MbReconstructParams {
 @group(0) @binding(3) var u_neighbor_tex: texture_2d<f32>;     // 3x3 tile max
 @group(0) @binding(4) var u_linear_depth_tex: texture_2d<f32>; // .r = viewZ metres
 
+fn mb_pixels(velocity: vec2<f32>, size: vec2<i32>) -> vec2<f32> {
+  let px = clamp(velocity, vec2<f32>(-1e10), vec2<f32>(1e10)) * clamp(u_params.shutter, -1e10, 1e10) * vec2<f32>(size);
+  let component = max(abs(px.x), abs(px.y));
+  if (component == 0.0) { return vec2<f32>(0.0); }
+  let direction = px / component;
+  let max_len = clamp(u_params.max_blur_px, 0.0, 2.0 * length(vec2<f32>(size)));
+  return direction * min(component, max_len / length(direction));
+}
+fn mb_cone(d: f32, reach: f32) -> f32 { return clamp(1.0 - d / max(reach, 1e-4), 0.0, 1.0); }
+fn mb_cylinder(d: f32, reach: f32) -> f32 { return 1.0 - smoothstep(0.95 * reach, 1.05 * reach + 1e-4, d); }
+
 @fragment
 fn fs_mb_reconstruct(@builtin(position) frag_coord: vec4<f32>) -> @location(0) vec4<f32> {
   let size = vec2<i32>(textureDimensions(u_color_tex));
@@ -77,30 +88,17 @@ fn fs_mb_reconstruct(@builtin(position) frag_coord: vec4<f32>) -> @location(0) v
   let z_self = textureLoad(u_linear_depth_tex, depth_pixel, 0).r;
   let neighbor_max = vec2<i32>(textureDimensions(u_neighbor_tex)) - vec2<i32>(1);
   let tile = clamp(depth_pixel / max(u_params.tile_size, 1), vec2<i32>(0), neighbor_max);
-  let winner = textureLoad(u_neighbor_tex, tile, 0);
-  let origin = clamp(vec2<i32>(winner.zw), vec2<i32>(0), depth_max);
-  // The dilated velocity's owner is the nearest texel of its 3x3 window (see the GLSL twin).
-  var z_owner = 1e30;
-  for (var oy = -1; oy <= 1; oy = oy + 1) {
-    for (var ox = -1; ox <= 1; ox = ox + 1) {
-      z_owner = min(z_owner, textureLoad(u_linear_depth_tex, clamp(origin + vec2<i32>(ox, oy), vec2<i32>(0), depth_max), 0).r);
-    }
-  }
-  if (abs(z_owner - z_self) >= 0.05) { return src; }
-  let velocity = clamp(winner.rg, vec2<f32>(-1e10), vec2<f32>(1e10));
-  var velocity_px = velocity * clamp(u_params.shutter, -1e10, 1e10) * vec2<f32>(size);
-  let component = max(abs(velocity_px.x), abs(velocity_px.y));
-  if (component == 0.0) { return src; }
-  let direction = velocity_px / component;
-  let max_len = clamp(u_params.max_blur_px, 0.0, 2.0 * length(vec2<f32>(size)));
-  velocity_px = direction * min(component, max_len / length(direction));
+  let neighbor = mb_pixels(textureLoad(u_neighbor_tex, tile, 0).rg, size);
+  if (dot(neighbor, neighbor) < 0.25) { return src; }
+  let reach_self = 0.5 * length(mb_pixels(textureLoad(u_velocity_tex, depth_pixel, 0).rg, size));
 
-  var sum = vec4<f32>(0.0);
-  var wsum = 0.0;
+  var wsum = 1.0 / max(reach_self, 0.5);
+  var sum = src * wsum;
   for (var i = 0; i < 16; i = i + 1) {
     if (i >= samples) { break; }
     let t = (f32(i) + 0.5) / f32(samples) - 0.5;
-    let pos = clamp(vec2<f32>(pixel) + velocity_px * t, vec2<f32>(0.0), vec2<f32>(size - vec2<i32>(1)));
+    let d = length(neighbor) * abs(t);
+    let pos = clamp(vec2<f32>(pixel) + neighbor * t, vec2<f32>(0.0), vec2<f32>(size - vec2<i32>(1)));
     let base = vec2<i32>(floor(pos));
     let fraction = fract(pos);
     for (var y = 0; y < 2; y = y + 1) {
@@ -110,8 +108,10 @@ fn fs_mb_reconstruct(@builtin(position) frag_coord: vec4<f32>) -> @location(0) v
         if (coverage <= 0.0) { continue; }
         let tap_px = clamp(base + vec2<i32>(x, y), vec2<i32>(0), size - vec2<i32>(1));
         let depth_tap = clamp(vec2<i32>((vec2<f32>(tap_px) + vec2<f32>(0.5)) * vec2<f32>(depth_size) / vec2<f32>(size)), vec2<i32>(0), depth_max);
-        let z_tap = textureLoad(u_linear_depth_tex, depth_tap, 0).r;
-        let w = coverage * clamp(1.0 - abs(z_tap - z_self) / 0.05, 0.0, 1.0);
+        let ahead = (z_self - textureLoad(u_linear_depth_tex, depth_tap, 0).r) / 0.05;
+        let reach_tap = 0.5 * length(mb_pixels(textureLoad(u_velocity_tex, depth_tap, 0).rg, size));
+        let w = coverage * (clamp(1.0 + ahead, 0.0, 1.0) * mb_cone(d, reach_tap) + clamp(1.0 - ahead, 0.0, 1.0) * mb_cone(d, reach_self)
+          + 2.0 * mb_cylinder(d, reach_tap) * mb_cylinder(d, reach_self));
         var sample_color = textureLoad(u_color_tex, tap_px, 0);
         if (src.a <= 1.0) { sample_color.a = clamp(sample_color.a, 0.0, 1.0); }
         sum = sum + sample_color * w;
@@ -119,7 +119,6 @@ fn fs_mb_reconstruct(@builtin(position) frag_coord: vec4<f32>) -> @location(0) v
       }
     }
   }
-  if (wsum == 0.0) { return src; }
   let filtered = sum / wsum;
   // Tagged HDR alpha carries indirect-light metadata rather than opacity.
   if (src.a > 1.0) { return vec4<f32>(filtered.rgb, src.a); }

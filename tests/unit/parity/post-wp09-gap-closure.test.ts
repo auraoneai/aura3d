@@ -43,16 +43,16 @@ import type { PostPassDescriptor, PostPipelineOptions } from "../../../packages/
 import { tsl } from "../../../packages/engine/src/agent-api/nodes/tsl/index";
 
 describe("WP09 R187-691: motionBlur WGSL/GLSL parity", () => {
-  it("preserves winning pixel coordinates (.zw) and rejects cross-plane depth bleed (>= 0.05 m) in both GLSL and WGSL", () => {
-    expect(MB_TILE_MAX_GLSL).toContain("best = vec4(v, vec2(p));");
-    expect(MB_TILE_MAX_WGSL).toContain("best = vec4<f32>(v, vec2<f32>(p));");
+  it("weights every tap by the motion of the nearer surface in both GLSL and WGSL", () => {
     expect(MB_NEIGHBOR_GLSL).toContain("float m = dot(v.xy, v.xy);");
     expect(MB_NEIGHBOR_WGSL).toContain("let m = dot(v.xy, v.xy);");
     expect(MB_NEIGHBOR_WGSL).toContain("return best;");
-    expect(MB_RECONSTRUCT_GLSL).toContain("if (abs(zOwner - zSelf) >= 0.05)");
-    expect(MB_RECONSTRUCT_WGSL).toContain("let winner = textureLoad(u_neighbor_tex, tile, 0);");
-    expect(MB_RECONSTRUCT_WGSL).toContain("let origin = clamp(vec2<i32>(winner.zw), vec2<i32>(0), depth_max);");
-    expect(MB_RECONSTRUCT_WGSL).toContain("if (abs(z_owner - z_self) >= 0.05) { return src; }");
+    const weight = (source: string): string => source.slice(source.indexOf("coverage * (clamp("), source.indexOf("));", source.indexOf("coverage * (clamp(")))
+      .replace(/\s+/g, " ").replaceAll("mb_cone", "mbCone").replaceAll("mb_cylinder", "mbCylinder").replaceAll("reach_tap", "reachTap").replaceAll("reach_self", "reachSelf");
+    expect(weight(MB_RECONSTRUCT_GLSL)).toBe(weight(MB_RECONSTRUCT_WGSL));
+    // A mover in front reaches over a still pixel by its own motion; a still tap behind a mover shows by the mover's.
+    expect(weight(MB_RECONSTRUCT_GLSL)).toContain("clamp(1.0 + ahead, 0.0, 1.0) * mbCone(d, reachTap)");
+    expect(weight(MB_RECONSTRUCT_GLSL)).toContain("clamp(1.0 - ahead, 0.0, 1.0) * mbCone(d, reachSelf)");
   });
 });
 

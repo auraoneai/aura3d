@@ -6,9 +6,12 @@
  *   Pass 2 MB_NEIGHBOR_GLSL   — max of the 3×3 tile neighborhood so a fast
  *                               object bleeds onto still pixels beside it.
  *   Pass 3 MB_RECONSTRUCT_GLSL — per pixel: taps along the neighbor-max
- *                               direction, soft depth compare (0.05 m) to
- *                               keep background from being smeared by an
- *                               unrelated foreground vector.
+ *                               direction. A tap in front of the pixel counts
+ *                               as far as its own motion reaches (a mover
+ *                               smears over still background), a tap behind it
+ *                               as far as the pixel's motion reaches (the
+ *                               background shows through a moving edge), with
+ *                               a 0.05 m soft depth compare between the two.
  *
  * Velocity enters in UV units per frame; the driver scales it by
  * `shutter · (targetFrameTime / actualFrameTime)` (C-23 timeScale goes into
@@ -71,6 +74,20 @@ uniform int u_tileSize;
 uniform int u_frameIndex;               // reserved for binding compatibility
 out vec4 o_color;
 
+// Velocity is UV/frame; clamp its magnitude in actual pixels, so the cap
+// also holds on non-square targets. Scale via the largest component to avoid
+// overflow while normalizing very large, finite velocities.
+vec2 mbPixels(vec2 velocity, ivec2 size) {
+  vec2 px = clamp(velocity, vec2(-1e10), vec2(1e10)) * clamp(u_shutter, -1e10, 1e10) * vec2(size);
+  float component = max(abs(px.x), abs(px.y));
+  if (component == 0.0) return vec2(0.0);
+  vec2 direction = px / component;
+  float maxLen = clamp(u_maxBlurPx, 0.0, 2.0 * length(vec2(size)));
+  return direction * min(component, maxLen / length(direction));
+}
+float mbCone(float d, float reach) { return clamp(1.0 - d / max(reach, 1e-4), 0.0, 1.0); }
+float mbCylinder(float d, float reach) { return 1.0 - smoothstep(0.95 * reach, 1.05 * reach + 1e-4, d); }
+
 void main() {
   ivec2 size = textureSize(u_color, 0);
   ivec2 pixel = clamp(ivec2(gl_FragCoord.xy), ivec2(0), size - 1);
@@ -87,34 +104,20 @@ void main() {
   float zSelf = texelFetch(u_linearDepth, depthPixel, 0).r;
   ivec2 neighborMax = textureSize(u_neighbor, 0) - 1;
   ivec2 tile = clamp(depthPixel / max(u_tileSize, 1), ivec2(0), neighborMax);
-  // Velocity is UV/frame; clamp its magnitude in actual pixels, so the cap
-  // also holds on non-square targets. Scale via the largest component to avoid
-  // overflow while normalizing very large, finite velocities.
-  vec4 winner = texelFetch(u_neighbor, tile, 0);
-  ivec2 origin = clamp(ivec2(winner.zw), ivec2(0), depthMax);
-  // The winning velocity comes from the dilated buffer: at a silhouette (where a mover is fastest) the winning texel is
-  // usually a background texel that took its nearest 3x3 neighbour's velocity, so compare against that neighbour's depth.
-  float zOwner = 1e30;
-  for (int y = -1; y <= 1; y += 1) for (int x = -1; x <= 1; x += 1)
-    zOwner = min(zOwner, texelFetch(u_linearDepth, clamp(origin + ivec2(x, y), ivec2(0), depthMax), 0).r);
-  if (abs(zOwner - zSelf) >= 0.05) { o_color = src; return; }
-  vec2 velocity = clamp(winner.rg, vec2(-1e10), vec2(1e10));
-  vec2 velocityPx = velocity * clamp(u_shutter, -1e10, 1e10) * vec2(size);
-  float component = max(abs(velocityPx.x), abs(velocityPx.y));
-  if (component == 0.0) { o_color = src; return; }
-  vec2 direction = velocityPx / component;
-  float maxLen = clamp(u_maxBlurPx, 0.0, 2.0 * length(vec2(size)));
-  velocityPx = direction * min(component, maxLen / length(direction));
+  vec2 neighbor = mbPixels(texelFetch(u_neighbor, tile, 0).rg, size);
+  if (dot(neighbor, neighbor) < 0.25) { o_color = src; return; }
+  float reachSelf = 0.5 * length(mbPixels(texelFetch(u_velocity, depthPixel, 0).rg, size));
 
-  vec4 sum = vec4(0.0);
-  float wsum = 0.0;
+  float wsum = 1.0 / max(reachSelf, 0.5);
+  vec4 sum = src * wsum;
   for (int i = 0; i < 16; i += 1) {
     if (i >= samples) break;
     // Midpoints form symmetric pairs around zero for odd and even counts.
     float t = (float(i) + 0.5) / float(samples) - 0.5;
-    // Manually bilinear-sample with per-texel depth rejection: unlike rounding
+    float d = length(neighbor) * abs(t);
+    // Manually bilinear-sample with per-texel weights: unlike rounding
     // to a nearest texel, this keeps paired samples centered at half pixels.
-    vec2 pos = clamp(vec2(pixel) + velocityPx * t, vec2(0.0), vec2(size - 1));
+    vec2 pos = clamp(vec2(pixel) + neighbor * t, vec2(0.0), vec2(size - 1));
     ivec2 base = ivec2(floor(pos));
     vec2 fraction = fract(pos);
     for (int y = 0; y < 2; y += 1) for (int x = 0; x < 2; x += 1) {
@@ -123,9 +126,10 @@ void main() {
       if (coverage <= 0.0) continue;
       ivec2 tapPx = clamp(base + ivec2(x, y), ivec2(0), size - 1);
       ivec2 depthTap = clamp(ivec2((vec2(tapPx) + 0.5) * depthScale), ivec2(0), depthMax);
-      float zTap = texelFetch(u_linearDepth, depthTap, 0).r;
-      // Soft depth compare (0.05 m): different surfaces do not smear.
-      float w = coverage * clamp(1.0 - abs(zTap - zSelf) / 0.05, 0.0, 1.0);
+      float ahead = (zSelf - texelFetch(u_linearDepth, depthTap, 0).r) / 0.05;
+      float reachTap = 0.5 * length(mbPixels(texelFetch(u_velocity, depthTap, 0).rg, size));
+      float w = coverage * (clamp(1.0 + ahead, 0.0, 1.0) * mbCone(d, reachTap) + clamp(1.0 - ahead, 0.0, 1.0) * mbCone(d, reachSelf)
+        + 2.0 * mbCylinder(d, reachTap) * mbCylinder(d, reachSelf));
       vec4 sampleColor = texelFetch(u_color, tapPx, 0);
       if (src.a <= 1.0) sampleColor.a = clamp(sampleColor.a, 0.0, 1.0);
       sum += sampleColor * w;
@@ -134,7 +138,7 @@ void main() {
   }
   // Values above one carry the renderer's indirect-light tag, not opacity.
   // Keep that tag at the center while filtering ordinary premultiplied alpha.
-  vec4 filtered = wsum > 0.0 ? sum / wsum : src;
+  vec4 filtered = sum / wsum;
   o_color = src.a > 1.0 ? vec4(filtered.rgb, src.a) : filtered;
 }
 `;

@@ -170,15 +170,16 @@ async function stepFrames(app: AuraApp, frames: number, each?: (index: number) =
   }
 }
 
-function postReport(app: AuraApp): { antiAlias: unknown; stagesRan: readonly string[]; warnings: readonly string[] } {
+function postReport(app: AuraApp): { antiAlias: unknown; stagesRan: readonly string[]; warnings: readonly string[]; temporalViews: unknown } {
   const diagnostics = app.diagnostics() as unknown as {
     readonly post?: { readonly antiAlias?: unknown; readonly stagesRan?: readonly string[] };
-    readonly renderer?: { readonly warnings?: readonly string[] };
+    readonly renderer?: { readonly warnings?: readonly string[]; readonly temporalViews?: unknown; readonly report?: { readonly temporalViews?: unknown } };
   };
   return {
     antiAlias: diagnostics.post?.antiAlias ?? null,
     stagesRan: diagnostics.post?.stagesRan ?? [],
-    warnings: diagnostics.renderer?.warnings ?? []
+    warnings: diagnostics.renderer?.warnings ?? [],
+    temporalViews: diagnostics.renderer?.temporalViews ?? diagnostics.renderer?.report?.temporalViews ?? null
   };
 }
 
