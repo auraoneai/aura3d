@@ -679,8 +679,26 @@ export class AuraClusteredLightsBuilder extends AuraNodeBuilder<AuraEffectNode> 
 }
 
 /**
- * One-line Exponential-Z 3D frustum clustered lighting builder (`<= 2048` dynamic lights,
- * shadow atlas, localized cubemap reflection probes, WebGPU compute + WebGL2 RGBA8 LUT).
+ * Clustered forward light culling for scenes with many point, spot and rect lights. Add the node to a
+ * scene and the renderer bins every light into a froxel grid (64 px screen tiles times `depthSlices`
+ * exponential view-depth slices) and each fragment shades only the lights of its froxel, on WebGL2 and
+ * WebGPU alike (WebGPU bins on a compute pass when the device allows it). Without the node the renderer
+ * clusters only above 16 lights; with it clustering is always on and uses the dynamic scheduler, which
+ * re-bins only the froxels whose lights changed.
+ *
+ * Read by the renderer: `maxLights` (more lights fall back to forward lighting with a warning),
+ * `depthSlices` (reduced when the screen needs more than 8192 froxel rows) and `maxLightsPerCluster`
+ * (capped at 64; an over-budget froxel keeps its strongest lights). The froxel tile is fixed at 64 px:
+ * another `tileSize` is reported as a `CLUSTERED_LIGHTING_TILE_SIZE` warning in
+ * `app.diagnostics().warnings`. `shadows`, `near`, `far` and `backend` configure the standalone
+ * `createGrid()` helper only; scene shadows follow the renderer's local shadow budget. The app option
+ * `createAuraApp({ lighting: { clustered } })` overrides the node field by field.
+ *
+ * @example
+ * import { lighting, lights, scene } from "@aura3d/engine";
+ *
+ * const city = scene().add(lighting.clustered({ maxLights: 512, depthSlices: 16 }));
+ * for (let i = 0; i < 256; i += 1) city.add(lights.point({ position: [(i % 16) * 2 - 16, 0.5, Math.floor(i / 16) * 2 - 16], distance: 3 }));
  */
 export function lightingClustered(
   options: AuraClusteredLightsConfig = {}
@@ -688,7 +706,7 @@ export function lightingClustered(
   const config = normalizeClusteredLightGridConfig(options, options.backend !== "raster-webgl2");
   const node = {
     kind: "effect",
-    effect: "indirect-light",
+    effect: "clustered-lighting",
     name: options.name ?? `clustered lighting (${config.maxLights} lights, ${config.depthSlices} slices)`,
     userData: {
       auraClusteredLighting: config

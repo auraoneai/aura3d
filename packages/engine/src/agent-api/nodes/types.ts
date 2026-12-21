@@ -1259,7 +1259,14 @@ export type AuraEffectType =
   | "color-grade" | "anti-alias" | "outline" | "film-grain"
   | "screen-space-reflections" | "depth-of-field" | "motion-blur" | "volumetric-fog" | "god-rays" | "snow"
   | "flipbook-sprite" | "light-beam" | "fogVolume"
-  | "pixelation" | "halftone" | "dot-screen" | "glitch" | "transition" | "lens-dirt" | "mask" | "clear-mask" | "afterimage";
+  | "pixelation" | "halftone" | "dot-screen" | "glitch" | "transition" | "lens-dirt" | "mask" | "clear-mask" | "afterimage"
+  /**
+   * Scene-lighting systems consumed by the renderer's forward lighting, not by the post chain:
+   * `lighting.clustered` (froxel light culling options), `effects.globalIllumination({ model: "ddgi" | "auto" })`
+   * (ray-traced irradiance probes), `lighting.bakeLightMap` (baked indirect lightmaps) and
+   * `lighting.radianceCache` (world-space voxel radiance cache).
+   */
+  | "clustered-lighting" | "global-illumination" | "lightmap-bake" | "radiance-cache";
 
 export type AuraParticleMaterialMode = "additive-glow" | "soft-alpha" | "spark" | "smoke" | "splash" | "dust" | "star";
 

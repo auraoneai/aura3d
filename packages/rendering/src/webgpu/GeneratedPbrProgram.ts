@@ -1535,7 +1535,7 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
   let clusterTile = vec2i(clamp(floor(clusterPixel / 64.0), vec2f(0.0), material.clusterGrid.xy - vec2f(1.0)));
   let clusterPlane = max(1, i32(material.clusterGrid.x * material.clusterGrid.y));
   let slices = max(1, i32(textureDimensions(u_clusterLightIndicesTexture).y) / clusterPlane);
-  let cluster = clamp(i32(input.position.z * f32(slices)), 0, slices - 1) * clusterPlane + clusterTile.y * i32(material.clusterGrid.x) + clusterTile.x;
+  let cluster = clamp(i32(clamp(-log2(max(1.0 - input.position.z, 1.52587890625e-5)) * 0.0625, 0.0, 1.0) * f32(slices)), 0, slices - 1) * clusterPlane + clusterTile.y * i32(material.clusterGrid.x) + clusterTile.x;
   let clusterCount = clamp(i32(textureLoad(u_clusterLightIndicesTexture, vec2i(0, cluster), 0).g), 0, 64);` : ""}
   for (var slot = 0u; slot < ${f.lights.clustered ? 64 : mode.directBound}u; slot += 1u) {
     ${f.lights.clustered ? `if (i32(slot) >= clusterCount) { break; }

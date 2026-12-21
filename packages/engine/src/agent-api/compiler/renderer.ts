@@ -39,6 +39,7 @@ import { updateRuntimePhotometricLights } from "./lights.js";
 import { runtimeMaterialRevision, runtimeNodeHandleForSceneNode, setRuntimeQueryRenderItems, type RuntimeMaterialChange } from "../app/runtimeNodes.js";
 import { createAppTextureResidency, type AppTextureResidency } from "./textureResidency.js";
 import { createAdvancedLightingBridge, type AdvancedLightingBridge } from "./advancedLightingBridge.js";
+import { resolveSceneClusteredLighting } from "./sceneLighting.js";
 import { qrCoreGeneratorOn } from "@aura3d/rendering";
 import { assertWarmupActive, programCacheSlot } from "@aura3d/rendering/contracts";
 import { materialRoutesToGeneratedProgram } from "@aura3d/rendering";
@@ -715,6 +716,10 @@ export async function createProductionRuntimeSceneRenderer(
     return false;
   };
   const drawingPathOptions = resolveDrawingPathOptions(rendererOptions);
+  // `lighting.clustered(...)` nodes configure the renderer's froxel light culling (merged under the app option).
+  const sceneClustered = resolveSceneClusteredLighting(flattened, mountContext?.lighting?.clustered);
+  // Mount-lifetime scene-lighting diagnostics; per-frame runtime warnings are cleared on every rebuild.
+  const sceneLightingWarnings = new Set<string>(sceneClustered.warnings);
   const { renderer: productionRenderer, selection: backendSelection } = await selectProductionRenderer({
     canvas,
     width: canvas.width,
@@ -725,7 +730,7 @@ export async function createProductionRuntimeSceneRenderer(
     },
     drawingPath: drawingPathOptions,
     ...(textureBudgetPolicy !== undefined ? { textureBudgetPolicy } : {}),
-    ...(mountContext?.lighting?.clustered ? { clusteredLighting: mountContext.lighting.clustered } : {}),
+    ...(sceneClustered.options ? { clusteredLighting: sceneClustered.options } : {}),
     ...(photometricAdmission ? { photometricProfiles: photometricAdmission } : {}),
     ...(projectedSpotAdmission ? { projectedSpotImages: projectedSpotAdmission } : {}),
     ...(rendererOptions?.context !== undefined ? { context: rendererOptions.context } : { antialias: canvasAntialias }),
@@ -1584,6 +1589,7 @@ export async function createProductionRuntimeSceneRenderer(
             .map((feature) => `Production runtime feature ${feature.id} is ${feature.state}: ${feature.detail}`),
           ...new Set([
             ...skippedInlineModelWarnings,
+            ...sceneLightingWarnings,
             ...(flagsOn ? [] : ignoredOptionMessages(flattened).map((entry) => entry.message)),
             ...unsupportedLightModulationDegradations(compiled?.liveNodes ?? flattened, { deferPhotometricProfiles: photometricProfileAdmissionEnabled, deferProjectedSpotImages: projectedSpotImageAdmissionEnabled }).map(formatLightModulationWarning),
             ...[...photometricViewWarnings.values()].map((entry) => entry.warning),

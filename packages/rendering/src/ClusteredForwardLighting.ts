@@ -489,9 +489,25 @@ function projectedLightTileBounds(
     maxX: clampTile(Math.floor(maxX / CLUSTER_TILE_SIZE), gridWidth),
     minY: clampTile(Math.floor(minY / CLUSTER_TILE_SIZE), gridHeight),
     maxY: clampTile(Math.floor(maxY / CLUSTER_TILE_SIZE), gridHeight),
-    minZ: clampTile(Math.floor((minZ - 1e-6) * depthSlices), depthSlices),
-    maxZ: clampTile(Math.floor((maxZ + 1e-6) * depthSlices), depthSlices)
+    // Slices are exponential in view depth (see `clusterDepthSlice01`), the same mapping every clustered
+    // shader applies to its fragment depth. The small margin keeps boundary fragments conservative.
+    minZ: clampTile(Math.floor((clusterDepthSlice01(minZ) - 1e-4) * depthSlices), depthSlices),
+    maxZ: clampTile(Math.floor((clusterDepthSlice01(maxZ) + 1e-4) * depthSlices), depthSlices)
   };
+}
+
+/**
+ * Froxel depth coordinate in [0, 1] for a window-space depth `z` (0 near, 1 far). For a perspective
+ * projection `1 - z` is close to `near / viewDepth`, so `-log2(1 - z) / 16` places slice boundaries at
+ * exponentially growing view depths: with 8 slices each slice spans two doublings of distance from the
+ * near plane (0.1 m near plane: 0.1, 0.4, 1.6, 6.4, 25.6, 102 m, ...). The constant 16 covers a
+ * 65536 : 1 depth ratio. Uniform slicing of `z` itself put everything beyond about 1 m into the last
+ * slice, so depth slices culled nothing. Every clustered GLSL and WGSL light loop uses this expression:
+ * `clamp(-log2(max(1.0 - z, 1.52587890625e-5)) * 0.0625, 0.0, 1.0)`.
+ */
+export function clusterDepthSlice01(z: number): number {
+  const v = -Math.log2(Math.max(1 - z, 1.52587890625e-5)) * 0.0625;
+  return Math.min(1, Math.max(0, v));
 }
 
 function clampTile(value: number, size: number): number {

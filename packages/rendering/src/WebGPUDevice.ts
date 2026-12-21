@@ -15618,7 +15618,7 @@ fn shadePbr(normalInput: vec3<f32>, tangentFrame: vec4<f32>, uv: vec2<f32>, worl
     let tileY = max(i32(u_draw.materialFlags.z - fragmentPosition.y) / 64, 0);
     let plane = gridWidth * max(1, i32(ceil(u_draw.materialFlags.z / 64.0)));
     let slices = max(1, i32(indexDimensions.y) / plane);
-    let slice = clamp(i32(fragmentPosition.z * f32(slices)), 0, slices - 1);
+    let slice = clamp(i32(clamp(-log2(max(1.0 - fragmentPosition.z, 1.52587890625e-5)) * 0.0625, 0.0, 1.0) * f32(slices)), 0, slices - 1);
     let clusterIndex = clamp(slice * plane + tileY * gridWidth + tileX, 0, i32(indexDimensions.y) - 1);
     let clusterLightCount = min(i32(textureLoad(u_clusterLightIndices, vec2<i32>(0, clusterIndex), 0).g), 64);
     for (var clusteredIndex = 0; clusteredIndex < 64; clusteredIndex = clusteredIndex + 1) {
