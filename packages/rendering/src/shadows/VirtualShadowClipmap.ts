@@ -1,0 +1,427 @@
+/**
+ * Virtual shadow maps for the sun (`shadows.vsm`): a camera-centred clipmap whose levels are rendered page by page.
+ *
+ * Level `l` is a square of `E_l = level0ExtentMeters * levelScaleFactor^l` metres across the sun, centred on the camera
+ * and snapped to whole pages in sun space, drawn into its own `mapSize` map (one cascade texture per level, so the
+ * WebGL2 and WebGPU forward receivers sample it exactly like a cascade). A level has `P = mapSize / pageTexels` pages
+ * per axis. Each frame the planner:
+ *  1. marks the pages a visible receiver can sample: the receiver's light-space footprint intersected with the camera
+ *     frustum slice the level serves (`needed`);
+ *  2. invalidates pages a changed caster overlaps (its old and new footprint), and the whole level when it re-centres
+ *     (the eye drifted more than `VSM_ORIGIN_SLACK_PAGES` pages), the sun turns or the light-space depth range moves;
+ *  3. returns, per level, the scissor rectangles covering pages that are needed and not valid. Only those are cleared
+ *     and redrawn; every other page keeps last frame's depth.
+ *
+ * Pure planning (no device): `ShadowSystem` owns the targets and draws the rectangles.
+ */
+
+import type { RenderItem } from "../contracts/renderItem";
+import type { VirtualShadowClipmapConfig } from "../contracts/shadows";
+import { cameraDepthOf, itemWorldBounds, standardViewProjection, type CascadeFitterCamera, type DirectionalCascadeFit } from "./DirectionalCascadeFitter";
+
+/** Levels the forward receivers can sample (one cascade slot each). */
+export const VSM_MAX_SAMPLED_LEVELS = 4;
+/** A level whose dirty pages split into more rectangles than this redraws their bounding rectangle instead. */
+export const VSM_MAX_RECTS_PER_LEVEL = 8;
+/** Pages the eye may drift from a level's origin before the level re-centres (and re-renders). */
+export const VSM_ORIGIN_SLACK_PAGES = 2;
+
+type Vec3 = readonly [number, number, number];
+interface Basis { readonly right: Vec3; readonly up: Vec3; readonly forward: Vec3 }
+
+export interface VirtualPageRect {
+  /** Page-grid rectangle (inclusive start, exclusive end), in level-local page indices. */
+  readonly px0: number; readonly py0: number; readonly px1: number; readonly py1: number;
+  /** Scissor in map texels (same origin convention as the shadow atlas tiles). */
+  readonly scissor: { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
+  /** Clip-space matrix whose NDC square is exactly this rectangle (for caster culling). */
+  readonly cullViewProjection: Float32Array;
+}
+
+export interface VirtualClipmapLevelPlan {
+  readonly fit: DirectionalCascadeFit;
+  readonly pagesPerAxis: number;
+  readonly neededPages: number;
+  readonly cachedPages: number;
+  readonly rects: readonly VirtualPageRect[];
+  /** Pages the rectangles redraw (can exceed the dirty needed pages when rectangles were merged). */
+  readonly renderedPages: number;
+  /** True when the whole level was invalidated this frame (first frame, scroll, sun turn, depth range, new target). */
+  readonly invalidated: boolean;
+}
+
+export interface VirtualClipmapFrame {
+  readonly levels: readonly VirtualClipmapLevelPlan[];
+  readonly requestedLevels: number;
+  readonly pageTexels: number;
+}
+
+export interface VirtualClipmapFrameInput {
+  readonly camera: CascadeFitterCamera;
+  readonly eye: Vec3;
+  readonly lightDirection: Vec3;
+  readonly mapSize: number;
+  readonly casters: readonly RenderItem[];
+  /** Visible receivers; absent means every page of each level's frustum slice is needed. */
+  readonly receivers?: readonly RenderItem[];
+  /** Cap on levels (runtime governor / cascade budget). */
+  readonly maxLevels?: number;
+  /** Identity of each level's render target; a new target invalidates the level. */
+  readonly targets?: readonly (object | null | undefined)[];
+}
+
+interface LevelState {
+  originX: number; originY: number; zLo: number; zHi: number;
+  pages: number; direction: Vec3; target: object | null | undefined;
+  valid: Uint8Array;
+}
+
+interface CasterSnapshot { readonly key: readonly unknown[]; readonly bounds: { min: Vec3; max: Vec3 } | null; readonly dynamic: boolean }
+
+function normalize(v: Vec3): Vec3 { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }
+function cross(a: Vec3, b: Vec3): Vec3 { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
+function dot(a: Vec3, b: Vec3): number { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+
+/** Same basis as `DirectionalCascadeFitter` (forward = direction of travel), so receivers decode depth identically. */
+function lightBasis(direction: Vec3): Basis {
+  const forward = normalize(direction);
+  const ref: Vec3 = Math.abs(forward[1]) > 0.999 ? [1, 0, 0] : [0, 1, 0];
+  const right = normalize(cross(forward, ref));
+  return { right, up: cross(right, forward), forward };
+}
+
+function multiply(a: ArrayLike<number>, b: ArrayLike<number>): Float32Array {
+  const out = new Float32Array(16);
+  for (let c = 0; c < 4; c += 1) for (let r = 0; r < 4; r += 1) {
+    out[c * 4 + r] = a[r]! * b[c * 4]! + a[4 + r]! * b[c * 4 + 1]! + a[8 + r]! * b[c * 4 + 2]! + a[12 + r]! * b[c * 4 + 3]!;
+  }
+  return out;
+}
+
+function invert(m: ArrayLike<number>): Float32Array | null {
+  const a = Array.from(m);
+  const [a00, a01, a02, a03, a10, a11, a12, a13, a20, a21, a22, a23, a30, a31, a32, a33] = a as [number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number];
+  const b00 = a00 * a11 - a01 * a10, b01 = a00 * a12 - a02 * a10, b02 = a00 * a13 - a03 * a10;
+  const b03 = a01 * a12 - a02 * a11, b04 = a01 * a13 - a03 * a11, b05 = a02 * a13 - a03 * a12;
+  const b06 = a20 * a31 - a21 * a30, b07 = a20 * a32 - a22 * a30, b08 = a20 * a33 - a23 * a30;
+  const b09 = a21 * a32 - a22 * a31, b10 = a21 * a33 - a23 * a31, b11 = a22 * a33 - a23 * a32;
+  const det = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06;
+  if (!Number.isFinite(det) || Math.abs(det) < 1e-14) return null;
+  const id = 1 / det;
+  return new Float32Array([
+    (a11 * b11 - a12 * b10 + a13 * b09) * id, (a02 * b10 - a01 * b11 - a03 * b09) * id, (a31 * b05 - a32 * b04 + a33 * b03) * id, (a22 * b04 - a21 * b05 - a23 * b03) * id,
+    (a12 * b08 - a10 * b11 - a13 * b07) * id, (a00 * b11 - a02 * b08 + a03 * b07) * id, (a32 * b02 - a30 * b05 - a33 * b01) * id, (a20 * b05 - a22 * b02 + a23 * b01) * id,
+    (a10 * b10 - a11 * b08 + a13 * b06) * id, (a01 * b08 - a00 * b10 - a03 * b06) * id, (a30 * b04 - a31 * b02 + a33 * b00) * id, (a21 * b02 - a20 * b04 - a23 * b00) * id,
+    (a11 * b07 - a10 * b09 - a12 * b06) * id, (a00 * b09 - a01 * b07 + a02 * b06) * id, (a31 * b01 - a30 * b03 - a32 * b00) * id, (a20 * b03 - a21 * b01 + a22 * b00) * id
+  ]);
+}
+
+function unproject(inv: Float32Array, x: number, y: number, z: number): Vec3 {
+  const w = inv[3]! * x + inv[7]! * y + inv[11]! * z + inv[15]!;
+  const iw = Math.abs(w) > 1e-12 ? 1 / w : 1e12;
+  return [(inv[0]! * x + inv[4]! * y + inv[8]! * z + inv[12]!) * iw, (inv[1]! * x + inv[5]! * y + inv[9]! * z + inv[13]!) * iw, (inv[2]! * x + inv[6]! * y + inv[10]! * z + inv[14]!) * iw];
+}
+
+/** Light-space AABB of a world AABB. */
+function lightBox(b: { min: Vec3; max: Vec3 }, basis: Basis): { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number } {
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (let c = 0; c < 8; c += 1) {
+    const p: Vec3 = [c & 1 ? b.max[0] : b.min[0], c & 2 ? b.max[1] : b.min[1], c & 4 ? b.max[2] : b.min[2]];
+    const x = dot(p, basis.right), y = dot(p, basis.up), z = dot(p, basis.forward);
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z;
+  }
+  return { x0, x1, y0, y1, z0, z1 };
+}
+
+/** True when a world AABB is entirely outside one clip plane of `vp`. */
+function outsideFrustum(b: { min: Vec3; max: Vec3 }, vp: ArrayLike<number>): boolean {
+  let left = 0, right = 0, below = 0, above = 0, behind = 0;
+  for (let c = 0; c < 8; c += 1) {
+    const x = c & 1 ? b.max[0] : b.min[0], y = c & 2 ? b.max[1] : b.min[1], z = c & 4 ? b.max[2] : b.min[2];
+    const cx = vp[0]! * x + vp[4]! * y + vp[8]! * z + vp[12]!;
+    const cy = vp[1]! * x + vp[5]! * y + vp[9]! * z + vp[13]!;
+    const cw = vp[3]! * x + vp[7]! * y + vp[11]! * z + vp[15]!;
+    if (cw <= 0) { behind += 1; continue; }
+    if (cx < -cw) left += 1; else if (cx > cw) right += 1;
+    if (cy < -cw) below += 1; else if (cy > cw) above += 1;
+  }
+  return behind === 8 || left === 8 || right === 8 || below === 8 || above === 8;
+}
+
+const SHADOW_UV_BIAS = [0.5, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 0.5, 0, 0.5, 0.5, 0.5, 1];
+
+/** Caster identity for page invalidation; `dynamic` casters invalidate their pages every frame. */
+function casterSnapshot(item: RenderItem): CasterSnapshot {
+  const geometry = item.geometry;
+  let revision: unknown;
+  try { revision = geometry?.getAttributeBuffer?.("position")?.revision; } catch { revision = undefined; }
+  const dynamic = Boolean(item.skinning || item.morphTargets?.length || item.morphWeights?.length || item.onBeforeShadow
+    || item.onBeforeRender || revision === undefined);
+  return {
+    key: [geometry, revision, item.castShadow, ...(item.modelMatrix ?? []), ...(item.geometryMatrix ?? []),
+      item.instanceTransforms, item.instanceTransforms?.length, item.instanceCount, ...(item.instanceTransforms && item.instanceTransforms.length <= 16 * 64 ? Array.from(item.instanceTransforms) : [])],
+    bounds: itemWorldBounds(item),
+    dynamic
+  };
+}
+
+function sameKey(a: readonly unknown[], b: readonly unknown[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+/**
+ * Persistent page state for one shadow system. `plan` is called once per frame with the frame's camera, sun, casters
+ * and receivers; it returns the level fits (cascade-compatible) and the page rectangles to redraw.
+ */
+export class VirtualShadowClipmap {
+  private levels: LevelState[] = [];
+  private casters = new Map<RenderItem, CasterSnapshot>();
+  private lastStats: { neededPages: number; renderedPages: number; cachedPages: number; levels: number } = { neededPages: 0, renderedPages: 0, cachedPages: 0, levels: 0 };
+
+  constructor(readonly config: VirtualShadowClipmapConfig) {}
+
+  reset(): void {
+    this.levels = [];
+    this.casters.clear();
+  }
+
+  /** Last frame's page counts (diagnostics). */
+  stats(): { readonly neededPages: number; readonly renderedPages: number; readonly cachedPages: number; readonly levels: number } {
+    return this.lastStats;
+  }
+
+  /** World extent of level `l`. */
+  levelExtent(level: number): number {
+    return this.config.level0ExtentMeters * Math.pow(this.config.levelScaleFactor, level);
+  }
+
+  plan(input: VirtualClipmapFrameInput): VirtualClipmapFrame {
+    const count = Math.max(1, Math.min(VSM_MAX_SAMPLED_LEVELS, this.config.levels, input.maxLevels ?? VSM_MAX_SAMPLED_LEVELS));
+    const pagesPerAxis = Math.max(4, Math.floor(input.mapSize / this.config.pageTexels));
+    const pageTexels = input.mapSize / pagesPerAxis;
+    const basis = lightBasis(input.lightDirection);
+    const vp = standardViewProjection(input.camera.viewProjectionMatrix, cameraDepthOf(input.camera));
+    const inv = invert(vp);
+    // Lateral factor: euclidean distance / view depth at the frustum's widest corner, so a view-depth split keeps the
+    // whole frustum slice inside the level's inscribed circle (the square is centred on the eye).
+    let lateral = 1.5;
+    const near = Math.max(1e-3, input.camera.near ?? 0.1);
+    if (inv) {
+      const forwardPoint = unproject(inv, 0, 0, 1);
+      const viewAxis = normalize([forwardPoint[0] - input.eye[0], forwardPoint[1] - input.eye[1], forwardPoint[2] - input.eye[2]]);
+      lateral = 1;
+      for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+        const corner = unproject(inv, x, y, 1);
+        const d: Vec3 = [corner[0] - input.eye[0], corner[1] - input.eye[1], corner[2] - input.eye[2]];
+        const depth = dot(d, viewAxis);
+        if (depth > 1e-6) lateral = Math.max(lateral, Math.hypot(d[0], d[1], d[2]) / depth);
+      }
+      if (!Number.isFinite(lateral)) lateral = 1.5;
+    }
+    const casterBoxes: { box: ReturnType<typeof lightBox>; snapshot: CasterSnapshot; changed: boolean; previous?: CasterSnapshot }[] = [];
+    const seen = new Set<RenderItem>();
+    for (const caster of input.casters) {
+      seen.add(caster);
+      const snapshot = casterSnapshot(caster);
+      const previous = this.casters.get(caster);
+      const changed = !previous || snapshot.dynamic || !sameKey(previous.key, snapshot.key);
+      this.casters.set(caster, snapshot);
+      if (snapshot.bounds) casterBoxes.push({ box: lightBox(snapshot.bounds, basis), snapshot, changed, ...(previous ? { previous } : {}) });
+      else if (changed) casterBoxes.push({ box: { x0: -Infinity, x1: Infinity, y0: -Infinity, y1: Infinity, z0: 0, z1: 0 }, snapshot, changed, ...(previous ? { previous } : {}) });
+    }
+    const removed: CasterSnapshot[] = [];
+    for (const [item, snapshot] of this.casters) if (!seen.has(item)) { removed.push(snapshot); this.casters.delete(item); }
+    const receiverBoxes = input.receivers
+      ?.map((item) => itemWorldBounds(item))
+      .filter((b): b is { min: Vec3; max: Vec3 } => b !== null && !outsideFrustum(b, vp))
+      .map((b) => ({ world: b, box: lightBox(b, basis) }));
+    const eyeX = dot(input.eye, basis.right), eyeY = dot(input.eye, basis.up), eyeZ = dot(input.eye, basis.forward);
+    const plans: VirtualClipmapLevelPlan[] = [];
+    let previousSplit = near;
+    let needTotal = 0, renderTotal = 0, cachedTotal = 0;
+    for (let l = 0; l < count; l += 1) {
+      const extent = this.levelExtent(l);
+      const pageWorld = extent / pagesPerAxis;
+      // Origin hysteresis: keep the previous page origin while the eye stays within VSM_ORIGIN_SLACK_PAGES of it, so
+      // a moving camera re-renders a level only every few pages instead of every page (the split below leaves room).
+      const previousState = this.levels[l];
+      const keepOrigin = previousState && previousState.pages === pagesPerAxis
+        && Math.abs(eyeX / pageWorld - previousState.originX) <= VSM_ORIGIN_SLACK_PAGES
+        && Math.abs(eyeY / pageWorld - previousState.originY) <= VSM_ORIGIN_SLACK_PAGES;
+      const originX = keepOrigin ? previousState.originX : Math.round(eyeX / pageWorld);
+      const originY = keepOrigin ? previousState.originY : Math.round(eyeY / pageWorld);
+      const cx = originX * pageWorld, cy = originY * pageWorld;
+      const half = extent / 2;
+      // Depth: the level's prism around the eye plus every caster whose footprint overlaps it, quantized to the extent
+      // so small caster motion does not move the range (a moved range invalidates the level).
+      const reach = Math.max(8 * extent, 200);
+      let zMin = eyeZ - extent, zMax = eyeZ + extent;
+      for (const { box } of casterBoxes) {
+        if (box.x1 < cx - half || box.x0 > cx + half || box.y1 < cy - half || box.y0 > cy + half || !Number.isFinite(box.z0)) continue;
+        zMin = Math.min(zMin, Math.max(box.z0, eyeZ - reach));
+        zMax = Math.max(zMax, Math.min(box.z1, eyeZ + reach));
+      }
+      const q = Math.max(1, extent);
+      const zLo = Math.floor(zMin / q) * q - 0.5 * q * 0.1;
+      const zHi = Math.ceil(zMax / q) * q + 0.5 * q * 0.1;
+      const cz = (zLo + zHi) / 2, depth = zHi - zLo;
+      const view = [
+        basis.right[0], basis.up[0], basis.forward[0], 0,
+        basis.right[1], basis.up[1], basis.forward[1], 0,
+        basis.right[2], basis.up[2], basis.forward[2], 0,
+        -cx, -cy, -cz, 1
+      ];
+      const proj = [1 / half, 0, 0, 0, 0, 1 / half, 0, 0, 0, 0, 2 / depth, 0, 0, 0, 0, 1];
+      const drawViewProjection = multiply(proj, view);
+      const splitFar = Math.max(previousSplit + 1e-3, ((half - (VSM_ORIGIN_SLACK_PAGES + 0.5) * pageWorld) / lateral) * 0.98);
+      const fit: DirectionalCascadeFit = {
+        index: l,
+        viewProjection: multiply(SHADOW_UV_BIAS, drawViewProjection),
+        drawViewProjection,
+        splitNear: previousSplit,
+        splitFar,
+        splitCamera: { near, far: input.camera.far ?? 200, viewProjectionMatrix: Array.from(vp) },
+        near: zLo,
+        far: zHi,
+        texelWorld: extent / input.mapSize,
+        radius: half * Math.SQRT2,
+        center: [cx, cy, cz],
+        casterCount: input.casters.length
+      };
+      // Page state.
+      const target = input.targets?.[l];
+      let state = this.levels[l];
+      const pageCount = pagesPerAxis * pagesPerAxis;
+      let invalidated = false;
+      if (!state || state.pages !== pagesPerAxis || state.originX !== originX || state.originY !== originY
+        || state.zLo !== zLo || state.zHi !== zHi || state.target !== target
+        || dot(state.direction, basis.forward) < 1 - 1e-9) {
+        state = { originX, originY, zLo, zHi, pages: pagesPerAxis, direction: basis.forward, target, valid: new Uint8Array(pageCount) };
+        this.levels[l] = state;
+        invalidated = true;
+      }
+      const toPage = (x: number, y: number): [number, number] => [
+        Math.floor((x - (cx - half)) / pageWorld), Math.floor((y - (cy - half)) / pageWorld)
+      ];
+      const markRange = (box: { x0: number; x1: number; y0: number; y1: number }, into: Uint8Array, value: number): void => {
+        const [a0, b0] = toPage(Math.max(box.x0, cx - half), Math.max(box.y0, cy - half));
+        const [a1, b1] = toPage(Math.min(box.x1, cx + half - 1e-9), Math.min(box.y1, cy + half - 1e-9));
+        if (box.x1 < cx - half || box.x0 > cx + half || box.y1 < cy - half || box.y0 > cy + half) return;
+        for (let y = Math.max(0, b0); y <= Math.min(pagesPerAxis - 1, b1); y += 1) {
+          for (let x = Math.max(0, a0); x <= Math.min(pagesPerAxis - 1, a1); x += 1) into[y * pagesPerAxis + x] = value;
+        }
+      };
+      // Invalidate pages under changed or removed casters (old and new footprints).
+      if (!invalidated) {
+        for (const { box, changed, previous } of casterBoxes) {
+          if (!changed) continue;
+          markRange(box, state.valid, 0);
+          if (previous?.bounds) markRange(lightBox(previous.bounds, basis), state.valid, 0);
+        }
+        for (const snapshot of removed) if (snapshot.bounds) markRange(lightBox(snapshot.bounds, basis), state.valid, 0);
+      }
+      // Needed pages: receivers in view, clipped to this level's frustum slice.
+      const needed = new Uint8Array(pageCount);
+      const sliceNear = previousSplit, sliceFar = splitFar;
+      let slice: { x0: number; x1: number; y0: number; y1: number } | null = null;
+      if (inv) {
+        let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+        const camFar = input.camera.far ?? 200;
+        for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+          const n = unproject(inv, x, y, -1), f = unproject(inv, x, y, 1);
+          for (const dist of [sliceNear, Math.min(sliceFar, camFar)]) {
+            const t = Math.max(0, Math.min(1, (dist - near) / Math.max(1e-6, camFar - near)));
+            const p: Vec3 = [n[0] + (f[0] - n[0]) * t, n[1] + (f[1] - n[1]) * t, n[2] + (f[2] - n[2]) * t];
+            const px = dot(p, basis.right), py = dot(p, basis.up);
+            x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+          }
+        }
+        x0 = Math.min(x0, eyeX); x1 = Math.max(x1, eyeX); y0 = Math.min(y0, eyeY); y1 = Math.max(y1, eyeY);
+        slice = { x0, x1, y0, y1 };
+      }
+      if (receiverBoxes) {
+        for (const { box } of receiverBoxes) {
+          const r = slice ? { x0: Math.max(box.x0, slice.x0), x1: Math.min(box.x1, slice.x1), y0: Math.max(box.y0, slice.y0), y1: Math.min(box.y1, slice.y1) } : box;
+          if (r.x0 > r.x1 || r.y0 > r.y1) continue;
+          markRange(r, needed, 1);
+        }
+      } else {
+        markRange(slice ?? { x0: -Infinity, x1: Infinity, y0: -Infinity, y1: Infinity }, needed, 1);
+      }
+      // Dirty = needed and not valid.
+      let neededPages = 0, cachedPages = 0;
+      const dirty = new Uint8Array(pageCount);
+      for (let i = 0; i < pageCount; i += 1) {
+        if (!needed[i]) continue;
+        neededPages += 1;
+        if (state.valid[i]) cachedPages += 1; else dirty[i] = 1;
+      }
+      const rects = mergePageRects(dirty, pagesPerAxis, pageTexels, drawViewProjection);
+      let renderedPages = 0;
+      for (const rect of rects) {
+        for (let y = rect.py0; y < rect.py1; y += 1) for (let x = rect.px0; x < rect.px1; x += 1) state.valid[y * pagesPerAxis + x] = 1;
+        renderedPages += (rect.px1 - rect.px0) * (rect.py1 - rect.py0);
+      }
+      needTotal += neededPages; renderTotal += renderedPages; cachedTotal += cachedPages;
+      plans.push({ fit, pagesPerAxis, neededPages, cachedPages, rects, renderedPages, invalidated });
+      previousSplit = splitFar;
+    }
+    this.levels.length = count;
+    this.lastStats = { neededPages: needTotal, renderedPages: renderTotal, cachedPages: cachedTotal, levels: count };
+    return { levels: plans, requestedLevels: this.config.levels, pageTexels };
+  }
+
+  /** Forget the validity of every page (call when the targets' contents are lost or a draw failed). */
+  invalidate(): void {
+    for (const state of this.levels) state?.valid.fill(0);
+  }
+}
+
+/**
+ * Dirty pages → scissor rectangles: horizontal runs per row, merged downward when the next row has the same run.
+ * More than `VSM_MAX_RECTS_PER_LEVEL` rectangles collapse into their bounding rectangle (fewer draws, more texels).
+ */
+export function mergePageRects(dirty: Uint8Array, pagesPerAxis: number, pageTexels: number, drawViewProjection: Float32Array): VirtualPageRect[] {
+  const open = new Map<string, { px0: number; px1: number; py0: number; py1: number }>();
+  const done: { px0: number; px1: number; py0: number; py1: number }[] = [];
+  for (let y = 0; y < pagesPerAxis; y += 1) {
+    const runs: [number, number][] = [];
+    for (let x = 0; x < pagesPerAxis; x += 1) {
+      if (!dirty[y * pagesPerAxis + x]) continue;
+      const start = x;
+      while (x + 1 < pagesPerAxis && dirty[y * pagesPerAxis + x + 1]) x += 1;
+      runs.push([start, x + 1]);
+    }
+    const nextOpen = new Map<string, { px0: number; px1: number; py0: number; py1: number }>();
+    for (const [a, b] of runs) {
+      const key = `${a}:${b}`;
+      const existing = open.get(key);
+      if (existing) { existing.py1 = y + 1; nextOpen.set(key, existing); open.delete(key); }
+      else nextOpen.set(key, { px0: a, px1: b, py0: y, py1: y + 1 });
+    }
+    for (const rect of open.values()) done.push(rect);
+    open.clear();
+    for (const [key, rect] of nextOpen) open.set(key, rect);
+  }
+  for (const rect of open.values()) done.push(rect);
+  let rects = done;
+  if (rects.length > VSM_MAX_RECTS_PER_LEVEL) {
+    const bound = rects.reduce((acc, r) => ({ px0: Math.min(acc.px0, r.px0), px1: Math.max(acc.px1, r.px1), py0: Math.min(acc.py0, r.py0), py1: Math.max(acc.py1, r.py1) }),
+      { px0: Infinity, px1: -Infinity, py0: Infinity, py1: -Infinity });
+    rects = [bound];
+  }
+  return rects.map((r) => {
+    // NDC of the rect inside the level: [-1 + 2 px0 / P, -1 + 2 px1 / P]; remap it to [-1, 1] for culling.
+    const nx0 = -1 + (2 * r.px0) / pagesPerAxis, nx1 = -1 + (2 * r.px1) / pagesPerAxis;
+    const ny0 = -1 + (2 * r.py0) / pagesPerAxis, ny1 = -1 + (2 * r.py1) / pagesPerAxis;
+    const sx = 2 / (nx1 - nx0), sy = 2 / (ny1 - ny0);
+    const remap = [sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, 1, 0, -(nx0 + nx1) / (nx1 - nx0), -(ny0 + ny1) / (ny1 - ny0), 0, 1];
+    return {
+      ...r,
+      scissor: { x: r.px0 * pageTexels, y: r.py0 * pageTexels, width: (r.px1 - r.px0) * pageTexels, height: (r.py1 - r.py0) * pageTexels },
+      cullViewProjection: multiply(remap, drawViewProjection)
+    };
+  });
+}

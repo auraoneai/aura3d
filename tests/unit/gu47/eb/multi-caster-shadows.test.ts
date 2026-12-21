@@ -46,9 +46,10 @@ describe("GU47 E-B resolveProductionShadowCasterIndices", () => {
     expect(resolveProductionShadowCasterIndices([sun(false), spot(false, 30, true)], 4)).toEqual([]);
   });
 
-  it("sun plus the tier's local casters (low 0 / medium 1 / high 2 / ultra 4)", () => {
+  it("sun plus the tier's local casters (low 1 / medium 1 / high 2 / ultra 4)", () => {
     const stadium = [spot(true, 20), spot(true, 50), sun(), spot(true, 40), spot(true, 30)];
-    expect(resolveProductionShadowCasterIndices(stadium, QUALITY_TIERS.low.shadow.localShadowLights)).toEqual([2]);
+    // Low keeps one local caster on a cheaper tile (row 25: a cheaper budget, not zero).
+    expect(resolveProductionShadowCasterIndices(stadium, QUALITY_TIERS.low.shadow.localShadowLights)).toEqual([1, 2]);
     expect(resolveProductionShadowCasterIndices(stadium, QUALITY_TIERS.medium.shadow.localShadowLights)).toEqual([1, 2]);
     expect(resolveProductionShadowCasterIndices(stadium, QUALITY_TIERS.high.shadow.localShadowLights)).toEqual([1, 2, 3]);
     expect(resolveProductionShadowCasterIndices(stadium, QUALITY_TIERS.ultra.shadow.localShadowLights)).toEqual([0, 1, 2, 3, 4]);
@@ -144,9 +145,9 @@ describe("GU47 E-B a 4-spot stadium at High", () => {
     expect(rows.filter((row) => row.light.startsWith("local-") && row.sampled)).toHaveLength(2);
   });
 
-  it("Low keeps the sun only; Ultra takes all four floodlights", () => {
+  it("Low keeps the sun and the brightest floodlight; Ultra takes all four floodlights", () => {
     const low = createProductionRuntimeCollectedLights(stadiumSnapshot(), FLAGS, { shadowTier: "low" });
-    expect(low.filter((light) => light.castsShadow).map((light) => light.source.name)).toEqual(["sun"]);
+    expect(low.filter((light) => light.castsShadow).map((light) => light.source.name)).toEqual(["sun", "floodlight-0"]);
     const ultra = createProductionRuntimeCollectedLights(stadiumSnapshot(), FLAGS, { shadowTier: "ultra" });
     expect(ultra.filter((light) => light.castsShadow)).toHaveLength(5);
   });

@@ -192,7 +192,7 @@ export interface LoweredOtherEffect {
   readonly type: "other";
   readonly nodeId: string;
   readonly effect: string;
-  readonly consumer: "post" | "scene-fog" | "ribbon-pass" | "mesh-pass" | "decal-pass" | "none";
+  readonly consumer: "post" | "scene-fog" | "ribbon-pass" | "mesh-pass" | "decal-pass" | "shadow-system" | "none";
   readonly sim: "none";
 }
 
@@ -639,6 +639,12 @@ export function lowerEffectNode(node: EffectNodeLike, seedOverride?: number): Lo
       return { type: "other", nodeId, effect, consumer: "decal-pass", sim: "none" };
     case "fogVolume":
       return { type: "other", nodeId, effect, consumer: "scene-fog", sim: "none" };
+    // Read by the scene compiler into the PRD-02 shadow system (compiler/shadows.ts), not by an effect pass.
+    case "virtual-shadow-maps":
+    case "shadow-atlas":
+    case "ray-traced-shadows":
+    case "contact-shadows":
+      return { type: "other", nodeId, effect, consumer: "shadow-system", sim: "none" };
     case "fog":
     case "volumetric-fog":
       return { type: "other", nodeId, effect, consumer: "scene-fog", sim: "none" };

@@ -57,13 +57,15 @@ describe("world-space light targets", () => {
     }
   });
 
-  it("excludes one- and two-sided panels from shadows", () => {
+  it("one-sided panels cast through the local atlas when asked; two-sided panels never cast", () => {
     expect(() => mount({ kind: "light", light: "rect", intensity: 1, twoSided: true, shadow: true })).toThrow(/TWO_SIDED_RECT_SHADOW_UNSUPPORTED/);
-    for (const twoSided of [true, false]) {
-      const light = mount({ kind: "light", light: "rect", intensity: 1, twoSided, shadow: !twoSided });
-      expect(light.castsShadow).toBe(false);
-      expect(light.source.castsShadow).toBe(false);
-    }
+    const twoSided = mount({ kind: "light", light: "rect", intensity: 1, twoSided: true, shadow: false });
+    expect(twoSided.castsShadow).toBe(false);
+    expect(twoSided.source.castsShadow).toBe(false);
+    // Shadows-lights lane (row 13): a one-sided rect area light is a local-atlas caster.
+    const oneSided = mount({ kind: "light", light: "rect", intensity: 1, twoSided: false, shadow: true });
+    expect(oneSided.castsShadow).toBe(true);
+    expect(oneSided.source.castsShadow).toBe(true);
   });
 
   it.each([0,1,2])("keeps point power precedence and decay %i through direct and tiled packing", decay => {

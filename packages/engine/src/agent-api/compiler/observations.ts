@@ -286,7 +286,7 @@ export interface ProductionRuntimeCollectedLightsOptions {
   readonly hemisphereAsEnvironment?: boolean;
   /**
    * GU47 E-B: quality tier whose `shadow.localShadowLights` caps the local shadow casters on the physical path
-   * (low 0, medium 1, high 2, ultra 4). Default: the PRD-02 shadow config's own resolution ("medium" on a coarse
+   * (low 1, medium 1, high 2, ultra 4; over-budget lights warn LOCAL_SHADOW_BUDGET_EXCEEDED). Default: the PRD-02 shadow config's own resolution ("medium" on a coarse
    * pointer, else "high").
    */
   readonly shadowTier?: AuraQualityTier;
@@ -328,6 +328,7 @@ export function resolveMaxLocalShadowLights(value: unknown): number | undefined 
 
 export { resolveLocalShadowSettings } from "./localShadowSettings.js";
 import { resolveLocalShadowSettings } from "./localShadowSettings.js";
+import { advancedShadowNodes } from "./shadows.js";
 
 /** The tier `createPrd02ShadowOptions` resolves when none is given (compiler/shadows.ts `prd02ResolveTier`). */
 function defaultShadowTier(): AuraQualityTier {
@@ -382,18 +383,36 @@ export function createProductionRuntimeCollectedLights(
     if (physical.length === 0) return createProductionRuntimeFallbackLights(flags);
     // GU47 E-B: the PRD-02 shadow system renders the sun plus local tiles, so the physical path selects the single
     // legacy caster plus up to the tier's `localShadowLights` explicitly shadowed spot / point lights.
-    const perLightShadows = resolveMaxLocalShadowLights(options?.maxLocalShadowLights ?? scopedLocalShadowLightBudget);
-    const localShadowLights = perLightShadows ?? QUALITY_TIERS[options?.shadowTier ?? defaultShadowTier()].shadow.localShadowLights;
+    // `shadows.atlas({ maxLocalLights })` replaces the tier budget (capped at the renderer's slot count) and gives every
+    // local caster its own atlas block sized by the node's `maxTileSize`, with its `softPcfRadius` as default softness.
+    const atlas = advancedShadowNodes(snapshot).atlas;
+    const tier = options?.shadowTier ?? defaultShadowTier();
+    const perLightShadows = resolveMaxLocalShadowLights(options?.maxLocalShadowLights ?? scopedLocalShadowLightBudget
+      ?? (atlas ? Math.min(MAX_LOCAL_SHADOW_LIGHTS, atlas.maxLocalLights) : undefined));
+    const localShadowLights = perLightShadows ?? QUALITY_TIERS[tier].shadow.localShadowLights;
+    // Rect area lights cast through the local atlas like spots (`rectShadowSettings`); two-sided rects cannot (they
+    // throw TWO_SIDED_RECT_SHADOW_UNSUPPORTED when a shadow is requested).
+    // An unrequested rect never takes a caster slot (it would steal the implicit sun's), as before rect shadows existed.
     const shadowCandidates = physical.map((descriptor, index) => ({ descriptor, index }))
-      .filter(({ descriptor }) => descriptor.kind !== "rect-area");
-    const casters = new Set(resolveProductionShadowCasterIndices(
-      shadowCandidates.map(({ descriptor }) => descriptor), localShadowLights
-    ).map((index) => shadowCandidates[index]!.index));
+      .filter(({ descriptor }) => descriptor.kind !== "rect-area" || (descriptor.shadowRequested && descriptor.shadowDisabled !== true));
+    const selection = resolveProductionShadowCasterSelection(shadowCandidates.map(({ descriptor }) => descriptor), localShadowLights);
+    const casters = new Set(selection.indices.map((index) => shadowCandidates[index]!.index));
+    if (selection.dropped.length > 0) {
+      warnLocalShadowBudgetOnce(selection.dropped.map((index) => physical[shadowCandidates[index]!.index]!.name), localShadowLights,
+        perLightShadows !== undefined ? (atlas ? "shadows.atlas" : "lighting.maxShadowedLights") : `the ${tier} tier`);
+    }
     return physical.map((descriptor, index) => {
       const collected = createProductionRuntimeCollectedLight(descriptor, casters.has(index));
       const variance = resolveVarianceShadow(collected.kind, descriptor.shadowOptions);
-      const light = (perLightShadows !== undefined || descriptor.shadowOptions !== undefined) && collected.castsShadow && (collected.kind === "spot" || collected.kind === "point")
-        ? { ...collected, localShadow: { ...resolveLocalShadowSettings(descriptor.shadowOptions), ...(variance ? { variance } : {}) } }
+      const local = collected.castsShadow && (collected.kind === "spot" || collected.kind === "point" || collected.kind === "rect-area");
+      const atlasDefaults = atlas && local ? {
+        sharedTile: false,
+        mapSize: Math.max(atlas.minTileSize, Math.min(atlas.maxTileSize, (descriptor.shadowOptions as { mapSize?: number } | undefined)?.mapSize ?? atlas.maxTileSize)),
+        softness: atlas.softPcfRadius
+      } : undefined;
+      const rectDefaults = collected.kind === "rect-area" && local ? rectShadowSettings(collected) : undefined;
+      const light = (perLightShadows !== undefined || descriptor.shadowOptions !== undefined || rectDefaults) && local
+        ? { ...collected, localShadow: { ...rectDefaults, ...atlasDefaults, ...resolveLocalShadowSettings(descriptor.shadowOptions), ...(variance ? { variance } : {}) } }
         : collected;
       // GU47 E-B: the per-frame light update drives this light from the node's runtime handle.
       const node = prd02DescriptorNode(descriptor);
@@ -467,6 +486,44 @@ function legacyLightAim(node: AuraLightNode, part: number): (position: AuraVec3)
  * tier with no local slots (a scene whose only shadow request is one spot keeps that spot's shadow on Low). No second
  * directional and no unrequested light is added. Returns ascending light indices.
  */
+const localShadowBudgetWarnings = new Set<string>();
+/** One console warning per distinct over-budget set: shadowed lights past the budget still light the scene but cast no shadow. */
+function warnLocalShadowBudgetOnce(names: readonly string[], budget: number, source: string): void {
+  const message = `LOCAL_SHADOW_BUDGET_EXCEEDED: ${names.length} shadowed spot/point/rect light(s) exceed the local shadow budget of ${budget} set by ${source} and cast no shadow: ${names.slice(0, 6).join(", ")}${names.length > 6 ? ", ..." : ""}. Raise it with shadows.atlas({ maxLocalLights }) or lighting.maxShadowedLights (at most ${MAX_LOCAL_SHADOW_LIGHTS}), or set shadow: false on the less important lights.`;
+  if (localShadowBudgetWarnings.has(message)) return;
+  localShadowBudgetWarnings.add(message);
+  console.warn(message);
+}
+
+/**
+ * Local-atlas shadow settings of a rect area light: a spot-style tile from the emitter centre along its normal with a
+ * 120 degree field (`focus` of the default cone), and receiver PCF widened with the emitter's size so the penumbra
+ * scales with the light (a fixed-width approximation of the area light's penumbra, not a blocker search). Receivers more
+ * than 60 degrees off the emitter normal are outside the tile and stay lit.
+ */
+export function rectShadowSettings(light: CollectedLight): { readonly softness: number; readonly sharedTile: true } {
+  const size = Math.max(light.width ?? 1, light.height ?? 1);
+  return { softness: Math.max(1, Math.min(8, 2 + 3 * size)), sharedTile: true };
+}
+
+/** Caster selection plus the explicitly shadowed local lights that the budget left out (see `resolveProductionShadowCasterIndices`). */
+export function resolveProductionShadowCasterSelection(
+  descriptors: Parameters<typeof resolveProductionShadowCasterIndices>[0],
+  localShadowLights: number
+): { readonly indices: readonly number[]; readonly dropped: readonly number[] } {
+  const indices = resolveProductionShadowCasterIndices(descriptors, localShadowLights);
+  const kept = new Set(indices);
+  const dropped = descriptors
+    .map((descriptor, index) => ({ descriptor, index }))
+    .filter(({ descriptor, index }) => !kept.has(index) && isLocalShadowKind(descriptor.kind) && descriptor.shadowRequested && descriptor.shadowDisabled !== true)
+    .map(({ index }) => index);
+  return { indices, dropped };
+}
+
+function isLocalShadowKind(kind: string): boolean {
+  return kind === "spot" || kind === "point" || kind === "rect-area";
+}
+
 export function resolveProductionShadowCasterIndices(
   descriptors: readonly {
     readonly kind: string;
@@ -479,7 +536,7 @@ export function resolveProductionShadowCasterIndices(
 ): readonly number[] {
   const primary = resolveProductionShadowCasterIndex(descriptors);
   if (primary < 0) return [];
-  const isLocal = (kind: string): boolean => kind === "spot" || kind === "point";
+  const isLocal = isLocalShadowKind;
   const slots = Math.max(0, Math.floor(Number.isFinite(localShadowLights) ? localShadowLights : 0)) - (isLocal(descriptors[primary]!.kind) ? 1 : 0);
   if (slots <= 0) return [primary];
   const extra = descriptors

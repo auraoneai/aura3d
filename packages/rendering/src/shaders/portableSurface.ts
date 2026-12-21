@@ -59,7 +59,7 @@ vec4 auraGraphLocalShadowClip(int tile, int face, vec3 lightPosition, vec3 point
 }
 
 float auraGraphAtlasShadow(float kind, float slot, vec3 lightPosition, vec3 world, vec3 n, vec3 l) {
-  if (u_localShadowParams.x <= 0.0 || slot < 0.5 || kind < 0.5 || kind > 2.5) return 1.0;
+  if (u_localShadowParams.x <= 0.0 || slot < 0.5 || kind < 0.5 || kind > 3.5) return 1.0;
   int tile = int(slot + 0.5) - 1;
   int face = -1;
   if (kind < 1.5) {
@@ -123,7 +123,7 @@ fn auraGraphLocalShadowClip(tile: i32, face: i32, lightPosition: vec3f, point: v
   return aura.u_localShadowMatrices[u32(tile)] * vec4f(local, 1.0);
 }
 fn auraGraphAtlasShadow(kind: f32, slot: f32, lightPosition: vec3<f32>, world: vec3<f32>, n: vec3<f32>, l: vec3<f32>) -> f32 {
-  if (aura.u_localShadowParams.x <= 0.0 || slot < 0.5 || kind < 0.5 || kind > 2.5) { return 1.0; }
+  if (aura.u_localShadowParams.x <= 0.0 || slot < 0.5 || kind < 0.5 || kind > 3.5) { return 1.0; }
   var tile = i32(slot + 0.5) - 1;
   var cubeFace = -1;
   if (kind < 1.5) {

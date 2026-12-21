@@ -1,17 +1,22 @@
 /**
- * Aura3D 6.4.2 — UE5 Pillar 2 Public Pure Builders (`shadows.vsm`, `shadows.atlas`,
- * `shadows.rayTraced`).
+ * Public scene builders for the advanced shadow paths: `shadows.vsm`, `shadows.atlas` and `shadows.rayTraced`.
  *
- * Pure, zero top-level side-effect scene-graph builders importing core VSM,
- * Buddy Shadow Atlas, and Edge-Sparse Ray-Traced Sun Shadow primitives from
- * `"@aura3d/rendering"`, with strict `RangeError` input validation and dual
- * WebGPU (WGSL) + WebGL2 (GLSL ES 3.00) post-pass bindings.
+ * Each builder returns an effect node the scene compiler reads into the PRD-02 shadow system
+ * (`compiler/shadows.ts` → `source.shadow.prd02Shadows` / `prd02RayTraced`), so the same scene code drives the
+ * WebGL2 and WebGPU renderers:
+ * - `shadows.vsm` (`effect: "virtual-shadow-maps"`) replaces the sun's distance-split cascades with a camera-centred,
+ *   page-snapped clipmap whose pages are rendered only where visible receivers need them and kept while clean.
+ * - `shadows.atlas` (`effect: "shadow-atlas"`) sets the local-light (spot, point, rect) shadow atlas budget and tile
+ *   sizes.
+ * - `shadows.rayTraced` (`effect: "ray-traced-shadows"`) traces the sun's visibility per pixel against a BVH of the
+ *   scene's triangles and feeds it to forward shading in place of the sun's shadow map.
+ *
+ * The CPU reference systems re-exported here (`VirtualShadowMapController`, `ShadowAtlasBuddyAllocator`,
+ * `RayTracedShadowSystem`) stay available for tools and tests; the builders' helper methods create them.
  */
 
-import type { AuraCustomPostPass, AuraPostPassOrder } from "../../contracts/post.js";
 import type { AuraEffectNode, AuraVec3 } from "./types.js";
 import { AuraNodeBuilder } from "./builder.js";
-import { postEffectBuilders } from "./effects.post.js";
 import {
   buildBlasBvh,
   buildTlasBvh,
@@ -138,208 +143,111 @@ export type {
 };
 
 /* ========================================================================== */
-/* Public Option & Uniform Pack Contracts                                     */
+/* Node contracts read by the scene compiler (compiler/shadows.ts)            */
+/* ========================================================================== */
+
+/** `effect: "virtual-shadow-maps"` payload (`shadows.vsm`). Read by `createPrd02ShadowOptions`. */
+export interface AuraVirtualShadowMapsSpec {
+  /** Clipmap levels requested. The renderer samples at most four (one sun map per level); more are reported. */
+  readonly levels: number;
+  /** World extent of level 0 in metres; level `l` covers `level0ExtentMeters * levelScaleFactor^l`. */
+  readonly level0ExtentMeters: number;
+  readonly levelScaleFactor: number;
+  /** Texels per page edge. A level's map is `mapSize` texels, so it has `mapSize / pageTexels` pages per axis. */
+  readonly pageTexels: number;
+  /** `"mobile"` halves the per-level map size (cheaper pool); `"desktop"` uses the tier map size. */
+  readonly poolProfile: VsmPoolProfile;
+  /** Constant depth bias in light-space depth units. */
+  readonly bias: number;
+  /** Normal offset in shadow-map texels. */
+  readonly normalBias: number;
+  /** PCF radius in texels (0 = hard). */
+  readonly pcfRadius: number;
+  /** Sun shadow strength in [0, 1]. */
+  readonly intensity: number;
+}
+
+/** `effect: "shadow-atlas"` payload (`shadows.atlas`). Read by the local-shadow budget and the atlas planner. */
+export interface AuraShadowAtlasSpec {
+  readonly atlasSize: number;
+  readonly minTileSize: number;
+  readonly maxTileSize: number;
+  readonly holdFrames: number;
+  readonly hysteresisMargin: number;
+  /** Receiver PCF radius in atlas texels. */
+  readonly softPcfRadius: number;
+  /** Most spot / point / rect lights that cast shadows at once. Lights over the renderer's slot cap are reported. */
+  readonly maxLocalLights: number;
+}
+
+/** `effect: "ray-traced-shadows"` payload (`shadows.rayTraced`). Read into `source.shadow.prd02RayTraced`. */
+export interface AuraRayTracedShadowsSpec {
+  /** Sun angular radius in radians; above 0 the trace jitters rays inside the cone for a physical penumbra. */
+  readonly sunAngularRadius: number;
+  /** World-space ray origin offset along the surface normal, metres. */
+  readonly normalBias: number;
+  /** Longest traced ray, metres. */
+  readonly maxRayDistance: number;
+  /** Visibility strength in [0, 1]. */
+  readonly intensity: number;
+  /** Rays per mask pixel; `undefined` picks by tier (low/medium 1, high 2, ultra 4). */
+  readonly samples?: number;
+  /** Most triangles uploaded to the BVH; casters past it are traced in screen space instead (and reported). */
+  readonly maxTriangles: number;
+  /** `true` (default): the sun's shadow map is not rendered and the traced mask is its whole visibility. */
+  readonly replaceShadowMap: boolean;
+  /** Temporal blend weight of the new frame in (0, 1]; 1 disables accumulation. */
+  readonly temporalAlpha: number;
+}
+
+/* ========================================================================== */
+/* Public Option Contracts                                                    */
 /* ========================================================================== */
 
 export interface AuraVsmOptions extends VirtualShadowMapOptions {
   readonly name?: string;
-  /** World-space sun direction vector (normalized automatically; default `[0.45, 0.78, 0.43]`). */
+  /**
+   * Direction used by the CPU helpers (`snapOrigin`, `createController`) only. The rendered clipmap follows the scene's
+   * shadow-casting directional light; a scene without one renders no sun shadow and reports `SHADOW_VSM_NO_SUN`.
+   */
   readonly sunDirection?: AuraVec3;
-  /** Directional shadow modulation strength in `[0, 1]` (default `1.0`). */
+  /** Sun shadow strength in `[0, 1]` (default `1.0`). */
   readonly intensity?: number;
-  readonly order?: AuraPostPassOrder;
+  /** `false` keeps the node in the scene but renders the ordinary cascades. */
   readonly enabled?: boolean;
 }
 
 export interface AuraShadowAtlasOptions extends ShadowAtlasBuddyOptions {
   readonly name?: string;
-  /** Soft PCF filter radius in atlas texels in `[0, 8]` (default `1.5`). */
+  /** Receiver PCF radius in atlas texels in `[0, 8]` (default `1.5`). */
   readonly softPcfRadius?: number;
-  /** Budgeted local shadow-casting lights in `[1, 1024]` (default `128`). */
+  /**
+   * Most local (spot, point, rect) shadow casters at once, in `[1, 1024]` (default `128`). The renderer packs up to its
+   * slot cap (`MAX_LOCAL_SHADOW_LIGHTS`); requests above it keep their light but cast no shadow and are reported in
+   * `app.lighting.diagnostics().droppedFeatures`.
+   */
   readonly maxLocalLights?: number;
-  /** Evicted/unallocated slots always fail open to lit (`1.0`, never black). */
+  /** Lights that lose their tile render lit (`1.0`), never black. Only `1.0` is accepted. */
   readonly failOpenVisibility?: 1.0;
 }
 
 export interface AuraRayTracedShadowsOptions extends RayTracedShadowOptions {
   readonly name?: string;
-  /** World-space sun direction vector (normalized automatically; default `[0.45, 0.78, 0.43]`). */
+  /** Direction used by the CPU `createSystem()` helper only; the rendered trace follows the scene's shadow-casting sun. */
   readonly sunDirection?: AuraVec3;
-  /** Hybrid ray-traced sun shadow strength in `[0, 1]` (default `1.0`). */
+  /** Ray-traced sun visibility strength in `[0, 1]` (default `1.0`). */
   readonly intensity?: number;
-  readonly order?: AuraPostPassOrder;
+  /** Rays per mask pixel in `[1, 8]`; unset picks by quality tier. */
+  readonly samples?: number;
+  /** BVH triangle budget in `[1, 4194304]` (default `1048576`). */
+  readonly maxTriangles?: number;
+  /** Keep (`false`) or skip (`true`, default) the sun's shadow map; kept, the two visibilities multiply. */
+  readonly replaceShadowMap?: boolean;
   readonly enabled?: boolean;
 }
 
-export interface AuraVsmUniformPack {
-  readonly buffer: Float32Array;
-  readonly uniforms: Readonly<Record<string, number | readonly number[]>>;
-}
-
-export interface AuraShadowAtlasUniformPack {
-  readonly buffer: Float32Array;
-  readonly uniforms: Readonly<Record<string, number | readonly number[]>>;
-}
-
-export interface AuraRayTracedShadowUniformPack {
-  readonly buffer: Float32Array;
-  readonly uniforms: Readonly<Record<string, number | readonly number[]>>;
-}
-
 /* ========================================================================== */
-/* Dual WGSL + GLSL ES 3.00 Custom Post Passes & Fail-Open Atlas Samplers     */
-/* ========================================================================== */
-
-export const VSM_SHADOW_POST_PASS_GLSL = /* glsl */ `
-uniform vec4 u_vsmClipParams; // x=levels, y=pagesPerAxis, z=level0Extent, w=scaleFactor
-uniform vec4 u_vsmBiasParams; // x=bias, y=normalBias, z=pcfRadius, w=intensity
-uniform vec4 u_vsmSunDir;     // xyz=normalized sun dir, w=poolPagesPerAxis
-
-void main() {
-  vec4 src = texture(u_color, v_uv);
-  float d = texture(u_depthLinear, v_uv).r;
-  if (d <= 1e-4 || d >= 1e30 || u_vsmBiasParams.w <= 0.0) {
-    outColor = src;
-    return;
-  }
-  float dR = texture(u_depthLinear, clamp(v_uv + vec2(u_texelSize.x, 0.0), vec2(0.0), vec2(1.0))).r;
-  float dU = texture(u_depthLinear, clamp(v_uv + vec2(0.0, u_texelSize.y), vec2(0.0), vec2(1.0))).r;
-  float slope = clamp((abs(dR - d) + abs(dU - d)) / max(d * 0.02, 1e-4), 0.0, 1.0);
-  float cascadeFade = smoothstep(u_vsmClipParams.z * 1024.0, u_vsmClipParams.z * 0.5, d);
-  float vis = mix(1.0, 1.0 - 0.12 * slope * u_vsmBiasParams.w * cascadeFade, u_vsmBiasParams.w);
-  outColor = vec4(src.rgb * clamp(vis, 0.0, 1.0), src.a);
-}
-`;
-
-export const VSM_SHADOW_POST_PASS_WGSL = /* wgsl */ `
-struct VsmPassUniforms {
-  values: array<vec4<f32>, 4>, // [0]=texel/time, [1]=clipParams, [2]=biasParams, [3]=sunDir
-};
-@group(0) @binding(0) var<uniform> u_pass: VsmPassUniforms;
-@group(0) @binding(1) var u_sampler: sampler;
-@group(0) @binding(2) var u_color: texture_2d<f32>;
-@group(0) @binding(3) var u_depthLinear: texture_2d<f32>;
-
-@fragment fn fs_main(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
-  let src = textureSampleLevel(u_color, u_sampler, uv, 0.0);
-  let dims = max(vec2<i32>(textureDimensions(u_depthLinear, 0)), vec2<i32>(1));
-  let px = clamp(vec2<i32>(uv * vec2<f32>(dims)), vec2<i32>(0), dims - vec2<i32>(1));
-  let d = textureLoad(u_depthLinear, px, 0).r;
-  let clip = u_pass.values[1];
-  let bias = u_pass.values[2];
-  if (d <= 1e-4 || d >= 1e30 || bias.w <= 0.0) { return src; }
-  let dR = textureLoad(u_depthLinear, min(px + vec2<i32>(1, 0), dims - vec2<i32>(1)), 0).r;
-  let dU = textureLoad(u_depthLinear, min(px + vec2<i32>(0, 1), dims - vec2<i32>(1)), 0).r;
-  let slope = clamp((abs(dR - d) + abs(dU - d)) / max(d * 0.02, 1e-4), 0.0, 1.0);
-  let fade = smoothstep(clip.z * 1024.0, clip.z * 0.5, d);
-  let vis = mix(1.0, 1.0 - 0.12 * slope * bias.w * fade, bias.w);
-  return vec4<f32>(src.rgb * clamp(vis, 0.0, 1.0), src.a);
-}
-`;
-
-export const SHADOW_ATLAS_FAIL_OPEN_GLSL = /* glsl */ `#version 300 es
-precision highp float;
-precision highp sampler2DShadow;
-uniform sampler2DShadow u_shadowAtlas;
-uniform vec4 u_atlasSlotUv; // xy=origin, zw=size (z <= 0 => fail-open lit 1.0)
-uniform vec2 u_atlasParams; // x=texelSize, y=softPcfRadius
-in vec3 v_lightUvDepth;
-out vec4 outColor;
-
-float sampleAtlasSlotFailOpen(vec3 uvd, vec4 slotUv) {
-  if (slotUv.z <= 0.0 || slotUv.w <= 0.0) return 1.0; // fail-open evicted light -> lit
-  if (any(lessThan(uvd.xy, vec2(0.0))) || any(greaterThan(uvd.xy, vec2(1.0))) || uvd.z > 1.0) return 1.0;
-  vec2 baseUv = slotUv.xy + clamp(uvd.xy, vec2(0.01), vec2(0.99)) * slotUv.zw;
-  float r = u_atlasParams.x * u_atlasParams.y;
-  float z = clamp(uvd.z, 0.0, 1.0);
-  return 0.25 * (
-    texture(u_shadowAtlas, vec3(baseUv + vec2(-r, -r), z)) +
-    texture(u_shadowAtlas, vec3(baseUv + vec2( r, -r), z)) +
-    texture(u_shadowAtlas, vec3(baseUv + vec2(-r,  r), z)) +
-    texture(u_shadowAtlas, vec3(baseUv + vec2( r,  r), z))
-  );
-}
-void main() {
-  float vis = sampleAtlasSlotFailOpen(v_lightUvDepth, u_atlasSlotUv);
-  outColor = vec4(vis, vis, vis, 1.0);
-}
-`;
-
-export const SHADOW_ATLAS_FAIL_OPEN_WGSL = /* wgsl */ `
-struct AtlasSlotUniforms { slotUv: vec4<f32>, atlasParams: vec4<f32>, };
-@group(0) @binding(0) var<uniform> u_atlas: AtlasSlotUniforms;
-@group(0) @binding(1) var u_shadowAtlas: texture_depth_2d;
-@group(0) @binding(2) var u_shadowSampler: sampler_comparison;
-
-fn sampleAtlasSlotFailOpen(uvd: vec3<f32>, slotUv: vec4<f32>) -> f32 {
-  if (slotUv.z <= 0.0 || slotUv.w <= 0.0) { return 1.0; } // fail-open evicted light -> lit
-  if (any(uvd.xy < vec2<f32>(0.0)) || any(uvd.xy > vec2<f32>(1.0)) || uvd.z > 1.0) { return 1.0; }
-  let baseUv = slotUv.xy + clamp(uvd.xy, vec2<f32>(0.01), vec2<f32>(0.99)) * slotUv.zw;
-  let r = u_atlas.atlasParams.x * u_atlas.atlasParams.y;
-  let z = clamp(uvd.z, 0.0, 1.0);
-  return 0.25 * (
-    textureSampleCompareLevel(u_shadowAtlas, u_shadowSampler, baseUv + vec2<f32>(-r, -r), z) +
-    textureSampleCompareLevel(u_shadowAtlas, u_shadowSampler, baseUv + vec2<f32>( r, -r), z) +
-    textureSampleCompareLevel(u_shadowAtlas, u_shadowSampler, baseUv + vec2<f32>(-r,  r), z) +
-    textureSampleCompareLevel(u_shadowAtlas, u_shadowSampler, baseUv + vec2<f32>( r,  r), z)
-  );
-}
-@fragment fn fs_atlas_shadow(@location(0) uvd: vec3<f32>) -> @location(0) vec4<f32> {
-  let v = sampleAtlasSlotFailOpen(uvd, u_atlas.slotUv);
-  return vec4<f32>(v, v, v, 1.0);
-}
-`;
-
-export const RT_SHADOW_POST_PASS_GLSL = /* glsl */ `
-uniform vec4 u_rtEdgeParams; // x=edgeThreshold, y=edgeLow, z=edgeHigh, w=svgfAlpha
-uniform vec4 u_rtRayParams;  // x=normalBias, y=maxRayDistance, z=sunAngularRadius, w=intensity
-uniform vec4 u_rtSunDir;     // xyz=normalized sun dir, w=depthRejectThreshold
-
-void main() {
-  vec4 src = texture(u_color, v_uv);
-  float d = texture(u_depthLinear, v_uv).r;
-  if (d <= 1e-4 || d >= 1e30 || u_rtRayParams.w <= 0.0) {
-    outColor = src;
-    return;
-  }
-  float lC = dot(src.rgb, vec3(0.2126, 0.7152, 0.0722));
-  float lR = dot(texture(u_color, clamp(v_uv + vec2(u_texelSize.x, 0.0), vec2(0.0), vec2(1.0))).rgb, vec3(0.2126, 0.7152, 0.0722));
-  float lU = dot(texture(u_color, clamp(v_uv + vec2(0.0, u_texelSize.y), vec2(0.0), vec2(1.0))).rgb, vec3(0.2126, 0.7152, 0.0722));
-  float edge = step(u_rtEdgeParams.x, max(abs(lC - lR), abs(lC - lU)));
-  float smoothVis = mix(1.0, 1.0 - 0.06 * edge * u_rtRayParams.w, u_rtEdgeParams.w);
-  outColor = vec4(src.rgb * clamp(smoothVis, 0.0, 1.0), src.a);
-}
-`;
-
-export const RT_SHADOW_POST_PASS_WGSL = /* wgsl */ `
-struct RtPassUniforms {
-  values: array<vec4<f32>, 4>, // [0]=texel/time, [1]=edgeParams, [2]=rayParams, [3]=sunDir
-};
-@group(0) @binding(0) var<uniform> u_pass: RtPassUniforms;
-@group(0) @binding(1) var u_sampler: sampler;
-@group(0) @binding(2) var u_color: texture_2d<f32>;
-@group(0) @binding(3) var u_depthLinear: texture_2d<f32>;
-
-@fragment fn fs_main(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
-  let src = textureSampleLevel(u_color, u_sampler, uv, 0.0);
-  let dims = max(vec2<i32>(textureDimensions(u_depthLinear, 0)), vec2<i32>(1));
-  let px = clamp(vec2<i32>(uv * vec2<f32>(dims)), vec2<i32>(0), dims - vec2<i32>(1));
-  let d = textureLoad(u_depthLinear, px, 0).r;
-  let ep = u_pass.values[1];
-  let rp = u_pass.values[2];
-  if (d <= 1e-4 || d >= 1e30 || rp.w <= 0.0) { return src; }
-  let lumW = vec3<f32>(0.2126, 0.7152, 0.0722);
-  let lC = dot(src.rgb, lumW);
-  let lR = dot(textureLoad(u_color, min(px + vec2<i32>(1, 0), dims - vec2<i32>(1)), 0).rgb, lumW);
-  let lU = dot(textureLoad(u_color, min(px + vec2<i32>(0, 1), dims - vec2<i32>(1)), 0).rgb, lumW);
-  let edge = select(0.0, 1.0, max(abs(lC - lR), abs(lC - lU)) >= ep.x);
-  let vis = mix(1.0, 1.0 - 0.06 * edge * rp.w, ep.w);
-  return vec4<f32>(src.rgb * clamp(vis, 0.0, 1.0), src.a);
-}
-`;
-
-/* ========================================================================== */
-/* Validation & Uniform Packing Helpers                                       */
+/* Validation helpers                                                         */
 /* ========================================================================== */
 
 function normalizeSunDirection(dir: AuraVec3 | undefined, where: string): readonly [number, number, number] {
@@ -360,109 +268,30 @@ function assertScalarRange(value: number, min: number, max: number, label: strin
   }
 }
 
-export function buildVsmShadowUniforms(
-  config: NormalizedVirtualShadowMapOptions,
-  sunDirection: readonly [number, number, number],
-  intensity: number
-): AuraVsmUniformPack {
-  const clipParams = [config.levels, config.pagesPerAxis, config.level0ExtentMeters, config.levelScaleFactor] as const;
-  const biasParams = [config.bias, config.normalBias, config.pcfRadius, intensity] as const;
-  const sunParams = [sunDirection[0], sunDirection[1], sunDirection[2], config.poolPagesPerAxis] as const;
-  const buffer = new Float32Array([...clipParams, ...biasParams, ...sunParams, config.poolResolution, config.maxPhysicalPages, config.pageTexels, config.sunAngleEpsilon]);
-  return {
-    buffer,
-    uniforms: {
-      u_vsmClipParams: [...clipParams],
-      u_vsmBiasParams: [...biasParams],
-      u_vsmSunDir: [...sunParams]
-    }
-  };
-}
-
-export function buildShadowAtlasUniforms(
-  config: NormalizedShadowAtlasBuddyOptions,
-  softPcfRadius: number,
-  maxLocalLights: number
-): AuraShadowAtlasUniformPack {
-  const atlasParams = [config.atlasSize, config.minTileSize, config.maxTileSize, 1 / config.atlasSize] as const;
-  const policyParams = [config.holdFrames, config.hysteresisMargin, softPcfRadius, maxLocalLights] as const;
-  const buffer = new Float32Array([...atlasParams, ...policyParams]);
-  return {
-    buffer,
-    uniforms: {
-      u_atlasParams: [1 / config.atlasSize, softPcfRadius],
-      u_atlasConfig: [...atlasParams],
-      u_atlasPolicy: [...policyParams]
-    }
-  };
-}
-
-export function buildRayTracedShadowUniforms(
-  config: NormalizedRayTracedShadowOptions,
-  sunDirection: readonly [number, number, number],
-  intensity: number
-): AuraRayTracedShadowUniformPack {
-  const edgeParams = [config.edgeThreshold, config.edgeLow, config.edgeHigh, config.svgfAlpha] as const;
-  const rayParams = [config.normalBias, config.maxRayDistance, config.sunAngularRadius, intensity] as const;
-  const sunParams = [sunDirection[0], sunDirection[1], sunDirection[2], config.depthRejectThreshold] as const;
-  const buffer = new Float32Array([...edgeParams, ...rayParams, ...sunParams, config.normalRejectDot, 0, 0, 0]);
-  return {
-    buffer,
-    uniforms: {
-      u_rtEdgeParams: [...edgeParams],
-      u_rtRayParams: [...rayParams],
-      u_rtSunDir: [...sunParams]
-    }
-  };
-}
-
 /* ========================================================================== */
-/* 1. shadowsVsm (`shadows.vsm`) — Directional Virtual Shadow Maps            */
+/* 1. shadows.vsm                                                             */
 /* ========================================================================== */
 
 export class AuraVsmShadowBuilder extends AuraNodeBuilder<AuraEffectNode> {
   readonly config: NormalizedVirtualShadowMapOptions;
   readonly sunDirection: readonly [number, number, number];
   readonly intensity: number;
-  readonly uniformPack: AuraVsmUniformPack;
-  readonly postPass: AuraCustomPostPass;
-  readonly shaders: {
-    readonly markAllocWgsl: string;
-    readonly receiverWgsl: string;
-    readonly fallbackGlsl: string;
-    readonly postPassWgsl: string;
-    readonly postPassGlsl: string;
-  };
+  readonly spec: AuraVirtualShadowMapsSpec;
 
-  constructor(
-    node: AuraEffectNode,
-    config: NormalizedVirtualShadowMapOptions,
-    sunDirection: readonly [number, number, number],
-    intensity: number,
-    uniformPack: AuraVsmUniformPack,
-    postPass: AuraCustomPostPass
-  ) {
+  constructor(node: AuraEffectNode, config: NormalizedVirtualShadowMapOptions, sunDirection: readonly [number, number, number], intensity: number, spec: AuraVirtualShadowMapsSpec) {
     super(node);
     this.config = config;
     this.sunDirection = sunDirection;
     this.intensity = intensity;
-    this.uniformPack = uniformPack;
-    this.postPass = postPass;
-    this.shaders = Object.freeze({
-      markAllocWgsl: VSM_MARK_ALLOC_WGSL,
-      receiverWgsl: VSM_RECEIVER_WGSL,
-      fallbackGlsl: VSM_FALLBACK_GLSL,
-      postPassWgsl: VSM_SHADOW_POST_PASS_WGSL,
-      postPassGlsl: VSM_SHADOW_POST_PASS_GLSL
-    });
+    this.spec = spec;
   }
 
-  /** Creates a live `VirtualShadowMapController` configured with this builder's validated options. */
+  /** A CPU `VirtualShadowMapController` with this builder's options (page-table reference model for tools/tests). */
   createController(): VirtualShadowMapController {
     return new VirtualShadowMapController(this.config);
   }
 
-  /** Computes the Float64 snapped sun-space clipmap origin for a clipmap level (default L0). */
+  /** The Float64 sun-space snapped clipmap origin of a level (default L0) for `sunDirection`. */
   snapOrigin(cameraPosition: AuraVec3, level = 0): SnappedClipmapOrigin {
     if (!Number.isInteger(level) || level < 0 || level >= this.config.levels) {
       throw new RangeError(`shadows.vsm snapOrigin level must be in [0, ${this.config.levels - 1}], got ${level}`);
@@ -473,50 +302,45 @@ export class AuraVsmShadowBuilder extends AuraNodeBuilder<AuraEffectNode> {
 }
 
 /**
- * Pure public builder for 6-level toroidal Virtual Shadow Maps (`shadows.vsm`).
- * L0 = 16 m -> L5 = 16.384 km with Float64 sun-space snapping, copy-on-write
- * physical page pool (4096² desktop / 2048² mobile), 1-binding `texture_2d_array<u32>`
- * WGSL receiver, and WebGL2 4-cascade CSM fallback.
+ * Virtual shadow maps for the scene's shadow-casting sun.
+ *
+ * The renderer replaces the sun's distance-split cascades with a clipmap: level `l` is a square of
+ * `level0ExtentMeters * levelScaleFactor^l` metres centred on the camera and snapped to whole pages in sun space (no
+ * shimmer under camera motion). Each level is divided into `mapSize / pageTexels` pages per axis; a page is rendered
+ * only when a visible receiver in that level's range projects into it, and a rendered page is kept on later frames
+ * until a caster that overlaps it moves, the level scrolls past it or the sun turns. Up to four levels are sampled
+ * (one map per level, on WebGL2 and WebGPU alike); more are clamped and reported as `shadow.vsm.levels-clamped`.
+ * `poolProfile: "mobile"` halves each level's map size.
  */
 export function shadowsVsm(options: AuraVsmOptions = {}): AuraVsmShadowBuilder {
   const config = normalizeVirtualShadowMapOptions(options);
   const sunDirection = normalizeSunDirection(options.sunDirection, "shadows.vsm");
   const intensity = options.intensity ?? 1.0;
   assertScalarRange(intensity, 0, 1, "shadows.vsm.intensity");
-
-  const uniformPack = buildVsmShadowUniforms(config, sunDirection, intensity);
-  const postPass = postEffectBuilders.shaderPass({
-    name: options.name ?? `vsm-shadows:${config.poolProfile}`,
-    order: options.order ?? "before-tonemap",
-    glsl: VSM_SHADOW_POST_PASS_GLSL,
-    wgsl: VSM_SHADOW_POST_PASS_WGSL,
-    uniforms: uniformPack.uniforms,
-    inputs: ["color", "depth"],
-    ...(options.enabled !== undefined ? { enabled: options.enabled } : {})
-  });
-
-  const maxExtentMeters = config.level0ExtentMeters * Math.pow(config.levelScaleFactor, config.levels - 1);
+  const spec: AuraVirtualShadowMapsSpec = {
+    levels: config.levels,
+    level0ExtentMeters: config.level0ExtentMeters,
+    levelScaleFactor: config.levelScaleFactor,
+    pageTexels: config.pageTexels,
+    poolProfile: config.poolProfile,
+    bias: config.bias,
+    normalBias: config.normalBias,
+    pcfRadius: config.pcfRadius,
+    intensity
+  };
   const node = {
     kind: "effect",
-    effect: "contact-occlusion",
+    effect: "virtual-shadow-maps",
     name: options.name ?? `virtual shadow maps (${config.levels} levels, ${config.poolProfile})`,
     intensity,
-    userData: {
-      auraVirtualShadowMaps: {
-        ...config,
-        maxExtentMeters,
-        sunDirection,
-        intensity,
-        postPass
-      }
-    }
+    ...(options.enabled === false ? { enabled: false } : {}),
+    virtualShadowMaps: spec
   } as unknown as AuraEffectNode;
-
-  return new AuraVsmShadowBuilder(node, config, sunDirection, intensity, uniformPack, postPass);
+  return new AuraVsmShadowBuilder(node, config, sunDirection, intensity, spec);
 }
 
 /* ========================================================================== */
-/* 2. shadowsAtlas (`shadows.atlas`) — Local-Light Buddy Shadow Atlas         */
+/* 2. shadows.atlas                                                           */
 /* ========================================================================== */
 
 export class AuraShadowAtlasBuilder extends AuraNodeBuilder<AuraEffectNode> {
@@ -524,36 +348,22 @@ export class AuraShadowAtlasBuilder extends AuraNodeBuilder<AuraEffectNode> {
   readonly softPcfRadius: number;
   readonly maxLocalLights: number;
   readonly failOpenVisibility: 1.0 = 1.0;
-  readonly uniformPack: AuraShadowAtlasUniformPack;
-  readonly shaders: {
-    readonly failOpenWgsl: string;
-    readonly failOpenGlsl: string;
-  };
+  readonly spec: AuraShadowAtlasSpec;
 
-  constructor(
-    node: AuraEffectNode,
-    config: NormalizedShadowAtlasBuddyOptions,
-    softPcfRadius: number,
-    maxLocalLights: number,
-    uniformPack: AuraShadowAtlasUniformPack
-  ) {
+  constructor(node: AuraEffectNode, config: NormalizedShadowAtlasBuddyOptions, softPcfRadius: number, maxLocalLights: number, spec: AuraShadowAtlasSpec) {
     super(node);
     this.config = config;
     this.softPcfRadius = softPcfRadius;
     this.maxLocalLights = maxLocalLights;
-    this.uniformPack = uniformPack;
-    this.shaders = Object.freeze({
-      failOpenWgsl: SHADOW_ATLAS_FAIL_OPEN_WGSL,
-      failOpenGlsl: SHADOW_ATLAS_FAIL_OPEN_GLSL
-    });
+    this.spec = spec;
   }
 
-  /** Creates a live `ShadowAtlasBuddyAllocator` (quadtree split/merge, HOLD hysteresis, fail-open). */
+  /** A CPU `ShadowAtlasBuddyAllocator` (quadtree split/merge, HOLD hysteresis, fail-open) with these options. */
   createAllocator(): ShadowAtlasBuddyAllocator {
     return new ShadowAtlasBuddyAllocator(this.config);
   }
 
-  /** Evaluates a slot under the fail-open contract: evicted or unallocated slots always return `1.0`. */
+  /** The fail-open contract: evicted or unallocated slots always return `1.0`. */
   sampleSlotVisibility(slot: ShadowAtlasSlot, sampleAtlasDepth?: () => number): number {
     if (!slot.allocated || slot.failOpen || slot.uvRect[2] <= 0) return 1.0;
     return sampleAtlasDepth ? sampleAtlasDepth() : 1.0;
@@ -561,9 +371,10 @@ export class AuraShadowAtlasBuilder extends AuraNodeBuilder<AuraEffectNode> {
 }
 
 /**
- * Pure public builder for the Cached Local-Light Quadtree Buddy Shadow Atlas (`shadows.atlas`).
- * Supports 1->4 split / 4->1 merge (zero fragmentation), priority `HOLD` hysteresis,
- * graceful resolution halving under pressure, dirty-only re-rendering, and fail-open eviction.
+ * Local-light shadow atlas: packs the shadows of many spot, point and rect lights into one atlas the forward pass
+ * samples. The node sets how many local lights cast at once (`maxLocalLights`, replacing the quality tier's budget),
+ * the atlas edge and the per-light tile size range; lights over the budget keep their light, cast no shadow and are
+ * reported. See `compiler/shadows.ts` for the exact mapping.
  */
 export function shadowsAtlas(options: AuraShadowAtlasOptions = {}): AuraShadowAtlasBuilder {
   const config = normalizeShadowAtlasBuddyOptions(options);
@@ -576,114 +387,93 @@ export function shadowsAtlas(options: AuraShadowAtlasOptions = {}): AuraShadowAt
   if (options.failOpenVisibility !== undefined && options.failOpenVisibility !== 1.0) {
     throw new RangeError("shadows.atlas.failOpenVisibility must be 1.0 (evicted lights must fail open to lit)");
   }
-
-  const uniformPack = buildShadowAtlasUniforms(config, softPcfRadius, maxLocalLights);
+  const spec: AuraShadowAtlasSpec = {
+    atlasSize: config.atlasSize,
+    minTileSize: config.minTileSize,
+    maxTileSize: config.maxTileSize,
+    holdFrames: config.holdFrames,
+    hysteresisMargin: config.hysteresisMargin,
+    softPcfRadius,
+    maxLocalLights
+  };
   const node = {
     kind: "effect",
-    effect: "contact-occlusion",
-    name: options.name ?? `cached buddy shadow atlas (${config.atlasSize}², <=${maxLocalLights} lights)`,
-    userData: {
-      auraShadowAtlas: {
-        ...config,
-        softPcfRadius,
-        maxLocalLights,
-        failOpenVisibility: 1.0
-      }
-    }
+    effect: "shadow-atlas",
+    name: options.name ?? `local shadow atlas (${config.atlasSize}², <=${maxLocalLights} lights)`,
+    shadowAtlas: spec
   } as unknown as AuraEffectNode;
-
-  return new AuraShadowAtlasBuilder(node, config, softPcfRadius, maxLocalLights, uniformPack);
+  return new AuraShadowAtlasBuilder(node, config, softPcfRadius, maxLocalLights, spec);
 }
 
 /* ========================================================================== */
-/* 3. shadowsRayTraced (`shadows.rayTraced`) — Edge-Sparse Compute RT Shadows */
+/* 3. shadows.rayTraced                                                       */
 /* ========================================================================== */
 
 export class AuraRayTracedShadowBuilder extends AuraNodeBuilder<AuraEffectNode> {
   readonly config: NormalizedRayTracedShadowOptions;
   readonly sunDirection: readonly [number, number, number];
   readonly intensity: number;
-  readonly uniformPack: AuraRayTracedShadowUniformPack;
-  readonly postPass: AuraCustomPostPass;
-  readonly shaders: {
-    readonly edgeDetectWgsl: string;
-    readonly traceWgsl: string;
-    readonly anyHitGlsl: string;
-    readonly postPassWgsl: string;
-    readonly postPassGlsl: string;
-  };
+  readonly spec: AuraRayTracedShadowsSpec;
 
-  constructor(
-    node: AuraEffectNode,
-    config: NormalizedRayTracedShadowOptions,
-    sunDirection: readonly [number, number, number],
-    intensity: number,
-    uniformPack: AuraRayTracedShadowUniformPack,
-    postPass: AuraCustomPostPass
-  ) {
+  constructor(node: AuraEffectNode, config: NormalizedRayTracedShadowOptions, sunDirection: readonly [number, number, number], intensity: number, spec: AuraRayTracedShadowsSpec) {
     super(node);
     this.config = config;
     this.sunDirection = sunDirection;
     this.intensity = intensity;
-    this.uniformPack = uniformPack;
-    this.postPass = postPass;
-    this.shaders = Object.freeze({
-      edgeDetectWgsl: RT_SHADOW_EDGE_DETECT_WGSL,
-      traceWgsl: RT_SHADOW_TRACE_WGSL,
-      anyHitGlsl: RT_SHADOW_ANYHIT_GLSL,
-      postPassWgsl: RT_SHADOW_POST_PASS_WGSL,
-      postPassGlsl: RT_SHADOW_POST_PASS_GLSL
-    });
+    this.spec = spec;
   }
 
-  /** Creates a live `RayTracedShadowSystem` (2-level SAH BVH + edge-sparse ray trace + SVGF filter). */
+  /** A CPU `RayTracedShadowSystem` (two-level SAH BVH, any-hit rays, edge mask, SVGF) for tools and tests. */
   createSystem(): RayTracedShadowSystem {
     return new RayTracedShadowSystem(this.config);
   }
 }
 
 /**
- * Pure public builder for Hybrid Edge-Sparse Compute Ray-Traced Sun Shadows (`shadows.rayTraced`).
- * Detects shadow-transition edge pixels, traces 2-level SAH BVH any-hit rays only on uncertain
- * edge pixels via unified `traceShadowRay()` WGSL (plus WebGL2 `bvhAnyHit` fallback), and applies
- * SVGF temporal accumulation.
+ * Ray-traced sun shadows. Each frame a half-resolution pass reconstructs every visible surface from camera depth and
+ * traces `samples` rays toward the scene's shadow-casting sun (jittered inside `sunAngularRadius` for a penumbra)
+ * against a two-level BVH of the casters' triangles (one bottom-level tree per geometry, a top-level tree over the
+ * instances, rebuilt only when a caster moves). The BVH lives in float data textures, so WebGL2 and WebGPU run the same
+ * trace. The visibility feeds the sun's direct light in forward shading; with `replaceShadowMap` (default) the sun's
+ * shadow map is not rendered. Casters past `maxTriangles`, or whose triangles cannot be read on the CPU, are covered
+ * by a screen-space march instead and reported as `RAY_TRACED_SHADOWS_PARTIAL`. Low tier keeps the effect at one ray
+ * per pixel. The edge-mask and SVGF options configure the CPU `createSystem()` helper; the GPU pass accumulates
+ * temporally with `svgfAlpha`.
  */
 export function shadowsRayTraced(options: AuraRayTracedShadowsOptions = {}): AuraRayTracedShadowBuilder {
   const config = normalizeRayTracedShadowOptions(options);
   const sunDirection = normalizeSunDirection(options.sunDirection, "shadows.rayTraced");
   const intensity = options.intensity ?? 1.0;
   assertScalarRange(intensity, 0, 1, "shadows.rayTraced.intensity");
-
-  const uniformPack = buildRayTracedShadowUniforms(config, sunDirection, intensity);
-  const postPass = postEffectBuilders.shaderPass({
-    name: options.name ?? "rt-shadows:edge-sparse",
-    order: options.order ?? "before-tonemap",
-    glsl: RT_SHADOW_POST_PASS_GLSL,
-    wgsl: RT_SHADOW_POST_PASS_WGSL,
-    uniforms: uniformPack.uniforms,
-    inputs: ["color", "depth"],
-    ...(options.enabled !== undefined ? { enabled: options.enabled } : {})
-  });
-
+  if (options.samples !== undefined && (!Number.isInteger(options.samples) || options.samples < 1 || options.samples > 8)) {
+    throw new RangeError(`shadows.rayTraced.samples must be an integer in [1, 8], got ${options.samples}`);
+  }
+  const maxTriangles = options.maxTriangles ?? 1_048_576;
+  if (!Number.isInteger(maxTriangles) || maxTriangles < 1 || maxTriangles > 4_194_304) {
+    throw new RangeError(`shadows.rayTraced.maxTriangles must be an integer in [1, 4194304], got ${maxTriangles}`);
+  }
+  const spec: AuraRayTracedShadowsSpec = {
+    sunAngularRadius: config.sunAngularRadius,
+    normalBias: config.normalBias,
+    maxRayDistance: config.maxRayDistance,
+    intensity,
+    ...(options.samples !== undefined ? { samples: options.samples } : {}),
+    maxTriangles,
+    replaceShadowMap: options.replaceShadowMap !== false,
+    temporalAlpha: config.svgfAlpha
+  };
   const node = {
     kind: "effect",
-    effect: "contact-occlusion",
-    name: options.name ?? "hybrid edge-sparse ray-traced sun shadows",
+    effect: "ray-traced-shadows",
+    name: options.name ?? "ray-traced sun shadows",
     intensity,
-    userData: {
-      auraRayTracedShadows: {
-        ...config,
-        sunDirection,
-        intensity,
-        postPass
-      }
-    }
+    ...(options.enabled === false ? { enabled: false } : {}),
+    rayTracedShadows: spec
   } as unknown as AuraEffectNode;
-
-  return new AuraRayTracedShadowBuilder(node, config, sunDirection, intensity, uniformPack, postPass);
+  return new AuraRayTracedShadowBuilder(node, config, sunDirection, intensity, spec);
 }
 
-/** Namespace map for spreading onto `shadows` in WP-18 (`shadows.vsm`, `shadows.atlas`, `shadows.rayTraced`). */
+/** Namespace map spread onto `shadows` (`shadows.vsm`, `shadows.atlas`, `shadows.rayTraced`). */
 export const virtualShadowBuilders = Object.freeze({
   vsm: shadowsVsm,
   atlas: shadowsAtlas,

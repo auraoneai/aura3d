@@ -151,3 +151,42 @@ export function skinnedWorldBounds(item: RenderItem): Float32Array | null {
   }
   return null;
 }
+
+/**
+ * Virtual-shadow-map clipmap for the sun (`shadows.vsm`, compiled onto `prd02Shadows.vsm`). Level `l` is a square of
+ * `level0ExtentMeters * levelScaleFactor^l` metres centred on the camera and snapped to whole pages in sun space; each
+ * level has `mapSize / pageTexels` pages per axis. See `shadows/VirtualShadowClipmap.ts`.
+ */
+export interface VirtualShadowClipmapConfig {
+  /** Levels requested; the renderer samples at most four. */
+  readonly levels: number;
+  readonly level0ExtentMeters: number;
+  readonly levelScaleFactor: number;
+  readonly pageTexels: number;
+}
+
+/**
+ * Ray-traced sun shadows (`shadows.rayTraced`, compiled onto `source.shadow.prd02RayTraced`). Consumed by the contact
+ * shadow contributor, which traces a BVH of the casters instead of marching depth. See `shadows/RayTracedSunShadows.ts`.
+ */
+export interface RayTracedSunShadowConfig {
+  readonly sunAngularRadius: number;
+  readonly normalBias: number;
+  readonly maxRayDistance: number;
+  readonly intensity: number;
+  /** Rays per mask pixel; unset picks by tier. */
+  readonly samples?: number;
+  readonly maxTriangles: number;
+  /** True: the sun's shadow map is not rendered and the traced mask is the sun's whole visibility. */
+  readonly replaceShadowMap: boolean;
+  readonly temporalAlpha: number;
+}
+
+/** Local-light shadow atlas settings (`shadows.atlas`, compiled onto `prd02Shadows.atlas`). */
+export interface LocalShadowAtlasConfig {
+  readonly atlasSize: number;
+  readonly minTileSize: number;
+  readonly maxTileSize: number;
+  readonly softPcfRadius: number;
+  readonly maxLocalLights: number;
+}

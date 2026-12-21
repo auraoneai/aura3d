@@ -40,6 +40,7 @@ import { QUALITY_TIERS } from "../contracts/quality";
 import type { RenderItem } from "../contracts/renderItem";
 import type { RenderSource } from "../contracts/renderSource";
 import { prd02SubFlagOff, readPrd02KillSwitches, SUB_FLAG_CSM } from "../passes/Prd02SubFlags";
+import { rayTracedSunShadowsActive } from "./rayTracedActive";
 import { sceneFromSource } from "../renderer/RenderShared";
 import { Prd02ShadowSystem, type Prd02ShadowFrameUniforms, type ShadowSystemConfigInput, type ShadowSystemLocalLight } from "./ShadowSystem";
 import { cameraDepthOf, clipRangeFromViewProjection, type CascadeFitterCameraDepth } from "./DirectionalCascadeFitter";
@@ -92,6 +93,10 @@ interface Prd02ShadowsConfigLike {
   readonly fit?: ShadowSystemConfigInput["fit"];
   /** `defaulted`: turned on by the 6.0 visual defaults, not authored, so the runtime governor may step it down. */
   readonly contactHardening?: { readonly lightSize?: number; readonly defaulted?: boolean; readonly maxRadiusTexels?: number; readonly balanced?: boolean; readonly economy?: boolean };
+  /** `shadows.vsm`: the sun renders as a virtual-shadow-map clipmap (`VirtualShadowClipmap.ts`). */
+  readonly vsm?: ShadowSystemConfigInput["vsm"];
+  /** `shadows.atlas`: local atlas edge, tile sizes and budget. */
+  readonly atlas?: ShadowSystemConfigInput["atlas"];
 }
 
 interface ShadowOptionsLike {
@@ -139,7 +144,8 @@ export function prd02ShadowConfig(
   const fit = fixedShadowBoxOf(compiled?.fit);
   // A fixed `shadow.fit` box is one cascade by definition (5.7.0).
   const request = compiled?.requestedCascadeCount ?? compiled?.cascades ?? options?.cascadeCount ?? tier.shadow.cascades;
-  const cascades = fit || !csmOn ? 1 : clampCascades(compiled?.cascades ?? request);
+  const vsm = !fit && compiled?.vsm && Number.isFinite(compiled.vsm.levels) && compiled.vsm.levels >= 1 ? compiled.vsm : undefined;
+  const cascades = fit || !csmOn ? 1 : vsm ? clampCascades(vsm.levels) : clampCascades(compiled?.cascades ?? request);
   const far = cameraFar ?? 200;
   return {
     enabled: (compiled?.enabled ?? true) && options?.enabled !== false,
@@ -161,6 +167,8 @@ export function prd02ShadowConfig(
     ...(isShadowPcfTapTier(compiled?.pcfTapTier) ? { pcfTapTier: compiled.pcfTapTier } : {}),
     ...(typeof compiled?.softness === "number" && Number.isFinite(compiled.softness) ? { softness: compiled.softness } : {}),
     ...(fit ? { fit } : {}),
+    ...(vsm ? { vsm } : {}),
+    ...(compiled?.atlas ? { atlas: compiled.atlas } : {}),
     // Contact hardening needs a soft filter; `softness` is then the radius at the contact point.
     ...(filter !== "hard" && filter !== "vsm" && compiled?.softness !== 0 && (filter === "pcss" || (compiled?.contactHardening?.lightSize ?? 0) > 0)
       ? { contactHardening: {
@@ -187,7 +195,14 @@ function fixedShadowBoxOf(fit: Prd02ShadowsConfigLike["fit"]): ShadowSystemConfi
   return fit;
 }
 
-/** A shadow-casting spot / point light of the compiled source and its PRD-02 shadow-system input. */
+/** Half-angle of a rect area light's shadow tile: receivers within 60 degrees of the emitter normal are shadowed. */
+export const RECT_SHADOW_HALF_ANGLE = Math.PI / 3;
+/** Shadow tile depth range of a rect area light without a finite range, metres. */
+export const RECT_SHADOW_DEFAULT_RANGE = 40;
+/** Local shadow tile edge on the Low tier (the default tile is 256 px). */
+export const LOW_TIER_LOCAL_TILE_SIZE = 128;
+
+/** A shadow-casting spot / point / rect light of the compiled source and its PRD-02 shadow-system input. */
 export interface Prd02LocalShadowLight {
   readonly input: ShadowSystemLocalLight;
   readonly light: CollectedLight;
@@ -206,16 +221,18 @@ export function prd02LocalShadowLights(source: SourceLike): readonly Prd02LocalS
   const out: Prd02LocalShadowLight[] = [];
   for (const light of collected) {
     if (!light.castsShadow || !isLightVisibleInHierarchy(light.source, root)) continue;
-    if (light.kind !== "spot" && light.kind !== "point") continue;
+    if (light.kind !== "spot" && light.kind !== "point" && light.kind !== "rect-area") continue;
+    // A rect area light casts from its centre along its normal through a spot-style tile (RECT_SHADOW_HALF_ANGLE).
+    const rect = light.kind === "rect-area";
     out.push({
       light,
       input: {
         shadowIndex: out.length,
-        kind: light.kind,
+        kind: light.kind === "point" ? "point" : "spot",
         position: light.position,
-        direction: light.kind === "spot" ? light.direction : [0, -1, 0],
-        range: light.range,
-        ...(light.kind === "spot" ? { outerAngleRadians: light.spotAngle } : {}),
+        direction: light.kind === "point" ? [0, -1, 0] : light.direction,
+        range: rect ? (light.range > 0 ? light.range : RECT_SHADOW_DEFAULT_RANGE) : light.range,
+        ...(light.kind === "spot" ? { outerAngleRadians: light.spotAngle } : rect ? { outerAngleRadians: RECT_SHADOW_HALF_ANGLE } : {}),
         ...(light.localShadow?.variance ? { variance: light.localShadow.variance } : {}),
         // Per-light local shadows: one atlas block per light, sized and clipped by the light's own settings.
         ...(light.localShadow && !light.localShadow.sharedTile ? {
@@ -483,10 +500,16 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
   const concrete = input.camera as (Camera & { near?: number; far?: number }) | undefined;
   const camera = concrete?.viewProjectionMatrix ? concrete : observed?.camera ?? input.frameCamera;
   if (!camera?.viewProjectionMatrix) return bail("no-camera");
-  const sun = prd02SunDirection(input.source);
+  // `shadows.rayTraced({ replaceShadowMap: true })`: the traced mask is the sun's whole visibility, so its map is not
+  // rendered while the trace publishes (one-frame lag: a frame that fails to trace brings the map back next frame).
+  const tracedSun = rayTracedSunShadowsActive(input.device)
+    && (shadowOptionsOf(input.source) as { prd02RayTraced?: { replaceShadowMap?: boolean } } | undefined)?.prd02RayTraced?.replaceShadowMap === true;
+  const sun = tracedSun ? null : prd02SunDirection(input.source);
   const localLights = prd02LocalShadowLights(input.source);
-  if (!sun && localLights.length === 0) return bail("no-sun");
+  if (!sun && localLights.length === 0) return bail(tracedSun ? "ray-traced-sun" : "no-sun");
   const tier = input.tier ?? QUALITY_TIERS.high;
+  // Low tier: local casters keep their shadow on a cheaper tile instead of losing it.
+  const lowTier = tier === QUALITY_TIERS.low || tier.shadow === QUALITY_TIERS.low.shadow;
   const baseConfig = prd02ShadowConfig(input.source, input.flags, tier, camera.far);
   const collected = (input.source as { collectedLights?: Iterable<CollectedLight> })?.collectedLights;
   const sunLight = sun && collected ? Array.from(collected).find(light => light.kind === "directional" && light.castsShadow && isLightVisibleInHierarchy(light.source, sceneFromSource(input.source as RenderSource)?.root)) : undefined;
@@ -673,7 +696,9 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
     sun: sun ? { direction: sun } : null,
     casters: input.items,
     // GU47 eint (EB-3): local (spot / point) tiles render here too; the forward pass samples them.
-    localLights: localLights.map((light) => light.input),
+    localLights: localLights.map((light) => lowTier && light.input.size === undefined && !light.input.cubeBlock
+      ? { ...light.input, size: LOW_TIER_LOCAL_TILE_SIZE } : light.input),
+    ...(config.vsm && input.receivers ? { vsmReceivers: input.receivers } : {}),
     flags: input.flags,
     tier,
     ...(cascadeUse ? { cascadeUse } : {})
