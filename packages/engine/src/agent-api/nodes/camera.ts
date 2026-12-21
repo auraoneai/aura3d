@@ -195,9 +195,10 @@ function perspectiveProjectionOptions(options: Omit<AuraCameraSpec, "mode">): Pi
   };
 }
 
-function cameraViewOptions(options: Omit<AuraCameraSpec, "mode">): Pick<AuraCameraSpec, "up" | "layers"> {
+function cameraViewOptions(options: Omit<AuraCameraSpec, "mode">): Pick<AuraCameraSpec, "up" | "roll" | "layers"> {
   return {
     ...(options.up !== undefined ? { up: options.up } : {}),
+    ...(options.roll !== undefined ? { roll: options.roll } : {}),
     ...(options.layers !== undefined ? { layers: options.layers } : {})
   };
 }
@@ -231,6 +232,7 @@ export const camera = /* @__PURE__ */ lazyNamespace(() => {
     target: options.target ?? [0, 0.8, 0],
     fov: options.fov ?? 45,
     ...(options.up !== undefined ? { up: options.up } : {}),
+    ...(options.roll !== undefined ? { roll: options.roll } : {}),
     ...perspectiveProjectionOptions(options),
     ...resolvePerspectiveShiftOptions(options),
     ...(options.depth !== undefined ? { depth: options.depth } : {}),
@@ -433,6 +435,7 @@ export const camera = /* @__PURE__ */ lazyNamespace(() => {
     target: options.target ?? [0, 0.8, 0],
     orthographicSize: options.orthographicSize ?? 1.4,
     ...(options.up !== undefined ? { up: options.up } : {}),
+    ...(options.roll !== undefined ? { roll: options.roll } : {}),
     ...(options.viewOffset !== undefined ? { viewOffset: options.viewOffset } : {}),
     ...(options.depth !== undefined ? { depth: options.depth } : {}),
     ...(options.layers !== undefined ? { layers: options.layers } : {})
@@ -478,6 +481,7 @@ export const camera = /* @__PURE__ */ lazyNamespace(() => {
         target[2] + Math.cos(azimuth) * horizontal
       ],
       ...(options.up !== undefined ? { up: options.up } : {}),
+      ...(options.roll !== undefined ? { roll: options.roll } : {}),
       ...(options.viewOffset !== undefined ? { viewOffset: options.viewOffset } : {}),
       ...(options.depth !== undefined ? { depth: options.depth } : {}),
       ...(options.layers !== undefined ? { layers: options.layers } : {})
