@@ -93,7 +93,7 @@ export function buildFcV64SceneNodes(venue: VenueId, accent: string, reducedMoti
     resolution: reducedMotion ? 33 : 49,
     density: { low: 4, medium: 12, high: 20, ultra: 28 },
     radius: { low: 20, medium: 36, high: 52, ultra: 68 },
-    bladeHeight: [0.11, 0.24],
+    bladeHeight: [0.05, 0.12],
     bladeWidth: 0.032,
     colorFromTerrain: false,
     tipColor: VENUE_GRASS_TIP[venue] ?? "#58a83c",

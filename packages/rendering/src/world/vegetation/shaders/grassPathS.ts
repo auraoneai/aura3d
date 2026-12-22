@@ -26,17 +26,19 @@ export const GRASS_PATH_S_PORTABLE_BINDINGS: readonly PortableShaderBinding[] = 
   { name: "u_grassChunk", kind: "vec4" },
   { name: "u_grassBladeCount", kind: "float" },
   { name: "u_grassRadius", kind: "float" },
-  { name: "u_grassBladeHeight", kind: "float" },
+  { name: "u_grassBladeHeight", kind: "vec2" },
   { name: "u_grassBladeWidth", kind: "float" },
   { name: "u_terrain", kind: "vec4" },
   { name: "u_heightScale", kind: "float" },
   { name: "u_heightTexSize", kind: "vec2" },
+  { name: "u_grassMaskSize", kind: "vec2" },
   { name: "u_windDirStrength", kind: "vec4" },
   { name: "u_windGust", kind: "vec4" },
   { name: "u_grassColor", kind: "vec4" },
   { name: "u_tipColor", kind: "vec3" },
   { name: "u_cards", kind: "float" },
-  { name: "u_height", kind: "texture2d" }
+  { name: "u_height", kind: "texture2d" },
+  { name: "u_grassMask", kind: "texture2d" }
 ];
 
 export const GRASS_PATH_S_VERT_GLSL = /* glsl */ `#version 300 es
@@ -49,12 +51,14 @@ uniform vec3 u_cameraPosition;
 uniform vec4 u_grassChunk;       // chunk origin xz, chunk size, seed
 uniform float u_grassBladeCount;
 uniform float u_grassRadius;
-uniform float u_grassBladeHeight;
+uniform vec2 u_grassBladeHeight;   // shortest, tallest (m)
 uniform float u_grassBladeWidth;
 uniform vec4 u_terrain;          // terrain origin xz, size xz
 uniform float u_heightScale;
 uniform vec2 u_heightTexSize;
 uniform highp sampler2D u_height;
+uniform vec2 u_grassMaskSize;
+uniform highp sampler2D u_grassMask; // r < 0.5: bare ground
 uniform vec4 u_windDirStrength;  // dir xz, strength, time (s)
 uniform vec4 u_windGust;         // gust strength, 1 / gust scale
 uniform vec4 u_grassColor;       // base rgb, tip mix
@@ -90,13 +94,14 @@ void main() {
   vec2 cell = vec2(mod(fi, n), floor(fi / n)) / n;
   vec2 xz = u_grassChunk.xy + (cell + (h.xy * 0.9 + 0.05) / n) * u_grassChunk.z;
   float yaw = h.z * 6.2831853;
-  float height = u_grassBladeHeight * (0.6 + 0.8 * h.w);
+  float height = mix(u_grassBladeHeight.x, u_grassBladeHeight.y, h.w);
   float bend = 0.15 + 0.35 * h.y;
   float phase = h.x * 6.2831853;
   vec2 tuv = (xz - u_terrain.xy) / u_terrain.zw;
   bool inside = tuv.x >= 0.0 && tuv.y >= 0.0 && tuv.x <= 1.0 && tuv.y <= 1.0;
   float d = distance(u_cameraPosition.xz, xz);
-  if (!inside || d > u_grassRadius * (0.5 + 0.5 * h.w) || fi >= u_grassBladeCount) height = 0.0;
+  bool bare = inside && texelFetch(u_grassMask, ivec2(min(tuv * u_grassMaskSize, u_grassMaskSize - 1.0)), 0).r < 0.5;
+  if (!inside || bare || d > u_grassRadius * (0.5 + 0.5 * h.w) || fi >= u_grassBladeCount) height = 0.0;
   vec3 root = vec3(xz.x, heightBilinear(xz), xz.y);
   float t;
   vec3 p;
@@ -186,13 +191,15 @@ fn vs_main(@location(0) a_blade: vec2<f32>, @builtin(instance_index) instance: u
   let cell = vec2<f32>(fi - n * floor(fi / n), floor(fi / n)) / n;
   let xz = aura.u_grassChunk.xy + (cell + (h.xy * 0.9 + vec2<f32>(0.05)) / n) * aura.u_grassChunk.z;
   let yaw = h.z * 6.2831853;
-  var height = aura.u_grassBladeHeight * (0.6 + 0.8 * h.w);
+  var height = mix(aura.u_grassBladeHeight.x, aura.u_grassBladeHeight.y, h.w);
   let bend = 0.15 + 0.35 * h.y;
   let phase = h.x * 6.2831853;
   let tuv = (xz - aura.u_terrain.xy) / aura.u_terrain.zw;
   let inside = tuv.x >= 0.0 && tuv.y >= 0.0 && tuv.x <= 1.0 && tuv.y <= 1.0;
   let d = distance(aura.u_cameraPosition.xz, xz);
-  if (!inside || d > aura.u_grassRadius * (0.5 + 0.5 * h.w) || fi >= aura.u_grassBladeCount) { height = 0.0; }
+  let maskTexel = vec2<i32>(clamp(tuv * aura.u_grassMaskSize, vec2<f32>(0.0), aura.u_grassMaskSize - vec2<f32>(1.0)));
+  let bare = textureLoad(u_grassMaskTexture, maskTexel, 0).r < 0.5;
+  if (!inside || bare || d > aura.u_grassRadius * (0.5 + 0.5 * h.w) || fi >= aura.u_grassBladeCount) { height = 0.0; }
   let root = vec3<f32>(xz.x, heightBilinear(xz), xz.y);
   var t: f32;
   var p: vec3<f32>;

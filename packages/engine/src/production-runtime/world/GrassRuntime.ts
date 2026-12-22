@@ -30,11 +30,11 @@ import {
   grassChunkRing,
   grassPathSShaderSources
 } from "@aura3d/rendering/world";
-import { colorToRgba } from "../../agent-api/colorUtils.js";
+import { colorToLinearRgba } from "../../agent-api/colorUtils.js";
 import { grassRecords, windRecords } from "../../agent-api/compiler/world.js";
 import { normalizeWind } from "../../agent-api/world/wind.js";
 import { resolveTierValue, terrainRecordFor, type TerrainRecord } from "../../agent-api/world/terrain.js";
-import type { AuraGrassNode, AuraGrassOptions } from "../../agent-api/world/scatter.js";
+import { grassGrowthMask, type AuraGrassNode, type AuraGrassOptions, type GrassGrowthMask } from "../../agent-api/world/scatter.js";
 import { tierForSettings } from "./WorldFramePasses.js";
 import type { AuraWorldQualityTier } from "../../agent-api/world/types.js";
 
@@ -49,6 +49,9 @@ interface GrassNodeState {
   cardVB: RenderBuffer | null;
   cardIB: RenderBuffer | null;
   heightTex: Texture | null;
+  /** `exclude` / `onLayers` growth mask; undefined until the first draw, null when grass grows everywhere. */
+  mask: GrassGrowthMask | null | undefined;
+  maskTex: Texture | null;
 }
 
 interface GrassDeviceState {
@@ -73,7 +76,7 @@ function stateFor(device: RenderDevice): GrassDeviceState {
 export function registerGrassNode(node: AuraGrassNode): boolean {
   const record = terrainRecordFor(node.options.terrain.id);
   if (!record) return false;
-  nodes.set(node.id, { node, record, bladeVB: null, bladeIB: null, cardVB: null, cardIB: null, heightTex: null });
+  nodes.set(node.id, { node, record, bladeVB: null, bladeIB: null, cardVB: null, cardIB: null, heightTex: null, mask: undefined, maskTex: null });
   return true;
 }
 
@@ -84,6 +87,7 @@ export function unregisterGrassNode(id: string): void {
   st.bladeIB?.dispose();
   st.cardVB?.dispose();
   st.cardIB?.dispose();
+  st.maskTex?.dispose();
   nodes.delete(id);
 }
 
@@ -127,12 +131,34 @@ function heightTexture(ds: GrassDeviceState, record: TerrainRecord): Texture | n
   return t;
 }
 
-function tierOpts(node: AuraGrassNode, tier: string): { radius: number; density: number; bladeHeight: number; bladeWidth: number } {
+function maskTexture(st: GrassNodeState): Texture {
+  if (st.maskTex) return st.maskTex;
+  const mask = st.mask;
+  const data = new Uint8Array((mask ? mask.data.length : 1) * 4).fill(255);
+  if (mask) for (let i = 0; i < mask.data.length; i += 1) data[i * 4] = mask.data[i]!;
+  return st.maskTex = new Texture({ width: mask?.columns ?? 1, height: mask?.rows ?? 1, format: "rgba8", colorSpace: "linear", label: `prd10.grass.${st.node.id}.mask`, data });
+}
+
+/** False when no blade of the chunk can grow: it lies outside the terrain rectangle or on masked ground only. */
+export function grassChunkGrows(chunk: { readonly originX: number; readonly originZ: number; readonly size: number },
+  record: Pick<TerrainRecord, "origin" | "size">, mask: GrassGrowthMask | null | undefined): boolean {
+  const u0 = (chunk.originX - record.origin[0]) / record.size[0], u1 = u0 + chunk.size / record.size[0];
+  const v0 = (chunk.originZ - record.origin[2]) / record.size[1], v1 = v0 + chunk.size / record.size[1];
+  if (u1 < 0 || v1 < 0 || u0 > 1 || v0 > 1) return false;
+  if (!mask) return true;
+  const cell = (value: number, count: number): number => Math.max(0, Math.min(count - 1, Math.floor(value * count)));
+  for (let row = cell(v0, mask.rows); row <= cell(v1, mask.rows); row += 1) {
+    for (let column = cell(u0, mask.columns); column <= cell(u1, mask.columns); column += 1) if (mask.data[row * mask.columns + column] !== 0) return true;
+  }
+  return false;
+}
+
+function tierOpts(node: AuraGrassNode, tier: string): { radius: number; density: number; bladeHeight: readonly [number, number]; bladeWidth: number } {
   const o = node.options as AuraGrassOptions;
   return {
     radius: resolveTierValue<number>(o.radius ?? { low: 15, medium: 30, high: 45, ultra: 60 }, tier as AuraWorldQualityTier) ?? 30,
     density: resolveTierValue<number>(o.density ?? { low: 0, medium: 10, high: 20, ultra: 32 }, tier as AuraWorldQualityTier) ?? 0,
-    bladeHeight: o.bladeHeight?.[1] ?? 0.42,
+    bladeHeight: o.bladeHeight ?? [0.18, 0.42],
     bladeWidth: o.bladeWidth ?? 0.035
   };
 }
@@ -179,7 +205,10 @@ export function grassOpaquePass(ctx: FrameContributorContext): RenderPass {
         const heightTex = st.heightTex ??= heightTexture(ds, st.record);
         if (!heightTex) continue;
         const g = st.record.grid!;
-        const ring = grassChunkRing([camera.position[0], camera.position[2]], o.radius, GRASS_CHUNK_SIZE);
+        if (st.mask === undefined) st.mask = grassGrowthMask(st.node.options, st.record);
+        const maskTex = maskTexture(st);
+        const ring = grassChunkRing([camera.position[0], camera.position[2]], o.radius, GRASS_CHUNK_SIZE)
+          .filter((chunk) => grassChunkGrows(chunk, st.record, st.mask));
         // Low tier with density 0 (the default) still draws sparse cards: 1.25 cards per m² before the 1/8 thinning.
         const density = o.density > 0 ? o.density : 10;
         const perChunk = Math.min(1024, Math.max(1, Math.round(density * GRASS_CHUNK_SIZE * GRASS_CHUNK_SIZE * (useCards ? 0.125 : 1))));
@@ -190,7 +219,7 @@ export function grassOpaquePass(ctx: FrameContributorContext): RenderPass {
           ? (st.cardIB ??= device.createBuffer("index", grassCardIndices().byteLength, grassCardIndices()))
           : (st.bladeIB ??= device.createBuffer("index", grassBladeIndices().byteLength, grassBladeIndices()));
         const base = st.node.options.colorFromTerrain === false ? [0.4, 0.5, 0.2] : [0.25, 0.42, 0.14];
-        const tip = st.node.options.tipColor ? colorToRgba(st.node.options.tipColor) : [0.55, 0.7, 0.3, 1] as const;
+        const tip = st.node.options.tipColor ? colorToLinearRgba(st.node.options.tipColor) : [0.55, 0.7, 0.3, 1] as const;
         for (const chunk of ring) {
           const uniforms = new Map<string, UniformValue>([
             ["u_viewProjection", camera.viewProjectionMatrix],
@@ -198,12 +227,14 @@ export function grassOpaquePass(ctx: FrameContributorContext): RenderPass {
             ["u_grassChunk", new Float32Array([chunk.originX, chunk.originZ, chunk.size, chunk.seed])],
             ["u_grassBladeCount", perChunk],
             ["u_grassRadius", o.radius],
-            ["u_grassBladeHeight", o.bladeHeight],
+            ["u_grassBladeHeight", new Float32Array(o.bladeHeight)],
             ["u_grassBladeWidth", o.bladeWidth],
             ["u_terrain", new Float32Array([st.record.origin[0], st.record.origin[2], st.record.size[0], st.record.size[1]])],
             ["u_heightScale", st.record.heightScale],
             ["u_heightTexSize", new Float32Array([g.columns, g.rows])],
             ["u_height", new TextureBinding({ name: "u_height", texture: heightTex, sampler: NEAREST })],
+            ["u_grassMaskSize", new Float32Array([maskTex.width, maskTex.height])],
+            ["u_grassMask", new TextureBinding({ name: "u_grassMask", texture: maskTex, sampler: NEAREST })],
             ["u_windDirStrength", windDirStrength],
             ["u_windGust", windGust],
             ["u_grassColor", new Float32Array([base[0]!, base[1]!, base[2]!, 0.8])],

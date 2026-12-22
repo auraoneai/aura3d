@@ -100,7 +100,7 @@ export function buildDiamondV64SceneNodes(
       ? { low: 1, medium: 2, high: 4, ultra: 6 }
       : { low: 4, medium: 12, high: 20, ultra: 28 },
     radius: { low: 24, medium: 42, high: 62, ultra: 84 },
-    bladeHeight: park.id === "lunar" ? [0.06, 0.14] : [0.12, 0.26],
+    bladeHeight: park.id === "lunar" ? [0.03, 0.07] : [0.04, 0.1],
     bladeWidth: 0.032,
     colorFromTerrain: false,
     tipColor: PARK_GRASS_TIP[park.id] ?? "#68b044",

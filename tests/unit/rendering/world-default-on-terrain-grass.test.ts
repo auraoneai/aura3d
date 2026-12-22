@@ -17,10 +17,11 @@ import { terrainPathSShaderSources, grassPathSShaderSources } from "../../../pac
 import { splatBakeShaderSources } from "../../../packages/rendering/src/world/terrain/SplatBake";
 import { createNativeShaderSources } from "../../../packages/rendering/src/WebGPUDevice";
 import { MockRenderDevice } from "../../../packages/rendering/src/RenderDevice";
-import { worldTerrain } from "../../../packages/engine/src/agent-api/world/terrain";
-import { worldGrass, worldScatter } from "../../../packages/engine/src/agent-api/world/scatter";
+import { terrainRecordFor, worldTerrain } from "../../../packages/engine/src/agent-api/world/terrain";
+import { worldSpline } from "../../../packages/engine/src/agent-api/world/spline";
+import { grassGrowthMask, worldGrass, worldScatter } from "../../../packages/engine/src/agent-api/world/scatter";
 import { grassRecords, scatterRecords } from "../../../packages/engine/src/agent-api/compiler/world";
-import { grassNodeIds, grassOpaquePass, grassProgramStatus, syncGrassNodes, unregisterGrassNode } from "../../../packages/engine/src/production-runtime/world/GrassRuntime";
+import { grassChunkGrows, grassNodeIds, grassOpaquePass, grassProgramStatus, syncGrassNodes, unregisterGrassNode } from "../../../packages/engine/src/production-runtime/world/GrassRuntime";
 import { terrainAfterOpaquePass, terrainProgramStatus } from "../../../packages/engine/src/production-runtime/world/TerrainRuntime";
 import { lowerScatterNode, scatterPlacementTransforms } from "../../../packages/engine/src/agent-api/world/scatterLowering";
 import { worldEnvBuilders, takeWorldEnvDegradations } from "../../../packages/engine/src/agent-api/nodes/environments.world";
@@ -171,6 +172,43 @@ describe("terrain + grass draw by default (WebGL2 mock device)", () => {
       unregisterGrassNode(node.id);
     }
     expect(grassNodeIds()).not.toContain("dflt-grass");
+  });
+
+  it("world.grass keeps excluded ground bare, honours onLayers and the authored blade heights, and skips empty chunks", () => {
+    const square = (r: number) => ({ kind: "polygon" as const, points: [[-r, -r], [r, -r], [r, r], [-r, r]] as [number, number][] });
+    const path = worldSpline([[-20, 3, 14], [0, 0, 14], [20, -3, 14]]);
+    const node = worldGrass({ id: "masked-grass", heightAt: () => 0, bounds: { min: [-20, -20], max: [20, 20] }, resolution: 9,
+      bladeHeight: [0.05, 0.12], tipColor: "#808080", exclude: [square(10), { kind: "circle", center: [15, -15], radius: 2 }, { kind: "spline", spline: path, width: 3 }] }).toJSON();
+    const record = terrainRecordFor(node.options.terrain.id)!;
+    const mask = grassGrowthMask(node.options, record)!;
+    const grows = (x: number, z: number) => mask.data[Math.floor((z + 20) / 40 * mask.rows) * mask.columns + Math.floor((x + 20) / 40 * mask.columns)] === 255;
+    expect([grows(0, 0), grows(9.5, -9.5), grows(15, -15), grows(-12, 14), grows(12, 15)]).toEqual([false, false, false, false, false]);
+    expect([grows(11, 0), grows(15, -12), grows(-12, 17), grows(0, 11.5)]).toEqual([true, true, true, true]);
+    // An 8 m chunk inside the bare square, one outside the bounds, one on its edge.
+    const chunk = (originX: number, originZ: number) => grassChunkGrows({ originX, originZ, size: 8 }, record, mask);
+    expect([chunk(-8, -8), chunk(24, 0), chunk(8, 0)]).toEqual([false, false, true]);
+
+    grassRecords.set(node.id, node);
+    try {
+      syncGrassNodes();
+      const device = new MockRenderDevice();
+      device.beginFrame(64, 64);
+      grassOpaquePass(passCtx()).execute({ device, width: 64, height: 64 } as never);
+      const draws = device.drawCommands.filter((d) => d.label === "prd10.grass.masked-grass");
+      expect(draws.length).toBeGreaterThan(0);
+      const origin = (d: (typeof draws)[number]) => Array.from(d.uniforms!.get("u_grassChunk") as Float32Array).slice(0, 2).join();
+      expect(draws.map(origin)).not.toContain("0,0");
+      const height = draws[0]!.uniforms!.get("u_grassBladeHeight") as Float32Array;
+      expect([height[0], height[1]].map((v) => +v!.toFixed(3))).toEqual([0.05, 0.12]);
+      // Blades are lit-scene linear colour: sRGB mid grey is 0.216.
+      expect((draws[0]!.uniforms!.get("u_tipColor") as Float32Array)[0]).toBeCloseTo(0.2159, 3);
+    } finally { grassRecords.delete(node.id); syncGrassNodes(); }
+
+    const terrain = worldTerrain({ id: "layered", size: [40, 40], height: { kind: "procedural", seed: 3 }, layers: [{ name: "grass-meadow", preset: "grass-meadow" }] });
+    const only = (range: [number, number]) => grassGrowthMask({ onLayers: { "grass-meadow": range } }, terrainRecordFor(terrain.handle.id)!)!.data;
+    expect(only([0.4, 1]).every((v) => v === 255)).toBe(true);
+    expect(only([0, 0.2]).every((v) => v === 0)).toBe(true);
+    expect(grassGrowthMask({}, terrainRecordFor(terrain.handle.id)!)).toBeNull();
   });
 
   it("WebGPU: both Path S programs resolve native WGSL instead of WGSL_PROGRAM_MISSING", () => {

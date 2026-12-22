@@ -75,7 +75,13 @@ export function createLinksV64Enhancements(
       bladeHeight: [0.16, 0.36],
       bladeWidth: 0.032,
       colorFromTerrain: true,
-      tipColor
+      tipColor,
+      // The rough only: fairway, tee and green stay mown.
+      exclude: [
+        { kind: "spline", spline: world.spline(hole.layout.path.map(([px, pz]) => [px, terrain.height(px, pz), pz])), width: hole.layout.fairwayWidth * 1.15 },
+        { kind: "circle", center: [tx, tz], radius: 9 },
+        { kind: "circle", center: [cx, cz], radius: hole.layout.greenRadius * 1.25 }
+      ]
     });
     nodes.push(linksGrass);
   }

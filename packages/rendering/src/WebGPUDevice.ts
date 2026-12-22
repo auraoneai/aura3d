@@ -6045,7 +6045,7 @@ export class WebGPUDevice implements RenderDevice {
       const colorAttribute = source.vertexBuffer.format.attributes.some(attribute => attribute.shaderName === "a_color" || attribute.semantic === "color");
       if (proof.alphaMode !== alphaMode || commandBlend !== blend || proof.vertexColors !== (base.requiredAttributes.includes("a_color") && colorAttribute)
         || JSON.stringify(command.renderState ?? null) !== state
-        || JSON.stringify({ ...base.renderState, cullMode: "none" }) !== state || command.renderState?.scissor) {
+        || JSON.stringify(resolveDepthDrawState({ ...base.renderState, cullMode: "none" }, this.depthConvention)) !== state || command.renderState?.scissor) {
         throw new RenderDeviceError("Point material features or render state changed", "WEBGPU_POINT_MATERIAL_STALE", { label: item.label,
           program: { alphaMode: proof.alphaMode, vertexColors: proof.vertexColors }, material: { alphaMode, vertexColors: base.requiredAttributes.includes("a_color") && colorAttribute },
           submitted: state, renderState: JSON.stringify(base.renderState) });

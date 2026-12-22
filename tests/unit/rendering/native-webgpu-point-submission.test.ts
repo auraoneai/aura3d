@@ -7,6 +7,7 @@ import { WebGPUDevice, type WebGPUDeviceLike } from "../../../packages/rendering
 import { createTrustedQrFlags } from "../../../packages/rendering/src/contracts/core";
 import { GENERATED_PROGRAM_MARKER, generateProgramImpl } from "../../../packages/rendering/src/program/ProgramGenerator";
 import { normalizeProgramFeatures } from "../../../packages/rendering/src/program/ProgramFeatures";
+import { negotiateDepthConvention, resolveDepthDrawState } from "../../../packages/rendering/src/DepthConvention";
 import { NativePointQuadArena, type NativePointQuadLease, type NativePointQuadSubmission } from "../../../packages/rendering/src/webgpu/NativePointQuads";
 
 const WIDTH = 32;
@@ -148,6 +149,20 @@ describe("checked WebGPU point-quad submission", () => {
       expect(f.draws).toEqual([[6, 1, 0]]);
       expect(f.viewports).toContainEqual([2, 9, 16, 12, 0, 1]);
       expect(f.scissors).toContainEqual([3, 14, 8, 6]);
+    } finally { await f.close(); }
+  });
+
+  it("draws points of a reversed-depth frame, whose compare the forward pass remaps", async () => {
+    const f = await fixture();
+    try {
+      const reversed = negotiateDepthConvention({ mode: "reversed" }, { clipRange: f.device.getDepthConvention().clipRange, reversed: true, logarithmic: true });
+      f.device.setDepthConvention(reversed);
+      const renderState = resolveDepthDrawState(f.command.renderState!, reversed);
+      expect(renderState.depthCompareV2).toBe("greater-equal");
+      f.device.drawNativePointQuads({ ...f.command, renderState }, f.context);
+      expect(f.draws).toEqual([[6, 1, 0]]);
+      // The untouched material state no longer matches what this frame draws with.
+      expect(() => f.device.drawNativePointQuads(f.command, f.context)).toThrow(/render state changed/);
     } finally { await f.close(); }
   });
 

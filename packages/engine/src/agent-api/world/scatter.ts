@@ -14,7 +14,9 @@
  */
 import type { AuraAssetRef, AuraColor, AuraTransformSpec, AuraVec3 } from "../index.js";
 import type { AuraTierValue, AuraWorldNodeBase } from "./types.js";
+import type { AuraSplineHandle } from "./spline.js";
 import {
+  layerWeightsAt,
   AuraWorldNodeBuilder,
   terrainRecordFor,
   worldTerrain,
@@ -112,13 +114,16 @@ export interface AuraGrassOptions extends AuraWorldNodeBase {
   /** Stable node id; auto-assigned when omitted. */
   readonly id?: string;
   readonly terrain: AuraTerrainHandle;
-  readonly onLayers?: Readonly<Record<string, readonly [number, number]>>; // default { "grass-meadow": [0.4, 1] }
+  /** Grow only where each named terrain layer's weight is in range; omitted, grass grows on every layer. */
+  readonly onLayers?: Readonly<Record<string, readonly [number, number]>>;
   readonly density?: AuraTierValue<number>;       // default { low: 0 (cards), medium: 10, high: 20, ultra: 32 }
   readonly radius?: AuraTierValue<number>;        // default { low: 15, medium: 30, high: 45, ultra: 60 }
-  readonly bladeHeight?: readonly [number, number]; // default [0.18, 0.42]
+  /** Shortest and tallest blade in metres (default [0.18, 0.42]). */
+  readonly bladeHeight?: readonly [number, number];
   readonly bladeWidth?: number;                   // default 0.035
   readonly colorFromTerrain?: boolean;            // default true
   readonly tipColor?: AuraColor;
+  /** Bare areas: world metres for `{ heightAt, bounds }` grass, terrain uv on a `terrain` handle (splines: world metres). */
   readonly exclude?: readonly AuraWorldShape[];
 }
 export interface AuraGrassNode extends AuraWorldNodeBase {
@@ -337,7 +342,18 @@ function shapeContainsWorld(shape: AuraWorldShape, x: number, z: number): boolea
     }
     return inside;
   }
-  return false; // spline: resolved with world.spline
+  return splineContainsWorld(shape, x, z);
+}
+
+/** Within half the authored width of the curve, seen from above. */
+function splineContainsWorld(shape: Extract<AuraWorldShape, { kind: "spline" }>, x: number, z: number): boolean {
+  const spline = shape.spline as Partial<AuraSplineHandle> | undefined;
+  if (typeof spline?.closestT !== "function" || typeof spline.pointAt !== "function") return false;
+  // The curve's own height at the nearest point keeps the search horizontal on a sloped path.
+  let y = spline.pointAt(0.5)[1];
+  let p: readonly [number, number, number] = [x, y, z];
+  for (let i = 0; i < 2; i += 1) { p = spline.pointAt(spline.closestT([x, y, z])); y = p[1]; }
+  return Math.hypot(x - p[0], z - p[2]) <= shape.width / 2;
 }
 
 /**
@@ -361,10 +377,60 @@ function excludeInside(record: TerrainRecord | null, shape: AuraWorldShape, x: n
       }
       return inside;
     }
-    return false;
+    return splineContainsWorld(shape, x, z);
   }
   return shapeContainsWorld(shape, x, z);
 }
+
+/** Where a grass node may grow, as a grid over its terrain rectangle (255 grows, 0 bare). */
+export interface GrassGrowthMask {
+  readonly columns: number;
+  readonly rows: number;
+  readonly data: Uint8Array;
+}
+
+/**
+ * `world.grass` growth mask from `exclude` and an authored `onLayers`; null when the grass grows everywhere. Shapes are in
+ * world metres for grass grown from `{ heightAt, bounds }` and in terrain uv on a terrain handle, like scatter's.
+ */
+export function grassGrowthMask(options: Pick<AuraGrassOptions, "exclude" | "onLayers">, record: TerrainRecord): GrassGrowthMask | null {
+  const exclude = options.exclude ?? [];
+  const onLayers = record.samplingOnly === true ? undefined : options.onLayers;
+  if (exclude.length === 0 && !onLayers) return null;
+  const cells = (metres: number): number => Math.max(2, Math.min(1024, Math.ceil(metres / GRASS_MASK_CELL_METRES)));
+  const columns = cells(record.size[0]), rows = cells(record.size[1]);
+  const data = new Uint8Array(columns * rows).fill(255);
+  const cellX = record.size[0] / columns, cellZ = record.size[1] / rows;
+  const space = record.samplingOnly === true ? null : record;
+  const areas = exclude.filter((shape) => shape.kind !== "spline");
+  for (let row = 0; row < rows; row += 1) for (let column = 0; column < columns; column += 1) {
+    const x = record.origin[0] + (column + 0.5) * cellX, z = record.origin[2] + (row + 0.5) * cellZ;
+    if (areas.some((shape) => excludeInside(space, shape, x, z))) { data[row * columns + column] = 0; continue; }
+    if (!onLayers) continue;
+    const weights = layerWeightsAt(record, x, z);
+    for (const [name, [low, high]] of Object.entries(onLayers)) {
+      const weight = weights[name] ?? 0;
+      if (weight < low || weight > high) { data[row * columns + column] = 0; break; }
+    }
+  }
+  // A curve is stamped along its length: asking every cell for its nearest curve point would take seconds on a long path.
+  for (const shape of exclude) {
+    if (shape.kind !== "spline") continue;
+    const spline = shape.spline as Partial<AuraSplineHandle> | undefined;
+    if (typeof spline?.pointAt !== "function" || !(spline.length! > 0)) continue;
+    const radius = shape.width / 2, steps = Math.ceil(spline.length! / Math.max(0.05, Math.min(cellX, cellZ)));
+    for (let step = 0; step <= steps; step += 1) {
+      const [px, , pz] = spline.pointAt(step / steps);
+      const c0 = Math.max(0, Math.floor((px - radius - record.origin[0]) / cellX)), c1 = Math.min(columns - 1, Math.floor((px + radius - record.origin[0]) / cellX));
+      const r0 = Math.max(0, Math.floor((pz - radius - record.origin[2]) / cellZ)), r1 = Math.min(rows - 1, Math.floor((pz + radius - record.origin[2]) / cellZ));
+      for (let row = r0; row <= r1; row += 1) for (let column = c0; column <= c1; column += 1) {
+        if (Math.hypot(record.origin[0] + (column + 0.5) * cellX - px, record.origin[2] + (row + 0.5) * cellZ - pz) <= radius) data[row * columns + column] = 0;
+      }
+    }
+  }
+  return { columns, rows, data };
+}
+const GRASS_MASK_CELL_METRES = 0.2;
 
 /**
  * §7.1.5 / T3.2 — plan all instances for a scatter surface: per-cell Bridson
