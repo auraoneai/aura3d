@@ -272,6 +272,11 @@ describe("row 21: per-object velocity for every geometry kind", () => {
       for (const [index, [instanced, features]] of FEATURES.entries()) {
         const shader = objectMotionShader(`motion-f${index}`, Boolean(features.skin), instanced, undefined, false, features);
         device.createShaderProgram({ ...shader, label: shader.name } as never);
+        // WebGPU rejects a pipeline whose vertex stage declares a stream the draw does not bind.
+        const inputs = [...shader.webgpu!.vertex.matchAll(/@location\(\d+\) (a_\w+)/g)].map(match => match[1]);
+        const joints = features.skin ? ["a_joints", "a_weights", ...(features.skin === 8 ? ["a_joints1", "a_weights1"] : [])] : [];
+        const matrices = instanced ? [0, 1, 2, 3].flatMap(i => [`a_instanceMatrix${i}`]) : [];
+        expect(inputs).toEqual(["a_position", ...joints, ...matrices]);
       }
       expect(modules.length).toBe(16 + 2 * FEATURES.length);
       modules.forEach((code, index) => validateWgsl(`motion-${index}`, code));

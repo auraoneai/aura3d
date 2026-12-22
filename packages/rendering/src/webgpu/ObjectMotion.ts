@@ -39,7 +39,7 @@ ${skin ? `fn motionSkin4(joints: vec4<f32>, weights: vec4<f32>, first: i32) -> m
   }
   return skin;
 }
-` : ""}@vertex fn main(@location(0) a_position: vec3<f32>${deformed || point ? ", @location(3) a_previousPosition: vec3<f32>" : ""}${attributes}${code.inputs}) -> Output {
+` : ""}@vertex fn main(@location(0) a_position: vec3<f32>${(deformed && !skin) || point ? ", @location(3) a_previousPosition: vec3<f32>" : ""}${attributes}${code.inputs}) -> Output {
   var result: Output;
   if (aura.u_a3dMotionPass > 1.5) {
     result.position = vec4<f32>(a_position.xy, 0.0, 1.0);
