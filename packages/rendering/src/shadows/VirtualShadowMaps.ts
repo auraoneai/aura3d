@@ -7,6 +7,7 @@
  */
 
 import { VSM_FALLBACK_GLSL, RT_SHADOW_ANYHIT_GLSL } from "./shaders/VirtualShadowMaps.glsl";
+export { SHADOW_ATLAS_FAIL_OPEN_GLSL } from "./shaders/VirtualShadowMaps.glsl";
 export { VSM_FALLBACK_GLSL, RT_SHADOW_ANYHIT_GLSL };
 
 export type VsmVec3 = readonly [number, number, number];

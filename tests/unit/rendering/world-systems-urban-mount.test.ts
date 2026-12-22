@@ -13,6 +13,7 @@ import type { RenderItem } from "@aura3d/rendering";
 import { resolveQrFlags } from "../../../packages/engine/src/contracts/flags";
 import type { AuraDegradation } from "../../../packages/engine/src/contracts/compiler";
 import type { AuraGroupNode, AuraPrimitiveNode, AuraSceneNode } from "../../../packages/engine/src/agent-api/nodes/types";
+import { toSceneNode } from "../../../packages/engine/src/agent-api/nodes/builder";
 import { scene } from "../../../packages/engine/src/agent-api/nodes/scene";
 import { world } from "../../../packages/engine/src/agent-api/world/index";
 import { encodeOsmCityBinary, triangulateUrbanFootprint, type OsmCityDataset } from "../../../packages/engine/src/agent-api/world/urbanSystems";
@@ -57,6 +58,8 @@ async function compiledRenderItems(nodes: readonly Parameters<ReturnType<typeof 
   }
 }
 
+/** What `scene().add` mounts for a world builder; `toJSON()` is its descriptor. */
+const drawnGroup = (builder: unknown) => toSceneNode(builder as never) as AuraGroupNode;
 const primitivesOf = (node: AuraGroupNode): AuraPrimitiveNode[] =>
   node.children.filter((child): child is AuraPrimitiveNode => child.kind === "primitive");
 const byName = (node: AuraGroupNode, suffix: string): AuraPrimitiveNode | undefined =>
@@ -107,7 +110,7 @@ function sampleDataset(): OsmCityDataset {
 describe("world.city mounts through scene().add", () => {
   it("lowers to ground, roads, sidewalks, facades, roofs, bridges and highway meshes that compile in strict mode", async () => {
     const city = world.city({ id: "mount-city", seed: 4, size: 120 });
-    const node = city.toJSON();
+    const node = drawnGroup(city);
     expect(node).toMatchObject({ kind: "group", name: "mount-city" });
     const names = primitivesOf(node).map((part) => part.name!.replace("mount-city-", ""));
     for (const part of ["ground", "roads", "sidewalks", "facades", "roofs", "bridges", "highway-road"]) expect(names).toContain(part);
@@ -115,7 +118,7 @@ describe("world.city mounts through scene().add", () => {
     expect(byName(node, "-facades")!.material).toBe(city.handle.interiorMaterial);
     expect(triangles(byName(node, "-facades"))).toBe(city.layout.lots.length * 4 * 2);
     for (const part of primitivesOf(node).filter((p) => !p.name!.includes("highway"))) assertWindingMatchesNormals(part);
-    expect(city.toJSON().children[0]).toBe(node.children[0]);
+    expect(drawnGroup(city).children[0]).toBe(node.children[0]);
 
     const { items, degradations } = await compiledRenderItems([city]);
     expect(degradations.filter((d) => /unknown to the compiler/.test(d.message))).toEqual([]);
@@ -123,10 +126,10 @@ describe("world.city mounts through scene().add", () => {
   });
 
   it("is deterministic per seed and uses tinted PBR facades when interiors are off", () => {
-    const a = world.city({ seed: 9, size: 100 }).toJSON();
-    const b = world.city({ seed: 9, size: 100 }).toJSON();
+    const a = drawnGroup(world.city({ seed: 9, size: 100 }));
+    const b = drawnGroup(world.city({ seed: 9, size: 100 }));
     expect(Array.from(byName(a, "-facades")!.geometry!.positions as Float32Array)).toEqual(Array.from(byName(b, "-facades")!.geometry!.positions as Float32Array));
-    const plain = world.city({ seed: 9, size: 100, interiors: false }).position(10, 0, 0).toJSON();
+    const plain = drawnGroup(world.city({ seed: 9, size: 100, interiors: false }).position(10, 0, 0));
     expect(plain.position).toEqual([10, 0, 0]);
     expect(byName(plain, "-facades")!.material?.kind).not.toBe("custom");
   });
@@ -135,7 +138,7 @@ describe("world.city mounts through scene().add", () => {
 describe("world.osmCity mounts through scene().add", () => {
   it("extrudes decoded footprints (concave L included), hipped roofs and instanced street trees", async () => {
     const city = world.osmCity(encodeOsmCityBinary(sampleDataset()), { id: "mount-osm" });
-    const node = city.toJSON();
+    const node = drawnGroup(city);
     // L footprint: 6 walls (12 tris) + 4 roof tris; tower: 4 walls (8) + 2 roof; residential hip roof: 4 walls (8) + 4 roof.
     expect(triangles(byName(node, "-facades"))).toBe(12 + 8);
     expect(triangles(byName(node, "-walls"))).toBe(8);

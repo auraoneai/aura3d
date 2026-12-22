@@ -1704,14 +1704,14 @@ export interface AuraCreateAppRendererOptions {
    * `minRenderScale` floors that automatic scale, `targetFrameMs` is the governor's frame budget when `targetFrameRate`
    * is unset, and `allowSubCssResolution` (default false) lets the scale fall below one backing pixel per CSS pixel.
    */
-  readonly resolution?: import("@aura3d/rendering").AuraResolutionOptions;
+  readonly resolution?: import("@aura3d/rendering").AuraResolutionOptions | AuraUncheckedRendererValue;
   /**
    * Forward-target multisampling: `4` (or `true`) asks for 4x MSAA, `1` (or `false`) for none. The request pins the
    * sample count the post chain resolves (on both backends) and the canvas `antialias` attribute on the direct path.
    * A 4x request the tier or the pixel guard cannot honour falls back to SMAA and is reported in
    * `diagnostics().rendererMount.msaa` (and as an `MSAA_REQUEST_UNAVAILABLE` warning). Unset keeps the tier default.
    */
-  readonly msaa?: AuraRendererMsaaOption;
+  readonly msaa?: AuraRendererMsaaOption | AuraUncheckedRendererValue;
   /**
    * Warm shader programs and native pipelines after the renderer mounts and before the first frame is presented, so the
    * first frame (and `readiness({ stage: "first-frame" })`) is not reached on a cold shader cache. `true` warms the
@@ -1720,7 +1720,7 @@ export interface AuraCreateAppRendererOptions {
    * `diagnostics().rendererMount.precompile`; a failure fails the mount under `strictMount`, otherwise it is a
    * `RENDERER_PRECOMPILE_FAILED` warning and the first frame compiles on demand.
    */
-  readonly compile?: boolean | import("@aura3d/rendering").RendererPrecompileOptions;
+  readonly compile?: boolean | import("@aura3d/rendering").RendererPrecompileOptions | AuraUncheckedRendererValue;
   /**
    * Fail the mount on its first error: a renderer mount failure, a mount-time degradation from the scene compile, a
    * failed `compile` warmup, or a first frame that fails or times out. `app.ready()` then rejects with an
@@ -1736,7 +1736,7 @@ export interface AuraCreateAppRendererOptions {
    * frame in a validation error scope and listens for uncaptured errors. Errors go to `diagnostics().errors`. Both cost
    * frame time (validation forces GPU syncs on WebGL2), so keep them to debugging sessions.
    */
-  readonly debug?: boolean | AuraRendererDebugOptions;
+  readonly debug?: boolean | AuraRendererDebugOptions | AuraUncheckedRendererValue;
   readonly renderScale?: number;
   /** WebGL2 is the default; auto tries WebGPU first. */
   readonly backend?: "webgl2" | "webgpu" | "auto";
@@ -3279,6 +3279,13 @@ export interface AuraCompiledPromptPlan {
  * Do not treat a `"canvas2d"` reading as a render. See `renderDiagnosticPreviewToCanvas`.
  */
 export type AuraBackend = "webgl2" | "webgpu" | "canvas2d" | "headless";
+
+/**
+ * `renderer.resolution`, `msaa`, `compile` and `debug` took any value before 6.5.0 and did nothing, so any value still
+ * compiles. A value the option cannot use is dropped with an `OPTION_IGNORED` warning; under `strict` or `strictMount` it
+ * throws.
+ */
+export type AuraUncheckedRendererValue = {} | null;
 
 /** `renderer.msaa`: a sample count (1 or 4), a boolean, or `{ samples }`. */
 export type AuraRendererMsaaOption = boolean | 1 | 4 | { readonly samples: 1 | 4 };

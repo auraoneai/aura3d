@@ -229,7 +229,7 @@ export interface AuraTreeHandle {
  * `world.tree(...)`: `scene().add(tree)` mounts a group of two custom-geometry meshes (bark and leaves, with
  * `.materials`); `.geometry`, `.materials` and `.handle` stay available for instancing the tree yourself.
  */
-export type AuraTreeBuilder = AuraWorldNodeBuilder<AuraTreeNode, AuraGroupNode> & {
+export type AuraTreeBuilder = AuraWorldNodeBuilder<AuraTreeNode> & {
   readonly handle: AuraTreeHandle;
   readonly geometry: ProceduralTreeGeometry;
   readonly materials: AuraTreeMaterials;
@@ -290,7 +290,7 @@ export interface AuraForestHandle {
  * baked from that species' procedural tree on the first mount), and nothing beyond. Off-screen `lod1` and impostor
  * trees are skipped per tree. Selection runs in the `prd10.forestLod` collect contributor on WebGL2 and WebGPU.
  */
-export type AuraForestBuilder = AuraWorldNodeBuilder<AuraForestNode, AuraGroupNode> & {
+export type AuraForestBuilder = AuraWorldNodeBuilder<AuraForestNode> & {
   readonly handle: AuraForestHandle;
   readonly placement: ForestPlacementResult;
   readonly materials: AuraTreeMaterials;
@@ -332,7 +332,7 @@ export interface AuraWaterfallHandle {
  * `world.waterfall(...)`: `scene().add(fall)` mounts an `AuraGroupNode` (see {@link worldWaterfall}); `.handle` keeps
  * the raw geometry, the standalone shader sources and the uniform packer for custom render paths.
  */
-export type AuraWaterfallBuilder = AuraWorldNodeBuilder<AuraWaterfallNode, AuraGroupNode> & {
+export type AuraWaterfallBuilder = AuraWorldNodeBuilder<AuraWaterfallNode> & {
   readonly handle: AuraWaterfallHandle;
 };
 
@@ -825,7 +825,7 @@ export function worldTree(options: AuraTreeOptions = {}): AuraTreeBuilder {
     ];
     return group(descriptor.name ?? id, parts, transformOf(descriptor)).toJSON();
   };
-  const builder = new AuraWorldNodeBuilder<AuraTreeNode, AuraGroupNode>({ ...node }, lower) as AuraTreeBuilder;
+  const builder = new AuraWorldNodeBuilder<AuraTreeNode>({ ...node }, lower) as AuraTreeBuilder;
   Object.defineProperties(builder, {
     handle: { value: handle, enumerable: true },
     geometry: { value: geometry, enumerable: true },
@@ -938,7 +938,7 @@ export function worldForest(options: AuraForestOptions = {}): AuraForestBuilder 
     }
     return group(descriptor.name ?? id, lowered.parts, transform).toJSON();
   };
-  const builder = new AuraWorldNodeBuilder<AuraForestNode, AuraGroupNode>({ ...node }, lower) as AuraForestBuilder;
+  const builder = new AuraWorldNodeBuilder<AuraForestNode>({ ...node }, lower) as AuraForestBuilder;
   Object.defineProperties(builder, {
     handle: { value: handle, enumerable: true },
     placement: { value: placement, enumerable: true },
@@ -1052,7 +1052,7 @@ export function worldWaterfall(options: AuraWaterfallOptions = {}): AuraWaterfal
     })];
     return group(descriptor.name ?? id, parts, transformOf(descriptor)).toJSON();
   };
-  const builder = new AuraWorldNodeBuilder<AuraWaterfallNode, AuraGroupNode>({ ...node }, lower) as AuraWaterfallBuilder;
+  const builder = new AuraWorldNodeBuilder<AuraWaterfallNode>({ ...node }, lower) as AuraWaterfallBuilder;
   Object.defineProperty(builder, "handle", { value: handle, enumerable: true });
   return builder;
 }

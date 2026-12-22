@@ -1,6 +1,7 @@
 // PRD-15 Phase 3 carve-out (CONTRACTS.md §3.2) — verbatim move from agent-api/index.ts; 0 changed logic lines.
 
 import type { AuraVec3, AuraMaterialSpec, AuraAnimationSpec, AuraRuntimeNodeSpec, AuraInteractionSpec, AuraSceneNode, AuraNodePhysicsSpec } from "./types.js";
+import { drawnSceneNode } from "./sceneNodeLowering.js";
 import { assertDepthPreviewTargetTree } from "./depthPreviewTarget.js";
 
 /**
@@ -12,8 +13,8 @@ import { assertDepthPreviewTargetTree } from "./depthPreviewTarget.js";
  */
 export function toSceneNode(node: AuraNodeBuilder<AuraSceneNode> | AuraSceneNode): AuraSceneNode {
   const candidate = node as unknown as { readonly toJSON?: unknown };
-  const resolved = node instanceof AuraNodeBuilder ? node.toJSON()
-    : typeof candidate.toJSON === "function" && !("kind" in node) ? (candidate.toJSON as () => AuraSceneNode).call(node) : node;
+  const resolved = drawnSceneNode(node instanceof AuraNodeBuilder ? node.toJSON()
+    : typeof candidate.toJSON === "function" && !("kind" in node) ? (candidate.toJSON as () => AuraSceneNode).call(node) : node);
   assertDepthPreviewTargetTree(resolved);
   return resolved;
 }

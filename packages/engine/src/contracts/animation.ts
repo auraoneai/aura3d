@@ -64,8 +64,18 @@ export interface AuraActorAnimationApi {
   animationState(): AuraActorAnimationStateSnapshot | undefined;
   socket(bone: string): AuraBoneSocket;
   attach(spec: AuraBoneAttachSpec): () => void;
-  readonly ik: { add(spec: AuraIkConstraintSpec): () => void; clear(): void };
-  readonly springBones: { add(spec: AuraSpringBonesSpec): () => void; clear(): void };
+  readonly ik: {
+    add(spec: AuraIkConstraintSpec): () => void;
+    /** @deprecated The spec was untyped before 6.5.0; pass an `AuraIkConstraintSpec`. A malformed spec throws. */
+    add(spec: unknown): () => void;
+    clear(): void;
+  };
+  readonly springBones: {
+    add(spec: AuraSpringBonesSpec): () => void;
+    /** @deprecated The spec was untyped before 6.5.0; pass an `AuraSpringBonesSpec`. A malformed spec throws. */
+    add(spec: unknown): () => void;
+    clear(): void;
+  };
   /**
    * T3.8 (PRD-06 §7.2) — retarget-bake another skeleton's compiled clips onto
    * this actor's skeleton and register them by clip name. `source` is a loaded
@@ -120,8 +130,8 @@ export class StubActorAnimationApi implements AuraActorAnimationApi {
   attach(_spec: AuraBoneAttachSpec): () => void {
     return () => { /* noop */ };
   }
-  readonly ik = { add: (_spec: AuraIkConstraintSpec) => () => { /* noop */ }, clear: () => { /* noop */ } };
-  readonly springBones = { add: (_spec: AuraSpringBonesSpec) => () => { /* noop */ }, clear: () => { /* noop */ } };
+  readonly ik = { add: (_spec: unknown) => () => { /* noop */ }, clear: () => { /* noop */ } };
+  readonly springBones = { add: (_spec: unknown) => () => { /* noop */ }, clear: () => { /* noop */ } };
   async addClipsFrom(_source: unknown, _options?: { map?: unknown; hipsScale?: "leg-length" | number; fingers?: boolean }): Promise<readonly string[]> {
     return [];
   }

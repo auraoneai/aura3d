@@ -14,6 +14,7 @@ import type { RenderItem } from "@aura3d/rendering";
 import { resolveQrFlags } from "../../../packages/engine/src/contracts/flags";
 import type { AuraDegradation } from "../../../packages/engine/src/contracts/compiler";
 import type { AuraGroupNode, AuraMaterialSpec, AuraSceneNode } from "../../../packages/engine/src/agent-api/nodes/types";
+import { toSceneNode } from "../../../packages/engine/src/agent-api/nodes/builder";
 import { scene } from "../../../packages/engine/src/agent-api/nodes/scene";
 import { world } from "../../../packages/engine/src/agent-api/world/index";
 import type { MountSceneCompileContext } from "../../../packages/engine/src/agent-api/compiler/compileScene";
@@ -36,6 +37,9 @@ const mountCtx = (degradations: AuraDegradation[]): MountSceneCompileContext => 
   collectedLights: [],
   runtimeWarnings: new Set<string>()
 });
+
+/** What `scene().add` mounts for a world builder; `toJSON()` is its descriptor. */
+const drawnGroup = (builder: unknown) => toSceneNode(builder as never) as AuraGroupNode;
 
 async function compiledRenderItems(nodes: readonly Parameters<ReturnType<typeof scene>["add"]>[0][]): Promise<{ items: RenderItem[]; degradations: AuraDegradation[] }> {
   const builder = scene();
@@ -131,7 +135,7 @@ async function validateMaterials(group: AuraGroupNode, expected: readonly string
 describe("world.waterfallVolumetric mounts through scene().add", () => {
   it("lowers to a raymarched volume, plunge-pool foam and spray particles that compile in strict mode", async () => {
     const fall = world.waterfallVolumetric({ id: "verify-fall", width: 6, height: 12, depth: 2.5 }).position(0, 0, -8);
-    const node = fall.toJSON();
+    const node = drawnGroup(fall);
     expect(node).toMatchObject({ kind: "group", name: "verify-fall", position: [0, 0, -8] });
     expect(node.children.map((child) => (child as { name?: string }).name)).toEqual(["verify-fall-volume", "verify-fall-foam", "verify-fall-spray"]);
     const spray = node.children[2] as { instances?: readonly unknown[] };
@@ -147,7 +151,7 @@ describe("world.waterfallVolumetric mounts through scene().add", () => {
   });
 
   it("drops the spray layer when volumetricMist and backlitSpray are both off", () => {
-    const node = world.waterfallVolumetric({ volumetricMist: false, backlitSpray: false }).toJSON();
+    const node = drawnGroup(world.waterfallVolumetric({ volumetricMist: false, backlitSpray: false }));
     expect(node.children).toHaveLength(2);
   });
 });
@@ -155,7 +159,7 @@ describe("world.waterfallVolumetric mounts through scene().add", () => {
 describe("world.underwater mounts through scene().add", () => {
   it("lowers to a world.water ocean body, seabed, kelp, bubbles, plankton, fish and mantas", async () => {
     const biome = world.underwater({ id: "verify-reef", waterHeight: 0, kelp: 24, bubbles: 40, plankton: 60, marineLife: { fishBoids: 20, manta: 2 }, seed: 7 });
-    const node = biome.toJSON();
+    const node = drawnGroup(biome);
     expect(node.kind).toBe("group");
     const water = node.children.find((child) => child.kind === ("water" as never)) as unknown as { options: { underwater?: boolean; height?: number; kind: string } };
     expect(water).toBeDefined();

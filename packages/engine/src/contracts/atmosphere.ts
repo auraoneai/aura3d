@@ -119,10 +119,11 @@ export interface AuraVolumetricFogNoise {
   /** Drift direction (normalized). Default [1, 0, 0]. */
   readonly wind?: AuraVec3;
 }
-export interface AuraVolumetricFogSpec extends AuraHeightFogSpec { readonly quality?: "auto" | "analytic" | "froxel"; readonly volumetricFar?: number; readonly noise?: AuraVolumetricFogNoise | boolean | number; readonly lightShafts?: boolean; readonly localLights?: boolean; }
+/** `noise` is an `AuraVolumetricFogNoise`, a boolean or a strength. It took any value before 6.5.0 and did nothing, so any value still compiles; one that is not a noise setting adds no noise. */
+export interface AuraVolumetricFogSpec extends AuraHeightFogSpec { readonly quality?: "auto" | "analytic" | "froxel"; readonly volumetricFar?: number; readonly noise?: AuraVolumetricFogNoise | boolean | number | {} | null; readonly lightShafts?: boolean; readonly localLights?: boolean; }
 export interface AuraSkyNode { readonly kind: "sky"; readonly name: string; readonly spec: AuraSkySpec; readonly captureEnvironment: boolean; readonly affectsFog: boolean; }
 /** GU47 E-B: `app.atmosphere.setFog` spec (PRD §3.1 E-B). `null` clears the fog. */
-export type AuraSetFogSpec = Partial<AuraHeightFogSpec> & { readonly near?: number; readonly far?: number; readonly noise?: AuraVolumetricFogNoise | boolean | number };
+export type AuraSetFogSpec = Partial<AuraHeightFogSpec> & { readonly near?: number; readonly far?: number; readonly noise?: AuraVolumetricFogNoise | boolean | number | {} | null };
 /** GU47 E-B: `app.atmosphere.setFog` options. */
 export interface AuraSetFogOptions {
   /** Seconds to blend from the fog shown now (density in linear space, colour in linear RGB). */

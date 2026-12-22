@@ -17,7 +17,9 @@ Aura3D 6.5.0 makes most of the engine's one-call builders into scene nodes that 
 - **`environments.outdoor`, `room`, `space` and `underwater`** light the scene with their own sky or room instead of the studio. They add no sun and no background.
 - **`aerialPerspective` on `sky.hillaire` is off** unless you pass `true`.
 - **Physics-FX nodes step themselves** and collide with the app's physics world. Calling `step(dt)` in `onFrame` still works and replaces the automatic step. `autoStep: false` turns it off.
-- **Node shapes changed:** `physics.particleFluids` and `physics.mpm` are `points` nodes, `physics.destructible` and `physics.gpuAvbd` are groups of instanced blocks, and `world.*` generators return group nodes from `toJSON()`. The unused `postPass`, `shaders` and `uniformPack` fields are gone from the shadow builders.
+- **`shadows.vsm(...).postPass` and `shadows.rayTraced(...).postPass` no longer darken the picture.** The shadow is computed in the lighting now, so the pass only copies the frame and is disabled. `postPass`, `shaders` and `uniformPack` are deprecated. Add the shadow node itself with `scene().add(...)`.
+- **Some returned handle types gained required members:** the handles of `world.forest`, `lod.octahedralImpostor`, `effects.meshPaint`, `decals.gpuPool`, `effects.underwater` and `renderer.pathTrace`, and the result of `prefabs.articulated`. Code that uses what the engine returns is not affected. A hand-written mock of one of these types, usually in a test, no longer compiles until it has the new members; write it as `{ ... } as Partial<T> as T` to keep it short.
+- **What `scene().add` mounts:** `physics.particleFluids` and `physics.mpm` draw as `points`, `physics.destructible` and `physics.gpuAvbd` as groups of instanced blocks, and `world.*` generators as groups. `toJSON()` on the fluids, `mpm` and the `world.*` builders returns the same descriptor as in 6.4.2.
 - **`app.ready()` also waits after `app.setScene(...)`.** Before, it resolved before the new scene had mounted.
 - **FBX imports may change pose or facing.** Rotations on several axes combine in the right order, and the default axis conversion no longer mirrors the model.
 - **Rough and cloth materials shift slightly.** Diffuse roughness conserves energy and the sheen table is more accurate at grazing angles.
@@ -80,7 +82,7 @@ Aura3D 6.5.0 makes most of the engine's one-call builders into scene nodes that 
 
 ### App and renderer options
 
-- `renderer.strictMount`, `compile`, `debug`, `resolution` and `msaa` take effect and report in `app.diagnostics().rendererMount`.
+- `renderer.strictMount`, `compile`, `debug`, `resolution` and `msaa` take effect and report in `app.diagnostics().rendererMount`. 6.4.2 ignored the last four whatever you passed; a value they cannot use is still ignored, now with an `OPTION_IGNORED` warning, and throws under `strict`.
 - `assets: { variant }` loads the `optimized`, `source` or `mobile` file of each model and checks its hash.
 - `app.screenshot({ includeLabels: true })` draws DOM labels into the image. `app.getFrameCapture(frame, { tonemapped: true })` returns the presented pixels, and frame capture no longer needs runtime ids.
 - `camera.roll` rolls the view.

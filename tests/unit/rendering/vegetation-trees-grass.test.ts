@@ -41,12 +41,17 @@ import {
   worldTree,
   worldWaterfall
 } from "../../../packages/engine/src/agent-api/world/vegetation";
+import { toSceneNode } from "../../../packages/engine/src/agent-api/nodes/builder";
+import type { AuraGroupNode } from "../../../packages/engine/src/agent-api/nodes/types";
 import { reflectShaderSources } from "../../../packages/rendering/src/ShaderReflection";
 import { WebGPUDevice, type WebGPUDeviceLike } from "../../../packages/rendering/src/WebGPUDevice";
 import { Texture } from "../../../packages/rendering/src/Texture";
 import { TextureBinding } from "../../../packages/rendering/src/TextureBinding";
 import { VertexFormat } from "../../../packages/rendering/src/VertexFormat";
 import type { ShaderSources, UniformValue } from "../../../packages/rendering/src/RenderDevice";
+
+/** What `scene().add` mounts for a world builder; `toJSON()` is its descriptor. */
+const drawnGroup = (builder: unknown) => toSceneNode(builder as never) as AuraGroupNode;
 
 function hasGlslang(): boolean {
   try {
@@ -666,10 +671,11 @@ describe("1-line world vegetation & waterfall builders (agent-api/world/vegetati
       scale: 1.2,
       wind: true
     });
-    expect(tree.sourceNode.kind).toBe("procedural-tree");
-    expect(tree.toJSON().kind).toBe("group");
+    expect(tree.toJSON().kind).toBe("procedural-tree");
+    expect(drawnGroup(tree).kind).toBe("group");
     expect(tree.toJSON().position).toEqual([4, 0, -3]);
-    expect(tree.toJSON().children.map((child) => (child as { readonly name?: string }).name)).toEqual(["hero-oak-bark", "hero-oak-leaves"]);
+    expect(drawnGroup(tree).position).toEqual([4, 0, -3]);
+    expect(drawnGroup(tree).children.map((child) => (child as { readonly name?: string }).name)).toEqual(["hero-oak-bark", "hero-oak-leaves"]);
     expect(treeRecordFor("hero-oak")).toBe(tree.handle);
     expect(tree.geometry.species).toBe("oak");
     expect(tree.geometry.season).toBe("autumn");
@@ -684,8 +690,8 @@ describe("1-line world vegetation & waterfall builders (agent-api/world/vegetati
       heightAt: () => 2.0,
       wind: 0.9
     });
-    expect(forest.sourceNode.kind).toBe("procedural-forest");
-    expect(forest.toJSON().kind).toBe("group");
+    expect(forest.toJSON().kind).toBe("procedural-forest");
+    expect(drawnGroup(forest).kind).toBe("group");
     expect(forestRecordFor("alpine-forest")).toBe(forest.handle);
     expect(forest.placement.count).toBeGreaterThan(50);
     expect(forest.handle.speciesTemplates.pine).toBeDefined();
@@ -702,8 +708,8 @@ describe("1-line world vegetation & waterfall builders (agent-api/world/vegetati
       mist: true
     });
     // The descriptor stays a waterfall; scene().add mounts it as a group (two-curtain transparent mesh).
-    expect(falls.sourceNode.kind).toBe("waterfall");
-    expect(falls.toJSON().kind).toBe("group");
+    expect(falls.toJSON().kind).toBe("waterfall");
+    expect(drawnGroup(falls).kind).toBe("group");
     expect(falls.toJSON().position).toEqual([0, 12, -20]);
     expect(waterfallRecordFor("cliff-falls")).toBe(falls.handle);
     const uniforms = falls.handle.uniformValues(3.5);

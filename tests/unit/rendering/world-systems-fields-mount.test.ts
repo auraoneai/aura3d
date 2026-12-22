@@ -17,6 +17,8 @@ import { globalShaderSource, PortableShaderMaterial } from "../../../packages/re
 import { WebGPUDevice, type WebGPUDeviceLike } from "../../../packages/rendering/src/WebGPUDevice";
 import { resolveQrFlags } from "../../../packages/engine/src/contracts/flags";
 import type { AuraDegradation } from "../../../packages/engine/src/contracts/compiler";
+import type { AuraGroupNode } from "../../../packages/engine/src/agent-api/nodes/types";
+import { toSceneNode } from "../../../packages/engine/src/agent-api/nodes/builder";
 import { scene } from "../../../packages/engine/src/agent-api/nodes/scene";
 import { world } from "../../../packages/engine/src/agent-api/world/index";
 import { effectsTireTrails } from "../../../packages/engine/src/agent-api/world/trails";
@@ -126,6 +128,9 @@ function portable(item: RenderItem): PortableShaderMaterial {
   return item.material as PortableShaderMaterial;
 }
 
+/** What `scene().add` mounts for a world builder; `toJSON()` is its descriptor. */
+const drawnGroup = (builder: unknown) => toSceneNode(builder as never) as AuraGroupNode;
+
 describe("no visual builder remains generator-only", () => {
   it("only the world director commands are rejected by scene().add", () => {
     for (const kind of ["waterfall", "paintSurface", "groundTrail", "tireTrails", "volumetricTornado", "occludedRain"]) {
@@ -138,7 +143,7 @@ describe("no visual builder remains generator-only", () => {
 describe("world.waterfall mounts as a transparent two-curtain mesh reading scene depth", () => {
   it("lowers to a group with one custom node and compiles on both backends", async () => {
     const fall = world.waterfall({ id: "mount-fall", width: 4, height: 8 }).position(0, 0, -6);
-    const node = fall.toJSON();
+    const node = drawnGroup(fall);
     expect(node).toMatchObject({ kind: "group", name: "mount-fall", position: [0, 0, -6] });
     const leaf = node.children[0] as { material: { custom: { sceneDepth?: boolean; transparent?: boolean } } };
     expect(leaf.material.custom).toMatchObject({ sceneDepth: true, transparent: true });

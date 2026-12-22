@@ -11,7 +11,8 @@ import { compileScene, updateCompiledScene } from "@aura3d/engine-runtime/contra
 import type { RenderItem } from "@aura3d/rendering";
 import { resolveQrFlags } from "../../../packages/engine/src/contracts/flags";
 import type { AuraDegradation } from "../../../packages/engine/src/contracts/compiler";
-import type { AuraSceneNode } from "../../../packages/engine/src/agent-api/nodes/types";
+import type { AuraGroupNode, AuraSceneNode } from "../../../packages/engine/src/agent-api/nodes/types";
+import { toSceneNode } from "../../../packages/engine/src/agent-api/nodes/builder";
 import { scene } from "../../../packages/engine/src/agent-api/nodes/scene";
 import { lod } from "../../../packages/engine/src/agent-api/nodes/lod";
 import { world } from "../../../packages/engine/src/agent-api/world/index";
@@ -60,6 +61,9 @@ async function compiledRenderItems(nodes: readonly Parameters<ReturnType<typeof 
   }
 }
 
+/** What `scene().add` mounts for a world builder; `toJSON()` is its descriptor. */
+const drawnGroup = (builder: unknown) => toSceneNode(builder as never) as AuraGroupNode;
+
 function leaves(node: AuraSceneNode): AuraSceneNode[] {
   return node.kind === "group" ? node.children.flatMap(leaves) : [node];
 }
@@ -87,7 +91,7 @@ async function mockWebGPUDevice(): Promise<WebGPUDevice> {
 describe("lod.octahedralImpostor mounts as a mesh -> impostor-card LOD", () => {
   it("lowers to a two-level LOD group that compiles in strict mode", async () => {
     const impostor = lod.octahedralImpostor("oak", { id: "imp-oak", views: 64, tileResolution: 24, position: [3, 0, -2] });
-    const node = impostor.toJSON();
+    const node = drawnGroup(impostor);
     expect(node).toMatchObject({ kind: "group", name: "imp-oak", position: [3, 0, -2] });
     const parts = leaves(node);
     expect(parts.map((part) => (part as { name?: string }).name)).toEqual(["imp-oak-mesh", "imp-oak-card"]);
@@ -103,7 +107,7 @@ describe("lod.octahedralImpostor mounts as a mesh -> impostor-card LOD", () => {
 
   it("switches level with camera distance at lodDistance", () => {
     const impostor = lod.octahedralImpostor("pine", { id: "imp-pine", views: 64, tileResolution: 16, lodDistance: 30, lodHysteresis: 0 });
-    const [mesh, card] = leaves(impostor.toJSON());
+    const [mesh, card] = leaves(drawnGroup(impostor));
     const scope = {};
     expect(lodLevelVisible(mesh, [0, 2, 10], { scope })).toBe(true);
     expect(lodLevelVisible(card, [0, 2, 10], { scope })).toBe(false);
@@ -117,7 +121,7 @@ describe("lod.octahedralImpostor mounts as a mesh -> impostor-card LOD", () => {
     expect(() => scene().add(blank)).toThrow(/handle\.bake\(mesh\)/);
     const baked = blank.handle.bake(generateBotanicalTreeProxyMesh("birch", 3));
     expect(blank.handle.atlas).toBe(baked);
-    const card = leaves(blank.toJSON())[1] as Extract<AuraSceneNode, { kind: "primitive" }>;
+    const card = leaves(drawnGroup(blank))[1] as Extract<AuraSceneNode, { kind: "primitive" }>;
     expect(card.material?.custom?.uniforms?.u_impBounds).toMatchObject({ value: [...baked.center, baked.boundingRadius] });
   });
 
@@ -141,7 +145,7 @@ describe("lod.octahedralImpostor mounts as a mesh -> impostor-card LOD", () => {
 
   it("the card material bakes through the engine prelude, passes glslangValidator, naga and the WebGPU device", async () => {
     const impostor = lod.octahedralImpostor("oak", { views: 64, tileResolution: 8 });
-    const card = leaves(impostor.toJSON())[1] as Extract<AuraSceneNode, { kind: "primitive" }>;
+    const card = leaves(drawnGroup(impostor))[1] as Extract<AuraSceneNode, { kind: "primitive" }>;
     const mat = createCustomShaderMaterial(card.material!.custom!, "impostor-card-test");
     const device = await mockWebGPUDevice();
     const dir = mkdtempSync(join(tmpdir(), "a3d-impostor-"));
@@ -207,7 +211,7 @@ describe("world.forest switches every tree between hero, simplified and impostor
 
   it("selects each tree's band from its own distance, exactly matching classifyLod", () => {
     const forest = world.forest({ id: "lod-forest", count: 600, seed: 5, bounds: { min: [-150, -150], max: [150, 150] } });
-    const node = forest.toJSON();
+    const node = drawnGroup(forest);
     const { count } = forest.placement;
     const items = bandItems(node);
     expect(drawn(items, /-bark-lod0-/)).toBe(count);
@@ -248,7 +252,7 @@ describe("world.forest switches every tree between hero, simplified and impostor
     expect(simple.leaves.triangleCount).toBeGreaterThan(0);
     for (const v of simple.trunk.positions) expect(Number.isFinite(v)).toBe(true);
     const forest = world.forest({ id: "lod1-forest", count: 40, seed: 2, species: "oak", bounds: { min: [-20, -20], max: [20, 20] } });
-    const parts = leaves(forest.toJSON()) as (Prim & { geometry?: { positions: ArrayLike<number> } })[];
+    const parts = leaves(drawnGroup(forest)) as (Prim & { geometry?: { positions: ArrayLike<number> } })[];
     const vertexCount = (re: RegExp) => {
       const part = parts.find((p) => re.test(p.name ?? ""))!;
       const g = part.geometry as unknown as { positions: ArrayLike<number> | readonly unknown[] };
@@ -260,7 +264,7 @@ describe("world.forest switches every tree between hero, simplified and impostor
 
   it("measures LOD distance from the forest's world placement", () => {
     const forest = world.forest({ id: "moved-forest", count: 80, seed: 9, species: "oak", bounds: { min: [-20, -20], max: [20, 20] } }).position(500, 0, 0);
-    const node = forest.toJSON();
+    const node = drawnGroup(forest);
     expect(node).toMatchObject({ kind: "group", position: [500, 0, 0] });
     const items = bandItems(node);
     expect(drawn(selectForestLodInstances(items, [500, 2, 0], 1, "m1"), /-bark-lod0-/)).toBeGreaterThan(0);

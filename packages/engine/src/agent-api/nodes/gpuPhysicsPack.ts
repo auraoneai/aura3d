@@ -51,6 +51,7 @@ import { auraColorToHex } from "../color.js";
 import { AuraNodeBuilder } from "./builder.js";
 import { primitive } from "./primitives.js";
 import { pointStream } from "./pointStream.js";
+import { withDrawnNode } from "./sceneNodeLowering.js";
 import { AvbdFragmentDriver, buildFragmentGroup } from "./avbdFragments.js";
 import {
   GpuSolverBinding,
@@ -74,7 +75,7 @@ import type {
   AuraColor,
   AuraGroupNode,
   AuraMaterialSpec,
-  AuraPointsNode,
+  AuraEffectNode,
   AuraPrimitiveNode,
   AuraVec3
 } from "./types.js";
@@ -396,13 +397,13 @@ export interface PhysicsMpmOptions extends AuraSimDriveOptions {
 /** CPU budget when MLS-MPM cannot run on WebGPU. */
 const MPM_CPU_BUDGET = { substeps: 2 } as const;
 
-export class AuraMpmNodeBuilder extends AuraNodeBuilder<AuraPointsNode> {
+export class AuraMpmNodeBuilder extends AuraNodeBuilder<AuraEffectNode> {
   readonly solver: MlsMpmSolver;
   readonly wgsl: string;
   /** @internal App-loop driver. */
   readonly driver: ParticleSimDriver<MlsMpmStepMetrics>;
 
-  constructor(node: AuraPointsNode, solver: MlsMpmSolver, driver: ParticleSimDriver<MlsMpmStepMetrics>) {
+  constructor(node: AuraEffectNode, solver: MlsMpmSolver, driver: ParticleSimDriver<MlsMpmStepMetrics>) {
     super(node);
     this.solver = solver;
     this.wgsl = MLS_MPM_WGSL;
@@ -440,7 +441,7 @@ export class AuraMpmNodeBuilder extends AuraNodeBuilder<AuraPointsNode> {
 /**
  * 1-line WebGPU 100k-particle MLS-MPM continuum solver node (`"snow" | "sand" | "jelly" | "ink" | "mud"`).
  *
- * The node is a `points.stream` of round, size-attenuated particles (capacity `particles`). Mounted in `createAuraApp`
+ * The node draws as a `points.stream` of round, size-attenuated particles (capacity `particles`). Mounted in `createAuraApp`
  * the solver steps every frame (`autoStep`): on WebGPU on the app's device with up to `particles` particles (drawn the same frame as instanced unit spheres
  * from GPU-packed buffers; results are read back asynchronously for queries and collision only), otherwise on the CPU with up to `cpuParticleCap` particles and 2 substeps, with a
  * `PHYSICS_FX_CPU_FALLBACK` diagnostic. Particles collide with the app's Rapier colliders (`coupling`).
@@ -490,7 +491,7 @@ export function physicsMpm(options: PhysicsMpmOptions = {}): AuraMpmNodeBuilder 
     runtime: { id: defaultSimRuntimeId("mpm") },
     ...(options.position ? { position: options.position } : {})
   }).toJSON(), driver);
-  (node as { userData?: unknown }).userData = {
+  const userData = {
     auraPhysics: "mls-mpm",
     material,
     requestedParticles: solver.requestedParticles,
@@ -499,8 +500,20 @@ export function physicsMpm(options: PhysicsMpmOptions = {}): AuraMpmNodeBuilder 
     gridDims: solver.gridDims,
     boundaryMode: solver.boundaryMode
   };
+  (node as { userData?: unknown }).userData = userData;
+  const descriptor = {
+    kind: "effect",
+    effect: "particles",
+    name: options.name ?? `mpm-${material}`,
+    ...(options.position ? { position: options.position } : {}),
+    particleCount: solver.requestedParticles,
+    color: colorHex,
+    softParticles: material === "snow" || material === "ink",
+    materialMode: material === "ink" || material === "jelly" ? "soft-alpha" : "opaque",
+    userData
+  } as unknown as AuraEffectNode;
 
-  return new AuraMpmNodeBuilder(node, solver, driver);
+  return new AuraMpmNodeBuilder(withDrawnNode(descriptor, node), solver, driver);
 }
 
 /* ========================================================================= */

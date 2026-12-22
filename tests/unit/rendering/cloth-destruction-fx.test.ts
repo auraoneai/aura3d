@@ -35,7 +35,8 @@ import {
   worldDestructible
 } from "../../../packages/engine/src/agent-api/packs/combatAndPhysicsFx.js";
 import { createCustomShaderMaterial } from "../../../packages/engine/src/agent-api/compiler/customMaterial.js";
-import type { AuraCustomMaterialSpec } from "../../../packages/engine/src/agent-api/nodes/types.js";
+import { toSceneNode } from "../../../packages/engine/src/agent-api/nodes/builder.js";
+import type { AuraCustomMaterialSpec, AuraPointsNode } from "../../../packages/engine/src/agent-api/nodes/types.js";
 
 /** Build an exact CCW outward-wound indexed unit cube centered at origin (`[-0.5, 0.5]^3`, volume = 1.0). */
 function createUnitCubeMesh(): SliceableMeshData {
@@ -509,8 +510,9 @@ describe("1-line combatAndPhysicsFx builders", () => {
     expect(fluidNode.emitBlock([0, 1.5, 0], [2, 2, 2])).toBe(8);
     const fMetrics = fluidNode.step(1 / 60);
     expect(fMetrics.activeParticles).toBe(8);
-    const fluidJson = fluidNode.toJSON();
-    // A `points.stream` the app loop writes the live particles into (audit row 12).
+    expect(fluidNode.toJSON()).toMatchObject({ kind: "effect", effect: "particles", particleCount: 128, materialMode: "additive-glow" });
+    // Mounted as a `points.stream` the app loop writes the live particles into (audit row 12).
+    const fluidJson = toSceneNode(fluidNode) as AuraPointsNode;
     expect(fluidJson.kind).toBe("points");
     expect(fluidJson.stream?.capacity).toBe(128);
   });

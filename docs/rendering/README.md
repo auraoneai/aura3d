@@ -629,7 +629,7 @@ export const app = createAuraApp("#app", {
 | `world.scatter` | node | Deterministic scatter over a surface, drawn as instanced models. |
 | `world.grass` | node | GPU-generated grass field on terrain or a `heightAt` function. |
 | `world.interactiveGrass` | node | Touch-reactive grass; `trampleBy` lists the runtime nodes that bend it, and `.handle` adds mowing, scorching and regrowth. |
-| `world.tree` | node | Procedural tree (oak, pine, aspen, ash, mangrove, palm, bush; four seasons); `.geometry`, `.materials` and `.sourceNode` stay available. |
+| `world.tree` | node | Procedural tree (oak, pine, aspen, ash, mangrove, palm, bush; four seasons); `.geometry` and `.materials` stay available, and `toJSON()` is the tree descriptor. |
 | `world.forest` | node | Procedural forest, instanced per species. Each tree picks its own band by distance: full mesh with shadows, simplified mesh, impostor card, then culled. |
 | `world.createTreeMaterials` | helper | Bark and leaf materials for a tree species and season. |
 | `world.waterfall` | node | Two-curtain animated waterfall with plunge-pool foam. |

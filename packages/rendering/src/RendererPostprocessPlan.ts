@@ -84,6 +84,7 @@ export type RendererPostProcessPassName =
 
 export interface RendererPostProcessPassPlan {
   readonly name: RendererPostProcessPassName;
+  /** The options of the pass `name` names. The `smaa` pass carries `SmaaOptions`, which this union leaves out: listing it would break code that handles every member. */
   readonly options:
     | ToneMappingOptions
     | ColorGradeOptions
@@ -100,8 +101,7 @@ export interface RendererPostProcessPassPlan {
     | TAAOptions
     | RendererTaaOptions
     | OutlineOptions
-    | FXAAOptions
-    | SmaaOptions;
+    | FXAAOptions;
 }
 
 export type RendererPostprocessExecutionMode =
@@ -248,7 +248,7 @@ export function createRendererPostprocessPasses(postprocess: RendererPostprocess
     passes.push({ name: "fxaa", options: postprocess.fxaa === true ? {} : postprocess.fxaa });
   }
   if (postprocess.smaa) {
-    passes.push({ name: "smaa", options: postprocess.smaa === true ? {} : postprocess.smaa });
+    passes.push({ name: "smaa", options: (postprocess.smaa === true ? {} : postprocess.smaa) as RendererPostProcessPassPlan["options"] });
   }
   return passes;
 }

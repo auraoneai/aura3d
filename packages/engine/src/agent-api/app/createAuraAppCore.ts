@@ -21,7 +21,8 @@ import { configureCanvas, resolveCanvas } from "./canvas.js";
 import { resolveAppOutputColorPolicy } from "./colorManagement.js";
 import { normalizeAppToneMapping } from "./toneMappingNames.js";
 import { mountFailureConsoleMessage } from "./mountFailure.js";
-import { appTierMaxPixelRatio, currentDevicePixelRatio, minimumBackingSize, resolveAppPixelRatio } from "./pixelRatio.js";
+import { appTierMaxPixelRatio, currentDevicePixelRatio, minimumBackingSize, rendererResolution, resolveAppPixelRatio } from "./pixelRatio.js";
+import { checkedRendererOptions } from "./checkedRendererOptions.js";
 import { resolveMountQuality } from "../compiler/renderer.js";
 import { clearAdvancedLightingScene } from "./advancedLightingState.js";
 import { AuraRuntimeError } from "./errors.js";
@@ -576,6 +577,8 @@ export function createAuraAppWithPhysicsWorldAccess(
   // T0-12: mount-phase timing marks consumed by the bench harness's
   // payload.extra.mountTiming (see markTiming in ./platform).
   markTiming("a3d:mount:create-app-start");
+  const checkedOptions = checkedRendererOptions(options);
+  options = checkedOptions.options;
   let snapshot = normalizeSceneSnapshot(options.scene);
   for (const node of snapshot.nodes) validateHdriNode(node);
   // N3: a lit scene with no authored look, output or post effect (or `looks.preset("plain")`) gets the neutral output and
@@ -1186,6 +1189,7 @@ export function createAuraAppWithPhysicsWorldAccess(
   // TIER: the compile ctx's quality.tier resolves from renderer.quality at
   // mount (compiler/renderer.ts) — no app-side stub remains.
   const diagnosticsState = createInitialDiagnostics(renderSnapshot, options.renderer);
+  diagnosticsState.warnings.push(...checkedOptions.notes);
   startupDiagnostics = diagnosticsState;
   if (options.routeState !== false) enrollRouteState(diagnosticsState);
   /*
@@ -1208,7 +1212,7 @@ export function createAuraAppWithPhysicsWorldAccess(
       maxPixelRatio: appTierMaxPixelRatio(resolveMountQuality(options.renderer).tier),
       devicePixelRatio: currentDevicePixelRatio(),
       legacyDevicePixelRatio: devicePixelRatioSafe,
-      resolution: options.renderer?.resolution
+      resolution: rendererResolution(options.renderer)
     }), options.resize ?? true, minimumBackingSize(coreDpr));
     initializeRootPerformanceQuality(canvas);
     // Apply a caller's device/capture budget before the production controller
@@ -2009,7 +2013,7 @@ export function createAuraAppWithPhysicsWorldAccess(
     diagnosticsState.assets = [];
     diagnosticsState.evidence = fresh.evidence;
     diagnosticsState.renderer = fresh.renderer;
-    diagnosticsState.warnings = [...fresh.warnings, ...rendererQualityWarnings(options.renderer)];
+    diagnosticsState.warnings = [...fresh.warnings, ...rendererQualityWarnings(options.renderer), ...checkedOptions.notes];
     diagnosticsState.errors = physicsBackendFailureMessage === undefined ? [] : [physicsBackendFailureMessage];
     validateSceneAssets(renderSnapshot, diagnosticsState.assets, formatRegistry, options.assets?.variant, diagnosticsState.warnings);
     diagnosticsState.warnings.push(

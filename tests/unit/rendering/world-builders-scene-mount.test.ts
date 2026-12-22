@@ -8,6 +8,8 @@ import type { RenderItem } from "@aura3d/rendering";
 import { resolveQrFlags } from "../../../packages/engine/src/contracts/flags";
 import type { AuraDegradation } from "../../../packages/engine/src/contracts/compiler";
 import type { AuraGroupNode, AuraSceneNode } from "../../../packages/engine/src/agent-api/nodes/types";
+import { toSceneNode } from "../../../packages/engine/src/agent-api/nodes/builder";
+import type { AuraTreeNode } from "../../../packages/engine/src/agent-api/world/vegetation";
 import { scene } from "../../../packages/engine/src/agent-api/nodes/scene";
 import { group } from "../../../packages/engine/src/agent-api/nodes/groups";
 import { weather } from "../../../packages/engine/src/agent-api/nodes/weather";
@@ -50,20 +52,23 @@ async function compiledRenderItems(nodes: readonly Parameters<ReturnType<typeof 
   }
 }
 
+/** What `scene().add` mounts for a world builder; `toJSON()` is its descriptor. */
+const drawnGroup = (builder: unknown) => toSceneNode(builder as never) as AuraGroupNode;
 const primitiveChildren = (node: AuraGroupNode) =>
   node.children.filter((child): child is Extract<AuraSceneNode, { kind: "primitive" }> => child.kind === "primitive");
 
 describe("world builders mount through scene().add", () => {
   it("world.tree lowers to a bark mesh and a leaf mesh that compile to render items", async () => {
     const tree = world.tree({ id: "mount-oak", species: "oak", seed: 7, position: [2, 0, -1] });
-    expectTypeOf(tree.toJSON()).toEqualTypeOf<AuraGroupNode>();
-    const node = tree.toJSON();
+    expectTypeOf(tree.toJSON()).toEqualTypeOf<AuraTreeNode>();
+    expect(tree.toJSON()).toMatchObject({ kind: "procedural-tree", position: [2, 0, -1] });
+    const node = drawnGroup(tree);
     expect(node).toMatchObject({ kind: "group", name: "mount-oak", position: [2, 0, -1] });
     const parts = primitiveChildren(node);
     expect(parts.map((part) => part.name)).toEqual(["mount-oak-bark", "mount-oak-leaves"]);
     expect(parts[0]!.material).toBe(tree.materials.bark);
     expect(parts[1]!.material).toBe(tree.materials.leaves);
-    expect(tree.toJSON().children[0]).toBe(node.children[0]);
+    expect(drawnGroup(tree).children[0]).toBe(node.children[0]);
 
     const { items, degradations } = await compiledRenderItems([tree]);
     expect(degradations.filter((d) => /unknown to the compiler/.test(d.message))).toEqual([]);
@@ -72,13 +77,13 @@ describe("world builders mount through scene().add", () => {
 
   it("chained transforms on a world builder reach the mounted group", () => {
     const tree = world.tree({ species: "pine", seed: 3 }).position(5, 1, 4).rotate(0, 1, 0).scale(2).name("pine-hero");
-    expect(tree.toJSON()).toMatchObject({ kind: "group", name: "pine-hero", position: [5, 1, 4], rotation: [0, 1, 0], scale: 2 });
-    expect(tree.sourceNode.kind).toBe("procedural-tree");
+    expect(drawnGroup(tree)).toMatchObject({ kind: "group", name: "pine-hero", position: [5, 1, 4], rotation: [0, 1, 0], scale: 2 });
+    expect(tree.toJSON().kind).toBe("procedural-tree");
   });
 
   it("world.forest lowers to LOD cells of instanced bark and leaf draws per species covering every placed tree", async () => {
     const forest = world.forest({ id: "mount-forest", species: ["oak", "pine"], count: 40, seed: 11, bounds: { min: [-30, -30], max: [30, 30] } });
-    const cells = forest.toJSON().children.filter((child): child is AuraGroupNode => child.kind === "group");
+    const cells = drawnGroup(forest).children.filter((child): child is AuraGroupNode => child.kind === "group");
     expect(cells.length).toBeGreaterThanOrEqual(1);
     const parts = cells.flatMap(primitiveChildren);
     expect(parts.length).toBeGreaterThanOrEqual(2);
@@ -94,12 +99,12 @@ describe("world builders mount through scene().add", () => {
 
   it("world.roadSpline lowers to road, guardrail and pier meshes with overridable materials", async () => {
     const road = world.roadSpline({ id: "mount-road", points: [[0, 0, 0], [20, 0, 4], [40, 6, 0], [60, 0, -6]], guardrails: true });
-    const parts = primitiveChildren(road.toJSON());
+    const parts = primitiveChildren(drawnGroup(road));
     expect(parts.map((part) => part.name)).toContain("mount-road-road");
     expect(parts.find((part) => part.name === "mount-road-guardrails")).toBeDefined();
 
     const custom = world.roadSpline({ id: "custom-road", points: [[0, 0, 0], [10, 0, 0]], guardrails: false, roadMaterial: { color: "#111111", roughness: 0.9 } });
-    const customParts = primitiveChildren(custom.toJSON());
+    const customParts = primitiveChildren(drawnGroup(custom));
     expect(customParts.map((part) => part.name)).toEqual(["custom-road-road"]);
     expect(customParts[0]!.material).toMatchObject({ color: "#111111" });
 

@@ -15,6 +15,7 @@ import { AuraRuntimeError } from "../../contracts/runtimeError.js";
 import { normalizeMinimalSnapshot } from "./directWebGL2Kernel.js";
 import { COMPUTE_SURFACE_FACTORY, type ComputeSurfaceFactory } from "./computeSurfaceFactory.js";
 import { validateHdriNode } from "../nodes/assets.js";
+import { drawnSceneNode } from "../nodes/sceneNodeLowering.js";
 import { bindAssetEventChannel, openAssetEventChannel, unbindAssetEventChannel } from "../assetEventChannel.js";
 import { declarePendingAppFlags } from "./pendingAppFlags.js";
 import { bindAppLoading, createAppLoading, type PremountAssetChannel } from "../loading/appLoading.js";
@@ -136,7 +137,7 @@ function createDeferredFullAuraApp(
     add(node: AuraSceneNode | { build(): AuraSceneNode }, addOptions?: string | { readonly parent?: string }) {
       state.nodeCalls.push((app) => { callOn(app.nodes, "add", [node, addOptions]); });
       // Same builder rule as the core registry: a builder serialises through toJSON() (and carries no `kind`).
-      const built = (node && typeof node === "object" && !("kind" in node) ? callOn(node, "toJSON", []) ?? callOn(node, "build", []) : node) as AuraSceneNode | undefined;
+      const built = drawnSceneNode((node && typeof node === "object" && !("kind" in node) ? callOn(node, "toJSON", []) ?? callOn(node, "build", []) : node) as AuraSceneNode) as AuraSceneNode | undefined;
       nodesVersion += 1;
       if (!built) return undefined;
       state.nodes = [...state.nodes, built];
