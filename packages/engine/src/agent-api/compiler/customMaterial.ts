@@ -617,12 +617,12 @@ function expandWgslIncludes(
 }
 
 
-const DEFAULT_WGSL_VERTEX = `${WGSL_MARKER}
-@vertex
-fn vs_main(@location(0) position: vec3f) -> @builtin(position) vec4f {
-  return aura.u_modelViewProjection * vec4f(position, 1.0);
-}
-`;
+/**
+ * The vertex stage of a material that authors only a WGSL fragment. Projections are minus-one-to-one; without the remap
+ * to WebGPU's zero-to-one clip space the nearer half of a light's range was clipped (no shadow) and the camera depth
+ * disagreed with every built-in program's.
+ */
+const DEFAULT_WGSL_VERTEX = DEPTH_REMAPPED_WGSL_VERTEX;
 
 function wgslStage(source: string | undefined, fallback: string, patch: Readonly<Record<string, string>> | undefined): string {
   const expanded = source === undefined ? fallback : expandWgslIncludes(source, patch);
@@ -849,7 +849,7 @@ function positionOnlyProgram(spec: AuraCustomMaterialSpec, vertexSource: string,
   if (!POSITION_ONLY_VERTEX.test(vertexSource) || Object.keys(spec.defines ?? {}).length || Object.keys(spec.patch ?? {}).length || Object.keys(spec.wgslPatch ?? {}).length
     || graphDepthOf(spec) || graphSkinningOf(spec) || graphStorageOf(spec)
     || uniforms.some((uniform) => POSITION_PROGRAM_IDENTIFIERS.has(uniform.publicName))
-    || (sources.wgsl !== undefined && sources.wgsl.vertex !== DEFAULT_WGSL_VERTEX && sources.wgsl.vertex !== DEPTH_REMAPPED_WGSL_VERTEX
+    || (sources.wgsl !== undefined && sources.wgsl.vertex !== DEFAULT_WGSL_VERTEX
       && sources.wgsl.vertex !== DEPTH_REMAPPED_WORLD_WGSL_VERTEX)) return false;
   // No authored directives/includes are admitted. Reconstruct the exact
   // preprocessor output and adapter-owned prelude; an injected define, patch,

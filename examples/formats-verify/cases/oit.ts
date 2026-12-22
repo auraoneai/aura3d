@@ -66,7 +66,7 @@ export const mount: FormatsVerifyMount = async (canvas, backend, q) => {
   } as never);
   const panelMaterial = (color: string) =>
     id === "oit-custom-shader" ? stripes(color) :
-    id === "oit-textured" ? material.pbr({ texture: checker(153), roughness: 0.4 } as never)
+    id === "oit-textured" ? material.pbr({ texture: checker(153), roughness: 0.4, transparent: true } as never)
       : id === "oit-emissive-map" ? glass("#202020", { emissive: "#ffffff", emissiveIntensity: 2, emissiveMap: checker(255, [255, 200, 60], [0, 0, 0]) })
         : glass(color);
   let s = scene().background("#1b1f27");
