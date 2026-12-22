@@ -83,6 +83,15 @@ describe("per-instance LOD", () => {
     } finally { disposeInstancedModelBatch(key); }
   });
 
+  it("gives every draw its own temporal object, whatever key the model's template carries", () => {
+    const key = {}, input = frame({ lod: { levels: [{ maxDistance: 25 }, { maxDistance: 60 }] } });
+    const items = expandInstancedModelBatch(key, { ...input, templates: input.templates.map((template) => ({ ...template, temporalObjectKey: key })) });
+    try {
+      expect(items.length).toBeGreaterThan(1);
+      expect(new Set(items.map((item) => item.temporalObjectKey)).size).toBe(items.length);
+    } finally { disposeInstancedModelBatch(key); }
+  });
+
   it("re-buckets when the camera moves and keeps stable arrays when it does not", () => {
     const key = {};
     const lod = { levels: [{ maxDistance: 25 }, { maxDistance: 1000 }] };

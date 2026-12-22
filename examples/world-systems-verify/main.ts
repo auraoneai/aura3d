@@ -396,7 +396,7 @@ if (!build) {
       ready = true;
       if (preMountChild) {
         const postMountChild = nodesOf().get("child")?.getWorldPosition();
-        nodesOf().add(primitives.sphere({ name: "pre-mount marker", size: [0.25, 0.25, 0.25], position: preMountChild as Vec3, material: material.emissive({ color: "#ffe14a", emissive: "#ffe14a" } as never) }));
+        nodesOf().add(primitives.sphere({ name: "pre-mount marker", size: [0.75, 0.75, 0.75], position: preMountChild as Vec3, material: material.emissive({ color: "#ffe14a", emissive: "#ffe14a" } as never) }));
         (w.__v as Record<string, unknown>).preMountChild = preMountChild;
         (w.__v as Record<string, unknown>).postMountChild = postMountChild;
       }
