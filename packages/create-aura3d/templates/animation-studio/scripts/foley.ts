@@ -17,7 +17,8 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { BroadcastAudioSpec, EpisodeDocument, FoleySfxId, SoundEvent } from "../src/episode-document.js";
-import { DEFAULT_FOLEY_MAP, autoPlaceFoley, mergeContactEvents } from "../src/audio/foley-auto.js";
+import { foleyMapFor } from "./lib/foley-map.js";
+import { autoPlaceFoley, mergeContactEvents } from "../src/audio/foley-auto.js";
 import { contactEventsFromSamples, contactSoundEvents } from "../src/audio/contact-foley.js";
 import { declaredContacts } from "../src/rig/build-samples.js";
 import { parseRigSamples, RIG_SAMPLES_FILE } from "../src/rig/samples.js";
@@ -136,7 +137,7 @@ export async function runFoleyVerb(argv: readonly string[]): Promise<number> {
           }
           removed = autoExisting.length;
           const kept = existing.filter((e) => e.source !== "auto");
-          added = autoPlaceFoley({ ...doc, soundEvents: kept }, DEFAULT_FOLEY_MAP);
+          added = autoPlaceFoley({ ...doc, soundEvents: kept }, foleyMapFor(doc.stylePackId));
           // Contact events yield to auto triggers: re-merge them around the new placement.
           const fixed = kept.filter((e) => e.source !== "contact");
           const contact = mergeContactEvents([...fixed, ...added], kept.filter((e) => e.source === "contact")).accepted;

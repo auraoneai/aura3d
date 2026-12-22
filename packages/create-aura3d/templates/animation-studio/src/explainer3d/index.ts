@@ -21,7 +21,7 @@ import { planDataColumns } from "./data-columns.js";
 import { planExplodedView } from "./exploded-view.js";
 import { planGlobeArcs } from "./globe-arcs.js";
 import { planLabelLeaders } from "./label-leaders.js";
-import { inBeatWindow, type V3 } from "./math.js";
+import { inBeatWindow, type Vec3 } from "./math.js";
 import { planMonumentType } from "./monument-type.js";
 import { planScaleStack } from "./scale-stack.js";
 import { planTerrainRoute } from "./terrain-route.js";
@@ -50,7 +50,7 @@ export function explainerAssetKeys(): Set<string> {
 export async function planExplainer3DBeat(beat: Explainer3DBeat): Promise<Explainer3DPlan> {
   const errors = validateExplainer3DBeat(beat, { assetKeys: explainerAssetKeys() });
   if (errors.length > 0) throw new Error(`explainer3d: invalid beat\n - ${errors.join("\n - ")}`);
-  const anchor: V3 = beat.anchor ? [beat.anchor[0], beat.anchor[1], beat.anchor[2]] : EXPLAINER3D_DEFAULT_ANCHOR;
+  const anchor: Vec3 = beat.anchor ? [beat.anchor[0], beat.anchor[1], beat.anchor[2]] : EXPLAINER3D_DEFAULT_ANCHOR;
   const p = beat.params;
   switch (p.kind) {
     case "globe-arcs":

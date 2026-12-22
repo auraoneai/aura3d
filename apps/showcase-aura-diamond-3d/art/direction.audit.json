@@ -475,6 +475,26 @@
         "practical": true
       },
       {
+        "node": "diamond-living-crowd",
+        "practical": false
+      },
+      {
+        "node": "diamond-jumbotron-led-crown",
+        "practical": false
+      },
+      {
+        "node": "diamond-jumbotron-led-wing-l",
+        "practical": false
+      },
+      {
+        "node": "diamond-jumbotron-led-wing-r",
+        "practical": false
+      },
+      {
+        "node": "diamond-sky-flock",
+        "practical": false
+      },
+      {
         "node": "harbor-pier material 0",
         "practical": false
       },
@@ -540,6 +560,44 @@
         "node": "harbor-lighthouse-beacon",
         "emissiveIntensity": 2.2,
         "practical": true
+      },
+      {
+        "name": "diamond-v64-board-text-mat",
+        "node": "diamond-v64-scoreboard-text",
+        "emissiveIntensity": 1.15,
+        "practical": true
+      },
+      {
+        "node": "diamond-v64-backstop-center",
+        "practical": false
+      },
+      {
+        "node": "diamond-v64-backstop-cap-c",
+        "practical": false
+      },
+      {
+        "node": "diamond-v64-backstop-wing-l",
+        "practical": false
+      },
+      {
+        "node": "diamond-v64-backstop-wing-r",
+        "practical": false
+      },
+      {
+        "node": "diamond-v64-dugout-masonry-0",
+        "practical": false
+      },
+      {
+        "node": "diamond-v64-dugout-cap-0",
+        "practical": false
+      },
+      {
+        "node": "diamond-v64-dugout-masonry-1",
+        "practical": false
+      },
+      {
+        "node": "diamond-v64-dugout-cap-1",
+        "practical": false
       },
       {
         "node": "catcher-mitt material 0",

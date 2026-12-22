@@ -264,11 +264,11 @@ const finiteOr = (value: unknown, fallback: number): number => (typeof value ===
 
 /**
  * Clamp an authored noise spec to the inject pass's uniform ranges, or `null` when it is absent or has no effect
- * (`true` means the defaults). Scale [0.005, 4] 1/m, strength [0, 1], speed [0, 50] m/s, wind a unit vector.
+ * (`true` means the defaults, a number is the strength). Scale [0.005, 4] 1/m, strength [0, 1], speed [0, 50] m/s, wind a unit vector.
  */
 export function resolveVolumetricNoise(noise: unknown): ResolvedVolumetricFogNoise | null {
   if (noise === undefined || noise === null || noise === false) return null;
-  const spec: VolumetricFogNoiseSpec = noise === true ? {} : typeof noise === "object" ? noise as VolumetricFogNoiseSpec : {};
+  const spec: VolumetricFogNoiseSpec = typeof noise === "number" ? { strength: noise } : typeof noise === "object" ? noise as VolumetricFogNoiseSpec : {};
   const strength = Math.min(1, Math.max(0, finiteOr(spec.strength, 0.5)));
   if (strength <= 0) return null;
   const w = Array.isArray(spec.wind) && spec.wind.length >= 3 ? spec.wind.map((v) => finiteOr(v, 0)) : [1, 0, 0];

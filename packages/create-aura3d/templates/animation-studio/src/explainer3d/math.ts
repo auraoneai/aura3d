@@ -8,7 +8,7 @@
  */
 import type { Explainer3DCameraPose, Label3DBox } from "./types.js";
 
-export type V3 = readonly [number, number, number];
+export type Vec3 = readonly [number, number, number];
 export type Q4 = readonly [number, number, number, number];
 
 // ---------------------------------------------------------------------------
@@ -56,33 +56,33 @@ export function hashStringSeed(input: string): number {
 // ---------------------------------------------------------------------------
 // Vectors & quaternions ([x, y, z, w])
 // ---------------------------------------------------------------------------
-export function v3add(a: V3, b: V3): V3 {
+export function v3add(a: Vec3, b: Vec3): Vec3 {
   return [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 }
-export function v3sub(a: V3, b: V3): V3 {
+export function v3sub(a: Vec3, b: Vec3): Vec3 {
   return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 }
-export function v3scale(a: V3, s: number): V3 {
+export function v3scale(a: Vec3, s: number): Vec3 {
   return [a[0] * s, a[1] * s, a[2] * s];
 }
-export function v3dot(a: V3, b: V3): number {
+export function v3dot(a: Vec3, b: Vec3): number {
   return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 }
-export function v3cross(a: V3, b: V3): V3 {
+export function v3cross(a: Vec3, b: Vec3): Vec3 {
   return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 }
-export function v3length(a: V3): number {
+export function v3length(a: Vec3): number {
   return Math.hypot(a[0], a[1], a[2]);
 }
-export function v3normalize(a: V3): V3 {
+export function v3normalize(a: Vec3): Vec3 {
   const l = v3length(a);
   return l > 1e-12 ? [a[0] / l, a[1] / l, a[2] / l] : [0, 0, 0];
 }
-export function v3lerp(a: V3, b: V3, t: number): V3 {
+export function v3lerp(a: Vec3, b: Vec3, t: number): Vec3 {
   return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 }
 
-export function quatFromAxisAngle(axis: V3, angle: number): Q4 {
+export function quatFromAxisAngle(axis: Vec3, angle: number): Q4 {
   const n = v3normalize(axis);
   const s = Math.sin(angle / 2);
   return [n[0] * s, n[1] * s, n[2] * s, Math.cos(angle / 2)];
@@ -104,7 +104,7 @@ export function quatMultiply(a: Q4, b: Q4): Q4 {
 }
 
 /** Rotation taking unit vector `a` onto unit vector `b`. */
-export function quatFromUnitVectors(a: V3, b: V3): Q4 {
+export function quatFromUnitVectors(a: Vec3, b: Vec3): Q4 {
   const r = v3dot(a, b) + 1;
   let q: [number, number, number, number];
   if (r < 1e-8) {
@@ -148,7 +148,7 @@ export function quatSlerp(a: Q4, b: Q4, t: number): Q4 {
 }
 
 /** Intrinsic XYZ Euler angles (radians) for a quaternion — the engine's `setRotation(x, y, z)` order. */
-export function quatToEulerXYZ(q: Q4): V3 {
+export function quatToEulerXYZ(q: Q4): Vec3 {
   const [x, y, z, w] = q;
   const m11 = 1 - 2 * (y * y + z * z);
   const m12 = 2 * (x * y - z * w);
@@ -163,12 +163,12 @@ export function quatToEulerXYZ(q: Q4): V3 {
 }
 
 /** Euler XYZ rotating local +Y onto `dir` (orients cylinders, discs and unit leader lines). */
-export function eulerFromDirection(dir: V3): V3 {
+export function eulerFromDirection(dir: Vec3): Vec3 {
   return quatToEulerXYZ(quatFromUnitVectors([0, 1, 0], v3normalize(dir)));
 }
 
 /** Column-major T·R·S mat4 written into `out` at `offset` (16 floats). */
-export function composeMatrixInto(out: Float32Array, offset: number, p: V3, q: Q4, s: V3 = [1, 1, 1]): void {
+export function composeMatrixInto(out: Float32Array, offset: number, p: Vec3, q: Q4, s: Vec3 = [1, 1, 1]): void {
   const [x, y, z, w] = q;
   const x2 = x + x;
   const y2 = y + y;
@@ -215,7 +215,7 @@ export function inBeatWindow(t: number, startSec: number, endSec: number, pad: n
 // Globe arcs
 // ---------------------------------------------------------------------------
 /** Unit vector for `[lon, lat]` degrees: +Y is north, lon 0 faces +Z. */
-export function lonLatToUnit(lon: number, lat: number): V3 {
+export function lonLatToUnit(lon: number, lat: number): Vec3 {
   const la = (lat * Math.PI) / 180;
   const lo = (lon * Math.PI) / 180;
   return [Math.cos(la) * Math.sin(lo), Math.sin(la), Math.cos(la) * Math.cos(lo)];
@@ -232,21 +232,21 @@ export function greatCircleArc(
   radius: number,
   altitude: number,
   segments = 64
-): V3[] {
+): Vec3[] {
   const a = lonLatToUnit(fromLonLat[0], fromLonLat[1]);
   const b = lonLatToUnit(toLonLat[0], toLonLat[1]);
   const omega = Math.acos(clamp(v3dot(a, b), -1, 1));
-  let axisPerp: V3 | undefined;
+  let axisPerp: Vec3 | undefined;
   if (Math.PI - omega < 1e-6) {
     // Antipodal: every great circle qualifies; pick the one through the north pole side.
-    const ref: V3 = Math.abs(a[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+    const ref: Vec3 = Math.abs(a[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
     axisPerp = v3normalize(v3sub(ref, v3scale(a, v3dot(ref, a))));
   }
   const n = Math.max(2, Math.floor(segments));
-  const out: V3[] = [];
+  const out: Vec3[] = [];
   for (let i = 0; i <= n; i += 1) {
     const s = i / n;
-    let u: V3;
+    let u: Vec3;
     if (axisPerp) {
       const ang = Math.PI * s;
       u = v3add(v3scale(a, Math.cos(ang)), v3scale(axisPerp, Math.sin(ang)));
@@ -262,11 +262,11 @@ export function greatCircleArc(
 }
 
 /** Split a polyline into `chunks` consecutive pieces sharing endpoints (each ≥ 2 points). */
-export function chunkPolyline(points: readonly V3[], chunks: number): V3[][] {
+export function chunkPolyline(points: readonly Vec3[], chunks: number): Vec3[][] {
   const segs = points.length - 1;
   if (segs < 1) return [];
   const k = Math.max(1, Math.min(Math.floor(chunks), segs));
-  const out: V3[][] = [];
+  const out: Vec3[][] = [];
   for (let c = 0; c < k; c += 1) {
     const s0 = Math.floor((c * segs) / k);
     const s1 = Math.floor(((c + 1) * segs) / k);
@@ -303,9 +303,9 @@ export function columnGrowProgress(tLocal: number, col: number, cols: number, gr
 // Exploded view
 // ---------------------------------------------------------------------------
 /** Final offset per part along `axis`: parts spread symmetrically to ±`maxSpread` in order. */
-export function explodedOffsets(parts: number, axis: V3, maxSpread: number): V3[] {
+export function explodedOffsets(parts: number, axis: Vec3, maxSpread: number): Vec3[] {
   const a = v3normalize(axis);
-  const out: V3[] = [];
+  const out: Vec3[] = [];
   for (let i = 0; i < parts; i += 1) {
     const c = parts === 1 ? 1 : (i / (parts - 1)) * 2 - 1;
     out.push(v3scale(a, maxSpread * c));
@@ -329,9 +329,9 @@ export type StackLayout = "tower" | "grid" | "pile";
  * Unit centers for `count` units of `unitSize`, resting on y = 0 and centered in x/z.
  * Ordered bottom-up so a reveal grows naturally. `pile` is a seeded, jittered square pyramid.
  */
-export function stackLayout(count: number, unitSize: V3, layout: StackLayout, seed: number): V3[] {
+export function stackLayout(count: number, unitSize: Vec3, layout: StackLayout, seed: number): Vec3[] {
   const [w, h, d] = unitSize;
-  const out: V3[] = [];
+  const out: Vec3[] = [];
   if (count <= 0) return out;
   if (layout === "grid") {
     const k = Math.ceil(Math.sqrt(count));
@@ -374,7 +374,7 @@ export function stackLayout(count: number, unitSize: V3, layout: StackLayout, se
 }
 
 /** Axis-aligned extent of a layout (for camera framing and reference placement). */
-export function layoutBounds(points: readonly V3[], unitSize: V3): { readonly min: V3; readonly max: V3 } {
+export function layoutBounds(points: readonly Vec3[], unitSize: Vec3): { readonly min: Vec3; readonly max: Vec3 } {
   if (points.length === 0) return { min: [0, 0, 0], max: [0, 0, 0] };
   const min = [Infinity, Infinity, Infinity];
   const max = [-Infinity, -Infinity, -Infinity];
@@ -399,17 +399,17 @@ export function revealCount(tLocal: number, durationSec: number, count: number):
 export type ChainPath = "line" | "arc" | "spiral";
 
 export interface ChainPiecePose {
-  readonly position: V3;
+  readonly position: Vec3;
   readonly rotation: Q4;
   /** Unit path tangent (direction the piece topples). */
-  readonly tangent: V3;
+  readonly tangent: Vec3;
 }
 
 /**
  * Domino layout along a path. `pieceSize = [width, height, thickness]`; thickness runs along
  * the path; pieces rest on y = 0 (local). A seeded ±0.03 rad yaw jitter makes each seed unique.
  */
-export function chainLayout(pieces: number, path: ChainPath, spacing: number, pieceSize: V3, seed: number): ChainPiecePose[] {
+export function chainLayout(pieces: number, path: ChainPath, spacing: number, pieceSize: Vec3, seed: number): ChainPiecePose[] {
   const n = Math.max(1, Math.floor(pieces));
   const h = pieceSize[1];
   const rnd = mulberry32(seed);
@@ -461,7 +461,7 @@ export interface RigidBodyStepper {
   /** Advance by `dt`; `frame` is the 0-based index of the step being taken. */
   step(dt: number, frame: number): void;
   /** Current pose of body `index` (position + `[x, y, z, w]` quaternion). */
-  readPose(index: number): { readonly position: V3; readonly rotation: Q4 };
+  readPose(index: number): { readonly position: Vec3; readonly rotation: Q4 };
 }
 
 export interface RigidBodyBake {
@@ -513,7 +513,7 @@ export function bakeRigidBodies(
 }
 
 /** Sample body `index` at bake-local time `tLocal` (lerp position, slerp rotation; clamped). */
-export function sampleBake(bake: RigidBodyBake, tLocal: number, index: number): { position: V3; rotation: Q4 } {
+export function sampleBake(bake: RigidBodyBake, tLocal: number, index: number): { position: Vec3; rotation: Q4 } {
   const f = clamp(tLocal, 0, bake.durationSec) * bake.hz;
   const f0 = Math.min(bake.frameCount - 1, Math.floor(f));
   const f1 = Math.min(bake.frameCount - 1, f0 + 1);
@@ -565,7 +565,7 @@ export function monumentRise(tLocal: number, riseSec: number): number {
 // Cutaway
 // ---------------------------------------------------------------------------
 /** Plane `[a, b, c, d]` keeping points with `n·(x − anchor) + offset ≥ 0`. */
-export function cutawayPlane(normal: V3, anchor: V3, offset: number): readonly [number, number, number, number] {
+export function cutawayPlane(normal: Vec3, anchor: Vec3, offset: number): readonly [number, number, number, number] {
   const n = v3normalize(normal);
   return [n[0], n[1], n[2], offset - v3dot(n, anchor)];
 }
@@ -704,8 +704,8 @@ export function drapeRoute(
   size: number,
   lift: number,
   step = 0.01
-): V3[] {
-  const out: V3[] = [];
+): Vec3[] {
+  const out: Vec3[] = [];
   const push = (u: number, v: number): void => {
     out.push([-size / 2 + u * size, heightAt(u, v) + lift, -size / 2 + v * size]);
   };
@@ -721,7 +721,7 @@ export function drapeRoute(
 }
 
 /** Point at arc-length fraction `p` along a polyline. */
-export function polylineAt(points: readonly V3[], p: number): V3 {
+export function polylineAt(points: readonly Vec3[], p: number): Vec3 {
   if (points.length === 1) return points[0]!;
   const lengths: number[] = [0];
   for (let i = 1; i < points.length; i += 1) lengths.push(lengths[i - 1]! + v3length(v3sub(points[i]!, points[i - 1]!)));
@@ -740,7 +740,7 @@ export function polylineAt(points: readonly V3[], p: number): V3 {
 // ---------------------------------------------------------------------------
 // Cameras & projection
 // ---------------------------------------------------------------------------
-export function orbitPose(center: V3, radius: number, azimuthDeg: number, elevationDeg: number, fov: number): Explainer3DCameraPose {
+export function orbitPose(center: Vec3, radius: number, azimuthDeg: number, elevationDeg: number, fov: number): Explainer3DCameraPose {
   const az = (azimuthDeg * Math.PI) / 180;
   const el = (elevationDeg * Math.PI) / 180;
   return {
@@ -751,14 +751,14 @@ export function orbitPose(center: V3, radius: number, azimuthDeg: number, elevat
 }
 
 /** Camera right vector (screen +x in world space). */
-export function cameraRight(camera: Explainer3DCameraPose): V3 {
+export function cameraRight(camera: Explainer3DCameraPose): Vec3 {
   const f = v3normalize(v3sub(camera.target, camera.position));
   const r = v3normalize(v3cross(f, [0, 1, 0]));
   return v3length(r) > 0 ? r : [1, 0, 0];
 }
 
 /** Perspective projection to NDC (`x, y ∈ [-1, 1]` on screen); `null` when behind the camera. */
-export function projectToNdc(camera: Explainer3DCameraPose, aspect: number, point: V3): readonly [number, number] | null {
+export function projectToNdc(camera: Explainer3DCameraPose, aspect: number, point: Vec3): readonly [number, number] | null {
   const f = v3normalize(v3sub(camera.target, camera.position));
   const r = cameraRight(camera);
   const u = v3cross(r, f);
@@ -775,8 +775,8 @@ export function projectToNdc(camera: Explainer3DCameraPose, aspect: number, poin
  */
 export function resolveLeaderSide(
   side: "left" | "right" | "auto" | undefined,
-  worldPos: V3,
-  centroid: V3,
+  worldPos: Vec3,
+  centroid: Vec3,
   camera?: Explainer3DCameraPose,
   aspect = 16 / 9
 ): -1 | 1 {

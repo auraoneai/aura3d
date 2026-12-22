@@ -8,7 +8,7 @@
  */
 import { triangulateShape } from "@aura3d/rendering";
 
-type V2 = [number, number];
+type Vec2 = [number, number];
 
 function check(valid: unknown, message: string): asserts valid {
   if (!valid) throw new RangeError(`TrueType: ${message}`);
@@ -23,7 +23,7 @@ export interface OutlineFont {
   readonly glyphOf: (codePoint: number) => number | undefined;
   readonly advance: (glyph: number) => number;
   /** Flattened closed contours of a glyph in font units. */
-  readonly contours: (glyph: number) => readonly V2[][];
+  readonly contours: (glyph: number) => readonly Vec2[][];
 }
 
 /** Parse a TrueType font. Throws a RangeError on malformed or oversized data. */
@@ -74,8 +74,8 @@ export function parseOutlineFont(bytes: Uint8Array): OutlineFont {
     }
   }
   const glyphOffset = (g: number) => longLoca ? u32(loca.offset + g * 4) : u16(loca.offset + g * 2) * 2;
-  const cache = new Map<number, V2[][]>();
-  const outline = (g: number, depth: number): V2[][] => {
+  const cache = new Map<number, Vec2[][]>();
+  const outline = (g: number, depth: number): Vec2[][] => {
     check(g < glyphCount && depth < 8, "invalid glyph reference");
     const start = glyf.offset + glyphOffset(g), end = glyf.offset + glyphOffset(g + 1);
     if (end <= start) return [];
@@ -83,7 +83,7 @@ export function parseOutlineFont(bytes: Uint8Array): OutlineFont {
     const contourCount = i16(start);
     if (contourCount < 0) {
       // Composite: component glyphs placed with an offset and an optional 2 x 2 transform.
-      const out: V2[][] = [];
+      const out: Vec2[][] = [];
       let p = start + 10, more = true;
       while (more) {
         const flags = u16(p), component = u16(p + 2);
@@ -94,7 +94,7 @@ export function parseOutlineFont(bytes: Uint8Array): OutlineFont {
         let a = 1, b = 0, c = 0, d = 1;
         const f2 = (o: number) => i16(o) / 16384;
         if (flags & 8) { a = d = f2(p); p += 2; } else if (flags & 0x40) { a = f2(p); d = f2(p + 2); p += 4; } else if (flags & 0x80) { a = f2(p); b = f2(p + 2); c = f2(p + 4); d = f2(p + 6); p += 8; }
-        for (const ring of outline(component, depth + 1)) out.push(ring.map(([x, y]) => [a * x + c * y + dx, b * x + d * y + dy] as V2));
+        for (const ring of outline(component, depth + 1)) out.push(ring.map(([x, y]) => [a * x + c * y + dx, b * x + d * y + dy] as Vec2));
         more = (flags & 0x20) !== 0;
       }
       return out;
@@ -123,7 +123,7 @@ export function parseOutlineFont(bytes: Uint8Array): OutlineFont {
       return out;
     };
     const xs = coords(2, 16), ys = coords(4, 32);
-    const rings: V2[][] = [];
+    const rings: Vec2[][] = [];
     let first = 0;
     for (const last of endPts) {
       const pts = Array.from({ length: last - first + 1 }, (_, i) => ({ x: xs[first + i]!, y: ys[first + i]!, on: (flags[first + i]! & 1) === 1 }));
@@ -132,7 +132,7 @@ export function parseOutlineFont(bytes: Uint8Array): OutlineFont {
       // Quadratic B-spline contour: implied on-curve midpoints between consecutive off-curve points.
       const startIndex = pts.findIndex((q) => q.on);
       const seq = startIndex >= 0 ? [...pts.slice(startIndex), ...pts.slice(0, startIndex)] : [{ x: (pts[0]!.x + pts[1]!.x) / 2, y: (pts[0]!.y + pts[1]!.y) / 2, on: true }, ...pts];
-      const ring: V2[] = [[seq[0]!.x, seq[0]!.y]];
+      const ring: Vec2[] = [[seq[0]!.x, seq[0]!.y]];
       let current = seq[0]!;
       for (let i = 1; i <= seq.length; i++) {
         const q = seq[i % seq.length]!;
@@ -160,8 +160,8 @@ export function parseOutlineFont(bytes: Uint8Array): OutlineFont {
   };
 }
 
-const ringArea = (ring: readonly V2[]) => { let a = 0; for (let i = 0; i < ring.length; i++) { const p = ring[i]!, q = ring[(i + 1) % ring.length]!; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; };
-function contains(ring: readonly V2[], point: V2): boolean {
+const ringArea = (ring: readonly Vec2[]) => { let a = 0; for (let i = 0; i < ring.length; i++) { const p = ring[i]!, q = ring[(i + 1) % ring.length]!; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; };
+function contains(ring: readonly Vec2[], point: Vec2): boolean {
   let odd = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const a = ring[i]!, b = ring[j]!;
@@ -171,19 +171,19 @@ function contains(ring: readonly V2[], point: V2): boolean {
 }
 
 /** Filled triangles of one glyph: contours nested by containment (even depth = outline, odd = hole). */
-export function glyphTriangles(font: OutlineFont, glyph: number): { points: V2[]; triangles: [number, number, number][] } {
+export function glyphTriangles(font: OutlineFont, glyph: number): { points: Vec2[]; triangles: [number, number, number][] } {
   const rings = font.contours(glyph).map((ring) => ({ ring, area: Math.abs(ringArea(ring)) })).filter((r) => r.area > 0).sort((a, b) => b.area - a.area);
   const depth = rings.map(() => 0), parent = rings.map(() => -1);
   rings.forEach((r, i) => {
     // Nest only rings wholly inside a larger one; overlapping outlines (the ring of "Å" on the apex of "A") stay separate fills.
     for (let j = i - 1; j >= 0; j--) if (r.ring.every((p) => contains(rings[j]!.ring, p))) { parent[i] = j; depth[i] = depth[j]! + 1; break; }
   });
-  const points: V2[] = [], triangles: [number, number, number][] = [];
+  const points: Vec2[] = [], triangles: [number, number, number][] = [];
   rings.forEach((outer, i) => {
     if (depth[i]! % 2) return;
     const holes = rings.filter((_, j) => parent[j] === i && depth[j]! % 2 === 1).map((h) => h.ring);
     // triangulateShape expects a counter-clockwise outline and clockwise holes.
-    const ccw = (ring: readonly V2[], want: boolean) => (ringArea(ring) > 0) === want ? [...ring] : [...ring].reverse();
+    const ccw = (ring: readonly Vec2[], want: boolean) => (ringArea(ring) > 0) === want ? [...ring] : [...ring].reverse();
     const contour = ccw(outer.ring, true), holeRings = holes.map((h) => ccw(h, false));
     const base = points.length;
     points.push(...contour, ...holeRings.flat());

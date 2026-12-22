@@ -1,10 +1,10 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import {
   assertNoMultiOwnerPixelExports,
   findMultiOwnerPixelExports,
   type ExportOwnershipRecord,
 } from "../../../tools/root-path-integrity/pixel-export-policy";
+import { collectSourceExportOwnership } from "../../../tools/root-path-integrity/source-export-ownership";
 
 function record(
   symbol: string,
@@ -62,92 +62,66 @@ describe("T1b assertNoMultiOwnerPixelExports", () => {
   });
 
   test("live audit: divergent set matches the ratified known set exactly", () => {
-    const report = JSON.parse(
-      readFileSync("tests/reports/public-surface-diff.json", "utf8")
-    ) as SurfaceDiffReport;
-    const generatedAt = Date.parse(report.generatedAt);
-    if (Number.isFinite(generatedAt) && Date.now() - generatedAt > 14 * 24 * 3600 * 1000) {
-      console.warn(
-        `public-surface-diff.json is stale (generatedAt ${report.generatedAt}); regenerate with pnpm check:public-surface-diff.`
-      );
-    }
-    const records: ExportOwnershipRecord[] = [];
-    const after = report.packages?.after ?? report.packages?.current ?? [];
-    for (const pkg of after) {
-      for (const entry of pkg.exports ?? []) {
-        for (const symbol of entry.symbols ?? []) {
-          records.push({
-            symbol: symbol.name,
-            kind: symbol.kind,
-            ownerPackage: pkg.name,
-            subpath: entry.subpath,
-            signature: symbol.signature ?? "",
-          });
-        }
-      }
-    }
+    const records = collectSourceExportOwnership(process.cwd());
     expect(records.length).toBeGreaterThan(1000);
     const findings = findMultiOwnerPixelExports(records);
-    const live = findings.map((finding) => finding.symbol).sort();
-    // Ratchet, not a waiver: these are the source-verified divergent
-    // multi-owner pixel symbols on the audit date (each a real T1 dedup item:
-    // legacy PostProcessPass shapes vs production framegraph/pipeline shapes
-    // sharing one export name, plus the two A3DRenderer classes and the
-    // cross-domain Scene/scene collisions). ANY change — a fix or a new
-    // fork — fails this test until KNOWN_DIVERGENT_PIXEL_SYMBOLS is updated
-    // with the new source-verified set. The audit-green box closes when this
-    // list is empty, which requires barrel dedup (out of T-lane file scope).
-    expect(live).toEqual([...KNOWN_DIVERGENT_PIXEL_SYMBOLS].sort());
-    for (const finding of findings) {
-      expect(finding.implementations.length).toBeGreaterThanOrEqual(2);
-    }
-  });
+    // Ratchet, not a waiver: ANY change, a fix or a new fork, fails this test until KNOWN_DIVERGENT_PIXEL_SYMBOLS
+    // says what the sources say. Every name below shipped in 6.4.2, so removing one is a breaking change.
+    expect(Object.fromEntries(findings.map((finding) => [
+      finding.symbol, finding.implementations.map((implementation) => implementation.signature).sort()
+    ]))).toEqual(KNOWN_DIVERGENT_PIXEL_SYMBOLS);
+  }, 180_000); // binds every published entry point; about 20 s on an idle machine
 });
 
-/**
- * Source-verified 2026-09-04 from tests/reports/public-surface-diff.json
- * (generated 2026-09-03). Reasons recorded per symbol:
- * - BloomPass/ShadowPass/ToneMappingPass: legacy `PostProcessPass` shape
- *   (engine ./rendering + rendering .) vs production shape (engine
- *   ./rendering/production-runtime).
- * - createMorphTargetPlan: full-plan overload vs (targetCount, slots) shape.
- * - Camera: @aura3d/scene class (re-exported by engine ./scene, identical)
- *   vs @aura3d/react function component.
- * - Scene: @aura3d/scene class vs @aura3d/react function component.
- * - scene: @aura3d/engine AuraSceneBuilder vs @aura3d/lean AuraLeanSceneBuilder.
- */
-// T2.9/T2.10 (prd15): both engine subpaths now re-export the single C-29
-// `Renderer` as `A3DRenderer` — no longer a divergent multi-owner symbol.
-const KNOWN_DIVERGENT_PIXEL_SYMBOLS: readonly string[] = [
-  "BloomPass",
-  "Camera",
-  "Scene",
-  "ShadowPass",
-  "ToneMappingPass",
-  "createMorphTargetPlan",
-  "scene",
-];
-
-interface SurfaceDiffReport {
-  readonly generatedAt: string;
-  readonly packages?: {
-    readonly after?: readonly SurfacePackage[];
-    readonly current?: readonly SurfacePackage[];
-  };
-}
-
-interface SurfacePackage {
-  readonly name: string;
-  readonly exports?: readonly SurfaceEntry[];
-}
-
-interface SurfaceEntry {
-  readonly subpath: string;
-  readonly symbols?: readonly SurfaceSymbol[];
-}
-
-interface SurfaceSymbol {
-  readonly name: string;
-  readonly kind: "runtime" | "type";
-  readonly signature?: string;
-}
+/** Runtime names published with more than one implementation, and where each implementation is declared. */
+const KNOWN_DIVERGENT_PIXEL_SYMBOLS: Readonly<Record<string, readonly string[]>> = {
+  // Reference post-process and shadow passes (rendering root) and the production frame-graph passes (./production-runtime).
+  BloomPass: [
+    "packages/rendering/src/production-runtime/postprocess/BloomPass.ts#BloomPass",
+    "packages/rendering/src/reference/PostProcessPass.ts#BloomPass"
+  ],
+  ShadowPass: [
+    "packages/rendering/src/ShadowPass.ts#ShadowPass",
+    "packages/rendering/src/production-runtime/passes/ShadowPass.ts#ShadowPass"
+  ],
+  ToneMappingPass: [
+    "packages/rendering/src/production-runtime/passes/ToneMappingPass.ts#ToneMappingPass",
+    "packages/rendering/src/reference/PostProcessPass.ts#ToneMappingPass"
+  ],
+  // Full plan from morph data, and the (targetCount, slots) plan of the production runtime.
+  createMorphTargetPlan: [
+    "packages/rendering/src/MorphTargetPlan.ts#createMorphTargetPlan",
+    "packages/rendering/src/production-runtime/animation/MorphTargetRenderer.ts#createMorphTargetPlan"
+  ],
+  // The scene-graph classes, and the React components that declare them.
+  Camera: ["packages/react/src/index.ts#Camera", "packages/scene/src/Camera.ts#Camera"],
+  Scene: ["packages/react/src/index.ts#Scene", "packages/scene/src/Scene.ts#Scene"],
+  // The scene builder, and the object-document loader namespace of ./assets (also exported there as `objectScene`).
+  scene: ["packages/assets/src/ObjectDocument.ts#scene", "packages/engine/src/agent-api/nodes/scene.ts#scene"],
+  // The root exports tree-shakeable module namespaces that forward to the object ./v5 exports whole.
+  camera: ["packages/engine/src/agent-api/nodes/camera.ts#camera", "packages/engine/src/public/shims/cameraPublic.ts#*"],
+  lights: ["packages/engine/src/agent-api/nodes/lights.ts#lights", "packages/engine/src/public/shims/lightsPublic.ts#*"],
+  // As above, plus ./v5/internal's material, which adds the TSL node bridge.
+  material: [
+    "packages/engine/src/agent-api/nodes/material.ts#material",
+    "packages/engine/src/agent-api/nodes/materialTslBridge.ts#material",
+    "packages/engine/src/public/shims/materialPublic.ts#*"
+  ],
+  // The root's renderer spreads the ./v5 object and adds the upscaler, path tracer, residency and virtual geometry.
+  renderer: [
+    "packages/engine/src/agent-api/nodes/rendererNamespace.ts#renderer",
+    "packages/engine/src/agent-api/rendererDiagnostics.ts#renderer"
+  ],
+  // One factory (`createSceneKitsWithGames`) bound to the root's games and to the ./v5 games.
+  sceneKits: ["packages/engine/src/agent-api/nodes/sceneKits.ts#sceneKits", "packages/engine/src/public/v5-context.ts#sceneKits"],
+  // Meshlets of a vertex/index mesh for the virtual-geometry DAG, and of a native drawing scene for WebGPU mesh drawing.
+  buildMeshlets: [
+    "packages/rendering/src/virtualgeometry/VirtualGeometryMeshlets.ts#buildMeshlets",
+    "packages/rendering/src/webgpu/MeshletPipeline.ts#buildMeshlets"
+  ],
+  // The public (name, glsl, wgsl) registry behind `#include`, and the typed chunk registry of the program contract.
+  registerShaderChunk: [
+    "packages/rendering/src/ShaderLibraryCore.ts#registerShaderChunk",
+    "packages/rendering/src/contracts/program.ts#registerShaderChunk"
+  ]
+};

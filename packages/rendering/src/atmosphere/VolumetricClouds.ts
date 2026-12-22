@@ -974,13 +974,13 @@ const WGSL_DIALECT: MarchDialect = { u: "aura.", v3: "vec3<f32>", v4: "vec4<f32>
  * `outColor` (premultiplied scattered radiance, coverage).
  */
 function marchBody(d: MarchDialect, marchSteps: number, lightSteps: number, enableShafts: boolean, enableHaze: boolean): string {
-  const U = d.u, V3 = d.v3, F = d.f;
+  const U = d.u, VEC3 = d.v3, F = d.f;
   const L = (name: string, type: string): string => d.decl(d.letv, name, type);
   const M = (name: string, type: string): string => d.decl(d.varv, name, type);
   const loop = (i: string, n: string | number): string => d === GLSL_DIALECT ? `for (int ${i} = 0; ${i} < ${n}; ${i}++)` : `for (var ${i} = 0; ${i} < ${n}; ${i} += 1)`;
   const fi = (i: string): string => d === GLSL_DIALECT ? `float(${i})` : `f32(${i})`;
   return `
-  ${L("sunDir", V3)} = normalize(${U}u_sunDirection);
+  ${L("sunDir", VEC3)} = normalize(${U}u_sunDirection);
   ${L("rInner", F)} = A3D_CLD_PLANET_R + ${U}u_cloudLayer.x;
   ${L("rOuter", F)} = rInner + max(${U}u_cloudLayer.y, 1.0);
   ${L("hitInner", d === GLSL_DIALECT ? "vec2" : "vec2<f32>")} = a3dCloudShellHit(${U}u_cameraPosition.y, dir.y, rInner);
@@ -998,7 +998,7 @@ function marchBody(d: MarchDialect, marchSteps: number, lightSteps: number, enab
   // nothing past the fade end is marched and no hard cut-off line appears.
   tEnd = min(tEnd, min(tStart + 20000.0, ${CLOUD_FADE_END.toFixed(1)}));
   ${L("raySpan", F)} = tEnd - tStart;
-  ${M("scattered", V3)} = ${V3}(0.0);
+  ${M("scattered", VEC3)} = ${VEC3}(0.0);
   ${M("transmittance", F)} = 1.0;
   ${M("shaftDim", F)} = 0.0;
   ${M("avgDist", F)} = tStart;
@@ -1020,7 +1020,7 @@ function marchBody(d: MarchDialect, marchSteps: number, lightSteps: number, enab
     ${M("distWeight", F)} = 0.0;
     ${loop("i", marchSteps * 2 + 8)} {
       if (t >= tEnd) { break; }
-      ${L("p", V3)} = ${U}u_cameraPosition + dir * t;
+      ${L("p", VEC3)} = ${U}u_cameraPosition + dir * t;
       ${L("dens", F)} = a3dCloudSampleDensity(p, true) * (1.0 - smoothstep(${CLOUD_FADE_START.toFixed(1)}, ${CLOUD_FADE_END.toFixed(1)}, t));
       if (dens > 0.003 && fine < 0.5) {
         // Coarse step hit cloud: back up and resample at the fine step.
@@ -1051,8 +1051,8 @@ function marchBody(d: MarchDialect, marchSteps: number, lightSteps: number, enab
         }
         ${L("silver", F)} = exp(-lightOpticalDepth * 0.35) * pow(max(cosTheta, 1e-4), 6.0) * ${U}u_cloudPhase.w * 0.22;
         ${L("hFrac", F)} = clamp((p.y - ${U}u_cloudLayer.x) / max(${U}u_cloudLayer.y, 1.0), 0.0, 1.0);
-        ${L("ambient", V3)} = mix(${U}u_skyHorizon * 0.5, (${U}u_skyZenith + ${U}u_skyHorizon) * 0.62, hFrac);
-        ${L("luminance", V3)} = (${U}u_sunColor * (msEnergy * 3.8 + silver) + ambient * 0.5) * ${U}u_cloudTint;
+        ${L("ambient", VEC3)} = mix(${U}u_skyHorizon * 0.5, (${U}u_skyZenith + ${U}u_skyHorizon) * 0.62, hFrac);
+        ${L("luminance", VEC3)} = (${U}u_sunColor * (msEnergy * 3.8 + silver) + ambient * 0.5) * ${U}u_cloudTint;
         // Energy-conserving step integration (Hillaire 2015): S * (1 - exp(-sigma ds)) with S = luminance (albedo 1).
         ${L("stepTrans", F)} = exp(-sigmaT * ds);
         scattered += transmittance * (1.0 - stepTrans) * luminance;
@@ -1085,10 +1085,10 @@ ${enableShafts ? `
 ${enableHaze ? `
   // Distance haze: far cloud blends toward the horizon colour (the Hillaire aerial term in miniature).
   ${L("aerial", F)} = clamp((1.0 - exp(-avgDist * ${CLOUD_HAZE_PER_METRE.toExponential(2)})) * 0.95, 0.0, 0.95);
-  ${L("hazeColor", V3)} = mix(${U}u_skyHorizon, ${U}u_sunColor * 0.25, pow(max(cosTheta, 0.0), 8.0) * 0.4);
+  ${L("hazeColor", VEC3)} = mix(${U}u_skyHorizon, ${U}u_sunColor * 0.25, pow(max(cosTheta, 0.0), 8.0) * 0.4);
   scattered = mix(scattered, hazeColor * opacity, aerial);` : ""}
   opacity = 1.0 - (1.0 - opacity) * (1.0 - clamp(shaftDim, 0.0, 0.6));
-  outColor = ${d.v4}(max(${V3}(0.0), scattered), opacity);`;
+  outColor = ${d.v4}(max(${VEC3}(0.0), scattered), opacity);`;
 }
 
 const MARCH_HELPERS = (d: MarchDialect): string => d === GLSL_DIALECT ? `

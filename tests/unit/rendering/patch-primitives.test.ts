@@ -365,6 +365,89 @@ describe("Engine builders: effects.fire(...) and sky.stylised(...)", () => {
   });
 });
 
+/** Gzip KB of the static startup closure of a consumer bundled by Vite against the built package. */
+async function builtStartupKB(source: string): Promise<number> {
+  const outDir = mkdtempSync(join(tmpdir(), "aura-patch-cube-"));
+  try {
+    const entryFile = join(outDir, "patch-cube-consumer.ts");
+    const distDir = join(outDir, "dist");
+    writeFileSync(entryFile, source, "utf8");
+    const builtPublicEntry = join(REPO_ROOT, "dist", "engine", "public", "index.js");
+    // The production-bundle half measures the built package (run `pnpm build` first, as the release host does).
+    expect(existsSync(builtPublicEntry), `Missing built entry ${builtPublicEntry}; run pnpm build first`).toBe(true);
+    const built = await viteBuild({
+      root: outDir,
+      logLevel: "silent",
+      resolve: {
+        alias: [{ find: /^@aura3d\/engine$/, replacement: builtPublicEntry }]
+      },
+      build: {
+        outDir: distDir,
+        emptyOutDir: true,
+        minify: "esbuild",
+        rollupOptions: {
+          input: entryFile,
+          treeshake: true,
+          external: ["@dimforge/rapier3d-compat", "recast-navigation", "recast-navigation/generators"],
+          output: {
+            entryFileNames: "cube.mjs",
+            chunkFileNames: "chunk-[name]-[hash].mjs"
+          }
+        }
+      }
+    });
+    const rollOutput = Array.isArray(built) ? built[0] : built;
+    const chunks = rollOutput && "output" in rollOutput ? rollOutput.output : [];
+    type RollupChunk = Extract<(typeof chunks)[number], { readonly type: "chunk" }>;
+    const chunkMap = new Map<string, RollupChunk>();
+    let entryChunk: RollupChunk | undefined;
+    for (const item of chunks) {
+      if (item.type === "chunk") {
+        chunkMap.set(item.fileName, item);
+        if (item.isEntry) entryChunk = item;
+      }
+    }
+    expect(entryChunk).toBeTruthy();
+
+    const startup = new Set<string>();
+    const queue = [entryChunk!.fileName];
+    while (queue.length > 0) {
+      const current = queue.pop()!;
+      if (startup.has(current)) continue;
+      startup.add(current);
+      for (const imp of chunkMap.get(current)?.imports ?? []) queue.push(imp);
+    }
+
+    let startupGzip = 0;
+    const leaked: string[] = [];
+    for (const file of startup) {
+      startupGzip += gzipSync(readFileSync(join(distDir, file)), { level: 9 }).length;
+      for (const modId of Object.keys(chunkMap.get(file)?.modules ?? {})) {
+        const input = modId.replaceAll("\\", "/");
+        if (
+          input.includes("VolumetricFireShader") ||
+          input.includes("StylisedSkyShader") ||
+          input.includes("volumetricFire") ||
+          input.includes("stylisedSky") ||
+          input.includes("/dist/rendering/") ||
+          input.includes("/packages/rendering/")
+        ) {
+          leaked.push(input);
+        }
+      }
+    }
+
+    expect(leaked).toEqual([]);
+    return Number((startupGzip / 1024).toFixed(2));
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+}
+
+const STAGE_CUBE_CONSUMER = `import { defineStage } from "@aura3d/engine";
+defineStage({ background: "#000000", camera: { fov: 45, position: [2, 2, 4], target: [0, 0, 0] }, ambient: 1,
+  objects: { cube: { shape: "box", color: "#d86a3a" } } })("#app");`;
+
 describe("Minimal WebGL2 cube startup cost guardrail (0 B regression)", () => {
   it("keeps VolumetricFireShader, StylisedSkyShader, effects.fire, and sky.stylised completely off the minimal cube critical path", async () => {
     const report = await attributeBundle({ stdin: ONE_CUBE_CONSUMER });
@@ -375,80 +458,10 @@ describe("Minimal WebGL2 cube startup cost guardrail (0 B regression)", () => {
     expect(bytesOf("packages/engine/src/agent-api/packs/volumetricFire.ts")).toBe(0);
     expect(bytesOf("packages/engine/src/agent-api/packs/stylisedSky.ts")).toBe(0);
 
-    const outDir = mkdtempSync(join(tmpdir(), "aura-patch-cube-"));
-    try {
-      const entryFile = join(outDir, "patch-cube-consumer.ts");
-      const distDir = join(outDir, "dist");
-      writeFileSync(entryFile, auraConsumer("cube"), "utf8");
-      const builtPublicEntry = join(REPO_ROOT, "dist", "engine", "public", "index.js");
-      // The production-bundle half measures the built package (run `pnpm build` first, as the release host does).
-      expect(existsSync(builtPublicEntry), `Missing built entry ${builtPublicEntry}; run pnpm build first`).toBe(true);
-      const built = await viteBuild({
-        root: outDir,
-        logLevel: "silent",
-        resolve: {
-          alias: [{ find: /^@aura3d\/engine$/, replacement: builtPublicEntry }]
-        },
-        build: {
-          outDir: distDir,
-          emptyOutDir: true,
-          minify: "esbuild",
-          rollupOptions: {
-            input: entryFile,
-            treeshake: true,
-            external: ["@dimforge/rapier3d-compat", "recast-navigation", "recast-navigation/generators"],
-            output: {
-              entryFileNames: "cube.mjs",
-              chunkFileNames: "chunk-[name]-[hash].mjs"
-            }
-          }
-        }
-      });
-      const rollOutput = Array.isArray(built) ? built[0] : built;
-      const chunks = rollOutput && "output" in rollOutput ? rollOutput.output : [];
-      type RollupChunk = Extract<(typeof chunks)[number], { readonly type: "chunk" }>;
-      const chunkMap = new Map<string, RollupChunk>();
-      let entryChunk: RollupChunk | undefined;
-      for (const item of chunks) {
-        if (item.type === "chunk") {
-          chunkMap.set(item.fileName, item);
-          if (item.isEntry) entryChunk = item;
-        }
-      }
-      expect(entryChunk).toBeTruthy();
-
-      const startup = new Set<string>();
-      const queue = [entryChunk!.fileName];
-      while (queue.length > 0) {
-        const current = queue.pop()!;
-        if (startup.has(current)) continue;
-        startup.add(current);
-        for (const imp of chunkMap.get(current)?.imports ?? []) queue.push(imp);
-      }
-
-      let startupGzip = 0;
-      const leaked: string[] = [];
-      for (const file of startup) {
-        startupGzip += gzipSync(readFileSync(join(distDir, file)), { level: 9 }).length;
-        for (const modId of Object.keys(chunkMap.get(file)?.modules ?? {})) {
-          const input = modId.replaceAll("\\", "/");
-          if (
-            input.includes("VolumetricFireShader") ||
-            input.includes("StylisedSkyShader") ||
-            input.includes("volumetricFire") ||
-            input.includes("stylisedSky") ||
-            input.includes("/dist/rendering/") ||
-            input.includes("/packages/rendering/")
-          ) {
-            leaked.push(input);
-          }
-        }
-      }
-
-      expect(leaked).toEqual([]);
-      expect(Number((startupGzip / 1024).toFixed(2))).toBeLessThanOrEqual(34.87);
-    } finally {
-      rmSync(outDir, { recursive: true, force: true });
-    }
+    // `defineStage` boots on the direct WebGL2 kernel and imports the full-app path only for scenes that need it.
+    expect(await builtStartupKB(STAGE_CUBE_CONSUMER)).toBeLessThanOrEqual(34.87);
+    // `createAuraApp` returns its app synchronously whatever the scene is, so it also carries the facade that answers
+    // `app.nodes`, `app.input`, `app.loading`, `app.physics` and the rest before the full runtime has loaded.
+    expect(await builtStartupKB(auraConsumer("cube"))).toBeLessThanOrEqual(50); // the ceiling cube-barrel-treeshake.test.ts sets for this consumer
   }, 180_000);
 });

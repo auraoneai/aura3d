@@ -1,6 +1,6 @@
 ---
 name: aura3d-materials-environments
-description: Chooses and verifies surface looks and lighting environments: built-in `material.*`, `environments.*`, `sky.dayNight`, `weather`, and `water` first, then licensed local textures or HDRIs admitted with `assets add --type texture`, with seam, PBR-channel, and visual-QA checks. Use when a route needs a material, texture set, PBR maps, HDRI or IBL, skybox, night or daytime sky, rain, snow, water, or KTX2 textures.
+description: "Chooses and verifies surface looks and lighting environments: built-in `material.*`, `environments.*`, `sky.dayNight`, `weather`, and `water` first, then licensed local textures or HDRIs admitted with `assets add --type texture`, with seam, PBR-channel, and visual-QA checks. Use when a route needs a material, texture set, PBR maps, HDRI or IBL, skybox, night or daytime sky, rain, snow, water, or KTX2 textures."
 when-to-use: Choosing or fixing surfaces, skies, HDRI lighting, weather or water for a route.
 compatibility: [real-gpu]
 related-skills: [aura3d-art-direction, aura3d-retexture, aura3d-assets, aura3d-performance]

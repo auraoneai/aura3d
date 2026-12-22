@@ -3,7 +3,6 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-// @ts-expect-error the build script is plain JavaScript
 import { assertEntryChunksNotShared } from "../../../marketing/scripts/build-showcase-routes.mjs";
 
 const dirs: string[] = [];

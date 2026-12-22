@@ -34,7 +34,7 @@
         },
         {
           "path": "tools/agent-examples/index.ts",
-          "sha256": "e2f6d5029bf748675f44bc0f24a91fb5c708ab613a5f377fe8d33bcd8e8f7de7"
+          "sha256": "1046306ffc9a638b2228b155913cb316493f0cfc80913a9d74aad1ba6f8bb21a"
         }
       ],
       "regions": [
@@ -117,7 +117,7 @@
         },
         {
           "path": "tools/agent-examples/index.ts",
-          "sha256": "e2f6d5029bf748675f44bc0f24a91fb5c708ab613a5f377fe8d33bcd8e8f7de7"
+          "sha256": "1046306ffc9a638b2228b155913cb316493f0cfc80913a9d74aad1ba6f8bb21a"
         }
       ],
       "regions": [
@@ -200,7 +200,7 @@
         },
         {
           "path": "tools/agent-examples/index.ts",
-          "sha256": "e2f6d5029bf748675f44bc0f24a91fb5c708ab613a5f377fe8d33bcd8e8f7de7"
+          "sha256": "1046306ffc9a638b2228b155913cb316493f0cfc80913a9d74aad1ba6f8bb21a"
         }
       ],
       "regions": [
@@ -283,7 +283,7 @@
         },
         {
           "path": "tools/agent-examples/index.ts",
-          "sha256": "e2f6d5029bf748675f44bc0f24a91fb5c708ab613a5f377fe8d33bcd8e8f7de7"
+          "sha256": "1046306ffc9a638b2228b155913cb316493f0cfc80913a9d74aad1ba6f8bb21a"
         }
       ],
       "regions": [
@@ -366,7 +366,7 @@
         },
         {
           "path": "tools/agent-examples/index.ts",
-          "sha256": "e2f6d5029bf748675f44bc0f24a91fb5c708ab613a5f377fe8d33bcd8e8f7de7"
+          "sha256": "1046306ffc9a638b2228b155913cb316493f0cfc80913a9d74aad1ba6f8bb21a"
         },
         {
           "path": "packages/engine/src/agent-api/camera/rigs/orbit.ts",
@@ -739,7 +739,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/camera/CameraController.ts",
-          "sha256": "6440df0bb33ab0095a8d4a402d73d8314715627428dc30965446243f7bffcf59"
+          "sha256": "0782c0022a7c7536d5cc1ca5befab554ad0697e1e63067c4ce81400fa0dae2a1"
         }
       ],
       "regions": [
@@ -1092,7 +1092,7 @@
         },
         {
           "path": "tools/agent-examples/index.ts",
-          "sha256": "e2f6d5029bf748675f44bc0f24a91fb5c708ab613a5f377fe8d33bcd8e8f7de7"
+          "sha256": "1046306ffc9a638b2228b155913cb316493f0cfc80913a9d74aad1ba6f8bb21a"
         }
       ],
       "regions": [
@@ -1424,7 +1424,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/camera/rigs/static.ts",
-          "sha256": "952e4296160ff7a8af73d255888f0be848f2720df66b7f9249b08c2998c5b095"
+          "sha256": "86af7c25a36e82177664f0c1b0b6cd35c051d0b22bb4b00e4f8e927b8daaf341"
         },
         {
           "path": "packages/engine/src/agent-api/camera/subject.ts",
@@ -1432,7 +1432,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/camera/CameraController.ts",
-          "sha256": "6440df0bb33ab0095a8d4a402d73d8314715627428dc30965446243f7bffcf59"
+          "sha256": "0782c0022a7c7536d5cc1ca5befab554ad0697e1e63067c4ce81400fa0dae2a1"
         },
         {
           "path": "packages/engine/src/agent-api/camera/extension.ts",
@@ -1452,11 +1452,11 @@
         },
         {
           "path": "packages/engine/src/agent-api/app/createAuraAppCore.ts",
-          "sha256": "14704f090df48819ab2d3ecc1b924ba9bdde7d3b5ad99c927f106773e0fb7955"
+          "sha256": "d70561c1baeb084dd94302167d0be13cba32df857ec49efe0d6c3f0c4b67e4c8"
         },
         {
           "path": "packages/engine/src/agent-api/app/runtimeNodes.ts",
-          "sha256": "a8fc64d5645d690803c948ad4f9114ad02ad662759f7c378a2e7d6d939757032"
+          "sha256": "2e19c39cb26d7d4e14c6575307b812b102f26f24e66dbc43abdc4cc68086ffb3"
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
@@ -1508,7 +1508,7 @@
         },
         {
           "path": "packages/engine/src/production-runtime/TypedGLBActor.ts",
-          "sha256": "39edef292bbfef4b6804aee07e0a79cc7c655ca8db031bf6bc3aae2b7d2194f4"
+          "sha256": "a8afe9059f26c0f4756e9325e925522d45e089c33f62950db232f50cff907999"
         },
         {
           "path": "packages/engine/src/production-runtime/actor/extensions.ts",
@@ -2559,7 +2559,7 @@
         },
         {
           "path": "apps/showcase-aura-fc-3d/src/game/sim.ts",
-          "sha256": "7cfe2b775fd4168299c77ed778cff2d776798a0690587ba72c1ac68994546b17"
+          "sha256": "b2478ef19411ff64d13e69504032cb386c79e94f1dd2bf9ebe173371cd5b4d4b"
         },
         {
           "path": "apps/showcase-aura-fc-3d/src/game/rig.ts",
@@ -2837,7 +2837,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/camera/CameraController.ts",
-          "sha256": "6440df0bb33ab0095a8d4a402d73d8314715627428dc30965446243f7bffcf59"
+          "sha256": "0782c0022a7c7536d5cc1ca5befab554ad0697e1e63067c4ce81400fa0dae2a1"
         }
       ],
       "regions": [
@@ -2940,7 +2940,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/camera/CameraController.ts",
-          "sha256": "6440df0bb33ab0095a8d4a402d73d8314715627428dc30965446243f7bffcf59"
+          "sha256": "0782c0022a7c7536d5cc1ca5befab554ad0697e1e63067c4ce81400fa0dae2a1"
         }
       ],
       "regions": [
@@ -2995,7 +2995,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-dot-dash-3d/src/game/world.ts",
-          "sha256": "fef4e5a4bc37a678faface93ab7930c4901ad172c83754720e4309faf665e0a2"
+          "sha256": "eddfafba57daa978638d7e1dbda4628d2d1ec44e79360492b8016b2c1025dda8"
         },
         {
           "path": "apps/showcase-dot-dash-3d/src/game/camera.ts",
@@ -3094,7 +3094,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-bunker-zero/src/weapons-view.ts",
-          "sha256": "bd30563c178f0ccf196205b67abcc6e30898cc03c49056fbf4f291d7274f7da4"
+          "sha256": "ad7bfb8b1c0aed0d31b0a412b66ec9890993b752999f8dc5fd278272c8c6a775"
         },
         {
           "path": "apps/showcase-bunker-zero/src/art/look.ts",
@@ -3444,7 +3444,7 @@
         },
         {
           "path": "apps/showcase-iron-crown/src/game/arena.ts",
-          "sha256": "7ea9a4234e6b9866f4abc95e50a9894519879e3c3fad9f4bcffe58aef3733b66"
+          "sha256": "c3ffee32f49b3959c71d543d2f5028296ca80c6d023a3714abf8d08407539d1b"
         },
         {
           "path": "apps/showcase-iron-crown/src/game/originalLook.ts",
@@ -5643,7 +5643,7 @@
         },
         {
           "path": "examples/where-the-wind-wanders-port/world.ts",
-          "sha256": "73d96e70e2f2c620899c52b4d7419c074b6c4da73852d750c83e5b0528b61365"
+          "sha256": "2f113041f40a0fc0531ad10816d7c1786ba7c77ca1483a561fa232d275993c41"
         },
         {
           "path": "examples/where-the-wind-wanders-port/models.ts",
@@ -5733,7 +5733,7 @@
         },
         {
           "path": "examples/where-the-wind-wanders-port/world.ts",
-          "sha256": "73d96e70e2f2c620899c52b4d7419c074b6c4da73852d750c83e5b0528b61365"
+          "sha256": "2f113041f40a0fc0531ad10816d7c1786ba7c77ca1483a561fa232d275993c41"
         },
         {
           "path": "examples/where-the-wind-wanders-port/models.ts",

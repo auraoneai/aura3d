@@ -858,6 +858,15 @@ export const runtimeEdgeAllowlist: readonly RuntimeEdgeAllowlistGroup[] = [
     ]
   },
   {
+    file: "packages/aura3d-cli/src/look/judge-compare.ts",
+    reason: "explicit capability status: no Prism key is set, so the command exits 2 instead of inventing a score",
+    expires: EXPIRES,
+    reviewer: REVIEWER,
+    markers: [
+      "io.stderr(\"judge-unavailable: set PRISM_API_KEY or PRISM_KEY_FILE\");",
+    ]
+  },
+  {
     file: "packages/aura3d-cli/src/look/judge.ts",
     reason: "explicit capability-status value or reason ('unavailable') reported to callers and diagnostics",
     expires: EXPIRES,

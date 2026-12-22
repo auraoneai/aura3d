@@ -148,7 +148,7 @@ describe("Cross Hop 10/10 studio-grade tree-frog mascot, critter cast & compound
     expect(golden.materialGroupCount).toBe(8);
     expect(golden.materials[0]).toBe(CROSS_HOP_PROCEDURAL_MATERIALS.sovereign24kGold);
     expect(golden.materials[7]).toBe(CROSS_HOP_PROCEDURAL_MATERIALS.crownRubyGem);
-  });
+  }, 60_000); // sculpts five frogs from their distance fields: seconds of CPU before any contention
 
   it("enforces smooth unit-length shared-vertex normals, valid linear cavity-AO colors, and high-density sculpts across all 12 critters", () => {
     for (const id of CRITTER_ASSET_IDS) {

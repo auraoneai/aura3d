@@ -165,7 +165,6 @@ exclusions), or (2) track the specific retained reports.
 | `tests/unit/apps/turbo-hero-admission.test.ts` | has a retained multi-angle render…; is ADMITTED for hero-vehicle… | `tests/reports/vehicle-wheel-visibility/turboRaceCar.json` |
 | `tests/unit/aura3d-cli/asset-screening-effects.test.ts` | 4 cases (retained multi-angle report → turboRaceCar chain) | same |
 | `tests/unit/engine/runtime-parity-production-runtime-public-sdk.test.ts` | writes a bounded SDK replacement-readiness artifact… | `tests/reports/production-runtime-external-consumer{,-render}.json` |
-| `tests/unit/root-path-integrity/pixel-exports-t1.test.ts` | live audit: divergent set matches the ratified known set exactly | `tests/reports/public-surface-diff.json` (dated 2026-10-27; may be stale after the 5.0 export removals) |
 | `tests/unit/tools/claim-lineage.test.ts` | all 8 | `tests/reports/aura3d-threejs-ecosystem-parity.json` (via `tools/product-remediation`) |
 | `tests/unit/tools/parity-consumers.test.ts` | all 3 | same |
 | `tests/unit/tools/evidence-freshness.test.ts` | 9 cases | `tests/reports/evidence-freshness/staleness-audit.json`, route-primary probes |

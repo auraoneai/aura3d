@@ -42,6 +42,7 @@ import {
   beatPunchScale,
   flashOpacity,
   punchFrames,
+  signatureTransitionShots,
   transitionCutFrames,
   transitionFrames
 } from "../editorial/src/components/transitions/transition-logic";
@@ -366,5 +367,15 @@ describe("karaoke caption spacing", () => {
     // scaled word grows by 4 * 52 * 0.62 * 0.12 ≈ 15.5 px → ~7.7 px per side
     expect(g).toBeCloseTo((4 * 52 * 0.62 * 0.12) / 2, 6);
     expect(popGrowthPx("crystal,", 52, 0.12)).toBeGreaterThan(g);
+  });
+});
+
+describe("signatureTransitionShots", () => {
+  const at = (startSec: number, chapterTitle?: string) => ({ startSec, ...(chapterTitle ? { chapterTitle } : {}) });
+  it("wipes only at chapter starts, spaced out", () => {
+    expect(signatureTransitionShots([at(0, "A"), at(5, "B"), at(10), at(15, "C"), at(20, "D"), at(24, "E")]).map((s) => s.startSec)).toEqual([15, 24]);
+  });
+  it("without chapters, wipes at most once every 8 s", () => {
+    expect(signatureTransitionShots([0, 2.5, 5, 7.5, 10, 12.5, 15, 17.5, 20].map((t) => at(t))).map((s) => s.startSec)).toEqual([10, 20]);
   });
 });

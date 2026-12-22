@@ -69,8 +69,17 @@ describe("mounted frame capture", () => {
       expect(() => session.request(frame, new Map([["box", id]]))).toThrow(/uint32/);
     }
     expect(() => session.request(frame, new Map([["", 2]]))).toThrow(/uint32/);
-    expect(() => session.request(frame, new Map())).toThrow(/object IDs/);
     expect(session.begin()).toBeUndefined();
+  });
+
+  it("arms a radiance-only capture without object ids", () => {
+    for (const ids of [undefined, new Map<string, number>()]) {
+      const { frame, targets, renderer, session } = fixture();
+      session.request(frame, ids);
+      session.begin()!();
+      expect(renderer.requestFrameCapture).toHaveBeenCalledExactlyOnceWith(frame, new Map());
+      expect(session.read(frame)).toBe(targets);
+    }
   });
 });
 

@@ -550,7 +550,8 @@ export const CounterOverlay: React.FC<ExplainerOverlayProps> = ({ card, ctx }) =
   const box = cardBox(card, ctx);
   const ts = typeScale(ctx);
   const data = card.data?.type === "counter" ? card.data : null;
-  const runSec = Math.max(0.5, Math.min(1.8, timing.durationSec * 0.55));
+  const land = data?.landSec !== undefined ? data.landSec - card.startSec - 0.1 : undefined;
+  const runSec = land !== undefined ? Math.max(0.5, Math.min(land, timing.durationSec - 0.4)) : Math.max(0.5, Math.min(1.8, timing.durationSec * 0.55));
   const p = timing.p(0.1, 0.1 + runSec);
   const landFrame = timing.startFrame + Math.round((0.1 + runSec) * ctx.fps);
   const pop = ctx.frame >= landFrame
@@ -560,6 +561,7 @@ export const CounterOverlay: React.FC<ExplainerOverlayProps> = ({ card, ctx }) =
   const text = data
     ? formatCounterValue(counterValueAt(data.from, data.to, p), { prefix: data.prefix, suffix: data.suffix, decimals: data.decimals })
     : (card.metricValue ?? "");
+  const landed = data ? formatCounterValue(data.to, { prefix: data.prefix, suffix: data.suffix, decimals: data.decimals }) : card.metricValue;
   const valueSize = Math.round(Math.min(box.h * 0.5, (box.w - ts.pad * 2) / Math.max(4, text.length * 0.62), ts.headline * 3));
 
   return (
@@ -582,7 +584,7 @@ export const CounterOverlay: React.FC<ExplainerOverlayProps> = ({ card, ctx }) =
         >
           {text}
         </div>
-        {card.headline ? (
+        {card.headline && card.headline !== landed ? (
           <div
             data-rc="headline"
             style={{

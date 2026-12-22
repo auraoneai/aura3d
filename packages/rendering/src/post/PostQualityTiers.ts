@@ -70,7 +70,7 @@ export interface PostTierResolution {
    * `"full"` on High and Ultra: 3x3 moments, motion-adaptive gamma, Catmull-Rom history.
    * Both keep velocity reprojection and previous-depth disocclusion rejection.
    */
-  readonly taa: { readonly variant: "medium" | "full" };
+  readonly taa?: { readonly variant: "medium" | "full" };
   /** C-27 row: bloom mip count 3 | 5 | 6. */
   readonly bloomMipLevels: 3 | 5 | 6;
   /** S8 auto-exposure — off on Low, otherwise "if preset" (§6.8). */

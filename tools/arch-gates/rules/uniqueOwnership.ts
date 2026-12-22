@@ -1,7 +1,9 @@
 /**
  * PRD-15 T5.8 — `unique-ownership` (§6.12): a name exported by more than one
  * package index whose resolved declarations differ fails the gate. Re-export
- * chains and loader methods forwarded from the same declaration are fine.
+ * chains and loader methods forwarded from the same declaration are fine, and so
+ * is a type alias marked `@deprecated`: it keeps a published name compiling until
+ * its removal and points at the owner under its new name.
  * Dated allowlist entries
  * in `tools/arch-gates/allowlist.json` tied to an open §12.4 request pass.
  */
@@ -206,6 +208,7 @@ export function checkUniqueOwnership(root: string): GateFinding[] {
         symbols.set(pkg, resolved);
         loaderExports.set(ex.name, symbols);
       }
+      if (decl && ts.isTypeAliasDeclaration(decl) && ts.getJSDocDeprecatedTag(decl)) continue;
       const key = `${relative(root, declSf.fileName).replace(/\\/g, "/")}#${decl?.pos ?? 0}`;
       const pkgs = byName.get(ex.getName()) ?? new Map<string, Set<string>>();
       const set = pkgs.get(key) ?? new Set<string>();

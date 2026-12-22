@@ -52,7 +52,8 @@ export interface AudioAssetRef {
 
 export interface SoundCueSpec extends VoiceCueSpec {
   readonly asset?: AudioAssetRef | readonly AudioAssetRef[];
-  readonly play?: (ctx: BaseAudioContext, destination: AudioNode) => void;
+  /** Plays the cue yourself. A method, so a handler written for the narrower `AudioContext` is accepted too. */
+  play?(ctx: BaseAudioContext, destination: AudioNode): void;
   readonly spatial?: boolean | { readonly refDistance?: number; readonly maxDistance?: number; readonly rolloff?: number };
 }
 

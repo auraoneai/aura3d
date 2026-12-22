@@ -369,9 +369,11 @@ export function sdfEllipsoid(p: V3, center: V3, radii: V3): number {
   const qx = (p[0] - center[0]) / rx;
   const qy = (p[1] - center[1]) / ry;
   const qz = (p[2] - center[2]) / rz;
-  const k0 = Math.hypot(qx, qy, qz);
+  // Math.sqrt, not Math.hypot: hypot's overflow scaling made this call most of a character sculpt's time.
+  const k0 = Math.sqrt(qx * qx + qy * qy + qz * qz);
   if (k0 < 1e-6) return -Math.min(rx, ry, rz);
-  const k1 = Math.hypot(qx / rx, qy / ry, qz / rz) || 1;
+  const gx = qx / rx, gy = qy / ry, gz = qz / rz;
+  const k1 = Math.sqrt(gx * gx + gy * gy + gz * gz) || 1;
   return (k0 * (k0 - 1)) / k1;
 }
 

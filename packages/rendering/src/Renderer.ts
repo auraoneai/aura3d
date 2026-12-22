@@ -1373,7 +1373,7 @@ export class Renderer {
   private weightedTransparency?: WeightedTransparency;
   /** This frame renders into the private HDR target because weighted transparency needs opaque depth. */
   private weightedPrivateTarget = false;
-  private lastTransparency: { readonly mode: "weighted" | "order-independent" | "sorted" | "failed"; readonly code?: string; readonly reason?: string; readonly orderIndependent?: number; readonly output?: "private-hdr-target" } | null = null;
+  private lastTransparency: { readonly mode: "weighted" | "sorted" | "failed"; readonly code?: string; readonly reason?: string; readonly orderIndependent?: number; readonly output?: "private-hdr-target" } | null = null;
   /**
    * Outcome of the most recent frame whose source requested
    * `transparencyMode: "weighted"`: `{ mode: "weighted" }` when the weighted
@@ -1384,13 +1384,14 @@ export class Renderer {
    * `..._DEPTH_UNSUPPORTED`, `..._DEPTH_CONVENTION_UNSUPPORTED`,
    * `..._PROGRAM_UNSUPPORTED` while a variant compiles, or
    * `..._FRAME_UNSUPPORTED` for an internal benchmark-mask or unlit capture),
-   * or `{ mode: "failed" }`. MSAA, TAA, fog, image lighting, transmission,
+   * or `{ mode: "failed" }`. `{ mode: "sorted", orderIndependent }` without a `code` means nothing needed weighting: the
+   * group held only additive/multiply blends, drawn in their own pass. MSAA, TAA, fog, image lighting, transmission,
    * splats, volumes, clipping, contact shadows, photometric/projected lights,
    * advanced lighting, deferred-opaque and multi-view frames run weighted.
    * `null` when the last frame did not request weighted transparency. Engine
    * apps read the same value from `app.diagnostics().transparency`.
    */
-  get transparencyDiagnostics(): Readonly<{ readonly mode: "weighted" | "order-independent" | "sorted" | "failed"; readonly code?: string; readonly reason?: string; readonly orderIndependent?: number; readonly output?: "private-hdr-target" }> | null {
+  get transparencyDiagnostics(): Readonly<{ readonly mode: "weighted" | "sorted" | "failed"; readonly code?: string; readonly reason?: string; readonly orderIndependent?: number; readonly output?: "private-hdr-target" }> | null {
     return this.lastTransparency;
   }
   private readonly frameTrace = new PostStageTrace();
@@ -1528,8 +1529,15 @@ export class Renderer {
   }
   private capture?: FrameCapture;
 
-  /** Capture the next full-size HDR view. Zero denotes uncovered pixels unless $background is specified. */
-  requestFrameCapture(frame: object, objectIds: ReadonlyMap<string, number>, options?: { readonly includeNormals?: boolean }): void {
+  /**
+   * Capture the next full-size HDR view. Zero denotes uncovered pixels unless $background is specified.
+   *
+   * `objectIds` maps runtime ids to the values written into the capture's `ids` attachment. Omit it, or pass an empty
+   * map, to read only the linear radiance: any scene works, whether or not its items have runtime ids. With entries, every
+   * item that has a runtime id must be listed (`FRAME_CAPTURE_UNKNOWN_OBJECT` otherwise); items without one draw as
+   * occluders with ID 0 and are counted in the result's `unidentified`.
+   */
+  requestFrameCapture(frame: object, objectIds?: ReadonlyMap<string, number>, options?: { readonly includeNormals?: boolean }): void {
     this.assertAlive();
     if (this.renderingAuthoredPass) throw new Error("FRAME_CAPTURE_BUSY");
     (this.capture ??= new FrameCapture(this.device)).request(frame, objectIds, options);
@@ -1544,14 +1552,14 @@ export class Renderer {
 
   cancelFrameCapture(): void { this.capture?.cancel(); }
 
-  private resolveFrameCapture(scene: RenderTarget | undefined, options: ForwardPassOptions, unsupported: boolean): void {
+  private resolveFrameCapture(scene: RenderTarget | undefined, options: ForwardPassOptions, unsupported: boolean, replayable: boolean): void {
     if (unsupported || this.renderingViews || this.activeRasterViewport) throw new Error("FRAME_CAPTURE_VIEW");
     this.capture!.resolve(scene, this.width, this.height, options.items, items => {
       const pass = new ForwardPass({ ...options, items, disableCombinedDraw: true, outputColorSpace: "linear",
         shaderLibrary: this.shaderLibrary, qualityTier: this.liveQualityTier()?.settings, blockOnPrograms: true,
         onPendingProgramDraw: () => { throw new Error("FRAME_CAPTURE_PROGRAM_PENDING"); } });
       withRendererQrFlags(this.device, () => pass.execute({ device: this.device, width: this.width, height: this.height }));
-    });
+    }, replayable);
   }
 
   private benchmarkMaskArmed = false;
@@ -5623,9 +5631,9 @@ export class Renderer {
           if (orderIndependent.length) new ForwardPass({ ...shared, items: orderIndependent }).execute(context);
           drawQueues(front);
           this.lastTransparency = sorted !== undefined ? { mode: "sorted", code: "WEIGHTED_TRANSPARENCY_EXECUTION_UNAVAILABLE", reason: sorted }
-            : transparent.length === 0 ? { mode: "order-independent", orderIndependent: orderIndependent.length }
+            : transparent.length === 0 ? { mode: "sorted", orderIndependent: orderIndependent.length }
               : orderIndependent.length ? { mode: "weighted", orderIndependent: orderIndependent.length } : { mode: "weighted" };
-          if (this.weightedPrivateTarget && this.lastTransparency.mode !== "sorted") this.lastTransparency = { ...this.lastTransparency, output: "private-hdr-target" };
+          if (this.weightedPrivateTarget && !this.lastTransparency.code) this.lastTransparency = { ...this.lastTransparency, output: "private-hdr-target" };
         } catch (error) {
           this.lastTransparency = { mode: "failed", reason: error instanceof Error ? error.message : String(error) };
           throw error;
@@ -6498,7 +6506,7 @@ export class Renderer {
         items, sorting, cameraPosition, cameraViewMatrix: forwardCamera.view, cameraViewProjectionMatrix: rasterViewProjection,
         auraFrameCamera: rasterProjection ? { projectionMatrix: rasterProjection } : undefined,
         timeSeconds: frameHooks.timeSeconds, frameContext: frameHooks.frameContext(items)
-      }, Boolean(explicitRenderTarget || nativeDofFrame || ssaa || gaussianSplats.length || scalarVolumes.length || frameHooks.hasExtraSceneGeometry())) : undefined;
+      }, Boolean(explicitRenderTarget), !(nativeDofFrame || ssaa || gaussianSplats.length || scalarVolumes.length || frameHooks.hasExtraSceneGeometry())) : undefined;
       if (!holdOutput && nativeDofFrame) {
         assertNativeDofCurrent!();
         this.device.sealNativeDepthOfFieldFrame!(nativeDofFrame);
@@ -7563,7 +7571,7 @@ export class Renderer {
         items, sorting, cameraPosition, cameraViewMatrix: forwardCamera.view, cameraViewProjectionMatrix: rasterViewProjection,
         auraFrameCamera: rasterProjection ? { projectionMatrix: rasterProjection } : undefined,
         timeSeconds: frameHooks.timeSeconds, frameContext: frameHooks.frameContext(items)
-      }, Boolean(explicitRenderTarget || nativeDofFrame || ssaa || gaussianSplats.length || scalarVolumes.length || frameHooks.hasExtraSceneGeometry())) : undefined;
+      }, Boolean(explicitRenderTarget), !(nativeDofFrame || ssaa || gaussianSplats.length || scalarVolumes.length || frameHooks.hasExtraSceneGeometry())) : undefined;
       if (!holdOutput && nativeDofFrame) {
         assertNativeDofCurrent!();
         this.device.sealNativeDepthOfFieldFrame!(nativeDofFrame);

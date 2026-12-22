@@ -75,6 +75,11 @@ export interface AudioReactiveAnalyzerOptions {
   readonly onBeat?: (event: AudioBeatEvent) => void;
 }
 
+/** @deprecated Renamed to {@link AudioReactiveAnalyzerSource}; `AudioReactiveSource` is the game kit's type. */
+export type AudioReactiveSource = AudioReactiveAnalyzerSource;
+/** @deprecated Renamed to {@link AudioReactiveAnalyzerOptions}; `AudioReactiveOptions` is the game kit's type. */
+export type AudioReactiveOptions = AudioReactiveAnalyzerOptions;
+
 export interface AudioReactiveFrame {
   readonly timestampSec: number;
   readonly rms: number;

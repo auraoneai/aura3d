@@ -139,7 +139,7 @@ export const EXPLAINER_DEFAULT_BOXES: Readonly<Record<ExplainerOverlayKind, Defa
   "map-pin": { landscape: B(0.05, 0.08, 0.6, 0.74), portrait: B(0.07, 0.14, 0.8, 0.4), position: "top-left" },
   flow: { landscape: B(0.06, 0.12, 0.62, 0.62), portrait: B(0.07, 0.16, 0.8, 0.46), position: "top-left" },
   "iso-stack": { landscape: B(0.06, 0.1, 0.38, 0.72), portrait: B(0.1, 0.16, 0.74, 0.44), position: "top-left" },
-  timeline: { landscape: B(0.06, 0.6, 0.88, 0.28), portrait: B(0.07, 0.16, 0.8, 0.46), position: "bottom-left" },
+  timeline: { landscape: B(0.06, 0.12, 0.88, 0.28), portrait: B(0.07, 0.16, 0.8, 0.46), position: "top-left" },
   highlighter: { landscape: B(0.06, 0.12, 0.6, 0.2), portrait: B(0.07, 0.18, 0.8, 0.16), position: "top-left" },
   stamp: { landscape: B(0.62, 0.14, 0.3, 0.24), portrait: B(0.18, 0.3, 0.64, 0.14), position: "top-right" },
   strike: { landscape: B(0.06, 0.12, 0.6, 0.26), portrait: B(0.07, 0.18, 0.8, 0.2), position: "top-left" },

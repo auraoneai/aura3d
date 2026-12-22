@@ -166,7 +166,7 @@ describe("model loading fetches the variant file", () => {
     const first = await createTypedGLBActor({ asset: refs.carNoMobileHash!, id: "unhashed", width: 64, height: 64, variant: "mobile" });
     try {
       expect(first.assetVariant).toMatchObject({ used: "mobile", verified: true, verification: "first-load-pinned" });
-      expect(first.assetVariant.warning?.code).toBe("ASSET_VARIANT_DIGEST_PINNED");
+      expect(first.assetVariant?.warning?.code).toBe("ASSET_VARIANT_DIGEST_PINNED");
       expect(first.asset.hash).toBe(digest(morphCube));
       expect(fetched.every((url) => url === "/aura-assets/car.mobile.glb")).toBe(true);
       expect(pinnedAssetVariantDigest("/aura-assets/car.mobile.glb")).toBe(digest(morphCube));

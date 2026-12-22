@@ -15,7 +15,7 @@ import {
   v3add,
   v3normalize,
   v3scale,
-  type V3
+  type Vec3
 } from "./math.js";
 import {
   EXPLAINER_LABEL_SIZE,
@@ -32,7 +32,7 @@ const GLOBE_RADIUS = 1.4;
 const ARC_CHUNKS = 16;
 const ARC_PALETTE = ["#ffd166", "#38bdf8", "#f472b6", "#34d399", "#c084fc", "#fb923c"] as const;
 
-export function planGlobeArcs(beat: Explainer3DBeat, p: Explainer3DParamsOf<"globe-arcs">, anchor: V3): Explainer3DPlan {
+export function planGlobeArcs(beat: Explainer3DBeat, p: Explainer3DParamsOf<"globe-arcs">, anchor: Vec3): Explainer3DPlan {
   const id = (part: string): string => rigNodeId(beat.id, part);
   const nodes: AuraSceneNode[] = [];
   const ids: string[] = [];
@@ -123,7 +123,7 @@ export function planGlobeArcs(beat: Explainer3DBeat, p: Explainer3DParamsOf<"glo
   });
 
   // Face the centroid of all arc endpoints; orbit by cameraOrbitDeg across the beat.
-  let centroid: V3 = [0, 0, 0];
+  let centroid: Vec3 = [0, 0, 0];
   for (const arc of p.arcs) {
     centroid = v3add(centroid, lonLatToUnit(arc.fromLonLat[0], arc.fromLonLat[1]));
     centroid = v3add(centroid, lonLatToUnit(arc.toLonLat[0], arc.toLonLat[1]));

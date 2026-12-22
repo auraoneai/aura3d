@@ -2,7 +2,7 @@
  * before starting so that interleaved asynchronous loads cannot change owner.
  */
 import type { AuraAssetErrorEvent, AuraAssetProgressEvent } from "./nodes/types/runtime.js";
-import { redactAssetUrl } from "@aura3d/assets/runtime";
+import { redactAssetUrl } from "@aura3d/assets/request-policy";
 import { formatDiagnosticError, sanitizeDiagnosticText } from "./sanitizeDiagnostics.js";
 
 export interface AuraAppAssetEventHandlers {

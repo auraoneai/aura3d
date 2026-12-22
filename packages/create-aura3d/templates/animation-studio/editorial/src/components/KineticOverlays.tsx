@@ -1304,7 +1304,7 @@ export const OverlayDeck: React.FC<OverlayDeckProps> = ({
   imageUrlMap,
 }) => {
   const frame = useCurrentFrame();
-  const { fps, width, height } = useVideoConfig();
+  const { durationInFrames, fps, width, height } = useVideoConfig();
   const isPortrait = height > width;
   const currentSec = frame / Math.max(1, fps);
   const { rtl } = useEditorialLocale();
@@ -1410,7 +1410,9 @@ export const OverlayDeck: React.FC<OverlayDeckProps> = ({
         if (card.kind === "end-card") {
           const startFrame = secToFrame(card.startSec, fps);
           const endFrame = secToFrame(card.endSec, fps);
-          const env = windowEnvelope(frame, startFrame, endFrame, 16, 10);
+          // A card that runs to the end of the film holds; fading it would flash the bare 3D scene.
+          const holds = endFrame >= durationInFrames - 2;
+          const env = windowEnvelope(frame, startFrame, holds ? endFrame + 12 : endFrame, 16, 10);
           return (
             <AbsoluteFill
               key={card.id}
@@ -1437,7 +1439,7 @@ export const OverlayDeck: React.FC<OverlayDeckProps> = ({
                     marginBottom: 14,
                   }}
                 >
-                  UP NEXT
+                  {/next/i.test(`${card.headline} ${card.subtext ?? ""}`) ? "UP NEXT" : "THANKS FOR WATCHING"}
                 </div>
                 <AnimatedLine
                   text={card.headline}

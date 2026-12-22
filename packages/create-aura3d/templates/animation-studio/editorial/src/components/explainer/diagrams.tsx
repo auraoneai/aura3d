@@ -28,8 +28,10 @@ export const FlowOverlay: React.FC<ExplainerOverlayProps> = ({ card, ctx }) => {
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const layers = Math.max(1, ...nodes.map((n) => n.layer + 1));
   const maxPerLayer = Math.max(1, ...Array.from({ length: layers }, (_, l) => nodes.filter((n) => n.layer === l).length));
-  const nodeW = vertical ? Math.min(w / maxPerLayer - 16, w * 0.6) : Math.min(w / layers - 28, 300);
-  const nodeH = Math.max(ts.label * 2.2, Math.min(vertical ? h / layers - 30 : h / maxPerLayer - 18, 84));
+  // Two or three steps get large boxes; bigger graphs stay compact.
+  const few = nodes.length <= 3;
+  const nodeW = vertical ? Math.min(w / maxPerLayer - 16, w * 0.6) : Math.min(w / layers - 28, few ? 420 : 300);
+  const nodeH = Math.max(ts.label * 2.2, Math.min(vertical ? h / layers - 30 : h / maxPerLayer - 18, few ? 150 : 84));
   const center = (id: string) => {
     const n = byId.get(id)!;
     return { x: n.x * w, y: n.y * h };
@@ -123,13 +125,10 @@ export const FlowOverlay: React.FC<ExplainerOverlayProps> = ({ card, ctx }) => {
               <span
                 data-rc="label"
                 style={{
-                  fontSize: ts.label,
+                  fontSize: few ? Math.round(ts.subtext * 1.15) : ts.label,
                   fontWeight: 760,
-                  lineHeight: 1.25,
+                  lineHeight: 1.2,
                   textAlign: "center",
-                  whiteSpace: "nowrap",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
                 }}
               >
                 {n.label}
@@ -211,7 +210,7 @@ export const IsoStackOverlay: React.FC<ExplainerOverlayProps> = ({ card, ctx }) 
                 left: prismW + 28,
                 top: midY - ts.label * 0.65,
                 width: labelW,
-                fontSize: ts.label,
+                fontSize: Math.round(ts.label * 1.15),
                 fontWeight: 720,
                 lineHeight: 1.3,
                 opacity: p,
@@ -270,20 +269,24 @@ export const TimelineOverlay: React.FC<ExplainerOverlayProps> = ({ card, ctx }) 
         </svg>
         {events.map((ev, i) => {
           const reach = tickAt(i);
-          const appear = Math.max(0, Math.min(1, (rule - reach) * 8));
+          // The last tick sits near the end of the rule, so its fade must finish within what is left.
+          const appear = Math.max(0, Math.min(1, (rule - reach) / Math.min(0.12, 1 - reach)));
           const x = vertical ? 52 : reach * w;
           const y = vertical ? reach * h : h * 0.5;
           const above = !vertical && i % 2 === 0;
-          const slotW = vertical ? w - 60 : Math.min(w / Math.max(1, Math.ceil(n / 2)), 360);
+          const slotW = vertical ? w - 60 : Math.min((w * 0.96) / Math.max(1, Math.ceil(n / 2)), n <= 3 ? 640 : 360);
+          // End labels stay inside the card: aligned to its edge instead of centred on the tick.
+          const slotX = Math.max(0, Math.min(w - slotW, x - slotW / 2));
+          const align = vertical || slotX > x - slotW / 2 + 1 ? "left" : slotX < x - slotW / 2 - 1 ? "right" : "center";
           return (
             <div
               key={`${ev.at}-${i}`}
               style={{
                 position: "absolute",
-                left: vertical ? x : x - slotW / 2,
-                top: vertical ? y - ts.label * 1.3 : above ? y - 22 - ts.label * 2.8 : y + 22,
+                left: vertical ? x : slotX,
+                top: vertical ? y - ts.label * 1.3 : above ? y - 22 - ts.label * 3 : y + 22,
                 width: slotW,
-                textAlign: vertical ? "left" : "center",
+                textAlign: align,
                 opacity: appear,
                 transform: `translate3d(0, ${((1 - appear) * (above ? 10 : -10)).toFixed(2)}px, 0)`,
               }}
@@ -304,7 +307,7 @@ export const TimelineOverlay: React.FC<ExplainerOverlayProps> = ({ card, ctx }) 
               <div
                 data-rc="label"
                 style={{
-                  fontSize: ts.label,
+                  fontSize: Math.round(ts.label * 1.15),
                   lineHeight: 1.25,
                   fontWeight: 620,
                   whiteSpace: "nowrap",
@@ -391,7 +394,17 @@ export const CompareSplitOverlay: React.FC<ExplainerOverlayProps> = ({ card, ctx
                 {side.value}
               </div>
             ) : null}
-            <div data-rc="label" style={{ fontSize: ts.subtext + 2, fontWeight: 720, lineHeight: 1.25 }}>
+            <div
+              data-rc="label"
+              style={{
+                fontFamily: ctx.fonts.display,
+                fontSize: side.value ? ts.subtext + 2 : Math.round(ts.headline * 1.15),
+                fontWeight: 760,
+                lineHeight: 1.15,
+                // Clear the VS badge that sits on the seam between the panels.
+                ...(vertical ? {} : i === 0 ? { paddingRight: ts.label * 1.6 } : { paddingLeft: ts.label * 1.6 }),
+              }}
+            >
               {side.label}
             </div>
           </div>
@@ -415,7 +428,7 @@ export const CompareSplitOverlay: React.FC<ExplainerOverlayProps> = ({ card, ctx
             boxShadow: "0 10px 30px rgba(0,0,0,0.45)",
           }}
         >
-          <span data-rc="stamp" style={{ fontFamily: ctx.fonts.display, fontWeight: 900, fontSize: ts.label, lineHeight: 1.2 }}>
+          <span data-rc="stamp" style={{ fontFamily: ctx.fonts.display, fontWeight: 900, fontSize: Math.round(ts.label * 1.2), lineHeight: 1.2 }}>
             VS
           </span>
         </div>

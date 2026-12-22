@@ -82,7 +82,7 @@ export interface FBXImportResult {
   readonly diagnostics: readonly FBXDiagnostic[];
   readonly embeddedTexturePixels: number;
   /** Colour sets after the first. They are also `COLOR_n` attributes in `gltf`; `FBXLoader` exposes them as `a_color<n>` custom attributes. */
-  readonly extraVertexColors: readonly FBXExtraVertexColors[];
+  readonly extraVertexColors?: readonly FBXExtraVertexColors[];
 }
 /** A vertex colour set after the first, in the corner order of its glTF primitive (`COLOR_<set>`). */
 export interface FBXExtraVertexColors {
@@ -2180,8 +2180,9 @@ export class FBXLoader implements AssetLoader<FBXAsset> {
       return reflection ? { ...material, reflectionTexture: { texture: reflection.index, image: gltfTextures[reflection.index]!.source, texCoord: 0 } }
         : color ? { ...material, reflectionColor: [color[0], color[1], color[2]] as const } : material;
     }) : inner.materials;
-    const meshes = result.extraVertexColors.length ? inner.meshes.map(mesh => {
-      const sets = result.extraVertexColors.filter(set => set.mesh === mesh.sourceMeshIndex && set.primitive === mesh.primitiveIndex);
+    const extraVertexColors = result.extraVertexColors ?? [];
+    const meshes = extraVertexColors.length ? inner.meshes.map(mesh => {
+      const sets = extraVertexColors.filter(set => set.mesh === mesh.sourceMeshIndex && set.primitive === mesh.primitiveIndex);
       if (!sets.length) return mesh;
       return { ...mesh, customAttributes: { ...(mesh.customAttributes ?? {}), ...Object.fromEntries(sets.map(set => [`a_color${set.set}`, { components: 4 as const, values: set.values }])) } };
     }) : inner.meshes;

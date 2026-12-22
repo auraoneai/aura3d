@@ -387,6 +387,7 @@ export interface ReadcheckDocumentLike {
     readonly composition?: string;
     readonly aspectRatios?: readonly string[];
     readonly burnCaptions?: boolean;
+    readonly captionPreset?: string;
     readonly wordHighlightCaptions?: boolean;
     readonly shortsSafeArea?: boolean;
     readonly typography?: { readonly display: FontToken; readonly body: FontToken; readonly label?: FontToken };
@@ -733,7 +734,8 @@ export function estimateCaptionBox(
   const cap = captionSpec(aspect, Boolean(opts.shortsSafeArea));
 
   let text = line.text;
-  if (opts.wordHighlightCaptions && line.words && line.words.length > 0) {
+  // Highlighted captions and every caption preset show one page of words at a time.
+  if ((opts.wordHighlightCaptions || doc.editorial?.captionPreset) && line.words && line.words.length > 0) {
     let active = line.words.findIndex((w) => t >= w.startTime && t <= w.endTime);
     if (active < 0) {
       active = 0;

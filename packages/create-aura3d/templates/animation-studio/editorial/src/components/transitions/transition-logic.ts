@@ -53,6 +53,27 @@ export function transitionCutFrames(
   return out;
 }
 
+/** Decorative transitions sit at least this far apart; the cuts between them are plain. */
+export const SIGNATURE_TRANSITION_GAP_SEC = 8;
+
+/**
+ * Shots whose opening cut earns the pack's decorative transition. A wipe marks a change of
+ * subject: with chapters, only chapter starts; without, one every SIGNATURE_TRANSITION_GAP_SEC.
+ */
+export function signatureTransitionShots<T extends Pick<PlateShotEntry, "startSec" | "chapterTitle">>(shots: readonly T[]): T[] {
+  const sorted = [...shots].sort((a, b) => a.startSec - b.startSec);
+  const hasChapters = sorted.some((s) => s.startSec > 0 && s.chapterTitle);
+  const out: T[] = [];
+  let last = 0;
+  for (const s of sorted) {
+    if (s.startSec <= 0 || (hasChapters && !s.chapterTitle)) continue;
+    if (s.startSec - last < SIGNATURE_TRANSITION_GAP_SEC) continue;
+    out.push(s);
+    last = s.startSec;
+  }
+  return out;
+}
+
 export interface ActiveTransition {
   readonly cutFrame: number;
   /** -1 at window start → 0 at the cut → +1 at window end. */

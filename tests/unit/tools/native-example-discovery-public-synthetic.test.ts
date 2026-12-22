@@ -44,6 +44,16 @@ describe("supported example discovery from synthetic roots", () => {
     ]);
   });
 
+  it("does not revive a deleted route from the source maps or screenshots its build left on disk", () => {
+    const root = fixture();
+    write(root, "tests/browser/retained.spec.ts", 'open("/examples/deleted/index.html"); open("/examples/live/index.html");\n');
+    write(root, "examples/deleted/src/main.js.map", "{}");
+    write(root, "examples/deleted/src/main.d.ts", "export {};");
+    write(root, "examples/deleted/probe.png", "png");
+    write(root, "examples/live/src/main.ts", "export {};");
+    expect(discoverExampleCatalog(root).entries.map(({ id }) => id)).toEqual(["documented-example:examples/live"]);
+  });
+
   it("preserves missing routes explicitly promised by public docs or classification", () => {
     const root = fixture([
       "| `apps/missing-starter` | starter example |",

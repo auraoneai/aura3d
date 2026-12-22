@@ -180,6 +180,7 @@ function auraSourceAlias(): Plugin {
     ["@aura3d/rendering/lean-core-runtime", "packages/rendering/src/lean-core-runtime.ts"],
     ["@aura3d/assets", "packages/assets/src/browser-index.ts"],
     ["@aura3d/assets/runtime", "packages/assets/src/runtime.ts"],
+    ["@aura3d/assets/request-policy", "packages/assets/src/requestPolicy.ts"],
     ["@aura3d/assets/object-document", "packages/assets/src/ObjectDocument.ts"],
     ["@aura3d/assets/gltf-runtime", "packages/assets/src/gltf-runtime.ts"],
     ["@aura3d/scene", "packages/scene/src/index.ts"],

@@ -17,7 +17,8 @@ const MAIN = readFileSync(path.join(APP_DIR, "src/main.ts"), "utf8");
 function findGlbFiles(dir: string): string[] {
   const out: string[] = [];
   for (const entry of readdirSync(dir)) {
-    if (entry === "node_modules" || entry === "dist") continue;
+    // public/ is the untracked copy of the shared admitted assets the build stages; the route's own GLBs are elsewhere.
+    if (entry === "node_modules" || entry === "dist" || entry === "public") continue;
     const full = path.join(dir, entry);
     const st = statSync(full);
     if (st.isDirectory()) out.push(...findGlbFiles(full));

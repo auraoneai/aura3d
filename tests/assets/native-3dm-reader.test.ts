@@ -3,7 +3,7 @@ import { deflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { LoadContext } from "../../packages/assets/src/LoadContext";
 import { annotationPlainText, createNative3dmDecoder, crc32 } from "../../packages/assets/src/loaders/Rhino3dmNative";
-import { catmullClark, planeSurface, tessellateFace, type V2 } from "../../packages/assets/src/loaders/Rhino3dmGeometry";
+import { catmullClark, planeSurface, tessellateFace, type Vec2 } from "../../packages/assets/src/loaders/Rhino3dmGeometry";
 import type { RhinoMeshData } from "../../packages/assets/src/loaders/RhinoLoader";
 import { createGLTFRenderResources } from "../../packages/assets/src/GLTFRenderResources";
 import { collectEmbeddedModelLights } from "../../packages/engine/src/agent-api/compiler/modelEmbeddedLights";
@@ -299,8 +299,8 @@ describe("built-in 3DM reader tessellates geometry saved without render meshes",
 
   it("cuts an inner trim loop out of a face: square minus a circular hole", () => {
     const surface = planeSurface({ origin: [0, 0, 0], x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }, [[0, 2], [0, 2]], [[0, 2], [0, 2]]);
-    const outer: V2[] = [[0, 0], [2, 0], [2, 2], [0, 2]];
-    const hole: V2[] = Array.from({ length: 256 }, (_, i) => [1 + 0.5 * Math.cos(-i / 256 * 2 * Math.PI), 1 + 0.5 * Math.sin(-i / 256 * 2 * Math.PI)]);
+    const outer: Vec2[] = [[0, 0], [2, 0], [2, 2], [0, 2]];
+    const hole: Vec2[] = Array.from({ length: 256 }, (_, i) => [1 + 0.5 * Math.cos(-i / 256 * 2 * Math.PI), 1 + 0.5 * Math.sin(-i / 256 * 2 * Math.PI)]);
     const face = tessellateFace(surface, [outer, hole], false, 1e6);
     const area = meshArea({ positions: face.positions, faces: face.triangles } as RhinoMeshData);
     // Analytic 4 - pi / 4 (the 256-gon hole is 0.01 % smaller than the circle).

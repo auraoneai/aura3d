@@ -27,6 +27,8 @@ describe("route/template cue maps satisfy C-25 (PRD-09 1734)", () => {
   const audioPaths = readdirSync(templatesDir, { recursive: true })
     .map(String)
     .map((p) => p.split("\\").join("/"))
+    // Installed dependencies and rendered output of a template used in place are not part of what it ships.
+    .filter((p) => !/(?:^|\/)(?:node_modules|dist)(?:\/|$)/.test(p))
     .filter((p) => /audio|cue.?map/i.test(p));
 
   it("no create-aura3d template ships an audio cue map", () => {

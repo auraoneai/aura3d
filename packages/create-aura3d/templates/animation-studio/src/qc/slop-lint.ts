@@ -380,7 +380,8 @@ function overlayDataNumbers(data: NonNullable<NonNullable<EpisodeDocument["edito
       return data.segments.map((s) => num(s.value));
     case "counter": {
       // Counters scale to a B/M suffix when the source figure is large.
-      const suffix = (data.suffix ?? "").trim().toLowerCase();
+      // The scale is the suffix's first word: " million years" is still millions.
+      const suffix = (data.suffix ?? "").trim().toLowerCase().split(/\s+/)[0]!;
       const mult = SCALE_WORDS[suffix] ?? 1;
       const n = num(data.to);
       return [{ raw: `${data.prefix ?? ""}${data.to}${data.suffix ?? ""}`, value: n.value * mult, step: n.step * mult }];

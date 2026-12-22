@@ -46,7 +46,7 @@ run_episode() {
 
   step new scene new --prompt "$prompt" --full &&
   step style scene style apply "$style" &&
-  step storyboard scene storyboard --script "$script" --format "$format" &&
+  step storyboard scene storyboard --script "$script" --format "$format" --llm &&
   step editorial scene editorial set --composition "$composition" --ratios "$aspect" &&
   step audio scene audio-sync --provider elevenlabs --format "$format" --repace &&
   step foley scene foley auto --replace &&
@@ -54,6 +54,7 @@ run_episode() {
   step validate scene validate &&
   step prelint scene lint --pre-render &&
   step slop scene slop &&
+  step layout scene readcheck --aspect "$aspect" &&
   step proof env AURA_CHROME_PATH="${AURA_CHROME_PATH:-}" \
     "$(command -v bash)" -c "cd '$ROOT' && pnpm exec tsx --tsconfig tsconfig.base.json packages/create-aura3d/templates/animation-studio/scripts/animation-scene.ts proof --aspect '$aspect'" &&
   step render env AURA_QUALITY=final AURA_CHROME_PATH="${AURA_CHROME_PATH:-}" \

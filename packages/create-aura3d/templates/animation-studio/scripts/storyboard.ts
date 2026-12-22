@@ -48,11 +48,14 @@ import {
   findPlaces,
   formatNumber,
   headlineFor,
+  PHRASE_STARTERS,
   type ConceptKind,
   type DirectorOverlayKind
 } from "../src/director/concepts.js";
 import { chooseHookFormula, HOOK_FORMULAS, HOOK_FORMULA_IDS, type HookFormula, type HookFormulaId } from "../src/director/hooks.js";
 import { orderByFreshness, readEpisodeLog, storyboardHints, varyHookFormula, type StoryboardVariationHints } from "../src/anti-repeat.js";
+import { extractNormalizedNumbers, numberSupported } from "../src/qc/slop-lint.js";
+import { sanitizeLlmData } from "../src/director/llm-data.js";
 import { markProofBeat } from "../src/proof-beat.js";
 import {
   loadStylePacks,
@@ -65,7 +68,6 @@ import {
 } from "../src/style-pack.js";
 import { argFlag, argOpt, loadWorkingDoc, saveWorkingDoc } from "./lib/doc-store.js";
 import { createCostRecorder, estimateChatUsd, prismChatActual, type CostRecorder } from "../src/cost-ledger.js";
-import { CAPTION_CHARS_16X9, CAPTION_CHARS_9X16, CAPTION_MAX_ROWS, wrapCaption } from "./pacing-lint.js";
 
 // ---------------------------------------------------------------------------
 // Sentence segmentation + beat merging
@@ -146,22 +148,50 @@ export function splitSentences(text: string): string[] {
 }
 
 function splitLong(sentence: string, maxSec: number): string[] {
-  if (estimateSpeechDuration(sentence) <= maxSec) return [sentence];
+  const est = estimateSpeechDuration(sentence);
+  if (est <= maxSec) return [sentence];
   const words = sentence.split(/\s+/).filter(Boolean);
   if (words.length < 2) return [sentence];
-  // Balanced bisection: prefer the clause boundary (`,;:—–`) nearest the middle, else the middle
-  // word, so neither half becomes a one-word orphan beat.
-  const mid = words.length / 2;
-  let cut = Math.round(mid);
-  let best = Number.POSITIVE_INFINITY;
-  for (let i = 1; i < words.length; i += 1) {
-    if (/[,;:—–]$/.test(words[i - 1]!) && Math.abs(i - mid) < best && Math.abs(i - mid) <= words.length / 4) {
-      best = Math.abs(i - mid);
-      cut = i;
+  // Use the fewest pieces that fit: halving again and again left shots under a second long.
+  const parts = Math.ceil(est / maxSec);
+  const target = words.length / parts;
+  const speech = (from: number, to?: number): number => estimateSpeechDuration(words.slice(from, to).join(" "));
+  const fits = (i: number): boolean => speech(0, i) <= maxSec && speech(i) <= (parts - 1) * maxSec;
+  const splitsFigure = (i: number): boolean => /\d$/.test(words[i - 1]!); // "2.5 | million years"
+  const lower = (i: number): string => words[i]!.toLowerCase();
+  // Prefer a clause end (`,;:—–`), then the start of a phrase ("before", "to", "and"), then any word.
+  const rules: ((i: number) => boolean)[] = [
+    (i) => /[,;:—–]$/.test(words[i - 1]!),
+    (i) => PHRASE_STARTERS.has(lower(i)) && !PHRASE_STARTERS.has(lower(i - 1)),
+    () => true
+  ];
+  let cut = 0;
+  for (const [r, rule] of rules.entries()) {
+    const reach = r === 2 ? Number.POSITIVE_INFINITY : Math.max(2, target / 2);
+    let best = Number.POSITIVE_INFINITY;
+    for (let i = r === 2 ? 1 : 2; i < words.length; i += 1) {
+      const off = Math.abs(i - target);
+      if (off < best && off <= reach && rule(i) && fits(i) && !splitsFigure(i) && (r === 2 || i < words.length - 1)) {
+        best = off;
+        cut = i;
+      }
     }
+    if (cut > 0) break;
   }
-  cut = Math.min(words.length - 1, Math.max(1, cut));
+  if (cut === 0) cut = Math.min(words.length - 1, Math.max(1, Math.round(target)));
   return [...splitLong(words.slice(0, cut).join(" "), maxSec), ...splitLong(words.slice(cut).join(" "), maxSec)];
+}
+
+const SENTENCE_END_RE = /[.!?…]["”’')\]]*$/;
+
+/**
+ * Two pieces share a beat when they are one sentence, or both are whole sentences. The tail of one
+ * sentence never shares a shot (and a card) with the head of the next.
+ */
+function joins(a: string, b: string): boolean {
+  const ends = (t: string): boolean => SENTENCE_END_RE.test(t);
+  const starts = (t: string): boolean => /^["“‘'(]?[A-Z0-9$€£]/.test(t);
+  return !ends(a) || (starts(a) && ends(b));
 }
 
 /** Merge/split sentences into beat texts whose speech estimate sits inside `[min, max]` seconds. */
@@ -173,7 +203,7 @@ export function segmentBeats(sentences: readonly string[], band: readonly [numbe
   for (const unit of units) {
     if (!cur) {
       cur = unit;
-    } else if (estimateSpeechDuration(cur) < min && estimateSpeechDuration(`${cur} ${unit}`) <= max) {
+    } else if (joins(cur, unit) && estimateSpeechDuration(cur) < min && estimateSpeechDuration(`${cur} ${unit}`) <= max) {
       cur = `${cur} ${unit}`;
     } else {
       beats.push(cur);
@@ -182,7 +212,7 @@ export function segmentBeats(sentences: readonly string[], band: readonly [numbe
   }
   if (cur) {
     const prev = beats[beats.length - 1];
-    if (prev !== undefined && estimateSpeechDuration(cur) < min && estimateSpeechDuration(`${prev} ${cur}`) <= max) {
+    if (prev !== undefined && joins(prev, cur) && estimateSpeechDuration(cur) < min && estimateSpeechDuration(`${prev} ${cur}`) <= max) {
       beats[beats.length - 1] = `${prev} ${cur}`;
     } else beats.push(cur);
   }
@@ -213,6 +243,8 @@ export function assignRoles(beatTexts: readonly string[]): ShotGrammarBeat[] {
 export interface LlmBeatAnnotation {
   readonly concept: ConceptKind;
   readonly visual?: string;
+  /** On-screen copy written for the card (never a clipping of the narration). */
+  readonly headline?: string;
   readonly data?: OverlayDataPayload;
 }
 
@@ -238,6 +270,7 @@ function orderByPack<T extends string>(candidates: readonly T[], preferred: read
 function overlayBuildable(kind: DirectorOverlayKind, text: string): boolean {
   if (kind === "polaroid" || kind === "halftone-panel") return false; // need a licensed image path
   if (kind === "metric") return extractNumbers(text).length > 0;
+  if (kind === "date-stamp") return extractNumbers(text).some((n) => n.isYear); // a stamp needs a date
   if (!DATA_REQUIRED_KINDS.has(kind)) return true;
   return extractOverlayData(kind, text) !== undefined;
 }
@@ -260,6 +293,8 @@ function lift(v: Vec3, d: Vec3): Vec3 {
   return [+(v[0] + d[0]).toFixed(3), +(v[1] + d[1]).toFixed(3), +(v[2] + d[2]).toFixed(3)];
 }
 
+const UNCOUNTABLE_RE = /\b(?:light[- ]?)?(?:years?|months?|weeks?|days?|hours?|minutes?|seconds?|centur(?:y|ies)|decades?|kilomet(?:er|re)s?|met(?:er|re)s?|miles?|km|percent|degrees?|dollars?|euros?|pounds?)\b/i;
+
 /** Build 3D explainer params from a beat, or undefined when the text cannot support the kind. */
 export function buildExplainer3DParams(kind: Explainer3DKind, text: string, subject: Vec3): Explainer3DParams | undefined {
   const places = findPlaces(text);
@@ -267,7 +302,7 @@ export function buildExplainer3DParams(kind: Explainer3DKind, text: string, subj
   const values = numbers.filter((n) => !n.isYear);
   switch (kind) {
     case "globe-arcs":
-      if (places.length === 0) return undefined;
+      if (places.length < 2) return undefined; // an arc needs two ends
       return {
         kind,
         planet: "earth",
@@ -292,6 +327,9 @@ export function buildExplainer3DParams(kind: Explainer3DKind, text: string, subj
     case "scale-stack": {
       const n = values[0];
       if (!n || n.value < 2) return undefined;
+      // Stacked blocks picture a count of things. Time, distance, money and shares are not blocks.
+      const unit = text.slice(n.index, n.index + n.raw.length + 28);
+      if (n.prefix || n.suffix?.includes("%") || UNCOUNTABLE_RE.test(unit)) return undefined;
       const count = Math.min(400, Math.max(2, Math.round(n.value > 1000 ? 100 : n.value)));
       return { kind, unitSize: [0.4, 0.4, 0.4], count, layout: count <= 40 ? "tower" : "grid" };
     }
@@ -399,6 +437,44 @@ function railFor(grammar: CameraGrammar, role: ShotGrammarBeat, index: number, s
   }
 }
 
+interface Framing {
+  readonly turnDeg: number;
+  readonly distance: number;
+  readonly lift: number;
+}
+/** A tabletop is framed from above; low or close cameras see only the side of the table. */
+const TABLETOP_FRAMINGS: readonly Framing[] = [
+  { turnDeg: 0, distance: 1, lift: 1.4 },
+  { turnDeg: 30, distance: 0.82, lift: 2.2 },
+  { turnDeg: -26, distance: 1.12, lift: 2.6 },
+  { turnDeg: 14, distance: 0.76, lift: 2.9 },
+  { turnDeg: -35, distance: 0.9, lift: 1.9 }
+];
+
+/**
+ * Consecutive shots of one subject need different framings, or a cut looks like a glitch and a
+ * whole episode looks like one shot. Each shot turns, scales and lifts the pack's rail around the
+ * subject. The turn stays within 35° so sets built toward one side never show their back.
+ */
+const FRAMINGS: readonly Framing[] = [
+  { turnDeg: 0, distance: 1, lift: 0 },
+  { turnDeg: 32, distance: 0.66, lift: 0.15 },
+  { turnDeg: -26, distance: 1.3, lift: 1.5 },
+  { turnDeg: 14, distance: 0.8, lift: 0.9 },
+  { turnDeg: -35, distance: 0.72, lift: 0.05 }
+];
+export function varyFraming(rail: ShotCameraRailSpec, grammar: CameraGrammar, index: number, s: Vec3, tabletop = false): ShotCameraRailSpec {
+  if (grammar === "locked-ortho") return rail; // the fixed angle is the look
+  const set = tabletop ? TABLETOP_FRAMINGS : FRAMINGS;
+  const f = set[index % set.length]!;
+  const a = (f.turnDeg * Math.PI) / 180;
+  const move = (p: Vec3): Vec3 => {
+    const [x, y, z] = [p[0] - s[0], p[1] - s[1], p[2] - s[2]];
+    return lift(s, [(x * Math.cos(a) + z * Math.sin(a)) * f.distance, y * f.distance + f.lift, (z * Math.cos(a) - x * Math.sin(a)) * f.distance]);
+  };
+  return { ...rail, from: move(rail.from), to: move(rail.to) };
+}
+
 const PRESET_BY_ROLE: Record<ShotGrammarBeat, string> = {
   hook: "tracking",
   setup: "establishing",
@@ -417,13 +493,6 @@ function portraitFor(rail: ShotCameraRailSpec, preset: string, subject: Vec3): N
 // ---------------------------------------------------------------------------
 // Dialogue + Foley
 // ---------------------------------------------------------------------------
-/** Split beat text into caption-sized lines (≤ CAPTION_MAX_ROWS rows at `limit` chars). */
-export function captionChunks(text: string, limit: number): string[] {
-  const rows = wrapCaption(text, limit);
-  const out: string[] = [];
-  for (let i = 0; i < rows.length; i += CAPTION_MAX_ROWS) out.push(rows.slice(i, i + CAPTION_MAX_ROWS).join(" "));
-  return out;
-}
 
 export const DEFAULT_FOLEY_MAP: Partial<Record<FoleyTrigger, { readonly sfx: FoleySfxId; readonly gain: number }>> = {
   "shot-cut": { sfx: "whoosh", gain: 0.3 },
@@ -557,6 +626,9 @@ export function resolveStoryboardFormat(doc: EpisodeDocument, pack?: StylePack, 
   return aspectsFor(doc, pack, undefined)[0] === "9:16" ? "short" : "long-form";
 }
 
+const MIN_DIAGRAM_SEC = 2.4;
+const DIAGRAM_KINDS: ReadonlySet<string> = new Set(["timeline", "flow", "red-yarn", "compare-split", "iso-stack", "line-chart", "bar-chart", "bar-race", "donut", "receipt", "map-route", "map-pin"]);
+
 /** Build the storyboarded document (no I/O, no Foley). Throws when the script has no text. */
 export function buildStoryboard(doc: EpisodeDocument, script: string, opts: BuildStoryboardOptions = {}): StoryboardResult {
   const { pack } = opts;
@@ -566,7 +638,6 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
   if (texts.length === 0) throw new Error("script has no narration text");
   const aspects = aspectsFor(doc, pack, opts.format);
   const portrait = aspects.includes("9:16");
-  const captionLimit = portrait ? CAPTION_CHARS_9X16 : CAPTION_CHARS_16X9;
   const roles = assignRoles(texts);
   const grammar: CameraGrammar = pack?.camera.grammar ?? "motivated-push";
   const subject: Vec3 = doc.shots[0]?.cameraSubject ?? [0, 1, 0];
@@ -583,15 +654,20 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
   const speakerId = doc.dialogue?.lines[0]?.speakerId ?? doc.assets.characters[0]?.id ?? "narrator";
   const transitionIn: ShotSpec["transitionIn"] =
     pack?.editorial.transition === "onetake-carry" ? "onetake-carry" : pack?.editorial.transition === "cross-dissolve" ? "fade" : "cut";
-  const endTitle = doc.youtube?.title ?? doc.editorial?.brandTitle ?? doc.editorial?.thumbnail?.title ?? scriptTitle(script) ?? headlineFor(texts[0]!, 5);
 
+  // The end card shows the film's own title; it only reads "UP NEXT" when it names another video.
+  const endTitle = doc.youtube?.title ?? doc.editorial?.brandTitle ?? doc.editorial?.thumbnail?.title ?? scriptTitle(script) ?? annotations?.[0]?.headline ?? headlineFor(texts[0]!, 5);
   let t = 0;
+  const tabletop = doc.set.enhancement641?.templateId === "history-diorama";
+  let homeCity: ReturnType<typeof findPlaces>[number] | undefined;
   let prev3d = false;
   for (let i = 0; i < texts.length; i += 1) {
     const text = texts[i]!;
     const role = roles[i]!;
     const ann = annotations?.[i];
-    const concept = ann?.concept ?? classifyBeat(text);
+    const spoken = ann?.concept ?? classifyBeat(text);
+    // One map per place: a later line that names no new city gets a different card.
+    const concept = spoken === "geo" && homeCity && !ann && !findPlaces(text).some((p) => p.kind === "city" && p.id !== homeCity!.id) ? "statement" : spoken;
     const est = estimateSpeechDuration(text);
     const len = Math.round(Math.min(band[1], Math.max(band[0], est + 0.1)) * 100) / 100;
     const start = t;
@@ -620,9 +696,40 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
       const pool = hook ? hook.overlays : CONCEPT_TO_VISUAL[concept].overlays;
       overlayKind = chooseOverlay(opts.variation ? orderByFreshness(pool, opts.variation) : pool, text, recent, pack);
     }
+    // A diagram needs time to draw and be read; a short shot gets its headline alone.
+    if (est < MIN_DIAGRAM_SEC && DIAGRAM_KINDS.has(overlayKind)) {
+      overlayKind = "highlighter";
+      data = undefined;
+    }
+    // A stamp is a two or three word verdict; a sentence in one runs off a vertical frame.
+    const stampText = ann?.headline ?? headlineFor(text, 5);
+    if (overlayKind === "stamp" && (stampText.length > 20 || stampText.split(/\s+/).length > 3)) overlayKind = "highlighter";
+    // Never three of a kind in a row, whoever chose them.
+    if (recent.length === 2 && recent.every((k) => k === overlayKind)) {
+      overlayKind = overlayKind === "highlighter" ? "callout" : "highlighter";
+      data = undefined;
+    }
     data ??= extractOverlayData(overlayKind, text);
+    // A map stays on the city the story is about: "the border with the United States" in a film
+    // about Vancouver still shows Vancouver, not a continent with one country pin.
+    const city = findPlaces(text).find((p) => p.kind === "city");
+    homeCity ??= city;
+    if (data?.type === "geo" && city) {
+      // A country pin beside a city lands thousands of kilometres from the story.
+      const cities = new Set(findPlaces(text).filter((p) => p.kind === "city").map((p) => p.id));
+      data = { ...data, points: data.points.filter((p) => cities.has(p.id)) };
+    }
+    if (data?.type === "geo" && !city && homeCity) {
+      const home = homeCity;
+      data = {
+        ...data,
+        points: [{ id: home.id, label: home.name, lon: home.lon, lat: home.lat }],
+        focus: { lon: home.lon, lat: home.lat, zoom: 4 }
+      };
+    }
 
     const nums = extractNumbers(text);
+    const years = nums.filter((n) => n.isYear);
     const keyNumber = nums.find((n) => !n.isYear) ?? nums[0];
     const isNumberKind = overlayKind === "counter" || overlayKind === "metric";
     // A counter animates to `data.to`; its headline/metricValue must show the same figure
@@ -633,9 +740,9 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
         : undefined;
     const keyLabel = counterLabel ?? (keyNumber ? formatNumber(keyNumber) : undefined);
     const headline =
-      overlayKind === "end-card" ? endTitle : hook ? hook.headline(text) : isNumberKind && keyLabel ? keyLabel : headlineFor(text, 5);
+      overlayKind === "end-card" ? endTitle : isNumberKind && keyLabel ? keyLabel : ann?.headline ? ann.headline : hook ? hook.headline(text) : isNumberKind && keyLabel ? keyLabel : headlineFor(text, 5);
     const ovStart = Math.round((start + (i === 0 ? 0.2 : 0.3)) * 100) / 100;
-    const ovEnd = Math.round(Math.max(ovStart + 0.8, end - 0.1) * 100) / 100;
+    const ovEnd = overlayKind === "end-card" ? end : Math.round(Math.max(ovStart + 0.8, end - 0.1) * 100) / 100;
     const shotId = `sb-${String(i + 1).padStart(2, "0")}`;
     const ovEndClamped = Math.min(ovEnd, end);
     const card: EditorialOverlayCard = {
@@ -647,7 +754,13 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
       durationSec: Math.round((ovEndClamped - ovStart) * 100) / 100,
       kind: overlayKind,
       headline,
-      ...(overlayKind === "end-card" ? { subtext: "Watch next" } : isNumberKind || hook ? { subtext: headlineFor(text, 6) } : {}),
+      ...(isNumberKind && ann?.headline
+        ? { subtext: ann.headline }
+        : data?.type === "counter" && data.from > 0 && years.length >= 2
+        ? { subtext: `${years[0]!.value} to ${years.at(-1)!.value}` }
+        : isNumberKind || (hook && !ann?.headline) ? { subtext: headlineFor(text, 6) } : {}),
+      // A two or three step flow is one row; a tall panel would be mostly empty.
+      ...(data?.type === "graph" && data.nodes.length <= 3 ? { box: { x: 0.06, y: 0.12, w: 0.62, h: 0.32 }, portraitBox: { x: 0.07, y: 0.16, w: 0.8, h: 0.36 } } : {}),
       ...(isNumberKind && keyLabel ? { metricValue: keyLabel } : {}),
       ...(data ? { data } : {})
     };
@@ -671,7 +784,7 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
     }
     prev3d = kind3d !== undefined;
 
-    const rail = railFor(grammar, role, i, subject, hook);
+    const rail = hook && !tabletop ? railFor(grammar, role, i, subject, hook) : hook ? varyFraming(railFor(grammar, role, i, subject, hook), grammar, 1, subject, true) : varyFraming(railFor(grammar, role, i, subject), grammar, i, subject, tabletop);
     const preset = PRESET_BY_ROLE[role];
     shots.push({
       shotId,
@@ -685,21 +798,17 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
       ...(format === "long-form" && (role === "setup" || role === "reveal" || role === "payoff") ? { chapterTitle: headlineFor(text, 4) } : {})
     });
 
-    // Dialogue skeleton: caption-sized lines spread across the speech window.
-    const chunks = captionChunks(text, captionLimit);
-    const windowStart = start + 0.05;
-    const windowLen = Math.max(0.2, end - start - 0.1);
-    const ests = chunks.map((c) => estimateSpeechDuration(c));
-    const total = ests.reduce((a, b) => a + b, 0);
-    const scale = total > windowLen ? windowLen / total : 1;
-    let cursor = windowStart;
-    chunks.forEach((chunk, k) => {
-      const d = ests[k]! * scale;
-      const lineStart = Math.round(cursor * 1000) / 1000;
-      const lineEnd = Math.round(Math.min(end - 0.05, cursor + d) * 1000) / 1000;
-      lines.push({ lineId: `sb-l${String(i + 1).padStart(2, "0")}${chunks.length > 1 ? `-${k + 1}` : ""}`, speakerId, text: chunk, startTime: lineStart, endTime: lineEnd });
-      cursor += d;
-    });
+    // Dialogue: one line per sentence, so the voice never pauses mid-sentence. A sentence that
+    // spans several shots stays one line; `beats` records which words each shot covers, and
+    // captions page through the line by word timing.
+    const beatMap = { shotId, words: text.split(/\s+/).filter(Boolean).length };
+    const open = lines[lines.length - 1];
+    const lineEnd = Math.round((end - 0.05) * 1000) / 1000;
+    if (open && !SENTENCE_END_RE.test(open.text)) {
+      lines[lines.length - 1] = { ...open, text: `${open.text} ${text}`, endTime: lineEnd, beats: [...(open.beats ?? []), beatMap] };
+    } else {
+      lines.push({ lineId: `sb-l${String(i + 1).padStart(2, "0")}`, speakerId, text, startTime: Math.round((start + 0.05) * 1000) / 1000, endTime: lineEnd, beats: [beatMap] });
+    }
 
     beats.push({
       index: i,
@@ -741,8 +850,16 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
     .map((c) => (c.endSec > duration ? { ...c, endSec: duration } : c));
   const editorial: EditorialSpec = { ...editorialBase, overlays, ...(cutaways ? { cutaways } : {}) };
 
+  // A story about a city puts that city on the tabletop, unless the author already chose one.
+  const enh = doc.set.enhancement641;
+  const set =
+    tabletop && enh && homeCity && !enh.dynamicInputs?.osmCity
+      ? { ...doc.set, enhancement641: { ...enh, dynamicInputs: { ...enh.dynamicInputs, osmCity: { source: `procedural:${homeCity.id}`, locationName: homeCity.name } } } }
+      : doc.set;
+
   const next: EpisodeDocument = {
     ...doc,
+    set,
     duration,
     shots,
     blocking,
@@ -760,7 +877,7 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
 // ---------------------------------------------------------------------------
 const DEFAULT_PRISM_BASE_URL = "https://prism.auraone.ai";
 const DEFAULT_STORYBOARD_MODEL = "claude-sonnet-5.5";
-const LLM_TIMEOUT_MS = 45_000;
+const LLM_TIMEOUT_MS = 90_000;
 
 export interface PrismClientOptions {
   readonly apiKey?: string;
@@ -772,7 +889,9 @@ export interface PrismClientOptions {
   readonly recorder?: CostRecorder;
 }
 
-const VISUAL_IDS = [...STYLE_PACK_OVERLAY_KINDS, ...EXPLAINER_3D_KINDS];
+/** Structural cards (chapter slates, name straps) and cards that need a licensed image are not beat visuals. */
+const NOT_BEAT_VISUALS: ReadonlySet<string> = new Set(["title", "chapter", "lower-third", "date-stamp", "end-card", "metric", "polaroid", "halftone-panel"]);
+const VISUAL_IDS = [...STYLE_PACK_OVERLAY_KINDS.filter((k) => !NOT_BEAT_VISUALS.has(k)), ...EXPLAINER_3D_KINDS];
 
 export function storyboardLlmSchema(): Record<string, unknown> {
   return {
@@ -784,11 +903,12 @@ export function storyboardLlmSchema(): Record<string, unknown> {
         type: "array",
         items: {
           type: "object",
-          required: ["text", "concept", "visual"],
+          required: ["text", "concept", "visual", "headline"],
           properties: {
             text: { type: "string" },
             concept: { type: "string", enum: [...CONCEPT_KINDS] },
             visual: { type: "string", enum: VISUAL_IDS },
+            headline: { type: "string" },
             data: { type: "object" }
           }
         }
@@ -807,7 +927,11 @@ function buildLlmMessages(beatTexts: readonly string[], pack?: StylePack): { rol
         "Optionally add `data` matching the visual (series {type,labels,values}, counter {type,from,to,prefix?,suffix?}, " +
         "compare {type,left:{label,value?},right:{label,value?}}, geo {type,points:[{id,label,lon,lat}],routes?}, graph {type,nodes,edges}, " +
         "layers {type,layers:[{label}]}, events {type,events:[{at,label}]}, lines {type,lines}). Only use numbers present in the beat text. " +
-        "Return JSON {\"beats\":[{\"text\",\"concept\",\"visual\",\"data\"?}]} with exactly one entry per input beat, same order, text copied verbatim."
+        "Write `headline`: 2 to 6 words of finished on-screen copy that states the beat's point, like a magazine caption. It must read as a complete thought by itself; " +
+        "never clip words out of the narration, never end on a preposition or article, and do not repeat an earlier headline. For a number card it names what the number measures. " +
+        "Labels inside `data` follow the same rule (at most 4 words each); compare labels name the two things compared, not who says it, and a compare value is a figure or omitted; graph edges run from cause to effect and include every cause or benefit the beat lists. " +
+        "Write the headline about the subject, never about the viewer reading. Pick the visual that explains the beat, and use a map at most once. A beat may continue the previous beat's sentence. " +
+        "Return JSON {\"beats\":[{\"text\",\"concept\",\"visual\",\"headline\",\"data\"?}]} with exactly one entry per input beat, same order, text copied verbatim."
     },
     {
       role: "user",
@@ -825,6 +949,16 @@ export function estimateLlmCost(beatTexts: readonly string[], pack?: StylePack):
   return { inputTokens, outputTokens, usd };
 }
 
+/** Keep card copy only when it is short and every figure in it is spoken somewhere in the script. */
+export function acceptHeadline(raw: unknown, beatTexts: readonly string[]): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const text = raw.trim().replace(/[.!,;:]+$/, "");
+  const words = text.split(/\s+/).filter(Boolean);
+  if (words.length < 1 || words.length > 8 || text.length > 48) return undefined;
+  const spoken = extractNormalizedNumbers(beatTexts.join(" "), { words: true });
+  return extractNormalizedNumbers(text).every((n) => numberSupported(n, spoken)) ? text : undefined;
+}
+
 /** Validate an LLM response body against the beat list; throws with the reason on mismatch. */
 export function parseLlmAnnotations(content: string, beatTexts: readonly string[]): LlmBeatAnnotation[] {
   const stripped = content.trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
@@ -832,15 +966,16 @@ export function parseLlmAnnotations(content: string, beatTexts: readonly string[
   if (!Array.isArray(parsed.beats)) throw new Error("response has no beats array");
   if (parsed.beats.length !== beatTexts.length) throw new Error(`response has ${parsed.beats.length} beats, expected ${beatTexts.length}`);
   return parsed.beats.map((raw, i) => {
-    const b = raw as { concept?: unknown; visual?: unknown; data?: unknown };
+    const b = raw as { concept?: unknown; visual?: unknown; headline?: unknown; data?: unknown };
     if (typeof b.concept !== "string" || !(CONCEPT_KINDS as readonly string[]).includes(b.concept)) throw new Error(`beat ${i + 1}: invalid concept ${String(b.concept)}`);
     const visual = typeof b.visual === "string" && (VISUAL_IDS as readonly string[]).includes(b.visual) ? b.visual : undefined;
     let data: OverlayDataPayload | undefined;
     if (visual && b.data && typeof b.data === "object" && typeof (b.data as { type?: unknown }).type === "string") {
       const allowed = (EXPLAINER_KIND_DATA_TYPES as Record<string, readonly string[]>)[visual];
-      if (allowed?.includes((b.data as { type: string }).type)) data = b.data as OverlayDataPayload;
+      if (allowed?.includes((b.data as { type: string }).type)) data = sanitizeLlmData(b.data, beatTexts.join(" "));
     }
-    return { concept: b.concept as ConceptKind, ...(visual ? { visual } : {}), ...(data ? { data } : {}) };
+    const headline = acceptHeadline(b.headline, beatTexts);
+    return { concept: b.concept as ConceptKind, ...(visual ? { visual } : {}), ...(headline ? { headline } : {}), ...(data ? { data } : {}) };
   });
 }
 

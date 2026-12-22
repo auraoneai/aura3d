@@ -1,6 +1,6 @@
 ---
 name: aura3d-retexture
-description: Restyles a finished, admitted mesh while proving the geometry is untouched: before and after `assets inspect` bounds plus a position-accessor hash diff, one material family per map set, and a matched before and after screenshot filmstrip. Use when retexturing, recoloring, reskinning, or restyling an existing GLB or typed `assets.<key>` model, including after a DCC texture pass or a `model(asset, { material })` tint.
+description: "Restyles a finished, admitted mesh while proving the geometry is untouched: before and after `assets inspect` bounds plus a position-accessor hash diff, one material family per map set, and a matched before and after screenshot filmstrip. Use when retexturing, recoloring, reskinning, or restyling an existing GLB or typed `assets.<key>` model, including after a DCC texture pass or a `model(asset, { material })` tint."
 when-to-use: Restyling an admitted mesh while proving its geometry is unchanged.
 compatibility: [real-gpu]
 related-skills: [aura3d-assets, aura3d-materials-environments, aura3d-evidence-review]

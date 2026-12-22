@@ -322,21 +322,19 @@ export function runPacingLint(doc: EpisodeDocument, pack?: StylePack): PacingAdv
     });
   }
 
-  // RL011 — caption line length per aspect (wrapped into ≤ 2 rows).
+  // RL011 — a caption row that cannot wrap. Long lines are fine: captions page by word timing.
   for (const aspect of aspects) {
     const limit = aspect === "9:16" ? CAPTION_CHARS_9X16 : CAPTION_CHARS_16X9;
     for (const line of lines) {
       const rows = wrapCaption(line.text, limit);
       const tooLong = rows.find((r) => r.length > limit);
-      if (rows.length > CAPTION_MAX_ROWS || tooLong) {
+      if (tooLong) {
         out.push({
           code: "RL011",
           severity: "warn",
           t: line.startTime,
-          message: tooLong
-            ? `caption ${line.lineId} has a ${tooLong.length}-char row (${aspect} limit ${limit})`
-            : `caption ${line.lineId} needs ${rows.length} rows at ${limit} chars (${aspect}); max ${CAPTION_MAX_ROWS}`,
-          fix: `split the line so each caption fits ${CAPTION_MAX_ROWS} × ${limit} chars`
+          message: `caption ${line.lineId} has a ${tooLong.length}-char row (${aspect} limit ${limit})`,
+          fix: `shorten the word or phrase so a row fits ${limit} chars`
         });
       }
     }

@@ -1,6 +1,6 @@
 ---
 name: aura3d-art-direction
-description: Sets the visual target and runs the look-dev loop for any Aura3D scene or game: genre look recipe, reference frames, look preset, capture, rubric judgement and iteration. Use when starting or finishing any scene, game, product viewer or template, or when a screenshot looks flat, dark, empty, floaty or placeholder-like.
+description: "Sets the visual target and runs the look-dev loop for any Aura3D scene or game: genre look recipe, reference frames, look preset, capture, rubric judgement and iteration. Use when starting or finishing any scene, game, product viewer or template, or when a screenshot looks flat, dark, empty, floaty or placeholder-like."
 when-to-use: Before the first build of any visual route and whenever a capture reads flat, dark, empty or placeholder-like; owns the look-dev loop.
 compatibility: [real-gpu, remote-render]
 related-skills: [aura3d-scene-authoring, aura3d-materials-environments, aura3d-evidence-review]

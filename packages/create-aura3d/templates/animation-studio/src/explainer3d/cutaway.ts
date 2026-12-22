@@ -5,7 +5,7 @@
  */
 import { clipping, group, material, model, primitives, type AuraAssetRef, type AuraSceneNode } from "@aura3d/engine";
 import { assets } from "../aura-assets.js";
-import { cutawayOffset, cutawayPlane, eulerFromDirection, v3add, v3normalize, v3scale, v3sub, type V3 } from "./math.js";
+import { cutawayOffset, cutawayPlane, eulerFromDirection, v3add, v3normalize, v3scale, v3sub, type Vec3 } from "./math.js";
 import {
   rigNodeId,
   setRigVisible,
@@ -23,7 +23,7 @@ export function requireModelAsset(key: string): AuraAssetRef<"model"> {
 }
 
 /** Native bounds `[w, h, d]` recorded for a typed asset (falls back to a unit cube). */
-export function modelAssetBounds(key: string): V3 {
+export function modelAssetBounds(key: string): Vec3 {
   const ref = (assets as unknown as Record<string, { readonly bounds?: readonly number[] } | undefined>)[key];
   const b = ref?.bounds;
   return Array.isArray(b) && b.length === 3 && b.every((v) => Number.isFinite(v) && v > 0) ? [b[0]!, b[1]!, b[2]!] : [1, 1, 1];
@@ -31,7 +31,7 @@ export function modelAssetBounds(key: string): V3 {
 
 const CUT_MODEL_SIZE = 2;
 
-export function planCutaway(beat: Explainer3DBeat, p: Explainer3DParamsOf<"cutaway">, anchor: V3): Explainer3DPlan {
+export function planCutaway(beat: Explainer3DBeat, p: Explainer3DParamsOf<"cutaway">, anchor: Vec3): Explainer3DPlan {
   const id = (part: string): string => rigNodeId(beat.id, part);
   const n = v3normalize(p.plane.normal);
   const capColor = p.capColor ?? "#ff5a36";

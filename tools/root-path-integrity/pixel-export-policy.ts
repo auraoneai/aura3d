@@ -13,8 +13,9 @@
  *   whether across packages or across subpaths of one package. That is the
  *   1.5.1 "multi-owner symbols" defect class, and it is still live.
  *
- * This module is pure (no fs): tests feed it ownership records captured from
- * the surface-diff report schema ({name, kind, signature} per export subpath).
+ * This module is pure (no fs). The live audit feeds it the records of
+ * `source-export-ownership.ts`, which resolves every published entry point's
+ * exports to their declarations in the current sources.
  */
 
 export type ExportSymbolKind = "runtime" | "type";
@@ -24,7 +25,7 @@ export interface ExportOwnershipRecord {
   readonly kind: ExportSymbolKind;
   readonly ownerPackage: string;
   readonly subpath: string;
-  /** Full signature string from the surface-diff report; "" when absent. */
+  /** Identity of the implementation: a declaration `file#name`, or a full signature string. */
   readonly signature: string;
 }
 

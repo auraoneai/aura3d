@@ -68,5 +68,5 @@ describe("lazily mounted createAuraApp facade surface", () => {
     // After disposal the manager delivers nothing.
     void app.loading!.track("/after-dispose.bin", Promise.resolve());
     expect(log).toEqual(["start /extra.bin"]);
-  });
+  }, 60_000); // loads and transforms the whole runtime from a cold module cache
 });

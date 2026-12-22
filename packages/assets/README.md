@@ -18,6 +18,7 @@ a format codec yourself.
 | `@aura3d/assets` | The full entry (Node and bundlers; resolves to `./browser` under the `browser` condition). Also `@aura3d/engine/assets`. |
 | `@aura3d/assets/browser` | Browser-safe entry with no `node:*` imports. Use it in browser code when your bundler does not apply the `browser` condition. |
 | `@aura3d/assets/runtime` | Small startup set: `AssetManager`, `ImageLoader`, `TextureLoader`, `fetchBytes`, decoder registry, colour LUT parsing (`parseColorCube`, `bakeColorLutTexture`). |
+| `@aura3d/assets/request-policy` | `mergeAssetRequestOptions`, `redactAssetUrl` and `eitherSignal` without any loader, for code that runs before assets load. |
 | `@aura3d/assets/gltf-runtime` | glTF scene runtime: verified scene loading, animation mixer and runtime, serialization adapter, texture residency. |
 | `@aura3d/assets/object-document` | `loadObjectDocument` and the object scene document. |
 | `@aura3d/assets/importers` | Bounded native importers (each a documented subset with loss diagnostics): FBX, BVH, COLLADA, USD, 3MF, AMF, 3DS, VOX, VRML, PLY, STL, OBJ/MTL, SVG, LDraw, LWO, MD2, MDD, KMZ, Rhino, MaterialX, Gaussian splats, scalar volumes, scientific formats, colour LUTs. `aura3d assets convert` uses them. |

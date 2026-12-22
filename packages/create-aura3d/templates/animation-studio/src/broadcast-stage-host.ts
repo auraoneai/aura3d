@@ -56,6 +56,7 @@ import {
   type Explainer3DRig,
   type Label3DBox
 } from "./explainer3d/index";
+import { pieceSurface, tunedSurface } from "./stage-materials";
 import { createSeekAccumulate, decodeDataUrlRgba, type SeekAccumulateResult } from "./render/seek-accumulate";
 
 export interface BroadcastStageHostOptions {
@@ -1904,32 +1905,38 @@ async function buildBroadcastScene(
     if (dyn?.osmCity) {
       const hScale = clamp(dyn.osmCity.buildingHeightScale ?? 1.0, 0.2, 4.0);
       try {
-        const osmBuilder = world.osmCity(dyn.osmCity.source, { interiors: true, trees: false });
         const cityMat = material.pbr({ color: "#c2b6a4", roughness: 0.72, metallic: 0.08 });
         let mountedBlocks = 0;
         if (isFetchableUrl(dyn.osmCity.source)) {
           const res = await fetch(dyn.osmCity.source).catch(() => null);
           if (res?.ok) {
+            const osmBuilder = world.osmCity(dyn.osmCity.source, { interiors: true, trees: false });
             const streamer = osmBuilder.handle.mountBinary(await res.arrayBuffer());
             const stats = streamer.getStats?.();
             mountedBlocks = (stats as { readonly totalBuildings?: number } | undefined)?.totalBuildings ?? 0;
           }
         }
         if (mountedBlocks === 0) {
+          // Procedural skyline: a dense tower core that thins into low blocks, on land only.
           const osmSeed = seed + hashStringSeed(dyn.osmCity.source);
-          for (let b = 0; b < 14; b += 1) {
-            const bx = -1.55 + (b % 7) * 0.5 + (valueNoise2(b, 1, osmSeed) - 0.5) * 0.14;
-            const bz = -1.32 + Math.floor(b / 7) * 0.54 + (valueNoise2(1, b, osmSeed) - 0.5) * 0.14;
-            const bh = (0.14 + valueNoise2(b * 2.1, b * 0.7, osmSeed) * 0.24) * hScale;
-            const by = terrain.sampleWorldHeight(bx, bz);
-            s.add(
-              primitives.box({
-                name: `diorama-osm-block-${b}`,
-                size: [0.2, bh, 0.18],
-                position: [bx, by + bh * 0.5 - 0.01, bz],
-                material: cityMat
-              })
-            );
+          const step = 0.17;
+          let b = 0;
+          for (let gx = -1.6; gx <= 1.6; gx += step) {
+            for (let gz = -1.15; gz <= 0.75; gz += step) {
+              const n1 = valueNoise2(gx * 7.3, gz * 5.1, osmSeed);
+              const n2 = valueNoise2(gz * 9.7, gx * 6.1, osmSeed + 17);
+              const core = Math.exp(-((gx - 0.1) ** 2 / 0.42 + (gz + 0.35) ** 2 / 0.22));
+              if (n1 > 0.34 + core * 0.6) continue;
+              const bx = gx + (n2 - 0.5) * 0.05;
+              const bz = gz + (n1 - 0.5) * 0.05;
+              const by = terrain.sampleWorldHeight(bx, bz);
+              const slope = Math.abs(terrain.sampleWorldHeight(bx + 0.08, bz) - by) + Math.abs(terrain.sampleWorldHeight(bx, bz + 0.08) - by);
+              if (by < terrain.waterLevelY + 0.02 || slope > 0.07) continue;
+              const bh = (0.05 + n2 * 0.07 + core * (0.22 + n2 * 0.4)) * hScale;
+              const w = 0.07 + n2 * 0.04;
+              s.add(primitives.box({ name: `diorama-osm-block-${b}`, size: [w, bh, w * (0.8 + n1 * 0.5)], position: [bx, by + bh * 0.5 - 0.01, bz], material: cityMat }));
+              b += 1;
+            }
           }
         }
       } catch {
@@ -1979,7 +1986,8 @@ async function buildBroadcastScene(
     );
 
     // Terrain-hugging glowing animated tactical front-line corridor spline + sculpted satin-brass command markers.
-    const waypointXZ: readonly (readonly [number, number])[] = [
+    // A procedural city is the subject itself: no campaign route or command flags on top of it.
+    const waypointXZ: readonly (readonly [number, number])[] = dyn?.osmCity?.source.startsWith("procedural:") ? [] : [
       [-1.72, 0.16],
       [-0.95, -0.22],
       [-0.12, -0.62],
@@ -2011,7 +2019,7 @@ async function buildBroadcastScene(
       emissiveIntensity: 0.95,
       roughness: 0.28
     });
-    s.add(
+    if (denseRoutePts.length > 1) s.add(
       primitives.tube({
         name: "diorama-tactical-spline",
         params: { path: denseRoutePts, radius: 0.024, tubularSegments: 72, radialSegments: 10 },
@@ -2419,14 +2427,15 @@ async function buildBroadcastScene(
     const monitorGlassTex = createStudioMonitorGlassTexture();
     const laptopScreenTex = createLaptopTelemetryTexture();
 
-    const floorMat = material.pbr({
+    const familyRemap = doc.set.enhancement641?.materialFamilyRemap;
+    const floorMat = material.pbr(tunedSurface("wetPavement", {
       color: slateFloorTex ? "#ffffff" : "#151c28",
       ...(slateFloorTex ? { texture: slateFloorTex } : {}),
       roughness: 0.24,
       metallic: 0.14,
       clearcoat: 0.28,
       clearcoatRoughness: 0.18
-    });
+    }, familyRemap));
     const riserMat = material.pbr({
       color: slateFloorTex ? "#d0d8e6" : "#181f2c",
       ...(slateFloorTex ? { texture: slateFloorTex } : {}),
@@ -2458,7 +2467,7 @@ async function buildBroadcastScene(
     });
     const obsidianFasciaMat = material.pbr({ color: "#141a24", roughness: 0.36, metallic: 0.44 });
     const darkAnodizedMat = material.pbr({ color: "#1a1f28", roughness: 0.36, metallic: 0.76 });
-    const brushedAluminumMat = material.pbr({ color: "#b6c2d2", roughness: 0.24, metallic: 0.88 });
+    const brushedAluminumMat = material.pbr(tunedSurface("brushedMetal", { color: "#b6c2d2", roughness: 0.24, metallic: 0.88 }, familyRemap));
     const monitorBezelMat = material.pbr({ color: "#6c7a8e", roughness: 0.24, metallic: 0.88 });
     const satinBrassMat = material.pbr({ color: "#cca450", roughness: 0.26, metallic: 0.9 });
     const leatherMat = material.pbr({ color: "#241914", roughness: 0.76, metallic: 0.02 });
@@ -2915,8 +2924,7 @@ async function buildBroadcastScene(
       if (enh && piece.replacedBy641) continue;
       const mat = material.pbr({
         color: rgbaToHex(piece.baseColor),
-        roughness: piece.roughness ?? 0.75,
-        metallic: piece.metallic ?? 0.04,
+        ...pieceSurface(piece.materialFamily, { roughness: piece.roughness ?? 0.75, metallic: piece.metallic ?? 0.04 }, enh?.materialFamilyRemap),
         ...(piece.emissiveColor && (piece.emissiveStrength ?? 0) > 0
           ? { emissive: rgbaToHex(piece.emissiveColor), emissiveIntensity: piece.emissiveStrength }
           : {})

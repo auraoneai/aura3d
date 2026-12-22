@@ -5,7 +5,7 @@
  */
 import { instances, labels, material, model, type AuraSceneNode } from "@aura3d/engine";
 import { modelAssetBounds, requireModelAsset } from "./cutaway.js";
-import { clamp01, composeMatrixInto, hashStringSeed, layoutBounds, orbitPose, revealCount, stackLayout, v3add, type V3 } from "./math.js";
+import { clamp01, composeMatrixInto, hashStringSeed, layoutBounds, orbitPose, revealCount, stackLayout, v3add, type Vec3 } from "./math.js";
 import {
   EXPLAINER_LABEL_SIZE,
   rigNodeId,
@@ -17,10 +17,10 @@ import {
   type RigNodeHandle
 } from "./types.js";
 
-export function planScaleStack(beat: Explainer3DBeat, p: Explainer3DParamsOf<"scale-stack">, anchor: V3): Explainer3DPlan {
+export function planScaleStack(beat: Explainer3DBeat, p: Explainer3DParamsOf<"scale-stack">, anchor: Vec3): Explainer3DPlan {
   const id = (part: string): string => rigNodeId(beat.id, part);
   const seed = beat.seed ?? hashStringSeed(beat.id);
-  const unit: V3 = [p.unitSize[0], p.unitSize[1], p.unitSize[2]];
+  const unit: Vec3 = [p.unitSize[0], p.unitSize[1], p.unitSize[2]];
   const layout = stackLayout(p.count, unit, p.layout, seed);
   const box = layoutBounds(layout, unit);
   const transforms = layout.map((pos) => ({ position: [pos[0], pos[1], pos[2]] as [number, number, number] }));
@@ -37,8 +37,8 @@ export function planScaleStack(beat: Explainer3DBeat, p: Explainer3DParamsOf<"sc
         .toJSON()
     );
   }
-  let refMax: V3 = box.max;
-  let refMin: V3 = box.min;
+  let refMax: Vec3 = box.max;
+  let refMin: Vec3 = box.min;
   if (p.referenceAssetKey) {
     const rb = modelAssetBounds(p.referenceAssetKey);
     const refId = id("reference");
@@ -59,7 +59,7 @@ export function planScaleStack(beat: Explainer3DBeat, p: Explainer3DParamsOf<"sc
   const matrices = new Float32Array(layout.length * 16);
   layout.forEach((pos, i) => composeMatrixInto(matrices, i * 16, pos, [0, 0, 0, 1]));
   const duration = beat.endSec - beat.startSec;
-  const center: V3 = v3add(anchor, [(refMin[0] + refMax[0]) / 2, (refMax[1] - refMin[1]) * 0.45, (refMin[2] + refMax[2]) / 2]);
+  const center: Vec3 = v3add(anchor, [(refMin[0] + refMax[0]) / 2, (refMax[1] - refMin[1]) * 0.45, (refMin[2] + refMax[2]) / 2]);
   const extent = Math.max(refMax[0] - refMin[0], refMax[1] - refMin[1], refMax[2] - refMin[2]);
 
   return {

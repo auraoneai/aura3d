@@ -15,7 +15,7 @@ import {
   v3length,
   v3scale,
   v3sub,
-  type V3
+  type Vec3
 } from "./math.js";
 import {
   EXPLAINER_LABEL_SIZE,
@@ -54,10 +54,10 @@ function labelHalfWidthNdc(text: string, aspect: number): number {
 }
 const DRAW_SEC = 0.35;
 
-export function planLabelLeaders(beat: Explainer3DBeat, p: Explainer3DParamsOf<"label-leaders">, anchor: V3): Explainer3DPlan {
+export function planLabelLeaders(beat: Explainer3DBeat, p: Explainer3DParamsOf<"label-leaders">, anchor: Vec3): Explainer3DPlan {
   const id = (part: string): string => rigNodeId(beat.id, part);
   const points = p.anchors.map((a) => v3add(anchor, a.worldPos));
-  let centroid: V3 = [0, 0, 0];
+  let centroid: Vec3 = [0, 0, 0];
   for (const pt of points) centroid = v3add(centroid, pt);
   centroid = v3scale(centroid, 1 / Math.max(1, points.length));
   const nodes: AuraSceneNode[] = [];
@@ -110,7 +110,7 @@ export function planLabelLeaders(beat: Explainer3DBeat, p: Explainer3DParamsOf<"
         warnings: [],
         update(t, ctx) {
           const tl = t - beat.startSec;
-          const right: V3 = ctx?.camera ? cameraRight(ctx.camera) : [1, 0, 0];
+          const right: Vec3 = ctx?.camera ? cameraRight(ctx.camera) : [1, 0, 0];
           handles.forEach(({ part, dot, line, label }, i) => {
             const appear = 0.1 + i * 0.18;
             const k = easeOutCubic((tl - appear) / DRAW_SEC);

@@ -422,7 +422,7 @@ describe("FBX vertex colour sets", () => {
     const attributes = (result.gltf.meshes as any[])[0].primitives[0].attributes;
     expect(Object.keys(attributes)).toEqual(expect.arrayContaining(["COLOR_0", "COLOR_1"]));
     expect(result.extraVertexColors).toHaveLength(1);
-    expect(result.extraVertexColors[0]).toMatchObject({ mesh: 0, primitive: 0, set: 1, name: "mask" });
+    expect(result.extraVertexColors?.[0]).toMatchObject({ mesh: 0, primitive: 0, set: 1, name: "mask" });
     const { asset, loader } = await load(fixture("vertex-colors.fbx"));
     try {
       const mesh = asset.meshes[0]!, custom = mesh.customAttributes!.a_color1!;
