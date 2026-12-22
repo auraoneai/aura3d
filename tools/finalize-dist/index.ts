@@ -2,7 +2,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statS
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { assertWorkerPackageLayout } from "./worker-layout.mjs";
 import { emitPackagedWorker } from "./worker-bundle.mjs";
-import { declarationCommentRanges, directoryIndexSpecifier, findBareWorkspaceImports, isDirectorySpecifier, offsetInRanges, specifierPattern } from "./specifiers.ts";
+import { declarationCommentRanges, directoryIndexSpecifier, findBareWorkspaceImports, isDirectorySpecifier, offsetInRanges, specifierPattern, tolerateOptionalPeerTypes, workspaceSourceSpecifier } from "./specifiers.ts";
 
 const root = process.cwd();
 const packageRoot = join(root, "packages");
@@ -275,7 +275,10 @@ function rewriteJavaScriptSpecifiers(dir: string, distRoot: string, rewriteWorks
     const declarations = file.endsWith("public/index.d.ts")
       ? rewritten.replace(/^import "\.\.\/agent-api\/nodes\/(?:instancedMesh|batched)\.js";\r?\n/gm, "")
       : rewritten;
-    if (declarations !== source) writeFileSync(file, declarations);
+    const output = rewriteWorkspacePackages && file.endsWith(".d.ts") && !source.includes("// @ts-ignore optional peer dependency")
+      ? tolerateOptionalPeerTypes(declarations)
+      : declarations;
+    if (output !== source) writeFileSync(file, output);
   }
 }
 
@@ -285,6 +288,16 @@ function rewriteSpecifier(file: string, distRoot: string, specifier: string, rew
   // `recast-navigation` engine behind it stays a lazy consumer-side import
   // with a fail-closed error). A bare-specifier carve-out here would leak an
   // undeclared import into the packed tarball that the install smoke forbids.
+  const workspaceSource = workspaceSourceSpecifier(specifier);
+  if (workspaceSource && packageNameSet.has(workspaceSource.packageName)) {
+    if (!rewriteWorkspacePackages && workspaceSource.file === "index.js") return `@aura3d/${workspaceSource.packageName}`;
+    const target = rewriteWorkspacePackages
+      ? join(distRoot, workspaceSource.packageName, workspaceSource.file)
+      : join(packageRoot, workspaceSource.packageName, "dist", workspaceSource.file);
+    const next = relative(dirname(file), target).replaceAll("\\", "/");
+    return next.startsWith(".") ? next : `./${next}`;
+  }
+
   const sourcePackageMatch = /(?:^|\/)([a-z0-9-]+)\/src\/index\.js$/i.exec(specifier);
   if (sourcePackageMatch && packageNameSet.has(sourcePackageMatch[1]!)) {
     if (!rewriteWorkspacePackages) return `@aura3d/${sourcePackageMatch[1]!}`;

@@ -131,9 +131,11 @@ pack_candidate() {
   run pack                 'node tools/release/publish-all.mjs --pack-only --out-plan "$NATIVE_REPORT_DIR/candidate-plan.json"'
   export A3D_RELEASE_PLAN="$NATIVE_REPORT_DIR/candidate-plan.json"
 }
+# Unit tests that need `pnpm build` output: skipped by the unit shards, run by packed-a after its build.
+DIST_UNIT_TESTS="tests/unit/rendering/patch-primitives.test.ts tests/unit/engine/cube-barrel-treeshake.test.ts tests/unit/external-tree-shaking-v64.test.ts tests/unit/cli/materials-preview.test.ts"
 case "$STAGE" in
   static)
-    run typecheck            'pnpm typecheck'
+    run typecheck            'TYPECHECK_SHARDS=6 pnpm typecheck'
     run lint                 'pnpm lint'
     run resolution           'pnpm resolution:check'
     run browser-tests-tsc    'pnpm exec tsc -p tsconfig.browser-tests.json --noEmit'
@@ -143,7 +145,9 @@ case "$STAGE" in
     SHARD="${STAGE#unit-}"; SHARD="${SHARD/-of-//}"
     # tests/unit/package-dist imports built packages/*/dist; the unit shards run
     # before any build, so it runs in packed-a right after `pnpm build`.
+    # The DIST_UNIT_TESTS files read built output as well (startup bundles, the MCP launcher) and run there too.
     EXCLUDES=" --exclude 'tests/unit/package-dist/**'"
+    for t in $DIST_UNIT_TESTS; do EXCLUDES="$EXCLUDES --exclude $t"; done
     while IFS= read -r t; do case "$t" in ''|'#'*) ;; *) EXCLUDES="$EXCLUDES --exclude $t";; esac; done < tools/remote-acr/acceptance-evidence-tests.txt
     UJSON="$NATIVE_REPORT_DIR/unit-${SHARD/\//-of-}.json"
     run "unit-${SHARD/\//-of-}" "pnpm exec vitest run tests/unit --maxWorkers=2 --shard=$SHARD$EXCLUDES --reporter=default --reporter=json --outputFile=$UJSON"
@@ -162,7 +166,7 @@ case "$STAGE" in
     ;;
   packed-a)
     pack_candidate
-    run package-dist-unit    'pnpm exec vitest run tests/unit/package-dist --maxWorkers=2'
+    run package-dist-unit    'pnpm exec vitest run tests/unit/package-dist '"$DIST_UNIT_TESTS"' --maxWorkers=2'
     run api-baseline         'pnpm exec tsx --tsconfig tsconfig.base.json tools/public-surface-diff/prepare-baseline.ts --candidate-plan "$A3D_RELEASE_PLAN" --out "$NATIVE_REPORT_DIR/baseline-manifest.json"'
     run integration          'pnpm test:integration'
     run packages-dist        'pnpm test:packages:dist'

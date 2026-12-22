@@ -25,6 +25,10 @@ ARG AURA3D_CODE_COMPLETE_GATE=none
 # npm -g matches the repo's proven CI path and needs no shim juggling).
 RUN npm install -g "pnpm@11.1.3" >/dev/null && pnpm --version
 
+# glslangValidator: the shader unit tests preprocess and validate the generated GLSL with it. Without it the
+# recording WebGL2 context counts samplers inside disabled #if blocks and reports false texture-unit overflows.
+RUN apt-get update && apt-get install -y --no-install-recommends glslang-tools && rm -rf /var/lib/apt/lists/* && glslangValidator --version | head -1
+
 # The host stages the complete gate-enumerated candidate for native runs;
 # legacy runs retain their existing slim/full context. No host node_modules or
 # unverified dist directories are included in a native context.

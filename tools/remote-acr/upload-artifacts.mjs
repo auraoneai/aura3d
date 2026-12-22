@@ -233,7 +233,9 @@ function snapshotArtifact(artifact) {
 export function redactText(text) {
   return text.replace(/(https:\/\/[^\s"'<>?]+)\?[^\s"'<>]+/gi, "$1?[redacted]")
     .replace(/(Bearer\s+)[A-Za-z0-9._~+\/-]+=*/gi, "$1[redacted]")
-    .replace(/((?:access[_-]?token|authorization|password|secret|sig|sas)["']?\s*[:=]\s*["']?)[^\s,"'&}]+/gi, "$1[redacted]");
+    .replace(/((?:access[_-]?token|authorization|password|secret)["']?\s*[:=]\s*["']?)[^\s,"'&}]+/gi, "$1[redacted]")
+    // A shader's `let sig = 1.0 / (…)` is not a signature: a SAS value follows its key directly and is long.
+    .replace(/(\b(?:sig|sas)["']?\s?[:=]\s?["']?)[A-Za-z0-9%+\/_=-]{16,}/gi, "$1[redacted]");
 }
 
 export async function run(args, env = process.env, request = fetch) {

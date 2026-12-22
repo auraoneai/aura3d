@@ -142,3 +142,139 @@ adapted exclusively from verified OSI-permissive open-source works (`MIT`,
 - **Pillar 6 — Pure-TS Recast NavMesh, ORCA Crowds & Game AI:** **`isaac-mason/navcat`** (`https://github.com/isaac-mason/navcat`, MIT), **`davudk/pathfinding-demo`** (`https://github.com/davudk/pathfinding-demo`, MIT), **`Mugen87/yuka`** (`https://github.com/Mugen87/yuka`, MIT), **`eurusik/alife-sdk`** (`https://github.com/eurusik/alife-sdk`, MIT), **`snape/RVO2`** (`https://github.com/snape/RVO2`, Apache-2.0), and **`nikkorn/mistreevous`** (`https://github.com/nikkorn/mistreevous`, MIT) — adapted for pure-TS zero-WASM Recast/Detour NavMesh & BV-tree funneling, exact 2D/3D ORCA crowd avoidance & RTS flow fields, multi-sense vision/hearing perception, EQS tactical cover queries, reactive Behavior Trees, and GOAP planning (`packages/engine/src/agent-api/ai/NavMeshAndCrowds.ts`, `PerceptionAndBrain.ts`, `packages/engine/src/agent-api/nodes/gameAiPack.ts`, `ai.navMesh`, `ai.crowdAgents`, `ai.perception`, `ai.queryEnvironment`, `ai.behaviorTree`, `ai.goap`).
 - **Pillar 7 — Raytraced Acoustics & MetaSounds Audio Graph:** **`JustGoscha/omg-audio`** (`https://github.com/JustGoscha/omg-audio`, Apache-2.0), **`ValveSoftware/steam-audio`** (`https://github.com/ValveSoftware/steam-audio`, Apache-2.0), **`VideoGameOutlaw/patchcord`** (`https://github.com/VideoGameOutlaw/patchcord`, MIT), **`GoogleChrome/omnitone`** (`https://github.com/GoogleChrome/omnitone`, Apache-2.0), and **`khoin/DattorroReverbNode`** (`https://github.com/khoin/DattorroReverbNode`, Public Domain) — adapted for budgeted WebGPU WGSL 64-bit carry acoustic ray walks, Kurze-Anderson knife-edge diffraction, retarded-time Doppler, native-browser HRTF extraction, volumetric reverb zones, and cycle-safe single-Worklet MetaSounds DSP graphs (`packages/rendering/src/audio/RaytracedAcoustics.ts`, `MetaSoundsAudioGraph.ts`, `packages/engine/src/agent-api/nodes/acousticsAudioPack.ts`, `audio.acoustics`, `audio.reverbZones`, `audio.graph`).
 - **Pillar 8 — Multiplayer Replication, Client Prediction & GGPO Rollback:** **`cBournhonesque/lightyear`** (`https://github.com/cBournhonesque/lightyear`, Apache-2.0 / MIT), **`colyseus/colyseus`** (`https://github.com/colyseus/colyseus`, MIT), **`jnr-rodrigues/tickback`** (`https://github.com/jnr-rodrigues/tickback`, MIT), **`dmotz/trystero`** (`https://github.com/dmotz/trystero`, MIT), **`crashtestbrandt/orbitnet`** (`https://github.com/crashtestbrandt/orbitnet`, MIT / Apache-2.0), **`ErenYeager1836/subtick`** (`https://github.com/ErenYeager1836/subtick`, MIT), and **`Walkerdine/arena-shooter`** (`https://github.com/Walkerdine/arena-shooter`, MIT) — adapted for unreliable WebTransport/WebRTC datagram rooms, flat columnar `Uint8Array` `memcmp` delta rings, O(1) `StateView` interest management, client prediction/reconciliation, GGPO XOR+RLE rollback, Q16.16 determinism, and sub-tick server lag rewind (`packages/engine/src/agent-api/net/MultiplayerReplication.ts`, `packages/engine/src/agent-api/nodes/multiplayerPack.ts`, `net.room`, `net.sync`, `net.predict`).
+
+## OpenJPH (HTJ2K code tables)
+
+The HTJ2K cleanup-pass code tables in `@aura3d/assets` (`HTJ2KTables`) are transcribed as in OpenJPH 0.26.3
+(https://github.com/aous72/OpenJPH).
+
+```text
+BSD 2-Clause License
+
+Copyright (c) 2019, Aous Naman
+Copyright (c) 2019, Kakadu Software Pty Ltd, Australia
+Copyright (c) 2019, The University of New South Wales, Sydney, Australia
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+## Noto Sans (embedded Latin-1 subset)
+
+`@aura3d/assets` embeds a Latin-1 subset of Noto Sans Regular
+(https://github.com/notofonts/latin-greek-cyrillic) for 3D text.
+
+```text
+Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+https://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded, 
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+```

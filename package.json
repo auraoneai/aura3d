@@ -41,7 +41,8 @@
     "templates/production-asset-inspector",
     "templates/production-material-studio",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "exports": {
     ".": {
