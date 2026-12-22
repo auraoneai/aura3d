@@ -1,3 +1,7 @@
+export { COMPILE_EVIDENCE_GLOBALS } from "./compileEvidenceKeys.js";
+export type { CompileEvidenceKey } from "./compileEvidenceKeys.js";
+import { COMPILE_EVIDENCE_GLOBALS } from "./compileEvidenceKeys.js";
+import type { CompileEvidenceKey } from "./compileEvidenceKeys.js";
 /**
  * Compile-time audit evidence (R-02, React embedding).
  *
@@ -13,10 +17,6 @@
  * (see `liveApps.ts`). Standalone compiler calls with no registered owner keep the historical global
  * write, which unit tests and offline tools rely on.
  */
-
-/** Page globals the compiler may publish, in the shape browser specs read them. */
-export const COMPILE_EVIDENCE_GLOBALS = ["__A3D_SHADOW_PROXIES__", "__A3D_DENSE_SHADOW_CAP__", "__A3D_SHADOW_TAP_TIER__"] as const;
-export type CompileEvidenceKey = (typeof COMPILE_EVIDENCE_GLOBALS)[number];
 
 /** One app's compile evidence, keyed by the historical global names. */
 export type AuraCompileEvidence = { readonly [K in CompileEvidenceKey]?: K extends "__A3D_SHADOW_PROXIES__" ? readonly unknown[] : unknown };
