@@ -13105,7 +13105,7 @@ export declare function embeddingRanker(provider: EmbeddingProvider, query: stri
 ## @aura3d/assets
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=f4d01a7d03ca047f2a165c501bfeffa6c01dea593161a790eb3eebe7fe2e250d`
+- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=b6daed70fb5ead31722ff27fdacef8808535c2ccc8c1f49855e7f6be40844ddc`
 
 ### Export conditions
 
@@ -21515,7 +21515,7 @@ export { HDRLoaderThreeCompat as HDRLoader } from "./loaders/HDRLoader.js";
 ## @aura3d/assets/browser
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=f4d01a7d03ca047f2a165c501bfeffa6c01dea593161a790eb3eebe7fe2e250d`
+- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=b6daed70fb5ead31722ff27fdacef8808535c2ccc8c1f49855e7f6be40844ddc`
 
 ### Export conditions
 
@@ -28667,7 +28667,7 @@ export declare class ImageColorLutLoader implements AssetLoader<ColorLut3D> {
 ## @aura3d/assets/exporters
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=f4d01a7d03ca047f2a165c501bfeffa6c01dea593161a790eb3eebe7fe2e250d`
+- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=b6daed70fb5ead31722ff27fdacef8808535c2ccc8c1f49855e7f6be40844ddc`
 
 ### Export conditions
 
@@ -29706,7 +29706,7 @@ export declare function encodeRgb9e5ProbeKTX2(mipLevels: readonly Rgb9e5ProbeLev
 ## @aura3d/assets/gltf-runtime
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=f4d01a7d03ca047f2a165c501bfeffa6c01dea593161a790eb3eebe7fe2e250d`
+- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=b6daed70fb5ead31722ff27fdacef8808535c2ccc8c1f49855e7f6be40844ddc`
 
 ### Export conditions
 
@@ -32669,7 +32669,7 @@ export declare function animatedTextureInfo(material: unknown, slot: typeof anim
 ## @aura3d/assets/importers
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=f4d01a7d03ca047f2a165c501bfeffa6c01dea593161a790eb3eebe7fe2e250d`
+- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=b6daed70fb5ead31722ff27fdacef8808535c2ccc8c1f49855e7f6be40844ddc`
 
 ### Export conditions
 
@@ -35367,7 +35367,7 @@ export {};
 ## @aura3d/assets/object-document
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=f4d01a7d03ca047f2a165c501bfeffa6c01dea593161a790eb3eebe7fe2e250d`
+- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=b6daed70fb5ead31722ff27fdacef8808535c2ccc8c1f49855e7f6be40844ddc`
 
 ### Export conditions
 
@@ -35411,7 +35411,7 @@ export {};
 ## @aura3d/assets/request-policy
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=f4d01a7d03ca047f2a165c501bfeffa6c01dea593161a790eb3eebe7fe2e250d`
+- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=b6daed70fb5ead31722ff27fdacef8808535c2ccc8c1f49855e7f6be40844ddc`
 
 ### Export conditions
 
@@ -35481,7 +35481,7 @@ export declare function eitherSignal(first?: AbortSignal, second?: AbortSignal):
 ## @aura3d/assets/runtime
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=f4d01a7d03ca047f2a165c501bfeffa6c01dea593161a790eb3eebe7fe2e250d`
+- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=b6daed70fb5ead31722ff27fdacef8808535c2ccc8c1f49855e7f6be40844ddc`
 
 ### Export conditions
 
@@ -36443,7 +36443,7 @@ export declare class ImageColorLutLoader implements AssetLoader<ColorLut3D> {
 ## @aura3d/assets/vite
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=f4d01a7d03ca047f2a165c501bfeffa6c01dea593161a790eb3eebe7fe2e250d`
+- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=b6daed70fb5ead31722ff27fdacef8808535c2ccc8c1f49855e7f6be40844ddc`
 
 ### Export conditions
 
@@ -36754,7 +36754,7 @@ export {};
 ## @aura3d/assets/vite-client
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=f4d01a7d03ca047f2a165c501bfeffa6c01dea593161a790eb3eebe7fe2e250d`
+- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=b6daed70fb5ead31722ff27fdacef8808535c2ccc8c1f49855e7f6be40844ddc`
 
 ### Export conditions
 
@@ -52740,7 +52740,7 @@ export declare const studio: {
 ## @aura3d/engine
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
 
 ### Export conditions
 
@@ -125230,6 +125230,7 @@ export { ensurePhysics, physicsInitMode, physicsLoadMode } from "../physics-rapi
 ### `./dist/physics-rapier/runtime.d.ts`
 
 ```ts
+// @ts-ignore optional peer dependency
 import type * as Rapier from "@dimforge/rapier3d-compat";
 import { ensureRapier, rapierInitMode } from "./rapierInit.js";
 export { ensureRapier as ensurePhysics, rapierInitMode as physicsInitMode };
@@ -125267,6 +125268,7 @@ export type PhysicsBackendStatus = {
 };
 /** Observed (not predicted) backend state; `missing` also covers a lazy build that has not finished loading. */
 export declare function getPhysicsBackendStatus(): PhysicsBackendStatus;
+// @ts-ignore optional peer dependency
 export type RapierModule = typeof import("@dimforge/rapier3d-compat");
 export type PhysicsVec3 = readonly [number, number, number];
 /** World-space pose. The quaternion is in x, y, z, w order. */
@@ -187220,7 +187222,7 @@ export declare const world: {
     readonly forest: typeof import("../../agent-api/world/vegetation.js").worldForest;
     readonly createTreeMaterials: typeof import("../../agent-api/world/vegetation.js").createTreeMaterials;
     readonly waterfall: typeof import("../../agent-api/world/vegetation.js").worldWaterfall;
-    readonly erodeHeightfield: typeof import("/packages/rendering/src/world/index.js").erodeHeightfield;
+    readonly erodeHeightfield: typeof import("../../../rendering/world/index.js").erodeHeightfield;
     readonly paintSurface: typeof import("../../agent-api/world/trails.js").worldPaintSurface;
     readonly groundTrail: typeof import("../../agent-api/world/trails.js").worldGroundTrail;
     readonly destructible: typeof import("../../agent-api/packs/combatAndPhysicsFx.js").worldDestructible;
@@ -198957,7 +198959,7 @@ export declare const visualEffectBuilders: {
 ## @aura3d/engine/animation
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
 
 ### Export conditions
 
@@ -205893,7 +205895,7 @@ export declare class ArkitFaceRigController {
 ## @aura3d/engine/assets
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
 
 ### Export conditions
 
@@ -214304,7 +214306,7 @@ export { HDRLoaderThreeCompat as HDRLoader } from "./loaders/HDRLoader.js";
 ## @aura3d/engine/audio
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
 
 ### Export conditions
 
@@ -217688,7 +217690,7 @@ export interface SynthVoice {
 ## @aura3d/engine/controls
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
 
 ### Export conditions
 
@@ -221513,7 +221515,7 @@ export declare class SelectionHelper {
 ## @aura3d/engine/devtools
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
 
 ### Export conditions
 
@@ -322788,6 +322790,7 @@ export { ensurePhysics, physicsInitMode, physicsLoadMode } from "../physics-rapi
 ### `./dist/physics-rapier/runtime.d.ts`
 
 ```ts
+// @ts-ignore optional peer dependency
 import type * as Rapier from "@dimforge/rapier3d-compat";
 import { ensureRapier, rapierInitMode } from "./rapierInit.js";
 export { ensureRapier as ensurePhysics, rapierInitMode as physicsInitMode };
@@ -322825,6 +322828,7 @@ export type PhysicsBackendStatus = {
 };
 /** Observed (not predicted) backend state; `missing` also covers a lazy build that has not finished loading. */
 export declare function getPhysicsBackendStatus(): PhysicsBackendStatus;
+// @ts-ignore optional peer dependency
 export type RapierModule = typeof import("@dimforge/rapier3d-compat");
 export type PhysicsVec3 = readonly [number, number, number];
 /** World-space pose. The quaternion is in x, y, z, w order. */
@@ -350487,7 +350491,7 @@ export declare function withColdStartLook(snapshot: AuraSceneSnapshot, animation
 ## @aura3d/engine/ecs
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
 
 ### Export conditions
 
@@ -351154,7 +351158,7 @@ export declare class CameraSystem implements System {
 ## @aura3d/engine/editor-runtime
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
 
 ### Export conditions
 
@@ -353736,7 +353740,7 @@ export declare class TransformCommand implements Command {
 ## @aura3d/engine/game
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
 
 ### Export conditions
 
@@ -458622,6 +458626,7 @@ export { ensurePhysics, physicsInitMode, physicsLoadMode } from "../physics-rapi
 ### `./dist/physics-rapier/runtime.d.ts`
 
 ```ts
+// @ts-ignore optional peer dependency
 import type * as Rapier from "@dimforge/rapier3d-compat";
 import { ensureRapier, rapierInitMode } from "./rapierInit.js";
 export { ensureRapier as ensurePhysics, rapierInitMode as physicsInitMode };
@@ -458659,6 +458664,7 @@ export type PhysicsBackendStatus = {
 };
 /** Observed (not predicted) backend state; `missing` also covers a lazy build that has not finished loading. */
 export declare function getPhysicsBackendStatus(): PhysicsBackendStatus;
+// @ts-ignore optional peer dependency
 export type RapierModule = typeof import("@dimforge/rapier3d-compat");
 export type PhysicsVec3 = readonly [number, number, number];
 /** World-space pose. The quaternion is in x, y, z, w order. */
@@ -492652,7 +492658,7 @@ export declare function emitAiActivity(detail: PresentationActivityInput): void;
 ## @aura3d/engine/game/art
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
 
 ### Export conditions
 
@@ -496864,7 +496870,7 @@ export declare function canvasBlankCheck(rgba: Uint8ClampedArray, width: number,
 ## @aura3d/engine/game/capture
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
 
 ### Export conditions
 
@@ -601409,6 +601415,7 @@ export { ensurePhysics, physicsInitMode, physicsLoadMode } from "../physics-rapi
 ### `./dist/physics-rapier/runtime.d.ts`
 
 ```ts
+// @ts-ignore optional peer dependency
 import type * as Rapier from "@dimforge/rapier3d-compat";
 import { ensureRapier, rapierInitMode } from "./rapierInit.js";
 export { ensureRapier as ensurePhysics, rapierInitMode as physicsInitMode };
@@ -601446,6 +601453,7 @@ export type PhysicsBackendStatus = {
 };
 /** Observed (not predicted) backend state; `missing` also covers a lazy build that has not finished loading. */
 export declare function getPhysicsBackendStatus(): PhysicsBackendStatus;
+// @ts-ignore optional peer dependency
 export type RapierModule = typeof import("@dimforge/rapier3d-compat");
 export type PhysicsVec3 = readonly [number, number, number];
 /** World-space pose. The quaternion is in x, y, z, w order. */
@@ -628821,7 +628829,7 @@ export {};
 ## @aura3d/engine/game/styles.css
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
 
 ### Export conditions
 
@@ -628832,7 +628840,7 @@ This export has no TypeScript declaration (non-code or explicitly blocked target
 ## @aura3d/engine/game/util
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
 
 ### Export conditions
 
@@ -628886,7 +628894,7 @@ export declare function nowSeconds(): number;
 ## @aura3d/engine/geometry-tools
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
 
 ### Export conditions
 
@@ -633230,7 +633238,7 @@ export declare class TileCreasedNormalsPlugin {
 ## @aura3d/engine/input
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
 
 ### Export conditions
 
@@ -634529,7 +634537,7 @@ export type { Gesture } from "./GestureRecognizer.js";
 ## @aura3d/engine/lighting
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
 
 ### Export conditions
 
@@ -636638,7 +636646,7 @@ export declare class GpuLightmapGather {
 ## @aura3d/engine/math
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
 
 ### Export conditions
 
@@ -639590,7 +639598,7 @@ export declare class NURBSVolume {
 ## @aura3d/engine/media-node
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
 
 ### Export conditions
 
@@ -640215,7 +640223,7 @@ export declare function createCloudRenderAdapter(options?: CreateCloudRenderAdap
 ## @aura3d/engine/physics
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
 
 ### Export conditions
 
@@ -640338,6 +640346,7 @@ export { ensurePhysics, physicsInitMode, physicsLoadMode } from "../physics-rapi
 ### `./dist/physics-rapier/runtime.d.ts`
 
 ```ts
+// @ts-ignore optional peer dependency
 import type * as Rapier from "@dimforge/rapier3d-compat";
 import { ensureRapier, rapierInitMode } from "./rapierInit.js";
 export { ensureRapier as ensurePhysics, rapierInitMode as physicsInitMode };
@@ -640375,6 +640384,7 @@ export type PhysicsBackendStatus = {
 };
 /** Observed (not predicted) backend state; `missing` also covers a lazy build that has not finished loading. */
 export declare function getPhysicsBackendStatus(): PhysicsBackendStatus;
+// @ts-ignore optional peer dependency
 export type RapierModule = typeof import("@dimforge/rapier3d-compat");
 export type PhysicsVec3 = readonly [number, number, number];
 /** World-space pose. The quaternion is in x, y, z, w order. */
@@ -645429,7 +645439,7 @@ export declare function ensurePhysics(): ReturnType<typeof ensureSolver>;
 ## @aura3d/engine/physics/solverless
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
 
 ### Export conditions
 
@@ -649318,7 +649328,7 @@ export declare class PhysicsWorld {
 ## @aura3d/engine/physics/world
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
 
 ### Export conditions
 
@@ -649581,7 +649591,7 @@ export declare const physicsLoadMode: "eager" | "on-demand" | "stripped";
 ## @aura3d/engine/procedural
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
 
 ### Export conditions
 
@@ -650674,7 +650684,7 @@ export declare function rgbToHsv(r: number, g: number, b: number): {
 ## @aura3d/engine/renderer
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
 
 ### Export conditions
 
@@ -754825,6 +754835,7 @@ export { ensurePhysics, physicsInitMode, physicsLoadMode } from "../physics-rapi
 ### `./dist/physics-rapier/runtime.d.ts`
 
 ```ts
+// @ts-ignore optional peer dependency
 import type * as Rapier from "@dimforge/rapier3d-compat";
 import { ensureRapier, rapierInitMode } from "./rapierInit.js";
 export { ensureRapier as ensurePhysics, rapierInitMode as physicsInitMode };
@@ -754862,6 +754873,7 @@ export type PhysicsBackendStatus = {
 };
 /** Observed (not predicted) backend state; `missing` also covers a lazy build that has not finished loading. */
 export declare function getPhysicsBackendStatus(): PhysicsBackendStatus;
+// @ts-ignore optional peer dependency
 export type RapierModule = typeof import("@dimforge/rapier3d-compat");
 export type PhysicsVec3 = readonly [number, number, number];
 /** World-space pose. The quaternion is in x, y, z, w order. */
@@ -786447,7 +786459,7 @@ export declare function rippleMaterial(options: RippleOptions): AuraMaterialSpec
 ## @aura3d/engine/scatter
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
 
 ### Export conditions
 
@@ -786678,7 +786690,7 @@ export {};
 ## @aura3d/engine/scene
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
 
 ### Export conditions
 
@@ -789448,7 +789460,7 @@ export declare function validatedFog(fog: SceneFogSettings): SceneFogSettings;
 ## @aura3d/engine/scene/math
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
 
 ### Export conditions
 
@@ -789532,7 +789544,7 @@ export declare function decomposeMat4(matrix: Readonly<Mat4>): {
 ## @aura3d/engine/scripting
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
 
 ### Export conditions
 
@@ -790712,7 +790724,7 @@ export declare function validateNode(node: VisualNode): readonly string[];
 ## @aura3d/engine/sculpt
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
 
 ### Export conditions
 
@@ -792114,7 +792126,7 @@ export declare function sculptPaintedLimbChain(chain: SdfLimbChain, hexByTag: Re
 ## @aura3d/engine/shader-graph-runtime
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
 
 ### Export conditions
 
@@ -798670,7 +798682,7 @@ export declare class NodeObjectLoader extends NodeLoader {
 ## @aura3d/engine/v5
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
 
 ### Export conditions
 
@@ -879656,6 +879668,7 @@ export { ensurePhysics, physicsInitMode, physicsLoadMode } from "../physics-rapi
 ### `./dist/physics-rapier/runtime.d.ts`
 
 ```ts
+// @ts-ignore optional peer dependency
 import type * as Rapier from "@dimforge/rapier3d-compat";
 import { ensureRapier, rapierInitMode } from "./rapierInit.js";
 export { ensureRapier as ensurePhysics, rapierInitMode as physicsInitMode };
@@ -879693,6 +879706,7 @@ export type PhysicsBackendStatus = {
 };
 /** Observed (not predicted) backend state; `missing` also covers a lazy build that has not finished loading. */
 export declare function getPhysicsBackendStatus(): PhysicsBackendStatus;
+// @ts-ignore optional peer dependency
 export type RapierModule = typeof import("@dimforge/rapier3d-compat");
 export type PhysicsVec3 = readonly [number, number, number];
 /** World-space pose. The quaternion is in x, y, z, w order. */
@@ -940599,7 +940613,7 @@ export declare function defineStage(options: StageOptions): (target: AuraAppTarg
 ## @aura3d/engine/v5/context
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
 
 ### Export conditions
 
@@ -940847,7 +940861,7 @@ export { createGameAppWithPhysicsWorldAccess };
 ## @aura3d/engine/v5/game
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
 
 ### Export conditions
 
@@ -1045526,6 +1045540,7 @@ export { ensurePhysics, physicsInitMode, physicsLoadMode } from "../physics-rapi
 ### `./dist/physics-rapier/runtime.d.ts`
 
 ```ts
+// @ts-ignore optional peer dependency
 import type * as Rapier from "@dimforge/rapier3d-compat";
 import { ensureRapier, rapierInitMode } from "./rapierInit.js";
 export { ensureRapier as ensurePhysics, rapierInitMode as physicsInitMode };
@@ -1045563,6 +1045578,7 @@ export type PhysicsBackendStatus = {
 };
 /** Observed (not predicted) backend state; `missing` also covers a lazy build that has not finished loading. */
 export declare function getPhysicsBackendStatus(): PhysicsBackendStatus;
+// @ts-ignore optional peer dependency
 export type RapierModule = typeof import("@dimforge/rapier3d-compat");
 export type PhysicsVec3 = readonly [number, number, number];
 /** World-space pose. The quaternion is in x, y, z, w order. */
@@ -1079706,7 +1079722,7 @@ export declare function emitAiActivity(detail: PresentationActivityInput): void;
 ## @aura3d/engine/v5/internal
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
 
 ### Export conditions
 
@@ -1086641,7 +1086657,7 @@ export declare function createGameAppRuntime<TApp extends AuraAppHandle>(app: TA
 ## @aura3d/engine/v5/math/hull
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
 
 ### Export conditions
 
@@ -1087329,7 +1087345,7 @@ export declare class ConvexHull {
 ## @aura3d/engine/worker
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
 
 ### Export conditions
 
@@ -1088315,7 +1088331,7 @@ export declare function createWorkerFrameScheduler<Input>(options: WorkerFrameSc
 ## @aura3d/engine/workflows
 
 - Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
 
 ### Export conditions
 
