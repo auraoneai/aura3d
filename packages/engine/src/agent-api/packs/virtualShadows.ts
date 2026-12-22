@@ -15,7 +15,7 @@
  * `RayTracedShadowSystem`) stay available for tools and tests; the builders' helper methods create them.
  */
 
-import type { AuraPostPassOrder } from "../../contracts/post.js";
+import type { AuraCustomPostPass, AuraPostPassOrder } from "../../contracts/post.js";
 import type { AuraEffectNode, AuraVec3 } from "../nodes/types.js";
 import { AuraNodeBuilder } from "../nodes/builder.js";
 import { ignoredOptionsNote } from "../nodes/optionDiagnostics.js";
@@ -297,11 +297,32 @@ function assertScalarRange(value: number, min: number, max: number, label: strin
 /* 1. shadows.vsm                                                             */
 /* ========================================================================== */
 
+/**
+ * The pass 6.4.2 builders exposed for `app.post.addPostPass(builder.postPass)`. The shadow system now draws the real
+ * shadow from the scene node, so the pass is disabled: mounting it stays valid and draws nothing.
+ */
+function retiredShadowPass(name: string): AuraCustomPostPass {
+  return {
+    name,
+    insertAt: "before-tonemap",
+    inputs: ["color"],
+    enabled: false,
+    fragment: {
+      glsl: "void main() { outColor = texture(u_color, v_uv); }",
+      wgsl: `@group(0) @binding(1) var u_sampler: sampler;
+@group(0) @binding(2) var u_color: texture_2d<f32>;
+@fragment fn fs_main(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> { return textureSampleLevel(u_color, u_sampler, uv, 0.0); }`
+    }
+  };
+}
+
 export class AuraVsmShadowBuilder extends AuraNodeBuilder<AuraEffectNode> {
   readonly config: NormalizedVirtualShadowMapOptions;
   readonly sunDirection: readonly [number, number, number];
   readonly intensity: number;
   readonly spec: AuraVirtualShadowMapsSpec;
+  /** @deprecated Add the builder to the scene. Kept so 6.4.2 code that mounts it still runs; the pass is disabled. */
+  readonly postPass: AuraCustomPostPass;
 
   constructor(node: AuraEffectNode, config: NormalizedVirtualShadowMapOptions, sunDirection: readonly [number, number, number], intensity: number, spec: AuraVirtualShadowMapsSpec) {
     super(node);
@@ -309,6 +330,7 @@ export class AuraVsmShadowBuilder extends AuraNodeBuilder<AuraEffectNode> {
     this.sunDirection = sunDirection;
     this.intensity = intensity;
     this.spec = spec;
+    this.postPass = retiredShadowPass(`vsm-shadows:${config.poolProfile}`);
   }
 
   /** A CPU `VirtualShadowMapController` with this builder's options (page-table reference model for tools/tests). */
@@ -445,6 +467,8 @@ export class AuraRayTracedShadowBuilder extends AuraNodeBuilder<AuraEffectNode> 
   readonly sunDirection: readonly [number, number, number];
   readonly intensity: number;
   readonly spec: AuraRayTracedShadowsSpec;
+  /** @deprecated Add the builder to the scene. Kept so 6.4.2 code that mounts it still runs; the pass is disabled. */
+  readonly postPass: AuraCustomPostPass;
 
   constructor(node: AuraEffectNode, config: NormalizedRayTracedShadowOptions, sunDirection: readonly [number, number, number], intensity: number, spec: AuraRayTracedShadowsSpec) {
     super(node);
@@ -452,6 +476,7 @@ export class AuraRayTracedShadowBuilder extends AuraNodeBuilder<AuraEffectNode> 
     this.sunDirection = sunDirection;
     this.intensity = intensity;
     this.spec = spec;
+    this.postPass = retiredShadowPass("ray-traced-shadows");
   }
 
   /** A CPU `RayTracedShadowSystem` (two-level SAH BVH, any-hit rays, edge mask, SVGF) for tools and tests. */

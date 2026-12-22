@@ -226,7 +226,7 @@ describe("custom shader casters", () => {
     } as never);
     for (const kind of ["webgl2", "webgpu"] as const) {
       const draw = depthDraw(kind, FLAG_SETS.generated, { geometry: Geometry.litCube(1), material, label: "rim", castShadow: true });
-      expect(draw.shader.label).toContain("alpha-depth");
+      expect(draw.shader!.label).toContain("alpha-depth");
       expect(Array.from(draw.uniforms!.get("u_baseColor") as ArrayLike<number>)).toEqual([1, 0.5, 0.25]);
     }
     material.dispose();

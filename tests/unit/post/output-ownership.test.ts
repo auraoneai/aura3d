@@ -1,6 +1,7 @@
 import { afterEach, expect, it } from "vitest";
 import { postPassLibrary as pass, postChainBuilders } from "../../../packages/engine/src/agent-api/nodes/effects.passes";
 import { collectPostSection, createRootPostPipeline, Prd03PostSurface, preloadPostLut, recordSubmittedPostprocess, resetPostLuts } from "../../../packages/engine/src/agent-api/postBridge";
+import { shadowsRayTraced, shadowsVsm } from "../../../packages/engine/src/agent-api/packs/virtualShadows";
 import type { PostPipelineOptions } from "../../../packages/rendering/src/contracts/post";
 import { QUALITY_TIERS } from "../../../packages/rendering/src/contracts/quality";
 import { resolveOutputPasses } from "../../../packages/rendering/src/renderer/resolveOutputPasses";
@@ -103,4 +104,15 @@ it("keeps intensity in the display LUT only and reports identity on malformed in
   expect(failed.report.lut).toEqual({ status: "failed", colorDomain: "display-srgb", intensity: 0 });
   expect(failed.diagnostics.map(d => d.code)).toEqual(["POST_LUT_UNAVAILABLE"]);
   expect(failed.options.lut).not.toHaveProperty("data");
+});
+
+it("still mounts the 6.4.2 postPass of shadows.vsm and shadows.rayTraced, as a disabled pass", () => {
+  const post = surface();
+  try {
+    for (const builder of [shadowsVsm({ intensity: 0.26 }), shadowsRayTraced()]) {
+      const release = post.addPostPass(builder.postPass);
+      expect(builder.postPass.enabled).toBe(false);
+      expect(() => release()).not.toThrow();
+    }
+  } finally { post.dispose(); }
 });
