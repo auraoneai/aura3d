@@ -34,9 +34,9 @@ renderer work every frame. You never create a renderer, a render loop or a loade
 
 ## Current Limits
 
-- WebGL2 is the default backend. WebGPU runs with `backend: "auto"` or `"webgpu"`; compute, storage textures,
-  `renderer.pathTrace` and `shadows.rayTraced` need WebGPU, and other features report a degradation when a backend
-  cannot run them.
+- WebGL2 is the default backend. WebGPU runs with `backend: "auto"` or `"webgpu"`; your own
+  compute shaders and storage textures need WebGPU. Built-in features draw on both; where WebGL2 does the same work a
+  slower way (GI tracing, some physics solvers), `app.diagnostics()` says so.
 - Software-GL (SwiftShader) captures prove that shaders compile and draw; they are not real-GPU frame-time or
   visual-quality evidence.
 - A rendering claim (materials, shadows, post, WebGPU, skinning) needs the pixel evidence listed in

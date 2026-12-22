@@ -1,6 +1,6 @@
 # Aura3D Known Limits
 
-Date: 2026-10-15
+Date: 2026-12-22
 Status: canonical limitations doc
 
 This file lists the engine's current engineering limits and the roadmap
@@ -9,8 +9,7 @@ README that touches one of these areas uses the scope stated here.
 
 ## Release limits
 
-Aura3D 6.0.0 is the current release for the browser game and interactive
-3D engine. Prior real-GPU acceptance covered 30 live games. Each capability
+Prior real-GPU acceptance covered 30 live games. Each capability
 claim is tied to its public API, package, route, and retained evidence, and a
 route's visual approval covers that route.
 
@@ -18,6 +17,29 @@ Engine limits found in the 5.6.0 real-GPU QA of the 30 games (nested model handl
 coordinates until 5.7.0 made them parent-local, transient lights arriving mid-frame, static-group instance batches, one black frame on
 scene switch, runtime opacity blend changes, CPU mip builds, physics CCD cost) are tracked with their
 in-game workarounds in [future-engine-work.md](../future-engine-work.md#after-560-2026-11-19-from-the-30-game-real-gpu-idol-qa-pass).
+
+## 6.5 limits
+
+Most features that earlier versions listed here as missing now draw on WebGL2 and WebGPU. What remains:
+
+- **GPU coverage is one machine.** The 6.5 feature captures ran on an Apple M6 Mac in headless Chrome. Windows GPUs, phones
+  and XR headsets were not measured.
+- **Medium-tier TAA costs more than the 1.1x goal.** It measured 1.21 times the frame time of 4x MSAA on WebGL2 and 1.31 times
+  on WebGPU. The image is right. Use `effects: { antiAlias: "msaa" }` if you need the time back.
+- **Traced GI costs 6 to 7 ms of GPU time per frame on WebGPU** in the DDGI and radiance-cache room scenes, above the 4 ms goal.
+  On WebGL2 the rays run on the CPU inside a time budget, so large scenes converge more slowly.
+- **`shadows.vsm` with a variance-filtered sun on WebGPU** showed solid shadow near the left and right horizon. A fix is in, with
+  a unit test, and is waiting for a GPU recapture.
+- **Awaiting recapture:** the TSL `depthNode` shadow case, and NRRD volumes with int32, float64, raw or multi-file data.
+- **WebGL2 fallbacks.** `physics.mpm`, `physics.gpuAvbd` and `physics.deformable` run on the CPU with smaller budgets.
+  Your own compute shaders and storage textures need WebGPU.
+- **One textured area light per frame** is sampled per pixel; others emit their average colour. Textured sphere lights always do.
+- **At most 6 local lights cast shadows at once**, and a two-sided panel uses two of them. Classic materials
+  (`lambert`, `phong`, `toon`), `material.custom` and node materials receive the sun's shadow only.
+- **One textured surface can still cast a solid shadow:** a third-party alpha shader feature with no depth twin, or a custom
+  shader with no alpha output (`DEPTH_ALPHA_MASK_DEGRADED`).
+- **FBX custom plug-in constraints** cannot be converted, because the file holds no solver for them.
+- **`physics.shatter` and `physics.vehicle`** have unit tests but no GPU capture.
 
 ## 6.0 visual defaults limits
 
@@ -37,16 +59,10 @@ have these limits. Upgrade notes and opt-outs: [`docs/migration/5-to-6.md`](../.
 - **Contact hardening costs frame rate** on outdoor sun-shadow games until the
   governor's first step down: Shadowstep Gauntlet measured 52 to 45 fps (WebGPU,
   720p, Apple M4 Pro).
-- **Temporal AA stays on `ultra` only.** `medium` and `high` keep MSAA, because TAA
-  ghosts on fast game motion and has no native WebGPU stage.
 - **Worker-rendered apps** (`worker: { createWorker }`) keep the 5.9 behaviour.
 - **`compat: { post: "3.0" }` apps** get no visual defaults.
 - **Plain-scene performance gates** were measured on the direct path and need new
   baselines now that plain scenes take the HDR target.
-- **Real-GPU gate pending.** The before/after real-GPU capture of the 37 showcase
-  routes (ready with 0 errors, at least 90% of the 6.0.0 frame rate) runs before
-  6.0.0 is published. Until then the defaults are described as behaviour, not as a
-  measured visual-quality result.
 
 ## three.js r187 parity limits
 
@@ -84,8 +100,9 @@ candidate. Final release claims require regeneration and source-bound receipts.
 - Root-wide PBR parity, HDR/IBL lighting, PMREM-style filtering, production
   tone mapping, high-quality shadows, and broad postprocess claims are made
   per path, with path-specific evidence.
-- Bloom, SSAO, DOF, FXAA/TAA, color grading, cinematic fog, and similar effects
-  require exact route screenshot proof before public use.
+- Bloom, SSAO, depth of field, TAA, motion blur, colour grading, contact shadows and
+  outlines were captured on a real GPU on both backends. A claim about how one looks
+  on your route still needs a capture of that route.
 - Internal renderer evidence still does not prove root `createAuraApp` feature
   support unless a root-only browser route proves that exact behavior.
 
@@ -184,18 +201,17 @@ candidate. Final release claims require regeneration and source-bound receipts.
 ## Lower-Level Renderer Coverage And Limits
 
 - Renderer scene frustum culling is implemented and covered by focused moving-camera unit tests; this is not a broad large-scene performance claim.
-- Rendering-internal cubemap and equirectangular backgrounds, GGX PMREM, RGBE HDR file loading, live cube-camera probes, bounded scene-color transmission/refraction, depth-aware radial volumetric light, and generated terrain heightfields have focused unit and browser-pixel evidence. None of those package-level proofs automatically establishes root `createAuraApp` support.
-- OpenEXR decoding and physical Rayleigh/Mie atmosphere remain explicitly unsupported. Rendering-internal finite rectangular emitters now have deterministic size-dependent and one-sided WebGL2 PBR pixel proof; exact three.js LTC lookup-table identity, rectangular-light shadow maps, GI, automatic preset attachment, and root `createAuraApp` support remain excluded. Rendering-internal linear and exponential-squared fog also have deterministic WebGL2 object-pixel proof, but this does not establish volumetric scattering or physical atmosphere.
-- glTF render resources support TEXCOORD_0 through TEXCOORD_3. Higher sets are diagnosed and fall back to TEXCOORD_0. When a mesh has no authored tangents, the loader generates a single tangent frame using the rendered UV set of the first available texture in this order — base normal, clearcoat normal, anisotropy. A tangent-space slot sampling another UV set receives a `generated-tangent-uv-mismatch` diagnostic. See `packages/assets/src/GLTFRenderResources.ts`.
+- Rendering-internal cubemap and equirectangular backgrounds, GGX PMREM, RGBE HDR file loading, live cube-camera probes, bounded scene-color transmission/refraction, depth-aware radial volumetric light, and generated terrain heightfields have focused unit and browser-pixel evidence. These are package-level proofs; root support is listed in the [rendering guide](../../rendering/README.md).
+- glTF render resources support TEXCOORD_0 through TEXCOORD_7. When a mesh has no authored tangents, the loader generates a single tangent frame using the UV set of the first available texture in this order: base normal, clearcoat normal, anisotropy. A tangent-space slot sampling another UV set receives a `generated-tangent-uv-mismatch` diagnostic. See `packages/assets/src/GLTFRenderResources.ts`.
 - Texture support has bounded KTX2/Basis transcoding coverage and GPU capability-driven format selection; it is not universal compressed-texture support.
 - There is no product-studio material-matrix visual coverage broad enough to claim all material combinations.
-- Shadow coverage includes unit-level moving-camera cascade split stress. Directional cascades do not imply production-ready point/spot shadow maps.
+- Shadow coverage includes unit-level moving-camera cascade split stress.
 - Directional shadow maps now carry mounted browser evidence with a caster-free negative control
   (`tests/browser/external-parity-shadow-cascade-evidence.spec.ts`): a measured 1,538-pixel
   shadow footprint whose mean darkening is roughly 20x the whole-receiver mean, against a receiver
   that darkens by 0.024 when no occluder is present at all. Bounded same-scene shadow visual comparison against Three.js and Babylon.js also
   passes with all three engines using their real shadow pipelines. None of this establishes
-  Unity/Unreal shadow parity or production shadow atlas/cascade selection, which remain blocked.
+  Unity/Unreal shadow parity.
 - Slope-scaled shadow bias is evaluated per PCF sample and scaled by the tangent of the
   receiver/light angle. Before this, wide PCF kernels made every receiver shadow itself
   (measured mean RGB-sum 15.31 with no occluder in the scene); the clamp on the tangent bounds

@@ -599,8 +599,8 @@ Flipbook sprite sheets: the `aura3d-game-art` skill.
 Terrain, water, vegetation, weather, cities, space and persistence. Rows marked **node** go straight into
 `scene().add(...)` on WebGL2 and WebGPU; many also expose their simulation as `.handle` for gameplay calls such as
 `turf.handle.splat(...)`. Rows marked **command** act when you call them and are not scene content. World systems and
-looks are on by default, with no `qualityRebuild` flag. To switch one off, use `qualityRebuild: ["-world"]` /
-`["-looks"]` or `?a3d-qr=-world`.
+looks are on by default, with no `qualityRebuild` flag. To switch one off, use `qualityRebuild: { flags: ["-world"] }` or
+`["-looks"]`, or `?a3d-qr=-world`.
 
 ```ts
 import { createAuraApp, model, primitives, scene, weather, world } from "@aura3d/engine";

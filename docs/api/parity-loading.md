@@ -430,25 +430,13 @@ World models with selectable variants keep their individual mesh draws so those 
 
 ### Texture-coordinate sets
 
-Render geometry carries two UV attributes per mesh: TEXCOORD_0 and the lowest further set the mesh's materials sample. A light map on TEXCOORD_1, or a detail map on TEXCOORD_2 of a mesh that has no texture on TEXCOORD_1, is drawn from the set it names. When one material reads two different further sets, the higher one is drawn from TEXCOORD_0 and reported:
-
-```ts
-import { GLTFLoader, LoadContext, createGLTFRenderResources } from "@aura3d/assets";
-
-const asset = await new GLTFLoader().load({ url: "/models/room.glb" }, new LoadContext());
-const resources = await createGLTFRenderResources(asset);
-for (const diagnostic of resources.materialFidelityDiagnostics) {
-  if (diagnostic.issue === "unsupported-texcoord-set") {
-    console.warn(`${diagnostic.slot} asks for TEXCOORD_${diagnostic.texCoord}, drawn from TEXCOORD_${diagnostic.renderedTexCoord}`);
-  }
-}
-```
+A mesh may carry TEXCOORD_0 to TEXCOORD_7, and each texture is sampled from the set it names, on rigid and skinned meshes, on WebGL2 and WebGPU. Sets 4 to 7 share vertex attributes with sets 0 to 3, so they cost no extra attribute slots, and meshes that use only the lower sets are unchanged. When a mesh has no tangents, one tangent frame is generated from the UV set of the first available normal, clearcoat normal or anisotropy map; another tangent-space slot on a different set reports `generated-tangent-uv-mismatch` in `materialFidelityDiagnostics`.
 
 ### What was verified
 
 All files are synthetic: each is built in the test from a few triangles and the extension JSON (`tests/browser/parity-loading-gltf-fixtures.ts`). The expected pixels are computed from the glTF and extension specifications, not recorded from a frame. Frames are 96 x 96 with `output: { toneMapping: "none", dither: false }`, because the two backends run different default tone curves.
 
-- Rendered, software WebGL2: `tests/browser/parity-loading-gltf-extensions.spec.ts` (13 tests). Rendered, software WebGPU with fallback refused: `tests/browser/parity-loading-gltf-extensions-webgpu.spec.ts` (12 tests, the same checks against the same expected values; the skinned unlit case is WebGL2 only).
+- Rendered, software WebGL2: `tests/browser/parity-loading-gltf-extensions.spec.ts` (13 tests). Rendered, software WebGPU with fallback refused: `tests/browser/parity-loading-gltf-extensions-webgpu.spec.ts` (12 tests, the same checks against the same expected values).
   - Texture transform: 16 sample points per frame match the transformed quadrant image for an offset of (0.5, 0), a scale of (2, 2) and a rotation of 90 degrees, on an unlit base colour map and on a lit emissive map.
   - Emissive strength: with `emissiveFactor` (0.2, 0.1, 0.05), strength 1 adds that much linear light and strength 4 adds 4 times as much (measured 0.2 to 0.8 within 5 percent), with and without an emissive map.
   - Unlit: base colour (0.5, 0.25, 0.125) reads `188, 137, 99` under the default lights and under one authored light; the same colour on a lit material reads differently in the two set-ups.
@@ -459,12 +447,11 @@ All files are synthetic: each is built in the test from a few triangles and the 
   - Animation pointer: a clip drives `emissiveStrength` from 0.25 to 3; the drawn light per unit of strength matches the emissive factor and the frame at 0.5 s is halfway.
   - UV sets: a texture on TEXCOORD_1, 2 or 3 is drawn mirrored when only that set is mirrored.
 - Unit: `tests/unit/loading/gltf-uv-sets.test.ts` (6 tests; 3 fail without the change) and `tests/unit/loading/gltf-mesh-quantization.test.ts` (9 tests: every integer component type for positions and texture coordinates, normalized and not; normals, tangents and morph targets).
-- Not verified: a real GPU on either backend; a browser without AVIF decoding; a texture transform on the normal, occlusion, metallic-roughness and extension maps; the deferred WebGPU drawing path.
+- Real GPU: the UV-set, skinned `texCoord` and skinned unlit cases were captured on an Apple GPU on both backends (`examples/formats-verify/`).
+- Not verified: a browser without AVIF decoding; a texture transform on the normal, occlusion, metallic-roughness and extension maps; the deferred WebGPU drawing path.
 
 ### Known gaps found by these checks
 
-- A glTF sampler that asks for NEAREST filtering is drawn with linear filtering on WebGL2 (the loader gives every sampler an anisotropy of 8, which replaces nearest filtering there). WebGPU draws it with nearest filtering. Not changed, because the fix changes how existing models look; see the record file `docs/archive/comparisons/threejs-r187-parity/updates/s05-loading-games.md`.
-- A skinned mesh samples every texture from TEXCOORD_0, and a skinned mesh with an unlit material does not mount on WebGPU.
 - For lit skinned meshes, the loader preserves `JOINTS_1` and `WEIGHTS_1` when present and normalizes the weights across both sets. Four-influence meshes retain their original vertex layout.
 - `EXT_mesh_gpu_instancing` rejects a file that carries an instance attribute other than `TRANSLATION`, `ROTATION`, `SCALE` and `_COLOR_0`.
 
@@ -492,8 +479,8 @@ What the option does:
 
 What it does not do:
 
-- Embedded lights cast no shadows, and there is no option to make one cast.
-- A scene with no `lights.*` node keeps the engine's default lighting; the embedded lights are added on top of it. In three.js such a scene is lit by the file's lights alone. Add `lights.ambient({ intensity: 0 })` or your own lights to replace the default.
+- Embedded lights cast no shadow by default. Choose casters with `embeddedLights: { mode: "additive", shadows: [{ light: 0 }] }`, where `light` is the glTF light index.
+- A scene with no `lights.*` node keeps the engine's default lighting; the embedded lights are added on top of it. In three.js such a scene is lit by the file's lights alone. Use `embeddedLights: "replace"` for that.
 - `instances.model` does not apply the option and reports it as ignored (use its `lights` option for one point light per instance).
 
 Verification:
