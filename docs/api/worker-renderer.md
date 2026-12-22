@@ -1,7 +1,7 @@
 # Worker renderer texture snapshots
 
-Status: source and mock-tested functionality; browser and GPU behavior have
-not yet been verified.
+Texture snapshots were captured on a real Apple GPU on WebGL2 and WebGPU
+(`examples/formats-verify/`, worker cases).
 
 `createWorkerRenderer` is exposed by `@aura3d/engine/worker`. Its initial
 scene and later `setScene` calls can include eligible live, CPU-backed 2D

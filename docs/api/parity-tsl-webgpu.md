@@ -145,7 +145,7 @@ A rendered check measures the shadow of a sphere scaled by 1.6 through `position
 
 ## Supported names
 
-`tsl.supportedNames` lists every name (**341** unique names in the 6.1 source tree). The lists below are generated from that export. Reading a name that is not in the list throws `tsl-unsupported-node` at authoring time, so a ported graph fails loudly and never resolves to `undefined`.
+`tsl.supportedNames` lists every name (**493** unique names). The lists below are generated from that export. Reading a name that is not in the list throws `tsl-unsupported-node` at authoring time, so a ported graph fails loudly and never resolves to `undefined`.
 
 The first 181 names below are covered by the software WebGL2 and software WebGPU pixel checks in `tests/browser/parity-tsl-webgpu.spec.ts` above. The 6.1 additions (expanded math, accessors, flow, compute & atomics, stage helpers, lighting, MaterialX, BSDF, `pass`, `translator` and `waterRefraction`) are verified by compiler, lowering and CPU/mock-device unit tests (`tests/unit/parity/tsl-*.test.ts`, `tests/unit/parity/compute.test.ts`, `tests/unit/rendering/graph-compute-atomic.test.ts`, `tests/unit/rendering/native-compute-graph.test.ts`) and software-browser compute specs where noted; real-GPU qualification remains open until the 6.1 candidate passes.
 
@@ -221,6 +221,10 @@ Notes:
 
 `D_GGX`, `D_GGX_Anisotropic`, `V_GGX_SmithCorrelated`, `V_GGX_SmithCorrelated_Anisotropic`, `F_Schlick`, `Schlick_to_F0`, `BRDF_GGX`, `BRDF_Lambert`, `BRDF_Sheen`, `BRDF_EON`
 
+### Integer, viewport, geometry, material and code helpers (145 names)
+
+`uint`, `ivec2`, `ivec3`, `ivec4`, `uvec2`, `uvec3`, `uvec4`, `bvec2`, `bvec3`, `bvec4`, `depthPass`, `toonOutlinePass`, `packHalf2x16`, `unpackHalf2x16`, `packSnorm2x16`, `unpackSnorm2x16`, `packUnorm2x16`, `unpackUnorm2x16`, `packUnorm4x8`, `unpackUnorm4x8`, `packSnorm4x8`, `unpackSnorm4x8`, `floatBitsToUint`, `uintBitsToFloat`, `countOneBits`, `countLeadingZeros`, `countTrailingZeros`, `PI2`, `inversesqrt`, `faceforward`, `pack4xI8`, `pack4xI8Clamp`, `pack4xU8`, `pack4xU8Clamp`, `unpack4xI8`, `unpack4xU8`, `dot4I8Packed`, `dot4U8Packed`, `transformNormalByViewMatrix`, `transformNormalByInverseViewMatrix`, `cameraNear`, `cameraFar`, `reflectVector`, `reflectView`, `refractVector`, `refractView`, `vertexIndex`, `uv3`, `viewportTexture`, `modelWorldMatrixInverse`, `modelDirection`, `objectPosition`, `objectScale`, `objectDirection`, `objectWorldMatrix`, `viewportDepthTexture`, `viewportLinearDepth`, `viewportMipTexture`, `viewportSharedTexture`, `perspectiveDepthToViewZ`, `orthographicDepthToViewZ`, `viewZToPerspectiveDepth`, `viewZToOrthographicDepth`, `viewZToReversedPerspectiveDepth`, `viewZToReversedOrthographicDepth`, `linearDepth`, `cdl`, `directionToFaceDirection`, `negateOnBackSide`, `workingLuminanceCoefficients`, `colorSpaceToWorking`, `workingToColorSpace`, `convertColorSpace`, `logarithmicDepthToViewZ`, `viewZToLogarithmicDepth`, `depth`, `projectionDepth`, `toneMappingExposure`, `screenDPR`, `viewport`, `viewportOpaqueMipTexture`, `passTexture`, `tangentLocal`, `bitangentLocal`, `tangentView`, `bitangentView`, `TBNViewMatrix`, `bypass`, `cache`, `isolate`, `mrt`, `outputStruct`, `Break`, `Continue`, `Discard`, `Return`, `property`, `varyingProperty`, `Var`, `Const`, `glslFn`, `wgslFn`, `range`, `LTC_Uv`, `LTC_ClippedSphereFormFactor`, `LTC_EdgeVectorFormFactor`, `LTC_Evaluate`, `LTC_Evaluate_Volume`, `EON_DirectionalAlbedo`, `call`, `wgsl`, `expression`, `js`, `hexTileSample`, `output`, `instanceMatrix`, `instanceColor`, `tangentGeometry`, `bitangentGeometry`, `skinning`, `morphReference`, `materialOpacity`, `materialEmissive`, `materialRoughness`, `materialMetalness`, `materialNormal`, `materialAO`, `materialIOR`, `materialSpecularIntensity`, `materialSpecularColor`, `materialClearcoat`, `materialClearcoatRoughness`, `materialSheen`, `materialSheenRoughness`, `materialIridescence`, `materialIridescenceIOR`, `materialIridescenceThickness`, `materialAnisotropy`, `materialTransmission`, `materialThickness`, `materialAttenuationDistance`, `materialAttenuationColor`, `materialDispersion`, `materialShininess`, `materialSpecular`
+
 ## Compute dispatch
 
 Use `app.compute.dispatch` with CPU-provided sizes. To dispatch from a GPU-produced
@@ -232,19 +236,26 @@ a CPU readback. Both dispatch methods require WebGPU. The engine provides
 `dispatchIndirect`; capability-check it on custom `AuraComputeSurface` implementations.
 The optional named input type `AuraComputeIndirectDispatchInput` is exported by `@aura3d/engine/renderer`.
 
+## Material slots
+
+`material.node` takes `colorNode`, `emissiveNode`, `opacityNode`, `positionNode`, `normalNode`, `roughnessNode`, `metalnessNode`, the physical inputs (`clearcoatNode`, `sheenNode`, `iridescenceNode`, `transmissionNode` and their companions), `aoNode`, `envNode`, `lightsNode`, `shadowNode`, `outputNode`, `fragmentNode`, `vertexNode`, `depthNode`, `backdropNode` and `alphaTest`. Lit materials accept the same constructs as unlit ones: `If`, `Loop`, `Switch`, `Fn` with early return, varyings, derivatives, noise, matrices and explicit texture levels.
+
+Three slots behave in ways you might not expect:
+
+- `lightsNode` multiplies the light reaching the surface. It does not choose which lights apply.
+- `depthNode` writes the shadow pass as well as the visible depth.
+- `outputNode` receives the lit colour as `tsl.output`.
+
+Node materials can also read vertex colour and index, instance matrix and colour, tangents, skinning and morph data, `uv(0)` to `uv(3)`, material properties such as `materialColor`, and `viewportTexture()`. `cubeTexture`, `texture3D`, `textureSize`, `textureLoad`, `overloadingFn` and matrix uniforms work too.
+
 ## Not supported
 
 These three.js TSL names and behaviours are not available. Reading a name outside `tsl.supportedNames` throws `tsl-unsupported-node`.
 
 | Area | Not supported |
 |---|---|
-| Lit node materials | A lit material (`normalNode`, `roughnessNode` or `metalnessNode` set) rejects, with a `ShaderGraphError` that names the operation, constructs outside the lit shader-graph lowering subset (such as `If` / `Loop` / `Switch`, an `Fn` with statements, `hash` / `noise`, derivatives / `normalMap` / tangent frame, bitwise ops, matrices, `varying`, and added accessors beyond the lit subset). Unlit node materials accept the full fragment/vertex subset. |
-| Slots | `clearcoatNode`, `sheenNode`, `iridescenceNode`, `transmissionNode`, `aoNode`, `envNode`, `lightsNode`, `shadowNode`, `outputNode`, `fragmentNode`, `vertexNode`, `backdropNode`, `depthNode`. Passing one to `material.node` is a TypeScript error, and at run time the option is ignored. Supported slots are `colorNode`, `emissiveNode`, `opacityNode`, `positionNode`, `normalNode`, `roughnessNode`, `metalnessNode` and `alphaTest` (`castShadow` is an option; `pointSizeNode` / `spriteRotationNode` resolve on the CPU). |
-| Accessors | Per-instance matrix/colour accessors, skinning and morph accessors, geometry tangent/bitangent attributes, `reflectVector`, material property accessors (`materialColor`, `materialRoughness` ...), `cameraNear` / `cameraFar`, `viewportTexture`, UV sets beyond channel 2 (`uv(0)`, `uv(1)`, `uv(2)` are supported). |
-| Core nodes | `bypass`, `cache`, `overloadingFn`, `wgslFn` / `glslFn` (use `tsl.code` for paired expressions or `tsl.translator()` for GLSL/ShaderToy loading), `ivec` / `uvec` / `bvec` constructor families, `mat` uniform bindings. |
-| Textures | `cubeTexture`, `texture3D`, `textureSize`, `textureLoad` (2D `texture` with optional `level` or `gradients`, `triplanarTexture`, `equirectUV` and `pmremTexture` are supported). |
-| Compute on WebGL2 | Compute stages, `storage-buffer`, `storage-texture`, `workgroup-array` and atomics are WebGPU WGSL only and are refused at compile time for GLSL (`unsupported-backend`). |
-| Other | Node material loaders (`NodeMaterialLoader`), built-in Three.js post-processing node presets (`bloom(...)` node — use `effects.*` or `tsl.pass`), line / volume node materials. |
+| Compute on WebGL2 | Compute stages, `storage-buffer`, `storage-texture`, `workgroup-array` and atomics need WebGPU and are refused at compile time for GLSL (`unsupported-backend`). |
+| Post nodes | three.js post-processing nodes such as `bloom(...)`. Use `effects.*` or `tsl.pass`. |
 
 On WebGPU, a texture sampled inside an `If` or `Loop` body reads mip level 0, because WGSL allows implicit-derivative sampling only in uniform control flow. Sample before the block (or pass `{ level }` / `{ gradients }`) to keep explicit mip selection.
 
@@ -252,6 +263,5 @@ On WebGPU, a texture sampled inside an `If` or `Loop` body reads mip level 0, be
 
 ## What was not verified
 
-- WebGPU on a real GPU. Every rendered WebGPU result on this page is from the SwiftShader software adapter; 6.1 node families beyond the 181-name browser spec are unit/compiler verified until the 6.1 candidate hardware qualification completes.
 - Device loss and recovery of a node material on WebGPU, and node materials in XR.
-- Node materials on skinned meshes on WebGPU. (An unlit node material on an instanced mesh is checked: every instance is drawn at its own position on both back ends. Per-instance colour is not readable from a node material.)
+- The software-renderer numbers above were not repeated on a real GPU. The slots, lit constructs and accessors in [Material slots](#material-slots) were captured separately on a real Apple GPU on both backends (`examples/materials-verify/`); the `depthNode` shadow case is being recaptured.

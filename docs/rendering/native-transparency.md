@@ -1,29 +1,27 @@
 # Weighted transparency
 
-Status: source and mock-tested functionality; browser pixels, performance and
-physical-device behavior have not yet been verified.
+Transparent surfaces are normally sorted back to front, which goes wrong when they intersect or sort by the wrong centre.
+Weighted blended transparency draws them in any order and composites the result:
 
-A lower-level `Renderer` source can request weighted transparency with
-`transparencyMode: "weighted"`. For eligible frames, the renderer draws
-transparent items into accumulation and revealage targets, samples opaque
-depth, and composites the result. Inspect `renderer.transparencyDiagnostics`
-for the reported `weighted`, `sorted`, or `failed` outcome.
+```ts
+import { createAuraApp, material, primitives, scene } from "@aura3d/engine";
 
-The current path supports generated unlit (`UnlitMaterial`) and lit
-(`PBRMaterial`, untextured, no fog) alpha triangles on WebGL2 when
-`EXT_float_blend` is available and the frame already has a full-view, linear,
-single-sample postprocess target with sampleable depth. A group may contain at
-most 1,024 submitted triangles. Direct-canvas frames, temporal effects,
-clipping, transmission, custom or premultiplied blending, other materials and
-arbitrary contributors use the existing sorted path. WebGPU, multi-view and
-multisampled frames are refused explicitly: `transparencyDiagnostics` reports
-`mode: "sorted"` with the stable `code`
-`WEIGHTED_TRANSPARENCY_WEBGPU_UNSUPPORTED`,
-`WEIGHTED_TRANSPARENCY_MULTIVIEW_UNSUPPORTED` or
-`WEIGHTED_TRANSPARENCY_MSAA_UNSUPPORTED`; a frame with refractive transmission
-keeps sorted transparency after the renderer's transmission capture and
-reports `WEIGHTED_TRANSPARENCY_TRANSMISSION_SORTED`.
-When a group is ineligible, the renderer keeps the whole group on that path.
+export const app = createAuraApp("#app", {
+  scene: scene()
+    .transparencyMode("weighted")
+    .add(primitives.sphere({ material: material.pbr({ color: "#4cc9f0", opacity: 0.4 }) }))
+    .add(primitives.sphere({ material: material.pbr({ color: "#f72585", opacity: 0.4 }) }).position(0.5, 0, 0.3))
+});
+```
+
+It works in ordinary apps on WebGL2 and WebGPU, with shadows, fog, environments, clipping, depth of field, MSAA, TAA,
+transmission, splats, volumes, multiple views, custom shaders, and reversed or logarithmic depth. There is no triangle limit,
+and the GPU only needs half-float blending. Additive and multiply blends draw in their own order-independent pass. Real-GPU
+captures cover both backends (`examples/formats-verify/`).
+
+`app.diagnostics().transparency` reports `mode: "weighted"`, `"sorted"` or `"failed"`. If one item cannot be drawn this way,
+the whole group stays sorted, with a `WEIGHTED_TRANSPARENCY_*` code and a `reason` that names it. A lower-level `Renderer`
+source takes `transparencyMode: "weighted"` and reports through `renderer.transparencyDiagnostics`.
 
 Explicit `renderOrder` is honored across the split frame phases. Opaque items
 ordered after the first transmissive item draw after the transmission capture

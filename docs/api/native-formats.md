@@ -49,134 +49,79 @@ maintained in [`GLTFExtensionSupport.ts`](../../packages/assets/src/GLTFExtensio
 | --- | --- |
 | glTF 2.x JSON and GLB | `GLTFLoader` loads documents, buffers, geometry, textures and scene data. It rejects declared non-2.x versions and required extensions absent from its support matrix. Matrix entries distinguish runtime support, decoder-required paths and parsed-with-limits behavior; those labels are not proof that every material or animation property renders. Skins, morphs, animation, cameras, lights, variants and instancing must be evaluated on the actual file and render path. |
 | Draco, Meshopt, KTX2/Basis in glTF | These extensions need the corresponding decoder/transcoder. `createAssetDecoderRegistry` loads `draco`, `meshopt` and `ktx2` on demand; texture target selection depends on device capabilities and can fall back to uncompressed RGBA. A disabled, missing or failed required decoder produces an error. Decoder presence is not a claim that every compressed file or target GPU is supported. |
-| OBJ/MTL | `OBJLoader` produces a glTF-shaped asset from faces, lines, points, positions, normals, texture coordinates and material groups. It accepts inline or referenced material definitions and maps a limited set of MTL scalar fields. Source tests cover the bounded primitive and vertex-color paths; smoothing and material texture maps are not established. Scene hierarchy, skinning and animation are not represented as general OBJ import. Inspect diagnostics and verify the result for the specific asset. |
-| OpenEXR | `EXRLoader` / `parseEXR` expose `half` or `float` output, `rgba`, `rg` or `r` layout, and a selected flat part, layer and tile level. Source tests cover uncompressed, RLE, ZIPS, ZIP, PIZ, PXR24, B44/B44A and DWAA/DWAB fixtures; scanlines including subsampled channels; and tiled, mipmap, ripmap and mixed multipart data. A separate bounded deep-data path covers scanline, tiled, multipart, mipmap and ripmap fixtures with uncompressed, RLE, ZIPS or ZIP data. Tiled and deep subsampling and HTJ2K remain unsupported. Reference-tool and compositing limits are described below; these tests do not establish packed-package or browser support. |
+| OBJ/MTL | `OBJLoader` produces a glTF-shaped asset from faces, lines, points, positions, normals, texture coordinates and material groups. It accepts inline or referenced material definitions and maps a limited set of MTL scalar fields. Vertex colour and alpha, smoothing groups and MTL texture maps are read. Scene hierarchy, skinning and animation are not represented as general OBJ import. Inspect diagnostics and verify the result for the specific asset. |
+| OpenEXR | `EXRLoader` / `parseEXR` expose `half` or `float` output, `rgba`, `rg` or `r` layout, and a selected flat part, layer and tile level. Source tests cover uncompressed, RLE, ZIPS, ZIP, PIZ, PXR24, B44/B44A and DWAA/DWAB fixtures; scanlines including subsampled channels; and tiled, mipmap, ripmap and mixed multipart data. A separate bounded deep-data path covers scanline, tiled, multipart, mipmap and ripmap fixtures with uncompressed, RLE, ZIPS or ZIP data. HTJ2K256 and HTJ2K32 decode too. Subsampled tiled or deep files are rejected as invalid. Reference-tool and compositing limits are described below. |
 | Gaussian splats | Source tests cover splat-specific PLY 1.0 in ASCII and both binary byte orders, 32-byte SPLAT records, SPZ v1–4, embedded glTF/GLB splat accessors and glTF accessors with externally resolved buffers. The draft compressed glTF path accepts an SPZ v2 payload. Source tests also cover multiple glTF splat primitives, scene transforms and repeated instances. Chunk-quantized (packed) PLY and KSPLAT 0.1 (compression levels 0–2) are decoded by bundled Aura3D codecs on the default loader and scene-compiler path; an explicitly registered codec overrides them. Interoperability is limited to the documented layouts and has not been checked against third-party files. Codec, coordinate, multiple-cloud and rendering limits are described below. |
 | Ordinary web images | `ImageLoader` recognizes PNG, JPEG, WebP, GIF and AVIF URLs or image data URIs; actual decode depends on the browser's image capabilities. `TextureLoader` handles its declared PNG, JPEG, WebP and AVIF path and returns an sRGB descriptor. This does not imply every image encoding, animation or color profile is preserved. |
 | Radiance HDR | A bounded RGBE byte decoder exists in the asset source. The `HDRLoader` package export exposes a diagnostics-oriented compatibility loader; do not equate that loader's report with a general admitted HDR environment or root-rendering claim. |
 
-**OBJ vertex colors — `prototype`; source and mock-resource evidence.**
+**OBJ vertex colors.**
 `OBJLoader` accepts the nonstandard `v x y z r g b` extension for referenced
 face, line and point vertices. Mixed uncolored vertices default to white; no
 color channel is created when no referenced vertex has color. RGB values are
 stored as finite float32 without clamping or color-space conversion. XYZ and
 XYZW positions retain their existing behavior, with W ignored. Unsupported
-extra-component layouts are diagnosed and ignored; vertex alpha is not
-imported. Repeated group primitive runs receive distinct mesh names for resource
+extra-component layouts are diagnosed and ignored; a seventh component is
+imported as vertex alpha. Repeated group primitive runs receive distinct mesh names for resource
 lookup while retaining their scene node group names.
 
-**Typed EXR HDRI — `prototype`; source and mock-device evidence.** The source
-path accepts an admitted texture reference with `format: "exr"` in
-`environments.hdri({ texture: assets.<generated-key> })`, including an
-extensionless URL. It decodes the default part (index 0), root channel layer
-and level `(0, 0)` to linear float32 RGBA, then orders the equirectangular rows
-with +Y first before building the lighting resources. Other parts, named layers
-and levels are not selectable through this HDRI API, and a selected deep part
-is rejected. [Source and mock-device tests](../../tests/unit/agent-api/native-typed-exr-environment.test.ts)
-exercise a DWAA-compressed, subsampled RGB fixture through the typed path,
-including numerical values, orientation and a mounted mock renderer. DWAA is
-lossy; those fixture checks use a stated tolerance. HTJ2K256 and HTJ2K32 are
-unsupported and fail explicitly. When supplied, the asset's SHA-256 hash or
-integrity metadata is checked against the fetched bytes before decoding;
-request policy applies. Fetches are capped at 256 MiB or a lower requested
-limit, and the EXR decoder permits at most 16,777,216 pixels. App disposal
-cancels pending loads and releases owned probes and textures, including late
-completions. These checks do not establish an installed-package, browser-pixel
-or GPU result.
+**OpenEXR.** Typed EXR assets work as environments and as material textures.
 
-**Typed PVR textures — `prototype`; source and mock-device evidence.** The
-asynchronous asset admission path recognizes bounded PVR v3 files and records
-their inspected SHA-256. A primitive material can reference an admitted asset
-directly, for example `material.pbr({ texture: assets.<generated-key> })`.
-The compiler verifies the digest and effective request policy before decoding,
-loads the texture asynchronously, and owns the resulting handle through
-replacement, removal and disposal. Supported RGBA8 base mips can also feed
-scalar-map composition. Alternatively, call
-`await texture.loadNativeAsset(assets.<generated-key>)` to obtain a caller-owned
-handle; the caller must dispose that handle when it is no longer needed.
+```ts
+import { environments, scene } from "@aura3d/engine";
+import { assets } from "./aura-assets";
 
-The typed source route accepts little-endian PVR v3 with one 2D surface and
-face, supported unsigned-normalized 8- and 16-bit channel layouts, and
-CPU-decoded BC1–BC5 blocks. PVRTC and ETC variants require a capability or
-transcoder that this route does not assume. CLI admission limits files to
-64 MiB, 16,777,216 pixels and 64 MiB decoded data. Runtime loading limits files
-to 128 MiB, 33,554,432 pixels, 256 MiB decoded data and 32 mip levels; callers
-may lower those limits, and conversion has an additional working-set bound.
-Supported unsigned-normalized 16-bit PVR channels are converted to linear
-RGBA32F, including sRGB-to-linear conversion for color channels, with straight
-alpha retained. The resulting texture uses nearest filtering; some WebGPU paths
-require `float32-filterable`. Premultiplied PVR pixels are accepted when fully
-opaque in RGBA8 or UNORM16. Transparent linear RGBA8 pixels can be converted
-to straight alpha for each mip, with rounded color recovery; zero-alpha RGB
-must be zero. Projected lights admit only opaque premultiplied inputs because
-their shader ignores alpha. Transparent sRGB or UNORM16 premultiplied pixels,
-compressed GPU payloads, and nonempty orientation or other PVR metadata remain
-unsupported. The decoded-byte limit applies to retained mips and any decoded
-fallback. A material load failure is reported through its existing diagnostics
-and fallback. Source and mock-device tests cover the direct and
-explicit routes, policy snapshots, mip bindings, cancellation and cleanup.
-Installed-package behavior, browser pixels and physical-device support remain
-unverified.
+export const lit = scene().add(environments.hdri({ texture: assets.studio, exr: { part: 0, layer: "beauty" } }));
+```
 
-**Typed VOX models — `prototype`; source and mock-device evidence.** The
-asynchronous asset admission path inspects bounded version 150 and 200 files,
-records the inspected digest and version, and produces a typed model entry.
-`model(assets.x)` loads `.vox` through the built-in loaders with no
-registration (see [Model formats and exporters](parity-model-formats.md)).
-`createVOXFormatAdapter()` from `@aura3d/assets/importers` can still be registered
-in an app's `formatRegistry`; it checks a supplied version against the bytes loaded by the native loader. Preflight recognition alone does
-not inspect a file or register the adapter.
+- Every OpenEXR compression decodes: none, RLE, ZIPS, ZIP, PIZ, PXR24, B44/B44A, DWAA/DWAB, HTJ2K256 and HTJ2K32. Decoded
+  pixels are checked bit for bit against OpenEXR 3.4.6 in the unit tests.
+- `exr` picks the part, channel layer and tile or mip level. The default is part 0, root channels, level `(0, 0)`. A deep
+  part needs `exr: { deep: {} }`, which composites its samples.
+- As a material texture, EXR uploads as half-float, so it filters on every WebGPU device.
+- The file's SHA-256 is checked before decoding. Limits: 256 MiB of input and 16,777,216 pixels per part. Subsampled tiled
+  or deep files are rejected as invalid, as OpenEXR itself rejects them.
 
-The adapter converts voxel coordinates to Aura's Y-up scene and flattens the
-selected frame into a static mesh. Frame zero is the default; this is not live
-voxel animation. The generated mesh is limited to 32 MiB, with separate input,
-voxel and scene-node limits. Physical material values are retained as metadata
-rather than reproduced as full material behavior; unsupported chunks and other
-losses are reported through diagnostics. The app owns the loaded resources and
-releases them on replacement or disposal. Source and mock-device checks cover
-admission, version and digest mismatches, typed app loading, cancellation and
-resource disposal. Installed-package behavior and browser/device rendering are
-not yet established.
+**PVR textures.** Use a typed PVR asset directly, for example `material.pbr({ texture: assets.<generated-key> })`, or call
+`await texture.loadNativeAsset(assets.<generated-key>)` for a handle you own and must dispose.
 
-**Typed NRRD scalar volumes — `prototype`; source and mock-device evidence.**
-The asynchronous asset admission path recognizes embedded NRRD and
-single-dependency NHDR/NRRD inputs as `scalar-volume` assets. It records the
-header digest and, for detached data, the referenced payload digest. The
-header and payload are staged together under an identity derived from both;
-validation checks the actual header reference and the staged payload. Route
-type generation retains those integrity fields for the admitted source.
+- PVR v3 (and v2 PVRTC1) with 2D, cube, array and 3D layouts; 8- and 16-bit channels; BC1 to BC5, ETC1, ETC2 and PVRTC1.
+- Blocks upload as they are when the GPU supports them and are decoded on the CPU otherwise. PVRTC1 textures whose block
+  counts are not a power of two have no CPU fallback.
+- Premultiplied pixels are converted to straight alpha, and orientation and cube-face-order metadata is applied.
+- 16-bit channels become linear float data with nearest filtering. Projected spot images accept opaque inputs only.
+- CLI admission limits files to 64 MiB and 16,777,216 pixels; runtime loading to 128 MiB and 33,554,432 pixels.
 
-Use `scalarVolume(assets.<generated-key>, options)` in a scene. The current
-loader accepts three spatial axes with at least two samples each, signed or
-unsigned 8-bit and 16-bit integer samples or finite float32 data, and
-supported RAS, LAS or LPS coordinate metadata. Supported integer samples are
-copied exactly into float32 renderer storage; 32-bit integer and float64
-samples are rejected. Its transform spans the first through last sample
-centers; cell boundaries outside those centers are not included. Transfer
-colors are linear, and slice positions and clip planes use the volume's unit
-cube. Other scalar types, ambiguous coordinate metadata and unsupported units
-are rejected.
+**VOX models.** `model(assets.x)` loads MagicaVoxel version 150 and 200 files with no registration (see
+[Model formats and exporters](parity-model-formats.md)).
 
-The bounded root-rendering routes support WebGL2 and WebGPU with an active
-camera, standard depth and a full-size single-sample view. The WebGL2 route
-uses the core output pass without postprocessing; the WebGPU route also admits
-a basic tone-map-only presentation. Unsupported target, global clipping,
-transmission and effect combinations fail explicitly. Whole-volume ordering is
-approximate for intersecting transparent objects. Source and mock-device tests
-cover loading, integrity, frame planning and resource lifetime. The WebGPU
-shader has not been compiled by a WGSL validator, and installed-package
-behavior, physical GPU execution and browser pixels are not yet established.
+- Materials map to PBR metal, emissive and glass.
+- A file that keys several frames imports as a stepped clip named `VOX animation`, at 10 frames per second unless
+  `frameRate` says otherwise. The adapter option `frame` bakes one frame instead.
+- The pivot matches MagicaVoxel's. Files imported before 6.5 may sit half a voxel differently.
+- The generated mesh is limited to 32 MiB.
 
-For OBJ, the source parser reads `v`, `vt`, `vn`, `f`, `mtllib` and `usemtl`;
-its MTL mapping includes `Kd`, `d`, `Tr` and `Ns`. Missing material libraries
-can be skipped by that path. These conversions can change or omit source
-meaning, so keep the original asset and validate its actual appearance and
-metadata before use.
+**NRRD volumes.** Use `scalarVolume(assets.<generated-key>, options)` in a scene. It draws in an ordinary app on WebGL2 and
+WebGPU, including with 4x MSAA.
+
+- Three spatial axes with at least two samples each. Samples may be signed or unsigned 8-, 16- or 32-bit integers, float32
+  or float64. 32-bit integers and float64 are converted to float32, and `SCALAR_VOLUME_CONVERTED` reports the range.
+- Embedded NRRD, a detached `.nhdr` with one data file, or data split over several files. The CLI records the digest of the
+  header and of each data file.
+- RAS, LAS and LPS coordinates. The volume spans the centres of the first and last samples.
+- Transfer colours are linear; slice positions and clip planes use the volume's unit cube.
+- A volume is sorted as a whole, so transparent objects that intersect it are approximate.
+
+**Evidence.** EXR, PVR, VOX, OBJ, USD, FBX and 3DM cases were captured on a real Apple GPU on both backends
+(`examples/formats-verify/`). The NRRD captures for int32, float64, raw and multi-file data were taken before a placement
+fix and are being repeated.
+
+For OBJ, the parser reads faces, lines and points, positions, texture coordinates, normals, smoothing groups, vertex colour
+and alpha, `mtllib` and `usemtl`, and MTL texture maps. Missing material libraries can be skipped. Free-form curves and
+unmapped MTL statements are reported, not converted.
 
 The extension support matrix lists each glTF extension's known restrictions.
-For example, some material extensions are parsed with limits; dispersion is
-retained as fallback data rather than a spectral-rendering promise, and
-animation-pointer bindings have an allowlist. Required unsupported
+For example, animation-pointer bindings have an allowlist. Required unsupported
 extensions and unsupported required pointer targets are rejected. Unsupported
 optional pointer tracks are reported through the animation binding diagnostics.
 For supported imported materials, optional texture-transform animation can
@@ -225,24 +170,19 @@ loss cases must be recorded from independent fixtures before promotion.
 The following limits are visible in the in-progress sources and are **not**
 installed-package or rendered-output evidence:
 
-- FBX source accepts ASCII and binary versions in the 7000–7999 range. It
-  warns when more than four skin influences or more than one UV set must be
-  reduced, when rotation order is approximated, and for unsupported blend
-  shapes or texture formats.
-- The USD source targets USDA and stored USDZ; binary crate layers and some
-  composition, geometry and shading constructs are not general support.
-  Canonical translate–single-axis-rotation–scale animation is supported with
-  linear sampling by default or an explicit held interpolation option. The
-  importer bounds generated rotation keys and reports time rounding or
-  unsupported transform stacks; multi-axis rotation animation is not claimed.
-  The 3DM adapter requires an explicitly supplied decoder; a signature check
-  does not decode an archive. Texture references and non-mesh objects may be
-  reported as unsupported.
+- FBX accepts ASCII and binary versions in the 7000–7999 range. What it reads and
+  what it reports is listed in [Model formats](parity-model-formats.md#fbx).
+- USD reads USDA text, USDC binary crates (0.4 to 0.15) and stored USDZ, with
+  composition. Text and binary versions of the same stage load identically.
+  Rotation animation is resampled where needed and reported
+  (`USD_ROTATION_RESAMPLED`).
+- 3DM has a built-in reader for Rhino archives 4 to 8, with no WebAssembly.
+  Lights in the file are used when you pass
+  `model(asset, { embeddedLights: true })`.
 - PLY source targets version 1.0 ASCII and binary in both byte orders; STL
   source targets ASCII and binary triangle meshes. Scientific and animation
   parsers return data with their own contracts and need a verified resource
-  adapter before a rendering claim. Multi-file detached NRRD is unsupported
-  by the in-progress source.
+  adapter before a rendering claim.
 - The opt-in MD2 version 8 adapter requires explicit registration. It retains
   source units and axes, regenerates flat normals, and reports those limits on
   the registered asset. Its projected animation uses at most 128 morph targets;
@@ -256,8 +196,7 @@ installed-package or rendered-output evidence:
   other input, JavaScript objects, strings and runtime overhead, so there is no
   complete aggregate working-memory budget. The
   root typed-model route and installed-package rendering are not established.
-- DDS, PVR and KTX1 image sources reject the listed unsupported array, cube or
-  volume layouts; PVR targets little-endian v3. TIFF targets classic version
+- KTX1 rejects the listed unsupported array, cube or volume layouts. TIFF targets classic version
   42, with bounded channel/compression support and no tiled images. JXL and
   UltraHDR require explicitly supplied decoders; the UltraHDR decoder must
   apply the gain map and return linear float data. These restrictions need
@@ -267,12 +206,12 @@ installed-package or rendered-output evidence:
   [`exr.test.ts`](../../tests/unit/parity/exr.test.ts). Flat texture output
   selects a part, channel layer and tile level, retains representable color
   channels and reports omitted channels. Scanline subsampling is reconstructed
-  by nearest neighbor with edge clamping; tiled subsampling is rejected.
+  by nearest neighbor with edge clamping; tiled subsampling is rejected as invalid.
   Luminance/chroma conversion uses the file's valid chromaticities or defaults
   to standard luminance weights when absent; invalid chromaticities fail.
   The separate `parseDeepEXR` path preserves per-pixel offsets and half, float
   or unsigned integer samples for a selected deep part and level under input,
-  pixel and sample limits. Deep subsampling and HTJ2K are unsupported.
+  pixel and sample limits.
 - Deep reference-tool coverage has limits: the reference implementation
   version 3.4.6 reads the mixed multipart data and the padded edge-tile fixture,
   but reports that it cannot read multilevel deep tiles and rejects deep ZIP
@@ -369,7 +308,7 @@ codes `NATIVE_FORMAT_UNKNOWN`, `NATIVE_FORMAT_FILE_LIMIT`,
 `NATIVE_FORMAT_DEPENDENCY_UNRESOLVED` or `NATIVE_FORMAT_MALFORMED` (the
 parser's own code is kept as `sourceCode`). Byte admission covers
 self-contained documents; external references must be admitted with their
-document. `supplied` codecs (3DM, JPEG XL, UltraHDR) are refused with
+document. `supplied` codecs (JPEG XL, UltraHDR) are refused with
 `NATIVE_FORMAT_CODEC_REQUIRED` because Aura3D ships no decoder for them.
 Rows are source-level contracts; rendered and device evidence is tracked in
 [native format conformance](../assets/native-format-conformance.md).
@@ -379,7 +318,7 @@ Rows are source-level contracts; rendered and device evidence is tracked in
 | `lwo` | .lwo | model (root `model()`) | built-in | LWO2, LWO3 | metres | left-handed Y-up converted to right-handed Y-up | relative still images for surface color | polygon faces, first UV and color maps, basic surfaces only. Omits procedural nodes and animation |
 | `obj` | .obj | model (root `model()`) | built-in | ASCII | unspecified (source units kept) | right-handed, +Y up by convention (not declared) | mtllib MTL files and their map_Kd/map_Ke/bump textures, resolved relative to the document | free-form curves/surfaces and unmapped MTL statements are reported, not converted |
 | `fbx` | .fbx | model (root `model()`) | built-in | ASCII and binary 7000-7999 | UnitScaleFactor (centimetres default) converted to metres | GlobalSettings axis system converted to glTF +Y up | embedded or relative texture files | custom plug-in constraints, a Character without a source rig and UV layers beyond eight per material (compacted) are diagnosed; Phong reflection maps reflect their map, and a reflection colour without a map reflects the scene environment (probe, environment map, procedural or default sky) tinted by ReflectionColor x ReflectionFactor |
-| `usd` | .usd, .usda, .usdz | model (root `model()`) | built-in | USDA 1.0; USDZ stored ZIP | metersPerUnit (default 0.01) converted to metres | upAxis Y or Z converted to glTF +Y up | USDZ archive members or relative asset paths | binary crate (usdc) layers, composition arcs and unsupported schemas are rejected or diagnosed |
+| `usd` | .usd, .usda, .usdc, .usdz | model (root `model()`) | built-in | USDA 1.0; USDC 0.4–0.15; USDZ stored ZIP | metersPerUnit (default 0.01) converted to metres | upAxis Y or Z converted to glTF +Y up | USDZ archive members or relative asset paths | text and binary layers are composed, including variants and time samples; unsupported value types, deleted or reordered list-op items and unsupported schemas are rejected or diagnosed |
 | `collada` | .dae | model (root `model()`) | built-in | 1.4.1; 1.5.0 | <unit meter> converted to metres | <up_axis> X/Y/Z converted to glTF +Y up | image library URIs relative to the document | physics, kinematics, effects outside common profile are diagnosed |
 | `model3mf` | .3mf | model (root `model()`) | built-in | 1.0 core (ZIP) | unit attribute (millimetre default) converted to metres | right-handed +Z up converted to glTF +Y up | package parts only; no external references | beam lattices, slices and production extensions are diagnosed |
 | `rhino` | .3dm | model (root `model()`) | built-in | archive 4; archive 50-80 (Rhino 5-8) | model unit system converted to metres | +Z up converted to glTF +Y up | none (embedded) | meshes, cached render meshes, blocks, materials and layers are read; Breps, surfaces, extrusions and SubD without render meshes are tessellated, curves and points draw as lines and points, hatches as solid fills; lights map to KHR_lights_punctual, rectangular and linear lights to rect area lights; embedded, admitted or relative diffuse, bump and opacity textures are bound; text, dimensions, leaders, centre marks and text dots draw as filled glyph outlines of an embedded Noto Sans Latin-1 subset (loaded only when an archive has annotations; archives name fonts but do not embed them); characters outside that subset are diagnosed |
@@ -390,20 +329,20 @@ Rows are source-level contracts; rendered and device evidence is tracked in
 | `kmz` | .kmz | model (root `model()`) | built-in | KML 2.2 ZIP | COLLADA unit converted to metres | COLLADA up axis converted; geographic placement is reported, not applied | archive-local COLLADA and PNG/JPEG textures | non-model KML features are ignored with diagnostics |
 | `ply` | .ply | model (root `model()`) | built-in | 1.0 ascii; 1.0 binary_little_endian; 1.0 binary_big_endian | unspecified (source units kept) | source axes kept | none | custom elements/properties are retained on the parsed record, not rendered |
 | `stl` | .stl | model (root `model()`) | built-in | ASCII; binary little-endian | unspecified (source units kept) | source axes kept | none | binary attribute byte counts and colour conventions are not interpreted |
-| `vox` | .vox | model (root `model()`) | built-in | 150; 200 | one voxel per unit | +Z up converted to glTF +Y up | none | one static frame is selected; materials beyond palette colour are diagnosed |
+| `vox` | .vox | model (root `model()`) | built-in | 150; 200 | one voxel per unit | +Z up converted to glTF +Y up | none | keyed frames import as a stepped clip; metal, emissive and glass materials map to PBR; other material properties are diagnosed |
 | `pcd` | .pcd | model (root `model()`) | built-in | 0.7 ascii, binary, binary_compressed (LZF) | metres (PCL convention) | VIEWPOINT reported; points kept in sensor frame | none | fields other than x/y/z/rgb/normal remain on the typed record |
 | `pdb` | .pdb | model (root `model()`) | built-in | 3.3 fixed columns | angstrom | orthogonal Cartesian angstrom | none | bonds beyond CONECT and secondary structure are not rendered |
 | `vtk` | .vtk | model (root `model()`) | built-in | legacy 1.0-4.x ASCII/BINARY POLYDATA and UNSTRUCTURED_GRID | unspecified | source axes kept | none | volumetric cells require a volume renderer and are rejected |
 | `xyz` | .xyz | model (root `model()`) | built-in | whitespace columns | unspecified unless xyzUnits is supplied | source axes kept | none | extra columns remain on the typed record |
 | `gcode` | .gcode, .gco, .nc | model (root `model()`) | built-in | RS-274 G0-G3, G20/G21, G90/G91 | G21 millimetres or G20 inches | machine axes kept | none | tool changes and machine-specific codes are diagnosed |
-| `nrrd` | .nrrd, .nhdr | scalar-volume | built-in | NRRD0001-NRRD0005 raw/ascii/gzip | space units from the header | space directions/origin applied | detached data file for .nhdr | non-3D or vector volumes are rejected |
+| `nrrd` | .nrrd, .nhdr | scalar-volume | built-in | NRRD0001-NRRD0005 raw/ascii/gzip; 8/16/32-bit integers, float32, float64 | space units from the header | space directions/origin applied | one or several detached data files | non-3D or vector volumes are rejected |
 | `bvh` | .bvh | animation | built-in | HIERARCHY/MOTION | unspecified; unitScale option | source axes kept | none | channels other than X/Y/Z position/rotation are rejected |
 | `md2` | .md2 | model (root `model()`) | built-in | 8 | unspecified (source units kept) | source axes kept | PCX skins (resolveSkins) | frames beyond 128 morph targets are rejected; normal table indices are replaced by generated normals |
 | `mdd` | .mdd | animation | built-in | big-endian point cache | unspecified | source axes kept | a mesh with identical vertex order | contains no topology; must be bound to a matching mesh |
 | `svg` | .svg | model (root `model()`) | built-in | 1.1 / 2 shapes and paths | user units | SVG y-down converted to glTF +Y up on the Z=0 plane | none (external references rejected) | text, gradients, filters, masks and clip paths are diagnosed |
-| `exr` | .exr | texture | built-in | 2.x scanline/tiled/multipart/deep; NONE/RLE/ZIPS/ZIP/PIZ/PXR24/B44/B44A/DWAA/DWAB (HTJ2K rejected) | scene-linear | top-left origin | none | deep data is composited for texture output |
+| `exr` | .exr | texture | built-in | 2.x scanline/tiled/multipart/deep; NONE/RLE/ZIPS/ZIP/PIZ/PXR24/B44/B44A/DWAA/DWAB/HTJ2K256/HTJ2K32 | scene-linear | top-left origin | none | deep data is composited for texture output |
 | `dds` | .dds | texture | built-in | DX9 FourCC; DX10 header | pixels | top-left origin | none | BC1-5 have CPU fallbacks; other block formats require declared GPU support |
-| `pvr` | .pvr | texture | built-in | PVR3 | pixels | orientation metadata reported | none | compressed payloads need declared GPU support |
+| `pvr` | .pvr | texture | built-in | PVR3 | pixels | orientation and cube-face order applied | none | BC1-5, ETC1/ETC2 and PVRTC1 have CPU fallbacks (PVRTC1 needs power-of-two block counts) |
 | `ktx1` | .ktx | texture | built-in | KTX 11 | pixels | KTXorientation reported | none | compressed payloads need declared GPU support |
 | `tga` | .tga | texture | built-in | 2.0 types 1-3, 9-11 | pixels | origin bit applied | none | extension area metadata ignored |
 | `tiff` | .tif, .tiff | texture | built-in | 6.0 baseline; none, PackBits, LZW, Deflate | pixels | Orientation tag applied | none | only the first page is decoded |

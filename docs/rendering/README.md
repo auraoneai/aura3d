@@ -887,7 +887,7 @@ Guides: [instancing, LOD, culling and text](geometry-instancing-lod-text.md), [w
 
 ## Shader graphs, TSL and compute
 
-- **`tsl`** (459 members): a node-graph shading language with a three.js TSL-like surface, implemented by Aura3D
+- **`tsl`** (493 names): a node-graph shading language with a three.js TSL-like surface, implemented by Aura3D
   and lowered to GLSL 300 es and WGSL. It covers types and constructors (`float`, `vec3`, `uniform`), accessors
   (`positionWorld`, `normalWorld`, `uv`, `time`, `cameraPosition`), maths, control flow (`Fn`, `If`, `Loop`),
   lighting and shadow nodes, fog, MaterialX noise (`mx_*`), BSDF building blocks (`BRDF_GGX`, `F_Schlick`), and on
