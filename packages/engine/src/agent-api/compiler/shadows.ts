@@ -628,7 +628,7 @@ export function createPrd02ShadowOptions(
  * Folds `shadows.vsm` and `shadows.atlas` into the resolved sun config:
  * - vsm: `cascades` = `vsm.levels` (1..8, the builder's validated range): the renderer draws and samples every level on
  *   WebGL2 and WebGPU, one texture per level up to four and two levels per texture (side by side) for five to eight, so
- *   no requested level is dropped or merged. Strength = `intensity`, `pcfRadius` → receiver `softness`, `normalBias` in world metres, `poolProfile: "mobile"`
+ *   no requested level is dropped or merged. `intensity` adds to the sun's own strength (1 - (1 - sun)(1 - intensity)), an authored `pcfRadius` → receiver `softness` (otherwise the sun's own), `normalBias` in world metres, `poolProfile: "mobile"`
  *   halves the map size (min 1024). A fixed `shadow.fit` sun keeps its one box map and gets VSM page caching over it
  *   (only pages a changed caster touched are redrawn). A variance-filtered sun (`filter: "vsm"`) keeps its variance
  *   filter: each level's redrawn pages are re-filtered into its moment map. No shadow-casting sun:
@@ -658,10 +658,11 @@ export function applyAdvancedShadowConfig(
         cascades: levels as ShadowSystemConfig["cascades"],
         requestedCascadeCount: vsm.levels,
         ...(vsm.levels > levels ? { cascadeReductionReason: config.fit ? "fixed-fit" : "vsm-level-limit" } : {}),
-        strength: Math.max(0, Math.min(1, vsm.intensity)),
+        // `intensity` darkens on top of the sun's own `shadow.intensity`; it never fades that shadow (6.4.2 look).
+        strength: vsm.intensity === undefined ? config.strength : 1 - (1 - config.strength) * (1 - Math.max(0, Math.min(1, vsm.intensity))),
         normalBiasUnits: "world",
         normalBias: Math.max(0, vsm.normalBias),
-        softness: Math.max(0, vsm.pcfRadius),
+        softness: vsm.pcfRadiusAuthored === true ? Math.max(0, vsm.pcfRadius) : config.softness ?? Math.max(0, vsm.pcfRadius),
         vsm: { levels: vsm.levels, level0ExtentMeters: vsm.level0ExtentMeters, levelScaleFactor: vsm.levelScaleFactor, pageTexels: vsm.pageTexels }
       };
       const { cascadeReductionReason: _reason, ...rest } = out;

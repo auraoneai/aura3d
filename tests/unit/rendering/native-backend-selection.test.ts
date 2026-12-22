@@ -639,7 +639,9 @@ describe("native backend negotiation", () => {
     expect(dynamics).toContainEqual(["stencil", 8]);
     device.draw({ ...command, renderState: { ...state, cullMode: "back" } });
     expect(descriptors).toHaveLength(2);
-    expect(() => device.draw({ ...command, renderState: { ...state, alphaToCoverage: true } })).toThrow(/multisampling/);
+    // Coverage needs samples: a single-sample target draws with alpha-to-coverage off, like WebGL2.
+    device.draw({ ...command, renderState: { ...state, alphaToCoverage: true } });
+    expect(descriptors.at(-1)?.multisample?.alphaToCoverageEnabled ?? false).toBe(false);
     device.endFrame(); device.dispose();
   });
 

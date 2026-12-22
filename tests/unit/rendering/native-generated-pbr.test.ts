@@ -1411,7 +1411,7 @@ describe("generated PBR irradiance-volume WebGPU bindings", () => {
     expect(() => device.draw({ ...diffuseDraw, uniforms: diffuseMissing })).toThrow(/live sampled texture/);
     const diffuseWrongSpace = new Map(diffuseUniforms); diffuseWrongSpace.set("u_diffuseTransmissionTexture", new TextureBinding({ name: "u_diffuseTransmissionTexture", texture: encoded }));
     expect(() => device.draw({ ...diffuseDraw, uniforms: diffuseWrongSpace })).toThrow(/linear/);
-    expect(() => device.draw({ ...detailDraw, renderState: { depthTest: true, depthWrite: true, cullMode: "none", blend: false, depthCompare: "less-equal", alphaToCoverage: true } })).toThrow(/alpha-to-coverage/i);
+    expect(() => device.draw({ ...detailDraw, renderState: { depthTest: true, depthWrite: true, cullMode: "none", blend: false, depthCompare: "less-equal", alphaToCoverage: true } })).not.toThrow();
     const anisotropyFeatures = normalizeProgramFeatures({ lighting: "lit", environment: "none", lights: { ...lights, dir: 1 },
       features: { "prd04.tangentFrame": true, "prd04.geometryTangent": true },
       extensions: [{ lobe: "anisotropy", maps: ["anisotropy"], mapUvSets: { anisotropy: 0 }, bits: { map: true } }] });

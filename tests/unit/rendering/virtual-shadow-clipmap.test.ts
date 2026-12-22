@@ -411,13 +411,23 @@ describe("engine compile: shadows.vsm / atlas / rayTraced nodes", () => {
     const options = createPrd02ShadowOptions(snapshot(shadowsVsm({ levels: 3, intensity: 0.8, poolProfile: "desktop" }).toJSON()), { tier: "high" });
     expect(options.prd02Shadows!.vsm).toEqual({ levels: 3, level0ExtentMeters: 16, levelScaleFactor: 4, pageTexels: 128 });
     expect(options.prd02Shadows!.cascades).toBe(3);
-    expect(options.prd02Shadows!.strength).toBe(0.8);
+    expect(options.prd02Shadows!.strength).toBe(1);
     expect(options.prd02Shadows!.normalBiasUnits).toBe("world");
     // Five to eight levels are kept, never reduced.
     const eight = createPrd02ShadowOptions(snapshot(shadowsVsm({ levels: 8, levelScaleFactor: 3 }).toJSON()), { tier: "high" });
     expect(eight.prd02Shadows!.cascades).toBe(8);
     expect(eight.prd02Shadows!.vsm!.levels).toBe(8);
     expect(eight.prd02Shadows!.cascadeReductionReason).toBeUndefined();
+  });
+
+  it("vsm intensity adds to the sun's own strength and never fades it; pcfRadius only wins when authored", () => {
+    const base = { ...createPrd02ShadowOptions(snapshot(), { tier: "high" }).prd02Shadows!, strength: 0.5, softness: 2.2 };
+    const apply = (options: Parameters<typeof shadowsVsm>[0]) => applyAdvancedShadowConfig(base, advancedShadowNodes({ nodes: [shadowsVsm(options).toJSON()] } as never), true);
+    expect(apply({ intensity: 0.2 }).strength).toBeCloseTo(0.6);
+    expect(apply({}).strength).toBe(0.5);
+    expect(apply({ intensity: 0 }).strength).toBe(0.5);
+    expect(apply({}).softness).toBe(2.2);
+    expect(apply({ pcfRadius: 1 }).softness).toBe(1);
   });
 
   it("vsm with a fixed fit or a variance filter applies instead of warning", () => {
