@@ -104,8 +104,8 @@ pinning a lower tier.
 6. Text: `text3D` is extruded mesh text (A-Z, 0-9, space, dash, period);
    `labels.billboard` is DOM UI. Pick by need, not to save draws.
 7. Particles: check `particles.diagnostics` before raising counts; large counts go to
-   `effects.gpuParticles` (GPU on both backends). Expensive defaults to try first: TAA on `medium`
-   (`effects: { antiAlias: "msaa" }`), GI nodes, and shadowed local lights.
+   `effects.gpuParticles` (GPU on both backends). Expensive features to try first: TAA or motion blur
+   with many moving draws, `shadows.vsm` with many moving casters, GI nodes, and shadowed local lights.
 8. Textures: prefer KTX2/Basis-compressed textures supplied through typed
    assets. Verify the decoder path in the browser and measure before you
    report a memory or load-time win.

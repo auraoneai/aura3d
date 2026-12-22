@@ -119,5 +119,6 @@
       }
     }
   ],
+  "taaCostScope": "The TAA/MSAA ratios come from one small test scene. They do not predict a game: TAA adds a velocity pass that draws every moving object again, and in showcase games with hundreds of moving draws it added about a quarter to the frame time. TAA is therefore opt-in below the ultra tier in 6.5.0.",
   "giCostMethod": "This GPU has no WebGPU timestamp queries, so the engine reports gpuTiming \"queue-completion\": the time from submit until onSubmittedWorkDone resolves. The 6 to 7 ms published earlier was that completion latency, not GI work: it stays at about 6.5 ms whether the GI compute pass runs its dispatches once or 50 times. The cost was measured by repeating the pass's dispatches 1, 50, 200, 400 and 800 times and fitting a line to submit-to-idle time. The slope is 0.34 ms (DDGI) and 0.42 ms (radiance cache) per pass. It is an upper estimate, because the 400 and 800 runs also wait for earlier frames still in the queue. The 4 ms limit is judged against this cost. On GPUs with timestamp queries the engine reports measured GPU time (gpuTiming \"timestamp\")."
 }

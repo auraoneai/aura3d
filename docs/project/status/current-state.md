@@ -48,7 +48,7 @@ only `@aura3d/engine`, import generated typed assets, and pass browser evidence:
   builders as scene nodes, area-light, virtual and ray-traced shadows, ray-traced
   global illumination, self-stepping physics FX, instance LOD, a path tracer and
   wider FBX, EXR, USD, 3DM and NRRD import. `evidence/gpu-verify/6.5.0/summary.json`
-  lists the real-GPU cases (711 of 726 passed on one Apple M6 Mac) and what is open.
+  lists the real-GPU cases (all 726 passed on one Apple M6 Mac).
 
 ## 6.0 visual defaults (opt-out)
 
