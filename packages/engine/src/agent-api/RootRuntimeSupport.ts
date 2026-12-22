@@ -1,4 +1,5 @@
 import { frustumMat4, multiplyMat4, orthographicMat4, perspectiveMat4, type Mat4 } from "@aura3d/scene/math";
+import { mountedAuraApp, onAuraAppMounted } from "./app/mountedApp.js";
 import type { RenderDeviceDiagnostics, RenderItem, RenderSource } from "@aura3d/rendering";
 
 export function composeModelInstanceMatrices(instances: Float32Array, meshLocal: ArrayLike<number>): Float32Array {
@@ -203,6 +204,8 @@ const canvasApps = new WeakMap<HTMLCanvasElement, Map<object, ManagedRootApp>>()
 const ownerApps = new WeakMap<object, ManagedRootApp>();
 const appOwners = new WeakMap<object, ManagedRootApp>();
 const usedOwners = new WeakSet<object>();
+/** Pending `createAuraApp` facades with a source waiting for their core app. */
+const pendingAttachments = new WeakSet<object>();
 
 // Canvas sizing and render-path selection happen before an async renderer
 // exists. Reserve that earlier app boundary as well as the backend device.
@@ -319,10 +322,20 @@ function retireOverlayRegistry(canvas: HTMLCanvasElement, registry: RootOverlayR
  * ```
  */
 export function attachRootRenderSource(canvas: HTMLCanvasElement, bridge: RootRenderSourceBridge, app?: object): () => void {
+  if (app !== undefined && !appOwners.has(app)) {
+    // `createAuraApp` hands out a facade that boots its core app asynchronously: attach once that app exists.
+    if (pendingAttachments.has(app)) throw new Error("An app already has a production-runtime source bridge.");
+    let detach: (() => void) | undefined;
+    const cancel = onAuraAppMounted(app, () => { pendingAttachments.delete(app); detach = attachRootRenderSource(canvas, bridge, app); });
+    if (cancel) {
+      pendingAttachments.add(app);
+      return () => { if (detach) detach(); else { cancel(); pendingAttachments.delete(app); } };
+    }
+  }
   const registry = bridgeRegistry(canvas);
   if (app !== undefined) {
     // Public callers identify their app, not its private runtime owner.
-    const managed = appOwners.get(app);
+    const managed = appOwners.get(mountedAuraApp(app));
     if (!managed || managed.canvas !== canvas || ownerApps.get(managed.owner) !== managed ||
         canvasApps.get(canvas)?.get(managed.owner) !== managed) {
       retireBridgeRegistry(canvas, registry);

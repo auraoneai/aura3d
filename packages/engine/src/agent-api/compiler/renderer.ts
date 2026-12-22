@@ -1990,6 +1990,9 @@ export async function createProductionRuntimeSceneRenderer(
       deviceLost() {
         return productionRenderer.isDeviceLost();
       },
+      lightingSettling() {
+        return !disposed && sceneLightingDriver?.settling() === true;
+      },
       presentationIncomplete() {
         const pending = latestDeviceDiagnostics.pendingProgramDraws;
         return !disposed && pending !== undefined && (pending.presentationHeld === true || pending.count > 0);

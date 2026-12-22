@@ -46,6 +46,9 @@ describe("defineModelAssets: production bridge contract", () => {
   it("normalises a same-origin absolute URL to a pathname", () => {
     vi.stubGlobal("location", { origin: "https://site.test", href: "https://site.test/play/" });
     const assets = defineModelAssets({ hero: { url: "https://site.test/assets/hero.glb", sha256: HASH_A } });
+    // An absolute URL on the page's own origin (`new URL("./hero.glb", import.meta.url).href`) is not remote.
+    expect(createAssetProvenance({ kind: "aura-asset-ref", id: "hero", type: "model", format: "glb", url: "https://site.test/assets/hero.glb", sha256: HASH_A } as never).source).toBe("typed-aura-assets-manifest");
+    expect(createAssetProvenance({ kind: "aura-asset-ref", id: "hero", type: "model", format: "glb", url: "https://cdn.test/hero.glb", sha256: HASH_A } as never).source).toBe("unsafe-url");
     expect(assets.refs.hero.url).toBe("/assets/hero.glb");
   });
 

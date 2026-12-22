@@ -1092,7 +1092,9 @@ function captureGeometryValidity(geometry: Geometry | undefined): () => boolean 
   const buffers = format.streams.map((stream) => {
     const buffer = geometry.getVertexBuffer(stream.slot);
     const semantic = format.attributes.find((attribute) => attribute.bufferSlot === stream.slot)!.semantic;
-    buffer.getAttribute(0, semantic); // Also reject a disposed stream at preparation.
+    // Also reject a disposed stream at preparation. (A borrowed device stream has no CPU values to read.)
+    if (buffer.ownership !== "borrowed") buffer.getAttribute(0, semantic);
+    else if (buffer.disposed) throw new Error("Vertex buffer is disposed");
     return { slot: stream.slot, buffer, semantic, revision: buffer.revision };
   });
   const index = geometry.indexBuffer;

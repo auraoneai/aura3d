@@ -8,6 +8,20 @@ const mountedByFacade = new WeakMap<object, object>();
 /** Record the core app a public facade mounted (called once, when the facade's boot creates it). */
 export function bindMountedAuraApp(facade: object, mounted: object): void {
   mountedByFacade.set(facade, mounted);
+  const waiting = mountListeners.get(facade);
+  mountListeners.delete(facade);
+  for (const listener of waiting ?? []) listener();
+}
+
+const mountListeners = new WeakMap<object, Set<() => void>>();
+
+/** Run `listener` when the pending facade `app` gets its core app. Returns null when `app` is not a pending facade. */
+export function onAuraAppMounted(app: object, listener: () => void): (() => void) | null {
+  if (mountedByFacade.has(app) || !pendingDeclarations.has(app)) return null;
+  let waiting = mountListeners.get(app);
+  if (!waiting) mountListeners.set(app, (waiting = new Set()));
+  waiting.add(listener);
+  return () => { waiting.delete(listener); };
 }
 
 /** The core app behind `app`: the mounted app for a booted facade, otherwise `app` itself. */

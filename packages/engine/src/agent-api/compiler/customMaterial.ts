@@ -203,12 +203,21 @@ const declaresIdentifier = (source: string, name: string): boolean =>
 
 const usesToken = (source: string, name: string): boolean => new RegExp(`\\b${name}\\b`).test(source);
 
-function uniformDeclLines(uniforms: readonly LoweredUniform[]): string[] {
+/**
+ * True when the author's stage declares `uniform <type> <name>;` for one of the material's own uniforms (three.js style).
+ * That line then is the declaration of the lowered uniform: the prelude omits its own and the alias renames it. Without
+ * this the shader read a second uniform nothing ever wrote, and drew with zeros.
+ */
+function authorDeclaresUniform(uniform: LoweredUniform, stageSource: string): boolean {
+  return new RegExp(`\\buniform\\s+(?:(?:lowp|mediump|highp)\\s+)?${uniform.glslType}\\s+${uniform.publicName}\\s*;`).test(stageSource);
+}
+
+function uniformDeclLines(uniforms: readonly LoweredUniform[], stageSource: string): string[] {
   // The fragment-stage default integer precision can be mediump. Explicit highp
   // preserves all 32 bits of integer uniforms before any author precision line.
   // Graph-generated GLSL already declares aggregates after their struct types.
   // Hand-authored data uniforms must likewise supply their own declaration.
-  return uniforms.filter((uniform) => uniform.auraType !== "data").map((uniform) => `uniform ${uniform.auraType === "u32" || uniform.auraType === "i32" || uniform.auraType === "texture2d-array" || uniform.auraType === "texture3d" || isDepthBindingKind(uniform.auraType) ? "highp " : ""}${uniform.glslType} ${uniform.name};`);
+  return uniforms.filter((uniform) => uniform.auraType !== "data" && !authorDeclaresUniform(uniform, stageSource)).map((uniform) => `uniform ${uniform.auraType === "u32" || uniform.auraType === "i32" || uniform.auraType === "texture2d-array" || uniform.auraType === "texture3d" || isDepthBindingKind(uniform.auraType) ? "highp " : ""}${uniform.glslType} ${uniform.name};`);
 }
 
 /**
@@ -233,6 +242,7 @@ function aliasLines(uniforms: readonly LoweredUniform[], stageSource: string): s
     .map(([name, target]) => `#define ${name} ${target}`);
   for (const uniform of uniforms) {
     if (uniform.publicName === uniform.name) continue;
+    if (authorDeclaresUniform(uniform, stageSource)) { lines.push(`#define ${uniform.publicName} ${uniform.name}`); continue; }
     if (declaresIdentifier(stageSource, uniform.publicName)) continue;
     const alias = uniform.auraType === "i32" ? `int(${uniform.name})`
       : uniform.auraType === "bool" ? `bool(${uniform.name})`
@@ -299,7 +309,7 @@ function vertexPreamble(uniforms: readonly LoweredUniform[], userSource: string)
   if (wantNormal && !declaresIdentifier(userSource, "a_normal")) lines.push("in vec3 a_normal;");
   if (wantUv && !declaresIdentifier(userSource, "a_uv")) lines.push("in vec2 a_uv;");
   lines.push(...instanceInputLines(userSource));
-  lines.push(...uniformDeclLines(uniforms));
+  lines.push(...uniformDeclLines(uniforms, userSource));
   lines.push(...aliasLines(uniforms, userSource));
   if (usesToken(userSource, "position") && !declaresIdentifier(userSource, "position")) lines.push("#define position a_position");
   if (wantNormal) lines.push("#define normal a_normal");
@@ -309,7 +319,7 @@ function vertexPreamble(uniforms: readonly LoweredUniform[], userSource: string)
 }
 
 function fragmentPreamble(uniforms: readonly LoweredUniform[], userSource: string): string {
-  return [...BUILTIN_DECLS, ...uniformDeclLines(uniforms), ...aliasLines(uniforms, userSource), ...safePowLines(userSource)].join("\n");
+  return [...BUILTIN_DECLS, ...uniformDeclLines(uniforms, userSource), ...aliasLines(uniforms, userSource), ...safePowLines(userSource)].join("\n");
 }
 
 /**
