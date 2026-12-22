@@ -99,6 +99,7 @@ Aura3D 6.5.0 makes most of the engine's one-call builders into scene nodes that 
 
 ### Fixed
 
+- Strict TypeScript consumers (`skipLibCheck: false`) can typecheck `@aura3d/engine` without Rapier or Recast installed. The package now ships `THIRD_PARTY_NOTICES.md`.
 - `await app.ready()` after `setScene`, handle layers and parent transforms set before mount, and effects used before mount.
 - Several built-in WebGPU shaders that Chrome refused to compile: GTAO, visibility AO, GPU particles, shader-graph noise and acoustics.
 - WebGPU spot and point shadows no longer show wide acne stripes.
