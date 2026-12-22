@@ -48,7 +48,7 @@ export const mount: FormatsVerifyMount = async (canvas, backend, q) => {
         material: material.pbr({ color: "#d8d8d8", unlit: true }) }))
       .add(scalarVolume(scan, { name: "scan", scale: [unitScale, unitScale, unitScale], position: [size / 2, -size / 2, -size / 2], domain: [unit(0), unit(255)], transfer, mode,
         // Light through the shells, so the core shows: at full density a few samples of a shell are already opaque.
-        sampleCount: 192, density: 0.15, ...(id === "nrrd-mip" ? { program: { type: "mip" as const } } : {}) }))
+        sampleCount: 192, ...(id === "nrrd-slice" || id === "nrrd-mip" ? {} : { density: 0.15 }), ...(id === "nrrd-mip" ? { program: { type: "mip" as const } } : {}) }))
       .camera(camera.perspective({ position: [0, 0, 3.2], target: [0, 0, 0], fov: 45 })),
     renderer: { backend, allowFallback: false },
     effects: id === "nrrd-msaa" ? { antiAlias: "msaa", ambientOcclusion: false, screenSpaceReflections: false, bloom: false, grade: false } : false
