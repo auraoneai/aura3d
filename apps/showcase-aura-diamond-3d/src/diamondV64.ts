@@ -51,13 +51,14 @@ const PARK_BRICK_COLORS: Readonly<Record<ParkId, string>> = {
   lunar: "#5d6270"
 };
 
+/** Close to the mown turf under it: sunlit blades catch far more light than the ground, so a pale tip reads as white specks. */
 const PARK_GRASS_TIP: Readonly<Record<ParkId, string>> = {
-  sandlot: "#76b848",
-  skyline: "#4f9446",
-  canyon: "#9eb35a",
-  ivy: "#5ca642",
-  dome: "#4e9d60",
-  lunar: "#7e8599"
+  sandlot: "#1f5a14",
+  skyline: "#1c4a1c",
+  canyon: "#4a5a20",
+  ivy: "#1c5216",
+  dome: "#1c4c28",
+  lunar: "#4a4f5c"
 };
 
 export function buildDiamondV64SceneNodes(

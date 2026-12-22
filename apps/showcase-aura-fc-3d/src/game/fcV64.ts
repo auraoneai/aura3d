@@ -2,7 +2,6 @@
  * Aura FC 3D — Aura3D 6.4.1 Stadium & Match Intelligence Pack.
  *
  * Wires genuine Aura3D 6.4.1 subsystems:
- * - `world.grass` (lush touchline & corner grass fringe excluding the manicured playing pitch)
  * - `animation.motionMatching` (player sprint / jog / hard-cut inertialization locomotion blending)
  * - `ai.crowdAgents` (2D ORCA off-ball teammate & defender spacing with pitch-boundary obstacles)
  * - `shadows.vsm` (6-level directional Virtual Shadow Map clipmap + live camera snapping)
@@ -18,7 +17,6 @@ import {
   shadows,
   text,
   text3D,
-  world,
   type AuraRuntimeNodeHandle,
   type AuraVec3
 } from "@aura3d/engine";
@@ -26,7 +24,7 @@ import { PITCH_HX, PITCH_HZ } from "./dims";
 import type { PlayerCommand, PlayerState, UserInputFrame, VenueId } from "./types";
 
 /* ========================================================================== */
-/* 1. Scene Nodes: Touchline `world.grass`, `shadows.vsm`, `text.gpu` Banner  */
+/* 1. Scene Nodes: `shadows.vsm`, `text.gpu` Banner                          */
 /* ========================================================================== */
 
 export const FC_GPU_BANNER_ID = "fc-v64-scoreboard-banner";
@@ -42,15 +40,6 @@ let activeFcVsm: {
 } | null = null;
 
 let activeFcGpuBanner: GpuTextBuilder | null = null;
-
-const VENUE_GRASS_TIP: Readonly<Record<VenueId, string>> = {
-  munich: "#55a83c",
-  kyoto: "#4b9c48",
-  favela: "#6ca640",
-  lagos: "#7bb544",
-  uyuni: "#8fa89b",
-  glacier: "#7aa89e"
-};
 
 export function buildFcV64SceneNodes(venue: VenueId, accent: string, reducedMotion: boolean): any[] {
   const sunDirection: readonly [number, number, number] =
@@ -71,34 +60,6 @@ export function buildFcV64SceneNodes(venue: VenueId, accent: string, reducedMoti
     controller: vsm.createController(),
     sunDirection
   };
-
-  // Lush touchline & corner turf fringe around the pitch, excluding the central manicured playing surface
-  const pitchExclude = {
-    kind: "polygon" as const,
-    points: [
-      [-PITCH_HX - 0.35, -PITCH_HZ - 0.35] as const,
-      [PITCH_HX + 0.35, -PITCH_HZ - 0.35] as const,
-      [PITCH_HX + 0.35, PITCH_HZ + 0.35] as const,
-      [-PITCH_HX - 0.35, PITCH_HZ + 0.35] as const
-    ]
-  };
-  const touchlineGrass = world.grass({
-    id: `fc-${venue}-touchline-grass`,
-    name: `fc-${venue}-touchline-grass`,
-    heightAt: () => 0,
-    bounds: {
-      min: [-PITCH_HX - 4.4, -PITCH_HZ - 3.4],
-      max: [PITCH_HX + 4.4, PITCH_HZ + 3.4]
-    },
-    resolution: reducedMotion ? 33 : 49,
-    density: { low: 4, medium: 12, high: 20, ultra: 28 },
-    radius: { low: 20, medium: 36, high: 52, ultra: 68 },
-    bladeHeight: [0.05, 0.12],
-    bladeWidth: 0.032,
-    colorFromTerrain: false,
-    tipColor: VENUE_GRASS_TIP[venue] ?? "#58a83c",
-    exclude: [pitchExclude]
-  });
 
   // WebGPU-safe text.gpu Slug layout + forward-facing (+Z toward broadcast camera) shared-atlas SDF text3D banner
   const bannerPos: AuraVec3 = [0, 8.22, -(PITCH_HZ + 8.95)];
@@ -134,7 +95,7 @@ export function buildFcV64SceneNodes(venue: VenueId, accent: string, reducedMoti
     .position(bannerPos[0], bannerPos[1], bannerPos[2])
     .runtime(game.runtimeNode(FC_GPU_BANNER_ID, { tags: ["scoreboard", "text3d", "v64"] }));
 
-  return [vsm, touchlineGrass, bannerNode];
+  return [vsm, bannerNode];
 }
 
 export function snapFcVsm(cameraPosition: AuraVec3): void {

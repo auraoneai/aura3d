@@ -90,6 +90,13 @@ export function createValleyAcoustics(): ValleyAcousticsRuntime {
   };
 }
 
+/** The painted path (`pathZ`) as a strip `halfWidth` metres to each side, so no grass grows on it. */
+function valleyPathOutline(halfWidth: number): readonly (readonly [number, number])[] {
+  const near: [number, number][] = [], far: [number, number][] = [];
+  for (let x = -53; x <= 58; x += 3) { near.push([x, pathZ(x) - halfWidth]); far.unshift([x, pathZ(x) + halfWidth]); }
+  return [...near, ...far];
+}
+
 /**
  * Creates all Aura3D 6.4.1 scene nodes and per-frame updates for The Bellkeeper's Walk.
  */
@@ -109,7 +116,8 @@ export function createValleyV64Enhancements(options: ValleyV64Options): ValleyV6
     bladeHeight: [0.22, 0.46],
     bladeWidth: 0.036,
     colorFromTerrain: true,
-    tipColor: "#b8dc6a"
+    tipColor: "#b8dc6a",
+    exclude: [{ kind: "polygon", points: valleyPathOutline(0.95) }]
   });
   nodes.push(hillsideGrass);
 

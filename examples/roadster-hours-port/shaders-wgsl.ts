@@ -57,7 +57,11 @@ fn a3dSunShadow(worldPosition: vec3<f32>, normal: vec3<f32>, toLight: vec3<f32>)
     let sampleData = aura.u_shadowPcfSamples[u32(i)];
     let weight = max(sampleData.z, 0.0);
     let tapOffset = sampleData.xy * aura.u_shadowMapTexelSize;
-    let storedDepth = textureSampleLevel(u_shadowMapTextureTexture, u_shadowMapTextureSampler, vec2<f32>(uv.x + tapOffset.x, 1.0 - uv.y - tapOffset.y), 0.0).r;
+    // A packed shadows.vsm map holds two levels side by side: keep the tap inside this level's half.
+    let tap = vec2<f32>(uv.x + tapOffset.x, 1.0 - uv.y - tapOffset.y);
+    let halfEdge = 0.5 * aura.u_shadowMapTexelSize.y;
+    let packedTap = vec2<f32>((clamp(tap.x, halfEdge, 1.0 - halfEdge) + step(1.5, aura.u_shadowMapPacked)) * 0.5, tap.y);
+    let storedDepth = textureSampleLevel(u_shadowMapTextureTexture, u_shadowMapTextureSampler, select(tap, packedTap, aura.u_shadowMapPacked > 0.5), 0.0).r;
     let sampleTexelDistance = max(1.0, length(sampleData.xy));
     let receiverDepth = projectedDepth - aura.u_shadowMapBias - slopeTexelBias * sampleTexelDistance;
     shadowed = shadowed + select(0.0, 1.0, receiverDepth > storedDepth) * weight;
