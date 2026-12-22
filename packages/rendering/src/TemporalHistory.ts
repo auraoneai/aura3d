@@ -204,6 +204,16 @@ interface TemporalItemSnapshot {
   readonly previousJointTexture: RenderItem["previousJointTexture"];
   readonly reactive: boolean;
 }
+const bitViews = new WeakMap<object, Int32Array>();
+/** Length and content hash of a large matrix array; the snapshot only answers whether a repeated frame changed it. */
+function digest(values: ArrayLike<number>): readonly number[] {
+  if (!(values instanceof Float32Array)) return Array.from(values);
+  let bits = bitViews.get(values);
+  if (!bits) bitViews.set(values, bits = new Int32Array(values.buffer, values.byteOffset, values.length));
+  let hash = -2128831035;
+  for (let i = 0; i < bits.length; i += 1) hash = Math.imul(hash ^ bits[i]!, 16777619);
+  return [values.length, hash];
+}
 function snapshotItems(items: readonly RenderItem[]): TemporalItemSnapshot[] {
   return items.map(item => {
     const key = (item as KeyedItem).temporalObjectKey ?? item;
@@ -213,14 +223,14 @@ function snapshotItems(items: readonly RenderItem[]): TemporalItemSnapshot[] {
       model: item.modelMatrix ? Array.from(item.modelMatrix) : undefined,
       geometryMatrix: item.geometryMatrix ? Array.from(item.geometryMatrix) : undefined,
       mvp: item.modelViewProjectionMatrix ? Array.from(item.modelViewProjectionMatrix) : undefined,
-      instances: item.instanceTransforms ? Array.from(item.instanceTransforms) : undefined,
+      instances: item.instanceTransforms ? digest(item.instanceTransforms) : undefined,
       morphWeights: item.morphWeights ? Array.from(item.morphWeights) : undefined,
       morphTargets: item.morphTargets ? Array.from(item.morphTargets) : undefined,
       skinning: item.skinning,
-      jointMatrices: item.skinning ? Array.from(item.skinning.matrices) : undefined,
+      jointMatrices: item.skinning ? digest(item.skinning.matrices) : undefined,
       jointCount: item.skinning?.jointCount, extraInfluences: item.skinning?.extraInfluences,
       previousModel: item.previousModelMatrix ? Array.from(item.previousModelMatrix) : undefined,
-      previousInstances: item.previousInstanceTransforms ? Array.from(item.previousInstanceTransforms) : undefined,
+      previousInstances: item.previousInstanceTransforms ? digest(item.previousInstanceTransforms) : undefined,
       previousMorphWeights: item.previousMorphWeights ? Array.from(item.previousMorphWeights) : undefined,
       previousJointTexture: item.previousJointTexture, reactive: Boolean(item.writesReactive)
     };

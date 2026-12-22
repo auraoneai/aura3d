@@ -571,7 +571,7 @@ function unmoved(item: RenderItem, inputs: VelocityMotionInputs): boolean {
   if (inputs.poseUnavailable || inputs.positionHook || !sameTransforms(inputs.model, inputs.previousModel)) return false;
   const same = (now: ArrayLike<number> | undefined, before: ArrayLike<number> | undefined): boolean =>
     !now?.length || !before || (now.length === before.length && sameTransforms(now, before));
-  return same(item.instanceTransforms, inputs.previousInstanceTransforms)
+  return (!item.instanceTransforms?.length || inputs.instancesUnchanged === true)
     && (!item.morphTargets?.length || same(item.morphWeights, inputs.previousMorphWeights))
     && (!item.skinning || same(item.skinning.matrices, inputs.previousJointMatrices));
 }
@@ -680,7 +680,7 @@ export function renderObjectMotion(device: RenderDevice, library: ShaderLibrary,
       const instances = source?.length ? source instanceof Float32Array ? source : Float32Array.from(source) : undefined;
       const previousInstances = instances && inputs.previousInstanceTransforms?.length === instances.length
         ? inputs.previousInstanceTransforms : instances;
-      const staticInstances = instances !== undefined && sameTransforms(instances, previousInstances!);
+      const staticInstances = instances !== undefined && (inputs.instancesUnchanged === true || sameTransforms(instances, previousInstances!));
       const parameters = drawParameters(inputs, frame, previousView, item.geometryMatrix, deformed, reactiveValue);
       if (skin) {
         const { matrices, jointCount } = item.skinning!;
