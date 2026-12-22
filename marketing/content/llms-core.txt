@@ -28,7 +28,7 @@ createAuraApp("#app", {
 });
 ```
 
-Rules: never `await app.ready()` at module top level (production build deadlocks: black page); never import `three` or `GLTFLoader`; never hand-place the subject camera (`camera.auto()`); mutate node handles on restart instead of calling `app.setScene()` again. Rendering defaults (GTAO, SSR, PCSS shadows, bloom, filmic grade, TAA, quality governor) are on per tier: do not add them by hand; opt out per key (`effects: { bloom: false }`) or all with `effects: false`. Claims and evidence: `docs/agents/claims-and-boundaries.md`.
+Rules: never `await app.ready()` at module top level (production build deadlocks: black page); never import `three` or `GLTFLoader`; never hand-place the subject camera (`camera.auto()`); mutate node handles on restart instead of calling `app.setScene()` again. Rendering defaults (GTAO, SSR, PCSS shadows, bloom, filmic grade, 4x MSAA, quality governor) are on per tier: do not add them by hand; opt out per key (`effects: { bloom: false }`) or all with `effects: false`. Claims and evidence: `docs/agents/claims-and-boundaries.md`.
 
 ## Assets
 

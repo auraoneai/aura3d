@@ -33,7 +33,7 @@
               ["Based on", "OpenGL ES 3.0", "Direct3D 12, Metal and Vulkan era APIs"],
               ["Shader language", "GLSL ES 3.00 (+ <code>#include &lt;a3d_ssr&gt;</code>)", "WGSL (+ 341+ <code>tsl.*</code> nodes &amp; <code>#include &lt;a3d_ssr&gt;</code>)"],
               ["Compute shaders", "No", "Yes — <code>tsl.compute</code> &amp; <code>app.compute.dispatchIndirect</code>"],
-              ["Anti-aliasing &amp; SSR", "TAA by default from medium quality, plus per-pixel <code>ssrMaterialGuides</code> (single-sample &amp; 4&times; MSAA)", "TAA by default from medium quality, plus per-pixel <code>ssrMaterialGuides</code>"],
+              ["Anti-aliasing &amp; SSR", "4&times; MSAA by default on medium and high quality, TAA on ultra or opt-in, plus per-pixel <code>ssrMaterialGuides</code> (single-sample &amp; 4&times; MSAA)", "4&times; MSAA by default on medium and high quality, TAA on ultra or opt-in, plus per-pixel <code>ssrMaterialGuides</code>"],
               ["6.1.4 verified receipt", "M4 Max CPU -48% to -68% (shader-water 0.7 ms beats Three.js); SwiftShader 5&times; faster baseline, 2&times; faster skinned, beats game-loop", "35/35 Metal-3 WebGPU PASS (0 errors, 0 steady-frame allocations); water 0.50 ms, PBR 1.30 ms, 10k forest 2.20 ms (7 draws)"],
               ["Global support (caniuse)", "About 97%", "About 87%, plus about 2% partial"],
               ["Secure context required", "No", "Yes (HTTPS)"]
