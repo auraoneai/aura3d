@@ -6,7 +6,7 @@ import { BRDF_CHUNK_GLSL } from "../../../packages/rendering/src/program/chunks/
 import { PHYSICAL_LIGHTING_WGSL } from "../../../packages/rendering/src/webgpu/PhysicalLighting.wgsl.js";
 import { GENERATED_PBR_MATERIAL_OFFSETS, packGeneratedPbrMaterialUniforms } from "../../../packages/rendering/src/webgpu/GeneratedPbrProgram.js";
 import { generatedPbrFragment, glslModule } from "../materials-lane/support/productionShaders.js";
-import { shaderModule, vec } from "../materials-lane/support/shaderEval.js";
+import { components, shaderModule, vec } from "../materials-lane/support/shaderEval.js";
 import { sampleNativeDfgLut } from "../../qr/prd04/oracles/native-dfg-lut.js";
 
 describe("direct multiscatter model", () => {
@@ -46,14 +46,14 @@ describe("WebGPU carries the same switch", () => {
     const [x, y] = dfg(roughness, 0.5), missing = 1 - x - y;
     for (const f0 of [0.04, 0.9]) {
       const average = f0 + (1 - f0) / 21, single = f0 * x + y;
-      const call = (albedo: number) => (wgsl(albedo).call("a3dPhysicalMultiple", vec(single, single, single), vec(average, average, average), missing) as number[])[0]!;
+      const call = (albedo: number) => components(wgsl(albedo).call("a3dPhysicalMultiple", vec(single, single, single), vec(average, average, average), missing))[0]!;
       const reference = (on: number) => {
         const out = glsl(on).call("a3dIndirectSpecular", vec(0, 0, 0), vec(Math.PI, Math.PI, Math.PI), vec(Math.sqrt(0.75), 0, 0.5), vec(0, 0, 1),
           glsl(on).call("a3dMakeMaterial", vec(1, 1, 1), f0 > 0.5 ? 1 : 0, roughness, 1.5, 1, vec(1, 1, 1), vec(0, 0, 1)));
-        return (out as number[])[0]!;
+        return components(out)[0]!;
       };
       if (f0 < 0.5) { expect(call(0)).toBeCloseTo(reference(0), 5); expect(call(averageAlbedo)).toBeCloseTo(reference(1), 5); expect(call(averageAlbedo)).toBeLessThan(call(0)); }
-      const missed = (wgsl(averageAlbedo).call("a3dPhysicalMissedFresnel", vec(average, average, average)) as number[])[0]!;
+      const missed = components(wgsl(averageAlbedo).call("a3dPhysicalMissedFresnel", vec(average, average, average)))[0]!;
       expect(missed).toBeCloseTo(average * average * averageAlbedo / (1 - average * (1 - averageAlbedo)), 6);
     }
   });
