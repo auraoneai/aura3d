@@ -241,18 +241,18 @@ function packed(files: Record<string, string>): PackedPackage {
 
 describe("packed runtime export analysis of real emitted JavaScript", () => {
   it("bounds each linked entrypoint and verifies every module behind it", () => {
-    const source = (start: number) => Array.from({ length: 1024 }, (_, i) => `import "./d${i + start}.js";`).join("\n");
+    const source = (start: number) => Array.from({ length: 2048 }, (_, i) => `import "./d${i + start}.js";`).join("\n");
     const files = {
-      ...Object.fromEntries(Array.from({ length: 2048 }, (_, i) => [`d${i}.js`, "export {};"])),
+      ...Object.fromEntries(Array.from({ length: 4096 }, (_, i) => [`d${i}.js`, "export {};"])),
       "index.js": source(0) + 'export { linked } from "./linked.js";',
-      "linked.js": source(1024) + "export const linked = true;"
+      "linked.js": source(2048) + "export const linked = true;"
     };
     const roots = new Set(["index.js", "linked.js"]);
     const analyze = (modules: Record<string, string>, entries?: Set<string>) =>
       createRuntimeExportAnalyzer(packed(modules), entries).analyze("./index.js", "import");
     expect(analyze(files).issues.join(" ")).toMatch(/module graph exceeds analysis limit/);
     expect(analyze(files, roots)).toMatchObject({ verified: true, names: ["linked"] });
-    const invalid = analyze({ ...files, "d2047.js": 'import { absent } from "./d0.js";' }, roots);
+    const invalid = analyze({ ...files, "d4095.js": 'import { absent } from "./d0.js";' }, roots);
     expect(invalid.verified).toBe(false);
     expect(invalid.issues.join(" ")).toMatch(/missing imported runtime name "absent"/);
     const oversized = analyze({ ...files, "linked.js": source(0) + files["linked.js"] }, roots);
