@@ -93,7 +93,7 @@ function scan(nodes: readonly AuraSceneNode[], origin: AuraVec3, scale: number, 
     const position = (node.position as AuraVec3 | undefined) ?? [0, 0, 0];
     const s = scale * scaleOf(node.scale as number | AuraVec3 | undefined);
     const here: AuraVec3 = [origin[0] + position[0] * scale, origin[1] + position[1] * scale, origin[2] + position[2] * scale];
-    const tilted = tiltedParent || isTilted(node);
+    const tilted = tiltedParent || isTilted(node as { readonly rotation?: unknown; readonly quaternion?: unknown });
     if (node.kind === "group") {
       if (typeof node.name === "string" && node.name.startsWith("aura-look:")) return false;
       if (!scan((node.children as readonly AuraSceneNode[] | undefined) ?? [], here, s, extent, tilted)) return false;
