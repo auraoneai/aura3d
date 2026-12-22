@@ -88,7 +88,17 @@
       "taaMedianMs": 4.9,
       "msaaMedianMs": 4.5,
       "taaOverMsaaRatio": 1.089,
-      "limit": 1.1
+      "limit": 1.1,
+      "laterRuns": {
+        "build": "7693a0a0f2",
+        "taaOverMsaaRatio": [
+          1.152,
+          1.133,
+          1.043,
+          1.043
+        ],
+        "note": "At the 1.1 limit: two of four later runs are over it. TAA is opt-in."
+      }
     },
     {
       "case": "gi-reflections__ddgi-room_webgpu",
@@ -120,5 +130,150 @@
     }
   ],
   "taaCostScope": "The TAA/MSAA ratios come from one small test scene. They do not predict a game: TAA adds a velocity pass that draws every moving object again, and in showcase games with hundreds of moving draws it added about a quarter to the frame time. TAA is therefore opt-in below the ultra tier in 6.5.0.",
-  "giCostMethod": "This GPU has no WebGPU timestamp queries, so the engine reports gpuTiming \"queue-completion\": the time from submit until onSubmittedWorkDone resolves. The 6 to 7 ms published earlier was that completion latency, not GI work: it stays at about 6.5 ms whether the GI compute pass runs its dispatches once or 50 times. The cost was measured by repeating the pass's dispatches 1, 50, 200, 400 and 800 times and fitting a line to submit-to-idle time. The slope is 0.34 ms (DDGI) and 0.42 ms (radiance cache) per pass. It is an upper estimate, because the 400 and 800 runs also wait for earlier frames still in the queue. The 4 ms limit is judged against this cost. On GPUs with timestamp queries the engine reports measured GPU time (gpuTiming \"timestamp\")."
+  "giCostMethod": "This GPU has no WebGPU timestamp queries, so the engine reports gpuTiming \"queue-completion\": the time from submit until onSubmittedWorkDone resolves. The 6 to 7 ms published earlier was that completion latency, not GI work: it stays at about 6.5 ms whether the GI compute pass runs its dispatches once or 50 times. The cost was measured by repeating the pass's dispatches 1, 50, 200, 400 and 800 times and fitting a line to submit-to-idle time. The slope is 0.34 ms (DDGI) and 0.42 ms (radiance cache) per pass. It is an upper estimate, because the 400 and 800 runs also wait for earlier frames still in the queue. The 4 ms limit is judged against this cost. On GPUs with timestamp queries the engine reports measured GPU time (gpuTiming \"timestamp\").",
+  "finalBuildCheck": {
+    "build": "7693a0a0f2; the two indoor Veer rooms on c2e14959ac",
+    "against": "live site on 6.4.2, same machine, back to back",
+    "method": "1280x720 headless Chrome with the frame-rate limit off; ratio is new frame time divided by live. One run varies by several percent.",
+    "looks": "36 games, 4 examples and 8 Veer worlds compared side by side by eye: none looks worse than live.",
+    "notMeasured": "The other 23 games have no uncapped frame time.",
+    "games": [
+      {
+        "name": "teleoperator",
+        "ratioToLive": 0.99,
+        "runs": 1
+      },
+      {
+        "name": "where-the-wind-wanders-port",
+        "ratioToLive": 0.99,
+        "runs": 1
+      },
+      {
+        "name": "blockfall-reactor",
+        "ratioToLive": 1.01,
+        "runs": 1
+      },
+      {
+        "name": "roadster-rush",
+        "ratioToLive": 1.02,
+        "runs": 2
+      },
+      {
+        "name": "last-train-port",
+        "ratioToLive": 1.02,
+        "runs": 1
+      },
+      {
+        "name": "pips-big-leap",
+        "ratioToLive": 1.03,
+        "runs": 1
+      },
+      {
+        "name": "strange-orbit-port",
+        "ratioToLive": 1.07,
+        "runs": 2
+      },
+      {
+        "name": "aura-diamond-3d",
+        "ratioToLive": 1.07,
+        "runs": 1
+      },
+      {
+        "name": "patrol-wing",
+        "ratioToLive": 1.09,
+        "runs": 2
+      },
+      {
+        "name": "aura-links-3d",
+        "ratioToLive": 1.14,
+        "runs": 2
+      },
+      {
+        "name": "cross-hop",
+        "ratioToLive": 0.98,
+        "runs": 1
+      },
+      {
+        "name": "slingshot-siege",
+        "ratioToLive": 1.09,
+        "runs": 1
+      },
+      {
+        "name": "ramayan",
+        "ratioToLive": 1.11,
+        "runs": 1
+      }
+    ],
+    "examples": [
+      {
+        "name": "directing-stage",
+        "ratioToLive": 0.9,
+        "runs": 1
+      },
+      {
+        "name": "ember-courier",
+        "ratioToLive": 0.65,
+        "runs": 1
+      },
+      {
+        "name": "vesper-gt",
+        "ratioToLive": 0.92,
+        "runs": 1
+      },
+      {
+        "name": "relay-workcell",
+        "ratioToLive": 0.92,
+        "runs": 1
+      }
+    ],
+    "veer": [
+      {
+        "name": "home-nook",
+        "ratioToLive": 1.02,
+        "runs": 2
+      },
+      {
+        "name": "learning-cloud",
+        "ratioToLive": 0.99,
+        "runs": 1
+      },
+      {
+        "name": "meadow",
+        "ratioToLive": 1.01,
+        "runs": 1
+      },
+      {
+        "name": "moonlit-nursery",
+        "ratioToLive": 0.97,
+        "runs": 2
+      },
+      {
+        "name": "music-garden",
+        "ratioToLive": 1.01,
+        "runs": 1
+      },
+      {
+        "name": "peekaboo-barn",
+        "ratioToLive": 1.0,
+        "runs": 1
+      },
+      {
+        "name": "starlight-cloud",
+        "ratioToLive": 1.0,
+        "runs": 1
+      },
+      {
+        "name": "station",
+        "ratioToLive": 0.95,
+        "runs": 1
+      }
+    ],
+    "shortCaseRun": {
+      "cases": 41,
+      "passed": 40,
+      "overLimit": [
+        "post-chain__taa-medium-cost_webgpu"
+      ]
+    }
+  }
 }
