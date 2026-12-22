@@ -385,6 +385,24 @@ describe("WP-16 ProceduralCityAndRoads (WFC, Procedural Cities & Banked Spline R
     }
   });
 
+  it("keeps buildings off the roads and the elevated loop outside the street grid at every size", () => {
+    for (const roadStyle of ["grid", "organic"] as const) for (const size of [120, 240, 1000]) {
+      const city = generateProceduralCity({ seed: 4, size, roadStyle });
+      const half = size / 2;
+      // Distance outside the grid's square, corners included; the loop is 14 m wide.
+      const outside = (x: number, z: number) => Math.hypot(Math.max(0, Math.abs(x) - half), Math.max(0, Math.abs(z) - half));
+      expect(Math.min(...city.highwayLoop!.samples.map((p) => outside(p.position[0], p.position[2])))).toBeGreaterThan(14);
+      let clearance = Infinity;
+      for (const lot of city.lots) for (const corner of lot.footprint) for (const road of city.roadSegments) {
+        const a = road.centerline[0]!, b = road.centerline.at(-1)!;
+        const dx = b[0] - a[0], dz = b[2] - a[2];
+        const t = Math.max(0, Math.min(1, ((corner[0] - a[0]) * dx + (corner[1] - a[2]) * dz) / (dx * dx + dz * dz)));
+        clearance = Math.min(clearance, Math.hypot(corner[0] - a[0] - dx * t, corner[1] - a[2] - dz * t) - road.width / 2);
+      }
+      expect(clearance).toBeGreaterThan(0);
+    }
+  });
+
   it("extrudes banked multi-lane road splines with unit upward normals, auto-detected bridge piers, guardrails, streetlights & lane graphs", () => {
     const road = buildRoadSplineGeometry({
       points: [
