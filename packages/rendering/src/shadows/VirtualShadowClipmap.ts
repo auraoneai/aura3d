@@ -377,7 +377,9 @@ export class VirtualShadowClipmap {
       }
       // Needed pages: receivers in view, clipped to this level's frustum slice.
       const needed = new Uint8Array(pageCount);
-      const sliceNear = previousSplit, sliceFar = splitFar;
+      // The receivers sample the last level for everything past its split too, so its slice runs to the camera's far plane:
+      // a page left out there was never cleared and read as solid shadow on the far ground.
+      const sliceNear = previousSplit, sliceFar = l === count - 1 ? Infinity : splitFar;
       let slice: { x0: number; x1: number; y0: number; y1: number } | null = null;
       if (inv) {
         let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;

@@ -165,6 +165,21 @@ describe("VirtualShadowClipmap page planning", () => {
     }
   });
 
+  it("draws the last level's pages past its split: receivers keep sampling it out to the camera's far plane", () => {
+    const ground = { geometry: Geometry.box(), modelMatrix: trs(0, -0.05, 0, 400, 0.1, 400), label: "ground", castShadow: false } as unknown as RenderItem;
+    const level = plan(new VirtualShadowClipmap({ ...VSM, levels: 2 }), [box(0, 20)], camera(), [ground]).levels[1]!, m = level.fit.viewProjection;
+    const missing: string[] = [];
+    let beyondSplit = 0;
+    for (let depth = 10; depth < 60; depth += 1) for (let x = -20; x <= 20; x += 4) {
+      const z = 24 - depth, px = (m[0]! * x + m[8]! * z + m[12]!) * level.pagesPerAxis, py = (m[1]! * x + m[9]! * z + m[13]!) * level.pagesPerAxis;
+      if (Math.abs(x) > depth * 0.9 || Math.min(px, py) < 0 || Math.max(px, py) >= level.pagesPerAxis) continue;
+      if (depth > level.fit.splitFar) beyondSplit += 1;
+      if (!level.rects.some((r) => px >= r.px0 && px < r.px1 && py >= r.py0 && py < r.py1)) missing.push(`${x},${z}`);
+    }
+    expect(beyondSplit).toBeGreaterThan(10);
+    expect(missing).toEqual([]);
+  });
+
   it("a moved caster re-renders only the pages under its old and new footprint", () => {
     const clip = new VirtualShadowClipmap(VSM);
     const mover = box(0, 0);
