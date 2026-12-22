@@ -21,7 +21,7 @@ const box = (name: string, size: Vec3, position: Vec3, color: string) =>
 
 /** Red, green and blue posts standing on a mirror: each must appear upside down below its base. */
 function mirrorScene(roughness: number): SceneBuilder {
-  return scene()
+  return scene().background("#9fc4e6")
     .add(surfaces.reflection({ kind: "planar-reflector", name: "mirror", size: [10, 10], position: [0, 0, 0], roughness, resolution: 512 }))
     .add(box("post-red", [0.8, 2.4, 0.8], [-2.2, 1.2, 0], "#e02020"))
     .add(box("post-green", [0.8, 1.6, 0.8], [0, 0.8, -1.2], "#20c040"))
@@ -32,7 +32,7 @@ function mirrorScene(roughness: number): SceneBuilder {
 
 /** A checkerboard wall behind a vertical glass pane; the pane covers the centre of the frame. */
 function glassScene(thickness: number, absorption: number): SceneBuilder {
-  let s = scene()
+  let s = scene().background("#9fc4e6")
     .add(surfaces.reflection({ kind: "refractor-glass", name: "pane", size: [4, 3], position: [0, 1.6, 0], thickness, absorption, roughness: 0.1, distortion: 0.5, tint: "#e8f4ff", resolution: 256 }))
     .add(sun())
     .add(box("floor", [16, 0.1, 16], [0, -0.05, 0], "#6a6a66"));
@@ -44,7 +44,7 @@ function glassScene(thickness: number, absorption: number): SceneBuilder {
 
 /** A sloping sea bed under a water plane: left (x < 0) shallow and clear, right deep and blue-green. */
 function waterScene(): SceneBuilder {
-  let s = scene()
+  let s = scene().background("#9fc4e6")
     .add(surfaces.reflection({ kind: "water-refraction", name: "water", size: [24, 16], position: [0, 0, 0], resolution: 512, waterAbsorption: [0.45, 0.09, 0.06], deepColor: "#03202a" }));
   // Bed steps from 0.2 m to 6 m deep, left to right; bright sand so the absorption gradient is unmistakable.
   for (let i = 0; i < 12; i++) {
@@ -62,7 +62,7 @@ function waterScene(): SceneBuilder {
  * wall and on the floor, and the mirror must show the wall with the same shadow (captures are shadowed).
  */
 function mirrorShadowScene(): SceneBuilder {
-  return scene()
+  return scene().background("#9fc4e6")
     .add(surfaces.reflection({ kind: "planar-reflector", name: "mirror", size: [12, 12], position: [0, 0, 0], resolution: 512 }))
     .add(box("wall", [6, 3, 0.3], [0, 1.5, -3], "#f2f2f2"))
     .add(box("post", [0.5, 2.6, 0.5], [0, 1.3, -1.6], "#303030"))
@@ -79,7 +79,7 @@ export const reflectionCases: Record<string, () => SceneBuilder> = {
   "reflection-water-shallow-deep": () => waterScene(),
   "reflection-planar-shadow": () => mirrorShadowScene(),
   "reflection-planar-low-tier": () => mirrorScene(0),
-  "reflection-mirror-low-tier": () => scene()
+  "reflection-mirror-low-tier": () => scene().background("#9fc4e6")
     .add(surfaces.mirror({ name: "legacy-mirror", size: [10, 10], position: [0, 0, 0], resolution: 512 }))
     .add(box("post-red", [0.8, 2.4, 0.8], [-2.2, 1.2, 0], "#e02020"))
     .add(box("post-blue", [0.8, 3.2, 0.8], [2.2, 1.6, 0.4], "#2050e0"))
