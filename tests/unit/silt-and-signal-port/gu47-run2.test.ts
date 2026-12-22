@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { validatePostEffectNode } from "../../../packages/engine/src/agent-api/postBridge";
 import { FAR_DUNE_RINGS, farDuneRings, farDunes } from "../../../examples/silt-and-signal-port/architecture";
-import { BOOST_BLUR, BOOST_FOV_KICK, GOD_RAY_DENSITY, MAST_BRONZE, RING_PUNCH, WET_ROAD, buildWorld, fovKickTarget, inkSkySpec, mastTint, sequencePost, treeWind } from "../../../examples/silt-and-signal-port/world";
+import { BOOST_FOV_KICK, GOD_RAY_DENSITY, MAST_BRONZE, RING_PUNCH, WET_ROAD, buildWorld, fovKickTarget, inkSkySpec, mastTint, sequencePost, treeWind } from "../../../examples/silt-and-signal-port/world";
 import { FINISH_ORBIT, chaseEyeBlocked, finishOrbitPose } from "../../../examples/silt-and-signal-port/camera";
 import { createSim } from "../../../examples/silt-and-signal-port/sim";
 import { LIGHTNING, createLightning, flashEnvelope, lightningStrikes } from "../../../examples/silt-and-signal-port/storm";
@@ -146,12 +146,9 @@ describe("GU47 WP-34 DG-L6 lens flare", () => {
 });
 
 describe("GU47 WP-34 DG-P4 crisp horizon (no DoF blur) and boost motion blur", () => {
-  it("mounts boost motion-blur only on High inked without DoF blur; none on Low, ?look=original, or reduced motion", () => {
+  it("mounts neither motion blur nor DoF on any look or tier", () => {
     const of = (c: number, o: Parameters<typeof buildWorld>[1] = {}) => nodes(c, o).filter((n) => n.effect === "depth-of-field" || n.effect === "motion-blur");
-    const high = of(1);
-    expect(high.map((n) => n.effect)).toEqual(["motion-blur"]);
-    for (const n of high) expect(validatePostEffectNode(n as never) ?? []).toEqual([]);
-    expect(high[0]!.intensity).toBe(BOOST_BLUR);
+    expect(of(1)).toEqual([]);
     expect(of(1, { low: true })).toEqual([]);
     expect(of(1, { look: "original" })).toEqual([]);
     expect(of(1, { reducedMotion: true })).toEqual([]);

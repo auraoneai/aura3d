@@ -584,7 +584,7 @@ export function buildWorld(track: Track, quality: "high" | "low" = "high", lookI
   /* Crisp grounded contact shadows under the hovering reactor craft */
   if (look.post.contactShadows) b.add(effects.contactShadows({ length: 0.65, thickness: 0.1, steps: 16, intensity: 1 }));
   if (look.post.ssr !== null && look.post.ssr !== undefined) b.add(effects.screenSpaceReflections({ name: "ssr", intensity: look.post.ssr, maxDistance: 72, roughness: 0.28, thickness: 0.32 }));
-  if (look.post.motionBlur !== null) b.add(effects.motionBlur({ name: "motion blur", intensity: look.post.motionBlur, samples: 8 }));
+  // No motion blur node: 6.4.2 never drew it here, and its velocity pass draws every moving object a second time.
   if (look.post.chromaticAberration !== null) b.add(effects.chromaticAberration({ name: "chromatic aberration", intensity: look.post.chromaticAberration }));
   if (look.post.grain !== null) b.add(effects.filmGrain({ name: "film grain", intensity: look.post.grain }));
   if (look.post.godRays !== null) b.add(effects.godRays({ name: "god rays", source: "sun", intensity: look.post.godRays, decay: 0.95, samples: 48, color: "#ffb88c" }));

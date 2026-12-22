@@ -501,14 +501,11 @@ export function buildWorld(options: WorldOptions): World {
   // SO47-P1 grain on every tier but Low (PRD §6.4).
   if (row.post.grain && high && !off.has("grain")) builder.add(effects.filmGrain({ name: "grain", intensity: row.post.grain.intensity, size: row.post.grain.size }));
   // SO47-P2 (High gouache only): boost chromatic aberration starts at 0 and is driven at runtime through app.post.setEffect.
-  // 6.0 uplift: camera motion blur from the cinematic chain at a racing shutter, raised while boosting (post director);
-  // High gouache only, never under reduced motion (`?off=motionblur` removes it). Depth of field stays off.
+  // High gouache only; depth of field stays off.
   if (look === "gouache" && high && !options.reducedMotion && !off.has("boostpost")) {
     builder.add(effects.chromaticAberration({ name: "boost-ca", intensity: 0 }));
   }
-  if (look === "gouache" && high && !options.reducedMotion && !off.has("motionblur")) {
-    builder.add(effects.motionBlur({ name: "speed-blur", intensity: RACING_MOTION_BLUR.intensity, shutter: RACING_MOTION_BLUR.cruise * RACING_MOTION_BLUR.shutter, maxBlur: RACING_MOTION_BLUR.maxBlur }));
-  }
+  // No motion blur node: 6.4.2 never drew it here, and its velocity pass draws every moving object a second time.
 
   /* ---- track, rails, islands, ramps, loops ---- */
   const course = buildCourse(high ? 1.3 : 2.1);
@@ -1055,7 +1052,7 @@ export function buildWorld(options: WorldOptions): World {
   return {
     scene: builder,
     bind(app: AuraApp): WorldRuntime {
-      return bindRuntime(app, { vehicle, riders, idolRiders: idolBikes ? idolRiders : null, meteors, dustBase, dustUp, dustItems, exhaust: EXHAUST, quads: spriteQuads, ghost: Boolean(options.ghost), reducedMotion: Boolean(options.reducedMotion), motionBlur: look === "gouache" && high && !options.reducedMotion && !off.has("motionblur"), look, high, headlight: look === "gouache" && !off.has("headlight") && !off.has("lights"), riderShadows, dustPlume: dustPlumeEnabled, boostShockwave, deferredNodes });
+      return bindRuntime(app, { vehicle, riders, idolRiders: idolBikes ? idolRiders : null, meteors, dustBase, dustUp, dustItems, exhaust: EXHAUST, quads: spriteQuads, ghost: Boolean(options.ghost), reducedMotion: Boolean(options.reducedMotion), motionBlur: false, look, high, headlight: look === "gouache" && !off.has("headlight") && !off.has("lights"), riderShadows, dustPlume: dustPlumeEnabled, boostShockwave, deferredNodes });
     }
   };
 }
@@ -1070,7 +1067,7 @@ interface BindInput {
   readonly dustUp: Float32Array;
   readonly ghost: boolean;
   readonly reducedMotion: boolean;
-  /** 6.0: the scene carries the `speed-blur` motion-blur stage (High gouache, not reduced motion). */
+  /** 6.0: the scene carries a motion-blur stage. */
   readonly motionBlur: boolean;
   readonly dustItems: ReturnType<typeof collectibles>;
   readonly exhaust: number;

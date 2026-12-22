@@ -607,7 +607,7 @@ export function buildLook(world: { blocks: readonly Block[]; buildings: readonly
         // 6.0 pass 2: 0.58 -> 0.85; SSR reads each pixel's roughness now, so dry asphalt stays matte
         b.add(effects.screenSpaceReflections({ name: "ssr", intensity: 0.85, maxDistance: 36, roughness: 0.2, thickness: 0.28 }));
         b.add(effects.filmGrain({ name: "grain", intensity: row.grain }));
-        if (!opts.reducedMotion) b.add(effects.motionBlur({ name: "motion-blur", shutter: SHIFT_MOTION_BLUR.shutter, maxBlur: SHIFT_MOTION_BLUR.maxBlur }));
+        // No motion blur node: 6.4.2 never drew it here, and its velocity pass draws every moving object a second time.
       }
       if (opts.aa !== false) b.add(effects.antiAlias({ name: "aa", mode: "fxaa" }));
     }

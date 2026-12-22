@@ -2,7 +2,6 @@
  * Aura3D 6.4.1 Championship Links Enhancements for Aura Links 3D.
  *
  * Genuinely mounts and updates Aura3D 6.4.1 subsystems & materials:
- *   - `world.grass` (lush fairway/rough grass fringes grounded to hole terrain)
  *   - `world.pcg` (procedural perimeter rock/flora scatter along fairways with full fairway/green/bunker/water blockers)
  *   - `shadows.vsm` (6-level Virtual Shadow Map clipmap controller & sun-snapping)
  *   - `audio.acoustics` (open-air links wind & crisp club-strike direct-path acoustics)
@@ -56,35 +55,7 @@ export function createLinksV64Enhancements(
   const rightZ = fwdX;
   const sunDir: readonly [number, number, number] = [0.46, 0.72, 0.52];
 
-  // 1. world.grass — lush fairway/rough grass fringes around greens & tee boxes (skipped on lunar regolith)
-  if (theme !== "lunar") {
-    const grassBoundsMinX = Math.max(minX, Math.min(tx, cx) - 34);
-    const grassBoundsMaxX = Math.min(maxX, Math.max(tx, cx) + 34);
-    const grassBoundsMinZ = Math.max(minZ, Math.min(tz, cz) - 24);
-    const grassBoundsMaxZ = Math.min(maxZ, Math.max(tz, cz) + 28);
-    const tipColor = theme === "volcanic" ? "#b6a256" : theme === "alpine" ? "#a6dc68" : "#9edb56";
-
-    const linksGrass = world.grass({
-      id: `links-grass-h${hole.number}`,
-      name: `links-grass-h${hole.number}`,
-      heightAt: (x, z) => terrain.height(x, z),
-      bounds: { min: [grassBoundsMinX, grassBoundsMinZ], max: [grassBoundsMaxX, grassBoundsMaxZ] },
-      resolution: 65,
-      density: { low: 0, medium: 10, high: 18, ultra: 24 },
-      radius: { low: 14, medium: 26, high: 40, ultra: 54 },
-      bladeHeight: [0.16, 0.36],
-      bladeWidth: 0.032,
-      colorFromTerrain: true,
-      tipColor,
-      // The rough only: fairway, tee and green stay mown.
-      exclude: [
-        { kind: "spline", spline: world.spline(hole.layout.path.map(([px, pz]) => [px, terrain.height(px, pz), pz])), width: hole.layout.fairwayWidth * 1.15 },
-        { kind: "circle", center: [tx, tz], radius: 9 },
-        { kind: "circle", center: [cx, cz], radius: hole.layout.greenRadius * 1.25 }
-      ]
-    });
-    nodes.push(linksGrass);
-  }
+  // 1. No `world.grass` here: 6.4.2 never drew it, and it costs more frame time than this scene has to spare.
 
   // 2. world.pcg — procedural perimeter rock & rough shrub scatter strictly outside fairway, tee, green, bunkers & ponds
   const fairwaySpline: AuraVec3[] = hole.layout.path.map(([px, pz]) => [px, terrain.height(px, pz), pz]);

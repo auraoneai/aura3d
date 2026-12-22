@@ -48,7 +48,7 @@ describe("CD-09 post plan", () => {
     expect(storm.some((n) => n.kind === "lensflare" && n.name === SUN_FLARE_ID)).toBe(true);
     const original = json(lookNodes(CUMULUS_LOOK[1]));
     expect(storm.some((n) => n.effect === "depth-of-field" || n.effect === "cinematic-film")).toBe(false);
-    expect(storm.some((n) => n.effect === "motion-blur" && n.shutter === 0.35)).toBe(true);
+    expect(storm.some((n) => n.effect === "motion-blur")).toBe(false);
     expect(original.some((n) => n.kind === "lensflare" || n.effect === "volumetric-fog" || n.effect === "depth-of-field" || n.effect === "cinematic-film" || n.effect === "motion-blur")).toBe(false);
     expect(CUMULUS_FLARE_ELEMENTS[0].color).toBe("#ffe2b8");
   });

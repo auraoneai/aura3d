@@ -3,7 +3,6 @@
  * Crack-of-the-Bat Spatial Acoustics & Anti-Repeating Brick/Stonework Pack.
  *
  * Wires genuine Aura3D 6.4.1 subsystems:
- * - `world.grass` (lush outfield & warning-track grass tufts outside the dirt infield diamond)
  * - `shadows.vsm` (open-air ballpark sunlight Virtual Shadow Map + live camera snapping)
  * - `text.gpu` (Slug layout + `reshape()` driving a forward-facing shared-atlas SDF `text3D` scoreboard header)
  * - `audio.acoustics` (open ballpark crack-of-the-bat spatial acoustics, direct path & retarded-time Doppler)
@@ -25,7 +24,7 @@ import { PARK_LOOKS } from "../art/look";
 import { DUGOUT_SPOTS, scoreboardPlacement, type ParkId, type ParkSpec } from "./rules";
 
 /* ========================================================================== */
-/* 1. Scene Nodes: `world.grass`, `shadows.vsm`, `text.gpu`, `material.hexTile` */
+/* 1. Scene Nodes: `shadows.vsm`, `text.gpu`, `material.hexTile` */
 /* ========================================================================== */
 
 export const DIAMOND_GPU_BOARD_ID = "diamond-v64-scoreboard-text";
@@ -49,16 +48,6 @@ const PARK_BRICK_COLORS: Readonly<Record<ParkId, string>> = {
   ivy: "#8f3f30",
   dome: "#4d5662",
   lunar: "#5d6270"
-};
-
-/** Close to the mown turf under it: sunlit blades catch far more light than the ground, so a pale tip reads as white specks. */
-const PARK_GRASS_TIP: Readonly<Record<ParkId, string>> = {
-  sandlot: "#1f5a14",
-  skyline: "#1c4a1c",
-  canyon: "#4a5a20",
-  ivy: "#1c5216",
-  dome: "#1c4c28",
-  lunar: "#4a4f5c"
 };
 
 export function buildDiamondV64SceneNodes(
@@ -89,30 +78,7 @@ export function buildDiamondV64SceneNodes(
     sunDirection
   };
 
-  // 2. Outfield warning-track & lush grass tufts outside the dirt infield diamond (`world.grass`)
-  const outfieldGrass = world.grass({
-    id: `diamond-${park.id}-outfield-grass`,
-    name: `diamond-${park.id}-outfield-grass`,
-    heightAt: () => 0,
-    bounds: {
-      min: [-52, -Math.min(78, park.fenceCenter - 3.5)],
-      max: [52, -16]
-    },
-    resolution: options.lowTier || options.reducedMotion ? 33 : 49,
-    density: park.id === "lunar"
-      ? { low: 1, medium: 2, high: 4, ultra: 6 }
-      : { low: 4, medium: 12, high: 20, ultra: 28 },
-    radius: { low: 24, medium: 42, high: 62, ultra: 84 },
-    bladeHeight: park.id === "lunar" ? [0.03, 0.07] : [0.04, 0.1],
-    bladeWidth: 0.032,
-    colorFromTerrain: false,
-    tipColor: PARK_GRASS_TIP[park.id] ?? "#68b044",
-    exclude: [
-      // Exclude the dirt infield diamond & pitcher's mound cleanly
-      { kind: "circle", center: [0, -12.73], radius: 20.5 },
-      { kind: "circle", center: [0, 0.4], radius: 8.5 }
-    ]
-  });
+  // 2. No `world.grass` here: 6.4.2 never drew it, and it costs more frame time than this scene has to spare.
 
   // 3. Forward-facing (+Z toward home plate & broadcast camera) outfield scoreboard typography (`text.gpu` + SDF `text3D`)
   const sb = scoreboardPlacement(park);
@@ -198,7 +164,7 @@ export function buildDiamondV64SceneNodes(
     );
   }
 
-  return [vsm, outfieldGrass, boardHeaderNode, ...backstopNodes];
+  return [vsm, boardHeaderNode, ...backstopNodes];
 }
 
 export function snapDiamondVsm(cameraPosition: AuraVec3): void {

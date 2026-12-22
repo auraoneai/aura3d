@@ -524,9 +524,7 @@ function addInkedRig(builder: Scene, chapter: number, options: BuildOptions): vo
   builder.add(effects.vignette({ intensity: 0.22 }));
   if (!options.low) builder.add(effects.filmGrain({ intensity: 0.03 }));
   // DG-P4: boost motion blur only (High tier, never on reduced motion); no DoF blur so distant dunes and rings stay crisp.
-  if (!options.low && !options.reducedMotion) {
-    builder.add(effects.motionBlur({ name: "silt boost blur", intensity: BOOST_BLUR }));
-  }
+  // No motion blur node: 6.4.2 never drew it here, and its velocity pass draws every moving object a second time.
 }
 
 /** DG-P4: legacy SEQUENCE_DOF constant retained for exports; DoF stays off so gameplay horizons remain crisp. */
