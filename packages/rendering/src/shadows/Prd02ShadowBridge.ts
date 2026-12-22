@@ -287,6 +287,12 @@ export function prd02SunDirection(source: SourceLike): readonly [number, number,
   return [direction[0] / length, direction[1] / length, direction[2] / length];
 }
 
+/** Custom shaders (and every material without generated programs) sample one cascade per item; generated and graph ones choose per fragment. */
+function singleLevelReceiver(item: RenderItem): boolean {
+  const graph = (baseMaterialOf(item) as { readonly graphMaterial?: boolean } | undefined)?.graphMaterial;
+  return graph !== true && (graph === false || !programCacheSlot.provided);
+}
+
 function baseMaterialOf(item: RenderItem): { readonly requiredUniforms?: readonly string[] } | undefined {
   const material = item.material as { baseMaterial?: unknown; requiredUniforms?: readonly string[] } | undefined;
   if (!material) return undefined;
@@ -734,7 +740,7 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
     // GU47 eint (EB-3): local (spot / point) tiles render here too; the forward pass samples them.
     localLights: localLights.map((light) => lowTier && light.input.size === undefined && !light.input.cubeBlock
       ? { ...light.input, size: LOW_TIER_LOCAL_TILE_SIZE } : light.input),
-    ...(config.vsm && input.receivers ? { vsmReceivers: input.receivers } : {}),
+    ...(config.vsm && input.receivers ? { vsmReceivers: input.receivers, vsmSingleLevelReceiver: singleLevelReceiver } : {}),
     flags: input.flags,
     tier,
     ...(cascadeUse ? { cascadeUse } : {})

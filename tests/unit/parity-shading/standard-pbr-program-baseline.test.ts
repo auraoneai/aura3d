@@ -17,6 +17,7 @@ import { GENERATED_PBR_MATERIAL_LAYOUT } from "../../../packages/rendering/src/w
  * (2026-12-21): the lit diffuse term became the energy-preserving Oren-Nayar of KHR_materials_diffuse_roughness. Each hash
  * covers vertex source, a NUL byte and fragment source. Slot-free variants must continue
  * to omit the three extra samplers, even when the shared lighting implementation changes.
+ * The rect WGSL entry was re-recorded when punctual shadows moved out of the area-light sample loop.
  * Print with A3D_PRINT_PROGRAM_BASELINE=1 after reviewing shader and layout changes.
  */
 const flags: QrFlags = { values: {}, on: () => true };
@@ -77,7 +78,7 @@ const EXPECTED: Readonly<Record<string, string>> = {
   "lit-shadowed:glsl300es": "08fccb5c00056016aaa7aa3db6196783a024be38db863037cf5dcdcac3ef3e4e",
   "lit-shadowed:wgsl": "3af20ed923ea420fa9aa08097adcc3c7ff3631c7da1379d3536bdaebada97eaa",
   "lit-point-spot-rect:glsl300es": "68bea40608ac76e5a4bc2971da0366dfcec28331f4934408a2e0259847d72869",
-  "lit-point-spot-rect:wgsl": "94dc874f62b825a4ceb5ccd1aa8076be08e6d6662995b065258a1a40bc21eacc",
+  "lit-point-spot-rect:wgsl": "1d2144943dc84739ff56fbb6449d1b795f83e8a9b6b23ae725297f5f87e6d067",
   "lit-fog:glsl300es": "38b50cdefad9ea96082cce9110e96c0ee93e174364e0dcf7b6545222cc5134d2",
   "lit-fog:wgsl": "cecad48296e4f34dc99f73e8bae421f0a9748b3dff37cf0bac6908d1be4695ac",
   "lit-environment:glsl300es": "6d5a3ac9deacb0a83ed2b23e30f4b7978e224b06ac0c3b7f2507aaf1a6f33674",

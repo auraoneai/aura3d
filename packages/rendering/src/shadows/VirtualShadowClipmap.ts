@@ -113,6 +113,12 @@ export interface VirtualClipmapFrameInput {
   readonly casters: readonly RenderItem[];
   /** Visible receivers; absent means every page of each level's frustum slice is needed. */
   readonly receivers?: readonly RenderItem[];
+  /**
+   * True for a receiver that samples ONE level over its whole surface (a custom shader with the single-map lookup)
+   * instead of choosing a level per fragment. It needs that level's pages wherever it is in view, not only inside the
+   * level's depth slice: an undrawn page reads as solid shadow.
+   */
+  readonly singleLevelReceiver?: (item: RenderItem) => boolean;
   /** Cap on levels (runtime governor / cascade budget). */
   readonly maxLevels?: number;
   /** Identity of each level's render target (two packed levels share one); a new target invalidates the level. */
@@ -287,9 +293,9 @@ export class VirtualShadowClipmap {
     const removed: CasterSnapshot[] = [];
     for (const [item, snapshot] of this.casters) if (!seen.has(item)) { removed.push(snapshot); this.casters.delete(item); }
     const receiverBoxes = input.receivers
-      ?.map((item) => itemWorldBounds(item))
-      .filter((b): b is { min: Vec3; max: Vec3 } => b !== null && !outsideFrustum(b, vp))
-      .map((b) => ({ world: b, box: lightBox(b, basis) }));
+      ?.map((item) => ({ bounds: itemWorldBounds(item), single: input.singleLevelReceiver?.(item) === true }))
+      .filter((b): b is { bounds: { min: Vec3; max: Vec3 }; single: boolean } => b.bounds !== null && !outsideFrustum(b.bounds, vp))
+      .map((b) => ({ box: lightBox(b.bounds, basis), single: b.single }));
     const eyeX = dot(input.eye, basis.right), eyeY = dot(input.eye, basis.up), eyeZ = dot(input.eye, basis.forward);
     const plans: VirtualClipmapLevelPlan[] = [];
     let previousSplit = near;
@@ -380,13 +386,13 @@ export class VirtualShadowClipmap {
       // The receivers sample the last level for everything past its split too, so its slice runs to the camera's far plane:
       // a page left out there was never cleared and read as solid shadow on the far ground.
       const sliceNear = previousSplit, sliceFar = l === count - 1 ? Infinity : splitFar;
-      let slice: { x0: number; x1: number; y0: number; y1: number } | null = null;
-      if (inv) {
+      const frustumSlice = (from: number, to: number): { x0: number; x1: number; y0: number; y1: number } | null => {
+        if (!inv) return null;
         let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
         const camFar = input.camera.far ?? 200;
         for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
           const n = unproject(inv, x, y, -1), f = unproject(inv, x, y, 1);
-          for (const dist of [sliceNear, Math.min(sliceFar, camFar)]) {
+          for (const dist of [from, Math.min(to, camFar)]) {
             const t = Math.max(0, Math.min(1, (dist - near) / Math.max(1e-6, camFar - near)));
             const p: Vec3 = [n[0] + (f[0] - n[0]) * t, n[1] + (f[1] - n[1]) * t, n[2] + (f[2] - n[2]) * t];
             const px = dot(p, basis.right), py = dot(p, basis.up);
@@ -394,11 +400,14 @@ export class VirtualShadowClipmap {
           }
         }
         x0 = Math.min(x0, eyeX); x1 = Math.max(x1, eyeX); y0 = Math.min(y0, eyeY); y1 = Math.max(y1, eyeY);
-        slice = { x0, x1, y0, y1 };
-      }
+        return { x0, x1, y0, y1 };
+      };
+      const slice = frustumSlice(sliceNear, sliceFar);
+      const wholeView = receiverBoxes?.some((receiver) => receiver.single) ? frustumSlice(near, Infinity) : null;
       if (receiverBoxes) {
-        for (const { box } of receiverBoxes) {
-          const r = slice ? { x0: Math.max(box.x0, slice.x0), x1: Math.min(box.x1, slice.x1), y0: Math.max(box.y0, slice.y0), y1: Math.min(box.y1, slice.y1) } : box;
+        for (const { box, single } of receiverBoxes) {
+          const clip = single ? wholeView : slice;
+          const r = clip ? { x0: Math.max(box.x0, clip.x0), x1: Math.min(box.x1, clip.x1), y0: Math.max(box.y0, clip.y0), y1: Math.min(box.y1, clip.y1) } : box;
           if (r.x0 > r.x1 || r.y0 > r.y1) continue;
           markRange(r, needed, 1);
         }

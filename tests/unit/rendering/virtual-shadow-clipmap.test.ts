@@ -180,6 +180,27 @@ describe("VirtualShadowClipmap page planning", () => {
     expect(missing).toEqual([]);
   });
 
+  it("a receiver that samples one level gets that level's pages over its whole visible surface", () => {
+    const ground = { geometry: Geometry.box(), modelMatrix: trs(0, -0.05, 0, 400, 0.1, 400), label: "ground", castShadow: false } as unknown as RenderItem;
+    const view = camera();
+    const missingPastSplit = (single: boolean) => {
+      const level = new VirtualShadowClipmap(VSM).plan({
+        camera: { viewProjectionMatrix: view.viewProjectionMatrix, near: 0.1, far: 300 }, eye: [0, 6, 24], lightDirection: [-0.4, -0.8, -0.45], mapSize: 2048,
+        casters: [box(0, 20)], receivers: [ground], ...(single ? { singleLevelReceiver: () => true } : {})
+      }).levels[1]!, m = level.fit.viewProjection;
+      let missing = 0;
+      for (let depth = Math.ceil(level.fit.splitFar); depth < 80; depth += 1) for (let x = -20; x <= 20; x += 4) {
+        const z = 24 - depth, px = (m[0]! * x + m[8]! * z + m[12]!) * level.pagesPerAxis, py = (m[1]! * x + m[9]! * z + m[13]!) * level.pagesPerAxis;
+        if (Math.abs(x) > depth * 0.9 || Math.min(px, py) < 0 || Math.max(px, py) >= level.pagesPerAxis) continue;
+        if (!level.rects.some((r) => px >= r.px0 && px < r.px1 && py >= r.py0 && py < r.py1)) missing += 1;
+      }
+      return missing;
+    };
+    expect(missingPastSplit(true)).toBe(0);
+    // Per-fragment receivers move to the next level there, so those pages stay undrawn for them.
+    expect(missingPastSplit(false)).toBeGreaterThan(0);
+  });
+
   it("a moved caster re-renders only the pages under its old and new footprint", () => {
     const clip = new VirtualShadowClipmap(VSM);
     const mover = box(0, 0);
@@ -376,6 +397,17 @@ describe("shadows.vsm through the bridge and the shadow system", () => {
     const moved = [floor(), { ...items[1]!, modelMatrix: new Float32Array(trs(0.5, 0.5, 0)) } as RenderItem];
     const third = frame(moved);
     expect(third.variancePassCount).toBeGreaterThan(0);
+  });
+
+  it("a sky dome around the camera never casts into the clipmap", () => {
+    const device = new MockRenderDevice();
+    const dome = { geometry: Geometry.box(), modelMatrix: trs(0, 0, 0, 1040, 1040, 1040), label: "dome" } as unknown as RenderItem;
+    device.beginFrame(1280, 720);
+    executePrd02BridgedShadowMap({ device, source: { shadow: { enabled: true, prd02Shadows }, collectedLights: [light("directional", "sun")] } as never, items: [floor(), box(0, 0), dome], receivers: [floor()], camera: camera(), flags: FLAGS_ON });
+    const labels = device.drawCommands.map((command) => String(command.label));
+    expect(labels.some((label) => label.includes("box-0-0"))).toBe(true);
+    expect(labels.some((label) => label.includes("dome"))).toBe(false);
+    device.endFrame();
   });
 
   it("without vsm the cascade path is unchanged (no virtualShadowMap row)", () => {
