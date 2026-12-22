@@ -1452,7 +1452,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/app/createAuraAppCore.ts",
-          "sha256": "d70561c1baeb084dd94302167d0be13cba32df857ec49efe0d6c3f0c4b67e4c8"
+          "sha256": "8e4e597af4536d10578c626a8efbf66cba2d45b98bd71f8ac3e273cc658d5350"
         },
         {
           "path": "packages/engine/src/agent-api/app/runtimeNodes.ts",
@@ -1496,15 +1496,15 @@
         },
         {
           "path": "packages/engine/src/agent-api/compiler/renderInput.ts",
-          "sha256": "939fa25ed371f86007938bf325cce62c1d831b46d9174d447ad4756c25b27380"
+          "sha256": "a90801a5bdd54b0b5c88f7914d610e1afd41790bd5bcd5c4abe1299d5f206adb"
         },
         {
           "path": "packages/engine/src/agent-api/compiler/renderer.ts",
-          "sha256": "dda27f41d0147151f4ebad556aec8a142737ffacd5852ce005730e258fb3cd30"
+          "sha256": "bab00939d8601be4cf3912592d45d0af66d2bf904bca1882fc1ca5b7308d7341"
         },
         {
           "path": "packages/engine/src/agent-api/compiler/compileScene.ts",
-          "sha256": "ade5c3b9b15486ea00f1208c473474ea9cf2888b910dcac4a1aaf878042e2de8"
+          "sha256": "1a92757a901f9f464161a766caecef832c80810e1aea146a2626fbdaddac78ba"
         },
         {
           "path": "packages/engine/src/production-runtime/TypedGLBActor.ts",
@@ -2583,7 +2583,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/RootRuntimeSupport.ts",
-          "sha256": "7335865c9f4d0182079a392b1c631caf6f6f216b325275d84fd8f6a3ae6f1e6d"
+          "sha256": "e9eb187c1b1e9dde4fdb32a2cf5a6bff4632c20f3022b17ad5979e5c7bf59b4c"
         }
       ],
       "regions": [
@@ -2653,7 +2653,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/RootRuntimeSupport.ts",
-          "sha256": "7335865c9f4d0182079a392b1c631caf6f6f216b325275d84fd8f6a3ae6f1e6d"
+          "sha256": "e9eb187c1b1e9dde4fdb32a2cf5a6bff4632c20f3022b17ad5979e5c7bf59b4c"
         }
       ],
       "regions": [
@@ -2739,7 +2739,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/RootRuntimeSupport.ts",
-          "sha256": "7335865c9f4d0182079a392b1c631caf6f6f216b325275d84fd8f6a3ae6f1e6d"
+          "sha256": "e9eb187c1b1e9dde4fdb32a2cf5a6bff4632c20f3022b17ad5979e5c7bf59b4c"
         },
         {
           "path": "packages/engine/src/production-runtime/ModelMaterialOverrides.ts",

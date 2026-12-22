@@ -60,7 +60,7 @@ and device-pixel-ratio change across three distinct backing stores, so a resize
 cannot silently drop the chain to a direct render.
 
 This contract covers software WebGL2 only. The real-GPU captures for post-processing on WebGL2 and WebGPU come from
-`examples/post-chain-verify/`.
+`examples/post-chain-verify/` ([capture summary](../../evidence/gpu-verify/6.5.0/summary.json)).
 
 ## Temporal anti-aliasing
 
@@ -77,7 +77,7 @@ This contract covers software WebGL2 only. The real-GPU captures for post-proces
   instead on a tier that can multisample (`FXAA_OVERRIDDEN_BY_MSAA`).
 - Call `app.camera.cut()` on hard camera cuts so the old image does not smear into the new one.
 - Medium TAA is not free: on the test Mac (Apple M6) it measured 1.21 times the frame time of 4x MSAA on WebGL2 and 1.31
-  times on WebGPU. Choose `"msaa"` if that matters more to you than shimmer.
+  times on WebGPU ([capture summary](../../evidence/gpu-verify/6.5.0/summary.json)). Choose `"msaa"` if that matters more to you than shimmer.
 
 ## Depth of field and outlines
 

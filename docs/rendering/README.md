@@ -398,8 +398,9 @@ that exceeds the GPU's storage limit is traced on the CPU and reports `GI_GPU_SC
 base-colour textures contribute their real colours. `app.diagnostics().renderer.runtime.sceneLighting` reports the tracing
 backend and convergence.
 
-All four were captured on a real Apple GPU on both backends with the expected images. The WebGPU cases measured 6 to 7 ms
-of GPU time per frame, above the 4 ms goal, so budget for that.
+All four were captured on a real Apple GPU on both backends with the expected images. The DDGI and radiance-cache room
+scenes measured 6.8 and 6.6 ms of GPU time per frame on WebGPU, above the 4 ms goal, so budget for that
+([capture summary](../../evidence/gpu-verify/6.5.0/summary.json)).
 
 `lighting.clustered` uses fixed 64 px tiles and at most 64 lights per cluster; other values are clamped with a
 `CLUSTERED_LIGHTING_*` warning.
@@ -471,8 +472,7 @@ export const app = createAuraApp("#app", {
 ```
 
 - **Exposure.** Preset exposures (earth 0.35, golden hour 0.4, dusk 0.55, mars 0.4, titan 0.45) are calibrated for the
-  default ACES/AgX output, so a default sky lands in the same brightness range as `sky.gradient`. If you raised `exposure`
-  to brighten the old, darker presets, remove that.
+  default ACES/AgX output, so a default sky lands in the same brightness range as `sky.gradient` without tuning.
 - **Light.** The sky lights the scene (`captureEnvironment`, default on). Without a sky, `world.clouds` is lit by a neutral
   daylight sun.
 - **Clouds.** `sky.hillaire({ volumetricClouds: true })` takes the cumulus defaults, or pass `world.clouds` options. There is
@@ -1010,5 +1010,6 @@ Skinning and morph rendering: [skinning and morphs](skinning-and-morphs.md). Con
 
 ## Claims
 
-Rendering claims need pixel evidence: read [rendering proof required](../agents/rendering-proof-required.md) and
+The feature captures mentioned on this page ran on one Apple M6 Mac; [the summary](../../evidence/gpu-verify/6.5.0/summary.json) lists them per area, with what is
+still open. Rendering claims need pixel evidence: read [rendering proof required](../agents/rendering-proof-required.md) and
 [claims and boundaries](../agents/claims-and-boundaries.md) before writing README, showcase or release text.

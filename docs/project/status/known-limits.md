@@ -22,11 +22,13 @@ in-game workarounds in [future-engine-work.md](../future-engine-work.md#after-56
 
 Most features that earlier versions listed here as missing now draw on WebGL2 and WebGPU. What remains:
 
-- **GPU coverage is one machine.** The 6.5 feature captures ran on an Apple M6 Mac in headless Chrome. Windows GPUs, phones
+- **GPU coverage is one machine.** The 6.5 feature captures ran on an Apple M6 Mac in headless Chrome
+  ([summary](../../../evidence/gpu-verify/6.5.0/summary.json): 711 of 726 cases passed). Windows GPUs, phones
   and XR headsets were not measured.
 - **Medium-tier TAA costs more than the 1.1x goal.** It measured 1.21 times the frame time of 4x MSAA on WebGL2 and 1.31 times
   on WebGPU. The image is right. Use `effects: { antiAlias: "msaa" }` if you need the time back.
-- **Traced GI costs 6 to 7 ms of GPU time per frame on WebGPU** in the DDGI and radiance-cache room scenes, above the 4 ms goal.
+- **Traced GI is over its cost goal on WebGPU:** 6.8 ms of GPU time per frame in the DDGI room scene and 6.6 ms with the
+  radiance cache, against 4 ms.
   On WebGL2 the rays run on the CPU inside a time budget, so large scenes converge more slowly.
 - **`shadows.vsm` with a variance-filtered sun on WebGPU** showed solid shadow near the left and right horizon. A fix is in, with
   a unit test, and is waiting for a GPU recapture.
@@ -36,7 +38,7 @@ Most features that earlier versions listed here as missing now draw on WebGL2 an
 - **One textured area light per frame** is sampled per pixel; others emit their average colour. Textured sphere lights always do.
 - **At most 6 local lights cast shadows at once**, and a two-sided panel uses two of them. Classic materials
   (`lambert`, `phong`, `toon`), `material.custom` and node materials receive the sun's shadow only.
-- **One textured surface can still cast a solid shadow:** a third-party alpha shader feature with no depth twin, or a custom
+- **Some cut-out casters still cast a solid shadow:** a third-party alpha shader feature with no depth twin, or a custom
   shader with no alpha output (`DEPTH_ALPHA_MASK_DEGRADED`).
 - **FBX custom plug-in constraints** cannot be converted, because the file holds no solver for them.
 - **`physics.shatter` and `physics.vehicle`** have unit tests but no GPU capture.
@@ -66,19 +68,11 @@ have these limits. Upgrade notes and opt-outs: [`docs/migration/5-to-6.md`](../.
 
 ## three.js r187 parity limits
 
-5.9.0 adds capabilities but is not a full parity claim. See the [execution checkpoint](../../comparisons/threejs-r187-parity/plan/PR-1414-FULL-PARITY-AND-PRODUCTION.md#current-execution-status--remaining-work) for current evidence and open checks.
-
-In the 5.8.0 snapshot, of 798 three.js 0.187.0
-capabilities, 301 are equivalent, 364 weaker, 86 missing and 47 not applicable. Its rendered evidence is software
-only (SwiftShader WebGL2 and software WebGPU), so it supports no claim about a real GPU, a phone, WebGPU on hardware
-or an XR headset. Defects left open in that snapshot: the `frame-cost.spec.ts` "cube: auto quality" CPU gate (1.0 ms
-against a 0.5 ms target); dark banding on WebGL2 with `output.toneMapping: "none"`; the WebGPU tone pass ignoring
-the Khronos neutral curve; NEAREST glTF samplers filtered linearly on WebGL2; `lights.point({ decay })` and
-`filter: "pcss"`/`lightSize` not read; transmission drawing flat grey; runtime node handles going stale after a
-scene-replacing `add`; 76 root builder members losing their JSDoc in built declarations. Not reached: GTAO, SSAO,
-SSR and depth of field, SkinnedMesh bind modes, TransformControls rendering, most glTF material extension renderer
-work, and XR on a real session. What existing apps see is in
-[games-update-threejs-parity.md](../../archive/migration/games-update-threejs-parity.md) (archived).
+The [parity matrix](../../comparisons/threejs-r187-parity/README.md) audits 798 three.js 0.187.0 capabilities: 717
+equivalent, 34 weaker, 0 missing and 47 not applicable. Check the `weaker` rows in
+[`matrix.csv`](../../comparisons/threejs-r187-parity/matrix.csv) before you port a niche feature. "Equivalent" means the
+feature exists and behaves the same in the matrix's own evidence, much of which is software rendering; it is not a claim
+about speed or about every GPU. XR on a real headset is still open.
 
 ## Evidence dating
 

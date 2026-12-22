@@ -33,7 +33,7 @@
               ["Based on", "OpenGL ES 3.0", "Direct3D 12, Metal and Vulkan era APIs"],
               ["Shader language", "GLSL ES 3.00 (+ <code>#include &lt;a3d_ssr&gt;</code>)", "WGSL (+ 341+ <code>tsl.*</code> nodes &amp; <code>#include &lt;a3d_ssr&gt;</code>)"],
               ["Compute shaders", "No", "Yes — <code>tsl.compute</code> &amp; <code>app.compute.dispatchIndirect</code>"],
-              ["Anti-aliasing &amp; SSR", "Per-pixel <code>ssrMaterialGuides</code> (single-sample &amp; 4&times; MSAA)", "Instancing-safe native WebGPU TAA + per-pixel <code>ssrMaterialGuides</code>"],
+              ["Anti-aliasing &amp; SSR", "TAA by default from medium quality, plus per-pixel <code>ssrMaterialGuides</code> (single-sample &amp; 4&times; MSAA)", "TAA by default from medium quality, plus per-pixel <code>ssrMaterialGuides</code>"],
               ["6.1.4 verified receipt", "M4 Max CPU -48% to -68% (shader-water 0.7 ms beats Three.js); SwiftShader 5&times; faster baseline, 2&times; faster skinned, beats game-loop", "35/35 Metal-3 WebGPU PASS (0 errors, 0 steady-frame allocations); water 0.50 ms, PBR 1.30 ms, 10k forest 2.20 ms (7 draws)"],
               ["Global support (caniuse)", "About 97%", "About 87%, plus about 2% partial"],
               ["Secure context required", "No", "Yes (HTTPS)"]
@@ -86,10 +86,10 @@
         }
       ],
       "faq": [
-        ["How fast are WebGPU and WebGL2 in Aura3D?", "On real Apple Metal-3 WebGPU, Aura3D passes 35/35 Playwright checks (100%) with 0 console errors, 0 steady-frame GPU allocations, instancing-safe WebGPU TAA, shader-water in 0.50 ms, pbr-viewer in 1.30 ms, and 10,000-instance forest in 2.20 ms using 7 draws. On WebGL2, release 6.1.4 cut CPU frame time by 42% to 80%: Apple M4 Max Metal WebGL2 baseline drops to 0.10 ms (-67%), game-loop to 0.5-0.6 ms (-63%), skinned-character to 1.2 ms (-68%, GL calls 338 to 180), and shader-water totalMs to 0.7 ms (beating Three.js 0.9-1.0 ms); on SwiftShader software WebGL2, Aura3D is 5x faster on baseline, 2x faster on skinned-character, and beats Three.js on game-loop. External Windows and mobile GPU cells remain open."],
+        ["How fast are WebGPU and WebGL2 in Aura3D?", "On real Apple Metal-3 WebGPU, Aura3D passes 35/35 Playwright checks (100%) with 0 console errors, 0 steady-frame GPU allocations, instancing-safe TAA, shader-water in 0.50 ms, pbr-viewer in 1.30 ms, and 10,000-instance forest in 2.20 ms using 7 draws. On WebGL2, release 6.1.4 cut CPU frame time by 42% to 80%: Apple M4 Max Metal WebGL2 baseline drops to 0.10 ms (-67%), game-loop to 0.5-0.6 ms (-63%), skinned-character to 1.2 ms (-68%, GL calls 338 to 180), and shader-water totalMs to 0.7 ms (beating Three.js 0.9-1.0 ms); on SwiftShader software WebGL2, Aura3D is 5x faster on baseline, 2x faster on skinned-character, and beats Three.js on game-loop. External Windows and mobile GPU cells remain open."],
         ["Does Safari support WebGPU?", "Safari on iOS 26 and later supports WebGPU according to caniuse, and desktop Safari 26 and later has partial support. Earlier Safari versions automatically receive Aura3D's WebGL2 path."],
         ["Does Firefox support WebGPU?", "Caniuse lists WebGPU as disabled by default in current Firefox releases, on desktop and Android. Firefox players automatically get Aura3D's WebGL2 fallback."],
-        ["Do I have to write my shaders twice?", "With raw APIs, yes: GLSL for WebGL2 and WGSL for WebGPU. Aura3D built-in materials, looks, effects (including per-pixel ssrMaterialGuides and instancing-safe native WebGPU TAA) and 341+ TSL/WGSL node names cover both backends from one TypeScript scene; custom shaders use #include a3d_ssr across GLSL and WGSL twins."],
+        ["Do I have to write my shaders twice?", "With raw APIs, yes: GLSL for WebGL2 and WGSL for WebGPU. Aura3D built-in materials, looks, effects (including per-pixel ssrMaterialGuides and instancing-safe TAA) and 341+ TSL/WGSL node names cover both backends from one TypeScript scene; custom shaders use #include a3d_ssr across GLSL and WGSL twins."],
         ["Can Aura3D force one backend?", "Yes. Set renderer: { backend: \"webgpu\" } or { backend: \"webgl2\" }, or append ?backend=webgl2 to any live route. Setting backend: \"auto\" runs WebGPU first with automatic WebGL2 fallback on the same canvas."],
         ["Is WebGL2 going away?", "There is no sign of that. MDN notes no further OpenGL, and so no WebGL, feature updates are planned, but WebGL2 remains Baseline across browsers and is the fallback every WebGPU engine keeps."]
       ],
@@ -306,12 +306,12 @@
       "answer": "Porting from Three.js r187 to Aura3D removes hand-wired renderer, resize, PMREM, EffectComposer and loader boilerplate by moving scenes onto <code>createAuraApp</code>, <code>looks.preset</code> and SHA-256 typed GLB assets. Aura3D covers <strong>717/751 (95.5%) equivalent r187 capabilities (0 missing)</strong>, and <code>aura3d migrate three</code> maps 149 exact, 96 approximate and 14 none constructs (0 pending) into an annotated port worklist.",
       "takeaways": [
         "<code>aura3d migrate three</code> scans <code>.ts/.tsx/.js/.jsx</code> files against <strong>149 exact, 96 approximate, 14 none and 0 pending</strong> mappings with offline model and compute guidance.",
-        "Delete manual <code>WebGLRenderer</code>, resize listeners, animation loops, composer wiring and disposal boilerplate: <code>createAuraApp</code> owns them and turns GTAO, per-pixel SSR, PCSS, HDR bloom, ACES grade, instancing-safe WebGPU TAA and rolling <code>p95-120</code> governance on by default.",
+        "Delete manual <code>WebGLRenderer</code>, resize listeners, animation loops, composer wiring and disposal boilerplate: <code>createAuraApp</code> owns them and turns GTAO, per-pixel SSR, PCSS, HDR bloom, ACES grade, instancing-safe TAA and rolling <code>p95-120</code> governance on by default.",
         "Recent closures to full r187 equivalence: 8-influence <code>JOINTS_1</code>/<code>WEIGHTS_1</code> skinning, deformable <code>material.distance()</code>/<code>normal()</code>, <code>HemisphereLight</code>, typed <code>LightShadow</code>, <code>ObjectLoader</code>/<code>toJSON</code> (<code>SkinnedMesh</code>), <code>MaterialLoader</code>, <code>NodeLoader</code> + <code>uv3</code>, <code>AMF</code>/<code>VRML</code>/<code>Collada</code>/<code>FBX</code>/<code>LWO</code>/<code>USD</code>/<code>UltraHDR</code> loaders, RTL/TB <code>TextGeometry</code>, <code>MeshletGeometryUtils</code>, <code>ShadowMapViewer</code>, and XR <code>OculusHandPointerModel</code>.",
         "Run <code>aura3d check-deploy --dist dist --source</code> before shipping: any leftover <code>three</code> import in shipped app code fails the gate."
       ],
       "asideText": "Run the codemod as a read-only report first to scope every construct before rewriting.",
-      "ctaBody": "Run aura3d migrate three to map 149 exact and 96 approximate rows (0 pending). Aura3D turns GTAO, per-pixel SSR, PCSS shadows, HDR bloom, ACES grade, WebGPU TAA and rolling p95-120 governance on by default.",
+      "ctaBody": "Run aura3d migrate three to map 149 exact and 96 approximate rows (0 pending). Aura3D turns GTAO, per-pixel SSR, PCSS shadows, HDR bloom, ACES grade, TAA and rolling p95-120 governance on by default.",
       "sections": [
         {
           "id": "how-does-the-codemod-work",
@@ -1157,7 +1157,7 @@
       "updated": "2026-12-21",
       "updatedLabel": "December 21, 2026",
       "command": "claude mcp add aura3d -- npx -y @aura3d/mcp",
-      "answer": "<code>@aura3d/mcp</code> is an MIT-licensed stdio Model Context Protocol server with 25 tools for coding agents that build browser 3D with Aura3D. Eight tools answer from the packages installed in the project: signatures, docs, recipes, scaffolding, typed assets and deploy checks. Six close the loop: a static <code>scene_check</code>, a three-light material preview, screenshot comparison, a headless playtest, a frame profile and a dry-run asset generator. Eleven more serve the Animation Studio: <code>reference_grid</code>, <code>compare_takes</code>, five style-pack, look-recipe and explainer catalog tools, and four that read and edit an episode document.",
+      "answer": "<code>@aura3d/mcp</code> is an MIT-licensed stdio Model Context Protocol server with 25 tools for coding agents that build browser 3D with Aura3D. Eight tools answer from the packages installed in the project: signatures, docs, recipes, scaffolding, typed assets and deploy checks. Six close the loop: a static <code>scene_check</code>, a three-light material preview, screenshot comparison, a headless playtest, a frame profile and an asset generator. Eleven more serve the Animation Studio: reference grids, take comparison, style packs, look recipes and episode edits.",
       "takeaways": [
         "Register it once with <code>claude mcp add aura3d -- npx -y @aura3d/mcp</code>. A project scaffolded by <code>create-aura3d</code> with <code>--agent claude</code>, <code>cursor</code> or <code>all</code> already has a <code>.mcp.json</code>.",
         "<code>scene_check</code> is a static check. It reads source and runs before a browser opens, so an agent catches a raw <code>three</code> import or an invented asset URL without paying for a render.",
@@ -2017,7 +2017,7 @@
               ]
             },
             {
-              "html": "All six are on by default at the tiers shown, on WebGPU and WebGL2. On the <code>medium</code> tier TAA costs more GPU time than 4x MSAA (1.21 times on WebGL2 and 1.31 times on WebGPU on an Apple M6), so pass <code>effects: { antiAlias: \"msaa\" }</code> if your budget is tight."
+              "html": "All six are on by default at the tiers shown, on WebGPU and WebGL2. On the <code>medium</code> tier TAA costs more GPU time than 4x MSAA (1.21 times on WebGL2 and 1.31 times on WebGPU, measured on an Apple M6), so pass <code>effects: { antiAlias: \"msaa\" }</code> if your budget is tight."
             },
             {
               "html": "<code>app.diagnostics().visualDefaults</code> reports the tier, which defaults are enabled, which you opted out of, and which the scene's own content replaced."
