@@ -1308,6 +1308,27 @@ export function createGeneratedPbrProgram(descriptor: GeneratedPbrDescriptor): G
   }
   if (areaTextured && directEnabled) resources.push({ uniform: AREA_LIGHT_TEXTURE_UNIFORM, samplerBinding: 120, textureBinding: 121, dimension: "2d", sampleType: "filterable-float" });
   const projectors = projectorSuffixes(f.features);
+  // Shadow factors of a directional, spot or point light, applied to `light`.
+  const punctualShadows = `${f.shadows.cascades || pointShadow || spotShadow ? `let shadowKind = directionKind.w;
+    let castsShadow = spot.z;` : ""}
+    ${f.shadows.cascades ? `
+    if (castsShadow >= 0.5 && (shadowKind <= 0.5${spotShadow ? "" : " || (shadowKind >= 1.5 && shadowKind <= 2.5)"})) {
+      ${f.shadows.cascades > 1 ? "light.radiance *= a3dCascadeVisibility(input.worldPosition, n, light.direction, input.position.xy, shadowKind <= 0.5);" : contactHardening
+        ? "if (shadowKind <= 0.5 && material.localShadowTexel.z > 0.0) { light.radiance *= generatedForwardShadowPcss(input.worldPosition, n, input.position.xy); } else { light.radiance *= generatedForwardShadow(input.worldPosition, n, light.direction); }"
+        : "light.radiance *= generatedForwardShadow(input.worldPosition, n, light.direction);"}
+    }` : ""}
+    ${pointShadow ? `if (castsShadow >= 0.5 && shadowKind > 0.5 && shadowKind < 1.5${f.shadows.localShadows ? " && areaRight.w < 0.5" : ""}
+      && distance(positionRange.xyz, material.pointShadowPositionRange.xyz) <= 0.0001) {
+      light.radiance *= generatedPointShadow(input.worldPosition, n, light.direction);
+    }` : ""}
+    ${spotShadow ? `if (castsShadow >= 0.5 && shadowKind > 1.5 && shadowKind < 2.5${f.shadows.localShadows ? " && areaRight.w < 0.5" : ""}
+      && distance(positionRange.xyz, material.spotShadowPositionRange.xyz) <= 0.0001
+      && dot(directionKind.xyz / max(length(directionKind.xyz), 0.0001),
+        material.spotShadowDirectionAngle.xyz / max(length(material.spotShadowDirectionAngle.xyz), 0.0001)) >= 0.9999) {
+      light.radiance *= generatedSpotShadow(input.worldPosition, n, light.direction);
+    }` : ""}
+    ${f.shadows.localShadows ? `${f.lights.rect ? "if (directionKind.w < 2.5) { " : ""}light.radiance *= generatedLocalShadow(directionKind.w, areaRight.w,
+      positionRange.xyz, input.worldPosition, n, light.direction);${f.lights.rect ? " }" : ""}` : ""}`;
   projectors.forEach((suffix, i) => resources.push({ uniform: `u_projectedSpotMap${suffix}`, samplerBinding: 84 + i * 2,
     textureBinding: 85 + i * 2, dimension: "2d", sampleType: "filterable-float" }));
   if (photometricProfile) resources.push({ uniform: "u_a3dPhotometricAtlas", textureBinding: 75, dimension: "2d", sampleType: "unfilterable-float" });
@@ -1707,7 +1728,15 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
       decay = 2.0;
       effectiveColorIntensity.a = a3dPhotometricCandela(u_a3dPhotometricAtlasTexture, vec4i(photoOffsets), vec2i(photoMeta.xy),
         photoMeta.zw, input.worldPosition - positionRange.xyz, directionKind.xyz);
-    }` : "let decay = select(areaRight.x, 2.0, directionKind.w > 2.5);"}${f.lights.rect && areaShapes ? `
+    }` : "let decay = select(areaRight.x, 2.0, directionKind.w > 2.5);"}${f.shadows.contact ? `
+    // Once per light: an area light runs the loop below up to 1600 times per fragment.
+    let contactVisibility = generatedContactShadowLight(i32(index), input.position.xy);` : ""}${f.lights.rect ? `
+    // Once per light too: a shadow lookup in the area-light sample loop slows every sample even though no area sample takes it.
+    var punctualShadow = 1.0;
+    if (directionKind.w <= 2.5) {
+      let light = generatedDirectLight(colorIntensity, positionRange, directionKind, spot, decay, areaUp.w > 0.5, input.worldPosition);
+${punctualShadows.replaceAll("light.radiance *=", "punctualShadow *=")}
+    }` : ""}${f.lights.rect && areaShapes ? `
     var sampleCount = 1u;
     var grid: GeneratedRectGrid;
     var areaFrame: GeneratedAreaFrame;
@@ -1757,27 +1786,8 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
       light.radiance *= a3dProjectedSpotImage(u_projectedSpotMap${suffix}Texture, u_projectedSpotMap${suffix}Sampler,
         input.worldPosition - positionRange.xyz, directionKind.xyz, spot.x, material.projectors[${2*i+1}], projector${i}.z);
     }`).join("\n")}
-    ${f.shadows.cascades || f.shadows.contact || pointShadow || spotShadow ? `let shadowKind = directionKind.w;
-    let castsShadow = spot.z;` : ""}
-    ${f.shadows.cascades ? `
-    if (castsShadow >= 0.5 && (shadowKind <= 0.5${spotShadow ? "" : " || (shadowKind >= 1.5 && shadowKind <= 2.5)"})) {
-      ${f.shadows.cascades > 1 ? "light.radiance *= a3dCascadeVisibility(input.worldPosition, n, light.direction, input.position.xy, shadowKind <= 0.5);" : contactHardening
-        ? "if (shadowKind <= 0.5 && material.localShadowTexel.z > 0.0) { light.radiance *= generatedForwardShadowPcss(input.worldPosition, n, input.position.xy); } else { light.radiance *= generatedForwardShadow(input.worldPosition, n, light.direction); }"
-        : "light.radiance *= generatedForwardShadow(input.worldPosition, n, light.direction);"}
-    }` : ""}
-    ${f.shadows.contact ? `light.radiance *= generatedContactShadowLight(i32(index), input.position.xy);` : ""}
-    ${pointShadow ? `if (castsShadow >= 0.5 && shadowKind > 0.5 && shadowKind < 1.5${f.shadows.localShadows ? " && areaRight.w < 0.5" : ""}
-      && distance(positionRange.xyz, material.pointShadowPositionRange.xyz) <= 0.0001) {
-      light.radiance *= generatedPointShadow(input.worldPosition, n, light.direction);
-    }` : ""}
-    ${spotShadow ? `if (castsShadow >= 0.5 && shadowKind > 1.5 && shadowKind < 2.5${f.shadows.localShadows ? " && areaRight.w < 0.5" : ""}
-      && distance(positionRange.xyz, material.spotShadowPositionRange.xyz) <= 0.0001
-      && dot(directionKind.xyz / max(length(directionKind.xyz), 0.0001),
-        material.spotShadowDirectionAngle.xyz / max(length(material.spotShadowDirectionAngle.xyz), 0.0001)) >= 0.9999) {
-      light.radiance *= generatedSpotShadow(input.worldPosition, n, light.direction);
-    }` : ""}
-    ${f.shadows.localShadows ? `${f.lights.rect ? "if (directionKind.w < 2.5) { " : ""}light.radiance *= generatedLocalShadow(directionKind.w, areaRight.w,
-      positionRange.xyz, input.worldPosition, n, light.direction);${f.lights.rect ? " }" : ""}` : ""}
+    ${f.lights.rect ? "light.radiance *= punctualShadow;" : punctualShadows}
+    ${f.shadows.contact ? `light.radiance *= contactVisibility;` : ""}
     let lightDfg = textureSampleLevel(u_dfgLutTexture, u_dfgLutSampler, vec2f(roughness, clamp(dot(n, light.direction), 0.0, 1.0)), 0.0).rg;
     ${areaShapes && f.lights.rect ? "var" : "let"} directResult = ${physicalDirect}(n, view, light.direction, light.radiance, pbr, viewDfg, lightDfg${packedArgument});${areaShapes && f.lights.rect ? `
     directResult.specular *= areaSpecularScale;` : ""}

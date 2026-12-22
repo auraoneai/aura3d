@@ -304,7 +304,7 @@ describe("WGSL: generated PBR receivers (every extension lobe) validate with nag
         features: { ...(refractive ? { "prd04.transmissionTarget": true } : {}), ...(lobe === "anisotropy" ? { "prd04.tangentFrame": true, "prd04.geometryTangent": true } : {}) } });
       const generated = generateProgramImpl(features, { flags: allFlags });
       const program = createGeneratedPbrProgram(generated.descriptor!);
-      expect(program.fragment).toContain("light.radiance *= generatedContactShadowLight(i32(index), input.position.xy);");
+      expect(program.fragment).toContain("let contactVisibility = generatedContactShadowLight(i32(index), input.position.xy);");
       expect(program.fragment).toContain("material.contactSlots[row]");
       expect(program.resources.some((resource) => resource.uniform === "u_contactShadowMask")).toBe(true);
       if (!nagaAvailable) continue;

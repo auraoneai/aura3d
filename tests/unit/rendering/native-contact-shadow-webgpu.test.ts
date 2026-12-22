@@ -179,7 +179,7 @@ describe("native WebGPU contact shadow producer", () => {
     const slotsOffset = GENERATED_PBR_MATERIAL_OFFSETS.contactSlots!;
     expect([contactUniform.getFloat32(slotsOffset, true), contactUniform.getFloat32(slotsOffset + 4, true), contactUniform.getFloat32(slotsOffset + 8, true)]).toEqual([2, 1, 0]);
     expect(mask.sourceLights).toEqual([source.collectedLights[0]!.source, second]);
-    expect(f.modules.some(module => module.code.includes("light.radiance *= generatedContactShadowLight(i32(index), input.position.xy)") &&
+    expect(f.modules.some(module => module.code.includes("let contactVisibility = generatedContactShadowLight(i32(index), input.position.xy)") &&
       module.code.includes("textureSampleLevel(u_contactShadowMaskTexture"))).toBe(true);
     f.device.endFrame(); contributor.dispose?.(); geometry.dispose(); material.dispose(); f.device.dispose();
   });
