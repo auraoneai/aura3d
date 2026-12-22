@@ -68,9 +68,9 @@ Do not invent asset paths, URLs or ids; every model is a generated `assets.<key>
 
 `init`, `doctor`, `info`, `examples`, `validate`, `verify`, `render`, `build`, `check-deploy`, `mcp`; `assets *`; `animation *` (generate, import, scene, render, verify); `look capture|lint|judge|rubric`; `materials preview`; `migrate three|lighting`, `import-three`, `codemod`; `perf gate`, `perf-report`; `evidence judge`; `sfx admit`; `vfx validate-atlas`. Reference: `docs/api/cli-reference.md`.
 
-## MCP (`@aura3d/mcp`, 19 tools)
+## MCP (`@aura3d/mcp`, 25 tools)
 
-Docs and API: `get_symbol`, `search_docs`, `get_recipe`, `explain_error`, `scaffold`. Assets: `assets_resolve`, `assets_inspect`, `assets_generate`. Checks: `scene_check`, `material_preview`, `screenshot_compare`, `playtest`, `profile_scene`, `check_deploy`. Animation: `reference_grid`, `compare_takes`, `animation_style_packs_list`, `animation_style_pack_get`, `animation_explainer_catalog`. Setup: `packages/aura3d-mcp/README.md`.
+Docs and API: `get_symbol`, `search_docs`, `get_recipe`, `explain_error`, `scaffold`. Assets: `assets_resolve`, `assets_inspect`, `assets_generate`. Checks: `scene_check`, `material_preview`, `screenshot_compare`, `playtest`, `profile_scene`, `check_deploy`. Animation: `reference_grid`, `compare_takes`, `animation_style_packs_list`, `animation_style_pack_get`, `animation_explainer_catalog`, `animation_look_recipes_find`, `animation_look_recipe_get`, `episode_look`, `episode_inspect`, `episode_patch`, `episode_frame`. Setup: `packages/aura3d-mcp/README.md`.
 
 ## Animation and broadcast factory
 

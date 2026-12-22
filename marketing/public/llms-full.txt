@@ -165,6 +165,7 @@ How the parts relate: scene code imports `@aura3d/engine` (root) and, for larger
 - `app.onFrame(({ dt, time }) => ...)` runs per frame. `app.nodes.require(id)` returns a handle for a node built with `.runtime({ id, mutable: true })`. Handles have `setPosition`, `setRotation`, `setScale`, `setVisible`, `play`, `setUniform`, `setMorphTargets` and `snapshot`.
 - `app.input({ actions, axes })` maps keys to actions; `app.physics` exists when the scene declares bodies; `app.diagnostics()` reports backend, render path, visual defaults and fps.
 - `app.pause()`, `app.step(dt)` and `app.setScene(...)` exist; on a round restart, reset handles instead of calling `app.setScene` again.
+- `app.screenshot({ includeLabels: true })` returns a PNG with the DOM labels drawn in. `requestFrameCapture` and `getFrameCapture` return linear HDR pixels, or the presented image with `{ tonemapped: true }`.
 - `app.dispose()` (or `await app.disposeAsync()`) releases everything the app created.
 - `defineStage` drives a scene from a host clock (editors, tests, multi-canvas); `createGameApp` and `@aura3d/engine/game` `createGame` add a game shell. Details: `docs/api/app-api.md`.
 
@@ -181,7 +182,7 @@ void app.ready().then(() => console.log(app.diagnostics().renderer?.backendSelec
 
 ## 2. Scenes and typed assets
 
-`scene(options?)` returns a builder: `.add(node)`, `.camera(spec)`. Node builders chain `.position(x, y, z)`, `.rotate(x, y, z)`, `.scale(s)`, `.runtime({ id, mutable })` and `.physics({...})`. Structure: `group(name, children, options)`, `primitives.*` (box, sphere, plane, cylinder, capsule, torus, cone, circle, ring, tube, lathe, extrude, shape, torusKnot, polyhedron, roundedBox), `geometry.*` (define, custom, dynamic, merge, multiMaterial, computeNormals, sliceSolid and more), `instances.*` (one draw for many copies; `setInstances(transforms, colors)`), `distanceLod`, `text3D`, `points`, `lines`, `labels.*` and `ui.*` (DOM overlays).
+`scene(options?)` returns a builder: `.add(node)`, `.camera(spec)`. Node builders chain `.position(x, y, z)`, `.rotate(x, y, z)`, `.scale(s)`, `.runtime({ id, mutable })` and `.physics({...})`. Structure: `group(name, children, options)`, `primitives.*` (box, sphere, plane, cylinder, capsule, torus, cone, circle, ring, tube, lathe, extrude, shape, torusKnot, polyhedron, roundedBox), `geometry.*` (define, custom, dynamic, merge, multiMaterial, computeNormals, sliceSolid and more), `instances.*` (one draw for many copies; `setInstances(transforms, colors)`; `instances.model` takes `lod`, `impostor`, `shadowLod` and `static` for thousands of GLB copies), `distanceLod`, `text3D`, `points`, `lines`, `labels.*` and `ui.*` (DOM overlays).
 
 Models are typed: `aura3d assets add|resolve` writes a key into `src/aura-assets.ts` (`defineAuraAssets`), and the scene calls `model(assets.key, { targetHeight })`. A missing key is a compile error. In production a model without a valid hash and same-origin URL draws nothing. `defineModelAssets` declares models in code when you hold the hash yourself. Docs: `docs/assets.md`, `docs/api/model-loader.md`.
 
@@ -255,6 +256,8 @@ createAuraApp("#app", {
 });
 ```
 
+**Shadows and indirect light.** `shadow: true` works on sun, spot, point and area lights (`lights.area`, `lights.rect`, `lights.softbox`). At most 6 local lights cast at once, and the tier default is lower; `shadows.atlas({ maxLocalLights })` raises it. `shadows.vsm()` gives a large outdoor sun shadow and `shadows.rayTraced()` traces it, on both backends. For bounce light pick one: `effects.globalIllumination({ probeGrid })` (ray-traced probes), `lighting.radianceCache({ bounds })` (no probes to place) or `lighting.bakeLightMap({ targets })` (static rooms). `effects.voxelReflections` adds off-screen reflections, `lighting.clustered` handles hundreds of lights, and `renderer.pathTrace()` path traces a still scene.
+
 Docs: `docs/rendering/README.md`, `docs/agents/art-direction.md`, `docs/agents/api-signatures.md`.
 
 ## 4. Rendering defaults, quality and backends
@@ -267,7 +270,7 @@ A plain `createAuraApp` scene, a `looks.preset` scene and a `createGame` game al
 | Screen-space reflections on glossy scenes, `high` and up | `effects: { screenSpaceReflections: false }` |
 | Contact-hardening (PCSS) sun shadows, `high` and up | `effects: { contactHardeningShadows: false }` |
 | HDR bloom and filmic grade with vignette, when the scene authors none | `effects: { bloom: false }`, `effects: { grade: false }` |
-| Single-sample WebGPU TAA on eligible frames | `effects: { antiAlias: false }` |
+| Temporal anti-aliasing (TAA), `medium` and up on both backends | `effects: { antiAlias: false }`, or `"msaa"` |
 | Transmission, volume and dispersion on any material | `qualityRebuild: { flags: { A3D_QR_MATERIALS_TRANSMISSION: false } }` |
 
 `effects: false` drops to the direct one-draw path. `?aura3d-defaults=off` gives a same-build A/B. On `quality: "auto"` the runtime quality governor (`RuntimeQualityGovernor` in `@aura3d/rendering`) steps eligible costs down after a sustained overrun and back up after recovery. `app.diagnostics().visualDefaults` says what is on. `renderer: { backend: "auto" }` picks WebGPU and falls back to WebGL2; `"webgpu"` with `allowFallback: false` makes a WebGPU-only run. `worker: { createWorker }` from `@aura3d/engine/worker` renders off the main thread. Docs: `docs/rendering/postprocess.md`, `docs/rendering/webgpu-fallback.md`, `docs/api/quality-governor.md`, `docs/api/worker-renderer.md`.
@@ -281,11 +284,13 @@ A plain `createAuraApp` scene, a `looks.preset` scene and a `createGame` game al
 - Particles and VFX: particles, meshParticles, gpuParticles, rain, snow, flipbook, trail, beam, fire, tireTrails, cloth, bladeSlash, spell, softParticles, shockwave, laser, lightning, tornado, decal.
 - Custom: `effects.shaderPass`, `effects.pass`, `effects.chain`, `effects.graph`.
 
+Effect nodes draw as soon as they are added, and those with a post pass mount it themselves. `effects.gpuParticles` runs on the GPU on both backends and collides with the scene. `effects.meshPaint(target).toNode()` shows paint on a mesh. `effects.audioReactive({ bind })` drives materials and passes from sound.
+
 Weather comes from `weather.*` (rain, precipitation, wetGround, lightning, rainOccluded); `atmosphere.setSky` moves the sun live. Game feel lives in `gameFeel` and on `app.feel`. Docs: `docs/agents/effects-and-scene-kits.md`, `docs/api/vfx-presets.md`.
 
 ## 6. World, sky and procedural content
 
-`world.*` has 60 members. Water: water, waterNextGen, underwater, waterfall, waterfallVolumetric. Sky and land: clouds, terrain, terrainDem, erodeHeightfield, snowCover, aeolianSurface. Vegetation: grass, interactiveGrass, tree, livingTree, forest, flowerMeadow, understory, leaves. Life: flock, fireflies, crowd. Damage and paint: destructible, voxelDestructible, paintSurface, groundTrail. Cities: city, osmCity, roadSpline, street, room. Space: planet, blackHole. Scale: floatingOrigin, portal. Systems: biome, biomes, timeOfDay, wind, pcg, placeAlong, placeGrid and placePoisson. Skies come from `sky.*`: hillaire, stylised, preetham, gradient, hdri, aurora, nebula, dayNight. Procedural meshes come from the subpaths `@aura3d/engine/procedural` (noise, paths, lathe, sweep, heightfields), `@aura3d/engine/sculpt` (SDF sculpting, lofts, limb chains) and `@aura3d/engine/geometry-tools` (simplify, weld, sample surfaces).
+`world.*` has 62 members, on by default with no flag. Every visual one is a scene node; `snapshot`, `restore`, `layers` and `resetDeformations` are commands that act when called. Water: water, waterNextGen, underwater, waterfall, waterfallVolumetric. Sky and land: clouds, terrain, terrainDem, erodeHeightfield, snowCover, aeolianSurface. Vegetation: grass, interactiveGrass, tree, livingTree, forest, flowerMeadow, understory, leaves. Life: flock, fireflies, crowd. Damage and paint: destructible, voxelDestructible, paintSurface, groundTrail. Cities: city, osmCity, roadSpline, street, room. Space: planet, blackHole. Scale: floatingOrigin, portal. Systems: biome, biomes, timeOfDay, wind, pcg, placeAlong, placeGrid and placePoisson. Skies come from `sky.*`: hillaire, stylised, preetham, gradient, hdri, aurora, nebula, dayNight. Procedural meshes come from the subpaths `@aura3d/engine/procedural` (noise, paths, lathe, sweep, heightfields), `@aura3d/engine/sculpt` (SDF sculpting, lofts, limb chains) and `@aura3d/engine/geometry-tools` (simplify, weld, sample surfaces).
 
 ```ts
 import { createAuraApp, effects, lights, scene, sky, world } from "@aura3d/engine";
@@ -297,9 +302,8 @@ const stage = scene()
   .add(world.biome("golden-hour"))
   .add(effects.fire({ kind: "campfire", position: [0, 0, 0] }));
 
-// Procedural vegetation (world.tree, world.forest) and world.roadSpline mount like any node.
-// Generator-only builders (world.clouds, weather.rain, ...) throw unknown-node-kind in scene().add.
 stage.add(world.tree({ species: "oak", season: "summer", seed: 3 }).position(4, 0, -3));
+stage.add(world.clouds({ style: "cumulus", coverage: 0.45 }));
 
 export const app = createAuraApp("#app", { scene: stage });
 ```
@@ -338,7 +342,7 @@ Docs: `docs/api/camera-rig.md`, `docs/controls/interaction-and-picking.md`.
 
 ## 8. Physics, navigation and AI
 
-Declare bodies on nodes with `.physics({ type, shape, ... })` and read them through `app.physics`: bodies, createBody, createJoint, queries.raycast, onCollisionWith, onTriggerEnter, debugLines and step. The root `physics.*` namespace has world, worldAsync, body, collider, raycast, contacts, vehicle, rope, destructible, shatter, deformable, particleFluids and mpm. Rapier (`@dimforge/rapier3d-compat`) is an optional peer that loads lazily (`preloadPhysics`, `physics.worldAsync()`). `createCollisionLayers` builds collision filters. The full package is `@aura3d/engine/physics`; `/physics/solverless` never loads the solver. Navigation uses `navigation.*` (bake, path), the `ai.*` namespace (navMesh, crowdAgents, perception, behaviorTree, goap) and `@aura3d/navigation-recast`. Networking uses `net.*` (room, sync, predict, rewindHitbox).
+Declare bodies on nodes with `.physics({ type, shape, ... })` and read them through `app.physics`: bodies, createBody, createJoint, queries.raycast, onCollisionWith, onTriggerEnter, debugLines and step. The root `physics.*` namespace has world, worldAsync, body, collider, raycast, contacts, vehicle, rope, destructible, shatter, deformable, particleFluids and mpm. The simulation builders return nodes that step themselves and collide with `app.physics`; do not call `step` for them in `onFrame`. `physics.vehicle` is the exception, because it needs driver input. Rapier (`@dimforge/rapier3d-compat`) is an optional peer that loads lazily (`preloadPhysics`, `physics.worldAsync()`). `createCollisionLayers` builds collision filters. The full package is `@aura3d/engine/physics`; `/physics/solverless` never loads the solver. Navigation uses `navigation.*` (bake, path), the `ai.*` namespace (navMesh, crowdAgents, perception, behaviorTree, goap) and `@aura3d/navigation-recast`. Networking uses `net.*` (room, sync, predict, rewindHitbox).
 
 ```ts
 import { createAuraApp, material, primitives, scene } from "@aura3d/engine";
@@ -578,7 +582,7 @@ pnpm scene qc
 pnpm scene publish --privacy unlisted --dry-run
 ```
 
-The MCP server exposes the style packs and explainer catalog (`animation_style_packs_list`, `animation_style_pack_get`, `animation_explainer_catalog`), plus `reference_grid` and `compare_takes` for reviewing takes. Docs: `docs/animation-studio/README.md`, `docs/animation-studio/explainer-motion.md`, `docs/animation/README.md`. Skill: `aura3d-animation-studio`.
+The MCP server exposes the style packs and explainer catalog (`animation_style_packs_list`, `animation_style_pack_get`, `animation_explainer_catalog`), look recipes, and validated edits to the episode document (`episode_patch`), plus `reference_grid` and `compare_takes` for reviewing takes. `scene qc` runs 11 gates; one 16:9 and one 9:16 reference episode have passed all of them on a real Apple GPU. `aura3d look judge --compare` judges a look against a control take of the same shot without it. In engine code, `timeline.sequence` and `timeline.ease` place and ease motion relative to other items. Docs: `docs/animation-studio/README.md`, `docs/animation-studio/explainer-motion.md`, `docs/animation/README.md`. Skill: `aura3d-animation-studio`.
 
 ## 17. CLI (`@aura3d/cli`, command `aura3d`)
 
@@ -603,14 +607,14 @@ claude mcp add aura3d -- npx -y @aura3d/mcp
 codex mcp add aura3d -- npx -y @aura3d/mcp
 ```
 
-The server has 19 tools. It answers API questions from the `@aura3d/*` packages installed in the project:
+The server has 25 tools. It answers API questions from the `@aura3d/*` packages installed in the project:
 
 | Group | Tools |
 | --- | --- |
 | API and docs | `get_symbol`, `search_docs`, `get_recipe`, `explain_error`, `scaffold` |
 | Assets | `assets_resolve`, `assets_inspect`, `assets_generate` |
 | Checks | `scene_check`, `material_preview`, `screenshot_compare`, `playtest`, `profile_scene`, `check_deploy` |
-| Animation | `reference_grid`, `compare_takes`, `animation_style_packs_list`, `animation_style_pack_get`, `animation_explainer_catalog` |
+| Animation | `reference_grid`, `compare_takes`, `animation_style_packs_list`, `animation_style_pack_get`, `animation_explainer_catalog`, `animation_look_recipes_find`, `animation_look_recipe_get`, `episode_look`, `episode_inspect`, `episode_patch`, `episode_frame` |
 
 New projects get `.mcp.json`. The CLI also starts the server with `aura3d mcp --project .`. Docs: `packages/aura3d-mcp/README.md`.
 

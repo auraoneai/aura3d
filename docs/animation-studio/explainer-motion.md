@@ -340,7 +340,7 @@ DaVinci Resolve, Premiere or other NLEs.
 ## Agent access (MCP)
 
 `@aura3d/mcp` exposes `animation_style_packs_list`, `animation_style_pack_get`,
-`animation_explainer_catalog`, `animation_look_recipes_find` and `animation_look_recipes_get`,
+`animation_explainer_catalog`, `animation_look_recipes_find` and `animation_look_recipe_get`,
 plus episode edit tools: `episode_look` (summary), `episode_inspect` (JSON pointer read),
 `episode_patch` (RFC 6902 patch, validated, undoable) and `episode_frame` (frame request).
 `aura3d skills details` lists skill metadata (`when-to-use`, `compatibility`,

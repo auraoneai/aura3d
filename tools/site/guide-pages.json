@@ -355,7 +355,7 @@
           "id": "what-the-port-gets-by-default",
           "heading": "What does a ported scene get by default in Aura3D?",
           "blocks": [
-            { "html": "Do not port your <code>EffectComposer</code> GTAO, SSR, bloom, TAA or colour-grading passes, or your PCSS shadow shader, one by one. In Aura3D every plain <code>createAuraApp</code> scene gets Unreal-inspired opt-out modern rendering: GTAO ambient occlusion, roughness-aware per-pixel SSR (<code>ssrMaterialGuides</code> + <code>#include &lt;a3d_ssr&gt;</code> in custom shaders), contact-hardening sun shadows (PCSS), HDR bloom, ACES filmic grade + vignette, instancing-safe native single-sample WebGPU TAA, rolling <code>p95-120</code> adaptive quality governance, transmission/volume/dispersion glass, runtime decals, <code>MSFT_lod</code> and transparent async Rapier physics (<code>physics.worldAsync()</code>). An authored <code>effects.*</code> node replaces the matching default." },
+            { "html": "Do not port your <code>EffectComposer</code> GTAO, SSR, bloom, TAA or colour-grading passes, or your PCSS shadow shader, one by one. In Aura3D every plain <code>createAuraApp</code> scene gets Unreal-inspired opt-out modern rendering: GTAO ambient occlusion, roughness-aware per-pixel SSR (<code>ssrMaterialGuides</code> + <code>#include &lt;a3d_ssr&gt;</code> in custom shaders), contact-hardening sun shadows (PCSS), HDR bloom, ACES filmic grade + vignette, temporal anti-aliasing on WebGPU and WebGL2, rolling <code>p95-120</code> adaptive quality governance, transmission/volume/dispersion glass, runtime decals, <code>MSFT_lod</code> and transparent async Rapier physics (<code>physics.worldAsync()</code>). An authored <code>effects.*</code> node replaces the matching default." },
             { "html": "Turn any default off with a single key (<code>effects: { ambientOcclusion: false, screenSpaceReflections: false, contactHardeningShadows: false, bloom: false, grade: false }</code>), or pass <code>effects: false</code> for the bare 1-draw, 0-FBO WebGL2 direct kernel (34.84 KB gz minimal startup, measured on 6.1.4). Load any page with <code>?aura3d-defaults=off</code> for a same-build A/B, and inspect <code>app.diagnostics().visualDefaults</code>. Full guide: <a href=\"https://github.com/auraoneai/aura3d/blob/main/docs/migration/6.1.md\">docs/migration/6.1.md</a> and <a href=\"https://github.com/auraoneai/aura3d/blob/main/docs/migration/5-to-6.md\">docs/migration/5-to-6.md</a>." }
           ]
         },
@@ -1150,14 +1150,14 @@
       "slug": "mcp-server-for-3d-coding-agents",
       "title": "MCP server for 3D coding agents: @aura3d/mcp",
       "h1": "An MCP server for 3D coding agents",
-      "description": "@aura3d/mcp gives Claude Code, Codex and Cursor 19 tools to look up the Aura3D API, check a scene before a browser opens, playtest it and profile frames.",
+      "description": "@aura3d/mcp gives Claude Code, Codex and Cursor 25 tools to look up the Aura3D API, check a scene before a browser opens, playtest it and profile frames.",
       "keywords": "MCP server 3D, Model Context Protocol WebGPU, Claude Code 3D game, Cursor MCP 3D engine, Codex MCP, AI agent 3D scene verification",
       "lede": "Three.js is only a renderer. Aura3D is the full engine, and <code>@aura3d/mcp</code> is how a coding agent drives it: exact signatures, typed assets, a static scene check, a headless playtest and a frame profile, over one stdio server.",
       "published": "2026-12-16",
       "updated": "2026-12-21",
       "updatedLabel": "December 21, 2026",
       "command": "claude mcp add aura3d -- npx -y @aura3d/mcp",
-      "answer": "<code>@aura3d/mcp</code> is an MIT-licensed stdio Model Context Protocol server with 19 tools for coding agents that build browser 3D with Aura3D. Eight tools answer from the packages installed in the project: signatures, docs, recipes, scaffolding, typed assets and deploy checks. Six close the loop: a static <code>scene_check</code>, a three-light material preview, screenshot comparison, a headless playtest, a frame profile and a dry-run asset generator. Five more serve the Animation Studio: <code>reference_grid</code>, <code>compare_takes</code> and the three ExplainerMotion catalog tools.",
+      "answer": "<code>@aura3d/mcp</code> is an MIT-licensed stdio Model Context Protocol server with 25 tools for coding agents that build browser 3D with Aura3D. Eight tools answer from the packages installed in the project: signatures, docs, recipes, scaffolding, typed assets and deploy checks. Six close the loop: a static <code>scene_check</code>, a three-light material preview, screenshot comparison, a headless playtest, a frame profile and a dry-run asset generator. Eleven more serve the Animation Studio: <code>reference_grid</code>, <code>compare_takes</code>, five style-pack, look-recipe and explainer catalog tools, and four that read and edit an episode document.",
       "takeaways": [
         "Register it once with <code>claude mcp add aura3d -- npx -y @aura3d/mcp</code>. A project scaffolded by <code>create-aura3d</code> with <code>--agent claude</code>, <code>cursor</code> or <code>all</code> already has a <code>.mcp.json</code>.",
         "<code>scene_check</code> is a static check. It reads source and runs before a browser opens, so an agent catches a raw <code>three</code> import or an invented asset URL without paying for a render.",
@@ -1210,7 +1210,7 @@
           "blocks": [
             {
               "type": "table",
-              "caption": "The 19 tools of @aura3d/mcp and what each returns",
+              "caption": "The 25 tools of @aura3d/mcp and what each returns",
               "head": [
                 "Tool",
                 "What it returns"
@@ -1291,6 +1291,30 @@
                 [
                   "<code>animation_explainer_catalog</code>",
                   "The ExplainerMotion building blocks: overlay kinds and their data payloads, 3D explainer beats, Foley ids, score beds, captions and transitions"
+                ],
+                [
+                  "<code>animation_look_recipes_find</code>",
+                  "Up to three look recipes that match a visual brief, to apply with <code>aura3d looks apply &lt;id&gt;</code>"
+                ],
+                [
+                  "<code>animation_look_recipe_get</code>",
+                  "One look recipe as JSON, with the overrides for its control take"
+                ],
+                [
+                  "<code>episode_look</code>",
+                  "A one-line-per-item summary of the working episode document"
+                ],
+                [
+                  "<code>episode_inspect</code>",
+                  "The value at a JSON pointer in the document, with its schema and allowed values"
+                ],
+                [
+                  "<code>episode_patch</code>",
+                  "Applies a JSON Patch, validates the result and keeps an undo step; a rejected patch changes nothing"
+                ],
+                [
+                  "<code>episode_frame</code>",
+                  "One preview frame on a real-GPU render host, or the command to run elsewhere"
                 ]
               ]
             },
@@ -1900,7 +1924,7 @@
       "updated": "2026-12-21",
       "updatedLabel": "December 21, 2026",
       "command": "npx create-aura3d@{{VERSION}} post-scene --template postprocess-scene\ncd post-scene\nnpm install\nnpm run dev",
-      "answer": "Post-processing runs after the scene is drawn, on the rendered image and its depth. In Aura3D the common stages are on by default on capable hardware: ambient occlusion, screen-space reflections, contact-hardening sun shadows, HDR bloom and a filmic grade, plus temporal anti-aliasing on WebGPU. Each has one opt-out key, an authored effect replaces the default of its kind, and <code>effects: false</code> returns a plain scene to a single direct pass.",
+      "answer": "Post-processing runs after the scene is drawn, on the rendered image and its depth. In Aura3D the common stages are on by default on capable hardware: ambient occlusion, screen-space reflections, contact-hardening sun shadows, HDR bloom, a filmic grade and temporal anti-aliasing. Each has one opt-out key, an authored effect replaces the default of its kind, and <code>effects: false</code> returns a plain scene to a single direct pass.",
       "takeaways": [
         "The defaults follow a quality tier: ambient occlusion, bloom and grade from <code>medium</code>, reflections and contact-hardening shadows from <code>high</code>. Without <code>renderer.quality</code> the tier is <code>medium</code> on a coarse pointer and <code>high</code> elsewhere.",
         "Reflections switch on only in scenes with a glossy surface. A matte-only scene gets none.",
@@ -1986,14 +2010,14 @@
                   "<code>effects: { grade: false }</code>"
                 ],
                 [
-                  "Temporal anti-aliasing on WebGPU",
-                  "<code>high</code>, on single-sample frames; skipped with MSAA",
+                  "Temporal anti-aliasing (TAA)",
+                  "<code>medium</code>; <code>low</code> uses FXAA, and asking for MSAA turns it off",
                   "<code>effects: { antiAlias: false }</code>"
                 ]
               ]
             },
             {
-              "html": "All six are on by default at the tiers shown; temporal anti-aliasing runs on WebGPU only."
+              "html": "All six are on by default at the tiers shown, on WebGPU and WebGL2. On the <code>medium</code> tier TAA costs more GPU time than 4x MSAA (1.21 times on WebGL2 and 1.31 times on WebGPU on an Apple M6), so pass <code>effects: { antiAlias: \"msaa\" }</code> if your budget is tight."
             },
             {
               "html": "<code>app.diagnostics().visualDefaults</code> reports the tier, which defaults are enabled, which you opted out of, and which the scene's own content replaced."
@@ -2049,24 +2073,24 @@
                   "Depth of field",
                   "Colour, linear depth",
                   "Yes",
-                  "Yes, for supported combinations"
+                  "Yes, including glass, instanced and skinned objects"
                 ],
                 [
                   "Temporal anti-aliasing",
                   "Colour, velocity, linear depth, history",
                   "Yes",
-                  "Single-sample frames only"
+                  "Yes"
                 ],
                 [
                   "Motion blur, chromatic aberration, contact shadows",
                   "Colour, linear depth",
                   "Yes",
-                  "Refused: <code>WEBGPU_POSTPROCESS_UNSUPPORTED</code>"
+                  "Yes"
                 ]
               ]
             },
             {
-              "html": "An unsupported combination reports a code instead of drawing a wrong result. The 6.1.4 receipts record 35 of 35 Playwright checks passing on Apple Metal-3 WebGPU, four of them post-processing checks."
+              "html": "These effects were captured on a real Apple GPU on both backends. The 6.1.4 receipts record 35 of 35 Playwright checks passing on Apple Metal-3 WebGPU, four of them post-processing checks."
             }
           ]
         },
@@ -2120,7 +2144,7 @@
         ],
         [
           "Does every effect run on WebGPU?",
-          "Most do. Motion blur, chromatic aberration and contact shadows are refused on the native WebGPU depth route and report a code. Temporal anti-aliasing runs on single-sample WebGPU frames only."
+          "The built-in ones do, including depth of field, motion blur, contact shadows and temporal anti-aliasing. Your own fullscreen pass can read colour and depth on both; its velocity, normal and reactive inputs are WebGL2 only."
         ]
       ],
       "sources": [
@@ -2236,7 +2260,7 @@
               "code": "import { createAuraApp, distanceLod, instances, material, scene } from \"@aura3d/engine\";\n\nconst transforms = Array.from({ length: 80 }, (_, index) => ({\n  position: [(index % 10) * 0.6, 0, Math.floor(index / 10) * 0.6] as const,\n  scale: 0.7\n}));\n\ncreateAuraApp(\"#app\", {\n  scene: scene()\n    .add(instances.box({ transforms, material: material.pbr({ color: \"#34d8ff\", roughness: 0.35 }) }))\n    .add(distanceLod({\n      hysteresis: 0.5,\n      levels: [\n        { name: \"near\", maxDistance: 5, primitive: \"sphere\", material: material.pbr({ color: \"#38d9ff\" }) },\n        { name: \"far\", primitive: \"box\", material: material.pbr({ color: \"#ff8e3c\" }) }\n      ]\n    }))\n});"
             },
             {
-              "html": "<code>instances.box</code>, <code>sphere</code>, <code>plane</code>, <code>cylinder</code>, <code>capsule</code> and <code>torus</code> each create one scene node from a list of transforms and an optional matching list of colours. <code>instances.model</code> does the same for a typed GLB asset."
+              "html": "<code>instances.box</code>, <code>sphere</code>, <code>plane</code>, <code>cylinder</code>, <code>capsule</code> and <code>torus</code> each create one scene node from a list of transforms and an optional matching list of colours. <code>instances.model</code> does the same for a typed GLB asset and adds level of detail per copy: <code>lod: { levels: [{ maxDistance: 25 }, { maxDistance: 60 }] }</code> with <code>impostor: \"auto\"</code> draws far copies as flat cards baked from the model."
             },
             {
               "html": "The one-draw path uses the renderer's instanced PBR material. Advanced PBR extensions it cannot represent are not dropped: those instances keep the full material and are drawn as separate draws, so the picture stays correct."
@@ -2354,7 +2378,7 @@
         ],
         [
           "Can I instance a GLB model, not just a primitive?",
-          "Yes. instances.model takes a typed asset and a list of transforms. Options named lod, maxInstancesPerDraw, static, chunkSize, shadowLod and impostor are accepted but ignored on it, and aura3d verify reports that as LINT_EFFECT_OPTION_IGNORED."
+          "Yes. instances.model takes a typed asset and a list of transforms. Add lod to pick a detail level per instance by distance, impostor: auto to draw far copies as baked cards, shadowLod for cheaper shadows, and static: true to merge copies that never move. Skinned models do not instance."
         ],
         [
           "Will the same seed scatter props the same way on every machine?",
@@ -3244,7 +3268,7 @@
       "updated": "2026-12-17",
       "updatedLabel": "December 17, 2026",
       "command": "npx create-aura3d@{{VERSION}} coast --template starter-outdoor\ncd coast\nnpm install\nnpm run dev",
-      "answer": "Aura3D builds water, sky and fire into the engine as single calls: <code>world.water</code> for a wave surface with physical optics, <code>sky.hillaire</code> for a multi-scattering atmosphere on earth, mars or titan, and <code>effects.fire</code> for a raymarched flame with its own light. Each runs on WebGPU and WebGL2, and the water surface also answers gameplay queries such as height and buoyancy.",
+      "answer": "Aura3D builds water, sky and fire into the engine as single calls: <code>world.water</code> for a wave surface with physical optics, <code>sky.hillaire</code> for a multi-scattering atmosphere on earth, mars or titan, <code>world.clouds</code> for volumetric clouds, and <code>effects.fire</code> for a raymarched flame with its own light. Each runs on WebGPU and WebGL2, and the water surface also answers gameplay queries such as height and buoyancy.",
       "takeaways": [
         "<code>world.water</code> is live in Tidebound: Echo Lagoon, Patrol Wing, Slingshot Siege, Aura Links 3D, Aura Diamond 3D and Aura Hoops 3D.",
         "<code>water.handle.heightAt</code> runs the same wave sum as the vertex shader, so a boat floats where the surface is drawn.",
@@ -3290,7 +3314,7 @@
           "blocks": [
             {
               "type": "code",
-              "code": "import { createAuraApp, effects, lights, primitives, scene, sky, world } from \"@aura3d/engine\";\n\nconst lake = world.water({\n  kind: \"lake\",\n  shape: { kind: \"circle\", center: [0, -8], radius: 7 },\n  waves: \"calm\"\n});\n\ncreateAuraApp(\"#app\", {\n  scene: scene()\n    .add(sky.hillaire({ sunElevationDeg: 14, sunAzimuthDeg: 35, planet: \"earth\" }))\n    .add(lights.key())\n    .add(primitives.box({ name: \"jetty\", size: [2, 0.2, 6], position: [0, 0.1, -3] }))\n    .add(lake)\n    .add(effects.fire({ kind: \"campfire\", position: [3, 0, 1] }))\n});\n\n// The wave sum that moves the pixels also answers gameplay queries.\nconst surfaceY = lake.handle.heightAt(0, -8, 0);\nlake.handle.ripple(0, -8, 1);\nconsole.log(surfaceY);"
+              "code": "import { createAuraApp, effects, lights, primitives, scene, sky, world } from \"@aura3d/engine\";\n\nconst lake = world.water({\n  kind: \"lake\",\n  shape: { kind: \"circle\", center: [0, -8], radius: 7 },\n  waves: \"calm\"\n});\n\ncreateAuraApp(\"#app\", {\n  scene: scene()\n    .add(sky.hillaire({ sunElevationDeg: 14, sunAzimuthDeg: 35, planet: \"earth\" }))\n    .add(world.clouds({ style: \"cumulus\", coverage: 0.45 }))\n    .add(lights.key())\n    .add(primitives.box({ name: \"jetty\", size: [2, 0.2, 6], position: [0, 0.1, -3] }))\n    .add(lake)\n    .add(effects.fire({ kind: \"campfire\", position: [3, 0, 1] }))\n});\n\n// The wave sum that moves the pixels also answers gameplay queries.\nconst surfaceY = lake.handle.heightAt(0, -8, 0);\nlake.handle.ripple(0, -8, 1);\nconsole.log(surfaceY);"
             }
           ]
         },
@@ -3392,7 +3416,7 @@
               ]
             },
             {
-              "html": "<code>effects.fire</code> burns in Bunker Zero, Thermal Drift, Ramayan and Slingshot Siege, and in the Ember Courier example. The sky model follows Sébastien Hillaire's 2020 paper on scalable atmosphere rendering. It does not draw volumetric clouds yet: <code>sky.hillaire</code> ignores its <code>volumetricClouds</code> option with a warning, and <code>world.clouds</code> returns a cloud-deck description that no renderer draws."
+              "html": "<code>effects.fire</code> burns in Bunker Zero, Thermal Drift, Ramayan and Slingshot Siege, and in the Ember Courier example. The sky model follows Sébastien Hillaire's 2020 paper on scalable atmosphere rendering. Add <code>world.clouds({ style: \"cumulus\" })</code>, or pass <code>volumetricClouds: true</code> to the sky, for a raymarched cloud layer that drifts with the wind and shades the ground. Styles are cumulus, stratus, anvil and stylised. <code>aerialPerspective: true</code> fades distant terrain into the sky colour."
             }
           ]
         }
