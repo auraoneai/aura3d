@@ -163,12 +163,13 @@ function sourceUniforms(source: AdvancedLightingSource, deferLightmapContentChec
     }
     const last = data.levels[data.levels.length - 1]!;
     if (last.dimensions.some((n) => n !== 1) || offset > data.texture.width * data.texture.height) return fail("Incomplete voxel pyramid texture");
+    if (data.cellIrradiance && (!data.sceneVisibility || offset + data.resolution[0] * data.resolution[1] * data.resolution[2] > data.texture.width * data.texture.height)) return fail("Incomplete voxel cell irradiance");
     const distance = finiteFloat(source.maxDistance, "voxel maximum distance", true);
     if (distance > maxTraceDistance) return fail("Voxel maximum distance exceeds four volume diagonals");
     return { kind: source.kind, uniforms: { u_a3dNativeVoxelTexture: texture, u_a3dNativeVoxelMin: min, u_a3dNativeVoxelMax: max,
       u_a3dNativeVoxelResolution: resolution, u_a3dNativeVoxelLevels: levels,
-      // The cone count sign selects scene visibility without changing the shared GPU uniform layout.
-      u_a3dNativeVoxelConfig: new Float32Array([data.levels.length, data.maxConeSteps, data.sceneVisibility ? -data.hemisphereCones : data.hemisphereCones, distance]), u_a3dNativeVoxelIntensity: intensity } };
+      // The cone count sign selects scene visibility, and 100 more per-cell irradiance, without changing the shared GPU uniform layout.
+      u_a3dNativeVoxelConfig: new Float32Array([data.levels.length, data.maxConeSteps, data.sceneVisibility ? -data.hemisphereCones - (data.cellIrradiance ? 100 : 0) : data.hemisphereCones, distance]), u_a3dNativeVoxelIntensity: intensity } };
   }
   if (source.kind === "ddgi") {
     const { data } = source;

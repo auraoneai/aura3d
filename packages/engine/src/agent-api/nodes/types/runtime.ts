@@ -1317,6 +1317,8 @@ export interface WebGLSceneRenderer {
    * `first-frame` readiness or `drawCalls`.
    */
   presentationIncomplete?(): boolean;
+  /** Traced scene lighting (probes, caches, bakes) is still converging, so a still scene must keep drawing. */
+  lightingSettling?(): boolean;
   /** Device-owned asynchronous resources changed their sampled bindings. */
   onResourceChange?(listener: () => void): () => void;
   resetTemporalHistory?(reason: string): void;

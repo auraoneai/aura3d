@@ -341,7 +341,7 @@ export async function startProductionRender(
     if (restartSettling) { settleFrames = accumulatesFrames() ? STATIC_SETTLE_FRAMES : 0; restartSettling = false; }
     else if (settleFrames > 0) settleFrames -= 1;
   };
-  const wantsFrame = (): boolean => frameInvalidated || sceneWantsFrames || settleFrames > 0 || requiresFrames();
+  const wantsFrame = (): boolean => frameInvalidated || sceneWantsFrames || settleFrames > 0 || renderer.lightingSettling?.() === true || requiresFrames();
   let frameTail: Promise<void> = Promise.resolve();
   const lazyFrameDiagnostics = bindLazyFrameDiagnostics(diagnosticsState, {
     renderer: () => renderer.diagnostics,

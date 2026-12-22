@@ -11480,7 +11480,7 @@ export class WebGPUDevice implements RenderDevice {
             const cells = extents.map((extent, axis) => Math.fround(extent / grid[axis]!));
             const diagonal = Math.fround(Math.hypot(...extents));
             if (!Number.isInteger(config[0]) || config[0]! < 1 || config[0]! > 7 || !Number.isInteger(config[1]) || config[1]! < 1 || config[1]! > 128
-              || ![1, 5, 9].includes(Math.abs(config[2]!)) || config[3]! <= 0 || !Number.isFinite(diagonal) || !Number.isFinite(Math.fround(diagonal * 4))
+              || ![1, 5, 9, 101, 105, 109].includes(Math.abs(config[2]!)) || config[3]! <= 0 || !Number.isFinite(diagonal) || !Number.isFinite(Math.fround(diagonal * 4))
               || config[3]! > diagonal * 4 || cells.some(cell => !(Math.fround(cell * 0.5) > 0) || !Number.isFinite(Math.fround(1 / cell)))) {
               throw new RenderDeviceError("Invalid voxel tracing configuration", "WEBGPU_ADVANCED_LIGHTING_INVALID");
             }

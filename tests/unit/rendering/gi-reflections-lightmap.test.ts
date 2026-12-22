@@ -170,3 +170,31 @@ describe("lightmap relight", () => {
     driver.dispose(); device.dispose();
   });
 });
+
+describe("lightmap denoise", () => {
+  it("removes grain, keeps the mean and a light edge, and refills the chart padding", async () => {
+    const { denoiseLightmap } = await import("../../../packages/engine/src/agent-api/compiler/sceneLightmaps");
+    const size = 32, atlas = { width: size, height: size, gutter: 1, texelDensity: 1, charts: [{ x: 1, y: 1, width: 30, height: 30, triangles: [0] }] };
+    const pixels = new Float32Array(size * size * 3), coverage = new Uint8Array(size * size);
+    let seed = 7;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let y = 0; y < size; y += 1) for (let x = 0; x < size; x += 1) {
+      const i = y * size + x, inside = x > 0 && y > 0 && x < 31 && y < 31;
+      coverage[i] = inside ? 1 : 2;
+      const value = (x < 16 ? 1 : 8) * (0.7 + 0.6 * random());
+      if (inside) pixels.fill(value, i * 3, i * 3 + 3);
+    }
+    const out = denoiseLightmap(atlas, pixels, coverage);
+    const stats = (data: Float32Array, x0: number, x1: number) => {
+      const v: number[] = [];
+      for (let y = 4; y < 28; y += 1) for (let x = x0; x < x1; x += 1) v.push(data[(y * size + x) * 3]!);
+      const mean = v.reduce((a, b) => a + b, 0) / v.length;
+      return { mean, noise: Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / v.length) / mean };
+    };
+    expect(stats(out, 3, 12).noise).toBeLessThan(stats(pixels, 3, 12).noise * 0.35);
+    expect(stats(out, 3, 12).mean).toBeCloseTo(1, 1);
+    expect(stats(out, 20, 28).mean).toBeGreaterThan(7);
+    expect(out[(10 * size) * 3]).toBeCloseTo(out[(10 * size + 1) * 3]!, 0);
+    expect(out[(10 * size) * 3]).toBeGreaterThan(0.5);
+  });
+});

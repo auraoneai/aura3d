@@ -25,6 +25,8 @@ interface VerifyCase {
 }
 
 const FRAME_SAMPLES = 120;
+/** Room key light: low enough that the floor, walls and most of the ceiling stay under display white (linear output). */
+const ROOM_KEY = 7;
 /** DDGI is converged when the per-update relative irradiance change stays at or below this for CONVERGED_STREAK frames. */
 const CONVERGED_CHANGE = 0.02;
 const CONVERGED_STREAK = 10;
@@ -74,7 +76,7 @@ function instrument(app: AuraApp) {
 function largeRoom(): SceneBuilder {
   return room()
     .add(primitives.sphere({ name: "dense-sphere", size: 1.2, params: { widthSegments: 1024, heightSegments: 520 }, position: [0, 0.7, 0], material: material.pbr({ color: "#d0a060", roughness: 0.8 }) }))
-    .add(lights.point({ name: "key", position: [0, 2.6, 0.5], intensity: 25, distance: 8, castShadow: true }))
+    .add(lights.point({ name: "key", position: [0, 2.6, 0.5], intensity: ROOM_KEY, distance: 8, castShadow: true }))
     .add(effects.globalIllumination({ model: "ddgi", maxUpdateMs: 2, probeGrid: { probeCount: [6, 4, 6], origin: [-1.8, 0.25, -1.8], spacing: [0.72, 0.85, 0.72] } }));
 }
 
@@ -107,41 +109,42 @@ const CASES: readonly VerifyCase[] = [
   { id: "clustered-512", build: () => manyLights(16), note: "512 point lights, lighting.clustered (16 froxel depth slices)" },
   { id: "clustered-512-tiles", build: () => manyLights(1), note: "512 point lights, lighting.clustered({ depthSlices: 1 }): 2D tiles only (speedup baseline)" },
   { id: "ddgi-room", build: () => room()
-      .add(lights.point({ name: "key", position: [0, 2.6, 0.5], intensity: 25, distance: 8, castShadow: true }))
+      .add(lights.point({ name: "key", position: [0, 2.6, 0.5], intensity: ROOM_KEY, distance: 8, castShadow: true }))
       .add(effects.globalIllumination({ model: "ddgi", maxUpdateMs: 2, probeGrid: { probeCount: [6, 4, 6], origin: [-1.8, 0.25, -1.8], spacing: [0.72, 0.85, 0.72] } })),
     note: "Cornell box + effects.globalIllumination({ model: \"ddgi\" }): red/green bleeding onto the white floor and back wall" },
   { id: "ddgi-room-ssgi", build: () => room()
-      .add(lights.point({ name: "key", position: [0, 2.6, 0.5], intensity: 25, distance: 8, castShadow: true }))
+      .add(lights.point({ name: "key", position: [0, 2.6, 0.5], intensity: ROOM_KEY, distance: 8, castShadow: true }))
       .add(effects.globalIllumination({ model: "ssgi" })),
     note: "Cornell box + SSGI (screen-space model), the WebGPU no-skip check" },
   { id: "lightmap-room", build: () => room()
-      .add(lights.point({ name: "key", position: [0, 2.6, 0.5], intensity: 25, distance: 8, castShadow: true }))
+      .add(lights.point({ name: "key", position: [0, 2.6, 0.5], intensity: ROOM_KEY, distance: 8, castShadow: true }))
       .add(lighting.bakeLightMap({ targets: ["floor", "back-wall", "ceiling"], resolution: 128, samples: 64, budgetMs: 8 })),
     note: "Cornell box + lighting.bakeLightMap on floor, back wall and ceiling (baked indirect, dynamic direct)" },
   { id: "radiance-cache-room", build: () => room()
-      .add(lights.point({ name: "key", position: [0, 2.6, 0.5], intensity: 25, distance: 8, castShadow: true }))
+      .add(lights.point({ name: "key", position: [0, 2.6, 0.5], intensity: ROOM_KEY, distance: 8, castShadow: true }))
       .add(lighting.radianceCache({ bounds: { min: [-2.2, -0.2, -2.2], max: [2.2, 3.2, 2.2] }, resolution: 32, bounces: 2, budgetMs: 3 })),
     note: "Cornell box + lighting.radianceCache (32³ world-space cache, 2 bounces)" },
   { id: "voxel-reflections-offscreen", build: () => scene()
       .camera(camera.perspective({ position: [0, 1.2, 2.6], target: [0, 0.2, -2], fov: 50 }))
       .add(primitives.plane({ name: "mirror-floor", size: [8, 8], material: material.pbr({ color: "#202428", roughness: 0.04, metalness: 0.9 }) }))
-      // Behind the camera (off screen): only voxel reflections can show it on the floor.
-      .add(primitives.box({ name: "red-block", size: [1.2, 1.2, 0.4], position: [0, 0.6, 3.6], material: material.pbr({ color: "#e01818", roughness: 0.6, emissive: "#600000" }) }))
+      // Above the top of the frame: only voxel reflections can show it on the floor. (Behind the camera a flat mirror floor
+      // cannot reflect it into view at all.)
+      .add(primitives.box({ name: "red-block", size: [1.6, 1.4, 0.4], position: [0, 3.7, -5], material: material.pbr({ color: "#e01818", roughness: 0.6, emissive: "#c01010" }) }))
       .add(primitives.box({ name: "blue-block", size: [0.8, 0.8, 0.8], position: [1.2, 0.4, -1.6], material: material.pbr({ color: "#2050e0", roughness: 0.6 }) }))
       .add(lights.point({ name: "key", position: [0, 3, 1], intensity: 30, distance: 12, castShadow: true }))
-      .add(effects.voxelReflections({ bounds: { min: [-4, -0.2, -4], max: [4, 3, 4.5] }, resolution: 64 })),
-    note: "Glossy floor + effects.voxelReflections: off-screen red block (behind the camera) reflected via voxels, on-screen blue block via SSR" },
+      .add(effects.voxelReflections({ bounds: { min: [-4, -0.2, -5.5], max: [4, 4.6, 3.5] }, resolution: 64 })),
+    note: "Glossy floor + effects.voxelReflections: off-screen red block (above the frame) reflected via voxels, on-screen blue block via SSR" },
   { id: "voxel-reflections-off", build: () => scene()
       .camera(camera.perspective({ position: [0, 1.2, 2.6], target: [0, 0.2, -2], fov: 50 }))
       .add(primitives.plane({ name: "mirror-floor", size: [8, 8], material: material.pbr({ color: "#202428", roughness: 0.04, metalness: 0.9 }) }))
-      .add(primitives.box({ name: "red-block", size: [1.2, 1.2, 0.4], position: [0, 0.6, 3.6], material: material.pbr({ color: "#e01818", roughness: 0.6, emissive: "#600000" }) }))
+      .add(primitives.box({ name: "red-block", size: [1.6, 1.4, 0.4], position: [0, 3.7, -5], material: material.pbr({ color: "#e01818", roughness: 0.6, emissive: "#c01010" }) }))
       .add(primitives.box({ name: "blue-block", size: [0.8, 0.8, 0.8], position: [1.2, 0.4, -1.6], material: material.pbr({ color: "#2050e0", roughness: 0.6 }) }))
       .add(lights.point({ name: "key", position: [0, 3, 1], intensity: 30, distance: 12, castShadow: true }))
       .add(effects.screenSpaceReflections()),
     note: "Same scene with SSR only (reference: the off-screen red block is not reflected)" },
   { id: "ddgi-large-scene", build: largeRoom,
     note: "Cornell box + a 1,064,960-triangle sphere + DDGI: every triangle traced (worker BVH build, WebGPU compute)" },
-  { id: "room-direct", build: () => room().add(lights.point({ name: "key", position: [0, 2.6, 0.5], intensity: 25, distance: 8, castShadow: true })), note: "Cornell box, direct light only (GI reference: no bleeding)" }
+  { id: "room-direct", build: () => room().add(lights.point({ name: "key", position: [0, 2.6, 0.5], intensity: ROOM_KEY, distance: 8, castShadow: true })), note: "Cornell box, direct light only (GI reference: no bleeding)" }
 ];
 
 function readBackend(): Backend {
@@ -195,6 +198,8 @@ async function main(): Promise<void> {
   hud.textContent = `${entry.id} (${backend})\n${entry.note}`;
   const app: AuraApp = createAuraApp(canvas, {
     scene: entry.build(),
+    // Linear output: the colour-bleeding ratios in cases-gi-reflections.json are read off the pixels.
+    output: { toneMapping: "linear" },
     renderer: { backend, allowFallback: false }
   });
   try {

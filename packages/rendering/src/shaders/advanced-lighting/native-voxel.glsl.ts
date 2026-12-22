@@ -100,6 +100,36 @@ vec3 a3dNativeVoxelCone(sampler2D source, vec3 origin, vec3 direction, vec3 boun
   return radiance;
 }
 
+// Irradiance the radiance cache gathered per surface cell (one block of texels after the pyramid: rgb, and the cell's
+// packed octahedral normal, 0 for no surface), interpolated between the cells around the receiver that face its way.
+// w = 0: no such cell, and the caller traces cones.
+vec4 a3dNativeVoxelCellIrradiance(sampler2D source, vec3 world, vec3 n, vec3 boundsMin, vec3 boundsMax,
+                                  ivec3 resolution, vec4 levels[7], int levelCount) {
+  vec4 lastLevel = levels[levelCount - 1];
+  vec4 block = vec4(vec3(resolution), lastLevel.w + lastLevel.x * lastLevel.y * lastLevel.z);
+  vec3 p = (world - boundsMin) / (boundsMax - boundsMin) * vec3(resolution) - 0.5;
+  ivec3 lower = ivec3(floor(p));
+  vec3 f = p - vec3(lower);
+  vec4 total = vec4(0.0);
+  for (int corner = 0; corner < 8; corner += 1) {
+    ivec3 offset = ivec3(corner & 1, (corner >> 1) & 1, corner >> 2);
+    ivec3 cellIndex = lower + offset;
+    if (any(lessThan(cellIndex, ivec3(0))) || any(greaterThanEqual(cellIndex, resolution))) continue;
+    vec4 value = a3dNativeVoxelLoad(source, cellIndex, block);
+    if (value.w < 0.5) continue;
+    vec2 e = vec2(floor((value.w - 1.0) / 256.0), mod(value.w - 1.0, 256.0)) / 255.0 * 2.0 - 1.0;
+    vec3 normal = vec3(e, 1.0 - abs(e.x) - abs(e.y));
+    float fold = max(-normal.z, 0.0);
+    normal.x += normal.x >= 0.0 ? -fold : fold;
+    normal.y += normal.y >= 0.0 ? -fold : fold;
+    float facing = max(dot(normalize(normal), n), 0.0);
+    vec3 weights = mix(1.0 - f, f, vec3(offset));
+    float weight = max(weights.x * weights.y * weights.z, 1e-4) * facing * facing * step(0.25, facing);
+    total += vec4(value.rgb, 1.0) * weight;
+  }
+  return total.w > 1e-6 ? vec4(total.rgb / total.w, 1.0) : vec4(0.0);
+}
+
 vec4 a3dNativeVoxelIrradiance(sampler2D source, vec3 world, vec3 normal, vec3 boundsMin, vec3 boundsMax,
                               ivec3 resolution, vec4 levels[7], int levelCount, int maxSteps,
                               int hemisphereCones, float maxDistance) {
@@ -110,6 +140,12 @@ vec4 a3dNativeVoxelIrradiance(sampler2D source, vec3 world, vec3 normal, vec3 bo
   vec3 up = abs(n.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
   vec3 tangent = normalize(cross(up, n));
   vec3 bitangent = cross(n, tangent);
+  // Below -100: per-cell irradiance follows the pyramid.
+  if (hemisphereCones < -100) {
+    vec4 cached = a3dNativeVoxelCellIrradiance(source, world, n, boundsMin, boundsMax, resolution, levels, levelCount);
+    if (cached.w > 0.5) return cached;
+    hemisphereCones += 100;
+  }
   bool sceneVisibility = hemisphereCones < 0;
   hemisphereCones = abs(hemisphereCones);
   vec3 origin = world;

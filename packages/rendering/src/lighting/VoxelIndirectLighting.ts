@@ -142,6 +142,11 @@ export interface VoxelIndirectRenderData {
   readonly hemisphereCones: number;
   /** Scene volumes use base-cell visibility to prevent light leaking through thin walls. */
   readonly sceneVisibility?: boolean;
+  /**
+   * One more block of `resolution` texels follows the pyramid: the irradiance gathered at each surface cell (rgb) and its
+   * packed normal (`packCellNormal`, 0 where there is no surface). Receivers read it instead of tracing cones.
+   */
+  readonly cellIrradiance?: boolean;
   readonly revision: number;
 }
 
@@ -311,6 +316,7 @@ export class VoxelIndirectLighting {
   private readonly surfaceVisibility: boolean;
   private get visibilityRays(): boolean { return this.surfaceVisibility || this.bricks !== null; }
   private sceneUpdate: VoxelSceneUpdate | null = null;
+  private cellIrradiance: Float32Array | null = null;
   get lastSceneUpdate(): VoxelSceneUpdate | null { return this.sceneUpdate; }
   private renderTexture: Texture | null = null;
   private renderLevels: readonly VoxelRenderLevel[] = [];
@@ -369,6 +375,15 @@ export class VoxelIndirectLighting {
     const i = indexOf(pos[0], pos[1], pos[2], this.resolution);
     this.data.set([color[0] * alpha, color[1] * alpha, color[2] * alpha, alpha], i);
     this.changed();
+  }
+
+  /** Per-cell irradiance block for receivers (four floats per base cell, see `VoxelIndirectRenderData.cellIrradiance`). Kept, not copied. */
+  setCellIrradiance(rgbn: Float32Array | null): void {
+    this.assertLive();
+    if (rgbn && (!this.visibilityRays || rgbn.length !== this.data.length)) throw new RangeError("cell irradiance needs four values per cell of a surface-visibility volume.");
+    this.cellIrradiance = rgbn;
+    this.version += 1;
+    this.changes.emit(this.version);
   }
 
   /**
@@ -561,10 +576,14 @@ export class VoxelIndirectLighting {
         metadata.push(Object.freeze({ dimensions: Object.freeze([...level.dimensions]) as VoxelVector3, scale: level.scale, offset: texels }));
         texels += level.rgba.length / 4;
       }
+      const irradianceOffset = texels;
+      if (this.cellIrradiance) texels += this.cellIrradiance.length / 4;
       const width = Math.min(1024, this.data.length / 4);
       const height = Math.ceil(texels / width);
       const packed = new Float32Array(width * height * 4);
       for (let level = 0; level < levels.length; level += 1) packed.set(levels[level].rgba, metadata[level].offset * 4);
+      if (this.cellIrradiance) packed.set(this.cellIrradiance, irradianceOffset * 4);
+      if (this.renderTexture && !this.renderTexture.disposed && this.renderTexture.height !== height) this.renderTexture.dispose();
       if (!this.renderTexture || this.renderTexture.disposed) {
         this.renderTexture = new Texture({ width, height, format: "rgba32f", colorSpace: "linear", data: packed, dynamic: true,
           generateMipmaps: false, label: "voxel-indirect-lighting" });
@@ -575,7 +594,7 @@ export class VoxelIndirectLighting {
       this.renderVersion = this.version;
     }
     return { texture: this.renderTexture, bounds: this.bounds, resolution: this.resolution, levels: this.renderLevels,
-      sceneVisibility: this.visibilityRays, maxConeSteps: this.limits.maxConeSteps, hemisphereCones: this.limits.hemisphereCones, revision: this.renderVersion };
+      sceneVisibility: this.visibilityRays, ...(this.cellIrradiance ? { cellIrradiance: true } : {}), maxConeSteps: this.limits.maxConeSteps, hemisphereCones: this.limits.hemisphereCones, revision: this.renderVersion };
   }
 
   /** Trilinearly sample the unfiltered base volume at a world-space location. */

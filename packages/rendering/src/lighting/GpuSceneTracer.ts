@@ -17,6 +17,7 @@
  */
 import type { Texture } from "../Texture";
 import type { DDGIProbeField, DDGIProbeFieldRenderData } from "./DdgiProbeField";
+import { RECEIVER_CHANGE_HISTORY, RECEIVER_MAX_HISTORY } from "./radianceReceivers";
 import type { SceneRadianceCache } from "./SceneRadianceCache";
 import type { SceneTraceGeometry } from "./SceneTraceGeometry";
 import type { SceneBvh } from "./SceneBvh";
@@ -690,6 +691,10 @@ export class GpuRadianceVolume {
   private readonly texture: Texture;
   private readonly native: GpuTraceTexture;
   private readonly textureHeight: number;
+  /** First texel of the per-cell irradiance block (receivers). */
+  private readonly irradianceOffset: number;
+  private receiverHistory = 0;
+  private lightsMoved = false;
   private cells: GpuTraceBuffer | null = null;
   private cellBytes = 0;
   private cellCount = 0;
@@ -718,11 +723,13 @@ export class GpuRadianceVolume {
       scale *= 2;
     }
     const width = 1024;
+    this.irradianceOffset = offset;
+    if (cache.receivers) offset += n ** 3;
     this.textureHeight = Math.ceil(offset / width);
     const storage = BUFFER.STORAGE | BUFFER.COPY_DST;
-    this.radiance = tracer.buffer(3 * n ** 3 * 16, storage, "cache-radiance");
+    this.radiance = tracer.buffer((cache.receivers ? 4 : 3) * n ** 3 * 16, storage, "cache-radiance");
     this.pyramid = tracer.buffer(width * this.textureHeight * 16, BUFFER.STORAGE | BUFFER.COPY_SRC, "cache-pyramid");
-    this.params = tracer.buffer(80, BUFFER.UNIFORM | BUFFER.COPY_DST, "cache-params");
+    this.params = tracer.buffer(96, BUFFER.UNIFORM | BUFFER.COPY_DST, "cache-params");
     const mip = tracer.pipeline("voxel-mip", VOXEL_MIP_WGSL, "voxelMip");
     this.mipParams = [];
     this.mipGroups = [];
@@ -757,6 +764,10 @@ export class GpuRadianceVolume {
   }
 
   get surfaceCells(): number { return this.cellCount; }
+  /** Passes averaged into the receivers' irradiance so far. */
+  get receiverPasses(): number { return this.receiverHistory; }
+  /** The traced lights changed: older receiver passes give way to new ones. */
+  lightsChanged(): void { this.lightsMoved = true; }
   get revision(): number { return this.version; }
 
   update(): void {
@@ -779,10 +790,13 @@ export class GpuRadianceVolume {
     const mode = this.passes === 0 ? 0 : this.passes <= c.bounces ? 1 : 2;
     const blend = this.passes === 0 ? 1 : 1 - c.hysteresis;
     const { min, max } = c.volume.bounds;
-    const floats = new Float32Array(20);
+    const floats = new Float32Array(24);
     const words = new Uint32Array(floats.buffer);
+    if (this.clearPending || this.lightsMoved) this.receiverHistory = Math.min(this.receiverHistory, RECEIVER_CHANGE_HISTORY);
+    this.lightsMoved = false;
     floats.set([...min, this.n, ...max, this.cellCount, ...c.sky, c.gatherRays, mode, blend, c.energyConservation, this.frame]);
     words[16] = this.readSection; words[17] = 1 - this.readSection; words[18] = 2; words[19] = this.cellOfOffset;
+    words[20] = c.receivers ? 1 : 0; words[21] = this.completedPasses; words[22] = this.receiverHistory; words[23] = this.irradianceOffset;
     t.write(this.params, floats);
     const n3 = this.n ** 3;
     if (this.clearPending) { t.dispatch("cacheClear", clear, [this.groups.clear], n3); this.clearPending = false; }
@@ -795,6 +809,7 @@ export class GpuRadianceVolume {
     }
     t.commands().copyBufferToTexture({ buffer: this.pyramid, bytesPerRow: 1024 * 16, rowsPerImage: this.textureHeight }, { texture: this.native }, [1024, this.textureHeight, 1]);
     this.readSection = 1 - this.readSection;
+    if (mode !== 0) this.receiverHistory = Math.min(this.receiverHistory + 1, RECEIVER_MAX_HISTORY);
     this.passes = Math.min(this.passes + 1, c.bounces + 1);
     this.completedPasses += 1;
     this.version += 1;
@@ -805,7 +820,7 @@ export class GpuRadianceVolume {
     const { min, max } = this.cache.volume.bounds;
     return { texture: this.texture, bounds: { min, max }, resolution: [this.n, this.n, this.n],
       levels: this.levels.map((level) => ({ dimensions: level.dimensions, scale: level.scale, offset: level.offset })),
-      sceneVisibility: limits.sceneVisibility, maxConeSteps: limits.maxConeSteps, hemisphereCones: limits.hemisphereCones, revision: this.version };
+      sceneVisibility: limits.sceneVisibility, ...(this.cache.receivers ? { cellIrradiance: true } : {}), maxConeSteps: limits.maxConeSteps, hemisphereCones: limits.hemisphereCones, revision: this.version };
   }
 
   dispose(): void {
