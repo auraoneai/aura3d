@@ -13,7 +13,7 @@ import { deriveShaderDataLayout, writeShaderData, type ShaderDataType } from "./
 import { ZERO_TO_ONE_PROJECTION_WGSL, rasterClipDepthWgsl } from "./ProjectionClip";
 import { PRD07_FOG_WGSL_FIELDS, packPrd07FogWgslFields, prd07FogWgsl } from "../atmosphere/shaders/fog.wgsl";
 import { UV_STREAM_INPUT_LOCATIONS, generatedUvRead, generatedUvStreams, uvStreamName, validatePrd07FogMetadata } from "./GeneratedPbrProgram";
-import { isUvSetIndex } from "../contracts/program";
+import { isUvSetIndex } from "../contracts/uvSets";
 
 export interface GeneratedUnlitTextureResource {
   readonly uniform: "u_baseColorMap" | "u_emissiveMap" | "u_pointMap" | "u_billboardMask";

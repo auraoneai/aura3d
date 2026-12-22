@@ -20,7 +20,8 @@ import { MATERIAL_OUTPUT, readOutputCode, DISPLAY_TRANSFER_WGSL, MATERIAL_NOISE_
 import { SSR_GUIDES } from "../post/SsrMaterialGuides";
 import { ALPHA_TO_COVERAGE_FEATURE, GENERATED_ALPHA_TO_COVERAGE_WGSL, generatedAlphaToCoverage } from "./GeneratedAlphaToCoverage";
 import { RenderDeviceError, type UniformValue } from "../RenderDevice";
-import { isUvSetIndex, type MaterialExtensionFeature, type ProgramFeatures, type UvSetIndex } from "../contracts/program";
+import type { MaterialExtensionFeature, ProgramFeatures } from "../contracts/program";
+import { isUvSetIndex, type UvSetIndex } from "../contracts/uvSets";
 import { A3D_SHEEN_ALBEDO_LUT, A3D_SHEEN_ALBEDO_LUT_SIZE } from "../shaders/physical/sheen.glsl";
 import { A3D_PRD04_IRIDESCENCE_WGSL } from "../shaders/physical-wgsl/iridescence.wgsl";
 import { A3D_PRD04_ANISOTROPY_WGSL } from "../shaders/independent-wgsl/Anisotropy";

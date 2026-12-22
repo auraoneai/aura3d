@@ -37,7 +37,7 @@ function loadLaneOnce(key: string, loader: () => Promise<unknown>): Promise<unkn
 
 function scanSceneForOptionalLanes(
   nodes: readonly AuraSceneNode[],
-  needed: { models: boolean; materials: boolean; vfx: boolean; instances: boolean; batched: boolean; world: boolean; looks: boolean }
+  needed: { models: boolean; materials: boolean; vfx: boolean; gpuParticles: boolean; instances: boolean; batched: boolean; world: boolean; looks: boolean }
 ): void {
   for (const raw of nodes) {
     const node = raw as unknown as Record<string, unknown> & { readonly kind?: string };
@@ -70,6 +70,7 @@ function scanSceneForOptionalLanes(
     }
     if (kind === "effect" || kind === "sky" || kind === "world-clouds" || kind === "fog" || kind === "weather" || kind === "particles" || kind === "decal") {
       needed.vfx = true;
+      if (node.effect === "gpu-compute-particles") needed.gpuParticles = true;
       continue;
     }
     if (kind === "look") {
@@ -105,7 +106,7 @@ function scanSceneForOptionalLanes(
 }
 
 export async function ensureOptionalLanesForScene(nodes: readonly AuraSceneNode[]): Promise<void> {
-  const needed = { models: false, materials: false, vfx: false, instances: false, batched: false, world: false, looks: false };
+  const needed = { models: false, materials: false, vfx: false, gpuParticles: false, instances: false, batched: false, world: false, looks: false };
   scanSceneForOptionalLanes(nodes, needed);
   const tasks: Promise<unknown>[] = [];
   if (needed.models) {
@@ -122,6 +123,10 @@ export async function ensureOptionalLanesForScene(nodes: readonly AuraSceneNode[
   if (needed.vfx) {
     const p7 = loadLaneOnce("prd07", () => import("./prd07.js"));
     if (p7) tasks.push(p7);
+  }
+  if (needed.gpuParticles) {
+    const runner = loadLaneOnce("gpuParticles", async () => (await import("../production-runtime/effects/gpuParticleRunner.js")).loadGpuParticleRunner());
+    if (runner) tasks.push(runner);
   }
   if (needed.instances) {
     const p9 = loadLaneOnce("prd09", () => import("./prd09.js"));

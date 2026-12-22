@@ -22,7 +22,8 @@
  */
 
 import { Material } from "../Material";
-import { isUvSetIndex, type MaterialExtensionFeature, type ProgramFeatures, type TextureSlotFeature, type UvSetIndex } from "../contracts/program";
+import type { MaterialExtensionFeature, ProgramFeatures, TextureSlotFeature } from "../contracts/program";
+import { isUvSetIndex, type UvSetIndex } from "../contracts/uvSets";
 import type { MaterialFeatureContext } from "../contracts/materialLobes";
 import { isTextureBinding, type TextureBinding } from "../TextureBinding";
 

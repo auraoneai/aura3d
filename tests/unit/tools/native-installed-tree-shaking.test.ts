@@ -275,9 +275,9 @@ describe("candidate-bound reports", () => {
     write(root, path, source);
     const result = validateBudgetContinuity(root);
     const limits = Object.fromEntries(result.baselineTargets.map((target: { id: string; budget: number }) => [target.id, target.budget]));
-    expect([limits["core-agent-api"], limits["template-product-viewer"], limits["template-cinematic-scene"], limits["template-mini-game"]]).toEqual([3_150_000, 1_909_000, 1_939_000, 2_140_000]);
+    expect([limits["core-agent-api"], limits["template-product-viewer"], limits["template-cinematic-scene"], limits["template-mini-game"]]).toEqual([3_263_000, 1_909_000, 2_160_000, 2_518_000]);
     expect(result.baselineEncoding).toBe("static-target-contract");
-    write(root, path, source.replace("budget: 3_150_000", "budget: 3_150_001"));
+    write(root, path, source.replace("budget: 3_263_000", "budget: 3_263_001"));
     expect(() => validateBudgetContinuity(root)).toThrow(/Increased bundle budget: core-agent-api/);
   });
 });

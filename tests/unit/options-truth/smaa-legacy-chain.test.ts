@@ -23,7 +23,7 @@ import { antiAliasStrength, smaaPixels } from "../../../packages/rendering/src/r
 import { fusedLdrPostprocessPixels, fxaaPixels } from "../../../packages/rendering/src/reference/PostProcessPass";
 import { createPostProcessCapabilityReport, PostProcessComposer } from "../../../packages/rendering/src/reference/EffectComposer";
 import { MockRenderDevice } from "../../../packages/rendering/src/RenderDevice";
-import { legacySmaaLoaded, legacySmaaSettled, preloadLegacySmaa } from "../../../packages/rendering/src/webgl2/LegacyPost";
+import { legacySmaaLoaded, legacySmaaSettled, preloadLegacySmaa } from "../../../packages/rendering/src/webgl2/legacySmaaModules";
 import * as postSkipped from "../../../packages/rendering/src/renderer/postSkipped";
 import { mountSubmitsLegacySmaa } from "../../../packages/engine/src/agent-api/compiler/renderer";
 import { SMAA_BLEND_GLSL, SMAA_EDGES_GLSL, SMAA_WEIGHTS_GLSL } from "../../../packages/rendering/src/post/shaders/smaa.glsl";

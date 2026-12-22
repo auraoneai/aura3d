@@ -1,6 +1,7 @@
 // Gap rows 1-5: the 6.4 effect builders produce scene nodes that the engine draws or drives once added.
 // No browser: a headless AppLike harness around the real ProductionEffectSystem, the real particle pass on a
 // MockRenderDevice, and the real lowering table.
+import { gpuParticleRunner, loadGpuParticleRunner } from "../../../packages/engine/src/production-runtime/effects/gpuParticleRunner";
 import { describe, expect, it, vi } from "vitest";
 import { ProductionEffectSystem, type AppLike } from "../../../packages/engine/src/production-runtime/effects/ProductionEffectSystem";
 import { lowerEffectNode, CONSUMED_EFFECT_VALUES, type EffectNodeLike } from "../../../packages/engine/src/production-runtime/effects/EffectNodeLowering";
@@ -154,6 +155,23 @@ describe("row 1: effects.decal / decals.gpuPool().toNode()", () => {
 });
 
 describe("row 2: effects.gpuParticles", () => {
+  it("attaches a node added before its runner has loaded once the load finishes, and drops one removed meanwhile", async () => {
+    expect(gpuParticleRunner()).toBeUndefined();
+    const kept = effectsGpuParticles({ preset: "sparks", count: 64, origin: [0, 1, 0] }), removed = effectsGpuParticles({ preset: "sparks", count: 64 });
+    const h = harness([json(kept.position(2, 0, 0) as never)]);
+    const other = harness([json(removed as never)]);
+    other.replace([]);
+    other.frame();
+    await loadGpuParticleRunner();
+    await Promise.resolve();
+    const batches = (system: typeof h.system) => { const pass = new ParticleBatchPass(new MockRenderDevice()); system.feed(pass); return pass.batchCount; };
+    expect(kept.system.origin).toEqual([2, 1, 0]);
+    expect(batches(h.system)).toBe(1);
+    expect(batches(other.system)).toBe(0);
+    h.system.dispose();
+    other.system.dispose();
+  });
+
   it("mounts a compute batch on the particle pass that draws on WebGL2 (CPU fallback) with the node position", () => {
     const builder = effectsGpuParticles({ preset: "sparks", count: 256, origin: [0, 1, 0] });
     const node = json(builder.position(2, 0, 0) as never);

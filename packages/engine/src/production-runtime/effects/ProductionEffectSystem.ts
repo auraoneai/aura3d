@@ -8,7 +8,8 @@ import { Texture } from "@aura3d/rendering";
 import type { ParticleBatchDescriptor, ParticleBatchHandle, ParticleRenderHook } from "@aura3d/rendering/contracts";
 import { QUALITY_TIERS, type AuraQualityTier } from "@aura3d/rendering/contracts";
 import type { ParticlePassDiagnostics } from "@aura3d/rendering";
-import { MeshParticleBatch, RibbonBatch, RibbonTrail, DecalBatch, DECAL_TIER_CAP, decalQuadGeometry, ribbonStripToDecalGeometry, PARTICLE_GPU_BUDGET_MS, ProceduralVolumeEmitter, GpuComputeParticleRunner, type BeamDrawSpec, type MeshParticleFeed, type DecalVertexData, type GpuSimSpec, type GpuComputeParticleSystem, type GpuDecalPool, type GpuDecalDescriptor } from "@aura3d/rendering";
+import { gpuParticleRunner, loadGpuParticleRunner } from "./gpuParticleRunner.js";
+import { MeshParticleBatch, RibbonBatch, RibbonTrail, DecalBatch, DECAL_TIER_CAP, decalQuadGeometry, ribbonStripToDecalGeometry, PARTICLE_GPU_BUDGET_MS, ProceduralVolumeEmitter, type GpuComputeParticleRunner, type BeamDrawSpec, type MeshParticleFeed, type DecalVertexData, type GpuSimSpec, type GpuComputeParticleSystem, type GpuDecalPool, type GpuDecalDescriptor } from "@aura3d/rendering";
 import { resolveEffectHandle } from "./EffectHandleRegistry";
 import type { AuraCustomPostPass } from "../../contracts/post";
 import type { AuraPostDriver, AuraPostDriverCamera } from "../../agent-api/post/postDriver";
@@ -510,6 +511,8 @@ export class ProductionEffectSystem {
   private readonly meshBatches = new Map<string, MeshParticleBatch>();
   /** `effects.gpuParticles` compute batches by node id. */
   private readonly computes = new Map<string, ComputeBinding>();
+  /** `effects.gpuParticles` nodes waiting for their runner to load, by node id. */
+  private readonly pendingComputes = new Map<string, LoweredComputeEffect>();
   /** `effects.decal(spec)` nodes by node id (+ the sim time they were mounted, for TTL fade). */
   private readonly gpuDecals = new Map<string, { node: EffectNodeLike; readonly born: number }>();
   /** `decals.gpuPool().toNode()` pools by node id. */
@@ -605,7 +608,7 @@ export class ProductionEffectSystem {
     if (this.decalExpirations.size > 0) return true;
     // 6.4 effect nodes that change every frame: compute particles, TTL'd GPU decals, auto-stepped decal pools,
     // audio drivers and post drivers.
-    if (this.computes.size > 0 || this.audioDrivers.size > 0 || this.postDrivers.size > 0) return true;
+    if (this.computes.size > 0 || this.pendingComputes.size > 0 || this.audioDrivers.size > 0 || this.postDrivers.size > 0) return true;
     for (const mount of this.postMounts.values()) if (!mount.release && !mount.failed) return true;
     for (const [id, entry] of this.gpuDecals) if (Number.isFinite(this.gpuDecalTtl(entry.node)) && this.decals.has(`gpu-decal.${id}`)) return true;
     for (const binding of this.gpuDecalPools.values()) if (binding.autoStep && binding.state.pool.size > 0) return true;
@@ -1372,6 +1375,7 @@ export class ProductionEffectSystem {
 
   /** Drop the state of the 6.4 scene-only effect kinds for a node that left the scene. */
   private detachSceneOnlyEffect(nodeId: string): void {
+    this.pendingComputes.delete(nodeId);
     const compute = this.computes.get(nodeId);
     if (compute) {
       this.computes.delete(nodeId);
@@ -1403,8 +1407,18 @@ export class ProductionEffectSystem {
       this.applyComputeOrigin(existing);
       return;
     }
+    const Runner = gpuParticleRunner();
+    if (!Runner) {
+      this.pendingComputes.set(lowered.nodeId, lowered);
+      loadGpuParticleRunner().then(() => {
+        if (this.#disposed || this.pendingComputes.get(lowered.nodeId) !== lowered) return;
+        this.attachCompute(node, placed, lowered);
+      }, (error: unknown) => this.noteOnce("EFFECT_RUNNER_LOAD_FAILED", lowered.nodeId, `effects.gpuParticles "${lowered.nodeId}" draws nothing: ${error instanceof Error ? error.message : String(error)}`));
+      return;
+    }
+    this.pendingComputes.delete(lowered.nodeId);
     if (existing) existing.runner.dispose();
-    const runner = new GpuComputeParticleRunner(system, {
+    const runner = new Runner(system, {
       cpuSlotCap: this.tier === "low" ? 4096 : 8192,
       onNote: (code, message) => this.noteOnce(code, lowered.nodeId, message)
     });
@@ -2562,6 +2576,7 @@ export class ProductionEffectSystem {
     this.decals.clear();
     for (const binding of this.computes.values()) attempt(() => binding.runner.dispose());
     this.computes.clear();
+    this.pendingComputes.clear();
     this.gpuDecals.clear();
     this.gpuDecalPools.clear();
     this.audioDrivers.clear();
