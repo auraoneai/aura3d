@@ -104,6 +104,9 @@ function copySource(source: CompiledShaderSource): CompiledShaderSource {
   };
 }
 
+/** The built-in screen-space line source, captured from the first default library the factory built. */
+let factoryLineSource: CompiledShaderSource | undefined;
+
 /** Only the built-in factory records an identity, after registering its sources. */
 export function recordDefaultShaderLibrary(library: ShaderLibrary): void {
   try {
@@ -129,6 +132,7 @@ export function recordDefaultShaderLibrary(library: ShaderLibrary): void {
     const librarySnapshot = snapshotDescriptors(library);
     const revision = Reflect.apply(originalGetRevision, library, []) as number;
     const lineSource = copySource(Reflect.apply(originalCompileSource, library, [DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME]) as CompiledShaderSource);
+    factoryLineSource ??= lineSource;
     defaultLibraries.set(library, { revision, library: librarySnapshot, preprocessor: preprocessorSnapshot,
       shaders, shaderEntries, chunks, chunkEntries, variantCache, lineSource });
     if (Reflect.apply(mapHas, shaders, [DEFAULT_TEXTURED_PBR_SHADER_NAME])) {
@@ -200,4 +204,17 @@ export function isUnmodifiedDefaultShaderLibrary(library: ShaderLibrary): boolea
 export function certifiedDefaultScreenLineSource(library: ShaderLibrary): CompiledShaderSource | undefined {
   const proof = baseProof(library);
   return proof ? copySource(proof.lineSource) : undefined;
+}
+
+/**
+ * The line source a depth pass specializes. Shadow and prepass systems own a lean library that registers only depth
+ * programs: it has no line shader a caller could have replaced, so the factory's source is the authentic one. A library
+ * that does register a line shader must still prove it is the factory's.
+ */
+export function certifiedDepthLineSource(library: ShaderLibrary): CompiledShaderSource | undefined {
+  const certified = certifiedDefaultScreenLineSource(library);
+  if (certified || !factoryLineSource || Object.getPrototypeOf(library) !== ShaderLibrary.prototype) return certified;
+  const shaders = ownValue(library, "shaders");
+  if (!(shaders instanceof Map) || Reflect.apply(mapHas, shaders, [DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME])) return undefined;
+  return copySource(factoryLineSource);
 }

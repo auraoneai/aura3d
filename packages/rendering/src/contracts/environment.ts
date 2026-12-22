@@ -26,11 +26,15 @@ export interface EnvironmentCaptureRequest {
   readonly position?: readonly [number, number, number];
   readonly near?: number;
   readonly far?: number;
+  /** Scale the capture down so its mean luminance is at most this (default: the radiance as drawn). */
+  readonly maxMeanRadiance?: number;
 }
 export interface EnvironmentProbeFactory {
   fromEquirect(src: Texture, o?: { faceSize?: EnvironmentProbe["faceSize"] }): EnvironmentProbe;
   fromCube(src: Texture, o?: { faceSize?: EnvironmentProbe["faceSize"] }): EnvironmentProbe;
   fromScene(req: EnvironmentCaptureRequest, o?: { faceSize?: EnvironmentProbe["faceSize"] }): EnvironmentProbe;
+  /** `fromScene` for back ends without a blocking readback (WebGPU): the faces are drawn before the first await. */
+  fromSceneAsync?(req: EnvironmentCaptureRequest, o?: { faceSize?: EnvironmentProbe["faceSize"]; signal?: AbortSignal }): Promise<EnvironmentProbe>;
   neutral(tier: AuraQualityTier): EnvironmentProbe;
 }
 

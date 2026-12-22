@@ -25,6 +25,8 @@ export interface PipelineDrawDescriptor {
   readonly vertexCount: number;
   readonly firstVertex?: number;
   readonly instanceCount?: number;
+  /** GPU-written draw arguments; replaces `instanceCount`. */
+  readonly indirect?: DrawCommand["indirect"];
   readonly instanceAttributes?: DrawCommand["instanceAttributes"];
   readonly indexBuffer?: RenderBuffer;
   readonly indexType?: IndexType;
@@ -80,6 +82,7 @@ export class RenderPipeline {
       vertexCount: descriptor.vertexCount,
       ...(descriptor.firstVertex !== undefined ? { firstVertex: descriptor.firstVertex } : {}),
       ...(descriptor.instanceCount !== undefined ? { instanceCount: descriptor.instanceCount } : {}),
+      ...(descriptor.indirect !== undefined ? { indirect: descriptor.indirect } : {}),
       ...(descriptor.instanceAttributes !== undefined ? { instanceAttributes: descriptor.instanceAttributes } : {}),
       ...(descriptor.nativeStorageBindings !== undefined ? { nativeStorageBindings: descriptor.nativeStorageBindings } : {}),
       shader: this.shader,

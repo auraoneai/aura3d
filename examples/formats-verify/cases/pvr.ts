@@ -8,8 +8,8 @@
  *   pvr-pvrtc4         8x8 PVRTC1 4bpp RGB, uniform (255, 132, 33)
  *   pvr-premultiplied  premultiplied sRGB: left half (230,40,40) at alpha 0.5 over the blue backdrop, right half opaque green
  *   pvr-orientation    rows stored bottom first with a y-up orientation block: must look exactly like pvr-rgba8
- *   pvr-cube           six solid-colour 4x4 faces as a cube texture (diag only: dimension "cube", face colours)
- *   pvr-array          three solid-colour layers as a 2d-array texture (diag only)
+ *   pvr-cube           six solid-colour 4x4 faces as a cube texture (diag: dimension "cube", face colours; drawn as swatches)
+ *   pvr-array          three solid-colour layers as a 2d-array texture (diag; drawn as swatches)
  * `&native=1` (etc1/etc2/pvrtc4) loads through texture.loadNativeAsset with the device's probed compressed formats,
  * so the blocks upload natively where supported and the CPU-decoded fallback is used elsewhere; the default path is
  * the material route (CPU decode).
@@ -56,14 +56,22 @@ export const mount: FormatsVerifyMount = async (canvas, backend, q) => {
   let s = scene().background(id === "pvr-premultiplied" ? "#0000ff" : "#000000");
   if (surface) s = s.add(primitives.plane({ name: "pvr-plane", size: [1, 1], rotation: [Math.PI / 2, 0, 0],
     material: material.pbr({ texture: surface as never, unlit: true, color: "#ffffff", ...(id === "pvr-premultiplied" ? { transparent: true } : {}) }) }));
+  const tex = handle?.texture as unknown as { format: string; dimension: string; layers: number; fallbackMipLevels: readonly unknown[];
+    cubeFaces: readonly { face: string; mipLevels: readonly { data: Uint8Array }[] }[]; mipLevels: readonly { data: Uint8Array }[] } | undefined;
+  const faces = tex?.dimension === "cube" ? tex.cubeFaces.map((f) => [f.face, ...Array.from(f.mipLevels[0]!.data.subarray(0, 3))] as [string, number, number, number]) : undefined;
+  const layerColors = tex?.dimension === "2d-array" ? [0, 1, 2].map((l) => Array.from(tex.mipLevels[0]!.data.subarray(l * 64, l * 64 + 3))) : undefined;
+  // Cube faces and array layers are drawn as a row of swatches in the colours read from the file.
+  const swatches = faces?.map((f) => f.slice(1) as number[]) ?? layerColors ?? [];
+  swatches.forEach((rgb, i) => {
+    const hex = `#${rgb.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+    s = s.add(primitives.plane({ name: `swatch-${i}`, size: [0.18, 0.4], position: [(i - (swatches.length - 1) / 2) * 0.2, 0, 0], rotation: [Math.PI / 2, 0, 0], material: material.pbr({ color: hex, unlit: true }) }));
+  });
   const app = createAuraApp(canvas, {
     scene: s.camera(camera.perspective({ position: [0, 0, 1.3], target: [0, 0, 0], fov: 45 })),
     renderer: { backend, allowFallback: false },
     output: { toneMapping: "none", dither: false },
     effects: false
   } as never);
-  const tex = handle?.texture as unknown as { format: string; dimension: string; layers: number; fallbackMipLevels: readonly unknown[];
-    cubeFaces: readonly { face: string; mipLevels: readonly { data: Uint8Array }[] }[]; mipLevels: readonly { data: Uint8Array }[] } | undefined;
   return {
     app,
     diag: () => {
@@ -72,8 +80,7 @@ export const mount: FormatsVerifyMount = async (canvas, backend, q) => {
         file, backend: d.backend, native, capabilities,
         texture: tex && {
           format: tex.format, dimension: tex.dimension, layers: tex.layers, hasFallback: tex.fallbackMipLevels.length > 0,
-          ...(tex.dimension === "cube" ? { faces: tex.cubeFaces.map((f) => [f.face, ...Array.from(f.mipLevels[0]!.data.subarray(0, 3))]) } : {}),
-          ...(tex.dimension === "2d-array" ? { layerColors: [0, 1, 2].map((l) => Array.from(tex.mipLevels[0]!.data.subarray(l * 64, l * 64 + 3))) } : {})
+          ...(faces ? { faces } : {}), ...(layerColors ? { layerColors } : {})
         },
         handleDiagnostics: (handle as unknown as { diagnostics?: readonly string[] } | undefined)?.diagnostics,
         textured: d.renderer?.runtime?.texturedMaterials?.find((entry: { nodeName: string }) => entry.nodeName === "pvr-plane"),

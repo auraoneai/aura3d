@@ -92,8 +92,16 @@ export function validateSceneAssets(
   }
 }
 
+/** An absolute URL on another origin. `new URL("./robot.glb", import.meta.url).href` names the page's own origin. */
+function isRemoteUrl(url: string): boolean {
+  if (!/^https?:\/\//i.test(url)) return false;
+  const origin = (globalThis as { readonly location?: { readonly origin?: string } }).location?.origin;
+  if (!origin || origin === "null") return true;
+  try { return new URL(url).origin !== origin; } catch { return true; }
+}
+
 export function createAssetProvenance(asset: AuraAssetRef): AuraAssetProvenance {
-  const remote = /^https?:\/\//i.test(asset.url);
+  const remote = isRemoteUrl(asset.url);
   const resolvedHash = resolveAssetManifestHash(asset);
   /*
    * A deployment may rewrite the URL of a generated manifest asset to an

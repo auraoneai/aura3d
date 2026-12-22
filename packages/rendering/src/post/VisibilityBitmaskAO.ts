@@ -441,7 +441,7 @@ const GTVBAO_PI: f32 = 3.141592653589793;
 const GTVBAO_HALF_PI: f32 = 1.5707963267948966;
 
 fn gtvbao_hash(pixel: vec2<i32>, frame: i32) -> f32 {
-  var h = u32(pixel.x) * 1664525u ^ u32(pixel.y) * 2654435761u ^ u32(frame) * 2246822519u;
+  var h = (u32(pixel.x) * 1664525u) ^ (u32(pixel.y) * 2654435761u) ^ (u32(frame) * 2246822519u);
   h = h ^ (h >> 15u);
   h = h * 3266489917u;
   h = h ^ (h >> 16u);
@@ -899,7 +899,7 @@ fn gtvbao_cp_sector_mask(min_norm: f32, max_norm: f32, sector_count: u32) -> u32
   let dir_count = clamp(i32(params_b.y + 0.5), 2, 8);
   let step_count = clamp(i32(params_b.z + 0.5), 2, 8);
   let sectors = u32(clamp(i32(params_b.x + 0.5), 8, 32));
-  var h = u32(pixel.x) * 1664525u ^ u32(pixel.y) * 2654435761u ^ u32(i32(params_b.w)) * 2246822519u;
+  var h = (u32(pixel.x) * 1664525u) ^ (u32(pixel.y) * 2654435761u) ^ (u32(i32(params_b.w)) * 2246822519u);
   h = h ^ (h >> 15u); h = h * 3266489917u; h = h ^ (h >> 16u);
   let rot = f32(h & 0x00ffffffu) / 16777216.0;
 

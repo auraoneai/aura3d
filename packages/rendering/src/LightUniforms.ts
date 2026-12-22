@@ -363,12 +363,13 @@ function selectionEntry(light: RankedLight): DirectLightSelectionEntry {
 }
 
 function lightSourceId(light: CollectedLight): string {
-  const id = light.source.id.trim();
+  // Engine-made lights (a biome's or time of day's practicals) carry no scene node.
+  const id = (light.source as CollectedLight["source"] | undefined)?.id?.trim();
   return id || `anonymous-${light.kind}`;
 }
 
 function lightSourceName(light: CollectedLight): string {
-  const name = light.source.name.trim();
+  const name = (light.source as CollectedLight["source"] | undefined)?.name?.trim();
   return name || lightSourceId(light);
 }
 

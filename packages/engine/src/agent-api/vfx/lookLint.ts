@@ -34,6 +34,16 @@ export const RENDERER_PASS_EFFECTS: ReadonlySet<string> = new Set([
   "mask", "clear-mask", "afterimage"
 ]);
 
+/**
+ * Effect values the particle, beam, ribbon and mesh passes draw once the particle render hook is installed: what
+ * `capabilities.effectsPixelBacked` reports for a running app. With {@link RENDERER_PASS_EFFECTS} this covers every value
+ * `lowerEffectNode` consumes (kept in step by the same test); `motion-trail` is the legacy name of `trail`.
+ */
+export const PARTICLE_SYSTEM_EFFECTS: readonly string[] = [
+  "rain", "snow", "particles", "motion-trail", "flipbook-sprite", "pixel-vfx", "gpu-compute-particles",
+  "light-beam", "lightCone", "auroraRibbon", "trail", "meshParticles"
+];
+
 interface LintNode {
   readonly kind?: string;
   readonly effect?: string;

@@ -925,15 +925,30 @@ fn cs_oidn_fp16_beauty(@builtin(global_invocation_id) gid: vec3<u32>) {
   // Demodulate radiance by albedo into log-HDR domain (matches OIDN RT HDR transfer).
   let dem = vec3<f16>(log2(vec3<f32>(1.0) + center_hdr / max(center_alb, vec3<f32>(0.02))));
   let weight_count = arrayLength(&u_weights);
-  let sample_ratio = clamp(u_oidn.params2.z / max(u_oidn.params2.w, 1.0), 0.0, 1.0);
-  let filter_strength = f16(mix(1.0, 0.35, sample_ratio));
+  let step_size = max(i32(u_oidn.params2.x + 0.5), 1);
+
+  // Monte Carlo noise makes one pixel a poor reference, so taps are compared with the local mean, in units of the local
+  // deviation. That deviation shrinks as samples accumulate, and the filter tightens around real detail with it.
+  let luma = vec3<f16>(0.2126h, 0.7152h, 0.0722h);
+  var m1 = 0.0h;
+  var m2 = 0.0h;
+  for (var ny: i32 = -1; ny <= 1; ny = ny + 1) {
+    for (var nx: i32 = -1; nx <= 1; nx = nx + 1) {
+      let npx = clamp(px + vec2<i32>(nx, ny), vec2<i32>(0), last);
+      let l = dot(vec3<f16>(log2(vec3<f32>(1.0) + max(textureLoad(u_beautyAccum, npx, 0).rgb, vec3<f32>(0.0)) / max(textureLoad(u_albedo, npx, 0).rgb, vec3<f32>(0.02)))), luma);
+      m1 = m1 + l;
+      m2 = m2 + l * l;
+    }
+  }
+  m1 = m1 / 9.0h;
+  let range = 2.0h * sqrt(max(m2 / 9.0h - m1 * m1, 0.0h)) + 0.02h;
 
   var accum = vec3<f16>(0.0h);
   var wsum = 0.0h;
   var tap_idx: u32 = 0u;
   for (var dy: i32 = -2; dy <= 2; dy = dy + 1) {
     for (var dx: i32 = -2; dx <= 2; dx = dx + 1) {
-      let spx = clamp(px + vec2<i32>(dx, dy), vec2<i32>(0), last);
+      let spx = clamp(px + vec2<i32>(dx, dy) * step_size, vec2<i32>(0), last);
       let s_hdr = max(textureLoad(u_beautyAccum, spx, 0).rgb, vec3<f32>(0.0));
       let s_alb = max(textureLoad(u_albedo, spx, 0).rgb, vec3<f32>(1e-3));
       let s_nrm = normalize(textureLoad(u_normal, spx, 0).xyz + vec3<f32>(0.0, 0.0, 1e-5));
@@ -945,7 +960,8 @@ fn cs_oidn_fp16_beauty(@builtin(global_invocation_id) gid: vec3<u32>) {
       let w_alb = f16(exp(-length(s_alb - center_alb) * 6.0));
       let w_nrm = f16(pow(max(dot(center_nrm, s_nrm), 0.0), max(u_oidn.params1.z, 1.0)));
       let w_z = f16(exp(-abs(s_z - center_z) / max(u_oidn.params1.y * max(center_z, 0.1), 1e-4)));
-      let w = w_net * w_spatial * w_alb * w_nrm * w_z;
+      let w_l = exp(-abs(dot(s_dem, luma) - m1) / range);
+      let w = w_net * w_spatial * w_alb * w_nrm * w_z * w_l;
 
       accum = accum + s_dem * w;
       wsum = wsum + w;
@@ -953,8 +969,8 @@ fn cs_oidn_fp16_beauty(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
   }
 
-  let filtered_log = mix(dem, accum / max(wsum, 1e-3h), filter_strength);
-  let remod = max((exp2(vec3<f32>(filtered_log)) - vec3<f32>(1.0)) * center_alb, vec3<f32>(0.0));
+  let filtered_log = select(accum / max(wsum, 1e-3h), dem, wsum < 1e-3h);
+  let remod = max((exp2(vec3<f32>(filtered_log)) - vec3<f32>(1.0)) * max(center_alb, vec3<f32>(0.02)), vec3<f32>(0.0));
   textureStore(u_output, px, vec4<f32>(remod, 1.0));
 }
 `;
@@ -984,27 +1000,39 @@ void main() {
   vec2 tx = max(u_texelSize, vec2(1.0 / 4096.0));
   float centerZ = texture(u_depthLinear, v_uv).r;
   vec3 centerN = oidnFbNormal(v_uv, tx, centerZ);
-  float sampleRatio = clamp(u_dnParams2.z / max(u_dnParams2.w, 1.0), 0.0, 1.0);
-  // As progressive sample count rises, tighten range sigma so fine detail resolves cleanly.
-  float rangeSigma = mix(max(u_dnParams1.w * 0.18, 0.12), 0.05, sampleRatio);
+  float stepSize = max(u_dnParams2.x, 1.0);
   float depthSigma = max(u_dnParams1.y, 1e-3);
   float normalPow = max(u_dnParams1.z, 1.0);
 
   vec3 centerLog = log2(vec3(1.0) + max(center.rgb, vec3(0.0)));
-  vec3 accum = centerLog;
-  float wSum = 1.0;
+  // Monte Carlo noise makes one pixel a poor reference, so taps are compared with the local mean, in units of the local
+  // deviation. That deviation shrinks as samples accumulate, and the filter tightens around real detail with it.
+  float m1 = 0.0;
+  float m2 = 0.0;
+  for (int ny = -1; ny <= 1; ny += 1) {
+    for (int nx = -1; nx <= 1; nx += 1) {
+      vec2 nuv = clamp(v_uv + vec2(float(nx), float(ny)) * tx, vec2(0.0), vec2(1.0));
+      float l = oidnFbLuma(log2(vec3(1.0) + max(texture(u_color, nuv).rgb, vec3(0.0))));
+      m1 += l;
+      m2 += l * l;
+    }
+  }
+  m1 /= 9.0;
+  float range = 2.0 * sqrt(max(m2 / 9.0 - m1 * m1, 0.0)) + 0.02;
+
+  vec3 accum = vec3(0.0);
+  float wSum = 0.0;
 
   for (int dy = -2; dy <= 2; dy += 1) {
     for (int dx = -2; dx <= 2; dx += 1) {
-      if (dx == 0 && dy == 0) continue;
-      vec2 suv = clamp(v_uv + vec2(float(dx), float(dy)) * tx, vec2(0.0), vec2(1.0));
+      vec2 suv = clamp(v_uv + vec2(float(dx), float(dy)) * tx * stepSize, vec2(0.0), vec2(1.0));
       vec3 tap = max(texture(u_color, suv).rgb, vec3(0.0));
       vec3 tapLog = log2(vec3(1.0) + tap);
       float tapZ = texture(u_depthLinear, suv).r;
       vec3 tapN = oidnFbNormal(suv, tx, tapZ);
 
       float wS = exp(-float(dx * dx + dy * dy) / 5.0);
-      float wR = exp(-length(tapLog - centerLog) / max(rangeSigma, 1e-3));
+      float wR = exp(-abs(oidnFbLuma(tapLog) - m1) / range);
       float wZ = exp(-abs(tapZ - centerZ) / max(depthSigma * max(centerZ, 0.05), 1e-4));
       float wN = pow(max(dot(centerN, tapN), 0.0), normalPow);
       float w = wS * wR * wZ * wN;
@@ -1013,7 +1041,7 @@ void main() {
     }
   }
 
-  vec3 denoised = max(exp2(accum / max(wSum, 1e-5)) - vec3(1.0), vec3(0.0));
+  vec3 denoised = max(exp2(wSum < 1e-3 ? centerLog : accum / wSum) - vec3(1.0), vec3(0.0));
   outColor = vec4(denoised, center.a);
 }
 `;
@@ -1052,26 +1080,38 @@ fn oidn_fb_normal(uv: vec2<f32>, tx: vec2<f32>, cz: f32) -> vec3<f32> {
   let tx = max(u_pass.values[0].xy, vec2<f32>(1.0 / 4096.0));
   let center_z = oidn_fb_depth(uv);
   let center_n = oidn_fb_normal(uv, tx, center_z);
-  let sample_ratio = clamp(p2.z / max(p2.w, 1.0), 0.0, 1.0);
-  let range_sigma = mix(max(p1.w * 0.18, 0.12), 0.05, sample_ratio);
+  let step_size = max(p2.x, 1.0);
   let depth_sigma = max(p1.y, 1e-3);
   let normal_pow = max(p1.z, 1.0);
 
   let center_log = log2(vec3<f32>(1.0) + max(center.rgb, vec3<f32>(0.0)));
-  var accum = center_log;
-  var wsum = 1.0;
+  let luma = vec3<f32>(0.2126, 0.7152, 0.0722);
+  var m1 = 0.0;
+  var m2 = 0.0;
+  for (var ny: i32 = -1; ny <= 1; ny = ny + 1) {
+    for (var nx: i32 = -1; nx <= 1; nx = nx + 1) {
+      let nuv = clamp(uv + vec2<f32>(f32(nx), f32(ny)) * tx, vec2<f32>(0.0), vec2<f32>(1.0));
+      let l = dot(log2(vec3<f32>(1.0) + max(textureSampleLevel(u_color, u_sampler, nuv, 0.0).rgb, vec3<f32>(0.0))), luma);
+      m1 = m1 + l;
+      m2 = m2 + l * l;
+    }
+  }
+  m1 = m1 / 9.0;
+  let range = 2.0 * sqrt(max(m2 / 9.0 - m1 * m1, 0.0)) + 0.02;
+
+  var accum = vec3<f32>(0.0);
+  var wsum = 0.0;
 
   for (var dy: i32 = -2; dy <= 2; dy = dy + 1) {
     for (var dx: i32 = -2; dx <= 2; dx = dx + 1) {
-      if (dx == 0 && dy == 0) { continue; }
-      let suv = clamp(uv + vec2<f32>(f32(dx), f32(dy)) * tx, vec2<f32>(0.0), vec2<f32>(1.0));
+      let suv = clamp(uv + vec2<f32>(f32(dx), f32(dy)) * tx * step_size, vec2<f32>(0.0), vec2<f32>(1.0));
       let tap = max(textureSampleLevel(u_color, u_sampler, suv, 0.0).rgb, vec3<f32>(0.0));
       let tap_log = log2(vec3<f32>(1.0) + tap);
       let tap_z = oidn_fb_depth(suv);
       let tap_n = oidn_fb_normal(suv, tx, tap_z);
 
       let ws = exp(-f32(dx * dx + dy * dy) / 5.0);
-      let wr = exp(-length(tap_log - center_log) / max(range_sigma, 1e-3));
+      let wr = exp(-abs(dot(tap_log, luma) - m1) / range);
       let wz = exp(-abs(tap_z - center_z) / max(depth_sigma * max(center_z, 0.05), 1e-4));
       let wn = pow(max(dot(center_n, tap_n), 0.0), normal_pow);
       let w = ws * wr * wz * wn;
@@ -1080,7 +1120,7 @@ fn oidn_fb_normal(uv: vec2<f32>, tx: vec2<f32>, cz: f32) -> vec3<f32> {
     }
   }
 
-  let denoised = max(exp2(accum / max(wsum, 1e-5)) - vec3<f32>(1.0), vec3<f32>(0.0));
+  let denoised = max(exp2(select(accum / max(wsum, 1e-3), center_log, wsum < 1e-3)) - vec3<f32>(1.0), vec3<f32>(0.0));
   return vec4<f32>(denoised, center.a);
 }
 `;

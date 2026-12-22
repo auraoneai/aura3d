@@ -9,6 +9,7 @@ overrides:
 
 patchedDependencies:
   '@gltf-transform/core@4.5.1': 2e0c91225a9da4926a0e7651b5ab9d0376b44bba28f49a35b9d182e7228e591b
+  rollup@4.60.3: 04b7a12c0be6c71ede31a69f5a9f6b46cde6ef1a3c0a9406033878b5937527b7
 
 importers:
 
@@ -3590,7 +3591,7 @@ snapshots:
 
   resolve-pkg-maps@1.0.0: {}
 
-  rollup@4.60.3:
+  rollup@4.60.3(patch_hash=04b7a12c0be6c71ede31a69f5a9f6b46cde6ef1a3c0a9406033878b5937527b7):
     dependencies:
       '@types/estree': 1.0.8
     optionalDependencies:
@@ -3809,7 +3810,7 @@ snapshots:
       fdir: 6.5.0(picomatch@4.0.4)
       picomatch: 4.0.4
       postcss: 8.5.14
-      rollup: 4.60.3
+      rollup: 4.60.3(patch_hash=04b7a12c0be6c71ede31a69f5a9f6b46cde6ef1a3c0a9406033878b5937527b7)
       tinyglobby: 0.2.16
     optionalDependencies:
       '@types/node': 22.19.17

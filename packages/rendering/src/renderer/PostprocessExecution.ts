@@ -631,10 +631,11 @@ function webgpuNativePostOptions(device: RenderDevice, postprocess: RendererPost
   }
   // The v2 bag's chromatic aberration, vignette and grain run as native display stages on every native chain
   // (sRGB and Display-P3 alike), matching the WebGL2 v2 graph with or without depth of field.
-  const nativeDofDisplay = nativeDofDisplayStagesFor(pipeline);
+  const nativeDofDisplay = nativeDofDisplayStagesFor(pipeline as Parameters<typeof nativeDofDisplayStagesFor>[0]);
   const validView = typeof context?.viewId === "string" || (typeof context?.viewId === "number" && Number.isFinite(context.viewId));
   const frame = context?.scopeId && typeof context.scopeId === "object" && validView && Number.isSafeInteger(context.frameId) && context.frameId! >= 0
     ? { scopeId: context.scopeId, viewId: context.viewId, frameId: context.frameId!, cameraCut: context.cameraCut,
+      ...(context.noiseFrameId !== undefined ? { noiseFrameId: context.noiseFrameId } : {}),
       ...(context.timeSeconds !== undefined ? { timeSeconds: context.timeSeconds } : {}),
       ...(context.diagnosticToken ? { diagnosticToken: context.diagnosticToken } : {}) }
     : undefined;
@@ -1322,7 +1323,11 @@ export class RendererPostprocessPipeline {
     // Without the deferred module bag the seam runs the fused present only:
     // no v2 stage (and no C-13 custom pass) executes this frame.
     const outcome = v2Modules ? "v2" : "v2-modules-loading";
-    const descriptors = passes.map((pass) => ({
+    // The temporal surfaces of this route belong to the v2 stages: upscaling TAA keeps output-sized history that the
+    // fused present cannot bind. A frame that beats the import skips its temporal passes instead of failing.
+    const temporalBound = (pass: { readonly name: string; readonly options: unknown }): boolean =>
+      (pass.name === "taa" || pass.name === "motion-blur") && Boolean((pass.options as { readonly temporal?: unknown } | undefined)?.temporal);
+    const descriptors = (v2Modules ? passes : passes.filter((pass) => !temporalBound(pass))).map((pass) => ({
       name: pass.name,
       options: pass.options as Readonly<Record<string, unknown>>
     })) as readonly LdrPostprocessPassDescriptor[];

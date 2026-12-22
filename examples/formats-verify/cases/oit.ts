@@ -53,20 +53,20 @@ function checker(alpha: number, a: readonly number[] = [240, 50, 40], b: readonl
 
 export const mount: FormatsVerifyMount = async (canvas, backend, q) => {
   const id = q.get("case") ?? "oit";
-  // Horizontal stripes from the fragment's screen row; the WGSL twin reads `aura.tint` and the position builtin.
+  // Horizontal stripes from the fragment's screen row; the WGSL twin reads `aura.u_tint` and the position builtin.
   const stripes = (color: string) => material.custom({
     glsl: { fragment: "uniform vec3 tint;\nout vec4 outColor;\nvoid main() {\n  float band = step(0.5, fract(gl_FragCoord.y / 24.0));\n  outColor = vec4(tint * (0.45 + 0.55 * band), 0.5);\n}" },
-    wgsl: { fragment: "@fragment fn fs_main(@builtin(position) p: vec4f) -> @location(0) vec4f {\n  let band = step(0.5, fract(p.y / 24.0));\n  return vec4f(aura.tint * (0.45 + 0.55 * band), 0.5);\n}" },
+    wgsl: { fragment: "@fragment fn fs_main(@builtin(position) p: vec4f) -> @location(0) vec4f {\n  let band = step(0.5, fract(p.y / 24.0));\n  return vec4f(aura.u_tint * (0.45 + 0.55 * band), 0.5);\n}" },
     uniforms: { tint: { type: "vec3", value: hex(color) } }, transparent: true, depthWrite: false, side: "double"
   } as never);
   const glow = (color: string) => material.custom({
     glsl: { fragment: "uniform vec3 tint;\nout vec4 outColor;\nvoid main() { outColor = vec4(tint * 0.6, 1.0); }" },
-    wgsl: { fragment: "@fragment fn fs_main() -> @location(0) vec4f { return vec4f(aura.tint * 0.6, 1.0); }" },
+    wgsl: { fragment: "@fragment fn fs_main() -> @location(0) vec4f { return vec4f(aura.u_tint * 0.6, 1.0); }" },
     uniforms: { tint: { type: "vec3", value: hex(color) } }, transparent: true, depthWrite: false, blending: "additive"
   } as never);
   const panelMaterial = (color: string) =>
     id === "oit-custom-shader" ? stripes(color) :
-    id === "oit-textured" ? material.pbr({ texture: checker(153), roughness: 0.4 } as never)
+    id === "oit-textured" ? material.pbr({ texture: checker(153), roughness: 0.4, transparent: true } as never)
       : id === "oit-emissive-map" ? glass("#202020", { emissive: "#ffffff", emissiveIntensity: 2, emissiveMap: checker(255, [255, 200, 60], [0, 0, 0]) })
         : glass(color);
   let s = scene().background("#1b1f27");

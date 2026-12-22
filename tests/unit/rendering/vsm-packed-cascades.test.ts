@@ -74,39 +74,40 @@ const stripPacked = (source: string) => source.replace(/\n {2}(csmFar2|csmStart2
 /** Captured from 038c77cd06 (before packed cascades) with the same feature axes. */
 // Re-recorded after lighting.clustered moved cluster slices to exponential depth (GLSL/WGSL cluster lookup changed)
 // and the materials lane's Oren-Nayar diffuse term;
-// graph:242 (a contact receiver) re-recorded for the per-light contact-shadow mask atlas. The packed-level code is
+// graph:242 (a contact receiver) re-recorded for the per-light contact-shadow mask atlas;
+// the WGSL and graph entries for the Kulla-Conty switch in PHYSICAL_LIGHTING_WGSL. The packed-level code is
 // still absent from every 1..4-cascade program (asserted below).
 const BASELINE: Readonly<Record<string, string>> = {
   "2::0:glsl": "0698f11fea7f0f4c11efdb4f890cb3b66a61756970ba857855fd1179bd63cf1d",
-  "2::0:wgsl": "f5c4a4617a992993995e6223d22b0783382680f521492ef9cefced03322b4caf",
+  "2::0:wgsl": "801df67997db7be1c83fed8719c747216ed508cc91cb4ac8605ecac1fa2b87b5",
   "2::6:glsl": "75178acbdedb38f53c6eca41a936061700732bc6662a3f4df904b5bc2f299279",
-  "2::6:wgsl": "0de6a55563c91a372e57b7faec9eb1a3b0755720444dda9ccd25d5df431d29f7",
+  "2::6:wgsl": "5f4ddb957464c23c7980637577e6729300d9e0bceab3769a6532ab7d0051cc4b",
   "2:pcss:0:glsl": "01f783d36dd40f47a10672a07c643f4bc167f563116b8c1bc2e523128f44a5e7",
-  "2:pcss:0:wgsl": "9667b12861ad321ac2d3aeeca144cea382dc8fe54d584747452312cfe05a971a",
+  "2:pcss:0:wgsl": "877e835eee18ab826042dface535253a65ba360c9f3e8f074d09be6ad7c8a66c",
   "2:pcss:6:glsl": "4bb6cc7c2f5d5a08cb7e2aa5e9a5eb9fab0cf0baf057040c55302e62acf5f0cc",
-  "2:pcss:6:wgsl": "19cfed73599a847036fcff27a9590841eb540df3b561722d44ce2b5b0df7c8ee",
+  "2:pcss:6:wgsl": "6c264445c6ef6246c077c58437f8c55a9b11803fb2058c2113f973854ee20c77",
   "3::0:glsl": "7d0fa05d5305f05d1df27e08420d92729fbfc0bb4c6512c779dbfc9e9e15fd07",
-  "3::0:wgsl": "53e6ae764318f0ce25aba9ac0fe8dd7216a2ab6d2b67e0cae698de9b81cf6e5e",
+  "3::0:wgsl": "c21aadb9cbcf74fe32a9771091107322bd77ca6903e46cf05fecaba44915263b",
   "3::6:glsl": "58d412035dd63beaca0913b67d7cfc52e06b6e88bdc349c22ad860b92aef2f72",
-  "3::6:wgsl": "0c21fbea65fc70d1da338de187162469637da58b249a4fb81ec4b3411ccd7d5f",
+  "3::6:wgsl": "0fc11ad6f412c680f7ceb19cc6e8e12d09b54556ff1a786fe6aa7c973a1292d2",
   "3:pcss:0:glsl": "336d3668e81f18a5815e36a625183ab3d7bf00ff7b3ed64a6f7105207e727f03",
-  "3:pcss:0:wgsl": "dcb1e569472b587a65edca775f112c9469bea78c6e9d2dd7967d4d9cc48531bc",
+  "3:pcss:0:wgsl": "ec1c63ac36d8485d6e288da7eb79a9973ebd48545f056a26e49c7556e8063bb4",
   "3:pcss:6:glsl": "20427a359a3e6d069f7c40d057926966e90419f41759873bfff86321ec23ba62",
-  "3:pcss:6:wgsl": "7e5e1e699aab5c9435e038fb60b6ed9df27e308b8e552db3d0a016b935cd6a41",
+  "3:pcss:6:wgsl": "88e8697a6df8385207c5f52f2b6d4098827e0748fcb4c70bfdbf422fe95942f5",
   "4::0:glsl": "1d2727a23ac2bae42fb9a4a1af00d3b09e48142ea1588ad5e679be77aad28e68",
-  "4::0:wgsl": "10de4de490fcb2d2ae1245dacb58237e7533a96d55b783e4d24f51647a282fc5",
+  "4::0:wgsl": "76bd2bdecfd4cb9e2e094f4ea01263e58733a5064ec37656d38c19af1a6af9a5",
   "4::6:glsl": "962302b4632d39b5373c72166a394ea82c74cd60770f8ba19a2bfaa04985ec07",
-  "4::6:wgsl": "b16fec2e11020b8a2fdbfe9fa04628fbfc4d5c13ebd9f1ad4392e84287d2e783",
+  "4::6:wgsl": "4ca179453bd75936a12744b54305ef7d596e939ea3c96e8490211348a8a62731",
   "4:pcss:0:glsl": "c52d10064ba3a6594174bc10ec5f8fe195bbd3bdeb623f4c16b9f5b400de6b34",
-  "4:pcss:0:wgsl": "2b03e70ae31fcee4b9611929d0b65cf9ed586f492c2ebac708579c449ea544fe",
+  "4:pcss:0:wgsl": "ef701ba49aa88b8986760f770f0f30d2c08b081d77a5e2578c088293b633537e",
   "4:pcss:6:glsl": "7ef61286cb50f6a3f1fd0eba07315083375c954430d37977eb993053a4c16510",
-  "4:pcss:6:wgsl": "95d4904fc468af048fd54a95b128c04a64db5f01a73a42e2076e658bb18ba6e2",
+  "4:pcss:6:wgsl": "1cfd6faa501da1ebb985a2068b7b4aad13fc407245de0cc19ae2b90a50d664b8",
   // Graph receivers: shadow variant sources with the template-hash shader key normalised to custom-X.
   "graph:16": "5ed9658012a2ce13309174744e0decb446750f1b6d074964c886f75f3c05640a",
   "graph:48": "7660f674226058b9ecc27d7b7d3832e78a952f6fcfb7e00336f742f4b5d21ae0",
   "graph:80": "a5a3e27a594fde83d8370a96dd466f3eb7e968f6bb197c869124cabbf6780d7b",
   "graph:112": "5581d900c2687fc4e6e491a8d88d2d263131fafd97e78c581281ef16bca3c083",
-  "graph:24": "fcf94d9b7e9c8ce2aff3ec4d61b9b0ab503994d8ab2e113aa87284e9daccfc4c",
+  "graph:24": "43cdce23881cc2ad427e5ba73a0ad1986e98343d88867c68662e8dd0c02dc0a2",
   "graph:242": "e6c93f81ec909bbf53cae0e7a86df5b2922c98fcccefc9cf431f43febfcb3ed3"
 };
 

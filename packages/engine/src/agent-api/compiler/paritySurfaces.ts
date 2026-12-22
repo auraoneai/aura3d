@@ -33,6 +33,7 @@ import { isAuraCameraArrayNode, isAuraCameraStereoNode, isAuraCubeCameraNode, ty
 import { isAuraGlassSurfaceNode, isAuraMirrorSurfaceNode, isAuraReflectionSurfaceNode, type AuraGlassSurfaceNode, type AuraMirrorSurfaceNode, type AuraReflectionSurfaceNode } from "../nodes/surfaces.js";
 import { LiveReflectionSurface, liveReflectionPaneAxes, reflectionCaptureQualityFor, type LiveReflectionSurfaceFrame, type LiveReflectionSurfaceOptions, type ReflectionCaptureQuality } from "@aura3d/rendering";
 
+import { probeHdrTargetFormat } from "@aura3d/rendering/contracts";
 import { surfaceFrame } from "./paneProjection.js";
 import { localMatrixOf } from "../sceneGraph.js";
 import { worldTransformOf } from "./sceneGraph.js";
@@ -153,6 +154,7 @@ export function createProductionParitySurfaces(
   signal?: AbortSignal
 ): ProductionParitySurfaces {
   const mirrors = new Map<string, MirrorState>();
+  const captureFormat = probeHdrTargetFormat(renderer.device) === "rgba16f" ? "rgba16f" as const : "rgba8" as const;
   const shapes = new Map<string, { signature: string; geometry: Geometry }>();
   const glasses = new Map<string, GlassState>();
   const glassKey = (node: AuraGlassSurfaceNode): string => node.runtime?.id ?? node.name ?? "glass";
@@ -219,6 +221,7 @@ export function createProductionParitySurfaces(
         node,
         capture: new PlanarReflectionCapture(renderer.device, node.position?.[1] ?? 0, {
           resolution,
+          format: captureFormat,
           label: `${key}-mirror`
         })
       };
@@ -456,7 +459,15 @@ export function createProductionParitySurfaces(
               environmentLighting: source.environmentLighting, environmentFog: source.environmentFog,
               frustumCulling: source.frustumCulling
             };
-            const direct = renderer.device.kind === "webgpu";
+            // Captures hold linear radiance (a probe-face render), sampled in place by the pane: the frame's own output
+            // tone-maps and encodes the reflection once, like everything else in view.
+            const captureInto = (renderTarget: import("@aura3d/rendering").RenderTarget, cameraPosition: readonly number[], viewProjection: ArrayLike<number>, viewMatrix: ArrayLike<number>, projectionMatrix: ArrayLike<number>): void => {
+              const diagnostics = renderer.renderProbeFace(scene, 0, renderTarget, Array.from(viewProjection), {
+                cameraPosition: [cameraPosition[0]!, cameraPosition[1]!, cameraPosition[2]!],
+                cameraMatrices: { viewMatrix: Array.from(viewMatrix), projectionMatrix: Array.from(projectionMatrix) }
+              });
+              if (diagnostics?.lastError) throw new Error(diagnostics.lastError);
+            };
             let transmission = 1;
             let result;
             const quality = paneQuality(key, `${node.surface} "${name}"`, node.resolution);
@@ -470,16 +481,12 @@ export function createProductionParitySurfaces(
               }
             } else if (node.surface === "mirror") {
               const state = ensureMirror(node, key, quality.resolution);
-              const capture = direct ? state.capture.captureTexture.bind(state.capture) : state.capture.capture.bind(state.capture);
-              result = capture(frame => {
-                renderer.render({ ...scene, renderTarget: frame.renderTarget, cameraPosition: [...frame.mirror.eye] }, {
-                  viewProjectionMatrix: frame.viewProjectionMatrix, viewMatrix: frame.viewMatrix,
-                  projectionMatrix: frame.oblique.projectionMatrix
-                });
+              result = state.capture.captureTexture(frame => {
+                captureInto(frame.renderTarget, frame.mirror.eye, frame.viewProjectionMatrix, frame.viewMatrix, frame.oblique.projectionMatrix);
               }, eye, pane.target, pane.vertical, pane.projectionMatrix, { point: pane.centre, normal: pane.normal });
               if (ids?.includes(name)) receivers.set(name, mirrorFootprint(pane.modelMatrix, node.geometry));
             } else {
-              const resolution = direct ? Math.max(1, Math.round(quality.resolution / (1 + 8 * node.roughness))) : quality.resolution;
+              const resolution = Math.max(1, Math.round(quality.resolution / (1 + 8 * node.roughness)));
               let state = glasses.get(key);
               if (state && (state.resolution !== resolution || state.absorption !== node.absorption)) {
                 state.capture.dispose();
@@ -488,22 +495,18 @@ export function createProductionParitySurfaces(
               }
               if (!state) {
                 state = {
-                  capture: new GlassRefractionCapture(renderer.device, { resolution, absorption: node.absorption, label: `${name}-glass` }),
+                  capture: new GlassRefractionCapture(renderer.device, { resolution, absorption: node.absorption, format: captureFormat, label: `${name}-glass` }),
                   resolution, absorption: node.absorption
                 };
                 glasses.set(key, state);
               }
               const render = (renderTarget: import("@aura3d/rendering").RenderTarget) => {
-                renderer.render({ ...scene, renderTarget, cameraPosition: [...eye] }, {
-                  viewProjectionMatrix: pane.viewProjection, viewMatrix: pane.viewMatrix, projectionMatrix: pane.projectionMatrix
-                });
+                captureInto(renderTarget, eye, pane.viewProjection, pane.viewMatrix, pane.projectionMatrix);
               };
               const optics = { thickness: node.thickness, roughness: node.roughness };
-              if (direct) {
-                const sampled = state.capture.captureTexture(render, optics);
-                transmission = sampled.transmittance;
-                result = sampled;
-              } else result = state.capture.capture(render, optics);
+              const sampled = state.capture.captureTexture(render, optics);
+              transmission = sampled.transmittance;
+              result = sampled;
             }
             if (quality.due) cadence.last = { texture: result.texture, revision: result.revision, transmission };
             const triangles = node.geometry ?? rectangle;
@@ -528,7 +531,7 @@ export function createProductionParitySurfaces(
                 name: name + (mirror ? " planar mirror" : " refractor glass"), texture: result.texture,
                 renderState: { cullMode: "none" },
                 color: [r * transmission, g * transmission, b * transmission, a],
-                ...(direct ? { textureTransform: { offset: [0, 1] as const, scale: [1, -1] as const } } : {})
+                ...(renderer.device.kind === "webgpu" ? { textureTransform: { offset: [0, 1] as const, scale: [1, -1] as const } } : {})
               }),
               label: name + (mirror ? " planar mirror sampling live mirror target r" : " glass sampling its self-captured thickness-tinted refraction r") + result.revision
             });

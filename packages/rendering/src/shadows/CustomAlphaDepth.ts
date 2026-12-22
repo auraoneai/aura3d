@@ -359,7 +359,7 @@ export function wrapWgslFragment(input: string, options: WgslAlphaWrapOptions = 
     else if (!attributes!.trim()) {
       const struct = new RegExp(`struct\\s+${type!.trim()}\\s*\\{([^}]*)\\}`).exec(source);
       const field = struct ? /@builtin\s*\(\s*position\s*\)\s*(\w+)\s*:/.exec(struct[1]!) : null;
-      if (field) position = `${name}.${field[1]}`;
+      if (field) position = `${name}.${field[1]}.z`;
     }
   }
   const extra = position ? "" : `${params.trim() ? ", " : ""}@builtin(position) a3dDepthFragCoord: vec4<f32>`;

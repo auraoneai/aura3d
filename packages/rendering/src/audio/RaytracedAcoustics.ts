@@ -114,7 +114,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let triCount = uAcoustics.counts.z;
   let earlyBinCount = max(uAcoustics.counts.w, 1u);
   let lateBinCount = max(uAcoustics.lateCounts.x, 1u);
-  var rng = (rayIdx + 1u) * 1664525u ^ (uAcoustics.lateCounts.y * 1013904223u + 1337u);
+  var rng = ((rayIdx + 1u) * 1664525u) ^ (uAcoustics.lateCounts.y * 1013904223u + 1337u);
   var origin = uAcoustics.sourcePos.xyz;
   var dir = fibonacciDir(rayIdx, rayCount);
   var energy = vec3<f32>(1.0 / f32(max(rayCount, 1u)));

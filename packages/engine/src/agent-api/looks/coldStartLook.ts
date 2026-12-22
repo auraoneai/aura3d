@@ -3,7 +3,9 @@
 // any of those, or any node kind this module does not know, is returned untouched (same object), so authored looks
 // render exactly as before.
 
-import type { AuraSceneNode, AuraSceneSnapshot, AuraVec3 } from "../nodes/types.js";
+import type { AuraModelNode, AuraPrimitiveNode, AuraSceneNode, AuraSceneSnapshot, AuraVec3 } from "../nodes/types.js";
+import { AURA_NORMALIZED_MODEL_MAX_DIMENSION } from "../SceneGroundingUtils.js";
+import { isPositiveFinite, primitiveSize, shouldNormalizeModelNode } from "../sceneMathCore.js";
 import { heroStage } from "./lookStage.js";
 import { markStudioMaterial } from "../nodes/studioMaterial.js";
 
@@ -55,6 +57,10 @@ interface Extent {
   max: [number, number, number];
   count: number;
   flatFloor: boolean;
+  /** Lowest drawn point, where the hero floor goes. Tighter than `min[1]`, which comes from a cube around each node. */
+  bottom: number;
+  /** A model drawn in its file's own units whose size is not recorded: nothing says where its lowest point is. */
+  unknownBottom: boolean;
 }
 
 function scaleOf(scale: number | AuraVec3 | undefined): number {
@@ -62,32 +68,73 @@ function scaleOf(scale: number | AuraVec3 | undefined): number {
   return typeof scale === "number" ? Math.abs(scale) : Math.max(Math.abs(scale[0]), Math.abs(scale[1]), Math.abs(scale[2]));
 }
 
+function verticalScaleOf(scale: number | AuraVec3 | undefined): number {
+  return scale === undefined ? 1 : Math.abs(typeof scale === "number" ? scale : scale[1]);
+}
+
+function isTilted(node: { readonly rotation?: unknown; readonly quaternion?: unknown }): boolean {
+  if (node.quaternion !== undefined) return true;
+  const r = node.rotation as readonly number[] | undefined;
+  return Array.isArray(r) && (Math.abs(r[0] ?? 0) > 1e-6 || Math.abs(r[2] ?? 0) > 1e-6);
+}
+
+/** The file's own vertical extent, when the asset record carries inspected bounds. */
+function recordedVerticalBounds(node: AuraModelNode): readonly [number, number] | undefined {
+  const bounds = (node.asset as { metadata?: { boundsMetadata?: { min?: readonly number[]; max?: readonly number[] } } } | undefined)?.metadata?.boundsMetadata;
+  const low = bounds?.min?.[1], high = bounds?.max?.[1];
+  return Number.isFinite(low) && Number.isFinite(high) ? [low!, high!] : undefined;
+}
+
 /** Plain geometry (`true`) vs authored (`false`), collecting a rough world extent. Rotation is ignored: a bounding sphere is enough for lights. */
-function scan(nodes: readonly AuraSceneNode[], origin: AuraVec3, scale: number, extent: Extent): boolean {
+function scan(nodes: readonly AuraSceneNode[], origin: AuraVec3, scale: number, extent: Extent, tiltedParent = false): boolean {
   for (const raw of nodes) {
     const node = raw as unknown as Record<string, unknown> & { kind?: string };
     if (typeof node.kind !== "string" || !GEOMETRY_KINDS.has(node.kind)) return false;
     const position = (node.position as AuraVec3 | undefined) ?? [0, 0, 0];
     const s = scale * scaleOf(node.scale as number | AuraVec3 | undefined);
     const here: AuraVec3 = [origin[0] + position[0] * scale, origin[1] + position[1] * scale, origin[2] + position[2] * scale];
+    const tilted = tiltedParent || isTilted(node as { readonly rotation?: unknown; readonly quaternion?: unknown });
     if (node.kind === "group") {
       if (typeof node.name === "string" && node.name.startsWith("aura-look:")) return false;
-      if (!scan((node.children as readonly AuraSceneNode[] | undefined) ?? [], here, s, extent)) return false;
+      if (!scan((node.children as readonly AuraSceneNode[] | undefined) ?? [], here, s, extent, tilted)) return false;
       continue;
     }
     if (node.kind === "primitive" || node.kind === "model") {
       let half = 0.5;
       let flat = false;
+      const sy = scale * verticalScaleOf(node.scale as number | AuraVec3 | undefined);
+      /** Distance from the node's origin down to its lowest point; undefined when the node is tilted. */
+      let drop: number | undefined;
+      // A model fitted to a size stands on its origin; one in the file's own units keeps the file's pivot.
+      let lift = 0;
       if (node.kind === "primitive") {
         const size = node.size as number | AuraVec3 | undefined;
         const dims: AuraVec3 = size === undefined ? [1, 1, 1] : typeof size === "number" ? [size, size, size] : size;
         half = Math.max(...dims.map((d) => Math.abs(d))) / 2;
         flat = node.primitive === "plane" || (dims[1] < Math.max(dims[0], dims[2]) * 0.05 && Math.max(dims[0], dims[2]) * s > 6);
+        drop = primitiveSize(node as unknown as AuraPrimitiveNode)[1] / 2 * sy;
+        if (node.primitive === "plane") drop = 0;
       } else {
         const target = [node.targetMaxDimension, node.targetLength, node.targetHeight].find((v) => typeof v === "number" && Number.isFinite(v) && v > 0);
-        half = typeof target === "number" ? target / 2 : 0.5;
+        const modelNode = node as unknown as AuraModelNode;
+        if (shouldNormalizeModelNode(modelNode)) {
+          half = (typeof target === "number" ? target : AURA_NORMALIZED_MODEL_MAX_DIMENSION) / 2;
+          lift = half * sy;
+          drop = 0;
+        } else {
+          half = typeof target === "number" ? target / 2 : 0.5;
+          const recorded = isPositiveFinite(target as number | undefined) ? undefined : recordedVerticalBounds(modelNode);
+          if (recorded) {
+            half = Math.max(1e-3, (recorded[1] - recorded[0]) / 2);
+            lift = (recorded[0] + recorded[1]) / 2 * sy;
+            drop = -recorded[0] * sy;
+          } else {
+            extent.unknownBottom = true;
+          }
+        }
       }
       const r = half * s;
+      if (tilted) drop = undefined;
       const instances = (node.instances as readonly { position?: AuraVec3 }[] | undefined) ?? [];
       const positions: AuraVec3[] = [here, ...instances.map((i) => {
         const p = i.position ?? [0, 0, 0];
@@ -95,9 +142,11 @@ function scan(nodes: readonly AuraSceneNode[], origin: AuraVec3, scale: number, 
       })];
       for (const p of positions) {
         for (let a = 0; a < 3; a++) {
-          extent.min[a] = Math.min(extent.min[a], p[a] - r);
-          extent.max[a] = Math.max(extent.max[a], p[a] + r);
+          const c = a === 1 ? p[a] + lift : p[a]!;
+          extent.min[a] = Math.min(extent.min[a]!, c - r);
+          extent.max[a] = Math.max(extent.max[a]!, c + r);
         }
+        extent.bottom = Math.min(extent.bottom, p[1] - (drop ?? r - lift));
       }
       if (flat) extent.flatFloor = true;
       extent.count++;
@@ -121,7 +170,7 @@ export interface AuraAnimatedLookOptions {
  */
 export function withColdStartLook(snapshot: AuraSceneSnapshot, animation?: AuraAnimatedLookOptions): AuraSceneSnapshot {
   if (snapshot.backgroundImage !== undefined || animation?.intentionalSilhouette) return snapshot;
-  const extent: Extent = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity], count: 0, flatFloor: false };
+  const extent: Extent = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity], count: 0, flatFloor: false, bottom: Infinity, unknownBottom: false };
   if (!scan(snapshot.nodes, [0, 0, 0], 1, extent) || extent.count === 0) return snapshot;
   if (animation) {
     if (!animation.poses.length || !Number.isFinite(animation.aspect) || animation.aspect <= 0) return snapshot;
@@ -134,6 +183,8 @@ export function withColdStartLook(snapshot: AuraSceneSnapshot, animation?: AuraA
         extent.max[i] = Math.max(extent.max[i], pose.max[i]);
       }
     }
+    extent.bottom = extent.min[1];
+    extent.unknownBottom = false;
   }
   const center: AuraVec3 = [(extent.min[0] + extent.max[0]) / 2, (extent.min[1] + extent.max[1]) / 2, (extent.min[2] + extent.max[2]) / 2];
   const radius = Math.max(0.25, Math.hypot(extent.max[0] - extent.min[0], extent.max[1] - extent.min[1], extent.max[2] - extent.min[2]) / 2);
@@ -153,8 +204,9 @@ export function withColdStartLook(snapshot: AuraSceneSnapshot, animation?: AuraA
     // reflection source and a soft fill: on the materials-1 rebuild the backdrop drops from about 242 to 230 (sRGB luma)
     // and the glass reads against it.
     environmentIntensity: 0.4,
-    // The floor sits under the lowest point; a scene that already brings a ground gets lights and studio IBL only.
-    floor: extent.flatFloor ? false : { y: extent.min[1] - 0.001 }
+    // The floor sits under the lowest point; a scene that already brings a ground gets lights and studio IBL only,
+    // and so does a model in its file's own units with no recorded size, which a guessed floor would cut through.
+    floor: extent.flatFloor || extent.unknownBottom ? false : { y: extent.bottom - 0.001 }
   }).toJSON();
   let camera = snapshot.camera;
   if (animation?.cameraSource === "inferred") {

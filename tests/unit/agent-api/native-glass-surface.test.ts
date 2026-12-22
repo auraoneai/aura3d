@@ -80,18 +80,18 @@ describe("surfaces.glass (refractor) self-captures its background", () => {
         modelMatrix: new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, -3, 1]),
         includeInAutoFrame: false
       };
-      const render = vi.spyOn(renderer, "render");
+      const render = vi.spyOn(renderer, "renderProbeFace");
       const source = parity.prepare({ collectRenderItems: () => [behind], cameraPolicy: "require" }, snapshot as never, undefined, 0, 1);
       expect(warnings).toEqual([]);
 
       // The capture is a real render of the frame's items into a renderer-owned target.
       expect(render).toHaveBeenCalledTimes(1);
-      const [captureArg, captureOptions] = render.mock.calls[0]!;
-      const captureSource = captureArg as { readonly renderTarget?: unknown; readonly renderItems?: readonly RenderItem[] };
-      expect(captureSource.renderTarget).toBeDefined();
+      // Linear radiance (a probe face): the frame's own output encodes the pane's picture once.
+      const [captureArg, , captureTarget, viewProjection, captureOptions] = render.mock.calls[0]!;
+      const captureSource = captureArg as { readonly renderItems?: readonly RenderItem[] };
+      expect(captureTarget).toBeDefined();
       expect(captureSource.renderItems).toEqual([behind]);
-      const viewProjection = (captureOptions as { viewProjectionMatrix: Float32Array }).viewProjectionMatrix;
-      const { viewMatrix, projectionMatrix } = captureOptions!;
+      const { viewMatrix, projectionMatrix } = captureOptions!.cameraMatrices!;
       expect(viewMatrix?.[14]).toBeCloseTo(-6);
       multiplyPlanarMatrices(projectionMatrix!, viewMatrix!).forEach((value, index) =>
         expect(viewProjection[index]).toBeCloseTo(value, 5));
@@ -106,7 +106,7 @@ describe("surfaces.glass (refractor) self-captures its background", () => {
       expect(pane.material).toBeInstanceOf(TexturedUnlitMaterial);
       expect(Array.from(pane.modelMatrix!)).toEqual([2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0.02, 0, 0, 1, 0, 1].map(Math.fround));
       const texture = ((pane.material as TexturedUnlitMaterial).getParameter("u_baseColorTexture") as unknown as { texture: { label?: string } }).texture;
-      expect(texture.label).toMatch(/window-glass-refraction-r1/);
+      expect(texture.label).toMatch(/window-glass-scene-color-target/);
       parity.dispose();
     } finally {
       renderer.dispose();
@@ -122,14 +122,15 @@ describe("surfaces.glass (refractor) self-captures its background", () => {
         .camera(camera.perspective({ position: [0, 2, 6], target: [0, 1, 0], fov: 40 }))
         .add(surfaces.mirror({ name: "pond", position: [0, 0, 0], resolution: 16 }))
         .toJSON();
-      const render = vi.spyOn(renderer, "render");
+      const render = vi.spyOn(renderer, "renderProbeFace");
       parity.prepare({
         renderItems: [],
         environmentFog: { mode: "linear", color: [0, 0, 0], near: 2, far: 10, density: 0.2 }
       }, snapshot as never, undefined, 0, 1);
       expect(warnings).toEqual([]);
       expect(render).toHaveBeenCalledTimes(1);
-      const { viewMatrix, projectionMatrix, viewProjectionMatrix } = render.mock.calls[0]![1]!;
+      const viewProjectionMatrix = render.mock.calls[0]![3];
+      const { viewMatrix, projectionMatrix } = render.mock.calls[0]![4]!.cameraMatrices!;
       expect(viewMatrix?.[14]).toBeCloseTo(-2); // Pane-aligned view, two units below the pond.
       const eyeDepth = viewMatrix![6]! * -2 + viewMatrix![10]! * 6 + viewMatrix![14]!;
       expect(eyeDepth).toBeCloseTo(0);

@@ -519,6 +519,7 @@ struct CacheParams {
   sky: vec4f,        // rgb, gather rays
   relight: vec4f,       // mode (0 direct only, 1 gather, 2 reuse indirect), blend, energy, frame
   sections: vec4u,   // read section, write section, indirect section, cellOf offset (vec4 units in cells)
+  receivers: vec4u,  // enabled, pass, most passes averaged so far, texel offset of the irradiance block in the pyramid
 };
 `;
 
@@ -562,14 +563,23 @@ fn cacheRelight(@builtin(global_invocation_id) id: vec3u, @builtin(num_workgroup
   let direct = sceneDirect(p, normal);
   let mode = u32(cache.relight.x);
   var indirect = vec3f(0.0);
-  if (mode == 1u) {
+  let receivers = cache.receivers.x == 1u;
+  if (mode == 1u || (receivers && mode == 2u)) {
     let frame = sceneTangentFrame(normal);
     let rot = fract(f32(index) * 0.754877666 + cache.relight.w * 0.569840291);
     let rays = u32(cache.sky.w);
+    // Receiver averages run over many passes: one R2 low-discrepancy sequence per cell, continued from pass to pass.
+    // (The increments are 32-bit fractions, so the sequence keeps its precision however long it runs.)
+    let seed = index * 2654435769u;
+    let base = cache.receivers.y * rays;
     var sum = vec3f(0.0);
     for (var i = 0u; i < rays; i += 1u) {
-      let u1 = fract((f32(i) + 0.5) / f32(rays) + rot);
-      let u2 = fract(f32(i) * 0.618033989 + rot * 1.3);
+      var u1 = fract((f32(i) + 0.5) / f32(rays) + rot);
+      var u2 = fract(f32(i) * 0.618033989 + rot * 1.3);
+      if (receivers) {
+        u1 = f32((seed + (base + i) * 3242174889u) >> 8u) / 16777216.0;
+        u2 = f32((seed * 3u + (base + i) * 2447445414u) >> 8u) / 16777216.0;
+      }
       let dir = sceneCosineHemisphere(frame, u1, u2);
       let hit = sceneTrace(p, dir, 1e6, false);
       if (!hit.found) { sum += cache.sky.rgb; continue; }
@@ -581,8 +591,15 @@ fn cacheRelight(@builtin(global_invocation_id) id: vec3u, @builtin(num_workgroup
       else { sum += surface.emission + surface.albedo / SCENE_PI * sceneDirect(point, surface.normal); }
     }
     indirect = sum * (SCENE_PI / f32(rays));
-    cacheRadiance[cache.sections.z * n3 + index] = vec4f(indirect, 1.0);
-  } else if (mode == 2u) {
+    if (receivers) {
+      // rgb: running mean of the gathered irradiance; w: passes in it (0 for a new surface cell).
+      let received = cacheRadiance[3u * n3 + index];
+      let seen = min(received.w, f32(cache.receivers.z));
+      cacheRadiance[3u * n3 + index] = vec4f(mix(received.rgb, indirect, 1.0 / (seen + 1.0)), seen + 1.0);
+    }
+    if (mode == 1u) { cacheRadiance[cache.sections.z * n3 + index] = vec4f(indirect, 1.0); }
+  }
+  if (mode == 2u) {
     indirect = cacheRadiance[cache.sections.z * n3 + index].rgb;
   }
   let next = emission + albedo / SCENE_PI * (direct + indirect * cache.relight.z);
@@ -592,7 +609,7 @@ fn cacheRelight(@builtin(global_invocation_id) id: vec3u, @builtin(num_workgroup
 }
 `;
 
-/** Clear every non-surface voxel in all three radiance sections (after a rebuild). */
+/** Clear every non-surface voxel in every radiance section (after a rebuild). */
 export const RADIANCE_CACHE_CLEAR_WGSL = /* wgsl */ `
 ${CACHE_PARAMS_WGSL}
 @group(0) @binding(0) var<uniform> cache: CacheParams;
@@ -615,6 +632,7 @@ fn cacheClear(@builtin(global_invocation_id) id: vec3u, @builtin(num_workgroups)
   cacheRadiance[v] = vec4f(0.0);
   cacheRadiance[n3 + v] = vec4f(0.0);
   cacheRadiance[2u * n3 + v] = vec4f(0.0);
+  if (cache.receivers.x == 1u) { cacheRadiance[3u * n3 + v] = vec4f(0.0); }
 }
 `;
 
@@ -638,7 +656,21 @@ fn cachePublish(@builtin(global_invocation_id) id: vec3u, @builtin(num_workgroup
   let n = u32(cache.boundsMin.w);
   let n3 = n * n * n;
   if (v >= n3) { return; }
-  if (cacheCellOf(v) < 0) { pyramid[v] = vec4f(0.0); return; }
+  let cell = cacheCellOf(v);
+  if (cache.receivers.x == 1u) {
+    let received = cacheRadiance[3u * n3 + v];
+    var code = 0.0;
+    if (cell >= 0 && received.w > 0.0) {
+      // As packCellNormal: an octahedral normal in one exact float.
+      let normal = cacheCells[u32(cell) * 4u + 1u].xyz;
+      var e = normal.xy / max(abs(normal.x) + abs(normal.y) + abs(normal.z), 1e-6);
+      if (normal.z < 0.0) { e = (vec2f(1.0) - abs(e.yx)) * select(vec2f(-1.0), vec2f(1.0), e >= vec2f(0.0)); }
+      let q = round((e * 0.5 + vec2f(0.5)) * 255.0);
+      code = 1.0 + q.x * 256.0 + q.y;
+    }
+    pyramid[cache.receivers.w + v] = vec4f(received.rgb, code);
+  }
+  if (cell < 0) { pyramid[v] = vec4f(0.0); return; }
   pyramid[v] = vec4f(cacheRadiance[cache.sections.y * n3 + v].rgb, 1.0);
 }
 `;

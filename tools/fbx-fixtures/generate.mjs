@@ -188,7 +188,11 @@ function pivot() {
 //    parent-constrained with an authored 1 m offset; a Character (HumanIK) constraint cannot be evaluated.
 function constraints() {
   const box = (s) => ({ vertices: [-s, -s, 0, s, -s, 0, s, s, 0, -s, s, 0], polygons: [0, 1, 2, -4], count: 4 });
-  const arrow = { vertices: [0, -0.05, 0, 1, -0.05, 0, 1, 0.05, 0, 0, 0.05, 0], polygons: [0, 1, 2, -4], count: 4 };
+  // A square bar: the constraint rolls the pointer's +Y to world +Z, so a flat strip would be seen edge-on.
+  const arrow = {
+    vertices: [0, -0.05, -0.05, 1, -0.05, -0.05, 1, 0.05, -0.05, 0, 0.05, -0.05, 0, -0.05, 0.05, 1, -0.05, 0.05, 1, 0.05, 0.05, 0, 0.05, 0.05],
+    polygons: [4, 5, 6, -8, 1, 0, 3, -3, 0, 1, 5, -5, 3, 7, 6, -3], count: 8
+  };
   const objects = [
     model(10, "Target", "Mesh", [p("Lcl Translation", "Lcl Translation", -2, 2, 0)]), geometry(11, "TargetGeo", box(0.2)), material(12, "Red", [0.9, 0.15, 0.1]),
     model(13, "Pointer", "Mesh", [p("Lcl Translation", "Lcl Translation", 0, 0, 0)]), geometry(14, "PointerGeo", arrow), material(15, "White", [0.9, 0.9, 0.9]),
@@ -404,7 +408,7 @@ function character() {
     // Target: Hips (3, 1.5, 0) -> Spine +0.375 Y; LeftUpLeg turned -90 deg about Z so its local +X points down the leg.
     bone(20, "TgtHips", [3, 1.5, 0]), bone(21, "TgtSpine", [0, 0.375, 0]), bone(22, "TgtLeftUpLeg", [0.15, -0.075, 0], [0, 0, -90]), bone(23, "TgtLeftLeg", [0.675, 0, 0]), bone(24, "TgtLeftFoot", [0.675, 0, 0]),
     model(30, "SrcBody", "Mesh"), geometry(31, "SrcBodyGeo", box(0.08, 0.2)), model(32, "TgtBody", "Mesh"), geometry(33, "TgtBodyGeo", box(0.12, 0.3)),
-    model(34, "SrcShin", "Mesh"), geometry(35, "SrcShinGeo", box(0.04, 0.2)), model(36, "TgtShin", "Mesh"), geometry(37, "TgtShinGeo", box(0.06, 0.3)),
+    model(34, "SrcShin", "Mesh"), geometry(35, "SrcShinGeo", box(0.04, 0.2)), model(36, "TgtShin", "Mesh"), geometry(37, "TgtShinGeo", box(0.3, 0.06)),
     material(38, "SourceBlue", [0.2, 0.4, 0.9]), material(39, "TargetOrange", [0.95, 0.5, 0.15]),
     block('Constraint: 100, "Character::Source", "Character"', ['Type: "Character"', props(p("Active", "bool", 1))]),
     block('Constraint: 200, "Character::Target", "Character"', ['Type: "Character"', props(p("Active", "bool", 1), p("InputType", "enum", 1))]),

@@ -101,9 +101,10 @@ export class DDGIProbeField {
 
   /**
    * Trace probes round-robin until `budgetMs` is spent (at least one probe per call, `maxProbes` at most), then
-   * publish the new atlases. Returns what was done.
+   * publish the new atlases. Returns what was done. `evenStart` averages a probe's first updates evenly instead of
+   * blending them by the hysteresis, so a field that updates few probes a frame does not keep its first noisy samples.
    */
-  update(tracer: SceneRayTracer, lights: readonly SceneTraceLight[], budgetMs: number, maxProbes = this.volume.totalProbes): DDGIProbeUpdateSummary {
+  update(tracer: SceneRayTracer, lights: readonly SceneTraceLight[], budgetMs: number, maxProbes = this.volume.totalProbes, evenStart = false): DDGIProbeUpdateSummary {
     if (this.disposed) throw new Error("DDGIProbeField is disposed");
     const started = performance.now();
     const v = this.volume;
@@ -147,7 +148,7 @@ export class DDGIProbeField {
         distance[r] = hit.distance;
       }
       this.active[index] = backfaces / rays > 0.25 ? 0 : 1;
-      this.blendProbe(ix, iy, iz, index, directions, radiance, distance, maxDistance);
+      this.blendProbe(ix, iy, iz, index, directions, radiance, distance, maxDistance, evenStart);
       probes += 1;
       if (performance.now() - started >= budgetMs) break;
     }
@@ -160,11 +161,11 @@ export class DDGIProbeField {
   }
 
   private blendProbe(ix: number, iy: number, iz: number, index: number, directions: Float32Array, radiance: Float32Array,
-    distance: Float32Array, maxDistance: number): void {
+    distance: Float32Array, maxDistance: number, evenStart: boolean): void {
     const v = this.volume;
     const rays = this.raysPerProbe;
     const first = this.updates[index] === 0;
-    const blend = first ? 1 : 1 - v.hysteresis;
+    const blend = first ? 1 : Math.max(1 - v.hysteresis, evenStart ? 1 / (this.updates[index]! + 1) : 0);
     const activeAlpha = this.active[index] ? 1 : 0;
     const writeTile = (data: Float32Array, atlasWidth: number, tileSize: number, oct: number, irradiance: boolean) => {
       const [tx, ty] = v.probeAtlasTileOrigin(ix, iy, iz, tileSize);

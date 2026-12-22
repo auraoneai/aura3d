@@ -1891,7 +1891,8 @@ describe("Renderer", () => {
 
     const commands = (renderer.device as MockRenderDevice).drawCommands;
     expect(commands).toHaveLength(2);
-    expect(commands.map((command) => command.instanceCount)).toEqual([undefined, undefined]);
+    // One instanced draw per handedness, so the instanced shader variant (and its shadows) stays in use.
+    expect(commands.map((command) => command.instanceCount)).toEqual([1, 1]);
     expect(commands.map((command) => command.renderState?.cullMode)).toEqual(["back", "front"]);
     renderer.dispose();
     geometry.dispose();

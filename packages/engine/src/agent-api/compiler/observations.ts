@@ -14,6 +14,7 @@ import type { AuraLightNode, AuraSceneSnapshot, ProductionRuntimeLightDescriptor
 import type { AuraDegradation } from "../../contracts/compiler.js";
 import { normalize3 } from "../sceneMath.js";
 import { flattenNodesWithLineWorldMatrices } from "./sceneGraph.js";
+import { isHandlerDrawnWorldKind } from "./handlers.js";
 import { authoredRectTwoSided, bindAuthoredLight, collectPrd02Lights, createProductionRuntimeCollectedLight, createProductionRuntimeFallbackLights, createProductionRuntimeStudioLightDescriptors, prd02DescriptorNode, prd02LightingOn } from "./lights.js";
 import { describeTextureStreamingResidency } from "./primitives.js";
 import { mediaMatches } from "../platform.js";
@@ -96,6 +97,7 @@ export function isWebGLRenderableNode(node: AuraSceneNode): node is AuraModelNod
  * `AuraSceneNode` kinds in the type union, so this reads `kind` as a string.
  */
 const WEBGL_WORLD_NODE_KINDS: ReadonlySet<string> = new Set(["terrain", "water", "grass", "scatter"]);
+const isWorldContentKind = (kind: string): boolean => WEBGL_WORLD_NODE_KINDS.has(kind) || isHandlerDrawnWorldKind(kind);
 
 /**
  * True when the scene declares content only WebGL can draw: a renderable
@@ -109,7 +111,7 @@ export function declaresWebGLContent(nodes: readonly AuraSceneNode[]): boolean {
 
 /** Number of PRD-10 world content nodes (terrain/water/grass) — real renderable content drawn by the prd10 contributor. */
 export function countWorldContentNodes(nodes: readonly AuraSceneNode[]): number {
-  return nodes.filter((node) => WEBGL_WORLD_NODE_KINDS.has((node as { readonly kind: string }).kind)).length;
+  return nodes.filter((node) => isWorldContentKind((node as { readonly kind: string }).kind)).length;
 }
 
 /**
@@ -128,7 +130,7 @@ const PARITY_CONTRIBUTOR_KINDS: ReadonlySet<string> = new Set(["line", "points",
 export function countContributorContentNodes(nodes: readonly AuraSceneNode[]): number {
   return nodes.filter((node) => {
     const kind = (node as { readonly kind: string }).kind;
-    return WEBGL_WORLD_NODE_KINDS.has(kind) || PARITY_CONTRIBUTOR_KINDS.has(kind);
+    return isWorldContentKind(kind) || PARITY_CONTRIBUTOR_KINDS.has(kind);
   }).length;
 }
 

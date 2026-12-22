@@ -484,6 +484,7 @@ export function impostorItem(
     material,
     modelMatrix: IDENTITY,
     instanceTransforms,
+    temporalObjectKey: instanceTransforms,
     castShadow,
     receiveShadow: false,
     label

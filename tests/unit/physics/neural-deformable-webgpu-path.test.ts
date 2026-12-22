@@ -14,8 +14,8 @@ import {
 } from "../../../packages/physics/src/gpu/NeuralDeformables.js";
 
 const MAP_READ = 0x0001;
-const SLOT_STRIDE = 256;
-const PARAMS_BYTES = 160;
+const SLOT_STRIDE = 1024;
+const PARAMS_BYTES = 160 + 48 * 16;
 const VERTEX_FLOATS = 16;
 const EDGE_WORDS = 16;
 
@@ -415,7 +415,7 @@ describe("NeuralDeformableSolver — WebGPU path", () => {
       expect(p.layout).not.toBe("auto");
       expect(p.layout).toBeTruthy();
     }
-    // Every bind group binds every layout entry; binding 0 is a 256-aligned 160-byte slot.
+    // Every bind group binds every layout entry; binding 0 is a 256-aligned uniform slot.
     for (const bg of mock.bindGroups) {
       expect(bg.entries.map((e) => e.binding)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
       const params = bg.entries[0]!.resource;
@@ -486,7 +486,11 @@ describe("NeuralDeformableSolver — WebGPU path", () => {
     expect(s0.damping).toBeCloseTo(Math.sqrt(0.9), 6);
     expect(s0.dragScale).toBeCloseTo(Math.max(0.85, 1 - solver.getWeaveProperties().drag * 0.01), 6); // silk drag
     expect(s0.gravity).toEqual([0, -9, 0.25]);
-    expect(s0.wind).toEqual([0.5, 0, 1.5]);
+    // Newtons per vertex: drag of the [0.5, 0, 1.5] m/s wind on one vertex's share of the cloth.
+    expect(s0.wind[1]).toBe(0);
+    expect(s0.wind[2]! / s0.wind[0]!).toBeCloseTo(3, 5);
+    expect(s0.wind[2]!).toBeGreaterThan(0);
+    expect(s0.wind[2]!).toBeLessThan(1);
     expect(s0.groundY).toBeCloseTo(-1.5, 6);
     expect(s0.contactMargin).toBeCloseTo(0.04, 6);
     expect(s0.tearThreshold).toBeCloseTo(solver.tearThreshold, 6);

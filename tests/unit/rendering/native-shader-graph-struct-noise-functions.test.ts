@@ -76,7 +76,7 @@ function diagnostics(value: unknown, target: "glsl" | "wgsl" = "wgsl") {
 function evaluateEmittedNoise(source: string, point: readonly number[]): number {
   expect(source).toContain("cell - floor(cell / 256.0) * 256.0");
   expect(source).toContain("t * t *");
-  const coefficients = source.match(/bits\.x \* (\d+)u \^ bits\.y \* (\d+)u \^ bits\.z \* (\d+)u \^ bits\.w \* (\d+)u \^ (\d+)u/);
+  const coefficients = source.match(/\(?bits\.x \* (\d+)u\)? \^ \(?bits\.y \* (\d+)u\)? \^ \(?bits\.z \* (\d+)u\)? \^ \(?bits\.w \* (\d+)u\)? \^ (\d+)u/);
   const first = source.match(/h = \(h \^ \(h >> (\d+)u\)\) \* (\d+)u;/);
   const second = source.match(/h = \(h \^ \(h >> (\d+)u\)\) \* (\d+)u;/g);
   const last = source.match(/h = h \^ \(h >> (\d+)u\);/);

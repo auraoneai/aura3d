@@ -515,7 +515,7 @@ function addHipRoof(mesh: UrbanMesh, ring: readonly Xz[], y: number, rise: numbe
 }
 
 /** Flat ribbon of `width` along a polyline at `lift` above it, facing up. */
-function addRibbon(mesh: UrbanMesh, line: readonly Xyz[], width: number, lift: number, color: Xyz, heightAt?: (t: number) => number): void {
+function addRibbon(mesh: UrbanMesh, line: readonly Xyz[], width: number, lift: number, color: Xyz): void {
   if (line.length < 2) return;
   let total = 0;
   const lengths = [0];
@@ -531,7 +531,7 @@ function addRibbon(mesh: UrbanMesh, line: readonly Xyz[], width: number, lift: n
     const tx = q[0] - o[0], tz = q[2] - o[2];
     const tl = Math.hypot(tx, tz) || 1;
     const sx = -tz / tl * half, sz = tx / tl * half;
-    const y = (heightAt ? heightAt(total > 0 ? lengths[i]! / total : 0) : p[1]) + lift;
+    const y = p[1] + lift;
     const v = lengths[i]! / Math.max(width, 1e-3);
     const l = mesh.vertex([p[0] + sx, y, p[2] + sz], [0, 1, 0], [0, v], color);
     const r = mesh.vertex([p[0] - sx, y, p[2] - sz], [0, 1, 0], [1, v], color);
@@ -588,21 +588,18 @@ function cityMeshNodes(id: string, layout: ProceduralCityLayout, interiorMateria
   );
   pushNode(nodes, ground.node(`${id}-ground`, material.pbr({ color: "#ffffff", vertexColors: "on", roughness: 0.95 }), false));
 
-  // Bridge deck profile: an arch from road level to `deckElevation` and back.
+  // Roads follow their centerline; a bridge's arch and the ramps up to the canal crossing are already in it.
   const bridgeBySegment = new Map(layout.bridges.map((bridge) => [bridge.roadSegmentId, bridge] as const));
   const roads = new UrbanMesh();
   const bridgeStructure = new UrbanMesh();
   const asphalt = rgb("#ffffff");
   for (const road of layout.roadSegments) {
     const bridge = bridgeBySegment.get(road.id);
-    if (bridge) {
-      const y0 = road.centerline[0]?.[1] ?? 0;
-      const arch = (t: number): number => y0 + bridge.deckElevation * Math.sin(Math.PI * t);
-      addRibbon(roads, road.centerline, road.width, 0.03, asphalt, arch);
-      addBridgeStructure(bridgeStructure, road.centerline, road.width, arch, bridge.piers);
-    } else {
-      addRibbon(roads, road.centerline, road.width + (road.kind === "arterial" ? 0.4 : 0), 0.02, asphalt);
-    }
+    const width = road.width + (road.kind === "arterial" ? 0.4 : 0);
+    const line = smoothRoadProfile(road.centerline);
+    // Crossing streets overlap at intersections, so the wider road lies a little lower than the narrower one.
+    addRibbon(roads, line, width, road.lanes > 2 ? 0.02 : 0.035, asphalt);
+    if (line.some((p) => p[1] > 1)) addElevatedDeck(bridgeStructure, line, width, bridge?.piers);
   }
   pushNode(nodes, roads.node(`${id}-roads`, material.pbr({ color: "#2e3236", roughness: 0.86 }), false));
   pushNode(nodes, bridgeStructure.node(`${id}-bridges`, material.pbr({ color: "#ffffff", vertexColors: "on", roughness: 0.88 })));
@@ -653,34 +650,52 @@ function cityMeshNodes(id: string, layout: ProceduralCityLayout, interiorMateria
   return nodes;
 }
 
-/** Deck slab sides/underside along an arched centerline plus box piers down to the ground. */
-function addBridgeStructure(
-  mesh: UrbanMesh,
-  line: readonly Xyz[],
-  width: number,
-  arch: (t: number) => number,
-  piers: readonly (readonly [number, number, number])[]
-): void {
-  const thickness = 0.7;
+/** A straight road's centerline with its height resampled as ramp plus arch, so the deck bends smoothly. */
+function smoothRoadProfile(line: readonly Xyz[]): readonly Xyz[] {
   const first = line[0], last = line[line.length - 1];
-  if (!first || !last) return;
+  if (!first || !last) return line;
+  const middle = line[Math.floor(line.length / 2)]!;
+  const arch = middle[1] - (first[1] + last[1]) * 0.5;
+  if (Math.abs(arch) < 1e-6) return line;
+  const steps = 16;
+  return Array.from({ length: steps + 1 }, (_, i): Xyz => {
+    const t = i / steps;
+    return [first[0] + (last[0] - first[0]) * t, first[1] + (last[1] - first[1]) * t + Math.sin(Math.PI * t) * arch, first[2] + (last[2] - first[2]) * t];
+  });
+}
+
+/** Slab under an elevated road (kerb strips, sides and underside following its profile) plus box piers to the ground. */
+function addElevatedDeck(mesh: UrbanMesh, line: readonly Xyz[], width: number, piers: readonly Xyz[] | undefined): void {
+  const thickness = 0.7, shoulder = 0.35;
+  const first = line[0]!, last = line[line.length - 1]!;
   const dx = last[0] - first[0], dz = last[2] - first[2];
   const span = Math.hypot(dx, dz);
   if (span < 1e-3) return;
-  const yaw = Math.atan2(dx, dz);
-  const steps = 12;
-  for (let s = 0; s < steps; s += 1) {
-    const t0 = s / steps, t1 = (s + 1) / steps, tm = (t0 + t1) * 0.5;
-    const cx = first[0] + dx * tm, cz = first[2] + dz * tm;
-    const y = arch(tm);
-    mesh.box([cx, y - thickness * 0.5, cz], [width * 0.5 + 0.3, thickness * 0.5, span / steps * 0.5 + 0.02], yaw, rgb("#9a9a94"));
+  const nx = -dz / span, nz = dx / span;
+  const concrete = rgb("#9a9a94"), pierTint = rgb("#8b8b85");
+  const half = width * 0.5 + shoulder;
+  const at = (p: Xyz, lateral: number, down: number): Xyz => [p[0] + nx * lateral, p[1] - down, p[2] + nz * lateral];
+  const uv: readonly [Xz, Xz, Xz, Xz] = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  for (let i = 0; i + 1 < line.length; i += 1) {
+    const a = line[i]!, b = line[i + 1]!;
+    for (const side of [1, -1] as const) {
+      // Kerb strip beside the asphalt, then the slab's side.
+      mesh.quad([at(a, side * width * 0.5, -0.015), at(b, side * width * 0.5, -0.015), at(b, side * half, -0.015), at(a, side * half, -0.015)], [0, 1, 0], uv, concrete);
+      mesh.quad([at(a, side * half, -0.015), at(b, side * half, -0.015), at(b, side * half, thickness), at(a, side * half, thickness)], [nx * side, 0, nz * side], uv, concrete);
+    }
+    mesh.quad([at(a, -half, thickness), at(b, -half, thickness), at(b, half, thickness), at(a, half, thickness)], [0, -1, 0], uv, concrete);
   }
-  for (const pier of piers) {
-    const t = Math.max(0, Math.min(1, ((pier[0] - first[0]) * dx + (pier[2] - first[2]) * dz) / (span * span)));
-    const top = arch(t) - thickness;
-    const ground = pier[1];
-    if (top - ground < 0.2) continue;
-    mesh.box([pier[0], (top + ground) * 0.5, pier[2]], [width * 0.3, (top - ground) * 0.5, 0.9], yaw, rgb("#8b8b85"));
+  const heightAt = (x: number, z: number): number => {
+    const f = Math.max(0, Math.min(1, ((x - first[0]) * dx + (z - first[2]) * dz) / (span * span))) * (line.length - 1);
+    const i = Math.min(line.length - 2, Math.floor(f));
+    return line[i]![1] + (line[i + 1]![1] - line[i]![1]) * (f - i);
+  };
+  const yaw = Math.atan2(dx, dz);
+  const feet = piers ?? [0.25, 0.75].map((t): Xyz => [first[0] + dx * t, 0, first[2] + dz * t]);
+  for (const pier of feet) {
+    const top = heightAt(pier[0], pier[2]) - thickness + 0.05;
+    if (top - pier[1] < 0.2) continue;
+    mesh.box([pier[0], (top + pier[1]) * 0.5, pier[2]], [width * 0.3, (top - pier[1]) * 0.5, 0.9], yaw, pierTint);
   }
 }
 

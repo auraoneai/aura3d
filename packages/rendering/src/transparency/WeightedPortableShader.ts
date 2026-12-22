@@ -69,7 +69,8 @@ export function weightedPortableWgslFragment(fragment: string, phase: WeightedTr
   if (/@builtin\s*\(\s*frag_depth\s*\)/.test(fragment)) fail("the fragment writes frag_depth");
   if (/@group\s*\(\s*2\s*\)/.test(fragment)) fail("the fragment already uses bind group 2, which weighted variants reserve");
   if (/\ba3dWeighted|\bu_a3dOpaqueDepth\b|\ba3dUserFragment\b/.test(fragment)) fail("the fragment already uses reserved weighted identifiers");
-  const entries = [...fragment.matchAll(/@fragment\s+fn\s+(\w+)\s*\(([^)]*)\)\s*->\s*([^{]+)\{/g)];
+  // Parameters may carry attributes with their own parentheses, `@builtin(position)`.
+  const entries = [...fragment.matchAll(/@fragment\s+fn\s+(\w+)\s*\(((?:[^()]|\([^()]*\))*)\)\s*->\s*([^{]+)\{/g)];
   if (entries.length !== 1) fail("expected one @fragment entry");
   const [header, entryName, paramList, returnType] = entries[0]!;
   const ret = returnType!.trim();
@@ -90,7 +91,8 @@ export function weightedPortableWgslFragment(fragment: string, phase: WeightedTr
   }
   const extraPosition = position ? "" : "@builtin(position) a3dWeightedPosition: vec4f";
   position ??= "a3dWeightedPosition";
-  const userHeader = `fn a3dUserFragment(${paramList}) -> vec4f {`;
+  // IO attributes belong to entry points only: the author's function takes the same parameters without them.
+  const userHeader = `fn a3dUserFragment(${params.map((param) => `${param.name}: ${param.type}`).join(", ")}) -> vec4f {`;
   const rewritten = fragment.replace(header, userHeader);
   const entryParams = [...params.map((param) => param.text), ...(extraPosition ? [extraPosition] : [])].join(", ");
   const call = `a3dUserFragment(${params.map((param) => param.name).join(", ")})`;

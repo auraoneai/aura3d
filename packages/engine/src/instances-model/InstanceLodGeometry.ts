@@ -61,9 +61,34 @@ interface ClusterInput {
   readonly vertexCount: number;
   readonly positions: Float64Array;
   readonly sextant: Uint8Array;
+  /** Texture island of each vertex, or undefined without UVs. */
+  readonly island?: Int32Array;
   readonly indices: Uint32Array;
   readonly min: readonly [number, number, number];
   readonly extent: readonly [number, number, number];
+}
+
+/**
+ * Groups the vertices whose surface has continuous UVs: corners of one triangle, and vertices at the same place with
+ * the same UV. Clusters never cross islands; a merged vertex with an averaged UV of two islands samples an unrelated
+ * part of the texture, which on a palette-textured model is another colour.
+ */
+function uvIslands(geometry: Geometry, positions: Float64Array, indices: Uint32Array): Int32Array | undefined {
+  const uv = streamReaders(geometry).find((reader) => reader.attribute.semantic === "uv");
+  if (!uv) return undefined;
+  const parent = Int32Array.from({ length: positions.length / 3 }, (_, i) => i);
+  const root = (v: number): number => { while (parent[v] !== v) { parent[v] = parent[parent[v]!]!; v = parent[v]!; } return v; };
+  const join = (a: number, b: number): void => { const ra = root(a), rb = root(b); if (ra !== rb) parent[rb] = ra; };
+  const welded = new Map<string, number>();
+  for (let v = 0; v < parent.length; v += 1) {
+    const t = uv.buffer.getDecodedAttribute(v, "uv");
+    const key = `${positions[v * 3]!.toFixed(5)},${positions[v * 3 + 1]!.toFixed(5)},${positions[v * 3 + 2]!.toFixed(5)},${(t[0] ?? 0).toFixed(3)},${(t[1] ?? 0).toFixed(3)}`;
+    const other = welded.get(key);
+    if (other === undefined) welded.set(key, v); else join(other, v);
+  }
+  for (let i = 0; i + 2 < indices.length; i += 3) { join(indices[i]!, indices[i + 1]!); join(indices[i]!, indices[i + 2]!); }
+  for (let v = 0; v < parent.length; v += 1) parent[v] = root(v);
+  return parent;
 }
 
 function clusterInput(geometry: Geometry): ClusterInput {
@@ -95,7 +120,9 @@ function clusterInput(geometry: Geometry): ClusterInput {
   }
   if (!Number.isFinite(min[0])) { min[0] = min[1] = min[2] = 0; max[0] = max[1] = max[2] = 0; }
   const extent: [number, number, number] = [Math.max(max[0] - min[0], 1e-9), Math.max(max[1] - min[1], 1e-9), Math.max(max[2] - min[2], 1e-9)];
-  return { vertexCount, positions, sextant, indices: indexArray(geometry), min, extent };
+  const indices = indexArray(geometry);
+  const island = uvIslands(geometry, positions, indices);
+  return { vertexCount, positions, sextant, ...(island ? { island } : {}), indices, min, extent };
 }
 
 interface ClusterResult {
@@ -105,7 +132,7 @@ interface ClusterResult {
 }
 
 function clusterAt(input: ClusterInput, cells: number): ClusterResult {
-  const { vertexCount, positions, sextant, indices, min, extent } = input;
+  const { vertexCount, positions, sextant, island, indices, min, extent } = input;
   const largest = Math.max(extent[0], extent[1], extent[2]);
   const size = largest / cells;
   const nx = Math.max(1, Math.ceil(extent[0] / size)), ny = Math.max(1, Math.ceil(extent[1] / size)), nz = Math.max(1, Math.ceil(extent[2] / size));
@@ -115,7 +142,7 @@ function clusterAt(input: ClusterInput, cells: number): ClusterResult {
     const cx = Math.min(nx - 1, Math.floor((positions[v * 3]! - min[0]) / size));
     const cy = Math.min(ny - 1, Math.floor((positions[v * 3 + 1]! - min[1]) / size));
     const cz = Math.min(nz - 1, Math.floor((positions[v * 3 + 2]! - min[2]) / size));
-    const key = ((cx * ny + cy) * nz + cz) * 6 + sextant[v]!;
+    const key = (((cx * ny + cy) * nz + cz) * 6 + sextant[v]!) * vertexCount + (island?.[v] ?? 0);
     let id = ids.get(key);
     if (id === undefined) { id = ids.size; ids.set(key, id); }
     clusterOf[v] = id;
@@ -371,7 +398,32 @@ function srgbToLinear(value: number): number {
   return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
 }
 
-interface CpuTexture { readonly width: number; readonly height: number; readonly data: Uint8Array; readonly srgb: boolean }
+interface CpuTexture { readonly width: number; readonly height: number; readonly data: ArrayLike<number>; readonly srgb: boolean }
+
+const IMAGE_READ_LIMIT = 512;
+const imageReads = new WeakMap<object, CpuTexture | null>();
+/** Pixels of a decoded image texture (GLB textures keep no CPU copy), read once through a canvas. */
+function imageTexture(source: object, srgb: boolean, flipY: boolean): CpuTexture | undefined {
+  const cached = imageReads.get(source);
+  if (cached !== undefined) return cached ?? undefined;
+  let read: CpuTexture | null = null;
+  const size = source as { readonly width?: number; readonly height?: number; readonly naturalWidth?: number; readonly naturalHeight?: number };
+  const sourceWidth = size.naturalWidth || size.width || 0, sourceHeight = size.naturalHeight || size.height || 0;
+  if (typeof OffscreenCanvas !== "undefined" && sourceWidth > 0 && sourceHeight > 0) {
+    try {
+      const scale = Math.min(1, IMAGE_READ_LIMIT / Math.max(sourceWidth, sourceHeight));
+      const width = Math.max(1, Math.round(sourceWidth * scale)), height = Math.max(1, Math.round(sourceHeight * scale));
+      const context = new OffscreenCanvas(width, height).getContext("2d", { willReadFrequently: true });
+      if (context) {
+        if (flipY) { context.translate(0, height); context.scale(1, -1); }
+        context.drawImage(source as CanvasImageSource, 0, 0, width, height);
+        read = { width, height, data: context.getImageData(0, 0, width, height).data, srgb };
+      }
+    } catch { /* Cross-origin or detached image: keep the material's base colour. */ }
+  }
+  imageReads.set(source, read);
+  return read ?? undefined;
+}
 
 function cpuBaseColorTexture(material: RenderItem["material"]): CpuTexture | undefined {
   const base = material instanceof MaterialInstance ? material.baseMaterial : material;
@@ -381,6 +433,10 @@ function cpuBaseColorTexture(material: RenderItem["material"]): CpuTexture | und
     if (!isTextureBinding(value)) continue;
     const texture = (value as TextureBinding).texture;
     const data = texture?.data;
+    if (texture?.source) {
+      const image = imageTexture(texture.source as object, texture.colorSpace === "srgb", texture.flipY === true);
+      if (image) return image;
+    }
     if (!texture || !(data instanceof Uint8Array) || texture.format !== "rgba8" || data.length < texture.width * texture.height * 4) continue;
     return { width: texture.width, height: texture.height, data, srgb: texture.colorSpace === "srgb" };
   }

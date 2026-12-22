@@ -5,6 +5,7 @@ import { Collider, RigidBody, Shape } from "@aura3d/physics/solverless";
 import {
   AURA_SIM_DRIVER,
   GpuSolverBinding,
+  analyticColliders,
   collideFragments,
   collidePointSet,
   resolveCoupling,
@@ -275,6 +276,23 @@ describe("collision with Rapier colliders", () => {
     expect(body.velocity[1]).toBeCloseTo(0, 6);
   });
 
+  it("rope: a hose that swings onto a bar at 60 Hz stays whole and rests on it", () => {
+    const rope = physics.rope({ from: [-2, 3, 0], to: [1.8, 3, 0], segments: 40, style: "hose", radius: 0.06, pinStart: true, pinEnd: false });
+    const handle = recordingHandle();
+    const driver = simDriverOf(rope.toJSON())!;
+    const bar = staticWorld([{ shape: Shape.sphere(0.15), position: [0, 1.6, 0] }]);
+    for (let i = 0; i < 240; i++) driver.frame(frame(handle, { world: bar }));
+    expect(rope.rope.breakEvents).toHaveLength(0);
+    let clearance = Infinity, over = -Infinity;
+    for (let i = 0; i < rope.rope.nodeCount; i++) {
+      const [x, y] = rope.rope.getNodePosition(i);
+      clearance = Math.min(clearance, Math.hypot(x, y - 1.6));
+      if (x > 0.1) over = Math.max(over, y);
+    }
+    expect(clearance).toBeGreaterThan(0.15);
+    expect(over).toBeGreaterThan(0);
+  });
+
   it("drivers collide with the world the app loop passes in (rope drapes over a static box)", () => {
     const rope = physics.rope({ from: [-1, 1, 0], to: [1, 1, 0], segments: 12, pinStart: true, pinEnd: true });
     const world = staticWorld([{ shape: Shape.box(0.3, 0.5, 0.5), position: [0, 0.4, 0] }]);
@@ -423,5 +441,24 @@ describe("app loop integration (headless createAuraApp)", () => {
     app.step(1 / 60);
     expect(app.diagnostics().warnings.filter((w) => /PHYSICS_FX/.test(w))).toEqual([]);
     app.dispose();
+  });
+});
+
+describe("analytic colliders for GPU contact", () => {
+  it("moves spheres, boxes and capsules into the sim's space and refuses shapes without a closed form", () => {
+    const world = staticWorld([
+      { shape: Shape.sphere(0.7), position: [2, 1.2, 0.2] },
+      { shape: Shape.box(1, 0.5, 2), position: [0, 0, 0] }
+    ]);
+    const half = Math.SQRT1_2;
+    const list = analyticColliders(world, { p: [1, 0, 0], q: [0, half, 0, half], s: 2, identity: false }, 16)!;
+    expect(list.map((c) => c.shape)).toEqual(["sphere", "box"]);
+    expect(list[0]!.dimensions[0]).toBeCloseTo(0.35, 6);
+    // World +X from the node is -(-Z) in a node turned 90 degrees about Y.
+    expect(list[0]!.position[0]).toBeCloseTo(-0.1, 6);
+    expect(list[0]!.position[1]).toBeCloseTo(0.6, 6);
+    expect(list[0]!.position[2]).toBeCloseTo(0.5, 6);
+    expect(Math.hypot(...list[1]!.rotation)).toBeCloseTo(1, 6);
+    expect(analyticColliders(world, IDENTITY, 1)).toBeUndefined();
   });
 });

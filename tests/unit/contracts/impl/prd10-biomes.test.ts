@@ -178,7 +178,7 @@ describe("prd10 env sources + probes (T6.1)", () => {
     }, "high")).toEqual({ hdri: "hdri://x" });
     expect(probeFor({ source: "space-bake", intensity: 0.18 }, "high")).toEqual({ spaceBake: "world/space-default" });
     const room = probeFor({ source: "room", colorTemperatureK: 4000, intensity: 0.8 }, "high");
-    expect((room as { capture: { include: string } }).capture.include).toBe("all");
+    expect(room).toEqual({ room: { colorTemperatureK: 4000 } });
   });
 
   it("resolutionFor: ambient null + IBL>0 on every biome; background drawn for sky/space rigs", () => {
@@ -203,7 +203,7 @@ describe("prd10 env sources + probes (T6.1)", () => {
     expect(r.background).not.toBe(false);
   });
 
-  it("biome handler: scope 'all' contributes the rig sun; scope 'environment' adds no light (§7.1.2)", () => {
+  it("biome handler: the sun is a lowered light node, never a handler contribution (world-sun-lowering.test.ts)", () => {
     const handler = nodeHandlerFor("biome")!;
     const run = (node: unknown) => {
       const lightsOut: unknown[] = [];
@@ -211,7 +211,7 @@ describe("prd10 env sources + probes (T6.1)", () => {
       handler.compile(node as never, { flags: FLAGS_BIOME } as never, out as never);
       return lightsOut;
     };
-    expect(run(worldBiome("golden-hour").toJSON())).toHaveLength(1);
+    expect(run(worldBiome("golden-hour").toJSON())).toHaveLength(0);
     expect(run(worldEnvBuilders.outdoor({ biome: "golden-hour" } as never).toJSON())).toHaveLength(0);
   });
 

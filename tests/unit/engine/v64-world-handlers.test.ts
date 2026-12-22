@@ -238,7 +238,7 @@ describe("6.4.2 v64WorldHandlers — C-36 Scene-Compiler Bridge", () => {
     boltHandler.compile(boltNode, ctx, createCapture().out);
     const boltFrame = createCapture();
     boltHandler.update!(boltNode, undefined, ctx, boltFrame.out, 0);
-    expect(boltFrame.items.length).toBe(2); // bolt + scorch decal
+    expect(boltFrame.items.length).toBe(3); // bolt + scorch disc + its ember
     const boltMat = boltFrame.items[0]!.material as PBRMaterial;
     expect(boltMat.getParameter("u_emissiveStrength")).toBeGreaterThanOrEqual(2.4);
     expect(boltFrame.lights.length).toBe(1);

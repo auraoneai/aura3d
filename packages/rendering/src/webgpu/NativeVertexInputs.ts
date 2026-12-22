@@ -23,7 +23,9 @@ export function nativeVertexInputs(source: string, entry: string): ReadonlyMap<s
 /** Authored WGSL may move a named input to make room for skinning or matrix columns.
  * Preserve explicit location-only bindings for twins that rename their inputs. */
 export function nativePipelineAttributes(format: VertexFormat, inputs: ReadonlyMap<string, number>, instanceLocations: readonly (number | undefined)[] = []): readonly VertexAttribute[] {
-  if (!inputs.size || (!instanceLocations.length && !format.attributes.some(a => isCustomAttributeSemantic(a.semantic)))) return format.attributes;
+  if (!inputs.size || (!instanceLocations.length && !format.attributes.some(a => isCustomAttributeSemantic(a.semantic)
+    // A twin that keeps the attribute's name may still place it elsewhere than its semantic's default location.
+    || (inputs.get(a.shaderName) ?? a.shaderLocation) !== a.shaderLocation))) return format.attributes;
   const live = new Set(inputs.values());
   const named = new Set(format.attributes.map(a => inputs.get(a.shaderName) ?? inputs.get(a.semantic)));
   for (const location of instanceLocations) named.add(location);

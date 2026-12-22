@@ -80,7 +80,9 @@ export class MaterialBinding {
       if (!shader.reflection.attributes.has(attribute)) {
         // A custom shader may declare a vertex attribute it never reads; the GL
         // compiler drops it from the active set, exactly like three.js ignores it.
-        if (material instanceof PortableShaderMaterial && attribute !== "a_position") unusedAttributes.push(attribute);
+        // Billboard and full-screen stages build their corners from `uv` or the vertex index, so any live attribute (or
+        // instance stream) keeps the program valid; one that reflects no attribute at all is a broken stage.
+        if (material instanceof PortableShaderMaterial && (attribute !== "a_position" || shader.reflection.attributes.size > 0)) unusedAttributes.push(attribute);
         else diagnostics.push(`Missing shader attribute: ${attribute}`);
       }
     }

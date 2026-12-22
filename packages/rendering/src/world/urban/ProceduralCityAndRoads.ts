@@ -1425,19 +1425,60 @@ function polygonArea2D(poly: readonly CityVec2[]): number {
   return Math.abs(sum) * 0.5;
 }
 
-function insetQuadPolygon(poly: readonly CityVec2[], inset: number): readonly CityVec2[] {
+/**
+ * Moves each edge of a convex quad inward by its own distance (edge `i` runs from corner `i` to `i + 1`) and returns the
+ * new corners. Distances shrink together when they would leave less than a third of the block.
+ */
+function insetQuadEdges(poly: readonly CityVec2[], distances: readonly number[]): readonly CityVec2[] {
   const cx = poly.reduce((acc, p) => acc + p[0], 0) / poly.length;
   const cz = poly.reduce((acc, p) => acc + p[1], 0) / poly.length;
+  const lines = poly.map((a, i) => {
+    const b = poly[(i + 1) % poly.length]!;
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const dx = (b[0] - a[0]) / len, dz = (b[1] - a[1]) / len;
+    // Normal pointing at the block centre.
+    const side = -dz * (cx - a[0]) + dx * (cz - a[1]);
+    const sign = side >= 0 ? 1 : -1;
+    return { a, dx, dz, nx: -dz * sign, nz: dx * sign, toCentre: Math.abs(side) };
+  });
+  const fit = Math.min(1, ...lines.map((line, i) => (line.toCentre * 0.67) / Math.max(1e-6, distances[i]!)));
   return Object.freeze(
-    poly.map(([px, pz]) => {
-      const dx = px - cx;
-      const dz = pz - cz;
-      const len = Math.hypot(dx, dz);
-      if (len <= inset + 0.5) return Object.freeze([cx + dx * 0.25, cz + dz * 0.25] as const);
-      const scale = (len - inset) / len;
-      return Object.freeze([cx + dx * scale, cz + dz * scale] as const);
+    poly.map((_, i) => {
+      const j = (i + poly.length - 1) % poly.length;
+      const l0 = lines[j]!, l1 = lines[i]!;
+      const x0 = l0.a[0] + l0.nx * distances[j]! * fit, z0 = l0.a[1] + l0.nz * distances[j]! * fit;
+      const x1 = l1.a[0] + l1.nx * distances[i]! * fit, z1 = l1.a[1] + l1.nz * distances[i]! * fit;
+      const det = l0.dx * l1.dz - l0.dz * l1.dx;
+      if (Math.abs(det) < 1e-6) return Object.freeze([x1, z1] as const);
+      const t = ((x1 - x0) * l1.dz - (z1 - z0) * l1.dx) / det;
+      return Object.freeze([x0 + l0.dx * t, z0 + l0.dz * t] as const);
     })
   );
+}
+
+/**
+ * Control points of the elevated loop: a rounded square that passes `clearance` metres outside the street grid on every
+ * side and at the corners, so no ramp or building stands in it.
+ */
+function highwayLoopPoints(half: number, clearance: number): CityVec3[] {
+  const reach = half + clearance;
+  const corner = clearance * 1.3;
+  const flat = reach - corner;
+  const points: CityVec3[] = [];
+  for (let quarter = 0; quarter < 4; quarter += 1) {
+    const turn = (quarter * Math.PI) / 2;
+    const c = Math.cos(turn), n = Math.sin(turn);
+    const local: [number, number][] = [[reach, 0]];
+    for (let k = 0; k <= 3; k += 1) {
+      const a = (k / 3) * (Math.PI / 2);
+      local.push([flat + Math.cos(a) * corner, flat + Math.sin(a) * corner]);
+    }
+    for (const [x, z] of local) {
+      const px = x * c - z * n, pz = x * n + z * c;
+      points.push(Object.freeze([px, 7.5 + 2.2 * Math.sin(Math.atan2(pz, px) * 2), pz] as const));
+    }
+  }
+  return points;
 }
 
 /**
@@ -1732,8 +1773,12 @@ export function generateProceduralCity(options: ProceduralCityOptions): Procedur
       ]);
 
       const blockId = `block-${gx}-${gz}`;
-      const outerSidewalk = insetQuadPolygon(rawPoly, 5.2);
-      const innerBuildArea = insetQuadPolygon(rawPoly, 8.2);
+      // Each curb stands just outside its own road, which is twice as wide on an arterial.
+      const middle = Math.floor(gridCells / 2);
+      const curb = (line: number): number => (line === 0 || line === gridCells || line === middle ? 4 : 2) * 3.5 * 0.5 + 0.4;
+      const curbs = [curb(gz), curb(gx + 1), curb(gz + 1), curb(gx)];
+      const outerSidewalk = insetQuadEdges(rawPoly, curbs);
+      const innerBuildArea = insetQuadEdges(rawPoly, curbs.map((d) => d + 3));
       const area = polygonArea2D(innerBuildArea);
       const cx = (n00[0] + n10[0] + n11[0] + n01[0]) * 0.25;
       const cz = (n00[2] + n10[2] + n11[2] + n01[2]) * 0.25;
@@ -1879,15 +1924,7 @@ export function generateProceduralCity(options: ProceduralCityOptions): Procedur
   // Optional elevated banked perimeter highway loop
   let highwayLoop: RoadSplineGeometryResult | null = null;
   if (highways) {
-    const loopR = half + 18;
-    const hwPts: CityVec3[] = [];
-    const loopControlCount = 12;
-    for (let i = 0; i < loopControlCount; i += 1) {
-      const a = (i / loopControlCount) * Math.PI * 2;
-      const rMod = loopR * (1 + 0.06 * Math.cos(a * 4));
-      const y = 7.5 + 2.2 * Math.sin(a * 2);
-      hwPts.push(Object.freeze([Math.cos(a) * rMod, y, Math.sin(a) * rMod] as const));
-    }
+    const hwPts = highwayLoopPoints(half, 18);
     highwayLoop = buildRoadSplineGeometry({
       points: hwPts,
       lanes: 4,

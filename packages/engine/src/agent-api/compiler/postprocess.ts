@@ -73,11 +73,12 @@ function linkRootDofTwin(legacy: RendererPostProcessOptions["depthOfField"], nat
  * "never set" answer High, except in GU47 E-G's `A3D_QR_TIERS` post-only mode
  * (`tiers.post`): once the app has rendered a frame, its device's tier
  * (capped at High, `resolvePostOnlyTier`), so phones stop paying for High
- * post while the rest of the tiers lane stays off.
+ * post while the rest of the tiers lane stays off. Otherwise the mount tier answers: the tier `renderer.quality`
+ * names, else `medium` on coarse pointers and `high` elsewhere (`visualDefaultsTier`).
  */
 export function resolvePostQualityTier(requested: AuraQualityTier | "auto" | null, canvas?: HTMLCanvasElement | OffscreenCanvas): AuraQualityTier {
   if (requested && requested !== "auto") return requested;
-  return runtimeQualityStateFor(canvas)?.postTier ?? postOnlyTierFor(canvas) ?? (mediaMatches("(pointer: coarse)") ? "medium" : "high");
+  return runtimeQualityStateFor(canvas)?.postTier ?? postOnlyTierFor(canvas) ?? visualDefaultsFor(canvas)?.tier ?? (mediaMatches("(pointer: coarse)") ? "medium" : "high");
 }
 
 /** Stable mounted owner and original scene, before any per-frame wrapper is built. */
@@ -228,6 +229,11 @@ export function createProductionRuntimePostprocess(
   let effectiveAaMode: AuraAntiAliasMode = reconstruction.requested ? "taa" : authoredAaMode;
   let effectiveAaExact = authoredAntiAlias?.exact === true;
   const displayOnlyOutput = authoredPostContext?.output?.toneMapping === "none";
+  // `compat.post: "3.0"` draws the 3.x chain, whose unauthored AA is FXAA. The tier row's TAA needs the v2 HDR targets.
+  if (!reconstruction.requested && authoredAaMode === "auto" && authoredPostContext?.compatPost3 === true && canvasDefaults?.antiAliasExplicit === undefined) {
+    effectiveAaMode = "fxaa";
+    effectiveAaExact = true;
+  }
   if (!reconstruction.requested && authoredAaMode === "auto" && canvasDefaults !== undefined) {
     if (canvasDefaults.antiAliasExplicit === false) {
       effectiveAaMode = "off";
@@ -301,7 +307,8 @@ export function createProductionRuntimePostprocess(
   const aaIntensityField = aaIntensity < 1 ? { intensity: aaIntensity } : {};
   const smaaRequested = resolvedAa ? resolvedAa.mode === "smaa" && (resolvedAa.sampleCount ?? 1) === 1 : (authoredAntiAlias?.mode as string | undefined) === "smaa";
   const outlineChannels = colorToRgba(authoredOutline?.color ?? "#ff9822");
-  const outlineTargets = outlineTargetsField(authoredOutline, nodes);
+  // The authored tree, not the flattened list: a target may name a group.
+  const outlineTargets = outlineTargetsField(authoredOutline, snapshot.nodes);
   const hiddenInkChannels = outlineTargets.targets && authoredOutline?.hiddenInkColor !== undefined
     ? colorToRgba(authoredOutline.hiddenInkColor) : undefined;
   let options: RendererPostProcessOptions = {
@@ -509,10 +516,17 @@ export function createProductionRuntimePostprocess(
     // (`WEBGPU_OUTPUT_COLOR_SPACE_UNSUPPORTED`).
     const omitLegacyToneSpace = pipelineResult.options.outputColorSpace === "display-p3"
       && options.toneMapping !== undefined && options.toneMapping !== false;
-    const v2ToneMapping = omitLegacyToneSpace
+    // The operator and exposure come from the resolved pipeline: a look's or biome's post preset names them too, and
+    // WebGPU tone-maps from this pass (it drew every agx / neutral / reinhard preset with ACES at exposure 1).
+    const v2ToneMapping = options.toneMapping !== undefined && options.toneMapping !== false
       ? (() => {
-        const { outputColorSpace: _legacySpace, ...rest } = options.toneMapping as Exclude<typeof options.toneMapping, false | undefined>;
-        return rest;
+        const { outputColorSpace, ...rest } = options.toneMapping;
+        return {
+          ...rest,
+          operator: toneMappingOperatorFor(pipelineResult.options.toneMapping) ?? rest.operator,
+          exposure: pipelineResult.options.exposure ?? rest.exposure,
+          ...(omitLegacyToneSpace ? {} : { outputColorSpace })
+        };
       })()
       : options.toneMapping;
     const pipelineAo = pipelineResult.options.ao && rayBudgetSteppedDown && typeof pipelineResult.options.ao === "object"
@@ -533,7 +547,7 @@ export function createProductionRuntimePostprocess(
     // object — flag-off keeps the legacy bag untouched (byte-equal).
     options = {
       ...options,
-      ...(omitLegacyToneSpace ? { toneMapping: v2ToneMapping } : {}),
+      ...(v2ToneMapping ? { toneMapping: v2ToneMapping } : {}),
       ...(!tierResolution.ssr.enabled ? { ssr: undefined } : {}),
       ...(!tierResolution.dof.enabled ? { depthOfField: undefined } : {}),
       ...(!tierResolution.motionBlur.enabled ? { motionBlur: undefined } : {}),

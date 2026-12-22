@@ -44,41 +44,7 @@ import {
   type AuraBiomeRigDetail
 } from "../world/biomes.js";
 import type { AuraTimeOfDayNode } from "../world/biomes.js";
-import { rigAtHour } from "../world/timeOfDay.js";
 import type { AuraWindNode } from "../world/wind.js";
-import type { AuraLightNode } from "../index.js";
-
-/** Sun spec → directional light position (direction points from origin toward the sun). */
-const sunPosition = (sun: { elevationDeg: number; azimuthDeg: number }): [number, number, number] => {
-  const el = (sun.elevationDeg * Math.PI) / 180;
-  const az = (sun.azimuthDeg * Math.PI) / 180;
-  const R = 200;
-  return [
-    Math.sin(az) * Math.cos(el) * R,
-    Math.sin(el) * R,
-    -Math.cos(az) * Math.cos(el) * R
-  ];
-};
-
-/** C-10 shadow options + sun → the AuraLightNode the biome contributes. */
-function sunLightFor(nodeId: string, rig: AuraBiomeRigDetail): AuraLightNode | null {
-  const sun = rig.sunDetail;
-  if (!sun || sun.intensity <= 0) return null;
-  return {
-    kind: "light",
-    light: "directional",
-    name: `${nodeId}-sun`,
-    intensity: sun.intensity,
-    position: sunPosition(sun),
-    target: [0, 0, 0],
-    // C-10 shadow options come straight from the rig's shadows block
-    shadow: sun.castShadow === false
-      ? false
-      : { cascades: rig.shadows.cascades, maxDistance: rig.shadows.maxDistance },
-    // practical-scale tags the light so Path G/S rescales it with time-of-day
-    tags: ["prd10.sun"]
-  } as AuraLightNode;
-}
 
 const LAYER_COLORS: Readonly<Record<string, readonly [number, number, number]>> = {
   "grass-meadow": [0.29, 0.42, 0.18],
@@ -302,7 +268,7 @@ export function registerWorldNodeHandlers(): () => void {
 
   // T6.2 — `kind: "biome"` (flag A3D_QR_WORLD_BIOME): resolves the rig with the
   // node's overrides, stores it for `prd10.timeOfDay`/runtime lookup, marks
-  // `world.biome`, and contributes the sun as a directional light carrying the
+  // `world.biome`, and the lowered sun light carries the
   // rig's C-10 shadow options. The env-source resolution itself is
   // `prd10.biome` (BiomeResolver.ts).
   const unregisterBiome = registerNodeHandler({
@@ -318,10 +284,7 @@ export function registerWorldNodeHandlers(): () => void {
       // post stack (prereq C-13 contract; applies the PostPresetId verbatim).
       out.set("prd10.post", { preset: rig.post, overrides: rig.postOverrides });
       out.feature("world.biome");
-      // §7.1.2: `scope: "environment"` (environments.outdoor/room/space/underwater) resolves the
-      // C-09 env source only; the scene's own lights stay the only direct lights (no extra sun).
-      const sun = (biomeNode.scope ?? "all") === "all" ? sunLightFor(biomeNode.id, rig) : null;
-      if (sun) out.addLights([sun]);
+      // The biome's sun is a light node spliced in behind this one (world/sunLowering.ts).
     },
     update(node, _handle, _ctx, _out, _timeSeconds) {
       // re-resolve in case time-of-day rewrote the rig
@@ -345,11 +308,9 @@ export function registerWorldNodeHandlers(): () => void {
     compile(node, _ctx, out) {
       const todNode = node as unknown as AuraTimeOfDayNode;
       timeOfDayRecords.set(todNode.id, todNode);
-      const rig = rigAtHour(todNode.options, todNode.options.hour);
       out.set("prd10.timeOfDay", { id: todNode.id, hour: todNode.options.hour, options: todNode.options });
       out.feature("world.timeOfDay");
-      const sun = sunLightFor(todNode.id, rig);
-      if (sun) out.addLights([sun]);
+      // Its sun is a light node spliced in behind this one (world/sunLowering.ts).
     },
     update(node, _handle, _ctx, _out, _timeSeconds) {
       void node; // hour animation is driven by TimeOfDayRuntime via app.world.timeOfDay

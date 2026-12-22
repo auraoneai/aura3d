@@ -29,17 +29,13 @@ import {
   applyRegisteredNativeWetnessMaterialCpu,
   createRegisteredProbeSkyPass,
   disposeRegisteredPrd07GpuSimsForOwner,
-  isRegisteredOriginalPrd07FeatureIdentity,
   isRegisteredPrd07ForwardFogActive,
-  isRegisteredStockPrd10WindDeform,
-  isRegisteredVelocityFeature,
   readRegisteredPrd07WetnessState,
-  registeredOriginalPrd07FeatureFlag,
   type ProbeSkyPassLike,
   type WetnessUniformStateLike
 } from "./program/StockRegistries";
 import type { AuraSkySpecLike } from "./contracts/atmosphere";
-import { createTrustedQrFlags, isTrustedQrFlags, type QrFlagName, type QrFlags } from "./contracts/core";
+import { isTrustedQrFlags, type QrFlagName, type QrFlags } from "./contracts/core";
 import { FrameCapture, type NativeFrameCapture } from "./renderer/FrameCapture";
 import { RendererPostprocessPipeline, collectPostprocess, createPostprocessDiagnostics, resolvePostprocessTargetFormat, linearHdrWithoutTone, nativeDofConflicts, postprocessRequiresDepthTexture, validateNativeDofRoute, webgpuAutoExposureRequested, webgpuDepthOfFieldRequested, webgpuMultisampledDepthServesPost, webgpuNativeDepthPassesCover, webgpuNativeDofGap } from "./renderer/PostprocessExecution";
 import { postprocessSceneClearColor } from "./renderer/postprocessClearColor";
@@ -107,9 +103,10 @@ import { webgpuNativeDepthPostStages } from "./post/WebGPUNativeDepthStages";
 import type { DofOptions } from "./post/PostGraph";
 import type { PostPipelineOptions } from "./contracts/post";
 import { materialLobes } from "./contracts/materialLobes";
-import { isStaticForwardShaderFeature, potentiallyActiveShaderFeatures, shaderFeaturesFor } from "./contracts/program";
+import { shaderFeaturesFor } from "./contracts/program";
 import { featuresForGeometry, materialRoutesToGeneratedProgram, withLiveAlphaCutoff } from "./program/MaterialFeatures";
 import { selectShaderFeatureBits } from "./program/FeatureSelect";
+import { directMultiscatterModel } from "./program/directMultiscatter";
 import { DEPTH_COVERAGE_FEATURE, normalizeProgramFeatures, PROGRAM_OUTPUT_SRGB_FEATURE, PROGRAM_REVERSED_FOG_DEPTH_FEATURE, PROGRAM_TRANSPARENCY_FEATURE } from "./program/ProgramFeatures";
 import { PROGRAM_OUTPUT_TONE_FEATURE, directOutputTone } from "./output/directOutputTone";
 import { programKey } from "./program/ProgramKey";
@@ -125,7 +122,7 @@ import { webgl2DeviceHost } from "./webgl2/Counters";
 import { postDiagnostics, type PostDiagnosticSnapshot, type PostDiagnosticToken } from "./renderer/PostDiagnosticsScope";
 import { disposeRendererProgramCaches, qrCoreGeneratorOn, qrCoreOutputOn, qrGeneratedProgramsOn, qrMaterialsLobeProgramsOn, rendererOutputPass, rendererProgramCache } from "./renderer/qrSubFlags";
 import { resolveCoreOutputPostRoute, withCoreOutputOff, type CoreOutputPostSkipped } from "./renderer/coreOutputPostRoute";
-import { applyPrd02EnvironmentUniforms, assertForwardClippingSupported, beginForwardSkinningPaletteFrame, forwardDrawReplaySafe, forwardWeightedReplaySafe, weightedItemIneligibility, forwardDrawReplayUnsafeReason, forwardFogMode, forwardItemBucket, forwardLightBuckets, forwardPassFeatureAxes, generatedSkinningForGeometry, hasActiveSpecularResponse, hasForwardDrawHooks, nativeUnlitPrimitiveForGeometry, physicalVertexColorsForGeometry, prd02IblEnvironmentAvailable, selectiveItemsDecline, sortForwardRenderItems, splitForwardItems, type ForwardPassOptions } from "./ForwardPass";
+import { applyPrd02EnvironmentUniforms, assertForwardClippingSupported, beginForwardSkinningPaletteFrame, forwardDrawReplaySafe, forwardWeightedReplaySafe, forwardWeightedReplayUnsafeReason, weightedItemIneligibility, forwardFogMode, forwardItemBucket, forwardLightBuckets, forwardPassFeatureAxes, generatedSkinningForGeometry, hasActiveSpecularResponse, hasForwardDrawHooks, nativeUnlitPrimitiveForGeometry, physicalVertexColorsForGeometry, prd02IblEnvironmentAvailable, selectiveItemsDecline, sortForwardRenderItems, splitForwardItems, type ForwardPassOptions } from "./ForwardPass";
 import { MAX_DIRECT_LIGHTS } from "./LightUniforms";
 import { PRD02_IBL_FEATURE } from "./contracts/environment";
 import { setOutputAlphaPreserving } from "./output/outputAlphaPreservation";
@@ -1128,6 +1125,7 @@ export interface RendererPostProcessOptions extends RendererPostprocessPlanOptio
     readonly scopeId?: object;
     readonly viewId?: string | number;
     readonly frameId?: number;
+    readonly noiseFrameId?: number;
     readonly timeSeconds?: number;
     /** Internal renderer/view/frame attribution for post diagnostics. */
     readonly diagnosticToken?: PostDiagnosticToken;
@@ -1558,7 +1556,7 @@ export class Renderer {
     if (unsupported || this.renderingViews || this.activeRasterViewport) throw new Error("FRAME_CAPTURE_VIEW");
     this.capture!.resolve(scene, this.width, this.height, options.items, items => {
       const pass = new ForwardPass({ ...options, items, disableCombinedDraw: true, outputColorSpace: "linear",
-        shaderLibrary: this.shaderLibrary, qualityTier: this.liveQualityTier()?.settings,
+        shaderLibrary: this.shaderLibrary, qualityTier: this.liveQualityTier()?.settings, blockOnPrograms: true,
         onPendingProgramDraw: () => { throw new Error("FRAME_CAPTURE_PROGRAM_PENDING"); } });
       withRendererQrFlags(this.device, () => pass.execute({ device: this.device, width: this.width, height: this.height }));
     }, replayable);
@@ -2853,6 +2851,14 @@ export class Renderer {
       this.abortAuthoredFrame(frame);
       return true;
     });
+  }
+  /** Frames drawn as a redraw of the instant before them: noise patterns repeat for those. */
+  private redrawnFrames = 0;
+  /** The next frame redraws the instant just drawn (a screenshot): it reuses that frame's temporal inputs. */
+  rewindTemporalHistory(): void {
+    if (this.disposed || this.pendingAuthoredFrame) return;
+    if (this.hasAuthoredFrame && this.redrawnFrames < this.authoredFrameId) this.redrawnFrames += 1;
+    this.withTemporalHistoryOperation(() => this.temporalHistory?.rewind());
   }
   resetTemporalHistory(reason = "explicit-reset"): void {
     this.withTemporalHistoryOperation(() => {
@@ -4715,7 +4721,7 @@ export class Renderer {
         const surface = { view: attachments.resolveView ?? attachments.colorView, width: attachments.width, height: attachments.height };
         prd07RendererContextSnapshot(frameContext);
         const result = this.nativeDrawingPipeline!.pipeline.render({ scene, viewProjection: vp, surface, deferredAttachments: attachments,
-          light, physical: { cameraPosition, probe: physicalProbe, indirectFraction } });
+          light, physical: { cameraPosition, probe: physicalProbe, indirectFraction, kullaConty: directMultiscatterModel(this.device) === "kulla-conty" } });
         if (hybrid) {
           // Same target, loaded colour and depth: the native submission cleared and wrote both.
           hybrid.execute(context);
@@ -5442,96 +5448,13 @@ export class Renderer {
     if (current()) authorizeRendererStaticUnlitPairs(forward, current);
   }
 
-  /** The first check that refuses a weighted group, for the diagnostic reason. */
-  private weightedReplayUnsafeReason(items: readonly RenderItem[], flags: QrFlags, frameContext?: FrameContributorContext): string {
+  /** The first check that refuses a weighted group, for the diagnostic reason: the same proof, naming what fails. */
+  private weightedReplayUnsafeReason(items: readonly RenderItem[], flags: QrFlags): string {
     if (!qrCoreGeneratorOn(flags)) return "generated programs are off";
     if (!isWeightedShaderLibrary(this.shaderLibrary)) return "a built-in shader of the library was replaced";
-    if (!this.weightedTransparencyReplaySafe(items, flags, frameContext)) {
-      return `draw replay (${forwardDrawReplayUnsafeReason(items, flags) ?? "masked stock feature"})`;
-    }
+    const reason = forwardWeightedReplayUnsafeReason(items, flags);
+    if (reason) return `draw replay (${reason})`;
     return "unknown";
-  }
-
-  /**
-   * Replay proof for weighted OIT under default engine flags. The weighted group
-   * is drawn once per phase, so the proof asks only whether a second draw has
-   * side effects. Stock shading features (velocity MRT, which weighted phases do
-   * not select; PRD-07 fog and wetness; PRD-10 wind; PRD-06 skin/morph deform;
-   * the parity line/point/sprite selectors) are pure program selections and do
-   * not veto it; a custom feature, draw hook or modified prototype still does.
-   */
-  private weightedTransparencyReplaySafe(
-    items: readonly RenderItem[],
-    flags: QrFlags,
-    frameContext?: FrameContributorContext
-  ): boolean {
-    if (!isTrustedQrFlags(flags)) return false;
-    const activeFeatures = potentiallyActiveShaderFeatures(flags);
-    if (activeFeatures.length === 0) return forwardWeightedReplaySafe(items, flags);
-
-    const byFlag = new Map<QrFlagName, Array<(typeof activeFeatures)[number]>>();
-    for (const feature of activeFeatures) {
-      if (!feature.flag) continue;
-      let list = byFlag.get(feature.flag);
-      if (!list) {
-        list = [];
-        byFlag.set(feature.flag, list);
-      }
-      list.push(feature);
-    }
-
-    const masked: Partial<Record<QrFlagName, boolean>> = {};
-    let hasMask = false;
-
-    const velocityFeatures = byFlag.get("A3D_QR_POST_VELOCITY_MRT");
-    if (velocityFeatures && velocityFeatures.length > 0 && velocityFeatures.every(isRegisteredVelocityFeature)) {
-      masked.A3D_QR_POST_VELOCITY_MRT = false;
-      hasMask = true;
-    }
-
-    // Stock shading features are pure program selections with no draw side
-    // effects, so drawing the weighted group once per phase replays them
-    // exactly; that holds whether or not they are active this frame (fog,
-    // wetness, wind, skinning/morph deform all shade the weighted fragments).
-    {
-      for (const flagName of ["A3D_QR_VFX", "A3D_QR_VFX_FOG"] as const) {
-        const list = byFlag.get(flagName);
-        if (list && list.length > 0 && list.every((f) => isRegisteredOriginalPrd07FeatureIdentity(f) && registeredOriginalPrd07FeatureFlag(f) !== undefined)) {
-          masked[flagName] = false;
-          hasMask = true;
-        }
-      }
-    }
-
-    const windFeatures = byFlag.get("A3D_QR_WORLD_WIND");
-    if (
-      windFeatures && windFeatures.length > 0
-      && windFeatures.every(isRegisteredStockPrd10WindDeform)
-    ) {
-      masked.A3D_QR_WORLD_WIND = false;
-      hasMask = true;
-    }
-
-    const animFeatures = byFlag.get("A3D_QR_ANIMATION");
-    if (
-      animFeatures && animFeatures.length > 0
-      && animFeatures.every((f) => f.id === "prd06.deform" && f.owner === "prd06")
-    ) {
-      masked.A3D_QR_ANIMATION = false;
-      hasMask = true;
-    }
-
-    // Frozen static-forward selectors (the engine's line/point/sprite parity
-    // features) are pure: they read material parameters only and have no draw
-    // side effects, so drawing the transparent group twice is replay-safe.
-    const parityFeatures = byFlag.get("A3D_PARITY_LINES");
-    if (parityFeatures && parityFeatures.length > 0 && parityFeatures.every(isStaticForwardShaderFeature)) {
-      masked.A3D_PARITY_LINES = false;
-      hasMask = true;
-    }
-
-    const checkFlags = hasMask ? createTrustedQrFlags({ ...flags.values, ...masked }) : flags;
-    return forwardWeightedReplaySafe(items, checkFlags);
   }
 
   /**
@@ -5640,9 +5563,9 @@ export class Renderer {
     // around the weighted composite. Only the engine transparent items are
     // drawn twice (one draw per phase), which the replay proof covers.
     if (!qrCoreGeneratorOn(flags)
-      || !this.weightedTransparencyReplaySafe(transparent, flags, shared.frameContext)
+      || !forwardWeightedReplaySafe(transparent, flags)
       || !isWeightedShaderLibrary(this.shaderLibrary)) {
-      return decline("WEIGHTED_TRANSPARENCY_REPLAY_UNSUPPORTED", `The frame has incompatible contributors or draw hooks: ${this.weightedReplayUnsafeReason(transparent, flags, shared.frameContext)}.`);
+      return decline("WEIGHTED_TRANSPARENCY_REPLAY_UNSUPPORTED", `The frame has incompatible contributors or draw hooks: ${this.weightedReplayUnsafeReason(transparent, flags)}.`);
     }
     // Conservative per-pixel fragment bound: every submitted primitive of every
     // instance. There is no cap; groups above 1024 scale the weights.
@@ -6606,6 +6529,7 @@ export class Renderer {
             scopeId: this.viewScopeId,
             viewId: this.activeViewId,
             frameId: this.authoredFrameId,
+            noiseFrameId: this.authoredFrameId - this.redrawnFrames,
             timeSeconds: frameHooks.timeSeconds,
             diagnosticToken,
             cameraCut: this.activeCameraCut || temporalAutoReset,
@@ -7670,6 +7594,7 @@ export class Renderer {
             scopeId: this.viewScopeId,
             viewId: this.activeViewId,
             frameId: this.authoredFrameId,
+            noiseFrameId: this.authoredFrameId - this.redrawnFrames,
             timeSeconds: frameHooks.timeSeconds,
             diagnosticToken,
             cameraCut: this.activeCameraCut || temporalAutoReset,
@@ -7870,7 +7795,11 @@ export class Renderer {
       if (selected[PRD02_IBL_FEATURE] !== undefined && !prd02IblEnvironmentAvailable(environmentLighting, item)) {
         delete selected[PRD02_IBL_FEATURE];
       }
-      if (this.warmOutputSrgb) selected[PROGRAM_OUTPUT_SRGB_FEATURE] = true;
+      if (this.warmOutputSrgb) {
+        selected[PROGRAM_OUTPUT_SRGB_FEATURE] = true;
+        // Same rule as ForwardPass: direct sRGB output on WebGPU carries no indirect-fraction tag.
+        if (this.device.kind === "webgpu") delete selected["prd03.indirectFraction"];
+      }
       if (this.warmOutputSrgb && this.device.kind === "webgl2" && directOutputTone(this.device) === "neutral") selected[PROGRAM_OUTPUT_TONE_FEATURE] = "neutral";
       // #867 (games): same geometry-driven feature mask ForwardPass applies.
       const fmtInfo = warmupVertexFormatInfo(item.geometry.vertexBuffer.format);

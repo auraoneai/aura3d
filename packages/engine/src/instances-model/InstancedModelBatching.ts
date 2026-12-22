@@ -600,6 +600,8 @@ export function expandInstancedModelBatch(key: object, input: InstanceBatchFrame
               ...template,
               ...(mesh.material ? { material: mesh.material } : {}),
               geometry: part.geometry,
+              // Every draw of a batch shares its template's object key; temporal history needs one per drawn set.
+              temporalObjectKey: part.geometry,
               modelMatrix: IDENTITY,
               ...(part.color && part.identity ? { instanceTransforms: part.identity, instanceColors: part.color } : {}),
               ...(shadow?.[partIndex] ? { shadowGeometry: shadow[partIndex] } : {}),
@@ -622,7 +624,7 @@ export function expandInstancedModelBatch(key: object, input: InstanceBatchFrame
               ...(mesh.material ? { material: mesh.material } : {}),
               geometry: mesh.geometry,
               modelMatrix: IDENTITY,
-              ...(() => { const slice = sliceOf(composed, start, end); return { instanceTransforms: slice.transforms, ...(slice.colors ? { instanceColors: slice.colors } : {}) }; })(),
+              ...(() => { const slice = sliceOf(composed, start, end); return { instanceTransforms: slice.transforms, temporalObjectKey: slice.transforms, ...(slice.colors ? { instanceColors: slice.colors } : {}) }; })(),
               ...(shadowGeometry ? { shadowGeometry } : {}),
               castShadow,
               lodLevel: meshLevel,
@@ -861,6 +863,7 @@ function gpuBatchItems(state: BatchState, input: InstanceBatchFrameInput, key: o
         geometry: spec.geometry,
         modelMatrix: IDENTITY,
         instanceTransforms: full.transforms,
+        temporalObjectKey: full.transforms,
         ...(full.colors ? { instanceColors: full.colors } : { instanceColors: undefined }),
         ...(spec.shadowGeometry ? { shadowGeometry: spec.shadowGeometry } : {}),
         gpuInstances: {

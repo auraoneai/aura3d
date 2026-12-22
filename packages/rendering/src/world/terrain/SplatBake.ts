@@ -13,7 +13,8 @@
  * The bake runs through `RenderDevice` primitives (createRenderTarget + draw),
  * so the same code path serves WebGL2 (Path S) and WebGPU (Path G).
  */
-import type { RenderDevice, RenderTarget, ShaderSources, UniformValue } from "../../RenderDevice.js";
+
+import type { PortableShaderBinding, RenderDevice, RenderTarget, ShaderSources, UniformValue } from "../../RenderDevice.js";
 import { VertexBuffer } from "../../VertexBuffer.js";
 import { VertexFormat } from "../../VertexFormat.js";
 import { TextureBinding } from "../../TextureBinding.js";
@@ -165,31 +166,52 @@ void main() {
 }
 `;
 
-const BAKE_WGSL = /* wgsl */ `
-// SplatBake WGSL twin — Path G runs this when WebGPU is the backend. Same
-// rule evaluation as the GLSL body (see BAKE_FRAG comments).
-struct BakeUniforms {
-  layerOffset : i32, layerCount : i32, ruleCount : i32, texelWorld : f32,
-  heightTexSize : vec2f, heightScale : f32, pad : f32,
-  ruleLayer : array<i32, ${MAX_RULES}>,
-  ruleWeight : array<f32, ${MAX_RULES}>,
-  ruleSlope : array<vec4f, ${MAX_RULES}>,
-  ruleHeight : array<vec4f, ${MAX_RULES}>,
-  ruleNoise : array<vec4f, ${MAX_RULES}>,
-};
-@group(0) @binding(0) var<uniform> u : BakeUniforms;
-@group(0) @binding(1) var u_height : texture_2d<f32>;
+/** Uniform layout the WGSL twin reads (`u_height` is the height texture). */
+const BAKE_PORTABLE_BINDINGS: readonly PortableShaderBinding[] = [
+  { name: "u_layerOffset", kind: "float" },
+  { name: "u_layerCount", kind: "float" },
+  { name: "u_ruleCount", kind: "float" },
+  { name: "u_texelWorld", kind: "float" },
+  { name: "u_heightTexSize", kind: "vec2" },
+  { name: "u_heightScale", kind: "float" },
+  { name: "u_ruleLW", kind: "vec4", arrayLength: MAX_RULES },
+  { name: "u_ruleSlope", kind: "vec4", arrayLength: MAX_RULES },
+  { name: "u_ruleHeight", kind: "vec4", arrayLength: MAX_RULES },
+  { name: "u_ruleNoise", kind: "vec4", arrayLength: MAX_RULES },
+  { name: "u_height", kind: "texture2d" }
+];
 
+const BAKE_VARYINGS_WGSL = /* wgsl */ `struct VsOut { @builtin(position) pos : vec4f, @location(0) uv : vec2f };`;
+
+// Framebuffer row 0 is the top (NDC y = +1) on WebGPU and the bottom on WebGL2,
+// so v runs the other way here: texel row j then holds v = (j + 0.5) / N on both.
+const BAKE_VERT_WGSL = /* wgsl */ `
+// prd10-terrain-splat-bake — RenderDevice shader marker (both stages)
+/* @aura3d-bindings */
+${BAKE_VARYINGS_WGSL}
+@vertex fn vs_main(@location(0) aPos : vec2f) -> VsOut {
+  var o : VsOut;
+  o.pos = vec4f(aPos, 0.0, 1.0);
+  o.uv = vec2f(aPos.x * 0.5 + 0.5, 0.5 - aPos.y * 0.5);
+  return o;
+}
+`;
+
+/** WGSL twin of BAKE_FRAG: same rule evaluation (see its comments). */
+const BAKE_FRAG_WGSL = /* wgsl */ `
+// prd10-terrain-splat-bake — RenderDevice shader marker (both stages)
+/* @aura3d-bindings */
+${BAKE_VARYINGS_WGSL}
 fn bakeHeightBilinear(uv : vec2f) -> f32 {
-  let p = uv * (u.heightTexSize - vec2f(1.0));
+  let p = uv * (aura.u_heightTexSize - vec2f(1.0));
   let i = vec2i(floor(p));
-  let hi = vec2i(u.heightTexSize) - vec2i(1);
+  let hi = vec2i(aura.u_heightTexSize) - vec2i(1);
   let f = fract(p);
-  let h00 = textureLoad(u_height, clamp(i, vec2i(0), hi), 0).r;
-  let h10 = textureLoad(u_height, clamp(i + vec2i(1, 0), vec2i(0), hi), 0).r;
-  let h01 = textureLoad(u_height, clamp(i + vec2i(0, 1), vec2i(0), hi), 0).r;
-  let h11 = textureLoad(u_height, clamp(i + vec2i(1, 1), vec2i(0), hi), 0).r;
-  return mix(mix(h00, h10, f.x), mix(h01, h11, f.x), f.y) * u.heightScale;
+  let h00 = textureLoad(u_heightTexture, clamp(i, vec2i(0), hi), 0).r;
+  let h10 = textureLoad(u_heightTexture, clamp(i + vec2i(1, 0), vec2i(0), hi), 0).r;
+  let h01 = textureLoad(u_heightTexture, clamp(i + vec2i(0, 1), vec2i(0), hi), 0).r;
+  let h11 = textureLoad(u_heightTexture, clamp(i + vec2i(1, 1), vec2i(0), hi), 0).r;
+  return mix(mix(h00, h10, f.x), mix(h01, h11, f.x), f.y) * aura.u_heightScale;
 }
 fn bakeSmooth01(t : f32) -> f32 { let x = clamp(t, 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
 fn bakeRangeWeight(v : f32, r : vec4f) -> f32 {
@@ -215,35 +237,29 @@ fn bakeNoise(x : f32, z : f32, seed : i32) -> f32 {
   return a + (b - a) * sx + (c + (d - c) * sx - a - (b - a) * sx) * sz;
 }
 fn bakeSlopeDeg(uv : vec2f) -> vec2f {
-  let du = 1.0 / max(u.heightTexSize.x - 1.0, 1.0);
-  let dv = 1.0 / max(u.heightTexSize.y - 1.0, 1.0);
+  let du = 1.0 / max(aura.u_heightTexSize.x - 1.0, 1.0);
+  let dv = 1.0 / max(aura.u_heightTexSize.y - 1.0, 1.0);
   let hL = bakeHeightBilinear(uv - vec2f(du, 0.0));
   let hR = bakeHeightBilinear(uv + vec2f(du, 0.0));
   let hD = bakeHeightBilinear(uv - vec2f(0.0, dv));
   let hU = bakeHeightBilinear(uv + vec2f(0.0, dv));
-  let n = normalize(vec3f(hL - hR, 2.0 * u.texelWorld, hD - hU));
-  return vec2f(degrees(acos(clamp(n.y, -1.0, 1.0))), bakeHeightBilinear(uv) / max(u.heightScale, 1e-6));
+  let n = normalize(vec3f(hL - hR, 2.0 * aura.u_texelWorld, hD - hU));
+  return vec2f(degrees(acos(clamp(n.y, -1.0, 1.0))), bakeHeightBilinear(uv) / max(aura.u_heightScale, 1e-6));
 }
 
-struct VsOut { @builtin(position) pos : vec4f, @location(0) uv : vec2f };
-@vertex fn vsMain(@location(0) aPos : vec2f) -> VsOut {
-  var o : VsOut;
-  o.pos = vec4f(aPos, 0.0, 1.0);
-  o.uv = aPos * 0.5 + vec2f(0.5);
-  return o;
-}
 fn bakeWeights(uv : vec2f) -> vec4f {
   let sh = bakeSlopeDeg(uv);
   var w : array<f32, 8>;
   for (var i = 0; i < 8; i++) { w[i] = 0.0; }
   for (var r = 0; r < ${MAX_RULES}; r++) {
-    if (r >= u.ruleCount) { break; }
-    var rw = u.ruleWeight[r] * bakeRangeWeight(sh.x, u.ruleSlope[r]) * bakeRangeWeight(sh.y, u.ruleHeight[r]);
-    if (u.ruleNoise[r].w > 0.5) {
-      let nn = bakeNoise(uv.x * u.ruleNoise[r].x, uv.y * u.ruleNoise[r].x, i32(u.ruleNoise[r].z));
-      rw = rw * select(0.0, 1.0, nn >= u.ruleNoise[r].y);
+    if (f32(r) >= aura.u_ruleCount) { break; }
+    var rw = aura.u_ruleLW[r].y * bakeRangeWeight(sh.x, aura.u_ruleSlope[r]) * bakeRangeWeight(sh.y, aura.u_ruleHeight[r]);
+    if (aura.u_ruleNoise[r].w > 0.5) {
+      let nn = bakeNoise(uv.x * aura.u_ruleNoise[r].x, uv.y * aura.u_ruleNoise[r].x, i32(aura.u_ruleNoise[r].z));
+      rw = rw * select(0.0, 1.0, nn >= aura.u_ruleNoise[r].y);
     }
-    w[u.ruleLayer[r]] = w[u.ruleLayer[r]] + rw;
+    let target_layer = clamp(i32(aura.u_ruleLW[r].x + 0.5), 0, 7);
+    w[target_layer] = w[target_layer] + rw;
   }
   var total = 0.0;
   for (var i = 0; i < 8; i++) { total += w[i]; }
@@ -252,13 +268,13 @@ fn bakeWeights(uv : vec2f) -> vec4f {
   for (var i = 0; i < 8; i++) { sum += w[i]; }
   var outW = vec4f(0.0);
   for (var i = 0; i < 4; i++) {
-    let layer = u.layerOffset + i;
-    outW[i] = select(0.0, w[layer] / max(sum, 1e-6), layer < u.layerCount);
+    let layer = i32(aura.u_layerOffset + 0.5) + i;
+    outW[i] = select(0.0, w[layer] / max(sum, 1e-6), f32(layer) < aura.u_layerCount);
   }
   return outW;
 }
-@fragment fn fsMain(@location(0) uv : vec2f) -> @location(0) vec4f {
-  return bakeWeights(uv);
+@fragment fn fs_main(in : VsOut) -> @location(0) vec4f {
+  return bakeWeights(in.uv);
 }
 `;
 
@@ -279,7 +295,8 @@ export function splatBakeShaderSources(): ShaderSources {
     marker: "prd10-terrain-splat-bake",
     vertex: BAKE_VERT,
     fragment: BAKE_FRAG,
-    webgpu: { vertex: BAKE_WGSL, fragment: BAKE_WGSL }
+    webgpu: { vertex: BAKE_VERT_WGSL, fragment: BAKE_FRAG_WGSL },
+    portableBindings: BAKE_PORTABLE_BINDINGS
   };
 }
 

@@ -119,7 +119,9 @@ try {
     scene: build(),
     autoStart: false,
     ...(which === "dpr" ? { pixelRatio: 2 } : { pixelRatio: 1 }),
-    renderer: { backend, allowFallback: false, ...(which === "fc" ? { qualityProfile: "production", output: { toneMapping: "aces", exposure: 0.5, dither: false } } : {}) }
+    renderer: { backend, allowFallback: false, ...(which === "fc" ? { qualityProfile: "production", output: { toneMapping: "aces", exposure: 0.5, dither: false } } : {}),
+      // The output dither draws new noise every frame, so byte-identical captures need it off.
+      ...(which === "none" ? { output: { dither: false } } : {}) }
   } as never);
   w.__app = app;
   void app.ready().then(async () => {

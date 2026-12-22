@@ -180,3 +180,64 @@ export function startLightmapBake(prepared: ReturnType<typeof prepareLightmapTar
     indirect: (position, normal) => gatherIndirectIrradiance(tracer, lights, position, normal, samples, sky, maxDistance, (seed += 1))
   });
 }
+
+/** Edge weight of the denoiser: a luminance difference of this share of the local level halves a neighbour's weight. */
+const DENOISE_EDGE = 0.5;
+
+/**
+ * Remove the Monte Carlo grain of an indirect-only bake: two edge-aware passes (5 x 5 B-spline, spacing 1 then 2 texels)
+ * inside each atlas chart, then the chart padding is refilled from the filtered texels. `pixels` holds linear irradiance
+ * (3 per texel) and `coverage` 0 = empty, 1 = surface, 2 = padding. Returns new pixels.
+ */
+export function denoiseLightmap(atlas: ReturnType<typeof prepareLightmapTarget>["atlas"], pixels: Float32Array, coverage: Uint8Array): Float32Array {
+  const { width, height } = atlas;
+  const kernel = [1 / 16, 1 / 4, 3 / 8, 1 / 4, 1 / 16];
+  const luminance = (data: Float32Array, i: number): number => 0.2126 * data[i * 3]! + 0.7152 * data[i * 3 + 1]! + 0.0722 * data[i * 3 + 2]!;
+  let source = pixels.slice();
+  for (const spacing of [1, 2]) {
+    const target = source.slice();
+    for (const chart of atlas.charts) {
+      const x1 = chart.x + chart.width, y1 = chart.y + chart.height;
+      for (let y = chart.y; y < y1; y += 1) for (let x = chart.x; x < x1; x += 1) {
+        const i = y * width + x;
+        if (coverage[i] !== 1) continue;
+        // The level a neighbour is compared with is the 3 x 3 mean, so one bright texel does not protect itself.
+        let level = 0, count = 0;
+        for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) {
+          const nx = x + dx, ny = y + dy;
+          if (nx < chart.x || ny < chart.y || nx >= x1 || ny >= y1 || coverage[ny * width + nx] !== 1) continue;
+          level += luminance(source, ny * width + nx); count += 1;
+        }
+        level /= count;
+        let r = 0, g = 0, b = 0, sum = 0;
+        for (let dy = -2; dy <= 2; dy += 1) for (let dx = -2; dx <= 2; dx += 1) {
+          const nx = x + dx * spacing, ny = y + dy * spacing;
+          if (nx < chart.x || ny < chart.y || nx >= x1 || ny >= y1) continue;
+          const n = ny * width + nx;
+          if (coverage[n] !== 1) continue;
+          const w = kernel[dx + 2]! * kernel[dy + 2]! * Math.pow(2, -Math.abs(luminance(source, n) - level) / (DENOISE_EDGE * level + 1e-6));
+          r += source[n * 3]! * w; g += source[n * 3 + 1]! * w; b += source[n * 3 + 2]! * w; sum += w;
+        }
+        if (sum > 0) { target[i * 3] = r / sum; target[i * 3 + 1] = g / sum; target[i * 3 + 2] = b / sum; }
+      }
+    }
+    source = target;
+  }
+  const filled = Uint8Array.from(coverage, (c) => (c === 1 ? 1 : 0));
+  for (let ring = 0; ring < Math.max(1, atlas.gutter); ring += 1) {
+    const added: number[] = [];
+    for (let i = 0; i < coverage.length; i += 1) {
+      if (coverage[i] !== 2 || filled[i]) continue;
+      const x = i % width, y = Math.floor(i / width);
+      let r = 0, g = 0, b = 0, count = 0;
+      for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) {
+        const nx = x + dx, ny = y + dy, n = ny * width + nx;
+        if (nx < 0 || ny < 0 || nx >= width || ny >= height || !filled[n]) continue;
+        r += source[n * 3]!; g += source[n * 3 + 1]!; b += source[n * 3 + 2]!; count += 1;
+      }
+      if (count > 0) { source[i * 3] = r / count; source[i * 3 + 1] = g / count; source[i * 3 + 2] = b / count; added.push(i); }
+    }
+    for (const i of added) filled[i] = 1;
+  }
+  return source;
+}

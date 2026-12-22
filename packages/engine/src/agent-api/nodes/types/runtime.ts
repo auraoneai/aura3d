@@ -1170,6 +1170,8 @@ export interface WebGLRenderController {
   /** Coalesce a single frame for an externally invalidated static scene. */
   invalidate?(): void;
   resetTemporalHistory?(reason: string): void;
+  /** The next render redraws the instant just drawn (a screenshot) with that frame's temporal inputs. */
+  rewindTemporalHistory?(): void;
   pause?(): void;
   resume?(): void;
   dispose(): void;
@@ -1321,9 +1323,13 @@ export interface WebGLSceneRenderer {
    * `first-frame` readiness or `drawCalls`.
    */
   presentationIncomplete?(): boolean;
+  /** Traced scene lighting (probes, caches, bakes) is still converging, so a still scene must keep drawing. */
+  lightingSettling?(): boolean;
   /** Device-owned asynchronous resources changed their sampled bindings. */
   onResourceChange?(listener: () => void): () => void;
   resetTemporalHistory?(reason: string): void;
+  /** The next render redraws the instant just drawn (a screenshot) with that frame's temporal inputs. */
+  rewindTemporalHistory?(): void;
   /**
    * View-projection matrix for a frame.
    *

@@ -294,14 +294,23 @@ export function tessellateFace(surface: Surface, loops: readonly Vec2[][], rever
   const positions: Vec3[] = [], normals: Vec3[] = [], uvs: Vec2[] = [], triangles: [number, number, number][] = [];
   const index = new Map<string, number>();
   const hu = du * 1e-3, hv = dv * 1e-3;
+  /** Surface normal, or undefined where one parameter direction collapses (a sphere pole, a cone tip). */
+  const normalAt = (p: Vec2): Vec3 | undefined => {
+    const su = sub(surface.at(Math.min(u1, p[0] + hu), p[1]), surface.at(Math.max(u0, p[0] - hu), p[1]));
+    const sv = sub(surface.at(p[0], Math.min(v1, p[1] + hv)), surface.at(p[0], Math.max(v0, p[1] - hv)));
+    const a = Math.hypot(...su), b = Math.hypot(...sv);
+    if (a <= b * 1e-6 || b <= a * 1e-6) return undefined;
+    const n = unit(cross(su, sv));
+    return Math.hypot(...n) > 0.5 ? n : undefined;
+  };
+  /** The same point moved a hundredth of a grid step into the domain, where a collapsed edge has opened again. */
+  const inward = (p: Vec2): Vec2 => [p[0] + (p[0] < (u0 + u1) / 2 ? du : -du) * 1e-2, p[1] + (p[1] < (v0 + v1) / 2 ? dv : -dv) * 1e-2];
   const vertex = (p: Vec2) => {
     const key = `${p[0].toPrecision(12)},${p[1].toPrecision(12)}`;
     let i = index.get(key);
     if (i === undefined) {
       i = positions.push(surface.at(p[0], p[1])) - 1;
-      const su = sub(surface.at(Math.min(u1, p[0] + hu), p[1]), surface.at(Math.max(u0, p[0] - hu), p[1]));
-      const sv = sub(surface.at(p[0], Math.min(v1, p[1] + hv)), surface.at(p[0], Math.max(v0, p[1] - hv)));
-      const n = unit(cross(su, sv));
+      const n = normalAt(p) ?? normalAt(inward(p)) ?? [0, 0, 0];
       normals.push(reversed ? scale(n, -1) : n);
       uvs.push([(p[0] - u0) / (u1 - u0 || 1), 1 - (p[1] - v0) / (v1 - v0 || 1)]);
       index.set(key, i);
@@ -315,13 +324,14 @@ export function tessellateFace(surface: Surface, loops: readonly Vec2[][], rever
       triangles.push(reversed ? [ids[0]!, ids[k + 1]!, ids[k]!] : [ids[0]!, ids[k]!, ids[k + 1]!]);
     }
   }
-  // A singular edge (sphere pole) yields zero normals; borrow the nearest valid one along its triangles.
+  // Anything still without a normal borrows its triangle's; a vertex of nothing but degenerate triangles gets an axis.
   for (const [a, b, c] of triangles) for (const [p, q, r] of [[a, b, c], [b, c, a], [c, a, b]] as const) {
     if (Math.hypot(...normals[p]!) === 0) {
       const n = unit(cross(sub(positions[q]!, positions[p]!), sub(positions[r]!, positions[p]!)));
       normals[p] = n;
     }
   }
+  for (let i = 0; i < normals.length; i++) if (Math.hypot(...normals[i]!) === 0) normals[i] = [0, 0, 1];
   return { positions, normals, uvs, triangles };
 }
 function polygonArea(polygon: readonly Vec2[]): number {

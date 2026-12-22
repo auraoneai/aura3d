@@ -190,7 +190,8 @@ export class CubeCameraReflectionCapture {
   private renderGpuFaces(renderFace: CubeCameraReflectionFaceRenderer, signal?: AbortSignal): RenderTarget {
     signal?.throwIfAborted();
     const source = this.device.createRenderTarget({ width: this.resolution, height: this.resolution, format: "rgba16f",
-      dimension: "cube", depth: "renderbuffer", label: this.probe.id + "-cube-source" });
+      dimension: "cube", depth: "renderbuffer", label: this.probe.id + "-cube-source",
+      ...(this.device.generateRenderTargetMipmaps && this.resolution > 1 ? { mipLevelCount: 1 + Math.floor(Math.log2(this.resolution)) } : {}) });
     try {
       if (source.layerTargets?.length !== 6) throw new Error("GPU cube capture requires six renderable layers.");
       for (const [index, target] of source.layerTargets.entries()) {

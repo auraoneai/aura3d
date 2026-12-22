@@ -26,5 +26,7 @@ export function resolveVarianceShadow(kind: string | undefined, options?: Varian
   if (lightBleedReduction !== undefined && (!Number.isFinite(lightBleedReduction) || lightBleedReduction < 0 || lightBleedReduction > 0.99)) {
     throw new RangeError("SHADOW_LIGHT_BLEED_INVALID: expected a value in [0, 0.99]");
   }
-  return { blurSamples: blurSamples ?? 7, varianceFloor: varianceFloor ?? 0.00002, lightBleedReduction: lightBleedReduction ?? 0.2 };
+  // The sun's default floor depends on its map's depth range (ShadowSystem `sunVarianceSettings`).
+  const floor = varianceFloor ?? (kind === "directional" ? undefined : 0.00002);
+  return { blurSamples: blurSamples ?? 7, ...(floor === undefined ? {} : { varianceFloor: floor }), lightBleedReduction: lightBleedReduction ?? 0.2 };
 }

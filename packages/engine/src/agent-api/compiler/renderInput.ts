@@ -1497,7 +1497,8 @@ function createProductionRuntimeRendererInputOwned(
     const prevTime = cache.lastFrameTime;
     // A second build at the same timestamp (a re-render without a clock advance) has no elapsed time; the temporal
     // history rejects a zero frame time as TEMPORAL_INVALID_INPUT and the frame went terminal. Use the nominal frame.
-    const elapsed = prevTime === undefined ? 0 : time - prevTime;
+    // `time` is in milliseconds, the temporal frame time in seconds (motion blur scales its shutter by it).
+    const elapsed = prevTime === undefined ? 0 : (time - prevTime) / 1000;
     const frameTime = elapsed > 0 ? Math.min(1, elapsed) : 1 / 60;
     cache.lastFrameTime = time;
     return createProductionRuntimePostprocess(snapshot, frameLights, canvas.width, canvas.height, !getUnsupportedTemporal(), {

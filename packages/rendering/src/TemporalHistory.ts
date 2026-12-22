@@ -128,6 +128,8 @@ interface ViewState {
   activeFrame?: TemporalFrameId;
   /** Immediate resume guard only; token uniqueness across older frames is the caller's responsibility. */
   committedFrame?: TemporalFrameId;
+  /** What the last commit replaced; `rewind` restores it to redraw the committed instant. */
+  beforeCommit?: { readonly valid: boolean; readonly previous: Map<TemporalIdentity, Float32Array>; readonly previousJitter: readonly [number, number]; readonly committedFrame?: TemporalFrameId };
   cached?: TemporalGpuBindings;
   renderItems: readonly RenderItem[];
   materials: Material[];
@@ -2029,6 +2031,7 @@ export class TemporalHistory {
       this.invalidate(state, "device-loss");
       throw new RenderDeviceError("Cannot commit a temporal frame with a disposed attachment", "TEMPORAL_INVALID_INPUT");
     }
+    state.beforeCommit = { valid: state.valid, previous: state.previous, previousJitter: state.previousJitter, committedFrame: state.committedFrame };
     [state.targets[1], state.targets[2]] = [state.targets[2], state.targets[1]];
     if (state.linZTargets) [state.linZTargets[0], state.linZTargets[1]] = [state.linZTargets[1], state.linZTargets[0]];
     state.previous = new Map(state.pending);
@@ -2037,6 +2040,31 @@ export class TemporalHistory {
     state.valid = true;
     state.frame += 1;
     state.committedFrame = id;
+  }
+
+  /**
+   * Undo the last commit of every view, so a redraw of the same instant (a screenshot) resolves against the history, poses
+   * and jitter that instant used, instead of accumulating a second sample with no motion. A view keeps its history when a
+   * newer frame began, its device or targets changed, or it was already rewound.
+   */
+  rewind(): void {
+    for (const [viewId, state] of this.views) {
+      const before = state.beforeCommit;
+      state.beforeCommit = undefined;
+      if (!before || !state.targets || !state.cached || state.committedFrame === undefined || state.activeFrame !== state.committedFrame
+        || !state.device || state.device.disposed || state.device.contextLost || state.deviceGeneration !== state.device.generation
+        || !liveBindings(state.cached) || !state.velocity.rewind()) continue;
+      this.revokeCommitProof(state);
+      this.bump(viewId);
+      [state.targets[1], state.targets[2]] = [state.targets[2], state.targets[1]];
+      if (state.linZTargets) [state.linZTargets[0], state.linZTargets[1]] = [state.linZTargets[1], state.linZTargets[0]];
+      state.previous = before.previous;
+      state.previousJitter = before.previousJitter;
+      state.valid = before.valid;
+      state.frame -= 1;
+      state.committedFrame = before.committedFrame;
+      state.activeFrame = undefined;
+    }
   }
 }
 

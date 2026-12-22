@@ -59,7 +59,7 @@ function baseStage(): AuraSceneBuilder {
     .camera(camera.perspective({ position: [0, 3.2, 6.5], target: [0, 0.6, 0], fov: 45 }))
     .add(lights.directional({ name: "key", position: [4, 6, 3], target: [0, 0, 0], intensity: 2.2 }))
     .add(lights.ambient({ name: "fill", intensity: 0.35 }))
-    .add(primitives.plane({ name: "floor", size: [12, 12], material: material.pbr({ color: "#6b7280", roughness: 0.8 }) }).rotate(-Math.PI / 2, 0, 0));
+    .add(primitives.plane({ name: "floor", size: [12, 12], material: material.pbr({ color: "#6b7280", roughness: 0.8 }) }));
 }
 
 interface Case {
@@ -75,6 +75,18 @@ out vec4 outColor;
 void main() {
   float pulse = clamp(audioBands.y * 1.5 + audioLevel.z, 0.0, 1.0);
   outColor = vec4(mix(vec3(0.05, 0.08, 0.2), vec3(1.0, 0.25, 0.1), pulse), 1.0);
+}`;
+
+const AUDIO_VERTEX_WGSL = /* wgsl */ `/* @aura3d-bindings */
+@vertex fn vs_main(@location(0) a_position: vec3<f32>) -> @builtin(position) vec4<f32> {
+  // Clip z from WebGL's [-w, w] to WebGPU's [0, w].
+  let clip = aura.u_modelViewProjection * vec4<f32>(a_position, 1.0);
+  return vec4<f32>(clip.xy, (clip.z + clip.w) * 0.5, clip.w);
+}`;
+const AUDIO_FRAGMENT_WGSL = /* wgsl */ `/* @aura3d-bindings */
+@fragment fn fs_main() -> @location(0) vec4<f32> {
+  let pulse = clamp(aura.u_audioBands.y * 1.5 + aura.u_audioLevel.z, 0.0, 1.0);
+  return vec4<f32>(mix(vec3<f32>(0.05, 0.08, 0.2), vec3<f32>(1.0, 0.25, 0.1), pulse), 1.0);
 }`;
 
 const CASES: Record<string, Case> = {
@@ -126,7 +138,7 @@ const CASES: Record<string, Case> = {
         audio.feedPcm(pcm, t);
       }, 1000 * 1024 / sr);
       return baseStage()
-        .add(primitives.sphere({ name: "orb", size: 1.4, material: material.custom({ glsl: { fragment: AUDIO_FRAGMENT }, uniforms: { audioBands: { type: "vec4", value: [0, 0, 0, 0] }, audioLevel: { type: "vec4", value: [0, 0, 0, 0] } } }) }).position(0, 1, 0).runtime({ id: "orb" }))
+        .add(primitives.sphere({ name: "orb", size: 1.4, material: material.custom({ glsl: { fragment: AUDIO_FRAGMENT }, wgsl: { vertex: AUDIO_VERTEX_WGSL, fragment: AUDIO_FRAGMENT_WGSL }, uniforms: { audioBands: { type: "vec4", value: [0, 0, 0, 0] }, audioLevel: { type: "vec4", value: [0, 0, 0, 0] } } }) }).position(0, 1, 0).runtime({ id: "orb" }))
         .add(audio);
     }
   },
@@ -257,8 +269,9 @@ async function explicitTargetCase(): Promise<void> {
   stage.replaceChildren(canvas, shown);
   const renderer = await Renderer.create({ canvas, width, height, backend });
   const target = createRenderTarget(renderer, { width, height, format: "rgba8", depth: false, label: "verify-explicit-depthless" });
+  // The target has no depth buffer, so the draw order decides: the shelf after the floor behind it.
   const items: RenderItem[] = [
-    { label: "floor", geometry: Geometry.box(), material: new UnlitMaterial({ color: [0.32, 0.34, 0.38, 1] }), modelMatrix: trs([0, -0.05, 0], [12, 0.1, 12]) },
+    { label: "floor", geometry: Geometry.box(), material: new UnlitMaterial({ color: [0.32, 0.34, 0.38, 1] }), modelMatrix: trs([0, -0.05, 0], [12, 0.1, 12]), renderOrder: -1 },
     { label: "shelf", geometry: Geometry.box(), material: new UnlitMaterial({ color: [0.58, 0.64, 0.72, 1] }), modelMatrix: trs([0, 1.1, 0], [3.2, 0.2, 2]) }
   ];
   const notes = new Set<string>();
@@ -331,12 +344,13 @@ async function main(): Promise<void> {
   spec.after?.(app);
   await new Promise((resolve) => setTimeout(resolve, spec.settleSeconds * 1000));
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  const diag = app.diagnostics() as unknown as { effects?: { errors?: readonly { code: string; message: string }[] } ; warnings?: readonly string[] };
+  const diag = app.diagnostics() as unknown as { effects?: { errors?: readonly { code: string; message: string }[] }; errors?: readonly unknown[]; warnings?: readonly string[] };
   const report = {
     case: caseId,
     requestedBackend: backend,
     backend: app.backend,
     effectNotes: diag.effects?.errors?.map((e) => e.code) ?? [],
+    errors: diag.errors ?? [],
     warnings: diag.warnings ?? []
   };
   (window as unknown as Record<string, unknown>).__AURA_EFFECTS_VERIFY__ = report;

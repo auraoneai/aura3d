@@ -913,7 +913,7 @@ export const spriteNodeHandler: NodeHandler<{ readonly kind: "sprite" }> = {
       name: label,
       color: [color[0], color[1], color[2], rgba[3]],
       spriteMode: true,
-      alphaTest: n.material?.alphaCutoff ?? graph?.graph.alphaTest,
+      alphaTest: n.alphaTest ?? n.material?.alphaCutoff ?? graph?.graph.alphaTest,
       spriteCenter: n.center,
       spriteRotation: n.spriteRotation,
       spriteSizeAttenuation: n.sizeAttenuation !== false,

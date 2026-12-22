@@ -34,6 +34,7 @@ import { DDGI_SAMPLE_WGSL } from "../shaders/advanced-lighting/native-ddgi";
 import { VOXEL_REFLECTION_WGSL } from "../shaders/advanced-lighting/voxel-reflections";
 import { PROJECTED_SPOT_WGSL, projectorSuffixes } from "../lighting/ProjectedSpotShader";
 import { PHOTOMETRIC_PROFILE_WGSL } from "../lighting/shaders/PhotometricProfile.wgsl";
+import { DIRECT_MULTISCATTER_UNIFORM } from "../program/directMultiscatter";
 import { DEPTH_COVERAGE_FEATURE, PHOTOMETRIC_PROFILE_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, depthCoverageUnsupportedReason, directLightLoopBound } from "../program/ProgramFeatures";
 import { PHYSICAL_LIGHTING_WGSL } from "./PhysicalLighting.wgsl";
 import { PRD07_WETNESS_WGSL } from "../atmosphere/shaders/wetness.wgsl";
@@ -1576,7 +1577,8 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
   var pbr: AuraPhysicalMaterial;
   pbr.baseColor = base.rgb; pbr.metalness = metallic; pbr.roughness = roughness;
   pbr.ior = material.surface.z; pbr.specularIntensity = material.surface.w${mode.lobeMaps.specular !== undefined ? " * specularSample" : ""}; pbr.specularColorFactor = ${mode.lobeMaps.specularColor !== undefined ? "clamp(material.specular.rgb * specularColorSample, vec3f(0.0), vec3f(1.0))" : "material.specular.rgb"};
-  pbr.diffuseRoughness = material.direct.y${mode.diffuseMap ? " * mix(1.0, diffuseSample, clamp(material.detailControls.x, 0.0, 1.0))" : ""}; pbr.retroreflection = material.direct.z;
+  pbr.diffuseRoughness = material.direct.y${mode.diffuseMap ? " * mix(1.0, diffuseSample, clamp(material.detailControls.x, 0.0, 1.0))" : ""}; pbr.retroreflection = material.direct.z;${needsDfg ? `
+  if (material.direct.w < -0.5) { let averageDfg = textureSampleLevel(u_dfgLutTexture, u_dfgLutSampler, vec2f(roughness, 0.7), 0.0).rg; a3dMultiscatterAverageAlbedo = clamp(averageDfg.x + averageDfg.y, 0.0, 1.0); }` : ""}
   ${mode.diffuseTransmission ? `let diffuseTransmissionFactor = clamp(clamp(material.diffuseTransmission.w, 0.0, 1.0)${mode.lobeMaps.diffuseTransmission !== undefined ? " * diffuseTransmissionSample" : ""}, 0.0, 1.0);
   var diffuseTransmissionColor = clamp(clamp(material.diffuseTransmission.rgb, vec3f(0.0), vec3f(1.0))${mode.lobeMaps.diffuseTransmissionColor !== undefined ? " * diffuseTransmissionColorSample" : ""}, vec3f(0.0), vec3f(1.0));
   ${mode.lobeMaps.diffuseTransmission !== undefined ? `if (material.skinShape.w > 0.0) {
@@ -1893,10 +1895,10 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
   let irF0 = mix(irBaseF0, irFilmF0, iridescenceStrength);
   let irSingle = clamp(irF0 * irCoefficients.x + vec3f(irF90 * irCoefficients.y), vec3f(0.0), vec3f(1.0));
   let irAverage = clamp(irF0 + (vec3f(irF90) - irF0) / 21.0, vec3f(0.0), vec3f(1.0));
-  let irMultiple = min(vec3f(1.0) - irSingle, irMissing * irAverage);
+  let irMultiple = a3dPhysicalMultiple(irSingle, irAverage, irMissing);
   let baseSingle = clamp(irBaseF0 * irCoefficients.x + vec3f(irF90 * irCoefficients.y), vec3f(0.0), vec3f(1.0));
   let baseAverage = clamp(irBaseF0 + (vec3f(irF90) - irBaseF0) / 21.0, vec3f(0.0), vec3f(1.0));
-  let baseMultiple = min(vec3f(1.0) - baseSingle, irMissing * baseAverage);
+  let baseMultiple = a3dPhysicalMultiple(baseSingle, baseAverage, irMissing);
   indirectSpecular += irRadiance * irSingle - max(irRadiance, vec3f(0.0)) * baseSingle
     + (irIrradiance * irMultiple - max(irIrradiance, vec3f(0.0)) * baseMultiple) / A3D_PHYSICAL_PI;` : ""}
   ${mode.anisotropy && (mode.ibl || mode.sampled !== "none" || mode.procedural || mode.localProbe) ? `let anProjected = view - anB * dot(view, anB); var anBent = n;
@@ -2349,6 +2351,8 @@ export function packGeneratedPbrMaterialUniforms(uniforms: ReadonlyMap<string, U
   // brown on WebGPU, near-black on WebGL2). Any one of them present keeps the authored-material defaults.
   const specularDefaults = uniforms.has("u_ior") || uniforms.has(specularName) || uniforms.has("u_specularColorFactor");
   const lightCount = scalar(uniforms, "u_lightCount", 0);
+  // One lane: 1 = emission only (unlit result), -1 = lit with the Kulla-Conty multiple-scattering colour.
+  const emissionOnly = scalar(uniforms, "u_emissionOnly", 0);
   if (!Number.isInteger(lightCount) || lightCount < 0 || lightCount > 16) throw new RenderDeviceError("Invalid u_lightCount", "WEBGPU_PBR_UNIFORM_INVALID", { name: "u_lightCount" });
   const lights = vec4Sequence(uniforms, "u_lightData", 384);
   if (lights.length < lightCount * 24) throw new RenderDeviceError("Invalid u_lightData for u_lightCount", "WEBGPU_PBR_UNIFORM_INVALID", { name: "u_lightData" });
@@ -2395,7 +2399,7 @@ export function packGeneratedPbrMaterialUniforms(uniforms: ReadonlyMap<string, U
     procHorizon: [...vec3(uniforms, "u_a3dProceduralHorizonColor"), 0], procGround: [...vec3(uniforms, "u_a3dProceduralGroundColor"), 0],
     procSpecular: [...vec3(uniforms, "u_a3dProceduralSpecularColor"), scalar(uniforms, "u_a3dProceduralSpecularIntensity", 0)],
     controls: [scalar(uniforms, "u_alphaCutoff", 0), scalar(uniforms, "u_a3dLocalProbeIntensity", 1), slotValues.lightOffset[0]!, slotValues.lightOffset[1]!],
-    direct: [lightCount, scalar(uniforms, "u_diffuseRoughness", 0), scalar(uniforms, "u_retroreflection", 0), scalar(uniforms, "u_emissionOnly", 0)],
+    direct: [lightCount, scalar(uniforms, "u_diffuseRoughness", 0), scalar(uniforms, "u_retroreflection", 0), emissionOnly > 0.5 ? emissionOnly : scalar(uniforms, DIRECT_MULTISCATTER_UNIFORM, 0) > 0.5 ? -1 : emissionOnly],
     localCenterA: numbers(uniforms, "u_prd02ProbeCenterA", 4, [0, 0, 0, 0]), localHalfA: numbers(uniforms, "u_prd02ProbeHalfA", 4, [0, 0, 0, 0]),
     localOriginA: numbers(uniforms, "u_prd02ProbeOriginA", 4, [0, 0, 0, 0]), localCenterB: numbers(uniforms, "u_prd02ProbeCenterB", 4, [0, 0, 0, 0]),
     localHalfB: numbers(uniforms, "u_prd02ProbeHalfB", 4, [0, 0, 0, 0]), localOriginB: numbers(uniforms, "u_prd02ProbeOriginB", 4, [0, 0, 0, 0]),

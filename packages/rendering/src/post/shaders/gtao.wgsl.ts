@@ -25,7 +25,7 @@ struct GtaoParams {
 const AURA_PI: f32 = 3.141592653589793;
 
 fn aura_rotation(pixel: vec2<i32>, frame: i32) -> f32 {
-  var bits = u32(pixel.x) * 1103515245u ^ u32(pixel.y) * 2654435761u ^ u32(frame) * 2246822519u;
+  var bits = (u32(pixel.x) * 1103515245u) ^ (u32(pixel.y) * 2654435761u) ^ (u32(frame) * 2246822519u);
   bits = bits ^ (bits >> 15u);
   bits = bits * 3266489917u;
   bits = bits ^ (bits >> 16u);

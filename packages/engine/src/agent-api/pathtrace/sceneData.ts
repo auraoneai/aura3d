@@ -350,7 +350,8 @@ export function readPathTraceEnvironment(environment: EnvironmentLightingOptions
     intensity: texture ? Math.max(0, environment.environmentMapIntensity ?? environment.intensity) : 0,
     rotation: environment.environmentMapRotation ?? 0,
     rgbe: environment.environmentMapEncoding === "rgbe",
-    ambient: texture || hemisphere || gradient
+    // Beside a probe the colour is the authored ambient light, which adds to the map; otherwise it is the map's own stand-in.
+    ambient: !environment.environmentProbe && (texture || hemisphere || gradient)
       ? [0, 0, 0]
       : [environment.color[0] * ambientScale, environment.color[1] * ambientScale, environment.color[2] * ambientScale],
     ...(hemisphere ? { hemisphere } : {}),

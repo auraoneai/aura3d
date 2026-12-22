@@ -120,6 +120,26 @@ export function rendererProgramCache(device: RenderDevice, flags: QrFlags): Prog
   return cache;
 }
 
+const blockingCaches = new WeakMap<RenderDevice, Map<QrFlags, ProgramCacheLike>>();
+
+/**
+ * The device's blocking sibling of {@link rendererProgramCache}: a missing variant compiles in the acquiring call, with no
+ * per-frame bound. For one-off passes whose result is read once (frame capture), where skipping a draw would be wrong.
+ */
+export function blockingProgramCache(device: RenderDevice, flags: QrFlags): ProgramCacheLike {
+  let byFlags = blockingCaches.get(device);
+  if (!byFlags) { byFlags = new Map(); blockingCaches.set(device, byFlags); }
+  let cache = byFlags.get(flags);
+  if (!cache) {
+    cache = programCacheSlot.get(generatedProviderFlags(flags))(device, {
+      flags, parallelCompile: false, maxSyncCompilesPerFrame: Number.POSITIVE_INFINITY,
+      onDegradation: (degradation) => degradationSinks.get(device)?.(degradation)
+    });
+    byFlags.set(flags, cache);
+  }
+  return cache;
+}
+
 /**
  * PRD-01 Phase 6 (C-31): read-only access for diagnostics — never creates the
  * singleton, so callers that lack the app's QrFlags can't pollute the map.
@@ -130,13 +150,14 @@ export function rendererProgramCachePeek(device: RenderDevice, flags?: QrFlags):
 
 /** Called only after the last renderer owning this device has stopped. */
 export function disposeRendererProgramCaches(device: RenderDevice): void {
-  const byFlags = caches.get(device);
+  const byFlags = new Map([...(caches.get(device) ?? [])].map(([flags, cache]) => [flags, [cache]]));
+  for (const [flags, cache] of blockingCaches.get(device) ?? []) byFlags.set(flags, [...(byFlags.get(flags) ?? []), cache]);
+  blockingCaches.delete(device);
   caches.delete(device);
   lastCache.delete(device);
   auraFrames.delete(device);
-  if (!byFlags) return;
   const errors: unknown[] = [];
-  for (const cache of byFlags.values()) {
+  for (const cache of [...byFlags.values()].flat()) {
     try { cache.dispose(); } catch (error) { errors.push(error); }
   }
   if (errors.length) throw new AggregateError(errors, "Renderer program cache disposal failed.");

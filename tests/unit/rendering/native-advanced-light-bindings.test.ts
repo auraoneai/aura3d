@@ -236,7 +236,7 @@ describe("advanced-light draw bindings", () => {
     } finally { target.dispose(); probe.dispose(); voxels.dispose(); map.texture.dispose(); geometry.dispose(); material.dispose(); device.dispose(); }
   });
 
-  it("reports a pending generated program instead of silently skipping a tagged draw", () => {
+  it("holds a tagged draw while its program compiles and reports it pending", () => {
     const device = new CaptureDevice(), geometry = Geometry.box(), material = new PBRMaterial(), probe = grid(), frame = frameFor(device);
     Object.defineProperty(device, "probe", { value: { parallelShaderCompile: true } });
     Object.defineProperty(device, "compileAsync", { value: () => new Promise<RenderShaderProgram>(() => {}) });
@@ -245,8 +245,10 @@ describe("advanced-light draw bindings", () => {
       const item = stampAdvancedLightingBinding({ geometry, material }, frame,
         { kind: "probe-grid", data: probe.renderData(), intensity: 1, outside: "null", assertCurrent: ticket });
       device.beginFrame(8, 8);
-      expect(() => new ForwardPass({ items: [item], frameContext: frame as FrameContributorContext }).execute({ device, width: 8, height: 8 }))
-        .toThrow(/advanced-lighting program is not ready/);
+      // A throw here ended the frame loop whenever compilation outlasted the first frame.
+      const onPendingProgramDraw = vi.fn();
+      new ForwardPass({ items: [item], frameContext: frame as FrameContributorContext, onPendingProgramDraw }).execute({ device, width: 8, height: 8 });
+      expect(onPendingProgramDraw).toHaveBeenCalledOnce();
       expect(device.drawCommands).toHaveLength(0);
     } finally { probe.dispose(); geometry.dispose(); material.dispose(); device.dispose(); }
   });

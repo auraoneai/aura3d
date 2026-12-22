@@ -284,10 +284,10 @@ function writeViteConfig(tempDir) {
   const cameraFullEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "nodes", "camera.ts");
   const stubCameraRigsEntry = path.join(repoRoot, "packages", "engine", "src", "contracts", "camera.ts");
   const gameCameraRigsEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "GameCameraRigs.ts");
-  const frontierSystemsEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "nodes", "frontierSystems.ts");
+  const frontierSystemsEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "packs", "frontierSystems.ts");
   const underwaterOceanEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "world", "underwaterAndOcean.ts");
-  const directingPackEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "nodes", "directingPack.ts");
-  const nextGenLightingEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "nodes", "nextGenLighting.ts");
+  const directingPackEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "packs", "directingPack.ts");
+  const nextGenLightingEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "packs", "nextGenLighting.ts");
   const looksV64InstallEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "looks", "looksV64Install.ts");
   const materialPurePresetsEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "nodes", "materialPurePresets.ts");
   const instancesPureEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "nodes", "instances.ts");
@@ -1178,6 +1178,41 @@ export function assertBuiltRoutes(onlyRoute = undefined, outDir = distDir, catal
   writeFileSync(path.join(retiredCorridorDir, "index.html"), redirectHtml, "utf8");
 }
 
+/**
+ * Each page may load only its own entry chunk. When the bundler hoists a shared module into one page's entry, every page
+ * that needs the module runs that page's `main` and fails to start; the build itself succeeds, so check the output.
+ */
+export function assertEntryChunksNotShared(outDir = distDir) {
+  const appsDir = path.join(outDir, "apps");
+  const entryPages = new Map();
+  for (const route of readdirSync(appsDir)) {
+    const page = path.join(appsDir, route, "index.html");
+    if (!existsSync(page)) continue;
+    const entry = /<script\b[^>]*\btype="module"[^>]*\bsrc="[^"]*\/assets\/([^"/]+\.js)"/.exec(readFileSync(page, "utf8"))?.[1];
+    if (entry) entryPages.set(entry, [...(entryPages.get(entry) ?? []), route]);
+  }
+  const imports = new Map();
+  const importsOf = (chunk) => {
+    if (!imports.has(chunk)) {
+      const file = path.join(outDir, "assets", chunk);
+      // Static `from"./x.js"`, bare `import"./x.js"` and dynamic `import("./x.js")` specifiers.
+      const code = existsSync(file) ? readFileSync(file, "utf8") : "";
+      imports.set(chunk, [...code.matchAll(/(?:\bfrom|\bimport)\s*\(?\s*["'`]\.\/([^"'`]+\.js)["'`]/g)].map((match) => match[1]));
+    }
+    return imports.get(chunk);
+  };
+  const shared = [];
+  for (const [entry, routes] of entryPages) {
+    const from = new Map([[entry, undefined]]);
+    for (const chunk of from.keys()) for (const next of importsOf(chunk)) {
+      if (from.has(next)) continue;
+      from.set(next, chunk);
+      if (entryPages.has(next)) shared.push(`${routes[0]} loads the page code of ${entryPages.get(next)[0]} (${chunk} imports ${next})`);
+    }
+  }
+  if (shared.length) throw new Error(`Bundled pages share an entry chunk, so they would run another page's code:\n${shared.join("\n")}`);
+}
+
 export function main() {
   assertEngineBuildContract();
   const catalog = readJson(path.join(repoRoot, "tools", "site", "games.catalog.json"));
@@ -1191,6 +1226,7 @@ export function main() {
   try {
     const configPath = writeViteConfig(tempDir);
     runViteBuild(configPath);
+    assertEntryChunksNotShared();
     ensureBuiltRouteFavicons(onlyRoute);
     for (const game of catalog.games) {
       if (onlyRoute && game.appFolder !== onlyRoute) continue;

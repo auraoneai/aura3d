@@ -37,7 +37,7 @@ describe("SSR planar mirror selection", () => {
           surfaces.mirror({ name: "other", position: [2, 0, 0], resolution: 16 }).toJSON()
         ]
       };
-      const render = vi.spyOn(renderer, "render");
+      const render = vi.spyOn(renderer, "renderProbeFace");
       let floorTarget: unknown;
       for (const width of [32, 64]) {
         renderer.resize(width, 32);
@@ -54,7 +54,7 @@ describe("SSR planar mirror selection", () => {
         expect([...selection.bounds.slice(0, 5)]).toEqual([-2, 0, 0, 2, 3]);
         expect([...source.collectRenderItems!()]).toHaveLength(2);
         expect(render).toHaveBeenCalledTimes(2);
-        const target = (render.mock.calls[0]![0] as { renderTarget?: unknown }).renderTarget;
+        const target = (render.mock.calls[0] as unknown as unknown[]).find((argument) => Boolean((argument as { colorTexture?: unknown } | undefined)?.colorTexture));
         expect(target).toBeDefined();
         if (floorTarget) expect(target).toBe(floorTarget);
         floorTarget = target;

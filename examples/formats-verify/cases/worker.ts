@@ -68,8 +68,9 @@ export const mount: FormatsVerifyMount = async (canvas, backend, q) => {
     if (outcome.state !== "ready") throw new Error(`worker first frame: ${outcome.state} ${outcome.message ?? ""}`);
   };
   const ready = (async () => {
-    if (app.execution?.active !== "worker") throw new Error(`worker execution required; active: ${String(app.execution?.active)}`);
     await firstFrame();
+    // Known once the renderer has mounted: the app returned by createAuraApp loads it on demand.
+    if (app.execution?.active !== "worker") throw new Error(`worker execution required; active: ${String(app.execution?.active)}`);
     if (id === "worker-update") {
       await new Promise((resolve) => setTimeout(resolve, 1500));
       checkerData.set(checkerPixels([30, 220, 60, 255], [220, 40, 220, 255]));

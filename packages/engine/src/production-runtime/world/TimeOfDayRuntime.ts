@@ -48,8 +48,9 @@ export interface TimeOfDayFrame {
 
 export class TimeOfDayRuntime {
   private hour: number;
-  private hoursPerSecond: number | null = null;
+  private worldSecondsPerSecond: number | null = null;
   private lastCapturedSun: AuraSunPosition | null = null;
+  private capturedAtHour: number | null = null;
   private lastKeyframeWeight: number | null = null;
   private facesRemaining = 0;
 
@@ -60,21 +61,25 @@ export class TimeOfDayRuntime {
     this.hour = ((options.hour % 24) + 24) % 24;
   }
 
+  /** Hour whose sky the image-based light shows: it moves when the sun has moved `ibl.thresholdDeg` (1.5 degrees). */
+  get capturedHour(): number { return this.capturedAtHour ?? this.hour; }
+
   get currentHour(): number {
     return this.hour;
   }
 
   setHour(hour: number): void {
     this.hour = ((hour % 24) + 24) % 24;
-    this.hoursPerSecond = null; // set() pauses any running animate (§6.7)
+    this.worldSecondsPerSecond = null; // set() pauses any running animate (§6.7)
   }
 
-  animate(hoursPerSecond: number): void {
-    this.hoursPerSecond = hoursPerSecond;
+  /** Run the clock at `worldSecondsPerSecond` (3600 is one world hour per second). */
+  animate(worldSecondsPerSecond: number): void {
+    this.worldSecondsPerSecond = worldSecondsPerSecond;
   }
 
   pause(): void {
-    this.hoursPerSecond = null;
+    this.worldSecondsPerSecond = null;
   }
 
   /** Keyframe interpolation weight t inside the active bracket (0 without keyframes). */
@@ -98,11 +103,11 @@ export class TimeOfDayRuntime {
   /**
    * Advance by `dtSeconds` (sim seconds) and return this frame's rig, sun,
    * practical scale and (optionally) a re-capture request. `animate` writes
-   * `hoursPerSecond`; `set`/`pause` stop it — uniform writes only.
+   * `worldSecondsPerSecond`; `set`/`pause` stop it — uniform writes only.
    */
   advance(dtSeconds: number): TimeOfDayFrame {
-    if (this.hoursPerSecond !== null && dtSeconds > 0) {
-      this.hour = ((this.hour + (this.hoursPerSecond * dtSeconds) / 3600) % 24 + 24) % 24;
+    if (this.worldSecondsPerSecond !== null && dtSeconds > 0) {
+      this.hour = ((this.hour + (this.worldSecondsPerSecond * dtSeconds) / 3600) % 24 + 24) % 24;
     }
     const sun = sunPositionFor(this.options, this.hour);
     const rig = rigAtHour(this.options, this.hour);
@@ -121,6 +126,7 @@ export class TimeOfDayRuntime {
     if (reason !== null) {
       this.facesRemaining = 6;
       this.lastCapturedSun = sun;
+      this.capturedAtHour = this.hour;
       this.lastKeyframeWeight = weight;
       const faceSize = rig.environmentSpec.source === "sky-capture"
         ? tierFaceSize(rig.environmentSpec.faceSize, this.tier)
@@ -200,6 +206,11 @@ export function advanceTimeOfDay(
     lastFrames.set(node.id, frame);
     return frame;
   });
+}
+
+/** Hour the environment of a time-of-day node was last asked to show, or `undefined` before its first frame. */
+export function timeOfDayCapturedHour(nodeId: string): number | undefined {
+  return drivers.get(nodeId)?.capturedHour;
 }
 
 /** The most recent frame result per node id (for diagnostics + uniforms). */

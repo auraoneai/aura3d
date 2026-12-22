@@ -242,7 +242,7 @@ function authoredAreaFields(node: AuraLightNode, direction: AuraVec3): AreaLight
   const areaShape = authoredAreaShape(node);
   const anisotropy = authoredAreaAnisotropy(node);
   const areaTexture = authoredAreaTexture(node);
-  const basis = areaShape || anisotropy !== undefined || areaTexture ? authoredAreaBasis(node, authoredRectFrame(node, direction).direction) : undefined;
+  const basis = authoredAreaBasis(node, authoredRectFrame(node, direction).direction);
   return {
     ...(areaShape ? { areaShape } : {}),
     ...(anisotropy !== undefined ? { anisotropy } : {}),

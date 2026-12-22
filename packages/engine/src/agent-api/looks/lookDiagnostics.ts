@@ -10,6 +10,7 @@ import type { AuraApp } from "../index.js";
 import type { DiagnosticsSection } from "../../contracts/diagnostics.js";
 import type { AuraLookDiagnostics, AuraLookLintContext } from "../../contracts/looks.js";
 import { lookLint } from "../../contracts/looks.js";
+import { PARTICLE_SYSTEM_EFFECTS } from "../vfx/lookLint.js";
 import { looks, resolveLookExpansion, resolveLookFlags } from "./looks.js";
 import { reportWithFindings } from "./lookReport.js";
 import { diagnoseLook, type AuraLookFinding, type AuraLookObservation } from "./lookRepair.js";
@@ -51,7 +52,7 @@ export const lookDiagnosticsSection: DiagnosticsSection<AuraLookDiagnostics> = {
       capabilities: {
         ambientAdditive: environmentProbeFactorySlot.provided && flags.on("A3D_QR_LIGHTING"),
         effectsPixelBacked: particleRenderHookSlot.provided && flags.on("A3D_QR_VFX")
-          ? ["rain", "particles", "motion-trail"]
+          ? PARTICLE_SYSTEM_EFFECTS
           : []
       }
     };

@@ -159,6 +159,8 @@ export interface WebGPUAoDepthEncoding {
   readonly orthographic: boolean;
   /** Hardware depth encoding of the attachment: reversed stores near at 1. */
   readonly reversed: boolean;
+  /** Set for a logarithmic frame: the attachment holds `ln(d / near) / ln(far / near)` of the view distance `d`. */
+  readonly logRange?: { readonly near: number; readonly far: number };
 }
 
 /**
@@ -173,7 +175,9 @@ export function packWebGPUAoLinearDepthUniforms(encoding: WebGPUAoDepthEncoding)
   }
   const nearValue = orthographic ? near : 1 / near;
   const farValue = orthographic ? far : Number.isFinite(far) ? 1 / far : 0;
-  return new Float32Array([nearValue, farValue, orthographic ? 0 : 1, encoding.reversed ? 1 : 0, 0, 0, 0, 0]);
+  const log = encoding.logRange;
+  if (log && (!(log.near > 0) || !Number.isFinite(log.far) || !(log.far > log.near))) throw new RangeError("POSTPROCESS_DEPTH_RANGE_INVALID");
+  return new Float32Array([nearValue, farValue, orthographic ? 0 : 1, encoding.reversed ? 1 : 0, log?.near ?? 0, log ? Math.log(log.far / log.near) : 0, 0, 0]);
 }
 
 /**
@@ -188,7 +192,8 @@ export function webgpuAoLinearDepthFragment(multisampled: boolean): string {
   far_value: f32,
   perspective: f32,
   reversed: f32,
-  _pad: vec4<f32>,
+  // Logarithmic frames: x = near distance (0 otherwise), y = ln(far / near).
+  logarithmic: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> u_params: AoLinearDepthParams;
@@ -203,6 +208,9 @@ fn fs_ao_linear_depth(@builtin(position) position: vec4<f32>) -> @location(0) ve
   // Depth alone cannot tell a fragment exactly on the far plane from a clear.
   if ((reversed && d <= 0.0) || (!reversed && d >= 1.0)) {
     return vec4<f32>(AO_SKY_DEPTH, 0.0, 0.0, 1.0);
+  }
+  if (u_params.logarithmic.x > 0.0) {
+    return vec4<f32>(u_params.logarithmic.x * exp(d * u_params.logarithmic.y), 0.0, 0.0, 1.0);
   }
   let near_weight = select(1.0 - d, d, reversed);
   let mixed = near_weight * u_params.near_value + (1.0 - near_weight) * u_params.far_value;

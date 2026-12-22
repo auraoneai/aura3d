@@ -318,6 +318,8 @@ export interface ProgramDegradationLike { readonly code: string; readonly messag
  */
 export interface ProgramCacheSlotOptions {
   readonly parallelCompile?: boolean;
+  /** Compiles allowed per frame on the synchronous path; the rest stay pending until a later frame. */
+  readonly maxSyncCompilesPerFrame?: number;
   readonly flags?: QrFlags;
   readonly onDegradation?: (degradation: ProgramDegradationLike) => void;
 }

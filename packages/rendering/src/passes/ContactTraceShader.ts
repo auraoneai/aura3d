@@ -161,7 +161,7 @@ fn rtSurfaceBlocks(instance: i32, tri: i32, hit: vec3<f32>, objectHit: vec3<f32>
   let m0 = rtInst(m);
   let m2 = rtInst(m + 2);
   let flags = i32(m2.w + 0.5);
-  let s = (tri + i32(record.y + 0.5)) * 3;
+  let s = (tri + i32(floor(record.y + 0.5))) * 3; // negative when earlier BLASes carry no records
   let s0 = rtSurf(s);
   let s1 = rtSurf(s + 1);
   let s2 = rtSurf(s + 2);

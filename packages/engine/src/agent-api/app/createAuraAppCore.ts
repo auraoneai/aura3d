@@ -68,6 +68,9 @@ import { setPrd01ModelMatrixCache } from "../compiler/renderInput.js";
 import { createModelMatrixCache, decomposeMatrix } from "../sceneGraph.js";
 import { flattenAuraSceneNodes, flattenNodesWithLineWorldMatrices, modelMatrixFor, parentTransformOf, worldTransformOf } from "../compiler/sceneGraph.js";
 import { flattenTaggingMountedRoots } from "../compiler/mountedRoots.js";
+import { pathTraceMarkers } from "../pathtrace/state.js";
+import { resolveOutlineGroupTargets } from "../nodes/outlineTargets.js";
+import { noteSceneSunOwner } from "../sceneMath.lookLowering.js";
 import { setPrd01ColorParsing } from "../compiler/color.js";
 import { lookupOwnedCanvasContext } from "../compiler/ownedCanvasContext.js";
 import { collectGeneratedCodeWarnings } from "../looks/generatedCodeWarnings.js";
@@ -605,12 +608,16 @@ export function createAuraAppWithPhysicsWorldAccess(
    * One top-level node at a time, so the compiled scene can find the children of a mounted group or look by the group's
    * runtime id (`app.nodes.remove`). The concatenation is the same node list as flattening the whole list at once.
    */
-  const flattenForRender = (scene: AuraSceneSnapshot, hierarchical: boolean): AuraSceneSnapshot => ({
-    ...scene,
-    nodes: flattenTaggingMountedRoots(scene.nodes, hierarchical && qrFlags.on("A3D_QR_CORE")
-      ? (nodes, options) => flattenAuraSceneNodes(nodes, qrFlags, options)
-      : flattenNodesWithLineWorldMatrices)
-  });
+  const flattenForRender = (scene: AuraSceneSnapshot, hierarchical: boolean): AuraSceneSnapshot => {
+    // What depends on the whole tree is settled before the nodes are flattened one by one.
+    noteSceneSunOwner(scene.nodes);
+    return {
+      ...scene,
+      nodes: [...flattenTaggingMountedRoots(resolveOutlineGroupTargets(scene.nodes), hierarchical && qrFlags.on("A3D_QR_CORE")
+        ? (nodes, options) => flattenAuraSceneNodes(nodes, qrFlags, options)
+        : flattenNodesWithLineWorldMatrices), ...pathTraceMarkers(scene.nodes)]
+    };
+  };
   // Select the graph path only after flags resolve. A speculative legacy
   // flatten can reject a hierarchy that the hierarchical path supports.
   let renderSnapshot: AuraSceneSnapshot;
@@ -1927,7 +1934,8 @@ export function createAuraAppWithPhysicsWorldAccess(
     const entries = collectSimDrivers();
     if (entries.length === 0) return;
     const world = appPhysicsWorldInstance;
-    const backend = diagnosticsState.backend;
+    // The first simulated frame runs while the renderer still mounts: the GPU solvers must not settle on the CPU yet.
+    const backend = productionMountPending && !productionController ? "pending" : diagnosticsState.backend;
     const device = (productionController?.auraRenderer as { readonly device?: { readonly nativeGpuDevice?: unknown } } | undefined)?.device?.nativeGpuDevice;
     for (const { id, driver } of entries) {
       if (disposed) return;
@@ -3341,6 +3349,7 @@ export function createAuraAppWithPhysicsWorldAccess(
        * populated in this task. Rendering uses the app's simulated clock, the same as `step()`.
        */
       if (productionController && !disposed && !productionController.busy?.()) {
+        productionController.rewindTemporalHistory?.();
         productionController.render(runtimeTime * 1000);
       } else if (productionController && !disposed) {
         /*
@@ -3359,6 +3368,7 @@ export function createAuraAppWithPhysicsWorldAccess(
       await asyncSteps;
       await productionController?.whenIdle?.();
       if (productionController && !disposed && !productionController.busy?.()) {
+        productionController.rewindTemporalHistory?.();
         productionController.render(runtimeTime * 1000);
         // A WebGPU mount that adopted asynchronous frames for probe capture queues
         // that render instead of drawing it here: wait for it, so the capture shows
