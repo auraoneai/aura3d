@@ -154,9 +154,9 @@ describe("GU47 WP-34 DG-P4 crisp horizon (no DoF blur) and boost motion blur", (
     expect(of(1, { reducedMotion: true })).toEqual([]);
   });
 
-  it("DoF stays permanently off; blur runs only on boost outside sequences and never on reduced motion", () => {
+  it("DoF and motion blur stay off, boosting or not", () => {
     expect(sequencePost({ boosting: false, sequence: false, reducedMotion: false })).toEqual({ depthOfField: false, motionBlur: false });
-    expect(sequencePost({ boosting: true, sequence: false, reducedMotion: false })).toEqual({ depthOfField: false, motionBlur: true });
+    expect(sequencePost({ boosting: true, sequence: false, reducedMotion: false })).toEqual({ depthOfField: false, motionBlur: false });
     expect(sequencePost({ boosting: true, sequence: true, reducedMotion: false })).toEqual({ depthOfField: false, motionBlur: false });
     expect(sequencePost({ boosting: true, sequence: false, reducedMotion: true }).motionBlur).toBe(false);
   });

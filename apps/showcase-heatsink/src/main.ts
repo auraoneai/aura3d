@@ -443,23 +443,6 @@ async function boot(): Promise<void> {
   let qaCrops: readonly GameQaCrop[] = [];
   (window as unknown as { __AURA_QA__?: { crops: () => readonly GameQaCrop[] } }).__AURA_QA__ = { crops: () => qaCrops };
 
-  let boostBlurOn = false;
-  function syncBoostBlur(on: boolean): void {
-    if (on === boostBlurOn) return;
-    boostBlurOn = on;
-    try {
-      // 6.0 uplift: the scene mounts a cruise motion blur (unless reduced motion); boost raises it and releasing drops it back
-      const look = CIRCUIT_LOOKS[race.circuit];
-      if (sceneReducedMotion) {
-        if (on) auraApp.post?.setEffect("motionBlur", { intensity: look.boostMotionBlur });
-        auraApp.post?.setEffectEnabled("motionBlur", on);
-      } else {
-        auraApp.post?.setEffect("motionBlur", { intensity: on ? look.boostMotionBlur : look.cruiseMotionBlur });
-      }
-    } catch {
-      // A post surface without runtime control keeps the chain unchanged.
-    }
-  }
 
   let releaseAnamorphic: (() => void) | undefined;
   function mountAnamorphicFlare(): void {
@@ -469,7 +452,6 @@ async function boot(): Promise<void> {
   }
 
   function remountCircuit(id: CircuitId): void {
-    syncBoostBlur(false);
     clearRuntimeVfx(false);
     auraApp.setScene(buildThermalDriftScene(sceneOptions(id)));
     bindHandles(id);
@@ -510,7 +492,6 @@ async function boot(): Promise<void> {
   const loop = createFixedStepLoop({ step: simStep, stepSeconds: STEP, manual: qaManual, isActive: () => ready && started });
 
   function resetView(): void {
-    syncBoostBlur(false);
     presenter.reset();
     loop.resetAccumulator();
     simClockMs = performance.now();
@@ -1150,7 +1131,6 @@ async function boot(): Promise<void> {
     if (inc.active && !incomingWasActive) incomingTrail?.clear();
     incomingWasActive = inc.active;
     syncPlume(race.drone, reduced);
-    syncBoostBlur(!reduced && isBoosting);
     if (pendingVfx.length > 0) {
       let target: [number, number, number] | null = null;
       if (race.locked >= 0) {

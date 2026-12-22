@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { apexFlash, apexFlashAlpha, apexPostPlan, applyApexPostPlan } from "../../../apps/showcase-roadster-rush/src/art/post";
 
 describe("Apex Overdrive post plan (GU47 AO-P3, AO-P4, AO-PF1)", () => {
-  it("runs motion blur and god rays on High and Ultra desktop only", () => {
+  it("runs god rays on High and Ultra desktop only, and no motion blur", () => {
     for (const tier of ["high", "ultra"]) {
       const plan = apexPostPlan({ tier, reducedMotion: false, coarsePointer: false });
-      expect(plan.motionBlur).toBe(true);
+      expect(plan.motionBlur).toBe(false);
       expect(plan.godRays).toBe(true);
     }
     for (const tier of ["low", "medium", undefined]) {
@@ -33,7 +33,7 @@ describe("Apex Overdrive post plan (GU47 AO-P3, AO-P4, AO-PF1)", () => {
   it("applies the plan through setEffectEnabled and survives a surface that throws", () => {
     const calls: [string, boolean][] = [];
     const states = applyApexPostPlan({ setEffectEnabled: (name, on) => calls.push([name, on]) }, apexPostPlan({ tier: "high", reducedMotion: false, coarsePointer: false }));
-    expect(calls).toEqual([["motionBlur", true], ["volumetricFog", true], ["depthOfField", false], ["chromaticAberration", true]]);
+    expect(calls).toEqual([["motionBlur", false], ["volumetricFog", true], ["depthOfField", false], ["chromaticAberration", true]]);
     expect(states.depthOfField).toBe(false);
     expect(() => applyApexPostPlan({ setEffectEnabled: () => { throw new Error("POST_FIELD_UNSUPPORTED"); } }, apexPostPlan({ tier: "low", reducedMotion: true, coarsePointer: true }))).not.toThrow();
     expect(applyApexPostPlan(undefined, apexPostPlan({ tier: "low", reducedMotion: false, coarsePointer: false })).motionBlur).toBe(false);

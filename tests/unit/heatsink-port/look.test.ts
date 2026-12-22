@@ -63,8 +63,8 @@ describe("heatsink-port look table (GU47 WP-29)", () => {
     expect(rm.dressing.spores).toBe(150);
     expect(bankRoll(rm, 1, 1)).toBeCloseTo(0, 12);
     expect(vfxScale(true)).toBe(0.5);
-    expect(new Map(postToggles(LOOKS.twilight, { reducedMotion: true, lowFps: false })).get("motionBlur")).toBe(false);
-    expect(new Map(postToggles(LOOKS.twilight, { reducedMotion: false, lowFps: false })).get("motionBlur")).toBe(true);
+    expect(new Map(postToggles(LOOKS.twilight, { reducedMotion: true, lowFps: false })).has("motionBlur")).toBe(false);
+    expect(new Map(postToggles(LOOKS.twilight, { reducedMotion: false, lowFps: false })).has("motionBlur")).toBe(false);
     expect(postToggles(LOOKS.original, { reducedMotion: true, lowFps: true })).toEqual([]);
   });
 

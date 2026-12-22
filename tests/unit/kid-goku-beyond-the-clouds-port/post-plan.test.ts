@@ -23,7 +23,7 @@ describe("CD-09 post plan", () => {
     expect(() => applyCumulusPostPlan({ setEffectEnabled: () => { throw new Error("x"); } }, { ...plan, godRays: false })).not.toThrow();
     expect(applyCumulusPostPlan(undefined, { ...plan, godRays: false }).volumetricFog).toBe(false);
   });
-  it("CD-11: zero DOF blur across play, title and finale; glider motion blur only while riding on High/Ultra, no phone, no blur on reduced motion", () => {
+  it("CD-11: zero DOF blur across play, title and finale; no motion blur, riding or not", () => {
     const ctx = { tier: "high", coarsePointer: false } as const;
     expect(cumulusPostPlan({ ...ctx, moment: "play" }).dof).toBe(false);
     expect(cumulusPostPlan({ ...ctx, moment: "title" }).dof).toBe(false);
@@ -31,7 +31,7 @@ describe("CD-09 post plan", () => {
     expect(cumulusPostPlan({ tier: "ultra", coarsePointer: false, moment: "title" }).dof).toBe(false);
     expect(cumulusPostPlan({ tier: "medium", coarsePointer: false, moment: "finale" }).dof).toBe(false);
     expect(cumulusPostPlan({ tier: "ultra", coarsePointer: true, moment: "finale" }).dof).toBe(false);
-    expect(cumulusPostPlan({ ...ctx, moment: "play", riding: true }).motionBlur).toBe(true);
+    expect(cumulusPostPlan({ ...ctx, moment: "play", riding: true }).motionBlur).toBe(false);
     expect(cumulusPostPlan({ ...ctx, moment: "play", riding: false }).motionBlur).toBe(false);
     expect(cumulusPostPlan({ ...ctx, moment: "play", riding: true, reducedMotion: true }).motionBlur).toBe(false);
     expect(cumulusPostPlan({ tier: "low", coarsePointer: false, moment: "play", riding: true }).motionBlur).toBe(false);

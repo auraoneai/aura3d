@@ -31,7 +31,7 @@ export interface ApexPostContext {
 export function apexPostPlan(ctx: ApexPostContext): ApexPostPlan {
   const high = ctx.tier === "high" || ctx.tier === "ultra";
   return {
-    motionBlur: high && !ctx.coarsePointer && !ctx.reducedMotion,
+    motionBlur: false, // off everywhere: its velocity pass draws every moving object a second time, and 6.4.2 never drew it here
     godRays: high && !ctx.coarsePointer,
     depthOfField: false,
     chromaticAberration: !ctx.reducedMotion && ctx.tier !== "low",
