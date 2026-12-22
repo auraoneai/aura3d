@@ -53,7 +53,8 @@ import { readOutputCode, DISPLAY_TRANSFER_GLSL, MATERIAL_NOISE_GLSL } from "../o
 import { SSR_GUIDES } from "../post/SsrMaterialGuides";
 import type { QrFlags } from "../contracts/core";
 import type { ShaderChunk, ShaderFeature, ShaderHookPoint, ProgramFeatures, GeneratedProgram } from "../contracts/program";
-import { isUvSetIndex, shaderChunk, shaderFeaturesFor } from "../contracts/program";
+import { shaderChunk, shaderFeaturesFor } from "../contracts/program";
+import { isUvSetIndex } from "../contracts/uvSets";
 import { snapshotOf } from "../contracts/structuralMemo";
 import { PHYSICAL_GEOMETRY_TANGENT_FEATURE, PHYSICAL_LOBE_MAP_BITS } from "./MaterialFeatures";
 import { materialLobes } from "../contracts/materialLobes";

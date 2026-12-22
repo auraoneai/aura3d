@@ -282,6 +282,20 @@ candidate. Final release claims require regeneration and source-bound receipts.
   scripts were removed: the four `external-parity-*` scripts whose tools are
   quarantined are still invoked by `.github/workflows/public-demo-deploy.yml`
   and `tools/public-demo-deployment-artifacts`, so they are not dead.
+- **Bundle-size critical paths, 6.5.0 re-baseline** (`core-agent-api`, `template-cinematic-scene` and `template-mini-game` in
+  `tools/bundle-size/index.ts`, the same literal in `tools/release/budget-continuity.mjs` and
+  `tests/unit/tools/native-installed-tree-shaking.test.ts`): re-baselined 2026-12-22 for 6.5.0 from 3,150,000 / 1,939,000 /
+  2,140,000 B to 3,263,000 / 2,160,000 / 2,518,000 B gzip, measured + 3%. Measured 3,167,537 / 2,096,274 / 2,444,093 B, against
+  3,074,340 / 1,891,696 / 2,211,044 B for 6.4.2 with the same tool. Two accidental costs came off first: the package barrel
+  exported the SMAA preload from `webgl2/LegacyPost.ts`, which put the whole WebGL2 device on every first load (-109 KB gzip on
+  each target), and `contracts/program.ts` put the core shader library on the `presets-effects` path (back to 47,564 B, under
+  its 55,000 B budget). `effects.gpuParticles` now loads its runner only for a scene that has one. `template-product-viewer`
+  measures 1,846,838 B and keeps 1,909,000 B. The remaining growth is 6.5.0 feature code: the WebGPU physics solvers, water
+  shaders, DDGI's scene tracer and voxel lighting, the radiance cache and lightmap baking, ray-traced shadows, area-light shapes
+  and soft shadows, sky and cloud raymarching, the path tracer and the TSL stage emitter. This tool counts a module as first
+  load when the root barrel re-exports it and any lazy chunk uses it, so it reads far above what an app downloads. A Vite
+  production build of the packed package has 226,248 / 818,293 / 1,960,210 B gzip in the entry and its static imports for
+  product-viewer, cinematic-scene and mini-game (the deferred app boot not counted), against 211,083 / 767,239 / 1,794,504 B for 6.4.2 (+7%, +7%, +9%).
 - **Bundle-size critical paths, 6.4.2 re-baseline** (`core-agent-api` and `template-mini-game` in
   `tools/bundle-size/index.ts`, and the same literal in `tools/release/budget-continuity.mjs` and
   `tests/unit/tools/native-installed-tree-shaking.test.ts`): re-baselined 2026-12-17 for 6.4.2 from 2,198,000 / 2,023,000 B

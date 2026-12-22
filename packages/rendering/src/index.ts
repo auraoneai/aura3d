@@ -145,7 +145,7 @@ export type { ProjectedSpotResource } from "./lighting/ProjectedSpotBindings";
 export { qrCoreGeneratorOn, qrCoreOutputOn, qrE3CompilerLightingOn, rendererProgramCache, rendererProgramCachePeek, rendererAuraFrame, rendererOutputPass, setRendererProgramDegradationSink } from "./renderer/qrSubFlags";
 export { createPrd06ProgramCacheWarmup, type Prd06ShaderWarmupOptions } from "./renderer/Prd06ShaderWarmup";
 export { resolveHdrGradeUniforms, applyHdrGrade, type HdrGradeUniforms, type HdrGradeInput } from "./renderer/hdrGradeUniforms";
-export { preloadLegacySmaa, legacySmaaLoaded } from "./webgl2/LegacyPost";
+export { preloadLegacySmaa, legacySmaaLoaded } from "./webgl2/legacySmaaModules";
 export { OutputPass } from "./output/OutputPass";
 export { createHdrTarget, ensureHdrTarget, type HdrTargetOptions } from "./output/HdrTarget";
 export {

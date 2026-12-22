@@ -14,11 +14,12 @@ export const BUDGET_SOURCE='tools/bundle-size/index.ts';
 // owner-delegated re-baseline of 2026-11-03 recorded in docs/project/status/known-limits.md
 // ("Budget re-baselines"); they were 190000/250000/400000/480000 at e650a3a2f. Re-baselined again on 2026-11-30 for 5.8.0
 // (core-agent-api, presets-effects and the three templates; same section of known-limits.md), and on 2026-12-17 for 6.4.2
-// (core-agent-api and template-mini-game; same section). Keep these
+// (core-agent-api and template-mini-game; same section), and on 2026-12-22 for 6.5.0 (core-agent-api, template-cinematic-scene and
+// template-mini-game; same section). Keep these
 // values equal to the budgets in tools/bundle-size/index.ts; lowering is always allowed.
 export const NATIVE_BUDGET_BASELINE='e650a3a2fda8dd4f93e9d9de0e972722c05f1702';
 const NATIVE_BASELINE_SOURCE=String.raw`const targets=[
- {id:"core-agent-api",budget:3150000,entryPoint:"packages/engine/src/public/index.ts",external:["react"]},
+ {id:"core-agent-api",budget:3263000,entryPoint:"packages/engine/src/public/index.ts",external:["react"]},
  {id:"compatibility-root-observation",budget:80000,enforced:false,entryPoint:"packages/engine/src/agent-api/index.ts",external:["react"]},
  {id:"react-adapter",budget:15000,entryPoint:"packages/react/src/index.ts",external:["react","@aura3d/engine"]},
  {id:"devtools",budget:20000,stdin:[
@@ -28,8 +29,8 @@ const NATIVE_BASELINE_SOURCE=String.raw`const targets=[
  ].join("\n"),external:["react","@aura3d/engine"]},
  {id:"presets-effects",budget:55000,entryPoint:"packages/rendering/src/cinematic/index.ts",external:[]},
  {id:"template-product-viewer",budget:1909000,entryPoint:"packages/create-aura3d/templates/product-viewer/src/main.ts",external:["react"]},
- {id:"template-cinematic-scene",budget:1939000,entryPoint:"packages/create-aura3d/templates/cinematic-scene/src/main.ts",external:["react"]},
- {id:"template-mini-game",budget:2140000,entryPoint:"packages/create-aura3d/templates/mini-game/src/main.ts",external:["react"]}
+ {id:"template-cinematic-scene",budget:2160000,entryPoint:"packages/create-aura3d/templates/cinematic-scene/src/main.ts",external:["react"]},
+ {id:"template-mini-game",budget:2518000,entryPoint:"packages/create-aura3d/templates/mini-game/src/main.ts",external:["react"]}
 ];`;
 export function readBudgetTargets(source){
  const ast=ts.createSourceFile(BUDGET_SOURCE,source,ts.ScriptTarget.Latest,true);let array;

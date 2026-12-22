@@ -99,7 +99,13 @@ const targets: readonly BundleTarget[] = [
     // post +440 KB, materials +311 KB, shadows/VSM +162 KB, atmosphere +136 KB, gpu-physics/destruction +185 KB,
     // animation/pose +85 KB, plus typed agent-api wrappers). Zero WASM in critical path; tree-shaken one-cube
     // consumer stays 33.32 KB gz (34,123 B, 0 B WASM) and all 3 starter templates pass their unchanged budgets.
-    budget: 3_150_000,
+    // Re-baselined 2026-12-22 for 6.5.0: measured 3,167,537 B gzip against 3,074,340 B for 6.4.2 with the same tool, set at
+    // measured + 3%. What grew: the WebGPU physics solvers (mpm, deformable, gpuAvbd), underwater and stylised water shaders,
+    // the scene tracer and voxel lighting behind DDGI, the radiance cache and lightmap baking, ray-traced sun shadows, area
+    // light shapes and their soft shadows, sky and cloud raymarching, the path tracer and the TSL stage emitter.
+    // esbuild counts a module as first load when the root barrel re-exports it and any lazy chunk uses it, so these rows run
+    // far above what an app downloads. See the 6.5.0 entry in docs/project/status/known-limits.md for the Vite figures.
+    budget: 3_263_000,
     external: ["react"]
   },
   {
@@ -221,7 +227,12 @@ const targets: readonly BundleTarget[] = [
     // Measured 1,639,097 B gzip + 10%, rounded up to the next 1 KB. See docs/project/status/known-limits.md.
     // Re-baselined 2026-11-30 for 5.8.0: 1,882,483 B gzip against 1,777,187 B at 5.7.2 (+5.9%), measured + 3% rounded up to
     // the next 1 KB; same r187 parity growth as core-agent-api.
-    budget: 1_939_000,
+    // Re-baselined 2026-12-22 for 6.5.0: measured 2,096,274 B gzip against 1,891,696 B for 6.4.2 with the same tool, set at
+    // measured + 3%. What grew: ray-traced sun and contact shadows, area light shapes and soft shadows, sky and cloud
+    // raymarching, the denoiser, the TSL stage emitter, the path-trace shaders and the game sound engine.
+    // esbuild counts a module as first load when the root barrel re-exports it and any lazy chunk uses it, so these rows run
+    // far above what an app downloads. See the 6.5.0 entry in docs/project/status/known-limits.md for the Vite figures.
+    budget: 2_160_000,
     external: ["react"]
   },
   {
@@ -242,7 +253,12 @@ const targets: readonly BundleTarget[] = [
     // the next 1 KB; same r187 parity growth as core-agent-api.
     // Re-baselined 2026-12-17 for 6.4.2: 2,072,122 B gzip (+2.4% across 26 new 6.4.x engine systems + lazy v6.4 world compiler
     // bridge; minimal tree-shaken one-cube remains 34,124 B / 33.32 KB gz with 0 B WASM).
-    budget: 2_140_000,
+    // Re-baselined 2026-12-22 for 6.5.0: measured 2,444,093 B gzip against 2,211,044 B for 6.4.2 with the same tool, set at
+    // measured + 3%. What grew: the same as cinematic-scene, plus the scene tracer and voxel lighting (createGame loads the
+    // lighting lanes up front).
+    // esbuild counts a module as first load when the root barrel re-exports it and any lazy chunk uses it, so these rows run
+    // far above what an app downloads. See the 6.5.0 entry in docs/project/status/known-limits.md for the Vite figures.
+    budget: 2_518_000,
     external: ["react"]
   }
 ];

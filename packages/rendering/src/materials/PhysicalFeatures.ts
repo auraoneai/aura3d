@@ -8,7 +8,8 @@
  * contract): materials never express frame-level program fields — §8.10's
  * invariant that no material can cap or disable lights.
  */
-import { isUvSetIndex, type MaterialExtensionFeature, type ProgramFeatures, type UvSetIndex } from "../contracts/program";
+import type { MaterialExtensionFeature, ProgramFeatures } from "../contracts/program";
+import { isUvSetIndex, type UvSetIndex } from "../contracts/uvSets";
 import { PHYSICAL_LOBE_MAP_BITS } from "../program/MaterialFeatures";
 import { QUALITY_TIERS } from "../contracts/quality";
 import { materialLobes, type MaterialFeatureContext, type MaterialLobeInput } from "../contracts/materialLobes";
