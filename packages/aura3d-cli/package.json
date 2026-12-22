@@ -1,6 +1,6 @@
 {
   "name": "@aura3d/cli",
-  "version": "6.4.2",
+  "version": "6.5.0",
   "type": "module",
   "bin": {
     "aura3d": "dist/cli.js",

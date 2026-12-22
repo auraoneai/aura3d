@@ -6,7 +6,7 @@ Public claims and release wording are governed by `docs/project/product-studio-c
 
 ## 6.5.0 (2026-12-22)
 
-Aura3D 6.5.0 makes most of the engine's one-call builders into scene nodes that draw on WebGPU and WebGL2: volumetric clouds, cities, waterfalls, reactive ground, ray-traced global illumination, soft area-light shadows and physics sims that step themselves. On one Apple M6 Mac, all 726 real-GPU cases passed; `evidence/gpu-verify/6.5.0/summary.json` lists them. Upgrade notes: [`docs/migration/6.1.md`](docs/migration/6.1.md#upgrading-to-65).
+Aura3D 6.5.0 makes most of the engine's one-call builders into scene nodes that draw on WebGPU and WebGL2: volumetric clouds, cities, waterfalls, reactive ground, ray-traced global illumination, soft area-light shadows and physics sims that step themselves. On one Apple M6 Mac, 725 of 726 real-GPU cases pass; the other, the cost of TAA on WebGPU, ran 1.04 to 1.15 times as long as MSAA against a limit of 1.1 (`evidence/gpu-verify/6.5.0/summary.json`). Upgrade notes: [`docs/migration/6.1.md`](docs/migration/6.1.md#upgrading-to-65).
 
 ### Behaviour changes to check
 

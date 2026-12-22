@@ -163,7 +163,7 @@ describe("dHash Motion Delta & Real-GPU Provenance QC (qc-broadcast.ts)", () => 
         JSON.stringify(
           {
             schema: "aura3d.plate-manifest/1.1",
-            engineVersion: "6.4.2",
+            engineVersion: "6.5.0",
             backend: "webgpu",
             glRenderer: "WebGPU (Apple M3 Max)",
             realGpuVerified: true,
