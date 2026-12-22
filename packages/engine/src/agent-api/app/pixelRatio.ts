@@ -41,8 +41,13 @@ export function resolveAppPixelRatio(input: AppPixelRatioInput): number {
   return resolveCanvasPixelRatio({ devicePixelRatio: input.devicePixelRatio, tier: { maxPixelRatio: input.maxPixelRatio }, explicit, ...(resolution ? { resolution } : {}) });
 }
 
+/** `renderer.resolution` once `checkedRendererOptions` has dropped (or strict mode has rejected) malformed values. */
+export function rendererResolution(renderer: AuraCreateAppOptions["renderer"]): import("@aura3d/rendering").AuraResolutionOptions | undefined {
+  return renderer?.resolution as import("@aura3d/rendering").AuraResolutionOptions | undefined;
+}
+
 /** `renderer.resolution` when it sets a backing ratio or cap; a malformed value throws (never silently ignored). */
-function validResolution(resolution: import("@aura3d/rendering").AuraResolutionOptions | undefined): import("@aura3d/rendering").AuraResolutionOptions | undefined {
+export function validResolution(resolution: import("@aura3d/rendering").AuraResolutionOptions | undefined): import("@aura3d/rendering").AuraResolutionOptions | undefined {
   if (resolution === undefined) return undefined;
   if (!resolution || typeof resolution !== "object") throw new TypeError("renderer.resolution must be an options object");
   const { pixelRatio, maxPixelRatio } = resolution;

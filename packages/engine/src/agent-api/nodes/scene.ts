@@ -3,6 +3,7 @@
 // `sceneMath.ts`, keeping minimal `scene()` consumers free of the full renderer
 // and asset-loader graph.
 
+import type { AuraDescriptorInput } from "./sceneNodeLowering.js";
 import type { AuraColor, AuraMaterialSpec, AuraSceneBackgroundImage, AuraSceneNode, AuraPhysicsWorldController, AuraCameraSpec, AuraTimelineSpec, AuraSceneSnapshot } from "./types.js";
 import type { ClippingGroup, ClippingGroupInput, ClippingPlane } from "@aura3d/rendering";
 import type { loadObjectDocument as LoadObjectDocumentFn } from "@aura3d/assets/object-document";
@@ -352,6 +353,7 @@ export class AuraSceneBuilder {
       | AuraSceneNode
       | { readonly kind: keyof import("../../contracts/compiler.js").AuraNodeKindMap }
       | { readonly toJSON: () => { readonly kind: keyof import("../../contracts/compiler.js").AuraNodeKindMap } }
+      | AuraDescriptorInput
   ): this {
     const resolved = toSceneNode(node as AuraNodeBuilder<AuraSceneNode> | AuraSceneNode);
     assertSceneMountable(resolved, "scene().add");
@@ -365,6 +367,7 @@ export class AuraSceneBuilder {
       | AuraSceneNode
       | { readonly kind: keyof import("../../contracts/compiler.js").AuraNodeKindMap }
       | { readonly toJSON: () => { readonly kind: keyof import("../../contracts/compiler.js").AuraNodeKindMap } }
+      | AuraDescriptorInput
     )[]
   ): this {
     for (const node of nodes) this.add(node);
@@ -442,6 +445,7 @@ export interface AuraSceneInit {
     | AuraSceneNode
     | { readonly kind: keyof import("../../contracts/compiler.js").AuraNodeKindMap }
     | { readonly toJSON: () => { readonly kind: keyof import("../../contracts/compiler.js").AuraNodeKindMap } }
+    | AuraDescriptorInput
   )[];
   readonly background?: AuraColor | AuraSceneBackgroundImage;
   readonly camera?: AuraCameraSpec;

@@ -651,7 +651,7 @@ export interface AuraOctahedralImpostorHandle {
  * alpha-cutoff silhouette) on WebGL2 and WebGPU. `.handle.bake(mesh)` re-bakes; the next `scene().add` (or
  * `toJSON()`) uses the latest bake.
  */
-export type AuraOctahedralImpostorBuilder = AuraWorldNodeBuilder<AuraOctahedralImpostorNode, AuraGroupNode> & {
+export type AuraOctahedralImpostorBuilder = AuraWorldNodeBuilder<AuraOctahedralImpostorNode> & {
   readonly handle: AuraOctahedralImpostorHandle;
   readonly baker: OctahedralImpostorBaker;
   readonly atlas: BakedOctahedralImpostorAtlas | null;
@@ -766,7 +766,7 @@ export function lodOctahedralImpostor(
       ]
     }).toJSON();
   };
-  const builder = new AuraWorldNodeBuilder<AuraOctahedralImpostorNode, AuraGroupNode>({ ...node }, lower) as AuraOctahedralImpostorBuilder;
+  const builder = new AuraWorldNodeBuilder<AuraOctahedralImpostorNode>({ ...node }, lower) as AuraOctahedralImpostorBuilder;
   Object.defineProperties(builder, {
     handle: { value: handle, enumerable: true },
     baker: { value: baker, enumerable: true },

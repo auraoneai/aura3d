@@ -14,6 +14,7 @@
  * raycast, using the same view-projection the renderer derives from the scene
  * camera, so no worker round trip is needed.
  */
+import { drawnSceneNode } from "../nodes/sceneNodeLowering.js";
 import type { AuraApp, AuraRuntimeNodeHandle, AuraRuntimeNodeRegistry, AuraSceneNode, AuraSceneSnapshot } from "../nodes/types.js";
 import type { AuraNodeBuilder } from "../nodes/builder.js";
 import { createAuraRuntimeNodeRegistry } from "./runtimeNodes.js";
@@ -363,9 +364,9 @@ export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags
     ids: () => registry.ids(),
     all: () => registry.all().map((handle) => proxyOf(handle)!),
     add(nodeOrBuilder: AuraSceneNode | AuraNodeBuilder<AuraSceneNode>, options?: { readonly parent?: string }) {
-      const raw = typeof (nodeOrBuilder as { toJSON?: unknown })?.toJSON === "function"
+      const raw = drawnSceneNode(typeof (nodeOrBuilder as { toJSON?: unknown })?.toJSON === "function"
         ? (nodeOrBuilder as AuraNodeBuilder<AuraSceneNode>).toJSON()
-        : nodeOrBuilder as AuraSceneNode;
+        : nodeOrBuilder as AuraSceneNode);
       if ("physics" in raw && raw.physics) {
         throw new AuraWorkerError("Scene physics is unavailable for a worker-backed app. Run physics on the main thread.", "worker-unsupported");
       }

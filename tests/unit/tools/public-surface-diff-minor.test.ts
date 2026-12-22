@@ -784,3 +784,110 @@ describe("minor release widening: source text, moved internals and unconstructib
     expect(dispositions(diff(before, after.replace("readonly id: string;", ""), "1.1.0", "minor"))).toMatchObject({ make: "breaking" });
   });
 });
+
+describe("minor release widening: signatures by parts, received-only types and rewritten text", () => {
+  const breaking = (before: string, after: string) => {
+    const report = diff(`export {}; ${before}`, `export {}; ${after}`, "1.1.0", "minor");
+    expect(report.diagnostics).toEqual([]);
+    return Object.fromEntries(report.changes.filter((change) => !change.classification.compatible).map((change) => [change.name, change.classification.disposition]));
+  };
+  // A protected member makes the two copies of the base class nominally different, as with every scene-node builder.
+  const NODE = `declare class NodeBuilder { protected node: object; name(value: string): this }`;
+
+  it("judges a signature parameter by parameter when its return type is nominal", () => {
+    const before = `${NODE} export declare const lights: { readonly rect: (options?: { readonly width?: number }) => NodeBuilder };`;
+    const widened = `${NODE} interface RectOptions { readonly width?: number; readonly shadow?: boolean } export declare const lights: { readonly rect: (options?: RectOptions, id?: string) => NodeBuilder };`;
+    expect(breaking(before, widened)).toEqual({});
+    expect(breaking(before, widened.replace("width?: number;", "width?: string;"))).toEqual({ lights: "breaking" });
+    expect(breaking(before, widened.replace("(options?:", "(options:"))).toEqual({ lights: "breaking" });
+    expect(breaking(before, widened.replace("options?: RectOptions, id?: string", "options: RectOptions | undefined, id: string"))).toEqual({ lights: "breaking" });
+    expect(breaking(before, widened.replace("=> NodeBuilder", "=> object"))).toEqual({ lights: "breaking" });
+  });
+
+  it("lets a parameter's union, or readonly array of one, gain a part, not lose one", () => {
+    const api = (union: string) => `${NODE} export declare class Scene { protected at: number; add(node: ${union}): this; addMany(nodes: readonly (${union})[]): this } export interface Registry { add?(node: ${union}): NodeBuilder } export declare function group(name: string, children?: readonly (${union})[]): NodeBuilder;`;
+    const both = `NodeBuilder | { readonly kind: "a" }`;
+    expect(breaking(api(both), api(`${both} | { readonly kind: "tree" }`))).toEqual({});
+    expect(breaking(api(both), api("NodeBuilder"))).toEqual({ Scene: "breaking", Registry: "breaking", group: "breaking" });
+  });
+
+  it("lets a class consumers only receive change its constructor and gain members, not lose or change one", () => {
+    const before = `${NODE} declare class Cloth extends NodeBuilder { readonly rows: number; constructor(node: object, rows: number); step(dt: number): void } export declare const make: { readonly cloth: () => Cloth };`;
+    const after = `${NODE} declare class Cloth extends NodeBuilder { readonly rows: number; readonly driver: object; constructor(node: object, driver: object); step(dt: number, substeps?: number): void } export declare const make: { readonly cloth: () => Cloth };`;
+    expect(breaking(before, after)).toEqual({});
+    expect(breaking(before, after.replace("readonly rows: number;", ""))).toEqual({ make: "breaking" });
+    expect(breaking(before, after.replace("readonly rows: number;", "readonly rows: string;"))).toEqual({ make: "breaking" });
+    expect(breaking(before, after.replace("step(dt: number, substeps?: number)", "step(dt: string)"))).toEqual({ make: "breaking" });
+    expect(breaking(before, after.replace(" extends NodeBuilder", ""))).toEqual({ make: "breaking" });
+  });
+
+  it("lets an interface the API only returns gain members, and fails one a consumer can supply", () => {
+    const forest = (extra: string, use: string) => `export interface Forest { readonly count: number${extra} } interface Builder { readonly handle: Forest; onReady(callback: (forest: Forest) => void): void } export declare function plant(): Promise<Builder>; ${use}`;
+    const grown = "; readonly cellSize: number; stats(): object";
+    expect(breaking(forest("", ""), forest(grown, ""))).toEqual({});
+    expect(breaking(forest("", ""), forest("; readonly cellSize: number", "").replace("count: number", "count: string"))).toMatchObject({ Forest: "breaking" });
+    for (const use of [
+      "export declare function draw(forest: Forest): void;",
+      "export interface DrawOptions { readonly forest?: Forest } export declare function draw(options: DrawOptions): void;",
+      "export declare const slot: { current: Forest };",
+      "export declare function use(source: () => Forest): void;",
+      "export declare class Scene { constructor(forest: Forest); }",
+      "export declare function wrap<T extends Forest>(value: T): T;",
+      "export declare const list: { readonly forests: Map<string, Forest> };"
+    ]) expect(breaking(forest("", use), forest(grown, use)), use).toMatchObject({ Forest: "breaking" });
+    // A function no entry exports is engine code, so taking the interface there adds no input.
+    expect(breaking(forest("", "declare function internal(forest: Forest): void;"), forest(grown, "declare function internal(forest: Forest): void;"))).toEqual({});
+  });
+
+  it("lets options extend an all-optional base, not one with a required member", () => {
+    const after = (required: string) => `interface Drive { readonly autoStep?: boolean${required} } export interface RopeOptions extends Drive { readonly from: number }`;
+    expect(breaking(`export interface RopeOptions { readonly from: number }`, after(""))).toEqual({});
+    expect(breaking(`export interface RopeOptions { readonly from: number }`, after("; readonly world: object"))).toEqual({ RopeOptions: "breaking" });
+  });
+
+  it("lets the object literal of an intersection alias widen its optional members only", () => {
+    const alias = (body: string) => `${NODE} interface Base { readonly id?: string } export type Options = Base & { readonly rows: number; ${body} }; export declare const make: { readonly grid: (options: Options) => NodeBuilder };`;
+    expect(breaking(alias(`readonly lod?: "none";`), alias(`readonly lod?: "none" | "auto"; readonly far?: number;`))).toEqual({});
+    expect(breaking(alias(`readonly lod?: "none";`), alias(`readonly lod?: "auto";`))).toMatchObject({ Options: "breaking" });
+    expect(breaking(alias(""), alias(`readonly far: number;`))).toMatchObject({ Options: "breaking" });
+  });
+
+  it("follows an inventory list built with a spread, and fails a dropped or moved name", () => {
+    const list = (elements: string, extra = "") => `${NODE} export declare const kit: { readonly names: readonly [${elements}]; readonly node: () => NodeBuilder${extra} };`;
+    const before = list(`"a", "b", ...("c" | "d")[], "e"`);
+    expect(breaking(before, list(`"a", "b", ...("d" | "c" | "e")[], "f"`))).toEqual({});
+    expect(breaking(before, list(`"a", "b", ...("c" | "e")[], "f"`))).toEqual({ kit: "breaking" });
+    expect(breaking(before, list(`"b", "a", ...("c" | "d" | "e")[], "f"`))).toEqual({ kit: "breaking" });
+  });
+
+  it("accepts an added overload the old signature covers, and a reordered literal union", () => {
+    const api = (add: string) => `export interface Spec { readonly bone: string } export interface Api { readonly ik: { ${add} clear(): void } }`;
+    expect(breaking(api("add(spec: unknown): () => void;"), api("add(spec: Spec): () => void; add(spec: unknown): () => void;"))).toEqual({});
+    expect(breaking(api("add(spec: unknown): () => void;"), api("add(spec: Spec): number; add(spec: unknown): () => void;"))).toEqual({ Api: "breaking" });
+    expect(breaking(api("add(spec: string): () => void;"), api("add(spec: Spec): () => void; add(spec: string): () => void;"))).toEqual({ Api: "breaking" });
+    const order = (union: string) => `${NODE} export declare const kit: { readonly pick: <T extends ${union}>(name: T) => NodeBuilder };`;
+    expect(breaking(order(`"a" | "b" | "c"`), `${order(`"c" | "a" | "b"`)} export declare const more: 1;`)).toEqual({});
+    expect(breaking(order(`"a" | "b" | "c"`), order(`"c" | "a"`))).toEqual({ kit: "breaking" });
+  });
+
+  it("lets a function return a class that implements the interface it returned before", () => {
+    const before = `${NODE} export interface Trace { readonly id: string; readonly node: NodeBuilder } export declare function trace(): Trace;`;
+    const after = (heritage: string) => `${NODE} export interface Trace { readonly id: string; readonly node: NodeBuilder } declare class TraceBuilder extends NodeBuilder ${heritage} { readonly id: string; readonly node: any } export declare function trace(): TraceBuilder;`;
+    expect(breaking(before, after("implements Trace"))).toEqual({});
+    expect(breaking(before, `${NODE} export interface Trace { readonly id: string; readonly node: NodeBuilder } declare class Other extends NodeBuilder { readonly id: number } export declare function trace(): Other;`)).toEqual({ trace: "breaking" });
+  });
+
+  it("lets a package drop its own copy of a type for the identical one it also reaches, not for a different one", () => {
+    const files = (own: string, use: string, lib = "readonly dt: number") => ({
+      "dist/index.d.ts": `export {}; import type { App } from "./lib.js"; ${own} export interface Props { readonly app: App; readonly onFrame?: ${use} }`,
+      "dist/lib.d.ts": `export {}; export interface Info { ${lib} } export interface App { onFrame(callback: (info: Info) => void): void; readonly node: Node } declare class Node { protected at: number; readonly extra?: string }`
+    });
+    const run = (lib?: string) => {
+      const a = multiFileFixture(files("interface Info { readonly dt: number } type Callback = (info: Info) => void;", "Callback"));
+      const b = multiFileFixture(files(`type Callback = Parameters<App["onFrame"]>[0];`, "Callback", lib));
+      return diffPackedSurfaces(new Map([[a.manifest.name, a]]), new Map([[b.manifest.name, b]]), "1.1.0", "minor").changes.filter((change) => !change.classification.compatible).map((change) => change.name);
+    };
+    expect(run()).toEqual([]);
+    expect(run("readonly dt: string")).toEqual(["Props"]);
+  });
+});

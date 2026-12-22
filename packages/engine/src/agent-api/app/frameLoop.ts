@@ -11,10 +11,11 @@ import { collectLabelTelemetry, summarizeTextBuckets } from "../LabelTelemetry.j
 import { createProductionSceneRenderer } from "./mountRenderer.js";
 import { applyRendererDebug } from "../compiler/rendererDebug.js";
 import { applyRendererMsaa } from "./rendererMsaa.js";
+import type { AuraRendererMsaaOption } from "../nodes/types.js";
 import { onPostLutSettled, submittedPostprocessFor } from "../postBridge.js";
 import { setVisualDefaults, visualDefaultsReport } from "./visualDefaults.js";
 import { recordCanvasContextMsaa, applyRenderPathToCanvas, canvasMsaaDirectPathBlockers, directPathVetoReasons, resolveAppRenderPath, takeDecodedDirectPathBlockers, wantsPreservedDrawingBuffer } from "./renderPath.js";
-import { appTierMaxPixelRatio, automaticResolutionScaleFloor, currentDevicePixelRatio, minimumBackingSize, resolveAppPixelRatio } from "./pixelRatio.js";
+import { appTierMaxPixelRatio, automaticResolutionScaleFloor, currentDevicePixelRatio, minimumBackingSize, rendererResolution, resolveAppPixelRatio } from "./pixelRatio.js";
 import { explicitMountQualityTier, resolveMountQuality } from "../compiler/renderer.js";
 import { devicePixelRatioSafe, markTiming, performanceNow } from "../platform.js";
 import { groups, withFrameFlattenMemo } from "../nodes/groups.js";
@@ -150,7 +151,7 @@ export async function startProductionRender(
   };
   refreshVisualDefaultsReport();
   // `renderer.msaa`: pin the forward sample count before the first compile resolves anti-aliasing.
-  const msaaReport = applyRendererMsaa(canvas, options.renderer?.msaa, () => submittedPostprocessFor(canvas),
+  const msaaReport = applyRendererMsaa(canvas, options.renderer?.msaa as AuraRendererMsaaOption | undefined, () => submittedPostprocessFor(canvas),
     (message) => { if (!diagnosticsState.warnings.includes(message)) diagnosticsState.warnings.push(message); });
   if (msaaReport) diagnosticsState.rendererMount = { ...diagnosticsState.rendererMount, msaa: msaaReport };
   const mountRenderer = () => createProductionSceneRenderer(
@@ -262,7 +263,7 @@ export async function startProductionRender(
     const rate = (options.renderer as { readonly targetFrameRate?: unknown } | undefined)?.targetFrameRate;
     if (typeof rate === "number" && Number.isFinite(rate) && rate > 0) return 1000 / rate;
     // `renderer.resolution.targetFrameMs` is the governor budget when no targetFrameRate is set.
-    const budget = options.renderer?.resolution?.targetFrameMs;
+    const budget = rendererResolution(options.renderer)?.targetFrameMs;
     return typeof budget === "number" && Number.isFinite(budget) && budget > 0 ? budget : 16.67;
   })();
   const policy = rendererSelection.runtimeQualityPolicy;
@@ -305,7 +306,7 @@ export async function startProductionRender(
       : tierMaxPixelRatio,
     devicePixelRatio: currentDevicePixelRatio(),
     legacyDevicePixelRatio: devicePixelRatioSafe,
-    resolution: options.renderer?.resolution
+    resolution: rendererResolution(options.renderer)
   });
   const legacyPixelRatio = coreDpr ? 0 : resolvePixelRatio();
   let disposed = false;
@@ -713,7 +714,7 @@ export async function startProductionRender(
     const costs = runtimeQualityState?.eligibleCosts;
     if (costs && runtimeQualityState) {
       // `renderer.resolution.dynamic: false` (or a fixed top-level pixelRatio) keeps the backing size out of the governor.
-      costs.renderScale = options.resize !== false && options.pixelRatio === undefined && options.renderer?.resolution?.dynamic !== false && !userLockedPerformanceQuality;
+      costs.renderScale = options.resize !== false && options.pixelRatio === undefined && rendererResolution(options.renderer)?.dynamic !== false && !userLockedPerformanceQuality;
       useEligibleCostsA = !useEligibleCostsA;
       const nextCosts = useEligibleCostsA ? eligibleCostsA : eligibleCostsB;
       for (const key in nextCosts) delete nextCosts[key];
@@ -739,7 +740,7 @@ export async function startProductionRender(
           runtimeQualityState.defaultContactHardening = step.allocation.defaultContactHardening !== false;
           bindRuntimeQualityDevice(auraRendererDevice(), runtimeQualityState);
           refreshVisualDefaultsReport();
-          const governedScale = Math.max(step.allocation.resolutionScale, automaticResolutionScaleFloor(options.renderer?.resolution, resolvePixelRatio()));
+          const governedScale = Math.max(step.allocation.resolutionScale, automaticResolutionScaleFloor(rendererResolution(options.renderer), resolvePixelRatio()));
           if (automaticResolutionScale !== governedScale) {
             automaticResolutionScale = governedScale;
             resizeRenderer();
@@ -758,9 +759,9 @@ export async function startProductionRender(
           if (!userLockedPerformanceQuality) {
             const particleScale = step.rung === 0 ? 1 : 0.75;
             setRootPerformanceQuality(canvas, {
-              resolutionScale: options.renderer?.resolution?.dynamic === false
+              resolutionScale: rendererResolution(options.renderer)?.dynamic === false
                 ? 1
-                : Math.max(step.allocation.resolutionScale, automaticResolutionScaleFloor(options.renderer?.resolution, resolvePixelRatio())),
+                : Math.max(step.allocation.resolutionScale, automaticResolutionScaleFloor(rendererResolution(options.renderer), resolvePixelRatio())),
               particleScale,
               lodBias: 1,
               shadowSize: step.allocation.maxShadowMapSize

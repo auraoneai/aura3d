@@ -50,6 +50,7 @@ import { group } from "../nodes/groups.js";
 import { primitive } from "../nodes/primitives.js";
 import { AvbdFragmentDriver, buildFragmentGroup } from "../nodes/avbdFragments.js";
 import { pointStream } from "../nodes/pointStream.js";
+import { withDrawnNode } from "../nodes/sceneNodeLowering.js";
 import {
   MeshSimDriver,
   ParticleSimDriver,
@@ -68,7 +69,6 @@ import type {
   AuraEffectNode,
   AuraGroupNode,
   AuraMaterialSpec,
-  AuraPointsNode,
   AuraPrimitiveNode,
   AuraVec3
 } from "../nodes/types.js";
@@ -591,12 +591,12 @@ const FLUID_DEFAULT_COLORS: Readonly<Record<PbfFluidMode, string>> = {
   smoke: "#cbd5e1"
 };
 
-export class AuraParticleFluidsNodeBuilder extends AuraNodeBuilder<AuraPointsNode> {
+export class AuraParticleFluidsNodeBuilder extends AuraNodeBuilder<AuraEffectNode> {
   readonly solver: PbfFluidSolver;
   /** @internal App-loop driver. */
   readonly driver: ParticleSimDriver<PbfStepMetrics>;
 
-  constructor(node: AuraPointsNode, solver: PbfFluidSolver, driver: ParticleSimDriver<PbfStepMetrics>) {
+  constructor(node: AuraEffectNode, solver: PbfFluidSolver, driver: ParticleSimDriver<PbfStepMetrics>) {
     super(node);
     this.solver = solver;
     this.driver = driver;
@@ -617,7 +617,7 @@ export class AuraParticleFluidsNodeBuilder extends AuraNodeBuilder<AuraPointsNod
 /**
  * 1-line spatial-hash PBF/XPBD particle fluid, soft-body jelly, or buoyant smoke solver node.
  *
- * The node is a `points.stream` (round, size-attenuated particles; capacity `maxParticles`) with per-particle colour
+ * The node draws as a `points.stream` (round, size-attenuated particles; capacity `maxParticles`) with per-particle colour
  * that brightens with speed (foam / glints). Mounted in `createAuraApp`, the solver steps every frame (`autoStep`) and
  * the live particles are written to the stream each frame (one dirty-range upload). Particles collide with every
  * non-sensor collider of the app's physics world, and with `coupling.twoWay` push dynamic bodies. Positions, `bounds`
@@ -659,13 +659,25 @@ export function physicsParticleFluids(options: PhysicsParticleFluidsOptions = {}
     runtime: { id: defaultSimRuntimeId("fluid") },
     ...(options.position ? { position: options.position } : {})
   }).toJSON(), driver);
-  (node as { userData?: unknown }).userData = {
+  const userData = {
     auraPhysics: "pbf-fluid",
     mode,
     maxParticles: solver.maxParticles,
     bounds: solver.bounds,
     viscosity: solver.viscosity
   };
+  (node as { userData?: unknown }).userData = userData;
+  const descriptor = {
+    kind: "effect",
+    effect: "particles",
+    name: options.name ?? `pbf-fluid-${mode}`,
+    ...(options.position ? { position: options.position } : {}),
+    particleCount: solver.maxParticles,
+    color: colorHex,
+    softParticles: mode === "smoke",
+    materialMode: mode === "smoke" ? "soft-alpha" : "additive-glow",
+    userData
+  } as unknown as AuraEffectNode;
 
-  return new AuraParticleFluidsNodeBuilder(node, solver, driver);
+  return new AuraParticleFluidsNodeBuilder(withDrawnNode(descriptor, node), solver, driver);
 }

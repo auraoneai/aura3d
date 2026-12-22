@@ -20,6 +20,19 @@ import type { AuraEffectNode, AuraVec3 } from "../nodes/types.js";
 import { AuraNodeBuilder } from "../nodes/builder.js";
 import { ignoredOptionsNote } from "../nodes/optionDiagnostics.js";
 import {
+  buildRayTracedShadowUniforms,
+  buildShadowAtlasUniforms,
+  buildVsmShadowUniforms,
+  SHADOW_ATLAS_FAIL_OPEN_GLSL,
+  SHADOW_ATLAS_FAIL_OPEN_WGSL,
+  SHADOW_COPY_PASS_GLSL,
+  SHADOW_COPY_PASS_WGSL,
+  shadowCopyPass,
+  type AuraRayTracedShadowUniformPack,
+  type AuraShadowAtlasUniformPack,
+  type AuraVsmUniformPack
+} from "./legacyShadowMembers.js";
+import {
   buildBlasBvh,
   buildTlasBvh,
   normalizeRayTracedShadowOptions,
@@ -297,40 +310,39 @@ function assertScalarRange(value: number, min: number, max: number, label: strin
 /* 1. shadows.vsm                                                             */
 /* ========================================================================== */
 
-/**
- * The pass 6.4.2 builders exposed for `app.post.addPostPass(builder.postPass)`. The shadow system now draws the real
- * shadow from the scene node, so the pass is disabled: mounting it stays valid and draws nothing.
- */
-function retiredShadowPass(name: string): AuraCustomPostPass {
-  return {
-    name,
-    insertAt: "before-tonemap",
-    inputs: ["color"],
-    enabled: false,
-    fragment: {
-      glsl: "void main() { outColor = texture(u_color, v_uv); }",
-      wgsl: `@group(0) @binding(1) var u_sampler: sampler;
-@group(0) @binding(2) var u_color: texture_2d<f32>;
-@fragment fn fs_main(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> { return textureSampleLevel(u_color, u_sampler, uv, 0.0); }`
-    }
-  };
-}
-
 export class AuraVsmShadowBuilder extends AuraNodeBuilder<AuraEffectNode> {
   readonly config: NormalizedVirtualShadowMapOptions;
   readonly sunDirection: readonly [number, number, number];
   readonly intensity: number;
   readonly spec: AuraVirtualShadowMapsSpec;
-  /** @deprecated Add the builder to the scene. Kept so 6.4.2 code that mounts it still runs; the pass is disabled. */
+  /** @deprecated The renderer packs its own uniforms from the node; this is the 6.4.2 pack of the same options. */
+  readonly uniformPack: AuraVsmUniformPack;
+  /** @deprecated The shadow is resolved in forward lighting: this pass copies the frame unchanged and is disabled. */
   readonly postPass: AuraCustomPostPass;
+  /** @deprecated The CPU reference shaders; the renderer uses its own programs and `postPass*` only copies the frame. */
+  readonly shaders: {
+    readonly markAllocWgsl: string;
+    readonly receiverWgsl: string;
+    readonly fallbackGlsl: string;
+    readonly postPassWgsl: string;
+    readonly postPassGlsl: string;
+  };
 
-  constructor(node: AuraEffectNode, config: NormalizedVirtualShadowMapOptions, sunDirection: readonly [number, number, number], intensity: number, spec: AuraVirtualShadowMapsSpec) {
+  constructor(node: AuraEffectNode, config: NormalizedVirtualShadowMapOptions, sunDirection: readonly [number, number, number], intensity: number, spec: AuraVirtualShadowMapsSpec, postPass: AuraCustomPostPass) {
     super(node);
     this.config = config;
     this.sunDirection = sunDirection;
     this.intensity = intensity;
     this.spec = spec;
-    this.postPass = retiredShadowPass(`vsm-shadows:${config.poolProfile}`);
+    this.uniformPack = buildVsmShadowUniforms(config, sunDirection, intensity);
+    this.postPass = postPass;
+    this.shaders = Object.freeze({
+      markAllocWgsl: VSM_MARK_ALLOC_WGSL,
+      receiverWgsl: VSM_RECEIVER_WGSL,
+      fallbackGlsl: VSM_FALLBACK_GLSL,
+      postPassWgsl: SHADOW_COPY_PASS_WGSL,
+      postPassGlsl: SHADOW_COPY_PASS_GLSL
+    });
   }
 
   /** A CPU `VirtualShadowMapController` with this builder's options (page-table reference model for tools/tests). */
@@ -389,7 +401,8 @@ export function shadowsVsm(options: AuraVsmOptions = {}): AuraVsmShadowBuilder {
     virtualShadowMaps: spec,
     ...ignoredOptionsNote("shadows.vsm", options, VSM_OPTION_KEYS)
   } as unknown as AuraEffectNode;
-  return new AuraVsmShadowBuilder(node, config, sunDirection, intensity, spec);
+  return new AuraVsmShadowBuilder(node, config, sunDirection, intensity, spec,
+    shadowCopyPass(options.name ?? `vsm-shadows:${config.poolProfile}`, options.order));
 }
 
 /* ========================================================================== */
@@ -402,6 +415,13 @@ export class AuraShadowAtlasBuilder extends AuraNodeBuilder<AuraEffectNode> {
   readonly maxLocalLights: number;
   readonly failOpenVisibility: 1.0 = 1.0;
   readonly spec: AuraShadowAtlasSpec;
+  /** @deprecated The renderer packs its own uniforms from the node; this is the 6.4.2 pack of the same options. */
+  readonly uniformPack: AuraShadowAtlasUniformPack;
+  /** @deprecated Standalone samplers of the fail-open contract; the renderer uses its own programs. */
+  readonly shaders: {
+    readonly failOpenWgsl: string;
+    readonly failOpenGlsl: string;
+  };
 
   constructor(node: AuraEffectNode, config: NormalizedShadowAtlasBuddyOptions, softPcfRadius: number, maxLocalLights: number, spec: AuraShadowAtlasSpec) {
     super(node);
@@ -409,6 +429,11 @@ export class AuraShadowAtlasBuilder extends AuraNodeBuilder<AuraEffectNode> {
     this.softPcfRadius = softPcfRadius;
     this.maxLocalLights = maxLocalLights;
     this.spec = spec;
+    this.uniformPack = buildShadowAtlasUniforms(config, softPcfRadius, maxLocalLights);
+    this.shaders = Object.freeze({
+      failOpenWgsl: SHADOW_ATLAS_FAIL_OPEN_WGSL,
+      failOpenGlsl: SHADOW_ATLAS_FAIL_OPEN_GLSL
+    });
   }
 
   /** A CPU `ShadowAtlasBuddyAllocator` (quadtree split/merge, HOLD hysteresis, fail-open) with these options. */
@@ -467,16 +492,34 @@ export class AuraRayTracedShadowBuilder extends AuraNodeBuilder<AuraEffectNode> 
   readonly sunDirection: readonly [number, number, number];
   readonly intensity: number;
   readonly spec: AuraRayTracedShadowsSpec;
-  /** @deprecated Add the builder to the scene. Kept so 6.4.2 code that mounts it still runs; the pass is disabled. */
+  /** @deprecated The renderer packs its own uniforms from the node; this is the 6.4.2 pack of the same options. */
+  readonly uniformPack: AuraRayTracedShadowUniformPack;
+  /** @deprecated The shadow is resolved in forward lighting: this pass copies the frame unchanged and is disabled. */
   readonly postPass: AuraCustomPostPass;
+  /** @deprecated The CPU reference shaders; the renderer uses its own programs and `postPass*` only copies the frame. */
+  readonly shaders: {
+    readonly edgeDetectWgsl: string;
+    readonly traceWgsl: string;
+    readonly anyHitGlsl: string;
+    readonly postPassWgsl: string;
+    readonly postPassGlsl: string;
+  };
 
-  constructor(node: AuraEffectNode, config: NormalizedRayTracedShadowOptions, sunDirection: readonly [number, number, number], intensity: number, spec: AuraRayTracedShadowsSpec) {
+  constructor(node: AuraEffectNode, config: NormalizedRayTracedShadowOptions, sunDirection: readonly [number, number, number], intensity: number, spec: AuraRayTracedShadowsSpec, postPass: AuraCustomPostPass) {
     super(node);
     this.config = config;
     this.sunDirection = sunDirection;
     this.intensity = intensity;
     this.spec = spec;
-    this.postPass = retiredShadowPass("ray-traced-shadows");
+    this.uniformPack = buildRayTracedShadowUniforms(config, sunDirection, intensity);
+    this.postPass = postPass;
+    this.shaders = Object.freeze({
+      edgeDetectWgsl: RT_SHADOW_EDGE_DETECT_WGSL,
+      traceWgsl: RT_SHADOW_TRACE_WGSL,
+      anyHitGlsl: RT_SHADOW_ANYHIT_GLSL,
+      postPassWgsl: SHADOW_COPY_PASS_WGSL,
+      postPassGlsl: SHADOW_COPY_PASS_GLSL
+    });
   }
 
   /** A CPU `RayTracedShadowSystem` (two-level SAH BVH, any-hit rays, edge mask, SVGF) for tools and tests. */
@@ -541,7 +584,8 @@ export function shadowsRayTraced(options: AuraRayTracedShadowsOptions = {}): Aur
     rayTracedShadows: spec,
     ...ignoredOptionsNote("shadows.rayTraced", options, RAY_TRACED_OPTION_KEYS)
   } as unknown as AuraEffectNode;
-  return new AuraRayTracedShadowBuilder(node, config, sunDirection, intensity, spec);
+  return new AuraRayTracedShadowBuilder(node, config, sunDirection, intensity, spec,
+    shadowCopyPass(options.name ?? "rt-shadows:edge-sparse", options.order));
 }
 
 /** Namespace map spread onto `shadows` (`shadows.vsm`, `shadows.atlas`, `shadows.rayTraced`). */

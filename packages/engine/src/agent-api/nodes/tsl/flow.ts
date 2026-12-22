@@ -32,7 +32,7 @@ function struct<T extends Fields>(fields: T): Nodes<T> {
   }))) as Nodes<T>;
 }
 
-type Layout = Readonly<Record<string, Exclude<TslType, "sampler2D">>>;
+type Layout = Readonly<Record<string, Exclude<TslType, "sampler2D" | "samplerCube" | "sampler3D">>>;
 
 /** Named parameters with checked types and an inline lexical statement block. */
 function defineFunction<T extends Layout>(layout: T, output: TslType, body: (args: Nodes<T>) => TslInput) {

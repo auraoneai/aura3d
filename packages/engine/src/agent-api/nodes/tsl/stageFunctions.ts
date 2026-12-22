@@ -5,7 +5,7 @@ import type { PairedExpression } from "./pairedExpression.js";
 
 export { pairedExpression, type PairedExpression } from "./pairedExpression.js";
 
-type Numeric = Exclude<TslType, "sampler2D">;
+type Numeric = Exclude<TslType, "sampler2D" | "samplerCube" | "sampler3D">;
 type Inputs<T extends readonly Numeric[], V> = { -readonly [K in keyof T]: V };
 
 /** Trusted shader expressions use $0, $1, ... for arguments. The reference also runs on the CPU. */

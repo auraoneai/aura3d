@@ -28,6 +28,7 @@ import { resolveItemGpuStreams } from "../../../packages/rendering/src/webgpu/Gp
 import { setRendererQrFlags } from "../../../packages/rendering/src/renderer/FrameGraph.js";
 import { createTrustedQrFlags } from "../../../packages/rendering/src/contracts/core.js";
 import { physics } from "@aura3d/engine";
+import { toSceneNode } from "../../../packages/engine/src/agent-api/nodes/builder.js";
 import { AURA_GPU_STREAMS, handleGpuStreams } from "../../../packages/engine/src/agent-api/physics/simDrivers.js";
 
 const VERTEX = 0x0020;
@@ -384,7 +385,7 @@ describe("compiler: nodes carry the driver's GPU streams onto their render items
       strict: false, quality: { tier: "high" }, renderer: { device: { kind } }, assets: null, degrade: () => undefined
     }) as never;
     const sink = () => { const items: Record<string, unknown>[] = []; return { items, addItems(next: readonly Record<string, unknown>[]) { items.push(...next); }, feature() {}, set() {}, addLights() {} }; };
-    const node = physics.mpm({ particles: 32, cpuParticleCap: 32 }).toJSON();
+    const node = toSceneNode(physics.mpm({ particles: 32, cpuParticleCap: 32 }));
     const matrices = { native: {}, byteLength: 32 * 64, producer: {} }, colors = { native: {}, byteLength: 32 * 16, producer: {} };
     const handle = { [AURA_GPU_STREAMS]: { instanceMatrices: matrices, instanceColors: colors, instanceCount: 20 } } as unknown as object;
     for (const kind of ["webgpu", "webgl2"]) {

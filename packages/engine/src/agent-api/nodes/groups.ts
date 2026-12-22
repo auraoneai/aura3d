@@ -1,5 +1,6 @@
 // PRD-15 Phase 3 carve-out (CONTRACTS.md §3.2) — verbatim move from agent-api/index.ts; 0 changed logic lines.
 
+import type { AuraDescriptorInput } from "./sceneNodeLowering.js";
 import type { AuraTransformSpec, AuraPrimitiveOptions, AuraRootLodLevelSpec, AuraLodGroupSpec, AuraAnimationSpec, AuraCharacterRigSpec, AuraSceneNode, AuraPrimitiveNode, AuraGroupNode, AuraNodeInput } from "./types.js";
 import { AuraNodeBuilder, toSceneNode } from "./builder.js";
 import { flattenSceneNodes } from "../sceneMathCore.js";
@@ -8,15 +9,15 @@ import { selectAuraRootLodLevel, tagLodLevel, type AuraLodRootSpec } from "../lo
 import { assertValidPivot } from "../pivotGuard.js";
 import { assertSceneMountable } from "./generatorOnly.js";
 
-function sceneNodeFromInput(node: AuraNodeInput): AuraSceneNode {
-  const resolved = toSceneNode(node);
+function sceneNodeFromInput(node: AuraNodeInput | AuraDescriptorInput): AuraSceneNode {
+  const resolved = toSceneNode(node as AuraNodeInput);
   assertSceneMountable(resolved, "group(name, children)");
   return resolved;
 }
 
 export function group(
   name: string,
-  children: readonly AuraNodeInput[] = [],
+  children: readonly (AuraNodeInput | AuraDescriptorInput)[] = [],
   options: AuraTransformSpec & {
     readonly clippingGroup?: AuraGroupNode["clippingGroup"];
     readonly bundleGroup?: AuraGroupNode["bundleGroup"];

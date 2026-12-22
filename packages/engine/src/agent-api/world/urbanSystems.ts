@@ -169,7 +169,7 @@ export interface AuraCityHandle {
  * block plazas, extruded buildings with parallax-interior glass facades and roofs, arched bridges with piers and the
  * elevated highway loop), about eight draws in total. `.layout` and `.handle` stay available for gameplay queries.
  */
-export type AuraCityBuilder = AuraWorldNodeBuilder<AuraCityNode, AuraGroupNode> & {
+export type AuraCityBuilder = AuraWorldNodeBuilder<AuraCityNode> & {
   readonly handle: AuraCityHandle;
   readonly layout: ProceduralCityLayout;
 };
@@ -208,7 +208,7 @@ export interface AuraRoadSplineHandle {
  * `world.roadSpline(...)`: `scene().add(road)` mounts the road deck, guardrails and bridge piers as custom-geometry
  * meshes; `.geometry` and `.handle` (lane graph, streetlight transforms) stay available.
  */
-export type AuraRoadSplineBuilder = AuraWorldNodeBuilder<AuraRoadSplineNode, AuraGroupNode> & {
+export type AuraRoadSplineBuilder = AuraWorldNodeBuilder<AuraRoadSplineNode> & {
   readonly handle: AuraRoadSplineHandle;
   readonly geometry: RoadSplineGeometryResult;
 };
@@ -254,7 +254,7 @@ export interface AuraOsmCityHandle {
  * parallax-interior or tinted facades, flat or hipped roofs, instanced street trees). Rendering never fetches: pass the
  * bytes to `world.osmCity(bytes)` or call `handle.mountBinary(bytes)` before adding a URL-sourced city.
  */
-export type AuraOsmCityBuilder = AuraWorldNodeBuilder<AuraOsmCityNode, AuraGroupNode> & {
+export type AuraOsmCityBuilder = AuraWorldNodeBuilder<AuraOsmCityNode> & {
   readonly handle: AuraOsmCityHandle;
 };
 
@@ -820,7 +820,7 @@ export function worldCity(options: AuraCityOptions): AuraCityBuilder {
     parts ??= cityMeshNodes(id, layout, interiorMaterial);
     return group(descriptor.name ?? id, parts, urbanTransformOf(descriptor)).toJSON();
   };
-  const builder = new AuraWorldNodeBuilder<AuraCityNode, AuraGroupNode>({ ...node }, lower) as AuraCityBuilder;
+  const builder = new AuraWorldNodeBuilder<AuraCityNode>({ ...node }, lower) as AuraCityBuilder;
   Object.defineProperties(builder, {
     handle: { value: handle, enumerable: true },
     layout: { value: layout, enumerable: true }
@@ -883,7 +883,7 @@ export function worldRoadSpline(options: AuraRoadSplineOptions): AuraRoadSplineB
       ...(scale !== undefined ? { scale } : {})
     }).toJSON();
   };
-  const builder = new AuraWorldNodeBuilder<AuraRoadSplineNode, AuraGroupNode>({ ...node }, lower) as AuraRoadSplineBuilder;
+  const builder = new AuraWorldNodeBuilder<AuraRoadSplineNode>({ ...node }, lower) as AuraRoadSplineBuilder;
   Object.defineProperties(builder, {
     handle: { value: handle, enumerable: true },
     geometry: { value: geometry, enumerable: true }
@@ -981,7 +981,7 @@ export function worldOsmCity(
     if (lowered?.streamer !== streamer) lowered = { streamer, parts: osmCityMeshNodes(id, streamer.dataset, interiorMaterial, trees) };
     return group(descriptor.name ?? id, lowered.parts, urbanTransformOf(descriptor)).toJSON();
   };
-  const builder = new AuraWorldNodeBuilder<AuraOsmCityNode, AuraGroupNode>({ ...node }, lower) as AuraOsmCityBuilder;
+  const builder = new AuraWorldNodeBuilder<AuraOsmCityNode>({ ...node }, lower) as AuraOsmCityBuilder;
   Object.defineProperty(builder, "handle", { value: handle, enumerable: true });
   return builder;
 }

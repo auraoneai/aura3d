@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createAuraApp, effects, physics, primitives, scene } from "@aura3d/engine";
 import { buildBrickWallSpec } from "@aura3d/engine/physics";
+import { toSceneNode } from "../../../packages/engine/src/agent-api/nodes/builder";
 import { Collider, RigidBody, Shape } from "@aura3d/physics/solverless";
 import {
   AURA_SIM_DRIVER,
@@ -79,23 +80,23 @@ describe("physics-FX builders attach a driver and a runtime id", () => {
     ];
     expect(AURA_SIM_DRIVER).toBe(Symbol.for("aura3d.physicsFx.simDriver"));
     for (const builder of nodes) {
-      const json = builder.toJSON() as { runtime?: { id?: string } };
+      const json = toSceneNode(builder) as { runtime?: { id?: string } };
       expect(simDriverOf(json), JSON.stringify(json.runtime)).toBeDefined();
       expect(json.runtime?.id).toMatch(/^aura-sim-/);
       // `.position()` returns a copy: the driver must ride along.
-      expect(simDriverOf(builder.position(1, 2, 3).toJSON())).toBe(simDriverOf(json));
+      expect(simDriverOf(toSceneNode(builder.position(1, 2, 3)))).toBe(simDriverOf(json));
       // An explicit runtime id replaces the default one and keeps the driver.
-      expect(simDriverOf(builder.runtime({ id: "mine" }).toJSON())).toBe(simDriverOf(json));
+      expect(simDriverOf(toSceneNode(builder.runtime({ id: "mine" })))).toBe(simDriverOf(json));
     }
   });
 
   it("particle sims are round attenuated point streams with per-particle colour; meshes opt out of culling", () => {
-    const water = physics.particleFluids({ maxParticles: 50 }).toJSON() as unknown as { kind: string; stream: { capacity: number; colors: string }; round: boolean; sizeAttenuation: boolean };
+    const water = toSceneNode(physics.particleFluids({ maxParticles: 50 })) as unknown as { kind: string; stream: { capacity: number; colors: string }; round: boolean; sizeAttenuation: boolean };
     expect(water.kind).toBe("points");
     expect(water.stream).toMatchObject({ capacity: 50, colors: "f32x4" });
     expect(water.round).toBe(true);
     expect(water.sizeAttenuation).toBe(true);
-    const mpm = physics.mpm({ particles: 500, cpuParticleCap: 100 }).toJSON() as unknown as { stream: { capacity: number } };
+    const mpm = toSceneNode(physics.mpm({ particles: 500, cpuParticleCap: 100 })) as unknown as { stream: { capacity: number } };
     expect(mpm.stream.capacity).toBe(500); // GPU capacity, CPU draws at most cpuParticleCap.
     expect((effects.cloth().toJSON() as { frustumCulled?: boolean }).frustumCulled).toBe(false);
     const wall = physics.destructible({ blocks: buildBrickWallSpec(3, 2) }).toJSON();
@@ -111,7 +112,7 @@ describe("drivers publish solver state to the node", () => {
     const water = physics.particleFluids({ maxParticles: 64, bounds: { min: [-1, 0, -1], max: [1, 3, 1] } });
     water.emitBlock([0, 2, 0], [3, 3, 3]);
     const handle = recordingHandle();
-    const driver = simDriverOf(water.toJSON())!;
+    const driver = simDriverOf(toSceneNode(water))!;
     const y0 = water.solver.positions[1]!;
     for (let i = 0; i < 30; i++) driver.frame(frame(handle));
     expect(water.solver.positions[1]!).toBeLessThan(y0);
@@ -127,7 +128,7 @@ describe("drivers publish solver state to the node", () => {
   it("a manual step during the frame replaces the automatic one (no double stepping)", () => {
     const water = physics.particleFluids({ maxParticles: 8 });
     water.emitBlock([0, 2, 0], [2, 1, 1]);
-    const driver = simDriverOf(water.toJSON())!;
+    const driver = simDriverOf(toSceneNode(water))!;
     const handle = recordingHandle();
     water.step(1 / 60);
     const t1 = water.solver.time;
@@ -140,7 +141,7 @@ describe("drivers publish solver state to the node", () => {
   it("autoStep: false never steps from the loop but still publishes manual steps", () => {
     const water = physics.particleFluids({ maxParticles: 8, autoStep: false });
     water.emitBlock([0, 2, 0], [2, 1, 1]);
-    const driver = simDriverOf(water.toJSON())!;
+    const driver = simDriverOf(toSceneNode(water))!;
     const handle = recordingHandle();
     driver.frame(frame(handle));
     driver.frame(frame(handle));
@@ -153,7 +154,7 @@ describe("drivers publish solver state to the node", () => {
   it("cloth: position + normal attribute updates each frame, vertex count unchanged, no setGeometry", () => {
     const cloth = effects.cloth({ preset: "flag", segmentsX: 6, segmentsY: 4, wind: [6, 0, 2] });
     const handle = recordingHandle();
-    const driver = simDriverOf(cloth.toJSON())!;
+    const driver = simDriverOf(toSceneNode(cloth))!;
     const rest = cloth.simulation.positions.slice();
     for (let i = 0; i < 20; i++) driver.frame(frame(handle));
     const updates = handle.calls.filter((c) => c.name === "updateAttribute");
@@ -170,7 +171,7 @@ describe("drivers publish solver state to the node", () => {
   it("rope: tube re-skinned every frame; a snap publishes a new topology with setGeometry", () => {
     const rope = physics.rope({ from: [-1, 2, 0], to: [1, 2, 0], segments: 10, pinStart: true, pinEnd: true, breakForce: 1e9 });
     const handle = recordingHandle();
-    const driver = simDriverOf(rope.toJSON())!;
+    const driver = simDriverOf(toSceneNode(rope))!;
     for (let i = 0; i < 10; i++) driver.frame(frame(handle));
     expect(handle.calls.filter((c) => c.name === "updateAttribute").length).toBeGreaterThanOrEqual(20);
     expect(handle.calls.some((c) => c.name === "setGeometry")).toBe(false);
@@ -279,7 +280,7 @@ describe("collision with Rapier colliders", () => {
   it("rope: a hose that swings onto a bar at 60 Hz stays whole and rests on it", () => {
     const rope = physics.rope({ from: [-2, 3, 0], to: [1.8, 3, 0], segments: 40, style: "hose", radius: 0.06, pinStart: true, pinEnd: false });
     const handle = recordingHandle();
-    const driver = simDriverOf(rope.toJSON())!;
+    const driver = simDriverOf(toSceneNode(rope))!;
     const bar = staticWorld([{ shape: Shape.sphere(0.15), position: [0, 1.6, 0] }]);
     for (let i = 0; i < 240; i++) driver.frame(frame(handle, { world: bar }));
     expect(rope.rope.breakEvents).toHaveLength(0);
@@ -296,7 +297,7 @@ describe("collision with Rapier colliders", () => {
   it("drivers collide with the world the app loop passes in (rope drapes over a static box)", () => {
     const rope = physics.rope({ from: [-1, 1, 0], to: [1, 1, 0], segments: 12, pinStart: true, pinEnd: true });
     const world = staticWorld([{ shape: Shape.box(0.3, 0.5, 0.5), position: [0, 0.4, 0] }]);
-    const driver = simDriverOf(rope.toJSON())!;
+    const driver = simDriverOf(toSceneNode(rope))!;
     const handle = recordingHandle();
     for (let i = 0; i < 120; i++) driver.frame(frame(handle, { world }));
     const mid = rope.rope.getNodePosition(6);
@@ -374,7 +375,7 @@ describe("GPU solver binding", () => {
 
   it("real gpuAvbd / mpm / deformable drivers report the CPU fallback on WebGL2", () => {
     for (const builder of [physics.gpuAvbd({ blocks: buildBrickWallSpec(2, 1) }), physics.mpm({ particles: 32, cpuParticleCap: 32 }), physics.deformable(null, { mode: "softbody" })]) {
-      const json = builder.toJSON() as { runtime: { id: string }; children?: { runtime: { id: string } }[] };
+      const json = toSceneNode(builder) as { runtime: { id: string }; children?: { runtime: { id: string } }[] };
       const nodes: Record<string, unknown> = {};
       for (const child of json.children ?? []) nodes[child.runtime.id] = recordingHandle();
       const ctx = frame(recordingHandle(), {}, nodes);

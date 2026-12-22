@@ -1,5 +1,6 @@
 // PR 0b-1 carve-out (CONTRACTS.md §3.2) — verbatim move from agent-api/index.ts; 0 changed logic lines.
 
+import { drawnSceneNode } from "../nodes/sceneNodeLowering.js";
 import type { MountedRuntimeNodeHandle } from "../nodes/types/runtime.js";
 import type { AuraPointStreamNodeSpec } from "../nodes/pointStream.js";
 import type { AuraAnimationSpec, AuraApp, AuraCustomMaterialSpec, AuraLayerMask, AuraMaterialSpec, AuraRuntimeNodeHandle, AuraRuntimeNodeImportedAssetEvidence, AuraRuntimeNodeRegistry, AuraRuntimeNodeSpec, AuraSceneNode, AuraSceneSnapshot, AuraTransformSpec, AuraUniformValue, AuraVec3 } from "../nodes/types.js";
@@ -501,7 +502,7 @@ export function createAuraRuntimeNodeRegistry(snapshot: AuraSceneSnapshot, deps:
         if (resetVersion === previousResetVersion) notifyTopologyChange();
         return handle;
       };
-      const raw = isBuilder(nodeOrBuilder) ? nodeOrBuilder.toJSON() : nodeOrBuilder;
+      const raw = drawnSceneNode(isBuilder(nodeOrBuilder) ? nodeOrBuilder.toJSON() : nodeOrBuilder);
       validateHdriNode(raw);
       assertDepthPreviewTargetTree(raw);
       assertValidPivotTree([raw]);

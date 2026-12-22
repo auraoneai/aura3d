@@ -179,13 +179,15 @@ function copyRenderFog(spec: AuraHeightFogSpec | null): AtmosphereRenderFog | nu
   }
   const absorption = input.absorption;
   if (absorption !== undefined) out.absorption = copyRenderVector(absorption);
-  const noise = input.noise;
-  if (typeof noise === "boolean" || typeof noise === "number") out.noise = noise;
-  else if (noise !== undefined && noise !== null) {
-    if (typeof noise !== "object") throw new Error("PRD07_ATMOSPHERE_FOG_NOISE_INVALID");
-    const fields = noise as Record<string, unknown>;
-    const copy: Record<string, unknown> = copyScalarFields(fields, ["scale", "strength", "speed"]);
-    if (fields.wind !== undefined) copy.wind = copyRenderVector(fields.wind);
+  // `noise` was untyped and unread before 6.5.0: whatever in it is not a noise setting adds no noise instead of throwing.
+  const noise = input.noise as unknown;
+  if (typeof noise === "boolean" || Number.isFinite(noise)) out.noise = noise;
+  else if (typeof noise === "object" && noise !== null) {
+    const copy: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(noise)) {
+      if ((key === "scale" || key === "strength" || key === "speed") && Number.isFinite(value)) copy[key] = value;
+      if (key === "wind" && Array.isArray(value) && value.length >= 3 && value.slice(0, 3).every(Number.isFinite)) copy.wind = copyRenderVector(value);
+    }
     out.noise = Object.freeze(copy);
   }
   return Object.freeze(out) as AtmosphereRenderFog;

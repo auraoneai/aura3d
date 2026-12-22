@@ -369,7 +369,7 @@ export interface AuraWorldUnderwaterHandle {
  * `world.underwater(...)`: `scene().add(biome)` mounts an `AuraGroupNode` (see {@link worldUnderwater}); `.handle`
  * keeps the CPU biome simulation and the shader sources.
  */
-export type AuraWorldUnderwaterBuilder = AuraWorldNodeBuilder<AuraWorldUnderwaterNode, AuraGroupNode> & {
+export type AuraWorldUnderwaterBuilder = AuraWorldNodeBuilder<AuraWorldUnderwaterNode> & {
   readonly id: string;
   readonly handle: AuraWorldUnderwaterHandle;
 };
@@ -572,7 +572,7 @@ export function worldUnderwater(options: WorldUnderwaterOptions = {}): AuraWorld
     parts ??= underwaterSceneNodes(id, spec, state);
     return group(descriptor.name ?? id, parts, transformOf(descriptor)).toJSON();
   };
-  const builder = new AuraWorldNodeBuilder<AuraWorldUnderwaterNode, AuraGroupNode>({ ...node }, lower) as AuraWorldUnderwaterBuilder;
+  const builder = new AuraWorldNodeBuilder<AuraWorldUnderwaterNode>({ ...node }, lower) as AuraWorldUnderwaterBuilder;
   Object.defineProperties(builder, {
     id: { value: id, enumerable: true },
     handle: { value: handle, enumerable: true }
@@ -1304,7 +1304,7 @@ export interface AuraVolumetricWaterfallHandle {
  * `world.waterfallVolumetric(...)`: `scene().add(fall)` mounts an `AuraGroupNode` (see
  * {@link worldWaterfallVolumetric}); `.handle` keeps the system, proxy geometry and raw shader sources.
  */
-export type AuraVolumetricWaterfallBuilder = AuraWorldNodeBuilder<AuraVolumetricWaterfallNode, AuraGroupNode> & {
+export type AuraVolumetricWaterfallBuilder = AuraWorldNodeBuilder<AuraVolumetricWaterfallNode> & {
   readonly id: string;
   readonly handle: AuraVolumetricWaterfallHandle;
 };
@@ -1463,7 +1463,7 @@ export function worldWaterfallVolumetric(options: AuraVolumetricWaterfallOptions
     parts ??= waterfallSceneNodes(id, system, geometry, seed);
     return group(descriptor.name ?? id, parts, transformOf(descriptor)).toJSON();
   };
-  const builder = new AuraWorldNodeBuilder<AuraVolumetricWaterfallNode, AuraGroupNode>({ ...node }, lower) as AuraVolumetricWaterfallBuilder;
+  const builder = new AuraWorldNodeBuilder<AuraVolumetricWaterfallNode>({ ...node }, lower) as AuraVolumetricWaterfallBuilder;
   Object.defineProperties(builder, {
     id: { value: id, enumerable: true },
     handle: { value: handle, enumerable: true }

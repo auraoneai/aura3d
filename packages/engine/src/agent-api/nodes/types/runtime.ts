@@ -526,7 +526,7 @@ export interface AuraRuntimeNodeRegistry<T extends AuraRuntimeNodeHandle = AuraR
   ids(): readonly string[];
   all(): readonly T[];
   // C-37 merge (PR 0a, optional until PRD 15's real add/remove lands)
-  add?(node: AuraSceneNode | AuraNodeBuilder<AuraSceneNode>, options?: { readonly parent?: string }): T;
+  add?(node: AuraSceneNode | AuraNodeBuilder<AuraSceneNode> | import("../sceneNodeLowering.js").AuraDescriptorInput, options?: { readonly parent?: string }): T;
   remove?(idOrHandle: string | AuraRuntimeNodeHandle): boolean;
   readonly version?: number;
 }
