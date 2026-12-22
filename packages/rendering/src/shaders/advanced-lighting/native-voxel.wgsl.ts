@@ -91,9 +91,40 @@ fn a3dNativeVoxelCone(source: texture_2d<f32>, origin: vec3f, inputDirection: ve
   return radiance;
 }
 
+fn a3dNativeVoxelCellIrradiance(source: texture_2d<f32>, world: vec3f, n: vec3f, boundsMin: vec3f, boundsMax: vec3f,
+                                 resolution: vec3i, levels: array<vec4f, 7>, levelCount: i32) -> vec4f {
+  var voxelLevels = levels;
+  let lastLevel = voxelLevels[levelCount - 1];
+  let block = vec4f(vec3f(resolution), lastLevel.w + lastLevel.x * lastLevel.y * lastLevel.z);
+  let p = (world - boundsMin) / (boundsMax - boundsMin) * vec3f(resolution) - vec3f(0.5);
+  let lower = vec3i(floor(p));
+  let f = p - vec3f(lower);
+  var total = vec4f(0.0);
+  for (var corner = 0; corner < 8; corner += 1) {
+    let offset = vec3i(corner & 1, (corner >> 1u) & 1, corner >> 2u);
+    let cellIndex = lower + offset;
+    if (any(cellIndex < vec3i(0)) || any(cellIndex >= resolution)) { continue; }
+    let value = a3dNativeVoxelLoad(source, cellIndex, block);
+    if (value.w < 0.5) { continue; }
+    let code = value.w - 1.0;
+    let high = floor(code / 256.0);
+    let e = vec2f(high, code - high * 256.0) / 255.0 * 2.0 - vec2f(1.0);
+    var normal = vec3f(e, 1.0 - abs(e.x) - abs(e.y));
+    let fold = max(-normal.z, 0.0);
+    normal.x += select(fold, -fold, normal.x >= 0.0);
+    normal.y += select(fold, -fold, normal.y >= 0.0);
+    let facing = max(dot(normalize(normal), n), 0.0);
+    let weights = mix(vec3f(1.0) - f, f, vec3f(offset));
+    let weight = max(weights.x * weights.y * weights.z, 1e-4) * facing * facing * step(0.25, facing);
+    total += vec4f(value.rgb, 1.0) * weight;
+  }
+  if (total.w > 1e-6) { return vec4f(total.rgb / total.w, 1.0); }
+  return vec4f(0.0);
+}
+
 fn a3dNativeVoxelIrradiance(source: texture_2d<f32>, world: vec3f, normal: vec3f, boundsMin: vec3f, boundsMax: vec3f,
                              resolution: vec3i, levels: array<vec4f, 7>, levelCount: i32, maxSteps: i32,
-                             signedCones: i32, maxDistance: f32) -> vec4f {
+                             coneCode: i32, maxDistance: f32) -> vec4f {
   if (any(world < boundsMin) || any(world > boundsMax)) { return vec4f(0.0); }
   let length2 = dot(normal, normal);
   if (!(length2 > 1e-20)) { return vec4f(0.0); }
@@ -101,6 +132,13 @@ fn a3dNativeVoxelIrradiance(source: texture_2d<f32>, world: vec3f, normal: vec3f
   let up = select(vec3f(1.0, 0.0, 0.0), vec3f(0.0, 1.0, 0.0), abs(n.y) < 0.9);
   let tangent = normalize(cross(up, n));
   let bitangent = cross(n, tangent);
+  var signedCones = coneCode;
+  // Below -100: per-cell irradiance follows the pyramid.
+  if (signedCones < -100) {
+    let cached = a3dNativeVoxelCellIrradiance(source, world, n, boundsMin, boundsMax, resolution, levels, levelCount);
+    if (cached.w > 0.5) { return cached; }
+    signedCones += 100;
+  }
   let sceneVisibility = signedCones < 0;
   let hemisphereCones = abs(signedCones);
   var origin = world;

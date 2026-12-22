@@ -63,6 +63,7 @@ import {
   isRegisteredStockPrd04ReplaySafeLobe,
   isRegisteredStockSelectiveBloomFeature,
   isRegisteredStockStaticForwardFeature,
+  isRegisteredStockPrd10WindDeform,
   isRegisteredVelocityFeature,
   readRegisteredPrd07WetnessState,
   registeredOriginalPrd07FeatureFlag,
@@ -91,7 +92,7 @@ import { QUALITY_TIERS, type AuraQualityTierSettings } from "./contracts/quality
 import { rendererQrFlags } from "./renderer/FrameGraph";
 import { DIRECT_MULTISCATTER_UNIFORM, directMultiscatterModel } from "./program/directMultiscatter";
 import { PROGRAM_OUTPUT_TONE_FEATURE, directOutputTone } from "./output/directOutputTone";
-import { qrCoreGeneratorOn, qrE3CompilerLightingOn, qrGeneratedProgramsOn, qrMaterialsLobeProgramsOn, rendererProgramCache, rendererProgramCachePeek, rendererAuraFrame } from "./renderer/qrSubFlags";
+import { qrCoreGeneratorOn, qrE3CompilerLightingOn, qrGeneratedProgramsOn, qrMaterialsLobeProgramsOn, blockingProgramCache, rendererProgramCache, rendererProgramCachePeek, rendererAuraFrame } from "./renderer/qrSubFlags";
 import { isTrustedQrFlags, type QrFlags } from "./contracts/core";
 import { PRD02_IBL_FEATURE, type EnvironmentProbe } from "./contracts/environment";
 import { packA3DEnvironmentUniforms } from "./environment/EnvUniforms";
@@ -521,7 +522,7 @@ function forwardDrawProvidersVerified(flags: QrFlags, allowCombinedProviders = f
         || isOriginalPrd11InstanceEmissiveFeature(feature)))) return false;
   }
   const lobes = potentiallyActiveMaterialLobes(flags);
-  for (let index = 0; index < lobes.length; index += 1) if (!isRegisteredStockPrd04ReplaySafeLobe(lobes[index]!)) return false;
+  for (let index = 0; index < lobes.length; index += 1) if (!isRegisteredStockPrd04ReplaySafeLobe(lobes[index]!) && !isStaticForwardMaterialLobe(lobes[index]!)) return false;
   for (const feature of allShaderFeatures()) {
     if (isRegisteredOriginalPrd07FeatureIdentity(feature) && registeredOriginalPrd07FeatureFlag(feature) === undefined) return false;
   }
@@ -546,7 +547,7 @@ function forwardDrawProvidersUnsafeReason(flags: QrFlags, allowCombinedProviders
       && !(allowCombinedProviders && (isOriginalBatchedDrawFeature(feature) || isOriginalPrd11DrawIdFeature(feature)
         || isOriginalPrd11InstanceEmissiveFeature(feature)))) return `feature:${String(feature.id)}`;
   }
-  for (const lobe of potentiallyActiveMaterialLobes(flags)) if (!isRegisteredStockPrd04ReplaySafeLobe(lobe)) return `lobe:${String((lobe as { id?: unknown }).id)}`;
+  for (const lobe of potentiallyActiveMaterialLobes(flags)) if (!isRegisteredStockPrd04ReplaySafeLobe(lobe) && !isStaticForwardMaterialLobe(lobe)) return `lobe:${String((lobe as { id?: unknown }).id)}`;
   return undefined;
 }
 
@@ -646,21 +647,42 @@ export function weightedItemIneligibility(item: RenderItem): string | undefined 
  * override is a reference-counted `dispose`, never called by a draw).
  */
 export function forwardWeightedReplaySafe(items: readonly RenderItem[], flags: QrFlags): boolean {
-  if (!forwardDrawProvidersVerified(flags) || !passLightsExtraPrototypesUnchanged()) return false;
+  if (!forwardDrawProvidersVerified(flags, false, stockWeightedFeature) || !passLightsExtraPrototypesUnchanged()) return false;
   const memo = createReplayProofMemo();
-  for (let i = 0; i < items.length; i += 1) {
-    const item = items[i]!;
-    const input = item.material;
-    const material = input instanceof MaterialInstance ? input.baseMaterial : input;
-    const physical = material instanceof PhysicalMaterial || material instanceof NormalMappedPBRMaterial || material instanceof PortableShaderMaterial;
-    if (physical) {
-      if (item.onBeforeRender || !replayGeometrySafe(item.geometry, true, memo)
-        || !replayBuiltinObject(material, Object.getPrototypeOf(material), memo) || !replayMaterialTexturesSafe(input!, memo)) return false;
-      continue;
-    }
-    if (!builtinParticipantSafe(item, true, memo)) return false;
+  return items.every(item => weightedParticipantSafe(item, memo));
+}
+
+/**
+ * The engine's own shading features, recognized by identity: velocity MRT (weighted phases do not select it), PRD-04
+ * material and PRD-07 fog/wetness features, PRD-10 wind, PRD-06 skin/morph deform, and the frozen static-forward
+ * selectors (caustics, line/point/sprite parity). Each only selects program code from the draw's inputs, so drawing the
+ * group once per phase replays it exactly. A custom feature is none of these and still vetoes the group.
+ */
+function stockWeightedFeature(feature: ShaderFeature): boolean {
+  return stockSelectiveFeature(feature) || isRegisteredStockStaticForwardFeature(feature) || isStaticForwardShaderFeature(feature)
+    || isOriginalPrd11InstanceEmissiveFeature(feature) || isRegisteredVelocityFeature(feature)
+    || isRegisteredOriginalPrd07FeatureIdentity(feature) || isRegisteredStockPrd10WindDeform(feature)
+    || (feature.id === "prd06.deform" && feature.owner === "prd06");
+}
+
+function weightedParticipantSafe(item: RenderItem, memo: ReplayProofMemo): boolean {
+  const input = item.material;
+  const material = input instanceof MaterialInstance ? input.baseMaterial : input;
+  if (material instanceof PhysicalMaterial || material instanceof NormalMappedPBRMaterial || material instanceof PortableShaderMaterial) {
+    return !item.onBeforeRender && replayGeometrySafe(item.geometry, true, memo)
+      && replayBuiltinObject(material, Object.getPrototypeOf(material), memo) && replayMaterialTexturesSafe(input!, memo);
   }
-  return true;
+  return builtinParticipantSafe(item, true, memo);
+}
+
+/** Diagnostic form of `forwardWeightedReplaySafe`: which provider or participant fails, or undefined when all are verified. */
+export function forwardWeightedReplayUnsafeReason(items: readonly RenderItem[], flags: QrFlags): string | undefined {
+  const providers = forwardDrawProvidersUnsafeReason(flags, false, stockWeightedFeature);
+  if (providers) return `provider ${providers}`;
+  if (!passLightsExtraPrototypesUnchanged()) return "provider modified-prototypes";
+  const memo = createReplayProofMemo();
+  const bad = items.find(item => !weightedParticipantSafe(item, memo));
+  return bad ? `participant ${bad.label ?? "unlabelled"}` : undefined;
 }
 
 /** Diagnostic form of `forwardDrawReplaySafe`: which provider or participant fails, or undefined when all are verified. */
@@ -1249,6 +1271,8 @@ export interface ForwardPassOptions {
   readonly items: readonly RenderItem[];
   /** @internal Report an actual forward draw skipped while a generated program is pending. */
   readonly onPendingProgramDraw?: (draw: PendingProgramDraw) => void;
+  /** @internal One-off passes (frame capture) compile a missing program variant in this call instead of skipping the draw. */
+  readonly blockOnPrograms?: boolean;
   /** @internal Sorting camera when it differs from the shading camera. */
   readonly sortCameraPosition?: readonly [number, number, number];
   /** @internal Renderer-owned weighted accumulation or revealage submission. */
@@ -1826,7 +1850,8 @@ export class ForwardPass extends BaseRenderPass {
         // clipping, fog, lobes): it composes the weighted outputs onto the same
         // shading body or throws, and the acquired program must carry the
         // weighted opaque-depth uniforms.
-        const features = this.programFeaturesFor(material, device, item);
+        // Clipping is resolved per draw; leaving it out here asked for a different program than the draw then waited on.
+        const features = this.programFeaturesFor(material, device, item, resolveForwardClipping(item, this.options, device));
         if (features.alphaMode !== "blend" || features.backgroundCoverage || features.drawId) return false;
         const handle = this.programCache(device).acquire(features);
         if (handle.status !== "ready" || !handle.program || handle.program.disposed
@@ -2743,7 +2768,6 @@ export class ForwardPass extends BaseRenderPass {
       if (preflight) return this.reportPendingProgramDraw(item, baseMaterial);
       if (this.options.weightedTransparency) throw new RenderDeviceError("The weighted transparency program is not ready", "WEIGHTED_TRANSPARENCY_PROGRAM_UNAVAILABLE");
       if (this.options.nativeDepthCoverage) throw new RenderDeviceError("The native depth-coverage program is not ready", "NATIVE_DOF_COVERAGE_PROGRAM_UNAVAILABLE");
-      if (advancedLighting) throw new RenderDeviceError("The generated advanced-lighting program is not ready", "ADVANCED_LIGHTING_PROGRAM_PENDING", {});
       if (projected?.active) this.projectedSpotUnsupported("shader-pending", "The projected-spot program is not ready; this draw was skipped.");
       if (selective?.enabled) invalidateSelectiveBloomFrame(selective, "program-pending");
       if (!combined) this.reportPendingProgramDraw(item, baseMaterial);
@@ -2829,7 +2853,7 @@ export class ForwardPass extends BaseRenderPass {
         && (baseMaterial.graphMaterial || baseMaterial.pairedClipping || baseMaterial.sources.wgsl?.rawTransforms?.includes("u_geometryMatrix") === true)));
     if (item.instanceTransforms && !gpuStreams?.instanceMatrices && !gpuInstanceStream(item, device, "forward") && (baseMaterial.renderState.cullMode !== "none" || baseMaterial.renderState.forceSinglePass === false) && instancedItemNeedsPerInstanceCullState(item, usesGeometryMatrix)) {
       if (hasInstanceVertexStreams(item.geometry)) throw new RenderDeviceError("Per-instance vertex streams cannot be expanded for mixed culling", "INSTANCE_STREAM_EXPANSION_UNSUPPORTED", {});
-      for (const expanded of expandInstancedRenderItem(item, this.options.cameraViewProjectionMatrix)) {
+      for (const expanded of expandInstancedRenderItem(item, this.options.cameraViewProjectionMatrix, !item.instanceAttributes?.length)) {
         this.drawItem(device, expanded);
       }
       return;
@@ -3148,7 +3172,7 @@ export class ForwardPass extends BaseRenderPass {
       }
     }
     applyEnvironmentLightingUniforms(this.options.environmentLighting, environmentItem, shader, uniforms, { conjunction: e3Conjunction, generated });
-    if (shader.reflection.uniforms.has(DIRECT_MULTISCATTER_UNIFORM)) {
+    if (shader.reflection.uniforms.has(DIRECT_MULTISCATTER_UNIFORM) || (generated && device.kind === "webgpu")) {
       uniforms.set(DIRECT_MULTISCATTER_UNIFORM, directMultiscatterModel(device) === "kulla-conty" ? 1 : 0);
     }
     if (generated) applyGeneratedEnvironmentMapUniforms(this.options.environmentLighting, environmentItem, shader, uniforms, drawFlags);
@@ -4328,7 +4352,7 @@ export class ForwardPass extends BaseRenderPass {
   private lastPendingProgramKey: string | undefined;
 
   private programCache(device: RenderDevice): ProgramCacheLike {
-    this.generatorProgramCache ??= rendererProgramCache(device, rendererQrFlags(device));
+    this.generatorProgramCache ??= this.options.blockOnPrograms ? blockingProgramCache(device, rendererQrFlags(device)) : rendererProgramCache(device, rendererQrFlags(device));
     return this.generatorProgramCache;
   }
 
@@ -4452,7 +4476,9 @@ export class ForwardPass extends BaseRenderPass {
     const INDIRECT_FRACTION_FEATURE_ID = "prd03.indirectFraction";
     if (device.kind === "webgpu" && selected[INDIRECT_FRACTION_FEATURE_ID] !== undefined) {
       const target = device.getRenderTarget?.();
-      if (target && !target.depthOnly && target.colorTexture.format !== "rgba16f" && target.colorTexture.format !== "rgba32f") delete selected[INDIRECT_FRACTION_FEATURE_ID];
+      // Direct sRGB output (no post chain) has no AO apply to read the tag, and its alpha is the display's.
+      if (this.options.outputColorSpace === "srgb"
+        || (target && !target.depthOnly && target.colorTexture.format !== "rgba16f" && target.colorTexture.format !== "rgba32f")) delete selected[INDIRECT_FRACTION_FEATURE_ID];
     }
     // Alpha-preserving output keeps opacity in colour alpha, so no draw writes the f_ind tag there (both backends; the
     // feature's own `select` applies the same rule when the frame context names this device).
@@ -6322,7 +6348,8 @@ export function instancedItemNeedsPerInstanceCullState(item: RenderItem, usesGeo
     const negative = geometry
       ? hasNegativeHandedness(multiplyMat4(multiplyMat4(base, mat4FromArrayLike(source, offset)), geometry))
       : instanceProductHasNegativeHandedness(base, source, offset);
-    if (negative || negative !== baseNegative) { result = true; break; }
+    // A draw whose instances all share the model's winding flips its cull state once (`renderStateForItem`).
+    if (negative !== baseNegative) { result = true; break; }
   }
   if (isStatic) {
     const modelCopy = new Float32Array(16);
@@ -6384,13 +6411,19 @@ function instanceBase(item: RenderItem & { readonly [INSTANCE_BASE]?: number }):
   return item[INSTANCE_BASE] ?? 0;
 }
 
-function expandInstancedRenderItem(item: RenderItem, cameraViewProjection?: Float32Array | readonly number[]): readonly RenderItem[] {
+/**
+ * One draw per instance. `keepInstance` keeps each draw a batch of one (identity transform plus its own colour), so a
+ * program compiled for instancing still receives its instance attributes and the instance colour still applies; without
+ * it the draws are plain items for shaders that cannot instance.
+ */
+function expandInstancedRenderItem(item: RenderItem, cameraViewProjection?: Float32Array | readonly number[], keepInstance = false): readonly RenderItem[] {
   const source = validateInstanceTransformSource(item);
   const baseModel = toMat4Values(item.modelMatrix ?? identityMatrix(), "modelMatrix", item.label);
   const baseModelViewProjection = item.modelViewProjectionMatrix
     ? toMat4Values(item.modelViewProjectionMatrix, "modelViewProjectionMatrix", item.label)
     : multiplyMat4(toMat4Values(cameraViewProjection ?? identityMatrix(), "cameraViewProjectionMatrix"), baseModel);
-  const { instanceTransforms: _instanceTransforms, instanceCount: _instanceCount, normalMatrix: _normalMatrix, ...baseItem } = item;
+  const { instanceTransforms: _instanceTransforms, instanceCount: _instanceCount, normalMatrix: _normalMatrix, instanceColors, ...baseItem } = item;
+  const colorStride = instanceColors ? instanceColors.length / (source.length / 16) : 0;
   const skipCollapsed = item.geometry.topology !== "points";
   const expanded: (RenderItem & { [INSTANCE_BASE]: number })[] = [];
   for (let offset = 0; offset < source.length; offset += 16) {
@@ -6400,6 +6433,10 @@ function expandInstancedRenderItem(item: RenderItem, cameraViewProjection?: Floa
     const modelMatrix = multiplyMat4(baseModel, instanceMatrix);
     expanded.push({
       ...baseItem,
+      ...(keepInstance ? {
+        instanceTransforms: new Float32Array(identityMatrix()),
+        ...(instanceColors ? { instanceColors: Float32Array.from(instanceColors.slice(index * colorStride, (index + 1) * colorStride) as ArrayLike<number>) } : {})
+      } : instanceColors ? { instanceColors } : {}),
       [INSTANCE_BASE]: instanceBase(item) + index,
       label: item.label ? `${item.label}#instance-${index}` : undefined,
       modelMatrix: new Float32Array(modelMatrix),

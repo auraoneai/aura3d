@@ -12,6 +12,7 @@ import { type ShaderLibrary } from "./ShaderLibraryCore";
 import { TextureBinding } from "./TextureBinding";
 import { rendererQrFlags } from "./renderer/FrameGraph";
 import type { DepthConvention } from "./DepthConvention";
+import { webgpuShadowColorFormat } from "./shadows/ShadowDepthColorFormat";
 import { expandLogicalBatchItems } from "./batching/BatchMembers";
 
 /** Reject clipping accessors before separately prepared maps can read them differently. */
@@ -287,8 +288,9 @@ export class ShadowPass {
             height: this.shadowMap.size,
             label: `${this.shadowMap.texture.label}-depth-color`,
             // WebGPU encodes light depth in this colour attachment (`.r`): rgba8 quantises it to 1/255, which shows as
-            // regularly spaced acne bands on sunlit slopes. Half float keeps ~11 bits; WebGL samples its depth texture.
-            format: context.device.kind === "webgpu" ? "rgba16f" : "rgba8",
+            // regularly spaced acne bands on sunlit slopes. 32-bit float where the device can filter it, else half float;
+            // WebGL samples its depth texture.
+            ...(context.device.kind === "webgpu" ? webgpuShadowColorFormat(context.device) : { format: "rgba8" as const }),
             depth: depthTextures ? "texture" : true
           }
     );

@@ -25,6 +25,7 @@ import { BaseRenderPass, type RenderPassContext } from "./RenderPass";
 import { ShaderModule } from "./ShaderModule";
 import { reflectShaderSources } from "./ShaderReflection";
 import { isTextureBinding, TextureBinding } from "./TextureBinding";
+import { applySceneDepthUniforms } from "./forward/sceneDepthBinding";
 import { createLeanCoreShaderLibrary, DEFAULT_DEPTH_SHADER_NAME, DEFAULT_INSTANCED_PBR_SHADER_NAME, DEFAULT_INSTANCED_UNLIT_SHADER_NAME, DEFAULT_NORMAL_MAPPED_PBR_SHADER_NAME, DEFAULT_PBR_SHADER_NAME, DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME, DEFAULT_SKINNED_LIT_EIGHT_INFLUENCE_SHADER_NAME, DEFAULT_SKINNED_LIT_SHADER_NAME, DEFAULT_SKINNED_UNLIT_EIGHT_INFLUENCE_SHADER_NAME, DEFAULT_SKINNED_UNLIT_SHADER_NAME, DEFAULT_TEXTURED_PBR_SHADER_NAME, DEFAULT_TEXTURED_UNLIT_SHADER_NAME, DEFAULT_UNLIT_SHADER_NAME, type ShaderLibrary } from "./ShaderLibraryCore";
 import { applyForwardDrawHooksToDepth, gpuInstanceStream, hasForwardDrawHooks, instancedItemNeedsPerInstanceCullState, normalMatrixFromModel, physicalVertexColorsForGeometry, renderItemHasNegativeHandedness, toMat4Uniform, type RenderItem } from "./ForwardPass";
 import type { DepthVariantFeature, ShadowCasterVariantKey } from "./contracts/shadows";
@@ -52,7 +53,7 @@ import { selectShaderFeatureBits } from "./program/FeatureSelect";
 import { qrCoreGeneratorOn, qrMaterialsLobeProgramsOn } from "./renderer/qrSubFlags";
 import { ScreenSpaceLineMaterial } from "./ScreenSpaceLineMaterial";
 import { createClippedScreenSpaceLineShader, LINE_CLIP_INVERSE_TRANSFORM } from "./forward/ScreenSpaceLineClipping";
-import { certifiedDefaultScreenLineSource } from "./renderer/TrustedShaderLibrary";
+import { certifiedDepthLineSource } from "./renderer/TrustedShaderLibrary";
 import { assertSpecializedLineDepthClipRange, createSpecializedLineDepthShader } from "./shadows/SpecializedDepthShader";
 import { customDepthIsDefaultOpaque, customForwardDiscards, deriveForwardAlphaDepth, logDepthParamsForProjection, resolveCustomAlphaDepth } from "./shadows/CustomAlphaDepth";
 import { expandPointQuads, pointQuadDepthProgram, pointQuadGeometry, pointsFromIndexQuads, pointSceneTransforms, skinPoints, type PointQuadDepthVariant } from "./shadows/PointQuadDepth";
@@ -1091,7 +1092,9 @@ function captureGeometryValidity(geometry: Geometry | undefined): () => boolean 
   const buffers = format.streams.map((stream) => {
     const buffer = geometry.getVertexBuffer(stream.slot);
     const semantic = format.attributes.find((attribute) => attribute.bufferSlot === stream.slot)!.semantic;
-    buffer.getAttribute(0, semantic); // Also reject a disposed stream at preparation.
+    // Also reject a disposed stream at preparation. (A borrowed device stream has no CPU values to read.)
+    if (buffer.ownership !== "borrowed") buffer.getAttribute(0, semantic);
+    else if (buffer.disposed) throw new Error("Vertex buffer is disposed");
     return { slot: stream.slot, buffer, semantic, revision: buffer.revision };
   });
   const index = geometry.indexBuffer;
@@ -1654,7 +1657,7 @@ export class DepthPass extends BaseRenderPass {
     assertDepthClippingSupported(source, clip, device);
     if ((clip.groups.length > 0 || lineProgramFor(source) || alphaSpecializedDraw(source, (this.options.clippingPass ?? "shadow") === "shadow") === "line")
       && specializedClippedPrimitive(source, DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME) === "line"
-      && !certifiedDefaultScreenLineSource(this.shaderLibrary)) {
+      && !certifiedDepthLineSource(this.shaderLibrary)) {
       throw new RenderDeviceError("Clipped screen-space line depth requires an authenticated line shader source", "DEPTH_CLIPPING_PROGRAM_UNSUPPORTED", { label: source.label });
     }
     // A shadow proxy may have a different primitive than the visible geometry.
@@ -1993,7 +1996,7 @@ export class DepthPass extends BaseRenderPass {
     const key = `line:${logarithmic ? 1 : 0}:${alpha ? 1 : 0}:${program?.key ?? ""}`;
     let module = cache.modules.get(key);
     if (!module) {
-      const line = certifiedDefaultScreenLineSource(this.shaderLibrary);
+      const line = certifiedDepthLineSource(this.shaderLibrary);
       if (!line) throw new RenderDeviceError("Clipped screen-space line depth requires an authenticated line shader source", "DEPTH_CLIPPING_PROGRAM_UNSUPPORTED", {});
       module = new ShaderModule(applyLineNodes(createSpecializedLineDepthShader(createClippedScreenSpaceLineShader(line), { logarithmic, alpha }), program));
       cache.modules.set(key, module);
@@ -2593,6 +2596,8 @@ export class DepthPass extends BaseRenderPass {
       }
       if (reflected.has("u_a3dInstanceBase")) uniforms.set("u_a3dInstanceBase", instanceBase);
       if (reflected.has("u_a3dInstancing")) uniforms.set("u_a3dInstancing", instanced ? 1 : 0);
+      // `material.custom({ sceneDepth: true })`: a depth pass has no opaque depth copy yet, so the helpers see "no occluder".
+      applySceneDepthUniforms(device, shader, uniforms, undefined, false, false);
       // Plain portable WGSL casters read the same matrix columns as their forward pass.
       const identityAttributes = instanced || hasInstanceVertexStreams(caster) ? undefined
         : identityInstanceAttributes(device, shader, transforms ? 1 : drawInstanceCount);

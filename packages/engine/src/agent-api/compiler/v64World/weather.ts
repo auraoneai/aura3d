@@ -23,6 +23,9 @@ export interface LightningRecord {
   readonly decalGeometry: Geometry | null;
   readonly decalMaterial: PBRMaterial | null;
   readonly decalMatrix: Float32Array | null;
+  /** Still-glowing strike point in the middle of the scorch. */
+  readonly emberGeometry: Geometry | null;
+  readonly emberMaterial: PBRMaterial | null;
   readonly flashLight: PointLight;
   readonly midpoint: readonly [number, number, number];
   readonly label: string;
@@ -72,14 +75,23 @@ export const branchingLightningHandler: NodeHandler<{ readonly kind: "branchingL
     let decalGeometry: Geometry | null = null;
     let decalMaterial: PBRMaterial | null = null;
     let decalMatrix: Float32Array | null = null;
+    let emberGeometry: Geometry | null = null;
+    let emberMaterial: PBRMaterial | null = null;
     if (bolt.groundDecal) {
       decalGeometry = createDiscGeometry(Math.max(0.6, bolt.groundDecal.radius * 0.45), 20);
       decalMaterial = new PBRMaterial({
         name: `${label}.scorch.mat`,
+        baseColor: [0.012, 0.011, 0.012, 1],
+        metallic: 0,
+        roughness: 0.95
+      });
+      emberGeometry = createDiscGeometry(Math.max(0.12, bolt.groundDecal.radius * 0.1), 16).translate(0, 0.01, 0);
+      emberMaterial = new PBRMaterial({
+        name: `${label}.ember.mat`,
         baseColor: [0.12, 0.14, 0.18, 1],
         emissiveColor: [colorRgb[0] * 0.65, colorRgb[1] * 0.72, colorRgb[2]],
         emissiveStrength: 1.4,
-        metallic: 0.1,
+        metallic: 0,
         roughness: 0.85
       });
       decalMatrix = new Float32Array(16);
@@ -107,6 +119,8 @@ export const branchingLightningHandler: NodeHandler<{ readonly kind: "branchingL
       decalGeometry,
       decalMaterial,
       decalMatrix,
+      emberGeometry,
+      emberMaterial,
       flashLight: new PointLight(`${label}.flash`),
       midpoint,
       label,
@@ -116,6 +130,8 @@ export const branchingLightningHandler: NodeHandler<{ readonly kind: "branchingL
         ribbonMaterial.dispose();
         decalGeometry?.dispose();
         decalMaterial?.dispose();
+        emberGeometry?.dispose();
+        emberMaterial?.dispose();
       }
     };
     lightningRecords.set(rawNode, record);
@@ -128,7 +144,7 @@ export const branchingLightningHandler: NodeHandler<{ readonly kind: "branchingL
     // Keep the plasma bolt brightly crackling with energetic electric surges across any capture time.
     const surge = 0.78 + 0.34 * Math.abs(Math.sin(seconds * 19.0 + 0.6) * Math.cos(seconds * 7.3));
     record.ribbonMaterial.setParameter("u_emissiveStrength", record.baseEmissive * surge);
-    if (record.decalMaterial) record.decalMaterial.setParameter("u_emissiveStrength", 1.2 * surge);
+    if (record.emberMaterial) record.emberMaterial.setParameter("u_emissiveStrength", 1.2 * surge);
 
     const modelMatrix = resolveNodeWorldMatrix(rawNode as never, handle);
     const draw = drawStateOf(rawNode as never);
@@ -154,6 +170,17 @@ export const branchingLightningHandler: NodeHandler<{ readonly kind: "branchingL
         receiveShadow: true,
         label: `${record.label}.scorch`
       });
+      if (record.emberGeometry && record.emberMaterial) {
+        items.push({
+          geometry: record.emberGeometry,
+          material: record.emberMaterial,
+          ...draw,
+          modelMatrix: record.decalMatrix,
+          castShadow: false,
+          receiveShadow: false,
+          label: `${record.label}.ember`
+        });
+      }
     }
     out.addItems(items);
 

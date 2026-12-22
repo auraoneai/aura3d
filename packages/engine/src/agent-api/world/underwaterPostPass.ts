@@ -123,7 +123,8 @@ void main() {
   vec3 effAbs = (max(u_uwAbsorption, vec3(0.0)) + vec3(0.45, 0.85, 1.1) * turbidity) / clarity;
   vec3 transmittance = exp(-effAbs * min(viewDist, 400.0));
 
-  vec3 underwaterCol = sceneCol + uwCaustics(worldPos, waterH, sunDir, u_time, u_uwCaustic.x) * u_uwSunColor * u_uwFlags.w * 0.85;
+  // Caustics refocus the sunlight a surface reflects, so they scale the lit colour: a dark or distant surface stays dark.
+  vec3 underwaterCol = sceneCol * (vec3(1.0) + uwCaustics(worldPos, waterH, sunDir, u_time, u_uwCaustic.x) * u_uwSunColor * u_uwFlags.w * 0.85);
   vec3 deepScatter = u_uwScatter * (0.28 + 0.72 * max(sunDir.y, 0.05));
   underwaterCol = underwaterCol * transmittance + deepScatter * (vec3(1.0) - transmittance);
 
@@ -157,6 +158,9 @@ void main() {
     float stepLen = marchDist / 12.0;
     float cosTheta = clamp(dot(rayDir, sunDir), -1.0, 1.0);
     float phase = 0.5775 / (12.56637 * pow(max(0.05, 1.4225 - 1.3 * cosTheta), 1.5));
+    // Single scattering: each step adds the light its own water scatters (1 - exp(-extinction * step)), so a long clear
+    // view ray converges to the scatter colour instead of growing with the march distance.
+    vec3 stepScatter = vec3(1.0) - exp(-effAbs * stepLen);
     vec3 shafts = vec3(0.0);
     for (int i = 0; i < 12; i++) {
       float s = (float(i) + 0.5) * stepLen;
@@ -165,10 +169,10 @@ void main() {
         float d = waterH - sp.y;
         vec3 att = exp(-effAbs * (s + d / max(sunDir.y, 0.15)));
         vec2 cUv = (sp.xz + sunDir.xz * (d / max(sunDir.y, 0.15))) / 3.2;
-        shafts += att * uwCausticPattern(cUv, u_time) * stepLen;
+        shafts += att * stepScatter * uwCausticPattern(cUv, u_time);
       }
     }
-    underwaterCol += shafts * u_uwSunColor * godRayStrength * (0.35 + 1.45 * phase);
+    underwaterCol += shafts * u_uwScatter * u_uwSunColor * godRayStrength * (0.35 + 1.45 * phase);
   }
 
   float contrastDip = clamp(u_uwShock.x, 0.0, 0.55);

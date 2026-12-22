@@ -108,6 +108,8 @@ export function drawScalarVolumeOnWebGL2(
     renderer.assertUsableForDevice(device);
     renderer.draw({ viewProjectionMatrix: context.rasterViewProjectionMatrix, modelMatrix: record.modelMatrix,
       sceneDepth: depthHandle, mode: record.mode });
+    // A raw draw is unknown to the device: without this a 4x target keeps the colour resolved before the volume.
+    if (target.sampleCount > 1) target.needsResolve = true;
   } catch (error) {
     failures.push(error);
   } finally {

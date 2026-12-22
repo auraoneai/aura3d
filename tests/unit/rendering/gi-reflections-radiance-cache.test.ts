@@ -7,6 +7,7 @@ import type { RenderItem } from "../../../packages/rendering/src/contracts/rende
 import { advancedLightingFeatures, advancedLightingItemBinding } from "../../../packages/rendering/src/lighting/AdvancedLightingBindings";
 import { SceneRadianceCache } from "../../../packages/rendering/src/lighting/SceneRadianceCache";
 import { SceneRayTracer, traceMeshesFromRenderItems } from "../../../packages/rendering/src/lighting/SceneRayTracer";
+import { packCellNormal } from "../../../packages/rendering/src/lighting/radianceReceivers";
 import { lightingRadianceCache } from "../../../packages/engine/src/agent-api/packs/nextGenLighting";
 import { createSceneLightingDriver } from "../../../packages/engine/src/agent-api/compiler/sceneLightingDriver";
 import { ADVANCED_LIGHTING_PREPARE_FRAME, type AdvancedLightingPrepareFrame } from "../../../packages/engine/src/agent-api/compiler/advancedLightingBridge";
@@ -57,6 +58,34 @@ describe("SceneRadianceCache", () => {
     cache.dispose();
   });
 
+  it("gathers smooth per-cell irradiance for receivers, tinted by the nearer wall", () => {
+    const meshes = traceMeshesFromRenderItems(room());
+    const tracer = new SceneRayTracer(meshes);
+    const cache = new SceneRadianceCache({ bounds: { min: [-2.4, -0.4, -2.4], max: [2.4, 3.4, 2.4] }, resolution: 16, bounces: 2, gatherRays: 16, receivers: true });
+    cache.rebuild(meshes);
+    expect(cache.volume.renderData().cellIrradiance).toBeUndefined();
+    while (cache.receiverPasses < 24) cache.update(tracer, [traceLight], 1e9);
+    const data = cache.volume.renderData();
+    expect(data.cellIrradiance).toBe(true);
+    const last = data.levels.at(-1)!;
+    const pixels = data.texture.getMipLevel(0)!.data as Float32Array;
+    const n = 16, block = last.offset + 1;
+    const at = (point: readonly [number, number, number]) => {
+      const c = point.map((v, a) => Math.floor((v - data.bounds.min[a]!) / (data.bounds.max[a]! - data.bounds.min[a]!) * n));
+      const o = (block + (c[2]! * n + c[1]!) * n + c[0]!) * 4;
+      return [pixels[o]!, pixels[o + 1]!, pixels[o + 2]!, pixels[o + 3]!];
+    };
+    const left = at([-1.6, -0.01, 0.3]), right = at([1.6, -0.01, 0.3]);
+    expect(left[0]).toBeGreaterThan(left[1]! * 1.2);
+    expect(right[1]).toBeGreaterThan(right[0]! * 1.2);
+    expect(left[3]).toBe(packCellNormal([0, 1, 0]));
+    expect(at([0, 1.5, 0])[3]).toBe(0);
+    // Neighbouring floor cells differ by the light's gradient, not by sampling noise.
+    const middle = at([0.1, -0.01, 0.3]), next = at([0.1, -0.01, 0.6]);
+    expect(Math.abs(middle[1]! - next[1]!) / middle[1]!).toBeLessThan(0.12);
+    cache.dispose();
+  });
+
   it("adds energy with each bounce up to the configured count", () => {
     const meshes = traceMeshesFromRenderItems(room());
     const tracer = new SceneRayTracer(meshes);
@@ -75,6 +104,24 @@ describe("SceneRadianceCache", () => {
 });
 
 describe("driver", () => {
+  it("keeps a still scene drawing until the cache has converged", () => {
+    const node = lightingRadianceCache({ bounds: { min: [-2.4, -0.4, -2.4], max: [2.4, 3.4, 2.4] }, budgetMs: 1e6, gatherRays: 1 }).toJSON() as unknown as AuraSceneNode;
+    const driver = createSceneLightingDriver({ nodes: [node], tier: "low", eligible: () => true, warn() {} })!;
+    const items = room();
+    const device = new MockRenderDevice();
+    const frame = (frameIndex: number) => {
+      const source = driver.wrapSource({ collectRenderItems: () => items, collectedLights: [traceLight as never] });
+      (source as never as Record<symbol, AdvancedLightingPrepareFrame>)[ADVANCED_LIGHTING_PREPARE_FRAME](items, { device, postScopeId: driver, viewId: "main", frameIndex }, "before-batching");
+    };
+    expect(driver.settling()).toBe(false);
+    let frames = 0;
+    do frame(frames += 1); while (driver.settling() && frames < 400);
+    expect(frames).toBeGreaterThan(200);
+    expect(frames).toBeLessThan(400);
+    driver.dispose(); device.dispose();
+    expect(driver.settling()).toBe(false);
+  });
+
   it("stamps lit draws with the cache as a voxel indirect source and respects the budget", () => {
     const node = lightingRadianceCache({ bounds: { min: [-2.4, -0.4, -2.4], max: [2.4, 3.4, 2.4] }, budgetMs: 1e6 }).toJSON() as unknown as AuraSceneNode;
     const driver = createSceneLightingDriver({ nodes: [node], tier: "low", eligible: () => true, warn() {} })!;

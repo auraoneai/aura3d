@@ -1361,7 +1361,8 @@ function createDeferredFullAuraApp(
       if (typeof prop === "string") {
         if (DEFERRED_NAMESPACES.has(prop)) return getDeferredNs(prop);
         if (isDeferredUnsubAppMethod(prop)) return (...a: unknown[]) => queueUnsubCall((m) => callOn(m, prop, a) as (() => void) | void);
-        if (isDeferredQueuedAppMethod(prop)) return (...a: unknown[]) => { const c = a.map(cloneArg); queueAppCall((m) => { callOn(m, prop, c); }); };
+        // `getFrameCapture(frame)` matches the frame token by identity, so that argument is never copied.
+        if (isDeferredQueuedAppMethod(prop)) return (...a: unknown[]) => { const c = a.map((arg, index) => prop === "requestFrameCapture" && index === 0 ? arg : cloneArg(arg)); queueAppCall((m) => { callOn(m, prop, c); }); };
         if (DEFERRED_BOOL_APP_METHODS.has(prop)) return () => Boolean(callOn(realApp, prop, []));
         if (DEFERRED_ASYNC_APP_METHODS.has(prop)) {
           const fallback: (() => unknown) | undefined =

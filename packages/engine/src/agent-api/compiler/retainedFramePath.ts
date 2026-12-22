@@ -13,7 +13,7 @@ import type { AuraRuntimeNodeRegistry, AuraSceneNode, AuraSceneSnapshot, Product
 import type { RuntimeMaterialChange } from "../app/runtimeNodes.js";
 import type { DynamicTransformReader, DynamicTransformSample, RetainedDrawItem, RetainedDrawItemDescriptor, RetainedSceneDrawList, createRetainedSceneCache } from "./retainedScene.js";
 import { lookAtMat4Into, multiplyMat4Into } from "./retainedScene.js";
-import { authoredPostContextFor } from "../postBridge.js";
+import { authoredPostContextFor, postLutRevision } from "../postBridge.js";
 import { getRootPerformanceQuality, getRootRenderSource, ownedRootRenderSourceOverlay } from "../RootRuntimeSupport.js";
 import { prd07FogRuntimeState } from "./fog.js";
 import { isAuraTextureRef } from "../materials/textureBinding.js";
@@ -87,6 +87,7 @@ export function createRetainedFramePath(ctx: RetainedFramePathContext) {
     readonly clippingVersion: number;
     readonly liveNodesRef: readonly AuraSceneNode[];
     readonly postContextRef: ReturnType<typeof authoredPostContextFor>;
+    readonly postLutRevision: number;
     readonly postCustomPassCount: number;
     readonly postQualityTier: unknown;
     readonly perfQualityRef: ReturnType<typeof getRootPerformanceQuality>;
@@ -567,6 +568,7 @@ export function createRetainedFramePath(ctx: RetainedFramePathContext) {
       clippingVersion: retainedSubOwner?.clippingVersion ?? 0,
       liveNodesRef: snapshot.nodes,
       postContextRef: postCtx,
+      postLutRevision: postLutRevision(),
       postCustomPassCount: (postCtx as { customPasses?: readonly unknown[] } | null)?.customPasses?.length ?? 0,
       postQualityTier: (postCtx as { qualityTier?: unknown } | null)?.qualityTier,
       perfQualityRef: htmlCanvas ? getRootPerformanceQuality(htmlCanvas) : undefined,
@@ -639,6 +641,7 @@ export function createRetainedFramePath(ctx: RetainedFramePathContext) {
     const postCtx = authoredPostContextFor(canvas);
     if (
       postCtx !== state.postContextRef ||
+      postLutRevision() !== state.postLutRevision ||
       ((postCtx as { customPasses?: readonly unknown[] } | null)?.customPasses?.length ?? 0) !== state.postCustomPassCount ||
       (postCtx as { qualityTier?: unknown } | null)?.qualityTier !== state.postQualityTier ||
       (htmlCanvas ? getRootPerformanceQuality(htmlCanvas) : undefined) !== state.perfQualityRef

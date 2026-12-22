@@ -138,7 +138,9 @@ ${WGSL_VARYINGS}
   out.uv = a_uv;
   out.local = a_position.xy;
   out.world = (aura.u_modelMatrix * vec4<f32>(a_position, 1.0)).xyz;
-  out.position = aura.u_modelViewProjection * vec4<f32>(a_position, 1.0);
+  // Clip z from WebGL's [-w, w] to WebGPU's [0, w]; without it the surface covers whatever stands in front of it.
+  let clip = aura.u_modelViewProjection * vec4<f32>(a_position, 1.0);
+  out.position = vec4<f32>(clip.xy, (clip.z + clip.w) * 0.5, clip.w);
   return out;
 }
 `;

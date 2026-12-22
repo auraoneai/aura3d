@@ -407,9 +407,9 @@ fn fs_motion_neighbor(@builtin(position) position: vec4<f32>) -> @location(0) ve
 }`;
 
 /**
- * McGuire reconstruction along the neighbourhood-max velocity with a soft
- * 0.05 m depth compare. Port of MB_RECONSTRUCT_GLSL; linear depth is decoded
- * from the depth attachment per tap instead of a linear-depth target.
+ * McGuire reconstruction along the neighbourhood-max velocity: a tap in front counts as far as its own motion
+ * reaches, a tap behind as far as the pixel's motion reaches. Port of MB_RECONSTRUCT_GLSL; linear depth is decoded
+ * from the depth attachment per tap instead of a linear-depth target, and tile velocities are already in pixels.
  */
 export function webgpuMotionReconstructFragment(multisampled: boolean): string {
   return memo(`webgpuMotionReconstructFragment:${multisampled}`, () => /* wgsl */ `${DECODE_STRUCT_WGSL}
@@ -422,8 +422,23 @@ struct MotionBlur {
 @group(0) @binding(2) var colorTex: texture_2d<f32>;
 @group(0) @binding(3) var neighborTex: texture_2d<f32>;
 ${depthBinding(4, multisampled)}
+@group(0) @binding(5) var velocityTex: texture_2d<f32>;
 ${LOAD_DEPTH_WGSL}
 ${decodeFunctionsWgsl("u.decode")}
+
+fn motionPixels(velocity: vec2<f32>, size: vec2<f32>) -> vec2<f32> {
+  let px = clamp(velocity, vec2<f32>(-1e10), vec2<f32>(1e10)) * clamp(u.blur.x, -1e10, 1e10);
+  let component = max(abs(px.x), abs(px.y));
+  if (component == 0.0) { return vec2<f32>(0.0); }
+  let direction = px / component;
+  let maxLen = clamp(u.blur.y, 0.0, 2.0 * length(size));
+  return direction * min(component, maxLen / length(direction));
+}
+fn reachAt(pixel: vec2<i32>, size: vec2<f32>) -> f32 {
+  return 0.5 * length(motionPixels(textureLoad(velocityTex, pixel, 0).rg * size, size));
+}
+fn motionCone(d: f32, reach: f32) -> f32 { return clamp(1.0 - d / max(reach, 1e-4), 0.0, 1.0); }
+fn motionCylinder(d: f32, reach: f32) -> f32 { return 1.0 - smoothstep(0.95 * reach, 1.05 * reach + 1e-4, d); }
 
 fn linearAtPixel(pixel: vec2<i32>, size: vec2<f32>) -> f32 {
   let uv = vec2<f32>((f32(pixel.x) + 0.5) / size.x, 1.0 - (f32(pixel.y) + 0.5) / size.y);
@@ -442,23 +457,16 @@ fn fs_motion_reconstruct(@builtin(position) position: vec4<f32>) -> @location(0)
   let zSelf = linearAtPixel(pixel, size);
   let neighborMax = vec2<i32>(textureDimensions(neighborTex)) - vec2<i32>(1);
   let tile = clamp(pixel / max(i32(u.blur.w + 0.5), 1), vec2<i32>(0), neighborMax);
-  // Carry the winning sample position so an unrelated plane stays stationary.
-  let winner = textureLoad(neighborTex, tile, 0);
-  let origin = clamp(vec2<i32>(winner.zw), vec2<i32>(0), sizeI - vec2<i32>(1));
-  if (abs(linearAtPixel(origin, size) - zSelf) >= 0.05) { return src; }
-  let velocity = clamp(winner.rg, vec2<f32>(-1e10), vec2<f32>(1e10));
-  var velocityPx = velocity * clamp(u.blur.x, -1e10, 1e10);
-  let component = max(abs(velocityPx.x), abs(velocityPx.y));
-  if (component == 0.0) { return src; }
-  let direction = velocityPx / component;
-  let maxLen = clamp(u.blur.y, 0.0, 2.0 * length(size));
-  velocityPx = direction * min(component, maxLen / length(direction));
-  var sum = vec4<f32>(0.0);
-  var wsum = 0.0;
+  let neighbor = motionPixels(textureLoad(neighborTex, tile, 0).rg, size);
+  if (dot(neighbor, neighbor) < 0.25) { return src; }
+  let reachSelf = reachAt(pixel, size);
+  var wsum = 1.0 / max(reachSelf, 0.5);
+  var sum = src * wsum;
   for (var i = 0; i < 16; i = i + 1) {
     if (i >= samples) { break; }
     let t = (f32(i) + 0.5) / f32(samples) - 0.5;
-    let pos = clamp(vec2<f32>(pixel) + velocityPx * t, vec2<f32>(0.0), size - vec2<f32>(1.0));
+    let d = length(neighbor) * abs(t);
+    let pos = clamp(vec2<f32>(pixel) + neighbor * t, vec2<f32>(0.0), size - vec2<f32>(1.0));
     let base = vec2<i32>(floor(pos));
     let fraction = fract(pos);
     for (var y = 0; y < 2; y = y + 1) {
@@ -466,8 +474,10 @@ fn fs_motion_reconstruct(@builtin(position) position: vec4<f32>) -> @location(0)
         let coverage = select(fraction.x, 1.0 - fraction.x, x == 0) * select(fraction.y, 1.0 - fraction.y, y == 0);
         if (coverage <= 0.0) { continue; }
         let tapPx = clamp(base + vec2<i32>(x, y), vec2<i32>(0), sizeI - vec2<i32>(1));
-        let zTap = linearAtPixel(tapPx, size);
-        let w = coverage * clamp(1.0 - abs(zTap - zSelf) / 0.05, 0.0, 1.0);
+        let ahead = (zSelf - linearAtPixel(tapPx, size)) / 0.05;
+        let reachTap = reachAt(tapPx, size);
+        let w = coverage * (clamp(1.0 + ahead, 0.0, 1.0) * motionCone(d, reachTap) + clamp(1.0 - ahead, 0.0, 1.0) * motionCone(d, reachSelf)
+          + 2.0 * motionCylinder(d, reachTap) * motionCylinder(d, reachSelf));
         var sampleColor = textureLoad(colorTex, tapPx, 0);
         if (src.a <= 1.0) { sampleColor.a = clamp(sampleColor.a, 0.0, 1.0); }
         sum = sum + sampleColor * w;
@@ -475,7 +485,7 @@ fn fs_motion_reconstruct(@builtin(position) position: vec4<f32>) -> @location(0)
       }
     }
   }
-  let filtered = select(src, sum / wsum, wsum > 0.0);
+  let filtered = sum / wsum;
   return select(filtered, vec4<f32>(filtered.rgb, src.a), src.a > 1.0);
 }
 `);

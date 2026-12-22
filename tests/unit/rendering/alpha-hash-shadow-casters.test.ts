@@ -228,6 +228,12 @@ describe("custom shader casters", () => {
     } finally { material.dispose(); geometry.dispose(); mock.dispose(); }
   });
 
+  it("reads window depth and the hash texel from a position builtin inside the entry's input struct", () => {
+    const wrapped = wrapWgslFragment("struct In { @builtin(position) position: vec4<f32>, @location(0) uv: vec2<f32> };\n@fragment fn fs_main(input: In) -> @location(0) vec4<f32> { return vec4<f32>(input.uv, 0.0, 0.5); }") as string;
+    expect(wrapped).toContain("a3dDepthAlphaHashTexel(input.position.xy)");
+    expect(wrapped).toContain("vec4<f32>(vec3<f32>(input.position.z), 1.0)");
+  });
+
   it("wrap GLSL and WGSL fragments and refuse unwrappable ones with a reason", () => {
     expect(wrapGlslFragment("out vec4 a; out vec4 b; void main() {}")).toMatchObject({ reason: expect.stringMatching(/none at layout\(location = 0\)/) });
     expect(wrapGlslFragment("out ivec4 c; void main() { c = ivec4(1); }")).toMatchObject({ reason: expect.stringMatching(/integer/) });

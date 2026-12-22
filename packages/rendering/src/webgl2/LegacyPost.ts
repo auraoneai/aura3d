@@ -4004,8 +4004,8 @@ export function executePostGraphWebGL2(
       ...(ldrTailTarget ?? request.outputTarget ? { outputTarget: ldrTailTarget ?? request.outputTarget } : {}),
       toneMappingDefaults: { outputColorSpace: "srgb", ...(needsTail && materialSource ? { deferMaterialOutput: true } : {}) },
       depthRange: {
-        near: request.depthRange?.near ?? request.pipeline.depthRange.near,
-        far: request.depthRange?.far ?? request.pipeline.depthRange.far
+        near: request.depthRange?.near ?? request.pipeline.depthRange?.near ?? 0.1,
+        far: request.depthRange?.far ?? request.pipeline.depthRange?.far ?? 1000
       },
       ...(afterBloomStage ? {
         afterBloom: (input: LdrPresentColorInput) => {

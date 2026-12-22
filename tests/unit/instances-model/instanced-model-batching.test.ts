@@ -5,7 +5,7 @@
  * kit and the builder normalization.
  */
 import { describe, expect, it } from "vitest";
-import { Geometry, PBRMaterial, type RenderItem } from "../../../packages/rendering/src/index.js";
+import { Geometry, PBRMaterial, IndexBuffer, RenderPipeline, VertexBuffer, VertexFormat, type RenderItem } from "../../../packages/rendering/src/index.js";
 import {
   disposeInstancedModelBatch,
   expandInstancedModelBatch,
@@ -80,6 +80,15 @@ describe("per-instance LOD", () => {
       expect(instanceCount(lod1, () => true)).toBe(3);
       expect(triangleCount(lod1[0]!.geometry)).toBeLessThan(triangleCount(lod0[0]!.geometry));
       expect(triangleCount(lod1[0]!.geometry)).toBeGreaterThan(triangleCount(lod0[0]!.geometry) * 0.2);
+    } finally { disposeInstancedModelBatch(key); }
+  });
+
+  it("gives every draw its own temporal object, whatever key the model's template carries", () => {
+    const key = {}, input = frame({ lod: { levels: [{ maxDistance: 25 }, { maxDistance: 60 }] } });
+    const items = expandInstancedModelBatch(key, { ...input, templates: input.templates.map((template) => ({ ...template, temporalObjectKey: key })) });
+    try {
+      expect(items.length).toBeGreaterThan(1);
+      expect(new Set(items.map((item) => item.temporalObjectKey)).size).toBe(items.length);
     } finally { disposeInstancedModelBatch(key); }
   });
 
@@ -182,6 +191,26 @@ describe("geometry kit", () => {
     expect(triangleCount(reduced)).toBeLessThanOrEqual(triangleCount(source) * 0.5);
     expect(triangleCount(reduced)).toBeGreaterThan(triangleCount(source) * 0.15);
     expect(reduced.vertexBuffer.format.attributes.map((a) => a.semantic)).toEqual(source.vertexBuffer.format.attributes.map((a) => a.semantic));
+  });
+
+  it("never merges vertices of different texture islands, so palette colours stay on their parts", () => {
+    // Two spheres in one mesh, each mapped to its own palette cell.
+    const part = Geometry.uvSphere(0.5, 32, 16);
+    const count = part.vertexBuffer.vertexCount, format = VertexFormat.P3N3T2;
+    const buffer = new VertexBuffer(format, count * 2);
+    const index: number[] = [];
+    for (const [copy, u] of [[0, 0.1], [1, 0.9]] as const) {
+      for (let v = 0; v < count; v += 1) for (const { semantic } of format.attributes) {
+        const value = semantic === "uv" ? [u, 0.5] : [...part.vertexBuffer.getAttribute(v, semantic)];
+        buffer.setAttribute(copy * count + v, semantic, semantic === "position" ? [value[0]! + copy * 0.3, value[1]!, value[2]!] : value);
+      }
+      for (const i of part.indexBuffer!.data) index.push(i + copy * count);
+    }
+    const reduced = clusteredLodGeometry(new Geometry(buffer, new IndexBuffer(Uint32Array.from(index), count * 2), "triangles"), 0.2);
+    expect(triangleCount(reduced)).toBeLessThan(index.length / 3 * 0.25);
+    for (let v = 0; v < reduced.vertexBuffer.vertexCount; v += 1) {
+      expect([0.1, 0.9].some((u) => Math.abs(reduced.vertexBuffer.getAttribute(v, "uv")[0]! - u) < 1e-3)).toBe(true);
+    }
   });
 
   it("merges mirrored copies with flipped winding", () => {
@@ -298,7 +327,8 @@ describe("WebGPU GPU-driven path", () => {
   it("forward draw commands become indirect for GPU instance streams", async () => {
     const { createForwardDrawCommand } = await import("../../../packages/rendering/src/forward/DrawSubmit.js");
     const indirect = { buffer: { id: 1 } as never, offset: 20 };
-    const command = createForwardDrawCommand({ createDrawCommand: (c: object) => c } as never, Geometry.litPlane(), 10, { start: 0, count: 6 },
+    const pipeline = new RenderPipeline({ shader: { disposed: false, reflection: { attributes: new Set() } } as never, vertexFormat: Geometry.litPlane().vertexBuffer.format, topology: "triangles" } as never);
+    const command = createForwardDrawCommand(pipeline, Geometry.litPlane(), 10, { start: 0, count: 6 },
       { item: { instanceTransforms: new Float32Array(160) } as never, vertexBuffer: {} as never, indexBuffer: {} as never, drawRange: { start: 0, count: 6 }, uniforms: new Map(), instanceBinding: { count: 10, attributes: [], indirect } });
     expect(command.indirect).toEqual(indirect);
     expect(command.instanceCount).toBeUndefined();

@@ -98,7 +98,7 @@ export const SHADOWS_2_CASES: readonly VerifyCase[] = [
   {
     id: "tube-pcss",
     title: "tube light: penumbra stretched along the tube axis",
-    build: () => pcssStage(lights.area({ name: "tube", shape: "tube", size: [2.4, 0.05], position: [0, 3, 0.4], direction: [0, -1, -0.13], up: [0, 0, 1], intensity: 22, shadow: true })),
+    build: () => pcssStage(lights.area({ name: "tube", shape: "tube", size: [2.4, 0.05], position: [0, 3, 0.4], direction: [0, -1, -0.13], up: [0, 0, 1], intensity: 160, shadow: true })),
     frameBudgetMs: { webgl2: 10, webgpu: 9 },
     criteria: [
       "the post's shadow is soft along the tube axis (left-right on screen) and much sharper across it",

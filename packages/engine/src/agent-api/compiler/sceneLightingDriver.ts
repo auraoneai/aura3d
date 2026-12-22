@@ -37,7 +37,7 @@ import {
 } from "@aura3d/rendering/lighting";
 import type { AuraSceneLightingLightmapReport, AuraSceneLightingReport, AuraSceneNode } from "../nodes/types.js";
 import { ADVANCED_LIGHTING_PREPARE_FRAME, advancedLightingOrigin, type AdvancedLightingPrepareFrame } from "./advancedLightingBridge.js";
-import { itemWorldMatrix, lightmapIneligibility, prepareLightmapTarget, startLightmapBake } from "./sceneLightmaps.js";
+import { denoiseLightmap, itemWorldMatrix, lightmapIneligibility, prepareLightmapTarget, startLightmapBake } from "./sceneLightmaps.js";
 import type { Geometry, Texture } from "@aura3d/rendering";
 import type { NativeBakedLightmapRenderData } from "@aura3d/rendering/lighting";
 import { sceneLightingNodes, voxelReflectionNodes } from "./sceneLighting.js";
@@ -62,6 +62,8 @@ export interface SceneLightingDriver {
   /** Wrap one frame's source; returns the source unchanged when nothing is active. */
   wrapSource<T extends RenderSource>(source: T): T;
   report(): SceneLightingReport;
+  /** True while a build or bake is pending or the traced light has not converged: a still scene must keep drawing. */
+  settling(): boolean;
   dispose(): void;
 }
 
@@ -170,6 +172,10 @@ interface LightmapState {
 export const SYNC_BVH_TRIANGLES = 131072;
 /** WebGPU ray budget per millisecond of a node's update budget (primary rays; shadow rays come on top). */
 const GPU_RAYS_PER_MS = 400_000;
+/** Updates after a scene, light or texture change before a still scene's probes and voxel caches count as converged. */
+const CONVERGE_UPDATES = 240;
+/** Radiance-cache passes a cache that never updates (`dynamicUpdate: false`) runs, and a still scene waits for. */
+const STATIC_CACHE_PASSES = 24;
 /** Samples per texel per GPU lightmap pass. */
 const GPU_LIGHTMAP_PASS_SAMPLES = 8;
 
@@ -209,7 +215,8 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
     resolution: low ? 16 : (cacheConfig.resolution ?? 32),
     bounces: cacheConfig.bounces ?? 2,
     energyConservation: cacheConfig.energyConservation ?? 0.85,
-    gatherRays: cacheConfig.gatherRays ?? (low ? 4 : 8)
+    gatherRays: cacheConfig.gatherRays ?? (low ? 4 : 8),
+    receivers: true
   }) : null;
   const cacheBudgetMs = Math.max(0.05, (cacheConfig?.budgetMs ?? 2) * (low ? 0.5 : 1));
   // --- Voxel reflections: share the radiance cache when one exists, else own a reflection volume -------------
@@ -264,6 +271,7 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
   // A scene or light change invalidates radiance: run full probe updates for a few frames to re-converge quickly.
   let warmFrames = 0;
   let lastFrameIndex = -1;
+  let convergeLeft = 0;
   let lastTracerBuild = -Infinity;
   // Lightmap bakes restart only after the scene and lights have been still for this many frames.
   const RELIGHT_SETTLE_FRAMES = 10;
@@ -443,7 +451,7 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
       const scale = Math.PI / count;
       pixels[i * 3] = accum[k * 4]! * scale; pixels[i * 3 + 1] = accum[k * 4 + 1]! * scale; pixels[i * 3 + 2] = accum[k * 4 + 2]! * scale;
     }
-    const map = createProgressiveLightmapRenderData({ width: atlas.width, height: atlas.height, pixels, coverage: g.coverage, uvChannel: 1, gutter: atlas.gutter, texelDensity: atlas.texelDensity });
+    const map = createProgressiveLightmapRenderData({ width: atlas.width, height: atlas.height, pixels: denoiseLightmap(atlas, pixels, g.coverage), coverage: g.coverage, uvChannel: 1, gutter: atlas.gutter, texelDensity: atlas.texelDensity });
     // Applied at the next prepare: the current frame may still be drawing with the previous map.
     g.pending?.map.texture.dispose();
     g.pending = { map, samples: Math.min(bakeSamples, (pass + 1) * gather.samplesPerPass) };
@@ -557,7 +565,8 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
       }
       if (state.job.status === "complete") {
         state.map?.texture.dispose();
-        state.map = state.job.createRenderData();
+        const baked = state.job.result();
+        state.map = createProgressiveLightmapRenderData({ ...baked, pixels: denoiseLightmap(state.prepared.atlas, baked.irradiance, baked.coverage) });
         state.mapSamples = state.jobSamples;
         state.job = null;
       }
@@ -584,7 +593,7 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
       if (!t.hasScene) return true;
       const started = performance.now();
       if (gpuDdgi) gpuDdgi.update();
-      if (cache && gpuCache && (cacheDynamic || !cacheBuilt || gpuCache.completedPasses < cache.bounces + 1)) {
+      if (cache && gpuCache && (cacheDynamic || !cacheBuilt || gpuCache.receiverPasses < STATIC_CACHE_PASSES)) {
         if (!cacheBuilt || (cacheDynamic && sceneChanged)) { cache.rebuild(trace!.geometry); gpuCache.rebuild(); cacheBuilt = true; }
         gpuCache.update();
       }
@@ -636,10 +645,11 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
     const nextLights = lightSignature(traced);
     const lightsChanged = nextLights !== lightKey;
     // A light change is absorbed by the budgeted updates (hysteresis); only the first frame warms at full rate.
-    if (lightsChanged) lightKey = nextLights;
+    if (lightsChanged) { lightKey = nextLights; cache?.lightsChanged(); gpuCache?.lightsChanged(); }
     // One update per frame: reflection-probe faces and extra views of the same frame reuse it.
     if (trace && frame.frameIndex !== lastFrameIndex) {
       lastFrameIndex = frame.frameIndex;
+      convergeLeft = sceneChanged || lightsChanged ? CONVERGE_UPDATES : Math.max(0, convergeLeft - 1);
       const started = performance.now();
       // A moved occluder or light restarts every bake once the scene has settled (a mesh's own move re-atlases
       // just that mesh); the previous maps stay applied meanwhile.
@@ -650,14 +660,14 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
         const tracer = trace.tracer;
         if (field) {
           // While warming, update every probe so the first frames already carry indirect light.
-          const summary = field.update(tracer, traced, warmFrames > 0 ? 1e9 : budgetMs, warmFrames > 0 ? field.volume.totalProbes : undefined);
+          const summary = field.update(tracer, traced, warmFrames > 0 ? 1e9 : budgetMs, warmFrames > 0 ? field.volume.totalProbes : undefined, true);
           ddgiProbesPerFrame = summary.probesUpdated;
         }
         if (reflOwnsCache && reflCache && (frame.frameIndex % reflInterval === 0 || !reflBuilt)) {
           if (!reflBuilt || sceneChanged) { reflCache.rebuild(trace.geometry); reflBuilt = true; }
           reflCache.update(tracer, traced, reflBudgetMs);
         }
-        if (cache && (cacheDynamic || !cacheBuilt || cache.completedPasses < cache.bounces + 1)) {
+        if (cache && (cacheDynamic || !cacheBuilt || cache.receiverPasses < STATIC_CACHE_PASSES)) {
           if (!cacheBuilt || (cacheDynamic && sceneChanged)) { cache.rebuild(trace.geometry); cacheBuilt = true; }
           const cacheStarted = performance.now();
           cache.update(tracer, traced, cacheBudgetMs);
@@ -777,6 +787,14 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
         return previous ? previous(kept, frame, stage, keptBefore) : kept;
       };
       return { ...source, [ADVANCED_LIGHTING_PREPARE_FRAME]: chained };
+    },
+    settling(): boolean {
+      if (disposed) return false;
+      if (buildPending || readyBuild !== null || texturesLanded || texelRequests.size > 0) return true;
+      if (!trace) return false;
+      return relightPending || ((field !== null || cache !== null || reflCache !== null) && convergeLeft > 0)
+        || (cache !== null && cacheBuilt && (gpuActive() && gpuCache ? gpuCache.receiverPasses : cache.receiverPasses) < STATIC_CACHE_PASSES)
+        || [...lightmaps.values()].some((state) => !state.error && (state.job !== null || state.mapSamples < bakeSamples || Boolean(state.gpu?.pending)));
     },
     report(): SceneLightingReport {
       const onGpu = gpuActive();

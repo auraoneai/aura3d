@@ -146,7 +146,7 @@ export function simDriverOf(node: unknown): AuraSimDriver | undefined {
 /* Node world transform (translation, rotation, uniform scale)               */
 /* ------------------------------------------------------------------------- */
 
-interface SimTransform { readonly p: AuraVec3; readonly q: readonly [number, number, number, number]; readonly s: number; readonly identity: boolean }
+export interface SimTransform { readonly p: AuraVec3; readonly q: readonly [number, number, number, number]; readonly s: number; readonly identity: boolean }
 const IDENTITY: SimTransform = { p: [0, 0, 0], q: [0, 0, 0, 1], s: 1, identity: true };
 
 function handleTransform(handle: AuraRuntimeNodeHandle): SimTransform {
@@ -180,7 +180,6 @@ interface ActiveCollider { readonly collider: Collider; readonly body: RigidBody
 /** Result of one collision pass, for tests and stats. */
 export interface AuraSimCollisionStats { readonly colliders: number; readonly contacts: number }
 
-export type { SimTransform };
 
 export interface SimPointSet {
   /** Local-space xyz positions (mutated in place). */
@@ -298,6 +297,46 @@ export function resolveCoupling(options: AuraSimCouplingOptions | undefined, def
 }
 
 /* ------------------------------------------------------------------------- */
+/* Analytic colliders for GPU contact passes                                 */
+/* ------------------------------------------------------------------------- */
+
+/** One world collider in a solver's local space: the shapes a compute shader projects out of in closed form. */
+export interface AuraSimAnalyticCollider {
+  readonly shape: "sphere" | "box" | "capsule";
+  readonly position: AuraVec3;
+  readonly rotation: readonly [number, number, number, number];
+  /** sphere: radius; box: half extents; capsule (local Y axis): radius, half height. */
+  readonly dimensions: AuraVec3;
+}
+
+/** The app's solid colliders as analytic shapes in the space of `transform`, or `undefined` when one has no closed form. */
+export function analyticColliders(world: AuraSimColliderWorld | undefined, transform: SimTransform, limit: number): AuraSimAnalyticCollider[] | undefined {
+  const out: AuraSimAnalyticCollider[] = [];
+  if (!world) return out;
+  const q = transform.q, inv: readonly [number, number, number, number] = [-q[0], -q[1], -q[2], q[3]], k = 1 / (transform.s || 1);
+  for (const collider of world.colliders()) {
+    if (collider.sensor) continue;
+    const body = world.getBody(collider.bodyId);
+    if (!body) continue;
+    const shape = collider.shape;
+    const dimensions: AuraVec3 | undefined = shape.kind === "sphere" ? [shape.radius * k, 0, 0]
+      : shape.kind === "box" ? [shape.halfExtents[0] * k, shape.halfExtents[1] * k, shape.halfExtents[2] * k]
+      : shape.kind === "capsule" ? [shape.radius * k, shape.halfHeight * k, 0] : undefined;
+    if (!dimensions || out.length === limit) return undefined;
+    rotate(inv, body.position[0] - transform.p[0], body.position[1] - transform.p[1], body.position[2] - transform.p[2], tmpA);
+    const r = body.rotation, [ax, ay, az, aw] = inv;
+    out.push({
+      shape: shape.kind as AuraSimAnalyticCollider["shape"],
+      position: [tmpA[0]! * k, tmpA[1]! * k, tmpA[2]! * k],
+      rotation: [aw * r[0] + ax * r[3] + ay * r[2] - az * r[1], aw * r[1] - ax * r[2] + ay * r[3] + az * r[0],
+        aw * r[2] + ax * r[1] - ay * r[0] + az * r[3], aw * r[3] - ax * r[0] - ay * r[1] - az * r[2]],
+      dimensions
+    });
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------------- */
 /* GPU solver binding (WebGPU compute with a CPU fallback)                   */
 /* ------------------------------------------------------------------------- */
 
@@ -341,6 +380,7 @@ export class GpuSolverBinding {
   ) {}
 
   prepare(context: AuraSimFrameContext, warnOnce: (code: string, message: string) => void): void {
+    if (context.backend === "pending") return;
     const device = this.allowGpu && context.backend === "webgpu" ? context.gpuDevice : undefined;
     if (this.attachedDevice !== undefined && this.attachedDevice !== device) {
       try { this.solver.detachWebGpuDevice?.(); } catch { /* the device is already gone */ }
@@ -401,8 +441,8 @@ export abstract class SimDriverBase<TStats> implements AuraSimDriver {
   protected readonly coupling: Required<AuraSimCouplingOptions>;
   private manualSinceFrame = false;
   protected dirty = true;
-  private lastWorld: AuraSimColliderWorld | undefined;
-  private lastTransform: SimTransform = IDENTITY;
+  protected lastWorld: AuraSimColliderWorld | undefined;
+  protected lastTransform: SimTransform = IDENTITY;
   private readonly reported = new Set<string>();
   /** Collision stats of the latest step (for tests and diagnostics). */
   lastCollision: AuraSimCollisionStats = { colliders: 0, contacts: 0 };
@@ -457,7 +497,11 @@ export abstract class SimDriverBase<TStats> implements AuraSimDriver {
     this.gpu?.prepare(context, (code, message) => this.warnOnce(context, code, message));
   }
 
+  /** True when the GPU step itself keeps the sim out of every collider, so the CPU edit (and its rewind) is not needed. */
+  protected gpuCollides(_world: AuraSimColliderWorld | undefined, _transform: SimTransform): boolean { return false; }
+
   private collideGated(world: AuraSimColliderWorld | undefined, transform: SimTransform, dt: number): void {
+    if (this.gpu?.mode === "webgpu" && this.gpuCollides(world, transform)) return;
     if (this.gpu && !this.gpu.allowCpuEdit()) return;
     this.lastCollision = this.collide(world, transform, dt);
     if (this.lastCollision.contacts > 0) this.gpu?.afterCpuEdit();

@@ -318,7 +318,7 @@ const WEBGPU_NATIVE_COPY_FRAGMENT = `
 /** Detach the per-frame display-stage values from caller-owned objects. */
 function snapshotNativeDofDisplay(stages: NativeDofDisplayStages): NativeDofDisplayStages {
   const values = [stages.chromaticAberration?.intensity, ...(stages.vignette ? [stages.vignette.intensity, stages.vignette.smoothness,
-    stages.vignette.roundness, ...stages.vignette.color] : []), ...(stages.finalize ? Object.values(stages.finalize) : [])];
+    stages.vignette.roundness, ...stages.vignette.color] : []), ...(stages.finalize ? Object.values(stages.finalize).filter(value => typeof value !== "boolean") : [])];
   if (values.some(value => value !== undefined && (typeof value !== "number" || !Number.isFinite(value)))) {
     throw new RenderDeviceError("Native depth-of-field display stages require finite values", "WEBGPU_DOF_INVALID");
   }
@@ -992,6 +992,8 @@ export interface WebGPUNativePostFrame {
   readonly scopeId: object;
   readonly viewId: string | number;
   readonly frameId: number;
+  /** Frame number the noise patterns follow (default `frameId`). */
+  readonly noiseFrameId?: number;
   readonly timeSeconds?: number;
   readonly cameraCut?: boolean;
   readonly diagnosticToken?: PostDiagnosticToken;
@@ -1198,6 +1200,11 @@ class WebGPUShaderProgram implements RenderShaderProgram {
   public sharedUniformSizes: readonly number[] = [];
   /** 6.0 a3d_ssr: a portable program whose fragment also returns the SSR material guides (locations 1 and 2). */
   public writesSsrGuides = false;
+  /**
+   * A portable program whose stages never read `aura.<uniform>`. An automatic pipeline layout omits a binding no stage
+   * uses, while the draw always supplies the uniform buffer, so such a program needs an explicit layout.
+   */
+  public portableUniformUnused = false;
 
   constructor(
     public readonly id: number,
@@ -1570,6 +1577,12 @@ function uvComponentsMatch(components: number, location: number, expected: numbe
   if (location !== 2 && location !== 7 && location !== 13 && location !== 15) return components === expected;
   return wide?.includes(location) ? components === 4 : components === 2 || components === 4;
 }
+
+/** Bind group 2 of a weighted-transparency phase: its controls and the opaque depth (`WEIGHTED_DEPTH_WGSL`). */
+const WEIGHTED_DEPTH_GROUP: readonly WebGPUBindGroupLayoutEntryLike[] = [
+  { binding: 0, visibility: 2, buffer: { type: "uniform" } },
+  { binding: 1, visibility: 2, texture: { sampleType: "depth", viewDimension: "2d" } }
+];
 
 export class WebGPUDevice implements RenderDevice {
   get maxShadowAtlasSize(): number {
@@ -2154,7 +2167,9 @@ export class WebGPUDevice implements RenderDevice {
         // Lets r11f_g11f_b10f be a render-target format where the adapter offers it.
         "rg11b10ufloat-renderable",
         // fp16 WGSL for the FFX / OIDN progressive beauty denoiser (`renderer.pathTrace({ denoise: "oidn" })`).
-        "shader-f16"
+        "shader-f16",
+        // Lets float32 maps (shadow depth, linear depth, DDGI probe atlases) bind to filtering layouts.
+        "float32-filterable"
       ];
       const requestedFeatures = !options.device
         ? [...requiredFeatures, ...optionalFeatures.filter((feature) => Boolean(adapter.features?.has(feature)) && !requiredFeatures.includes(feature))]
@@ -3525,6 +3540,7 @@ export class WebGPUDevice implements RenderDevice {
         // and deferred passes. Multisampled targets still reject `depth: "texture"`.
         ...(supportsNativeRenderPipeline ? ["depth-textures" as const, "float-blending" as const, "half-float-blending" as const] : []),
         ...(supportsNativeRenderPipeline ? ["native-render-pipeline" as const] : []),
+        ...(supportsNativeRenderPipeline && device.features?.has("float32-filterable") ? ["float32-filterable-textures" as const] : []),
         ...(weightedBindings ? ["weighted-transparency-bindings" as const] : []),
         ...(hasNativeSampledTextureBinding(device) ? ["native-sampled-textures" as const] : []),
         ...(supportsNativeTextureReadback ? ["native-texture-readback" as const] : []),
@@ -3552,7 +3568,8 @@ export class WebGPUDevice implements RenderDevice {
   }
 
   private allocateBuffer(usage: BufferUsage, byteLength: number, initialData: ArrayBufferView | undefined, nativeUsage: number): RenderBuffer {
-    this.assertAlive();
+    // No recorded draw can read a buffer that does not exist yet, so the open batch stays open.
+    this.assertUsableKeepingDrawBatch();
     if (byteLength <= 0 || !Number.isInteger(byteLength)) {
       throw new RenderDeviceError("Buffer byteLength must be a positive integer", "INVALID_BUFFER_SIZE", { byteLength });
     }
@@ -3751,6 +3768,8 @@ export class WebGPUDevice implements RenderDevice {
     shader.nativeInputs = nativeVertexInputs(nativeSources.vertex, nativeSources.entryPoints[0]);
     shader.sharedUniformSizes = Object.freeze([...(sources.webgpu?.sharedUniformSizes ?? [])]);
     shader.writesSsrGuides = nativeSources.uniformLayout === "portable" && sources.webgpu?.ssrGuides === true;
+    shader.portableUniformUnused = nativeSources.uniformLayout === "portable"
+      && ![nativeSources.vertex, nativeSources.fragment].some((code) => /\baura\s*\./.test(code.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "")));
     shader.projectionOverride = declaresZeroToOneProjectionOverride(nativeSources.vertex);
     this.shaders.add(shader);
     if (nativeSources.weighted) this.#weightedShaders.add(shader);
@@ -6839,9 +6858,11 @@ export class WebGPUDevice implements RenderDevice {
 
   /**
    * Depth-only view of a single-sample hardware depth attachment, for the
-   * native ambient-occlusion passes, plus the attachment's encoding.
+   * native ambient-occlusion passes, plus the attachment's encoding. Passes that linearize through
+   * `webgpuAoLinearDepthFragment` also accept a logarithmic frame.
    */
-  private nativeAmbientOcclusionDepth(depthSource: RenderTarget, pass: string, allowMultisampled = false): { readonly view: unknown; readonly reversed: boolean; readonly multisampled: boolean } {
+  private nativeAmbientOcclusionDepth(depthSource: RenderTarget, pass: string, allowMultisampled = false, allowLogarithmic = false):
+    { readonly view: unknown; readonly reversed: boolean; readonly multisampled: boolean; readonly logRange?: { readonly near: number; readonly far: number } } {
     const target = this.requireRenderTarget(depthSource);
     // A 4x attachment carries TEXTURE_BINDING too; it is read as a multisampled depth texture.
     const multisampled = allowMultisampled && target.sampleCount === 4 && Boolean(target.multisampledDepthTexture && !target.multisampledDepthTexture.disposed);
@@ -6849,10 +6870,11 @@ export class WebGPUDevice implements RenderDevice {
       throw new RenderDeviceError(`Native WebGPU ${pass} requires a single-sample sampleable depth attachment`, "WEBGPU_AO_DEPTH_UNAVAILABLE", { pass, label: target.label });
     }
     const mode = this.depthConvention.mode;
-    if (mode !== "standard" && mode !== "reversed") {
+    const logRange = mode === "logarithmic" && allowLogarithmic ? this.depthConvention.logRange : undefined;
+    if (mode !== "standard" && mode !== "reversed" && !logRange) {
       throw new RenderDeviceError(`Native WebGPU ${pass} does not decode ${mode} depth`, "WEBGPU_AO_DEPTH_ENCODING_UNSUPPORTED", { pass, mode });
     }
-    return { view: this.depthOnlyView(target.nativeDepthTexture), reversed: mode === "reversed", multisampled };
+    return { view: this.depthOnlyView(target.nativeDepthTexture), reversed: mode === "reversed", multisampled, ...(logRange ? { logRange } : {}) };
   }
 
   /** The fused-chain `ssao` pass (WGSL twin of the WebGL2 kernel) on display-space color. */
@@ -6966,7 +6988,7 @@ export class WebGPUDevice implements RenderDevice {
       } else {
         const f = stages.finalize!;
         fragment = NATIVE_DOF_FINALIZE_WGSL; entryPoint = "fs_dof_finalize";
-        uniforms = new Float32Array([frameIndex, f.grainIntensity, f.grainSize, f.grainLuminanceResponse]);
+        uniforms = new Float32Array([f.dither === false ? -1 - frameIndex : frameIndex, f.grainIntensity, f.grainSize, f.grainLuminanceResponse]);
       }
       this.runWebGPUFullscreenPass({ label: `webgpu-dof-${stage}`, fragment, entryPoint, uniforms, views: [src.nativeView], target: out });
       return out;
@@ -6987,8 +7009,8 @@ export class WebGPUDevice implements RenderDevice {
     if (!src.nativeView || depthSource.width !== src.width || depthSource.height !== src.height) {
       throw new RenderDeviceError("Screen lighting needs matching color and depth", "WEBGPU_AO_DEPTH_UNAVAILABLE");
     }
-    const depth = this.nativeAmbientOcclusionDepth(depthSource, light.kind, true);
-    const linearUniforms = packWebGPUAoLinearDepthUniforms({ ...camera, reversed: depth.reversed });
+    const depth = this.nativeAmbientOcclusionDepth(depthSource, light.kind, true, true);
+    const linearUniforms = packWebGPUAoLinearDepthUniforms({ ...camera, reversed: depth.reversed, ...(depth.logRange ? { logRange: depth.logRange } : {}) });
     const uniforms = screenLightUniforms(light, camera.projectionMatrix, camera.orthographic);
     const scratch: RenderTarget[] = [];
     const acquire = (label: string, linear = false) => {
@@ -7060,10 +7082,10 @@ export class WebGPUDevice implements RenderDevice {
     }
     const inverse = camera.projectionMatrixInverse ? Array.from({ length: 16 }, (_value, index) => Number(camera.projectionMatrixInverse![index])) : invertMat4(projection as unknown as Mat4);
     const options = normalizeWebGPUGtaoOptions(request.options);
-    const depth = this.nativeAmbientOcclusionDepth(depthSource, "ambient-occlusion", true);
+    const depth = this.nativeAmbientOcclusionDepth(depthSource, "ambient-occlusion", true, true);
     let linearUniforms: Float32Array, gtaoUniforms: Float32Array;
     try {
-      linearUniforms = packWebGPUAoLinearDepthUniforms({ near: camera.near, far: camera.far, orthographic: camera.orthographic, reversed: depth.reversed });
+      linearUniforms = packWebGPUAoLinearDepthUniforms({ near: camera.near, far: camera.far, orthographic: camera.orthographic, reversed: depth.reversed, ...(depth.logRange ? { logRange: depth.logRange } : {}) });
       gtaoUniforms = packWebGPUGtaoUniforms({ projectionMatrix: projection, projectionMatrixInverse: inverse, orthographic: camera.orthographic }, options, frameIndex);
     } catch (error) {
       throw new RenderDeviceError(error instanceof Error ? error.message : String(error), "WEBGPU_AO_CAMERA_REQUIRED");
@@ -7519,7 +7541,7 @@ export class WebGPUDevice implements RenderDevice {
     const anyNativeDof = !!(options.nativeDepthOfField || options.nativeSceneDepthOfField);
     const preDofCustoms = anyNativeDof || options.nativeTaa ? takeNativeDofPrecedingCustoms(customAt) : undefined;
     const dofDisplay = options.nativeDofDisplay;
-    const dofFrameIndex = Number.isSafeInteger(options.postFrameContext?.frameId) ? options.postFrameContext!.frameId : 0;
+    const dofFrameIndex = Number.isSafeInteger(options.postFrameContext?.frameId) ? options.postFrameContext!.noiseFrameId ?? options.postFrameContext!.frameId : 0;
     let vignetteRun = false;
     const runDofVignette = (): void => {
       if (vignetteRun || !dofDisplay?.vignette) return;
@@ -7697,7 +7719,7 @@ export class WebGPUDevice implements RenderDevice {
       if (preDofCustoms) runCustoms(preDofCustoms.afterDepth);
       // v2 S2: ambient occlusion composes in linear HDR, before SSR (S3), TAA, depth of field, bloom and tone.
       if (options.nativeAmbientOcclusion) {
-        track(this.executeWebGPUAmbientOcclusion(current, source, options.nativeAmbientOcclusion, options.postFrameContext?.frameId ?? 0, diagnosticToken));
+        track(this.executeWebGPUAmbientOcclusion(current, source, options.nativeAmbientOcclusion, options.postFrameContext?.noiseFrameId ?? options.postFrameContext?.frameId ?? 0, diagnosticToken));
       }
       if (options.nativeIndirectLight) {
         track(this.executeScreenLight(current, source, options.nativeIndirectLight.camera, { kind: "ssgi", options: options.nativeIndirectLight.options }, diagnosticToken));
@@ -7928,9 +7950,9 @@ export class WebGPUDevice implements RenderDevice {
     if (depthSource.width !== src.width || depthSource.height !== src.height) {
       throw new RenderDeviceError("WebGPU depth of field depth and color sizes differ", "WEBGPU_DOF_DEPTH_UNSUPPORTED");
     }
-    const depth = this.nativeAmbientOcclusionDepth(depthSource, "depth-of-field", true);
+    const depth = this.nativeAmbientOcclusionDepth(depthSource, "depth-of-field", true, true);
     let linearUniforms: Float32Array;
-    try { linearUniforms = packWebGPUAoLinearDepthUniforms({ ...request.camera, reversed: depth.reversed }); }
+    try { linearUniforms = packWebGPUAoLinearDepthUniforms({ ...request.camera, reversed: depth.reversed, ...(depth.logRange ? { logRange: depth.logRange } : {}) }); }
     catch (error) { throw new RenderDeviceError(error instanceof Error ? error.message : String(error), "WEBGPU_DOF_DEPTH_UNSUPPORTED"); }
     const w = src.width, h = src.height;
     const scratch: RenderTarget[] = [];
@@ -8325,7 +8347,7 @@ export class WebGPUDevice implements RenderDevice {
         if (!destination.nativeTexture || [sourceNative, auxiliary, maskNative, fromNative, revealNative].includes(destination.nativeTexture)) {
           throw new RenderDeviceError("Native post effect reads its output attachment", "POSTPROCESS_INPUT_OUTPUT_ALIAS", { effect: effect.kind });
         }
-        const uniforms = nativeEffectUniforms(effect, source.width, source.height, frame?.frameId ?? 0, Boolean(history?.read), mask);
+        const uniforms = nativeEffectUniforms(effect, source.width, source.height, frame?.noiseFrameId ?? frame?.frameId ?? 0, Boolean(history?.read), mask);
         this.runWebGPUFullscreenPass({ label: `webgpu-native-effect-${effectIndex}-${effect.kind}`, fragment: NATIVE_EFFECT_WGSL, entryPoint: "nativeEffect",
           uniforms, views: [sourceNative.createView(), auxiliary.createView(), maskNative.createView(), fromNative.createView(), revealNative.createView()], target,
           nativeEffectBindings: true,
@@ -8648,7 +8670,7 @@ export class WebGPUDevice implements RenderDevice {
       out = this.createRenderTarget({ width, height, format: "rgba16f", depth: false, label: "a3d-webgpu-motion-blur" });
       this.runWebGPUFullscreenPass({ label: depth.multisampled ? "webgpu-motion-reconstruct-ms" : "webgpu-motion-reconstruct", fragment: webgpuMotionReconstructFragment(depth.multisampled),
         entryPoint: "fs_motion_reconstruct", uniforms: webgpuMotionReconstructUniforms(request),
-        views: [color.nativeView, this.requireRenderTarget(neighbor).nativeView, depth.view], target: out });
+        views: [color.nativeView, this.requireRenderTarget(neighbor).nativeView, depth.view, this.requireRenderTarget(velocity).nativeView], target: out });
       this.nativeDepthStagePasses += request.velocity ? 3 : 4;
       return out;
     } catch (error) {
@@ -9715,9 +9737,10 @@ export class WebGPUDevice implements RenderDevice {
   private retireNative(resource: { destroy(): void }): void {
     const batch = this.#drawBatch;
     if (batch) {
-      // A retirement fence only covers submitted work: submit the recorded draws first, or defer while one records.
-      if (this.#drawBatchRecording || this.#drawBatchFlushing) { batch.retirements.push(resource); return; }
-      this.flushDrawBatch();
+      // A retirement fence only covers submitted work, so the batch retires the resource right after its submission.
+      // (Submitting here instead split the frame at every per-draw instance buffer: 100 submissions a frame.)
+      batch.retirements.push(resource);
+      return;
     }
     this.nativeRetirementsInFlight += 1;
     try {
@@ -10124,7 +10147,8 @@ export class WebGPUDevice implements RenderDevice {
     const target = request.target ? this.requireRenderTarget(request.target) : null;
     if (target?.disposed) return null;
     const targetFormats = target
-      ? target.depthOnly ? [] : (target.colorTextures ?? [target.colorTexture]).map((texture) => webgpuTextureFormat(texture.format))
+      ? target.depthOnly ? [] : target.colorTextures ? target.colorTextures.map((texture) => webgpuTextureFormat(texture.format))
+        : [target.nativeColorFormat ?? webgpuTextureFormat(target.colorTexture.format)]
       : [this.presentationFormat];
     // beginFrame always (re)creates the canvas depth attachment.
     const hasDepthStencil = target ? target.nativeDepthView !== null && target.nativeDepthView !== undefined : Boolean(this.canvasContext && this.device.createTexture);
@@ -10417,7 +10441,8 @@ export class WebGPUDevice implements RenderDevice {
     }
     const resources = command.nativeStorageBindings ?? [];
     const declarations = shader.storageBindings;
-    if (bindingIndex === 1 && !declarations && !shader.sharedUniformSizes.length) return null;
+    if (bindingIndex === 1 && !declarations && !shader.sharedUniformSizes.length
+      && !(shader.portableUniformUnused && this.device.createBindGroupLayout && this.device.createPipelineLayout)) return null;
     if (resources.length && !declarations) {
       throw new RenderDeviceError("Portable texture bindings require explicit shader storage metadata", "WEBGPU_PORTABLE_STORAGE_GROUP_UNSUPPORTED");
     }
@@ -10485,6 +10510,8 @@ export class WebGPUDevice implements RenderDevice {
       throw new RenderDeviceError("Shader storage resources exceed device stage limits", "WEBGPU_STORAGE_LAYOUT_LIMIT", { ...counts, maxBuffers, maxTextures });
     }
     for (const entries of groups) entries.sort((a, b) => a.binding - b.binding);
+    // A custom shader's weighted variant reads the opaque depth from group 2 (storage and group 2 are mutually exclusive).
+    if (this.#weightedShaders.has(shader)) groups[1] ??= [], groups[2] = [...WEIGHTED_DEPTH_GROUP];
     return { key: JSON.stringify(groups), groups };
   }
 
@@ -10513,7 +10540,8 @@ export class WebGPUDevice implements RenderDevice {
         texture: { sampleType: resource.sampleType === "unfilterable-float" ? "unfilterable-float" : "float", viewDimension: resource.dimension } });
     }
     material.sort((a, b) => a.binding - b.binding);
-    const groups: readonly (readonly WebGPUBindGroupLayoutEntryLike[])[] = [material, [{ binding: 0, visibility: 3, buffer: { type: "uniform" } }]];
+    const groups: (readonly WebGPUBindGroupLayoutEntryLike[])[] = [material, [{ binding: 0, visibility: 3, buffer: { type: "uniform" } }]];
+    if (this.#weightedShaders.has(shader)) groups.push(WEIGHTED_DEPTH_GROUP);
     return { key: JSON.stringify(groups), groups };
   }
 
@@ -11147,7 +11175,7 @@ export class WebGPUDevice implements RenderDevice {
         ? EMPTY_COLOR_FORMATS
         : !omitGuides && this.activeRenderTarget.colorTextures
           ? this.activeRenderTarget.colorTextures.map((texture) => webgpuTextureFormat(texture.format))
-          : [webgpuTextureFormat(this.activeRenderTarget.colorTexture.format)]
+          : [this.activeRenderTarget.nativeColorFormat ?? webgpuTextureFormat(this.activeRenderTarget.colorTexture.format)]
       : [this.presentationFormat];
     const targetFormat = targetFormats[0]!;
     if (shader.generatedPbr) {
@@ -11466,7 +11494,7 @@ export class WebGPUDevice implements RenderDevice {
             const cells = extents.map((extent, axis) => Math.fround(extent / grid[axis]!));
             const diagonal = Math.fround(Math.hypot(...extents));
             if (!Number.isInteger(config[0]) || config[0]! < 1 || config[0]! > 7 || !Number.isInteger(config[1]) || config[1]! < 1 || config[1]! > 128
-              || ![1, 5, 9].includes(Math.abs(config[2]!)) || config[3]! <= 0 || !Number.isFinite(diagonal) || !Number.isFinite(Math.fround(diagonal * 4))
+              || ![1, 5, 9, 101, 105, 109].includes(Math.abs(config[2]!)) || config[3]! <= 0 || !Number.isFinite(diagonal) || !Number.isFinite(Math.fround(diagonal * 4))
               || config[3]! > diagonal * 4 || cells.some(cell => !(Math.fround(cell * 0.5) > 0) || !Number.isFinite(Math.fround(1 / cell)))) {
               throw new RenderDeviceError("Invalid voxel tracing configuration", "WEBGPU_ADVANCED_LIGHTING_INVALID");
             }
@@ -11737,6 +11765,10 @@ export class WebGPUDevice implements RenderDevice {
         }
         const nativeDepth = this.prepareNativeTargetTexture(depth, undefined, true);
         if (!nativeDepth) throw new RenderDeviceError("Missing opaque depth attachment", "WEIGHTED_TRANSPARENCY_DEPTH_UNSUPPORTED");
+        // An explicit layout has every group up to 2; a custom shader without shared uniforms leaves group 1 empty.
+        if (shader.nativeUniformLayout === "portable" && explicitLayout?.groups[1]?.length === 0) {
+          storageGroups.set(1, this.cachedBindGroup({ label: "weighted-empty-group", layout: this.pipelineGroupLayout(pipeline, 1), entries: [] }));
+        }
         weightedControls = this.acquireTransientUniform("weighted-controls", new Float32Array([origin[0], origin[1], reversed, premul, weightScale, 0, 0, 0]));
         storageGroups.set(2, this.cachedBindGroup({
           label: "weighted-depth", layout: this.pipelineGroupLayout(pipeline, 2),
@@ -14457,7 +14489,7 @@ function snapshotNativePostFrame(frame: WebGPUNativePostFrame | undefined): WebG
   if (frame === undefined) return undefined;
   if (!frame || typeof frame !== "object") throw new RenderDeviceError("Invalid native post frame", "POSTPROCESS_HISTORY_IDENTITY_REQUIRED");
   const captured: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
-  for (const field of ["scopeId", "viewId", "frameId", "cameraCut", "timeSeconds", "diagnosticToken"]) {
+  for (const field of ["scopeId", "viewId", "frameId", "noiseFrameId", "cameraCut", "timeSeconds", "diagnosticToken"]) {
     const descriptor = Object.getOwnPropertyDescriptor(frame, field);
     if (!descriptor) continue;
     if (!("value" in descriptor)) throw new RenderDeviceError("Native post frame accessors are unsupported", "POSTPROCESS_HISTORY_IDENTITY_REQUIRED");

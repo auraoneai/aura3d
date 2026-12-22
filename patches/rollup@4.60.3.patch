@@ -1,0 +1,44 @@
+diff --git a/dist/es/shared/node-entry.js b/dist/es/shared/node-entry.js
+index 41d5af9..b4b0f96 100644
+--- a/dist/es/shared/node-entry.js
++++ b/dist/es/shared/node-entry.js
+@@ -19921,8 +19921,15 @@ function analyzeModuleGraph(entries) {
+             }
+             for (const { node: { resolution } } of module.dynamicImports) {
+                 if (resolution instanceof Module &&
+-                    resolution.includedDynamicImporters.length > 0 &&
+-                    !allEntriesSet.has(resolution)) {
++                    resolution.includedDynamicImporters.length > 0) {
++                    // Record the import for every entry that has it, not only for the first
++                    // one: getAlreadyLoadedAtomsByEntry propagates updates along this list.
++                    // Entry modules proper are never dynamic entries.
++                    if (allEntriesSet.has(resolution)) {
++                        if (dynamicEntryModules.has(resolution))
++                            dynamicImportsForCurrentEntry.add(resolution);
++                        continue;
++                    }
+                     dynamicEntryModules.add(resolution);
+                     allEntriesSet.add(resolution);
+                     dynamicImportsForCurrentEntry.add(resolution);
+diff --git a/dist/shared/rollup.js b/dist/shared/rollup.js
+index 8bcd320..d350a61 100644
+--- a/dist/shared/rollup.js
++++ b/dist/shared/rollup.js
+@@ -21415,8 +21415,15 @@ function analyzeModuleGraph(entries) {
+             }
+             for (const { node: { resolution } } of module.dynamicImports) {
+                 if (resolution instanceof Module &&
+-                    resolution.includedDynamicImporters.length > 0 &&
+-                    !allEntriesSet.has(resolution)) {
++                    resolution.includedDynamicImporters.length > 0) {
++                    // Record the import for every entry that has it, not only for the first
++                    // one: getAlreadyLoadedAtomsByEntry propagates updates along this list.
++                    // Entry modules proper are never dynamic entries.
++                    if (allEntriesSet.has(resolution)) {
++                        if (dynamicEntryModules.has(resolution))
++                            dynamicImportsForCurrentEntry.add(resolution);
++                        continue;
++                    }
+                     dynamicEntryModules.add(resolution);
+                     allEntriesSet.add(resolution);
+                     dynamicImportsForCurrentEntry.add(resolution);

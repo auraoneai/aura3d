@@ -1972,6 +1972,9 @@ export async function createProductionRuntimeSceneRenderer(
         retainedCache.bumpCamera();
         productionRenderer.resetTemporalHistory(reason);
       },
+      rewindTemporalHistory() {
+        productionRenderer.rewindTemporalHistory?.();
+      },
       resize(width, height) {
         retainedPath.clear();
         retainedCache.bumpCamera();
@@ -1986,6 +1989,9 @@ export async function createProductionRuntimeSceneRenderer(
       },
       deviceLost() {
         return productionRenderer.isDeviceLost();
+      },
+      lightingSettling() {
+        return !disposed && sceneLightingDriver?.settling() === true;
       },
       presentationIncomplete() {
         const pending = latestDeviceDiagnostics.pendingProgramDraws;

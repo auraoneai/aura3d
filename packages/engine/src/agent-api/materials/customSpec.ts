@@ -434,10 +434,9 @@ function builtinLoweredUniformNames(): ReadonlySet<string> {
 export const WGSL_MARKER = "/* @aura3d-bindings */";
 /**
  * r187 parity (s12): the default vertex stage with the raster depth remap every built-in WebGPU program applies (GL clip
- * z in [-w, w] to WebGPU's [0, w]; passed through on zero-to-one reversed frames). `DEFAULT_WGSL_VERTEX` writes GL clip
- * z unchanged, so a material on it sorts wrongly against other geometry on WebGPU. That stage is kept as it is for
- * hand-authored `material.custom` specs, whose output must not change; node materials (`material.node`) use this one.
- * It moves x, y and w exactly as the default does, so it keeps the position-only query certificate.
+ * z in [-w, w] to WebGPU's [0, w]; passed through on zero-to-one reversed frames). Both `material.custom` specs that
+ * author only a WGSL fragment and node materials (`material.node`) use it. It only moves positions, so it keeps the
+ * position-only query certificate.
  *
  * @example
  * import { material, tsl } from "@aura3d/engine";

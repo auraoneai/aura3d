@@ -106,7 +106,7 @@ describe("surfaces.reflection", () => {
           : surfaces.glass({ name: "pane", position: [0, 1, 0], resolution: 512, roughness: 0 });
         const snapshot = scene().camera(camera.perspective({ position: [0, 2, 6], target: [0, 0.5, 0], fov: 45 })).add(node).toJSON();
         const targets = vi.spyOn(renderer.device, "createRenderTarget");
-        const render = vi.spyOn(renderer, "render");
+        const render = vi.spyOn(renderer, "renderProbeFace");
         const frame = (t: number) => [...parity.prepare({ collectRenderItems: () => [behind], cameraPolicy: "require" }, snapshot as never, undefined, t, 1).collectRenderItems!()] as RenderItem[];
         const first = frame(0);
         expect(targets.mock.calls.some(([descriptor]) => descriptor.width === 128)).toBe(true);

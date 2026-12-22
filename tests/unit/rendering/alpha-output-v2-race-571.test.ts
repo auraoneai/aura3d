@@ -104,6 +104,23 @@ describe("5.7.1 alpha-preserving output before the deferred v2 modules load", ()
     } finally { execute.mockRestore(); f.dispose(); }
   });
 
+  it("skips temporal passes until the modules load: the fused present cannot bind upscaling history", async () => {
+    const f = await freshFixture("opaque");
+    try {
+      const temporal = { velocity: f.source, history: f.output, historyOutput: f.output };
+      const options = { ...f.options, taa: { blend: 0.9, temporal }, motionBlur: { samples: 8, scale: 1, temporal }, temporal: { sceneKey: {} } } as unknown as RendererPostProcessOptions;
+      f.device.beginFrame(1, 1);
+      f.device.setRenderTarget(f.source);
+      f.post.executePostprocess(options, [f.source], f.output);
+      expect(f.execution.postGraphV2LastOutcome()).toBe("v2-modules-loading");
+      const passes = (f.present.mock.calls[0]![1] as { passes: readonly { name: string }[] }).passes.map((pass) => pass.name);
+      expect(passes).toContain("tone-mapping");
+      expect(passes).not.toContain("taa");
+      expect(passes).not.toContain("motion-blur");
+      f.device.endFrame();
+    } finally { f.dispose(); }
+  });
+
   it("still reports a missing WebGL2 host instead of masking it", async () => {
     const f = await freshFixture("premultiplied", false);
     try {

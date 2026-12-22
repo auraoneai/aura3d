@@ -285,13 +285,33 @@ export function keyframeBracket(
   return [i0, i1, t];
 }
 
+/** `outdoor-day` with its sun, and the sky's, where the clock puts them: warm and weaker near the horizon, off below it. */
+function clockRig(options: AuraTimeOfDayOptions, hour: number): AuraBiomeRigDetail {
+  const rig = describeBiome("outdoor-day");
+  const { elevationDeg, azimuthDeg: compass } = sunPositionFor(options, hour);
+  // Compass azimuth has north at -Z; sky and light azimuths start at +Z.
+  const azimuthDeg = ((180 - compass) % 360 + 360) % 360;
+  const height = clamp(elevationDeg / 30, 0, 1);
+  const day = rig.sunDetail!;
+  const colorTemperatureK = Math.round(lerp(2300, day.colorTemperatureK ?? 5600, Math.sqrt(height)));
+  const intensity = elevationDeg <= 0 ? 0 : day.intensity * lerp(0.45, 1, height);
+  const sky = rig.sky && "sun" in rig.sky && rig.sky.sun ? { ...rig.sky, sun: { ...rig.sky.sun, elevationDeg, azimuthDeg } } : rig.sky;
+  return {
+    ...rig,
+    sky: sky as AuraBiomeRigDetail["sky"],
+    sunDetail: { ...day, elevationDeg, azimuthDeg, intensity, colorTemperatureK },
+    sun: { elevationDeg, azimuthDeg, intensity, colorTemperatureK }
+  };
+}
+
 /**
  * Rig at `hour` for a time-of-day node: the interpolated keyframe rig (sorted,
- * cyclic across midnight). Without keyframes → `outdoor-day` default rig.
+ * cyclic across midnight). Without keyframes, `outdoor-day` lit by the sun of
+ * that hour (`mode`, latitude and day of year).
  */
 export function rigAtHour(options: AuraTimeOfDayOptions, hour: number): AuraBiomeRigDetail {
   const kf = options.keyframes;
-  if (!kf || kf.length === 0) return describeBiome("outdoor-day");
+  if (!kf || kf.length === 0) return clockRig(options, hour);
   if (kf.length === 1) return describeBiome(kf[0]!.biome);
   const ks = [...kf].sort((p, q) => p.hour - q.hour);
   const [i0, i1, t] = keyframeBracket(ks, hour);

@@ -222,7 +222,7 @@ describe("WebGPU point quads through ForwardPass", () => {
     } finally { f.close(); geometry.dispose(); material.dispose(); }
   });
 
-  it("fails explicitly for deformation, instancing and a source previously uploaded to a device", async () => {
+  it("fails explicitly for deformation and instancing, and draws a source the shadow or depth pass uploaded first", async () => {
     const f = await fixture();
     const geometry = Geometry.points([[0, 0, 0]]);
     const material = new UnlitMaterial({ renderState: { cullMode: "none" } });
@@ -237,9 +237,7 @@ describe("WebGPU point quads through ForwardPass", () => {
       }
       expect(geometry.vertexBuffer.hasAttemptedUpload).toBe(false);
       geometry.vertexBuffer.upload(f.device);
-      expect(() => new ForwardPass({ items: [{ geometry, material }] }).execute({ device: f.device, width: WIDTH, height: HEIGHT }))
-        .toThrow(/upload|authority/i);
-      expect(f.submissions).toHaveLength(0);
+      expect(() => new ForwardPass({ items: [{ geometry, material }] }).execute({ device: f.device, width: WIDTH, height: HEIGHT })).not.toThrow();
       f.end();
     } finally { f.close(); geometry.dispose(); material.dispose(); }
   });

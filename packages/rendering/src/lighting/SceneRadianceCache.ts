@@ -1,7 +1,8 @@
 /**
  * World-space radiance cache: a voxel grid storing the outgoing diffuse radiance of the scene's surfaces, kept up
  * to date incrementally by ray tracing, and sampled by every lit draw through the renderer's voxel indirect path
- * (`a3dNativeVoxelIrradiance` in GLSL and WGSL: hemisphere cones through the cache with surface visibility).
+ * (`a3dNativeVoxelIrradiance` in GLSL and WGSL: the irradiance gathered at the surface cells around the receiver, or
+ * hemisphere cones through the cache where no cell faces its way).
  *
  * Surface cells come from the scene tracer's triangles: a cell is a surface cell when a triangle crosses it; it
  * records the triangle area-weighted albedo, emission and normal. Each update relights a budgeted slice of
@@ -11,6 +12,7 @@
  * `energyConservation`). Results are blended with `hysteresis`, so moving lights converge continuously; a rebuild
  * after moving geometry keeps the radiance of cells that are still surfaces.
  */
+import { packCellNormal, RECEIVER_CHANGE_HISTORY, RECEIVER_MAX_HISTORY } from "./radianceReceivers";
 import { VoxelIndirectLighting, type VoxelLightingQuality } from "./VoxelIndirectLighting";
 import type { SceneRayTracer, SceneTraceLight } from "./SceneRayTracer";
 import {
@@ -31,6 +33,12 @@ export interface SceneRadianceCacheOptions {
   /** Temporal blend (default 0.6). */
   readonly hysteresis?: number;
   readonly sky?: TraceVec3;
+  /**
+   * Also gather the irradiance arriving at every surface cell, a few more rays each pass, for the draws that read this
+   * cache (default false). Without it a receiver traces cones through the cells, whose few fixed directions print
+   * the image of any small bright area.
+   */
+  readonly receivers?: boolean;
 }
 
 export interface SceneRadianceCacheUpdate {
@@ -59,6 +67,12 @@ export class SceneRadianceCache {
   readonly gatherRays: number;
   readonly hysteresis: number;
   readonly sky: TraceVec3;
+  readonly receivers: boolean;
+  /** Gathered irradiance and packed normal per base cell, for receivers. */
+  private readonly received: Float32Array | null;
+  /** Passes averaged per cell; a new surface cell starts at 0. */
+  private readonly receivedPasses: Uint16Array | null;
+  private receiverHistory = 0;
   private readonly radiance: Float32Array;
   /** Last gathered indirect irradiance per cell, reused once `bounces` passes have run. */
   private readonly indirect: Float32Array;
@@ -83,7 +97,15 @@ export class SceneRadianceCache {
     this.sky = options.sky ?? [0.25, 0.3, 0.38];
     this.radiance = new Float32Array(resolution ** 3 * 3);
     this.indirect = new Float32Array(resolution ** 3 * 3);
+    this.receivers = options.receivers === true;
+    this.received = this.receivers ? new Float32Array(resolution ** 3 * 4) : null;
+    this.receivedPasses = this.receivers ? new Uint16Array(resolution ** 3) : null;
   }
+
+  /** Passes averaged into the receivers' irradiance so far. */
+  get receiverPasses(): number { return this.receiverHistory; }
+  /** The traced lights changed: older receiver passes give way to new ones. A rebuild does the same. */
+  lightsChanged(): void { this.receiverHistory = Math.min(this.receiverHistory, RECEIVER_CHANGE_HISTORY); }
 
   get surfaceCells(): number { return this.cells.length; }
   /** Completed full relight passes since the last rebuild. */
@@ -193,7 +215,13 @@ export class SceneRadianceCache {
       if (keep[index]! >= 0 && !accum.has(index)) {
         this.radiance.fill(0, index * 3, index * 3 + 3);
         this.indirect.fill(0, index * 3, index * 3 + 3);
+        this.received?.fill(0, index * 4, index * 4 + 4);
+        if (this.receivedPasses) this.receivedPasses[index] = 0;
       }
+    }
+    if (this.received) {
+      for (const cell of this.cells) this.received[cell.index * 4 + 3] = this.receivedPasses![cell.index] ? packCellNormal(cell.normal) : 0;
+      this.lightsChanged();
     }
     const firstBuild = this.surfaceCellsBuilt === 0;
     this.surfaceCellsBuilt += 1;
@@ -232,7 +260,8 @@ export class SceneRadianceCache {
   /** Restart convergence from zero radiance, keeping surface cells. */
   invalidate(): void {
     this.radiance.fill(0); this.indirect.fill(0);
-    this.passes = 0; this.completed = 0; this.updatedThisPass = 0;
+    this.passes = 0; this.completed = 0; this.updatedThisPass = 0; this.receiverHistory = 0;
+    this.receivedPasses?.fill(0);
     this.publish(this.cells.map((c) => c.index));
   }
 
@@ -267,8 +296,15 @@ export class SceneRadianceCache {
         const direct = tracer.directIrradiance(p, cell.normal, lights);
         const o3 = cell.index * 3;
         let indirect: readonly number[];
+        const gathered = gatherOn || (this.received && !first) ? this.gather(tracer, lights, cell, p) : null;
+        if (gathered && this.received) {
+          const o4 = cell.index * 4, seen = Math.min(this.receivedPasses![cell.index]!, this.receiverHistory), blend = 1 / (seen + 1);
+          this.receivedPasses![cell.index] = seen + 1;
+          if (seen === 0) this.received[o4 + 3] = packCellNormal(cell.normal);
+          for (let c = 0; c < 3; c += 1) this.received[o4 + c] = this.received[o4 + c]! * (1 - blend) + gathered[c]! * blend;
+        }
         if (gatherOn) {
-          indirect = this.gather(tracer, lights, cell, p);
+          indirect = gathered!;
           this.indirect[o3] = indirect[0]!; this.indirect[o3 + 1] = indirect[1]!; this.indirect[o3 + 2] = indirect[2]!;
         } else indirect = this.passes === 0 ? [0, 0, 0] : [this.indirect[o3]!, this.indirect[o3 + 1]!, this.indirect[o3 + 2]!];
         for (let c = 0; c < 3; c += 1) {
@@ -281,6 +317,7 @@ export class SceneRadianceCache {
         if (this.updatedThisPass >= this.cells.length) {
           this.passes = Math.min(this.passes + 1, this.bounces + 1);
           this.completed += 1;
+          if (!first) this.receiverHistory = Math.min(this.receiverHistory + 1, RECEIVER_MAX_HISTORY);
           this.updatedThisPass = 0;
           break;
         }
@@ -298,9 +335,13 @@ export class SceneRadianceCache {
     const tx = t[0]! / tl, ty = t[1]! / tl, tz = t[2]! / tl;
     const bx = n[1] * tz - n[2] * ty, by = n[2] * tx - n[0] * tz, bz = n[0] * ty - n[1] * tx;
     const rot = ((cell.index * 0.754877666 + this.frame * 0.569840291) % 1);
+    // Receiver averages run over many passes: one R2 low-discrepancy sequence per cell, continued from pass to pass.
+    const base = this.receivers ? this.completed * this.gatherRays : -1;
+    const seed = (cell.index * 0.618033989) % 1;
     let r = 0, g = 0, b = 0;
     for (let i = 0; i < this.gatherRays; i += 1) {
-      const u1 = ((i + 0.5) / this.gatherRays + rot) % 1, u2 = (i * 0.618033989 + rot * 1.3) % 1;
+      const u1 = base >= 0 ? (seed + (base + i) * 0.7548776662466927) % 1 : ((i + 0.5) / this.gatherRays + rot) % 1;
+      const u2 = base >= 0 ? (seed * 1.7 + (base + i) * 0.5698402909980532) % 1 : (i * 0.618033989 + rot * 1.3) % 1;
       const radius = Math.sqrt(u1), phi = 2 * Math.PI * u2;
       const x = radius * Math.cos(phi), y = radius * Math.sin(phi), z = Math.sqrt(Math.max(0, 1 - u1));
       const dir: TraceVec3 = [tx * x + bx * y + n[0] * z, ty * x + by * y + n[1] * z, tz * x + bz * y + n[2] * z];
@@ -329,6 +370,7 @@ export class SceneRadianceCache {
       rgba[i * 4] = this.radiance[o]!; rgba[i * 4 + 1] = this.radiance[o + 1]!; rgba[i * 4 + 2] = this.radiance[o + 2]!; rgba[i * 4 + 3] = 1;
     }
     this.volume.setVoxels(indices, rgba);
+    if (this.received) this.volume.setCellIrradiance(this.receiverHistory > 0 ? this.received : null);
   }
 
   dispose(): void { this.volume.dispose(); }

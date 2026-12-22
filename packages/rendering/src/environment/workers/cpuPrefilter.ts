@@ -90,15 +90,18 @@ export function faceUvToDir(face: number, u: number, v: number): [number, number
  * radiance (the high-roughness speckle in L4 captures; three's PMREM
  * prefilters its fetches by solid angle instead). The prefilter therefore
  * samples a box-filtered pyramid of the source (within-face 2x2 means,
- * which preserve per-face mean radiance exactly) at the pyramid level
- * matching the output mip's roughness, with bilinear interpolation.
+ * which preserve per-face mean radiance exactly) with bilinear
+ * interpolation, each sample at the level covering its own share of the
+ * lobe ({@link ggxSampleLod}). One level for the whole lobe left the sparse
+ * outer samples as separate spots: a rough sphere under a studio HDRI
+ * showed a grid of small copies of every softbox.
  * `sampleCube` below stays the nearest-texel inverse of `faceUvToDir`
  * (round-trip contract + probeToEquirect); only the FIS integrator
  * changes. Flag-off production never builds probes, so no legacy pixels
  * move; baked presets pick this up on their next `environments bake`.
  */
 interface CubePyramidLevel { readonly faceSize: number; readonly faces: readonly Float32Array[] }
-const sourcePyramids = new WeakMap<PrefilterCubeSource, Map<number, readonly CubePyramidLevel[]>>();
+const sourcePyramids = new WeakMap<PrefilterCubeSource, readonly CubePyramidLevel[]>();
 
 function downsampleFace2x2(face: Float32Array, size: number): Float32Array {
   const half = size >> 1;
@@ -115,25 +118,19 @@ function downsampleFace2x2(face: Float32Array, size: number): Float32Array {
   return out;
 }
 
-function sourcePyramid(source: PrefilterCubeSource, mipFloor: number): readonly CubePyramidLevel[] {
-  let pyramids = sourcePyramids.get(source);
-  if (!pyramids) {
-    pyramids = new Map();
-    sourcePyramids.set(source, pyramids);
-  }
-  const cached = pyramids.get(mipFloor);
+/** Box-filtered 2x2 pyramid of a cube, down to 4 px faces; cached per source. */
+export function sourcePyramid(source: PrefilterCubeSource): readonly CubePyramidLevel[] {
+  const cached = sourcePyramids.get(source);
   if (cached) return cached;
   const levels: CubePyramidLevel[] = [{ faceSize: source.faceSize, faces: source.faces }];
   let current = levels[0]!;
-  // One octave below the output mip floor: the roughest output level
-  // samples one level coarser than its own scale (see prefilterLevelGGX).
-  while ((current.faceSize >> 1) >= Math.max(1, mipFloor >> 1)) {
+  while ((current.faceSize >> 1) >= PYRAMID_FACE_FLOOR) {
     const size = current.faceSize >> 1;
     const previousSize = current.faceSize;
     current = { faceSize: size, faces: current.faces.map((face) => downsampleFace2x2(face, previousSize)) };
     levels.push(current);
   }
-  pyramids.set(mipFloor, levels);
+  sourcePyramids.set(source, levels);
   return levels;
 }
 
@@ -211,7 +208,21 @@ export function sampleCube(source: PrefilterCubeSource, dir: readonly [number, n
   return [data[i]!, data[i + 1]!, data[i + 2]!];
 }
 
-/** Hammersley point set (radical inverse, base 2). */
+/** Smallest pyramid face the filter reads: coarser faces would show the cube's edges. */
+const PYRAMID_FACE_FLOOR = 4;
+
+/**
+ * Source level whose texel covers the solid angle one of `samples` GGX samples stands for (V = N, so pdf = D / 4):
+ * 0.5 log2(6 F^2 / (pi N D)), plus one level so neighbouring samples overlap (GPU Gems 3, 20.4). `cosTheta` is N.H and `alpha2` roughness^4. The GPU filter evaluates the same expression.
+ */
+export function ggxSampleLod(cosTheta: number, alpha2: number, samples: number, faceSize: number): number {
+  const d = cosTheta * cosTheta * (alpha2 - 1) + 1;
+  const density = alpha2 / (Math.PI * d * d);
+  const lod = 1 + 0.5 * Math.log2((6 * faceSize * faceSize) / (Math.PI * samples * density));
+  return Math.min(Math.max(0, Math.log2(faceSize / PYRAMID_FACE_FLOOR)), Math.max(0, lod));
+}
+
+/** Hammersley point set (radical inverse, base 2), centred in its strata: without the half step the lobe's centre counts twice. */
 function hammersley(i: number, n: number): [number, number] {
   let bits = i;
   let inv = 0;
@@ -221,7 +232,7 @@ function hammersley(i: number, n: number): [number, number] {
     bits >>= 1;
     denom *= 0.5;
   }
-  return [i / n, inv];
+  return [i / n, inv + 0.5 / n];
 }
 
 /** GGX importance sample around +Z (tangent space), alpha = roughness². */
@@ -267,24 +278,22 @@ export function prefilterCubeGGX(source: PrefilterCubeSource, options: Prefilter
   for (let level = 1; level < mipCount; level += 1) {
     const size = source.faceSize >> level;
     const roughness = mipRoughness(level, mipCount);
-    const faces = prefilterLevelGGX(source, size, roughness, options.samples ?? 64, (face) => options.onProgress?.(level, face), mipFloor);
+    const faces = prefilterLevelGGX(source, size, roughness, options.samples ?? 64, (face) => options.onProgress?.(level, face));
     levels.push({ faceSize: size, faces });
   }
   return { faceSize: source.faceSize, mipCount, levels };
 }
 
-/** One mip level: GGX FIS around each output direction, sampling the
- * source pyramid level whose texel footprint matches this roughness
- * (E3 parity gap; previously pointwise mip-0 nearest — see above). */
+/** One mip level: GGX FIS around each output direction, every sample read
+ * from the source pyramid level that matches its density (see above). */
 export function prefilterLevelGGX(
   source: PrefilterCubeSource,
   size: number,
   roughness: number,
   samples: number,
-  onFace?: (face: number) => void,
-  mipFloor = PREFILTER_MIP_FLOOR
+  onFace?: (face: number) => void
 ): Float32Array[] {
-  const rows = integrateLevel(source, size, roughness, samples, onFace, mipFloor, false);
+  const rows = integrateLevel(source, size, roughness, samples, onFace, false);
   let result = rows.next();
   while (!result.done) result = rows.next();
   return result.value;
@@ -297,7 +306,7 @@ export async function prefilterCooperatively(source: PrefilterCubeSource, sample
   let start = performance.now();
   for (let level = 1; level < mipCount; level++) {
     const faceSize = source.faceSize >> level;
-    const rows = integrateLevel(source, faceSize, mipRoughness(level, mipCount), samples, undefined, PREFILTER_MIP_FLOOR, true);
+    const rows = integrateLevel(source, faceSize, mipRoughness(level, mipCount), samples, undefined, true);
     let result = rows.next();
     while (!result.done) {
       if (performance.now() - start >= 8) {
@@ -314,23 +323,14 @@ export async function prefilterCooperatively(source: PrefilterCubeSource, sample
 
 function* integrateLevel(
   source: PrefilterCubeSource, size: number, roughness: number, samples: number,
-  onFace: ((face: number) => void) | undefined, mipFloor: number, cooperative: boolean
+  onFace: ((face: number) => void) | undefined, cooperative: boolean
 ): Generator<void, Float32Array[]> {
   const chunk = Math.max(1, Math.floor(16384 / samples));
   const faces: Float32Array[] = [];
   const effectiveRoughness = Math.max(1e-3, roughness);
-  const pyramid = sourcePyramid(source, mipFloor);
-  // Footprint one octave coarser than the output mip's own scale (the
-  // lod curve over the *output* chain, +1 into the pyramid): a GGX kernel
-  // at this roughness integrates over a solid angle wider than one output
-  // texel, and three's PMREM blur likewise fetches above the output level.
-  // Sampling at the output scale alone left the roughest level's neighbor
-  // delta at 26% of mean (measured); the extra octave pre-averages the
-  // bright panels that dominate the Monte Carlo variance.
-  const outputLod = Math.round(roughnessToLod(effectiveRoughness, mipCountForFaceSize(source.faceSize, mipFloor)));
-  const footprint = pyramid[Math.min(pyramid.length - 1, outputLod + 1)]!;
-  const fSize = footprint.faceSize;
-  const fFaces = footprint.faces;
+  const pyramid = sourcePyramid(source);
+  const alpha2 = effectiveRoughness ** 4;
+  const footprints: CubePyramidLevel[] = [];
   const hx = new Float32Array(samples);
   const hy = new Float32Array(samples);
   const hz = new Float32Array(samples);
@@ -340,6 +340,7 @@ function* integrateLevel(
     hx[s] = h[0];
     hy[s] = h[1];
     hz[s] = h[2];
+    footprints.push(pyramid[Math.min(pyramid.length - 1, Math.round(ggxSampleLod(h[2], alpha2, samples, source.faceSize)))]!);
   }
   for (let face = 0; face < 6; face += 1) {
     onFace?.(face);
@@ -369,6 +370,8 @@ function* integrateLevel(
           const lz = twoNdh * hwz - nz;
           const ndl = nx * lx + ny * ly + nz * lz;
           if (ndl <= 0) continue;
+          const footprint = footprints[s]!;
+          const fSize = footprint.faceSize, fFaces = footprint.faces;
           const ax = Math.abs(lx), ay = Math.abs(ly), az = Math.abs(lz);
           let sFace = 0, su = 0, sv = 0;
           if (ax >= ay && ax >= az) {

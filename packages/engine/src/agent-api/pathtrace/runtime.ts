@@ -133,14 +133,18 @@ function hashFloats(values: ArrayLike<number>, seed = 0x811c9dc5): number {
 export function pathTraceCameraUniforms(camera: ScenePathTraceCamera): { readonly invViewProj: Float32Array; readonly camera: readonly number[]; readonly ray: readonly number[] } {
   const vp = camera.viewProjectionMatrix ?? [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
   const inv = invertMat4(vp) ?? new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
-  const view = camera.viewMatrix;
-  const forward = view ? [-view[2]!, -view[6]!, -view[10]!] : [0, 0, -1];
-  const position = camera.position ?? (view ? (() => {
-    const vi = invertMat4(view);
-    return vi ? [vi[12]!, vi[13]!, vi[14]!] as const : [0, 0, 0] as const;
-  })() : [0, 0, 0] as const);
   const projection = camera.projectionMatrix;
-  const orthographic = camera.projection === "orthographic" || (projection ? Math.abs(projection[15]! - 1) < 1e-6 && Math.abs(projection[11]!) < 1e-6 : false);
+  const orthographic = camera.projection === "orthographic" || (projection ? Math.abs(projection[15]! - 1) < 1e-6 && Math.abs(projection[11]!) < 1e-6
+    : Math.abs(vp[3]!) + Math.abs(vp[7]!) + Math.abs(vp[11]!) < 1e-9);
+  const view = camera.viewMatrix;
+  // Everything the rays need is in the view-projection: its w row is the view direction and the eye is the one point it
+  // sends to x = y = w = 0. The camera's other fields can be missing, or (a scene camera's `position`) local to a parent.
+  const length = Math.hypot(vp[3]!, vp[7]!, vp[11]!);
+  const forward = !orthographic && length > 1e-9 ? [vp[3]! / length, vp[7]! / length, vp[11]! / length] : view ? [-view[2]!, -view[6]!, -view[10]!] : [0, 0, -1];
+  const viewInverse = view ? invertMat4(view) : null;
+  const position: readonly [number, number, number] = !orthographic && Math.abs(inv[11]!) > 1e-12
+    ? [inv[8]! / inv[11]!, inv[9]! / inv[11]!, inv[10]! / inv[11]!]
+    : viewInverse ? [viewInverse[12]!, viewInverse[13]!, viewInverse[14]!] : camera.position ?? [0, 0, 0];
   // NDC depth of the near plane under this projection (-1 for GL clip space, 0 for [0, 1], 1 for reversed Z).
   const near = Math.max(camera.near ?? 0.1, 1e-4);
   const p = [position[0] + forward[0]! * near * 1.0001, position[1] + forward[1]! * near * 1.0001, position[2] + forward[2]! * near * 1.0001];
@@ -434,8 +438,18 @@ const DENOISE_MARKER_GLSL = (source: string): string => ptDenoiseMarkerGlsl(sour
 export const PT_COPY_FRAGMENT_GLSL = PT_COPY_FRAGMENT_GLSL_TEMPLATE(PT_MARKER);
 
 /** The WebGL2 denoise fragment programs: Hush a-trous and the FFX / OIDN beauty fallback. */
-export function pathTraceDenoiseGlsl(mode: ScenePathTraceDenoise): string {
-  if (mode === "hush") return DENOISE_MARKER_GLSL(HUSH_DENOISER_GLSL);
+export function pathTraceDenoiseGlsl(mode: ScenePathTraceDenoise, encodedGuide = false): string {
+  // The guide holds (distance, normal): weigh the normals too, as the WebGPU kernel does, or the filter runs across
+  // every edge between surfaces at a similar distance. An RGBA8 guide stores both encoded.
+  if (mode === "hush") return DENOISE_MARKER_GLSL(HUSH_DENOISER_GLSL
+    .replace("void main() {", `vec3 ptGuideNormal(vec2 uv) {
+  vec3 n = texture(u_depthLinear, uv).yzw${encodedGuide ? " * 2.0 - 1.0" : ""};
+  return normalize(n + vec3(1e-5));
+}
+
+void main() {
+  vec3 centerN = ptGuideNormal(v_uv);`)
+    .replace("float w = kSpatial * wL * wD;", "float w = kSpatial * wL * wD * pow(max(dot(centerN, ptGuideNormal(suv)), 0.0), 64.0);"));
   if (mode === "oidn") return DENOISE_MARKER_GLSL(`${DENOISER_STANDALONE_GLSL_PRELUDE}${OIDN_FALLBACK_BEAUTY_FRAGMENT_BODY_GLSL}`);
   return PT_COPY_FRAGMENT_GLSL;
 }
@@ -476,7 +490,7 @@ class WebGL2PathTraceBackend implements Backend {
     this.floatTargets = device.info?.capabilities?.includes("hdr-render-targets") ?? true;
     if (!this.floatTargets) warn("PATH_TRACE_FLOAT_TARGETS_UNAVAILABLE: this WebGL2 device cannot render to float targets; the running mean is kept Reinhard-encoded in RGBA8.");
     this.traceProgram = device.createShaderProgram({ label: "path-trace", marker: PT_MARKER, vertex: PT_FULLSCREEN_VERTEX_GLSL, fragment: this.floatTargets ? PT_TRACE_FRAGMENT_GLSL : pathTraceEncodedTraceGlsl() });
-    this.denoiseProgram = device.createShaderProgram({ label: `path-trace-denoise-${mode}`, marker: PT_MARKER, vertex: PT_FULLSCREEN_VERTEX_GLSL, fragment: pathTraceDenoiseGlsl(mode) });
+    this.denoiseProgram = device.createShaderProgram({ label: `path-trace-denoise-${mode}`, marker: PT_MARKER, vertex: PT_FULLSCREEN_VERTEX_GLSL, fragment: pathTraceDenoiseGlsl(mode, !this.floatTargets) });
     this.denoiser = mode === "hush" ? "hush-atrous-webgl2" : mode === "oidn" ? "ffx-oidn-bilateral-webgl2" : "none";
     this.quad = new VertexBuffer(VertexFormat.P3, 3);
     this.quad.setAttribute(0, "position", [-1, -1, 0]);
@@ -558,13 +572,13 @@ class WebGL2PathTraceBackend implements Backend {
       ["u_ptConfig", [u.width, u.height, u.settings.radianceClamp, scene.lightCount]],
       ["u_ptEnv", vectors.env!], ["u_ptAmbient", vectors.ambient!], ["u_ptHemiSky", vectors.hemiSky!], ["u_ptHemiGround", vectors.hemiGround!],
       ["u_ptHemiUp", vectors.hemiUp!], ["u_ptGradSky", vectors.gradSky!], ["u_ptGradHorizon", vectors.gradHorizon!], ["u_ptGradGround", vectors.gradGround!],
-      ["u_ptCounts", [scene.instanceCount, u.seed]]
+      ["u_ptCounts", [scene.instanceCount, u.seed, 0, 0]]
     ]);
     this.draw(write, this.traceProgram, uniforms, u.width, u.height, "path-trace");
     this.current = 1 - this.current;
     const accumTextures = write.colorTextures ?? [write.colorTexture];
     // Denoise into the 16-bit display target (alpha keeps coverage).
-    const passes = this.mode === "hush" ? [1, 2, 4] : [1];
+    const passes = this.mode === "none" ? [1] : [1, 2, 4];
     let input: Texture = accumTextures[0]!;
     let output: RenderTarget = this.denoiseTargets![0]!;
     passes.forEach((step, index) => {
@@ -578,7 +592,7 @@ class WebGL2PathTraceBackend implements Backend {
         ]),
         ...(this.mode === "hush" ? [["u_hushParams", [step, 0.35, 0.08, 1.5]] as [string, UniformValue]] : []),
         ...(this.mode === "oidn"
-          ? Object.entries(buildDenoiserUniforms({ oidnBeauty: true, shadows: false, reflections: false }, 0, u.frameIndex, Math.max(1, (u.frameIndex + 1) * u.settings.samplesPerFrame))) as [string, UniformValue][]
+          ? Object.entries(buildDenoiserUniforms({ oidnBeauty: true, shadows: false, reflections: false }, index, u.frameIndex, Math.max(1, (u.frameIndex + 1) * u.settings.samplesPerFrame))) as [string, UniformValue][]
           : [])
       ]);
       this.draw(output, this.denoiseProgram, denoiseUniforms, u.width, u.height, "path-trace-denoise");
@@ -810,13 +824,19 @@ class WebGPUPathTraceBackend implements Backend {
     });
     if (!this.denoisePipeline) return { color: out.color, coverage: out.color, encoded: false };
     if (this.useOidn) {
-      const dn = buildDenoiserUniforms({ oidnBeauty: true, shadows: false, reflections: false }, 0, u.frameIndex, Math.max(1, (u.frameIndex + 1) * u.settings.samplesPerFrame));
-      this.denoiseParams.write(new Float32Array([...dn.u_dnParams0!, ...dn.u_dnParams1!, ...dn.u_dnParams2!]));
-      this.ctx.dispatch({
-        pipeline: this.denoisePipeline, items: [u.width, u.height],
-        bindings: { 0: this.denoiseParams, 1: out.color, 2: out.albedo, 3: out.normalDepth, 4: out.depth, 5: this.weights, 6: out.denoised[0] }
-      });
-      return { color: out.denoised[0], coverage: out.color, encoded: false };
+      // Three passes (steps 1, 2, 4), as the Hush filter below: one 5x5 pass cannot reach past the noise.
+      let beauty = out.color, result = out.denoised[0];
+      for (let index = 0; index < 3; index += 1) {
+        result = out.denoised[index % 2]!;
+        const dn = buildDenoiserUniforms({ oidnBeauty: true, shadows: false, reflections: false }, index, u.frameIndex, Math.max(1, (u.frameIndex + 1) * u.settings.samplesPerFrame));
+        this.denoiseParams.write(new Float32Array([...dn.u_dnParams0!, ...dn.u_dnParams1!, ...dn.u_dnParams2!]));
+        this.ctx.dispatch({
+          pipeline: this.denoisePipeline, items: [u.width, u.height],
+          bindings: { 0: this.denoiseParams, 1: beauty, 2: out.albedo, 3: out.normalDepth, 4: out.depth, 5: this.weights, 6: result }
+        });
+        beauty = result;
+      }
+      return { color: result, coverage: out.color, encoded: false };
     }
     // Hush: three a-trous passes (steps 1, 2, 4) with temporal blend 0 (the running mean is the history).
     let input = out.color;

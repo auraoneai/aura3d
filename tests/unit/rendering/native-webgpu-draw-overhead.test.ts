@@ -212,7 +212,7 @@ describe("WebGPU per-draw overhead", () => {
     f.device.dispose(); f.finish();
   });
 
-  it("submits recorded draws before any other device operation, retirement or target change, keeping queue order", async () => {
+  it("submits recorded draws before any other device operation or target change, and retires buffers after them", async () => {
     const f = await fixture(true);
     const source = f.device.createRenderTarget({ width: 2, height: 2, depth: false });
     const target = f.device.createRenderTarget({ width: 2, height: 2, depth: false });
@@ -238,11 +238,13 @@ describe("WebGPU per-draw overhead", () => {
 
     f.device.drawChecked(draw);
     f.events.length = 0;
+    // Per-draw instance buffers are created and released all through a pass: neither submits the open batch.
     extra.dispose();
-    expect(f.events[0]).toBe("submit:1");
+    f.device.createBuffer("vertex", 24, new Float32Array(6));
+    expect(f.events.filter(event => event.startsWith("submit"))).toEqual([]);
 
     f.device.drawChecked(draw);
-    expect(f.device.pendingBatchedDraws).toBe(1);
+    expect(f.device.pendingBatchedDraws).toBe(2);
     f.events.length = 0;
     f.device.endFrame();
     expect(f.events[0]).toBe("submit:1");

@@ -152,7 +152,7 @@ bool rtSurfaceBlocks(int instance, int tri, vec3 hit, vec3 objectHit, vec3 d) {
   vec4 m0 = rtFetch(u_prd02RtInstances, m);
   vec4 m2 = rtFetch(u_prd02RtInstances, m + 2);
   int flags = int(m2.w + 0.5);
-  int s = (tri + int(record.y + 0.5)) * 3;
+  int s = (tri + int(floor(record.y + 0.5))) * 3; // negative when earlier BLASes carry no records
   vec4 s0 = rtFetch(u_prd02RtSurfaces, s);
   vec4 s1 = rtFetch(u_prd02RtSurfaces, s + 1);
   vec4 s2 = rtFetch(u_prd02RtSurfaces, s + 2);

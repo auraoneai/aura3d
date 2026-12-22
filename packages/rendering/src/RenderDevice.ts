@@ -692,6 +692,8 @@ export interface LdrPostprocessPresentationOptions {
     readonly scopeId: object;
     readonly viewId: string | number;
     readonly frameId: number;
+    /** Frame number the noise patterns follow (default `frameId`); a redraw of one instant repeats it. */
+    readonly noiseFrameId?: number;
     readonly cameraCut?: boolean;
     /** Monotonic renderer frame time in seconds; required by auto exposure. */
     readonly timeSeconds?: number;
@@ -842,6 +844,8 @@ export type RenderDeviceCapability =
    * all it needs; 32-bit float blending (`float-blending`) is not required.
    */
   | "half-float-blending"
+  /** WebGPU device with `float32-filterable`: 32-bit float textures bind wherever a filterable float texture is declared. */
+  | "float32-filterable-textures"
   /** WebGPU has the forward depth group and two-input resolve layout. */
   | "weighted-transparency-bindings"
   | "float-readback"

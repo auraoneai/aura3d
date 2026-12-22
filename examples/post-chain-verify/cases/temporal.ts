@@ -62,6 +62,19 @@ const H = 720;
 
 interface Frame { readonly width: number; readonly height: number; readonly data: Uint8ClampedArray }
 
+/** The measured frames stay on the page (oldest first): every case disposes its app, which blanks a WebGPU canvas. */
+function keepOnPage(frame: HTMLCanvasElement): void {
+  let strip = document.getElementById("captures");
+  if (!strip) {
+    strip = document.createElement("div");
+    strip.id = "captures";
+    strip.style.cssText = "position:fixed;inset:0;z-index:5;display:grid;grid-template-columns:1fr 1fr;align-content:start;background:#000;pointer-events:none";
+    document.body.append(strip);
+  }
+  frame.style.cssText = "width:100%;display:block";
+  strip.append(frame);
+}
+
 async function capture(app: AuraApp): Promise<Frame> {
   const shot = app.screenshotAsync ? await app.screenshotAsync() : app.screenshot();
   const image = new Image();
@@ -71,7 +84,20 @@ async function capture(app: AuraApp): Promise<Frame> {
   canvas.width = image.width; canvas.height = image.height;
   const context = canvas.getContext("2d", { willReadFrequently: true })!;
   context.drawImage(image, 0, 0);
+  keepOnPage(canvas);
   return { width: image.width, height: image.height, data: context.getImageData(0, 0, image.width, image.height).data };
+}
+
+/** Steps one frame and reads the canvas in the same task: the presented frame itself, with that step's object motion. */
+function stepAndRead(app: AuraApp, stage: HTMLElement): Frame {
+  app.step(DT);
+  const source = stage.querySelector("canvas")!;
+  const canvas = document.createElement("canvas");
+  canvas.width = source.width; canvas.height = source.height;
+  const context = canvas.getContext("2d", { willReadFrequently: true })!;
+  context.drawImage(source, 0, 0);
+  keepOnPage(canvas);
+  return { width: canvas.width, height: canvas.height, data: context.getImageData(0, 0, canvas.width, canvas.height).data };
 }
 
 const luma = (frame: Frame, x: number, y: number): number => {
@@ -107,16 +133,22 @@ function flickerFraction(a: Frame, b: Frame, r: Region, delta: number): number {
   return list.filter(([x, y]) => Math.abs(luma(a, x, y) - luma(b, x, y)) > delta).length / Math.max(1, list.length);
 }
 
-/** Mean horizontal and vertical luma gradient magnitude: how sharp a region is. */
-function gradient(frame: Frame, r: Region): { readonly horizontal: number; readonly vertical: number } {
+/** Mean horizontal and vertical luma gradient magnitude. */
+function gradient(frame: Frame, r: Region, power = 1): { readonly horizontal: number; readonly vertical: number } {
   let h = 0, v = 0, n = 0;
   for (const [x, y] of pixels(frame, r)) {
-    h += Math.abs(luma(frame, x + 1, y) - luma(frame, x - 1, y));
-    v += Math.abs(luma(frame, x, y + 1) - luma(frame, x, y - 1));
+    h += Math.abs(luma(frame, x + 1, y) - luma(frame, x - 1, y)) ** power;
+    v += Math.abs(luma(frame, x, y + 1) - luma(frame, x, y - 1)) ** power;
     n += 1;
   }
   return { horizontal: h / Math.max(1, n), vertical: v / Math.max(1, n) };
 }
+
+/**
+ * How sharp a region is: the mean squared gradient. The plain magnitude is the total variation of a row, and a blurred
+ * edge spreads the same step over more pixels, so it scores the same as a sharp one.
+ */
+const sharpness = (frame: Frame, r: Region) => gradient(frame, r, 2);
 
 // ── app helpers ─────────────────────────────────────────────────────────────
 
@@ -130,6 +162,9 @@ function mount(stage: HTMLElement, backend: TemporalBackend, tier: Tier, builder
     autoStart: false,
     resize: false,
     pixelRatio: 1,
+    // Pinned: a scene that authors a post effect leaves the plain look's neutral curve, so an effect on/off pair would
+    // otherwise also compare two tone curves.
+    output: { toneMapping: "aces" },
     renderer: { backend, allowFallback: false, quality: tier, ...extra }
   } as never);
 }
@@ -141,15 +176,16 @@ async function stepFrames(app: AuraApp, frames: number, each?: (index: number) =
   }
 }
 
-function postReport(app: AuraApp): { antiAlias: unknown; stagesRan: readonly string[]; warnings: readonly string[] } {
+function postReport(app: AuraApp): { antiAlias: unknown; stagesRan: readonly string[]; warnings: readonly string[]; temporalViews: unknown } {
   const diagnostics = app.diagnostics() as unknown as {
     readonly post?: { readonly antiAlias?: unknown; readonly stagesRan?: readonly string[] };
-    readonly renderer?: { readonly warnings?: readonly string[] };
+    readonly renderer?: { readonly warnings?: readonly string[]; readonly temporalViews?: unknown; readonly report?: { readonly temporalViews?: unknown } };
   };
   return {
     antiAlias: diagnostics.post?.antiAlias ?? null,
     stagesRan: diagnostics.post?.stagesRan ?? [],
-    warnings: diagnostics.renderer?.warnings ?? []
+    warnings: diagnostics.renderer?.warnings ?? [],
+    temporalViews: diagnostics.renderer?.temporalViews ?? diagnostics.renderer?.report?.temporalViews ?? null
   };
 }
 
@@ -326,8 +362,11 @@ const taaInstancedMorph: TemporalCase = {
         orbiters.setInstances(ring(phase));
         face.setMorphTarget("Surprised", 0.5 + 0.5 * Math.sin(i * 0.4));
       });
+      // Hold the morph at its last weight while the instances keep moving: the face must settle after deforming. (A weight
+      // still changing between the two frames would count the brow's real motion as flicker.)
+      await stepFrames(app, 8, () => { phase += 1.2 * DT; orbiters.setInstances(ring(phase)); });
       const a = await capture(app);
-      await stepFrames(app, 1, () => { phase += 1.2 * DT; orbiters.setInstances(ring(phase)); face.setMorphTarget("Surprised", 0.5 + 0.5 * Math.sin(48 * 0.4)); });
+      await stepFrames(app, 1, () => { phase += 1.2 * DT; orbiters.setInstances(ring(phase)); });
       const b = await capture(app);
       // Upper band carries only instances over the background (robot body sits in the centre column).
       const band: Region = { x0: 0.05, y0: 0.12, x1: 0.3, y1: 0.35 };
@@ -375,16 +414,19 @@ const motionBlurObject: TemporalCase = {
       let angle = 0;
       // 9 rad/s: spoke tips 0.8 m out move ~0.12 m per frame, tens of pixels at this framing.
       await stepFrames(app, this.warmupFrames, () => { angle += 9 * DT; wheel.setRotation(0, 0, angle); });
-      return { app, frame: await capture(app) };
+      angle += 9 * DT; wheel.setRotation(0, 0, angle);
+      return { app, frame: stepAndRead(app, stage) };
     };
     const sharp = await run(false);
     const sharpFrame = sharp.frame; sharp.app.dispose();
     const blurred = await run(true);
     try {
-      const wheelRing: Region = { x0: 0.42, y0: 0.18, x1: 0.58, y1: 0.36 };
-      const backdropStrip: Region = { x0: 0.05, y0: 0.15, x1: 0.2, y1: 0.85 };
-      const gSharp = gradient(sharpFrame, wheelRing), gBlur = gradient(blurred.frame, wheelRing);
-      const bSharp = gradient(sharpFrame, backdropStrip), bBlur = gradient(blurred.frame, backdropStrip);
+      // The wheel's face: centre (0.5, 0.46), radius about 0.2 of the frame height.
+      const wheelRing: Region = { x0: 0.42, y0: 0.3, x1: 0.58, y1: 0.62 };
+      // Bright and dark stripes left of the wheel, clear of its reach.
+      const backdropStrip: Region = { x0: 0.17, y0: 0.15, x1: 0.35, y1: 0.65 };
+      const gSharp = sharpness(sharpFrame, wheelRing), gBlur = sharpness(blurred.frame, wheelRing);
+      const bSharp = sharpness(sharpFrame, backdropStrip), bBlur = sharpness(blurred.frame, backdropStrip);
       const metrics = {
         wheelSharpnessLoss: 1 - (gBlur.horizontal + gBlur.vertical) / Math.max(1e-6, gSharp.horizontal + gSharp.vertical),
         backdropSharpnessLoss: 1 - bBlur.horizontal / Math.max(1e-6, bSharp.horizontal),
@@ -417,7 +459,7 @@ const taaMediumCost: TemporalCase = {
     // The mover is in every run (parked off-screen while timing) so the three timed scenes are identical.
     const parked: [number, number, number] = [-30, 1.6, 2];
     const build = (msaa: boolean) => {
-      const builder = stageScene().add(primitives.plane({ name: "floor", size: [30, 30], material: material.pbr({ color: "#5b6270", roughness: 0.9 }) }).rotate(-Math.PI / 2, 0, 0));
+      const builder = stageScene().add(primitives.plane({ name: "floor", size: [30, 30], material: material.pbr({ color: "#5b6270", roughness: 0.9 }) }));
       const transforms: AuraTransformSpec[] = [];
       for (let i = 0; i < 400; i += 1) transforms.push({ position: [((i % 20) - 10) * 0.6, 0.25, -Math.floor(i / 20) * 0.6], scale: 0.4 });
       builder.add(instances.box({ name: "crowd", transforms, material: material.pbr({ color: "#c08040", roughness: 0.5 }) }));

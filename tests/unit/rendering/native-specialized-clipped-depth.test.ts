@@ -7,7 +7,7 @@ import { MaterialInstance } from "../../../packages/rendering/src/MaterialInstan
 import { MockRenderDevice, type DrawCommand } from "../../../packages/rendering/src/RenderDevice";
 import { ScreenSpaceLineMaterial } from "../../../packages/rendering/src/ScreenSpaceLineMaterial";
 import { createDefaultShaderLibrary } from "../../../packages/rendering/src/ShaderLibrary";
-import { createLeanCoreShaderLibrary } from "../../../packages/rendering/src/ShaderLibraryCore";
+import { createLeanCoreShaderLibrary, DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME } from "../../../packages/rendering/src/ShaderLibraryCore";
 import { UnlitMaterial } from "../../../packages/rendering/src/UnlitMaterial";
 import { VertexBuffer } from "../../../packages/rendering/src/VertexBuffer";
 import { VertexFormat } from "../../../packages/rendering/src/VertexFormat";
@@ -255,7 +255,9 @@ describe("clipped screen-space line depth", () => {
         new DepthPass({ shaderLibrary, clippingPass: "shadow", globalClipping: shadowGroup([1, 0, 0, 0]), casters: [item] })
           .execute({ device, width: 8, height: 8 });
       expect(run(lineItem(material, geometry, false))).toThrowError(expect.objectContaining({ code: "DEPTH_CLIPPING_RASTER_CAMERA_REQUIRED" }));
-      expect(run(lineItem(material, geometry), createLeanCoreShaderLibrary())).toThrowError(expect.objectContaining({ code: "DEPTH_CLIPPING_PROGRAM_UNSUPPORTED" }));
+      const replaced = createLeanCoreShaderLibrary();
+      replaced.register({ name: DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME, marker: "custom", vertex: "// custom\nvoid main(){}", fragment: "// custom\nvoid main(){}" });
+      expect(run(lineItem(material, geometry), replaced)).toThrowError(expect.objectContaining({ code: "DEPTH_CLIPPING_PROGRAM_UNSUPPORTED" }));
       expect(run({ ...lineItem(material, geometry), instanceTransforms: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] }))
         .toThrowError(expect.objectContaining({ code: "DEPTH_CLIPPING_SPECIALIZED_GEOMETRY_UNSUPPORTED" }));
       expect(draws).toHaveLength(0);

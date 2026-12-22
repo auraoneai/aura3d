@@ -47,7 +47,7 @@ export const NATIVE_DOF_VIGNETTE_WGSL = /* wgsl */ `
   return vec4<f32>(disp, c.a);
 }`;
 
-/** params = (frame, grainIntensity, grainSize, grainLuminanceResponse). Same as S12 without RCAS. */
+/** params = (frame, or -1 - frame without the output dither, grainIntensity, grainSize, grainLuminanceResponse). Same as S12 without RCAS. */
 export const NATIVE_DOF_FINALIZE_WGSL = /* wgsl */ `
 @group(0) @binding(0) var<uniform> params: vec4<f32>;
 @group(0) @binding(1) var linearSampler: sampler;
@@ -57,9 +57,9 @@ ${POST_COMMON_WGSL}
   let c = textureSampleLevel(source, linearSampler, uv, 0.0);
   var disp = c.rgb;
   let luma = dot(disp, vec3<f32>(0.2126, 0.7152, 0.0722));
-  let seed = vec2<u32>(frag_coord.xy * params.z) + vec2<u32>(u32(params.x) * 747796405u);
+  let seed = vec2<u32>(frag_coord.xy * params.z) + vec2<u32>(u32(select(params.x, -1.0 - params.x, params.x < 0.0)) * 747796405u);
   let rnd = vec2<f32>(pcg2d(seed)) / 4294967296.0;
   disp = disp + vec3<f32>((rnd.x - 0.5) * params.y * mix(1.0, 1.0 - luma, params.w));
-  disp = disp + vec3<f32>(triangular_dither(frag_coord.xy, params.x));
+  if (params.x >= 0.0) { disp = disp + vec3<f32>(triangular_dither(frag_coord.xy, params.x)); }
   return vec4<f32>(clamp(disp, vec3<f32>(0.0), vec3<f32>(1.0)), c.a);
 }`;

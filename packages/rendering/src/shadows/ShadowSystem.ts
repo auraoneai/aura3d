@@ -25,6 +25,7 @@ import { MAX_LOCAL_SHADOW_LIGHTS, shadowCasterVariantId, type DepthVariantFeatur
 import type { FrameCamera } from "../contracts/frameGraph";
 import type { QrFlags } from "../contracts/core";
 import type { AuraQualityTierSettings } from "../contracts/quality";
+import { webgpuShadowColorFormat } from "./ShadowDepthColorFormat";
 import { shadowFitLegacy } from "./shadowLegacy";
 import { cameraDepthOf, standardViewProjection, fitDirectionalCascades, fitFixedDirectionalShadow, isOversizeShadowCaster, itemWorldBounds, type CascadeFitterCamera, type DirectionalCascadeFit, type FixedDirectionalShadowBox } from "./DirectionalCascadeFitter";
 import { isRegisteredStockPrd10WindDeform } from "../program/StockRegistries";
@@ -54,7 +55,7 @@ import { expandLogicalBatchItems } from "../batching/BatchMembers";
 
 import { ShadowTileClear } from "./ShadowTileClear";
 import { VirtualShadowClipmap, vsmLevelLayout, vsmPackedDrawViewProjection, VSM_MAX_SAMPLED_LEVELS, type VirtualClipmapFrame, type VsmLevelSlot } from "./VirtualShadowClipmap";
-import { VarianceShadowPass, DEFAULT_VARIANCE_SETTINGS, varianceKernel, type VarianceSettings } from "./VarianceShadow";
+import { VarianceShadowPass, DEFAULT_VARIANCE_SETTINGS, sunVarianceSettings, varianceKernel, type VarianceSettings } from "./VarianceShadow";
 
 /** Structural match of the compiler's ShadowSystemConfig (engine-side type). */
 export interface ShadowSystemConfigInput {
@@ -746,8 +747,7 @@ export class Prd02ShadowSystem {
     // WebGPU graph receivers sample encoded depth through texture_2d<f32>.
     // The GPU depth attachment is still used for raster depth testing, but is
     // not bound as a float texture or an unsupported comparison sampler.
-    // Half float, not rgba8: the encoded depth in `.r` would otherwise be quantised to 1/255 (acne bands).
-    if (this.device.kind === "webgpu") return { width: size, height: size, label, format: "rgba16f", depth: true };
+    if (this.device.kind === "webgpu") return { width: size, height: size, label, ...webgpuShadowColorFormat(this.device), depth: true };
     return this.device.info.capabilities?.includes("depth-textures")
       ? { width: size, height: size, label, depthOnly: true }
       : { width: size, height: size, label, format: "rgba8", depth: "texture" };
@@ -999,14 +999,14 @@ export class Prd02ShadowSystem {
     if (this.config.filter === "vsm" && this.lastClipmap) {
       // Virtual levels keep their moment maps between frames: only the redrawn pages (grown by the blur radius) are
       // re-filtered; an invalidated level is filtered whole once.
-      const settings = this.config.variance ?? DEFAULT_VARIANCE_SETTINGS;
-      const radius = (settings.blurSamples - 1) / 2;
+      const radius = ((this.config.variance ?? DEFAULT_VARIANCE_SETTINGS).blurSamples - 1) / 2;
       this.variancePass ??= new VarianceShadowPass(this.device);
       for (const level of this.lastClipmap.levels) {
         const index = level.fit.index;
         const targetIndex = level.slot.target;
         const source = this.cascadeTargets[targetIndex]!;
         const size = source.height;
+        const settings = sunVarianceSettings(this.config.variance, level.fit.viewProjection, size);
         // The level's own square: the whole target, or its half of a packed target.
         const x0 = level.slot.half === 1 ? size : 0;
         const full = { x: x0, y: 0, width: size, height: size };
@@ -1028,11 +1028,11 @@ export class Prd02ShadowSystem {
         this.variancePassCount += 2 * rects.length;
       }
     } else if (this.config.filter === "vsm") {
-      for (const { index } of this.lastFits) {
+      for (const { index, viewProjection } of this.lastFits) {
         if (skip?.has(index)) continue;
         const source = this.cascadeTargets[index]!;
         const rect = { x: 0, y: 0, width: source.width, height: source.height };
-        const settings = this.config.variance ?? DEFAULT_VARIANCE_SETTINGS;
+        const settings = sunVarianceSettings(this.config.variance, viewProjection, source.width);
         this.variancePass ??= new VarianceShadowPass(this.device);
         this.filteredCascades.set(index, this.variancePass.filter(source, "cascade-" + index, [{ rect, settings }]));
         this.variancePassCount += 2;

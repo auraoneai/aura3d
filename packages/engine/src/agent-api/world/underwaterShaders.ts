@@ -417,18 +417,39 @@ export const FOAM_FRAGMENT_GLSL = /* glsl */ `
 in vec2 vLocal;
 in vec3 vWorld;
 out vec4 outColor;
+float a3dFoamHash(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
 float a3dFoamNoise(vec2 p) {
-  return 0.5 + 0.25 * sin(p.x * 3.1 + sin(p.y * 2.3)) + 0.25 * sin(p.y * 3.7 + sin(p.x * 1.9));
+  vec2 i = floor(p), f = fract(p);
+  vec2 w = f * f * (3.0 - 2.0 * f);
+  return mix(mix(a3dFoamHash(i), a3dFoamHash(i + vec2(1.0, 0.0)), w.x), mix(a3dFoamHash(i + vec2(0.0, 1.0)), a3dFoamHash(i + vec2(1.0, 1.0)), w.x), w.y);
+}
+// Ridged octaves, each turned about 37 degrees so no lattice direction shows: lacy cells of foam.
+float a3dFoamCells(vec2 p) {
+  float sum = 0.0, weight = 0.5;
+  for (int k = 0; k < 4; k++) {
+    sum += weight * (1.0 - abs(2.0 * a3dFoamNoise(p) - 1.0));
+    p = mat2(0.8, 0.6, -0.6, 0.8) * p * 2.03 + 17.3;
+    weight *= 0.5;
+  }
+  return sum;
 }
 void main() {
   float r = length(vLocal) / max(foamParams.x, 1e-3);
   if (r > 1.0) discard;
   float t = uTime * foamParams.y;
-  vec2 radial = normalize(vLocal + vec2(1e-4)) * (r * 6.0 - t * 1.6);
-  float n = a3dFoamNoise(vLocal * 2.2 + radial) * a3dFoamNoise(vLocal * 5.1 - vec2(t * 0.7, -t * 0.4));
+  // Foam drifts outward: two copies half a cycle apart, each faded out while it resets.
+  vec2 outward = vLocal / (length(vLocal) + 1.5) * 1.4;
+  float c0 = fract(t * 0.35), c1 = fract(t * 0.35 + 0.5);
+  float cells = mix(a3dFoamCells((vLocal - outward * c0) * 1.9), a3dFoamCells((vLocal - outward * c1) * 1.9 + 41.7), abs(2.0 * c0 - 1.0));
+  // Solid white under the falling water, opening into streaks and lace toward the rim.
+  float n = smoothstep(0.18 + 0.5 * r, 0.42 + 0.48 * r, cells);
   float edge = 1.0 - smoothstep(0.55, 1.0, r);
-  float a = clamp(n * 1.6, 0.0, 1.0) * edge * foamParams.z;
-  vec3 col = mix(waterColor, foamColor, clamp(n * 1.4 * edge, 0.0, 1.0)) * (sunColor * 0.9 + skyColor * 0.4);
+  float a = (0.25 + 0.75 * n) * edge * foamParams.z;
+  vec3 col = mix(waterColor, foamColor, n * edge) * (sunColor * 0.9 + skyColor * 0.4);
   if (a < 0.01) discard;
   outColor = vec4(col, a);
 }`;
@@ -450,19 +471,41 @@ struct FoamOut {
 }`;
 
 export const FOAM_FRAGMENT_WGSL = /* wgsl */ `/* @aura3d-bindings */
+fn a3dFoamHash(p: vec2<f32>) -> f32 {
+  var q = fract(p.xyx * 0.1031);
+  q = q + dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
 fn a3dFoamNoise(p: vec2<f32>) -> f32 {
-  return 0.5 + 0.25 * sin(p.x * 3.1 + sin(p.y * 2.3)) + 0.25 * sin(p.y * 3.7 + sin(p.x * 1.9));
+  let i = floor(p);
+  let f = fract(p);
+  let w = f * f * (3.0 - 2.0 * f);
+  return mix(mix(a3dFoamHash(i), a3dFoamHash(i + vec2<f32>(1.0, 0.0)), w.x), mix(a3dFoamHash(i + vec2<f32>(0.0, 1.0)), a3dFoamHash(i + vec2<f32>(1.0, 1.0)), w.x), w.y);
+}
+fn a3dFoamCells(start: vec2<f32>) -> f32 {
+  var p = start;
+  var sum = 0.0;
+  var weight = 0.5;
+  for (var k = 0; k < 4; k = k + 1) {
+    sum = sum + weight * (1.0 - abs(2.0 * a3dFoamNoise(p) - 1.0));
+    p = mat2x2<f32>(0.8, 0.6, -0.6, 0.8) * p * 2.03 + vec2<f32>(17.3);
+    weight = weight * 0.5;
+  }
+  return sum;
 }
 @fragment fn fs_main(@location(0) vLocal: vec2<f32>, @location(1) vWorld: vec3<f32>) -> @location(0) vec4<f32> {
   let fp = aura.u_foamParams;
   let r = length(vLocal) / max(fp.x, 1e-3);
   if (r > 1.0) { discard; }
   let t = aura.u_time * fp.y;
-  let radial = normalize(vLocal + vec2<f32>(1e-4)) * (r * 6.0 - t * 1.6);
-  let n = a3dFoamNoise(vLocal * 2.2 + radial) * a3dFoamNoise(vLocal * 5.1 - vec2<f32>(t * 0.7, -t * 0.4));
+  let outward = vLocal / (length(vLocal) + 1.5) * 1.4;
+  let c0 = fract(t * 0.35);
+  let c1 = fract(t * 0.35 + 0.5);
+  let cells = mix(a3dFoamCells((vLocal - outward * c0) * 1.9), a3dFoamCells((vLocal - outward * c1) * 1.9 + vec2<f32>(41.7)), abs(2.0 * c0 - 1.0));
+  let n = smoothstep(0.18 + 0.5 * r, 0.42 + 0.48 * r, cells);
   let edge = 1.0 - smoothstep(0.55, 1.0, r);
-  let a = clamp(n * 1.6, 0.0, 1.0) * edge * fp.z;
-  let col = mix(aura.u_waterColor, aura.u_foamColor, clamp(n * 1.4 * edge, 0.0, 1.0)) * (aura.u_sunColor * 0.9 + aura.u_skyColor * 0.4);
+  let a = (0.25 + 0.75 * n) * edge * fp.z;
+  let col = mix(aura.u_waterColor, aura.u_foamColor, n * edge) * (aura.u_sunColor * 0.9 + aura.u_skyColor * 0.4);
   if (a < 0.01) { discard; }
   return vec4<f32>(col + vWorld * 0.0, a);
 }`;

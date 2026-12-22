@@ -279,6 +279,7 @@ fn sampleDfg(roughness: f32, ndotv: f32) -> vec2<f32> {
   material.baseColor = base.rgb; material.metalness = metallic; material.roughness = roughness;
   material.ior = 1.5; material.specularIntensity = 1.0; material.specularColorFactor = vec3<f32>(1.0);
   material.diffuseRoughness = 0.0; material.retroreflection = 0.0;
+  if (frame.camera.w > 0.5) { let averageDfg = sampleDfg(roughness, 0.7); a3dMultiscatterAverageAlbedo = clamp(averageDfg.x + averageDfg.y, 0.0, 1.0); }
   let ndc = vec3<f32>(p.x / frame.viewport.x * 2.0 - 1.0, 1.0 - p.y / frame.viewport.y * 2.0, textureLoad(sceneDepth, xy, 0) * 2.0 - 1.0);
   let world4 = frame.inverseViewProjection * vec4<f32>(ndc, 1.0); let world = world4.xyz / world4.w;
   let view = normalize(frame.camera.xyz - world);

@@ -280,7 +280,8 @@ export function lightsArea(options: AuraAreaLightOptions): AuraAreaLightBuilder 
     twoSided: spec.twoSided,
     ...(options.shadow !== undefined ? { shadow: options.shadow } : {}),
     ...(spec.shape !== "rect" ? { areaShape: spec.shape } : {}),
-    ...(spec.shape !== "rect" || spec.anisotropic || options.textured !== undefined ? { areaRight: spec.right } : {}),
+    // Always: a plain rect without it ignored `up` and could draw its width along the other axis.
+    areaRight: spec.right,
     ...(spec.anisotropic && spec.anisotropy !== 0 ? { anisotropy: spec.anisotropy } : {}),
     ...(options.textured !== undefined ? { areaTexture: options.textured } : {}),
     userData: {

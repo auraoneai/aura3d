@@ -4,7 +4,7 @@
  * half-extent), 0 elsewhere. The transfer maps 90 -> translucent blue, 160 -> translucent green, 250 -> opaque orange.
  *   nrrd-raymarch-gzip   gzip-encoded file, raymarched (composite) in front of an opaque box partly inside the volume
  *   nrrd-raymarch-raw    raw-encoded file, same scene (must match the gzip frame)
- *   nrrd-slice           gzip file, slice mode through the centre (axis z, position 0.5): concentric rings
+ *   nrrd-slice           gzip file, slice mode through the centre (data axis y, which faces the camera, position 0.5): concentric rings
  *   nrrd-mip             gzip file, maximum-intensity projection
  *   nrrd-multi           shells-multi.nhdr: the same field split over 4 gzip slab files (printf-range data file),
  *                        each fetched with its own SHA-256; must match nrrd-raymarch-gzip
@@ -36,15 +36,19 @@ export const mount: FormatsVerifyMount = async (canvas, backend, q) => {
     { value: unit(80), color: [0, 0, 0, 0] as [number, number, number, number] },
     { value: unit(90), color: [0.15, 0.35, 1, 0.08] as [number, number, number, number] },
     { value: unit(160), color: [0.2, 1, 0.35, 0.25] as [number, number, number, number] },
-    { value: unit(250), color: [1, 0.55, 0.1, 1] as [number, number, number, number] }
+    { value: unit(250), color: [1, 0.25, 0.02, 1] as [number, number, number, number] }
   ];
-  const mode = id === "nrrd-slice" ? { type: "slice" as const, axis: "z" as const, position: 0.5 } : { type: "raymarch" as const };
+  const mode = id === "nrrd-slice" ? { type: "slice" as const, axis: "y" as const, position: 0.5 } : { type: "raymarch" as const };
+  // The file's own space: 24 samples 1 unit apart from the origin, left-posterior-superior, so in Aura's right-up-back
+  // axes the samples span x -23..0, y 0..23, z 0..23. Scale that to 1.6 m and centre it.
+  const size = 1.6, unitScale = size / 23;
   const app = createAuraApp(canvas, {
     scene: scene().background("#101014")
       .add(primitives.box({ name: "occluder", size: [0.5, 0.5, 0.5], position: [0.55, -0.55, 0.3],
         material: material.pbr({ color: "#d8d8d8", unlit: true }) }))
-      .add(scalarVolume(scan, { name: "scan", scale: [1.6, 1.6, 1.6], domain: [unit(0), unit(255)], transfer, mode,
-        sampleCount: 192, ...(id === "nrrd-mip" ? { program: { type: "mip" as const } } : {}) }))
+      .add(scalarVolume(scan, { name: "scan", scale: [unitScale, unitScale, unitScale], position: [size / 2, -size / 2, -size / 2], domain: [unit(0), unit(255)], transfer, mode,
+        // Light through the shells, so the core shows: at full density a few samples of a shell are already opaque.
+        sampleCount: 192, ...(id === "nrrd-slice" || id === "nrrd-mip" ? {} : { density: 0.15 }), ...(id === "nrrd-mip" ? { program: { type: "mip" as const } } : {}) }))
       .camera(camera.perspective({ position: [0, 0, 3.2], target: [0, 0, 0], fov: 45 })),
     renderer: { backend, allowFallback: false },
     effects: id === "nrrd-msaa" ? { antiAlias: "msaa", ambientOcclusion: false, screenSpaceReflections: false, bloom: false, grade: false } : false

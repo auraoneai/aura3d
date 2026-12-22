@@ -96,4 +96,13 @@ describe("world.biome postOverrides reach the post pipeline", () => {
     expect(post.pipeline?.bloom?.threshold).toBeCloseTo(0.9);
     expect(post.bloom).toBeDefined();
   });
+
+  it("the submitted tone pass (WebGPU tone-maps from it) names the preset's operator and exposure", () => {
+    recordAuthoredPostContext({ flags: resolveQrFlags({ options: ["post"] }), options: {} });
+    const snap = scene().add(primitives.box()).add(world.biome("golden-hour")).toJSON() as AuraSceneSnapshot;
+    const post = createProductionRuntimePostprocess(snap, [], 64, 64) as unknown as { pipeline?: Pipeline; toneMapping?: { operator?: string; exposure?: number } };
+    expect(post.toneMapping?.operator).toBe("agx");
+    expect(post.toneMapping?.operator).toBe(post.pipeline?.toneMapping);
+    expect(post.toneMapping?.exposure).toBeCloseTo(Math.pow(2, 0.3), 5);
+  });
 });

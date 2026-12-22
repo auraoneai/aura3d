@@ -234,7 +234,7 @@ describe("staged native point snapshot leases", () => {
     other.dispose();
   });
 
-  it("rejects source revisions, unmarked writes, replacement and later upload at submission", async () => {
+  it("rejects source revisions, unmarked writes and replacement, and accepts a later upload at submission", async () => {
     const device = new PointDevice();
     const other = new PointDevice();
     const source = pointGeometry(true);
@@ -263,7 +263,8 @@ describe("staged native point snapshot leases", () => {
     const newer = arena.acquire(source, range);
     const newerCommand = pointCommand(newer, newer.upload());
     source.indexBuffer!.upload(other);
-    expect(() => assertNativePointQuadSubmission(newer, device, newerCommand, source, range)).toThrow(/CPU authority/i);
+    // An upload copies the CPU data one way, so the CPU view stays authoritative.
+    expect(() => assertNativePointQuadSubmission(newer, device, newerCommand, source, range)).not.toThrow();
 
     const closing = arena.dispose();
     device.completeAll();
@@ -560,7 +561,7 @@ describe("staged native point snapshot leases", () => {
     source.dispose();
   });
 
-  it("requires an unuploaded live source on every stream and never uploads indices", async () => {
+  it("accepts a source another pass uploaded, never uploads indices itself, and requires live buffers", async () => {
     const device = new PointDevice();
     const other = new PointDevice();
     const arena = new NativePointQuadArena(device, LIMITS);
@@ -568,11 +569,14 @@ describe("staged native point snapshot leases", () => {
     const first = arena.acquire(source, { start: 0, count: 1 });
     expect(source.indexBuffer!.uploadedBuffer).toBeNull();
     source.indexBuffer!.upload(other);
-    expect(() => arena.acquire(source, { start: 0, count: 1 })).toThrow(/CPU authority/i);
+    const again = arena.acquire(source, { start: 0, count: 1 });
+    expectPoint(again, 0, [7, 8, -9], [0, 0, 255, 128]);
+    await again.release();
     expectPoint(first, 0, [7, 8, -9], [0, 0, 255, 128]);
     const vertexSource = pointGeometry();
     vertexSource.vertexBuffer.upload(other);
-    expect(() => arena.acquire(vertexSource, { start: 0, count: 1 })).toThrow(/CPU authority/i);
+    const uploadedLease = arena.acquire(vertexSource, { start: 0, count: 1 });
+    await uploadedLease.release();
     const disposedIndex = pointGeometry(true);
     disposedIndex.indexBuffer!.dispose();
     expect(() => arena.acquire(disposedIndex, { start: 0, count: 1 })).toThrow(/disposed/i);
@@ -629,7 +633,7 @@ describe("staged native point snapshot leases", () => {
     expect(lostSource.vertexBuffer.uploadedBuffer).toBeNull();
     expect(lostSource.indexBuffer!.uploadedBuffer).toBeNull();
     const arena = new NativePointQuadArena(secondDevice, LIMITS);
-    expect(() => arena.acquire(lostSource, { start: 0, count: 1 })).toThrow(/CPU authority/i);
+    await arena.acquire(lostSource, { start: 0, count: 1 }).release();
     firstDevice.contextLost = false;
     lostSource.vertexBuffer.upload(firstDevice);
     lostSource.indexBuffer!.upload(firstDevice);

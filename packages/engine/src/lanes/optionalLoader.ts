@@ -97,6 +97,9 @@ function scanSceneForOptionalLanes(
       kind === "world"
     ) {
       needed.world = true;
+      // Biomes (authored, by hour, or inferred from terrain and water) light the scene by capturing a sky,
+      // which the effects lane draws. Without it the capture held only the clear colour.
+      if (kind === "biome" || kind === "time-of-day" || kind === "terrain" || kind === "water") needed.vfx = true;
     }
   }
 }

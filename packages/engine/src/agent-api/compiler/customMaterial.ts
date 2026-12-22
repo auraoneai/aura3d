@@ -203,12 +203,21 @@ const declaresIdentifier = (source: string, name: string): boolean =>
 
 const usesToken = (source: string, name: string): boolean => new RegExp(`\\b${name}\\b`).test(source);
 
-function uniformDeclLines(uniforms: readonly LoweredUniform[]): string[] {
+/**
+ * True when the author's stage declares `uniform <type> <name>;` for one of the material's own uniforms (three.js style).
+ * That line then is the declaration of the lowered uniform: the prelude omits its own and the alias renames it. Without
+ * this the shader read a second uniform nothing ever wrote, and drew with zeros.
+ */
+function authorDeclaresUniform(uniform: LoweredUniform, stageSource: string): boolean {
+  return new RegExp(`\\buniform\\s+(?:(?:lowp|mediump|highp)\\s+)?${uniform.glslType}\\s+${uniform.publicName}\\s*;`).test(stageSource);
+}
+
+function uniformDeclLines(uniforms: readonly LoweredUniform[], stageSource: string): string[] {
   // The fragment-stage default integer precision can be mediump. Explicit highp
   // preserves all 32 bits of integer uniforms before any author precision line.
   // Graph-generated GLSL already declares aggregates after their struct types.
   // Hand-authored data uniforms must likewise supply their own declaration.
-  return uniforms.filter((uniform) => uniform.auraType !== "data").map((uniform) => `uniform ${uniform.auraType === "u32" || uniform.auraType === "i32" || uniform.auraType === "texture2d-array" || uniform.auraType === "texture3d" || isDepthBindingKind(uniform.auraType) ? "highp " : ""}${uniform.glslType} ${uniform.name};`);
+  return uniforms.filter((uniform) => uniform.auraType !== "data" && !authorDeclaresUniform(uniform, stageSource)).map((uniform) => `uniform ${uniform.auraType === "u32" || uniform.auraType === "i32" || uniform.auraType === "texture2d-array" || uniform.auraType === "texture3d" || isDepthBindingKind(uniform.auraType) ? "highp " : ""}${uniform.glslType} ${uniform.name};`);
 }
 
 /**
@@ -233,6 +242,7 @@ function aliasLines(uniforms: readonly LoweredUniform[], stageSource: string): s
     .map(([name, target]) => `#define ${name} ${target}`);
   for (const uniform of uniforms) {
     if (uniform.publicName === uniform.name) continue;
+    if (authorDeclaresUniform(uniform, stageSource)) { lines.push(`#define ${uniform.publicName} ${uniform.name}`); continue; }
     if (declaresIdentifier(stageSource, uniform.publicName)) continue;
     const alias = uniform.auraType === "i32" ? `int(${uniform.name})`
       : uniform.auraType === "bool" ? `bool(${uniform.name})`
@@ -299,7 +309,7 @@ function vertexPreamble(uniforms: readonly LoweredUniform[], userSource: string)
   if (wantNormal && !declaresIdentifier(userSource, "a_normal")) lines.push("in vec3 a_normal;");
   if (wantUv && !declaresIdentifier(userSource, "a_uv")) lines.push("in vec2 a_uv;");
   lines.push(...instanceInputLines(userSource));
-  lines.push(...uniformDeclLines(uniforms));
+  lines.push(...uniformDeclLines(uniforms, userSource));
   lines.push(...aliasLines(uniforms, userSource));
   if (usesToken(userSource, "position") && !declaresIdentifier(userSource, "position")) lines.push("#define position a_position");
   if (wantNormal) lines.push("#define normal a_normal");
@@ -309,7 +319,7 @@ function vertexPreamble(uniforms: readonly LoweredUniform[], userSource: string)
 }
 
 function fragmentPreamble(uniforms: readonly LoweredUniform[], userSource: string): string {
-  return [...BUILTIN_DECLS, ...uniformDeclLines(uniforms), ...aliasLines(uniforms, userSource), ...safePowLines(userSource)].join("\n");
+  return [...BUILTIN_DECLS, ...uniformDeclLines(uniforms, userSource), ...aliasLines(uniforms, userSource), ...safePowLines(userSource)].join("\n");
 }
 
 /**
@@ -607,12 +617,12 @@ function expandWgslIncludes(
 }
 
 
-const DEFAULT_WGSL_VERTEX = `${WGSL_MARKER}
-@vertex
-fn vs_main(@location(0) position: vec3f) -> @builtin(position) vec4f {
-  return aura.u_modelViewProjection * vec4f(position, 1.0);
-}
-`;
+/**
+ * The vertex stage of a material that authors only a WGSL fragment. Projections are minus-one-to-one; without the remap
+ * to WebGPU's zero-to-one clip space the nearer half of a light's range was clipped (no shadow) and the camera depth
+ * disagreed with every built-in program's.
+ */
+const DEFAULT_WGSL_VERTEX = DEPTH_REMAPPED_WGSL_VERTEX;
 
 function wgslStage(source: string | undefined, fallback: string, patch: Readonly<Record<string, string>> | undefined): string {
   const expanded = source === undefined ? fallback : expandWgslIncludes(source, patch);
@@ -839,7 +849,7 @@ function positionOnlyProgram(spec: AuraCustomMaterialSpec, vertexSource: string,
   if (!POSITION_ONLY_VERTEX.test(vertexSource) || Object.keys(spec.defines ?? {}).length || Object.keys(spec.patch ?? {}).length || Object.keys(spec.wgslPatch ?? {}).length
     || graphDepthOf(spec) || graphSkinningOf(spec) || graphStorageOf(spec)
     || uniforms.some((uniform) => POSITION_PROGRAM_IDENTIFIERS.has(uniform.publicName))
-    || (sources.wgsl !== undefined && sources.wgsl.vertex !== DEFAULT_WGSL_VERTEX && sources.wgsl.vertex !== DEPTH_REMAPPED_WGSL_VERTEX
+    || (sources.wgsl !== undefined && sources.wgsl.vertex !== DEFAULT_WGSL_VERTEX
       && sources.wgsl.vertex !== DEPTH_REMAPPED_WORLD_WGSL_VERTEX)) return false;
   // No authored directives/includes are admitted. Reconstruct the exact
   // preprocessor output and adapter-owned prelude; an injected define, patch,

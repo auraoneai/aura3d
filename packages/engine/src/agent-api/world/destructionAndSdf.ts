@@ -742,6 +742,9 @@ export interface PhysicsRopeOptions extends AuraSimDriveOptions {
   readonly name?: string;
 }
 
+const ROPE_SLICE_SECONDS = 1 / 240;
+const ROPE_MAX_SLICES = 12;
+
 /**
  * Drives an XPBD rope into its tube node: each frame the Bishop-frame tube is rebuilt from the node positions and
  * written with `updateAttribute` (same vertex count) or `setGeometry` (a segment snapped, so the tube splits).
@@ -762,8 +765,20 @@ class RopeSimDriver extends MeshSimDriver<XpbdRopeStepStats> {
 
   get currentTube(): XpbdRopeTubeGeometry { return this.tube; }
 
+  /**
+   * Collide every 1/240 s, not once per frame: a contact resolved after a whole frame moved nodes by centimetres in one
+   * go, which the distance constraints read as kilonewtons of tension and snapped a hose that carries its own weight.
+   */
   protected advance(dt: number): XpbdRopeStepStats {
-    return this.rope.step(dt);
+    const slices = Math.min(ROPE_MAX_SLICES, Math.max(1, Math.ceil(dt / ROPE_SLICE_SECONDS - 1e-6)));
+    const slice = dt / slices;
+    let stats = this.rope.step(slice);
+    for (let k = 1; k < slices; k += 1) {
+      this.collide(this.lastWorld, this.lastTransform, slice);
+      const next = this.rope.step(slice);
+      stats = { ...next, maxTension: Math.max(stats.maxTension, next.maxTension), brokeThisStep: stats.brokeThisStep + next.brokeThisStep };
+    }
+    return stats;
   }
 
   protected collide(world: AuraSimColliderWorld | undefined, transform: SimTransform, dt: number): AuraSimCollisionStats {
