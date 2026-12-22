@@ -200,8 +200,12 @@ describe("WP-05 Stutter Traps A–C & postBridge dynamic renderScale", () => {
       velocity: { moving: 0, movingWithHistory: 0 },
       pinnedSampleCount: 4
     });
-    // High's row is TAA; a mount pinned to 4x keeps MSAA and reports the pin.
-    expect(atMount).toEqual({ mode: "msaa", sampleCount: 4, reason: "MSAA_SAMPLE_COUNT_PINNED" });
+    expect(atMount).toEqual({ mode: "msaa", sampleCount: 4 });
+    // Ultra's row is TAA: a mount pinned to 4x keeps MSAA and reports the pin.
+    expect(resolvePostAntiAlias({
+      settings: QUALITY_TIERS.ultra, tier: "ultra", authored: "auto", renderPixels: 1280 * 720,
+      velocity: { moving: 0, movingWithHistory: 0 }, pinnedSampleCount: 4
+    })).toEqual({ mode: "msaa", sampleCount: 4, reason: "MSAA_SAMPLE_COUNT_PINNED" });
 
     const downgradedLow = resolvePostAntiAlias({
       settings: QUALITY_TIERS.low,
