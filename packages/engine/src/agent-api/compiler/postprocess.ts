@@ -516,10 +516,17 @@ export function createProductionRuntimePostprocess(
     // (`WEBGPU_OUTPUT_COLOR_SPACE_UNSUPPORTED`).
     const omitLegacyToneSpace = pipelineResult.options.outputColorSpace === "display-p3"
       && options.toneMapping !== undefined && options.toneMapping !== false;
-    const v2ToneMapping = omitLegacyToneSpace
+    // The operator and exposure come from the resolved pipeline: a look's or biome's post preset names them too, and
+    // WebGPU tone-maps from this pass (it drew every agx / neutral / reinhard preset with ACES at exposure 1).
+    const v2ToneMapping = options.toneMapping !== undefined && options.toneMapping !== false
       ? (() => {
-        const { outputColorSpace: _legacySpace, ...rest } = options.toneMapping as Exclude<typeof options.toneMapping, false | undefined>;
-        return rest;
+        const { outputColorSpace, ...rest } = options.toneMapping;
+        return {
+          ...rest,
+          operator: toneMappingOperatorFor(pipelineResult.options.toneMapping) ?? rest.operator,
+          exposure: pipelineResult.options.exposure ?? rest.exposure,
+          ...(omitLegacyToneSpace ? {} : { outputColorSpace })
+        };
       })()
       : options.toneMapping;
     const pipelineAo = pipelineResult.options.ao && rayBudgetSteppedDown && typeof pipelineResult.options.ao === "object"
@@ -540,7 +547,7 @@ export function createProductionRuntimePostprocess(
     // object — flag-off keeps the legacy bag untouched (byte-equal).
     options = {
       ...options,
-      ...(omitLegacyToneSpace ? { toneMapping: v2ToneMapping } : {}),
+      ...(v2ToneMapping ? { toneMapping: v2ToneMapping } : {}),
       ...(!tierResolution.ssr.enabled ? { ssr: undefined } : {}),
       ...(!tierResolution.dof.enabled ? { depthOfField: undefined } : {}),
       ...(!tierResolution.motionBlur.enabled ? { motionBlur: undefined } : {}),

@@ -1724,6 +1724,9 @@ export function resetPostLuts(): void {
 }
 
 const postLutListeners = new Set<() => void>();
+let postLutRevisionCount = 0;
+/** Changes whenever a requested `.cube` has loaded or failed; a retained frame compiled at another revision is stale. */
+export function postLutRevision(): number { return postLutRevisionCount; }
 /** Calls `listener` whenever a requested `.cube` has loaded or failed; returns the unsubscribe. */
 export function onPostLutSettled(listener: () => void): () => void {
   postLutListeners.add(listener);
@@ -1752,6 +1755,7 @@ function requestPostLut(url: string): PostLutRecord {
       record.status = "failed";
       record.error = error instanceof Error ? error.message : String(error);
     }
+    postLutRevisionCount += 1;
     for (const listener of [...postLutListeners]) listener();
   })();
   return record;

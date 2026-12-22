@@ -110,6 +110,7 @@ import { materialLobes } from "./contracts/materialLobes";
 import { isStaticForwardShaderFeature, potentiallyActiveShaderFeatures, shaderFeaturesFor } from "./contracts/program";
 import { featuresForGeometry, materialRoutesToGeneratedProgram, withLiveAlphaCutoff } from "./program/MaterialFeatures";
 import { selectShaderFeatureBits } from "./program/FeatureSelect";
+import { directMultiscatterModel } from "./program/directMultiscatter";
 import { DEPTH_COVERAGE_FEATURE, normalizeProgramFeatures, PROGRAM_OUTPUT_SRGB_FEATURE, PROGRAM_REVERSED_FOG_DEPTH_FEATURE, PROGRAM_TRANSPARENCY_FEATURE } from "./program/ProgramFeatures";
 import { PROGRAM_OUTPUT_TONE_FEATURE, directOutputTone } from "./output/directOutputTone";
 import { programKey } from "./program/ProgramKey";
@@ -4716,7 +4717,7 @@ export class Renderer {
         const surface = { view: attachments.resolveView ?? attachments.colorView, width: attachments.width, height: attachments.height };
         prd07RendererContextSnapshot(frameContext);
         const result = this.nativeDrawingPipeline!.pipeline.render({ scene, viewProjection: vp, surface, deferredAttachments: attachments,
-          light, physical: { cameraPosition, probe: physicalProbe, indirectFraction } });
+          light, physical: { cameraPosition, probe: physicalProbe, indirectFraction, kullaConty: directMultiscatterModel(this.device) === "kulla-conty" } });
         if (hybrid) {
           // Same target, loaded colour and depth: the native submission cleared and wrote both.
           hybrid.execute(context);

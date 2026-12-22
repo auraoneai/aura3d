@@ -3149,7 +3149,7 @@ export class ForwardPass extends BaseRenderPass {
       }
     }
     applyEnvironmentLightingUniforms(this.options.environmentLighting, environmentItem, shader, uniforms, { conjunction: e3Conjunction, generated });
-    if (shader.reflection.uniforms.has(DIRECT_MULTISCATTER_UNIFORM)) {
+    if (shader.reflection.uniforms.has(DIRECT_MULTISCATTER_UNIFORM) || (generated && device.kind === "webgpu")) {
       uniforms.set(DIRECT_MULTISCATTER_UNIFORM, directMultiscatterModel(device) === "kulla-conty" ? 1 : 0);
     }
     if (generated) applyGeneratedEnvironmentMapUniforms(this.options.environmentLighting, environmentItem, shader, uniforms, drawFlags);

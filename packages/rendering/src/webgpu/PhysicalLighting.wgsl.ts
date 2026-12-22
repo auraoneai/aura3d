@@ -23,6 +23,20 @@ struct AuraPhysicalLightResult {
   specular: vec3f,
 };
 
+// Average microfacet albedo at this fragment's roughness (DFG x + y at n.v = 0.7) while the device uses the Kulla-Conty
+// model (directMultiscatter.ts); 0 keeps the single mean Fresnel. The host shader sets it before the first lighting call.
+var<private> a3dMultiscatterAverageAlbedo: f32 = 0.0;
+// Colour of the light a direct bounce misses. Mirrors brdf.glsl.ts a3dDirectSpecular.
+fn a3dPhysicalMissedFresnel(average: vec3f) -> vec3f {
+  let albedo = a3dMultiscatterAverageAlbedo;
+  if (albedo <= 0.0) { return average; }
+  return average * average * albedo / max(vec3f(1.0) - average * (1.0 - albedo), vec3f(1e-6));
+}
+// Environment energy returned by further bounces. Mirrors brdf.glsl.ts a3dMultiscatter.
+fn a3dPhysicalMultiple(single: vec3f, average: vec3f, missing: f32) -> vec3f {
+  if (a3dMultiscatterAverageAlbedo <= 0.0) { return min(vec3f(1.0) - single, missing * average); }
+  return min(vec3f(1.0) - single, single * average * missing / max(vec3f(1.0) - missing * average, vec3f(1e-6)));
+}
 fn a3dPhysicalPow5(x: f32) -> f32 {
   let x2 = x * x;
   return x2 * x2 * x;
@@ -102,7 +116,7 @@ fn a3dPhysicalDirect(
   let diffuseColor = min(base, vec3f(1.0)) * (1.0 - metalness);
   result.diffuse = irradiance * diffuseColor * available
     * (a3dPhysicalRoughDiffuse(n, v, l, material.diffuseRoughness, material.retroreflection, diffuseColor) / A3D_PHYSICAL_PI);
-  result.specular = irradiance * (single + meanFresnel * (missingV * missingL / A3D_PHYSICAL_PI));
+  result.specular = irradiance * (single + a3dPhysicalMissedFresnel(meanFresnel) * (missingV * missingL / A3D_PHYSICAL_PI));
   return result;
 }
 fn a3dPhysicalIndirect(
@@ -119,10 +133,10 @@ fn a3dPhysicalIndirect(
   let missing = 1.0 - clamp(lut.x + lut.y, 0.0, 1.0);
   let single = clamp(f0 * lut.x + vec3f(f90 * lut.y), vec3f(0.0), vec3f(1.0));
   let average = clamp(f0 + (vec3f(f90) - f0) / 21.0, vec3f(0.0), vec3f(1.0));
-  let multiple = min(vec3f(1.0) - single, missing * average);
+  let multiple = a3dPhysicalMultiple(single, average, missing);
   let dielectricSingle = clamp(f0Dielectric * lut.x + vec3f(f90 * lut.y), vec3f(0.0), vec3f(1.0));
   let dielectricAverage = clamp(f0Dielectric + (vec3f(f90) - f0Dielectric) / 21.0, vec3f(0.0), vec3f(1.0));
-  let dielectricMultiple = min(vec3f(1.0) - dielectricSingle, missing * dielectricAverage);
+  let dielectricMultiple = a3dPhysicalMultiple(dielectricSingle, dielectricAverage, missing);
   var result: AuraPhysicalLightResult;
   result.specular = max(radiance, vec3f(0.0)) * single + max(irradiance, vec3f(0.0)) * (multiple / A3D_PHYSICAL_PI);
   result.diffuse = max(irradiance, vec3f(0.0)) * base * (1.0 - metalness)

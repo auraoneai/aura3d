@@ -179,8 +179,10 @@ describe("deferred frames without these features are unchanged", () => {
   it("keeps the shipped WGSL byte-identical and allocates no film resources", async () => {
     const sources = deferredPipelineShaderSources();
     // The shared physical-lighting WGSL (PHYSICAL_LIGHTING_WGSL) changes with the diffuse model (EON since the
-    // materials lane); hash the pipeline's own code around it, which the film work must leave untouched.
-    const sha = (text: string) => createHash("sha256").update(text.replace(PHYSICAL_LIGHTING_WGSL, "/*PHYSICAL_LIGHTING_WGSL*/")).digest("hex");
+    // materials lane); hash the pipeline's own code around it (less the Kulla-Conty
+    // switch line), which the film work must leave untouched.
+    const sha = (text: string) => createHash("sha256").update(text.replace(PHYSICAL_LIGHTING_WGSL, "/*PHYSICAL_LIGHTING_WGSL*/")
+      .replace(/ {2}if \(frame\.camera\.w > 0\.5\) \{ let averageDfg[^\n]*\n/, "")).digest("hex");
     // Hashes of the 716c0bd969 pipeline code: the non-film variants must not move.
     expect(sha(sources.physical!)).toBe("3e5741b6485e867294d930edde9dd90af7138f7a16a687ab913ed8af56e16f68");
     expect(sha(sources.probe!)).toBe("0649ff83e69bb5688fc4b528f275e19c90f9be6626469e04dce0a81251b4842d");

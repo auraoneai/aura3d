@@ -39,7 +39,7 @@ fn a3dPackedPhysicalDirect(
   let meanFresnel = clamp(f0 + (vec3f(f90) - f0) / 21.0, vec3f(0.0), vec3f(1.0));
   let incident = max(radiance, vec3f(0.0)) * nl;
   result.diffuse = incident * diffuse * available * (a3dPhysicalRoughDiffuse(n, v, l, material.diffuseRoughness, material.retroreflection, diffuse) / A3D_PHYSICAL_PI);
-  result.specular = incident * (single + meanFresnel * (missingV * missingL / A3D_PHYSICAL_PI));
+  result.specular = incident * (single + a3dPhysicalMissedFresnel(meanFresnel) * (missingV * missingL / A3D_PHYSICAL_PI));
   return result;
 }
 
@@ -62,7 +62,7 @@ fn a3dPackedPhysicalIndirect(
   let missing = 1.0 - clamp(lut.x + lut.y, 0.0, 1.0);
   let single = clamp(f0 * lut.x + vec3f(f90 * lut.y), vec3f(0.0), vec3f(1.0));
   let average = clamp(f0 + (vec3f(f90) - f0) / 21.0, vec3f(0.0), vec3f(1.0));
-  let multiple = min(vec3f(1.0) - single, missing * average);
+  let multiple = a3dPhysicalMultiple(single, average, missing);
   result.specular = max(radiance, vec3f(0.0)) * single + max(irradiance, vec3f(0.0)) * (multiple / A3D_PHYSICAL_PI);
   return result;
 }

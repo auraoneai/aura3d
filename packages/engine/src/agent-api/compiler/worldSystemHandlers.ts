@@ -450,13 +450,15 @@ export const DEM_TERRAIN_MAX_GRID = 257;
 
 type Rgb = readonly [number, number, number];
 const DEM_PALETTES: Readonly<Record<string, readonly [Rgb, Rgb, Rgb, Rgb]>> = {
-  // [low, mid, high, cliff]
+  // [low, mid, high, cliff], sRGB display values (written to the vertices as linear)
   temperate: [[0.16, 0.3, 0.1], [0.3, 0.38, 0.16], [0.9, 0.92, 0.95], [0.38, 0.35, 0.32]],
   alpine: [[0.22, 0.32, 0.16], [0.42, 0.4, 0.36], [0.94, 0.95, 0.98], [0.34, 0.33, 0.33]],
   coastal: [[0.76, 0.69, 0.5], [0.22, 0.36, 0.14], [0.45, 0.42, 0.36], [0.42, 0.38, 0.33]],
   desert: [[0.8, 0.62, 0.4], [0.72, 0.5, 0.32], [0.6, 0.42, 0.3], [0.5, 0.36, 0.27]],
   none: [[0.5, 0.5, 0.5], [0.6, 0.6, 0.6], [0.75, 0.75, 0.75], [0.45, 0.45, 0.45]]
 };
+
+const srgbChannelToLinear = (v: number): number => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
 
 function mix3(a: Rgb, b: Rgb, t: number): Rgb {
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -509,10 +511,12 @@ export function buildDemTerrainGeometry(input: DemElevationTile, spec: Pick<Aura
       positions[i * 3 + 2] = (row / (height - 1) - 0.5) * sizeZ;
       normals.set([baked.normals[i * 3]!, baked.normals[i * 3 + 1]!, baked.normals[i * 3 + 2]!], i * 3);
       const e = clamp01((elevation - tile.minElevation) / span);
-      const slope = clamp01(baked.slopeMask[i]! * 1.6);
+      // Rock shows from 30 degrees and is all there is past 55 (slopeMask is the angle over 90 degrees).
+      const s = clamp01((baked.slopeMask[i]! * 90 - 30) / 25);
+      const slope = s * s * (3 - 2 * s);
       let c = e < 0.5 ? mix3(palette[0], palette[1], e / 0.5) : mix3(palette[1], palette[2], clamp01((e - 0.62) / 0.3));
       c = mix3(c, palette[3], slope);
-      colors.set([c[0], c[1], c[2], 1], i * 4);
+      colors.set([srgbChannelToLinear(c[0]), srgbChannelToLinear(c[1]), srgbChannelToLinear(c[2]), 1], i * 4);
     }
   }
   const indices = new Uint32Array((width - 1) * (height - 1) * 6);

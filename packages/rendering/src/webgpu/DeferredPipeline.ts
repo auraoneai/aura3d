@@ -94,6 +94,8 @@ export interface NativeDrawingFrame {
     readonly probe?: DeferredProbeInput;
     /** Write the PRD-03 indirect-radiance fraction into HDR alpha. */
     readonly indirectFraction?: boolean;
+    /** Colour the multiple-scattering lobe by the Kulla-Conty / Fdez-Aguera Fresnel (directMultiscatter.ts). Default false. */
+    readonly kullaConty?: boolean;
   };
   /** Optional shared attachments, used only by the deferred pipeline. */
   readonly deferredAttachments?: NativeDeferredAttachments;
@@ -572,6 +574,7 @@ export class NativeDrawingOwner {
     uniform.set(clear, 28);
     uniform.set(inverse, 32);
     uniform.set(camera, 48);
+    uniform[51] = frame.physical?.kullaConty ? 1 : 0;
     uniform.set([width, height, frame.deferredAttachments?.loadOp === "load" ? 1 : 0, frame.physical?.indirectFraction ? 1 : 0], 52);
     if (!Array.from(uniform).every(Number.isFinite)) fail("frame", "must remain finite in float32");
     const maxBuffer = this.device.limits?.maxBufferSize ?? 268_435_456;
@@ -1108,10 +1111,10 @@ fn a3dDeferredFilmProbe(film: AuraDeferredFilm, n: vec3f, view: vec3f, roughness
   let f0 = mix(film.baseF0, film.f0, film.strength);
   let single = clamp(f0 * coefficients.x + vec3f(film.f90 * coefficients.y), vec3f(0.0), vec3f(1.0));
   let average = clamp(f0 + (vec3f(film.f90) - f0) / 21.0, vec3f(0.0), vec3f(1.0));
-  let multiple = min(vec3f(1.0) - single, missing * average);
+  let multiple = a3dPhysicalMultiple(single, average, missing);
   let baseSingle = clamp(film.baseF0 * coefficients.x + vec3f(film.f90 * coefficients.y), vec3f(0.0), vec3f(1.0));
   let baseAverage = clamp(film.baseF0 + (vec3f(film.f90) - film.baseF0) / 21.0, vec3f(0.0), vec3f(1.0));
-  let baseMultiple = min(vec3f(1.0) - baseSingle, missing * baseAverage);
+  let baseMultiple = a3dPhysicalMultiple(baseSingle, baseAverage, missing);
   return radiance * single - max(radiance, vec3f(0.0)) * baseSingle
     + (irradiance * multiple - max(irradiance, vec3f(0.0)) * baseMultiple) / A3D_PHYSICAL_PI;
 }`;
@@ -1167,6 +1170,7 @@ fn sampleDfg(roughness: f32, ndotv: f32) -> vec2<f32> {
   material.baseColor = a.rgb; material.metalness = metallic; material.roughness = roughness;
   material.ior = 1.5; material.specularIntensity = 1.0; material.specularColorFactor = vec3<f32>(1.0);
   material.diffuseRoughness = clamp(e.a - 3.0, 0.0, 1.0); material.retroreflection = 0.0;
+  if (frame.camera.w > 0.5) { let averageDfg = sampleDfg(roughness, 0.7); a3dMultiscatterAverageAlbedo = clamp(averageDfg.x + averageDfg.y, 0.0, 1.0); }
   let ndc = vec3<f32>(p.x / frame.viewport.x * 2.0 - 1.0, 1.0 - p.y / frame.viewport.y * 2.0, textureLoad(sceneDepth, xy, 0) * 2.0 - 1.0);
   let world4 = frame.inverseViewProjection * vec4<f32>(ndc, 1.0); let world = world4.xyz / world4.w;
   let view = normalize(frame.camera.xyz - world);
