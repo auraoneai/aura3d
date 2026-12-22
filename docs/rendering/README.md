@@ -10,18 +10,20 @@ today; the tables are built from the export surface, so each row is a real call.
 - **One app owns the renderer.** `createAuraApp(target, { scene })` mounts a scene, creates the renderer, camera and frame
   loop, and compiles every node you add. You do not create a renderer, scene graph or loader by hand.
 - **Scene code is declarative.** `scene().add(...)` takes nodes from the namespaces below. Most builders return a node you
-  add directly. A few return a richer object: post passes go to `app.post.addPostPass(...)`, `{ nodes }` results are added
-  with `scene().addMany(result.nodes)`, and procedural generators (for example `world.interactiveGrass`) return geometry or simulation handles you mount yourself;
-  `scene().add(...)` throws `unknown-node-kind` for those, naming what to mount. The **Returns** column in each table
-  says which.
+  add directly, including every visual `world.*`, `weather.*` and `effects.*` builder; those that own a simulation also
+  expose it as `.handle`. A few return something else: post passes go to `app.post.addPostPass(...)`, `{ nodes }` results
+  are added with `scene().addMany(result.nodes)`, and the world director commands (`world.snapshot`, `world.restore`,
+  `world.resetDeformations`, `world.layers`, `camera.takes`) act when you call them, so `scene().add(...)` rejects their
+  results with `unknown-node-kind`. The **Returns** column in each table says which.
 - **Two backends, one scene.** WebGL2 is the default. `renderer: { backend: "auto" }` tries WebGPU first and falls back
   to WebGL2 on the same canvas; `backend: "webgpu"` asks for WebGPU only (`allowFallback` decides what happens when it
-  is missing). Built-in shaders ship as paired GLSL ES 3.00 and WGSL. Some features are WebGPU-only (compute,
-  `renderer.pathTrace`, `shadows.rayTraced`, storage textures); the table rows say so.
+  is missing). Built-in shaders ship as paired GLSL ES 3.00 and WGSL. Your own compute shaders and storage textures need
+  WebGPU. Built-in features that use compute on WebGPU (GI tracing, GPU particles, physics FX, instance LOD) run the same
+  model another way on WebGL2, and the table rows say how.
 - **Quality is automatic.** `quality: "auto"` (default) renders plain scenes straight into the canvas and switches to the
-  HDR multisampled path when the scene uses post-processing, transmission or custom shaders
-  ([render path](../api/parity-render-path.md)). Every app gets default ambient occlusion and bloom from the `medium`
-  tier and screen-space reflections plus contact-hardening sun shadows from `high`; turn them off with
+  HDR path when the scene uses post-processing, transmission or custom shaders
+  ([render path](../api/parity-render-path.md)). Every app gets default ambient occlusion, bloom and temporal
+  anti-aliasing from the `medium` tier and screen-space reflections plus contact-hardening sun shadows from `high`; turn them off with
   `effects: false` or one at a time (`effects: { ambientOcclusion: false }`). The
   [runtime quality governor](../api/quality-governor.md) steps quality down on a measured frame-budget overrun.
 - **Lower-level package.** [`@aura3d/rendering`](../../packages/rendering/README.md) is the renderer the engine runs on
@@ -331,30 +333,76 @@ Choosing values and checking a surface: [materials and environments skill](../..
 | `lights.area` | node | Analytic LTC area light: `rect`, `tube`, `disc`, `sphere`. |
 | `lights.fromEnvironment` | node | Extract the strongest shadow-casting lights plus residual SH ambient from an HDRI. |
 
+**Area lights.** `size` is `[width, height]` for `rect`, `[radius, radius]` for `disc` and `sphere`, and
+`[length, radius]` for `tube`. `textured` takes a live texture handle as the emission image (one textured light per frame
+is sampled per pixel; others emit its average colour with `AREA_LIGHT_TEXTURE_LIMIT`). `anisotropic` with `anisotropy`
+stretches the highlight. `shadow: true` on `lights.rect`, `lights.softbox` and `lights.area` casts a soft shadow whose
+penumbra widens with distance from the blocker; a two-sided panel casts on both sides and uses two atlas tiles.
+
 Shadow options on any shadow-casting light (`shadow: { softness, filter, fit, mapSize, cascades, bias }`) are in
 [directional shadow softness](../api/shadow-softness.md) and [lights and shadows](../api/parity-lights-shadows.md).
-`createAuraApp({ lighting: { maxShadowedLights, autoSunShadow, quality } })` sets the shadow budget.
+
+**Local shadow budget.** Spot, point and rect lights share an atlas of 6 slots. The tier sets how many cast at once
+(`low` 1, `medium` 1, `high` 2, `ultra` 4). Raise it with `shadows.atlas({ maxLocalLights })` or
+`createAuraApp({ lighting: { maxShadowedLights } })`. Lights over the budget still light the scene but cast no shadow, and
+`LOCAL_SHADOW_BUDGET_EXCEEDED` names them.
 
 | API | Returns | What it does |
 | --- | --- | --- |
 | `shadows.planar` | node | Stencil planar projected shadow on a ground plane. |
 | `shadows.planarGeometry` | helper | Recompute planar shadow geometry for a moved caster. |
-| `shadows.contact` | node | Screen-space contact shadows, or a footprint blob when given `footprint`. |
-| `shadows.vsm` | node | Virtual shadow maps: clipmap pages with a cache. |
-| `shadows.atlas` | node | Multi-light shadow atlas sized by screen coverage. |
-| `shadows.rayTraced` | node | Ray-traced soft area shadows with denoising (WebGPU). |
+| `shadows.contact` | node | Screen-space contact shadows, or a footprint blob when given `footprint`, `position`, `opacity` or `color`. |
+| `shadows.vsm` | node | Virtual shadow maps for the sun: up to 8 camera-centred levels, drawn page by page where visible surfaces need them and kept until something moves. |
+| `shadows.atlas` | node | Local-light (spot, point, rect) shadow atlas: how many lights cast, atlas size and tile sizes. |
+| `shadows.rayTraced` | node | Ray-traced sun shadows on both backends: per-pixel rays against a BVH of the scene, replacing the sun's shadow map by default. |
 | `shadows.blobShadow` | node | Blob footprint shadow (alias of the footprint form of `shadows.contact`). |
+
+- **`shadows.vsm`** needs a shadow-casting directional light (`SHADOW_VSM_NO_SUN` otherwise). It also caches a fixed
+  `shadow.fit` box and a variance-filtered sun. When the governor steps the tier down, levels are reduced and reported.
+- **`shadows.rayTraced`** traces skinned, morphed, instanced and alpha-cut casters, points, sprites and lines.
+  `sunAngularRadius` sets the softness and `samples` the rays per pixel (by tier: 1, 1, 2, 4). `maxTriangles` counts
+  distinct triangles; larger scenes trace simplified meshes instead of dropping casters. Anything the trace cannot read is
+  covered by the screen-space march and listed in `RAY_TRACED_SHADOWS_PARTIAL`.
+- **Cut-out shadows.** Alpha-tested and blended casters cut their shape out of shadow maps: textured alpha, vertex and
+  instance alpha, custom and graph materials, points, sprites and lines. `points`, `sprites.sprite` and `lines.*` take
+  `castShadow`. The remaining cases that cast as solid shapes are listed under
+  [`DEPTH_ALPHA_MASK_DEGRADED`](../agents/error-codes.md).
+
+### Global illumination and reflections
 
 | API | Returns | What it does |
 | --- | --- | --- |
-| `lighting.radianceCache` | node | Online multi-bounce diffuse GI cache, no bake. |
-| `lighting.bakeLightMap` | node | Progressive in-browser lightmap baker (diffuse, AO, SH). |
-| `lighting.clustered` | node | Clustered forward lighting for many dynamic lights with a shadow atlas and local probes. |
+| `lighting.radianceCache` | node | Real-time multi-bounce diffuse GI from a voxel grid of surface light, no bake. |
+| `lighting.bakeLightMap` | node | Bakes indirect light into lightmaps for static meshes in the browser and re-bakes after a change. |
+| `lighting.clustered` | node | Clustered light culling, always on, for scenes with many point, spot and rect lights. |
 | `lighting.probeSceneCapture` | helper | Adapt the engine renderer to a batch bake. |
 | `lighting.bakeProbeGrid` | helper | Bake a light probe grid from a scene capture. |
 | `lighting.bakeScene` | helper | Snapshot the visible scene and step the returned job across frames. |
 | `lighting.progressiveLightmap` | helper | Progressive linear irradiance. |
 | `lighting.probeFromCube` | helper | Project a typed cube or render-target readback into a world-space incident-radiance light. |
+
+Four nodes add indirect light. Each works on WebGL2 and WebGPU. On WebGPU the rays run in compute shaders; on WebGL2, and
+after a WebGPU device loss, a CPU tracer does the same work within a per-frame time budget, so it converges more slowly.
+
+- **`effects.globalIllumination`** (DDGI): a grid of light probes. Size `probeGrid` to cover the lit area: `origin` is the
+  minimum corner and `spacing` the gap between probes. `raysPerProbe` defaults to 64 (32 on `low`, 128 on `ultra`) and
+  `maxUpdateMs` to 0.4. The default model changed from screen-space GI to DDGI; pass `model: "ssgi"` for the old one.
+- **`lighting.radianceCache`**: no probe placement; give it `bounds`, `resolution` and `bounces`.
+- **`lighting.bakeLightMap`**: for static rooms. Name meshes in `targets` (default: the first 16 static lit meshes). Direct
+  light stays dynamic.
+- **`effects.voxelReflections`**: mirror and glossy reflections of off-screen objects inside `bounds`. `resolution: 128` is
+  served as 64.
+
+Where several cover the same surface, a lightmap wins, then DDGI, then the radiance cache. Scenes have no triangle cap; one
+that exceeds the GPU's storage limit is traced on the CPU and reports `GI_GPU_SCENE_LIMIT`. Compressed and render-target
+base-colour textures contribute their real colours. `app.diagnostics().renderer.runtime.sceneLighting` reports the tracing
+backend and convergence.
+
+All four were captured on a real Apple GPU on both backends with the expected images. The WebGPU cases measured 6 to 7 ms
+of GPU time per frame, above the 4 ms goal, so budget for that.
+
+`lighting.clustered` uses fixed 64 px tiles and at most 64 lights per cluster; other values are clamped with a
+`CLUSTERED_LIGHTING_*` warning.
 
 | API | What it does |
 | --- | --- |
@@ -374,10 +422,10 @@ environment only to change it.
 | --- | --- |
 | `environments.pmrem` | PMREM generator for prefiltered environment maps. |
 | `environments.prefiltered` | Environment from an already prefiltered map. |
-| `environments.outdoor` | Outdoor environment, optionally from a biome. |
-| `environments.room` | Procedural room environment. |
-| `environments.space` | Space environment. |
-| `environments.underwater` | Underwater environment. |
+| `environments.outdoor` | Outdoor image-based light, optionally from a biome. Lights the scene only: it adds no sun and no background. |
+| `environments.room` | Procedural room light (light only, as above). |
+| `environments.space` | Space light (light only, as above). |
+| `environments.underwater` | Underwater light (light only, as above). |
 | `environments.color` | Uniform linear RGB illumination. |
 | `environments.debug` | Calibration room with axis labels, emissive panels and reference swatches. |
 | `environments.grounded` | HDRI with a ground-projected floor disc. |
@@ -401,10 +449,40 @@ environment only to change it.
 | `sky.gradient` | node | Gradient sky: classic three-colour or stylised banded game sky with painted sun and haze. |
 | `sky.hdri` | node | Sky from a typed HDRI texture asset. |
 | `sky.stylised` | node | Painted 24-hour cumulus sky dome with weather (`clear`, `fair`, `overcast`, `rain`, `storm`); no assets. |
-| `sky.hillaire` | node | Physically based multi-scattering atmosphere (`earth`, `mars`, `titan`) with presets, sun, turbidity, ozone, stars, fog and environment capture on WebGL2 and WebGPU; shader-compile and mock-device tested, not yet captured on a real GPU. `volumetricClouds` is ignored with an `option-ignored` warning, and `aerialPerspective` haze is not applied to scene geometry. |
+| `sky.hillaire` | node | Physically based multi-scattering atmosphere (`earth`, `mars`, `titan`; presets add `dusk` and `golden-hour`) with sun, turbidity, ozone, stars, fog and environment capture. `volumetricClouds` adds a raymarched cloud layer and `aerialPerspective: true` hazes distant geometry; see [physical sky and clouds](#physical-sky-and-clouds). |
 | `sky.aurora` | node | Procedural aurora curtain sky dome. |
 | `sky.nebula` | node | Procedural nebula and starfield sky dome. |
 | `sky.dayNight` | `.nodes` | Time-of-day sky (sun, moon, stars, clouds) plus a background colour; returns `{ nodes }`. |
+
+### Physical sky and clouds
+
+`sky.hillaire` and `world.clouds` draw on WebGL2 and WebGPU, and both were captured on a real Apple GPU for noon, golden
+hour, Mars, Titan, cumulus and stratus.
+
+```ts
+import { createAuraApp, material, primitives, scene, sky, world } from "@aura3d/engine";
+
+export const app = createAuraApp("#app", {
+  scene: scene()
+    .add(sky.hillaire({ preset: "golden-hour", aerialPerspective: true }))
+    .add(world.clouds({ style: "cumulus", coverage: 0.5, wind: [14, 0, 5] }))
+    .add(primitives.plane({ size: [4000, 4000], material: material.pbr({ color: "#6d7a55" }) }))
+});
+```
+
+- **Exposure.** Preset exposures (earth 0.35, golden hour 0.4, dusk 0.55, mars 0.4, titan 0.45) are calibrated for the
+  default ACES/AgX output, so a default sky lands in the same brightness range as `sky.gradient`. If you raised `exposure`
+  to brighten the old, darker presets, remove that.
+- **Light.** The sky lights the scene (`captureEnvironment`, default on). Without a sky, `world.clouds` is lit by a neutral
+  daylight sun.
+- **Clouds.** `sky.hillaire({ volumetricClouds: true })` takes the cumulus defaults, or pass `world.clouds` options. There is
+  one deck per scene, and a `world.clouds(...)` node replaces the sky's own. Styles: `cumulus`, `stratus`, `anvil`,
+  `stylised`. `cloudShadows`, `lightShafts` and `aerialHaze` are on by default. Clouds draw at half resolution (quarter on
+  `low`), the quality tier caps the step count, and scene geometry hides them.
+- **Aerial perspective** is off unless you pass `aerialPerspective: true`. It fades opaque geometry toward the sky colour
+  with distance. Distances are scaled up so the haze reads at game scale; physical Earth air barely shows at a few kilometres.
+- **Diagnostics.** `app.diagnostics().atmosphere` reports the cloud source, style, step budget and whether cloud shadows and
+  aerial perspective were applied. `"depth-unavailable"` means the frame had no scene-depth copy.
 
 Stylised gradient sky options: [sky.gradient](../api/sky-gradient.md). Transparent page compositing:
 [transparent canvas output](../api/transparent-canvas.md).
@@ -424,12 +502,12 @@ and chains to `app.post.addChain(...)`. Reference: [postprocess options and evid
 | `effects.neonBloom` | node | Bloom tuned for neon and emissive scenes. |
 | `effects.cinematicBloom` | node | Wide cinematic bloom. |
 | `effects.bloomGraph` | `.nodes` | Bloom expanded into post-graph nodes. |
-| `effects.colorGrade` | node | Colour grade: contrast, saturation, temperature, tint, lift/gamma/gain. |
-| `effects.antiAlias` | node | Anti-aliasing: `fxaa`, `taa` or `off`. |
+| `effects.colorGrade` | node | Colour grade: exposure, contrast, saturation, vibrance, temperature, tint, lift/gamma/gain, shadows/midtones/highlights and a `.cube` LUT. |
+| `effects.antiAlias` | node | Anti-aliasing: `auto`, `msaa`, `taa`, `smaa`, `fxaa` or `off`; `intensity` sets how strongly FXAA and SMAA blend. `auto` is TAA on `medium` and up, FXAA on `low`. |
 | `effects.vignette` | node | Display vignette. |
 | `effects.filmGrain` | node | Film grain. |
 | `effects.chromaticAberration` | node | Radial chromatic aberration. |
-| `effects.outline` | node | Object outline pass, width in pixels. |
+| `effects.outline` | node | Object outline pass, width in pixels. Targeted outlines (including groups and `hiddenInkColor`) draw on both backends. |
 | `effects.toon` | post pass | Cel post pass: luma banding plus ink outline. |
 | `effects.pixelation` | node | Pixelation in square output-pixel blocks. |
 | `effects.halftone` | node | Halftone dot pattern post effect. |
@@ -440,9 +518,9 @@ and chains to `app.post.addChain(...)`. Reference: [postprocess options and evid
 | `effects.lensDirt` | node | Lens dirt texture over bright areas. |
 | `effects.mask` | node | Blend later native effects by a mask until `effects.clearMask`. |
 | `effects.clearMask` | node | End a mask started with `effects.mask`. |
-| `effects.depthOfField` | node | Depth of field; `focus` is a linear-distance fraction. |
+| `effects.depthOfField` | node | Depth of field; `focus` is a linear-distance fraction. Covers textured, instanced, skinned and transparent draws, with MSAA or TAA; surfaces with alpha of 0.5 or more take focus themselves. |
 | `effects.bokehDof` | post pass | Polygonal or anamorphic bokeh depth of field. |
-| `effects.motionBlur` | node | Per-object motion blur from GPU velocity for opaque rigid geometry. |
+| `effects.motionBlur` | node | Motion blur from each object's own velocity (rigid, instanced, skinned, morphed) on `medium` and up; off on `low`. |
 | `effects.halation` | post pass | Red-emulsion film halation. |
 | `effects.filmStock` | post pass | 35 mm film-stock tone curve, grain and shift-lens pass. |
 | `effects.bodycam` | post pass | Fisheye bodycam lens pass. |
@@ -451,7 +529,7 @@ and chains to `app.post.addChain(...)`. Reference: [postprocess options and evid
 | `effects.anamorphicFlare` | post pass | Anamorphic lens flare with anti-firefly HDR downsample. |
 | `effects.heatHaze` | post pass | Rising heat-haze refraction. |
 | `effects.lensRain` | post pass | Raindrops and condensation on the camera lens (post pass). |
-| `effects.underwater` | node | Underwater optics post pass: absorption, Snell's window, god rays, caustics. |
+| `effects.underwater` | node | Underwater optics: absorption, Snell's window, god rays, caustics. The node mounts its own pass and applies it only while the camera is below `waterHeight`. |
 | `effects.separableSSS` | post pass | Screen-space separable subsurface scattering for skin (post pass). |
 | `effects.shaderPass` | post pass | Your own fullscreen GLSL/WGSL pass for `app.post.addPostPass(...)`. |
 | `effects.chain` | helper | Ordered chain of passes for `app.post.addChain(...)`. |
@@ -467,17 +545,17 @@ and chains to `app.post.addChain(...)`. Reference: [postprocess options and evid
 | `effects.contactOcclusion` | node | Short-range contact occlusion. |
 | `effects.visibilityBitmaskAO` | node | Visibility-bitmask ambient occlusion (`gtvbao`, `n8ao`, `gtao`). |
 | `effects.indirectLight` | node | Screen-space indirect light (diffuse bounce). |
-| `effects.globalIllumination` | node | Diffuse global illumination: probe GI on WebGPU, screen-space GI fallback. |
+| `effects.globalIllumination` | node | Diffuse bounce light. `model: "auto"` (default) and `"ddgi"` use ray-traced probes on both backends; `"ssgi"` is the screen-space pass. See [global illumination](#global-illumination-and-reflections). |
 | `effects.screenSpaceReflections` | node | Screen-space reflections against renderer depth. |
-| `effects.voxelReflections` | node | Voxel cone-traced reflections that fill in off-screen areas SSR cannot see. |
-| `effects.contactShadows` | node | Screen-space contact shadows multiplied into the shadow-casting directional light. |
-| `effects.ffxDenoise` | node | Temporal denoiser for shadows and reflections, plus a progressive beauty-shot denoiser. |
+| `effects.voxelReflections` | node | Voxel-traced reflections for what is off screen; screen-space reflections draw over them where they have a hit. |
+| `effects.contactShadows` | node | Screen-space contact shadows for every shadow-casting light: sun, spot and point. `lights: "sun"` limits them to the directional light. |
+| `effects.ffxDenoise` | node | Temporal denoiser for shadows and reflections, plus a progressive beauty-shot denoiser. Mounts its own post pass. |
 | `effects.godRays` | node | Screen-space god rays from a light through scene depth. |
 | `effects.volumetricBeam` | node | Soft volumetric light shaft (searchlight, window light through haze). |
 | `effects.fog` | node | Scene fog (linear, exp, exp2 or height). |
 | `effects.depthFog` | node | Depth-based fog. |
 | `effects.volumetricFog` | node | Depth-aware volumetric fog with in-scattering. |
-| `effects.fogVolume` | node | Froxel volumetric fog volume. |
+| `effects.fogVolume` | node | Volumetric fog volume. `noise` modulates density on every tier (froxel fog on `high` and `ultra`, analytic fog on `low` and `medium`). |
 | `effects.vdbVolume` | node | Raymarched OpenVDB volume (`.vdb`, `.wvdb`) from a typed asset. |
 
 **VFX, particles and destruction**
@@ -488,8 +566,8 @@ and chains to `app.post.addChain(...)`. Reference: [postprocess options and evid
 | `effects.gpuParticles` | node | Compute particles with depth-buffer collision on WebGPU; WebGL2 fallback. |
 | `effects.softParticles` | node | Depth-softened billboard particles. |
 | `effects.meshParticles` | node | Instanced mesh particles with gravity, drag, spin and ground bounce. |
-| `effects.flipbook` | node | Flipbook sprite-sheet effect (explosions, muzzle flashes). |
-| `effects.pixelVfx` | node | Procedural pixel-art VFX flipbook from a built-in preset catalogue. |
+| `effects.flipbook` | node | Flipbook sprite-sheet effect (explosions, muzzle flashes). Accepts a grid or an `atlas` (sprite JSON, up to 64 frames); `frameStagger` gives each sprite its own start frame. |
+| `effects.pixelVfx` | node | Procedural pixel-art VFX from the built-in preset catalogue, drawn as a camera-facing sprite (`worldSize`, `loop`); `.texture` is the live sheet. |
 | `effects.trail` | node | Ribbon trail following a runtime node. |
 | `effects.beam` | node | Additive thick light beam or fence strip. |
 | `effects.laser` | node | Camera-facing laser beam with hit spark. |
@@ -501,17 +579,17 @@ and chains to `app.post.addChain(...)`. Reference: [postprocess options and evid
 | `effects.rain` | node | Rain particle effect. |
 | `effects.snow` | node | Snow particle effect. |
 | `effects.lightning` | node | Seeded branching lightning bolts with sheet flash and a light curve. |
-| `effects.tornado` | handle | Volumetric tornado funnel with dust skirt and a vortex force field. |
+| `effects.tornado` | node | Raymarched tornado funnel with dust skirt and orbiting debris; `.handle.sampleVortexForce(...)` pulls gameplay objects. |
 | `effects.spell` | node | Procedural elemental spell VFX by kind. |
 | `effects.bladeSlash` | node | Swept blade-slash ribbon. |
-| `effects.cloth` | node | GPU cloth (`net`, `cape`, `flag`, `sail`). |
+| `effects.cloth` | node | Cloth simulation (`net`, `cape`, `flag`, `sail`) that steps with the app and collides with its physics colliders. |
 | `effects.shatterReform` | node | Shatter one mesh into Voronoi shards that reform into another. |
 | `effects.splinterBurst` | helper | Directional wood-splinter burst. |
 | `effects.metalDent` | helper | Dent a sheet-metal mesh at a point. |
-| `effects.decal` | node | GPU projected PBR decal. |
-| `effects.meshPaint` | helper | Persistent UV-space painting on a mesh (paint, mud, burn, scorch). |
-| `effects.tireTrails` | handle | Tyre skid and drift ribbons on multiple surfaces. |
-| `effects.audioReactive` | node | Web Audio spectrum and beat analysis packed into textures for shaders. |
+| `effects.decal` | node | Lit decal quad placed on a surface, with texture, incidence fade, TTL and fade-out. |
+| `effects.meshPaint` | handle | Persistent UV-space painting on a mesh (`paint`, `mud`, `burn`, `blood`, `scratch`). Show it with `scene().add(handle.toNode())`, an overlay that follows the target, or bind `handle.texture` in your own material. |
+| `effects.tireTrails` | node | Tyre skid and drift ribbons on multiple surfaces; `wheels` lays marks from runtime wheel nodes. |
+| `effects.audioReactive` | node | Web Audio spectrum and beat analysis written each frame as `audioBands`, `audioLevel` and `audioSpectrum` into the `material.custom` nodes and post passes listed in `bind`. |
 
 Gameplay impact bursts (`app.effects.burst(kind, position)`) and their sizes: [impact presets](../api/vfx-presets.md).
 Flipbook sprite sheets: the `aura3d-game-art` skill.
@@ -519,9 +597,24 @@ Flipbook sprite sheets: the `aura3d-game-art` skill.
 ## World systems
 
 Terrain, water, vegetation, weather, cities, space and persistence. Rows marked **node** go straight into
-`scene().add(...)`. Rows marked **handle** are generators: they return `.handle` (simulation state, geometry buffers,
-shader sources) plus a descriptor, and you mount what they produce yourself, and `scene().add(...)` throws `unknown-node-kind` if you pass one; for example
-`world.groundTrail(...).handle.field` drives a `geometry.custom` patch with `material.custom`.
+`scene().add(...)` on WebGL2 and WebGPU; many also expose their simulation as `.handle` for gameplay calls such as
+`turf.handle.splat(...)`. Rows marked **command** act when you call them and are not scene content. World systems and
+looks are on by default, with no `qualityRebuild` flag. To switch one off, use `qualityRebuild: ["-world"]` /
+`["-looks"]` or `?a3d-qr=-world`.
+
+```ts
+import { createAuraApp, model, primitives, scene, weather, world } from "@aura3d/engine";
+
+const player = primitives.capsule({ name: "player" }).position(0, 1, 0).runtime({ id: "player" });
+
+export const app = createAuraApp("#app", {
+  scene: scene()
+    .add(world.groundTrail({ mode: "snow", span: 32, trampleBy: ["player"], follow: "player" }))
+    .add(world.waterfall({}).position(-8, 0, -6))
+    .add(weather.rain({ occluded: true, count: 6000 }))
+    .add(player)
+});
+```
 
 | API | Returns | What it does |
 | --- | --- | --- |
@@ -530,46 +623,48 @@ shader sources) plus a descriptor, and you mount what they produce yourself, and
 | `world.terrain` | node | Heightfield terrain with layered splat materials, holes and LOD patches. |
 | `world.water` | node | Water surface: Sierra spectrum by default, `oceanFFT`, `stylized` or `classic` modes. |
 | `world.waterNextGen` | node | Next-generation water builder behind `world.water` (`oceanFFT` on WebGPU, `stylized`). |
-| `world.underwater` | handle | Underwater biome: kelp, bubbles, plankton, fish schools, god rays, caustics. |
-| `world.waterfallVolumetric` | handle | Volumetric backlit waterfall with spray plumes. |
-| `world.clouds` | handle | Cloud-deck description (`.spec`) only: no renderer draws volumetric clouds, and `scene().add` rejects it with `unknown-node-kind`. |
-| `world.scatter` | helper | Deterministic scatter plan over a surface (instance counts, per-asset placement, checksum). |
+| `world.underwater` | node | Underwater biome: water surface seen from below, kelp, bubbles, plankton, fish, mantas and a caustic seabed. |
+| `world.waterfallVolumetric` | node | Raymarched backlit waterfall with foam and spray. |
+| `world.clouds` | node | Volumetric cloud layer with ground shadows and light shafts ([physical sky and clouds](#physical-sky-and-clouds)). |
+| `world.scatter` | node | Deterministic scatter over a surface, drawn as instanced models. |
 | `world.grass` | node | GPU-generated grass field on terrain or a `heightAt` function. |
-| `world.interactiveGrass` | handle | Touch-reactive GPU grass with trample, mow, scorch and regrowth. |
+| `world.interactiveGrass` | node | Touch-reactive grass; `trampleBy` lists the runtime nodes that bend it, and `.handle` adds mowing, scorching and regrowth. |
 | `world.tree` | node | Procedural tree (oak, pine, aspen, ash, mangrove, palm, bush; four seasons); `.geometry`, `.materials` and `.sourceNode` stay available. |
-| `world.forest` | node | Procedural forest, instanced per species. Mounted at full detail: its LOD and horizon-impostor bands are not applied when added to a scene. |
+| `world.forest` | node | Procedural forest, instanced per species. Each tree picks its own band by distance: full mesh with shadows, simplified mesh, impostor card, then culled. |
 | `world.createTreeMaterials` | helper | Bark and leaf materials for a tree species and season. |
-| `world.waterfall` | handle | Two-curtain animated waterfall with plunge-pool foam. |
+| `world.waterfall` | node | Two-curtain animated waterfall with plunge-pool foam. |
 | `world.erodeHeightfield` | helper | Run deterministic seeded droplet hydraulic erosion on a `width × depth` row-major heightfield without mutating the input array. |
-| `world.paintSurface` | handle | Persistent wet-paint splat surface with impact ripples and drying. |
-| `world.groundTrail` | handle | Deformable snow, sand or mud tracks that follow the camera. |
+| `world.paintSurface` | node | Persistent wet-paint surface with impact ripples and drying; `splatBy` paints from runtime nodes, `.handle.splat(...)` from gameplay. |
+| `world.groundTrail` | node | Deformable snow, sand or mud. `trampleBy` leaves footprints, `rutsBy` carves ruts and `follow` recentres the field on a node. |
 | `world.destructible` | node | Breakable structure group (`timber`, `brick`, `concrete`, `glass`). |
 | `world.snowCover` | node | Snow cover with footprint deformation, sparkle and melt. |
+| `world.lightning` | node | Same builder as `effects.lightning`. |
 | `world.aeolianSurface` | node | Wind-rippled sand or snow surface with glints and blowing grains. |
 | `world.flowerMeadow` | node | Compute-culled wildflower meadow with LOD and wind. |
 | `world.flock` | node | GPU boids flock (birds, fish). |
 | `world.leaves` | node | Falling and drifting leaves. |
 | `world.fireflies` | node | Fireflies and floating motes. |
 | `world.crowd` | node | Animated crowd impostors. |
-| `world.foliageRustle` | handle | Wind and contact rustle for a foliage node. |
+| `world.foliageRustle` | node | Foliage that bends in the wind and as `interactors` brush past. |
 | `world.understory` | node | Ground-cover understory plants. |
-| `world.livingTree` | handle | Tree with living wind and growth animation. |
+| `world.livingTree` | node | Tree mesh that sways in the wind and reacts to `interactors`. |
 | `world.voxelDestructible` | node | Chunked voxel destruction with live `.carve(...)` and island splitting. |
 | `world.metaballs` | node | Marching-cubes metaballs. |
 | `world.sdfVolume` | node | CSG SDF volume (sphere, box, cylinder; union, subtract, smooth union) meshed on the GPU or CPU. |
 | `world.meshCache` | node | Streaming baked mesh cache player (`.abc`, `.webabc`) for simulations. |
-| `world.city` | handle | Procedural city: street graph, lots, modular facades, bridges, highway. |
+| `world.city` | node | Procedural city: street graph, lots, modular facades, bridges, highway. |
 | `world.roadSpline` | node | Spline-extruded multi-lane road with banking, bridges, guardrails and streetlights; optional `roadMaterial`, `guardrailMaterial`, `pierMaterial`. |
-| `world.osmCity` | handle | Streaming city from binary OpenStreetMap data. |
+| `world.osmCity` | node | City from binary OpenStreetMap data. Pass the bytes, or call `.handle.mountBinary(bytes)` before adding a URL-based city (`missing-asset` otherwise). |
 | `world.planet` | node | Planet with atmospheric scattering from ground to orbit, optional rings. |
 | `world.blackHole` | node | Black hole with gravitational lensing and an accretion disk. |
 | `world.floatingOrigin` | node | Floating-origin recentering for very large worlds. |
 | `world.portal` | node | Recursive see-through portal with teleportation. |
-| `world.terrainDem` | helper | Terrain from a DEM (GeoTIFF) source. |
-| `world.snapshot` | helper | Capture a named world checkpoint. |
-| `world.restore` | helper | Restore a named world checkpoint. |
-| `world.resetDeformations` | helper | Reset dents, shatters, voxel craters and paint splats. |
-| `world.layers` | helper | Enable, disable or toggle named scene layers. |
+| `world.terrainDem` | node | Terrain from elevation data: a tile, GeoTIFF or `.dem.bin` bytes, or a URL fetched once at mount. |
+| `world.snapshot` | command | Capture a named world checkpoint. |
+| `world.restore` | command | Restore a named world checkpoint. |
+| `world.resetDeformations` | command | Reset dents, shatters, voxel craters and paint splats. |
+| `world.director` | controller | The shared controller behind the commands. `.attach(app)` makes layers, takes and snapshots act on a mounted app. |
+| `world.layers` | command | Enable, disable or toggle named layers. After `world.director().attach(app)`, runtime nodes tagged `layer:<name>` show and hide. |
 | `world.pcg` | node | Deterministic procedural-content graph: biome scatter with road and river exclusion. |
 | `world.spline` | helper | Catmull-Rom spline handle for roads, rails and placement. |
 | `world.extrude` | node | Extrude a profile along a `world.spline`. |
@@ -579,7 +674,7 @@ shader sources) plus a descriptor, and you mount what they produce yourself, and
 | `world.placePoisson` | `.nodes` | Poisson-disc placement over a shape. |
 | `world.room` | helper | Room shell nodes (floor, walls, ceiling). |
 | `world.street` | helper | Street segment nodes. |
-| `world.biome` | node | Biome node: sky, fog, sun, post preset and environment as one unit. |
+| `world.biome` | node | Biome node: sky, fog, sun, post settings and environment as one unit. Your own post settings win, then a look, then the biome. |
 | `world.biomes` | value | List and describe biome ids. |
 | `world.timeOfDay` | node | Time-of-day node driving sun and sky. |
 | `world.wind` | node | Global wind node for grass, foliage and particles. |
@@ -591,8 +686,8 @@ shader sources) plus a descriptor, and you mount what they produce yourself, and
 | `weather.precipitation` | `.nodes` | Rain or snow declaration; returns `{ nodes }`. |
 | `weather.wetGround` | `.nodes` | Wet-ground darkening nodes for a weather state. |
 | `weather.lightning` | `.nodes` | Lightning-flash light for thunderstorm weather; returns `{ nodes }`. |
-| `weather.rainOccluded` | handle | Rain that stops under roofs, with splash ripples. |
-| `weather.rain` | handle | Rain builder; `{ occluded: true }` adds roof occlusion and splashes. |
+| `weather.rainOccluded` | node | Rain that stops at the highest surface below it, with splash rings. |
+| `weather.rain` | node | Rain streaks; `{ occluded: true }` keeps rain out from under roofs and adds splashes. |
 
 | API | Returns | What it does |
 | --- | --- | --- |
@@ -611,11 +706,13 @@ shader sources) plus a descriptor, and you mount what they produce yourself, and
 ## Surfaces
 
 Planar reflection and refraction surfaces, plus the wet-urban surface materials (also available on `material`).
+Capture size and rate of `surfaces.reflection` follow the quality tier; `REFLECTION_QUALITY_REDUCED` reports a reduction.
 
 | API | What it does |
 | --- | --- |
 | `surfaces.mirror` | Horizontal planar mirror sampling a live reflection target (three.js `Reflector`). |
 | `surfaces.glass` | Vertical refracting glass pane that captures its background each frame (three.js `Refractor`). |
+| `surfaces.reflection` | Live reflection surface by `kind`: `planar-reflector`, `refractor-glass` (ripples, blur, thickness absorption) or `water-refraction` (reflection plus depth-based absorption). Reflections include shadows. |
 | `surfaces.wetPavement` | Same as `material.wetPavement`: wet street with puddles and rain ripples. |
 | `surfaces.wetCarPaint` | Same as `material.wetCarPaint`: wet clearcoat car paint with rain beads. |
 | `surfaces.wiperGlass` | Same as `material.wiperGlass`: rainy windscreen with wiper arcs. |
@@ -689,7 +786,20 @@ Native image containers (KTX2, DDS, PVR, KTX1): [native asset formats](../api/na
 | `instances.roundedBox` | Many boxes with rounded edges in one instanced draw. |
 | `instances.mesh` | Dense instance store over your own geometry (three.js `InstancedMesh`). |
 | `instances.custom` | Many copies of your own mesh in one instanced draw. |
-| `instances.model` | P2 instanced GLB models: one draw class for repeated static models. |
+| `instances.model` | Many copies of one static GLB, with per-instance LOD, impostors, chunk culling and static merging. |
+
+`instances.model` draw options:
+
+| Option | What it does |
+| --- | --- |
+| `lod` | `{ levels: [{ maxDistance }], hysteresis? }`. Each instance picks its level by camera distance. Levels come from the asset's `MSFT_lod` chain, or from automatic simplification at about half the triangles per level. Past the last level an instance becomes an impostor, or is culled without one. |
+| `impostor` | `"auto"` bakes a camera-facing card from the model at mount; a texture asset supplies a baked atlas; the object form also sets `distance`, `views` and `tileResolution`. |
+| `shadowLod` | `"lod1"` casts the simpler mesh; `"impostor"` casts the card silhouette. |
+| `chunkSize` | Groups instances into world X/Z cells culled against the view. Defaults to 32 m when another draw option is set and there are more than 256 instances. |
+| `static` | Merges each chunk into one mesh per level. LOD is then chosen per chunk. |
+| `maxInstancesPerDraw` | Splits draws at this many instances. |
+
+On WebGPU a compute pass picks levels and draws indirectly; WebGL2 sorts instances on the CPU.
 
 | API | What it does |
 | --- | --- |
@@ -697,7 +807,7 @@ Native image containers (KTX2, DDS, PVR, KTX1): [native asset formats](../api/na
 
 | API | Returns | What it does |
 | --- | --- | --- |
-| `lod.octahedralImpostor` | handle | Bake an octahedral impostor for distant copies of a model. |
+| `lod.octahedralImpostor` | node | Full mesh up close, a baked impostor card beyond `lodDistance`. |
 | `lod.meshlets` | node | Partition a mesh into GPU meshlets with an LOD hierarchy. |
 
 | API | Returns | What it does |
@@ -710,7 +820,7 @@ Native image containers (KTX2, DDS, PVR, KTX1): [native asset formats](../api/na
 | `decals.resetTelemetry` | helper | Reset the session max-observed counter (tests only). |
 | `decals.maxDecals` | value | Root decal budget (32). |
 | `decals.budgetNote` | value | Human-readable decal budget note. |
-| `decals.gpuPool` | helper | Ring-buffered GPU decal pool. |
+| `decals.gpuPool` | helper | Ring-buffered decal pool. Draw it with `scene().add(pool.toNode())`; the node also steps the pool's TTL clock. |
 
 | API | Returns | What it does |
 | --- | --- | --- |
@@ -819,13 +929,24 @@ Guides: [instancing, LOD, culling and text](geometry-instancing-lod-text.md), [w
 `createAuraApp` renderer options: `backend` (`"webgl2" | "webgpu" | "auto"`), `allowFallback`, `requiredFeatures`,
 `renderScale`, `drawingPath` (`forward | deferred | meshlet | visibility`), `textureBudgetBytes`, `textureResidency`,
 `runtimeQualityPolicy`, `targetFrameRate`, `shaderFailures` (`skip | magenta | throw`), `transmission`,
-`alphaToCoverage`. Top-level: `quality`, `effects`, `output` (tone mapping, exposure, preset, alpha mode),
-`lighting`, `pixelRatio`, `frameMode`, `worker`.
+`alphaToCoverage`, and the mount options below. Top-level: `quality`, `effects`, `output` (tone mapping, exposure, preset,
+alpha mode), `lighting`, `assets`, `pixelRatio`, `frameMode`, `worker`.
+
+| Mount option | What it does |
+| --- | --- |
+| `renderer.resolution` | Pixel-ratio policy: `pixelRatio`, `maxPixelRatio`, `dynamic` (let the governor lower the render scale), `minRenderScale`, `targetFrameMs`, `allowSubCssResolution`. |
+| `renderer.msaa` | `4` or `1` samples for the forward target. A request the device or tier cannot honour falls back to SMAA with `MSAA_REQUEST_UNAVAILABLE`. |
+| `renderer.compile` | Warm shaders and pipelines before the first frame is shown. |
+| `renderer.strictMount` | Fail the mount on its first error, so `app.ready()` rejects, without the rest of `strict`. |
+| `renderer.debug` | WebGPU debug groups (`labels`) and validation errors in `diagnostics().errors`. WebGL2 has no label API and reports `"unsupported"`. |
+| `assets: { variant }` | Load each model's `optimized` (default), `source` or `mobile` file. Each file is checked against its own SHA-256; `diagnostics().assets[i].variant` shows what loaded. |
+
+`app.diagnostics().rendererMount` reports what `resolution`, `msaa`, `compile` and `debug` did.
 
 | API | What it does |
 | --- | --- |
-| `renderer.upscaler` | Temporal upscaler with a WebGL2 fallback. |
-| `renderer.pathTrace` | Progressive WebGPU path tracer with denoiser. |
+| `renderer.upscaler` | Temporal or spatial upscaler. Add the node to the scene and it mounts its own post pass. |
+| `renderer.pathTrace` | Progressive path tracer for the whole scene, as a scene node. See [path tracing](#path-tracing). |
 | `renderer.residency` | Static GPU buffer residency tracker with a VRAM budget. |
 | `renderer.virtualGeometry` | Virtualized meshlet geometry with a visibility-buffer pipeline. |
 | `renderer.colorManagementPreset` | Default colour management settings. |
@@ -845,10 +966,37 @@ Guides: [instancing, LOD, culling and text](geometry-instancing-lod-text.md), [w
 | `@aura3d/rendering` | The lower-level renderer package | [package README](../../packages/rendering/README.md) |
 | `@aura3d/engine/media-node` | Node-side video export: `createVideoExportPipeline`, PNG-sequence and ffmpeg encoders (`createFfmpegFrameEncoderAdapter`, `probeFfmpeg`), audio muxing (`createAudioMuxer`), caption export (`captionsToSrt`, `captionsToVtt`), cloud render and YouTube packaging (`createYouTubeUploadPackage`) | Used by the `animation-studio` template |
 
+### Path tracing
+
+`scene().add(renderer.pathTrace({ maxBounces: 6 }))` path traces every frame of that app: a compute shader on WebGPU, a
+fragment shader on WebGL2. Samples accumulate while the camera and scene are still and restart on any change, so use it
+for stills, product shots and reference frames.
+
+- It traces PBR materials with their textures, transmission, directional, point, spot and rect lights and the environment.
+  Sky, particles and other pixels that hit no mesh keep the raster image.
+- `denoise` is `"hush"` (default), `"oidn"` or `"none"`; `maxSamples` defaults to 4096; `resolutionScale` follows the tier.
+- `material.custom` surfaces keep their raster shading, and bounced light uses their declared colour uniforms. A custom
+  material that declares none bounces neutral grey (`PATH_TRACE_CUSTOM_MATERIAL_UNDECLARED`).
+- `pathTrace.stats()` returns the backend, sample count, timings and warnings.
+
+Captured on a real Apple GPU on both backends.
+
+### Screenshots and frame capture
+
+- `app.screenshot({ includeLabels: true })` and `app.screenshotAsync(...)` draw the visible DOM labels into the PNG. The
+  default leaves them out. `labelBurnInInstructions(app.diagnostics().labels)` returns the exact boxes and
+  `drawLabelBurnIn(ctx, instructions)` draws them on your own 2D canvas.
+- `app.requestFrameCapture(frame)`, then a step, then `app.getFrameCapture(frame)` returns the linear HDR radiance of that
+  frame; no runtime ids are needed. Pass an id map to also get an object-id image: nodes without a runtime id are counted
+  in `unidentified`, and a node that has an id but is missing from the map throws `FRAME_CAPTURE_UNKNOWN_OBJECT`.
+- `getFrameCapture(frame, { tonemapped: true, includeLabels: true })` adds `display`, the presented pixels with labels
+  drawn in. Without `tonemapped`, labels come back as a separate RGBA overlay to composite after tone mapping.
+- `await app.ready()` covers the latest mount, including one started by `app.setScene(...)`.
+
 Diagnostics and recovery: `app.diagnostics()` reports `renderPath`, backend, passes, shadows and `shaderFailures`
 ([shader diagnostics](../api/shader-diagnostics.md)); `installSafetyNet` from `@aura3d/debug` detects black frames and
 reloads one quality rung down ([safety net](../api/safety-net.md)); the [quality governor](../api/quality-governor.md)
-moves quality at runtime. Weighted transparency on the lower-level renderer: [weighted transparency](native-transparency.md).
+moves quality at runtime. Order-independent transparency (`scene().transparencyMode("weighted")`): [weighted transparency](native-transparency.md).
 Skinning and morph rendering: [skinning and morphs](skinning-and-morphs.md). Controls, picking, XR and context loss:
 [controls, picking, XR and context](controls-picking-xr-context.md). Animation rendering: [animation](animation.md).
 
