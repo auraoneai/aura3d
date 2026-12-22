@@ -63,6 +63,7 @@ import {
   isRegisteredStockPrd04ReplaySafeLobe,
   isRegisteredStockSelectiveBloomFeature,
   isRegisteredStockStaticForwardFeature,
+  isRegisteredStockPrd10WindDeform,
   isRegisteredVelocityFeature,
   readRegisteredPrd07WetnessState,
   registeredOriginalPrd07FeatureFlag,
@@ -521,7 +522,7 @@ function forwardDrawProvidersVerified(flags: QrFlags, allowCombinedProviders = f
         || isOriginalPrd11InstanceEmissiveFeature(feature)))) return false;
   }
   const lobes = potentiallyActiveMaterialLobes(flags);
-  for (let index = 0; index < lobes.length; index += 1) if (!isRegisteredStockPrd04ReplaySafeLobe(lobes[index]!)) return false;
+  for (let index = 0; index < lobes.length; index += 1) if (!isRegisteredStockPrd04ReplaySafeLobe(lobes[index]!) && !isStaticForwardMaterialLobe(lobes[index]!)) return false;
   for (const feature of allShaderFeatures()) {
     if (isRegisteredOriginalPrd07FeatureIdentity(feature) && registeredOriginalPrd07FeatureFlag(feature) === undefined) return false;
   }
@@ -546,7 +547,7 @@ function forwardDrawProvidersUnsafeReason(flags: QrFlags, allowCombinedProviders
       && !(allowCombinedProviders && (isOriginalBatchedDrawFeature(feature) || isOriginalPrd11DrawIdFeature(feature)
         || isOriginalPrd11InstanceEmissiveFeature(feature)))) return `feature:${String(feature.id)}`;
   }
-  for (const lobe of potentiallyActiveMaterialLobes(flags)) if (!isRegisteredStockPrd04ReplaySafeLobe(lobe)) return `lobe:${String((lobe as { id?: unknown }).id)}`;
+  for (const lobe of potentiallyActiveMaterialLobes(flags)) if (!isRegisteredStockPrd04ReplaySafeLobe(lobe) && !isStaticForwardMaterialLobe(lobe)) return `lobe:${String((lobe as { id?: unknown }).id)}`;
   return undefined;
 }
 
@@ -646,21 +647,42 @@ export function weightedItemIneligibility(item: RenderItem): string | undefined 
  * override is a reference-counted `dispose`, never called by a draw).
  */
 export function forwardWeightedReplaySafe(items: readonly RenderItem[], flags: QrFlags): boolean {
-  if (!forwardDrawProvidersVerified(flags) || !passLightsExtraPrototypesUnchanged()) return false;
+  if (!forwardDrawProvidersVerified(flags, false, stockWeightedFeature) || !passLightsExtraPrototypesUnchanged()) return false;
   const memo = createReplayProofMemo();
-  for (let i = 0; i < items.length; i += 1) {
-    const item = items[i]!;
-    const input = item.material;
-    const material = input instanceof MaterialInstance ? input.baseMaterial : input;
-    const physical = material instanceof PhysicalMaterial || material instanceof NormalMappedPBRMaterial || material instanceof PortableShaderMaterial;
-    if (physical) {
-      if (item.onBeforeRender || !replayGeometrySafe(item.geometry, true, memo)
-        || !replayBuiltinObject(material, Object.getPrototypeOf(material), memo) || !replayMaterialTexturesSafe(input!, memo)) return false;
-      continue;
-    }
-    if (!builtinParticipantSafe(item, true, memo)) return false;
+  return items.every(item => weightedParticipantSafe(item, memo));
+}
+
+/**
+ * The engine's own shading features, recognized by identity: velocity MRT (weighted phases do not select it), PRD-04
+ * material and PRD-07 fog/wetness features, PRD-10 wind, PRD-06 skin/morph deform, and the frozen static-forward
+ * selectors (caustics, line/point/sprite parity). Each only selects program code from the draw's inputs, so drawing the
+ * group once per phase replays it exactly. A custom feature is none of these and still vetoes the group.
+ */
+function stockWeightedFeature(feature: ShaderFeature): boolean {
+  return stockSelectiveFeature(feature) || isRegisteredStockStaticForwardFeature(feature) || isStaticForwardShaderFeature(feature)
+    || isOriginalPrd11InstanceEmissiveFeature(feature) || isRegisteredVelocityFeature(feature)
+    || isRegisteredOriginalPrd07FeatureIdentity(feature) || isRegisteredStockPrd10WindDeform(feature)
+    || (feature.id === "prd06.deform" && feature.owner === "prd06");
+}
+
+function weightedParticipantSafe(item: RenderItem, memo: ReplayProofMemo): boolean {
+  const input = item.material;
+  const material = input instanceof MaterialInstance ? input.baseMaterial : input;
+  if (material instanceof PhysicalMaterial || material instanceof NormalMappedPBRMaterial || material instanceof PortableShaderMaterial) {
+    return !item.onBeforeRender && replayGeometrySafe(item.geometry, true, memo)
+      && replayBuiltinObject(material, Object.getPrototypeOf(material), memo) && replayMaterialTexturesSafe(input!, memo);
   }
-  return true;
+  return builtinParticipantSafe(item, true, memo);
+}
+
+/** Diagnostic form of `forwardWeightedReplaySafe`: which provider or participant fails, or undefined when all are verified. */
+export function forwardWeightedReplayUnsafeReason(items: readonly RenderItem[], flags: QrFlags): string | undefined {
+  const providers = forwardDrawProvidersUnsafeReason(flags, false, stockWeightedFeature);
+  if (providers) return `provider ${providers}`;
+  if (!passLightsExtraPrototypesUnchanged()) return "provider modified-prototypes";
+  const memo = createReplayProofMemo();
+  const bad = items.find(item => !weightedParticipantSafe(item, memo));
+  return bad ? `participant ${bad.label ?? "unlabelled"}` : undefined;
 }
 
 /** Diagnostic form of `forwardDrawReplaySafe`: which provider or participant fails, or undefined when all are verified. */
@@ -1828,7 +1850,8 @@ export class ForwardPass extends BaseRenderPass {
         // clipping, fog, lobes): it composes the weighted outputs onto the same
         // shading body or throws, and the acquired program must carry the
         // weighted opaque-depth uniforms.
-        const features = this.programFeaturesFor(material, device, item);
+        // Clipping is resolved per draw; leaving it out here asked for a different program than the draw then waited on.
+        const features = this.programFeaturesFor(material, device, item, resolveForwardClipping(item, this.options, device));
         if (features.alphaMode !== "blend" || features.backgroundCoverage || features.drawId) return false;
         const handle = this.programCache(device).acquire(features);
         if (handle.status !== "ready" || !handle.program || handle.program.disposed

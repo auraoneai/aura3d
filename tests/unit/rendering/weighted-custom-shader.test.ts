@@ -72,6 +72,10 @@ describe("weighted custom shaders", () => {
     expect(() => weightedPortableGlslFragment("#version 300 es\nout vec4 a; out vec4 b;\nvoid main(){ a = vec4(1.0); b = a; }", "accumulation")).toThrow(WeightedPortableShaderError);
     expect(() => weightedPortableGlslFragment("#version 300 es\nout vec4 a;\nvoid main(){ a = vec4(1.0); gl_FragDepth = 0.5; }", "accumulation")).toThrow(/gl_FragDepth/);
     expect(() => weightedPortableWgslFragment("struct O { @location(0) c: vec4f };\n@fragment fn fs_main() -> O { var o: O; return o; }", "accumulation")).toThrow(/location\(0\) vec4/);
+    // `@builtin(position)` keeps its attribute on the entry point and drops it on the author's (ordinary) function.
+    const positioned = weightedPortableWgslFragment("@fragment fn fs_main(@builtin(position) p: vec4f) -> @location(0) vec4f { return vec4f(p.x); }", "accumulation");
+    expect(positioned).toContain("fn a3dUserFragment(p: vec4f) -> vec4f {");
+    expect(positioned).toContain("@fragment fn fs_main(@builtin(position) p: vec4f)");
     // A fragment without a position parameter gains one.
     expect(weightedPortableWgslFragment("@fragment fn fs_main() -> @location(0) vec4f { return vec4f(1.0); }", "accumulation"))
       .toContain("@builtin(position) a3dWeightedPosition: vec4f");

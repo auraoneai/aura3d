@@ -32,6 +32,7 @@ import { IndexBuffer } from "../IndexBuffer";
 import { objectMotionStages } from "../webgpu/ObjectMotion";
 import { Material } from "../Material";
 import { MaterialInstance } from "../MaterialInstance";
+import { withStandardDeviceDepth } from "./FrameDepthConvention";
 import { motionCoverage, motionCoverageBindings, motionCoverageCode, type MotionCoverage } from "./MotionCoverage";
 import type { RenderDevice, RenderTarget, UniformValue } from "../RenderDevice";
 import type { ShaderLibrary, ShaderSourcePair } from "../ShaderLibraryCore";
@@ -566,7 +567,9 @@ export function renderObjectMotion(device: RenderDevice, library: ShaderLibrary,
     }
     const execute = (items: readonly RenderItem[]): void => {
       if (items.length === 0) return;
-      new ForwardPass({ items, shaderLibrary: library }).execute({ device, width, height });
+      const draw = (): void => { new ForwardPass({ items, shaderLibrary: library }).execute({ device, width, height }); };
+      // These targets own their depth, so a logarithmic frame's per-fragment encoding is not needed (nor written) here.
+      if (device.getDepthConvention?.()?.mode === "logarithmic") withStandardDeviceDepth(device, draw); else draw();
     };
     const withMaterial = (draw: MotionDraw, pass: number, depthWrite: boolean): RenderItem => {
       let shaderKey = SHADER_NAME;

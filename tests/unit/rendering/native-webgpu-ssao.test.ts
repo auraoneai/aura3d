@@ -222,6 +222,15 @@ describe("native WebGPU ambient occlusion parameters", () => {
     expect(WEBGPU_AO_LINEAR_DEPTH_FRAGMENT).toContain("AO_SKY_DEPTH = 3e38");
   });
 
+  it("linearizes a logarithmic frame from its view-distance range", () => {
+    const near = 0.1, far = 200, z = 10;
+    const packed = packWebGPUAoLinearDepthUniforms({ near, far, orthographic: false, reversed: false, logRange: { near, far } });
+    const d = Math.log(z / near) / Math.log(far / near); // what a logarithmic frame writes
+    expect(packed[4]! * Math.exp(d * packed[5]!)).toBeCloseTo(z, 3);
+    expect(WEBGPU_AO_LINEAR_DEPTH_FRAGMENT).toContain("u_params.logarithmic.x * exp(d * u_params.logarithmic.y)");
+    expect(packWebGPUAoLinearDepthUniforms({ near, far, orthographic: false, reversed: false })[4]).toBe(0);
+  });
+
   it("packs the v2 S2 defaults and specializes the GTAO kernel", () => {
     const options = normalizeWebGPUGtaoOptions({ fallbackStrength: 0.6 });
     expect(options).toEqual({ radius: 0.35, intensity: 1, falloff: 1, directions: 4, steps: 4, multiBounce: true, fallbackStrength: 0.1 });
