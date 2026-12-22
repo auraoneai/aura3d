@@ -73,6 +73,7 @@ import {
   FrameInspectionTiming, bindFrameInspectionView, closeFrameInspectionView,
   type InspectionGpuTimingSnapshot, type InspectionTimingCapture
 } from "./quality/FrameInspectionTiming";
+import { rasterCustomCamera } from "./forward/customCamera";
 import { frameStatsForDevice, gpuTimingUnavailableReason } from "./quality/DeviceProbe";
 import { RenderPipeline } from "./RenderPipeline";
 import { ShaderModule } from "./ShaderModule";
@@ -6247,7 +6248,7 @@ export class Renderer {
         shadowMap: rendererShadowMap, cameraPosition, cameraViewMatrix: forwardCamera.view,
         cameraViewProjectionMatrix: rasterViewProjection,
         auraFrameCamera: rasterProjection ? { projectionMatrix: rasterProjection } : undefined,
-        customFrameCamera: resolvedCamera?.shaderViewMatrix || resolvedCamera?.shaderProjectionMatrix ? { viewMatrix: resolvedCamera.shaderViewMatrix, projectionMatrix: resolvedCamera.shaderProjectionMatrix } : undefined,
+        customFrameCamera: rasterCustomCamera(resolvedCamera, forwardCamera.projection, rasterProjection),
         timeSeconds: frameHooks.timeSeconds, outputColorSpace: "linear", shaderLibrary: this.shaderLibrary,
         qualityTier: this.liveQualityTier()?.settings
       }, Object.entries({ benchmark: this.benchmarkMaskArmed, staticUnlitCapture: this.staticUnlitCaptureDepth })
@@ -6284,7 +6285,7 @@ export class Renderer {
           cameraViewProjectionMatrix: rasterViewProjection,
           // SH-02: `material.custom` frame built-ins (u_projectionMatrix, u_time).
           auraFrameCamera: rasterProjection ? { projectionMatrix: rasterProjection } : undefined,
-          customFrameCamera: resolvedCamera?.shaderViewMatrix || resolvedCamera?.shaderProjectionMatrix ? { viewMatrix: resolvedCamera.shaderViewMatrix, projectionMatrix: resolvedCamera.shaderProjectionMatrix } : undefined,
+          customFrameCamera: rasterCustomCamera(resolvedCamera, forwardCamera.projection, rasterProjection),
           timeSeconds: frameHooks.timeSeconds,
           outputColorSpace: postprocess || qrOutput ? "linear" : "srgb",
           shaderLibrary: this.shaderLibrary,
@@ -6399,7 +6400,7 @@ export class Renderer {
           cameraViewProjectionMatrix: rasterViewProjection,
           // SH-02: `material.custom` frame built-ins (u_projectionMatrix, u_time).
           auraFrameCamera: rasterProjection ? { projectionMatrix: rasterProjection } : undefined,
-          customFrameCamera: resolvedCamera?.shaderViewMatrix || resolvedCamera?.shaderProjectionMatrix ? { viewMatrix: resolvedCamera.shaderViewMatrix, projectionMatrix: resolvedCamera.shaderProjectionMatrix } : undefined,
+          customFrameCamera: rasterCustomCamera(resolvedCamera, forwardCamera.projection, rasterProjection),
           timeSeconds: frameHooks.timeSeconds,
           outputColorSpace: postprocess ? "linear" : "srgb",
           shaderLibrary: this.shaderLibrary,
@@ -7316,7 +7317,7 @@ export class Renderer {
         shadowMap: rendererShadowMap, cameraPosition, cameraViewMatrix: forwardCamera.view,
         cameraViewProjectionMatrix: rasterViewProjection,
         auraFrameCamera: rasterProjection ? { projectionMatrix: rasterProjection } : undefined,
-        customFrameCamera: resolvedCamera?.shaderViewMatrix || resolvedCamera?.shaderProjectionMatrix ? { viewMatrix: resolvedCamera.shaderViewMatrix, projectionMatrix: resolvedCamera.shaderProjectionMatrix } : undefined,
+        customFrameCamera: rasterCustomCamera(resolvedCamera, forwardCamera.projection, rasterProjection),
         timeSeconds: frameHooks.timeSeconds, outputColorSpace: "linear", shaderLibrary: this.shaderLibrary,
         qualityTier: this.liveQualityTier()?.settings
       }, Object.entries({ benchmark: this.benchmarkMaskArmed, staticUnlitCapture: this.staticUnlitCaptureDepth })
@@ -7353,7 +7354,7 @@ export class Renderer {
           cameraViewProjectionMatrix: rasterViewProjection,
           // SH-02: `material.custom` frame built-ins (u_projectionMatrix, u_time).
           auraFrameCamera: rasterProjection ? { projectionMatrix: rasterProjection } : undefined,
-          customFrameCamera: resolvedCamera?.shaderViewMatrix || resolvedCamera?.shaderProjectionMatrix ? { viewMatrix: resolvedCamera.shaderViewMatrix, projectionMatrix: resolvedCamera.shaderProjectionMatrix } : undefined,
+          customFrameCamera: rasterCustomCamera(resolvedCamera, forwardCamera.projection, rasterProjection),
           timeSeconds: frameHooks.timeSeconds,
           outputColorSpace: postprocess || qrOutput ? "linear" : "srgb",
           shaderLibrary: this.shaderLibrary,
@@ -7467,7 +7468,7 @@ export class Renderer {
           cameraViewProjectionMatrix: rasterViewProjection,
           // SH-02: `material.custom` frame built-ins (u_projectionMatrix, u_time).
           auraFrameCamera: rasterProjection ? { projectionMatrix: rasterProjection } : undefined,
-          customFrameCamera: resolvedCamera?.shaderViewMatrix || resolvedCamera?.shaderProjectionMatrix ? { viewMatrix: resolvedCamera.shaderViewMatrix, projectionMatrix: resolvedCamera.shaderProjectionMatrix } : undefined,
+          customFrameCamera: rasterCustomCamera(resolvedCamera, forwardCamera.projection, rasterProjection),
           timeSeconds: frameHooks.timeSeconds,
           outputColorSpace: postprocess ? "linear" : "srgb",
           shaderLibrary: this.shaderLibrary,
