@@ -22,7 +22,7 @@ import { setRendererQrFlags } from "../../../packages/rendering/src/renderer/Fra
 import { executePrd02BridgedShadowMap, LOW_TIER_LOCAL_TILE_SIZE, prd02LocalShadowLights, prd02ShadowConfig } from "../../../packages/rendering/src/shadows/Prd02ShadowBridge";
 import { prd02ShadowDiagnostics } from "../../../packages/rendering/src/shadows/Prd02ShadowDiagnostics";
 import { forwardShadedLights } from "../../../packages/rendering/src/ForwardPass";
-import { mergePageRects, VirtualShadowClipmap, VSM_MAX_SAMPLED_LEVELS, vsmLevelLayout, vsmPackedDrawViewProjection } from "../../../packages/rendering/src/shadows/VirtualShadowClipmap";
+import { mergePageRects, VirtualShadowClipmap, VSM_MAX_SAMPLED_LEVELS, vsmLevelLayout, vsmPackedDrawViewProjection, vsmRefreshPeriod } from "../../../packages/rendering/src/shadows/VirtualShadowClipmap";
 import { SHADOW_LOCAL_CHUNK_GLSL } from "../../../packages/rendering/src/program/chunks/shadow_forward.glsl";
 import { fitFixedDirectionalShadow } from "../../../packages/rendering/src/shadows/DirectionalCascadeFitter";
 import { applyAdvancedShadowConfig, advancedShadowNodes, createPrd02ShadowOptions } from "../../../packages/engine/src/agent-api/compiler/shadows";
@@ -199,6 +199,34 @@ describe("VirtualShadowClipmap page planning", () => {
     expect(missingPastSplit(true)).toBe(0);
     // Per-fragment receivers move to the next level there, so those pages stay undrawn for them.
     expect(missingPastSplit(false)).toBeGreaterThan(0);
+  });
+
+  it("keeps its pages when the renderer hands out new item objects, and still sees instances moved in place", () => {
+    const clip = new VirtualShadowClipmap(VSM);
+    const still = [box(0, 0), box(-5, -6)];
+    const transforms = new Float32Array(100 * 16);
+    for (let i = 0; i < 100; i += 1) transforms.set(trs((i % 10) - 5, 0.5, Math.floor(i / 10) - 5, 0.2, 0.2, 0.2), i * 16);
+    const crowd = { ...box(0, 0, 0.2), modelMatrix: trs(0, 0, 0), instanceTransforms: transforms, instanceCount: 100, label: "crowd" } as unknown as RenderItem;
+    const frame = () => plan(clip, [...still, crowd].map((item) => ({ ...item })), camera(3)).levels.reduce((sum, level) => sum + level.renderedPages, 0);
+    expect(frame()).toBeGreaterThan(0);
+    expect([frame(), frame(), frame()]).toEqual([0, 0, 0]);
+    transforms[12] += 0.5;
+    expect(frame()).toBeGreaterThan(0);
+  });
+
+  it("coarse levels redraw moving casters on their refresh frame; the two finest follow every frame", () => {
+    expect([0, 1, 2, 3, 4, 5].map(vsmRefreshPeriod)).toEqual([1, 1, 2, 4, 8, 8]);
+    const clip = new VirtualShadowClipmap(VSM);
+    const mover = box(0, 0, 4);
+    const pages = [0, 0, 0, 0];
+    for (let i = 0; i < 9; i += 1) {
+      (mover as { modelMatrix: unknown }).modelMatrix = trs(i * 0.1, 2, 0, 4, 4, 4);
+      plan(clip, [mover], camera(3)).levels.forEach((level, l) => { if (i > 0 && level.renderedPages > 0) pages[l]! += 1; });
+    }
+    expect(pages[0]).toBe(8);
+    expect(pages[1]).toBe(8);
+    expect(pages[2]).toBe(4);
+    expect(pages[3]).toBe(2);
   });
 
   it("a moved caster re-renders only the pages under its old and new footprint", () => {
