@@ -3568,7 +3568,8 @@ export class WebGPUDevice implements RenderDevice {
   }
 
   private allocateBuffer(usage: BufferUsage, byteLength: number, initialData: ArrayBufferView | undefined, nativeUsage: number): RenderBuffer {
-    this.assertAlive();
+    // No recorded draw can read a buffer that does not exist yet, so the open batch stays open.
+    this.assertUsableKeepingDrawBatch();
     if (byteLength <= 0 || !Number.isInteger(byteLength)) {
       throw new RenderDeviceError("Buffer byteLength must be a positive integer", "INVALID_BUFFER_SIZE", { byteLength });
     }
@@ -9736,9 +9737,10 @@ export class WebGPUDevice implements RenderDevice {
   private retireNative(resource: { destroy(): void }): void {
     const batch = this.#drawBatch;
     if (batch) {
-      // A retirement fence only covers submitted work: submit the recorded draws first, or defer while one records.
-      if (this.#drawBatchRecording || this.#drawBatchFlushing) { batch.retirements.push(resource); return; }
-      this.flushDrawBatch();
+      // A retirement fence only covers submitted work, so the batch retires the resource right after its submission.
+      // (Submitting here instead split the frame at every per-draw instance buffer: 100 submissions a frame.)
+      batch.retirements.push(resource);
+      return;
     }
     this.nativeRetirementsInFlight += 1;
     try {
