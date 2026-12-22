@@ -4,7 +4,7 @@
  *  - per-object velocity for static, instanced, skinned, morph, line and point geometry on the WebGL2 (mock) and
  *    WebGPU device-code paths, with every generated GLSL / WGSL variant compiled (glslangValidator / naga);
  *  - TAA kernels: YCoCg variance clipping, history reprojection and previous-depth disocclusion on both backends;
- *  - C-27 tier AA: Medium, High and Ultra resolve TAA with the MSAA / SMAA coverage fallback;
+ *  - C-27 tier AA: Medium and High use MSAA, Ultra (or a request) TAA with the MSAA / SMAA coverage fallback;
  *  - motion blur and TAA spec -> pipeline uniforms;
  *  - diagnostics report TAA / motion blur from the executed stage trace, on both backends.
  */
@@ -354,29 +354,30 @@ describe("row 21: C-27 tier anti-aliasing", () => {
   afterEach(() => { resetAuthoredPostContext(); resetSubmittedPostprocess(); });
   const velocity = { moving: 0, movingWithHistory: 0 };
 
-  it("Medium, High and Ultra rows are TAA; Low stays FXAA; all keep msaaSamples 4 as the coverage fallback", () => {
+  it("Low is FXAA, Medium and High are 4x MSAA, Ultra is TAA; a TAA request works on every tier", () => {
     expect(QUALITY_TIERS.low.postAntiAlias).toBe("fxaa");
     for (const tier of ["medium", "high", "ultra"] as const) {
-      expect(QUALITY_TIERS[tier].postAntiAlias).toBe("taa");
+      const input = { settings: QUALITY_TIERS[tier], tier, renderPixels: 1280 * 720, velocity };
       expect(QUALITY_TIERS[tier].msaaSamples).toBe(4);
-      expect(resolvePostAntiAlias({ settings: QUALITY_TIERS[tier], tier, authored: "auto", renderPixels: 1280 * 720, velocity })).toEqual({ mode: "taa", sampleCount: 1 });
+      expect(resolvePostAntiAlias({ ...input, authored: "auto" })).toEqual(tier === "ultra" ? { mode: "taa", sampleCount: 1 } : { mode: "msaa", sampleCount: 4 });
+      expect(resolvePostAntiAlias({ ...input, authored: "taa" })).toEqual({ mode: "taa", sampleCount: 1 });
     }
   });
 
-  it.each(["medium", "high", "ultra"] as const)("%s: the root compile requests temporal history, the TAA bag and single-sample frames", (tier) => {
+  it.each(["medium", "high", "ultra"] as const)("%s: a TAA request makes the root compile ask for temporal history, the TAA bag and single-sample frames", (tier) => {
     const context = { flags: createTrustedQrFlags({ A3D_QR_POST: true }), options: {} };
     recordAuthoredPostContext(context);
     const surface = new Prd03PostSurface(context.flags);
     try {
       surface.setQualityTier(tier);
-      const options = createProductionRuntimePostprocess(scene().add(primitives.box()).toJSON(), [], 1280, 720);
+      const options = createProductionRuntimePostprocess(scene().add(primitives.box()).add(effects.antiAlias({ mode: "taa" })).toJSON(), [], 1280, 720);
       expect(options.sampleCount).toBe(1);
       expect(options.temporal).toEqual(expect.objectContaining({ sceneKey: expect.any(String) }));
       expect(options.taa).toEqual({ blend: 0.9 });
       expect(options.pipeline).toMatchObject({ antiAliasing: "taa", taa: { feedbackMin: 0.88, feedbackMax: 0.97, varianceGamma: 1 } });
       expect(latestSubmittedPostprocess()?.authored.resolvedAntiAlias).toEqual({ mode: "taa", sampleCount: 1 });
       // Unsupported temporal content falls back to MSAA 4x and says why.
-      const fallback = createProductionRuntimePostprocess(scene().add(primitives.box()).toJSON(), [], 1280, 720, false);
+      const fallback = createProductionRuntimePostprocess(scene().add(primitives.box()).add(effects.antiAlias({ mode: "taa" })).toJSON(), [], 1280, 720, false);
       expect(fallback.sampleCount).toBe(4);
       expect(fallback.taa).toBeUndefined();
       expect(latestSubmittedPostprocess()?.authored.resolvedAntiAlias).toEqual({ mode: "msaa", sampleCount: 4, reason: "TAA_VELOCITY_COVERAGE" });
@@ -398,19 +399,23 @@ describe("row 21: C-27 tier anti-aliasing", () => {
     } finally { surface.dispose(); }
   });
 
-  it("visual defaults follow the tier row: TAA on Medium/High/Ultra (native drawing paths included), FXAA-free Low", () => {
+  it("visual defaults follow the tier row: TAA only on Ultra (native drawing paths included) or on request", () => {
     for (const quality of ["medium", "high", "ultra"] as const) {
-      expect(resolveVisualDefaults({ quality: undefined, tier: quality, options: { renderer: { quality } } } as never).antiAlias).toBe("taa");
-      expect(resolveVisualDefaults({ quality: undefined, tier: quality, options: { renderer: { quality, drawingPath: { mode: "deferred" } } } } as never).antiAlias).toBe("taa");
-      expect(resolveVisualDefaults({ quality: undefined, tier: quality, options: { renderer: { quality, msaa: 4 } } } as never).antiAlias).toBe("msaa");
+      const own = quality === "ultra" ? "taa" : false; // false: no forced mode, the tier's MSAA target does the work
+      expect(resolveVisualDefaults({ quality: undefined, tier: quality, options: { renderer: { quality } } } as never).antiAlias).toBe(own);
+      expect(resolveVisualDefaults({ quality: undefined, tier: quality, options: { renderer: { quality, drawingPath: { mode: "deferred" } } } } as never).antiAlias).toBe(own);
+      expect(resolveVisualDefaults({ quality: undefined, tier: quality, options: { effects: { antiAlias: "taa" }, renderer: { quality } } } as never).antiAlias).toBe("taa");
+      expect(resolveVisualDefaults({ quality: undefined, tier: quality, options: { renderer: { quality, msaa: 4 } } } as never).antiAlias).toBe(quality === "ultra" ? "msaa" : false);
     }
     expect(resolveVisualDefaults({ quality: undefined, tier: "low", options: { renderer: { quality: "low" } } } as never).antiAlias).toBe(false);
   });
 
   it("scenes without TAA or motion blur compile without temporal inputs (unchanged render items)", () => {
     recordAuthoredPostContext({ flags: createTrustedQrFlags({ A3D_QR_POST: true }), options: {} });
-    for (const mode of ["msaa", "fxaa", "off"] as const) {
-      const options = createProductionRuntimePostprocess(scene().add(primitives.box()).add(effects.antiAlias({ mode })).toJSON(), [], 640, 360);
+    for (const mode of [undefined, "msaa", "fxaa", "off"] as const) {
+      const authored = scene().add(primitives.box());
+      if (mode) authored.add(effects.antiAlias({ mode }));
+      const options = createProductionRuntimePostprocess(authored.toJSON(), [], 640, 360);
       expect(options.temporal).toBeUndefined();
       expect(options.taa).toBeUndefined();
       expect(options.motionBlur).toBeUndefined();

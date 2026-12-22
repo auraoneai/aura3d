@@ -5,8 +5,8 @@
  * sample count from the C-27 tier row, the authored `effects.antiAlias` mode
  * and two runtime facts: rendered pixel count and C-14 velocity coverage.
  * Rules (PRD-03 §6.5):
- *  - The C-27 `postAntiAlias: "taa"` tiers (Medium, High, Ultra) resolve `auto`
- *    to TAA and fall back to MSAA 4x (below the pixel guard, ≤ 2.4 Mpx) or SMAA
+ *  - Medium and High resolve `auto` to MSAA 4x. The C-27 `postAntiAlias: "taa"`
+ *    tier (Ultra) resolves it to TAA and falls back to MSAA 4x (below the pixel guard, ≤ 2.4 Mpx) or SMAA
  *    1x when velocity coverage fails, with reason `TAA_VELOCITY_COVERAGE`.
  *  - TAA needs every item that moved since last frame to carry C-14 history;
  *    static scenes (moving === 0) always qualify.

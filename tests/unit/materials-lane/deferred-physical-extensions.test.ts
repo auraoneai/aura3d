@@ -242,11 +242,12 @@ describe("hybrid native frames", () => {
     } finally { run.dispose(); }
   });
 
-  it("keeps a default (TAA) scene on the native path with renderer-owned motion first", async () => {
+  it("keeps a TAA scene on the native path with renderer-owned motion first", async () => {
     const fixture = rootDevice();
     const render = vi.spyOn(DeferredPipeline.prototype, "render");
     const app = createAuraApp(fixture.canvas, {
       scene: scene().add(lights.directional({ intensity: 1 })).add(primitives.box({ name: "a" })),
+      effects: { antiAlias: "taa" },
       renderer: { backend: "webgpu", drawingPath: { mode: "deferred", allowFallback: false }, shaderFailures: "throw" },
       autoStart: false, resize: false, diagnostics: false, pixelRatio: 1, strict: false
     });

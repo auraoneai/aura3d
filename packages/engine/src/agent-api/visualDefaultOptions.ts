@@ -53,9 +53,9 @@ export interface AuraVisualDefaultsOptions {
   /** Filmic grade (contrast 1.1, saturation 1.05, vibrance 0.15, vignette 0.2) when the scene and its look author none. */
   readonly grade?: boolean;
   /**
-   * 6.1.3 opt-out anti-aliasing default: native WebGPU TAA (`"taa"`) ON by default on eligible single-sample frames at
-   * `high`/`ultra` (`quality: "auto"` on desktop); automatically skipped when MSAA > 1 or `cpu-deterministic`. Pass
-   * `false` (or `"off"`) to opt out, or an explicit mode (`"fxaa" | "msaa" | "smaa" | "taa"`).
+   * Anti-aliasing. The tier decides by default: FXAA on `low`, 4x MSAA on `medium` and `high`, TAA on `ultra`. Pass
+   * `"taa"` to turn TAA on elsewhere (it draws every moving object a second time for velocity), another mode
+   * (`"fxaa" | "msaa" | "smaa"`), or `false` / `"off"` for none.
    */
   readonly antiAlias?: AuraDefaultAntiAliasOption;
   /**
@@ -340,7 +340,7 @@ export function resolveVisualDefaults(input: {
       antiAlias = "taa";
       antiAliasExplicit = "taa";
     } else if (!queryAaOff && QUALITY_TIERS[tier].postAntiAlias === "taa") {
-      // The C-27 tier row decides: Medium, High and Ultra default to TAA on both backends; explicit MSAA > 1 stays MSAA.
+      // The C-27 tier row decides: only Ultra defaults to TAA; Medium and High keep 4x MSAA, and explicit MSAA > 1 stays MSAA.
       // The native deferred, visibility and meshlet drawing paths keep TAA too: they rasterize with the jittered
       // view-projection after the renderer-owned object-motion pass (see the Renderer native-frame admission).
       antiAlias = explicitMsaaSamples(input.options.renderer) > 1 ? "msaa" : "taa";
