@@ -83,6 +83,8 @@ describe("scalar volume WebGL2 host", () => {
     (h.target as { sampleCount: number }).sampleCount = 4;
     drawScalarVolumeOnWebGL2(h.context, h.record, h.frame);
     expect(h.draw).toHaveBeenCalledWith(expect.objectContaining({ sceneDepth: h.copyDepthHandle }));
+    // The depth copy already resolved the target; the volume's samples need another resolve to reach the colour texture.
+    expect((h.target as { needsResolve?: boolean }).needsResolve).toBe(true);
     // A multisampled copy (or another sample count) cannot be sampled as a 2D depth texture: refused.
     for (const [key, value] of [["copy", 4], ["target", 8]] as const) {
       const r = harness();
