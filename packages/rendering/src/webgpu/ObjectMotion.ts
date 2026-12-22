@@ -81,7 +81,32 @@ ${ALPHA_HASH_WGSL}
 fn motion(current: vec2<f32>, previous: vec2<f32>) -> vec2<f32> {
   return clamp((current - previous) * vec2<f32>(0.5, -0.5), vec2<f32>(-0.25), vec2<f32>(0.25));
 }
-@fragment fn main(@builtin(position) position: vec4<f32>, @location(0) current: vec4<f32>,
+${features.sceneDepth ? `struct SceneMotion { @location(0) color: vec4<f32>, @builtin(frag_depth) depth: f32 };
+// A surface that did not move: its stored depth gives the point, the camera gives the motion (ObjectMotionPass.ts).
+@fragment fn main(@builtin(position) position: vec4<f32>) -> SceneMotion {
+  let stored = textureLoad(u_a3dMotionDepthTexture, vec2<i32>(position.xy), 0);
+  let ndc = (position.xy / aura.u_a3dMotionViewport - 0.5) * vec2<f32>(2.0, -2.0) - aura.u_a3dMotionJitter;
+  if (stored != select(1.0, 0.0, aura.u_a3dMotionReactive > 0.5)) {
+    let surface = vec4<f32>(ndc, stored * aura.u_a3dMotionDepthClip.x + aura.u_a3dMotionDepthClip.y, 1.0);
+    let before = aura.u_a3dMotionClipToPrevious * surface;
+    let beforeView = aura.u_a3dMotionClipToPreviousView * surface;
+    if (!(before.w > 1e-9)) { return SceneMotion(vec4<f32>(0.0, 0.0, 0.0, 3.0e38), stored); }
+    var depth = 3.0e38;
+    if (aura.u_a3dMotionExactDepth > 0.5 && abs(beforeView.w) > 1e-30) { depth = -beforeView.z / beforeView.w; }
+    return SceneMotion(vec4<f32>(motion(ndc, before.xy / before.w), 0.0, depth), stored);
+  }
+  return SceneMotion(rayMotion(ndc), stored);
+}
+fn rayMotion(ndc: vec2<f32>) -> vec4<f32> {
+  let invalid = vec4<f32>(0.0, 0.0, 0.0, 3.0e38);
+  let a = aura.u_a3dMotionInverseCurrent * vec4<f32>(ndc, 0.25, 1.0);
+  let b = aura.u_a3dMotionInverseCurrent * vec4<f32>(ndc, 0.75, 1.0);
+  if (abs(a.w) < 1e-20 || abs(b.w) < 1e-20) { return invalid; }
+  var p = aura.u_a3dMotionPreviousCamera * vec4<f32>(b.xyz / b.w - a.xyz / a.w, 0.0);
+  if (abs(p.w) < 1e-6) { p = aura.u_a3dMotionPreviousCamera * vec4<f32>(b.xyz / b.w, 1.0); }
+  if (abs(p.w) < 1e-20) { return invalid; }
+  return vec4<f32>(motion(ndc, p.xy / p.w), 0.0, invalid.a);
+}` : `@fragment fn main(@builtin(position) position: vec4<f32>, @location(0) current: vec4<f32>,
     @location(1) previous: vec4<f32>, @location(2) previousView: vec4<f32>, @location(3) world: vec3f${code.varyings}) -> @location(0) vec4<f32> {
   let invalid = vec4<f32>(0.0, 0.0, 0.0, 3.0e38);
   // Coverage samples its maps with implicit derivatives, so it runs before any position-dependent return.
@@ -108,6 +133,6 @@ fn motion(current: vec2<f32>, previous: vec2<f32>) -> vec2<f32> {
     depth = -previousView.z / previousView.w;
   }
   return vec4<f32>(motion(current.xy / current.w, previous.xy / previous.w), 0.0, depth);
-}`
+}`}`
   };
 }

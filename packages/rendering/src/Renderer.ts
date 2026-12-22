@@ -3442,6 +3442,16 @@ export class Renderer {
     return this.inspectionHistory.map((entry, index) => withWholeFrameGpu(entry.inspection, timings[index] ?? null));
   }
 
+  /** Velocity and reactive surfaces of the temporal effects, from the scene that was just drawn. */
+  private drawDeferredMotion(postprocess: RendererPostProcessOptions | undefined, scene: RenderTarget | undefined, multiSampled: boolean): void {
+    const effect = (postprocess?.taa || postprocess?.motionBlur || undefined) as { readonly temporal?: import("./TemporalHistory").TemporalGpuBindings } | undefined;
+    const bindings = effect?.temporal;
+    if (!bindings?.v2 || !this.temporalHistory) return;
+    const depth = multiSampled || (scene?.sampleCount ?? 1) > 1 ? undefined : scene?.depthTexture;
+    this.temporalHistory.renderDeferredMotion(bindings.velocity, depth);
+    if (scene) this.device.setRenderTarget(scene);
+  }
+
   private executeSceneSamples(ssaa: ReturnType<typeof prepareSsaa> | undefined, target: RenderTarget | undefined,
     clearColor: readonly [number, number, number, number], frameHooks: ReturnType<typeof createRendererFrameHooks>): void {
     if (!ssaa) return this.executeInspectedGraph();
@@ -6202,7 +6212,7 @@ export class Renderer {
         const temporal = withRendererQrProofAccess(this.device, this.#rendererFlagOwner, temporalHistory, this.activeViewId, this.authoredFrameId, "prepare",
           () => temporalHistory.prepare(this.device, temporalTargetWidth, temporalTargetHeight, items, cameraViewProjection, { ...postprocess!.temporal, ...rendererOwnedMotionOptions(postprocess!.temporal!, forwardCamera), depthNear: postprocess!.temporal!.depthNear ?? toFrameCamera(resolvedCamera, cameraViewProjection, cameraPosition)?.near ?? 0, viewId: this.activeViewId, frameId: this.authoredFrameId, jitter: Boolean(postprocess!.taa), ...((temporalAutoReset || this.activeCameraCut) ? { reset: true } : {}) }));
         temporalPrevVp = temporal.v2?.previous;
-        if (temporal.v2) this.temporalViews.set(this.activeTemporalReportId, { ...(temporal.v2.resetReason ? { resetReason: temporal.v2.resetReason } : {}), motionSource: temporal.v2.motionSource, unsupportedMotion: [...temporal.v2.unsupportedMotion], coverage: { ...temporal.v2.coverage } });
+        if (temporal.v2) this.temporalViews.set(this.activeTemporalReportId, { ...(temporal.v2.resetReason ? { resetReason: temporal.v2.resetReason } : {}), motionSource: temporal.v2.motionSource, unsupportedMotion: temporal.v2.unsupportedMotion, coverage: { ...temporal.v2.coverage } });
         // PRD-03 §8.6 (flag-on): generated programs project through the
         // AuraFrame `u_viewProjection`, not the per-item MVP, so the TAA
         // sub-pixel jitter has to ride the camera matrix too — otherwise the
@@ -6493,7 +6503,10 @@ export class Renderer {
         readyToDraw = this.preflightDirectCanvas(priorMissCount, clearColor);
       }
       if (readyToDraw) {
-        const draw = () => this.executeSceneSamples(ssaa, ownedTargets[0], clearColor, frameHooks);
+        const draw = () => {
+          this.executeSceneSamples(ssaa, ownedTargets[0], clearColor, frameHooks);
+          this.drawDeferredMotion(postprocess, ownedTargets[0], ssaa !== undefined);
+        };
         if (this.frameStatsMonitor) this.frameStatsMonitor.scope("forward", draw);
         else draw();
       }
@@ -7271,7 +7284,7 @@ export class Renderer {
         const temporal = withRendererQrProofAccess(this.device, this.#rendererFlagOwner, temporalHistory, this.activeViewId, this.authoredFrameId, "prepare",
           () => temporalHistory.prepare(this.device, temporalTargetWidth, temporalTargetHeight, items, cameraViewProjection, { ...postprocess!.temporal, ...rendererOwnedMotionOptions(postprocess!.temporal!, forwardCamera), depthNear: postprocess!.temporal!.depthNear ?? toFrameCamera(resolvedCamera, cameraViewProjection, cameraPosition)?.near ?? 0, viewId: this.activeViewId, frameId: this.authoredFrameId, jitter: Boolean(postprocess!.taa), ...((temporalAutoReset || this.activeCameraCut) ? { reset: true } : {}) }));
         temporalPrevVp = temporal.v2?.previous;
-        if (temporal.v2) this.temporalViews.set(this.activeTemporalReportId, { ...(temporal.v2.resetReason ? { resetReason: temporal.v2.resetReason } : {}), motionSource: temporal.v2.motionSource, unsupportedMotion: [...temporal.v2.unsupportedMotion], coverage: { ...temporal.v2.coverage } });
+        if (temporal.v2) this.temporalViews.set(this.activeTemporalReportId, { ...(temporal.v2.resetReason ? { resetReason: temporal.v2.resetReason } : {}), motionSource: temporal.v2.motionSource, unsupportedMotion: temporal.v2.unsupportedMotion, coverage: { ...temporal.v2.coverage } });
         // PRD-03 §8.6 (flag-on): generated programs project through the
         // AuraFrame `u_viewProjection`, not the per-item MVP, so the TAA
         // sub-pixel jitter has to ride the camera matrix too — otherwise the
@@ -7559,7 +7572,10 @@ export class Renderer {
         readyToDraw = this.preflightDirectCanvas(priorMissCount, clearColor);
       }
       if (readyToDraw) {
-        const draw = () => this.executeSceneSamples(ssaa, ownedTargets[0], clearColor, frameHooks);
+        const draw = () => {
+          this.executeSceneSamples(ssaa, ownedTargets[0], clearColor, frameHooks);
+          this.drawDeferredMotion(postprocess, ownedTargets[0], ssaa !== undefined);
+        };
         if (this.frameStatsMonitor) this.frameStatsMonitor.scope("forward", draw);
         else draw();
       }
@@ -9170,10 +9186,10 @@ function resolveForwardCameraMatrices(camera: {
  * renders each view's velocity and reactive surfaces, and hands the physical
  * projection to the history so previous depth is exact under any convention.
  */
-function rendererOwnedMotionOptions(temporal: TemporalFrameOptions, camera: ReturnType<typeof resolveForwardCameraMatrices>): Pick<TemporalFrameOptions, "motion" | "projection"> {
+function rendererOwnedMotionOptions(temporal: TemporalFrameOptions, camera: ReturnType<typeof resolveForwardCameraMatrices>): Pick<TemporalFrameOptions, "motion" | "projection" | "deferMotion"> {
   if (temporal.velocity || temporal.reactive || temporal.velocityMrtWritable || temporal.expectedPreviousDepth !== undefined) return {};
   const projection = camera.consistent ? camera.projection : undefined;
-  return { motion: temporal.motion ?? "renderer", ...(temporal.projection ? {} : projection ? { projection: Float32Array.from(projection) } : {}) };
+  return { motion: temporal.motion ?? "renderer", deferMotion: true, ...(temporal.projection ? {} : projection ? { projection: Float32Array.from(projection) } : {}) };
 }
 
 /** The projection of a consistent forward raster camera; an identity-policy frame rasterizes with identity matrices. */

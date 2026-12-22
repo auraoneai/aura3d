@@ -260,6 +260,8 @@ describe("row 21: per-object velocity for every geometry kind", () => {
       const shader = objectMotionShader(`motion-f${index}`, Boolean(features.skin), instanced, undefined, false, features);
       compileGlsl(`motionf${index}`, shader.vertex, shader.fragment);
     }
+    const still = objectMotionShader("motion-scene-depth", false, false, undefined, false, { sceneDepth: true });
+    compileGlsl("motionscene", still.vertex, still.fragment);
   });
 
   it.runIf(naga)("validates every WGSL object-motion variant through the WebGPU device's portable binding injection", async () => {
@@ -278,7 +280,9 @@ describe("row 21: per-object velocity for every geometry kind", () => {
         const matrices = instanced ? [0, 1, 2, 3].flatMap(i => [`a_instanceMatrix${i}`]) : [];
         expect(inputs).toEqual(["a_position", ...joints, ...matrices]);
       }
-      expect(modules.length).toBe(16 + 2 * FEATURES.length);
+      const still = objectMotionShader("motion-scene-depth", false, false, undefined, false, { sceneDepth: true });
+      device.createShaderProgram({ ...still, label: still.name } as never);
+      expect(modules.length).toBe(16 + 2 * FEATURES.length + 2);
       modules.forEach((code, index) => validateWgsl(`motion-${index}`, code));
     } finally { device.dispose(); }
   });

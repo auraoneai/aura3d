@@ -14,12 +14,14 @@ import type { TemporalFrameId, TemporalIdentity, TemporalResetReason } from "./c
 import { temporalJitter } from "./TemporalMath";
 import { isTrustedQrFlags } from "./contracts/core";
 import { transferPackedLoopMember } from "./batching/BatchMembers";
-import { OBJECT_MOTION_SHADER, ObjectMotionPalettes, objectMotionDrawList, renderObjectMotion } from "./renderer/ObjectMotionPass";
+import { OBJECT_MOTION_SHADER, type ObjectMotionSceneDepth, ObjectMotionPalettes, objectMotionDrawList, renderObjectMotion } from "./renderer/ObjectMotionPass";
 import { getRenderTargetTextureOwner, type Texture } from "./Texture";
 
 export interface TemporalFrameOptions {
   readonly sceneKey?: string;
   readonly reset?: boolean;
+  /** The caller runs `renderDeferredMotion` after the scene is drawn, so the motion pass can read its depth. */
+  readonly deferMotion?: boolean;
   readonly jitter?: boolean;
   readonly frameTime?: number;
   /** Signed forward distance of the projection near plane. */
@@ -115,6 +117,8 @@ interface ViewState {
   linZTargets?: [RenderTarget, RenderTarget];
   /** Renderer-owned object velocity (rgba32f) and reactive (rgba8) surfaces. */
   motionTargets?: [RenderTarget, RenderTarget];
+  /** This frame's motion pass, waiting for the scene's depth (`TemporalFrameOptions.deferMotion`). */
+  pendingMotion?: ((sceneDepth?: ObjectMotionSceneDepth) => void) | undefined;
   /** Joint textures of the motion pass's skinned draws. */
   motionPalettes?: ObjectMotionPalettes;
   previous: Map<TemporalIdentity, Float32Array>;
@@ -1841,6 +1845,8 @@ export class TemporalHistory {
       return result;
     });
     let motionTargets: [RenderTarget, RenderTarget] | undefined;
+    const unsupportedMotion: string[] = [];
+    state.pendingMotion = undefined;
     if (ownedMotion) {
       const device = state.device!;
       motionTargets = this.ensureMotionTargets(state, device, width, height);
@@ -1851,12 +1857,17 @@ export class TemporalHistory {
       // Engine batch carriers draw their logical members, each reprojected
       // with its own previous model under its lifetime identity.
       const drawList = objectMotionDrawList(items, state.renderItems, member => state.velocity.prepareItem(member, false));
-      const motion = renderObjectMotion(device, this.library, motionTargets[0], motionTargets[1], drawList,
-        { matrices: cam, jitterClip: jitter }, width, height, state.motionPalettes ??= new ObjectMotionPalettes());
-      state.materials.push(...motion.materials);
-      for (const reason of motion.unsupported) unsupported.add(reason);
+      const draw = (sceneDepth?: ObjectMotionSceneDepth): void => {
+        const motion = renderObjectMotion(device, this.library, motionTargets![0], motionTargets![1], drawList,
+          { matrices: cam, jitterClip: jitter }, width, height, state.motionPalettes ??= new ObjectMotionPalettes(), sceneDepth);
+        state.materials.push(...motion.materials);
+        for (const reason of motion.unsupported) if (!unsupportedMotion.includes(reason)) unsupportedMotion.push(reason);
+      };
+      if (options.deferMotion) state.pendingMotion = draw;
+      else draw();
     } else if (!options.velocity && state.velocity.coverage.moving > 0) unsupported.add("object-motion");
     const reactive = options.reactive ?? motionTargets?.[1];
+    for (const reason of unsupported) if (!unsupportedMotion.includes(reason)) unsupportedMotion.push(reason);
     return {
       velocity: options.velocity ?? motionTargets?.[0] ?? targets[0], history: targets[1], historyOutput: targets[2],
       historyValid: state.valid, historyFrames: state.valid ? state.frame : 0, renderItems: state.renderItems,
@@ -1865,9 +1876,25 @@ export class TemporalHistory {
         frameTime: options.frameTime ?? 1 / 60, depthNear: options.depthNear ?? 0, ...(reactive ? { reactive } : {}),
         ...(options.expectedPreviousDepth === "velocity-alpha" ? { expectedPreviousDepth: "velocity-alpha" as const } : {}),
         ...(exactOwnedDepth ? { previousDepth: "object-velocity" as const } : {}),
-        motionSource: options.velocity || motionTargets ? "object" : "camera", unsupportedMotion: [...unsupported],
+        motionSource: options.velocity || motionTargets ? "object" : "camera", unsupportedMotion,
         reconstruction: mode, coverage: state.velocity.coverage }
     };
+  }
+
+  /**
+   * Draw the motion pass a `deferMotion` prepare left for after the scene. A single-sample scene depth texture of the
+   * same size gives every surface that did not move its motion, so only moving draws repeat; without one, all draw.
+   */
+  renderDeferredMotion(velocity: RenderTarget, sceneDepth: Texture | null | undefined): void {
+    for (const state of this.views.values()) {
+      if (!state.pendingMotion || state.motionTargets?.[0] !== velocity) continue;
+      const draw = state.pendingMotion;
+      state.pendingMotion = undefined;
+      const usable = sceneDepth && !sceneDepth.disposed && sceneDepth.width === velocity.width && sceneDepth.height === velocity.height
+        && state.device?.getDepthConvention?.()?.mode !== "logarithmic";
+      draw(usable ? { texture: sceneDepth } : undefined);
+      return;
+    }
   }
 
   /** Allocate or reuse this view's render-sized motion surfaces. */

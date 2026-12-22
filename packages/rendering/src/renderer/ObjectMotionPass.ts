@@ -52,6 +52,8 @@ export interface ObjectMotionFeatures {
   readonly staticInstances?: boolean;
   /** Reactive coverage drawn without a depth attachment, tested against the velocity pass's stored depth. */
   readonly overlay?: boolean;
+  /** Fullscreen background that also reprojects every opaque surface which did not move, from the drawn scene's depth. */
+  readonly sceneDepth?: boolean;
 }
 
 /** Sentinel for "no previous surface", shared with linear depth and TAA. */
@@ -86,10 +88,12 @@ const UNIFORMS = [
   { name: "u_a3dMotionPointMaxScreen", kind: "float" }
 ] as const;
 const SKIN_UNIFORMS = [{ name: "u_a3dMotionPalette", kind: "texture2d" }, { name: "u_a3dMotionJoints", kind: "float" }] as const;
+const SCENE_DEPTH_UNIFORMS = [{ name: "u_a3dMotionDepth", kind: "depth2d" }, { name: "u_a3dMotionDepthClip", kind: "vec2" },
+  { name: "u_a3dMotionClipToPrevious", kind: "mat4" }, { name: "u_a3dMotionClipToPreviousView", kind: "mat4" }] as const;
 const OVERLAY_UNIFORMS = [{ name: "u_a3dMotionDepth", kind: "depth2d" }, { name: "u_a3dMotionDepthSign", kind: "float" }] as const;
 
 function motionUniforms(features: ObjectMotionFeatures, coverage?: MotionCoverage) {
-  return [...UNIFORMS, ...(features.skin ? SKIN_UNIFORMS : []), ...(features.overlay ? OVERLAY_UNIFORMS : []), ...motionCoverageBindings(coverage)];
+  return [...UNIFORMS, ...(features.skin ? SKIN_UNIFORMS : []), ...(features.overlay ? OVERLAY_UNIFORMS : []), ...(features.sceneDepth ? SCENE_DEPTH_UNIFORMS : []), ...motionCoverageBindings(coverage)];
 }
 
 /**
@@ -194,7 +198,11 @@ uniform mat4 u_a3dMotionInverseCurrent;
 uniform mat4 u_a3dMotionPreviousCamera;
 uniform vec2 u_a3dMotionViewport;
 uniform vec2 u_a3dMotionJitter;
-${features.overlay ? "uniform highp sampler2D u_a3dMotionDepth;\nuniform float u_a3dMotionDepthSign;\n" : ""}out vec4 outColor;
+${features.overlay ? "uniform highp sampler2D u_a3dMotionDepth;\nuniform float u_a3dMotionDepthSign;\n" : ""}${features.sceneDepth ? `uniform highp sampler2D u_a3dMotionDepth;
+uniform vec2 u_a3dMotionDepthClip;
+uniform mat4 u_a3dMotionClipToPrevious;
+uniform mat4 u_a3dMotionClipToPreviousView;
+` : ""}out vec4 outColor;
 const float NO_PREVIOUS_DEPTH = 3.0e38;
 void main() {
   ${code.sample}
@@ -208,6 +216,20 @@ void main() {
   if (u_a3dMotionPass > 1.5) {
     // Camera-only reprojection of the view ray through this pixel center.
     vec2 ndc = gl_FragCoord.xy / u_a3dMotionViewport * 2.0 - 1.0 - u_a3dMotionJitter;
+    ${features.sceneDepth ? `// A surface that did not move: its stored depth gives the point, the camera gives the motion. x scales and y offsets
+    // the stored depth to clip z; the far clear value is background.
+    float stored = texelFetch(u_a3dMotionDepth, ivec2(gl_FragCoord.xy), 0).r;
+    gl_FragDepth = stored;
+    if (abs(stored - (u_a3dMotionReactive > 0.5 ? 0.0 : 1.0)) > 0.0) {
+      vec4 surface = vec4(ndc, stored * u_a3dMotionDepthClip.x + u_a3dMotionDepthClip.y, 1.0);
+      vec4 before = u_a3dMotionClipToPrevious * surface;
+      vec4 beforeView = u_a3dMotionClipToPreviousView * surface;
+      if (!(before.w > 1e-9)) { outColor = vec4(0.0, 0.0, 0.0, NO_PREVIOUS_DEPTH); return; }
+      float depth = -beforeView.z / beforeView.w;
+      outColor = vec4(clamp((ndc - before.xy / before.w) * 0.5, vec2(-0.25), vec2(0.25)), 0.0,
+        u_a3dMotionExactDepth > 0.5 && !(isnan(depth) || isinf(depth)) ? depth : NO_PREVIOUS_DEPTH);
+      return;
+    }` : ""}
     vec4 a = u_a3dMotionInverseCurrent * vec4(ndc, 0.25, 1.0);
     vec4 b = u_a3dMotionInverseCurrent * vec4(ndc, 0.75, 1.0);
     vec3 pointA = a.xyz / a.w;
@@ -521,7 +543,8 @@ function drawParameters(inputs: VelocityMotionInputs, frame: ObjectMotionFrame, 
 }
 
 function motionMaterial(pass: number, parameters: Record<string, UniformValue>, depthWrite: boolean,
-  depthTest: boolean, frame: ObjectMotionFrame, width: number, height: number, inverseCurrent: Float32Array, shaderKey = SHADER_NAME, coverage?: MotionCoverage, features: ObjectMotionFeatures = {}): Material {
+  depthTest: boolean, frame: ObjectMotionFrame, width: number, height: number, inverseCurrent: Float32Array, shaderKey = SHADER_NAME, coverage?: MotionCoverage, features: ObjectMotionFeatures = {}, depthCompare: "always" | "less-equal" = "less-equal",
+  polygonOffset?: { readonly factor: number; readonly units: number }): Material {
   return new Material({
     name: SHADER_NAME,
     shaderKey,
@@ -539,9 +562,22 @@ function motionMaterial(pass: number, parameters: Record<string, UniformValue>, 
       u_a3dMotionViewport: Float32Array.of(width, height),
       u_a3dMotionJitter: Float32Array.of(frame.jitterClip[0], frame.jitterClip[1])
     },
-    renderState: { cullMode: "none", depthTest, depthWrite, blend: false }
+    renderState: { cullMode: "none", depthTest, depthWrite, blend: false, depthCompare, ...(polygonOffset ? { polygonOffset } : {}) }
   });
 }
+
+/** True when the drawn surface is exactly where it was: the scene's depth and the camera then give its motion. */
+function unmoved(item: RenderItem, inputs: VelocityMotionInputs): boolean {
+  if (inputs.poseUnavailable || inputs.positionHook || !sameTransforms(inputs.model, inputs.previousModel)) return false;
+  const same = (now: ArrayLike<number> | undefined, before: ArrayLike<number> | undefined): boolean =>
+    !now?.length || !before || (now.length === before.length && sameTransforms(now, before));
+  return same(item.instanceTransforms, inputs.previousInstanceTransforms)
+    && (!item.morphTargets?.length || same(item.morphWeights, inputs.previousMorphWeights))
+    && (!item.skinning || same(item.skinning.matrices, inputs.previousJointMatrices));
+}
+
+/** The drawn scene's depth: a single-sample texture of the motion targets' size in the frame's depth convention. */
+export interface ObjectMotionSceneDepth { readonly texture: Texture }
 
 function instanceColumns(transforms: Float32Array): RenderItem["instanceAttributes"] {
   // Four columns of one interleaved buffer.
@@ -549,7 +585,7 @@ function instanceColumns(transforms: Float32Array): RenderItem["instanceAttribut
     ({ shaderName, components: 4 as const, data: transforms, stride: 16, offset: column * 4, divisor: 1 }));
 }
 
-function sameTransforms(a: Float32Array, b: Float32Array): boolean {
+function sameTransforms(a: ArrayLike<number>, b: ArrayLike<number>): boolean {
   if (a === b) return true;
   for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) return false;
   return true;
@@ -598,9 +634,12 @@ function backgroundGeometryForDevice(device: RenderDevice): Geometry {
  * The velocity target needs a sampleable depth texture: the reactive target has no depth of its own, and its draws (only
  * the content that marks reactive) compare with the opaque depth the velocity pass stored. `palettes` keeps the joint
  * textures of GPU-skinned draws between frames; without it they last for this call.
+ *
+ * With `sceneDepth` (the pass then runs after the scene) one fullscreen draw gives every opaque surface that did not move
+ * its camera motion and depth, and only the draws that moved are drawn again.
  */
 export function renderObjectMotion(device: RenderDevice, library: ShaderLibrary, velocity: RenderTarget, reactive: RenderTarget,
-  prepared: readonly RenderItem[], frame: ObjectMotionFrame, width: number, height: number, palettes?: ObjectMotionPalettes): ObjectMotionResult {
+  prepared: readonly RenderItem[], frame: ObjectMotionFrame, width: number, height: number, palettes?: ObjectMotionPalettes, sceneDepth?: ObjectMotionSceneDepth): ObjectMotionResult {
   const unsupported = new Set<string>();
   const materials: Material[] = [];
   const transient: Geometry[] = [];
@@ -624,6 +663,7 @@ export function renderObjectMotion(device: RenderDevice, library: ShaderLibrary,
       if ((item as RenderItem & { readonly multiDraw?: unknown }).multiDraw !== undefined) { unsupported.add("batch-motion"); continue; }
       // Lines and points carry no surface correspondence: reactive coverage only.
       const transparent = blended(item) || Boolean(item.writesReactive) || item.geometry.topology !== "triangles";
+      if (sceneDepth && !transparent && unmoved(item, inputs)) continue;
       let geometry = item.geometry;
       let deformed = false;
       let poseUnavailable = inputs.poseUnavailable;
@@ -703,13 +743,31 @@ export function renderObjectMotion(device: RenderDevice, library: ShaderLibrary,
         if (!library.has(shaderKey)) library.register(objectMotionShader(shaderKey, deformed, instanced, coverage, point, features));
       }
       const parameters = overlay ? { ...draw.parameters, u_a3dMotionDepth: depthBinding!, u_a3dMotionDepthSign: reversed ? -1 : 1 } : draw.parameters;
-      const material = motionMaterial(pass, parameters, !overlay, !overlay, frame, width, height, inverseCurrent, shaderKey, coverage, features);
+      const material = motionMaterial(pass, parameters, !overlay, !overlay, frame, width, height, inverseCurrent, shaderKey, coverage, features, "less-equal",
+        // The scene's own draw of this surface is already in the depth buffer, from another vertex program.
+        sceneDepth && !overlay ? { factor: -1, units: -4 } : undefined);
       materials.push(material);
       return { ...draw.item, material };
     };
     // Velocity: camera-only background first, then every opaque surface.
     const background = backgroundGeometryForDevice(device);
-    const backgroundMaterial = motionMaterial(PASS_BACKGROUND, {}, false, false, frame, width, height, inverseCurrent);
+    let backgroundMaterial: Material;
+    if (sceneDepth) {
+      const inverse = invertMat4(mat(frame.matrices.unjittered));
+      const zeroToOne = device.getDepthConvention?.()?.projectionClipRange === "zero-to-one";
+      const key = `${SHADER_NAME}-scene-depth`;
+      if (!library.has(key)) library.register(objectMotionShader(key, false, false, undefined, false, { sceneDepth: true }));
+      backgroundMaterial = motionMaterial(PASS_BACKGROUND, {
+        u_a3dMotionDepth: new TextureBinding({ name: "u_a3dMotionDepth", texture: sceneDepth.texture, sampler: PALETTE_SAMPLER, required: true }),
+        u_a3dMotionDepthClip: Float32Array.from(zeroToOne ? [1, 0] : [2, -1]),
+        // Folded in double precision, so distant worlds keep sub-pixel velocity.
+        u_a3dMotionClipToPrevious: f32(multiplyMat4(mat(frame.matrices.previous), inverse)),
+        u_a3dMotionClipToPreviousView: f32(previousView ? multiplyMat4(previousView, inverse) : IDENTITY),
+        u_a3dMotionExactDepth: previousView ? 1 : 0,
+        // The far clear value of a reversed frame is 0.
+        u_a3dMotionReactive: reversed ? 1 : 0
+      }, true, true, frame, width, height, inverseCurrent, key, undefined, { sceneDepth: true }, "always");
+    } else backgroundMaterial = motionMaterial(PASS_BACKGROUND, {}, false, false, frame, width, height, inverseCurrent);
     materials.push(backgroundMaterial);
     device.setRenderTarget(velocity);
     device.clear([0, 0, 0, OBJECT_MOTION_NO_PREVIOUS_DEPTH]);
