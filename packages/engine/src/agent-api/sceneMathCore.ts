@@ -7,8 +7,8 @@ import type { AuraAnimationSpec, AuraCustomMaterialSpec, AuraEffectNode, AuraLab
 import type { GltfBounds } from "./nodes/types/runtime.js";
 import { AURA_NORMALIZED_MODEL_MAX_DIMENSION } from "./SceneGroundingUtils.js";
 import { assertValidPivot, hasNonzeroPivot } from "./pivotGuard.js";
+import { multiplyMat4 } from "./nodeTransformMath.js";
 import { AuraRuntimeError } from "../contracts/runtimeError.js";
-export { parsePureAuraColorSrgb, isAuraTextureRefPure, auraTextureRefTransformPure } from "./textureRefPure.js";
 export { markLookNodeLowered, inheritDrawState, drawStateOf, scaleToVec3, flattenSceneNodesInternal, flattenSceneNodes } from "./sceneFlatten.js";
 export type { SceneGroupSpan, SceneFlattenOptions, SceneFlattenVisit, CapturedSceneFlatten } from "./sceneFlatten.js";
 
@@ -54,70 +54,39 @@ const BASIC_NAMED_COLORS: Readonly<Record<string, number>> = {
   silver: 0xc0c0c0, navy: 0x000080, teal: 0x008080, olive: 0x808000, maroon: 0x800000
 };
 
-export function parseMinimalSrgb(color: string | number): readonly [number, number, number, number] {
-  if (typeof color === "number" && Number.isFinite(color) && color >= 0) {
-    const v = color >>> 0;
-    return color > 0xffffff
-      ? [((v >> 24) & 0xff) / 255, ((v >> 16) & 0xff) / 255, ((v >> 8) & 0xff) / 255, (v & 0xff) / 255]
-      : [((v >> 16) & 0xff) / 255, ((v >> 8) & 0xff) / 255, (v & 0xff) / 255, 1];
-  }
-  if (typeof color !== "string") throw createColorParseError(color);
-  const input = color.trim();
-  const hex = /^#([0-9a-f]+)$/i.exec(input)?.[1];
+type Rgba = readonly [number, number, number, number];
+const clamp01 = (value: number): number => Math.max(0, Math.min(1, value));
+/** The channels of `count` packed bytes; three bytes are opaque. */
+const unpackRgba = (value: number, count: number): Rgba => {
+  const bytes = [24, 16, 8, 0].slice(4 - count).map((shift) => ((value >>> shift) & 255) / 255);
+  return (count === 3 ? [...bytes, 1] : bytes) as unknown as Rgba;
+};
+/** A CSS number or percentage; a plain number is divided by `unit`. */
+const cssFraction = (text: string | undefined, unit = 1): number => text === undefined ? 1 : text.endsWith("%") ? Number(text.slice(0, -1)) / 100 : Number(text) / unit;
+/** Degrees per CSS angle unit. */
+const ANGLE_UNITS: Readonly<Record<string, number>> = { "": 1, deg: 1, turn: 360, grad: 0.9, rad: 180 / Math.PI };
+
+export function parseMinimalSrgb(color: string | number): Rgba {
+  if (typeof color === "number" && Number.isFinite(color) && color >= 0) return unpackRgba(color, color > 0xffffff ? 4 : 3);
+  const input = typeof color === "string" ? color.trim().toLowerCase() : "";
+  let hex = /^#([0-9a-f]+)$/.exec(input)?.[1];
   if (hex) {
-    if (hex.length === 6) {
-      const v = Number.parseInt(hex, 16);
-      return [((v >> 16) & 0xff) / 255, ((v >> 8) & 0xff) / 255, (v & 0xff) / 255, 1];
-    }
-    if (hex.length === 3 || hex.length === 4) {
-      return [
-        parseInt(hex[0]! + hex[0]!, 16) / 255,
-        parseInt(hex[1]! + hex[1]!, 16) / 255,
-        parseInt(hex[2]! + hex[2]!, 16) / 255,
-        hex.length === 4 ? parseInt(hex[3]! + hex[3]!, 16) / 255 : 1
-      ];
-    }
-    if (hex.length === 8) {
-      const v = Number.parseInt(hex, 16), rgb = v >>> 8;
-      return [((rgb >> 16) & 0xff) / 255, ((rgb >> 8) & 0xff) / 255, (rgb & 0xff) / 255, (v & 0xff) / 255];
-    }
-    throw createColorParseError(color);
+    if (hex.length < 5) hex = hex.replace(/./g, "$&$&");
+    if (hex.length === 6 || hex.length === 8) return unpackRgba(parseInt(hex, 16), hex.length / 2);
   }
-  const lower = input.toLowerCase();
-  if (lower === "transparent") return [0, 0, 0, 0];
-  const named = BASIC_NAMED_COLORS[lower];
-  if (named !== undefined) return [((named >> 16) & 0xff) / 255, ((named >> 8) & 0xff) / 255, (named & 0xff) / 255, 1];
-  const rgbMatch = /^rgba?\(([^)]+)\)$/i.exec(input);
-  if (rgbMatch) {
-    const parts = rgbMatch[1]!.replace("/", " ").split(/[\s,]+/).filter(Boolean);
-    if (parts.length === 3 || parts.length === 4) {
-      const ch = (t: string): number => {
-        const pct = t.endsWith("%");
-        const n = Number(pct ? t.slice(0, -1) : t);
-        if (!Number.isFinite(n)) throw createColorParseError(color);
-        return Math.max(0, Math.min(1, pct ? n / 100 : n / 255));
-      };
-      const a = parts[3] === undefined ? 1 : parts[3]!.endsWith("%") ? Number(parts[3]!.slice(0, -1)) / 100 : Number(parts[3]!);
-      if (!Number.isFinite(a)) throw createColorParseError(color);
-      return [ch(parts[0]!), ch(parts[1]!), ch(parts[2]!), Math.max(0, Math.min(1, a))];
+  if (input === "transparent") return [0, 0, 0, 0];
+  if (Object.hasOwn(BASIC_NAMED_COLORS, input)) return unpackRgba(BASIC_NAMED_COLORS[input]!, 3);
+  const [, model, list = ""] = /^(rgb|hsl)a?\(([^)]+)\)$/.exec(input) ?? [], parts = list.replace("/", " ").split(/[\s,]+/).filter(Boolean);
+  if (parts.length === 3 || parts.length === 4) {
+    const alpha = clamp01(cssFraction(parts[3]));
+    let rgb = parts.slice(0, 3).map((part) => clamp01(cssFraction(part, 255)));
+    if (model === "hsl") {
+      const [, angle, unit] = /^(.*?)([a-z]*)$/.exec(parts[0]!)!, hue = Number(angle) * ANGLE_UNITS[unit!]!;
+      const [saturation, l] = [parts[1]!, parts[2]!].map((part) => clamp01(Number(part.replace(/%$/, "")) / 100)) as [number, number];
+      const h = (((hue % 360) + 360) % 360) / 60, c = (1 - Math.abs(2 * l - 1)) * saturation, x = c * (1 - Math.abs((h % 2) - 1)), m = l - c / 2;
+      rgb = (h < 1 ? [c, x, 0] : h < 2 ? [x, c, 0] : h < 3 ? [0, c, x] : h < 4 ? [0, x, c] : h < 5 ? [x, 0, c] : [c, 0, x]).map((v) => v + m);
     }
-  }
-  const hslMatch = /^hsla?\(([^)]+)\)$/i.exec(input);
-  if (hslMatch) {
-    const parts = hslMatch[1]!.replace("/", " ").split(/[\s,]+/).filter(Boolean);
-    if (parts.length === 3 || parts.length === 4) {
-      const hStr = parts[0]!.toLowerCase();
-      const hDeg = hStr.endsWith("deg") ? Number(hStr.slice(0, -3)) : hStr.endsWith("turn") ? Number(hStr.slice(0, -4)) * 360 : hStr.endsWith("rad") ? (Number(hStr.slice(0, -3)) * 180) / Math.PI : hStr.endsWith("grad") ? Number(hStr.slice(0, -4)) * 0.9 : Number(hStr);
-      const s = Number(parts[1]!.replace(/%$/, "")) / 100;
-      const l = Number(parts[2]!.replace(/%$/, "")) / 100;
-      const a = parts[3] === undefined ? 1 : parts[3]!.endsWith("%") ? Number(parts[3]!.slice(0, -1)) / 100 : Number(parts[3]!);
-      if (Number.isFinite(hDeg) && Number.isFinite(s) && Number.isFinite(l) && Number.isFinite(a)) {
-        const sc = Math.max(0, Math.min(1, s)), lc = Math.max(0, Math.min(1, l));
-        const h = (((hDeg % 360) + 360) % 360) / 60, c = (1 - Math.abs(2 * lc - 1)) * sc, x = c * (1 - Math.abs((h % 2) - 1)), m = lc - c / 2;
-        const [r, g, b] = h < 1 ? [c, x, 0] : h < 2 ? [x, c, 0] : h < 3 ? [0, c, x] : h < 4 ? [0, x, c] : h < 5 ? [x, 0, c] : [c, 0, x];
-        return [r + m, g + m, b + m, Math.max(0, Math.min(1, a))];
-      }
-    }
+    if ([...rgb, alpha].every(Number.isFinite)) return [...rgb, alpha] as unknown as Rgba;
   }
   throw createColorParseError(color);
 }
@@ -297,27 +266,24 @@ export function primitiveSize(node: AuraPrimitiveNode): AuraVec3 {
 }
 
 export function multiply4(a: Float32Array, b: Float32Array): Float32Array {
-  const output = new Float32Array(16);
-  for (let column = 0; column < 4; column += 1) {
-    for (let row = 0; row < 4; row += 1) {
-      output[column * 4 + row] =
-        a[row]! * b[column * 4]! + a[4 + row]! * b[column * 4 + 1]! + a[8 + row]! * b[column * 4 + 2]! + a[12 + row]! * b[column * 4 + 3]!;
-    }
-  }
-  return output;
+  return multiplyMat4(new Float32Array(16), a, b);
 }
 
 export const translation = (x: number, y: number, z: number): Float32Array => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]);
 export const identity4 = (): Float32Array => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 export const scaling = (x: number, y: number, z: number): Float32Array => new Float32Array([x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0, 0, 0, 0, 1]);
 
+/** Rotation in the plane of two axes. */
+function planeRotation(from: number, to: number, angle: number): Float32Array {
+  const out = identity4(), c = Math.cos(angle), s = Math.sin(angle);
+  out[from * 5] = out[to * 5] = c;
+  out[from * 4 + to] = s;
+  out[to * 4 + from] = -s;
+  return out;
+}
+
 export function rotationXYZ(rotation: AuraVec3): Float32Array {
-  const [x, y, z] = rotation;
-  const cx = Math.cos(x), sx = Math.sin(x), cy = Math.cos(y), sy = Math.sin(y), cz = Math.cos(z), sz = Math.sin(z);
-  const rx = new Float32Array([1, 0, 0, 0, 0, cx, sx, 0, 0, -sx, cx, 0, 0, 0, 0, 1]);
-  const ry = new Float32Array([cy, 0, -sy, 0, 0, 1, 0, 0, sy, 0, cy, 0, 0, 0, 0, 1]);
-  const rz = new Float32Array([cz, sz, 0, 0, -sz, cz, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
-  return multiply4(rz, multiply4(ry, rx));
+  return multiply4(planeRotation(0, 1, rotation[2]), multiply4(planeRotation(2, 0, rotation[1]), planeRotation(1, 2, rotation[0])));
 }
 
 export function createModelMatrix(

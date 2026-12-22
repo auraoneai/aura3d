@@ -11,7 +11,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
-import { deflateSync } from "node:zlib";
+import { storedZlib } from "../formats-fixtures/stored-zlib.mjs";
 
 const TICKS = 46186158000;
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "../../fixtures/formats/fbx");
@@ -145,7 +145,7 @@ function checkerPng(a, b) {
   const raw = Buffer.alloc(4 * (1 + 16));
   for (let y = 0; y < 4; y++) { raw[y * 17] = 0; for (let x = 0; x < 4; x++) Buffer.from((x + y) % 2 ? b : a).copy(raw, y * 17 + 1 + x * 4); }
   const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(4, 0); ihdr.writeUInt32BE(4, 4); ihdr[8] = 8; ihdr[9] = 6;
-  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", deflateSync(raw, { level: 9 })), chunk("IEND", Buffer.alloc(0))]);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", storedZlib(raw)), chunk("IEND", Buffer.alloc(0))]);
 }
 
 // 3. Two UV sets: base colour on "map1" (0..1), emissive detail checker on "detail" (tiled 4x).
@@ -231,7 +231,7 @@ function pngOf(rows) {
   const raw = Buffer.alloc(h * (1 + w * 4));
   rows.forEach((row, y) => { raw[y * (1 + w * 4)] = 0; row.forEach((px, x) => Buffer.from(px).copy(raw, y * (1 + w * 4) + 1 + x * 4)); });
   const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 6;
-  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", deflateSync(raw, { level: 9 })), chunk("IEND", Buffer.alloc(0))]);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", storedZlib(raw)), chunk("IEND", Buffer.alloc(0))]);
 }
 /** Uncompressed 32-bit TGA, top-left origin. */
 function tgaOf(rows) {

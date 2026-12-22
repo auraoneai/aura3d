@@ -14,7 +14,8 @@ import { toonInk, toonStyles, type ToonStyle } from "./shaders/toonStyle.js";
 import type { AuraAssetRef, AuraColor, AuraCustomMaterialSpec, AuraCustomUniformSpec, AuraMaterialRimSpec, AuraMaterialSpec, AuraTextureRef } from "./types.js";
 import { auraTextureRefTexture } from "../materials/textureBacking.js";
 import { WGSL_SUN_SHADOW } from "../materials/shadowSurface.js";
-import { assertPureCustomMaterialSpec, auraTextureRefTransformPure, parsePureAuraColorLinear } from "../sceneMathCore.js";
+import { assertPureCustomMaterialSpec, parsePureAuraColorLinear } from "../sceneMathCore.js";
+import { auraTextureRefTransformPure } from "../textureRefPure.js";
 
 /**
  * A texture a classic material slot accepts: a live `texture.*` handle or a typed texture asset.

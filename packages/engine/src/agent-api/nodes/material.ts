@@ -48,7 +48,7 @@ import type { FlakeOptions } from "./flakeNormals.js";
 import { MATERIAL_COPY_CERTIFY_KEY, copyMaterialSpec } from "./materialCopy.js";
 import { lazyNamespace } from "../lazyNamespace.js";
 import { causticsMaterial, lightBeamMaterial, strataMaterial } from "./material.visual.js";
-import { noteMaterialGuesses, noteUnrenderedOptions, normalizeThreeMaterialAliases } from "./optionDiagnostics.js";
+import { noteMaterialGuesses, noteUnrenderedOptions, normalizeThreeMaterialAliases } from "./materialOptionNotes.js";
 import { markStudioMaterial } from "./studioMaterial.js";
 import type { AuraSolarPlanetMaterialPreset } from "../nodes/types.js";
 import { installMaterialExtensions } from "./materialTslBridge.js";

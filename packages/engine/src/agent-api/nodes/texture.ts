@@ -42,7 +42,7 @@ import {
 import { getAppAssetDecoders } from "../appAssetDecoderRegistry.js";
 import { fetchBytes, AssetManager, ImageLoader, redactAssetUrl, TextureLoader as AssetTextureLoader } from "@aura3d/assets/runtime";
 import type { AssetHandle, AuraEXRTextureData, TextureDescriptorAsset } from "@aura3d/assets/browser";
-import { beginAppLoadingItem, resolveAppRequest } from "../loading/appLoading.js";
+import { beginAppLoadingItem, resolveAppRequest } from "../loading/appLoadingRequests.js";
 import { assetEventScopeForApp, emitAppAssetError, emitAppAssetProgress, safeAssetError } from "../assetEvents.js";
 import type { WebGPUDevice } from "@aura3d/rendering/webgpu";
 import { tileableNoisePixels, type TileableNoiseOptions } from "./tileableNoise.js";

@@ -28,26 +28,13 @@ function hasTransform(t: TransformLike): boolean {
 }
 
 function composeTransform(parent: TransformLike, child: TransformLike): TransformLike {
-  const composed: {
-    position?: AuraVec3;
-    rotation?: AuraVec3;
-    scale?: AuraVec3;
-    lookAt?: AuraVec3;
-  } = {};
-  if (parent.position || child.position) {
-    const p = parent.position ?? [0, 0, 0];
-    const c = child.position ?? [0, 0, 0];
-    composed.position = [p[0] + c[0], p[1] + c[1], p[2] + c[2]];
-  }
-  if (parent.rotation || child.rotation) {
-    const p = parent.rotation ?? [0, 0, 0];
-    const c = child.rotation ?? [0, 0, 0];
-    composed.rotation = [p[0] + c[0], p[1] + c[1], p[2] + c[2]];
+  const composed: { position?: AuraVec3; rotation?: AuraVec3; scale?: AuraVec3; lookAt?: AuraVec3 } = {};
+  for (const key of ["position", "rotation"] as const) {
+    if (parent[key] || child[key]) composed[key] = (parent[key] ?? [0, 0, 0]).map((p, i) => p + (child[key]?.[i] ?? 0)) as unknown as AuraVec3;
   }
   if (parent.scale || child.scale) {
-    const p = scaleToVec3(parent.scale);
     const c = scaleToVec3(child.scale);
-    composed.scale = [p[0] * c[0], p[1] * c[1], p[2] * c[2]];
+    composed.scale = scaleToVec3(parent.scale).map((p, i) => p * c[i]!) as unknown as AuraVec3;
   }
   composed.lookAt = child.lookAt ?? parent.lookAt;
   return composed;

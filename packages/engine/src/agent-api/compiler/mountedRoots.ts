@@ -56,6 +56,15 @@ export function flattenTaggingMountedRoots(
   return out;
 }
 
+/** `nodes` followed by `extra`, keeping the group spans recorded for `nodes`. */
+export function appendToMountedNodes(nodes: readonly AuraSceneNode[], extra: readonly AuraSceneNode[]): readonly AuraSceneNode[] {
+  if (extra.length === 0) return nodes;
+  const out = [...nodes, ...extra];
+  const groups = mountedGroups.get(nodes);
+  if (groups) mountedGroups.set(out, groups);
+  return out;
+}
+
 /** Runtime id of the mounted group or look `node` was flattened out of, if any. */
 export function mountedRootOf(node: AuraSceneNode): string | undefined {
   return mountedRoot.get(node);

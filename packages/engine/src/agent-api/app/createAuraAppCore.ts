@@ -9,7 +9,7 @@ import { createInitialDiagnostics, snapshotDiagnostics, validateSceneAssets } fr
 import { assertScenePhysicsPivotSupport, createRuntimeScenePhysicsWithAccess, expandInstancePhysicsNodes, instanceTransformFromPhysics, fixedModelBoundsPhysicsGuard, nodePhysicsPosition, pivotPhysicsColliderSync, nodePositionFromPhysics, nodeRotationQuaternion, offsetPhysicsPosition, resolveNodePhysicsOffset, resolveNodePhysicsShape, writeNodeRotationFromBody } from "../nodes/physics-core.js";
 import { hasNonzeroPivot } from "../pivotGuard.js";
 import { colorToLinearRgba } from "../colorUtils.js";
-import { applyLookBackground, sceneUsesStudioGlass } from "../nodes/scene.js";
+import { applyLookBackground, sceneUsesStudioGlass } from "../nodes/sceneQueries.js";
 import { withFrameFlattenMemo } from "../nodes/groups.js";
 import type { AuraComputeDeviceSource, AuraComputeSurface } from "../nodes/compute.js";
 import { createLazyComputeSurface } from "./lazyComputeSurface.js";
@@ -29,7 +29,8 @@ import { assertNoRemovedRendererSurface } from "../../contracts/runtimeError.js"
 import { createFrameRateMeter, startProductionRender } from "./frameLoop.js";
 import { resolveVisualDefaults } from "./visualDefaults.js";
 import { isAutoDirectRenderPath, isDirectRenderPath, LEAVE_DIRECT_PATH, materialNeedsHdrTarget, vetoDirectPath } from "./renderPath.js";
-import { clearPageEvidenceWithoutPublishers, registerAuraApp, unregisterAuraApp } from "./liveApps.js";
+import { registerAuraApp, unregisterAuraApp } from "./liveApps.js";
+import { clearPageEvidenceWithoutPublishers } from "./pageEvidence.js";
 import { registerCompileEvidence, type AuraCompileEvidence, type CompileEvidenceRegistration } from "../compiler/compileEvidence.js";
 import type { MutableDiagnostics } from "../diagnostics.js";
 import { enrollRouteState, markRouteError, markRouteReady, releaseRouteState, resetRouteState } from "./routeState.js";
@@ -67,7 +68,7 @@ import { createAuraRuntimeNodeRegistry, prepareRuntimeNodeWorldPose, runtimeNode
 import { setPrd01ModelMatrixCache } from "../compiler/renderInput.js";
 import { createModelMatrixCache, decomposeMatrix } from "../sceneGraph.js";
 import { flattenAuraSceneNodes, flattenNodesWithLineWorldMatrices, modelMatrixFor, parentTransformOf, worldTransformOf } from "../compiler/sceneGraph.js";
-import { flattenTaggingMountedRoots } from "../compiler/mountedRoots.js";
+import { appendToMountedNodes, flattenTaggingMountedRoots } from "../compiler/mountedRoots.js";
 import { pathTraceMarkers } from "../pathtrace/state.js";
 import { resolveOutlineGroupTargets } from "../nodes/outlineTargets.js";
 import { noteSceneSunOwner } from "../sceneMath.lookLowering.js";
@@ -75,7 +76,7 @@ import { setPrd01ColorParsing } from "../compiler/color.js";
 import { lookupOwnedCanvasContext } from "../compiler/ownedCanvasContext.js";
 import { collectGeneratedCodeWarnings } from "../looks/generatedCodeWarnings.js";
 import { bindAppLoading, createAppLoading, PREMOUNT_ASSET_CHANNEL, type PremountAssetChannel } from "../loading/appLoading.js";
-import { bindAppAssetEventScope, createAppAssetEventScope, unbindAppAssetEventScope } from "../assetEvents.js";
+import { bindAppAssetEventScope, createAppAssetEventScope, unbindAppAssetEventScope, withEmitters } from "../assetEvents.js";
 import type { Prd07MountAuthority } from "../vfx/bridge.js";
 import type { ProductionEffectSystem } from "../../production-runtime/effects/ProductionEffectSystem.js";
 import { sanitizeDiagnosticText, sanitizeDiagnosticValue } from "../sanitizeDiagnostics.js";
@@ -613,9 +614,10 @@ export function createAuraAppWithPhysicsWorldAccess(
     noteSceneSunOwner(scene.nodes);
     return {
       ...scene,
-      nodes: [...flattenTaggingMountedRoots(resolveOutlineGroupTargets(scene.nodes), hierarchical && qrFlags.on("A3D_QR_CORE")
+      // The compiler finds each mounted group's children through the flattened array, so the markers keep its spans.
+      nodes: appendToMountedNodes(flattenTaggingMountedRoots(resolveOutlineGroupTargets(scene.nodes), hierarchical && qrFlags.on("A3D_QR_CORE")
         ? (nodes, options) => flattenAuraSceneNodes(nodes, qrFlags, options)
-        : flattenNodesWithLineWorldMatrices), ...pathTraceMarkers(scene.nodes)]
+        : flattenNodesWithLineWorldMatrices), pathTraceMarkers(scene.nodes)) as AuraSceneNode[]
     };
   };
   // Select the graph path only after flags resolve. A speculative legacy
@@ -1231,7 +1233,7 @@ export function createAuraAppWithPhysicsWorldAccess(
   const liveVetoReleases = new Set<() => void>();
   // A lazily mounted facade already handed out this app's channel; adopt it so its loads and `app.loading` continue.
   const premountChannel = (options as { readonly [PREMOUNT_ASSET_CHANNEL]?: PremountAssetChannel })[PREMOUNT_ASSET_CHANNEL];
-  const assetEventScope = startupAssetScope = premountChannel?.scope ?? createAppAssetEventScope({
+  const assetEventScope = startupAssetScope = premountChannel ? withEmitters(premountChannel.scope) : createAppAssetEventScope({
     onAssetProgress: options.onAssetProgress,
     onAssetError: options.onAssetError
   });

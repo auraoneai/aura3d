@@ -206,7 +206,8 @@ export { compilePromptPlanV2, promptPlanToSceneV2, AuraPromptPlanError } from ".
 export type { AuraPromptPlanV2, AuraCompilePromptPlanOptions, AuraPromptPlanErrorCode, AuraPromptPlanReportV2, AuraCompiledPromptPlanV2 } from "./nodes/prompt/promptPlanV2.js";
 export { promptRecipes } from "./nodes/prompt/promptRecipes.js";
 export { promptSubjectIsResolved, resolvePromptPlanSubject } from "./nodes/promptPlans.js";
-export { resolveFrameAssetRenderScale, AuraSceneBuilder, scene } from "./nodes/scene.js";
+export { AuraSceneBuilder, scene } from "./nodes/scene.js";
+export { resolveFrameAssetRenderScale } from "./nodes/sceneQueries.js";
 export type { AuraSceneInit } from "./nodes/scene.js";
 export { defineModelAssets, modelsEnabledFromUrl } from "./assets/productionModels.js";
 export type { AuraModelAssetEntry, AuraModelAssetsOptions, AuraModelAssetSet, AuraModelAssetRefs } from "./assets/productionModels.js";

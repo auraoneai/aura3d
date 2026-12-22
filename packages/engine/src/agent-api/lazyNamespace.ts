@@ -15,28 +15,16 @@
  * cycle it exists to break.
  */
 
+type Trap = (realized: object, ...args: never[]) => unknown;
+/** Proxy traps, each applied to the realized object in the target's place. */
+const forwardTraps = (realize: () => object, ...names: readonly (keyof typeof Reflect & string)[]): ProxyHandler<object> => Object.fromEntries(
+  ["get", "has", "set", "deleteProperty", "ownKeys", "getOwnPropertyDescriptor", "getPrototypeOf", ...names]
+    .map((name) => [name, (_target: object, ...args: never[]) => (Reflect as unknown as Record<string, Trap>)[name]!(realize(), ...args)])
+);
+
 export function lazyNamespace<T extends object>(init: () => T): T {
   let cached: T | undefined;
-  const realize = () => (cached ??= init());
-  return new Proxy({} as T, {
-    get: (_target, prop, receiver) => Reflect.get(realize(), prop, receiver),
-    has: (_target, prop) => prop in realize(),
-    set: (_target, prop, value, receiver) => Reflect.set(realize(), prop, value, receiver),
-    deleteProperty: (_target, prop) => Reflect.deleteProperty(realize(), prop),
-    ownKeys: () => Reflect.ownKeys(realize()),
-    getOwnPropertyDescriptor: (_target, prop) => Reflect.getOwnPropertyDescriptor(realize(), prop),
-    getPrototypeOf: () => Object.getPrototypeOf(realize()),
-    setPrototypeOf: (_target, proto) => Object.setPrototypeOf(realize(), proto),
-    isExtensible: () => Object.isExtensible(realize()),
-    preventExtensions: () => {
-      Object.preventExtensions(realize());
-      return true;
-    },
-    defineProperty: (_target, prop, descriptor) => {
-      Object.defineProperty(realize(), prop, descriptor);
-      return true;
-    }
-  });
+  return new Proxy({}, forwardTraps(() => (cached ??= init()), "setPrototypeOf", "isExtensible", "preventExtensions", "defineProperty")) as T;
 }
 
 /** Same as lazyNamespace for callable values (e.g. `Object.assign(fn, {...})`). */
@@ -46,15 +34,9 @@ export function lazyCallable<T extends object>(init: () => T): T {
   const callableTarget = function (this: unknown) {
     return Reflect.apply(realize() as never, this, []);
   };
-  return new Proxy(callableTarget as unknown as T, {
-    get: (_target, prop, receiver) => Reflect.get(realize(), prop, receiver),
-    has: (_target, prop) => prop in realize(),
-    set: (_target, prop, value, receiver) => Reflect.set(realize(), prop, value, receiver),
-    deleteProperty: (_target, prop) => Reflect.deleteProperty(realize(), prop),
-    ownKeys: () => Reflect.ownKeys(realize()),
-    getOwnPropertyDescriptor: (_target, prop) => Reflect.getOwnPropertyDescriptor(realize(), prop),
-    getPrototypeOf: () => Object.getPrototypeOf(realize()),
+  return new Proxy<object>(callableTarget, {
+    ...forwardTraps(realize),
     apply: (_target, thisArg, args) => Reflect.apply(realize() as never, thisArg, args),
     construct: (_target, args, newTarget) => Reflect.construct(realize() as never, args, newTarget)
-  });
+  }) as T;
 }

@@ -1,7 +1,7 @@
 // Scene flattening and inherited draw state for the compiler: split from sceneMathCore.ts, which every app loads at startup.
 import type { AuraSceneNode, AuraTransformSpec, AuraVec3 } from "./nodes/types.js";
 import { LOWERED_LOOK, lowerLookNode } from "./sceneMath.lookLowering.js";
-import { assertLegacyPivotHierarchySupported } from "./pivotGuard.js";
+import { assertLegacyPivotHierarchySupported } from "./pivotTreeGuard.js";
 
 export interface SceneGroupSpan {
   readonly group: Extract<AuraSceneNode, { readonly kind: "group" }>;

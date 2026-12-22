@@ -32,7 +32,8 @@ import { registerParentedWorldPoseProvider, type RuntimeNodeParentedWorldPose, t
 
 export { runtimeNodeParentedWorldPose, setRuntimeNodeParentedWorldPose } from "./parentedWorldPose.js";
 import { assertSdfTextMaterialSupported, reshapeWorldTextDescriptor } from "../nodes/text3d.js";
-import { assertValidPivot, assertValidPivotTree, hasNonzeroPivot } from "../pivotGuard.js";
+import { assertValidPivot, hasNonzeroPivot } from "../pivotGuard.js";
+import { assertValidPivotTree } from "../pivotTreeGuard.js";
 import { assertWeatherTransformFields, rigidWeatherMatrix } from "../../production-runtime/effects/WeatherTransform.js";
 import type { RenderItem } from "@aura3d/rendering";
 
@@ -687,7 +688,8 @@ export function createAuraRuntimeNodeRegistry(snapshot: AuraSceneSnapshot, deps:
       }
       return committed(registerSubtree(node, options.parent));
     },
-    remove(idOrHandle) {
+    remove(target) {
+      const idOrHandle = typeof target === "string" ? target : liveRuntimeHandle(target);
       const previousResetVersion = resetVersion;
       const id = typeof idOrHandle === "string" ? idOrHandle : idOrHandle.id;
       if (typeof idOrHandle !== "string" && handles.get(id) !== idOrHandle) return false;
@@ -2535,7 +2537,8 @@ export function createRuntimeNodeHandle(node: MutableAuraRuntimeSceneNode, runti
         if (callback(parent) === false) return;
       }
     },
-    attach(child) {
+    attach(attached) {
+      const child = liveRuntimeHandle(attached);
       assertLiveRuntimeNode(handle);
       assertNoGeneratedInstanceLightMutation(child);
       const priorState = runtimeParentedNodes.get(child);

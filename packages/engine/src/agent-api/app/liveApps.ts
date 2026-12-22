@@ -24,7 +24,7 @@ import { COMPILE_EVIDENCE_GLOBALS } from "../compiler/compileEvidence.js";
 const liveAuraApps = new Set<AuraApp>();
 
 /** Apps that published the page-global registry handle; the global is removed with the last of them. */
-const publishedAuraApps = new Set<AuraApp>();
+export const publishedAuraApps = new Set<AuraApp>();
 
 /**
  * The public handle an inner app answers to: the lazily booting `createAuraApp` facade adopts the core (or worker) app
@@ -65,34 +65,21 @@ export function unregisterAuraApp(app: AuraApp): void {
   for (const key of COMPILE_EVIDENCE_GLOBALS) delete page[key];
 }
 
-/**
- * Startup-failure cleanup: a publishing app mirrors compile evidence before it is registered, so a
- * failed construction removes those globals unless another publishing app still owns them.
- */
-export function clearPageEvidenceWithoutPublishers(): void {
-  if (publishedAuraApps.size > 0 || typeof globalThis === "undefined") return;
-  const page = globalThis as Record<string, unknown>;
-  for (const key of COMPILE_EVIDENCE_GLOBALS) delete page[key];
-}
-
 /** Ownerless builder compatibility is valid only while one app is registered. */
 export function soleLiveAuraApp(): AuraApp | undefined {
   return liveAuraApps.size === 1 ? liveAuraApps.values().next().value : undefined;
 }
 
+const everyApp = (act: (app: AuraApp) => void): number => {
+  for (const app of liveAuraApps) act(app);
+  return liveAuraApps.size;
+};
+
 export const auraAppRegistry: AuraAppRegistry = {
   kind: "aura3d-live-app-registry",
-  count() {
-    return liveAuraApps.size;
-  },
-  pauseAll() {
-    for (const app of liveAuraApps) app.pause();
-    return liveAuraApps.size;
-  },
-  resumeAll() {
-    for (const app of liveAuraApps) app.resume();
-    return liveAuraApps.size;
-  },
+  count: () => liveAuraApps.size,
+  pauseAll: () => everyApp((app) => app.pause()),
+  resumeAll: () => everyApp((app) => app.resume()),
   settle(steps = 30, dt = 1 / 60) {
     // A worker has neither a synchronous step nor the clock-reset seam used
     // for named-frame captures. Check the whole cohort before mutating any app.

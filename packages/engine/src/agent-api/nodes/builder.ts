@@ -18,6 +18,9 @@ export function toSceneNode(node: AuraNodeBuilder<AuraSceneNode> | AuraSceneNode
   return resolved;
 }
 
+/** `(x, y, z)` or `([x, y, z])`. */
+const vec3 = (x: number | AuraVec3, y: unknown, z: unknown): AuraVec3 => typeof x === "number" ? [x, y as number, z as number] : [x[0], x[1], x[2]];
+
 export class AuraNodeBuilder<TNode extends AuraSceneNode> {
   constructor(private readonly value: TNode) {
     assertDepthPreviewTargetTree(value);
@@ -27,15 +30,14 @@ export class AuraNodeBuilder<TNode extends AuraSceneNode> {
   position(x: number, y: number, z: number): AuraNodeBuilder<TNode & { readonly position: AuraVec3 }>;
   position(value: AuraVec3): AuraNodeBuilder<TNode & { readonly position: AuraVec3 }>;
   position(x: number | AuraVec3, y?: number, z?: number): AuraNodeBuilder<TNode & { readonly position: AuraVec3 }> {
-    const v = typeof x === "number" ? ([x, y as number, z as number] as const) : ([x[0], x[1], x[2]] as const);
-    return this.with({ position: v });
+    return this.with({ position: vec3(x, y, z) });
   }
 
   /** `rotate(x, y, z, order?)` or `rotate([x, y, z], order?)`, Euler radians. */
   rotate(x: number, y: number, z: number, order?: import("../../contracts/sceneGraph").AuraEulerOrder): AuraNodeBuilder<TNode & { readonly rotation: AuraVec3; readonly rotationOrder?: import("../../contracts/sceneGraph").AuraEulerOrder }>;
   rotate(value: AuraVec3, order?: import("../../contracts/sceneGraph").AuraEulerOrder): AuraNodeBuilder<TNode & { readonly rotation: AuraVec3; readonly rotationOrder?: import("../../contracts/sceneGraph").AuraEulerOrder }>;
   rotate(x: number | AuraVec3, y?: number | import("../../contracts/sceneGraph").AuraEulerOrder, z?: number, order?: import("../../contracts/sceneGraph").AuraEulerOrder): AuraNodeBuilder<TNode & { readonly rotation: AuraVec3; readonly rotationOrder?: import("../../contracts/sceneGraph").AuraEulerOrder }> {
-    const vec = typeof x === "number" ? ([x, y as number, z as number] as const) : ([x[0], x[1], x[2]] as const);
+    const vec = vec3(x, y, z);
     const eulerOrder = typeof x === "number" ? order : (y as import("../../contracts/sceneGraph").AuraEulerOrder | undefined);
     return this.with(eulerOrder === undefined ? { rotation: vec } : { rotation: vec, rotationOrder: eulerOrder });
   }
@@ -63,8 +65,7 @@ export class AuraNodeBuilder<TNode extends AuraSceneNode> {
   lookAt(x: number, y: number, z: number): AuraNodeBuilder<TNode & { readonly lookAt: AuraVec3 }>;
   lookAt(value: AuraVec3): AuraNodeBuilder<TNode & { readonly lookAt: AuraVec3 }>;
   lookAt(x: number | AuraVec3, y?: number, z?: number): AuraNodeBuilder<TNode & { readonly lookAt: AuraVec3 }> {
-    const v = typeof x === "number" ? ([x, y as number, z as number] as const) : ([x[0], x[1], x[2]] as const);
-    return this.with({ lookAt: v });
+    return this.with({ lookAt: vec3(x, y, z) });
   }
 
   material(material: AuraMaterialSpec): AuraNodeBuilder<TNode & { readonly material: AuraMaterialSpec }> {

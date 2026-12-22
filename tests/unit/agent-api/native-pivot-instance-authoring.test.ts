@@ -4,7 +4,7 @@ import { createProductionRuntimeRendererInput } from "../../../packages/engine/s
 import { flattenAuraSceneNodes } from "../../../packages/engine/src/agent-api/compiler/sceneGraph";
 import { auraAssetRefBrand } from "../../../packages/engine/src/agent-api/nodes/assets";
 import { instances, instanceLightNodes } from "../../../packages/engine/src/agent-api/nodes/instances";
-import { ignoredOptionMessages } from "../../../packages/engine/src/agent-api/nodes/optionDiagnostics";
+import { ignoredOptionMessages } from "../../../packages/engine/src/agent-api/nodes/materialOptionNotes";
 import { scene } from "../../../packages/engine/src/agent-api/nodes/scene";
 import type { AuraAssetRef, AuraSceneSnapshot, AuraTransformSpec } from "../../../packages/engine/src/agent-api/nodes/types";
 import { Frustum } from "../../../packages/math/src/Frustum";

@@ -15,7 +15,8 @@ import { PBRMaterial, type RenderItem } from "@aura3d/rendering";
 import { WebGPUDevice, type WebGPUDeviceLike } from "../../../packages/rendering/src/WebGPUDevice";
 import { primitives } from "../../../packages/engine/src/agent-api/nodes/primitives";
 import { material } from "../../../packages/engine/src/agent-api/nodes/material";
-import { materialIgnoredOptions, PBR_UNRENDERED_OPTIONS } from "../../../packages/engine/src/agent-api/nodes/optionDiagnostics";
+import { materialIgnoredOptions } from "../../../packages/engine/src/agent-api/nodes/optionDiagnostics";
+import { PBR_UNRENDERED_OPTIONS } from "../../../packages/engine/src/agent-api/nodes/materialOptionNotes";
 import { isSolarShaderSpec, resolveSolarShaderValues, solarCustomMaterialSpec } from "../../../packages/engine/src/agent-api/nodes/material.solar";
 import { createCustomShaderMaterial } from "../../../packages/engine/src/agent-api/compiler/customMaterial";
 import {

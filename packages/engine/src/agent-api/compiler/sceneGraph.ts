@@ -33,7 +33,8 @@ import type { GltfBounds } from "../nodes/types/runtime.js";
 import type { AuraEulerOrder, AuraQuat, AuraWorldTransform } from "../../contracts/sceneGraph.js";
 import { SCENE_GRAPH_SHEAR, composeTRSInto, decomposeMatrix, eulerToQuaternion, localMatrixOf, lookAtWorldQuaternion, multiplyMat4Into, quaternionMultiply } from "../sceneGraph.js";
 import { inheritDrawState, animatedPosition, animatedRotation, captureFlattenSceneNodes, flattenSceneNodes as legacyFlattenSceneNodes, createModelMatrix as legacyCreateModelMatrix, lowerLookNode, markLookNodeLowered, primitiveSize, resolveModelFitScale, type SceneFlattenOptions, type SceneFlattenVisit, type SceneGroupSpan } from "../sceneMath.js";
-import { assertValidPivot, assertValidPivotTree, hasNonzeroPivot } from "../pivotGuard.js";
+import { assertValidPivot, hasNonzeroPivot } from "../pivotGuard.js";
+import { assertValidPivotTree } from "../pivotTreeGuard.js";
 
 export { SCENE_GRAPH_SHEAR };
 

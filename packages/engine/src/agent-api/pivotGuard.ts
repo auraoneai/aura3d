@@ -1,5 +1,4 @@
 import type { AuraVec3 } from "./nodes/types.js";
-export { assertValidPivotTree, assertLegacyPivotHierarchySupported } from "./pivotTreeGuard.js";
 
 /** Validate untyped scene input before it reaches a matrix or runtime state. */
 export function assertValidPivot(value: unknown): asserts value is AuraVec3 | undefined {

@@ -11,6 +11,7 @@
  * projected, not a bounding sphere), and the aim is re-centred so the projected
  * box sits in the middle of the frame.
  */
+import { cross, dot, unit } from "../nodeTransformMath.js";
 import type { AuraVec3 } from "../nodes/types.js";
 
 /** Named camera angles; azimuth 0 looks from +Z toward -Z, positive azimuth swings toward +X. */
@@ -70,37 +71,16 @@ function basisFor(azimuth: number, elevation: number): Basis {
   const ce = Math.cos(elevation);
   const eye: AuraVec3 = [Math.sin(azimuth) * ce, Math.sin(elevation), Math.cos(azimuth) * ce];
   // right = normalize(cross(forward, worldUp)), forward = -eye  =>  (eye.z, 0, -eye.x)
-  let rx = eye[2];
-  let rz = -eye[0];
-  let len = Math.hypot(rx, rz);
-  if (len < 1e-6) {
-    rx = 1;
-    rz = 0;
-    len = 1;
-  }
-  const right: AuraVec3 = [rx / len, 0, rz / len];
-  // up = cross(right, forward)
-  const f: AuraVec3 = [-eye[0], -eye[1], -eye[2]];
-  const up: AuraVec3 = [
-    right[1] * f[2] - right[2] * f[1],
-    right[2] * f[0] - right[0] * f[2],
-    right[0] * f[1] - right[1] * f[0]
-  ];
-  const ul = Math.hypot(up[0], up[1], up[2]) || 1;
-  return { eye, right, up: [up[0] / ul, up[1] / ul, up[2] / ul] };
+  const right = unit([eye[2], 0, -eye[0]], [1, 0, 0]);
+  // up = cross(right, forward) = cross(eye, right)
+  return { eye, right, up: unit(cross(eye, right), [0, 1, 0]) };
 }
 
-const dot = (a: AuraVec3, b: AuraVec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-
-function corners(bounds: AuraFrameBounds, about: AuraVec3): AuraVec3[] {
-  const out: AuraVec3[] = [];
-  for (const x of [bounds.min[0], bounds.max[0]]) {
-    for (const y of [bounds.min[1], bounds.max[1]]) {
-      for (const z of [bounds.min[2], bounds.max[2]]) out.push([x - about[0], y - about[1], z - about[2]]);
-    }
-  }
-  return out;
+export function corners({ min, max }: AuraFrameBounds): AuraVec3[] {
+  return [0, 1, 2, 3, 4, 5, 6, 7].map((i): AuraVec3 => [(i & 4 ? max : min)[0], (i & 2 ? max : min)[1], (i & 1 ? max : min)[2]]);
 }
+
+const cornersFrom = (bounds: AuraFrameBounds, about: AuraVec3): AuraVec3[] => corners(bounds).map(([x, y, z]) => [x - about[0], y - about[1], z - about[2]]);
 
 interface Projection {
   readonly fill: number;
@@ -139,7 +119,7 @@ export function measureFrameFill(
   const azimuth = Math.atan2(eye[0], eye[2]);
   const basis = basisFor(azimuth, elevation);
   const tanHalf = Math.tan((pose.fov * Math.PI) / 360);
-  return project(corners(bounds, pose.target), basis, distance, tanHalf, aspect).fill;
+  return project(cornersFrom(bounds, pose.target), basis, distance, tanHalf, aspect).fill;
 }
 
 /**
@@ -179,7 +159,7 @@ export function frameCameraPose(bounds: AuraFrameBounds, options: AuraFramePoseO
   const minDistance = options.minDistance ?? 0.05;
 
   const solveDistance = (aim: AuraVec3): number => {
-    const rel = corners(box, aim);
+    const rel = cornersFrom(box, aim);
     let maxZ = -Infinity;
     for (const p of rel) maxZ = Math.max(maxZ, dot(p, basis.eye));
     // fill(distance) is strictly decreasing for distance > maxZ (the nearest corner's depth > 0); bisect.
@@ -196,7 +176,7 @@ export function frameCameraPose(bounds: AuraFrameBounds, options: AuraFramePoseO
   // so the fill is exact for the pose that is returned even when the centring has not fully converged.
   for (let pass = 0; pass < 8; pass += 1) {
     const dist = solveDistance(target);
-    const proj = project(corners(box, target), basis, dist, tanHalf, aspect);
+    const proj = project(cornersFrom(box, target), basis, dist, tanHalf, aspect);
     const dx = proj.centerX * dist * tanHalf * aspect;
     const dy = proj.centerY * dist * tanHalf;
     if (Math.abs(dx) + Math.abs(dy) < radius * 1e-5) break;

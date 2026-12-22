@@ -1,4 +1,4 @@
-import { deflateSync } from "node:zlib";
+import { storedZlib } from "../../tools/formats-fixtures/stored-zlib.mjs";
 
 /**
  * three.js r187 parity, loading step: synthetic glTF 2.0 documents for the extension checks.
@@ -52,7 +52,7 @@ export function encodePng(width: number, height: number, texels: readonly Rgba[]
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     pngChunk("IHDR", header),
-    pngChunk("IDAT", deflateSync(raw)),
+    pngChunk("IDAT", storedZlib(raw)),
     pngChunk("IEND", Buffer.alloc(0))
   ]);
 }

@@ -1,6 +1,7 @@
 // material.basic and the installed material extensions, for apps that use no lit material: split from materialTslBridge.ts.
 import type { material as FullMaterialNamespace } from "./material.js";
 import type { AuraCustomMaterialSpec, AuraMaterialSpec } from "./types.js";
+import { definedOptions } from "./definedOptions.js";
 import { assertPureCustomMaterialSpec, parsePureAuraColorLinear } from "../sceneMathCore.js";
 
 export type MaterialFullExtensions = {
@@ -63,13 +64,7 @@ function simpleBasicFallback(options: Record<string, unknown> = {}): AuraMateria
     uniforms: { clColor: { type: "vec3", value: [r, g, b] }, clOpacity: { type: "f32", value: opacity } },
     uniformAliases: { color: "clColor", opacity: "clOpacity" },
     ...(blended ? { transparent: true } : {}),
-    ...(options.side !== undefined ? { side: options.side as "front" | "back" | "double" } : {}),
-    ...(options.shadowSide !== undefined ? { shadowSide: options.shadowSide as "front" | "back" | "double" } : {}),
-    ...(options.wireframe !== undefined ? { wireframe: options.wireframe as boolean } : {}),
-    ...(options.depthWrite !== undefined ? { depthWrite: options.depthWrite as boolean } : {}),
-    ...(options.depthTest !== undefined ? { depthTest: options.depthTest as boolean } : {}),
-    ...(options.toneMapped !== undefined ? { toneMapped: options.toneMapped as boolean } : {}),
-    ...(options.dithering !== undefined ? { dithering: options.dithering as boolean } : {}),
+    ...definedOptions(options as unknown as AuraCustomMaterialSpec, "side", "shadowSide", "wireframe", "depthWrite", "depthTest", "toneMapped", "dithering"),
     ...(fog ? { fog: true } : {}),
     castShadow: true
   };

@@ -1,8 +1,7 @@
 /**
  * C-06 pure transform math (PRD-01): the dependency-free half of `sceneGraph.ts` (Euler/quaternion composition,
- * pivots, lookAt, decomposition). Split out so the boot-path app facade (`app/createAuraApp.ts`, pre-mount node
- * handles) composes world transforms exactly like the registry without pulling `sceneMath.ts` and its camera and
- * runtime-support graph into the minimal startup bundle. `sceneGraph.ts` re-exports everything here.
+ * pivots, lookAt, decomposition), without `sceneMath.ts` and its camera and runtime-support graph. `sceneGraph.ts`
+ * re-exports everything here. The startup bundle carries the compact `nodeTransformMath.ts` instead.
  */
 
 import type { AuraVec3, AuraTransformSpec } from "./nodes/types.js";

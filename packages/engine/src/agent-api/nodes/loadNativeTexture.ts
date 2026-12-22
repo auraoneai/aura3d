@@ -3,7 +3,8 @@ import { assetRequestOverApp } from "./assetRequestDefaults.js";
 import type { AssetIntegrity, AssetLoadProgress, AssetRequestOptions } from "@aura3d/assets/browser";
 import type { AssetTransportTracker, ImageFormatLoader, NativeImageAsset, NativeImageParser, NativeBlockFormat } from "@aura3d/assets/importers";
 import { assetEventScopeForApp, type AuraAppAssetEventScope } from "../assetEvents.js";
-import { beginAppLoadingItem, resolveAppRequest, type AppLoadingItemToken } from "../loading/appLoading.js";
+import { type AppLoadingItemToken } from "../loading/appLoading.js";
+import { beginAppLoadingItem, resolveAppRequest } from "../loading/appLoadingRequests.js";
 import type { AuraApp, AuraAssetRef } from "./types.js";
 
 const MAX_FILE_BYTES = 128 * 1024 * 1024;

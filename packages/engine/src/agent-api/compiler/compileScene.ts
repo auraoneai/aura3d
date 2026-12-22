@@ -52,7 +52,7 @@ import { awaitVolumeCleanup, createVolumeCleanupTracker, createVolumeLease, scal
 import { applySplatLookAt, runtimeNodeEffectiveVisibility, runtimeNodeHandleForSceneNode, runtimeNodeQueryState } from "../app/runtimeNodes.js";
 import { localMatrixOf, multiplyMat4Into } from "../sceneGraph.js";
 import { flattenTaggingMountedRoots, mountedGroupSpansOf, mountedRootOf, type MountedGroupSpan } from "./mountedRoots.js";
-import { ignoredOptionMessages } from "../nodes/optionDiagnostics.js";
+import { ignoredOptionMessages } from "../nodes/materialOptionNotes.js";
 import { createRuntimeAddedCollectedLights, isRenderableModelNode, productionRenderErrorMessage, unsupportedLightModulationDegradations } from "./observations.js";
 import { createAssetProvenance, isBridgeLoadableModelAsset } from "../diagnostics.js";
 import { sanitizeDiagnosticText } from "../sanitizeDiagnostics.js";
@@ -63,7 +63,7 @@ import { clearAutoInstancedBatches, coalesceStaticPrimitiveRenderItems, disposeA
 import { qrPrimitiveGeometryOptions } from "./geometry.js";
 import { assertFramePivotSupported, createProductionRuntimeRendererInput, frameUsesLegacyModelMatrix, inheritBuiltinGlyphFrame, releaseBuiltinGlyphFrameOwner } from "./renderInput.js";
 import { isBuiltinGlyphResource, retireBuiltinGlyphResource, type BuiltinGlyphAtlasScope } from "./BuiltinGlyphAtlas.js";
-import { getSceneClipping } from "../nodes/scene.js";
+import { getSceneClipping } from "../nodes/sceneQueries.js";
 import type { AppTextureResidency } from "./textureResidency.js";
 import type { CollectedLight, EnvironmentLightingOptions, ProductionRendererInput, RenderDevice, RenderItem, RenderSource } from "@aura3d/rendering";
 import { Renderer, packedLoopMemberFor } from "@aura3d/rendering";

@@ -9,8 +9,9 @@
 
 import type { AuraColor, AuraCustomMaterialSpec, AuraMaterialSpec, AuraProceduralTextureKind, AuraProceduralTextureSpec } from "./types.js";
 import type { material as FullMaterialNamespace } from "./material.js";
-import { assertPureAuraColorOption, assertPureCustomMaterialSpec, isAuraTextureRefPure } from "../sceneMathCore.js";
-import { noteMaterialGuesses, noteUnrenderedOptions, normalizeThreeMaterialAliases } from "./optionDiagnostics.js";
+import { assertPureAuraColorOption, assertPureCustomMaterialSpec } from "../sceneMathCore.js";
+import { isAuraTextureRefPure } from "../textureRefPure.js";
+import { noteMaterialGuesses, noteUnrenderedOptions, normalizeThreeMaterialAliases } from "./materialOptionNotes.js";
 import { markStudioMaterial } from "./studioMaterial.js";
 import { lazyNamespace } from "../lazyNamespace.js";
 export { basic } from "./materialBasic.js";

@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { camera, effects, environments, group, lights, looks, material, model, primitives, scene } from "../../../packages/engine/src/agent-api/index.js";
 import { coldStartLookApplies, coldStartLookEnabled, withColdStartLook } from "../../../packages/engine/src/agent-api/looks/coldStartLook.js";
-import { sceneUsesStudioGlass } from "../../../packages/engine/src/agent-api/nodes/scene.js";
+import { sceneUsesStudioGlass } from "../../../packages/engine/src/agent-api/nodes/sceneQueries.js";
 import { isStudioMaterial } from "../../../packages/engine/src/agent-api/nodes/studioMaterial.js";
 
 const cube = () => primitives.box({ name: "cube", material: material.pbr({ color: "#c8ccd4", metallic: 0.9, roughness: 0.38 }) });

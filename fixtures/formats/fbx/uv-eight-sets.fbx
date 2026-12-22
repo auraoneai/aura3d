@@ -119,7 +119,7 @@ Objects: {
  Video: 21, "Video::t1", "Clip" {
   Type: "Clip"
   RelativeFilename: "t1.png"
-  Content: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR42mP4DwRyDyv+M4AIEAAAcdwM5Z2VdPQAAAAASUVORK5CYII="
+  Content: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAHUlEQVR4AQESAO3/AP////8e4Xj/AB7heP//////cdwM5Sp3Y2EAAAAASUVORK5CYII="
  }
  Texture: 22, "Texture::t2", "" {
   Type: "TextureVideoClip"
@@ -133,7 +133,7 @@ Objects: {
  Video: 23, "Video::t2", "Clip" {
   Type: "Clip"
   RelativeFilename: "t2.png"
-  Content: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR42mP4DwQ2hyv+M4AIEAAAchgM5bv6axYAAAAASUVORK5CYII="
+  Content: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAHUlEQVR4AQESAO3/AP////88w3j/ADzDeP//////chgM5e6efUEAAAAASUVORK5CYII="
  }
  Texture: 24, "Texture::t3", "" {
   Type: "TextureVideoClip"
@@ -147,7 +147,7 @@ Objects: {
  Video: 25, "Video::t3", "Clip" {
   Type: "Clip"
   RelativeFilename: "t3.png"
-  Content: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR42mP4DwRRSyv+M4AIEAAAclQM5aw3NxwAAAAASUVORK5CYII="
+  Content: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAHUlEQVR4AQESAO3/AP////9apXj/AFqleP//////clQM5VYRmBMAAAAASUVORK5CYII="
  }
  Texture: 26, "Texture::t4", "" {
   Type: "TextureVideoClip"
@@ -161,7 +161,7 @@ Objects: {
  Video: 27, "Video::t4", "Clip" {
   Type: "Clip"
   RelativeFilename: "t4.png"
-  Content: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR42mP4DwQV7RX/GUAECAAAcpAM5Q7FrTgAAAAASUVORK5CYII="
+  Content: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAHUlEQVR4AQESAO3/AP////94h3j/AHiHeP//////cpAM5YBNKd0AAAAASUVORK5CYII="
  }
  Texture: 28, "Texture::t5", "" {
   Type: "TextureVideoClip"
@@ -175,7 +175,7 @@ Objects: {
  Video: 29, "Video::t5", "Clip" {
   Type: "Clip"
   RelativeFilename: "t5.png"
-  Content: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR42mP4DwTTMiv+M4AIEAAAcswM5QBLg3cAAAAASUVORK5CYII="
+  Content: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAHUlEQVR4AQESAO3/AP////+WaXj/AJZpeP//////cswM5fx/VPYAAAAASUVORK5CYII="
  }
  Texture: 30, "Texture::t6", "" {
   Type: "TextureVideoClip"
@@ -189,7 +189,7 @@ Objects: {
  Video: 31, "Video::t6", "Clip" {
   Type: "Clip"
   RelativeFilename: "t6.png"
-  Content: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR42mP4DwRbvCv+M4AIEAAAcwgM5cT3Av0AAAAASUVORK5CYII="
+  Content: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAHUlEQVR4AQESAO3/AP////+0S3j/ALRLeP//////cwgM5ZKfgl0AAAAASUVORK5CYII="
  }
  Texture: 32, "Texture::t7", "" {
   Type: "TextureVideoClip"
@@ -203,7 +203,7 @@ Objects: {
  Video: 33, "Video::t7", "Clip" {
   Type: "Clip"
   RelativeFilename: "t7.png"
-  Content: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR42mP4DwSXdCv+M4AIEAAAc0QM5RKsmLYAAAAASUVORK5CYII="
+  Content: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAHUlEQVR4AQESAO3/AP/////SLXj/ANIteP//////c0QM5SoQZw8AAAAASUVORK5CYII="
  }
 }
 Connections: {

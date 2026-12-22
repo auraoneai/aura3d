@@ -24,25 +24,19 @@ function hdriUrlAsset(url: string, format?: string, exr?: AuraHdriUrlOptions["ex
   return defineAuraAssets({ [id]: { type: "texture", format: format ?? extension ?? "hdr", url, ...(exr ? { exr } : {}) } })[id] as AuraAssetRef<"texture">;
 }
 
+const sourceError = (what: string): Error => Object.assign(new TypeError(`HDRI_SOURCE_INVALID: ${what}`), { code: "HDRI_SOURCE_INVALID" });
+const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+
 export function resolveHdriSource(options: TexturePair | AuraHdriUrlOptions): TexturePair {
-  if (!options || typeof options !== "object" || Array.isArray(options)) {
-    throw Object.assign(new TypeError("HDRI_SOURCE_INVALID: use url with reflectionUrl or texture with reflectionTexture"), { code: "HDRI_SOURCE_INVALID" });
-  }
-  const raw = options as Record<string, unknown>;
-  const hasUrl = raw.url !== undefined;
-  const hasTexture = raw.texture !== undefined;
-  const hasReflectionUrl = raw.reflectionUrl !== undefined;
-  const hasReflectionTexture = raw.reflectionTexture !== undefined;
-  const hasFormat = raw.format !== undefined;
-  const hasExr = raw.exr !== undefined;
-  const hasReflectionExr = raw.reflectionExr !== undefined;
-  if (hasUrl
-    ? hasTexture || hasReflectionTexture || (hasReflectionExr && !hasReflectionUrl)
-    : hasReflectionUrl || hasFormat || (hasReflectionExr && !hasReflectionTexture)) {
-    throw Object.assign(new TypeError("HDRI_SOURCE_INVALID: use url with reflectionUrl or texture with reflectionTexture"), { code: "HDRI_SOURCE_INVALID" });
+  const raw: Record<string, unknown> = isRecord(options) ? options : {}, given = (key: string): boolean => raw[key] !== undefined;
+  const hasUrl = given("url"), hasTexture = given("texture"), hasReflectionTexture = given("reflectionTexture");
+  if (!isRecord(options) || (hasUrl
+    ? hasTexture || hasReflectionTexture || (given("reflectionExr") && !given("reflectionUrl"))
+    : given("reflectionUrl") || given("format") || (given("reflectionExr") && !hasReflectionTexture))) {
+    throw sourceError("use url with reflectionUrl or texture with reflectionTexture");
   }
   if (hasUrl) {
-    const urlOptions = options as AuraHdriUrlOptions;
+    const urlOptions = options as unknown as AuraHdriUrlOptions;
     const reflectionUrl = urlOptions.reflectionUrl;
     const reflectionFormat = reflectionUrl !== undefined ? (urlExtension(reflectionUrl) ?? urlOptions.format) : undefined;
     return {
@@ -57,9 +51,7 @@ export function resolveHdriSource(options: TexturePair | AuraHdriUrlOptions): Te
   // An explicit selection on the builder overrides the asset's own `exr`; the asset identity, hash and request stay.
   const select = (asset: AuraAssetRef<"texture">, exr: AuraHdriUrlOptions["exr"] | undefined): AuraAssetRef<"texture"> => {
     if (exr === undefined) return asset;
-    if (!exr || typeof exr !== "object" || Array.isArray(exr)) {
-      throw Object.assign(new TypeError("HDRI_SOURCE_INVALID: exr must be an object { part?, layer?, level?, outputFormat?, deep? }"), { code: "HDRI_SOURCE_INVALID" });
-    }
+    if (!isRecord(exr)) throw sourceError("exr must be an object { part?, layer?, level?, outputFormat?, deep? }");
     return Object.freeze({ ...asset, exr: Object.freeze({ ...exr }) }) as AuraAssetRef<"texture">;
   };
   return {

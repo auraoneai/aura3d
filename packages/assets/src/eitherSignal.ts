@@ -15,16 +15,11 @@ export function eitherSignal(first?: AbortSignal, second?: AbortSignal): AbortSi
   if (!second || second === first) return first;
   if (typeof AbortSignal.any === "function") return AbortSignal.any([first, second]);
   const controller = new AbortController();
-  const signals = [first, second];
-  const cancel = (source: AbortSignal) => {
-    for (const item of signals) item.removeEventListener("abort", listeners.get(item)!);
-    controller.abort(source.reason);
-  };
-  const listeners = new Map<AbortSignal, () => void>();
-  for (const item of signals) listeners.set(item, () => cancel(item));
-  for (const item of signals) {
-    if (item.aborted) { cancel(item); break; }
-    item.addEventListener("abort", listeners.get(item)!, { once: true });
+  for (const source of [first, second]) {
+    const cancel = (): void => controller.abort(source.reason);
+    if (source.aborted) cancel();
+    // The merged signal removes both listeners when it aborts.
+    else source.addEventListener("abort", cancel, { once: true, signal: controller.signal });
   }
   return controller.signal;
 }
