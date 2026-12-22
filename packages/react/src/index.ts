@@ -45,8 +45,19 @@ import {
  * already depends on — they cannot drift from `AuraApp.onFrame` /
  * `AuraSceneBuilder.timeline`.
  */
-export type AuraFrameCallback = Parameters<AuraApp["onFrame"]>[0];
-export type AuraFrameInfo = Parameters<AuraFrameCallback>[0];
+/** The engine's frame info. An interface of its own, so an app can add members to it by declaration merging. */
+export interface AuraFrameInfo {
+  readonly dt: number;
+  readonly fixedDt: number;
+  readonly time: number;
+  readonly frame: number;
+  readonly alpha: number;
+  readonly paused: boolean;
+  readonly source: "raf" | "manual" | "fixed";
+  readonly substep: number;
+  readonly substeps: number;
+}
+export type AuraFrameCallback = (frame: AuraFrameInfo) => void;
 export type AuraTimelineSpec = Parameters<AuraSceneBuilder["timeline"]>[0];
 
 export interface AuraCanvasProps {
