@@ -40158,7 +40158,7 @@ export interface SynthVoice {
 ## @aura3d/cli
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/cli@6.4.2#contents-sha256=03a7184d64433794655ad4b3030fe7695163f5f0fa5783cd5c2222cbc73887c2`
+- Packed identity: `archive:@aura3d/cli@6.4.2#contents-sha256=69bb13e482edd5606eda4707cc7bf8a6f9f41107b8398430cc13fa9104946827`
 
 ### Export conditions
 
@@ -46762,7 +46762,7 @@ export declare function currentWorkerAssets(): Readonly<AuraWorkerAssetUrls> | u
 ## create-aura3d
 
 - Version: `6.4.2`
-- Packed identity: `archive:create-aura3d@6.4.2#contents-sha256=56cf41745f97a65126a0afd62e3dd178c71a12e667d200f1e90340002faa88bb`
+- Packed identity: `archive:create-aura3d@6.4.2#contents-sha256=7bdfa393f86811c9d7c1e47a21f2eba1627f011efce8dd5663f146e90c88b525`
 
 ### Export conditions
 
@@ -52739,7 +52739,7 @@ export declare const studio: {
 ## @aura3d/engine
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=b1714d08128ce794b6f0cb5ecae42d2eacc51a1e2541a731c4c281610bbc4827`
+- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=419087f730fd284cb77337c33430998488554e651ac7a8194c9a58deb60560bb`
 
 ### Export conditions
 
@@ -68252,8 +68252,15 @@ export declare class Renderer {
     transmissionDiagnostics(): readonly Prd04TransmissionDiagnostics[];
     private failTransmissionDiagnostics;
     private capture?;
-    /** Capture the next full-size HDR view. Zero denotes uncovered pixels unless $background is specified. */
-    requestFrameCapture(frame: object, objectIds: ReadonlyMap<string, number>, options?: {
+    /**
+     * Capture the next full-size HDR view. Zero denotes uncovered pixels unless $background is specified.
+     *
+     * `objectIds` maps runtime ids to the values written into the capture's `ids` attachment. Omit it, or pass an empty
+     * map, to read only the linear radiance: any scene works, whether or not its items have runtime ids. With entries, every
+     * item that has a runtime id must be listed (`FRAME_CAPTURE_UNKNOWN_OBJECT` otherwise); items without one draw as
+     * occluders with ID 0 and are counted in the result's `unidentified`.
+     */
+    requestFrameCapture(frame: object, objectIds?: ReadonlyMap<string, number>, options?: {
         readonly includeNormals?: boolean;
     }): void;
     /** Native handles are borrowed until the next frame, resize, cancellation or disposal. */
@@ -156549,12 +156556,18 @@ export interface AuraReadinessOptions {
 }
 export interface AuraApp {
     /**
-     * Arm the next main view before step/stepAsync. Keys are runtime IDs or
-     * "runtimeId#material:Name" for imported material overrides. Zero marks occluders.
-     * Use "$background" to identify uncovered pixels (default zero).
+     * Arm the next main view before step/stepAsync.
+     *
+     * Without `objectIds` (or with an empty map) the capture is the linear HDR radiance alone. That works for every scene
+     * the renderer draws through its HDR target, whether or not its nodes have runtime ids, and `ids` is all zero.
+     *
+     * With entries, keys are runtime IDs or "runtimeId#material:Name" for imported material overrides, and every
+     * drawn node that has a runtime id must be listed. Zero marks occluders. Use "$background" to identify uncovered
+     * pixels (default zero). Nodes without a runtime id are occluders too (ID 0); the capture's `unidentified` counts
+     * them, including those the ID pass cannot draw (blended or custom-shader surfaces), which `ids` sees through.
      * The same opaque frame object must be passed to getFrameCapture after submission.
      */
-    requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: {
+    requestFrameCapture?(frame: object, objectIds?: ReadonlyMap<string, number>, options?: {
         readonly includeNormals?: boolean;
     }): void;
     /**
@@ -157152,7 +157165,7 @@ export interface AuraAppRegistry {
 }
 type InspectMountedFrame = (options?: import("../../inspectFrame.js").FrameInspectionOptions) => ReturnType<typeof import("../../inspectFrame.js").inspectFrame>;
 export interface WebGLRenderController {
-    requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: {
+    requestFrameCapture?(frame: object, objectIds?: ReadonlyMap<string, number>, options?: {
         readonly includeNormals?: boolean;
     }): void;
     getFrameCapture?(frame: object): ReturnType<import("../../../../rendering/index.js").Renderer["getFrameCapture"]>;
@@ -157302,7 +157315,7 @@ export interface ProductionRuntimeLightDescriptor {
 }
 export type AuraFountainParticleLayer = "plume" | "splash" | "mist";
 export interface WebGLSceneRenderer {
-    requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: {
+    requestFrameCapture?(frame: object, objectIds?: ReadonlyMap<string, number>, options?: {
         readonly includeNormals?: boolean;
     }): void;
     getFrameCapture?(frame: object): ReturnType<import("../../../../rendering/index.js").Renderer["getFrameCapture"]>;
@@ -199084,7 +199097,7 @@ export declare const visualEffectBuilders: {
 ## @aura3d/engine/animation
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=b1714d08128ce794b6f0cb5ecae42d2eacc51a1e2541a731c4c281610bbc4827`
+- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=419087f730fd284cb77337c33430998488554e651ac7a8194c9a58deb60560bb`
 
 ### Export conditions
 
@@ -206020,7 +206033,7 @@ export declare class ArkitFaceRigController {
 ## @aura3d/engine/assets
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=b1714d08128ce794b6f0cb5ecae42d2eacc51a1e2541a731c4c281610bbc4827`
+- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=419087f730fd284cb77337c33430998488554e651ac7a8194c9a58deb60560bb`
 
 ### Export conditions
 
@@ -214431,7 +214444,7 @@ export { HDRLoaderThreeCompat as HDRLoader } from "./loaders/HDRLoader.js";
 ## @aura3d/engine/audio
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=b1714d08128ce794b6f0cb5ecae42d2eacc51a1e2541a731c4c281610bbc4827`
+- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=419087f730fd284cb77337c33430998488554e651ac7a8194c9a58deb60560bb`
 
 ### Export conditions
 
@@ -217815,7 +217828,7 @@ export interface SynthVoice {
 ## @aura3d/engine/controls
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=b1714d08128ce794b6f0cb5ecae42d2eacc51a1e2541a731c4c281610bbc4827`
+- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=419087f730fd284cb77337c33430998488554e651ac7a8194c9a58deb60560bb`
 
 ### Export conditions
 
@@ -221640,7 +221653,7 @@ export declare class SelectionHelper {
 ## @aura3d/engine/devtools
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=b1714d08128ce794b6f0cb5ecae42d2eacc51a1e2541a731c4c281610bbc4827`
+- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=419087f730fd284cb77337c33430998488554e651ac7a8194c9a58deb60560bb`
 
 ### Export conditions
 
@@ -248657,12 +248670,18 @@ export interface AuraReadinessOptions {
 }
 export interface AuraApp {
     /**
-     * Arm the next main view before step/stepAsync. Keys are runtime IDs or
-     * "runtimeId#material:Name" for imported material overrides. Zero marks occluders.
-     * Use "$background" to identify uncovered pixels (default zero).
+     * Arm the next main view before step/stepAsync.
+     *
+     * Without `objectIds` (or with an empty map) the capture is the linear HDR radiance alone. That works for every scene
+     * the renderer draws through its HDR target, whether or not its nodes have runtime ids, and `ids` is all zero.
+     *
+     * With entries, keys are runtime IDs or "runtimeId#material:Name" for imported material overrides, and every
+     * drawn node that has a runtime id must be listed. Zero marks occluders. Use "$background" to identify uncovered
+     * pixels (default zero). Nodes without a runtime id are occluders too (ID 0); the capture's `unidentified` counts
+     * them, including those the ID pass cannot draw (blended or custom-shader surfaces), which `ids` sees through.
      * The same opaque frame object must be passed to getFrameCapture after submission.
      */
-    requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: {
+    requestFrameCapture?(frame: object, objectIds?: ReadonlyMap<string, number>, options?: {
         readonly includeNormals?: boolean;
     }): void;
     /**
@@ -249260,7 +249279,7 @@ export interface AuraAppRegistry {
 }
 type InspectMountedFrame = (options?: import("../../inspectFrame.js").FrameInspectionOptions) => ReturnType<typeof import("../../inspectFrame.js").inspectFrame>;
 export interface WebGLRenderController {
-    requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: {
+    requestFrameCapture?(frame: object, objectIds?: ReadonlyMap<string, number>, options?: {
         readonly includeNormals?: boolean;
     }): void;
     getFrameCapture?(frame: object): ReturnType<import("../../../../rendering/index.js").Renderer["getFrameCapture"]>;
@@ -249410,7 +249429,7 @@ export interface ProductionRuntimeLightDescriptor {
 }
 export type AuraFountainParticleLayer = "plume" | "splash" | "mist";
 export interface WebGLSceneRenderer {
-    requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: {
+    requestFrameCapture?(frame: object, objectIds?: ReadonlyMap<string, number>, options?: {
         readonly includeNormals?: boolean;
     }): void;
     getFrameCapture?(frame: object): ReturnType<import("../../../../rendering/index.js").Renderer["getFrameCapture"]>;
@@ -256434,8 +256453,15 @@ export declare class Renderer {
     transmissionDiagnostics(): readonly Prd04TransmissionDiagnostics[];
     private failTransmissionDiagnostics;
     private capture?;
-    /** Capture the next full-size HDR view. Zero denotes uncovered pixels unless $background is specified. */
-    requestFrameCapture(frame: object, objectIds: ReadonlyMap<string, number>, options?: {
+    /**
+     * Capture the next full-size HDR view. Zero denotes uncovered pixels unless $background is specified.
+     *
+     * `objectIds` maps runtime ids to the values written into the capture's `ids` attachment. Omit it, or pass an empty
+     * map, to read only the linear radiance: any scene works, whether or not its items have runtime ids. With entries, every
+     * item that has a runtime id must be listed (`FRAME_CAPTURE_UNKNOWN_OBJECT` otherwise); items without one draw as
+     * occluders with ID 0 and are counted in the result's `unidentified`.
+     */
+    requestFrameCapture(frame: object, objectIds?: ReadonlyMap<string, number>, options?: {
         readonly includeNormals?: boolean;
     }): void;
     /** Native handles are borrowed until the next frame, resize, cancellation or disposal. */
@@ -350745,7 +350771,7 @@ export declare function withColdStartLook(snapshot: AuraSceneSnapshot, animation
 ## @aura3d/engine/ecs
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=b1714d08128ce794b6f0cb5ecae42d2eacc51a1e2541a731c4c281610bbc4827`
+- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=419087f730fd284cb77337c33430998488554e651ac7a8194c9a58deb60560bb`
 
 ### Export conditions
 
@@ -351412,7 +351438,7 @@ export declare class CameraSystem implements System {
 ## @aura3d/engine/editor-runtime
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=b1714d08128ce794b6f0cb5ecae42d2eacc51a1e2541a731c4c281610bbc4827`
+- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=419087f730fd284cb77337c33430998488554e651ac7a8194c9a58deb60560bb`
 
 ### Export conditions
 
@@ -353994,7 +354020,7 @@ export declare class TransformCommand implements Command {
 ## @aura3d/engine/game
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=b1714d08128ce794b6f0cb5ecae42d2eacc51a1e2541a731c4c281610bbc4827`
+- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=419087f730fd284cb77337c33430998488554e651ac7a8194c9a58deb60560bb`
 
 ### Export conditions
 
@@ -360617,8 +360643,15 @@ export declare class Renderer {
     transmissionDiagnostics(): readonly Prd04TransmissionDiagnostics[];
     private failTransmissionDiagnostics;
     private capture?;
-    /** Capture the next full-size HDR view. Zero denotes uncovered pixels unless $background is specified. */
-    requestFrameCapture(frame: object, objectIds: ReadonlyMap<string, number>, options?: {
+    /**
+     * Capture the next full-size HDR view. Zero denotes uncovered pixels unless $background is specified.
+     *
+     * `objectIds` maps runtime ids to the values written into the capture's `ids` attachment. Omit it, or pass an empty
+     * map, to read only the linear radiance: any scene works, whether or not its items have runtime ids. With entries, every
+     * item that has a runtime id must be listed (`FRAME_CAPTURE_UNKNOWN_OBJECT` otherwise); items without one draw as
+     * occluders with ID 0 and are counted in the result's `unidentified`.
+     */
+    requestFrameCapture(frame: object, objectIds?: ReadonlyMap<string, number>, options?: {
         readonly includeNormals?: boolean;
     }): void;
     /** Native handles are borrowed until the next frame, resize, cancellation or disposal. */
@@ -443514,12 +443547,18 @@ export interface AuraReadinessOptions {
 }
 export interface AuraApp {
     /**
-     * Arm the next main view before step/stepAsync. Keys are runtime IDs or
-     * "runtimeId#material:Name" for imported material overrides. Zero marks occluders.
-     * Use "$background" to identify uncovered pixels (default zero).
+     * Arm the next main view before step/stepAsync.
+     *
+     * Without `objectIds` (or with an empty map) the capture is the linear HDR radiance alone. That works for every scene
+     * the renderer draws through its HDR target, whether or not its nodes have runtime ids, and `ids` is all zero.
+     *
+     * With entries, keys are runtime IDs or "runtimeId#material:Name" for imported material overrides, and every
+     * drawn node that has a runtime id must be listed. Zero marks occluders. Use "$background" to identify uncovered
+     * pixels (default zero). Nodes without a runtime id are occluders too (ID 0); the capture's `unidentified` counts
+     * them, including those the ID pass cannot draw (blended or custom-shader surfaces), which `ids` sees through.
      * The same opaque frame object must be passed to getFrameCapture after submission.
      */
-    requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: {
+    requestFrameCapture?(frame: object, objectIds?: ReadonlyMap<string, number>, options?: {
         readonly includeNormals?: boolean;
     }): void;
     /**
@@ -444117,7 +444156,7 @@ export interface AuraAppRegistry {
 }
 type InspectMountedFrame = (options?: import("../../inspectFrame.js").FrameInspectionOptions) => ReturnType<typeof import("../../inspectFrame.js").inspectFrame>;
 export interface WebGLRenderController {
-    requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: {
+    requestFrameCapture?(frame: object, objectIds?: ReadonlyMap<string, number>, options?: {
         readonly includeNormals?: boolean;
     }): void;
     getFrameCapture?(frame: object): ReturnType<import("../../../../rendering/index.js").Renderer["getFrameCapture"]>;
@@ -444267,7 +444306,7 @@ export interface ProductionRuntimeLightDescriptor {
 }
 export type AuraFountainParticleLayer = "plume" | "splash" | "mist";
 export interface WebGLSceneRenderer {
-    requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: {
+    requestFrameCapture?(frame: object, objectIds?: ReadonlyMap<string, number>, options?: {
         readonly includeNormals?: boolean;
     }): void;
     getFrameCapture?(frame: object): ReturnType<import("../../../../rendering/index.js").Renderer["getFrameCapture"]>;
@@ -493028,7 +493067,7 @@ export declare function emitAiActivity(detail: PresentationActivityInput): void;
 ## @aura3d/engine/game/art
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=b1714d08128ce794b6f0cb5ecae42d2eacc51a1e2541a731c4c281610bbc4827`
+- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=419087f730fd284cb77337c33430998488554e651ac7a8194c9a58deb60560bb`
 
 ### Export conditions
 
@@ -497231,7 +497270,7 @@ export declare function canvasBlankCheck(rgba: Uint8ClampedArray, width: number,
 ## @aura3d/engine/game/capture
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=b1714d08128ce794b6f0cb5ecae42d2eacc51a1e2541a731c4c281610bbc4827`
+- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=419087f730fd284cb77337c33430998488554e651ac7a8194c9a58deb60560bb`
 
 ### Export conditions
 
@@ -503513,8 +503552,15 @@ export declare class Renderer {
     transmissionDiagnostics(): readonly Prd04TransmissionDiagnostics[];
     private failTransmissionDiagnostics;
     private capture?;
-    /** Capture the next full-size HDR view. Zero denotes uncovered pixels unless $background is specified. */
-    requestFrameCapture(frame: object, objectIds: ReadonlyMap<string, number>, options?: {
+    /**
+     * Capture the next full-size HDR view. Zero denotes uncovered pixels unless $background is specified.
+     *
+     * `objectIds` maps runtime ids to the values written into the capture's `ids` attachment. Omit it, or pass an empty
+     * map, to read only the linear radiance: any scene works, whether or not its items have runtime ids. With entries, every
+     * item that has a runtime id must be listed (`FRAME_CAPTURE_UNKNOWN_OBJECT` otherwise); items without one draw as
+     * occluders with ID 0 and are counted in the result's `unidentified`.
+     */
+    requestFrameCapture(frame: object, objectIds?: ReadonlyMap<string, number>, options?: {
         readonly includeNormals?: boolean;
     }): void;
     /** Native handles are borrowed until the next frame, resize, cancellation or disposal. */
@@ -586410,12 +586456,18 @@ export interface AuraReadinessOptions {
 }
 export interface AuraApp {
     /**
-     * Arm the next main view before step/stepAsync. Keys are runtime IDs or
-     * "runtimeId#material:Name" for imported material overrides. Zero marks occluders.
-     * Use "$background" to identify uncovered pixels (default zero).
+     * Arm the next main view before step/stepAsync.
+     *
+     * Without `objectIds` (or with an empty map) the capture is the linear HDR radiance alone. That works for every scene
+     * the renderer draws through its HDR target, whether or not its nodes have runtime ids, and `ids` is all zero.
+     *
+     * With entries, keys are runtime IDs or "runtimeId#material:Name" for imported material overrides, and every
+     * drawn node that has a runtime id must be listed. Zero marks occluders. Use "$background" to identify uncovered
+     * pixels (default zero). Nodes without a runtime id are occluders too (ID 0); the capture's `unidentified` counts
+     * them, including those the ID pass cannot draw (blended or custom-shader surfaces), which `ids` sees through.
      * The same opaque frame object must be passed to getFrameCapture after submission.
      */
-    requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: {
+    requestFrameCapture?(frame: object, objectIds?: ReadonlyMap<string, number>, options?: {
         readonly includeNormals?: boolean;
     }): void;
     /**
@@ -587013,7 +587065,7 @@ export interface AuraAppRegistry {
 }
 type InspectMountedFrame = (options?: import("../../inspectFrame.js").FrameInspectionOptions) => ReturnType<typeof import("../../inspectFrame.js").inspectFrame>;
 export interface WebGLRenderController {
-    requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: {
+    requestFrameCapture?(frame: object, objectIds?: ReadonlyMap<string, number>, options?: {
         readonly includeNormals?: boolean;
     }): void;
     getFrameCapture?(frame: object): ReturnType<import("../../../../rendering/index.js").Renderer["getFrameCapture"]>;
@@ -587163,7 +587215,7 @@ export interface ProductionRuntimeLightDescriptor {
 }
 export type AuraFountainParticleLayer = "plume" | "splash" | "mist";
 export interface WebGLSceneRenderer {
-    requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: {
+    requestFrameCapture?(frame: object, objectIds?: ReadonlyMap<string, number>, options?: {
         readonly includeNormals?: boolean;
     }): void;
     getFrameCapture?(frame: object): ReturnType<import("../../../../rendering/index.js").Renderer["getFrameCapture"]>;
@@ -629319,7 +629371,7 @@ export {};
 ## @aura3d/engine/game/styles.css
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=b1714d08128ce794b6f0cb5ecae42d2eacc51a1e2541a731c4c281610bbc4827`
+- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=419087f730fd284cb77337c33430998488554e651ac7a8194c9a58deb60560bb`
 
 ### Export conditions
 
@@ -629330,7 +629382,7 @@ This export has no TypeScript declaration (non-code or explicitly blocked target
 ## @aura3d/engine/game/util
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=b1714d08128ce794b6f0cb5ecae42d2eacc51a1e2541a731c4c281610bbc4827`
+- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=419087f730fd284cb77337c33430998488554e651ac7a8194c9a58deb60560bb`
 
 ### Export conditions
 
@@ -629384,7 +629436,7 @@ export declare function nowSeconds(): number;
 ## @aura3d/engine/geometry-tools
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=b1714d08128ce794b6f0cb5ecae42d2eacc51a1e2541a731c4c281610bbc4827`
+- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=419087f730fd284cb77337c33430998488554e651ac7a8194c9a58deb60560bb`
 
 ### Export conditions
 
@@ -633710,7 +633762,7 @@ export declare class TileCreasedNormalsPlugin {
 ## @aura3d/engine/input
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=b1714d08128ce794b6f0cb5ecae42d2eacc51a1e2541a731c4c281610bbc4827`
+- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=419087f730fd284cb77337c33430998488554e651ac7a8194c9a58deb60560bb`
 
 ### Export conditions
 
@@ -635009,7 +635061,7 @@ export type { Gesture } from "./GestureRecognizer.js";
 ## @aura3d/engine/lighting
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=b1714d08128ce794b6f0cb5ecae42d2eacc51a1e2541a731c4c281610bbc4827`
+- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=419087f730fd284cb77337c33430998488554e651ac7a8194c9a58deb60560bb`
 
 ### Export conditions
 
@@ -637075,7 +637127,7 @@ export declare class GpuLightmapGather {
 ## @aura3d/engine/math
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=b1714d08128ce794b6f0cb5ecae42d2eacc51a1e2541a731c4c281610bbc4827`
+- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=419087f730fd284cb77337c33430998488554e651ac7a8194c9a58deb60560bb`
 
 ### Export conditions
 
@@ -640027,7 +640079,7 @@ export declare class NURBSVolume {
 ## @aura3d/engine/media-node
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=b1714d08128ce794b6f0cb5ecae42d2eacc51a1e2541a731c4c281610bbc4827`
+- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=419087f730fd284cb77337c33430998488554e651ac7a8194c9a58deb60560bb`
 
 ### Export conditions
 
@@ -640652,7 +640704,7 @@ export declare function createCloudRenderAdapter(options?: CreateCloudRenderAdap
 ## @aura3d/engine/physics
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=b1714d08128ce794b6f0cb5ecae42d2eacc51a1e2541a731c4c281610bbc4827`
+- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=419087f730fd284cb77337c33430998488554e651ac7a8194c9a58deb60560bb`
 
 ### Export conditions
 
@@ -645825,7 +645877,7 @@ export declare function ensurePhysics(): ReturnType<typeof ensureSolver>;
 ## @aura3d/engine/physics/solverless
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=b1714d08128ce794b6f0cb5ecae42d2eacc51a1e2541a731c4c281610bbc4827`
+- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=419087f730fd284cb77337c33430998488554e651ac7a8194c9a58deb60560bb`
 
 ### Export conditions
 
@@ -649673,7 +649725,7 @@ export declare class PhysicsWorld {
 ## @aura3d/engine/physics/world
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=b1714d08128ce794b6f0cb5ecae42d2eacc51a1e2541a731c4c281610bbc4827`
+- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=419087f730fd284cb77337c33430998488554e651ac7a8194c9a58deb60560bb`
 
 ### Export conditions
 
@@ -649936,7 +649988,7 @@ export declare const physicsLoadMode: "eager" | "on-demand" | "stripped";
 ## @aura3d/engine/procedural
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=b1714d08128ce794b6f0cb5ecae42d2eacc51a1e2541a731c4c281610bbc4827`
+- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=419087f730fd284cb77337c33430998488554e651ac7a8194c9a58deb60560bb`
 
 ### Export conditions
 
@@ -651029,7 +651081,7 @@ export declare function rgbToHsv(r: number, g: number, b: number): {
 ## @aura3d/engine/renderer
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=b1714d08128ce794b6f0cb5ecae42d2eacc51a1e2541a731c4c281610bbc4827`
+- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=419087f730fd284cb77337c33430998488554e651ac7a8194c9a58deb60560bb`
 
 ### Export conditions
 
@@ -656651,8 +656703,15 @@ export declare class Renderer {
     transmissionDiagnostics(): readonly Prd04TransmissionDiagnostics[];
     private failTransmissionDiagnostics;
     private capture?;
-    /** Capture the next full-size HDR view. Zero denotes uncovered pixels unless $background is specified. */
-    requestFrameCapture(frame: object, objectIds: ReadonlyMap<string, number>, options?: {
+    /**
+     * Capture the next full-size HDR view. Zero denotes uncovered pixels unless $background is specified.
+     *
+     * `objectIds` maps runtime ids to the values written into the capture's `ids` attachment. Omit it, or pass an empty
+     * map, to read only the linear radiance: any scene works, whether or not its items have runtime ids. With entries, every
+     * item that has a runtime id must be listed (`FRAME_CAPTURE_UNKNOWN_OBJECT` otherwise); items without one draw as
+     * occluders with ID 0 and are counted in the result's `unidentified`.
+     */
+    requestFrameCapture(frame: object, objectIds?: ReadonlyMap<string, number>, options?: {
         readonly includeNormals?: boolean;
     }): void;
     /** Native handles are borrowed until the next frame, resize, cancellation or disposal. */
@@ -705370,12 +705429,18 @@ export interface AuraReadinessOptions {
 }
 export interface AuraApp {
     /**
-     * Arm the next main view before step/stepAsync. Keys are runtime IDs or
-     * "runtimeId#material:Name" for imported material overrides. Zero marks occluders.
-     * Use "$background" to identify uncovered pixels (default zero).
+     * Arm the next main view before step/stepAsync.
+     *
+     * Without `objectIds` (or with an empty map) the capture is the linear HDR radiance alone. That works for every scene
+     * the renderer draws through its HDR target, whether or not its nodes have runtime ids, and `ids` is all zero.
+     *
+     * With entries, keys are runtime IDs or "runtimeId#material:Name" for imported material overrides, and every
+     * drawn node that has a runtime id must be listed. Zero marks occluders. Use "$background" to identify uncovered
+     * pixels (default zero). Nodes without a runtime id are occluders too (ID 0); the capture's `unidentified` counts
+     * them, including those the ID pass cannot draw (blended or custom-shader surfaces), which `ids` sees through.
      * The same opaque frame object must be passed to getFrameCapture after submission.
      */
-    requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: {
+    requestFrameCapture?(frame: object, objectIds?: ReadonlyMap<string, number>, options?: {
         readonly includeNormals?: boolean;
     }): void;
     /**
@@ -705973,7 +706038,7 @@ export interface AuraAppRegistry {
 }
 type InspectMountedFrame = (options?: import("../../inspectFrame.js").FrameInspectionOptions) => ReturnType<typeof import("../../inspectFrame.js").inspectFrame>;
 export interface WebGLRenderController {
-    requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: {
+    requestFrameCapture?(frame: object, objectIds?: ReadonlyMap<string, number>, options?: {
         readonly includeNormals?: boolean;
     }): void;
     getFrameCapture?(frame: object): ReturnType<import("../../../../rendering/index.js").Renderer["getFrameCapture"]>;
@@ -706123,7 +706188,7 @@ export interface ProductionRuntimeLightDescriptor {
 }
 export type AuraFountainParticleLayer = "plume" | "splash" | "mist";
 export interface WebGLSceneRenderer {
-    requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: {
+    requestFrameCapture?(frame: object, objectIds?: ReadonlyMap<string, number>, options?: {
         readonly includeNormals?: boolean;
     }): void;
     getFrameCapture?(frame: object): ReturnType<import("../../../../rendering/index.js").Renderer["getFrameCapture"]>;
@@ -786933,7 +786998,7 @@ export declare function rippleMaterial(options: RippleOptions): AuraMaterialSpec
 ## @aura3d/engine/scatter
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=b1714d08128ce794b6f0cb5ecae42d2eacc51a1e2541a731c4c281610bbc4827`
+- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=419087f730fd284cb77337c33430998488554e651ac7a8194c9a58deb60560bb`
 
 ### Export conditions
 
@@ -787164,7 +787229,7 @@ export {};
 ## @aura3d/engine/scene
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=b1714d08128ce794b6f0cb5ecae42d2eacc51a1e2541a731c4c281610bbc4827`
+- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=419087f730fd284cb77337c33430998488554e651ac7a8194c9a58deb60560bb`
 
 ### Export conditions
 
@@ -789934,7 +789999,7 @@ export declare function validatedFog(fog: SceneFogSettings): SceneFogSettings;
 ## @aura3d/engine/scene/math
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=b1714d08128ce794b6f0cb5ecae42d2eacc51a1e2541a731c4c281610bbc4827`
+- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=419087f730fd284cb77337c33430998488554e651ac7a8194c9a58deb60560bb`
 
 ### Export conditions
 
@@ -790018,7 +790083,7 @@ export declare function decomposeMat4(matrix: Readonly<Mat4>): {
 ## @aura3d/engine/scripting
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=b1714d08128ce794b6f0cb5ecae42d2eacc51a1e2541a731c4c281610bbc4827`
+- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=419087f730fd284cb77337c33430998488554e651ac7a8194c9a58deb60560bb`
 
 ### Export conditions
 
@@ -791198,7 +791263,7 @@ export declare function validateNode(node: VisualNode): readonly string[];
 ## @aura3d/engine/sculpt
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=b1714d08128ce794b6f0cb5ecae42d2eacc51a1e2541a731c4c281610bbc4827`
+- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=419087f730fd284cb77337c33430998488554e651ac7a8194c9a58deb60560bb`
 
 ### Export conditions
 
@@ -792600,7 +792665,7 @@ export declare function sculptPaintedLimbChain(chain: SdfLimbChain, hexByTag: Re
 ## @aura3d/engine/shader-graph-runtime
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=b1714d08128ce794b6f0cb5ecae42d2eacc51a1e2541a731c4c281610bbc4827`
+- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=419087f730fd284cb77337c33430998488554e651ac7a8194c9a58deb60560bb`
 
 ### Export conditions
 
@@ -797068,12 +797133,18 @@ export interface AuraReadinessOptions {
 }
 export interface AuraApp {
     /**
-     * Arm the next main view before step/stepAsync. Keys are runtime IDs or
-     * "runtimeId#material:Name" for imported material overrides. Zero marks occluders.
-     * Use "$background" to identify uncovered pixels (default zero).
+     * Arm the next main view before step/stepAsync.
+     *
+     * Without `objectIds` (or with an empty map) the capture is the linear HDR radiance alone. That works for every scene
+     * the renderer draws through its HDR target, whether or not its nodes have runtime ids, and `ids` is all zero.
+     *
+     * With entries, keys are runtime IDs or "runtimeId#material:Name" for imported material overrides, and every
+     * drawn node that has a runtime id must be listed. Zero marks occluders. Use "$background" to identify uncovered
+     * pixels (default zero). Nodes without a runtime id are occluders too (ID 0); the capture's `unidentified` counts
+     * them, including those the ID pass cannot draw (blended or custom-shader surfaces), which `ids` sees through.
      * The same opaque frame object must be passed to getFrameCapture after submission.
      */
-    requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: {
+    requestFrameCapture?(frame: object, objectIds?: ReadonlyMap<string, number>, options?: {
         readonly includeNormals?: boolean;
     }): void;
     /**
@@ -797671,7 +797742,7 @@ export interface AuraAppRegistry {
 }
 type InspectMountedFrame = (options?: import("../../inspectFrame.js").FrameInspectionOptions) => ReturnType<typeof import("../../inspectFrame.js").inspectFrame>;
 export interface WebGLRenderController {
-    requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: {
+    requestFrameCapture?(frame: object, objectIds?: ReadonlyMap<string, number>, options?: {
         readonly includeNormals?: boolean;
     }): void;
     getFrameCapture?(frame: object): ReturnType<import("../../../../rendering/index.js").Renderer["getFrameCapture"]>;
@@ -797821,7 +797892,7 @@ export interface ProductionRuntimeLightDescriptor {
 }
 export type AuraFountainParticleLayer = "plume" | "splash" | "mist";
 export interface WebGLSceneRenderer {
-    requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: {
+    requestFrameCapture?(frame: object, objectIds?: ReadonlyMap<string, number>, options?: {
         readonly includeNormals?: boolean;
     }): void;
     getFrameCapture?(frame: object): ReturnType<import("../../../../rendering/index.js").Renderer["getFrameCapture"]>;
@@ -799135,7 +799206,7 @@ export declare class NodeObjectLoader extends NodeLoader {
 ## @aura3d/engine/v5
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=b1714d08128ce794b6f0cb5ecae42d2eacc51a1e2541a731c4c281610bbc4827`
+- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=419087f730fd284cb77337c33430998488554e651ac7a8194c9a58deb60560bb`
 
 ### Export conditions
 
@@ -817953,8 +818024,15 @@ export declare class Renderer {
     transmissionDiagnostics(): readonly Prd04TransmissionDiagnostics[];
     private failTransmissionDiagnostics;
     private capture?;
-    /** Capture the next full-size HDR view. Zero denotes uncovered pixels unless $background is specified. */
-    requestFrameCapture(frame: object, objectIds: ReadonlyMap<string, number>, options?: {
+    /**
+     * Capture the next full-size HDR view. Zero denotes uncovered pixels unless $background is specified.
+     *
+     * `objectIds` maps runtime ids to the values written into the capture's `ids` attachment. Omit it, or pass an empty
+     * map, to read only the linear radiance: any scene works, whether or not its items have runtime ids. With entries, every
+     * item that has a runtime id must be listed (`FRAME_CAPTURE_UNKNOWN_OBJECT` otherwise); items without one draw as
+     * occluders with ID 0 and are counted in the result's `unidentified`.
+     */
+    requestFrameCapture(frame: object, objectIds?: ReadonlyMap<string, number>, options?: {
         readonly includeNormals?: boolean;
     }): void;
     /** Native handles are borrowed until the next frame, resize, cancellation or disposal. */
@@ -877435,12 +877513,18 @@ export interface AuraReadinessOptions {
 }
 export interface AuraApp {
     /**
-     * Arm the next main view before step/stepAsync. Keys are runtime IDs or
-     * "runtimeId#material:Name" for imported material overrides. Zero marks occluders.
-     * Use "$background" to identify uncovered pixels (default zero).
+     * Arm the next main view before step/stepAsync.
+     *
+     * Without `objectIds` (or with an empty map) the capture is the linear HDR radiance alone. That works for every scene
+     * the renderer draws through its HDR target, whether or not its nodes have runtime ids, and `ids` is all zero.
+     *
+     * With entries, keys are runtime IDs or "runtimeId#material:Name" for imported material overrides, and every
+     * drawn node that has a runtime id must be listed. Zero marks occluders. Use "$background" to identify uncovered
+     * pixels (default zero). Nodes without a runtime id are occluders too (ID 0); the capture's `unidentified` counts
+     * them, including those the ID pass cannot draw (blended or custom-shader surfaces), which `ids` sees through.
      * The same opaque frame object must be passed to getFrameCapture after submission.
      */
-    requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: {
+    requestFrameCapture?(frame: object, objectIds?: ReadonlyMap<string, number>, options?: {
         readonly includeNormals?: boolean;
     }): void;
     /**
@@ -878038,7 +878122,7 @@ export interface AuraAppRegistry {
 }
 type InspectMountedFrame = (options?: import("../../inspectFrame.js").FrameInspectionOptions) => ReturnType<typeof import("../../inspectFrame.js").inspectFrame>;
 export interface WebGLRenderController {
-    requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: {
+    requestFrameCapture?(frame: object, objectIds?: ReadonlyMap<string, number>, options?: {
         readonly includeNormals?: boolean;
     }): void;
     getFrameCapture?(frame: object): ReturnType<import("../../../../rendering/index.js").Renderer["getFrameCapture"]>;
@@ -878188,7 +878272,7 @@ export interface ProductionRuntimeLightDescriptor {
 }
 export type AuraFountainParticleLayer = "plume" | "splash" | "mist";
 export interface WebGLSceneRenderer {
-    requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: {
+    requestFrameCapture?(frame: object, objectIds?: ReadonlyMap<string, number>, options?: {
         readonly includeNormals?: boolean;
     }): void;
     getFrameCapture?(frame: object): ReturnType<import("../../../../rendering/index.js").Renderer["getFrameCapture"]>;
@@ -941193,7 +941277,7 @@ export declare function defineStage(options: StageOptions): (target: AuraAppTarg
 ## @aura3d/engine/v5/context
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=b1714d08128ce794b6f0cb5ecae42d2eacc51a1e2541a731c4c281610bbc4827`
+- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=419087f730fd284cb77337c33430998488554e651ac7a8194c9a58deb60560bb`
 
 ### Export conditions
 
@@ -941441,7 +941525,7 @@ export { createGameAppWithPhysicsWorldAccess };
 ## @aura3d/engine/v5/game
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=b1714d08128ce794b6f0cb5ecae42d2eacc51a1e2541a731c4c281610bbc4827`
+- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=419087f730fd284cb77337c33430998488554e651ac7a8194c9a58deb60560bb`
 
 ### Export conditions
 
@@ -947857,8 +947941,15 @@ export declare class Renderer {
     transmissionDiagnostics(): readonly Prd04TransmissionDiagnostics[];
     private failTransmissionDiagnostics;
     private capture?;
-    /** Capture the next full-size HDR view. Zero denotes uncovered pixels unless $background is specified. */
-    requestFrameCapture(frame: object, objectIds: ReadonlyMap<string, number>, options?: {
+    /**
+     * Capture the next full-size HDR view. Zero denotes uncovered pixels unless $background is specified.
+     *
+     * `objectIds` maps runtime ids to the values written into the capture's `ids` attachment. Omit it, or pass an empty
+     * map, to read only the linear radiance: any scene works, whether or not its items have runtime ids. With entries, every
+     * item that has a runtime id must be listed (`FRAME_CAPTURE_UNKNOWN_OBJECT` otherwise); items without one draw as
+     * occluders with ID 0 and are counted in the result's `unidentified`.
+     */
+    requestFrameCapture(frame: object, objectIds?: ReadonlyMap<string, number>, options?: {
         readonly includeNormals?: boolean;
     }): void;
     /** Native handles are borrowed until the next frame, resize, cancellation or disposal. */
@@ -1030754,12 +1030845,18 @@ export interface AuraReadinessOptions {
 }
 export interface AuraApp {
     /**
-     * Arm the next main view before step/stepAsync. Keys are runtime IDs or
-     * "runtimeId#material:Name" for imported material overrides. Zero marks occluders.
-     * Use "$background" to identify uncovered pixels (default zero).
+     * Arm the next main view before step/stepAsync.
+     *
+     * Without `objectIds` (or with an empty map) the capture is the linear HDR radiance alone. That works for every scene
+     * the renderer draws through its HDR target, whether or not its nodes have runtime ids, and `ids` is all zero.
+     *
+     * With entries, keys are runtime IDs or "runtimeId#material:Name" for imported material overrides, and every
+     * drawn node that has a runtime id must be listed. Zero marks occluders. Use "$background" to identify uncovered
+     * pixels (default zero). Nodes without a runtime id are occluders too (ID 0); the capture's `unidentified` counts
+     * them, including those the ID pass cannot draw (blended or custom-shader surfaces), which `ids` sees through.
      * The same opaque frame object must be passed to getFrameCapture after submission.
      */
-    requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: {
+    requestFrameCapture?(frame: object, objectIds?: ReadonlyMap<string, number>, options?: {
         readonly includeNormals?: boolean;
     }): void;
     /**
@@ -1031357,7 +1031454,7 @@ export interface AuraAppRegistry {
 }
 type InspectMountedFrame = (options?: import("../../inspectFrame.js").FrameInspectionOptions) => ReturnType<typeof import("../../inspectFrame.js").inspectFrame>;
 export interface WebGLRenderController {
-    requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: {
+    requestFrameCapture?(frame: object, objectIds?: ReadonlyMap<string, number>, options?: {
         readonly includeNormals?: boolean;
     }): void;
     getFrameCapture?(frame: object): ReturnType<import("../../../../rendering/index.js").Renderer["getFrameCapture"]>;
@@ -1031507,7 +1031604,7 @@ export interface ProductionRuntimeLightDescriptor {
 }
 export type AuraFountainParticleLayer = "plume" | "splash" | "mist";
 export interface WebGLSceneRenderer {
-    requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: {
+    requestFrameCapture?(frame: object, objectIds?: ReadonlyMap<string, number>, options?: {
         readonly includeNormals?: boolean;
     }): void;
     getFrameCapture?(frame: object): ReturnType<import("../../../../rendering/index.js").Renderer["getFrameCapture"]>;
@@ -1080418,7 +1080515,7 @@ export declare function emitAiActivity(detail: PresentationActivityInput): void;
 ## @aura3d/engine/v5/internal
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=b1714d08128ce794b6f0cb5ecae42d2eacc51a1e2541a731c4c281610bbc4827`
+- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=419087f730fd284cb77337c33430998488554e651ac7a8194c9a58deb60560bb`
 
 ### Export conditions
 
@@ -1082642,12 +1082739,18 @@ export interface AuraReadinessOptions {
 }
 export interface AuraApp {
     /**
-     * Arm the next main view before step/stepAsync. Keys are runtime IDs or
-     * "runtimeId#material:Name" for imported material overrides. Zero marks occluders.
-     * Use "$background" to identify uncovered pixels (default zero).
+     * Arm the next main view before step/stepAsync.
+     *
+     * Without `objectIds` (or with an empty map) the capture is the linear HDR radiance alone. That works for every scene
+     * the renderer draws through its HDR target, whether or not its nodes have runtime ids, and `ids` is all zero.
+     *
+     * With entries, keys are runtime IDs or "runtimeId#material:Name" for imported material overrides, and every
+     * drawn node that has a runtime id must be listed. Zero marks occluders. Use "$background" to identify uncovered
+     * pixels (default zero). Nodes without a runtime id are occluders too (ID 0); the capture's `unidentified` counts
+     * them, including those the ID pass cannot draw (blended or custom-shader surfaces), which `ids` sees through.
      * The same opaque frame object must be passed to getFrameCapture after submission.
      */
-    requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: {
+    requestFrameCapture?(frame: object, objectIds?: ReadonlyMap<string, number>, options?: {
         readonly includeNormals?: boolean;
     }): void;
     /**
@@ -1083245,7 +1083348,7 @@ export interface AuraAppRegistry {
 }
 type InspectMountedFrame = (options?: import("../../inspectFrame.js").FrameInspectionOptions) => ReturnType<typeof import("../../inspectFrame.js").inspectFrame>;
 export interface WebGLRenderController {
-    requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: {
+    requestFrameCapture?(frame: object, objectIds?: ReadonlyMap<string, number>, options?: {
         readonly includeNormals?: boolean;
     }): void;
     getFrameCapture?(frame: object): ReturnType<import("../../../../rendering/index.js").Renderer["getFrameCapture"]>;
@@ -1083395,7 +1083498,7 @@ export interface ProductionRuntimeLightDescriptor {
 }
 export type AuraFountainParticleLayer = "plume" | "splash" | "mist";
 export interface WebGLSceneRenderer {
-    requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: {
+    requestFrameCapture?(frame: object, objectIds?: ReadonlyMap<string, number>, options?: {
         readonly includeNormals?: boolean;
     }): void;
     getFrameCapture?(frame: object): ReturnType<import("../../../../rendering/index.js").Renderer["getFrameCapture"]>;
@@ -1087311,7 +1087414,7 @@ export declare function createGameAppRuntime<TApp extends AuraAppHandle>(app: TA
 ## @aura3d/engine/v5/math/hull
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=b1714d08128ce794b6f0cb5ecae42d2eacc51a1e2541a731c4c281610bbc4827`
+- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=419087f730fd284cb77337c33430998488554e651ac7a8194c9a58deb60560bb`
 
 ### Export conditions
 
@@ -1087999,7 +1088102,7 @@ export declare class ConvexHull {
 ## @aura3d/engine/worker
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=b1714d08128ce794b6f0cb5ecae42d2eacc51a1e2541a731c4c281610bbc4827`
+- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=419087f730fd284cb77337c33430998488554e651ac7a8194c9a58deb60560bb`
 
 ### Export conditions
 
@@ -1088985,7 +1089088,7 @@ export declare function createWorkerFrameScheduler<Input>(options: WorkerFrameSc
 ## @aura3d/engine/workflows
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=b1714d08128ce794b6f0cb5ecae42d2eacc51a1e2541a731c4c281610bbc4827`
+- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=419087f730fd284cb77337c33430998488554e651ac7a8194c9a58deb60560bb`
 
 ### Export conditions
 
@@ -1096231,7 +1096334,7 @@ export {};
 ## @aura3d/mcp
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/mcp@6.4.2#contents-sha256=80eb3d1c73da4a3acf6fbc059d6376bf121136544f81eef27e13588e3bed9429`
+- Packed identity: `archive:@aura3d/mcp@6.4.2#contents-sha256=70006e8b199ce1fcfb12af68a209dd1f73a550c3f9f7cacf56e3c3fc4f3e9514`
 
 ### Export conditions
 
@@ -1107314,7 +1107417,7 @@ export {};
 ## @aura3d/rendering
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1112845,8 +1112948,15 @@ export declare class Renderer {
     transmissionDiagnostics(): readonly Prd04TransmissionDiagnostics[];
     private failTransmissionDiagnostics;
     private capture?;
-    /** Capture the next full-size HDR view. Zero denotes uncovered pixels unless $background is specified. */
-    requestFrameCapture(frame: object, objectIds: ReadonlyMap<string, number>, options?: {
+    /**
+     * Capture the next full-size HDR view. Zero denotes uncovered pixels unless $background is specified.
+     *
+     * `objectIds` maps runtime ids to the values written into the capture's `ids` attachment. Omit it, or pass an empty
+     * map, to read only the linear radiance: any scene works, whether or not its items have runtime ids. With entries, every
+     * item that has a runtime id must be listed (`FRAME_CAPTURE_UNKNOWN_OBJECT` otherwise); items without one draw as
+     * occluders with ID 0 and are counted in the result's `unidentified`.
+     */
+    requestFrameCapture(frame: object, objectIds?: ReadonlyMap<string, number>, options?: {
         readonly includeNormals?: boolean;
     }): void;
     /** Native handles are borrowed until the next frame, resize, cancellation or disposal. */
@@ -1158278,7 +1158388,7 @@ export declare const VIRTUAL_SHADOWS_SHADER_SOURCES: Readonly<{
 ## @aura3d/rendering/contracts
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1160421,7 +1160531,7 @@ export declare function xrDepthFragment(format: "luminance-alpha" | "float32" | 
 ## @aura3d/rendering/contracts/atmosphere
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1160466,7 +1160576,7 @@ export {};
 ## @aura3d/rendering/contracts/blend
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1160511,7 +1160621,7 @@ export declare function renderStateKey(state: RenderCommandState): number;
 ## @aura3d/rendering/contracts/core
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1160582,7 +1160692,7 @@ export declare function createRegistry<E extends RegistryEntry>(name: string): R
 ## @aura3d/rendering/contracts/deform
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1160635,7 +1160745,7 @@ export declare function buildMorphTargetTexture(item: import("./renderItem.js").
 ## @aura3d/rendering/contracts/device
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1160721,7 +1160831,7 @@ export declare const renderTargetPoolSlot: ContractSlot<(device: RenderDevice) =
 ## @aura3d/rendering/contracts/environment
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1160794,7 +1160904,7 @@ export declare const PRD02_IBL_FEATURE: "prd02.ibl";
 ## @aura3d/rendering/contracts/flags.state
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1160824,7 +1160934,7 @@ export declare const REMOVED_QR_FLAGS: readonly QrFlagName[];
 ## @aura3d/rendering/contracts/frameGraph
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1160969,7 +1161079,7 @@ export {};
 ## @aura3d/rendering/contracts/frameUniforms
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1161027,7 +1161137,7 @@ export declare const frameUniformsSlot: ContractSlot<(device: RenderDevice) => F
 ## @aura3d/rendering/contracts/geometry
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1161075,7 +1161185,7 @@ export declare const instanceBufferSlot: ContractSlot<(device: RenderDevice, cap
 ## @aura3d/rendering/contracts/index
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1163218,7 +1163328,7 @@ export declare function xrDepthFragment(format: "luminance-alpha" | "float32" | 
 ## @aura3d/rendering/contracts/materialLobes
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1163286,7 +1163396,7 @@ export declare function potentiallyActiveMaterialLobes(flags: QrFlags): readonly
 ## @aura3d/rendering/contracts/output
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1163382,7 +1163492,7 @@ export declare function probeHdrTargetFormat(device: RenderDevice): HdrTargetFor
 ## @aura3d/rendering/contracts/particles
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1163481,7 +1163591,7 @@ export declare const PARTICLE_PROGRAM_DEFINES: readonly ["PARTICLE_SOURCE", "STR
 ## @aura3d/rendering/contracts/post
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1163688,7 +1163798,7 @@ export interface PostPipelineOptions {
 ## @aura3d/rendering/contracts/program
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1163936,7 +1164046,7 @@ export declare const programCacheSlot: ContractSlot<(device: RenderDevice, o?: P
 ## @aura3d/rendering/contracts/quality
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1164070,7 +1164180,7 @@ export declare class StubQualityController implements AuraQualityController {
 ## @aura3d/rendering/contracts/rendererFactory
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1164158,7 +1164268,7 @@ export declare const resourceRegistrySlot: ContractSlot<() => ResourceRegistryLi
 ## @aura3d/rendering/contracts/renderItem
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1164394,7 +1164504,7 @@ export interface RenderItem {
 ## @aura3d/rendering/contracts/renderSource
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1164524,7 +1164634,7 @@ export interface RenderSource {
 ## @aura3d/rendering/contracts/sampling
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1164585,7 +1164695,7 @@ export declare const LIGHTING_SAMPLER_DROP_ORDER: readonly ["contact-shadow", "i
 ## @aura3d/rendering/contracts/shaders/CurveModifier
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1164604,7 +1164714,7 @@ export declare function curveModifierShaders(pass: AuraCurvePass): ShaderSources
 ## @aura3d/rendering/contracts/shaders/OutlineCutout
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1164630,7 +1164740,7 @@ export declare function outlineCutoutShaders(mapped: boolean): {
 ## @aura3d/rendering/contracts/shaders/PixelSceneOutput
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1164656,7 +1164766,7 @@ export declare function pixelSceneShaders(texture: boolean, snap: boolean): {
 ## @aura3d/rendering/contracts/shaders/XRDepth
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1164674,7 +1164784,7 @@ export declare function xrDepthFragment(format: "luminance-alpha" | "float32" | 
 ## @aura3d/rendering/contracts/shadows
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1164788,7 +1164898,7 @@ export interface LocalShadowAtlasConfig {
 ## @aura3d/rendering/contracts/structuralMemo
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1164828,7 +1164938,7 @@ export declare class StructuralMemo<V> {
 ## @aura3d/rendering/contracts/testing/ChunkHarness
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1164861,7 +1164971,7 @@ export declare function buildChunkHarnessProgram(chunks: readonly ShaderChunk[],
 ## @aura3d/rendering/contracts/textureFormats
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1164894,7 +1165004,7 @@ export declare function resolveCompressedTextureFormatSlot(): ContractSlot<(form
 ## @aura3d/rendering/contracts/velocity
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1164966,7 +1165076,7 @@ export declare function resetTemporalHistory(reason: TemporalResetReason, target
 ## @aura3d/rendering/engine-shaders
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1165033,7 +1165143,7 @@ export declare const PT_COPY_FRAGMENT_GLSL_TEMPLATE: (ptMarker: unknown) => stri
 ## @aura3d/rendering/extension-scalar-atlas
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1165074,7 +1165184,7 @@ export declare function createExtensionScalarAtlas(inputs: Readonly<Partial<Reco
 ## @aura3d/rendering/lanes
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1173857,7 +1173967,7 @@ export {};
 ## @aura3d/rendering/lighting
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1175923,7 +1176033,7 @@ export declare class GpuLightmapGather {
 ## @aura3d/rendering/neural-pbr-compression
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1176263,7 +1176373,7 @@ export declare function createNeuralPbrShaderSpec(options: NeuralPbrOptionsInput
 ## @aura3d/rendering/procedural-soundscape
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1176394,7 +1176504,7 @@ export declare class ProceduralSoundscape {
 ## @aura3d/rendering/production-runtime
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1177374,8 +1177484,15 @@ export declare class Renderer {
     transmissionDiagnostics(): readonly Prd04TransmissionDiagnostics[];
     private failTransmissionDiagnostics;
     private capture?;
-    /** Capture the next full-size HDR view. Zero denotes uncovered pixels unless $background is specified. */
-    requestFrameCapture(frame: object, objectIds: ReadonlyMap<string, number>, options?: {
+    /**
+     * Capture the next full-size HDR view. Zero denotes uncovered pixels unless $background is specified.
+     *
+     * `objectIds` maps runtime ids to the values written into the capture's `ids` attachment. Omit it, or pass an empty
+     * map, to read only the linear radiance: any scene works, whether or not its items have runtime ids. With entries, every
+     * item that has a runtime id must be listed (`FRAME_CAPTURE_UNKNOWN_OBJECT` otherwise); items without one draw as
+     * occluders with ID 0 and are counted in the result's `unidentified`.
+     */
+    requestFrameCapture(frame: object, objectIds?: ReadonlyMap<string, number>, options?: {
         readonly includeNormals?: boolean;
     }): void;
     /** Native handles are borrowed until the next frame, resize, cancellation or disposal. */
@@ -1180509,7 +1180626,7 @@ export declare function createNativeFrameGraphBindings(options: NativeFrameGraph
 ## @aura3d/rendering/reference
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1181292,7 +1181409,7 @@ export declare function createCinematicDepthHazePass(options?: Partial<Omit<Cine
 ## @aura3d/rendering/reflection-surfaces
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1181701,7 +1181818,7 @@ export {};
 ## @aura3d/rendering/shader-graph
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1182335,7 +1182452,7 @@ export {};
 ## @aura3d/rendering/volumetrics
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1182973,7 +1183090,7 @@ export declare function compileVolumeSample(graph: VolumeSampleGraph, target: Sh
 ## @aura3d/rendering/webgpu
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1186583,7 +1186700,7 @@ export declare function drawMeshletsWebGL2(gl: Pick<WebGL2RenderingContext, "TRI
 ## @aura3d/rendering/wireframe-edges
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 
@@ -1186622,7 +1186739,7 @@ export declare function wireframeStrokeGeometry(input: WireframeInput): Wirefram
 ## @aura3d/rendering/world
 
 - Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=b380996baa6a0882a686fdeef554912767d0e15f17e00baef2509e0ff9508582`
+- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=137c46a9bbe035503a3a66eafc647d4168a0ddef3cb338f1bc1823d6dd285a67`
 
 ### Export conditions
 

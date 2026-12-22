@@ -33,5 +33,5 @@ describe("aura-fc-3d live play never stalls", () => {
     for (let i = 0; i < 24; i++) rows.push({ seed: i, ...longestStall(i === 0 ? undefined : (i * 2654435761) >>> 0, i % 6 === 5 ? "favela" : "munich") });
     console.log("FC_STALL", JSON.stringify(rows.filter((r) => r.secs > 6)));
     expect(rows.filter((r) => r.secs > 12)).toEqual([]);
-  });
+  }, 60_000); // 24 full matches at 60 Hz: seconds of CPU
 });
