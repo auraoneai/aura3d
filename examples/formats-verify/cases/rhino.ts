@@ -43,7 +43,8 @@ export const mount: FormatsVerifyMount = async (canvas, backend, q) => {
   const extra = special[id];
   const version = /v([5-8])$/.exec(q.get("case") ?? "")?.[1] ?? "8";
   const file = (extra?.file ?? (extrusion ? "extrusion-v8.3dm" : nurbs ? "nurbs-v8.3dm" : `scene-v${version}.3dm`)) as keyof typeof manifest;
-  const assets = defineAuraAssets({ rhino: { type: "model", format: "3dm", url: fixtureUrl(`3dm/${file}`), sha256: manifest[file].sha256 } });
+  const assets = defineAuraAssets({ rhino: { type: "model", format: "3dm", url: fixtureUrl(`3dm/${file}`), sha256: manifest[file].sha256,
+    ...(id === "rhino-relative" ? { integrity: { version: 1, digest: `sha256-${manifest[file].sha256}`, requireDependencies: true, dependencies: { "checker.png": `sha256-${manifest["checker.png"].sha256}` } } } : {}) } } as never) as { rhino: Parameters<typeof model>[0] };
   let root = scene().background("#14181f")
     .add(lights.ambient({ intensity: extra?.fileLightsOnly ? 0.05 : 0.8 }))
     .camera(camera.perspective(extra ? { position: extra.eye, target: extra.target, fov: 45 } : extrusion ? { position: [4, 4, 5], target: [0.5, 1.5, -1], fov: 45 }

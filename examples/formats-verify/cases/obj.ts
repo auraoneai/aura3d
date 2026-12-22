@@ -15,7 +15,9 @@ import { modelDiag } from "./vox";
 export const mount: FormatsVerifyMount = async (canvas, backend, q) => {
   const alpha = q.get("case") === "obj-alpha";
   const FILE = (alpha ? "folded-alpha.obj" : "colour-quad.obj") as keyof typeof manifest;
-  const assets = defineAuraAssets({ quad: { type: "model", format: "obj", url: fixtureUrl(`obj/${FILE}`), sha256: manifest[FILE].sha256 } });
+  const assets = defineAuraAssets({ quad: { type: "model", format: "obj", url: fixtureUrl(`obj/${FILE}`), sha256: manifest[FILE].sha256,
+    // The strip's material library and its texture are separate files, so their digests are declared with the model.
+    ...(alpha ? { integrity: { version: 1, digest: `sha256-${manifest[FILE].sha256}`, requireDependencies: true, dependencies: { "checker.mtl": `sha256-${manifest["checker.mtl"].sha256}`, "checker.png": `sha256-${manifest["checker.png"].sha256}` } } } : {}) } } as never) as { quad: Parameters<typeof model>[0] };
   const app = createAuraApp(canvas, {
     scene: scene().background("#000000")
       .add(lights.ambient({ intensity: 0.5 }))

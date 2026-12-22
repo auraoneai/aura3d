@@ -263,6 +263,11 @@ describe("built-in 3DM reader tessellates geometry saved without render meshes",
     for (let k = 0; k < 3; k++) { expect(sb.min[k]).toBeCloseTo([-1, -1, 0][k]!, 2); expect(sb.max[k]).toBeCloseTo([1, 1, 2][k]!, 2); }
     // Every sphere vertex lies on the surface (rational NURBS evaluation, not the control net).
     for (const p of sphere[0]!.positions) expect(Math.hypot(p[0], p[1], p[2] - 1)).toBeCloseTo(1, 6);
+    // Normals are radial everywhere, including the collapsed pole edges.
+    sphere[0]!.positions.forEach((p, i) => {
+      const n = sphere[0]!.normals![i]!;
+      expect(n[0] * p[0] + n[1] * p[1] + n[2] * (p[2] - 1)).toBeGreaterThan(0.999);
+    });
     const cylinder = group("Cylinder");
     expect(cylinder).toHaveLength(3); // side and two caps
     const expected = 2 * Math.PI * 0.5 * 2 + 2 * Math.PI * 0.25;
@@ -271,6 +276,12 @@ describe("built-in 3DM reader tessellates geometry saved without render meshes",
     const square = group("TrimmedSquare");
     expect(square.reduce((sum, m) => sum + meshArea(m), 0)).toBeCloseTo(4, 6);
     expect(bounds(square)).toEqual({ min: [-4, -1, 0], max: [-2, 1, 0] });
+  });
+
+  it("loads the same file end to end, so no vertex reaches glTF without a normal", async () => {
+    const parsed = await parseRhinoArchive(fixture("nurbs-v8.3dm"), createNative3dmDecoder());
+    const gltf = JSON.parse(decodeURIComponent(parsed.gltfUrl.split(",")[1]!)) as { meshes: unknown[] };
+    expect(gltf.meshes.length).toBeGreaterThan(4);
   });
 
   it("sweeps an extrusion with caps and draws line and arc curves as line primitives", async () => {

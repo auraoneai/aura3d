@@ -10,7 +10,7 @@
  *             intervals ("VOX animation", 10 fps from nTRN keys 0/5/10/15); a green 4-voxel bar at z -4 disappears
  *             from 1.0 s. `&t=<seconds>` pins the clip time.
  */
-import { camera, createAuraApp, defineAuraAssets, lights, model, scene } from "@aura3d/engine";
+import { camera, createAuraApp, defineAuraAssets, environments, lights, model, scene } from "@aura3d/engine";
 import manifest from "../../../fixtures/formats/vox/manifest.json";
 import { fixtureUrl, type FormatsVerifyMount } from "./types";
 
@@ -22,8 +22,11 @@ export const mount: FormatsVerifyMount = async (canvas, backend, q) => {
   const assets = defineAuraAssets({ voxels: { type: "model", format: "vox", url: fixtureUrl(`vox/${FILE}`), sha256: manifest[FILE].sha256, formatMetadata: { adapter: "vox", version: "200" }, ...(animated ? { metadata: { animations: ["VOX animation"] } } : {}) } });
   let subject = model(assets.voxels, { name: "voxels", scaleMode: "world" }).runtime({ id: "voxels" });
   if (animated) subject = subject.animate({ clip: "VOX animation", ...(time !== undefined && Number.isFinite(time) ? { loop: false, captureTime: time } : { loop: true }) }) as typeof subject;
+  const base = scene().background("#14181f");
+  // The steel voxel is a metal, which shows nothing but its surroundings: give it some.
+  if (!animated) base.add(environments.studio({ preset: "softbox", intensity: 0.5, background: false }));
   const app = createAuraApp(canvas, {
-    scene: scene().background("#14181f")
+    scene: base
       .add(lights.ambient({ intensity: 0.7 }))
       .add(lights.sun({ elevationDeg: 50, azimuthDeg: 35, intensity: 2.2 }))
       .camera(camera.perspective(animated ? { position: [0, 4, 12], target: [0, 1.5, 0], fov: 50 } : { position: [7, 6.5, 7], target: [0.5, 1.5, -0.5], fov: 45 }))
