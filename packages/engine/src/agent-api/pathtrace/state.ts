@@ -46,6 +46,20 @@ export interface AuraPathTraceNodeSpec {
   readonly textureSize?: number;
 }
 
+/**
+ * The path trace nodes of a scene tree, for its flattened render list: they are groups without children, which
+ * flattening drops, and the renderer mount, the HDR path choice and the frame loop read them from that list.
+ */
+export function pathTraceMarkers<T>(nodes: readonly T[], out: T[] = []): T[] {
+  for (const node of nodes) {
+    const n = node as { kind?: string; userData?: Record<string, unknown>; children?: readonly T[] } | null;
+    if (!n || typeof n !== "object") continue;
+    if (n.userData?.[PATH_TRACE_USER_DATA_KEY]) out.push(n.children?.length ? { ...n, children: [] } as T : node);
+    if (n.kind === "group" && Array.isArray(n.children)) pathTraceMarkers(n.children, out);
+  }
+  return out;
+}
+
 /** Path trace node specs in a scene tree (groups are searched; disabled nodes are returned too). */
 export function findPathTraceSpecs(nodes: readonly unknown[], out: AuraPathTraceNodeSpec[] = []): AuraPathTraceNodeSpec[] {
   for (const node of nodes) {

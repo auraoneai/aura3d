@@ -133,6 +133,21 @@ export const pathTraceCases: Record<string, () => ReturnType<typeof scene>> = {
         fragment: `in vec3 vP; out vec4 outColor; uniform vec3 baseColor;
 void main() { float s = step(0.5, fract(vP.y * 6.0)); outColor = vec4(mix(baseColor, vec3(0.05, 0.1, 0.6), s), 1.0); }`
       },
+      wgsl: {
+        vertex: `/* @aura3d-bindings */
+struct Striped { @builtin(position) position: vec4<f32>, @location(0) p: vec3<f32> };
+@vertex fn vs_main(@location(0) a_position: vec3<f32>) -> Striped {
+  let clip = aura.u_modelViewProjection * vec4<f32>(a_position, 1.0);
+  var out: Striped;
+  out.position = vec4<f32>(clip.xy, (clip.z + clip.w) * 0.5, clip.w); out.p = a_position;
+  return out;
+}`,
+        fragment: `/* @aura3d-bindings */
+@fragment fn fs_main(@location(0) p: vec3<f32>) -> @location(0) vec4<f32> {
+  let s = step(0.5, fract(p.y * 6.0));
+  return vec4<f32>(mix(aura.u_baseColor.xyz, vec3<f32>(0.05, 0.1, 0.6), s), 1.0);
+}`
+      },
       uniforms: { baseColor: { type: "vec3", value: [1, 0.45, 0.05] } }
     } as never) }))
     .add(primitives.sphere({ name: "mirror", size: [1.4, 1.4, 1.4], position: [0.9, 0.7, 0], material: pbr("#ffffff", { metallic: 1, roughness: 0.03 }) }))
@@ -169,7 +184,7 @@ void main() { float s = step(0.5, fract(vP.y * 6.0)); outColor = vec4(mix(baseCo
     ]
   } as never) as never),
 
-  /** Low quality tier: half-resolution trace, three bounces. */
+  /** Low quality tier: half-resolution trace, five bounces. */
   "pt-low-tier": () => cornell("pt-low-tier", "hush")
 };
 
@@ -190,14 +205,16 @@ function attachBorrowedBox(app: unknown): void {
   quad(p(-1, -1, 1), p(1, -1, 1), p(1, 1, 1), p(-1, 1, 1)); quad(p(1, -1, -1), p(-1, -1, -1), p(-1, 1, -1), p(1, 1, -1));
   quad(p(-1, 1, 1), p(1, 1, 1), p(1, 1, -1), p(-1, 1, -1)); quad(p(-1, -1, -1), p(1, -1, -1), p(1, -1, 1), p(-1, -1, 1));
   quad(p(1, -1, 1), p(1, -1, -1), p(1, 1, -1), p(1, 1, 1)); quad(p(-1, -1, -1), p(-1, -1, 1), p(-1, 1, 1), p(-1, 1, -1));
-  const data = new Float32Array(corners.flat());
+  // Position and normal per vertex (a lit material needs normals): the face normal of each triangle pair.
+  const faces = [[0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0]];
+  const data = new Float32Array(corners.flatMap((corner, i) => [...corner, ...faces[Math.floor(i / 6)]!]));
   const handle = device.withExternalContext((gl) => {
     const buffer = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
     return buffer;
   });
-  const vertices = new VertexBuffer(VertexFormat.P3, corners.length, 0, {
+  const vertices = new VertexBuffer(VertexFormat.P3N3, corners.length, 0, {
     device: device as never, handle, generation: device.generation ?? 1, bounds: { min: [-1.5, 0, -0.6], max: [-0.3, 1.2, 0.6] }
   });
   const item = { geometry: new Geometry(vertices), material: new PBRMaterial({ baseColor: [0.9, 0.2, 0.2, 1], roughness: 0.5 }) };

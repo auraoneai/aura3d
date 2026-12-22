@@ -8,7 +8,7 @@
  */
 
 import type { PostPassDescriptor, Renderer, RenderItem, RenderSource, Texture } from "@aura3d/rendering";
-import { runtimeQualityDeviceStateFor } from "@aura3d/rendering";
+import { runtimeQualityDeviceStateFor, Sampler, TextureBinding } from "@aura3d/rendering";
 import type { AuraSceneSnapshot } from "../nodes/types.js";
 import { findPathTraceSpecs, publishPathTraceStats, readPathTraceStats, type AuraPathTraceNodeSpec } from "../pathtrace/state.js";
 
@@ -30,7 +30,8 @@ type Tier = "low" | "medium" | "high" | "ultra";
 export function resolvePathTraceSettings(spec: AuraPathTraceNodeSpec, tier: Tier): ScenePathTracerSettings {
   const tierScale = tier === "low" ? 0.5 : tier === "medium" ? 0.75 : 1;
   const tierTexture = tier === "low" || tier === "medium" ? 256 : 512;
-  const bounceCap = tier === "low" ? 3 : tier === "medium" ? 5 : 32;
+  // Two of a path's bounces cross a glass object: with fewer than five, light behind it never reaches the eye.
+  const bounceCap = tier === "low" ? 5 : tier === "medium" ? 6 : 32;
   const maxBounces = Math.min(spec.maxBounces, bounceCap);
   return {
     denoise: spec.denoise,
@@ -71,6 +72,36 @@ export function pathTraceDisplayPass(id: string, encoded: boolean, output: () =>
 
 function itemsOf(source: RenderSource): RenderItem[] {
   return [...(source.collectRenderItems?.() ?? []), ...(source.renderItems ?? [])];
+}
+
+/**
+ * The environment light the raster frame is lit by. A bound environment probe (every built-in or HDRI environment)
+ * travels beside `environmentLighting`, which then only holds the fallback the renderer would otherwise use.
+ */
+export function tracedEnvironment(source: RenderSource): RenderSource["environmentLighting"] {
+  const meta = source as RenderSource & {
+    readonly environmentProbe?: { readonly specularCube: Texture } | null;
+    readonly environmentProbeDiffuseIntensity?: number;
+    readonly environmentProbeAmbient?: { readonly color: readonly number[]; readonly intensity: number } | null;
+    readonly environmentProbeHemisphere?: NonNullable<Exclude<RenderSource["environmentLighting"], false | undefined>["hemisphere"]> | null;
+    readonly environmentProbeRotation?: number | readonly number[];
+  };
+  const probe = meta.environmentProbe;
+  if (!probe || source.environmentLighting === false) return source.environmentLighting;
+  const settings = source.scene?.environment;
+  const rotation = settings?.rotation ?? meta.environmentProbeRotation;
+  const yaw = typeof rotation === "number" ? rotation : (rotation as readonly number[] | undefined)?.[1] ?? 0;
+  const ambient = meta.environmentProbeAmbient;
+  return {
+    color: [ambient?.color[0] ?? 1, ambient?.color[1] ?? 1, ambient?.color[2] ?? 1], intensity: ambient?.intensity ?? 0,
+    environmentCubeMapTexture: new TextureBinding({ name: "u_ptEnvCube", texture: probe.specularCube, required: true, ready: true,
+      sampler: new Sampler({ minFilter: "linear", magFilter: "linear", addressU: "clamp-to-edge", addressV: "clamp-to-edge" }) }),
+    environmentMapIntensity: (meta.environmentProbeDiffuseIntensity ?? 1) * (settings?.intensity ?? 1),
+    environmentMapRotation: yaw / (2 * Math.PI),
+    environmentMapEncoding: "linear",
+    environmentProbe: probe as never,
+    ...(meta.environmentProbeHemisphere ? { hemisphere: meta.environmentProbeHemisphere } : {})
+  };
 }
 
 export function createProductionPathTracer(renderer: Renderer, warn: (message: string) => void, mountTier?: Tier): ProductionPathTracer {
@@ -116,7 +147,7 @@ export function createProductionPathTracer(renderer: Renderer, warn: (message: s
           entry.tracer.updateSettings(settings);
         }
         const current = entry;
-        current.output = current.tracer.frame({ items: extraItems.length ? [...baseItems, ...extraItems] : baseItems, lights, environment: source.environmentLighting, camera: viewCamera, width: w, height: h });
+        current.output = current.tracer.frame({ items: extraItems.length ? [...baseItems, ...extraItems] : baseItems, lights, environment: tracedEnvironment(source), camera: viewCamera, width: w, height: h });
         for (const warning of current.tracer.stats().warnings) report(warning);
         if (!current.output) return null;
         const pipeline = post && typeof post === "object" ? (post as { pipeline?: unknown }).pipeline : undefined;

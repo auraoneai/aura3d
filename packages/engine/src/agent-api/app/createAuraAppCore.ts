@@ -68,6 +68,7 @@ import { setPrd01ModelMatrixCache } from "../compiler/renderInput.js";
 import { createModelMatrixCache, decomposeMatrix } from "../sceneGraph.js";
 import { flattenAuraSceneNodes, flattenNodesWithLineWorldMatrices, modelMatrixFor, parentTransformOf, worldTransformOf } from "../compiler/sceneGraph.js";
 import { flattenTaggingMountedRoots } from "../compiler/mountedRoots.js";
+import { pathTraceMarkers } from "../pathtrace/state.js";
 import { resolveOutlineGroupTargets } from "../nodes/outlineTargets.js";
 import { noteSceneSunOwner } from "../sceneMath.lookLowering.js";
 import { setPrd01ColorParsing } from "../compiler/color.js";
@@ -612,9 +613,9 @@ export function createAuraAppWithPhysicsWorldAccess(
     noteSceneSunOwner(scene.nodes);
     return {
       ...scene,
-      nodes: flattenTaggingMountedRoots(resolveOutlineGroupTargets(scene.nodes), hierarchical && qrFlags.on("A3D_QR_CORE")
+      nodes: [...flattenTaggingMountedRoots(resolveOutlineGroupTargets(scene.nodes), hierarchical && qrFlags.on("A3D_QR_CORE")
         ? (nodes, options) => flattenAuraSceneNodes(nodes, qrFlags, options)
-        : flattenNodesWithLineWorldMatrices)
+        : flattenNodesWithLineWorldMatrices), ...pathTraceMarkers(scene.nodes)]
     };
   };
   // Select the graph path only after flags resolve. A speculative legacy

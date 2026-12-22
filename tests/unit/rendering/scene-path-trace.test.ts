@@ -27,6 +27,7 @@ import {
   LIGHT_VEC4
 } from "../../../packages/engine/src/agent-api/pathtrace/sceneData";
 import { PT_DISPLAY_PASS_GLSL, PT_FULLSCREEN_VERTEX_GLSL, PT_TRACE_FRAGMENT_GLSL, ptTraceComputeWgsl } from "../../../packages/engine/src/agent-api/pathtrace/shaders";
+import { tracedEnvironment } from "../../../packages/engine/src/agent-api/compiler/pathTrace";
 import { pathTraceCameraUniforms, pathTraceDenoiseGlsl, pathTraceEncodedTraceGlsl, ScenePathTracer, webgl2ReadBufferAsync } from "../../../packages/engine/src/agent-api/pathtrace/runtime";
 import { createProductionPathTracer, pathTraceDisplayPass, resolvePathTraceSettings } from "../../../packages/engine/src/agent-api/compiler/pathTrace";
 import { findPathTraceSpecs, readPathTraceStats } from "../../../packages/engine/src/agent-api/pathtrace/state";
@@ -96,6 +97,33 @@ function sun(): CollectedLight {
   } as CollectedLight;
 }
 
+describe("path-trace environment and denoise", () => {
+  it("is lit by the bound environment probe, not by the fallback beside it", () => {
+    const cube = { label: "env-preset-studio" };
+    const source = { environmentLighting: { color: [0, 0, 0], intensity: 0 }, environmentProbe: { specularCube: cube },
+      environmentProbeDiffuseIntensity: 0.5, environmentProbeAmbient: { color: [1, 0.5, 0], intensity: 0.2 }, environmentProbeRotation: Math.PI };
+    const env = readPathTraceEnvironment(tracedEnvironment(source as never) as never);
+    expect(env).toMatchObject({ mode: 2, intensity: 0.5, rotation: 0.5, rgbe: false });
+    expect(env.ambient[1]).toBeCloseTo(0.1);
+    const plain = { environmentLighting: { color: [1, 1, 1], intensity: 0.3 } };
+    expect(tracedEnvironment(plain as never)).toBe(plain.environmentLighting);
+  });
+
+  it("the WebGL2 Hush filter weighs normals like the WebGPU kernel", () => {
+    expect(pathTraceDenoiseGlsl("hush")).toMatch(/w = kSpatial \* wL \* wD \* pow\(max\(dot\(centerN/);
+    expect(pathTraceDenoiseGlsl("hush", true)).toContain(".yzw * 2.0 - 1.0");
+  });
+});
+
+describe("path-trace camera", () => {
+  it("takes the eye from the view matrix: a scene camera's own position is local and defaults to the origin", () => {
+    const camera = perspectiveCamera([0, 2, 7], [0, 1.9, 0]);
+    const expected = pathTraceCameraUniforms(camera);
+    expect(expected.camera.slice(0, 3)[2]).toBeCloseTo(7, 4);
+    expect(pathTraceCameraUniforms({ ...camera, position: [0, 0, 0] })).toEqual(expected);
+  });
+});
+
 describe("renderer.pathTrace scene node", () => {
   it("is a scene node carrying its settings and keeps the descriptor, fallback pass and BVH helper", () => {
     const pt = rendererPathTrace({ denoise: "oidn", maxBounces: 4, resolutionScale: 0.5, maxSamples: 256 });
@@ -127,7 +155,7 @@ describe("renderer.pathTrace scene node", () => {
 
   it("resolves settings from the quality tier with explicit options winning", () => {
     const [spec] = findPathTraceSpecs([rendererPathTrace({ maxBounces: 8 }).toJSON()]);
-    expect(resolvePathTraceSettings(spec!, "low")).toMatchObject({ resolutionScale: 0.5, maxBounces: 3, atlasTileSize: 256 });
+    expect(resolvePathTraceSettings(spec!, "low")).toMatchObject({ resolutionScale: 0.5, maxBounces: 5, atlasTileSize: 256 });
     expect(resolvePathTraceSettings(spec!, "high")).toMatchObject({ resolutionScale: 1, maxBounces: 8, atlasTileSize: 512 });
     const [explicit] = findPathTraceSpecs([rendererPathTrace({ resolutionScale: 0.25, textureSize: 128 }).toJSON()]);
     expect(resolvePathTraceSettings(explicit!, "ultra")).toMatchObject({ resolutionScale: 0.25, atlasTileSize: 128 });
