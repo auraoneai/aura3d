@@ -42,7 +42,7 @@ a format codec yourself.
   material extensions, `EXT_meshopt_compression` and
   `KHR_draco_mesh_compression` decode hooks, skins and animation clips.
 - `ImageLoader`, `TextureLoader`, `MaterialLoader`, `ShaderLoader`,
-  `AudioLoader`, `SceneLoader`, `EXRLoader`, `HDRLoader`: built-in loaders.
+  `AudioLoader`, `SceneLoader`, `EXRLoader` (every OpenEXR compression), `HDRLoader`: built-in loaders.
 - `loadRenderableAsset`, `createRenderableScene`, `inspectGLTFAsset`,
   `createAssetCompatibilityReport`: load or inspect a model outside the scene builder.
 - `FormatRegistry`, `createBuiltinFormatRegistry`: register format adapters
