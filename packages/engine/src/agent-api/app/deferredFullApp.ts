@@ -286,7 +286,7 @@ function createDeferredFullAuraApp(
   };
 
   // ── Compute and physics ───────────────────────────────────────────────────
-  // `app.compute` before the mount: unavailable until a WebGPU device is bound. A page that loaded the compute module
+  // `app.compute` before the mount reports `available: false`. A page that loaded the compute module
   // gets a real surface at once, and it stays this app's surface, bound to the mounted renderer's device.
   let compute: AuraComputeSurface | undefined;
   let computeHeld = false;
