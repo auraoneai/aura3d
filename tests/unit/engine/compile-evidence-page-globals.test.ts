@@ -10,7 +10,8 @@ import { resolveShadowSystemConfig } from "../../../packages/engine/src/agent-ap
 import { createProductionPrimitiveResources } from "../../../packages/engine/src/agent-api/compiler/primitives";
 import { qrPrimitiveGeometryOptions, QrPrimitiveGeometryPool } from "../../../packages/engine/src/agent-api/compiler/geometry";
 import { resolveQrFlags } from "../../../packages/engine/src/contracts/flags";
-import { clearPageEvidenceWithoutPublishers, registerAuraApp, unregisterAuraApp } from "../../../packages/engine/src/agent-api/app/liveApps";
+import { registerAuraApp, unregisterAuraApp } from "../../../packages/engine/src/agent-api/app/liveApps";
+import { clearPageEvidenceWithoutPublishers } from "../../../packages/engine/src/agent-api/app/pageEvidence";
 import { createAuraApp } from "../../../packages/engine/src/agent-api/app/createAuraApp";
 import { scene } from "../../../packages/engine/src/agent-api/nodes/scene";
 import type { AuraPrimitiveNode, AuraSceneSnapshot } from "../../../packages/engine/src/agent-api/nodes/types";

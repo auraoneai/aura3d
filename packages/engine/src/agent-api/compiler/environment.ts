@@ -23,7 +23,7 @@ import { createExternalParityEnvironmentLighting, linearToSrgbChannel, type Envi
 import type { PrefilteredEnvironment } from "@aura3d/rendering";
 import { isPrefilteredEnvironmentNode } from "../environmentsPrefiltered.js";
 import { assetEventScopeForApp, type AuraAppAssetEventScope } from "../assetEvents.js";
-import { beginAppLoadingItem, resolveAppRequest } from "../loading/appLoading.js";
+import { beginAppLoadingItem, resolveAppRequest } from "../loading/appLoadingRequests.js";
 
 /** Runtime patch fields supported on a hemisphere light node (including groundColor). */
 export interface RuntimeHemisphereLightPatch {

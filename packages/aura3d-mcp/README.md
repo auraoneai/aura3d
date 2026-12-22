@@ -63,7 +63,7 @@ Options and environment:
 
 ## Tools
 
-`tools/list` returns the 19 snake_case names below. `tools/call` also accepts the
+`tools/list` returns the 25 snake_case names below. `tools/call` also accepts the
 dot aliases. Every answer starts with `[aura3d-mcp docs@<ver> | installed
 @aura3d/engine@<ver>]` and is clipped to about 2,500 tokens.
 
@@ -88,6 +88,12 @@ dot aliases. Every answer starts with `[aura3d-mcp docs@<ver> | installed
 | `animation_style_packs_list` | | List the Animation Studio ExplainerMotion style packs (id, title, tagline, category, supported aspects). Optional `category` (`product`, `shorts`, `science`, `documentary`, `history`, `data`, `engineering`, `storybook`) and `query` (case-insensitive text over id, title and tagline). Apply one with `aura3d animation scene style apply <id>`. |
 | `animation_style_pack_get` | | The full JSON of one style pack by `id` (required): palette, typography, set and post pass, camera grammar, caption preset, transition, overlays, 3D explainer kinds, score bed, Foley map, 6-beat shot grammar, pacing rules and thumbnail layouts. An unknown or missing `id` returns an error listing the valid ids. |
 | `animation_explainer_catalog` | | No inputs. Lists the ExplainerMotion building blocks: the 21 overlay kinds and the data payload types each accepts, 9 3D explainer beat kinds, 16 Foley SFX, 8 score beds, 8 caption presets, 10 transitions, Foley triggers, thumbnail layouts and the `scene` CLI verbs. |
+| `animation_look_recipes_find` | | Up to three look recipes that match a visual brief, to apply with `aura3d looks apply <id>`. |
+| `animation_look_recipe_get` | | One look recipe as JSON, with the overrides for its control take. |
+| `episode_look` | | A one-line-per-item summary of the working episode document. |
+| `episode_inspect` | | The value at a JSON pointer in the document, with its schema and allowed values. |
+| `episode_patch` | | Applies a JSON Patch, validates the result and keeps an undo step; a rejected patch changes nothing. |
+| `episode_frame` | | One preview frame on a real-GPU render host, or the command to run elsewhere. |
 
 ## Resources
 

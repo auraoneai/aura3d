@@ -13,6 +13,8 @@ rendering shows that the shaders compile and draw the expected pixels. It is not
 | Per-light shadow map size and shadow camera | `light.shadow.mapSize`, `.camera.near`, `.camera.far`, `.focus` | `shadow.mapSize`, `shadow.camera` |
 | Static shadow maps | `renderer.shadowMap.autoUpdate`, `.needsUpdate` | `lighting.shadowAutoUpdate`, `app.lighting.requestShadowUpdate()` |
 | Faces that cast a shadow | `material.shadowSide` | `shadowSide` |
+| Shadows from area lights | not available (`RectAreaLight` casts none) | `shadow: true` on `lights.rect`, `lights.softbox`, `lights.area` |
+| Virtual, atlas and ray-traced shadows | not available | `shadows.vsm`, `shadows.atlas`, `shadows.rayTraced` ([rendering guide](../rendering/README.md#lights-shadows-and-global-illumination)) |
 | Contact-hardening soft shadows (PCSS) | example `webgl_shadowmap_pcss` | `shadow.contactHardening`, `shadow.lightSize` |
 
 ## Before you pass a `lighting` option: the plain look
@@ -55,12 +57,12 @@ Who is not affected:
 
 ## Several point and spot lights casting at once
 
-By default the quality tier decides how many spot and point lights cast a shadow (`low` 0, `medium` 1, `high` 2,
+By default the quality tier decides how many spot and point lights cast a shadow (`low` 1, `medium` 1, `high` 2,
 `ultra` 4), and one point light fills the local shadow atlas, so a second shadowed point light is dropped.
 
 `lighting.maxShadowedLights` (a whole number, capped at 6) replaces that budget. Each shadowed spot or point light then gets its own block
 of the atlas. A point light's six cube faces share one block, so six lights fit, and the atlas grows from 1024 px up
-to 4096 px as needed. Lights beyond the caster budget render unshadowed. For selected casters, the active renderer
+to 4096 px as needed. Lights beyond the caster budget render unshadowed, and `LOCAL_SHADOW_BUDGET_EXCEEDED` names them. Rect, softbox and area lights share the same budget; a two-sided panel uses two slots. `shadows.atlas({ maxLocalLights })` sets the budget from the scene instead of the app options. For selected casters, the active renderer
 reports atlas allocation failures as `shadow.localLight:<index>` in `app.lighting.diagnostics().droppedFeatures`.
 
 ```ts

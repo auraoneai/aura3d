@@ -3,35 +3,18 @@
 // `sceneMath.ts`, keeping minimal `scene()` consumers free of the full renderer
 // and asset-loader graph.
 
-import type {
-  AuraColor,
-  AuraMaterialSpec,
-  AuraSceneBackgroundImage,
-  AuraSceneNode,
-  AuraPhysicsWorldController,
-  AuraCameraSpec,
-  AuraCameraFrameAssetOptions,
-  AuraTimelineSpec,
-  AuraSceneSnapshot
-} from "./types.js";
+import type { AuraColor, AuraMaterialSpec, AuraSceneBackgroundImage, AuraSceneNode, AuraPhysicsWorldController, AuraCameraSpec, AuraTimelineSpec, AuraSceneSnapshot } from "./types.js";
 import type { ClippingGroup, ClippingGroupInput, ClippingPlane } from "@aura3d/rendering";
 import type { loadObjectDocument as LoadObjectDocumentFn } from "@aura3d/assets/object-document";
 import { depthSurfaceKeys } from "./depthPreviewTarget.js";
-import { AURA_NORMALIZED_MODEL_MAX_DIMENSION, boundsFromAsset, boundsHeight, boundsMaxDimension, boundsSize } from "../SceneGroundingUtils.js";
+
 import { AuraNodeBuilder, toSceneNode } from "./builder.js";
 import { envSourceBuilders } from "./environments.js";
 import { isStudioMaterial } from "./studioMaterial.js";
 import { camera } from "./cameraBridge.js";
 import { applyOrbitInteraction } from "./orbitInteraction.js";
 import { autoFrameOptionsOf, resolveAutoFrameSpec } from "../camera/autoFrame.js";
-import {
-  assertPureAuraColorOption,
-  assertPureCustomMaterialSpec,
-  isPositiveFinite,
-  lowerLookNode,
-  resolveCameraClippingPure,
-  resolveQrFlagOnPure
-} from "../sceneMathCore.js";
+import { assertPureAuraColorOption, assertPureCustomMaterialSpec, lowerLookNode, resolveCameraClippingPure, resolveQrFlagOnPure } from "../sceneMathCore.js";
 import { dropShadowedLookFill } from "../looks/lookFill.js";
 import { AuraRuntimeError } from "../../contracts/runtimeError.js";
 import { assertSceneMountable } from "./generatorOnly.js";
@@ -161,7 +144,7 @@ function applyOverrideMaterialPure(nodes: readonly AuraSceneNode[], spec: AuraMa
 }
 
 /** What the scene's nodes say about studio materials: any studio-material hint, and whether an environment or look is authored. */
-function scanStudioMaterials(nodes: readonly AuraSceneNode[]): { readonly hinted: boolean; readonly authored: boolean; readonly glass: boolean } {
+export function scanStudioMaterials(nodes: readonly AuraSceneNode[]): { readonly hinted: boolean; readonly authored: boolean; readonly glass: boolean } {
   let hinted = false;
   let authored = false;
   let glass = false;
@@ -185,31 +168,21 @@ function needsSoftboxEnvironment(nodes: readonly AuraSceneNode[]): boolean {
   return hinted && !authored;
 }
 
-/** True when some node's material came from `material.studioGlass` (used to opt that scene into physical transmission). */
-export function sceneUsesStudioGlass(nodes: readonly AuraSceneNode[]): boolean {
-  return scanStudioMaterials(nodes).glass;
-}
-
-const LIVE_SCENE_CLIPPING: unique symbol = Symbol("aura3d.liveSceneClipping");
+export const LIVE_SCENE_CLIPPING: unique symbol = Symbol("aura3d.liveSceneClipping");
 const LIVE_MATERIAL_CLIPPING: unique symbol = Symbol("aura3d.liveMaterialClipping");
 interface LiveClippingBinding {
   readonly group: AuraClipGroup;
   readonly snapshot: AuraClipGroupSnapshot;
   readonly fingerprint: string;
 }
-type SceneWithLiveClipping = AuraSceneSnapshot & { readonly [LIVE_SCENE_CLIPPING]?: LiveClippingBinding };
+export type SceneWithLiveClipping = AuraSceneSnapshot & { readonly [LIVE_SCENE_CLIPPING]?: LiveClippingBinding };
 type MaterialWithLiveClipping = AuraMaterialSpec & { readonly [LIVE_MATERIAL_CLIPPING]?: LiveClippingBinding };
 
-function liveClipping(
+export function liveClipping(
   binding: LiveClippingBinding | undefined,
   current: AuraClipGroup | AuraClipGroupSnapshot | undefined
 ): AuraClipGroup | AuraClipGroupSnapshot | undefined {
   return binding && binding.snapshot === current && binding.fingerprint === JSON.stringify(current) ? binding.group : current;
-}
-
-/** Internal rendering seam: JSON-loaded snapshots naturally fall back to their copied state. */
-export function getSceneClipping(snapshot: AuraSceneSnapshot): AuraClipGroup | AuraClipGroupSnapshot | undefined {
-  return liveClipping((snapshot as SceneWithLiveClipping)[LIVE_SCENE_CLIPPING], snapshot.clipping);
 }
 
 /** Internal rendering seam for a copied material in a scene snapshot. */
@@ -231,6 +204,10 @@ function snapshotClipping(value: AuraClipGroup | AuraClipGroupSnapshot, scope: A
   return { kind: "aura-clip-group", scope, revision: value.revision, disposed: value.disposed, ...validated };
 }
 
+/** Ties a snapshot to the live group it was taken from. */
+const liveBinding = (group: AuraClipGroup | AuraClipGroupSnapshot | undefined, snapshot: AuraClipGroupSnapshot | undefined): LiveClippingBinding | undefined =>
+  snapshot && isLiveClipGroup(group) ? { group, snapshot, fingerprint: JSON.stringify(snapshot) } : undefined;
+
 /** Copy only clipping-bearing materials, preserving all unrelated node identity. */
 function snapshotMaterial(material: AuraMaterialSpec): AuraMaterialSpec {
   const clipping = getMaterialClipping(material);
@@ -239,9 +216,7 @@ function snapshotMaterial(material: AuraMaterialSpec): AuraMaterialSpec {
   const copy: MaterialWithLiveClipping = {
     ...material,
     clipping: snapshot,
-    ...(isLiveClipGroup(clipping)
-      ? { [LIVE_MATERIAL_CLIPPING]: { group: clipping, snapshot, fingerprint: JSON.stringify(snapshot) } }
-      : { [LIVE_MATERIAL_CLIPPING]: undefined })
+    [LIVE_MATERIAL_CLIPPING]: liveBinding(clipping, snapshot)
   };
   return copy;
 }
@@ -285,28 +260,6 @@ function looksFlagOn(): boolean {
   const env = typeof process !== "undefined" && process.env ? process.env : {};
   const url = typeof location !== "undefined" ? location.href : undefined;
   return resolveQrFlagOnPure("A3D_QR_LOOKS", { url, env });
-}
-
-/**
- * Re-resolve a snapshot's look backdrop against an app's resolved `A3D_QR_LOOKS` value (`snapshot.lookBackground`).
- * Returns the same snapshot when nothing changes or the scene has no look backdrop.
- */
-export function applyLookBackground<T extends AuraSceneSnapshot>(snapshot: T, looksOn: boolean): T {
-  const choice = snapshot.lookBackground;
-  if (!choice) return snapshot;
-  const background = looksOn ? choice.look : choice.base;
-  return background === snapshot.background ? snapshot : { ...snapshot, background };
-}
-
-export function resolveFrameAssetRenderScale(bounds: ReturnType<typeof boundsFromAsset>, options: AuraCameraFrameAssetOptions): number {
-  const size = boundsSize(bounds);
-  const height = Math.max(0.001, boundsHeight(bounds));
-  const horizontalLength = Math.max(0.001, size[0], size[2]);
-  const maxDimension = Math.max(0.001, boundsMaxDimension(bounds));
-  if (isPositiveFinite(options.targetHeight)) return options.targetHeight / height;
-  if (isPositiveFinite(options.targetLength)) return options.targetLength / horizontalLength;
-  if (isPositiveFinite(options.targetMaxDimension)) return options.targetMaxDimension / maxDimension;
-  return AURA_NORMALIZED_MODEL_MAX_DIMENSION / maxDimension;
 }
 
 export class AuraSceneBuilder {
@@ -448,12 +401,11 @@ export class AuraSceneBuilder {
     const nodes = needsSoftboxEnvironment(lookNodes)
       ? [...lookNodes, toSceneNode(envSourceBuilders.studio({ preset: "softbox", name: "softbox studio ibl environment (studio material default)" }))]
       : lookNodes;
+    const liveClip = liveBinding(clipping, clippingSnapshot);
     return {
       schema: "aura3d-scene-snapshot/1.0",
       ...(clippingSnapshot ? { clipping: clippingSnapshot } : {}),
-      ...(isLiveClipGroup(clipping) && clippingSnapshot
-        ? { [LIVE_SCENE_CLIPPING]: { group: clipping, snapshot: clippingSnapshot, fingerprint: JSON.stringify(clippingSnapshot) } }
-        : {}),
+      ...(liveClip ? { [LIVE_SCENE_CLIPPING]: liveClip } : {}),
       ...(this.transparency ? { transparencyMode: this.transparency } : {}),
       // URL/env flag here (no app yet); createAuraApp re-resolves with its own flag set through `lookBackground`.
       background: lookBackdropColor !== undefined && looksFlagOn() ? lookBackdropColor : this.backgroundColor,
@@ -499,7 +451,7 @@ export interface AuraSceneInit {
   readonly clipping?: AuraClipGroup | AuraClipGroupSnapshot;
 }
 
-const SCENE_INIT_KEYS = new Set(["children", "background", "camera", "timeline", "diagnostics", "clipping", "transparencyMode"]);
+const SCENE_INIT_KEYS = ["children", "transparencyMode", "background", "camera", "timeline", "diagnostics", "clipping"] as const;
 
 function unavailableObjectDocumentLoader(): never {
   throw new AuraRuntimeError(
@@ -523,7 +475,7 @@ function createSceneBuilder(init?: AuraSceneInit): AuraSceneBuilder {
       "scene(init) takes an options object ({ children, background, camera, timeline, diagnostics, clipping }) or nothing. Suggested fix: scene().add(node) for one node, scene({ children: [...] }) for many."
     );
   }
-  const unknown = Object.keys(init).filter((key) => !SCENE_INIT_KEYS.has(key));
+  const unknown = Object.keys(init).filter((key) => !(SCENE_INIT_KEYS as readonly string[]).includes(key));
   if (unknown.length > 0) {
     throw new AuraRuntimeError(
       "invalid-scene-options",
@@ -534,12 +486,9 @@ function createSceneBuilder(init?: AuraSceneInit): AuraSceneBuilder {
     if (!Array.isArray(init.children)) throw new AuraRuntimeError("invalid-scene-options", "scene({ children }) needs an array of nodes.");
     builder.addMany(init.children);
   }
-  if (init.transparencyMode !== undefined) builder.transparencyMode(init.transparencyMode);
-  if (init.background !== undefined) builder.background(init.background);
-  if (init.camera !== undefined) builder.camera(init.camera);
-  if (init.timeline !== undefined) builder.timeline(init.timeline);
-  if (init.diagnostics !== undefined) builder.diagnostics(init.diagnostics);
-  if (init.clipping !== undefined) builder.clipping(init.clipping);
+  for (const key of SCENE_INIT_KEYS) {
+    if (key !== "children" && init[key] !== undefined) (builder[key] as (value: unknown) => unknown)(init[key]);
+  }
   return builder;
 }
 

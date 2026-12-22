@@ -5,12 +5,13 @@
  * and the same group flattening the camera rigs use, so the framed box is the
  * box that is drawn.
  */
+import { transformPoint } from "../nodeTransformMath.js";
 import type { AuraAssetRef, AuraModelNode, AuraNodeInput, AuraPrimitiveNode, AuraSceneNode, AuraTransformSpec, AuraVec3 } from "../nodes/types.js";
 import { toSceneNode } from "../nodes/builder.js";
 import { createModelMatrix, shouldNormalizeModelNode } from "../sceneMathCore.js";
 import { boundsFromAsset } from "../SceneGroundingUtils.js";
 import { flattenSceneNodes } from "./sceneNodes.js";
-import type { AuraFrameBounds, AuraFramePoseOptions } from "./frameSubject.js";
+import { corners, type AuraFrameBounds, type AuraFramePoseOptions } from "./frameSubject.js";
 
 /** Anything `camera.frame` accepts as a subject. */
 export type AuraFrameSubject = AuraNodeInput | { toJSON(): unknown };
@@ -60,19 +61,7 @@ function transformedCorners(node: AuraModelNode | AuraPrimitiveNode, transform: 
   const merged = { ...node, ...transform } as AuraModelNode | AuraPrimitiveNode;
   const normalize = node.kind === "model" && shouldNormalizeModelNode(node);
   const matrix = createModelMatrix(merged, local, normalize);
-  const out: AuraVec3[] = [];
-  for (const x of [local.min[0], local.max[0]]) {
-    for (const y of [local.min[1], local.max[1]]) {
-      for (const z of [local.min[2], local.max[2]]) {
-        out.push([
-          matrix[0]! * x + matrix[4]! * y + matrix[8]! * z + matrix[12]!,
-          matrix[1]! * x + matrix[5]! * y + matrix[9]! * z + matrix[13]!,
-          matrix[2]! * x + matrix[6]! * y + matrix[10]! * z + matrix[14]!
-        ]);
-      }
-    }
-  }
-  return out;
+  return corners(local).map((corner) => transformPoint(matrix, corner));
 }
 
 /**

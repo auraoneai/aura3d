@@ -462,6 +462,6 @@ describe("Minimal WebGL2 cube startup cost guardrail (0 B regression)", () => {
     expect(await builtStartupKB(STAGE_CUBE_CONSUMER)).toBeLessThanOrEqual(34.87);
     // `createAuraApp` returns its app synchronously whatever the scene is, so it also carries the facade that answers
     // `app.nodes`, `app.input`, `app.loading`, `app.physics` and the rest before the full runtime has loaded.
-    expect(await builtStartupKB(auraConsumer("cube"))).toBeLessThanOrEqual(50); // the ceiling cube-barrel-treeshake.test.ts sets for this consumer
+    expect(await builtStartupKB(auraConsumer("cube"))).toBeLessThanOrEqual(34.87);
   }, 180_000);
 });

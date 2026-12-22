@@ -1,5 +1,6 @@
 // PR 0b-1 carve-out (CONTRACTS.md §3.2) — verbatim move from agent-api/index.ts; 0 changed logic lines.
 
+import { definedOptions } from "./definedOptions.js";
 import type { AuraAssetRef, AuraColor, AuraEnvironmentMapPreset, AuraEnvironmentNode, AuraVec3 } from "./types.js";
 import type { AuraEnvironmentOptions } from "./types.js";
 import { AuraNodeBuilder } from "./builder.js";
@@ -129,24 +130,22 @@ export interface AuraHdriBuilder {
   }): AuraNodeBuilder<AuraEnvironmentNode>;
 }
 
+/** Fields every image-based source shares: strength, rotation, tint and whether it is drawn as the backdrop. */
+export const iblFields = (options: AuraEnvironmentOptionsV2, name: string, background: boolean) => ({
+  kind: "environment" as const,
+  name: options.name ?? name,
+  intensity: options.intensity ?? 1,
+  ...definedOptions(options, "diffuseIntensity", "specularIntensity", "rotation"),
+  background: options.background ?? background,
+  ...(options.color ? { color: options.color } : {})
+});
+
 /** User HDRI with the extended options (background on by default). */
 const buildHdriEnvironment = (options: AuraEnvironmentOptionsV2 & ({
   readonly texture: AuraAssetRef<"texture">;
   readonly reflectionTexture?: AuraAssetRef<"texture">;
 } | AuraHdriUrlOptions)): AuraNodeBuilder<AuraEnvironmentNode> => {
-  const source = resolveHdriSource(options);
-  return envV2({
-    kind: "environment",
-    environment: "hdri",
-    name: options.name ?? "hdri ibl environment",
-    intensity: options.intensity ?? 1,
-    ...source,
-    ...(options.diffuseIntensity !== undefined ? { diffuseIntensity: options.diffuseIntensity } : {}),
-    ...(options.specularIntensity !== undefined ? { specularIntensity: options.specularIntensity } : {}),
-    ...(options.rotation !== undefined ? { rotation: options.rotation } : {}),
-    ...(options.background !== undefined ? { background: options.background } : { background: true }),
-    ...(options.color ? { color: options.color } : {})
-  });
+  return envV2({ environment: "hdri", ...resolveHdriSource(options), ...iblFields(options, "hdri ibl environment", true) });
 };
 
 const hdriEnvironment: AuraHdriBuilder = buildHdriEnvironment;
@@ -180,30 +179,11 @@ export const prd02EnvironmentBuilders = {
     return buildHdriEnvironment({ ...options, background });
   },
   /** Real prebaked HDRI preset (§6.2); background on by default. */
-  preset: (name: AuraEnvironmentPresetName, options: AuraEnvironmentOptionsV2 = {}): AuraNodeBuilder<AuraEnvironmentNode> => envV2({
-    kind: "environment",
-    environment: "preset",
-    preset: name,
-    name: options.name ?? `${name} ibl environment`,
-    intensity: options.intensity ?? 1,
-    ...(options.diffuseIntensity !== undefined ? { diffuseIntensity: options.diffuseIntensity } : {}),
-    ...(options.specularIntensity !== undefined ? { specularIntensity: options.specularIntensity } : {}),
-    ...(options.rotation !== undefined ? { rotation: options.rotation } : {}),
-    ...(options.background !== undefined ? { background: options.background } : { background: true }),
-    ...(options.color ? { color: options.color } : {})
-  }),
+  preset: (name: AuraEnvironmentPresetName, options: AuraEnvironmentOptionsV2 = {}): AuraNodeBuilder<AuraEnvironmentNode> =>
+    envV2({ environment: "preset", preset: name, ...iblFields(options, `${name} ibl environment`, true) }),
   /** Code-generated RoomEnvironment probe; the implicit default (background off). */
-  neutral: (options: AuraEnvironmentOptionsV2 = {}): AuraNodeBuilder<AuraEnvironmentNode> => envV2({
-    kind: "environment",
-    environment: "neutral",
-    name: options.name ?? "neutral room environment",
-    intensity: options.intensity ?? 1,
-    ...(options.diffuseIntensity !== undefined ? { diffuseIntensity: options.diffuseIntensity } : {}),
-    ...(options.specularIntensity !== undefined ? { specularIntensity: options.specularIntensity } : {}),
-    ...(options.rotation !== undefined ? { rotation: options.rotation } : {}),
-    background: options.background ?? false,
-    ...(options.color ? { color: options.color } : {})
-  }),
+  neutral: (options: AuraEnvironmentOptionsV2 = {}): AuraNodeBuilder<AuraEnvironmentNode> =>
+    envV2({ environment: "neutral", ...iblFields(options, "neutral room environment", false) }),
   /** Explicit zero-IBL opt-out (stylized/unlit scenes). */
   none: (options: { readonly name?: string } = {}): AuraNodeBuilder<AuraEnvironmentNode> => envV2({
     kind: "environment",
@@ -221,21 +201,11 @@ export const prd02EnvironmentBuilders = {
     readonly update?: "once" | "on-demand" | { readonly everyNFrames: number };
     readonly include?: "sky-only" | "all";
   } = {}): AuraNodeBuilder<AuraEnvironmentNode> => envV2({
-    kind: "environment",
     environment: "capture",
-    name: options.name ?? "captured environment",
-    intensity: options.intensity ?? 1,
-    ...(options.diffuseIntensity !== undefined ? { diffuseIntensity: options.diffuseIntensity } : {}),
-    ...(options.specularIntensity !== undefined ? { specularIntensity: options.specularIntensity } : {}),
-    ...(options.rotation !== undefined ? { rotation: options.rotation } : {}),
-    ...(options.background !== undefined ? { background: options.background } : { background: true }),
-    ...(options.color ? { color: options.color } : {}),
+    ...iblFields(options, "captured environment", true),
     capture: {
       ...(options.position ? { position: options.position } : {}),
-      ...(options.resolution !== undefined ? { resolution: options.resolution } : {}),
-      ...(options.near !== undefined ? { near: options.near } : {}),
-      ...(options.far !== undefined ? { far: options.far } : {}),
-      ...(options.update !== undefined ? { update: options.update } : {}),
+      ...definedOptions(options, "resolution", "near", "far", "update"),
       include: options.include ?? "sky-only"
     }
   }),
@@ -270,19 +240,8 @@ export interface AuraStudioEnvironmentOptions extends AuraEnvironmentOptionsV2 {
 const studioBuilder = (options: AuraStudioEnvironmentOptions = {}): AuraNodeBuilder<AuraEnvironmentNode> => {
   if (options.preset !== "softbox") return studioAlias(options);
   const { preset: _preset, ...rest } = options;
-  return envV2({
-    kind: "environment",
-    environment: "preset",
-    preset: "softbox",
-    name: rest.name ?? "softbox studio ibl environment",
-    intensity: rest.intensity ?? 1,
-    ...(rest.diffuseIntensity !== undefined ? { diffuseIntensity: rest.diffuseIntensity } : {}),
-    ...(rest.specularIntensity !== undefined ? { specularIntensity: rest.specularIntensity } : {}),
-    ...(rest.rotation !== undefined ? { rotation: rest.rotation } : {}),
-    // Like the other studio aliases: the clear colour stays the backdrop unless the author asks for the probe behind.
-    background: rest.background ?? false,
-    ...(rest.color ? { color: rest.color } : {})
-  });
+  // Like the other studio aliases: the clear colour stays the backdrop unless the author asks for the probe behind.
+  return envV2({ environment: "preset", preset: "softbox", ...iblFields(rest, "softbox studio ibl environment", false) });
 };
 
 export const envSourceBuilders = {

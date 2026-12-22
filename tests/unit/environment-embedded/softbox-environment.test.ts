@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { environments, material, primitives, scene } from "../../../packages/engine/src/index.js";
 import { qrFlagsWithStudioGlass, resolveQrFlags } from "../../../packages/engine/src/contracts/flags.js";
 import { isStudioMaterial } from "../../../packages/engine/src/agent-api/nodes/studioMaterial.js";
-import { sceneUsesStudioGlass } from "../../../packages/engine/src/agent-api/nodes/scene.js";
+import { sceneUsesStudioGlass } from "../../../packages/engine/src/agent-api/nodes/sceneQueries.js";
 import { SOFTBOX_SPECULAR_GZIP_BASE64, SOFTBOX_SPECULAR_SHA256, SOFTBOX_SH9 } from "../../../packages/rendering/src/environment/softboxEmbedded.js";
 import { readRgb9e5Cube } from "../../../packages/rendering/src/environment/Rgb9e5Cube.js";
 import { NEUTRAL_FLOOR_RADIANCE } from "../../../packages/rendering/src/environment/probeBuild.js";

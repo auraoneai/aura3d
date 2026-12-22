@@ -77,7 +77,7 @@ Objects: {
  Video: 21, "Video::base", "Clip" {
   Type: "Clip"
   RelativeFilename: "base.png"
-  Content: "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAG0lEQVR42mN4FqDx/9cdm/8wmgGZA6IZCKoAAMcnK3FCGp9iAAAAAElFTkSuQmCC"
+  Content: "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAT0lEQVR4AQFEALv/AOZQKP/63Dz/5lAo//rcPP8A+tw8/+ZQKP/63Dz/5lAo/wDmUCj/+tw8/+ZQKP/63Dz/APrcPP/mUCj/+tw8/+ZQKP/HJytxnwPIbwAAAABJRU5ErkJggg=="
  }
  Texture: 22, "Texture::detail", "" {
   Type: "TextureVideoClip"
@@ -91,7 +91,7 @@ Objects: {
  Video: 23, "Video::detail", "Clip" {
   Type: "Clip"
   RelativeFilename: "detail.png"
-  Content: "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAGUlEQVR42mNgYGD4rxH1/z+cRuEAaQaCKgCexRv5tTMIAwAAAABJRU5ErkJggg=="
+  Content: "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAT0lEQVR4AQFEALv/AAAAAP8oWv//AAAA/yha//8AKFr//wAAAP8oWv//AAAA/wAAAAD/KFr//wAAAP8oWv//ACha//8AAAD/KFr//wAAAP+exRv5c1mxqQAAAABJRU5ErkJggg=="
  }
 }
 Connections: {

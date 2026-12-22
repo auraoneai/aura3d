@@ -1,20 +1,13 @@
 /**
  * `app.compute` before the compute module is loaded: a surface that reports `available: false` and throws
  * `compute-requires-webgpu` until a WebGPU device is bound, and forwards to the real surface (nodes/compute.ts)
- * once that module has registered its factory or `ensureLoaded()` imported it. A leaf module shared by the core
- * app and the lazily mounted `createAuraApp` facade (so an unmounted or headless app has a working `app.compute`).
+ * once that module has registered its factory or `ensureLoaded()` imported it. The lazily
+ * mounted `createAuraApp` facade answers the same way before its core app exists (deferredFullApp.ts).
  */
 import type { AuraBackend } from "../nodes/types.js";
 import type { AuraComputeDeviceSource, AuraComputeSurface } from "../nodes/compute.js";
 import { AuraRuntimeError } from "./errors.js";
-
-/** Global registry slot nodes/compute.ts fills with `createComputeSurface` when it is evaluated. */
-export const COMPUTE_SURFACE_FACTORY = Symbol.for("aura3d.compute.surfaceFactory");
-
-export type ComputeSurfaceFactory = (
-  backend: () => AuraBackend | "unmounted",
-  selectedDevice?: () => AuraComputeDeviceSource | undefined
-) => AuraComputeSurface;
+import { COMPUTE_SURFACE_FACTORY, type ComputeSurfaceFactory } from "./computeSurfaceFactory.js";
 
 export function createLazyComputeSurface(
   backend: () => AuraBackend | "unmounted",

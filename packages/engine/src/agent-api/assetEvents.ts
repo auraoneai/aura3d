@@ -2,22 +2,19 @@
  * before starting so that interleaved asynchronous loads cannot change owner.
  */
 import type { AuraAssetErrorEvent, AuraAssetProgressEvent } from "./nodes/types/runtime.js";
+import {
+  assetEventChannels, bindAssetEventChannel, openAssetEventChannel, unbindAssetEventChannel,
+  type AuraAppAssetEventChannel, type AuraAppAssetEventHandlers
+} from "./assetEventChannel.js";
 import { redactAssetUrl } from "@aura3d/assets/request-policy";
 import { formatDiagnosticError, sanitizeDiagnosticText } from "./sanitizeDiagnostics.js";
 
-export interface AuraAppAssetEventHandlers {
-  readonly onAssetProgress?: (event: AuraAssetProgressEvent) => void;
-  readonly onAssetError?: (event: AuraAssetErrorEvent) => void;
-}
+export type { AuraAppAssetEventHandlers } from "./assetEventChannel.js";
 
 /** A channel is owned by one app, and does not keep delivering after disposal. */
-export interface AuraAppAssetEventScope {
-  /** Aborted when this owner closes, independently of every other app. */
-  readonly signal: AbortSignal;
-  subscribe(handlers: AuraAppAssetEventHandlers): () => void;
+export interface AuraAppAssetEventScope extends AuraAppAssetEventChannel {
   emitProgress(event: AuraAssetProgressEvent): void;
   emitError(event: AuraAssetErrorEvent): void;
-  dispose(): void;
 }
 
 function safeString(value: string): string {
@@ -75,61 +72,44 @@ function safeError(event: AuraAssetErrorEvent): AuraAssetErrorEvent {
  * in-flight request: `dispose` clears subscribers and suppresses late events.
  */
 export function createAppAssetEventScope(initial?: AuraAppAssetEventHandlers): AuraAppAssetEventScope {
-  const handlers = new Set<AuraAppAssetEventHandlers>();
-  const controller = new AbortController();
-  let disposed = false;
-  if (initial?.onAssetProgress || initial?.onAssetError) handlers.add(initial);
+  return withEmitters(openAssetEventChannel(initial));
+}
 
-  return {
-    signal: controller.signal,
-    subscribe(listener) {
-      if (disposed || (!listener.onAssetProgress && !listener.onAssetError)) return () => {};
-      handlers.add(listener);
-      return () => { handlers.delete(listener); };
-    },
-    emitProgress(event) {
-      if (disposed) return;
+/** The channel with its emitting side, which redacts every event. An app facade opens its channel without it. */
+export function withEmitters(channel: AuraAppAssetEventChannel): AuraAppAssetEventScope {
+  if ("emitProgress" in channel) return channel as AuraAppAssetEventScope;
+  const { handlers, signal } = channel;
+  return Object.assign(channel, {
+    emitProgress(event: AuraAssetProgressEvent) {
+      if (signal.aborted) return;
       const safe = safeProgress(event);
       for (const listener of [...handlers]) {
-        if (disposed) break;
+        if (signal.aborted) break;
         try { listener.onAssetProgress?.(safe); } catch { /* Listener failure must not fail a request. */ }
       }
     },
-    emitError(event) {
-      if (disposed) return;
+    emitError(event: AuraAssetErrorEvent) {
+      if (signal.aborted) return;
       const safe = safeError(event);
       for (const listener of [...handlers]) {
-        if (disposed) break;
+        if (signal.aborted) break;
         try { listener.onAssetError?.(safe); } catch { /* Other subscribers still receive the event. */ }
       }
-    },
-    dispose() {
-      if (disposed) return;
-      disposed = true;
-      handlers.clear();
-      controller.abort();
     }
-  };
+  });
 }
 
-const appScopes = new WeakMap<object, AuraAppAssetEventScope>();
-
 /** Associates a unique app with its channel after the app object is created. */
-export function bindAppAssetEventScope(app: object, scope: AuraAppAssetEventScope): void {
-  const previous = appScopes.get(app);
-  if (previous && previous !== scope) previous.dispose();
-  appScopes.set(app, scope);
+export function bindAppAssetEventScope(app: object, scope: AuraAppAssetEventChannel): void {
+  bindAssetEventChannel(app, withEmitters(scope));
 }
 
 export function assetEventScopeForApp(app: object): AuraAppAssetEventScope | undefined {
-  return appScopes.get(app);
+  const channel = assetEventChannels.get(app);
+  return channel && withEmitters(channel);
 }
 
-export function unbindAppAssetEventScope(app: object): void {
-  const scope = appScopes.get(app);
-  appScopes.delete(app);
-  scope?.dispose();
-}
+export { unbindAssetEventChannel as unbindAppAssetEventScope };
 
 // Compatibility channel for explicitly registered standalone listeners. App
 // handlers never subscribe here, and unowned requests never reach an app.

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { AuraClipGroup, clipping, createArchitectureKit, material, placedBounds, primitives, scene } from "../../../packages/engine/src/public/index";
-import { getMaterialClipping, getSceneClipping } from "../../../packages/engine/src/agent-api/nodes/scene";
+import { getMaterialClipping } from "../../../packages/engine/src/agent-api/nodes/scene";
+import { getSceneClipping } from "../../../packages/engine/src/agent-api/nodes/sceneQueries";
 import { createProductionRuntimePrimitiveEntries } from "../../../packages/engine/src/agent-api/compiler/primitives";
 import { createProductionRuntimeRendererInput } from "../../../packages/engine/src/agent-api/compiler/renderInput";
 import { auraAssetRefBrand } from "../../../packages/engine/src/agent-api/nodes/assets";

@@ -94,8 +94,9 @@ export interface AuraAreaLightOptions {
   readonly anisotropy?: number;
   /**
    * Cast a soft shadow through the local shadow atlas (physical lighting path): a 120 degree tile from the emitter
-   * centre along its direction, receiver filtering widened with the emitter size. Not with `twoSided`, and a `sphere`
-   * casts along `direction` only. Counts toward the local shadow budget (`shadows.atlas` / quality tier).
+   * centre along its direction, receiver filtering widened with the emitter size. A `twoSided` emitter casts to both sides through two
+   * opposite tiles; a `sphere` casts along `direction` only. Counts toward the local shadow budget (`shadows.atlas` /
+   * quality tier), one entry per tile.
    */
   readonly shadow?: boolean | import("../../contracts/lighting.js").AuraLocalShadowOptions;
 }

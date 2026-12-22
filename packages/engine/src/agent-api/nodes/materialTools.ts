@@ -1,7 +1,8 @@
 // PRD-15 Phase 3 carve-out (CONTRACTS.md §3.2) — verbatim move from agent-api/index.ts; 0 changed logic lines.
 
 import type { AuraProceduralTextureKind, AuraProceduralTextureSpec, AuraMaterialSpec, AuraMaterialInspectorParameter, AuraMaterialInspectorPanel, AuraMaterialCapabilityFeatureId, AuraMaterialCapabilityFeature, AuraMaterialCapabilityDiagnostics, AuraMaterialCapabilityInput, AuraSceneNode, AuraModelNode, AuraPrimitiveNode, AuraSceneSnapshot } from "./types.js";
-import { flattenSceneNodes, parsePureAuraColorSrgb } from "../sceneMathCore.js";
+import { flattenSceneNodes } from "../sceneMathCore.js";
+import { parsePureAuraColorSrgb } from "../textureRefPure.js";
 
 function clampMaterialScalar(value: number | undefined, fallback: number, min = 0, max = 1): number {
   if (!Number.isFinite(value)) return fallback;

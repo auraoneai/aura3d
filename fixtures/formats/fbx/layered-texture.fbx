@@ -75,7 +75,7 @@ Objects: {
  Video: 21, "Video::tint", "Clip" {
   Type: "Clip"
   RelativeFilename: "tint.png"
-  Content: "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAANklEQVR42mP4/5/hPz4MJFX+48NABZ7/8WGggtz/+DBQwaT/+DBQwbb/+DBQwe3/+DDIL3gBAPfs3yEPGxewAAAAAElFTkSuQmCC"
+  Content: "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAABE0lEQVR4AQEIAff+AP//AP///wD///8A////AP///wD///8A////AP///wD/AP//JP///yT///8k////JP///yT///8k////JP///yT/AP//Sf///0n///9J////Sf///0n///9J////Sf///0n/AP//bf///23///9t////bf///23///9t////bf///23/AP//kv///5L///+S////kv///5L///+S////kv///5L/AP//tv///7b///+2////tv///7b///+2////tv///7b/AP//2////9v////b////2////9v////b////2////9v/AP//////////////////////////////////////////9+zfIfapX+sAAAAASUVORK5CYII="
  }
  Texture: 22, "Texture::stripes", "" {
   Type: "TextureVideoClip"
@@ -89,7 +89,7 @@ Objects: {
  Video: 23, "Video::stripes", "Clip" {
   Type: "Clip"
   RelativeFilename: "stripes.png"
-  Content: "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAFElEQVR42mNgYPj/Hw0zoOIRoQAAAcZfoVY030UAAAAASUVORK5CYII="
+  Content: "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAABE0lEQVR4AQEIAff+AAAA//8AAP//AAD//wAA//8AAP8AAAD/AAAA/wAAAP8AAAAA//8AAP//AAD//wAA//8AAP8AAAD/AAAA/wAAAP8AAAAA//8AAP//AAD//wAA//8AAP8AAAD/AAAA/wAAAP8AAAAA//8AAP//AAD//wAA//8AAP8AAAD/AAAA/wAAAP8AAAAA//8AAP//AAD//wAA//8AAP8AAAD/AAAA/wAAAP8AAAAA//8AAP//AAD//wAA//8AAP8AAAD/AAAA/wAAAP8AAAAA//8AAP//AAD//wAA//8AAP8AAAD/AAAA/wAAAP8AAAAA//8AAP//AAD//wAA//8AAP8AAAD/AAAA/wAAAP8AAcZfoSwqDDUAAAAASUVORK5CYII="
  }
  Texture: 24, "Texture::checker", "" {
   Type: "TextureVideoClip"
@@ -103,7 +103,7 @@ Objects: {
  Video: 25, "Video::checker", "Clip" {
   Type: "Clip"
   RelativeFilename: "checker.png"
-  Content: "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAHklEQVR42mP4DwV35OTAGJ3PQFABLgkYIKxgELgBADnUwmGIAtFSAAAAAElFTkSuQmCC"
+  Content: "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAABE0lEQVR4AQEIAff+AP//////////3B4e/9weHv///////////9weHv/cHh7/AP//////////3B4e/9weHv///////////9weHv/cHh7/ANweHv/cHh7////////////cHh7/3B4e////////////ANweHv/cHh7////////////cHh7/3B4e////////////AP//////////3B4e/9weHv///////////9weHv/cHh7/AP//////////3B4e/9weHv///////////9weHv/cHh7/ANweHv/cHh7////////////cHh7/3B4e////////////ANweHv/cHh7////////////cHh7/3B4e////////////OdTCYeE38vsAAAAASUVORK5CYII="
  }
 }
 Connections: {

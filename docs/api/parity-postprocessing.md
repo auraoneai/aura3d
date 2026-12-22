@@ -493,10 +493,9 @@ WebGPU values of the dark side of a test differ from the WebGL2 ones by a few un
   `a3dWriteSsrMaterialPbr` in WGSL; see [glsl-chunks.md](glsl-chunks.md)). When a frame has no material guides
   (deferred frames, splats, scalar volumes, or unguided custom-only scenes), S3 falls back to the frame-wide roughness
   hint and records `POST_SSR_MATERIAL_INPUTS_UNAVAILABLE` in `app.diagnostics().post.skipped`.
-- **WebGPU TAA:** native WebGPU temporal resolve (`validateWebGPUTemporalInputs`, `webgpuTaaResolveUniforms`,
-  `WEBGPU_TAA_V2_RESOLVE_FRAGMENT`) runs for eligible single-sample frames (`webgpuTaaEligible`: `sampleCount === 1`,
-  `execution !== "cpu-deterministic"`, live non-aliasing velocity/history/depth targets). Multisampled frames and
-  `cpu-deterministic` frames remain ineligible on WebGPU and report `"taa"` in `webgpuDepthStagesMissing`.
+- **WebGPU TAA:** the native WebGPU temporal resolve runs for single-sample frames (`webgpuTaaEligible`) that are not
+  `cpu-deterministic`. TAA is the default on `medium`, `high` and `ultra` on both backends, with exact velocity for rigid,
+  instanced, skinned, morphed and batched objects. See [temporal anti-aliasing](../rendering/postprocess.md#temporal-anti-aliasing).
 - **Verification boundary:** unit and mock/software tests cover these paths
   (`tests/unit/rendering/native-webgpu-ssr.test.ts`, `ssr-material-guides.test.ts`, `custom-ssr-guides-wgsl.test.ts`,
-  `native-webgpu-taa-root.test.ts`); real-GPU hardware qualification remains open until the 6.1 candidate passes.
+  `native-webgpu-taa-root.test.ts`), and the TAA cases were captured on a real Apple GPU on both backends.

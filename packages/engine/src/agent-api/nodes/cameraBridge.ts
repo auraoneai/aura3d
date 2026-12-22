@@ -5,6 +5,7 @@
 // Full-engine & Vitest consumers install the complete `camera` namespace automatically via
 // `public/fullSurface.ts` and `nodes/camera.ts`.
 
+import { definedOptions } from "./definedOptions.js";
 import type { AuraCameraSpec } from "./types.js";
 import type {
   AuraPerspectiveCameraOptions,
@@ -37,16 +38,11 @@ function requireCameraExt<K extends keyof CameraFullExtensions>(key: K): CameraF
 }
 
 function resolveShift(options: AuraPerspectiveShiftOptions): AuraPerspectiveShiftOptions {
-  if (options.shiftX !== undefined && !Number.isFinite(options.shiftX)) {
-    throw new RangeError(`camera.perspective: shiftX must be a finite number (got ${String(options.shiftX)}).`);
+  const shift = definedOptions(options, "shiftX", "shiftY");
+  for (const [key, value] of Object.entries(shift)) {
+    if (!Number.isFinite(value)) throw new RangeError(`camera.perspective: ${key} must be a finite number (got ${String(value)}).`);
   }
-  if (options.shiftY !== undefined && !Number.isFinite(options.shiftY)) {
-    throw new RangeError(`camera.perspective: shiftY must be a finite number (got ${String(options.shiftY)}).`);
-  }
-  return {
-    ...(options.shiftX !== undefined ? { shiftX: options.shiftX } : {}),
-    ...(options.shiftY !== undefined ? { shiftY: options.shiftY } : {})
-  };
+  return shift;
 }
 
 export function perspective(options: AuraPerspectiveCameraOptions = {}): AuraPerspectiveCameraSpec {
@@ -56,15 +52,9 @@ export function perspective(options: AuraPerspectiveCameraOptions = {}): AuraPer
     position: options.position ?? [0, 1.4, 4],
     target: options.target ?? [0, 0.8, 0],
     fov: options.fov ?? 45,
-    ...(options.up !== undefined ? { up: options.up } : {}),
-    ...(options.roll !== undefined ? { roll: options.roll } : {}),
-    ...(options.viewOffset !== undefined ? { viewOffset: options.viewOffset } : {}),
-    ...(options.focalLength !== undefined ? { focalLength: options.focalLength } : {}),
-    ...(options.filmGauge !== undefined ? { filmGauge: options.filmGauge } : {}),
-    ...(options.filmOffset !== undefined ? { filmOffset: options.filmOffset } : {}),
+    ...definedOptions(options, "up", "roll", "viewOffset", "focalLength", "filmGauge", "filmOffset"),
     ...resolveShift(options),
-    ...(options.depth !== undefined ? { depth: options.depth } : {}),
-    ...(options.layers !== undefined ? { layers: options.layers } : {})
+    ...definedOptions(options, "depth", "layers")
   };
 }
 
@@ -80,16 +70,7 @@ export function orbit(options: Omit<AuraCameraSpec, "mode"> = {}): AuraCameraSpe
     target,
     distance,
     fov: options.fov ?? 45,
-    ...(options.autoRotate !== undefined ? { autoRotate: options.autoRotate } : {}),
-    ...(options.captureTime !== undefined ? { captureTime: options.captureTime } : {}),
-    ...(options.up !== undefined ? { up: options.up } : {}),
-    ...(options.roll !== undefined ? { roll: options.roll } : {}),
-    ...(options.viewOffset !== undefined ? { viewOffset: options.viewOffset } : {}),
-    ...(options.focalLength !== undefined ? { focalLength: options.focalLength } : {}),
-    ...(options.filmGauge !== undefined ? { filmGauge: options.filmGauge } : {}),
-    ...(options.filmOffset !== undefined ? { filmOffset: options.filmOffset } : {}),
-    ...(options.depth !== undefined ? { depth: options.depth } : {}),
-    ...(options.layers !== undefined ? { layers: options.layers } : {})
+    ...definedOptions(options, "autoRotate", "captureTime", "up", "roll", "viewOffset", "focalLength", "filmGauge", "filmOffset", "depth", "layers")
   };
 }
 

@@ -177,21 +177,30 @@ and the texture options `-o`, `-s` and `-clamp`. Other statements, including `Ks
 
 ### FBX
 
-Read: ASCII and binary files of version 7000 to 7999, polygons of any size
-(triangulated), normals, the first UV set, the first vertex colour set, materials with
-PNG or JPEG textures in the diffuse, normal (or bump) and emissive slots, skin clusters,
-and animation stacks on translation, rotation and scale.
+Read, from ASCII and binary files of version 7000 to 7999:
 
-Reported as diagnostics and not converted: blend shapes, cameras and lights, geometry
-that is not a polygon mesh, further UV and colour sets, textures in other slots or
-other image formats, and animated pivots. Constraints are ignored without a diagnostic.
+- polygon meshes of any face size, NURBS surfaces, patches and lines, with normals, colour sets and up to eight UV sets per
+  material;
+- skinning, blend shapes with in-between shapes, animation stacks and animated pivots;
+- aim, parent, position, rotation and scale constraints, single-chain IK and HumanIK characters, baked into the animation;
+- cameras and lights (lights need `model(asset, { embeddedLights: true })`);
+- every texture slot, layered textures and vector displacement, from embedded or external PNG, JPEG, TGA, TIFF, BMP and PSD
+  files;
+- Phong reflection maps, added over the PBR shading. A reflection colour with no map reflects the scene's environment.
+
+Reported as diagnostics: custom plug-in constraints (the file holds no solver for them), a HumanIK character with no source
+rig, and UV layers beyond eight on one material.
+
+Two import fixes in 6.5 can change models you imported before: rotations on more than one axis are now combined in the right
+order, and the default axis conversion no longer mirrors the scene. Re-run `assets convert` or re-check any FBX you had
+corrected by hand.
 
 Two models with the same name keep their own geometry; the second mesh is named
 `Name_1`.
 
 ### USD
 
-`USDLoader` reads USDA text and USDZ packages. A USDZ written by `exportUSDZ` reads
+`USDLoader` reads USDA text, USDC binary crates and USDZ packages. A USDZ written by `exportUSDZ` reads
 back with every mesh in place.
 
 ## Exporting

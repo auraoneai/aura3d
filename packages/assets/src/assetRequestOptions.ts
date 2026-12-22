@@ -6,6 +6,16 @@ const REQUEST_OPTION_KEYS = [
   "allowedOrigins", "sourceOrigin", "expectedUrl", "maxBytes", "integrity", "securityContext", "resolveDependency"
 ] as const;
 
+/** Containers a caller could still change after the request started. */
+const COPY_OPTION: { readonly [key: string]: ((value: never) => unknown) | undefined } = {
+  headers: copyHeaders,
+  allowedOrigins: (origins: readonly string[]) => [...origins],
+  integrity: (integrity: AssetIntegrity) => ({
+    ...integrity,
+    ...(integrity.dependencies === undefined ? {} : { dependencies: { ...integrity.dependencies } })
+  })
+};
+
 /**
  * Merge only transport settings; an omitted request setting does not erase a
  * context default. Mutable policy containers are copied when a request starts
@@ -27,22 +37,8 @@ export function mergeAssetRequestOptions(
   for (const key of REQUEST_OPTION_KEYS) {
     const value = overrides[key] === undefined ? defaults[key] : overrides[key];
     if (value === undefined) continue;
-    if (key === "securityContext") {
-      validateAssetSecurityContext(value);
-      result[key] = value;
-    } else if (key === "headers") {
-      result[key] = copyHeaders(value as HeadersInit);
-    } else if (key === "allowedOrigins") {
-      result[key] = [...value as readonly string[]];
-    } else if (key === "integrity") {
-      const integrity = value as AssetIntegrity;
-      result[key] = {
-        ...integrity,
-        ...(integrity.dependencies === undefined ? {} : { dependencies: { ...integrity.dependencies } })
-      };
-    } else {
-      result[key] = value;
-    }
+    if (key === "securityContext") validateAssetSecurityContext(value);
+    result[key] = COPY_OPTION[key]?.(value as never) ?? value;
   }
   return result as AssetRequestOptions;
 }

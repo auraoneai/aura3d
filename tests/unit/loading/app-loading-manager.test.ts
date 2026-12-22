@@ -2,7 +2,8 @@ import { describe, expect, test } from "vitest";
 import { createAuraApp, model, scene } from "../../../packages/engine/src";
 import { createAppAssetEventScope } from "../../../packages/engine/src/agent-api/assetEvents";
 import type { AssetRequestOptions } from "../../../packages/assets/src/AssetLoader";
-import { applyAppLoadingToModel, beginAppLoadingItem, bindAppLoading, createAppLoading, type AuraLoadingHandlers } from "../../../packages/engine/src/agent-api/loading/appLoading";
+import { bindAppLoading, createAppLoading, type AuraLoadingHandlers } from "../../../packages/engine/src/agent-api/loading/appLoading";
+import { applyAppLoadingToModel, beginAppLoadingItem } from "../../../packages/engine/src/agent-api/loading/appLoadingRequests";
 
 function recorder(): { readonly log: string[]; readonly handlers: AuraLoadingHandlers } {
   const log: string[] = [];

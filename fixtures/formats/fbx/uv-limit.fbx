@@ -98,7 +98,7 @@ Objects: {
  Video: 21, "Video::t0", "Clip" {
   Type: "Clip"
   RelativeFilename: "t0.png"
-  Content: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEElEQVR42mNg+J/yH4xhDABRFgmJ4J9zDAAAAABJRU5ErkJggg=="
+  Content: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAHUlEQVR4AQESAO3/AAD/ZP8A/2T/AAD/ZP8A/2T/URYJib5X2ZsAAAAASUVORK5CYII="
  }
  Texture: 22, "Texture::t1", "" {
   Type: "TextureVideoClip"
@@ -112,7 +112,7 @@ Objects: {
  Video: 23, "Video::t1", "Clip" {
   Type: "Clip"
   RelativeFilename: "t1.png"
-  Content: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEUlEQVR42mMwup7yH4QZYAwAU1oJsQU0lNwAAAAASUVORK5CYII="
+  Content: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAHUlEQVR4AQESAO3/ADLXZP8y12T/ADLXZP8y12T/U1oJsYwGV1oAAAAASUVORK5CYII="
  }
  Texture: 24, "Texture::t2", "" {
   Type: "TextureVideoClip"
@@ -126,7 +126,7 @@ Objects: {
  Video: 25, "Video::t2", "Clip" {
   Type: "Clip"
   RelativeFilename: "t2.png"
-  Content: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEUlEQVR42mNIWZ/yH4QZYAwAVZ4J2aRQbm0AAAAASUVORK5CYII="
+  Content: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAHUlEQVR4AQESAO3/AGSvZP9kr2T/AGSvZP9kr2T/VZ4J2f28R6EAAAAASUVORK5CYII="
  }
  Texture: 26, "Texture::t3", "" {
   Type: "TextureVideoClip"
@@ -140,7 +140,7 @@ Objects: {
  Video: 27, "Video::t3", "Clip" {
   Type: "Clip"
   RelativeFilename: "t3.png"
-  Content: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEUlEQVR42mOY1p7yH4QZYAwAV+IKAUhQpsUAAAAASUVORK5CYII="
+  Content: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAHUlEQVR4AQESAO3/AJaHZP+Wh2T/AJaHZP+Wh2T/V+IKAWs7fCIAAAAASUVORK5CYII="
  }
  Texture: 28, "Texture::t4", "" {
   Type: "TextureVideoClip"
@@ -154,7 +154,7 @@ Objects: {
  Video: 29, "Video::t4", "Clip" {
   Type: "Clip"
   RelativeFilename: "t4.png"
-  Content: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEUlEQVR42mM4EZ/yH4QZYAwAWiYKKawPgc8AAAAASUVORK5CYII="
+  Content: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAHUlEQVR4AQESAO3/AMhfZP/IX2T/AMhfZP/IX2T/WiYKKSFObmMAAAAASUVORK5CYII="
  }
 }
 Connections: {

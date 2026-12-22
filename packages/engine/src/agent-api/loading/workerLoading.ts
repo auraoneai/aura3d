@@ -1,7 +1,8 @@
 import { mergeAssetRequestOptions } from "@aura3d/assets/runtime";
 import type { AssetRequestOptions } from "@aura3d/assets/browser";
 import type { AuraAppAssetEventScope } from "../assetEvents.js";
-import { applyAppLoadingToModel, beginAppLoadingItem, type AppLoading, type AppLoadingItemToken } from "./appLoading.js";
+import { type AppLoading, type AppLoadingItemToken } from "./appLoading.js";
+import { applyAppLoadingToModel, beginAppLoadingItem } from "./appLoadingRequests.js";
 
 export type LoadingEvent =
   | { type: "loading-resolve"; id: 0; key: number; url: string; dependency: boolean }

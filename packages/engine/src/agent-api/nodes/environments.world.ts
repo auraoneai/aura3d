@@ -3,7 +3,7 @@
 /**
  * PRD-10 §7.1.2 — `environments.outdoor/room/space/underwater`.
  *
- * Flag on (`A3D_QR_WORLD_BIOME`): each emits a `biome` node with
+ * Flag on (`A3D_QR_WORLD_BIOME`, the default): each emits a `biome` node with
  * `scope:"environment"` — sky/sun/fog untouched, only the C-09 env source
  * resolves. Flag off: the builder emits `environments.studio()` instead and
  * records an `option-ignored` degradation the flag-on compile drains via

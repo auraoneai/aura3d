@@ -1,30 +1,32 @@
 // PRD-15 Phase 3 carve-out (CONTRACTS.md §3.2) — verbatim move from agent-api/index.ts; 0 changed logic lines.
 
+import { definedOptions } from "./definedOptions.js";
 import type { AuraBuiltinPrimitive, AuraPrimitiveOptions, AuraPrimitiveNode, AuraPrimitiveParams } from "./types.js";
 import { AuraNodeBuilder } from "./builder.js";
 import { AuraRuntimeError } from "../../contracts/runtimeError.js";
 import { ignoredOptionsNote, materialIgnoredOptions } from "./optionDiagnostics.js";
 import { assertValidPivot } from "../pivotGuard.js";
 
+const words = <T extends string>(list: string): readonly T[] => list.split(" ") as T[];
+
 /** Require every builtin generator to declare the parameters it consumes. */
 const PRIMITIVE_PARAM_KEYS: Readonly<Record<AuraBuiltinPrimitive, readonly (keyof AuraPrimitiveParams)[]>> = {
-  cone: ["radius", "radiusBottom", "height", "radialSegments", "heightSegments", "openEnded", "thetaStart", "thetaLength"],
-  circle: ["radius", "radialSegments", "thetaSegments", "thetaStart", "thetaLength"],
-  ring: ["radius", "innerRadius", "outerRadius", "radialSegments", "thetaSegments", "phiSegments", "thetaStart", "thetaLength"],
-  tube: ["path", "tubularSegments", "radialSegments", "radius", "closed"],
-  extrude: ["shape", "curveSegments", "extrusionMode", "steps", "depth", "bevelEnabled", "bevelThickness", "bevelSize",
-    "bevelOffset", "bevelSegments", "path", "extrudePath", "uvGenerator"],
-  shape: ["shape", "curveSegments"],
-  torusKnot: ["tubularSegments", "radialSegments", "radius", "tubeRadius", "tube", "p", "q"],
-  polyhedron: ["variant", "radius", "detail"],
-  roundedBox: ["widthSegments", "radialSegments", "radius", "uvLayout"],
-  lathe: ["points", "phiStart", "phiLength", "radialSegments", "segments"],
-  box: ["widthSegments", "heightSegments", "depthSegments", "materialGroups"],
-  sphere: ["widthSegments", "heightSegments", "phiStart", "phiLength", "thetaStart", "thetaLength"],
-  plane: ["widthSegments", "heightSegments", "orientation"],
-  cylinder: ["radialSegments", "heightSegments", "radiusTop", "radiusBottom", "openEnded", "thetaStart", "thetaLength", "materialGroups"],
-  capsule: ["radialSegments", "capSegments", "heightSegments", "bodyHeight", "radius"],
-  torus: ["radialSegments", "tubularSegments", "tube", "radius", "arc", "thetaStart", "thetaLength"]
+  cone: words<keyof AuraPrimitiveParams>("radius radiusBottom height radialSegments heightSegments openEnded thetaStart thetaLength"),
+  circle: words<keyof AuraPrimitiveParams>("radius radialSegments thetaSegments thetaStart thetaLength"),
+  ring: words<keyof AuraPrimitiveParams>("radius innerRadius outerRadius radialSegments thetaSegments phiSegments thetaStart thetaLength"),
+  tube: words<keyof AuraPrimitiveParams>("path tubularSegments radialSegments radius closed"),
+  extrude: words<keyof AuraPrimitiveParams>("shape curveSegments extrusionMode steps depth bevelEnabled bevelThickness bevelSize bevelOffset bevelSegments path extrudePath uvGenerator"),
+  shape: words<keyof AuraPrimitiveParams>("shape curveSegments"),
+  torusKnot: words<keyof AuraPrimitiveParams>("tubularSegments radialSegments radius tubeRadius tube p q"),
+  polyhedron: words<keyof AuraPrimitiveParams>("variant radius detail"),
+  roundedBox: words<keyof AuraPrimitiveParams>("widthSegments radialSegments radius uvLayout"),
+  lathe: words<keyof AuraPrimitiveParams>("points phiStart phiLength radialSegments segments"),
+  box: words<keyof AuraPrimitiveParams>("widthSegments heightSegments depthSegments materialGroups"),
+  sphere: words<keyof AuraPrimitiveParams>("widthSegments heightSegments phiStart phiLength thetaStart thetaLength"),
+  plane: words<keyof AuraPrimitiveParams>("widthSegments heightSegments orientation"),
+  cylinder: words<keyof AuraPrimitiveParams>("radialSegments heightSegments radiusTop radiusBottom openEnded thetaStart thetaLength materialGroups"),
+  capsule: words<keyof AuraPrimitiveParams>("radialSegments capSegments heightSegments bodyHeight radius"),
+  torus: words<keyof AuraPrimitiveParams>("radialSegments tubularSegments tube radius arc thetaStart thetaLength")
 };
 
 const SIZE_HINT: Readonly<Record<string, string>> = {
@@ -58,12 +60,9 @@ export function assertUnitPrimitiveParams(primitiveName: AuraPrimitiveNode["prim
  * (for example `segments`, `radius`, `color`, or the `instances.*`-only `transforms`)
  * used to be dropped silently; it is now reported as OPTION_IGNORED.
  */
-export const PRIMITIVE_OPTION_KEYS: readonly string[] = [
-  "name", "position", "pivot", "rotation", "scale", "lookAt", "rotationOrder", "quaternion",
-  "renderOrder", "frustumCulled", "layers", "userData",
-  "material", "size", "castShadow", "receiveShadow", "physics",
-  "instances", "instanceColors", "geometry", "text3D", "lod", "params"
-];
+export const PRIMITIVE_OPTION_KEYS: readonly string[] = words(
+  "name position pivot rotation scale lookAt rotationOrder quaternion renderOrder frustumCulled layers userData material size castShadow receiveShadow physics instances instanceColors geometry text3D lod params"
+);
 
 /** `instances.<kind>` reads the primitive options plus its `transforms` / `colors` pair (anim-phys-07). */
 export const INSTANCED_PRIMITIVE_OPTION_KEYS: readonly string[] = [...PRIMITIVE_OPTION_KEYS, "transforms", "colors"];
@@ -107,12 +106,7 @@ export function primitive(primitiveName: AuraPrimitiveNode["primitive"], options
     lookAt: options.lookAt,
     // Transform extras: the compiler reads these off the node (renderInput.ts, sceneGraph.ts)
     // but the builder used to drop them. Spread only when set so node JSON is unchanged otherwise.
-    ...(options.rotationOrder !== undefined ? { rotationOrder: options.rotationOrder } : {}),
-    ...(options.quaternion !== undefined ? { quaternion: options.quaternion } : {}),
-    ...(options.renderOrder !== undefined ? { renderOrder: options.renderOrder } : {}),
-    ...(options.frustumCulled !== undefined ? { frustumCulled: options.frustumCulled } : {}),
-    ...(options.layers !== undefined ? { layers: options.layers } : {}),
-    ...(options.userData !== undefined ? { userData: options.userData } : {}),
+    ...definedOptions(options, "rotationOrder", "quaternion", "renderOrder", "frustumCulled", "layers", "userData"),
     ...ignored,
     material: options.material,
     size: options.size,

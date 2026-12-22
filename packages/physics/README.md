@@ -36,7 +36,7 @@ void run();
 - **Physical controllers:** `PhysicsCharacterController`, `PhysicsVehicleController` (created from a `PhysicsWorld`).
 - **Authored-unit game motion:** `KinematicWorld`, `KinematicBody`, `HitboxWorld`, hitbox, hurtbox, pushbox and guardbox volumes, `FightingCharacterController`, `ArcadeCharacterController`, arcade vehicle telemetry samplers.
 - **Geometry:** `MeshBVH`, `createMeshSurfaceQuery`, SDF baking and sampling, `sliceMeshByPlane`, `shatterMeshVoronoi`, voxel meshing.
-- **Standalone solvers:** `PbfFluidSolver`, `AvbdStructureSolver`, `GpuAvbdSolver`, `NeuralDeformableSolver`, `MlsMpmSolver`, `XpbdRopeSystem`, `PacejkaVehicleController`.
+- **Standalone solvers** (the engine's `physics.*` builders step, draw and collide these for you): `PbfFluidSolver`, `AvbdStructureSolver`, `GpuAvbdSolver`, `NeuralDeformableSolver`, `MlsMpmSolver`, `XpbdRopeSystem`, `PacejkaVehicleController`.
 - **Bridges:** `ScenePhysicsBridge`, `ECSPhysicsBridge`, `PhysicsDebugDraw`.
 
 The full module map is in [docs/physics/runtime.md](../../docs/physics/runtime.md).

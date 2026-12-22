@@ -23,7 +23,7 @@ import { sceneConsumesClock } from "./timeConsumers.js";
 import { declaresWebGLContent, productionRenderErrorMessage } from "../compiler/observations.js";
 import { normalizeCreateAppRendererOptions, parseQualityRendererOptions } from "./rendererOptions.js";
 import { qrFlagsWithAnimationMixer, qrFlagsWithStudioGlass, resolveQrFlags } from "../../contracts/flags.js";
-import { sceneUsesStudioGlass } from "../nodes/scene.js";
+import { sceneUsesStudioGlass } from "../nodes/sceneQueries.js";
 import { snapshotAuraAssetsOption } from "./assetsOptionSnapshot.js";
 import type { QrFlags } from "@aura3d/rendering/contracts";
 import { resolveCameraFrame } from "../compiler/camera.js";

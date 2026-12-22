@@ -19,11 +19,8 @@ import type {
   AuraMaterialSpec,
   AuraTextureRef
 } from "../nodes/types.js";
-import {
-  assertPureCustomMaterialSpec,
-  isAuraTextureRefPure,
-  parsePureAuraColorLinear
-} from "../sceneMathCore.js";
+import { assertPureCustomMaterialSpec, parsePureAuraColorLinear } from "../sceneMathCore.js";
+import { isAuraTextureRefPure } from "../textureRefPure.js";
 import { tslHexTileSample, type AuraHexTileSampleOptions } from "../nodes/tsl/hexTileSample.js";
 
 export { tslHexTileSample, type AuraHexTileSampleOptions };

@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { primitives } from "../../../packages/engine/src/agent-api/nodes/primitives";
 import { lights } from "../../../packages/engine/src/agent-api/nodes/lights";
 import { material } from "../../../packages/engine/src/agent-api/nodes/material";
-import { ignoredOptionMessages, editDistance, suggestOption } from "../../../packages/engine/src/agent-api/nodes/optionDiagnostics";
+import { editDistance, suggestOption } from "../../../packages/engine/src/agent-api/nodes/optionDiagnostics";
+import { ignoredOptionMessages } from "../../../packages/engine/src/agent-api/nodes/materialOptionNotes";
 
 /**
  * E3-06 guessable API. Every alias must produce the same node JSON as the canonical spelling; every unknown option

@@ -2,6 +2,7 @@
 // `aura3d({ physics: "lazy" })`). The facade is the stable identity of `app.physics` in that mode: before the backend is
 // ready it queues what can be queued and fails loudly (typed) on everything that needs an answer; once ready it forwards
 // every member to the real runtime, so code written for the eager build keeps working after `await app.physics.ready()`.
+import { forwarding } from "../app/forwarding.js";
 import type { AuraCollisionEvent, AuraCollisionLayers, AuraPhysicsRuntime } from "../PhysicsRuntime.js";
 
 /** Stable code of the error thrown by `app.physics` members that need the backend before it has loaded. */
@@ -34,6 +35,8 @@ export interface OnDemandPhysicsHost {
   /** The real runtime; only called once {@link isReady} is true. */
   real(): AuraPhysicsRuntime;
   readonly layers: AuraCollisionLayers | undefined;
+  /** True while no body can exist yet, so `bodies` answers as an empty registry instead of failing. */
+  noBodies?(): boolean;
 }
 
 export interface OnDemandPhysicsFacade {
@@ -43,67 +46,49 @@ export interface OnDemandPhysicsFacade {
 }
 
 const QUEUEABLE = new Set(["onCollision", "onCollisionWith", "onTriggerEnter", "onTriggerExit"]);
+const EMPTY_BODIES: Readonly<Record<string, () => unknown>> = { ids: () => [], all: () => [], has: () => false, get: () => undefined };
 const EMPTY: readonly AuraCollisionEvent[] = Object.freeze([]);
 
 export function createOnDemandPhysicsFacade(host: OnDemandPhysicsHost): OnDemandPhysicsFacade {
   type Queued = { readonly method: string; readonly args: readonly unknown[]; cancelled: boolean; unsubscribe?: () => void };
   const queued: Queued[] = [];
-  const forward = (target: object, key: PropertyKey): unknown => {
-    const value = Reflect.get(target, key, target);
-    return typeof value === "function" ? (value as (...args: unknown[]) => unknown).bind(target) : value;
-  };
   const unavailable = (member: string): Error => {
     const failure = host.failure();
     return failure instanceof Error ? failure : physicsNotReadyError(member);
   };
-  const nested = (name: "bodies" | "queries"): object => new Proxy({}, {
-    get(_target, key) {
-      if (typeof key === "symbol" || key === "then") return undefined;
-      if (host.isReady()) return forward(host.real()[name], key);
-      return () => { throw unavailable(`${name}.${key}()`); };
-    }
-  });
+  const real = (): AuraPhysicsRuntime | undefined => host.isReady() ? host.real() : undefined;
+  const nested = (name: "bodies" | "queries"): object => forwarding(() => real()?.[name], (key) =>
+    name === "bodies" && key in EMPTY_BODIES && host.noBodies?.() ? EMPTY_BODIES[key] : () => { throw unavailable(`${name}.${key}()`); });
   const bodies = nested("bodies");
   const queries = nested("queries");
   const ensureReady = async (): Promise<AuraPhysicsRuntime> => {
     if (!host.isReady()) await host.load();
     return host.real();
   };
-  const facade = new Proxy({}, {
-    get(_target, key) {
-      // Never look like a thenable, so `await app.physics` or returning it from an async function is safe.
-      if (typeof key === "symbol" || key === "then") return undefined;
-      if (key === "ready") return () => host.load();
-      if (key === "whenReady" || key === "ensureReady") return ensureReady;
-      if (host.isReady()) return forward(host.real(), key);
-      if (key === "layers") return host.layers;
-      if (key === "bodies") return bodies;
-      if (key === "queries") return queries;
-      if (key === "step" || key === "contacts") {
-        return () => {
-          const failure = host.failure();
-          if (failure !== undefined) throw failure;
-          return EMPTY;
-        };
-      }
-      if (QUEUEABLE.has(key)) {
-        return (...args: unknown[]) => {
-          const entry: Queued = { method: key, args, cancelled: false };
-          queued.push(entry);
-          return () => {
-            entry.cancelled = true;
-            const unsubscribe = entry.unsubscribe;
-            entry.unsubscribe = undefined;
-            unsubscribe?.();
-          };
-        };
-      }
-      return () => { throw unavailable(`${key}()`); };
-    },
-    has(_target, key) {
-      return host.isReady() ? Reflect.has(host.real(), key) : key !== "then";
+  const facade = forwarding<AuraPhysicsRuntime>(real, (key) => {
+    if (key === "layers") return host.layers;
+    if (key === "bodies") return bodies;
+    if (key === "queries") return queries;
+    if (key === "step" || key === "contacts") {
+      return () => {
+        const failure = host.failure();
+        if (failure !== undefined) throw failure;
+        return EMPTY;
+      };
     }
-  }) as AuraPhysicsRuntime;
+    if (QUEUEABLE.has(key)) {
+      return (...args: unknown[]) => {
+        const entry: Queued = { method: key, args, cancelled: false };
+        queued.push(entry);
+        return () => {
+          entry.cancelled = true;
+          entry.unsubscribe?.();
+          entry.unsubscribe = undefined;
+        };
+      };
+    }
+    return () => { throw unavailable(`${key}()`); };
+  }, { own: { ready: () => host.load(), whenReady: ensureReady, ensureReady }, has: (key) => key !== "then" });
   return {
     facade,
     flush() {

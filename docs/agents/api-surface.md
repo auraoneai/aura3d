@@ -82,8 +82,8 @@ From the root `package.json` `exports`. Status: `stable` is the supported import
 | `@aura3d/engine/scene/math` | stable | 32 / 4 | Tuple math (`Vec3`, `Quat`, `Mat4` arrays) and the direct matrix helpers the scene graph uses. |
 | `@aura3d/engine/ecs` | stable | 30 / 17 | Entity-component-system: `World`, components, queries, command buffers, systems, scheduling, serialization (`@aura3d/ecs`). |
 | `@aura3d/engine/controls` | stable | 40 / 119 | Camera and object controls: orbit, trackball, fly, first-person, map, pointer-lock, drag, transform, picking, selection (`@aura3d/controls`). |
-| `@aura3d/engine/physics` | stable | 154 / 230 | Full physics package: `PhysicsWorld`, shapes, bodies, constraints, character controller, vehicles, queries, debug draw (`@aura3d/physics`). Rapier is an optional peer. |
-| `@aura3d/engine/physics/solverless` | stable | 80 / 158 | Physics values that never load the solver (shapes, stepper, scene bridge, debug draw), for code that must not pull Rapier. |
+| `@aura3d/engine/physics` | stable | 155 / 231 | Full physics package: `PhysicsWorld`, shapes, bodies, constraints, character controller, vehicles, queries, debug draw (`@aura3d/physics`). Rapier is an optional peer. |
+| `@aura3d/engine/physics/solverless` | stable | 81 / 159 | Physics values that never load the solver (shapes, stepper, scene bridge, debug draw), for code that must not pull Rapier. |
 | `@aura3d/engine/physics/world` | stable | 4 / 8 | `PhysicsWorld` and backend selection (`ensurePhysics`, `physicsLoadMode`) as a narrow entry. |
 | `@aura3d/engine/animation` | stable | 287 / 324 | Clips, mixers, blend trees, state machines, skeletons, IK, retargeting, morph targets, root motion (`@aura3d/animation`). |
 | `@aura3d/engine/assets` | stable | 189 / 299 | Asset identity, loaders (GLB/glTF and other formats), caches, manifests, importers. The `browser` condition resolves a browser-safe build (`@aura3d/assets`). |

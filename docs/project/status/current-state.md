@@ -43,9 +43,12 @@ only `@aura3d/engine`, import generated typed assets, and pass browser evidence:
   several shadow-casting point lights, a composable post-processing pass chain,
   a larger animation and controls surface, and WebGPU node materials. The
   matrix in `docs/comparisons/threejs-r187-parity/` lists 798 three.js
-  capabilities: 301 equivalent, 364 weaker, 86 missing, 47 not applicable. All
-  rendered evidence behind it is software (SwiftShader WebGL2 and software
-  WebGPU); none was measured on a real GPU, a phone or a headset.
+  capabilities: 717 equivalent, 34 weaker, 0 missing, 47 not applicable.
+- features that earlier releases listed as missing: volumetric clouds, world
+  builders as scene nodes, area-light, virtual and ray-traced shadows, ray-traced
+  global illumination, self-stepping physics FX, instance LOD, a path tracer and
+  wider FBX, EXR, USD, 3DM and NRRD import. `evidence/gpu-verify/6.5.0/summary.json`
+  lists the real-GPU cases (711 of 726 passed on one Apple M6 Mac) and what is open.
 
 ## 6.0 visual defaults (opt-out)
 
@@ -86,8 +89,7 @@ until library work and browser evidence close the gap:
 - full production renderer parity through the public root safe API;
 - full PBR material parity, HDR/IBL lighting, PMREM-style filtering, production
   tone mapping, high-quality shadows, and broad postprocess support;
-- pixel-backed bloom, SSAO, DOF, FXAA/TAA, color grading, or cinematic effects
-  in public examples unless the exact route has screenshot proof;
+- how an effect looks on a particular route without a capture of that route;
 - broad skinned GLB animation support inferred from one fixture; the named
   `createAuraApp` animation-bridge route proves only its tested asset and pose
   deltas;

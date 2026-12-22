@@ -1,4 +1,5 @@
 import type { AuraSceneNode } from "./nodes/types.js";
+export { noteSceneSunOwner, biomeSunIsClockOwned } from "./sunOwnership.js";
 
 /**
  * Lane-13 look-lowering slot (consumer: `lowerLookNode` in `sceneMath.ts`).
@@ -36,19 +37,25 @@ let sunLowering: AuraLookLowering | undefined;
 export function setSunLowering(lowering: AuraLookLowering | undefined): void { sunLowering = lowering; }
 export function getSunLowering(): AuraLookLowering | undefined { return sunLowering; }
 
-const biomesUnderClock = new WeakSet<object>();
-/** A time of day owns the sun of a scene that also names a biome. Call with a scene's root nodes before flattening them (nodes flatten one at a time). */
-export function noteSceneSunOwner(nodes: readonly AuraSceneNode[]): void {
-  const kindOf = (node: AuraSceneNode): string => (node as { readonly kind: string }).kind;
-  const clock = nodes.some((node) => kindOf(node) === "time-of-day");
-  for (const node of nodes) if (kindOf(node) === "biome") { if (clock) biomesUnderClock.add(node); else biomesUnderClock.delete(node); }
-}
-export function biomeSunIsClockOwned(node: AuraSceneNode): boolean { return biomesUnderClock.has(node); }
-
 export function setScatterLowering(lowering: AuraLookLowering | undefined): void {
   scatterLowering = lowering;
 }
 
 export function getScatterLowering(): AuraLookLowering | undefined {
   return scatterLowering;
+}
+
+export const LOWERED_LOOK = Symbol.for("@aura3d/lowered-look");
+/**
+ * Flatten-time lowering of a node that keeps its slot and is followed by the nodes that draw it: a v1 `look` (lane 13)
+ * a world `scatter` (lane 10, `instances.model` per asset), or a `biome` / `time-of-day` (lane 10, its sun). Returns `undefined` for every other node, for an
+ * already-lowered node and when the owning lane has not installed its lowering.
+ */
+export function lowerLookNode(node: AuraSceneNode): readonly AuraSceneNode[] | undefined {
+  const kind = (node as { kind?: string }).kind;
+  if (kind === "biome" || kind === "time-of-day") {
+    return (node as unknown as Record<symbol, unknown>)[LOWERED_LOOK] ? undefined : getSunLowering()?.(node);
+  }
+  if ((kind !== "look" && kind !== "scatter") || (node as unknown as Record<symbol, unknown>)[LOWERED_LOOK]) return undefined;
+  return (kind === "look" ? getLookLowering() : getScatterLowering())?.(node);
 }

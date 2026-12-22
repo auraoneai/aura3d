@@ -95,15 +95,17 @@ pinning a lower tier.
    `mergeStatic` / `mergeStaticByKey` (one draw per material). Turn off shadow
    casting on small props and actors: the ports went from 1,249, 1,980 and 677
    draw calls to 133, about 100 and 137 this way, with the look unchanged.
-   Distant detail: use `distanceLod` with increasing `maxDistance` levels and a
-   `hysteresis` band so the camera cannot flap between levels.
+   Distant detail: `instances.model(asset, { transforms, lod: { levels: [{ maxDistance: 25 }, { maxDistance: 60 }] }, impostor: "auto", shadowLod: "lod1" })`
+   picks a level per instance and swaps far copies for baked cards; `static: true` merges each
+   chunk. For one subject use `distanceLod` with a `hysteresis` band.
 5. Large scenes: rely on CPU frustum culling plus the static-bounds BVH. Give
    custom geometry explicit bounds via `geometry.custom`. Culling is CPU
    frustum plus BVH; describe it that way (no GPU occlusion pass).
 6. Text: `text3D` is extruded mesh text (A-Z, 0-9, space, dash, period);
    `labels.billboard` is DOM UI. Pick by need, not to save draws.
-7. Particles: check `particles.diagnostics` for total particles and
-   estimated update cost before raising counts.
+7. Particles: check `particles.diagnostics` before raising counts; large counts go to
+   `effects.gpuParticles` (GPU on both backends). Expensive defaults to try first: TAA on `medium`
+   (`effects: { antiAlias: "msaa" }`), GI nodes, and shadowed local lights.
 8. Textures: prefer KTX2/Basis-compressed textures supplied through typed
    assets. Verify the decoder path in the browser and measure before you
    report a memory or load-time win.

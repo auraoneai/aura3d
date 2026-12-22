@@ -22,7 +22,7 @@ export const withAmbientOcclusion = scene()
 
 ### Colour grade
 
-`effects.colorGrade` executes `contrast` and `saturation`. Receipt `effects-color-grade`: saturation 0 removes chroma, and contrast 1.7 widens the luma spread. Other grade fields are recorded and warned about, not silently accepted.
+`effects.colorGrade` applies exposure, contrast, saturation, vibrance, temperature, tint, lift/gamma/gain, shadows/midtones/highlights and a `.cube` LUT. Receipt `effects-color-grade` covers two of them: saturation 0 removes chroma, and contrast 1.7 widens the luma spread.
 
 ```ts
 import { effects, lights, material, primitives, scene } from "@aura3d/engine";
@@ -62,15 +62,14 @@ export const shallowFocus = scene()
 
 ### Contact shadows (screen-space mask)
 
-`effects.contactShadows` builds a screen-space mask from scene depth and the sun direction, and forward lighting multiplies it into the visibility of the shadow-casting directional light (an absent mask is exactly 1.0). It is not the ambient-occlusion pass; the 4.5.0-prep lowering to SSAO is gone. Receipt `evidence/receipts/effects-contact-shadows/<version>.json` (software WebGL2, 600x400): with the subject outside the shadow map the near-base floor darkens by about 25 luma (48% of that region changes) and the far floor is unchanged; where the shadow map already shadows the receiver the mask adds little (0.08% of the frame changes, about 0.4 luma near the base), so do not expect a second shadow there.
+`effects.contactShadows` marches a screen-space mask through scene depth toward each shadow-casting light, and forward lighting multiplies it into that light's visibility (an absent mask is exactly 1.0). It is not the ambient-occlusion pass. It covers the sun and every shadow-casting spot and point light, up to 64, so a scene with shadowed lamps is darker near contacts than it was before 6.5. Pass `lights: "sun"` to keep the directional light only.
 
-Limits, all measured or asserted in the receipt and `tests/unit/rendering/contact-shadow-mask.test.ts`:
+Receipt `evidence/receipts/effects-contact-shadows/<version>.json` (software WebGL2, 600x400, sun only): with the subject outside the shadow map the near-base floor darkens by about 25 luma (48% of that region changes) and the far floor is unchanged; where the shadow map already shadows the receiver the mask adds little (0.08% of the frame changes), so do not expect a second shadow there. Spot, point, mixed and glTF-extension cases were captured on a real Apple GPU on both backends (`examples/post-chain-verify/`).
 
-- It needs a directional light with `shadow: true`, and a shadow map only exists when at least one node has `castShadow: true`. With a spot or point light only, or none, nothing renders, `app.diagnostics().shadows.contactShadows.unavailable` says why (`no-shadow-casting-directional-light`) and one warning is logged; the on and off frames are pixel-identical.
-- The nine textured-PBR glTF extension variants (clearcoat, transmission and similar) do not sample the mask.
+- It needs a light with `shadow: true` and at least one node with `castShadow: true`. Otherwise nothing renders, `app.diagnostics().shadows.contactShadows.unavailable` says why (`no-shadow-casting-light`, or `no-shadow-casting-directional-light` with `lights: "sun"`), and one warning is logged.
+- The quality tier changes the step count. It never drops lights.
 - A blocker deeper than twice the march length (`length`, default 0.25 m) is ignored, so thick casters darken only the band within that distance of the receiver.
 - Orthographic cameras are supported; the mask is built for the main view only.
-- Measured on software WebGL2 only; no real-GPU run exists.
 
 ```ts
 import { effects, lights, material, primitives, scene } from "@aura3d/engine";
@@ -81,6 +80,33 @@ export const grounded = scene()
   .add(lights.directional({ name: "key", position: [2.6, 4.2, 2.4], intensity: 2, shadow: true }))
   .add(effects.contactShadows({ intensity: 1, length: 0.5 }));
 ```
+
+### Particles, decals, paint and audio
+
+These builders return nodes that draw as soon as you add them. The engine steps them, so do not call `step()` on a mounted one.
+
+```ts
+import { createAuraApp, effects, material, primitives, scene } from "@aura3d/engine";
+
+const crate = primitives.box({ name: "crate", material: material.pbr({ color: "#c98b4b" }) }).position(0, 0.5, 0);
+const paint = effects.meshPaint(crate, { resolution: 1024 });
+
+export const app = createAuraApp("#stage", {
+  scene: scene()
+    .add(crate)
+    .add(paint.toNode())
+    .add(effects.gpuParticles({ count: 65536, depthCollision: true }).position(0, 3, 0))
+    .add(effects.pixelVfx("explosion-fireball", { worldSize: 2 }).position(3, 1, 0))
+});
+paint.splat([0, 0.5, 0.5], [0, 0, 1], { kind: "paint", radius: 0.2, color: "#ff3355" });
+```
+
+- `effects.gpuParticles` simulates every requested particle on the GPU on both backends: a compute shader on WebGPU, transform feedback on WebGL2. With `depthCollision` they bounce off what is on screen this frame. A device with neither runs a CPU version capped at 8192 particles that collides with the ground plane (`GPU_PARTICLES_CPU_FALLBACK`).
+- `effects.decal` draws one lit decal; `decals.gpuPool()` holds many, drawn with `scene().add(pool.toNode())`. The quality tier caps how many draw, evicting the oldest first (`DECAL_POOL_OVER_TIER_CAP`).
+- `effects.meshPaint(target)` paints in the target's UV space. `toNode()` is an overlay that follows the target's full transform; `handle.texture` is the live paint for your own material.
+- `effects.audioReactive({ source, bind: { nodes, passes } })` writes `audioBands`, `audioLevel` and `audioSpectrum` into the listed `material.custom` nodes and post passes each frame. Unbound, it drives nothing and says so (`AUDIO_REACTIVE_UNBOUND`).
+- `effects.underwater`, `effects.ffxDenoise` and `renderer.upscaler` mount their own post pass while the node is in the scene. Do not also call `app.post.addPostPass(...)` for them.
+- An effect node that no pass can draw raises `EFFECT_NO_CONSUMER` instead of failing silently.
 
 ## Scene kits
 

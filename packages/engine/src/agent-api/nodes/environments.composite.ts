@@ -10,7 +10,7 @@ import type { AuraEnvironmentOptionsV2 } from "./environments.js";
 import type { worldEnvBuilders as WorldEnvBuildersShape } from "./environments.world.js";
 import type { AuraPmremGenerator, AuraPrefilteredEnvironmentNode } from "../environmentsPrefiltered.js";
 import { AuraNodeBuilder } from "./builder.js";
-import { envSourceBuilders } from "./environments.js";
+import { envSourceBuilders, iblFields } from "./environments.js";
 import { lazyNamespace } from "../lazyNamespace.js";
 
 const PMREM_FACTORY_KEY = Symbol.for("aura3d.environments.pmremFactory");
@@ -22,23 +22,14 @@ function getWorldEnvBuilders(): typeof WorldEnvBuildersShape | undefined {
   return (globalThis as Record<symbol, typeof WorldEnvBuildersShape | undefined>)[WORLD_ENV_BUILDERS_KEY];
 }
 
+const worldEnvBuilder = <K extends keyof typeof WorldEnvBuildersShape>(biome: K): (typeof WorldEnvBuildersShape)[K] =>
+  ((options: AuraEnvironmentOptions = {}) => (getWorldEnvBuilders()?.[biome] ?? envSourceBuilders.studio)(options as never)) as (typeof WorldEnvBuildersShape)[K];
+
 const worldEnvCompositeBuilders: typeof WorldEnvBuildersShape = {
-  outdoor: (options = {}) => {
-    const builders = getWorldEnvBuilders();
-    return builders ? builders.outdoor(options) : envSourceBuilders.studio(options as AuraEnvironmentOptions);
-  },
-  room: (options = {}) => {
-    const builders = getWorldEnvBuilders();
-    return builders ? builders.room(options) : envSourceBuilders.studio(options as AuraEnvironmentOptions);
-  },
-  space: (options = {}) => {
-    const builders = getWorldEnvBuilders();
-    return builders ? builders.space(options) : envSourceBuilders.studio(options as AuraEnvironmentOptions);
-  },
-  underwater: (options = {}) => {
-    const builders = getWorldEnvBuilders();
-    return builders ? builders.underwater(options) : envSourceBuilders.studio(options as AuraEnvironmentOptions);
-  }
+  outdoor: worldEnvBuilder("outdoor"),
+  room: worldEnvBuilder("room"),
+  space: worldEnvBuilder("space"),
+  underwater: worldEnvBuilder("underwater")
 };
 
 const prefilteredCompositeBuilders = {
@@ -54,16 +45,9 @@ const prefilteredCompositeBuilders = {
       throw new TypeError("environments.prefiltered expects an environment made by environments.pmrem() or createPmremGenerator()");
     }
     const node: AuraPrefilteredEnvironmentNode = {
-      kind: "environment",
       environment: "prefiltered",
       prefiltered: environment,
-      name: options.name ?? "prefiltered environment",
-      intensity: options.intensity ?? 1,
-      ...(options.diffuseIntensity !== undefined ? { diffuseIntensity: options.diffuseIntensity } : {}),
-      ...(options.specularIntensity !== undefined ? { specularIntensity: options.specularIntensity } : {}),
-      ...(options.rotation !== undefined ? { rotation: options.rotation } : {}),
-      background: options.background ?? false,
-      ...(options.color ? { color: options.color } : {})
+      ...iblFields(options, "prefiltered environment", false)
     };
     return new AuraNodeBuilder<AuraEnvironmentNode>(node as unknown as AuraEnvironmentNode);
   }

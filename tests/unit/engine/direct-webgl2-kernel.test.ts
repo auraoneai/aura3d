@@ -190,6 +190,16 @@ describe("isMinimalDirectWebGL2Scene predicate", () => {
     expect(isMinimalDirectWebGL2Scene(world.toJSON(), minimalCubeOptions(world))).toBe(false);
   });
 
+  it("returns false for a basic material the kernel would draw differently (wireframe, depth state)", () => {
+    for (const option of [{ wireframe: true }, { depthTest: false }, { depthWrite: false }]) {
+      const world = scene()
+        .camera(camera.perspective({ position: [2, 2, 4], target: [0, 0, 0] }))
+        .add(primitives.box({ castShadow: false, material: material.basic({ color: "#d86a3a", ...option }) }))
+        .add(environments.none());
+      expect(isMinimalDirectWebGL2Scene(world.toJSON(), minimalCubeOptions(world)), JSON.stringify(option)).toBe(false);
+    }
+  });
+
   it("returns false for shadows (castShadow: true or shadowed directional light)", () => {
     const castWorld = scene()
       .camera(camera.perspective({ position: [2, 2, 4], target: [0, 0, 0] }))

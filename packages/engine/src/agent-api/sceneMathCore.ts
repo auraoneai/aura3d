@@ -2,24 +2,15 @@
 // `camera`, `primitives`, `environments`, `material`). Zero runtime imports
 // from `@aura3d/rendering`, `@aura3d/assets`, `compiler/`, or `nodes/scene.ts`.
 
-import { getLookLowering, getScatterLowering, getSunLowering } from "./sceneMath.lookLowering.js";
-import type {
-  AuraAnimationSpec,
-  AuraCustomMaterialSpec,
-  AuraEffectNode,
-  AuraLabelNode,
-  AuraModelNode,
-  AuraPrimitiveNode,
-  AuraSceneNode,
-  AuraTextureRef,
-  AuraTextureTransform,
-  AuraTransformSpec,
-  AuraVec3
-} from "./nodes/types.js";
+import { lowerLookNode } from "./sceneMath.lookLowering.js";
+import type { AuraAnimationSpec, AuraCustomMaterialSpec, AuraEffectNode, AuraLabelNode, AuraModelNode, AuraPrimitiveNode, AuraVec3 } from "./nodes/types.js";
 import type { GltfBounds } from "./nodes/types/runtime.js";
 import { AURA_NORMALIZED_MODEL_MAX_DIMENSION } from "./SceneGroundingUtils.js";
-import { assertLegacyPivotHierarchySupported, assertValidPivot, hasNonzeroPivot } from "./pivotGuard.js";
+import { assertValidPivot, hasNonzeroPivot } from "./pivotGuard.js";
+import { multiplyMat4 } from "./nodeTransformMath.js";
 import { AuraRuntimeError } from "../contracts/runtimeError.js";
+export { markLookNodeLowered, inheritDrawState, drawStateOf, scaleToVec3, flattenSceneNodesInternal, flattenSceneNodes } from "./sceneFlatten.js";
+export type { SceneGroupSpan, SceneFlattenOptions, SceneFlattenVisit, CapturedSceneFlatten } from "./sceneFlatten.js";
 
 export const PURE_COLOR_ERROR_CLASS_KEY = Symbol.for("aura3d.color.parseErrorClass");
 export const FULL_COLOR_PARSER_KEY = Symbol.for("aura3d.color.fullParser");
@@ -63,77 +54,41 @@ const BASIC_NAMED_COLORS: Readonly<Record<string, number>> = {
   silver: 0xc0c0c0, navy: 0x000080, teal: 0x008080, olive: 0x808000, maroon: 0x800000
 };
 
-function parseMinimalSrgb(color: string | number): readonly [number, number, number, number] {
-  if (typeof color === "number" && Number.isFinite(color) && color >= 0) {
-    const v = color >>> 0;
-    return color > 0xffffff
-      ? [((v >> 24) & 0xff) / 255, ((v >> 16) & 0xff) / 255, ((v >> 8) & 0xff) / 255, (v & 0xff) / 255]
-      : [((v >> 16) & 0xff) / 255, ((v >> 8) & 0xff) / 255, (v & 0xff) / 255, 1];
-  }
-  if (typeof color !== "string") throw createColorParseError(color);
-  const input = color.trim();
-  const hex = /^#([0-9a-f]+)$/i.exec(input)?.[1];
+type Rgba = readonly [number, number, number, number];
+const clamp01 = (value: number): number => Math.max(0, Math.min(1, value));
+/** The channels of `count` packed bytes; three bytes are opaque. */
+const unpackRgba = (value: number, count: number): Rgba => {
+  const bytes = [24, 16, 8, 0].slice(4 - count).map((shift) => ((value >>> shift) & 255) / 255);
+  return (count === 3 ? [...bytes, 1] : bytes) as unknown as Rgba;
+};
+/** A CSS number or percentage; a plain number is divided by `unit`. */
+const cssFraction = (text: string | undefined, unit = 1): number => text === undefined ? 1 : text.endsWith("%") ? Number(text.slice(0, -1)) / 100 : Number(text) / unit;
+/** Degrees per CSS angle unit. */
+const ANGLE_UNITS: Readonly<Record<string, number>> = { "": 1, deg: 1, turn: 360, grad: 0.9, rad: 180 / Math.PI };
+
+export function parseMinimalSrgb(color: string | number): Rgba {
+  if (typeof color === "number" && Number.isFinite(color) && color >= 0) return unpackRgba(color, color > 0xffffff ? 4 : 3);
+  const input = typeof color === "string" ? color.trim().toLowerCase() : "";
+  let hex = /^#([0-9a-f]+)$/.exec(input)?.[1];
   if (hex) {
-    if (hex.length === 6) {
-      const v = Number.parseInt(hex, 16);
-      return [((v >> 16) & 0xff) / 255, ((v >> 8) & 0xff) / 255, (v & 0xff) / 255, 1];
-    }
-    if (hex.length === 3 || hex.length === 4) {
-      return [
-        parseInt(hex[0]! + hex[0]!, 16) / 255,
-        parseInt(hex[1]! + hex[1]!, 16) / 255,
-        parseInt(hex[2]! + hex[2]!, 16) / 255,
-        hex.length === 4 ? parseInt(hex[3]! + hex[3]!, 16) / 255 : 1
-      ];
-    }
-    if (hex.length === 8) {
-      const v = Number.parseInt(hex, 16), rgb = v >>> 8;
-      return [((rgb >> 16) & 0xff) / 255, ((rgb >> 8) & 0xff) / 255, (rgb & 0xff) / 255, (v & 0xff) / 255];
-    }
-    throw createColorParseError(color);
+    if (hex.length < 5) hex = hex.replace(/./g, "$&$&");
+    if (hex.length === 6 || hex.length === 8) return unpackRgba(parseInt(hex, 16), hex.length / 2);
   }
-  const lower = input.toLowerCase();
-  if (lower === "transparent") return [0, 0, 0, 0];
-  const named = BASIC_NAMED_COLORS[lower];
-  if (named !== undefined) return [((named >> 16) & 0xff) / 255, ((named >> 8) & 0xff) / 255, (named & 0xff) / 255, 1];
-  const rgbMatch = /^rgba?\(([^)]+)\)$/i.exec(input);
-  if (rgbMatch) {
-    const parts = rgbMatch[1]!.replace("/", " ").split(/[\s,]+/).filter(Boolean);
-    if (parts.length === 3 || parts.length === 4) {
-      const ch = (t: string): number => {
-        const pct = t.endsWith("%");
-        const n = Number(pct ? t.slice(0, -1) : t);
-        if (!Number.isFinite(n)) throw createColorParseError(color);
-        return Math.max(0, Math.min(1, pct ? n / 100 : n / 255));
-      };
-      const a = parts[3] === undefined ? 1 : parts[3]!.endsWith("%") ? Number(parts[3]!.slice(0, -1)) / 100 : Number(parts[3]!);
-      if (!Number.isFinite(a)) throw createColorParseError(color);
-      return [ch(parts[0]!), ch(parts[1]!), ch(parts[2]!), Math.max(0, Math.min(1, a))];
+  if (input === "transparent") return [0, 0, 0, 0];
+  if (Object.hasOwn(BASIC_NAMED_COLORS, input)) return unpackRgba(BASIC_NAMED_COLORS[input]!, 3);
+  const [, model, list = ""] = /^(rgb|hsl)a?\(([^)]+)\)$/.exec(input) ?? [], parts = list.replace("/", " ").split(/[\s,]+/).filter(Boolean);
+  if (parts.length === 3 || parts.length === 4) {
+    const alpha = clamp01(cssFraction(parts[3]));
+    let rgb = parts.slice(0, 3).map((part) => clamp01(cssFraction(part, 255)));
+    if (model === "hsl") {
+      const [, angle, unit] = /^(.*?)([a-z]*)$/.exec(parts[0]!)!, hue = Number(angle) * ANGLE_UNITS[unit!]!;
+      const [saturation, l] = [parts[1]!, parts[2]!].map((part) => clamp01(Number(part.replace(/%$/, "")) / 100)) as [number, number];
+      const h = (((hue % 360) + 360) % 360) / 60, c = (1 - Math.abs(2 * l - 1)) * saturation, x = c * (1 - Math.abs((h % 2) - 1)), m = l - c / 2;
+      rgb = (h < 1 ? [c, x, 0] : h < 2 ? [x, c, 0] : h < 3 ? [0, c, x] : h < 4 ? [0, x, c] : h < 5 ? [x, 0, c] : [c, 0, x]).map((v) => v + m);
     }
-  }
-  const hslMatch = /^hsla?\(([^)]+)\)$/i.exec(input);
-  if (hslMatch) {
-    const parts = hslMatch[1]!.replace("/", " ").split(/[\s,]+/).filter(Boolean);
-    if (parts.length === 3 || parts.length === 4) {
-      const hStr = parts[0]!.toLowerCase();
-      const hDeg = hStr.endsWith("deg") ? Number(hStr.slice(0, -3)) : hStr.endsWith("turn") ? Number(hStr.slice(0, -4)) * 360 : hStr.endsWith("rad") ? (Number(hStr.slice(0, -3)) * 180) / Math.PI : hStr.endsWith("grad") ? Number(hStr.slice(0, -4)) * 0.9 : Number(hStr);
-      const s = Number(parts[1]!.replace(/%$/, "")) / 100;
-      const l = Number(parts[2]!.replace(/%$/, "")) / 100;
-      const a = parts[3] === undefined ? 1 : parts[3]!.endsWith("%") ? Number(parts[3]!.slice(0, -1)) / 100 : Number(parts[3]!);
-      if (Number.isFinite(hDeg) && Number.isFinite(s) && Number.isFinite(l) && Number.isFinite(a)) {
-        const sc = Math.max(0, Math.min(1, s)), lc = Math.max(0, Math.min(1, l));
-        const h = (((hDeg % 360) + 360) % 360) / 60, c = (1 - Math.abs(2 * lc - 1)) * sc, x = c * (1 - Math.abs((h % 2) - 1)), m = lc - c / 2;
-        const [r, g, b] = h < 1 ? [c, x, 0] : h < 2 ? [x, c, 0] : h < 3 ? [0, c, x] : h < 4 ? [0, x, c] : h < 5 ? [x, 0, c] : [c, 0, x];
-        return [r + m, g + m, b + m, Math.max(0, Math.min(1, a))];
-      }
-    }
+    if ([...rgb, alpha].every(Number.isFinite)) return [...rgb, alpha] as unknown as Rgba;
   }
   throw createColorParseError(color);
-}
-
-export function parsePureAuraColorSrgb(color: string | number): readonly [number, number, number, number] {
-  const full = (globalThis as Record<symbol, FullColorParserBridge | undefined>)[FULL_COLOR_PARSER_KEY];
-  return full ? full.parseSrgb(color) : parseMinimalSrgb(color);
 }
 
 export function parsePureAuraColorLinear(color: string | number): readonly [number, number, number, number] {
@@ -190,22 +145,6 @@ export function resolveCameraClippingPure(options: PureCameraClippingOptions): {
     throw new RangeError("Camera clipping requires near < far; perspective and logarithmic depth require near > 0, and infinite far requires non-logarithmic perspective.");
   }
   return { near, far };
-}
-
-export function isAuraTextureRefPure(input: unknown): input is AuraTextureRef {
-  return typeof input === "object" && input !== null && (input as { kind?: string }).kind === "aura-texture-ref";
-}
-
-export function auraTextureRefTransformPure(ref: AuraTextureRef): AuraTextureTransform {
-  if (ref.matrix) {
-    const m = ref.matrix;
-    const rotation = Math.atan2(m[1], m[0]);
-    const scale: [number, number] = [Math.hypot(m[0], m[1]), m[4] * Math.cos(rotation) - m[3] * Math.sin(rotation)];
-    return { matrix: m, offset: [m[6], m[7]], scale, rotation };
-  }
-  const [sx, sy] = ref.repeat, [cx, cy] = ref.center, [ox, oy] = ref.offset;
-  const c = Math.cos(ref.rotation), s = Math.sin(ref.rotation);
-  return { offset: [ox + cx - (c * sx * cx - s * sy * cy), oy + cy - (s * sx * cx + c * sy * cy)], scale: [sx, sy], rotation: -ref.rotation };
 }
 
 type CustomSpecAsserter = (spec: unknown, owner?: string) => void;
@@ -327,27 +266,24 @@ export function primitiveSize(node: AuraPrimitiveNode): AuraVec3 {
 }
 
 export function multiply4(a: Float32Array, b: Float32Array): Float32Array {
-  const output = new Float32Array(16);
-  for (let column = 0; column < 4; column += 1) {
-    for (let row = 0; row < 4; row += 1) {
-      output[column * 4 + row] =
-        a[row]! * b[column * 4]! + a[4 + row]! * b[column * 4 + 1]! + a[8 + row]! * b[column * 4 + 2]! + a[12 + row]! * b[column * 4 + 3]!;
-    }
-  }
-  return output;
+  return multiplyMat4(new Float32Array(16), a, b);
 }
 
 export const translation = (x: number, y: number, z: number): Float32Array => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]);
 export const identity4 = (): Float32Array => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 export const scaling = (x: number, y: number, z: number): Float32Array => new Float32Array([x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0, 0, 0, 0, 1]);
 
+/** Rotation in the plane of two axes. */
+function planeRotation(from: number, to: number, angle: number): Float32Array {
+  const out = identity4(), c = Math.cos(angle), s = Math.sin(angle);
+  out[from * 5] = out[to * 5] = c;
+  out[from * 4 + to] = s;
+  out[to * 4 + from] = -s;
+  return out;
+}
+
 export function rotationXYZ(rotation: AuraVec3): Float32Array {
-  const [x, y, z] = rotation;
-  const cx = Math.cos(x), sx = Math.sin(x), cy = Math.cos(y), sy = Math.sin(y), cz = Math.cos(z), sz = Math.sin(z);
-  const rx = new Float32Array([1, 0, 0, 0, 0, cx, sx, 0, 0, -sx, cx, 0, 0, 0, 0, 1]);
-  const ry = new Float32Array([cy, 0, -sy, 0, 0, 1, 0, 0, sy, 0, cy, 0, 0, 0, 0, 1]);
-  const rz = new Float32Array([cz, sz, 0, 0, -sz, cz, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
-  return multiply4(rz, multiply4(ry, rx));
+  return multiply4(planeRotation(0, 1, rotation[2]), multiply4(planeRotation(2, 0, rotation[1]), planeRotation(1, 2, rotation[0])));
 }
 
 export function createModelMatrix(
@@ -395,144 +331,7 @@ export function createModelMatrix(
   return result;
 }
 
-export interface SceneGroupSpan {
-  readonly group: Extract<AuraSceneNode, { readonly kind: "group" }>;
-  readonly ancestors: readonly Extract<AuraSceneNode, { readonly kind: "group" }>[];
-  readonly start: number;
-  readonly end: number;
-}
-
-export interface SceneFlattenOptions {
-  readonly onGroupSpan?: (span: SceneGroupSpan) => void;
-}
-
-export interface SceneFlattenVisit {
-  readonly node: AuraSceneNode;
-  readonly children?: readonly SceneFlattenVisit[];
-  readonly lowered?: readonly SceneFlattenVisit[];
-}
-
-export interface CapturedSceneFlatten {
-  readonly nodes: AuraSceneNode[];
-  readonly spans: readonly SceneGroupSpan[];
-  readonly visits: readonly SceneFlattenVisit[];
-}
-
 export type { AuraLookLowering } from "./sceneMath.lookLowering.js";
-const LOWERED_LOOK = Symbol.for("@aura3d/lowered-look");
-export function markLookNodeLowered(node: AuraSceneNode): AuraSceneNode {
-  return Object.assign({}, node, { [LOWERED_LOOK]: true });
-}
-export { setLookLowering } from "./sceneMath.lookLowering.js";
-/**
- * Flatten-time lowering of a node that keeps its slot and is followed by the nodes that draw it: a v1 `look` (lane 13)
- * a world `scatter` (lane 10, `instances.model` per asset), or a `biome` / `time-of-day` (lane 10, its sun). Returns `undefined` for every other node, for an
- * already-lowered node and when the owning lane has not installed its lowering.
- */
-export function lowerLookNode(node: AuraSceneNode): readonly AuraSceneNode[] | undefined {
-  const kind = (node as { kind?: string }).kind;
-  if (kind === "biome" || kind === "time-of-day") {
-    return (node as unknown as Record<symbol, unknown>)[LOWERED_LOOK] ? undefined : getSunLowering()?.(node);
-  }
-  if ((kind !== "look" && kind !== "scatter") || (node as unknown as Record<symbol, unknown>)[LOWERED_LOOK]) return undefined;
-  return (kind === "look" ? getLookLowering() : getScatterLowering())?.(node);
-}
 
-type MutableSceneGroupSpan = { -readonly [K in keyof SceneGroupSpan]: SceneGroupSpan[K] };
-const inheritedDrawState = Symbol("aura.inheritedDrawState");
-type DrawState = Pick<import("@aura3d/rendering").RenderItem, "bundleGroup" | "inheritedClipping">;
+export { lowerLookNode, setLookLowering } from "./sceneMath.lookLowering.js";
 
-export function inheritDrawState(node: AuraSceneNode, ancestors: SceneGroupSpan["ancestors"]): AuraSceneNode {
-  if (!ancestors.some((group) => group.clippingGroup || group.bundleGroup)) return node;
-  const inheritedClipping = ancestors.flatMap((group) => (group.clippingGroup ? [group.clippingGroup] : []));
-  let bundleGroup: DrawState["bundleGroup"];
-  for (const group of ancestors) if (group.bundleGroup) bundleGroup = group.bundleGroup;
-  return Object.assign({}, node, {
-    [inheritedDrawState]: { ...(bundleGroup ? { bundleGroup } : {}), ...(inheritedClipping.length ? { inheritedClipping } : {}) }
-  });
-}
-
-export function drawStateOf(node: object): DrawState | undefined {
-  return (node as { [inheritedDrawState]?: DrawState })[inheritedDrawState];
-}
-
-export function scaleToVec3(scale: number | AuraVec3 | undefined): AuraVec3 {
-  if (typeof scale === "number") return [scale, scale, scale];
-  return scale ?? [1, 1, 1];
-}
-
-function composeAuraTransform(parentTransform: AuraTransformSpec, childTransform: AuraTransformSpec): AuraTransformSpec {
-  const composed: { position?: AuraVec3; rotation?: AuraVec3; scale?: number | AuraVec3; lookAt?: AuraVec3 } = {};
-  if (parentTransform.position || childTransform.position) {
-    const p = parentTransform.position ?? ([0, 0, 0] as const), c = childTransform.position ?? ([0, 0, 0] as const);
-    composed.position = [p[0] + c[0], p[1] + c[1], p[2] + c[2]];
-  }
-  if (parentTransform.rotation || childTransform.rotation) {
-    const p = parentTransform.rotation ?? ([0, 0, 0] as const), c = childTransform.rotation ?? ([0, 0, 0] as const);
-    composed.rotation = [p[0] + c[0], p[1] + c[1], p[2] + c[2]];
-  }
-  if (parentTransform.scale || childTransform.scale) {
-    const p = scaleToVec3(parentTransform.scale), c = scaleToVec3(childTransform.scale);
-    composed.scale = [p[0] * c[0], p[1] * c[1], p[2] * c[2]];
-  }
-  composed.lookAt = childTransform.lookAt ?? parentTransform.lookAt;
-  return composed;
-}
-
-function applyAuraParentTransform<TNode extends AuraSceneNode>(node: TNode, parentTransform: AuraTransformSpec): TNode {
-  if (!(parentTransform.position || parentTransform.rotation || parentTransform.scale || parentTransform.lookAt)) return node;
-  if (node.kind === "effect" || node.kind === "environment" || node.kind === "interaction") return node;
-  return { ...node, ...composeAuraTransform(parentTransform, node) };
-}
-
-export function flattenSceneNodesInternal(
-  nodes: readonly AuraSceneNode[],
-  parentTransform: AuraTransformSpec,
-  captureVisits: boolean,
-  captureSpans: boolean
-): CapturedSceneFlatten {
-  const flattened: AuraSceneNode[] = [];
-  const spans: MutableSceneGroupSpan[] = [];
-  const visit = (
-    entries: readonly AuraSceneNode[],
-    parent: AuraTransformSpec,
-    ancestors: readonly SceneGroupSpan["group"][],
-    authored: boolean
-  ): readonly SceneFlattenVisit[] => {
-    const visits: SceneFlattenVisit[] = [];
-    for (const node of entries) {
-      const lowered = lowerLookNode(node);
-      if (lowered !== undefined) {
-        flattened.push(markLookNodeLowered(node));
-        const children = visit(lowered, parent, ancestors, false);
-        if (captureVisits) visits.push({ node, lowered: children });
-        continue;
-      }
-      if (node.kind === "group") {
-        const span: MutableSceneGroupSpan | undefined =
-          authored && captureSpans ? { group: node, ancestors: [...ancestors], start: flattened.length, end: flattened.length } : undefined;
-        if (span) spans.push(span);
-        const children = visit(node.children, composeAuraTransform(parent, node), authored ? [...ancestors, node] : ancestors, authored);
-        if (span) span.end = flattened.length;
-        if (captureVisits) visits.push({ node, children });
-        continue;
-      }
-      flattened.push(inheritDrawState(applyAuraParentTransform(node, parent), ancestors));
-      if (captureVisits) visits.push({ node });
-    }
-    return visits;
-  };
-  const visits = visit(nodes, parentTransform, [], true);
-  return { nodes: flattened, spans, visits };
-}
-
-export function flattenSceneNodes(
-  nodes: readonly AuraSceneNode[],
-  parentTransform: AuraTransformSpec = {},
-  options: SceneFlattenOptions = {}
-): AuraSceneNode[] {
-  assertLegacyPivotHierarchySupported(nodes, parentTransform);
-  const result = flattenSceneNodesInternal(nodes, parentTransform, false, options.onGroupSpan !== undefined);
-  if (options.onGroupSpan) for (const span of result.spans) options.onGroupSpan(span);
-  return result.nodes;
-}

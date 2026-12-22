@@ -9,12 +9,13 @@ import type {
   AuraMaterialSpec,
   AuraPrimitiveNode,
   AuraSceneNode,
-  AuraSceneSnapshot,
-  AuraTransformSpec,
-  AuraVec3
+  AuraSceneSnapshot
 } from "../nodes/types.js";
-import type { AuraReadyOutcome, AuraRenderTermination, AuraRuntimeNodeHandle, AuraRuntimeNodeRegistry } from "../nodes/types/runtime.js";
+import type { AuraReadyOutcome, AuraRenderTermination } from "../nodes/types/runtime.js";
 import type { AuraSceneBuilder } from "../nodes/scene.js";
+import { lookAtColumns, multiplyMat4 } from "../nodeTransformMath.js";
+import { parseMinimalSrgb, primitiveSize, srgbToLinearChannelPure } from "../sceneMathCore.js";
+import { collectLocalNodes, localNodeHandle, localNodeRegistry, localNodeWorld, type LocalNode, type LocalNodeHost } from "./localNodes.js";
 
 /** Exact WebGL2 resource counts for the minimal direct-path kernel (`{0,0,1,2}`). */
 export interface DirectWebGL2ResourceCounts {
@@ -24,36 +25,13 @@ export interface DirectWebGL2ResourceCounts {
   readonly shaders: number;
 }
 
+/** Primitive fields that need the full renderer. */
+const FULL_PRIMITIVE_FIELDS = "params geometry text3D lod instances instanceColors physics animation interaction lookAt";
+const anySet = (value: object, fields: string): boolean => fields.split(" ").some((field) => (value as Record<string, unknown>)[field] !== undefined);
 const MINIMAL_PRIMITIVES: ReadonlySet<string> = new Set(["box", "sphere", "plane"]);
 
-const LIGHTING_OR_HOOK_TOKENS = [
-  "a3dEnvDiffuse",
-  "a3dHemiLight",
-  "nDotL",
-  "u_clSpecular",
-  "clToonBand",
-  "clSoftThreshold",
-  "vClNormal",
-  "vClColor",
-  "discard",
-  "texture(",
-  "textureLod(",
-  "texelFetch("
-] as const;
-
-const NAMED_COLORS: Readonly<Record<string, readonly [number, number, number]>> = {
-  black: [0, 0, 0],
-  white: [1, 1, 1],
-  red: [1, 0, 0],
-  green: [0, 0.5019608, 0],
-  blue: [0, 0, 1],
-  yellow: [1, 1, 0],
-  cyan: [0, 1, 1],
-  magenta: [1, 0, 1],
-  gray: [0.5019608, 0.5019608, 0.5019608],
-  grey: [0.5019608, 0.5019608, 0.5019608],
-  orange: [1, 0.6470588, 0]
-};
+/** Shader text of a material that lights, samples or discards. */
+const LIT_SHADER = /a3dEnvDiffuse|a3dHemiLight|nDotL|u_clSpecular|clToonBand|clSoftThreshold|vClNormal|vClColor|discard|texture(Lod)?\(|texelFetch\(/;
 
 /** Unwrap either an `AuraSceneBuilder` or a plain `AuraSceneSnapshot` without importing `scene.ts`. */
 export function normalizeMinimalSnapshot(sceneInput: AuraSceneBuilder | AuraSceneSnapshot): AuraSceneSnapshot {
@@ -69,77 +47,34 @@ export function normalizeMinimalSnapshot(sceneInput: AuraSceneBuilder | AuraScen
   return sceneInput as AuraSceneSnapshot;
 }
 
-function srgbChannelToLinear(c: number): number {
-  const clamped = c < 0 ? 0 : c > 1 ? 1 : c;
-  return clamped <= 0.04045 ? clamped / 12.92 : Math.pow((clamped + 0.055) / 1.055, 2.4);
-}
+type Rgb = readonly [number, number, number];
 
-function parseColorSrgb(input: AuraColor | undefined, fallback: readonly [number, number, number]): readonly [number, number, number] {
+/** sRGB channels of a colour; `fallback` for one that is missing or that raw scene JSON spelled wrong. */
+function parseColorSrgb(input: AuraColor | undefined, fallback: Rgb): Rgb {
   if (input === undefined || input === null) return fallback;
-  if (typeof input === "number" && Number.isFinite(input)) {
-    const hex = Math.max(0, Math.min(0xffffff, Math.round(input)));
-    return [((hex >> 16) & 0xff) / 255, ((hex >> 8) & 0xff) / 255, (hex & 0xff) / 255];
+  try {
+    const [r, g, b] = parseMinimalSrgb(input);
+    return [r, g, b];
+  } catch {
+    return fallback;
   }
-  if (typeof input !== "string") return fallback;
-  const trimmed = input.trim().toLowerCase();
-  if (trimmed in NAMED_COLORS) return NAMED_COLORS[trimmed]!;
-  if (trimmed.startsWith("#")) {
-    const raw = trimmed.slice(1);
-    if (raw.length === 3 || raw.length === 4) {
-      const r = parseInt(raw[0]! + raw[0]!, 16);
-      const g = parseInt(raw[1]! + raw[1]!, 16);
-      const b = parseInt(raw[2]! + raw[2]!, 16);
-      if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) return [r / 255, g / 255, b / 255];
-    } else if (raw.length === 6 || raw.length === 8) {
-      const r = parseInt(raw.slice(0, 2), 16);
-      const g = parseInt(raw.slice(2, 4), 16);
-      const b = parseInt(raw.slice(4, 6), 16);
-      if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) return [r / 255, g / 255, b / 255];
-    }
-  }
-  const rgbMatch = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/.exec(trimmed);
-  if (rgbMatch) {
-    return [
-      Math.max(0, Math.min(1, Number(rgbMatch[1]) / 255)),
-      Math.max(0, Math.min(1, Number(rgbMatch[2]) / 255)),
-      Math.max(0, Math.min(1, Number(rgbMatch[3]) / 255))
-    ];
-  }
-  return fallback;
 }
 
-function parseColorLinear(input: AuraColor | undefined, fallback: readonly [number, number, number]): readonly [number, number, number] {
-  const [r, g, b] = parseColorSrgb(input, fallback);
-  return [srgbChannelToLinear(r), srgbChannelToLinear(g), srgbChannelToLinear(b)];
-}
+const isRgb = (value: unknown): value is Rgb => Array.isArray(value) && value.length === 3 && value.every(Number.isFinite);
+
+/** Material fields that need the full renderer. */
+const FULL_MATERIAL_FIELDS = "clipping blend blendEquation clearcoat roughness metalness metallic map normalMap envMap emissive emissiveMap aoMap lightMap alphaMap shader";
 
 function isMinimalBasicMaterial(materialSpec: AuraMaterialSpec | undefined): boolean {
   if (!materialSpec || typeof materialSpec !== "object") return false;
   const mat = materialSpec as Record<string, unknown>;
   if (
-    mat.clipping !== undefined ||
-    mat.transparent === true ||
-    mat.wireframe === true ||
+    anySet(mat, FULL_MATERIAL_FIELDS) ||
+    mat.transparent === true || mat.wireframe === true || mat.vertexColors === true ||
     (typeof mat.opacity === "number" && mat.opacity < 1) ||
     (mat.alphaMode !== undefined && mat.alphaMode !== "opaque") ||
-    mat.blend !== undefined ||
-    mat.blendEquation !== undefined ||
     (typeof mat.transmission === "number" && mat.transmission > 0) ||
-    mat.clearcoat !== undefined ||
-    mat.roughness !== undefined ||
-    mat.metalness !== undefined ||
-    mat.metallic !== undefined ||
-    mat.map !== undefined ||
-    mat.normalMap !== undefined ||
-    mat.envMap !== undefined ||
-    mat.emissive !== undefined ||
-    mat.emissiveMap !== undefined ||
-    mat.aoMap !== undefined ||
-    mat.lightMap !== undefined ||
-    mat.alphaMap !== undefined ||
-    (typeof mat.alphaTest === "number" && mat.alphaTest > 0) ||
-    mat.vertexColors === true ||
-    mat.shader !== undefined
+    (typeof mat.alphaTest === "number" && mat.alphaTest > 0)
   ) {
     return false;
   }
@@ -153,52 +88,34 @@ function isMinimalBasicMaterial(materialSpec: AuraMaterialSpec | undefined): boo
   if (mat.kind === "custom" && mat.custom && typeof mat.custom === "object") {
     const custom = mat.custom as Record<string, unknown>;
     if (custom.transparent === true) return false;
+    if (anySet(custom, "wireframe depthWrite depthTest")) return false;
     const aliases = custom.uniformAliases as Record<string, unknown> | undefined;
     const uniforms = custom.uniforms as Record<string, { readonly type?: unknown; readonly value?: unknown } | undefined> | undefined;
-    const glsl = custom.glsl as { readonly fragment?: unknown } | undefined;
-    if (!aliases || !uniforms || !glsl || typeof glsl.fragment !== "string") return false;
-    const aliasKeys = Object.keys(aliases);
-    if (aliasKeys.length !== 2 || aliases.color !== "clColor" || aliases.opacity !== "clOpacity") return false;
-    const uniformKeys = Object.keys(uniforms);
-    if (uniformKeys.length !== 2 || !uniforms.clColor || !uniforms.clOpacity) return false;
-    const clColor = uniforms.clColor;
-    const clOpacity = uniforms.clOpacity;
-    if (
-      clColor.type !== "vec3" ||
-      !Array.isArray(clColor.value) ||
-      clColor.value.length !== 3 ||
-      !clColor.value.every((v) => typeof v === "number" && Number.isFinite(v))
-    ) {
-      return false;
-    }
-    if (clOpacity.type !== "f32" || clOpacity.value !== 1) return false;
-    for (const token of LIGHTING_OR_HOOK_TOKENS) {
-      if (glsl.fragment.includes(token)) return false;
-    }
-    return true;
+    const fragment = (custom.glsl as { readonly fragment?: unknown } | undefined)?.fragment;
+    return Object.keys(aliases ?? {}).length === 2 && aliases?.color === "clColor" && aliases.opacity === "clOpacity"
+      && Object.keys(uniforms ?? {}).length === 2 && uniforms?.clColor?.type === "vec3" && isRgb(uniforms.clColor.value)
+      && uniforms.clOpacity?.type === "f32" && uniforms.clOpacity.value === 1
+      && typeof fragment === "string" && !LIT_SHADER.test(fragment);
   }
 
   return false;
 }
 
-function extractLinearColorFromMaterial(materialSpec: AuraMaterialSpec | undefined): readonly [number, number, number] {
-  if (!materialSpec || typeof materialSpec !== "object") return [1, 1, 1];
-  const mat = materialSpec as Record<string, unknown>;
-  if (mat.kind === "custom" && mat.custom && typeof mat.custom === "object") {
-    const uniforms = (mat.custom as Record<string, unknown>).uniforms as Record<string, { readonly value?: unknown } | undefined> | undefined;
-    const value = uniforms?.clColor?.value;
-    if (Array.isArray(value) && value.length === 3 && value.every((n) => typeof n === "number" && Number.isFinite(n))) {
-      return [value[0] as number, value[1] as number, value[2] as number];
-    }
-  }
-  return parseColorLinear(mat.color as AuraColor | undefined, [1, 1, 1]);
+function linearColor(color: AuraColor | undefined): Rgb {
+  const [r, g, b] = parseColorSrgb(color, [1, 1, 1]);
+  return [srgbToLinearChannelPure(r), srgbToLinearChannelPure(g), srgbToLinearChannelPure(b)];
 }
 
-function extractSideFromMaterial(materialSpec: AuraMaterialSpec | undefined): "front" | "back" | "double" {
-  if (!materialSpec || typeof materialSpec !== "object") return "front";
-  const mat = materialSpec as Record<string, unknown>;
-  const customSide = mat.custom && typeof mat.custom === "object" ? (mat.custom as Record<string, unknown>).side : undefined;
-  const side = customSide ?? mat.side;
+type CustomSpec = { readonly uniforms?: Readonly<Record<string, { readonly value?: unknown } | undefined>>; readonly side?: unknown };
+
+/** Linear colour and drawn faces of a material the kernel accepts. */
+function materialColor(material: AuraMaterialSpec | undefined): Rgb {
+  const value = (material?.custom as CustomSpec | undefined)?.uniforms?.clColor?.value;
+  return isRgb(value) ? value : linearColor(material?.color as AuraColor | undefined);
+}
+
+function materialSide(material: AuraMaterialSpec | undefined): "front" | "back" | "double" {
+  const side = (material?.custom as CustomSpec | undefined)?.side ?? material?.side;
   return side === "back" || side === "double" ? side : "front";
 }
 
@@ -216,8 +133,7 @@ export function isMinimalDirectWebGL2Scene(
   if (!snapshot || typeof snapshot !== "object" || !Array.isArray(snapshot.nodes)) return false;
   if (!options || options.effects !== false) return false;
   if (options.worker) return false;
-  if (options.physics !== undefined) return false;
-  if (options.output !== undefined || options.renderer?.output !== undefined) return false;
+  if (options.renderer?.output !== undefined) return false;
   if (options.renderer?.backend !== undefined && options.renderer.backend !== "webgl2") return false;
   if (options.renderer?.qualityProfile === "experimental-webgpu") return false;
   if (options.renderer?.mode !== undefined && options.renderer.mode !== "production") return false;
@@ -230,29 +146,12 @@ export function isMinimalDirectWebGL2Scene(
     return false;
   }
   const optRecord = options as unknown as Record<string, unknown>;
-  if (
-    optRecord.xr !== undefined ||
-    optRecord.loading !== undefined ||
-    optRecord.assets !== undefined ||
-    optRecord.qualityRebuild !== undefined ||
-    optRecord.formatRegistry !== undefined ||
-    optRecord.onAssetError !== undefined
-  ) {
-    return false;
-  }
-  if (
-    snapshot.backgroundImage !== undefined ||
-    snapshot.clipping !== undefined ||
-    snapshot.overrideMaterial !== undefined ||
-    snapshot.timeline !== undefined ||
-    snapshot.physics !== undefined
-  ) {
-    return false;
-  }
+  if (anySet(optRecord, "physics output xr loading assets qualityRebuild formatRegistry onAssetError")) return false;
+  if (anySet(snapshot, "backgroundImage clipping overrideMaterial timeline physics")) return false;
   if (snapshot.camera) {
     const cam = snapshot.camera as AuraCameraSpec & Record<string, unknown>;
     if (cam.mode !== undefined && cam.mode !== "perspective") return false;
-    if (cam.viewOffset !== undefined || cam.focalLength !== undefined || cam.filmOffset !== undefined) return false;
+    if (anySet(cam, "viewOffset focalLength filmOffset")) return false;
   }
 
   let hasNoneEnvironment = false;
@@ -264,21 +163,13 @@ export function isMinimalDirectWebGL2Scene(
       const node = raw as unknown as Record<string, unknown>;
       const kind = node.kind;
       if (kind === "group") {
-        if (node.physics !== undefined || node.animation !== undefined || node.clipping !== undefined) return false;
+        if (anySet(node, "physics animation clipping")) return false;
         const children = node.children;
         if (!Array.isArray(children) || !inspectNodes(children as readonly AuraSceneNode[])) return false;
         continue;
       }
       if (kind === "environment") {
-        if (
-          node.environment !== "none" ||
-          node.background === true ||
-          node.preset !== undefined ||
-          node.url !== undefined ||
-          node.texture !== undefined
-        ) {
-          return false;
-        }
+        if (node.environment !== "none" || node.background === true || anySet(node, "preset url texture")) return false;
         hasNoneEnvironment = true;
         continue;
       }
@@ -290,21 +181,7 @@ export function isMinimalDirectWebGL2Scene(
       if (kind === "primitive") {
         const prim = node.primitive;
         if (typeof prim !== "string" || !MINIMAL_PRIMITIVES.has(prim)) return false;
-        if (
-          node.params !== undefined ||
-          node.geometry !== undefined ||
-          node.text3D !== undefined ||
-          node.lod !== undefined ||
-          node.instances !== undefined ||
-          node.instanceColors !== undefined ||
-          node.physics !== undefined ||
-          node.animation !== undefined ||
-          node.interaction !== undefined ||
-          node.castShadow === true ||
-          node.lookAt !== undefined
-        ) {
-          return false;
-        }
+        if (anySet(node, FULL_PRIMITIVE_FIELDS) || node.castShadow === true) return false;
         if (!isMinimalBasicMaterial(node.material as AuraMaterialSpec | undefined)) return false;
         primitiveCount += 1;
         continue;
@@ -319,7 +196,7 @@ export function isMinimalDirectWebGL2Scene(
 }
 
 // ---------------------------------------------------------------------------
-// Minimal WebGL2 geometry & math helpers (zero heap allocations per frame)
+// Minimal WebGL2 geometry & math helpers
 // ---------------------------------------------------------------------------
 
 interface PrimitiveMeshData {
@@ -404,145 +281,21 @@ function setPerspective(out: Float32Array, fovDeg: number, aspect: number, near:
   out[14] = 2 * far * near * nf;
 }
 
-/**
- * `camera.roll` for the minimal kernel: Rodrigues rotation of `up` (made orthogonal to the view axis) by `roll`
- * radians about the eye-to-target axis. Same result as `cameraUpWithRoll` (compiler/camera.ts), inlined so the
- * kernel does not import the compiler camera module.
- */
-function rollKernelUp(
-  up: readonly [number, number, number],
-  eye: readonly [number, number, number],
-  target: readonly [number, number, number],
-  roll: number | undefined
-): readonly [number, number, number] {
-  if (typeof roll !== "number" || !Number.isFinite(roll) || roll === 0) return up;
-  let kx = target[0] - eye[0], ky = target[1] - eye[1], kz = target[2] - eye[2];
-  const kl = Math.hypot(kx, ky, kz);
-  if (kl <= 1e-9) return up;
-  kx /= kl; ky /= kl; kz /= kl;
-  const d = up[0] * kx + up[1] * ky + up[2] * kz;
-  let vx = up[0] - kx * d, vy = up[1] - ky * d, vz = up[2] - kz * d;
-  const vl = Math.hypot(vx, vy, vz);
-  if (vl <= 1e-6) return [0, 1, 0];
-  vx /= vl; vy /= vl; vz /= vl;
-  const c = Math.cos(roll), s = Math.sin(roll);
-  // v is orthogonal to k, so the Rodrigues k(k.v)(1-c) term vanishes.
-  return [vx * c + (ky * vz - kz * vy) * s, vy * c + (kz * vx - kx * vz) * s, vz * c + (kx * vy - ky * vx) * s];
-}
+type Vec3 = readonly [number, number, number];
 
-function setLookAt(
-  out: Float32Array,
-  eye: readonly [number, number, number],
-  target: readonly [number, number, number],
-  up: readonly [number, number, number]
-): void {
-  let zx = eye[0] - target[0];
-  let zy = eye[1] - target[1];
-  let zz = eye[2] - target[2];
-  let len = Math.hypot(zx, zy, zz);
-  if (len > 1e-6) {
-    zx /= len; zy /= len; zz /= len;
-  } else {
-    zx = 0; zy = 0; zz = 1;
-  }
-  let xx = up[1] * zz - up[2] * zy;
-  let xy = up[2] * zx - up[0] * zz;
-  let xz = up[0] * zy - up[1] * zx;
-  len = Math.hypot(xx, xy, xz);
-  if (len > 1e-6) {
-    xx /= len; xy /= len; xz /= len;
-  } else {
-    xx = 1; xy = 0; xz = 0;
-  }
-  const yx = zy * xz - zz * xy;
-  const yy = zz * xx - zx * xz;
-  const yz = zx * xy - zy * xx;
-  out[0] = xx; out[1] = yx; out[2] = zx; out[3] = 0;
-  out[4] = xy; out[5] = yy; out[6] = zy; out[7] = 0;
-  out[8] = xz; out[9] = yz; out[10] = zz; out[11] = 0;
-  out[12] = -(xx * eye[0] + xy * eye[1] + xz * eye[2]);
-  out[13] = -(yx * eye[0] + yy * eye[1] + yz * eye[2]);
-  out[14] = -(zx * eye[0] + zy * eye[1] + zz * eye[2]);
+/** View matrix looking from `eye` to `target`; `roll` turns the camera about its view axis, like `cameraUpWithRoll`. */
+function setView(out: Float32Array, eye: Vec3, target: Vec3, up: Vec3, roll: number | undefined): void {
+  const [x, y, z] = lookAtColumns(eye, target, up), angle = typeof roll === "number" && Number.isFinite(roll) ? roll : 0;
+  const c = Math.cos(angle), s = Math.sin(angle);
+  const axes = [x.map((v, i) => v * c - y[i]! * s), y.map((v, i) => v * c + x[i]! * s), z];
   out[15] = 1;
-}
-
-function multiplyMat4(out: Float32Array, a: Float32Array, b: Float32Array): void {
-  for (let col = 0; col < 4; col += 1) {
-    const b0 = b[col * 4]!;
-    const b1 = b[col * 4 + 1]!;
-    const b2 = b[col * 4 + 2]!;
-    const b3 = b[col * 4 + 3]!;
-    out[col * 4]     = a[0]! * b0 + a[4]! * b1 + a[8]!  * b2 + a[12]! * b3;
-    out[col * 4 + 1] = a[1]! * b0 + a[5]! * b1 + a[9]!  * b2 + a[13]! * b3;
-    out[col * 4 + 2] = a[2]! * b0 + a[6]! * b1 + a[10]! * b2 + a[14]! * b3;
-    out[col * 4 + 3] = a[3]! * b0 + a[7]! * b1 + a[11]! * b2 + a[15]! * b3;
-  }
-}
-
-function composeTransform(
-  out: Float32Array,
-  pos: readonly [number, number, number],
-  rot: readonly [number, number, number],
-  quat: readonly [number, number, number, number] | undefined,
-  scl: readonly [number, number, number],
-  piv: readonly [number, number, number]
-): void {
-  let qx: number;
-  let qy: number;
-  let qz: number;
-  let qw: number;
-  if (quat) {
-    qx = quat[0]; qy = quat[1]; qz = quat[2]; qw = quat[3];
-  } else {
-    const cx = Math.cos(rot[0] * 0.5);
-    const sx = Math.sin(rot[0] * 0.5);
-    const cy = Math.cos(rot[1] * 0.5);
-    const sy = Math.sin(rot[1] * 0.5);
-    const cz = Math.cos(rot[2] * 0.5);
-    const sz = Math.sin(rot[2] * 0.5);
-    qx = sx * cy * cz + cx * sy * sz;
-    qy = cx * sy * cz - sx * cy * sz;
-    qz = cx * cy * sz + sx * sy * cz;
-    qw = cx * cy * cz - sx * sy * sz;
-  }
-  const x2 = qx + qx, y2 = qy + qy, z2 = qz + qz;
-  const xx = qx * x2, xy = qx * y2, xz = qx * z2;
-  const yy = qy * y2, yz = qy * z2, zz = qz * z2;
-  const wx = qw * x2, wy = qw * y2, wz = qw * z2;
-
-  const r00 = (1 - (yy + zz)) * scl[0];
-  const r01 = (xy + wz) * scl[0];
-  const r02 = (xz - wy) * scl[0];
-  const r10 = (xy - wz) * scl[1];
-  const r11 = (1 - (xx + zz)) * scl[1];
-  const r12 = (yz + wx) * scl[1];
-  const r20 = (xz + wy) * scl[2];
-  const r21 = (yz - wx) * scl[2];
-  const r22 = (1 - (xx + yy)) * scl[2];
-
-  out[0] = r00; out[1] = r01; out[2] = r02; out[3] = 0;
-  out[4] = r10; out[5] = r11; out[6] = r12; out[7] = 0;
-  out[8] = r20; out[9] = r21; out[10] = r22; out[11] = 0;
-  out[12] = pos[0] + piv[0] - (r00 * piv[0] + r10 * piv[1] + r20 * piv[2]);
-  out[13] = pos[1] + piv[1] - (r01 * piv[0] + r11 * piv[1] + r21 * piv[2]);
-  out[14] = pos[2] + piv[2] - (r02 * piv[0] + r12 * piv[1] + r22 * piv[2]);
-  out[15] = 1;
-}
-
-function sizeToTriple(size: number | AuraVec3 | undefined): [number, number, number] {
-  if (typeof size === "number" && Number.isFinite(size)) return [size, size, size];
-  if (Array.isArray(size) && size.length >= 3) {
-    return [Number(size[0]) || 1, Number(size[1]) || 1, Number(size[2]) || 1];
-  }
-  return [1, 1, 1];
-}
-
-function scaleToTriple(scale: number | AuraVec3 | undefined): [number, number, number] {
-  if (typeof scale === "number" && Number.isFinite(scale)) return [scale, scale, scale];
-  if (Array.isArray(scale) && scale.length >= 3) {
-    return [Number(scale[0]) || 1, Number(scale[1]) || 1, Number(scale[2]) || 1];
-  }
-  return [1, 1, 1];
+  axes.forEach((axis, row) => {
+    out[12 + row] = 0;
+    axis.forEach((v, i) => {
+      out[i * 4 + row] = v;
+      out[12 + row]! -= v * eye[i]!;
+    });
+  });
 }
 
 const DIRECT_VERTEX_SHADER = [
@@ -571,23 +324,14 @@ const DIRECT_FRAGMENT_SHADER = [
   "}"
 ].join("\n");
 
-interface DirectRenderNode {
-  readonly primitive: "box" | "sphere" | "plane";
-  readonly runtimeId?: string;
-  readonly name?: string;
-  readonly tags: readonly string[];
-  position: [number, number, number];
-  pivot: [number, number, number];
-  rotation: [number, number, number];
-  quaternion?: [number, number, number, number];
-  scale: [number, number, number];
-  size: [number, number, number];
-  color: [number, number, number];
-  side: "front" | "back" | "double";
-  visible: boolean;
-  version: number;
-  readonly modelMatrix: Float32Array;
-  dirty: boolean;
+type KernelPrimitive = "box" | "sphere" | "plane";
+
+/** One draw: a primitive with its world matrix, linear colour and faces, refreshed when a node changes. */
+interface KernelDraw {
+  readonly mesh: GpuMeshHandles;
+  readonly matrix: Float32Array;
+  readonly color: Rgb;
+  readonly side: "front" | "back" | "double";
 }
 
 interface GpuMeshHandles {
@@ -599,222 +343,30 @@ interface GpuMeshHandles {
 }
 
 function resolveKernelCanvas(target: AuraAppTarget, pixelRatio: number): HTMLCanvasElement | undefined {
-  if (!target) return undefined;
-  let canvas: HTMLCanvasElement | undefined;
+  let element: Partial<HTMLCanvasElement> | null = target as HTMLCanvasElement;
   if (typeof target === "string") {
-    if (typeof document === "undefined") {
-      throw new Error(`Aura3D could not find canvas target "${target}" because document is unavailable.`);
-    }
-    const element = document.querySelector(target);
-    if (!element) {
-      throw new Error(`Aura3D could not find canvas target "${target}".`);
-    }
-    if (typeof (element as HTMLCanvasElement).getContext === "function") {
-      canvas = element as HTMLCanvasElement;
-    } else if (typeof (element as HTMLElement).appendChild === "function") {
-      const created = document.createElement("canvas");
-      created.dataset.aura3dCanvas = "true";
-      created.style.width = "100%";
-      created.style.height = "100%";
-      created.style.display = "block";
-      const rect = typeof element.getBoundingClientRect === "function" ? element.getBoundingClientRect() : undefined;
-      const cssW = (rect && rect.width) || (element as HTMLElement).clientWidth || 400;
-      const cssH = (rect && rect.height) || (element as HTMLElement).clientHeight || 300;
-      created.width = Math.max(1, Math.round(cssW * pixelRatio));
-      created.height = Math.max(1, Math.round(cssH * pixelRatio));
-      element.appendChild(created);
-      canvas = created;
-    }
-  } else if (typeof (target as HTMLCanvasElement).getContext === "function") {
-    canvas = target as HTMLCanvasElement;
-    const width = canvas.width;
-    const height = canvas.height;
-    if ((!width || !height) && typeof canvas.getBoundingClientRect === "function") {
-      const rect = canvas.getBoundingClientRect();
-      canvas.width = Math.max(1, Math.round((rect.width || 400) * pixelRatio));
-      canvas.height = Math.max(1, Math.round((rect.height || 300) * pixelRatio));
-    }
-  } else if (typeof document !== "undefined" && typeof (target as HTMLElement).appendChild === "function") {
-    const container = target as HTMLElement;
-    const created = document.createElement("canvas");
-    created.dataset.aura3dCanvas = "true";
-    created.style.width = "100%";
-    created.style.height = "100%";
-    created.style.display = "block";
-    const rect = typeof container.getBoundingClientRect === "function" ? container.getBoundingClientRect() : undefined;
-    const cssW = (rect && rect.width) || container.clientWidth || 400;
-    const cssH = (rect && rect.height) || container.clientHeight || 300;
-    created.width = Math.max(1, Math.round(cssW * pixelRatio));
-    created.height = Math.max(1, Math.round(cssH * pixelRatio));
-    container.appendChild(created);
-    canvas = created;
+    const missing = `Aura3D could not find canvas target "${target}"`;
+    if (typeof document === "undefined") throw new Error(`${missing} because document is unavailable.`);
+    element = document.querySelector(target);
+    if (!element) throw new Error(`${missing}.`);
   }
+  let canvas: HTMLCanvasElement | undefined;
+  if (typeof element?.getContext === "function") {
+    canvas = element as HTMLCanvasElement;
+    if ((canvas.width && canvas.height) || typeof canvas.getBoundingClientRect !== "function") return canvas;
+  } else if (typeof document !== "undefined" && typeof element?.appendChild === "function") {
+    canvas = document.createElement("canvas");
+    canvas.dataset.aura3dCanvas = "true";
+    Object.assign(canvas.style, { width: "100%", height: "100%", display: "block" });
+  } else return undefined;
+  const rect = element!.getBoundingClientRect?.();
+  canvas.width = Math.max(1, Math.round((rect?.width || element.clientWidth || 400) * pixelRatio));
+  canvas.height = Math.max(1, Math.round((rect?.height || element.clientHeight || 300) * pixelRatio));
+  if (canvas !== element) (element as HTMLElement).appendChild(canvas);
   return canvas;
 }
 
-function collectMinimalRenderNodes(
-  nodes: readonly AuraSceneNode[],
-  offsetPos: readonly [number, number, number] = [0, 0, 0]
-): DirectRenderNode[] {
-  const out: DirectRenderNode[] = [];
-  for (const raw of nodes) {
-    if (!raw || typeof raw !== "object") continue;
-    if (raw.kind === "group") {
-      const gp = raw.position ?? [0, 0, 0];
-      out.push(...collectMinimalRenderNodes(raw.children, [offsetPos[0] + gp[0], offsetPos[1] + gp[1], offsetPos[2] + gp[2]]));
-      continue;
-    }
-    if (raw.kind !== "primitive") continue;
-    const pNode = raw as AuraPrimitiveNode & { readonly runtime?: { readonly id?: string; readonly tags?: readonly string[] } };
-    const prim = pNode.primitive;
-    if (prim !== "box" && prim !== "sphere" && prim !== "plane") continue;
-    const pos = pNode.position ?? [0, 0, 0];
-    const piv = pNode.pivot ?? [0, 0, 0];
-    const rot = pNode.rotation ?? [0, 0, 0];
-    const color = extractLinearColorFromMaterial(pNode.material);
-    out.push({
-      primitive: prim,
-      runtimeId: pNode.runtime?.id,
-      name: pNode.name,
-      tags: pNode.runtime?.tags ? [...pNode.runtime.tags] : [],
-      position: [offsetPos[0] + pos[0], offsetPos[1] + pos[1], offsetPos[2] + pos[2]],
-      pivot: [piv[0], piv[1], piv[2]],
-      rotation: [rot[0], rot[1], rot[2]],
-      quaternion: pNode.quaternion ? [pNode.quaternion[0], pNode.quaternion[1], pNode.quaternion[2], pNode.quaternion[3]] : undefined,
-      scale: scaleToTriple(pNode.scale),
-      size: sizeToTriple(pNode.size),
-      color: [color[0], color[1], color[2]],
-      side: extractSideFromMaterial(pNode.material),
-      visible: true,
-      version: 0,
-      modelMatrix: new Float32Array(16),
-      dirty: true
-    });
-  }
-  return out;
-}
-
-function createNodeHandle(entry: DirectRenderNode): AuraRuntimeNodeHandle {
-  const handle = {
-    get id() { return entry.runtimeId ?? entry.name ?? entry.primitive; },
-    get kind() { return "primitive" as const; },
-    get name() { return entry.name; },
-    get tags() { return entry.tags; },
-    get version() { return entry.version; },
-    get position(): AuraVec3 { return [entry.position[0], entry.position[1], entry.position[2]]; },
-    set position(value: AuraVec3) {
-      entry.position[0] = value[0]; entry.position[1] = value[1]; entry.position[2] = value[2];
-      entry.dirty = true; entry.version += 1;
-    },
-    get pivot(): AuraVec3 { return [entry.pivot[0], entry.pivot[1], entry.pivot[2]]; },
-    get rotation(): AuraVec3 { return [entry.rotation[0], entry.rotation[1], entry.rotation[2]]; },
-    set rotation(value: AuraVec3) {
-      entry.rotation[0] = value[0]; entry.rotation[1] = value[1]; entry.rotation[2] = value[2];
-      entry.quaternion = undefined;
-      entry.dirty = true; entry.version += 1;
-    },
-    get scale(): AuraVec3 { return [entry.scale[0], entry.scale[1], entry.scale[2]]; },
-    set scale(value: number | AuraVec3) {
-      const s = scaleToTriple(value);
-      entry.scale[0] = s[0]; entry.scale[1] = s[1]; entry.scale[2] = s[2];
-      entry.dirty = true; entry.version += 1;
-    },
-    get visible() { return entry.visible; },
-    set visible(value: boolean) {
-      entry.visible = Boolean(value);
-      entry.version += 1;
-    },
-    setPosition(x: number, y: number, z: number) {
-      entry.position[0] = x; entry.position[1] = y; entry.position[2] = z;
-      entry.dirty = true; entry.version += 1;
-      return handle;
-    },
-    setPivot(x: number, y: number, z: number) {
-      entry.pivot[0] = x; entry.pivot[1] = y; entry.pivot[2] = z;
-      entry.dirty = true; entry.version += 1;
-      return handle;
-    },
-    translate(x: number, y: number, z: number) {
-      entry.position[0] += x; entry.position[1] += y; entry.position[2] += z;
-      entry.dirty = true; entry.version += 1;
-      return handle;
-    },
-    setRotation(x: number, y: number, z: number) {
-      entry.rotation[0] = x; entry.rotation[1] = y; entry.rotation[2] = z;
-      entry.quaternion = undefined;
-      entry.dirty = true; entry.version += 1;
-      return handle;
-    },
-    setScale(value: number | AuraVec3) {
-      const s = scaleToTriple(value);
-      entry.scale[0] = s[0]; entry.scale[1] = s[1]; entry.scale[2] = s[2];
-      entry.dirty = true; entry.version += 1;
-      return handle;
-    },
-    setTransform(transform: AuraTransformSpec & { readonly pivot?: AuraVec3 }) {
-      if (transform.position) {
-        entry.position[0] = transform.position[0];
-        entry.position[1] = transform.position[1];
-        entry.position[2] = transform.position[2];
-      }
-      if (transform.rotation) {
-        entry.rotation[0] = transform.rotation[0];
-        entry.rotation[1] = transform.rotation[1];
-        entry.rotation[2] = transform.rotation[2];
-        entry.quaternion = undefined;
-      }
-      if (transform.scale !== undefined) {
-        const s = scaleToTriple(transform.scale);
-        entry.scale[0] = s[0]; entry.scale[1] = s[1]; entry.scale[2] = s[2];
-      }
-      if (transform.pivot) {
-        entry.pivot[0] = transform.pivot[0];
-        entry.pivot[1] = transform.pivot[1];
-        entry.pivot[2] = transform.pivot[2];
-      }
-      entry.dirty = true; entry.version += 1;
-      return handle;
-    },
-    setVisible(visible: boolean) {
-      entry.visible = Boolean(visible);
-      entry.version += 1;
-      return handle;
-    },
-    setColor(color: AuraColor) {
-      const [r, g, b] = parseColorLinear(color, [1, 1, 1]);
-      entry.color[0] = r; entry.color[1] = g; entry.color[2] = b;
-      entry.version += 1;
-      return handle;
-    },
-    setMaterial(nextMaterial: AuraMaterialSpec) {
-      const [r, g, b] = extractLinearColorFromMaterial(nextMaterial);
-      entry.color[0] = r; entry.color[1] = g; entry.color[2] = b;
-      entry.side = extractSideFromMaterial(nextMaterial);
-      entry.version += 1;
-      return handle;
-    },
-    getWorldPosition(): AuraVec3 {
-      return [entry.position[0], entry.position[1], entry.position[2]];
-    },
-    getWorldScale(): AuraVec3 {
-      return [entry.scale[0], entry.scale[1], entry.scale[2]];
-    },
-    snapshot() {
-      return {
-        id: handle.id,
-        kind: "primitive" as const,
-        name: entry.name,
-        tags: entry.tags,
-        position: [entry.position[0], entry.position[1], entry.position[2]] as AuraVec3,
-        pivot: [entry.pivot[0], entry.pivot[1], entry.pivot[2]] as AuraVec3,
-        rotation: [entry.rotation[0], entry.rotation[1], entry.rotation[2]] as AuraVec3,
-        scale: [entry.scale[0], entry.scale[1], entry.scale[2]] as AuraVec3,
-        visible: entry.visible
-      };
-    }
-  };
-  return handle as unknown as AuraRuntimeNodeHandle;
-}
+const noCompute = (): never => { throw new Error("compute-requires-webgpu"); };
 
 /**
  * Ultra-lean self-contained WebGL2 direct-path kernel (`0` FBOs, `0` renderbuffers,
@@ -828,18 +380,23 @@ export function createDirectWebGL2Kernel(
   const pixelRatio = typeof options.pixelRatio === "number" && options.pixelRatio > 0 ? options.pixelRatio : 1;
   const canvas = resolveKernelCanvas(target, pixelRatio);
   const errors: string[] = [];
-  const warnings: string[] = [];
 
   let currentSnapshot = initialSnapshot;
-  let renderNodes = collectMinimalRenderNodes(currentSnapshot.nodes);
-  const handlesById = new Map<string, AuraRuntimeNodeHandle>();
-  const rebuildHandleMap = (): void => {
-    handlesById.clear();
-    for (const node of renderNodes) {
-      if (node.runtimeId) handlesById.set(node.runtimeId, createNodeHandle(node));
-    }
+  // The app has no other registry, so handles stay local; `stale` rebuilds the draw list after a change.
+  let stale = true;
+  const host: LocalNodeHost = {
+    index: new Map(),
+    onWrite(entry, feature) {
+      // An authored quaternion would hide a new Euler rotation.
+      if (feature === "rotation") entry.quaternion = undefined;
+      else if (feature) throw new Error(`Aura3D ${feature} is not available in the minimal WebGL2 path: create the app without effects: false, or with a scene that needs the full renderer.`);
+      stale = true;
+    },
+    method: (entry, key) => key === "setColor"
+      ? (color) => localNodeHandle(entry, host).setMaterial({ color: color as AuraColor, side: materialSide(entry.material) })
+      : undefined
   };
-  rebuildHandleMap();
+  let entries = collectLocalNodes(currentSnapshot.nodes, host.index);
 
   const gl = canvas
     ? (canvas.getContext("webgl2", {
@@ -853,53 +410,36 @@ export function createDirectWebGL2Kernel(
     : null;
 
   let program: WebGLProgram | null = null;
-  let vertShader: WebGLShader | null = null;
-  let fragShader: WebGLShader | null = null;
   let uMvpLoc: WebGLUniformLocation | null = null;
   let uColorLoc: WebGLUniformLocation | null = null;
-  const gpuMeshes = new Map<"box" | "sphere" | "plane", GpuMeshHandles>();
-
+  const shaders: WebGLShader[] = [];
+  const gpuMeshes = new Map<KernelPrimitive, GpuMeshHandles>();
   const resourceCounts = { framebuffers: 0, renderbuffers: 0, programs: 0, shaders: 0 };
+  const fail = (what: string): void => { errors.push(`Aura3D minimal WebGL2 kernel failed to ${what}.`); };
 
-  if (!gl) {
-    errors.push("Aura3D minimal WebGL2 kernel failed to acquire a WebGL2 context.");
-  } else {
-    vertShader = gl.createShader(gl.VERTEX_SHADER);
-    fragShader = gl.createShader(gl.FRAGMENT_SHADER);
-    if (!vertShader || !fragShader) {
-      errors.push("Aura3D minimal WebGL2 kernel failed to allocate shaders.");
-    } else {
-      resourceCounts.shaders = 2;
-      gl.shaderSource(vertShader, DIRECT_VERTEX_SHADER);
-      gl.compileShader(vertShader);
-      if (gl.getShaderParameter(vertShader, gl.COMPILE_STATUS) === false) {
-        errors.push(`Vertex shader compile error: ${gl.getShaderInfoLog(vertShader) ?? "unknown"}`);
-      }
-      gl.shaderSource(fragShader, DIRECT_FRAGMENT_SHADER);
-      gl.compileShader(fragShader);
-      if (gl.getShaderParameter(fragShader, gl.COMPILE_STATUS) === false) {
-        errors.push(`Fragment shader compile error: ${gl.getShaderInfoLog(fragShader) ?? "unknown"}`);
-      }
-      program = gl.createProgram();
-      if (!program) {
-        errors.push("Aura3D minimal WebGL2 kernel failed to allocate shader program.");
-      } else {
-        resourceCounts.programs = 1;
-        gl.attachShader(program, vertShader);
-        gl.attachShader(program, fragShader);
-        gl.linkProgram(program);
-        if (gl.getProgramParameter(program, gl.LINK_STATUS) === false) {
-          errors.push(`Program link error: ${gl.getProgramInfoLog(program) ?? "unknown"}`);
-        } else {
-          uMvpLoc = gl.getUniformLocation(program, "uMvp");
-          uColorLoc = gl.getUniformLocation(program, "uColor");
-        }
-      }
+  if (!gl) fail("acquire a WebGL2 context");
+  else {
+    program = gl.createProgram();
+    for (const [name, type, source] of [["Vertex", gl.VERTEX_SHADER, DIRECT_VERTEX_SHADER], ["Fragment", gl.FRAGMENT_SHADER, DIRECT_FRAGMENT_SHADER]] as const) {
+      const shader = gl.createShader(type);
+      if (!shader) { fail("allocate shaders"); break; }
+      resourceCounts.shaders = shaders.push(shader);
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      if (gl.getShaderParameter(shader, gl.COMPILE_STATUS) === false) errors.push(`${name} shader compile error: ${gl.getShaderInfoLog(shader) ?? "unknown"}`);
+      if (program) gl.attachShader(program, shader);
+    }
+    if (!program) fail("allocate shader program");
+    else {
+      resourceCounts.programs = 1;
+      gl.linkProgram(program);
+      if (gl.getProgramParameter(program, gl.LINK_STATUS) === false) errors.push(`Program link error: ${gl.getProgramInfoLog(program) ?? "unknown"}`);
+      uMvpLoc = gl.getUniformLocation(program, "uMvp");
+      uColorLoc = gl.getUniformLocation(program, "uColor");
     }
   }
 
-  const ensureGpuMesh = (kind: "box" | "sphere" | "plane"): GpuMeshHandles | undefined => {
-    if (!gl) return undefined;
+  const ensureGpuMesh = (gl: WebGL2RenderingContext, kind: KernelPrimitive): GpuMeshHandles => {
     const existing = gpuMeshes.get(kind);
     if (existing) return existing;
     const data = kind === "box" ? buildBoxMesh() : kind === "plane" ? buildPlaneMesh() : buildSphereMesh();
@@ -925,12 +465,26 @@ export function createDirectWebGL2Kernel(
     return handles;
   };
 
-  // Pre-upload geometry buffers for initial scene primitives once during mount.
-  if (gl && errors.length === 0) {
-    for (const node of renderNodes) ensureGpuMesh(node.primitive);
-  }
+  let draws: KernelDraw[] = [];
+  const refreshDraws = (): void => {
+    if (!stale || !gl || errors.length > 0) return;
+    stale = false;
+    draws = entries.flatMap((entry) => {
+      for (let node: LocalNode | undefined = entry; node; node = node.parent) if (!node.visible) return [];
+      // The camera draws layer 0, like the full renderer's default camera mask.
+      if (entry.kind !== "primitive" || !(entry.mask & 1)) return [];
+      return [{
+        mesh: ensureGpuMesh(gl, (entry.node as AuraPrimitiveNode).primitive as KernelPrimitive),
+        matrix: localNodeWorld(entry, new Float32Array(16), primitiveSize(entry.node as AuraPrimitiveNode)),
+        color: materialColor(entry.material),
+        side: materialSide(entry.material)
+      }];
+    });
+  };
+  // Upload the geometry of the first scene during the mount, not with its first frame.
+  refreshDraws();
 
-  // Preallocated scratch matrices (0 per-frame heap allocations).
+  // Preallocated scratch matrices (0 per-frame heap allocations while nothing changes).
   const projMatrix = new Float32Array(16);
   const viewMatrix = new Float32Array(16);
   const vpMatrix = new Float32Array(16);
@@ -942,8 +496,6 @@ export function createDirectWebGL2Kernel(
   let elapsedTime = 0;
   let lastDrawCalls = 0;
   let lastTriangles = 0;
-  let lastWidth = -1;
-  let lastHeight = -1;
   let contextLost = false;
   let rafHandle: number | null = null;
   let lastRafTime = 0;
@@ -955,7 +507,7 @@ export function createDirectWebGL2Kernel(
   const terminationListeners = new Set<(event: AuraRenderTermination) => void>();
 
   const onContextLost = (event: Event): void => {
-    if (typeof event.preventDefault === "function") event.preventDefault();
+    event.preventDefault?.();
     contextLost = true;
     for (const listener of lostListeners) listener();
   };
@@ -963,20 +515,14 @@ export function createDirectWebGL2Kernel(
     contextLost = false;
     for (const listener of restoredListeners) listener();
   };
-  if (canvas && typeof canvas.addEventListener === "function") {
-    canvas.addEventListener("webglcontextlost", onContextLost);
-    canvas.addEventListener("webglcontextrestored", onContextRestored);
-  }
+  const contextEvents = { webglcontextlost: onContextLost, webglcontextrestored: onContextRestored };
+  for (const [name, listener] of Object.entries(contextEvents)) canvas?.addEventListener?.(name, listener);
 
   const drawFrame = (): void => {
     if (disposed || !gl || !program || contextLost || errors.length > 0) return;
     const width = Math.max(1, canvas?.width || 400);
     const height = Math.max(1, canvas?.height || 300);
-    if (width !== lastWidth || height !== lastHeight) {
-      gl.viewport(0, 0, width, height);
-      lastWidth = width;
-      lastHeight = height;
-    }
+    gl.viewport(0, 0, width, height);
 
     const bg = parseColorSrgb(currentSnapshot.background, [0, 0, 0]);
     gl.clearColor(bg[0], bg[1], bg[2], 1);
@@ -990,34 +536,19 @@ export function createDirectWebGL2Kernel(
     const far = typeof cam?.far === "number" && cam.far > near ? cam.far : 100;
     const eye = cam?.position ?? ([0, 1.4, 4] as const);
     const tgt = cam?.target ?? ([0, 0.8, 0] as const);
-    const up = rollKernelUp(cam?.up ?? ([0, 1, 0] as const), eye, tgt, cam?.roll);
 
     setPerspective(projMatrix, fov, width / height, near, far);
-    setLookAt(viewMatrix, eye, tgt, up);
+    setView(viewMatrix, eye, tgt, cam?.up ?? [0, 1, 0], cam?.roll);
     multiplyMat4(vpMatrix, projMatrix, viewMatrix);
 
     gl.useProgram(program);
 
-    let draws = 0;
+    refreshDraws();
     let tris = 0;
-    let activeSide: "front" | "back" | "double" | "" = "";
+    let activeSide = "";
 
-    for (let i = 0; i < renderNodes.length; i += 1) {
-      const node = renderNodes[i]!;
-      if (!node.visible) continue;
-      const mesh = ensureGpuMesh(node.primitive);
-      if (!mesh) continue;
-      if (node.dirty) {
-        composeTransform(
-          node.modelMatrix,
-          node.position,
-          node.rotation,
-          node.quaternion,
-          [node.scale[0] * node.size[0], node.scale[1] * node.size[1], node.scale[2] * node.size[2]],
-          node.pivot
-        );
-        node.dirty = false;
-      }
+    for (const node of draws) {
+      const { mesh } = node;
       if (node.side !== activeSide) {
         if (node.side === "double") {
           gl.disable(gl.CULL_FACE);
@@ -1027,16 +558,15 @@ export function createDirectWebGL2Kernel(
         }
         activeSide = node.side;
       }
-      multiplyMat4(mvpMatrix, vpMatrix, node.modelMatrix);
+      multiplyMat4(mvpMatrix, vpMatrix, node.matrix);
       gl.uniformMatrix4fv(uMvpLoc, false, mvpMatrix);
       gl.uniform4f(uColorLoc, node.color[0], node.color[1], node.color[2], 1);
       gl.bindVertexArray(mesh.vao);
       gl.drawElements(gl.TRIANGLES, mesh.indexCount, gl.UNSIGNED_SHORT, 0);
-      draws += 1;
       tris += mesh.triangles;
     }
 
-    lastDrawCalls = draws;
+    lastDrawCalls = draws.length;
     lastTriangles = tris;
   };
 
@@ -1084,27 +614,14 @@ export function createDirectWebGL2Kernel(
     scheduleRaf();
   }
 
-  const nodesRegistry: AuraRuntimeNodeRegistry<AuraRuntimeNodeHandle> = {
-    ids: () => [...handlesById.keys()],
-    has: (id: string) => handlesById.has(id),
-    get: (id: string) => handlesById.get(id),
-    require: (id: string) => {
-      const found = handlesById.get(id);
-      if (!found) throw new Error(`Aura3D runtime node "${id}" was not found in minimal direct-path scene.`);
-      return found;
-    },
-    all: () => [...handlesById.values()]
-  };
+  const nodesRegistry = localNodeRegistry(host);
 
   const dispose = (): void => {
     if (disposed) return;
     disposed = true;
     paused = true;
     stopRaf();
-    if (canvas && typeof canvas.removeEventListener === "function") {
-      canvas.removeEventListener("webglcontextlost", onContextLost);
-      canvas.removeEventListener("webglcontextrestored", onContextRestored);
-    }
+    for (const [name, listener] of Object.entries(contextEvents)) canvas?.removeEventListener?.(name, listener);
     if (gl) {
       gl.bindVertexArray(null);
       gl.useProgram(null);
@@ -1114,14 +631,12 @@ export function createDirectWebGL2Kernel(
         if (mesh.ibo) gl.deleteBuffer(mesh.ibo);
       }
       gpuMeshes.clear();
-      if (program && vertShader) gl.detachShader(program, vertShader);
-      if (program && fragShader) gl.detachShader(program, fragShader);
-      if (vertShader) gl.deleteShader(vertShader);
-      if (fragShader) gl.deleteShader(fragShader);
+      for (const shader of shaders.splice(0)) {
+        if (program) gl.detachShader(program, shader);
+        gl.deleteShader(shader);
+      }
       if (program) gl.deleteProgram(program);
       program = null;
-      vertShader = null;
-      fragShader = null;
     }
     termination = { state: "disposed", revision: 1 } as unknown as AuraRenderTermination;
     for (const listener of terminationListeners) listener(termination);
@@ -1129,6 +644,18 @@ export function createDirectWebGL2Kernel(
     lostListeners.clear();
     restoredListeners.clear();
   };
+
+  /** Why the app cannot draw, for the promises that report it. */
+  const failure = (): Error | undefined => disposed ? new Error("Aura3D app was disposed.") : errors.length > 0 ? new Error(errors.join("; ")) : undefined;
+  const outcome = (): AuraReadyOutcome => ({
+    ...(disposed ? { state: "disposed" } : errors.length > 0 ? { state: "failed", error: failure() } : { state: "ready", backend: "webgl2" }), revision: 1
+  }) as unknown as AuraReadyOutcome;
+  const listen = <T,>(listeners: Set<T>) => (listener: T): (() => void) => {
+    listeners.add(listener);
+    return () => { listeners.delete(listener); };
+  };
+  const advance = (dt = 1 / 60): void => { if (!disposed) advanceSimulation(dt, "manual"); };
+  const step = (dt?: number): void => { advance(dt); drawFrame(); };
 
   const app = {
     get canvas() { return canvas; },
@@ -1144,17 +671,8 @@ export function createDirectWebGL2Kernel(
         dt: 1 / 60
       };
     },
-    get compute() {
-      return {
-        available: false,
-        backend: "webgl2" as const,
-        pipeline() { throw new Error("compute-requires-webgpu"); },
-        buffer() { throw new Error("compute-requires-webgpu"); },
-        dispatch() { throw new Error("compute-requires-webgpu"); },
-        dispatchIndirect() { throw new Error("compute-requires-webgpu"); },
-        idle() { return Promise.reject(new Error("compute-requires-webgpu")); }
-      };
-    },
+    compute: Object.assign({ available: false, backend: "webgl2" as const, idle: async () => noCompute() },
+      Object.fromEntries(["pipeline", "buffer", "dispatch", "dispatchIndirect"].map((method) => [method, noCompute]))),
     get info() {
       return {
         render: { calls: lastDrawCalls, triangles: lastTriangles, frame: frameCount },
@@ -1171,17 +689,14 @@ export function createDirectWebGL2Kernel(
     setScene(next: AuraSceneBuilder | AuraSceneSnapshot) {
       if (disposed) return;
       currentSnapshot = normalizeMinimalSnapshot(next);
-      renderNodes = collectMinimalRenderNodes(currentSnapshot.nodes);
-      rebuildHandleMap();
-      if (gl && errors.length === 0) {
-        for (const node of renderNodes) ensureGpuMesh(node.primitive);
-      }
+      for (const entry of entries) entry.retired = true;
+      host.index.clear();
+      entries = collectLocalNodes(currentSnapshot.nodes, host.index);
+      stale = true;
+      refreshDraws();
     },
     setPerformanceQuality() { /* no-op on bare minimal kernel */ },
-    onFrame(callback: AuraFrameCallback) {
-      frameListeners.add(callback);
-      return () => { frameListeners.delete(callback); };
-    },
+    onFrame: listen(frameListeners),
     offFrame(callback: AuraFrameCallback) {
       frameListeners.delete(callback);
     },
@@ -1194,60 +709,30 @@ export function createDirectWebGL2Kernel(
       paused = false;
       scheduleRaf();
     },
-    ready(): Promise<void> {
-      return Promise.resolve();
+    ready: async () => {},
+    readiness: async () => outcome(),
+    async readyStrict() {
+      const error = failure();
+      if (error) throw error;
+      return outcome();
     },
-    readiness(): Promise<AuraReadyOutcome> {
-      if (disposed) return Promise.resolve({ state: "disposed", revision: 1 } as unknown as AuraReadyOutcome);
-      if (errors.length > 0) {
-        return Promise.resolve({ state: "failed", revision: 1, error: new Error(errors.join("; ")) } as unknown as AuraReadyOutcome);
-      }
-      return Promise.resolve({ state: "ready", backend: "webgl2", revision: 1 } as unknown as AuraReadyOutcome);
-    },
-    readyStrict(): Promise<Extract<AuraReadyOutcome, { readonly state: "ready" }>> {
-      if (disposed) return Promise.reject(new Error("Aura3D app was disposed."));
-      if (errors.length > 0) return Promise.reject(new Error(errors.join("; ")));
-      return Promise.resolve({ state: "ready", backend: "webgl2", revision: 1 } as unknown as Extract<AuraReadyOutcome, { readonly state: "ready" }>);
-    },
-    onRenderTermination(listener: (event: AuraRenderTermination) => void) {
-      terminationListeners.add(listener);
-      return () => { terminationListeners.delete(listener); };
-    },
-    renderTermination() {
-      return termination;
-    },
-    onDeviceLost(listener: () => void) {
-      lostListeners.add(listener);
-      return () => { lostListeners.delete(listener); };
-    },
-    onDeviceRestored(listener: () => void) {
-      restoredListeners.add(listener);
-      return () => { restoredListeners.delete(listener); };
-    },
-    deviceLost() {
-      return contextLost;
-    },
-    advance(dt = 1 / 60) {
-      if (disposed) return;
-      advanceSimulation(dt, "manual");
-    },
-    step(dt = 1 / 60) {
-      if (disposed) return;
-      advanceSimulation(dt, "manual");
-      drawFrame();
-    },
-    stepAsync(dt = 1 / 60): Promise<void> {
-      if (disposed) return Promise.reject(new Error("Aura3D app was disposed."));
-      if (errors.length > 0) return Promise.reject(new Error(errors.join("; ")));
-      advanceSimulation(dt, "manual");
-      drawFrame();
-      return Promise.resolve();
+    onRenderTermination: listen(terminationListeners),
+    renderTermination: () => termination,
+    onDeviceLost: listen(lostListeners),
+    onDeviceRestored: listen(restoredListeners),
+    deviceLost: () => contextLost,
+    advance,
+    step,
+    async stepAsync(dt?: number) {
+      const error = failure();
+      if (error) throw error;
+      step(dt);
     },
     diagnostics(): AuraDiagnostics {
       return {
         backend: "webgl2",
         errors: [...errors],
-        warnings: [...warnings],
+        warnings: [],
         renderPath: {
           path: "direct",
           quality: options.quality ?? "auto",
@@ -1281,10 +766,7 @@ export function createDirectWebGL2Kernel(
       } as unknown as AuraDiagnostics;
     },
     dispose,
-    disposeAsync(): Promise<void> {
-      dispose();
-      return Promise.resolve();
-    }
+    disposeAsync: async () => dispose()
   };
 
   return app as unknown as AuraApp;

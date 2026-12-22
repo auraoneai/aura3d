@@ -4,6 +4,109 @@ Version: 6.4.2
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
 
+## 6.5.0 (2026-12-22)
+
+Aura3D 6.5.0 makes most of the engine's one-call builders into scene nodes that draw on WebGPU and WebGL2: volumetric clouds, cities, waterfalls, reactive ground, ray-traced global illumination, soft area-light shadows and physics sims that step themselves. On one Apple M6 Mac, 711 of 726 real-GPU cases passed; `evidence/gpu-verify/6.5.0/summary.json` lists them and what is still open. Upgrade notes: [`docs/migration/6.1.md`](docs/migration/6.1.md#upgrading-to-65).
+
+### Behaviour changes to check
+
+- **TAA is on by default** on the `medium`, `high` and `ultra` tiers, on both backends. On `medium` it measured 1.21 times the frame time of 4x MSAA on WebGL2 and 1.31 times on WebGPU. Use `effects: { antiAlias: "msaa" }` to go back.
+- **`effects.globalIllumination()` now ray-traces light probes** (`model: "auto"` means DDGI). Pass `model: "ssgi"` for the screen-space pass.
+- **`effects.contactShadows()` covers shadowed spot and point lights**, so contacts near lamps get darker. Pass `lights: "sun"` for the old behaviour.
+- **World systems and looks are on without a flag.** `world.grass`, `world.scatter` and WebGPU `world.terrain` now draw in apps where they drew nothing. A look also sets the background colour if you set none. Turn them off with `qualityRebuild: { flags: ["-world"] }` or `["-looks"]`.
+- **`environments.outdoor`, `room`, `space` and `underwater`** light the scene with their own sky or room instead of the studio. They add no sun and no background.
+- **`aerialPerspective` on `sky.hillaire` is off** unless you pass `true`.
+- **Physics-FX nodes step themselves** and collide with the app's physics world. Calling `step(dt)` in `onFrame` still works and replaces the automatic step. `autoStep: false` turns it off.
+- **Node shapes changed:** `physics.particleFluids` and `physics.mpm` are `points` nodes, `physics.destructible` and `physics.gpuAvbd` are groups of instanced blocks, and `world.*` generators return group nodes from `toJSON()`. The unused `postPass`, `shaders` and `uniformPack` fields are gone from the shadow builders.
+- **`app.ready()` also waits after `app.setScene(...)`.** Before, it resolved before the new scene had mounted.
+- **FBX imports may change pose or facing.** Rotations on several axes combine in the right order, and the default axis conversion no longer mirrors the model.
+- **Rough and cloth materials shift slightly.** Diffuse roughness conserves energy and the sheen table is more accurate at grazing angles.
+- The `low` tier keeps one shadow-casting local light instead of none.
+
+### Sky and world
+
+- `world.clouds()` and `sky.hillaire({ volumetricClouds })` draw a raymarched cloud layer with wind, ground shadows and light shafts.
+- `sky.hillaire` draws earth, mars and titan atmospheres that light the scene, with optional distance haze (`aerialPerspective: true`).
+- These builders are now plain `scene().add(...)` nodes: `world.city`, `osmCity`, `waterfall`, `waterfallVolumetric`, `underwater`, `interactiveGrass`, `paintSurface`, `groundTrail`, `livingTree`, `foliageRustle`, `terrainDem`, `tree`, `forest`, `roadSpline`, `effects.tireTrails`, `effects.tornado`, `weather.rain`, `lod.octahedralImpostor` and `prefabs.articulated`.
+- Surfaces react to your runtime nodes: `trampleBy`, `splatBy`, `rutsBy`, `wheels`, `interactors` and `follow`.
+- `world.forest` picks a detail level for each tree. `world.biome` applies its post settings.
+- `world.director().attach(app)` makes layers, camera takes and snapshots act on a running app. `world.lightning` is an alias of `effects.lightning`.
+
+### Lighting and shadows
+
+- Area lights: `disc`, `sphere` and `tube` shapes, textured and anisotropic emission, and soft shadows from rect, softbox and area lights, including two-sided panels.
+- `shadows.vsm` (up to 8 cached levels), `shadows.atlas` and `shadows.rayTraced` do what their names say, on both backends.
+- Alpha-tested, hashed and blended casters cut their shape out of shadows. `points`, `sprites.sprite` and `lines.*` accept `castShadow`.
+- `lighting.radianceCache`, `lighting.bakeLightMap` and `effects.voxelReflections` add indirect light and off-screen reflections, traced in compute shaders on WebGPU and on the CPU on WebGL2. In the test room, DDGI took 6.8 ms and the radiance cache 6.6 ms of GPU time per frame on WebGPU, above our 4 ms goal.
+- `lighting.clustered` culls by depth correctly, so crowded scenes shade far fewer lights per pixel.
+- Shadowed lights over the budget are named in a `LOCAL_SHADOW_BUDGET_EXCEEDED` warning.
+
+### Effects and post-processing
+
+- `effects.decal`, `decals.gpuPool().toNode()`, `effects.pixelVfx`, `effects.gpuParticles`, `effects.meshPaint().toNode()` and `effects.audioReactive({ bind })` draw or drive visuals once added.
+- GPU particles run at full count on WebGL2 as well as WebGPU and bounce off the scene's current depth.
+- `renderer.upscaler`, `effects.ffxDenoise` and `effects.underwater` mount their own post pass.
+- WebGPU runs depth of field, motion blur, chromatic aberration, film grain, contact shadows and targeted outlines. Depth of field handles glass, instancing, skinning, MSAA and TAA.
+- Motion blur follows each object's own movement.
+- Flipbooks accept an atlas file and `frameStagger`; fog `noise` works on every tier; `effects.antiAlias({ intensity })` sets FXAA and SMAA strength.
+- An effect that nothing can draw reports `EFFECT_NO_CONSUMER`.
+
+### Materials
+
+- `material.custom({ sceneDepth: true })` reads scene depth for soft edges and thickness.
+- glTF transmission, volume, dispersion, clearcoat, sheen, specular, anisotropy, iridescence and diffuse roughness are checked against reference formulas. A material can use every extension texture at once on WebGL2.
+- TSL materials gain `aoNode`, `envNode`, `lightsNode`, `shadowNode`, `outputNode`, `fragmentNode`, `vertexNode`, `depthNode` and `backdropNode`. Lit materials accept loops, early return, noise and derivatives.
+- Textures can use UV sets 0 to 7.
+- `material.solarSun` and `solarCorona` use real sun shaders, and `practical: true` ties a glowing surface to the time of day.
+
+### Physics
+
+- Fluids, snow, sand, rope, cloth, deformables and breakable structures are scene nodes that collide with Rapier bodies. `coupling: { twoWay: true }` lets them push back.
+- `mpm`, `gpuAvbd` and `deformable` run in WebGPU compute and draw the frame they solve. On WebGL2 they run on the CPU with a smaller budget.
+- Wheel rays that start inside a capsule return a hit instead of throwing.
+
+### Large scenes, path tracing and reflections
+
+- `instances.model` gains `lod`, `impostor`, `shadowLod`, `static`, `chunkSize` and `maxInstancesPerDraw`.
+- `renderer.pathTrace()` is a scene node that path traces the whole scene on both backends, with a denoiser.
+- `surfaces.reflection({ kind })` adds live mirrors, rippled glass and water, with shadows in the reflection.
+
+### File formats
+
+- FBX: blend shapes, cameras, lights, NURBS, constraints, IK, HumanIK characters, every texture slot and reflection maps.
+- OpenEXR: every compression including HTJ2K, multipart files, layer selection, and EXR material textures.
+- USD binary (`.usdc`), Rhino 3DM without a separate decoder, VOX materials and animation, OBJ vertex alpha, PVR with ETC and PVRTC, and NRRD volumes with 32-bit integer, float64 or split data.
+- `scene().transparencyMode("weighted")` works in ordinary apps on both backends.
+
+### App and renderer options
+
+- `renderer.strictMount`, `compile`, `debug`, `resolution` and `msaa` take effect and report in `app.diagnostics().rendererMount`.
+- `assets: { variant }` loads the `optimized`, `source` or `mobile` file of each model and checks its hash.
+- `app.screenshot({ includeLabels: true })` draws DOM labels into the image. `app.getFrameCapture(frame, { tonemapped: true })` returns the presented pixels, and frame capture no longer needs runtime ids.
+- `camera.roll` rolls the view.
+- `timeline.sequence` and `timeline.ease` place and ease motion relative to other items.
+
+### Animation Studio
+
+- ExplainerMotion: 24 style packs, script-to-storyboard, 21 data and map overlays, 9 kinds of 3D explainer beat, procedural sound, text-safety checks, a thumbnail lab, launch films from a repository and localized versions.
+- `scene qc` runs 11 gates. One 16:9 and one 9:16 reference episode passed all 11 on a real Apple GPU.
+- `aura3d looks` finds and applies look recipes, and `aura3d look judge --compare` judges a look against the same shot without it.
+- `@aura3d/mcp` grows from 16 to 25 tools, including validated edits to an episode document.
+
+### Fixed
+
+- `await app.ready()` after `setScene`, handle layers and parent transforms set before mount, and effects used before mount.
+- Several built-in WebGPU shaders that Chrome refused to compile: GTAO, visibility AO, GPU particles, shader-graph noise and acoustics.
+- WebGPU spot and point shadows no longer show wide acne stripes.
+- Loading credentials set by the app are kept for hashed assets.
+- A game or app that uses `prefabs` without physics no longer bundles Rapier.
+- A bare scene with one model places the hero floor under the model's feet.
+
+### Known limits
+
+- The variance-filtered sun with `shadows.vsm` on WebGPU, the TSL `depthNode` shadow and four NRRD sample layouts are waiting for a repeat GPU capture.
+- No Windows, mobile or headset GPU was tested. See [known limits](docs/project/status/known-limits.md).
+
 ## 6.4.2 (2026-12-18)
 
 ### Highlights

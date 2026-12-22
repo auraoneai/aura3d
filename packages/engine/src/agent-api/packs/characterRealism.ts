@@ -20,11 +20,8 @@ import type {
   AuraMaterialSpec,
   AuraTextureRef
 } from "../nodes/types.js";
-import {
-  assertPureCustomMaterialSpec,
-  isAuraTextureRefPure,
-  parsePureAuraColorLinear
-} from "../sceneMathCore.js";
+import { assertPureCustomMaterialSpec, parsePureAuraColorLinear } from "../sceneMathCore.js";
+import { isAuraTextureRefPure } from "../textureRefPure.js";
 import { postEffectBuilders } from "../nodes/effects.post.js";
 import {
   buildSeparableSSSUniforms,

@@ -1,3 +1,7 @@
+import { PENDING_RUNTIME_HANDLE_LIVE } from "./pendingHandleKey.js";
+export { declarePendingAppFlags, pendingAppFlagDeclarations } from "./pendingAppFlags.js";
+import { pendingDeclarations } from "./pendingAppFlags.js";
+
 /**
  * The public `createAuraApp` returns a facade that boots the full core app asynchronously (WP04 lean
  * bundle). Per-app registries (the prd07 effect system, diagnostics sections) are keyed by the core
@@ -28,30 +32,6 @@ export function onAuraAppMounted(app: object, listener: () => void): (() => void
 export function mountedAuraApp<T extends object>(app: T): T {
   return (mountedByFacade.get(app) as T | undefined) ?? app;
 }
-
-/**
- * `qualityRebuild` declarations of public facades that have not booted yet. World builders called right
- * after `createAuraApp` (before `await app.ready()`) read them, so they decide with the app's flags as
- * they would with a booted core app (`world/flags.ts`). Released when the core app takes over or the
- * facade is disposed.
- */
-const pendingDeclarations = new Map<object, unknown>();
-
-export function declarePendingAppFlags(facade: object, source: unknown): () => void {
-  pendingDeclarations.set(facade, source ?? null);
-  return () => { pendingDeclarations.delete(facade); };
-}
-
-/** The pending facades and their `qualityRebuild` declarations (`null` = none declared). */
-export function pendingAppFlagDeclarations(): ReadonlyMap<object, unknown> {
-  return pendingDeclarations;
-}
-
-/**
- * A runtime node handle the facade returned before the boot (`app.nodes.require(id)` on a cold app) answers this key
- * with the core handle it was bound to at mount, so internals keyed by core handles (scene queries) resolve it.
- */
-export const PENDING_RUNTIME_HANDLE_LIVE = Symbol.for("aura3d.pendingRuntimeHandle.live");
 
 /** The core handle behind a pre-boot facade handle once the app has mounted; any other handle is returned as is. */
 export function liveRuntimeHandle<T extends object>(handle: T): T {

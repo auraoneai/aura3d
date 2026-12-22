@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 import { createAuraApp, looks, primitives, scene } from "../../../packages/engine/src/agent-api/index";
-import { applyLookBackground } from "../../../packages/engine/src/agent-api/nodes/scene";
+import { applyLookBackground } from "../../../packages/engine/src/agent-api/nodes/sceneQueries";
 
 const lookScene = () => scene().add(primitives.box()).add(looks.preset("night-city", { background: "#123456" }));
 

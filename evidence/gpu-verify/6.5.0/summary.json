@@ -1,0 +1,123 @@
+{
+  "schema": "aura3d.gpu-verify-summary/1",
+  "statusDate": "2026-12-22",
+  "capturedOn": {
+    "machine": "Apple M6, 12 cores, 32 GB, macOS 26.6.2 (virtualised Mac)",
+    "browser": "Google Chrome 159.0.8154.113, headless, ANGLE Metal",
+    "backends": [
+      "webgl2",
+      "webgpu"
+    ]
+  },
+  "passedMeans": "automatic checks passed and the captured image was reviewed",
+  "note": "Captured from source builds taken over several commits before the 6.5.0 release, not from the published package. One machine; no Windows, mobile or headset runs.",
+  "lanes": {
+    "effects-nodes": {
+      "cases": 28,
+      "passed": 28
+    },
+    "post-chain": {
+      "cases": 42,
+      "passed": 40
+    },
+    "materials": {
+      "cases": 71,
+      "passed": 69
+    },
+    "shadows-lights": {
+      "cases": 88,
+      "passed": 87
+    },
+    "physics-fx": {
+      "cases": 16,
+      "passed": 16
+    },
+    "options-truth": {
+      "cases": 22,
+      "passed": 22
+    },
+    "leftovers": {
+      "cases": 38,
+      "passed": 38
+    },
+    "labels-capture": {
+      "cases": 10,
+      "passed": 10
+    },
+    "world": {
+      "cases": 78,
+      "passed": 78
+    },
+    "gi-reflections": {
+      "cases": 20,
+      "passed": 18
+    },
+    "instances-pathtrace": {
+      "cases": 67,
+      "passed": 67
+    },
+    "formats": {
+      "cases": 232,
+      "passed": 224
+    },
+    "sky-clouds": {
+      "cases": 14,
+      "passed": 14
+    }
+  },
+  "total": {
+    "cases": 726,
+    "passed": 711
+  },
+  "notPassed": {
+    "failed": [
+      "post-chain__taa-medium-cost_webgl2",
+      "post-chain__taa-medium-cost_webgpu",
+      "shadows-lights__vsm-variance-sun_webgpu",
+      "gi-reflections__ddgi-room_webgpu",
+      "gi-reflections__radiance-cache-room_webgpu"
+    ],
+    "awaitingRecapture": [
+      "materials__tsl-depth-shadow_webgl2",
+      "materials__tsl-depth-shadow_webgpu",
+      "formats__nrrd-multi_webgl2",
+      "formats__nrrd-multi_webgpu",
+      "formats__nrrd-int32_webgl2",
+      "formats__nrrd-int32_webgpu",
+      "formats__nrrd-float64_webgl2",
+      "formats__nrrd-float64_webgpu",
+      "formats__nrrd-raw_webgl2",
+      "formats__nrrd-raw_webgpu"
+    ]
+  },
+  "measurements": [
+    {
+      "case": "post-chain__taa-medium-cost_webgl2",
+      "build": "41653d1ff5",
+      "taaMedianMs": 4.096,
+      "msaaMedianMs": 3.379,
+      "taaOverMsaaRatio": 1.212,
+      "limit": 1.1
+    },
+    {
+      "case": "post-chain__taa-medium-cost_webgpu",
+      "build": "41653d1ff5",
+      "taaMedianMs": 5.9,
+      "msaaMedianMs": 4.5,
+      "taaOverMsaaRatio": 1.311,
+      "limit": 1.1
+    },
+    {
+      "case": "gi-reflections__ddgi-room_webgpu",
+      "build": "6c56b91f62",
+      "gpuMsMedian": 6.8,
+      "limitMs": 4
+    },
+    {
+      "case": "gi-reflections__radiance-cache-room_webgpu",
+      "build": "6c56b91f62",
+      "gpuMsMedian": 6.6,
+      "limitMs": 4
+    }
+  ]
+}

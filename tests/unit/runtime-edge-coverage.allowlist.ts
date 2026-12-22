@@ -3746,7 +3746,7 @@ export const runtimeEdgeAllowlist: readonly RuntimeEdgeAllowlistGroup[] = [
     markers: [
       "/** True once the backend has loaded and the deferred declared bodies were created. */",
       "const unavailable = (member: string): Error => {",
-      "return () => { throw unavailable(`${name}.${key}()`); };",
+      "name === \"bodies\" && key in EMPTY_BODIES && host.noBodies?.() ? EMPTY_BODIES[key] : () => { throw unavailable(`${name}.${key}()`); });",
       "return () => { throw unavailable(`${key}()`); };",
     ]
   },
@@ -4028,7 +4028,7 @@ export const runtimeEdgeAllowlist: readonly RuntimeEdgeAllowlistGroup[] = [
     expires: EXPIRES,
     reviewer: "agent (6.4.2 working-tree source pass, 2026-12-21)",
     markers: [
-      "throw new Error(`Aura3D could not find canvas target \"${target}\" because document is unavailable.`);",
+      "if (typeof document === \"undefined\") throw new Error(`${missing} because document is unavailable.`);",
     ]
   },
   {
@@ -4251,12 +4251,11 @@ export const runtimeEdgeAllowlist: readonly RuntimeEdgeAllowlistGroup[] = [
   },
   {
     file: "packages/engine/src/agent-api/app/deferredFullApp.ts",
-    reason: "The lazy createAuraApp facade throws when a forwarded async method does not exist on the booted core (fail-closed), and a comment records the fixed bug where headless apps kept the contract-default StubAppEffects.",
+    reason: "The lazy createAuraApp facade throws when a forwarded async method does not exist on the booted core (fail-closed).",
     expires: EXPIRES,
     reviewer: "agent (post-merge source review of the eight-lane integration, 2026-12-21)",
     markers: [
       "throw new Error(`Aura3D ${method} is unavailable.`);",
-      "// effect system and `app.effects` stayed the stub.",
     ]
   },
   {

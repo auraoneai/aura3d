@@ -35,6 +35,8 @@ texture viewer hides.
 3. Know the flipbook state. `effects.flipbook({ texture: assets.sheet,
    spriteColumns, spriteRows, frameRate })` draws through the particle pass
    (A3D_QR_VFX, on by default): it samples the typed sheet on that grid.
+   For uneven frames pass sprite JSON as `atlas` (up to 64), and
+   `frameStagger` to give each sprite its own start frame.
    Without `texture` it draws the built-in fireball sheet; `sprite:
    "flame-loop"` uses a built-in atlas sequence instead. A sheet draws the
    soft-dot until it has loaded, and a failed load is named

@@ -108,13 +108,13 @@ Value exports: 326 total, 324 live, 2 deprecated. Prefer live names. For what ea
 | `decals` | namespace | Projected decals (`decals.project`, `projectOntoMesh`, `projectIntoBox`) with fade and a pooled budget. |
 | `text` | namespace | GPU text (`text.gpu`): resolution-independent glyph rendering. |
 | `time` | namespace | Time effects: `time.bulletTime` (slow-motion ramp with audio pitch scaling). |
-| `lod` | namespace | Level of detail: `lod.octahedralImpostor` billboards and `lod.meshlets`. |
+| `lod` | namespace | Level of detail: `lod.octahedralImpostor` (full mesh near, baked card far) and `lod.meshlets`. |
 | `groups` | namespace | Group helpers: `groups.create`, `groups.lod`, `groups.flatten`. |
 | `surfaces` | namespace | Surface presets as nodes: `mirror`, `glass`, `wetPavement`, `wetCarPaint`, `wiperGlass`, `prismLens`, `weatheredFacade`, `interiorWindow`. |
 | `lines` | namespace | Line nodes: `line`, `loop`, `segments`, `fat` (screen-space width), `conditional`, `distance`. |
 | `timeline` | namespace | Scene timeline specs: `timeline.loop`, `timeline.once`. |
 | `navigation` | namespace | Navigation meshes: `bake`, `path`, `dispose`, `isAvailable` (optional backend). |
-| `lighting` | namespace | Baked and indirect lighting: `bakeLightMap`, `progressiveLightmap`, `bakeProbeGrid`, `probeSceneCapture`, `radianceCache`, `clustered`. |
+| `lighting` | namespace | Indirect and clustered lighting: `radianceCache` and `bakeLightMap` nodes, `clustered` light culling, and the baking helpers `progressiveLightmap`, `bakeProbeGrid` and `probeSceneCapture`. |
 | `probes` | namespace | Light probes: `reflection`, `irradianceVolume`. |
 | `clipping` | namespace | Clipping planes: `clippingGroup`, `global`, per-`material`. |
 | `editor` | namespace | Editor primitives for in-app tools: `undo`, `redo`, `gizmo`, `playMode`, `outliner`. |
