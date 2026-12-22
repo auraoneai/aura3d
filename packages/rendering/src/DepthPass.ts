@@ -1129,7 +1129,7 @@ function captureMaterialValidity(material: RenderItem["material"]): () => boolea
   // the only writer and keeps the snapshot only for an identical value), so an unchanged identity proves unchanged values
   // without rebuilding and comparing a cloned parameter map on every check. Texture bindings are borrowed, so their
   // texture revision and transform are still compared on every check.
-  const snapshot = material.parameterSnapshot();
+  let snapshot = material.parameterSnapshot();
   const params = [...snapshot].map(([name, value]) => ({
     name,
     value,
@@ -1178,6 +1178,8 @@ function captureMaterialValidity(material: RenderItem["material"]): () => boolea
           } else if (value.kind !== "storage-texture" || value.texture !== saved.texture || value.format !== saved.format || value.texture.disposed) return false;
         }
       }
+      // Every value matched under a new snapshot identity: later checks can compare identities again.
+      snapshot = current;
       return true;
     } catch { return false; }
   };
