@@ -1,6 +1,7 @@
 import { motionCoverageCode, type MotionCoverage } from "../renderer/MotionCoverage";
 import { ALPHA_HASH_WGSL } from "../program/alphaHash";
 import type { NativeShaderStages } from "../RenderDevice";
+import type { ObjectMotionFeatures } from "../renderer/ObjectMotionPass";
 import { ZERO_TO_ONE_PROJECTION_WGSL, rasterClipDepthWgsl } from "./ProjectionClip";
 
 /**
@@ -9,10 +10,13 @@ import { ZERO_TO_ONE_PROJECTION_WGSL, rasterClipDepthWgsl } from "./ProjectionCl
  * whose corner rides in location 3 and this stage offsets it by the material point size in pixels (attenuated like
  * the forward point shader when `u_a3dMotionPointMaxScreen` is positive).
  */
-export function objectMotionStages(deformed: boolean, instanced: boolean, coverage?: MotionCoverage, point = false): NativeShaderStages {
+export function objectMotionStages(deformed: boolean, instanced: boolean, coverage?: MotionCoverage, point = false, features: ObjectMotionFeatures = {}): NativeShaderStages {
   const code = motionCoverageCode(coverage, true, instanced);
-  const attributes = instanced ? Array.from({ length: 8 }, (_, i) =>
-    `, @location(${4 + i}) ${i < 4 ? "a_instanceMatrix" : "a_a3dPrevInstance"}${i % 4}: vec4<f32>`).join("") : "";
+  const history = instanced && features.staticInstances !== true;
+  const skin = features.skin;
+  const attributes = instanced ? Array.from({ length: history ? 8 : 4 }, (_, i) =>
+    `, @location(${4 + i}) ${i < 4 ? "a_instanceMatrix" : "a_a3dPrevInstance"}${i % 4}: vec4<f32>`).join("")
+    : skin ? `, @location(5) a_joints: vec4<f32>, @location(6) a_weights: vec4<f32>${skin === 8 ? ", @location(8) a_joints1: vec4<f32>, @location(9) a_weights1: vec4<f32>" : ""}` : "";
   return {
     vertex: `// AURA_RENDERER_OBJECT_MOTION
 /* @aura3d-bindings */
@@ -24,16 +28,35 @@ struct Output {
   @location(2) previousView: vec4<f32>,
   @location(3) world: vec3f${code.outputs}
 };
-@vertex fn main(@location(0) a_position: vec3<f32>${deformed || point ? ", @location(3) a_previousPosition: vec3<f32>" : ""}${attributes}${code.inputs}) -> Output {
+${skin ? `fn motionSkin4(joints: vec4<f32>, weights: vec4<f32>, first: i32) -> mat4x4<f32> {
+  var skin = mat4x4<f32>();
+  for (var i = 0; i < 4; i++) {
+    if (weights[i] == 0.0) { continue; }
+    let row = clamp(i32(joints[i]), 0, i32(aura.u_a3dMotionJoints) - 1);
+    skin += weights[i] * mat4x4<f32>(
+      textureLoad(u_a3dMotionPaletteTexture, vec2<i32>(first, row), 0), textureLoad(u_a3dMotionPaletteTexture, vec2<i32>(first + 1, row), 0),
+      textureLoad(u_a3dMotionPaletteTexture, vec2<i32>(first + 2, row), 0), textureLoad(u_a3dMotionPaletteTexture, vec2<i32>(first + 3, row), 0));
+  }
+  return skin;
+}
+` : ""}@vertex fn main(@location(0) a_position: vec3<f32>${deformed || point ? ", @location(3) a_previousPosition: vec3<f32>" : ""}${attributes}${code.inputs}) -> Output {
   var result: Output;
   if (aura.u_a3dMotionPass > 1.5) {
     result.position = vec4<f32>(a_position.xy, 0.0, 1.0);
     return result;
   }
-  var local = aura.u_a3dMotionGeometry * vec4<f32>(a_position, 1.0);
-  var prior = aura.u_a3dMotionGeometry * vec4<f32>(${deformed && !point ? "a_previousPosition" : "a_position"}, 1.0);
+  ${skin ? `var source = vec4<f32>(a_position, 1.0);
+  var priorSource = source;
+  if (dot(a_weights, vec4<f32>(1.0))${skin === 8 ? " + dot(a_weights1, vec4<f32>(1.0))" : ""} > 0.0001) {
+    source = (motionSkin4(a_joints, a_weights, 0)${skin === 8 ? " + motionSkin4(a_joints1, a_weights1, 0)" : ""}) * vec4<f32>(a_position, 1.0);
+    priorSource = (motionSkin4(a_joints, a_weights, 4)${skin === 8 ? " + motionSkin4(a_joints1, a_weights1, 4)" : ""}) * vec4<f32>(a_position, 1.0);
+  }
+  var local = aura.u_a3dMotionGeometry * vec4<f32>(source.xyz, 1.0);
+  var prior = aura.u_a3dMotionGeometry * vec4<f32>(priorSource.xyz, 1.0);` : `var local = aura.u_a3dMotionGeometry * vec4<f32>(a_position, 1.0);
+  var prior = aura.u_a3dMotionGeometry * vec4<f32>(${deformed && !point ? "a_previousPosition" : "a_position"}, 1.0);`}
   ${instanced ? `local = mat4x4<f32>(a_instanceMatrix0, a_instanceMatrix1, a_instanceMatrix2, a_instanceMatrix3) * local;
-  prior = mat4x4<f32>(a_a3dPrevInstance0, a_a3dPrevInstance1, a_a3dPrevInstance2, a_a3dPrevInstance3) * prior;` : ""}
+  prior = ${history ? "mat4x4<f32>(a_a3dPrevInstance0, a_a3dPrevInstance1, a_a3dPrevInstance2, a_a3dPrevInstance3)"
+    : "mat4x4<f32>(a_instanceMatrix0, a_instanceMatrix1, a_instanceMatrix2, a_instanceMatrix3)"} * prior;` : ""}
   ${code.assign}
   result.world = (aura.u_a3dMotionModel * local).xyz;
   result.current = aura.u_a3dMotionCurrent * local;
@@ -63,6 +86,9 @@ fn motion(current: vec2<f32>, previous: vec2<f32>) -> vec2<f32> {
   let invalid = vec4<f32>(0.0, 0.0, 0.0, 3.0e38);
   // Coverage samples its maps with implicit derivatives, so it runs before any position-dependent return.
   ${code.sample}
+  ${features.overlay ? `// Keep the opaque surfaces of the velocity pass in front: compare with the depth it stored.
+  let occluder = textureLoad(u_a3dMotionDepthTexture, vec2<i32>(position.xy), 0);
+  if ((position.z - occluder) * aura.u_a3dMotionDepthSign > ${"2e-6"}) { discard; }` : ""}
   if (aura.u_a3dMotionPass > 1.5) {
     let ndc = (position.xy / aura.u_a3dMotionViewport - 0.5) * vec2<f32>(2.0, -2.0) - aura.u_a3dMotionJitter;
     let a = aura.u_a3dMotionInverseCurrent * vec4<f32>(ndc, 0.25, 1.0);

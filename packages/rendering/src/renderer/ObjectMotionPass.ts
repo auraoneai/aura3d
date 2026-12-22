@@ -34,12 +34,25 @@ import { Material } from "../Material";
 import { MaterialInstance } from "../MaterialInstance";
 import { withStandardDeviceDepth } from "./FrameDepthConvention";
 import { motionCoverage, motionCoverageBindings, motionCoverageCode, type MotionCoverage } from "./MotionCoverage";
-import type { RenderDevice, RenderTarget, UniformValue } from "../RenderDevice";
+import { RenderDeviceError, type RenderDevice, type RenderTarget, type UniformValue } from "../RenderDevice";
 import type { ShaderLibrary, ShaderSourcePair } from "../ShaderLibraryCore";
+import { Sampler } from "../Sampler";
+import { Texture } from "../Texture";
+import { TextureBinding } from "../TextureBinding";
 import { VertexBuffer } from "../VertexBuffer";
 import { VertexFormat } from "../VertexFormat";
 import { VELOCITY_PREVIOUS_INSTANCE_ATTRIBUTES, velocityMotionInputs, type VelocityMotionInputs } from "../forward/Velocity";
 import type { TemporalCameraMatrices } from "../contracts/velocity";
+
+/** Program variants of the motion pass beyond its deformed / instanced / point inputs. */
+export interface ObjectMotionFeatures {
+  /** Skin current and previous poses in the vertex stage from `u_a3dMotionPalette` (four or eight influences). */
+  readonly skin?: 4 | 8;
+  /** Instances that did not move: the current matrices also serve as the previous ones, so no history streams bind. */
+  readonly staticInstances?: boolean;
+  /** Reactive coverage drawn without a depth attachment, tested against the velocity pass's stored depth. */
+  readonly overlay?: boolean;
+}
 
 /** Sentinel for "no previous surface", shared with linear depth and TAA. */
 export const OBJECT_MOTION_NO_PREVIOUS_DEPTH = 3e38;
@@ -72,32 +85,48 @@ const UNIFORMS = [
   { name: "u_a3dMotionPointSize", kind: "float" },
   { name: "u_a3dMotionPointMaxScreen", kind: "float" }
 ] as const;
+const SKIN_UNIFORMS = [{ name: "u_a3dMotionPalette", kind: "texture2d" }, { name: "u_a3dMotionJoints", kind: "float" }] as const;
+const OVERLAY_UNIFORMS = [{ name: "u_a3dMotionDepth", kind: "depth2d" }, { name: "u_a3dMotionDepthSign", kind: "float" }] as const;
+
+function motionUniforms(features: ObjectMotionFeatures, coverage?: MotionCoverage) {
+  return [...UNIFORMS, ...(features.skin ? SKIN_UNIFORMS : []), ...(features.overlay ? OVERLAY_UNIFORMS : []), ...motionCoverageBindings(coverage)];
+}
 
 /**
  * GLSL + WGSL motion program for one variant. `point` is the WebGPU reactive-coverage variant for point draws (see
  * `objectMotionStages`); the GLSL program sizes points with `gl_PointSize` from the same uniforms.
  */
-export function objectMotionShader(name: string, deformed: boolean, instanced: boolean, coverage?: MotionCoverage, point = false): ShaderSourcePair {
+export function objectMotionShader(name: string, deformed: boolean, instanced: boolean, coverage?: MotionCoverage, point = false, features: ObjectMotionFeatures = {}): ShaderSourcePair {
   const code = motionCoverageCode(coverage, false, instanced);
+  const skin = features.skin;
   return {
     name,
     marker: MARKER,
-    portableBindings: [...UNIFORMS, ...motionCoverageBindings(coverage)],
-    webgpu: objectMotionStages(deformed, instanced, coverage, point),
+    portableBindings: motionUniforms(features, coverage),
+    webgpu: objectMotionStages(deformed, instanced, coverage, point, features),
     vertex: `#version 300 es
 // ${MARKER}
 precision highp float;
 ${code.inputs}${code.outputs}in vec3 a_position;
-in vec3 a_previousPosition;
+${skin ? `in vec4 a_joints;
+in vec4 a_weights;
+${skin === 8 ? "in vec4 a_joints1;\nin vec4 a_weights1;\n" : ""}uniform highp sampler2D u_a3dMotionPalette;
+uniform float u_a3dMotionJoints;
+mat4 motionSkin4(vec4 joints, vec4 weights, int first) {
+  mat4 skin = mat4(0.0);
+  for (int i = 0; i < 4; i++) {
+    if (weights[i] == 0.0) continue;
+    int row = clamp(int(joints[i]), 0, int(u_a3dMotionJoints) - 1);
+    skin += weights[i] * mat4(texelFetch(u_a3dMotionPalette, ivec2(first, row), 0), texelFetch(u_a3dMotionPalette, ivec2(first + 1, row), 0),
+      texelFetch(u_a3dMotionPalette, ivec2(first + 2, row), 0), texelFetch(u_a3dMotionPalette, ivec2(first + 3, row), 0));
+  }
+  return skin;
+}` : `in vec3 a_previousPosition;
 in vec4 a_instanceMatrix0;
 in vec4 a_instanceMatrix1;
 in vec4 a_instanceMatrix2;
 in vec4 a_instanceMatrix3;
-in vec4 ${VELOCITY_PREVIOUS_INSTANCE_ATTRIBUTES[0]};
-in vec4 ${VELOCITY_PREVIOUS_INSTANCE_ATTRIBUTES[1]};
-in vec4 ${VELOCITY_PREVIOUS_INSTANCE_ATTRIBUTES[2]};
-in vec4 ${VELOCITY_PREVIOUS_INSTANCE_ATTRIBUTES[3]};
-uniform float u_a3dInstancing;
+${features.staticInstances ? "" : VELOCITY_PREVIOUS_INSTANCE_ATTRIBUTES.map((name) => `in vec4 ${name};\n`).join("")}uniform float u_a3dInstancing;`}
 uniform float u_a3dMotionPass;
 uniform float u_a3dMotionDeformed;
 uniform mat4 u_a3dMotionRaster;
@@ -120,14 +149,20 @@ void main() {
     gl_Position = vec4(a_position.xy, 0.0, 1.0);
     return;
   }
-  bool instanced = u_a3dInstancing > 0.5;
+  ${skin ? `vec3 source = a_position, previousSource = a_position;
+  if (dot(a_weights, vec4(1.0))${skin === 8 ? " + dot(a_weights1, vec4(1.0))" : ""} > 0.0001) {
+    source = ((motionSkin4(a_joints, a_weights, 0)${skin === 8 ? " + motionSkin4(a_joints1, a_weights1, 0)" : ""}) * vec4(a_position, 1.0)).xyz;
+    previousSource = ((motionSkin4(a_joints, a_weights, 4)${skin === 8 ? " + motionSkin4(a_joints1, a_weights1, 4)" : ""}) * vec4(a_position, 1.0)).xyz;
+  }
+  vec4 local = u_a3dMotionGeometry * vec4(source, 1.0);
+  vec4 previousLocal = u_a3dMotionGeometry * vec4(u_a3dMotionDeformed > 0.5 ? previousSource : a_position, 1.0);` : `bool instanced = u_a3dInstancing > 0.5;
   mat4 instance = instanced ? mat4(a_instanceMatrix0, a_instanceMatrix1, a_instanceMatrix2, a_instanceMatrix3) : mat4(1.0);
-  mat4 previousInstance = instanced
+  mat4 previousInstance = ${features.staticInstances ? "instance" : `instanced
     ? mat4(${VELOCITY_PREVIOUS_INSTANCE_ATTRIBUTES.join(", ")})
-    : mat4(1.0);
+    : mat4(1.0)`};
   vec4 local = instance * (u_a3dMotionGeometry * vec4(a_position, 1.0));
   vec3 previousSource = u_a3dMotionDeformed > 0.5 ? a_previousPosition : a_position;
-  vec4 previousLocal = previousInstance * (u_a3dMotionGeometry * vec4(previousSource, 1.0));
+  vec4 previousLocal = previousInstance * (u_a3dMotionGeometry * vec4(previousSource, 1.0));`}
   ${code.assign}
   v_motionWorld = (u_a3dMotionModel * local).xyz;
   v_current = u_a3dMotionCurrent * local;
@@ -159,10 +194,13 @@ uniform mat4 u_a3dMotionInverseCurrent;
 uniform mat4 u_a3dMotionPreviousCamera;
 uniform vec2 u_a3dMotionViewport;
 uniform vec2 u_a3dMotionJitter;
-out vec4 outColor;
+${features.overlay ? "uniform highp sampler2D u_a3dMotionDepth;\nuniform float u_a3dMotionDepthSign;\n" : ""}out vec4 outColor;
 const float NO_PREVIOUS_DEPTH = 3.0e38;
 void main() {
   ${code.sample}
+  ${features.overlay ? `// Keep the opaque surfaces of the velocity pass in front: compare with the depth it stored.
+  float occluder = texelFetch(u_a3dMotionDepth, ivec2(gl_FragCoord.xy), 0).r;
+  if ((gl_FragCoord.z - occluder) * u_a3dMotionDepthSign > 2e-6) discard;` : ""}
   if (u_a3dMotionPass > 0.5 && u_a3dMotionPass < 1.5) {
     outColor = vec4(clamp(u_a3dMotionReactive, 0.0, 1.0), 0.0, 0.0, 1.0);
     return;
@@ -221,7 +259,7 @@ export interface ObjectMotionResult {
   readonly exactPreviousDepth: boolean;
   /** Stable reasons for content the pass could not represent. */
   readonly unsupported: readonly string[];
-  /** Logical draws written per pass (diagnostics). */
+  /** Logical draws written per pass (diagnostics): opaque surfaces, and the draws that mark reactive. */
   readonly velocityDraws: number;
   readonly reactiveDraws: number;
   readonly deformedDraws: number;
@@ -371,6 +409,60 @@ export function deformObjectMotionGeometry(item: RenderItem, inputs: Pick<Veloci
   }
 }
 
+/** Skinning the motion program can evaluate itself; morphs, position hooks and instanced skins deform on the CPU. */
+function gpuSkin(item: RenderItem, inputs: VelocityMotionInputs): 4 | 8 | undefined {
+  const skin = item.skinning;
+  if (!skin || inputs.positionHook || item.instanceTransforms?.length || skin.matrices.length < skin.jointCount * 16) return undefined;
+  const zero = (weights: ArrayLike<number> | undefined): boolean => !weights || Array.prototype.every.call(weights, (weight: number) => weight === 0);
+  if (item.morphTargets?.length && !(zero(item.morphWeights) && zero(inputs.previousMorphWeights))) return undefined;
+  const format = item.geometry.vertexBuffer.format;
+  const streams = (names: readonly ("joints" | "weights" | "joints1" | "weights1")[]): boolean =>
+    names.every((name) => format.hasAttribute(name) && vertexRate(item.geometry.getAttributeBuffer(name)));
+  if (!streams(["joints", "weights"])) return undefined;
+  return skin.extraInfluences && streams(["joints1", "weights1"]) ? 8 : 4;
+}
+
+/**
+ * Current and previous joint matrices of the skinned draws of one view, one texture per object: a row per joint, the
+ * current pose in texels 0..3 and the previous one in 4..7. Owned by the view and reused across frames.
+ */
+export class ObjectMotionPalettes {
+  private readonly entries = new Map<unknown, { readonly data: Float32Array; readonly texture: Texture; readonly binding: TextureBinding; used: number }>();
+  private frame = 0;
+
+  beginFrame(): void {
+    this.frame += 1;
+    for (const [key, entry] of this.entries) if (this.frame - entry.used > 120) { entry.texture.dispose(); this.entries.delete(key); }
+  }
+
+  update(device: RenderDevice, key: unknown, joints: number, current: Float32Array, previous: Float32Array): TextureBinding {
+    let entry = this.entries.get(key);
+    if (entry && (entry.texture.disposed || entry.texture.height !== joints)) { entry.texture.dispose(); entry = undefined; }
+    if (!entry) {
+      const data = new Float32Array(joints * 32);
+      const texture = new Texture({ width: 8, height: joints, format: "rgba32f", colorSpace: "linear", label: "aura3d-object-motion-palette", data, dynamic: true });
+      entry = { data, texture, binding: new TextureBinding({ name: "u_a3dMotionPalette", texture, sampler: PALETTE_SAMPLER, required: true }), used: -1 };
+      this.entries.set(key, entry);
+    }
+    // Primitives of one skinned object share its key and pose.
+    if (entry.used === this.frame) return entry.binding;
+    entry.used = this.frame;
+    for (let joint = 0; joint < joints; joint += 1) for (let i = 0; i < 16; i += 1) {
+      entry.data[joint * 32 + i] = current[joint * 16 + i]!;
+      entry.data[joint * 32 + 16 + i] = previous[joint * 16 + i]!;
+    }
+    entry.texture.update(entry.data);
+    device.prepareTexture?.(entry.texture);
+    return entry.binding;
+  }
+
+  dispose(): void {
+    for (const entry of this.entries.values()) entry.texture.dispose();
+    this.entries.clear();
+  }
+}
+const PALETTE_SAMPLER = new Sampler({ minFilter: "nearest", magFilter: "nearest", addressU: "clamp-to-edge", addressV: "clamp-to-edge" });
+
 const POINT_CORNERS = [0, 0, 0, 1, 1, 0, 1, 0, 0, 1, 1, 1] as const;
 
 /**
@@ -408,6 +500,7 @@ interface MotionDraw {
   readonly parameters: Record<string, UniformValue>;
   /** WebGPU point draw expanded to quads (`objectMotionPointQuads`). */
   readonly point?: boolean;
+  readonly features: ObjectMotionFeatures;
 }
 
 /** Fold the per-draw clip and previous-view transforms in double precision. */
@@ -428,12 +521,12 @@ function drawParameters(inputs: VelocityMotionInputs, frame: ObjectMotionFrame, 
 }
 
 function motionMaterial(pass: number, parameters: Record<string, UniformValue>, depthWrite: boolean,
-  depthTest: boolean, frame: ObjectMotionFrame, width: number, height: number, inverseCurrent: Float32Array, shaderKey = SHADER_NAME, coverage?: MotionCoverage): Material {
+  depthTest: boolean, frame: ObjectMotionFrame, width: number, height: number, inverseCurrent: Float32Array, shaderKey = SHADER_NAME, coverage?: MotionCoverage, features: ObjectMotionFeatures = {}): Material {
   return new Material({
     name: SHADER_NAME,
     shaderKey,
     requiredAttributes: ["a_position"],
-    uniformSchema: coverage ? [...UNIFORMS, ...motionCoverageBindings(coverage)] : UNIFORMS,
+    uniformSchema: motionUniforms(features, coverage),
     parameters: {
       u_a3dMotionAlpha: 1, u_a3dMotionHash: 0, u_a3dMotionCutoff: 0, u_a3dMotionModel: f32(IDENTITY),
       u_a3dMotionDeformed: 0, u_a3dMotionReactive: 0, u_a3dMotionExactDepth: 0,
@@ -451,14 +544,15 @@ function motionMaterial(pass: number, parameters: Record<string, UniformValue>, 
 }
 
 function instanceColumns(transforms: Float32Array): RenderItem["instanceAttributes"] {
-  const count = transforms.length / 16;
-  return VELOCITY_PREVIOUS_INSTANCE_ATTRIBUTES.map((shaderName, column) => {
-    const data = new Float32Array(count * 4);
-    for (let instance = 0; instance < count; instance += 1) {
-      data.set(transforms.subarray(instance * 16 + column * 4, instance * 16 + column * 4 + 4), instance * 4);
-    }
-    return { shaderName, components: 4 as const, data, divisor: 1 };
-  });
+  // Four columns of one interleaved buffer.
+  return VELOCITY_PREVIOUS_INSTANCE_ATTRIBUTES.map((shaderName, column) =>
+    ({ shaderName, components: 4 as const, data: transforms, stride: 16, offset: column * 4, divisor: 1 }));
+}
+
+function sameTransforms(a: Float32Array, b: Float32Array): boolean {
+  if (a === b) return true;
+  for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) return false;
+  return true;
 }
 
 interface CachedBackgroundGeometry {
@@ -500,9 +594,13 @@ function backgroundGeometryForDevice(device: RenderDevice): Geometry {
  * Render the view's velocity and reactive surfaces from prepared draws. Draws
  * without a live velocity context (not prepared for this frame) are skipped
  * and reported; transparent and particle coverage only marks reactive.
+ *
+ * The velocity target needs a sampleable depth texture: the reactive target has no depth of its own, and its draws (only
+ * the content that marks reactive) compare with the opaque depth the velocity pass stored. `palettes` keeps the joint
+ * textures of GPU-skinned draws between frames; without it they last for this call.
  */
 export function renderObjectMotion(device: RenderDevice, library: ShaderLibrary, velocity: RenderTarget, reactive: RenderTarget,
-  prepared: readonly RenderItem[], frame: ObjectMotionFrame, width: number, height: number): ObjectMotionResult {
+  prepared: readonly RenderItem[], frame: ObjectMotionFrame, width: number, height: number, palettes?: ObjectMotionPalettes): ObjectMotionResult {
   const unsupported = new Set<string>();
   const materials: Material[] = [];
   const transient: Geometry[] = [];
@@ -516,6 +614,9 @@ export function renderObjectMotion(device: RenderDevice, library: ShaderLibrary,
   }
   const inverseCurrent = f32(invertMat4(mat(frame.matrices.unjittered)));
   let deformedDraws = 0;
+  const joints = palettes ?? new ObjectMotionPalettes();
+  joints.beginFrame();
+  const reversed = device.getDepthConvention?.()?.mode === "reversed";
   try {
     for (const item of prepared) {
       const inputs = velocityMotionInputs(item);
@@ -526,16 +627,27 @@ export function renderObjectMotion(device: RenderDevice, library: ShaderLibrary,
       let geometry = item.geometry;
       let deformed = false;
       let poseUnavailable = inputs.poseUnavailable;
-      if (item.skinning || item.morphTargets?.length || inputs.positionHook) {
+      const skin = gpuSkin(item, inputs);
+      if (skin) { deformed = true; deformedDraws += 1; }
+      else if (item.skinning || item.morphTargets?.length || inputs.positionHook) {
         const result = deformObjectMotionGeometry(item, inputs);
         if (result) { transient.push(result); geometry = result; deformed = true; deformedDraws += 1; }
         else { poseUnavailable = true; unsupported.add("deformation-motion"); }
       }
       const reactiveValue = transparent || poseUnavailable ? 1 : 0;
-      const instances = item.instanceTransforms?.length ? Float32Array.from(item.instanceTransforms) : undefined;
+      // The pass draws before control returns to the caller, so it reads the item's own array (static ones upload once).
+      const source = item.instanceTransforms;
+      const instances = source?.length ? source instanceof Float32Array ? source : Float32Array.from(source) : undefined;
       const previousInstances = instances && inputs.previousInstanceTransforms?.length === instances.length
         ? inputs.previousInstanceTransforms : instances;
+      const staticInstances = instances !== undefined && sameTransforms(instances, previousInstances!);
       const parameters = drawParameters(inputs, frame, previousView, item.geometryMatrix, deformed, reactiveValue);
+      if (skin) {
+        const { matrices, jointCount } = item.skinning!;
+        const before = inputs.previousJointMatrices;
+        parameters.u_a3dMotionJoints = jointCount;
+        parameters.u_a3dMotionPalette = joints.update(device, inputs.objectKey, jointCount, matrices, before?.length === matrices.length ? before : matrices);
+      }
       let point = false;
       if (item.geometry.topology === "points") {
         const size = item.material?.getParameter("u_pointSize");
@@ -552,7 +664,7 @@ export function renderObjectMotion(device: RenderDevice, library: ShaderLibrary,
       }
       // A point quad carries no source UVs; its whole footprint is reactive.
       const coverage = point ? undefined : motionCoverage(item, parameters);
-      const columns = previousInstances ? instanceColumns(previousInstances)! : [];
+      const columns = previousInstances && !staticInstances ? instanceColumns(previousInstances)! : [];
       const motionItem: RenderItem = {
         geometry,
         // Distinct from the forward draw it shadows (diagnostics key on labels).
@@ -563,28 +675,35 @@ export function renderObjectMotion(device: RenderDevice, library: ShaderLibrary,
         ...(instances ? { instanceTransforms: instances, instanceAttributes: coverage?.instance ? [...columns, coverage.instance] : columns } : {}),
         ...(item.instanceCount !== undefined ? { instanceCount: item.instanceCount } : {})
       };
-      draws.push({ item: motionItem, transparent, reactive: reactiveValue, parameters, coverage, point });
+      draws.push({ item: motionItem, transparent, reactive: reactiveValue, parameters, coverage, point,
+        features: { ...(skin ? { skin } : {}), ...(staticInstances ? { staticInstances } : {}) } });
     }
+    let depthBinding: TextureBinding | undefined;
     const execute = (items: readonly RenderItem[]): void => {
       if (items.length === 0) return;
       const draw = (): void => { new ForwardPass({ items, shaderLibrary: library }).execute({ device, width, height }); };
       // These targets own their depth, so a logarithmic frame's per-fragment encoding is not needed (nor written) here.
       if (device.getDepthConvention?.()?.mode === "logarithmic") withStandardDeviceDepth(device, draw); else draw();
     };
-    const withMaterial = (draw: MotionDraw, pass: number, depthWrite: boolean): RenderItem => {
+    const withMaterial = (draw: MotionDraw, pass: number, overlay: boolean): RenderItem => {
       let shaderKey = SHADER_NAME;
       const deformed = draw.parameters.u_a3dMotionDeformed === 1;
       const instanced = Boolean(draw.item.instanceTransforms);
       const coverage = draw.coverage;
       const point = draw.point === true;
-      if ((device.kind === "webgpu" && (deformed || instanced || point)) || coverage) {
+      const features: ObjectMotionFeatures = { ...draw.features, overlay };
+      if ((device.kind === "webgpu" && (deformed || instanced || point)) || coverage || overlay || features.skin || features.staticInstances) {
         shaderKey += `-${Number(deformed)}-${Number(instanced)}`;
         if (point) shaderKey += "-pt";
+        if (features.skin) shaderKey += `-skin${features.skin}`;
+        if (features.staticInstances) shaderKey += "-still";
+        if (overlay) shaderKey += "-over";
         if (coverage) shaderKey += `-alpha${Number(coverage.vertex)}${Number(!!coverage.instance)}` +
           coverage.maps.map(map => `-${map.channel}${map.uv}`).join("");
-        if (!library.has(shaderKey)) library.register(objectMotionShader(shaderKey, deformed, instanced, coverage, point));
+        if (!library.has(shaderKey)) library.register(objectMotionShader(shaderKey, deformed, instanced, coverage, point, features));
       }
-      const material = motionMaterial(pass, draw.parameters, depthWrite, true, frame, width, height, inverseCurrent, shaderKey, coverage);
+      const parameters = overlay ? { ...draw.parameters, u_a3dMotionDepth: depthBinding!, u_a3dMotionDepthSign: reversed ? -1 : 1 } : draw.parameters;
+      const material = motionMaterial(pass, parameters, !overlay, !overlay, frame, width, height, inverseCurrent, shaderKey, coverage, features);
       materials.push(material);
       return { ...draw.item, material };
     };
@@ -596,22 +715,26 @@ export function renderObjectMotion(device: RenderDevice, library: ShaderLibrary,
     device.clear([0, 0, 0, OBJECT_MOTION_NO_PREVIOUS_DEPTH]);
     execute([{ geometry: background, material: backgroundMaterial, label: "object-motion-background" }]);
     const opaque = draws.filter((draw) => !draw.transparent);
-    execute(opaque.map((draw) => withMaterial(draw, PASS_VELOCITY, true)));
-    // Reactive: opaque surfaces establish visibility, then transparent and
-    // particle coverage marks history as unreliable without writing depth.
+    execute(opaque.map((draw) => withMaterial(draw, PASS_VELOCITY, false)));
+    // Reactive: only content that marks history as unreliable draws, tested against the depth of the velocity pass.
+    // Every other pixel keeps the clear value, so the scene is not drawn a second time.
     device.setRenderTarget(reactive);
     device.clear([0, 0, 0, 1]);
-    execute(opaque.map((draw) => withMaterial(draw, PASS_REACTIVE, true)));
-    const overlay = draws.filter((draw) => draw.transparent);
-    execute(overlay.map((draw) => withMaterial(draw, PASS_REACTIVE, false)));
+    const marking = draws.filter((draw) => draw.reactive > 0);
+    if (marking.length > 0) {
+      if (!velocity.depthTexture) throw new RenderDeviceError("Object motion needs a velocity target with a depth texture", "TEMPORAL_INVALID_INPUT", { label: velocity.label });
+      depthBinding = new TextureBinding({ name: "u_a3dMotionDepth", texture: velocity.depthTexture, sampler: PALETTE_SAMPLER, required: true });
+      execute(marking.map((draw) => withMaterial(draw, PASS_REACTIVE, true)));
+    }
     return { materials, exactPreviousDepth: previousView !== undefined, unsupported: [...unsupported],
-      velocityDraws: opaque.length, reactiveDraws: draws.length, deformedDraws };
+      velocityDraws: opaque.length, reactiveDraws: marking.length, deformedDraws };
   } catch (error) {
     for (const material of materials) {
       try { material.dispose(); } catch { /* Preserve the pass failure. */ }
     }
     throw error;
   } finally {
+    if (!palettes) joints.dispose();
     for (const geometry of transient) {
       try { geometry.dispose(); } catch { /* Transient motion geometry is not retained. */ }
     }

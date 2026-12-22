@@ -14,7 +14,7 @@ import type { TemporalFrameId, TemporalIdentity, TemporalResetReason } from "./c
 import { temporalJitter } from "./TemporalMath";
 import { isTrustedQrFlags } from "./contracts/core";
 import { transferPackedLoopMember } from "./batching/BatchMembers";
-import { OBJECT_MOTION_SHADER, objectMotionDrawList, renderObjectMotion } from "./renderer/ObjectMotionPass";
+import { OBJECT_MOTION_SHADER, ObjectMotionPalettes, objectMotionDrawList, renderObjectMotion } from "./renderer/ObjectMotionPass";
 import { getRenderTargetTextureOwner, type Texture } from "./Texture";
 
 export interface TemporalFrameOptions {
@@ -115,6 +115,8 @@ interface ViewState {
   linZTargets?: [RenderTarget, RenderTarget];
   /** Renderer-owned object velocity (rgba32f) and reactive (rgba8) surfaces. */
   motionTargets?: [RenderTarget, RenderTarget];
+  /** Joint textures of the motion pass's skinned draws. */
+  motionPalettes?: ObjectMotionPalettes;
   previous: Map<TemporalIdentity, Float32Array>;
   framePrevious: Map<TemporalIdentity, Float32Array>;
   pending: Map<TemporalIdentity, Float32Array>;
@@ -1224,6 +1226,8 @@ export class TemporalHistory {
     state.targets = undefined;
     state.linZTargets = undefined;
     state.motionTargets = undefined;
+    state.motionPalettes?.dispose();
+    state.motionPalettes = undefined;
     state.renderItems = [];
     const errors = this.retireResources(state, resources, true);
     if (state.retired.size === 0) {
@@ -1848,7 +1852,7 @@ export class TemporalHistory {
       // with its own previous model under its lifetime identity.
       const drawList = objectMotionDrawList(items, state.renderItems, member => state.velocity.prepareItem(member, false));
       const motion = renderObjectMotion(device, this.library, motionTargets[0], motionTargets[1], drawList,
-        { matrices: cam, jitterClip: jitter }, width, height);
+        { matrices: cam, jitterClip: jitter }, width, height, state.motionPalettes ??= new ObjectMotionPalettes());
       state.materials.push(...motion.materials);
       for (const reason of motion.unsupported) unsupported.add(reason);
     } else if (!options.velocity && state.velocity.coverage.moving > 0) unsupported.add("object-motion");
@@ -1877,8 +1881,8 @@ export class TemporalHistory {
     }
     const made: RenderTarget[] = [];
     try {
-      made.push(device.createRenderTarget({ width, height, format: "rgba32f", depth: true, sampleCount: 1, label: "renderer-temporal-object-velocity" }));
-      made.push(device.createRenderTarget({ width, height, format: "rgba8", depth: true, sampleCount: 1, label: "renderer-temporal-reactive" }));
+      made.push(device.createRenderTarget({ width, height, format: "rgba32f", depth: "texture", sampleCount: 1, label: "renderer-temporal-object-velocity" }));
+      made.push(device.createRenderTarget({ width, height, format: "rgba8", depth: false, sampleCount: 1, label: "renderer-temporal-reactive" }));
     } catch (error) {
       const failures = this.retireResources(state, made);
       if (failures.length) throw new AggregateError([error, ...failures], "Failed to allocate and retire temporal motion targets");
