@@ -699,12 +699,13 @@ export function createUpgradedSlamRenderer(
     }
 
     if (!crowdUpgraded) {
+      // One attempt per mount: a stage without the spectator nodes must not rebuild every court material each frame.
+      crowdUpgraded = true;
       const bodies = app.nodes.get("crowd-bodies");
       const heads = app.nodes.get("crowd-heads");
       if (bodies && heads) {
         bodies.setMaterial(material.custom(slamSpectatorCrowdShaderSpec(false)));
         heads.setMaterial(material.custom(slamSpectatorCrowdShaderSpec(true)));
-        crowdUpgraded = true;
       }
     }
 

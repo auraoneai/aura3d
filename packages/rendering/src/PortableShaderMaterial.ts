@@ -675,16 +675,32 @@ function snapshotPortableUniforms(uniforms: readonly PortableShaderUniform[]): r
   });
 }
 
+/** Names a WGSL source reads as `aura.<name>`, and those it samples as `<name>Texture` / `<name>Sampler`. */
+interface FrameReferences { readonly uniforms: ReadonlySet<string>; readonly textures: ReadonlySet<string> }
+const frameReferenceCache = new Map<string, FrameReferences>();
+function frameReferences(source: string): FrameReferences {
+  let found = frameReferenceCache.get(source);
+  if (!found) {
+    // One scan of the source: a pattern per frame binding took milliseconds for every material that was built.
+    const uniforms = new Set<string>(), textures = new Set<string>();
+    for (const match of source.matchAll(/\baura\s*\.\s*(\w+)/g)) uniforms.add(match[1]!);
+    for (const match of source.matchAll(/\b(\w+)(?:Texture|Sampler)\b/g)) textures.add(match[1]!);
+    found = { uniforms, textures };
+    if (frameReferenceCache.size >= 64) frameReferenceCache.delete(frameReferenceCache.keys().next().value!);
+    frameReferenceCache.set(source, found);
+  }
+  return found;
+}
+
 function referencedFrameBindings(sources: PortableShaderSources, uniforms: readonly PortableShaderUniform[]): readonly PortableShaderBinding[] {
   if (!sources.wgsl) return [];
   const explicit = new Set(uniforms.map((uniform) => uniform.name));
   const source = `${sources.wgsl.vertex}\n${sources.wgsl.fragment}`;
   // 5..8 cascades are a packed clipmap with one shared PCF kernel (`u_graphCascadeSamples[32]`).
   const cascadeCount = Number(source.match(/@aura3d-graph-cascades:([1-8])\b/)?.[1] ?? 0);
-  return FRAME_BINDINGS.filter((binding) => !explicit.has(binding.name) && (
-    new RegExp(`\\baura\\s*\\.\\s*${binding.name}\\b`).test(source) ||
-    isFrameTexture(binding.kind) && new RegExp(`\\b${binding.name}(?:Texture|Sampler)\\b`).test(source)
-  )).map((binding) => {
+  const { uniforms: read, textures: sampled } = frameReferences(source);
+  return FRAME_BINDINGS.filter((binding) => !explicit.has(binding.name)
+    && (read.has(binding.name) || isFrameTexture(binding.kind) && sampled.has(binding.name))).map((binding) => {
     if (!cascadeCount) return binding;
     if (["u_graphCascadeMatrices", "u_graphCascadePcss", "u_graphCascadeParams", "u_graphCascadeTexels"].includes(binding.name)) return { ...binding, arrayLength: cascadeCount };
     if (binding.name === "u_graphCascadeSamples") return { ...binding, arrayLength: cascadeCount > 4 ? 32 : cascadeCount * 32 };

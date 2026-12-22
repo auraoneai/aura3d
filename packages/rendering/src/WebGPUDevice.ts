@@ -6046,7 +6046,9 @@ export class WebGPUDevice implements RenderDevice {
       if (proof.alphaMode !== alphaMode || commandBlend !== blend || proof.vertexColors !== (base.requiredAttributes.includes("a_color") && colorAttribute)
         || JSON.stringify(command.renderState ?? null) !== state
         || JSON.stringify({ ...base.renderState, cullMode: "none" }) !== state || command.renderState?.scissor) {
-        throw new RenderDeviceError("Point material features or render state changed", "WEBGPU_POINT_MATERIAL_STALE");
+        throw new RenderDeviceError("Point material features or render state changed", "WEBGPU_POINT_MATERIAL_STALE", { label: item.label,
+          program: { alphaMode: proof.alphaMode, vertexColors: proof.vertexColors }, material: { alphaMode, vertexColors: base.requiredAttributes.includes("a_color") && colorAttribute },
+          submitted: state, renderState: JSON.stringify(base.renderState) });
       }
       validateNativePointRasterInputs({ size, targetHeight: viewport.targetHeight, viewportWidth: viewport.width, viewportHeight: viewport.height, attenuated: point.attenuated, maxScreen: material.getParameter("u_pointMaxScreen") as number | undefined });
       const currentPacked = packGeneratedUnlitMaterialUniforms(command.uniforms ?? new Map(), proof.program.packedLoopColor);
