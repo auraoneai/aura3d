@@ -81,7 +81,7 @@ arena.step(1 / 60);
 
 ## Advanced solvers
 
-The root `physics` namespace wraps these as scene-node builders (`physics.particleFluids`, `physics.destructible`, `physics.gpuAvbd`, `physics.deformable`, `physics.mpm`, `physics.rope`, `physics.vehicle`); see [Physics](../concepts/physics.md#advanced-solver-builders). Use the classes directly when you drive rendering yourself.
+The root `physics` namespace wraps these as scene-node builders (`physics.particleFluids`, `physics.destructible`, `physics.gpuAvbd`, `physics.deformable`, `physics.mpm`, `physics.rope`, `physics.vehicle`); see [Physics](../concepts/physics.md#advanced-solver-builders). The builders step, draw and collide the solvers for you. Use the classes directly when you drive rendering yourself.
 
 | Class | Model | Presets |
 | --- | --- | --- |
@@ -93,7 +93,20 @@ The root `physics` namespace wraps these as scene-node builders (`physics.partic
 | `XpbdRopeSystem` | XPBD rope, cable, chain, hose, vine with breakable segments | `XPBD_ROPE_STYLES`, `XPBD_ROPE_STYLE_PRESETS` |
 | `PacejkaVehicleController` | 4-wheel raycast suspension with Pacejka tire forces, drivetrain and surfaces | `PACEJKA_VEHICLE_PRESETS`, `VEHICLE_SURFACE_PROFILES` |
 
-These solvers are independent of the Rapier world and of each other. They are covered by unit tests (`tests/unit/physics/gpu-neural-mpm-avbd.test.ts`, `tests/unit/physics/voxel-voronoi-marching-rope.test.ts`, `tests/unit/rendering/cloth-destruction-fx.test.ts`, `tests/unit/rendering/space-frontier-systems.test.ts`); browser evidence is per route.
+The classes know nothing about Rapier; the builders add that collision through `nativeProjectPointOutOfCollider(point, radius, collider, body)`, exported from `/solverless`.
+
+`GpuAvbdSolver`, `MlsMpmSolver` and `NeuralDeformableSolver` share this device API:
+
+| Member | Use |
+| --- | --- |
+| `attachWebGpuDevice(device)`, `detachWebGpuDevice()` | Move the solver onto a WebGPU device, or back to the CPU. |
+| `backend`, `gpuFallbackReason` | Where it runs now, and why it left the GPU. |
+| `setSolverBudget(budget)` | Iterations, substeps or V-cycles per step. |
+| `gpuReadbacksLanded`, `whenGpuIdle()` | Count of finished readbacks, and a promise for all submitted work. |
+| `markCpuStateDirty()` | Call after editing positions in JavaScript, so the edit is uploaded. Edit only on frames where a readback landed. |
+| `enableGpuDisplay(...)`, `gpuDisplayBuffers()`, `gpuDisplayStep` | GPU buffers a renderer on the same device can draw in the frame they are solved. The renderer binds them through `RenderItem.gpuStreams`. |
+
+They are covered by unit tests (`tests/unit/physics/gpu-neural-mpm-avbd.test.ts`, `tests/unit/physics/voxel-voronoi-marching-rope.test.ts`, `tests/unit/rendering/cloth-destruction-fx.test.ts`, `tests/unit/rendering/space-frontier-systems.test.ts`). Real-GPU captures of the builders come from `examples/physics-fx-verify/`.
 
 ## Verification
 
