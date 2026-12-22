@@ -248,11 +248,11 @@ export const TSL_CASES: readonly TslVerifyCase[] = [
   {
     id: "tsl-depth-shadow",
     note: "depthNode in the shadow pass: the right sphere writes a pushed-back depth in both passes, so it receives the floor plane's depth test and casts a shadow from that depth",
-    build: () => row([lit({}), lit({ depthNode: t.varying(t.positionLocal.y.mul(0.0005).add(0.98)) }),
+    build: () => row([lit({}), lit({ depthNode: t.varying(t.positionLocal.y.mul(0.0005).add(0.3)) }),
       lit({ depthNode: t.float(0.9999) })]),
     mustShow: [
       "left: control sphere and its floor shadow",
-      "middle: sphere drawn, its shadow on the floor still present (the caster writes the authored depth, close to the far plane in light space, so the shadow is weaker or offset relative to the control)",
+      "middle: sphere drawn, its shadow on the floor still present (the caster writes the authored depth 0.3, nearer the light than the floor, so the floor under it stays shadowed)",
       "right: sphere hidden behind the backdrop and its floor shadow gone or clearly weaker than the control's (authored depth 0.9999 in the light's depth map)"
     ]
   },
