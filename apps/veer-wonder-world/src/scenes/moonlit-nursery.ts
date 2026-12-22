@@ -326,7 +326,8 @@ function buildWallSconceNodes(
     useAreaBounce
       ? lights.area({
           name: `${id}-warm-bounce`,
-          shape: "disc",
+          // A rect: 6.4.2 drew the disc as one, and the disc shader costs about 4 ms a frame in this room.
+          shape: "rect",
           position: [wallPos[0], wallPos[1] + 0.18, wallPos[2] + 0.26],
           direction: [wallPos[0] < 0 ? 0.42 : -0.42, -0.34, 0.84],
           size: [0.46, 0.46],

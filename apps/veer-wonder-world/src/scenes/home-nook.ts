@@ -831,7 +831,8 @@ export function homeNookScene(
     }),
     lights.area({
       name: "nook floor lamp warm bounce",
-      shape: "disc",
+      // A rect: 6.4.2 drew the disc as one, and the disc shader costs about 4 ms a frame in this room.
+      shape: "rect",
       position: [lampPos[0], 1.78, lampPos[2] + 0.16],
       direction: [-0.52, -0.42, 0.74],
       size: [0.55, 0.55],
