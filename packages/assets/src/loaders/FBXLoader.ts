@@ -1464,6 +1464,17 @@ async function compile(nodes: readonly Node[], version: number, limit: Limits, r
     meshNames.add(unique);
     return unique;
   };
+  // A parametric surface has no authored front: which way it faces follows from its u and v directions, and FBX tools draw
+  // both sides. Its triangles use a double-sided copy of the material, so a quarter cylinder is not culled from outside.
+  const doubleSided = new Map<number | undefined, number>();
+  const doubleSidedMaterial = (index: number | undefined): number => {
+    let copy = doubleSided.get(index);
+    if (copy === undefined) {
+      copy = materials.push({ ...(index === undefined ? { name: "Surface", pbrMetallicRoughness: { metallicFactor: 0 } } : materials[index]), doubleSided: true }) - 1;
+      doubleSided.set(index, copy);
+    }
+    return copy;
+  };
   for (const [id, model] of models) {
     const meshLinks = (incoming.get(id) ?? []).filter((link) => objectMap.get(link.child)?.name === "Geometry" && text(objectMap.get(link.child)?.values[2]) === "Mesh");
     const curveLinks = (incoming.get(id) ?? []).filter((link) => objectMap.get(link.child)?.name === "Geometry" && CURVE_GEOMETRY.has(text(objectMap.get(link.child)?.values[2])));
@@ -1481,7 +1492,10 @@ async function compile(nodes: readonly Node[], version: number, limit: Limits, r
       for (const set of mesh.colorSets) extraVertexColors.push({ mesh: meshes.length, primitive: primitives.length + set.primitive, set: set.set, name: set.name, values: set.values });
       primitives.push(...mesh.primitives); modelSkin = skin ?? modelSkin;
     }
-    for (const link of curveLinks) primitives.push(...await buildCurveGeometry(objectMap.get(link.child)!, objectMap, incoming, localMaterials[0], builder, diagnostics, limit));
+    for (const link of curveLinks) {
+      const built = await buildCurveGeometry(objectMap.get(link.child)!, objectMap, incoming, localMaterials[0], builder, diagnostics, limit);
+      primitives.push(...built.map(primitive => primitive.mode === 4 ? { ...primitive, material: doubleSidedMaterial(localMaterials[0]) } : primitive));
+    }
     const modelNode = modelNodes[modelIndex.get(id)! - 1]!;
     const geoTranslation = propVec(model, "GeometricTranslation", [0, 0, 0]), geoRotation = propVec(model, "GeometricRotation", [0, 0, 0]), geoScale = propVec(model, "GeometricScaling", [1, 1, 1]);
     const hasGeometricTransform = geoTranslation.some((v) => v !== 0) || geoRotation.some((v) => v !== 0) || geoScale.some((v) => v !== 1);

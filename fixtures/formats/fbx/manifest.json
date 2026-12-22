@@ -16,8 +16,8 @@
     "bytes": 2872
   },
   "constraints.fbx": {
-    "sha256": "8812644aa46b08d36707d8650362c9b642d573109bf5ad0fa2a399135cc91842",
-    "bytes": 5073
+    "sha256": "867ef426aeafdef0ddc21bd174ae678960800017b2e017163e5a5548c9cadc1e",
+    "bytes": 5191
   },
   "texture-slots.fbx": {
     "sha256": "ff7a153d1306267937a58e5a3bcdf15628ff7fd1db2cea9bb3d18d89ecfceb32",
@@ -48,7 +48,7 @@
     "bytes": 4003
   },
   "character.fbx": {
-    "sha256": "227ed97de902d8c332f231f58aa00bc6fb09f31425687e1333d6dc6fd465078a",
+    "sha256": "80832870a34cd146ad4e0da83581f864dea0d0abd7fdf0b3057351e3b2625029",
     "bytes": 8096
   },
   "vector-displacement.fbx": {

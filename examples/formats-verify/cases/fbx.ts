@@ -42,7 +42,7 @@ const CASES: Record<string, { file: keyof typeof manifest; clip?: string; eye: [
   "fbx-nurbs": { file: "nurbs.fbx", eye: [0, 1.4, 7], target: [0, 1, 0] },
   "fbx-ik": { file: "ik.fbx", clip: "Reach", eye: [1, 1.5, 4.5], target: [1, 1.4, 0] },
   "fbx-character": { file: "character.fbx", clip: "Walk", eye: [1.6, 1.2, 4.5], target: [1.6, 0.9, 0] },
-  "fbx-vector-displacement": { file: "vector-displacement.fbx", eye: [2.2, 2.2, 3.4], target: [0, 0.8, 0.2] },
+  "fbx-vector-displacement": { file: "vector-displacement.fbx", eye: [2.4, 2.6, 5.2], target: [0.2, 0.8, 0.1] },
   "fbx-reflection": { file: "reflection.fbx", eye: [0, 1, 4.2], target: [0, 0.8, 0] },
   "fbx-uv-limit": { file: "uv-limit.fbx", eye: [0, 1, 3.2], target: [0, 1, 0] },
   "fbx-uv8": { file: "uv-eight-sets.fbx", eye: [0, 1, 3.2], target: [0, 1, 0] }

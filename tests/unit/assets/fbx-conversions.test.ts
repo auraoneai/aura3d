@@ -439,6 +439,12 @@ describe("FBX NURBS, patches and lines", () => {
   it("tessellates a rational NURBS curve, a rational NURBS surface, a Bezier patch and a polyline", async () => {
     const result = await parseFBX(fixture("nurbs.fbx"));
     expect(result.diagnostics).toEqual([]);
+    // Surfaces have no authored front side, so their triangles are double sided; curves keep the file's material.
+    const gltf = result.gltf as { meshes: { primitives: { mode: number; material: number }[] }[]; materials: { name: string; doubleSided?: boolean }[] };
+    const drawn = gltf.meshes.flatMap(m => m.primitives);
+    expect(drawn.filter(q => q.mode === 4)).toHaveLength(2);
+    for (const q of drawn) expect(gltf.materials[q.material]).toMatchObject({ name: "Copper", ...(q.mode === 4 ? { doubleSided: true } : {}) });
+    expect(gltf.materials.map(m => m.doubleSided ?? false)).toEqual([false, true]);
     const { asset, loader } = await load(fixture("nurbs.fbx"));
     try {
       const byName = (name: string) => asset.meshes.find(m => m.name.startsWith(name))!;

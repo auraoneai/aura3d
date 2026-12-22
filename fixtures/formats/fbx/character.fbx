@@ -170,7 +170,7 @@ Objects: {
   }
  }
  Geometry: 37, "Geometry::TgtShinGeo", "Mesh" {
-  Vertices: *12 { a: -0.06,-0.3,0,0.06,-0.3,0,0.06,0.3,0,-0.06,0.3,0 }
+  Vertices: *12 { a: -0.3,-0.06,0,0.3,-0.06,0,0.3,0.06,0,-0.3,0.06,0 }
   PolygonVertexIndex: *4 { a: 0,1,2,-4 }
   GeometryVersion: 124
   LayerElementNormal: 0 {
