@@ -18,8 +18,8 @@ export const mount: FormatsVerifyMount = async (canvas, backend, q) => {
   const pinned = q.get("t");
   const time = pinned === null ? undefined : Number(pinned);
   const assets = defineAuraAssets({ stage: { type: "model", format: file.endsWith("c") ? "usdc" : "usda", url: fixtureUrl(`usd/${file}`), sha256: manifest[file].sha256 } });
-  const subject = model(assets.stage, { name: "stage" }).runtime({ id: "stage" })
-    .animate({ clip: "USD stage animation", loop: true, ...(time !== undefined && Number.isFinite(time) ? { captureTime: time } : {}) });
+  const subject = model(assets.stage, { name: "stage", scaleMode: "world" }).runtime({ id: "stage" })
+    .animate({ clip: "USD stage animation", ...(time !== undefined && Number.isFinite(time) ? { loop: false, captureTime: time } : { loop: true }) });
   const app = createAuraApp(canvas, {
     scene: scene().background("#101418")
       .add(lights.ambient({ intensity: 0.8 }))

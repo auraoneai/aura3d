@@ -20,8 +20,8 @@ export const mount: FormatsVerifyMount = async (canvas, backend, q) => {
   const pinned = q.get("t");
   const time = pinned === null ? undefined : Number(pinned);
   const assets = defineAuraAssets({ voxels: { type: "model", format: "vox", url: fixtureUrl(`vox/${FILE}`), sha256: manifest[FILE].sha256, formatMetadata: { adapter: "vox", version: "200" }, ...(animated ? { metadata: { animations: ["VOX animation"] } } : {}) } });
-  let subject = model(assets.voxels, { name: "voxels" }).runtime({ id: "voxels" });
-  if (animated) subject = subject.animate({ clip: "VOX animation", loop: true, ...(time !== undefined && Number.isFinite(time) ? { captureTime: time } : {}) }) as typeof subject;
+  let subject = model(assets.voxels, { name: "voxels", scaleMode: "world" }).runtime({ id: "voxels" });
+  if (animated) subject = subject.animate({ clip: "VOX animation", ...(time !== undefined && Number.isFinite(time) ? { loop: false, captureTime: time } : { loop: true }) }) as typeof subject;
   const app = createAuraApp(canvas, {
     scene: scene().background("#14181f")
       .add(lights.ambient({ intensity: 0.7 }))

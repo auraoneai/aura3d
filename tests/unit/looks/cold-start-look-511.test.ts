@@ -1,7 +1,7 @@
 // 5.1 cold-start default look: applied only to scenes with no authored look/light/environment/effect; every other
 // scene must come back as the very same snapshot object.
 import { describe, expect, it } from "vitest";
-import { camera, effects, environments, group, lights, looks, material, primitives, scene } from "../../../packages/engine/src/agent-api/index.js";
+import { camera, effects, environments, group, lights, looks, material, model, primitives, scene } from "../../../packages/engine/src/agent-api/index.js";
 import { coldStartLookApplies, coldStartLookEnabled, withColdStartLook } from "../../../packages/engine/src/agent-api/looks/coldStartLook.js";
 import { sceneUsesStudioGlass } from "../../../packages/engine/src/agent-api/nodes/scene.js";
 import { isStudioMaterial } from "../../../packages/engine/src/agent-api/nodes/studioMaterial.js";
@@ -53,6 +53,26 @@ describe("withColdStartLook", () => {
     expect(Math.hypot(...keyOf(big))).toBeGreaterThan(Math.hypot(...keyOf(small)) * 10);
     const floor = (small.nodes.at(-1) as unknown as { children: { name: string; position?: number[] }[] }).children.find((c) => c.name === "hero floor")!;
     expect(floor.position![1]).toBeCloseTo(-0.5 - 0.001, 6);
+  });
+
+  const floorY = (s: ReturnType<typeof scene>): number | undefined => {
+    const stage = withColdStartLook(s.toJSON()).nodes.at(-1) as unknown as { children: { name: string; position?: number[] }[] };
+    return stage.children.find((c) => c.name === "hero floor")?.position![1];
+  };
+  const asset = (metadata?: object) => ({ id: "a", type: "model", format: "glb", url: "/a.glb", ...(metadata ? { metadata } : {}) }) as never;
+
+  it("stands a fitted model on the floor: it is drawn with its lowest point at its position", () => {
+    expect(floorY(scene().add(model(asset())))).toBeCloseTo(-0.001, 6);
+    expect(floorY(scene().add(model(asset(), { targetHeight: 4 }).position(0, 2, 0)))).toBeCloseTo(2 - 0.001, 6);
+  });
+
+  it("puts the floor under a file-units model from its recorded bounds, and adds none when the size is unknown", () => {
+    expect(floorY(scene().add(model(asset({ boundsMetadata: { min: [-1, -1.5, -1], max: [1, 2, 1] } }), { scaleMode: "world" }).scale(2)))).toBeCloseTo(-3 - 0.001, 6);
+    expect(floorY(scene().add(model(asset(), { scaleMode: "world" })))).toBeUndefined();
+  });
+
+  it("puts the floor under the box, not under a cube around it", () => {
+    expect(floorY(scene().add(primitives.box({ name: "slab", size: [3, 1, 1] })))).toBeCloseTo(-0.501, 6);
   });
 
   it("skips the floor when the scene already has a ground plane", () => {

@@ -56,8 +56,8 @@ export const mount: FormatsVerifyMount = async (canvas, backend, q) => {
   const assets = defineAuraAssets({
     subject: { type: "model", format: "fbx", url: fixtureUrl(`fbx/${spec.file}`), sha256: manifest[spec.file].sha256, ...(spec.clip ? { metadata: { animations: [spec.clip] } } : {}) }
   });
-  let subject = model(assets.subject, { name: "subject" }).runtime({ id: "subject" });
-  if (spec.clip) subject = subject.animate({ clip: spec.clip, loop: true, ...(time !== undefined && Number.isFinite(time) ? { captureTime: time } : {}) }) as typeof subject;
+  let subject = model(assets.subject, { name: "subject", scaleMode: "world" }).runtime({ id: "subject" });
+  if (spec.clip) subject = subject.animate({ clip: spec.clip, ...(time !== undefined && Number.isFinite(time) ? { loop: false, captureTime: time } : { loop: true }) }) as typeof subject;
   const app = createAuraApp(canvas, {
     scene: scene().background("#101418")
       .add(lights.ambient({ intensity: 0.6 }))

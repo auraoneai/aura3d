@@ -21,7 +21,7 @@ export const mount: FormatsVerifyMount = async (canvas, backend, q) => {
       .add(lights.ambient({ intensity: 0.5 }))
       .add(lights.directional({ position: [0, 0, 5], target: [0, 0, 0], intensity: 2 }))
       .camera(camera.perspective({ position: [0, 0, 3.2], target: [0, 0, 0], fov: 45 }))
-      .add(model(assets.quad, { name: "quad", ...(alpha ? { position: [0, -0.5, 0] as [number, number, number] } : {}) }).runtime({ id: "quad" }))
+      .add(model(assets.quad, { name: "quad", scaleMode: "world", ...(alpha ? { position: [0, -0.5, 0] as [number, number, number] } : {}) }).runtime({ id: "quad" }))
       // Yellow backdrop behind the translucent strip (obj-alpha); pushed out of view for the opaque quad case.
       .add(primitives.plane({ name: "backdrop", size: [4, 3], position: [0, 0, alpha ? -1.5 : 50], rotation: [Math.PI / 2, 0, 0], material: material.pbr({ color: "#f2d21e", unlit: true }) })),
     renderer: { backend, allowFallback: false },

@@ -48,7 +48,7 @@ export const mount: FormatsVerifyMount = async (canvas, backend, q) => {
     .add(lights.ambient({ intensity: extra?.fileLightsOnly ? 0.05 : 0.8 }))
     .camera(camera.perspective(extra ? { position: extra.eye, target: extra.target, fov: 45 } : extrusion ? { position: [4, 4, 5], target: [0.5, 1.5, -1], fov: 45 }
       : nurbs ? { position: [0, 7, 9], target: [0, 0.6, 0], fov: 50 } : { position: [0, 2.2, 2.6], target: [0, 0.1, 0], fov: 50 }))
-    .add(model(assets.rhino, { name: "rhino", ...(extra?.fileLightsOnly ? { embeddedLights: true } : {}) }).runtime({ id: "rhino" }));
+    .add(model(assets.rhino, { name: "rhino", scaleMode: "world", ...(extra?.fileLightsOnly ? { embeddedLights: true } : {}) }).runtime({ id: "rhino" }));
   if (!extra?.fileLightsOnly) root = root.add(lights.sun({ elevationDeg: 55, azimuthDeg: 20, intensity: 2.2 }));
   // Yellow backdrop under the textured tile (Rhino z 0 -> y 0), so the opacity ramp shows through.
   if (extra?.backdrop) root = root.add(primitives.plane({ name: "backdrop", size: [4, 4], position: [1, -0.01, -1], material: material.pbr({ color: "#f2d21e", unlit: true }) }));
