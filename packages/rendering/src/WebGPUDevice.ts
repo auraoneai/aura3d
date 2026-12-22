@@ -1205,6 +1205,7 @@ class WebGPUShaderProgram implements RenderShaderProgram {
    * uses, while the draw always supplies the uniform buffer, so such a program needs an explicit layout.
    */
   public portableUniformUnused = false;
+  public clampsPackedSunMap: boolean | undefined;
 
   constructor(
     public readonly id: number,
@@ -3770,6 +3771,9 @@ export class WebGPUDevice implements RenderDevice {
     shader.writesSsrGuides = nativeSources.uniformLayout === "portable" && sources.webgpu?.ssrGuides === true;
     shader.portableUniformUnused = nativeSources.uniformLayout === "portable"
       && ![nativeSources.vertex, nativeSources.fragment].some((code) => /\baura\s*\./.test(code.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "")));
+    if (nativeSources.uniformLayout === "portable") {
+      shader.clampsPackedSunMap = [nativeSources.vertex, nativeSources.fragment].some((code) => /\.\s*u_shadowMapPacked\b/.test(code));
+    }
     shader.projectionOverride = declaresZeroToOneProjectionOverride(nativeSources.vertex);
     this.shaders.add(shader);
     if (nativeSources.weighted) this.#weightedShaders.add(shader);

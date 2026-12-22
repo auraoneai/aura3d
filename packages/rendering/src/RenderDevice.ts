@@ -193,6 +193,11 @@ export interface RenderShaderProgram extends DisposableResource {
   readonly label: string;
   readonly marker: string;
   readonly reflection: ShaderReflection;
+  /**
+   * False when the executed stages never read `u_shadowMapPacked` although the reflection declares it (a hand-written
+   * WGSL twin of a GLSL shader that includes `a3d_shadow`). Unset: the reflection decides.
+   */
+  readonly clampsPackedSunMap?: boolean;
 }
 
 export interface ShaderCompilationDiagnostic {

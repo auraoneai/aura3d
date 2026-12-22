@@ -335,7 +335,7 @@ export function applyForwardShadowMapUniforms(
   // matrix and texel size. A third-party shader without it gets the matrix and texel size remapped into the half (its
   // taps are then not clamped at the level's edge), reported once as SHADOW_PACKED_RECEIVER_UNCLAMPED.
   const cascadeReceiver = shader.reflection.uniforms.has("u_csmFar") || shader.reflection.uniforms.has("u_graphCascadeCount");
-  const clampsPacked = shader.reflection.uniforms.has(PACKED_SUN_MAP_UNIFORM);
+  const clampsPacked = shader.reflection.uniforms.has(PACKED_SUN_MAP_UNIFORM) && shader.clampsPackedSunMap !== false;
   if (clampsPacked) uniforms.set(PACKED_SUN_MAP_UNIFORM, shadowMap.packedHalf === undefined || cascadeReceiver ? 0 : shadowMap.packedHalf + 1);
   const packedHalf = shadowMap.packedHalf !== undefined && !cascadeReceiver && !clampsPacked ? shadowMap.packedHalf : undefined;
   if (packedHalf !== undefined) warnUnclampedPackedReceiver(shader);
