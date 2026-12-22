@@ -16,149 +16,149 @@ pnpm verify:api-docs -- --candidate-plan path/to/candidate-plan.json
 
 | Package | Version | Entrypoint | Export declarations |
 |---|---:|---|---:|
-| `@aura3d/addons` | `6.4.2` | `./dist/index.d.ts` | 162 |
-| `@aura3d/addons/effects/AsciiOutput` | `6.4.2` | `./dist/effects/AsciiOutput.d.ts` | 5 |
-| `@aura3d/addons/effects/OutlineOutput` | `6.4.2` | `./dist/effects/OutlineOutput.d.ts` | 6 |
-| `@aura3d/addons/effects/StereoOutputs` | `6.4.2` | `./dist/effects/StereoOutputs.d.ts` | 9 |
-| `@aura3d/addons/generators/EnvironmentGenerators` | `6.4.2` | `./dist/generators/EnvironmentGenerators.d.ts` | 28 |
-| `@aura3d/addons/objects/MarchingCubes` | `6.4.2` | `./dist/objects/MarchingCubes.d.ts` | 8 |
-| `@aura3d/addons/objects/SpecializedObjects` | `6.4.2` | `./dist/objects/SpecializedObjects.d.ts` | 22 |
-| `@aura3d/addons/renderers/SpatialDOMRenderer` | `6.4.2` | `./dist/renderers/SpatialDOMRenderer.d.ts` | 17 |
-| `@aura3d/addons/renderers/VectorRenderer` | `6.4.2` | `./dist/renderers/VectorRenderer.d.ts` | 17 |
-| `@aura3d/addons/tools/Fracture` | `6.4.2` | `./dist/tools/Fracture.d.ts` | 9 |
-| `@aura3d/addons/tools/Sculptor` | `6.4.2` | `./dist/tools/Sculptor.d.ts` | 12 |
-| `@aura3d/addons/tools/TubePainter` | `6.4.2` | `./dist/tools/TubePainter.d.ts` | 5 |
-| `@aura3d/addons/utils/WorkerPool` | `6.4.2` | `./dist/utils/WorkerPool.d.ts` | 12 |
-| `@aura3d/animation` | `6.4.2` | `./dist/index.d.ts` | 698 |
-| `@aura3d/animation/contracts` | `6.4.2` | `./dist/contracts/index.d.ts` | 6 |
-| `@aura3d/animation/lanes` | `6.4.2` | `./dist/lanes/index.d.ts` | 190 |
-| `@aura3d/animation/pose` | `6.4.2` | `./dist/contracts/pose.d.ts` | 5 |
-| `@aura3d/apps` | `6.4.2` | `./dist/index.d.ts` | 10 |
-| `@aura3d/asset-index` | `6.4.2` | `./dist/index.d.ts` | 99 |
-| `@aura3d/assets` | `6.4.2` | `./dist/browser-index.d.ts, ./dist/index.d.ts` | 914 |
-| `@aura3d/assets/browser` | `6.4.2` | `./dist/browser-index.d.ts` | 640 |
-| `@aura3d/assets/exporters` | `6.4.2` | `./dist/exporters/index.d.ts` | 115 |
-| `@aura3d/assets/gltf-runtime` | `6.4.2` | `./dist/gltf-runtime.d.ts` | 202 |
-| `@aura3d/assets/importers` | `6.4.2` | `./dist/importers.d.ts` | 328 |
-| `@aura3d/assets/object-document` | `6.4.2` | `./dist/ObjectDocument.d.ts` | 5 |
-| `@aura3d/assets/request-policy` | `6.4.2` | `./dist/requestPolicy.d.ts` | 6 |
-| `@aura3d/assets/runtime` | `6.4.2` | `./dist/runtime.d.ts` | 93 |
-| `@aura3d/assets/vite` | `6.4.2` | `./dist/vite/auraDecoders.d.ts` | 27 |
-| `@aura3d/assets/vite-client` | `6.4.2` | `./vite-client.d.ts` | 1 |
-| `@aura3d/audio` | `6.4.2` | `./dist/index.d.ts` | 313 |
-| `@aura3d/cli` | `6.4.2` | `./dist/index.d.ts` | 305 |
-| `@aura3d/controls` | `6.4.2` | `./dist/index.d.ts` | 228 |
-| `@aura3d/core` | `6.4.2` | `./dist/index.d.ts` | 77 |
-| `create-aura3d` | `6.4.2` | `./dist/index.d.ts` | 110 |
-| `@aura3d/debug` | `6.4.2` | `./dist/index.d.ts` | 202 |
-| `@aura3d/debug/helpers` | `6.4.2` | `./dist/helpers.d.ts` | 40 |
-| `@aura3d/ecs` | `6.4.2` | `./dist/index.d.ts` | 76 |
-| `@aura3d/editor-runtime` | `6.4.2` | `./dist/index.d.ts` | 331 |
-| `@aura3d/editor-runtime/viewport-studio` | `6.4.2` | `./dist/ViewportStudio.d.ts` | 52 |
-| `@aura3d/engine` | `6.4.2` | `./dist/engine/public/index.d.ts` | 16867 |
-| `@aura3d/engine/animation` | `6.4.2` | `./dist/animation/index.d.ts` | 698 |
-| `@aura3d/engine/assets` | `6.4.2` | `./dist/assets/browser-index.d.ts, ./dist/assets/index.d.ts` | 914 |
-| `@aura3d/engine/audio` | `6.4.2` | `./dist/audio/index.d.ts` | 313 |
-| `@aura3d/engine/controls` | `6.4.2` | `./dist/controls/index.d.ts` | 228 |
-| `@aura3d/engine/devtools` | `6.4.2` | `./dist/engine/public/devtools.d.ts` | 14520 |
-| `@aura3d/engine/ecs` | `6.4.2` | `./dist/ecs/index.d.ts` | 76 |
-| `@aura3d/engine/editor-runtime` | `6.4.2` | `./dist/editor-runtime/index.d.ts` | 331 |
-| `@aura3d/engine/game` | `6.4.2` | `./dist/game/index.d.ts` | 15486 |
-| `@aura3d/engine/game/art` | `6.4.2` | `./dist/game/art/index.d.ts` | 346 |
-| `@aura3d/engine/game/capture` | `6.4.2` | `./dist/game/capture/index.d.ts` | 14877 |
-| `@aura3d/engine/game/styles.css` | `6.4.2` | `non-code or disabled export` | 0 |
-| `@aura3d/engine/game/util` | `6.4.2` | `./dist/game/util/index.d.ts` | 2 |
-| `@aura3d/engine/geometry-tools` | `6.4.2` | `./dist/engine/public/geometry-tools.d.ts` | 432 |
-| `@aura3d/engine/input` | `6.4.2` | `./dist/input/index.d.ts` | 165 |
-| `@aura3d/engine/lighting` | `6.4.2` | `./dist/rendering/lighting/index.d.ts` | 185 |
-| `@aura3d/engine/math` | `6.4.2` | `./dist/math/index.d.ts` | 203 |
-| `@aura3d/engine/media-node` | `6.4.2` | `./dist/engine/agent-api/media-node.d.ts` | 91 |
-| `@aura3d/engine/physics` | `6.4.2` | `./dist/engine/public/browser-physics.d.ts, ./dist/physics/index.d.ts` | 465 |
-| `@aura3d/engine/physics/solverless` | `6.4.2` | `./dist/physics/solverless.d.ts` | 323 |
-| `@aura3d/engine/physics/world` | `6.4.2` | `./dist/physics/world.d.ts` | 16 |
-| `@aura3d/engine/procedural` | `6.4.2` | `./dist/engine/public/procedural.d.ts` | 82 |
-| `@aura3d/engine/renderer` | `6.4.2` | `./dist/engine/public/renderer.d.ts` | 15204 |
-| `@aura3d/engine/scatter` | `6.4.2` | `./dist/engine/agent-api/nodes/scatter.d.ts` | 13 |
-| `@aura3d/engine/scene` | `6.4.2` | `./dist/scene/index.d.ts` | 236 |
-| `@aura3d/engine/scene/math` | `6.4.2` | `./dist/scene/MathTypes.d.ts` | 36 |
-| `@aura3d/engine/scripting` | `6.4.2` | `./dist/scripting/index.d.ts` | 203 |
-| `@aura3d/engine/sculpt` | `6.4.2` | `./dist/engine/public/sculpt.d.ts` | 82 |
-| `@aura3d/engine/shader-graph-runtime` | `6.4.2` | `./dist/engine/public/shader-graph-runtime.d.ts` | 400 |
-| `@aura3d/engine/v5` | `6.4.2` | `./dist/engine/public/v5.d.ts` | 16043 |
-| `@aura3d/engine/v5/context` | `6.4.2` | `./dist/engine/public/v5-context.d.ts` | 9 |
-| `@aura3d/engine/v5/game` | `6.4.2` | `./dist/game/v5.d.ts` | 15482 |
-| `@aura3d/engine/v5/internal` | `6.4.2` | `./dist/engine/public/v5-internal.d.ts` | 429 |
-| `@aura3d/engine/v5/math/hull` | `6.4.2` | `./dist/math/independent/hull-entry.d.ts` | 11 |
-| `@aura3d/engine/worker` | `6.4.2` | `./dist/engine/public/worker.d.ts` | 91 |
-| `@aura3d/engine/workflows` | `6.4.2` | `./dist/workflows/index.d.ts` | 89 |
-| `@aura3d/input` | `6.4.2` | `./dist/index.d.ts` | 165 |
-| `@aura3d/math` | `6.4.2` | `./dist/index.d.ts` | 203 |
-| `@aura3d/math/three` | `6.4.2` | `./dist/three/index.d.ts` | 107 |
-| `@aura3d/mcp` | `6.4.2` | `./dist/index.d.ts` | 96 |
-| `@aura3d/navigation-recast` | `6.4.2` | `./dist/index.d.ts` | 16 |
-| `@aura3d/physics` | `6.4.2` | `./dist/index.d.ts` | 428 |
-| `@aura3d/physics-rapier` | `6.4.2` | `./dist/index.d.ts` | 40 |
-| `@aura3d/physics-rapier/runtime` | `6.4.2` | `./dist/runtime.d.ts` | 33 |
-| `@aura3d/physics/solverless` | `6.4.2` | `./dist/solverless.d.ts` | 323 |
-| `@aura3d/physics/world` | `6.4.2` | `./dist/world.d.ts` | 16 |
-| `@aura3d/product-studio` | `6.4.2` | `./dist/index.d.ts` | 51 |
-| `@aura3d/react` | `6.4.2` | `./dist/index.d.ts` | 51 |
-| `@aura3d/rendering` | `6.4.2` | `./dist/index.d.ts` | 6472 |
-| `@aura3d/rendering/contracts` | `6.4.2` | `./dist/contracts/index.d.ts` | 261 |
-| `@aura3d/rendering/contracts/atmosphere` | `6.4.2` | `./dist/contracts/atmosphere.d.ts` | 8 |
-| `@aura3d/rendering/contracts/blend` | `6.4.2` | `./dist/contracts/blend.d.ts` | 12 |
-| `@aura3d/rendering/contracts/core` | `6.4.2` | `./dist/contracts/core.d.ts` | 12 |
-| `@aura3d/rendering/contracts/deform` | `6.4.2` | `./dist/contracts/deform.d.ts` | 7 |
-| `@aura3d/rendering/contracts/device` | `6.4.2` | `./dist/contracts/device.d.ts` | 7 |
-| `@aura3d/rendering/contracts/environment` | `6.4.2` | `./dist/contracts/environment.d.ts` | 9 |
-| `@aura3d/rendering/contracts/flags.state` | `6.4.2` | `./dist/contracts/flags.state.d.ts` | 3 |
-| `@aura3d/rendering/contracts/frameGraph` | `6.4.2` | `./dist/contracts/frameGraph.d.ts` | 20 |
-| `@aura3d/rendering/contracts/frameUniforms` | `6.4.2` | `./dist/contracts/frameUniforms.d.ts` | 6 |
-| `@aura3d/rendering/contracts/geometry` | `6.4.2` | `./dist/contracts/geometry.d.ts` | 3 |
-| `@aura3d/rendering/contracts/index` | `6.4.2` | `./dist/contracts/index.d.ts` | 261 |
-| `@aura3d/rendering/contracts/materialLobes` | `6.4.2` | `./dist/contracts/materialLobes.d.ts` | 11 |
-| `@aura3d/rendering/contracts/output` | `6.4.2` | `./dist/contracts/output.d.ts` | 9 |
-| `@aura3d/rendering/contracts/particles` | `6.4.2` | `./dist/contracts/particles.d.ts` | 7 |
-| `@aura3d/rendering/contracts/post` | `6.4.2` | `./dist/contracts/post.d.ts` | 9 |
-| `@aura3d/rendering/contracts/program` | `6.4.2` | `./dist/contracts/program.d.ts` | 34 |
-| `@aura3d/rendering/contracts/quality` | `6.4.2` | `./dist/contracts/quality.d.ts` | 13 |
-| `@aura3d/rendering/contracts/rendererFactory` | `6.4.2` | `./dist/contracts/rendererFactory.d.ts` | 7 |
-| `@aura3d/rendering/contracts/renderItem` | `6.4.2` | `./dist/contracts/renderItem.d.ts` | 5 |
-| `@aura3d/rendering/contracts/renderSource` | `6.4.2` | `./dist/contracts/renderSource.d.ts` | 1 |
-| `@aura3d/rendering/contracts/sampling` | `6.4.2` | `./dist/contracts/sampling.d.ts` | 8 |
-| `@aura3d/rendering/contracts/shaders/CurveModifier` | `6.4.2` | `./dist/contracts/shaders/CurveModifier.d.ts` | 2 |
-| `@aura3d/rendering/contracts/shaders/OutlineCutout` | `6.4.2` | `./dist/contracts/shaders/OutlineCutout.d.ts` | 1 |
-| `@aura3d/rendering/contracts/shaders/PixelSceneOutput` | `6.4.2` | `./dist/contracts/shaders/PixelSceneOutput.d.ts` | 1 |
-| `@aura3d/rendering/contracts/shaders/XRDepth` | `6.4.2` | `./dist/contracts/shaders/XRDepth.d.ts` | 2 |
-| `@aura3d/rendering/contracts/shadows` | `6.4.2` | `./dist/contracts/shadows.d.ts` | 21 |
-| `@aura3d/rendering/contracts/structuralMemo` | `6.4.2` | `./dist/contracts/structuralMemo.d.ts` | 3 |
-| `@aura3d/rendering/contracts/testing/ChunkHarness` | `6.4.2` | `./dist/contracts/testing/ChunkHarness.d.ts` | 2 |
-| `@aura3d/rendering/contracts/textureFormats` | `6.4.2` | `./dist/contracts/textureFormats.d.ts` | 2 |
-| `@aura3d/rendering/contracts/uvSets` | `6.4.2` | `./dist/contracts/uvSets.d.ts` | 3 |
-| `@aura3d/rendering/contracts/velocity` | `6.4.2` | `./dist/contracts/velocity.d.ts` | 9 |
-| `@aura3d/rendering/engine-shaders` | `6.4.2` | `./dist/shaders/engine/index.d.ts` | 11 |
-| `@aura3d/rendering/extension-scalar-atlas` | `6.4.2` | `./dist/extension-scalar-atlas.d.ts` | 7 |
-| `@aura3d/rendering/lanes` | `6.4.2` | `./dist/lanes/index.d.ts` | 1227 |
-| `@aura3d/rendering/lighting` | `6.4.2` | `./dist/lighting/index.d.ts` | 185 |
-| `@aura3d/rendering/neural-pbr-compression` | `6.4.2` | `./dist/materials/NeuralPbrCompression.d.ts` | 59 |
-| `@aura3d/rendering/procedural-soundscape` | `6.4.2` | `./dist/audio/ProceduralSoundscape.d.ts` | 11 |
-| `@aura3d/rendering/production-runtime` | `6.4.2` | `./dist/production-runtime/index.d.ts` | 428 |
-| `@aura3d/rendering/reference` | `6.4.2` | `./dist/reference/index.d.ts` | 119 |
-| `@aura3d/rendering/reflection-surfaces` | `6.4.2` | `./dist/reflection-surfaces.d.ts` | 35 |
-| `@aura3d/rendering/shader-graph` | `6.4.2` | `./dist/program/ShaderGraphCompiler.d.ts` | 38 |
-| `@aura3d/rendering/volumetrics` | `6.4.2` | `./dist/volumetrics.d.ts` | 64 |
-| `@aura3d/rendering/webgpu` | `6.4.2` | `./dist/webgpu.d.ts` | 255 |
-| `@aura3d/rendering/wireframe-edges` | `6.4.2` | `./dist/geometry/WireframeEdges.d.ts` | 3 |
-| `@aura3d/rendering/world` | `6.4.2` | `./dist/world/index.d.ts` | 969 |
-| `@aura3d/scene` | `6.4.2` | `./dist/index.d.ts` | 236 |
-| `@aura3d/scene/math` | `6.4.2` | `./dist/MathTypes.d.ts` | 36 |
-| `@aura3d/scripting` | `6.4.2` | `./dist/index.d.ts` | 203 |
-| `@aura3d/workflows` | `6.4.2` | `./dist/index.d.ts` | 89 |
+| `@aura3d/addons` | `6.5.0` | `./dist/index.d.ts` | 162 |
+| `@aura3d/addons/effects/AsciiOutput` | `6.5.0` | `./dist/effects/AsciiOutput.d.ts` | 5 |
+| `@aura3d/addons/effects/OutlineOutput` | `6.5.0` | `./dist/effects/OutlineOutput.d.ts` | 6 |
+| `@aura3d/addons/effects/StereoOutputs` | `6.5.0` | `./dist/effects/StereoOutputs.d.ts` | 9 |
+| `@aura3d/addons/generators/EnvironmentGenerators` | `6.5.0` | `./dist/generators/EnvironmentGenerators.d.ts` | 28 |
+| `@aura3d/addons/objects/MarchingCubes` | `6.5.0` | `./dist/objects/MarchingCubes.d.ts` | 8 |
+| `@aura3d/addons/objects/SpecializedObjects` | `6.5.0` | `./dist/objects/SpecializedObjects.d.ts` | 22 |
+| `@aura3d/addons/renderers/SpatialDOMRenderer` | `6.5.0` | `./dist/renderers/SpatialDOMRenderer.d.ts` | 17 |
+| `@aura3d/addons/renderers/VectorRenderer` | `6.5.0` | `./dist/renderers/VectorRenderer.d.ts` | 17 |
+| `@aura3d/addons/tools/Fracture` | `6.5.0` | `./dist/tools/Fracture.d.ts` | 9 |
+| `@aura3d/addons/tools/Sculptor` | `6.5.0` | `./dist/tools/Sculptor.d.ts` | 12 |
+| `@aura3d/addons/tools/TubePainter` | `6.5.0` | `./dist/tools/TubePainter.d.ts` | 5 |
+| `@aura3d/addons/utils/WorkerPool` | `6.5.0` | `./dist/utils/WorkerPool.d.ts` | 12 |
+| `@aura3d/animation` | `6.5.0` | `./dist/index.d.ts` | 698 |
+| `@aura3d/animation/contracts` | `6.5.0` | `./dist/contracts/index.d.ts` | 6 |
+| `@aura3d/animation/lanes` | `6.5.0` | `./dist/lanes/index.d.ts` | 190 |
+| `@aura3d/animation/pose` | `6.5.0` | `./dist/contracts/pose.d.ts` | 5 |
+| `@aura3d/apps` | `6.5.0` | `./dist/index.d.ts` | 10 |
+| `@aura3d/asset-index` | `6.5.0` | `./dist/index.d.ts` | 99 |
+| `@aura3d/assets` | `6.5.0` | `./dist/browser-index.d.ts, ./dist/index.d.ts` | 914 |
+| `@aura3d/assets/browser` | `6.5.0` | `./dist/browser-index.d.ts` | 640 |
+| `@aura3d/assets/exporters` | `6.5.0` | `./dist/exporters/index.d.ts` | 115 |
+| `@aura3d/assets/gltf-runtime` | `6.5.0` | `./dist/gltf-runtime.d.ts` | 202 |
+| `@aura3d/assets/importers` | `6.5.0` | `./dist/importers.d.ts` | 328 |
+| `@aura3d/assets/object-document` | `6.5.0` | `./dist/ObjectDocument.d.ts` | 5 |
+| `@aura3d/assets/request-policy` | `6.5.0` | `./dist/requestPolicy.d.ts` | 6 |
+| `@aura3d/assets/runtime` | `6.5.0` | `./dist/runtime.d.ts` | 93 |
+| `@aura3d/assets/vite` | `6.5.0` | `./dist/vite/auraDecoders.d.ts` | 27 |
+| `@aura3d/assets/vite-client` | `6.5.0` | `./vite-client.d.ts` | 1 |
+| `@aura3d/audio` | `6.5.0` | `./dist/index.d.ts` | 313 |
+| `@aura3d/cli` | `6.5.0` | `./dist/index.d.ts` | 305 |
+| `@aura3d/controls` | `6.5.0` | `./dist/index.d.ts` | 228 |
+| `@aura3d/core` | `6.5.0` | `./dist/index.d.ts` | 77 |
+| `create-aura3d` | `6.5.0` | `./dist/index.d.ts` | 110 |
+| `@aura3d/debug` | `6.5.0` | `./dist/index.d.ts` | 202 |
+| `@aura3d/debug/helpers` | `6.5.0` | `./dist/helpers.d.ts` | 40 |
+| `@aura3d/ecs` | `6.5.0` | `./dist/index.d.ts` | 76 |
+| `@aura3d/editor-runtime` | `6.5.0` | `./dist/index.d.ts` | 331 |
+| `@aura3d/editor-runtime/viewport-studio` | `6.5.0` | `./dist/ViewportStudio.d.ts` | 52 |
+| `@aura3d/engine` | `6.5.0` | `./dist/engine/public/index.d.ts` | 16869 |
+| `@aura3d/engine/animation` | `6.5.0` | `./dist/animation/index.d.ts` | 698 |
+| `@aura3d/engine/assets` | `6.5.0` | `./dist/assets/browser-index.d.ts, ./dist/assets/index.d.ts` | 914 |
+| `@aura3d/engine/audio` | `6.5.0` | `./dist/audio/index.d.ts` | 313 |
+| `@aura3d/engine/controls` | `6.5.0` | `./dist/controls/index.d.ts` | 228 |
+| `@aura3d/engine/devtools` | `6.5.0` | `./dist/engine/public/devtools.d.ts` | 14520 |
+| `@aura3d/engine/ecs` | `6.5.0` | `./dist/ecs/index.d.ts` | 76 |
+| `@aura3d/engine/editor-runtime` | `6.5.0` | `./dist/editor-runtime/index.d.ts` | 331 |
+| `@aura3d/engine/game` | `6.5.0` | `./dist/game/index.d.ts` | 15486 |
+| `@aura3d/engine/game/art` | `6.5.0` | `./dist/game/art/index.d.ts` | 346 |
+| `@aura3d/engine/game/capture` | `6.5.0` | `./dist/game/capture/index.d.ts` | 14877 |
+| `@aura3d/engine/game/styles.css` | `6.5.0` | `non-code or disabled export` | 0 |
+| `@aura3d/engine/game/util` | `6.5.0` | `./dist/game/util/index.d.ts` | 2 |
+| `@aura3d/engine/geometry-tools` | `6.5.0` | `./dist/engine/public/geometry-tools.d.ts` | 432 |
+| `@aura3d/engine/input` | `6.5.0` | `./dist/input/index.d.ts` | 165 |
+| `@aura3d/engine/lighting` | `6.5.0` | `./dist/rendering/lighting/index.d.ts` | 185 |
+| `@aura3d/engine/math` | `6.5.0` | `./dist/math/index.d.ts` | 203 |
+| `@aura3d/engine/media-node` | `6.5.0` | `./dist/engine/agent-api/media-node.d.ts` | 91 |
+| `@aura3d/engine/physics` | `6.5.0` | `./dist/engine/public/browser-physics.d.ts, ./dist/physics/index.d.ts` | 465 |
+| `@aura3d/engine/physics/solverless` | `6.5.0` | `./dist/physics/solverless.d.ts` | 323 |
+| `@aura3d/engine/physics/world` | `6.5.0` | `./dist/physics/world.d.ts` | 16 |
+| `@aura3d/engine/procedural` | `6.5.0` | `./dist/engine/public/procedural.d.ts` | 82 |
+| `@aura3d/engine/renderer` | `6.5.0` | `./dist/engine/public/renderer.d.ts` | 15204 |
+| `@aura3d/engine/scatter` | `6.5.0` | `./dist/engine/agent-api/nodes/scatter.d.ts` | 13 |
+| `@aura3d/engine/scene` | `6.5.0` | `./dist/scene/index.d.ts` | 236 |
+| `@aura3d/engine/scene/math` | `6.5.0` | `./dist/scene/MathTypes.d.ts` | 36 |
+| `@aura3d/engine/scripting` | `6.5.0` | `./dist/scripting/index.d.ts` | 203 |
+| `@aura3d/engine/sculpt` | `6.5.0` | `./dist/engine/public/sculpt.d.ts` | 82 |
+| `@aura3d/engine/shader-graph-runtime` | `6.5.0` | `./dist/engine/public/shader-graph-runtime.d.ts` | 400 |
+| `@aura3d/engine/v5` | `6.5.0` | `./dist/engine/public/v5.d.ts` | 16045 |
+| `@aura3d/engine/v5/context` | `6.5.0` | `./dist/engine/public/v5-context.d.ts` | 9 |
+| `@aura3d/engine/v5/game` | `6.5.0` | `./dist/game/v5.d.ts` | 15482 |
+| `@aura3d/engine/v5/internal` | `6.5.0` | `./dist/engine/public/v5-internal.d.ts` | 429 |
+| `@aura3d/engine/v5/math/hull` | `6.5.0` | `./dist/math/independent/hull-entry.d.ts` | 11 |
+| `@aura3d/engine/worker` | `6.5.0` | `./dist/engine/public/worker.d.ts` | 91 |
+| `@aura3d/engine/workflows` | `6.5.0` | `./dist/workflows/index.d.ts` | 89 |
+| `@aura3d/input` | `6.5.0` | `./dist/index.d.ts` | 165 |
+| `@aura3d/math` | `6.5.0` | `./dist/index.d.ts` | 203 |
+| `@aura3d/math/three` | `6.5.0` | `./dist/three/index.d.ts` | 107 |
+| `@aura3d/mcp` | `6.5.0` | `./dist/index.d.ts` | 96 |
+| `@aura3d/navigation-recast` | `6.5.0` | `./dist/index.d.ts` | 16 |
+| `@aura3d/physics` | `6.5.0` | `./dist/index.d.ts` | 428 |
+| `@aura3d/physics-rapier` | `6.5.0` | `./dist/index.d.ts` | 40 |
+| `@aura3d/physics-rapier/runtime` | `6.5.0` | `./dist/runtime.d.ts` | 33 |
+| `@aura3d/physics/solverless` | `6.5.0` | `./dist/solverless.d.ts` | 323 |
+| `@aura3d/physics/world` | `6.5.0` | `./dist/world.d.ts` | 16 |
+| `@aura3d/product-studio` | `6.5.0` | `./dist/index.d.ts` | 51 |
+| `@aura3d/react` | `6.5.0` | `./dist/index.d.ts` | 51 |
+| `@aura3d/rendering` | `6.5.0` | `./dist/index.d.ts` | 6472 |
+| `@aura3d/rendering/contracts` | `6.5.0` | `./dist/contracts/index.d.ts` | 261 |
+| `@aura3d/rendering/contracts/atmosphere` | `6.5.0` | `./dist/contracts/atmosphere.d.ts` | 8 |
+| `@aura3d/rendering/contracts/blend` | `6.5.0` | `./dist/contracts/blend.d.ts` | 12 |
+| `@aura3d/rendering/contracts/core` | `6.5.0` | `./dist/contracts/core.d.ts` | 12 |
+| `@aura3d/rendering/contracts/deform` | `6.5.0` | `./dist/contracts/deform.d.ts` | 7 |
+| `@aura3d/rendering/contracts/device` | `6.5.0` | `./dist/contracts/device.d.ts` | 7 |
+| `@aura3d/rendering/contracts/environment` | `6.5.0` | `./dist/contracts/environment.d.ts` | 9 |
+| `@aura3d/rendering/contracts/flags.state` | `6.5.0` | `./dist/contracts/flags.state.d.ts` | 3 |
+| `@aura3d/rendering/contracts/frameGraph` | `6.5.0` | `./dist/contracts/frameGraph.d.ts` | 20 |
+| `@aura3d/rendering/contracts/frameUniforms` | `6.5.0` | `./dist/contracts/frameUniforms.d.ts` | 6 |
+| `@aura3d/rendering/contracts/geometry` | `6.5.0` | `./dist/contracts/geometry.d.ts` | 3 |
+| `@aura3d/rendering/contracts/index` | `6.5.0` | `./dist/contracts/index.d.ts` | 261 |
+| `@aura3d/rendering/contracts/materialLobes` | `6.5.0` | `./dist/contracts/materialLobes.d.ts` | 11 |
+| `@aura3d/rendering/contracts/output` | `6.5.0` | `./dist/contracts/output.d.ts` | 9 |
+| `@aura3d/rendering/contracts/particles` | `6.5.0` | `./dist/contracts/particles.d.ts` | 7 |
+| `@aura3d/rendering/contracts/post` | `6.5.0` | `./dist/contracts/post.d.ts` | 9 |
+| `@aura3d/rendering/contracts/program` | `6.5.0` | `./dist/contracts/program.d.ts` | 34 |
+| `@aura3d/rendering/contracts/quality` | `6.5.0` | `./dist/contracts/quality.d.ts` | 13 |
+| `@aura3d/rendering/contracts/rendererFactory` | `6.5.0` | `./dist/contracts/rendererFactory.d.ts` | 7 |
+| `@aura3d/rendering/contracts/renderItem` | `6.5.0` | `./dist/contracts/renderItem.d.ts` | 5 |
+| `@aura3d/rendering/contracts/renderSource` | `6.5.0` | `./dist/contracts/renderSource.d.ts` | 1 |
+| `@aura3d/rendering/contracts/sampling` | `6.5.0` | `./dist/contracts/sampling.d.ts` | 8 |
+| `@aura3d/rendering/contracts/shaders/CurveModifier` | `6.5.0` | `./dist/contracts/shaders/CurveModifier.d.ts` | 2 |
+| `@aura3d/rendering/contracts/shaders/OutlineCutout` | `6.5.0` | `./dist/contracts/shaders/OutlineCutout.d.ts` | 1 |
+| `@aura3d/rendering/contracts/shaders/PixelSceneOutput` | `6.5.0` | `./dist/contracts/shaders/PixelSceneOutput.d.ts` | 1 |
+| `@aura3d/rendering/contracts/shaders/XRDepth` | `6.5.0` | `./dist/contracts/shaders/XRDepth.d.ts` | 2 |
+| `@aura3d/rendering/contracts/shadows` | `6.5.0` | `./dist/contracts/shadows.d.ts` | 21 |
+| `@aura3d/rendering/contracts/structuralMemo` | `6.5.0` | `./dist/contracts/structuralMemo.d.ts` | 3 |
+| `@aura3d/rendering/contracts/testing/ChunkHarness` | `6.5.0` | `./dist/contracts/testing/ChunkHarness.d.ts` | 2 |
+| `@aura3d/rendering/contracts/textureFormats` | `6.5.0` | `./dist/contracts/textureFormats.d.ts` | 2 |
+| `@aura3d/rendering/contracts/uvSets` | `6.5.0` | `./dist/contracts/uvSets.d.ts` | 3 |
+| `@aura3d/rendering/contracts/velocity` | `6.5.0` | `./dist/contracts/velocity.d.ts` | 9 |
+| `@aura3d/rendering/engine-shaders` | `6.5.0` | `./dist/shaders/engine/index.d.ts` | 11 |
+| `@aura3d/rendering/extension-scalar-atlas` | `6.5.0` | `./dist/extension-scalar-atlas.d.ts` | 7 |
+| `@aura3d/rendering/lanes` | `6.5.0` | `./dist/lanes/index.d.ts` | 1227 |
+| `@aura3d/rendering/lighting` | `6.5.0` | `./dist/lighting/index.d.ts` | 185 |
+| `@aura3d/rendering/neural-pbr-compression` | `6.5.0` | `./dist/materials/NeuralPbrCompression.d.ts` | 59 |
+| `@aura3d/rendering/procedural-soundscape` | `6.5.0` | `./dist/audio/ProceduralSoundscape.d.ts` | 11 |
+| `@aura3d/rendering/production-runtime` | `6.5.0` | `./dist/production-runtime/index.d.ts` | 428 |
+| `@aura3d/rendering/reference` | `6.5.0` | `./dist/reference/index.d.ts` | 119 |
+| `@aura3d/rendering/reflection-surfaces` | `6.5.0` | `./dist/reflection-surfaces.d.ts` | 35 |
+| `@aura3d/rendering/shader-graph` | `6.5.0` | `./dist/program/ShaderGraphCompiler.d.ts` | 38 |
+| `@aura3d/rendering/volumetrics` | `6.5.0` | `./dist/volumetrics.d.ts` | 64 |
+| `@aura3d/rendering/webgpu` | `6.5.0` | `./dist/webgpu.d.ts` | 255 |
+| `@aura3d/rendering/wireframe-edges` | `6.5.0` | `./dist/geometry/WireframeEdges.d.ts` | 3 |
+| `@aura3d/rendering/world` | `6.5.0` | `./dist/world/index.d.ts` | 969 |
+| `@aura3d/scene` | `6.5.0` | `./dist/index.d.ts` | 236 |
+| `@aura3d/scene/math` | `6.5.0` | `./dist/MathTypes.d.ts` | 36 |
+| `@aura3d/scripting` | `6.5.0` | `./dist/index.d.ts` | 203 |
+| `@aura3d/workflows` | `6.5.0` | `./dist/index.d.ts` | 89 |
 
 ## @aura3d/addons
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/addons@6.4.2#contents-sha256=ccdc019758661c44d540914da3d519d7ab09a2c272c3e67b1fb5502615df8bfb`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/addons@6.5.0#contents-sha256=ae3a069f4144c2330f56106b24784ce40c833f5c482f62c6e27f5484c8650694`
 
 ### Export conditions
 
@@ -1762,8 +1762,8 @@ export declare function installWorkerPoolHandler<Task, Result>(port: WorkerPoolH
 
 ## @aura3d/addons/effects/AsciiOutput
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/addons@6.4.2#contents-sha256=ccdc019758661c44d540914da3d519d7ab09a2c272c3e67b1fb5502615df8bfb`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/addons@6.5.0#contents-sha256=ae3a069f4144c2330f56106b24784ce40c833f5c482f62c6e27f5484c8650694`
 
 ### Export conditions
 
@@ -1844,8 +1844,8 @@ export declare class AsciiOutput {
 
 ## @aura3d/addons/effects/OutlineOutput
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/addons@6.4.2#contents-sha256=ccdc019758661c44d540914da3d519d7ab09a2c272c3e67b1fb5502615df8bfb`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/addons@6.5.0#contents-sha256=ae3a069f4144c2330f56106b24784ce40c833f5c482f62c6e27f5484c8650694`
 
 ### Export conditions
 
@@ -1952,8 +1952,8 @@ export declare function writeOutlineVertices(item: RenderItem, output: VertexBuf
 
 ## @aura3d/addons/effects/StereoOutputs
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/addons@6.4.2#contents-sha256=ccdc019758661c44d540914da3d519d7ab09a2c272c3e67b1fb5502615df8bfb`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/addons@6.5.0#contents-sha256=ae3a069f4144c2330f56106b24784ce40c833f5c482f62c6e27f5484c8650694`
 
 ### Export conditions
 
@@ -2090,8 +2090,8 @@ export declare class StereoOutput {
 
 ## @aura3d/addons/generators/EnvironmentGenerators
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/addons@6.4.2#contents-sha256=ccdc019758661c44d540914da3d519d7ab09a2c272c3e67b1fb5502615df8bfb`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/addons@6.5.0#contents-sha256=ae3a069f4144c2330f56106b24784ce40c833f5c482f62c6e27f5484c8650694`
 
 ### Export conditions
 
@@ -2298,8 +2298,8 @@ export {};
 
 ## @aura3d/addons/objects/MarchingCubes
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/addons@6.4.2#contents-sha256=ccdc019758661c44d540914da3d519d7ab09a2c272c3e67b1fb5502615df8bfb`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/addons@6.5.0#contents-sha256=ae3a069f4144c2330f56106b24784ce40c833f5c482f62c6e27f5484c8650694`
 
 ### Export conditions
 
@@ -2411,8 +2411,8 @@ export declare function createMarchingCubes(options: MarchingCubesOptions): Marc
 
 ## @aura3d/addons/objects/SpecializedObjects
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/addons@6.4.2#contents-sha256=ccdc019758661c44d540914da3d519d7ab09a2c272c3e67b1fb5502615df8bfb`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/addons@6.5.0#contents-sha256=ae3a069f4144c2330f56106b24784ce40c833f5c482f62c6e27f5484c8650694`
 
 ### Export conditions
 
@@ -2620,8 +2620,8 @@ export {};
 
 ## @aura3d/addons/renderers/SpatialDOMRenderer
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/addons@6.4.2#contents-sha256=ccdc019758661c44d540914da3d519d7ab09a2c272c3e67b1fb5502615df8bfb`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/addons@6.5.0#contents-sha256=ae3a069f4144c2330f56106b24784ce40c833f5c482f62c6e27f5484c8650694`
 
 ### Export conditions
 
@@ -2803,8 +2803,8 @@ export declare class HTMLMesh {
 
 ## @aura3d/addons/renderers/VectorRenderer
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/addons@6.4.2#contents-sha256=ccdc019758661c44d540914da3d519d7ab09a2c272c3e67b1fb5502615df8bfb`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/addons@6.5.0#contents-sha256=ae3a069f4144c2330f56106b24784ce40c833f5c482f62c6e27f5484c8650694`
 
 ### Export conditions
 
@@ -2974,8 +2974,8 @@ export {};
 
 ## @aura3d/addons/tools/Fracture
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/addons@6.4.2#contents-sha256=ccdc019758661c44d540914da3d519d7ab09a2c272c3e67b1fb5502615df8bfb`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/addons@6.5.0#contents-sha256=ae3a069f4144c2330f56106b24784ce40c833f5c482f62c6e27f5484c8650694`
 
 ### Export conditions
 
@@ -3098,8 +3098,8 @@ export declare function fractureConvex(input: ConvexFractureInput, options?: Con
 
 ## @aura3d/addons/tools/Sculptor
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/addons@6.4.2#contents-sha256=ccdc019758661c44d540914da3d519d7ab09a2c272c3e67b1fb5502615df8bfb`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/addons@6.5.0#contents-sha256=ae3a069f4144c2330f56106b24784ce40c833f5c482f62c6e27f5484c8650694`
 
 ### Export conditions
 
@@ -3266,8 +3266,8 @@ export declare class SculptController {
 
 ## @aura3d/addons/tools/TubePainter
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/addons@6.4.2#contents-sha256=ccdc019758661c44d540914da3d519d7ab09a2c272c3e67b1fb5502615df8bfb`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/addons@6.5.0#contents-sha256=ae3a069f4144c2330f56106b24784ce40c833f5c482f62c6e27f5484c8650694`
 
 ### Export conditions
 
@@ -3349,8 +3349,8 @@ export declare class TubePainter {
 
 ## @aura3d/addons/utils/WorkerPool
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/addons@6.4.2#contents-sha256=ccdc019758661c44d540914da3d519d7ab09a2c272c3e67b1fb5502615df8bfb`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/addons@6.5.0#contents-sha256=ae3a069f4144c2330f56106b24784ce40c833f5c482f62c6e27f5484c8650694`
 
 ### Export conditions
 
@@ -3459,8 +3459,8 @@ export declare function installWorkerPoolHandler<Task, Result>(port: WorkerPoolH
 
 ## @aura3d/animation
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/animation@6.4.2#contents-sha256=f18d4af128a403262153fc6537d97e3ef6b545164109bdc5964d4cf980484334`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/animation@6.5.0#contents-sha256=f75118424100c62efbf8f28160179603ea022c7d0abad77fa63cb8d685b76994`
 
 ### Export conditions
 
@@ -10396,8 +10396,8 @@ export declare class ArkitFaceRigController {
 
 ## @aura3d/animation/contracts
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/animation@6.4.2#contents-sha256=f18d4af128a403262153fc6537d97e3ef6b545164109bdc5964d4cf980484334`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/animation@6.5.0#contents-sha256=f75118424100c62efbf8f28160179603ea022c7d0abad77fa63cb8d685b76994`
 
 ### Export conditions
 
@@ -10443,8 +10443,8 @@ export declare function createPoseMixer(_options?: PoseMixerOptions): PoseMixer;
 
 ## @aura3d/animation/lanes
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/animation@6.4.2#contents-sha256=f18d4af128a403262153fc6537d97e3ef6b545164109bdc5964d4cf980484334`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/animation@6.5.0#contents-sha256=f75118424100c62efbf8f28160179603ea022c7d0abad77fa63cb8d685b76994`
 
 ### Export conditions
 
@@ -12261,8 +12261,8 @@ export {};
 
 ## @aura3d/animation/pose
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/animation@6.4.2#contents-sha256=f18d4af128a403262153fc6537d97e3ef6b545164109bdc5964d4cf980484334`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/animation@6.5.0#contents-sha256=f75118424100c62efbf8f28160179603ea022c7d0abad77fa63cb8d685b76994`
 
 ### Export conditions
 
@@ -12301,8 +12301,8 @@ export declare function createPoseMixer(_options?: PoseMixerOptions): PoseMixer;
 
 ## @aura3d/apps
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/apps@6.4.2#contents-sha256=087de147a2cf946d1745d009446a68030e090321ca75ebb428469eacd719e925`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/apps@6.5.0#contents-sha256=4332807197fdd258197f89d75a385861cf5a91280ab81f0e3074d43af16e8459`
 
 ### Export conditions
 
@@ -12366,8 +12366,8 @@ export declare function createA3DApp(options?: A3DAppOptions): Promise<A3DApp>;
 
 ## @aura3d/asset-index
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/asset-index@6.4.2#contents-sha256=d6def20578ba01af1f5445fe6959bbcd0b6bcffe51e77f5e014136b0bf9f95ad`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/asset-index@6.5.0#contents-sha256=30f49a950551420ce5ad1a5469131879e827469787b1254c56ab9dca48defa3d`
 
 ### Export conditions
 
@@ -13104,8 +13104,8 @@ export declare function embeddingRanker(provider: EmbeddingProvider, query: stri
 
 ## @aura3d/assets
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/assets@6.4.2#contents-sha256=b9bd77d18d00ba608678be68b284544a0d065156b37f2024827ca96aa6b634e9`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=f4d01a7d03ca047f2a165c501bfeffa6c01dea593161a790eb3eebe7fe2e250d`
 
 ### Export conditions
 
@@ -21514,8 +21514,8 @@ export { HDRLoaderThreeCompat as HDRLoader } from "./loaders/HDRLoader.js";
 
 ## @aura3d/assets/browser
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/assets@6.4.2#contents-sha256=b9bd77d18d00ba608678be68b284544a0d065156b37f2024827ca96aa6b634e9`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=f4d01a7d03ca047f2a165c501bfeffa6c01dea593161a790eb3eebe7fe2e250d`
 
 ### Export conditions
 
@@ -28666,8 +28666,8 @@ export declare class ImageColorLutLoader implements AssetLoader<ColorLut3D> {
 
 ## @aura3d/assets/exporters
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/assets@6.4.2#contents-sha256=b9bd77d18d00ba608678be68b284544a0d065156b37f2024827ca96aa6b634e9`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=f4d01a7d03ca047f2a165c501bfeffa6c01dea593161a790eb3eebe7fe2e250d`
 
 ### Export conditions
 
@@ -29705,8 +29705,8 @@ export declare function encodeRgb9e5ProbeKTX2(mipLevels: readonly Rgb9e5ProbeLev
 
 ## @aura3d/assets/gltf-runtime
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/assets@6.4.2#contents-sha256=b9bd77d18d00ba608678be68b284544a0d065156b37f2024827ca96aa6b634e9`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=f4d01a7d03ca047f2a165c501bfeffa6c01dea593161a790eb3eebe7fe2e250d`
 
 ### Export conditions
 
@@ -32668,8 +32668,8 @@ export declare function animatedTextureInfo(material: unknown, slot: typeof anim
 
 ## @aura3d/assets/importers
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/assets@6.4.2#contents-sha256=b9bd77d18d00ba608678be68b284544a0d065156b37f2024827ca96aa6b634e9`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=f4d01a7d03ca047f2a165c501bfeffa6c01dea593161a790eb3eebe7fe2e250d`
 
 ### Export conditions
 
@@ -35366,8 +35366,8 @@ export {};
 
 ## @aura3d/assets/object-document
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/assets@6.4.2#contents-sha256=b9bd77d18d00ba608678be68b284544a0d065156b37f2024827ca96aa6b634e9`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=f4d01a7d03ca047f2a165c501bfeffa6c01dea593161a790eb3eebe7fe2e250d`
 
 ### Export conditions
 
@@ -35410,8 +35410,8 @@ export {};
 
 ## @aura3d/assets/request-policy
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/assets@6.4.2#contents-sha256=b9bd77d18d00ba608678be68b284544a0d065156b37f2024827ca96aa6b634e9`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=f4d01a7d03ca047f2a165c501bfeffa6c01dea593161a790eb3eebe7fe2e250d`
 
 ### Export conditions
 
@@ -35480,8 +35480,8 @@ export declare function eitherSignal(first?: AbortSignal, second?: AbortSignal):
 
 ## @aura3d/assets/runtime
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/assets@6.4.2#contents-sha256=b9bd77d18d00ba608678be68b284544a0d065156b37f2024827ca96aa6b634e9`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=f4d01a7d03ca047f2a165c501bfeffa6c01dea593161a790eb3eebe7fe2e250d`
 
 ### Export conditions
 
@@ -36442,8 +36442,8 @@ export declare class ImageColorLutLoader implements AssetLoader<ColorLut3D> {
 
 ## @aura3d/assets/vite
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/assets@6.4.2#contents-sha256=b9bd77d18d00ba608678be68b284544a0d065156b37f2024827ca96aa6b634e9`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=f4d01a7d03ca047f2a165c501bfeffa6c01dea593161a790eb3eebe7fe2e250d`
 
 ### Export conditions
 
@@ -36753,8 +36753,8 @@ export {};
 
 ## @aura3d/assets/vite-client
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/assets@6.4.2#contents-sha256=b9bd77d18d00ba608678be68b284544a0d065156b37f2024827ca96aa6b634e9`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=f4d01a7d03ca047f2a165c501bfeffa6c01dea593161a790eb3eebe7fe2e250d`
 
 ### Export conditions
 
@@ -36773,8 +36773,8 @@ declare module "virtual:aura3d-decoder-deployment" {
 
 ## @aura3d/audio
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/audio@6.4.2#contents-sha256=eb3e5c96ec475c971cb461ad3e6303f684cc5f459d206757a83420076024a54e`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/audio@6.5.0#contents-sha256=d926969410480b0052c3fe840551645d46cf578ee3cb09447862a8f132f92ea1`
 
 ### Export conditions
 
@@ -40158,8 +40158,8 @@ export interface SynthVoice {
 
 ## @aura3d/cli
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/cli@6.4.2#contents-sha256=6229b77565ea3bb76cae39d3a027154ab142407717f5675f43cd1d292036a86a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/cli@6.5.0#contents-sha256=86a32bdd3b7fdcd808b170d02ce7e1b6d2d854561b595078249c5b0b58d65dbd`
 
 ### Export conditions
 
@@ -42400,8 +42400,8 @@ export declare function canThumbnailAsset(asset: Pick<AuraCliAssetEntry, "id" | 
 
 ## @aura3d/controls
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/controls@6.4.2#contents-sha256=a9e4e1d6c96a98d38ec9cb8fd3b234268ba780ffd8114fed3db7563e5446a39d`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/controls@6.5.0#contents-sha256=1ece97d6f95568395c76bfe49a769b2ecedd51aaa9e7fd6eb8c294fd52880b69`
 
 ### Export conditions
 
@@ -46226,8 +46226,8 @@ export declare class SelectionHelper {
 
 ## @aura3d/core
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/core@6.4.2#contents-sha256=b8619ec30c2354d1308b6ea3997cba3f7d85c87b4e363061cde3cb4d02fd7505`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/core@6.5.0#contents-sha256=4aeb1b938ea399ff6b927e690947125590ce66a598fd10ec65402419207da692`
 
 ### Export conditions
 
@@ -46762,8 +46762,8 @@ export declare function currentWorkerAssets(): Readonly<AuraWorkerAssetUrls> | u
 
 ## create-aura3d
 
-- Version: `6.4.2`
-- Packed identity: `archive:create-aura3d@6.4.2#contents-sha256=311f1615f475612402a2b8b2448c2973463e906a0644830e5ffcbe7ea72db31c`
+- Version: `6.5.0`
+- Packed identity: `archive:create-aura3d@6.5.0#contents-sha256=e18e64a58e7fb70be3cd4cc4cd9106985079849173a81b6be95926f3906dd695`
 
 ### Export conditions
 
@@ -47532,8 +47532,8 @@ export declare function writeAgentSkills(options: WriteAgentSkillsOptions): Writ
 
 ## @aura3d/debug
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/debug@6.4.2#contents-sha256=549435b301567876d4d2a1c441d7ebf0e9cb564b5c9f1e4f7ee3b8a987fe8923`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/debug@6.5.0#contents-sha256=5a42a18e40a54fc209e62f357f24ea3b62b7295e48f8a03f2c446e5eede3f2a8`
 
 ### Export conditions
 
@@ -48930,8 +48930,8 @@ export declare function resolveQualitySwitches(options?: ResolveQualitySwitchesO
 
 ## @aura3d/debug/helpers
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/debug@6.4.2#contents-sha256=549435b301567876d4d2a1c441d7ebf0e9cb564b5c9f1e4f7ee3b8a987fe8923`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/debug@6.5.0#contents-sha256=5a42a18e40a54fc209e62f357f24ea3b62b7295e48f8a03f2c446e5eede3f2a8`
 
 ### Export conditions
 
@@ -49141,8 +49141,8 @@ export declare function buildTangentHelper(options: TangentHelperOptions): reado
 
 ## @aura3d/ecs
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/ecs@6.4.2#contents-sha256=d243c0ef74b734d993e8303b2e843e98f693a5786614024820bf3ed08a46846b`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/ecs@6.5.0#contents-sha256=f31b198a90bd8f1f665d5577eebf6e504f65db82e0a00b39005389f3c4200d14`
 
 ### Export conditions
 
@@ -49809,8 +49809,8 @@ export declare class CameraSystem implements System {
 
 ## @aura3d/editor-runtime
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/editor-runtime@6.4.2#contents-sha256=a53ff99e8c21e924d708d44897ebaf59422c1afb7a7d53e8638b4c50bd50141e`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/editor-runtime@6.5.0#contents-sha256=88a903a1c580c6b1b77a510037d40ff11528035b6b1d0ad3e106b123c4aada3a`
 
 ### Export conditions
 
@@ -52392,8 +52392,8 @@ export declare class TransformCommand implements Command {
 
 ## @aura3d/editor-runtime/viewport-studio
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/editor-runtime@6.4.2#contents-sha256=a53ff99e8c21e924d708d44897ebaf59422c1afb7a7d53e8638b4c50bd50141e`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/editor-runtime@6.5.0#contents-sha256=88a903a1c580c6b1b77a510037d40ff11528035b6b1d0ad3e106b123c4aada3a`
 
 ### Export conditions
 
@@ -52739,8 +52739,8 @@ export declare const studio: {
 
 ## @aura3d/engine
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=99d8925be5450f75babfce7725ef5583f8497cc3ddf4a86e74122e0c75314c57`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
 
 ### Export conditions
 
@@ -63490,6 +63490,11 @@ export interface RenderShaderProgram extends DisposableResource {
     readonly label: string;
     readonly marker: string;
     readonly reflection: ShaderReflection;
+    /**
+     * False when the executed stages never read `u_shadowMapPacked` although the reflection declares it (a hand-written
+     * WGSL twin of a GLSL shader that includes `a3d_shadow`). Unset: the reflection decides.
+     */
+    readonly clampsPackedSunMap?: boolean;
 }
 export interface ShaderCompilationDiagnostic {
     readonly stage: "vertex" | "fragment";
@@ -68731,6 +68736,8 @@ export declare class Renderer {
     copyInspectedOutput(viewId: string | number): Promise<Uint8Array>;
     /** Bounded inspection history, including delayed, explicitly partial view GPU timings. */
     getFrameInspectionHistory(): readonly RendererFrameInspection[];
+    /** Velocity and reactive surfaces of the temporal effects, from the scene that was just drawn. */
+    private drawDeferredMotion;
     private executeSceneSamples;
     private executeInspectedGraph;
     private executeInspectedGraphScoped;
@@ -91653,9 +91660,10 @@ export interface AuraQualityTierSettings {
  * 33.3 on mobile.
  *
  * `postAntiAlias` is the tier's `auto` anti-aliasing (CCR-03-4): Low runs FXAA;
- * Medium, High and Ultra run TAA from renderer-owned per-object velocity, and
- * `msaaSamples: 4` is their fallback when velocity coverage fails or the
- * forward target is pinned multisampled (`resolvePostAntiAlias`).
+ * Medium and High draw a 4x MSAA target and need no post pass; Ultra runs TAA
+ * with MSAA as its fallback. On the other tiers TAA is opt-in
+ * (`effects: { antiAlias: "taa" }`): it adds a velocity pass and draws every
+ * object that moved a second time.
  */
 export declare const QUALITY_TIERS: Readonly<Record<AuraQualityTier, AuraQualityTierSettings>>;
 /** Validates every override key; any invalid value throws QUALITY_OVERRIDE_INVALID:<field>. */
@@ -93267,6 +93275,8 @@ export interface ShadowSystemFrame {
      */
     /** Visible receivers for virtual-shadow-map page allocation (`config.vsm`); absent marks whole frustum slices. */
     readonly vsmReceivers?: readonly RenderItem[];
+    /** `VirtualClipmapFrameInput.singleLevelReceiver` for `vsmReceivers`. */
+    readonly vsmSingleLevelReceiver?: (item: RenderItem) => boolean;
     readonly cascadeUse?: {
         readonly receivers: readonly RenderItem[];
         /** What the forward pass gets as `cameraViewMatrix` / `cameraPosition` (see `CascadeUseCamera`). */
@@ -95669,6 +95679,8 @@ export interface VelocityMotionInputs extends MotionPositionPair {
     readonly previousModel: Float32Array;
     readonly previousMorphWeights?: Float32Array;
     readonly previousInstanceTransforms?: Float32Array;
+    /** The instances have the previous frame's matrices. */
+    readonly instancesUnchanged?: boolean;
     readonly previousJointMatrices?: Float32Array;
     readonly poseUnavailable: boolean;
 }
@@ -96176,8 +96188,8 @@ export declare const POST_TONE_OPERATORS: readonly Exclude<AuraToneOperator, "no
  * sample count from the C-27 tier row, the authored `effects.antiAlias` mode
  * and two runtime facts: rendered pixel count and C-14 velocity coverage.
  * Rules (PRD-03 §6.5):
- *  - The C-27 `postAntiAlias: "taa"` tiers (Medium, High, Ultra) resolve `auto`
- *    to TAA and fall back to MSAA 4x (below the pixel guard, ≤ 2.4 Mpx) or SMAA
+ *  - Medium and High resolve `auto` to MSAA 4x. The C-27 `postAntiAlias: "taa"`
+ *    tier (Ultra) resolves it to TAA and falls back to MSAA 4x (below the pixel guard, ≤ 2.4 Mpx) or SMAA
  *    1x when velocity coverage fails, with reason `TAA_VELOCITY_COVERAGE`.
  *  - TAA needs every item that moved since last frame to carry C-14 history;
  *    static scenes (moving === 0) always qualify.
@@ -132545,7 +132557,11 @@ export declare const shadows: {
      * the deprecated cylinder footprint node for backward compatibility with PRD-02 callers.
      */
     readonly contact: typeof unifiedContactShadow;
-    /** Virtual shadow maps for the sun: a page-snapped camera clipmap rendered page by page where receivers need it. */
+    /**
+     * Virtual shadow maps for the sun: a page-snapped camera clipmap rendered page by page where receivers need it.
+     * For large, mostly still scenes. Each moving caster redraws the pages it touches on every level, so with many moving
+     * or animated casters it is slower than the default cascades. `enabled: false` keeps the node and uses the cascades.
+     */
     readonly vsm: typeof shadowsVsm;
     /** Local-light (spot, point, rect) shadow atlas budget and tile sizes; over-budget lights are reported. */
     readonly atlas: typeof shadowsAtlas;
@@ -155756,9 +155772,13 @@ export interface AuraSceneLightingReport {
         readonly site: "main-thread" | "worker" | "refit";
         readonly refits: number;
     };
-    /** WebGPU path: ms from the last GI submit to GPU completion, and the dispatches of the last frame. */
+    /**
+     * WebGPU path: GPU time of the last measured frame's GI compute passes and the dispatches of the last frame. On a device
+     * without timestamp queries (`gpuTiming: "queue-completion"`) the time runs from the GI submit until the queue drained.
+     */
     readonly gpu: null | {
         readonly lastGpuMs: number | null;
+        readonly gpuTiming?: "timestamp" | "queue-completion";
         readonly dispatches: readonly {
             readonly kernel: string;
             readonly groups: readonly [number, number];
@@ -186869,9 +186889,20 @@ export interface GpuTraceEncoder {
     copyTextureToBuffer?(source: object, destination: object, size: readonly number[]): void;
     copyBufferToTexture(source: object, destination: object, size: readonly number[]): void;
     copyBufferToBuffer(source: GpuTraceBuffer, sourceOffset: number, destination: GpuTraceBuffer, destinationOffset: number, size: number): void;
+    resolveQuerySet?(querySet: unknown, first: number, count: number, destination: GpuTraceBuffer, offset: number): void;
     finish(): unknown;
 }
 export interface GpuTraceDevice {
+    readonly features?: {
+        has(name: string): boolean;
+    };
+    createQuerySet?(descriptor: {
+        type: "timestamp";
+        count: number;
+        label?: string;
+    }): {
+        destroy(): void;
+    };
     readonly limits?: Readonly<Record<string, number>>;
     readonly lost?: Promise<unknown>;
     createBuffer(descriptor: {
@@ -186972,8 +187003,16 @@ export declare class GpuSceneTracer {
     private lostReason;
     private atlasLayout;
     private disposed;
-    /** Milliseconds from the last GI submit to its GPU completion (`onSubmittedWorkDone`), or null before the first. */
+    /**
+     * GPU milliseconds of the last measured frame's GI compute passes (timestamp queries). A device without
+     * `timestamp-query` reports the time from the GI submit until the queue drained, which also contains the frame's other
+     * GPU work: `gpuTiming` says which. Null before the first result.
+     */
     lastGpuMs: number | null;
+    /** What `lastGpuMs` measures. */
+    readonly gpuTiming: "timestamp" | "queue-completion";
+    private timer;
+    private timedPasses;
     /** Dispatches recorded in the last submitted frame (kernel entry point and workgroup grid). */
     lastDispatches: {
         readonly kernel: string;
@@ -187013,6 +187052,10 @@ export declare class GpuSceneTracer {
     sceneGroup(pipeline: GpuTracePipeline): unknown;
     /** The frame's compute pass (opened on first use). */
     computePass(): GpuTracePass;
+    /** Timestamp writes for the next compute pass; none while the previous measurement is still being read. */
+    private timedPass;
+    /** Resolve this frame's pass timestamps and read them back without stalling. */
+    private readTimer;
     /** Record a 1D dispatch of `count` invocations. */
     dispatch(kernel: string, pipeline: GpuTracePipeline, groups: readonly unknown[], count: number): void;
     /** Record a dispatch of exactly `workgroups` groups (one per probe). */
@@ -188147,7 +188190,7 @@ export declare function worldWater(options: AuraWaterOptions): AuraWaterBuilder;
  */
 import type { AuraAssetRef, AuraColor, AuraTransformSpec } from "../index.js";
 import type { AuraTierValue, AuraWorldNodeBase } from "./types.js";
-import { AuraWorldNodeBuilder, type AuraTerrainHandle, type AuraWorldShape } from "./terrain.js";
+import { AuraWorldNodeBuilder, type AuraTerrainHandle, type AuraWorldShape, type TerrainRecord } from "./terrain.js";
 /**
  * GU47 E-G (WP-7): a game's own ground height in world metres at `(x, z)`
  * (for example the course or track function the sim already uses). Accepted
@@ -188241,13 +188284,16 @@ export interface AuraGrassOptions extends AuraWorldNodeBase {
     /** Stable node id; auto-assigned when omitted. */
     readonly id?: string;
     readonly terrain: AuraTerrainHandle;
+    /** Grow only where each named terrain layer's weight is in range; omitted, grass grows on every layer. */
     readonly onLayers?: Readonly<Record<string, readonly [number, number]>>;
     readonly density?: AuraTierValue<number>;
     readonly radius?: AuraTierValue<number>;
+    /** Shortest and tallest blade in metres (default [0.18, 0.42]). */
     readonly bladeHeight?: readonly [number, number];
     readonly bladeWidth?: number;
     readonly colorFromTerrain?: boolean;
     readonly tipColor?: AuraColor;
+    /** Bare areas: world metres for `{ heightAt, bounds }` grass, terrain uv on a `terrain` handle (splines: world metres). */
     readonly exclude?: readonly AuraWorldShape[];
 }
 export interface AuraGrassNode extends AuraWorldNodeBase {
@@ -188301,6 +188347,17 @@ export interface ScatterInstance {
     readonly wind: boolean;
 }
 export declare const SCATTER_CELL_SIZE = 32;
+/** Where a grass node may grow, as a grid over its terrain rectangle (255 grows, 0 bare). */
+export interface GrassGrowthMask {
+    readonly columns: number;
+    readonly rows: number;
+    readonly data: Uint8Array;
+}
+/**
+ * `world.grass` growth mask from `exclude` and an authored `onLayers`; null when the grass grows everywhere. Shapes are in
+ * world metres for grass grown from `{ heightAt, bounds }` and in terrain uv on a terrain handle, like scatter's.
+ */
+export declare function grassGrowthMask(options: Pick<AuraGrassOptions, "exclude" | "onLayers">, record: TerrainRecord): GrassGrowthMask | null;
 /**
  * §7.1.5 / T3.2 — plan all instances for a scatter surface: per-cell Bridson
  * Poisson over the 32 m grid, filtered by the layer rules, then a seeded
@@ -189761,8 +189818,8 @@ export declare const postEffectBuilders: {
      * Root anti-alias node (muse3jsparity-PRD A3). `fxaa` executes natively; `off` submits nothing. `taa` resolves
      * history with YCoCg variance clipping, velocity reprojection and previous-depth disocclusion rejection on WebGL2 and
      * WebGPU, reading the renderer-owned per-object velocity of rigid, instanced, skinned, morphed and batched draws
-     * (transparent, line and point draws are reactive). `auto` (or no node) follows the quality tier: TAA on Medium,
-     * High and Ultra, FXAA on Low; when velocity coverage fails TAA falls back to MSAA 4x (SMAA above 2.4 Mpx) with
+     * (transparent, line and point draws are reactive). `auto` (or no node) follows the quality tier: 4x MSAA on Medium
+     * and High, TAA on Ultra, FXAA on Low. TAA draws every moving object a second time for velocity; when velocity coverage fails TAA falls back to MSAA 4x (SMAA above 2.4 Mpx) with
      * reason `TAA_VELOCITY_COVERAGE` in `app.diagnostics().post.antiAlias`.
      */
     antiAlias: (options?: AuraAntiAliasOptions) => AuraNodeBuilder<AuraEffectNode>;
@@ -198899,8 +198956,8 @@ export declare const visualEffectBuilders: {
 
 ## @aura3d/engine/animation
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=99d8925be5450f75babfce7725ef5583f8497cc3ddf4a86e74122e0c75314c57`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
 
 ### Export conditions
 
@@ -205835,8 +205892,8 @@ export declare class ArkitFaceRigController {
 
 ## @aura3d/engine/assets
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=99d8925be5450f75babfce7725ef5583f8497cc3ddf4a86e74122e0c75314c57`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
 
 ### Export conditions
 
@@ -214246,8 +214303,8 @@ export { HDRLoaderThreeCompat as HDRLoader } from "./loaders/HDRLoader.js";
 
 ## @aura3d/engine/audio
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=99d8925be5450f75babfce7725ef5583f8497cc3ddf4a86e74122e0c75314c57`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
 
 ### Export conditions
 
@@ -217630,8 +217687,8 @@ export interface SynthVoice {
 
 ## @aura3d/engine/controls
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=99d8925be5450f75babfce7725ef5583f8497cc3ddf4a86e74122e0c75314c57`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
 
 ### Export conditions
 
@@ -221455,8 +221512,8 @@ export declare class SelectionHelper {
 
 ## @aura3d/engine/devtools
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=99d8925be5450f75babfce7725ef5583f8497cc3ddf4a86e74122e0c75314c57`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
 
 ### Export conditions
 
@@ -247933,9 +247990,13 @@ export interface AuraSceneLightingReport {
         readonly site: "main-thread" | "worker" | "refit";
         readonly refits: number;
     };
-    /** WebGPU path: ms from the last GI submit to GPU completion, and the dispatches of the last frame. */
+    /**
+     * WebGPU path: GPU time of the last measured frame's GI compute passes and the dispatches of the last frame. On a device
+     * without timestamp queries (`gpuTiming: "queue-completion"`) the time runs from the GI submit until the queue drained.
+     */
     readonly gpu: null | {
         readonly lastGpuMs: number | null;
+        readonly gpuTiming?: "timestamp" | "queue-completion";
         readonly dispatches: readonly {
             readonly kernel: string;
             readonly groups: readonly [number, number];
@@ -251544,6 +251605,11 @@ export interface RenderShaderProgram extends DisposableResource {
     readonly label: string;
     readonly marker: string;
     readonly reflection: ShaderReflection;
+    /**
+     * False when the executed stages never read `u_shadowMapPacked` although the reflection declares it (a hand-written
+     * WGSL twin of a GLSL shader that includes `a3d_shadow`). Unset: the reflection decides.
+     */
+    readonly clampsPackedSunMap?: boolean;
 }
 export interface ShaderCompilationDiagnostic {
     readonly stage: "vertex" | "fragment";
@@ -256785,6 +256851,8 @@ export declare class Renderer {
     copyInspectedOutput(viewId: string | number): Promise<Uint8Array>;
     /** Bounded inspection history, including delayed, explicitly partial view GPU timings. */
     getFrameInspectionHistory(): readonly RendererFrameInspection[];
+    /** Velocity and reactive surfaces of the temporal effects, from the scene that was just drawn. */
+    private drawDeferredMotion;
     private executeSceneSamples;
     private executeInspectedGraph;
     private executeInspectedGraphScoped;
@@ -279678,9 +279746,10 @@ export interface AuraQualityTierSettings {
  * 33.3 on mobile.
  *
  * `postAntiAlias` is the tier's `auto` anti-aliasing (CCR-03-4): Low runs FXAA;
- * Medium, High and Ultra run TAA from renderer-owned per-object velocity, and
- * `msaaSamples: 4` is their fallback when velocity coverage fails or the
- * forward target is pinned multisampled (`resolvePostAntiAlias`).
+ * Medium and High draw a 4x MSAA target and need no post pass; Ultra runs TAA
+ * with MSAA as its fallback. On the other tiers TAA is opt-in
+ * (`effects: { antiAlias: "taa" }`): it adds a velocity pass and draws every
+ * object that moved a second time.
  */
 export declare const QUALITY_TIERS: Readonly<Record<AuraQualityTier, AuraQualityTierSettings>>;
 /** Validates every override key; any invalid value throws QUALITY_OVERRIDE_INVALID:<field>. */
@@ -281292,6 +281361,8 @@ export interface ShadowSystemFrame {
      */
     /** Visible receivers for virtual-shadow-map page allocation (`config.vsm`); absent marks whole frustum slices. */
     readonly vsmReceivers?: readonly RenderItem[];
+    /** `VirtualClipmapFrameInput.singleLevelReceiver` for `vsmReceivers`. */
+    readonly vsmSingleLevelReceiver?: (item: RenderItem) => boolean;
     readonly cascadeUse?: {
         readonly receivers: readonly RenderItem[];
         /** What the forward pass gets as `cameraViewMatrix` / `cameraPosition` (see `CascadeUseCamera`). */
@@ -283694,6 +283765,8 @@ export interface VelocityMotionInputs extends MotionPositionPair {
     readonly previousModel: Float32Array;
     readonly previousMorphWeights?: Float32Array;
     readonly previousInstanceTransforms?: Float32Array;
+    /** The instances have the previous frame's matrices. */
+    readonly instancesUnchanged?: boolean;
     readonly previousJointMatrices?: Float32Array;
     readonly poseUnavailable: boolean;
 }
@@ -284201,8 +284274,8 @@ export declare const POST_TONE_OPERATORS: readonly Exclude<AuraToneOperator, "no
  * sample count from the C-27 tier row, the authored `effects.antiAlias` mode
  * and two runtime facts: rendered pixel count and C-14 velocity coverage.
  * Rules (PRD-03 §6.5):
- *  - The C-27 `postAntiAlias: "taa"` tiers (Medium, High, Ultra) resolve `auto`
- *    to TAA and fall back to MSAA 4x (below the pixel guard, ≤ 2.4 Mpx) or SMAA
+ *  - Medium and High resolve `auto` to MSAA 4x. The C-27 `postAntiAlias: "taa"`
+ *    tier (Ultra) resolves it to TAA and falls back to MSAA 4x (below the pixel guard, ≤ 2.4 Mpx) or SMAA
  *    1x when velocity coverage fails, with reason `TAA_VELOCITY_COVERAGE`.
  *  - TAA needs every item that moved since last frame to carry C-14 history;
  *    static scenes (moving === 0) always qualify.
@@ -348059,7 +348132,11 @@ export declare const shadows: {
      * the deprecated cylinder footprint node for backward compatibility with PRD-02 callers.
      */
     readonly contact: typeof unifiedContactShadow;
-    /** Virtual shadow maps for the sun: a page-snapped camera clipmap rendered page by page where receivers need it. */
+    /**
+     * Virtual shadow maps for the sun: a page-snapped camera clipmap rendered page by page where receivers need it.
+     * For large, mostly still scenes. Each moving caster redraws the pages it touches on every level, so with many moving
+     * or animated casters it is slower than the default cascades. `enabled: false` keeps the node and uses the cascades.
+     */
     readonly vsm: typeof shadowsVsm;
     /** Local-light (spot, point, rect) shadow atlas budget and tile sizes; over-budget lights are reported. */
     readonly atlas: typeof shadowsAtlas;
@@ -349924,9 +350001,20 @@ export interface GpuTraceEncoder {
     copyTextureToBuffer?(source: object, destination: object, size: readonly number[]): void;
     copyBufferToTexture(source: object, destination: object, size: readonly number[]): void;
     copyBufferToBuffer(source: GpuTraceBuffer, sourceOffset: number, destination: GpuTraceBuffer, destinationOffset: number, size: number): void;
+    resolveQuerySet?(querySet: unknown, first: number, count: number, destination: GpuTraceBuffer, offset: number): void;
     finish(): unknown;
 }
 export interface GpuTraceDevice {
+    readonly features?: {
+        has(name: string): boolean;
+    };
+    createQuerySet?(descriptor: {
+        type: "timestamp";
+        count: number;
+        label?: string;
+    }): {
+        destroy(): void;
+    };
     readonly limits?: Readonly<Record<string, number>>;
     readonly lost?: Promise<unknown>;
     createBuffer(descriptor: {
@@ -350027,8 +350115,16 @@ export declare class GpuSceneTracer {
     private lostReason;
     private atlasLayout;
     private disposed;
-    /** Milliseconds from the last GI submit to its GPU completion (`onSubmittedWorkDone`), or null before the first. */
+    /**
+     * GPU milliseconds of the last measured frame's GI compute passes (timestamp queries). A device without
+     * `timestamp-query` reports the time from the GI submit until the queue drained, which also contains the frame's other
+     * GPU work: `gpuTiming` says which. Null before the first result.
+     */
     lastGpuMs: number | null;
+    /** What `lastGpuMs` measures. */
+    readonly gpuTiming: "timestamp" | "queue-completion";
+    private timer;
+    private timedPasses;
     /** Dispatches recorded in the last submitted frame (kernel entry point and workgroup grid). */
     lastDispatches: {
         readonly kernel: string;
@@ -350068,6 +350164,10 @@ export declare class GpuSceneTracer {
     sceneGroup(pipeline: GpuTracePipeline): unknown;
     /** The frame's compute pass (opened on first use). */
     computePass(): GpuTracePass;
+    /** Timestamp writes for the next compute pass; none while the previous measurement is still being read. */
+    private timedPass;
+    /** Resolve this frame's pass timestamps and read them back without stalling. */
+    private readTimer;
     /** Record a 1D dispatch of `count` invocations. */
     dispatch(kernel: string, pipeline: GpuTracePipeline, groups: readonly unknown[], count: number): void;
     /** Record a dispatch of exactly `workgroups` groups (one per probe). */
@@ -350386,8 +350486,8 @@ export declare function withColdStartLook(snapshot: AuraSceneSnapshot, animation
 
 ## @aura3d/engine/ecs
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=99d8925be5450f75babfce7725ef5583f8497cc3ddf4a86e74122e0c75314c57`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
 
 ### Export conditions
 
@@ -351053,8 +351153,8 @@ export declare class CameraSystem implements System {
 
 ## @aura3d/engine/editor-runtime
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=99d8925be5450f75babfce7725ef5583f8497cc3ddf4a86e74122e0c75314c57`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
 
 ### Export conditions
 
@@ -353635,8 +353735,8 @@ export declare class TransformCommand implements Command {
 
 ## @aura3d/engine/game
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=99d8925be5450f75babfce7725ef5583f8497cc3ddf4a86e74122e0c75314c57`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
 
 ### Export conditions
 
@@ -355489,6 +355589,11 @@ export interface RenderShaderProgram extends DisposableResource {
     readonly label: string;
     readonly marker: string;
     readonly reflection: ShaderReflection;
+    /**
+     * False when the executed stages never read `u_shadowMapPacked` although the reflection declares it (a hand-written
+     * WGSL twin of a GLSL shader that includes `a3d_shadow`). Unset: the reflection decides.
+     */
+    readonly clampsPackedSunMap?: boolean;
 }
 export interface ShaderCompilationDiagnostic {
     readonly stage: "vertex" | "fragment";
@@ -360730,6 +360835,8 @@ export declare class Renderer {
     copyInspectedOutput(viewId: string | number): Promise<Uint8Array>;
     /** Bounded inspection history, including delayed, explicitly partial view GPU timings. */
     getFrameInspectionHistory(): readonly RendererFrameInspection[];
+    /** Velocity and reactive surfaces of the temporal effects, from the scene that was just drawn. */
+    private drawDeferredMotion;
     private executeSceneSamples;
     private executeInspectedGraph;
     private executeInspectedGraphScoped;
@@ -383652,9 +383759,10 @@ export interface AuraQualityTierSettings {
  * 33.3 on mobile.
  *
  * `postAntiAlias` is the tier's `auto` anti-aliasing (CCR-03-4): Low runs FXAA;
- * Medium, High and Ultra run TAA from renderer-owned per-object velocity, and
- * `msaaSamples: 4` is their fallback when velocity coverage fails or the
- * forward target is pinned multisampled (`resolvePostAntiAlias`).
+ * Medium and High draw a 4x MSAA target and need no post pass; Ultra runs TAA
+ * with MSAA as its fallback. On the other tiers TAA is opt-in
+ * (`effects: { antiAlias: "taa" }`): it adds a velocity pass and draws every
+ * object that moved a second time.
  */
 export declare const QUALITY_TIERS: Readonly<Record<AuraQualityTier, AuraQualityTierSettings>>;
 /** Validates every override key; any invalid value throws QUALITY_OVERRIDE_INVALID:<field>. */
@@ -385266,6 +385374,8 @@ export interface ShadowSystemFrame {
      */
     /** Visible receivers for virtual-shadow-map page allocation (`config.vsm`); absent marks whole frustum slices. */
     readonly vsmReceivers?: readonly RenderItem[];
+    /** `VirtualClipmapFrameInput.singleLevelReceiver` for `vsmReceivers`. */
+    readonly vsmSingleLevelReceiver?: (item: RenderItem) => boolean;
     readonly cascadeUse?: {
         readonly receivers: readonly RenderItem[];
         /** What the forward pass gets as `cameraViewMatrix` / `cameraPosition` (see `CascadeUseCamera`). */
@@ -387668,6 +387778,8 @@ export interface VelocityMotionInputs extends MotionPositionPair {
     readonly previousModel: Float32Array;
     readonly previousMorphWeights?: Float32Array;
     readonly previousInstanceTransforms?: Float32Array;
+    /** The instances have the previous frame's matrices. */
+    readonly instancesUnchanged?: boolean;
     readonly previousJointMatrices?: Float32Array;
     readonly poseUnavailable: boolean;
 }
@@ -388175,8 +388287,8 @@ export declare const POST_TONE_OPERATORS: readonly Exclude<AuraToneOperator, "no
  * sample count from the C-27 tier row, the authored `effects.antiAlias` mode
  * and two runtime facts: rendered pixel count and C-14 velocity coverage.
  * Rules (PRD-03 §6.5):
- *  - The C-27 `postAntiAlias: "taa"` tiers (Medium, High, Ultra) resolve `auto`
- *    to TAA and fall back to MSAA 4x (below the pixel guard, ≤ 2.4 Mpx) or SMAA
+ *  - Medium and High resolve `auto` to MSAA 4x. The C-27 `postAntiAlias: "taa"`
+ *    tier (Ultra) resolves it to TAA and falls back to MSAA 4x (below the pixel guard, ≤ 2.4 Mpx) or SMAA
  *    1x when velocity coverage fails, with reason `TAA_VELOCITY_COVERAGE`.
  *  - TAA needs every item that moved since last frame to carry C-14 history;
  *    static scenes (moving === 0) always qualify.
@@ -442272,9 +442384,13 @@ export interface AuraSceneLightingReport {
         readonly site: "main-thread" | "worker" | "refit";
         readonly refits: number;
     };
-    /** WebGPU path: ms from the last GI submit to GPU completion, and the dispatches of the last frame. */
+    /**
+     * WebGPU path: GPU time of the last measured frame's GI compute passes and the dispatches of the last frame. On a device
+     * without timestamp queries (`gpuTiming: "queue-completion"`) the time runs from the GI submit until the queue drained.
+     */
     readonly gpu: null | {
         readonly lastGpuMs: number | null;
+        readonly gpuTiming?: "timestamp" | "queue-completion";
         readonly dispatches: readonly {
             readonly kernel: string;
             readonly groups: readonly [number, number];
@@ -483496,7 +483612,11 @@ export declare const shadows: {
      * the deprecated cylinder footprint node for backward compatibility with PRD-02 callers.
      */
     readonly contact: typeof unifiedContactShadow;
-    /** Virtual shadow maps for the sun: a page-snapped camera clipmap rendered page by page where receivers need it. */
+    /**
+     * Virtual shadow maps for the sun: a page-snapped camera clipmap rendered page by page where receivers need it.
+     * For large, mostly still scenes. Each moving caster redraws the pages it touches on every level, so with many moving
+     * or animated casters it is slower than the default cascades. `enabled: false` keeps the node and uses the cascades.
+     */
     readonly vsm: typeof shadowsVsm;
     /** Local-light (spot, point, rect) shadow atlas budget and tile sizes; over-budget lights are reported. */
     readonly atlas: typeof shadowsAtlas;
@@ -485361,9 +485481,20 @@ export interface GpuTraceEncoder {
     copyTextureToBuffer?(source: object, destination: object, size: readonly number[]): void;
     copyBufferToTexture(source: object, destination: object, size: readonly number[]): void;
     copyBufferToBuffer(source: GpuTraceBuffer, sourceOffset: number, destination: GpuTraceBuffer, destinationOffset: number, size: number): void;
+    resolveQuerySet?(querySet: unknown, first: number, count: number, destination: GpuTraceBuffer, offset: number): void;
     finish(): unknown;
 }
 export interface GpuTraceDevice {
+    readonly features?: {
+        has(name: string): boolean;
+    };
+    createQuerySet?(descriptor: {
+        type: "timestamp";
+        count: number;
+        label?: string;
+    }): {
+        destroy(): void;
+    };
     readonly limits?: Readonly<Record<string, number>>;
     readonly lost?: Promise<unknown>;
     createBuffer(descriptor: {
@@ -485464,8 +485595,16 @@ export declare class GpuSceneTracer {
     private lostReason;
     private atlasLayout;
     private disposed;
-    /** Milliseconds from the last GI submit to its GPU completion (`onSubmittedWorkDone`), or null before the first. */
+    /**
+     * GPU milliseconds of the last measured frame's GI compute passes (timestamp queries). A device without
+     * `timestamp-query` reports the time from the GI submit until the queue drained, which also contains the frame's other
+     * GPU work: `gpuTiming` says which. Null before the first result.
+     */
     lastGpuMs: number | null;
+    /** What `lastGpuMs` measures. */
+    readonly gpuTiming: "timestamp" | "queue-completion";
+    private timer;
+    private timedPasses;
     /** Dispatches recorded in the last submitted frame (kernel entry point and workgroup grid). */
     lastDispatches: {
         readonly kernel: string;
@@ -485505,6 +485644,10 @@ export declare class GpuSceneTracer {
     sceneGroup(pipeline: GpuTracePipeline): unknown;
     /** The frame's compute pass (opened on first use). */
     computePass(): GpuTracePass;
+    /** Timestamp writes for the next compute pass; none while the previous measurement is still being read. */
+    private timedPass;
+    /** Resolve this frame's pass timestamps and read them back without stalling. */
+    private readTimer;
     /** Record a 1D dispatch of `count` invocations. */
     dispatch(kernel: string, pipeline: GpuTracePipeline, groups: readonly unknown[], count: number): void;
     /** Record a dispatch of exactly `workgroups` groups (one per probe). */
@@ -492508,8 +492651,8 @@ export declare function emitAiActivity(detail: PresentationActivityInput): void;
 
 ## @aura3d/engine/game/art
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=99d8925be5450f75babfce7725ef5583f8497cc3ddf4a86e74122e0c75314c57`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
 
 ### Export conditions
 
@@ -496720,8 +496863,8 @@ export declare function canvasBlankCheck(rgba: Uint8ClampedArray, width: number,
 
 ## @aura3d/engine/game/capture
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=99d8925be5450f75babfce7725ef5583f8497cc3ddf4a86e74122e0c75314c57`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
 
 ### Export conditions
 
@@ -498233,6 +498376,11 @@ export interface RenderShaderProgram extends DisposableResource {
     readonly label: string;
     readonly marker: string;
     readonly reflection: ShaderReflection;
+    /**
+     * False when the executed stages never read `u_shadowMapPacked` although the reflection declares it (a hand-written
+     * WGSL twin of a GLSL shader that includes `a3d_shadow`). Unset: the reflection decides.
+     */
+    readonly clampsPackedSunMap?: boolean;
 }
 export interface ShaderCompilationDiagnostic {
     readonly stage: "vertex" | "fragment";
@@ -503474,6 +503622,8 @@ export declare class Renderer {
     copyInspectedOutput(viewId: string | number): Promise<Uint8Array>;
     /** Bounded inspection history, including delayed, explicitly partial view GPU timings. */
     getFrameInspectionHistory(): readonly RendererFrameInspection[];
+    /** Velocity and reactive surfaces of the temporal effects, from the scene that was just drawn. */
+    private drawDeferredMotion;
     private executeSceneSamples;
     private executeInspectedGraph;
     private executeInspectedGraphScoped;
@@ -526396,9 +526546,10 @@ export interface AuraQualityTierSettings {
  * 33.3 on mobile.
  *
  * `postAntiAlias` is the tier's `auto` anti-aliasing (CCR-03-4): Low runs FXAA;
- * Medium, High and Ultra run TAA from renderer-owned per-object velocity, and
- * `msaaSamples: 4` is their fallback when velocity coverage fails or the
- * forward target is pinned multisampled (`resolvePostAntiAlias`).
+ * Medium and High draw a 4x MSAA target and need no post pass; Ultra runs TAA
+ * with MSAA as its fallback. On the other tiers TAA is opt-in
+ * (`effects: { antiAlias: "taa" }`): it adds a velocity pass and draws every
+ * object that moved a second time.
  */
 export declare const QUALITY_TIERS: Readonly<Record<AuraQualityTier, AuraQualityTierSettings>>;
 /** Validates every override key; any invalid value throws QUALITY_OVERRIDE_INVALID:<field>. */
@@ -528010,6 +528161,8 @@ export interface ShadowSystemFrame {
      */
     /** Visible receivers for virtual-shadow-map page allocation (`config.vsm`); absent marks whole frustum slices. */
     readonly vsmReceivers?: readonly RenderItem[];
+    /** `VirtualClipmapFrameInput.singleLevelReceiver` for `vsmReceivers`. */
+    readonly vsmSingleLevelReceiver?: (item: RenderItem) => boolean;
     readonly cascadeUse?: {
         readonly receivers: readonly RenderItem[];
         /** What the forward pass gets as `cameraViewMatrix` / `cameraPosition` (see `CascadeUseCamera`). */
@@ -530412,6 +530565,8 @@ export interface VelocityMotionInputs extends MotionPositionPair {
     readonly previousModel: Float32Array;
     readonly previousMorphWeights?: Float32Array;
     readonly previousInstanceTransforms?: Float32Array;
+    /** The instances have the previous frame's matrices. */
+    readonly instancesUnchanged?: boolean;
     readonly previousJointMatrices?: Float32Array;
     readonly poseUnavailable: boolean;
 }
@@ -530919,8 +531074,8 @@ export declare const POST_TONE_OPERATORS: readonly Exclude<AuraToneOperator, "no
  * sample count from the C-27 tier row, the authored `effects.antiAlias` mode
  * and two runtime facts: rendered pixel count and C-14 velocity coverage.
  * Rules (PRD-03 §6.5):
- *  - The C-27 `postAntiAlias: "taa"` tiers (Medium, High, Ultra) resolve `auto`
- *    to TAA and fall back to MSAA 4x (below the pixel guard, ≤ 2.4 Mpx) or SMAA
+ *  - Medium and High resolve `auto` to MSAA 4x. The C-27 `postAntiAlias: "taa"`
+ *    tier (Ultra) resolves it to TAA and falls back to MSAA 4x (below the pixel guard, ≤ 2.4 Mpx) or SMAA
  *    1x when velocity coverage fails, with reason `TAA_VELOCITY_COVERAGE`.
  *  - TAA needs every item that moved since last frame to carry C-14 history;
  *    static scenes (moving === 0) always qualify.
@@ -585016,9 +585171,13 @@ export interface AuraSceneLightingReport {
         readonly site: "main-thread" | "worker" | "refit";
         readonly refits: number;
     };
-    /** WebGPU path: ms from the last GI submit to GPU completion, and the dispatches of the last frame. */
+    /**
+     * WebGPU path: GPU time of the last measured frame's GI compute passes and the dispatches of the last frame. On a device
+     * without timestamp queries (`gpuTiming: "queue-completion"`) the time runs from the GI submit until the queue drained.
+     */
     readonly gpu: null | {
         readonly lastGpuMs: number | null;
+        readonly gpuTiming?: "timestamp" | "queue-completion";
         readonly dispatches: readonly {
             readonly kernel: string;
             readonly groups: readonly [number, number];
@@ -626240,7 +626399,11 @@ export declare const shadows: {
      * the deprecated cylinder footprint node for backward compatibility with PRD-02 callers.
      */
     readonly contact: typeof unifiedContactShadow;
-    /** Virtual shadow maps for the sun: a page-snapped camera clipmap rendered page by page where receivers need it. */
+    /**
+     * Virtual shadow maps for the sun: a page-snapped camera clipmap rendered page by page where receivers need it.
+     * For large, mostly still scenes. Each moving caster redraws the pages it touches on every level, so with many moving
+     * or animated casters it is slower than the default cascades. `enabled: false` keeps the node and uses the cascades.
+     */
     readonly vsm: typeof shadowsVsm;
     /** Local-light (spot, point, rect) shadow atlas budget and tile sizes; over-budget lights are reported. */
     readonly atlas: typeof shadowsAtlas;
@@ -628105,9 +628268,20 @@ export interface GpuTraceEncoder {
     copyTextureToBuffer?(source: object, destination: object, size: readonly number[]): void;
     copyBufferToTexture(source: object, destination: object, size: readonly number[]): void;
     copyBufferToBuffer(source: GpuTraceBuffer, sourceOffset: number, destination: GpuTraceBuffer, destinationOffset: number, size: number): void;
+    resolveQuerySet?(querySet: unknown, first: number, count: number, destination: GpuTraceBuffer, offset: number): void;
     finish(): unknown;
 }
 export interface GpuTraceDevice {
+    readonly features?: {
+        has(name: string): boolean;
+    };
+    createQuerySet?(descriptor: {
+        type: "timestamp";
+        count: number;
+        label?: string;
+    }): {
+        destroy(): void;
+    };
     readonly limits?: Readonly<Record<string, number>>;
     readonly lost?: Promise<unknown>;
     createBuffer(descriptor: {
@@ -628208,8 +628382,16 @@ export declare class GpuSceneTracer {
     private lostReason;
     private atlasLayout;
     private disposed;
-    /** Milliseconds from the last GI submit to its GPU completion (`onSubmittedWorkDone`), or null before the first. */
+    /**
+     * GPU milliseconds of the last measured frame's GI compute passes (timestamp queries). A device without
+     * `timestamp-query` reports the time from the GI submit until the queue drained, which also contains the frame's other
+     * GPU work: `gpuTiming` says which. Null before the first result.
+     */
     lastGpuMs: number | null;
+    /** What `lastGpuMs` measures. */
+    readonly gpuTiming: "timestamp" | "queue-completion";
+    private timer;
+    private timedPasses;
     /** Dispatches recorded in the last submitted frame (kernel entry point and workgroup grid). */
     lastDispatches: {
         readonly kernel: string;
@@ -628249,6 +628431,10 @@ export declare class GpuSceneTracer {
     sceneGroup(pipeline: GpuTracePipeline): unknown;
     /** The frame's compute pass (opened on first use). */
     computePass(): GpuTracePass;
+    /** Timestamp writes for the next compute pass; none while the previous measurement is still being read. */
+    private timedPass;
+    /** Resolve this frame's pass timestamps and read them back without stalling. */
+    private readTimer;
     /** Record a 1D dispatch of `count` invocations. */
     dispatch(kernel: string, pipeline: GpuTracePipeline, groups: readonly unknown[], count: number): void;
     /** Record a dispatch of exactly `workgroups` groups (one per probe). */
@@ -628634,8 +628820,8 @@ export {};
 
 ## @aura3d/engine/game/styles.css
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=99d8925be5450f75babfce7725ef5583f8497cc3ddf4a86e74122e0c75314c57`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
 
 ### Export conditions
 
@@ -628645,8 +628831,8 @@ This export has no TypeScript declaration (non-code or explicitly blocked target
 
 ## @aura3d/engine/game/util
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=99d8925be5450f75babfce7725ef5583f8497cc3ddf4a86e74122e0c75314c57`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
 
 ### Export conditions
 
@@ -628699,8 +628885,8 @@ export declare function nowSeconds(): number;
 
 ## @aura3d/engine/geometry-tools
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=99d8925be5450f75babfce7725ef5583f8497cc3ddf4a86e74122e0c75314c57`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
 
 ### Export conditions
 
@@ -632333,9 +632519,10 @@ export interface AuraQualityTierSettings {
  * 33.3 on mobile.
  *
  * `postAntiAlias` is the tier's `auto` anti-aliasing (CCR-03-4): Low runs FXAA;
- * Medium, High and Ultra run TAA from renderer-owned per-object velocity, and
- * `msaaSamples: 4` is their fallback when velocity coverage fails or the
- * forward target is pinned multisampled (`resolvePostAntiAlias`).
+ * Medium and High draw a 4x MSAA target and need no post pass; Ultra runs TAA
+ * with MSAA as its fallback. On the other tiers TAA is opt-in
+ * (`effects: { antiAlias: "taa" }`): it adds a velocity pass and draws every
+ * object that moved a second time.
  */
 export declare const QUALITY_TIERS: Readonly<Record<AuraQualityTier, AuraQualityTierSettings>>;
 /** Validates every override key; any invalid value throws QUALITY_OVERRIDE_INVALID:<field>. */
@@ -633042,8 +633229,8 @@ export declare class TileCreasedNormalsPlugin {
 
 ## @aura3d/engine/input
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=99d8925be5450f75babfce7725ef5583f8497cc3ddf4a86e74122e0c75314c57`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
 
 ### Export conditions
 
@@ -634341,8 +634528,8 @@ export type { Gesture } from "./GestureRecognizer.js";
 
 ## @aura3d/engine/lighting
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=99d8925be5450f75babfce7725ef5583f8497cc3ddf4a86e74122e0c75314c57`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
 
 ### Export conditions
 
@@ -636144,9 +636331,20 @@ export interface GpuTraceEncoder {
     copyTextureToBuffer?(source: object, destination: object, size: readonly number[]): void;
     copyBufferToTexture(source: object, destination: object, size: readonly number[]): void;
     copyBufferToBuffer(source: GpuTraceBuffer, sourceOffset: number, destination: GpuTraceBuffer, destinationOffset: number, size: number): void;
+    resolveQuerySet?(querySet: unknown, first: number, count: number, destination: GpuTraceBuffer, offset: number): void;
     finish(): unknown;
 }
 export interface GpuTraceDevice {
+    readonly features?: {
+        has(name: string): boolean;
+    };
+    createQuerySet?(descriptor: {
+        type: "timestamp";
+        count: number;
+        label?: string;
+    }): {
+        destroy(): void;
+    };
     readonly limits?: Readonly<Record<string, number>>;
     readonly lost?: Promise<unknown>;
     createBuffer(descriptor: {
@@ -636247,8 +636445,16 @@ export declare class GpuSceneTracer {
     private lostReason;
     private atlasLayout;
     private disposed;
-    /** Milliseconds from the last GI submit to its GPU completion (`onSubmittedWorkDone`), or null before the first. */
+    /**
+     * GPU milliseconds of the last measured frame's GI compute passes (timestamp queries). A device without
+     * `timestamp-query` reports the time from the GI submit until the queue drained, which also contains the frame's other
+     * GPU work: `gpuTiming` says which. Null before the first result.
+     */
     lastGpuMs: number | null;
+    /** What `lastGpuMs` measures. */
+    readonly gpuTiming: "timestamp" | "queue-completion";
+    private timer;
+    private timedPasses;
     /** Dispatches recorded in the last submitted frame (kernel entry point and workgroup grid). */
     lastDispatches: {
         readonly kernel: string;
@@ -636288,6 +636494,10 @@ export declare class GpuSceneTracer {
     sceneGroup(pipeline: GpuTracePipeline): unknown;
     /** The frame's compute pass (opened on first use). */
     computePass(): GpuTracePass;
+    /** Timestamp writes for the next compute pass; none while the previous measurement is still being read. */
+    private timedPass;
+    /** Resolve this frame's pass timestamps and read them back without stalling. */
+    private readTimer;
     /** Record a 1D dispatch of `count` invocations. */
     dispatch(kernel: string, pipeline: GpuTracePipeline, groups: readonly unknown[], count: number): void;
     /** Record a dispatch of exactly `workgroups` groups (one per probe). */
@@ -636427,8 +636637,8 @@ export declare class GpuLightmapGather {
 
 ## @aura3d/engine/math
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=99d8925be5450f75babfce7725ef5583f8497cc3ddf4a86e74122e0c75314c57`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
 
 ### Export conditions
 
@@ -639379,8 +639589,8 @@ export declare class NURBSVolume {
 
 ## @aura3d/engine/media-node
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=99d8925be5450f75babfce7725ef5583f8497cc3ddf4a86e74122e0c75314c57`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
 
 ### Export conditions
 
@@ -640004,8 +640214,8 @@ export declare function createCloudRenderAdapter(options?: CreateCloudRenderAdap
 
 ## @aura3d/engine/physics
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=99d8925be5450f75babfce7725ef5583f8497cc3ddf4a86e74122e0c75314c57`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
 
 ### Export conditions
 
@@ -645218,8 +645428,8 @@ export declare function ensurePhysics(): ReturnType<typeof ensureSolver>;
 
 ## @aura3d/engine/physics/solverless
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=99d8925be5450f75babfce7725ef5583f8497cc3ddf4a86e74122e0c75314c57`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
 
 ### Export conditions
 
@@ -649107,8 +649317,8 @@ export declare class PhysicsWorld {
 
 ## @aura3d/engine/physics/world
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=99d8925be5450f75babfce7725ef5583f8497cc3ddf4a86e74122e0c75314c57`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
 
 ### Export conditions
 
@@ -649370,8 +649580,8 @@ export declare const physicsLoadMode: "eager" | "on-demand" | "stripped";
 
 ## @aura3d/engine/procedural
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=99d8925be5450f75babfce7725ef5583f8497cc3ddf4a86e74122e0c75314c57`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
 
 ### Export conditions
 
@@ -650463,8 +650673,8 @@ export declare function rgbToHsv(r: number, g: number, b: number): {
 
 ## @aura3d/engine/renderer
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=99d8925be5450f75babfce7725ef5583f8497cc3ddf4a86e74122e0c75314c57`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
 
 ### Export conditions
 
@@ -651316,6 +651526,11 @@ export interface RenderShaderProgram extends DisposableResource {
     readonly label: string;
     readonly marker: string;
     readonly reflection: ShaderReflection;
+    /**
+     * False when the executed stages never read `u_shadowMapPacked` although the reflection declares it (a hand-written
+     * WGSL twin of a GLSL shader that includes `a3d_shadow`). Unset: the reflection decides.
+     */
+    readonly clampsPackedSunMap?: boolean;
 }
 export interface ShaderCompilationDiagnostic {
     readonly stage: "vertex" | "fragment";
@@ -656557,6 +656772,8 @@ export declare class Renderer {
     copyInspectedOutput(viewId: string | number): Promise<Uint8Array>;
     /** Bounded inspection history, including delayed, explicitly partial view GPU timings. */
     getFrameInspectionHistory(): readonly RendererFrameInspection[];
+    /** Velocity and reactive surfaces of the temporal effects, from the scene that was just drawn. */
+    private drawDeferredMotion;
     private executeSceneSamples;
     private executeInspectedGraph;
     private executeInspectedGraphScoped;
@@ -679479,9 +679696,10 @@ export interface AuraQualityTierSettings {
  * 33.3 on mobile.
  *
  * `postAntiAlias` is the tier's `auto` anti-aliasing (CCR-03-4): Low runs FXAA;
- * Medium, High and Ultra run TAA from renderer-owned per-object velocity, and
- * `msaaSamples: 4` is their fallback when velocity coverage fails or the
- * forward target is pinned multisampled (`resolvePostAntiAlias`).
+ * Medium and High draw a 4x MSAA target and need no post pass; Ultra runs TAA
+ * with MSAA as its fallback. On the other tiers TAA is opt-in
+ * (`effects: { antiAlias: "taa" }`): it adds a velocity pass and draws every
+ * object that moved a second time.
  */
 export declare const QUALITY_TIERS: Readonly<Record<AuraQualityTier, AuraQualityTierSettings>>;
 /** Validates every override key; any invalid value throws QUALITY_OVERRIDE_INVALID:<field>. */
@@ -681093,6 +681311,8 @@ export interface ShadowSystemFrame {
      */
     /** Visible receivers for virtual-shadow-map page allocation (`config.vsm`); absent marks whole frustum slices. */
     readonly vsmReceivers?: readonly RenderItem[];
+    /** `VirtualClipmapFrameInput.singleLevelReceiver` for `vsmReceivers`. */
+    readonly vsmSingleLevelReceiver?: (item: RenderItem) => boolean;
     readonly cascadeUse?: {
         readonly receivers: readonly RenderItem[];
         /** What the forward pass gets as `cameraViewMatrix` / `cameraPosition` (see `CascadeUseCamera`). */
@@ -683495,6 +683715,8 @@ export interface VelocityMotionInputs extends MotionPositionPair {
     readonly previousModel: Float32Array;
     readonly previousMorphWeights?: Float32Array;
     readonly previousInstanceTransforms?: Float32Array;
+    /** The instances have the previous frame's matrices. */
+    readonly instancesUnchanged?: boolean;
     readonly previousJointMatrices?: Float32Array;
     readonly poseUnavailable: boolean;
 }
@@ -684002,8 +684224,8 @@ export declare const POST_TONE_OPERATORS: readonly Exclude<AuraToneOperator, "no
  * sample count from the C-27 tier row, the authored `effects.antiAlias` mode
  * and two runtime facts: rendered pixel count and C-14 velocity coverage.
  * Rules (PRD-03 §6.5):
- *  - The C-27 `postAntiAlias: "taa"` tiers (Medium, High, Ultra) resolve `auto`
- *    to TAA and fall back to MSAA 4x (below the pixel guard, ≤ 2.4 Mpx) or SMAA
+ *  - Medium and High resolve `auto` to MSAA 4x. The C-27 `postAntiAlias: "taa"`
+ *    tier (Ultra) resolves it to TAA and falls back to MSAA 4x (below the pixel guard, ≤ 2.4 Mpx) or SMAA
  *    1x when velocity coverage fails, with reason `TAA_VELOCITY_COVERAGE`.
  *  - TAA needs every item that moved since last frame to carry C-14 history;
  *    static scenes (moving === 0) always qualify.
@@ -731693,9 +731915,13 @@ export interface AuraSceneLightingReport {
         readonly site: "main-thread" | "worker" | "refit";
         readonly refits: number;
     };
-    /** WebGPU path: ms from the last GI submit to GPU completion, and the dispatches of the last frame. */
+    /**
+     * WebGPU path: GPU time of the last measured frame's GI compute passes and the dispatches of the last frame. On a device
+     * without timestamp queries (`gpuTiming: "queue-completion"`) the time runs from the GI submit until the queue drained.
+     */
     readonly gpu: null | {
         readonly lastGpuMs: number | null;
+        readonly gpuTiming?: "timestamp" | "queue-completion";
         readonly dispatches: readonly {
             readonly kernel: string;
             readonly groups: readonly [number, number];
@@ -780115,7 +780341,11 @@ export declare const shadows: {
      * the deprecated cylinder footprint node for backward compatibility with PRD-02 callers.
      */
     readonly contact: typeof unifiedContactShadow;
-    /** Virtual shadow maps for the sun: a page-snapped camera clipmap rendered page by page where receivers need it. */
+    /**
+     * Virtual shadow maps for the sun: a page-snapped camera clipmap rendered page by page where receivers need it.
+     * For large, mostly still scenes. Each moving caster redraws the pages it touches on every level, so with many moving
+     * or animated casters it is slower than the default cascades. `enabled: false` keeps the node and uses the cascades.
+     */
     readonly vsm: typeof shadowsVsm;
     /** Local-light (spot, point, rect) shadow atlas budget and tile sizes; over-budget lights are reported. */
     readonly atlas: typeof shadowsAtlas;
@@ -781980,9 +782210,20 @@ export interface GpuTraceEncoder {
     copyTextureToBuffer?(source: object, destination: object, size: readonly number[]): void;
     copyBufferToTexture(source: object, destination: object, size: readonly number[]): void;
     copyBufferToBuffer(source: GpuTraceBuffer, sourceOffset: number, destination: GpuTraceBuffer, destinationOffset: number, size: number): void;
+    resolveQuerySet?(querySet: unknown, first: number, count: number, destination: GpuTraceBuffer, offset: number): void;
     finish(): unknown;
 }
 export interface GpuTraceDevice {
+    readonly features?: {
+        has(name: string): boolean;
+    };
+    createQuerySet?(descriptor: {
+        type: "timestamp";
+        count: number;
+        label?: string;
+    }): {
+        destroy(): void;
+    };
     readonly limits?: Readonly<Record<string, number>>;
     readonly lost?: Promise<unknown>;
     createBuffer(descriptor: {
@@ -782083,8 +782324,16 @@ export declare class GpuSceneTracer {
     private lostReason;
     private atlasLayout;
     private disposed;
-    /** Milliseconds from the last GI submit to its GPU completion (`onSubmittedWorkDone`), or null before the first. */
+    /**
+     * GPU milliseconds of the last measured frame's GI compute passes (timestamp queries). A device without
+     * `timestamp-query` reports the time from the GI submit until the queue drained, which also contains the frame's other
+     * GPU work: `gpuTiming` says which. Null before the first result.
+     */
     lastGpuMs: number | null;
+    /** What `lastGpuMs` measures. */
+    readonly gpuTiming: "timestamp" | "queue-completion";
+    private timer;
+    private timedPasses;
     /** Dispatches recorded in the last submitted frame (kernel entry point and workgroup grid). */
     lastDispatches: {
         readonly kernel: string;
@@ -782124,6 +782373,10 @@ export declare class GpuSceneTracer {
     sceneGroup(pipeline: GpuTracePipeline): unknown;
     /** The frame's compute pass (opened on first use). */
     computePass(): GpuTracePass;
+    /** Timestamp writes for the next compute pass; none while the previous measurement is still being read. */
+    private timedPass;
+    /** Resolve this frame's pass timestamps and read them back without stalling. */
+    private readTimer;
     /** Record a 1D dispatch of `count` invocations. */
     dispatch(kernel: string, pipeline: GpuTracePipeline, groups: readonly unknown[], count: number): void;
     /** Record a dispatch of exactly `workgroups` groups (one per probe). */
@@ -786193,8 +786446,8 @@ export declare function rippleMaterial(options: RippleOptions): AuraMaterialSpec
 
 ## @aura3d/engine/scatter
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=99d8925be5450f75babfce7725ef5583f8497cc3ddf4a86e74122e0c75314c57`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
 
 ### Export conditions
 
@@ -786424,8 +786677,8 @@ export {};
 
 ## @aura3d/engine/scene
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=99d8925be5450f75babfce7725ef5583f8497cc3ddf4a86e74122e0c75314c57`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
 
 ### Export conditions
 
@@ -789194,8 +789447,8 @@ export declare function validatedFog(fog: SceneFogSettings): SceneFogSettings;
 
 ## @aura3d/engine/scene/math
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=99d8925be5450f75babfce7725ef5583f8497cc3ddf4a86e74122e0c75314c57`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
 
 ### Export conditions
 
@@ -789278,8 +789531,8 @@ export declare function decomposeMat4(matrix: Readonly<Mat4>): {
 
 ## @aura3d/engine/scripting
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=99d8925be5450f75babfce7725ef5583f8497cc3ddf4a86e74122e0c75314c57`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
 
 ### Export conditions
 
@@ -790458,8 +790711,8 @@ export declare function validateNode(node: VisualNode): readonly string[];
 
 ## @aura3d/engine/sculpt
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=99d8925be5450f75babfce7725ef5583f8497cc3ddf4a86e74122e0c75314c57`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
 
 ### Export conditions
 
@@ -791860,8 +792113,8 @@ export declare function sculptPaintedLimbChain(chain: SdfLimbChain, hexByTag: Re
 
 ## @aura3d/engine/shader-graph-runtime
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=99d8925be5450f75babfce7725ef5583f8497cc3ddf4a86e74122e0c75314c57`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
 
 ### Export conditions
 
@@ -795766,9 +796019,13 @@ export interface AuraSceneLightingReport {
         readonly site: "main-thread" | "worker" | "refit";
         readonly refits: number;
     };
-    /** WebGPU path: ms from the last GI submit to GPU completion, and the dispatches of the last frame. */
+    /**
+     * WebGPU path: GPU time of the last measured frame's GI compute passes and the dispatches of the last frame. On a device
+     * without timestamp queries (`gpuTiming: "queue-completion"`) the time runs from the GI submit until the queue drained.
+     */
     readonly gpu: null | {
         readonly lastGpuMs: number | null;
+        readonly gpuTiming?: "timestamp" | "queue-completion";
         readonly dispatches: readonly {
             readonly kernel: string;
             readonly groups: readonly [number, number];
@@ -798412,8 +798669,8 @@ export declare class NodeObjectLoader extends NodeLoader {
 
 ## @aura3d/engine/v5
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=99d8925be5450f75babfce7725ef5583f8497cc3ddf4a86e74122e0c75314c57`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
 
 ### Export conditions
 
@@ -812468,6 +812725,11 @@ export interface RenderShaderProgram extends DisposableResource {
     readonly label: string;
     readonly marker: string;
     readonly reflection: ShaderReflection;
+    /**
+     * False when the executed stages never read `u_shadowMapPacked` although the reflection declares it (a hand-written
+     * WGSL twin of a GLSL shader that includes `a3d_shadow`). Unset: the reflection decides.
+     */
+    readonly clampsPackedSunMap?: boolean;
 }
 export interface ShaderCompilationDiagnostic {
     readonly stage: "vertex" | "fragment";
@@ -817709,6 +817971,8 @@ export declare class Renderer {
     copyInspectedOutput(viewId: string | number): Promise<Uint8Array>;
     /** Bounded inspection history, including delayed, explicitly partial view GPU timings. */
     getFrameInspectionHistory(): readonly RendererFrameInspection[];
+    /** Velocity and reactive surfaces of the temporal effects, from the scene that was just drawn. */
+    private drawDeferredMotion;
     private executeSceneSamples;
     private executeInspectedGraph;
     private executeInspectedGraphScoped;
@@ -840631,9 +840895,10 @@ export interface AuraQualityTierSettings {
  * 33.3 on mobile.
  *
  * `postAntiAlias` is the tier's `auto` anti-aliasing (CCR-03-4): Low runs FXAA;
- * Medium, High and Ultra run TAA from renderer-owned per-object velocity, and
- * `msaaSamples: 4` is their fallback when velocity coverage fails or the
- * forward target is pinned multisampled (`resolvePostAntiAlias`).
+ * Medium and High draw a 4x MSAA target and need no post pass; Ultra runs TAA
+ * with MSAA as its fallback. On the other tiers TAA is opt-in
+ * (`effects: { antiAlias: "taa" }`): it adds a velocity pass and draws every
+ * object that moved a second time.
  */
 export declare const QUALITY_TIERS: Readonly<Record<AuraQualityTier, AuraQualityTierSettings>>;
 /** Validates every override key; any invalid value throws QUALITY_OVERRIDE_INVALID:<field>. */
@@ -842245,6 +842510,8 @@ export interface ShadowSystemFrame {
      */
     /** Visible receivers for virtual-shadow-map page allocation (`config.vsm`); absent marks whole frustum slices. */
     readonly vsmReceivers?: readonly RenderItem[];
+    /** `VirtualClipmapFrameInput.singleLevelReceiver` for `vsmReceivers`. */
+    readonly vsmSingleLevelReceiver?: (item: RenderItem) => boolean;
     readonly cascadeUse?: {
         readonly receivers: readonly RenderItem[];
         /** What the forward pass gets as `cameraViewMatrix` / `cameraPosition` (see `CascadeUseCamera`). */
@@ -844647,6 +844914,8 @@ export interface VelocityMotionInputs extends MotionPositionPair {
     readonly previousModel: Float32Array;
     readonly previousMorphWeights?: Float32Array;
     readonly previousInstanceTransforms?: Float32Array;
+    /** The instances have the previous frame's matrices. */
+    readonly instancesUnchanged?: boolean;
     readonly previousJointMatrices?: Float32Array;
     readonly poseUnavailable: boolean;
 }
@@ -845154,8 +845423,8 @@ export declare const POST_TONE_OPERATORS: readonly Exclude<AuraToneOperator, "no
  * sample count from the C-27 tier row, the authored `effects.antiAlias` mode
  * and two runtime facts: rendered pixel count and C-14 velocity coverage.
  * Rules (PRD-03 §6.5):
- *  - The C-27 `postAntiAlias: "taa"` tiers (Medium, High, Ultra) resolve `auto`
- *    to TAA and fall back to MSAA 4x (below the pixel guard, ≤ 2.4 Mpx) or SMAA
+ *  - Medium and High resolve `auto` to MSAA 4x. The C-27 `postAntiAlias: "taa"`
+ *    tier (Ultra) resolves it to TAA and falls back to MSAA 4x (below the pixel guard, ≤ 2.4 Mpx) or SMAA
  *    1x when velocity coverage fails, with reason `TAA_VELOCITY_COVERAGE`.
  *  - TAA needs every item that moved since last frame to carry C-14 history;
  *    static scenes (moving === 0) always qualify.
@@ -863587,7 +863856,7 @@ export declare function worldWater(options: AuraWaterOptions): AuraWaterBuilder;
  */
 import type { AuraAssetRef, AuraColor, AuraTransformSpec } from "../index.js";
 import type { AuraTierValue, AuraWorldNodeBase } from "./types.js";
-import { AuraWorldNodeBuilder, type AuraTerrainHandle, type AuraWorldShape } from "./terrain.js";
+import { AuraWorldNodeBuilder, type AuraTerrainHandle, type AuraWorldShape, type TerrainRecord } from "./terrain.js";
 /**
  * GU47 E-G (WP-7): a game's own ground height in world metres at `(x, z)`
  * (for example the course or track function the sim already uses). Accepted
@@ -863681,13 +863950,16 @@ export interface AuraGrassOptions extends AuraWorldNodeBase {
     /** Stable node id; auto-assigned when omitted. */
     readonly id?: string;
     readonly terrain: AuraTerrainHandle;
+    /** Grow only where each named terrain layer's weight is in range; omitted, grass grows on every layer. */
     readonly onLayers?: Readonly<Record<string, readonly [number, number]>>;
     readonly density?: AuraTierValue<number>;
     readonly radius?: AuraTierValue<number>;
+    /** Shortest and tallest blade in metres (default [0.18, 0.42]). */
     readonly bladeHeight?: readonly [number, number];
     readonly bladeWidth?: number;
     readonly colorFromTerrain?: boolean;
     readonly tipColor?: AuraColor;
+    /** Bare areas: world metres for `{ heightAt, bounds }` grass, terrain uv on a `terrain` handle (splines: world metres). */
     readonly exclude?: readonly AuraWorldShape[];
 }
 export interface AuraGrassNode extends AuraWorldNodeBase {
@@ -863741,6 +864013,17 @@ export interface ScatterInstance {
     readonly wind: boolean;
 }
 export declare const SCATTER_CELL_SIZE = 32;
+/** Where a grass node may grow, as a grid over its terrain rectangle (255 grows, 0 bare). */
+export interface GrassGrowthMask {
+    readonly columns: number;
+    readonly rows: number;
+    readonly data: Uint8Array;
+}
+/**
+ * `world.grass` growth mask from `exclude` and an authored `onLayers`; null when the grass grows everywhere. Shapes are in
+ * world metres for grass grown from `{ heightAt, bounds }` and in terrain uv on a terrain handle, like scatter's.
+ */
+export declare function grassGrowthMask(options: Pick<AuraGrassOptions, "exclude" | "onLayers">, record: TerrainRecord): GrassGrowthMask | null;
 /**
  * §7.1.5 / T3.2 — plan all instances for a scatter surface: per-cell Bridson
  * Poisson over the 32 m grid, filtered by the layer rules, then a seeded
@@ -877731,7 +878014,11 @@ export declare const shadows: {
      * the deprecated cylinder footprint node for backward compatibility with PRD-02 callers.
      */
     readonly contact: typeof unifiedContactShadow;
-    /** Virtual shadow maps for the sun: a page-snapped camera clipmap rendered page by page where receivers need it. */
+    /**
+     * Virtual shadow maps for the sun: a page-snapped camera clipmap rendered page by page where receivers need it.
+     * For large, mostly still scenes. Each moving caster redraws the pages it touches on every level, so with many moving
+     * or animated casters it is slower than the default cascades. `enabled: false` keeps the node and uses the cascades.
+     */
     readonly vsm: typeof shadowsVsm;
     /** Local-light (spot, point, rect) shadow atlas budget and tile sizes; over-budget lights are reported. */
     readonly atlas: typeof shadowsAtlas;
@@ -903824,9 +904111,13 @@ export interface AuraSceneLightingReport {
         readonly site: "main-thread" | "worker" | "refit";
         readonly refits: number;
     };
-    /** WebGPU path: ms from the last GI submit to GPU completion, and the dispatches of the last frame. */
+    /**
+     * WebGPU path: GPU time of the last measured frame's GI compute passes and the dispatches of the last frame. On a device
+     * without timestamp queries (`gpuTiming: "queue-completion"`) the time runs from the GI submit until the queue drained.
+     */
     readonly gpu: null | {
         readonly lastGpuMs: number | null;
+        readonly gpuTiming?: "timestamp" | "queue-completion";
         readonly dispatches: readonly {
             readonly kernel: string;
             readonly groups: readonly [number, number];
@@ -904392,8 +904683,8 @@ export declare const postEffectBuilders: {
      * Root anti-alias node (muse3jsparity-PRD A3). `fxaa` executes natively; `off` submits nothing. `taa` resolves
      * history with YCoCg variance clipping, velocity reprojection and previous-depth disocclusion rejection on WebGL2 and
      * WebGPU, reading the renderer-owned per-object velocity of rigid, instanced, skinned, morphed and batched draws
-     * (transparent, line and point draws are reactive). `auto` (or no node) follows the quality tier: TAA on Medium,
-     * High and Ultra, FXAA on Low; when velocity coverage fails TAA falls back to MSAA 4x (SMAA above 2.4 Mpx) with
+     * (transparent, line and point draws are reactive). `auto` (or no node) follows the quality tier: 4x MSAA on Medium
+     * and High, TAA on Ultra, FXAA on Low. TAA draws every moving object a second time for velocity; when velocity coverage fails TAA falls back to MSAA 4x (SMAA above 2.4 Mpx) with
      * reason `TAA_VELOCITY_COVERAGE` in `app.diagnostics().post.antiAlias`.
      */
     antiAlias: (options?: AuraAntiAliasOptions) => AuraNodeBuilder<AuraEffectNode>;
@@ -936598,9 +936889,20 @@ export interface GpuTraceEncoder {
     copyTextureToBuffer?(source: object, destination: object, size: readonly number[]): void;
     copyBufferToTexture(source: object, destination: object, size: readonly number[]): void;
     copyBufferToBuffer(source: GpuTraceBuffer, sourceOffset: number, destination: GpuTraceBuffer, destinationOffset: number, size: number): void;
+    resolveQuerySet?(querySet: unknown, first: number, count: number, destination: GpuTraceBuffer, offset: number): void;
     finish(): unknown;
 }
 export interface GpuTraceDevice {
+    readonly features?: {
+        has(name: string): boolean;
+    };
+    createQuerySet?(descriptor: {
+        type: "timestamp";
+        count: number;
+        label?: string;
+    }): {
+        destroy(): void;
+    };
     readonly limits?: Readonly<Record<string, number>>;
     readonly lost?: Promise<unknown>;
     createBuffer(descriptor: {
@@ -936701,8 +937003,16 @@ export declare class GpuSceneTracer {
     private lostReason;
     private atlasLayout;
     private disposed;
-    /** Milliseconds from the last GI submit to its GPU completion (`onSubmittedWorkDone`), or null before the first. */
+    /**
+     * GPU milliseconds of the last measured frame's GI compute passes (timestamp queries). A device without
+     * `timestamp-query` reports the time from the GI submit until the queue drained, which also contains the frame's other
+     * GPU work: `gpuTiming` says which. Null before the first result.
+     */
     lastGpuMs: number | null;
+    /** What `lastGpuMs` measures. */
+    readonly gpuTiming: "timestamp" | "queue-completion";
+    private timer;
+    private timedPasses;
     /** Dispatches recorded in the last submitted frame (kernel entry point and workgroup grid). */
     lastDispatches: {
         readonly kernel: string;
@@ -936742,6 +937052,10 @@ export declare class GpuSceneTracer {
     sceneGroup(pipeline: GpuTracePipeline): unknown;
     /** The frame's compute pass (opened on first use). */
     computePass(): GpuTracePass;
+    /** Timestamp writes for the next compute pass; none while the previous measurement is still being read. */
+    private timedPass;
+    /** Resolve this frame's pass timestamps and read them back without stalling. */
+    private readTimer;
     /** Record a 1D dispatch of `count` invocations. */
     dispatch(kernel: string, pipeline: GpuTracePipeline, groups: readonly unknown[], count: number): void;
     /** Record a dispatch of exactly `workgroups` groups (one per probe). */
@@ -940284,8 +940598,8 @@ export declare function defineStage(options: StageOptions): (target: AuraAppTarg
 
 ## @aura3d/engine/v5/context
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=99d8925be5450f75babfce7725ef5583f8497cc3ddf4a86e74122e0c75314c57`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
 
 ### Export conditions
 
@@ -940532,8 +940846,8 @@ export { createGameAppWithPhysicsWorldAccess };
 
 ## @aura3d/engine/v5/game
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=99d8925be5450f75babfce7725ef5583f8497cc3ddf4a86e74122e0c75314c57`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
 
 ### Export conditions
 
@@ -942179,6 +942493,11 @@ export interface RenderShaderProgram extends DisposableResource {
     readonly label: string;
     readonly marker: string;
     readonly reflection: ShaderReflection;
+    /**
+     * False when the executed stages never read `u_shadowMapPacked` although the reflection declares it (a hand-written
+     * WGSL twin of a GLSL shader that includes `a3d_shadow`). Unset: the reflection decides.
+     */
+    readonly clampsPackedSunMap?: boolean;
 }
 export interface ShaderCompilationDiagnostic {
     readonly stage: "vertex" | "fragment";
@@ -947420,6 +947739,8 @@ export declare class Renderer {
     copyInspectedOutput(viewId: string | number): Promise<Uint8Array>;
     /** Bounded inspection history, including delayed, explicitly partial view GPU timings. */
     getFrameInspectionHistory(): readonly RendererFrameInspection[];
+    /** Velocity and reactive surfaces of the temporal effects, from the scene that was just drawn. */
+    private drawDeferredMotion;
     private executeSceneSamples;
     private executeInspectedGraph;
     private executeInspectedGraphScoped;
@@ -970342,9 +970663,10 @@ export interface AuraQualityTierSettings {
  * 33.3 on mobile.
  *
  * `postAntiAlias` is the tier's `auto` anti-aliasing (CCR-03-4): Low runs FXAA;
- * Medium, High and Ultra run TAA from renderer-owned per-object velocity, and
- * `msaaSamples: 4` is their fallback when velocity coverage fails or the
- * forward target is pinned multisampled (`resolvePostAntiAlias`).
+ * Medium and High draw a 4x MSAA target and need no post pass; Ultra runs TAA
+ * with MSAA as its fallback. On the other tiers TAA is opt-in
+ * (`effects: { antiAlias: "taa" }`): it adds a velocity pass and draws every
+ * object that moved a second time.
  */
 export declare const QUALITY_TIERS: Readonly<Record<AuraQualityTier, AuraQualityTierSettings>>;
 /** Validates every override key; any invalid value throws QUALITY_OVERRIDE_INVALID:<field>. */
@@ -971956,6 +972278,8 @@ export interface ShadowSystemFrame {
      */
     /** Visible receivers for virtual-shadow-map page allocation (`config.vsm`); absent marks whole frustum slices. */
     readonly vsmReceivers?: readonly RenderItem[];
+    /** `VirtualClipmapFrameInput.singleLevelReceiver` for `vsmReceivers`. */
+    readonly vsmSingleLevelReceiver?: (item: RenderItem) => boolean;
     readonly cascadeUse?: {
         readonly receivers: readonly RenderItem[];
         /** What the forward pass gets as `cameraViewMatrix` / `cameraPosition` (see `CascadeUseCamera`). */
@@ -974358,6 +974682,8 @@ export interface VelocityMotionInputs extends MotionPositionPair {
     readonly previousModel: Float32Array;
     readonly previousMorphWeights?: Float32Array;
     readonly previousInstanceTransforms?: Float32Array;
+    /** The instances have the previous frame's matrices. */
+    readonly instancesUnchanged?: boolean;
     readonly previousJointMatrices?: Float32Array;
     readonly poseUnavailable: boolean;
 }
@@ -974865,8 +975191,8 @@ export declare const POST_TONE_OPERATORS: readonly Exclude<AuraToneOperator, "no
  * sample count from the C-27 tier row, the authored `effects.antiAlias` mode
  * and two runtime facts: rendered pixel count and C-14 velocity coverage.
  * Rules (PRD-03 §6.5):
- *  - The C-27 `postAntiAlias: "taa"` tiers (Medium, High, Ultra) resolve `auto`
- *    to TAA and fall back to MSAA 4x (below the pixel guard, ≤ 2.4 Mpx) or SMAA
+ *  - Medium and High resolve `auto` to MSAA 4x. The C-27 `postAntiAlias: "taa"`
+ *    tier (Ultra) resolves it to TAA and falls back to MSAA 4x (below the pixel guard, ≤ 2.4 Mpx) or SMAA
  *    1x when velocity coverage fails, with reason `TAA_VELOCITY_COVERAGE`.
  *  - TAA needs every item that moved since last frame to carry C-14 history;
  *    static scenes (moving === 0) always qualify.
@@ -1028962,9 +1029288,13 @@ export interface AuraSceneLightingReport {
         readonly site: "main-thread" | "worker" | "refit";
         readonly refits: number;
     };
-    /** WebGPU path: ms from the last GI submit to GPU completion, and the dispatches of the last frame. */
+    /**
+     * WebGPU path: GPU time of the last measured frame's GI compute passes and the dispatches of the last frame. On a device
+     * without timestamp queries (`gpuTiming: "queue-completion"`) the time runs from the GI submit until the queue drained.
+     */
     readonly gpu: null | {
         readonly lastGpuMs: number | null;
+        readonly gpuTiming?: "timestamp" | "queue-completion";
         readonly dispatches: readonly {
             readonly kernel: string;
             readonly groups: readonly [number, number];
@@ -1070186,7 +1070516,11 @@ export declare const shadows: {
      * the deprecated cylinder footprint node for backward compatibility with PRD-02 callers.
      */
     readonly contact: typeof unifiedContactShadow;
-    /** Virtual shadow maps for the sun: a page-snapped camera clipmap rendered page by page where receivers need it. */
+    /**
+     * Virtual shadow maps for the sun: a page-snapped camera clipmap rendered page by page where receivers need it.
+     * For large, mostly still scenes. Each moving caster redraws the pages it touches on every level, so with many moving
+     * or animated casters it is slower than the default cascades. `enabled: false` keeps the node and uses the cascades.
+     */
     readonly vsm: typeof shadowsVsm;
     /** Local-light (spot, point, rect) shadow atlas budget and tile sizes; over-budget lights are reported. */
     readonly atlas: typeof shadowsAtlas;
@@ -1072051,9 +1072385,20 @@ export interface GpuTraceEncoder {
     copyTextureToBuffer?(source: object, destination: object, size: readonly number[]): void;
     copyBufferToTexture(source: object, destination: object, size: readonly number[]): void;
     copyBufferToBuffer(source: GpuTraceBuffer, sourceOffset: number, destination: GpuTraceBuffer, destinationOffset: number, size: number): void;
+    resolveQuerySet?(querySet: unknown, first: number, count: number, destination: GpuTraceBuffer, offset: number): void;
     finish(): unknown;
 }
 export interface GpuTraceDevice {
+    readonly features?: {
+        has(name: string): boolean;
+    };
+    createQuerySet?(descriptor: {
+        type: "timestamp";
+        count: number;
+        label?: string;
+    }): {
+        destroy(): void;
+    };
     readonly limits?: Readonly<Record<string, number>>;
     readonly lost?: Promise<unknown>;
     createBuffer(descriptor: {
@@ -1072154,8 +1072499,16 @@ export declare class GpuSceneTracer {
     private lostReason;
     private atlasLayout;
     private disposed;
-    /** Milliseconds from the last GI submit to its GPU completion (`onSubmittedWorkDone`), or null before the first. */
+    /**
+     * GPU milliseconds of the last measured frame's GI compute passes (timestamp queries). A device without
+     * `timestamp-query` reports the time from the GI submit until the queue drained, which also contains the frame's other
+     * GPU work: `gpuTiming` says which. Null before the first result.
+     */
     lastGpuMs: number | null;
+    /** What `lastGpuMs` measures. */
+    readonly gpuTiming: "timestamp" | "queue-completion";
+    private timer;
+    private timedPasses;
     /** Dispatches recorded in the last submitted frame (kernel entry point and workgroup grid). */
     lastDispatches: {
         readonly kernel: string;
@@ -1072195,6 +1072548,10 @@ export declare class GpuSceneTracer {
     sceneGroup(pipeline: GpuTracePipeline): unknown;
     /** The frame's compute pass (opened on first use). */
     computePass(): GpuTracePass;
+    /** Timestamp writes for the next compute pass; none while the previous measurement is still being read. */
+    private timedPass;
+    /** Resolve this frame's pass timestamps and read them back without stalling. */
+    private readTimer;
     /** Record a 1D dispatch of `count` invocations. */
     dispatch(kernel: string, pipeline: GpuTracePipeline, groups: readonly unknown[], count: number): void;
     /** Record a dispatch of exactly `workgroups` groups (one per probe). */
@@ -1079348,8 +1079705,8 @@ export declare function emitAiActivity(detail: PresentationActivityInput): void;
 
 ## @aura3d/engine/v5/internal
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=99d8925be5450f75babfce7725ef5583f8497cc3ddf4a86e74122e0c75314c57`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
 
 ### Export conditions
 
@@ -1086061,9 +1086418,13 @@ export interface AuraSceneLightingReport {
         readonly site: "main-thread" | "worker" | "refit";
         readonly refits: number;
     };
-    /** WebGPU path: ms from the last GI submit to GPU completion, and the dispatches of the last frame. */
+    /**
+     * WebGPU path: GPU time of the last measured frame's GI compute passes and the dispatches of the last frame. On a device
+     * without timestamp queries (`gpuTiming: "queue-completion"`) the time runs from the GI submit until the queue drained.
+     */
     readonly gpu: null | {
         readonly lastGpuMs: number | null;
+        readonly gpuTiming?: "timestamp" | "queue-completion";
         readonly dispatches: readonly {
             readonly kernel: string;
             readonly groups: readonly [number, number];
@@ -1086279,8 +1086640,8 @@ export declare function createGameAppRuntime<TApp extends AuraAppHandle>(app: TA
 
 ## @aura3d/engine/v5/math/hull
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=99d8925be5450f75babfce7725ef5583f8497cc3ddf4a86e74122e0c75314c57`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
 
 ### Export conditions
 
@@ -1086967,8 +1087328,8 @@ export declare class ConvexHull {
 
 ## @aura3d/engine/worker
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=99d8925be5450f75babfce7725ef5583f8497cc3ddf4a86e74122e0c75314c57`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
 
 ### Export conditions
 
@@ -1087953,8 +1088314,8 @@ export declare function createWorkerFrameScheduler<Input>(options: WorkerFrameSc
 
 ## @aura3d/engine/workflows
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/engine@6.4.2#contents-sha256=99d8925be5450f75babfce7725ef5583f8497cc3ddf4a86e74122e0c75314c57`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=84af432b5ef20b328e3a311ba4b7ff8162eb1372fdad9f964f7ca2548a7bd394`
 
 ### Export conditions
 
@@ -1088411,8 +1088772,8 @@ export declare function createWorkflowDiagnosticsSummary(): WorkflowDiagnosticsS
 
 ## @aura3d/input
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/input@6.4.2#contents-sha256=e1c0d5f7f843b4194fb855e9d5c9dcff0a82c8e28582588d2c57d4fc0fbddde2`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/input@6.5.0#contents-sha256=efe48af48df780cdf5fff20160104d2c36cc893318085f7ba2946e3c83464e13`
 
 ### Export conditions
 
@@ -1089711,8 +1090072,8 @@ export type { Gesture } from "./GestureRecognizer.js";
 
 ## @aura3d/math
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/math@6.4.2#contents-sha256=d93e473385bba78c05e7409172b38286d838c2bac7398eece55159b357400a67`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/math@6.5.0#contents-sha256=65cadf4c883bafec3ee7647555e36018c963d789474071fd8f63753014a379f1`
 
 ### Export conditions
 
@@ -1092660,8 +1093021,8 @@ export declare class NURBSVolume {
 
 ## @aura3d/math/three
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/math@6.4.2#contents-sha256=d93e473385bba78c05e7409172b38286d838c2bac7398eece55159b357400a67`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/math@6.5.0#contents-sha256=65cadf4c883bafec3ee7647555e36018c963d789474071fd8f63753014a379f1`
 
 ### Export conditions
 
@@ -1095199,8 +1095560,8 @@ export {};
 
 ## @aura3d/mcp
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/mcp@6.4.2#contents-sha256=0de75be4c91851fddd59f570e1a69030b031fa4c9be221906df997e26697b4d1`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/mcp@6.5.0#contents-sha256=f99ce506d8cdf4d585e9b339b81a6f665b466f65a0a6c5a43419b436a663450d`
 
 ### Export conditions
 
@@ -1095715,8 +1096076,8 @@ export declare function runProfileScene(options: ProfileSceneOptions): Promise<P
 
 ## @aura3d/navigation-recast
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/navigation-recast@6.4.2#contents-sha256=2c09f399eae6c59cdef84a013d40da42fd2b376b86e9e70e4ce7de2202c9f657`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/navigation-recast@6.5.0#contents-sha256=923324c63571e2a68f080337908d0c43b360f3139903882dea8e8e4c22068516`
 
 ### Export conditions
 
@@ -1095846,8 +1096207,8 @@ export declare function createRecastNavigation({ moduleLoader, generatorLoader }
 
 ## @aura3d/physics
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/physics@6.4.2#contents-sha256=fb80b06e1af5ed4a463dc534e170948a73fe90bbf72615e25403a7031ac7f6c6`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/physics@6.5.0#contents-sha256=586684aad2e1f0c698615e4d5efc1bc72a2257d1fa9d4b645101195724664a85`
 
 ### Export conditions
 
@@ -1100600,8 +1100961,8 @@ export declare class PacejkaVehicleController {
 
 ## @aura3d/physics-rapier
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/physics-rapier@6.4.2#contents-sha256=a979134114a168569a8791a9709bf35e71e5bfe70f3be4e3f65c20cc65ef8bb3`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/physics-rapier@6.5.0#contents-sha256=9d3c79426cbfeb8f57ef673b25f2ee2e215617546f27a30460ab4a202f09211f`
 
 ### Export conditions
 
@@ -1101095,8 +1101456,8 @@ export declare function createCollidersFromSidecar(world: RapierPhysicsWorld, so
 
 ## @aura3d/physics-rapier/runtime
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/physics-rapier@6.4.2#contents-sha256=a979134114a168569a8791a9709bf35e71e5bfe70f3be4e3f65c20cc65ef8bb3`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/physics-rapier@6.5.0#contents-sha256=9d3c79426cbfeb8f57ef673b25f2ee2e215617546f27a30460ab4a202f09211f`
 
 ### Export conditions
 
@@ -1101545,8 +1101906,8 @@ export declare function createRapierPhysicsSync(options?: Omit<RapierPhysicsOpti
 
 ## @aura3d/physics/solverless
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/physics@6.4.2#contents-sha256=fb80b06e1af5ed4a463dc534e170948a73fe90bbf72615e25403a7031ac7f6c6`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/physics@6.5.0#contents-sha256=586684aad2e1f0c698615e4d5efc1bc72a2257d1fa9d4b645101195724664a85`
 
 ### Export conditions
 
@@ -1105435,8 +1105796,8 @@ export declare class PhysicsWorld {
 
 ## @aura3d/physics/world
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/physics@6.4.2#contents-sha256=fb80b06e1af5ed4a463dc534e170948a73fe90bbf72615e25403a7031ac7f6c6`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/physics@6.5.0#contents-sha256=586684aad2e1f0c698615e4d5efc1bc72a2257d1fa9d4b645101195724664a85`
 
 ### Export conditions
 
@@ -1105699,8 +1106060,8 @@ export declare const physicsLoadMode: "eager" | "on-demand" | "stripped";
 
 ## @aura3d/product-studio
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/product-studio@6.4.2#contents-sha256=bbce0f996ee6e2de1bd9f3269304fbef8bb7262eaf1331b5bd287bd40fafeee9`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/product-studio@6.5.0#contents-sha256=d52a1e49dfc25a042d3c28b6ba43160db38107f1c6d6ca6afcce244f3c48c06d`
 
 ### Export conditions
 
@@ -1105981,8 +1106342,8 @@ export interface ProductStudio {
 
 ## @aura3d/react
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/react@6.4.2#contents-sha256=95ee123da195447513af96b8866ff749b155c8bad61372a376d05963ed26e2af`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/react@6.5.0#contents-sha256=03df40e25d68d1455c8f872476b24a31fe5844cb5b36a4c6e45a22a6d3fcfc73`
 
 ### Export conditions
 
@@ -1106375,8 +1106736,8 @@ export {};
 
 ## @aura3d/rendering
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1107137,6 +1107498,11 @@ export interface RenderShaderProgram extends DisposableResource {
     readonly label: string;
     readonly marker: string;
     readonly reflection: ShaderReflection;
+    /**
+     * False when the executed stages never read `u_shadowMapPacked` although the reflection declares it (a hand-written
+     * WGSL twin of a GLSL shader that includes `a3d_shadow`). Unset: the reflection decides.
+     */
+    readonly clampsPackedSunMap?: boolean;
 }
 export interface ShaderCompilationDiagnostic {
     readonly stage: "vertex" | "fragment";
@@ -1112378,6 +1112744,8 @@ export declare class Renderer {
     copyInspectedOutput(viewId: string | number): Promise<Uint8Array>;
     /** Bounded inspection history, including delayed, explicitly partial view GPU timings. */
     getFrameInspectionHistory(): readonly RendererFrameInspection[];
+    /** Velocity and reactive surfaces of the temporal effects, from the scene that was just drawn. */
+    private drawDeferredMotion;
     private executeSceneSamples;
     private executeInspectedGraph;
     private executeInspectedGraphScoped;
@@ -1135300,9 +1135668,10 @@ export interface AuraQualityTierSettings {
  * 33.3 on mobile.
  *
  * `postAntiAlias` is the tier's `auto` anti-aliasing (CCR-03-4): Low runs FXAA;
- * Medium, High and Ultra run TAA from renderer-owned per-object velocity, and
- * `msaaSamples: 4` is their fallback when velocity coverage fails or the
- * forward target is pinned multisampled (`resolvePostAntiAlias`).
+ * Medium and High draw a 4x MSAA target and need no post pass; Ultra runs TAA
+ * with MSAA as its fallback. On the other tiers TAA is opt-in
+ * (`effects: { antiAlias: "taa" }`): it adds a velocity pass and draws every
+ * object that moved a second time.
  */
 export declare const QUALITY_TIERS: Readonly<Record<AuraQualityTier, AuraQualityTierSettings>>;
 /** Validates every override key; any invalid value throws QUALITY_OVERRIDE_INVALID:<field>. */
@@ -1136914,6 +1137283,8 @@ export interface ShadowSystemFrame {
      */
     /** Visible receivers for virtual-shadow-map page allocation (`config.vsm`); absent marks whole frustum slices. */
     readonly vsmReceivers?: readonly RenderItem[];
+    /** `VirtualClipmapFrameInput.singleLevelReceiver` for `vsmReceivers`. */
+    readonly vsmSingleLevelReceiver?: (item: RenderItem) => boolean;
     readonly cascadeUse?: {
         readonly receivers: readonly RenderItem[];
         /** What the forward pass gets as `cameraViewMatrix` / `cameraPosition` (see `CascadeUseCamera`). */
@@ -1139316,6 +1139687,8 @@ export interface VelocityMotionInputs extends MotionPositionPair {
     readonly previousModel: Float32Array;
     readonly previousMorphWeights?: Float32Array;
     readonly previousInstanceTransforms?: Float32Array;
+    /** The instances have the previous frame's matrices. */
+    readonly instancesUnchanged?: boolean;
     readonly previousJointMatrices?: Float32Array;
     readonly poseUnavailable: boolean;
 }
@@ -1139823,8 +1140196,8 @@ export declare const POST_TONE_OPERATORS: readonly Exclude<AuraToneOperator, "no
  * sample count from the C-27 tier row, the authored `effects.antiAlias` mode
  * and two runtime facts: rendered pixel count and C-14 velocity coverage.
  * Rules (PRD-03 §6.5):
- *  - The C-27 `postAntiAlias: "taa"` tiers (Medium, High, Ultra) resolve `auto`
- *    to TAA and fall back to MSAA 4x (below the pixel guard, ≤ 2.4 Mpx) or SMAA
+ *  - Medium and High resolve `auto` to MSAA 4x. The C-27 `postAntiAlias: "taa"`
+ *    tier (Ultra) resolves it to TAA and falls back to MSAA 4x (below the pixel guard, ≤ 2.4 Mpx) or SMAA
  *    1x when velocity coverage fails, with reason `TAA_VELOCITY_COVERAGE`.
  *  - TAA needs every item that moved since last frame to carry C-14 history;
  *    static scenes (moving === 0) always qualify.
@@ -1156995,8 +1157368,8 @@ export declare const SHADOW_ATLAS_FAIL_OPEN_GLSL = "#version 300 es\nprecision h
 
 ## @aura3d/rendering/contracts
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1158490,9 +1158863,10 @@ export interface AuraQualityTierSettings {
  * 33.3 on mobile.
  *
  * `postAntiAlias` is the tier's `auto` anti-aliasing (CCR-03-4): Low runs FXAA;
- * Medium, High and Ultra run TAA from renderer-owned per-object velocity, and
- * `msaaSamples: 4` is their fallback when velocity coverage fails or the
- * forward target is pinned multisampled (`resolvePostAntiAlias`).
+ * Medium and High draw a 4x MSAA target and need no post pass; Ultra runs TAA
+ * with MSAA as its fallback. On the other tiers TAA is opt-in
+ * (`effects: { antiAlias: "taa" }`): it adds a velocity pass and draws every
+ * object that moved a second time.
  */
 export declare const QUALITY_TIERS: Readonly<Record<AuraQualityTier, AuraQualityTierSettings>>;
 /** Validates every override key; any invalid value throws QUALITY_OVERRIDE_INVALID:<field>. */
@@ -1159155,8 +1159529,8 @@ export declare function xrDepthFragment(format: "luminance-alpha" | "float32" | 
 
 ## @aura3d/rendering/contracts/atmosphere
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1159200,8 +1159574,8 @@ export {};
 
 ## @aura3d/rendering/contracts/blend
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1159245,8 +1159619,8 @@ export declare function renderStateKey(state: RenderCommandState): number;
 
 ## @aura3d/rendering/contracts/core
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1159316,8 +1159690,8 @@ export declare function createRegistry<E extends RegistryEntry>(name: string): R
 
 ## @aura3d/rendering/contracts/deform
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1159369,8 +1159743,8 @@ export declare function buildMorphTargetTexture(item: import("./renderItem.js").
 
 ## @aura3d/rendering/contracts/device
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1159455,8 +1159829,8 @@ export declare const renderTargetPoolSlot: ContractSlot<(device: RenderDevice) =
 
 ## @aura3d/rendering/contracts/environment
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1159535,8 +1159909,8 @@ export declare const PRD02_IBL_FEATURE: "prd02.ibl";
 
 ## @aura3d/rendering/contracts/flags.state
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1159565,8 +1159939,8 @@ export declare const REMOVED_QR_FLAGS: readonly QrFlagName[];
 
 ## @aura3d/rendering/contracts/frameGraph
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1159710,8 +1160084,8 @@ export {};
 
 ## @aura3d/rendering/contracts/frameUniforms
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1159768,8 +1160142,8 @@ export declare const frameUniformsSlot: ContractSlot<(device: RenderDevice) => F
 
 ## @aura3d/rendering/contracts/geometry
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1159816,8 +1160190,8 @@ export declare const instanceBufferSlot: ContractSlot<(device: RenderDevice, cap
 
 ## @aura3d/rendering/contracts/index
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1161311,9 +1161685,10 @@ export interface AuraQualityTierSettings {
  * 33.3 on mobile.
  *
  * `postAntiAlias` is the tier's `auto` anti-aliasing (CCR-03-4): Low runs FXAA;
- * Medium, High and Ultra run TAA from renderer-owned per-object velocity, and
- * `msaaSamples: 4` is their fallback when velocity coverage fails or the
- * forward target is pinned multisampled (`resolvePostAntiAlias`).
+ * Medium and High draw a 4x MSAA target and need no post pass; Ultra runs TAA
+ * with MSAA as its fallback. On the other tiers TAA is opt-in
+ * (`effects: { antiAlias: "taa" }`): it adds a velocity pass and draws every
+ * object that moved a second time.
  */
 export declare const QUALITY_TIERS: Readonly<Record<AuraQualityTier, AuraQualityTierSettings>>;
 /** Validates every override key; any invalid value throws QUALITY_OVERRIDE_INVALID:<field>. */
@@ -1161976,8 +1162351,8 @@ export declare function xrDepthFragment(format: "luminance-alpha" | "float32" | 
 
 ## @aura3d/rendering/contracts/materialLobes
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1162044,8 +1162419,8 @@ export declare function potentiallyActiveMaterialLobes(flags: QrFlags): readonly
 
 ## @aura3d/rendering/contracts/output
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1162140,8 +1162515,8 @@ export declare function probeHdrTargetFormat(device: RenderDevice): HdrTargetFor
 
 ## @aura3d/rendering/contracts/particles
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1162239,8 +1162614,8 @@ export declare const PARTICLE_PROGRAM_DEFINES: readonly ["PARTICLE_SOURCE", "STR
 
 ## @aura3d/rendering/contracts/post
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1162446,8 +1162821,8 @@ export interface PostPipelineOptions {
 
 ## @aura3d/rendering/contracts/program
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1162704,8 +1163079,8 @@ export declare function isUvSetIndex(value: unknown): value is UvSetIndex;
 
 ## @aura3d/rendering/contracts/quality
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1162778,9 +1163153,10 @@ export interface AuraQualityTierSettings {
  * 33.3 on mobile.
  *
  * `postAntiAlias` is the tier's `auto` anti-aliasing (CCR-03-4): Low runs FXAA;
- * Medium, High and Ultra run TAA from renderer-owned per-object velocity, and
- * `msaaSamples: 4` is their fallback when velocity coverage fails or the
- * forward target is pinned multisampled (`resolvePostAntiAlias`).
+ * Medium and High draw a 4x MSAA target and need no post pass; Ultra runs TAA
+ * with MSAA as its fallback. On the other tiers TAA is opt-in
+ * (`effects: { antiAlias: "taa" }`): it adds a velocity pass and draws every
+ * object that moved a second time.
  */
 export declare const QUALITY_TIERS: Readonly<Record<AuraQualityTier, AuraQualityTierSettings>>;
 /** Validates every override key; any invalid value throws QUALITY_OVERRIDE_INVALID:<field>. */
@@ -1162838,8 +1163214,8 @@ export declare class StubQualityController implements AuraQualityController {
 
 ## @aura3d/rendering/contracts/rendererFactory
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1162926,8 +1163302,8 @@ export declare const resourceRegistrySlot: ContractSlot<() => ResourceRegistryLi
 
 ## @aura3d/rendering/contracts/renderItem
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1163162,8 +1163538,8 @@ export interface RenderItem {
 
 ## @aura3d/rendering/contracts/renderSource
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1163292,8 +1163668,8 @@ export interface RenderSource {
 
 ## @aura3d/rendering/contracts/sampling
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1163353,8 +1163729,8 @@ export declare const LIGHTING_SAMPLER_DROP_ORDER: readonly ["contact-shadow", "i
 
 ## @aura3d/rendering/contracts/shaders/CurveModifier
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1163372,8 +1163748,8 @@ export declare function curveModifierShaders(pass: AuraCurvePass): ShaderSources
 
 ## @aura3d/rendering/contracts/shaders/OutlineCutout
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1163398,8 +1163774,8 @@ export declare function outlineCutoutShaders(mapped: boolean): {
 
 ## @aura3d/rendering/contracts/shaders/PixelSceneOutput
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1163424,8 +1163800,8 @@ export declare function pixelSceneShaders(texture: boolean, snap: boolean): {
 
 ## @aura3d/rendering/contracts/shaders/XRDepth
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1163442,8 +1163818,8 @@ export declare function xrDepthFragment(format: "luminance-alpha" | "float32" | 
 
 ## @aura3d/rendering/contracts/shadows
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1163556,8 +1163932,8 @@ export interface LocalShadowAtlasConfig {
 
 ## @aura3d/rendering/contracts/structuralMemo
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1163596,8 +1163972,8 @@ export declare class StructuralMemo<V> {
 
 ## @aura3d/rendering/contracts/testing/ChunkHarness
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1163629,8 +1164005,8 @@ export declare function buildChunkHarnessProgram(chunks: readonly ShaderChunk[],
 
 ## @aura3d/rendering/contracts/textureFormats
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1163662,8 +1164038,8 @@ export declare function resolveCompressedTextureFormatSlot(): ContractSlot<(form
 
 ## @aura3d/rendering/contracts/uvSets
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1163686,8 +1164062,8 @@ export declare function isUvSetIndex(value: unknown): value is UvSetIndex;
 
 ## @aura3d/rendering/contracts/velocity
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1163758,8 +1164134,8 @@ export declare function resetTemporalHistory(reason: TemporalResetReason, target
 
 ## @aura3d/rendering/engine-shaders
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1163825,8 +1164201,8 @@ export declare const PT_COPY_FRAGMENT_GLSL_TEMPLATE: (ptMarker: unknown) => stri
 
 ## @aura3d/rendering/extension-scalar-atlas
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1163866,8 +1164242,8 @@ export declare function createExtensionScalarAtlas(inputs: Readonly<Partial<Reco
 
 ## @aura3d/rendering/lanes
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1164903,6 +1165279,8 @@ export interface ShadowSystemFrame {
      */
     /** Visible receivers for virtual-shadow-map page allocation (`config.vsm`); absent marks whole frustum slices. */
     readonly vsmReceivers?: readonly RenderItem[];
+    /** `VirtualClipmapFrameInput.singleLevelReceiver` for `vsmReceivers`. */
+    readonly vsmSingleLevelReceiver?: (item: RenderItem) => boolean;
     readonly cascadeUse?: {
         readonly receivers: readonly RenderItem[];
         /** What the forward pass gets as `cameraViewMatrix` / `cameraPosition` (see `CascadeUseCamera`). */
@@ -1167472,6 +1167850,8 @@ export interface VelocityMotionInputs extends MotionPositionPair {
     readonly previousModel: Float32Array;
     readonly previousMorphWeights?: Float32Array;
     readonly previousInstanceTransforms?: Float32Array;
+    /** The instances have the previous frame's matrices. */
+    readonly instancesUnchanged?: boolean;
     readonly previousJointMatrices?: Float32Array;
     readonly poseUnavailable: boolean;
 }
@@ -1167979,8 +1168359,8 @@ export declare const POST_TONE_OPERATORS: readonly Exclude<AuraToneOperator, "no
  * sample count from the C-27 tier row, the authored `effects.antiAlias` mode
  * and two runtime facts: rendered pixel count and C-14 velocity coverage.
  * Rules (PRD-03 §6.5):
- *  - The C-27 `postAntiAlias: "taa"` tiers (Medium, High, Ultra) resolve `auto`
- *    to TAA and fall back to MSAA 4x (below the pixel guard, ≤ 2.4 Mpx) or SMAA
+ *  - Medium and High resolve `auto` to MSAA 4x. The C-27 `postAntiAlias: "taa"`
+ *    tier (Ultra) resolves it to TAA and falls back to MSAA 4x (below the pixel guard, ≤ 2.4 Mpx) or SMAA
  *    1x when velocity coverage fails, with reason `TAA_VELOCITY_COVERAGE`.
  *  - TAA needs every item that moved since last frame to carry C-14 history;
  *    static scenes (moving === 0) always qualify.
@@ -1172703,8 +1173083,8 @@ export {};
 
 ## @aura3d/rendering/lighting
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1174506,9 +1174886,20 @@ export interface GpuTraceEncoder {
     copyTextureToBuffer?(source: object, destination: object, size: readonly number[]): void;
     copyBufferToTexture(source: object, destination: object, size: readonly number[]): void;
     copyBufferToBuffer(source: GpuTraceBuffer, sourceOffset: number, destination: GpuTraceBuffer, destinationOffset: number, size: number): void;
+    resolveQuerySet?(querySet: unknown, first: number, count: number, destination: GpuTraceBuffer, offset: number): void;
     finish(): unknown;
 }
 export interface GpuTraceDevice {
+    readonly features?: {
+        has(name: string): boolean;
+    };
+    createQuerySet?(descriptor: {
+        type: "timestamp";
+        count: number;
+        label?: string;
+    }): {
+        destroy(): void;
+    };
     readonly limits?: Readonly<Record<string, number>>;
     readonly lost?: Promise<unknown>;
     createBuffer(descriptor: {
@@ -1174609,8 +1175000,16 @@ export declare class GpuSceneTracer {
     private lostReason;
     private atlasLayout;
     private disposed;
-    /** Milliseconds from the last GI submit to its GPU completion (`onSubmittedWorkDone`), or null before the first. */
+    /**
+     * GPU milliseconds of the last measured frame's GI compute passes (timestamp queries). A device without
+     * `timestamp-query` reports the time from the GI submit until the queue drained, which also contains the frame's other
+     * GPU work: `gpuTiming` says which. Null before the first result.
+     */
     lastGpuMs: number | null;
+    /** What `lastGpuMs` measures. */
+    readonly gpuTiming: "timestamp" | "queue-completion";
+    private timer;
+    private timedPasses;
     /** Dispatches recorded in the last submitted frame (kernel entry point and workgroup grid). */
     lastDispatches: {
         readonly kernel: string;
@@ -1174650,6 +1175049,10 @@ export declare class GpuSceneTracer {
     sceneGroup(pipeline: GpuTracePipeline): unknown;
     /** The frame's compute pass (opened on first use). */
     computePass(): GpuTracePass;
+    /** Timestamp writes for the next compute pass; none while the previous measurement is still being read. */
+    private timedPass;
+    /** Resolve this frame's pass timestamps and read them back without stalling. */
+    private readTimer;
     /** Record a 1D dispatch of `count` invocations. */
     dispatch(kernel: string, pipeline: GpuTracePipeline, groups: readonly unknown[], count: number): void;
     /** Record a dispatch of exactly `workgroups` groups (one per probe). */
@@ -1174789,8 +1175192,8 @@ export declare class GpuLightmapGather {
 
 ## @aura3d/rendering/neural-pbr-compression
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1175129,8 +1175532,8 @@ export declare function createNeuralPbrShaderSpec(options: NeuralPbrOptionsInput
 
 ## @aura3d/rendering/procedural-soundscape
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1175260,8 +1175663,8 @@ export declare class ProceduralSoundscape {
 
 ## @aura3d/rendering/production-runtime
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1176705,6 +1177108,8 @@ export declare class Renderer {
     copyInspectedOutput(viewId: string | number): Promise<Uint8Array>;
     /** Bounded inspection history, including delayed, explicitly partial view GPU timings. */
     getFrameInspectionHistory(): readonly RendererFrameInspection[];
+    /** Velocity and reactive surfaces of the temporal effects, from the scene that was just drawn. */
+    private drawDeferredMotion;
     private executeSceneSamples;
     private executeInspectedGraph;
     private executeInspectedGraphScoped;
@@ -1179388,8 +1179793,8 @@ export declare function createNativeFrameGraphBindings(options: NativeFrameGraph
 
 ## @aura3d/rendering/reference
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1180171,8 +1180576,8 @@ export declare function createCinematicDepthHazePass(options?: Partial<Omit<Cine
 
 ## @aura3d/rendering/reflection-surfaces
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1180580,8 +1180985,8 @@ export {};
 
 ## @aura3d/rendering/shader-graph
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1181214,8 +1181619,8 @@ export {};
 
 ## @aura3d/rendering/volumetrics
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1181852,8 +1182257,8 @@ export declare function compileVolumeSample(graph: VolumeSampleGraph, target: Sh
 
 ## @aura3d/rendering/webgpu
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1185467,8 +1185872,8 @@ export declare function drawMeshletsWebGL2(gl: Pick<WebGL2RenderingContext, "TRI
 
 ## @aura3d/rendering/wireframe-edges
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1185506,8 +1185911,8 @@ export declare function wireframeStrokeGeometry(input: WireframeInput): Wirefram
 
 ## @aura3d/rendering/world
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/rendering@6.4.2#contents-sha256=d41c4aeaf11c4a1bfde169bf0d3c84a21ffd93f2b9c2e64a49b23076779e555a`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
 
 ### Export conditions
 
@@ -1187248,7 +1187653,7 @@ export declare const a3d_prd10_grass: ShaderChunk;
 import type { PortableShaderBinding, ShaderSources } from "../../../RenderDevice.js";
 /** Uniforms and textures of the Path S grass program. */
 export declare const GRASS_PATH_S_PORTABLE_BINDINGS: readonly PortableShaderBinding[];
-export declare const GRASS_PATH_S_VERT_GLSL = "#version 300 es\n// prd10.grass \u2014 RenderDevice shader marker\nprecision highp float;\nprecision highp int;\nin vec2 a_blade;\nuniform mat4 u_viewProjection;\nuniform vec3 u_cameraPosition;\nuniform vec4 u_grassChunk;       // chunk origin xz, chunk size, seed\nuniform float u_grassBladeCount;\nuniform float u_grassRadius;\nuniform float u_grassBladeHeight;\nuniform float u_grassBladeWidth;\nuniform vec4 u_terrain;          // terrain origin xz, size xz\nuniform float u_heightScale;\nuniform vec2 u_heightTexSize;\nuniform highp sampler2D u_height;\nuniform vec4 u_windDirStrength;  // dir xz, strength, time (s)\nuniform vec4 u_windGust;         // gust strength, 1 / gust scale\nuniform vec4 u_grassColor;       // base rgb, tip mix\nuniform vec3 u_tipColor;\nuniform float u_cards;\nout vec3 v_color;\nout vec2 v_uv;\n\nfloat heightBilinear(vec2 xz) {\n  vec2 uv = (xz - u_terrain.xy) / u_terrain.zw;\n  vec2 p = uv * (u_heightTexSize - 1.0);\n  ivec2 i = ivec2(floor(p));\n  ivec2 hi = ivec2(u_heightTexSize) - ivec2(1);\n  vec2 f = fract(p);\n  float h00 = texelFetch(u_height, clamp(i, ivec2(0), hi), 0).r;\n  float h10 = texelFetch(u_height, clamp(i + ivec2(1, 0), ivec2(0), hi), 0).r;\n  float h01 = texelFetch(u_height, clamp(i + ivec2(0, 1), ivec2(0), hi), 0).r;\n  float h11 = texelFetch(u_height, clamp(i + ivec2(1, 1), ivec2(0), hi), 0).r;\n  return mix(mix(h00, h10, f.x), mix(h01, h11, f.x), f.y) * u_heightScale;\n}\n\nvec4 grassHash(uint seed, uint i) {\n  uint h = i * 1013904223u + seed * 1664525u + 374761393u;\n  h ^= h >> 16u; h *= 2246822519u; h ^= h >> 13u; h *= 3266489917u; h ^= h >> 16u;\n  uvec4 v = uvec4(h, h * 3266489917u + 1u, h ^ 668265263u, h * 374761393u);\n  return vec4(v >> 8u) * (1.0 / 16777216.0);\n}\n\nvoid main() {\n  float fi = float(gl_InstanceID);\n  vec4 h = grassHash(uint(abs(u_grassChunk.w)), uint(gl_InstanceID));\n  float n = max(1.0, ceil(sqrt(u_grassBladeCount)));\n  vec2 cell = vec2(mod(fi, n), floor(fi / n)) / n;\n  vec2 xz = u_grassChunk.xy + (cell + (h.xy * 0.9 + 0.05) / n) * u_grassChunk.z;\n  float yaw = h.z * 6.2831853;\n  float height = u_grassBladeHeight * (0.6 + 0.8 * h.w);\n  float bend = 0.15 + 0.35 * h.y;\n  float phase = h.x * 6.2831853;\n  vec2 tuv = (xz - u_terrain.xy) / u_terrain.zw;\n  bool inside = tuv.x >= 0.0 && tuv.y >= 0.0 && tuv.x <= 1.0 && tuv.y <= 1.0;\n  float d = distance(u_cameraPosition.xz, xz);\n  if (!inside || d > u_grassRadius * (0.5 + 0.5 * h.w) || fi >= u_grassBladeCount) height = 0.0;\n  vec3 root = vec3(xz.x, heightBilinear(xz), xz.y);\n  float t;\n  vec3 p;\n  if (u_cards > 0.5) {\n    t = a_blade.y;\n    vec3 toCam = vec3(u_cameraPosition.x - root.x, 0.0, u_cameraPosition.z - root.z);\n    vec3 fwd = length(toCam) > 1e-4 ? normalize(toCam) : vec3(0.0, 0.0, 1.0);\n    vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), fwd));\n    p = root + right * (a_blade.x * u_grassBladeWidth * 3.0) + vec3(0.0, t * height, 0.0);\n  } else {\n    t = a_blade.x;\n    vec2 facing = vec2(cos(yaw), sin(yaw));\n    vec2 side = vec2(-facing.y, facing.x);\n    vec2 lean = facing * bend * t * t;\n    p = vec3(root.x + lean.x * height, root.y + t * height, root.z + lean.y * height);\n    p.xz += side * (u_grassBladeWidth * mix(1.0, 0.05, t * t) * a_blade.y);\n  }\n  // Analytic wind: travelling gust bands plus per-blade sway, quadratic toward the tip.\n  vec2 dir = u_windDirStrength.xy;\n  float strength = u_windDirStrength.z;\n  float time = u_windDirStrength.w;\n  float gust = (0.5 + 0.5 * sin(dot(root.xz, dir) * max(u_windGust.y, 1e-3) * 6.2831853 - time * 1.7)) * u_windGust.x;\n  float sway = sin(time * (1.1 + h.y) + dot(root.xz, vec2(0.37, 0.71)) + phase) * 0.25 * strength;\n  vec2 windOffset = dir * (strength + gust + sway) * t * t * 0.35 * height;\n  p.xz += windOffset;\n  p.y -= dot(windOffset, windOffset) * 0.5 / max(height, 0.01);\n  v_uv = u_cards > 0.5 ? a_blade : vec2(a_blade.y, t);\n  v_color = mix(u_grassColor.rgb, u_tipColor, t * u_grassColor.a);\n  gl_Position = u_viewProjection * vec4(p, 1.0);\n}\n";
+export declare const GRASS_PATH_S_VERT_GLSL = "#version 300 es\n// prd10.grass \u2014 RenderDevice shader marker\nprecision highp float;\nprecision highp int;\nin vec2 a_blade;\nuniform mat4 u_viewProjection;\nuniform vec3 u_cameraPosition;\nuniform vec4 u_grassChunk;       // chunk origin xz, chunk size, seed\nuniform float u_grassBladeCount;\nuniform float u_grassRadius;\nuniform vec2 u_grassBladeHeight;   // shortest, tallest (m)\nuniform float u_grassBladeWidth;\nuniform vec4 u_terrain;          // terrain origin xz, size xz\nuniform float u_heightScale;\nuniform vec2 u_heightTexSize;\nuniform highp sampler2D u_height;\nuniform vec2 u_grassMaskSize;\nuniform highp sampler2D u_grassMask; // r < 0.5: bare ground\nuniform vec4 u_windDirStrength;  // dir xz, strength, time (s)\nuniform vec4 u_windGust;         // gust strength, 1 / gust scale\nuniform vec4 u_grassColor;       // base rgb, tip mix\nuniform vec3 u_tipColor;\nuniform float u_cards;\nout vec3 v_color;\nout vec2 v_uv;\n\nfloat heightBilinear(vec2 xz) {\n  vec2 uv = (xz - u_terrain.xy) / u_terrain.zw;\n  vec2 p = uv * (u_heightTexSize - 1.0);\n  ivec2 i = ivec2(floor(p));\n  ivec2 hi = ivec2(u_heightTexSize) - ivec2(1);\n  vec2 f = fract(p);\n  float h00 = texelFetch(u_height, clamp(i, ivec2(0), hi), 0).r;\n  float h10 = texelFetch(u_height, clamp(i + ivec2(1, 0), ivec2(0), hi), 0).r;\n  float h01 = texelFetch(u_height, clamp(i + ivec2(0, 1), ivec2(0), hi), 0).r;\n  float h11 = texelFetch(u_height, clamp(i + ivec2(1, 1), ivec2(0), hi), 0).r;\n  return mix(mix(h00, h10, f.x), mix(h01, h11, f.x), f.y) * u_heightScale;\n}\n\nvec4 grassHash(uint seed, uint i) {\n  uint h = i * 1013904223u + seed * 1664525u + 374761393u;\n  h ^= h >> 16u; h *= 2246822519u; h ^= h >> 13u; h *= 3266489917u; h ^= h >> 16u;\n  uvec4 v = uvec4(h, h * 3266489917u + 1u, h ^ 668265263u, h * 374761393u);\n  return vec4(v >> 8u) * (1.0 / 16777216.0);\n}\n\nvoid main() {\n  float fi = float(gl_InstanceID);\n  vec4 h = grassHash(uint(abs(u_grassChunk.w)), uint(gl_InstanceID));\n  float n = max(1.0, ceil(sqrt(u_grassBladeCount)));\n  vec2 cell = vec2(mod(fi, n), floor(fi / n)) / n;\n  vec2 xz = u_grassChunk.xy + (cell + (h.xy * 0.9 + 0.05) / n) * u_grassChunk.z;\n  float yaw = h.z * 6.2831853;\n  float height = mix(u_grassBladeHeight.x, u_grassBladeHeight.y, h.w);\n  float bend = 0.15 + 0.35 * h.y;\n  float phase = h.x * 6.2831853;\n  vec2 tuv = (xz - u_terrain.xy) / u_terrain.zw;\n  bool inside = tuv.x >= 0.0 && tuv.y >= 0.0 && tuv.x <= 1.0 && tuv.y <= 1.0;\n  float d = distance(u_cameraPosition.xz, xz);\n  bool bare = inside && texelFetch(u_grassMask, ivec2(min(tuv * u_grassMaskSize, u_grassMaskSize - 1.0)), 0).r < 0.5;\n  if (!inside || bare || d > u_grassRadius * (0.5 + 0.5 * h.w) || fi >= u_grassBladeCount) height = 0.0;\n  vec3 root = vec3(xz.x, heightBilinear(xz), xz.y);\n  float t;\n  vec3 p;\n  if (u_cards > 0.5) {\n    t = a_blade.y;\n    vec3 toCam = vec3(u_cameraPosition.x - root.x, 0.0, u_cameraPosition.z - root.z);\n    vec3 fwd = length(toCam) > 1e-4 ? normalize(toCam) : vec3(0.0, 0.0, 1.0);\n    vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), fwd));\n    p = root + right * (a_blade.x * u_grassBladeWidth * 3.0) + vec3(0.0, t * height, 0.0);\n  } else {\n    t = a_blade.x;\n    vec2 facing = vec2(cos(yaw), sin(yaw));\n    vec2 side = vec2(-facing.y, facing.x);\n    vec2 lean = facing * bend * t * t;\n    p = vec3(root.x + lean.x * height, root.y + t * height, root.z + lean.y * height);\n    p.xz += side * (u_grassBladeWidth * mix(1.0, 0.05, t * t) * a_blade.y);\n  }\n  // Analytic wind: travelling gust bands plus per-blade sway, quadratic toward the tip.\n  vec2 dir = u_windDirStrength.xy;\n  float strength = u_windDirStrength.z;\n  float time = u_windDirStrength.w;\n  float gust = (0.5 + 0.5 * sin(dot(root.xz, dir) * max(u_windGust.y, 1e-3) * 6.2831853 - time * 1.7)) * u_windGust.x;\n  float sway = sin(time * (1.1 + h.y) + dot(root.xz, vec2(0.37, 0.71)) + phase) * 0.25 * strength;\n  vec2 windOffset = dir * (strength + gust + sway) * t * t * 0.35 * height;\n  p.xz += windOffset;\n  p.y -= dot(windOffset, windOffset) * 0.5 / max(height, 0.01);\n  v_uv = u_cards > 0.5 ? a_blade : vec2(a_blade.y, t);\n  v_color = mix(u_grassColor.rgb, u_tipColor, t * u_grassColor.a);\n  gl_Position = u_viewProjection * vec4(p, 1.0);\n}\n";
 export declare const GRASS_PATH_S_FRAG_GLSL = "#version 300 es\n// prd10.grass \u2014 RenderDevice shader marker\nprecision highp float;\nin vec3 v_color;\nin vec2 v_uv;\nuniform float u_cards;\nout vec4 o_color;\nvoid main() {\n  float t = v_uv.y;\n  // Card: taper to a point at the top (alpha-tested silhouette).\n  if (u_cards > 0.5 && abs(v_uv.x) > 1.0 - t) discard;\n  float ao = mix(0.45, 1.0, t);\n  o_color = vec4(v_color * ao, 1.0);\n}\n";
 export declare const GRASS_PATH_S_VERT_WGSL: string;
 export declare const GRASS_PATH_S_FRAG_WGSL = "\n// prd10.grass \u2014 RenderDevice shader marker (WGSL twin of GRASS_PATH_S_FRAG_GLSL)\n/* @aura3d-bindings */\n\nstruct GrassVarying {\n  @builtin(position) position: vec4<f32>,\n  @location(0) color: vec3<f32>,\n  @location(1) uv: vec2<f32>,\n};\n\n@fragment\nfn fs_main(in: GrassVarying) -> @location(0) vec4<f32> {\n  let t = in.uv.y;\n  if (aura.u_cards > 0.5 && abs(in.uv.x) > 1.0 - t) { discard; }\n  let ao = mix(0.45, 1.0, t);\n  return vec4<f32>(in.color * ao, 1.0);\n}\n";
@@ -1192964,8 +1193369,8 @@ export declare function simplifyProceduralTreeForLod(tree: ProceduralTreeGeometr
 
 ## @aura3d/scene
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/scene@6.4.2#contents-sha256=f94559565c7e2639f9fed3e2ef212e5da4ad880d6d5e7c8d5b5863d95b23ffc1`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/scene@6.5.0#contents-sha256=0d24c7f18ecd752ab77aa7f887a5b29d568fcc34b748f1b7ccfcf66ba4d8d290`
 
 ### Export conditions
 
@@ -1195735,8 +1196140,8 @@ export declare function validatedFog(fog: SceneFogSettings): SceneFogSettings;
 
 ## @aura3d/scene/math
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/scene@6.4.2#contents-sha256=f94559565c7e2639f9fed3e2ef212e5da4ad880d6d5e7c8d5b5863d95b23ffc1`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/scene@6.5.0#contents-sha256=0d24c7f18ecd752ab77aa7f887a5b29d568fcc34b748f1b7ccfcf66ba4d8d290`
 
 ### Export conditions
 
@@ -1195820,8 +1196225,8 @@ export declare function decomposeMat4(matrix: Readonly<Mat4>): {
 
 ## @aura3d/scripting
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/scripting@6.4.2#contents-sha256=0f68c60a0b0f151bfb9a6c668fa124df0c140493843c72e1bd2a6407d9e989e5`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/scripting@6.5.0#contents-sha256=d49390f2c01c5c078112e24f30de6763fffb84591e21536fbef93e62a4e6a567`
 
 ### Export conditions
 
@@ -1197001,8 +1197406,8 @@ export declare function validateNode(node: VisualNode): readonly string[];
 
 ## @aura3d/workflows
 
-- Version: `6.4.2`
-- Packed identity: `archive:@aura3d/workflows@6.4.2#contents-sha256=ee589d8bf1e0cb9cc43bf88d4abf51fba84f6dff3d6272ad0d72dc25957a0811`
+- Version: `6.5.0`
+- Packed identity: `archive:@aura3d/workflows@6.5.0#contents-sha256=eee77708b0abd8124bfdba4ff6302cecf50e61043b11ba51de50b8c0d30e9c05`
 
 ### Export conditions
 

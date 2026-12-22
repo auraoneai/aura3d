@@ -1,6 +1,6 @@
 # Changelog
 
-Version: 6.4.2
+Version: 6.5.0
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
 
