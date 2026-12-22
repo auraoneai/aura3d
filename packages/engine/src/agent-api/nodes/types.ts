@@ -3963,9 +3963,13 @@ export interface AuraSceneLightingReport {
     readonly site: "main-thread" | "worker" | "refit";
     readonly refits: number;
   };
-  /** WebGPU path: ms from the last GI submit to GPU completion, and the dispatches of the last frame. */
+  /**
+   * WebGPU path: GPU time of the last measured frame's GI compute passes and the dispatches of the last frame. On a device
+   * without timestamp queries (`gpuTiming: "queue-completion"`) the time runs from the GI submit until the queue drained.
+   */
   readonly gpu: null | {
     readonly lastGpuMs: number | null;
+    readonly gpuTiming?: "timestamp" | "queue-completion";
     readonly dispatches: readonly { readonly kernel: string; readonly groups: readonly [number, number] }[];
   };
   readonly lightmaps: readonly AuraSceneLightingLightmapReport[];

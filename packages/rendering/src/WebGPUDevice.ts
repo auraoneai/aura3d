@@ -8649,7 +8649,7 @@ export class WebGPUDevice implements RenderDevice {
     const tileWidth = Math.max(1, Math.ceil(width / request.tileSize)), tileHeight = Math.max(1, Math.ceil(height / request.tileSize));
     const scratch: RenderTarget[] = [];
     const make = (w: number, h: number, label: string): RenderTarget => {
-      const target = this.createRenderTarget({ width: w, height: h, format: "rgba16f", depth: false, label });
+      const target = this.transientPostTarget({ width: w, height: h, format: "rgba16f", depth: false, label });
       scratch.push(target);
       return target;
     };
@@ -8667,17 +8667,17 @@ export class WebGPUDevice implements RenderDevice {
       const neighbor = make(tileWidth, tileHeight, "a3d-webgpu-motion-neighbor");
       this.runWebGPUFullscreenPass({ label: "webgpu-motion-neighbor", fragment: WEBGPU_MOTION_NEIGHBOR_FRAGMENT, entryPoint: "fs_motion_neighbor",
         uniforms: webgpuMotionTileUniforms(request), views: [this.requireRenderTarget(tiles).nativeView], target: neighbor });
-      out = this.createRenderTarget({ width, height, format: "rgba16f", depth: false, label: "a3d-webgpu-motion-blur" });
+      out = this.transientPostTarget({ width, height, format: "rgba16f", depth: false, label: "a3d-webgpu-motion-blur" });
       this.runWebGPUFullscreenPass({ label: depth.multisampled ? "webgpu-motion-reconstruct-ms" : "webgpu-motion-reconstruct", fragment: webgpuMotionReconstructFragment(depth.multisampled),
         entryPoint: "fs_motion_reconstruct", uniforms: webgpuMotionReconstructUniforms(request),
         views: [color.nativeView, this.requireRenderTarget(neighbor).nativeView, depth.view, this.requireRenderTarget(velocity).nativeView], target: out });
       this.nativeDepthStagePasses += request.velocity ? 3 : 4;
       return out;
     } catch (error) {
-      out?.dispose();
+      if (out) this.releaseTransientPostTarget(out);
       throw error;
     } finally {
-      for (const target of scratch) target.dispose();
+      for (const target of scratch) this.releaseTransientPostTarget(target);
       for (const target of converted) this.releaseTransientPostTarget(target);
     }
   }

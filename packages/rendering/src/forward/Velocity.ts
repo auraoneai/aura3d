@@ -95,6 +95,18 @@ function finiteArray(value: Float32Array | readonly number[], name: string): Flo
   if (!copy.every(Number.isFinite)) throw new RangeError(`Temporal ${name} must be finite`);
   return copy;
 }
+const STATIC_INSTANCE_TRANSFORMS = Symbol.for("aura3d.staticInstanceTransforms");
+const finiteStaticInstances = new WeakSet<Float32Array>();
+/** A marked static matrix array never changes: it needs one scan and no copy, and equals itself next frame by reference. */
+function instanceArray(value: Float32Array | readonly number[]): Float32Array {
+  if (!(value instanceof Float32Array) || (value as Float32Array & { readonly [STATIC_INSTANCE_TRANSFORMS]?: boolean })[STATIC_INSTANCE_TRANSFORMS] !== true) {
+    return finiteArray(value, "instance transforms");
+  }
+  if (!finiteStaticInstances.has(value)) { finiteArray(value, "instance transforms"); finiteStaticInstances.add(value); }
+  return value;
+}
+/** Retained arrays are private copies; marked static ones are shared. */
+const retained = (value: Float32Array): Float32Array => finiteStaticInstances.has(value) ? value : new Float32Array(value);
 function sameOptional(a: Float32Array | undefined, b: Float32Array | undefined): boolean {
   return a === undefined ? b === undefined : b !== undefined && sameMatrix(a, b);
 }
@@ -114,7 +126,7 @@ type ContextItem = RenderItem & {
 };
 
 function sameMatrix(a: Float32Array, b: Float32Array | readonly number[]): boolean {
-  return a.length === b.length && a.every((value, i) => value === b[i]);
+  return a === b || a.length === b.length && a.every((value, i) => value === b[i]);
 }
 function matrix(value: Float32Array | readonly number[]): Float32Array {
   if (value.length !== 16) throw new RangeError("Temporal transform must be a finite mat4");
@@ -224,7 +236,7 @@ export class VelocityHistory implements TemporalHistoryLike {
     const pose: PoseState = {
       ...(positionHook ? { positionHook } : {}),
       ...(item.morphTargets?.length && item.morphWeights ? { morph: finiteArray(item.morphWeights, "morph weights") } : {}),
-      ...(item.instanceTransforms?.length ? { instances: finiteArray(item.instanceTransforms, "instance transforms") } : {}),
+      ...(item.instanceTransforms?.length ? { instances: instanceArray(item.instanceTransforms) } : {}),
       ...(item.skinning?.matrices.length ? { joints: finiteArray(item.skinning.matrices, "joint matrices") } : {})
     };
     const priorPose = this.pendingPoses.get(key);
@@ -309,7 +321,7 @@ export class VelocityHistory implements TemporalHistoryLike {
         poseUnavailable,
         ...(positionHook ? { positionHook, previousPositionHook: prior?.positionHook ?? positionHook } : {}),
         ...(previousMorph ? { previousMorph: new Float32Array(previousMorph) } : {}),
-        ...(previousInstances ? { previousInstances: new Float32Array(previousInstances) } : {}),
+        ...(previousInstances ? { previousInstances: retained(previousInstances) } : {}),
         ...(previousJoints ? { previousJoints: new Float32Array(previousJoints) } : {})
       }
     } as ContextItem;
@@ -415,7 +427,7 @@ export function velocityMotionInputs(item: RenderItem): VelocityMotionInputs | u
     poseUnavailable: context.poseUnavailable,
     ...(context.positionHook ? { positionHook: context.positionHook, previousPositionHook: context.previousPositionHook! } : {}),
     ...(context.previousMorph ? { previousMorphWeights: new Float32Array(context.previousMorph) } : {}),
-    ...(context.previousInstances ? { previousInstanceTransforms: new Float32Array(context.previousInstances) } : {}),
+    ...(context.previousInstances ? { previousInstanceTransforms: retained(context.previousInstances) } : {}),
     ...(context.previousJoints ? { previousJointMatrices: new Float32Array(context.previousJoints) } : {})
   };
 }
