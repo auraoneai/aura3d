@@ -44,11 +44,11 @@ Step 1, presets (always try first):
    `environments.metalStudio`, `environments.glassStudio`, or
    `environments.forMaterial("metal" | "glass" | "product" | "studio")`.
    Metal and glass that must read: [metal-glass](references/metal-glass.md) (`material.studioMetal`, `material.studioGlass`, softbox).
-   Area and extracted lights: `lights.area` (rect, tube, disc, sphere), `lights.fromEnvironment`. Shadows: `shadows.contact`, `shadows.vsm`, `shadows.atlas`, `shadows.rayTraced` (WebGPU). Indirect light: `effects.visibilityBitmaskAO()`, `effects.globalIllumination()`, `lighting.radianceCache`, `lighting.clustered`, `effects.voxelReflections`.
+   Area and extracted lights: `lights.area` (rect, tube, disc, sphere), `lights.fromEnvironment`. Shadows: `shadows.contact`, `shadows.vsm`, `shadows.atlas`, `shadows.rayTraced`; `shadow: true` also works on `lights.area`, `lights.rect` and `lights.softbox`. Indirect light: `effects.visibilityBitmaskAO()`, `effects.globalIllumination()` (ray-traced probes; size `probeGrid` to the room), `lighting.radianceCache`, `lighting.bakeLightMap` (static rooms), `effects.voxelReflections`. Use one of the GI nodes, not all. Many lights: `lighting.clustered`.
 3. Outdoor, water, sky, vegetation and weather:
-   - **Water:** `world.water` (Sierra spectrum by default; `mode: "oceanFFT" | "stylized" | "classic"`), `effects.underwater()`, `water.surface(...)`; `world.underwater()` is a generator (mount its `.handle`).
-   - **Sky, space, fire:** `sky.hillaire({ planet: "earth" | "mars" | "titan" })`, `sky.stylised(...)`, `sky.aurora()`, `sky.nebula()`, `effects.fire(...)`, `sky.dayNight({ hour })`, and `sky.gradient({ horizon, mid, zenith, sun: { glow } })` (not a custom dome). No volumetric clouds render: `sky.hillaire` ignores `volumetricClouds` (warning) and `world.clouds()` is a descriptor nothing draws; use `sky.stylised` weather or the `clouds` option of `sky.gradient` / `sky.preetham` for sky-dome clouds.
-   - **Vegetation, ground and weather:** `world.tree({ species, season })` (a scene node; `.geometry` and `.materials` are also exposed), `world.forest()`, `world.pcg(...)`, `world.flowerMeadow()`, `world.understory()`, `world.aeolianSurface()`, `world.snowCover()`, `world.erodeHeightfield()`, `effects.lensRain()`, `effects.lightning()`, `weather.precipitation(...)`, `weather.wetGround(...)`. Generators you mount from `.handle` (`scene().add` throws `unknown-node-kind`): `world.interactiveGrass()`, `world.waterfall()`, `world.groundTrail()`, `effects.tireTrails()`, `weather.rain({ occluded: true })`. Strata, caustics, god rays, beams: [visual helpers](references/visual-helpers.md).
+   - **Water:** `world.water` (Sierra spectrum by default; `mode: "oceanFFT" | "stylized" | "classic"`), `effects.underwater()`, `world.underwater()`, `water.surface(...)`.
+   - **Sky, space, fire:** `sky.hillaire({ planet: "earth" | "mars" | "titan" })`, `sky.stylised(...)`, `sky.aurora()`, `sky.nebula()`, `effects.fire(...)`, `sky.dayNight({ hour })`, and `sky.gradient({ horizon, mid, zenith, sun: { glow } })` (not a custom dome). Volumetric clouds with ground shadows: `world.clouds({ style: "cumulus" | "stratus" | "anvil" | "stylised", coverage })` or `sky.hillaire({ volumetricClouds: true })`; add `aerialPerspective: true` for distance haze (off by default). Painted clouds: `sky.stylised`.
+   - **Vegetation, ground and weather:** `world.tree({ species, season })` (a scene node; `.geometry` and `.materials` are also exposed), `world.forest()`, `world.pcg(...)`, `world.flowerMeadow()`, `world.understory()`, `world.aeolianSurface()`, `world.snowCover()`, `world.erodeHeightfield()`, `effects.lensRain()`, `effects.lightning()`, `weather.precipitation(...)`, `weather.wetGround(...)`. Surfaces that react to runtime nodes: `world.interactiveGrass({ trampleBy })`, `world.groundTrail({ mode, trampleBy, rutsBy, follow })`, `world.paintSurface({ splatBy })`, `effects.tireTrails({ wheels })`. Also `world.waterfall()`, `effects.tornado()`, `weather.rain({ occluded: true })`. All are plain `scene().add(...)` nodes and need no flag. Strata, caustics, god rays, beams: [visual helpers](references/visual-helpers.md).
 4. Choosing values: [material values](references/material-values.md) (paint, chrome, glass, tyres; never lower specular, A13), then the
    named builders above (car paint `material.clearcoatPaint`, thin glass `material.glass`, brushed metal `material.brushedMetal`); `GAME_READY_MATERIAL_PRESETS` in
    `packages/engine/src/devtools/materials/MaterialValidation.ts` is a source
@@ -67,7 +67,8 @@ downloaded yourself):
 
    Use `--type texture` for HDRIs too: `environments.hdri({ texture })` only
    accepts a texture-typed ref, and an `--type environment` ref fails to
-   type-check there. Use Radiance `.hdr`, not `.exr`, for IBL.
+   type-check there. Radiance `.hdr` and OpenEXR `.exr` both work for IBL; pick an
+   EXR part or layer with `exr: { part, layer }`.
 6. Wire maps into one material: `texture` (base color), `normal`,
    `roughnessMap`, `metalnessMap`, `occlusionMap`, `emissiveMap`, with
    `texTransforms` for tiling. Wire the sky with

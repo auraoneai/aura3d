@@ -46,6 +46,33 @@ app.nodes.require("robot").play("Run", { loop: true, crossFade: 0.2 });
 
 Get clip, bone and morph names from `npx @aura3d/cli@latest assets inspect ./robot.glb --animation --skeleton --morphs` or `aura3d animation inspect-clips ./robot.glb`. Do not guess them.
 
+## Sequencing motion in code: `timeline`
+
+`timeline.sequence` places items relative to each other instead of by absolute seconds, and `timeline.ease` evaluates a named
+ease. Both are pure functions of time, so the same frame always gives the same value.
+
+```ts
+import { createAuraApp, primitives, scene, timeline } from "@aura3d/engine";
+
+const intro = timeline.sequence([
+  { id: "rise", duration: 1, ease: "back.out" },
+  { id: "turn", duration: 2, at: "-=0.5", ease: "power2.inOut" } // starts half a second before "rise" ends
+]);
+
+const app = createAuraApp("#app", {
+  scene: scene().add(primitives.box({ name: "logo" }).runtime({ id: "logo" }))
+});
+app.onFrame(({ time }) => {
+  const logo = app.nodes.get("logo");
+  logo?.setPosition(0, intro.progress("rise", time) - 1, 0);
+  logo?.setRotation(0, intro.progress("turn", time) * Math.PI, 0);
+});
+```
+
+`at` takes seconds, `"<"` or `">"` (start or end of the previous item), `"+=x"` or `"-=x"`, or a label. Items can hold
+`children` and a `stagger` for many instances (`progress(id, time, index)`). Eases: `linear`, `power1` to `power4` and `sine`,
+`back.out`, `elastic.out`, `expo.out`, `steps(n)` and `cubic-bezier(...)`.
+
 ## The animation and broadcast factory
 
 ### The four animation templates

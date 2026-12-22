@@ -100,11 +100,15 @@ export async function checkTiming(canvas: HTMLCanvasElement) {
   barriers for `app.compute.pipeline({ graph })` (`app.compute.dispatchIndirect`
   for GPU-written workgroup counts). Compiling compute or storage graphs for
   WebGL2 fails at compile time with `unsupported-backend`.
-- **SSR per-pixel roughness and WebGPU TAA:** forward SSR material guides
+- **SSR per-pixel roughness and TAA:** forward SSR material guides
   (`#include <a3d_ssr>` for custom GLSL and WGSL twins) run on single-sample and
   4x MSAA targets on both backends (`POST_SSR_MATERIAL_INPUTS_UNAVAILABLE` when
-  absent). Native WebGPU TAA runs only on eligible single-sample frames
-  (`webgpuTaaEligible`: `sampleCount === 1`, not `cpu-deterministic`).
+  absent). TAA is the default on `medium` and up on both backends; asking for
+  MSAA turns it off. Call `app.camera.cut()` on hard cuts so frames do not smear.
+- **Physics-FX nodes step themselves:** `physics.particleFluids`, `physics.mpm`,
+  `physics.rope`, `physics.destructible`, `effects.cloth` and similar advance with
+  the app and collide with `app.physics`. Do not step them in `onFrame`;
+  `physics.vehicle` is the exception, because it needs driver input.
 - **120-frame p95 quality governor:** opt in with
   `renderer: { quality: "auto", runtimeQualityPolicy: "p95-120" }` to step
   individual cost centers (`probeCadence`, `particleResolution`, `shadowTaps`,

@@ -15,14 +15,15 @@ without the engine.
 | Specifier | What it exports |
 | --- | --- |
 | `@aura3d/rendering` | Devices (`createRenderDevice`, `WebGL2Device`, `MockRenderDevice`), `Renderer`, resources (`VertexBuffer`, `IndexBuffer`, `Geometry`, `Texture`, `Sampler`, `TextureBinding`), shaders (`ShaderLibrary`, `ShaderModule`, `createDefaultShaderLibrary`, `SHADER_CHUNKS`, `A3D_AUTHOR_WGSL_CHUNKS`, `PortableShaderMaterial`), materials (`Material`, `UnlitMaterial`, `PBRMaterial`), passes (`RenderGraph`, `ForwardPass`, `DepthPass`, `ShadowPass`, `CascadedShadowMaps`, `ToneMappingPass`, `BloomPass`, `FXAAPass`), lighting (`LightCollector`), particles (`ParticleSystem`, `GPUParticleBackend`), compute (`ComputePipeline`), quality (`RuntimeQualityGovernor`, `RUNTIME_QUALITY_LADDER`), animation rendering (`createAnimationRenderPreset`, `applyAnimationRenderPreset`) |
-| `@aura3d/rendering/webgpu` | `WebGPUDevice` and WebGPU pipelines: deferred, visibility buffer, meshlets, GPU sort, Gaussian splat sort, WebGPU bloom and TAA |
+| `@aura3d/rendering/webgpu` | `WebGPUDevice` and WebGPU pipelines: deferred, visibility buffer, meshlets, GPU sort, Gaussian splat sort, WebGPU bloom, TAA and post stages |
 | `@aura3d/rendering/production-runtime` | The production frame graph and passes (opaque, depth prepass, contact shadows, DOF, colour grading, FXAA, bloom), PMREM, physical PBR material, light manager |
 | `@aura3d/rendering/world` | Water, ocean, sky, clouds, vegetation, terrain, weather, city and space systems behind `world.*` and `sky.*` |
 | `@aura3d/rendering/lighting` | Lightmap and probe baking, voxel indirect lighting (also published as `@aura3d/engine/lighting`) |
 | `@aura3d/rendering/shader-graph` | Shader-graph document types and errors |
 | `@aura3d/rendering/volumetrics` | Gaussian splat and scalar volume renderers |
-| `@aura3d/rendering/reflection-surfaces` | Planar reflective surfaces and the SSR pass |
+| `@aura3d/rendering/reflection-surfaces` | Planar mirror, glass and water surfaces (`createReflectionSurface`, live when given a renderer) and the SSR pass |
 | `@aura3d/rendering/extension-scalar-atlas` | Scalar atlas shared by renderer extensions |
+| `@aura3d/rendering/wireframe-edges`, `@aura3d/rendering/procedural-soundscape`, `@aura3d/rendering/engine-shaders`, `@aura3d/rendering/neural-pbr-compression` | Small modules the engine and CLI import without the whole barrel |
 | `@aura3d/rendering/contracts`, `@aura3d/rendering/lanes`, `@aura3d/rendering/reference` | Shared contract types, engine integration lanes, and reference post passes used by tests |
 
 ## Example: a device and a portable material

@@ -192,7 +192,14 @@ async function simulate(): Promise<void> {
 
 ### Advanced solver builders
 
-Each builder returns a scene node you `.add()` to a scene, plus the solver it owns. The solvers do not step themselves: call `step(dt)` each frame. They are self-contained (they do not collide with Rapier bodies) and are covered by unit tests (`tests/unit/physics/gpu-neural-mpm-avbd.test.ts`, `tests/unit/physics/voxel-voronoi-marching-rope.test.ts`, `tests/unit/rendering/cloth-destruction-fx.test.ts`, `tests/unit/rendering/space-frontier-systems.test.ts`). Before you make a visual claim about one, check on your route that the visible node follows the solver state, and label it `prototype` until a browser capture backs it ([claim labels](../agents/claims-and-boundaries.md)).
+Each builder returns a scene node. Add it to the scene and the app steps it every frame, draws it, and collides it with the app's physics world.
+
+- **Stepping.** You do not call `step`. If you call the builder's `step(dt)` inside `app.onFrame`, that replaces the automatic step for the frame, so older code is not stepped twice. `autoStep: false` turns the automatic step off. `physics.vehicle` is the exception: it needs driver input, so call its `step(dt, controls)` yourself.
+- **Collision.** Particles, rope nodes, cloth and deformable vertices and fragments are pushed out of every non-sensor collider in `app.physics`. `coupling: { twoWay: true }` also pushes dynamic bodies back, with `particleMass` setting how hard. `coupling: { collide: false }` turns collision off. The solvers do not collide with each other.
+- **What is drawn.** Fluids and MPM are round particles (`points.stream`), so their node kind is `points`. `destructible` and `gpuAvbd` are groups of instanced blocks, one batch per material. Rope, cloth and deformables update their mesh in place, and a tear or snap swaps the topology. Nodes get a runtime id such as `aura-sim-cloth-1` unless you set one with `.runtime({ id })`.
+- **GPU and CPU.** `gpuAvbd`, `mpm` and `deformable` run in WebGPU compute shaders and draw the frame they solve. Positions you read in JavaScript come from an asynchronous readback, so they lag by about a frame. On WebGL2 the same model runs on the CPU with a smaller budget (`PHYSICS_FX_CPU_FALLBACK`); if a WebGPU device fails, `PHYSICS_FX_GPU_FALLBACK` gives the reason. Fluids, `destructible`, rope and cloth always solve on the CPU.
+
+Fluid, MPM, rope, destructible, GPU AVBD, deformable, cloth and two-way coupling were captured on a real Apple GPU on WebGL2 and WebGPU (`examples/physics-fx-verify/`). `physics.shatter` and `physics.vehicle` are unit-tested only, so capture your own route before claiming how they look.
 
 | Builder | Solver | Options and presets |
 | --- | --- | --- |
@@ -200,7 +207,7 @@ Each builder returns a scene node you `.add()` to a scene, plus the solver it ow
 | `physics.destructible(options)` | `AvbdStructureSolver`: rigid blocks joined by breakable welds | `material`: `timber`, `brick`, `concrete`, `glass` (`AVBD_MATERIAL_NAMES`); `blocks` (for example from `buildBrickWallSpec(cols, rows)`), `welds`, `breakThreshold`. Builder: `step(dt)`, `applyImpulse`, `applyExplosion(center, radius, strength)`. |
 | `physics.gpuAvbd(options)` | `GpuAvbdSolver`: the same structure solver with graph-colored WebGPU compute, CPU fallback | `solver`: `auto`, `gpu-avbd`, `cpu-avbd`; `material`, `blocks`, `welds`, `iterations`, `substeps`. |
 | `physics.deformable(mesh, options)` | `NeuralDeformableSolver`: multigrid deformable mesh with SDF colliders | `mode`: `softbody`, `hairRods`, `tearingCloth` (`DEFORMABLE_MODES`); `weave`: `silk`, `linen`, `denim` (`CLOTH_WEAVE_PRESETS`); `tearThreshold`, `sdfColliders`, `resolution` (32 or 64), `pinnedIndices`. |
-| `physics.mpm(options)` | `MlsMpmSolver`: MLS-MPM continuum on WebGPU (`attachWebGpuDevice`) or CPU | `material`: `snow`, `sand`, `jelly`, `ink`, `mud` (`MLS_MPM_MATERIAL_NAMES`); `particles`, `cpuParticleCap`, `gridResolution`, `boundaryMode`. Builder exposes `solver`. |
+| `physics.mpm(options)` | `MlsMpmSolver`: MLS-MPM continuum on WebGPU or CPU | `material`: `snow`, `sand`, `jelly`, `ink`, `mud` (`MLS_MPM_MATERIAL_NAMES`); `particles`, `cpuParticleCap` (WebGL2 limit), `particleSize`, `gridResolution`, `boundaryMode`. Builder exposes `solver`. |
 | `physics.shatter(mesh, options)` | `shatterMeshVoronoi`: Voronoi fracture into shard meshes | `impactPoint`, `shards`, `mode` (`voronoi-3d`, `voronoi-2.5d`), `impulse`, `seed`, `innerMaterial`, `outerMaterial`. Builder exposes `shards`. |
 | `physics.rope(options)` | `XpbdRopeSystem`: XPBD rope with Bishop-frame tube skinning | `from`, `to`, `segments`, `style` (`XPBD_ROPE_STYLES`: `cable`, `chain`, `hose`, `vine`), `compliance`, `breakForce`, `pinStart`, `pinEnd`. Builder: `step(dt)`, `setPinPosition`, `breakEvents`, `currentTubeGeometry`. |
 | `physics.vehicle(options)` | `PacejkaVehicleController`: 4-wheel raycast suspension with Pacejka tire forces | `pacejkaPreset`: `street`, `sport`, `rally`, `drift`; `surfaces`: `tarmac`, `gravel`, `grass`, `wet`; `chassis`, `suspensionTravel`. Builder: `step(dt, { throttle, brake, steer, handbrake?, reverse? }, groundRaycast?)`, `reset()`, `controller`. |
@@ -217,10 +224,7 @@ const car = physics.vehicle({ pacejkaPreset: "rally", surfaces: ["gravel", "tarm
 
 const app = createAuraApp("#stage", { scene: scene().add(water).add(wall).add(rope).add(car) });
 app.onFrame(({ dt }) => {
-  water.step(dt);
-  wall.step(dt);
-  rope.step(dt);
-  car.step(dt, { throttle: 0.6, brake: 0, steer: 0 });
+  car.step(dt, { throttle: 0.6, brake: 0, steer: 0 }); // the other three step themselves
 });
 wall.applyExplosion([4, 1, 0], 1.5, 12);
 ```
@@ -291,7 +295,7 @@ void route();
 
 - CCD is opt-in (`continuousCollision`) and uses adaptive substeps; `timeOfImpact` sweeps world AABBs and ignores rotation. CCD on dense scenes is expensive; profile before enabling it for every body.
 - `game.racing` and the other genre kits are authored-unit arcade motion, not rigid-body vehicles. For physical vehicles use `world.createVehicleController` (Rapier) or `physics.vehicle` (Pacejka).
-- The advanced solver builders are unit-tested solvers. They are not coupled to the Rapier world, and a visual or performance claim about one needs a route capture.
+- The advanced solver builders collide with Rapier colliders but not with each other. Two-way pushing is approximate: it applies impulses at contact points and is off by default.
 - No claim of solver parity with another engine is made.
 
 ## Related

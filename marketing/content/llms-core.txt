@@ -28,7 +28,7 @@ createAuraApp("#app", {
 });
 ```
 
-Rules: never `await app.ready()` at module top level (production build deadlocks: black page); never import `three` or `GLTFLoader`; never hand-place the subject camera (`camera.auto()`); mutate node handles on restart instead of calling `app.setScene()` again. Rendering defaults (GTAO, SSR, PCSS shadows, bloom, filmic grade, WebGPU TAA, quality governor) are on per tier: do not add them by hand; opt out per key (`effects: { bloom: false }`) or all with `effects: false`. Claims and evidence: `docs/agents/claims-and-boundaries.md`.
+Rules: never `await app.ready()` at module top level (production build deadlocks: black page); never import `three` or `GLTFLoader`; never hand-place the subject camera (`camera.auto()`); mutate node handles on restart instead of calling `app.setScene()` again. Rendering defaults (GTAO, SSR, PCSS shadows, bloom, filmic grade, TAA, quality governor) are on per tier: do not add them by hand; opt out per key (`effects: { bloom: false }`) or all with `effects: false`. Claims and evidence: `docs/agents/claims-and-boundaries.md`.
 
 ## Assets
 
@@ -40,16 +40,16 @@ Do not invent asset paths, URLs or ids; every model is a generated `assets.<key>
 
 ## Root API (`@aura3d/engine`), by job
 
-- Mount: `createAuraApp`, `createGameApp`, `defineStage`, `defineModelViewer`; app `ready`, `onFrame`, `nodes`, `diagnostics`, `dispose`.
+- Mount: `createAuraApp`, `createGameApp`, `defineStage`, `defineModelViewer`; app `ready`, `onFrame`, `nodes`, `diagnostics`, `screenshot({ includeLabels })`, `dispose`.
 - Scene: `scene`, `group`, `model`, `primitives.*` (box … roundedBox, lathe, extrude, tube), `geometry.*` (define, custom, merge, multiMaterial), `instances.*`, `distanceLod`, `text3D`, `points`, `lines`, `labels`, `ui`.
-- Look: `looks.preset` (11 biomes: outdoor-day, golden-hour, overcast, night-city, polar-night, alpine-snow, interior-warm, interior-neutral, interior-industrial, space, underwater; 7 studio: product-studio, character-showcase, arena-fight, neon-arcade, portrait, cinematic, illustrated), `looks.stylized`, `environments.*`, `lights.*`, `material.*` (pbr, physical, custom, node, procedural presets), `surfaces.*`, `effects.*` (post, VFX, particles, fire, GI), `shadows.*`, `postPresets`, `texture.*`.
-- World: `world.*` (terrain, water, grass, tree, forest, roadSpline, planet, biome, timeOfDay, wind, pcg; interactiveGrass, city and clouds are generators `scene().add` rejects, and nothing draws clouds), `sky.*` (hillaire, stylised, preetham, gradient, aurora, dayNight), `weather.*`, `decals.*`, `splats.*`.
+- Look: `looks.preset` (11 biomes: outdoor-day, golden-hour, overcast, night-city, polar-night, alpine-snow, interior-warm, interior-neutral, interior-industrial, space, underwater; 7 studio: product-studio, character-showcase, arena-fight, neon-arcade, portrait, cinematic, illustrated), `looks.stylized`, `environments.*`, `lights.*`, `material.*` (pbr, physical, custom, node, procedural presets), `surfaces.*`, `effects.*` (post, VFX, particles, fire, `globalIllumination`), `lighting.*` (radianceCache, bakeLightMap, clustered), `shadows.*` (contact, vsm, atlas, rayTraced), `postPresets`, `texture.*`.
+- World: `world.*` (terrain, water, clouds, grass, interactiveGrass, tree, forest, waterfall, city, roadSpline, planet, groundTrail, biome, timeOfDay, wind, pcg; all scene nodes, on by default), `sky.*` (hillaire, stylised, preetham, gradient, aurora, dayNight), `weather.*`, `decals.*`, `splats.*`.
 - Cameras and input: `camera.*` (auto, frameAsset, orbit, follow, rigs, director, shake), `cameras.*`, `interactions.*`, `raycast`, `xr.*`.
 - Motion: `AnimationController`, `createAnimationController`, `animation.*` (motionMatching, ik, footLock, springBones, proceduralGait, storyboard, visemeTrack), `character.*`, `characterAssembly`, `timeline`.
-- Physics and AI: `physics.*` (world, worldAsync, body, collider, raycast, vehicle, rope, destructible, particleFluids), `preloadPhysics`, `ai.*`, `navigation.*`, `net.*`.
+- Physics and AI: `physics.*` (world, worldAsync, body, collider, raycast, vehicle, rope, destructible, particleFluids; sims step themselves), `preloadPhysics`, `ai.*`, `navigation.*`, `net.*`.
 - Games: `game.*` genre kits (platformer, racing, arcadeKart, carSoccer, fallingBlocks, fighting, racketSports, evidence), `games.*`, `createFixedStepLoop`, `createCountedRng`, `installQaHooks`.
 - Prompt to scene: `sceneKits.*`, `prefabs.*`, `definePromptPlan`, `promptPlanToScene`; data scenes `charts`, `city`, `product`, `solar`.
-- GPU: `tsl.*`, `compute.*` (WebGPU), `material.custom`, `effects.shaderPass`. Editing: `editor`, `studio`, `helpers`.
+- GPU: `tsl.*`, `compute.*` (WebGPU), `material.custom` (`sceneDepth`), `effects.shaderPass`, `renderer.pathTrace`. Editing: `editor`, `studio`, `helpers`.
 - Full lists: `docs/agents/api-surface.md`, `docs/api/root-exports.md`, `docs/agents/api-signatures.md`.
 
 ## Subpaths (`@aura3d/engine/<x>`)
@@ -68,9 +68,9 @@ Do not invent asset paths, URLs or ids; every model is a generated `assets.<key>
 
 `init`, `doctor`, `info`, `examples`, `validate`, `verify`, `render`, `build`, `check-deploy`, `mcp`; `assets *`; `animation *` (generate, import, scene, render, verify); `look capture|lint|judge|rubric`; `materials preview`; `migrate three|lighting`, `import-three`, `codemod`; `perf gate`, `perf-report`; `evidence judge`; `sfx admit`; `vfx validate-atlas`. Reference: `docs/api/cli-reference.md`.
 
-## MCP (`@aura3d/mcp`, 19 tools)
+## MCP (`@aura3d/mcp`, 25 tools)
 
-Docs and API: `get_symbol`, `search_docs`, `get_recipe`, `explain_error`, `scaffold`. Assets: `assets_resolve`, `assets_inspect`, `assets_generate`. Checks: `scene_check`, `material_preview`, `screenshot_compare`, `playtest`, `profile_scene`, `check_deploy`. Animation: `reference_grid`, `compare_takes`, `animation_style_packs_list`, `animation_style_pack_get`, `animation_explainer_catalog`. Setup: `packages/aura3d-mcp/README.md`.
+Docs and API: `get_symbol`, `search_docs`, `get_recipe`, `explain_error`, `scaffold`. Assets: `assets_resolve`, `assets_inspect`, `assets_generate`. Checks: `scene_check`, `material_preview`, `screenshot_compare`, `playtest`, `profile_scene`, `check_deploy`. Animation: `reference_grid`, `compare_takes`, `animation_style_packs_list`, `animation_style_pack_get`, `animation_explainer_catalog`, `animation_look_recipes_find`, `animation_look_recipe_get`, `episode_look`, `episode_inspect`, `episode_patch`, `episode_frame`. Setup: `packages/aura3d-mcp/README.md`.
 
 ## Animation and broadcast factory
 

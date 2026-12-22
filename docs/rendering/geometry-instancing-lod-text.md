@@ -72,6 +72,33 @@ and requires different center pixels plus more than 1,000 changed pixels. The
 focused unit proof verifies hold and switch behavior on both sides of a
 distance boundary.
 
+## Many copies of a GLB: `instances.model`
+
+`instances.model` applies LOD per instance and can swap far copies for baked cards:
+
+```ts
+import { instances, scene } from "@aura3d/engine";
+import { assets } from "./aura-assets";
+
+const transforms = Array.from({ length: 4000 }, (_, i) => ({
+  position: [(i % 80) * 3 - 120, 0, Math.floor(i / 80) * 3 - 75] as const
+}));
+
+export const forest = scene().add(instances.model(assets.pine, {
+  transforms,
+  lod: { levels: [{ maxDistance: 25 }, { maxDistance: 60 }], hysteresis: 2 },
+  impostor: "auto",
+  shadowLod: "lod1",
+  chunkSize: 32
+}));
+```
+
+Levels come from the asset's `MSFT_lod` chain, or from automatic simplification. WebGPU picks levels in a compute pass and
+draws indirectly; WebGL2 sorts instances on the CPU inside visible chunks. `static: true` merges each chunk into one mesh, and
+`maxInstancesPerDraw` splits draws. Skinned models do not instance; use the crowd kit. All options, with defaults, are in the
+[rendering guide](README.md#geometry-at-scale-text-and-labels). Captured on a real Apple GPU on both backends
+(`examples/instances-pathtrace-verify/`).
+
 ## Mesh text versus world labels
 
 `text3D` creates indexed triangle geometry with real extrusion depth and

@@ -82,7 +82,7 @@ Each rule fires only on literal evidence in source; a value it cannot see produc
 | `LINT_SHADER_ATTRIBUTE_UNREAD` | `geometry.*({ attributes })` names an attribute no custom GLSL reads | any custom GLSL is unresolvable |
 | `LINT_UNIFORM_RESERVED` | a uniform uses a prelude-owned name (`uTime`, `uResolution`, `cameraPosition`, matrices, `position`, `normal`, `uv`, ...) | never (the engine rejects these) |
 | `LINT_UTIME_NOT_ANIMATED` | GLSL reads `uTime`/`u_time` and the project lacks `app.onFrame` plus a `.runtime({ mutable: true })` node | both are present |
-| `LINT_EFFECT_OPTION_IGNORED` | `effects.fog` gets a key outside its read list, or `instances.model` gets `lod`, `maxInstancesPerDraw`, `static`, `chunkSize`, `shadowLod` or `impostor` | the value is `undefined` |
+| `LINT_EFFECT_OPTION_IGNORED` | `effects.fog` gets a key outside its read list | the value is `undefined` |
 | `LINT_READY_NOT_AWAITED` | `const app = createAuraApp(...)` and `app.ready()` is never awaited or chained | the handle is discarded (templates report readiness through `data-aura3d-ready`) |
 | `LINT_TOP_LEVEL_AWAIT_READY` | `await app.ready()` at module scope (see "A finding from building this") | it is inside a function |
 | `LINT_TOP_LEVEL_AWAIT_ENGINE` (warning) | module-level `await` on a call to an `@aura3d/*` import (`loadGltfScene`, `createProductViewer`, `Renderer.create`, ...) or on a same-file function that awaits one (`await mount()`); the promise may need a lazy engine chunk and deadlock the same way | it is inside a function |

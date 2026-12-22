@@ -14,7 +14,7 @@ Each section below links an area's own index first, then its main pages. Histori
 | Coming from three.js | [Aura3D vs three.js](aura3d-vs-threejs.md), [porting guide](migration/from-threejs.md), [three.js to Aura3D idiom map](agents/threejs-to-aura3d.md), [three.js bridge](agents/three-bridge.md) |
 | Building a game | [Build a browser game](guides/build-a-browser-game.md), [new game checklist](agents/new-game-checklist.md), [genre kits](agents/genre-kits.md) |
 | Making an animated episode or video | [Animation Studio](animation-studio/README.md) |
-| Upgrading | [`CHANGELOG.md`](../CHANGELOG.md), [5.x to 6.x](migration/5-to-6.md), [6.1](migration/6.1.md) |
+| Upgrading | [`CHANGELOG.md`](../CHANGELOG.md), [5.x to 6.x](migration/5-to-6.md), [6.1 to 6.5](migration/6.1.md) |
 
 ## Guides by area
 

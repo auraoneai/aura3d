@@ -109,7 +109,7 @@ createAuraApp("#app", {
     .add(looks.preset("product-studio"))
     .add(model(assets.sneaker))
     .add(effects.bloom({ intensity: 0.24 }))
-    .add(effects.contactShadows({ opacity: 0.45, blur: 1.6 }))
+    .add(effects.contactShadows({ intensity: 0.8 }))
 });
 ```
 
