@@ -49,7 +49,7 @@ function waterScene(): SceneBuilder {
   // Bed steps from 0.2 m to 6 m deep, left to right; bright sand so the absorption gradient is unmistakable.
   for (let i = 0; i < 12; i++) {
     const depth = 0.2 + (i / 11) * 5.8;
-    s = s.add(box(`bed-${i}`, [2, 0.2, 16], [-11 + i * 2, -depth - 0.1, 0], "#e8d8a8"));
+    s = s.add(box(`bed-${i}`, [2, 2, 16], [-11 + i * 2, -depth - 1, 0], "#e8d8a8"));
   }
   return s
     .add(box("tower", [1, 4, 1], [0, 2, -5], "#d03030"))
