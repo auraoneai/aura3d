@@ -1468,7 +1468,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/SceneGroundingUtils.ts",
-          "sha256": "48e586e930d6f9fbeb023d8ea2512cc5b2fb8a46a2a6e724790948fe01d3600c"
+          "sha256": "fa5cc5f8fa699de65a8dc59f7b6f51b4f57f2020f698c282c9d55d6cb84620a3"
         },
         {
           "path": "packages/engine/src/agent-api/colorUtils.ts",
@@ -3118,7 +3118,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/SceneGroundingUtils.ts",
-          "sha256": "48e586e930d6f9fbeb023d8ea2512cc5b2fb8a46a2a6e724790948fe01d3600c"
+          "sha256": "fa5cc5f8fa699de65a8dc59f7b6f51b4f57f2020f698c282c9d55d6cb84620a3"
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
