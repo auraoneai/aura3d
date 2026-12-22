@@ -216,6 +216,22 @@ describe("custom shader casters", () => {
     } finally { material.dispose(); geometry.dispose(); mock.dispose(); }
   });
 
+  it("draws a blended custom caster without a depth program from its forward pair, whatever type its baseColor has", () => {
+    // Depth of field draws blended surfaces into its lens depth; these games' labels and rims use a color3 baseColor.
+    const material = createCustomShaderMaterial({
+      glsl: { fragment: "uniform vec3 u_baseColor; uniform float u_alpha; out vec4 color; void main(){ color = vec4(u_baseColor, u_alpha); }" },
+      wgsl: { fragment: "@fragment fn main() -> @location(0) vec4<f32> { return vec4<f32>(aura.u_baseColor, aura.u_alpha); }" },
+      uniforms: { baseColor: { type: "color3", value: [1, 0.5, 0.25] }, alpha: { type: "f32", value: 0.8 } },
+      transparent: true, depthWrite: false
+    } as never);
+    for (const kind of ["webgl2", "webgpu"] as const) {
+      const draw = depthDraw(kind, FLAG_SETS.generated, { geometry: Geometry.litCube(1), material, label: "rim", castShadow: true });
+      expect(draw.shader.label).toContain("alpha-depth");
+      expect(Array.from(draw.uniforms!.get("u_baseColor") as ArrayLike<number>)).toEqual([1, 0.5, 0.25]);
+    }
+    material.dispose();
+  });
+
   it("keep the opaque custom depth program for opaque custom casters", () => {
     const material = createCustomShaderMaterial(spec("out vec4 outColor; void main() { outColor = vec4(1.0); }") as never, "opaque-custom");
     const geometry = Geometry.triangle();

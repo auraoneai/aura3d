@@ -1590,6 +1590,9 @@ export class DepthPass extends BaseRenderPass {
     // Custom casters cut their coverage through a depth program derived from their forward pair (customCasterAlpha).
     if (customDepthShaderKeyOf(material)) return;
     if (!alphaTest && !alphaHash) return;
+    // Nor does a caster drawn by its own forward pair read the masked depth inputs: `u_baseColor` is the author's there
+    // (a `color3` in a `material.custom`, drawn into the depth-of-field lens depth).
+    if (legacyForwardDerivedProgram(source, device)) return;
     const key: ShadowCasterVariantKey = { skinning: 0, skinningTexture: false, morphTargets: false, instanced: Boolean(source.instanceTransforms),
       batched: false, alphaTest, alphaHash, doubleSided: false, features: {} };
     const selected = depthAlphaVariantForItem(source, key, device, this.multisampleDepth(device));

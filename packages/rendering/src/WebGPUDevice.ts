@@ -11191,13 +11191,16 @@ export class WebGPUDevice implements RenderDevice {
     const shouldClear = this.activeRenderTarget ? this.activeRenderTarget.nativeNeedsClear : !this.loadCanvas && this.drawCalls === 0;
     const depthView = this.gaussianSplatBorrowedDepth?.nativeDepthView ?? (this.activeRenderTarget ? this.activeRenderTarget.nativeDepthView : this.canvasDepthView);
     // Standard-sense states follow the renderer-selected frame convention.
-    const state: RenderCommandState = resolveDepthDrawState(command.renderState ?? { depthTest: true, depthWrite: true, cullMode: "none", blend: false, depthCompare: "less-equal" }, this.depthConvention);
+    const requestedState: RenderCommandState = resolveDepthDrawState(command.renderState ?? { depthTest: true, depthWrite: true, cullMode: "none", blend: false, depthCompare: "less-equal" }, this.depthConvention);
+    const sampleCount = this.activeRenderTarget?.sampleCount ?? 1;
+    // A single-sample target (the TAA default) has no sample mask to write: alpha-to-coverage does nothing there, as on
+    // WebGL2, while a WebGPU pipeline that enables it is invalid.
+    const state: RenderCommandState = requestedState.alphaToCoverage && sampleCount === 1 ? { ...requestedState, alphaToCoverage: false } : requestedState;
     // Generated programs support alpha-to-coverage only when their MASK
     // variant writes coverage to output alpha (`prd04.alphaToCoverage`).
     if ((shader.generatedPbr || shader.generatedUnlit) && state.alphaToCoverage && (shader.generatedPbr ?? shader.generatedUnlit)!.alphaToCoverage !== true) {
       throw new RenderDeviceError("Generated material alpha-to-coverage requires a MASK program variant that writes coverage", "WEBGPU_GENERATED_PBR_ALPHA_TO_COVERAGE_UNSUPPORTED");
     }
-    const sampleCount = this.activeRenderTarget?.sampleCount ?? 1;
     // Attach depth even for an initial depth-disabled draw: its clear must not
     // be skipped before a later depth-enabled pass loads the same target.
     const hasDepthStencil = depthView !== null && depthView !== undefined;
