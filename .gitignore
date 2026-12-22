@@ -6,7 +6,8 @@
 # Dependencies
 # ============================================================================
 
-node_modules/
+# No trailing slash: also covers symlinks named node_modules.
+node_modules
 .pnp
 .pnp.js
 .yarn/cache

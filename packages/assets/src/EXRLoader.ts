@@ -1079,8 +1079,8 @@ function exrLuminanceWeights(part: EXRPart, view: DataView): readonly [number, n
 /**
  * Decode bounded scanline or selected tiled-level OpenEXR pixels.
  *
- * Deep parts are rejected here: use {@link parseDeepEXR}. HTJ2K compression and malformed or over-limit files
- * reject with an {@link AssetLoadError}.
+ * Every OpenEXR compression decodes, HTJ2K256 and HTJ2K32 included. Deep parts are rejected here: use
+ * {@link parseDeepEXR}. Malformed or over-limit files reject with an {@link AssetLoadError}.
  *
  * @example
  * import { parseEXR } from "@aura3d/engine/assets";
