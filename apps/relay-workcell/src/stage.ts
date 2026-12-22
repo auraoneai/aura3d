@@ -23,6 +23,8 @@ export function cameraEye(aspect:number):Point {
 }
 export function createWorkcellVsm() {
   return shadows.vsm({
+    // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
+    enabled: false,
     name:'Workcell virtual shadow maps',
     sunDirection:[-2.2,3.8,2.6],
     levels:6,

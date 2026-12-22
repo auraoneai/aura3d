@@ -149,6 +149,8 @@ export function createPatrolV64Enhancements(options: PatrolV64Options): PatrolV6
 
   // 3. shadows.vsm — 6-level Virtual Shadow Map clipmap node + live controller
   const vsm = shadows.vsm({
+    // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
+    enabled: false,
     name: "patrol-wing-vsm",
     sunDirection: options.sunDir,
     intensity: 0.34,

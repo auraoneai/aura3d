@@ -37,7 +37,8 @@ describe("heatsink-port look table (GU47 WP-29)", () => {
     expect(orig.filter((n) => n.kind === "effect").map((n) => n.effect).sort()).toEqual(["bloom", "color-grade", "vignette"]);
     const tw = nodes("?look=twilight");
     expect(tw.some((n) => n.name === "ion-wake")).toBe(true);
-    for (const e of ["ambient-occlusion", "motion-blur", "chromatic-aberration", "film-grain"]) expect(tw.some((n) => n.effect === e), e).toBe(true);
+    for (const e of ["ambient-occlusion", "chromatic-aberration", "film-grain"]) expect(tw.some((n) => n.effect === e), e).toBe(true);
+    expect(tw.some((n) => n.effect === "motion-blur")).toBe(false);
     /* GU47 phase 2: the god-ray volumetric fog only added a peach extinction on software WebGL2, so twilight mounts none */
     expect(tw.some((n) => n.effect === "volumetric-fog")).toBe(false);
   });
@@ -62,8 +63,8 @@ describe("heatsink-port look table (GU47 WP-29)", () => {
     expect(rm.dressing.spores).toBe(150);
     expect(bankRoll(rm, 1, 1)).toBeCloseTo(0, 12);
     expect(vfxScale(true)).toBe(0.5);
-    expect(new Map(postToggles(LOOKS.twilight, { reducedMotion: true, lowFps: false })).get("motionBlur")).toBe(false);
-    expect(new Map(postToggles(LOOKS.twilight, { reducedMotion: false, lowFps: false })).get("motionBlur")).toBe(true);
+    expect(new Map(postToggles(LOOKS.twilight, { reducedMotion: true, lowFps: false })).has("motionBlur")).toBe(false);
+    expect(new Map(postToggles(LOOKS.twilight, { reducedMotion: false, lowFps: false })).has("motionBlur")).toBe(false);
     expect(postToggles(LOOKS.original, { reducedMotion: true, lowFps: true })).toEqual([]);
   });
 

@@ -86,11 +86,11 @@ describe("root-app native drawing selection", () => {
     expect(options.drawingPath).toEqual({ mode: "deferred", allowFallback: false });
   });
 
-  // Since 6.1.3 (e9f857da14) the default anti-aliasing is TAA, single-sampled; MSAA is an explicit choice.
+  // The High tier's default is 4x MSAA; TAA is an explicit, single-sampled choice.
   it.each([
     { mode: "off" as const, sampleCount: 1, expectedAa: "off" },
-    { mode: "msaa" as const, sampleCount: 4, expectedAa: "msaa" },
-    { mode: undefined, sampleCount: 1, expectedAa: "taa" }
+    { mode: "taa" as const, sampleCount: 1, expectedAa: "taa" },
+    { mode: undefined, sampleCount: 4, expectedAa: "msaa" }
   ])("preserves authored and default postprocess sampling ($expectedAa)", async ({ mode, sampleCount, expectedAa }) => {
     const fixture = rootDevice();
     const sync = vi.spyOn(Renderer.prototype, "render");
@@ -109,7 +109,7 @@ describe("root-app native drawing selection", () => {
     } finally { app.dispose(); sync.mockRestore(); asyncRender.mockRestore(); }
   });
 
-  it.each([{ mode: "off" as const, sampleCount: 1 }, { mode: "msaa" as const, sampleCount: 4 }, { mode: undefined, sampleCount: 1 }])("selects deferred with default root flags and $sampleCount× sampling ($mode) for an ambient-only opaque primitive", async ({ mode, sampleCount }) => {
+  it.each([{ mode: "off" as const, sampleCount: 1 }, { mode: "taa" as const, sampleCount: 1 }, { mode: undefined, sampleCount: 4 }])("selects deferred with default root flags and $sampleCount× sampling ($mode) for an ambient-only opaque primitive", async ({ mode, sampleCount }) => {
     const fixture = rootDevice();
     const authored = scene().add(lights.ambient({ intensity: 1 })).add(primitives.box({ name: "box" }));
     if (mode) authored.add(effects.antiAlias({ mode }));

@@ -84,7 +84,7 @@ describe("Strange Orbit race opening", () => {
       expect(frames[0]?.get(effect), effect).toBe(true);
       expect(frames.at(-1)?.get(effect), effect).toBe(false);
     }
-    for (const pass of ["motionBlur", "chromatic-aberration"]) {
+    for (const pass of ["chromatic-aberration"]) {
       expect(frames.some(frame => frame.get(pass))).toBe(true);
       expect(frames.at(-1)?.get(pass)).toBe(false);
     }

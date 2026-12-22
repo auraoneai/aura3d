@@ -72,8 +72,15 @@ describe("resolvePostAntiAlias (§7.2)", () => {
 
   test("auto: C-27 tier row drives the mode", () => {
     expect(resolvePostAntiAlias({ settings: QUALITY_TIERS.low, tier: "low", authored: "auto", renderPixels: 1_000_000, velocity }).mode).toBe("fxaa");
-    // CCR-03-4: Medium, High and Ultra rows resolve auto to TAA.
-    for (const tier of ["medium", "high", "ultra"] as const) {
+    // Medium and High draw a 4x target and never pick TAA by themselves, whatever the velocity coverage.
+    for (const tier of ["medium", "high"] as const) {
+      expect(QUALITY_TIERS[tier].postAntiAlias).toBe("none");
+      for (const coverage of [velocity, { moving: 2, movingWithHistory: 0 }]) {
+        expect(resolvePostAntiAlias({ settings: QUALITY_TIERS[tier], tier, authored: "auto", renderPixels: 1_000_000, velocity: coverage })).toEqual({ mode: "msaa", sampleCount: 4 });
+      }
+    }
+    // CCR-03-4: the Ultra row resolves auto to TAA.
+    for (const tier of ["ultra"] as const) {
       expect(QUALITY_TIERS[tier].postAntiAlias).toBe("taa");
       expect(resolvePostAntiAlias({ settings: QUALITY_TIERS[tier], tier, authored: "auto", renderPixels: 1_000_000, velocity })).toEqual({ mode: "taa", sampleCount: 1 });
       // Velocity-coverage failure → MSAA 4x fallback under the pixel guard, SMAA 1x above it, both reported.
@@ -155,7 +162,7 @@ describe("compiler Phase-1 wiring (flag A3D_QR_POST)", () => {
     });
   });
 
-  test("flag on: no antiAlias node still resolves the tier AA (E4 auto-resolve, high → taa 1x)", () => {
+  test("flag on: no antiAlias node still resolves the tier AA (E4 auto-resolve, high → msaa 4x)", () => {
     recordAuthoredPostContext(flagOnContext());
     const options = createProductionRuntimePostprocess(
       scene().add(effects.bloom({ intensity: 0.5 })).toJSON(),
@@ -163,13 +170,14 @@ describe("compiler Phase-1 wiring (flag A3D_QR_POST)", () => {
       1280,
       720
     );
-    expect(options.sampleCount).toBe(1);
+    expect(options.sampleCount).toBe(4);
     expect(options.fxaa).toBeUndefined();
-    expect(options.taa).toEqual({ blend: 0.9 });
-    expect(latestSubmittedPostprocess()?.authored.resolvedAntiAlias).toMatchObject({ mode: "taa", sampleCount: 1 });
+    expect(options.taa).toBeUndefined();
+    expect(options.temporal).toBeUndefined();
+    expect(latestSubmittedPostprocess()?.authored.resolvedAntiAlias).toEqual({ mode: "msaa", sampleCount: 4 });
   });
 
-  test("flag on: antiAlias node without authored mode resolves via the tier row (high → taa 1x, no fxaa)", () => {
+  test("flag on: antiAlias node without authored mode resolves via the tier row (high → msaa 4x, no fxaa)", () => {
     recordAuthoredPostContext(flagOnContext());
     const options = createProductionRuntimePostprocess(
       scene().add(effects.antiAlias()).toJSON(),
@@ -177,15 +185,15 @@ describe("compiler Phase-1 wiring (flag A3D_QR_POST)", () => {
       1280,
       720
     );
-    expect(options.sampleCount).toBe(1);
+    expect(options.sampleCount).toBe(4);
     expect(options.fxaa).toBeUndefined();
-    expect((options.pipeline as { antiAliasing?: string }).antiAliasing).toBe("taa");
-    expect(latestSubmittedPostprocess()?.authored.resolvedAntiAlias).toMatchObject({ mode: "taa", sampleCount: 1 });
+    expect((options.pipeline as { antiAliasing?: string }).antiAliasing).toBe("msaa");
+    expect(latestSubmittedPostprocess()?.authored.resolvedAntiAlias).toEqual({ mode: "msaa", sampleCount: 4 });
   });
 
-  test("flag on: unsupported temporal geometry at High falls back to MSAA 4x with the coverage reason", () => {
+  test("flag on: requested TAA over unsupported temporal geometry at High falls back to MSAA 4x with the coverage reason", () => {
     recordAuthoredPostContext(flagOnContext());
-    const options = createProductionRuntimePostprocess(scene().add(effects.antiAlias()).toJSON(), [], 1280, 720, false);
+    const options = createProductionRuntimePostprocess(scene().add(effects.antiAlias({ mode: "taa" })).toJSON(), [], 1280, 720, false);
     expect(options.sampleCount).toBe(4);
     expect(options.taa).toBeUndefined();
     expect(latestSubmittedPostprocess()?.authored.resolvedAntiAlias).toEqual({ mode: "msaa", sampleCount: 4, reason: "TAA_VELOCITY_COVERAGE" });

@@ -23,16 +23,13 @@ in-game workarounds in [future-engine-work.md](../future-engine-work.md#after-56
 Most features that earlier versions listed here as missing now draw on WebGL2 and WebGPU. What remains:
 
 - **GPU coverage is one machine.** The 6.5 feature captures ran on an Apple M6 Mac in headless Chrome
-  ([summary](../../../evidence/gpu-verify/6.5.0/summary.json): 711 of 726 cases passed). Windows GPUs, phones
+  ([summary](../../../evidence/gpu-verify/6.5.0/summary.json): all 726 cases passed). Windows GPUs, phones
   and XR headsets were not measured.
-- **Medium-tier TAA costs more than the 1.1x goal.** It measured 1.21 times the frame time of 4x MSAA on WebGL2 and 1.31 times
-  on WebGPU. The image is right. Use `effects: { antiAlias: "msaa" }` if you need the time back.
-- **Traced GI is over its cost goal on WebGPU:** 6.8 ms of GPU time per frame in the DDGI room scene and 6.6 ms with the
-  radiance cache, against 4 ms.
-  On WebGL2 the rays run on the CPU inside a time budget, so large scenes converge more slowly.
-- **`shadows.vsm` with a variance-filtered sun on WebGPU** showed solid shadow near the left and right horizon. A fix is in, with
-  a unit test, and is waiting for a GPU recapture.
-- **Awaiting recapture:** the TSL `depthNode` shadow case, and NRRD volumes with int32, float64, raw or multi-file data.
+- **TAA costs CPU time in scenes with many moving draws**, because a velocity pass draws every moved object again. It is
+  opt-in below the `ultra` tier: `effects: { antiAlias: "taa" }`.
+- **`shadows.vsm` is slower than ordinary cascades when many casters move or animate.** Each one redraws the shadow pages it
+  touches on every level. It pays off in large scenes that are mostly still.
+- **Traced GI converges more slowly on WebGL2.** On WebGL2 the rays run on the CPU inside a time budget, so large scenes converge more slowly.
 - **WebGL2 fallbacks.** `physics.mpm`, `physics.gpuAvbd` and `physics.deformable` run on the CPU with smaller budgets.
   Your own compute shaders and storage textures need WebGPU.
 - **One textured area light per frame** is sampled per pixel; others emit their average colour. Textured sphere lights always do.

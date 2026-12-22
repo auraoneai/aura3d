@@ -10,7 +10,7 @@ import {
 } from "@aura3d/engine";
 import { createFlipbookAtlas, createImpactRig } from "@aura3d/engine/game";
 import { labCameraOptions, readLabFlags } from "../shared/lab-flags";
-import { SALTWIND_LOOK, SALTWIND_MOTION_BLUR, SALTWIND_PALETTE, directionFromAngles, lookModeFrom, saltwindReducedMotion, type SaltwindLookRow } from "./art/look";
+import { SALTWIND_LOOK, SALTWIND_PALETTE, directionFromAngles, lookModeFrom, type SaltwindLookRow } from "./art/look";
 import { SPRAY_POINTS, sprayAmount, sprayWind } from "./art/spray";
 import { ROTOR_BLADES, landmarkPlacements, rotorAngle, type LandmarkKind, type LandmarkPlacement } from "./art/landmarks";
 import {
@@ -915,7 +915,7 @@ export function buildWorld(
         .add(effects.screenSpaceReflections({ name: "ssr", intensity: row.id === "halo" ? 0.72 : 0.58, maxDistance: 36, roughness: 0.22, thickness: 0.28 }))
         .add(effects.godRays({ name: "sun-shafts", source: "sun", intensity: 0.008, density: 0.25, decay: 0.95, samples: 48, color: row.sun.color }))
         .add(effects.cinematicBloom({ name: "bloom", intensity: look.bloom.intensity, threshold: look.bloom.threshold, radius: look.bloom.radius }));
-      if (!saltwindReducedMotion()) builder.add(effects.motionBlur({ name: "motion-blur", shutter: SALTWIND_MOTION_BLUR.shutter, maxBlur: SALTWIND_MOTION_BLUR.maxBlur }));
+      // No motion blur node: 6.4.2 never drew it here, and its velocity pass draws every moving object a second time.
     } else {
       builder.add(effects.bloom({ name: "bloom", intensity: look.bloom.intensity, threshold: look.bloom.threshold, scatter: look.bloom.radius }));
     }

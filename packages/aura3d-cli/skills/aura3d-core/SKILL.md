@@ -56,7 +56,7 @@ without a look ships flat shading, void background and floating props.
    roots: [api-signatures.md](https://github.com/auraoneai/aura3d/blob/main/docs/agents/api-signatures.md); read them instead of
    opening `node_modules` type files. There is no root `output` namespace: tone
    mapping and grade come from the look (`looks.appOptions`), environment from
-   `environments.*`, and world/biome builders from `world.*`. AO, contact-hardening shadows, SSR, TAA, bloom and grade are on by
+   `environments.*`, and world/biome builders from `world.*`. AO, contact-hardening shadows, SSR, MSAA, bloom and grade are on by
    default: do not re-add them; opt out with `effects: { bloom: false }` etc. (see pitfalls).
    Reach directly for the lazy-loaded WebGPU/WebGL2 subsystems:
    `looks.preset("sunfall-cinema" | "after-rain-*")`, `material.hexTile`,

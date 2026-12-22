@@ -55,6 +55,7 @@ interface VelocityDrawContext extends MotionPositionPair {
   /** Previous pose inputs, independent of the MRT item fields. */
   readonly previousMorph?: Float32Array;
   readonly previousInstances?: Float32Array;
+  readonly instancesUnchanged?: boolean;
   readonly previousJoints?: Float32Array;
   /** True when a deformed or instanced object has history but no pose correspondence. */
   readonly poseUnavailable: boolean;
@@ -71,6 +72,8 @@ export interface VelocityMotionInputs extends MotionPositionPair {
   readonly previousModel: Float32Array;
   readonly previousMorphWeights?: Float32Array;
   readonly previousInstanceTransforms?: Float32Array;
+  /** The instances have the previous frame's matrices. */
+  readonly instancesUnchanged?: boolean;
   readonly previousJointMatrices?: Float32Array;
   readonly poseUnavailable: boolean;
 }
@@ -95,6 +98,28 @@ function finiteArray(value: Float32Array | readonly number[], name: string): Flo
   if (!copy.every(Number.isFinite)) throw new RangeError(`Temporal ${name} must be finite`);
   return copy;
 }
+const STATIC_INSTANCE_TRANSFORMS = Symbol.for("aura3d.staticInstanceTransforms");
+const finiteStaticInstances = new WeakSet<Float32Array>();
+/** A marked static matrix array never changes: it needs one scan and no copy, and equals itself next frame by reference. */
+function instanceArray(value: Float32Array | readonly number[], prior?: Float32Array): Float32Array {
+  if (!(value instanceof Float32Array) || (value as Float32Array & { readonly [STATIC_INSTANCE_TRANSFORMS]?: boolean })[STATIC_INSTANCE_TRANSFORMS] !== true) {
+    // Most instances stand still: last frame's private copy then serves again instead of a new one.
+    if (prior?.length === value.length && sameValues(prior, value)) return prior;
+    const copy = finiteArray(value, "instance transforms");
+    // A private copy never changes, so the frame's draws and the next frame's history share it.
+    finiteStaticInstances.add(copy);
+    return copy;
+  }
+  if (!finiteStaticInstances.has(value)) { finiteArray(value, "instance transforms"); finiteStaticInstances.add(value); }
+  return value;
+}
+/** Retained arrays are private copies; marked static ones are shared. */
+const retained = (value: Float32Array): Float32Array => finiteStaticInstances.has(value) ? value : new Float32Array(value);
+function sameValues(a: Float32Array, b: ArrayLike<number>): boolean {
+  if (a === b) return true;
+  for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) return false;
+  return true;
+}
 function sameOptional(a: Float32Array | undefined, b: Float32Array | undefined): boolean {
   return a === undefined ? b === undefined : b !== undefined && sameMatrix(a, b);
 }
@@ -114,7 +139,7 @@ type ContextItem = RenderItem & {
 };
 
 function sameMatrix(a: Float32Array, b: Float32Array | readonly number[]): boolean {
-  return a.length === b.length && a.every((value, i) => value === b[i]);
+  return a === b || a.length === b.length && a.every((value, i) => value === b[i]);
 }
 function matrix(value: Float32Array | readonly number[]): Float32Array {
   if (value.length !== 16) throw new RangeError("Temporal transform must be a finite mat4");
@@ -224,7 +249,7 @@ export class VelocityHistory implements TemporalHistoryLike {
     const pose: PoseState = {
       ...(positionHook ? { positionHook } : {}),
       ...(item.morphTargets?.length && item.morphWeights ? { morph: finiteArray(item.morphWeights, "morph weights") } : {}),
-      ...(item.instanceTransforms?.length ? { instances: finiteArray(item.instanceTransforms, "instance transforms") } : {}),
+      ...(item.instanceTransforms?.length ? { instances: instanceArray(item.instanceTransforms, this.framePreviousPoses.get(key)?.instances) } : {}),
       ...(item.skinning?.matrices.length ? { joints: finiteArray(item.skinning.matrices, "joint matrices") } : {})
     };
     const priorPose = this.pendingPoses.get(key);
@@ -309,7 +334,7 @@ export class VelocityHistory implements TemporalHistoryLike {
         poseUnavailable,
         ...(positionHook ? { positionHook, previousPositionHook: prior?.positionHook ?? positionHook } : {}),
         ...(previousMorph ? { previousMorph: new Float32Array(previousMorph) } : {}),
-        ...(previousInstances ? { previousInstances: new Float32Array(previousInstances) } : {}),
+        ...(previousInstances ? { previousInstances: retained(previousInstances), instancesUnchanged: previousInstances === pose.instances } : {}),
         ...(previousJoints ? { previousJoints: new Float32Array(previousJoints) } : {})
       }
     } as ContextItem;
@@ -415,7 +440,7 @@ export function velocityMotionInputs(item: RenderItem): VelocityMotionInputs | u
     poseUnavailable: context.poseUnavailable,
     ...(context.positionHook ? { positionHook: context.positionHook, previousPositionHook: context.previousPositionHook! } : {}),
     ...(context.previousMorph ? { previousMorphWeights: new Float32Array(context.previousMorph) } : {}),
-    ...(context.previousInstances ? { previousInstanceTransforms: new Float32Array(context.previousInstances) } : {}),
+    ...(context.previousInstances ? { previousInstanceTransforms: retained(context.previousInstances), instancesUnchanged: context.instancesUnchanged === true } : {}),
     ...(context.previousJoints ? { previousJointMatrices: new Float32Array(context.previousJoints) } : {})
   };
 }

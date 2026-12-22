@@ -137,6 +137,8 @@ export function buildRelayAnamorphicFlare() {
 /** Aura3D 6.4.2 Virtual Shadow Maps tuned for the night-shift harbor keylight. */
 export function createHarborVsm() {
   return shadows.vsm({
+    // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
+    enabled: false,
     name: "harbor virtual shadow maps",
     sunDirection: [-3.0, 5.6, 3.5],
     levels: 6,

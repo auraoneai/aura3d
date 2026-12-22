@@ -46,7 +46,7 @@ import { createHeroMotion } from "./art/heroMotion";
 import { labCameraOptions, readLabFlags } from "../shared/lab-flags";
 import { chasePose, launchFovKick, titleFlyover, titleOrbit, traumaFor } from "./art/camera";
 import { IDOL_FLYER_SCALE, flyerPose } from "./art/flyerPath";
-import { CUMULUS_FLARE_ELEMENTS, CUMULUS_GOD_RAY_DENSITY, CUMULUS_MOTION_BLUR, applyCumulusPostPlan, cumulusPostPlan, type CumulusMoment } from "./art/post";
+import { CUMULUS_FLARE_ELEMENTS, CUMULUS_GOD_RAY_DENSITY, applyCumulusPostPlan, cumulusPostPlan, type CumulusMoment } from "./art/post";
 import { CUMULUS_GLIDER_TRAIL, FALLS_SPRAY_PERIOD, FALLS_SPRAY_RANGE, createSkyFlipbookAtlas, cumulusVfxFor, registerCumulusVfx } from "./art/vfx";
 import { Mesh, box, cylinder, hex, icosphere, mix3 } from "./mesh";
 import { LEG_CLIPS } from "./legcycle";
@@ -290,7 +290,7 @@ export function lookNodes(row: CumulusLookRow): unknown[] {
   // CD-09: crepuscular god rays through the storm towers (High/Ultra only, switched by art/post.ts) and the sun's lens flare, which
   // world.ts keeps on the sun direction from the camera every frame; zero DOF or film blur.
   out.push(effects.volumetricFog({ name: "god-rays", density: 0.0002, color: row.sun.color, intensity: 0.16, godRayDensity: CUMULUS_GOD_RAY_DENSITY }));
-  out.push(effects.motionBlur({ name: "glider-blur", ...CUMULUS_MOTION_BLUR }));
+  // No motion blur node: 6.4.2 never drew it here, and its velocity pass draws every moving object a second time.
   out.push(lights.lensFlare({ name: SUN_FLARE_ID, position: sunPosition(row.scenery.sunDir, 2000) as V3, intensity: 0.28, edgeFade: 0.2, elements: CUMULUS_FLARE_ELEMENTS.map((e) => ({ ...e })), runtime: { id: SUN_FLARE_ID } }));
   return out;
 }

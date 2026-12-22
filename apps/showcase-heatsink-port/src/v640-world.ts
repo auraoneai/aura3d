@@ -381,6 +381,8 @@ export function createHeatsinkV64Pack(track: Track, lowQuality: boolean): Heatsi
     SHADER_SUN_DIR[2] / sunLen
   ];
   const vsm = shadows.vsm({
+    // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
+    enabled: false,
     name: "heatsink-v64-vsm",
     sunDirection: sunDir,
     intensity: lowQuality ? 0.28 : 0.44,

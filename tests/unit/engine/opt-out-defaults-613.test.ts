@@ -59,7 +59,7 @@ afterEach(() => {
 });
 
 describe("6.1.3 universal opt-out defaults (quality: 'auto')", () => {
-  it("enables GTAO, SSR, ssrMaterialGuides, PCSS, bloom, grade, WebGPU TAA, and runtimeQualityPolicy 'p95-120' by default", () => {
+  it("enables GTAO, SSR, ssrMaterialGuides, PCSS, bloom, grade, 4x MSAA, and runtimeQualityPolicy 'p95-120' by default", () => {
     const defaults = resolveVisualDefaults({ quality: "auto", options: {}, tier: "high" });
     expect(defaults).toMatchObject({
       tier: "high",
@@ -69,7 +69,7 @@ describe("6.1.3 universal opt-out defaults (quality: 'auto')", () => {
       contactHardeningShadows: true,
       bloom: true,
       grade: true,
-      antiAlias: "taa",
+      antiAlias: false, // no forced mode: the tier row decides (4x MSAA)
       runtimeQualityPolicy: "p95-120"
     });
     expect(defaults.optedOut).toEqual([]);
@@ -83,7 +83,7 @@ describe("6.1.3 universal opt-out defaults (quality: 'auto')", () => {
       contactHardeningShadows: true,
       bloom: true,
       grade: true,
-      antiAlias: "taa",
+      antiAlias: false, // no forced mode: the tier row decides (4x MSAA)
       runtimeQualityPolicy: "p95-120"
     });
 
@@ -91,7 +91,7 @@ describe("6.1.3 universal opt-out defaults (quality: 'auto')", () => {
     expect(resolveRuntimeQualityPolicy(undefined)).toBe("p95-120");
     expect(normalizeCreateAppRendererOptions(undefined).runtimeQualityPolicy).toBe("p95-120");
 
-    // Compiled postprocess bag submits native WebGPU-eligible single-sample TAA + SSR material guides + GTAO + bloom + grade.
+    // Compiled postprocess bag submits 4x MSAA, no temporal inputs, + SSR material guides + GTAO + bloom + grade.
     const canvas = { width: 1280, height: 720 };
     try {
       recordAuthoredPostContext({ flags: resolveQrFlags({}), options: {} }, { canvas } as never);
@@ -99,16 +99,16 @@ describe("6.1.3 universal opt-out defaults (quality: 'auto')", () => {
       const post = createProductionRuntimePostprocess(glossyScene(), [], 1280, 720, true, { canvas: canvas as never });
       const pipeline = post.pipeline as Record<string, unknown>;
       expect(post.v2).toBe(true);
-      expect(post.sampleCount).toBe(1);
-      expect(post.taa).toBeDefined();
-      expect(post.temporal).toBeDefined();
-      expect(pipeline["antiAliasing"]).toBe("taa");
-      expect(pipeline["taa"]).toBeDefined();
+      expect(post.sampleCount).toBe(4);
+      expect(post.taa).toBeUndefined();
+      expect(post.temporal).toBeUndefined();
+      expect(pipeline["antiAliasing"]).toBe("msaa");
+      expect(pipeline["taa"]).toBeUndefined();
       expect(pipeline["ao"]).toBeDefined();
       expect(pipeline["bloom"]).toBeDefined();
       expect(pipeline["grade"]).toBeDefined();
       expect(pipeline["ssr"]).toMatchObject({ intensity: 0.6, materialGuides: true });
-      expect(webgpuTaaEligible(post, pipeline as { taa?: unknown; antiAliasing?: unknown })).toBe(true);
+      expect(webgpuTaaEligible(post, pipeline as { taa?: unknown; antiAliasing?: unknown })).toBe(false);
       expect(visualDefaultsReport(defaults, canvas)).toMatchObject({
         ambientOcclusion: true,
         screenSpaceReflections: true,
@@ -116,7 +116,7 @@ describe("6.1.3 universal opt-out defaults (quality: 'auto')", () => {
         contactHardeningShadows: true,
         bloom: true,
         grade: true,
-        antiAlias: "taa",
+        antiAlias: "msaa",
         runtimeQualityPolicy: "p95-120"
       });
     } finally {
@@ -148,7 +148,7 @@ describe("6.1.3 universal opt-out defaults (quality: 'auto')", () => {
       screenSpaceReflections: false,
       ssrMaterialGuides: false,
       ambientOcclusion: true,
-      antiAlias: "taa"
+      antiAlias: false
     });
 
     const noGuides = resolveVisualDefaults({ quality: "auto", options: { effects: { ssrMaterialGuides: false } }, tier: "high" });
@@ -259,14 +259,14 @@ describe("6.1.3 universal opt-out defaults (quality: 'auto')", () => {
     }
   });
 
-  it("automatically skips default WebGPU TAA when MSAA > 1, temporal is unsupported, or execution is cpu-deterministic", () => {
+  it("skips a requested TAA when MSAA > 1, temporal is unsupported, or execution is cpu-deterministic", () => {
     // Explicit renderer.msaa > 1 keeps MSAA instead of single-sample TAA.
-    const msaaRenderer = resolveVisualDefaults({ quality: "auto", options: { renderer: { msaa: 4 } }, tier: "high" });
+    const msaaRenderer = resolveVisualDefaults({ quality: "auto", options: { renderer: { msaa: 4 } }, tier: "ultra" });
     expect(msaaRenderer.antiAlias).toBe("msaa");
 
     const canvas = { width: 1280, height: 720 };
     try {
-      const defaults = resolveVisualDefaults({ quality: "auto", options: {}, tier: "high" });
+      const defaults = resolveVisualDefaults({ quality: "auto", options: { effects: { antiAlias: "taa" } }, tier: "high" });
       recordAuthoredPostContext({ flags: resolveQrFlags({}), options: {} }, { canvas } as never);
       setVisualDefaults(canvas, defaults);
 

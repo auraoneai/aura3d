@@ -153,6 +153,8 @@ export interface ShadowSystemFrame {
    */
   /** Visible receivers for virtual-shadow-map page allocation (`config.vsm`); absent marks whole frustum slices. */
   readonly vsmReceivers?: readonly RenderItem[];
+  /** `VirtualClipmapFrameInput.singleLevelReceiver` for `vsmReceivers`. */
+  readonly vsmSingleLevelReceiver?: (item: RenderItem) => boolean;
   readonly cascadeUse?: {
     readonly receivers: readonly RenderItem[];
     /** What the forward pass gets as `cameraViewMatrix` / `cameraPosition` (see `CascadeUseCamera`). */
@@ -323,8 +325,9 @@ export class Prd02ShadowSystem {
     const shadowDistance = fixedBox
       ? Math.max(2 * fixedBox.halfExtents[0], 2 * fixedBox.halfExtents[1], fixedBox.depth ?? 0)
       : Math.min(camera.far ?? Infinity, this.config.maxDistance);
-    // The oversize-caster skip is part of the 4.3.0 fit; legacy mode (the default) keeps every caster as 4.2.0 did.
-    const oversize = shadowFitLegacy() ? [] : frame.casters.filter((item) => isOversizeShadowCaster(item, shadowDistance));
+    // The oversize-caster skip is part of the 4.3.0 fit; legacy mode (the default) keeps every caster as 4.2.0 did. A
+    // clipmap always skips them: its levels stay small, so a sky dome around the camera would put them entirely in shade.
+    const oversize = shadowFitLegacy() && !this.config.vsm ? [] : frame.casters.filter((item) => isOversizeShadowCaster(item, shadowDistance));
     const casters = oversize.length > 0 ? frame.casters.filter((item) => !oversize.includes(item)) : frame.casters;
     const sun = frame.sun ?? null;
     const vsmDropped: string[] = [];
@@ -368,6 +371,7 @@ export class Prd02ShadowSystem {
           camera: cameraDepthOf(camera) ? { viewProjectionMatrix: camera.viewProjectionMatrix, near: camera.near, far: camera.far, depth: cameraDepthOf(camera) } : camera,
           eye, lightDirection: sun!.direction, mapSize: this.config.mapSize, casters,
           ...(frame.vsmReceivers ? { receivers: frame.vsmReceivers } : {}),
+          ...(frame.vsmSingleLevelReceiver ? { singleLevelReceiver: frame.vsmSingleLevelReceiver } : {}),
           maxLevels: levels,
           targets: layout.slots.map((slot) => this.cascadeTargets[slot.target] ?? null)
         });

@@ -1129,7 +1129,7 @@ function captureMaterialValidity(material: RenderItem["material"]): () => boolea
   // the only writer and keeps the snapshot only for an identical value), so an unchanged identity proves unchanged values
   // without rebuilding and comparing a cloned parameter map on every check. Texture bindings are borrowed, so their
   // texture revision and transform are still compared on every check.
-  const snapshot = material.parameterSnapshot();
+  let snapshot = material.parameterSnapshot();
   const params = [...snapshot].map(([name, value]) => ({
     name,
     value,
@@ -1178,6 +1178,8 @@ function captureMaterialValidity(material: RenderItem["material"]): () => boolea
           } else if (value.kind !== "storage-texture" || value.texture !== saved.texture || value.format !== saved.format || value.texture.disposed) return false;
         }
       }
+      // Every value matched under a new snapshot identity: later checks can compare identities again.
+      snapshot = current;
       return true;
     } catch { return false; }
   };
@@ -1590,6 +1592,9 @@ export class DepthPass extends BaseRenderPass {
     // Custom casters cut their coverage through a depth program derived from their forward pair (customCasterAlpha).
     if (customDepthShaderKeyOf(material)) return;
     if (!alphaTest && !alphaHash) return;
+    // Nor does a caster drawn by its own forward pair read the masked depth inputs: `u_baseColor` is the author's there
+    // (a `color3` in a `material.custom`, drawn into the depth-of-field lens depth).
+    if (legacyForwardDerivedProgram(source, device)) return;
     const key: ShadowCasterVariantKey = { skinning: 0, skinningTexture: false, morphTargets: false, instanced: Boolean(source.instanceTransforms),
       batched: false, alphaTest, alphaHash, doubleSided: false, features: {} };
     const selected = depthAlphaVariantForItem(source, key, device, this.multisampleDepth(device));

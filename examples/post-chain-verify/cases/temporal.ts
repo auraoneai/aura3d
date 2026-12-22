@@ -1,8 +1,8 @@
 /**
  * Temporal GPU verification cases for the post-chain lane (audit row 21: TAA and motion blur on the root path).
  *
- * Each case is a plain `createAuraApp` scene. Nothing is mounted by hand: TAA comes from the quality tier
- * (`renderer.quality`) or an `effects.antiAlias({ mode: "taa" })` node, motion blur from `effects.motionBlur(...)`,
+ * Each case is a plain `createAuraApp` scene. Nothing is mounted by hand: TAA comes from
+ * `effects: { antiAlias: "taa" }` on Medium and High (opt-in there) or an `effects.antiAlias({ mode: "taa" })` node, motion blur from `effects.motionBlur(...)`,
  * and the per-object velocity is the renderer's own motion pass. A case steps the app at a fixed 1/60 s, captures
  * the frames it needs with `app.screenshot()`, measures them in the page and returns a report with `pass` computed
  * from the thresholds below. The route (`examples/post-chain-verify/main.ts`, owned by the parent lane) reads
@@ -165,6 +165,8 @@ function mount(stage: HTMLElement, backend: TemporalBackend, tier: Tier, builder
     // Pinned: a scene that authors a post effect leaves the plain look's neutral curve, so an effect on/off pair would
     // otherwise also compare two tone curves.
     output: { toneMapping: "aces" },
+    // TAA is opt-in on these tiers; a case's own `effects.antiAlias` node still wins.
+    ...(tier === "low" ? {} : { effects: { antiAlias: "taa" } }),
     renderer: { backend, allowFallback: false, quality: tier, ...extra }
   } as never);
 }
@@ -236,7 +238,7 @@ async function waitForActor(app: AuraApp, id: string): Promise<void> {
 
 /** Thin bright wires on a dark wall: a converged TAA keeps their edges stable between consecutive frames. */
 const taaHighStatic: TemporalCase = {
-  description: "High tier auto AA resolves TAA; thin static edges do not flicker between frames N and N+1 (jitter is resolved by history).",
+  description: "High tier with TAA requested; thin static edges do not flicker between frames N and N+1 (jitter is resolved by history).",
   tier: "high",
   warmupFrames: 32,
   thresholds: { maxEdgeFlickerFraction: 0.01, maxEdgeMeanAbsDiff: 0.008, minEdgeContrast: 0.15, frameBudgetMs: 16.7 },
@@ -269,7 +271,7 @@ const taaHighStatic: TemporalCase = {
         [metrics.edgeFlickerFraction <= t.maxEdgeFlickerFraction!, `edge flicker ${metrics.edgeFlickerFraction.toFixed(4)} > ${t.maxEdgeFlickerFraction}`],
         [metrics.edgeMeanAbsDiff <= t.maxEdgeMeanAbsDiff!, `edge mean diff ${metrics.edgeMeanAbsDiff.toFixed(4)} > ${t.maxEdgeMeanAbsDiff}`],
         [metrics.edgeContrast >= t.minEdgeContrast! * 0.1, `wires washed out (gradient ${metrics.edgeContrast.toFixed(4)})`],
-        [(postReport(app).antiAlias as { mode?: string } | null)?.mode === "taa", "High auto AA did not resolve to taa"]
+        [(postReport(app).antiAlias as { mode?: string } | null)?.mode === "taa", "High AA did not resolve to taa"]
       ], [[/^S5:(taa|history:)/, "S5 TAA history"]]);
     } finally { app.dispose(); }
   }
@@ -516,7 +518,7 @@ const taaMediumCost: TemporalCase = {
       const t = this.thresholds;
       const mode = (aa: unknown) => (aa as { mode?: string } | null)?.mode;
       return finish("taa-medium-cost", backend, this.tier, taa.app, metrics, t, [
-        [mode(mediumPost.antiAlias) === "taa", "Medium auto AA did not resolve to taa"],
+        [mode(mediumPost.antiAlias) === "taa", "Medium AA did not resolve to taa"],
         [mode(msaaAa) === "msaa", "authored MSAA comparison did not resolve to msaa"],
         [mode(fullPost.antiAlias) === "taa", "High full-kernel reference did not resolve to taa"],
         [mediumPost.stagesRan.includes("S5:taa-medium"), "Medium TAA did not run the medium S5 kernel (S5:taa-medium missing)"],

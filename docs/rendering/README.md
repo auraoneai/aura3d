@@ -357,7 +357,9 @@ Shadow options on any shadow-casting light (`shadow: { softness, filter, fit, ma
 | `shadows.rayTraced` | node | Ray-traced sun shadows on both backends: per-pixel rays against a BVH of the scene, replacing the sun's shadow map by default. |
 | `shadows.blobShadow` | node | Blob footprint shadow (alias of the footprint form of `shadows.contact`). |
 
-- **`shadows.vsm`** needs a shadow-casting directional light (`SHADOW_VSM_NO_SUN` otherwise). It also caches a fixed
+- **`shadows.vsm`** needs a shadow-casting directional light (`SHADOW_VSM_NO_SUN` otherwise). Use it for large, mostly still
+  scenes. Every moving caster redraws the shadow pages it touches on each level, so with many moving or animated casters it
+  is slower than the default cascades; measure before you ship it. `enabled: false` keeps the node and uses the cascades. It also caches a fixed
   `shadow.fit` box and a variance-filtered sun. When the governor steps the tier down, levels are reduced and reported.
 - **`shadows.rayTraced`** traces skinned, morphed, instanced and alpha-cut casters, points, sprites and lines.
   `sunAngularRadius` sets the softness and `samples` the rays per pixel (by tier: 1, 1, 2, 4). `maxTriangles` counts
@@ -398,8 +400,8 @@ that exceeds the GPU's storage limit is traced on the CPU and reports `GI_GPU_SC
 base-colour textures contribute their real colours. `app.diagnostics().renderer.runtime.sceneLighting` reports the tracing
 backend and convergence.
 
-All four were captured on a real Apple GPU on both backends with the expected images. The DDGI and radiance-cache room
-scenes measured 6.8 and 6.6 ms of GPU time per frame on WebGPU, above the 4 ms goal, so budget for that
+All four were captured on a real Apple GPU on both backends with the expected images. On WebGPU, one
+tracing pass in those rooms costs at most 0.34 ms (DDGI) and 0.42 ms (radiance cache) of GPU time
 ([capture summary](../../evidence/gpu-verify/6.5.0/summary.json)).
 
 `lighting.clustered` uses fixed 64 px tiles and at most 64 lights per cluster; other values are clamped with a
@@ -503,7 +505,7 @@ and chains to `app.post.addChain(...)`. Reference: [postprocess options and evid
 | `effects.cinematicBloom` | node | Wide cinematic bloom. |
 | `effects.bloomGraph` | `.nodes` | Bloom expanded into post-graph nodes. |
 | `effects.colorGrade` | node | Colour grade: exposure, contrast, saturation, vibrance, temperature, tint, lift/gamma/gain, shadows/midtones/highlights and a `.cube` LUT. |
-| `effects.antiAlias` | node | Anti-aliasing: `auto`, `msaa`, `taa`, `smaa`, `fxaa` or `off`; `intensity` sets how strongly FXAA and SMAA blend. `auto` is TAA on `medium` and up, FXAA on `low`. |
+| `effects.antiAlias` | node | Anti-aliasing: `auto`, `msaa`, `taa`, `smaa`, `fxaa` or `off`; `intensity` sets how strongly FXAA and SMAA blend. `auto` is 4x MSAA on `medium` and `high`, TAA on `ultra`, FXAA on `low`. |
 | `effects.vignette` | node | Display vignette. |
 | `effects.filmGrain` | node | Film grain. |
 | `effects.chromaticAberration` | node | Radial chromatic aberration. |

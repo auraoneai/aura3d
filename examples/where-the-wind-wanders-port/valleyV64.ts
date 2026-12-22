@@ -3,7 +3,6 @@
  *
  * Genuinely mounts and updates Aura3D 6.4.1 subsystems while preserving the
  * painterly Ghibli highland aesthetic:
- *   - `world.grass` (wind-swept hillside grass grounded to valley terrain)
  *   - `world.flowerMeadow` (wildflower patches along meadow slopes)
  *   - `world.understory` (valley ferns & heather shrubs)
  *   - `world.pcg` (procedural hillside rock/flora placement graph with path & shrine blockers)
@@ -97,21 +96,7 @@ export function createValleyV64Enhancements(options: ValleyV64Options): ValleyV6
   const nodes: ValleySceneAddNode[] = [];
   const low = options.quality === "low";
 
-  // 1. world.grass — wind-swept hillside grass grounded directly to valley terrainHeight
-  const hillsideGrass = world.grass({
-    id: "valley-hillside-grass",
-    name: "valley-hillside-grass",
-    heightAt: terrainHeight,
-    bounds: { min: [-52, -12], max: [52, 24] },
-    resolution: low ? 33 : 65,
-    density: { low: 0, medium: 10, high: 18, ultra: 26 },
-    radius: { low: 14, medium: 28, high: 42, ultra: 56 },
-    bladeHeight: [0.22, 0.46],
-    bladeWidth: 0.036,
-    colorFromTerrain: true,
-    tipColor: "#b8dc6a"
-  });
-  nodes.push(hillsideGrass);
+  // 1. No `world.grass` here: 6.4.2 never drew it, and it costs more frame time than this scene has to spare.
 
   // 2. world.flowerMeadow — sunlit wildflower patches along meadow slopes
   const pathFlowers = world.flowerMeadow({
@@ -210,6 +195,8 @@ export function createValleyV64Enhancements(options: ValleyV64Options): ValleyV6
 
   // 6. shadows.vsm — 6-level Virtual Shadow Map clipmap node + live controller
   const vsm = shadows.vsm({
+    // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
+    enabled: false,
     name: "valley-vsm",
     sunDirection: [options.sunDir[0], options.sunDir[1], options.sunDir[2]],
     intensity: low ? 0.25 : 0.38,

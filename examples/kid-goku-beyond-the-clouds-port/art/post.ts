@@ -34,7 +34,7 @@ export function cumulusPostPlan(ctx: CumulusPostContext): CumulusPostPlan {
     godRays: high,
     lensFlare: true,
     dof: false,
-    motionBlur: high && moment === "play" && ctx.riding === true && ctx.reducedMotion !== true
+    motionBlur: false // off everywhere: its velocity pass draws every moving object a second time, and 6.4.2 never drew it here
   };
 }
 

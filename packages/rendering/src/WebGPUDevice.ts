@@ -1205,6 +1205,7 @@ class WebGPUShaderProgram implements RenderShaderProgram {
    * uses, while the draw always supplies the uniform buffer, so such a program needs an explicit layout.
    */
   public portableUniformUnused = false;
+  public clampsPackedSunMap: boolean | undefined;
 
   constructor(
     public readonly id: number,
@@ -3770,6 +3771,9 @@ export class WebGPUDevice implements RenderDevice {
     shader.writesSsrGuides = nativeSources.uniformLayout === "portable" && sources.webgpu?.ssrGuides === true;
     shader.portableUniformUnused = nativeSources.uniformLayout === "portable"
       && ![nativeSources.vertex, nativeSources.fragment].some((code) => /\baura\s*\./.test(code.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "")));
+    if (nativeSources.uniformLayout === "portable") {
+      shader.clampsPackedSunMap = [nativeSources.vertex, nativeSources.fragment].some((code) => /\.\s*u_shadowMapPacked\b/.test(code));
+    }
     shader.projectionOverride = declaresZeroToOneProjectionOverride(nativeSources.vertex);
     this.shaders.add(shader);
     if (nativeSources.weighted) this.#weightedShaders.add(shader);
@@ -6045,8 +6049,10 @@ export class WebGPUDevice implements RenderDevice {
       const colorAttribute = source.vertexBuffer.format.attributes.some(attribute => attribute.shaderName === "a_color" || attribute.semantic === "color");
       if (proof.alphaMode !== alphaMode || commandBlend !== blend || proof.vertexColors !== (base.requiredAttributes.includes("a_color") && colorAttribute)
         || JSON.stringify(command.renderState ?? null) !== state
-        || JSON.stringify({ ...base.renderState, cullMode: "none" }) !== state || command.renderState?.scissor) {
-        throw new RenderDeviceError("Point material features or render state changed", "WEBGPU_POINT_MATERIAL_STALE");
+        || JSON.stringify(resolveDepthDrawState({ ...base.renderState, cullMode: "none" }, this.depthConvention)) !== state || command.renderState?.scissor) {
+        throw new RenderDeviceError("Point material features or render state changed", "WEBGPU_POINT_MATERIAL_STALE", { label: item.label,
+          program: { alphaMode: proof.alphaMode, vertexColors: proof.vertexColors }, material: { alphaMode, vertexColors: base.requiredAttributes.includes("a_color") && colorAttribute },
+          submitted: state, renderState: JSON.stringify(base.renderState) });
       }
       validateNativePointRasterInputs({ size, targetHeight: viewport.targetHeight, viewportWidth: viewport.width, viewportHeight: viewport.height, attenuated: point.attenuated, maxScreen: material.getParameter("u_pointMaxScreen") as number | undefined });
       const currentPacked = packGeneratedUnlitMaterialUniforms(command.uniforms ?? new Map(), proof.program.packedLoopColor);
@@ -8649,7 +8655,7 @@ export class WebGPUDevice implements RenderDevice {
     const tileWidth = Math.max(1, Math.ceil(width / request.tileSize)), tileHeight = Math.max(1, Math.ceil(height / request.tileSize));
     const scratch: RenderTarget[] = [];
     const make = (w: number, h: number, label: string): RenderTarget => {
-      const target = this.createRenderTarget({ width: w, height: h, format: "rgba16f", depth: false, label });
+      const target = this.transientPostTarget({ width: w, height: h, format: "rgba16f", depth: false, label });
       scratch.push(target);
       return target;
     };
@@ -8667,17 +8673,17 @@ export class WebGPUDevice implements RenderDevice {
       const neighbor = make(tileWidth, tileHeight, "a3d-webgpu-motion-neighbor");
       this.runWebGPUFullscreenPass({ label: "webgpu-motion-neighbor", fragment: WEBGPU_MOTION_NEIGHBOR_FRAGMENT, entryPoint: "fs_motion_neighbor",
         uniforms: webgpuMotionTileUniforms(request), views: [this.requireRenderTarget(tiles).nativeView], target: neighbor });
-      out = this.createRenderTarget({ width, height, format: "rgba16f", depth: false, label: "a3d-webgpu-motion-blur" });
+      out = this.transientPostTarget({ width, height, format: "rgba16f", depth: false, label: "a3d-webgpu-motion-blur" });
       this.runWebGPUFullscreenPass({ label: depth.multisampled ? "webgpu-motion-reconstruct-ms" : "webgpu-motion-reconstruct", fragment: webgpuMotionReconstructFragment(depth.multisampled),
         entryPoint: "fs_motion_reconstruct", uniforms: webgpuMotionReconstructUniforms(request),
         views: [color.nativeView, this.requireRenderTarget(neighbor).nativeView, depth.view, this.requireRenderTarget(velocity).nativeView], target: out });
       this.nativeDepthStagePasses += request.velocity ? 3 : 4;
       return out;
     } catch (error) {
-      out?.dispose();
+      if (out) this.releaseTransientPostTarget(out);
       throw error;
     } finally {
-      for (const target of scratch) target.dispose();
+      for (const target of scratch) this.releaseTransientPostTarget(target);
       for (const target of converted) this.releaseTransientPostTarget(target);
     }
   }
@@ -11191,13 +11197,16 @@ export class WebGPUDevice implements RenderDevice {
     const shouldClear = this.activeRenderTarget ? this.activeRenderTarget.nativeNeedsClear : !this.loadCanvas && this.drawCalls === 0;
     const depthView = this.gaussianSplatBorrowedDepth?.nativeDepthView ?? (this.activeRenderTarget ? this.activeRenderTarget.nativeDepthView : this.canvasDepthView);
     // Standard-sense states follow the renderer-selected frame convention.
-    const state: RenderCommandState = resolveDepthDrawState(command.renderState ?? { depthTest: true, depthWrite: true, cullMode: "none", blend: false, depthCompare: "less-equal" }, this.depthConvention);
+    const requestedState: RenderCommandState = resolveDepthDrawState(command.renderState ?? { depthTest: true, depthWrite: true, cullMode: "none", blend: false, depthCompare: "less-equal" }, this.depthConvention);
+    const sampleCount = this.activeRenderTarget?.sampleCount ?? 1;
+    // A single-sample target (the TAA default) has no sample mask to write: alpha-to-coverage does nothing there, as on
+    // WebGL2, while a WebGPU pipeline that enables it is invalid.
+    const state: RenderCommandState = requestedState.alphaToCoverage && sampleCount === 1 ? { ...requestedState, alphaToCoverage: false } : requestedState;
     // Generated programs support alpha-to-coverage only when their MASK
     // variant writes coverage to output alpha (`prd04.alphaToCoverage`).
     if ((shader.generatedPbr || shader.generatedUnlit) && state.alphaToCoverage && (shader.generatedPbr ?? shader.generatedUnlit)!.alphaToCoverage !== true) {
       throw new RenderDeviceError("Generated material alpha-to-coverage requires a MASK program variant that writes coverage", "WEBGPU_GENERATED_PBR_ALPHA_TO_COVERAGE_UNSUPPORTED");
     }
-    const sampleCount = this.activeRenderTarget?.sampleCount ?? 1;
     // Attach depth even for an initial depth-disabled draw: its clear must not
     // be skipped before a later depth-enabled pass loads the same target.
     const hasDepthStencil = depthView !== null && depthView !== undefined;

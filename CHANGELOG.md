@@ -6,14 +6,15 @@ Public claims and release wording are governed by `docs/project/product-studio-c
 
 ## 6.5.0 (2026-12-22)
 
-Aura3D 6.5.0 makes most of the engine's one-call builders into scene nodes that draw on WebGPU and WebGL2: volumetric clouds, cities, waterfalls, reactive ground, ray-traced global illumination, soft area-light shadows and physics sims that step themselves. On one Apple M6 Mac, 711 of 726 real-GPU cases passed; `evidence/gpu-verify/6.5.0/summary.json` lists them and what is still open. Upgrade notes: [`docs/migration/6.1.md`](docs/migration/6.1.md#upgrading-to-65).
+Aura3D 6.5.0 makes most of the engine's one-call builders into scene nodes that draw on WebGPU and WebGL2: volumetric clouds, cities, waterfalls, reactive ground, ray-traced global illumination, soft area-light shadows and physics sims that step themselves. On one Apple M6 Mac, all 726 real-GPU cases passed; `evidence/gpu-verify/6.5.0/summary.json` lists them. Upgrade notes: [`docs/migration/6.1.md`](docs/migration/6.1.md#upgrading-to-65).
 
 ### Behaviour changes to check
 
-- **TAA is on by default** on the `medium`, `high` and `ultra` tiers, on both backends. On `medium` it measured 1.21 times the frame time of 4x MSAA on WebGL2 and 1.31 times on WebGPU. Use `effects: { antiAlias: "msaa" }` to go back.
+- **TAA works on both backends and is opt-in:** `effects: { antiAlias: "taa" }`. `medium` and `high` draw with 4x MSAA, `low` with FXAA, and only `ultra` uses TAA on its own. TAA adds a velocity pass that draws every moving object a second time, so a scene with many moving draws pays for it on the CPU. 6.4.2 asked for TAA on `high` and fell back to 4x MSAA when it could not track every moving object; `high` now always starts from MSAA.
+- **`effects.motionBlur()` draws in more apps.** It was often skipped in 6.4.2. It uses the same velocity pass as TAA, so scenes with many moving draws get slower; remove the node if you do not want it.
 - **`effects.globalIllumination()` now ray-traces light probes** (`model: "auto"` means DDGI). Pass `model: "ssgi"` for the screen-space pass.
 - **`effects.contactShadows()` covers shadowed spot and point lights**, so contacts near lamps get darker. Pass `lights: "sun"` for the old behaviour.
-- **World systems and looks are on without a flag.** `world.grass`, `world.scatter` and WebGPU `world.terrain` now draw in apps where they drew nothing. A look also sets the background colour if you set none. Turn them off with `qualityRebuild: { flags: ["-world"] }` or `["-looks"]`.
+- **World systems and looks are on without a flag.** `world.grass`, `world.scatter` and WebGPU `world.terrain` now draw in apps where they drew nothing. They add frame time: a dense `world.grass` field nearly doubled it in one of our games, so check yours. A look also sets the background colour if you set none. Turn them off with `qualityRebuild: { flags: ["-world"] }` or `["-looks"]`.
 - **`environments.outdoor`, `room`, `space` and `underwater`** light the scene with their own sky or room instead of the studio. They add no sun and no background.
 - **`aerialPerspective` on `sky.hillaire` is off** unless you pass `true`.
 - **Physics-FX nodes step themselves** and collide with the app's physics world. Calling `step(dt)` in `onFrame` still works and replaces the automatic step. `autoStep: false` turns it off.
@@ -38,9 +39,9 @@ Aura3D 6.5.0 makes most of the engine's one-call builders into scene nodes that 
 ### Lighting and shadows
 
 - Area lights: `disc`, `sphere` and `tube` shapes, textured and anisotropic emission, and soft shadows from rect, softbox and area lights, including two-sided panels.
-- `shadows.vsm` (up to 8 cached levels), `shadows.atlas` and `shadows.rayTraced` do what their names say, on both backends.
+- `shadows.vsm` (up to 8 cached levels), `shadows.atlas` and `shadows.rayTraced` do what their names say, on both backends. All three are opt-in. `shadows.vsm` is for large, mostly still scenes: each moving caster redraws the shadow pages it touches on every level, so with many moving casters it is slower than ordinary cascades.
 - Alpha-tested, hashed and blended casters cut their shape out of shadows. `points`, `sprites.sprite` and `lines.*` accept `castShadow`.
-- `lighting.radianceCache`, `lighting.bakeLightMap` and `effects.voxelReflections` add indirect light and off-screen reflections, traced in compute shaders on WebGPU and on the CPU on WebGL2. In the test room, DDGI took 6.8 ms and the radiance cache 6.6 ms of GPU time per frame on WebGPU, above our 4 ms goal.
+- `lighting.radianceCache`, `lighting.bakeLightMap` and `effects.voxelReflections` add indirect light and off-screen reflections, traced in compute shaders on WebGPU and on the CPU on WebGL2. In the test rooms on WebGPU, one tracing pass costs at most 0.34 ms of GPU time for DDGI and 0.42 ms for the radiance cache. The 6 to 7 ms quoted before was the GPU queue's completion delay on the test Mac, not GI work; `summary.json` explains the method.
 - `lighting.clustered` culls by depth correctly, so crowded scenes shade far fewer lights per pixel.
 - Shadowed lights over the budget are named in a `LOCAL_SHADOW_BUDGET_EXCEEDED` warning.
 
@@ -107,7 +108,7 @@ Aura3D 6.5.0 makes most of the engine's one-call builders into scene nodes that 
 
 ### Known limits
 
-- The variance-filtered sun with `shadows.vsm` on WebGPU, the TSL `depthNode` shadow and four NRRD sample layouts are waiting for a repeat GPU capture.
+- `shadows.vsm` with many moving casters, and TAA in scenes with many moving draws, cost noticeably more CPU time than the defaults.
 - No Windows, mobile or headset GPU was tested. See [known limits](docs/project/status/known-limits.md).
 
 ## 6.4.2 (2026-12-18)

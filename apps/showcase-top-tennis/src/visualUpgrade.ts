@@ -213,6 +213,8 @@ export function createUpgradedSlamRenderer(
   // 2. Aura3D 6.4.2 shadows.vsm — 6-level directional Virtual Shadow Map (post-pass mounted in Tier 1)
   const initialSun = sunDirForVenue(activeVenue);
   const vsm = shadows.vsm({
+    // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
+    enabled: false,
     name: "slam-v64-vsm",
     sunDirection: [initialSun[0], initialSun[1], initialSun[2]],
     intensity: 0.36,
@@ -699,12 +701,13 @@ export function createUpgradedSlamRenderer(
     }
 
     if (!crowdUpgraded) {
+      // One attempt per mount: a stage without the spectator nodes must not rebuild every court material each frame.
+      crowdUpgraded = true;
       const bodies = app.nodes.get("crowd-bodies");
       const heads = app.nodes.get("crowd-heads");
       if (bodies && heads) {
         bodies.setMaterial(material.custom(slamSpectatorCrowdShaderSpec(false)));
         heads.setMaterial(material.custom(slamSpectatorCrowdShaderSpec(true)));
-        crowdUpgraded = true;
       }
     }
 

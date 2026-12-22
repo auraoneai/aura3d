@@ -113,6 +113,12 @@ export interface VirtualClipmapFrameInput {
   readonly casters: readonly RenderItem[];
   /** Visible receivers; absent means every page of each level's frustum slice is needed. */
   readonly receivers?: readonly RenderItem[];
+  /**
+   * True for a receiver that samples ONE level over its whole surface (a custom shader with the single-map lookup)
+   * instead of choosing a level per fragment. It needs that level's pages wherever it is in view, not only inside the
+   * level's depth slice: an undrawn page reads as solid shadow.
+   */
+  readonly singleLevelReceiver?: (item: RenderItem) => boolean;
   /** Cap on levels (runtime governor / cascade budget). */
   readonly maxLevels?: number;
   /** Identity of each level's render target (two packed levels share one); a new target invalidates the level. */
@@ -123,9 +129,25 @@ interface LevelState {
   originX: number; originY: number; zLo: number; zHi: number;
   pages: number; direction: Vec3; target: object | null | undefined;
   valid: Uint8Array;
+  /** Drawn pages whose content moved; redrawn on the level's refresh frame (`vsmRefreshPeriod`). */
+  stale?: Uint8Array;
 }
 
-interface CasterSnapshot { readonly key: readonly unknown[]; readonly bounds: { min: Vec3; max: Vec3 } | null; readonly dynamic: boolean }
+/**
+ * Frames between two redraws of moving casters in a level. The two finest levels hold everything near the camera and
+ * follow every frame; a coarse level covers hundreds of metres with metre-sized texels, where a caster crosses less than
+ * a texel or two in the wait. Pages that were never drawn never wait.
+ */
+export function vsmRefreshPeriod(level: number): number {
+  return level < 2 ? 1 : Math.min(8, 2 ** (level - 1));
+}
+
+interface CasterSnapshot {
+  readonly key: readonly unknown[]; readonly bounds: { min: Vec3; max: Vec3 } | null; readonly dynamic: boolean;
+  /** A custom shader moves its vertices with `u_time` (leaves, flags): redrawn every `SWAY_REFRESH_FRAMES`. */
+  readonly sways: boolean;
+}
+const SWAY_REFRESH_FRAMES = 4;
 
 function normalize(v: Vec3): Vec3 { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }
 function cross(a: Vec3, b: Vec3): Vec3 { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
@@ -199,6 +221,59 @@ function outsideFrustum(b: { min: Vec3; max: Vec3 }, vp: ArrayLike<number>): boo
 
 const SHADOW_UV_BIAS = [0.5, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 0.5, 0, 0.5, 0.5, 0.5, 1];
 
+const hashViews = new WeakMap<object, Int32Array>();
+
+/** Content hash of instance matrices: apps move instances in place, so neither the array's identity nor its length says it moved. */
+function transformsHash(transforms: ArrayLike<number>): number {
+  let hash = -2128831035;
+  if (transforms instanceof Float32Array) {
+    let bits = hashViews.get(transforms);
+    if (!bits) hashViews.set(transforms, bits = new Int32Array(transforms.buffer, transforms.byteOffset, transforms.length));
+    for (let i = 0; i < bits.length; i += 1) hash = Math.imul(hash ^ bits[i]!, 16777619);
+  } else for (let i = 0; i < transforms.length; i += 1) hash = Math.imul(hash ^ Math.round(transforms[i]! * 65536), 16777619);
+  return hash;
+}
+
+/**
+ * Follows casters between frames. A renderer hands out new item objects for the same surface (temporal effects copy every
+ * item each frame), so a caster is the n-th one drawn with its geometry; its snapshot then says whether it changed. When
+ * equal geometries come and go the count shifts, and both the old and the new footprint are redrawn.
+ */
+class CasterTracker {
+  private snapshots = new Map<unknown, CasterSnapshot[]>();
+  private next = new Map<unknown, CasterSnapshot[]>();
+
+  /** Record this frame's caster and return the snapshot it had last frame. */
+  advance(item: RenderItem, snapshot: CasterSnapshot): CasterSnapshot | undefined {
+    let list = this.next.get(item.geometry);
+    if (!list) this.next.set(item.geometry, list = []);
+    list.push(snapshot);
+    return this.snapshots.get(item.geometry)?.[list.length - 1];
+  }
+
+  /** End the frame: the casters of the last frame that were not seen again. */
+  finish(): CasterSnapshot[] {
+    const removed: CasterSnapshot[] = [];
+    for (const [geometry, list] of this.snapshots) removed.push(...list.slice(this.next.get(geometry)?.length ?? 0));
+    this.snapshots = this.next;
+    this.next = new Map();
+    return removed;
+  }
+
+  clear(): void { this.snapshots.clear(); this.next.clear(); }
+}
+
+const swayingShaders = new WeakMap<object, boolean>();
+
+function sways(item: RenderItem): boolean {
+  const material = item.material as { readonly baseMaterial?: object; readonly sources?: object } | undefined;
+  const sources = ((material?.baseMaterial ?? material) as { readonly sources?: { readonly glsl?: { readonly vertex?: string } } } | undefined)?.sources;
+  if (!sources) return false;
+  let value = swayingShaders.get(sources);
+  if (value === undefined) swayingShaders.set(sources, value = /void\s+main[\s\S]*\bu_time\b/.test(sources.glsl?.vertex ?? ""));
+  return value;
+}
+
 /** Caster identity for page invalidation; `dynamic` casters invalidate their pages every frame. */
 function casterSnapshot(item: RenderItem): CasterSnapshot {
   const geometry = item.geometry;
@@ -208,9 +283,10 @@ function casterSnapshot(item: RenderItem): CasterSnapshot {
     || item.onBeforeRender || revision === undefined);
   return {
     key: [geometry, revision, item.castShadow, ...(item.modelMatrix ?? []), ...(item.geometryMatrix ?? []),
-      item.instanceTransforms, item.instanceTransforms?.length, item.instanceCount, ...(item.instanceTransforms && item.instanceTransforms.length <= 16 * 64 ? Array.from(item.instanceTransforms) : [])],
+      item.instanceTransforms?.length, item.instanceCount, item.instanceTransforms ? transformsHash(item.instanceTransforms) : 0],
     bounds: itemWorldBounds(item),
-    dynamic
+    dynamic,
+    sways: sways(item)
   };
 }
 
@@ -226,9 +302,10 @@ function sameKey(a: readonly unknown[], b: readonly unknown[]): boolean {
  */
 export class VirtualShadowClipmap {
   private levels: LevelState[] = [];
-  private casters = new Map<RenderItem, CasterSnapshot>();
+  private casters = new CasterTracker();
   /** `planFixed`: the fit the cached pages were drawn with. */
   private fixedKey: number[] | null = null;
+  private frame = 0;
   private lastStats: { neededPages: number; renderedPages: number; cachedPages: number; levels: number } = { neededPages: 0, renderedPages: 0, cachedPages: 0, levels: 0 };
 
   constructor(readonly config: VirtualShadowClipmapConfig) {}
@@ -250,6 +327,7 @@ export class VirtualShadowClipmap {
   }
 
   plan(input: VirtualClipmapFrameInput): VirtualClipmapFrame {
+    this.frame += 1;
     const count = Math.max(1, Math.min(VSM_MAX_SAMPLED_LEVELS, Math.floor(this.config.levels), input.maxLevels ?? VSM_MAX_SAMPLED_LEVELS));
     const layout = vsmLevelLayout(count);
     const pagesPerAxis = Math.max(4, Math.floor(input.mapSize / this.config.pageTexels));
@@ -274,22 +352,18 @@ export class VirtualShadowClipmap {
       if (!Number.isFinite(lateral)) lateral = 1.5;
     }
     const casterBoxes: { box: ReturnType<typeof lightBox>; snapshot: CasterSnapshot; changed: boolean; previous?: CasterSnapshot }[] = [];
-    const seen = new Set<RenderItem>();
     for (const caster of input.casters) {
-      seen.add(caster);
       const snapshot = casterSnapshot(caster);
-      const previous = this.casters.get(caster);
-      const changed = !previous || snapshot.dynamic || !sameKey(previous.key, snapshot.key);
-      this.casters.set(caster, snapshot);
+      const previous = this.casters.advance(caster, snapshot);
+      const changed = !previous || snapshot.dynamic || (snapshot.sways && this.frame % SWAY_REFRESH_FRAMES === 0) || !sameKey(previous.key, snapshot.key);
       if (snapshot.bounds) casterBoxes.push({ box: lightBox(snapshot.bounds, basis), snapshot, changed, ...(previous ? { previous } : {}) });
       else if (changed) casterBoxes.push({ box: { x0: -Infinity, x1: Infinity, y0: -Infinity, y1: Infinity, z0: 0, z1: 0 }, snapshot, changed, ...(previous ? { previous } : {}) });
     }
-    const removed: CasterSnapshot[] = [];
-    for (const [item, snapshot] of this.casters) if (!seen.has(item)) { removed.push(snapshot); this.casters.delete(item); }
+    const removed = this.casters.finish();
     const receiverBoxes = input.receivers
-      ?.map((item) => itemWorldBounds(item))
-      .filter((b): b is { min: Vec3; max: Vec3 } => b !== null && !outsideFrustum(b, vp))
-      .map((b) => ({ world: b, box: lightBox(b, basis) }));
+      ?.map((item) => ({ bounds: itemWorldBounds(item), single: input.singleLevelReceiver?.(item) === true }))
+      .filter((b): b is { bounds: { min: Vec3; max: Vec3 }; single: boolean } => b.bounds !== null && !outsideFrustum(b.bounds, vp))
+      .map((b) => ({ box: lightBox(b.bounds, basis), single: b.single }));
     const eyeX = dot(input.eye, basis.right), eyeY = dot(input.eye, basis.up), eyeZ = dot(input.eye, basis.forward);
     const plans: VirtualClipmapLevelPlan[] = [];
     let previousSplit = near;
@@ -368,23 +442,34 @@ export class VirtualShadowClipmap {
       };
       // Invalidate pages under changed or removed casters (old and new footprints).
       if (!invalidated) {
-        for (const { box, changed, previous } of casterBoxes) {
+        // Casters below the draw threshold (`filterCastersForCascade`, at least 1.5 texels across) are not in this level.
+        const visible = (bounds: CasterSnapshot["bounds"]): boolean => !bounds
+          || Math.hypot(bounds.max[0] - bounds.min[0], bounds.max[1] - bounds.min[1], bounds.max[2] - bounds.min[2]) >= 1.5 * fit.texelWorld;
+        const stale = state.stale ??= new Uint8Array(pageCount);
+        for (const { box, snapshot, changed, previous } of casterBoxes) {
           if (!changed) continue;
-          markRange(box, state.valid, 0);
-          if (previous?.bounds) markRange(lightBox(previous.bounds, basis), state.valid, 0);
+          if (visible(snapshot.bounds)) markRange(box, stale, 1);
+          if (previous?.bounds && visible(previous.bounds)) markRange(lightBox(previous.bounds, basis), stale, 1);
         }
-        for (const snapshot of removed) if (snapshot.bounds) markRange(lightBox(snapshot.bounds, basis), state.valid, 0);
+        for (const snapshot of removed) if (snapshot.bounds && visible(snapshot.bounds)) markRange(lightBox(snapshot.bounds, basis), stale, 1);
+        const period = vsmRefreshPeriod(l);
+        if (this.frame % period === l % period) {
+          for (let i = 0; i < pageCount; i += 1) if (stale[i]) state.valid[i] = 0;
+          stale.fill(0);
+        }
       }
       // Needed pages: receivers in view, clipped to this level's frustum slice.
       const needed = new Uint8Array(pageCount);
-      const sliceNear = previousSplit, sliceFar = splitFar;
-      let slice: { x0: number; x1: number; y0: number; y1: number } | null = null;
-      if (inv) {
+      // The receivers sample the last level for everything past its split too, so its slice runs to the camera's far plane:
+      // a page left out there was never cleared and read as solid shadow on the far ground.
+      const sliceNear = previousSplit, sliceFar = l === count - 1 ? Infinity : splitFar;
+      const frustumSlice = (from: number, to: number): { x0: number; x1: number; y0: number; y1: number } | null => {
+        if (!inv) return null;
         let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
         const camFar = input.camera.far ?? 200;
         for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
           const n = unproject(inv, x, y, -1), f = unproject(inv, x, y, 1);
-          for (const dist of [sliceNear, Math.min(sliceFar, camFar)]) {
+          for (const dist of [from, Math.min(to, camFar)]) {
             const t = Math.max(0, Math.min(1, (dist - near) / Math.max(1e-6, camFar - near)));
             const p: Vec3 = [n[0] + (f[0] - n[0]) * t, n[1] + (f[1] - n[1]) * t, n[2] + (f[2] - n[2]) * t];
             const px = dot(p, basis.right), py = dot(p, basis.up);
@@ -392,11 +477,14 @@ export class VirtualShadowClipmap {
           }
         }
         x0 = Math.min(x0, eyeX); x1 = Math.max(x1, eyeX); y0 = Math.min(y0, eyeY); y1 = Math.max(y1, eyeY);
-        slice = { x0, x1, y0, y1 };
-      }
+        return { x0, x1, y0, y1 };
+      };
+      const slice = frustumSlice(sliceNear, sliceFar);
+      const wholeView = receiverBoxes?.some((receiver) => receiver.single) ? frustumSlice(near, Infinity) : null;
       if (receiverBoxes) {
-        for (const { box } of receiverBoxes) {
-          const r = slice ? { x0: Math.max(box.x0, slice.x0), x1: Math.min(box.x1, slice.x1), y0: Math.max(box.y0, slice.y0), y1: Math.min(box.y1, slice.y1) } : box;
+        for (const { box, single } of receiverBoxes) {
+          const clip = single ? wholeView : slice;
+          const r = clip ? { x0: Math.max(box.x0, clip.x0), x1: Math.min(box.x1, clip.x1), y0: Math.max(box.y0, clip.y0), y1: Math.min(box.y1, clip.y1) } : box;
           if (r.x0 > r.x1 || r.y0 > r.y1) continue;
           markRange(r, needed, 1);
         }
@@ -416,7 +504,10 @@ export class VirtualShadowClipmap {
       const rects = mergePageRects(dirty, pagesPerAxis, pageTexels, drawViewProjection, slot.half === 1 ? input.mapSize : 0);
       let renderedPages = 0;
       for (const rect of rects) {
-        for (let y = rect.py0; y < rect.py1; y += 1) for (let x = rect.px0; x < rect.px1; x += 1) state.valid[y * pagesPerAxis + x] = 1;
+        for (let y = rect.py0; y < rect.py1; y += 1) for (let x = rect.px0; x < rect.px1; x += 1) {
+          state.valid[y * pagesPerAxis + x] = 1;
+          if (state.stale) state.stale[y * pagesPerAxis + x] = 0;
+        }
         renderedPages += (rect.px1 - rect.px0) * (rect.py1 - rect.py0);
       }
       needTotal += neededPages; renderTotal += renderedPages; cachedTotal += cachedPages;
@@ -435,6 +526,7 @@ export class VirtualShadowClipmap {
    * is invalidated when the fit (box, sun, depth range) or the target changes.
    */
   planFixed(input: Omit<VirtualClipmapFrameInput, "eye" | "maxLevels"> & { readonly fit: DirectionalCascadeFit; readonly halfExtents: readonly [number, number] }): VirtualClipmapFrame {
+    this.frame += 1;
     const pagesPerAxis = Math.max(4, Math.floor(input.mapSize / this.config.pageTexels));
     const pageTexels = input.mapSize / pagesPerAxis;
     const basis = lightBasis(input.lightDirection);
@@ -462,20 +554,16 @@ export class VirtualShadowClipmap {
         for (let x = Math.max(0, a0); x <= Math.min(pagesPerAxis - 1, a1); x += 1) into[y * pagesPerAxis + x] = value;
       }
     };
-    const seen = new Set<RenderItem>();
-    const removed: CasterSnapshot[] = [];
     for (const caster of input.casters) {
-      seen.add(caster);
       const snapshot = casterSnapshot(caster);
-      const previous = this.casters.get(caster);
-      const changed = !previous || snapshot.dynamic || !sameKey(previous.key, snapshot.key);
-      this.casters.set(caster, snapshot);
+      const previous = this.casters.advance(caster, snapshot);
+      const changed = !previous || snapshot.dynamic || (snapshot.sways && this.frame % SWAY_REFRESH_FRAMES === 0) || !sameKey(previous.key, snapshot.key);
       if (invalidated || !changed) continue;
       if (snapshot.bounds) markRange(lightBox(snapshot.bounds, basis), state.valid, 0);
       else state.valid.fill(0);
       if (previous?.bounds) markRange(lightBox(previous.bounds, basis), state.valid, 0);
     }
-    for (const [item, snapshot] of this.casters) if (!seen.has(item)) { removed.push(snapshot); this.casters.delete(item); }
+    const removed = this.casters.finish();
     if (!invalidated) for (const snapshot of removed) if (snapshot.bounds) markRange(lightBox(snapshot.bounds, basis), state.valid, 0);
     const needed = new Uint8Array(pageCount);
     const vp = standardViewProjection(input.camera.viewProjectionMatrix, cameraDepthOf(input.camera));

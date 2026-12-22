@@ -112,9 +112,10 @@ describe("GU47 E-G resolvePostQualityTier", () => {
     const low = createProductionRuntimePostprocess(snapshot, [], 640, 360, true, { canvas: phone });
     expect(high.v2).toBe(true);
     expect(low.v2).toBe(true);
-    // C-27 rows: High resolves TAA (single-sample, temporal history), Low runs FXAA without history.
-    expect((high.pipeline as { antiAliasing?: string }).antiAliasing).toBe("taa");
-    expect(high.taa).toBeDefined();
+    // C-27 rows: High multisamples the forward target, Low runs FXAA without history.
+    expect((high.pipeline as { antiAliasing?: string }).antiAliasing).toBe("msaa");
+    expect(high.sampleCount).toBe(4);
+    expect(high.taa).toBeUndefined();
     expect((low.pipeline as { antiAliasing?: string }).antiAliasing).toBe("fxaa");
     expect(low.taa).toBeUndefined();
     expect(low.sampleCount ?? 0).toBeLessThan(4);

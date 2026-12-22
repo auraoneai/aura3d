@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CA_PEAK, createCinePostDriver, motionBlurAmount, rollSectionAt, type CinePostInput } from "../../../examples/saiyan-snake-way-port/art/cinePost";
+import { CA_PEAK, createCinePostDriver, rollSectionAt, type CinePostInput } from "../../../examples/saiyan-snake-way-port/art/cinePost";
 import { ROLL_SECTIONS } from "../../../examples/saiyan-snake-way-port/sim";
 import { autoTier, sunCascades } from "../../../examples/saiyan-snake-way-port/world";
 
@@ -28,15 +28,12 @@ describe("serpentine-sky-run speed and moment post (SSR-07)", () => {
     expect(d.writes).toBe(0);
   });
 
-  it("ramps motion blur from 60 to 100 m/s on High and keeps it off on Medium", () => {
-    expect(motionBlurAmount(60)).toBe(0);
-    expect(motionBlurAmount(80)).toBeCloseTo(0.5);
-    expect(motionBlurAmount(140)).toBe(1);
+  it("keeps motion blur off at any speed on High and Medium", () => {
     const f = fakePost();
     const d = createCinePostDriver(f.app as never);
     d.step(input(run({ speed: 90 })));
-    expect(f.enabled.get("motionBlur")).toBe(true);
-    expect(d.state.motionBlur).toBeGreaterThan(0.5);
+    expect(f.enabled.get("motionBlur")).toBe(false);
+    expect(d.state.motionBlur).toBe(0);
     const m = fakePost("medium");
     const dm = createCinePostDriver(m.app as never);
     dm.step(input(run({ speed: 120 })));
@@ -83,7 +80,7 @@ describe("serpentine-sky-run speed and moment post (SSR-07)", () => {
     dg.step(input(run({ speed: 120 }), { reducedFlash: true }));
     dg.step(input(run({ speed: 120, surge: "on" }), { reducedFlash: true }));
     expect(dg.state.aberration).toBe(0);
-    expect(dg.state.motionBlur).toBe(1);
+    expect(dg.state.motionBlur).toBe(0);
   });
 });
 

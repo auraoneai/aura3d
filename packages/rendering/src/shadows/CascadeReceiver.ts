@@ -114,20 +114,20 @@ export function cascadeReceiverWgsl(count: number, filter: string, pcss: boolean
   if (count > 4) return packedCascadeReceiverWgsl(count, filter, pcss);
   const taps = Array.from({ length: count }, (_, i) => {
     const map = i === 0 ? "u_shadowMapTexture" : `u_csmMap${i}`;
-    return `case ${i}u: { return textureSampleLevel(${map}Texture, ${map}Sampler, uv, 0.0); }`;
+    return `if (SEL == ${i}u) { return textureSampleLevel(${map}Texture, ${map}Sampler, uv, 0.0); }`;
   });
   const functions = filter
     .replace(/textureSampleLevel\(u_shadowMapTextureTexture, u_shadowMapTextureSampler, (vec2f\([^)]*\)), 0\.0\)/g, "a3dCascadeSample($1)")
     .replaceAll("material.shadowMatrix", "material.csmMatrices[a3dSplit]")
     .replaceAll("material.shadowTexel.z", "material.csmNormal[a3dSplit]")
     .replaceAll("material.localShadowTexel.z", "material.csmRadius[a3dSplit]");
+  // An if chain, not a switch: Metal (Chrome on Apple GPUs) compiles a switch that samples a texture per case into a
+  // program several times slower across the whole draw, even in lights that never take the shadow lookup.
   return `${CASCADE_SELECT_WGSL}
 var<private> a3dSplit: u32;
 fn a3dCascadeSample(uv: vec2f) -> vec4f {
-  switch a3dSplit {
-    ${taps.join("\n    ")}
-    default: { return vec4f(1.0); }
-  }
+  ${taps.map((tap) => tap.replace("SEL", "a3dSplit")).join("\n  ")}
+  return vec4f(1.0);
 }
 ${functions}
 fn a3dSampleSplit(world: vec3f, n: vec3f, l: vec3f, frag: vec2f, sun: bool) -> f32 {
@@ -209,13 +209,15 @@ function packedCascadeReceiverWgsl(count: number, filter: string, pcss: boolean)
   const textures = cascadeTextureCount(count);
   const taps = Array.from({ length: textures }, (_, i) => {
     const map = i === 0 ? "u_shadowMapTexture" : `u_csmMap${i}`;
-    return `case ${i}u: { return textureSampleLevel(${map}Texture, ${map}Sampler, packedUv, 0.0); }`;
+    return `if (SEL == ${i}u) { return textureSampleLevel(${map}Texture, ${map}Sampler, packedUv, 0.0); }`;
   });
   const functions = filter
     .replace(/textureSampleLevel\(u_shadowMapTextureTexture, u_shadowMapTextureSampler, (vec2f\([^)]*\)), 0\.0\)/g, "a3dCascadeSample($1)")
     .replaceAll("material.shadowMatrix", "a3dCsmMatrix(a3dSplit)")
     .replaceAll("material.shadowTexel.z", "a3dCsmLane(material.csmNormal, material.csmNormal2, a3dSplit)")
     .replaceAll("material.localShadowTexel.z", "a3dCsmLane(material.csmRadius, material.csmRadius2, a3dSplit)");
+  // An if chain, not a switch: Metal (Chrome on Apple GPUs) compiles a switch that samples a texture per case into a
+  // program several times slower across the whole draw, even in lights that never take the shadow lookup.
   return `${CASCADE_SELECT_PACKED_WGSL}
 var<private> a3dSplit: u32;
 fn a3dCsmMatrix(i: u32) -> mat4x4f {
@@ -225,10 +227,9 @@ fn a3dCsmMatrix(i: u32) -> mat4x4f {
 fn a3dCascadeSample(uv: vec2f) -> vec4f {
   let edge = 0.5 / f32(textureDimensions(u_shadowMapTextureTexture, 0).y);
   let packedUv = vec2f((clamp(uv.x, edge, 1.0 - edge) + f32(a3dSplit & 1u)) * 0.5, uv.y);
-  switch (a3dSplit >> 1u) {
-    ${taps.join("\n    ")}
-    default: { return vec4f(1.0); }
-  }
+  let level = a3dSplit >> 1u;
+  ${taps.map((tap) => tap.replace("SEL", "level")).join("\n  ")}
+  return vec4f(1.0);
 }
 ${functions}
 fn a3dSampleSplit(world: vec3f, n: vec3f, l: vec3f, frag: vec2f, sun: bool) -> f32 {

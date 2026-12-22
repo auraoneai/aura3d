@@ -103,8 +103,8 @@ export async function checkTiming(canvas: HTMLCanvasElement) {
 - **SSR per-pixel roughness and TAA:** forward SSR material guides
   (`#include <a3d_ssr>` for custom GLSL and WGSL twins) run on single-sample and
   4x MSAA targets on both backends (`POST_SSR_MATERIAL_INPUTS_UNAVAILABLE` when
-  absent). TAA is the default on `medium` and up on both backends; asking for
-  MSAA turns it off. Call `app.camera.cut()` on hard cuts so frames do not smear.
+  absent). TAA is opt-in (`effects: { antiAlias: "taa" }`; default only on `ultra`)
+  and draws every moving object twice. Call `app.camera.cut()` on hard cuts so frames do not smear.
 - **Physics-FX nodes step themselves:** `physics.particleFluids`, `physics.mpm`,
   `physics.rope`, `physics.destructible`, `effects.cloth` and similar advance with
   the app and collide with `app.physics`. Do not step them in `onFrame`;

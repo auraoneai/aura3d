@@ -53,7 +53,7 @@ differs, so a measured delta is attributable to the pass.
 | Outline | Root-proven | `effects.outline(...)` submits the native pass: 9.18% frame delta (mean 27.02) on/off, width clamped to the device range 1-6. |
 | SSR | Root-proven | `effects.screenSpaceReflections(...)` submits the native pass against renderer-owned depth: 37.49% frame delta (mean 85.92) on/off. Required a real fix: raw GL depth is nonlinear (0.1/1000 defaults park the play area past 0.97), so the native program linearizes depth with near/far uniforms while the CPU byte kernel keeps fixture-unit semantics (documented divergence, proven by the GL-depth contract in `native-outline-pixel.spec.ts`). |
 | Depth of field | Root-proven | `effects.depthOfField(...)` submits the native pass against renderer-owned depth: 7.12% frame delta (mean 7.42) on/off. focus is a linear-distance fraction (0 = near, 1 = far); same native/CPU contract split as SSR. |
-| Motion blur, TAA | Drawn on both backends; real-GPU captures | Both read renderer-owned velocity, exact for rigid, instanced, skinned, morphed and batched objects. TAA is the default anti-aliasing on `medium`, `high` and `ultra` (see [temporal anti-aliasing](#temporal-anti-aliasing)). Motion blur runs on `medium` and up and smears moving objects over what is behind them. |
+| Motion blur, TAA | Drawn on both backends; real-GPU captures | Both read renderer-owned velocity, exact for rigid, instanced, skinned, morphed and batched objects. TAA is opt-in below `ultra` (see [temporal anti-aliasing](#temporal-anti-aliasing)). Motion blur runs on `medium` and up and smears moving objects over what is behind them. |
 
 The pass set and `pixelBacked` status are also verified to survive canvas resize
 and device-pixel-ratio change across three distinct backing stores, so a resize
@@ -69,15 +69,20 @@ This contract covers software WebGL2 only. The real-GPU captures for post-proces
 | Tier | Default | Resolve |
 | --- | --- | --- |
 | `low` | FXAA | none |
-| `medium` | TAA | cheaper kernel (5 neighbourhood taps) |
-| `high`, `ultra` | TAA | full kernel (9 taps) |
+| `medium` | 4x MSAA | with TAA requested: cheaper kernel (5 neighbourhood taps) |
+| `high` | 4x MSAA | with TAA requested: full kernel (9 taps) |
+| `ultra` | TAA | full kernel (9 taps) |
 
+- Turn TAA on with `effects: { antiAlias: "taa" }` or `effects.antiAlias({ mode: "taa" })`. It steadies thin, shimmering
+  detail that MSAA cannot.
 - If velocity cannot cover a frame, it falls back to 4x MSAA or SMAA and reports `TAA_VELOCITY_COVERAGE`.
-- `effects: { antiAlias: false }` or `effects.antiAlias({ mode: "msaa" })` turns it off. `mode: "fxaa"` gives you MSAA
+- `effects: { antiAlias: false }` or `effects.antiAlias({ mode: "msaa" })` turns TAA off on `ultra`. `mode: "fxaa"` gives you MSAA
   instead on a tier that can multisample (`FXAA_OVERRIDDEN_BY_MSAA`).
 - Call `app.camera.cut()` on hard camera cuts so the old image does not smear into the new one.
-- Medium TAA is not free: on the test Mac (Apple M6) it measured 1.21 times the frame time of 4x MSAA on WebGL2 and 1.31
-  times on WebGPU ([capture summary](../../evidence/gpu-verify/6.5.0/summary.json)). Choose `"msaa"` if that matters more to you than shimmer.
+- TAA has a cost that grows with your scene: a velocity pass draws every object that moved a second time. In one small test
+  scene it took about as long as 4x MSAA ([capture summary](../../evidence/gpu-verify/6.5.0/summary.json)); in games with
+  hundreds of moving draws it added up to about a quarter to the frame time. Measure your own scene.
+- The velocity pass runs only while TAA or motion blur is on.
 
 ## Depth of field and outlines
 

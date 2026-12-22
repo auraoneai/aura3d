@@ -70,11 +70,11 @@ describe("renderer-owned motion coverage", () => {
       expect(prepared.v2!.unsupportedMotion).toEqual([]);
       const modulated = device.drawCommands.filter(draw =>
         draw.instanceAttributes?.some(attribute => attribute.shaderName === "a_motionInstance"));
-      expect(modulated).toHaveLength(2);
-      expect(modulated.map(draw => draw.instanceCount)).toEqual([2, 2]);
+      // Opaque cut-outs mark no pixel reactive, so they draw into the velocity target only.
+      expect(modulated.map(draw => draw.instanceCount)).toEqual([2]);
       const draws = (owner as unknown as { views: Map<string, { materials: Material[] }> }).views.get("alpha")!.materials
         .filter(m => m.getParameter("u_a3dMotionPass") !== 2);
-      expect(draws.map(m => m.getParameter("u_a3dMotionPass"))).toEqual([0, 1]);
+      expect(draws.map(m => m.getParameter("u_a3dMotionPass"))).toEqual([0]);
       for (const draw of draws) {
         expect(draw.getParameter("u_a3dMotionHash")).toBe(Number(hash));
         expect(draw.getParameter("u_a3dMotionAlpha")).toBe(0.75);

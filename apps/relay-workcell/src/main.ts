@@ -278,8 +278,10 @@ async function start(){
       position:'top-right',
       container:canvas.parentElement ?? document.body,
       onPose:(pose)=>{
-        eye=[...pose.position] as Point;
-        app.camera?.setPose({position:pose.position,target:pose.target,fov});
+        // Swing in front of the cell: a full orbit takes the camera through the back wall.
+        const start=Math.atan2(dx,dz), swing=0.75, yaw=start+swing*Math.sin((pose.yaw-start)/swing), radius=Math.hypot(dx,dz);
+        eye=[cameraTarget[0]+Math.sin(yaw)*radius,pose.position[1],cameraTarget[2]+Math.cos(yaw)*radius];
+        app.camera?.setPose({position:eye,target:pose.target,fov});
       }
     });
     presentation.pushActivity({agent:'aura-agent',tool:'aura.scene.check',summary:'PASS · 6-axis kinematics + bounds',status:'pass',durationMs:38});

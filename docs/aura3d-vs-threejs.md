@@ -14,7 +14,7 @@ Aura3D is a complete engine for browser games and interactive 3D apps. three.js 
 | Screen-space reflections, roughness hint from the scene's glossy surfaces | `high` and up, only in scenes with a glossy surface | `effects: { screenSpaceReflections: false }` |
 | Contact-hardening (PCSS) sun shadows | `high` and up, for a shadowed sun with a soft filter | `effects: { contactHardeningShadows: false }` or `shadow: { contactHardening: false }` |
 | HDR bloom and filmic grade with vignette | `medium` and up, when the scene and its look author none | `effects: { bloom: false }`, `effects: { grade: false }` |
-| Temporal anti-aliasing (TAA) | `medium` and up on both backends, unless you ask for MSAA | `effects: { antiAlias: false }` |
+| 4x MSAA; temporal anti-aliasing (TAA) on `ultra`, or anywhere with `effects: { antiAlias: "taa" }` | `medium` and up on both backends | `effects: { antiAlias: false }` |
 | Transmission, volume and dispersion on any material, glTF included | whenever `transmission > 0` | `qualityRebuild: { flags: { A3D_QR_MATERIALS_TRANSMISSION: false } }` |
 | Runtime decals | whenever the scene adds one | `qualityRebuild: { flags: { A3D_QR_VFX_DECALS: false } }` |
 | glTF `MSFT_lod` distance LOD with dither fade | whenever the GLB carries a chain | `qualityRebuild: { flags: { A3D_QR_ASSETS_LOD: false } }` |

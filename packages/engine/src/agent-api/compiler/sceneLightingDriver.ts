@@ -803,7 +803,7 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
         backend: onGpu ? "webgpu-compute" : "cpu",
         bvh: current ? { triangles: current.geometry.triangleCount, nodes: current.bvh?.nodeCount ?? 0, state: buildPending ? "building" : "ready",
           lastBuildMs, site: lastBuildSite, refits } : (buildPending ? { triangles: 0, nodes: 0, state: "building", lastBuildMs, site: lastBuildSite, refits } : null),
-        gpu: onGpu && gpu ? { lastGpuMs: (gpu as GpuSceneTracer).lastGpuMs, dispatches: (gpu as GpuSceneTracer).lastDispatches } : null,
+        gpu: onGpu && gpu ? { lastGpuMs: (gpu as GpuSceneTracer).lastGpuMs, gpuTiming: (gpu as GpuSceneTracer).gpuTiming, dispatches: (gpu as GpuSceneTracer).lastDispatches } : null,
         lightmaps: [...lightmaps.values()].map((state) => ({
           name: state.name,
           state: state.error ? "failed" : !state.map ? (state.job || state.gpu ? "baking" : "pending") : state.job || state.gpu?.gather || state.mapSamples < bakeSamples ? "refining" : "complete",

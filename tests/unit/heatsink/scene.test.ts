@@ -77,7 +77,7 @@ describe("heatsink scene", () => {
     for (const id of ["grand", "dustfall", "vesper"] as const) {
       expect(effectsOf(id, "bloom")[0], id).toMatchObject({ intensity: 0.34, threshold: 1.35 });
       expect(effectsOf(id, "vignette")[0], id).toMatchObject({ intensity: CIRCUIT_LOOKS[id].vignette });
-      expect(effectsOf(id, "motion-blur")[0], id).toMatchObject({ intensity: CIRCUIT_LOOKS[id].cruiseMotionBlur });
+      expect(effectsOf(id, "motion-blur"), id).toEqual([]);
     }
   });
   it("paves the road with the CC0 asphalt set at the circuit roughness, probes it 1 frame in 6 and adds SSR when wet (HS-07)", () => {

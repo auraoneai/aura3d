@@ -227,7 +227,7 @@ export function fogApproach(row: HeatsinkLookRow, metres: number): number {
 export function postToggles(row: HeatsinkLookRow | undefined, state: { readonly reducedMotion: boolean; readonly lowFps: boolean }): readonly (readonly [string, boolean])[] {
   if (!row) return [];
   const out: (readonly [string, boolean])[] = [];
-  if (row.post.motionBlur !== null) out.push(["motionBlur", !state.reducedMotion && !state.lowFps]);
+  // Motion blur is off everywhere: its velocity pass draws every moving object a second time, and 6.4.2 never drew it here.
   if (row.post.chromaticAberration !== null) out.push(["chromaticAberration", !state.reducedMotion && !state.lowFps]);
   if (row.post.godRays !== null) out.push(["godRays", !state.lowFps]);
   if (row.post.ssr !== null && row.post.ssr !== undefined) out.push(["screenSpaceReflections", !state.lowFps]);

@@ -110,8 +110,7 @@ describe("strange-orbit-port art direction", () => {
       const nodes = buildWorld({ vehicle, rider: 0, quality: "high", ghost: true }).scene.toJSON().nodes as readonly AnyNode[];
       const names = new Set(nodes.map((n) => n.name));
       expect(nodes.filter((n) => n.kind === "model").map((n) => n.name)).toEqual(["course-side-boulders-meshy", ...(vehicle === "bike" ? [...[0, 1, 2, 3, 4, 5].map((i) => `rider-${i}-rider`), "ghost-rider-rider"] : [])]);
-      // 6.0 uplift: one racing motion-blur stage (High gouache, driven by the post director); still no depth of field
-      expect(nodes.filter((n) => n.effect === "motion-blur").map((n) => n.name)).toEqual(["speed-blur"]);
+      expect(nodes.filter((n) => n.effect === "motion-blur")).toHaveLength(0);
       expect(nodes.filter((n) => n.effect === "depth-of-field")).toHaveLength(0);
       for (let i = 0; i < 6; i++) {
         for (const sub of ["model", "fairing", "wheelF", "wheelR", "nozzleL", "nozzleR", "coneL", "coneR", "torso", "visor"]) {

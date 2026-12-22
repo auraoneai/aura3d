@@ -61,9 +61,12 @@ export interface GpuTraceEncoder {
   copyTextureToBuffer?(source: object, destination: object, size: readonly number[]): void;
   copyBufferToTexture(source: object, destination: object, size: readonly number[]): void;
   copyBufferToBuffer(source: GpuTraceBuffer, sourceOffset: number, destination: GpuTraceBuffer, destinationOffset: number, size: number): void;
+  resolveQuerySet?(querySet: unknown, first: number, count: number, destination: GpuTraceBuffer, offset: number): void;
   finish(): unknown;
 }
 export interface GpuTraceDevice {
+  readonly features?: { has(name: string): boolean };
+  createQuerySet?(descriptor: { type: "timestamp"; count: number; label?: string }): { destroy(): void };
   readonly limits?: Readonly<Record<string, number>>;
   readonly lost?: Promise<unknown>;
   createBuffer(descriptor: { size: number; usage: number; label?: string }): GpuTraceBuffer;
@@ -91,7 +94,9 @@ export interface GpuTraceOwner {
   getNativeTexture?(texture: Texture): GpuTraceTexture;
 }
 
-const BUFFER = { MAP_READ: 0x01, COPY_SRC: 0x04, COPY_DST: 0x08, UNIFORM: 0x40, STORAGE: 0x80 } as const;
+const BUFFER = { MAP_READ: 0x01, COPY_SRC: 0x04, COPY_DST: 0x08, UNIFORM: 0x40, STORAGE: 0x80, QUERY_RESOLVE: 0x200 } as const;
+/** Compute passes timed per frame (GI records one or two; later ones go untimed). */
+const TIMED_PASSES = 8;
 const TEXTURE = { COPY_SRC: 0x01, COPY_DST: 0x02, TEXTURE_BINDING: 0x04, RENDER_ATTACHMENT: 0x10 } as const;
 const WORKGROUP = 64;
 const MAX_GROUPS = 65535;
@@ -200,8 +205,16 @@ export class GpuSceneTracer {
   private lostReason: string | null = null;
   private atlasLayout: [number, number] = [256, 256];
   private disposed = false;
-  /** Milliseconds from the last GI submit to its GPU completion (`onSubmittedWorkDone`), or null before the first. */
+  /**
+   * GPU milliseconds of the last measured frame's GI compute passes (timestamp queries). A device without
+   * `timestamp-query` reports the time from the GI submit until the queue drained, which also contains the frame's other
+   * GPU work: `gpuTiming` says which. Null before the first result.
+   */
   lastGpuMs: number | null = null;
+  /** What `lastGpuMs` measures. */
+  readonly gpuTiming: "timestamp" | "queue-completion";
+  private timer: { readonly queries: { destroy(): void }; readonly resolve: GpuTraceBuffer; readonly read: GpuTraceBuffer; pending: boolean } | null = null;
+  private timedPasses = 0;
   /** Dispatches recorded in the last submitted frame (kernel entry point and workgroup grid). */
   lastDispatches: { readonly kernel: string; readonly groups: readonly [number, number] }[] = [];
   private recording: { readonly kernel: string; readonly groups: readonly [number, number] }[] = [];
@@ -215,6 +228,7 @@ export class GpuSceneTracer {
       maxBufferSize: limits.maxBufferSize ?? GPU_TRACE_DEFAULT_LIMITS.maxBufferSize,
       maxTextureArrayLayers: limits.maxTextureArrayLayers ?? GPU_TRACE_DEFAULT_LIMITS.maxTextureArrayLayers
     };
+    this.gpuTiming = device.features?.has("timestamp-query") && device.createQuerySet ? "timestamp" : "queue-completion";
     void device.lost?.then((info) => { this.lostReason ??= `device lost (${String((info as { reason?: string; message?: string } | undefined)?.message || (info as { reason?: string } | undefined)?.reason || "unknown")})`; });
   }
 
@@ -410,8 +424,39 @@ export class GpuSceneTracer {
   /** The frame's compute pass (opened on first use). */
   computePass(): GpuTracePass {
     if (!this.encoder) this.encoder = this.device.createCommandEncoder({ label: "aura3d-scene-trace" });
-    if (!this.pass) this.pass = this.encoder.beginComputePass({ label: "aura3d-scene-trace" });
+    if (!this.pass) this.pass = this.encoder.beginComputePass({ label: "aura3d-scene-trace", ...this.timedPass() });
     return this.pass;
+  }
+
+  /** Timestamp writes for the next compute pass; none while the previous measurement is still being read. */
+  private timedPass(): { readonly timestampWrites?: object } {
+    if (this.gpuTiming !== "timestamp" || this.timer?.pending || this.timedPasses >= TIMED_PASSES) return {};
+    this.timer ??= { pending: false,
+      queries: this.device.createQuerySet!({ type: "timestamp", count: TIMED_PASSES * 2, label: "aura3d-scene-trace:timer" }),
+      resolve: this.buffer(TIMED_PASSES * 16, BUFFER.QUERY_RESOLVE | BUFFER.COPY_SRC, "timer-resolve"),
+      read: this.buffer(TIMED_PASSES * 16, BUFFER.MAP_READ | BUFFER.COPY_DST, "timer-read") };
+    const first = this.timedPasses++ * 2;
+    return { timestampWrites: { querySet: this.timer.queries, beginningOfPassWriteIndex: first, endOfPassWriteIndex: first + 1 } };
+  }
+
+  /** Resolve this frame's pass timestamps and read them back without stalling. */
+  private readTimer(encoder: GpuTraceEncoder): void {
+    const timer = this.timer, count = this.timedPasses;
+    this.timedPasses = 0;
+    if (!timer || timer.pending || count === 0 || !encoder.resolveQuerySet || !timer.read.mapAsync) return;
+    encoder.resolveQuerySet(timer.queries, 0, count * 2, timer.resolve, 0);
+    encoder.copyBufferToBuffer(timer.resolve, 0, timer.read, 0, count * 16);
+    timer.pending = true;
+    this.onSubmitted(() => {
+      void timer.read.mapAsync!(BUFFER.MAP_READ).then(() => {
+        const stamps = new BigUint64Array(timer.read.getMappedRange!().slice(0));
+        timer.read.unmap!();
+        timer.pending = false;
+        let nanoseconds = 0;
+        for (let i = 0; i < count; i += 1) nanoseconds += Math.max(0, Number(stamps[i * 2 + 1]! - stamps[i * 2]!));
+        this.lastGpuMs = nanoseconds / 1e6;
+      }, () => undefined);
+    });
   }
 
   /** Record a 1D dispatch of `count` invocations. */
@@ -448,12 +493,15 @@ export class GpuSceneTracer {
   submit(): void {
     if (!this.encoder) return;
     const encoder = this.commands();
+    this.readTimer(encoder);
     this.encoder = null;
     this.device.queue.submit([encoder.finish()]);
     this.lastDispatches = this.recording;
     this.recording = [];
-    const started = performance.now();
-    void this.device.queue.onSubmittedWorkDone?.().then(() => { this.lastGpuMs = performance.now() - started; }, () => undefined);
+    if (this.gpuTiming === "queue-completion") {
+      const started = performance.now();
+      void this.device.queue.onSubmittedWorkDone?.().then(() => { this.lastGpuMs = performance.now() - started; }, () => undefined);
+    }
     for (const callback of this.afterSubmit.splice(0)) callback();
   }
 
@@ -484,6 +532,8 @@ export class GpuSceneTracer {
     this.releaseScene();
     if (this.lights) this.retire(this.lights);
     this.lights = null;
+    if (this.timer) for (const resource of [this.timer.queries, this.timer.resolve, this.timer.read]) this.retire(resource);
+    this.timer = null;
   }
 }
 

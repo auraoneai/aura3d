@@ -862,6 +862,8 @@ export function worldLookNodes(
     if (!options.reducedMotion && options.qualityTier !== "low") {
       nodes.push(
         shadows.vsm({
+          // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
+          enabled: false,
           name: `${world} storybook vsm shadows`,
           sunDirection: sunDirectionFromLook(spec),
           intensity: 0.2,

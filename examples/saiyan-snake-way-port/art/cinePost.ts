@@ -1,7 +1,7 @@
 /**
  * GU47 WP-27 SSR-07: speed and moment post on the runtime post handles (E-C `app.post.setEffect` / `setEffectEnabled`).
  *
- * - Motion blur above 60 m/s, ramping to full at 100 m/s; High / Ultra tiers only (PRD §6.4, SSR-19).
+ * - No motion blur: its velocity pass costs more frame time than the run has to spare.
  * - Chromatic aberration pulses (0.35 s decay) when a surge starts and when the runner enters a barrel-roll section.
  * - Depth of field only in the outro (fall, leap, game over) and on the results card, focused on the runner.
  * - Reduced motion turns all three off; reduced flash drops the aberration pulses (PRD §6.3).
@@ -12,10 +12,8 @@
  */
 import { ROLL_SECTIONS, type RunState } from "../sim";
 import { lookDistance } from "./colorScript";
-import { HIGH_POST_TIERS, type LookAppLike } from "./lookRuntime";
+import type { LookAppLike } from "./lookRuntime";
 
-export const MOTION_BLUR_FROM = 60;
-export const MOTION_BLUR_FULL = 100;
 export const CA_PULSE_SECONDS = 0.35;
 export const CA_PEAK = 0.006;
 /** DOF focus on the runner (the chase camera sits ~7-10 m behind) and a gentle fStop. */
@@ -55,10 +53,6 @@ export function rollSectionAt(s: number): number {
   return -1;
 }
 
-/** Motion-blur strength for a speed (0 below 60, 1 at 100 and above). */
-export const motionBlurAmount = (speed: number): number =>
-  Math.max(0, Math.min(1, (speed - MOTION_BLUR_FROM) / (MOTION_BLUR_FULL - MOTION_BLUR_FROM)));
-
 export function createCinePostDriver(app: Pick<LookAppLike, "post" | "quality">): CinePostDriver {
   let blurShown = -1;
   let caShown = -1;
@@ -75,15 +69,9 @@ export function createCinePostDriver(app: Pick<LookAppLike, "post" | "quality">)
     step({ S, dt, reducedMotion, reducedFlash, results = false }) {
       writes = 0;
       const running = S.phase === "run";
-      const high = HIGH_POST_TIERS.has(app.quality?.tier ?? "high");
 
-      /* motion blur: High-only, quantised to 1/10 so the post chain is not rebuilt every frame */
-      const blur = !reducedMotion && high && running ? Math.round(motionBlurAmount(S.speed) * 10) / 10 : 0;
-      if (blur !== blurShown) {
-        if (blur > 0) { post?.setEffect("motionBlur", { intensity: 0.28 * blur, shutter: 0.36, maxBlur: 6 }); writes++; }
-        if (blurShown < 0 || (blur > 0) !== (blurShown > 0)) enable("motionBlur", blur > 0);
-        blurShown = blur;
-      }
+      /* motion blur is off everywhere: its velocity pass draws every moving object a second time, and 6.4.2 never drew it here */
+      if (blurShown < 0) { enable("motionBlur", false); blurShown = 0; }
 
       /* chromatic aberration: a pulse on surge start and on roll entry */
       const roll = rollSectionAt(lookDistance(S.s, S.leg));

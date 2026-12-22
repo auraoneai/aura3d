@@ -197,11 +197,22 @@ function lowerUniforms(spec: AuraCustomMaterialSpec): readonly LoweredUniform[] 
 /* GLSL prelude + bake                                                        */
 /* ------------------------------------------------------------------------- */
 
+/** Identifiers of a shader source, remembered for the few sources being compiled (every preamble line asks for one). */
+const sourceTokenCache = new Map<string, ReadonlySet<string>>();
+function hasToken(source: string, name: string): boolean {
+  let tokens = sourceTokenCache.get(source);
+  if (!tokens) {
+    tokens = new Set(source.match(/\w+/g) ?? []);
+    if (sourceTokenCache.size >= 32) sourceTokenCache.delete(sourceTokenCache.keys().next().value!);
+    sourceTokenCache.set(source, tokens);
+  }
+  return tokens.has(name);
+}
 const declaresIdentifier = (source: string, name: string): boolean =>
-  new RegExp(`\\b(?:uniform|in|out|attribute|varying)\\s+\\w+(?:\\s*\\[\\s*\\w+\\s*\\])?\\s+${name}\\b`).test(source)
-  || new RegExp(`\\b(?:vec2|vec3|vec4|mat2|mat3|mat4|float|int|bool|void|struct)\\s+${name}\\b`).test(source);
+  hasToken(source, name) && (new RegExp(`\\b(?:uniform|in|out|attribute|varying)\\s+\\w+(?:\\s*\\[\\s*\\w+\\s*\\])?\\s+${name}\\b`).test(source)
+  || new RegExp(`\\b(?:vec2|vec3|vec4|mat2|mat3|mat4|float|int|bool|void|struct)\\s+${name}\\b`).test(source));
 
-const usesToken = (source: string, name: string): boolean => new RegExp(`\\b${name}\\b`).test(source);
+const usesToken = hasToken;
 
 /**
  * True when the author's stage declares `uniform <type> <name>;` for one of the material's own uniforms (three.js style).

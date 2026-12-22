@@ -4,7 +4,7 @@
  *  - per-object velocity for static, instanced, skinned, morph, line and point geometry on the WebGL2 (mock) and
  *    WebGPU device-code paths, with every generated GLSL / WGSL variant compiled (glslangValidator / naga);
  *  - TAA kernels: YCoCg variance clipping, history reprojection and previous-depth disocclusion on both backends;
- *  - C-27 tier AA: Medium, High and Ultra resolve TAA with the MSAA / SMAA coverage fallback;
+ *  - C-27 tier AA: Medium and High use MSAA, Ultra (or a request) TAA with the MSAA / SMAA coverage fallback;
  *  - motion blur and TAA spec -> pipeline uniforms;
  *  - diagnostics report TAA / motion blur from the executed stage trace, on both backends.
  */
@@ -25,7 +25,7 @@ import { ShaderLibrary } from "../../../packages/rendering/src/ShaderLibraryCore
 import { TemporalHistory } from "../../../packages/rendering/src/TemporalHistory";
 import { setRendererQrFlags } from "../../../packages/rendering/src/renderer/FrameGraph";
 import { VelocityHistory } from "../../../packages/rendering/src/forward/Velocity";
-import { OBJECT_MOTION_SHADER, objectMotionPointQuads, objectMotionShader, renderObjectMotion } from "../../../packages/rendering/src/renderer/ObjectMotionPass";
+import { OBJECT_MOTION_SHADER, objectMotionPointQuads, objectMotionShader, renderObjectMotion, type ObjectMotionFeatures } from "../../../packages/rendering/src/renderer/ObjectMotionPass";
 import { WebGPUDevice, type WebGPUDeviceLike } from "../../../packages/rendering/src/WebGPUDevice";
 import { TAA_RESOLVE_GLSL } from "../../../packages/rendering/src/post/shaders/taa.glsl";
 import { MB_TILE_MAX_GLSL, MB_NEIGHBOR_GLSL, MB_RECONSTRUCT_GLSL } from "../../../packages/rendering/src/post/shaders/motionBlur.glsl";
@@ -43,6 +43,7 @@ import { Prd03PostSurface, latestSubmittedPostprocess, recordAuthoredPostContext
 import { createTrustedQrFlags } from "../../../packages/rendering/src/contracts/core";
 import type { RenderDeviceDiagnostics } from "../../../packages/rendering/src/RenderDevice";
 import type { RenderItem } from "../../../packages/rendering/src/ForwardPass";
+import type { TextureBinding } from "../../../packages/rendering/src/TextureBinding";
 
 const glslang = spawnSync("glslangValidator", ["--version"], { stdio: "ignore" }).error === undefined;
 const naga = spawnSync("naga", ["--version"], { stdio: "ignore" }).status === 0;
@@ -81,6 +82,11 @@ function contentKinds(frame: 1 | 2, shared: { skin: Geometry; lines: Geometry; p
     { geometry: shared.points, label: "points", temporalObjectKey: shared.keys.points!, material: pointMaterial }
   ] as RenderItem[];
 }
+
+const FEATURES: readonly [boolean, ObjectMotionFeatures][] = [
+  [false, { skin: 4 }], [false, { skin: 8 }], [true, { staticInstances: true }],
+  [false, { overlay: true }], [true, { overlay: true, staticInstances: true }], [false, { overlay: true, skin: 8 }]
+];
 
 function withKind<T extends object>(device: T, kind: "webgl2" | "webgpu"): T {
   Object.defineProperty(device, "kind", { value: kind, configurable: true });
@@ -152,10 +158,13 @@ describe("row 21: per-object velocity for every geometry kind", () => {
         const materials = (owner as unknown as { views: Map<unknown, { materials: Material[] }> }).views.get("v")!.materials;
         const velocity = materials.filter(material => material.getParameter("u_a3dMotionPass") === 0);
         const reactive = materials.filter(material => material.getParameter("u_a3dMotionPass") === 1);
-        // Five triangle draws write velocity; all seven write reactive coverage (lines and points only there).
+        // Five triangle draws write velocity. Only lines and points mark reactive: they test the depth the velocity
+        // pass stored, so the opaque draws are not repeated into the reactive target.
         expect(velocity).toHaveLength(5);
-        expect(reactive).toHaveLength(7);
-        expect(reactive.filter(material => material.getParameter("u_a3dMotionReactive") === 1)).toHaveLength(2);
+        expect(reactive).toHaveLength(2);
+        expect(reactive.every(material => material.getParameter("u_a3dMotionReactive") === 1)).toBe(true);
+        const depth = reactive[0]!.getParameter("u_a3dMotionDepth") as TextureBinding;
+        expect(depth.texture).toBe(second.velocity.depthTexture);
         expect(reactive.some(material => material.getParameter("u_a3dMotionPointSize") === 6)).toBe(true);
         // Skinned and morphed draws reproject their deformed previous pose.
         expect(velocity.filter(material => material.getParameter("u_a3dMotionDeformed") === 1)).toHaveLength(2);
@@ -165,13 +174,21 @@ describe("row 21: per-object velocity for every geometry kind", () => {
         expect(rigid).toBeDefined();
         // Instanced draws reproject through per-instance previous matrices (their own program variant on WebGPU).
         const keys = velocity.map(material => material.shaderKey);
+        // The skinned draw keeps its own geometry and skins both poses on the GPU; the morph draw deforms on the CPU.
+        expect(keys).toContain("renderer-object-motion-1-0-skin4");
+        const skinned = velocity.find(material => material.shaderKey.endsWith("-skin4"))!;
+        const palette = (skinned.getParameter("u_a3dMotionPalette") as TextureBinding).texture!;
+        expect([palette.width, palette.height]).toEqual([8, 2]);
+        // Joint 1, x translation: 2 now, 0 last frame.
+        const texels = palette.data as Float32Array;
+        expect([texels[32 + 12], texels[32 + 16 + 12]]).toEqual([2, 0]);
         if (kind === "webgpu") {
           expect(keys).toContain("renderer-object-motion-0-1");
           expect(keys).toContain("renderer-object-motion-1-0");
           // Points are expanded to screen-sized quads (no point-size raster on WebGPU) and drawn with the point variant.
-          expect(reactive.map(material => material.shaderKey)).toContain("renderer-object-motion-0-0-pt");
+          expect(reactive.map(material => material.shaderKey)).toContain("renderer-object-motion-0-0-pt-over");
         } else {
-          expect(new Set(keys)).toEqual(new Set(["renderer-object-motion"]));
+          expect(new Set(keys)).toEqual(new Set(["renderer-object-motion", "renderer-object-motion-1-0-skin4"]));
         }
       } finally {
         owner.dispose(); shared.skin.dispose(); shared.lines.dispose(); shared.points.dispose(); device.dispose();
@@ -199,7 +216,20 @@ describe("row 21: per-object velocity for every geometry kind", () => {
       const result = renderObjectMotion(device, library, targets[0]!, targets[1]!, [prepared], { matrices, jitterClip: [0, 0] }, 8, 8);
       expect(result.unsupported).toEqual([]);
       expect(result.velocityDraws).toBe(1);
+      expect(result.reactiveDraws).toBe(0);
       for (const material of result.materials) material.dispose();
+      const streams = () => device.drawCommands.at(-1)!.instanceAttributes!.filter(attribute => attribute.shaderName.startsWith("a_a3dPrevInstance"));
+      // The four previous-matrix columns share one interleaved buffer.
+      expect(streams()).toHaveLength(4);
+      expect(new Set(streams().map(attribute => attribute.buffer)).size).toBe(1);
+      expect(streams().map(attribute => attribute.offset)).toEqual([0, 16, 32, 48]);
+      // Instances that did not move bind no previous matrices at all.
+      history.commit(2);
+      const still = history.prepare(id(), [0, 0], 3, id());
+      const resting = renderObjectMotion(device, library, targets[0]!, targets[1]!, [history.prepareItem(instanced(1))], { matrices: still, jitterClip: [0, 0] }, 8, 8);
+      expect(resting.materials.map(material => material.shaderKey)).toContain("renderer-object-motion-0-1-still");
+      expect(streams()).toHaveLength(0);
+      for (const material of resting.materials) material.dispose();
     } finally { for (const target of targets) target.dispose(); device.dispose(); }
   });
 
@@ -226,6 +256,12 @@ describe("row 21: per-object velocity for every geometry kind", () => {
       expect(shader.vertex).toContain("gl_PointSize = clamp(pointPixels, 1.0, 256.0);");
       compileGlsl(`motion${Number(deformed)}${Number(instanced)}`, shader.vertex, shader.fragment);
     }
+    for (const [index, [instanced, features]] of FEATURES.entries()) {
+      const shader = objectMotionShader(`motion-f${index}`, Boolean(features.skin), instanced, undefined, false, features);
+      compileGlsl(`motionf${index}`, shader.vertex, shader.fragment);
+    }
+    const still = objectMotionShader("motion-scene-depth", false, false, undefined, false, { sceneDepth: true });
+    compileGlsl("motionscene", still.vertex, still.fragment);
   });
 
   it.runIf(naga)("validates every WGSL object-motion variant through the WebGPU device's portable binding injection", async () => {
@@ -235,7 +271,18 @@ describe("row 21: per-object velocity for every geometry kind", () => {
         const shader = objectMotionShader(`motion-${Number(deformed)}${Number(instanced)}${Number(point)}`, deformed, instanced, undefined, point);
         device.createShaderProgram({ ...shader, label: shader.name } as never);
       }
-      expect(modules.length).toBe(16);
+      for (const [index, [instanced, features]] of FEATURES.entries()) {
+        const shader = objectMotionShader(`motion-f${index}`, Boolean(features.skin), instanced, undefined, false, features);
+        device.createShaderProgram({ ...shader, label: shader.name } as never);
+        // WebGPU rejects a pipeline whose vertex stage declares a stream the draw does not bind.
+        const inputs = [...shader.webgpu!.vertex.matchAll(/@location\(\d+\) (a_\w+)/g)].map(match => match[1]);
+        const joints = features.skin ? ["a_joints", "a_weights", ...(features.skin === 8 ? ["a_joints1", "a_weights1"] : [])] : [];
+        const matrices = instanced ? [0, 1, 2, 3].flatMap(i => [`a_instanceMatrix${i}`]) : [];
+        expect(inputs).toEqual(["a_position", ...joints, ...matrices]);
+      }
+      const still = objectMotionShader("motion-scene-depth", false, false, undefined, false, { sceneDepth: true });
+      device.createShaderProgram({ ...still, label: still.name } as never);
+      expect(modules.length).toBe(16 + 2 * FEATURES.length + 2);
       modules.forEach((code, index) => validateWgsl(`motion-${index}`, code));
     } finally { device.dispose(); }
   });
@@ -307,29 +354,30 @@ describe("row 21: C-27 tier anti-aliasing", () => {
   afterEach(() => { resetAuthoredPostContext(); resetSubmittedPostprocess(); });
   const velocity = { moving: 0, movingWithHistory: 0 };
 
-  it("Medium, High and Ultra rows are TAA; Low stays FXAA; all keep msaaSamples 4 as the coverage fallback", () => {
+  it("Low is FXAA, Medium and High are 4x MSAA, Ultra is TAA; a TAA request works on every tier", () => {
     expect(QUALITY_TIERS.low.postAntiAlias).toBe("fxaa");
     for (const tier of ["medium", "high", "ultra"] as const) {
-      expect(QUALITY_TIERS[tier].postAntiAlias).toBe("taa");
+      const input = { settings: QUALITY_TIERS[tier], tier, renderPixels: 1280 * 720, velocity };
       expect(QUALITY_TIERS[tier].msaaSamples).toBe(4);
-      expect(resolvePostAntiAlias({ settings: QUALITY_TIERS[tier], tier, authored: "auto", renderPixels: 1280 * 720, velocity })).toEqual({ mode: "taa", sampleCount: 1 });
+      expect(resolvePostAntiAlias({ ...input, authored: "auto" })).toEqual(tier === "ultra" ? { mode: "taa", sampleCount: 1 } : { mode: "msaa", sampleCount: 4 });
+      expect(resolvePostAntiAlias({ ...input, authored: "taa" })).toEqual({ mode: "taa", sampleCount: 1 });
     }
   });
 
-  it.each(["medium", "high", "ultra"] as const)("%s: the root compile requests temporal history, the TAA bag and single-sample frames", (tier) => {
+  it.each(["medium", "high", "ultra"] as const)("%s: a TAA request makes the root compile ask for temporal history, the TAA bag and single-sample frames", (tier) => {
     const context = { flags: createTrustedQrFlags({ A3D_QR_POST: true }), options: {} };
     recordAuthoredPostContext(context);
     const surface = new Prd03PostSurface(context.flags);
     try {
       surface.setQualityTier(tier);
-      const options = createProductionRuntimePostprocess(scene().add(primitives.box()).toJSON(), [], 1280, 720);
+      const options = createProductionRuntimePostprocess(scene().add(primitives.box()).add(effects.antiAlias({ mode: "taa" })).toJSON(), [], 1280, 720);
       expect(options.sampleCount).toBe(1);
       expect(options.temporal).toEqual(expect.objectContaining({ sceneKey: expect.any(String) }));
       expect(options.taa).toEqual({ blend: 0.9 });
       expect(options.pipeline).toMatchObject({ antiAliasing: "taa", taa: { feedbackMin: 0.88, feedbackMax: 0.97, varianceGamma: 1 } });
       expect(latestSubmittedPostprocess()?.authored.resolvedAntiAlias).toEqual({ mode: "taa", sampleCount: 1 });
       // Unsupported temporal content falls back to MSAA 4x and says why.
-      const fallback = createProductionRuntimePostprocess(scene().add(primitives.box()).toJSON(), [], 1280, 720, false);
+      const fallback = createProductionRuntimePostprocess(scene().add(primitives.box()).add(effects.antiAlias({ mode: "taa" })).toJSON(), [], 1280, 720, false);
       expect(fallback.sampleCount).toBe(4);
       expect(fallback.taa).toBeUndefined();
       expect(latestSubmittedPostprocess()?.authored.resolvedAntiAlias).toEqual({ mode: "msaa", sampleCount: 4, reason: "TAA_VELOCITY_COVERAGE" });
@@ -351,19 +399,23 @@ describe("row 21: C-27 tier anti-aliasing", () => {
     } finally { surface.dispose(); }
   });
 
-  it("visual defaults follow the tier row: TAA on Medium/High/Ultra (native drawing paths included), FXAA-free Low", () => {
+  it("visual defaults follow the tier row: TAA only on Ultra (native drawing paths included) or on request", () => {
     for (const quality of ["medium", "high", "ultra"] as const) {
-      expect(resolveVisualDefaults({ quality: undefined, tier: quality, options: { renderer: { quality } } } as never).antiAlias).toBe("taa");
-      expect(resolveVisualDefaults({ quality: undefined, tier: quality, options: { renderer: { quality, drawingPath: { mode: "deferred" } } } } as never).antiAlias).toBe("taa");
-      expect(resolveVisualDefaults({ quality: undefined, tier: quality, options: { renderer: { quality, msaa: 4 } } } as never).antiAlias).toBe("msaa");
+      const own = quality === "ultra" ? "taa" : false; // false: no forced mode, the tier's MSAA target does the work
+      expect(resolveVisualDefaults({ quality: undefined, tier: quality, options: { renderer: { quality } } } as never).antiAlias).toBe(own);
+      expect(resolveVisualDefaults({ quality: undefined, tier: quality, options: { renderer: { quality, drawingPath: { mode: "deferred" } } } } as never).antiAlias).toBe(own);
+      expect(resolveVisualDefaults({ quality: undefined, tier: quality, options: { effects: { antiAlias: "taa" }, renderer: { quality } } } as never).antiAlias).toBe("taa");
+      expect(resolveVisualDefaults({ quality: undefined, tier: quality, options: { renderer: { quality, msaa: 4 } } } as never).antiAlias).toBe(quality === "ultra" ? "msaa" : false);
     }
     expect(resolveVisualDefaults({ quality: undefined, tier: "low", options: { renderer: { quality: "low" } } } as never).antiAlias).toBe(false);
   });
 
   it("scenes without TAA or motion blur compile without temporal inputs (unchanged render items)", () => {
     recordAuthoredPostContext({ flags: createTrustedQrFlags({ A3D_QR_POST: true }), options: {} });
-    for (const mode of ["msaa", "fxaa", "off"] as const) {
-      const options = createProductionRuntimePostprocess(scene().add(primitives.box()).add(effects.antiAlias({ mode })).toJSON(), [], 640, 360);
+    for (const mode of [undefined, "msaa", "fxaa", "off"] as const) {
+      const authored = scene().add(primitives.box());
+      if (mode) authored.add(effects.antiAlias({ mode }));
+      const options = createProductionRuntimePostprocess(authored.toJSON(), [], 640, 360);
       expect(options.temporal).toBeUndefined();
       expect(options.taa).toBeUndefined();
       expect(options.motionBlur).toBeUndefined();

@@ -148,7 +148,7 @@ describe("single-map sun receivers clamp taps to a packed level's half", () => {
     } finally { for (const material of materials) material.dispose(); device.dispose(); }
   });
 
-  async function legacyDraw(packedHalf?: 0 | 1) {
+  async function legacyDraw(packedHalf?: 0 | 1, stagesReadPacked = true) {
     const { createTrustedQrFlags } = await import("../../../packages/rendering/src/contracts/core");
     const { setRendererQrFlags } = await import("../../../packages/rendering/src/renderer/FrameGraph");
     const { createPrimitiveGeometry } = await import("../../../packages/rendering/src/geometry/Primitives");
@@ -157,6 +157,10 @@ describe("single-map sun receivers clamp taps to a packed level's half", () => {
     const { DirectionalLight } = await import("@aura3d/scene");
     const device = new MockRenderDevice();
     setRendererQrFlags(createTrustedQrFlags({}), device);
+    if (!stagesReadPacked) {
+      const create = device.createShaderProgram.bind(device);
+      device.createShaderProgram = (sources) => Object.assign(create(sources), { clampsPackedSunMap: false });
+    }
     const geometry = createPrimitiveGeometry("box", undefined, { primitiveSegments: "full" });
     const material = new PBRMaterial({ name: "legacy-receiver" });
     const texture = new Texture({ width: 128, height: 64, format: "rgba16f", label: "packed" });
@@ -185,6 +189,11 @@ describe("single-map sun receivers clamp taps to a packed level's half", () => {
       expect(Array.from(uniforms.get("u_shadowMapTexelSize") as number[])).toEqual([1 / 64, 1 / 64]);
       expect(warned).toBe(false);
     }
+    // A hand-written WGSL twin that never reads the uniform (Where the Wind Wanders) gets the remapped matrix instead.
+    const twin = await legacyDraw(1, false);
+    expect((twin.uniforms.get("u_shadowMapMatrix") as Float32Array)[0]).toBeCloseTo(0.25);
+    expect((twin.uniforms.get("u_shadowMapTexelSize") as number[])[0]).toBeCloseTo(1 / 128);
+    expect(twin.warned).toBe(true);
     const plain = await legacyDraw();
     expect(plain.uniforms.get("u_shadowMapPacked")).toBe(0);
   });

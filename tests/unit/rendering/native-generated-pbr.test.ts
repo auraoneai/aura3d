@@ -437,7 +437,10 @@ describe("generated native PBR program contract", () => {
     expect(program.fragment).toContain("textureLoad(u_clusterLightDataTexture, vec2i(4, i32(index)), 0)");
     expect(program.fragment).toContain("let decay = select(areaRight.x, 2.0, directionKind.w > 2.5);");
     expect(program.fragment).not.toContain("material.lights[index * 6u");
-    expect(program.fragment).toContain("light.radiance *= generatedContactShadowLight(i32(index), input.position.xy);");
+    expect(program.fragment).toContain("let contactVisibility = generatedContactShadowLight(i32(index), input.position.xy);");
+    // Outside the area-light sample loop: it is one texture read per light, not one per light sample.
+    expect(program.fragment.lastIndexOf("sampleIndex < sampleCount")).not.toBeGreaterThan(program.fragment.indexOf("light.radiance *= contactVisibility;"));
+    if (program.fragment.includes("sampleIndex < sampleCount")) expect(program.fragment.indexOf("let contactVisibility")).toBeLessThan(program.fragment.indexOf("sampleIndex < sampleCount"));
     expect(program.fragment).toContain("generatedForwardShadow(input.worldPosition, n, light.direction)");
     expect(program.fragment).toContain("generatedLocalShadow(directionKind.w, areaRight.w");
     expect(program.fragment).toContain("generatedPointShadow(input.worldPosition, n, light.direction)");
@@ -994,7 +997,7 @@ describe("generated PBR irradiance-volume WebGPU bindings", () => {
     expect(contactProgram.fragment).toContain("fn generatedContactShadowLight(lightIndex: i32, fragment: vec2<f32>) -> f32");
     expect(contactProgram.fragment).toContain("let slotPlusOne = material.contactSlots[row][lightIndex - row * 4];");
     expect(contactProgram.fragment).toContain("let local = clamp(fragment / material.contactShadow.yz, halfTexel, vec2<f32>(1.0) - halfTexel);");
-    expect(contactProgram.fragment).toContain("light.radiance *= generatedContactShadowLight(i32(index), input.position.xy);");
+    expect(contactProgram.fragment).toContain("let contactVisibility = generatedContactShadowLight(i32(index), input.position.xy);");
     const contactShader = device.createShaderProgram({ label: "contact", marker: GENERATED_PROGRAM_MARKER,
       vertex: contactGenerated.vertex, fragment: contactGenerated.fragment, generatedProgram: contactGenerated.descriptor! });
     const mask = device.createRenderTarget({ width: 1, height: 1, depth: false, format: "rgba8" });
@@ -1411,7 +1414,7 @@ describe("generated PBR irradiance-volume WebGPU bindings", () => {
     expect(() => device.draw({ ...diffuseDraw, uniforms: diffuseMissing })).toThrow(/live sampled texture/);
     const diffuseWrongSpace = new Map(diffuseUniforms); diffuseWrongSpace.set("u_diffuseTransmissionTexture", new TextureBinding({ name: "u_diffuseTransmissionTexture", texture: encoded }));
     expect(() => device.draw({ ...diffuseDraw, uniforms: diffuseWrongSpace })).toThrow(/linear/);
-    expect(() => device.draw({ ...detailDraw, renderState: { depthTest: true, depthWrite: true, cullMode: "none", blend: false, depthCompare: "less-equal", alphaToCoverage: true } })).toThrow(/alpha-to-coverage/i);
+    expect(() => device.draw({ ...detailDraw, renderState: { depthTest: true, depthWrite: true, cullMode: "none", blend: false, depthCompare: "less-equal", alphaToCoverage: true } })).not.toThrow();
     const anisotropyFeatures = normalizeProgramFeatures({ lighting: "lit", environment: "none", lights: { ...lights, dir: 1 },
       features: { "prd04.tangentFrame": true, "prd04.geometryTangent": true },
       extensions: [{ lobe: "anisotropy", maps: ["anisotropy"], mapUvSets: { anisotropy: 0 }, bits: { map: true } }] });

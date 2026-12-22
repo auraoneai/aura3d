@@ -209,6 +209,8 @@ export function buildIronCrownV64Nodes(stage: IronStage, lowTier: boolean): Aura
         : [0.34, 0.85, 0.4];
 
   const vsm = shadows.vsm({
+    // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
+    enabled: false,
     name: `ic-${stage.id}-vsm`,
     sunDirection: [sunDirection[0], sunDirection[1], sunDirection[2]],
     intensity: lowTier ? 0.28 : 0.42,

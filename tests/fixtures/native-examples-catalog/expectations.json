@@ -3522,7 +3522,7 @@
       },
       "source": {
         "path": "apps/showcase-roadster-rush/src/main.ts",
-        "sha256": "1acd561130a45c32bf5dcf1fd38af55b29f4fed843229a5de7bf18c75405ead5"
+        "sha256": "b608603a3540f42da8a18e96c9f2fe062f9414e3894a9049e08e7c2eec8f669b"
       },
       "sourceDependencies": [
         {
@@ -3693,7 +3693,7 @@
         },
         {
           "path": "examples/heatsink-port/world.ts",
-          "sha256": "c76a2f1405cb0b71b3cba9125544bcbe759d7810c1a40b41c50a82fd6138c500"
+          "sha256": "6a8ebd23151eab54d30af046e91a0e1e33da010ede6bdc98f9178714e2241a79"
         },
         {
           "path": "examples/heatsink-port/models.ts",
@@ -3725,7 +3725,7 @@
         },
         {
           "path": "examples/heatsink-port/art/look.ts",
-          "sha256": "204a623f25700beb2a24a0b366982ef80f105995babee1cbbb5286e4c7ab4338"
+          "sha256": "aeeebb2c767d33298f5981c7bd2806bf20fdda26d695ab378643a6998f4fa733"
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
@@ -3796,7 +3796,7 @@
         },
         {
           "path": "examples/heatsink-port/world.ts",
-          "sha256": "c76a2f1405cb0b71b3cba9125544bcbe759d7810c1a40b41c50a82fd6138c500"
+          "sha256": "6a8ebd23151eab54d30af046e91a0e1e33da010ede6bdc98f9178714e2241a79"
         },
         {
           "path": "examples/heatsink-port/models.ts",
@@ -3828,7 +3828,7 @@
         },
         {
           "path": "examples/heatsink-port/art/look.ts",
-          "sha256": "204a623f25700beb2a24a0b366982ef80f105995babee1cbbb5286e4c7ab4338"
+          "sha256": "aeeebb2c767d33298f5981c7bd2806bf20fdda26d695ab378643a6998f4fa733"
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
@@ -4280,7 +4280,7 @@
         },
         {
           "path": "examples/kid-goku-beyond-the-clouds-port/world.ts",
-          "sha256": "c46f171261f27ac48f40f70ba5786a4e413aa1cc8dfdb3373a8283da68a00afc"
+          "sha256": "7f8ff0eaa833635d83426ddd564b8bbff86f987dc90d2be8b3c471ba06056f03"
         },
         {
           "path": "examples/kid-goku-beyond-the-clouds-port/game.ts",
@@ -4397,7 +4397,7 @@
         },
         {
           "path": "examples/kid-goku-beyond-the-clouds-port/world.ts",
-          "sha256": "c46f171261f27ac48f40f70ba5786a4e413aa1cc8dfdb3373a8283da68a00afc"
+          "sha256": "7f8ff0eaa833635d83426ddd564b8bbff86f987dc90d2be8b3c471ba06056f03"
         },
         {
           "path": "examples/kid-goku-beyond-the-clouds-port/game.ts",
@@ -4749,7 +4749,7 @@
       "sourceDependencies": [
         {
           "path": "examples/roadster-hours-port/world.ts",
-          "sha256": "7fed69c559c47a92cd7fb7ebdf2f785e58a0448c4cb9cbfc09b758e5a3c0c509"
+          "sha256": "d8ea00850318e31b4a44ef6c624cb6cf3b84e593517cdbea85c38a610200eac7"
         },
         {
           "path": "examples/roadster-hours-port/camera.ts",
@@ -4873,7 +4873,7 @@
         },
         {
           "path": "examples/roadster-hours-port/world.ts",
-          "sha256": "7fed69c559c47a92cd7fb7ebdf2f785e58a0448c4cb9cbfc09b758e5a3c0c509"
+          "sha256": "d8ea00850318e31b4a44ef6c624cb6cf3b84e593517cdbea85c38a610200eac7"
         },
         {
           "path": "examples/roadster-hours-port/camera.ts",
@@ -4985,7 +4985,7 @@
       "sourceDependencies": [
         {
           "path": "examples/silt-and-signal-port/world.ts",
-          "sha256": "efe2feb222910c82d8a6629f7ce8ef8781229768b8186e0881e2bdc9ea8f364e"
+          "sha256": "bb7f8a6f0e23e3cb54eea717cf9d124eb66343c3cc7a830769a759de454a80e1"
         },
         {
           "path": "examples/silt-and-signal-port/camera.ts",
@@ -5084,7 +5084,7 @@
         },
         {
           "path": "examples/silt-and-signal-port/world.ts",
-          "sha256": "efe2feb222910c82d8a6629f7ce8ef8781229768b8186e0881e2bdc9ea8f364e"
+          "sha256": "bb7f8a6f0e23e3cb54eea717cf9d124eb66343c3cc7a830769a759de454a80e1"
         },
         {
           "path": "examples/silt-and-signal-port/camera.ts",
@@ -5462,7 +5462,7 @@
       "sourceDependencies": [
         {
           "path": "examples/strange-orbit-port/world.ts",
-          "sha256": "f6153d95db16736f6f831b22ec2461ae8b6d13e3ad0d57bc5db7b4ecdd0c9266"
+          "sha256": "e077eb921e58bc652f814cbd1ac1a51fbb3f2fc03c80cf8be945aa69d6861e99"
         },
         {
           "path": "examples/strange-orbit-port/track.ts",
@@ -5553,7 +5553,7 @@
         },
         {
           "path": "examples/strange-orbit-port/world.ts",
-          "sha256": "f6153d95db16736f6f831b22ec2461ae8b6d13e3ad0d57bc5db7b4ecdd0c9266"
+          "sha256": "e077eb921e58bc652f814cbd1ac1a51fbb3f2fc03c80cf8be945aa69d6861e99"
         },
         {
           "path": "examples/strange-orbit-port/track.ts",
@@ -6035,7 +6035,7 @@
       },
       "source": {
         "path": "apps/showcase-heatsink/src/main.ts",
-        "sha256": "4ab6f7c8089ec22f5a4b5757982e066e82dcd949b2c70d5503a8b9b19dd0e643"
+        "sha256": "ac1ccf513a60631b8f4aa25e612431b6bf684d514f2786f39a22d220f43ecca0"
       },
       "sourceDependencies": [
         {
@@ -6060,7 +6060,7 @@
         },
         {
           "path": "apps/showcase-heatsink/src/scene.ts",
-          "sha256": "f6401f5f7d82ddda823eba02893dab81581ac4b984e4ccbd2ee3f175ea38192a"
+          "sha256": "6977ed86106cb7e28a3ed2661976a7795edbb21a6245aa9e1b78b7c238addea0"
         },
         {
           "path": "apps/showcase-heatsink/src/shaders.ts",
@@ -6134,7 +6134,7 @@
       },
       "source": {
         "path": "apps/showcase-aura-diamond-3d/src/main.ts",
-        "sha256": "243cb23f65edfa0edf2856ad99b7ded7d5db362e2ed6586148087e14f6f6e584"
+        "sha256": "75ff17583119f916ad81124906988af469c700a7a6d761191a84de8fcdb24078"
       },
       "sourceDependencies": [
         {

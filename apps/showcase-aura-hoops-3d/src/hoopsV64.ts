@@ -51,6 +51,8 @@ export function buildHoopsV64SceneNodes(venueId: string, boardZ: number, boardTo
         : [0.28, 0.88, 0.38];
 
   const vsm = shadows.vsm({
+    // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
+    enabled: false,
     name: `hoops-${venueId}-vsm`,
     sunDirection: [sunDirection[0], sunDirection[1], sunDirection[2]],
     intensity: 0.38,

@@ -556,6 +556,48 @@ describe("WebGPU device-code path (mock GPUDevice)", () => {
     driver.dispose();
   });
 
+  it("times the GI compute passes with timestamp queries, and says so when only queue completion is available", async () => {
+    const plain = mockGpu();
+    const untimed = drive([ddgiNode()], plain.owner);
+    untimed.run(1);
+    expect(untimed.driver.report().gpu!.gpuTiming).toBe("queue-completion");
+    untimed.driver.dispose();
+
+    const gpu = mockGpu();
+    const device = gpu.device as unknown as { features: Set<string>; createQuerySet(d: { count: number }): object;
+      createBuffer(d: { size: number; usage: number; label?: string }): { getMappedRange(): ArrayBuffer }; createCommandEncoder(): Record<string, unknown> };
+    const passes: { timestampWrites?: { beginningOfPassWriteIndex: number; endOfPassWriteIndex: number } }[] = [];
+    let resolved = 0;
+    device.features = new Set(["timestamp-query"]);
+    device.createQuerySet = (d) => ({ ...d, destroy() {} });
+    const createBuffer = device.createBuffer.bind(device), createEncoder = device.createCommandEncoder.bind(device);
+    device.createBuffer = (d) => {
+      const buffer = createBuffer(d);
+      // The DDGI passes ran for 1.5 ms while the queue took far longer.
+      if (d.label === "aura3d-scene-trace:timer-read") buffer.getMappedRange = () => {
+        const stamps = new BigUint64Array(d.size / 8);
+        stamps[0] = 1_000_000n; stamps[1] = 2_500_000n;
+        return stamps.buffer;
+      };
+      return buffer;
+    };
+    device.createCommandEncoder = () => {
+      const encoder = createEncoder() as { beginComputePass(descriptor: object): object };
+      const begin = encoder.beginComputePass;
+      return { ...encoder, beginComputePass: (descriptor: object) => { passes.push(descriptor); return begin(descriptor); },
+        resolveQuerySet: (_set: unknown, _first: number, count: number) => { resolved = count; } };
+    };
+    const { driver, run, warnings } = drive([ddgiNode()], gpu.owner);
+    run(1);
+    expect(driver.report().gpu).toMatchObject({ lastGpuMs: null, gpuTiming: "timestamp" });
+    expect(passes[0]!.timestampWrites).toMatchObject({ beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 });
+    expect(resolved).toBe(2 * passes.length);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(driver.report().gpu!.lastGpuMs).toBeCloseTo(1.5, 6);
+    expect(warnings).toEqual([]);
+    driver.dispose();
+  });
+
   it("relights the radiance cache with one full pass per frame and builds the voxel pyramid on the GPU", () => {
     const gpu = mockGpu();
     const node = lightingRadianceCache({ bounds: { min: [-2.2, -0.2, -2.2], max: [2.2, 3.2, 2.2] }, resolution: 32, bounces: 2 }).toJSON() as unknown as AuraSceneNode;

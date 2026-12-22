@@ -499,8 +499,7 @@ export function circuitPost(look: CircuitLook, options: { readonly exposureEv?: 
   if (options.ambientOcclusion !== false) out.push(effects.ambientOcclusion({ name: "td ambient occlusion", intensity: 0.8, radius: 1.1, multiBounce: true }));
   out.push(effects.contactShadows({ ...CONTACT_SHADOWS, lights: "shadowed" }));
   if (look.grain > 0) out.push(effects.filmGrain({ name: "td film grain", intensity: look.grain }));
-  // 6.0 uplift: cruise speed motion blur from the cinematic chain (boost raises it to `boostMotionBlur`); none on reduced motion
-  if (options.reducedMotion !== true) out.push(effects.motionBlur({ name: "td motion blur", intensity: look.cruiseMotionBlur, maxBlur: 8, samples: 8 }));
+  // No motion blur node: 6.4.2 never drew it here, and its velocity pass draws every moving object a second time.
   if (look.volumetricFog) {
     const v = look.volumetricFog;
     out.push(effects.volumetricFog({ name: "td dust god rays", color: v.color, density: v.density, intensity: v.intensity, godRayDensity: v.godRayDensity }));
@@ -531,6 +530,8 @@ export function buildThermalDriftScene(options: SceneOptions) {
   const sunVec = sunPosition(look.key.elevationDeg, look.key.azimuthDeg);
   const sunLen = Math.hypot(sunVec[0], sunVec[1], sunVec[2]) || 1;
   activeThermalVsm = shadows.vsm({
+    // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
+    enabled: false,
     name: "td-track-vsm",
     sunDirection: [-sunVec[0] / sunLen, -sunVec[1] / sunLen, -sunVec[2] / sunLen],
     intensity: 0.38,

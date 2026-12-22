@@ -178,8 +178,10 @@ export interface AuraVirtualShadowMapsSpec {
   readonly normalBias: number;
   /** PCF radius in texels (0 = hard). */
   readonly pcfRadius: number;
-  /** Sun shadow strength in [0, 1]. */
-  readonly intensity: number;
+  /** The author passed `pcfRadius`; otherwise the sun's own `shadow.softness` wins. */
+  readonly pcfRadiusAuthored?: boolean;
+  /** Darkness in [0, 1] added to the sun's own shadow strength; absent keeps the sun's strength. */
+  readonly intensity?: number;
 }
 
 /** `effect: "shadow-atlas"` payload (`shadows.atlas`). Read by the local-shadow budget and the atlas planner. */
@@ -226,7 +228,10 @@ export interface AuraVsmOptions extends VirtualShadowMapOptions {
    * shadow-casting directional light; a scene without one renders no sun shadow and reports `SHADOW_VSM_NO_SUN`.
    */
   readonly sunDirection?: AuraVec3;
-  /** Sun shadow strength in `[0, 1]` (default `1.0`). */
+  /**
+   * Extra darkness in `[0, 1]` added to the sun's own `shadow.intensity`: the shadow strength is
+   * `1 - (1 - sun) * (1 - intensity)`, so a small value never fades the sun's shadow. Omitted: the sun's own strength.
+   */
   readonly intensity?: number;
   /** `false` keeps the node in the scene but renders the ordinary cascades. */
   readonly enabled?: boolean;
@@ -384,7 +389,8 @@ export function shadowsVsm(options: AuraVsmOptions = {}): AuraVsmShadowBuilder {
     bias: config.bias,
     normalBias: config.normalBias,
     pcfRadius: config.pcfRadius,
-    intensity
+    ...(options.pcfRadius !== undefined ? { pcfRadiusAuthored: true } : {}),
+    ...(options.intensity !== undefined ? { intensity } : {})
   };
   const node = {
     kind: "effect",

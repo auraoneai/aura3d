@@ -98,6 +98,24 @@ describe("WebGPU per-draw overhead", () => {
     expect(f.uniformBuffers()[0]!.destroy).toHaveBeenCalledOnce();
   });
 
+  it("draws an alpha-to-coverage material on a single-sample target, where the TAA default renders it", async () => {
+    const f = await fixture();
+    const pipelines: { multisample: { count: number; alphaToCoverageEnabled: boolean } }[] = [];
+    f.native.createRenderPipeline = ((descriptor: (typeof pipelines)[number]) => { pipelines.push(descriptor); return { getBindGroupLayout: (index: number) => ({ index }) }; }) as never;
+    const source = f.device.createRenderTarget({ width: 2, height: 2, depth: false });
+    const targets = [1, 4].map(sampleCount => f.device.createRenderTarget({ width: 2, height: 2, depth: false, sampleCount }));
+    const vertices = f.device.createBuffer("vertex", 24);
+    f.device.beginFrame(2, 2); f.device.setRenderTarget(source);
+    for (const target of targets) {
+      f.device.setRenderTarget(target);
+      f.device.drawChecked({ label: "leaf", topology: "triangles", vertexBuffer: vertices, vertexCount: 3, shader: f.shader,
+        uniforms: new Map([["u_source", new TextureBinding({ name: "u_source", texture: source.colorTexture })]]),
+        renderState: { depthTest: false, depthWrite: false, cullMode: "none", blend: false, depthCompare: "always", alphaToCoverage: true } });
+    }
+    expect(pipelines.map(p => [p.multisample.count, p.multisample.alphaToCoverageEnabled])).toEqual([[1, false], [4, true]]);
+    f.device.endFrame(); f.device.dispose(); f.finish();
+  });
+
   it("rescans an index buffer for its largest index only after its contents change", async () => {
     const f = await fixture();
     const target = f.device.createRenderTarget({ width: 2, height: 2, depth: false });

@@ -524,17 +524,15 @@ function addInkedRig(builder: Scene, chapter: number, options: BuildOptions): vo
   builder.add(effects.vignette({ intensity: 0.22 }));
   if (!options.low) builder.add(effects.filmGrain({ intensity: 0.03 }));
   // DG-P4: boost motion blur only (High tier, never on reduced motion); no DoF blur so distant dunes and rings stay crisp.
-  if (!options.low && !options.reducedMotion) {
-    builder.add(effects.motionBlur({ name: "silt boost blur", intensity: BOOST_BLUR }));
-  }
+  // No motion blur node: 6.4.2 never drew it here, and its velocity pass draws every moving object a second time.
 }
 
 /** DG-P4: legacy SEQUENCE_DOF constant retained for exports; DoF stays off so gameplay horizons remain crisp. */
 export const SEQUENCE_DOF = { focusDistance: 22, fStop: 2.8, maxBlur: 3 } as const;
 export const BOOST_BLUR = 0.35;
 /** DG-P4: which of the toggled post effects should be on now (DoF permanently disabled for crisp horizon clarity). */
-export function sequencePost(state: { readonly boosting: boolean; readonly sequence: boolean; readonly reducedMotion: boolean }): { readonly depthOfField: boolean; readonly motionBlur: boolean } {
-  return { depthOfField: false, motionBlur: state.boosting && !state.sequence && !state.reducedMotion };
+export function sequencePost(_state: { readonly boosting: boolean; readonly sequence: boolean; readonly reducedMotion: boolean }): { readonly depthOfField: boolean; readonly motionBlur: boolean } {
+  return { depthOfField: false, motionBlur: false }; // off everywhere: its velocity pass draws every moving object a second time, and 6.4.2 never drew it here
 }
 
 /** Decor masts stay this far (m) from every leg of the ring route, so the rider never flies through one. */

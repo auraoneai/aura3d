@@ -141,10 +141,11 @@ export const EXTENSION_CASES: readonly VerifyCase[] = [
     renderer: { drawingPath: { mode: "deferred", allowFallback: false } },
     build: () => deferred(row([{ color: "#a01818", roughness: 0.75 }, { color: "#a01818", roughness: 0.75, clearcoat: 1, clearcoatRoughness: 0.03 },
       { color: "#c8c8c8", metalness: 1, roughness: 0.3, anisotropy: 0.9 }, { color: "#0e1430", roughness: 0.9, sheen: 1, sheenColor: "#ffd0f0", sheenRoughness: 0.4 }])) },
-  { id: "deferred-taa", note: "WebGPU deferred with the default TAA: a row of spheres and a rotating box",
+  { id: "deferred-taa", note: "WebGPU deferred with TAA: a row of spheres and a rotating box",
     renderer: { drawingPath: { mode: "deferred", allowFallback: false } },
     build: () => row([{ color: "#d07a3a", roughness: 0.6 }, { color: "#b0b0b0", metalness: 1, roughness: 0.3 }])
-      .add(primitives.box({ name: "spinner", size: [0.6, 0.6, 0.6], position: [0, 1.15, 0], material: material.pbr({ color: "#3a7ad0", roughness: 0.4 }) }).animate({ clip: "spin", speed: 1 })) },
+      .add(primitives.box({ name: "spinner", size: [0.6, 0.6, 0.6], position: [0, 1.15, 0], material: material.pbr({ color: "#3a7ad0", roughness: 0.4 }) }).animate({ clip: "spin", speed: 1 }))
+      .add(effects.antiAlias({ mode: "taa" })) },
   { id: "deferred-diffuse-roughness", note: "WebGPU deferred: diffuseRoughness 0 and 1, translated spheres",
     renderer: { drawingPath: { mode: "deferred", allowFallback: false } },
     build: () => deferred(row([0, 1].map((diffuseRoughness) => ({ color: "#d07a3a", roughness: 1, diffuseRoughness })))) },

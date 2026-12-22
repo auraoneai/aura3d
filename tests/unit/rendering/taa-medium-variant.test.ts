@@ -23,7 +23,7 @@ import {
 import { QUALITY_TIERS } from "../../../packages/rendering/src/contracts/quality";
 import { resolvePostTier } from "../../../packages/rendering/src/post/PostQualityTiers";
 import { createProductionRuntimePostprocess } from "../../../packages/engine/src/agent-api/compiler/postprocess";
-import { primitives, scene } from "@aura3d/engine";
+import { effects, primitives, scene } from "@aura3d/engine";
 import { Prd03PostSurface, recordAuthoredPostContext, resetAuthoredPostContext, resetSubmittedPostprocess } from "../../../packages/engine/src/agent-api/postBridge";
 import { createTrustedQrFlags } from "../../../packages/rendering/src/contracts/core";
 
@@ -78,10 +78,10 @@ describe("medium TAA: tier -> variant", () => {
       const surface = new Prd03PostSurface(context.flags);
       try {
         surface.setQualityTier(tier);
-        const options = createProductionRuntimePostprocess(scene().add(primitives.box()).toJSON(), [], 1280, 720);
+        const options = createProductionRuntimePostprocess(scene().add(primitives.box()).add(effects.antiAlias({ mode: "taa" })).toJSON(), [], 1280, 720);
         expect(options.pipeline).toMatchObject({ antiAliasing: "taa", taa: { variant, feedbackMin: 0.88, feedbackMax: 0.97, varianceGamma: 1 } });
         // The MSAA coverage fallback stamps no TAA bag, so no variant either.
-        const fallback = createProductionRuntimePostprocess(scene().add(primitives.box()).toJSON(), [], 1280, 720, false);
+        const fallback = createProductionRuntimePostprocess(scene().add(primitives.box()).add(effects.antiAlias({ mode: "taa" })).toJSON(), [], 1280, 720, false);
         expect((fallback.pipeline as { taa?: unknown } | undefined)?.taa).toBeUndefined();
       } finally { surface.dispose(); }
     });

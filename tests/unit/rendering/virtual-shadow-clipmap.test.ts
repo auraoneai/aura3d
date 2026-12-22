@@ -22,7 +22,7 @@ import { setRendererQrFlags } from "../../../packages/rendering/src/renderer/Fra
 import { executePrd02BridgedShadowMap, LOW_TIER_LOCAL_TILE_SIZE, prd02LocalShadowLights, prd02ShadowConfig } from "../../../packages/rendering/src/shadows/Prd02ShadowBridge";
 import { prd02ShadowDiagnostics } from "../../../packages/rendering/src/shadows/Prd02ShadowDiagnostics";
 import { forwardShadedLights } from "../../../packages/rendering/src/ForwardPass";
-import { mergePageRects, VirtualShadowClipmap, VSM_MAX_SAMPLED_LEVELS, vsmLevelLayout, vsmPackedDrawViewProjection } from "../../../packages/rendering/src/shadows/VirtualShadowClipmap";
+import { mergePageRects, VirtualShadowClipmap, VSM_MAX_SAMPLED_LEVELS, vsmLevelLayout, vsmPackedDrawViewProjection, vsmRefreshPeriod } from "../../../packages/rendering/src/shadows/VirtualShadowClipmap";
 import { SHADOW_LOCAL_CHUNK_GLSL } from "../../../packages/rendering/src/program/chunks/shadow_forward.glsl";
 import { fitFixedDirectionalShadow } from "../../../packages/rendering/src/shadows/DirectionalCascadeFitter";
 import { applyAdvancedShadowConfig, advancedShadowNodes, createPrd02ShadowOptions } from "../../../packages/engine/src/agent-api/compiler/shadows";
@@ -163,6 +163,70 @@ describe("VirtualShadowClipmap page planning", () => {
       expect(level.rects).toHaveLength(0);
       expect(level.cachedPages).toBe(level.neededPages);
     }
+  });
+
+  it("draws the last level's pages past its split: receivers keep sampling it out to the camera's far plane", () => {
+    const ground = { geometry: Geometry.box(), modelMatrix: trs(0, -0.05, 0, 400, 0.1, 400), label: "ground", castShadow: false } as unknown as RenderItem;
+    const level = plan(new VirtualShadowClipmap({ ...VSM, levels: 2 }), [box(0, 20)], camera(), [ground]).levels[1]!, m = level.fit.viewProjection;
+    const missing: string[] = [];
+    let beyondSplit = 0;
+    for (let depth = 10; depth < 60; depth += 1) for (let x = -20; x <= 20; x += 4) {
+      const z = 24 - depth, px = (m[0]! * x + m[8]! * z + m[12]!) * level.pagesPerAxis, py = (m[1]! * x + m[9]! * z + m[13]!) * level.pagesPerAxis;
+      if (Math.abs(x) > depth * 0.9 || Math.min(px, py) < 0 || Math.max(px, py) >= level.pagesPerAxis) continue;
+      if (depth > level.fit.splitFar) beyondSplit += 1;
+      if (!level.rects.some((r) => px >= r.px0 && px < r.px1 && py >= r.py0 && py < r.py1)) missing.push(`${x},${z}`);
+    }
+    expect(beyondSplit).toBeGreaterThan(10);
+    expect(missing).toEqual([]);
+  });
+
+  it("a receiver that samples one level gets that level's pages over its whole visible surface", () => {
+    const ground = { geometry: Geometry.box(), modelMatrix: trs(0, -0.05, 0, 400, 0.1, 400), label: "ground", castShadow: false } as unknown as RenderItem;
+    const view = camera();
+    const missingPastSplit = (single: boolean) => {
+      const level = new VirtualShadowClipmap(VSM).plan({
+        camera: { viewProjectionMatrix: view.viewProjectionMatrix, near: 0.1, far: 300 }, eye: [0, 6, 24], lightDirection: [-0.4, -0.8, -0.45], mapSize: 2048,
+        casters: [box(0, 20)], receivers: [ground], ...(single ? { singleLevelReceiver: () => true } : {})
+      }).levels[1]!, m = level.fit.viewProjection;
+      let missing = 0;
+      for (let depth = Math.ceil(level.fit.splitFar); depth < 80; depth += 1) for (let x = -20; x <= 20; x += 4) {
+        const z = 24 - depth, px = (m[0]! * x + m[8]! * z + m[12]!) * level.pagesPerAxis, py = (m[1]! * x + m[9]! * z + m[13]!) * level.pagesPerAxis;
+        if (Math.abs(x) > depth * 0.9 || Math.min(px, py) < 0 || Math.max(px, py) >= level.pagesPerAxis) continue;
+        if (!level.rects.some((r) => px >= r.px0 && px < r.px1 && py >= r.py0 && py < r.py1)) missing += 1;
+      }
+      return missing;
+    };
+    expect(missingPastSplit(true)).toBe(0);
+    // Per-fragment receivers move to the next level there, so those pages stay undrawn for them.
+    expect(missingPastSplit(false)).toBeGreaterThan(0);
+  });
+
+  it("keeps its pages when the renderer hands out new item objects, and still sees instances moved in place", () => {
+    const clip = new VirtualShadowClipmap(VSM);
+    const still = [box(0, 0), box(-5, -6)];
+    const transforms = new Float32Array(100 * 16);
+    for (let i = 0; i < 100; i += 1) transforms.set(trs((i % 10) - 5, 0.5, Math.floor(i / 10) - 5, 0.2, 0.2, 0.2), i * 16);
+    const crowd = { ...box(0, 0, 0.2), modelMatrix: trs(0, 0, 0), instanceTransforms: transforms, instanceCount: 100, label: "crowd" } as unknown as RenderItem;
+    const frame = () => plan(clip, [...still, crowd].map((item) => ({ ...item })), camera(3)).levels.reduce((sum, level) => sum + level.renderedPages, 0);
+    expect(frame()).toBeGreaterThan(0);
+    expect([frame(), frame(), frame()]).toEqual([0, 0, 0]);
+    transforms[12] += 0.5;
+    expect(frame()).toBeGreaterThan(0);
+  });
+
+  it("coarse levels redraw moving casters on their refresh frame; the two finest follow every frame", () => {
+    expect([0, 1, 2, 3, 4, 5].map(vsmRefreshPeriod)).toEqual([1, 1, 2, 4, 8, 8]);
+    const clip = new VirtualShadowClipmap(VSM);
+    const mover = box(0, 0, 4);
+    const pages = [0, 0, 0, 0];
+    for (let i = 0; i < 9; i += 1) {
+      (mover as { modelMatrix: unknown }).modelMatrix = trs(i * 0.1, 2, 0, 4, 4, 4);
+      plan(clip, [mover], camera(3)).levels.forEach((level, l) => { if (i > 0 && level.renderedPages > 0) pages[l]! += 1; });
+    }
+    expect(pages[0]).toBe(8);
+    expect(pages[1]).toBe(8);
+    expect(pages[2]).toBe(4);
+    expect(pages[3]).toBe(2);
   });
 
   it("a moved caster re-renders only the pages under its old and new footprint", () => {
@@ -363,6 +427,17 @@ describe("shadows.vsm through the bridge and the shadow system", () => {
     expect(third.variancePassCount).toBeGreaterThan(0);
   });
 
+  it("a sky dome around the camera never casts into the clipmap", () => {
+    const device = new MockRenderDevice();
+    const dome = { geometry: Geometry.box(), modelMatrix: trs(0, 0, 0, 1040, 1040, 1040), label: "dome" } as unknown as RenderItem;
+    device.beginFrame(1280, 720);
+    executePrd02BridgedShadowMap({ device, source: { shadow: { enabled: true, prd02Shadows }, collectedLights: [light("directional", "sun")] } as never, items: [floor(), box(0, 0), dome], receivers: [floor()], camera: camera(), flags: FLAGS_ON });
+    const labels = device.drawCommands.map((command) => String(command.label));
+    expect(labels.some((label) => label.includes("box-0-0"))).toBe(true);
+    expect(labels.some((label) => label.includes("dome"))).toBe(false);
+    device.endFrame();
+  });
+
   it("without vsm the cascade path is unchanged (no virtualShadowMap row)", () => {
     const device = new MockRenderDevice();
     const { vsm: _vsm, ...plain } = prd02Shadows;
@@ -396,13 +471,23 @@ describe("engine compile: shadows.vsm / atlas / rayTraced nodes", () => {
     const options = createPrd02ShadowOptions(snapshot(shadowsVsm({ levels: 3, intensity: 0.8, poolProfile: "desktop" }).toJSON()), { tier: "high" });
     expect(options.prd02Shadows!.vsm).toEqual({ levels: 3, level0ExtentMeters: 16, levelScaleFactor: 4, pageTexels: 128 });
     expect(options.prd02Shadows!.cascades).toBe(3);
-    expect(options.prd02Shadows!.strength).toBe(0.8);
+    expect(options.prd02Shadows!.strength).toBe(1);
     expect(options.prd02Shadows!.normalBiasUnits).toBe("world");
     // Five to eight levels are kept, never reduced.
     const eight = createPrd02ShadowOptions(snapshot(shadowsVsm({ levels: 8, levelScaleFactor: 3 }).toJSON()), { tier: "high" });
     expect(eight.prd02Shadows!.cascades).toBe(8);
     expect(eight.prd02Shadows!.vsm!.levels).toBe(8);
     expect(eight.prd02Shadows!.cascadeReductionReason).toBeUndefined();
+  });
+
+  it("vsm intensity adds to the sun's own strength and never fades it; pcfRadius only wins when authored", () => {
+    const base = { ...createPrd02ShadowOptions(snapshot(), { tier: "high" }).prd02Shadows!, strength: 0.5, softness: 2.2 };
+    const apply = (options: Parameters<typeof shadowsVsm>[0]) => applyAdvancedShadowConfig(base, advancedShadowNodes({ nodes: [shadowsVsm(options).toJSON()] } as never), true);
+    expect(apply({ intensity: 0.2 }).strength).toBeCloseTo(0.6);
+    expect(apply({}).strength).toBe(0.5);
+    expect(apply({ intensity: 0 }).strength).toBe(0.5);
+    expect(apply({}).softness).toBe(2.2);
+    expect(apply({ pcfRadius: 1 }).softness).toBe(1);
   });
 
   it("vsm with a fixed fit or a variance filter applies instead of warning", () => {

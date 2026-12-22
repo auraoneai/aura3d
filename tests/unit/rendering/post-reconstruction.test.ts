@@ -10,7 +10,7 @@ describe("AA selection and temporal chain passes", () => {
       velocity: { moving: 0, movingWithHistory: 0 } } as const;
     expect(resolvePostAntiAlias(input)).toEqual({ mode: "msaa", sampleCount: 4, reason: "FXAA_OVERRIDDEN_BY_MSAA" });
     expect(resolvePostAntiAlias({ ...input, exact: true })).toEqual({ mode: "fxaa", sampleCount: 1 });
-    expect(resolvePostAntiAlias({ ...input, exact: true, authored: "auto" })).toEqual({ mode: "taa", sampleCount: 1 });
+    expect(resolvePostAntiAlias({ ...input, exact: true, authored: "auto" })).toEqual({ mode: "msaa", sampleCount: 4 });
   });
 
   it("admits only a single-sample native frame with history, motion and a resolve request", () => {

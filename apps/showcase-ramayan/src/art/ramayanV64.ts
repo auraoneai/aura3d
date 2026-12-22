@@ -181,6 +181,8 @@ export function createRamayanV64Enhancements(act: ActId, sim: EmberbowSim): Rama
 
   // 1. shadows.vsm — 6-level Virtual Shadow Map clipmap node + live controller (modest intensity to keep Panchavati warm & luminous)
   const vsm = shadows.vsm({
+    // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
+    enabled: false,
     name: `ramayan-${act}-vsm`,
     sunDirection: sunDir,
     intensity: act === "valley" ? 0.32 : 0.4,
@@ -212,7 +214,14 @@ export function createRamayanV64Enhancements(act: ActId, sim: EmberbowSim): Rama
       bladeHeight: [0.22, 0.46],
       bladeWidth: 0.036,
       colorFromTerrain: true,
-      tipColor: "#bce366"
+      tipColor: "#bce366",
+      // The courtyard, the north trail, the ford trail and the camp stay bare: the terrain paints them as earth (world.ts).
+      exclude: [
+        { kind: "circle", center: [-2.2, -23.8], radius: 8 },
+        { kind: "polygon", points: [[-2.7, -26], [2.7, -26], [2.7, 40], [-2.7, 40]] },
+        { kind: "polygon", points: [[-1, -14.9], [29.5, -14.9], [29.5, -9.1], [-1, -9.1]] },
+        { kind: "circle", center: [-22.5, 22], radius: 4.9 }
+      ]
     });
     nodes.push(riverbankGrass);
 

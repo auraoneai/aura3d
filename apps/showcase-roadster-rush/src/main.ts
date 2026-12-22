@@ -27,7 +27,6 @@ import {
   APEX_IBL_HDRI,
   APEX_IBL_ROTATION_DEG,
   APEX_LOOK,
-  APEX_MOTION_BLUR,
   APEX_PALETTE,
   APEX_PRACTICALS,
   APEX_KEY,
@@ -436,7 +435,7 @@ function buildRoadsterRushScene(
     // AO-P3 / AO-P4: motion blur (S7) and god rays through the haze (S4). art/post.ts switches both per tier: High and Ultra
     // only, never on a phone, and motion blur never under reduced motion. The inscatter density stays tiny: the look fog owns
     // the haze, this node only feeds the shafts (godRayDensity is decoupled from fog density, E-C EC-8).
-    .add(effects.motionBlur({ shutter: APEX_MOTION_BLUR, maxBlur: 8 }))
+    // No motion blur node: 6.4.2 never drew it here, and its velocity pass draws every moving object a second time.
     .add(effects.volumetricFog({ density: 0.0003, color: APEX_LOOK[0].dome.sun, intensity: 0.022, godRayDensity: APEX_GOD_RAY_DENSITY }));
   // AO-P3: the low sun's lens flare in the identity palette; skipped under reduced motion, hidden at night.
   if (!REDUCED_MOTION) {
