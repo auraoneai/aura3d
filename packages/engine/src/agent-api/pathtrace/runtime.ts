@@ -578,7 +578,7 @@ class WebGL2PathTraceBackend implements Backend {
     this.current = 1 - this.current;
     const accumTextures = write.colorTextures ?? [write.colorTexture];
     // Denoise into the 16-bit display target (alpha keeps coverage).
-    const passes = this.mode === "hush" ? [1, 2, 4] : [1];
+    const passes = this.mode === "none" ? [1] : [1, 2, 4];
     let input: Texture = accumTextures[0]!;
     let output: RenderTarget = this.denoiseTargets![0]!;
     passes.forEach((step, index) => {
@@ -592,7 +592,7 @@ class WebGL2PathTraceBackend implements Backend {
         ]),
         ...(this.mode === "hush" ? [["u_hushParams", [step, 0.35, 0.08, 1.5]] as [string, UniformValue]] : []),
         ...(this.mode === "oidn"
-          ? Object.entries(buildDenoiserUniforms({ oidnBeauty: true, shadows: false, reflections: false }, 0, u.frameIndex, Math.max(1, (u.frameIndex + 1) * u.settings.samplesPerFrame))) as [string, UniformValue][]
+          ? Object.entries(buildDenoiserUniforms({ oidnBeauty: true, shadows: false, reflections: false }, index, u.frameIndex, Math.max(1, (u.frameIndex + 1) * u.settings.samplesPerFrame))) as [string, UniformValue][]
           : [])
       ]);
       this.draw(output, this.denoiseProgram, denoiseUniforms, u.width, u.height, "path-trace-denoise");
@@ -824,13 +824,19 @@ class WebGPUPathTraceBackend implements Backend {
     });
     if (!this.denoisePipeline) return { color: out.color, coverage: out.color, encoded: false };
     if (this.useOidn) {
-      const dn = buildDenoiserUniforms({ oidnBeauty: true, shadows: false, reflections: false }, 0, u.frameIndex, Math.max(1, (u.frameIndex + 1) * u.settings.samplesPerFrame));
-      this.denoiseParams.write(new Float32Array([...dn.u_dnParams0!, ...dn.u_dnParams1!, ...dn.u_dnParams2!]));
-      this.ctx.dispatch({
-        pipeline: this.denoisePipeline, items: [u.width, u.height],
-        bindings: { 0: this.denoiseParams, 1: out.color, 2: out.albedo, 3: out.normalDepth, 4: out.depth, 5: this.weights, 6: out.denoised[0] }
-      });
-      return { color: out.denoised[0], coverage: out.color, encoded: false };
+      // Three passes (steps 1, 2, 4), as the Hush filter below: one 5x5 pass cannot reach past the noise.
+      let beauty = out.color, result = out.denoised[0];
+      for (let index = 0; index < 3; index += 1) {
+        result = out.denoised[index % 2]!;
+        const dn = buildDenoiserUniforms({ oidnBeauty: true, shadows: false, reflections: false }, index, u.frameIndex, Math.max(1, (u.frameIndex + 1) * u.settings.samplesPerFrame));
+        this.denoiseParams.write(new Float32Array([...dn.u_dnParams0!, ...dn.u_dnParams1!, ...dn.u_dnParams2!]));
+        this.ctx.dispatch({
+          pipeline: this.denoisePipeline, items: [u.width, u.height],
+          bindings: { 0: this.denoiseParams, 1: beauty, 2: out.albedo, 3: out.normalDepth, 4: out.depth, 5: this.weights, 6: result }
+        });
+        beauty = result;
+      }
+      return { color: result, coverage: out.color, encoded: false };
     }
     // Hush: three a-trous passes (steps 1, 2, 4) with temporal blend 0 (the running mean is the history).
     let input = out.color;

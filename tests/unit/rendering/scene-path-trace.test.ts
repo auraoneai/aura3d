@@ -376,8 +376,8 @@ describe("path tracer runtime", () => {
     expect(tracer.stats().warnings.filter((w) => w.startsWith("PATH_TRACE_FRAME_FAILED") || w.startsWith("PATH_TRACE_BACKEND"))).toEqual([]);
     expect(out).not.toBeNull();
     expect(out!.encoded).toBe(false);
-    expect(pipelines).toEqual(expect.arrayContaining(["cs_trace", "cs_oidn_fp16_beauty"]));
-    expect(dispatches).toEqual(["cs_trace", "cs_oidn_fp16_beauty"]);
+    expect(pipelines).toEqual(expect.arrayContaining(["cs_trace", "cs_oidn_fp16_beauty", "cs_oidn_fp16_beauty", "cs_oidn_fp16_beauty"]));
+    expect(dispatches).toEqual(["cs_trace", "cs_oidn_fp16_beauty", "cs_oidn_fp16_beauty", "cs_oidn_fp16_beauty"]);
     expect(tracer.stats()).toMatchObject({ backend: "webgpu", denoiser: "ffx-oidn-fp16-webgpu", frames: 1 });
     // A GPU-authoritative buffer (stale CPU shadow) is read through a staging copy + mapAsync, not synchronously.
     const renderBuffer = device.createBuffer("storage", 16);
