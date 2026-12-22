@@ -6060,7 +6060,7 @@
         },
         {
           "path": "apps/showcase-heatsink/src/scene.ts",
-          "sha256": "f6401f5f7d82ddda823eba02893dab81581ac4b984e4ccbd2ee3f175ea38192a"
+          "sha256": "2659d968fbdb019712015a827a5146361b0a1fd7855b65566e8448439e93c895"
         },
         {
           "path": "apps/showcase-heatsink/src/shaders.ts",

@@ -371,6 +371,8 @@ export function createCumulusLivingSky(): CumulusLivingSky {
 
   // 7. shadows.vsm — 6-level Virtual Shadow Map pass + Float64 sun-space clipmap snapping
   const vsm = shadows.vsm({
+    // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
+    enabled: false,
     name: "cumulus-v64-vsm",
     sunDirection: [0.42, 0.72, -0.55],
     intensity: 0.62,

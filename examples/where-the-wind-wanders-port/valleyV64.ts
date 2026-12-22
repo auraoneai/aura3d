@@ -218,6 +218,8 @@ export function createValleyV64Enhancements(options: ValleyV64Options): ValleyV6
 
   // 6. shadows.vsm — 6-level Virtual Shadow Map clipmap node + live controller
   const vsm = shadows.vsm({
+    // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
+    enabled: false,
     name: "valley-vsm",
     sunDirection: [options.sunDir[0], options.sunDir[1], options.sunDir[2]],
     intensity: low ? 0.25 : 0.38,

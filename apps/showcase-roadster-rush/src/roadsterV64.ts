@@ -152,6 +152,8 @@ export interface RoadsterV64Controller {
 export function createRoadsterV64Controller(): RoadsterV64Controller {
   // 1. shadows.vsm — 6-level Virtual Shadow Map directional shadow pass + controller
   const vsm = shadows.vsm({
+    // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
+    enabled: false,
     name: "apex-v64-vsm",
     sunDirection: [0.08, 0.36, -0.93],
     intensity: 0.44,

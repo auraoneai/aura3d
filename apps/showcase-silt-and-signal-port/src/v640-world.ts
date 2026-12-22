@@ -144,6 +144,8 @@ export function buildWorld(chapter: number, buildOptions: BuildOptions = {}): Wo
 
   // 6-level Virtual Shadow Maps (`shadows.vsm`).
   const vsm = shadows.vsm({
+    // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
+    enabled: false,
     name: "duneglide-v64-vsm",
     sunDirection: [0.48, 0.52, -0.71],
     intensity: 0.56,

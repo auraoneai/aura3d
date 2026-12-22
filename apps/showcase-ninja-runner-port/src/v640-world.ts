@@ -322,6 +322,8 @@ export function buildWorld(options: WorldOptions): World {
 
   // 9. 6-level Virtual Shadow Maps (`shadows.vsm`).
   const vsm = shadows.vsm({
+    // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
+    enabled: false,
     name: "ninja-v64-vsm",
     sunDirection: [-0.35, 0.72, -0.58],
     intensity: 0.58,
