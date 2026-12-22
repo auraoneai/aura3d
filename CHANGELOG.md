@@ -11,9 +11,10 @@ Aura3D 6.5.0 makes most of the engine's one-call builders into scene nodes that 
 ### Behaviour changes to check
 
 - **TAA works on both backends and is opt-in:** `effects: { antiAlias: "taa" }`. `medium` and `high` draw with 4x MSAA, `low` with FXAA, and only `ultra` uses TAA on its own. TAA adds a velocity pass that draws every moving object a second time, so a scene with many moving draws pays for it on the CPU. 6.4.2 asked for TAA on `high` and fell back to 4x MSAA when it could not track every moving object; `high` now always starts from MSAA.
+- **`effects.motionBlur()` draws in more apps.** It was often skipped in 6.4.2. It uses the same velocity pass as TAA, so scenes with many moving draws get slower; remove the node if you do not want it.
 - **`effects.globalIllumination()` now ray-traces light probes** (`model: "auto"` means DDGI). Pass `model: "ssgi"` for the screen-space pass.
 - **`effects.contactShadows()` covers shadowed spot and point lights**, so contacts near lamps get darker. Pass `lights: "sun"` for the old behaviour.
-- **World systems and looks are on without a flag.** `world.grass`, `world.scatter` and WebGPU `world.terrain` now draw in apps where they drew nothing. A look also sets the background colour if you set none. Turn them off with `qualityRebuild: { flags: ["-world"] }` or `["-looks"]`.
+- **World systems and looks are on without a flag.** `world.grass`, `world.scatter` and WebGPU `world.terrain` now draw in apps where they drew nothing. They add frame time: a dense `world.grass` field nearly doubled it in one of our games, so check yours. A look also sets the background colour if you set none. Turn them off with `qualityRebuild: { flags: ["-world"] }` or `["-looks"]`.
 - **`environments.outdoor`, `room`, `space` and `underwater`** light the scene with their own sky or room instead of the studio. They add no sun and no background.
 - **`aerialPerspective` on `sky.hillaire` is off** unless you pass `true`.
 - **Physics-FX nodes step themselves** and collide with the app's physics world. Calling `step(dt)` in `onFrame` still works and replaces the automatic step. `autoStep: false` turns it off.
