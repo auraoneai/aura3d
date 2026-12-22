@@ -86,3 +86,24 @@ export function offsetInRanges(offset: number, ranges: readonly (readonly [numbe
   }
   return false;
 }
+
+/**
+ * Declaration emit can name another workspace package's source by a path from the repository root
+ * (`import("/packages/rendering/src/world/index.js")`). Returns that package and the file under its `src/`.
+ */
+export function workspaceSourceSpecifier(specifier: string): { readonly packageName: string; readonly file: string } | null {
+  const match = /^\/packages\/([a-z0-9-]+)\/src\/(.+)$/i.exec(specifier);
+  return match ? { packageName: match[1]!, file: match[2]! } : null;
+}
+
+/**
+ * The root package declares the Rapier and Recast engines as optional peers. A consumer without them must still
+ * typecheck with `skipLibCheck: false`, so each declaration line that names one is allowed to stay unresolved (the
+ * types are exact whenever the peer is installed).
+ */
+export function tolerateOptionalPeerTypes(declaration: string): string {
+  return declaration.replace(
+    /^(?!\s*(?:\*|\/\/))(?=.*(?:\bfrom |\bimport\()"(?:@dimforge\/rapier3d-compat|recast-navigation)(?:\/[^"]*)?")/gm,
+    "// @ts-ignore optional peer dependency\n"
+  );
+}

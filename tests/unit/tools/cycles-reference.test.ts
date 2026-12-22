@@ -25,10 +25,14 @@ const RUN_CYCLES_GCP = fileURLToPath(
   new URL("../../../tools/bench-vs-threejs/harness/run-cycles-gcp.sh", import.meta.url)
 );
 
+// The Cycles cases need a local Blender, and the GCP dry run reads the commit from Git; release containers have neither.
+const HAS_BLENDER = (() => { try { resolveBlenderBinary(); return true; } catch { return false; } })();
+const IN_GIT = spawnSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).status === 0;
+
 const sha256Json = (v: unknown) => createHash("sha256").update(JSON.stringify(v)).digest("hex");
 
 describe("WP-8 independent Blender Cycles offline reference generator", () => {
-  it("resolves headless Blender, computes independent generatorSha256, and enforces sample-count guards", () => {
+  it.skipIf(!HAS_BLENDER)("resolves headless Blender, computes independent generatorSha256, and enforces sample-count guards", () => {
     accessSync(CYCLES_REF_EXE, constants.X_OK);
     const blender = resolveBlenderBinary();
     expect(blender.versionLine).toMatch(/^Blender\s+\d+\.\d+/);
@@ -120,7 +124,7 @@ describe("WP-8 independent Blender Cycles offline reference generator", () => {
     }
   });
 
-  it("executes real headless Blender Cycles via run-b-visuals stdin/stdout protocol and passes validateReference() + decodeFrame() + scoreFrame()", async () => {
+  it.skipIf(!HAS_BLENDER)("executes real headless Blender Cycles via run-b-visuals stdin/stdout protocol and passes validateReference() + decodeFrame() + scoreFrame()", async () => {
     const root = mkdtempSync(join(tmpdir(), "aura-cycles-b01-"));
     try {
       const seq = { id: "B01", viewport: "low", recipe: "matched", loop: "continuous", seed: 1414 };
@@ -181,7 +185,7 @@ describe("WP-8 independent Blender Cycles offline reference generator", () => {
     }
   }, 60_000);
 
-  it("renders B06 unit world normals + multi-frame optical flow in low-sample smoke mode and verifies validateReference rejects <512 spp", async () => {
+  it.skipIf(!HAS_BLENDER)("renders B06 unit world normals + multi-frame optical flow in low-sample smoke mode and verifies validateReference rejects <512 spp", async () => {
     const root = mkdtempSync(join(tmpdir(), "aura-cycles-b06-"));
     try {
       const seq = { id: "B06", viewport: "low", recipe: "matched", loop: "continuous", seed: 1414 };
@@ -223,7 +227,7 @@ describe("WP-8 independent Blender Cycles offline reference generator", () => {
     }
   }, 60_000);
 
-  it("verifies run-cycles-gcp.sh syntax, teardown invariants, cost guard, and dry-run plan", () => {
+  it.skipIf(!IN_GIT)("verifies run-cycles-gcp.sh syntax, teardown invariants, cost guard, and dry-run plan", () => {
     accessSync(RUN_CYCLES_GCP, constants.X_OK);
     const syntax = spawnSync("bash", ["-n", RUN_CYCLES_GCP], { encoding: "utf8" });
     expect(syntax.status, syntax.stderr).toBe(0);

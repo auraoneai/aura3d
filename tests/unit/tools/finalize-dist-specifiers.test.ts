@@ -3,7 +3,7 @@
 // hello-world template failed to resolve it. These pin the narrower pattern and the build guard.
 
 import { describe, expect, it } from "vitest";
-import { declarationCommentRanges, directoryIndexSpecifier, findBareWorkspaceImports, isDirectorySpecifier, offsetInRanges, specifierPattern } from "../../../tools/finalize-dist/specifiers";
+import { declarationCommentRanges, directoryIndexSpecifier, findBareWorkspaceImports, isDirectorySpecifier, offsetInRanges, specifierPattern, tolerateOptionalPeerTypes, workspaceSourceSpecifier } from "../../../tools/finalize-dist/specifiers";
 
 const source = [
   'markTextureStage(resource, "scalar-atlas import");',
@@ -13,6 +13,31 @@ const source = [
 ].join("\n");
 
 describe("finalize-dist specifiers", () => {
+  // 6.4.2 shipped `import("/packages/rendering/src/world/index.js")` in the world shim's declarations.
+  it("recognises a repository-root path to another package's source", () => {
+    expect(workspaceSourceSpecifier("/packages/rendering/src/world/index.js")).toEqual({ packageName: "rendering", file: "world/index.js" });
+    expect(workspaceSourceSpecifier("../../rendering/src/world/index.js")).toBeNull();
+  });
+
+  it("lets optional peer types stay unresolved, and only those lines", () => {
+    const declaration = [
+      'import type * as Rapier from "@dimforge/rapier3d-compat";',
+      'import { a } from "./a.js";',
+      'export type G = typeof import("recast-navigation/generators");',
+      ' * needs `import("recast-navigation")`',
+      'export declare const COMMAND = "npm install @dimforge/rapier3d-compat@0.20.0";'
+    ].join("\n");
+    expect(tolerateOptionalPeerTypes(declaration).split("\n")).toEqual([
+      "// @ts-ignore optional peer dependency",
+      'import type * as Rapier from "@dimforge/rapier3d-compat";',
+      'import { a } from "./a.js";',
+      "// @ts-ignore optional peer dependency",
+      'export type G = typeof import("recast-navigation/generators");',
+      ' * needs `import("recast-navigation")`',
+      'export declare const COMMAND = "npm install @dimforge/rapier3d-compat@0.20.0";'
+    ]);
+  });
+
   it("finds the real dynamic import after a string that ends in the word import", () => {
     const specifiers = [...source.matchAll(specifierPattern())].map((m) => m[2]);
     expect(specifiers).toEqual(["@aura3d/rendering/extension-scalar-atlas", "@aura3d/math", "./side-effect.js"]);
