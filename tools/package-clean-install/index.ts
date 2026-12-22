@@ -1089,7 +1089,10 @@ export async function runPackedSource(root: string, runId: string, plan: ExactRe
   let complete = false;
   mkdirSync(resolve(reportDir, "logs"), { recursive: true });
   const run = (project: string, id: string, cmd: string, args: string[], cwd: string): void => {
+    const started = Date.now();
     const result = runner(cmd, args, cwd, env);
+    // Progress for the stage log: a timed-out run otherwise shows neither where it was nor what was slow.
+    console.log(`clean-install ${project}:${id} exit ${result.status} ${Math.round((Date.now() - started) / 1000)}s`);
     const logPath = relative(root, resolve(reportDir, "logs", `${project}-${id}.log`)).split(sep).join("/");
     const safeOutput = redactText(result.output);
     writeFileSync(resolve(root, logPath), safeOutput);
