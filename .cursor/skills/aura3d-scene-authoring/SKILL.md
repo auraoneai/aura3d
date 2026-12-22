@@ -52,7 +52,7 @@ look renders flat on a void.
    (including pure-code editable `prefabs.articulated` rigs), world/render
    builders (`world.pcg` biome/spline DAGs + SDF road/river exclusions, `world.tree`
    botanical alpha-cutout canopies & dappled shadows, `material.hexTile`,
-   `looks.preset("sunfall-cinema" | "after-rain-*")`, `shadows.vsm`,
+   `looks.preset("sunfall-cinema" | "after-rain-*")`, `world.clouds`, `world.city`, `shadows.vsm`,
    `renderer.virtualGeometry`, `studio` live LookDev/code-sync), or multi-part
    multi-material procedural `@aura3d/engine` models (`primitives.extrude`,
    `primitives.lathe`, `primitives.tube`, `primitives.roundedBox`, `geometry.define`,

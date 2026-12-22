@@ -198,7 +198,9 @@ translator keeps its source text and is reported as a warning.
 (Apple Silicon Metal or Linux NVIDIA): `relief` (`editorial-relief-map`, 16:9 DocMaster16x9,
 long-form) and `cosmos` (`flat-vector-cosmos`, 9:16 ShortsVertical, Short). Each goes through
 new, style, storyboard, Prism narration, Foley, validate, final render, compose, exact readcheck,
-mix and the 11-gate QC, and exits 0 only when every gate passes.
+mix and the 11-gate QC, and exits 0 only when every gate passes. Both episodes have passed all
+11 gates on a real Apple GPU. Other style packs, overlay kinds and 3D beats are unit-tested, so
+render and QC your own episode before you publish it.
 
 ```sh
 PRISM_API_KEY=... bash packages/create-aura3d/templates/animation-studio/scripts/explainer-acceptance.sh [relief|cosmos|all]
