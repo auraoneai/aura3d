@@ -2,24 +2,15 @@
 // `camera`, `primitives`, `environments`, `material`). Zero runtime imports
 // from `@aura3d/rendering`, `@aura3d/assets`, `compiler/`, or `nodes/scene.ts`.
 
-import { getLookLowering, getScatterLowering, getSunLowering } from "./sceneMath.lookLowering.js";
-import type {
-  AuraAnimationSpec,
-  AuraCustomMaterialSpec,
-  AuraEffectNode,
-  AuraLabelNode,
-  AuraModelNode,
-  AuraPrimitiveNode,
-  AuraSceneNode,
-  AuraTextureRef,
-  AuraTextureTransform,
-  AuraTransformSpec,
-  AuraVec3
-} from "./nodes/types.js";
+import { lowerLookNode } from "./sceneMath.lookLowering.js";
+import type { AuraAnimationSpec, AuraCustomMaterialSpec, AuraEffectNode, AuraLabelNode, AuraModelNode, AuraPrimitiveNode, AuraVec3 } from "./nodes/types.js";
 import type { GltfBounds } from "./nodes/types/runtime.js";
 import { AURA_NORMALIZED_MODEL_MAX_DIMENSION } from "./SceneGroundingUtils.js";
-import { assertLegacyPivotHierarchySupported, assertValidPivot, hasNonzeroPivot } from "./pivotGuard.js";
+import { assertValidPivot, hasNonzeroPivot } from "./pivotGuard.js";
 import { AuraRuntimeError } from "../contracts/runtimeError.js";
+export { parsePureAuraColorSrgb, isAuraTextureRefPure, auraTextureRefTransformPure } from "./textureRefPure.js";
+export { markLookNodeLowered, inheritDrawState, drawStateOf, scaleToVec3, flattenSceneNodesInternal, flattenSceneNodes } from "./sceneFlatten.js";
+export type { SceneGroupSpan, SceneFlattenOptions, SceneFlattenVisit, CapturedSceneFlatten } from "./sceneFlatten.js";
 
 export const PURE_COLOR_ERROR_CLASS_KEY = Symbol.for("aura3d.color.parseErrorClass");
 export const FULL_COLOR_PARSER_KEY = Symbol.for("aura3d.color.fullParser");
@@ -63,7 +54,7 @@ const BASIC_NAMED_COLORS: Readonly<Record<string, number>> = {
   silver: 0xc0c0c0, navy: 0x000080, teal: 0x008080, olive: 0x808000, maroon: 0x800000
 };
 
-function parseMinimalSrgb(color: string | number): readonly [number, number, number, number] {
+export function parseMinimalSrgb(color: string | number): readonly [number, number, number, number] {
   if (typeof color === "number" && Number.isFinite(color) && color >= 0) {
     const v = color >>> 0;
     return color > 0xffffff
@@ -131,11 +122,6 @@ function parseMinimalSrgb(color: string | number): readonly [number, number, num
   throw createColorParseError(color);
 }
 
-export function parsePureAuraColorSrgb(color: string | number): readonly [number, number, number, number] {
-  const full = (globalThis as Record<symbol, FullColorParserBridge | undefined>)[FULL_COLOR_PARSER_KEY];
-  return full ? full.parseSrgb(color) : parseMinimalSrgb(color);
-}
-
 export function parsePureAuraColorLinear(color: string | number): readonly [number, number, number, number] {
   const full = (globalThis as Record<symbol, FullColorParserBridge | undefined>)[FULL_COLOR_PARSER_KEY];
   if (full) return full.parseLinear(color);
@@ -190,22 +176,6 @@ export function resolveCameraClippingPure(options: PureCameraClippingOptions): {
     throw new RangeError("Camera clipping requires near < far; perspective and logarithmic depth require near > 0, and infinite far requires non-logarithmic perspective.");
   }
   return { near, far };
-}
-
-export function isAuraTextureRefPure(input: unknown): input is AuraTextureRef {
-  return typeof input === "object" && input !== null && (input as { kind?: string }).kind === "aura-texture-ref";
-}
-
-export function auraTextureRefTransformPure(ref: AuraTextureRef): AuraTextureTransform {
-  if (ref.matrix) {
-    const m = ref.matrix;
-    const rotation = Math.atan2(m[1], m[0]);
-    const scale: [number, number] = [Math.hypot(m[0], m[1]), m[4] * Math.cos(rotation) - m[3] * Math.sin(rotation)];
-    return { matrix: m, offset: [m[6], m[7]], scale, rotation };
-  }
-  const [sx, sy] = ref.repeat, [cx, cy] = ref.center, [ox, oy] = ref.offset;
-  const c = Math.cos(ref.rotation), s = Math.sin(ref.rotation);
-  return { offset: [ox + cx - (c * sx * cx - s * sy * cy), oy + cy - (s * sx * cx + c * sy * cy)], scale: [sx, sy], rotation: -ref.rotation };
 }
 
 type CustomSpecAsserter = (spec: unknown, owner?: string) => void;
@@ -395,144 +365,7 @@ export function createModelMatrix(
   return result;
 }
 
-export interface SceneGroupSpan {
-  readonly group: Extract<AuraSceneNode, { readonly kind: "group" }>;
-  readonly ancestors: readonly Extract<AuraSceneNode, { readonly kind: "group" }>[];
-  readonly start: number;
-  readonly end: number;
-}
-
-export interface SceneFlattenOptions {
-  readonly onGroupSpan?: (span: SceneGroupSpan) => void;
-}
-
-export interface SceneFlattenVisit {
-  readonly node: AuraSceneNode;
-  readonly children?: readonly SceneFlattenVisit[];
-  readonly lowered?: readonly SceneFlattenVisit[];
-}
-
-export interface CapturedSceneFlatten {
-  readonly nodes: AuraSceneNode[];
-  readonly spans: readonly SceneGroupSpan[];
-  readonly visits: readonly SceneFlattenVisit[];
-}
-
 export type { AuraLookLowering } from "./sceneMath.lookLowering.js";
-const LOWERED_LOOK = Symbol.for("@aura3d/lowered-look");
-export function markLookNodeLowered(node: AuraSceneNode): AuraSceneNode {
-  return Object.assign({}, node, { [LOWERED_LOOK]: true });
-}
-export { setLookLowering } from "./sceneMath.lookLowering.js";
-/**
- * Flatten-time lowering of a node that keeps its slot and is followed by the nodes that draw it: a v1 `look` (lane 13)
- * a world `scatter` (lane 10, `instances.model` per asset), or a `biome` / `time-of-day` (lane 10, its sun). Returns `undefined` for every other node, for an
- * already-lowered node and when the owning lane has not installed its lowering.
- */
-export function lowerLookNode(node: AuraSceneNode): readonly AuraSceneNode[] | undefined {
-  const kind = (node as { kind?: string }).kind;
-  if (kind === "biome" || kind === "time-of-day") {
-    return (node as unknown as Record<symbol, unknown>)[LOWERED_LOOK] ? undefined : getSunLowering()?.(node);
-  }
-  if ((kind !== "look" && kind !== "scatter") || (node as unknown as Record<symbol, unknown>)[LOWERED_LOOK]) return undefined;
-  return (kind === "look" ? getLookLowering() : getScatterLowering())?.(node);
-}
 
-type MutableSceneGroupSpan = { -readonly [K in keyof SceneGroupSpan]: SceneGroupSpan[K] };
-const inheritedDrawState = Symbol("aura.inheritedDrawState");
-type DrawState = Pick<import("@aura3d/rendering").RenderItem, "bundleGroup" | "inheritedClipping">;
+export { lowerLookNode, setLookLowering } from "./sceneMath.lookLowering.js";
 
-export function inheritDrawState(node: AuraSceneNode, ancestors: SceneGroupSpan["ancestors"]): AuraSceneNode {
-  if (!ancestors.some((group) => group.clippingGroup || group.bundleGroup)) return node;
-  const inheritedClipping = ancestors.flatMap((group) => (group.clippingGroup ? [group.clippingGroup] : []));
-  let bundleGroup: DrawState["bundleGroup"];
-  for (const group of ancestors) if (group.bundleGroup) bundleGroup = group.bundleGroup;
-  return Object.assign({}, node, {
-    [inheritedDrawState]: { ...(bundleGroup ? { bundleGroup } : {}), ...(inheritedClipping.length ? { inheritedClipping } : {}) }
-  });
-}
-
-export function drawStateOf(node: object): DrawState | undefined {
-  return (node as { [inheritedDrawState]?: DrawState })[inheritedDrawState];
-}
-
-export function scaleToVec3(scale: number | AuraVec3 | undefined): AuraVec3 {
-  if (typeof scale === "number") return [scale, scale, scale];
-  return scale ?? [1, 1, 1];
-}
-
-function composeAuraTransform(parentTransform: AuraTransformSpec, childTransform: AuraTransformSpec): AuraTransformSpec {
-  const composed: { position?: AuraVec3; rotation?: AuraVec3; scale?: number | AuraVec3; lookAt?: AuraVec3 } = {};
-  if (parentTransform.position || childTransform.position) {
-    const p = parentTransform.position ?? ([0, 0, 0] as const), c = childTransform.position ?? ([0, 0, 0] as const);
-    composed.position = [p[0] + c[0], p[1] + c[1], p[2] + c[2]];
-  }
-  if (parentTransform.rotation || childTransform.rotation) {
-    const p = parentTransform.rotation ?? ([0, 0, 0] as const), c = childTransform.rotation ?? ([0, 0, 0] as const);
-    composed.rotation = [p[0] + c[0], p[1] + c[1], p[2] + c[2]];
-  }
-  if (parentTransform.scale || childTransform.scale) {
-    const p = scaleToVec3(parentTransform.scale), c = scaleToVec3(childTransform.scale);
-    composed.scale = [p[0] * c[0], p[1] * c[1], p[2] * c[2]];
-  }
-  composed.lookAt = childTransform.lookAt ?? parentTransform.lookAt;
-  return composed;
-}
-
-function applyAuraParentTransform<TNode extends AuraSceneNode>(node: TNode, parentTransform: AuraTransformSpec): TNode {
-  if (!(parentTransform.position || parentTransform.rotation || parentTransform.scale || parentTransform.lookAt)) return node;
-  if (node.kind === "effect" || node.kind === "environment" || node.kind === "interaction") return node;
-  return { ...node, ...composeAuraTransform(parentTransform, node) };
-}
-
-export function flattenSceneNodesInternal(
-  nodes: readonly AuraSceneNode[],
-  parentTransform: AuraTransformSpec,
-  captureVisits: boolean,
-  captureSpans: boolean
-): CapturedSceneFlatten {
-  const flattened: AuraSceneNode[] = [];
-  const spans: MutableSceneGroupSpan[] = [];
-  const visit = (
-    entries: readonly AuraSceneNode[],
-    parent: AuraTransformSpec,
-    ancestors: readonly SceneGroupSpan["group"][],
-    authored: boolean
-  ): readonly SceneFlattenVisit[] => {
-    const visits: SceneFlattenVisit[] = [];
-    for (const node of entries) {
-      const lowered = lowerLookNode(node);
-      if (lowered !== undefined) {
-        flattened.push(markLookNodeLowered(node));
-        const children = visit(lowered, parent, ancestors, false);
-        if (captureVisits) visits.push({ node, lowered: children });
-        continue;
-      }
-      if (node.kind === "group") {
-        const span: MutableSceneGroupSpan | undefined =
-          authored && captureSpans ? { group: node, ancestors: [...ancestors], start: flattened.length, end: flattened.length } : undefined;
-        if (span) spans.push(span);
-        const children = visit(node.children, composeAuraTransform(parent, node), authored ? [...ancestors, node] : ancestors, authored);
-        if (span) span.end = flattened.length;
-        if (captureVisits) visits.push({ node, children });
-        continue;
-      }
-      flattened.push(inheritDrawState(applyAuraParentTransform(node, parent), ancestors));
-      if (captureVisits) visits.push({ node });
-    }
-    return visits;
-  };
-  const visits = visit(nodes, parentTransform, [], true);
-  return { nodes: flattened, spans, visits };
-}
-
-export function flattenSceneNodes(
-  nodes: readonly AuraSceneNode[],
-  parentTransform: AuraTransformSpec = {},
-  options: SceneFlattenOptions = {}
-): AuraSceneNode[] {
-  assertLegacyPivotHierarchySupported(nodes, parentTransform);
-  const result = flattenSceneNodesInternal(nodes, parentTransform, false, options.onGroupSpan !== undefined);
-  if (options.onGroupSpan) for (const span of result.spans) options.onGroupSpan(span);
-  return result.nodes;
-}

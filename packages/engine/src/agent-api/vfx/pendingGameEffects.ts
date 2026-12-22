@@ -1,13 +1,12 @@
 import type { AuraApp } from "../nodes/types.js";
-
-export interface PendingGameEffects {
-  readonly label: string;
-  readonly bind: (app: AuraApp) => void;
-}
+export { hasPendingGameEffects } from "./pendingGameEffectsSet.js";
+export type { PendingGameEffects } from "./pendingGameEffectsSet.js";
+import { pendingGameEffects } from "./pendingGameEffectsSet.js";
+import type { PendingGameEffects } from "./pendingGameEffectsSet.js";
 
 const liveApps = new Set<AuraApp>();
 const flagOnByApp = new WeakMap<AuraApp, boolean>();
-const pendingGameEffects = new Set<PendingGameEffects>();
+
 let gameEffectsUnboundReason: string | null = null;
 let noteUnboundDiagnostic: ((app: AuraApp, label: string, reason: string) => void) | undefined;
 
@@ -51,11 +50,6 @@ function adoptGameEffects(rec: PendingGameEffects): void {
 
 export function adoptPendingGameEffects(): void {
   for (const rec of [...pendingGameEffects]) adoptGameEffects(rec);
-}
-
-/** True while a `createGameEffects()` controller waits for a flag-on app to adopt it. */
-export function hasPendingGameEffects(): boolean {
-  return pendingGameEffects.size > 0;
 }
 
 export function gameEffectsUnbound(): string | null {

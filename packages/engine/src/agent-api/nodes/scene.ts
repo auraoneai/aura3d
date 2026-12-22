@@ -3,39 +3,23 @@
 // `sceneMath.ts`, keeping minimal `scene()` consumers free of the full renderer
 // and asset-loader graph.
 
-import type {
-  AuraColor,
-  AuraMaterialSpec,
-  AuraSceneBackgroundImage,
-  AuraSceneNode,
-  AuraPhysicsWorldController,
-  AuraCameraSpec,
-  AuraCameraFrameAssetOptions,
-  AuraTimelineSpec,
-  AuraSceneSnapshot
-} from "./types.js";
+import type { AuraColor, AuraMaterialSpec, AuraSceneBackgroundImage, AuraSceneNode, AuraPhysicsWorldController, AuraCameraSpec, AuraTimelineSpec, AuraSceneSnapshot } from "./types.js";
 import type { ClippingGroup, ClippingGroupInput, ClippingPlane } from "@aura3d/rendering";
 import type { loadObjectDocument as LoadObjectDocumentFn } from "@aura3d/assets/object-document";
 import { depthSurfaceKeys } from "./depthPreviewTarget.js";
-import { AURA_NORMALIZED_MODEL_MAX_DIMENSION, boundsFromAsset, boundsHeight, boundsMaxDimension, boundsSize } from "../SceneGroundingUtils.js";
+
 import { AuraNodeBuilder, toSceneNode } from "./builder.js";
 import { envSourceBuilders } from "./environments.js";
 import { isStudioMaterial } from "./studioMaterial.js";
 import { camera } from "./cameraBridge.js";
 import { applyOrbitInteraction } from "./orbitInteraction.js";
 import { autoFrameOptionsOf, resolveAutoFrameSpec } from "../camera/autoFrame.js";
-import {
-  assertPureAuraColorOption,
-  assertPureCustomMaterialSpec,
-  isPositiveFinite,
-  lowerLookNode,
-  resolveCameraClippingPure,
-  resolveQrFlagOnPure
-} from "../sceneMathCore.js";
+import { assertPureAuraColorOption, assertPureCustomMaterialSpec, lowerLookNode, resolveCameraClippingPure, resolveQrFlagOnPure } from "../sceneMathCore.js";
 import { dropShadowedLookFill } from "../looks/lookFill.js";
 import { AuraRuntimeError } from "../../contracts/runtimeError.js";
 import { assertSceneMountable } from "./generatorOnly.js";
 import type { AuraClipGroup, AuraClipGroupSnapshot, AuraClipScope } from "./clipping.js";
+export { sceneUsesStudioGlass, getSceneClipping, applyLookBackground, resolveFrameAssetRenderScale } from "./sceneQueries.js";
 
 const DEFAULT_SCENE_BACKGROUND: AuraColor = "#070b12";
 const OBJECT_DOCUMENT_LOADER_KEY = Symbol.for("aura3d.assets.loadObjectDocument");
@@ -161,7 +145,7 @@ function applyOverrideMaterialPure(nodes: readonly AuraSceneNode[], spec: AuraMa
 }
 
 /** What the scene's nodes say about studio materials: any studio-material hint, and whether an environment or look is authored. */
-function scanStudioMaterials(nodes: readonly AuraSceneNode[]): { readonly hinted: boolean; readonly authored: boolean; readonly glass: boolean } {
+export function scanStudioMaterials(nodes: readonly AuraSceneNode[]): { readonly hinted: boolean; readonly authored: boolean; readonly glass: boolean } {
   let hinted = false;
   let authored = false;
   let glass = false;
@@ -185,31 +169,21 @@ function needsSoftboxEnvironment(nodes: readonly AuraSceneNode[]): boolean {
   return hinted && !authored;
 }
 
-/** True when some node's material came from `material.studioGlass` (used to opt that scene into physical transmission). */
-export function sceneUsesStudioGlass(nodes: readonly AuraSceneNode[]): boolean {
-  return scanStudioMaterials(nodes).glass;
-}
-
-const LIVE_SCENE_CLIPPING: unique symbol = Symbol("aura3d.liveSceneClipping");
+export const LIVE_SCENE_CLIPPING: unique symbol = Symbol("aura3d.liveSceneClipping");
 const LIVE_MATERIAL_CLIPPING: unique symbol = Symbol("aura3d.liveMaterialClipping");
 interface LiveClippingBinding {
   readonly group: AuraClipGroup;
   readonly snapshot: AuraClipGroupSnapshot;
   readonly fingerprint: string;
 }
-type SceneWithLiveClipping = AuraSceneSnapshot & { readonly [LIVE_SCENE_CLIPPING]?: LiveClippingBinding };
+export type SceneWithLiveClipping = AuraSceneSnapshot & { readonly [LIVE_SCENE_CLIPPING]?: LiveClippingBinding };
 type MaterialWithLiveClipping = AuraMaterialSpec & { readonly [LIVE_MATERIAL_CLIPPING]?: LiveClippingBinding };
 
-function liveClipping(
+export function liveClipping(
   binding: LiveClippingBinding | undefined,
   current: AuraClipGroup | AuraClipGroupSnapshot | undefined
 ): AuraClipGroup | AuraClipGroupSnapshot | undefined {
   return binding && binding.snapshot === current && binding.fingerprint === JSON.stringify(current) ? binding.group : current;
-}
-
-/** Internal rendering seam: JSON-loaded snapshots naturally fall back to their copied state. */
-export function getSceneClipping(snapshot: AuraSceneSnapshot): AuraClipGroup | AuraClipGroupSnapshot | undefined {
-  return liveClipping((snapshot as SceneWithLiveClipping)[LIVE_SCENE_CLIPPING], snapshot.clipping);
 }
 
 /** Internal rendering seam for a copied material in a scene snapshot. */
@@ -285,28 +259,6 @@ function looksFlagOn(): boolean {
   const env = typeof process !== "undefined" && process.env ? process.env : {};
   const url = typeof location !== "undefined" ? location.href : undefined;
   return resolveQrFlagOnPure("A3D_QR_LOOKS", { url, env });
-}
-
-/**
- * Re-resolve a snapshot's look backdrop against an app's resolved `A3D_QR_LOOKS` value (`snapshot.lookBackground`).
- * Returns the same snapshot when nothing changes or the scene has no look backdrop.
- */
-export function applyLookBackground<T extends AuraSceneSnapshot>(snapshot: T, looksOn: boolean): T {
-  const choice = snapshot.lookBackground;
-  if (!choice) return snapshot;
-  const background = looksOn ? choice.look : choice.base;
-  return background === snapshot.background ? snapshot : { ...snapshot, background };
-}
-
-export function resolveFrameAssetRenderScale(bounds: ReturnType<typeof boundsFromAsset>, options: AuraCameraFrameAssetOptions): number {
-  const size = boundsSize(bounds);
-  const height = Math.max(0.001, boundsHeight(bounds));
-  const horizontalLength = Math.max(0.001, size[0], size[2]);
-  const maxDimension = Math.max(0.001, boundsMaxDimension(bounds));
-  if (isPositiveFinite(options.targetHeight)) return options.targetHeight / height;
-  if (isPositiveFinite(options.targetLength)) return options.targetLength / horizontalLength;
-  if (isPositiveFinite(options.targetMaxDimension)) return options.targetMaxDimension / maxDimension;
-  return AURA_NORMALIZED_MODEL_MAX_DIMENSION / maxDimension;
 }
 
 export class AuraSceneBuilder {

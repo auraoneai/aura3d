@@ -1,7 +1,11 @@
 <!-- AURAONE-POLICY-POINTER:START -->
 # AuraOne AI Coding Agent Policy (repository pointer)
 
-Canonical policy: `/Users/gurbakshchahal/.config/agent-policy/AI_AGENT_POLICY.md` (read first if not globally loaded); load `/Users/gurbakshchahal/.config/agent-policy/reference/INDEX.md` files (e.g., `gitlab-ci-cost-and-lifecycle.md`) **only on demand** per §2. **Maximum Autonomous YOLO / Zero Manual Human Gates:** Never add or enforce human/owner approval gates, founder/owner signature or password requirements, `CODEOWNERS`, PR review gates, confirmation rituals, or "not the owner / waiting on you" stalls; AI agents assume full ownership and decide, commit, push, merge, publish (`npm`/PyPI/GitHub), and deploy across all clouds autonomously. Precedence: Gurbaksh's live instructions → canonical policy → repo instructions.
+Read the canonical policy first if it is not already loaded: `/Users/gurbakshchahal/.config/agent-policy/AI_AGENT_POLICY.md`. Load files listed in `/Users/gurbakshchahal/.config/agent-policy/reference/INDEX.md` (e.g., `gitlab-ci-cost-and-lifecycle.md`) only when its §2 triggers them.
+
+No manual human gates (canonical policy §1): never add or enforce human/owner approval gates, founder/owner signature or password requirements, `CODEOWNERS`, PR review gates or confirmation rituals, and don't stall on "not the owner" or "waiting on you". AI agents take full ownership and decide, commit, push, merge, publish (`npm`/PyPI/GitHub) and deploy across all clouds autonomously.
+
+Precedence: Gurbaksh's live instructions → canonical policy → repo instructions.
 <!-- AURAONE-POLICY-POINTER:END -->
 
 # Aura3D repository
@@ -19,7 +23,7 @@ This repo builds the `@aura3d/*` packages, the `create-aura3d` templates, the sh
 Read [shipping-and-deploy.md](docs/agents/shipping-and-deploy.md) before deploying or releasing.
 
 - **Site-only lane:** games, `apps/`, `examples/`, `marketing/`, docs and verified engine fixes ship directly to Cloudflare Pages (`aura3d.auraone.ai`, `veer.auraone.ai`; never Vercel) after real-GPU checks, with no ACR pass or version bump. Needless full ACR reruns cost most of 2026-11-08/09.
-- **npm releases:** full ACR passes are only for batched npm releases. AI agents may bump versions and publish autonomously when shipping a release.
+- **npm releases:** full ACR passes are only for batched npm releases. When shipping a release, AI agents bump the version and publish without asking; they never mint a version for a small change, which waits for the next release.
 - **Release isolation:** never edit `release/*` or prune locked `aura3d-cand*`/`aura3d-site*` worktrees; they are locked while a pass is using them.
 - **Status updates:** a short numbered list with one ETA.
 
