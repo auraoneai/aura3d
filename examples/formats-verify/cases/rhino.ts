@@ -38,7 +38,7 @@ export const mount: FormatsVerifyMount = async (canvas, backend, q) => {
     "rhino-lights": { file: "lights-v8.3dm", eye: [0, 7, 7], target: [0, 0, 0], fileLightsOnly: true },
     "rhino-textures": { file: "embedded-texture-v8.3dm", eye: [1, 3.2, 1.2], target: [1, 0, -1], backdrop: true },
     "rhino-relative": { file: "relative-texture-v8.3dm", eye: [1, 3.2, 1.2], target: [1, 0, -1], backdrop: true },
-    "rhino-annotations": { file: "annotations-v8.3dm", eye: [5, 14, 3.5], target: [5, 0, 3] }
+    "rhino-annotations": { file: "annotations-v8.3dm", eye: [4.5, 17, 3.5], target: [4.5, 0, 3] }
   };
   const extra = special[id];
   const version = /v([5-8])$/.exec(q.get("case") ?? "")?.[1] ?? "8";
@@ -55,7 +55,9 @@ export const mount: FormatsVerifyMount = async (canvas, backend, q) => {
   if (extra?.backdrop) root = root.add(primitives.plane({ name: "backdrop", size: [4, 4], position: [1, -0.01, -1], material: material.pbr({ color: "#f2d21e", unlit: true }) }));
   const app = createAuraApp(canvas, {
     scene: root,
-    renderer: { backend, allowFallback: false }
+    renderer: { backend, allowFallback: false },
+    // The file's lights are bright (a panel 2 m over the floor); expose for them so their pools do not clip.
+    ...(extra?.fileLightsOnly ? { output: { exposure: 0.3 } } : {})
   } as never);
   return { app, diag: () => modelDiag(app, file, "rhino") };
 };
