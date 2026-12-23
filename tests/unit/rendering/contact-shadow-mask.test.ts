@@ -39,7 +39,10 @@ import type { FrameContributorContext } from "../../../packages/rendering/src/co
 import { createReplayProofMemo, ForwardPass, forwardContactParticipantSafe, forwardDrawReplaySafe, registerForwardDrawHook, type RenderItem } from "../../../packages/rendering/src/ForwardPass";
 import { QrPrimitiveGeometryPool } from "../../../packages/engine/src/agent-api/compiler/geometry";
 import { registerPrd04ShaderFeatures } from "../../../packages/rendering/src/materials/features";
-import { registerShaderFeature } from "../../../packages/rendering/src/contracts/program";
+import { registerShaderFeature, shaderFeaturesFor } from "../../../packages/rendering/src/contracts/program";
+import { casterInputEpoch } from "../../../packages/rendering/src/renderer/CasterInputEpoch";
+import { registerPrd10WindFeatures } from "../../../packages/rendering/src/world/vegetation/WindField";
+import "../../../packages/rendering/src/lanes/prd03";
 import { createTrustedQrFlags } from "../../../packages/rendering/src/contracts/core";
 import type { ShaderGraphDocument } from "../../../packages/rendering/src/program/ShaderGraphCompiler";
 import { generateProgramImpl } from "../../../packages/rendering/src/program/ProgramGenerator";
@@ -647,6 +650,32 @@ describe("prd02.contactShadows contributor publishes the mask to forward shading
       delete (victim.geometry.vertexBuffer as unknown as Record<string, unknown>).hook;
       victim.geometry.dispose();
     }
+  });
+
+  it("proves participants once a frame when only the engine's own features are registered, twice with a custom one", () => {
+    const flags = flagsOn(["A3D_QR_LIGHTING", "A3D_QR_MATERIALS", "A3D_QR_ANIMATION", "A3D_QR_POST", "A3D_QR_WORLD_WIND"]);
+    // A second proof advances the caster input epoch, which also drops the depth pass's per-frame caster answers.
+    const epochsPerFrame = () => {
+      const contributor = createPrd02ContactShadowsContributor();
+      const ctx = ctxFor({ source: sourceWith({ prd02Contact: {} }), items: [caster, floor], flags });
+      const device = ctx.device as MockRenderDevice;
+      try {
+        device.beginFrame(ctx.width, ctx.height);
+        const before = casterInputEpoch();
+        contributor.passes!("shadows", ctx)[0]!.execute({ device, width: ctx.width, height: ctx.height });
+        expect(contactShadowMask(device)).toBeDefined();
+        const advanced = casterInputEpoch() - before;
+        device.endFrame();
+        return advanced;
+      } finally { contributor.dispose?.(); device.dispose(); }
+    };
+    const unregisterWind = registerPrd10WindFeatures();
+    try {
+      expect(shaderFeaturesFor(flags).map((feature) => feature.id)).toEqual(expect.arrayContaining(["prd03.velocity", "prd04.instanceColorTarget", "prd06.deform", "prd10.wind"]));
+      const engineOnly = epochsPerFrame();
+      const unregister = registerShaderFeature({ id: "test.contact-custom-select", owner: "prd02", flag: "A3D_QR_LIGHTING", chunks: [], hooks: ["vertex:world"], select: () => undefined, defines: () => ({}) });
+      try { expect(epochsPerFrame()).toBe(engineOnly + 1); } finally { unregister(); }
+    } finally { unregisterWind(); }
   });
 
   describe("participants the mask depth can reproduce stay in it (C2-01b)", () => {
