@@ -1,3 +1,4 @@
+import { qrGeneratedProgramsOn } from "../renderer/qrSubFlags";
 import { programCacheSlot } from "../contracts/program";
 /**
  * T0-26 — real consumer for the PRD-02 shadow system (flag A3D_QR_LIGHTING).
@@ -722,7 +723,7 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
   const cascadeUse = !capture && !updateRequest && (input.device as { skipUnusedShadowCascades?: boolean }).skipUnusedShadowCascades === true
     && (eye !== undefined || viewMatrix !== undefined) && input.receivers !== undefined && !prd02LookupConsumerExists(input.receivers)
     ? { receivers: input.receivers, camera: {
-      perFragment: programCacheSlot.provided || input.receivers.some(item => (baseMaterialOf(item) as { graphMaterial?: boolean } | undefined)?.graphMaterial),
+      perFragment: (programCacheSlot.provided && qrGeneratedProgramsOn(input.flags)) || input.receivers.some(item => (baseMaterialOf(item) as { graphMaterial?: boolean } | undefined)?.graphMaterial),
       ...(eye ? { eye } : {}), ...(viewMatrix ? { viewMatrix } : {})
     } }
     : undefined;
