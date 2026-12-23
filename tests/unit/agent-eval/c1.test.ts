@@ -6,7 +6,7 @@ import { pruneOldImages, runAgent, usageOf } from "../../../tools/agent-eval/lib
 import { buildSandbox, findRepoSourceLeaks, insertSignatures } from "../../../tools/agent-eval/lib/sandbox.mjs";
 import { basePackageJson } from "../../../tools/agent-eval/lib/base.mjs";
 import { BRIDGE_GUIDE, createImportThreeHandler } from "../../../tools/agent-eval/c1/bridge.mjs";
-import { checkArgs, createAura3dHandler, withoutDoneRule } from "../../../tools/agent-eval/c1/cli-tools.mjs";
+import { checkArgs, createAura3dHandler, machineFailure, withoutDoneRule } from "../../../tools/agent-eval/c1/cli-tools.mjs";
 import { costOf, priceFor } from "../../../tools/agent-eval/c1/cost.mjs";
 import { PROBES, runProbe } from "../../../tools/agent-eval/c1/probes.mjs";
 import { addJudgeUsage } from "../../../tools/agent-eval/c1/judge.mjs";
@@ -388,6 +388,13 @@ describe("E1 A/B harness options", () => {
     const summary = { exposure: "ok", fps: 60, done: true, next: "Done: no errors, subject framed, exposure ok. If `aura3d validate` passes, stop and finish; do not keep polishing." };
     expect(withoutDoneRule(summary)).toEqual({ exposure: "ok", fps: 60, next: "No errors, subject framed, exposure ok." });
     expect(withoutDoneRule({ done: false, next: "Subject is cropped (90% fill)." })).toEqual({ next: "Subject is cropped (90% fill)." });
+  });
+
+  it("tells a killed build or lost browser from a fault of the scene", () => {
+    expect(machineFailure("BUILD_FAILED: npm run build exited 137.")).toBe(true);
+    expect(machineFailure("BROWSER_UNAVAILABLE: Chrome exited early (code 1).")).toBe(true);
+    expect(machineFailure("BUILD_FAILED: npm run build exited 1.")).toBe(false);
+    expect(machineFailure("PAGE_ERROR: TypeError: x is undefined")).toBe(false);
   });
 
   it("puts the signatures block before the fast path of llms.txt and fails when the heading is gone", () => {

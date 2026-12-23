@@ -14,6 +14,8 @@ const reps = opt("--reps", "1,2,3").split(",").map(Number);
 const tasks = opt("--tasks", "101,102,104,106,109");
 const cap = Number(opt("--cap", 108));
 const prefix = opt("--prefix", "e1-652");
+// Spend that no run.json holds: runs stopped by hand, an upper bound.
+const already = Number(opt("--already-spent", 0));
 const evidence = resolve(REPO, process.env.AGENT_EVAL_EVIDENCE ?? "evidence/agent-eval-c1");
 
 export const ARMS = {
@@ -21,10 +23,10 @@ export const ARMS = {
   [`${prefix}-sigshot`]: { AGENT_EVAL_RENDER_SHOT: "1", AGENT_EVAL_SIGNATURES: join(HERE, "signatures.md") }
 };
 
-/** List-price dollars of every run recorded so far under the prefix, valid or not. */
+/** List-price dollars of every run recorded so far for this A/B, valid or not. */
 export function spent() {
-  let usd = 0;
-  for (const batch of existsSync(evidence) ? readdirSync(evidence).filter((b) => b.startsWith(prefix)) : []) {
+  let usd = already;
+  for (const batch of existsSync(evidence) ? readdirSync(evidence).filter((b) => b.startsWith("e1-652")) : []) {
     const runs = join(evidence, batch, "runs");
     for (const id of existsSync(runs) ? readdirSync(runs) : []) {
       const file = join(runs, id, "run.json");
