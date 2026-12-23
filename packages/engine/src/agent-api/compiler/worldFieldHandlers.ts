@@ -502,7 +502,9 @@ export const tornadoHandler: NodeHandler<{ readonly kind: "volumetricTornado" }>
     const system = record.system;
     const dt = frameDelta(gpu.time, timeMs);
     if (dt > 0) record.step(dt);
-    const world = worldMatrixOf(node, handle);
+    // `options.position` is where the vortex system already stands. Only the node's own transform offsets it, so the
+    // helper must not fall back to that option as well.
+    const world = worldMatrixOf({ ...node, options: undefined }, handle);
     const ox = world[12]!, oy = world[13]!, oz = world[14]!;
     const [px, py, pz] = system.position;
     gpu.material.setParameter("u_tornadoOrigin", [px + ox, py + oy, pz + oz, system.height]);

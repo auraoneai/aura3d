@@ -231,6 +231,21 @@ describe("effects.tireTrails lays marks from wheel runtime nodes", () => {
 });
 
 describe("effects.tornado draws the raymarched funnel and orbiting debris", () => {
+  // 6.5.0 drew a tornado without a runtime id at twice its `position`.
+  it("stands at its position option, offset only by the node's own transform", async () => {
+    const plain = effectsTornado({ id: "tornado-plain", position: [6, 0, -30], debrisCount: 8 });
+    const moved = effectsTornado({ id: "tornado-moved", position: [6, 0, -30], debrisCount: 8 }).position(4, 0, 2);
+    const m = await mount([plain, moved]);
+    try {
+      const items = m.frame(0);
+      const at = (label: string) => { const x = items.find((item) => item.label === label)!.modelMatrix!; return [x[12], x[14]]; };
+      expect(at("effects.tornado.tornado-plain")).toEqual([6, -30]);
+      expect(at("effects.tornado.tornado-plain.debris")).toEqual([0, 0]);
+      expect(at("effects.tornado.tornado-moved")).toEqual([10, -28]);
+      expect(at("effects.tornado.tornado-moved.debris")).toEqual([4, 2]);
+    } finally { m.dispose(); }
+  });
+
   it("advances the vortex clock and moves debris between frames", async () => {
     const twister = effectsTornado({ id: "mount-tornado", position: [0, 0, -30], height: 40, debrisCount: 64 });
     const m = await mount([twister]);
