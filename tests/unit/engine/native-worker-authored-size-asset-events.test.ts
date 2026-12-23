@@ -334,5 +334,8 @@ describe("worker app.effects", () => {
     replayer.apply(...(ops.at(-1)! as [never, unknown[]]));
     expect(second.calls.at(-1)).toBe("stop:trail");
     expect(host.liveCount).toBe(1);
+
+    host.decal({ position: [0, 0, 0], normal: [0, 1, 0] }, { size: 2, lifetime: 20, fadeOut: 5, texture: { type: "texture", url: "blob:https://x/tag" } as never });
+    expect(ops.at(-1)).toEqual(["effects.decal", [3, { position: [0, 0, 0], normal: [0, 1, 0] }, { size: 2, lifetime: 20, fadeOut: 5, texture: "blob:https://x/tag" }]]);
   });
 });

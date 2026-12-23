@@ -78,7 +78,10 @@ export function createWorkerHostEffects(queue: Queue, builtIns: () => Map<string
     },
     decal(at, options) {
       const where = { position: position(at.position), normal: position(at.normal), ...(at.target === undefined ? {} : { target: at.target }) };
-      return handle(start("effects.decal", [where, options]));
+      // The worker gets the image as an absolute URL: a relative one would resolve against the worker script.
+      const url = typeof options?.texture === "string" ? options.texture : options?.texture?.url;
+      const sent = url ? { ...options, texture: typeof document === "undefined" ? url : new URL(url, document.baseURI).href } : options;
+      return handle(start("effects.decal", [where, sent]));
     },
     get presets(): Presets {
       const out: Record<string, unknown> = {};

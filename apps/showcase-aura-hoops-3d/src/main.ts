@@ -103,6 +103,7 @@ import { hoopMaterials } from "./hoopMaterials";
 import { dualCourtSurfaceSpec, dualFlipbookBurstSpec } from "./hoopsShaders";
 import { mapleCourtMaps, stainedMapleColorMap } from "./art/courtTextures";
 import { SprayTags } from "./sprayTags";
+import { createSprayTagArt } from "./sprayTagArt";
 import { LIVE_FAN_IDLE, LIVE_FAN_IDS, courtCrowdNodes } from "./crowd";
 import { createHoopsLivingArena, type HoopsLivingRuntime } from "./livingHoops";
 import { HoopsV64Runtime, buildHoopsV64SceneNodes, snapHoopsVsm } from "./hoopsV64";
@@ -4859,6 +4860,7 @@ auraApp.onRenderTermination?.(({ state }) => {
 });
 
 void Promise.resolve(auraApp.ready()).then(async () => {
+  if (!LOOK_ORIGINAL) void createSprayTagArt().then((art) => { sprayTags.art = art; });
   if (signal.aborted) return;
   // Idol pass (first-seconds stall fix): the mounted Idol bodies' skeleton drivers are loaded and every program, the IBL
   // and every Idol texture upgrade are settled (warmPrograms, lessons-learned R2) before play starts.
