@@ -34,7 +34,8 @@ All numbers: one Apple M6 Mac, uncapped frame time, medians of alternating runs.
 
 ## Showcase games
 
-- **Soundglass requests `/hdri/studio_small_08_1k.hdr` but does not ship it** (404, fallback lighting): its owner should add the file under the app's `public/hdri/`, and then fix the cream title, which is almost unreadable on the near-white backdrop that file brings.
+- **Soundglass's cream title is almost unreadable** on the near-white backdrop that its default studio HDRI brings. The website serves that
+  file, so visitors would see it. The game is not on the site yet.
 
 ## Agent efficiency
 

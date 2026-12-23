@@ -674,6 +674,16 @@ export function rootServedFile(root: string, url: string, publicDirs: readonly s
   return undefined;
 }
 
+/**
+ * The HDRIs `looks.*` presets request from `/hdri/` by default. An example that uses a look never names the file, and
+ * every host of the examples (the website, `create-aura3d` projects) serves these next to the page.
+ */
+function lookHdriUrls(root: string, exampleText: string): string[] {
+  const presets = resolve(root, "packages/engine/src/agent-api/looks/lookPresets.ts");
+  if (!/\blooks\.(?:preset|nodes|appOptions)\(/.test(exampleText) || !existsSync(presets)) return [];
+  return [...new Set([...readFileSync(presets, "utf8").matchAll(/\bhdri: "([\w-]+)",/g)].map((match) => `/hdri/${match[1]}.hdr`))];
+}
+
 /** Keys an example reads from the repo-root typed asset map, mapped to their `/aura-assets/` URLs. */
 function rootAssetUrls(assetMap: string, exampleText: string): string[] {
   const keys = new Set<string>();
@@ -768,6 +778,7 @@ export function stageExampleDependencies(root: string, wrapper: string, project:
     }
   }
   if (assetMapText) for (const url of rootAssetUrls(assetMapText, exampleText.join("\n"))) named.add(url);
+  for (const url of lookHdriUrls(root, exampleText.join("\n"))) named.add(url);
   for (const url of named) if (!existsSync(resolve(project, "public", url.slice(1))) && rootServedFile(root, url, publicDirs)) publicFiles.add(url.slice(1));
   // Staged stylesheets and glTF files carry their own references (font files,
   // external buffers and images); follow them so the staged file is complete.

@@ -302,6 +302,22 @@ describe("isolated example dependency staging", () => {
   });
 });
 
+describe("look preset HDRIs", () => {
+  it("are staged from the shared public folder for an example that uses a look, and only then", () => {
+    const root = scratch();
+    put(root, "packages/engine/src/agent-api/looks/lookPresets.ts", 'const a = { hdri: "studio_1k", };\nconst b = { hdri: null, };\nconst c = { hdri: "absent_1k", };\n');
+    put(root, "public/hdri/studio_1k.hdr", "hdr");
+    put(root, "public/hdri/unrelated_1k.hdr", "hdr");
+    const stage = (main: string) => {
+      const wrapper = scratch();
+      put(wrapper, "apps/game/src/main.ts", main);
+      return stageExampleDependencies(root, wrapper, join(wrapper, "apps/game")).publicFiles;
+    };
+    expect(stage('import { looks, scene } from "@aura3d/engine";\nscene().add(looks.preset("interior-warm"));\n')).toEqual(["hdri/studio_1k.hdr"]);
+    expect(stage('import { scene } from "@aura3d/engine";\nscene();\n')).toEqual([]);
+  });
+});
+
 describe("packed-candidate example installs (ACR source5 path, no custody lock input)", () => {
   // Synthetic plan: engine depends on core; react is unused by the example.
   const pkg = (name: string, deps: string[] = []) => ({ name, version: "5.0.0", internalDependencies: deps, tarball: `tests/reports/release-tarballs/${name.replace("@", "").replace("/", "-")}-5.0.0.tgz`,
