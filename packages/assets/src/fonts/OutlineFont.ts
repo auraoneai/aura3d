@@ -6,7 +6,7 @@
  * bounded TrueType `glyf` parser (cmap formats 4 and 12, simple and composite glyphs); quadratic contours are
  * flattened, nested by containment into outer contours and holes, and triangulated with `triangulateShape`.
  */
-import { triangulateShape } from "@aura3d/rendering";
+import { triangulateShape } from "@aura3d/rendering/asset-runtime";
 
 type Vec2 = [number, number];
 

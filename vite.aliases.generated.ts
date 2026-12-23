@@ -65,6 +65,7 @@ export const aliasEntries = [
   ["@aura3d/rendering/wireframe-edges", "./packages/rendering/src/geometry/WireframeEdges.ts"],
   ["@aura3d/rendering/engine-shaders", "./packages/rendering/src/shaders/engine/index.ts"],
   ["@aura3d/rendering/neural-pbr-compression", "./packages/rendering/src/materials/NeuralPbrCompression.ts"],
+  ["@aura3d/rendering/asset-runtime", "./packages/rendering/src/asset-runtime.ts"],
   ["@aura3d/rendering/world", "./packages/rendering/src/world/index.ts"],
   ["@aura3d/rendering", "./packages/rendering/src/index.ts"],
   ["@aura3d/controls", "./packages/controls/src/index.ts"],

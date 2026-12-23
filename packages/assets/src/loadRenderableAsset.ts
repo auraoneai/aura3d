@@ -1,4 +1,5 @@
-import { createCanonicalProductSceneRenderKit, type CanonicalProductSceneFixture } from "@aura3d/rendering";
+import { createCanonicalProductSceneRenderKit } from "@aura3d/rendering/asset-runtime";
+import type { CanonicalProductSceneFixture } from "@aura3d/rendering";
 import { mergeAssetRequestOptions, redactAssetUrl, type AssetLoadProgress } from "./AssetLoader";
 import type { GLTFAsset } from "./GLTFLoader";
 import { sharedBuiltinFormatRegistry } from "./BuiltinFormatRegistry";

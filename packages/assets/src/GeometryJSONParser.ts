@@ -1,4 +1,4 @@
-import { Geometry, IndexBuffer } from "@aura3d/rendering";
+import { Geometry, IndexBuffer } from "@aura3d/rendering/asset-runtime";
 
 type RecordJSON = Record<string, unknown>;
 type GeometryJSON = ReturnType<Geometry["toJSON"]>;
