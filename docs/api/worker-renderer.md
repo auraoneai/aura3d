@@ -21,9 +21,10 @@ With `fallback: "main-thread"` an app that cannot use a worker runs on the page 
 
 ## When it helps
 
-The worker takes scene compilation and draw submission off the page. That helps when the page's CPU is the limit. It
-does not help when the GPU is the limit, and there frames can become less even, because the page and the worker
-share the GPU. Measure your own scene with and without the option.
+The worker takes scene compilation and draw submission off the page, so the page has time for heavy game logic or a busy
+UI. It does not make drawing faster. In the first ten showcase games measured (Apple silicon Mac, 1280x720, three pairs
+each) the page's main thread went from 50-100% busy to 6-24%, while the presented frame rate stayed the same or fell, by
+up to 31%, and frames were less evenly spaced. Measure your own scene with and without the option.
 
 ## What runs where
 
