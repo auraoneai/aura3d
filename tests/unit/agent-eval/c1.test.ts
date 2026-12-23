@@ -3,10 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pruneOldImages, runAgent, usageOf } from "../../../tools/agent-eval/lib/loop.mjs";
-import { buildSandbox, findRepoSourceLeaks } from "../../../tools/agent-eval/lib/sandbox.mjs";
+import { buildSandbox, findRepoSourceLeaks, insertSignatures } from "../../../tools/agent-eval/lib/sandbox.mjs";
 import { basePackageJson } from "../../../tools/agent-eval/lib/base.mjs";
 import { BRIDGE_GUIDE, createImportThreeHandler } from "../../../tools/agent-eval/c1/bridge.mjs";
-import { checkArgs, createAura3dHandler } from "../../../tools/agent-eval/c1/cli-tools.mjs";
+import { checkArgs, createAura3dHandler, withoutDoneRule } from "../../../tools/agent-eval/c1/cli-tools.mjs";
 import { costOf, priceFor } from "../../../tools/agent-eval/c1/cost.mjs";
 import { PROBES, runProbe } from "../../../tools/agent-eval/c1/probes.mjs";
 import { addJudgeUsage } from "../../../tools/agent-eval/c1/judge.mjs";
@@ -380,5 +380,24 @@ describe("C1 stub model and report", () => {
     expect(decideBridge({ rows, pairs, tasks }).verdict).toMatch(/assets only/);
     expect(wilson(0, 0)).toBeNull();
     expect(wilson(5, 10)?.[0]).toBeLessThan(0.5);
+  });
+});
+
+describe("E1 A/B harness options", () => {
+  it("takes the done rule out of a render report and keeps every measured field", () => {
+    const summary = { exposure: "ok", fps: 60, done: true, next: "Done: no errors, subject framed, exposure ok. If `aura3d validate` passes, stop and finish; do not keep polishing." };
+    expect(withoutDoneRule(summary)).toEqual({ exposure: "ok", fps: 60, next: "No errors, subject framed, exposure ok." });
+    expect(withoutDoneRule({ done: false, next: "Subject is cropped (90% fill)." })).toEqual({ next: "Subject is cropped (90% fill)." });
+  });
+
+  it("puts the signatures block before the fast path of llms.txt and fails when the heading is gone", () => {
+    const dir = mkdtempSync(join(tmpdir(), "e1-sig-"));
+    const file = join(dir, "llms.txt");
+    writeFileSync(file, "# A\n\n## First\nx\n\n## Fast path\ny\n");
+    insertSignatures(file, "## Exact signatures\n- a\n");
+    expect(readFileSync(file, "utf8")).toBe("# A\n\n## First\nx\n\n## Exact signatures\n- a\n\n## Fast path\ny\n");
+    writeFileSync(file, "# A\n");
+    expect(() => insertSignatures(file, "x")).toThrow(/Fast path/);
+    rmSync(dir, { recursive: true, force: true });
   });
 });

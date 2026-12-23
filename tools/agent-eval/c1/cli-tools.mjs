@@ -36,6 +36,19 @@ export const AURA3D_TOOL = {
   }
 };
 
+/**
+ * E1 A/B test arm (AGENT_EVAL_RENDER_SHOT=1): every `aura3d render` returns the real screenshot, and the published CLI's
+ * done rule ("Done: ... stop and finish; do not keep polishing") is taken out of the report. Nothing replaces it.
+ */
+export const renderShotMode = () => process.env.AGENT_EVAL_RENDER_SHOT === "1";
+const softwareGl = () => process.env.AGENT_EVAL_SOFTWARE_GL === "1";
+export function withoutDoneRule(report) {
+  if (!report || typeof report !== "object") return report;
+  const { done, next, ...rest } = report;
+  const cleaned = String(next ?? "").replace(/ If `aura3d validate` passes, stop and finish; do not keep polishing\.$/, "").replace(/^Done: n/, "N").replace(/; if they are expected for this scene and `aura3d validate` passes, stop\.$/, ".");
+  return cleaned ? { ...rest, next: cleaned } : rest;
+}
+
 /** Reject arguments that reach outside the project or swap the browser; paths a command writes must stay in src/ or .aura3d/. */
 export function checkArgs(command, args, dir) {
   const out = [];
@@ -58,6 +71,14 @@ export function checkArgs(command, args, dir) {
   if (command === "render") {
     if (!out.includes("--json")) out.push("--json");
     if (!out.includes("--out")) out.push("--out", RENDER_OUT);
+    if (renderShotMode() && !out.includes("--screenshot") && !out.includes("--image")) out.push("--screenshot");
+    // A runner without a GPU (AGENT_EVAL_SOFTWARE_GL=1) draws with SwiftShader, in every arm alike: at the canvas size, so
+    // no black page border enters the luma checks, and with a longer wait for the first frame.
+    if (softwareGl()) {
+      if (!out.includes("--software-gl")) out.push("--software-gl");
+      if (!out.includes("--width") && !out.includes("--height")) out.push("--width", "640", "--height", "360");
+      if (!out.includes("--ready-timeout-ms")) out.push("--ready-timeout-ms", "60000");
+    }
   }
   return out;
 }
@@ -92,6 +113,9 @@ export function createAura3dHandler({ dir, record = () => {}, run = execFileSync
     let report = null;
     try {
       report = JSON.parse(stdout.slice(stdout.indexOf("{")));
+      if (renderShotMode()) report = withoutDoneRule(report);
+      // The software renderer's frame rate says nothing about the scene; no arm sees it.
+      if (softwareGl() && "fps" in report) report = { ...report, fps: null };
     } catch {
       return clip(`exit ${exit}\n${stdout.trim()}`);
     }

@@ -5,7 +5,8 @@ export const DEFAULT_MODEL = "claude-sonnet-5.5";
 
 export function loadKey(env = process.env, readFile = readFileSync) {
   if (env.PRISM_API_KEY) return env.PRISM_API_KEY.trim();
-  return String(readFile(KEY_FILE, "utf8")).trim();
+  if (env.PRISM_KEY) return env.PRISM_KEY.trim();
+  return String(readFile(env.PRISM_KEY_FILE ?? KEY_FILE, "utf8")).trim();
 }
 
 const sleepMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
