@@ -4,6 +4,14 @@ Status: backlog for a future release. Not in 5.2.0 or 5.2.1. Recorded 2026-11-07
 
 Owner rule for these features: on by default in a game only after it passes a real-GPU check (renders, no errors, look matches the WebGL2 default, no large fps loss). Until then they stay behind the lab flags (`?backend=`, `?worker=1`, `?gamut=p3`, parsed in `examples/shared/lab-flags.ts`).
 
+## After 6.5.0 (recorded 2026-12-22)
+
+- **Slower than 6.4.2 (uncapped frame time, new / 6.4.2):** Aura Links 1.14, Ramayan 1.11. Iron Crown draws as many frames but uses about 23% more CPU per frame.
+- **Costs that keep features off in games:** `world.grass` in dense fields, `shadows.vsm` with many moving casters, the TAA and motion-blur velocity pass, disc area lights in small rooms (about 4 ms a frame). TAA on WebGPU is at its 1.1 limit.
+- **Looks:** shallow-water ripples, crosshatch in volumetric waterfalls, plain tornado.
+- **Source pass:** `runtime-audit` lists 294 provenance candidates without a written review. `@aura3d/rendering` and `@aura3d/physics` do not ship `THIRD_PARTY_NOTICES.md` on their own. The consumer matrix can fail on a multi-gigabyte file left in its project tree.
+- **Assets:** five library GLBs lack `Textures/colormap.png`.
+
 ## Already fixed (5.2.1 engine patch and the 5.2.0 site)
 
 - `?backend=webgpu` never gives a black game: unsupported scenes fall back to WebGL2 before a WebGPU context is taken, and log `[aura3d] BACKEND_FALLBACK: ...` (was silent).
