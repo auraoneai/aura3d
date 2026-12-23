@@ -168,11 +168,12 @@ function pageDriver(cdp) {
 }
 
 async function openPage(cdpPort) {
-  const target = await (await fetch(`http://127.0.0.1:${cdpPort}/json/new?about:blank`, { method: "PUT" })).json();
+  const target = await (await fetch(`http://127.0.0.1:${cdpPort}/json/new?about:blank`, { method: "PUT", signal: AbortSignal.timeout(10000) })).json();
   const ws = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((ok, fail) => {
     ws.addEventListener("open", ok);
     ws.addEventListener("error", fail);
+    setTimeout(() => fail(new Error("CDP socket did not open in 10 s")), 10000).unref();
   });
   const cdp = new Cdp(ws);
   await cdp.send("Page.enable");
@@ -183,7 +184,7 @@ async function openPage(cdpPort) {
     cdp,
     close: async () => {
       ws.close();
-      await fetch(`http://127.0.0.1:${cdpPort}/json/close/${target.id}`).catch(() => undefined);
+      await fetch(`http://127.0.0.1:${cdpPort}/json/close/${target.id}`, { signal: AbortSignal.timeout(5000) }).catch(() => undefined);
     }
   };
 }
@@ -250,7 +251,7 @@ export async function startChrome(cdpPort) {
   const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${cdpPort}`, "--remote-debugging-address=127.0.0.1", `--user-data-dir=${profile}`, "--use-angle=metal", "--ignore-gpu-blocklist", "--enable-webgl", "--no-first-run", "--disable-extensions", "--window-size=640,360", "about:blank"], { stdio: "ignore" });
   for (let i = 0; i < 100; i += 1) {
     try {
-      await (await fetch(`http://127.0.0.1:${cdpPort}/json/version`)).json();
+      await (await fetch(`http://127.0.0.1:${cdpPort}/json/version`, { signal: AbortSignal.timeout(2000) })).json();
       // Chrome's child processes can still be writing the profile right after SIGKILL (ENOTEMPTY on rm, phase-2 smoke
       // run 2026-11-09); retry the removal and never let a leftover temp profile fail the scorer.
       return {
@@ -285,10 +286,14 @@ async function takeLock(dir) {
     }
   }
 }
-/** Release the lock this process took, then leave the GPU to the other lanes for 30 s. */
-async function releaseLock(dir) {
+/** Release the lock this process took. Synchronous, so every exit path can call it. */
+function freeLock(dir) {
   const mine = existsSync(join(dir, "owner")) && readFileSync(join(dir, "owner"), "utf8").trim() === (process.env.AGENT_EVAL_LANE ?? "agent-eval");
   if (mine) rmSync(dir, { recursive: true, force: true });
+}
+/** Release the lock, then leave the GPU to the other lanes for 30 s. */
+async function releaseLock(dir) {
+  freeLock(dir);
   await sleep(30000);
 }
 
@@ -327,6 +332,17 @@ async function main(argv) {
   // With a shared GPU lock no browser of ours may exist outside it: Chrome starts after the lock is taken and stops before
   // it is released.
   let browser = lockDir ? null : await startChrome(cdpPort);
+  // One run may hold the lock for at most this long; then the browser closes, the lock is freed and the process exits 4.
+  let holding = false;
+  let watchdog = null;
+  const cleanup = () => {
+    browser?.stop();
+    browser = null;
+    if (holding) freeLock(lockDir);
+    holding = false;
+  };
+  process.on("exit", cleanup);
+  for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"]) process.on(signal, () => process.exit(1));
   // A crashed or wedged Chrome (GPU process loss) gets one restart per phase; a second failure is recorded, not fatal.
   const measureWithRestart = async (args) => {
     for (let attempt = 1; ; attempt += 1) {
@@ -352,6 +368,11 @@ async function main(argv) {
       const task = tasks[run.task];
       if (lockDir) {
         await takeLock(lockDir);
+        holding = true;
+        watchdog = setTimeout(() => {
+          console.error(`[c1-score] ${id} TIMED OUT: no result within the lock limit`);
+          process.exit(4);
+        }, Number(process.env.AGENT_EVAL_LOCK_LIMIT_MS ?? 230000));
         browser = await startChrome(cdpPort);
       }
       const entry = { runId: id, arm: run.arm, task: run.task, phases: {} };
@@ -379,16 +400,18 @@ async function main(argv) {
         console.log(`[c1-score] ${id} ${phase} build=${build.ok} ready=${result.ready} load=${result.loadMs}ms fps=${result.fps} errors=${result.pageErrors?.length ?? "-"} ${pr}`);
       }
       if (lockDir) {
-        browser.stop();
+        clearTimeout(watchdog);
+        browser?.stop();
         browser = null;
+        holding = false;
         await releaseLock(lockDir);
       }
       results[id] = entry;
       writeFileSync(outFile, JSON.stringify(results, null, 2));
     }
   } finally {
-    browser?.stop();
-    if (lockDir && browser) await releaseLock(lockDir);
+    clearTimeout(watchdog);
+    cleanup();
   }
   console.log("wrote", outFile);
 }
