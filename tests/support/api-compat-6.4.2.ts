@@ -8,7 +8,7 @@ import { dirname, join, resolve } from "node:path";
 import ts from "typescript";
 
 const root = resolve(".");
-const packageDir = resolve("node_modules/@aura3d/showcase-engine");
+const packageDir = resolve("node_modules/@aura3d/engine-6.4.2");
 const consumer = "consumer-6.4.2.ts";
 const consumerText = readFileSync(resolve("tests/fixtures/api-compat", consumer), "utf8");
 

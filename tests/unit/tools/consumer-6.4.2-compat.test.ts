@@ -16,7 +16,7 @@ describe("an app written for @aura3d/engine 6.4.2", () => {
   let sources: CompatReport["sources"], labels: CompatReport["labels"], before: CompatReport["before"], after: CompatReport["after"];
 
   beforeAll(async () => {
-    const installed = JSON.parse(readFileSync(resolve("node_modules/@aura3d/showcase-engine/package.json"), "utf8")) as { readonly version: string };
+    const installed = JSON.parse(readFileSync(resolve("node_modules/@aura3d/engine-6.4.2/package.json"), "utf8")) as { readonly version: string };
     expect(installed.version, "the published package, npm:@aura3d/engine@6.4.2").toBe("6.4.2");
     const { stdout } = await promisify(execFile)(process.execPath, ["--experimental-strip-types", "--no-warnings", resolve("tests/support/api-compat-6.4.2.ts")], { maxBuffer: 256 * 1024 * 1024 });
     ({ sources, labels, before, after } = JSON.parse(stdout) as CompatReport);

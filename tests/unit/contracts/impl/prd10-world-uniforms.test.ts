@@ -20,7 +20,7 @@ import { describe, expect, it } from "vitest";
 const ROOTS = ["packages/rendering/src/world", "packages/engine/src/production-runtime/world"];
 const EXEMPT = new Set(["packages/rendering/src/world/terrain/TerrainHeightTexture.ts"]);
 const UNIFORM = /^\s*uniform\s+(?:highp\s+|mediump\s+|lowp\s+)?(\w+)\s+(\w+)\s*(?:\[\s*([^\]]+)\s*\])?\s*;/gm;
-const ARRAY_CONSTANTS: Readonly<Record<string, number>> = { "${MAX_RULES}": 8 };
+const ARRAY_CONSTANTS: Readonly<Record<string, number>> = { "${MAX_RULES}": 8, "${GRASS_MAX_CHUNKS_PER_DRAW}": 64 };
 
 function* tsFiles(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {
