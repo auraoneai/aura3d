@@ -26,9 +26,8 @@ All numbers: one Apple M6 Mac, uncapped frame time, medians of alternating runs.
 
 ## WebGPU
 
-- **Slow WebGPU starts in Tidebound and Ramayan** with the frame cap off: 20 s to over a minute before the first frame, on 6.5.1
-  as well. Both games stay on WebGL2.
-- **Games below the 0.92 rule on WebGPU** stay on WebGL2: Lamplight Line (0.91) and Teleoperator (0.85).
+- **WebGPU draws fewer frames than WebGL2 in some games**, mostly the racing and runner games with many draws (0.8 to 0.9 times). They
+  default to WebGL2 until it reaches 0.92.
 - **Aura Hoops drew an all-white WebGPU canvas once** on 6.5.1. It did not happen again in about 60 loads. No cause is known.
 
 ## Building apps
