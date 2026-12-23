@@ -5,18 +5,29 @@ import { createWorkerPointerEventBuffer, MAX_WORKER_POINTER_EVENTS } from "../..
 import type { AuraWorkerEndpoint, AuraWorkerHostEndpoint, AuraWorkerInput, AuraWorkerPointerEvent, AuraWorkerRequest, AuraWorkerResponse } from "../../../packages/engine/src/agent-api/app/workerProtocol.js";
 import type { AuraSceneSnapshot, WebGLSceneRenderer } from "../../../packages/engine/src/agent-api/nodes/types.js";
 
-const production = vi.hoisted(() => ({ mount: vi.fn(), bind: vi.fn(), clear: vi.fn(), disposeAnimation: vi.fn(), releaseColor: vi.fn(), bindShader: vi.fn() }));
-// 6.1.4 (18fd691561): the worker renderer factory takes `groups` from the compiler module's re-export (one lazy chunk).
-vi.mock("../../../packages/engine/src/agent-api/compiler/renderer.js", () => ({ createProductionRuntimeSceneRenderer: production.mount, groups: { flatten: (nodes: unknown) => nodes } }));
-vi.mock("../../../packages/engine/src/agent-api/compiler/observations.js", () => ({ analyzeProductionBridgeEligibility: () => ({ eligible: true, reasons: [] }) }));
-vi.mock("../../../packages/engine/src/agent-api/nodes/groups.js", () => ({ groups: { flatten: (nodes: unknown) => nodes } }));
-vi.mock("../../../packages/engine/src/agent-api/app/rendererOptions.js", () => ({ normalizeCreateAppRendererOptions: () => ({ mode: "production" }) }));
-vi.mock("../../../packages/engine/src/contracts/flags.js", () => ({ resolveQrFlags: () => ({ on: () => false }), qrFlagsWithAnimationMixer: (flags: unknown) => flags }));
-vi.mock("../../../packages/engine/src/agent-api/app/runtimeNodes.js", () => ({ createAuraRuntimeNodeRegistry: () => ({ dispose: vi.fn() }) }));
-vi.mock("../../../packages/engine/src/agent-api/app/actorAnimationHandle.js", () => ({ createActorAnimationContext: () => ({}), bindActorAnimationContext: vi.fn(), disposeActorAnimationContext: production.disposeAnimation }));
-vi.mock("../../../packages/engine/src/production-runtime/actor/extensions.js", () => ({ setTypedGLBActorQrFlags: production.bind, clearTypedGLBActorQrFlags: production.clear }));
-vi.mock("../../../packages/engine/src/agent-api/compiler/color.js", () => ({ setPrd01ColorParsing: () => production.releaseColor }));
-vi.mock("@aura3d/rendering", async (importOriginal) => ({ ...(await importOriginal<typeof import("@aura3d/rendering")>()), createShaderFailureStore: () => ({}), bindShaderFailureStore: production.bindShader, setShaderFailureMode: vi.fn() }));
+const production = vi.hoisted(() => ({ mount: vi.fn() }));
+// 6.5.2: the default worker renderer is the page's core app on the transferred canvas (workerRenderApp.ts).
+vi.mock("../../../packages/engine/src/agent-api/app/workerRenderApp.js", () => ({ createWorkerAppRenderer: production.mount }));
+
+/** The part of a mounted worker app the runtime drives, over the renderer fixture of its current scene. */
+function appRenderer(log: string[], first: AuraSceneSnapshot, mountScene: (scene: AuraSceneSnapshot, signal?: AbortSignal) => void | Promise<void> = () => {}) {
+  const nameOf = (scene: AuraSceneSnapshot): string => (scene.nodes[0] as { name: string }).name;
+  let current = renderer(log, nameOf(first));
+  let requested = first;
+  const live = { dispose() {}, setShadowAutoUpdate() {}, requestShadowUpdate() {}, setEnvironmentIntensity() {}, setEnvironmentRotation() {}, setEnvironment() {} };
+  const app = {
+    backend: "webgl2", nodes: {}, atmosphere: {}, effects: {}, lighting: live, deviceLost: () => false,
+    setScene(next: AuraSceneSnapshot) { requested = next; },
+    async readiness({ signal }: { signal?: AbortSignal }) {
+      try { await mountScene(requested, signal); }
+      catch (error) { return signal?.aborted ? { state: "cancelled" } : { state: "failed", code: "mount-failed", message: String(error) }; }
+      current.dispose();
+      current = renderer(log, nameOf(requested));
+      return { state: "ready", stage: "renderer", backend: "webgl2" };
+    }
+  };
+  return { ...current, render: (time: number) => current.render(time), dispose: () => current.dispose(), app };
+}
 
 class Canvas {
   width = 8;
@@ -232,37 +243,45 @@ describe("worker-owned rendering protocol", () => {
     expect(host.messages.at(-1).type).toBe("dispose");
   });
 
-  it("passes the transferred canvas, actual snapshot and backend option to the production scene compiler", async () => {
+  it("passes the transferred canvas, actual snapshot, app options and assets to the worker's app", async () => {
     const [host, remote] = ports(); const log: string[] = [];
-    production.mount.mockReset().mockResolvedValue(renderer(log, "compiled"));
-    production.bind.mockClear(); production.clear.mockClear(); production.disposeAnimation.mockClear(); production.releaseColor.mockClear(); production.bindShader.mockClear();
-    installWorkerRenderer(endpoint(remote));
     const scene = snapshot("real-input");
-    const app = createWorkerRenderer({ canvas: new Canvas() as unknown as HTMLCanvasElement, worker: worker(host), scene, renderer: { backend: "webgpu" }, assets: { decoders: { basePath: "/nested/codecs/" } }, autoStart: false, bridgeEvents: false });
+    production.mount.mockReset().mockResolvedValue(appRenderer(log, scene));
+    installWorkerRenderer(endpoint(remote));
+    const app = createWorkerRenderer({ canvas: new Canvas() as unknown as HTMLCanvasElement, worker: worker(host), scene, renderer: { backend: "webgpu" },
+      app: { renderer: { backend: "webgpu" }, strict: true, pixelRatio: 1.5 }, assets: { decoders: { basePath: "/nested/codecs/" } }, autoStart: false, bridgeEvents: false });
     await app.ready;
     expect(production.mount).toHaveBeenCalledOnce();
-    const [canvas, mountedScene, settings, , flags, , , context] = production.mount.mock.calls[0];
-    expect([canvas, mountedScene, settings]).toEqual([host.transfers[0][0], scene, { backend: "webgpu" }]);
-    expect(context.request.signal).toBeInstanceOf(AbortSignal);
-    expect(context.request).not.toHaveProperty("securityContext");
-    expect(context.assetOptions).toEqual({ decoders: { basePath: "/nested/codecs/" } });
-    expect(production.bind).toHaveBeenCalledWith(flags, context.runtimeOwner);
-    expect(production.bindShader).toHaveBeenCalledWith(context.runtimeOwner, expect.anything());
+    const [canvas, mountedScene, options, signal] = production.mount.mock.calls[0];
+    expect([canvas, mountedScene]).toEqual([host.transfers[0][0], scene]);
+    expect(options).toMatchObject({ renderer: { backend: "webgpu" }, strict: true, pixelRatio: 1.5, assets: { decoders: { basePath: "/nested/codecs/" } } });
+    expect(options.assets).not.toHaveProperty("securityContext");
+    expect(signal).toBeInstanceOf(AbortSignal);
     expect((await app.step(0, 10)).drawCalls).toBe(3);
-    expect(log).toContain("render:compiled:10");
+    expect(log).toContain("render:real-input:10");
     await app.dispose();
-    expect(production.clear).toHaveBeenCalledWith(context.runtimeOwner);
-    expect(production.disposeAnimation).toHaveBeenCalledOnce();
-    expect(production.releaseColor).toHaveBeenCalledOnce();
+    expect(log.at(-1)).toBe("dispose:real-input");
+  });
+
+  it("sends only the renderer options of a direct protocol user", async () => {
+    const [host, remote] = ports();
+    production.mount.mockReset().mockResolvedValue(appRenderer([], snapshot()));
+    installWorkerRenderer(endpoint(remote));
+    const app = createWorkerRenderer({ canvas: new Canvas() as unknown as HTMLCanvasElement, worker: worker(host), scene: snapshot(), renderer: { backend: "webgl2" }, autoStart: false, bridgeEvents: false });
+    await app.ready;
+    expect(production.mount.mock.calls[0][2]).toMatchObject({ renderer: { backend: "webgl2" } });
+    await app.dispose();
   });
 
   it("snapshots the worker authentication generation and preserves it on scene changes and recovery", async () => {
     const [host, remote] = ports();
-    const log: string[] = [];
-    const seen: Array<{ request: { signal: AbortSignal; securityContext?: string }; assetOptions?: { securityContext?: string } }> = [];
-    production.mount.mockReset().mockImplementation(async (...args: unknown[]) => {
-      seen.push(args[7] as typeof seen[number]);
-      return renderer(log, `mount-${seen.length}`);
+    const seen: Array<{ securityContext?: string } | undefined> = [];
+    let lost = false;
+    production.mount.mockReset().mockImplementation(async (_canvas, scene, options) => {
+      seen.push(options.assets);
+      const mounted = appRenderer([], scene);
+      mounted.app.deviceLost = () => lost;
+      return mounted;
     });
     installWorkerRenderer(endpoint(remote));
     const assets = { securityContext: "account-a-session-1" };
@@ -270,12 +289,14 @@ describe("worker-owned rendering protocol", () => {
     assets.securityContext = "account-b-session-2";
     try {
       await app.ready;
+      // A scene change stays on the mounted app, which keeps the options it was created with.
       await app.setScene(snapshot("replacement"));
-      await app.recover();
-      expect(seen).toHaveLength(3);
-      expect(seen.map((entry) => entry.request.securityContext)).toEqual(Array(3).fill("account-a-session-1"));
-      expect(seen.map((entry) => entry.assetOptions?.securityContext)).toEqual(Array(3).fill("account-a-session-1"));
-      expect(seen.every((entry) => entry.request.signal instanceof AbortSignal)).toBe(true);
+      expect(seen).toHaveLength(1);
+      lost = true;
+      const recovered = app.recover();
+      lost = false;
+      await recovered;
+      expect(seen.map((entry) => entry?.securityContext)).toEqual(seen.map(() => "account-a-session-1"));
       expect((await app.step(0, 10)).drawCalls).toBe(3);
     } finally { await app.dispose(); }
   });
@@ -339,15 +360,14 @@ describe("worker-owned rendering protocol", () => {
     channel.port1.close(); channel.port2.close();
   });
 
-  it("forwards request cancellation to the production compiler and restores the old scene", async () => {
+  it("forwards request cancellation to the mounting app and restores the old scene", async () => {
     const [host, remote] = ports(); const log: string[] = [];
     let mountedSignal: AbortSignal | undefined;
-    production.mount.mockReset().mockImplementation(async (_canvas, scene, _settings, _nodes, _flags, _degradation, _context, mountContext) => {
-      const name = (scene.nodes[0] as { name: string }).name;
-      if (name !== "loading") return renderer(log, name);
-      mountedSignal = mountContext.request.signal;
-      return new Promise((_resolve, reject) => mountedSignal!.addEventListener("abort", () => reject(new Error("fetch aborted")), { once: true }));
-    });
+    production.mount.mockReset().mockImplementation(async (_canvas, scene) => appRenderer(log, scene, (next, signal) => {
+      if ((next.nodes[0] as { name: string }).name !== "loading") return;
+      mountedSignal = signal;
+      return new Promise((_resolve, reject) => signal!.addEventListener("abort", () => reject(new Error("fetch aborted")), { once: true }));
+    }));
     installWorkerRenderer(endpoint(remote));
     const app = createWorkerRenderer({ canvas: new Canvas() as unknown as HTMLCanvasElement, worker: worker(host), scene: snapshot(), autoStart: false, bridgeEvents: false });
     await app.ready;
@@ -359,9 +379,7 @@ describe("worker-owned rendering protocol", () => {
     expect(mountedSignal?.aborted).toBe(true);
     expect((await app.step(0, 99)).drawCalls).toBe(3);
     expect(log).toEqual(["dispose:initial", "render:initial:99"]);
-    const calls = production.mount.mock.calls;
-    expect(calls[0][7].runtimeOwner).not.toBe(calls[1][7].runtimeOwner);
-    expect(calls[1][7].runtimeOwner).not.toBe(calls[2][7].runtimeOwner);
+    expect(production.mount).toHaveBeenCalledOnce();
     await app.dispose();
   });
 

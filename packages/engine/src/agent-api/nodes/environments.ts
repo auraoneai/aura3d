@@ -5,7 +5,7 @@ import type { AuraAssetRef, AuraColor, AuraEnvironmentMapPreset, AuraEnvironment
 import type { AuraEnvironmentOptions } from "./types.js";
 import { AuraNodeBuilder } from "./builder.js";
 import { resolveHdriSource } from "./hdriSource.js";
-import { environmentMapPresets, environments } from "./environments.composite.js";
+import { environmentMapPresets } from "./environments.composite.js";
 
 // ---------- PRD-02 §7 — environment sources (CCR-02-2 additions) ----------
 
@@ -255,10 +255,10 @@ export const envSourceBuilders = {
   glassStudio: legacyAlias("studio", "glass studio ibl environment"),
   presets: (): readonly AuraEnvironmentMapPreset[] => environmentMapPresets,
   forMaterial: (materialClass: "metal" | "glass" | "product" | "studio"): AuraNodeBuilder<AuraEnvironmentNode> => {
-    if (materialClass === "metal") return environments.metalStudio();
-    if (materialClass === "glass") return environments.glassStudio();
-    if (materialClass === "product") return environments.productHero();
-    return environments.studio();
+    if (materialClass === "metal") return envSourceBuilders.metalStudio();
+    if (materialClass === "glass") return envSourceBuilders.glassStudio();
+    if (materialClass === "product") return envSourceBuilders.productHero();
+    return envSourceBuilders.studio();
   },
   // PRD-02 environment sources: preset/neutral/none/capture + extended hdri
   // (supersedes the B3 `hdri` above — options are a superset, §11).

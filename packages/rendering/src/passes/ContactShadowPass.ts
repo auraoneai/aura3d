@@ -42,6 +42,15 @@ export type ContactShadowLightInput =
   | { readonly kind: "directional"; readonly direction: readonly [number, number, number] }
   | { readonly kind: "local"; readonly position: readonly [number, number, number] };
 
+/** The space a spot or point light can reach, as forward lighting attenuates it (zero past `range` and outside the cone). */
+export interface ContactLightVolume {
+  readonly position: readonly [number, number, number];
+  /** Infinity for a light without a range. */
+  readonly range: number;
+  /** Spot lights: unit travel direction and outer half-angle in radians. */
+  readonly cone?: { readonly direction: readonly [number, number, number]; readonly halfAngle: number };
+}
+
 /** Upper bound on marched lights per mask: the clustered forward path's per-tile light capacity. */
 export const MAX_CONTACT_SHADOW_LIGHTS = 64;
 
@@ -63,6 +72,11 @@ export interface ContactShadowPassInput {
    * `MAX_CONTACT_SHADOW_LIGHTS`. Absent: `[{ kind: "directional", direction: sunDirection }]`.
    */
   readonly lights?: readonly ContactShadowLightInput[];
+  /**
+   * By slot: the space each light reaches. A pixel outside a spot's cone skips that light's march, because forward
+   * lighting never reads the channel there. A slot without one is marched everywhere.
+   */
+  readonly lightVolumes?: readonly (ContactLightVolume | undefined)[];
   /** Steps for local (spot/point) lights; defaults to `options.steps`. The directional march always uses `options.steps`. */
   readonly localSteps?: number;
   readonly camera: {
@@ -146,6 +160,7 @@ uniform vec3 u_prd02ContactNearFar;              // (near, far, orthographic 0|1
 uniform vec2 u_prd02ContactDepthMode;            // (reversed 0|1, zero-to-one projection 0|1)
 uniform vec4 u_prd02ContactLayout;               // (columns, rows, light count, local steps)
 uniform vec4 u_prd02ContactLights[${MAX_CONTACT_SHADOW_LIGHTS}];         // xyz: direction toward (w 0) or position (w 1)
+uniform vec4 u_prd02ContactVolumes[${MAX_CONTACT_SHADOW_LIGHTS}];        // spot cones: xyz unit direction, w cosine of the outer angle; (0, 0, 0, -1) without one
 
 float a3d_prd02ContactNoise(vec2 px) {
   return fract(52.9829189 * fract(0.06711056 * px.x + 0.00583715 * px.y));
@@ -177,7 +192,7 @@ float a3d_prd02ContactBehind(vec4 clip, vec3 p, vec3 blockerPos, vec2 suv) {
 // One light's visibility at receiver \`pos\`: march toward the light (fixed direction, or toward a local light's
 // position and never past it). A blocker must sit more than \`thickness\` and less than twice the march length in
 // front of the ray point (the upper bound avoids ghost shadows from foreground props).
-float a3d_prd02ContactMarch(vec3 pos, vec4 light, float steps, float jitter) {
+float a3d_prd02ContactMarch(vec3 pos, vec4 light, vec4 volume, float steps, float jitter) {
   float len = u_prd02ContactParams.x;
   float thickness = u_prd02ContactParams.y;
   vec3 dir = light.xyz;
@@ -185,6 +200,8 @@ float a3d_prd02ContactMarch(vec3 pos, vec4 light, float steps, float jitter) {
     vec3 toLight = light.xyz - pos;
     float distanceToLight = length(toLight);
     if (distanceToLight <= thickness) return 1.0;
+    // Outside the light's cone it adds nothing to this surface.
+    if (dot(volume.xyz, toLight) > -volume.w * distanceToLight) return 1.0;
     dir = toLight / distanceToLight;
     len = min(len, distanceToLight - thickness);
   }
@@ -221,7 +238,7 @@ void main() {
     vec4 light = u_prd02ContactLights[slot];
     if (light.w < -0.5) continue;
     float steps = max(light.w > 0.5 ? u_prd02ContactLayout.w : u_prd02ContactParams.z, 1.0);
-    vis[c] = a3d_prd02ContactMarch(pos, light, steps, jitter);
+    vis[c] = a3d_prd02ContactMarch(pos, light, u_prd02ContactVolumes[slot], steps, jitter);
   }
   o_vis = vis;
 }
@@ -275,7 +292,7 @@ fn contactBehind(clip: vec4<f32>, p: vec3<f32>, blocker: vec3<f32>, uv: vec2<f32
   }
   return clip.w - (aura.u_prd02ContactViewProj * vec4<f32>(blocker, 1.0)).w;
 }
-fn contactMarch(pos: vec3<f32>, light: vec4<f32>, steps: f32, jitter: f32) -> f32 {
+fn contactMarch(pos: vec3<f32>, light: vec4<f32>, volume: vec4<f32>, steps: f32, jitter: f32) -> f32 {
   var rayLength = aura.u_prd02ContactParams.x;
   let thickness = aura.u_prd02ContactParams.y;
   var dir = light.xyz;
@@ -283,6 +300,8 @@ fn contactMarch(pos: vec3<f32>, light: vec4<f32>, steps: f32, jitter: f32) -> f3
     let toLight = light.xyz - pos;
     let distanceToLight = length(toLight);
     if (distanceToLight <= thickness) { return 1.0; }
+    // Outside the light's cone it adds nothing to this surface.
+    if (dot(volume.xyz, toLight) > -volume.w * distanceToLight) { return 1.0; }
     dir = toLight / distanceToLight;
     rayLength = min(rayLength, distanceToLight - thickness);
   }
@@ -320,7 +339,7 @@ fn contactMarch(pos: vec3<f32>, light: vec4<f32>, steps: f32, jitter: f32) -> f3
     let light = aura.u_prd02ContactLights[slot];
     if (light.w < -0.5) { continue; }
     let steps = max(select(aura.u_prd02ContactParams.z, aura.u_prd02ContactLayout.w, light.w > 0.5), 1.0);
-    vis[c] = contactMarch(pos, light, steps, jitter);
+    vis[c] = contactMarch(pos, light, aura.u_prd02ContactVolumes[slot], steps, jitter);
   }
   return vis;
 }
@@ -340,6 +359,7 @@ export const CONTACT_MASK_SHADER_SOURCES: ShaderSources = {
     { name: "u_prd02ContactDepthMode", kind: "vec2" },
     { name: "u_prd02ContactLayout", kind: "vec4" },
     { name: "u_prd02ContactLights", kind: "vec4", arrayLength: MAX_CONTACT_SHADOW_LIGHTS },
+    { name: "u_prd02ContactVolumes", kind: "vec4", arrayLength: MAX_CONTACT_SHADOW_LIGHTS },
     { name: "u_prd02ContactDepth", kind: "depth2d", required: true }
   ]
 };
@@ -621,6 +641,7 @@ export class ContactShadowPass extends BaseRenderPass {
           ["u_prd02ContactDepthMode", depthMode],
           ["u_prd02ContactLayout", [layout.columns, layout.rows, lights.length, localSteps]],
           ["u_prd02ContactLights", packContactLights(lights)],
+          ["u_prd02ContactVolumes", packContactVolumes(this.input.lightVolumes)],
         ])
       };
       if (device.kind === "webgpu") device.drawChecked!(command);
@@ -741,6 +762,19 @@ export function packContactLights(lights: readonly ContactShadowLightInput[]): F
     if (!light) { data[slot * 4 + 3] = -1; continue; }
     const v = light.kind === "directional" ? normalize3([light.direction[0], light.direction[1], light.direction[2]]) : light.position;
     data.set([v[0], v[1], v[2], light.kind === "directional" ? 0 : 1], slot * 4);
+  }
+  return data;
+}
+
+/** Widens the cone the march keeps, in radians: covers the bilinear mask lookup at the edge, where the light is almost zero. */
+const CONTACT_CONE_SLACK = 0.03;
+
+/** `u_prd02ContactVolumes`: each slot's spot cone, or a vector every receiver passes. */
+export function packContactVolumes(volumes: readonly (ContactLightVolume | undefined)[] | undefined): Float32Array {
+  const data = new Float32Array(MAX_CONTACT_SHADOW_LIGHTS * 4);
+  for (let slot = 0; slot < MAX_CONTACT_SHADOW_LIGHTS; slot += 1) {
+    const cone = volumes?.[slot]?.cone;
+    data.set(cone ? [...cone.direction, Math.cos(Math.min(Math.PI, cone.halfAngle + CONTACT_CONE_SLACK))] : [0, 0, 0, -1], slot * 4);
   }
   return data;
 }

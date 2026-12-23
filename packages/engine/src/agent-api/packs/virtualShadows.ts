@@ -310,6 +310,16 @@ function assertScalarRange(value: number, min: number, max: number, label: strin
 /* 1. shadows.vsm                                                             */
 /* ========================================================================== */
 
+const inertPostPasses = new WeakMap<object, AuraCustomPostPass>();
+const inertPostPassWarned = new Set<string>();
+
+/** An app written for 6.4.2 mounts `postPass` alone and would silently get no shadow: say once what to add instead. */
+function warnInertPostPass(builder: string, code: string): void {
+  if (inertPostPassWarned.has(code)) return;
+  inertPostPassWarned.add(code);
+  console.warn(`${code}: ${builder}().postPass only copies the frame. Add the builder itself: scene().add(${builder}(...)) or app.nodes.add(${builder}(...)).`);
+}
+
 export class AuraVsmShadowBuilder extends AuraNodeBuilder<AuraEffectNode> {
   readonly config: NormalizedVirtualShadowMapOptions;
   readonly sunDirection: readonly [number, number, number];
@@ -317,8 +327,6 @@ export class AuraVsmShadowBuilder extends AuraNodeBuilder<AuraEffectNode> {
   readonly spec: AuraVirtualShadowMapsSpec;
   /** @deprecated The renderer packs its own uniforms from the node; this is the 6.4.2 pack of the same options. */
   readonly uniformPack: AuraVsmUniformPack;
-  /** @deprecated The shadow is resolved in forward lighting: this pass copies the frame unchanged and is disabled. */
-  readonly postPass: AuraCustomPostPass;
   /** @deprecated The CPU reference shaders; the renderer uses its own programs and `postPass*` only copies the frame. */
   readonly shaders: {
     readonly markAllocWgsl: string;
@@ -335,7 +343,7 @@ export class AuraVsmShadowBuilder extends AuraNodeBuilder<AuraEffectNode> {
     this.intensity = intensity;
     this.spec = spec;
     this.uniformPack = buildVsmShadowUniforms(config, sunDirection, intensity);
-    this.postPass = postPass;
+    inertPostPasses.set(this, postPass);
     this.shaders = Object.freeze({
       markAllocWgsl: VSM_MARK_ALLOC_WGSL,
       receiverWgsl: VSM_RECEIVER_WGSL,
@@ -343,6 +351,15 @@ export class AuraVsmShadowBuilder extends AuraNodeBuilder<AuraEffectNode> {
       postPassWgsl: SHADOW_COPY_PASS_WGSL,
       postPassGlsl: SHADOW_COPY_PASS_GLSL
     });
+  }
+
+  /**
+   * @deprecated The shadow is resolved in forward lighting: this pass copies the frame unchanged and is disabled. Add the
+   * builder itself to the scene (or to a running app with `app.nodes.add`).
+   */
+  get postPass(): AuraCustomPostPass {
+    if ((this.toJSON() as { readonly enabled?: boolean }).enabled !== false) warnInertPostPass("shadows.vsm", "SHADOW_VSM_POST_PASS_INERT");
+    return inertPostPasses.get(this)!;
   }
 
   /** A CPU `VirtualShadowMapController` with this builder's options (page-table reference model for tools/tests). */
@@ -494,8 +511,6 @@ export class AuraRayTracedShadowBuilder extends AuraNodeBuilder<AuraEffectNode> 
   readonly spec: AuraRayTracedShadowsSpec;
   /** @deprecated The renderer packs its own uniforms from the node; this is the 6.4.2 pack of the same options. */
   readonly uniformPack: AuraRayTracedShadowUniformPack;
-  /** @deprecated The shadow is resolved in forward lighting: this pass copies the frame unchanged and is disabled. */
-  readonly postPass: AuraCustomPostPass;
   /** @deprecated The CPU reference shaders; the renderer uses its own programs and `postPass*` only copies the frame. */
   readonly shaders: {
     readonly edgeDetectWgsl: string;
@@ -512,7 +527,7 @@ export class AuraRayTracedShadowBuilder extends AuraNodeBuilder<AuraEffectNode> 
     this.intensity = intensity;
     this.spec = spec;
     this.uniformPack = buildRayTracedShadowUniforms(config, sunDirection, intensity);
-    this.postPass = postPass;
+    inertPostPasses.set(this, postPass);
     this.shaders = Object.freeze({
       edgeDetectWgsl: RT_SHADOW_EDGE_DETECT_WGSL,
       traceWgsl: RT_SHADOW_TRACE_WGSL,
@@ -520,6 +535,15 @@ export class AuraRayTracedShadowBuilder extends AuraNodeBuilder<AuraEffectNode> 
       postPassWgsl: SHADOW_COPY_PASS_WGSL,
       postPassGlsl: SHADOW_COPY_PASS_GLSL
     });
+  }
+
+  /**
+   * @deprecated The shadow is resolved in forward lighting: this pass copies the frame unchanged and is disabled. Add the
+   * builder itself to the scene (or to a running app with `app.nodes.add`).
+   */
+  get postPass(): AuraCustomPostPass {
+    if ((this.toJSON() as { readonly enabled?: boolean }).enabled !== false) warnInertPostPass("shadows.rayTraced", "RAY_TRACED_SHADOWS_POST_PASS_INERT");
+    return inertPostPasses.get(this)!;
   }
 
   /** A CPU `RayTracedShadowSystem` (two-level SAH BVH, any-hit rays, edge mask, SVGF) for tools and tests. */

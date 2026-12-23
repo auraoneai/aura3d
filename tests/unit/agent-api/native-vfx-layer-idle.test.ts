@@ -202,3 +202,20 @@ describe("delayed effect frame lifecycle", () => {
     expect(h.frames.size).toBe(0);
   });
 });
+
+describe("app.effects.decal", () => {
+  it("passes texture, fade and fadeOut to the decal, and leaves a plain decal as it was", () => {
+    const addInstance = vi.fn((id: string, _node: { decal?: object }) => id);
+    const fx = createAppEffects({ onFrame: () => () => undefined } as unknown as AuraApp, { onDispose: () => () => undefined, addInstance, diagnostics: { note: vi.fn() } } as unknown as ProductionEffectSystem);
+    const at = { position: [0, 0, 0], normal: [0, 1, 0] } as const;
+    const fade = { angleStart: 84, angleEnd: 89 };
+    fx.decal(at, { size: 2, lifetime: 20, opacity: 0.7, texture: "tag.png", fade, fadeOut: 5 });
+    fx.decal(at, { texture: { type: "texture", url: "asset.png" } as never });
+    fx.decal(at, { size: 2, color: "#ff0000" });
+    expect(addInstance.mock.calls.map(([, node]) => node.decal)).toEqual([
+      { size: [2, 2], normal: [0, 1, 0], baseOpacity: 0.7, textureUrl: "tag.png", fade, fadeOut: 5, lifetime: 20 },
+      { size: [0.5, 0.5], normal: [0, 1, 0], baseOpacity: 0.85, textureUrl: "asset.png" },
+      { size: [2, 2], normal: [0, 1, 0], baseOpacity: 0.85, color: "#ff0000" }
+    ]);
+  });
+});

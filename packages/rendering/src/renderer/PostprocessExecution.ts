@@ -1014,6 +1014,14 @@ function v2PipelineNeedsDepth(pipeline: unknown): boolean {
   return [bag.ao, bag.indirectLight, bag.godRays, bag.dof, bag.motionBlur, bag.ssr, bag.taa].some(Boolean) || bag.antiAliasing === "taa";
 }
 
+/** True when this frame reads the view's reactive surface: the TAA resolve, or a custom pass with a `reactive` input. */
+export function postReadsReactive(postprocess: RendererPostProcessOptions, postScopeId?: object): boolean {
+  if (postprocess.taa) return true;
+  const { customPasses } = (postprocess.pipeline ?? {}) as { readonly customPasses?: readonly PostPassDescriptor[] };
+  return [...(customPasses ?? []), ...registeredPostPasses()]
+    .some((pass) => pass.postScopeMatches?.(postScopeId) !== false && pass.inputs.includes("reactive"));
+}
+
 /**
  * GU47 phase 2: a C-13 custom pass that declares a `depth` input (`effects.toon({ inkSource: "depth" })`,
  * `effects.shaderPass({ inputs: ["color", "depth"] })`) reads the scene depth: the HDR anchors bind the S1 linear depth,

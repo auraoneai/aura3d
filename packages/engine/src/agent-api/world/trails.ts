@@ -8,6 +8,7 @@
  * and back paired WebGL2 (GLSL 300 es) + WebGPU (WGSL) custom material specs.
  */
 
+import { reportedHandle } from "./recordCalls.js";
 import type { AuraColor, AuraCustomMaterialSpec, AuraTextureRef } from "../nodes/types.js";
 import { parseAuraColor } from "../color.js";
 import { texture } from "../nodes/texture.js";
@@ -272,6 +273,7 @@ export function worldPaintSurface(options: AuraPaintSurfaceOptions = {}): AuraPa
     }
   };
 
+  reportedHandle(id, handle, ["splat", "addRipple", "clear"]);
   paintSurfaceRecords.set(id, { node, options, field, handle });
 
   const builder = new AuraWorldNodeBuilder<AuraPaintSurfaceNode>({ ...node }) as AuraPaintSurfaceBuilder;
@@ -424,6 +426,7 @@ export function worldGroundTrail(options: AuraGroundTrailOptions): AuraGroundTra
     }
   };
 
+  reportedHandle(id, handle, ["stampFootprint", "stampTireRut", "recenter", "clear"]);
   groundTrailRecords.set(id, { node, options, field, handle });
 
   const builder = new AuraWorldNodeBuilder<AuraGroundTrailNode>({ ...node }) as AuraGroundTrailBuilder;
@@ -561,6 +564,7 @@ export function effectsTireTrails(options: AuraTireTrailsOptions = {}): AuraTire
     shaderSpec: (shaderOptions = {}) => createTireTrailShaderSpec(shaderOptions) as unknown as AuraCustomMaterialSpec
   };
 
+  reportedHandle(id, handle, ["addSample", "beginTrack", "breakTrack", "clear"]);
   tireTrailsRecords.set(id, { node, options, buffer, handle });
 
   const builder = new AuraWorldNodeBuilder<AuraTireTrailsNode>({ ...node }) as AuraTireTrailsBuilder;

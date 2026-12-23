@@ -65,7 +65,7 @@ export function buildDiamondV64SceneNodes(
 
   // 1. Open-air ballpark directional Virtual Shadow Maps (`shadows.vsm`)
   const vsm = shadows.vsm({
-    // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
+    // Off: the sun keeps its ordinary cascades.
     enabled: false,
     name: `diamond-${park.id}-vsm`,
     sunDirection: [sunDirection[0], sunDirection[1], sunDirection[2]],
@@ -78,7 +78,7 @@ export function buildDiamondV64SceneNodes(
     sunDirection
   };
 
-  // 2. No `world.grass` here: 6.4.2 never drew it, and it costs more frame time than this scene has to spare.
+  // 2. No `world.grass` here. Tried again in 6.5.2 with 2 to 5 cm blades: 2% of the frame, and at broadcast distance mown turf only gained specks.
 
   // 3. Forward-facing (+Z toward home plate & broadcast camera) outfield scoreboard typography (`text.gpu` + SDF `text3D`)
   const sb = scoreboardPlacement(park);

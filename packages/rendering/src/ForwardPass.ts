@@ -87,7 +87,7 @@ import { SHADOW_CONTACT_HARDENING_FEATURE, directLightLoopBound, totalLightCount
 import { normalizeProgramFeatures, PROGRAM_CLIPPING_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, PROGRAM_REVERSED_FOG_DEPTH_FEATURE, PROGRAM_OUTPUT_SRGB_FEATURE, PROGRAM_TRANSPARENCY_FEATURE, NATIVE_PROBE_GRID_FEATURE, NATIVE_VOXEL_INDIRECT_FEATURE, NATIVE_DDGI_FEATURE, VOXEL_REFLECTIONS_FEATURE, NATIVE_BAKED_LIGHTMAP_FEATURE, LEGACY_POINT_SHADOW_FEATURE, LEGACY_SPOT_SHADOW_FEATURE, PHOTOMETRIC_PROFILE_FEATURE, PROJECTED_SPOT_FEATURE, DEPTH_COVERAGE_FEATURE } from "./program/ProgramFeatures";
 import { weightedPortableGlslFragment, weightedPortableWgslFragment, weightedShaderVariantKey } from "./transparency/WeightedPortableShader";
 import { weightedTransparencyIneligibility, type WeightedTransparencyBindings, type WeightedTransparencyPhase } from "./transparency/WeightedTransparency";
-import { featuresForGeometry, geometryHasSkin, materialFeatureWarning, materialRoutesToGeneratedProgram, withLiveAlphaCutoff } from "./program/MaterialFeatures";
+import { featuresForGeometry, geometryHasSkin, PROGRAM_LAMBERT_FEATURE, plainDiffuse, materialFeatureWarning, materialRoutesToGeneratedProgram, withLiveAlphaCutoff } from "./program/MaterialFeatures";
 import { bindShaderFeatureUniforms, selectShaderFeatureBits, stockArrayMatches } from "./program/FeatureSelect";
 import { bindMaterialLobeUniforms, observeSelectiveLobes, withLivePhysicalMapFeatures } from "./materials/PhysicalFeatures";
 import { QUALITY_TIERS, type AuraQualityTierSettings } from "./contracts/quality";
@@ -289,6 +289,7 @@ function replayPrototypesUnchanged(): boolean {
 export interface ReplayProofMemo {
   readonly geometries: WeakMap<Geometry, boolean>;
   readonly pooledGeometries: WeakMap<Geometry, boolean>;
+  readonly pooledPrototypes: WeakMap<object, boolean>;
   readonly materials: WeakMap<object, boolean>;
   readonly materialTextures: WeakMap<object, boolean>;
   readonly passLightMaterials: WeakMap<object, boolean>;
@@ -304,6 +305,7 @@ export function createReplayProofMemo(options: { readonly reuseTextureProofs?: b
   return {
     geometries: new WeakMap(),
     pooledGeometries: new WeakMap(),
+    pooledPrototypes: new WeakMap(),
     materials: new WeakMap(),
     materialTextures: new WeakMap(),
     passLightMaterials: new WeakMap(),
@@ -370,12 +372,16 @@ const POOLED_PRIMITIVE_GEOMETRY = Symbol.for("@aura3d/rendering:pooledPrimitiveG
  * like a plain geometry. Proven structurally: a direct subclass of Geometry carrying the registered marker, with exactly
  * `constructor` and `dispose` on its prototype, and no own accessors or functions on the instance.
  */
-function pooledPrimitiveGeometry(geometry: Geometry): boolean {
+function pooledPrimitiveGeometry(geometry: Geometry, memo?: ReplayProofMemo): boolean {
   const prototype = Object.getPrototypeOf(geometry) as object | null;
-  if (!prototype || Object.getPrototypeOf(prototype) !== Geometry.prototype) return false;
-  if (Object.getOwnPropertyDescriptor(prototype, POOLED_PRIMITIVE_GEOMETRY)?.value !== true) return false;
-  const keys = Reflect.ownKeys(prototype).filter((key) => key !== POOLED_PRIMITIVE_GEOMETRY);
-  if (keys.length !== 2 || !keys.includes("constructor") || !keys.includes("dispose")) return false;
+  if (!prototype) return false;
+  // The prototype's shape is one answer per proof; every instance is still inspected.
+  let pooled = memo?.pooledPrototypes.get(prototype);
+  if (pooled === undefined) {
+    pooled = pooledPrimitivePrototype(prototype);
+    memo?.pooledPrototypes.set(prototype, pooled);
+  }
+  if (!pooled) return false;
   const ownKeys = Reflect.ownKeys(geometry);
   for (let i = 0; i < ownKeys.length; i += 1) {
     const descriptor = Object.getOwnPropertyDescriptor(geometry, ownKeys[i]!);
@@ -384,13 +390,20 @@ function pooledPrimitiveGeometry(geometry: Geometry): boolean {
   return true;
 }
 
+function pooledPrimitivePrototype(prototype: object): boolean {
+  if (Object.getPrototypeOf(prototype) !== Geometry.prototype) return false;
+  if (Object.getOwnPropertyDescriptor(prototype, POOLED_PRIMITIVE_GEOMETRY)?.value !== true) return false;
+  const keys = Reflect.ownKeys(prototype).filter((key) => key !== POOLED_PRIMITIVE_GEOMETRY);
+  return keys.length === 2 && keys.includes("constructor") && keys.includes("dispose");
+}
+
 /** `allowPooled` is for the contact-shadow depth proof only; replay and batching keep the plain-Geometry rule. */
 function replayGeometrySafe(geometry: Geometry, allowPooled = false, memo?: ReplayProofMemo): boolean {
   const geoMap = memo ? (allowPooled ? memo.pooledGeometries : memo.geometries) : undefined;
   const cached = geoMap?.get(geometry);
   if (cached !== undefined) return cached;
   let ok = true;
-  if (!replayBuiltinObject(geometry, Geometry.prototype, memo) && !(allowPooled && pooledPrimitiveGeometry(geometry))) {
+  if (!replayBuiltinObject(geometry, Geometry.prototype, memo) && !(allowPooled && pooledPrimitiveGeometry(geometry, memo))) {
     ok = false;
   } else {
     const primary = geometry.vertexBuffer;
@@ -1732,6 +1745,7 @@ function sameGeneratedSlotFeatures(a: ProgramFeatures | undefined, b: ProgramFea
     fa[PRD02_IRRADIANCE_VOLUME_FEATURE] === fb[PRD02_IRRADIANCE_VOLUME_FEATURE] &&
     fa[SELECTIVE_BLOOM_FEATURE] === fb[SELECTIVE_BLOOM_FEATURE] &&
     fa["prd04.tangentFrame"] === fb["prd04.tangentFrame"] &&
+    fa[PROGRAM_LAMBERT_FEATURE] === fb[PROGRAM_LAMBERT_FEATURE] &&
     fa[PROGRAM_TRANSPARENCY_FEATURE] === fb[PROGRAM_TRANSPARENCY_FEATURE]
   );
 }
@@ -3442,7 +3456,7 @@ export class ForwardPass extends BaseRenderPass {
         // three's setDrawRange(0, 0) draws nothing; the device rejects zero-count draws, so skip here.
         if (drawRange.count === 0) return;
         const safeFeatures = this.lastProgramFeatures && this.lastProgramFeatures.extensions.length === 0 &&
-          Object.keys(this.lastProgramFeatures.features).every((name) => ["a3d.nativePrimitive", "a3d.output.srgb", "a3d.clipping",
+          Object.keys(this.lastProgramFeatures.features).every((name) => ["a3d.nativePrimitive", "a3d.output.srgb", "a3d.clipping", PROGRAM_LAMBERT_FEATURE,
             "prd02.ibl", "prd02.shadowFilter", "prd03.indirectFraction"].includes(name));
         const candidate = combined && geometry === item.geometry ? packedLoopCandidate(device, combined.items[0]!)
           : !nativePoint && generated && safeFeatures && packedLoopMemberFor(item) && geometry === item.geometry &&
@@ -3583,7 +3597,7 @@ export class ForwardPass extends BaseRenderPass {
             || features.features["prd11.drawId"] !== undefined || features.extensions.length !== 0 || features.instancing !== undefined
             || features.vertexColors || Object.values(features.maps).some(Boolean)
             || [...INSTANCE_MATRIX_ATTRIBUTE_NAMES, "a_instanceColor"].some((name) => shader.reflection.attributes.has(name))
-            || Object.keys(features.features).some((name) => !["parity.batchDraw", "a3d.nativePrimitive", "a3d.output.srgb"].includes(name))
+            || Object.keys(features.features).some((name) => !["parity.batchDraw", "a3d.nativePrimitive", "a3d.output.srgb", PROGRAM_LAMBERT_FEATURE].includes(name))
             || !shader.reflection.uniforms.has("u_a3dDrawData") || shader.reflection.uniforms.has("u_drawId")
             || uniforms.get("u_a3dDrawData") !== drawDataBindingFor(combined.texture)
             || combined.texture.disposed || combined.texture.revision !== combined.textureRevision || !(bytes instanceof Float32Array)
@@ -4526,6 +4540,7 @@ export class ForwardPass extends BaseRenderPass {
     // Plain look on the direct path: the same Khronos PBR Neutral curve the output pass runs for it.
     if (this.options.outputColorSpace === "srgb" && device.kind === "webgl2" && directOutputTone(device) === "neutral") selected[PROGRAM_OUTPUT_TONE_FEATURE] = "neutral";
     const selectedFeatures = { ...mf.features, ...selected };
+    if (mf.lighting === "lit" && plainDiffuse(item?.material ?? material)) selectedFeatures[PROGRAM_LAMBERT_FEATURE] = true;
     if (material.renderState.alphaHash) selectedFeatures[ALPHA_HASH] = true;
     if (hasWideGamutColor(effectiveMaterial)) selectedFeatures[WIDE_GAMUT_COLOR] = true;
     if (material.renderState.premultipliedAlpha) selectedFeatures[SOURCE_PREMULTIPLIED] = true;

@@ -459,10 +459,10 @@ describe("WebGPU device depth stages", () => {
       }
       expect(f.resolveHistory).toEqual([0, 1, 0, 0, 0]);
       expect(f.passes.filter(name => /^webgpu-(taa|tone)/.test(name))).toEqual(Array(5).fill([
-        "webgpu-taa-guide-pass", "webgpu-taa-v2-resolve-pass", "webgpu-taa-v2-upscale-pass", "webgpu-tone-pass"
+        // The tone pass reads the resolved history itself: no copy pass at one size and format.
+        "webgpu-taa-guide-pass", "webgpu-taa-v2-resolve-pass", "webgpu-tone-pass"
       ]).flat());
       expect(f.groups.find(group => group.label.startsWith("webgpu-taa-v2-resolve"))?.bindings).toEqual([0, 2, 3, 4, 5, 6]);
-      expect(f.groups.find(group => group.label.startsWith("webgpu-taa-v2-upscale"))?.bindings).toEqual([0, 2]);
     } finally { postDiagnostics.resetScope(scopeId); owner.dispose(); f.device.dispose(); }
   });
 

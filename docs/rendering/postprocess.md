@@ -83,7 +83,9 @@ This contract covers software WebGL2 only. The real-GPU captures for post-proces
   scene it took about as long as 4x MSAA ([capture summary](../../evidence/gpu-verify/6.5.0/summary.json)); in games with
   hundreds of moving draws it added about a quarter to a third to the frame time in 6.5.0 and about 13% in one such game since
   6.5.1. Measure your own scene.
-- The velocity pass runs only while TAA or motion blur is on.
+- The velocity pass runs only while TAA or motion blur is on. Motion blur without TAA skips the mask of transparent surfaces and
+  the velocity of rigid objects that move less than half a pixel. It still added 8 to 16% to the frame time in three racing
+  games in 6.5.2, so measure it before you ship it.
 
 ## Depth of field and outlines
 

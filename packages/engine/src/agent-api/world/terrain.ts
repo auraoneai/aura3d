@@ -139,6 +139,10 @@ const terrainRecords = new Map<string, TerrainRecord>();
 export function terrainRecordFor(id: string): TerrainRecord | undefined {
   return terrainRecords.get(id);
 }
+/** Worker side: adopt a terrain record the page sent (`world.grass({ heightAt })` grows on one that no scene node names). */
+export function adoptTerrainRecord(record: TerrainRecord): void {
+  terrainRecords.set(record.node.id, record);
+}
 /** Ids of the drawable terrains (sampling-only records are skipped). */
 export function terrainRecordIds(): readonly string[] {
   const ids: string[] = [];

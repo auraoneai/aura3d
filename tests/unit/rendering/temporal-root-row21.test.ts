@@ -23,10 +23,11 @@ import { VertexFormat } from "../../../packages/rendering/src/VertexFormat";
 import { IndexBuffer } from "../../../packages/rendering/src/IndexBuffer";
 import { MockRenderDevice, type RenderTarget } from "../../../packages/rendering/src/RenderDevice";
 import { ShaderLibrary } from "../../../packages/rendering/src/ShaderLibraryCore";
+import { postReadsReactive } from "../../../packages/rendering/src/renderer/PostprocessExecution";
 import { TemporalHistory } from "../../../packages/rendering/src/TemporalHistory";
 import { setRendererQrFlags } from "../../../packages/rendering/src/renderer/FrameGraph";
 import { VelocityHistory } from "../../../packages/rendering/src/forward/Velocity";
-import { ObjectMotionPalettes, OBJECT_MOTION_SHADER, objectMotionPointQuads, objectMotionRigidShader, objectMotionShader, renderObjectMotion, type ObjectMotionFeatures } from "../../../packages/rendering/src/renderer/ObjectMotionPass";
+import { ObjectMotionPalettes, OBJECT_MOTION_SHADER, objectMotionPointQuads, objectMotionRigidShader, objectMotionShader, renderObjectMotion, settledForBlur, type ObjectMotionFeatures } from "../../../packages/rendering/src/renderer/ObjectMotionPass";
 import { WebGPUDevice, type WebGPUDeviceLike } from "../../../packages/rendering/src/WebGPUDevice";
 import { TAA_RESOLVE_GLSL } from "../../../packages/rendering/src/post/shaders/taa.glsl";
 import { MB_TILE_MAX_GLSL, MB_NEIGHBOR_GLSL, MB_RECONSTRUCT_GLSL } from "../../../packages/rendering/src/post/shaders/motionBlur.glsl";
@@ -202,6 +203,67 @@ describe("row 21: per-object velocity for every geometry kind", () => {
       }
     });
   }
+
+  it("motion blur alone reads no reactive surface: the pass then skips the reactive target and the draws that only mark it", () => {
+    const device = withKind(new MockRenderDevice(), "webgpu");
+    setRendererQrFlags(v2Flags, device);
+    device.beginFrame(8, 8);
+    const owner = new TemporalHistory();
+    const shared = { skin: skinnedGeometry(), lines: topologyGeometry("lines"), points: topologyGeometry("points"),
+      keys: { static: {}, rigid: {}, instanced: {}, skinned: {}, morph: {}, lines: {}, points: {} } };
+    const projection = Float32Array.from(perspectiveMat4(1, 1, 0.25, 100));
+    const vp = mul(projection, translate(0, 0, -5));
+    const options = (frameId: number) => ({ viewId: "v", frameId, motion: "renderer" as const, projection, depthNear: 0.25, deferMotion: true });
+    try {
+      owner.renderDeferredMotion(owner.prepare(device, 8, 8, contentKinds(1, shared), vp, options(1)).velocity, undefined, false);
+      owner.commit("v", 1);
+      const items = contentKinds(2, shared);
+      const second = owner.prepare(device, 8, 8, items, vp, options(2));
+      const targets: unknown[] = [];
+      const set = device.setRenderTarget.bind(device);
+      device.setRenderTarget = (target) => { targets.push(target); return set(target); };
+      owner.renderDeferredMotion(second.velocity, undefined, false);
+      expect(targets).toContain(second.velocity);
+      expect(targets).not.toContain(second.v2!.reactive);
+      const materials = (owner as unknown as { views: Map<unknown, { materials: Material[] }> }).views.get("v")!.materials;
+      expect(materials.filter(material => material.getParameter("u_a3dMotionPass") === 1)).toHaveLength(0);
+      // Without jitter the scene draws the caller's own items, not a copy of each.
+      expect(second.renderItems.length).toBe(7);
+      expect(second.renderItems.every((item, index) => item === items[index])).toBe(true);
+      // Velocity itself is complete: the same opaque draws as with a reactive reader.
+      expect(materials.filter(material => material.getParameter("u_a3dMotionPass") === 0)).toHaveLength(2);
+    } finally {
+      owner.dispose(); shared.skin.dispose(); shared.lines.dispose(); shared.points.dispose(); device.dispose();
+    }
+  });
+
+  it("a rigid object skips its velocity draw for motion blur only when its own motion is under half a pixel or it is out of view", () => {
+    const geometry = topologyGeometry("points");
+    const view = mul(Float32Array.from(perspectiveMat4(1, 1, 0.25, 100)), translate(0, 0, -5));
+    const camera = { unjittered: view, previous: view } as never;
+    const settled = (model: Float32Array, previousModel: Float32Array, cam = camera) =>
+      settledForBlur({ geometry, modelMatrix: model } as never, { model, previousModel }, cam, 1000, 1000);
+    // One pixel at 5 m is 2 * 5 * tan(0.5) / 1000 = 0.0055 m here.
+    expect(settled(translate(0.0015, 0, 0), translate(0, 0, 0))).toBe(true);
+    expect(settled(translate(0.01, 0, 0), translate(0, 0, 0))).toBe(false);
+    // The same step far away is under half a pixel; a camera that moved is not the object's own motion.
+    expect(settled(translate(0.01, 0, -40), translate(0, 0, -40))).toBe(true);
+    expect(settled(translate(0, 0, 0), translate(0, 0, 0), { unjittered: view, previous: mul(view, translate(0.5, 0, 0)) } as never)).toBe(true);
+    // Fast, but entirely outside the view; and behind the camera's near side it is kept while any part can show.
+    expect(settled(translate(60, 0, 0), translate(59, 0, 0))).toBe(true);
+    expect(settled(translate(0, 0, 5), translate(0.1, 0, 5))).toBe(false);
+    // Instances have no single box.
+    expect(settledForBlur({ geometry, instanceTransforms: translate(0, 0, 0) } as never, { model: translate(0, 0, 0), previousModel: translate(0, 0, 0) }, camera, 1000, 1000)).toBe(false);
+    geometry.dispose();
+  });
+
+  it("only TAA and custom passes with a reactive input read the reactive surface", () => {
+    expect(postReadsReactive({ motionBlur: {} } as never)).toBe(false);
+    expect(postReadsReactive({ taa: {}, motionBlur: {} } as never)).toBe(true);
+    const pass = { id: "t.reactive", inputs: ["color", "reactive"] };
+    expect(postReadsReactive({ motionBlur: {}, pipeline: { customPasses: [pass] } } as never)).toBe(true);
+    expect(postReadsReactive({ motionBlur: {}, pipeline: { customPasses: [{ ...pass, postScopeMatches: () => false }] } } as never)).toBe(false);
+  });
 
   it("previous instance matrices feed the instanced draw directly from the view history", () => {
     const device = new MockRenderDevice();

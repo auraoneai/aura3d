@@ -243,7 +243,7 @@ A load that is cancelled because the app was disposed or the scene was replaced 
 
 - Scene models are counted and rewritten automatically. Textures, environment maps and audio are not: count them with `app.loading.track(...)`, and note that `baseUrl`, `urlModifier` and the request defaults are not applied to them.
 - three.js `addHandler` / `getHandler` (a loader per file pattern) has no counterpart on this object. Use `createAuraApp({ formatRegistry })` to install a loader per model format.
-- An app that renders in a worker (`createWorkerRenderer`) does not apply the `loading` option.
+- `createWorkerRenderer` used on its own does not apply the `loading` option; `createAuraApp({ worker })` does.
 
 ### Verified
 

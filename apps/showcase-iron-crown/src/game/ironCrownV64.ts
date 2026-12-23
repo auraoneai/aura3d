@@ -8,7 +8,7 @@
  * - `material.hairKajiyaKay` (anisotropic horsehair centurion helmet plumes on arena sentinel busts)
  * - `material.velvet` (royal crimson throne drapes & ceremonial arena standards)
  * - `material.wearLayer` (scuffed colosseum combat-ring stone perimeter & plinth curbs)
- * - `shadows.vsm` (6-level directional Virtual Shadow Map clipmap + live camera origin snapping)
+ * - `shadows.vsm` (6-level directional Virtual Shadow Map clipmap)
  * - `net.room` + `net.predict` (100% offline local loopback rollback frame sync via `net.createLoopbackPair`)
  */
 import {
@@ -18,26 +18,17 @@ import {
   net,
   primitives,
   shadows,
-  type AuraSceneNode,
-  type AuraVec3
+  type AuraSceneNode
 } from "@aura3d/engine";
 import type { FighterClip } from "./fighters";
 import type { Intent } from "./ai";
 import type { IronStage } from "./stages";
+import { vsmRequested } from "../../../../examples/shared/vsm-node";
 
 /* ========================================================================== */
 /* 1. Scene Nodes: Sentinel Busts (Eye + Hair), Velvet Standards, Scuffed     */
 /*    Stone Ring Curbs & Directional Virtual Shadow Map (`shadows.vsm`)       */
 /* ========================================================================== */
-
-type VsmBuilder = ReturnType<typeof shadows.vsm>;
-type VsmController = ReturnType<VsmBuilder["createController"]>;
-
-let activeVsm: {
-  readonly builder: VsmBuilder;
-  readonly controller: VsmController;
-  readonly sunDirection: readonly [number, number, number];
-} | null = null;
 
 function buildChampionSentinelBust(
   id: string,
@@ -209,18 +200,13 @@ export function buildIronCrownV64Nodes(stage: IronStage, lowTier: boolean): Aura
         : [0.34, 0.85, 0.4];
 
   const vsm = shadows.vsm({
-    // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
-    enabled: false,
+    // Off by default: a venue's sun keeps its ordinary cascades. `?vsm=1` turns it on. The Crown Arena's key is a spot, so it has no sun to map.
+    enabled: vsmRequested() && stage.id !== "crown-arena",
     name: `ic-${stage.id}-vsm`,
     sunDirection: [sunDirection[0], sunDirection[1], sunDirection[2]],
     intensity: lowTier ? 0.28 : 0.42,
     poolProfile: lowTier ? "mobile" : "desktop"
   });
-  activeVsm = {
-    builder: vsm,
-    controller: vsm.createController(),
-    sunDirection
-  };
 
   // Grounded scuffed colosseum ring curb stones along the back edge (y = 0.025, zero floor z-fighting)
   const scuffedRingCurbMat = material.wearLayer(
@@ -261,15 +247,6 @@ export function buildIronCrownV64Nodes(stage: IronStage, lowTier: boolean): Aura
       .scale([0.24, 0.05, 1.9])
       .toJSON()
   ];
-}
-
-export function snapIronCrownVsm(cameraPosition: AuraVec3): void {
-  if (!activeVsm) return;
-  activeVsm.builder.snapOrigin(cameraPosition, 0);
-  activeVsm.controller.update({
-    cameraPosition: [cameraPosition[0], cameraPosition[1], cameraPosition[2]],
-    sunDirection: [activeVsm.sunDirection[0], activeVsm.sunDirection[1], activeVsm.sunDirection[2]]
-  });
 }
 
 /* ========================================================================== */

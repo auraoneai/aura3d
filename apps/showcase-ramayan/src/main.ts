@@ -3,6 +3,7 @@
  * `?autoplay=1` 4-act harness, QA hooks, game beacon, and safety net.
  */
 import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
+import { createWorkerRendererWorker } from "@aura3d/engine/worker";
 import "../../showcase-port-shared/quickbar.css";
 import {
   createAuraApp,
@@ -598,10 +599,11 @@ worldMeta = initialBuilt.meta;
 mountedAct = sim.act;
 
 // WebGPU by default (real-GPU check 2026-12-23: same picture, frame rate at least 0.92x WebGL2); ?backend=webgl2 opts out.
-const { renderer, output } = labAppOptions(readLabFlags(), { backend: "auto" });
+const { renderer, output, worker } = labAppOptions(readLabFlags(), { backend: "auto", createWorker: createWorkerRendererWorker });
 app = createAuraApp(canvas, {
   ...(renderer ? { renderer } : {}),
   ...(output ? { output } : {}),
+  ...(worker ? { worker } : {}),
   scene: initialBuilt.scene,
   quality: "auto",
   resize: true,

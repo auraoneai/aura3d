@@ -1137,6 +1137,11 @@ function runtimePatchValue(effectName: string, key: string, value: unknown, effe
   return reject("expects a number, string, boolean or number array");
 }
 
+/** Check a runtime post write without applying it; a worker app's page rejects a bad name or field at the call. */
+export function checkRuntimePostEffect(name: string, patch: Parameters<typeof writeRuntimePostEffect>[2], enabled: boolean | undefined): void {
+  writeRuntimePostEffect(new Map(), name, patch, enabled);
+}
+
 /** Validates and merges one `setEffect` / `setEffectEnabled` call into `store`. */
 function writeRuntimePostEffect(
   store: RuntimePostOverrides,

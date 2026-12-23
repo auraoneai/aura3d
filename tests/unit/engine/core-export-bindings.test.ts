@@ -7,7 +7,7 @@ import * as original from "../../../packages/engine/src/agent-api/index";
 // (`export * as camera from "./shims/cameraPublic.js"`) so a minimal cube bundle keeps 0 B of the
 // full camera/lights/material/looks surfaces. The root binding is therefore a distinct module
 // object, but it must expose exactly the same members as the compatibility barrel's namespace.
-const TREE_SHAKEABLE_ROOT_NAMESPACES = new Set(["camera", "lights", "looks", "material"]);
+const TREE_SHAKEABLE_ROOT_NAMESPACES = new Set(["camera", "environments", "geometry", "lights", "looks", "material"]);
 
 it("keeps the root value bindings identical to the compatibility barrel", () => {
   const names = Object.keys(bindings) as (keyof typeof bindings)[];

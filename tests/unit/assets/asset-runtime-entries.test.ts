@@ -14,21 +14,35 @@ function runtimeSpecifiers(file: string): string[] {
 }
 
 describe("asset-runtime entries of @aura3d/rendering and @aura3d/animation", () => {
-  it("provides the renderer services the package root did, for an app on another renderer entry", async () => {
-    // First, before any other test loads the root: with `@aura3d/rendering/production-runtime` nothing else provides these.
+  it("register nothing on import, and Renderer.create provides the renderer services", async () => {
+    // First, before any other test loads the root. Bundlers drop imports made only for their setup, so the entry has none
+    // (tests/unit/packaging/bundled-registrations.test.ts runs real bundles).
     const registries = await import("../../../packages/rendering/src/program/StockRegistries");
     const { frameUniformsSlot, instanceBufferSlot, programCacheSlot } = await import("@aura3d/rendering/contracts");
     const { materialLobes } = await import("../../../packages/rendering/src/contracts/materialLobes");
-    const lobes = () => materialLobes({ values: { A3D_QR_MATERIALS: true }, on: () => true }).map((lobe) => lobe.id);
+    const flags = { values: { A3D_QR_MATERIALS: true }, on: () => true };
+    const lobes = () => materialLobes(flags).map((lobe) => lobe.id);
     const slots = () => [frameUniformsSlot.provided, instanceBufferSlot.provided, programCacheSlot.provided];
-    expect(registries.registeredPrd06SkinningPaletteCache()).toBeUndefined();
-    expect(slots()).toEqual([false, false, false]);
-    expect(lobes()).toEqual([]);
     const { skinningPaletteCache } = await import("@aura3d/rendering/asset-runtime");
     expect(registries.registeredPrd06SkinningPaletteCache()).toBe(skinningPaletteCache);
+    expect(slots()).toEqual([false, false, false]);
+    expect(lobes()).toEqual([]);
+    const { createRenderer } = await import("../../../packages/rendering/src/renderer/RendererFactory");
+    (await createRenderer({ backend: "mock", width: 4, height: 4 })).dispose();
     expect(slots()).toEqual([true, true, true]);
+    expect(lobes()).toEqual([]);
+    (await createRenderer({ backend: "mock", width: 4, height: 4, qrFlags: flags })).dispose();
     expect(lobes()).toEqual(expect.arrayContaining(["clearcoat", "sheen", "transmission", "iridescence", "anisotropy"]));
+    // An app that registers the exported transmission capture itself, as it had to before 6.5.2, still can.
+    const { registerFrameContributor } = await import("../../../packages/rendering/src/contracts/frameGraph");
+    const { transmissionFrameContributor } = await import("../../../packages/rendering/src/forward/Transmission");
+    const remove = registerFrameContributor(transmissionFrameContributor);
+    expect(() => registerFrameContributor({ ...transmissionFrameContributor, id: transmissionFrameContributor.id } as never)).toThrow("REGISTRY_DUPLICATE");
+    remove();
     // The factory is registered once it gets as far as using the device.
+    expect(registries.createRegisteredProbeSkyPass({} as never)).toBeNull();
+    const { prepareProbeSky } = await import("../../../packages/rendering/src/probes/prepareProbeSky");
+    await prepareProbeSky();
     const device = new Proxy({}, { get: () => { throw new Error("device used"); } });
     let sky: unknown;
     try { sky = registries.createRegisteredProbeSkyPass(device as never); } catch (error) { sky = error; }

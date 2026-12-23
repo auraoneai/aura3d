@@ -7769,7 +7769,9 @@ export class WebGPUDevice implements RenderDevice {
         if (!inputs.v2 || options.passes.some(pass => pass.name === "taa")) {
           throw new RenderDeviceError("Native TAA needs one v2 resolve per frame", "WEBGPU_TAA_INPUTS_REQUIRED");
         }
-        track(this.executeWebGPUTaa(current, inputs, { source, cameraMotion }));
+        const resolved = this.executeWebGPUTaa(current, inputs, { source, cameraMotion }, true);
+        // The view owns its history: read it, never release it with the chain's own targets.
+        if (resolved === inputs.historyOutput) current = resolved; else track(resolved);
         recordPostStage("S5:taa", diagnosticToken);
         recordPostStage(inputs.variant === "medium" ? "S5:taa-medium" : "S5:taa-full", diagnosticToken);
         recordPostStage(`S5:${inputs.historyValid ? "history" : "seed"}:frames=${inputs.historyFrames ?? 0}`, diagnosticToken);
@@ -8739,7 +8741,7 @@ export class WebGPUDevice implements RenderDevice {
    * bilinear-history resolve; omitted or `"full"` runs the full 3x3 / Catmull-Rom resolve.
    */
   executeWebGPUTaa(source: RenderTarget, options: WebGPUTemporalInputs,
-    guide?: { source: RenderTarget; cameraMotion: WebGPUMotionBlurRequest }): RenderTarget {
+    guide?: { source: RenderTarget; cameraMotion: WebGPUMotionBlurRequest }, borrowResolved = false): RenderTarget {
     this.assertAlive();
     if (options.v2) {
       validateWebGPUTemporalInputs(source, options);
@@ -8779,7 +8781,10 @@ export class WebGPUDevice implements RenderDevice {
       const reactiveView = reactive ? reactive.nativeView : this.ensureDummyLinearDepthView();
       const outWidth = historyOut.width, outHeight = historyOut.height;
       const outFormat = src.colorTexture.format === "rgba32f" ? "rgba32f" : src.colorTexture.format === "rgba8" ? "rgba8" : "rgba16f";
-      const out = this.transientPostTarget({ width: outWidth, height: outHeight, format: outFormat, depth: false, label: "a3d-webgpu-taa-v2-color" });
+      // At one size and format the copy pass would only repeat the history: a chain that borrows reads it directly.
+      const borrowed = borrowResolved && historyOut.colorTexture.format === outFormat;
+      const out = borrowed ? options.historyOutput
+        : this.transientPostTarget({ width: outWidth, height: outHeight, format: outFormat, depth: false, label: "a3d-webgpu-taa-v2-color" });
       try {
         // Tier kernel: Low/Medium run the 5-tap / bilinear-history medium resolve, High/Ultra the full one.
         const medium = options.variant === "medium";
@@ -8792,7 +8797,7 @@ export class WebGPUDevice implements RenderDevice {
           target: options.historyOutput,
           textureLoadBindings: true
         });
-        this.runWebGPUFullscreenPass({
+        if (!borrowed) this.runWebGPUFullscreenPass({
           label: "webgpu-taa-v2-upscale",
           fragment: WEBGPU_TAA_V2_UPSCALE_FRAGMENT,
           entryPoint: "fs_taa_v2_upscale",
@@ -8801,11 +8806,11 @@ export class WebGPUDevice implements RenderDevice {
           target: out,
           textureLoadBindings: true
         });
-        this.nativeTaaPasses += 2;
+        this.nativeTaaPasses += borrowed ? 1 : 2;
         this.nativeTemporalBindings += reactive ? 5 : 4;
         return out;
       } catch (error) {
-        this.releaseTransientPostTarget(out);
+        if (!borrowed) this.releaseTransientPostTarget(out);
         throw error;
       }
     }

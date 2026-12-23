@@ -36,7 +36,7 @@ Capability labels used across these pages: `root-public` (imports only `@aura3d/
 | [cli-asset-tools.md](cli-asset-tools.md) | `assets optimize`, `merge-clips`, `validate --skin`, `repair-skin`, `convert`, `generate`, `normalize`, `slim`, `preview`, `thumbnail` |
 | [scatter-merge.md](scatter-merge.md) | Seeded scatter planning and static-mesh merge |
 | [sculpt.md](sculpt.md) | Procedural sculpting kernel (`@aura3d/engine/sculpt`) |
-| [worker-renderer.md](worker-renderer.md) | Worker renderer texture snapshots (`@aura3d/engine/worker`) |
+| [worker-renderer.md](worker-renderer.md) | Rendering in a worker: what runs where, limits, texture snapshots (`@aura3d/engine/worker`) |
 | [transparent-canvas.md](transparent-canvas.md) | Transparent canvas output (`output.alphaMode`) |
 
 ## Rendering, materials and effects

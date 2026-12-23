@@ -1360,6 +1360,9 @@ export class ProductionEffectSystem {
           this.decalExpirations.set(lowered.nodeId, this.time + Math.max(0, lifetime));
         } else this.decalExpirations.delete(lowered.nodeId);
       }
+      // Load the image now and draw one more frame when it is there: a permanent decal requests none by itself.
+      const url = node.decal?.textureUrl;
+      if (url && !this.sprites.texture(url)) void this.sprites.settled().then(() => this.requestFrame());
     }
     // "post"/"scene-fog"/"none" consumers have no lane state (P3/P4).
   }
@@ -1747,7 +1750,13 @@ export class ProductionEffectSystem {
       const d = node.decal;
       const runtimeId = `runtime-decal.${nodeId}`;
       if (!d) continue;
+      const texture = d.textureUrl ? this.sprites.texture(d.textureUrl) : null;
+      if (d.textureUrl && !texture) continue; // still loading, or failed (noted): a flat square would show instead
       seen.add(runtimeId);
+      const expiresAt = this.decalExpirations.get(nodeId);
+      const fadeOut = d.fadeOut ?? 0;
+      const fade = expiresAt !== undefined && fadeOut > 0 ? Math.min(1, Math.max(0, (expiresAt - this.time) / fadeOut)) : 1;
+      const [r, g, b, a] = decalColor4(d.color);
       const position = node.position ?? [0, 0, 0];
       const size = d.size ?? [1, 1];
       const normal = d.normal ?? [0, 0, 1];
@@ -1758,7 +1767,8 @@ export class ProductionEffectSystem {
         pageKey: d.textureUrl ?? `flat:${typeof d.color === "string" ? d.color : "#ffffff"}`,
         blend: "alpha",
         geometry: decalQuadGeometry(quat, [position[0] ?? 0, position[1] ?? 0, position[2] ?? 0], [size[0], size[1]], d.normalOffset ?? 0.012),
-        color: decalColor4(d.color),
+        color: [r, g, b, a * fade * (texture ? d.baseOpacity ?? 1 : 1)],
+        ...(texture ? { texture } : {}),
         roughness: 0.5,
         fade: d.fade,
         polygonOffset: d.polygonOffset,

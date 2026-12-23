@@ -11,6 +11,7 @@
 import "../../showcase-port-shared/hud-tokens.css";
 import "./reactor-hud.css";
 import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
+import { createWorkerRendererWorker } from "@aura3d/engine/worker";
 import {
   audio,
   game,
@@ -194,10 +195,11 @@ let latestSnapshot: BlockfallReactorEvidence | undefined;
 setupOpeningBoard();
 
 // WebGPU by default (real-GPU check 2026-12-23: same picture, frame rate at least 0.92x WebGL2); ?backend=webgl2 opts out.
-const { renderer, output } = labAppOptions(readLabFlags(), { backend: "auto" });
+const { renderer, output, worker } = labAppOptions(readLabFlags(), { backend: "auto", createWorker: createWorkerRendererWorker });
 const blockfallGame = createGame({
   ...(renderer ? { renderer } : {}),
   ...(output ? { output } : {}),
+  ...(worker ? { worker } : {}),
   id: "blockfall-reactor",
   target: "#app",
   diagnostics: { overlay: false, performancePanel: false },

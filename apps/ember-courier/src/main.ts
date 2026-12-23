@@ -1,4 +1,5 @@
 import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
+import { createWorkerRendererWorker } from "@aura3d/engine/worker";
 import { createAnimationController, createFixedStepLoop, world, type AuraVec3 } from "@aura3d/engine";
 import { AudioContextManager } from "@aura3d/engine/audio";
 import { createGame } from "@aura3d/engine/game";
@@ -7,6 +8,8 @@ import { assets } from "./aura-assets";
 import {
   buildRelayAnamorphicFlare, buildStage, createFreightDeckNavMesh, createHarborAcoustics, createHarborVsm, portraitAim, portraitEye, relays
 } from "./stage";
+
+const LAB = labAppOptions(readLabFlags(), { createWorker: createWorkerRendererWorker });
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const viewport = element("viewport");
@@ -177,14 +180,13 @@ async function openDeck() {
   const harborAudio = createHarborSpatialAudio(harborAcoustics);
   const deckNavMesh = createFreightDeckNavMesh();
   const game = createGame({
-    id: "ember-courier", target: viewport, scene: () => buildStage(harborVsm), renderer: labAppOptions(readLabFlags()).renderer ?? { backend: "auto" },
+    id: "ember-courier", target: viewport, scene: () => buildStage(harborVsm), renderer: LAB.renderer ?? { backend: "auto" }, ...(LAB.worker ? { worker: LAB.worker } : {}),
     pixelRatio: { max: 1.5 }, output: { toneMapping: "aces", exposure: 1.12, dither: true },
     input: { actions: { forward:["KeyW","ArrowUp"], back:["KeyS","ArrowDown"], left:["KeyA","ArrowLeft"],
       right:["KeyD","ArrowRight"], dash:["Space","ShiftLeft"], restart:["KeyR"] }, bufferMs: 150 },
     touch: { preset: "dpad-2btn", bindings: { "stick.up":"forward", "stick.down":"back", "stick.left":"left", "stick.right":"right", jump:"dash" } }
   });
   const app = game.app;
-  const releaseVsm = app.post?.addPostPass?.(harborVsm.postPass);
   const releaseAnamorphicFlare = app.post?.addPostPass?.(buildRelayAnamorphicFlare());
   harborVsm.snapOrigin(portraitEye, 0);
   const courier = app.nodes.require("courier");
@@ -469,7 +471,6 @@ async function openDeck() {
     state.status = "disposed";
     delete document.body.dataset.sceneReady;
     lifetime.abort();
-    releaseVsm?.();
     releaseAnamorphicFlare?.();
     harborAudio.dispose();
     loop.stop();

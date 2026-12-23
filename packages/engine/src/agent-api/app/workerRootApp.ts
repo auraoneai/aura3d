@@ -6,7 +6,7 @@ import { publishHelperPositions } from "../../contracts/liveLines.js";
 import type { AuraApp, AuraAppTarget, AuraBackend, AuraCameraSpec, AuraCreateAppOptions, AuraFrameCallback, AuraFrameInfo, AuraLabelNode, AuraSceneSnapshot } from "../nodes/types.js";
 import type { AuraReadinessOptions, AuraReadyOutcome, AuraRenderTermination } from "../nodes/types/runtime.js";
 import { createGameInput } from "../GameRuntimeCore.js";
-import { createShaderFailureStore } from "@aura3d/rendering";
+import { createShaderFailureStore, onShaderFailure, recordShaderFailure } from "@aura3d/rendering";
 import { analyzeProductionBridgeEligibility } from "../compiler/observations.js";
 import { resolveCameraFrame } from "../compiler/camera.js";
 import { createSceneLabelLayer, createSceneLabelOcclusionTest, worldLabelsFromSnapshot } from "../compiler/labels.js";
@@ -24,25 +24,34 @@ import { AURA_APP_CANVAS } from "./screenshot.js";
 import { labelLayerViewport } from "../WorldLabelRenderer.js";
 import { loadLabelBurnIn, prefetchLabelBurnIn } from "../lazy/labelBurnIn.js";
 import { normalizeCreateAppRendererOptions, resolveBackendOptions, resolveDrawingPathOptions } from "./rendererOptions.js";
-import { AuraWorkerError, createWorkerRenderer, measureWorkerCanvas, readWorkerCanvasCssSize, supportsWorkerRendering, validateWorkerSceneGroups, workerCanvasTransferAttempted } from "./workerRuntime.js";
-import type { AuraWorkerFrameResult, AuraWorkerHostEndpoint, AuraWorkerInput, AuraWorkerNodePatchOp, AuraWorkerRenderFlags } from "./workerProtocol.js";
+import { AuraWorkerError, collectWorkerTextureIds, createWorkerRenderer, snapshotWorkerPatchArgs, measureWorkerCanvas, readWorkerCanvasCssSize, supportsWorkerRendering, validateWorkerSceneGroups, workerCanvasTransferAttempted } from "./workerRuntime.js";
+import type { AuraWorkerFrameResult, AuraWorkerHostEndpoint, AuraWorkerInput, AuraWorkerAppOptions, AuraWorkerNodePatchOp, AuraWorkerRenderFlags } from "./workerProtocol.js";
 import { coalesceKey, type AuraWorkerAppCall } from "./workerPatch.js";
 import { isCoarsePointerDevice } from "../platform.js";
 import { normalizeOutputToneMapping } from "./toneMappingNames.js";
 import type { MountedPostSurface } from "../../contracts/post.js";
 import { StubAppAtmosphere, type AuraAppAtmosphere } from "../../contracts/atmosphere.js";
 import { StubLightingRuntime, type AuraLightingRuntime } from "../../contracts/lighting.js";
+import { checkRuntimePostEffect } from "../postBridge.js";
 import { createWorkerHostChains } from "./workerPostChains.js";
 import { createWorkerHostEffects } from "./workerEffects.js";
 import { builtInEffectPresets } from "../vfx/effects-api.js";
-import { createWorkerNodeMirror, type AuraWorkerNodeMirror } from "./workerNodes.js";
+import { validateRootPerformanceQuality } from "../RootRuntimeSupport.js";
+import { createDiagnosticsOverlay, shouldRenderOverlay } from "../public/devtools.js";
+import { createWorkerModelHandles, WORKER_APP_MODEL } from "./workerModelHandles.js";
+import { createWorkerPhysicsHost, declaresScenePhysics, withoutScenePhysics, type HeadlessAppFactory, type WorkerPhysicsHost } from "./workerPhysics.js";
+import { resolveTierSettings, type AuraQualityController, type AuraQualityTier, type AuraQualityTierSettings } from "@aura3d/rendering/contracts";
+import type { AuraRendererInfo } from "../nodes/types/runtime.js";
+import { createWorkerRenderSourceReader } from "./workerRenderSource.js";
+import { createWorkerNodeMirror, type AuraWorkerNodeMirror, type WorkerNodeBodies } from "./workerNodes.js";
 import { qrFlagsWithAnimationMixer, resolveQrFlags } from "../../contracts/flags.js";
 import { appExtensionsAll } from "../../contracts/app.js";
+import { ensureOptionalLanesForScene } from "../../lanes/optionalLoader.js";
 import { collectGameRuntimeEvidence } from "../GameEvidence.js";
 import { watchReadyStall } from "./readyStallWarning.js";
 
-/** App extensions that only need app.onFrame, app.nodes and app.scene, so they run on the host of a worker app. */
-const WORKER_HOST_EXTENSIONS = new Set(["camera", "time"]);
+/** App extensions that work from app.onFrame, the node handles and app.scene, so they run on the page of a worker app. */
+const WORKER_HOST_EXTENSIONS = new Set(["camera", "time", "feel", "world"]);
 
 type ReadyBackend = "webgl2" | "webgpu";
 
@@ -97,24 +106,10 @@ function validateWorkerOptions(options: AuraCreateAppOptions): void {
   if (worker.disposeTimeoutMs !== undefined && (!Number.isFinite(worker.disposeTimeoutMs) || worker.disposeTimeoutMs < 0 || worker.disposeTimeoutMs > 2_147_483_647)) {
     throw new AuraWorkerError("worker.disposeTimeoutMs must be within the timer range.", "invalid-worker-option");
   }
-  // qualityRebuild flags and the animation mixer are mirrored to the worker
-  // renderer; camera runs host-side (K3); onAssetProgress/onAssetError are
-  // forwarded from the worker (5.4). The rest stays main-thread only.
-  const unsupportedOptions = [
-    "physics", "performanceQuality", "quality", "preserveDrawingBuffer",
-    "lighting", "formatRegistry", "accessibility", "strict",
-    "onDegradation", "compat", "loop"
-  ] as const;
-  for (const key of unsupportedOptions) {
-    // quality: "auto" is the default pipeline selection, which the worker renderer already uses.
-    if (key === "quality" && options.quality === "auto") continue;
+  // The worker mounts the same app with these options (workerRenderApp.ts); a format registry holds functions, and an
+  // XR session belongs to the page.
+  for (const key of ["formatRegistry", "xr"] as const) {
     if (options[key] !== undefined) unsupported(`options.${key}`, "Use the main-thread renderer for this option.");
-  }
-  const diagnosticsOption = options.diagnostics as unknown;
-  const overlayRequested = diagnosticsOption === true || (typeof diagnosticsOption === "object" && diagnosticsOption !== null
-    && ((diagnosticsOption as { overlay?: unknown }).overlay !== false || (diagnosticsOption as { performancePanel?: unknown }).performancePanel === true));
-  if (diagnosticsOption !== undefined && diagnosticsOption !== false && overlayRequested) {
-    unsupported("options.diagnostics overlay", "Read app.diagnostics() instead.");
   }
   if (options.frameMode !== undefined && options.frameMode !== "async") {
     unsupported("options.frameMode", 'Use frameMode: "async" for worker rendering.');
@@ -126,23 +121,12 @@ function validateWorkerOptions(options: AuraCreateAppOptions): void {
   resolveDrawingPathOptions(options.renderer);
 }
 
-function validateWorkerScene(snapshot: AuraSceneSnapshot, diagnostics: AuraCreateAppOptions["diagnostics"]): void {
+function validateWorkerScene(snapshot: AuraSceneSnapshot): void {
   if (!snapshot || snapshot.schema !== "aura3d-scene-snapshot/1.0" || !Array.isArray(snapshot.nodes)) {
     throw new AuraWorkerError("Worker scene must be an Aura3D scene snapshot.", "invalid-scene");
   }
   validateWorkerSceneGroups(snapshot);
   for (const node of snapshot.nodes) validateHdriNode(node);
-  if (snapshot.physics) unsupported("Scene physics", "Run physics on the main thread.");
-  const overlayOff = diagnostics === false || (typeof diagnostics === "object" && diagnostics !== null && (diagnostics as { overlay?: unknown }).overlay === false);
-  if (snapshot.diagnostics?.enabled && !overlayOff) {
-    unsupported("Scene diagnostics overlay", "Disable the overlay or use the main-thread renderer.");
-  }
-  const nodes = [...snapshot.nodes];
-  while (nodes.length) {
-    const node = nodes.pop()!;
-    if (node.kind === "group") nodes.push(...node.children);
-    if ("physics" in node && node.physics) unsupported("Scene physics", "Run physics on the main thread.");
-  }
   const eligibility = analyzeProductionBridgeEligibility(groups.flatten(snapshot.nodes));
   if (!eligibility.eligible) {
     throw new AuraWorkerError(`Worker renderer rejected this scene: ${eligibility.reasons.join("; ")}`, "backend-fallback", "recoverable");
@@ -188,6 +172,14 @@ function cloneCameraSpec(camera: AuraCameraSpec | undefined): AuraCameraSpec | u
   return camera ? cloneCameraValue(camera) : undefined;
 }
 
+/** The options the worker's app mounts with. Everything else runs on the page or is sent separately. */
+const WORKER_APP_OPTIONS = ["output", "quality", "performanceQuality", "effects", "lighting", "pixelRatio", "resize", "strict", "compat", "plainLook", "preserveDrawingBuffer", "accessibility"] as const;
+function workerAppOptions(options: AuraCreateAppOptions): AuraWorkerAppOptions {
+  const picked: Record<string, unknown> = {};
+  for (const key of ["renderer", ...WORKER_APP_OPTIONS] as const) if (options[key] !== undefined) picked[key] = options[key];
+  return picked as AuraWorkerAppOptions;
+}
+
 const MAX_PATCHES_IN_FLIGHT = 2;
 
 function backendOf(value: AuraBackend | string | undefined): ReadyBackend | undefined {
@@ -208,7 +200,9 @@ function errorDetails(error: unknown): Extract<AuraReadyOutcome, { state: "faile
 
 export function createWorkerRootApp(
   target: AuraAppTarget,
-  options: AuraCreateAppOptions
+  options: AuraCreateAppOptions,
+  /** Creates the headless app that owns the page's physics (workerPhysics.ts). */
+  createHeadless?: HeadlessAppFactory
 ): { readonly kind: "worker"; readonly app: AuraApp } | { readonly kind: "fallback"; readonly target: AuraAppTarget; readonly reason: string } {
   const workerOptions = options.worker;
   try { validateWorkerOptions(options); }
@@ -233,8 +227,10 @@ export function createWorkerRootApp(
   }
   if (!isOffscreenCanvas(canvas) && typeof (canvas as HTMLCanvasElement).style === "object") applyWorkerCanvasCssDefaults(canvas as HTMLCanvasElement);
 
-  const snapshot = normalizeSceneSnapshot(options.scene);
-  try { validateWorkerScene(snapshot, options.diagnostics); }
+  const authoredScene = normalizeSceneSnapshot(options.scene);
+  if (declaresScenePhysics(authoredScene) && !createHeadless) return fallback(new AuraWorkerError("Scene physics needs createAuraApp({ worker }).", "worker-unsupported"));
+  const snapshot = withoutScenePhysics(authoredScene);
+  try { validateWorkerScene(snapshot); }
   catch (error) { return fallback(error); }
   const rendererOptions = options.output === undefined
     ? options.renderer
@@ -317,9 +313,11 @@ export function createWorkerRootApp(
   const terminationListeners = new Set<(event: AuraRenderTermination) => void>();
   const cleanupFailures: unknown[] = [];
 
+  const rendererErrorListeners = new Set<(event: { readonly code: string; readonly message: string }) => void>();
   const appendError = (message: string): void => {
     if (diagnostics.errors.length >= 128) diagnostics.errors.splice(0, diagnostics.errors.length - 127);
     diagnostics.errors.push(message);
+    for (const listener of [...rendererErrorListeners]) { try { listener({ code: "renderer-error", message }); } catch { /* an observer cannot stop the app */ } }
   };
   const publishTermination = (event: AuraRenderTermination, remember: boolean) => {
     if (remember) termination = event;
@@ -347,6 +345,12 @@ export function createWorkerRootApp(
   // 5.5.1: `diagnostics().fps` over the frames the worker presented (automatic and manual, not capture-only frames), on the
   // worker's own presentation clock when it reports one, so a busy host thread does not bunch the samples.
   const frameRate = createFrameRateMeter();
+  let rendererInfo: AuraRendererInfo | undefined;
+  let workerReport: AuraWorkerFrameResult["report"];
+  // Reads the diagnostics object of the scene mounted now.
+  const overlay = !isOffscreenCanvas(canvas) && shouldRenderOverlay(options.diagnostics, authoredScene)
+    ? createDiagnosticsOverlay(canvas as HTMLCanvasElement, new Proxy({} as typeof diagnostics, { get: (_target, key) => Reflect.get(diagnostics, key) as unknown }))
+    : undefined;
   const hostNow = (): number => (typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : Date.now());
   const present = (result: AuraWorkerFrameResult, advanceRuntime = true) => {
     if (!disposed && Array.isArray(result?.texturedMaterials)) workerTexturedMaterials = result.texturedMaterials;
@@ -377,9 +381,21 @@ export function createWorkerRootApp(
     }
     diagnostics.backend = actual;
     diagnostics.drawCalls = result.drawCalls;
+    // Kept across a scene swap, which starts from the page's own estimate again.
+    if (result.report) workerReport = result.report;
+    if (workerReport && diagnostics.renderer && diagnostics.renderer.environment !== workerReport.environment) diagnostics.renderer = { ...diagnostics.renderer, ...workerReport };
     diagnostics.renderSize = [result.width, result.height];
     if (result.helperSamples) publishHelperPositions(mirror.nodes, result.helperSamples);
+    for (const kind of ["warnings", "errors"] as const) {
+      for (const message of result.messages?.[kind] ?? []) {
+        if (diagnostics[kind].includes(message)) continue;
+        if (kind === "errors") appendError(message); else diagnostics.warnings.push(message);
+      }
+    }
+    if (result.info) rendererInfo = result.info;
+    quality.follow(result.tier);
     syncLabelLayer(result.time, result.viewProjection);
+    overlay?.update();
     readiness.firstFrame.settle({ state: "ready", stage: "first-frame", backend: actual });
   };
   const onDevice = (state: "lost" | "restored") => {
@@ -441,7 +457,7 @@ export function createWorkerRootApp(
   try {
     const hostCoarsePointer = isCoarsePointerDevice();
     worker = createWorkerRenderer({
-      canvas, worker: endpoint, scene: snapshot, renderer: rendererOptions, assets: options.assets, ...(renderFlags ? { flags: renderFlags } : {}),
+      canvas, worker: endpoint, scene: snapshot, renderer: rendererOptions, assets: options.assets, app: workerAppOptions(options), ...(renderFlags ? { flags: renderFlags } : {}),
       ...(hostCoarsePointer ? { coarsePointer: true } : {}),
       autoStart: options.autoStart, resize: options.resize, size: measureSize(), measureSize,
       disposeTimeoutMs: workerOptions?.disposeTimeoutMs,
@@ -450,7 +466,7 @@ export function createWorkerRootApp(
         // This runs while the worker can still roll back its candidate. Do
         // not expose the mirror until its separate commit message arrives.
         if (sceneVersion <= mountedSceneRevision) throw new AuraWorkerError("Worker proposed a stale scene revision.", "invalid-scene-sync", "recoverable");
-        validateWorkerScene(nextScene, options.diagnostics);
+        validateWorkerScene(nextScene);
         const nextDiagnostics = createInitialDiagnostics(nextScene, rendererOptions);
         validateSceneAssets(nextScene, nextDiagnostics.assets, undefined, options.assets?.variant, nextDiagnostics.warnings);
         const actual = backendOf(nextBackend);
@@ -491,8 +507,23 @@ export function createWorkerRootApp(
         else reportFailure(error, error.severity === "terminal");
       },
       appLoading,
-      ...(options.onAssetProgress ? { onAssetProgress: options.onAssetProgress } : {}),
-      ...(options.onAssetError ? { onAssetError: options.onAssetError } : {}),
+      // Through the app's own channel, which also tells `ready()` that the worker is still loading.
+      onAssetProgress: (event) => assetScope.emitProgress(event),
+      onAssetError: (event) => assetScope.emitError(event),
+      onModelState: (reports) => { if (!disposed) mirror.models.receive(reports); },
+      onModelResult: (result) => { if (!disposed) { mirror.models.settle(result); appRequests.settle(result); } },
+      onShaderFailure(failure) {
+        if (disposed) return;
+        const { first, record } = recordShaderFailure(failure, shaderFailures);
+        if (first) for (const listener of [...shaderFailures.listeners]) {
+          try { listener(record); } catch { /* a throwing observer does not stop the others */ }
+        }
+      },
+      onDegradation(degradation) {
+        const text = `[${degradation.code}] ${degradation.message}`;
+        if (!diagnostics.warnings.includes(text)) diagnostics.warnings.push(text);
+        options.onDegradation?.(degradation);
+      },
       onInput: (input) => {
         if (!disposed) inputSnapshot = { pointers: input.pointers.map((pointer) => ({ ...pointer })), keys: [...input.keys], timestamp: input.timestamp };
       }
@@ -559,7 +590,24 @@ export function createWorkerRootApp(
   };
 
   // ── K1: host mirror + patch queue ─────────────────────────────────────────
-  let mirror: AuraWorkerNodeMirror = createWorkerNodeMirror(snapshot, hostFlags);
+  // ── Physics: a headless page app, made when the scene declares bodies or the game asks for app.physics ──
+  let physicsHost: WorkerPhysicsHost | undefined;
+  let physicsScene = (): AuraSceneSnapshot => authoredScene;
+  const requirePhysics = (): WorkerPhysicsHost => {
+    if (disposed) throw new AuraWorkerError("Worker app is disposed.", "disposed");
+    if (!createHeadless) return unsupported("app.physics", "Create the app with createAuraApp({ worker }).");
+    return physicsHost ??= createWorkerPhysicsHost(createHeadless, physicsScene(), options);
+  };
+  const onNodeWrite = (id: string, member: string, args: readonly unknown[]): void => physicsHost?.write(id, member, args);
+  if (declaresScenePhysics(authoredScene)) requirePhysics();
+  const nodeBodies: WorkerNodeBodies = {
+    add: (node, addOptions) => { if (physicsHost || (node as { readonly physics?: unknown }).physics) requirePhysics().add(node, addOptions); },
+    remove: (id) => physicsHost?.remove(id),
+    clear: () => physicsHost?.clear()
+  };
+  let mirror: AuraWorkerNodeMirror = createWorkerNodeMirror(snapshot, hostFlags, onNodeWrite, nodeBodies);
+  // Without declared bodies the page's physics is made later, from the scene as it is then.
+  physicsScene = () => mirror.scene;
   let sentCamera = cloneCameraSpec(snapshot.camera);
   let labelLayer = !isOffscreenCanvas(canvas) ? createSceneLabelLayer(canvas as HTMLCanvasElement, snapshot) : undefined;
   if (labelLayer) prefetchLabelBurnIn();
@@ -610,6 +658,13 @@ export function createWorkerRootApp(
   // 5.4: app-level calls (setOutput, post.setEffect/setEffectEnabled) ride the patch stream after the node ops.
   // They are not scene-scoped, so a scene replacement keeps them.
   let appOps: AuraWorkerNodePatchOp[] = [];
+  const appRequests = createWorkerModelHandles((op) => {
+    if (disposed) return;
+    appOps.push({ ...op, args: structuredClone(op.args) });
+    flushPatches();
+  });
+  const quality = createWorkerQuality((call, args) => queueAppCall(call, args), normalizedTier(options));
+  const appTextureIds = collectWorkerTextureIds(workerAppOptions(options));
   const syncCameraIntoMirror = (): void => {
     const currentCamera = mirror.scene.camera;
     if (!cameraValuesEqual(currentCamera, sentCamera)) {
@@ -619,7 +674,8 @@ export function createWorkerRootApp(
   };
   const queueAppCall = (call: AuraWorkerAppCall, args: readonly unknown[]): void => {
     if (disposed) return;
-    const op: AuraWorkerNodePatchOp = { app: call, args: structuredClone(args) };
+    // Textures in app calls (an output LUT, an environment) outlive the scene, so they are known apart from its own.
+    const op: AuraWorkerNodePatchOp = { app: call, args: structuredClone(snapshotWorkerPatchArgs(args, appTextureIds)) };
     const key = coalesceKey(op);
     if (key !== undefined) {
       for (let i = appOps.length - 1; i >= 0; i -= 1) {
@@ -632,17 +688,26 @@ export function createWorkerRootApp(
     appOps.push(op);
     flushPatches();
   };
+  // A page render source (attachRootRenderSource) is read once per host frame, not on every flush.
+  const readRenderSource = isOffscreenCanvas(canvas) ? undefined : createWorkerRenderSourceReader(canvas as HTMLCanvasElement, appendError);
+  let renderSourceDue = false;
+  const nothingPending = (): boolean => mirror.pending === 0 && appOps.length === 0 && !renderSourceDue;
   const drainPendingPatchOps = (): AuraWorkerNodePatchOp[] => {
     syncCameraIntoMirror();
-    if (mirror.pending === 0 && appOps.length === 0) return [];
+    if (nothingPending()) return [];
     const ops = mirror.drain();
+    if (renderSourceDue) {
+      renderSourceDue = false;
+      const source = readRenderSource?.();
+      if (source) ops.push({ renderSource: source });
+    }
     if (appOps.length) { ops.push(...appOps); appOps = []; }
     return ops;
   };
   const flushPatches = (force = false): Promise<void> | undefined => {
     if (disposed) return undefined;
     syncCameraIntoMirror();
-    if ((mirror.pending === 0 && appOps.length === 0) || sceneReplacementsPending > 0) return undefined;
+    if (nothingPending() || sceneReplacementsPending > 0) return undefined;
     if (!force && patchesInFlight > 0) return undefined;
     if (force && patchesInFlight >= MAX_PATCHES_IN_FLIGHT) return undefined;
     const ops = drainPendingPatchOps();
@@ -676,6 +741,8 @@ export function createWorkerRootApp(
       if (!frameCallbacks.has(callback)) continue;
       callback(info);
     }
+    physicsHost?.step(dt, mirror.nodes);
+    renderSourceDue = readRenderSource !== undefined;
   };
   // A synchronous app.step() presents through at most one in-flight manual
   // worker frame; further steps coalesce into the next one.
@@ -708,7 +775,7 @@ export function createWorkerRootApp(
   let hostLoopHandle: number | undefined;
   let hostLoopLast: number | undefined;
   const hostLoopWanted = (): boolean => !disposed && !paused && options.autoStart !== false
-    && frameCallbacks.size > 0 && typeof requestAnimationFrame === "function";
+    && (frameCallbacks.size > 0 || physicsHost !== undefined) && typeof requestAnimationFrame === "function";
   const hostLoopTick = (now: number): void => {
     hostLoopHandle = undefined;
     if (!hostLoopWanted()) { hostLoopLast = undefined; return; }
@@ -744,15 +811,16 @@ export function createWorkerRootApp(
     get scene() { return currentScene; },
     get backend() { return backend; },
     get nodes() { return mirror.nodes; },
-    get physics(): never { return unsupported("app.physics", "Use a main-thread app for physics."); },
+    get physics() { const { physics } = requirePhysics(); scheduleHostLoop(); return physics; },
     get compute(): never { return unsupported("app.compute", "Use a main-thread app for compute."); },
     get runtime() { return { paused, frame, time, fixedDt: 1 / 60, alpha }; },
     setScene(next) {
       if (disposed) throw new AuraWorkerError("Worker app is disposed.", "disposed");
       if (lost) throw new AuraWorkerError("Worker device is lost; recover it before replacing the scene.", "device-lost", "recoverable");
       if (pendingSteps || pendingCaptures) throw new AuraWorkerError("Wait for stepAsync() and screenshotAsync() before replacing the scene.", "worker-busy", "recoverable");
-      const nextSnapshot = normalizeSceneSnapshot(next);
-      validateWorkerScene(nextSnapshot, options.diagnostics);
+      const nextAuthored = normalizeSceneSnapshot(next);
+      const nextSnapshot = withoutScenePhysics(nextAuthored);
+      validateWorkerScene(nextSnapshot);
       const nextDiagnostics = createInitialDiagnostics(nextSnapshot, rendererOptions);
       validateSceneAssets(nextSnapshot, nextDiagnostics.assets, undefined, options.assets?.variant, nextDiagnostics.warnings);
       restoredAfterRecoveryFailure = false;
@@ -773,7 +841,11 @@ export function createWorkerRootApp(
       diagnostics.backend = backend;
       // Queued ops target the old scene; the worker drops its registry with it.
       mirror.dispose();
-      mirror = createWorkerNodeMirror(nextSnapshot, hostFlags);
+      physicsScene = () => nextAuthored;
+      physicsHost?.setScene(nextAuthored);
+      if (declaresScenePhysics(nextAuthored)) requirePhysics();
+      mirror = createWorkerNodeMirror(nextSnapshot, hostFlags, onNodeWrite, nodeBodies);
+      physicsScene = () => mirror.scene;
       sentCamera = cloneCameraSpec(nextSnapshot.camera);
       publishTermination({ state: "superseded", revision: previousRevision }, false);
       sceneReplacementsPending += 1;
@@ -782,6 +854,8 @@ export function createWorkerRootApp(
       const releaseHeldPatches = () => { sceneReplacementsPending -= 1; if (sceneReplacementsPending === 0) flushPatches(); };
       void enqueue(async () => {
        try {
+        // The page's node handles and app extensions for kinds the first scene did not have (instances, effects, world).
+        await ensureOptionalLanesForScene(nextAuthored.nodes);
         if (serial !== sceneSerial) return;
         try {
           await worker.setScene(nextSnapshot, {
@@ -825,7 +899,7 @@ export function createWorkerRootApp(
         if (!disposed && serial === sceneSerial) { mountPending = false; if (!failure) reportFailure(error); }
       });
     },
-    setPerformanceQuality(): never { return unsupported("app.setPerformanceQuality", "Select renderer options before creating the worker."); },
+    setPerformanceQuality(settings) { queueAppCall("setPerformanceQuality", [validateRootPerformanceQuality(settings)]); },
     // 5.4: output and runtime post controls are replayed in the worker (between frames, like node patches).
     setOutput(output) {
       const patch = { ...normalizeOutputToneMapping(output, "app.setOutput") };
@@ -850,7 +924,9 @@ export function createWorkerRootApp(
     workerInput() { return structuredClone(inputSnapshot); },
     pause() { if (!disposed && !paused) { paused = true; stopHostLoop(); control(() => worker.pause()); } },
     resume() { if (!disposed && paused) { paused = false; control(() => worker.resume()); scheduleHostLoop(); } },
-    ready() { return watchReadyStall(readiness.renderer.promise.then(() => undefined)); },
+    ready() { return watchReadyStall(readiness.renderer.promise.then(() => physicsHost?.ready()), {
+      subscribeActivity: (onActivity) => assetScope.subscribe({ onAssetProgress: onActivity, onAssetError: onActivity })
+    }); },
     readiness(readinessOptions: AuraReadinessOptions = {}) {
       if (disposed) return Promise.resolve({ state: "disposed" });
       if (readinessOptions.signal?.aborted) return Promise.resolve({ state: "cancelled" });
@@ -970,6 +1046,35 @@ export function createWorkerRootApp(
       const size = canvasCssSize();
       return mirror.viewProjection(size.width / Math.max(1, size.height), time * 1000);
     },
+    get info() { return rendererInfo; },
+    async precompile(snapshotOrOptions, precompileOptions) {
+      const requested = precompileOptions ?? (snapshotOrOptions && !("schema" in snapshotOrOptions) ? snapshotOrOptions as import("../nodes/types/runtime.js").AuraPrecompileOptions : undefined);
+      const { signal, ...sent } = requested ?? {};
+      signal?.throwIfAborted();
+      const work = appRequests.request<import("../nodes/types/runtime.js").AuraPrecompileResult>(WORKER_APP_MODEL, "precompile", [sent]);
+      if (!signal) return work;
+      return new Promise((resolve, reject) => {
+        const abort = (): void => reject(signal.reason);
+        signal.addEventListener("abort", abort, { once: true });
+        work.then(resolve, reject).finally(() => signal.removeEventListener("abort", abort));
+      });
+    },
+    async capture(captureOptions) {
+      const { dataUrl } = await app.screenshotAsync!();
+      const image = await decodePngDataUrl(dataUrl);
+      if (captureOptions?.type === "image-bitmap") return image;
+      image.close();
+      return pngBlob(dataUrl);
+    },
+    setOutputOverlay(overlaySpec) { queueAppCall("setOutputOverlay", [overlaySpec]); return { applied: !disposed, ...(disposed ? { reason: "disposed" as const } : {}) }; },
+    setPixelRatio(value) { queueAppCall("setPixelRatio", [value]); },
+    setClearColor(color, clearAlpha) { queueAppCall("setClearColor", [color, clearAlpha]); },
+    cutCamera() { queueAppCall("cutCamera", []); },
+    onShaderError: (listener) => onShaderFailure(listener, shaderFailures),
+    onRendererError(listener) {
+      rendererErrorListeners.add(listener);
+      return () => { rendererErrorListeners.delete(listener); };
+    },
     screenshot(): never { return unsupported("app.screenshot", "Use await app.screenshotAsync() for worker rendering."); },
     screenshotAsync(screenshotOptions) {
       if (disposed) return Promise.reject(new AuraWorkerError("Worker app is disposed.", "disposed"));
@@ -1006,6 +1111,9 @@ export function createWorkerRootApp(
       workerChains.dispose();
       for (const release of extensionDisposers.splice(0)) { try { release(); } catch (error) { cleanupFailures.push(error); } }
       mirror.dispose();
+      appRequests.dispose();
+      try { physicsHost?.dispose(); } catch (error) { cleanupFailures.push(error); }
+      try { overlay?.dispose(); } catch (error) { cleanupFailures.push(error); }
       readiness.settle({ state: "disposed" });
       publishTermination({ state: "disposed", revision }, true);
       for (const controller of inputs) { try { controller.dispose(); } catch (error) { cleanupFailures.push(error); } }
@@ -1034,8 +1142,8 @@ export function createWorkerRootApp(
   const post: MountedPostSurface = {
     setChain: workerChains.setChain,
     addChain: workerChains.addChain,
-    setEffect(name, patch) { queueAppCall("post.setEffect", [name, patch]); },
-    setEffectEnabled(name, enabled) { queueAppCall("post.setEffectEnabled", [name, enabled]); },
+    setEffect(name, patch) { checkRuntimePostEffect(name, patch, undefined); queueAppCall("post.setEffect", [name, patch]); },
+    setEffectEnabled(name, enabled) { checkRuntimePostEffect(name, undefined, enabled); queueAppCall("post.setEffectEnabled", [name, enabled]); },
     setQualityTier(tier) { queueAppCall("post.setQualityTier", [tier]); },
     setPassUniform(passName, key, value) { queueAppCall("post.setPassUniform", [passName, key, value]); },
     addPostPass(pass) {
@@ -1045,7 +1153,7 @@ export function createWorkerRootApp(
       return () => { if (!released) { released = true; queueAppCall("post.removePostPass", [token]); } };
     }
   };
-  (app as unknown as Record<string, unknown>).post = post;
+  Object.assign(app, { post, quality, addPostPass: post.addPostPass, setPassUniform: post.setPassUniform, setQualityTier: post.setQualityTier });
   // 5.4: `app.atmosphere` (setFog / setSky / setWetness) is replayed in the worker's PRD-07 atmosphere. Without it a
   // worker app had no atmosphere member, so `app.atmosphere?.setFog(...)` was skipped (Craterline GP's sector haze).
   // state() answers from the host copy of the last values set.
@@ -1120,11 +1228,45 @@ export function createWorkerRootApp(
 const WORKER_ROOT_APP_FACTORY = Symbol.for("aura3d.worker.createWorkerRootApp");
 (globalThis as Record<symbol, unknown>)[WORKER_ROOT_APP_FACTORY] = createWorkerRootApp;
 
+/** `renderer.quality` when it names a tier; "auto" starts where the page device would. */
+function normalizedTier(options: AuraCreateAppOptions): AuraQualityTier {
+  const requested = (options.renderer as { readonly quality?: unknown } | undefined)?.quality;
+  return requested === "low" || requested === "medium" || requested === "high" || requested === "ultra" ? requested : isCoarsePointerDevice() ? "medium" : "high";
+}
+
+/** `app.quality` on the page: calls go to the worker's controller, the tier follows its presented frames. */
+function createWorkerQuality(queue: (call: AuraWorkerAppCall, args: readonly unknown[]) => void, initial: AuraQualityTier): AuraQualityController & { follow(tier: AuraQualityTier | undefined): void } {
+  let tier = initial;
+  let overrides: Partial<AuraQualityTierSettings> | undefined;
+  const listeners = new Set<Parameters<AuraQualityController["onChange"]>[0]>();
+  const change = (next: AuraQualityTier, reason: string): void => {
+    if (next === tier) return;
+    const from = tier;
+    tier = next;
+    for (const listener of [...listeners]) listener({ from, to: next, reason });
+  };
+  return {
+    get tier() { return tier; },
+    get settings() { return { ...resolveTierSettings(tier), ...overrides }; },
+    get decision() { return { tier, source: "default" as const, reason: "render worker" }; },
+    async set(next, settings) { overrides = settings; queue("quality.set", settings === undefined ? [next] : [next, settings]); change(next, "set"); },
+    lock() { queue("quality.lock", []); },
+    unlock() { queue("quality.unlock", []); },
+    forceRenderScale(scale) { queue("quality.forceRenderScale", [scale]); },
+    onChange(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
+    follow(next) { if (next) change(next, "render worker"); }
+  };
+}
+
 /** Decode a worker screenshot PNG for label compositing without `fetch` (a page CSP may block `data:` fetches). */
 async function decodePngDataUrl(dataUrl: string): Promise<ImageBitmap> {
+  return createImageBitmap(pngBlob(dataUrl));
+}
+
+function pngBlob(dataUrl: string): Blob {
   const base64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
   const binary = atob(base64);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-  return createImageBitmap(new Blob([bytes], { type: "image/png" }));
+  return new Blob([bytes], { type: "image/png" });
 }

@@ -1,4 +1,5 @@
 import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
+import { createWorkerRendererWorker } from "@aura3d/engine/worker";
 import { createAuraApp, type AuraVec3 } from "@aura3d/engine";
 import { AudioContextManager } from "@aura3d/engine/audio";
 import marketing from "../../../marketing/package.json";
@@ -6,6 +7,8 @@ import { assets } from "./aura-assets";
 import {
   buildStudio, createVesperStudioAcoustics, createVesperStudioShaderSpecs, createVesperStudioVsm, eye, fov, lightSetups, views
 } from "./stage";
+
+const LAB = labAppOptions(readLabFlags(), { createWorker: createWorkerRendererWorker });
 
 type View = keyof typeof views;
 type Light = keyof typeof lightSetups;
@@ -191,11 +194,10 @@ async function openStudio() {
   const initialEye = eye(camera.yaw, camera.pitch, camera.distance, camera.target);
   const app = createAuraApp(canvas, {
     scene: buildStudio(initialEye, studioVsm),
-    renderer: labAppOptions(readLabFlags()).renderer ?? { backend: "auto" }, pixelRatio: { max: 1.75 },
+    renderer: LAB.renderer ?? { backend: "auto" }, ...(LAB.worker ? { worker: LAB.worker } : {}), pixelRatio: { max: 1.75 },
     output: { toneMapping: "aces", exposure: 1.04, dither: true },
     diagnostics: false
   });
-  const releaseVsm = app.post?.addPostPass?.(studioVsm.postPass);
   const releaseAnamorphic = app.post?.addPostPass?.(createVesperStudioShaderSpecs().anamorphic);
   studioVsm.snapOrigin(initialEye, 0);
   function positionCamera() {
@@ -403,7 +405,6 @@ async function openStudio() {
   app.onRenderTermination?.(event => {
     if (event.state !== "disposed") return;
     lifetime.abort();
-    releaseVsm?.();
     releaseAnamorphic?.();
     studioAudio.dispose();
     clearTimeout(openingTimer);

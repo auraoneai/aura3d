@@ -7,7 +7,7 @@
  *  - `animation.faceRig`: ARKit-52 expressive athlete rally/point-won morph controller (player + rival)
  *  - `material.realisticEye`: sculpted courtside tournament official bust eyeballs (recessed in bronze head on stone plinth — zero floating spheres)
  *  - `material.velvet`: championship courtside VIP box drapes, umpire-box apron & net-post velvet collar trim
- *  - `shadows.vsm`: 6-level directional Virtual Shadow Map post-pass + live `snapOrigin` clipmap snapping
+ *  - `shadows.vsm`: 6-level directional Virtual Shadow Map
  *  - `audio.acoustics`: stadium court ball-pop reverb / Doppler solver + gesture-unlocked Web Audio tail
  *  - `text.gpu`: Slug layout + `reshape()` driving a forward-facing shared-atlas SDF `text3D` tournament banner
  *  - `net.room` + `net.predict`: 100% offline `net.createLoopbackPair()` local versus/rally sync (zero WebSockets)
@@ -40,6 +40,7 @@ import {
   slamMoonNebulaSkyShaderSpec,
   slamSpectatorCrowdShaderSpec
 } from "./slamShaders";
+import { mountVsm } from "../../../examples/shared/vsm-node";
 
 const MOON_NEBULA_ID = "slam-moon-nebula-sky";
 const LUNAR_PLANET_ID = "slam-lunar-planet";
@@ -213,7 +214,7 @@ export function createUpgradedSlamRenderer(
   // 2. Aura3D 6.4.2 shadows.vsm — 6-level directional Virtual Shadow Map (post-pass mounted in Tier 1)
   const initialSun = sunDirForVenue(activeVenue);
   const vsm = shadows.vsm({
-    // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
+    // Off: the sun keeps its ordinary cascades.
     enabled: false,
     name: "slam-v64-vsm",
     sunDirection: [initialSun[0], initialSun[1], initialSun[2]],
@@ -600,10 +601,10 @@ export function createUpgradedSlamRenderer(
         );
       }
 
-      // 6. Mount shadows.vsm directional post-pass cleanly in Tier 1
+      // 6. Mount the shadows.vsm node cleanly in Tier 1
       if (!releaseVsmPass) {
         try {
-          releaseVsmPass = app.post?.addPostPass?.(vsm.postPass);
+          releaseVsmPass = mountVsm(app, vsm);
         } catch {
           releaseVsmPass = undefined;
         }

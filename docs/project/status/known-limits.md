@@ -26,7 +26,8 @@ Most features that earlier versions listed here as missing now draw on WebGL2 an
   and XR headsets were not measured.
 - **TAA costs CPU time in scenes with many moving draws**, because a velocity pass draws every moved object again
   (since 6.5.1 without building a material for each: about 13% of the frame in one racing game, down from 32%). It is
-  opt-in below the `ultra` tier: `effects: { antiAlias: "taa" }`.
+  opt-in below the `ultra` tier: `effects: { antiAlias: "taa" }`. Motion blur uses the same pass: it added 8 to 16%
+  in three racing games in 6.5.2.
 - **`shadows.vsm` is slower than ordinary cascades when many casters move or animate.** Each one redraws the shadow pages it
   touches on every level. It pays off in large scenes that are mostly still.
 - **Traced GI converges more slowly on WebGL2.** On WebGL2 the rays run on the CPU inside a time budget, so large scenes converge more slowly.
@@ -60,7 +61,6 @@ have these limits. Upgrade notes and opt-outs: [`docs/migration/5-to-6.md`](../.
 - **Contact hardening costs frame rate** on outdoor sun-shadow games until the
   governor's first step down: Shadowstep Gauntlet measured 52 to 45 fps (WebGPU,
   720p, Apple M4 Pro).
-- **Worker-rendered apps** (`worker: { createWorker }`) keep the 5.9 behaviour.
 - **`compat: { post: "3.0" }` apps** get no visual defaults.
 - **Plain-scene performance gates** were measured on the direct path and need new
   baselines now that plain scenes take the HDR target.
@@ -154,9 +154,9 @@ candidate. Final release claims require regeneration and source-bound receipts.
 
 ## WebGPU Limits
 
-- Showcase defaults: WebGPU is the default in all 30 games since the 5.5.1 site update (28 in 5.5.0). Pip's Big Leap and Lamplight Line were switched on a small load-clean sample (1.01x on 1 pair, 0.97x median on 3 pairs, same frame, 0 errors); the 10-pair sample is still to be repeated on a quiet machine. In 5.6.0, native WebGPU adds 1×/4× SSR, full-frame WGSL outline, WGSL SMAA 1×, Display-P3 post stages, and WGSL twins for built-in visual/toon materials. WebGL2 stays available with `?backend=webgl2`.
+- Showcase defaults: since 6.5.2 every live game asks for WebGPU first except Lamplight Line, which runs WebGL2 because WebGPU reached 0.91x of its frame rate (median of 10 pairs, Apple M4 Mac; the bar is 0.92x). Pip's Big Leap keeps WebGPU: 1.40x (median of 10 pairs). Ramayan, Vault Breakers, Bank Shot, Patrol Wing, Blockfall Reactor and Tidebound were WebGL2-only until 6.5.2. A browser without WebGPU gets WebGL2 and one `BACKEND_FALLBACK` console message. In 5.6.0, native WebGPU adds 1×/4× SSR, full-frame WGSL outline, WGSL SMAA 1×, Display-P3 post stages, and WGSL twins for built-in visual/toon materials. WebGL2 stays available with `?backend=webgl2`.
 - Rapid-turn background flash (F1, reported 2026-11-10 on Lamplight Line and Duneglide): 5.5.6 addresses the synchronous shader-warmup flag (`warmGeneratedProgramsSync`), WebGPU `[0, 1]` Reversed-Z far-plane frustum culling, `setScene()` swapchain handoff, and collinear/180° camera guards (`docs/project/future-engine-work.md`).
-- Worker rendering is opt-in in all 30 games; worker fps is reported from 5.5.1 (worker-presented frames) and was not measurable in 5.5.0.
+- Worker rendering is opt-in in every showcase game (`?worker=1`). It frees the page's main thread but rarely raises the frame rate: in ten games measured for 6.5.2 the change was between +6% (Ramayan, 26.1 to 27.7 fps) and -24% (Cross Hop, 45.6 to 34.8 fps). What a worker app cannot do is listed in [`docs/api/worker-renderer.md`](../../api/worker-renderer.md#not-supported). Worker fps is reported from 5.5.1 (worker-presented frames) and was not measurable in 5.5.0.
 - WebGPU behavior depends on browser and hardware support.
 - Native WebGPU claims require adapter/backend state, dispatch/render evidence,
   fallback state, telemetry, and pixels.

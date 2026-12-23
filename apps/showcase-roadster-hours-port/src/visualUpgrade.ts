@@ -30,6 +30,7 @@ import {
   type AuraTransformSpec
 } from "@aura3d/engine";
 import { SALTWIND_LOOK, type SaltwindLookRow, type SaltwindVariant } from "../../../examples/roadster-hours-port/art/look";
+import { mountVsm } from "../../../examples/shared/vsm-node";
 
 const WAVE2_SALTWIND_ASSETS = defineAuraAssets({
   saltwindSpyderBody: {
@@ -433,7 +434,7 @@ function mountWave2SaltwindUpgrades(app: AuraApp): () => void {
 
   // 2. 6-level Virtual Shadow Map directional pass (`shadows.vsm`).
   const vsm = shadows.vsm({
-    // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
+    // Off: the sun keeps its ordinary cascades.
     enabled: false,
     name: "saltwind-v64-vsm",
     sunDirection: [-0.35, 0.34, -0.87],
@@ -443,7 +444,7 @@ function mountWave2SaltwindUpgrades(app: AuraApp): () => void {
   });
   let releaseVsmPass: (() => void) | undefined;
   try {
-    releaseVsmPass = app.post?.addPostPass?.(vsm.postPass);
+    releaseVsmPass = mountVsm(app, vsm);
   } catch {
     releaseVsmPass = undefined;
   }

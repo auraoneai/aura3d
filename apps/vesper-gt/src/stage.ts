@@ -198,7 +198,7 @@ function dirTo(from: AuraVec3, to: AuraVec3): AuraVec3 {
 
 export function createVesperStudioVsm() {
   return shadows.vsm({
-    // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
+    // Off: the sun keeps its ordinary cascades.
     enabled: false,
     name: "vesper studio vsm",
     sunDirection: lightSetups.daylight.key.position,

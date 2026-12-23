@@ -1412,6 +1412,9 @@ export type { ResidentGPUParticleOptions, ResidentParticleCPUPhases, ResidentPar
 // `packages/engine/src/lanes/prd01..prd11` register per-lane.
 import "./lanes/prd01.js";
 export * from "./contracts/index.js";
+export { generateProgram } from "./program/generateProgram.js";
+export { ensureMaterialLobes } from "./materials/ensureMaterialLobes.js";
+export { prepareProbeSky } from "./probes/prepareProbeSky.js";
 export * from "./lane-exports/index.js";
 export { DIRECT_MULTISCATTER_UNIFORM, directMultiscatterModel, setDirectMultiscatterModel, type DirectMultiscatterModel } from "./program/directMultiscatter.js";
 export { neutralToneCurve, setNeutralToneCurve, type NeutralToneCurve } from "./output/neutralToneCurve.js";

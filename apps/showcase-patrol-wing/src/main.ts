@@ -5,6 +5,7 @@
 // Rapier sensor layer; the scene, HUD, input, and evidence are new.
 import { game, installQaHooks, type AuraRuntimeNodeHandle } from "@aura3d/engine";
 import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
+import { createWorkerRendererWorker } from "@aura3d/engine/worker";
 import { installSafetyNet } from "@aura3d/debug";
 // PRD-09: mounted via the shared runtime — createGame owns mount/lifecycle,
 // the sci-fi-telemetry HUD theme, the flight touch preset, and sfx cues.
@@ -141,10 +142,11 @@ Object.defineProperty(window, "__AURA3D_SHOWCASE_PATROL_WING__", {
 });
 
 // WebGPU by default (real-GPU check 2026-12-23: same picture, frame rate at least 0.92x WebGL2); ?backend=webgl2 opts out.
-const { renderer, output } = labAppOptions(readLabFlags(), { backend: "auto" });
+const { renderer, output, worker } = labAppOptions(readLabFlags(), { backend: "auto", createWorker: createWorkerRendererWorker });
 const patrolGame = createGame({
   ...(renderer ? { renderer } : {}),
   ...(output ? { output } : {}),
+  ...(worker ? { worker } : {}),
   id: "showcase-patrol-wing",
   target: "#app",
   diagnostics: { overlay: false, performancePanel: false },

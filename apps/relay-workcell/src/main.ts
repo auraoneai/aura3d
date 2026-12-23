@@ -1,4 +1,5 @@
 import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
+import { createWorkerRendererWorker } from "@aura3d/engine/worker";
 import {createAuraApp, primitives, surfaces} from '@aura3d/engine';
 import { AudioContextManager } from '@aura3d/engine/audio';
 import {
@@ -13,6 +14,8 @@ import {assets} from './aura-assets';
 import {buildWorkcell,cameraEye,cameraTarget,createWorkcellAcoustics,createWorkcellVsm,fov,joints,pathPoints,rotation} from './stage';
 import {dropDefault,duration,home,pickDefault,poseAt,solve,validate,type Point} from './kinematics';
 import {UMBILICAL_CLAMPS, UMBILICAL_JOINTS, UMBILICAL_SEGMENTS, UmbilicalHarnessSolver} from './umbilical';
+
+const LAB = labAppOptions(readLabFlags(), { createWorker: createWorkerRendererWorker });
 
 type Station='pick'|'drop';
 type Cycle='ready'|'running'|'paused'|'complete'|'blocked';
@@ -240,9 +243,8 @@ async function start(){
   const workcellVsm=createWorkcellVsm();
   const workcellAcoustics=createWorkcellAcoustics();
   const spatialAudio=createWorkcellSpatialAudio(workcellAcoustics);
-  const app=createAuraApp(canvas,{scene:decorateWorkcellWeathering(buildWorkcell(eye, workcellVsm)),renderer:labAppOptions(readLabFlags()).renderer??{backend:'auto'},pixelRatio:{max:1.65},
+  const app=createAuraApp(canvas,{scene:decorateWorkcellWeathering(buildWorkcell(eye, workcellVsm)),renderer:LAB.renderer??{backend:'auto'},...(LAB.worker?{worker:LAB.worker}:{}),pixelRatio:{max:1.65},
     output:{toneMapping:'aces',exposure:.94,dither:true},diagnostics:false});
-  const releaseVsm=app.post?.addPostPass?.(workcellVsm.postPass);
   workcellVsm.snapOrigin(eye, 0);
   const lifetime=new AbortController();
   const {signal}=lifetime;
@@ -427,7 +429,6 @@ async function start(){
   app.onRenderTermination?.(event=>{
     if(event.state!=='disposed')return;
     presentation?.dispose();
-    releaseVsm?.();
     spatialAudio.dispose();
     lifetime.abort();
     resize.disconnect();

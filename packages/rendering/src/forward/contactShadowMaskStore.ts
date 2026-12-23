@@ -184,17 +184,22 @@ export function resolveContactShadowMask(scope: ContactShadowMaskScope | undefin
       mask.texture.disposed || !(mask.strength > 0) ||
       (publication.target && (publication.target.disposed || publication.target.colorTexture !== mask.texture))) return undefined;
   const matrix = frame.rasterViewProjectionMatrix ?? frame.camera!.viewProjectionMatrix;
-  if (!publication.viewProjection.every((value, index) => value === matrix[index])) return undefined;
+  const published = publication.viewProjection;
+  for (let index = 0; index < published.length; index += 1) if (published[index] !== matrix[index]) return undefined;
   const samePosition = (value: readonly number[] | undefined) => !!value && value.length === 3 && mask.cameraPosition.every((entry, index) =>
     Number.isFinite(value[index]) && Math.fround(entry) === Math.fround(value[index]!));
   if (!samePosition(frame.camera!.position) || frame.timeSeconds !== publication.timeSeconds ||
       (scope.cameraPosition && !samePosition(scope.cameraPosition)) ||
       (scope.timeSeconds !== undefined && scope.timeSeconds !== publication.timeSeconds)) return undefined;
-  if (scope.viewProjectionMatrix && (scope.viewProjectionMatrix.length !== 16 ||
-      // FrameCamera stores f32; a forward override may be the original f64
-      // array, but both are packed to f32 before GPU rasterization.
-      !publication.viewProjection.every((value, index) => Number.isFinite(scope.viewProjectionMatrix![index]) &&
-        Math.fround(value) === Math.fround(scope.viewProjectionMatrix![index]!)))) return undefined;
+  const drawn = scope.viewProjectionMatrix;
+  if (drawn && drawn !== matrix) {
+    if (drawn.length !== 16) return undefined;
+    // FrameCamera stores f32; a forward override may be the original f64
+    // array, but both are packed to f32 before GPU rasterization.
+    for (let index = 0; index < 16; index += 1) {
+      if (!Number.isFinite(drawn[index]) || Math.fround(published[index]!) !== Math.fround(drawn[index]!)) return undefined;
+    }
+  }
   return mask;
 }
 

@@ -7,7 +7,7 @@
  *  - `material.iceCrystal`: crystalline boost-gate prisms flanking checkpoints & boost sectors
  *  - `material.bioluminescent`: pulsing anti-gravity energy pylons seated flush along track shoulders
  *  - `material.lavaCrust`: molten canyon thermal vent rims recessed into canyon floor flanks
- *  - `shadows.vsm`: 6-level directional Virtual Shadow Map post-pass + live `snapOrigin` clipmap snapping
+ *  - `shadows.vsm`: 6-level directional Virtual Shadow Map
  *  - `audio.acoustics`: canyon Doppler + acoustic slapback solver (gesture-unlocked Web Audio tail)
  */
 import { AudioContextManager } from "@aura3d/engine/audio";
@@ -24,6 +24,7 @@ import {
 } from "@aura3d/engine";
 import type { Track } from "../../../examples/heatsink-port/track";
 import { SHADER_SUN_DIR } from "./art/look";
+import { mountVsm } from "../../../examples/shared/vsm-node";
 
 type MeshletBuilder = ReturnType<typeof lod.meshlets>;
 
@@ -381,7 +382,7 @@ export function createHeatsinkV64Pack(track: Track, lowQuality: boolean): Heatsi
     SHADER_SUN_DIR[2] / sunLen
   ];
   const vsm = shadows.vsm({
-    // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
+    // Off: the sun keeps its ordinary cascades.
     enabled: false,
     name: "heatsink-v64-vsm",
     sunDirection: sunDir,
@@ -422,7 +423,7 @@ export function createHeatsinkV64Pack(track: Track, lowQuality: boolean): Heatsi
     activateTier1(app: AuraApp): void {
       if (!releaseVsmPass) {
         try {
-          releaseVsmPass = app.post?.addPostPass?.(vsm.postPass);
+          releaseVsmPass = mountVsm(app, vsm);
         } catch {
           releaseVsmPass = undefined;
         }

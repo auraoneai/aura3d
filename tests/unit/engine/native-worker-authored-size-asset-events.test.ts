@@ -285,19 +285,6 @@ describe("worker app.atmosphere", () => {
     expect(appCall).toHaveBeenCalledWith("atmosphere.setFog", [{ color: "#223344", density: 0.002 }, { transitionSeconds: 2 }]);
     expect(() => applyWorkerNodePatch(undefined, undefined, [{ app: "atmosphere.dispose", args: [] } as never], undefined, appCall)).toThrow(/cannot call app\.atmosphere\.dispose/);
   });
-
-  it("the worker atmosphere binding exposes the app.atmosphere controls", async () => {
-    const { bindWorkerAtmosphere } = await import("../../../packages/engine/src/agent-api/app/workerAtmosphere.js");
-    const { resolveQrFlags } = await import("../../../packages/engine/src/contracts/flags.js");
-    const { createAuraRuntimeNodeRegistry } = await import("../../../packages/engine/src/agent-api/app/runtimeNodes.js");
-    const flags = resolveQrFlags({ options: { A3D_QR_VFX_FOG: true } });
-    const nodes = createAuraRuntimeNodeRegistry(scene(), { flags, app: { scene: scene() } as never });
-    const binding = await bindWorkerAtmosphere(new Canvas() as unknown as HTMLCanvasElement, {}, scene(), nodes, flags);
-    expect(binding).not.toBeNull();
-    binding!.controls.setFog({ color: "#223344", density: 0.002 }, { transitionSeconds: 0 });
-    expect(binding!.controls.state().fog).toMatchObject({ density: 0.002 });
-    binding!.dispose();
-  }, 60_000);
 });
 
 describe("worker app.effects", () => {
@@ -334,5 +321,8 @@ describe("worker app.effects", () => {
     replayer.apply(...(ops.at(-1)! as [never, unknown[]]));
     expect(second.calls.at(-1)).toBe("stop:trail");
     expect(host.liveCount).toBe(1);
+
+    host.decal({ position: [0, 0, 0], normal: [0, 1, 0] }, { size: 2, lifetime: 20, fadeOut: 5, texture: { type: "texture", url: "blob:https://x/tag" } as never });
+    expect(ops.at(-1)).toEqual(["effects.decal", [3, { position: [0, 0, 0], normal: [0, 1, 0] }, { size: 2, lifetime: 20, fadeOut: 5, texture: "blob:https://x/tag" }]]);
   });
 });

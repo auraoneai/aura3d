@@ -23,7 +23,7 @@ a format codec yourself.
 | `@aura3d/assets/object-document` | `loadObjectDocument` and the object scene document. |
 | `@aura3d/assets/importers` | Bounded native importers (each a documented subset with loss diagnostics): FBX, BVH, COLLADA, USD, 3MF, AMF, 3DS, VOX, VRML, PLY, STL, OBJ/MTL, SVG, LDraw, LWO, MD2, MDD, KMZ, Rhino, MaterialX, Gaussian splats, scalar volumes, scientific formats, colour LUTs. `aura3d assets convert` uses them. |
 | `@aura3d/assets/exporters` | Exporters: glTF/GLB, OBJ, PLY, STL, USDZ, Draco, EXR, KTX2. |
-| `@aura3d/assets/vite` | Vite plugins: `aura3d()` (decoders plus physics), `auraDecodersPlugin()` (same-origin Basis, Draco and Meshopt decoders), `auraPhysicsPlugin()`. |
+| `@aura3d/assets/vite` | Vite plugins: `aura3d()` (decoders plus physics), `auraDecodersPlugin()` (same-origin Basis, Draco and Meshopt decoders, and a build that loads only the Aura3D modules the app imports), `auraPhysicsPlugin()`. |
 | `@aura3d/assets/vite-client` | Type declarations for the decoder plugin's virtual module. |
 
 The package loads only the renderer and animation modules it uses (`@aura3d/rendering/asset-runtime` and

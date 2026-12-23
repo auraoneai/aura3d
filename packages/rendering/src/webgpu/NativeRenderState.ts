@@ -391,6 +391,14 @@ function keyNumber(value: unknown): string | null {
   return typeof value === "number" && (value !== 0 || 1 / value > 0) ? String(value) : null;
 }
 const KEY_WORD = /^[A-Za-z0-9_-]+$/;
+/** Words that passed {@link KEY_WORD}: a handful of vertex formats and step modes, checked for every attribute of every draw. */
+const keyWords = new Set<string>();
+function isKeyWord(value: string): boolean {
+  if (keyWords.has(value)) return true;
+  if (!KEY_WORD.test(value)) return false;
+  if (keyWords.size < 256) keyWords.add(value);
+  return true;
+}
 /** An unambiguous key for vertex layouts of plain numbers and simple words; null for anything else. */
 function vertexLayoutsKey(layouts: readonly (NativeVertexBufferLayout | null)[] | undefined): string | null {
   if (layouts === undefined) return "u";
@@ -403,12 +411,12 @@ function vertexLayoutsKey(layouts: readonly (NativeVertexBufferLayout | null)[] 
     if (keys.some((name) => name !== "arrayStride" && name !== "stepMode" && name !== "attributes")) return null;
     const stride = keyNumber(layout.arrayStride);
     const step = layout.stepMode;
-    if (stride === null || (step !== undefined && (typeof step !== "string" || !KEY_WORD.test(step))) || !Array.isArray(layout.attributes)) return null;
+    if (stride === null || (step !== undefined && (typeof step !== "string" || !isKeyWord(step))) || !Array.isArray(layout.attributes)) return null;
     key += `${stride},${step === undefined ? "" : step}${"stepMode" in layout ? "" : "!"}[`;
     for (const attribute of layout.attributes) {
       if (attribute === null || typeof attribute !== "object" || Object.getPrototypeOf(attribute) !== Object.prototype || Object.keys(attribute).length !== 3) return null;
       const location = keyNumber(attribute.shaderLocation), offset = keyNumber(attribute.offset), format = attribute.format;
-      if (location === null || offset === null || typeof format !== "string" || !KEY_WORD.test(format)) return null;
+      if (location === null || offset === null || typeof format !== "string" || !isKeyWord(format)) return null;
       key += `${location}:${offset}:${format},`;
     }
     key += "];";

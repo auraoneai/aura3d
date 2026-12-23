@@ -21,6 +21,8 @@ import { executePrd02BridgedShadowMap, shadowFrameCamera, takePrd02BridgedShadow
 import { unusedCascadeIndices } from "../../../packages/rendering/src/shadows/CascadeUse";
 
 const FLAGS_ON = resolveQrFlags({ options: { A3D_QR_LIGHTING: true } });
+// Per-draw cascade selection is the non-generated shader path; generated programs select per pixel (CascadeUse.perFragment).
+const PER_DRAW = resolveQrFlags({ options: { A3D_QR_LIGHTING: true, A3D_QR_CORE_GENERATOR: false } });
 const BASE = resolveQrFlags({ options: ["none"] });
 afterEach(() => setRendererQrFlags(BASE));
 
@@ -216,7 +218,7 @@ describe("Renderer frames: a forward draw never samples a skipped cascade", () =
   }
 
   async function renderFrame(items: RenderItem[], camera: unknown, skip: boolean, extra: Record<string, unknown> = {}): Promise<FrameResult> {
-    const renderer = await Renderer.create({ backend: "mock", width: 320, height: 180, qrFlags: FLAGS_ON });
+    const renderer = await Renderer.create({ backend: "mock", width: 320, height: 180, qrFlags: PER_DRAW });
     try {
       const device = renderer.device as unknown as MockRenderDevice & { skipUnusedShadowCascades?: boolean };
       if (skip) device.skipUnusedShadowCascades = true;

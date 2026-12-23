@@ -10,6 +10,7 @@ import {
   sfxUrl
 } from "@aura3d/engine/game";
 import { labAppOptions, parseLabFlags } from "../../showcase-port-shared/lab-flags";
+import { createWorkerRendererWorker } from "@aura3d/engine/worker";
 import { installSafetyNet } from "@aura3d/debug";
 import { buildScene, createArtRig, warmAngler } from "./game/art";
 import {
@@ -106,13 +107,14 @@ const hud = mountTideboundHud({
 
 const lookOptions = looks.appOptions("outdoor-day");
 // WebGPU by default (real-GPU check 2026-12-23: same picture, frame rate at least 0.92x WebGL2); ?backend=webgl2 opts out.
-const { renderer, output } = labAppOptions(parseLabFlags(location.search), { backend: "auto" });
+const { renderer, output, worker } = labAppOptions(parseLabFlags(location.search), { backend: "auto", createWorker: createWorkerRendererWorker });
 const game = createGame({
   id: "tidebound",
   target: "#app",
   ...lookOptions,
   ...(renderer ? { renderer: { ...lookOptions.renderer, ...renderer } } : {}),
   ...(output ? { output: { ...lookOptions.output, ...output } } : {}),
+  ...(worker ? { worker } : {}),
   pixelRatio: 1,
   diagnostics: { overlay: false, performancePanel: false },
   scene: buildScene,

@@ -117,3 +117,36 @@ export function createWorkerChainReceiver(resolve?: () => PostGraphResources) {
     }
   };
 }
+
+/**
+ * Worker side: the post calls that still have an effect, so a renderer mounted later (device recovery) starts from the
+ * same post state. Repeated writes of one value keep the last; passes and chains keep their order.
+ */
+export function createWorkerPostState() {
+  type Recorded = readonly [AuraWorkerAppCall, readonly unknown[]];
+  const values = new Map<string, Recorded>();
+  let ordered: Recorded[] = [];
+  return {
+    get recorded(): boolean { return values.size > 0 || ordered.length > 0; },
+    record(call: AuraWorkerAppCall, args: readonly unknown[]): void {
+      if (call === "post.setEffect") {
+        const key = `${call}\u0000${String(args[0])}`;
+        const previous = values.get(key)?.[1][1];
+        values.set(key, [call, [args[0], { ...(previous as object | undefined), ...(args[1] as object | undefined) }]]);
+      } else if (call === "post.setEffectEnabled") values.set(`${call}\u0000${String(args[0])}`, [call, args]);
+      else if (call === "post.setQualityTier") values.set(call, [call, args]);
+      else if (call === "post.setPassUniform") values.set(`${call}\u0000${String(args[0])}\u0000${String(args[1])}`, [call, args]);
+      else if (call === "post.removePostPass") ordered = ordered.filter(([name, [token]]) => name !== "post.addPostPass" || token !== args[0]);
+      else if (call === "post.setChain") ordered = [...ordered.filter(([name]) => name !== call), [call, args]];
+      else if (call === "post.editChain" && (args[1] as { readonly op?: string } | undefined)?.op === "dispose") {
+        ordered = ordered.filter(([name, [token]]) => (name !== "post.addChain" && name !== "post.editChain") || token !== args[0]);
+        for (const key of [...values.keys()]) if (key.startsWith(`${call}\u0000${String(args[0])}\u0000`)) values.delete(key);
+      } else if (call === "post.editChain" && (args[1] as { readonly op?: string } | undefined)?.op === "uniform") {
+        const edit = args[1] as { readonly name: string; readonly key: string };
+        values.set(`${call}\u0000${String(args[0])}\u0000${edit.name}\u0000${edit.key}`, [call, args]);
+      } else ordered.push([call, args]);
+    },
+    /** Passes and chains first: uniforms and overrides may name them. */
+    calls: (): readonly Recorded[] => [...ordered, ...values.values()]
+  };
+}
