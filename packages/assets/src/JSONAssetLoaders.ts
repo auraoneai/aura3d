@@ -1,7 +1,13 @@
 import {
-  AnimationClip, AnimationTrack, BooleanKeyframeTrack, ColorKeyframeTrack, NumberKeyframeTrack,
-  QuaternionKeyframeTrack, StringKeyframeTrack, VectorKeyframeTrack
-} from "@aura3d/animation";
+  AnimationClip,
+  AnimationTrack,
+  BooleanKeyframeTrack,
+  ColorKeyframeTrack,
+  NumberKeyframeTrack,
+  QuaternionKeyframeTrack,
+  StringKeyframeTrack,
+  VectorKeyframeTrack
+} from "@aura3d/animation/asset-runtime";
 import type { Geometry } from "@aura3d/rendering";
 import { FileLoader, type FileLoaderOptions } from "./FileLoader.js";
 import { parseGeometry } from "./GeometryJSONParser.js";

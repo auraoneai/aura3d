@@ -1,6 +1,7 @@
 import { loadObjectDocument, type ObjectSceneAsset } from "./ObjectDocument";
 import type { Texture } from "@aura3d/rendering";
-import { AnimationClip, type SerializedAnimationClip } from "@aura3d/animation";
+import { AnimationClip } from "@aura3d/animation/asset-runtime";
+import type { SerializedAnimationClip } from "@aura3d/animation";
 import { Renderable, Scene } from "@aura3d/scene";
 import { mergeAssetRequestOptions, redactAssetMessage, redactAssetUrl, type AssetLoadRequest, type AssetLoader } from "./AssetLoader";
 import type { LoadContext } from "./LoadContext";

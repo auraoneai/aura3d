@@ -1,10 +1,10 @@
-import {
-  type CollectedLight,
-  createCanonicalProductSceneRenderKit,
-  type CameraFrameViewport,
-  type RenderSource,
-  type RendererPostProcessOptions,
-  type RendererShadowOptions
+import { createCanonicalProductSceneRenderKit } from "@aura3d/rendering/asset-runtime";
+import type {
+  CollectedLight,
+  CameraFrameViewport,
+  RenderSource,
+  RendererPostProcessOptions,
+  RendererShadowOptions
 } from "@aura3d/rendering";
 import { DirectionalLight } from "@aura3d/scene";
 import { createAssetRenderDefaults, type AssetRenderLightingPreset } from "./AssetRenderDefaults";

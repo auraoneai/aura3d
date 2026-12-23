@@ -1,10 +1,10 @@
-import {
-  AnimationAction,
-  type AnimationEvent,
-  type AnimationMixerFinishedEvent,
-  type AnimationMixerLoopEvent,
-  type AnimationMixerOverflowEvent,
-  type RootMotionSample
+import { AnimationAction } from "@aura3d/animation/asset-runtime";
+import type {
+  AnimationEvent,
+  AnimationMixerFinishedEvent,
+  AnimationMixerLoopEvent,
+  AnimationMixerOverflowEvent,
+  RootMotionSample
 } from "@aura3d/animation";
 import {
   type Scene,

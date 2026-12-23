@@ -1,4 +1,5 @@
-import { Geometry, IndexBuffer, Texture, VertexBuffer, VertexFormat, type Material } from "@aura3d/rendering";
+import { Geometry, IndexBuffer, Texture, VertexBuffer, VertexFormat } from "@aura3d/rendering/asset-runtime";
+import type { Material } from "@aura3d/rendering";
 import {
   DirectionalLight, Group, HemisphereLight, InstancedMesh, Light, Mesh, OrthographicCamera, PerspectiveCamera, PointLight, RectAreaLight,
   Scene, SkinnedMesh, SpotLight, type Mat4, type SceneNode

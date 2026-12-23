@@ -238,6 +238,9 @@
       "@aura3d/rendering/neural-pbr-compression": [
         "packages/rendering/src/materials/NeuralPbrCompression.ts"
       ],
+      "@aura3d/rendering/asset-runtime": [
+        "packages/rendering/src/asset-runtime.ts"
+      ],
       "@aura3d/rendering/world": [
         "packages/rendering/src/world/index.ts"
       ],
@@ -276,6 +279,9 @@
       ],
       "@aura3d/animation/lanes": [
         "packages/animation/src/lanes/index.ts"
+      ],
+      "@aura3d/animation/asset-runtime": [
+        "packages/animation/src/asset-runtime.ts"
       ],
       "@aura3d/animation": [
         "packages/animation/src/index.ts"

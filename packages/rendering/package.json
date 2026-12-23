@@ -76,6 +76,10 @@
     "./neural-pbr-compression": {
       "types": "./dist/materials/NeuralPbrCompression.d.ts",
       "import": "./dist/materials/NeuralPbrCompression.js"
+    },
+    "./asset-runtime": {
+      "types": "./dist/asset-runtime.d.ts",
+      "import": "./dist/asset-runtime.js"
     }
   },
   "main": "./dist/index.js",

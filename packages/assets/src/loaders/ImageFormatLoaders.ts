@@ -1,4 +1,5 @@
-import { compressedTextureByteLength, type TextureCompressedFormat } from "@aura3d/rendering";
+import { compressedTextureByteLength } from "@aura3d/rendering/asset-runtime";
+import type { TextureCompressedFormat } from "@aura3d/rendering";
 import { toHalfFloat } from "../HalfFloat";
 import { applyUltraHDRGainMap, decodeUltraHDR, type UltraHDRGainMap } from "./UltraHDRGainMap";
 import { mergeAssetRequestOptions, type AssetLoader, type AssetLoadRequest } from "../AssetLoader";

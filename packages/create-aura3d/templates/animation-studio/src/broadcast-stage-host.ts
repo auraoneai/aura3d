@@ -191,7 +191,7 @@ function worldLabelPainter(app: AuraApp, canvas: HTMLCanvasElement): (dataUrl: s
     if (!ctx) return dataUrl;
     ctx.drawImage(img, 0, 0);
     // One call per label: a later label's leader crosses over earlier pills.
-    for (const instruction of instructions) drawLabelBurnIn(ctx, [instruction]);
+    for (const instruction of instructions) drawLabelBurnIn(ctx, [instruction], { leaderCap: "butt" });
     return out.toDataURL("image/png");
   };
 }

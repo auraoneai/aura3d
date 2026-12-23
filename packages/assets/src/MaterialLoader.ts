@@ -2,13 +2,14 @@ import { mergeAssetRequestOptions, redactAssetMessage, redactAssetUrl, type Asse
 import { LoadContext } from "./LoadContext";
 import { fetchBytes } from "./LoaderFetch";
 import {
-  Material, Sampler, TexturedPBRMaterial, TexturedUnlitMaterial, type Texture,
+  Material,
+  Sampler,
+  TexturedPBRMaterial,
+  TexturedUnlitMaterial,
   PBRMaterial,
-  UnlitMaterial,
-  type PBRMaterialOptions,
-  type RenderState,
-  type UnlitMaterialOptions
-} from "@aura3d/rendering";
+  UnlitMaterial
+} from "@aura3d/rendering/asset-runtime";
+import type { Texture, PBRMaterialOptions, RenderState, UnlitMaterialOptions } from "@aura3d/rendering";
 
 /**
  * A material description loaded from JSON: an optional `name`, the shading `model`, and a `properties` bag of
