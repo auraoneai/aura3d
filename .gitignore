@@ -337,6 +337,7 @@ test-data/
 # GLB sidecar textures are runtime source dependencies and must travel with snapshots.
 !public/aura-assets/Textures/
 !public/aura-assets/Textures/*.png
+!assets/library/**/Textures/colormap.png
 !templates/*/public/aura-assets/Textures/
 !templates/*/public/aura-assets/Textures/*.png
 !packages/create-aura3d/templates/*/public/aura-assets/Textures/

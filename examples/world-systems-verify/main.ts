@@ -3,7 +3,7 @@
  *   ?case=waterfall-volumetric | interactive-grass | procedural-city | osm-city | world-underwater | living-tree
  *        | living-foliage-rustle | lod-octahedral-impostor-near | lod-octahedral-impostor-far | aura-world-terrain-dem
  *        | articulated-prefab | forest-lod-near | forest-lod-mid | forest-lod-far | waterfall | waterfall-volumetric-occluded
- *        | paint-surface | ground-trail-snow | tire-trails | tornado | occluded-rain | default-* (default flags)
+ *        | paint-surface | ground-trail-snow | tire-trails | tornado | tornado-near | occluded-rain | default-* (default flags)
  *        | default-terrain | default-grass | default-biome | default-time-of-day | default-scatter
  *        | default-env-outdoor | default-env-room | default-env-space | default-env-underwater
  *          (the default-* cases use no qualityRebuild flags: world/looks lanes are default-on)
@@ -284,6 +284,14 @@ const cases: Record<string, () => ReturnType<typeof scene>> = {
     .add(lights.sun({ elevationDeg: 25, azimuthDeg: 120, intensity: 2.5 }))
     .add(ground(400, "#5b5a42"))
     .camera(view([0, 6, 25], [0, 16, -40], 60, 1000)),
+
+  "tornado-near": () => scene()
+    // The funnel fills the frame (its cost case), with a barn in the dust: the skirt must fade against the walls.
+    .add(effects.tornado({ id: "verify-tornado-near", height: 40, baseRadius: 3, topRadius: 14, debrisCount: 240 }))
+    .add(primitives.box({ name: "barn", size: [5, 3.5, 4], position: [6, 1.75, 4], material: material.pbr({ color: "#8a3b2e", roughness: 0.85 }) }))
+    .add(lights.sun({ elevationDeg: 25, azimuthDeg: 120, intensity: 2.5 }))
+    .add(ground(400, "#5b5a42"))
+    .camera(view([0, 5, 34], [0, 16, 0], 65, 1000)),
 
   "scene-depth-fade": () => scene()
     // material.custom({ sceneDepth: true }): a translucent cyan wall crossing the ground and a box. Its alpha fades to 0

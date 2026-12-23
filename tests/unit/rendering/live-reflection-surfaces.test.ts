@@ -27,7 +27,7 @@ import {
   resolveLiveReflectionSurfaceOptions,
   type LiveReflectionSurfaceKind
 } from "../../../packages/rendering/src/LiveReflectionSurface";
-import { liveReflectionSurfaceShader } from "../../../packages/rendering/src/LiveReflectionSurfaceShader";
+import { liveReflectionSurfaceShader, sampleLiveReflectionWaterField } from "../../../packages/rendering/src/LiveReflectionSurfaceShader";
 import { multiplyPlanarMatrices } from "../../../packages/rendering/src/PlanarReflection";
 import { PBRMaterial } from "../../../packages/rendering/src/PBRMaterial";
 import type { CollectedLight } from "../../../packages/rendering/src/LightCollector";
@@ -116,6 +116,46 @@ describe("live reflection surface options and uniforms", () => {
     expect(corner[1]).toBeCloseTo(1, 5);
     expect(corner[2]).toBeCloseTo(-1, 5);
     expect(fitLiveReflectionPaneFrustum([1, 0, 5], frame, 200)).toBeUndefined();
+  });
+});
+
+describe("water ripple field", () => {
+  const near = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThan(1e-6);
+
+  it("keeps slopes water-like and gives both signs of light focusing", () => {
+    let peak = 0, square = 0, low = Infinity, high = -Infinity, count = 0;
+    for (let x = -10; x < 10; x += 0.17) for (let y = -8; y < 8; y += 0.19) {
+      const [sx, sy, focus] = sampleLiveReflectionWaterField(x, y, 3.7, 2.5);
+      const slope = Math.hypot(sx, sy);
+      peak = Math.max(peak, slope); square += slope * slope; count += 1;
+      low = Math.min(low, focus); high = Math.max(high, focus);
+    }
+    // 6.5.0 summed to a peak of about 1.0 (45 degree waves), which mirrored the sky in half of the surface.
+    expect(peak).toBeLessThan(0.4);
+    expect(Math.sqrt(square / count)).toBeGreaterThan(0.05);
+    expect(low).toBeLessThan(-0.2);
+    expect(high).toBeGreaterThan(0.2);
+  });
+
+  it("moves with time, scales with the wavelength and drops waves smaller than a pixel", () => {
+    const at = sampleLiveReflectionWaterField(1.3, -2.1, 0, 2.5);
+    expect(sampleLiveReflectionWaterField(1.3, -2.1, 0.7, 2.5)).not.toEqual(at);
+    const scaled = sampleLiveReflectionWaterField(2.6, -4.2, 0, 5);
+    at.forEach((value, i) => near(value, scaled[i]!));
+    sampleLiveReflectionWaterField(1.3, -2.1, 0, 2.5, 50).forEach((value) => near(value, 0));
+  });
+
+  it("puts the same field in both shader languages, for water only", () => {
+    const water = liveReflectionSurfaceShader("water");
+    const numbers = (source: string) => {
+      const body = source.slice(source.indexOf("rsWaterField"));
+      return body.slice(0, body.indexOf("return s;")).match(/\d+\.\d+/g);
+    };
+    expect(numbers(water.glsl.fragment)!.length).toBeGreaterThan(60);
+    expect(numbers(water.wgsl!.fragment)).toEqual(numbers(water.glsl.fragment));
+    for (const source of [water.glsl.fragment, water.wgsl!.fragment]) expect(source).toContain(" focus = clamp(field.z * ");
+    const pane = liveReflectionSurfaceShader("pane");
+    expect(pane.glsl.fragment + pane.wgsl!.fragment).not.toContain("rsWaterField");
   });
 });
 

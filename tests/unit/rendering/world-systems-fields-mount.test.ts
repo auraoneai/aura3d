@@ -249,6 +249,10 @@ describe("effects.tornado draws the raymarched funnel and orbiting debris", () =
       let moved = 0;
       for (let i = 0; i < before.length; i += 1) moved = Math.max(moved, Math.abs(before[i]! - after[i]!));
       expect(moved).toBeGreaterThan(0.01);
+      // The funnel stops at the opaque scene itself: the proxy's back wall is behind the ground its skirt stands on.
+      expect((funnel[0]!.material as unknown as { renderState: { depthTest: boolean } }).renderState.depthTest).toBe(false);
+      const program = (funnel[0]!.material as unknown as { sources: { glsl: { fragment: string } } }).sources.glsl.fragment;
+      expect(program).toContain("a3dSceneLinearDepth(gl_FragCoord.xy)");
       await validateMaterial(portable(funnel[0]!), "tornado");
     } finally { m.dispose(); }
   });

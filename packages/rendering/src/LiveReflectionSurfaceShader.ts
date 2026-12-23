@@ -16,13 +16,87 @@ import { LIVE_REFLECTION_VERTEX_GLSL, LIVE_REFLECTION_PANE_FRAGMENT_TEMPLATE, LI
  *   path. Per-channel Beer-Lambert absorption with in-scatter toward the deep colour, then a Fresnel mix with the
  *   mirror capture. Distortion fades out at the shoreline so the bed does not smear above the waterline.
  *
- * Distortion is an analytic four-wave slope field in pane metres (`u_rsWaves.x` rad/m, `u_rsWaves.y` speed),
- * scaled by `u_rsOptics.x`, applied to the capture uv and to the shading normal. Roughness widens a 9-tap blur of
+ * Pane distortion is an analytic four-wave slope field in pane metres (`u_rsWaves.x` rad/m, `u_rsWaves.y` speed),
+ * scaled by `u_rsOptics.x`, applied to the capture uv and to the shading normal. Water uses the eight-wave field
+ * `LIVE_REFLECTION_WATER_WAVES` instead: water-like slopes (peak about 0.3), short waves faded out where they are
+ * smaller than a pixel, a bed offset that grows with the column, and caustic light on the bed from the wave curvature. Roughness widens a 9-tap blur of
  * the captures. Captures hold linear radiance (`Renderer.renderProbeFace`); where a capture saw only background
  * (depth 1) and the scene has an environment map or procedural environment, that environment is shown instead.
  * `u_rsFlags.z` flips v on WebGPU, where render targets store row 0 at the top.
  */
 export type LiveReflectionSurfaceShaderVariant = "pane" | "water";
+
+/**
+ * Water ripple field: `[directionX, directionY, frequency, phaseSpeed, slope]` per wave. Frequency multiplies
+ * `2 pi / waveLength`; speeds follow deep-water dispersion (`sqrt(frequency)`), so long waves overtake short ones.
+ * Directions and frequencies are unrelated, which keeps the sum from forming a visible grid. Both shader languages are
+ * generated from this table.
+ */
+export const LIVE_REFLECTION_WATER_WAVES: readonly (readonly [number, number, number, number, number])[] = [
+  [0.819, 0.574, 0.61, 0.86, 0.055],
+  [-0.358, 0.934, 1.0, 1.1, 0.06],
+  [0.988, -0.156, 1.57, 1.38, 0.055],
+  [0.276, 0.961, 2.31, 1.67, 0.05],
+  [-0.866, -0.5, 3.17, 1.96, 0.042],
+  [0.643, -0.766, 4.43, 2.32, 0.036],
+  [-0.985, 0.174, 6.29, 2.76, 0.021],
+  [0.454, 0.891, 8.71, 3.25, 0.014]
+];
+
+/** Bend of the wave fronts: the sample point is displaced by `amount / k` along slow cross waves. */
+const WATER_WARP = [[0.31, 0.47, 0.9], [-0.43, 0.27, 0.7]] as const;
+
+/** Share of a wave in the light it focuses on the bed: grows with curvature, then falls as short waves blur out. */
+const focusWeight = (frequency: number): number => Number(((3.2 * frequency) / (1 + (frequency / 3) ** 2)).toFixed(3));
+
+const num = (value: number): string => (Number.isInteger(value) ? value.toFixed(1) : String(value));
+
+/** `rsWaterField(p, footprint)`: xy = surface slope, z = light focusing (minus slope divergence / k, short waves damped; positive on crests). */
+function waterFieldSource(language: "glsl" | "wgsl"): string {
+  const glsl = language === "glsl";
+  const v2 = glsl ? "vec2" : "vec2<f32>";
+  const v3 = glsl ? "vec3" : "vec3<f32>";
+  const u = glsl ? "" : "aura.";
+  const f = glsl ? "float" : "let";
+  const lines = LIVE_REFLECTION_WATER_WAVES.map(([x, y, frequency, speed, slope]) => {
+    const d = `${v2}(${num(x)}, ${num(y)})`;
+    const fade = `(1.0 - smoothstep(0.8, 2.6, footprint * k * ${num(frequency)}))`;
+    return `  ph = dot(${d}, q) * ${num(frequency)} + t * ${num(speed)};
+  a = ${num(slope)} * ${fade};
+  s += ${v3}(${d} * cos(ph), ${num(focusWeight(frequency))} * sin(ph)) * a;`;
+  }).join("\n");
+  const [w0, w1] = WATER_WARP;
+  return `
+${glsl ? `vec3 rsWaterField(vec2 p, float footprint) {` : `fn rsWaterField(p: vec2<f32>, footprint: f32) -> vec3<f32> {`}
+  ${f} t = ${u}u_time * ${u}u_rsWaves.y;
+  ${f} k = ${u}u_rsWaves.x;
+  ${glsl ? "vec2" : "var"} q = p * k;
+  q += ${v2}(sin(dot(q, ${v2}(${num(w0[0])}, ${num(w0[1])})) + t * 0.31), cos(dot(q, ${v2}(${num(w1[0])}, ${num(w1[1])})) - t * 0.23)) * ${v2}(${num(w0[2])}, ${num(w1[2])});
+  ${glsl ? "vec3 s = vec3(0.0);\n  float ph;\n  float a;" : "var s = vec3<f32>(0.0);\n  var ph: f32;\n  var a: f32;"}
+${lines}
+  return s;
+}
+`;
+}
+
+/** CPU twin of the shader's water field (used by tests): `[slopeX, slopeY, focusing]` at a point in pane metres. */
+export function sampleLiveReflectionWaterField(x: number, y: number, time: number, waveLength: number, footprint = 0): [number, number, number] {
+  const k = (2 * Math.PI) / waveLength;
+  const [w0, w1] = WATER_WARP;
+  const px = x * k, py = y * k;
+  const qx = px + Math.sin(px * w0[0] + py * w0[1] + time * 0.31) * w0[2];
+  const qy = py + Math.cos(px * w1[0] + py * w1[1] - time * 0.23) * w1[2];
+  const out: [number, number, number] = [0, 0, 0];
+  for (const [dx, dy, frequency, speed, slope] of LIVE_REFLECTION_WATER_WAVES) {
+    const phase = (dx * qx + dy * qy) * frequency + time * speed;
+    const e = Math.min(1, Math.max(0, (footprint * k * frequency - 0.8) / 1.8));
+    const a = slope * (1 - e * e * (3 - 2 * e));
+    out[0] += dx * Math.cos(phase) * a;
+    out[1] += dy * Math.cos(phase) * a;
+    out[2] += focusWeight(frequency) * Math.sin(phase) * a;
+  }
+  return out;
+}
 
 const GLSL_COMMON = `
 in vec2 v_rsUv;
@@ -121,7 +195,7 @@ vec3 rsBlur(sampler2D source, vec2 uv, float radiusTexels) {
 
 const GLSL_PANE_FRAGMENT = LIVE_REFLECTION_PANE_FRAGMENT_TEMPLATE(GLSL_COMMON);
 
-const GLSL_WATER_FRAGMENT = LIVE_REFLECTION_WATER_FRAGMENT_TEMPLATE(GLSL_COMMON);
+const GLSL_WATER_FRAGMENT = LIVE_REFLECTION_WATER_FRAGMENT_TEMPLATE(GLSL_COMMON + waterFieldSource("glsl"));
 
 const WGSL_VARYINGS = `
 struct RsOut {
@@ -257,6 +331,7 @@ ${WGSL_VARYINGS}
 ${WGSL_COMMON}
 ${wgslBlur("rsBlurReflection", "u_rsReflection")}
 ${wgslBlur("rsBlurRefraction", "u_rsRefraction")}
+${waterFieldSource("wgsl")}
 fn rsColumn(uv: vec2<f32>) -> f32 {
   let d = textureLoad(u_rsRefractionDepthTexture, rsPixel(uv), 0);
   if (d >= 0.999999) { return aura.u_rsDepthRange.z; }
@@ -273,7 +348,10 @@ fn rsColumn(uv: vec2<f32>) -> f32 {
   let viewDir = normalize(-toEye);
   let n = select(-normal, normal, dot(toEye, normal) >= 0.0);
   let cosTheta = clamp(abs(dot(viewDir, n)), 0.02, 1.0);
-  let slope = rsWaveSlope(in.local * aura.u_rsPane.xy) * aura.u_rsOptics.x;
+  let metres = in.local * aura.u_rsPane.xy;
+  let footprint = max(length(dpdx(metres)), length(dpdy(metres)));
+  let field = rsWaterField(metres, footprint) * aura.u_rsOptics.x;
+  let slope = field.xy;
   let roughness = clamp(aura.u_rsOptics.y, 0.0, 1.0);
   let blur = roughness * aura.u_rsFlags.w;
   let f0 = aura.u_rsWaves.w;
@@ -282,12 +360,14 @@ fn rsColumn(uv: vec2<f32>) -> f32 {
   let fresnel = f0 + (1.0 - f0) * pow(1.0 - cosBent, 5.0);
   let refrBase = rsCapUv(in.uv, aura.u_rsFlags.y);
   let shore = clamp(rsColumn(refrBase) * aura.u_rsDepthRange.w, 0.0, 1.0);
-  let refrUv = refrBase - vec2<f32>(slope.x * aura.u_rsFlags.y, slope.y) * aura.u_rsPane.zw * shore;
+  let reach = 0.25 * min(rsColumn(refrBase), 4.0) * shore;
+  let refrUv = refrBase - vec2<f32>(slope.x * aura.u_rsFlags.y, slope.y) * reach / aura.u_rsPane.xy;
   let column = rsColumn(refrUv);
   let transmittance = exp(-aura.u_rsAbsorption * (column / cosTheta));
-  let bed = rsBlurRefraction(refrUv, blur * 0.5);
+  let focus = clamp(field.z * (column / (0.6 + column * column * 0.35)), -0.45, 1.4) * shore;
+  let bed = rsBlurRefraction(refrUv, blur * 0.5) * (1.0 + focus * (0.75 + 0.45 * max(focus, 0.0)));
   let water = bed * transmittance + aura.u_rsDeepColor * (vec3<f32>(1.0) - transmittance);
-  let mirrorUv = rsCapUv(in.uv, -aura.u_rsFlags.y) + vec2<f32>(-slope.x * aura.u_rsFlags.y, slope.y) * aura.u_rsPane.zw;
+  let mirrorUv = rsCapUv(in.uv, -aura.u_rsFlags.y) + vec2<f32>(-slope.x * aura.u_rsFlags.y, slope.y) * aura.u_rsPane.zw * 2.0;
   var mirror = rsBlurReflection(mirrorUv, blur);
   if (rsHasEnv() && textureLoad(u_rsReflectionDepthTexture, rsPixel(mirrorUv), 0) >= 0.999999) { mirror = rsEnv(reflect(viewDir, bent), roughness); }
   let color = mix(water, mirror, fresnel) * aura.u_rsTint.rgb;

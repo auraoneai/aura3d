@@ -58,8 +58,30 @@ float a3dWfSmooth(float e0, float e1, float x) {
   float t = clamp((x - e0) / (e1 - e0), 0.0, 1.0);
   return t * t * (3.0 - 2.0 * t);
 }
-// Same analytic field as VolumetricWaterfallSystem.evaluateBacklitSpraySample, plus falling streaks.
-vec2 a3dWfDensity(vec3 p, float t) {
+float a3dWfHash(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+float a3dWfNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = p - i;
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(a3dWfHash(i), a3dWfHash(i + vec2(1.0, 0.0)), f.x), mix(a3dWfHash(i + vec2(0.0, 1.0)), a3dWfHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+// Falling strands, mean about 0.47. Rows are spaced by fall time (sqrt of the drop), so water stretches as it speeds up.
+// Aperiodic noise at unrelated scales: strands never line up into a lattice the way crossed sine waves do.
+float a3dWfStrands(vec3 p, float drop, float t) {
+  float fall = t * volumeBounds.w;
+  float row = sqrt(max(drop, 0.0) + 0.05) * volumeBounds.y;
+  float sheet = a3dWfNoise(vec2(p.x * 0.9 + 3.7, row * 0.22 - fall * 0.9));
+  float x = p.x + (sheet - 0.5) * 0.5 + p.z * 0.12;
+  float strands = a3dWfNoise(vec2(x * 3.7, row * 0.38 - fall * 1.9)) * 0.58 + a3dWfNoise(vec2(x * 9.1 + 17.3, row * 0.71 - fall * 2.9)) * 0.42;
+  return mix(0.1, 0.95, a3dWfSmooth(0.24, 0.78, strands)) * (0.62 + 0.68 * sheet);
+}
+// Same analytic field as VolumetricWaterfallSystem.evaluateBacklitSpraySample with falling strands in place of its
+// ripple; detail = false uses the strands' mean (the self-shadow march, where they would blur out).
+vec2 a3dWfDensity(vec3 p, float t, bool detail) {
   float u = p.x / volumeBounds.x + 0.5;
   float v = p.y / volumeBounds.y;
   float w = p.z / volumeBounds.z;
@@ -71,10 +93,8 @@ vec2 a3dWfDensity(vec3 p, float t) {
   float core = exp(-dz * dz) * edgeX;
   float dm = (w - 0.55) / 0.42;
   float plume = volumetricFlags.x * (1.0 - a3dWfSmooth(0.0, 0.42, v)) * exp(-dm * dm) * edgeX;
-  float flow = volumeBounds.w;
-  float ripple = 0.55 + 0.45 * sin(u * 14.0 + v * 9.0 + t * flow * 4.5);
-  float streak = 0.6 + 0.4 * sin(u * 61.0 + sin(u * 17.0) * 2.0) * sin((v + t * flow * 0.35) * 23.0 + u * 7.0);
-  float density = max(0.0, (core * (0.5 + 0.5 * ripple) * streak + plume * 0.75) * scatterParams.x);
+  float strands = detail && core > 0.004 ? a3dWfStrands(p, drop, t) : 0.47;
+  float density = max(0.0, (core * strands + plume * 0.75) * scatterParams.x);
   return vec2(density, core);
 }`;
 
@@ -121,14 +141,14 @@ void main() {
     // Opaque geometry inside the volume ends the march; samples just in front of it fade (soft intersection).
     float behind = sceneDist - a3dViewDepth((modelMatrix * vec4(p, 1.0)).xyz);
     if (behind <= 0.0) break;
-    vec2 dc = a3dWfDensity(p, uTime);
+    vec2 dc = a3dWfDensity(p, uTime, true);
     float dens = dc.x * clamp(behind / A3D_WF_SOFT_DEPTH, 0.0, 1.0);
     if (dens <= 1e-4) continue;
     float a = 1.0 - exp(-dens * 1.15 * dt * 2.0);
     float shadowFactor = 1.0;
     if (volumetricFlags.z > 0.5) {
       float od = 0.0;
-      for (int k = 1; k <= int(A3D_WF_LIGHT_STEPS); k++) od += a3dWfDensity(p + Lo * (lightStep * float(k)), uTime).x;
+      for (int k = 1; k <= int(A3D_WF_LIGHT_STEPS); k++) od += a3dWfDensity(p + Lo * (lightStep * float(k)), uTime, false).x;
       shadowFactor = 0.18 + 0.82 * exp(-od * lightStep * 2.3);
     }
     float hFrac = clamp(p.y / volumeBounds.y, 0.0, 1.0);
@@ -165,7 +185,26 @@ fn a3dWfSmooth(e0: f32, e1: f32, x: f32) -> f32 {
   let t = clamp((x - e0) / (e1 - e0), 0.0, 1.0);
   return t * t * (3.0 - 2.0 * t);
 }
-fn a3dWfDensity(p: vec3<f32>, t: f32) -> vec2<f32> {
+fn a3dWfHash(p: vec2<f32>) -> f32 {
+  var q = fract(p.xyx * vec3<f32>(0.1031, 0.1030, 0.0973));
+  q = q + vec3<f32>(dot(q, q.yzx + vec3<f32>(33.33)));
+  return fract((q.x + q.y) * q.z);
+}
+fn a3dWfNoise(p: vec2<f32>) -> f32 {
+  let i = floor(p);
+  var f = p - i;
+  f = f * f * (vec2<f32>(3.0) - 2.0 * f);
+  return mix(mix(a3dWfHash(i), a3dWfHash(i + vec2<f32>(1.0, 0.0)), f.x), mix(a3dWfHash(i + vec2<f32>(0.0, 1.0)), a3dWfHash(i + vec2<f32>(1.0, 1.0)), f.x), f.y);
+}
+fn a3dWfStrands(p: vec3<f32>, drop: f32, t: f32) -> f32 {
+  let fall = t * aura.u_volumeBounds.w;
+  let row = sqrt(max(drop, 0.0) + 0.05) * aura.u_volumeBounds.y;
+  let sheet = a3dWfNoise(vec2<f32>(p.x * 0.9 + 3.7, row * 0.22 - fall * 0.9));
+  let x = p.x + (sheet - 0.5) * 0.5 + p.z * 0.12;
+  let strands = a3dWfNoise(vec2<f32>(x * 3.7, row * 0.38 - fall * 1.9)) * 0.58 + a3dWfNoise(vec2<f32>(x * 9.1 + 17.3, row * 0.71 - fall * 2.9)) * 0.42;
+  return mix(0.1, 0.95, a3dWfSmooth(0.24, 0.78, strands)) * (0.62 + 0.68 * sheet);
+}
+fn a3dWfDensity(p: vec3<f32>, t: f32, detail: bool) -> vec2<f32> {
   let vb = aura.u_volumeBounds;
   let u = p.x / vb.x + 0.5;
   let v = p.y / vb.y;
@@ -178,10 +217,9 @@ fn a3dWfDensity(p: vec3<f32>, t: f32) -> vec2<f32> {
   let core = exp(-dz * dz) * edgeX;
   let dm = (w - 0.55) / 0.42;
   let plume = aura.u_volumetricFlags.x * (1.0 - a3dWfSmooth(0.0, 0.42, v)) * exp(-dm * dm) * edgeX;
-  let flow = vb.w;
-  let ripple = 0.55 + 0.45 * sin(u * 14.0 + v * 9.0 + t * flow * 4.5);
-  let streak = 0.6 + 0.4 * sin(u * 61.0 + sin(u * 17.0) * 2.0) * sin((v + t * flow * 0.35) * 23.0 + u * 7.0);
-  let density = max(0.0, (core * (0.5 + 0.5 * ripple) * streak + plume * 0.75) * aura.u_scatterParams.x);
+  var strands: f32 = 0.47;
+  if (detail && core > 0.004) { strands = a3dWfStrands(p, drop, t); }
+  let density = max(0.0, (core * strands + plume * 0.75) * aura.u_scatterParams.x);
   return vec2<f32>(density, core);
 }
 @fragment fn fs_main(@builtin(position) fragPos: vec4<f32>, @location(0) vWorld: vec3<f32>) -> @location(0) vec4<f32> {
@@ -220,7 +258,7 @@ fn a3dWfDensity(p: vec3<f32>, t: f32) -> vec2<f32> {
     let p = ro + rd * (tNear + (f32(i) + jitter) * dt);
     let behind = sceneDist - a3dViewDepth((mm * vec4<f32>(p, 1.0)).xyz);
     if (behind <= 0.0) { break; }
-    let dc = a3dWfDensity(p, aura.u_time);
+    let dc = a3dWfDensity(p, aura.u_time, true);
     let dens = dc.x * clamp(behind / max(aura.u_volumetricFlags.w, 0.05), 0.0, 1.0);
     if (dens <= 1e-4) { continue; }
     let a = 1.0 - exp(-dens * 1.15 * dt * 2.0);
@@ -228,7 +266,7 @@ fn a3dWfDensity(p: vec3<f32>, t: f32) -> vec2<f32> {
     if (aura.u_volumetricFlags.z > 0.5) {
       var od: f32 = 0.0;
       for (var k: i32 = 1; k <= i32(A3D_WF_LIGHT_STEPS); k = k + 1) {
-        od = od + a3dWfDensity(p + Lo * (lightStep * f32(k)), aura.u_time).x;
+        od = od + a3dWfDensity(p + Lo * (lightStep * f32(k)), aura.u_time, false).x;
       }
       shadowFactor = 0.18 + 0.82 * exp(-od * lightStep * 2.3);
     }

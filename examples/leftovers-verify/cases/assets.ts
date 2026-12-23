@@ -7,6 +7,8 @@
  * - `asset-variant-pinned`: the same load with the correct pin already stored (a later session): loads checked against the stored pin.
  * - `asset-variant-tampered`: a wrong pin is stored before mount, simulating a file swapped after its first load; the
  *   mount must fail with an integrity error (body[data-aura3d-ready="error"]).
+ * - `library-kenney`: the five library GLBs whose texture is a file beside them (`Textures/colormap.png`), loaded from
+ *   `assets/library/` as they are. Each must show its painted colours, not one flat colour.
  */
 import { camera, defineAuraAssets, lights, model, primitives, material, scene } from "@aura3d/engine";
 import type { LeftoverCase, LeftoverCaseTable } from "./types";
@@ -63,8 +65,40 @@ async function variantCase(pin: "none" | "correct" | "wrong"): Promise<LeftoverC
   };
 }
 
+const LIBRARY = [
+  ["archer", "characters/humanoid-pbr/kenney-mini-forest-archer.glb", 1.7, -4.2],
+  ["tree", "environments/nature/kenney-mini-forest-tree.glb", 1.7, -2.1],
+  ["rocks", "environments/nature/kenney-mini-forest-rocks-high.glb", 1.7, 0],
+  ["room", "environments/modular/kenney-modular-dungeon-room.glb", 1.7, 2.2],
+  ["ship", "vehicles/air-space-sea/kenney-pirate-ship-medium.glb", 1.7, 4.4]
+] as const;
+
+async function libraryCase(): Promise<LeftoverCase> {
+  let s = scene()
+    .background("#8fa9c4")
+    .camera(camera.perspective({ position: [0, 3.2, 8.6], target: [0, 0.9, 0], fov: 42 }))
+    .add(lights.directional({ position: [4, 9, 7], target: [0, 0, 0], intensity: 2.6 }))
+    .add(lights.ambient({ intensity: 0.6 }))
+    .add(primitives.plane({ name: "floor", size: [30, 30], material: material.pbr({ color: "#59616b", roughness: 0.95 }) }));
+  for (const [id, file, scale, x] of LIBRARY) {
+    const url = `/assets/library/${file}`;
+    const digest = await sha256Of(url);
+    const texture = await sha256Of(url.replace(/[^/]+$/, "Textures/colormap.png"));
+    const assets = defineAuraAssets({ [id]: {
+      type: "model", format: "glb", url, hash: digest,
+      integrity: { version: 1, digest, dependencies: { "Textures/colormap.png": texture }, requireDependencies: true }
+    } });
+    s = s.add(model(assets[id]!, { name: id, scale, position: [x, 0, 0], rotation: [0, 0.5, 0] }));
+  }
+  return {
+    scene: s,
+    afterReady: (app) => ({ errors: app.diagnostics().errors.map(String), warnings: app.diagnostics().warnings })
+  };
+}
+
 export const ASSET_CASES: LeftoverCaseTable = {
   "asset-variant-unhashed": () => variantCase("none"),
   "asset-variant-pinned": () => variantCase("correct"),
-  "asset-variant-tampered": () => variantCase("wrong")
+  "asset-variant-tampered": () => variantCase("wrong"),
+  "library-kenney": () => libraryCase()
 };
