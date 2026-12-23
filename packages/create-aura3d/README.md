@@ -140,7 +140,7 @@ not edit your scene. To stay offline, add `--offline --yes` to `npx` when that v
 import { CREATE_AURA3D_TEMPLATES, createA3DProject, fetchMissingTemplateAssets, installLookAssets } from "create-aura3d";
 
 const result = createA3DProject({ targetDir: "my-app", template: "starter-product", agent: "claude", skills: "core" });
-if (result.missingAssets.length > 0) await fetchMissingTemplateAssets(result, { version: "6.5.0" });
+if (result.missingAssets.length > 0) await fetchMissingTemplateAssets(result, { version: "6.5.1" });
 installLookAssets({ targetDir: "my-app" });
 ```
 

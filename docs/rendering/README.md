@@ -629,7 +629,7 @@ export const app = createAuraApp("#app", {
 | `world.waterfallVolumetric` | node | Raymarched backlit waterfall with falling strands, foam and spray. |
 | `world.clouds` | node | Volumetric cloud layer with ground shadows and light shafts ([physical sky and clouds](#physical-sky-and-clouds)). |
 | `world.scatter` | node | Deterministic scatter over a surface, drawn as instanced models. |
-| `world.grass` | node | GPU-generated grass field on terrain or a `heightAt` function. |
+| `world.grass` | node | GPU-generated grass field on terrain or a `heightAt` function. Only the chunks in view are drawn. |
 | `world.interactiveGrass` | node | Touch-reactive grass; `trampleBy` lists the runtime nodes that bend it, and `.handle` adds mowing, scorching and regrowth. |
 | `world.tree` | node | Procedural tree (oak, pine, aspen, ash, mangrove, palm, bush; four seasons); `.geometry` and `.materials` stay available, and `toJSON()` is the tree descriptor. |
 | `world.forest` | node | Procedural forest, instanced per species. Each tree picks its own band by distance: full mesh with shadows, simplified mesh, impostor card, then culled. |

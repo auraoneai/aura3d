@@ -1,6 +1,6 @@
 # Changelog
 
-Version: 6.5.0
+Version: 6.5.1
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
 
@@ -11,7 +11,8 @@ A patch release: no API changes incompatibly and no default changes. Upgrade not
 ### Speed
 
 - Contact shadows check each object once per frame instead of twice when only built-in shader features are in use, and shader text and texture slots are read once instead of every frame. Against 6.5.0 on one Apple M6 Mac: Aura Diamond 0.86 of the frame time, Aura Links 0.92, Patrol Wing 0.92, Iron Crown 0.93. Slingshot Siege, Aura Hoops, Strange Orbit and Ramayan did not change by more than 2%.
-<!-- LANES: feature cost -->
+- Motion blur and TAA cost less in scenes with many moving objects. In Roadster Rush, motion blur adds 13% to the frame instead of 32%.
+- `world.grass` draws only the grass in view, in far fewer draws. In Aura Links it adds under 1% to the frame instead of about 5%.
 
 ### Effects and world
 

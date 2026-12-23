@@ -10,7 +10,9 @@ Owner rule for these features: on by default in a game only after it passes a re
   - Iron Crown: about 2.5 ms of it is the contact-shadow mask that 6.5.0 draws for spot lights. It needs a cheaper mask with the same picture.
   - Ramayan: removing its grass saves only about 0.5 ms of the 3.4 ms. The cause of the rest is not found; profiles point to shadow drawing and post-processing.
   - Aura Links: the cause of the last 7% is not found. An unmeasured lead: 6.5.0 added about 690 bytes of mostly unused data to each WebGPU material.
-<!-- LANES: feature cost -->
+- **Features still off in the games because of their cost:** motion blur and TAA add about 13% in Roadster Rush; `shadows.vsm` with many moving casters; disc area lights in small rooms (about 4 to 5 ms in Veer's Home Nook). TAA on WebGPU ran 1.02 to 1.09 times MSAA in 16 quiet runs, just under its 1.1 limit.
+- **`world.grass` is cheap enough to try again:** under 1% in Aura Links. Measure Aura Diamond and Where the Wind Wanders before switching it on.
+- **Unmerged experiments:** local branches `feature-cost-vsm` (one caster draw per shadow level; switching it on in games drew no pages), `feature-cost-area-rows` (cheaper disc integral, changes brightness), `feature-cost-taa-copy`.
 - **Tornado:** a fine grain shows in the strands when zoomed in.
 - **Build memory:** an app that imports `@aura3d/assets` next to the engine needs about 1.8 GB of heap. Less needs lazily loaded file formats.
 

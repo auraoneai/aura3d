@@ -25,7 +25,8 @@ Most features that earlier versions listed here as missing now draw on WebGL2 an
 - **GPU coverage is one machine.** The 6.5 feature captures ran on an Apple M6 Mac in headless Chrome
   ([summary](../../../evidence/gpu-verify/6.5.0/summary.json): 725 of 726 cases passed). Windows GPUs, phones
   and XR headsets were not measured.
-- **TAA costs CPU time in scenes with many moving draws**, because a velocity pass draws every moved object again. It is
+- **TAA costs CPU time in scenes with many moving draws**, because a velocity pass draws every moved object again
+  (since 6.5.1 without building a material for each: about 13% of the frame in one racing game, down from 32%). It is
   opt-in below the `ultra` tier: `effects: { antiAlias: "taa" }`.
 - **`shadows.vsm` is slower than ordinary cascades when many casters move or animate.** Each one redraws the shadow pages it
   touches on every level. It pays off in large scenes that are mostly still.
