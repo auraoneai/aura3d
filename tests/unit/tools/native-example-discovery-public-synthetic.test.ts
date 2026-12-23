@@ -155,6 +155,35 @@ describe("supported example discovery from synthetic roots", () => {
     });
   });
 
+  it("exempts an app that holds only simulation modules, and lists it once anything makes it a route", () => {
+    const simOnly = (extra: (root: string) => void = () => undefined, classification = "", routes: readonly object[] = []) => {
+      const root = fixture(classification, routes);
+      write(root, "tests/unit/game/sim.test.ts", 'import { step } from "../../../apps/showcase-new-game/src/sim";\n');
+      write(root, "apps/showcase-new-game/src/sim.ts", "export const step = () => 1;\n");
+      extra(root);
+      return discoverExampleCatalog(root);
+    };
+    const exempt = simOnly();
+    expect(exempt.entries).toEqual([]);
+    expect(exempt.exemptions).toContainEqual({
+      sourcePath: "apps/showcase-new-game",
+      reason: "source modules only: no page, manifest or entry module to build"
+    });
+
+    const listed = ["documented-example:apps/showcase-new-game"];
+    const ids = (catalog: ReturnType<typeof simOnly>) => catalog.entries.map(({ id }) => id);
+    for (const [path, contents] of [
+      ["apps/showcase-new-game/index.html", "<div>page</div>"],
+      ["apps/showcase-new-game/package.json", "{}"],
+      ["apps/showcase-new-game/src/main.ts", "export {};"],
+      ["tests/fixtures/showcase-new-game/index.html", "<div>host</div>"],
+      ["docs/agents/examples.md", "Use apps/showcase-new-game.\n"],
+      ["tools/site/games.catalog.json", JSON.stringify({ games: [{ appFolder: "showcase-new-game", url: "/apps/showcase-new-game/" }] })]
+    ] as const) expect(ids(simOnly((root) => write(root, path, contents))), path).toEqual(listed);
+    expect(ids(simOnly(undefined, "| `apps/showcase-new-game` | library demo |"))).toEqual(listed);
+    expect(ids(simOnly(undefined, "", [{ id: "showcase-new-game", releaseClass: "release-ready candidate" }]))).toEqual(listed);
+  });
+
   it("retains a shared-named path when it is publicly documented, navigable, or has a fixture host", () => {
     const publicRoot = fixture();
     write(publicRoot, "docs/agents/examples.md", "Use apps/showcase-port-shared.\n");

@@ -34,7 +34,7 @@
         },
         {
           "path": "tools/agent-examples/index.ts",
-          "sha256": "1046306ffc9a638b2228b155913cb316493f0cfc80913a9d74aad1ba6f8bb21a"
+          "sha256": "ef15643ab00fa76c664a37a0678497783b29643fb2373b237625781bb49749ce"
         }
       ],
       "regions": [
@@ -117,7 +117,7 @@
         },
         {
           "path": "tools/agent-examples/index.ts",
-          "sha256": "1046306ffc9a638b2228b155913cb316493f0cfc80913a9d74aad1ba6f8bb21a"
+          "sha256": "ef15643ab00fa76c664a37a0678497783b29643fb2373b237625781bb49749ce"
         }
       ],
       "regions": [
@@ -200,7 +200,7 @@
         },
         {
           "path": "tools/agent-examples/index.ts",
-          "sha256": "1046306ffc9a638b2228b155913cb316493f0cfc80913a9d74aad1ba6f8bb21a"
+          "sha256": "ef15643ab00fa76c664a37a0678497783b29643fb2373b237625781bb49749ce"
         }
       ],
       "regions": [
@@ -283,7 +283,7 @@
         },
         {
           "path": "tools/agent-examples/index.ts",
-          "sha256": "1046306ffc9a638b2228b155913cb316493f0cfc80913a9d74aad1ba6f8bb21a"
+          "sha256": "ef15643ab00fa76c664a37a0678497783b29643fb2373b237625781bb49749ce"
         }
       ],
       "regions": [
@@ -366,7 +366,7 @@
         },
         {
           "path": "tools/agent-examples/index.ts",
-          "sha256": "1046306ffc9a638b2228b155913cb316493f0cfc80913a9d74aad1ba6f8bb21a"
+          "sha256": "ef15643ab00fa76c664a37a0678497783b29643fb2373b237625781bb49749ce"
         },
         {
           "path": "packages/engine/src/agent-api/camera/rigs/orbit.ts",
@@ -1092,7 +1092,7 @@
         },
         {
           "path": "tools/agent-examples/index.ts",
-          "sha256": "1046306ffc9a638b2228b155913cb316493f0cfc80913a9d74aad1ba6f8bb21a"
+          "sha256": "ef15643ab00fa76c664a37a0678497783b29643fb2373b237625781bb49749ce"
         }
       ],
       "regions": [
@@ -7146,6 +7146,103 @@
               ],
               "minFraction": 0.2,
               "maxFraction": 0.85
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "documented-example:apps/showcase-soundglass",
+      "kind": "numeric",
+      "author": "Aura3D native catalog fixture authors",
+      "subject": "Soundglass's cutaway conservatory: the cream marble gallery floors and the dark marble foundation in front of them.",
+      "provenance": "No reference capture is stored in this fixture. The query passes the game's own default seed (DEFAULT_SEED in src/game/contract.ts) and starts live play; ?manual=1 is not used because it leaves the pause dialog over the canvas. The rig holds a fixed landscape camera and the rooms do not move, so the crop does not depend on elapsed time. Measured 2026-12-23 at 1280×720 in Chrome on an Apple GPU, from a scratch build of these sources with public/hdri/studio_small_08_1k.hdr copied into the app's public folder. In the 480×250 crop at (400,300), WebGL2 gives 51.63% floor-colored and 24.57% foundation-colored pixels with luma standard deviation 43.33. WebGPU, forced by a scratch renderer option because the game offers no switch, gives 52.40%, 24.76% and 43.07. Three controls on the backdrop, (400,20) 440×130, (320,620) 170×90 and (820,560) 240×140, each contain at most 0.03% floor color, no foundation color and luma standard deviation at most 2.16. The lower and upper fractions reject a blank backdrop, a missing building and a solid flood. The sources as committed do not ship that HDRI: their build requests /hdri/studio_small_08_1k.hdr, gets a 404 and falls back to different lighting (13.23% floor, 0.70% foundation), so this case fails there by design until the game ships the file. A packed candidate build remains unverified.",
+      "surface": {
+        "kind": "canvas",
+        "selector": "#app canvas"
+      },
+      "query": "?seed=51731",
+      "settle": {
+        "signal": "__AURA_SOUNDGLASS__.seed",
+        "equals": 51731,
+        "timeoutMs": 60000
+      },
+      "source": {
+        "path": "apps/showcase-soundglass/src/main.ts",
+        "sha256": "284456371310ebee22fad187199830be59f6eaf586ecc97473d30ce088187c0f"
+      },
+      "sourceDependencies": [
+        {
+          "path": "apps/showcase-soundglass/src/game/art.ts",
+          "sha256": "affa46bec42ea28a3b9b60516843d67c4b806dec0ec37d39499c5936098efbbe"
+        },
+        {
+          "path": "apps/showcase-soundglass/src/game/rig.ts",
+          "sha256": "8315808570da884eeb206db75350b1377b327f1f70d9cd485e3e85fe713a375a"
+        },
+        {
+          "path": "apps/showcase-soundglass/src/game/contract.ts",
+          "sha256": "50a34be12c6a34a73236ccf0207ad0e1051bce4be4b9cabeb533f2a613f66d4a"
+        },
+        {
+          "path": "apps/showcase-soundglass/src/game/sim.ts",
+          "sha256": "bf326fad530de60b78929baf2068a1bee9b755b52c8390cec5b8db6984d57a16"
+        },
+        {
+          "path": "apps/showcase-soundglass/src/game/hud.ts",
+          "sha256": "6dd4839632255a52013840da7e244612bfde935dbc4004782b09bec75b8c6d5c"
+        },
+        {
+          "path": "apps/showcase-soundglass/src/styles.css",
+          "sha256": "31d4c0003a67a521f6935ddd2d5bdcd626744d7e5abf850e37e72f62788e123c"
+        },
+        {
+          "path": "apps/showcase-soundglass/index.html",
+          "sha256": "88c570215f7c7d24e55f6de984e49279c077118efdedc37c99ca9561302f9d96"
+        }
+      ],
+      "regions": [
+        {
+          "label": "subject",
+          "x": 400,
+          "y": 300,
+          "width": 480,
+          "height": 250,
+          "minContrast": 18,
+          "colors": [
+            {
+              "name": "cream marble floor",
+              "red": [
+                205,
+                240
+              ],
+              "green": [
+                195,
+                230
+              ],
+              "blue": [
+                178,
+                212
+              ],
+              "minFraction": 0.2,
+              "maxFraction": 0.75
+            },
+            {
+              "name": "dark marble foundation",
+              "red": [
+                120,
+                165
+              ],
+              "green": [
+                120,
+                165
+              ],
+              "blue": [
+                100,
+                145
+              ],
+              "minFraction": 0.12,
+              "maxFraction": 0.45
             }
           ]
         }
