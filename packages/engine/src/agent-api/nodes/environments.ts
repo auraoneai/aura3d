@@ -4,6 +4,7 @@ import { definedOptions } from "./definedOptions.js";
 import type { AuraAssetRef, AuraColor, AuraEnvironmentMapPreset, AuraEnvironmentNode, AuraVec3 } from "./types.js";
 import type { AuraEnvironmentOptions } from "./types.js";
 import { AuraNodeBuilder } from "./builder.js";
+import { noEnvironment } from "./environmentFixed.js";
 import { resolveHdriSource } from "./hdriSource.js";
 import { environmentMapPresets } from "./environments.composite.js";
 
@@ -185,13 +186,7 @@ export const prd02EnvironmentBuilders = {
   neutral: (options: AuraEnvironmentOptionsV2 = {}): AuraNodeBuilder<AuraEnvironmentNode> =>
     envV2({ environment: "neutral", ...iblFields(options, "neutral room environment", false) }),
   /** Explicit zero-IBL opt-out (stylized/unlit scenes). */
-  none: (options: { readonly name?: string } = {}): AuraNodeBuilder<AuraEnvironmentNode> => envV2({
-    kind: "environment",
-    environment: "none",
-    name: options.name ?? "no environment",
-    intensity: 0,
-    background: false
-  }),
+  none: noEnvironment,
   /** Capture scene content (C-21 sky / biome sky) into the environment probe. */
   capture: (options: AuraEnvironmentOptionsV2 & {
     readonly position?: AuraVec3;

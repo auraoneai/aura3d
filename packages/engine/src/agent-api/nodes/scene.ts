@@ -10,7 +10,7 @@ import type { loadObjectDocument as LoadObjectDocumentFn } from "@aura3d/assets/
 import { depthSurfaceKeys } from "./depthPreviewTarget.js";
 
 import { AuraNodeBuilder, toSceneNode } from "./builder.js";
-import { envSourceBuilders } from "./environments.js";
+import { softboxEnvironment } from "./environmentFixed.js";
 import { isStudioMaterial } from "./studioMaterial.js";
 import { camera } from "./cameraBridge.js";
 import { applyOrbitInteraction } from "./orbitInteraction.js";
@@ -402,7 +402,7 @@ export class AuraSceneBuilder {
     const clippingSnapshot = clipping ? snapshotClipping(clipping, "global") : undefined;
     const lookNodes = dropShadowedLookFill(this.overrideMaterialSpec ? applyOverrideMaterialPure(this.nodes, this.overrideMaterialSpec) : [...this.nodes]);
     const nodes = needsSoftboxEnvironment(lookNodes)
-      ? [...lookNodes, toSceneNode(envSourceBuilders.studio({ preset: "softbox", name: "softbox studio ibl environment (studio material default)" }))]
+      ? [...lookNodes, toSceneNode(softboxEnvironment("softbox studio ibl environment (studio material default)"))]
       : lookNodes;
     const liveClip = liveBinding(clipping, clippingSnapshot);
     return {

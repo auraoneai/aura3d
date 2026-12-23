@@ -6,6 +6,7 @@
 // which a bundler leaves out; until 6.5.2 the four biomes then lit the scene as `studio`, and `pmrem` threw.
 
 import type { environments as Composite } from "../../agent-api/nodes/environments.composite.js";
+import { noEnvironment } from "../../agent-api/nodes/environmentFixed.js";
 import { envSourceBuilders as sources } from "../../agent-api/nodes/environments.js";
 import { prefilteredEnvBuilders } from "../../agent-api/environmentsPrefiltered.js";
 import { worldEnvBuilders } from "../../agent-api/nodes/environments.world.js";
@@ -17,7 +18,7 @@ export const debug: E["debug"] = /* @__PURE__ */ (() => sources.debug)();
 export const grounded: E["grounded"] = /* @__PURE__ */ (() => sources.grounded)();
 export const preset: E["preset"] = /* @__PURE__ */ (() => sources.preset)();
 export const neutral: E["neutral"] = /* @__PURE__ */ (() => sources.neutral)();
-export const none: E["none"] = /* @__PURE__ */ (() => sources.none)();
+export const none: E["none"] = noEnvironment;
 export const capture: E["capture"] = /* @__PURE__ */ (() => sources.capture)();
 export const hdri: E["hdri"] = /* @__PURE__ */ (() => sources.hdri)();
 export const studio: E["studio"] = /* @__PURE__ */ (() => sources.studio)();
