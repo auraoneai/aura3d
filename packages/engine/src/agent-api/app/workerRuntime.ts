@@ -982,7 +982,8 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
   const appReport = (): AuraWorkerFrameResult["report"] => {
     if (reportFrames++ % REPORT_SAMPLE_FRAMES !== 0) return undefined;
     try {
-      const { postprocess, environment } = (renderer as { readonly diagnostics: AuraRendererDiagnosticReport }).diagnostics;
+      // The app adds these two sections to its renderer's own report.
+      const { postprocess, environment } = (renderApp()?.diagnostics().renderer ?? (renderer as { readonly diagnostics: Partial<AuraRendererDiagnosticReport> }).diagnostics);
       if (!postprocess || !environment) return undefined;
       const text = JSON.stringify({ postprocess, environment });
       if (text === sentReport) return undefined;

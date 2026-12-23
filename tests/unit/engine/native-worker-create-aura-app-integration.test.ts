@@ -479,7 +479,8 @@ describe("createAuraApp worker integration", () => {
 
   it("shows the post-processing and environment the worker's renderer reports", async () => {
     const f = fixture();
-    (f.renderer as unknown as { diagnostics: object }).diagnostics = { postprocess: { runtimeStatus: "active", actualPasses: ["bloom"] }, environment: { enabled: true, preset: "studio" } };
+    // As in the packaged worker: the renderer's own report lacks both sections, its app's diagnostics have them.
+    Object.assign(f.renderer, { app: { diagnostics: () => ({ renderer: { postprocess: { runtimeStatus: "active", actualPasses: ["bloom"] }, environment: { enabled: true, preset: "studio" } } }) } });
     const app = createAuraApp(f.canvas as unknown as HTMLCanvasElement, { scene: makeScene("report"), autoStart: false, worker: { createWorker: f.createWorker } });
     await app.readyStrict();
     expect(app.diagnostics().renderer?.environment.preset).toBeUndefined();
