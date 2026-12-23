@@ -359,7 +359,7 @@ Shadow options on any shadow-casting light (`shadow: { softness, filter, fit, ma
 
 - **`shadows.vsm`** needs a shadow-casting directional light (`SHADOW_VSM_NO_SUN` otherwise). A moving caster redraws only
   the pages it touches, drawn once per level, and the coarse levels refresh moving casters every few frames. In Patrol
-  Wing, Roadster Rush and Iron Crown (colosseum venue) it cost 0 to 2% of the frame over the default cascades on an Apple
+  Wing, Roadster Rush and Iron Crown (colosseum venue) it cost between nothing and 4% of the frame over the default cascades on an Apple
   M6 (6.5.2). Put the builder in the scene, or add it to a running app with `app.nodes.add(shadows.vsm(...))`: its
   deprecated `postPass` only copies the frame and draws no shadow (`SHADOW_VSM_POST_PASS_INERT`). `enabled: false` keeps
   the node and uses the cascades. It also caches a fixed
