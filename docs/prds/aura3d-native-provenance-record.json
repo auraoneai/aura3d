@@ -601,6 +601,884 @@
       "disposition": "false-positive",
       "reviewer": "agent (owner-delegated, 2026-11-02)",
       "note": "The word 'Captured' is about serialisation: the listed property names are fields that AnimationAction.serialize() records in its `blend` block, not material captured from another project. The names are Aura's own AnimationAction state. Reviewed 2026-11-30 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "embedded-data",
+      "detail": "Large numeric table requires provenance review",
+      "paths": [
+        "package/dist/HTJ2KTables.js",
+        "package/dist/assets/HTJ2KTables.js",
+        "packages/assets/src/HTJ2KTables.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "The two HTJ2K cleanup-pass code tables of ITU-T T.814 (Annex C, Tables C.1 and C.2), transcribed as in OpenJPH table0.h and table1.h: all 3,108 and 2,506 values equal the upstream files. Upstream: aous72/OpenJPH (https://github.com/aous72/OpenJPH at 27f647d8ef49, BSD-2-Clause, Copyright (c) 2019, Aous Naman). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/assets and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "embedded-data",
+      "detail": "Large numeric table requires provenance review",
+      "paths": [
+        "package/dist/ObjectDocument.js",
+        "package/dist/assets/ObjectDocument.js",
+        "packages/assets/src/ObjectDocument.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "Vertex and face index tables of the four polyhedra used when loading three.js object documents. The icosahedron and dodecahedron index tables equal those in three.js IcosahedronGeometry.js and DodecahedronGeometry.js, including order, so this is treated as three.js material; the notice was missing before 6.5.1. Upstream: mrdoob/three.js (https://github.com/mrdoob/three.js at 21a2e131ee58, MIT, Copyright © 2010-2026 three.js authors). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/assets and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "embedded-data",
+      "detail": "Large numeric table requires provenance review",
+      "paths": [
+        "package/dist/assets/loaders/UltraHDRGainMap.js",
+        "package/dist/loaders/UltraHDRGainMap.js",
+        "packages/assets/src/loaders/UltraHDRGainMap.ts"
+      ],
+      "disposition": "standardized-equation",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "JPEG_ZIGZAG: the 64-entry zigzag coefficient order of the JPEG standard (ITU-T T.81, Figure A.6), which every JPEG decoder needs. The decoder around it is Aura3D code and builds its cosine table from the DCT formula. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "embedded-data",
+      "detail": "Base64 block 1: 16116 decoded bytes require provenance review",
+      "paths": [
+        "package/dist/assets/fonts/notoSansLatin1.d.ts",
+        "package/dist/assets/fonts/notoSansLatin1.js",
+        "package/dist/fonts/notoSansLatin1.d.ts",
+        "package/dist/fonts/notoSansLatin1.js",
+        "packages/assets/src/fonts/notoSansLatin1.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "Noto Sans Regular reduced to Latin-1 and without hinting, embedded as base64 for 3D text; its SHA-256 (7cd5ac7bf943...) was recomputed and equals the one in vendor/fonts/noto-sans/provenance.json. The Open Font License allows bundling with software when the notice and licence are included; Noto Sans declares no reserved font name. Upstream: notofonts/latin-greek-cyrillic (https://github.com/notofonts/latin-greek-cyrillic at 2c06cdbe75ce, OFL-1.1, Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/assets and @aura3d/engine. @aura3d/assets also ships vendor/fonts/noto-sans/OFL.txt. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "Readcheck thresholds, Foley and score-bed recipes (ported from Python to TypeScript), explainer overlay algorithms, thumbnail checks and repository ingestion. No demo scenes, images or audio are included.",
+      "paths": [
+        "package/THIRD_PARTY_NOTICES.md",
+        "packages/create-aura3d/THIRD_PARTY_NOTICES.md"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "Entry of the generated notices file that describes what the animation-studio template takes from explainer-video. Upstream: doorlessai/explainer-video (https://github.com/doorlessai/explainer-video at 54a75ec737d3, MIT, Copyright (c) 2026 Crazy Mei (@CrazyKaomei / github.com/kaomei)). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of create-aura3d and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "are ported from the MIT `explainer-video` readcheck; the per-aspect safe zones are Aura3D's",
+      "paths": [
+        "package/templates/animation-studio/src/readcheck/core.ts",
+        "packages/create-aura3d/templates/animation-studio/src/readcheck/core.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "Four numeric thresholds (14 px edge pad, alpha 0.45 and 0.55, overlap 0.32), equal to those in core/render/readcheck.mjs upstream; the checker code is TypeScript written for the template. Upstream: doorlessai/explainer-video (https://github.com/doorlessai/explainer-video at 54a75ec737d3, MIT, Copyright (c) 2026 Crazy Mei (@CrazyKaomei / github.com/kaomei)). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of create-aura3d and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "Adapted from `metals/14_forged_layered_damascus_billet.glsl` (MIT).",
+      "paths": [
+        "package/dist/engine/agent-api/nodes/proceduralStudies.d.ts",
+        "package/dist/engine/agent-api/nodes/proceduralStudies.js",
+        "packages/engine/src/agent-api/nodes/proceduralStudies.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "damascusNode: folded steel bands as a 3D shader-graph node in object space, after the Damascus billet study. Upstream: gokayfem/glsl-studies (https://github.com/gokayfem/glsl-studies at fbd8580b87b6, MIT, Copyright (c) 2026 Gökay Aydoğan). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "angle changes across the surface. Adapted from `materials/10_opal.glsl` (MIT).",
+      "paths": [
+        "package/dist/engine/agent-api/nodes/proceduralStudies.d.ts",
+        "package/dist/engine/agent-api/nodes/proceduralStudies.js",
+        "packages/engine/src/agent-api/nodes/proceduralStudies.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "opalNode: view-dependent colour flashes from two tilted cell lattices, a shorter shader-graph version of the opal study (materials/animated/10_opal.glsl upstream). Upstream: gokayfem/glsl-studies (https://github.com/gokayfem/glsl-studies at fbd8580b87b6, MIT, Copyright (c) 2026 Gökay Aydoğan). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "Adapted from `wear/05_copper_verdigris_runoff.glsl` (MIT).",
+      "paths": [
+        "package/dist/ProceduralMicrostructureTextures.d.ts",
+        "package/dist/ProceduralMicrostructureTextures.js",
+        "package/dist/engine/agent-api/nodes/proceduralStudies.d.ts",
+        "package/dist/engine/agent-api/nodes/proceduralStudies.js",
+        "package/dist/rendering/ProceduralMicrostructureTextures.d.ts",
+        "package/dist/rendering/ProceduralMicrostructureTextures.js",
+        "packages/engine/src/agent-api/nodes/proceduralStudies.ts",
+        "packages/rendering/src/ProceduralMicrostructureTextures.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "verdigrisPatinaRoughness (texture baker, packages/rendering) and patinaNode (shader-graph node, packages/engine): oxide patches with vertical runoff streaks, after the verdigris study. Upstream: gokayfem/glsl-studies (https://github.com/gokayfem/glsl-studies at fbd8580b87b6, MIT, Copyright (c) 2026 Gökay Aydoğan). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "Adapted from `liquids/14_rain_rings_on_a_pond.glsl` (MIT).",
+      "paths": [
+        "package/dist/engine/agent-api/nodes/proceduralStudies.d.ts",
+        "package/dist/engine/agent-api/nodes/proceduralStudies.js",
+        "packages/engine/src/agent-api/nodes/proceduralStudies.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "rainRipplesNode: expanding rings from jittered drop cells, after the rain-rings study. Upstream: gokayfem/glsl-studies (https://github.com/gokayfem/glsl-studies at fbd8580b87b6, MIT, Copyright (c) 2026 Gökay Aydoğan). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "sky dome material adapted from MIT `patch/stylised-sky` & Eanpa Sky (zero external textures).",
+      "paths": [
+        "package/dist/engine/agent-api/packs/stylisedSky.d.ts",
+        "package/dist/engine/agent-api/packs/stylisedSky.js",
+        "packages/engine/src/agent-api/packs/stylisedSky.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "createStylisedSkyMaterial wraps the stylised-sky shader sources of packages/rendering in an Aura3D custom material; the adapted code itself is in StylisedSkyShader.ts. Upstream: patch/stylised-sky (https://git.patch.gg/patch/stylised-sky.git at d69bc5c9112e, MIT, Copyright (c) 2026 Patch); SkyeShark/Eanpa-Sky (https://github.com/SkyeShark/Eanpa-Sky at a197d3dc4257, MIT, Copyright (c) 2026 SkyeShark). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "fire material adapted from MIT `patch/fire` (zero textures, zero external assets).",
+      "paths": [
+        "package/dist/engine/agent-api/packs/volumetricFire.d.ts",
+        "package/dist/engine/agent-api/packs/volumetricFire.js",
+        "packages/engine/src/agent-api/packs/volumetricFire.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "createVolumetricFireMaterial wraps the fire shader sources and presets of packages/rendering in an Aura3D custom material. Upstream: patch/fire (https://git.patch.gg/patch/fire.git at 4d6ee79b7bce, MIT, Copyright (c) 2026 Patch). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "Adapted from MIT-licensed open-source systems into tier-0 deterministic TypeScript with zero external dependencies:",
+      "paths": [
+        "package/dist/destruction/AvbdDestruction.d.ts",
+        "package/dist/destruction/AvbdDestruction.js",
+        "package/dist/physics/destruction/AvbdDestruction.d.ts",
+        "package/dist/physics/destruction/AvbdDestruction.js",
+        "packages/physics/src/destruction/AvbdDestruction.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "File header of the structure solver and mesh slicer; the two sources are named on the next lines. Upstream: sbobyn/three-avbd (https://github.com/sbobyn/three-avbd at 40e4db872220, MIT, Copyright (c) 2026 Steven Bobyn); savant117/avbd-demo3d (https://github.com/savant117/avbd-demo3d at 7701bd427d55, MIT, Copyright (c) 2025 Chris Giles); blendi/slice-anything (https://git.patch.gg/blendi/slice-anything.git at 7f7a4035bd04, MIT, Copyright (c) 2026 Patch). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/physics and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "- `AvbdStructureSolver`: adapted from `sbobyn/three-avbd` (MIT License) — 3D Augmented Vertex Block Descent",
+      "paths": [
+        "package/dist/destruction/AvbdDestruction.d.ts",
+        "package/dist/destruction/AvbdDestruction.js",
+        "package/dist/physics/destruction/AvbdDestruction.d.ts",
+        "package/dist/physics/destruction/AvbdDestruction.js",
+        "packages/physics/src/destruction/AvbdDestruction.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "Augmented Vertex Block Descent solver for blocks and breakable welds, rewritten in TypeScript after three-avbd (5% of 10-token runs match), which itself ports Chris Giles' AVBD demo, so both notices ship. Upstream: sbobyn/three-avbd (https://github.com/sbobyn/three-avbd at 40e4db872220, MIT, Copyright (c) 2026 Steven Bobyn); savant117/avbd-demo3d (https://github.com/savant117/avbd-demo3d at 7701bd427d55, MIT, Copyright (c) 2025 Chris Giles). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/physics and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "- `sliceMeshByPlane`: adapted from `blendi/slice-anything` (MIT License) — exact triangle mesh plane-clipping",
+      "paths": [
+        "package/dist/destruction/AvbdDestruction.d.ts",
+        "package/dist/destruction/AvbdDestruction.js",
+        "package/dist/physics/destruction/AvbdDestruction.d.ts",
+        "package/dist/physics/destruction/AvbdDestruction.js",
+        "packages/physics/src/destruction/AvbdDestruction.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "Plane clipping of a triangle mesh with loop chaining, ear-clipped caps and cap UVs, rewritten in TypeScript (1% of 10-token runs match). Upstream: blendi/slice-anything (https://git.patch.gg/blendi/slice-anything.git at 7f7a4035bd04, MIT, Copyright (c) 2026 Patch). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/physics and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "Adapted from `dgreenheck/threejs-particle-fluids` (MIT License) into tier-0 deterministic TypeScript",
+      "paths": [
+        "package/dist/fluids/PbfParticleFluids.d.ts",
+        "package/dist/fluids/PbfParticleFluids.js",
+        "package/dist/physics/fluids/PbfParticleFluids.d.ts",
+        "package/dist/physics/fluids/PbfParticleFluids.js",
+        "packages/physics/src/fluids/PbfParticleFluids.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "Position-based fluid, jelly and smoke particle solver on the CPU with the published Poly6 and Spiky kernels (Macklin and Muller 2013), after the upstream solver (6% of 10-token runs match). No upstream demo meshes are included. Upstream: dgreenheck/threejs-particle-fluids (https://github.com/dgreenheck/threejs-particle-fluids at 26ebfd2985dd, MIT, Copyright (c) 2026 Daniel Greenheck). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/physics and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "- Copyright (c) 2026 Victor Zakharov (threejs-nanites: vendor/nanite-lib and the code in src/ adapted from it)",
+      "paths": [
+        "package/THIRD_PARTY_NOTICES.md",
+        "packages/rendering/THIRD_PARTY_NOTICES.md"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "A copyright line of patch/forests, reproduced word for word in the generated notices file as the MIT licence requires. Upstream: patch/forests (https://git.patch.gg/patch/forests.git at 0592f27271ad, MIT, Copyright (c) 2026 Victor Zakharov (threejs-nanites: vendor/nanite-lib and the code in src/ adapted from it)). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "- Copyright (c) 2026 Humpalumps (Ultra Elements, in lib/ultra-elements, and elements.js, adapted from it)",
+      "paths": [
+        "package/THIRD_PARTY_NOTICES.md",
+        "packages/rendering/THIRD_PARTY_NOTICES.md"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "A copyright line of patch/elements, reproduced word for word in the generated notices file as the MIT licence requires. Upstream: patch/elements (https://git.patch.gg/patch/elements.git at 46c41423a0bc, MIT, Copyright (c) 2026 Patch). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "6.1.5 procedural surface microstructures (adapted from MIT-licensed glsl-studies; see THIRD_PARTY_NOTICES.md).",
+      "paths": [
+        "packages/rendering/src/ProceduralMaterialTextures.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "Comment above the list of texture kinds that names the bakers in ProceduralMicrostructureTextures.ts. This file only dispatches to them. Upstream: gokayfem/glsl-studies (https://github.com/gokayfem/glsl-studies at fbd8580b87b6, MIT, Copyright (c) 2026 Gökay Aydoğan). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "microstructure generators adapted from MIT-licensed procedural graphics",
+      "paths": [
+        "package/dist/ProceduralMicrostructureTextures.d.ts",
+        "package/dist/ProceduralMicrostructureTextures.js",
+        "package/dist/rendering/ProceduralMicrostructureTextures.d.ts",
+        "package/dist/rendering/ProceduralMicrostructureTextures.js",
+        "packages/rendering/src/ProceduralMicrostructureTextures.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "File header of the CPU microstructure bakers: nine surface patterns rewritten in TypeScript as seamless tiles after the GLSL studies named above each function (0.3% of 10-token runs match upstream; the pattern ideas and constants follow it). Upstream: gokayfem/glsl-studies (https://github.com/gokayfem/glsl-studies at fbd8580b87b6, MIT, Copyright (c) 2026 Gökay Aydoğan). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "Adapted from `metals/03_metallic_flake_clearcoat_car_paint.glsl` (MIT).",
+      "paths": [
+        "package/dist/ProceduralMicrostructureTextures.d.ts",
+        "package/dist/ProceduralMicrostructureTextures.js",
+        "package/dist/rendering/ProceduralMicrostructureTextures.d.ts",
+        "package/dist/rendering/ProceduralMicrostructureTextures.js",
+        "packages/rendering/src/ProceduralMicrostructureTextures.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "carPaintFlakesNormal: toroidal Voronoi platelets with a random tilt per flake plus an orange-peel wave, written to a normal map after the car-paint study. Upstream: gokayfem/glsl-studies (https://github.com/gokayfem/glsl-studies at fbd8580b87b6, MIT, Copyright (c) 2026 Gökay Aydoğan). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "Adapted from `metals/14_forged_layered_damascus_billet.glsl` & `materials/19_damascus.glsl` (MIT).",
+      "paths": [
+        "package/dist/ProceduralMicrostructureTextures.d.ts",
+        "package/dist/ProceduralMicrostructureTextures.js",
+        "package/dist/rendering/ProceduralMicrostructureTextures.d.ts",
+        "package/dist/rendering/ProceduralMicrostructureTextures.js",
+        "packages/rendering/src/ProceduralMicrostructureTextures.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "damascusSteelRoughness: folded steel bands from domain-warped noise plus hammer dimples, written to a roughness map after the two Damascus studies (materials/19 is at materials/animated/19 upstream). Upstream: gokayfem/glsl-studies (https://github.com/gokayfem/glsl-studies at fbd8580b87b6, MIT, Copyright (c) 2026 Gökay Aydoğan). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "Adapted from `metals/02_galvanized_zinc_spangle.glsl` (MIT).",
+      "paths": [
+        "package/dist/ProceduralMicrostructureTextures.d.ts",
+        "package/dist/ProceduralMicrostructureTextures.js",
+        "package/dist/rendering/ProceduralMicrostructureTextures.d.ts",
+        "package/dist/rendering/ProceduralMicrostructureTextures.js",
+        "packages/rendering/src/ProceduralMicrostructureTextures.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "galvanizedZincRoughness: Voronoi zinc grains with an orientation per grain, dendrite lines and seams, after the zinc spangle study. Upstream: gokayfem/glsl-studies (https://github.com/gokayfem/glsl-studies at fbd8580b87b6, MIT, Copyright (c) 2026 Gökay Aydoğan). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "Adapted from `metals/01_radial_turned_brushed_aluminum.glsl` (MIT).",
+      "paths": [
+        "package/dist/ProceduralMicrostructureTextures.d.ts",
+        "package/dist/ProceduralMicrostructureTextures.js",
+        "package/dist/rendering/ProceduralMicrostructureTextures.d.ts",
+        "package/dist/rendering/ProceduralMicrostructureTextures.js",
+        "packages/rendering/src/ProceduralMicrostructureTextures.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "radialBrushedAnisotropy: tangential brush direction and concentric grooves around the tile centre, after the turned-aluminium study. Upstream: gokayfem/glsl-studies (https://github.com/gokayfem/glsl-studies at fbd8580b87b6, MIT, Copyright (c) 2026 Gökay Aydoğan). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "Adapted from `metals/06_powder_coat_orange_peel_texture.glsl` (MIT).",
+      "paths": [
+        "package/dist/ProceduralMicrostructureTextures.d.ts",
+        "package/dist/ProceduralMicrostructureTextures.js",
+        "package/dist/rendering/ProceduralMicrostructureTextures.d.ts",
+        "package/dist/rendering/ProceduralMicrostructureTextures.js",
+        "packages/rendering/src/ProceduralMicrostructureTextures.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "powderCoatNormal: two bands of rounded dimples turned into a normal map, after the powder-coat study. Upstream: gokayfem/glsl-studies (https://github.com/gokayfem/glsl-studies at fbd8580b87b6, MIT, Copyright (c) 2026 Gökay Aydoğan). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "Adapted from `metals/05_sand_cast_iron_stipple_and_parting_line.glsl` (MIT).",
+      "paths": [
+        "package/dist/ProceduralMicrostructureTextures.d.ts",
+        "package/dist/ProceduralMicrostructureTextures.js",
+        "package/dist/rendering/ProceduralMicrostructureTextures.d.ts",
+        "package/dist/rendering/ProceduralMicrostructureTextures.js",
+        "packages/rendering/src/ProceduralMicrostructureTextures.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "castIronNormal: sand grain, Voronoi grit and scattered pits turned into a normal map, after the sand-cast iron study. Upstream: gokayfem/glsl-studies (https://github.com/gokayfem/glsl-studies at fbd8580b87b6, MIT, Copyright (c) 2026 Gökay Aydoğan). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "Adapted from `materials/animated/15_leather.glsl` (MIT).",
+      "paths": [
+        "package/dist/ProceduralMicrostructureTextures.d.ts",
+        "package/dist/ProceduralMicrostructureTextures.js",
+        "package/dist/rendering/ProceduralMicrostructureTextures.d.ts",
+        "package/dist/rendering/ProceduralMicrostructureTextures.js",
+        "packages/rendering/src/ProceduralMicrostructureTextures.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "tooledLeatherNormal: domain-warped Voronoi pebbles with creases, after the leather study. Upstream: gokayfem/glsl-studies (https://github.com/gokayfem/glsl-studies at fbd8580b87b6, MIT, Copyright (c) 2026 Gökay Aydoğan). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "Adapted from `urban/01_asphalt_aggregate_and_tar_crack.glsl` (MIT).",
+      "paths": [
+        "package/dist/ProceduralMicrostructureTextures.d.ts",
+        "package/dist/ProceduralMicrostructureTextures.js",
+        "package/dist/rendering/ProceduralMicrostructureTextures.d.ts",
+        "package/dist/rendering/ProceduralMicrostructureTextures.js",
+        "packages/rendering/src/ProceduralMicrostructureTextures.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "asphaltAggregateNormal: two scales of Voronoi stones in tar turned into a normal map, after the asphalt study. Upstream: gokayfem/glsl-studies (https://github.com/gokayfem/glsl-studies at fbd8580b87b6, MIT, Copyright (c) 2026 Gökay Aydoğan). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "(EGSR 2020), adapted from MIT-licensed atmosphere implementations",
+      "paths": [
+        "package/dist/atmosphere/HillaireAtmosphere.d.ts",
+        "package/dist/atmosphere/HillaireAtmosphere.js",
+        "package/dist/rendering/atmosphere/HillaireAtmosphere.d.ts",
+        "package/dist/rendering/atmosphere/HillaireAtmosphere.js",
+        "packages/rendering/src/atmosphere/HillaireAtmosphere.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "Sky atmosphere from the equations of Hillaire, EGSR 2020, written as GLSL and WGSL with the three named implementations as references (under 2% of 10-token runs match any of them). Upstream: pmndrs/sky (https://github.com/pmndrs/sky at 6bae2d7384c3, MIT, Copyright (c) 2026 Dennis Smolek); takram-design-engineering/three-geospatial (https://github.com/takram-design-engineering/three-geospatial at b012ad06d858, MIT, Copyright (c) 2024 Shota Matsuda); nagoya0/webgpu-skyscape (https://github.com/nagoya0/webgpu-skyscape at 322e9feac962, MIT, Copyright (c) 2026 nagoya0). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "Adapted from `patch/stylised-sky` (https://git.patch.gg/patch/stylised-sky.git), MIT License,",
+      "paths": [
+        "package/dist/atmosphere/StylisedSkyShader.d.ts",
+        "package/dist/atmosphere/StylisedSkyShader.js",
+        "package/dist/rendering/atmosphere/StylisedSkyShader.d.ts",
+        "package/dist/rendering/atmosphere/StylisedSkyShader.js",
+        "packages/rendering/src/atmosphere/StylisedSkyShader.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "Sky shader with day arc, palette, cumulus march, cirrus, stars and moon, ported to GLSL and WGSL and extended with weather states (11% of 10-token runs and 41 of 45 constants match upstream). Upstream: patch/stylised-sky (https://git.patch.gg/patch/stylised-sky.git at d69bc5c9112e, MIT, Copyright (c) 2026 Patch); SkyeShark/Eanpa-Sky (https://github.com/SkyeShark/Eanpa-Sky at a197d3dc4257, MIT, Copyright (c) 2026 SkyeShark). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "Pure-CPU deterministic tiling 2D weather map baker adapted from `patch/stylised-sky`:",
+      "paths": [
+        "package/dist/atmosphere/StylisedSkyShader.d.ts",
+        "package/dist/atmosphere/StylisedSkyShader.js",
+        "package/dist/rendering/atmosphere/StylisedSkyShader.d.ts",
+        "package/dist/rendering/atmosphere/StylisedSkyShader.js",
+        "packages/rendering/src/atmosphere/StylisedSkyShader.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "bakeStylisedSkyWeatherMap: four tiling noise channels (coverage, puffs, cirrus, erosion) baked on the CPU with the upstream cell counts. No upstream texture is included. Upstream: patch/stylised-sky (https://git.patch.gg/patch/stylised-sky.git at d69bc5c9112e, MIT, Copyright (c) 2026 Patch); SkyeShark/Eanpa-Sky (https://github.com/SkyeShark/Eanpa-Sky at a197d3dc4257, MIT, Copyright (c) 2026 SkyeShark). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "adapted from `patch/stylised-sky`'s `bakeErosion`.",
+      "paths": [
+        "package/dist/atmosphere/StylisedSkyShader.d.ts",
+        "package/dist/atmosphere/StylisedSkyShader.js",
+        "package/dist/rendering/atmosphere/StylisedSkyShader.d.ts",
+        "package/dist/rendering/atmosphere/StylisedSkyShader.js",
+        "packages/rendering/src/atmosphere/StylisedSkyShader.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "bakeStylisedSkyErosionVolume: three octaves of tiling value noise in a small 3D volume, ported from the upstream function. Upstream: patch/stylised-sky (https://git.patch.gg/patch/stylised-sky.git at d69bc5c9112e, MIT, Copyright (c) 2026 Patch); SkyeShark/Eanpa-Sky (https://github.com/SkyeShark/Eanpa-Sky at a197d3dc4257, MIT, Copyright (c) 2026 SkyeShark). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "Adapted from verified MIT-licensed volumetric cloud architectures:",
+      "paths": [
+        "package/dist/atmosphere/VolumetricClouds.d.ts",
+        "package/dist/atmosphere/VolumetricClouds.js",
+        "package/dist/rendering/atmosphere/VolumetricClouds.d.ts",
+        "package/dist/rendering/atmosphere/VolumetricClouds.js",
+        "packages/rendering/src/atmosphere/VolumetricClouds.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "Volumetric cloud march, Beer shadow map and light shafts written as GLSL and WGSL, with the four named implementations as references (about 1% of 10-token runs match or less). Noise is computed; no upstream textures are included. Upstream: patch/clouds (https://git.patch.gg/patch/clouds.git at 081976a44fb3, MIT, Copyright (c) 2026 Patch); nagoya0/webgpu-skyscape (https://github.com/nagoya0/webgpu-skyscape at 322e9feac962, MIT, Copyright (c) 2026 nagoya0); takram-design-engineering/three-geospatial (https://github.com/takram-design-engineering/three-geospatial at b012ad06d858, MIT, Copyright (c) 2024 Shota Matsuda); CK42BB/procedural-clouds-threejs (https://github.com/CK42BB/procedural-clouds-threejs at fb4a1b22c1a0, MIT, Copyright (c) 2026 Kingsley). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "- DDGI probe architecture & Chebyshev visibility weighting adapted from `pmndrs/gi` (MIT License)",
+      "paths": [
+        "package/dist/lighting/DiffuseGI.d.ts",
+        "package/dist/lighting/DiffuseGI.js",
+        "package/dist/rendering/lighting/DiffuseGI.d.ts",
+        "package/dist/rendering/lighting/DiffuseGI.js",
+        "packages/rendering/src/lighting/DiffuseGI.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "Irradiance probe volume with octahedral irradiance and Chebyshev visibility after Majercik et al. 2019/2021, following the pmndrs/gi layout (3% of 10-token runs match). Upstream: pmndrs/gi (https://github.com/pmndrs/gi at 1f05d5dc21c6, MIT, Copyright (c) 2026 Dennis Smolek). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "- SSGI raymarch & edge-preserving denoiser adapted from `0beqz/realism-effects` (MIT License)",
+      "paths": [
+        "package/dist/lighting/DiffuseGI.d.ts",
+        "package/dist/lighting/DiffuseGI.js",
+        "package/dist/rendering/lighting/DiffuseGI.d.ts",
+        "package/dist/rendering/lighting/DiffuseGI.js",
+        "packages/rendering/src/lighting/DiffuseGI.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "Screen-space GI march and edge-preserving denoise used as the WebGL2 fallback, written after realism-effects (0.2% of 10-token runs match). Upstream: 0beqz/realism-effects (https://github.com/0beqz/realism-effects at 061daeaefb77, MIT, Copyright (c) 2023 0beqz). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "and variance/histogram-preserving blending: adapted from Eric Heitz &",
+      "paths": [
+        "package/dist/materials/HexTilingAndSpom.d.ts",
+        "package/dist/materials/HexTilingAndSpom.js",
+        "package/dist/rendering/materials/HexTilingAndSpom.d.ts",
+        "package/dist/rendering/materials/HexTilingAndSpom.js",
+        "packages/rendering/src/materials/HexTilingAndSpom.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "Three-tap hex tiling with the variance-preserving blend published by Heitz and Neyret (HPG 2018), following the MaterialX mx_hextiledimage node (0.2% of 10-token runs match). Upstream: AcademySoftwareFoundation/MaterialX (https://github.com/AcademySoftwareFoundation/MaterialX at ec763bc3b47c, Apache-2.0). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "virtual interior sash windows: adapted from `w1379/Edinburgh-Through-the-Lens`",
+      "paths": [
+        "package/dist/materials/WetUrbanShaders.d.ts",
+        "package/dist/materials/WetUrbanShaders.js",
+        "package/dist/rendering/materials/WetUrbanShaders.d.ts",
+        "package/dist/rendering/materials/WetUrbanShaders.js",
+        "packages/rendering/src/materials/WetUrbanShaders.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "Wet street, runoff weathering and window-interior shaders for GLSL and WGSL. The effect recipes and constants follow the upstream Blender Python code; none of its shaders or text is copied (0.1% of 10-token runs match). Only the MIT code is used, not the CC BY 4.0 models, renders or film. Upstream: w1379/Edinburgh-Through-the-Lens (https://github.com/w1379/Edinburgh-Through-the-Lens at 1bc516634d71, MIT, Copyright (c) 2026 Edinburgh Through the Lens contributors). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "- `painted-valley`: adapted from `blendi/painted-valley` (MIT License)",
+      "paths": [
+        "package/dist/post/StylizedLooksShaders.d.ts",
+        "package/dist/post/StylizedLooksShaders.js",
+        "package/dist/rendering/post/StylizedLooksShaders.d.ts",
+        "package/dist/rendering/post/StylizedLooksShaders.js",
+        "packages/rendering/src/post/StylizedLooksShaders.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "The painted-valley post look: world-anchored brush strokes in GLSL and WGSL, after the upstream shader (1% of 10-token runs match). Its CC0 art is not included. Upstream: blendi/painted-valley (https://git.patch.gg/blendi/painted-valley.git at e523a37e6c86, MIT, Copyright (c) 2026 Patch). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "- `oil-paint`: adapted from `blendi/oil-paint` (MIT License)",
+      "paths": [
+        "package/dist/post/StylizedLooksShaders.d.ts",
+        "package/dist/post/StylizedLooksShaders.js",
+        "package/dist/rendering/post/StylizedLooksShaders.d.ts",
+        "package/dist/rendering/post/StylizedLooksShaders.js",
+        "packages/rendering/src/post/StylizedLooksShaders.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "The oil-paint post look in GLSL and WGSL, after the upstream shader (0.3% of 10-token runs match). Its CC0 art is not included. Upstream: blendi/oil-paint (https://git.patch.gg/blendi/oil-paint.git at 804c65fa3a6c, MIT, Copyright (c) 2026 Patch). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "- `watercolour`: adapted from `blendi/watercolour` (MIT License)",
+      "paths": [
+        "package/dist/post/StylizedLooksShaders.d.ts",
+        "package/dist/post/StylizedLooksShaders.js",
+        "package/dist/rendering/post/StylizedLooksShaders.d.ts",
+        "package/dist/rendering/post/StylizedLooksShaders.js",
+        "packages/rendering/src/post/StylizedLooksShaders.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "The watercolour post look in GLSL and WGSL, after the upstream shader (0.5% of 10-token runs match). Its CC0 art is not included. Upstream: blendi/watercolour (https://git.patch.gg/blendi/watercolour.git at 713908667b25, MIT, Copyright (c) 2026 Patch). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "- `bodycam`: adapted from `blendi/quarantine` (`src/lens.js`, MIT License)",
+      "paths": [
+        "package/dist/post/StylizedLooksShaders.d.ts",
+        "package/dist/post/StylizedLooksShaders.js",
+        "package/dist/rendering/post/StylizedLooksShaders.d.ts",
+        "package/dist/rendering/post/StylizedLooksShaders.js",
+        "packages/rendering/src/post/StylizedLooksShaders.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "The body-camera lens pass (fisheye, vignette, sensor noise), after src/lens.js upstream (1% of 10-token runs match). The upstream art and sound are not included. Upstream: blendi/quarantine (https://git.patch.gg/blendi/quarantine.git at cff0f6d97f61, MIT, Copyright (c) 2026 Patch). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "- `retro-dither`: adapted from `blendi/meadow-blade` (`src/render/retro.ts`, MIT License)",
+      "paths": [
+        "package/dist/post/StylizedLooksShaders.d.ts",
+        "package/dist/post/StylizedLooksShaders.js",
+        "package/dist/rendering/post/StylizedLooksShaders.d.ts",
+        "package/dist/rendering/post/StylizedLooksShaders.js",
+        "packages/rendering/src/post/StylizedLooksShaders.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "The low-resolution ordered-dither pass, after src/render/retro.ts upstream (0.4% of 10-token runs match). Upstream: blendi/meadow-blade (https://git.patch.gg/blendi/meadow-blade.git at e42996265433, MIT, Copyright (c) 2026 Patch). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "(adapted from MIT `w1379/Edinburgh-Through-the-Lens/lens.py`).",
+      "paths": [
+        "package/dist/post/StylizedLooksShaders.d.ts",
+        "package/dist/post/StylizedLooksShaders.js",
+        "package/dist/rendering/post/StylizedLooksShaders.d.ts",
+        "package/dist/rendering/post/StylizedLooksShaders.js",
+        "packages/rendering/src/post/StylizedLooksShaders.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "computeShiftProjectionMatrix: adds a lens-shift term to a projection matrix, the same operation upstream sets up through camera shift. Upstream: w1379/Edinburgh-Through-the-Lens (https://github.com/w1379/Edinburgh-Through-the-Lens at 1bc516634d71, MIT, Copyright (c) 2026 Edinburgh Through the Lens contributors). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "- GT-VBAO bitmask algorithm adapted from `norio/three-gtvbao` (MIT License) &",
+      "paths": [
+        "package/dist/post/VisibilityBitmaskAO.d.ts",
+        "package/dist/post/VisibilityBitmaskAO.js",
+        "package/dist/rendering/post/VisibilityBitmaskAO.d.ts",
+        "package/dist/rendering/post/VisibilityBitmaskAO.js",
+        "packages/rendering/src/post/VisibilityBitmaskAO.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "Visibility-bitmask ambient occlusion after Therrien and Levesque 2023, following three-gtvbao (0.1% of 10-token runs match). The notice also passes on the origins that licence file names (three.js, SSRT3, GT-VBAO, XeGTAO). Upstream: norio/three-gtvbao (https://github.com/norio/three-gtvbao at 4974ee2173cd, MIT, Copyright (c) 2026 norio). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "- Bilateral spatial denoise & multi-bounce curve adapted from `andrewslabmd/n8ao-webgpu` (CC0-1.0)",
+      "paths": [
+        "package/dist/post/VisibilityBitmaskAO.d.ts",
+        "package/dist/post/VisibilityBitmaskAO.js",
+        "package/dist/rendering/post/VisibilityBitmaskAO.d.ts",
+        "package/dist/rendering/post/VisibilityBitmaskAO.js",
+        "packages/rendering/src/post/VisibilityBitmaskAO.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "Depth-aware blur and multi-bounce curve in the style of N8AO; no 10-token run matches and its blue-noise asset is not included. Upstream: andrewslabmd/n8ao-webgpu (https://github.com/andrewslabmd/n8ao-webgpu at edb14996e791, CC0-1.0). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "Adapted from MIT-licensed open-source systems into native dual WebGPU (WGSL) + WebGL2 (GLSL 300 es)",
+      "paths": [
+        "package/dist/rendering/vfx/ClothAndSlashVfx.d.ts",
+        "package/dist/rendering/vfx/ClothAndSlashVfx.js",
+        "package/dist/vfx/ClothAndSlashVfx.d.ts",
+        "package/dist/vfx/ClothAndSlashVfx.js",
+        "packages/rendering/src/vfx/ClothAndSlashVfx.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "File header of the cloth, slash ribbon, soft-particle and spell effects; the sources are named on the next lines. Upstream: bandinopla/three-simplecloth (https://github.com/bandinopla/three-simplecloth at f829b8d8f633, MIT, Copyright 2026 bandinopla); sparklecatta-lang/XSXB-Slash (https://github.com/sparklecatta-lang/XSXB-Slash at d3c23c846761, MIT, Copyright (c) 2026 sparklecatta-lang); majidmanzarpour/threejs-game-skills (https://github.com/majidmanzarpour/threejs-game-skills at def2d5b2525b, MIT, Copyright (c) 2026 Majid Manzarpour); patch/elements (https://git.patch.gg/patch/elements.git at 46c41423a0bc, MIT, Copyright (c) 2026 Patch); IanCadle/ultra-elements (https://github.com/IanCadle/ultra-elements at 698b720c81d8, MIT, Copyright (c) 2026 Humpalumps). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "- `ClothSimulation`: adapted from `bandinopla/three-simplecloth` (MIT License)",
+      "paths": [
+        "package/dist/rendering/vfx/ClothAndSlashVfx.d.ts",
+        "package/dist/rendering/vfx/ClothAndSlashVfx.js",
+        "package/dist/vfx/ClothAndSlashVfx.d.ts",
+        "package/dist/vfx/ClothAndSlashVfx.js",
+        "packages/rendering/src/vfx/ClothAndSlashVfx.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "Verlet/XPBD cloth grid solver in TypeScript, after three-simplecloth (0.1% of 10-token runs match). Upstream: bandinopla/three-simplecloth (https://github.com/bandinopla/three-simplecloth at f829b8d8f633, MIT, Copyright 2026 bandinopla). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "- `BladeSlashRibbon` + dual shaders: adapted from `sparklecatta-lang/XSXB-Slash` (MIT License)",
+      "paths": [
+        "package/dist/rendering/vfx/ClothAndSlashVfx.d.ts",
+        "package/dist/rendering/vfx/ClothAndSlashVfx.js",
+        "package/dist/vfx/ClothAndSlashVfx.d.ts",
+        "package/dist/vfx/ClothAndSlashVfx.js",
+        "packages/rendering/src/vfx/ClothAndSlashVfx.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "Swept blade ribbon geometry and its GLSL and WGSL shaders, after XSXB-Slash (0.3% of 10-token runs match). Upstream: sparklecatta-lang/XSXB-Slash (https://github.com/sparklecatta-lang/XSXB-Slash at d3c23c846761, MIT, Copyright (c) 2026 sparklecatta-lang). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "- `DepthSoftVfxShaders` + elemental spell shaders: adapted from `majidmanzarpour/threejs-game-skills`",
+      "paths": [
+        "package/dist/rendering/vfx/ClothAndSlashVfx.d.ts",
+        "package/dist/rendering/vfx/ClothAndSlashVfx.js",
+        "package/dist/vfx/ClothAndSlashVfx.d.ts",
+        "package/dist/vfx/ClothAndSlashVfx.js",
+        "packages/rendering/src/vfx/ClothAndSlashVfx.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "Depth-soft billboard shaders and eight spell shaders in GLSL and WGSL, after the named projects (about 1% of 10-token runs match or less). Upstream: majidmanzarpour/threejs-game-skills (https://github.com/majidmanzarpour/threejs-game-skills at def2d5b2525b, MIT, Copyright (c) 2026 Majid Manzarpour); patch/elements (https://git.patch.gg/patch/elements.git at 46c41423a0bc, MIT, Copyright (c) 2026 Patch); IanCadle/ultra-elements (https://github.com/IanCadle/ultra-elements at 698b720c81d8, MIT, Copyright (c) 2026 Humpalumps). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "- Fast binary Triangle BVH (`UvPaintTriangleBvh`, adapted from MIT `three-mesh-bvh` algorithm)",
+      "paths": [
+        "package/dist/rendering/vfx/UvMeshPaint.d.ts",
+        "package/dist/rendering/vfx/UvMeshPaint.js",
+        "package/dist/vfx/UvMeshPaint.d.ts",
+        "package/dist/vfx/UvMeshPaint.js",
+        "packages/rendering/src/vfx/UvMeshPaint.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "A small triangle BVH for brush hits, written for this file after the approach of three-mesh-bvh (0.6% of 10-token runs match). Upstream: gkjohnson/three-mesh-bvh (https://github.com/gkjohnson/three-mesh-bvh at 37ea8d772c92, MIT, Copyright (c) 2018 Garrett Johnson). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "Adapted from `patch/fire` (https://git.patch.gg/patch/fire.git), MIT License, Copyright (c) 2026 Patch.",
+      "paths": [
+        "package/dist/rendering/vfx/VolumetricFireShader.d.ts",
+        "package/dist/rendering/vfx/VolumetricFireShader.js",
+        "package/dist/vfx/VolumetricFireShader.d.ts",
+        "package/dist/vfx/VolumetricFireShader.js",
+        "packages/rendering/src/vfx/VolumetricFireShader.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "Raymarched flame and smoke shader and its presets, a close port of the upstream shader to GLSL and WGSL (40% of 10-token runs and 32 of 35 constants match upstream). No textures are involved. Upstream: patch/fire (https://git.patch.gg/patch/fire.git at 4d6ee79b7bce, MIT, Copyright (c) 2026 Patch). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "Adapted from verified MIT-licensed terrain & water systems:",
+      "paths": [
+        "package/dist/rendering/world/terrain/HydraulicErosion.d.ts",
+        "package/dist/world/terrain/HydraulicErosion.d.ts",
+        "packages/rendering/src/world/terrain/HydraulicErosion.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "Droplet erosion on the CPU, terrain shading and waterfall shaders in GLSL and WGSL, after Terrarium (1% of 10-token runs match). The upstream art, which has its own licence, is not included. Upstream: blendi/terrarium (https://git.patch.gg/blendi/terrarium.git at fb288f4d27b7, MIT, Copyright (c) 2026 Patch). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "1. `PaintSurfaceField` — adapted from MIT `blendi/inkwave` / `DevFrancois/inkwave`:",
+      "paths": [
+        "package/dist/rendering/world/trails/GroundTrailField.d.ts",
+        "package/dist/rendering/world/trails/GroundTrailField.js",
+        "package/dist/world/trails/GroundTrailField.d.ts",
+        "package/dist/world/trails/GroundTrailField.js",
+        "packages/rendering/src/world/trails/GroundTrailField.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "Paint coverage field with smooth reconstruction, wet lip and ripples in GLSL and WGSL (1% of 10-token runs match). patch.gg blendi/inkwave and GitHub DevFrancois/inkwave carry the same MIT notice. Upstream: blendi/inkwave (https://git.patch.gg/blendi/inkwave.git at 70f6f187b9cd, MIT, Copyright (c) 2026 Jayden Davis); DevFrancois/inkwave (https://github.com/DevFrancois/inkwave at 2a32efea9ef2, MIT, Copyright (c) 2026 Jayden Davis). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "2. `DeformableGroundField` — adapted from MIT `Noniv/snowflow_demo`:",
+      "paths": [
+        "package/dist/rendering/world/trails/GroundTrailField.d.ts",
+        "package/dist/rendering/world/trails/GroundTrailField.js",
+        "package/dist/world/trails/GroundTrailField.d.ts",
+        "package/dist/world/trails/GroundTrailField.js",
+        "packages/rendering/src/world/trails/GroundTrailField.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "Scrolling snow, sand and mud deformation field in TypeScript, GLSL and WGSL, after snowflow_demo (0.7% of 10-token runs match). Upstream: Noniv/snowflow_demo (https://github.com/Noniv/snowflow_demo at 545039733b74, MIT, Copyright (c) 2026 Maksymilian Dendura). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "3. `TireTrailRibbonBuffer` — adapted from MIT `patch/car`:",
+      "paths": [
+        "package/dist/rendering/world/trails/GroundTrailField.d.ts",
+        "package/dist/rendering/world/trails/GroundTrailField.js",
+        "package/dist/world/trails/GroundTrailField.d.ts",
+        "package/dist/world/trails/GroundTrailField.js",
+        "packages/rendering/src/world/trails/GroundTrailField.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "Ring buffer of skid-mark quads with fade and dust settings per surface, after the car block (0.1% of 10-token runs match). Its models and sounds are not included. Upstream: patch/car (https://git.patch.gg/patch/car.git at 96d732c21f3c, MIT, Copyright (c) 2026 Patch). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "Adapted from verified MIT-licensed foliage & interactive grass systems:",
+      "paths": [
+        "package/dist/rendering/world/vegetation/InteractiveGrassField.d.ts",
+        "package/dist/world/vegetation/InteractiveGrassField.d.ts",
+        "packages/rendering/src/world/vegetation/InteractiveGrassField.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "Instanced grass with a ground memory for trampling, mowing and fire, in TypeScript, GLSL and WGSL, with the four named projects as references (under 1% of 10-token runs match any of them). Upstream: blendi/touch-grass (https://git.patch.gg/blendi/touch-grass.git at 3bd4f39d9185, MIT, Copyright (c) 2026 Patch); patch/soil-and-grass (https://git.patch.gg/patch/soil-and-grass.git at a644e99d1848, MIT, Copyright (c) 2026 Patch); siliconjungle/inkwell-webgpu-grass (https://github.com/siliconjungle/inkwell-webgpu-grass at 9a14b514e319, MIT, Copyright (c) 2026 James Addison); maxliebscher/WeedsJS (https://github.com/maxliebscher/WeedsJS at ceb06436d431, MIT, Copyright (c) 2026 maxliebscher). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "Adapted from verified MIT-licensed vegetation generators:",
+      "paths": [
+        "package/dist/rendering/world/vegetation/ProceduralTreeGenerator.d.ts",
+        "package/dist/world/vegetation/ProceduralTreeGenerator.d.ts",
+        "packages/rendering/src/world/vegetation/ProceduralTreeGenerator.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "Tree geometry generator, forest placement and wind shaders in TypeScript, GLSL and WGSL, with the two named projects as references (under 1% of 10-token runs match either). No upstream leaf or bark textures are included. Upstream: dgreenheck/ez-tree (https://github.com/dgreenheck/ez-tree at dcf309bd86bd, MIT, Copyright (c) 2024 Daniel Greenheck); patch/forests (https://git.patch.gg/patch/forests.git at 0592f27271ad, MIT, Copyright (c) 2026 Victor Zakharov (threejs-nanites: vendor/nanite-lib and the code in src/ adapted from it)). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "Core algorithms adapted from `rehan/sierra-water` (MIT License, https://patch.gg/rehan/sierra-water):",
+      "paths": [
+        "package/dist/rendering/world/water/SierraWaterSpectrum.d.ts",
+        "package/dist/rendering/world/water/SierraWaterSpectrum.js",
+        "package/dist/world/water/SierraWaterSpectrum.d.ts",
+        "package/dist/world/water/SierraWaterSpectrum.js",
+        "packages/rendering/src/world/water/SierraWaterSpectrum.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "Wave spectrum, slope atlas, surface atlas and buoyancy probe, a close TypeScript port (25% of 10-token runs and all 14 constants match upstream). Only the MIT code is used, not the CC BY 4.0 artwork, textures or sound. Upstream: rehan/sierra-water (https://git.patch.gg/rehan/sierra-water.git at 263fa89ec053, MIT, Copyright (c) 2026 Rehan and Sierra Water contributors). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "Dominant-mode CPU buoyancy probe adapted from `spectrum.js:buoyancy`.",
+      "paths": [
+        "package/dist/rendering/world/water/SierraWaterSpectrum.d.ts",
+        "package/dist/rendering/world/water/SierraWaterSpectrum.js",
+        "package/dist/world/water/SierraWaterSpectrum.d.ts",
+        "package/dist/world/water/SierraWaterSpectrum.js",
+        "packages/rendering/src/world/water/SierraWaterSpectrum.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "createSierraBuoyancyProbe: sums the strongest waves of the spectrum at a point, ported from the upstream function. Only the MIT code is used, not the CC BY 4.0 artwork, textures or sound. Upstream: rehan/sierra-water (https://git.patch.gg/rehan/sierra-water.git at 263fa89ec053, MIT, Copyright (c) 2026 Rehan and Sierra Water contributors). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "Adapted from `rehan/sierra-water` (`src/wake.js` & `src/rain.js`, MIT License):",
+      "paths": [
+        "package/dist/rendering/world/water/WaterWakeField.d.ts",
+        "package/dist/rendering/world/water/WaterWakeField.js",
+        "package/dist/world/water/WaterWakeField.d.ts",
+        "package/dist/world/water/WaterWakeField.js",
+        "packages/rendering/src/world/water/WaterWakeField.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "Slots and uniforms for hull wakes and splash rings, after the two upstream files (2% of 10-token runs match). Only the MIT code is used, not the CC BY 4.0 artwork, textures or sound. Upstream: rehan/sierra-water (https://git.patch.gg/rehan/sierra-water.git at 263fa89ec053, MIT, Copyright (c) 2026 Rehan and Sierra Water contributors). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "physical clear-water optics (MIT, adapted from `rehan/sierra-water`):",
+      "paths": [
+        "package/dist/rendering/world/water/shaders/water.js",
+        "package/dist/world/water/shaders/water.js",
+        "packages/rendering/src/world/water/shaders/water.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "Water fragment chunk; its optics terms and constants follow the upstream shader (42 of 44 constants match) inside Aura3D's own lighting chunks. Only the MIT code is used, not the CC BY 4.0 artwork, textures or sound. Upstream: rehan/sierra-water (https://git.patch.gg/rehan/sierra-water.git at 263fa89ec053, MIT, Copyright (c) 2026 Rehan and Sierra Water contributors). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "True Sierra receiver-space Jacobian optical focusing caustics (adapted from caustics.js).",
+      "paths": [
+        "package/dist/engine/agent-api/app/worker-assets/render.worker.bundle.js",
+        "package/dist/rendering/world/water/shaders/water.js",
+        "package/dist/world/water/shaders/water.js",
+        "packages/rendering/src/world/water/shaders/water.ts"
+      ],
+      "disposition": "licensed-notice",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "a3dSierraCaustics: brightness from the Jacobian of refracted light on the bed, ported from caustics.js upstream. The worker bundle contains the same chunk. Only the MIT code is used, not the CC BY 4.0 artwork, textures or sound. Upstream: rehan/sierra-water (https://git.patch.gg/rehan/sierra-water.git at 263fa89ec053, MIT, Copyright (c) 2026 Rehan and Sierra Water contributors). The licence file was read in the upstream repository at that revision; it permits use, modification and redistribution with the notice kept, and the notice ships in THIRD_PARTY_NOTICES.md of @aura3d/rendering and @aura3d/engine. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "To add adapted code: add the upstream project (URL, SPDX id, copyright lines copied from its licence file, revision",
+      "paths": [
+        "tools/third-party-notices/sync.mjs"
+      ],
+      "disposition": "false-positive",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "Maintainer instructions in the header of the notices script: \"copied from\" says where to take the copyright line of a new entry. The script itself is Aura3D code and adapts nothing. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "provenance-reference",
+      "detail": "Ported from the published algorithm for a model-to-model comparison, not as the exact physics.",
+      "paths": [
+        "tests/unit/materials-lane/support/khronosReference.ts"
+      ],
+      "disposition": "standardized-equation",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "Test reference of the thin-film formula of Belcour and Barla 2017 as given in the implementation section of the Khronos KHR_materials_iridescence extension, with the published sensitivity fit constants. The Khronos glTF Sample Viewer (Apache-2.0) implements the same formula. The file is used only by unit tests, and tests/ is in no package archive. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "embedded-data",
+      "detailPattern": "Base64 block \\d+: \\d+ decoded bytes require provenance review",
+      "paths": [
+        "fixtures/formats/fbx/layered-texture.fbx",
+        "fixtures/formats/fbx/reflection.fbx",
+        "fixtures/formats/fbx/texture-slots.fbx",
+        "fixtures/formats/fbx/two-uv-sets.fbx",
+        "fixtures/formats/fbx/vector-displacement.fbx"
+      ],
+      "disposition": "independent-implementation",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "Small test images (PNG, BMP, TGA and TIFF swatches) inside FBX fixtures that tools/fbx-fixtures/generate.mjs writes from code, with no third-party input; `--check` reproduced every committed file on 2026-12-22, and manifest.json holds their digests. The files declare CC0 and are in no package archive. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
+    },
+    {
+      "kind": "embedded-data",
+      "detailPattern": "Base64 block \\d+: \\d+ decoded bytes require provenance review",
+      "paths": [
+        "fixtures/formats/gltf/skinned-blend.gltf",
+        "fixtures/formats/gltf/skinned-texcoord-lit.gltf",
+        "fixtures/formats/gltf/skinned-texcoord-unlit.gltf",
+        "fixtures/formats/gltf/skinned-unlit.gltf",
+        "fixtures/formats/gltf/uv8.gltf"
+      ],
+      "disposition": "independent-implementation",
+      "reviewer": "agent (owner-delegated, 2026-11-02)",
+      "note": "Vertex, skin and image buffers of small synthetic glTF scenes made for the Aura3D loading and transparency checks (asset.generator says \"Aura3D parity loading test (synthetic)\" or \"Aura3D weighted transparency verification (synthetic, CC0)\"). manifest.json holds their digests. No third-party model is involved and fixtures/ is in no package archive. Reviewed 2026-12-22 by an agent under the owner's 2026-11-02 delegation (no sign-off requested); expires 2027-01-31."
     }
   ],
   "$reviewedUnresolvedDependencies": [

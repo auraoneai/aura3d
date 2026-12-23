@@ -1,0 +1,3048 @@
+{
+  "schema": "aura3d.third-party-notices/1",
+  "licenceCheckDate": "2026-12-22",
+  "projects": {
+    "0beqz/realism-effects": {
+      "url": "https://github.com/0beqz/realism-effects",
+      "spdx": "MIT",
+      "licenseReadAt": "061daeaefb7773d8a1a8e10fa95a184fbcda1fb7",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2023 0beqz"
+      ]
+    },
+    "AcademySoftwareFoundation/MaterialX": {
+      "url": "https://github.com/AcademySoftwareFoundation/MaterialX",
+      "spdx": "Apache-2.0",
+      "licenseReadAt": "ec763bc3b47c1a7e45fc98235162087e66ba36c6",
+      "licenseText": "Apache-2.0.txt",
+      "copyright": []
+    },
+    "AdultLink/HoloShield": {
+      "url": "https://github.com/AdultLink/HoloShield",
+      "spdx": "MIT",
+      "licenseReadAt": "78e744d0518a222c75c7585d9d3958908c324c75",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2018 Guillermo Angel"
+      ]
+    },
+    "AdultLink/TexturePanner": {
+      "url": "https://github.com/AdultLink/TexturePanner",
+      "spdx": "MIT",
+      "licenseReadAt": "022d61a98cd80366e7e8f6b4d656e00491aeff91",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2018 Guillermo Angel"
+      ]
+    },
+    "AdultLink/VerticalDissolve": {
+      "url": "https://github.com/AdultLink/VerticalDissolve",
+      "spdx": "MIT",
+      "licenseReadAt": "d3383f6916d8575693d78d91cf90b192acc20f28",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2018 Guillermo Angel"
+      ]
+    },
+    "Alchemist0823/three.quarks": {
+      "url": "https://github.com/Alchemist0823/three.quarks",
+      "spdx": "MIT",
+      "licenseReadAt": "9d0445c5949c7da570f412ad7007efecd0357886",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2019 Forrest Sun"
+      ]
+    },
+    "Andicraft/UE4-AuroraEffect": {
+      "url": "https://github.com/Andicraft/UE4-AuroraEffect",
+      "spdx": "MIT",
+      "licenseReadAt": "4555bb8a95a17528f9aa264d2345015069b56980",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2020 Andrea Jörgensen"
+      ]
+    },
+    "CJT-Jackton/URP-Iridescence-Example": {
+      "url": "https://github.com/CJT-Jackton/URP-Iridescence-Example",
+      "spdx": "CC0-1.0",
+      "licenseReadAt": "c89fbf84a41c5f88123897f61a9e32422082aa32",
+      "copyright": []
+    },
+    "CK42BB/procedural-clouds-threejs": {
+      "url": "https://github.com/CK42BB/procedural-clouds-threejs",
+      "spdx": "MIT",
+      "licenseReadAt": "fb4a1b22c1a0f1482456d37511957cd0a4df679b",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Kingsley"
+      ]
+    },
+    "ColinLeung-NiloCat/UnityURPToonLitShaderExample": {
+      "url": "https://github.com/ColinLeung-NiloCat/UnityURPToonLitShaderExample",
+      "spdx": "MIT",
+      "licenseReadAt": "fbe276e0df1d1f9379e13581c20b6a080a1a6977",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2020 ColinLeung-NiloCat"
+      ]
+    },
+    "ColinLeung-NiloCat/UnityURPUnlitScreenSpaceDecalShader": {
+      "url": "https://github.com/ColinLeung-NiloCat/UnityURPUnlitScreenSpaceDecalShader",
+      "spdx": "MIT",
+      "licenseReadAt": "11b2e58c09bd869fd7dd4c7c098eea2256ae9c3e",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2020 ColinLeung-NiloCat"
+      ]
+    },
+    "DAShoe1/Godot-Easy-Vehicle-Physics": {
+      "url": "https://github.com/DAShoe1/Godot-Easy-Vehicle-Physics",
+      "spdx": "MIT",
+      "licenseReadAt": "c392257f54f6ca537dc10bc5badad0c060f18982",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2024 David Shoemaker",
+        "Copyright (c) 2021 Dechode",
+        "Copyright (c) 2024 Baron Wittman"
+      ]
+    },
+    "Dechode/Godot-Advanced-Vehicle": {
+      "url": "https://github.com/Dechode/Godot-Advanced-Vehicle",
+      "spdx": "MIT",
+      "licenseReadAt": "84eaaec204a4f40b70d024752edacad055b869f4",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2021 Dechode"
+      ]
+    },
+    "DevFrancois/inkwave": {
+      "url": "https://github.com/DevFrancois/inkwave",
+      "spdx": "MIT",
+      "licenseReadAt": "2a32efea9ef253478dfeb7c4dcd2c49162264d5b",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Jayden Davis"
+      ]
+    },
+    "EddizEge/nightshift": {
+      "url": "https://github.com/EddizEge/nightshift",
+      "spdx": "MIT",
+      "licenseReadAt": "497d99f3b828bd534fdfe73f78f58f4e44817ea9",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 EddizEge"
+      ]
+    },
+    "ErenYeager1836/subtick": {
+      "url": "https://github.com/ErenYeager1836/subtick",
+      "spdx": "MIT",
+      "licenseReadAt": "10dcb65bf7c7ff5e478e461aa9dd2bcf99d93fb2",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 ErenYeager1836"
+      ]
+    },
+    "EricLengyel/Slug": {
+      "url": "https://github.com/EricLengyel/Slug",
+      "spdx": "MIT",
+      "licenseReadAt": "e8c5f6dfdf04c7d855cd4a6d00325a96e72e701d",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2017 Eric Lengyel"
+      ],
+      "note": "Offered upstream under MIT or Apache-2.0; used here under MIT."
+    },
+    "GPUOpen-Effects/FidelityFX-Denoiser": {
+      "url": "https://github.com/GPUOpen-Effects/FidelityFX-Denoiser",
+      "spdx": "MIT",
+      "licenseReadAt": "d7dfecbabe7b9523b14e7b067216e06b86e8d189",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2021 Advanced Micro Devices, Inc. All rights reserved."
+      ]
+    },
+    "GPUOpen-Effects/FidelityFX-FSR": {
+      "url": "https://github.com/GPUOpen-Effects/FidelityFX-FSR",
+      "spdx": "MIT",
+      "licenseReadAt": "a21ffb8f6c13233ba336352bdff293894c706575",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2021 Advanced Micro Devices, Inc. All rights reserved."
+      ]
+    },
+    "GPUOpen-Effects/TressFX": {
+      "url": "https://github.com/GPUOpen-Effects/TressFX",
+      "spdx": "MIT",
+      "licenseReadAt": "ba0bdacdfb964e38522fda812bf23169bc5fa603",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2020 Advanced Micro Devices, Inc. All rights reserved."
+      ]
+    },
+    "GarrettGunnell/Post-Processing": {
+      "url": "https://github.com/GarrettGunnell/Post-Processing",
+      "spdx": "MIT",
+      "licenseReadAt": "871a7ffcc44174f237b4c0127db51026c438d7a4",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2022 Garrett Gunnell"
+      ]
+    },
+    "GarrettGunnell/Shell-Texturing": {
+      "url": "https://github.com/GarrettGunnell/Shell-Texturing",
+      "spdx": "MIT",
+      "licenseReadAt": "e60583627f00f0267439ee77b2c2bcee0a034a0b",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2023 Acerola"
+      ]
+    },
+    "GoogleChrome/omnitone": {
+      "url": "https://github.com/GoogleChrome/omnitone",
+      "spdx": "Apache-2.0",
+      "licenseReadAt": "7839c134641260bef5456f8661e14a03426e81ad",
+      "licenseText": "Apache-2.0.txt",
+      "copyright": [
+        "Copyright 2016 Google, Inc."
+      ]
+    },
+    "Hoodgail/three-gpu-baker": {
+      "url": "https://github.com/Hoodgail/three-gpu-baker",
+      "spdx": "MIT",
+      "licenseReadAt": "20862a714010e2c3cc5d71100e27640b29e59e34",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Hoodgail and contributors"
+      ]
+    },
+    "Hoodgail/three-voxel-reflections": {
+      "url": "https://github.com/Hoodgail/three-voxel-reflections",
+      "spdx": "MIT",
+      "licenseReadAt": "2bcaecac21664b3bbfc381e55f831148442a8457",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Hoodgail Benjamin"
+      ]
+    },
+    "Hoskins/hash-without-sine": {
+      "url": "https://www.shadertoy.com/view/4djSRW",
+      "spdx": "MIT",
+      "licenseReadAt": "gokayfem/glsl-studies@fbd8580b87b6b29578f3a4a0f9249128a7de64c9 THIRD_PARTY_NOTICES.md",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c)2014 David Hoskins."
+      ],
+      "name": "David Hoskins, Hash without Sine"
+    },
+    "IanCadle/Gelatin": {
+      "url": "https://github.com/IanCadle/Gelatin",
+      "spdx": "MIT",
+      "licenseReadAt": "9979c2876022518b055e48e98780fda0e29e87fd",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Ian Cadle / Gelatin Contributors"
+      ]
+    },
+    "IanCadle/Ultra-Water": {
+      "url": "https://github.com/IanCadle/Ultra-Water",
+      "spdx": "MIT",
+      "licenseReadAt": "30ea65ecb0a66b137aa200d099965634bdd84d51",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Humpalumps"
+      ]
+    },
+    "IanCadle/ultra-elements": {
+      "url": "https://github.com/IanCadle/ultra-elements",
+      "spdx": "MIT",
+      "licenseReadAt": "698b720c81d8f1f282bae53633d72413b5c4408d",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Humpalumps"
+      ]
+    },
+    "JDamour/forge-studio": {
+      "url": "https://github.com/JDamour/forge-studio",
+      "spdx": "MIT",
+      "licenseReadAt": "0a503522b2bc1536001cc2a76272b698153b76ca",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 JDamour"
+      ]
+    },
+    "JustGoscha/omg-audio": {
+      "url": "https://github.com/JustGoscha/omg-audio",
+      "spdx": "Apache-2.0",
+      "licenseReadAt": "2bd2c4f5c033de8bb82146a5d4f1e776dafc20c7",
+      "licenseText": "Apache-2.0.txt",
+      "copyright": [
+        "Copyright 2026 Georg Graf"
+      ]
+    },
+    "KhronosGroup/glTF-Sample-Renderer": {
+      "url": "https://github.com/KhronosGroup/glTF-Sample-Renderer",
+      "spdx": "Apache-2.0",
+      "licenseReadAt": "e7d11c9d02c747783915334ddb3927bc3891e24b",
+      "licenseText": "Apache-2.0.txt",
+      "copyright": []
+    },
+    "Leonxlnx/Strada": {
+      "url": "https://github.com/Leonxlnx/Strada",
+      "spdx": "MIT",
+      "licenseReadAt": "49c6e860c5370dbeac152e8b1a59f57cb88c219a",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Leonxlnx and Strada contributors"
+      ]
+    },
+    "Makio64/ultra-text": {
+      "url": "https://github.com/Makio64/ultra-text",
+      "spdx": "MIT",
+      "licenseReadAt": "5f9954658c90a3bd8baee6f75f3a826371c94b74",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 David Ronai"
+      ]
+    },
+    "MaximeHeckel/blog.maximeheckel.com": {
+      "url": "https://github.com/MaximeHeckel/blog.maximeheckel.com",
+      "spdx": "MIT",
+      "licenseReadAt": "5f884dfb8f85f44bfc527d9aa67ad827a1a47112",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2024 Maxime Heckel"
+      ]
+    },
+    "MikeFernandez-Pro/three-vat": {
+      "url": "https://github.com/MikeFernandez-Pro/three-vat",
+      "spdx": "MIT",
+      "licenseReadAt": "185937b70632b9da015b07f9cab1fa42d5a2907a",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Mike Fernandez"
+      ]
+    },
+    "Mugen87/yuka": {
+      "url": "https://github.com/Mugen87/yuka",
+      "spdx": "MIT",
+      "licenseReadAt": "10591304811222d6856020d5de129b39ef43b58d",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright © 2023 Yuka authors"
+      ]
+    },
+    "Noniv/abyssal-garden": {
+      "url": "https://github.com/Noniv/abyssal-garden",
+      "spdx": "MIT",
+      "licenseReadAt": "a596354eff400d458bc2aeb9bdf5e0a9734b2bcf",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Maksymilian Dendura"
+      ]
+    },
+    "Noniv/snowflow_demo": {
+      "url": "https://github.com/Noniv/snowflow_demo",
+      "spdx": "MIT",
+      "licenseReadAt": "545039733b74eec742862f161990142c7ca7c7ec",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Maksymilian Dendura"
+      ]
+    },
+    "Noniv/web-ocean": {
+      "url": "https://github.com/Noniv/web-ocean",
+      "spdx": "MIT",
+      "licenseReadAt": "a07c7fd522ef0a897601c114f927a49d93d95520",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Maksymilian Dendura"
+      ]
+    },
+    "Orillusion/orillusion": {
+      "url": "https://github.com/Orillusion/orillusion",
+      "spdx": "MIT",
+      "licenseReadAt": "908fd3d65c8d4b6b4fc11117e3323bee047faa76",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2024 Orillusion"
+      ]
+    },
+    "PabloMesquida/three-procedural-locomotion": {
+      "url": "https://github.com/PabloMesquida/three-procedural-locomotion",
+      "spdx": "MIT",
+      "licenseReadAt": "55513e46e0998af456953eefc95942ba53b1b90c",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Pablo Mesquida"
+      ]
+    },
+    "Quilez/voronoi-edges": {
+      "url": "https://www.shadertoy.com/view/ldl3W8",
+      "spdx": "MIT",
+      "licenseReadAt": "gokayfem/glsl-studies@fbd8580b87b6b29578f3a4a0f9249128a7de64c9 THIRD_PARTY_NOTICES.md",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright(c) 2013 Inigo Quilez"
+      ],
+      "name": "Inigo Quilez, Voronoi edges and smooth distance blends"
+    },
+    "RenderKit/oidn": {
+      "url": "https://github.com/RenderKit/oidn",
+      "spdx": "Apache-2.0",
+      "licenseReadAt": "6602ee2ca38a1a2a02135beed8f6e68eed630180",
+      "licenseText": "Apache-2.0.txt",
+      "copyright": []
+    },
+    "RodZill4/material-maker": {
+      "url": "https://github.com/RodZill4/material-maker",
+      "spdx": "MIT",
+      "licenseReadAt": "8ab66fa760e241a125cfcacf54a204778d349f51",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2018-present Rodolphe Suescun and contributors"
+      ]
+    },
+    "SahilK-027/Elemental-Serenity": {
+      "url": "https://github.com/SahilK-027/Elemental-Serenity",
+      "spdx": "MIT",
+      "licenseReadAt": "6b8cebefa0ee10e1bdd081dd342a01b3fe753e09",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Sahil K"
+      ]
+    },
+    "SahilK-027/Lightning-VFX": {
+      "url": "https://github.com/SahilK-027/Lightning-VFX",
+      "spdx": "MIT",
+      "licenseReadAt": "13156e2fe49217a9988f4a08c7100ddf502c7c9f",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Sahil K"
+      ]
+    },
+    "SamG-Coder/iso-rpg-engine": {
+      "url": "https://github.com/SamG-Coder/iso-rpg-engine",
+      "spdx": "MIT",
+      "licenseReadAt": "d13012da2d324e8e101c99619b230c645faad7da",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 SamG-Coder"
+      ]
+    },
+    "SardineFish/raindrop-fx": {
+      "url": "https://github.com/SardineFish/raindrop-fx",
+      "spdx": "MIT",
+      "licenseReadAt": "bae4081bc15815bb094ea040a976dca083bbc3a5",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2021 SardineFish"
+      ]
+    },
+    "SeloSlav/spline-based-procedural-dirt-road-system": {
+      "url": "https://github.com/SeloSlav/spline-based-procedural-dirt-road-system",
+      "spdx": "MIT",
+      "licenseReadAt": "c41ad338003046156536639db3621bb563226249",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Martin Erlic"
+      ]
+    },
+    "Siroko/kansei": {
+      "url": "https://github.com/Siroko/kansei",
+      "spdx": "MIT",
+      "licenseReadAt": "2b26c6e929fe956e514d1cd6ba8b72e3f90e395a",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2024 Felix Martinez"
+      ]
+    },
+    "SkyeShark/Eanpa-Sky": {
+      "url": "https://github.com/SkyeShark/Eanpa-Sky",
+      "spdx": "MIT",
+      "licenseReadAt": "a197d3dc42577e9b870b471a39d6b1710c5b5633",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 SkyeShark"
+      ]
+    },
+    "SkyeShark/SeedThree": {
+      "url": "https://github.com/SkyeShark/SeedThree",
+      "spdx": "MIT",
+      "licenseReadAt": "0b23e307c29b3182c3e8d318c30977a905f0d6a5",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 SkyeShark"
+      ]
+    },
+    "SkyeShark/threejs-silhouette-pom": {
+      "url": "https://github.com/SkyeShark/threejs-silhouette-pom",
+      "spdx": "MIT",
+      "licenseReadAt": "b4937ab2104bd2e360967d32e2cddd54ebdc2b63",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 SkyeShark"
+      ]
+    },
+    "SnapdragonGameStudios/snapdragon-gsr": {
+      "url": "https://github.com/SnapdragonGameStudios/snapdragon-gsr",
+      "spdx": "BSD-3-Clause",
+      "licenseReadAt": "d926f074bcb9d714e179f1ce0fcb9ee2eeb5074e",
+      "licenseText": "SnapdragonGameStudios_snapdragon-gsr.txt",
+      "copyright": [
+        "Copyright (c) 2023, Qualcomm Innovation Center, Inc. All rights reserved."
+      ]
+    },
+    "Sorumi/UnityFurShader": {
+      "url": "https://github.com/Sorumi/UnityFurShader",
+      "spdx": "Apache-2.0",
+      "licenseReadAt": "a302c3958cc16582285b26dabf3c614210e86ed1",
+      "licenseText": "Apache-2.0.txt",
+      "copyright": []
+    },
+    "TheDuckCow/godot-road-generator": {
+      "url": "https://github.com/TheDuckCow/godot-road-generator",
+      "spdx": "MIT",
+      "licenseReadAt": "7cbefde04e57a84499c5d8ba636c9cb4fd7d22c0",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2025 Moo-Ack! Productions"
+      ]
+    },
+    "TheRealMJP/BakingLab": {
+      "url": "https://github.com/TheRealMJP/BakingLab",
+      "spdx": "MIT",
+      "licenseReadAt": "c3868af50d72afc13cdfe513a1e0c6a4fafdac8c",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2016 MJP"
+      ]
+    },
+    "ThreeNativeHQ/threenative-engine": {
+      "url": "https://github.com/ThreeNativeHQ/threenative-engine",
+      "spdx": "MIT",
+      "licenseReadAt": "29cbed9556628beb27fef765d90f768690ff6f30",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 João Paulo Furtado"
+      ]
+    },
+    "Token-Gremlin/natural-disasters": {
+      "url": "https://github.com/Token-Gremlin/natural-disasters",
+      "spdx": "MIT",
+      "licenseReadAt": "d2bae38301ff43bc1d43bfdfd9477a552ca5420b",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Davi (Token-Gremlin)"
+      ]
+    },
+    "Twinklebear/webgpu-marching-cubes": {
+      "url": "https://github.com/Twinklebear/webgpu-marching-cubes",
+      "spdx": "MIT",
+      "licenseReadAt": "1d550a3de65ef2f8c10a89069526c5d2b8b0413b",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2021 Will Usher"
+      ]
+    },
+    "Unity-Technologies/VolumetricLighting": {
+      "url": "https://github.com/Unity-Technologies/VolumetricLighting",
+      "spdx": "MIT",
+      "licenseReadAt": "b5b07133382bab5d7b959612ddec9c76a00f8bfe",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2016 Unity Technologies"
+      ]
+    },
+    "ValveSoftware/steam-audio": {
+      "url": "https://github.com/ValveSoftware/steam-audio",
+      "spdx": "Apache-2.0",
+      "licenseReadAt": "b93101c9dc1c80c7489b15755aea3e2b69873077",
+      "licenseText": "Apache-2.0.txt",
+      "copyright": []
+    },
+    "VictorZakharov/threejs-nanites": {
+      "url": "https://github.com/VictorZakharov/threejs-nanites",
+      "spdx": "MIT",
+      "licenseReadAt": "33a38f68916bf9975ffa3769e3bf8c62aa86f4e5",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Victor Zakharov"
+      ]
+    },
+    "VideoGameOutlaw/patchcord": {
+      "url": "https://github.com/VideoGameOutlaw/patchcord",
+      "spdx": "MIT",
+      "licenseReadAt": "103b8033da4529f4ef674d784f66649575daf99e",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 VideoGameOutlaw"
+      ]
+    },
+    "Walkerdine/arena-shooter": {
+      "url": "https://github.com/Walkerdine/arena-shooter",
+      "spdx": "MIT",
+      "licenseReadAt": "3fb25dd48616a66537668e1c30ec1e7f5de55a9d",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2024 Karrar"
+      ]
+    },
+    "agargaro/instanced-mesh": {
+      "url": "https://github.com/agargaro/instanced-mesh",
+      "spdx": "MIT",
+      "licenseReadAt": "56786de4651bf5d45d218d720bb09e95d765db93",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2024 Andrea Gargaro"
+      ]
+    },
+    "agargaro/octahedral-impostor": {
+      "url": "https://github.com/agargaro/octahedral-impostor",
+      "spdx": "MIT",
+      "licenseReadAt": "ca0046a49fef8f8c75745a6e49e52752ef3cf8e3",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2025 Andrea Gargaro"
+      ]
+    },
+    "andrewslabmd/n8ao-webgpu": {
+      "url": "https://github.com/andrewslabmd/n8ao-webgpu",
+      "spdx": "CC0-1.0",
+      "licenseReadAt": "edb14996e791a37078a44d184531ca54ee9b1ae4",
+      "copyright": []
+    },
+    "aous72/OpenJPH": {
+      "url": "https://github.com/aous72/OpenJPH",
+      "spdx": "BSD-2-Clause",
+      "licenseReadAt": "27f647d8ef494a95cfa03669a7ef93821f59112d",
+      "licenseText": "aous72_OpenJPH.txt",
+      "copyright": [
+        "Copyright (c) 2019, Aous Naman",
+        "Copyright (c) 2019, Kakadu Software Pty Ltd, Australia",
+        "Copyright (c) 2019, The University of New South Wales, Sydney, Australia"
+      ]
+    },
+    "apekshik/three-nanite": {
+      "url": "https://github.com/apekshik/three-nanite",
+      "spdx": "MIT",
+      "licenseReadAt": "b730aac13ab0ea67b75214613eea56c14151f6e5",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 three-nanite contributors"
+      ]
+    },
+    "ashleve/ActiveRagdoll": {
+      "url": "https://github.com/ashleve/ActiveRagdoll",
+      "spdx": "MIT",
+      "licenseReadAt": "749cd80dbccd73dffb7bb1d3827ad0e719b84f1c",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2020 Lucas Z."
+      ]
+    },
+    "bandinopla/three-simplecloth": {
+      "url": "https://github.com/bandinopla/three-simplecloth",
+      "spdx": "MIT",
+      "licenseReadAt": "f829b8d8f633d2d180aeb564c0c2aa1540deb190",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright 2026 bandinopla"
+      ]
+    },
+    "bevyengine/bevy": {
+      "url": "https://github.com/bevyengine/bevy",
+      "spdx": "MIT",
+      "licenseReadAt": "640b444543059a94fe39fc14692c9cdb5bff29ff",
+      "licenseText": "MIT.txt",
+      "copyright": [],
+      "note": "Offered upstream under MIT or Apache-2.0; used here under MIT. The upstream MIT licence file names no copyright holder."
+    },
+    "billpwchan/neon-zenith": {
+      "url": "https://github.com/billpwchan/neon-zenith",
+      "spdx": "MIT",
+      "licenseReadAt": "f3f5b7669ba21dec549d2f252f96e494e0e56b23",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Bill Chan"
+      ],
+      "note": "Only MIT-licensed code is adapted; no art or assets are included."
+    },
+    "blackears/godot_eyeball_shader": {
+      "url": "https://github.com/blackears/godot_eyeball_shader",
+      "spdx": "MIT",
+      "licenseReadAt": "058108056552a93f90c23420a25a9feba125e1a4",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright 2023 Mark McKay"
+      ]
+    },
+    "blendi/impossible-spaces": {
+      "url": "https://git.patch.gg/blendi/impossible-spaces.git",
+      "spdx": "MIT",
+      "licenseReadAt": "a9db30c95ad7bf7805848c85c362d9ecf0c9133a",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Patch"
+      ]
+    },
+    "blendi/inkwave": {
+      "url": "https://git.patch.gg/blendi/inkwave.git",
+      "spdx": "MIT",
+      "licenseReadAt": "70f6f187b9cd04dedf2c06a6ce57eccf069d1ca0",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Jayden Davis"
+      ]
+    },
+    "blendi/meadow-blade": {
+      "url": "https://git.patch.gg/blendi/meadow-blade.git",
+      "spdx": "MIT",
+      "licenseReadAt": "e429962654337b5d2d7060195025ab08f021f3fb",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Patch"
+      ]
+    },
+    "blendi/oil-paint": {
+      "url": "https://git.patch.gg/blendi/oil-paint.git",
+      "spdx": "MIT",
+      "licenseReadAt": "804c65fa3a6c6fcdc732ed1bde450fd140cfb4e9",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Patch"
+      ]
+    },
+    "blendi/painted-valley": {
+      "url": "https://git.patch.gg/blendi/painted-valley.git",
+      "spdx": "MIT",
+      "licenseReadAt": "e523a37e6c86df433a960a46702b09776e73a0e2",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Patch"
+      ]
+    },
+    "blendi/quarantine": {
+      "url": "https://git.patch.gg/blendi/quarantine.git",
+      "spdx": "MIT",
+      "licenseReadAt": "cff0f6d97f61903ac59d8284161ab0faeef808e0",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Patch"
+      ]
+    },
+    "blendi/slice-anything": {
+      "url": "https://git.patch.gg/blendi/slice-anything.git",
+      "spdx": "MIT",
+      "licenseReadAt": "7f7a4035bd0421c0855c4ea9b10c7fcde5328cd0",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Patch"
+      ]
+    },
+    "blendi/terrarium": {
+      "url": "https://git.patch.gg/blendi/terrarium.git",
+      "spdx": "MIT",
+      "licenseReadAt": "fb288f4d27b782098d6a556687c645daabc2b84c",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Patch"
+      ]
+    },
+    "blendi/touch-grass": {
+      "url": "https://git.patch.gg/blendi/touch-grass.git",
+      "spdx": "MIT",
+      "licenseReadAt": "3bd4f39d9185689efad9dc1c9d4d1f5a89ac708b",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Patch",
+        "Copyright (c) 2026 mohamedachrefelouafi"
+      ]
+    },
+    "blendi/watercolour": {
+      "url": "https://git.patch.gg/blendi/watercolour.git",
+      "spdx": "MIT",
+      "licenseReadAt": "713908667b250c35598a737503e68b72cb9a2192",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Patch"
+      ]
+    },
+    "boytchev/tsl-textures": {
+      "url": "https://github.com/boytchev/tsl-textures",
+      "spdx": "MIT",
+      "licenseReadAt": "af611d38514cd438efd2dde702048f175429cc63",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2024 Pavel Boytchev"
+      ]
+    },
+    "c4rl05/pcg-ts": {
+      "url": "https://github.com/c4rl05/pcg-ts",
+      "spdx": "MIT",
+      "licenseReadAt": "0132bad1004fd43a64f4d329118f3f1db734c834",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 C4RL05"
+      ]
+    },
+    "cBournhonesque/lightyear": {
+      "url": "https://github.com/cBournhonesque/lightyear",
+      "spdx": "MIT",
+      "licenseReadAt": "4a32b9b10eb968ade92541527fdb17f9a0e3eb09",
+      "licenseText": "MIT.txt",
+      "copyright": [],
+      "note": "Offered upstream under MIT or Apache-2.0; used here under MIT. The upstream MIT licence file names no copyright holder."
+    },
+    "codedgar/three-fenestra": {
+      "url": "https://github.com/codedgar/three-fenestra",
+      "spdx": "MIT",
+      "licenseReadAt": "d63feeb1d43fc0156d622eeb9f3e115532147113",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Edgar Perez"
+      ]
+    },
+    "colyseus/colyseus": {
+      "url": "https://github.com/colyseus/colyseus",
+      "spdx": "MIT",
+      "licenseReadAt": "f165c5ef59504f3cf2e6deed57ea61b3510d3cea",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2015-2026 Endel Dreyer"
+      ]
+    },
+    "crapthings/tsl-hex-tiling": {
+      "url": "https://github.com/crapthings/tsl-hex-tiling",
+      "spdx": "MIT",
+      "licenseReadAt": "2700dff9c75131f32087ec0d02cb890ccbac2c5e",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2023-2024 Casey Primozic and others",
+        "Copyright (c) 2026 tsl-hex-tiling contributors"
+      ]
+    },
+    "crashtestbrandt/orbitnet": {
+      "url": "https://github.com/crashtestbrandt/orbitnet",
+      "spdx": "MIT",
+      "licenseReadAt": "ef41eab061fa9f1b7b89f59a8104602548974e6b",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 crashtestbrandt"
+      ],
+      "note": "Offered upstream under MIT or Apache-2.0; used here under MIT."
+    },
+    "creategamecharacters/threejs-hair-shader": {
+      "url": "https://github.com/creategamecharacters/threejs-hair-shader",
+      "spdx": "MIT",
+      "licenseReadAt": "f0d6cf0d4d309c55b9c5d11370e0a04d04ad05d3",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Sander Mørch-Jensen — creategamecharacters.com"
+      ]
+    },
+    "crossps/tornado-3js": {
+      "url": "https://github.com/crossps/tornado-3js",
+      "spdx": "MIT",
+      "licenseReadAt": "a8245778a53872be96e47e194c5be4759ab934d2",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 crossps"
+      ]
+    },
+    "daniel-ilett/ps1-affine-shader": {
+      "url": "https://github.com/daniel-ilett/ps1-affine-shader",
+      "spdx": "MIT",
+      "licenseReadAt": "a68dc81cb8dbd4c9e9399b8f198556f4a569e0af",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2021 Daniel Ilett"
+      ]
+    },
+    "davudk/pathfinding-demo": {
+      "url": "https://github.com/davudk/pathfinding-demo",
+      "spdx": "MIT",
+      "licenseReadAt": "fb281d8c8e289c8dd916bad420bf46473f47d110",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Davud Kaplan"
+      ]
+    },
+    "dgreenheck/ez-tree": {
+      "url": "https://github.com/dgreenheck/ez-tree",
+      "spdx": "MIT",
+      "licenseReadAt": "dcf309bd86bd521083d9c70f01f2de45fdc7c457",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2024 Daniel Greenheck"
+      ]
+    },
+    "dgreenheck/three-pinata": {
+      "url": "https://github.com/dgreenheck/three-pinata",
+      "spdx": "MIT",
+      "licenseReadAt": "26c746f993658f903fa0c715abdf87c1fedc2379",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2023 Daniel Greenheck"
+      ],
+      "note": "Licence file: `lib/LICENSE`."
+    },
+    "dgreenheck/threejs-particle-fluids": {
+      "url": "https://github.com/dgreenheck/threejs-particle-fluids",
+      "spdx": "MIT",
+      "licenseReadAt": "26ebfd2985ddd5156c932c97697980cfda92ffdf",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Daniel Greenheck"
+      ]
+    },
+    "dgreenheck/tidewater": {
+      "url": "https://github.com/dgreenheck/tidewater",
+      "spdx": "MIT",
+      "licenseReadAt": "4811ba48d795197de5621985f404e765c0b7c0ef",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 DRG Software Solutions LLC"
+      ]
+    },
+    "dgreenheck/webgpu-black-hole": {
+      "url": "https://github.com/dgreenheck/webgpu-black-hole",
+      "spdx": "MIT",
+      "licenseReadAt": "cf2fca75a9e774449057cbebe2197129249d96b8",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2025 dgreenheck"
+      ]
+    },
+    "dgreenheck/webgpu-galaxy": {
+      "url": "https://github.com/dgreenheck/webgpu-galaxy",
+      "spdx": "MIT",
+      "licenseReadAt": "abe17570b5ec6640a10e49f462c64309a7fca7c2",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2025 dgreenheck"
+      ]
+    },
+    "diharaw/deferred-decals": {
+      "url": "https://github.com/diharaw/deferred-decals",
+      "spdx": "MIT",
+      "licenseReadAt": "5cf73808460b32143d5b159f32a6263a83f9afde",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2019 Dihara Wijetunga"
+      ]
+    },
+    "diharaw/volumetric-fog": {
+      "url": "https://github.com/diharaw/volumetric-fog",
+      "spdx": "MIT",
+      "licenseReadAt": "4e6418ca40281ebd5d865f56c4e0e837f3b17d48",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2021 Dihara Wijetunga"
+      ]
+    },
+    "dmotz/trystero": {
+      "url": "https://github.com/dmotz/trystero",
+      "spdx": "MIT",
+      "licenseReadAt": "d0e72da7954c9f920de7df194c37dce4cd92baaf",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2021 Dan Motzenbecker"
+      ]
+    },
+    "doorlessai/explainer-video": {
+      "url": "https://github.com/doorlessai/explainer-video",
+      "spdx": "MIT",
+      "licenseReadAt": "54a75ec737d3f184998b5efeff1e823d6253c048",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Crazy Mei (@CrazyKaomei / github.com/kaomei)"
+      ]
+    },
+    "ebruneton/black_hole_shader": {
+      "url": "https://github.com/ebruneton/black_hole_shader",
+      "spdx": "BSD-3-Clause",
+      "licenseReadAt": "e72b3f293409893a6fa25528b29572c96fc57f57",
+      "licenseText": "ebruneton_black_hole_shader.txt",
+      "copyright": [
+        "Copyright (c) 2020 Eric Bruneton"
+      ]
+    },
+    "ebruneton/precomputed_atmospheric_scattering": {
+      "url": "https://github.com/ebruneton/precomputed_atmospheric_scattering",
+      "spdx": "BSD-3-Clause",
+      "licenseReadAt": "34f14e745cff948f4ca3157d1b62a445ffa7286f",
+      "licenseText": "ebruneton_precomputed_atmospheric_scattering.txt",
+      "copyright": [
+        "Copyright (c) 2017 Eric Bruneton"
+      ]
+    },
+    "ektogamat/lensflare-threejs-vanilla": {
+      "url": "https://github.com/ektogamat/lensflare-threejs-vanilla",
+      "spdx": "CC0-1.0",
+      "licenseReadAt": "16c0a8af954b583b782f170b27176837ee472732",
+      "copyright": []
+    },
+    "ektogamat/threejs-conference": {
+      "url": "https://github.com/ektogamat/threejs-conference",
+      "spdx": "MIT",
+      "licenseReadAt": "8cc20593b2270e2ce832e7b7b44356705daddec4",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Anderson Mancini and Sunag"
+      ]
+    },
+    "ericflo/webgpu-virtual-mesh": {
+      "url": "https://github.com/ericflo/webgpu-virtual-mesh",
+      "spdx": "Apache-2.0",
+      "licenseReadAt": "563e2b04bdfeeb52ebbcc7da6d061f2a433a4167",
+      "licenseText": "Apache-2.0.txt",
+      "copyright": []
+    },
+    "eurusik/alife-sdk": {
+      "url": "https://github.com/eurusik/alife-sdk",
+      "spdx": "MIT",
+      "licenseReadAt": "b2328099cd8756d4c775255cdebbdf7fd132665d",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Eugene Rusakov"
+      ]
+    },
+    "felixpy/tailfin": {
+      "url": "https://github.com/felixpy/tailfin",
+      "spdx": "MIT",
+      "licenseReadAt": "663933bea19060c178373b329cbd1c964143579f",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Felix Yang"
+      ]
+    },
+    "gingerbeardman/webgl-crt-shader": {
+      "url": "https://github.com/gingerbeardman/webgl-crt-shader",
+      "spdx": "MIT",
+      "licenseReadAt": "3b4b3447a19b8819716dfca7e0286b396fbe587f",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2025 Matt Sephton @gingerbeardman"
+      ]
+    },
+    "gkjohnson/closed-chain-ik-js": {
+      "url": "https://github.com/gkjohnson/closed-chain-ik-js",
+      "spdx": "Apache-2.0",
+      "licenseReadAt": "9793aaf573edb8d28cf9331d2bb984f6607bade2",
+      "licenseText": "Apache-2.0.txt",
+      "copyright": []
+    },
+    "gkjohnson/three-gpu-pathtracer": {
+      "url": "https://github.com/gkjohnson/three-gpu-pathtracer",
+      "spdx": "MIT",
+      "licenseReadAt": "db99621ade7638023c42c33552ecbc65b24a5fd7",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2021 Garrett Johnson"
+      ]
+    },
+    "gkjohnson/three-mesh-bvh": {
+      "url": "https://github.com/gkjohnson/three-mesh-bvh",
+      "spdx": "MIT",
+      "licenseReadAt": "37ea8d772c9260e73df9f9731a4935d6b015836d",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2018 Garrett Johnson"
+      ]
+    },
+    "gokayfem/glsl-studies": {
+      "url": "https://github.com/gokayfem/glsl-studies",
+      "spdx": "MIT",
+      "licenseReadAt": "fbd8580b87b6b29578f3a4a0f9249128a7de64c9",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Gökay Aydoğan"
+      ]
+    },
+    "google/filament": {
+      "url": "https://github.com/google/filament",
+      "spdx": "Apache-2.0",
+      "licenseReadAt": "e617d5e7de692885c60b940c521f4a9c4eb25e39",
+      "licenseText": "Apache-2.0.txt",
+      "copyright": [
+        "Copyright 2023 The Android Open Source Project"
+      ]
+    },
+    "holtsetio/aurelia": {
+      "url": "https://github.com/holtsetio/aurelia",
+      "spdx": "MIT",
+      "licenseReadAt": "724aba263459d1b11a49b72bfc7ce8baac840ca8",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2025 Holtsetio"
+      ]
+    },
+    "holtsetio/flow": {
+      "url": "https://github.com/holtsetio/flow",
+      "spdx": "MIT",
+      "licenseReadAt": "5bdbacc9d2659b9f5e98c405663d7da572d5cceb",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2025 Holtsetio"
+      ],
+      "note": "Upstream states: its MLS-MPM implementation is based on WebGPU-Ocean, listed separately."
+    },
+    "holtsetio/softbodies": {
+      "url": "https://github.com/holtsetio/softbodies",
+      "spdx": "MIT",
+      "licenseReadAt": "5d304d36006fcf2201061df0d1a27ce79bba2183",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2025 Holtsetio"
+      ]
+    },
+    "hxtnv/citygen": {
+      "url": "https://github.com/hxtnv/citygen",
+      "spdx": "MIT",
+      "licenseReadAt": "4a3391de7ff913b75f506447eef221a54e24ac49",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 hxtnv"
+      ]
+    },
+    "iamtechartist/pixel-art-lightning-farm": {
+      "url": "https://github.com/iamtechartist/pixel-art-lightning-farm",
+      "spdx": "MIT",
+      "licenseReadAt": "17e7ce579278b2349929aebed84aa934b1aba370",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Techartist"
+      ]
+    },
+    "iamtechartist/stained-glass-game-vfx": {
+      "url": "https://github.com/iamtechartist/stained-glass-game-vfx",
+      "spdx": "MIT",
+      "licenseReadAt": "594dfa8e17d134dcb60b31336041c0cd1e7bf61f",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Techartist"
+      ]
+    },
+    "increasinglyHuman/poqpoq-sundial": {
+      "url": "https://github.com/increasinglyHuman/poqpoq-sundial",
+      "spdx": "MIT",
+      "licenseReadAt": "124a4fdee3ef975e451bfc1e263e970b93eef88f",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Allen Partridge (p0qp0q)"
+      ]
+    },
+    "iryoku/separable-sss": {
+      "url": "https://github.com/iryoku/separable-sss",
+      "spdx": "LicenseRef-Separable-SSS (BSD-2-Clause style)",
+      "licenseReadAt": "b2174689ab22d90647825fdbada7bbd08e7e4e49",
+      "licenseText": "iryoku_separable-sss.txt",
+      "copyright": [
+        "Copyright (C) 2011 Jorge Jimenez (jorge@iryoku.com)",
+        "Copyright (C) 2011 Diego Gutierrez (diegog@unizar.es)"
+      ],
+      "note": "Uses Separable SSS. Copyright (C) 2011 by Jorge Jimenez and Diego Gutierrez."
+    },
+    "isaac-mason/navcat": {
+      "url": "https://github.com/isaac-mason/navcat",
+      "spdx": "MIT",
+      "licenseReadAt": "a31b6777fb3a4bcca58665d2f063c3e21d15ccec",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright © 2025 Isaac Mason"
+      ]
+    },
+    "jeantimex/webgpu-water": {
+      "url": "https://github.com/jeantimex/webgpu-water",
+      "spdx": "MIT",
+      "licenseReadAt": "59d680ce4d39d62758fb10820dc754adedf622c9",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Su"
+      ]
+    },
+    "jeromeetienne/threex.laser": {
+      "url": "https://github.com/jeromeetienne/threex.laser",
+      "spdx": "MIT",
+      "licenseReadAt": "2ce88b3b13aeb97604995bd0e7d8359b9f3a47a9",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2013 Jerome Etienne"
+      ]
+    },
+    "jnr-rodrigues/tickback": {
+      "url": "https://github.com/jnr-rodrigues/tickback",
+      "spdx": "MIT",
+      "licenseReadAt": "7e5d0aca15da6e1d52c1f3131e9ddb8a98d9bbb6",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 jnr-rodrigues"
+      ]
+    },
+    "johnpolacek/three-isometric-cutaway": {
+      "url": "https://github.com/johnpolacek/three-isometric-cutaway",
+      "spdx": "MIT",
+      "licenseReadAt": "bb07a6396e3c7367658e5bed6397b034480c9df9",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 John Polacek"
+      ]
+    },
+    "jtsorlinis/BoidsWebGPU": {
+      "url": "https://github.com/jtsorlinis/BoidsWebGPU",
+      "spdx": "MIT",
+      "licenseReadAt": "4cddcc7a687dd7d2a9ed80fb024f95ffa1e4caca",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2024 Jason Tsorlinis"
+      ]
+    },
+    "jure/webphysics": {
+      "url": "https://github.com/jure/webphysics",
+      "spdx": "MIT",
+      "licenseReadAt": "96b043c88dc2a4af5367820caf1e1e9f458d5560",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright © 2026 Jure Triglav"
+      ]
+    },
+    "kanaworksai-hue/hush": {
+      "url": "https://github.com/kanaworksai-hue/hush",
+      "spdx": "MIT",
+      "licenseReadAt": "bbb74c04833b7459b6cbb4d94a73802c5f51373d",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 東京AI映像合同会社"
+      ]
+    },
+    "kanaworksai-hue/minamo": {
+      "url": "https://github.com/kanaworksai-hue/minamo",
+      "spdx": "MIT",
+      "licenseReadAt": "8006c21fcddb91681b5234f6f616fe4f91a300fd",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 東京AI映像合同会社"
+      ]
+    },
+    "kevinraymond/fosfora": {
+      "url": "https://github.com/kevinraymond/fosfora",
+      "spdx": "MIT",
+      "licenseReadAt": "96497a6d95385bd18f767f2b99db4c0711e88ce7",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2025-2026 Kevin Raymond"
+      ],
+      "note": "Offered upstream under MIT or Apache-2.0; used here under MIT."
+    },
+    "khoin/DattorroReverbNode": {
+      "url": "https://github.com/khoin/DattorroReverbNode",
+      "spdx": "LicenseRef-public-domain",
+      "licenseReadAt": "d65d0dadeb3723fabc2d069897ef4050224551cf",
+      "copyright": []
+    },
+    "lovisdotio/low-sun": {
+      "url": "https://github.com/lovisdotio/low-sun",
+      "spdx": "MIT",
+      "licenseReadAt": "c990a08d44588e50762b73651fd08497a9c27fd8",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Lovis Odin"
+      ]
+    },
+    "lupodevelop/noctil": {
+      "url": "https://github.com/lupodevelop/noctil",
+      "spdx": "MIT",
+      "licenseReadAt": "5f75e095ac78c3551eae780f6fa88312efb2e162",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Daniele"
+      ],
+      "note": "Offered upstream under MIT or Apache-2.0; used here under MIT."
+    },
+    "majidmanzarpour/threejs-game-skills": {
+      "url": "https://github.com/majidmanzarpour/threejs-game-skills",
+      "spdx": "MIT",
+      "licenseReadAt": "def2d5b2525bde4cfc1a4f4be33049f7a09c60c9",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Majid Manzarpour"
+      ]
+    },
+    "majidmanzarpour/threejs-procedural-spider": {
+      "url": "https://github.com/majidmanzarpour/threejs-procedural-spider",
+      "spdx": "MIT",
+      "licenseReadAt": "763f814a8e5b584630a70e911236544f2e5b88e3",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Majid Manzarpour"
+      ]
+    },
+    "marc-gronenberg/Marcs-Film-Emulator": {
+      "url": "https://github.com/marc-gronenberg/Marcs-Film-Emulator",
+      "spdx": "MIT",
+      "licenseReadAt": "d881be199b4c741c51dbc2eb7c03ecf4957800e5",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Marc Gronenberg"
+      ]
+    },
+    "marcofugaro/three-projected-material": {
+      "url": "https://github.com/marcofugaro/three-projected-material",
+      "spdx": "MIT",
+      "licenseReadAt": "b19a3361b5f365ffef7ce31bf6b488d838727a52",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2022 Marco Fugaro"
+      ]
+    },
+    "marian42/wavefunctioncollapse": {
+      "url": "https://github.com/marian42/wavefunctioncollapse",
+      "spdx": "MIT",
+      "licenseReadAt": "8750c537e6c8f95806ba709e2ae5d940fd51bff3",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2018 Marian Kleineberg"
+      ]
+    },
+    "markeasting/THREE-XPBD": {
+      "url": "https://github.com/markeasting/THREE-XPBD",
+      "spdx": "MIT",
+      "licenseReadAt": "63e757b994cb217d4d41986b0f1ad1b470b9e003",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2023 Mark Oosting"
+      ]
+    },
+    "matsuoka-601/WebGPU-Ocean": {
+      "url": "https://github.com/matsuoka-601/WebGPU-Ocean",
+      "spdx": "MIT",
+      "licenseReadAt": "3bd932778650b5e756ba2590969ed618313843ad",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2025 matsuoka-601"
+      ]
+    },
+    "maxliebscher/KonstruktJS": {
+      "url": "https://github.com/maxliebscher/KonstruktJS",
+      "spdx": "MIT",
+      "licenseReadAt": "775647dcb532eee16b64e0167267565c5227a1fd",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 maxliebscher"
+      ]
+    },
+    "maxliebscher/WeedsJS": {
+      "url": "https://github.com/maxliebscher/WeedsJS",
+      "spdx": "MIT",
+      "licenseReadAt": "ceb06436d4314594aeea9d988ae9eb51196e37cc",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 maxliebscher"
+      ]
+    },
+    "met4citizen/TalkingHead": {
+      "url": "https://github.com/met4citizen/TalkingHead",
+      "spdx": "MIT",
+      "licenseReadAt": "7dfb8c08d76ade04d399c9f93347d606cfa426f1",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2023-2024 Mika Suominen"
+      ]
+    },
+    "meyda/meyda": {
+      "url": "https://github.com/meyda/meyda",
+      "spdx": "MIT",
+      "licenseReadAt": "ecf256616d43292c82cbf96e60a91b19ca10eb64",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2014 Hugh A. Rawlinson, Nevo Segal, Jakub Fiala"
+      ]
+    },
+    "mjurczyk/openvdb": {
+      "url": "https://github.com/mjurczyk/openvdb",
+      "spdx": "MIT",
+      "licenseReadAt": "8207a092ca1f4f8abd5b92c75220037c24fd66b0",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2022-present mjurczyk"
+      ]
+    },
+    "mrdoob/slop-newyork": {
+      "url": "https://github.com/mrdoob/slop-newyork",
+      "spdx": "MIT",
+      "licenseReadAt": "c6426ce6d943a8309edc36e78bcecfc77fe35495",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Mr.doob"
+      ]
+    },
+    "mrdoob/three.js": {
+      "url": "https://github.com/mrdoob/three.js",
+      "spdx": "MIT",
+      "licenseReadAt": "21a2e131ee587adabae92578eedb819ff181b151",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright © 2010-2026 three.js authors"
+      ]
+    },
+    "mustache-dev/Three-VFX": {
+      "url": "https://github.com/mustache-dev/Three-VFX",
+      "spdx": "MIT",
+      "licenseReadAt": "c5533097adbccf22b4701f2f2527fb2fec951bd1",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 r3f-vfx authors"
+      ]
+    },
+    "nagoya0/webgpu-skyscape": {
+      "url": "https://github.com/nagoya0/webgpu-skyscape",
+      "spdx": "MIT",
+      "licenseReadAt": "322e9feac962d4f47f7edfa7a7804b0531172115",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 nagoya0"
+      ]
+    },
+    "nikkorn/mistreevous": {
+      "url": "https://github.com/nikkorn/mistreevous",
+      "spdx": "MIT",
+      "licenseReadAt": "be8f980620b0be430cf22f1db4ef9334186335f1",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2019 Nikolas Howard smells"
+      ]
+    },
+    "nmfisher/blender_livelinkface": {
+      "url": "https://github.com/nmfisher/blender_livelinkface",
+      "spdx": "MIT",
+      "licenseReadAt": "8f40285042626f4104e4caebcae7f523fc0d24bc",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2022 Nick Fisher"
+      ]
+    },
+    "norio/three-gtvbao": {
+      "url": "https://github.com/norio/three-gtvbao",
+      "spdx": "MIT",
+      "licenseReadAt": "4974ee2173cdf47a7de0322982048df6d0bc380f",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 norio"
+      ],
+      "note": "Upstream states: this library started from SSGINode.js in the three.js examples (MIT, Copyright (c) 2010-2026 three.js authors), itself a port of SSRT3 by Olivier Therrien (https://github.com/cdrinmatane/SSRT3, MIT); the horizon CDF remaps and slice frame follow GT-VBAO by Mirko Salm (https://www.shadertoy.com/view/XXGSDd, CC0-1.0 / MIT); the depth-MIP prefilter follows XeGTAO by Intel (https://github.com/GameTechDev/XeGTAO, MIT)."
+    },
+    "norio/three-stylized-water": {
+      "url": "https://github.com/norio/three-stylized-water",
+      "spdx": "MIT",
+      "licenseReadAt": "47cc9020e3926e648cef247687209f16736d078b",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2025 MatrixRex",
+        "Copyright (c) 2026 norio"
+      ]
+    },
+    "notofonts/latin-greek-cyrillic": {
+      "url": "https://github.com/notofonts/latin-greek-cyrillic",
+      "spdx": "OFL-1.1",
+      "licenseReadAt": "2c06cdbe75ce8e1666e67d4cde87fc84c8b22ff3",
+      "licenseText": "notofonts_latin-greek-cyrillic.txt",
+      "copyright": [
+        "Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)"
+      ]
+    },
+    "orangeduck/Motion-Matching": {
+      "url": "https://github.com/orangeduck/Motion-Matching",
+      "spdx": "MIT",
+      "licenseReadAt": "57b7250e0d34a4e456a34d47e24c2f05fdcc711e",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2021 Daniel Holden"
+      ]
+    },
+    "owenyuwono/apate": {
+      "url": "https://github.com/owenyuwono/apate",
+      "spdx": "MIT",
+      "licenseReadAt": "ae62cac4ad8a27209c84dedad86b55afad27170a",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Owen"
+      ]
+    },
+    "owenyuwono/demiurge": {
+      "url": "https://github.com/owenyuwono/demiurge",
+      "spdx": "MIT",
+      "licenseReadAt": "cb3e1785f7f3e6e3e9b65df76133bbbce747c0be",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 owenyuwono"
+      ]
+    },
+    "patch-gg/pixel-splats": {
+      "url": "https://github.com/patch-gg/pixel-splats",
+      "spdx": "Apache-2.0",
+      "licenseReadAt": "2cf2bba71589b9b67da6f9495c6cae5e34fcbe24",
+      "licenseText": "Apache-2.0.txt",
+      "copyright": []
+    },
+    "patch-gg/pixelfx": {
+      "url": "https://github.com/patch-gg/pixelfx",
+      "spdx": "MIT",
+      "licenseReadAt": "5294518ce7c72e48b6100a744596e0acf57f2826",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Patch",
+        "Copyright (c) 2026 Hugo Duprez"
+      ]
+    },
+    "patch/car": {
+      "url": "https://git.patch.gg/patch/car.git",
+      "spdx": "MIT",
+      "licenseReadAt": "96d732c21f3c084b806d93334b5d872a8986d9dc",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Patch"
+      ],
+      "note": "Upstream states: `src/car.js` ports parts of Godot Advanced Vehicle and Godot Easy Vehicle Physics, listed separately, and of folio-2025 (MIT, Copyright (c) 2025 Bruno Simon, https://github.com/brunosimon/folio-2025)."
+    },
+    "patch/clouds": {
+      "url": "https://git.patch.gg/patch/clouds.git",
+      "spdx": "MIT",
+      "licenseReadAt": "081976a44fb33ac9fcd33176b31b57752611472e",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Patch",
+        "Copyright (c) 2026 nagoya0",
+        "Copyright (c) 2024 Shota Matsuda"
+      ],
+      "note": "Upstream states: parts come from nagoya0/webgpu-skyscape and takram-design-engineering/three-geospatial, listed separately."
+    },
+    "patch/elements": {
+      "url": "https://git.patch.gg/patch/elements.git",
+      "spdx": "MIT",
+      "licenseReadAt": "46c41423a0bc5afadb766b3ffa14b0e286cca64a",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Patch",
+        "Copyright (c) 2026 Humpalumps (Ultra Elements, in lib/ultra-elements, and elements.js, adapted from it)"
+      ]
+    },
+    "patch/fire": {
+      "url": "https://git.patch.gg/patch/fire.git",
+      "spdx": "MIT",
+      "licenseReadAt": "4d6ee79b7bce072bc0515cfa1e787536e8b0eaf2",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Patch"
+      ]
+    },
+    "patch/forests": {
+      "url": "https://git.patch.gg/patch/forests.git",
+      "spdx": "MIT",
+      "licenseReadAt": "0592f27271add416f8e31ba993234d504f4c278a",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Victor Zakharov (threejs-nanites: vendor/nanite-lib and the code in src/ adapted from it)",
+        "Copyright (c) 2026 Patch (the rest of the code)"
+      ]
+    },
+    "patch/soil-and-grass": {
+      "url": "https://git.patch.gg/patch/soil-and-grass.git",
+      "spdx": "MIT",
+      "licenseReadAt": "a644e99d1848444d75568b48b33234d957afbdbe",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Patch",
+        "Copyright (c) 2026 mohamedachrefelouafi"
+      ]
+    },
+    "patch/stylised-sky": {
+      "url": "https://git.patch.gg/patch/stylised-sky.git",
+      "spdx": "MIT",
+      "licenseReadAt": "d69bc5c9112e420d1597682f7fefb93704999c01",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Patch",
+        "Sky model derived from Eanpa Sky, Copyright (c) 2026 SkyeShark (licenses/LICENSE-eanpa-sky.txt)"
+      ]
+    },
+    "pixiv/three-vrm": {
+      "url": "https://github.com/pixiv/three-vrm",
+      "spdx": "MIT",
+      "licenseReadAt": "d381848d37a6342b9e4b0c1dc94a91e0d0b95648",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2019-2026 pixiv Inc."
+      ]
+    },
+    "playcanvas/director": {
+      "url": "https://github.com/playcanvas/director",
+      "spdx": "MIT",
+      "licenseReadAt": "30f9112baa2ec15753b7d877230e12f7835aed14",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2011-2025 PlayCanvas Ltd."
+      ]
+    },
+    "playcanvas/engine": {
+      "url": "https://github.com/playcanvas/engine",
+      "spdx": "MIT",
+      "licenseReadAt": "25f61f08d89de14ec9d486fe3ab7ff106efa6e12",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2011-2026 PlayCanvas Ltd."
+      ]
+    },
+    "pmndrs/denoiser": {
+      "url": "https://github.com/pmndrs/denoiser",
+      "spdx": "MIT",
+      "licenseReadAt": "ba55cde067384757223f0a8416982acb0812e0a4",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2024 Dennis Smolek"
+      ]
+    },
+    "pmndrs/drei": {
+      "url": "https://github.com/pmndrs/drei",
+      "spdx": "MIT",
+      "licenseReadAt": "cde4f6aedb2a8a2cc22ea6b6b5209ce4dca3d823",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2020 react-spring"
+      ]
+    },
+    "pmndrs/gi": {
+      "url": "https://github.com/pmndrs/gi",
+      "spdx": "MIT",
+      "licenseReadAt": "1f05d5dc21c6294c942d0856490b8575136ddf5a",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Dennis Smolek"
+      ]
+    },
+    "pmndrs/glyph": {
+      "url": "https://github.com/pmndrs/glyph",
+      "spdx": "MIT",
+      "licenseReadAt": "298181fadd07dbf4087a1bb223e6488a95dda963",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Poimandres"
+      ]
+    },
+    "pmndrs/klipp": {
+      "url": "https://github.com/pmndrs/klipp",
+      "spdx": "MIT",
+      "licenseReadAt": "6984e64c4a13a575350b321376084aaa923e21f4",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Łukasz Kwas"
+      ]
+    },
+    "pmndrs/sky": {
+      "url": "https://github.com/pmndrs/sky",
+      "spdx": "MIT",
+      "licenseReadAt": "6bae2d7384c3ba71c688dbc7f6cd10fcec2ed8a2",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Dennis Smolek"
+      ]
+    },
+    "pmndrs/three-stdlib": {
+      "url": "https://github.com/pmndrs/three-stdlib",
+      "spdx": "MIT",
+      "licenseReadAt": "e0e835a267afd01d318c5ea532732af0235872da",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2021-2023 Poimandres"
+      ]
+    },
+    "pmndrs/upscaler": {
+      "url": "https://github.com/pmndrs/upscaler",
+      "spdx": "MIT",
+      "licenseReadAt": "eb9324936b0b36e2f69a0bf9568e45be07b1958d",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Dennis Smolek"
+      ],
+      "note": "Upstream states: its EASU and RCAS shaders are derived from AMD FidelityFX Super Resolution, listed separately below."
+    },
+    "pun1th01/click-to-source-3d": {
+      "url": "https://github.com/pun1th01/click-to-source-3d",
+      "spdx": "MIT",
+      "licenseReadAt": "b4c2813b1b09aa51eb4620a964765c38df095d49",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Click-to-Source 3D"
+      ]
+    },
+    "raincrash/likeness": {
+      "url": "https://github.com/raincrash/likeness",
+      "spdx": "MIT",
+      "licenseReadAt": "3a393520ea6dbca97e354f8b887a95fcc7fd84ef",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Sricharan Chiruvolu"
+      ]
+    },
+    "redcamel/RedGPUEditor": {
+      "url": "https://github.com/redcamel/RedGPUEditor",
+      "spdx": "MIT",
+      "licenseReadAt": "65e8832ab3a51b266e5657609fb5f3ed5586d037",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 RedCamel"
+      ]
+    },
+    "rehan/sierra-water": {
+      "url": "https://git.patch.gg/rehan/sierra-water.git",
+      "spdx": "MIT",
+      "licenseReadAt": "263fa89ec0531773bd45fc50d42858929b2a5e01",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Rehan and Sierra Water contributors"
+      ],
+      "note": "Only MIT-licensed code is adapted; none of the CC BY 4.0 artwork, textures or sound is included."
+    },
+    "savant117/avbd-demo3d": {
+      "url": "https://github.com/savant117/avbd-demo3d",
+      "spdx": "MIT",
+      "licenseReadAt": "7701bd427d55ca5d03ea1fdf331912ded9169f4b",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2025 Chris Giles"
+      ]
+    },
+    "sbobyn/three-avbd": {
+      "url": "https://github.com/sbobyn/three-avbd",
+      "spdx": "MIT",
+      "licenseReadAt": "40e4db872220b89589c9731b3064f279b92eef02",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Steven Bobyn"
+      ],
+      "note": "Upstream states: it ports Chris Giles' AVBD demos, listed separately."
+    },
+    "sbobyn/three-voxel-destruction": {
+      "url": "https://github.com/sbobyn/three-voxel-destruction",
+      "spdx": "MIT",
+      "licenseReadAt": "8c4b058866d78f161181fd1404aca76d9051457b",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Steven Bobyn"
+      ]
+    },
+    "siliconjungle/inkwell-webgpu-flowers": {
+      "url": "https://github.com/siliconjungle/inkwell-webgpu-flowers",
+      "spdx": "MIT",
+      "licenseReadAt": "88fdb50d74fa160eda9cb8043ff4b2f791f42429",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 James and Inkwell contributors"
+      ]
+    },
+    "siliconjungle/inkwell-webgpu-grass": {
+      "url": "https://github.com/siliconjungle/inkwell-webgpu-grass",
+      "spdx": "MIT",
+      "licenseReadAt": "9a14b514e319f4d790c95df64a2f76d84c319e82",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 James Addison"
+      ]
+    },
+    "siliconjungle/inkwell-webgpu-sand": {
+      "url": "https://github.com/siliconjungle/inkwell-webgpu-sand",
+      "spdx": "MIT",
+      "licenseReadAt": "462b2ff069b61b19649506000176e986840d7b2d",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 James Addison"
+      ]
+    },
+    "siliconjungle/shapeshift-labs-ink-studio": {
+      "url": "https://github.com/siliconjungle/shapeshift-labs-ink-studio",
+      "spdx": "MIT",
+      "licenseReadAt": "ee23e527e767bd90a47edc8a817c6774dbfd7a83",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 siliconjungle"
+      ]
+    },
+    "sketchpunklabs/ossos": {
+      "url": "https://github.com/sketchpunklabs/ossos",
+      "spdx": "MIT",
+      "licenseReadAt": "d1325d878f4875d0eafe42f8861a853263d57081",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2021 Sketchpunk Labs"
+      ]
+    },
+    "snape/RVO2": {
+      "url": "https://github.com/snape/RVO2",
+      "spdx": "Apache-2.0",
+      "licenseReadAt": "9f741bbed308086f835abc9c3d44c612798a9962",
+      "licenseText": "Apache-2.0.txt",
+      "copyright": []
+    },
+    "software-mansion/TypeGPU": {
+      "url": "https://github.com/software-mansion/TypeGPU",
+      "spdx": "MIT",
+      "licenseReadAt": "63e8f698724b8e0506db7f3068f0144c3f4193ae",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2025 Software Mansion <swmansion.com>"
+      ]
+    },
+    "sparkjsdev/radix": {
+      "url": "https://github.com/sparkjsdev/radix",
+      "spdx": "MIT",
+      "licenseReadAt": "87e0503fe6e52f4123b6320a091058f65a554553",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright © 2026 WORLD LABS TECHNOLOGIES, INC."
+      ]
+    },
+    "sparkjsdev/spark": {
+      "url": "https://github.com/sparkjsdev/spark",
+      "spdx": "MIT",
+      "licenseReadAt": "71a53cd8e92351ff247288136e7bec4b4d5ac4cf",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright © 2025 WORLD LABS TECHNOLOGIES, INC."
+      ]
+    },
+    "sparklecatta-lang/XSXB-Slash": {
+      "url": "https://github.com/sparklecatta-lang/XSXB-Slash",
+      "spdx": "MIT",
+      "licenseReadAt": "d3c23c84676118ef3b02465c0965a965376e815f",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 sparklecatta-lang"
+      ]
+    },
+    "sweriko/Horde": {
+      "url": "https://github.com/sweriko/Horde",
+      "spdx": "MIT",
+      "licenseReadAt": "63014cb7efc414555360fab823c1f5d326c3a8d5",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2025 Erik (sweriko)"
+      ]
+    },
+    "takram-design-engineering/three-geospatial": {
+      "url": "https://github.com/takram-design-engineering/three-geospatial",
+      "spdx": "MIT",
+      "licenseReadAt": "b012ad06d858fc035d88aacfd73f092f93c994e4",
+      "licenseText": "takram-design-engineering_three-geospatial.txt",
+      "copyright": [
+        "Copyright (c) 2024 Shota Matsuda"
+      ]
+    },
+    "tbpfs/shan-hai-scroll-3d": {
+      "url": "https://github.com/tbpfs/shan-hai-scroll-3d",
+      "spdx": "MIT",
+      "licenseReadAt": "152845adca670cb1a82922a5f93e1a3b1c498bf5",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Purple Maple (tbpfs)"
+      ]
+    },
+    "thebenezer/threejs-fireflies": {
+      "url": "https://github.com/thebenezer/threejs-fireflies",
+      "spdx": "MIT",
+      "licenseReadAt": "f33d764f638fb369f05be63280f1a8edad8d88b3",
+      "licenseText": "thebenezer_threejs-fireflies.txt",
+      "copyright": [
+        "Copyright (c) [year] [your name or organization]"
+      ],
+      "note": "The upstream licence file still has the template placeholders for year and owner; they are reproduced as published."
+    },
+    "turanszkij/WickedEngine": {
+      "url": "https://github.com/turanszkij/WickedEngine",
+      "spdx": "MIT",
+      "licenseReadAt": "7e4507be2424b8c590f52cc344bf897e513d4702",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Turánszki János"
+      ]
+    },
+    "verekia/tslfx": {
+      "url": "https://github.com/verekia/tslfx",
+      "spdx": "MIT",
+      "licenseReadAt": "f8d6785945954c8f012d7fa4431c61e3d8d990bd",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2024 Verekia"
+      ]
+    },
+    "w1379/Edinburgh-Through-the-Lens": {
+      "url": "https://github.com/w1379/Edinburgh-Through-the-Lens",
+      "spdx": "MIT",
+      "licenseReadAt": "1bc516634d71f6487d7174be3d831fadf5babc07",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Edinburgh Through the Lens contributors"
+      ],
+      "note": "Only MIT-licensed code is adapted; none of the CC BY 4.0 models, renders, film or music is included."
+    },
+    "webgpu/webgpu-samples": {
+      "url": "https://github.com/webgpu/webgpu-samples",
+      "spdx": "BSD-3-Clause",
+      "licenseReadAt": "e040ec1a20dbbe01afed30c812e825b2639cfe5b",
+      "licenseText": "webgpu_webgpu-samples.txt",
+      "copyright": [
+        "Copyright 2019 WebGPU Samples Contributors"
+      ]
+    },
+    "wizgrav/cl2": {
+      "url": "https://github.com/wizgrav/cl2",
+      "spdx": "MIT",
+      "licenseReadAt": "c6787714816510cc741a550615d77606a67c439c",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2024 Yannis Gravezas"
+      ]
+    },
+    "wrong-nebula/afntc": {
+      "url": "https://github.com/wrong-nebula/afntc",
+      "spdx": "MIT",
+      "licenseReadAt": "b5b3e2cd9fd3c6d35b8935ad74318cdbdba06703",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 wrong-nebula"
+      ]
+    },
+    "wrong-nebula/tinyNeDO": {
+      "url": "https://github.com/wrong-nebula/tinyNeDO",
+      "spdx": "Apache-2.0",
+      "licenseReadAt": "4add69b0a58375a8cace0a77036ca5d99e071dfa",
+      "licenseText": "Apache-2.0.txt",
+      "copyright": [],
+      "noticeText": "wrong-nebula_tinyNeDO.NOTICE.txt"
+    },
+    "wwwtyro/space-3d": {
+      "url": "https://github.com/wwwtyro/space-3d",
+      "spdx": "Unlicense",
+      "licenseReadAt": "67578c3107c38160b0c6f1e12cacb7d8f9105f7a",
+      "copyright": []
+    },
+    "zulubo/EyeShader": {
+      "url": "https://github.com/zulubo/EyeShader",
+      "spdx": "MIT",
+      "licenseReadAt": "f5e4a63ec5277b9b9728720ae0d4d91f9f76df43",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2021 Zach Tsiakalis-Brown"
+      ]
+    }
+  },
+  "groups": [
+    {
+      "section": "GLSL studies and published shader helpers",
+      "title": "GLSL Studies",
+      "description": "Procedural surface microstructure generators and TSL solid nodes: metallic car-paint micro-flakes, forged layered Damascus steel, galvanized zinc spangle, concentric lathe-turned radial brushed metal, anodized titanium interference finish, industrial powder-coat orange peel, sand-cast iron stipple, pebbled tooled leather, asphalt aggregate, copper verdigris oxidation runoff, precious opal play-of-color, and raindrop pond ripples.",
+      "files": [
+        "packages/rendering/src/ProceduralMicrostructureTextures.ts",
+        "packages/rendering/src/ProceduralMaterialTextures.ts",
+        "packages/engine/src/agent-api/nodes/proceduralStudies.ts"
+      ],
+      "projects": [
+        "gokayfem/glsl-studies"
+      ]
+    },
+    {
+      "section": "GLSL studies and published shader helpers",
+      "title": "Hash without Sine",
+      "description": "Hash constants and structure (`0.1031` family) used by the procedural noise in the microstructure generators and in other Aura3D shaders.",
+      "files": [
+        "packages/rendering/src/ProceduralMicrostructureTextures.ts",
+        "packages/rendering/src/post/StylizedLooksShaders.ts",
+        "packages/rendering/src/materials/WetUrbanShaders.ts",
+        "packages/engine/src/agent-api/nodes/proceduralStudies.ts"
+      ],
+      "projects": [
+        "Hoskins/hash-without-sine"
+      ]
+    },
+    {
+      "section": "GLSL studies and published shader helpers",
+      "title": "Voronoi edges and smooth distance blends",
+      "description": "Nearest and second-nearest Voronoi cell edge distance used in the metallic platelet, zinc spangle, leather grain and stone aggregate generators.",
+      "files": [
+        "packages/rendering/src/ProceduralMicrostructureTextures.ts"
+      ],
+      "projects": [
+        "Quilez/voronoi-edges"
+      ]
+    },
+    {
+      "section": "GLSL studies and published shader helpers",
+      "title": "Tone curves",
+      "description": "The ACES fit is Stephen Hill's, as published in Baking Lab. The AgX inset and outset matrices and contrast polynomial are the ones three.js publishes (after Filament and the minimal AgX approximation it credits).",
+      "files": [
+        "packages/rendering/src/post/ToneOperators.ts",
+        "packages/rendering/src/output/ToneMappingOperators.glsl.ts",
+        "packages/rendering/src/output/ToneMappingOperators.wgsl.ts",
+        "packages/engine/src/agent-api/nodes/tsl/utils.ts"
+      ],
+      "projects": [
+        "TheRealMJP/BakingLab",
+        "mrdoob/three.js"
+      ]
+    },
+    {
+      "section": "Sierra Water",
+      "title": "Sierra Water",
+      "description": "Physical water spectrum, mipmapped spectral slope atlas, Voronoi bubble-edge surface atlas, two-way Beer-Lambert clear-water optics, Jacobian receiver-space optical focusing caustics, CPU dominant-mode buoyancy probe, and interactive Kelvin wake and ripple algorithms.",
+      "files": [
+        "packages/rendering/src/world/water/SierraWaterSpectrum.ts",
+        "packages/rendering/src/world/water/WaterWakeField.ts",
+        "packages/rendering/src/world/water/shaders/water.ts",
+        "packages/rendering/src/world/water/shaders/waterRadiance.ts",
+        "packages/rendering/src/world/water/WaterMaterial.ts"
+      ],
+      "projects": [
+        "rehan/sierra-water"
+      ]
+    },
+    {
+      "section": "Patch.gg and open-source visual systems (Aura3D 6.3.0)",
+      "title": "Volumetric fire",
+      "description": "3D volumetric raymarched flame & smoke SDF.",
+      "files": [
+        "packages/rendering/src/vfx/VolumetricFireShader.ts"
+      ],
+      "api": [
+        "effects.fire"
+      ],
+      "projects": [
+        "patch/fire"
+      ]
+    },
+    {
+      "section": "Patch.gg and open-source visual systems (Aura3D 6.3.0)",
+      "title": "Stylised sky",
+      "description": "Zero-asset 24-hour painted cumulus sky & analytical ground cloud shadows.",
+      "files": [
+        "packages/rendering/src/atmosphere/StylisedSkyShader.ts"
+      ],
+      "api": [
+        "sky.stylised"
+      ],
+      "projects": [
+        "patch/stylised-sky",
+        "SkyeShark/Eanpa-Sky"
+      ]
+    },
+    {
+      "section": "Patch.gg and open-source visual systems (Aura3D 6.3.0)",
+      "title": "Sky atmosphere and volumetric clouds",
+      "description": "Hillaire EGSR 2020 multi-scattering sky atmosphere and 3D raymarched volumetric clouds + Beer Shadow Maps.",
+      "files": [
+        "packages/rendering/src/atmosphere/HillaireAtmosphere.ts",
+        "packages/rendering/src/atmosphere/VolumetricClouds.ts"
+      ],
+      "api": [
+        "sky.hillaire",
+        "world.clouds"
+      ],
+      "projects": [
+        "pmndrs/sky",
+        "takram-design-engineering/three-geospatial",
+        "nagoya0/webgpu-skyscape",
+        "patch/clouds",
+        "CK42BB/procedural-clouds-threejs"
+      ]
+    },
+    {
+      "section": "Patch.gg and open-source visual systems (Aura3D 6.3.0)",
+      "title": "Grass, trees, terrain and waterfalls",
+      "description": "200k-blade interactive ground-memory GPU clipmap grass, 7-species procedural tree generation, horizon forest impostors, seeded droplet hydraulic erosion, triplanar rock/snow terrain, and two-curtain waterfalls.",
+      "files": [
+        "packages/rendering/src/world/vegetation/InteractiveGrassField.ts",
+        "packages/rendering/src/world/vegetation/ProceduralTreeGenerator.ts",
+        "packages/rendering/src/world/terrain/HydraulicErosion.ts"
+      ],
+      "api": [
+        "world.interactiveGrass",
+        "world.tree",
+        "world.forest",
+        "world.waterfall",
+        "world.erodeHeightfield"
+      ],
+      "projects": [
+        "blendi/touch-grass",
+        "patch/soil-and-grass",
+        "siliconjungle/inkwell-webgpu-grass",
+        "maxliebscher/WeedsJS",
+        "dgreenheck/ez-tree",
+        "patch/forests",
+        "blendi/terrarium"
+      ]
+    },
+    {
+      "section": "Patch.gg and open-source visual systems (Aura3D 6.3.0)",
+      "title": "Paint, snow and tire trails",
+      "description": "C² cubic B-spline wet-paint meniscus & 24-slot GPU ripples, toroidal zero-copy deformable snow/sand/mud tracks, and multi-surface ring-buffer tire skidmark ribbons.",
+      "files": [
+        "packages/rendering/src/world/trails/GroundTrailField.ts"
+      ],
+      "api": [
+        "world.paintSurface",
+        "world.groundTrail",
+        "effects.tireTrails"
+      ],
+      "projects": [
+        "blendi/inkwave",
+        "DevFrancois/inkwave",
+        "Noniv/snowflow_demo",
+        "patch/car"
+      ]
+    },
+    {
+      "section": "Patch.gg and open-source visual systems (Aura3D 6.3.0)",
+      "title": "Stylized looks, wet surfaces and lens effects",
+      "description": "World-pinned stylized looks, optical bodycam, 360p 4×4 Bayer retro dither, 35mm film stock, shift-lens projection, wet urban pavement/puddles, wet automotive rain beads/wiper glass/prism lenses, architectural runoff weathering & parallax interior windows, and anamorphic lens flare + Karis bloom.",
+      "files": [
+        "packages/rendering/src/post/StylizedLooksShaders.ts",
+        "packages/rendering/src/post/AnamorphicLensFlare.ts",
+        "packages/rendering/src/materials/WetUrbanShaders.ts"
+      ],
+      "projects": [
+        "blendi/painted-valley",
+        "blendi/oil-paint",
+        "blendi/watercolour",
+        "blendi/quarantine",
+        "blendi/meadow-blade",
+        "w1379/Edinburgh-Through-the-Lens",
+        "EddizEge/nightshift",
+        "Leonxlnx/Strada",
+        "crossps/tornado-3js",
+        "ektogamat/lensflare-threejs-vanilla"
+      ]
+    },
+    {
+      "section": "Patch.gg and open-source visual systems (Aura3D 6.3.0)",
+      "title": "Visibility-bitmask ambient occlusion",
+      "description": "32-bit horizon sector GT-VBAO and bilateral spatial AO denoise.",
+      "files": [
+        "packages/rendering/src/post/VisibilityBitmaskAO.ts"
+      ],
+      "api": [
+        "effects.ambientOcclusion"
+      ],
+      "projects": [
+        "norio/three-gtvbao",
+        "andrewslabmd/n8ao-webgpu"
+      ]
+    },
+    {
+      "section": "Patch.gg and open-source visual systems (Aura3D 6.3.0)",
+      "title": "Diffuse global illumination",
+      "description": "WebGPU `DDGIVolume` 3D octahedral irradiance/Chebyshev probe GI and universal SSGI fallback.",
+      "files": [
+        "packages/rendering/src/lighting/DiffuseGI.ts"
+      ],
+      "api": [
+        "effects.globalIllumination"
+      ],
+      "projects": [
+        "pmndrs/gi",
+        "0beqz/realism-effects"
+      ]
+    },
+    {
+      "section": "Patch.gg and open-source visual systems (Aura3D 6.3.0)",
+      "title": "Cloth, spells, destruction, slicing and particle fluids",
+      "description": "Verlet/XPBD GPU cloth, swept 3D blade slash ribbons, depth-soft & 8 elemental spell shaders, 3D AVBD breakable structural destruction, exact solid mesh plane slicing, and spatial-hash PBF particle fluids.",
+      "files": [
+        "packages/rendering/src/vfx/ClothAndSlashVfx.ts",
+        "packages/physics/src/destruction/AvbdDestruction.ts",
+        "packages/physics/src/fluids/PbfParticleFluids.ts",
+        "packages/physics/src/gpu/GpuAvbdSolver.ts"
+      ],
+      "projects": [
+        {
+          "id": "bandinopla/three-simplecloth",
+          "files": [
+            "packages/rendering/src/vfx/ClothAndSlashVfx.ts"
+          ]
+        },
+        {
+          "id": "sparklecatta-lang/XSXB-Slash",
+          "files": [
+            "packages/rendering/src/vfx/ClothAndSlashVfx.ts"
+          ]
+        },
+        {
+          "id": "majidmanzarpour/threejs-game-skills",
+          "files": [
+            "packages/rendering/src/vfx/ClothAndSlashVfx.ts"
+          ]
+        },
+        {
+          "id": "patch/elements",
+          "files": [
+            "packages/rendering/src/vfx/ClothAndSlashVfx.ts"
+          ]
+        },
+        {
+          "id": "IanCadle/ultra-elements",
+          "files": [
+            "packages/rendering/src/vfx/ClothAndSlashVfx.ts"
+          ]
+        },
+        {
+          "id": "sbobyn/three-avbd",
+          "files": [
+            "packages/physics/src/destruction/AvbdDestruction.ts",
+            "packages/physics/src/gpu/GpuAvbdSolver.ts"
+          ]
+        },
+        {
+          "id": "blendi/slice-anything",
+          "files": [
+            "packages/physics/src/destruction/AvbdDestruction.ts"
+          ]
+        },
+        {
+          "id": "dgreenheck/threejs-particle-fluids",
+          "files": [
+            "packages/physics/src/fluids/PbfParticleFluids.ts"
+          ]
+        },
+        {
+          "id": "savant117/avbd-demo3d",
+          "files": [
+            "packages/physics/src/destruction/AvbdDestruction.ts",
+            "packages/physics/src/gpu/GpuAvbdSolver.ts"
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.5.0)",
+      "title": "Temporal/Spatial Upscaling & Real-Time Denoising (Package 1)",
+      "description": "FSR3/TAAU/FSR1/SGSR upscaling, dynamic-scale control, and AMD FidelityFX / Intel OIDN fp16 denoising.",
+      "files": [
+        "packages/rendering/src/post/TemporalUpscaler.ts",
+        "packages/rendering/src/post/RealTimeDenoiser.ts"
+      ],
+      "api": [
+        "renderer.upscaler",
+        "effects.ffxDenoise"
+      ],
+      "projects": [
+        "pmndrs/upscaler",
+        "mrdoob/three.js",
+        "SnapdragonGameStudios/snapdragon-gsr",
+        "pmndrs/denoiser",
+        {
+          "id": "GPUOpen-Effects/FidelityFX-FSR",
+          "files": [
+            "packages/rendering/src/post/TemporalUpscaler.ts"
+          ]
+        },
+        {
+          "id": "GPUOpen-Effects/FidelityFX-Denoiser",
+          "files": [
+            "packages/rendering/src/post/RealTimeDenoiser.ts"
+          ]
+        },
+        {
+          "id": "RenderKit/oidn",
+          "files": [
+            "packages/rendering/src/post/RealTimeDenoiser.ts"
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.5.0)",
+      "title": "Neural PBR Texture Compression `AF-NTC` (Package 2)",
+      "description": "Register-resident WebGPU `shader-f16` 5-channel neural PBR texture compression and `.afntc` container encoding/decoding.",
+      "files": [
+        "packages/rendering/src/materials/NeuralPbrCompression.ts",
+        "packages/aura3d-cli/src/commands/compressAfntc.ts"
+      ],
+      "api": [
+        "material.neuralPBR"
+      ],
+      "projects": [
+        "wrong-nebula/afntc"
+      ]
+    },
+    {
+      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.5.0)",
+      "title": "Next-Gen Lighting Quartet (Package 3)",
+      "description": "Analytic Heitz LTC rect/tube/disc/sphere area lights, camera-independent 6-cone voxel radiance reflections, real-time multi-bounce radiance cache & SH9 lightmap baking, wavefront screen-space contact shadows, and dual WebGPU/WebGL2 clustered lighting.",
+      "files": [
+        "packages/rendering/src/lighting/LtcAreaLights.ts",
+        "packages/rendering/src/lighting/RectIntegration.ts",
+        "packages/rendering/src/lighting/VoxelConeReflections.ts",
+        "packages/rendering/src/lighting/WavefrontContactShadows.ts",
+        "packages/rendering/src/lighting/ClusteredLightGrid.ts"
+      ],
+      "api": [
+        "lights.area",
+        "lights.fromEnvironment",
+        "effects.voxelReflections",
+        "lighting.radianceCache",
+        "lighting.bakeLightMap",
+        "shadows.contact",
+        "lighting.clustered"
+      ],
+      "projects": [
+        "playcanvas/engine",
+        "Unity-Technologies/VolumetricLighting",
+        "Hoodgail/three-voxel-reflections",
+        "Hoodgail/three-gpu-baker",
+        "turanszkij/WickedEngine",
+        "wizgrav/cl2",
+        "Orillusion/orillusion"
+      ]
+    },
+    {
+      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.5.0)",
+      "title": "GPU Screen-Space & Clustered Decals + UV Mesh Painting (Package 4)",
+      "description": "Instanced OBB depth-reconstructed PBR decals, Forward+ WGSL clustered decal binning, and BVH-accelerated O(1) UV-space mesh painting.",
+      "files": [
+        "packages/rendering/src/vfx/GpuDecalSystem.ts",
+        "packages/rendering/src/vfx/UvMeshPaint.ts"
+      ],
+      "api": [
+        "effects.decal",
+        "decals.gpuPool",
+        "effects.meshPaint"
+      ],
+      "projects": [
+        "ColinLeung-NiloCat/UnityURPUnlitScreenSpaceDecalShader",
+        "diharaw/deferred-decals",
+        "bevyengine/bevy",
+        "marcofugaro/three-projected-material",
+        "gkjohnson/three-mesh-bvh"
+      ]
+    },
+    {
+      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.5.0)",
+      "title": "Character realism (Package 5)",
+      "description": "Multi-layer GPU shell fur, Kajiya-Kay dual-lobe hair, procedural Voronoi parallax eyeballs, single-pass & separable SSS, and Charlie microfiber velvet.",
+      "files": [
+        "packages/rendering/src/materials/CharacterRealismShaders.ts"
+      ],
+      "api": [
+        "material.furShells",
+        "material.hairKajiyaKay",
+        "material.realisticEye",
+        "material.subsurface",
+        "effects.separableSSS",
+        "material.velvet"
+      ],
+      "projects": [
+        "GarrettGunnell/Shell-Texturing",
+        "Sorumi/UnityFurShader",
+        "GPUOpen-Effects/TressFX",
+        "creategamecharacters/threejs-hair-shader",
+        "blackears/godot_eyeball_shader",
+        "zulubo/EyeShader",
+        "google/filament",
+        "iryoku/separable-sss"
+      ]
+    },
+    {
+      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.5.0)",
+      "title": "Procedural animation and IK (Package 5)",
+      "description": "FABRIK/CCD/closed-chain DLS IK, terrain foot-locking, VRM 1.0 SpringBones, zero-clip creature gaits, multi-mode transform locomotion, and PD-motor active ragdolls.",
+      "files": [
+        "packages/animation/src/ProceduralIkRig.ts",
+        "packages/animation/src/TerrainFootLock.ts",
+        "packages/animation/src/VrmSpringBoneSystem.ts",
+        "packages/animation/src/ProceduralCreatureGait.ts",
+        "packages/animation/src/ActiveRagdollDriver.ts"
+      ],
+      "api": [
+        "animation.ik",
+        "animation.footLock",
+        "animation.springBones",
+        "animation.proceduralGait",
+        "animation.activeRagdoll",
+        "animation.transformLocomotion"
+      ],
+      "projects": [
+        "sketchpunklabs/ossos",
+        "PabloMesquida/three-procedural-locomotion",
+        "gkjohnson/closed-chain-ik-js",
+        "pixiv/three-vrm",
+        "majidmanzarpour/threejs-procedural-spider",
+        "ashleve/ActiveRagdoll"
+      ]
+    },
+    {
+      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.5.0)",
+      "title": "Shader Studies Wave 2 — Stochastic Hex-Tiling, Silhouette POM, 3D TSL Solids & Refractive Optics (Package 6)",
+      "description": "3-tap stochastic hex-tiling, Silhouette POM, 3D solid TSL materials, 15 composable wear masks, Wave-2 study packs, BVH dispersive gemstones, Belcour-Barla Airy thin-film soap bubbles, parallax ice crystal, lava crust, bioluminescent, and slime gel.",
+      "files": [
+        "packages/rendering/src/materials/HexTilingAndSpom.ts",
+        "packages/rendering/src/materials/ProceduralStudiesWave2.ts",
+        "packages/rendering/src/materials/RefractiveOpticsShaders.ts"
+      ],
+      "api": [
+        "material.hexTile",
+        "material.silhouetteRelief",
+        "material.wearLayer",
+        "material.study",
+        "material.gemstone",
+        "material.soapBubble",
+        "material.iceCrystal",
+        "material.lavaCrust",
+        "material.bioluminescent",
+        "material.slimeGel"
+      ],
+      "projects": [
+        "AcademySoftwareFoundation/MaterialX",
+        "crapthings/tsl-hex-tiling",
+        "SkyeShark/threejs-silhouette-pom",
+        "owenyuwono/apate",
+        "boytchev/tsl-textures",
+        "RodZill4/material-maker",
+        "gokayfem/glsl-studies",
+        "pmndrs/drei",
+        "MaximeHeckel/blog.maximeheckel.com",
+        "CJT-Jackton/URP-Iridescence-Example",
+        "KhronosGroup/glTF-Sample-Renderer"
+      ]
+    },
+    {
+      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.5.0)",
+      "title": "Dynamic Weather, Roof-Occluded Rain, Snow, Branching Lightning & Aeolian Worlds (Package 7)",
+      "description": "Roof-occluded GPU rain, sliding/merging lens raindrop refraction, snow accumulation & 4-season morph, branching lightning, volumetric tornadoes, heat haze, bufferless aeolian sand/snow surfaces, and compute-culled flower meadows.",
+      "files": [
+        "packages/rendering/src/world/weather/OccludedRainAndLens.ts",
+        "packages/rendering/src/world/weather/SnowAccumulationField.ts",
+        "packages/rendering/src/world/weather/BranchingLightning.ts",
+        "packages/rendering/src/world/weather/AeolianSandAndFlowers.ts"
+      ],
+      "api": [
+        "weather.rain",
+        "effects.lensRain",
+        "world.snowCover",
+        "effects.lightning",
+        "effects.tornado",
+        "effects.heatHaze",
+        "world.aeolianSurface",
+        "world.flowerMeadow"
+      ],
+      "projects": [
+        "ektogamat/threejs-conference",
+        "SardineFish/raindrop-fx",
+        "Noniv/snowflow_demo",
+        "SahilK-027/Elemental-Serenity",
+        "Token-Gremlin/natural-disasters",
+        "SahilK-027/Lightning-VFX",
+        "pmndrs/three-stdlib",
+        "siliconjungle/inkwell-webgpu-sand",
+        "siliconjungle/inkwell-webgpu-flowers"
+      ]
+    },
+    {
+      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.5.0)",
+      "title": "Underwater Biome, Multi-Cascade GPU FFT Open Ocean & Stylized Water (Package 8)",
+      "description": "Beer-Lambert underwater optics, wave-broken Snell's window, split-waterline lens meniscus, Stockham IFFT ocean cascades, plunging shore breakers, interactive wave-equation tank, buoyant dive camera, and stylized water.",
+      "files": [
+        "packages/rendering/src/world/water/UnderwaterBiome.ts",
+        "packages/rendering/src/world/water/OceanFftCompute.ts",
+        "packages/rendering/src/world/water/StylizedWaterShader.ts"
+      ],
+      "api": [
+        "world.underwater",
+        "effects.underwater",
+        "world.water",
+        "camera.buoyant"
+      ],
+      "projects": [
+        "Noniv/abyssal-garden",
+        "dgreenheck/tidewater",
+        "IanCadle/Ultra-Water",
+        "Noniv/web-ocean",
+        "kanaworksai-hue/minamo",
+        "jeantimex/webgpu-water",
+        "norio/three-stylized-water"
+      ]
+    },
+    {
+      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.5.0)",
+      "title": "Living Worlds — Spatial-Hash Boids, Leaves/Fireflies, VAT Crowds & 144-View Universal Impostors (Package 9)",
+      "description": "Uniform-grid spatial-hash GPU boids, swirling leaves, Kuramoto fireflies, 1-draw VAT & octahedral-impostor crowds, 144-view universal impostors, botanical alpha-cutout leaf sprays, 38 tree species, living tree physics, and understory foliage.",
+      "files": [
+        "packages/rendering/src/world/living/GpuBoidsFlock.ts",
+        "packages/rendering/src/world/living/GpuCrowdVatImpostor.ts",
+        "packages/rendering/src/world/living/UniversalOctahedralImpostor.ts",
+        "packages/rendering/src/world/vegetation/ProceduralTreeGenerator.ts"
+      ],
+      "api": [
+        "world.flock",
+        "world.leaves",
+        "world.fireflies",
+        "world.crowd",
+        "lod.octahedralImpostor",
+        "world.tree",
+        "world.understory",
+        "world.foliageRustle"
+      ],
+      "projects": [
+        "jtsorlinis/BoidsWebGPU",
+        "software-mansion/TypeGPU",
+        "webgpu/webgpu-samples",
+        "thebenezer/threejs-fireflies",
+        "sweriko/Horde",
+        "MikeFernandez-Pro/three-vat",
+        "SkyeShark/SeedThree",
+        "agargaro/octahedral-impostor",
+        "agargaro/instanced-mesh"
+      ]
+    },
+    {
+      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.5.0)",
+      "title": "Signature Game VFX, Audio-Reactive Drivers, NPR Looks, Film Post & 1-Draw GPU Text (Package 10)",
+      "description": "Depth-colliding GPU compute particles, Web Audio FFT/beat drivers, hex force-fields, burn dissolve, volumetric lasers, 244 pixel VFX, Moebius/halftone/Sumi-e/cel/impasto/PS1/CRT NPR looks, physical bokeh DoF, film halation, and 1-draw Slug/MSDF GPU 3D text.",
+      "files": [
+        "packages/rendering/src/vfx/GpuComputeParticles.ts",
+        "packages/rendering/src/vfx/EnergyCombatVfx.ts",
+        "packages/rendering/src/vfx/AudioReactiveDriver.ts",
+        "packages/rendering/src/vfx/PixelVfxCatalog.ts",
+        "packages/rendering/src/post/NprStylizedLooks.ts",
+        "packages/rendering/src/post/OpticalFilmPost.ts",
+        "packages/rendering/src/text/GpuSlugMsdfText.ts"
+      ],
+      "projects": [
+        "mustache-dev/Three-VFX",
+        "Alchemist0823/three.quarks",
+        "meyda/meyda",
+        "kevinraymond/fosfora",
+        "AdultLink/HoloShield",
+        "AdultLink/VerticalDissolve",
+        "jeromeetienne/threex.laser",
+        "verekia/tslfx",
+        "patch-gg/pixelfx",
+        "GarrettGunnell/Post-Processing",
+        "ColinLeung-NiloCat/UnityURPToonLitShaderExample",
+        "iamtechartist/pixel-art-lightning-farm",
+        "daniel-ilett/ps1-affine-shader",
+        "gingerbeardman/webgl-crt-shader",
+        "tbpfs/shan-hai-scroll-3d",
+        "google/filament",
+        "marc-gronenberg/Marcs-Film-Emulator",
+        "Makio64/ultra-text",
+        "pmndrs/glyph",
+        {
+          "id": "EricLengyel/Slug",
+          "files": [
+            "packages/rendering/src/text/GpuSlugMsdfText.ts"
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.5.0)",
+      "title": "3D Gaussian Splatting & SDF Pixel-Splat Dioramas (Package 11)",
+      "description": "Single-draw GPU radix-sorted `.spz`/`.ply`/`.rad`/`.rdx` Gaussian splats with PBR depth compositing and SDF octree pixel-art splat dioramas.",
+      "files": [
+        "packages/rendering/src/splats/GaussianSplatEngine.ts",
+        "packages/rendering/src/splats/SdfPixelSplatDiorama.ts"
+      ],
+      "api": [
+        "splats.load",
+        "splats.sdfPixelDiorama"
+      ],
+      "projects": [
+        "sparkjsdev/radix",
+        "sparkjsdev/spark",
+        "siliconjungle/shapeshift-labs-ink-studio",
+        "patch-gg/pixel-splats"
+      ]
+    },
+    {
+      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.5.0)",
+      "title": "Neural Multigrid Deformables, MLS-MPM Continuum & GPU AVBD Physics (Package 12)",
+      "description": "FP16 WebGPU multigrid deformables (Cosserat hair, tearing cloth, softbodies, Mesh-to-SDF), 100k-particle MLS-MPM continuum, and GPU-compute graph-colored AVBD.",
+      "files": [
+        "packages/physics/src/gpu/NeuralDeformables.ts",
+        "packages/physics/src/gpu/MlsMpmContinuum.ts",
+        "packages/physics/src/gpu/GpuAvbdSolver.ts"
+      ],
+      "api": [
+        "physics.deformable",
+        "physics.mpm",
+        "physics.destructible"
+      ],
+      "projects": [
+        "wrong-nebula/tinyNeDO",
+        "holtsetio/flow",
+        "holtsetio/softbodies",
+        "holtsetio/aurelia",
+        "jure/webphysics",
+        {
+          "id": "matsuoka-601/WebGPU-Ocean",
+          "files": [
+            "packages/physics/src/gpu/MlsMpmContinuum.ts"
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.5.0)",
+      "title": "Voxel Destruction, Voronoi Shatter, WebGPU Marching Cubes & XPBD Ropes (Package 13)",
+      "description": "Flood-fill voxel chunk destruction, watertight Voronoi fracturing, Blelloch-scan WebGPU Marching Cubes metaballs/SDF volumes, XPBD ropes/chains, and shatter-reform VFX.",
+      "files": [
+        "packages/physics/src/destruction/VoxelAvbdDestruction.ts",
+        "packages/physics/src/destruction/VoronoiShatter.ts",
+        "packages/physics/src/destruction/XpbdRopePhysics.ts",
+        "packages/rendering/src/world/sdf/WebGpuMarchingCubes.ts"
+      ],
+      "api": [
+        "world.voxelDestructible",
+        "physics.shatter",
+        "world.metaballs",
+        "world.sdfVolume",
+        "physics.rope",
+        "effects.shatterReform"
+      ],
+      "projects": [
+        {
+          "id": "sbobyn/three-voxel-destruction",
+          "files": [
+            "packages/physics/src/destruction/VoxelAvbdDestruction.ts"
+          ]
+        },
+        {
+          "id": "dgreenheck/three-pinata",
+          "files": [
+            "packages/physics/src/destruction/VoronoiShatter.ts"
+          ]
+        },
+        {
+          "id": "Twinklebear/webgpu-marching-cubes",
+          "files": [
+            "packages/rendering/src/world/sdf/WebGpuMarchingCubes.ts"
+          ]
+        },
+        {
+          "id": "markeasting/THREE-XPBD",
+          "files": [
+            "packages/physics/src/destruction/XpbdRopePhysics.ts"
+          ]
+        },
+        {
+          "id": "iamtechartist/stained-glass-game-vfx",
+          "files": [
+            "packages/physics/src/destruction/VoronoiShatter.ts"
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.5.0)",
+      "title": "Sparse OpenVDB Volumes & Compute Froxel Fog (Package 14)",
+      "description": "Sparse `.vdb`/`.wvdb` blackbody volume raymarching, streaming `.abc`/`.webabc` mesh caches, and WebGPU `160×90×64` compute froxel volumetric fog.",
+      "files": [
+        "packages/rendering/src/vfx/OpenVdbVolume.ts",
+        "packages/rendering/src/vfx/FroxelFogVolumes.ts"
+      ],
+      "api": [
+        "effects.vdbVolume",
+        "effects.fogVolume",
+        "world.meshCache"
+      ],
+      "projects": [
+        "mjurczyk/openvdb",
+        "bevyengine/bevy",
+        "diharaw/volumetric-fog"
+      ]
+    },
+    {
+      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.5.0)",
+      "title": "Parallax Interior Rooms, Procedural Cities/Roads/OSM & Neon Signage (Package 15)",
+      "description": "1-quad parallax interior rooms, deterministic WFC cities, banked spline highways, binary OSM cities, and neon/LED signage.",
+      "files": [
+        "packages/rendering/src/world/urban/ParallaxInteriorRoom.ts",
+        "packages/rendering/src/world/urban/ProceduralCityAndRoads.ts",
+        "packages/rendering/src/world/urban/OsmCityLoader.ts",
+        "packages/rendering/src/world/urban/NeonAndLedSignage.ts"
+      ],
+      "api": [
+        "material.parallaxRoom",
+        "world.city",
+        "world.roadSpline",
+        "world.osmCity",
+        "prefabs.neonSign",
+        "material.ledBillboard"
+      ],
+      "projects": [
+        "codedgar/three-fenestra",
+        "hxtnv/citygen",
+        "TheDuckCow/godot-road-generator",
+        "mrdoob/slop-newyork",
+        "billpwchan/neon-zenith",
+        "AdultLink/TexturePanner",
+        "marian42/wavefunctioncollapse"
+      ]
+    },
+    {
+      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.5.0)",
+      "title": "Space, Planetary Scattering, Black Holes, Aurora, Nebulae & Floating Origin (Package 16)",
+      "description": "Bruneton ground-to-orbit planet atmospheres & rings, O(1) geodesic LUT & Kerr black holes, aurora curtains, volumetric nebulae, warp lines, and floating-origin recentering.",
+      "files": [
+        "packages/rendering/src/world/space/BrunetonPlanet.ts",
+        "packages/rendering/src/world/space/RelativisticBlackHole.ts",
+        "packages/rendering/src/world/space/AuroraAndNebula.ts",
+        "packages/rendering/src/world/space/FloatingOrigin.ts"
+      ],
+      "api": [
+        "world.planet",
+        "world.blackHole",
+        "sky.aurora",
+        "sky.nebula",
+        "effects.warpLines",
+        "world.floatingOrigin"
+      ],
+      "projects": [
+        "ebruneton/precomputed_atmospheric_scattering",
+        "ebruneton/black_hole_shader",
+        "dgreenheck/webgpu-black-hole",
+        "dgreenheck/webgpu-galaxy",
+        "Andicraft/UE4-AuroraEffect",
+        "wwwtyro/space-3d",
+        "felixpy/tailfin",
+        "owenyuwono/demiurge"
+      ]
+    },
+    {
+      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.5.0)",
+      "title": "WebGPU Path Tracing, Cinemachine Director, Cutaway, Portals, Pacejka Vehicles, Edinburgh Optics & Impact Crumple (Packages 17–18)",
+      "description": "BVH WebGPU progressive path tracing + 1-spp `Hush` denoising, Cinemachine virtual camera director, shadow-safe isometric cutaway, recursive oblique-frustum portals, Pacejka suspension vehicles, dual-HDRI sky/IBL split + `after-rain-*` & `sunfall-cinema` polarized film print grade + shift-lens projection + 180° shutter blur + chipped paint, and radial-crease math impact crumple.",
+      "files": [
+        "packages/rendering/src/pathtracing/WebGpuPathTracer.ts",
+        "packages/engine/src/agent-api/camera/CinemachineDirector.ts",
+        "packages/engine/src/agent-api/camera/IsometricCutaway.ts",
+        "packages/rendering/src/world/portals/NonEuclideanPortal.ts",
+        "packages/physics/src/vehicle/PacejkaVehicleKit.ts",
+        "packages/rendering/src/post/EdinburghOpticsExt.ts",
+        "packages/rendering/src/vfx/ImpactCrumpleAndSplinters.ts"
+      ],
+      "projects": [
+        {
+          "id": "gkjohnson/three-gpu-pathtracer",
+          "files": [
+            "packages/rendering/src/pathtracing/WebGpuPathTracer.ts"
+          ]
+        },
+        {
+          "id": "kanaworksai-hue/hush",
+          "files": [
+            "packages/rendering/src/pathtracing/WebGpuPathTracer.ts"
+          ]
+        },
+        {
+          "id": "pmndrs/klipp",
+          "files": [
+            "packages/engine/src/agent-api/camera/CinemachineDirector.ts"
+          ]
+        },
+        {
+          "id": "johnpolacek/three-isometric-cutaway",
+          "files": [
+            "packages/engine/src/agent-api/camera/IsometricCutaway.ts"
+          ]
+        },
+        {
+          "id": "blendi/impossible-spaces",
+          "files": [
+            "packages/rendering/src/world/portals/NonEuclideanPortal.ts"
+          ]
+        },
+        {
+          "id": "patch/car",
+          "files": [
+            "packages/physics/src/vehicle/PacejkaVehicleKit.ts"
+          ]
+        },
+        {
+          "id": "w1379/Edinburgh-Through-the-Lens",
+          "files": [
+            "packages/rendering/src/post/EdinburghOpticsExt.ts"
+          ]
+        },
+        {
+          "id": "lovisdotio/low-sun",
+          "files": [
+            "packages/rendering/src/post/EdinburghOpticsExt.ts",
+            "packages/rendering/src/vfx/ImpactCrumpleAndSplinters.ts"
+          ]
+        },
+        {
+          "id": "Dechode/Godot-Advanced-Vehicle",
+          "files": [
+            "packages/physics/src/vehicle/PacejkaVehicleKit.ts"
+          ]
+        },
+        {
+          "id": "DAShoe1/Godot-Easy-Vehicle-Physics",
+          "files": [
+            "packages/physics/src/vehicle/PacejkaVehicleKit.ts"
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Browser engine pillars (Aura3D 6.5.0)",
+      "title": "Pillar 1 — Browser Nanite (Virtual Geometry Meshlets, Cluster DAG & Hi-Z)",
+      "description": "2-phase Cluster DAG culling (`<= 8` storage buffers/stage), 4-mip LDS Hi-Z occlusion, 4-bucket `drawIndexedIndirect`, meshlet Range streaming, and `WEBGL_multi_draw` WebGL2 fallback.",
+      "files": [
+        "packages/rendering/src/virtualgeometry/VirtualGeometryMeshlets.ts",
+        "packages/engine/src/agent-api/packs/virtualGeometry.ts"
+      ],
+      "api": [
+        "renderer.virtualGeometry",
+        "lod.meshlets"
+      ],
+      "projects": [
+        "ericflo/webgpu-virtual-mesh",
+        "IanCadle/Gelatin",
+        "VictorZakharov/threejs-nanites",
+        "apekshik/three-nanite"
+      ]
+    },
+    {
+      "section": "Browser engine pillars (Aura3D 6.5.0)",
+      "title": "Pillar 2 — Virtual Shadow Maps (Paged VSM, Shadow Atlas & Sparse RT Sun Shadows)",
+      "description": "GPU-driven paged VSM clipmaps, toroidal page caching, quadtree buddy shadow atlases, and edge-only sparse compute RT sun shadows.",
+      "files": [
+        "packages/rendering/src/shadows/VirtualShadowMaps.ts",
+        "packages/engine/src/agent-api/packs/virtualShadows.ts"
+      ],
+      "api": [
+        "shadows.vsm",
+        "shadows.atlas",
+        "shadows.rayTraced"
+      ],
+      "projects": [
+        "increasinglyHuman/poqpoq-sundial",
+        "IanCadle/Gelatin",
+        "lupodevelop/noctil",
+        "SamG-Coder/iso-rpg-engine"
+      ]
+    },
+    {
+      "section": "Browser engine pillars (Aura3D 6.5.0)",
+      "title": "Pillar 3 — Composable PCG Biome & Spline Graphs",
+      "description": "Deterministic hash-keyed PCG DAGs, Field-AST to WGSL compute compilation, incremental `partialCook`, road/river SDF exclusion masks, and terrain-sheared spline bridges/fences.",
+      "files": [
+        "packages/rendering/src/world/pcg/PcgBiomeGraph.ts",
+        "packages/engine/src/agent-api/world/pcgWorld.ts"
+      ],
+      "api": [
+        "world.pcg"
+      ],
+      "projects": [
+        "c4rl05/pcg-ts",
+        "SeloSlav/spline-based-procedural-dirt-road-system",
+        "ThreeNativeHQ/threenative-engine",
+        "maxliebscher/KonstruktJS"
+      ]
+    },
+    {
+      "section": "Browser engine pillars (Aura3D 6.5.0)",
+      "title": "Pillar 4 — Live Browser Viewport Studio & Surgical Code Sync",
+      "description": "AST source provenance stamping, surgical `.ts` scene-patch writeback, non-destructive scene patches, G-buffer LookDev debug modes, and undoable gizmo/MCP command buses.",
+      "files": [
+        "packages/engine/src/agent-api/studio/ViewportStudio.ts",
+        "packages/aura3d-cli/src/commands/studio.ts"
+      ],
+      "api": [
+        "studio"
+      ],
+      "projects": [
+        "pun1th01/click-to-source-3d",
+        "redcamel/RedGPUEditor",
+        "playcanvas/director",
+        "JDamour/forge-studio"
+      ]
+    },
+    {
+      "section": "Browser engine pillars (Aura3D 6.5.0)",
+      "title": "Pillar 5 — Motion Matching, Spring Inertialization & ARKit-52 Face Rig",
+      "description": "Pure-TS zero-WASM 2-level AABB motion matching, Bollo/Holden critically damped spring inertialization, 52-channel ARKit One-Euro smoothing & VRM/Oculus viseme retargeting, and UE5 LiveLinkFace 61-float binary UDP / VMC OSC bridges.",
+      "files": [
+        "packages/animation/src/MotionMatching.ts",
+        "packages/animation/src/ArkitFaceRig.ts",
+        "packages/engine/src/agent-api/nodes/motionMatchingFaceRig.ts"
+      ],
+      "api": [
+        "animation.motionMatching",
+        "animation.inertialization",
+        "animation.faceRig"
+      ],
+      "projects": [
+        "Siroko/kansei",
+        "orangeduck/Motion-Matching",
+        "raincrash/likeness",
+        "met4citizen/TalkingHead",
+        "nmfisher/blender_livelinkface"
+      ]
+    },
+    {
+      "section": "Browser engine pillars (Aura3D 6.5.0)",
+      "title": "Pillar 6 — Pure-TS Recast NavMesh, ORCA Crowds & Game AI",
+      "description": "Pure-TS zero-WASM Recast/Detour NavMesh & BV-tree funneling, exact 2D/3D ORCA crowd avoidance & RTS flow fields, multi-sense vision/hearing perception, EQS tactical cover queries, reactive Behavior Trees, and GOAP planning.",
+      "files": [
+        "packages/engine/src/agent-api/ai/NavMeshAndCrowds.ts",
+        "packages/engine/src/agent-api/ai/PerceptionAndBrain.ts",
+        "packages/engine/src/agent-api/nodes/gameAiPack.ts"
+      ],
+      "api": [
+        "ai.navMesh",
+        "ai.crowdAgents",
+        "ai.perception",
+        "ai.queryEnvironment",
+        "ai.behaviorTree",
+        "ai.goap"
+      ],
+      "projects": [
+        "isaac-mason/navcat",
+        "davudk/pathfinding-demo",
+        "Mugen87/yuka",
+        "eurusik/alife-sdk",
+        "snape/RVO2",
+        "nikkorn/mistreevous"
+      ]
+    },
+    {
+      "section": "Browser engine pillars (Aura3D 6.5.0)",
+      "title": "Pillar 7 — Raytraced Acoustics & MetaSounds Audio Graph",
+      "description": "Budgeted WebGPU WGSL 64-bit carry acoustic ray walks, Kurze-Anderson knife-edge diffraction, retarded-time Doppler, native-browser HRTF extraction, volumetric reverb zones, and cycle-safe single-Worklet MetaSounds DSP graphs.",
+      "files": [
+        "packages/rendering/src/audio/RaytracedAcoustics.ts",
+        "packages/rendering/src/audio/MetaSoundsAudioGraph.ts",
+        "packages/engine/src/agent-api/packs/acousticsAudioPack.ts"
+      ],
+      "api": [
+        "audio.acoustics",
+        "audio.reverbZones",
+        "audio.graph"
+      ],
+      "projects": [
+        "JustGoscha/omg-audio",
+        "ValveSoftware/steam-audio",
+        "VideoGameOutlaw/patchcord",
+        "GoogleChrome/omnitone",
+        "khoin/DattorroReverbNode"
+      ]
+    },
+    {
+      "section": "Browser engine pillars (Aura3D 6.5.0)",
+      "title": "Pillar 8 — Multiplayer Replication, Client Prediction & GGPO Rollback",
+      "description": "Unreliable WebTransport/WebRTC datagram rooms, flat columnar `Uint8Array` `memcmp` delta rings, O(1) `StateView` interest management, client prediction/reconciliation, GGPO XOR+RLE rollback, Q16.16 determinism, and sub-tick server lag rewind.",
+      "files": [
+        "packages/engine/src/agent-api/net/MultiplayerReplication.ts",
+        "packages/engine/src/agent-api/nodes/multiplayerPack.ts"
+      ],
+      "api": [
+        "net.room",
+        "net.sync",
+        "net.predict"
+      ],
+      "projects": [
+        "cBournhonesque/lightyear",
+        "colyseus/colyseus",
+        "jnr-rodrigues/tickback",
+        "dmotz/trystero",
+        "crashtestbrandt/orbitnet",
+        "ErenYeager1836/subtick",
+        "Walkerdine/arena-shooter"
+      ]
+    },
+    {
+      "section": "Asset decoding, fonts and geometry data",
+      "title": "OpenJPH (HTJ2K code tables)",
+      "description": "The HTJ2K cleanup-pass code tables are transcribed as in OpenJPH 0.26.3, and the decoder's arrangement follows it.",
+      "files": [
+        "packages/assets/src/HTJ2KTables.ts",
+        "packages/assets/src/HTJ2KDecoder.ts"
+      ],
+      "projects": [
+        "aous72/OpenJPH"
+      ]
+    },
+    {
+      "section": "Asset decoding, fonts and geometry data",
+      "title": "Noto Sans (embedded Latin-1 subset)",
+      "description": "Latin-1 subset of Noto Sans Regular, unhinted, embedded for 3D text.",
+      "files": [
+        "packages/assets/src/fonts/notoSansLatin1.ts"
+      ],
+      "projects": [
+        "notofonts/latin-greek-cyrillic"
+      ]
+    },
+    {
+      "section": "Asset decoding, fonts and geometry data",
+      "title": "three.js polyhedron tables",
+      "description": "Vertex and face index tables of the tetrahedron, octahedron, icosahedron and dodecahedron, identical to the ones in three.js, used when loading three.js object documents.",
+      "files": [
+        "packages/assets/src/ObjectDocument.ts"
+      ],
+      "projects": [
+        "mrdoob/three.js"
+      ]
+    },
+    {
+      "section": "Animation Studio template",
+      "title": "explainer-video",
+      "description": "Readcheck thresholds, Foley and score-bed recipes (ported from Python to TypeScript), explainer overlay algorithms, thumbnail checks and repository ingestion. No demo scenes, images or audio are included.",
+      "files": [
+        "packages/create-aura3d/templates/animation-studio/src/readcheck/core.ts",
+        "packages/create-aura3d/templates/animation-studio/src/audio/foley-synth.ts",
+        "packages/create-aura3d/templates/animation-studio/src/audio/score-beds.ts",
+        "packages/create-aura3d/templates/animation-studio/editorial/src/components/explainer/index.ts",
+        "packages/create-aura3d/templates/animation-studio/scripts/thumbnail-lab.ts",
+        "packages/create-aura3d/templates/animation-studio/scripts/ingest-source.ts"
+      ],
+      "projects": [
+        "doorlessai/explainer-video"
+      ]
+    }
+  ],
+  "inPlace": [
+    {
+      "title": "Basis Universal, Draco, meshoptimizer and Zstandard decoders",
+      "description": "Unmodified or rebuilt upstream decoder files. Each keeps its own licence file beside it, and `codec-provenance.json` and `zstd/provenance.json` record source and revision.",
+      "packages": {
+        "packages/assets": [
+          "vendor/basis/LICENSE.txt",
+          "vendor/basis/LICENSE-zstd.txt",
+          "vendor/draco/LICENSE.txt",
+          "vendor/meshopt/LICENSE.txt",
+          "vendor/zstd/LICENSE.txt"
+        ],
+        ".": [
+          "dist/engine/agent-api/app/worker-assets/LICENSE-basis.txt",
+          "dist/engine/agent-api/app/worker-assets/LICENSE-draco.txt",
+          "dist/engine/agent-api/app/worker-assets/LICENSE-meshopt.txt",
+          "dist/engine/agent-api/app/worker-assets/LICENSE-zstd-decoder.txt",
+          "dist/engine/agent-api/app/worker-assets/LICENSE-zstd.txt"
+        ]
+      }
+    },
+    {
+      "title": "Unicode bidirectional class data",
+      "description": "Generated from Unicode 16.0 data; the Unicode License V3 text is in the header of the file.",
+      "packages": {
+        "packages/rendering": [
+          "dist/text/UnicodeBidiData.js"
+        ],
+        ".": [
+          "dist/rendering/text/UnicodeBidiData.js"
+        ]
+      }
+    }
+  ]
+}
