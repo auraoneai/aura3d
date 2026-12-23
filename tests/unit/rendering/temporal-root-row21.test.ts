@@ -27,7 +27,7 @@ import { postReadsReactive } from "../../../packages/rendering/src/renderer/Post
 import { TemporalHistory } from "../../../packages/rendering/src/TemporalHistory";
 import { setRendererQrFlags } from "../../../packages/rendering/src/renderer/FrameGraph";
 import { VelocityHistory } from "../../../packages/rendering/src/forward/Velocity";
-import { ObjectMotionPalettes, OBJECT_MOTION_SHADER, objectMotionPointQuads, objectMotionRigidShader, objectMotionShader, renderObjectMotion, type ObjectMotionFeatures } from "../../../packages/rendering/src/renderer/ObjectMotionPass";
+import { ObjectMotionPalettes, OBJECT_MOTION_SHADER, objectMotionPointQuads, objectMotionRigidShader, objectMotionShader, renderObjectMotion, settledForBlur, type ObjectMotionFeatures } from "../../../packages/rendering/src/renderer/ObjectMotionPass";
 import { WebGPUDevice, type WebGPUDeviceLike } from "../../../packages/rendering/src/WebGPUDevice";
 import { TAA_RESOLVE_GLSL } from "../../../packages/rendering/src/post/shaders/taa.glsl";
 import { MB_TILE_MAX_GLSL, MB_NEIGHBOR_GLSL, MB_RECONSTRUCT_GLSL } from "../../../packages/rendering/src/post/shaders/motionBlur.glsl";
@@ -231,6 +231,26 @@ describe("row 21: per-object velocity for every geometry kind", () => {
     } finally {
       owner.dispose(); shared.skin.dispose(); shared.lines.dispose(); shared.points.dispose(); device.dispose();
     }
+  });
+
+  it("a rigid object skips its velocity draw for motion blur only when its own motion is under half a pixel or it is out of view", () => {
+    const geometry = topologyGeometry("points");
+    const view = mul(Float32Array.from(perspectiveMat4(1, 1, 0.25, 100)), translate(0, 0, -5));
+    const camera = { unjittered: view, previous: view } as never;
+    const settled = (model: Float32Array, previousModel: Float32Array, cam = camera) =>
+      settledForBlur({ geometry, modelMatrix: model } as never, { model, previousModel }, cam, 1000, 1000);
+    // One pixel at 5 m is 2 * 5 * tan(0.5) / 1000 = 0.0055 m here.
+    expect(settled(translate(0.0015, 0, 0), translate(0, 0, 0))).toBe(true);
+    expect(settled(translate(0.01, 0, 0), translate(0, 0, 0))).toBe(false);
+    // The same step far away is under half a pixel; a camera that moved is not the object's own motion.
+    expect(settled(translate(0.01, 0, -40), translate(0, 0, -40))).toBe(true);
+    expect(settled(translate(0, 0, 0), translate(0, 0, 0), { unjittered: view, previous: mul(view, translate(0.5, 0, 0)) } as never)).toBe(true);
+    // Fast, but entirely outside the view; and behind the camera's near side it is kept while any part can show.
+    expect(settled(translate(60, 0, 0), translate(59, 0, 0))).toBe(true);
+    expect(settled(translate(0, 0, 5), translate(0.1, 0, 5))).toBe(false);
+    // Instances have no single box.
+    expect(settledForBlur({ geometry, instanceTransforms: translate(0, 0, 0) } as never, { model: translate(0, 0, 0), previousModel: translate(0, 0, 0) }, camera, 1000, 1000)).toBe(false);
+    geometry.dispose();
   });
 
   it("only TAA and custom passes with a reactive input read the reactive surface", () => {
