@@ -1022,7 +1022,7 @@ export async function mountScenePlayer(
       return { width, height, data: ctx.getImageData(0, 0, width, height).data };
     },
     linearUnavailableReason: "low-level scene player has no linear HDR readback",
-    burnLabels: async (dataUrl) => dataUrl
+    labelPainter: () => async (dataUrl) => dataUrl
   });
   // LR-WP-6 rig-integrity + contact sampling: reads the pose `poseAt` just applied (no re-pose).
   const rigCollector = createRigCollector({
