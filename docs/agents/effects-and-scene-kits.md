@@ -68,7 +68,7 @@ Receipt `evidence/receipts/effects-contact-shadows/<version>.json` (software Web
 
 - It needs a light with `shadow: true` and at least one node with `castShadow: true`. Otherwise nothing renders, `app.diagnostics().shadows.contactShadows.unavailable` says why (`no-shadow-casting-light`, or `no-shadow-casting-directional-light` with `lights: "sun"`), and one warning is logged.
 - The quality tier changes the step count. It never drops lights.
-- With only spot and point lights marched, a surface that no marched light reaches and that cannot block a lit one is left out of the mask's depth, the march stops at each spot's cone, and surfaces that have not moved for half a second are drawn in one merged draw. The picture is the same; Iron Crown's mask costs about 15 depth draws instead of 80 (6.5.2).
+- With only spot and point lights marched, a surface that no marched light reaches and that cannot block a lit one is left out of the mask's depth, the march stops at each spot's cone, and surfaces that have not moved for half a second are drawn in one merged draw (a surface that moves again leaves it in the same frame). The picture is the same. In Iron Crown's Crown Arena the mask takes about 13 depth draws a frame instead of 82 (6.5.2).
 - A blocker deeper than twice the march length (`length`, default 0.25 m) is ignored, so thick casters darken only the band within that distance of the receiver.
 - Orthographic cameras are supported; the mask is built for the main view only.
 
