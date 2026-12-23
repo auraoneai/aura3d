@@ -1,0 +1,22 @@
+{
+  "name": "@aura3d/showcase-soundglass",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5181 --strictPort",
+    "preview": "vite preview --host 127.0.0.1 --port 4181 --strictPort",
+    "build": "vite build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:unit": "vitest run ../../tests/unit/soundglass",
+    "test:static": "node scripts/check-static.mjs",
+    "test": "pnpm test:static && pnpm typecheck && pnpm test:unit && pnpm build"
+  },
+  "dependencies": {
+    "@aura3d/engine": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3",
+    "vite": "^7.3.2"
+  }
+}
