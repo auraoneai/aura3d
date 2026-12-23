@@ -113,8 +113,8 @@ importers:
         specifier: workspace:*
         version: link:packages/scripting
       '@aura3d/showcase-engine':
-        specifier: npm:@aura3d/engine@6.5.0
-        version: '@aura3d/engine@6.5.0(@dimforge/rapier3d-compat@0.20.0)(recast-navigation@0.43.1)'
+        specifier: npm:@aura3d/engine@6.5.1
+        version: '@aura3d/engine@6.5.1(@dimforge/rapier3d-compat@0.20.0)(recast-navigation@0.43.1)'
       '@aura3d/workflows':
         specifier: workspace:*
         version: link:packages/workflows
@@ -548,6 +548,7 @@ packages:
   '@aura3d/engine@6.4.2':
     resolution: {integrity: sha512-rK4Qnm9CAmagw0OV9pJDtExqQhlDtr81+6KXXuTmXfDrcgUYVcZPDlOYa3RK7SN+IwhXBe4BLTJixSbmwTcLYw==}
     engines: {node: '>=22.12.0'}
+    deprecated: Superseded by 6.5.0 - see https://github.com/auraoneai/aura3d/blob/v6.5.0/docs/migration/6.1.md
     peerDependencies:
       '@dimforge/rapier3d-compat': 0.20.0
       recast-navigation: 0.43.1
@@ -557,8 +558,8 @@ packages:
       recast-navigation:
         optional: true
 
-  '@aura3d/engine@6.5.0':
-    resolution: {integrity: sha512-9hy/vsxActIdAlp4zZZeYyfPra3R6PLcfE53Xl66T+3+ozZOmgUjlyNRIFcI5OcCOr5XGMd15SqlXsCUczfBeA==}
+  '@aura3d/engine@6.5.1':
+    resolution: {integrity: sha512-uOW7vtltjEnso+ql9GrEqqN6QKA4PzUcAMoioPHZcpedgeBeCD8AWTXoJvV6cAgnX1Z7cNRdflzCaZeO8P6n2A==}
     engines: {node: '>=22.12.0'}
     peerDependencies:
       '@dimforge/rapier3d-compat': 0.20.0
@@ -2332,7 +2333,7 @@ snapshots:
     transitivePeerDependencies:
       - '@75lb/nature'
 
-  '@aura3d/engine@6.5.0(@dimforge/rapier3d-compat@0.20.0)(recast-navigation@0.43.1)':
+  '@aura3d/engine@6.5.1(@dimforge/rapier3d-compat@0.20.0)(recast-navigation@0.43.1)':
     dependencies:
       '@gltf-transform/core': 4.5.1(patch_hash=2e0c91225a9da4926a0e7651b5ab9d0376b44bba28f49a35b9d182e7228e591b)
       '@gltf-transform/extensions': 4.5.1
