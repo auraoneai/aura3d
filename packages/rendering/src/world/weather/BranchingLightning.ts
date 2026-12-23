@@ -1083,7 +1083,8 @@ float torCoarseDensity(vec3 p) {
   return (1.0 - smoothstep(0.5, 1.2, r)) * (1.0 - smoothstep(0.85, 1.0, h));
 }
 
-void main() {
+// Premultiplied cloud colour and coverage along the view ray.
+vec4 torMarch() {
   vec3 ro = cameraPosition;
   vec3 rd = normalize(v_worldPos - cameraPosition);
   float height = max(u_tornadoOrigin.w, 4.0);
@@ -1103,11 +1104,11 @@ ${sceneDepth ? `  tFar = min(tFar, a3dSceneLinearDepth(gl_FragCoord.xy) / max(a3
   float reach = maxR;
   for (int i = 0; i < 3; i++) {
     float disc = b * b - a * (dot(oc, oc) - reach * reach);
-    if (disc <= 0.0) discard;
+    if (disc <= 0.0) return vec4(0.0);
     float root = sqrt(disc);
     tNear = max(tNear, (-b - root) / a);
     tFar = min(tFar, (-b + root) / a);
-    if (tFar <= tNear) discard;
+    if (tFar <= tNear) return vec4(0.0);
     float y0 = ro.y + rd.y * tNear - u_tornadoOrigin.y;
     float y1 = ro.y + rd.y * tFar - u_tornadoOrigin.y;
     float top = clamp(max(y0, y1) / height, 0.0, 1.0);
@@ -1164,9 +1165,18 @@ ${sceneDepth ? `  tFar = min(tFar, a3dSceneLinearDepth(gl_FragCoord.xy) / max(a3
     transmittance *= (1.0 - alpha);
   }
 
-  float finalAlpha = clamp(1.0 - transmittance, 0.0, 1.0);
-  if (finalAlpha < 0.004) discard;
-  outColor = vec4(accumColor / max(finalAlpha, 1e-4), finalAlpha);
+  return vec4(accumColor, clamp(1.0 - transmittance, 0.0, 1.0));
+}
+
+void main() {
+  // The start offsets of a 2 x 2 pixel block are spread evenly over a step: the mean of the block has almost no grain left.
+  vec4 cloud = torMarch();
+  vec2 parity = mod(floor(gl_FragCoord.xy), 2.0);
+  vec2 side = (0.5 - parity) * vec2(dFdx(parity.x), dFdy(parity.y)); // a block can start on an odd row
+  cloud += dFdx(cloud) * side.x;
+  cloud += dFdy(cloud) * side.y;
+  if (cloud.a < 0.004) discard;
+  outColor = vec4(max(cloud.rgb, 0.0) / cloud.a, cloud.a);
 }
 `;
 
@@ -1293,12 +1303,8 @@ fn tor_coarse_density(p: vec3<f32>) -> f32 {
   return (1.0 - smoothstep(0.5, 1.2, r)) * (1.0 - smoothstep(0.85, 1.0, h));
 }
 
-@fragment fn fs_main(
-  @builtin(position) fragPos: vec4<f32>,
-  @location(0) v_worldPos: vec3<f32>,
-  @location(1) v_uv: vec2<f32>
-) -> @location(0) vec4<f32> {
-  let _uv = v_uv;
+// Premultiplied cloud colour and coverage along the view ray.
+fn tor_march(fragPos: vec4<f32>, v_worldPos: vec3<f32>) -> vec4<f32> {
   let ro = aura.u_cameraPosition;
   let rd = normalize(v_worldPos - aura.u_cameraPosition);
   let height = max(aura.u_tornadoOrigin.w, 4.0);
@@ -1318,11 +1324,11 @@ ${sceneDepth ? `  tFar = min(tFar, a3dSceneLinearDepth(fragPos.xy) / max(a3dView
   var reach = maxR;
   for (var i = 0; i < 3; i = i + 1) {
     let disc = b * b - a * (dot(oc, oc) - reach * reach);
-    if (disc <= 0.0) { discard; }
+    if (disc <= 0.0) { return vec4<f32>(0.0); }
     let root = sqrt(disc);
     tNear = max(tNear, (-b - root) / a);
     tFar = min(tFar, (-b + root) / a);
-    if (tFar <= tNear) { discard; }
+    if (tFar <= tNear) { return vec4<f32>(0.0); }
     let y0 = ro.y + rd.y * tNear - aura.u_tornadoOrigin.y;
     let y1 = ro.y + rd.y * tFar - aura.u_tornadoOrigin.y;
     let top = clamp(max(y0, y1) / height, 0.0, 1.0);
@@ -1379,9 +1385,23 @@ ${sceneDepth ? `  tFar = min(tFar, a3dSceneLinearDepth(fragPos.xy) / max(a3dView
     transmittance *= (1.0 - alpha);
   }
 
-  let finalAlpha = clamp(1.0 - transmittance, 0.0, 1.0);
-  if (finalAlpha < 0.004) { discard; }
-  return vec4<f32>(accumColor / max(finalAlpha, 1e-4), finalAlpha);
+  return vec4<f32>(accumColor, clamp(1.0 - transmittance, 0.0, 1.0));
+}
+
+@fragment fn fs_main(
+  @builtin(position) fragPos: vec4<f32>,
+  @location(0) v_worldPos: vec3<f32>,
+  @location(1) v_uv: vec2<f32>
+) -> @location(0) vec4<f32> {
+  let _uv = v_uv;
+  // The start offsets of a 2 x 2 pixel block are spread evenly over a step: the mean of the block has almost no grain left.
+  var cloud = tor_march(fragPos, v_worldPos);
+  let parity = floor(fragPos.xy) % vec2<f32>(2.0);
+  let side = (vec2<f32>(0.5) - parity) * vec2<f32>(dpdxFine(parity.x), dpdyFine(parity.y)); // a block can start on an odd row
+  cloud += dpdxFine(cloud) * side.x;
+  cloud += dpdyFine(cloud) * side.y;
+  if (cloud.a < 0.004) { discard; }
+  return vec4<f32>(max(cloud.rgb, vec3<f32>(0.0)) / cloud.a, cloud.a);
 }
 `;
 
