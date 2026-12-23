@@ -8,7 +8,10 @@ Public claims and release wording are governed by `docs/project/product-studio-c
 
 A patch release: no API changes incompatibly and no default changes. Upgrade notes: [`docs/migration/6.1.md`](docs/migration/6.1.md#upgrading-to-651).
 
-<!-- LANES: speed, feature cost, visuals -->
+### Speed
+
+- Contact shadows check each object once per frame instead of twice when only built-in shader features are in use, and shader text and texture slots are read once instead of every frame. Against 6.5.0 on one Apple M6 Mac: Aura Diamond 0.86 of the frame time, Aura Links 0.92, Patrol Wing 0.92, Iron Crown 0.93. Slingshot Siege, Aura Hoops, Strange Orbit and Ramayan did not change by more than 2%.
+<!-- LANES: feature cost -->
 
 ### Effects and world
 

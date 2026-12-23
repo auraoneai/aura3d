@@ -4,13 +4,15 @@ Status: backlog for a future release. Not in 5.2.0 or 5.2.1. Recorded 2026-11-07
 
 Owner rule for these features: on by default in a game only after it passes a real-GPU check (renders, no errors, look matches the WebGL2 default, no large fps loss). Until then they stay behind the lab flags (`?backend=`, `?worker=1`, `?gamut=p3`, parsed in `examples/shared/lab-flags.ts`).
 
-## After 6.5.0 (recorded 2026-12-22)
+## After 6.5.1 (recorded 2026-12-22)
 
-- **Slower than 6.4.2 (uncapped frame time, new / 6.4.2):** Aura Links 1.14, Ramayan 1.11. Iron Crown draws as many frames but uses about 23% more CPU per frame.
-- **Costs that keep features off in games:** `world.grass` in dense fields, `shadows.vsm` with many moving casters, the TAA and motion-blur velocity pass, disc area lights in small rooms (about 4 ms a frame). TAA on WebGPU is at its 1.1 limit.
-- **Looks:** shallow-water ripples, crosshatch in volumetric waterfalls, plain tornado.
-- **Source pass:** `runtime-audit` lists 294 provenance candidates without a written review. `@aura3d/rendering` and `@aura3d/physics` do not ship `THIRD_PARTY_NOTICES.md` on their own. The consumer matrix can fail on a multi-gigabyte file left in its project tree.
-- **Assets:** five library GLBs lack `Textures/colormap.png`.
+- **Still slower than 6.4.2 (uncapped frame time, one Apple M6 Mac, 3 or 4 alternating pairs):** Iron Crown 1.17, Ramayan 1.11, Aura Links 1.07.
+  - Iron Crown: about 2.5 ms of it is the contact-shadow mask that 6.5.0 draws for spot lights. It needs a cheaper mask with the same picture.
+  - Ramayan: removing its grass saves only about 0.5 ms of the 3.4 ms. The cause of the rest is not found; profiles point to shadow drawing and post-processing.
+  - Aura Links: the cause of the last 7% is not found. An unmeasured lead: 6.5.0 added about 690 bytes of mostly unused data to each WebGPU material.
+<!-- LANES: feature cost -->
+- **Tornado:** a fine grain shows in the strands when zoomed in.
+- **Build memory:** an app that imports `@aura3d/assets` next to the engine needs about 1.8 GB of heap. Less needs lazily loaded file formats.
 
 ## Already fixed (5.2.1 engine patch and the 5.2.0 site)
 
