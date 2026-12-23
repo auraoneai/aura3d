@@ -6,6 +6,7 @@
  * - the authoring options `setText` reshapes a text node with;
  * - custom materials whose uniforms the page changes in place (`material.forceField().hit()`), tagged so writes can follow.
  */
+import { WORKER_RECORD_KINDS, workerSceneModules } from "./workerSceneRegistry.js";
 import type { AuraSceneNode, AuraSceneSnapshot } from "../nodes/types.js";
 import { exportLiveText, importLiveText } from "../nodes/text3d.js";
 import { AuraWorkerError } from "./workerError.js";
@@ -119,17 +120,6 @@ export function exportWorldNodes(scene: AuraSceneSnapshot, mapNodes: MapNodes): 
 
 const isGrid = (value: unknown): value is HeightGrid => (value as HeightGrid | undefined)?.kind === GRID_KIND;
 
-/** Builders that register the record their compile handler needs, by node kind. */
-const RECORD_BUILDERS: Readonly<Record<string, () => Promise<{ readonly has: (id: string) => boolean; readonly build: (options: never) => unknown }>>> = {
-  "interactive-grass": async () => { const m = await import("../world/vegetation.js"); return { has: (id) => m.interactiveGrassRecordFor(id) !== null, build: m.worldInteractiveGrass }; },
-  groundTrail: async () => { const m = await import("../world/trails.js"); return { has: (id) => m.groundTrailRecordFor(id) !== null, build: m.worldGroundTrail }; },
-  paintSurface: async () => { const m = await import("../world/trails.js"); return { has: (id) => m.paintSurfaceRecordFor(id) !== null, build: m.worldPaintSurface }; },
-  tireTrails: async () => { const m = await import("../world/trails.js"); return { has: (id) => m.tireTrailsRecordFor(id) !== null, build: m.effectsTireTrails }; },
-  volumetricTornado: async () => { const m = await import("../world/weatherSystems.js"); return { has: (id) => m.tornadoRecordFor(id) !== null, build: m.effectsTornado }; },
-  occludedRain: async () => { const m = await import("../world/weatherSystems.js"); return { has: (id) => m.occludedRainRecordFor(id) !== null, build: m.weatherRainOccluded }; },
-  "living-tree": async () => { const m = await import("../world/livingWorlds.js"); return { has: (id) => m.livingTreeRecordFor(id) !== null, build: m.worldLivingTree }; }
-};
-
 /** Worker side of {@link exportWorldNodes}: samplers become functions again and every referenced record exists. */
 export async function importWorldNodes(scene: AuraSceneSnapshot, mapNodes: MapNodes): Promise<AuraSceneSnapshot> {
   const { [TERRAINS_KEY]: terrains, ...rest } = scene as unknown as Record<string, unknown>;
@@ -151,11 +141,11 @@ export async function importWorldNodes(scene: AuraSceneSnapshot, mapNodes: MapNo
         if (isGrid(grid)) next = { ...(next ?? options), [key]: gridSampler(grid) };
       }
     }
-    const load = RECORD_BUILDERS[node.kind];
-    if (load && node.id) {
+    if (WORKER_RECORD_KINDS.has(node.kind) && node.id) {
       const id = node.id;
+      const load = workerSceneModules(`A ${node.kind} node`).records[node.kind]!;
       const built = { ...(next ?? options), id };
-      pending.push(load().then(({ has, build }) => { if (!has(id)) build(built as never); }));
+      pending.push(load().then(({ get, build }) => { if (!get(id)) build(built as never); }));
     }
     return next ? { ...node, options: next } as unknown as AuraSceneNode : entry;
   });
@@ -165,12 +155,14 @@ export async function importWorldNodes(scene: AuraSceneSnapshot, mapNodes: MapNo
 
 /** Worker side: replay a page call on a world record's handle (`onWorldRecordCall`). */
 export async function loadWorldRecordHandles(): Promise<(id: string, method: string, args: readonly unknown[]) => void> {
-  const [vegetation, trails] = await Promise.all([import("../world/vegetation.js"), import("../world/trails.js")]);
+  const { records } = workerSceneModules("A world record call");
+  const driven = await Promise.all(["interactive-grass", "groundTrail", "paintSurface", "tireTrails"].map((kind) => records[kind]!()));
   return (id, method, args) => {
-    const record = vegetation.interactiveGrassRecordFor(id) ?? trails.groundTrailRecordFor(id) ?? trails.paintSurfaceRecordFor(id) ?? trails.tireTrailsRecordFor(id);
-    const run = (record?.handle as unknown as Record<string, unknown> | undefined)?.[method];
+    let handle: Record<string, unknown> | undefined;
+    for (const { get } of driven) if ((handle = (get(id) as { readonly handle?: Record<string, unknown> } | null)?.handle)) break;
+    const run = handle?.[method];
     if (typeof run !== "function") throw new AuraWorkerError(`World record ${id} has no ${method}() in the render worker.`, "invalid-patch", "recoverable");
-    (run as (...values: unknown[]) => unknown)(...args);
+    (run as (...values: unknown[]) => unknown).apply(handle, [...args]);
   };
 }
 

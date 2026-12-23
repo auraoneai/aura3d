@@ -93,6 +93,8 @@ export interface AuraWorkerRendererOptions {
   /** @internal Reports and answers for `handle.materials` / `handle.animation` (workerModelHandles.ts). */
   readonly onModelState?: (reports: readonly import("./workerModelHandles.js").WorkerModelReport[]) => void;
   readonly onModelResult?: (result: import("./workerModelHandles.js").WorkerModelResult) => void;
+  /** @internal Shaders the worker's app could not compile. */
+  readonly onShaderFailure?: (failure: import("@aura3d/rendering").ShaderFailureRecord) => void;
   /** @internal Degradations the worker's app reported. */
   readonly onDegradation?: (degradation: import("../../contracts/compiler.js").AuraDegradation) => void;
   /** Maximum wait for worker teardown before terminating it. Default 5000 ms. */
@@ -422,6 +424,10 @@ export function createWorkerRenderer(options: AuraWorkerRendererOptions): AuraWo
     }
     if (message.type === "model-state") { if (!disposing) options.onModelState?.(message.reports); return; }
     if (message.type === "model-result") { if (!disposing) options.onModelResult?.(message.result); return; }
+    if (message.type === "shader-failure") {
+      if (!disposing) options.onShaderFailure?.(message.failure);
+      return;
+    }
     if (message.type === "degradation") {
       if (!disposing) options.onDegradation?.(message.degradation);
       return;
@@ -929,7 +935,7 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
       ...(renderFlags?.animationMixer ? { animation: { mixer: renderFlags.animationMixer } } : {}),
       onDegradation: (degradation) => send({ type: "degradation", id: 0, degradation: { ...degradation } }),
       [PREMOUNT_ASSET_CHANNEL]: { scope, loading: createAppLoading(undefined, scope.signal) }
-    } as Parameters<typeof createWorkerAppRenderer>[2], signal);
+    } as Parameters<typeof createWorkerAppRenderer>[2], signal, (failure) => send({ type: "shader-failure", id: 0, failure }));
     const app = mounted.app as AuraApp & { readonly atmosphere: AuraAppAtmosphere; readonly effects: AuraAppEffects; readonly lighting: unknown };
     // State the page set before this mount (or on the renderer it replaces) applies to the new app.
     liveAtmospheres.add(app.atmosphere);
@@ -1986,7 +1992,7 @@ const portableScene = (scene: AuraSceneSnapshot): AuraSceneSnapshot => exportWor
 /** Page side: a node for `nodes.add()`, made portable like the nodes of a scene. */
 export function portableNode(node: AuraSceneSnapshot["nodes"][number]): AuraSceneSnapshot["nodes"][number] {
   const { nodes, ...outside } = portableScene({ nodes: [node] } as unknown as AuraSceneSnapshot);
-  return Object.keys(outside).length ? { ...nodes[0]!, [NODE_SCENE_DATA_KEY]: outside } as typeof node : nodes[0]!;
+  return Object.keys(outside).length ? { ...nodes[0]!, [NODE_SCENE_DATA_KEY]: outside } as unknown as typeof node : nodes[0]!;
 }
 
 /** Worker side of {@link portableNode}. */

@@ -186,6 +186,20 @@ function registeredWorkerRootAppFactory(): typeof CreateWorkerRootAppFn | undefi
   return (globalThis as Record<symbol, typeof CreateWorkerRootAppFn | undefined>)[WORKER_ROOT_APP_FACTORY];
 }
 
+/** Whether a worker app is created synchronously (its runtime has loaded). */
+export const workerRuntimeLoaded = (): boolean => registeredWorkerRootAppFactory() !== undefined;
+
+/** The worker-backed (or fallback) app behind the stand-in {@link createDeferredWorkerRootApp} returns. */
+const loadingWorkerApps = new WeakMap<AuraApp, Promise<AuraApp | null>>();
+
+/**
+ * The app a worker request resolves to once its runtime has loaded, `null` when that failed; `undefined` for any other app.
+ * The `createAuraApp` facade adopts this one: node handles and queued calls bound to the stand-in would reach nothing.
+ */
+export function mountedWorkerApp(app: AuraApp): Promise<AuraApp | null> | undefined {
+  return loadingWorkerApps.get(app);
+}
+
 function createDeferredWorkerRootApp(
   physicsAccess: PhysicsWorldAccess,
   workerCanvas: HTMLCanvasElement | undefined,
@@ -346,6 +360,7 @@ function createDeferredWorkerRootApp(
       await resolved?.disposeAsync();
     }
   };
+  loadingWorkerApps.set(app, loading);
   return app;
 }
 

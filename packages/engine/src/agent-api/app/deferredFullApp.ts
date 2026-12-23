@@ -528,5 +528,5 @@ function createDeferredFullAuraApp(
  * core app when the runtime is already loaded, else the lazily booting facade.
  */
 export function createFullAuraApp(target: AuraAppTarget, snapshot: AuraSceneSnapshot, options: AuraCreateAppOptions, physicsAccess?: PhysicsWorldAccess): AuraApp {
-  return runtime ? runtime.createLoadedApp(target, options, physicsAccess) : createDeferredFullAuraApp(target, snapshot, options, physicsAccess);
+  return runtime?.createLoadedApp(target, options, physicsAccess) ?? createDeferredFullAuraApp(target, snapshot, options, physicsAccess);
 }

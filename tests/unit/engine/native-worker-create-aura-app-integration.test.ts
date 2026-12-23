@@ -1,5 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { createAuraApp, createGameApp, environments, primitives, scene } from "../../../packages/engine/src/index.js";
+import { createAuraApp as createPublishedAuraApp } from "../../../packages/engine/src/agent-api/app/createAuraApp.js";
 import { createGameApp as createV5GameApp } from "../../../packages/engine/src/public/v5.js";
 import { auraAppRegistry } from "../../../packages/engine/src/agent-api/app/liveApps.js";
 import { installWorkerRenderer } from "../../../packages/engine/src/agent-api/app/workerRuntime.js";
@@ -117,9 +118,11 @@ function fixture(factory?: (snapshot: AuraSceneSnapshot) => Promise<WebGLSceneRe
 
 beforeEach(() => {
   mainMount.mockClear();
+  // The worker runs in this realm here and sets its own global pixel ratio from the page's size reports.
+  vi.stubGlobal("devicePixelRatio", 1);
   vi.stubGlobal("HTMLCanvasElement", Canvas);
   vi.stubGlobal("window", Object.assign(new Target(), {
-    innerWidth: 8, innerHeight: 4, devicePixelRatio: 1, location: { search: "", href: "http://localhost/" }
+    innerWidth: 8, innerHeight: 4, devicePixelRatio: 1, performance, location: { search: "", href: "http://localhost/" }
   }));
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -404,25 +407,90 @@ describe("createAuraApp worker integration", () => {
     await f.stop();
   });
 
-  it("rejects scene-owned diagnostics and physics instead of silently omitting them", async () => {
+  // The published createAuraApp boots lazily, and so does the worker app behind it. Up to 6.5.1 handles, camera calls and
+  // node writes made before both had loaded were bound to a stand-in and never reached the worker.
+  it.each(["first app of the page", "runtime already loaded"])("binds handles and calls made before the worker app exists (%s)", async () => {
     const f = fixture();
-    const overlay = makeScene("overlay").diagnostics(true);
-    expect(() => createAuraApp(f.canvas as unknown as HTMLCanvasElement, {
-      scene: overlay, worker: { createWorker: f.createWorker }
-    })).toThrow(/diagnostics overlay/i);
-    const withPhysics = { ...makeScene("physics").toJSON(), physics: { kind: "aura-physics-world" } } as unknown as AuraSceneSnapshot;
-    expect(() => createAuraApp(f.canvas as unknown as HTMLCanvasElement, {
-      scene: withPhysics, worker: { createWorker: f.createWorker }
-    })).toThrow(/scene physics/i);
-    expect(f.createWorker).not.toHaveBeenCalled();
-    expect(f.canvas.transfer).not.toHaveBeenCalled();
+    // A page that imports only the worker factory loads the worker runtime with the first worker app.
+    const factory = Symbol.for("aura3d.worker.createWorkerRootApp");
+    const globals = globalThis as unknown as Record<symbol, unknown>;
+    const registered = globals[factory];
+    onTestFinished(() => { globals[factory] = registered; });
+    delete globals[factory];
+    const app = createPublishedAuraApp(f.canvas as unknown as HTMLCanvasElement, {
+      scene: makeScene("early").add(primitives.box({ name: "crate" }).runtime({ id: "crate" })), autoStart: false, worker: { createWorker: f.createWorker }
+    });
+    const crate = app.nodes.require("crate");
+    const rig = app.camera!;
+    crate.setPosition(4, 0, 0);
+    await app.readyStrict();
+    expect(app.execution?.active).toBe("worker");
+    expect([...app.nodes.require("crate").position]).toEqual([4, 0, 0]);
+    crate.setPosition(5, 0, 0);
+    expect([...app.nodes.require("crate").position]).toEqual([5, 0, 0]);
+    expect(Array.isArray(rig.evidence().layers)).toBe(true);
+    await app.stepAsync(0);
+    const ops = f.host.sent.flatMap((message) => (message as { ops?: { id?: string; args?: unknown[] }[] }).ops ?? []);
+    expect(ops.filter((op) => op.id === "crate").at(-1)).toMatchObject({ args: [5, 0, 0] });
+    await app.disposeAsync();
+  }, 60_000);
+
+  it("keeps scene physics on the page: the worker's scene has no bodies and gets the poses the solver writes", async () => {
+    const f = fixture();
+    const falling = scene().add(primitives.box({ name: "crate", position: [0, 5, 0] }).physics({ type: "dynamic", shape: "box", halfExtents: [0.5, 0.5, 0.5], mass: 1 }).runtime({ id: "crate" }));
     const app = createAuraApp(f.canvas as unknown as HTMLCanvasElement, {
-      scene: makeScene("plain"), autoStart: false, worker: { createWorker: f.createWorker }
+      scene: falling, autoStart: false, worker: { createWorker: f.createWorker }
     });
     await app.readyStrict();
-    expect(() => app.setScene(overlay)).toThrow(/diagnostics overlay/i);
-    expect(() => app.setScene(withPhysics)).toThrow(/scene physics/i);
-    expect(app.scene.nodes).toEqual(expect.arrayContaining([expect.objectContaining({ name: "plain" })]));
+    const init = f.host.sent.find((message) => (message as { type?: string }).type === "init") as { scene: AuraSceneSnapshot };
+    expect(JSON.stringify(init.scene)).not.toContain('"physics"');
+    await app.physics.ready!();
+    expect(app.physics.bodies.get("crate")).toBeDefined();
+    for (let i = 0; i < 10; i += 1) { app.physics.step(1 / 60); app.step(1 / 60); }
+    expect(app.nodes.require("crate").position[1]).toBeLessThan(5);
+    await flush();
+    expect(JSON.stringify(f.host.sent)).toContain('"call":"setPosition"');
+    app.nodes.add!(primitives.box({ name: "late", position: [3, 5, 0] }).physics({ type: "dynamic", shape: "box", halfExtents: [0.5, 0.5, 0.5], mass: 1 }).runtime({ id: "late" }));
+    expect(app.physics.bodies.get("late")).toBeDefined();
+    for (let i = 0; i < 10; i += 1) { app.physics.step(1 / 60); app.step(1 / 60); }
+    expect(app.nodes.require("late").position[1]).toBeLessThan(5);
+    await flush();
+    const added = f.host.sent.flatMap((message) => (message as { ops?: { structural?: string; node?: object }[] }).ops ?? []).find((op) => op.structural === "add");
+    expect(added?.node).toBeDefined();
+    expect(added!.node).not.toHaveProperty("physics");
+    app.nodes.remove!("late");
+    expect(app.physics.bodies.ids()).toHaveLength(1);
+    await app.disposeAsync();
+  });
+
+  it("reports a shader the worker could not compile through onShaderError and diagnostics, once", async () => {
+    const f = fixture();
+    const app = createAuraApp(f.canvas as unknown as HTMLCanvasElement, { scene: makeScene("shader"), autoStart: false, worker: { createWorker: f.createWorker } });
+    const seen: string[] = [];
+    app.onShaderError!((failure) => { seen.push(failure.material); });
+    await app.readyStrict();
+    const failure = { code: "SHADER_COMPILE_FAILED", material: "glow", shaderKey: "k", stage: "fragment", message: "bad", log: "", locations: [], mode: "skip", count: 1 };
+    for (let i = 0; i < 2; i += 1) f.remote.postMessage({ type: "shader-failure", id: 0, failure } as never);
+    await flush();
+    expect(seen).toEqual(["glow"]);
+    expect(JSON.stringify(app.diagnostics())).toContain("SHADER_COMPILE_FAILED");
+    await app.disposeAsync();
+  });
+
+  it("forwards app options the worker's app mounts with, and app members that act on it", async () => {
+    const f = fixture();
+    const app = createAuraApp(f.canvas as unknown as HTMLCanvasElement, {
+      scene: makeScene("options"), autoStart: false, strict: true, pixelRatio: 1.5, performanceQuality: { resolutionScale: 1, particleScale: 1, lodBias: 1, shadowSize: 1024 } as never,
+      worker: { createWorker: f.createWorker }
+    });
+    await app.readyStrict();
+    const init = f.host.sent.find((message) => (message as { type?: string }).type === "init") as { app: Record<string, unknown> };
+    expect(init.app).toMatchObject({ strict: true, pixelRatio: 1.5 });
+    app.setPixelRatio?.(1);
+    app.cutCamera?.();
+    await flush();
+    expect(JSON.stringify(f.host.sent)).toContain('"app":"setPixelRatio"');
+    expect(() => app.post?.setEffectEnabled?.("godRays", false)).toThrow(/not a runtime post effect/);
     await app.disposeAsync();
   });
 

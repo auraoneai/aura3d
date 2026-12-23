@@ -6,7 +6,7 @@ import { publishHelperPositions } from "../../contracts/liveLines.js";
 import type { AuraApp, AuraAppTarget, AuraBackend, AuraCameraSpec, AuraCreateAppOptions, AuraFrameCallback, AuraFrameInfo, AuraLabelNode, AuraSceneSnapshot } from "../nodes/types.js";
 import type { AuraReadinessOptions, AuraReadyOutcome, AuraRenderTermination } from "../nodes/types/runtime.js";
 import { createGameInput } from "../GameRuntimeCore.js";
-import { createShaderFailureStore } from "@aura3d/rendering";
+import { createShaderFailureStore, onShaderFailure, recordShaderFailure } from "@aura3d/rendering";
 import { analyzeProductionBridgeEligibility } from "../compiler/observations.js";
 import { resolveCameraFrame } from "../compiler/camera.js";
 import { createSceneLabelLayer, createSceneLabelOcclusionTest, worldLabelsFromSnapshot } from "../compiler/labels.js";
@@ -43,9 +43,10 @@ import { createWorkerPhysicsHost, declaresScenePhysics, withoutScenePhysics, typ
 import { resolveTierSettings, type AuraQualityController, type AuraQualityTier, type AuraQualityTierSettings } from "@aura3d/rendering/contracts";
 import type { AuraRendererInfo } from "../nodes/types/runtime.js";
 import { createWorkerRenderSourceReader } from "./workerRenderSource.js";
-import { createWorkerNodeMirror, type AuraWorkerNodeMirror } from "./workerNodes.js";
+import { createWorkerNodeMirror, type AuraWorkerNodeMirror, type WorkerNodeBodies } from "./workerNodes.js";
 import { qrFlagsWithAnimationMixer, resolveQrFlags } from "../../contracts/flags.js";
 import { appExtensionsAll } from "../../contracts/app.js";
+import { ensureOptionalLanesForScene } from "../../lanes/optionalLoader.js";
 import { collectGameRuntimeEvidence } from "../GameEvidence.js";
 import { watchReadyStall } from "./readyStallWarning.js";
 
@@ -507,6 +508,13 @@ export function createWorkerRootApp(
       onAssetError: (event) => assetScope.emitError(event),
       onModelState: (reports) => { if (!disposed) mirror.models.receive(reports); },
       onModelResult: (result) => { if (!disposed) { mirror.models.settle(result); appRequests.settle(result); } },
+      onShaderFailure(failure) {
+        if (disposed) return;
+        const { first, record } = recordShaderFailure(failure, shaderFailures);
+        if (first) for (const listener of [...shaderFailures.listeners]) {
+          try { listener(record); } catch { /* a throwing observer does not stop the others */ }
+        }
+      },
       onDegradation(degradation) {
         const text = `[${degradation.code}] ${degradation.message}`;
         if (!diagnostics.warnings.includes(text)) diagnostics.warnings.push(text);
@@ -580,15 +588,22 @@ export function createWorkerRootApp(
   // ── K1: host mirror + patch queue ─────────────────────────────────────────
   // ── Physics: a headless page app, made when the scene declares bodies or the game asks for app.physics ──
   let physicsHost: WorkerPhysicsHost | undefined;
-  let physicsScene = authoredScene;
+  let physicsScene = (): AuraSceneSnapshot => authoredScene;
   const requirePhysics = (): WorkerPhysicsHost => {
     if (disposed) throw new AuraWorkerError("Worker app is disposed.", "disposed");
     if (!createHeadless) return unsupported("app.physics", "Create the app with createAuraApp({ worker }).");
-    return physicsHost ??= createWorkerPhysicsHost(createHeadless, physicsScene, options);
+    return physicsHost ??= createWorkerPhysicsHost(createHeadless, physicsScene(), options);
   };
   const onNodeWrite = (id: string, member: string, args: readonly unknown[]): void => physicsHost?.write(id, member, args);
   if (declaresScenePhysics(authoredScene)) requirePhysics();
-  let mirror: AuraWorkerNodeMirror = createWorkerNodeMirror(snapshot, hostFlags, onNodeWrite);
+  const nodeBodies: WorkerNodeBodies = {
+    add: (node, addOptions) => { if (physicsHost || (node as { readonly physics?: unknown }).physics) requirePhysics().add(node, addOptions); },
+    remove: (id) => physicsHost?.remove(id),
+    clear: () => physicsHost?.clear()
+  };
+  let mirror: AuraWorkerNodeMirror = createWorkerNodeMirror(snapshot, hostFlags, onNodeWrite, nodeBodies);
+  // Without declared bodies the page's physics is made later, from the scene as it is then.
+  physicsScene = () => mirror.scene;
   let sentCamera = cloneCameraSpec(snapshot.camera);
   let labelLayer = !isOffscreenCanvas(canvas) ? createSceneLabelLayer(canvas as HTMLCanvasElement, snapshot) : undefined;
   if (labelLayer) prefetchLabelBurnIn();
@@ -822,10 +837,11 @@ export function createWorkerRootApp(
       diagnostics.backend = backend;
       // Queued ops target the old scene; the worker drops its registry with it.
       mirror.dispose();
-      physicsScene = nextAuthored;
+      physicsScene = () => nextAuthored;
       physicsHost?.setScene(nextAuthored);
       if (declaresScenePhysics(nextAuthored)) requirePhysics();
-      mirror = createWorkerNodeMirror(nextSnapshot, hostFlags, onNodeWrite);
+      mirror = createWorkerNodeMirror(nextSnapshot, hostFlags, onNodeWrite, nodeBodies);
+      physicsScene = () => mirror.scene;
       sentCamera = cloneCameraSpec(nextSnapshot.camera);
       publishTermination({ state: "superseded", revision: previousRevision }, false);
       sceneReplacementsPending += 1;
@@ -834,6 +850,8 @@ export function createWorkerRootApp(
       const releaseHeldPatches = () => { sceneReplacementsPending -= 1; if (sceneReplacementsPending === 0) flushPatches(); };
       void enqueue(async () => {
        try {
+        // The page's node handles and app extensions for kinds the first scene did not have (instances, effects, world).
+        await ensureOptionalLanesForScene(nextAuthored.nodes);
         if (serial !== sceneSerial) return;
         try {
           await worker.setScene(nextSnapshot, {
@@ -1048,6 +1066,7 @@ export function createWorkerRootApp(
     setPixelRatio(value) { queueAppCall("setPixelRatio", [value]); },
     setClearColor(color, clearAlpha) { queueAppCall("setClearColor", [color, clearAlpha]); },
     cutCamera() { queueAppCall("cutCamera", []); },
+    onShaderError: (listener) => onShaderFailure(listener, shaderFailures),
     onRendererError(listener) {
       rendererErrorListeners.add(listener);
       return () => { rendererErrorListeners.delete(listener); };

@@ -7,6 +7,7 @@ import type { RenderItem } from "@aura3d/rendering";
 import type { TypedGLBActor, TypedGLBActorAsset } from "../../production-runtime/TypedGLBActor";
 import { liveSkinnedClones, type SkinnedCloneRecord } from "../characters/cloneRecord.js";
 import { attachRootRenderSource, getRootRenderSource } from "../RootRuntimeSupport.js";
+import { workerSceneModules } from "./workerSceneRegistry.js";
 
 interface SentActor { readonly id: string; readonly asset: TypedGLBActorAsset; readonly width: number; readonly height: number }
 interface SentDraw {
@@ -136,7 +137,7 @@ export function createWorkerRenderSource(canvas: OffscreenCanvas, onError: (erro
         if (actors.has(id)) continue;
         const entry: { actor?: TypedGLBActor; calls: readonly (readonly [string, readonly unknown[]])[] } = { calls: [] };
         actors.set(id, entry);
-        void import("../characters/clone.js").then(({ cloneSkinned }) => cloneSkinned(asset, 1, { width, height, cloneId: () => id })).then((batch) => {
+        void Promise.resolve().then(() => workerSceneModules("A cloneSkinned actor").cloneSkinned()).then((cloneSkinned) => cloneSkinned(asset, 1, { width, height, cloneId: () => id })).then((batch) => {
           if (disposed) { batch.dispose(); return; }
           batches.push(batch);
           entry.actor = batch.actors[0];

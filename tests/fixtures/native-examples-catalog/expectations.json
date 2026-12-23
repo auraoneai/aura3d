@@ -1452,7 +1452,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/app/createAuraAppCore.ts",
-          "sha256": "f31c79bf16369b242a2fe233b50f357c261aed2e11cbde9833103db88499050e"
+          "sha256": "39a97c03775a2753fdcd42c31f52696eae6cb7abbcd54f22a5f40f1b46bc97f6"
         },
         {
           "path": "packages/engine/src/agent-api/app/runtimeNodes.ts",
@@ -1496,11 +1496,11 @@
         },
         {
           "path": "packages/engine/src/agent-api/compiler/renderInput.ts",
-          "sha256": "f5a2e3772ad07e0a39fcba88704f37c297f25b20239405ee8c679627d5fbd523"
+          "sha256": "9e10d246d3c6a14f7a8a85e2df5fc0af5d67018981da2497c02f49a3e203b70e"
         },
         {
           "path": "packages/engine/src/agent-api/compiler/renderer.ts",
-          "sha256": "dd4fd18caa93792c37f919443f1fb9278e0a658b70772d8d35635130b1762a05"
+          "sha256": "94c0e31000bc1902850c0157f5a954d398105e18d8e509ce15ac0a82e4fd94e9"
         },
         {
           "path": "packages/engine/src/agent-api/compiler/compileScene.ts",
@@ -7017,7 +7017,7 @@
       },
       "source": {
         "path": "apps/showcase-ramayan/src/main.ts",
-        "sha256": "5850a1d4a70895f05158fe20c78babc324d32820699396fc28a52504bb9c6c5a"
+        "sha256": "2400908c4932def0597fd69628b0c0c14ac0e052ede62263f0bad0196de64d9a"
       },
       "sourceDependencies": [
         {
@@ -7093,7 +7093,7 @@
       },
       "source": {
         "path": "apps/showcase-tidebound/src/main.ts",
-        "sha256": "d183bb497c7e92970d57a0527373f1a7d89ece2839a14c4175cbdde4ca8bab94"
+        "sha256": "92d433266039546ce5be87fdc50d28da59f15f813ce2dd452db92e43d341d567"
       },
       "sourceDependencies": [
         {

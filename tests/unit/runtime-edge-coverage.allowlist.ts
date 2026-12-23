@@ -3789,16 +3789,6 @@ export const runtimeEdgeAllowlist: readonly RuntimeEdgeAllowlistGroup[] = [
     ]
   },
   {
-    file: "packages/engine/src/agent-api/app/workerAtmosphere.ts",
-    reason: "5.3 worker apps: comments naming the existing flag-off stub atmosphere the main-thread compiler already uses; the worker mirrors that decision, nothing is left unimplemented",
-    expires: EXPIRES,
-    reviewer: "agent (5.3.0 candidate, 2026-11-08)",
-    markers: [
-      "/** True when the main-thread app would install a real (non-stub) atmosphere for these flags. */",
-      "* when the flags keep the stub atmosphere (the compiler then uses its",
-    ]
-  },
-  {
     file: "packages/engine/src/agent-api/app/workerNodes.ts",
     reason: "5.3 worker apps: node methods whose effect cannot be replayed in the render worker fail closed with the typed worker-unsupported AuraWorkerError instead of silently doing nothing",
     expires: EXPIRES,
@@ -3930,15 +3920,6 @@ export const runtimeEdgeAllowlist: readonly RuntimeEdgeAllowlistGroup[] = [
     markers: [
       "const deferred = pendingDeferredOutgoing;",
       "if (deferred) void retireController(deferred);",
-    ]
-  },
-  {
-    file: "packages/engine/src/agent-api/app/workerNodes.ts",
-    reason: "5.5.3 (8e7c24dc0) worker apps: scene physics cannot run in the render worker, so the node method fails closed with the typed worker-unsupported AuraWorkerError and names the main-thread alternative",
-    expires: EXPIRES,
-    reviewer: "agent (5.5.x post-publish source pass, 2026-11-14)",
-    markers: [
-      "throw new AuraWorkerError(\"Scene physics is unavailable for a worker-backed app. Run physics on the main thread.\", \"worker-unsupported\");",
     ]
   },
   {

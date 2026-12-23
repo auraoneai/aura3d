@@ -11,6 +11,7 @@
  */
 import type { AuraApp, AuraAppTarget, AuraCreateAppOptions, AuraRendererDiagnosticReport, AuraSceneSnapshot, WebGLSceneRenderer } from "../nodes/types.js";
 import type { PhysicsWorldAccess } from "../physics/PhysicsWorldAccess.js";
+import type { ShaderFailureRecord } from "@aura3d/rendering";
 import { createAuraAppWithPhysicsWorldAccess } from "./createAuraAppCore.js";
 import { createViewProjection } from "../sceneMath.js";
 import { AuraWorkerError } from "./workerError.js";
@@ -34,7 +35,9 @@ export async function createWorkerAppRenderer(
   canvas: OffscreenCanvas,
   scene: AuraSceneSnapshot,
   options: Omit<AuraCreateAppOptions, "scene" | "worker">,
-  signal: AbortSignal
+  signal: AbortSignal,
+  /** Told about each shader that fails, from the first compile on. */
+  onShaderFailure?: (failure: ShaderFailureRecord) => void
 ): Promise<WorkerAppRenderer> {
   const cancelled = (): AuraWorkerError => new AuraWorkerError("Worker request cancelled.", "cancelled", "recoverable");
   adoptWorkerCanvas(canvas);
@@ -47,6 +50,7 @@ export async function createWorkerAppRenderer(
     diagnostics: false,
     camera: { ...options.camera, legacy: true }
   });
+  if (onShaderFailure) app.onShaderError?.(onShaderFailure);
   let disposal: Promise<void> | undefined;
   const dispose = (): void => {
     if (disposal) return;

@@ -263,6 +263,8 @@ export type AuraWorkerResponse =
   | { readonly type: "model-result"; readonly id: 0; readonly result: import("./workerModelHandles.js").WorkerModelResult }
   /** 6.5.2: a degradation the worker's app reported, for the page's `onDegradation`. */
   | { readonly type: "degradation"; readonly id: 0; readonly degradation: import("../../contracts/compiler.js").AuraDegradation }
+  /** 6.5.2: a shader the worker's app could not compile, for the page's `onShaderError`. */
+  | { readonly type: "shader-failure"; readonly id: 0; readonly failure: import("@aura3d/rendering").ShaderFailureRecord }
   /** 5.4: sanitized asset events of the worker renderer, sent only when `init.assetEvents` is set. */
   | { readonly type: "asset-progress"; readonly id: 0; readonly event: AuraAssetProgressEvent }
   | { readonly type: "asset-error"; readonly id: 0; readonly event: { readonly url?: string; readonly assetId?: string; readonly message: string } };

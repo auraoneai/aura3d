@@ -14,6 +14,7 @@
  * raycast, using the same view-projection the renderer derives from the scene
  * camera, so no worker round trip is needed.
  */
+import { withoutNodePhysics } from "./workerPhysics.js";
 import { drawnSceneNode } from "../nodes/sceneNodeLowering.js";
 import type { AuraApp, AuraRuntimeNodeHandle, AuraRuntimeNodeRegistry, AuraSceneNode, AuraSceneSnapshot } from "../nodes/types.js";
 import type { AuraNodeBuilder } from "../nodes/builder.js";
@@ -194,6 +195,13 @@ function collectBatchedStates(nodes: AuraSceneSnapshot["nodes"]): { state: Batch
   return [...found.values()];
 }
 
+/** The page's physics, as the mirror sees it. */
+export interface WorkerNodeBodies {
+  add(node: AuraSceneNode, options?: { readonly parent?: string }): void;
+  remove(id: string): void;
+  clear(): void;
+}
+
 /**
  * Build the host mirror for one mounted scene. A new mirror is created for
  * every scene replacement; proxies of an older mirror keep updating that old
@@ -201,7 +209,9 @@ function collectBatchedStates(nodes: AuraSceneSnapshot["nodes"]): { state: Batch
  */
 export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags,
   /** Told about every node write before it is recorded (workerPhysics.ts moves the node's body). */
-  onWrite?: (id: string, member: string, args: readonly unknown[]) => void): AuraWorkerNodeMirror {
+  onWrite?: (id: string, member: string, args: readonly unknown[]) => void,
+  /** Told about nodes added and removed at run time; a node's `physics` goes only here (workerPhysics.ts). */
+  bodies?: WorkerNodeBodies): AuraWorkerNodeMirror {
   // Node-handle extensions read the app's scene (prd09 setInstanceTransforms finds its instanced node there); the
   // mirror's scene stands in for the app, as the worker's scene does on the worker side.
   const app = { scene } as unknown as AuraApp;
@@ -395,17 +405,21 @@ export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags
     ids: () => registry.ids(),
     all: () => registry.all().map((handle) => proxyOf(handle)!),
     add(nodeOrBuilder: AuraSceneNode | AuraNodeBuilder<AuraSceneNode>, options?: { readonly parent?: string }) {
-      const raw = drawnSceneNode(typeof (nodeOrBuilder as { toJSON?: unknown })?.toJSON === "function"
+      const authored = drawnSceneNode(typeof (nodeOrBuilder as { toJSON?: unknown })?.toJSON === "function"
         ? (nodeOrBuilder as AuraNodeBuilder<AuraSceneNode>).toJSON()
         : nodeOrBuilder as AuraSceneNode);
-      if ("physics" in raw && raw.physics) {
-        throw new AuraWorkerError("Scene physics is unavailable for a worker-backed app. Run physics on the main thread.", "worker-unsupported");
-      }
+      const raw = withoutNodePhysics(authored);
+      const body = raw !== authored;
+      if (body && !bodies) throw new AuraWorkerError("A node with physics needs createAuraApp({ worker }).", "worker-unsupported");
       const added = registry.add!(raw, options);
       const rawRuntime = (raw as { readonly runtime?: Record<string, unknown> }).runtime;
       const nodeWithId: AuraSceneNode = rawRuntime?.id === added.id
         ? raw
         : ({ ...raw, runtime: { ...(rawRuntime ?? {}), id: added.id } } as AuraSceneNode);
+      if (bodies) {
+        try { bodies.add(body ? { ...authored, runtime: (nodeWithId as { readonly runtime?: unknown }).runtime } as AuraSceneNode : nodeWithId, options); }
+        catch (error) { registry.remove!(added.id); throw error; }
+      }
       const sentNode = sendable(portableNode(nodeWithId), "nodes.add()");
       const sentOptions = options ? sendable(options, "nodes.add()") : undefined;
       (scene as unknown as { nodes: AuraSceneNode[] }).nodes = insertMirrorSceneNode(scene.nodes, nodeWithId, options?.parent);
@@ -421,6 +435,7 @@ export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags
       const removed = registry.remove!(id);
       if (removed) {
         (scene as unknown as { nodes: AuraSceneNode[] }).nodes = removeMirrorSceneNode(scene.nodes, id);
+        bodies?.remove(id);
         record({ structural: "remove", id });
       }
       return removed;
@@ -428,6 +443,7 @@ export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags
     clear() {
       for (const id of [...registry.ids()]) registry.remove!(id);
       (scene as unknown as { nodes: AuraSceneNode[] }).nodes = [];
+      bodies?.clear();
       record({ structural: "clear" });
     },
     get version() { return registry.version; }
