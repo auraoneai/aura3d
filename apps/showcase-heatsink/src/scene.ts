@@ -530,7 +530,7 @@ export function buildThermalDriftScene(options: SceneOptions) {
   const sunVec = sunPosition(look.key.elevationDeg, look.key.azimuthDeg);
   const sunLen = Math.hypot(sunVec[0], sunVec[1], sunVec[2]) || 1;
   activeThermalVsm = shadows.vsm({
-    // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
+    // Off: the sun keeps its ordinary cascades.
     enabled: false,
     name: "td-track-vsm",
     sunDirection: [-sunVec[0] / sunLen, -sunVec[1] / sunLen, -sunVec[2] / sunLen],

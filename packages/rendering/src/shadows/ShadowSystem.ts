@@ -54,7 +54,7 @@ import { MaterialInstance } from "../MaterialInstance";
 import { expandLogicalBatchItems } from "../batching/BatchMembers";
 
 import { ShadowTileClear } from "./ShadowTileClear";
-import { VirtualShadowClipmap, vsmLevelLayout, vsmPackedDrawViewProjection, VSM_MAX_SAMPLED_LEVELS, type VirtualClipmapFrame, type VsmLevelSlot } from "./VirtualShadowClipmap";
+import { VirtualShadowClipmap, vsmLevelLayout, vsmPackedDrawViewProjection, VSM_MAX_SAMPLED_LEVELS, type VirtualClipmapFrame, type VirtualPageRect, type VsmLevelSlot } from "./VirtualShadowClipmap";
 import { VarianceShadowPass, DEFAULT_VARIANCE_SETTINGS, sunVarianceSettings, varianceKernel, type VarianceSettings } from "./VarianceShadow";
 
 /** Structural match of the compiler's ShadowSystemConfig (engine-side type). */
@@ -922,6 +922,8 @@ export class Prd02ShadowSystem {
   ): void {
     const prevTarget = this.device.getRenderTarget?.() ?? null;
     let draws = 0;
+    // A caster bent by the wind would leave this frame's pose in pages that keep an earlier one.
+    const still = !cullEntries.some((entry) => entry.wind);
     try {
       for (const level of clipmap.levels) {
         if (level.rects.length === 0) continue;
@@ -929,7 +931,7 @@ export class Prd02ShadowSystem {
         // Packed levels draw their level-local projection into their half; the page scissors already lie inside it.
         const drawViewProjection = level.slot.half === undefined ? level.fit.drawViewProjection : vsmPackedDrawViewProjection(level.fit.drawViewProjection, level.slot.half);
         this.device.setRenderTarget(target);
-        for (const rect of level.rects) {
+        const clear = (rect: VirtualPageRect): void => {
           if (this.device.kind === "webgpu") {
             this.tileClear ??= new ShadowTileClear(this.device);
             this.tileClear.execute(rect.scissor);
@@ -939,12 +941,31 @@ export class Prd02ShadowSystem {
             try { this.device.clearRenderTarget?.([1, 1, 1, 1]); }
             finally { this.device.setScissorTest?.(false); }
           }
-          const rectCasters = filterCastersForCascade(cullEntries, { ...level.fit, drawViewProjection: rect.cullViewProjection }, subTexelK);
-          if (rectCasters.length === 0) continue;
-          const pass = new DepthPass(this.depthPassOptions(rectCasters, resolve, drawViewProjection, cameraPosition, timeSeconds, rect.scissor));
+        };
+        const reaching = (rect: VirtualPageRect): readonly RenderItem[] =>
+          filterCastersForCascade(cullEntries, { ...level.fit, drawViewProjection: rect.cullViewProjection }, subTexelK);
+        const draw = (casters: readonly RenderItem[], scissor: VirtualPageRect["scissor"]): void => {
+          if (casters.length === 0) return;
+          const pass = new DepthPass(this.depthPassOptions(casters, resolve, drawViewProjection, cameraPosition, timeSeconds, scissor));
           pass.execute({ device: this.device, width: target.width, height: target.height });
           draws += pass.drawCount;
-        }
+        };
+        // WebGPU: the clears and draws of a level share one command encoder.
+        this.device.beginDrawBatch?.();
+        try {
+          if (still && level.singlePass && level.rects.length > 1) {
+            // One pass for the whole level: a caster over several rectangles draws once.
+            const reached = new Set<RenderItem>();
+            let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+            for (const rect of level.rects) {
+              clear(rect);
+              for (const caster of reaching(rect)) reached.add(caster);
+              const { x, y, width, height } = rect.scissor;
+              x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + width); y1 = Math.max(y1, y + height);
+            }
+            draw([...reached], { x: x0, y: y0, width: x1 - x0, height: y1 - y0 });
+          } else for (const rect of level.rects) { clear(rect); draw(reaching(rect), rect.scissor); }
+        } finally { this.device.endDrawBatch?.(); }
       }
     } catch (error) {
       this.clipmap?.invalidate();
@@ -1150,6 +1171,8 @@ interface CascadeCasterCullEntry {
   readonly hy: number;
   readonly hz: number;
   readonly footprintRadius: number;
+  /** The depth program bends it with the wind every frame. */
+  readonly wind?: true;
 }
 
 /**
@@ -1271,7 +1294,7 @@ export function buildCascadeCasterCullEntries(
       caster.instanceTransforms && caster.instanceTransforms.length >= 32
         ? maxInstanceWorldRadius(caster)
         : Math.hypot(rawHx, rawHy, rawHz);
-    entries.push({ caster, alwaysKeep: false, cx, cy, cz, hx, hy, hz, footprintRadius });
+    entries.push({ caster, alwaysKeep: false, cx, cy, cz, hx, hy, hz, footprintRadius, ...(hasWind ? { wind: true as const } : {}) });
   }
   return entries;
 }

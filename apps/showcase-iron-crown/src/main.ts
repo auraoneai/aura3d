@@ -151,7 +151,7 @@ import { KO_SCORCH_ID, SCORCH_PARKED, scorchAt } from "./game/flareScorch";
 import { AIRSTRIP_HAZE_PASS, airstripHazePass } from "./game/airstripHaze";
 import { poseArticulatedGladiatorRig } from "./art/proceduralModels";
 import { idolBodyId, poseIdolFighter } from "./game/idolFighters";
-import { IronCrownV64Runtime, snapIronCrownVsm } from "./game/ironCrownV64";
+import { IronCrownV64Runtime } from "./game/ironCrownV64";
 import { stepIdolStageMotion } from "./game/idolStage";
 
 installBlackFrameGuard();
@@ -821,7 +821,6 @@ app.camera?.use({
           const k = fitDollyFactor(shot.position, shot.target, shot.fov, shotAspect, subjects, { minK: 1, maxK: 4, safe: CINEMATIC_PORTRAIT_SAFE, keepHeight: true });
           portraitDolly = Number.NaN;
           const pos = dollyEye(shot.position, shot.target, k, true);
-          snapIronCrownVsm(pos);
           return { ...pose, position: pos, target: shot.target, fov: shot.fov };
         }
         if (landscapeFitsShot(shot.name) && winnerSide) {
@@ -830,10 +829,8 @@ app.camera?.use({
           const subjects = shotSubjects(shot.name, frameSubject(P1), frameSubject(CPU), frameSubject(winnerSide));
           const k = fitDollyFactor(shot.position, shot.target, shot.fov, shotAspect, subjects, { minK: 1, maxK: 4, safe: CINEMATIC_LANDSCAPE_SAFE, keepHeight: true });
           const pos = dollyEye(shot.position, shot.target, k, true);
-          snapIronCrownVsm(pos);
           return { ...pose, position: pos, target: shot.target, fov: shot.fov };
         }
-        snapIronCrownVsm(shot.position);
         return { ...pose, position: shot.position, target: shot.target, fov: shot.fov };
       }
     }
@@ -872,7 +869,6 @@ app.camera?.use({
       const eye = dollyEye(base.eye, base.target, portraitDolly);
       const shake = [position[0] - framed.position[0], position[1] - framed.position[1], position[2] - framed.position[2]] as const;
       const finalPos: [number, number, number] = [eye[0] + shake[0], eye[1] + shake[1], eye[2] + shake[2]];
-      snapIronCrownVsm(finalPos);
       return {
         ...pose,
         position: finalPos,
@@ -881,7 +877,6 @@ app.camera?.use({
       };
     }
     portraitDolly = Number.NaN;
-    snapIronCrownVsm(position);
     return { ...pose, position, target, fov: framed.fov };
   }
 });

@@ -187,7 +187,6 @@ async function openDeck() {
     touch: { preset: "dpad-2btn", bindings: { "stick.up":"forward", "stick.down":"back", "stick.left":"left", "stick.right":"right", jump:"dash" } }
   });
   const app = game.app;
-  const releaseVsm = app.post?.addPostPass?.(harborVsm.postPass);
   const releaseAnamorphicFlare = app.post?.addPostPass?.(buildRelayAnamorphicFlare());
   harborVsm.snapOrigin(portraitEye, 0);
   const courier = app.nodes.require("courier");
@@ -472,7 +471,6 @@ async function openDeck() {
     state.status = "disposed";
     delete document.body.dataset.sceneReady;
     lifetime.abort();
-    releaseVsm?.();
     releaseAnamorphicFlare?.();
     harborAudio.dispose();
     loop.stop();

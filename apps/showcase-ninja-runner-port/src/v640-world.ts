@@ -31,6 +31,7 @@ import {
   type WorldOptions,
   type WorldRuntime
 } from "../../../examples/ninja-runner-port/world";
+import { mountVsm } from "../../../examples/shared/vsm-node";
 
 export { ACTOR_COUNT, loadActors, type ActorAssets, type World, type WorldOptions, type WorldRuntime };
 
@@ -322,7 +323,7 @@ export function buildWorld(options: WorldOptions): World {
 
   // 9. 6-level Virtual Shadow Maps (`shadows.vsm`).
   const vsm = shadows.vsm({
-    // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
+    // Off: the sun keeps its ordinary cascades.
     enabled: false,
     name: "ninja-v64-vsm",
     sunDirection: [-0.35, 0.72, -0.58],
@@ -365,9 +366,9 @@ export function buildWorld(options: WorldOptions): World {
       ribbonHandle?.setVisible(false);
       decoyHandle?.setVisible(false);
       try {
-        app.post?.addPostPass?.(vsm.postPass);
+        mountVsm(app, vsm);
       } catch {
-        /* route without post pipeline */
+        /* route without a node registry */
       }
 
       let shockActive = false;

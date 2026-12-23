@@ -76,14 +76,22 @@ function snapshotPlainTree(target: object, seen = new Set<object>()): ObjectSnap
   return { target, prototype, descriptors, children };
 }
 
+const recordedEntries = new WeakMap<ObjectSnapshot, { readonly keys: readonly (string | symbol)[]; readonly before: readonly PropertyDescriptor[] }>();
+
 function unchanged(snapshot: ObjectSnapshot): boolean {
   const { target, prototype, descriptors, children } = snapshot;
   if (Object.getPrototypeOf(target) !== prototype) return false;
-  const keys = Reflect.ownKeys(descriptors);
+  // Runs over every built-in each frame: the recorded key list is read once per snapshot.
+  let recorded = recordedEntries.get(snapshot);
+  if (!recorded) {
+    const keys = Reflect.ownKeys(descriptors);
+    recordedEntries.set(snapshot, recorded = { keys, before: keys.map((key) => Reflect.get(descriptors, key) as PropertyDescriptor) });
+  }
+  const { keys } = recorded;
   if (Reflect.ownKeys(target).length !== keys.length) return false;
-  for (const key of keys) {
-    const before = Reflect.get(descriptors, key) as PropertyDescriptor;
-    const after = Object.getOwnPropertyDescriptor(target, key);
+  for (let index = 0; index < keys.length; index += 1) {
+    const before = recorded.before[index]!;
+    const after = Object.getOwnPropertyDescriptor(target, keys[index]!);
     if (!after || after.value !== before.value || after.get !== before.get || after.set !== before.set
       || after.writable !== before.writable || after.enumerable !== before.enumerable || after.configurable !== before.configurable) return false;
   }

@@ -242,6 +242,38 @@ describe("VirtualShadowClipmap page planning", () => {
     expect(level0.renderedPages).toBeLessThan(level0.neededPages);
   });
 
+  it("scattered movers keep their own rectangles in a single-pass level instead of collapsing into one bound", () => {
+    const clip = new VirtualShadowClipmap(VSM);
+    const movers = Array.from({ length: 12 }, (_, i) => box((i % 4) * 2.6 - 4, -Math.floor(i / 4) * 2.6));
+    plan(clip, movers, camera(3));
+    const first = plan(clip, movers, camera(3));
+    expect(first.levels[0]!.rects).toHaveLength(0);
+    movers.forEach((mover) => { (mover as { modelMatrix: Float32Array }).modelMatrix[12]! += 0.05; });
+    const level = plan(clip, movers, camera(3)).levels[0]!;
+    expect(level.singlePass).toBe(true);
+    expect(level.rects.length).toBeGreaterThan(1);
+    const bound = (Math.max(...level.rects.map((r) => r.px1)) - Math.min(...level.rects.map((r) => r.px0))) * (Math.max(...level.rects.map((r) => r.py1)) - Math.min(...level.rects.map((r) => r.py0)));
+    expect(level.renderedPages).toBeLessThan(bound);
+  });
+
+  it("a level is not single-pass while pages wait for their refresh or a swaying caster holds its last pose", () => {
+    const clip = new VirtualShadowClipmap(VSM);
+    const mover = box(0, 0);
+    const seen = new Set<string>();
+    for (let frame = 0; frame < 8; frame += 1) {
+      (mover as { modelMatrix: Float32Array }).modelMatrix[12] = frame * 0.5;
+      const levels = plan(clip, [mover], camera(3)).levels;
+      expect(levels[0]!.singlePass).toBe(true);
+      if (frame > 0) seen.add(String(levels[3]!.singlePass));
+    }
+    // Level 3 refreshes moving casters every fourth frame; the frames between are not single-pass.
+    expect([...seen].sort()).toEqual(["false", "true"]);
+    const leaves = { ...box(0, 0), material: { sources: { glsl: { vertex: "uniform float u_time; void main() { gl_Position = vec4(u_time); }" } } } } as never;
+    const swaying = new VirtualShadowClipmap(VSM);
+    const passes = Array.from({ length: 8 }, () => plan(swaying, [leaves], camera(3)).levels[0]!.singlePass);
+    expect(passes.filter((single) => single === false).length).toBeGreaterThan(4);
+  });
+
   it("small camera motion keeps the page origin (no re-render); a sun turn or a new target invalidates", () => {
     const clip = new VirtualShadowClipmap(VSM);
     const targets = [{}, {}, {}, {}];
@@ -299,6 +331,25 @@ describe("shadows.vsm through the bridge and the shadow system", () => {
     const again = prd02ShadowDiagnostics(device)!.shadows[0]!.virtualShadowMap!;
     expect(again.levels.every((level) => level.renderedPages === 0)).toBe(true);
     expect(again.casterDraws).toBe(0);
+  });
+
+  it("a caster over several redrawn rectangles draws once", () => {
+    const device = new MockRenderDevice();
+    const lights = [light("directional", "sun")];
+    const ground = { ...floor(), castShadow: true } as RenderItem, movers = [box(-2, 0), box(2.5, -1)];
+    const items = [ground, ...movers];
+    const frame = () => {
+      device.beginFrame(1280, 720);
+      executePrd02BridgedShadowMap({ device, source: { shadow: { enabled: true, prd02Shadows: { ...prd02Shadows, vsm: { ...VSM, levels: 1 } } }, collectedLights: lights } as never, items, receivers: items, camera: camera(5), flags: FLAGS_ON });
+      device.endFrame();
+      return prd02ShadowDiagnostics(device)!.shadows[0]!.virtualShadowMap!;
+    };
+    frame();
+    for (const mover of movers) (mover as { modelMatrix: Float32Array }).modelMatrix = (mover as { modelMatrix: Float32Array }).modelMatrix.map((v, i) => i === 12 ? v + 0.2 : v) as Float32Array;
+    const moved = frame();
+    expect(moved.levels[0]!.renderedPages).toBeGreaterThan(0);
+    // The ground lies under both movers' pages: three casters, three draws.
+    expect(moved.casterDraws).toBe(3);
   });
 
   it("renders 6 levels into 3 packed targets and hands the forward pass 6 cascades", () => {

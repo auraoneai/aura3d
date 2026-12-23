@@ -12,7 +12,7 @@
  *   - `material.wetCarPaint`: rain-beaded clearcoat courier aero accents (rear spoiler & front chin splitter)
  *   - `material.wearLayer`: scuffed street curb & oil-grimed asphalt verge blocks along the main avenue
  *   - `effects.tireTrails`: dynamic rear-wheel drift skidmarks via `geometry.dynamic` + `updateAttribute`
- *   - `shadows.vsm`: 6-level Virtual Shadow Map directional post-pass + live `snapOrigin` clipmap snapping
+ *   - `shadows.vsm`: 6-level Virtual Shadow Map
  *   - `audio.acoustics`: urban street canyon reverb solver + gesture-unlocked Web Audio reflection tail
  *   - `ai.navMesh`: baked downtown street intersection navigation mesh with live corridor path queries
  */
@@ -36,6 +36,7 @@ import {
 import { WET } from "../../../examples/drift-and-deliver-port/wet";
 import { PHASES, type PhaseRow } from "../../../examples/drift-and-deliver-port/phases";
 import { STREET_HALF, buildBlocks, buildBuildings, type Building } from "../../../examples/drift-and-deliver-port/world";
+import { mountVsm } from "../../../examples/shared/vsm-node";
 
 function buildTiledWindowQuad(width: number, height: number, cols: number, rows: number) {
   const hw = width * 0.5;
@@ -204,7 +205,7 @@ function mountWave2UrbanFeatures(app: AuraApp): () => void {
 
   // Aura3D 6.4.2 6-level directional Virtual Shadow Map (`shadows.vsm`)
   const vsm = shadows.vsm({
-    // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
+    // Off: the sun keeps its ordinary cascades.
     enabled: false,
     name: "drift-v64-vsm",
     sunDirection: [0.58, 0.19, 0.79],
@@ -496,9 +497,9 @@ function mountWave2UrbanFeatures(app: AuraApp): () => void {
       );
     }
 
-    // 7. Mount shadows.vsm post-pass & bake ai.navMesh in Tier 1 (zero Frame-1 stall)
+    // 7. Mount the shadows.vsm node & bake ai.navMesh in Tier 1 (zero Frame-1 stall)
     try {
-      releaseVsmPass = app.post?.addPostPass?.(vsm.postPass);
+      releaseVsmPass = mountVsm(app, vsm);
     } catch {
       releaseVsmPass = undefined;
     }

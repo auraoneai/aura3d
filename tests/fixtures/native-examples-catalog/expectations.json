@@ -3423,7 +3423,7 @@
       },
       "source": {
         "path": "apps/showcase-iron-crown/src/main.ts",
-        "sha256": "5dbe24dc3afce4ee324bec7307495a6cc149003766d9aa9660da1a9cef62149e"
+        "sha256": "308f0641d71f1eecbf4f920547fa7c97e417e77d4b0fca9dd7344987bab53262"
       },
       "sourceDependencies": [
         {
@@ -6060,7 +6060,7 @@
         },
         {
           "path": "apps/showcase-heatsink/src/scene.ts",
-          "sha256": "6977ed86106cb7e28a3ed2661976a7795edbb21a6245aa9e1b78b7c238addea0"
+          "sha256": "71be0ac48d858c84a322ad77311dd9626e2187172192fa2a4845d65930184d2a"
         },
         {
           "path": "apps/showcase-heatsink/src/shaders.ts",

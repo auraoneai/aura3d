@@ -17,7 +17,7 @@
 
 import { BaseRenderPass, type RenderPassContext } from "../RenderPass";
 import { captureFrameContributor, matchesFrameContributor, type FrameContributorFingerprint, type FrameContributorContext, type FrameContributor } from "../contracts/frameGraph";
-import { ContactShadowPass, MAX_CONTACT_SHADOW_LIGHTS, type ContactShadowLightInput, type ContactShadowOptions, type ContactShadowPassInput, CONTACT_MASK_BLACKBOARD_KEY } from "./ContactShadowPass";
+import { ContactShadowPass, MAX_CONTACT_SHADOW_LIGHTS, type ContactLightVolume, type ContactShadowLightInput, type ContactShadowOptions, type ContactShadowPassInput, CONTACT_MASK_BLACKBOARD_KEY } from "./ContactShadowPass";
 import { contactShadowMaskBelongsToView, contactShadowMaskDrawCounters, resolveContactShadowMask, setContactShadowMask, validContactShadowFrameIdentity } from "../forward/contactShadowMaskStore";
 import { RenderDeviceError, type RenderDevice } from "../RenderDevice";
 import { collectLight, isLightVisibleInHierarchy, type CollectedLight } from "../LightCollector";
@@ -46,6 +46,7 @@ import { QUALITY_TIERS } from "../contracts/quality";
 import type { AuraQualityTier } from "../contracts/quality";
 import { prd02SubFlagOff, readPrd02KillSwitches, SUB_FLAG_CONTACT } from "./Prd02SubFlags";
 import { itemWorldBounds } from "../shadows/DirectionalCascadeFitter";
+import { ContactStaticDepth, type ContactStaticTrack } from "../shadows/ContactStaticDepth";
 import { advanceCasterInputEpoch } from "../renderer/CasterInputEpoch";
 import { isInstanceColorReplaySafeFeature } from "../shaders/chunks/instance_color_target.glsl";
 import { unchangedStockRecord } from "../materials/stockRecord";
@@ -148,6 +149,99 @@ export const CONTACT_SHADOW_LOCAL_STEPS: Readonly<Record<AuraQualityTier, number
 export interface ContactShadowMarchedLight {
   readonly source: object;
   readonly input: ContactShadowLightInput;
+  /** Spot and point lights with a bounded volume: where forward lighting can receive this light. Absent: anywhere. */
+  readonly volume?: ContactLightVolume;
+}
+
+function contactLightVolume(light: CollectedLight): ContactLightVolume | undefined {
+  // A photometric profile replaces the cone with its own distribution.
+  if (light.photometricProfile) return undefined;
+  const range = light.range > 0 ? light.range : Infinity;
+  const length = Math.hypot(...light.direction);
+  const cone = light.kind === "spot" && light.twoSided !== true && length > 0 && light.spotAngle > 0 && light.spotAngle < Math.PI / 2
+    ? { direction: [light.direction[0] / length, light.direction[1] / length, light.direction[2] / length] as const, halfAngle: light.spotAngle } : undefined;
+  return cone || Number.isFinite(range) ? { position: [light.position[0], light.position[1], light.position[2]], range, ...(cone ? { cone } : {}) } : undefined;
+}
+
+/** Where a blocker can sit relative to a lit receiver (`contactBlockerReach`). */
+export interface ContactBlockerReach {
+  /** World distance a blocker can sit in front of a march point, along the view ray. */
+  readonly toward: number;
+  /** World size of two mask texels per unit of distance from the camera: the depth is read from the nearest texel. */
+  readonly texel: number;
+  readonly eye: readonly [number, number, number];
+}
+
+/** True when the box lies wholly outside one side of the view; the same test `contactDepthItemRelevant` starts with. */
+function boundsOutsideView({ min, max }: NonNullable<ReturnType<typeof itemWorldBounds>>, m: ArrayLike<number>): boolean {
+  let left = 0, right = 0, below = 0, above = 0;
+  for (let corner = 0; corner < 8; corner += 1) {
+    const x = corner & 1 ? max[0] : min[0], y = corner & 2 ? max[1] : min[1], z = corner & 4 ? max[2] : min[2];
+    const w = m[3]! * x + m[7]! * y + m[11]! * z + m[15]!, cx = m[0]! * x + m[4]! * y + m[8]! * z + m[12]!, cy = m[1]! * x + m[5]! * y + m[9]! * z + m[13]!;
+    if (!(w > 0)) return false;
+    if (cx < -w) left += 1; else if (cx > w) right += 1;
+    if (cy < -w) below += 1; else if (cy > w) above += 1;
+  }
+  return left === 8 || right === 8 || below === 8 || above === 8;
+}
+
+/** Smallest value of `n . (x - o)` over the box. */
+function boxSupport(min: readonly number[], max: readonly number[], n: readonly number[], o: readonly number[]): number {
+  let sum = 0;
+  for (let i = 0; i < 3; i += 1) sum += n[i]! * ((n[i]! > 0 ? min[i]! : max[i]!) - o[i]!);
+  return sum;
+}
+
+function boxDistance(min: readonly number[], max: readonly number[], p: readonly number[]): number {
+  return Math.hypot(Math.max(min[0]! - p[0]!, 0, p[0]! - max[0]!), Math.max(min[1]! - p[1]!, 0, p[1]! - max[1]!), Math.max(min[2]! - p[2]!, 0, p[2]! - max[2]!));
+}
+
+/**
+ * False when none of the marched lights can use the item in the mask. A light adds nothing to a surface outside its
+ * volume, so that surface's own mask value is never read. A march point runs from a lit receiver toward the light, so
+ * it stays inside the volume, and its blocker sits in front of it on the same view ray: moving the item away from the
+ * camera by at most `reach.toward` must bring it into the volume. The cone test looks for a plane between the two; it
+ * keeps an item it cannot separate. Skinned, morphed and unbounded items always count as reached.
+ * @internal Exported for unit tests.
+ */
+export function contactDepthItemReached(item: RenderItem, volumes: readonly ContactLightVolume[], reach: ContactBlockerReach,
+  known?: ReturnType<typeof itemWorldBounds>): boolean {
+  if (item.skinning || item.morphTargets !== undefined || item.morphWeights !== undefined) return true;
+  const bounds = known === undefined ? itemWorldBounds(item) : known;
+  if (!bounds) return true;
+  const { min, max } = bounds, { eye, toward } = reach;
+  const nearest = boxDistance(min, max, eye);
+  const slack = reach.texel * (nearest + Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) + toward);
+  if (!(nearest > 0) || !Number.isFinite(slack)) return true;
+  for (const { position: p, range, cone } of volumes) {
+    if (boxDistance(min, max, p) > range + toward + slack) continue;
+    if (!cone) return true;
+    const d = cone.direction;
+    const x = (min[0] + max[0]) / 2 - p[0], y = (min[1] + max[1]) / 2 - p[1], z = (min[2] + max[2]) / 2 - p[2];
+    const along = x * d[0] + y * d[1] + z * d[2];
+    const ax = x - along * d[0], ay = y - along * d[1], az = z - along * d[2], across = Math.hypot(ax, ay, az);
+    if (!(across > 1e-6)) return true;
+    // The cone's side plane facing the item: every point of the cone lies on its inner side.
+    const cos = Math.cos(cone.halfAngle), sin = Math.sin(cone.halfAngle);
+    const n = [ax / across * cos - d[0] * sin, ay / across * cos - d[1] * sin, az / across * cos - d[2] * sin];
+    // Moving away from the camera approaches the plane by at most this share of the distance moved.
+    const approach = Math.min(0, Math.max(-1, boxSupport(min, max, n, eye) / nearest));
+    if (boxSupport(min, max, n, p) + toward * approach <= slack) return true;
+  }
+  return false;
+}
+
+/**
+ * A blocker sits less than twice the march length nearer in view depth than the march point it hides.
+ * @internal Exported for unit tests.
+ */
+export function contactBlockerReach(contactLength: number, viewProjection: ArrayLike<number>, eye: readonly number[], maskWidth: number, maskHeight: number): ContactBlockerReach | undefined {
+  const m = viewProjection, w = Math.hypot(m[3]!, m[7]!, m[11]!);
+  // An orthographic matrix has no view axis in its w row: those cameras keep every participant.
+  if (!(w > 1e-6) || !eye.every(Number.isFinite)) return undefined;
+  const tanX = w / Math.hypot(m[0]!, m[4]!, m[8]!), tanY = w / Math.hypot(m[1]!, m[5]!, m[9]!);
+  const toward = 2 * contactLength * Math.hypot(1, tanX, tanY), texel = 4 * Math.max(tanX / maskWidth, tanY / maskHeight);
+  return Number.isFinite(toward + texel) ? { toward, texel, eye: [eye[0]!, eye[1]!, eye[2]!] } : undefined;
 }
 
 /**
@@ -176,7 +270,8 @@ export function contactShadowMarchedLights(ctx: FrameContributorContext, request
     } else if ((light.kind === "spot" || light.kind === "point") && request.lights !== "sun") {
       if (!light.position.every(Number.isFinite)) continue;
       seen.add(light.source);
-      local.push({ source: light.source, input: { kind: "local", position: [light.position[0], light.position[1], light.position[2]] } });
+      const volume = contactLightVolume(light);
+      local.push({ source: light.source, input: { kind: "local", position: [light.position[0], light.position[1], light.position[2]] }, ...(volume ? { volume } : {}) });
     }
   }
   return [...directional, ...local].slice(0, MAX_CONTACT_SHADOW_LIGHTS);
@@ -298,10 +393,12 @@ export function contactDepthItemRelevant(
   viewProjection: ArrayLike<number>,
   maskWidth: number,
   maskHeight: number,
-  contactLength: number
+  contactLength: number,
+  /** `itemWorldBounds(item)` when the caller has it already. */
+  known?: ReturnType<typeof itemWorldBounds>
 ): boolean {
   if (item.morphTargets !== undefined || item.morphWeights !== undefined) return true;
-  const bounds = itemWorldBounds(item);
+  const bounds = known === undefined ? itemWorldBounds(item) : known;
   if (!bounds) return true;
   const m = viewProjection;
   let left = 0, right = 0, below = 0, above = 0, minW = Infinity;
@@ -325,15 +422,17 @@ export function contactDepthItemRelevant(
   return !(projected < CONTACT_DEPTH_MIN_PROJECTED_PIXELS);
 }
 
-function validateContactDepthItems(ctx: FrameContributorContext, contactLength: number): readonly RenderItem[] {
+function validateContactDepthItems(ctx: FrameContributorContext, contactLength: number, marched: readonly ContactShadowMarchedLight[], statics?: ContactStaticDepth): readonly RenderItem[] {
   const strict = ctx.flags.on("A3D_QR_STRICT");
   // Outside strict, participants that cannot matter to this frame's mask (off screen, or so far that the march length
-  // is below a mask pixel) are left out of its depth before their material proof: they cost neither the proof nor a
-  // depth draw, and their pixels read the (equally far) surface behind them exactly as an excluded participant does.
+  // is below a mask pixel) are left out of its depth before their proof: they cost neither the proof nor a depth draw, and their pixels read the (equally far) surface behind them exactly as an excluded participant does.
   const viewProjection = ctx.rasterViewProjectionMatrix ?? ctx.camera?.viewProjectionMatrix;
   const maskWidth = Math.max(1, Math.floor(ctx.width / 2));
   const maskHeight = Math.max(1, Math.floor(ctx.height / 2));
   const cullIrrelevant = !strict && viewProjection !== undefined && viewProjection.length === 16 && Number.isFinite(contactLength) && contactLength > 0;
+  // With only bounded spot and point lights marched, a surface none of them reaches is left out the same way.
+  const volumes = cullIrrelevant && marched.every((light) => light.volume !== undefined) ? marched.map((light) => light.volume!) : undefined;
+  const reach = volumes && ctx.camera ? contactBlockerReach(contactLength, viewProjection!, ctx.camera.position, maskWidth, maskHeight) : undefined;
   const fail = (item: RenderItem, reason: string): never => {
     throw new RenderDeviceError(`Contact shadow camera depth cannot represent ${reason}`, "CONTACT_SHADOW_DEPTH_UNSUPPORTED", { label: item.label, reason });
   };
@@ -372,16 +471,33 @@ function validateContactDepthItems(ctx: FrameContributorContext, contactLength: 
     labels.push(item.label ?? "unlabelled");
     excluded.set(reason, labels);
   };
-  // Pass 1: pure built-in inspection across all items (no feature.select callbacks run, so one memo stays sound).
-  const initialMemo = createReplayProofMemo({ reuseTextureProofs: true });
-  const candidates: RenderItem[] = [];
+  // Outside strict, what cannot matter to this frame's mask is dropped before anything is proven about the rest: reading
+  // an item here can run a caller's getter, so the proof below starts afterwards.
+  statics?.begin();
+  const relevant: RenderItem[] = [];
+  const tracks = new Map<RenderItem, ContactStaticTrack>();
   for (const item of ctx.items) {
     // A per-draw callback aborts every forward draw while a mask is published, so it cannot be left out.
     if (item.onBeforeRender) fail(item, "a draw callback that may change the scene");
-    // The geometry proof comes first: it shows the item and geometry fields the relevance test reads are plain data.
-    if (cullIrrelevant && forwardContactGeometrySafe(item, ctx.flags, true, initialMemo)
-      && !contactDepthItemRelevant(item, viewProjection!, maskWidth, maskHeight, contactLength)) continue;
-    const excludedReason = checkBuiltInItem(item, initialMemo);
+    const track = statics?.track(item);
+    if (track) tracks.set(item, track);
+    if (cullIrrelevant) {
+      const bounds = track ? track.bounds : undefined;
+      if (!contactDepthItemRelevant(item, viewProjection!, maskWidth, maskHeight, contactLength, bounds)
+        || (volumes !== undefined && reach !== undefined && !contactDepthItemReached(item, volumes, reach, bounds))) {
+        statics?.skip(track);
+        continue;
+      }
+    }
+    relevant.push(item);
+  }
+  // Pass 1: pure built-in inspection of the rest (no feature.select callbacks run, so one memo stays sound).
+  const initialMemo = createReplayProofMemo({ reuseTextureProofs: true });
+  const candidates: RenderItem[] = [];
+  for (const item of relevant) {
+    const track = tracks.get(item), recent = statics?.provenRecently(track) === true;
+    const excludedReason = checkBuiltInItem(item, initialMemo, recent);
+    if (!recent && excludedReason === null) statics?.proved(track);
     if (excludedReason === null) candidates.push(item);
     else recordExcluded(item, excludedReason);
   }
@@ -430,10 +546,11 @@ function validateContactDepthItems(ctx: FrameContributorContext, contactLength: 
       );
     }
   }
-  return included;
-  function checkBuiltInItem(item: RenderItem, activeMemo: ReturnType<typeof createReplayProofMemo>): string | null {
+  if (!statics || !viewProjection) return included;
+  return statics.resolve(included, included.map((item) => tracks.get(item)), (bounds) => boundsOutsideView(bounds, viewProjection));
+  function checkBuiltInItem(item: RenderItem, activeMemo: ReturnType<typeof createReplayProofMemo>, provenRecently = false): string | null {
     // Providers were proven once above for ctx.flags; nothing in this function runs user code.
-    if (!forwardContactGeometrySafe(item, ctx.flags, true, activeMemo)) return "an unverified material or geometry participant";
+    if (!provenRecently && !forwardContactGeometrySafe(item, ctx.flags, true, activeMemo)) return "an unverified material or geometry participant";
     if (item.instanceTransforms !== undefined && item.instanceTransforms.length === 0) return null;
     const material = item.material;
     const base = material instanceof MaterialInstance ? material.baseMaterial : material;
@@ -442,7 +559,7 @@ function validateContactDepthItems(ctx: FrameContributorContext, contactLength: 
     // that does not move vertices, by the position-only depth. Anything else keeps the old refusal.
     const portable = base instanceof PortableShaderMaterial ? base : undefined;
     if (portable && (strict || !portableContactDepthRepresentable(item, portable))) return "an unverified custom or graph material participant";
-    if (!portable && !forwardContactParticipantSafe(item, ctx.flags, true, activeMemo)) return "an unverified material or geometry participant";
+    if (!portable && !provenRecently && !forwardContactParticipantSafe(item, ctx.flags, true, activeMemo)) return "an unverified material or geometry participant";
     if (item.geometry.topology !== "triangles") return "non-triangle coverage";
     if (item.geometryMatrix && !identityMatrix(item.geometryMatrix)) return "a geometry transform";
     if (item.instanceAttributes?.length || (item.instanceCount !== undefined && item.instanceCount > 1 && !item.instanceTransforms)) return "custom instance attributes";
@@ -514,6 +631,23 @@ type ContactMode = "shading" | "tier-default";
 interface ContactPassCache {
   readonly passes: WeakMap<object, ContactShadowPass>;
   readonly refs: Set<WeakRef<ContactShadowPass>>;
+  /** Merged unmoving depth per device and renderer (two renderers on one device draw different scenes). */
+  readonly statics: WeakMap<object, WeakMap<object, ContactStaticDepth>>;
+  readonly staticRefs: Set<WeakRef<ContactStaticDepth>>;
+}
+
+function staticDepthFor(cache: ContactPassCache, ctx: FrameContributorContext): ContactStaticDepth | undefined {
+  const scope = ctx.postScopeId;
+  if (typeof scope !== "object" || scope === null) return undefined;
+  let scopes = cache.statics.get(ctx.device);
+  if (!scopes) cache.statics.set(ctx.device, scopes = new WeakMap());
+  let statics = scopes.get(scope);
+  if (!statics) {
+    scopes.set(scope, statics = new ContactStaticDepth());
+    for (const ref of cache.staticRefs) if (!ref.deref()) cache.staticRefs.delete(ref);
+    cache.staticRefs.add(new WeakRef(statics));
+  }
+  return statics;
 }
 
 // Camera-depth shading accepts only rigid opaque participants. Its variant
@@ -526,6 +660,7 @@ class Prd02ContactShadowsRenderPass extends BaseRenderPass {
   private readonly input: ContactShadowPassInput;
   private readonly sunTowardLight: readonly number[];
   private readonly casterCount: number;
+  private readonly statics: ContactStaticDepth | undefined;
 
   constructor(
     private readonly ctx: FrameContributorContext,
@@ -544,7 +679,7 @@ class Prd02ContactShadowsRenderPass extends BaseRenderPass {
     // TOWARD the light (the forward shaders use `lightDirection = -direction` the same way).
     const input = {
       sunDirection: sunDirection ? ([-sunDirection[0], -sunDirection[1], -sunDirection[2]] as const) : ([0, 1, 0] as const),
-      ...(shading ? { lights: marched.map((light) => light.input), localSteps: Math.min(request.steps ?? 12, CONTACT_SHADOW_LOCAL_STEPS[tierNameOf(ctx) ?? "high"]) } : {}),
+      ...(shading ? { lights: marched.map((light) => light.input), lightVolumes: marched.map((light) => light.volume), localSteps: Math.min(request.steps ?? 12, CONTACT_SHADOW_LOCAL_STEPS[tierNameOf(ctx) ?? "high"]) } : {}),
       camera: ctx.camera
         ? {
             viewMatrix: ctx.camera.viewMatrix,
@@ -594,6 +729,7 @@ class Prd02ContactShadowsRenderPass extends BaseRenderPass {
       cache.refs.add(new WeakRef(pass));
     }
     this.pass = pass;
+    this.statics = shading ? staticDepthFor(cache, ctx) : undefined;
     this.input = input;
     this.sunTowardLight = input.sunDirection;
     this.casterCount = shading ? ctx.items.length : input.casters.length;
@@ -643,7 +779,7 @@ class Prd02ContactShadowsRenderPass extends BaseRenderPass {
           recordUnavailable(this.ctx, `degraded:${degraded}`, `CONTACT_SHADOW_DEGRADED: ${degraded}. The contact shadow mask is skipped; the scene still draws.`);
           return;
         }
-        try { depthItems = validateContactDepthItems(this.ctx, this.request.length ?? 0.25); }
+        try { depthItems = validateContactDepthItems(this.ctx, this.request.length ?? 0.25, this.marched, strict ? undefined : this.statics); }
         catch (error) {
           if (strict || !(error instanceof RenderDeviceError) || error.code !== "CONTACT_SHADOW_DEPTH_UNSUPPORTED") throw error;
           // A participant the mask's camera depth cannot represent: degrade to no mask for the frame instead of failing the mount.
@@ -800,7 +936,7 @@ export function createPrd02ContactShadowsContributor(): FrameContributor {
   prd02DepthFeatures();
   captureStockDepthFeatures();
   // One reusable pass per device for this contributor, released on disposal or loss.
-  let cache: ContactPassCache = { passes: new WeakMap(), refs: new Set() };
+  let cache: ContactPassCache = { passes: new WeakMap(), refs: new Set(), statics: new WeakMap(), staticRefs: new Set() };
   // Devices that traced: their cached BVH textures are released with the contributor.
   const rayTracedDevices = new Set<RenderDevice>();
   const contributor: FrameContributor = {
@@ -887,7 +1023,11 @@ export function createPrd02ContactShadowsContributor(): FrameContributor {
         try { ref.deref()?.dispose(); } catch (error) { failures.push(error); }
       }
       cache.refs.clear();
-      cache = { passes: new WeakMap(), refs: new Set() };
+      for (const ref of cache.staticRefs) {
+        try { ref.deref()?.dispose(); } catch (error) { failures.push(error); }
+      }
+      cache.staticRefs.clear();
+      cache = { passes: new WeakMap(), refs: new Set(), statics: new WeakMap(), staticRefs: new Set() };
       if (failures.length) throw new AggregateError(failures, "Contact shadow contributor disposal failed");
     }
   };

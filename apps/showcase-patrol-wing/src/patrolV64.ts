@@ -5,7 +5,7 @@
  * and updating Aura3D 6.4.1 systems & materials:
  *   - `world.snowCover` (snow-capped alpine mountain ridges & peak summits)
  *   - `lod.meshlets` (Nanite-class virtual meshlet DAG LOD cluster for distant alpine ridge peak)
- *   - `shadows.vsm` (6-level Virtual Shadow Map clipmap controller & sun-snapping)
+ *   - `shadows.vsm` (6-level Virtual Shadow Map clipmap)
  *   - `audio.acoustics` (airfield hangar & coastal canyon acoustics + retarded-time Doppler)
  *   - `material.wearLayer` (weathered edge-chipped & oil-grimed aircraft wing & fuselage paneling on apron)
  */
@@ -21,6 +21,7 @@ import {
   type AuraCustomGeometrySpec
 } from "@aura3d/engine";
 import { worldHeight } from "./gameplay/terrain";
+import { vsmRequested } from "../../../examples/shared/vsm-node";
 
 export type PatrolSceneAddNode = Parameters<ReturnType<typeof scene>["add"]>[0];
 
@@ -147,16 +148,15 @@ export function createPatrolV64Enhancements(options: PatrolV64Options): PatrolV6
   });
   nodes.push(ridgeMeshlets);
 
-  // 3. shadows.vsm — 6-level Virtual Shadow Map clipmap node + live controller
+  // 3. shadows.vsm — 6-level Virtual Shadow Map clipmap node
   const vsm = shadows.vsm({
-    // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
-    enabled: false,
+    // Off by default: the sun keeps its ordinary cascades. `?vsm=1` turns it on.
+    enabled: vsmRequested(),
     name: "patrol-wing-vsm",
     sunDirection: options.sunDir,
     intensity: 0.34,
     poolProfile: "desktop"
   });
-  const vsmController = vsm.createController();
   nodes.push(vsm);
 
   // 4. audio.acoustics — airfield hangar & mountain canyon acoustics + retarded-time Doppler
@@ -253,8 +253,6 @@ export function createPatrolV64Enhancements(options: PatrolV64Options): PatrolV6
     step(planePos, planeVel, timeSeconds) {
       if (lastEvalTime < 0 || Math.abs(timeSeconds - lastEvalTime) >= 0.1) {
         lastEvalTime = timeSeconds;
-        vsm.snapOrigin(planePos, 0);
-        vsmController.update({ cameraPosition: planePos, sunDirection: options.sunDir });
         const cut = ridgeMeshlets.selectCut({
           position: [planePos[0] - secondary[0], planePos[1] - (secondary[1] - 12), planePos[2] - secondary[2]],
           fovYRad: (65 * Math.PI) / 180,

@@ -288,6 +288,7 @@ function replayPrototypesUnchanged(): boolean {
 export interface ReplayProofMemo {
   readonly geometries: WeakMap<Geometry, boolean>;
   readonly pooledGeometries: WeakMap<Geometry, boolean>;
+  readonly pooledPrototypes: WeakMap<object, boolean>;
   readonly materials: WeakMap<object, boolean>;
   readonly materialTextures: WeakMap<object, boolean>;
   readonly passLightMaterials: WeakMap<object, boolean>;
@@ -303,6 +304,7 @@ export function createReplayProofMemo(options: { readonly reuseTextureProofs?: b
   return {
     geometries: new WeakMap(),
     pooledGeometries: new WeakMap(),
+    pooledPrototypes: new WeakMap(),
     materials: new WeakMap(),
     materialTextures: new WeakMap(),
     passLightMaterials: new WeakMap(),
@@ -369,12 +371,16 @@ const POOLED_PRIMITIVE_GEOMETRY = Symbol.for("@aura3d/rendering:pooledPrimitiveG
  * like a plain geometry. Proven structurally: a direct subclass of Geometry carrying the registered marker, with exactly
  * `constructor` and `dispose` on its prototype, and no own accessors or functions on the instance.
  */
-function pooledPrimitiveGeometry(geometry: Geometry): boolean {
+function pooledPrimitiveGeometry(geometry: Geometry, memo?: ReplayProofMemo): boolean {
   const prototype = Object.getPrototypeOf(geometry) as object | null;
-  if (!prototype || Object.getPrototypeOf(prototype) !== Geometry.prototype) return false;
-  if (Object.getOwnPropertyDescriptor(prototype, POOLED_PRIMITIVE_GEOMETRY)?.value !== true) return false;
-  const keys = Reflect.ownKeys(prototype).filter((key) => key !== POOLED_PRIMITIVE_GEOMETRY);
-  if (keys.length !== 2 || !keys.includes("constructor") || !keys.includes("dispose")) return false;
+  if (!prototype) return false;
+  // The prototype's shape is one answer per proof; every instance is still inspected.
+  let pooled = memo?.pooledPrototypes.get(prototype);
+  if (pooled === undefined) {
+    pooled = pooledPrimitivePrototype(prototype);
+    memo?.pooledPrototypes.set(prototype, pooled);
+  }
+  if (!pooled) return false;
   const ownKeys = Reflect.ownKeys(geometry);
   for (let i = 0; i < ownKeys.length; i += 1) {
     const descriptor = Object.getOwnPropertyDescriptor(geometry, ownKeys[i]!);
@@ -383,13 +389,20 @@ function pooledPrimitiveGeometry(geometry: Geometry): boolean {
   return true;
 }
 
+function pooledPrimitivePrototype(prototype: object): boolean {
+  if (Object.getPrototypeOf(prototype) !== Geometry.prototype) return false;
+  if (Object.getOwnPropertyDescriptor(prototype, POOLED_PRIMITIVE_GEOMETRY)?.value !== true) return false;
+  const keys = Reflect.ownKeys(prototype).filter((key) => key !== POOLED_PRIMITIVE_GEOMETRY);
+  return keys.length === 2 && keys.includes("constructor") && keys.includes("dispose");
+}
+
 /** `allowPooled` is for the contact-shadow depth proof only; replay and batching keep the plain-Geometry rule. */
 function replayGeometrySafe(geometry: Geometry, allowPooled = false, memo?: ReplayProofMemo): boolean {
   const geoMap = memo ? (allowPooled ? memo.pooledGeometries : memo.geometries) : undefined;
   const cached = geoMap?.get(geometry);
   if (cached !== undefined) return cached;
   let ok = true;
-  if (!replayBuiltinObject(geometry, Geometry.prototype, memo) && !(allowPooled && pooledPrimitiveGeometry(geometry))) {
+  if (!replayBuiltinObject(geometry, Geometry.prototype, memo) && !(allowPooled && pooledPrimitiveGeometry(geometry, memo))) {
     ok = false;
   } else {
     const primary = geometry.vertexBuffer;

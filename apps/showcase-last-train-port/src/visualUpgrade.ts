@@ -7,7 +7,7 @@
  * - `world.snowCover`: frosted alpine snow cover along the winter/snow town stretches (Town 3 — Drowned Observatory)
  * - `material.iceCrystal`: icicle/frost crystalline lanterns & platform pillars in the winter zone
  * - `material.wearLayer`: weathered iron railway platform stanchions & damp stone bases across stations
- * - `shadows.vsm`: 6-level Virtual Shadow Map directional post-pass + live `snapOrigin` clipmap snapping
+ * - `shadows.vsm`: 6-level Virtual Shadow Map
  * - `audio.acoustics`: tram station & coastal tunnel acoustic reverb / Doppler solver (gesture-unlocked)
  * - Preserves `prefabs.neonSign` ("LINE 4"), `world.fireflies`, and `world.leaves`
  */
@@ -27,6 +27,7 @@ import {
   type AuraSceneNode,
   type AuraTransformSpec
 } from "@aura3d/engine";
+import { mountVsm } from "../../../examples/shared/vsm-node";
 
 interface LiveAppRegistry {
   readonly all?: () => readonly AuraApp[];
@@ -172,7 +173,7 @@ function mountWave2LastTrainFeatures(app: AuraApp): () => void {
 
   // Aura3D 6.4.2 Virtual Shadow Maps (`shadows.vsm`)
   const vsm = shadows.vsm({
-    // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
+    // Off: the sun keeps its ordinary cascades.
     enabled: false,
     name: "last-train-v64-vsm",
     sunDirection: [0.46, 0.47, 0.75],
@@ -468,9 +469,9 @@ function mountWave2LastTrainFeatures(app: AuraApp): () => void {
       );
     }
 
-    // 6. Mount shadows.vsm post-pass in Tier 1
+    // 6. Mount the shadows.vsm node in Tier 1
     try {
-      releaseVsmPass = app.post?.addPostPass?.(vsm.postPass);
+      releaseVsmPass = mountVsm(app, vsm);
     } catch {
       releaseVsmPass = undefined;
     }

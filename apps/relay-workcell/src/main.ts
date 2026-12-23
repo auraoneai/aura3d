@@ -245,7 +245,6 @@ async function start(){
   const spatialAudio=createWorkcellSpatialAudio(workcellAcoustics);
   const app=createAuraApp(canvas,{scene:decorateWorkcellWeathering(buildWorkcell(eye, workcellVsm)),renderer:LAB.renderer??{backend:'auto'},...(LAB.worker?{worker:LAB.worker}:{}),pixelRatio:{max:1.65},
     output:{toneMapping:'aces',exposure:.94,dither:true},diagnostics:false});
-  const releaseVsm=app.post?.addPostPass?.(workcellVsm.postPass);
   workcellVsm.snapOrigin(eye, 0);
   const lifetime=new AbortController();
   const {signal}=lifetime;
@@ -430,7 +429,6 @@ async function start(){
   app.onRenderTermination?.(event=>{
     if(event.state!=='disposed')return;
     presentation?.dispose();
-    releaseVsm?.();
     spatialAudio.dispose();
     lifetime.abort();
     resize.disconnect();

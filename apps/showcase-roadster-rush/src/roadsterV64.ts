@@ -6,7 +6,7 @@
  * and `prefabs.neonSign` completely intact:
  *  - `material.wetCarPaint`: rain-beaded clearcoat aero trim on the hero hypercar + ghost rival finish
  *  - `material.wearLayer`: weathered & rubber-scuffed highway barrier / apex curbing strips
- *  - `shadows.vsm`: 6-level directional Virtual Shadow Map post-pass + live `snapOrigin` clipmap snapping
+ *  - `shadows.vsm`: 6-level directional Virtual Shadow Map
  *  - `audio.acoustics`: overpass tunnel / highway Doppler & acoustic reverb solver (gesture-unlocked)
  *  - `net.room` + `net.predict`: 100% offline `net.createLoopbackPair()` local ghost rival sync (zero WebSockets)
  */
@@ -22,6 +22,7 @@ import {
   type AuraApp,
   type AuraSceneNode
 } from "@aura3d/engine";
+import { mountVsm, vsmRequested } from "../../../examples/shared/vsm-node";
 
 export const ROADSTER_V64_IDS = {
   heroAero: "apex-v64-hero-aero",
@@ -141,26 +142,25 @@ export interface RoadsterV64FrameInput {
 export interface RoadsterV64Controller {
   /** Builds all Tier-1 visual nodes (individual primitives — zero instanced custom shaders). */
   buildTier1Nodes(): AuraSceneNode[];
-  /** Activates `shadows.vsm` post-pass after `#boot` dismisses. */
+  /** Adds the `shadows.vsm` node after `#boot` dismisses. */
   activateTier1(app: AuraApp): void;
-  /** Updates aero trim, scuffed curbing, VSM clipmap, overpass acoustics & loopback ghost rival per frame. */
+  /** Updates aero trim, scuffed curbing, overpass acoustics & loopback ghost rival per frame. */
   update(app: AuraApp, input: RoadsterV64FrameInput): void;
-  /** Cleans up rooms, post-pass & gesture audio on dispose. */
+  /** Cleans up rooms, the shadow node & gesture audio on dispose. */
   dispose(): void;
 }
 
 export function createRoadsterV64Controller(): RoadsterV64Controller {
-  // 1. shadows.vsm — 6-level Virtual Shadow Map directional shadow pass + controller
+  // 1. shadows.vsm — 6-level Virtual Shadow Map directional shadow
   const vsm = shadows.vsm({
-    // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
-    enabled: false,
+    // Off by default: the sun keeps its ordinary cascades. `?vsm=1` turns it on.
+    enabled: vsmRequested(),
     name: "apex-v64-vsm",
     sunDirection: [0.08, 0.36, -0.93],
     intensity: 0.44,
     poolProfile: "desktop",
     levels: 6
   });
-  const vsmController = vsm.createController();
   let releaseVsmPass: (() => void) | undefined;
 
   // 2. audio.acoustics — highway overpass tunnel & barrier Doppler + acoustic reverb solver
@@ -380,7 +380,7 @@ export function createRoadsterV64Controller(): RoadsterV64Controller {
     activateTier1(app: AuraApp): void {
       if (!releaseVsmPass) {
         try {
-          releaseVsmPass = app.post?.addPostPass?.(vsm.postPass);
+          releaseVsmPass = mountVsm(app, vsm);
         } catch {
           releaseVsmPass = undefined;
         }
@@ -445,14 +445,7 @@ export function createRoadsterV64Controller(): RoadsterV64Controller {
         }
       }
 
-      // 4. Snap VSM L0 clipmap origin smoothly to active hypercar world pose
-      vsm.snapOrigin([input.px, input.py + 2.0, input.pz], 0);
-      vsmController.update({
-        cameraPosition: [input.px, input.py + 3.8, input.pz + 8.5],
-        sunDirection: [input.sunDir[0], input.sunDir[1], input.sunDir[2]]
-      });
-
-      // 5. Periodic overpass tunnel / highway Doppler & acoustic reverb solver
+      // 4. Periodic overpass tunnel / highway Doppler & acoustic reverb solver
       acousticsClock += safeDt;
       if (acousticsClock >= 0.25) {
         acousticsClock = 0;

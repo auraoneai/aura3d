@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createAuraApp, group, physics, scene, world, type AuraSceneNode, type AuraSceneSnapshot } from "@aura3d/engine";
 import "../../../packages/engine/src/lanes/prd15";
 import { toSceneNode } from "../../../packages/engine/src/agent-api/nodes/builder";
@@ -46,6 +46,19 @@ describe("descriptor nodes draw through their lowering", () => {
 });
 
 describe("6.4.2 members of the shadow builders", () => {
+  it("reading postPass of a switched-on builder says once to add the builder itself; a switched-off one is silent", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      void shadowsVsm({ enabled: false }).postPass;
+      expect(warn).not.toHaveBeenCalled();
+      const vsm = shadowsVsm();
+      void vsm.postPass; void vsm.postPass;
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0]![0]).toContain("SHADOW_VSM_POST_PASS_INERT");
+      expect(warn.mock.calls[0]![0]).toContain("app.nodes.add(shadows.vsm(...))");
+    } finally { warn.mockRestore(); }
+  });
+
   it("keep uniformPack, shaders and a disabled frame-copy postPass", () => {
     const vsm = shadowsVsm({ levels: 4, intensity: 0.5 });
     expect(vsm.uniformPack.uniforms.u_vsmClipParams).toEqual([vsm.config.levels, vsm.config.pagesPerAxis, vsm.config.level0ExtentMeters, vsm.config.levelScaleFactor]);

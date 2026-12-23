@@ -28,6 +28,7 @@ import {
   type AuraTransformSpec
 } from "@aura3d/engine";
 import { at, frameAt, type V3 } from "../../../examples/kid-goku-beyond-the-clouds-port/course";
+import { mountVsm } from "../../../examples/shared/vsm-node";
 
 const FLOCK_ID = "cumulus-v64-sky-flock";
 const BOLT_A_ID = "cumulus-v64-storm-bolt-a";
@@ -371,7 +372,7 @@ export function createCumulusLivingSky(): CumulusLivingSky {
 
   // 7. shadows.vsm — 6-level Virtual Shadow Map pass + Float64 sun-space clipmap snapping
   const vsm = shadows.vsm({
-    // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
+    // Off: the sun keeps its ordinary cascades.
     enabled: false,
     name: "cumulus-v64-vsm",
     sunDirection: [0.42, 0.72, -0.55],
@@ -421,7 +422,7 @@ export function createCumulusLivingSky(): CumulusLivingSky {
       bubbleHandles = bubbleIds.map((id) => app.nodes.get(id));
       wingHandles = wingIds.map((id) => app.nodes.get(id));
       try {
-        releaseVsmPass = app.post?.addPostPass?.(vsm.postPass);
+        releaseVsmPass = mountVsm(app, vsm);
       } catch {
         releaseVsmPass = undefined;
       }

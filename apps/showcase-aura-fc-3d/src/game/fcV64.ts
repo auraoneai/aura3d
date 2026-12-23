@@ -50,7 +50,7 @@ export function buildFcV64SceneNodes(venue: VenueId, accent: string, reducedMoti
         : [0.3, 0.82, 0.48];
 
   const vsm = shadows.vsm({
-    // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
+    // Off: the sun keeps its ordinary cascades.
     enabled: false,
     name: `fc-${venue}-vsm`,
     sunDirection: [sunDirection[0], sunDirection[1], sunDirection[2]],
