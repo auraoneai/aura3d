@@ -244,7 +244,7 @@ Namespace objects exported by `@aura3d/engine` (call as `ns.member(...)`). Plain
 - A scene with no look, light, environment or effect gets the hero stage (studio light and floor) automatically at mount; any authored look, light, environment, effect or scene kit turns that off.
 - `app.ready()` resolves when the mount finished. `app.readiness({ stage: "first-frame" })`, `game.ready()` and the page marker `data-aura3d-ready` settle only after a frame with no draws waiting on shader compilation.
 - `handle.part(name)` on a `model(...)` handle returns the GLB node with that name as its own handle (`setPosition`, `setRotation`, `setScale`, `setVisible`), or `undefined` if the GLB has no such node or static-mesh consolidation merged it.
-- Model tints multiply: `model(asset, { material: { color } })` multiplies the base colour and keeps textures. For a flat colour use `materialOverrides: [{ target, color, colorMode: "replace", replaceTextures: true }]`. `opacity < 1` on the node draws see-through.
+- Model tints multiply: `model(asset, { material: { color } })` multiplies the base colour and keeps textures. For a flat colour use `materialOverrides: [{ target, color, colorMode: "replace", replaceTextures: true }]`. `opacity < 1` on the node draws see-through. `handle.materials.setMaterialOverrides([{ opacity }])` fades a loaded model: it blends below 1 and is opaque again at 1.
 - `texture.data(...)` keeps your array by reference: write into it and set `needsUpdate` to re-upload.
 - `instances.*` inside a static `group(...)` draw at parent transform x instance transform.
 - `physics` needs the optional peer `@dimforge/rapier3d-compat`; without it you get the typed `PHYSICS_BACKEND_MISSING` error ([physics.md](../concepts/physics.md)).

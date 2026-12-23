@@ -23,7 +23,7 @@ export function createWindmillScene(): AuraSceneBuilder {
 }
 
 export function mountWindmill(selector = "#app") {
-  const app = createAuraApp(selector, { scene: createWindmillScene(), output: windmillOutput });
+  const app = createAuraApp(selector, { scene: createWindmillScene(), output: windmillOutput, effects: { ambientOcclusion: false, screenSpaceReflections: false, bloom: false, grade: false } });
   void app.ready().then(() => {
     const animation = (app.nodes.get("windmill") as { readonly animation?: AuraActorAnimationApi } | undefined)?.animation;
     animation?.playLayer("breeze", "breeze");

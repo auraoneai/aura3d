@@ -71,7 +71,8 @@ export interface AuraModelMaterialOverride {
   readonly sheenRoughness?: number;
   // three.js r187 parity (s04b): per-material render state on an imported material. The types and defaults are the
   // ones of `AuraMaterialSpec` (`agent-api/nodes/materialRenderOptions.ts`). They take effect when the model loads:
-  // `handle.materials.setMaterialOverrides` changes scalars, not render state.
+  // `handle.materials.setMaterialOverrides` changes scalars, not render state,
+  // except that `opacity` switches a material to alpha blending below 1 and back at 1.
   /** Draw both sides of a blended triangle in one pass (true) or back then front (false). Defaults to one pass. */
   readonly forceSinglePass?: boolean;
   /** Use stable world-space stochastic coverage for translucent surfaces. */

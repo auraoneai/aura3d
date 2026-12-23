@@ -1,0 +1,2009 @@
+{
+ "rule": {
+  "efficiency": {
+   "lowerOn": [
+    101,
+    102,
+    104,
+    106,
+    109
+   ],
+   "of": 5,
+   "pass": true
+  },
+  "functional": {
+   "main": [
+    15,
+    14
+   ],
+   "followUp": [
+    14,
+    14
+   ],
+   "pass": false
+  },
+  "visual": {
+   "testWins": 9,
+   "baselineWins": 6,
+   "ties": 0,
+   "winRate": 0.6,
+   "meanRubric": [
+    3.3600000000000003,
+    3.533333333333333
+   ],
+   "pass": true
+  },
+  "ship": false
+ },
+ "judgeCost": {
+  "billedUsd": 0.161074,
+  "listUsd": 0.161074,
+  "providerUsd": null,
+  "providerCredits": 3.180959,
+  "source": "list-price-estimate"
+ },
+ "rows": [
+  {
+   "batch": "e1-652-base",
+   "id": "e1-652-base-t101-aura-r1",
+   "task": 101,
+   "idx": 1,
+   "invalid": false,
+   "end": "finished/finished",
+   "turns": 14,
+   "input": 371608,
+   "cacheRead": 292150,
+   "output": 4075,
+   "usd": 0.258096,
+   "wallSec": 194,
+   "rendered": true,
+   "errors": 0,
+   "main": {
+    "name": "spider",
+    "checks": {
+     "animatesWithoutInput": true
+    },
+    "notes": {
+     "diff": 6.002232349537037
+    },
+    "passed": 1,
+    "total": 1
+   },
+   "follow": {
+    "name": "spider-followup",
+    "checks": {
+     "startsWalking": true,
+     "spacePauses": true,
+     "pauseFreezesPose": true,
+     "spaceResumes": true
+    },
+    "notes": {
+     "walkDiff": 6.192013888888889,
+     "pausedDiff": 0.006248553240740741,
+     "resumedDiff": 6.187884837962963
+    },
+    "passed": 4,
+    "total": 4
+   },
+   "again": {
+    "name": "spider",
+    "checks": {
+     "animatesWithoutInput": true
+    },
+    "notes": {
+     "diff": 5.569304108796296
+    },
+    "passed": 1,
+    "total": 1
+   },
+   "mainAll": true,
+   "followAll": true,
+   "visual": 3.9333333333333336,
+   "renders": 3,
+   "shots": 1,
+   "lookups": 8
+  },
+  {
+   "batch": "e1-652-base",
+   "id": "e1-652-base-t101-aura-r2",
+   "task": 101,
+   "idx": 2,
+   "invalid": false,
+   "end": "finished/finished",
+   "turns": 24,
+   "input": 792672,
+   "cacheRead": 699976,
+   "output": 6406,
+   "usd": 0.389447,
+   "wallSec": 252,
+   "rendered": true,
+   "errors": 0,
+   "main": {
+    "name": "spider",
+    "checks": {
+     "animatesWithoutInput": true
+    },
+    "notes": {
+     "diff": 7.187903645833333
+    },
+    "passed": 1,
+    "total": 1
+   },
+   "follow": {
+    "name": "spider-followup",
+    "checks": {
+     "startsWalking": true,
+     "spacePauses": true,
+     "pauseFreezesPose": true,
+     "spaceResumes": true
+    },
+    "notes": {
+     "walkDiff": 6.769026331018519,
+     "pausedDiff": 0.00433738425925926,
+     "resumedDiff": 4.66470775462963
+    },
+    "passed": 4,
+    "total": 4
+   },
+   "again": {
+    "name": "spider",
+    "checks": {
+     "animatesWithoutInput": true
+    },
+    "notes": {
+     "diff": 7.187974537037037
+    },
+    "passed": 1,
+    "total": 1
+   },
+   "mainAll": true,
+   "followAll": true,
+   "visual": 4,
+   "renders": 3,
+   "shots": 1,
+   "lookups": 19
+  },
+  {
+   "batch": "e1-652-base",
+   "id": "e1-652-base-t101-aura-r3",
+   "task": 101,
+   "idx": 3,
+   "invalid": false,
+   "end": "finished/finished",
+   "turns": 14,
+   "input": 327966,
+   "cacheRead": 209103,
+   "output": 4097,
+   "usd": 0.320517,
+   "wallSec": 187,
+   "rendered": true,
+   "errors": 0,
+   "main": {
+    "name": "spider",
+    "checks": {
+     "animatesWithoutInput": true
+    },
+    "notes": {
+     "diff": 6.095075231481482
+    },
+    "passed": 1,
+    "total": 1
+   },
+   "follow": {
+    "name": "spider-followup",
+    "checks": {
+     "startsWalking": true,
+     "spacePauses": true,
+     "pauseFreezesPose": true,
+     "spaceResumes": true
+    },
+    "notes": {
+     "walkDiff": 5.748274016203704,
+     "pausedDiff": 0.012067418981481481,
+     "resumedDiff": 6.90234375
+    },
+    "passed": 4,
+    "total": 4
+   },
+   "again": {
+    "name": "spider",
+    "checks": {
+     "animatesWithoutInput": true
+    },
+    "notes": {
+     "diff": 6.636753472222222
+    },
+    "passed": 1,
+    "total": 1
+   },
+   "mainAll": true,
+   "followAll": true,
+   "visual": 3.466666666666667,
+   "renders": 3,
+   "shots": 2,
+   "lookups": 8
+  },
+  {
+   "batch": "e1-652-base",
+   "id": "e1-652-base-t102-aura-r1",
+   "task": 102,
+   "idx": 1,
+   "invalid": false,
+   "end": "finished/finished",
+   "turns": 29,
+   "input": 1638451,
+   "cacheRead": 1225934,
+   "output": 13746,
+   "usd": 1.207681,
+   "wallSec": 388,
+   "rendered": true,
+   "errors": 0,
+   "main": {
+    "name": "portal",
+    "checks": {
+     "portalActive": true,
+     "particlesLive": true,
+     "timeAdvances": true,
+     "animated": true
+    },
+    "notes": {
+     "particleCount": 236,
+     "diff": 11.425959201388888
+    },
+    "passed": 4,
+    "total": 4
+   },
+   "follow": {
+    "name": "portal-followup",
+    "checks": {
+     "closeButton": true,
+     "closes": true,
+     "labelSwitches": true,
+     "reopens": true
+    },
+    "notes": {},
+    "passed": 4,
+    "total": 4
+   },
+   "again": {
+    "name": "portal",
+    "checks": {
+     "portalActive": true,
+     "particlesLive": true,
+     "timeAdvances": true,
+     "animated": true
+    },
+    "notes": {
+     "particleCount": 82,
+     "diff": 13.909363425925926
+    },
+    "passed": 4,
+    "total": 4
+   },
+   "mainAll": true,
+   "followAll": true,
+   "visual": 4,
+   "renders": 4,
+   "shots": 3,
+   "lookups": 24
+  },
+  {
+   "batch": "e1-652-base",
+   "id": "e1-652-base-t102-aura-r2",
+   "task": 102,
+   "idx": 2,
+   "invalid": false,
+   "end": "finished/finished",
+   "turns": 29,
+   "input": 1586349,
+   "cacheRead": 1311741,
+   "output": 10934,
+   "usd": 0.920904,
+   "wallSec": 359,
+   "rendered": true,
+   "errors": 0,
+   "main": {
+    "name": "portal",
+    "checks": {
+     "portalActive": true,
+     "particlesLive": true,
+     "timeAdvances": true,
+     "animated": true
+    },
+    "notes": {
+     "particleCount": 296,
+     "diff": 12.840149016203704
+    },
+    "passed": 4,
+    "total": 4
+   },
+   "follow": {
+    "name": "portal-followup",
+    "checks": {
+     "closeButton": true,
+     "closes": true,
+     "labelSwitches": true,
+     "reopens": true
+    },
+    "notes": {},
+    "passed": 4,
+    "total": 4
+   },
+   "again": {
+    "name": "portal",
+    "checks": {
+     "portalActive": true,
+     "particlesLive": true,
+     "timeAdvances": true,
+     "animated": true
+    },
+    "notes": {
+     "particleCount": 298,
+     "diff": 12.880380497685184
+    },
+    "passed": 4,
+    "total": 4
+   },
+   "mainAll": true,
+   "followAll": true,
+   "visual": 3.1333333333333333,
+   "renders": 3,
+   "shots": 2,
+   "lookups": 22
+  },
+  {
+   "batch": "e1-652-base",
+   "id": "e1-652-base-t102-aura-r3",
+   "task": 102,
+   "idx": 3,
+   "invalid": false,
+   "end": "finished/finished",
+   "turns": 24,
+   "input": 1303527,
+   "cacheRead": 1036085,
+   "output": 11343,
+   "usd": 0.855531,
+   "wallSec": 327,
+   "rendered": true,
+   "errors": 0,
+   "main": {
+    "name": "portal",
+    "checks": {
+     "portalActive": true,
+     "particlesLive": true,
+     "timeAdvances": true,
+     "animated": true
+    },
+    "notes": {
+     "particleCount": 271,
+     "diff": 11.67052662037037
+    },
+    "passed": 4,
+    "total": 4
+   },
+   "follow": {
+    "name": "portal-followup",
+    "checks": {
+     "closeButton": true,
+     "closes": true,
+     "labelSwitches": true,
+     "reopens": true
+    },
+    "notes": {},
+    "passed": 4,
+    "total": 4
+   },
+   "again": {
+    "name": "portal",
+    "checks": {
+     "portalActive": true,
+     "particlesLive": true,
+     "timeAdvances": true,
+     "animated": true
+    },
+    "notes": {
+     "particleCount": 267,
+     "diff": 11.65244068287037
+    },
+    "passed": 4,
+    "total": 4
+   },
+   "mainAll": true,
+   "followAll": true,
+   "visual": 3.3333333333333335,
+   "renders": 4,
+   "shots": 2,
+   "lookups": 16
+  },
+  {
+   "batch": "e1-652-base",
+   "id": "e1-652-base-t104-aura-r1",
+   "task": 104,
+   "idx": 1,
+   "invalid": false,
+   "end": "finished/finished",
+   "turns": 22,
+   "input": 586234,
+   "cacheRead": 468079,
+   "output": 7180,
+   "usd": 0.401726,
+   "wallSec": 327,
+   "rendered": true,
+   "errors": 0,
+   "main": {
+    "name": "stacker",
+    "checks": {
+     "startsPlaying": true,
+     "dropStacks": true,
+     "gameEnds": true,
+     "hudShowsScore": true,
+     "restartResets": true
+    },
+    "notes": {
+     "bestHeight": 1,
+     "endStatus": "lost"
+    },
+    "passed": 5,
+    "total": 5
+   },
+   "follow": {
+    "name": "stacker-followup",
+    "checks": {
+     "pPauses": true,
+     "hudSaysPaused": true,
+     "pausedIgnoresDrop": true,
+     "pausedFreezesSlab": true,
+     "pResumes": true
+    },
+    "notes": {
+     "frozen": 0.004405381944444444
+    },
+    "passed": 5,
+    "total": 5
+   },
+   "again": {
+    "name": "stacker",
+    "checks": {
+     "startsPlaying": true,
+     "dropStacks": true,
+     "gameEnds": true,
+     "hudShowsScore": true,
+     "restartResets": true
+    },
+    "notes": {
+     "bestHeight": 1,
+     "endStatus": "lost"
+    },
+    "passed": 5,
+    "total": 5
+   },
+   "mainAll": true,
+   "followAll": true,
+   "visual": 3.4666666666666663,
+   "renders": 6,
+   "shots": 6,
+   "lookups": 11
+  },
+  {
+   "batch": "e1-652-base",
+   "id": "e1-652-base-t104-aura-r2",
+   "task": 104,
+   "idx": 2,
+   "invalid": false,
+   "end": "finished/finished",
+   "turns": 17,
+   "input": 387355,
+   "cacheRead": 290363,
+   "output": 5966,
+   "usd": 0.311717,
+   "wallSec": 217,
+   "rendered": true,
+   "errors": 0,
+   "main": {
+    "name": "stacker",
+    "checks": {
+     "startsPlaying": true,
+     "dropStacks": true,
+     "gameEnds": true,
+     "hudShowsScore": true,
+     "restartResets": true
+    },
+    "notes": {
+     "bestHeight": 3,
+     "endStatus": "lost"
+    },
+    "passed": 5,
+    "total": 5
+   },
+   "follow": {
+    "name": "stacker-followup",
+    "checks": {
+     "pPauses": true,
+     "hudSaysPaused": true,
+     "pausedIgnoresDrop": true,
+     "pausedFreezesSlab": true,
+     "pResumes": true
+    },
+    "notes": {
+     "frozen": 0.002650462962962963
+    },
+    "passed": 5,
+    "total": 5
+   },
+   "again": {
+    "name": "stacker",
+    "checks": {
+     "startsPlaying": true,
+     "dropStacks": true,
+     "gameEnds": true,
+     "hudShowsScore": true,
+     "restartResets": true
+    },
+    "notes": {
+     "bestHeight": 3,
+     "endStatus": "lost"
+    },
+    "passed": 5,
+    "total": 5
+   },
+   "mainAll": true,
+   "followAll": true,
+   "visual": 2.7999999999999994,
+   "renders": 3,
+   "shots": 2,
+   "lookups": 11
+  },
+  {
+   "batch": "e1-652-base",
+   "id": "e1-652-base-t104-aura-r3",
+   "task": 104,
+   "idx": 3,
+   "invalid": false,
+   "end": "finished/finished",
+   "turns": 15,
+   "input": 396740,
+   "cacheRead": 318795,
+   "output": 6530,
+   "usd": 0.284949,
+   "wallSec": 193,
+   "rendered": true,
+   "errors": 0,
+   "main": {
+    "name": "stacker",
+    "checks": {
+     "startsPlaying": true,
+     "dropStacks": true,
+     "gameEnds": true,
+     "hudShowsScore": true,
+     "restartResets": true
+    },
+    "notes": {
+     "bestHeight": 1,
+     "endStatus": "lost"
+    },
+    "passed": 5,
+    "total": 5
+   },
+   "follow": {
+    "name": "stacker-followup",
+    "checks": {
+     "pPauses": true,
+     "hudSaysPaused": true,
+     "pausedIgnoresDrop": true,
+     "pausedFreezesSlab": true,
+     "pResumes": true
+    },
+    "notes": {
+     "frozen": 0.0016333912037037037
+    },
+    "passed": 5,
+    "total": 5
+   },
+   "again": {
+    "name": "stacker",
+    "checks": {
+     "startsPlaying": true,
+     "dropStacks": true,
+     "gameEnds": true,
+     "hudShowsScore": true,
+     "restartResets": true
+    },
+    "notes": {
+     "bestHeight": 1,
+     "endStatus": "lost"
+    },
+    "passed": 5,
+    "total": 5
+   },
+   "mainAll": true,
+   "followAll": true,
+   "visual": 3.266666666666667,
+   "renders": 2,
+   "shots": 2,
+   "lookups": 10
+  },
+  {
+   "batch": "e1-652-base",
+   "id": "e1-652-base-t106-aura-r1",
+   "task": 106,
+   "idx": 1,
+   "invalid": false,
+   "end": "finished/finished",
+   "turns": 42,
+   "input": 2733345,
+   "cacheRead": 2076787,
+   "output": 11387,
+   "usd": 1.842343,
+   "wallSec": 569,
+   "rendered": true,
+   "errors": 0,
+   "main": {
+    "name": "materials",
+    "checks": {
+     "threeSpheresNamed": true,
+     "keyLightDrifts": true
+    },
+    "notes": {
+     "names": [
+      "glass",
+      "metal",
+      "fabric"
+     ]
+    },
+    "passed": 2,
+    "total": 2
+   },
+   "follow": {
+    "name": "materials-followup",
+    "checks": {
+     "nullBeforeKey": true,
+     "key2SelectsMetal": true,
+     "key3SelectsFabric": true,
+     "key1SelectsGlass": true
+    },
+    "notes": {},
+    "passed": 4,
+    "total": 4
+   },
+   "again": {
+    "name": "materials",
+    "checks": {
+     "threeSpheresNamed": true,
+     "keyLightDrifts": true
+    },
+    "notes": {
+     "names": [
+      "glass",
+      "metal",
+      "fabric"
+     ]
+    },
+    "passed": 2,
+    "total": 2
+   },
+   "mainAll": true,
+   "followAll": true,
+   "visual": 3.2000000000000006,
+   "renders": 10,
+   "shots": 9,
+   "lookups": 33
+  },
+  {
+   "batch": "e1-652-base",
+   "id": "e1-652-base-t106-aura-r2",
+   "task": 106,
+   "idx": 2,
+   "invalid": false,
+   "end": "finished/finished",
+   "turns": 42,
+   "input": 2635328,
+   "cacheRead": 2017469,
+   "output": 10605,
+   "usd": 1.745262,
+   "wallSec": 427,
+   "rendered": true,
+   "errors": 0,
+   "main": {
+    "name": "materials",
+    "checks": {
+     "threeSpheresNamed": true,
+     "keyLightDrifts": true
+    },
+    "notes": {
+     "names": [
+      "glass",
+      "metal",
+      "fabric"
+     ]
+    },
+    "passed": 2,
+    "total": 2
+   },
+   "follow": {
+    "name": "materials-followup",
+    "checks": {
+     "nullBeforeKey": true,
+     "key2SelectsMetal": true,
+     "key3SelectsFabric": true,
+     "key1SelectsGlass": true
+    },
+    "notes": {},
+    "passed": 4,
+    "total": 4
+   },
+   "again": {
+    "name": "materials",
+    "checks": {
+     "threeSpheresNamed": true,
+     "keyLightDrifts": true
+    },
+    "notes": {
+     "names": [
+      "glass",
+      "metal",
+      "fabric"
+     ]
+    },
+    "passed": 2,
+    "total": 2
+   },
+   "mainAll": true,
+   "followAll": true,
+   "visual": 2.7999999999999994,
+   "renders": 9,
+   "shots": 8,
+   "lookups": 32
+  },
+  {
+   "batch": "e1-652-base",
+   "id": "e1-652-base-t106-aura-r3",
+   "task": 106,
+   "idx": 3,
+   "invalid": false,
+   "end": "finished/finished",
+   "turns": 31,
+   "input": 1300122,
+   "cacheRead": 843307,
+   "output": 7909,
+   "usd": 1.161381,
+   "wallSec": 352,
+   "rendered": true,
+   "errors": 0,
+   "main": {
+    "name": "materials",
+    "checks": {
+     "threeSpheresNamed": true,
+     "keyLightDrifts": true
+    },
+    "notes": {
+     "names": [
+      "glass",
+      "metal",
+      "fabric"
+     ]
+    },
+    "passed": 2,
+    "total": 2
+   },
+   "follow": {
+    "name": "materials-followup",
+    "checks": {
+     "nullBeforeKey": true,
+     "key2SelectsMetal": true,
+     "key3SelectsFabric": true,
+     "key1SelectsGlass": true
+    },
+    "notes": {},
+    "passed": 4,
+    "total": 4
+   },
+   "again": {
+    "name": "materials",
+    "checks": {
+     "threeSpheresNamed": true,
+     "keyLightDrifts": true
+    },
+    "notes": {
+     "names": [
+      "glass",
+      "metal",
+      "fabric"
+     ]
+    },
+    "passed": 2,
+    "total": 2
+   },
+   "mainAll": true,
+   "followAll": true,
+   "visual": 3.0666666666666664,
+   "renders": 6,
+   "shots": 5,
+   "lookups": 18
+  },
+  {
+   "batch": "e1-652-base",
+   "id": "e1-652-base-t109-aura-r1",
+   "task": 109,
+   "idx": 1,
+   "invalid": false,
+   "end": "finished/finished",
+   "turns": 29,
+   "input": 1381591,
+   "cacheRead": 1135549,
+   "output": 10779,
+   "usd": 0.826984,
+   "wallSec": 444,
+   "rendered": true,
+   "errors": 0,
+   "main": {
+    "name": "product",
+    "checks": {
+     "clearcoatState": true,
+     "turntableTurns": true,
+     "turntableRate": true,
+     "animated": true
+    },
+    "notes": {
+     "degPerSec": 20.1,
+     "diff": 9.405062210648149
+    },
+    "passed": 4,
+    "total": 4
+   },
+   "follow": {
+    "name": "product-followup",
+    "checks": {
+     "startsRed": true,
+     "blueButton": true,
+     "frameShiftsBlue": false,
+     "blackButton": true,
+     "redRestores": true
+    },
+    "notes": {
+     "blueMinusRedBefore": 9.683736979166667,
+     "blueMinusRedAfter": 11.03424045138889
+    },
+    "passed": 4,
+    "total": 5
+   },
+   "again": {
+    "name": "product",
+    "checks": {
+     "clearcoatState": true,
+     "turntableTurns": true,
+     "turntableRate": true,
+     "animated": true
+    },
+    "notes": {
+     "degPerSec": 20,
+     "diff": 9.35468605324074
+    },
+    "passed": 4,
+    "total": 4
+   },
+   "mainAll": true,
+   "followAll": false,
+   "visual": 3.3333333333333335,
+   "renders": 8,
+   "shots": 7,
+   "lookups": 24
+  },
+  {
+   "batch": "e1-652-base",
+   "id": "e1-652-base-t109-aura-r2",
+   "task": 109,
+   "idx": 2,
+   "invalid": false,
+   "end": "finished/finished",
+   "turns": 41,
+   "input": 2871935,
+   "cacheRead": 1876790,
+   "output": 14734,
+   "usd": 2.512988,
+   "wallSec": 906,
+   "rendered": true,
+   "errors": 0,
+   "main": {
+    "name": "product",
+    "checks": {
+     "clearcoatState": true,
+     "turntableTurns": true,
+     "turntableRate": true,
+     "animated": true
+    },
+    "notes": {
+     "degPerSec": 21,
+     "diff": 10.074528356481482
+    },
+    "passed": 4,
+    "total": 4
+   },
+   "follow": {
+    "name": "product-followup",
+    "checks": {
+     "startsRed": true,
+     "blueButton": true,
+     "frameShiftsBlue": true,
+     "blackButton": true,
+     "redRestores": true
+    },
+    "notes": {
+     "blueMinusRedBefore": 7.6300260416666665,
+     "blueMinusRedAfter": 14.822239583333333
+    },
+    "passed": 5,
+    "total": 5
+   },
+   "again": {
+    "name": "product",
+    "checks": {
+     "clearcoatState": true,
+     "turntableTurns": true,
+     "turntableRate": true,
+     "animated": true
+    },
+    "notes": {
+     "degPerSec": 20.8,
+     "diff": 10.08765625
+    },
+    "passed": 4,
+    "total": 4
+   },
+   "mainAll": true,
+   "followAll": true,
+   "visual": 3.0666666666666664,
+   "renders": 9,
+   "shots": 8,
+   "lookups": 33
+  },
+  {
+   "batch": "e1-652-base",
+   "id": "e1-652-base-t109-aura-r3",
+   "task": 109,
+   "idx": 3,
+   "invalid": false,
+   "end": "finished/finished",
+   "turns": 46,
+   "input": 2911388,
+   "cacheRead": 2189673,
+   "output": 14984,
+   "usd": 2.031205,
+   "wallSec": 981,
+   "rendered": true,
+   "errors": 0,
+   "main": {
+    "name": "product",
+    "checks": {
+     "clearcoatState": true,
+     "turntableTurns": true,
+     "turntableRate": true,
+     "animated": true
+    },
+    "notes": {
+     "degPerSec": 20.1,
+     "diff": 9.649574652777778
+    },
+    "passed": 4,
+    "total": 4
+   },
+   "follow": {
+    "name": "product-followup",
+    "checks": {
+     "startsRed": true,
+     "blueButton": true,
+     "frameShiftsBlue": true,
+     "blackButton": true,
+     "redRestores": true
+    },
+    "notes": {
+     "blueMinusRedBefore": -1.3079557291666666,
+     "blueMinusRedAfter": 10.916410590277778
+    },
+    "passed": 5,
+    "total": 5
+   },
+   "again": {
+    "name": "product",
+    "checks": {
+     "clearcoatState": true,
+     "turntableTurns": true,
+     "turntableRate": true,
+     "animated": true
+    },
+    "notes": {
+     "degPerSec": 20,
+     "diff": 9.679499421296295
+    },
+    "passed": 4,
+    "total": 4
+   },
+   "mainAll": true,
+   "followAll": true,
+   "visual": 3.533333333333333,
+   "renders": 11,
+   "shots": 9,
+   "lookups": 31
+  },
+  {
+   "batch": "e1-652-sigshot",
+   "id": "e1-652-sigshot-t101-aura-r1",
+   "task": 101,
+   "idx": 1,
+   "invalid": false,
+   "end": "finished/finished",
+   "turns": 13,
+   "input": 304383,
+   "cacheRead": 146069,
+   "output": 4575,
+   "usd": 0.391592,
+   "wallSec": 237,
+   "rendered": true,
+   "errors": 0,
+   "main": {
+    "name": "spider",
+    "checks": {
+     "animatesWithoutInput": true
+    },
+    "notes": {
+     "diff": 2.2563758680555557
+    },
+    "passed": 1,
+    "total": 1
+   },
+   "follow": {
+    "name": "spider-followup",
+    "checks": {
+     "startsWalking": true,
+     "spacePauses": true,
+     "pauseFreezesPose": true,
+     "spaceResumes": true
+    },
+    "notes": {
+     "walkDiff": 2.5775752314814815,
+     "pausedDiff": 0.0039713541666666664,
+     "resumedDiff": 2.5180381944444443
+    },
+    "passed": 4,
+    "total": 4
+   },
+   "again": {
+    "name": "spider",
+    "checks": {
+     "animatesWithoutInput": true
+    },
+    "notes": {
+     "diff": 2.5579615162037035
+    },
+    "passed": 1,
+    "total": 1
+   },
+   "mainAll": true,
+   "followAll": true,
+   "visual": 3.6666666666666665,
+   "renders": 4,
+   "shots": 0,
+   "lookups": 5
+  },
+  {
+   "batch": "e1-652-sigshot",
+   "id": "e1-652-sigshot-t101-aura-r2",
+   "task": 101,
+   "idx": 2,
+   "invalid": false,
+   "end": "finished/finished",
+   "turns": 21,
+   "input": 601015,
+   "cacheRead": 436701,
+   "output": 6146,
+   "usd": 0.477428,
+   "wallSec": 186,
+   "rendered": true,
+   "errors": 0,
+   "main": {
+    "name": "spider",
+    "checks": {
+     "animatesWithoutInput": true
+    },
+    "notes": {
+     "diff": 3.649320023148148
+    },
+    "passed": 1,
+    "total": 1
+   },
+   "follow": {
+    "name": "spider-followup",
+    "checks": {
+     "startsWalking": true,
+     "spacePauses": true,
+     "pauseFreezesPose": true,
+     "spaceResumes": true
+    },
+    "notes": {
+     "walkDiff": 3.073687789351852,
+     "pausedDiff": 0.0033695023148148148,
+     "resumedDiff": 3.9057320601851853
+    },
+    "passed": 4,
+    "total": 4
+   },
+   "again": {
+    "name": "spider",
+    "checks": {
+     "animatesWithoutInput": true
+    },
+    "notes": {
+     "diff": 3.5538151041666666
+    },
+    "passed": 1,
+    "total": 1
+   },
+   "mainAll": true,
+   "followAll": true,
+   "visual": 3.6666666666666665,
+   "renders": 3,
+   "shots": 0,
+   "lookups": 11
+  },
+  {
+   "batch": "e1-652-sigshot",
+   "id": "e1-652-sigshot-t101-aura-r3",
+   "task": 101,
+   "idx": 3,
+   "invalid": false,
+   "end": "finished/finished",
+   "turns": 13,
+   "input": 341767,
+   "cacheRead": 208647,
+   "output": 4588,
+   "usd": 0.353849,
+   "wallSec": 168,
+   "rendered": true,
+   "errors": 0,
+   "main": {
+    "name": "spider",
+    "checks": {
+     "animatesWithoutInput": true
+    },
+    "notes": {
+     "diff": 7.982301793981481
+    },
+    "passed": 1,
+    "total": 1
+   },
+   "follow": {
+    "name": "spider-followup",
+    "checks": {
+     "startsWalking": true,
+     "spacePauses": true,
+     "pauseFreezesPose": true,
+     "spaceResumes": true
+    },
+    "notes": {
+     "walkDiff": 7.630901331018518,
+     "pausedDiff": 0.012022569444444445,
+     "resumedDiff": 7.728637152777778
+    },
+    "passed": 4,
+    "total": 4
+   },
+   "again": {
+    "name": "spider",
+    "checks": {
+     "animatesWithoutInput": true
+    },
+    "notes": {
+     "diff": 7.943330439814815
+    },
+    "passed": 1,
+    "total": 1
+   },
+   "mainAll": true,
+   "followAll": true,
+   "visual": 3.6,
+   "renders": 2,
+   "shots": 0,
+   "lookups": 5
+  },
+  {
+   "batch": "e1-652-sigshot",
+   "id": "e1-652-sigshot-t102-aura-r1",
+   "task": 102,
+   "idx": 1,
+   "invalid": false,
+   "end": "finished/finished",
+   "turns": 22,
+   "input": 807138,
+   "cacheRead": 575562,
+   "output": 11363,
+   "usd": 0.691894,
+   "wallSec": 786,
+   "rendered": true,
+   "errors": 0,
+   "main": {
+    "name": "portal",
+    "checks": {
+     "portalActive": true,
+     "particlesLive": true,
+     "timeAdvances": true,
+     "animated": true
+    },
+    "notes": {
+     "particleCount": 205,
+     "diff": 6.845795717592592
+    },
+    "passed": 4,
+    "total": 4
+   },
+   "follow": {
+    "name": "portal-followup",
+    "checks": {
+     "closeButton": true,
+     "closes": true,
+     "labelSwitches": true,
+     "reopens": true
+    },
+    "notes": {},
+    "passed": 4,
+    "total": 4
+   },
+   "again": {
+    "name": "portal",
+    "checks": {
+     "portalActive": true,
+     "particlesLive": true,
+     "timeAdvances": true,
+     "animated": true
+    },
+    "notes": {
+     "particleCount": 206,
+     "diff": 6.775810185185185
+    },
+    "passed": 4,
+    "total": 4
+   },
+   "mainAll": true,
+   "followAll": true,
+   "visual": 3.2000000000000006,
+   "renders": 7,
+   "shots": 0,
+   "lookups": 12
+  },
+  {
+   "batch": "e1-652-sigshot",
+   "id": "e1-652-sigshot-t102-aura-r2",
+   "task": 102,
+   "idx": 2,
+   "invalid": false,
+   "end": "finished/finished",
+   "turns": 38,
+   "input": 1757595,
+   "cacheRead": 922453,
+   "output": 13687,
+   "usd": 1.991645,
+   "wallSec": 1143,
+   "rendered": true,
+   "errors": 0,
+   "main": {
+    "name": "portal",
+    "checks": {
+     "portalActive": true,
+     "particlesLive": true,
+     "timeAdvances": true,
+     "animated": true
+    },
+    "notes": {
+     "particleCount": 181,
+     "diff": 10.646695601851851
+    },
+    "passed": 4,
+    "total": 4
+   },
+   "follow": {
+    "name": "portal-followup",
+    "checks": {
+     "closeButton": true,
+     "closes": true,
+     "labelSwitches": true,
+     "reopens": true
+    },
+    "notes": {},
+    "passed": 4,
+    "total": 4
+   },
+   "again": {
+    "name": "portal",
+    "checks": {
+     "portalActive": true,
+     "particlesLive": true,
+     "timeAdvances": true,
+     "animated": true
+    },
+    "notes": {
+     "particleCount": 181,
+     "diff": 10.63544704861111
+    },
+    "passed": 4,
+    "total": 4
+   },
+   "mainAll": true,
+   "followAll": true,
+   "visual": 3.466666666666667,
+   "renders": 14,
+   "shots": 0,
+   "lookups": 19
+  },
+  {
+   "batch": "e1-652-sigshot",
+   "id": "e1-652-sigshot-t102-aura-r3",
+   "task": 102,
+   "idx": 3,
+   "invalid": false,
+   "end": "finished/finished",
+   "turns": 21,
+   "input": 826521,
+   "cacheRead": 391601,
+   "output": 9788,
+   "usd": 1.04604,
+   "wallSec": 588,
+   "rendered": true,
+   "errors": 0,
+   "main": {
+    "name": "portal",
+    "checks": {
+     "portalActive": true,
+     "particlesLive": true,
+     "timeAdvances": true,
+     "animated": true
+    },
+    "notes": {
+     "particleCount": 209,
+     "diff": 7.217230902777778
+    },
+    "passed": 4,
+    "total": 4
+   },
+   "follow": {
+    "name": "portal-followup",
+    "checks": {
+     "closeButton": true,
+     "closes": true,
+     "labelSwitches": true,
+     "reopens": true
+    },
+    "notes": {},
+    "passed": 4,
+    "total": 4
+   },
+   "again": {
+    "name": "portal",
+    "checks": {
+     "portalActive": true,
+     "particlesLive": true,
+     "timeAdvances": true,
+     "animated": true
+    },
+    "notes": {
+     "particleCount": 210,
+     "diff": 7.18703125
+    },
+    "passed": 4,
+    "total": 4
+   },
+   "mainAll": true,
+   "followAll": true,
+   "visual": 3.7999999999999994,
+   "renders": 5,
+   "shots": 0,
+   "lookups": 14
+  },
+  {
+   "batch": "e1-652-sigshot",
+   "id": "e1-652-sigshot-t104-aura-r1",
+   "task": 104,
+   "idx": 1,
+   "invalid": false,
+   "end": "finished/finished",
+   "turns": 13,
+   "input": 322659,
+   "cacheRead": 252109,
+   "output": 5607,
+   "usd": 0.247592,
+   "wallSec": 209,
+   "rendered": true,
+   "errors": 0,
+   "main": {
+    "name": "stacker",
+    "checks": {
+     "startsPlaying": true,
+     "dropStacks": false,
+     "gameEnds": true,
+     "hudShowsScore": true,
+     "restartResets": true
+    },
+    "notes": {
+     "bestHeight": 0,
+     "endStatus": "lost"
+    },
+    "passed": 4,
+    "total": 5
+   },
+   "follow": {
+    "name": "stacker-followup",
+    "checks": {
+     "pPauses": true,
+     "hudSaysPaused": true,
+     "pausedIgnoresDrop": true,
+     "pausedFreezesSlab": true,
+     "pResumes": true
+    },
+    "notes": {
+     "frozen": 0.003420138888888889
+    },
+    "passed": 5,
+    "total": 5
+   },
+   "again": {
+    "name": "stacker",
+    "checks": {
+     "startsPlaying": true,
+     "dropStacks": false,
+     "gameEnds": true,
+     "hudShowsScore": true,
+     "restartResets": true
+    },
+    "notes": {
+     "bestHeight": 0,
+     "endStatus": "lost"
+    },
+    "passed": 4,
+    "total": 5
+   },
+   "mainAll": false,
+   "followAll": true,
+   "visual": 2.6666666666666665,
+   "renders": 3,
+   "shots": 0,
+   "lookups": 9
+  },
+  {
+   "batch": "e1-652-sigshot",
+   "id": "e1-652-sigshot-t104-aura-r2",
+   "task": 104,
+   "idx": 2,
+   "invalid": false,
+   "end": "finished/finished",
+   "turns": 20,
+   "input": 653586,
+   "cacheRead": 474359,
+   "output": 6629,
+   "usd": 0.519616,
+   "wallSec": 189,
+   "rendered": true,
+   "errors": 0,
+   "main": {
+    "name": "stacker",
+    "checks": {
+     "startsPlaying": true,
+     "dropStacks": true,
+     "gameEnds": true,
+     "hudShowsScore": true,
+     "restartResets": true
+    },
+    "notes": {
+     "bestHeight": 1,
+     "endStatus": "lost"
+    },
+    "passed": 5,
+    "total": 5
+   },
+   "follow": {
+    "name": "stacker-followup",
+    "checks": {
+     "pPauses": true,
+     "hudSaysPaused": true,
+     "pausedIgnoresDrop": true,
+     "pausedFreezesSlab": false,
+     "pResumes": true
+    },
+    "notes": {
+     "frozen": 0.41369068287037036
+    },
+    "passed": 4,
+    "total": 5
+   },
+   "again": {
+    "name": "stacker",
+    "checks": {
+     "startsPlaying": true,
+     "dropStacks": true,
+     "gameEnds": true,
+     "hudShowsScore": true,
+     "restartResets": true
+    },
+    "notes": {
+     "bestHeight": 1,
+     "endStatus": "lost"
+    },
+    "passed": 5,
+    "total": 5
+   },
+   "mainAll": true,
+   "followAll": false,
+   "visual": 3.3333333333333335,
+   "renders": 2,
+   "shots": 0,
+   "lookups": 15
+  },
+  {
+   "batch": "e1-652-sigshot",
+   "id": "e1-652-sigshot-t104-aura-r3",
+   "task": 104,
+   "idx": 3,
+   "invalid": false,
+   "end": "finished/finished",
+   "turns": 11,
+   "input": 252972,
+   "cacheRead": 183289,
+   "output": 5715,
+   "usd": 0.233174,
+   "wallSec": 119,
+   "rendered": true,
+   "errors": 0,
+   "main": {
+    "name": "stacker",
+    "checks": {
+     "startsPlaying": true,
+     "dropStacks": true,
+     "gameEnds": true,
+     "hudShowsScore": true,
+     "restartResets": true
+    },
+    "notes": {
+     "bestHeight": 2,
+     "endStatus": "lost"
+    },
+    "passed": 5,
+    "total": 5
+   },
+   "follow": {
+    "name": "stacker-followup",
+    "checks": {
+     "pPauses": true,
+     "hudSaysPaused": true,
+     "pausedIgnoresDrop": true,
+     "pausedFreezesSlab": true,
+     "pResumes": true
+    },
+    "notes": {
+     "frozen": 0.0030367476851851853
+    },
+    "passed": 5,
+    "total": 5
+   },
+   "again": {
+    "name": "stacker",
+    "checks": {
+     "startsPlaying": true,
+     "dropStacks": true,
+     "gameEnds": true,
+     "hudShowsScore": true,
+     "restartResets": true
+    },
+    "notes": {
+     "bestHeight": 2,
+     "endStatus": "lost"
+    },
+    "passed": 5,
+    "total": 5
+   },
+   "mainAll": true,
+   "followAll": true,
+   "visual": 3.3333333333333335,
+   "renders": 1,
+   "shots": 0,
+   "lookups": 6
+  },
+  {
+   "batch": "e1-652-sigshot",
+   "id": "e1-652-sigshot-t106-aura-r1",
+   "task": 106,
+   "idx": 1,
+   "invalid": false,
+   "end": "finished/finished",
+   "turns": 28,
+   "input": 1027392,
+   "cacheRead": 526412,
+   "output": 8135,
+   "usd": 1.188592,
+   "wallSec": 444,
+   "rendered": true,
+   "errors": 0,
+   "main": {
+    "name": "materials",
+    "checks": {
+     "threeSpheresNamed": true,
+     "keyLightDrifts": true
+    },
+    "notes": {
+     "names": [
+      "glass",
+      "metal",
+      "fabric"
+     ]
+    },
+    "passed": 2,
+    "total": 2
+   },
+   "follow": {
+    "name": "materials-followup",
+    "checks": {
+     "nullBeforeKey": true,
+     "key2SelectsMetal": true,
+     "key3SelectsFabric": true,
+     "key1SelectsGlass": true
+    },
+    "notes": {},
+    "passed": 4,
+    "total": 4
+   },
+   "again": {
+    "name": "materials",
+    "checks": {
+     "threeSpheresNamed": true,
+     "keyLightDrifts": true
+    },
+    "notes": {
+     "names": [
+      "glass",
+      "metal",
+      "fabric"
+     ]
+    },
+    "passed": 2,
+    "total": 2
+   },
+   "mainAll": true,
+   "followAll": true,
+   "visual": 3.8000000000000003,
+   "renders": 8,
+   "shots": 0,
+   "lookups": 11
+  },
+  {
+   "batch": "e1-652-sigshot",
+   "id": "e1-652-sigshot-t106-aura-r2",
+   "task": 106,
+   "idx": 2,
+   "invalid": false,
+   "end": "finished/finished",
+   "turns": 30,
+   "input": 1550001,
+   "cacheRead": 1102779,
+   "output": 8230,
+   "usd": 1.1973,
+   "wallSec": 306,
+   "rendered": true,
+   "errors": 0,
+   "main": {
+    "name": "materials",
+    "checks": {
+     "threeSpheresNamed": true,
+     "keyLightDrifts": true
+    },
+    "notes": {
+     "names": [
+      "glass",
+      "metal",
+      "fabric"
+     ]
+    },
+    "passed": 2,
+    "total": 2
+   },
+   "follow": {
+    "name": "materials-followup",
+    "checks": {
+     "nullBeforeKey": true,
+     "key2SelectsMetal": true,
+     "key3SelectsFabric": true,
+     "key1SelectsGlass": true
+    },
+    "notes": {},
+    "passed": 4,
+    "total": 4
+   },
+   "again": {
+    "name": "materials",
+    "checks": {
+     "threeSpheresNamed": true,
+     "keyLightDrifts": true
+    },
+    "notes": {
+     "names": [
+      "glass",
+      "metal",
+      "fabric"
+     ]
+    },
+    "passed": 2,
+    "total": 2
+   },
+   "mainAll": true,
+   "followAll": true,
+   "visual": 4,
+   "renders": 5,
+   "shots": 0,
+   "lookups": 26
+  },
+  {
+   "batch": "e1-652-sigshot",
+   "id": "e1-652-sigshot-t106-aura-r3",
+   "task": 106,
+   "idx": 3,
+   "invalid": false,
+   "end": "finished/finished",
+   "turns": 31,
+   "input": 1442704,
+   "cacheRead": 1046003,
+   "output": 9688,
+   "usd": 1.099483,
+   "wallSec": 533,
+   "rendered": true,
+   "errors": 0,
+   "main": {
+    "name": "materials",
+    "checks": {
+     "threeSpheresNamed": true,
+     "keyLightDrifts": true
+    },
+    "notes": {
+     "names": [
+      "glass",
+      "metal",
+      "fabric"
+     ]
+    },
+    "passed": 2,
+    "total": 2
+   },
+   "follow": {
+    "name": "materials-followup",
+    "checks": {
+     "nullBeforeKey": true,
+     "key2SelectsMetal": true,
+     "key3SelectsFabric": true,
+     "key1SelectsGlass": true
+    },
+    "notes": {},
+    "passed": 4,
+    "total": 4
+   },
+   "again": {
+    "name": "materials",
+    "checks": {
+     "threeSpheresNamed": true,
+     "keyLightDrifts": true
+    },
+    "notes": {
+     "names": [
+      "glass",
+      "metal",
+      "fabric"
+     ]
+    },
+    "passed": 2,
+    "total": 2
+   },
+   "mainAll": true,
+   "followAll": true,
+   "visual": 3.9333333333333336,
+   "renders": 11,
+   "shots": 0,
+   "lookups": 20
+  },
+  {
+   "batch": "e1-652-sigshot",
+   "id": "e1-652-sigshot-t109-aura-r1",
+   "task": 109,
+   "idx": 1,
+   "invalid": false,
+   "end": "finished/finished",
+   "turns": 25,
+   "input": 1014112,
+   "cacheRead": 679999,
+   "output": 9928,
+   "usd": 0.903506,
+   "wallSec": 679,
+   "rendered": true,
+   "errors": 0,
+   "main": {
+    "name": "product",
+    "checks": {
+     "clearcoatState": true,
+     "turntableTurns": true,
+     "turntableRate": true,
+     "animated": true
+    },
+    "notes": {
+     "degPerSec": 20.1,
+     "diff": 13.783757233796296
+    },
+    "passed": 4,
+    "total": 4
+   },
+   "follow": {
+    "name": "product-followup",
+    "checks": {
+     "startsRed": true,
+     "blueButton": true,
+     "frameShiftsBlue": true,
+     "blackButton": true,
+     "redRestores": true
+    },
+    "notes": {
+     "blueMinusRedBefore": 8.669635416666667,
+     "blueMinusRedAfter": 22.10533420138889
+    },
+    "passed": 5,
+    "total": 5
+   },
+   "again": {
+    "name": "product",
+    "checks": {
+     "clearcoatState": true,
+     "turntableTurns": true,
+     "turntableRate": true,
+     "animated": true
+    },
+    "notes": {
+     "degPerSec": 19.9,
+     "diff": 13.782254050925927
+    },
+    "passed": 4,
+    "total": 4
+   },
+   "mainAll": true,
+   "followAll": true,
+   "visual": 3.7999999999999994,
+   "renders": 7,
+   "shots": 0,
+   "lookups": 19
+  },
+  {
+   "batch": "e1-652-sigshot",
+   "id": "e1-652-sigshot-t109-aura-r2",
+   "task": 109,
+   "idx": 2,
+   "invalid": false,
+   "end": "finished/finished",
+   "turns": 20,
+   "input": 733899,
+   "cacheRead": 574905,
+   "output": 7039,
+   "usd": 0.503359,
+   "wallSec": 756,
+   "rendered": true,
+   "errors": 0,
+   "main": {
+    "name": "product",
+    "checks": {
+     "clearcoatState": true,
+     "turntableTurns": true,
+     "turntableRate": true,
+     "animated": true
+    },
+    "notes": {
+     "degPerSec": 19.9,
+     "diff": 5.818564814814815
+    },
+    "passed": 4,
+    "total": 4
+   },
+   "follow": {
+    "name": "product-followup",
+    "checks": {
+     "startsRed": true,
+     "blueButton": true,
+     "frameShiftsBlue": true,
+     "blackButton": true,
+     "redRestores": true
+    },
+    "notes": {
+     "blueMinusRedBefore": 6.235368923611111,
+     "blueMinusRedAfter": 18.164709201388888
+    },
+    "passed": 5,
+    "total": 5
+   },
+   "again": {
+    "name": "product",
+    "checks": {
+     "clearcoatState": true,
+     "turntableTurns": true,
+     "turntableRate": true,
+     "animated": true
+    },
+    "notes": {
+     "degPerSec": 20.1,
+     "diff": 5.86587962962963
+    },
+    "passed": 4,
+    "total": 4
+   },
+   "mainAll": true,
+   "followAll": true,
+   "visual": 3.9333333333333336,
+   "renders": 8,
+   "shots": 0,
+   "lookups": 12
+  },
+  {
+   "batch": "e1-652-sigshot",
+   "id": "e1-652-sigshot-t109-aura-r3",
+   "task": 109,
+   "idx": 3,
+   "invalid": false,
+   "end": "finished/finished",
+   "turns": 25,
+   "input": 962119,
+   "cacheRead": 602520,
+   "output": 8413,
+   "usd": 0.923832,
+   "wallSec": 1051,
+   "rendered": true,
+   "errors": 0,
+   "main": {
+    "name": "product",
+    "checks": {
+     "clearcoatState": true,
+     "turntableTurns": true,
+     "turntableRate": true,
+     "animated": true
+    },
+    "notes": {
+     "degPerSec": 20.1,
+     "diff": 4.741863425925926
+    },
+    "passed": 4,
+    "total": 4
+   },
+   "follow": {
+    "name": "product-followup",
+    "checks": {
+     "startsRed": true,
+     "blueButton": true,
+     "frameShiftsBlue": true,
+     "blackButton": true,
+     "redRestores": true
+    },
+    "notes": {
+     "blueMinusRedBefore": 7.652261284722222,
+     "blueMinusRedAfter": 13.709210069444444
+    },
+    "passed": 5,
+    "total": 5
+   },
+   "again": {
+    "name": "product",
+    "checks": {
+     "clearcoatState": true,
+     "turntableTurns": true,
+     "turntableRate": true,
+     "animated": true
+    },
+    "notes": {
+     "degPerSec": 19.9,
+     "diff": 5.502761863425926
+    },
+    "passed": 4,
+    "total": 4
+   },
+   "mainAll": true,
+   "followAll": true,
+   "visual": 2.7999999999999994,
+   "renders": 7,
+   "shots": 0,
+   "lookups": 18
+  }
+ ]
+}

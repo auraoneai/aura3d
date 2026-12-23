@@ -140,9 +140,18 @@ export function buildSandbox({ arm, task, dir, repoRoot, baseDir, tasksDir, docs
     }
   }
   if (arm !== "three" && condition.cheatsheet) applyCheatsheetEntry({ dir, docsRoot });
+  if (arm !== "three" && condition.signaturesFile) insertSignatures(join(dir, "llms.txt"), readFileSync(condition.signaturesFile, "utf8"));
   if (arm !== "three" && condition.scaffoldPublic) copyScaffoldPublic({ dir, baseDir });
   if (arm === "bridge" && condition.bridgeGuide) writeFileSync(join(dir, "BRIDGE.md"), condition.bridgeGuide);
   return { dir, docs: arm === "three" ? null : docSetFingerprint(dir) };
+}
+
+/** Put an "Exact signatures" block into the sandbox's llms.txt, right after the first-screen patterns (before "## Fast path"). */
+export function insertSignatures(llmsPath, block) {
+  const text = readFileSync(llmsPath, "utf8");
+  const at = text.indexOf("\n## Fast path");
+  if (at < 0) throw new Error("llms.txt has no '## Fast path' heading to insert the signatures before");
+  writeFileSync(llmsPath, `${text.slice(0, at)}\n${block.trim()}\n${text.slice(at)}`);
 }
 
 /**

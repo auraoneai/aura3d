@@ -367,4 +367,43 @@ describe("app controller retirement ordering", () => {
     expect(events).toContain("dispose:second");
     expect(events).toContain("unconfigure");
   });
+
+  it("keeps the outgoing WebGPU frame on the canvas until the incoming scene draws on it", async () => {
+    // A browser canvas: configure() and unconfigure() clear it at once, and the texture belongs to the configured device.
+    let configured: { device: string } | null = null;
+    let shown = "";
+    const gpuCtx = {
+      configure: (configuration: { device: string }) => { configured = configuration; shown = "blank"; },
+      unconfigure: () => { configured = null; shown = "blank"; },
+      getConfiguration: () => configured,
+      getCurrentTexture: () => ({ device: configured!.device })
+    };
+    const draw = (scene: string): void => { expect(gpuCtx.getCurrentTexture().device).toBe(scene); shown = scene; };
+    const make = (): WebGLRenderController & { backend: "webgpu" } => ({
+      backend: "webgpu", render() {}, pause() {}, dispose: () => gpuCtx.unconfigure(), whenIdle: () => Promise.resolve(), diagnostics: () => undefined
+    });
+    const mount = (name: string) => ({ controller: make(), onStart: () => {
+      gpuCtx.configure({ device: name });
+      expect(gpuCtx.getConfiguration()?.device).toBe(name);
+    } });
+    const canvas = new (class extends FakeCanvas { override getContext(kind?: string) { return kind === "webgpu" ? gpuCtx : null; } })();
+    harness.queue.push(mount("park"), mount("skyline"), mount("canyon"));
+    const app = createAuraApp(canvas as unknown as HTMLCanvasElement, {
+      scene: scene().add(primitives.box({ name: "park" })), autoStart: false, resize: false, diagnostics: false
+    });
+    apps.push(app);
+    await app.ready();
+    draw("park");
+    app.setScene(scene().add(primitives.box({ name: "skyline" })));
+    await app.ready();
+    expect(shown).toBe("park");
+    // A second switch before the first one drew still shows the last frame.
+    app.setScene(scene().add(primitives.box({ name: "canyon" })));
+    await app.ready();
+    expect(shown).toBe("park");
+    draw("canyon");
+    draw("canyon");
+    await app.disposeAsync();
+    expect(configured).toBeNull();
+  });
 });

@@ -22,6 +22,7 @@ import {
   customAttributeSemantic,
   DEFAULT_PBR_ENVIRONMENT_INTENSITY,
   isTexturedPbrTextureSlotShaderActive,
+  setMaterialOpacityState,
   DEFAULT_TEXTURED_PBR_SHADER_NAME,
   applyTextureBudget,
   releaseTextureBudget,
@@ -2390,6 +2391,9 @@ async function createMaterial(
   // Extension bindings can fail after construction; release the partial material.
   const finishMaterial = async (runtimeMaterial: Material): Promise<Material> => {
     try {
+      // A later opacity change blends the material by the rule that chose its state here, with that opacity in place of the authored one.
+      setMaterialOpacityState(runtimeMaterial, (opacity) => renderStateForGLTFMaterial(material,
+        [{ materialName: /^/, renderState: {}, modelOpacity: opacity, inheritMatchingOverrides: true }, ...renderStateOverrides], materialsR185, qrTransmission, vertexAlpha));
       applyAlphaCutoff(runtimeMaterial, material);
       if (material.alphaTexture) await setTextureParameter(asset, runtimeMaterial, "u_alphaMapTexture", material.alphaTexture, "linear", getTexture);
       // Phong environment reflection (parity.reflectionMap): equirectangular, so U repeats and V clamps.

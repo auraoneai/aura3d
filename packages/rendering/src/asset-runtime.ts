@@ -18,6 +18,7 @@ export { InstancedUnlitMaterial } from "./InstancedUnlitMaterial";
 export { Material } from "./Material";
 export { PBRMaterial } from "./PBRMaterial";
 export { Sampler } from "./Sampler";
+export { setMaterialOpacityState } from "./forward/OpacityState";
 export { SkinnedLitMaterial } from "./SkinnedLitMaterial";
 export { Texture } from "./Texture";
 export { TextureBinding } from "./TextureBinding";

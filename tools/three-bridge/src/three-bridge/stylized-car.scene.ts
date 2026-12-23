@@ -17,5 +17,5 @@ export function createStylizedCarScene(): AuraSceneBuilder {
 }
 
 export function mountStylizedCar(selector = "#app") {
-  return createAuraApp(selector, { scene: createStylizedCarScene(), output: stylizedCarOutput });
+  return createAuraApp(selector, { scene: createStylizedCarScene(), output: stylizedCarOutput, effects: { ambientOcclusion: false, screenSpaceReflections: false, bloom: false, grade: false } });
 }

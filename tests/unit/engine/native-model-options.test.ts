@@ -26,6 +26,7 @@ import { camera } from "../../../packages/engine/src/agent-api/nodes/camera";
 import { asRuntimeImpl, realCompilerImpl, type MountSceneCompileContext } from "../../../packages/engine/src/agent-api/compiler/compileScene";
 import { createActorAnimationContext, bindActorAnimationContext, disposeActorAnimationContext } from "../../../packages/engine/src/agent-api/app/actorAnimationHandle";
 import { liveTypedGLBActor } from "../../../packages/engine/src/production-runtime/TypedGLBActor";
+import { QUALITY_TIERS } from "../../../packages/rendering/src/contracts/quality";
 import { resolveQrFlags } from "../../../packages/engine/src/contracts/flags";
 
 const asset = {
@@ -199,6 +200,42 @@ describe("native model option bridge", () => {
     expect(() => actor.setMaterialOverrides([{ roughness: 0.1 }])).toThrow(/MODEL_CUSTOM_MATERIAL_UNSUPPORTED/);
     actor.dispose(); actor.dispose();
     expect(replacement.disposed).toBe(true);
+  });
+
+  it("a runtime opacity change blends the loaded materials below 1 and makes them opaque again at 1", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(gltf, { status: 200 })));
+    const load = (options: Parameters<typeof model>[1]) => createTypedGLBActor({ asset: { url: "https://asset.invalid/model.gltf", format: "gltf" }, id: "fade", width: 64, height: 64,
+      ...applyModelTintBridge(model(asset, { ...options, lod: false }).toJSON()) });
+    const plain = await load({});
+    const loaded = () => plain.collectRenderItems()[0]!.material as Material;
+    const authored = loaded().renderState, revision = loaded().getFeatureRevision();
+    expect(authored).toMatchObject({ blend: false, depthWrite: true });
+    plain.setMaterialOverrides([{ opacity: 0.4 }]);
+    expect(loaded().renderState).toMatchObject({ blend: true, depthWrite: false, cullMode: authored.cullMode });
+    expect(loaded().getFeatureRevision()).toBeGreaterThan(revision);
+    // The program must write the blend alpha too: an opaque program's alpha carries an ambient-occlusion tag.
+    const tier = QUALITY_TIERS.high, flags = resolveQrFlags({ env: { A3D_QR_CORE: "v2" } });
+    expect(loaded().programFeatures({ flags, tier }).alphaMode).toBe("blend");
+    expect((loaded().getParameter("u_baseColor") as number[])[3]).toBeCloseTo(0.4);
+    // One state object per mode: a fade must not build a pipeline per frame.
+    const blended = loaded().renderState;
+    plain.setMaterialOverrides([{ opacity: 0.3 }]);
+    expect(loaded().renderState).toBe(blended);
+    // Overrides of other materials do not count, and the last matching one wins.
+    plain.setMaterialOverrides([{ opacity: 0.3 }, { opacity: 1 }, { target: () => false, opacity: 0.2 }]);
+    expect(loaded().renderState).toMatchObject({ blend: false, depthWrite: true });
+    plain.setMaterialOverrides([{ opacity: 0.3 }]);
+    plain.setMaterialOverrides([]);
+    expect(loaded().renderState).toMatchObject({ blend: false, depthWrite: true });
+    expect(loaded().programFeatures({ flags, tier }).alphaMode).toBe("opaque");
+    plain.dispose();
+
+    const faded = await load({ material: material.pbr({ opacity: 0.5 }) });
+    const material0 = faded.collectRenderItems()[0]!.material as Material;
+    expect(material0.renderState).toMatchObject({ blend: true, depthWrite: false });
+    faded.setMaterialOverrides([{ opacity: 1 }]);
+    expect(material0.renderState).toMatchObject({ blend: false, depthWrite: true });
+    faded.dispose();
   });
 
   it("keeps imported morph targets on draw items using a custom material", async () => {

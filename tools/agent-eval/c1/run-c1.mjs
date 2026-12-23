@@ -2,7 +2,7 @@
 // C1 fixed comparison runner: 8 frozen tasks (c1/tasks.json) x arms aura | three | bridge x N runs, each run = the task
 // (40-turn cap) followed by one predefined follow-up edit in the same conversation (15-turn cap).
 //   node tools/agent-eval/c1/run-c1.mjs --arm all|aura|three|bridge[,..] --task all|101[,..] --runs 3 --batch NAME
-//        [--idx N] [--seed S] [--concurrency C] [--model ID] [--condition base|..] [--docs-ref GITREF] [--aura-tarballs DIR]
+//        [--idx N] [--seed S] [--concurrency C] [--model ID] [--condition base|..] [--docs-ref GITREF] [--docs-root DIR] [--aura-tarballs DIR]
 //        [--stub] [--estimate] [--only RUNID,..] [--score]
 // One arm/task/replicate: --arm aura --task 109 --idx 2 --score (runs <batch>-t109-aura-r2, then scores it).
 // --stub drives everything with the scripted stub model (no Prism traffic, no cost). --estimate prints the planned spend.
@@ -13,7 +13,7 @@ import { constants as fsConstants, cpSync, existsSync, mkdirSync, readFileSync, 
 import { join, resolve } from "node:path";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { ensureBase } from "../lib/base.mjs";
-import { runAgent } from "../lib/loop.mjs";
+import { runAgent, usageOf } from "../lib/loop.mjs";
 import { DEFAULT_MODEL, createPrismClient, loadKey } from "../lib/prism.mjs";
 import { assertNoRepoSourceLeak, buildSandbox, C1_ARMS, docsCommit, exportDocs, writeSnapshot } from "../lib/sandbox.mjs";
 import { createToolbox } from "../lib/tools.mjs";
@@ -46,6 +46,7 @@ export function parseArgs(argv) {
     else if (a === "--model") args.model = next();
     else if (a === "--condition") args.condition = next();
     else if (a === "--docs-ref") args.docsRef = next();
+    else if (a === "--docs-root") args.docsRoot = resolve(next());
     else if (a === "--aura-tarballs") args.auraTarballs = resolve(next());
     else if (a === "--idx") args.idx = Number(next());
     else if (a === "--score") args.score = true;
@@ -83,6 +84,12 @@ export const COST_PROFILE = {
   bridge: { uncachedInput: 25000, cacheRead: 340000, cacheWrite: 30000, output: 25000 }
 };
 
+/** Add one response's usage to a running total. */
+function addSpend(total, u) {
+  for (const key of ["uncachedInput", "cacheRead", "cacheWrite", "output"]) total[key] += u[key] ?? 0;
+  for (const key of ["providerCredits", "providerCostUsd"]) if (u[key] != null) total[key] = (total[key] ?? 0) + u[key];
+}
+
 const uncached = (p) => ({ uncachedInput: p.uncachedInput + p.cacheRead + p.cacheWrite, cacheRead: 0, cacheWrite: 0, output: p.output });
 
 export function estimatePlan({ arms, tasks, runs, model, followUpShare = 0.35, judgeCalls = 0 }) {
@@ -111,7 +118,7 @@ export async function executeC1Run({ item, args, task, bases, makeClient, batchD
   mkdirSync(runDir, { recursive: true });
   const base = bases[item.arm];
   // C1: both Aura3D arms get the N6 CLI agent tools; the bridge arm also BRIDGE.md and import_three.
-  const condition = { ...(CONDITIONS[args.condition] ?? {}), ...(item.arm !== "three" ? { cliTools: true, scaffoldPublic: true } : {}), ...(item.arm === "bridge" ? { bridgeGuide: BRIDGE_GUIDE } : {}) };
+  const condition = { ...(CONDITIONS[args.condition] ?? {}), ...(item.arm !== "three" ? { cliTools: true, scaffoldPublic: true } : {}), ...(item.arm === "bridge" ? { bridgeGuide: BRIDGE_GUIDE } : {}), ...(item.arm !== "three" && process.env.AGENT_EVAL_SIGNATURES ? { signaturesFile: resolve(process.env.AGENT_EVAL_SIGNATURES) } : {}) };
   const sandbox = buildSandbox({ arm: item.arm, task: item.task, dir: sandboxDir, repoRoot: REPO_ROOT, baseDir: base.baseDir, tasksDir: join(C1_DIR, "tasks"), docsRoot: args.docsRoot ?? REPO_ROOT, condition });
   assertNoRepoSourceLeak({ dir: sandboxDir, arm: item.arm, repoRoot: REPO_ROOT, baseDir: base.baseDir });
   const record = {
@@ -131,8 +138,17 @@ export async function executeC1Run({ item, args, task, bases, makeClient, batchD
     docsCommit: item.arm === "three" ? null : (args.docsRef ?? docsCommit(REPO_ROOT)),
     docs: sandbox.docs,
     base: { versions: base.versions, patch: base.patch },
-    followUp: task.followUp.text
+    followUp: task.followUp.text,
+    harnessEnv: Object.fromEntries(["AGENT_EVAL_RENDER_DESC", "AGENT_EVAL_RENDER_SHOT", "AGENT_EVAL_SIGNATURES", "AGENT_EVAL_SOFTWARE_GL", "AGENT_EVAL_IMAGE_TURN"].filter((k) => process.env[k]).map((k) => [k, process.env[k]]))
   };
+  // Usage of every answered request, so a run that ends in an infrastructure error still reports what it spent.
+  const spent = { uncachedInput: 0, cacheRead: 0, cacheWrite: 0, output: 0, providerCredits: null, providerCostUsd: null };
+  const inner = makeClient(item);
+  const client = { messages: async (...a) => {
+    const response = await inner.messages(...a);
+    addSpend(spent, usageOf(response));
+    return response;
+  } };
 
   const snapshotRoot = join(runDir, "snapshots");
   const toolbox = createToolbox({ dir: sandboxDir, snapshotRoot, lookup: Boolean(condition.lookup), runTsc: inProcessTsc, extraWritable: item.arm === "bridge" ? [{ re: FACTORY_RE, label: "recipes/*.mjs" }] : [] });
@@ -165,7 +181,7 @@ export async function executeC1Run({ item, args, task, bases, makeClient, batchD
   let outcome;
   try {
     outcome = await runAgent({
-      client: makeClient(item),
+      client,
       model: args.model,
       arm: item.arm,
       toolbox: { ...toolbox, exec },
@@ -191,7 +207,7 @@ export async function executeC1Run({ item, args, task, bases, makeClient, batchD
     wallMs: outcome.wallMs,
     usage: outcome.usage ? { ...outcome.usage, phases: undefined } : null,
     phases,
-    cost: costOf(outcome.usage, args.model, { usdPerCredit }),
+    cost: costOf(outcome.usage ?? spent, args.model, { usdPerCredit }),
     events: toolbox.events,
     bridgeExports: toolbox.events.filter((e) => e.type === "bridge").map(({ name, pass, ms }) => ({ name, pass, ms })),
     cliCalls: toolbox.events.filter((e) => e.type === "aura3d").map(({ command, exit, ms }) => ({ command, exit, ms })),
@@ -266,7 +282,7 @@ export async function main(argv) {
   if (args.idx) args.runs = Math.max(args.runs, args.idx);
   const fullPlan = buildPlan({ arms, tasks, runs: args.runs, seed: args.seed, batch: args.batch });
   const plan = fullPlan.filter((p) => (!args.only || args.only.includes(p.runId)) && (!args.idx || p.idx === args.idx));
-  if (args.docsRef) args.docsRoot = exportDocs(REPO_ROOT, args.docsRef, join(WORK_ROOT, args.batch, "docs"));
+  if (args.docsRef && !args.docsRoot) args.docsRoot = exportDocs(REPO_ROOT, args.docsRef, join(WORK_ROOT, args.batch, "docs"));
   const bases = Object.fromEntries(arms.map((arm) => [arm, ensureBase(arm, { tarballs: args.auraTarballs ?? null, withCli: arm !== "three" })]));
   const rerun = (Boolean(args.only) || Boolean(args.idx) || args.arm !== "all" || args.task !== "all") && existsSync(join(batchDir, "plan.json"));
   writeFileSync(join(batchDir, rerun ? `plan-rerun-${Date.now()}.json` : "plan.json"), JSON.stringify({ args, plan, bases, tasks: manifest.tasks.filter((t) => tasks.includes(t.id)) }, null, 2));
