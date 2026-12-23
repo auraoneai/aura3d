@@ -128,6 +128,7 @@ export { edgesParityMesh } from "./geometry/Edges";
 export type { EdgesInput } from "./geometry/Edges";
 export { wireframeParityMesh, wireframeStrokeGeometry, type WireframeStrokeGeometry } from "./geometry/Wireframe";
 export { wireframeGeometryBuildCount, wireframeGeometryFor, wireframeLineIndices } from "./geometry/WireframeGeometry";
+export { applyMaterialOpacityState, setMaterialOpacityState, type MaterialOpacityState } from "./forward/OpacityState";
 export { MATERIAL_WIREFRAME_PARAM, materialDrawsWireframe, setMaterialWireframe, wireframeRenderItem } from "./forward/WireframeDraw";
 export type { WireframeInput } from "./geometry/Wireframe";
 export { InstanceBuffer } from "./resources/InstanceBuffer";

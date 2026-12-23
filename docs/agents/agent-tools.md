@@ -8,13 +8,13 @@ aura3d info --name material.pbr           # one builder: signature and option ke
 aura3d examples "gold product on a pedestal"   # best recipe or template, with its source
 aura3d examples --id recipe-11- --write src/main.ts
 aura3d validate                           # static checks of src/ (or: aura3d validate src/main.ts)
-aura3d render                             # build, serve, screenshot, diagnostics; --json for the report
-aura3d render --no-build --json           # reuse dist/
-aura3d render --url http://127.0.0.1:5173/ --out shot.png   # an already running dev server
+aura3d render --screenshot                # build, serve, render: short summary plus .aura3d/render.png
+aura3d render --no-build --json           # reuse dist/; the summary as JSON, no PNG
+aura3d render --url http://127.0.0.1:5173/ --screenshot --out shot.png   # an already running dev server
 aura3d verify --explain VALIDATE_SUBJECT_SMALL                  # cause and fix for any code below
 ```
 
-The loop: `examples` (start from working code) → edit → `validate` (seconds, no browser) → `render` (open the PNG it saves) → fix the first error code → repeat. `aura3d verify` remains the one-shot full pass (typecheck, assets, lint, build, render, inspect).
+The loop: `examples` (start from working code) → edit → `validate` (seconds, no browser) → `render --screenshot` (open the PNG it saves) → fix the first error code → repeat. `aura3d verify` remains the one-shot full pass (typecheck, assets, lint, build, render, inspect).
 
 ## `aura3d info`
 
@@ -55,11 +55,11 @@ Every rule fires only on literal evidence in the source; a value it cannot see (
 
 ## `aura3d render [projectDir]`
 
-`aura3d verify`'s browser half with colour and framing metrics added. Steps: `build` (`npm run build`; skipped by `--no-build` or `--url`), `serve` (a plain static server over `dist/`; a multi-page `dist/` without a root `index.html` is fine when `--route` names an existing page), `render` (local headless Chrome over CDP, waits for `body[data-aura3d-ready]`, two frames a second apart), `inspect`. The first frame is saved to `--out` (default `.aura3d/render.png`). Exit 0 when there is no error finding, 1 otherwise, 2 on a usage error.
+`aura3d verify`'s browser half with colour and framing metrics added. Steps: `build` (`npm run build`; skipped by `--no-build` or `--url`), `serve` (a plain static server over `dist/`; a multi-page `dist/` without a root `index.html` is fine when `--route` names an existing page), `render` (local headless Chrome over CDP, waits for `body[data-aura3d-ready]`, two frames a second apart), `inspect`. It prints a short summary: subject framing, exposure, shadow, motion, errors, fps, backend and `next` (`--json`: the same as JSON, schema `aura3d.render-summary/1`). The first frame is saved only with `--screenshot` (to `--out`, default `.aura3d/render.png`); without it a stale PNG at that path is removed. Exit 0 when there is no error finding, 1 otherwise, 2 on a usage error.
 
-The report (`--json`, schema `aura3d.render/1`) holds:
+The full report (`--full --json`, schema `aura3d.render/1`) holds:
 
-- `screenshot`, `viewport`, `backend`, `drawCalls`;
+- `screenshot` (with `--screenshot`), `viewport`, `backend`, `drawCalls`;
 - `frame`: mean, spread and p99 luma, distinct colours, textured-block share, and the black / flat / empty / dim verdicts (same thresholds as the release render gate);
 - `color`: mean HSV saturation, saturated-pixel share, clipped-highlight share;
 - `subject`: share of the frame that differs from the background, its bounding box and height fraction. The background is estimated from the frame border (up to 4 colours, e.g. backdrop and floor); when the border is a gradient or a full-bleed scene, `subject` is `null` with a `subjectNote` instead of a guess;

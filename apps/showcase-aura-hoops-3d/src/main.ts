@@ -827,9 +827,13 @@ function buildCourtSurfaces(v: VenueSpec): any[] {
       ...(stainedCenter && maple ? { texture: stainedCenter, normal: maple.normal, normalScale: 0.24 } : {})
     } as any);
 
+  // Rucker's sun is high and bright: on a lacquered apron its mirror image swept through fast camera swings as a white flash (F8).
+  const apronMat = v.id === "rucker"
+    ? material.physical({ color: v.apron, roughness: 0.55, metallic: 0, specularIntensity: 0.4, envMapIntensity: 0.1 })
+    : material.physical({ color: v.apron, roughness: v.id === "shanghai" ? 0.2 : 0.22, metallic: 0, clearcoat: 0.72, clearcoatRoughness: 0.12, envMapIntensity: 0.1 });
   nodes.push(
     // Apron + playable floor + painted key + center disc (size = XYZ scale on unit geometry)
-    primitives.plane({ name: "court-apron", size: [36, 1, 30], castShadow: false, receiveShadow: true, material: LOOK_ORIGINAL ? material.pbr({ color: v.apron, roughness: 0.94 }) : material.physical({ color: v.apron, roughness: v.id === "shanghai" ? 0.2 : 0.22, metallic: 0, clearcoat: 0.72, clearcoatRoughness: 0.12, envMapIntensity: 0.1 }) } as any).position(0, -0.02, 4).runtime(game.runtimeNode("court-apron")),
+    primitives.plane({ name: "court-apron", size: [36, 1, 30], castShadow: false, receiveShadow: true, material: LOOK_ORIGINAL ? material.pbr({ color: v.apron, roughness: 0.94 }) : apronMat } as any).position(0, -0.02, 4).runtime(game.runtimeNode("court-apron")),
     primitives.plane({ name: "court-floor", size: [COURT_X * 2 + 0.2, 1, COURT_Z1 - COURT_Z0 + 0.2], castShadow: false, material: floorMat, receiveShadow: true } as any).position(0, 0.0, (COURT_Z0 + COURT_Z1) / 2).runtime(game.runtimeNode("court-floor")),
     primitives.plane({ name: "court-key", size: [4.9, 1, 5.8], castShadow: false, material: keyMat, receiveShadow: true } as any).position(0, 0.005, 1.05),
     primitives.cylinder({ name: "court-logo", size: [3.6, 0.015, 3.6], castShadow: false, receiveShadow: true, material: logoMat } as any).position(0, 0.006, 6.4)
@@ -3831,6 +3835,8 @@ function updateCamera(dt: number): void {
   if (game_.phase !== "menu" && !QA_CAM_WIDE && !QA_CAM_FREE) { clearSight(want.eye, want.target); pushEyeClear(want.eye); }
   const k = 1 - Math.pow(0.02, dt);
   cam.eye = [lerp(cam.eye[0], want.eye[0], k), lerp(cam.eye[1], want.eye[1], k), lerp(cam.eye[2], want.eye[2], k)];
+  // The eased eye can cut through a pole between two clear views: its sunlit bars then flashed over the frame for a frame or two.
+  if (game_.phase !== "menu" && !QA_CAM_WIDE && !QA_CAM_FREE) pushEyeClear(cam.eye);
   cam.target = [lerp(cam.target[0], want.target[0], k), lerp(cam.target[1], want.target[1], k), lerp(cam.target[2], want.target[2], k)];
   cam.fov = lerp(cam.fov, want.fov, k);
   cam.punch = lerp(cam.punch, 0, 1 - Math.pow(0.05, dt));

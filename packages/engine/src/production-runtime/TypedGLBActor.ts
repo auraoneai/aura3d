@@ -29,6 +29,7 @@ import { assetEventScopeForApp } from "../agent-api/assetEvents.js";
 import { prepareModelLoading } from "../agent-api/loading/workerLoading.js";
 import type { AppLoadingItemToken } from "../agent-api/loading/appLoading.js";
 import type { AuraResolvedMaterialInfo } from "../contracts/materials";
+import { applyMaterialOpacityState } from "@aura3d/rendering";
 import {
   applyMaterialOverrides,
   snapshotMaterials,
@@ -1324,6 +1325,11 @@ async function createTypedGLBActorOwned(options: TypedGLBActorOptions): Promise<
     }
     activeMaterialOverrides = overrides;
     applyMaterialOverrides(materialSnapshot, pipeline.resources.materialLibrary.values(), overrides);
+    for (const material of pipeline.resources.materialLibrary.values()) {
+      // The last matching override wins, as for every other field.
+      const opacity = overrides.filter((override) => override.opacity !== undefined && (!override.target || override.target(material.name))).at(-1)?.opacity;
+      applyMaterialOpacityState(material, opacity ?? 1);
+    }
   };
   const setTint = (tint: TypedGLBActorTintOptions): void => {
     if (customMaterial || customSlotPlan) {

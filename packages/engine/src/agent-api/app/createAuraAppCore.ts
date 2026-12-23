@@ -2349,55 +2349,62 @@ export function createAuraAppWithPhysicsWorldAccess(
       const mountingSnapshot = renderSnapshot;
       const installWebGPUSwapchainHandoff = (): (() => void) => {
         if (!handoffOutgoing || !canvas || typeof (canvas as HTMLCanvasElement).getContext !== "function") return () => {};
-        type WebGPUSwapchainContextLike = { configure?: (...args: unknown[]) => unknown; unconfigure?: () => unknown };
+        type CanvasConfiguration = { readonly colorSpace?: string };
+        type WebGPUSwapchainContextLike = {
+          configure?: (configuration: CanvasConfiguration) => unknown; unconfigure?: () => unknown;
+          getConfiguration?: () => CanvasConfiguration | null; getCurrentTexture?: () => unknown;
+        };
         // The device owner (RenderBackend) performs the lookup (single-renderer gate); it returns null on failure.
-        const lookupWebGPUContext = (): WebGPUSwapchainContextLike | null =>
-          lookupOwnedCanvasContext(canvas, "webgpu") as WebGPUSwapchainContextLike | null;
-        const gpuCtx = lookupWebGPUContext();
+        const gpuCtx = lookupOwnedCanvasContext(canvas, "webgpu") as WebGPUSwapchainContextLike | null;
         if (!gpuCtx || typeof gpuCtx.configure !== "function" || typeof gpuCtx.unconfigure !== "function") return () => {};
-        const origConfigure = gpuCtx.configure;
-        const origUnconfigure = gpuCtx.unconfigure;
+        const { configure, unconfigure, getConfiguration, getCurrentTexture } = gpuCtx;
+        // Chrome clears the canvas in configure(), seconds before the next scene has a frame to show. Keep the last frame of
+        // the outgoing scene on screen: hold the new device's configuration until it asks for the canvas texture to draw on.
+        const canHold = typeof getConfiguration === "function" && typeof getCurrentTexture === "function";
+        const shown = canHold ? getConfiguration.call(gpuCtx) : undefined;
         let open = true;
         let suppressedUnconfigure = false;
+        let held: CanvasConfiguration | undefined;
         const restoreMethods = (): void => {
-          try { gpuCtx.configure = origConfigure; } catch { /* frozen mock context */ }
-          try { gpuCtx.unconfigure = origUnconfigure; } catch { /* frozen mock context */ }
+          open = false;
+          if (activeWebGPUCanvasHandoffCleanup === closeHandoff) activeWebGPUCanvasHandoffCleanup = undefined;
+          for (const [name, method] of Object.entries({ configure, unconfigure, getConfiguration, getCurrentTexture })) {
+            try { if (method) (gpuCtx as Record<string, unknown>)[name] = method; } catch { /* frozen mock context */ }
+          }
         };
         const closeHandoff = (): void => {
           if (!open) return;
-          open = false;
-          if (activeWebGPUCanvasHandoffCleanup === closeHandoff) activeWebGPUCanvasHandoffCleanup = undefined;
           restoreMethods();
-          if (suppressedUnconfigure) {
-            suppressedUnconfigure = false;
-            origUnconfigure.call(gpuCtx);
-          }
+          // A held configuration has an owner, which unconfigures the canvas itself.
+          if (suppressedUnconfigure && !held) unconfigure.call(gpuCtx);
         };
         try {
-          gpuCtx.unconfigure = function (this: unknown) {
-            if (open) {
-              suppressedUnconfigure = true;
-              return undefined;
-            }
-            return origUnconfigure.call(this);
+          gpuCtx.unconfigure = () => {
+            if (!held) { suppressedUnconfigure = true; return undefined; }
+            restoreMethods();
+            return unconfigure.call(gpuCtx);
           };
-          gpuCtx.configure = function (this: unknown, ...args: unknown[]) {
-            if (open) {
-              // WebGPU context.configure() atomically replaces the prior swapchain configuration
-              // without an intermediate unconfigure() blank.
-              suppressedUnconfigure = false;
-              open = false;
-              if (activeWebGPUCanvasHandoffCleanup === closeHandoff) activeWebGPUCanvasHandoffCleanup = undefined;
-              restoreMethods();
-            }
-            return origConfigure.apply(this, args);
+          gpuCtx.configure = (configuration) => {
+            // Another colour space can be refused by the canvas, which its caller has to see.
+            if (shown && (configuration.colorSpace ?? "srgb") === (shown.colorSpace ?? "srgb")) { held = { ...configuration }; return undefined; }
+            // configure() replaces the prior swapchain configuration without an intermediate unconfigure() blank.
+            restoreMethods();
+            return configure.call(gpuCtx, configuration);
           };
+          if (canHold) {
+            gpuCtx.getConfiguration = () => held ?? getConfiguration.call(gpuCtx);
+            gpuCtx.getCurrentTexture = () => {
+              if (held) { restoreMethods(); configure.call(gpuCtx, held); }
+              return getCurrentTexture.call(gpuCtx);
+            };
+          }
         } catch {
           restoreMethods();
           return () => {};
         }
         activeWebGPUCanvasHandoffCleanup = closeHandoff;
-        return closeHandoff;
+        // The mount ends before its first frame: a held configuration stays held until that frame, or the next mount.
+        return () => { if (!held) closeHandoff(); };
       };
       const retireOutgoingAndStartMount = async (): Promise<WebGLRenderController | undefined> => {
         if (precedingMounts.length > 0 || precedingTeardowns.length > 0) {

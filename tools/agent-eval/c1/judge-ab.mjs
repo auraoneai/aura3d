@@ -23,7 +23,7 @@ async function main(argv) {
   const calls = Number(opt("--calls", 3));
   const rand = mulberry32(Number(opt("--seed", 20261110)));
   const model = opt("--model", DEFAULT_MODEL);
-  const dir = (b) => resolve(REPO, "evidence/agent-eval-c1", b);
+  const dir = (b) => resolve(REPO, process.env.AGENT_EVAL_EVIDENCE ?? "evidence/agent-eval-c1", b);
   const runsOf = (b) => readdirSync(join(dir(b), "runs")).filter((id) => existsSync(join(dir(b), "runs", id, "run.json"))).map((id) => JSON.parse(readFileSync(join(dir(b), "runs", id, "run.json"), "utf8"))).filter((r) => r.arm === arm && !r.invalid);
   const A = runsOf(batchA);
   const B = runsOf(batchB);

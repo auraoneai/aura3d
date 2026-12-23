@@ -1751,8 +1751,8 @@ export class ProductionEffectSystem {
       const position = node.position ?? [0, 0, 0];
       const size = d.size ?? [1, 1];
       const normal = d.normal ?? [0, 0, 1];
-      // Quad in the decal's facing plane: quaternion from +Z to `normal`.
-      const quat = quatFromUnitVectors([0, 0, 1], normal);
+      // The quad lies in local XZ and faces +Y (`decalQuadGeometry`): turn +Y to `normal`.
+      const quat = quatFromUnitVectors([0, 1, 0], normal);
       this.decals.upsert({
         id: runtimeId,
         pageKey: d.textureUrl ?? `flat:${typeof d.color === "string" ? d.color : "#ffffff"}`,

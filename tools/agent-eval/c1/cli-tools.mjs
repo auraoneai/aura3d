@@ -36,6 +36,22 @@ export const AURA3D_TOOL = {
   }
 };
 
+/**
+ * E1 A/B test arm (AGENT_EVAL_RENDER_SHOT=1): every `aura3d render` returns the real screenshot, and the published CLI's
+ * done rule ("Done: ... stop and finish; do not keep polishing") is taken out of the report. Nothing replaces it.
+ */
+export const renderShotMode = () => process.env.AGENT_EVAL_RENDER_SHOT === "1";
+const softwareGl = () => process.env.AGENT_EVAL_SOFTWARE_GL === "1";
+export function withoutDoneRule(report) {
+  if (!report || typeof report !== "object") return report;
+  const { done, next, ...rest } = report;
+  const cleaned = String(next ?? "").replace(/ If `aura3d validate` passes, stop and finish; do not keep polishing\.$/, "").replace(/^Done: n/, "N").replace(/; if they are expected for this scene and `aura3d validate` passes, stop\.$/, ".");
+  return cleaned ? { ...rest, next: cleaned } : rest;
+}
+
+/** True when a render report shows a killed build, a lost browser or a lost page rather than a fault of the scene. */
+export const machineFailure = (stdout) => /exited 137|BROWSER_UNAVAILABLE|Unable to capture screenshot|socket closed|Target closed|DevTools port within/i.test(stdout);
+
 /** Reject arguments that reach outside the project or swap the browser; paths a command writes must stay in src/ or .aura3d/. */
 export function checkArgs(command, args, dir) {
   const out = [];
@@ -58,6 +74,14 @@ export function checkArgs(command, args, dir) {
   if (command === "render") {
     if (!out.includes("--json")) out.push("--json");
     if (!out.includes("--out")) out.push("--out", RENDER_OUT);
+    if (renderShotMode() && !out.includes("--screenshot") && !out.includes("--image")) out.push("--screenshot");
+    // A runner without a GPU (AGENT_EVAL_SOFTWARE_GL=1) draws with SwiftShader, in every arm alike: at the canvas size, so
+    // no black page border enters the luma checks, and with a longer wait for the first frame.
+    if (softwareGl()) {
+      if (!out.includes("--software-gl")) out.push("--software-gl");
+      if (!out.includes("--width") && !out.includes("--height")) out.push("--width", "640", "--height", "360");
+      if (!out.includes("--ready-timeout-ms")) out.push("--ready-timeout-ms", "60000");
+    }
   }
   return out;
 }
@@ -70,7 +94,7 @@ const clip = (text) => (text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}\n[t
  */
 export function createAura3dHandler({ dir, record = () => {}, run = execFileSync, now = () => Date.now(), images = process.env.AGENT_EVAL_RENDER_IMAGE !== "0" }) {
   const bin = join(dir, "node_modules/.bin/aura3d");
-  return function aura3d(input = {}) {
+  return function aura3d(input = {}, attempt = 0) {
     const command = String(input.command ?? "");
     if (!AURA3D_COMMANDS.includes(command)) throw new Error(`command must be one of ${AURA3D_COMMANDS.join(", ")}`);
     const args = checkArgs(command, Array.isArray(input.args) ? input.args : [], dir);
@@ -78,7 +102,7 @@ export function createAura3dHandler({ dir, record = () => {}, run = execFileSync
     let stdout = "";
     let exit = 0;
     try {
-      stdout = String(run(bin, [command, ...args], { cwd: dir, encoding: "utf8", timeout: 240000, maxBuffer: 1 << 26, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, NO_COLOR: "1" } }));
+      stdout = String(run(bin, [command, ...args], { cwd: dir, encoding: "utf8", timeout: Number(process.env.AGENT_EVAL_CLI_TIMEOUT_MS ?? 240000), maxBuffer: 1 << 26, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, NO_COLOR: "1" } }));
     } catch (error) {
       if (error.status == null) {
         record({ type: "aura3d", command, exit: null, ms: now() - started });
@@ -87,11 +111,20 @@ export function createAura3dHandler({ dir, record = () => {}, run = execFileSync
       exit = error.status;
       stdout = `${error.stdout ?? ""}${error.stderr ? `\n${error.stderr}` : ""}`;
     }
+    // A shared runner can lose the browser or a build to the kernel's memory killer. That is the machine's failure, not the
+    // scene's: run the command again (AGENT_EVAL_RENDER_RETRIES) instead of showing it to the agent.
+    if (command === "render" && attempt < Number(process.env.AGENT_EVAL_RENDER_RETRIES ?? 0) && machineFailure(stdout)) {
+      record({ type: "aura3d-retry", command, exit, ms: now() - started });
+      return aura3d(input, attempt + 1);
+    }
     record({ type: "aura3d", command, exit, ms: now() - started });
     if (command !== "render") return clip(`exit ${exit}\n${stdout.trim()}`);
     let report = null;
     try {
       report = JSON.parse(stdout.slice(stdout.indexOf("{")));
+      if (renderShotMode()) report = withoutDoneRule(report);
+      // The software renderer's frame rate says nothing about the scene; no arm sees it.
+      if (softwareGl() && "fps" in report) report = { ...report, fps: null };
     } catch {
       return clip(`exit ${exit}\n${stdout.trim()}`);
     }

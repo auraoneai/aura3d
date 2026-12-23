@@ -6,7 +6,9 @@
 //   3. the task's functional probe (c1/probes.mjs); on the followup phase also the follow-up probe after a reload, and the
 //      main probe again to catch regressions.
 // Writes <batch>/c1-score.json and <batch>/frames/<runId>-<phase>-{1,2}.png.
-//   node tools/agent-eval/c1/score.mjs <batch> [--cdp-port 10681] [--http-port 10682] [--only RUNID,..]
+//   node tools/agent-eval/c1/score.mjs <batch> [--cdp-port 10681] [--http-port 10682] [--only RUNID,..] [--build-only | --prebuilt]
+// --build-only builds every phase and stops (on the box that has the sources); --prebuilt measures those dist folders on
+// another machine. AGENT_EVAL_GPU_LOCK=<dir> takes a shared GPU lock per run (owner AGENT_EVAL_LANE) and waits 30 s after.
 // No Playwright, no Docker, no cloud. Kills only the Chrome it started.
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -166,11 +168,12 @@ function pageDriver(cdp) {
 }
 
 async function openPage(cdpPort) {
-  const target = await (await fetch(`http://127.0.0.1:${cdpPort}/json/new?about:blank`, { method: "PUT" })).json();
+  const target = await (await fetch(`http://127.0.0.1:${cdpPort}/json/new?about:blank`, { method: "PUT", signal: AbortSignal.timeout(10000) })).json();
   const ws = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((ok, fail) => {
     ws.addEventListener("open", ok);
     ws.addEventListener("error", fail);
+    setTimeout(() => fail(new Error("CDP socket did not open in 10 s")), 10000).unref();
   });
   const cdp = new Cdp(ws);
   await cdp.send("Page.enable");
@@ -181,7 +184,7 @@ async function openPage(cdpPort) {
     cdp,
     close: async () => {
       ws.close();
-      await fetch(`http://127.0.0.1:${cdpPort}/json/close/${target.id}`).catch(() => undefined);
+      await fetch(`http://127.0.0.1:${cdpPort}/json/close/${target.id}`, { signal: AbortSignal.timeout(5000) }).catch(() => undefined);
     }
   };
 }
@@ -248,7 +251,7 @@ export async function startChrome(cdpPort) {
   const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${cdpPort}`, "--remote-debugging-address=127.0.0.1", `--user-data-dir=${profile}`, "--use-angle=metal", "--ignore-gpu-blocklist", "--enable-webgl", "--no-first-run", "--disable-extensions", "--window-size=640,360", "about:blank"], { stdio: "ignore" });
   for (let i = 0; i < 100; i += 1) {
     try {
-      await (await fetch(`http://127.0.0.1:${cdpPort}/json/version`)).json();
+      await (await fetch(`http://127.0.0.1:${cdpPort}/json/version`, { signal: AbortSignal.timeout(2000) })).json();
       // Chrome's child processes can still be writing the profile right after SIGKILL (ENOTEMPTY on rm, phase-2 smoke
       // run 2026-11-09); retry the removal and never let a leftover temp profile fail the scorer.
       return {
@@ -271,6 +274,29 @@ export async function startChrome(cdpPort) {
   throw new Error("headless Chrome did not start");
 }
 
+/** Take the shared GPU lock (a directory; `owner` names the lane), waiting for whoever holds it. */
+async function takeLock(dir) {
+  for (;;) {
+    try {
+      mkdirSync(dir);
+      writeFileSync(join(dir, "owner"), process.env.AGENT_EVAL_LANE ?? "agent-eval");
+      return;
+    } catch {
+      await sleep(2000);
+    }
+  }
+}
+/** Release the lock this process took. Synchronous, so every exit path can call it. */
+function freeLock(dir) {
+  const mine = existsSync(join(dir, "owner")) && readFileSync(join(dir, "owner"), "utf8").trim() === (process.env.AGENT_EVAL_LANE ?? "agent-eval");
+  if (mine) rmSync(dir, { recursive: true, force: true });
+}
+/** Release the lock, then leave the GPU to the other lanes for 30 s. */
+async function releaseLock(dir) {
+  freeLock(dir);
+  await sleep(30000);
+}
+
 async function main(argv) {
   const [batch, ...rest] = argv;
   if (!batch) throw new Error("usage: score.mjs <batch> [--cdp-port N] [--http-port N] [--only RUNID,..]");
@@ -278,6 +304,10 @@ async function main(argv) {
   const cdpPort = Number(opt("--cdp-port", 10681));
   const httpPort = Number(opt("--http-port", 10682));
   const only = opt("--only", null)?.split(",");
+  const buildOnly = rest.includes("--build-only");
+  const prebuilt = rest.includes("--prebuilt");
+  // GPU lock shared with other lanes on the Mac (AGENT_EVAL_GPU_LOCK=<dir>): taken per run, released after it.
+  const lockDir = process.env.AGENT_EVAL_GPU_LOCK ?? null;
   const work = process.env.AGENT_EVAL_WORK ?? "/tmp/agent-eval-runs";
   const batchDir = resolve(REPO, process.env.AGENT_EVAL_EVIDENCE ?? "evidence/agent-eval-c1", batch);
   const tasks = Object.fromEntries(loadTasks().tasks.map((t) => [t.id, t]));
@@ -286,7 +316,33 @@ async function main(argv) {
   const outFile = join(batchDir, "c1-score.json");
   const results = existsSync(outFile) ? JSON.parse(readFileSync(outFile, "utf8")) : {};
   const ids = readdirSync(join(batchDir, "runs")).filter((id) => existsSync(join(batchDir, "runs", id, "run.json")) && (!only || only.includes(id))).sort();
-  let browser = await startChrome(cdpPort);
+  if (buildOnly) {
+    for (const id of ids) {
+      const run = JSON.parse(readFileSync(join(batchDir, "runs", id, "run.json"), "utf8"));
+      for (const phase of ["main", "followup"]) {
+        const dir = join(work, batch, id, `phase-${phase}`);
+        if (!existsSync(dir)) continue;
+        const build = buildPhase(dir, join(work, batch, id, `dist-${phase}`));
+        writeFileSync(join(work, batch, id, `build-${phase}.json`), JSON.stringify(build));
+        console.log(`[c1-score] ${run.runId} ${phase} build=${build.ok}`);
+      }
+    }
+    return;
+  }
+  // With a shared GPU lock no browser of ours may exist outside it: Chrome starts after the lock is taken and stops before
+  // it is released.
+  let browser = lockDir ? null : await startChrome(cdpPort);
+  // One run may hold the lock for at most this long; then the browser closes, the lock is freed and the process exits 4.
+  let holding = false;
+  let watchdog = null;
+  const cleanup = () => {
+    browser?.stop();
+    browser = null;
+    if (holding) freeLock(lockDir);
+    holding = false;
+  };
+  process.on("exit", cleanup);
+  for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"]) process.on(signal, () => process.exit(1));
   // A crashed or wedged Chrome (GPU process loss) gets one restart per phase; a second failure is recorded, not fatal.
   const measureWithRestart = async (args) => {
     for (let attempt = 1; ; attempt += 1) {
@@ -303,22 +359,33 @@ async function main(argv) {
     let browserStarted = Date.now();
     for (const id of ids) {
       // The machine's process reaper kills headless Chrome older than 30 minutes; recycle ours well before that.
-      if (Date.now() - browserStarted > 20 * 60 * 1000) {
+      if (!lockDir && Date.now() - browserStarted > 20 * 60 * 1000) {
         browser.stop();
         browser = await startChrome(cdpPort);
         browserStarted = Date.now();
       }
       const run = JSON.parse(readFileSync(join(batchDir, "runs", id, "run.json"), "utf8"));
       const task = tasks[run.task];
+      if (lockDir) {
+        await takeLock(lockDir);
+        holding = true;
+        watchdog = setTimeout(() => {
+          console.error(`[c1-score] ${id} TIMED OUT: no result within the lock limit`);
+          process.exit(4);
+        }, Number(process.env.AGENT_EVAL_LOCK_LIMIT_MS ?? 230000));
+        browser = await startChrome(cdpPort);
+      }
       const entry = { runId: id, arm: run.arm, task: run.task, phases: {} };
       for (const phase of ["main", "followup"]) {
         const dir = join(work, batch, id, `phase-${phase}`);
-        if (!existsSync(dir)) {
+        if (!existsSync(prebuilt ? join(work, batch, id, `build-${phase}.json`) : dir)) {
           entry.phases[phase] = { missing: true };
           continue;
         }
         const dist = join(work, batch, id, `dist-${phase}`);
-        const build = buildPhase(dir, dist);
+        // --build-only builds on a box with the sources (writes dist-<phase>/../build-<phase>.json); --prebuilt measures
+        // those dists on another machine (the real-GPU Mac) without the sources or node_modules.
+        const build = prebuilt ? JSON.parse(readFileSync(join(work, batch, id, `build-${phase}.json`), "utf8")) : buildPhase(dir, dist);
         const result = { build: { ok: build.ok, ms: build.ms, log: build.log }, size: build.ok ? distSizes(dist) : null };
         if (build.ok) {
           const server = await serve(dist, httpPort);
@@ -332,11 +399,19 @@ async function main(argv) {
         const pr = Object.values(result.probes ?? {}).map((p) => `${p.name} ${p.passed}/${p.total}`).join(", ");
         console.log(`[c1-score] ${id} ${phase} build=${build.ok} ready=${result.ready} load=${result.loadMs}ms fps=${result.fps} errors=${result.pageErrors?.length ?? "-"} ${pr}`);
       }
+      if (lockDir) {
+        clearTimeout(watchdog);
+        browser?.stop();
+        browser = null;
+        holding = false;
+        await releaseLock(lockDir);
+      }
       results[id] = entry;
       writeFileSync(outFile, JSON.stringify(results, null, 2));
     }
   } finally {
-    browser.stop();
+    clearTimeout(watchdog);
+    cleanup();
   }
   console.log("wrote", outFile);
 }
