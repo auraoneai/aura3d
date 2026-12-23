@@ -36,7 +36,7 @@ without a look ships flat shading, void background and floating props.
    `primitives.roundedBox`, `geometry.define`, `geometry.merge`,
    `geometry.multiMaterial`) rather than 1-box placeholders or single-mesh clay.
    `aura3d examples "<task>"` finds the closest recipe offline; after each edit run
-   `aura3d validate`, then `aura3d render` and open the screenshot it saves.
+   `aura3d validate`, then `aura3d render --screenshot` and open the PNG it saves.
 2. Add the look first — it supplies the sky/environment light, the key shadow,
    fog, background and the post grade as one unit:
 

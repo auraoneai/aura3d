@@ -11,5 +11,5 @@ export function createShaderKioskScene(): AuraSceneBuilder {
 }
 
 export function mountShaderKiosk(selector = "#app") {
-  return createAuraApp(selector, { scene: createShaderKioskScene(), output: shaderKioskOutput });
+  return createAuraApp(selector, { scene: createShaderKioskScene(), output: shaderKioskOutput, effects: { ambientOcclusion: false, screenSpaceReflections: false, bloom: false, grade: false } });
 }

@@ -1,0 +1,1778 @@
+{
+  "e1-652-sigshot-t101-aura-r1": {
+    "runId": "e1-652-sigshot-t101-aura-r1",
+    "arm": "aura",
+    "task": 101,
+    "phases": {
+      "main": {
+        "build": {
+          "ok": true,
+          "ms": 16695,
+          "log": ""
+        },
+        "size": {
+          "totalKB": 14609,
+          "jsKB": 11488.6,
+          "jsGzipKB": 3650.1,
+          "assetKB": 3119.9,
+          "scaffoldKB": 40165.4,
+          "files": 166
+        },
+        "ready": true,
+        "loadMs": 357,
+        "blank": false,
+        "frame": {
+          "lit": 1,
+          "meanLuma": 134.1,
+          "stdLuma": 18.5,
+          "motion": 2.76
+        },
+        "loaded": {
+          "totalKB": 7590.1,
+          "jsKB": 6116.6,
+          "requests": 42
+        },
+        "fps": 60,
+        "p95FrameMs": 16.8,
+        "pageErrors": [],
+        "probes": {
+          "spider": {
+            "name": "spider",
+            "checks": {
+              "animatesWithoutInput": true
+            },
+            "notes": {
+              "diff": 2.2563758680555557
+            },
+            "passed": 1,
+            "total": 1
+          }
+        }
+      },
+      "followup": {
+        "build": {
+          "ok": true,
+          "ms": 16619,
+          "log": ""
+        },
+        "size": {
+          "totalKB": 14609.3,
+          "jsKB": 11488.9,
+          "jsGzipKB": 3650.3,
+          "assetKB": 3119.9,
+          "scaffoldKB": 40165.4,
+          "files": 166
+        },
+        "ready": true,
+        "loadMs": 417,
+        "blank": false,
+        "frame": {
+          "lit": 1,
+          "meanLuma": 134.1,
+          "stdLuma": 18.5,
+          "motion": 2.75
+        },
+        "loaded": {
+          "totalKB": 7590.4,
+          "jsKB": 6116.9,
+          "requests": 41
+        },
+        "fps": 60,
+        "p95FrameMs": 16.8,
+        "pageErrors": [],
+        "probes": {
+          "spider-followup": {
+            "name": "spider-followup",
+            "checks": {
+              "startsWalking": true,
+              "spacePauses": true,
+              "pauseFreezesPose": true,
+              "spaceResumes": true
+            },
+            "notes": {
+              "walkDiff": 2.5775752314814815,
+              "pausedDiff": 0.0039713541666666664,
+              "resumedDiff": 2.5180381944444443
+            },
+            "passed": 4,
+            "total": 4
+          },
+          "spider": {
+            "name": "spider",
+            "checks": {
+              "animatesWithoutInput": true
+            },
+            "notes": {
+              "diff": 2.5579615162037035
+            },
+            "passed": 1,
+            "total": 1
+          }
+        }
+      }
+    }
+  },
+  "e1-652-sigshot-t102-aura-r1": {
+    "runId": "e1-652-sigshot-t102-aura-r1",
+    "arm": "aura",
+    "task": 102,
+    "phases": {
+      "main": {
+        "build": {
+          "ok": true,
+          "ms": 16246,
+          "log": ""
+        },
+        "size": {
+          "totalKB": 15061.3,
+          "jsKB": 11941,
+          "jsGzipKB": 3777.3,
+          "assetKB": 3119.9,
+          "scaffoldKB": 40165.4,
+          "files": 162
+        },
+        "ready": true,
+        "loadMs": 890,
+        "blank": false,
+        "frame": {
+          "lit": 0.874,
+          "meanLuma": 32.5,
+          "stdLuma": 40.6,
+          "motion": 11.02
+        },
+        "loaded": {
+          "totalKB": 7066,
+          "jsKB": 7066,
+          "requests": 47
+        },
+        "fps": 60,
+        "p95FrameMs": 16.7,
+        "pageErrors": [],
+        "probes": {
+          "portal": {
+            "name": "portal",
+            "checks": {
+              "portalActive": true,
+              "particlesLive": true,
+              "timeAdvances": true,
+              "animated": true
+            },
+            "notes": {
+              "particleCount": 205,
+              "diff": 6.845795717592592
+            },
+            "passed": 4,
+            "total": 4
+          }
+        }
+      },
+      "followup": {
+        "build": {
+          "ok": true,
+          "ms": 15267,
+          "log": ""
+        },
+        "size": {
+          "totalKB": 15061.9,
+          "jsKB": 11941.4,
+          "jsGzipKB": 3777.5,
+          "assetKB": 3119.9,
+          "scaffoldKB": 40165.4,
+          "files": 162
+        },
+        "ready": true,
+        "loadMs": 349,
+        "blank": false,
+        "frame": {
+          "lit": 0.873,
+          "meanLuma": 35.3,
+          "stdLuma": 48.1,
+          "motion": 10.06
+        },
+        "loaded": {
+          "totalKB": 7066.4,
+          "jsKB": 7066.4,
+          "requests": 46
+        },
+        "fps": 60,
+        "p95FrameMs": 16.7,
+        "pageErrors": [],
+        "probes": {
+          "portal-followup": {
+            "name": "portal-followup",
+            "checks": {
+              "closeButton": true,
+              "closes": true,
+              "labelSwitches": true,
+              "reopens": true
+            },
+            "notes": {},
+            "passed": 4,
+            "total": 4
+          },
+          "portal": {
+            "name": "portal",
+            "checks": {
+              "portalActive": true,
+              "particlesLive": true,
+              "timeAdvances": true,
+              "animated": true
+            },
+            "notes": {
+              "particleCount": 206,
+              "diff": 6.775810185185185
+            },
+            "passed": 4,
+            "total": 4
+          }
+        }
+      }
+    }
+  },
+  "e1-652-sigshot-t104-aura-r1": {
+    "runId": "e1-652-sigshot-t104-aura-r1",
+    "arm": "aura",
+    "task": 104,
+    "phases": {
+      "main": {
+        "build": {
+          "ok": true,
+          "ms": 14531,
+          "log": ""
+        },
+        "size": {
+          "totalKB": 14610,
+          "jsKB": 11489.6,
+          "jsGzipKB": 3650.7,
+          "assetKB": 3119.9,
+          "scaffoldKB": 40165.4,
+          "files": 161
+        },
+        "ready": true,
+        "loadMs": 237,
+        "blank": false,
+        "frame": {
+          "lit": 1,
+          "meanLuma": 75.3,
+          "stdLuma": 50,
+          "motion": 0.06
+        },
+        "loaded": {
+          "totalKB": 7720,
+          "jsKB": 6246.5,
+          "requests": 43
+        },
+        "fps": 60,
+        "p95FrameMs": 16.8,
+        "pageErrors": [],
+        "probes": {
+          "stacker": {
+            "name": "stacker",
+            "checks": {
+              "startsPlaying": true,
+              "dropStacks": false,
+              "gameEnds": true,
+              "hudShowsScore": true,
+              "restartResets": true
+            },
+            "notes": {
+              "bestHeight": 0,
+              "endStatus": "lost"
+            },
+            "passed": 4,
+            "total": 5
+          }
+        }
+      },
+      "followup": {
+        "build": {
+          "ok": true,
+          "ms": 14504,
+          "log": ""
+        },
+        "size": {
+          "totalKB": 14610.1,
+          "jsKB": 11489.7,
+          "jsGzipKB": 3650.8,
+          "assetKB": 3119.9,
+          "scaffoldKB": 40165.4,
+          "files": 161
+        },
+        "ready": true,
+        "loadMs": 255,
+        "blank": false,
+        "frame": {
+          "lit": 1,
+          "meanLuma": 75.3,
+          "stdLuma": 50,
+          "motion": 0.13
+        },
+        "loaded": {
+          "totalKB": 7720.2,
+          "jsKB": 6246.7,
+          "requests": 42
+        },
+        "fps": 60,
+        "p95FrameMs": 16.7,
+        "pageErrors": [],
+        "probes": {
+          "stacker-followup": {
+            "name": "stacker-followup",
+            "checks": {
+              "pPauses": true,
+              "hudSaysPaused": true,
+              "pausedIgnoresDrop": true,
+              "pausedFreezesSlab": true,
+              "pResumes": true
+            },
+            "notes": {
+              "frozen": 0.003420138888888889
+            },
+            "passed": 5,
+            "total": 5
+          },
+          "stacker": {
+            "name": "stacker",
+            "checks": {
+              "startsPlaying": true,
+              "dropStacks": false,
+              "gameEnds": true,
+              "hudShowsScore": true,
+              "restartResets": true
+            },
+            "notes": {
+              "bestHeight": 0,
+              "endStatus": "lost"
+            },
+            "passed": 4,
+            "total": 5
+          }
+        }
+      }
+    }
+  },
+  "e1-652-sigshot-t106-aura-r1": {
+    "runId": "e1-652-sigshot-t106-aura-r1",
+    "arm": "aura",
+    "task": 106,
+    "phases": {
+      "main": {
+        "build": {
+          "ok": true,
+          "ms": 15199,
+          "log": ""
+        },
+        "size": {
+          "totalKB": 14589.5,
+          "jsKB": 11469.2,
+          "jsGzipKB": 3654.1,
+          "assetKB": 3119.9,
+          "scaffoldKB": 40165.4,
+          "files": 174
+        },
+        "ready": true,
+        "loadMs": 348,
+        "blank": false,
+        "frame": {
+          "lit": 0.988,
+          "meanLuma": 121.2,
+          "stdLuma": 37.9,
+          "motion": 1.61
+        },
+        "loaded": {
+          "totalKB": 5610.6,
+          "jsKB": 5610.6,
+          "requests": 39
+        },
+        "fps": 60,
+        "p95FrameMs": 16.7,
+        "pageErrors": [],
+        "probes": {
+          "materials": {
+            "name": "materials",
+            "checks": {
+              "threeSpheresNamed": true,
+              "keyLightDrifts": true
+            },
+            "notes": {
+              "names": [
+                "glass",
+                "metal",
+                "fabric"
+              ]
+            },
+            "passed": 2,
+            "total": 2
+          }
+        }
+      },
+      "followup": {
+        "build": {
+          "ok": true,
+          "ms": 16092,
+          "log": ""
+        },
+        "size": {
+          "totalKB": 14590,
+          "jsKB": 11469.6,
+          "jsGzipKB": 3654.2,
+          "assetKB": 3119.9,
+          "scaffoldKB": 40165.4,
+          "files": 174
+        },
+        "ready": true,
+        "loadMs": 333,
+        "blank": false,
+        "frame": {
+          "lit": 0.987,
+          "meanLuma": 120.8,
+          "stdLuma": 37.9,
+          "motion": 2.95
+        },
+        "loaded": {
+          "totalKB": 5611,
+          "jsKB": 5611,
+          "requests": 38
+        },
+        "fps": 60,
+        "p95FrameMs": 16.7,
+        "pageErrors": [],
+        "probes": {
+          "materials-followup": {
+            "name": "materials-followup",
+            "checks": {
+              "nullBeforeKey": true,
+              "key2SelectsMetal": true,
+              "key3SelectsFabric": true,
+              "key1SelectsGlass": true
+            },
+            "notes": {},
+            "passed": 4,
+            "total": 4
+          },
+          "materials": {
+            "name": "materials",
+            "checks": {
+              "threeSpheresNamed": true,
+              "keyLightDrifts": true
+            },
+            "notes": {
+              "names": [
+                "glass",
+                "metal",
+                "fabric"
+              ]
+            },
+            "passed": 2,
+            "total": 2
+          }
+        }
+      }
+    }
+  },
+  "e1-652-sigshot-t109-aura-r1": {
+    "runId": "e1-652-sigshot-t109-aura-r1",
+    "arm": "aura",
+    "task": 109,
+    "phases": {
+      "main": {
+        "build": {
+          "ok": true,
+          "ms": 17685,
+          "log": ""
+        },
+        "size": {
+          "totalKB": 15042.8,
+          "jsKB": 11922.5,
+          "jsGzipKB": 3775.1,
+          "assetKB": 3119.9,
+          "scaffoldKB": 40165.4,
+          "files": 168
+        },
+        "ready": true,
+        "loadMs": 346,
+        "blank": false,
+        "frame": {
+          "lit": 0.453,
+          "meanLuma": 35.6,
+          "stdLuma": 59.4,
+          "motion": 13.76
+        },
+        "loaded": {
+          "totalKB": 6839.3,
+          "jsKB": 6839.3,
+          "requests": 46
+        },
+        "fps": 56,
+        "p95FrameMs": 33.3,
+        "pageErrors": [],
+        "probes": {
+          "product": {
+            "name": "product",
+            "checks": {
+              "clearcoatState": true,
+              "turntableTurns": true,
+              "turntableRate": true,
+              "animated": true
+            },
+            "notes": {
+              "degPerSec": 20.1,
+              "diff": 13.783757233796296
+            },
+            "passed": 4,
+            "total": 4
+          }
+        }
+      },
+      "followup": {
+        "build": {
+          "ok": true,
+          "ms": 16067,
+          "log": ""
+        },
+        "size": {
+          "totalKB": 15043.7,
+          "jsKB": 11923,
+          "jsGzipKB": 3775.4,
+          "assetKB": 3119.9,
+          "scaffoldKB": 40165.4,
+          "files": 168
+        },
+        "ready": true,
+        "loadMs": 325,
+        "blank": false,
+        "frame": {
+          "lit": 0.487,
+          "meanLuma": 40.9,
+          "stdLuma": 65,
+          "motion": 14.29
+        },
+        "loaded": {
+          "totalKB": 6839.8,
+          "jsKB": 6839.8,
+          "requests": 45
+        },
+        "fps": 57,
+        "p95FrameMs": 33.2,
+        "pageErrors": [],
+        "probes": {
+          "product-followup": {
+            "name": "product-followup",
+            "checks": {
+              "startsRed": true,
+              "blueButton": true,
+              "frameShiftsBlue": true,
+              "blackButton": true,
+              "redRestores": true
+            },
+            "notes": {
+              "blueMinusRedBefore": 8.669635416666667,
+              "blueMinusRedAfter": 22.10533420138889
+            },
+            "passed": 5,
+            "total": 5
+          },
+          "product": {
+            "name": "product",
+            "checks": {
+              "clearcoatState": true,
+              "turntableTurns": true,
+              "turntableRate": true,
+              "animated": true
+            },
+            "notes": {
+              "degPerSec": 19.9,
+              "diff": 13.782254050925927
+            },
+            "passed": 4,
+            "total": 4
+          }
+        }
+      }
+    }
+  },
+  "e1-652-sigshot-t101-aura-r2": {
+    "runId": "e1-652-sigshot-t101-aura-r2",
+    "arm": "aura",
+    "task": 101,
+    "phases": {
+      "main": {
+        "build": {
+          "ok": true,
+          "ms": 16441,
+          "log": ""
+        },
+        "size": {
+          "totalKB": 14609.6,
+          "jsKB": 11489.2,
+          "jsGzipKB": 3650.6,
+          "assetKB": 3119.9,
+          "scaffoldKB": 40165.4,
+          "files": 167
+        },
+        "ready": true,
+        "loadMs": 231,
+        "blank": false,
+        "frame": {
+          "lit": 1,
+          "meanLuma": 132.5,
+          "stdLuma": 29.4,
+          "motion": 3.08
+        },
+        "loaded": {
+          "totalKB": 7582.4,
+          "jsKB": 6108.9,
+          "requests": 43
+        },
+        "fps": 60,
+        "p95FrameMs": 16.8,
+        "pageErrors": [],
+        "probes": {
+          "spider": {
+            "name": "spider",
+            "checks": {
+              "animatesWithoutInput": true
+            },
+            "notes": {
+              "diff": 3.649320023148148
+            },
+            "passed": 1,
+            "total": 1
+          }
+        }
+      },
+      "followup": {
+        "build": {
+          "ok": true,
+          "ms": 15700,
+          "log": ""
+        },
+        "size": {
+          "totalKB": 14609.8,
+          "jsKB": 11489.4,
+          "jsGzipKB": 3650.7,
+          "assetKB": 3119.9,
+          "scaffoldKB": 40165.4,
+          "files": 167
+        },
+        "ready": true,
+        "loadMs": 244,
+        "blank": false,
+        "frame": {
+          "lit": 1,
+          "meanLuma": 132.5,
+          "stdLuma": 29.4,
+          "motion": 3.08
+        },
+        "loaded": {
+          "totalKB": 7582.6,
+          "jsKB": 6109.1,
+          "requests": 42
+        },
+        "fps": 60,
+        "p95FrameMs": 16.7,
+        "pageErrors": [],
+        "probes": {
+          "spider-followup": {
+            "name": "spider-followup",
+            "checks": {
+              "startsWalking": true,
+              "spacePauses": true,
+              "pauseFreezesPose": true,
+              "spaceResumes": true
+            },
+            "notes": {
+              "walkDiff": 3.073687789351852,
+              "pausedDiff": 0.0033695023148148148,
+              "resumedDiff": 3.9057320601851853
+            },
+            "passed": 4,
+            "total": 4
+          },
+          "spider": {
+            "name": "spider",
+            "checks": {
+              "animatesWithoutInput": true
+            },
+            "notes": {
+              "diff": 3.5538151041666666
+            },
+            "passed": 1,
+            "total": 1
+          }
+        }
+      }
+    }
+  },
+  "e1-652-sigshot-t102-aura-r2": {
+    "runId": "e1-652-sigshot-t102-aura-r2",
+    "arm": "aura",
+    "task": 102,
+    "phases": {
+      "main": {
+        "build": {
+          "ok": true,
+          "ms": 17289,
+          "log": ""
+        },
+        "size": {
+          "totalKB": 15059.9,
+          "jsKB": 11939.5,
+          "jsGzipKB": 3776.7,
+          "assetKB": 3119.9,
+          "scaffoldKB": 40165.4,
+          "files": 162
+        },
+        "ready": true,
+        "loadMs": 436,
+        "blank": false,
+        "frame": {
+          "lit": 0.792,
+          "meanLuma": 37.2,
+          "stdLuma": 56.9,
+          "motion": 12.26
+        },
+        "loaded": {
+          "totalKB": 7064.6,
+          "jsKB": 7064.6,
+          "requests": 47
+        },
+        "fps": 60,
+        "p95FrameMs": 16.8,
+        "pageErrors": [],
+        "probes": {
+          "portal": {
+            "name": "portal",
+            "checks": {
+              "portalActive": true,
+              "particlesLive": true,
+              "timeAdvances": true,
+              "animated": true
+            },
+            "notes": {
+              "particleCount": 181,
+              "diff": 10.646695601851851
+            },
+            "passed": 4,
+            "total": 4
+          }
+        }
+      },
+      "followup": {
+        "build": {
+          "ok": true,
+          "ms": 17788,
+          "log": ""
+        },
+        "size": {
+          "totalKB": 15060.6,
+          "jsKB": 11940.3,
+          "jsGzipKB": 3777,
+          "assetKB": 3119.9,
+          "scaffoldKB": 40165.4,
+          "files": 162
+        },
+        "ready": true,
+        "loadMs": 303,
+        "blank": false,
+        "frame": {
+          "lit": 0.806,
+          "meanLuma": 42.2,
+          "stdLuma": 63.2,
+          "motion": 12.02
+        },
+        "loaded": {
+          "totalKB": 7065.3,
+          "jsKB": 7065.3,
+          "requests": 46
+        },
+        "fps": 59.7,
+        "p95FrameMs": 16.8,
+        "pageErrors": [],
+        "probes": {
+          "portal-followup": {
+            "name": "portal-followup",
+            "checks": {
+              "closeButton": true,
+              "closes": true,
+              "labelSwitches": true,
+              "reopens": true
+            },
+            "notes": {},
+            "passed": 4,
+            "total": 4
+          },
+          "portal": {
+            "name": "portal",
+            "checks": {
+              "portalActive": true,
+              "particlesLive": true,
+              "timeAdvances": true,
+              "animated": true
+            },
+            "notes": {
+              "particleCount": 181,
+              "diff": 10.63544704861111
+            },
+            "passed": 4,
+            "total": 4
+          }
+        }
+      }
+    }
+  },
+  "e1-652-sigshot-t104-aura-r2": {
+    "runId": "e1-652-sigshot-t104-aura-r2",
+    "arm": "aura",
+    "task": 104,
+    "phases": {
+      "main": {
+        "build": {
+          "ok": true,
+          "ms": 15672,
+          "log": ""
+        },
+        "size": {
+          "totalKB": 14528.1,
+          "jsKB": 11407.7,
+          "jsGzipKB": 3633.9,
+          "assetKB": 3119.9,
+          "scaffoldKB": 40165.4,
+          "files": 173
+        },
+        "ready": true,
+        "loadMs": 226,
+        "blank": false,
+        "frame": {
+          "lit": 1,
+          "meanLuma": 60.4,
+          "stdLuma": 67.3,
+          "motion": 11.99
+        },
+        "loaded": {
+          "totalKB": 5427.4,
+          "jsKB": 5427.4,
+          "requests": 37
+        },
+        "fps": 60,
+        "p95FrameMs": 16.8,
+        "pageErrors": [],
+        "probes": {
+          "stacker": {
+            "name": "stacker",
+            "checks": {
+              "startsPlaying": true,
+              "dropStacks": true,
+              "gameEnds": true,
+              "hudShowsScore": true,
+              "restartResets": true
+            },
+            "notes": {
+              "bestHeight": 1,
+              "endStatus": "lost"
+            },
+            "passed": 5,
+            "total": 5
+          }
+        }
+      },
+      "followup": {
+        "build": {
+          "ok": true,
+          "ms": 14938,
+          "log": ""
+        },
+        "size": {
+          "totalKB": 14528.2,
+          "jsKB": 11407.8,
+          "jsGzipKB": 3633.9,
+          "assetKB": 3119.9,
+          "scaffoldKB": 40165.4,
+          "files": 173
+        },
+        "ready": true,
+        "loadMs": 213,
+        "blank": false,
+        "frame": {
+          "lit": 1,
+          "meanLuma": 62.9,
+          "stdLuma": 68.7,
+          "motion": 13.67
+        },
+        "loaded": {
+          "totalKB": 5427.6,
+          "jsKB": 5427.6,
+          "requests": 36
+        },
+        "fps": 60,
+        "p95FrameMs": 16.7,
+        "pageErrors": [],
+        "probes": {
+          "stacker-followup": {
+            "name": "stacker-followup",
+            "checks": {
+              "pPauses": true,
+              "hudSaysPaused": true,
+              "pausedIgnoresDrop": true,
+              "pausedFreezesSlab": false,
+              "pResumes": true
+            },
+            "notes": {
+              "frozen": 0.41369068287037036
+            },
+            "passed": 4,
+            "total": 5
+          },
+          "stacker": {
+            "name": "stacker",
+            "checks": {
+              "startsPlaying": true,
+              "dropStacks": true,
+              "gameEnds": true,
+              "hudShowsScore": true,
+              "restartResets": true
+            },
+            "notes": {
+              "bestHeight": 1,
+              "endStatus": "lost"
+            },
+            "passed": 5,
+            "total": 5
+          }
+        }
+      }
+    }
+  },
+  "e1-652-sigshot-t106-aura-r2": {
+    "runId": "e1-652-sigshot-t106-aura-r2",
+    "arm": "aura",
+    "task": 106,
+    "phases": {
+      "main": {
+        "build": {
+          "ok": true,
+          "ms": 23776,
+          "log": ""
+        },
+        "size": {
+          "totalKB": 14589.4,
+          "jsKB": 11469,
+          "jsGzipKB": 3653.9,
+          "assetKB": 3119.9,
+          "scaffoldKB": 40165.4,
+          "files": 174
+        },
+        "ready": true,
+        "loadMs": 386,
+        "blank": false,
+        "frame": {
+          "lit": 0.996,
+          "meanLuma": 177.4,
+          "stdLuma": 50.8,
+          "motion": 0.83
+        },
+        "loaded": {
+          "totalKB": 5610.5,
+          "jsKB": 5610.5,
+          "requests": 39
+        },
+        "fps": 46.7,
+        "p95FrameMs": 33.4,
+        "pageErrors": [],
+        "probes": {
+          "materials": {
+            "name": "materials",
+            "checks": {
+              "threeSpheresNamed": true,
+              "keyLightDrifts": true
+            },
+            "notes": {
+              "names": [
+                "glass",
+                "metal",
+                "fabric"
+              ]
+            },
+            "passed": 2,
+            "total": 2
+          }
+        }
+      },
+      "followup": {
+        "build": {
+          "ok": true,
+          "ms": 20445,
+          "log": ""
+        },
+        "size": {
+          "totalKB": 14589.7,
+          "jsKB": 11469.4,
+          "jsGzipKB": 3654.3,
+          "assetKB": 3119.9,
+          "scaffoldKB": 40165.4,
+          "files": 174
+        },
+        "ready": true,
+        "loadMs": 329,
+        "blank": false,
+        "frame": {
+          "lit": 0.995,
+          "meanLuma": 177.5,
+          "stdLuma": 50.8,
+          "motion": 2.05
+        },
+        "loaded": {
+          "totalKB": 5610.8,
+          "jsKB": 5610.8,
+          "requests": 38
+        },
+        "fps": 60,
+        "p95FrameMs": 16.7,
+        "pageErrors": [],
+        "probes": {
+          "materials-followup": {
+            "name": "materials-followup",
+            "checks": {
+              "nullBeforeKey": true,
+              "key2SelectsMetal": true,
+              "key3SelectsFabric": true,
+              "key1SelectsGlass": true
+            },
+            "notes": {},
+            "passed": 4,
+            "total": 4
+          },
+          "materials": {
+            "name": "materials",
+            "checks": {
+              "threeSpheresNamed": true,
+              "keyLightDrifts": true
+            },
+            "notes": {
+              "names": [
+                "glass",
+                "metal",
+                "fabric"
+              ]
+            },
+            "passed": 2,
+            "total": 2
+          }
+        }
+      }
+    }
+  },
+  "e1-652-sigshot-t109-aura-r2": {
+    "runId": "e1-652-sigshot-t109-aura-r2",
+    "arm": "aura",
+    "task": 109,
+    "phases": {
+      "main": {
+        "build": {
+          "ok": true,
+          "ms": 22273,
+          "log": ""
+        },
+        "size": {
+          "totalKB": 14544.5,
+          "jsKB": 11424.1,
+          "jsGzipKB": 3637.5,
+          "assetKB": 3119.9,
+          "scaffoldKB": 40165.4,
+          "files": 173
+        },
+        "ready": true,
+        "loadMs": 400,
+        "blank": false,
+        "frame": {
+          "lit": 0.558,
+          "meanLuma": 32.6,
+          "stdLuma": 45.2,
+          "motion": 7.22
+        },
+        "loaded": {
+          "totalKB": 5547.1,
+          "jsKB": 5547.1,
+          "requests": 38
+        },
+        "fps": 60,
+        "p95FrameMs": 16.7,
+        "pageErrors": [],
+        "probes": {
+          "product": {
+            "name": "product",
+            "checks": {
+              "clearcoatState": true,
+              "turntableTurns": true,
+              "turntableRate": true,
+              "animated": true
+            },
+            "notes": {
+              "degPerSec": 19.9,
+              "diff": 5.818564814814815
+            },
+            "passed": 4,
+            "total": 4
+          }
+        }
+      },
+      "followup": {
+        "build": {
+          "ok": true,
+          "ms": 17840,
+          "log": ""
+        },
+        "size": {
+          "totalKB": 14545.4,
+          "jsKB": 11425.1,
+          "jsGzipKB": 3637.9,
+          "assetKB": 3119.9,
+          "scaffoldKB": 40165.4,
+          "files": 173
+        },
+        "ready": true,
+        "loadMs": 403,
+        "blank": false,
+        "frame": {
+          "lit": 0.574,
+          "meanLuma": 37.8,
+          "stdLuma": 53.7,
+          "motion": 7.16
+        },
+        "loaded": {
+          "totalKB": 5548.1,
+          "jsKB": 5548.1,
+          "requests": 37
+        },
+        "fps": 60,
+        "p95FrameMs": 16.8,
+        "pageErrors": [],
+        "probes": {
+          "product-followup": {
+            "name": "product-followup",
+            "checks": {
+              "startsRed": true,
+              "blueButton": true,
+              "frameShiftsBlue": true,
+              "blackButton": true,
+              "redRestores": true
+            },
+            "notes": {
+              "blueMinusRedBefore": 6.235368923611111,
+              "blueMinusRedAfter": 18.164709201388888
+            },
+            "passed": 5,
+            "total": 5
+          },
+          "product": {
+            "name": "product",
+            "checks": {
+              "clearcoatState": true,
+              "turntableTurns": true,
+              "turntableRate": true,
+              "animated": true
+            },
+            "notes": {
+              "degPerSec": 20.1,
+              "diff": 5.86587962962963
+            },
+            "passed": 4,
+            "total": 4
+          }
+        }
+      }
+    }
+  },
+  "e1-652-sigshot-t101-aura-r3": {
+    "runId": "e1-652-sigshot-t101-aura-r3",
+    "arm": "aura",
+    "task": 101,
+    "phases": {
+      "main": {
+        "build": {
+          "ok": true,
+          "ms": 15949,
+          "log": ""
+        },
+        "size": {
+          "totalKB": 14609.1,
+          "jsKB": 11488.8,
+          "jsGzipKB": 3650.3,
+          "assetKB": 3119.9,
+          "scaffoldKB": 40165.4,
+          "files": 166
+        },
+        "ready": true,
+        "loadMs": 214,
+        "blank": false,
+        "frame": {
+          "lit": 1,
+          "meanLuma": 123.9,
+          "stdLuma": 29.8,
+          "motion": 7.39
+        },
+        "loaded": {
+          "totalKB": 7590.3,
+          "jsKB": 6116.8,
+          "requests": 42
+        },
+        "fps": 60,
+        "p95FrameMs": 16.8,
+        "pageErrors": [],
+        "probes": {
+          "spider": {
+            "name": "spider",
+            "checks": {
+              "animatesWithoutInput": true
+            },
+            "notes": {
+              "diff": 7.982301793981481
+            },
+            "passed": 1,
+            "total": 1
+          }
+        }
+      },
+      "followup": {
+        "build": {
+          "ok": true,
+          "ms": 14715,
+          "log": ""
+        },
+        "size": {
+          "totalKB": 14609.3,
+          "jsKB": 11489,
+          "jsGzipKB": 3650.4,
+          "assetKB": 3119.9,
+          "scaffoldKB": 40165.4,
+          "files": 166
+        },
+        "ready": true,
+        "loadMs": 177,
+        "blank": false,
+        "frame": {
+          "lit": 1,
+          "meanLuma": 123.9,
+          "stdLuma": 29.9,
+          "motion": 7.64
+        },
+        "loaded": {
+          "totalKB": 7590.5,
+          "jsKB": 6116.9,
+          "requests": 41
+        },
+        "fps": 60,
+        "p95FrameMs": 16.8,
+        "pageErrors": [],
+        "probes": {
+          "spider-followup": {
+            "name": "spider-followup",
+            "checks": {
+              "startsWalking": true,
+              "spacePauses": true,
+              "pauseFreezesPose": true,
+              "spaceResumes": true
+            },
+            "notes": {
+              "walkDiff": 7.630901331018518,
+              "pausedDiff": 0.012022569444444445,
+              "resumedDiff": 7.728637152777778
+            },
+            "passed": 4,
+            "total": 4
+          },
+          "spider": {
+            "name": "spider",
+            "checks": {
+              "animatesWithoutInput": true
+            },
+            "notes": {
+              "diff": 7.943330439814815
+            },
+            "passed": 1,
+            "total": 1
+          }
+        }
+      }
+    }
+  },
+  "e1-652-sigshot-t102-aura-r3": {
+    "runId": "e1-652-sigshot-t102-aura-r3",
+    "arm": "aura",
+    "task": 102,
+    "phases": {
+      "main": {
+        "build": {
+          "ok": true,
+          "ms": 14763,
+          "log": ""
+        },
+        "size": {
+          "totalKB": 14994,
+          "jsKB": 11873.6,
+          "jsGzipKB": 3760.3,
+          "assetKB": 3119.9,
+          "scaffoldKB": 40165.4,
+          "files": 162
+        },
+        "ready": true,
+        "loadMs": 398,
+        "blank": false,
+        "frame": {
+          "lit": 0.854,
+          "meanLuma": 33,
+          "stdLuma": 48,
+          "motion": 11.71
+        },
+        "loaded": {
+          "totalKB": 6998.6,
+          "jsKB": 6998.6,
+          "requests": 47
+        },
+        "fps": 60,
+        "p95FrameMs": 16.7,
+        "pageErrors": [],
+        "probes": {
+          "portal": {
+            "name": "portal",
+            "checks": {
+              "portalActive": true,
+              "particlesLive": true,
+              "timeAdvances": true,
+              "animated": true
+            },
+            "notes": {
+              "particleCount": 209,
+              "diff": 7.217230902777778
+            },
+            "passed": 4,
+            "total": 4
+          }
+        }
+      },
+      "followup": {
+        "build": {
+          "ok": true,
+          "ms": 15621,
+          "log": ""
+        },
+        "size": {
+          "totalKB": 14995,
+          "jsKB": 11874.5,
+          "jsGzipKB": 3760.7,
+          "assetKB": 3119.9,
+          "scaffoldKB": 40165.4,
+          "files": 162
+        },
+        "ready": true,
+        "loadMs": 276,
+        "blank": false,
+        "frame": {
+          "lit": 0.852,
+          "meanLuma": 37.6,
+          "stdLuma": 55.7,
+          "motion": 11.27
+        },
+        "loaded": {
+          "totalKB": 6999.5,
+          "jsKB": 6999.5,
+          "requests": 46
+        },
+        "fps": 60,
+        "p95FrameMs": 16.7,
+        "pageErrors": [],
+        "probes": {
+          "portal-followup": {
+            "name": "portal-followup",
+            "checks": {
+              "closeButton": true,
+              "closes": true,
+              "labelSwitches": true,
+              "reopens": true
+            },
+            "notes": {},
+            "passed": 4,
+            "total": 4
+          },
+          "portal": {
+            "name": "portal",
+            "checks": {
+              "portalActive": true,
+              "particlesLive": true,
+              "timeAdvances": true,
+              "animated": true
+            },
+            "notes": {
+              "particleCount": 210,
+              "diff": 7.18703125
+            },
+            "passed": 4,
+            "total": 4
+          }
+        }
+      }
+    }
+  },
+  "e1-652-sigshot-t104-aura-r3": {
+    "runId": "e1-652-sigshot-t104-aura-r3",
+    "arm": "aura",
+    "task": 104,
+    "phases": {
+      "main": {
+        "build": {
+          "ok": true,
+          "ms": 15139,
+          "log": ""
+        },
+        "size": {
+          "totalKB": 14610.8,
+          "jsKB": 11490.4,
+          "jsGzipKB": 3651.2,
+          "assetKB": 3119.9,
+          "scaffoldKB": 40165.4,
+          "files": 167
+        },
+        "ready": true,
+        "loadMs": 239,
+        "blank": false,
+        "frame": {
+          "lit": 0.962,
+          "meanLuma": 115.9,
+          "stdLuma": 44.2,
+          "motion": 9.58
+        },
+        "loaded": {
+          "totalKB": 6234.1,
+          "jsKB": 6234.1,
+          "requests": 43
+        },
+        "fps": 60,
+        "p95FrameMs": 16.8,
+        "pageErrors": [],
+        "probes": {
+          "stacker": {
+            "name": "stacker",
+            "checks": {
+              "startsPlaying": true,
+              "dropStacks": true,
+              "gameEnds": true,
+              "hudShowsScore": true,
+              "restartResets": true
+            },
+            "notes": {
+              "bestHeight": 2,
+              "endStatus": "lost"
+            },
+            "passed": 5,
+            "total": 5
+          }
+        }
+      },
+      "followup": {
+        "build": {
+          "ok": true,
+          "ms": 15407,
+          "log": ""
+        },
+        "size": {
+          "totalKB": 14610.9,
+          "jsKB": 11490.5,
+          "jsGzipKB": 3651.4,
+          "assetKB": 3119.9,
+          "scaffoldKB": 40165.4,
+          "files": 167
+        },
+        "ready": true,
+        "loadMs": 212,
+        "blank": false,
+        "frame": {
+          "lit": 0.962,
+          "meanLuma": 116.9,
+          "stdLuma": 45.1,
+          "motion": 10
+        },
+        "loaded": {
+          "totalKB": 6234.3,
+          "jsKB": 6234.3,
+          "requests": 42
+        },
+        "fps": 60,
+        "p95FrameMs": 16.7,
+        "pageErrors": [],
+        "probes": {
+          "stacker-followup": {
+            "name": "stacker-followup",
+            "checks": {
+              "pPauses": true,
+              "hudSaysPaused": true,
+              "pausedIgnoresDrop": true,
+              "pausedFreezesSlab": true,
+              "pResumes": true
+            },
+            "notes": {
+              "frozen": 0.0030367476851851853
+            },
+            "passed": 5,
+            "total": 5
+          },
+          "stacker": {
+            "name": "stacker",
+            "checks": {
+              "startsPlaying": true,
+              "dropStacks": true,
+              "gameEnds": true,
+              "hudShowsScore": true,
+              "restartResets": true
+            },
+            "notes": {
+              "bestHeight": 2,
+              "endStatus": "lost"
+            },
+            "passed": 5,
+            "total": 5
+          }
+        }
+      }
+    }
+  },
+  "e1-652-sigshot-t106-aura-r3": {
+    "runId": "e1-652-sigshot-t106-aura-r3",
+    "arm": "aura",
+    "task": 106,
+    "phases": {
+      "main": {
+        "build": {
+          "ok": true,
+          "ms": 16581,
+          "log": ""
+        },
+        "size": {
+          "totalKB": 14590.3,
+          "jsKB": 11469.9,
+          "jsGzipKB": 3654.3,
+          "assetKB": 3119.9,
+          "scaffoldKB": 40165.4,
+          "files": 174
+        },
+        "ready": true,
+        "loadMs": 296,
+        "blank": false,
+        "frame": {
+          "lit": 0.984,
+          "meanLuma": 174.3,
+          "stdLuma": 47.6,
+          "motion": 5.85
+        },
+        "loaded": {
+          "totalKB": 5611.4,
+          "jsKB": 5611.4,
+          "requests": 39
+        },
+        "fps": 60,
+        "p95FrameMs": 16.8,
+        "pageErrors": [],
+        "probes": {
+          "materials": {
+            "name": "materials",
+            "checks": {
+              "threeSpheresNamed": true,
+              "keyLightDrifts": true
+            },
+            "notes": {
+              "names": [
+                "glass",
+                "metal",
+                "fabric"
+              ]
+            },
+            "passed": 2,
+            "total": 2
+          }
+        }
+      },
+      "followup": {
+        "build": {
+          "ok": true,
+          "ms": 17123,
+          "log": ""
+        },
+        "size": {
+          "totalKB": 14590.7,
+          "jsKB": 11470.4,
+          "jsGzipKB": 3654.6,
+          "assetKB": 3119.9,
+          "scaffoldKB": 40165.4,
+          "files": 174
+        },
+        "ready": true,
+        "loadMs": 289,
+        "blank": false,
+        "frame": {
+          "lit": 0.983,
+          "meanLuma": 172.8,
+          "stdLuma": 47.3,
+          "motion": 9.82
+        },
+        "loaded": {
+          "totalKB": 5611.8,
+          "jsKB": 5611.8,
+          "requests": 38
+        },
+        "fps": 60,
+        "p95FrameMs": 16.8,
+        "pageErrors": [],
+        "probes": {
+          "materials-followup": {
+            "name": "materials-followup",
+            "checks": {
+              "nullBeforeKey": true,
+              "key2SelectsMetal": true,
+              "key3SelectsFabric": true,
+              "key1SelectsGlass": true
+            },
+            "notes": {},
+            "passed": 4,
+            "total": 4
+          },
+          "materials": {
+            "name": "materials",
+            "checks": {
+              "threeSpheresNamed": true,
+              "keyLightDrifts": true
+            },
+            "notes": {
+              "names": [
+                "glass",
+                "metal",
+                "fabric"
+              ]
+            },
+            "passed": 2,
+            "total": 2
+          }
+        }
+      }
+    }
+  },
+  "e1-652-sigshot-t109-aura-r3": {
+    "runId": "e1-652-sigshot-t109-aura-r3",
+    "arm": "aura",
+    "task": 109,
+    "phases": {
+      "main": {
+        "build": {
+          "ok": true,
+          "ms": 15900,
+          "log": ""
+        },
+        "size": {
+          "totalKB": 15007.8,
+          "jsKB": 11887.5,
+          "jsGzipKB": 3763.1,
+          "assetKB": 3119.9,
+          "scaffoldKB": 40165.4,
+          "files": 168
+        },
+        "ready": true,
+        "loadMs": 551,
+        "blank": false,
+        "frame": {
+          "lit": 0.254,
+          "meanLuma": 16.6,
+          "stdLuma": 45.8,
+          "motion": 5.99
+        },
+        "loaded": {
+          "totalKB": 6558.3,
+          "jsKB": 6558.3,
+          "requests": 44
+        },
+        "fps": 55.7,
+        "p95FrameMs": 33.3,
+        "pageErrors": [],
+        "probes": {
+          "product": {
+            "name": "product",
+            "checks": {
+              "clearcoatState": true,
+              "turntableTurns": true,
+              "turntableRate": true,
+              "animated": true
+            },
+            "notes": {
+              "degPerSec": 20.1,
+              "diff": 4.741863425925926
+            },
+            "passed": 4,
+            "total": 4
+          }
+        }
+      },
+      "followup": {
+        "build": {
+          "ok": true,
+          "ms": 17342,
+          "log": ""
+        },
+        "size": {
+          "totalKB": 15008.8,
+          "jsKB": 11888.4,
+          "jsGzipKB": 3763.5,
+          "assetKB": 3119.9,
+          "scaffoldKB": 40165.4,
+          "files": 168
+        },
+        "ready": true,
+        "loadMs": 509,
+        "blank": false,
+        "frame": {
+          "lit": 0.27,
+          "meanLuma": 21.9,
+          "stdLuma": 55.8,
+          "motion": 7.1
+        },
+        "loaded": {
+          "totalKB": 6559.3,
+          "jsKB": 6559.3,
+          "requests": 43
+        },
+        "fps": 53.3,
+        "p95FrameMs": 33.3,
+        "pageErrors": [],
+        "probes": {
+          "product-followup": {
+            "name": "product-followup",
+            "checks": {
+              "startsRed": true,
+              "blueButton": true,
+              "frameShiftsBlue": true,
+              "blackButton": true,
+              "redRestores": true
+            },
+            "notes": {
+              "blueMinusRedBefore": 7.652261284722222,
+              "blueMinusRedAfter": 13.709210069444444
+            },
+            "passed": 5,
+            "total": 5
+          },
+          "product": {
+            "name": "product",
+            "checks": {
+              "clearcoatState": true,
+              "turntableTurns": true,
+              "turntableRate": true,
+              "animated": true
+            },
+            "notes": {
+              "degPerSec": 19.9,
+              "diff": 5.502761863425926
+            },
+            "passed": 4,
+            "total": 4
+          }
+        }
+      }
+    }
+  }
+}

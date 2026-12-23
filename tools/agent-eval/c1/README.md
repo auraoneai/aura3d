@@ -118,3 +118,13 @@ arms cost about 3.5x the table (total about $240). Render screenshots add about 
 they are the newest. Wall time at concurrency 6: about 1.5 h of agent sessions (about 25 s per turn, plus about 10-15 s
 per `render`), about 1-1.5 h of serial real-GPU scoring (about 40 s per run in the dry run, longer for the solar and
 stacker probes), about 45 min of judging: about 3.5-4 h in total.
+
+## E1 A/B on 6.5.1 (2026-12-23): exact signatures plus a screenshot on every render
+
+Spec, runner and rule: [`ab-652/`](ab-652/SPEC.md). Numbers, scores, judge answers and frames: `evidence/e1-652/ab/`.
+Result: **not shipped**. Over 15 runs per arm, median turns fell from 29 to 21 and median input tokens from 1.30M to 807K,
+lower on 5 of 5 tasks, and the test arm won 9 of 15 blind pairs (mean rubric 3.53 against 3.36). But 14 of 15 test runs
+passed every main check against 15 of 15 for the baseline, and the rule fixed beforehand allows no loss. The miss is
+`dropStacks` on one stacker run: the probe presses Space at fixed times, and the first press came while the slab was past
+the tower's edge. A repeat needs a stacker probe that waits for overlap, chosen before the runs.
+On a shared machine set `AGENT_EVAL_GPU_LOCK`: the scorer then opens Chrome only while it holds the lock.

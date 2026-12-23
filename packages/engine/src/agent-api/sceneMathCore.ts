@@ -66,6 +66,25 @@ const cssFraction = (text: string | undefined, unit = 1): number => text === und
 /** Degrees per CSS angle unit. */
 const ANGLE_UNITS: Readonly<Record<string, number>> = { "": 1, deg: 1, turn: 360, grad: 0.9, rad: 180 / Math.PI };
 
+let cssProbe: OffscreenCanvasRenderingContext2D | undefined;
+/**
+ * Any other CSS colour (the rest of the 148 names, `oklch()`, `hwb()`, `color()`), read back from the browser's own parser:
+ * the full parser (`color.ts`) loads after the first scene is authored. Undefined for an invalid value or without a canvas.
+ */
+function browserSrgb(input: string): Rgba | undefined {
+  if (typeof OffscreenCanvas > "u" || input === "currentcolor") return;
+  const probe = cssProbe ??= new OffscreenCanvas(1, 1).getContext("2d")!;
+  probe.fillStyle = "#010203";
+  probe.fillStyle = input;
+  const css = probe.fillStyle;
+  // An invalid value leaves the marker. sRGB reads back as hex; a wide-gamut form is drawn and its pixel read.
+  if (css === "#010203") return;
+  if (css[0] === "#") return parseMinimalSrgb(css);
+  probe.clearRect(0, 0, 1, 1);
+  probe.fillRect(0, 0, 1, 1);
+  return [...probe.getImageData(0, 0, 1, 1).data].map((v) => v / 255) as unknown as Rgba;
+}
+
 export function parseMinimalSrgb(color: string | number): Rgba {
   if (typeof color === "number" && Number.isFinite(color) && color >= 0) return unpackRgba(color, color > 0xffffff ? 4 : 3);
   const input = typeof color === "string" ? color.trim().toLowerCase() : "";
@@ -88,6 +107,8 @@ export function parseMinimalSrgb(color: string | number): Rgba {
     }
     if ([...rgb, alpha].every(Number.isFinite)) return [...rgb, alpha] as unknown as Rgba;
   }
+  const rgba = browserSrgb(input);
+  if (rgba) return rgba;
   throw createColorParseError(color);
 }
 

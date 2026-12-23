@@ -16,14 +16,23 @@ const app = mounts[name]("#app");
 w.__app = app;
 w.__BRIDGE_STATE__ = "awaiting-ready";
 let clock = 0;
-app.onFrame((frame: { readonly time?: number }) => { if (typeof frame.time === "number") clock = frame.time; });
+let engineFrames = 0;
+app.onFrame((frame: { readonly time?: number }) => { engineFrames += 1; if (typeof frame.time === "number") clock = frame.time; });
+// A canvas that is still blank has shaders compiling: pausing it would freeze a black page.
+const drawn = (): boolean => {
+  const canvas = document.querySelector("canvas");
+  if (!canvas) return false;
+  const probe = new OffscreenCanvas(8, 8).getContext("2d")!;
+  probe.drawImage(canvas, 0, 0, 8, 8);
+  return probe.getImageData(0, 0, 8, 8).data.some((v, i) => i % 4 !== 3 && v > 0);
+};
 // No top-level await: a TLA entry plus the engine's shared chunks can stall module evaluation in the built page.
 void app.ready().then(() => {
   w.__BRIDGE_STATE__ = "ready";
   let frames = 0;
   const tick = () => {
     frames += 1;
-    if (frames < settle) { requestAnimationFrame(tick); return; }
+    if (engineFrames < settle || !(drawn() || frames > settle + 600)) { requestAnimationFrame(tick); return; }
     // Freeze on this frame and publish its clock, so capture.mjs can pose the three.js original at the same instant.
     const state = (app.nodes.get(name) as { animation?: { animationState?: () => { activeActions?: readonly { clip: string; time: number }[] } | undefined } } | undefined)?.animation?.animationState?.();
     app.pause();

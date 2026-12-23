@@ -191,7 +191,14 @@ export function describeExport(entry: string, dotted: string): ExportDetail | { 
   const signature = type.getCallSignatures()[0];
   const param = signature?.getParameters()[0];
   if (param && !detailMembers) {
-    const paramType = checker.getNonNullableType(checker.getTypeOfSymbol(param));
+    let paramType = checker.getNonNullableType(checker.getTypeOfSymbol(param));
+    // A destructured-rest declaration (`(...args: [options?: Spec])`, how tsc emits `({ a, ...rest }: Spec = {})`) is a
+    // tuple: its keys are the array's own members, not the options. Read the first tuple element instead.
+    const isTuple = (t: ts.Type): t is ts.TypeReference => !!(t.flags & ts.TypeFlags.Object) && !!((t as ts.ObjectType).objectFlags & ts.ObjectFlags.Reference) && !!((t as ts.TypeReference).target.objectFlags & ts.ObjectFlags.Tuple);
+    if (isTuple(paramType)) {
+      const first = checker.getTypeArguments(paramType)[0];
+      if (first) paramType = checker.getNonNullableType(first);
+    }
     const props = paramType.flags & ts.TypeFlags.Object || paramType.isIntersection() ? checker.getPropertiesOfType(paramType) : [];
     if (props.length) options = props.slice(0, 80).map((p) => ({ name: p.name, type: oneLine(checker.typeToString(checker.getTypeOfSymbol(p)), 120), ...(docOf(p) ? { doc: docOf(p)! } : {}) }));
   }
