@@ -4,8 +4,8 @@
  * The mask depth needs nothing but clip positions, yet a stage dressed with dozens of small props costs one draw each,
  * every frame. A participant that has not changed for `STILL_FRAMES` frames is copied, in world space, into a merged
  * position-only geometry; every later frame the copies are compared with their sources (same geometry and revisions,
- * matrices, instances, material) and the merged draw replaces the single ones while all of them still match. Anything
- * that differs, or leaves the scene, drops the merged geometry at once and the frame draws item by item.
+ * matrices, instances, material) and the merged draw replaces the single ones that still match. A copy whose source
+ * differs, or has left the scene, is taken out in that very frame, and a source that is there again draws on its own.
  */
 import type { RenderItem } from "../contracts/renderItem";
 import { Geometry } from "../Geometry";
@@ -37,11 +37,13 @@ interface Pending {
   readonly entries: readonly ContactStaticTrack[];
   readonly items: readonly RenderItem[];
   next: number;
+  /** First vertex of each finished copy in its group. */
+  readonly first: number[];
   readonly groups: { readonly back: Copy; readonly none: Copy };
 }
 
-/** Longest wait between two builds of a scene whose copies keep changing. */
-const MAX_WAIT_FRAMES = 960;
+/** A geometry whose copies had to be withdrawn must stay still twice as long each time, up to this many doublings. */
+const MAX_DOUBLINGS = 6;
 
 type Bounds = NonNullable<ReturnType<typeof itemWorldBounds>>;
 
@@ -57,6 +59,7 @@ export interface ContactStaticTrack {
   /** Consecutive frames it has been seen unchanged. */
   still: number;
   readonly bounds: Bounds | null;
+  readonly vertices: number;
   /** Frame this participant was last seen in, was proven to belong in the mask depth, or was left out as irrelevant. */
   seen: number;
   proven: number;
@@ -64,6 +67,8 @@ export interface ContactStaticTrack {
   /** The build that holds a copy, and its place there. */
   member: number;
   slot: number;
+  /** First vertex of the copy in its group. */
+  first: number;
 }
 
 const IDENTITY = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
@@ -99,11 +104,11 @@ export class ContactStaticDepth {
   private frame = 0;
   private build = 0;
   private members: ContactStaticTrack[] = [];
-  private merged: { readonly geometry: Geometry; readonly item: RenderItem }[] = [];
-  private nextBuild = 0;
+  private merged: { readonly cullMode: "back" | "none"; readonly geometry: Geometry; readonly item: RenderItem }[] = [];
   private builtAt = 0;
+  private nextPlan = 0;
+  private readonly moves = new WeakMap<Geometry, number>();
   private pending: Pending | undefined;
-  private wait = CONTACT_STATIC_STILL_FRAMES;
 
   /** Start a frame; `track` every participant of it before `resolve`. */
   begin(): void {
@@ -141,7 +146,7 @@ export class ContactStaticDepth {
     }
     const entry: ContactStaticTrack = {
       geometry, material: item.material, cullMode, frontFace, positionRevision, indexRevision, matrix: Float64Array.from(matrix),
-      instances: instances ? Float32Array.from(instances) : null, still: 0, bounds: itemWorldBounds(item), seen: this.frame, proven: 0, skipped: 0, member: -1, slot: 0
+      instances: instances ? Float32Array.from(instances) : null, still: 0, bounds: itemWorldBounds(item), vertices: geometry.getAttributeBuffer("position").vertexCount, seen: this.frame, proven: 0, skipped: 0, member: -1, slot: 0, first: 0
     };
     if (free < 0) list.push(entry); else list[free] = entry;
     return entry;
@@ -164,18 +169,31 @@ export class ContactStaticDepth {
    */
   resolve(items: readonly RenderItem[], entries: readonly (ContactStaticTrack | undefined)[], outOfView: (bounds: Bounds) => boolean): readonly RenderItem[] {
     for (const entry of entries) if (entry) entry.proven = this.frame;
-    if (this.merged.length > 0 && !this.members.every((entry) => entry.seen === this.frame
-      ? entry.proven === this.frame || entry.skipped === this.frame : entry.bounds !== null && outOfView(entry.bounds))) {
-      this.release();
-      this.wait = Math.min(MAX_WAIT_FRAMES, this.wait * 2);
-      this.nextBuild = this.frame + this.wait;
+    for (const entry of this.members) {
+      if (entry.member !== this.build || (entry.seen === this.frame ? entry.proven === this.frame || entry.skipped === this.frame
+        : entry.bounds !== null && outOfView(entry.bounds))) continue;
+      this.withdraw(entry);
     }
     if (this.pending) this.copy(this.pending);
-    else if (this.frame >= this.nextBuild && this.frame % 8 === 0) this.plan(items, entries);
+    else if (this.frame >= this.nextPlan && this.frame % 8 === 0) this.plan(items, entries);
     if (this.merged.length === 0) return items;
     const out: RenderItem[] = this.merged.map(({ item }) => item);
     for (let i = 0; i < items.length; i += 1) if (entries[i]?.member !== this.build) out.push(items[i]!);
     return out;
+  }
+
+  /** Take one copy out: its vertices fall on one point, so it covers nothing; the other copies stay. */
+  private withdraw(entry: ContactStaticTrack): void {
+    const geometry = this.merged.find((part) => part.cullMode === (entry.cullMode === "none" ? "none" : "back"))!.geometry, vertices = geometry.vertexBuffer;
+    const start = entry.first * 3, size = entry.vertices * (entry.instances ? entry.instances.length / 16 : 1) * 3;
+    vertices.floats.fill(0, start, start + size);
+    vertices.markUpdateRange(start * 4, size * 4);
+    entry.member = -1;
+    this.moved(entry);
+  }
+
+  private moved(entry: ContactStaticTrack): void {
+    this.moves.set(entry.geometry, Math.min(MAX_DOUBLINGS, (this.moves.get(entry.geometry) ?? 0) + 1));
   }
 
   /** Choose what the next merged geometry holds. The current one stays in use until the new one is complete. */
@@ -184,7 +202,7 @@ export class ContactStaticDepth {
     const picked: number[] = [], counts = { back: [0, 0], none: [0, 0] } as Record<"back" | "none", [number, number]>;
     for (let i = 0; i < items.length; i += 1) {
       const entry = entries[i], item = items[i]!;
-      if (!entry || entry.still < CONTACT_STATIC_STILL_FRAMES || !mergeable(item)) continue;
+      if (!entry || entry.still < CONTACT_STATIC_STILL_FRAMES * 2 ** (this.moves.get(entry.geometry) ?? 0) || !mergeable(item)) continue;
       const geometry = item.geometry, instances = item.instanceTransforms ? item.instanceTransforms.length / 16 : 1;
       const size = geometry.getAttributeBuffer("position").vertexCount;
       if (vertices + size * instances > MAX_VERTICES) continue;
@@ -197,7 +215,7 @@ export class ContactStaticDepth {
     }
     if (fresh < CONTACT_STATIC_MIN_ITEMS && (fresh === 0 || picked.length < 2 || this.frame - this.builtAt < LATE_FRAMES)) return;
     const room = ([size, count]: [number, number]): Copy => ({ positions: new Float32Array(size * 3), indices: new Uint32Array(count), vertices: 0, count: 0 });
-    this.pending = { entries: picked.map((i) => entries[i]!), items: picked.map((i) => items[i]!), next: 0, groups: { back: room(counts.back), none: room(counts.none) } };
+    this.pending = { entries: picked.map((i) => entries[i]!), items: picked.map((i) => items[i]!), next: 0, first: [], groups: { back: room(counts.back), none: room(counts.none) } };
   }
 
   private copy(pending: Pending): void {
@@ -208,12 +226,14 @@ export class ContactStaticDepth {
       const mesh = entry.seen === this.frame && current(entry) ? readCasterMesh(item, null, this, this.frame) : null;
       if (!mesh) {
         this.pending = undefined;
-        this.nextBuild = this.frame + this.wait;
+        this.moved(entry);
+        this.nextPlan = this.frame + CONTACT_STATIC_STILL_FRAMES;
         return;
       }
       const count = entry.instances ? entry.instances.length / 16 : 1, cull = entry.cullMode;
       const group = pending.groups[cull === "none" ? "none" : "back"], frontFace = entry.frontFace;
       const p = mesh.positions, a = mesh.indices;
+      pending.first.push(group.vertices);
       for (let n = 0; n < count; n += 1) {
         const world = entry.instances ? multiplyInto(entry.matrix, entry.instances, n * 16) : entry.matrix;
         const base = group.vertices;
@@ -241,19 +261,18 @@ export class ContactStaticDepth {
 
   private finish(pending: Pending): void {
     this.release();
-    this.nextBuild = this.frame + this.wait;
     this.builtAt = this.frame;
     // Every source must match this very frame; `resolve` checks the following ones.
     if (!pending.entries.every((entry) => entry.seen === this.frame && entry.proven === this.frame && current(entry))) return;
     this.members = [...pending.entries];
-    this.members.forEach((entry, slot) => { entry.member = this.build; entry.slot = slot; });
+    this.members.forEach((entry, slot) => { entry.member = this.build; entry.slot = slot; entry.first = pending.first[slot]!; });
     for (const cullMode of ["back", "none"] as const) {
       const { positions, indices } = pending.groups[cullMode];
       if (indices.length === 0) continue;
       const vertices = new VertexBuffer(VertexFormat.P3, positions.length / 3);
       vertices.floats.set(positions);
       const geometry = new Geometry(vertices, new IndexBuffer(indices, positions.length / 3));
-      this.merged.push({ geometry, item: { label: `contact-static-${cullMode}`, geometry, material: new UnlitMaterial({ name: `contact-static-${cullMode}`, color: [1, 1, 1, 1], renderState: { cullMode } }) } });
+      this.merged.push({ cullMode, geometry, item: { label: `contact-static-${cullMode}`, geometry, material: new UnlitMaterial({ name: `contact-static-${cullMode}`, color: [1, 1, 1, 1], renderState: { cullMode } }) } });
     }
   }
 

@@ -123,31 +123,59 @@ describe("one draw for unmoving participants", () => {
     expect(merged.bounds.max[0]).toBeCloseTo(7, 5);
   });
 
-  it("drops the merged draw in the very frame one of its sources moves, changes or goes away", () => {
+  /** World x of every triangle the merged draw still covers (a withdrawn copy has only zero-area ones). */
+  const covered = (item: RenderItem): Set<number> => {
+    const p = item.geometry.vertexBuffer.floats, index = item.geometry.indexBuffer!.data, out = new Set<number>();
+    for (let t = 0; t < index.length; t += 3) {
+      const [a, b, c] = [index[t]! * 3, index[t + 1]! * 3, index[t + 2]! * 3];
+      const u = [0, 1, 2].map((k) => p[b + k]! - p[a + k]!), v = [0, 1, 2].map((k) => p[c + k]! - p[a + k]!);
+      if (Math.hypot(u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!) > 1e-9) for (const k of [a, b, c]) out.add(Math.round((p[k]! + 7) / 1.5 * 3) / 3);
+    }
+    return out;
+  };
+
+  it("takes a copy out in the very frame its source moves, changes or goes away, and keeps the others", () => {
     for (const change of ["move", "remove", "edit"] as const) {
       const statics = new ContactStaticDepth(), items = props();
       const own = Geometry.litCube(1);
       items[3] = { ...items[3]!, geometry: own };
-      expect(settle(statics, items)).toHaveLength(1);
+      expect(covered(settle(statics, items)[0]!)).toContain(3 + 1 / 3);
       if (change === "move") items[3] = at(items[3]!.modelMatrix![12]!, 0.01, 0, { geometry: own });
       if (change === "remove") items.splice(3, 1);
       if (change === "edit") own.vertexBuffer.setAttribute(0, "position", [9, 9, 9]);
       const out = run(statics, items);
-      expect(out.map((item) => item.label).some((label) => label!.startsWith("contact-static")), change).toBe(false);
-      expect(out).toHaveLength(items.length);
+      expect(out, change).toHaveLength(change === "remove" ? 1 : 2);
+      expect(covered(out[0]!), change).not.toContain(3 + 1 / 3);
+      expect(covered(out[0]!), change).toContain(4 + 1 / 3);
+      if (change !== "remove") expect(out[1]).toBe(items[3]);
     }
   });
 
-  it("keeps it while a source is off screen or cannot matter, and drops it when a source stops qualifying", () => {
+  it("a source that rests and moves again must rest longer before it is copied again", () => {
+    const statics = new ContactStaticDepth(), items = props(), own = Geometry.litCube(1);
+    items.push(at(0, 4, 0, { geometry: own }));
+    expect(settle(statics, items)).toHaveLength(1);
+    items[10] = at(0, 5, 0, { geometry: own });
+    let single = 0;
+    for (let i = 0; i < 300; i += 1) single += run(statics, items).length === 2 ? 1 : 0;
+    // Drawn on its own until it is worth a new build, then copied again.
+    expect(single).toBeGreaterThan(2 * CONTACT_STATIC_STILL_FRAMES);
+    expect(run(statics, items)).toHaveLength(1);
+  });
+
+  it("keeps it while a source is off screen or cannot matter, and withdraws a source that stops qualifying", () => {
     const statics = new ContactStaticDepth(), items = props();
     expect(settle(statics, items)).toHaveLength(1);
     // The renderer culled the first one: allowed while its place is out of view.
     expect(run(statics, items.slice(1), (bounds) => bounds.min[0]! > -7)).toHaveLength(1);
     expect(run(statics, items, undefined, [items[2]!])).toHaveLength(1);
-    // Seen and relevant, but refused by the depth proof this frame.
+    // Seen and relevant, but refused by the depth proof this frame: its copy goes, and it is not drawn either.
     statics.begin();
     const tracks = items.map((item) => statics.track(item));
-    expect(statics.resolve(items.slice(1), tracks.slice(1), () => false)).toHaveLength(9);
+    const out = statics.resolve(items.slice(1), tracks.slice(1), () => false);
+    expect(out).toHaveLength(1);
+    expect(covered(out[0]!)).not.toContain(1 / 3);
+    expect(covered(out[0]!)).toContain(1 + 1 / 3);
   });
 
   it("copies a large mesh over several frames, keeps single draws meanwhile, and starts over when a source moves", () => {
