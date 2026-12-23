@@ -1473,6 +1473,8 @@ fn generatedAdvancedIrradiance(world: vec3f, normal: vec3f, global: vec3f) -> ve
   // WebGPU framebuffer Y grows down, so its world-position dpdy reverses the
   // GLSL derivative. Swap the cross operands to retain the same flat normal.
   const premultiplied = f.features[SOURCE_PREMULTIPLIED] === true;
+  // The shaded colour is already floored; a wide-gamut one keeps the negative components it is allowed.
+  const kept = `clamp(color, vec3f(${f.features[WIDE_GAMUT_COLOR] === true ? "-65504.0" : "0.0"}), vec3f(65504.0))`;
   const fragment = `${f.features[ALPHA_HASH] ? ALPHA_HASH_WGSL : ""}
 ${f.shadows.contact ? CONTACT_MATERIAL_STRUCT : MATERIAL_STRUCT}\n${FRAME_STRUCT}\n${textureDecls}\n${PHYSICAL_LIGHTING_WGSL}
 ${packedLoopColor ? PACKED_LOOP_PHYSICAL_WGSL : ""}
@@ -1988,11 +1990,11 @@ ${punctualShadows.replaceAll("light.radiance *=", "punctualShadow *=")}
   let ssrNormal = normalize((frame.view * vec4f(n, 0.0)).xyz) * (1.0 + ssrMetallic);
   let ssrDepth = clamp(-(frame.view * vec4f(input.worldPosition, 1.0)).z, 0.0, 65504.0);
   ${guide === "normal" ? guideReturn("vec4f(ssrNormal, ssrDepth)") : guide === "material" ? guideReturn("vec4f(ssrF0, roughness)")
-    : `return GeneratedSsrOutput(vec4f(clamp(color, vec3f(0.0), vec3f(65504.0)), alpha), vec4f(ssrNormal, ssrDepth), vec4f(ssrF0, roughness)${logDepth ? ", generatedLogFragmentDepth(input.worldPosition)" : ""});`}` : writesDepthCoverage
-    ? `return GeneratedDepthCoverageOutput(vec4f(clamp(color, vec3f(0.0), vec3f(65504.0)), alpha), vec4f(1.0, 0.0, 0.0, 0.0));` /* depth coverage rejects logarithmic depth (depthCoverageUnsupportedReason) */
+    : `return GeneratedSsrOutput(vec4f(${kept}, alpha), vec4f(ssrNormal, ssrDepth), vec4f(ssrF0, roughness)${logDepth ? ", generatedLogFragmentDepth(input.worldPosition)" : ""});`}` : writesDepthCoverage
+    ? `return GeneratedDepthCoverageOutput(vec4f(${kept}, alpha), vec4f(1.0, 0.0, 0.0, 0.0));` /* depth coverage rejects logarithmic depth (depthCoverageUnsupportedReason) */
     : logDepth
-      ? `return GeneratedLogDepthOutput(vec4f(${mode.outputSrgb ? encoded : "clamp(color, vec3f(0.0), vec3f(65504.0))"}${f.features[OUTPUT_PREMULTIPLIED] ? " * alpha" : ""}, alpha), generatedLogFragmentDepth(input.worldPosition));`
-      : `return vec4f(${mode.outputSrgb ? encoded : "clamp(color, vec3f(0.0), vec3f(65504.0))"}${f.features[OUTPUT_PREMULTIPLIED] ? " * alpha" : ""}, alpha);`}
+      ? `return GeneratedLogDepthOutput(vec4f(${mode.outputSrgb ? encoded : kept}${f.features[OUTPUT_PREMULTIPLIED] ? " * alpha" : ""}, alpha), generatedLogFragmentDepth(input.worldPosition));`
+      : `return vec4f(${mode.outputSrgb ? encoded : kept}${f.features[OUTPUT_PREMULTIPLIED] ? " * alpha" : ""}, alpha);`}
 }`;
   // A shared lobe slot samples its owner's texture and sampler (one sampled-texture binding for the pair).
   let sharedFragment = fragment;
