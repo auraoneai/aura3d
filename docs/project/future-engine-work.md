@@ -8,6 +8,11 @@ least 0.92 times what it was. Until then it stays behind a flag (`?backend=`, `?
 
 All numbers: one Apple M6 Mac, uncapped frame time, medians of alternating runs. No Windows, phone or headset GPU was tested.
 
+## Next feature release
+
+- **Publish the decal `texture`, `fade` and `fadeOut` options** of `app.effects.decal`. They work at run time and Aura Hoops
+  uses them, but they are not in the public types yet.
+
 ## Speed
 
 - **Iron Crown is still slower than on 6.4.2:** 1.06 to 1.14 in JavaScript per frame, 1.14 in uncapped frame time (1.17 on

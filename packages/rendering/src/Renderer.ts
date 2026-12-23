@@ -1,4 +1,5 @@
 import { depthOutputHook } from "./shaders/depthOutput";
+import { withoutReactiveMotion } from "./renderer/callOptions";
 import { OUTPUT_HOOK_FEATURE } from "./ShaderTemplateHooks";
 import type { ShaderGraphDocument, ShaderGraphTarget } from "./program/ShaderGraphCompiler";
 import type { TemporalFrameOptions, TemporalHistory } from "./TemporalHistory";
@@ -3451,7 +3452,10 @@ export class Renderer {
     const effect = (postprocess?.taa || postprocess?.motionBlur || undefined) as { readonly temporal?: import("./TemporalHistory").TemporalGpuBindings } | undefined;
     const bindings = effect?.temporal;
     if (!bindings?.v2 || !this.temporalHistory) return;
-    this.temporalHistory.renderDeferredMotion(bindings.velocity, multiSampled || !scene ? undefined : motionSceneDepth(this.device, scene, bindings.velocity, (width, height, storage) => this.ensureSceneDepthCopy(width, height, storage)), postReadsReactive(postprocess!, this.viewScopeId));
+    const history = this.temporalHistory;
+    const depth = multiSampled || !scene ? undefined : motionSceneDepth(this.device, scene, bindings.velocity, (width, height, storage) => this.ensureSceneDepthCopy(width, height, storage));
+    const draw = (): void => history.renderDeferredMotion(bindings.velocity, depth);
+    if (postReadsReactive(postprocess!, this.viewScopeId)) draw(); else withoutReactiveMotion(history, draw);
     if (scene) this.device.setRenderTarget(scene);
   }
 

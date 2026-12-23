@@ -25,8 +25,9 @@ import { labelLayerViewport } from "../WorldLabelRenderer.js";
 import { loadLabelBurnIn, prefetchLabelBurnIn } from "../lazy/labelBurnIn.js";
 import { normalizeCreateAppRendererOptions, resolveBackendOptions, resolveDrawingPathOptions } from "./rendererOptions.js";
 import { AuraWorkerError, collectWorkerTextureIds, createWorkerRenderer, snapshotWorkerPatchArgs, measureWorkerCanvas, readWorkerCanvasCssSize, supportsWorkerRendering, validateWorkerSceneGroups, workerCanvasTransferAttempted } from "./workerRuntime.js";
-import type { AuraWorkerFrameResult, AuraWorkerHostEndpoint, AuraWorkerInput, AuraWorkerAppOptions, AuraWorkerNodePatchOp, AuraWorkerRenderFlags } from "./workerProtocol.js";
-import { coalesceKey, type AuraWorkerAppCall } from "./workerPatch.js";
+import type { AuraWorkerHostEndpoint, AuraWorkerInput, AuraWorkerRenderFlags } from "./workerProtocol.js";
+import type { WorkerAppCall, WorkerAppOptions, WorkerAppRendererOptions, WorkerFrameResult, WorkerNodePatchOp } from "./workerInternalProtocol.js";
+import { coalesceKey, type AuraWorkerNodePatchOp } from "./workerPatch.js";
 import { isCoarsePointerDevice } from "../platform.js";
 import { normalizeOutputToneMapping } from "./toneMappingNames.js";
 import type { MountedPostSurface } from "../../contracts/post.js";
@@ -174,10 +175,10 @@ function cloneCameraSpec(camera: AuraCameraSpec | undefined): AuraCameraSpec | u
 
 /** The options the worker's app mounts with. Everything else runs on the page or is sent separately. */
 const WORKER_APP_OPTIONS = ["output", "quality", "performanceQuality", "effects", "lighting", "pixelRatio", "resize", "strict", "compat", "plainLook", "preserveDrawingBuffer", "accessibility"] as const;
-function workerAppOptions(options: AuraCreateAppOptions): AuraWorkerAppOptions {
+function workerAppOptions(options: AuraCreateAppOptions): WorkerAppOptions {
   const picked: Record<string, unknown> = {};
   for (const key of ["renderer", ...WORKER_APP_OPTIONS] as const) if (options[key] !== undefined) picked[key] = options[key];
-  return picked as AuraWorkerAppOptions;
+  return picked as WorkerAppOptions;
 }
 
 const MAX_PATCHES_IN_FLIGHT = 2;
@@ -341,18 +342,18 @@ export function createWorkerRootApp(
   };
   // 5.4: the worker sends its textured-material status when it changes (games wait on it before hiding a loader). Kept
   // even from frames presented while the host still settles the mount, since the worker sends each change once.
-  let workerTexturedMaterials: AuraWorkerFrameResult["texturedMaterials"];
+  let workerTexturedMaterials: WorkerFrameResult["texturedMaterials"];
   // 5.5.1: `diagnostics().fps` over the frames the worker presented (automatic and manual, not capture-only frames), on the
   // worker's own presentation clock when it reports one, so a busy host thread does not bunch the samples.
   const frameRate = createFrameRateMeter();
   let rendererInfo: AuraRendererInfo | undefined;
-  let workerReport: AuraWorkerFrameResult["report"];
+  let workerReport: WorkerFrameResult["report"];
   // Reads the diagnostics object of the scene mounted now.
   const overlay = !isOffscreenCanvas(canvas) && shouldRenderOverlay(options.diagnostics, authoredScene)
     ? createDiagnosticsOverlay(canvas as HTMLCanvasElement, new Proxy({} as typeof diagnostics, { get: (_target, key) => Reflect.get(diagnostics, key) as unknown }))
     : undefined;
   const hostNow = (): number => (typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : Date.now());
-  const present = (result: AuraWorkerFrameResult, advanceRuntime = true) => {
+  const present = (result: WorkerFrameResult, advanceRuntime = true) => {
     if (!disposed && Array.isArray(result?.texturedMaterials)) workerTexturedMaterials = result.texturedMaterials;
     if (disposed || mounting || lost || failure) return;
     const actual = backendOf(result?.backend);
@@ -456,7 +457,7 @@ export function createWorkerRootApp(
   let worker: ReturnType<typeof createWorkerRenderer>;
   try {
     const hostCoarsePointer = isCoarsePointerDevice();
-    worker = createWorkerRenderer({
+    const workerRendererOptions: WorkerAppRendererOptions = {
       canvas, worker: endpoint, scene: snapshot, renderer: rendererOptions, assets: options.assets, app: workerAppOptions(options), ...(renderFlags ? { flags: renderFlags } : {}),
       ...(hostCoarsePointer ? { coarsePointer: true } : {}),
       autoStart: options.autoStart, resize: options.resize, size: measureSize(), measureSize,
@@ -527,7 +528,8 @@ export function createWorkerRootApp(
       onInput: (input) => {
         if (!disposed) inputSnapshot = { pointers: input.pointers.map((pointer) => ({ ...pointer })), keys: [...input.keys], timestamp: input.timestamp };
       }
-    });
+    };
+    worker = createWorkerRenderer(workerRendererOptions);
   } catch (error) {
     try { endpoint?.terminate?.(); } catch {}
     if (!workerCanvasTransferAttempted(canvas)) return fallback(error);
@@ -657,7 +659,7 @@ export function createWorkerRootApp(
   let sceneReplacementsPending = 0;
   // 5.4: app-level calls (setOutput, post.setEffect/setEffectEnabled) ride the patch stream after the node ops.
   // They are not scene-scoped, so a scene replacement keeps them.
-  let appOps: AuraWorkerNodePatchOp[] = [];
+  let appOps: WorkerNodePatchOp[] = [];
   const appRequests = createWorkerModelHandles((op) => {
     if (disposed) return;
     appOps.push({ ...op, args: structuredClone(op.args) });
@@ -672,10 +674,10 @@ export function createWorkerRootApp(
       mirror.setCamera(currentCamera);
     }
   };
-  const queueAppCall = (call: AuraWorkerAppCall, args: readonly unknown[]): void => {
+  const queueAppCall = (call: WorkerAppCall, args: readonly unknown[]): void => {
     if (disposed) return;
     // Textures in app calls (an output LUT, an environment) outlive the scene, so they are known apart from its own.
-    const op: AuraWorkerNodePatchOp = { app: call, args: structuredClone(snapshotWorkerPatchArgs(args, appTextureIds)) };
+    const op: WorkerNodePatchOp = { app: call, args: structuredClone(snapshotWorkerPatchArgs(args, appTextureIds)) };
     const key = coalesceKey(op);
     if (key !== undefined) {
       for (let i = appOps.length - 1; i >= 0; i -= 1) {
@@ -692,7 +694,7 @@ export function createWorkerRootApp(
   const readRenderSource = isOffscreenCanvas(canvas) ? undefined : createWorkerRenderSourceReader(canvas as HTMLCanvasElement, appendError);
   let renderSourceDue = false;
   const nothingPending = (): boolean => mirror.pending === 0 && appOps.length === 0 && !renderSourceDue;
-  const drainPendingPatchOps = (): AuraWorkerNodePatchOp[] => {
+  const drainPendingPatchOps = (): WorkerNodePatchOp[] => {
     syncCameraIntoMirror();
     if (nothingPending()) return [];
     const ops = mirror.drain();
@@ -715,7 +717,7 @@ export function createWorkerRootApp(
     // Posted now (not when the queue reaches it) so ops always precede any
     // later scene replacement; earlier replacements are awaited above.
     // createWorkerRenderer always provides patch (optional only in the public interface type).
-    const sent = worker.patch!(ops);
+    const sent = worker.patch!(ops as readonly AuraWorkerNodePatchOp[]);
     patchesInFlight += 1;
     // Ops that coalesced while this patch was in flight go out as soon as it
     // returns, so the last changes arrive even when no further frame runs
@@ -756,7 +758,7 @@ export function createWorkerRootApp(
       requireRenderer();
       if (sceneReplacementsPending === 0) {
         const remaining = drainPendingPatchOps();
-        if (remaining.length > 0) await worker.patch!(remaining);
+        if (remaining.length > 0) await worker.patch!(remaining as readonly AuraWorkerNodePatchOp[]);
       }
       await worker.flushInput();
       const result = await worker.step(dt, (time + dt) * 1000);
@@ -1021,7 +1023,7 @@ export function createWorkerRootApp(
         requireRenderer();
         if (sceneReplacementsPending === 0) {
           const remaining = drainPendingPatchOps();
-          if (remaining.length > 0) await worker.patch!(remaining);
+          if (remaining.length > 0) await worker.patch!(remaining as readonly AuraWorkerNodePatchOp[]);
         }
         await worker.flushInput();
         requireRenderer();
@@ -1235,7 +1237,7 @@ function normalizedTier(options: AuraCreateAppOptions): AuraQualityTier {
 }
 
 /** `app.quality` on the page: calls go to the worker's controller, the tier follows its presented frames. */
-function createWorkerQuality(queue: (call: AuraWorkerAppCall, args: readonly unknown[]) => void, initial: AuraQualityTier): AuraQualityController & { follow(tier: AuraQualityTier | undefined): void } {
+function createWorkerQuality(queue: (call: WorkerAppCall, args: readonly unknown[]) => void, initial: AuraQualityTier): AuraQualityController & { follow(tier: AuraQualityTier | undefined): void } {
   let tier = initial;
   let overrides: Partial<AuraQualityTierSettings> | undefined;
   const listeners = new Set<Parameters<AuraQualityController["onChange"]>[0]>();

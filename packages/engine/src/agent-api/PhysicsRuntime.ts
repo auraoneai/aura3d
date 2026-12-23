@@ -81,7 +81,6 @@ export interface AuraBodyHandle {
   /** Move and zero velocity, for respawns and resets. */
   teleport(position: PhysicsVec3): this;
   wake(): this;
-  /** Stop and sleep. After a move, the body stays asleep where it was put until something moving touches it. */
   sleep(): this;
 }
 

@@ -496,7 +496,7 @@ describe("createAuraApp worker integration", () => {
       worker: { createWorker: f.createWorker }
     });
     await app.readyStrict();
-    const init = f.host.sent.find((message) => (message as { type?: string }).type === "init") as { app: Record<string, unknown> };
+    const init = f.host.sent.find((message) => (message as { type?: string }).type === "init") as unknown as { app: Record<string, unknown> };
     expect(init.app).toMatchObject({ strict: true, pixelRatio: 1.5 });
     app.setPixelRatio?.(1);
     app.cutCamera?.();

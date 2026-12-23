@@ -5,6 +5,7 @@
 import type { AuraRuntimeNodeRegistry, AuraSceneNode, AuraSceneSnapshot } from "../nodes/types.js";
 import { withShapedText } from "../nodes/text3d.js";
 import { AuraWorkerError } from "./workerError.js";
+import { WORKER_APP_MEMBER_CALLS, type WorkerAppCall, type WorkerNodePatchOp } from "./workerInternalProtocol.js";
 import { nodeHandleExtensionsAll } from "../../contracts/runtimeNodes.js";
 import { batchedStateFor, type BatchedMeshStateSnapshot } from "../nodes/batchedState.js";
 
@@ -44,14 +45,6 @@ export type AuraWorkerNodePatchOp =
   | { readonly batched: string; readonly state: BatchedMeshStateSnapshot }
   /** 5.4: an app-level runtime control replayed in the worker (see {@link WORKER_APP_CALLS}). */
   | { readonly app: AuraWorkerAppCall; readonly args: readonly unknown[] }
-  /** 6.5.2: uniform values the page wrote in place on a custom material of the scene (`forceField.hit()`). */
-  | { readonly uniforms: number; readonly values: Readonly<Record<string, unknown>> }
-  /** 6.5.2: a call on a world builder's handle (`grass.stamp`, `trail.stampTireRut`), replayed on the worker's record. */
-  | { readonly record: string; readonly call: string; readonly args: readonly unknown[] }
-  /** 6.5.2: a call on `handle.materials` / `handle.animation`, or a request to report their state. */
-  | import("./workerModelHandles.js").WorkerModelOp
-  /** 6.5.2: the draws of a page `attachRootRenderSource` this frame. */
-  | { readonly renderSource: import("./workerRenderSource.js").WorkerRenderSourceOp }
   /** 5.5.6: structural scene-graph additions/removals (`app.nodes.add` / `remove` / `clear`) replayed in order. */
   | { readonly structural: "add"; readonly node: AuraSceneNode; readonly options?: { readonly parent?: string } }
   | { readonly structural: "remove"; readonly id: string }
@@ -62,8 +55,7 @@ export type AuraWorkerNodePatchOp =
  * post-effect overrides, custom post passes, the atmosphere (fog, sky, wetness), runtime effects and the lighting environment. They apply to the worker renderer between frames, like node patches.
  */
 export const WORKER_APP_CALLS = [
-  "setOutput", "setPerformanceQuality", "setOutputOverlay", "setPixelRatio", "setClearColor", "cutCamera",
-  "quality.set", "quality.lock", "quality.unlock", "quality.forceRenderScale", "post.setEffect", "post.setEffectEnabled", "post.setQualityTier", "post.setPassUniform",
+  "setOutput", "post.setEffect", "post.setEffectEnabled", "post.setQualityTier", "post.setPassUniform",
   // `post.addPostPass` carries [token, pass]; the host's release posts `post.removePostPass` [token].
   "post.addPostPass", "post.removePostPass", "post.setChain", "post.addChain", "post.editChain",
   // `app.atmosphere` fog/sky/wetness: replayed into the worker's PRD-07 atmosphere (and again after a remount).
@@ -77,7 +69,7 @@ export const WORKER_APP_CALLS = [
   "lighting.updateProbe", "lighting.rebakeIrradiance"
 ] as const;
 export type AuraWorkerAppCall = (typeof WORKER_APP_CALLS)[number];
-const WORKER_APP_CALL_SET = new Set<string>(WORKER_APP_CALLS);
+const WORKER_APP_CALL_SET = new Set<string>([...WORKER_APP_CALLS, ...WORKER_APP_MEMBER_CALLS]);
 
 /** Worker-side target of a `texture` op (see workerRuntime.ts). */
 export interface AuraWorkerPatchTextureTarget {
@@ -107,7 +99,7 @@ export function markWorkerOwnedBuffer(buffer: ArrayBufferLike | undefined): void
 }
 
 /** Collect unique patch-owned `ArrayBuffer`s safe to pass in the `postMessage` transfer list. */
-export function collectWorkerPatchTransferables(ops: readonly AuraWorkerNodePatchOp[]): Transferable[] {
+export function collectWorkerPatchTransferables(ops: readonly WorkerNodePatchOp[]): Transferable[] {
   const seen = new Set<ArrayBuffer>();
   const addView = (view: unknown): void => {
     if (!ArrayBuffer.isView(view)) return;
@@ -150,7 +142,7 @@ export function collectWorkerPatchTransferables(ops: readonly AuraWorkerNodePatc
 }
 
 /** Absolute writes: a later op with the same key makes an earlier one redundant. */
-export function coalesceKey(op: AuraWorkerNodePatchOp): string | undefined {
+export function coalesceKey(op: WorkerNodePatchOp): string | undefined {
   if ("camera" in op) return "camera";
   if ("uniforms" in op || "record" in op || "renderSource" in op) return undefined;
   if ("model" in op) {
@@ -218,12 +210,12 @@ export function coalesceKey(op: AuraWorkerNodePatchOp): string | undefined {
  * attempted; the first failure is rethrown (recoverable) after the rest ran,
  * so one stale id does not drop a whole frame of movement.
  */
-export function applyWorkerNodePatch(registry: AuraRuntimeNodeRegistry | undefined, scene: AuraSceneSnapshot | undefined, ops: readonly AuraWorkerNodePatchOp[],
+export function applyWorkerNodePatch(registry: AuraRuntimeNodeRegistry | undefined, scene: AuraSceneSnapshot | undefined, ops: readonly WorkerNodePatchOp[],
   textures?: (id: string) => AuraWorkerPatchTextureTarget | undefined,
-  appCall?: (call: AuraWorkerAppCall, args: readonly unknown[]) => void,
-  handleStructure?: (registry: AuraRuntimeNodeRegistry, op: Extract<AuraWorkerNodePatchOp, { structural: string }>) => boolean,
+  appCall?: (call: WorkerAppCall, args: readonly unknown[]) => void,
+  handleStructure?: (registry: AuraRuntimeNodeRegistry, op: Extract<WorkerNodePatchOp, { structural: string }>) => boolean,
   /** Scene data outside the registry: material uniforms, world records and the camera of an app-backed renderer. */
-  handleData?: (op: Extract<AuraWorkerNodePatchOp, { uniforms: number } | { record: string } | { model: string } | { renderSource: unknown } | { camera: AuraSceneSnapshot["camera"] }>) => boolean): number {
+  handleData?: (op: Extract<WorkerNodePatchOp, { uniforms: number } | { record: string } | { model: string } | { renderSource: unknown } | { camera: AuraSceneSnapshot["camera"] }>) => boolean): number {
   if (!Array.isArray(ops)) throw new AuraWorkerError("Worker patch ops must be an array.", "invalid-patch", "recoverable");
   let applied = 0;
   let failure: unknown;

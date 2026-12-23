@@ -14,6 +14,7 @@
  * raycast, using the same view-projection the renderer derives from the scene
  * camera, so no worker round trip is needed.
  */
+import type { WorkerNodePatchOp } from "./workerInternalProtocol.js";
 import { withoutNodePhysics } from "./workerPhysics.js";
 import { drawnSceneNode } from "../nodes/sceneNodeLowering.js";
 import type { AuraApp, AuraRuntimeNodeHandle, AuraRuntimeNodeRegistry, AuraSceneNode, AuraSceneSnapshot } from "../nodes/types.js";
@@ -32,7 +33,7 @@ import { auraTextureRefTexture } from "../nodes/texture.js";
 import type { AuraTextureRef } from "../nodes/types.js";
 import type { Texture } from "@aura3d/rendering";
 import { batchedStateFor, type BatchedMeshState } from "../nodes/batchedState.js";
-import { WORKER_HOST_READS as READS, WORKER_PATCH_METHOD_SET as METHODS, WORKER_PATCH_PROPERTY_SET as PROPERTIES, coalesceKey, isReplayableExtensionMethod, markWorkerOwnedBuffer, type AuraWorkerNodePatchOp, type AuraWorkerPatchProperty } from "./workerPatch.js";
+import { WORKER_HOST_READS as READS, WORKER_PATCH_METHOD_SET as METHODS, WORKER_PATCH_PROPERTY_SET as PROPERTIES, coalesceKey, isReplayableExtensionMethod, markWorkerOwnedBuffer, type AuraWorkerPatchProperty } from "./workerPatch.js";
 
 export type { AuraWorkerNodePatchOp, AuraWorkerPatchMethod, AuraWorkerPatchProperty } from "./workerPatch.js";
 export { applyWorkerNodePatch, collectWorkerPatchTransferables, WORKER_PATCH_METHODS, WORKER_PATCH_PROPERTIES } from "./workerPatch.js";
@@ -137,7 +138,7 @@ export interface AuraWorkerNodeMirror {
   /** Record a full camera spec replacement. */
   setCamera(camera: AuraSceneSnapshot["camera"]): void;
   /** Take the queued ops (in order) and clear the queue. */
-  drain(): AuraWorkerNodePatchOp[];
+  drain(): WorkerNodePatchOp[];
   /** Nearest host-side hit for a point in canvas CSS pixels. */
   pick(x: number, y: number, size: { readonly width: number; readonly height: number }, options?: AuraWorkerPickOptions): SceneQueryHit | undefined;
   viewProjection(aspect: number, time?: number): Float32Array;
@@ -217,7 +218,7 @@ export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags
   const app = { scene } as unknown as AuraApp;
   // Flattened as the renderer's scene is, so a node inside a group has its parents' transform here too.
   const registry = createAuraRuntimeNodeRegistry(flags ? flattenSceneForRender(scene, flags, true) : scene, { ...(flags ? { flags } : {}), app, getScene: () => scene }, scene) as AuraRuntimeNodeRegistry & { dispose?: () => void };
-  let ops: (AuraWorkerNodePatchOp | undefined)[] = [];
+  let ops: (WorkerNodePatchOp | undefined)[] = [];
   let live = 0;
   let index = new Map<string, number>();
   let active = true;
@@ -278,7 +279,7 @@ export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags
     }
     index.delete(k);
   };
-  const record = (nextOp: AuraWorkerNodePatchOp): void => {
+  const record = (nextOp: WorkerNodePatchOp): void => {
     if (!active) return;
     let op = nextOp;
     if ("id" in op && "call" in op && op.call === "setMaterial") {
@@ -461,7 +462,7 @@ export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags
       record({ camera: sent });
     },
     drain() {
-      const out: AuraWorkerNodePatchOp[] = [];
+      const out: WorkerNodePatchOp[] = [];
       for (const entry of dirtyTextures()) {
         const { texture } = entry;
         if (texture.needsUpdate) texture.needsUpdate = false;
@@ -484,7 +485,7 @@ export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags
           out.push({ batched: state.id, state });
         }
       }
-      out.push(...ops.filter((op): op is AuraWorkerNodePatchOp => op !== undefined));
+      out.push(...ops.filter((op): op is WorkerNodePatchOp => op !== undefined));
       if (active) out.push(...changedWorkerUniforms(uniformSets.values()));
       ops = [];
       index = new Map();

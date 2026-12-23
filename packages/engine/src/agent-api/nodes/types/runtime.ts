@@ -1029,8 +1029,8 @@ export type AuraPrecompileOptions = import("@aura3d/rendering").RendererPrecompi
 export interface AuraCreateGameAppOptions extends AuraCreateAppOptions {
   /**
    * K2: render the game in a worker while its loop, input and frame callbacks stay on the main thread. Node changes
-   * made through `app.nodes` reach the worker once per frame. Physics, DOM labels and the diagnostics overlay stay on
-   * the page too. docs/api/worker-renderer.md lists what needs the main-thread renderer (use `fallback: "main-thread"`).
+   * made through `app.nodes` reach the worker once per frame. Scene physics, DOM labels and the diagnostics overlay
+   * still need the main-thread renderer (use `fallback: "main-thread"`).
    */
   readonly worker?: AuraCreateAppOptions["worker"];
   readonly loop?: GameAppRuntimeOptions["loop"];

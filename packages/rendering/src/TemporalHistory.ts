@@ -16,6 +16,7 @@ import { isTrustedQrFlags } from "./contracts/core";
 import { transferPackedLoopMember } from "./batching/BatchMembers";
 import { OBJECT_MOTION_SHADER, type ObjectMotionSceneDepth, ObjectMotionPalettes, objectMotionDrawList, renderObjectMotion } from "./renderer/ObjectMotionPass";
 import { getRenderTargetTextureOwner, type Texture } from "./Texture";
+import { readsReactiveMotion } from "./renderer/callOptions";
 
 export interface TemporalFrameOptions {
   readonly sceneKey?: string;
@@ -1898,16 +1899,15 @@ export class TemporalHistory {
   /**
    * Draw the motion pass a `deferMotion` prepare left for after the scene. A single-sample scene depth texture of the
    * same size gives every surface that did not move its motion, so only moving draws repeat; without one, all draw.
-   * With `reactiveRead: false` nothing this frame reads the reactive surface, and it is not drawn.
    */
-  renderDeferredMotion(velocity: RenderTarget, sceneDepth: Texture | null | undefined, reactiveRead = true): void {
+  renderDeferredMotion(velocity: RenderTarget, sceneDepth: Texture | null | undefined): void {
     for (const state of this.views.values()) {
       if (!state.pendingMotion || state.motionTargets?.[0] !== velocity) continue;
       const draw = state.pendingMotion;
       state.pendingMotion = undefined;
       const usable = sceneDepth && !sceneDepth.disposed && sceneDepth.width === velocity.width && sceneDepth.height === velocity.height
         && state.device?.getDepthConvention?.()?.mode !== "logarithmic";
-      draw(usable ? { texture: sceneDepth } : undefined, reactiveRead);
+      draw(usable ? { texture: sceneDepth } : undefined, readsReactiveMotion(this));
       return;
     }
   }

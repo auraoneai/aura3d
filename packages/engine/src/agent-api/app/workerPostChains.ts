@@ -3,11 +3,11 @@ import { createPostChain, createPostChainHandle, type AuraPostChain, type AuraPo
   type AuraPostChainPosition } from "../post/postChain.js";
 import { compilePostDag, postGraphRecipes, replayPostChainEdit, type PostChainEdit,
   type PostDag, type PostGraphResources } from "../post/postDag.js";
-import type { AuraWorkerAppCall } from "./workerPatch.js";
+import type { WorkerAppCall } from "./workerInternalProtocol.js";
 
 type WireChain = AuraPostChain | { kind: "post-graph"; graph: PostDag; passes: Record<string, AuraCustomPostPass> };
 type WireEdit = PostChainEdit | { op: "insertPasses"; passes: readonly AuraCustomPostPass[]; position?: AuraPostChainPosition };
-type Send = (call: AuraWorkerAppCall, args: readonly unknown[]) => void;
+type Send = (call: WorkerAppCall, args: readonly unknown[]) => void;
 
 function portable(pass: AuraCustomPostPass): boolean {
   return !pass.sceneDraw && !pass.sceneTransition && !pass.destination && !pass.previous &&
@@ -123,12 +123,12 @@ export function createWorkerChainReceiver(resolve?: () => PostGraphResources) {
  * same post state. Repeated writes of one value keep the last; passes and chains keep their order.
  */
 export function createWorkerPostState() {
-  type Recorded = readonly [AuraWorkerAppCall, readonly unknown[]];
+  type Recorded = readonly [WorkerAppCall, readonly unknown[]];
   const values = new Map<string, Recorded>();
   let ordered: Recorded[] = [];
   return {
     get recorded(): boolean { return values.size > 0 || ordered.length > 0; },
-    record(call: AuraWorkerAppCall, args: readonly unknown[]): void {
+    record(call: WorkerAppCall, args: readonly unknown[]): void {
       if (call === "post.setEffect") {
         const key = `${call}\u0000${String(args[0])}`;
         const previous = values.get(key)?.[1][1];

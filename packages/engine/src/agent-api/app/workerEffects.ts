@@ -11,11 +11,12 @@
  * pointCount 0, and `liveCount` counts the handles still alive. Looping specs, trails, registered presets and the
  * runtime mode are replayed after a worker remount; one-shot bursts and decals are not.
  */
+import type { TexturedDecalOptions } from "../vfx/decalOptions.js";
 import type { AuraAppEffects, AuraEffectInstanceHandle, AuraTrailHandle } from "../../contracts/effects.js";
 import type { AuraVec3 } from "../nodes/types.js";
-import type { AuraWorkerAppCall } from "./workerPatch.js";
+import type { WorkerAppCall } from "./workerInternalProtocol.js";
 
-type Queue = (call: AuraWorkerAppCall, args: readonly unknown[]) => void;
+type Queue = (call: WorkerAppCall, args: readonly unknown[]) => void;
 type Presets = AuraAppEffects["presets"];
 
 /** Trail / attach targets cross as a node id or `{ node, socket }` (a node handle is named by its id). */
@@ -42,7 +43,7 @@ export function createWorkerHostEffects(queue: Queue, builtIns: () => Map<string
     setPosition(p) { if (alive.has(token)) queue("effects.handle", [token, "setPosition", [p[0] ?? 0, p[1] ?? 0, p[2] ?? 0]]); },
     setDirection(n) { if (alive.has(token)) queue("effects.handle", [token, "setDirection", [n[0] ?? 0, n[1] ?? 0, n[2] ?? 0]]); }
   });
-  const start = (call: AuraWorkerAppCall, args: readonly unknown[]): number => {
+  const start = (call: WorkerAppCall, args: readonly unknown[]): number => {
     const token = ++nextToken;
     queue(call, [token, ...args]);
     if (runtime === "on") alive.add(token);
@@ -75,7 +76,7 @@ export function createWorkerHostEffects(queue: Queue, builtIns: () => Map<string
         translate(dx, dy, dz) { if (alive.has(token)) queue("effects.handle", [token, "translate", dx, dy, dz]); }
       };
     },
-    decal(at, options) {
+    decal(at, options: TexturedDecalOptions) {
       const where = { position: position(at.position), normal: position(at.normal), ...(at.target === undefined ? {} : { target: at.target }) };
       // The worker gets the image as an absolute URL: a relative one would resolve against the worker script.
       const url = typeof options?.texture === "string" ? options.texture : options?.texture?.url;
@@ -105,7 +106,7 @@ export function createWorkerHostEffects(queue: Queue, builtIns: () => Map<string
  * persistent state (runtime mode, registered presets, looping specs and trails) on a new mount.
  */
 export interface WorkerEffectsReplayer {
-  apply(call: AuraWorkerAppCall, args: readonly unknown[]): void;
+  apply(call: WorkerAppCall, args: readonly unknown[]): void;
   attach(effects: AuraAppEffects): () => void;
 }
 
@@ -115,14 +116,14 @@ export function createWorkerEffectsReplayer(): WorkerEffectsReplayer {
   let runtime: "on" | "off" | undefined;
   const presets = new Map<string, unknown>();
   // Looping effects that outlive a frame: the call that started them, replayed on a new mount until stopped.
-  const persistent = new Map<number, { readonly call: AuraWorkerAppCall; readonly args: readonly unknown[] }>();
-  const start = (target: Live, call: AuraWorkerAppCall, args: readonly unknown[]): void => {
+  const persistent = new Map<number, { readonly call: WorkerAppCall; readonly args: readonly unknown[] }>();
+  const start = (target: Live, call: WorkerAppCall, args: readonly unknown[]): void => {
     const [token, ...rest] = args as [number, ...unknown[]];
     const fx = target.effects as unknown as Record<string, (...values: unknown[]) => AuraEffectInstanceHandle>;
     const method = call.slice("effects.".length);
     target.handles.set(token, fx[method]!.call(target.effects, ...rest));
   };
-  const applyTo = (target: Live, call: AuraWorkerAppCall, args: readonly unknown[]): void => {
+  const applyTo = (target: Live, call: WorkerAppCall, args: readonly unknown[]): void => {
     switch (call) {
       case "effects.setRuntime": target.effects.runtime = args[0] === "off" ? "off" : "on"; return;
       case "effects.registerPreset": target.effects.registerPreset(args[0] as string, args[1] as Parameters<AuraAppEffects["registerPreset"]>[1]); return;
