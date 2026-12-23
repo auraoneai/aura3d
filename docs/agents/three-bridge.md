@@ -55,6 +55,10 @@ npx @aura3d/cli@latest import-three recipes/windmill.mjs --params '{"sail":"#3c6
 Stable ids: `userData.auraId` when the generator sets one, else parent id + `__` + slugged name (`windmill__rotor`).
 The same generator structure gives the same ids, so anything keyed by id keeps working after a regeneration.
 
+The generated scene mounts with Aura3D's default ambient occlusion, screen-space reflections, bloom and grade (with its
+vignette) turned off through `effects: { ... }`, so the first import keeps the authored three.js look. Remove that option to restyle the scene the Aura3D way. A
+`<name>.scene.ts` written before 6.5.2 does not have it; add it by hand if the scene looks darker than the original.
+
 ## Animation
 
 Clips returned in `clips` are exported with the GLB. Tracks addressed by original node name are retargeted to the

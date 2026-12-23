@@ -11,5 +11,5 @@ export function createCityBlockScene(): AuraSceneBuilder {
 }
 
 export function mountCityBlock(selector = "#app") {
-  return createAuraApp(selector, { scene: createCityBlockScene(), output: cityBlockOutput });
+  return createAuraApp(selector, { scene: createCityBlockScene(), output: cityBlockOutput, effects: { ambientOcclusion: false, screenSpaceReflections: false, bloom: false, grade: false } });
 }

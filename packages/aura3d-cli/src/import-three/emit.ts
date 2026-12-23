@@ -114,9 +114,9 @@ export function emitNativeSceneModule(data: BridgeSceneData): string {
     ? `${n}Model()`
     : `${n}Model().runtime({ id: ${lit(data.name)} }).animate({ clip: ${lit(firstClip)}, loop: true })`;
   const mountBody = layerClips.length === 0
-    ? [`  return createAuraApp(selector, { scene: create${pascalName(data.name)}Scene(), output: ${n}Output });`]
+    ? [`  return createAuraApp(selector, { scene: create${pascalName(data.name)}Scene(), output: ${n}Output, effects: { ambientOcclusion: false, screenSpaceReflections: false, bloom: false, grade: false } });`]
     : [
-      `  const app = createAuraApp(selector, { scene: create${pascalName(data.name)}Scene(), output: ${n}Output });`,
+      `  const app = createAuraApp(selector, { scene: create${pascalName(data.name)}Scene(), output: ${n}Output, effects: { ambientOcclusion: false, screenSpaceReflections: false, bloom: false, grade: false } });`,
       `  void app.ready().then(() => {`,
       `    const animation = (app.nodes.get(${lit(data.name)}) as { readonly animation?: AuraActorAnimationApi } | undefined)?.animation;`,
       ...layerClips.map((clip) => `    animation?.playLayer(${lit(clip)}, ${lit(clip)});`),
@@ -126,6 +126,7 @@ export function emitNativeSceneModule(data: BridgeSceneData): string {
   return [
     `// Native Aura3D source for the bridged "${data.name}" asset. \`aura3d import-three\` writes this file once`,
     `// and never overwrites it: edit freely. Regeneration only rewrites ./${data.name}.bridge.ts and the GLB.`,
+    `// The \`effects\` option keeps the authored three.js look; remove it for Aura3D's default ambient occlusion, reflections, bloom and grade.`,
     `import { createAuraApp, scene, ${layerClips.length > 0 ? "type AuraActorAnimationApi, " : ""}type AuraSceneBuilder } from "@aura3d/engine";`,
     `import { ${n}Background, ${n}Camera, ${n}Lights, ${n}Model, ${n}Output } from "./${data.name}.bridge";`,
     ``,

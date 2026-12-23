@@ -11,5 +11,5 @@ export function createTreeGroveScene(): AuraSceneBuilder {
 }
 
 export function mountTreeGrove(selector = "#app") {
-  return createAuraApp(selector, { scene: createTreeGroveScene(), output: treeGroveOutput });
+  return createAuraApp(selector, { scene: createTreeGroveScene(), output: treeGroveOutput, effects: { ambientOcclusion: false, screenSpaceReflections: false, bloom: false, grade: false } });
 }

@@ -207,6 +207,8 @@ describe("import-three emission", () => {
 
   it("emits a native scene module that only imports the bridge module", () => {
     const src = emitNativeSceneModule(data);
+    // The first import keeps the authored look: 6.x's default AO, reflections, bloom and grade would darken and vignette it.
+    expect(src).toContain("effects: { ambientOcclusion: false, screenSpaceReflections: false, bloom: false, grade: false }");
     expect(src).toContain('from "./city-block.bridge"');
     expect(src).toContain("export function mountCityBlock(");
   });
