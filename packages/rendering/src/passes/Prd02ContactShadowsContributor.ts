@@ -23,7 +23,7 @@ import { RenderDeviceError, type RenderDevice } from "../RenderDevice";
 import { collectLight, isLightVisibleInHierarchy, type CollectedLight } from "../LightCollector";
 import { sceneFromSource } from "../renderer/RenderShared";
 import { registerBenchmarkNonSceneContributor } from "../renderer/FrameGraph";
-import { isRegisteredCoreReplaySafeFeature, isRegisteredStockPrd04ReplaySafeFeature, registerStockOffscreenContributorVerifier, registerStockPrd02DepthFeatureVerifier } from "../program/StockRegistries";
+import { isRegisteredCoreReplaySafeFeature, isRegisteredStockPrd04ReplaySafeFeature, isRegisteredVelocityFeature, registerStockOffscreenContributorVerifier, registerStockPrd02DepthFeatureVerifier } from "../program/StockRegistries";
 import { MaterialInstance } from "../MaterialInstance";
 import { PortableShaderMaterial } from "../PortableShaderMaterial";
 import { customDepthShaderKeyOf } from "../DepthPass";
@@ -34,7 +34,7 @@ import { TexturedPBRMaterial } from "../TexturedPBRMaterial";
 import { InstancedPBRMaterial } from "../InstancedPBRMaterial";
 import { SkinnedLitMaterial } from "../SkinnedLitMaterial";
 import { blendStateIsTransparent } from "../BlendModes";
-import { shaderFeaturesFor } from "../contracts/program";
+import { isStaticForwardShaderFeature, shaderFeaturesFor } from "../contracts/program";
 import { identityMat4, multiplyMat4, type Mat4 } from "@aura3d/scene";
 import { registerContactShadowShadingPass } from "../shadows/contactPassTrust";
 import { createReplayProofMemo, forwardContactGeometrySafe, forwardContactParticipantSafe, hasForwardDrawHooks, ForwardPass, type RenderItem } from "../ForwardPass";
@@ -47,6 +47,8 @@ import type { AuraQualityTier } from "../contracts/quality";
 import { prd02SubFlagOff, readPrd02KillSwitches, SUB_FLAG_CONTACT } from "./Prd02SubFlags";
 import { itemWorldBounds } from "../shadows/DirectionalCascadeFitter";
 import { advanceCasterInputEpoch } from "../renderer/CasterInputEpoch";
+import { isInstanceColorReplaySafeFeature } from "../shaders/chunks/instance_color_target.glsl";
+import { unchangedStockRecord } from "../materials/stockRecord";
 import type { RayTracedSunShadowConfig } from "../contracts/shadows";
 import { rayTracedSampleCount, recordRayTracedSunShadows, releaseSunShadowScene, sunShadowSceneFor, warnRayTracedPartialOnce } from "../shadows/RayTracedSunShadows";
 
@@ -265,7 +267,10 @@ function contactDepthItems(items: readonly RenderItem[]): RenderItem[] {
  * earlier publication, and re-check on every frame. */
 /** A stock shader feature whose replay guard still holds: its select is the original one and runs no caller code. */
 function stockReplaySafeFeature(feature: ReturnType<typeof shaderFeaturesFor>[number]): boolean {
-  return isRegisteredCoreReplaySafeFeature(feature) || isRegisteredStockPrd04ReplaySafeFeature(feature);
+  return isRegisteredCoreReplaySafeFeature(feature) || isRegisteredStockPrd04ReplaySafeFeature(feature)
+    // Skin/morph deform and wind are frozen engine selectors; velocity and instance colour are the engine's own records.
+    || isStaticForwardShaderFeature(feature) || isInstanceColorReplaySafeFeature(feature)
+    || (isRegisteredVelocityFeature(feature) && unchangedStockRecord(feature));
 }
 
 /**
