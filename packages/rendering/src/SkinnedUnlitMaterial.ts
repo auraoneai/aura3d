@@ -2,6 +2,7 @@ import { Material } from "./Material";
 import { MAX_UNIFORM_SKINNING_JOINTS } from "./ShaderChunks";
 import { DEFAULT_SKINNED_UNLIT_EIGHT_INFLUENCE_SHADER_NAME, DEFAULT_SKINNED_UNLIT_SHADER_NAME } from "./ShaderLibraryCore";
 import { TextureBinding } from "./TextureBinding";
+import { isDisplayColor } from "./wideGamutColor";
 
 /** Upper bound on joints per skin when the palette travels as a data texture. */
 export const MAX_DATA_TEXTURE_SKINNING_JOINTS = 1024;
@@ -73,8 +74,8 @@ export class SkinnedUnlitMaterial extends Material {
 }
 
 function validateColor(color: readonly [number, number, number, number]): void {
-  if (color.length !== 4 || color.some((channel) => channel < 0 || channel > 1 || !Number.isFinite(channel))) {
-    throw new Error("SkinnedUnlitMaterial color must contain four finite values in [0, 1]");
+  if (color.length !== 4 || !isDisplayColor(color)) {
+    throw new Error("SkinnedUnlitMaterial color must contain four finite values in the Rec. 2020 gamut");
   }
 }
 

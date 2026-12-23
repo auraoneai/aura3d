@@ -7,7 +7,8 @@ import { capturedTransmissionTarget } from "./forward/transmissionTargetStore";
 import { applySceneDepthUniforms, drawsAfterSceneDepthCopy } from "./forward/sceneDepthBinding";
 import { OUTPUT_HOOK_FEATURE } from "./ShaderTemplateHooks";
 import { applyLineNodes } from "./forward/LineNodes";
-import { ALPHA_HASH, SOURCE_PREMULTIPLIED, OUTPUT_PREMULTIPLIED } from "./program/alphaHash";
+import { ALPHA_HASH, SOURCE_PREMULTIPLIED, OUTPUT_PREMULTIPLIED, WIDE_GAMUT_COLOR } from "./program/alphaHash";
+import { hasWideGamutColor } from "./wideGamutColor";
 import { MATERIAL_OUTPUT, materialOutputCode } from "./output/materialOutput";
 import { sceneDepthLinearizeUniform, remapDepthCompare, resolveDepthDrawState, type DepthConvention } from "./DepthConvention";
 import { isSsrTarget, SSR_GUIDES, submitSsrDraw } from "./post/SsrMaterialGuides";
@@ -4522,6 +4523,7 @@ export class ForwardPass extends BaseRenderPass {
     if (this.options.outputColorSpace === "srgb" && device.kind === "webgl2" && directOutputTone(device) === "neutral") selected[PROGRAM_OUTPUT_TONE_FEATURE] = "neutral";
     const selectedFeatures = { ...mf.features, ...selected };
     if (material.renderState.alphaHash) selectedFeatures[ALPHA_HASH] = true;
+    if (hasWideGamutColor(effectiveMaterial)) selectedFeatures[WIDE_GAMUT_COLOR] = true;
     if (material.renderState.premultipliedAlpha) selectedFeatures[SOURCE_PREMULTIPLIED] = true;
     if (material.renderState.premultipliedAlpha !== undefined && material.renderState.blendMode === "premultiplied"
         && !this.options.weightedTransparency) selectedFeatures[OUTPUT_PREMULTIPLIED] = true;

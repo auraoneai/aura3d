@@ -63,7 +63,7 @@ import { GLSL_VERSION_DIRECTIVE } from "./chunks/version.glsl";
 import { BRDF_CHUNK_GLSL } from "./chunks/brdf.glsl";
 import { NORMAL_CHUNK_GLSL } from "./chunks/normal.glsl";
 import { INSTANCING_VERTEX_PARS_GLSL, INSTANCING_VERTEX_PARS_EIGHT_INFLUENCES_GLSL, INSTANCING_VERTEX_PARS_TEXTURE_GLSL, INSTANCING_VERTEX_BODY_GLSL } from "./chunks/instancing.glsl";
-import { ALPHA_HASH, ALPHA_HASH_GLSL, SOURCE_PREMULTIPLIED, OUTPUT_PREMULTIPLIED } from "./alphaHash";
+import { ALPHA_HASH, ALPHA_HASH_GLSL, SOURCE_PREMULTIPLIED, OUTPUT_PREMULTIPLIED, WIDE_GAMUT_COLOR } from "./alphaHash";
 import { ALPHA_CHUNK_GLSL } from "./chunks/alpha.glsl";
 import { LIGHTS_LEGACY_CHUNK_GLSL } from "./chunks/lights_legacy.glsl";
 import { PHOTOMETRIC_PROFILE_GLSL } from "../lighting/shaders/PhotometricProfile.glsl";
@@ -1370,7 +1370,8 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
   } else {
     body.push("  vec3 a3dColor = a3dBaseColor.rgb + a3dEmissive;");
   }
-  if (!weighted) body.push("  a3dColor = max(a3dColor, vec3(0.0));");
+  if (!weighted) body.push(f.features[WIDE_GAMUT_COLOR] === true
+    ? "  a3dColor = max(a3dColor, min(a3dBaseColor.rgb * 65504.0 + a3dEmissive, vec3(0.0)));" : "  a3dColor = max(a3dColor, vec3(0.0));");
   // Preserve the window-depth value exposed to contributor hooks.
   body.push(f.features[PROGRAM_REVERSED_FOG_DEPTH_FEATURE] === true
     ? "  float a3dDepth = (1.0 - gl_FragCoord.z) / gl_FragCoord.w;"

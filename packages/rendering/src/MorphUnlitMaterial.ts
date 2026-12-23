@@ -1,6 +1,7 @@
 import { TextureBinding } from "./TextureBinding";
 import { Material } from "./Material";
 import { DEFAULT_MORPH_UNLIT_SHADER_NAME } from "./ShaderLibraryCore";
+import { isDisplayColor } from "./wideGamutColor";
 
 export interface MorphUnlitMaterialOptions {
   readonly fog?: boolean;
@@ -53,8 +54,8 @@ export class MorphUnlitMaterial extends Material {
 }
 
 function validateColor(color: readonly [number, number, number, number]): void {
-  if (color.length !== 4 || color.some((channel) => channel < 0 || channel > 1 || !Number.isFinite(channel))) {
-    throw new Error("MorphUnlitMaterial color must contain four finite values in [0, 1]");
+  if (color.length !== 4 || !isDisplayColor(color)) {
+    throw new Error("MorphUnlitMaterial color must contain four finite values in the Rec. 2020 gamut");
   }
 }
 

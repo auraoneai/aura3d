@@ -399,6 +399,16 @@ const OUTPUT_FRAGMENT_EPILOGUE_WITH_GRADE_GLSL = spliceOnce(
   OUTPUT_COLOR_GRADE_CALL_GLSL
 );
 /**
+ * AgX on Display-P3 in the working space the sRGB output uses (Rec. 2020), without clipping to sRGB, so a colour inside
+ * sRGB looks the same on both canvases. Applied where a P3 variant is composed: the published operator text stays as is.
+ */
+const AGX_P3_WORKING_SPACE = [
+  ["  vec3 p3 = max(a3dSceneSrgbToP3(color), vec3(0.0));\n  vec3 inset = a3dToneRows(p3,",
+    "  vec3 wide = max(a3dToneRows(color,\n    vec3(0.6274, 0.3293, 0.0433), vec3(0.0691, 0.9195, 0.0113), vec3(0.0164, 0.0880, 0.8956)), vec3(0.0));\n  vec3 inset = a3dToneRows(wide,"],
+  ["  return a3dSceneP3ToSrgb(clamp(pow(max(outset, vec3(0.0)), vec3(2.2)), 0.0, 1.0));",
+    "  return a3dToneRows(pow(max(outset, vec3(0.0)), vec3(2.2)),\n    vec3(1.6605, -0.5876, -0.0728), vec3(-0.1246, 1.1329, -0.0083), vec3(-0.0182, -0.1006, 1.1187));"]
+] as const;
+/**
  * Compose one output variant. Alpha-preserving variants consume associated
  * scene-linear RGB with opacity in alpha; opaque variants retain the legacy
  * RGB/background-coverage interpretation of the input.
@@ -444,7 +454,7 @@ export function outputFragmentGlsl(options: {
     "#version 300 es",
     ...defines,
     OUTPUT_FRAGMENT_PROLOGUE_GLSL,
-    TONE_MAPPING_OPERATORS_GLSL,
+    outputColorSpace === "display-p3" && options.toneMapping === "agx" ? AGX_P3_WORKING_SPACE.reduce((source, [from, to]) => replaceOnce(source, from, to), TONE_MAPPING_OPERATORS_GLSL) : TONE_MAPPING_OPERATORS_GLSL,
     ...(options.toneMapping === "custom" ? [CUSTOM_TONE_GLSL] : []),
     ...(legacyNeutral ? [LEGACY_NEUTRAL_TONE_MAPPING_GLSL] : []),
     OUTPUT_FRAGMENT_EPILOGUE_WITH_GRADE_GLSL

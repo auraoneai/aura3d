@@ -8,6 +8,7 @@ import { Sampler } from "./Sampler";
 import { DEFAULT_NORMAL_MAPPED_PBR_SHADER_NAME } from "./ShaderLibraryCore";
 import { Texture } from "./Texture";
 import { TextureBinding } from "./TextureBinding";
+import { isDisplayColor } from "./wideGamutColor";
 
 export interface NormalMappedPBRMaterialOptions {
   readonly fog?: boolean;
@@ -57,7 +58,7 @@ export class NormalMappedPBRMaterial extends Material {
     validateNonNegative(options.environmentMapSpecularIntensity ?? 0, "environmentMapSpecularIntensity");
     validateFinite(options.environmentMapRotation ?? 0, "environmentMapRotation");
     validateMipCount(options.environmentMapMipCount ?? 1);
-    validateColor3(emissiveColor, "emissiveColor");
+    if (emissiveColor.length !== 3 || !isDisplayColor(emissiveColor)) validateColor3(emissiveColor, "emissiveColor");
     validateUnit(options.metallic ?? 0, "metallic");
     validateUnit(options.roughness ?? 0.5, "roughness");
     validateNonNegative(options.environmentIntensity ?? DEFAULT_PBR_ENVIRONMENT_INTENSITY, "environmentIntensity");
@@ -202,8 +203,8 @@ function validateUnit(value: number, label: string): void {
 }
 
 function validateColor4(value: readonly number[], label: string): void {
-  if (value.length !== 4 || value.some((channel) => !Number.isFinite(channel) || channel < 0 || channel > 1)) {
-    throw new RangeError(`PBR ${label} must contain four finite values in [0, 1]`);
+  if (value.length !== 4 || !isDisplayColor(value)) {
+    throw new RangeError(`PBR ${label} must contain four finite values in the Rec. 2020 gamut`);
   }
 }
 

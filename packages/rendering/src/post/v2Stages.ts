@@ -694,7 +694,8 @@ function runHdrGradeDraw(
   target: RenderTarget,
   input: RenderTarget,
   ev: RenderTarget | null,
-  grade: HdrGradeUniforms | null
+  grade: HdrGradeUniforms | null,
+  wideGamut: boolean
 ): void {
   const gl = host.gl;
   if (!grade) {
@@ -712,6 +713,7 @@ function runHdrGradeDraw(
     g.uniform1i(cachedUniformLocation(g, prog, "u_ev"), 1);
     g.uniform1i(cachedUniformLocation(g, prog, "u_hasEv"), ev ? 1 : 0);
     g.uniform1i(cachedUniformLocation(g, prog, "u_hasGrade"), 1);
+    g.uniform1f(cachedUniformLocation(g, prog, "u_keepWideGamut"), wideGamut ? 1 : 0);
     writeHdrGradeUniforms(g, prog, grade);
   });
 }
@@ -2226,7 +2228,7 @@ export function runV2HdrStages(
     // E-C: the S10 linear grade folds into this same draw (one fullscreen
     // pass for AE + grade).
     const multiplied = acquireExposureTarget(hdr.width, hdr.height);
-    runHdrGradeDraw(host, state, multiplied.target, hdr, evWrite, gradeUniforms);
+    runHdrGradeDraw(host, state, multiplied.target, hdr, evWrite, gradeUniforms, pipeline.outputColorSpace === "display-p3");
     if (gradeUniforms) recordStage("S10:hdr-grade:folded-s8");
     replaceHdr(multiplied.target, multiplied);
     exposureTargets.delete(multiplied);
@@ -2237,7 +2239,7 @@ export function runV2HdrStages(
     // ── S10 linear grade (no S8 this frame): one fullscreen draw ─────────────
     const gradedLease = scratch.acquire({ width: hdr.width, height: hdr.height, format: "rgba16f", samples: 1, depth: false });
     const graded = gradedLease.target;
-    runHdrGradeDraw(host, state, graded, hdr, null, gradeUniforms);
+    runHdrGradeDraw(host, state, graded, hdr, null, gradeUniforms, pipeline.outputColorSpace === "display-p3");
     recordStage("S10:hdr-grade");
     replaceHdr(graded, gradedLease);
   }
