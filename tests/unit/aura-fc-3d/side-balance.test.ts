@@ -58,12 +58,15 @@ describe("Aura FC 3D side balance", () => {
     expect([sim.state.restartKind, sim.state.restartTeam]).toEqual(["corner", 0]);
   });
 
-  it("192 autoplay fixtures: home and away goals within 25%, and neither end is easier to attack", () => {
+  it("192 autoplay fixtures: home and away goals within 25%, and neither end is easier to attack", async () => {
     const sim = createSim();
     sim.setAutopilot(true);
     const rand = makeRng(0x5eed0fc3);
     const goals = [0, 0], endGoals = { plus: 0, minus: 0 }, endShots = { plus: 0, minus: 0 };
     for (let m = 0; m < 192; m++) {
+      // The fixtures are one synchronous block (104 s on a 2-vCPU ACR agent, 6.5.0 shard 6). Yield a macrotask per match so
+      // the vitest worker can answer its RPC (past 60 s the run fails with "Timeout calling onTaskUpdate").
+      await new Promise<void>((resolve) => setImmediate(resolve));
       sim.startMatch({ ...demoMatchConfig(rand, VENUE_ORDER[m % VENUE_ORDER.length]!), seed: 5000 + m });
       const s = sim.state;
       for (let i = 0; i < 20 * 60 * 60 && s.phase !== "ended"; i++) {

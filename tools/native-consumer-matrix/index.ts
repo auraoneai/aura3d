@@ -19,6 +19,7 @@ import { createPnpmLoopbackRegistry } from "../release/pnpm-loopback-registry.mj
 import { assertZstdWorkerPayload } from "../finalize-dist/worker-bundle.mjs";
 import { assertInstalledArchiveSet, createPortableSourceEnvironment, inventoryPortableConsumerFiles, packedConsumerEnvironment, type NativeConsumerFile, type PortableLock } from "../package-clean-install/index";
 import { redactText } from "../remote-acr/upload-artifacts.mjs";
+import { classifyProjectFile, describeUnexpectedFile, failOnUnexpectedFiles } from "./crash-files";
 
 export type Manager = "npm" | "pnpm";
 export type Peer = "absent" | "present";
@@ -95,7 +96,12 @@ export function hashConsumerProject(path: string): string {
         digest.update("link\0").update(readlinkSync(full));
       }
       else if (stat.isDirectory()) { digest.update("directory\0"); walk(full, name); }
-      else if (stat.isFile()) digest.update("file\0").update(readFileSync(full));
+      else if (stat.isFile()) {
+        // Commands are checked as they run (failOnUnexpectedFiles); this names a file that arrived any other way.
+        const unexpected = classifyProjectFile(name, full, stat.size);
+        if (unexpected) fail(`Unexpected file in consumer project ${project}: ${describeUnexpectedFile(unexpected)}`);
+        digest.update("file\0").update(readFileSync(full));
+      }
       else fail(`Unsupported project entry: ${name}`);
       digest.update("\0");
     }
@@ -555,7 +561,7 @@ function runCommand(command: string[], cwd: string, permit: MatrixPermit): { exi
   assertNpmExecutionReady();
   const env = createPortableSourceEnvironment(admitted.root, admitted.sourceManifestPath);
   const result = spawnSync(command[0], command.slice(1), { cwd, env, encoding: "utf8", timeout: 600_000, maxBuffer: 32 * 1024 * 1024 });
-  return { exitCode: result.status ?? 1, output: `${result.stdout ?? ""}${result.stderr ?? ""}${result.error ? `\n${result.error}` : ""}` };
+  return { exitCode: result.status ?? 1, output: `${result.stdout ?? ""}${result.stderr ?? ""}${result.error ? `\n${result.error}` : ""}${result.signal ? `\n${command.join(" ")} was killed by ${result.signal}` : ""}` };
 }
 function version(command: string[], permit: MatrixPermit): string {
   const result = runCommand(command, process.cwd(), permit);
@@ -989,14 +995,14 @@ export async function restoreMatrixProject(root: string, report: MatrixReport, c
       must(matrixFile(destination, local, MAX_MATRIX_ARCHIVE).equals(prepared.readArchive(item.path)), "Matrix local archive changed");
     }
     const install = [...commands(cell).install, "--cache", cache, "--userconfig", emptyNpmConfigs().userconfig, "--globalconfig", emptyNpmConfigs().globalconfig];
-    const installed = runCommand(install, destination, prepared.permit);
+    const installed = failOnUnexpectedFiles(destination, install, runCommand(install, destination, prepared.permit));
     must(installed.exitCode === 0, `Locked consumer restore failed for ${cell.id}: ${installed.output}`);
     must(hashConsumerProject(destination) === project.projectSha256 && fileHash(join(destination, project.lockfile)) === project.lockfileSha256, `Restore changed source inputs or lock: ${cell.id}`);
     verifyMatrixInstalledNpmProject({ projectDir: destination, admission: prepared.admission, archives: prepared.archives,
       readArchive: prepared.readArchive, candidatePackages: plan.packages });
     inspectInstalled(destination, cell, plan);
     for (const id of ["javascript-esm", "condition-node", "condition-browser", "react-ssr", "optional-peer"]) {
-      const result = runCommand(commands(cell)[id], destination, prepared.permit);
+      const result = failOnUnexpectedFiles(destination, commands(cell)[id], runCommand(commands(cell)[id], destination, prepared.permit));
       must(result.exitCode === 0, `Restored ${cell.id}/${id} failed: ${result.output}`);
     }
     verifyMatrixInstalledNpmProject({ projectDir: destination, admission: prepared.admission, archives: prepared.archives,
@@ -1021,7 +1027,7 @@ export async function restoreMatrixProject(root: string, report: MatrixReport, c
 export type PackedMatrixRunner = (command: string[], cwd: string, env: NodeJS.ProcessEnv) => { exitCode: number; output: string };
 const defaultPackedMatrixRunner: PackedMatrixRunner = (command, cwd, env) => {
   const result = spawnSync(command[0], command.slice(1), { cwd, env, encoding: "utf8", timeout: 900_000, maxBuffer: 64 * 1024 * 1024 });
-  return { exitCode: result.status ?? 1, output: `${result.stdout ?? ""}${result.stderr ?? ""}${result.error ? `\n${result.error}` : ""}` };
+  return { exitCode: result.status ?? 1, output: `${result.stdout ?? ""}${result.stderr ?? ""}${result.error ? `\n${result.error}` : ""}${result.signal ? `\n${command.join(" ")} was killed by ${result.signal}` : ""}` };
 };
 
 /** Source-phase install: resolves third-party packages and writes the cell lock. */
@@ -1098,7 +1104,7 @@ export async function runPackedMatrixSource(root: string, runId: string, planPat
           catch (error) { record(id, command, 1, String(error)); }
           continue;
         }
-        const result = runner(command, project, env);
+        const result = failOnUnexpectedFiles(project, command, runner(command, project, env));
         let exitCode = result.exitCode, output = result.output;
         if (exitCode === 0 && id === "install") {
           try { inspectLock(project, cell, plan); } catch (error) { exitCode = 1; output += `\n${String(error)}`; }
@@ -1153,12 +1159,12 @@ async function restorePackedMatrixProject(root: string, report: MatrixReport, ce
     retainMatrixProject(inside(root, project.path), destination);
     must(hashConsumerProject(destination) === project.projectSha256, `Restored project inputs differ: ${cell.id}`);
     const env = packedEnvironment(work);
-    const installed = runner(packedRestoreCommand(cell), destination, env);
+    const installed = failOnUnexpectedFiles(destination, packedRestoreCommand(cell), runner(packedRestoreCommand(cell), destination, env));
     must(installed.exitCode === 0, `Locked consumer restore failed for ${cell.id}: ${redactText(installed.output).slice(-4000)}`);
     must(hashConsumerProject(destination) === project.projectSha256 && fileHash(join(destination, project.lockfile)) === project.lockfileSha256, `Restore changed source inputs or lock: ${cell.id}`);
     inspectInstalled(destination, cell, plan);
     for (const id of ["javascript-esm", "condition-node", "condition-browser", "react-ssr", "optional-peer"]) {
-      const result = runner(commands(cell)[id], destination, env);
+      const result = failOnUnexpectedFiles(destination, commands(cell)[id], runner(commands(cell)[id], destination, env));
       must(result.exitCode === 0, `Restored ${cell.id}/${id} failed: ${redactText(result.output).slice(-4000)}`);
     }
     must(hashConsumerProject(destination) === project.projectSha256 && fileHash(join(destination, project.lockfile)) === project.lockfileSha256,

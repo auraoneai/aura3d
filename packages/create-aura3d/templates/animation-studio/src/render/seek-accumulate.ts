@@ -5,8 +5,8 @@
  *  1. for each offset, seek deterministically to `t + offset` and read the unlabeled frame — linear HDR
  *     when the host supplies `captureLinear` and it succeeds, otherwise the display-referred frame;
  *  2. accumulate in float and divide (`accumulateLinear` → tone-map once, or `accumulateDisplay`);
- *  3. pose the frame's own time `t` for the seek proof and a label layer (see seek order below);
- *  4. composite the world labels over the accumulated image (labels are never motion-blurred).
+ *  3. pose the frame's own time `t` for the seek proof and the label layout (see seek order below);
+ *  4. draw those labels onto the accumulated image (labels are never motion-blurred).
  */
 import { accumulateDisplay, accumulateLinear, toneMapLinearToDisplay } from "./temporal-shutter";
 
@@ -25,8 +25,8 @@ export interface SeekAccumulateHooks<P> {
   captureLinear?(): Promise<RgbaFrame<Float32Array> | null>;
   /** Why linear capture is unavailable on this host (recorded in the manifest warning). */
   readonly linearUnavailableReason?: string;
-  /** Burn the frame's world labels onto a PNG data URL (posed at `t`). */
-  burnLabels(dataUrl: string): Promise<string>;
+  /** Lay out the world labels posed now (called at `t`); the result draws them onto the accumulated PNG data URL. */
+  labelPainter(): (dataUrl: string) => Promise<string>;
   /** True when seeking backwards resets a simulation clock (aura-app host): visit times in ascending order. */
   readonly statefulSeek?: boolean;
   /** Exposure applied before the single tone-map on the linear path (default 1). */
@@ -68,28 +68,6 @@ export async function decodeDataUrlRgba(dataUrl: string): Promise<RgbaFrame<Uint
   }
 }
 
-function transparentPng(width: number, height: number): string {
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  return canvas.toDataURL("image/png");
-}
-
-async function compositeOver(base: string, layer: string, width: number, height: number): Promise<string> {
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("seek-accumulate: 2D canvas unavailable");
-  for (const src of [base, layer]) {
-    const img = new Image();
-    img.src = src;
-    await img.decode();
-    ctx.drawImage(img, 0, 0, width, height);
-  }
-  return canvas.toDataURL("image/png");
-}
-
 /**
  * Seek order: when `statefulSeek` (the aura-app host steps a simulation clock and resets it on any
  * rewind) the centre time is visited in ascending order between the subframes, so a frame never
@@ -101,16 +79,14 @@ export function createSeekAccumulate<P>(hooks: SeekAccumulateHooks<P>): (time: n
   return async (time, offsets) => {
     const list = [...(offsets.length > 0 ? offsets : [0])].sort((a, b) => a - b);
     let proof: P | undefined;
-    let labelLayer: string | undefined;
+    let paintLabels: ((dataUrl: string) => Promise<string>) | undefined;
     let size: { width: number; height: number } | undefined;
 
     const visitCentre = async (): Promise<void> => {
       proof = await hooks.seek(time);
       const probe = await hooks.captureDisplay();
       size = { width: probe.width, height: probe.height };
-      const blank = transparentPng(probe.width, probe.height);
-      const burned = await hooks.burnLabels(blank);
-      labelLayer = burned === blank ? undefined : burned;
+      paintLabels = hooks.labelPainter();
     };
 
     const run = async <T extends Uint8Array | Uint8ClampedArray | Float32Array>(capture: () => Promise<RgbaFrame<T> | null>): Promise<T[]> => {
@@ -148,7 +124,7 @@ export function createSeekAccumulate<P>(hooks: SeekAccumulateHooks<P>): (time: n
     }
     const { width, height } = size!;
     const base = encodePng({ width, height, data: accumulated });
-    const dataUrl = labelLayer ? await compositeOver(base, labelLayer, width, height) : base;
+    const dataUrl = await paintLabels!(base);
     return {
       proof: proof!,
       dataUrl,

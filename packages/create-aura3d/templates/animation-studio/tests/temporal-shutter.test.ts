@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   accumulateDisplay,
   accumulateLinear,
@@ -11,6 +11,7 @@ import {
   toneMapLinearToDisplay,
   type ShutterCameraPose
 } from "../src/render/temporal-shutter";
+import { createSeekAccumulate } from "../src/render/seek-accumulate";
 import { pickDeterminismFrames, resolveTemporalShutterConfig } from "../scripts/render-live";
 
 const W = 320;
@@ -156,5 +157,38 @@ describe("render-live temporal + determinism config", () => {
   it("picks 3 sampled frames in reverse order", () => {
     const samples = [0, 10, 20, 30, 40].map((frame) => ({ frame }));
     expect(pickDeterminismFrames(samples).map((s) => s.frame)).toEqual([40, 20, 0]);
+  });
+});
+
+describe("createSeekAccumulate labels", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("lays labels out at the frame's own time and draws them once, on the averaged image", async () => {
+    let encoded: number[] = [];
+    vi.stubGlobal("ImageData", class { constructor(readonly data: Uint8ClampedArray) {} });
+    vi.stubGlobal("document", {
+      createElement: () => ({
+        getContext: () => ({ putImageData: (image: { data: Uint8ClampedArray }) => { encoded = [...image.data]; } }),
+        toDataURL: () => `png:${encoded.join(",")}`
+      })
+    });
+    for (const statefulSeek of [true, false]) {
+      let now = -1;
+      const painted: string[] = [];
+      const run = createSeekAccumulate<number>({
+        statefulSeek,
+        seek: async (t) => (now = t),
+        captureDisplay: async () => ({ width: 1, height: 1, data: new Uint8ClampedArray([now < 1 ? 100 : 200, 0, 0, 255]) }),
+        labelPainter: () => {
+          const at = now;
+          return async (dataUrl) => { painted.push(dataUrl); return `${dataUrl}+labels@${at}`; };
+        }
+      });
+      const result = await run(1, [-0.1, 0.1]);
+      expect(painted).toHaveLength(1);
+      const averaged = accumulateDisplay([new Uint8ClampedArray([100, 0, 0, 255]), new Uint8ClampedArray([200, 0, 0, 255])]);
+      expect(painted[0]).toBe(`png:${[...averaged].join(",")}`);
+      expect(result.dataUrl).toBe(`${painted[0]}+labels@1`);
+    }
   });
 });

@@ -101,6 +101,18 @@ describe("drawLabelBurnIn", () => {
     expect(ops).toContain("textBaseline=middle");
   });
 
+  it("keeps the DOM look by default and honours an instruction's own font, border and leader ends", () => {
+    const [item] = labelBurnInInstructions([label({ leader: true })]);
+    const plain = fakeContext();
+    drawLabelBurnIn(plain.ctx, [item!]);
+    expect(plain.ops).toContain("lineCap=round");
+    const own = fakeContext();
+    drawLabelBurnIn(own.ctx, [{ ...item!, font: "700 20.0px Inter", borderWidth: 0, leader: { ...item!.leader!, cap: "butt" } }]);
+    expect(own.ops).toContain("lineCap=butt");
+    expect(own.ops).toContain("font=700 20.0px Inter");
+    expect(own.ops.filter((op) => op === "stroke()")).toHaveLength(1);
+  });
+
   it("applies occlusion opacity as globalAlpha and does nothing for an empty list", () => {
     const { ctx, ops } = fakeContext();
     drawLabelBurnIn(ctx, labelBurnInInstructions([label({ occluded: true, occlusionOpacity: 0.35 })]));

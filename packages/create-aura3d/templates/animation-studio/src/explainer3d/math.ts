@@ -4,8 +4,9 @@
  * Everything here is a deterministic function of its inputs (time, seed, params): great-circle
  * arcs, draw-on chunking, column grow easing, exploded offsets, stack layouts, chain-reaction
  * path layout, the physics bake + lerp/slerp sampler, heightfield terrain, camera projection
- * and projected-label boxes. No `@aura3d/*` import, no wall-clock, no `Math.random`.
+ * and projected-label boxes. No runtime `@aura3d/*` import, no wall-clock, no `Math.random`.
  */
+import type { LabelBurnInInstruction } from "@aura3d/engine";
 import type { Explainer3DCameraPose, Label3DBox } from "./types.js";
 
 export type Vec3 = readonly [number, number, number];
@@ -826,25 +827,22 @@ export function projectedLabelBox(label: ProjectedLabelLike, scaleX = 1, scaleY 
   };
 }
 
-/** One engine world label to paint onto a captured plate frame (plate pixels). */
-export interface LabelBurnInstruction {
-  readonly text: string;
-  readonly box: { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number };
-  readonly fontPx: number;
-  readonly color: string;
-  readonly background: string;
-  readonly alpha: number;
-  /** Leader line from the box edge to the projected anchor (plate pixels), when the label has one. */
-  readonly leader?: { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number };
-}
+/** Font of burned plate labels: heavier than the DOM label layer's, with CJK and Arabic fallbacks. */
+const PLATE_LABEL_WEIGHT = 700;
+const PLATE_LABEL_FAMILY =
+  'Inter, "SF Pro Display", system-ui, -apple-system, "PingFang SC", "Noto Sans CJK SC", "Geeza Pro", sans-serif';
 
 /**
- * Burn-in layout for an engine-projected label. Engine `labels.*` are DOM overlays, so a canvas
- * pixel capture never contains them; the plate renderer paints these instead. The box is exactly
- * `projectedLabelBox`'s, so what viewers see is what readcheck measured.
+ * Burn-in layout for an engine-projected label, in the engine's `LabelBurnInInstruction` form so
+ * `drawLabelBurnIn` paints it. The box is exactly `projectedLabelBox`'s, so what viewers see is what
+ * readcheck measured; the font, pill and leader are the studio's own look.
  */
 export function labelBurnInstruction(
   label: ProjectedLabelLike & {
+    readonly id?: string;
+    readonly role?: LabelBurnInInstruction["role"];
+    readonly occluded?: boolean;
+    readonly clamped?: boolean;
     readonly color?: string;
     readonly background?: string;
     readonly leader?: boolean;
@@ -853,27 +851,41 @@ export function labelBurnInstruction(
   },
   scaleX = 1,
   scaleY = 1
-): LabelBurnInstruction | null {
+): LabelBurnInInstruction | null {
   if (!label.visible || !label.text.trim()) return null;
-  const b = projectedLabelBox(label, scaleX, scaleY);
-  if (b.alpha <= 0.01) return null;
-  const leader =
-    label.leader && label.anchorX !== undefined && label.anchorY !== undefined
-      ? (() => {
-          const ax = label.anchorX * scaleX;
-          const ay = label.anchorY * scaleY;
-          const cx = clamp(ax, b.x0, b.x1);
-          const cy = clamp(ay, b.y0, b.y1);
-          return Math.hypot(ax - cx, ay - cy) > 2 ? { x0: cx, y0: cy, x1: ax, y1: ay } : undefined;
-        })()
-      : undefined;
+  const { x0, y0, x1, y1, alpha } = projectedLabelBox(label, scaleX, scaleY);
+  if (alpha <= 0.01) return null;
+  const fontPx = Math.max(11, label.fontSize * scaleY);
+  const color = label.color && label.color.trim() ? label.color : "#f8fafc";
+  let leader: LabelBurnInInstruction["leader"];
+  if (label.leader && label.anchorX !== undefined && label.anchorY !== undefined) {
+    // From the box edge to the anchor; dropped when the anchor is under or touching the pill.
+    const ax = label.anchorX * scaleX;
+    const ay = label.anchorY * scaleY;
+    const ex = clamp(ax, x0, x1);
+    const ey = clamp(ay, y0, y1);
+    if (Math.hypot(ax - ex, ay - ey) > 2) {
+      leader = { x1: ex, y1: ey, x2: ax, y2: ay, width: Math.max(1.5, fontPx * 0.09), color, opacity: alpha, cap: "butt" };
+    }
+  }
   return {
+    id: label.id ?? label.text,
     text: label.text,
-    box: { x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1 },
-    fontPx: Math.max(11, label.fontSize * scaleY),
-    color: label.color && label.color.trim() ? label.color : "#f8fafc",
+    role: label.role,
+    box: { x0, y0, x1, y1 },
+    centerX: (x0 + x1) / 2,
+    centerY: (y0 + y1) / 2,
+    font: `${PLATE_LABEL_WEIGHT} ${fontPx.toFixed(1)}px ${PLATE_LABEL_FAMILY}`,
+    fontPx,
+    color,
     background: label.background && label.background.trim() ? label.background : "rgba(7, 12, 21, 0.78)",
-    alpha: b.alpha,
+    borderColor: "transparent",
+    borderWidth: 0,
+    radius: Math.min(10, (y1 - y0) / 2),
+    maxTextWidth: Math.max(1, x1 - x0 - 8),
+    opacity: alpha,
+    occluded: label.occluded ?? false,
+    clamped: label.clamped ?? false,
     ...(leader ? { leader } : {})
   };
 }

@@ -15,6 +15,9 @@
 # launcher merges the shards. The container SAS arrives only as AURA3D_ARTIFACTS_SAS from the launcher's 0600
 # --values file and is handed to upload-artifacts.mjs alone.
 set -uo pipefail
+# No core files: the ACR agent's core_pattern is `core` with no size limit, so a crashed process wrote multi-gigabyte
+# dumps into its working directory (6.5.0: 3.98 GB in a consumer project). A crash still fails by its exit code.
+ulimit -c 0
 cd /repo
 export CI=1
 export NATIVE_RUN_ID="${NATIVE_RUN_ID:?}"
@@ -166,7 +169,9 @@ case "$STAGE" in
     ;;
   packed-a)
     pack_candidate
-    run package-dist-unit    'pnpm exec vitest run tests/unit/package-dist '"$DIST_UNIT_TESTS"' --maxWorkers=1'
+    # The agent has 6.8 GB for the whole process tree (vitest, one worker, two esbuild services). One worker at a time
+    # and a 3 GB heap cap peak at 5.2 GB (measured on macOS); two workers were OOM-killed in 6.5.0.
+    run package-dist-unit    'NODE_OPTIONS=--max-old-space-size=3072 pnpm exec vitest run tests/unit/package-dist '"$DIST_UNIT_TESTS"' --maxWorkers=1'
     run api-baseline         'pnpm exec tsx --tsconfig tsconfig.base.json tools/public-surface-diff/prepare-baseline.ts --candidate-plan "$A3D_RELEASE_PLAN" --out "$NATIVE_REPORT_DIR/baseline-manifest.json"'
     run integration          'pnpm test:integration'
     run packages-dist        'pnpm test:packages:dist'

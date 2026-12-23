@@ -6,6 +6,9 @@
 # overwriting candidate files), runs the tests and prints a compact result
 # between ACCEPTANCE5_EVIDENCE markers so the host keeps it without a download.
 set -uo pipefail
+# No core files: the ACR agent's core_pattern is `core` with no size limit, so a crashed process wrote multi-gigabyte
+# dumps into its working directory (6.5.0: 3.98 GB in a consumer project). A crash still fails by its exit code.
+ulimit -c 0
 if [ "${AURA3D_SOURCE_PROCESS_GUARD:-0}" = 1 ]; then
   echo "FATAL: acceptance evidence runner is forbidden within a source-phase process." >&2
   exit 2

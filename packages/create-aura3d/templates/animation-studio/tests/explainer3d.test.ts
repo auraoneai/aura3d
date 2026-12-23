@@ -465,12 +465,38 @@ describe("plate label burn-in", () => {
     const box = projectedLabelBox(label, 1, 1);
     expect(ins.box).toEqual({ x0: box.x0, y0: box.y0, x1: box.x1, y1: box.y1 });
     expect(box.y1 - box.y0).toBeGreaterThanOrEqual(28);
-    expect(ins.leader).toMatchObject({ x1: 500, y1: 400 });
+    // The engine's leader runs from (x1, y1) on the box edge to (x2, y2) at the anchor.
+    expect(ins.leader).toMatchObject({ x1: 500, y1: box.y1, x2: 500, y2: 400 });
+    expect([ins.centerX, ins.centerY]).toEqual([500, 300]);
     expect(labelBurnInstruction({ ...label, visible: false })).toBeNull();
     expect(labelBurnInstruction({ ...label, text: "  " })).toBeNull();
     const scaled = labelBurnInstruction(label, 2, 2)!;
     expect(scaled.fontPx).toBe(38);
     expect(scaled.box.x0).toBeCloseTo(box.x0 * 2, 6);
+  });
+
+  it("draws the studio's look through the engine: 700 Inter, borderless pill, butt-ended leader over earlier pills", async () => {
+    const { labelBurnInstruction } = await import("../src/explainer3d/math");
+    const { drawLabelBurnIn } = await import("@aura3d/engine");
+    const ops: string[] = [];
+    const ctx = new Proxy({} as Record<string, unknown>, {
+      get: (_t, key: string) => (...args: unknown[]) => void ops.push(`${key}(${args.join(",")})`),
+      set: (_t, key: string, value) => (ops.push(`${key}=${value}`), true)
+    }) as unknown as Parameters<typeof drawLabelBurnIn>[0];
+    const label = {
+      text: "Dome", x: 100, y: 100, width: 80, height: 40, fontSize: 20, visible: true, occlusionOpacity: 0.5,
+      color: "#ffffff", background: "#101010", leader: true, anchorX: 100, anchorY: 200
+    };
+    drawLabelBurnIn(ctx, [labelBurnInstruction(label, 2, 2)!]);
+    expect(ops).toContain('font=700 40.0px Inter, "SF Pro Display", system-ui, -apple-system, "PingFang SC", "Noto Sans CJK SC", "Geeza Pro", sans-serif');
+    expect(ops).toContain("fillText(Dome,200,200,152)");
+    expect(ops).toContain("moveTo(200,240)");
+    expect(ops).toContain("lineTo(200,400)");
+    expect(ops).toContain("lineWidth=3.5999999999999996");
+    expect(ops).toContain("lineCap=butt");
+    // Occlusion dims leader and pill alike; the only stroke is the leader (no border).
+    expect(ops.filter((op) => op.startsWith("globalAlpha="))).toEqual(["globalAlpha=0.5", "globalAlpha=0.5"]);
+    expect(ops.filter((op) => op === "stroke()")).toHaveLength(1);
   });
 
   it("sizes every rig label to a readable >= 28 px line box", async () => {
