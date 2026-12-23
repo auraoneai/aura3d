@@ -26,6 +26,8 @@ const pagePhysicsAccess: PhysicsWorldAccess = {
 export interface WorkerAppRenderer extends WebGLSceneRenderer {
   /** The app whose members replay the page's app calls. */
   readonly app: AuraApp;
+  /** The app's live warnings and errors. */
+  messages(): { readonly warnings: readonly string[]; readonly errors: readonly string[] };
 }
 
 export async function createWorkerAppRenderer(
@@ -61,13 +63,14 @@ export async function createWorkerAppRenderer(
   }
   let lastTime = 0;
   const auraRenderer = (): unknown => (app as unknown as Record<symbol, unknown>)[Symbol.for("a3d.prd01.renderer")];
+  const report = () => (app as unknown as Record<symbol, (() => { readonly renderer?: AuraRendererDiagnosticReport; readonly warnings: readonly string[]; readonly errors: readonly string[] }) | undefined>)[AURA_APP_RENDERER_REPORT]?.();
   return {
     app,
     get backend() { return app.backend; },
     get auraRenderer() { return auraRenderer(); },
+    messages: () => report() ?? { warnings: [], errors: [] },
     get diagnostics() {
-      const report = (app as unknown as Record<symbol, (() => AuraRendererDiagnosticReport | undefined) | undefined>)[AURA_APP_RENDERER_REPORT]?.();
-      return report ?? app.diagnostics().renderer as AuraRendererDiagnosticReport;
+      return report()?.renderer ?? app.diagnostics().renderer as AuraRendererDiagnosticReport;
     },
     render(time) {
       const dt = Math.max(0, (time - lastTime) / 1000);

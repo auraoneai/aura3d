@@ -222,6 +222,8 @@ export interface AuraWorkerFrameResult {
   readonly texturedMaterials?: AuraRendererDiagnosticReport["runtime"]["texturedMaterials"];
   /** 6.5.2: `app.info` and the quality tier of the worker's app after this frame. */
   readonly info?: import("../nodes/types/runtime.js").AuraRendererInfo;
+  /** 6.5.2: the worker app's warnings and errors, sent when their number changed. */
+  readonly messages?: { readonly warnings: readonly string[]; readonly errors: readonly string[] };
   readonly tier?: import("@aura3d/rendering/contracts").AuraQualityTier;
   /**
    * 5.5.6: the presented frame's 4x4 column-major camera view-projection matrix when the mounted scene carries DOM

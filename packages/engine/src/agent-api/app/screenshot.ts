@@ -8,7 +8,7 @@ import { AuraRuntimeError } from "./errors.js";
  * backing size; calling screenshot() (toDataURL, a full GPU readback + PNG
  * encode) on every diagnostics() call owned ~85-95 % of READY time.
  */
-/** @internal The mounted renderer's own diagnostic report, read by a render worker's app wrapper. */
+/** @internal The mounted renderer's own report and the app's live messages, read by a render worker's app wrapper. */
 export const AURA_APP_RENDERER_REPORT: unique symbol = Symbol.for("aura3d.app.rendererReport") as never;
 export const AURA_APP_CANVAS = Symbol.for("aura3d.app.canvas");
 

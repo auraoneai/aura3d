@@ -962,12 +962,21 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
   const loadAppBridges = async (): Promise<void> => {
     if (!postBridge || !outputBridge || !flagsModule) [postBridge, outputBridge, flagsModule] = await Promise.all([import("../postBridge.js"), import("../../lanes/prd01/outputSurface.js"), import("../../contracts/flags.js")]);
   };
-  const appFrameState = (): Pick<AuraWorkerFrameResult, "info" | "tier"> => {
+  let sentMessages = "";
+  const appMessages = (): AuraWorkerFrameResult["messages"] => {
+    const current = (renderer as Partial<import("./workerRenderApp.js").WorkerAppRenderer> | undefined)?.messages?.();
+    const signature = current ? `${current.warnings.length}/${current.errors.length}` : "";
+    if (!current || signature === sentMessages) return undefined;
+    sentMessages = signature;
+    return { warnings: [...current.warnings], errors: [...current.errors] };
+  };
+  const appFrameState = (): Pick<AuraWorkerFrameResult, "info" | "tier" | "messages"> => {
     const app = renderApp();
     const info = app?.info;
     const tier = app?.quality?.tier;
     // Plain copies: the renderer may expose live getters.
-    return { ...(info ? { info: { ...info, render: { ...info.render }, memory: { ...info.memory } } } : {}), ...(tier ? { tier } : {}) };
+    const messages = appMessages();
+    return { ...(messages ? { messages } : {}), ...(info ? { info: { ...info, render: { ...info.render }, memory: { ...info.memory } } } : {}), ...(tier ? { tier } : {}) };
   };
   const applyOutput = (): void => {
     const app = renderApp();
@@ -1121,6 +1130,7 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
     indexWorkerUniforms(hydrated.scene, nextUniforms);
     uniformSets = nextUniforms;
     modelReplayer.reset();
+    sentMessages = "";
     if (closing || signal.aborted) { for (const handle of hydrated.created) handle.dispose(); throw cancelled(); }
     const target = canvas;
     const previousScene = renderer ? scene : undefined;

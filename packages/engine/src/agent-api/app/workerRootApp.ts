@@ -381,6 +381,12 @@ export function createWorkerRootApp(
     diagnostics.drawCalls = result.drawCalls;
     diagnostics.renderSize = [result.width, result.height];
     if (result.helperSamples) publishHelperPositions(mirror.nodes, result.helperSamples);
+    for (const kind of ["warnings", "errors"] as const) {
+      for (const message of result.messages?.[kind] ?? []) {
+        if (diagnostics[kind].includes(message)) continue;
+        if (kind === "errors") appendError(message); else diagnostics.warnings.push(message);
+      }
+    }
     if (result.info) rendererInfo = result.info;
     quality.follow(result.tier);
     syncLabelLayer(result.time, result.viewProjection);
@@ -496,8 +502,9 @@ export function createWorkerRootApp(
         else reportFailure(error, error.severity === "terminal");
       },
       appLoading,
-      ...(options.onAssetProgress ? { onAssetProgress: options.onAssetProgress } : {}),
-      ...(options.onAssetError ? { onAssetError: options.onAssetError } : {}),
+      // Through the app's own channel, which also tells `ready()` that the worker is still loading.
+      onAssetProgress: (event) => assetScope.emitProgress(event),
+      onAssetError: (event) => assetScope.emitError(event),
       onModelState: (reports) => { if (!disposed) mirror.models.receive(reports); },
       onModelResult: (result) => { if (!disposed) { mirror.models.settle(result); appRequests.settle(result); } },
       onDegradation(degradation) {
@@ -895,7 +902,9 @@ export function createWorkerRootApp(
     workerInput() { return structuredClone(inputSnapshot); },
     pause() { if (!disposed && !paused) { paused = true; stopHostLoop(); control(() => worker.pause()); } },
     resume() { if (!disposed && paused) { paused = false; control(() => worker.resume()); scheduleHostLoop(); } },
-    ready() { return watchReadyStall(readiness.renderer.promise.then(() => physicsHost?.ready())); },
+    ready() { return watchReadyStall(readiness.renderer.promise.then(() => physicsHost?.ready()), {
+      subscribeActivity: (onActivity) => assetScope.subscribe({ onAssetProgress: onActivity, onAssetError: onActivity })
+    }); },
     readiness(readinessOptions: AuraReadinessOptions = {}) {
       if (disposed) return Promise.resolve({ state: "disposed" });
       if (readinessOptions.signal?.aborted) return Promise.resolve({ state: "cancelled" });

@@ -3658,7 +3658,7 @@ export function createAuraAppWithPhysicsWorldAccess(
   // #1131: diagnostics read the canvas size through this slot, not screenshot().
   Object.defineProperty(app, AURA_APP_CANVAS, { value: canvas, enumerable: false });
   // The render worker reports the renderer's own report without building the whole app diagnostics (workerRenderApp.ts).
-  Object.defineProperty(app, AURA_APP_RENDERER_REPORT, { value: () => productionController?.diagnostics, enumerable: false });
+  Object.defineProperty(app, AURA_APP_RENDERER_REPORT, { value: () => ({ renderer: productionController?.diagnostics, warnings: diagnosticsState.warnings, errors: diagnosticsState.errors }), enumerable: false });
   // Mirrors assertMutableFrame minus the auto-async probe case (advance()/step() defer it), plus an in-flight precompile
   // whose warmup holds the device lease (an explicit render then throws PRD07_DEVICE_LEASE_BUSY).
   registerFrameSubmissionPending(app, () => !disposed && (pendingAsyncSteps > 0 || pendingPrecompiles > 0
