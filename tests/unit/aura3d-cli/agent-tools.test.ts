@@ -134,7 +134,7 @@ describe("aura3d info", () => {
     if ("error" in located) throw new Error(located.error);
     expect(describeExport(located.entry, "material")).toMatchObject({ kind: "namespace", members: [{ name: "carPaint" }, { name: "glass" }, { name: "pbr" }] });
     // A rest-tuple parameter lists the options of its element, not the members of Array.
-    const carPaint = describeExport(located.entry, "material.carPaint") as { options: { name: string }[] };
+    const carPaint = describeExport(located.entry, "material.carPaint") as unknown as { options: { name: string }[] };
     expect(carPaint.options.map((o) => o.name).sort()).toEqual(["color", "flakes", "metallic", "roughness"]);
     expect(describeExport(located.entry, "material.pbr")).toMatchObject({ kind: "function", options: [{ name: "color" }, { name: "metallic" }, { name: "roughness" }] });
     expect(describeExport(located.entry, "material.glassy")).toMatchObject({ error: expect.stringContaining("no member"), suggestions: ["glass"] });
