@@ -14,8 +14,7 @@ claim is tied to its public API, package, route, and retained evidence, and a
 route's visual approval covers that route.
 
 Engine limits found in the 5.6.0 real-GPU QA of the 30 games (nested model handles took world
-coordinates until 5.7.0 made them parent-local, transient lights arriving mid-frame, static-group instance batches, one black frame on
-scene switch, runtime opacity blend changes, CPU mip builds, physics CCD cost) are tracked with their
+coordinates until 5.7.0 made them parent-local, static-group instance batches, CPU mip builds, physics CCD cost) are tracked with their
 in-game workarounds in [future-engine-work.md](../future-engine-work.md#after-560-2026-11-19-from-the-30-game-real-gpu-idol-qa-pass).
 
 ## 6.5 limits
@@ -34,6 +33,8 @@ Most features that earlier versions listed here as missing now draw on WebGL2 an
 - **WebGL2 fallbacks.** `physics.mpm`, `physics.gpuAvbd` and `physics.deformable` run on the CPU with smaller budgets.
   Your own compute shaders and storage textures need WebGPU.
 - **One textured area light per frame** is sampled per pixel; others emit their average colour. Textured sphere lights always do.
+- **A light that arrives shows up a few frames late the first time.** Its shader programs compile first; until then every object
+  keeps the lights it had. `app.precompile({ anticipatedDirectLights })` builds them ahead of time.
 - **At most 6 local lights cast shadows at once**, and a two-sided panel uses two of them. Classic materials
   (`lambert`, `phong`, `toon`), `material.custom` and node materials receive the sun's shadow only.
 - **Some cut-out casters still cast a solid shadow:** a third-party alpha shader feature with no depth twin, or a custom

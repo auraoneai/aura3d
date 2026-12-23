@@ -22,7 +22,7 @@ import { texture } from "../../../packages/engine/src/agent-api/nodes/texture";
 import type { AuraSceneSnapshot } from "../../../packages/engine/src/agent-api/nodes/types";
 import { LightUniforms } from "../../../packages/rendering/src/LightUniforms";
 import {
-  AREA_LIGHT_SHAPES_FEATURE, AREA_LIGHT_TEXTURE_FEATURE, areaLightProgramFeatures, areaLightSilhouetteFormFactor,
+  AREA_LIGHT_SHAPES_FEATURE, AREA_LIGHT_TEXTURE_FEATURE, areaLightProgramFeatures, areaLightSilhouetteFormFactor, AREA_SHAPE_CELL_SPAN,
   packedAreaLightFlags, resetAreaLightTextureWarnings, resolveAreaLightTextures
 } from "../../../packages/rendering/src/lighting/AreaLightShapes";
 import { evaluateLtcAreaLight, normalizeAreaLightSpec, type LtcAreaLightShape } from "../../../packages/rendering/src/lighting/LtcAreaLights";
@@ -230,7 +230,7 @@ describe("generated programs", () => {
 
   it("the shapes feature switches both backends to the silhouette integral; texture only when selected", () => {
     const glsl = generateProgramImpl(glslFeatures({ features: { [AREA_LIGHT_SHAPES_FEATURE]: true } }), { flags: programFlags });
-    expect(glsl.fragment).toContain("a3dAreaCoverage(a3dAreaShape");
+    expect(glsl.fragment).toContain("a3dAreaRowHalf(a3dAreaShape");
     expect(glsl.fragment).toContain("a3dAreaAnisoRatio");
     expect(glsl.fragment).not.toContain("u_areaLightTexture");
     const textured = generateProgramImpl(glslFeatures({ features: { [AREA_LIGHT_SHAPES_FEATURE]: true, [AREA_LIGHT_TEXTURE_FEATURE]: true } }), { flags: programFlags });
@@ -241,6 +241,34 @@ describe("generated programs", () => {
     expect(wgsl.fragment).toContain("generatedAreaAnisoRatio(");
     expect(wgsl.fragment).toContain("textureSampleLevel(u_areaLightTextureTexture");
     expect(wgsl.resources.some((r) => r.uniform === "u_areaLightTexture")).toBe(true);
+  });
+
+  it("no sample falls outside the silhouette, and lights that cannot reach the surface are skipped", () => {
+    const glsl = generateProgramImpl(glslFeatures({ features: { [AREA_LIGHT_SHAPES_FEATURE]: true } }), { flags: programFlags }).fragment;
+    const wgsl = wgslProgram({ features: { [AREA_LIGHT_SHAPES_FEATURE]: true } }).fragment;
+    expect(glsl).not.toContain("Cover <= 0.0");
+    expect(wgsl).not.toContain("cover <= 0.0");
+    expect(glsl).toContain("if (dot(rectDelta, N) + a3dAreaReach <= 0.0) continue;");
+    expect(wgsl).toContain("if (dot(delta, n) + areaReach <= 0.0) { continue; }");
+    // Same rows as the shaders for a rough floor under a disc: rows of the disc at the shared cell span, against the
+    // dense silhouette integral.
+    const node = (index: number) => Math.floor(index / 2) + (index & 1 ? 0.78867513459 : 0.21132486541);
+    const axis = (half: number, focus: number, scale: number): [number, number][] => {
+      const f = Math.max(-half, Math.min(half, focus)), start = -Math.asinh((half + f) / scale), extent = Math.asinh((half - f) / scale) - start;
+      const count = 2 * Math.max(1, Math.ceil(extent / AREA_SHAPE_CELL_SPAN)), step = extent * 2 / count;
+      return Array.from({ length: count }, (_, i) => { const q = start + node(i) * step; return [f + scale * Math.sinh(q), scale * Math.cosh(q) * step * 0.5]; });
+    };
+    for (const [x, height, roughness] of [[0, 2.2, 1], [1.4, 1.2, 0.6], [2.5, 0.8, 0.5]] as const) {
+      const radius = 0.6, scale = height * Math.min(1, 2 * roughness * roughness);
+      let sum = 0, samples = 0;
+      for (const [v, wv] of axis(radius, 0, scale)) for (const [u, wu] of axis(Math.sqrt(radius * radius - v * v), x, scale)) {
+        const d2 = (u - x) ** 2 + v * v + height * height;
+        sum += wu * wv * height * height / (d2 * d2); samples += 1;
+      }
+      const exact = areaLightSilhouetteFormFactor({ shape: "disc", position: [0, height, 0], normal: [0, -1, 0], right: [1, 0, 0], up: [0, 0, 1], size: [2 * radius, 2 * radius] }, [x, 0, 0], [0, 1, 0], 512);
+      expect(Math.abs(sum / Math.PI / exact - 1), `x ${x}`).toBeLessThan(0.06);
+      expect(samples).toBeLessThanOrEqual(24);
+    }
   });
 
   it("local-shadowed programs shadow each rect light once (call shape shared with the local-shadow lane)", () => {
@@ -312,7 +340,7 @@ describe("WebGL2 mock device: ForwardPass selects, binds and packs area lights",
   it("textured disc: area program with the emission texture bound", async () => {
     const tex = new Texture({ width: 2, height: 2, data: new Uint8Array(16).fill(255), format: "rgba8" });
     const { command, fragment, data } = await draw(baseLight({ areaShape: "disc", areaTexture: { texture: tex, averageColor: [1, 1, 1] } }));
-    expect(fragment).toContain("a3dAreaCoverage(a3dAreaShape");
+    expect(fragment).toContain("a3dAreaRowHalf(a3dAreaShape");
     expect(fragment).toContain("uniform sampler2D u_areaLightTexture;");
     expect(data[23]).toBe(2 + 8);
     const binding = command.uniforms!.get("u_areaLightTexture") as { texture?: Texture };

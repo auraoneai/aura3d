@@ -4,8 +4,8 @@
  * The generated forward programs (GLSL `ProgramGeneratorCore` and WGSL `GeneratedPbrProgram`) already integrate a
  * rectangular emitter with an adaptive two-point Gauss quadrature in asinh coordinates centred on the mirror ray, and
  * evaluate the full GGX BRDF at every sample. This module extends that integral to the other emitter shapes by
- * replacing the emitter with its silhouette as seen from the shading point and weighting each sample by an
- * antialiased coverage of that silhouette:
+ * replacing the emitter with its silhouette as seen from the shading point and integrating it row by row: the rows are
+ * the Gauss nodes across `up`, and each row spans exactly the silhouette's width there, so no sample falls outside:
  *
  * - `disc`: an ellipse of radii `width / 2, height / 2` in the light's `right` / `up` plane (one- or two-sided).
  * - `sphere`: a disc centred on the sphere and facing the shading point, of radius `R d / sqrt(d^2 - R^2)`, which
@@ -26,6 +26,7 @@
  * is anisotropic (shaders normalize it). A plain rect light packs exactly as before (`.w` 0 or 1, unit `up`).
  */
 
+import { RECT_CELL_SPAN } from "./RectIntegration";
 import type { CollectedAreaLightShape, CollectedLight } from "../LightCollector";
 
 /** Program feature: at least one shaded rect light uses a non-rect shape, anisotropy or an emission texture. */
@@ -36,6 +37,12 @@ export const AREA_LIGHT_TEXTURE_FEATURE = "a3d.areaLightTexture";
 export const AREA_LIGHT_TEXTURE_UNIFORM = "u_areaLightTexture";
 /** Area lights whose emission texture is sampled per pixel in one frame. */
 export const AREA_LIGHT_TEXTURE_SLOTS = 1;
+
+/**
+ * Asinh span of one quadrature cell over a disc, sphere or tube. Rows end on the silhouette, so half the samples of the
+ * rect's `RECT_CELL_SPAN` over the bounding rectangle (which cut the silhouette out of them) leave a quarter of the error.
+ */
+export const AREA_SHAPE_CELL_SPAN = 1.2;
 
 const SHAPE_CODES: Readonly<Record<CollectedAreaLightShape, number>> = Object.freeze({ rect: 0, disc: 1, sphere: 2, tube: 3 });
 
@@ -136,7 +143,7 @@ export function boundAreaLightTexture(lights: readonly CollectedLight[]): Collec
 /* GLSL                                                                                                            */
 /* -------------------------------------------------------------------------------------------------------------- */
 
-/** Fragment helpers for the extended area-light body (anisotropic lobe ratio and silhouette coverage). */
+/** Fragment helpers for the extended area-light body (anisotropic lobe ratio and silhouette width). */
 export const AREA_LIGHT_SHAPES_GLSL = /* glsl */ `
 // GGX anisotropic / isotropic NDF ratio for one area-light sample (tangent = light right on the surface).
 float a3dAreaAnisoRatio(vec3 N, vec3 V, vec3 L, vec3 axis, float roughness, float aniso) {
@@ -158,18 +165,13 @@ float a3dAreaAnisoRatio(vec3 N, vec3 V, vec3 L, vec3 axis, float roughness, floa
   float isoD = alpha * alpha / (3.14159265 * di * di);
   return clamp(anisoD / max(isoD, 0.000001), 0.0, 64.0);
 }
-// Antialiased coverage of a sample at local emitter coordinate q: shape 1/2 ellipse of radii r, 3 stadium (r.x half
-// segment, r.y radius). footprint is the quadrature cell edge.
-float a3dAreaCoverage(int shape, vec2 q, vec2 r, float footprint) {
-  if (shape == 0) return 1.0;
-  float sdf;
-  if (shape == 3) {
-    sdf = length(vec2(max(abs(q.x) - r.x, 0.0), q.y)) - r.y;
-  } else {
-    vec2 rr = max(r, vec2(0.00001));
-    sdf = (length(q / rr) - 1.0) * min(rr.x, rr.y);
-  }
-  return clamp(0.5 - sdf / max(footprint, 0.00001), 0.0, 1.0);
+// Half width of the silhouette in the row at height y: rect, shape 1/2 ellipse of radii r, 3 stadium (r.x half segment,
+// r.y radius).
+float a3dAreaRowHalf(int shape, float y, vec2 r) {
+  if (shape == 0) return r.x;
+  float t = y / max(r.y, 0.00001);
+  float chord = sqrt(max(1.0 - t * t, 0.0));
+  return shape == 3 ? r.x + r.y * chord : r.x * chord;
 }
 `;
 
@@ -249,6 +251,10 @@ export function areaLightBodyGlsl(options: AreaLightBodyGlslOptions): string[] {
     "      vec3 rectDelta = a3dAreaCenter - v_worldPosition;",
     "      float rectPlane = dot(rectDelta, a3dRectNormal);",
     "      if (!a3dAreaTwoSided && a3dAreaShape < 2 && rectPlane >= 0.0) continue;",
+    // No sample of an emitter that lies wholly past the light's range, or wholly below the surface, adds anything.
+    "      float a3dAreaReach = length(a3dAreaHalf);",
+    "      if (a3dRectPosition.w > 0.0 && length(rectDelta) - a3dAreaReach >= a3dRectPosition.w) continue;",
+    ...(direct.length === 0 ? ["      if (dot(rectDelta, N) + a3dAreaReach <= 0.0) continue;"] : []),
     "      float a3dAreaShadow = 1.0;",
     ...(options.localShadowed ? [options.areaPcss
       ? `      a3dAreaShadow = a3dAreaLightShadow(${row(4)}.w, a3dRectPosition.xyz, normalize(a3dRectNormalRaw), v_worldPosition, N, normalize(a3dRectPosition.xyz - v_worldPosition));`
@@ -276,18 +282,35 @@ export function areaLightBodyGlsl(options: AreaLightBodyGlslOptions): string[] {
     "          }",
     "        }",
     "      }",
-    "      vec2 rectStep = rectExtent / vec2(rectCells);",
+    `      float a3dAreaSpan = a3dAreaShape == 0 ? ${options.cellSpan} : ${AREA_SHAPE_CELL_SPAN};`,
+    "      int a3dAreaRows = 2 * min(rectCells.y, max(int(ceil(rectExtent.y / a3dAreaSpan)), 1));",
+    "      float a3dAreaRowStep = rectExtent.y * 2.0 / float(a3dAreaRows);",
+    "      vec2 rectCoord = vec2(0.0);",
+    "      vec2 rectWeight = vec2(0.0);",
+    "      int a3dAreaRow = -1, a3dAreaColumn = 0, a3dAreaColumns = 0;",
+    "      float a3dAreaRowFocus = 0.0, a3dAreaRowStart = 0.0, a3dAreaColumnStep = 0.0;",
     ...(options.textured ? ["      float a3dAreaTexels = float(textureSize(" + AREA_LIGHT_TEXTURE_UNIFORM + ", 0).x);"] : []),
-    "      for (int a3dRectSample = 0; a3dRectSample < 4 * rectCells.x * rectCells.y; ++a3dRectSample) {",
-    "        int rectCell = a3dRectSample / 4;",
-    "        vec2 a3dRectSign = vec2((a3dRectSample & 1) == 0 ? -1.0 : 1.0, (a3dRectSample & 2) == 0 ? -1.0 : 1.0);",
-    "        vec2 rectQ = rectStart + (vec2(rectCell % rectCells.x, rectCell / rectCells.x) + 0.5 + 0.28867513459 * a3dRectSign) * rectStep;",
-    "        vec2 rectCoord = rectFocus + rectScale * sinh(rectQ);",
-    "        vec2 rectWeight = rectScale * cosh(rectQ) * rectStep;",
+    `      for (int a3dRectSample = 0; a3dRectSample < ${4 * options.maxCells * options.maxCells}; ++a3dRectSample) {`,
+    "        if (a3dAreaColumn >= a3dAreaColumns) {",
+    "          a3dAreaRow += 1;",
+    "          if (a3dAreaRow >= a3dAreaRows) break;",
+    "          float a3dAreaRowQ = rectStart.y + (float(a3dAreaRow / 2) + 0.5 + ((a3dAreaRow & 1) == 0 ? -0.28867513459 : 0.28867513459)) * a3dAreaRowStep;",
+    "          rectCoord.y = rectFocus.y + rectScale * sinh(a3dAreaRowQ);",
+    "          rectWeight.y = rectScale * cosh(a3dAreaRowQ) * a3dAreaRowStep;",
+    "          float a3dAreaRowHalfWidth = a3dAreaRowHalf(a3dAreaShape, rectCoord.y, a3dAreaRadii);",
+    "          a3dAreaRowFocus = clamp(rectFocus.x, -a3dAreaRowHalfWidth, a3dAreaRowHalfWidth);",
+    "          a3dAreaRowStart = -asinh((a3dAreaRowHalfWidth + a3dAreaRowFocus) / rectScale);",
+    "          float a3dAreaRowExtent = asinh((a3dAreaRowHalfWidth - a3dAreaRowFocus) / rectScale) - a3dAreaRowStart;",
+    "          a3dAreaColumns = 2 * min(rectCells.x, max(int(ceil(a3dAreaRowExtent / a3dAreaSpan)), 1));",
+    "          a3dAreaColumnStep = a3dAreaRowExtent * 2.0 / float(a3dAreaColumns);",
+    "          a3dAreaColumn = 0;",
+    "        }",
+    "        float a3dAreaColumnQ = a3dAreaRowStart + (float(a3dAreaColumn / 2) + 0.5 + ((a3dAreaColumn & 1) == 0 ? -0.28867513459 : 0.28867513459)) * a3dAreaColumnStep;",
+    "        a3dAreaColumn += 1;",
+    "        rectCoord.x = a3dAreaRowFocus + rectScale * sinh(a3dAreaColumnQ);",
+    "        rectWeight.x = rectScale * cosh(a3dAreaColumnQ) * a3dAreaColumnStep;",
     "        float a3dRectSampleArea = rectWeight.x * rectWeight.y * 0.25;",
-    "        float a3dAreaFootprint = sqrt(max(rectWeight.x * rectWeight.y, 0.0));",
-    "        float a3dAreaCover = a3dAreaCoverage(a3dAreaShape, rectCoord, a3dAreaRadii, a3dAreaFootprint);",
-    "        if (a3dAreaCover <= 0.0) continue;",
+    ...(options.textured ? ["        float a3dAreaFootprint = sqrt(max(rectWeight.x * rectWeight.y, 0.0));"] : []),
     "        vec3 a3dRectSamplePosition = a3dAreaCenter + a3dRectRight * rectCoord.x + a3dRectUp * rectCoord.y;",
     "        vec3 a3dRectToSample = a3dRectSamplePosition - v_worldPosition;",
     "        float a3dRectDistance = length(a3dRectToSample);",
@@ -295,7 +318,7 @@ export function areaLightBodyGlsl(options: AreaLightBodyGlslOptions): string[] {
     "        float a3dRectFacing = dot(a3dRectNormal, -L);",
     "        float a3dRectEmitterCosine = (a3dAreaTwoSided || a3dAreaShape >= 2) ? abs(a3dRectFacing) : max(a3dRectFacing, 0.0);",
     "        float a3dRectAttenuation = a3dGetDistanceAttenuation(a3dRectDistance, a3dRectPosition.w, 2.0);",
-    "        vec3 radiance = a3dRectColor.rgb * a3dRectColor.a * a3dRectSampleArea * a3dAreaCover * a3dRectEmitterCosine * a3dRectAttenuation * a3dAreaShadow;",
+    "        vec3 radiance = a3dRectColor.rgb * a3dRectColor.a * a3dRectSampleArea * a3dRectEmitterCosine * a3dRectAttenuation * a3dAreaShadow;",
     ...(options.textured ? [
       "        if (a3dAreaTextured) {",
       "          vec2 a3dAreaUv = vec2(rectCoord.x / max(2.0 * a3dAreaHalf.x, 0.00001) + 0.5, 0.5 - rectCoord.y / max(2.0 * a3dAreaHalf.y, 0.00001));",
@@ -319,7 +342,7 @@ export function areaLightBodyGlsl(options: AreaLightBodyGlslOptions): string[] {
 /* WGSL                                                                                                            */
 /* -------------------------------------------------------------------------------------------------------------- */
 
-/** WGSL twin of the extended area-light body: silhouette frame, per-sample light, coverage and anisotropic ratio. */
+/** WGSL twin of the extended area-light body: silhouette frame, rows, per-sample light and anisotropic ratio. */
 export const AREA_LIGHT_SHAPES_WGSL = /* wgsl */ `struct GeneratedAreaFrame {
   center: vec3f, normal: vec3f, right: vec3f, up: vec3f, axis: vec3f,
   halfSize: vec2f, radii: vec2f, shape: u32, twoSided: bool, textured: bool, aniso: f32,
@@ -368,28 +391,39 @@ fn generatedAreaFrame(positionRange: vec4f, directionKind: vec4f, spot: vec4f, a
   }
   return frame;
 }
-struct GeneratedAreaSample { light: GeneratedDirectLight, uv: vec2f, footprint: f32, cover: f32, }
-fn generatedAreaCoverage(shape: u32, q: vec2f, r: vec2f, footprint: f32) -> f32 {
-  if (shape == 0u) { return 1.0; }
-  var sdf: f32;
-  if (shape == 3u) {
-    sdf = length(vec2f(max(abs(q.x) - r.x, 0.0), q.y)) - r.y;
-  } else {
-    let rr = max(r, vec2f(0.00001));
-    sdf = (length(q / rr) - 1.0) * min(rr.x, rr.y);
-  }
-  return clamp(0.5 - sdf / max(footprint, 0.00001), 0.0, 1.0);
+struct GeneratedAreaSample { light: GeneratedDirectLight, uv: vec2f, footprint: f32, }
+struct GeneratedAreaRow { y: f32, weight: f32, focus: f32, start: f32, stepSize: f32, columns: u32, }
+fn generatedAreaSpan(shape: u32) -> f32 { return select(${AREA_SHAPE_CELL_SPAN}, ${RECT_CELL_SPAN}, shape == 0u); }
+fn generatedAreaRows(shape: u32, grid: GeneratedRectGrid) -> u32 {
+  return 2u * min(grid.cells.y, max(u32(ceil(grid.stepSize.y * f32(grid.cells.y) / generatedAreaSpan(shape))), 1u));
 }
-fn generatedAreaSample(colorIntensity: vec4f, range: f32, frame: GeneratedAreaFrame, grid: GeneratedRectGrid, sampleIndex: u32, world: vec3f) -> GeneratedAreaSample {
+fn generatedAreaNode(index: u32) -> f32 { return f32(index / 2u) + select(0.21132486541, 0.78867513459, (index & 1u) != 0u); }
+fn generatedAreaRowHalf(shape: u32, y: f32, r: vec2f) -> f32 {
+  if (shape == 0u) { return r.x; }
+  let t = y / max(r.y, 0.00001);
+  let chord = sqrt(max(1.0 - t * t, 0.0));
+  return select(r.x * chord, r.x + r.y * chord, shape == 3u);
+}
+fn generatedAreaRow(frame: GeneratedAreaFrame, grid: GeneratedRectGrid, rows: u32, index: u32) -> GeneratedAreaRow {
+  var row: GeneratedAreaRow;
+  let rowStep = grid.stepSize.y * f32(grid.cells.y) * 2.0 / f32(rows);
+  let q = grid.start.y + generatedAreaNode(index) * rowStep;
+  row.y = grid.focus.y + grid.scale * sinh(q);
+  row.weight = grid.scale * cosh(q) * rowStep;
+  let halfWidth = generatedAreaRowHalf(frame.shape, row.y, frame.radii);
+  row.focus = clamp(grid.focus.x, -halfWidth, halfWidth);
+  row.start = -asinh((halfWidth + row.focus) / grid.scale);
+  let extent = asinh((halfWidth - row.focus) / grid.scale) - row.start;
+  row.columns = 2u * min(grid.cells.x, max(u32(ceil(extent / generatedAreaSpan(frame.shape))), 1u));
+  row.stepSize = extent * 2.0 / f32(row.columns);
+  return row;
+}
+fn generatedAreaSample(colorIntensity: vec4f, range: f32, frame: GeneratedAreaFrame, scale: f32, row: GeneratedAreaRow, column: u32, world: vec3f) -> GeneratedAreaSample {
   var result: GeneratedAreaSample;
-  let cell = sampleIndex / 4u;
-  let x = select(-1.0, 1.0, (sampleIndex & 1u) != 0u);
-  let y = select(-1.0, 1.0, (sampleIndex & 2u) != 0u);
-  let q = grid.start + (vec2f(vec2u(cell % grid.cells.x, cell / grid.cells.x)) + vec2f(0.5) + vec2f(x, y) * 0.28867513459) * grid.stepSize;
-  let coord = grid.focus + grid.scale * sinh(q);
-  let weight = grid.scale * cosh(q) * grid.stepSize;
+  let q = row.start + generatedAreaNode(column) * row.stepSize;
+  let coord = vec2f(row.focus + scale * sinh(q), row.y);
+  let weight = vec2f(scale * cosh(q) * row.stepSize, row.weight);
   result.footprint = sqrt(max(weight.x * weight.y, 0.0));
-  result.cover = generatedAreaCoverage(frame.shape, coord, frame.radii, result.footprint);
   result.uv = clamp(vec2f(coord.x / max(2.0 * frame.halfSize.x, 0.00001) + 0.5, 0.5 - coord.y / max(2.0 * frame.halfSize.y, 0.00001)), vec2f(0.0), vec2f(1.0));
   let samplePosition = frame.center + frame.right * coord.x + frame.up * coord.y;
   let offset = samplePosition - world; let distanceToLight = length(offset);
@@ -402,7 +436,7 @@ fn generatedAreaSample(colorIntensity: vec4f, range: f32, frame: GeneratedAreaFr
     let window = clamp(1.0 - pow(distanceToLight / range, 4.0), 0.0, 1.0);
     cutoff = window * window;
   }
-  let geometry = (weight.x * weight.y * 0.25) * result.cover * emitterCosine * cutoff / max(distanceToLight * distanceToLight, 0.01);
+  let geometry = (weight.x * weight.y * 0.25) * emitterCosine * cutoff / max(distanceToLight * distanceToLight, 0.01);
   result.light.radiance = colorIntensity.rgb * colorIntensity.a * geometry;
   return result;
 }

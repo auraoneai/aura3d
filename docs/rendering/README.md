@@ -338,6 +338,8 @@ Choosing values and checking a surface: [materials and environments skill](../..
 is sampled per pixel; others emit its average colour with `AREA_LIGHT_TEXTURE_LIMIT`). `anisotropic` with `anisotropy`
 stretches the highlight. `shadow: true` on `lights.rect`, `lights.softbox` and `lights.area` casts a soft shadow whose
 penumbra widens with distance from the blocker; a two-sided panel casts on both sides and uses two atlas tiles.
+`disc`, `sphere` and `tube` are integrated inside their outline: against a 250,000-sample reference the mean error is 1.5 to
+4% for discs and spheres and about 0.4% for tubes. Before 6.5.2 they came out 6 to 40% too dark, tubes most.
 
 Shadow options on any shadow-casting light (`shadow: { softness, filter, fit, mapSize, cascades, bias }`) are in
 [directional shadow softness](../api/shadow-softness.md) and [lights and shadows](../api/parity-lights-shadows.md).

@@ -1742,22 +1742,36 @@ ${punctualShadows.replaceAll("light.radiance *=", "punctualShadow *=")}
     var grid: GeneratedRectGrid;
     var areaFrame: GeneratedAreaFrame;
     var areaShadow = 1.0;
+    var areaRows = 0u; var areaRowIndex = 0u; var areaColumn = 0u;
+    var areaRow: GeneratedAreaRow;
     if (directionKind.w > 2.5) {
       areaFrame = generatedAreaFrame(positionRange, directionKind, spot, areaRight, areaUp, input.worldPosition);
       let delta = areaFrame.center - input.worldPosition;
       if (!areaFrame.twoSided && areaFrame.shape < 2u && dot(delta, areaFrame.normal) >= 0.0) { continue; }
+      // No sample of an emitter that lies wholly past the light's range, or wholly below the surface, adds anything.
+      let areaReach = length(areaFrame.halfSize);
+      if (positionRange.w > 0.0 && length(delta) - areaReach >= positionRange.w) { continue; }${mode.diffuseTransmission ? "" : `
+      if (dot(delta, n) + areaReach <= 0.0) { continue; }`}
       grid = generatedRectGrid(delta, areaFrame.normal, areaFrame.right, areaFrame.up, areaFrame.halfSize * 2.0,
         n, view, roughness * sqrt(1.0 + abs(areaFrame.aniso)), spot.z);
-      sampleCount = 4u * grid.cells.x * grid.cells.y;${f.shadows.localShadows ? `
+      sampleCount = ${4 * RECT_MAX_CELLS * RECT_MAX_CELLS}u;
+      areaRows = generatedAreaRows(areaFrame.shape, grid);${f.shadows.localShadows ? `
       areaShadow = ${areaPcss ? "generatedAreaLightShadow(areaRight.w, positionRange.xyz, normalize(directionKind.xyz), input.worldPosition, n, normalize(positionRange.xyz - input.worldPosition), input.position.xy)" : "generatedLocalShadow(3.0, areaRight.w, positionRange.xyz, input.worldPosition, n, normalize(positionRange.xyz - input.worldPosition))"};` : ""}
     }
     for (var sampleIndex = 0u; sampleIndex < sampleCount; sampleIndex += 1u) {
     var light: GeneratedDirectLight;
     var areaSpecularScale = 1.0;
     if (directionKind.w > 2.5) {
-      let areaSample = generatedAreaSample(colorIntensity, positionRange.w, areaFrame, grid, sampleIndex, input.worldPosition);
-      if (areaSample.cover <= 0.0) { continue; }
-      light = areaSample.light;
+      // Rows of the silhouette, each across its own width; the row state starts empty.
+      if (areaColumn >= areaRow.columns) {
+        if (areaRowIndex >= areaRows) { break; }
+        areaRow = generatedAreaRow(areaFrame, grid, areaRows, areaRowIndex);
+        areaRowIndex += 1u; areaColumn = 0u;
+      }
+      let areaSample = generatedAreaSample(colorIntensity, positionRange.w, areaFrame, grid.scale, areaRow, areaColumn, input.worldPosition);
+      areaColumn += 1u;
+      light = areaSample.light;${mode.diffuseTransmission ? "" : `
+      if (dot(n, light.direction) <= 0.0) { continue; }`}
       light.radiance *= areaShadow;${areaTextured ? `
       if (areaFrame.textured) {
         let areaTexels = f32(textureDimensions(u_areaLightTextureTexture, 0).x);
