@@ -45,7 +45,7 @@ let activeBunkerVsm: {
 export function buildBunkerVsmNode(): AuraNodeBuilder<AuraSceneNode> {
   const sunDirection: readonly [number, number, number] = [0.24, 0.93, 0.27];
   const vsm = shadows.vsm({
-    // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
+    // Off: the sun keeps its ordinary cascades.
     enabled: false,
     name: "bz-bunker-vsm",
     sunDirection: [sunDirection[0], sunDirection[1], sunDirection[2]],

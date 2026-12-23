@@ -574,7 +574,7 @@ export function buildBankScene(hdriUrl: string) {
 
   // Aura3D 6.4.2 `shadows.vsm` — billiard hall toroidal Virtual Shadow Maps + live controller snapped to camera
   const hallVsm = shadows.vsm({
-    // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
+    // Off: the sun keeps its ordinary cascades.
     enabled: false,
     name: "billiard-hall-vsm",
     sunDirection: [0.16, -0.96, 0.22],

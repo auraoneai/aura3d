@@ -482,7 +482,7 @@ export function createDirectingStageWorld(): DirectingWorldRuntime {
 
   // Aura3D 6.4.2 `shadows.vsm` + `audio.acoustics` for highland gorge canyon shadows & spatial waterfall soundscape.
   const vsm = shadows.vsm({
-    // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
+    // Off: the sun keeps its ordinary cascades.
     enabled: false,
     name: "highland gorge vsm",
     sunDirection: [-42, 27.5, -63],

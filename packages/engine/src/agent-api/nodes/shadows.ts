@@ -102,8 +102,9 @@ export const shadows = {
   contact: unifiedContactShadow,
   /**
    * Virtual shadow maps for the sun: a page-snapped camera clipmap rendered page by page where receivers need it.
-   * For large, mostly still scenes. Each moving caster redraws the pages it touches on every level, so with many moving
-   * or animated casters it is slower than the default cascades. `enabled: false` keeps the node and uses the cascades.
+   * Each moving caster redraws only the pages it touches, once per level, and the coarse levels refresh moving casters
+   * every few frames. Add the builder itself to the scene or to a running app (`app.nodes.add`); its `postPass` only
+   * copies the frame. `enabled: false` keeps the node and uses the cascades.
    */
   vsm: shadowsVsm,
   /** Local-light (spot, point, rect) shadow atlas budget and tile sizes; over-budget lights are reported. */

@@ -374,7 +374,7 @@ export function createSerpentLivingCanyon(): SerpentLivingCanyon {
 
   // 7. shadows.vsm — 6-level Virtual Shadow Map directional shadow pass
   const vsm = shadows.vsm({
-    // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
+    // Off: the sun keeps its ordinary cascades.
     enabled: false,
     name: "serpent-v64-vsm",
     sunDirection: [-0.28, 0.78, -0.56],

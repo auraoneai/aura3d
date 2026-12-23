@@ -357,9 +357,12 @@ Shadow options on any shadow-casting light (`shadow: { softness, filter, fit, ma
 | `shadows.rayTraced` | node | Ray-traced sun shadows on both backends: per-pixel rays against a BVH of the scene, replacing the sun's shadow map by default. |
 | `shadows.blobShadow` | node | Blob footprint shadow (alias of the footprint form of `shadows.contact`). |
 
-- **`shadows.vsm`** needs a shadow-casting directional light (`SHADOW_VSM_NO_SUN` otherwise). Use it for large, mostly still
-  scenes. Every moving caster redraws the shadow pages it touches on each level, so with many moving or animated casters it
-  is slower than the default cascades; measure before you ship it. `enabled: false` keeps the node and uses the cascades. It also caches a fixed
+- **`shadows.vsm`** needs a shadow-casting directional light (`SHADOW_VSM_NO_SUN` otherwise). A moving caster redraws only
+  the pages it touches, drawn once per level, and the coarse levels refresh moving casters every few frames. In Patrol
+  Wing, Roadster Rush and Iron Crown (colosseum venue) it cost 0 to 2% of the frame over the default cascades on an Apple
+  M6 (6.5.2). Put the builder in the scene, or add it to a running app with `app.nodes.add(shadows.vsm(...))`: its
+  deprecated `postPass` only copies the frame and draws no shadow (`SHADOW_VSM_POST_PASS_INERT`). `enabled: false` keeps
+  the node and uses the cascades. It also caches a fixed
   `shadow.fit` box and a variance-filtered sun. When the governor steps the tier down, levels are reduced and reported.
 - **`shadows.rayTraced`** traces skinned, morphed, instanced and alpha-cut casters, points, sprites and lines.
   `sunAngularRadius` sets the softness and `samples` the rays per pixel (by tier: 1, 1, 2, 4). `maxTriangles` counts

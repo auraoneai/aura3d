@@ -434,7 +434,7 @@ function mountWave2SaltwindUpgrades(app: AuraApp): () => void {
 
   // 2. 6-level Virtual Shadow Map directional pass (`shadows.vsm`).
   const vsm = shadows.vsm({
-    // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
+    // Off: the sun keeps its ordinary cascades.
     enabled: false,
     name: "saltwind-v64-vsm",
     sunDirection: [-0.35, 0.34, -0.87],

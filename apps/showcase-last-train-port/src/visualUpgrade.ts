@@ -173,7 +173,7 @@ function mountWave2LastTrainFeatures(app: AuraApp): () => void {
 
   // Aura3D 6.4.2 Virtual Shadow Maps (`shadows.vsm`)
   const vsm = shadows.vsm({
-    // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
+    // Off: the sun keeps its ordinary cascades.
     enabled: false,
     name: "last-train-v64-vsm",
     sunDirection: [0.46, 0.47, 0.75],

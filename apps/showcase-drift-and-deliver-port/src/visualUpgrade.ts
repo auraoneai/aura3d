@@ -205,7 +205,7 @@ function mountWave2UrbanFeatures(app: AuraApp): () => void {
 
   // Aura3D 6.4.2 6-level directional Virtual Shadow Map (`shadows.vsm`)
   const vsm = shadows.vsm({
-    // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
+    // Off: the sun keeps its ordinary cascades.
     enabled: false,
     name: "drift-v64-vsm",
     sunDirection: [0.58, 0.19, 0.79],

@@ -156,7 +156,7 @@ export function createTeleopV64Controller(): TeleopV64Controller {
   });
 
   const vsm = shadows.vsm({
-    // Off: the sun keeps its ordinary cascades. Moving casters near the camera redraw too much of the clipmap here.
+    // Off: the sun keeps its ordinary cascades.
     enabled: false,
     name: "teleop-v64-vsm",
     sunDirection: [-0.42, 0.46, -0.78],
