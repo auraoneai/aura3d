@@ -139,6 +139,7 @@ import { convertNativeVertexRecords, needsNativeVertexConversion, planNativeVert
   NATIVE_VERTEX_CONVERSION_MAX_BYTES, NATIVE_VERTEX_CONVERSION_MAX_INDICES, NATIVE_VERTEX_CONVERSION_MAX_OPERATIONS,
   type NativeVertexConversionPlan } from "./webgpu/NativeVertexAttributeConversion";
 import { assertRgba8Level, filterNativeDataMip, planNativeDataMipmaps } from "./webgpu/NativeDataMipmaps";
+import { filtersDataMipsOnGpu, renderDataMips } from "./webgpu/NativeDataMipBlit";
 import { negotiateDepthConvention, resolveDepthDrawState, type DepthConvention, type DepthPrecisionSupport, type DepthStorage } from "./DepthConvention";
 import { deriveShaderDataLayout, type ShaderDataLayout, type ShaderDataType, type ShaderDataValue } from "./webgpu/ShaderDataLayout";
 import { createUniformDataWriter, deriveUniformDataLayout, emitWgslStruct, type UniformBlockLayout, type UniformDataWriter } from "./program/UniformLayout";
@@ -12952,7 +12953,7 @@ fn fs_mipmap_blit(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
       size: { width: texture.width, height: texture.height, depthOrArrayLayers },
       ...(texture.dimension === "3d" ? { dimension: "3d" as const } : {}),
       format: webgpuSampledTextureFormat(texture, format),
-      usage: nativeTextureUsage(texture),
+      usage: nativeTextureUsage(texture) | (dataMipPlan && filtersDataMipsOnGpu(this.device, texture.width, texture.height) ? TEXTURE_USAGE.RENDER_ATTACHMENT : 0),
       mipLevelCount: dataMipPlan?.mipLevelCount ?? texture.mipLevelCount
     });
     registerNative(nativeTexture);
@@ -13390,6 +13391,8 @@ fn fs_mipmap_blit(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
 
   /**
    * Upload the full chain on each revision; no generated CPU data is retained.
+   * Missing levels are filtered on the GPU where the device has render passes,
+   * and in script otherwise and for small textures.
    * Filtering is synchronous, so cancellation is observed between levels and
    * immediately after a queue callback, rather than during a pixel loop.
    */
@@ -13403,10 +13406,19 @@ fn fs_mipmap_blit(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
         throw new RenderDeviceError("Texture changed during data mip generation", "WEBGPU_TEXTURE_UPLOAD_STALE");
       }
     };
+    const gpuFormat = filtersDataMipsOnGpu(this.device, texture.width, texture.height) ? webgpuSampledTextureFormat(texture, "rgba8") : undefined;
     let previous: ReturnType<Texture["getMipLevel"]> = null;
     for (let mip = 0; mip < mipLevelCount; mip += 1) {
       assertGenerationCurrent();
       const authored = mip < texture.mipLevelCount ? texture.getMipLevel(mip) : null;
+      if (!authored && gpuFormat && mip > 0) {
+        const first = mip;
+        while (mip + 1 < mipLevelCount && !(mip + 1 < texture.mipLevelCount && texture.getMipLevel(mip + 1))) mip += 1;
+        const end = mip + 1;
+        this.performNativeTextureUpload(native, () => renderDataMips(this.device, native, gpuFormat, first, end));
+        assertGenerationCurrent();
+        continue;
+      }
       const level: ReturnType<Texture["getMipLevel"]> = authored ? { ...authored, data: texture.uploadPixels(authored.data) } : (previous ? filterNativeDataMip(previous, colorSpace) : null);
       if (!level) throw new RenderDeviceError("Data mip generation requires a base level", "WEBGPU_DATA_MIP_GENERATION_UNSUPPORTED");
       const width = Math.max(1, Math.floor(texture.width / 2 ** mip));
