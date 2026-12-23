@@ -2,7 +2,7 @@
 // packed-consumer installs per cell. Package managers are replaced by a
 // synthetic runner; candidate archive and lock identity checks run for real.
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, copyFileSync, existsSync, ftruncateSync, mkdirSync, mkdtempSync, openSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -88,6 +88,22 @@ describe("packed consumer matrix producer", () => {
     expect(report.status).toBe("fail");
     expect(existsSync(join(f.root, "tests/reports/native-consumers/packed-matrix/matrix-source.json"))).toBe(true);
     expect(calls.some(call => call.command.includes("--offline"))).toBe(false);
+  });
+
+  it("reports a crashed command that left a core file instead of failing to hash the project", async () => {
+    const f = fixture(), { run } = runner();
+    const report = await runPackedMatrixSource(f.root, "crash", "candidate/plan.json", (command, cwd, env) => {
+      if (!command.includes("react-ssr.tsx")) return run(command, cwd, env);
+      const handle = openSync(join(cwd, "core"), "w"); ftruncateSync(handle, 3_982_786_560); closeSync(handle);
+      return { exitCode: 134, output: "Aborted" };
+    });
+    expect(report.status).toBe("fail");
+    for (const cell of matrixCells()) {
+      const check = report.checks.find(item => item.project === cell.id && item.id === "react-ssr")!;
+      expect(check).toMatchObject({ status: "fail", exitCode: 134 });
+      expect(readFileSync(join(f.root, check.logPath), "utf8")).toMatch(/Aborted\nUNEXPECTED_PROJECT_FILE: `\S*tsx react-ssr\.tsx` left core \(3982786560 bytes, core dump\)/);
+      expect(existsSync(join(f.root, "tests/reports/native-consumer-matrix/crash/projects", cell.id, "core"))).toBe(false);
+    }
   });
 
   it("fails a cell whose lock does not pin the candidate integrity and skips its probes", async () => {
