@@ -293,7 +293,8 @@ void route();
 
 ## Current Limits
 
-- CCD is opt-in (`continuousCollision`) and uses adaptive substeps; `timeOfImpact` sweeps world AABBs and ignores rotation. CCD on dense scenes is expensive; profile before enabling it for every body.
+- CCD is opt-in (`continuousCollision`) and uses adaptive substeps; `timeOfImpact` sweeps world AABBs and ignores rotation. The substep count follows the fastest awake body and the smallest collider in the world (`motionThreshold` times that size per substep), so one fast or endlessly falling body makes every step expensive: set `maxSubSteps` with `onSubstepLimit: "clamp"` for a frame-time bound, and read `lastRequiredSubSteps` in the backend diagnostics.
+- To take a body out of play without removing it, move it away and call `sleep()`: it stays where you put it until something moving touches it or you call `wake()`. Space parked bodies so they do not overlap.
 - `game.racing` and the other genre kits are authored-unit arcade motion, not rigid-body vehicles. For physical vehicles use `world.createVehicleController` (Rapier) or `physics.vehicle` (Pacejka).
 - The advanced solver builders collide with Rapier colliders but not with each other. Two-way pushing is approximate: it applies impulses at contact points and is off by default.
 - No claim of solver parity with another engine is made.

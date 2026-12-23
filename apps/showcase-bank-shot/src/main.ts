@@ -191,9 +191,11 @@ const DIRECTION_AUDIO_EVENTS = new Set(["ball-impact", "cushion", "pocket", "cue
 const requestedAudioEvents = new Set<string>();
 const playedAudioEvents = new Set<string>();
 
-const { renderer } = labAppOptions(readLabFlags());
+// WebGPU by default (real-GPU check 2026-12-23: same picture, frame rate at least 0.92x WebGL2); ?backend=webgl2 opts out.
+const { renderer, output } = labAppOptions(readLabFlags(), { backend: "auto" });
 const bankShotGame = createGame({
   ...(renderer ? { renderer } : {}),
+  ...(output ? { output } : {}),
   id: "showcase-bank-shot",
   target: "#app",
   diagnostics: { overlay: false, performancePanel: false },

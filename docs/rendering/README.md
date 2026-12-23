@@ -596,6 +596,21 @@ and chains to `app.post.addChain(...)`. Reference: [postprocess options and evid
 Gameplay impact bursts (`app.effects.burst(kind, position)`) and their sizes: [impact presets](../api/vfx-presets.md).
 Flipbook sprite sheets: the `aura3d-game-art` skill.
 
+### Wide-gamut (Display-P3) output
+
+`output: { outputColorSpace: "display-p3" }` asks for a Display-P3 canvas; `app.diagnostics().output.colorSpace` reports
+the space in use and, after a fallback to sRGB, the reason. Colour grade, vignette, film grain, SMAA, FXAA, a `.cube` LUT
+and custom passes all run on it, on WebGL2 and WebGPU. An upscaled render (`renderScale` below 1) keeps sRGB.
+
+It only shows a difference for colours outside sRGB. Author them in CSS form and they reach the display unclipped:
+
+```ts
+primitives.box({ material: material.pbr({ color: "color(display-p3 1 0 0)", emissive: "color(display-p3 0 1 0)" }) });
+```
+
+Material base and emissive colours accept the Rec. 2020 range. Textures are converted to sRGB primaries on upload. Leave
+the default for content authored in sRGB: the two canvases then show the same colours.
+
 ## World systems
 
 Terrain, water, vegetation, weather, cities, space and persistence. Rows marked **node** go straight into

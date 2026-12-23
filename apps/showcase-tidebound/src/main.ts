@@ -105,12 +105,14 @@ const hud = mountTideboundHud({
 });
 
 const lookOptions = looks.appOptions("outdoor-day");
-const { renderer } = labAppOptions(parseLabFlags(location.search));
+// WebGPU by default (real-GPU check 2026-12-23: same picture, frame rate at least 0.92x WebGL2); ?backend=webgl2 opts out.
+const { renderer, output } = labAppOptions(parseLabFlags(location.search), { backend: "auto" });
 const game = createGame({
   id: "tidebound",
   target: "#app",
   ...lookOptions,
   ...(renderer ? { renderer: { ...lookOptions.renderer, ...renderer } } : {}),
+  ...(output ? { output: { ...lookOptions.output, ...output } } : {}),
   pixelRatio: 1,
   diagnostics: { overlay: false, performancePanel: false },
   scene: buildScene,

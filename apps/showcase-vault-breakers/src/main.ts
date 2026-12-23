@@ -144,14 +144,15 @@ const hudBindings = [
 // compatibility globals (`__aura3dGameSnapshot`, `__VAULT_BREAKERS_EVIDENCE__`).
 let latestSnapshot: VaultBreakersEvidence | undefined;
 
-const { renderer } = labAppOptions(readLabFlags());
+// WebGPU by default (real-GPU check 2026-12-23: same picture, frame rate at least 0.92x WebGL2); ?backend=webgl2 opts out.
+const { renderer, output } = labAppOptions(readLabFlags(), { backend: "auto" });
 const vaultGame = createGame({
   ...(renderer ? { renderer } : {}),
   id: "showcase-vault-breakers",
   target: "#app",
   diagnostics: { overlay: false, performancePanel: false },
   // Sports/table grade (product-studio): the interior-warm look's own default is cinematic-film.
-  output: ROUTE_OUTPUT,
+  output: { ...ROUTE_OUTPUT, ...output },
   scene: () => buildVaultScene(sim),
   input: {
     actions: {
