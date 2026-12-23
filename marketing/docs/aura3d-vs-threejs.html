@@ -369,7 +369,7 @@ aura3d animation generate &quot;victory dance&quot; --onto knight.glb --out knig
         </article>
         <article>
           <h3>3. WebGPU-first with WebGL2 fallback &amp; 341+ TSL nodes</h3>
-          <p>One option: <code>renderer: { backend: &quot;auto&quot; }</code> runs WebGPU first (with instancing-safe native TAA and <code>tsl.compute</code> indirect dispatch) and falls back cleanly to WebGL2 on the same canvas. All {{GAME_COUNT}} showcase games and three homepage scenes run WebGPU-first; <code>?backend=webgl2</code> forces WebGL2.</p>
+          <p>One option: <code>renderer: { backend: &quot;auto&quot; }</code> runs WebGPU first (with instancing-safe native TAA and <code>tsl.compute</code> indirect dispatch) and falls back cleanly to WebGL2 on the same canvas. The three homepage scenes try WebGPU first, and each showcase game defaults to the backend that measured faster for it; <code>?backend=webgl2</code> forces WebGL2.</p>
           <pre class="code"><!--email_off--><code>createAuraApp(&quot;#app&quot;, {
   scene,
   renderer: { backend: &quot;auto&quot; } // WebGPU first, WebGL2 fallback

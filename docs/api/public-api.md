@@ -16,151 +16,151 @@ pnpm verify:api-docs -- --candidate-plan path/to/candidate-plan.json
 
 | Package | Version | Entrypoint | Export declarations |
 |---|---:|---|---:|
-| `@aura3d/addons` | `6.5.1` | `./dist/index.d.ts` | 162 |
-| `@aura3d/addons/effects/AsciiOutput` | `6.5.1` | `./dist/effects/AsciiOutput.d.ts` | 5 |
-| `@aura3d/addons/effects/OutlineOutput` | `6.5.1` | `./dist/effects/OutlineOutput.d.ts` | 6 |
-| `@aura3d/addons/effects/StereoOutputs` | `6.5.1` | `./dist/effects/StereoOutputs.d.ts` | 9 |
-| `@aura3d/addons/generators/EnvironmentGenerators` | `6.5.1` | `./dist/generators/EnvironmentGenerators.d.ts` | 28 |
-| `@aura3d/addons/objects/MarchingCubes` | `6.5.1` | `./dist/objects/MarchingCubes.d.ts` | 8 |
-| `@aura3d/addons/objects/SpecializedObjects` | `6.5.1` | `./dist/objects/SpecializedObjects.d.ts` | 22 |
-| `@aura3d/addons/renderers/SpatialDOMRenderer` | `6.5.1` | `./dist/renderers/SpatialDOMRenderer.d.ts` | 17 |
-| `@aura3d/addons/renderers/VectorRenderer` | `6.5.1` | `./dist/renderers/VectorRenderer.d.ts` | 17 |
-| `@aura3d/addons/tools/Fracture` | `6.5.1` | `./dist/tools/Fracture.d.ts` | 9 |
-| `@aura3d/addons/tools/Sculptor` | `6.5.1` | `./dist/tools/Sculptor.d.ts` | 12 |
-| `@aura3d/addons/tools/TubePainter` | `6.5.1` | `./dist/tools/TubePainter.d.ts` | 5 |
-| `@aura3d/addons/utils/WorkerPool` | `6.5.1` | `./dist/utils/WorkerPool.d.ts` | 12 |
-| `@aura3d/animation` | `6.5.1` | `./dist/index.d.ts` | 698 |
-| `@aura3d/animation/asset-runtime` | `6.5.1` | `./dist/asset-runtime.d.ts` | 108 |
-| `@aura3d/animation/contracts` | `6.5.1` | `./dist/contracts/index.d.ts` | 6 |
-| `@aura3d/animation/lanes` | `6.5.1` | `./dist/lanes/index.d.ts` | 190 |
-| `@aura3d/animation/pose` | `6.5.1` | `./dist/contracts/pose.d.ts` | 5 |
-| `@aura3d/apps` | `6.5.1` | `./dist/index.d.ts` | 10 |
-| `@aura3d/asset-index` | `6.5.1` | `./dist/index.d.ts` | 99 |
-| `@aura3d/assets` | `6.5.1` | `./dist/browser-index.d.ts, ./dist/index.d.ts` | 914 |
-| `@aura3d/assets/browser` | `6.5.1` | `./dist/browser-index.d.ts` | 640 |
-| `@aura3d/assets/exporters` | `6.5.1` | `./dist/exporters/index.d.ts` | 115 |
-| `@aura3d/assets/gltf-runtime` | `6.5.1` | `./dist/gltf-runtime.d.ts` | 202 |
-| `@aura3d/assets/importers` | `6.5.1` | `./dist/importers.d.ts` | 328 |
-| `@aura3d/assets/object-document` | `6.5.1` | `./dist/ObjectDocument.d.ts` | 5 |
-| `@aura3d/assets/request-policy` | `6.5.1` | `./dist/requestPolicy.d.ts` | 6 |
-| `@aura3d/assets/runtime` | `6.5.1` | `./dist/runtime.d.ts` | 93 |
-| `@aura3d/assets/vite` | `6.5.1` | `./dist/vite/auraDecoders.d.ts` | 27 |
-| `@aura3d/assets/vite-client` | `6.5.1` | `./vite-client.d.ts` | 1 |
-| `@aura3d/audio` | `6.5.1` | `./dist/index.d.ts` | 313 |
-| `@aura3d/cli` | `6.5.1` | `./dist/index.d.ts` | 305 |
-| `@aura3d/controls` | `6.5.1` | `./dist/index.d.ts` | 228 |
-| `@aura3d/core` | `6.5.1` | `./dist/index.d.ts` | 77 |
-| `create-aura3d` | `6.5.1` | `./dist/index.d.ts` | 110 |
-| `@aura3d/debug` | `6.5.1` | `./dist/index.d.ts` | 202 |
-| `@aura3d/debug/helpers` | `6.5.1` | `./dist/helpers.d.ts` | 40 |
-| `@aura3d/ecs` | `6.5.1` | `./dist/index.d.ts` | 76 |
-| `@aura3d/editor-runtime` | `6.5.1` | `./dist/index.d.ts` | 331 |
-| `@aura3d/editor-runtime/viewport-studio` | `6.5.1` | `./dist/ViewportStudio.d.ts` | 52 |
-| `@aura3d/engine` | `6.5.1` | `./dist/engine/public/index.d.ts` | 16873 |
-| `@aura3d/engine/animation` | `6.5.1` | `./dist/animation/index.d.ts` | 698 |
-| `@aura3d/engine/assets` | `6.5.1` | `./dist/assets/browser-index.d.ts, ./dist/assets/index.d.ts` | 914 |
-| `@aura3d/engine/audio` | `6.5.1` | `./dist/audio/index.d.ts` | 313 |
-| `@aura3d/engine/controls` | `6.5.1` | `./dist/controls/index.d.ts` | 228 |
-| `@aura3d/engine/devtools` | `6.5.1` | `./dist/engine/public/devtools.d.ts` | 14524 |
-| `@aura3d/engine/ecs` | `6.5.1` | `./dist/ecs/index.d.ts` | 76 |
-| `@aura3d/engine/editor-runtime` | `6.5.1` | `./dist/editor-runtime/index.d.ts` | 331 |
-| `@aura3d/engine/game` | `6.5.1` | `./dist/game/index.d.ts` | 15490 |
-| `@aura3d/engine/game/art` | `6.5.1` | `./dist/game/art/index.d.ts` | 346 |
-| `@aura3d/engine/game/capture` | `6.5.1` | `./dist/game/capture/index.d.ts` | 14881 |
-| `@aura3d/engine/game/styles.css` | `6.5.1` | `non-code or disabled export` | 0 |
-| `@aura3d/engine/game/util` | `6.5.1` | `./dist/game/util/index.d.ts` | 2 |
-| `@aura3d/engine/geometry-tools` | `6.5.1` | `./dist/engine/public/geometry-tools.d.ts` | 432 |
-| `@aura3d/engine/input` | `6.5.1` | `./dist/input/index.d.ts` | 165 |
-| `@aura3d/engine/lighting` | `6.5.1` | `./dist/rendering/lighting/index.d.ts` | 185 |
-| `@aura3d/engine/math` | `6.5.1` | `./dist/math/index.d.ts` | 203 |
-| `@aura3d/engine/media-node` | `6.5.1` | `./dist/engine/agent-api/media-node.d.ts` | 91 |
-| `@aura3d/engine/physics` | `6.5.1` | `./dist/engine/public/browser-physics.d.ts, ./dist/physics/index.d.ts` | 465 |
-| `@aura3d/engine/physics/solverless` | `6.5.1` | `./dist/physics/solverless.d.ts` | 323 |
-| `@aura3d/engine/physics/world` | `6.5.1` | `./dist/physics/world.d.ts` | 16 |
-| `@aura3d/engine/procedural` | `6.5.1` | `./dist/engine/public/procedural.d.ts` | 82 |
-| `@aura3d/engine/renderer` | `6.5.1` | `./dist/engine/public/renderer.d.ts` | 15208 |
-| `@aura3d/engine/scatter` | `6.5.1` | `./dist/engine/agent-api/nodes/scatter.d.ts` | 13 |
-| `@aura3d/engine/scene` | `6.5.1` | `./dist/scene/index.d.ts` | 236 |
-| `@aura3d/engine/scene/math` | `6.5.1` | `./dist/scene/MathTypes.d.ts` | 36 |
-| `@aura3d/engine/scripting` | `6.5.1` | `./dist/scripting/index.d.ts` | 203 |
-| `@aura3d/engine/sculpt` | `6.5.1` | `./dist/engine/public/sculpt.d.ts` | 82 |
-| `@aura3d/engine/shader-graph-runtime` | `6.5.1` | `./dist/engine/public/shader-graph-runtime.d.ts` | 400 |
-| `@aura3d/engine/v5` | `6.5.1` | `./dist/engine/public/v5.d.ts` | 16049 |
-| `@aura3d/engine/v5/context` | `6.5.1` | `./dist/engine/public/v5-context.d.ts` | 9 |
-| `@aura3d/engine/v5/game` | `6.5.1` | `./dist/game/v5.d.ts` | 15486 |
-| `@aura3d/engine/v5/internal` | `6.5.1` | `./dist/engine/public/v5-internal.d.ts` | 429 |
-| `@aura3d/engine/v5/math/hull` | `6.5.1` | `./dist/math/independent/hull-entry.d.ts` | 11 |
-| `@aura3d/engine/worker` | `6.5.1` | `./dist/engine/public/worker.d.ts` | 91 |
-| `@aura3d/engine/workflows` | `6.5.1` | `./dist/workflows/index.d.ts` | 89 |
-| `@aura3d/input` | `6.5.1` | `./dist/index.d.ts` | 165 |
-| `@aura3d/math` | `6.5.1` | `./dist/index.d.ts` | 203 |
-| `@aura3d/math/three` | `6.5.1` | `./dist/three/index.d.ts` | 107 |
-| `@aura3d/mcp` | `6.5.1` | `./dist/index.d.ts` | 96 |
-| `@aura3d/navigation-recast` | `6.5.1` | `./dist/index.d.ts` | 16 |
-| `@aura3d/physics` | `6.5.1` | `./dist/index.d.ts` | 428 |
-| `@aura3d/physics-rapier` | `6.5.1` | `./dist/index.d.ts` | 40 |
-| `@aura3d/physics-rapier/runtime` | `6.5.1` | `./dist/runtime.d.ts` | 33 |
-| `@aura3d/physics/solverless` | `6.5.1` | `./dist/solverless.d.ts` | 323 |
-| `@aura3d/physics/world` | `6.5.1` | `./dist/world.d.ts` | 16 |
-| `@aura3d/product-studio` | `6.5.1` | `./dist/index.d.ts` | 51 |
-| `@aura3d/react` | `6.5.1` | `./dist/index.d.ts` | 51 |
-| `@aura3d/rendering` | `6.5.1` | `./dist/index.d.ts` | 6476 |
-| `@aura3d/rendering/asset-runtime` | `6.5.1` | `./dist/asset-runtime.d.ts` | 311 |
-| `@aura3d/rendering/contracts` | `6.5.1` | `./dist/contracts/index.d.ts` | 261 |
-| `@aura3d/rendering/contracts/atmosphere` | `6.5.1` | `./dist/contracts/atmosphere.d.ts` | 8 |
-| `@aura3d/rendering/contracts/blend` | `6.5.1` | `./dist/contracts/blend.d.ts` | 12 |
-| `@aura3d/rendering/contracts/core` | `6.5.1` | `./dist/contracts/core.d.ts` | 12 |
-| `@aura3d/rendering/contracts/deform` | `6.5.1` | `./dist/contracts/deform.d.ts` | 7 |
-| `@aura3d/rendering/contracts/device` | `6.5.1` | `./dist/contracts/device.d.ts` | 7 |
-| `@aura3d/rendering/contracts/environment` | `6.5.1` | `./dist/contracts/environment.d.ts` | 9 |
-| `@aura3d/rendering/contracts/flags.state` | `6.5.1` | `./dist/contracts/flags.state.d.ts` | 3 |
-| `@aura3d/rendering/contracts/frameGraph` | `6.5.1` | `./dist/contracts/frameGraph.d.ts` | 20 |
-| `@aura3d/rendering/contracts/frameUniforms` | `6.5.1` | `./dist/contracts/frameUniforms.d.ts` | 6 |
-| `@aura3d/rendering/contracts/geometry` | `6.5.1` | `./dist/contracts/geometry.d.ts` | 3 |
-| `@aura3d/rendering/contracts/index` | `6.5.1` | `./dist/contracts/index.d.ts` | 261 |
-| `@aura3d/rendering/contracts/materialLobes` | `6.5.1` | `./dist/contracts/materialLobes.d.ts` | 11 |
-| `@aura3d/rendering/contracts/output` | `6.5.1` | `./dist/contracts/output.d.ts` | 9 |
-| `@aura3d/rendering/contracts/particles` | `6.5.1` | `./dist/contracts/particles.d.ts` | 7 |
-| `@aura3d/rendering/contracts/post` | `6.5.1` | `./dist/contracts/post.d.ts` | 9 |
-| `@aura3d/rendering/contracts/program` | `6.5.1` | `./dist/contracts/program.d.ts` | 34 |
-| `@aura3d/rendering/contracts/quality` | `6.5.1` | `./dist/contracts/quality.d.ts` | 13 |
-| `@aura3d/rendering/contracts/rendererFactory` | `6.5.1` | `./dist/contracts/rendererFactory.d.ts` | 7 |
-| `@aura3d/rendering/contracts/renderItem` | `6.5.1` | `./dist/contracts/renderItem.d.ts` | 5 |
-| `@aura3d/rendering/contracts/renderSource` | `6.5.1` | `./dist/contracts/renderSource.d.ts` | 1 |
-| `@aura3d/rendering/contracts/sampling` | `6.5.1` | `./dist/contracts/sampling.d.ts` | 8 |
-| `@aura3d/rendering/contracts/shaders/CurveModifier` | `6.5.1` | `./dist/contracts/shaders/CurveModifier.d.ts` | 2 |
-| `@aura3d/rendering/contracts/shaders/OutlineCutout` | `6.5.1` | `./dist/contracts/shaders/OutlineCutout.d.ts` | 1 |
-| `@aura3d/rendering/contracts/shaders/PixelSceneOutput` | `6.5.1` | `./dist/contracts/shaders/PixelSceneOutput.d.ts` | 1 |
-| `@aura3d/rendering/contracts/shaders/XRDepth` | `6.5.1` | `./dist/contracts/shaders/XRDepth.d.ts` | 2 |
-| `@aura3d/rendering/contracts/shadows` | `6.5.1` | `./dist/contracts/shadows.d.ts` | 21 |
-| `@aura3d/rendering/contracts/structuralMemo` | `6.5.1` | `./dist/contracts/structuralMemo.d.ts` | 3 |
-| `@aura3d/rendering/contracts/testing/ChunkHarness` | `6.5.1` | `./dist/contracts/testing/ChunkHarness.d.ts` | 2 |
-| `@aura3d/rendering/contracts/textureFormats` | `6.5.1` | `./dist/contracts/textureFormats.d.ts` | 2 |
-| `@aura3d/rendering/contracts/uvSets` | `6.5.1` | `./dist/contracts/uvSets.d.ts` | 3 |
-| `@aura3d/rendering/contracts/velocity` | `6.5.1` | `./dist/contracts/velocity.d.ts` | 9 |
-| `@aura3d/rendering/engine-shaders` | `6.5.1` | `./dist/shaders/engine/index.d.ts` | 11 |
-| `@aura3d/rendering/extension-scalar-atlas` | `6.5.1` | `./dist/extension-scalar-atlas.d.ts` | 7 |
-| `@aura3d/rendering/lanes` | `6.5.1` | `./dist/lanes/index.d.ts` | 1228 |
-| `@aura3d/rendering/lighting` | `6.5.1` | `./dist/lighting/index.d.ts` | 185 |
-| `@aura3d/rendering/neural-pbr-compression` | `6.5.1` | `./dist/materials/NeuralPbrCompression.d.ts` | 59 |
-| `@aura3d/rendering/procedural-soundscape` | `6.5.1` | `./dist/audio/ProceduralSoundscape.d.ts` | 11 |
-| `@aura3d/rendering/production-runtime` | `6.5.1` | `./dist/production-runtime/index.d.ts` | 428 |
-| `@aura3d/rendering/reference` | `6.5.1` | `./dist/reference/index.d.ts` | 119 |
-| `@aura3d/rendering/reflection-surfaces` | `6.5.1` | `./dist/reflection-surfaces.d.ts` | 35 |
-| `@aura3d/rendering/shader-graph` | `6.5.1` | `./dist/program/ShaderGraphCompiler.d.ts` | 38 |
-| `@aura3d/rendering/volumetrics` | `6.5.1` | `./dist/volumetrics.d.ts` | 64 |
-| `@aura3d/rendering/webgpu` | `6.5.1` | `./dist/webgpu.d.ts` | 255 |
-| `@aura3d/rendering/wireframe-edges` | `6.5.1` | `./dist/geometry/WireframeEdges.d.ts` | 3 |
-| `@aura3d/rendering/world` | `6.5.1` | `./dist/world/index.d.ts` | 970 |
-| `@aura3d/scene` | `6.5.1` | `./dist/index.d.ts` | 236 |
-| `@aura3d/scene/math` | `6.5.1` | `./dist/MathTypes.d.ts` | 36 |
-| `@aura3d/scripting` | `6.5.1` | `./dist/index.d.ts` | 203 |
-| `@aura3d/workflows` | `6.5.1` | `./dist/index.d.ts` | 89 |
+| `@aura3d/addons` | `6.5.2` | `./dist/index.d.ts` | 162 |
+| `@aura3d/addons/effects/AsciiOutput` | `6.5.2` | `./dist/effects/AsciiOutput.d.ts` | 5 |
+| `@aura3d/addons/effects/OutlineOutput` | `6.5.2` | `./dist/effects/OutlineOutput.d.ts` | 6 |
+| `@aura3d/addons/effects/StereoOutputs` | `6.5.2` | `./dist/effects/StereoOutputs.d.ts` | 9 |
+| `@aura3d/addons/generators/EnvironmentGenerators` | `6.5.2` | `./dist/generators/EnvironmentGenerators.d.ts` | 28 |
+| `@aura3d/addons/objects/MarchingCubes` | `6.5.2` | `./dist/objects/MarchingCubes.d.ts` | 8 |
+| `@aura3d/addons/objects/SpecializedObjects` | `6.5.2` | `./dist/objects/SpecializedObjects.d.ts` | 22 |
+| `@aura3d/addons/renderers/SpatialDOMRenderer` | `6.5.2` | `./dist/renderers/SpatialDOMRenderer.d.ts` | 17 |
+| `@aura3d/addons/renderers/VectorRenderer` | `6.5.2` | `./dist/renderers/VectorRenderer.d.ts` | 17 |
+| `@aura3d/addons/tools/Fracture` | `6.5.2` | `./dist/tools/Fracture.d.ts` | 9 |
+| `@aura3d/addons/tools/Sculptor` | `6.5.2` | `./dist/tools/Sculptor.d.ts` | 12 |
+| `@aura3d/addons/tools/TubePainter` | `6.5.2` | `./dist/tools/TubePainter.d.ts` | 5 |
+| `@aura3d/addons/utils/WorkerPool` | `6.5.2` | `./dist/utils/WorkerPool.d.ts` | 12 |
+| `@aura3d/animation` | `6.5.2` | `./dist/index.d.ts` | 698 |
+| `@aura3d/animation/asset-runtime` | `6.5.2` | `./dist/asset-runtime.d.ts` | 108 |
+| `@aura3d/animation/contracts` | `6.5.2` | `./dist/contracts/index.d.ts` | 6 |
+| `@aura3d/animation/lanes` | `6.5.2` | `./dist/lanes/index.d.ts` | 190 |
+| `@aura3d/animation/pose` | `6.5.2` | `./dist/contracts/pose.d.ts` | 5 |
+| `@aura3d/apps` | `6.5.2` | `./dist/index.d.ts` | 10 |
+| `@aura3d/asset-index` | `6.5.2` | `./dist/index.d.ts` | 99 |
+| `@aura3d/assets` | `6.5.2` | `./dist/browser-index.d.ts, ./dist/index.d.ts` | 913 |
+| `@aura3d/assets/browser` | `6.5.2` | `./dist/browser-index.d.ts` | 639 |
+| `@aura3d/assets/exporters` | `6.5.2` | `./dist/exporters/index.d.ts` | 115 |
+| `@aura3d/assets/gltf-runtime` | `6.5.2` | `./dist/gltf-runtime.d.ts` | 202 |
+| `@aura3d/assets/importers` | `6.5.2` | `./dist/importers.d.ts` | 328 |
+| `@aura3d/assets/object-document` | `6.5.2` | `./dist/ObjectDocument.d.ts` | 5 |
+| `@aura3d/assets/request-policy` | `6.5.2` | `./dist/requestPolicy.d.ts` | 6 |
+| `@aura3d/assets/runtime` | `6.5.2` | `./dist/runtime.d.ts` | 93 |
+| `@aura3d/assets/vite` | `6.5.2` | `./dist/vite/auraDecoders.d.ts` | 27 |
+| `@aura3d/assets/vite-client` | `6.5.2` | `./vite-client.d.ts` | 1 |
+| `@aura3d/audio` | `6.5.2` | `./dist/index.d.ts` | 313 |
+| `@aura3d/cli` | `6.5.2` | `./dist/index.d.ts` | 305 |
+| `@aura3d/controls` | `6.5.2` | `./dist/index.d.ts` | 228 |
+| `@aura3d/core` | `6.5.2` | `./dist/index.d.ts` | 77 |
+| `create-aura3d` | `6.5.2` | `./dist/index.d.ts` | 110 |
+| `@aura3d/debug` | `6.5.2` | `./dist/index.d.ts` | 202 |
+| `@aura3d/debug/helpers` | `6.5.2` | `./dist/helpers.d.ts` | 40 |
+| `@aura3d/ecs` | `6.5.2` | `./dist/index.d.ts` | 76 |
+| `@aura3d/editor-runtime` | `6.5.2` | `./dist/index.d.ts` | 331 |
+| `@aura3d/editor-runtime/viewport-studio` | `6.5.2` | `./dist/ViewportStudio.d.ts` | 52 |
+| `@aura3d/engine` | `6.5.2` | `./dist/engine/public/index.d.ts` | 16953 |
+| `@aura3d/engine/animation` | `6.5.2` | `./dist/animation/index.d.ts` | 698 |
+| `@aura3d/engine/assets` | `6.5.2` | `./dist/assets/browser-index.d.ts, ./dist/assets/index.d.ts` | 913 |
+| `@aura3d/engine/audio` | `6.5.2` | `./dist/audio/index.d.ts` | 313 |
+| `@aura3d/engine/controls` | `6.5.2` | `./dist/controls/index.d.ts` | 228 |
+| `@aura3d/engine/devtools` | `6.5.2` | `./dist/engine/public/devtools.d.ts` | 14550 |
+| `@aura3d/engine/ecs` | `6.5.2` | `./dist/ecs/index.d.ts` | 76 |
+| `@aura3d/engine/editor-runtime` | `6.5.2` | `./dist/editor-runtime/index.d.ts` | 331 |
+| `@aura3d/engine/game` | `6.5.2` | `./dist/game/index.d.ts` | 15516 |
+| `@aura3d/engine/game/art` | `6.5.2` | `./dist/game/art/index.d.ts` | 347 |
+| `@aura3d/engine/game/capture` | `6.5.2` | `./dist/game/capture/index.d.ts` | 14907 |
+| `@aura3d/engine/game/styles.css` | `6.5.2` | `non-code or disabled export` | 0 |
+| `@aura3d/engine/game/util` | `6.5.2` | `./dist/game/util/index.d.ts` | 2 |
+| `@aura3d/engine/geometry-tools` | `6.5.2` | `./dist/engine/public/geometry-tools.d.ts` | 433 |
+| `@aura3d/engine/input` | `6.5.2` | `./dist/input/index.d.ts` | 165 |
+| `@aura3d/engine/lighting` | `6.5.2` | `./dist/rendering/lighting/index.d.ts` | 185 |
+| `@aura3d/engine/math` | `6.5.2` | `./dist/math/index.d.ts` | 203 |
+| `@aura3d/engine/media-node` | `6.5.2` | `./dist/engine/agent-api/media-node.d.ts` | 91 |
+| `@aura3d/engine/physics` | `6.5.2` | `./dist/engine/public/browser-physics.d.ts, ./dist/physics/index.d.ts` | 465 |
+| `@aura3d/engine/physics/solverless` | `6.5.2` | `./dist/physics/solverless.d.ts` | 323 |
+| `@aura3d/engine/physics/world` | `6.5.2` | `./dist/physics/world.d.ts` | 16 |
+| `@aura3d/engine/procedural` | `6.5.2` | `./dist/engine/public/procedural.d.ts` | 82 |
+| `@aura3d/engine/renderer` | `6.5.2` | `./dist/engine/public/renderer.d.ts` | 15234 |
+| `@aura3d/engine/scatter` | `6.5.2` | `./dist/engine/agent-api/nodes/scatter.d.ts` | 13 |
+| `@aura3d/engine/scene` | `6.5.2` | `./dist/scene/index.d.ts` | 236 |
+| `@aura3d/engine/scene/math` | `6.5.2` | `./dist/scene/MathTypes.d.ts` | 36 |
+| `@aura3d/engine/scripting` | `6.5.2` | `./dist/scripting/index.d.ts` | 203 |
+| `@aura3d/engine/sculpt` | `6.5.2` | `./dist/engine/public/sculpt.d.ts` | 82 |
+| `@aura3d/engine/shader-graph-runtime` | `6.5.2` | `./dist/engine/public/shader-graph-runtime.d.ts` | 400 |
+| `@aura3d/engine/v5` | `6.5.2` | `./dist/engine/public/v5.d.ts` | 16131 |
+| `@aura3d/engine/v5/context` | `6.5.2` | `./dist/engine/public/v5-context.d.ts` | 9 |
+| `@aura3d/engine/v5/game` | `6.5.2` | `./dist/game/v5.d.ts` | 15512 |
+| `@aura3d/engine/v5/internal` | `6.5.2` | `./dist/engine/public/v5-internal.d.ts` | 429 |
+| `@aura3d/engine/v5/math/hull` | `6.5.2` | `./dist/math/independent/hull-entry.d.ts` | 11 |
+| `@aura3d/engine/worker` | `6.5.2` | `./dist/engine/public/worker.d.ts` | 98 |
+| `@aura3d/engine/workflows` | `6.5.2` | `./dist/workflows/index.d.ts` | 89 |
+| `@aura3d/input` | `6.5.2` | `./dist/index.d.ts` | 165 |
+| `@aura3d/math` | `6.5.2` | `./dist/index.d.ts` | 203 |
+| `@aura3d/math/three` | `6.5.2` | `./dist/three/index.d.ts` | 107 |
+| `@aura3d/mcp` | `6.5.2` | `./dist/index.d.ts` | 96 |
+| `@aura3d/navigation-recast` | `6.5.2` | `./dist/index.d.ts` | 16 |
+| `@aura3d/physics` | `6.5.2` | `./dist/index.d.ts` | 428 |
+| `@aura3d/physics-rapier` | `6.5.2` | `./dist/index.d.ts` | 40 |
+| `@aura3d/physics-rapier/runtime` | `6.5.2` | `./dist/runtime.d.ts` | 33 |
+| `@aura3d/physics/solverless` | `6.5.2` | `./dist/solverless.d.ts` | 323 |
+| `@aura3d/physics/world` | `6.5.2` | `./dist/world.d.ts` | 16 |
+| `@aura3d/product-studio` | `6.5.2` | `./dist/index.d.ts` | 51 |
+| `@aura3d/react` | `6.5.2` | `./dist/index.d.ts` | 51 |
+| `@aura3d/rendering` | `6.5.2` | `./dist/index.d.ts` | 6497 |
+| `@aura3d/rendering/asset-runtime` | `6.5.2` | `./dist/asset-runtime.d.ts` | 318 |
+| `@aura3d/rendering/contracts` | `6.5.2` | `./dist/contracts/index.d.ts` | 262 |
+| `@aura3d/rendering/contracts/atmosphere` | `6.5.2` | `./dist/contracts/atmosphere.d.ts` | 8 |
+| `@aura3d/rendering/contracts/blend` | `6.5.2` | `./dist/contracts/blend.d.ts` | 12 |
+| `@aura3d/rendering/contracts/core` | `6.5.2` | `./dist/contracts/core.d.ts` | 12 |
+| `@aura3d/rendering/contracts/deform` | `6.5.2` | `./dist/contracts/deform.d.ts` | 7 |
+| `@aura3d/rendering/contracts/device` | `6.5.2` | `./dist/contracts/device.d.ts` | 7 |
+| `@aura3d/rendering/contracts/environment` | `6.5.2` | `./dist/contracts/environment.d.ts` | 9 |
+| `@aura3d/rendering/contracts/flags.state` | `6.5.2` | `./dist/contracts/flags.state.d.ts` | 3 |
+| `@aura3d/rendering/contracts/frameGraph` | `6.5.2` | `./dist/contracts/frameGraph.d.ts` | 21 |
+| `@aura3d/rendering/contracts/frameUniforms` | `6.5.2` | `./dist/contracts/frameUniforms.d.ts` | 6 |
+| `@aura3d/rendering/contracts/geometry` | `6.5.2` | `./dist/contracts/geometry.d.ts` | 3 |
+| `@aura3d/rendering/contracts/index` | `6.5.2` | `./dist/contracts/index.d.ts` | 262 |
+| `@aura3d/rendering/contracts/materialLobes` | `6.5.2` | `./dist/contracts/materialLobes.d.ts` | 11 |
+| `@aura3d/rendering/contracts/output` | `6.5.2` | `./dist/contracts/output.d.ts` | 9 |
+| `@aura3d/rendering/contracts/particles` | `6.5.2` | `./dist/contracts/particles.d.ts` | 7 |
+| `@aura3d/rendering/contracts/post` | `6.5.2` | `./dist/contracts/post.d.ts` | 9 |
+| `@aura3d/rendering/contracts/program` | `6.5.2` | `./dist/contracts/program.d.ts` | 34 |
+| `@aura3d/rendering/contracts/quality` | `6.5.2` | `./dist/contracts/quality.d.ts` | 13 |
+| `@aura3d/rendering/contracts/rendererFactory` | `6.5.2` | `./dist/contracts/rendererFactory.d.ts` | 7 |
+| `@aura3d/rendering/contracts/renderItem` | `6.5.2` | `./dist/contracts/renderItem.d.ts` | 5 |
+| `@aura3d/rendering/contracts/renderSource` | `6.5.2` | `./dist/contracts/renderSource.d.ts` | 1 |
+| `@aura3d/rendering/contracts/sampling` | `6.5.2` | `./dist/contracts/sampling.d.ts` | 8 |
+| `@aura3d/rendering/contracts/shaders/CurveModifier` | `6.5.2` | `./dist/contracts/shaders/CurveModifier.d.ts` | 2 |
+| `@aura3d/rendering/contracts/shaders/OutlineCutout` | `6.5.2` | `./dist/contracts/shaders/OutlineCutout.d.ts` | 1 |
+| `@aura3d/rendering/contracts/shaders/PixelSceneOutput` | `6.5.2` | `./dist/contracts/shaders/PixelSceneOutput.d.ts` | 1 |
+| `@aura3d/rendering/contracts/shaders/XRDepth` | `6.5.2` | `./dist/contracts/shaders/XRDepth.d.ts` | 2 |
+| `@aura3d/rendering/contracts/shadows` | `6.5.2` | `./dist/contracts/shadows.d.ts` | 21 |
+| `@aura3d/rendering/contracts/structuralMemo` | `6.5.2` | `./dist/contracts/structuralMemo.d.ts` | 3 |
+| `@aura3d/rendering/contracts/testing/ChunkHarness` | `6.5.2` | `./dist/contracts/testing/ChunkHarness.d.ts` | 2 |
+| `@aura3d/rendering/contracts/textureFormats` | `6.5.2` | `./dist/contracts/textureFormats.d.ts` | 2 |
+| `@aura3d/rendering/contracts/uvSets` | `6.5.2` | `./dist/contracts/uvSets.d.ts` | 3 |
+| `@aura3d/rendering/contracts/velocity` | `6.5.2` | `./dist/contracts/velocity.d.ts` | 9 |
+| `@aura3d/rendering/engine-shaders` | `6.5.2` | `./dist/shaders/engine/index.d.ts` | 11 |
+| `@aura3d/rendering/extension-scalar-atlas` | `6.5.2` | `./dist/extension-scalar-atlas.d.ts` | 7 |
+| `@aura3d/rendering/lanes` | `6.5.2` | `./dist/lanes/index.d.ts` | 1234 |
+| `@aura3d/rendering/lighting` | `6.5.2` | `./dist/lighting/index.d.ts` | 185 |
+| `@aura3d/rendering/neural-pbr-compression` | `6.5.2` | `./dist/materials/NeuralPbrCompression.d.ts` | 59 |
+| `@aura3d/rendering/procedural-soundscape` | `6.5.2` | `./dist/audio/ProceduralSoundscape.d.ts` | 11 |
+| `@aura3d/rendering/production-runtime` | `6.5.2` | `./dist/production-runtime/index.d.ts` | 428 |
+| `@aura3d/rendering/reference` | `6.5.2` | `./dist/reference/index.d.ts` | 119 |
+| `@aura3d/rendering/reflection-surfaces` | `6.5.2` | `./dist/reflection-surfaces.d.ts` | 35 |
+| `@aura3d/rendering/shader-graph` | `6.5.2` | `./dist/program/ShaderGraphCompiler.d.ts` | 38 |
+| `@aura3d/rendering/volumetrics` | `6.5.2` | `./dist/volumetrics.d.ts` | 64 |
+| `@aura3d/rendering/webgpu` | `6.5.2` | `./dist/webgpu.d.ts` | 255 |
+| `@aura3d/rendering/wireframe-edges` | `6.5.2` | `./dist/geometry/WireframeEdges.d.ts` | 3 |
+| `@aura3d/rendering/world` | `6.5.2` | `./dist/world/index.d.ts` | 970 |
+| `@aura3d/scene` | `6.5.2` | `./dist/index.d.ts` | 236 |
+| `@aura3d/scene/math` | `6.5.2` | `./dist/MathTypes.d.ts` | 36 |
+| `@aura3d/scripting` | `6.5.2` | `./dist/index.d.ts` | 203 |
+| `@aura3d/workflows` | `6.5.2` | `./dist/index.d.ts` | 89 |
 
 ## @aura3d/addons
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/addons@6.5.1#contents-sha256=f6756f5746e2c8d498b7c8f4afd4086bafeb14e25961ccd8e1ab91f1f3811775`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/addons@6.5.2#contents-sha256=f871d93b0e2476f50af524f1307abd0d60634fcdfa80d7a0d01c6eab2d487a7c`
 
 ### Export conditions
 
@@ -1764,8 +1764,8 @@ export declare function installWorkerPoolHandler<Task, Result>(port: WorkerPoolH
 
 ## @aura3d/addons/effects/AsciiOutput
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/addons@6.5.1#contents-sha256=f6756f5746e2c8d498b7c8f4afd4086bafeb14e25961ccd8e1ab91f1f3811775`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/addons@6.5.2#contents-sha256=f871d93b0e2476f50af524f1307abd0d60634fcdfa80d7a0d01c6eab2d487a7c`
 
 ### Export conditions
 
@@ -1846,8 +1846,8 @@ export declare class AsciiOutput {
 
 ## @aura3d/addons/effects/OutlineOutput
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/addons@6.5.1#contents-sha256=f6756f5746e2c8d498b7c8f4afd4086bafeb14e25961ccd8e1ab91f1f3811775`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/addons@6.5.2#contents-sha256=f871d93b0e2476f50af524f1307abd0d60634fcdfa80d7a0d01c6eab2d487a7c`
 
 ### Export conditions
 
@@ -1954,8 +1954,8 @@ export declare function writeOutlineVertices(item: RenderItem, output: VertexBuf
 
 ## @aura3d/addons/effects/StereoOutputs
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/addons@6.5.1#contents-sha256=f6756f5746e2c8d498b7c8f4afd4086bafeb14e25961ccd8e1ab91f1f3811775`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/addons@6.5.2#contents-sha256=f871d93b0e2476f50af524f1307abd0d60634fcdfa80d7a0d01c6eab2d487a7c`
 
 ### Export conditions
 
@@ -2092,8 +2092,8 @@ export declare class StereoOutput {
 
 ## @aura3d/addons/generators/EnvironmentGenerators
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/addons@6.5.1#contents-sha256=f6756f5746e2c8d498b7c8f4afd4086bafeb14e25961ccd8e1ab91f1f3811775`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/addons@6.5.2#contents-sha256=f871d93b0e2476f50af524f1307abd0d60634fcdfa80d7a0d01c6eab2d487a7c`
 
 ### Export conditions
 
@@ -2300,8 +2300,8 @@ export {};
 
 ## @aura3d/addons/objects/MarchingCubes
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/addons@6.5.1#contents-sha256=f6756f5746e2c8d498b7c8f4afd4086bafeb14e25961ccd8e1ab91f1f3811775`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/addons@6.5.2#contents-sha256=f871d93b0e2476f50af524f1307abd0d60634fcdfa80d7a0d01c6eab2d487a7c`
 
 ### Export conditions
 
@@ -2413,8 +2413,8 @@ export declare function createMarchingCubes(options: MarchingCubesOptions): Marc
 
 ## @aura3d/addons/objects/SpecializedObjects
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/addons@6.5.1#contents-sha256=f6756f5746e2c8d498b7c8f4afd4086bafeb14e25961ccd8e1ab91f1f3811775`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/addons@6.5.2#contents-sha256=f871d93b0e2476f50af524f1307abd0d60634fcdfa80d7a0d01c6eab2d487a7c`
 
 ### Export conditions
 
@@ -2622,8 +2622,8 @@ export {};
 
 ## @aura3d/addons/renderers/SpatialDOMRenderer
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/addons@6.5.1#contents-sha256=f6756f5746e2c8d498b7c8f4afd4086bafeb14e25961ccd8e1ab91f1f3811775`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/addons@6.5.2#contents-sha256=f871d93b0e2476f50af524f1307abd0d60634fcdfa80d7a0d01c6eab2d487a7c`
 
 ### Export conditions
 
@@ -2805,8 +2805,8 @@ export declare class HTMLMesh {
 
 ## @aura3d/addons/renderers/VectorRenderer
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/addons@6.5.1#contents-sha256=f6756f5746e2c8d498b7c8f4afd4086bafeb14e25961ccd8e1ab91f1f3811775`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/addons@6.5.2#contents-sha256=f871d93b0e2476f50af524f1307abd0d60634fcdfa80d7a0d01c6eab2d487a7c`
 
 ### Export conditions
 
@@ -2976,8 +2976,8 @@ export {};
 
 ## @aura3d/addons/tools/Fracture
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/addons@6.5.1#contents-sha256=f6756f5746e2c8d498b7c8f4afd4086bafeb14e25961ccd8e1ab91f1f3811775`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/addons@6.5.2#contents-sha256=f871d93b0e2476f50af524f1307abd0d60634fcdfa80d7a0d01c6eab2d487a7c`
 
 ### Export conditions
 
@@ -3100,8 +3100,8 @@ export declare function fractureConvex(input: ConvexFractureInput, options?: Con
 
 ## @aura3d/addons/tools/Sculptor
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/addons@6.5.1#contents-sha256=f6756f5746e2c8d498b7c8f4afd4086bafeb14e25961ccd8e1ab91f1f3811775`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/addons@6.5.2#contents-sha256=f871d93b0e2476f50af524f1307abd0d60634fcdfa80d7a0d01c6eab2d487a7c`
 
 ### Export conditions
 
@@ -3268,8 +3268,8 @@ export declare class SculptController {
 
 ## @aura3d/addons/tools/TubePainter
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/addons@6.5.1#contents-sha256=f6756f5746e2c8d498b7c8f4afd4086bafeb14e25961ccd8e1ab91f1f3811775`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/addons@6.5.2#contents-sha256=f871d93b0e2476f50af524f1307abd0d60634fcdfa80d7a0d01c6eab2d487a7c`
 
 ### Export conditions
 
@@ -3351,8 +3351,8 @@ export declare class TubePainter {
 
 ## @aura3d/addons/utils/WorkerPool
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/addons@6.5.1#contents-sha256=f6756f5746e2c8d498b7c8f4afd4086bafeb14e25961ccd8e1ab91f1f3811775`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/addons@6.5.2#contents-sha256=f871d93b0e2476f50af524f1307abd0d60634fcdfa80d7a0d01c6eab2d487a7c`
 
 ### Export conditions
 
@@ -3461,8 +3461,8 @@ export declare function installWorkerPoolHandler<Task, Result>(port: WorkerPoolH
 
 ## @aura3d/animation
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/animation@6.5.1#contents-sha256=741e1d4d21e52129fb7788cca5103d9bef25ab00da227a74017d9621fa4ca9c6`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/animation@6.5.2#contents-sha256=c5bd5aa28ab6cfdbc3a8f9ffe8d6add5097467dd2a915e7baa442283f7517acf`
 
 ### Export conditions
 
@@ -10398,8 +10398,8 @@ export declare class ArkitFaceRigController {
 
 ## @aura3d/animation/asset-runtime
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/animation@6.5.1#contents-sha256=741e1d4d21e52129fb7788cca5103d9bef25ab00da227a74017d9621fa4ca9c6`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/animation@6.5.2#contents-sha256=c5bd5aa28ab6cfdbc3a8f9ffe8d6add5097467dd2a915e7baa442283f7517acf`
 
 ### Export conditions
 
@@ -12137,8 +12137,8 @@ export declare class NodeSkeleton extends Skeleton {
 
 ## @aura3d/animation/contracts
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/animation@6.5.1#contents-sha256=741e1d4d21e52129fb7788cca5103d9bef25ab00da227a74017d9621fa4ca9c6`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/animation@6.5.2#contents-sha256=c5bd5aa28ab6cfdbc3a8f9ffe8d6add5097467dd2a915e7baa442283f7517acf`
 
 ### Export conditions
 
@@ -12184,8 +12184,8 @@ export declare function createPoseMixer(_options?: PoseMixerOptions): PoseMixer;
 
 ## @aura3d/animation/lanes
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/animation@6.5.1#contents-sha256=741e1d4d21e52129fb7788cca5103d9bef25ab00da227a74017d9621fa4ca9c6`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/animation@6.5.2#contents-sha256=c5bd5aa28ab6cfdbc3a8f9ffe8d6add5097467dd2a915e7baa442283f7517acf`
 
 ### Export conditions
 
@@ -14002,8 +14002,8 @@ export {};
 
 ## @aura3d/animation/pose
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/animation@6.5.1#contents-sha256=741e1d4d21e52129fb7788cca5103d9bef25ab00da227a74017d9621fa4ca9c6`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/animation@6.5.2#contents-sha256=c5bd5aa28ab6cfdbc3a8f9ffe8d6add5097467dd2a915e7baa442283f7517acf`
 
 ### Export conditions
 
@@ -14042,8 +14042,8 @@ export declare function createPoseMixer(_options?: PoseMixerOptions): PoseMixer;
 
 ## @aura3d/apps
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/apps@6.5.1#contents-sha256=e72fbe93779cfbeb66aac30d5b436e5621b2409985253331e21a7942b072a801`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/apps@6.5.2#contents-sha256=eac9eea3761cf97b87d452e9e327855444bff851432ab30978a16a51898632c2`
 
 ### Export conditions
 
@@ -14107,8 +14107,8 @@ export declare function createA3DApp(options?: A3DAppOptions): Promise<A3DApp>;
 
 ## @aura3d/asset-index
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/asset-index@6.5.1#contents-sha256=244893ac8bbc5e2479d90dbe3eeec493809bd65defbc52df1b227bf36101c259`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/asset-index@6.5.2#contents-sha256=1f53f30f626adb1d32a6e55aa2ed30b69d9f923b4905529bdade1244345f3d3c`
 
 ### Export conditions
 
@@ -14845,8 +14845,8 @@ export declare function embeddingRanker(provider: EmbeddingProvider, query: stri
 
 ## @aura3d/assets
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/assets@6.5.1#contents-sha256=19638aeb9b2bbfd6db53b69023c7848dcafb8520251fc54ae03b8362e533f01f`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/assets@6.5.2#contents-sha256=eeaa5970408640f73edbc28967f59fbc9abccc137d22f1cdf667b89d3e57c4a6`
 
 ### Export conditions
 
@@ -21766,11 +21766,11 @@ export {};
 ### `./dist/JSONAssetLoaders.d.ts`
 
 ```ts
-import { AnimationClip } from "@aura3d/animation/asset-runtime";
+import type { AnimationClip } from "@aura3d/animation";
 import type { Geometry } from "@aura3d/rendering";
 import { type FileLoaderOptions } from "./FileLoader.js";
 import { parseGeometry } from "./GeometryJSONParser.js";
-declare function parseClips(input: unknown): AnimationClip[];
+import { parseClips } from "./ClipJSONParser.js";
 /** Returns one clip per document entry. External key times use fps, explicit durations are in seconds. */
 export declare const clips: {
     parse: typeof parseClips;
@@ -21781,7 +21781,6 @@ export declare const geometry: {
     parse: typeof parseGeometry;
     load(url: string, options?: FileLoaderOptions): Promise<Geometry>;
 };
-export {};
 //# sourceMappingURL=JSONAssetLoaders.d.ts.map
 ```
 
@@ -21857,7 +21856,7 @@ import type { Material } from "@aura3d/rendering";
 import { Scene, type SceneNode } from "@aura3d/scene";
 import type { AnimationClip } from "@aura3d/animation";
 type ObjectDocumentClipParser = (entry: unknown) => AnimationClip;
-/** Register the full `@aura3d/animation` clip parser when `JSONAssetLoaders` is loaded. */
+/** Replace the parser `loadObjectDocument` uses for the document's animation clips. */
 export declare function registerObjectDocumentClipParser(parser: ObjectDocumentClipParser): void;
 type RecordJSON = Record<string, unknown>;
 export interface ObjectSceneAsset {
@@ -23261,8 +23260,8 @@ export { HDRLoaderThreeCompat as HDRLoader } from "./loaders/HDRLoader.js";
 
 ## @aura3d/assets/browser
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/assets@6.5.1#contents-sha256=19638aeb9b2bbfd6db53b69023c7848dcafb8520251fc54ae03b8362e533f01f`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/assets@6.5.2#contents-sha256=eeaa5970408640f73edbc28967f59fbc9abccc137d22f1cdf667b89d3e57c4a6`
 
 ### Export conditions
 
@@ -30180,11 +30179,11 @@ export {};
 ### `./dist/JSONAssetLoaders.d.ts`
 
 ```ts
-import { AnimationClip } from "@aura3d/animation/asset-runtime";
+import type { AnimationClip } from "@aura3d/animation";
 import type { Geometry } from "@aura3d/rendering";
 import { type FileLoaderOptions } from "./FileLoader.js";
 import { parseGeometry } from "./GeometryJSONParser.js";
-declare function parseClips(input: unknown): AnimationClip[];
+import { parseClips } from "./ClipJSONParser.js";
 /** Returns one clip per document entry. External key times use fps, explicit durations are in seconds. */
 export declare const clips: {
     parse: typeof parseClips;
@@ -30195,7 +30194,6 @@ export declare const geometry: {
     parse: typeof parseGeometry;
     load(url: string, options?: FileLoaderOptions): Promise<Geometry>;
 };
-export {};
 //# sourceMappingURL=JSONAssetLoaders.d.ts.map
 ```
 
@@ -30271,7 +30269,7 @@ import type { Material } from "@aura3d/rendering";
 import { Scene, type SceneNode } from "@aura3d/scene";
 import type { AnimationClip } from "@aura3d/animation";
 type ObjectDocumentClipParser = (entry: unknown) => AnimationClip;
-/** Register the full `@aura3d/animation` clip parser when `JSONAssetLoaders` is loaded. */
+/** Replace the parser `loadObjectDocument` uses for the document's animation clips. */
 export declare function registerObjectDocumentClipParser(parser: ObjectDocumentClipParser): void;
 type RecordJSON = Record<string, unknown>;
 export interface ObjectSceneAsset {
@@ -30419,8 +30417,8 @@ export declare class ImageColorLutLoader implements AssetLoader<ColorLut3D> {
 
 ## @aura3d/assets/exporters
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/assets@6.5.1#contents-sha256=19638aeb9b2bbfd6db53b69023c7848dcafb8520251fc54ae03b8362e533f01f`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/assets@6.5.2#contents-sha256=eeaa5970408640f73edbc28967f59fbc9abccc137d22f1cdf667b89d3e57c4a6`
 
 ### Export conditions
 
@@ -31458,8 +31456,8 @@ export declare function encodeRgb9e5ProbeKTX2(mipLevels: readonly Rgb9e5ProbeLev
 
 ## @aura3d/assets/gltf-runtime
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/assets@6.5.1#contents-sha256=19638aeb9b2bbfd6db53b69023c7848dcafb8520251fc54ae03b8362e533f01f`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/assets@6.5.2#contents-sha256=eeaa5970408640f73edbc28967f59fbc9abccc137d22f1cdf667b89d3e57c4a6`
 
 ### Export conditions
 
@@ -34424,8 +34422,8 @@ export declare function animatedTextureInfo(material: unknown, slot: typeof anim
 
 ## @aura3d/assets/importers
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/assets@6.5.1#contents-sha256=19638aeb9b2bbfd6db53b69023c7848dcafb8520251fc54ae03b8362e533f01f`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/assets@6.5.2#contents-sha256=eeaa5970408640f73edbc28967f59fbc9abccc137d22f1cdf667b89d3e57c4a6`
 
 ### Export conditions
 
@@ -37095,7 +37093,7 @@ import type { Material } from "@aura3d/rendering";
 import { Scene, type SceneNode } from "@aura3d/scene";
 import type { AnimationClip } from "@aura3d/animation";
 type ObjectDocumentClipParser = (entry: unknown) => AnimationClip;
-/** Register the full `@aura3d/animation` clip parser when `JSONAssetLoaders` is loaded. */
+/** Replace the parser `loadObjectDocument` uses for the document's animation clips. */
 export declare function registerObjectDocumentClipParser(parser: ObjectDocumentClipParser): void;
 type RecordJSON = Record<string, unknown>;
 export interface ObjectSceneAsset {
@@ -37124,8 +37122,8 @@ export {};
 
 ## @aura3d/assets/object-document
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/assets@6.5.1#contents-sha256=19638aeb9b2bbfd6db53b69023c7848dcafb8520251fc54ae03b8362e533f01f`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/assets@6.5.2#contents-sha256=eeaa5970408640f73edbc28967f59fbc9abccc137d22f1cdf667b89d3e57c4a6`
 
 ### Export conditions
 
@@ -37140,7 +37138,7 @@ import type { Material } from "@aura3d/rendering";
 import { Scene, type SceneNode } from "@aura3d/scene";
 import type { AnimationClip } from "@aura3d/animation";
 type ObjectDocumentClipParser = (entry: unknown) => AnimationClip;
-/** Register the full `@aura3d/animation` clip parser when `JSONAssetLoaders` is loaded. */
+/** Replace the parser `loadObjectDocument` uses for the document's animation clips. */
 export declare function registerObjectDocumentClipParser(parser: ObjectDocumentClipParser): void;
 type RecordJSON = Record<string, unknown>;
 export interface ObjectSceneAsset {
@@ -37169,8 +37167,8 @@ export {};
 
 ## @aura3d/assets/request-policy
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/assets@6.5.1#contents-sha256=19638aeb9b2bbfd6db53b69023c7848dcafb8520251fc54ae03b8362e533f01f`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/assets@6.5.2#contents-sha256=eeaa5970408640f73edbc28967f59fbc9abccc137d22f1cdf667b89d3e57c4a6`
 
 ### Export conditions
 
@@ -37239,8 +37237,8 @@ export declare function eitherSignal(first?: AbortSignal, second?: AbortSignal):
 
 ## @aura3d/assets/runtime
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/assets@6.5.1#contents-sha256=19638aeb9b2bbfd6db53b69023c7848dcafb8520251fc54ae03b8362e533f01f`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/assets@6.5.2#contents-sha256=eeaa5970408640f73edbc28967f59fbc9abccc137d22f1cdf667b89d3e57c4a6`
 
 ### Export conditions
 
@@ -38201,8 +38199,8 @@ export declare class ImageColorLutLoader implements AssetLoader<ColorLut3D> {
 
 ## @aura3d/assets/vite
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/assets@6.5.1#contents-sha256=19638aeb9b2bbfd6db53b69023c7848dcafb8520251fc54ae03b8362e533f01f`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/assets@6.5.2#contents-sha256=eeaa5970408640f73edbc28967f59fbc9abccc137d22f1cdf667b89d3e57c4a6`
 
 ### Export conditions
 
@@ -38218,6 +38216,11 @@ export type AuraDecoderCodec = (typeof CODECS)[number];
 export interface AuraDecodersPluginOptions {
     /** Absolute same-origin URL beneath Vite's base. Defaults to `<vite-base>aura-decoders/`. */
     readonly basePath?: string;
+    /**
+     * On `vite build`, point imports from the Aura3D packages at the modules that declare them, so the bundler does not
+     * load the rest of each package. It lowers the build's memory; the bundle holds the same code. Default `true`.
+     */
+    readonly narrowImports?: boolean;
     /** Families to deploy; omitted means all. KTX2 requires `basis`. */
     readonly codecs?: readonly AuraDecoderCodec[];
     /**
@@ -38301,6 +38304,11 @@ export declare function auraDecodersPlugin(options?: AuraDecodersPluginOptions):
             };
         };
     }): void;
+    buildStart: (this: unknown) => void;
+    transform: (this: import("./auraLeafImports.js").LeafImportContext, code: string, id: string) => Promise<{
+        code: string;
+        map: null;
+    } | null>;
     resolveId(id: string): "\0virtual:aura3d-decoder-deployment" | null;
     load(id: string): string | null;
     configureServer(server: {
@@ -38325,7 +38333,7 @@ export interface Aura3DVitePluginOptions {
     /** Options for the decoder deployment (`auraDecodersPlugin`), or `false` to leave it out. */
     readonly decoders?: AuraDecodersPluginOptions | false;
 }
-/** The Aura3D Vite plugin set: same-origin decoder deployment plus build-time physics selection. */
+/** The Aura3D Vite plugin set: same-origin decoder deployment (with narrowed imports) plus build-time physics selection. */
 export declare function aura3d(options?: Aura3DVitePluginOptions): ({
     name: string;
     enforce: "pre";
@@ -38391,6 +38399,11 @@ export declare function aura3d(options?: Aura3DVitePluginOptions): ({
             };
         };
     }): void;
+    buildStart: (this: unknown) => void;
+    transform: (this: import("./auraLeafImports.js").LeafImportContext, code: string, id: string) => Promise<{
+        code: string;
+        map: null;
+    } | null>;
     resolveId(id: string): "\0virtual:aura3d-decoder-deployment" | null;
     load(id: string): string | null;
     configureServer(server: {
@@ -38512,8 +38525,8 @@ export {};
 
 ## @aura3d/assets/vite-client
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/assets@6.5.1#contents-sha256=19638aeb9b2bbfd6db53b69023c7848dcafb8520251fc54ae03b8362e533f01f`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/assets@6.5.2#contents-sha256=eeaa5970408640f73edbc28967f59fbc9abccc137d22f1cdf667b89d3e57c4a6`
 
 ### Export conditions
 
@@ -38532,8 +38545,8 @@ declare module "virtual:aura3d-decoder-deployment" {
 
 ## @aura3d/audio
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/audio@6.5.1#contents-sha256=db71ab9588303340df6ea96e069773367411b92c6e79dd6e9c28ee2683ea5cff`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/audio@6.5.2#contents-sha256=ce446042af60076d04fd0526298ba33a86928bef85968b549d13c80d6cd8ca6a`
 
 ### Export conditions
 
@@ -41917,8 +41930,8 @@ export interface SynthVoice {
 
 ## @aura3d/cli
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/cli@6.5.1#contents-sha256=05b83c1e390ff4f1b18c26d85798528bdec07084e71a82a81b2e851461c2ec83`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/cli@6.5.2#contents-sha256=6236ff8d81d1c831053840aa66845cd4a7816c3051fb751f168bc062ec24a25a`
 
 ### Export conditions
 
@@ -44159,8 +44172,8 @@ export declare function canThumbnailAsset(asset: Pick<AuraCliAssetEntry, "id" | 
 
 ## @aura3d/controls
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/controls@6.5.1#contents-sha256=ae2ec017da4931ea4f5c52f4f7b7df9fdeb2a75790d28f54058cb8e899a68898`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/controls@6.5.2#contents-sha256=6e605689ef25968f825224a38328625b9efa5cbf41972d2685a248460208a957`
 
 ### Export conditions
 
@@ -47985,8 +47998,8 @@ export declare class SelectionHelper {
 
 ## @aura3d/core
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/core@6.5.1#contents-sha256=4fcf45806e193b15df188fd87860c338dc30fb42b8755471b62ae5d6d8bcee89`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/core@6.5.2#contents-sha256=7c74d4680715768b5586804fddd5eee446115f9aae6fc267a40c889d0689b883`
 
 ### Export conditions
 
@@ -48521,8 +48534,8 @@ export declare function currentWorkerAssets(): Readonly<AuraWorkerAssetUrls> | u
 
 ## create-aura3d
 
-- Version: `6.5.1`
-- Packed identity: `archive:create-aura3d@6.5.1#contents-sha256=dadaa4adeaa24e1160b2a1063424cccc020886817010ac3d01739d7633af2201`
+- Version: `6.5.2`
+- Packed identity: `archive:create-aura3d@6.5.2#contents-sha256=fa4ce407e8fd762bec71eb1bce164e9c07db305365a7b20518038ee40d79d146`
 
 ### Export conditions
 
@@ -49291,8 +49304,8 @@ export declare function writeAgentSkills(options: WriteAgentSkillsOptions): Writ
 
 ## @aura3d/debug
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/debug@6.5.1#contents-sha256=133635b71a711a4c478d98ce873de69eb20d023b66c62d921cb0e7cf09e07220`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/debug@6.5.2#contents-sha256=9d355261217bd502a743249a69096fcc4d5dbd7c7dcafb2d1f14bb7da174652e`
 
 ### Export conditions
 
@@ -50689,8 +50702,8 @@ export declare function resolveQualitySwitches(options?: ResolveQualitySwitchesO
 
 ## @aura3d/debug/helpers
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/debug@6.5.1#contents-sha256=133635b71a711a4c478d98ce873de69eb20d023b66c62d921cb0e7cf09e07220`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/debug@6.5.2#contents-sha256=9d355261217bd502a743249a69096fcc4d5dbd7c7dcafb2d1f14bb7da174652e`
 
 ### Export conditions
 
@@ -50900,8 +50913,8 @@ export declare function buildTangentHelper(options: TangentHelperOptions): reado
 
 ## @aura3d/ecs
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/ecs@6.5.1#contents-sha256=7a1260d75750908c4f5e84ae726869df8daaeb59021d318c48c473aabd550570`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/ecs@6.5.2#contents-sha256=56d624a38aa8979820be267586c0ab0cfbc92ef77516cbab1f01554fc64b90d0`
 
 ### Export conditions
 
@@ -51568,8 +51581,8 @@ export declare class CameraSystem implements System {
 
 ## @aura3d/editor-runtime
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/editor-runtime@6.5.1#contents-sha256=a527be8024e18139cad7bcb004a15b462afb3290f72b731610a04a16dc372a2f`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/editor-runtime@6.5.2#contents-sha256=709b368cb21e5c636a695a71f504b0a97799f4b5855c821bbe1b880eec854915`
 
 ### Export conditions
 
@@ -54151,8 +54164,8 @@ export declare class TransformCommand implements Command {
 
 ## @aura3d/editor-runtime/viewport-studio
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/editor-runtime@6.5.1#contents-sha256=a527be8024e18139cad7bcb004a15b462afb3290f72b731610a04a16dc372a2f`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/editor-runtime@6.5.2#contents-sha256=709b368cb21e5c636a695a71f504b0a97799f4b5855c821bbe1b880eec854915`
 
 ### Export conditions
 
@@ -54498,8 +54511,8 @@ export declare const studio: {
 
 ## @aura3d/engine
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=35629a4f047b11d5a59681b881d52753aacd65308a4169642ff329d33e22893d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/engine@6.5.2#contents-sha256=5e049e4aefc67565de3d674ba670e07c0bd540a7d0b28b3e9704a8524b2fbda9`
 
 ### Export conditions
 
@@ -54525,7 +54538,7 @@ export { createAuraApp } from "../agent-api/app/createAuraApp.js";
 export { AuraSceneBuilder, scene } from "../agent-api/nodes/scene.js";
 export * as camera from "./shims/cameraPublic.js";
 export * as lights from "./shims/lightsPublic.js";
-export { environments } from "../agent-api/nodes/environments.composite.js";
+export * as environments from "./shims/environmentsPublic.js";
 export { primitives } from "../agent-api/nodes/primitives.js";
 export * as material from "./shims/materialPublic.js";
 export { instances } from "../agent-api/nodes/shims/instances.js";
@@ -54549,7 +54562,7 @@ export { model } from "../agent-api/nodes/shims/model.js";
 export { defineModelAssets, modelsEnabledFromUrl } from "../agent-api/assets/rootShim.js";
 export { tsl } from "../agent-api/nodes/shims/tsl.js";
 export { defineAuraAssets, distanceLod, group, groups } from "./shims/sceneLeaves.js";
-export { geometry } from "../agent-api/nodes/geometry.js";
+export * as geometry from "./shims/geometryPublic.js";
 export { shadows } from "../agent-api/nodes/shadows.js";
 export { physics } from "../agent-api/nodes/physics.js";
 export { createGame } from "../contracts/stubs/game.js";
@@ -63632,6 +63645,11 @@ export declare function parseAuraColorSrgb(color: AuraColorInput): readonly [num
 export declare function parseAuraColorLinear(color: AuraColorInput): readonly [number, number, number, number];
 /** Linear-light RGBA — delegates to {@link parseAuraColorLinear}, preserving wide-gamut linear Rec.709 coordinates. */
 export declare function parseAuraColor(color: AuraColorInput): readonly [number, number, number, number];
+/**
+ * Linear colour of a `material.basic` uniform authored before this parser loaded: `value` was read through an sRGB canvas, so
+ * a `css` colour outside sRGB gets its own coordinates back. A value changed since then is returned as it is.
+ */
+export declare function unclippedUniformColor(value: unknown, css: unknown): unknown;
 //# sourceMappingURL=color.d.ts.map
 ```
 
@@ -64563,6 +64581,7 @@ export { edgesParityMesh } from "./geometry/Edges.js";
 export type { EdgesInput } from "./geometry/Edges.js";
 export { wireframeParityMesh, wireframeStrokeGeometry, type WireframeStrokeGeometry } from "./geometry/Wireframe.js";
 export { wireframeGeometryBuildCount, wireframeGeometryFor, wireframeLineIndices } from "./geometry/WireframeGeometry.js";
+export { applyMaterialOpacityState, setMaterialOpacityState, type MaterialOpacityState } from "./forward/OpacityState.js";
 export { MATERIAL_WIREFRAME_PARAM, materialDrawsWireframe, setMaterialWireframe, wireframeRenderItem } from "./forward/WireframeDraw.js";
 export type { WireframeInput } from "./geometry/Wireframe.js";
 export { InstanceBuffer } from "./resources/InstanceBuffer.js";
@@ -64916,6 +64935,9 @@ export { RESIDENT_PARTICLE_CAMERA, ResidentGPUParticleRenderer, residentLifecycl
 export type { ResidentGPUParticleOptions, ResidentParticleCPUPhases, ResidentParticleFrame, ResidentParticlePacingControl } from "./effects/ResidentGPUParticleRenderer.js";
 import "./lanes/prd01.js";
 export * from "./contracts/index.js";
+export { generateProgram } from "./program/generateProgram.js";
+export { ensureMaterialLobes } from "./materials/ensureMaterialLobes.js";
+export { prepareProbeSky } from "./probes/prepareProbeSky.js";
 export * from "./lane-exports/index.js";
 export { DIRECT_MULTISCATTER_UNIFORM, directMultiscatterModel, setDirectMultiscatterModel, type DirectMultiscatterModel } from "./program/directMultiscatter.js";
 export { neutralToneCurve, setNeutralToneCurve, type NeutralToneCurve } from "./output/neutralToneCurve.js";
@@ -72137,6 +72159,7 @@ export declare function hasForwardDrawHooks(): boolean;
 export interface ReplayProofMemo {
     readonly geometries: WeakMap<Geometry, boolean>;
     readonly pooledGeometries: WeakMap<Geometry, boolean>;
+    readonly pooledPrototypes: WeakMap<object, boolean>;
     readonly materials: WeakMap<object, boolean>;
     readonly materialTextures: WeakMap<object, boolean>;
     readonly passLightMaterials: WeakMap<object, boolean>;
@@ -74567,6 +74590,24 @@ export declare function releaseWireframeGeometry(source: Geometry): void;
 //# sourceMappingURL=WireframeGeometry.d.ts.map
 ```
 
+### `./dist/rendering/forward/OpacityState.d.ts`
+
+```ts
+import type { Material, RenderState } from "../Material.js";
+/** The render state a material has at a given model opacity: blended below 1, its own state at 1. */
+export type MaterialOpacityState = (opacity: number) => Partial<RenderState>;
+/** Registers how `material` blends at each model opacity. The glTF loader calls this for the materials it creates. */
+export declare function setMaterialOpacityState(material: Material, state: MaterialOpacityState): void;
+/**
+ * Switches a loaded material between its opaque and its blended state when its model opacity crosses 1. A material
+ * without a registered state is left alone. Returns true when the state changed.
+ */
+export declare function applyMaterialOpacityState(material: Material, opacity: number): boolean;
+/** Runs `draw` with the state `material` had before its last blend switch. False when it has not switched. */
+export declare function withPreviousOpacityState(material: Material, draw: () => void): boolean;
+//# sourceMappingURL=OpacityState.d.ts.map
+```
+
 ### `./dist/rendering/forward/WireframeDraw.d.ts`
 
 ```ts
@@ -74888,6 +74929,8 @@ export interface GenerateProgramOptions {
     readonly onDegradation?: (degradation: ProgramDegradation) => void;
 }
 export declare function registerProgramWgslEmitter(emitter: (features: ProgramFeatures) => GeneratedProgram): void;
+/** The BRDF without the rough-diffuse model in the light loop (`PROGRAM_LAMBERT_FEATURE`): that model is exactly 1 there. */
+export declare const LAMBERT_BRDF_GLSL: string;
 export declare function isBuiltinGeneratedWgsl(program: GeneratedProgram): boolean;
 /** Real C-02 program generation (PRD-01 §6.4). Flags may be omitted: feature bits then resolve no contributors. */
 export declare function generateProgramImpl(features: ProgramFeatures, options?: GenerateProgramOptions): GeneratedProgram;
@@ -75152,6 +75195,14 @@ import type { MaterialExtensionFeature, ProgramFeatures } from "../contracts/pro
 import type { MaterialFeatureContext } from "../contracts/materialLobes.js";
 type FeatureRecord = Omit<ProgramFeatures, "lights" | "shadows" | "environment" | "fog" | "pass" | "target" | "backgroundCoverage">;
 export declare const PHYSICAL_GEOMETRY_TANGENT_FEATURE = "prd04.geometryTangent";
+/**
+ * Lit material without diffuse roughness or retroreflection: the program leaves the rough-diffuse model out of its light
+ * loop. Only a shortcut: a program without this bit shades such a material the same. The forward pass and its warm-up set
+ * it per draw; a material's own record never carries it.
+ */
+export declare const PROGRAM_LAMBERT_FEATURE = "a3d.lambert";
+/** True when the material has no diffuse roughness and no retroreflection (`PROGRAM_LAMBERT_FEATURE`). */
+export declare const plainDiffuse: (material: Pick<Material, "getParameter">) => boolean;
 /** Select masking from the effective per-draw parameter, including an
  * instance override. Blend remains a separate mode; an authored mask stays a
  * mask even when its live cutoff is zero. */
@@ -92615,6 +92666,11 @@ type StockFrameFeedKind = "vfx" | "atmosphere";
 export declare function registerStockFrameFeed<T extends object>(feed: T, kind: StockFrameFeedKind, owner: object, validate: () => boolean): T;
 export declare function stockFrameFeedOwner(feed: unknown, kind: StockFrameFeedKind): object | null;
 export declare function registerFrameContributor(contributor: FrameContributor): () => void;
+/**
+ * @internal Register a built-in contributor that is also exported. An app that registers the same object itself, which
+ * it had to do before the renderer did, takes the registration over instead of failing as a duplicate.
+ */
+export declare function registerReplaceableFrameContributor(contributor: FrameContributor): void;
 export declare function frameContributors(flags: QrFlags): readonly FrameContributor[];
 /** Presence without reading contributor metadata or invoking provider accessors. */
 export declare function hasRegisteredFrameContributors(): boolean;
@@ -94098,6 +94154,64 @@ export declare function xrDepthFragment(format: "luminance-alpha" | "float32" | 
 //# sourceMappingURL=XRDepth.d.ts.map
 ```
 
+### `./dist/rendering/program/generateProgram.d.ts`
+
+```ts
+import { type GeneratedProgram, type ProgramFeatures } from "../contracts/program.js";
+/**
+ * Generate the shader sources of one program variant. This is the contract's `generateProgram` with the generator
+ * installed on first use: a bundler drops the import that installs it for an unbundled app.
+ */
+export declare function generateProgram(features: ProgramFeatures): GeneratedProgram;
+//# sourceMappingURL=generateProgram.d.ts.map
+```
+
+### `./dist/rendering/materials/ensureMaterialLobes.d.ts`
+
+```ts
+/** Loads and registers the physical material lobes for code that is about to need them. */
+/**
+ * Register the physical material lobes: clearcoat, sheen, transmission, volume, specular, IOR, iridescence, anisotropy,
+ * dispersion and the rest, with the shader features and the scene capture they draw with. They sit in a module of their
+ * own that is fetched on the first call, so a bundled app that draws none of them does not download them.
+ *
+ * `Renderer.create()` with the materials feature on and `createGLTFRenderResources()` for a file that uses one already
+ * do this. Call it yourself only when you construct `new Renderer(...)` directly or read `materialLobes()` before either
+ * has run. Repeated calls share one load.
+ *
+ * @example
+ * ```ts
+ * import { allMaterialLobes, ensureMaterialLobes } from "@aura3d/rendering";
+ *
+ * await ensureMaterialLobes();
+ * console.log(allMaterialLobes().some((lobe) => lobe.id === "clearcoat")); // true
+ * ```
+ */
+export declare function ensureMaterialLobes(): Promise<void>;
+//# sourceMappingURL=ensureMaterialLobes.d.ts.map
+```
+
+### `./dist/rendering/probes/prepareProbeSky.d.ts`
+
+```ts
+/** Loads the sky drawn into reflection-probe faces. */
+/**
+ * Load the sky pass that `renderer.renderProbeFace(..., { sky })` draws. `@aura3d/engine` loads it with its sky and
+ * atmosphere effects. An app that uses `@aura3d/rendering` on its own awaits this before the first capture that asks
+ * for a sky; without it that capture has no sky and the renderer says so in the console.
+ *
+ * @example
+ * ```ts
+ * import { prepareProbeSky } from "@aura3d/rendering";
+ *
+ * await prepareProbeSky();
+ * // renderer.renderProbeFace(scene, 0, target, viewProjection, { sky });
+ * ```
+ */
+export declare function prepareProbeSky(): Promise<void>;
+//# sourceMappingURL=prepareProbeSky.d.ts.map
+```
+
 ### `./dist/rendering/lane-exports/index.d.ts`
 
 ```ts
@@ -95235,6 +95349,8 @@ interface CascadeCasterCullEntry {
     readonly hy: number;
     readonly hz: number;
     readonly footprintRadius: number;
+    /** The depth program bends it with the wind every frame. */
+    readonly wind?: true;
 }
 /**
  * Quality-tier sub-texel shadow caster diameter threshold `k`:
@@ -96150,6 +96266,17 @@ export type ContactShadowLightInput = {
     readonly kind: "local";
     readonly position: readonly [number, number, number];
 };
+/** The space a spot or point light can reach, as forward lighting attenuates it (zero past `range` and outside the cone). */
+export interface ContactLightVolume {
+    readonly position: readonly [number, number, number];
+    /** Infinity for a light without a range. */
+    readonly range: number;
+    /** Spot lights: unit travel direction and outer half-angle in radians. */
+    readonly cone?: {
+        readonly direction: readonly [number, number, number];
+        readonly halfAngle: number;
+    };
+}
 /** Upper bound on marched lights per mask: the clustered forward path's per-tile light capacity. */
 export declare const MAX_CONTACT_SHADOW_LIGHTS = 64;
 /** Atlas layout of a mask holding `lightCount` lights (four per RGBA layer, layers in a near-square grid). */
@@ -96169,6 +96296,11 @@ export interface ContactShadowPassInput {
      * `MAX_CONTACT_SHADOW_LIGHTS`. Absent: `[{ kind: "directional", direction: sunDirection }]`.
      */
     readonly lights?: readonly ContactShadowLightInput[];
+    /**
+     * By slot: the space each light reaches. A pixel outside a spot's cone skips that light's march, because forward
+     * lighting never reads the channel there. A slot without one is marched everywhere.
+     */
+    readonly lightVolumes?: readonly (ContactLightVolume | undefined)[];
     /** Steps for local (spot/point) lights; defaults to `options.steps`. The directional march always uses `options.steps`. */
     readonly localSteps?: number;
     readonly camera: {
@@ -96313,6 +96445,8 @@ export interface ContactShadowMaskAtlasLayout {
 }
 /** `u_prd02ContactLights`: one vec4 per slot (direction toward with w 0, or position with w 1); unused slots w = -1. */
 export declare function packContactLights(lights: readonly ContactShadowLightInput[]): Float32Array;
+/** `u_prd02ContactVolumes`: each slot's spot cone, or a vector every receiver passes. */
+export declare function packContactVolumes(volumes: readonly (ContactLightVolume | undefined)[] | undefined): Float32Array;
 //# sourceMappingURL=ContactShadowPass.d.ts.map
 ```
 
@@ -96320,9 +96454,10 @@ export declare function packContactLights(lights: readonly ContactShadowLightInp
 
 ```ts
 import { type FrameContributorContext, type FrameContributor } from "../contracts/frameGraph.js";
-import { type ContactShadowLightInput, type ContactShadowOptions } from "./ContactShadowPass.js";
+import { type ContactLightVolume, type ContactShadowLightInput, type ContactShadowOptions } from "./ContactShadowPass.js";
 import { type RenderItem } from "../ForwardPass.js";
 import type { AuraQualityTier } from "../contracts/quality.js";
+import { itemWorldBounds } from "../shadows/DirectionalCascadeFitter.js";
 import type { RayTracedSunShadowConfig } from "../contracts/shadows.js";
 export declare const CONTACT_SHADOWS_SUB_FLAG = "A3D_QR_LIGHTING_CONTACT";
 interface ContactShadowsDiagnostics {
@@ -96380,7 +96515,31 @@ export declare const CONTACT_SHADOW_LOCAL_STEPS: Readonly<Record<AuraQualityTier
 export interface ContactShadowMarchedLight {
     readonly source: object;
     readonly input: ContactShadowLightInput;
+    /** Spot and point lights with a bounded volume: where forward lighting can receive this light. Absent: anywhere. */
+    readonly volume?: ContactLightVolume;
 }
+/** Where a blocker can sit relative to a lit receiver (`contactBlockerReach`). */
+export interface ContactBlockerReach {
+    /** World distance a blocker can sit in front of a march point, along the view ray. */
+    readonly toward: number;
+    /** World size of two mask texels per unit of distance from the camera: the depth is read from the nearest texel. */
+    readonly texel: number;
+    readonly eye: readonly [number, number, number];
+}
+/**
+ * False when none of the marched lights can use the item in the mask. A light adds nothing to a surface outside its
+ * volume, so that surface's own mask value is never read. A march point runs from a lit receiver toward the light, so
+ * it stays inside the volume, and its blocker sits in front of it on the same view ray: moving the item away from the
+ * camera by at most `reach.toward` must bring it into the volume. The cone test looks for a plane between the two; it
+ * keeps an item it cannot separate. Skinned, morphed and unbounded items always count as reached.
+ * @internal Exported for unit tests.
+ */
+export declare function contactDepthItemReached(item: RenderItem, volumes: readonly ContactLightVolume[], reach: ContactBlockerReach, known?: ReturnType<typeof itemWorldBounds>): boolean;
+/**
+ * A blocker sits less than twice the march length nearer in view depth than the march point it hides.
+ * @internal Exported for unit tests.
+ */
+export declare function contactBlockerReach(contactLength: number, viewProjection: ArrayLike<number>, eye: readonly number[], maskWidth: number, maskHeight: number): ContactBlockerReach | undefined;
 /**
  * Lights marched into the mask, in slot order: shadow-casting directional lights first, then spot and point casters,
  * each group in collection order (stable frame to frame). `lights: "sun"` keeps the directional ones only. At most
@@ -96415,7 +96574,9 @@ export declare const CONTACT_DEPTH_NEAR_FIELD_LENGTHS = 64;
  * screen scale of the projection's x and y rows, so it over-estimates the projected length in every direction.
  * @internal Exported for unit tests.
  */
-export declare function contactDepthItemRelevant(item: RenderItem, viewProjection: ArrayLike<number>, maskWidth: number, maskHeight: number, contactLength: number): boolean;
+export declare function contactDepthItemRelevant(item: RenderItem, viewProjection: ArrayLike<number>, maskWidth: number, maskHeight: number, contactLength: number, 
+/** `itemWorldBounds(item)` when the caller has it already. */
+known?: ReturnType<typeof itemWorldBounds>): boolean;
 /**
  * Orthographic cameras do not always say so: the frame camera's `projection` defaults to "perspective" when the scene
  * camera has no such field (OrthographicCamera has none), which on the first GPU orthographic run left the mask at all
@@ -97757,6 +97918,8 @@ export declare function cpuLinearGradePasses(passes: readonly RendererPostProces
  */
 export declare function postV2SeamDeclineReason(deviceKind: string, postprocess: RendererPostProcessOptions, passes: readonly RendererPostProcessPassPlan[], sourceIsHdr: boolean): string | null;
 export declare function postprocessRequiresDepthTexture(postprocess: RendererPostProcessOptions, postScopeId?: object): boolean;
+/** True when this frame reads the view's reactive surface: the TAA resolve, or a custom pass with a `reactive` input. */
+export declare function postReadsReactive(postprocess: RendererPostProcessOptions, postScopeId?: object): boolean;
 export declare function defaultPostprocessTargetFormat(device: RenderDevice, postprocess: RendererPostProcessOptions): Extract<RenderTargetDescriptor["format"], "rgba8" | "rgba16f" | "rgba32f">;
 /**
  * Keep v2 scene color in a float target until the native linear output conversion.
@@ -100145,7 +100308,86 @@ export declare function packFogVolumes(volumes: readonly Prd07FogVolume[]): Floa
 ```ts
 /** The shader source shipped in 5.8.1. */
 export declare const PRD07_FOG_CHUNK_GLSL: "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\nuniform vec4 u_fogNoise;        // atmosphere.volumetric.noise: scale (1/m), strength, 0, 0 — strength 0 (unbound) = off\nuniform vec3 u_fogNoiseOffset;  // wind · speed · t (m)\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\n// Value noise shared bit-for-bit with the froxel inject pass (a3dVolNoise) and its CPU mirror volumetricValueNoise.\nuint a3dFogNoiseHash(uint xIn) {\n  uint x = xIn + 0x6d2b79f5u;\n  uint t = (x ^ (x >> 15u)) * (1u | x);\n  t = (t + ((t ^ (t >> 7u)) * (61u | t))) ^ t;\n  return t ^ (t >> 14u);\n}\nfloat a3dFogNoiseLattice(ivec3 cell) {\n  ivec3 c = cell & ivec3(255);\n  return float(a3dFogNoiseHash(uint((c.x * 3) ^ (c.y * 7) ^ (c.z * 13)))) * (1.0 / 4294967296.0);\n}\nfloat a3dFogValueNoise(vec3 p) {\n  ivec3 ip = ivec3(floor(p));\n  vec3 fp = fract(p);\n  vec3 u = fp * fp * (3.0 - 2.0 * fp);\n  float x00 = mix(a3dFogNoiseLattice(ip), a3dFogNoiseLattice(ip + ivec3(1, 0, 0)), u.x);\n  float x10 = mix(a3dFogNoiseLattice(ip + ivec3(0, 1, 0)), a3dFogNoiseLattice(ip + ivec3(1, 1, 0)), u.x);\n  float x01 = mix(a3dFogNoiseLattice(ip + ivec3(0, 0, 1)), a3dFogNoiseLattice(ip + ivec3(1, 0, 1)), u.x);\n  float x11 = mix(a3dFogNoiseLattice(ip + ivec3(0, 1, 1)), a3dFogNoiseLattice(ip + ivec3(1, 1, 1)), u.x);\n  return mix(mix(x00, x10, u.y), mix(x01, x11, u.y), u.z);\n}\n// Analytic fog density noise: the froxel medium multiplier averaged over 4 midpoints of the view ray (CPU twin\n// analyticFogNoiseFactor). 1 when no noise is bound.\nfloat a3dFogNoiseFactor(vec3 c, vec3 v, float d) {\n  if (u_fogNoise.y <= 0.0 || d <= 0.0) return 1.0;\n  float sum = 0.0;\n  for (int i = 0; i < 4; i++) {\n    vec3 p = c + v * (d * (float(i) + 0.5) * 0.25);\n    sum += max(0.0, 1.0 + (a3dFogValueNoise((p - u_fogNoiseOffset) * u_fogNoise.x) * 2.0 - 1.0) * u_fogNoise.y);\n  }\n  return sum * 0.25;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid → unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 — verbatim a3dEnvironmentFogFactor over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  vec3 noiseRay = worldPosition - u_cameraPosition;\n  float noiseDistance = length(noiseRay);\n  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, noiseRay / max(noiseDistance, 1e-5), noiseDistance);\n  return clamp(factor * heightMultiplier * fogNoiseK, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * d\n            : (u_fogMode == 3.0) ? (u_fogA.x * d) * (u_fogA.x * d) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, v, d);\n  float f = (u_fogMode == 4.0) ? clamp(clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0) * fogNoiseK, 0.0, 1.0) : 1.0 - exp(-tau * fogNoiseK);\n  return min(f, u_fogB.y);\n}\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) {                  // stable entry point (PRD 10)\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { float len = length(r); vec3 T = exp(-u_fogAbsorption * len * a3dFogNoiseFactor(u_cameraPosition, r / max(len, 1e-5), len)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (§8.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\n#endif // A3D_PRD07_FOG_CHUNK\n";
-export declare const PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL: "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\nuniform vec4 u_fogNoise;        // atmosphere.volumetric.noise: scale (1/m), strength, 0, 0 — strength 0 (unbound) = off\nuniform vec3 u_fogNoiseOffset;  // wind · speed · t (m)\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\n// Value noise shared bit-for-bit with the froxel inject pass (a3dVolNoise) and its CPU mirror volumetricValueNoise.\nuint a3dFogNoiseHash(uint xIn) {\n  uint x = xIn + 0x6d2b79f5u;\n  uint t = (x ^ (x >> 15u)) * (1u | x);\n  t = (t + ((t ^ (t >> 7u)) * (61u | t))) ^ t;\n  return t ^ (t >> 14u);\n}\nfloat a3dFogNoiseLattice(ivec3 cell) {\n  ivec3 c = cell & ivec3(255);\n  return float(a3dFogNoiseHash(uint((c.x * 3) ^ (c.y * 7) ^ (c.z * 13)))) * (1.0 / 4294967296.0);\n}\nfloat a3dFogValueNoise(vec3 p) {\n  ivec3 ip = ivec3(floor(p));\n  vec3 fp = fract(p);\n  vec3 u = fp * fp * (3.0 - 2.0 * fp);\n  float x00 = mix(a3dFogNoiseLattice(ip), a3dFogNoiseLattice(ip + ivec3(1, 0, 0)), u.x);\n  float x10 = mix(a3dFogNoiseLattice(ip + ivec3(0, 1, 0)), a3dFogNoiseLattice(ip + ivec3(1, 1, 0)), u.x);\n  float x01 = mix(a3dFogNoiseLattice(ip + ivec3(0, 0, 1)), a3dFogNoiseLattice(ip + ivec3(1, 0, 1)), u.x);\n  float x11 = mix(a3dFogNoiseLattice(ip + ivec3(0, 1, 1)), a3dFogNoiseLattice(ip + ivec3(1, 1, 1)), u.x);\n  return mix(mix(x00, x10, u.y), mix(x01, x11, u.y), u.z);\n}\n// Analytic fog density noise: the froxel medium multiplier averaged over 4 midpoints of the view ray (CPU twin\n// analyticFogNoiseFactor). 1 when no noise is bound.\nfloat a3dFogNoiseFactor(vec3 c, vec3 v, float d) {\n  if (u_fogNoise.y <= 0.0 || d <= 0.0) return 1.0;\n  float sum = 0.0;\n  for (int i = 0; i < 4; i++) {\n    vec3 p = c + v * (d * (float(i) + 0.5) * 0.25);\n    sum += max(0.0, 1.0 + (a3dFogValueNoise((p - u_fogNoiseOffset) * u_fogNoise.x) * 2.0 - 1.0) * u_fogNoise.y);\n  }\n  return sum * 0.25;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid → unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 — distance-based fog over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  vec3 noiseRay = worldPosition - u_cameraPosition;\n  float noiseDistance = length(noiseRay);\n  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, noiseRay / max(noiseDistance, 1e-5), noiseDistance);\n  return clamp(factor * heightMultiplier * fogNoiseK, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float depth = viewDepth >= 0.0 && u_fogAbsorption.x < 0.5 ? viewDepth : d;\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * depth\n            : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, v, d);\n  float f = 1.0 - exp(-tau * fogNoiseK);\n  if (u_fogMode == 4.0) {\n    f = viewDepth >= 0.0 && u_fogAbsorption.y < 0.5 ? smoothstep(u_fogNear, u_fogFar, depth)\n      : clamp((depth - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);\n    f = clamp(f * fogNoiseK, 0.0, 1.0);\n  }\n  return min(f, u_fogB.y);\n}\n\nfloat a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { float len = length(r); vec3 T = exp(-u_fogAbsorption * len * a3dFogNoiseFactor(u_cameraPosition, r / max(len, 1e-5), len)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (§8.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos, viewDepth);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }\n#endif // A3D_PRD07_FOG_CHUNK\n";
+export declare const PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL: `
+#ifndef A3D_PRD07_FOG_CHUNK
+#define A3D_PRD07_FOG_CHUNK
+#ifndef A3D_MAX_FOG_VOLUMES
+#define A3D_MAX_FOG_VOLUMES 8
+#endif
+uniform vec4 u_fogA;   // \u03C3_d, \u03C3_h, b, h0 \u2014 mode 6: density, heightFalloff, heightReference, legacyMode
+uniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g \u2014 mode 6: near, far, maxOpacity, 0
+// #880: the C-02 generator's fog_default chunk already declares u_fogColor
+// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted
+// before feature declarations, so share it instead of redeclaring.
+#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)
+${string}float a3dLegacyFogFactor(vec3 worldPosition) {
+  // u_fogMode == 6.0 \u2014 distance-based fog over the aliased slots.
+  float distanceToCamera = length(u_cameraPosition - worldPosition);
+  float factor = 0.0;
+  float legacyMode = u_fogA.w;
+  if (legacyMode < 1.5) {
+    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);
+  } else if (legacyMode < 2.5) {
+    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);
+  } else {
+    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;
+    factor = 1.0 - exp(-(scaledDensity * scaledDensity));
+  }
+  float heightMultiplier = u_fogA.y > 0.0
+    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)
+    : 1.0;
+  vec3 noiseRay = worldPosition - u_cameraPosition;
+  float noiseDistance = length(noiseRay);
+  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, noiseRay / max(noiseDistance, 1e-5), noiseDistance);
+  return clamp(factor * heightMultiplier * fogNoiseK, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);
+}
+
+float a3dFogAmount(vec3 worldPos, float viewDepth) {
+  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);
+  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);
+  float depth = viewDepth >= 0.0 && u_fogAbsorption.x < 0.5 ? viewDepth : d;
+  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)
+            : (u_fogMode == 2.0) ? u_fogA.x * depth
+            : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;
+  tau += a3dFogVolumesTau(u_cameraPosition, v, d);
+  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, v, d);
+  float f = 1.0 - exp(-tau * fogNoiseK);
+  if (u_fogMode == 4.0) {
+    f = viewDepth >= 0.0 && u_fogAbsorption.y < 0.5 ? smoothstep(u_fogNear, u_fogFar, depth)
+      : clamp((depth - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);
+    f = clamp(f * fogNoiseK, 0.0, 1.0);
+  }
+  return min(f, u_fogB.y);
+}
+
+float a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }
+
+vec3 a3dFogInscatter(vec3 v) {
+  float g = u_fogB.w; float mu = dot(v, u_sunDirection);
+  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));
+  return u_fogColor + u_sunColor * hg * u_fogB.z;
+}
+
+vec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {
+  if (u_fogMode == 0.0) return color;
+  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);
+  if (u_fogMode == 5.0) { float len = length(r); vec3 T = exp(-u_fogAbsorption * len * a3dFogNoiseFactor(u_cameraPosition, r / max(len, 1e-5), len)); return color * T + u_fogColor * (1.0 - T); }
+#if defined(FOG_VOLUMETRIC)
+  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()
+  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel
+  // volume is composited there by VolumetricFogPass apply (\u00A78.7).
+  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance
+  color = color * s.a + s.rgb;                                 // near part from the volume
+#endif
+  float f = a3dFogAmount(worldPos, viewDepth);
+  // Mode 6 (legacy parity): the legacy formula has no sun inscatter \u2014 u_fogB.z
+  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.
+  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);
+  return mix(color, fogged, f);
+}
+vec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }
+#endif // A3D_PRD07_FOG_CHUNK
+`;
 export declare const PRD07_FOG_SHADER_MARKER = "a3d_prd07_fog_v2";
 /**
  * #880 / T0-05 — `fragment:fog` call chunk (statements only, inside `main()`).
@@ -125806,6 +126048,7 @@ export type PhysicsSnapshot = {
     readonly stats: PhysicsStepStats;
 };
 export declare class PhysicsWorld {
+    #private;
     readonly gravity: [number, number, number];
     readonly fixedDelta: number;
     private readonly solverIterations;
@@ -125897,6 +126140,13 @@ export declare class PhysicsWorld {
     private createRapierJoint;
     private synchronizeRapierJoints;
     private stepProduction;
+    /**
+     * A body moved and put to sleep stays asleep where it was put. The solver wakes a body whose contacts end, and here
+     * they end only because it was moved away: it would fall from its new place, and once falling freely it never sleeps
+     * again and its speed sets the substep count of every later step. A moving body touching it at the new place still
+     * wakes it. Returns whether the solver had woken the body.
+     */
+    private keepParkedBodyAsleep;
     private planContinuousCollisionStep;
     private earliestTimeOfImpact;
     private assertContinuousCollisionPlan;
@@ -134350,8 +134600,9 @@ export declare const shadows: {
     readonly contact: typeof unifiedContactShadow;
     /**
      * Virtual shadow maps for the sun: a page-snapped camera clipmap rendered page by page where receivers need it.
-     * For large, mostly still scenes. Each moving caster redraws the pages it touches on every level, so with many moving
-     * or animated casters it is slower than the default cascades. `enabled: false` keeps the node and uses the cascades.
+     * Each moving caster redraws only the pages it touches, once per level, and the coarse levels refresh moving casters
+     * every few frames. Add the builder itself to the scene or to a running app (`app.nodes.add`); its `postPass` only
+     * copies the frame. `enabled: false` keeps the node and uses the cascades.
      */
     readonly vsm: typeof shadowsVsm;
     /** Local-light (spot, point, rect) shadow atlas budget and tile sizes; over-budget lights are reported. */
@@ -136169,13 +136420,34 @@ export {};
 ```ts
 import type { AuraPrimitiveOptions, AuraPrimitiveNode } from "./types.js";
 import type { AuraCustomGeometrySpec, AuraText3DOptions } from "../RootGeometry.js";
-import type { LoadedFont, SdfFontAtlas, SdfTextOcclusionPolicy, SdfTextStyle, TextDirection } from "../../../rendering/index.js";
+import type { DynamicSdfTextOptions, LoadedFont, SdfFontAtlas, SdfTextLayoutOptions, SdfTextOcclusionPolicy, SdfTextStyle, TextDirection } from "../../../rendering/index.js";
 import { AuraNodeBuilder } from "./builder.js";
 type TextDescriptor = NonNullable<AuraPrimitiveNode["text3D"]>;
+type LiveTextOptions = {
+    readonly kind: "font";
+    readonly options: DynamicSdfTextOptions;
+    readonly accessibleLabel?: string | false;
+} | {
+    readonly kind: "builtin";
+    readonly options: SdfTextLayoutOptions;
+    readonly extrusion: AuraText3DOptions;
+    readonly accessibleLabel?: string | false;
+};
 /** Reject shader and material features that the text texture compiler cannot apply. */
 export declare function assertSdfTextMaterialSupported(spec: AuraPrimitiveNode["material"]): void;
 /** Reshape a retained font-backed or explicitly opted-in built-in descriptor. */
 export declare function reshapeWorldTextDescriptor(previous: TextDescriptor, text: string): TextDescriptor;
+/**
+ * What `setText` needs to reshape a text node, as plain data for a render worker: the authoring options behind a built-in
+ * shared-atlas descriptor. A loaded font is shaped on the page, which then sends the shaped descriptor.
+ */
+export declare function exportLiveText(descriptor: TextDescriptor): Extract<LiveTextOptions, {
+    kind: "builtin";
+}> | undefined;
+/** Worker side of {@link exportLiveText}. */
+export declare function importLiveText(descriptor: TextDescriptor, retained: ReturnType<typeof exportLiveText>): void;
+/** Worker side: `run` (a `setText` call) takes the descriptor the page shaped with its loaded font. */
+export declare function withShapedText<T>(descriptor: TextDescriptor, run: () => T): T;
 /** Lazily rebuild the opted-in built-in fallback with its original extrusion intent. */
 export declare function createLiveBuiltinTextFallbackGeometry(descriptor: TextDescriptor): AuraCustomGeometrySpec;
 export declare function rootSdfFontAtlas(): SdfFontAtlas;
@@ -136296,7 +136568,7 @@ declare function bool(value: boolean | TslNode): TslNode;
 /** `color("#rrggbb")`, `color(r, g, b)` or `color(grey)` → vec3 as authored (no colour-space conversion). */
 declare function color(...args: [string] | [number] | [number, number, number]): TslNode;
 /** Every name in the supported subset (also the codemod's and docs' source of truth). */
-export declare const TSL_SUPPORTED_NAMES: readonly ["positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "time", "cameraPosition", "uniform", "uniformCell", "uniformArray", "texture", "waterRefraction", "color", "float", "int", "bool", "vec2", "vec3", "vec4", "add", "sub", "mul", "div", "mod", "mix", "smoothstep", "clamp", "pow", "abs", "min", "max", "dot", "cross", "normalize", "length", "distance", "sin", "cos", "tan", "fract", "floor", "ceil", "sign", "sqrt", "exp", "log", "step", "atan2", "saturate", "oneMinus", "negate", "select", "lessThan", "greaterThan", "lessThanEqual", "greaterThanEqual", "equal", "notEqual", "and", "or", "not", "translator", "Fn", "If", "Loop", "floatBitsToInt", "intBitsToFloat", ...("shadow" | "ambientOcclusion" | "cache" | "increment" | "decrement" | "toneMapping" | "uint" | "array" | "luminance" | "storage" | "depth" | "uv3" | "equals" | "transformDirection" | "inverse" | "range" | "all" | "skinning" | "viewport" | "context" | "mat4" | "premultiplyAlpha" | "blendColor" | "code" | "output" | "difference" | "hue" | "saturation" | "xor" | "round" | "glsl" | "wgsl" | "expression" | "exp2" | "pass" | "struct" | "lights" | "fog" | "normalMap" | "any" | "storageLoad" | "call" | "noise" | "lightProbeGrid" | "dFdx" | "dFdy" | "modInt" | "bitAnd" | "bitOr" | "bitXor" | "shiftLeft" | "shiftRight" | "bitNot" | "hash" | "compute" | "mat3" | "bvec3" | "bvec4" | "bvec2" | "ivec3" | "ivec4" | "ivec2" | "uvec3" | "uvec4" | "uvec2" | "mat2" | "mat3x4" | "mat3x2" | "mat4x3" | "mat4x2" | "mat2x3" | "mat2x4" | "asin" | "acos" | "sinh" | "cosh" | "tanh" | "radians" | "degrees" | "log2" | "inverseSqrt" | "inversesqrt" | "trunc" | "fwidth" | "transpose" | "reflect" | "faceForward" | "faceforward" | "atan" | "determinant" | "refract" | "floatBitsToUint" | "uintBitsToFloat" | "sceneLightCount" | "sceneAmbient" | "sceneDiffuse" | "sceneSpecular" | "instanceIndex" | "viewportUV" | "atomicStore" | "atomicLoad" | "atomicAdd" | "atomicSub" | "atomicMax" | "atomicMin" | "atomicAnd" | "atomicOr" | "atomicXor" | "atomicExchange" | "atomicCompareExchangeWeak" | "textureStore" | "varying" | "vertexIndex" | "instanceMatrix" | "instanceColor" | "sceneLight" | "grayscale" | "vibrance" | "raymarch" | "pointShadow" | "frameContext" | "gain" | "cameraWorldMatrix" | "cameraViewMatrix" | "depthPass" | "mrt" | "vertexColor" | "property" | "modelViewProjection" | "rotate" | "storageTexture" | "curlNoise" | "bumpMap" | "modelViewMatrix" | "materialColor" | "materialOpacity" | "materialEmissive" | "materialRoughness" | "materialMetalness" | "materialNormal" | "materialAO" | "materialIOR" | "materialSpecularIntensity" | "materialSpecularColor" | "materialClearcoat" | "materialClearcoatRoughness" | "materialSheen" | "materialSheenRoughness" | "materialIridescence" | "materialIridescenceIOR" | "materialIridescenceThickness" | "materialAnisotropy" | "materialTransmission" | "materialThickness" | "materialAttenuationDistance" | "materialAttenuationColor" | "materialDispersion" | "materialShininess" | "materialSpecular" | "modelWorldMatrix" | "modelNormalMatrix" | "cameraProjectionMatrix" | "screenCoordinate" | "screenSize" | "frontFacing" | "tangentGeometry" | "asinh" | "acosh" | "atanh" | "packHalf2x16" | "unpackHalf2x16" | "packSnorm2x16" | "unpackSnorm2x16" | "packUnorm2x16" | "unpackUnorm2x16" | "packUnorm4x8" | "unpackUnorm4x8" | "packSnorm4x8" | "unpackSnorm4x8" | "countOneBits" | "countLeadingZeros" | "countTrailingZeros" | "PI2" | "pack4xI8" | "pack4xI8Clamp" | "pack4xU8" | "pack4xU8Clamp" | "unpack4xI8" | "unpack4xU8" | "dot4I8Packed" | "dot4U8Packed" | "transformNormalByViewMatrix" | "transformNormalByInverseViewMatrix" | "bitcast" | "triNoise3D" | "incrementBefore" | "decrementBefore" | "incrementAfter" | "decrementAfter" | "parabola" | "pcurve" | "sinc" | "groundedSkybox" | "rNoise" | "taaJitter" | "softParticleFade" | "specularBRDF" | "cbrt" | "reciprocal" | "pow2" | "pow3" | "pow4" | "lengthSq" | "rand" | "bayer" | "voronoiNoise" | "mixElement" | "stepElement" | "smoothstepElement" | "PI" | "TWO_PI" | "HALF_PI" | "EPSILON" | "INFINITY" | "cameraNear" | "cameraFar" | "reflectVector" | "reflectView" | "refractVector" | "refractView" | "viewportTexture" | "modelWorldMatrixInverse" | "modelDirection" | "objectPosition" | "objectScale" | "objectDirection" | "objectWorldMatrix" | "bitangentGeometry" | "morphReference" | "modelPosition" | "modelScale" | "cameraProjectionMatrixInverse" | "cameraNormalMatrix" | "positionView" | "positionViewDirection" | "positionWorldDirection" | "positionGeometry" | "normalView" | "normalGeometry" | "screenUV" | "viewportCoordinate" | "viewportSize" | "fragmentDepth" | "cameraDepth" | "faceDirection" | "outputStruct" | "defineFunction" | "triplanarTexture" | "bypass" | "isolate" | "Break" | "Continue" | "Discard" | "Return" | "varyingProperty" | "Var" | "Const" | "equirectUV" | "pmremTexture" | "shapeCircle" | "rangeFogFactor" | "densityFogFactor" | "exponentialHeightFogFactor" | "glslFn" | "wgslFn" | "LTC_Uv" | "LTC_ClippedSphereFormFactor" | "LTC_EdgeVectorFormFactor" | "LTC_Evaluate" | "LTC_Evaluate_Volume" | "EON_DirectionalAlbedo" | "js" | "toonOutlinePass" | "viewportDepthTexture" | "viewportLinearDepth" | "viewportMipTexture" | "viewportSharedTexture" | "perspectiveDepthToViewZ" | "orthographicDepthToViewZ" | "viewZToPerspectiveDepth" | "viewZToOrthographicDepth" | "viewZToReversedPerspectiveDepth" | "viewZToReversedOrthographicDepth" | "linearDepth" | "cdl" | "directionToFaceDirection" | "negateOnBackSide" | "workingLuminanceCoefficients" | "colorSpaceToWorking" | "workingToColorSpace" | "convertColorSpace" | "logarithmicDepthToViewZ" | "viewZToLogarithmicDepth" | "projectionDepth" | "toneMappingExposure" | "screenDPR" | "viewportOpaqueMipTexture" | "passTexture" | "tangentLocal" | "bitangentLocal" | "tangentView" | "bitangentView" | "TBNViewMatrix" | "remap" | "remapClamp" | "rotateUV" | "oscSine" | "oscSquare" | "oscTriangle" | "oscSawtooth" | "checker" | "matcapUV" | "spritesheetUV" | "posterize" | "Switch" | "sRGBTransferOETF" | "sRGBTransferEOTF" | "unpremultiplyAlpha" | "linearToneMapping" | "reinhardToneMapping" | "cineonToneMapping" | "acesFilmicToneMapping" | "agxToneMapping" | "neutralToneMapping" | "blendBurn" | "blendDodge" | "blendScreen" | "blendOverlay" | "tangentWorld" | "bitangentWorld" | "colorPrimaries" | "renderOutput" | "workgroupArray" | "storageStore" | "atomicResult" | "workgroupBarrier" | "storageBarrier" | "textureBarrier" | "clusteredLights" | "clusterDiagnostics" | "shadowPositionWorld" | "getDistanceAttenuation" | "BasicShadowFilter" | "PCFShadowFilter" | "BasicPointShadowFilter" | "PointShadowFilter" | "VSMShadowFilter" | "cascadeVisibility" | "directPointLight" | "lightingContext" | "mx_add" | "mx_subtract" | "mx_multiply" | "mx_divide" | "mx_modulo" | "mx_power" | "mx_safepower" | "mx_atan2" | "mx_contrast" | "mx_invert" | "mx_ifgreater" | "mx_ifgreatereq" | "mx_ifequal" | "mx_timer" | "mx_frame" | "mx_separate" | "mx_rgbtohsv" | "mx_hsvtorgb" | "mx_srgb_texture_to_lin_rec709" | "mx_rotate2d" | "mx_rotate3d" | "mx_transform_uv" | "mx_place2d" | "mx_ramplr" | "mx_ramptb" | "mx_ramp4" | "mx_smoothstep" | "mx_aastep" | "mx_splitlr" | "mx_splittb" | "mx_heighttonormal" | "mx_noise_float" | "mx_noise_vec3" | "mx_noise_vec4" | "mx_cell_noise_float" | "mx_cell_noise_vec3" | "mx_fractal_noise_float_2d" | "mx_fractal_noise_float" | "mx_fractal_noise_vec2" | "mx_fractal_noise_vec3" | "mx_fractal_noise_vec4" | "mx_worley_noise_float" | "mx_worley_noise_float_2d" | "mx_worley_noise_float_3d" | "mx_worley_noise_vec2" | "mx_worley_noise_vec3" | "mx_worley_noise_vec3_style" | "mx_unifiednoise2d" | "mx_unifiednoise3d" | "D_GGX" | "D_GGX_Anisotropic" | "V_GGX_SmithCorrelated" | "V_GGX_SmithCorrelated_Anisotropic" | "F_Schlick" | "Schlick_to_F0" | "BRDF_GGX" | "BRDF_Lambert" | "BRDF_Sheen" | "BRDF_EON" | "createOperationRegistry" | "hexTileSample")[], "cubeTexture", "texture3D", "textureSize", "textureLoad", "overloadingFn"];
+export declare const TSL_SUPPORTED_NAMES: readonly ["positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "time", "cameraPosition", "uniform", "uniformCell", "uniformArray", "texture", "waterRefraction", "color", "float", "int", "bool", "vec2", "vec3", "vec4", "add", "sub", "mul", "div", "mod", "mix", "smoothstep", "clamp", "pow", "abs", "min", "max", "dot", "cross", "normalize", "length", "distance", "sin", "cos", "tan", "fract", "floor", "ceil", "sign", "sqrt", "exp", "log", "step", "atan2", "saturate", "oneMinus", "negate", "select", "lessThan", "greaterThan", "lessThanEqual", "greaterThanEqual", "equal", "notEqual", "and", "or", "not", "translator", "Fn", "If", "Loop", "floatBitsToInt", "intBitsToFloat", ...("shadow" | "ambientOcclusion" | "cache" | "increment" | "decrement" | "toneMapping" | "uint" | "array" | "luminance" | "storage" | "depth" | "uv3" | "equals" | "transformDirection" | "inverse" | "range" | "all" | "skinning" | "viewport" | "context" | "wgsl" | "glsl" | "mat4" | "premultiplyAlpha" | "blendColor" | "code" | "output" | "difference" | "hue" | "saturation" | "xor" | "round" | "expression" | "exp2" | "pass" | "struct" | "lights" | "fog" | "normalMap" | "any" | "storageLoad" | "call" | "noise" | "lightProbeGrid" | "dFdx" | "dFdy" | "modInt" | "bitAnd" | "bitOr" | "bitXor" | "shiftLeft" | "shiftRight" | "bitNot" | "hash" | "compute" | "mat3" | "bvec3" | "bvec4" | "bvec2" | "ivec3" | "ivec4" | "ivec2" | "uvec3" | "uvec4" | "uvec2" | "mat2" | "mat3x4" | "mat3x2" | "mat4x3" | "mat4x2" | "mat2x3" | "mat2x4" | "asin" | "acos" | "sinh" | "cosh" | "tanh" | "radians" | "degrees" | "log2" | "inverseSqrt" | "inversesqrt" | "trunc" | "fwidth" | "transpose" | "reflect" | "faceForward" | "faceforward" | "atan" | "determinant" | "refract" | "floatBitsToUint" | "uintBitsToFloat" | "sceneLightCount" | "sceneAmbient" | "sceneDiffuse" | "sceneSpecular" | "instanceIndex" | "viewportUV" | "atomicStore" | "atomicLoad" | "atomicAdd" | "atomicSub" | "atomicMax" | "atomicMin" | "atomicAnd" | "atomicOr" | "atomicXor" | "atomicExchange" | "atomicCompareExchangeWeak" | "textureStore" | "varying" | "vertexIndex" | "instanceMatrix" | "instanceColor" | "sceneLight" | "grayscale" | "vibrance" | "raymarch" | "pointShadow" | "frameContext" | "gain" | "cameraWorldMatrix" | "cameraViewMatrix" | "depthPass" | "mrt" | "vertexColor" | "property" | "modelViewProjection" | "rotate" | "storageTexture" | "curlNoise" | "bumpMap" | "modelViewMatrix" | "materialColor" | "materialOpacity" | "materialEmissive" | "materialRoughness" | "materialMetalness" | "materialNormal" | "materialAO" | "materialIOR" | "materialSpecularIntensity" | "materialSpecularColor" | "materialClearcoat" | "materialClearcoatRoughness" | "materialSheen" | "materialSheenRoughness" | "materialIridescence" | "materialIridescenceIOR" | "materialIridescenceThickness" | "materialAnisotropy" | "materialTransmission" | "materialThickness" | "materialAttenuationDistance" | "materialAttenuationColor" | "materialDispersion" | "materialShininess" | "materialSpecular" | "modelWorldMatrix" | "modelNormalMatrix" | "cameraProjectionMatrix" | "screenCoordinate" | "screenSize" | "frontFacing" | "tangentGeometry" | "asinh" | "acosh" | "atanh" | "packHalf2x16" | "unpackHalf2x16" | "packSnorm2x16" | "unpackSnorm2x16" | "packUnorm2x16" | "unpackUnorm2x16" | "packUnorm4x8" | "unpackUnorm4x8" | "packSnorm4x8" | "unpackSnorm4x8" | "countOneBits" | "countLeadingZeros" | "countTrailingZeros" | "PI2" | "pack4xI8" | "pack4xI8Clamp" | "pack4xU8" | "pack4xU8Clamp" | "unpack4xI8" | "unpack4xU8" | "dot4I8Packed" | "dot4U8Packed" | "transformNormalByViewMatrix" | "transformNormalByInverseViewMatrix" | "bitcast" | "triNoise3D" | "incrementBefore" | "decrementBefore" | "incrementAfter" | "decrementAfter" | "parabola" | "pcurve" | "sinc" | "groundedSkybox" | "rNoise" | "taaJitter" | "softParticleFade" | "specularBRDF" | "cbrt" | "reciprocal" | "pow2" | "pow3" | "pow4" | "lengthSq" | "rand" | "bayer" | "voronoiNoise" | "mixElement" | "stepElement" | "smoothstepElement" | "PI" | "TWO_PI" | "HALF_PI" | "EPSILON" | "INFINITY" | "cameraNear" | "cameraFar" | "reflectVector" | "reflectView" | "refractVector" | "refractView" | "viewportTexture" | "modelWorldMatrixInverse" | "modelDirection" | "objectPosition" | "objectScale" | "objectDirection" | "objectWorldMatrix" | "bitangentGeometry" | "morphReference" | "modelPosition" | "modelScale" | "cameraProjectionMatrixInverse" | "cameraNormalMatrix" | "positionView" | "positionViewDirection" | "positionWorldDirection" | "positionGeometry" | "normalView" | "normalGeometry" | "screenUV" | "viewportCoordinate" | "viewportSize" | "fragmentDepth" | "cameraDepth" | "faceDirection" | "outputStruct" | "defineFunction" | "triplanarTexture" | "bypass" | "isolate" | "Break" | "Continue" | "Discard" | "Return" | "varyingProperty" | "Var" | "Const" | "equirectUV" | "pmremTexture" | "shapeCircle" | "rangeFogFactor" | "densityFogFactor" | "exponentialHeightFogFactor" | "glslFn" | "wgslFn" | "LTC_Uv" | "LTC_ClippedSphereFormFactor" | "LTC_EdgeVectorFormFactor" | "LTC_Evaluate" | "LTC_Evaluate_Volume" | "EON_DirectionalAlbedo" | "js" | "toonOutlinePass" | "viewportDepthTexture" | "viewportLinearDepth" | "viewportMipTexture" | "viewportSharedTexture" | "perspectiveDepthToViewZ" | "orthographicDepthToViewZ" | "viewZToPerspectiveDepth" | "viewZToOrthographicDepth" | "viewZToReversedPerspectiveDepth" | "viewZToReversedOrthographicDepth" | "linearDepth" | "cdl" | "directionToFaceDirection" | "negateOnBackSide" | "workingLuminanceCoefficients" | "colorSpaceToWorking" | "workingToColorSpace" | "convertColorSpace" | "logarithmicDepthToViewZ" | "viewZToLogarithmicDepth" | "projectionDepth" | "toneMappingExposure" | "screenDPR" | "viewportOpaqueMipTexture" | "passTexture" | "tangentLocal" | "bitangentLocal" | "tangentView" | "bitangentView" | "TBNViewMatrix" | "remap" | "remapClamp" | "rotateUV" | "oscSine" | "oscSquare" | "oscTriangle" | "oscSawtooth" | "checker" | "matcapUV" | "spritesheetUV" | "posterize" | "Switch" | "sRGBTransferOETF" | "sRGBTransferEOTF" | "unpremultiplyAlpha" | "linearToneMapping" | "reinhardToneMapping" | "cineonToneMapping" | "acesFilmicToneMapping" | "agxToneMapping" | "neutralToneMapping" | "blendBurn" | "blendDodge" | "blendScreen" | "blendOverlay" | "tangentWorld" | "bitangentWorld" | "colorPrimaries" | "renderOutput" | "workgroupArray" | "storageStore" | "atomicResult" | "workgroupBarrier" | "storageBarrier" | "textureBarrier" | "clusteredLights" | "clusterDiagnostics" | "shadowPositionWorld" | "getDistanceAttenuation" | "BasicShadowFilter" | "PCFShadowFilter" | "BasicPointShadowFilter" | "PointShadowFilter" | "VSMShadowFilter" | "cascadeVisibility" | "directPointLight" | "lightingContext" | "mx_add" | "mx_subtract" | "mx_multiply" | "mx_divide" | "mx_modulo" | "mx_power" | "mx_safepower" | "mx_atan2" | "mx_contrast" | "mx_invert" | "mx_ifgreater" | "mx_ifgreatereq" | "mx_ifequal" | "mx_timer" | "mx_frame" | "mx_separate" | "mx_rgbtohsv" | "mx_hsvtorgb" | "mx_srgb_texture_to_lin_rec709" | "mx_rotate2d" | "mx_rotate3d" | "mx_transform_uv" | "mx_place2d" | "mx_ramplr" | "mx_ramptb" | "mx_ramp4" | "mx_smoothstep" | "mx_aastep" | "mx_splitlr" | "mx_splittb" | "mx_heighttonormal" | "mx_noise_float" | "mx_noise_vec3" | "mx_noise_vec4" | "mx_cell_noise_float" | "mx_cell_noise_vec3" | "mx_fractal_noise_float_2d" | "mx_fractal_noise_float" | "mx_fractal_noise_vec2" | "mx_fractal_noise_vec3" | "mx_fractal_noise_vec4" | "mx_worley_noise_float" | "mx_worley_noise_float_2d" | "mx_worley_noise_float_3d" | "mx_worley_noise_vec2" | "mx_worley_noise_vec3" | "mx_worley_noise_vec3_style" | "mx_unifiednoise2d" | "mx_unifiednoise3d" | "D_GGX" | "D_GGX_Anisotropic" | "V_GGX_SmithCorrelated" | "V_GGX_SmithCorrelated_Anisotropic" | "F_Schlick" | "Schlick_to_F0" | "BRDF_GGX" | "BRDF_Lambert" | "BRDF_Sheen" | "BRDF_EON" | "createOperationRegistry" | "hexTileSample")[], "cubeTexture", "texture3D", "textureSize", "textureLoad", "overloadingFn"];
 /** Nested contexts inherit properties. Rebinding an inherited key shadows it only in that context. */
 interface GraphContext {
     property(name: string, input?: TslInput): TslNode;
@@ -136412,7 +136684,7 @@ declare const tslCore: {
     evaluate: typeof evaluateTsl;
     /** Aura3D 6.4.2 — Portable 3-tap Neyret/MaterialX stochastic hex-tiling TSL sampler (`vec4`). */
     hexTileSample: (tex: unknown, uvInput?: TslInput | undefined, options?: import("./hexTileSample.js").AuraHexTileSampleOptions | undefined) => ReturnType<typeof tslHexTileSample>;
-    supportedNames: readonly ["positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "time", "cameraPosition", "uniform", "uniformCell", "uniformArray", "texture", "waterRefraction", "color", "float", "int", "bool", "vec2", "vec3", "vec4", "add", "sub", "mul", "div", "mod", "mix", "smoothstep", "clamp", "pow", "abs", "min", "max", "dot", "cross", "normalize", "length", "distance", "sin", "cos", "tan", "fract", "floor", "ceil", "sign", "sqrt", "exp", "log", "step", "atan2", "saturate", "oneMinus", "negate", "select", "lessThan", "greaterThan", "lessThanEqual", "greaterThanEqual", "equal", "notEqual", "and", "or", "not", "translator", "Fn", "If", "Loop", "floatBitsToInt", "intBitsToFloat", ...("shadow" | "ambientOcclusion" | "cache" | "increment" | "decrement" | "toneMapping" | "uint" | "array" | "luminance" | "storage" | "depth" | "uv3" | "equals" | "transformDirection" | "inverse" | "range" | "all" | "skinning" | "viewport" | "context" | "mat4" | "premultiplyAlpha" | "blendColor" | "code" | "output" | "difference" | "hue" | "saturation" | "xor" | "round" | "glsl" | "wgsl" | "expression" | "exp2" | "pass" | "struct" | "lights" | "fog" | "normalMap" | "any" | "storageLoad" | "call" | "noise" | "lightProbeGrid" | "dFdx" | "dFdy" | "modInt" | "bitAnd" | "bitOr" | "bitXor" | "shiftLeft" | "shiftRight" | "bitNot" | "hash" | "compute" | "mat3" | "bvec3" | "bvec4" | "bvec2" | "ivec3" | "ivec4" | "ivec2" | "uvec3" | "uvec4" | "uvec2" | "mat2" | "mat3x4" | "mat3x2" | "mat4x3" | "mat4x2" | "mat2x3" | "mat2x4" | "asin" | "acos" | "sinh" | "cosh" | "tanh" | "radians" | "degrees" | "log2" | "inverseSqrt" | "inversesqrt" | "trunc" | "fwidth" | "transpose" | "reflect" | "faceForward" | "faceforward" | "atan" | "determinant" | "refract" | "floatBitsToUint" | "uintBitsToFloat" | "sceneLightCount" | "sceneAmbient" | "sceneDiffuse" | "sceneSpecular" | "instanceIndex" | "viewportUV" | "atomicStore" | "atomicLoad" | "atomicAdd" | "atomicSub" | "atomicMax" | "atomicMin" | "atomicAnd" | "atomicOr" | "atomicXor" | "atomicExchange" | "atomicCompareExchangeWeak" | "textureStore" | "varying" | "vertexIndex" | "instanceMatrix" | "instanceColor" | "sceneLight" | "grayscale" | "vibrance" | "raymarch" | "pointShadow" | "frameContext" | "gain" | "cameraWorldMatrix" | "cameraViewMatrix" | "depthPass" | "mrt" | "vertexColor" | "property" | "modelViewProjection" | "rotate" | "storageTexture" | "curlNoise" | "bumpMap" | "modelViewMatrix" | "materialColor" | "materialOpacity" | "materialEmissive" | "materialRoughness" | "materialMetalness" | "materialNormal" | "materialAO" | "materialIOR" | "materialSpecularIntensity" | "materialSpecularColor" | "materialClearcoat" | "materialClearcoatRoughness" | "materialSheen" | "materialSheenRoughness" | "materialIridescence" | "materialIridescenceIOR" | "materialIridescenceThickness" | "materialAnisotropy" | "materialTransmission" | "materialThickness" | "materialAttenuationDistance" | "materialAttenuationColor" | "materialDispersion" | "materialShininess" | "materialSpecular" | "modelWorldMatrix" | "modelNormalMatrix" | "cameraProjectionMatrix" | "screenCoordinate" | "screenSize" | "frontFacing" | "tangentGeometry" | "asinh" | "acosh" | "atanh" | "packHalf2x16" | "unpackHalf2x16" | "packSnorm2x16" | "unpackSnorm2x16" | "packUnorm2x16" | "unpackUnorm2x16" | "packUnorm4x8" | "unpackUnorm4x8" | "packSnorm4x8" | "unpackSnorm4x8" | "countOneBits" | "countLeadingZeros" | "countTrailingZeros" | "PI2" | "pack4xI8" | "pack4xI8Clamp" | "pack4xU8" | "pack4xU8Clamp" | "unpack4xI8" | "unpack4xU8" | "dot4I8Packed" | "dot4U8Packed" | "transformNormalByViewMatrix" | "transformNormalByInverseViewMatrix" | "bitcast" | "triNoise3D" | "incrementBefore" | "decrementBefore" | "incrementAfter" | "decrementAfter" | "parabola" | "pcurve" | "sinc" | "groundedSkybox" | "rNoise" | "taaJitter" | "softParticleFade" | "specularBRDF" | "cbrt" | "reciprocal" | "pow2" | "pow3" | "pow4" | "lengthSq" | "rand" | "bayer" | "voronoiNoise" | "mixElement" | "stepElement" | "smoothstepElement" | "PI" | "TWO_PI" | "HALF_PI" | "EPSILON" | "INFINITY" | "cameraNear" | "cameraFar" | "reflectVector" | "reflectView" | "refractVector" | "refractView" | "viewportTexture" | "modelWorldMatrixInverse" | "modelDirection" | "objectPosition" | "objectScale" | "objectDirection" | "objectWorldMatrix" | "bitangentGeometry" | "morphReference" | "modelPosition" | "modelScale" | "cameraProjectionMatrixInverse" | "cameraNormalMatrix" | "positionView" | "positionViewDirection" | "positionWorldDirection" | "positionGeometry" | "normalView" | "normalGeometry" | "screenUV" | "viewportCoordinate" | "viewportSize" | "fragmentDepth" | "cameraDepth" | "faceDirection" | "outputStruct" | "defineFunction" | "triplanarTexture" | "bypass" | "isolate" | "Break" | "Continue" | "Discard" | "Return" | "varyingProperty" | "Var" | "Const" | "equirectUV" | "pmremTexture" | "shapeCircle" | "rangeFogFactor" | "densityFogFactor" | "exponentialHeightFogFactor" | "glslFn" | "wgslFn" | "LTC_Uv" | "LTC_ClippedSphereFormFactor" | "LTC_EdgeVectorFormFactor" | "LTC_Evaluate" | "LTC_Evaluate_Volume" | "EON_DirectionalAlbedo" | "js" | "toonOutlinePass" | "viewportDepthTexture" | "viewportLinearDepth" | "viewportMipTexture" | "viewportSharedTexture" | "perspectiveDepthToViewZ" | "orthographicDepthToViewZ" | "viewZToPerspectiveDepth" | "viewZToOrthographicDepth" | "viewZToReversedPerspectiveDepth" | "viewZToReversedOrthographicDepth" | "linearDepth" | "cdl" | "directionToFaceDirection" | "negateOnBackSide" | "workingLuminanceCoefficients" | "colorSpaceToWorking" | "workingToColorSpace" | "convertColorSpace" | "logarithmicDepthToViewZ" | "viewZToLogarithmicDepth" | "projectionDepth" | "toneMappingExposure" | "screenDPR" | "viewportOpaqueMipTexture" | "passTexture" | "tangentLocal" | "bitangentLocal" | "tangentView" | "bitangentView" | "TBNViewMatrix" | "remap" | "remapClamp" | "rotateUV" | "oscSine" | "oscSquare" | "oscTriangle" | "oscSawtooth" | "checker" | "matcapUV" | "spritesheetUV" | "posterize" | "Switch" | "sRGBTransferOETF" | "sRGBTransferEOTF" | "unpremultiplyAlpha" | "linearToneMapping" | "reinhardToneMapping" | "cineonToneMapping" | "acesFilmicToneMapping" | "agxToneMapping" | "neutralToneMapping" | "blendBurn" | "blendDodge" | "blendScreen" | "blendOverlay" | "tangentWorld" | "bitangentWorld" | "colorPrimaries" | "renderOutput" | "workgroupArray" | "storageStore" | "atomicResult" | "workgroupBarrier" | "storageBarrier" | "textureBarrier" | "clusteredLights" | "clusterDiagnostics" | "shadowPositionWorld" | "getDistanceAttenuation" | "BasicShadowFilter" | "PCFShadowFilter" | "BasicPointShadowFilter" | "PointShadowFilter" | "VSMShadowFilter" | "cascadeVisibility" | "directPointLight" | "lightingContext" | "mx_add" | "mx_subtract" | "mx_multiply" | "mx_divide" | "mx_modulo" | "mx_power" | "mx_safepower" | "mx_atan2" | "mx_contrast" | "mx_invert" | "mx_ifgreater" | "mx_ifgreatereq" | "mx_ifequal" | "mx_timer" | "mx_frame" | "mx_separate" | "mx_rgbtohsv" | "mx_hsvtorgb" | "mx_srgb_texture_to_lin_rec709" | "mx_rotate2d" | "mx_rotate3d" | "mx_transform_uv" | "mx_place2d" | "mx_ramplr" | "mx_ramptb" | "mx_ramp4" | "mx_smoothstep" | "mx_aastep" | "mx_splitlr" | "mx_splittb" | "mx_heighttonormal" | "mx_noise_float" | "mx_noise_vec3" | "mx_noise_vec4" | "mx_cell_noise_float" | "mx_cell_noise_vec3" | "mx_fractal_noise_float_2d" | "mx_fractal_noise_float" | "mx_fractal_noise_vec2" | "mx_fractal_noise_vec3" | "mx_fractal_noise_vec4" | "mx_worley_noise_float" | "mx_worley_noise_float_2d" | "mx_worley_noise_float_3d" | "mx_worley_noise_vec2" | "mx_worley_noise_vec3" | "mx_worley_noise_vec3_style" | "mx_unifiednoise2d" | "mx_unifiednoise3d" | "D_GGX" | "D_GGX_Anisotropic" | "V_GGX_SmithCorrelated" | "V_GGX_SmithCorrelated_Anisotropic" | "F_Schlick" | "Schlick_to_F0" | "BRDF_GGX" | "BRDF_Lambert" | "BRDF_Sheen" | "BRDF_EON" | "createOperationRegistry" | "hexTileSample")[], "cubeTexture", "texture3D", "textureSize", "textureLoad", "overloadingFn"];
+    supportedNames: readonly ["positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "time", "cameraPosition", "uniform", "uniformCell", "uniformArray", "texture", "waterRefraction", "color", "float", "int", "bool", "vec2", "vec3", "vec4", "add", "sub", "mul", "div", "mod", "mix", "smoothstep", "clamp", "pow", "abs", "min", "max", "dot", "cross", "normalize", "length", "distance", "sin", "cos", "tan", "fract", "floor", "ceil", "sign", "sqrt", "exp", "log", "step", "atan2", "saturate", "oneMinus", "negate", "select", "lessThan", "greaterThan", "lessThanEqual", "greaterThanEqual", "equal", "notEqual", "and", "or", "not", "translator", "Fn", "If", "Loop", "floatBitsToInt", "intBitsToFloat", ...("shadow" | "ambientOcclusion" | "cache" | "increment" | "decrement" | "toneMapping" | "uint" | "array" | "luminance" | "storage" | "depth" | "uv3" | "equals" | "transformDirection" | "inverse" | "range" | "all" | "skinning" | "viewport" | "context" | "wgsl" | "glsl" | "mat4" | "premultiplyAlpha" | "blendColor" | "code" | "output" | "difference" | "hue" | "saturation" | "xor" | "round" | "expression" | "exp2" | "pass" | "struct" | "lights" | "fog" | "normalMap" | "any" | "storageLoad" | "call" | "noise" | "lightProbeGrid" | "dFdx" | "dFdy" | "modInt" | "bitAnd" | "bitOr" | "bitXor" | "shiftLeft" | "shiftRight" | "bitNot" | "hash" | "compute" | "mat3" | "bvec3" | "bvec4" | "bvec2" | "ivec3" | "ivec4" | "ivec2" | "uvec3" | "uvec4" | "uvec2" | "mat2" | "mat3x4" | "mat3x2" | "mat4x3" | "mat4x2" | "mat2x3" | "mat2x4" | "asin" | "acos" | "sinh" | "cosh" | "tanh" | "radians" | "degrees" | "log2" | "inverseSqrt" | "inversesqrt" | "trunc" | "fwidth" | "transpose" | "reflect" | "faceForward" | "faceforward" | "atan" | "determinant" | "refract" | "floatBitsToUint" | "uintBitsToFloat" | "sceneLightCount" | "sceneAmbient" | "sceneDiffuse" | "sceneSpecular" | "instanceIndex" | "viewportUV" | "atomicStore" | "atomicLoad" | "atomicAdd" | "atomicSub" | "atomicMax" | "atomicMin" | "atomicAnd" | "atomicOr" | "atomicXor" | "atomicExchange" | "atomicCompareExchangeWeak" | "textureStore" | "varying" | "vertexIndex" | "instanceMatrix" | "instanceColor" | "sceneLight" | "grayscale" | "vibrance" | "raymarch" | "pointShadow" | "frameContext" | "gain" | "cameraWorldMatrix" | "cameraViewMatrix" | "depthPass" | "mrt" | "vertexColor" | "property" | "modelViewProjection" | "rotate" | "storageTexture" | "curlNoise" | "bumpMap" | "modelViewMatrix" | "materialColor" | "materialOpacity" | "materialEmissive" | "materialRoughness" | "materialMetalness" | "materialNormal" | "materialAO" | "materialIOR" | "materialSpecularIntensity" | "materialSpecularColor" | "materialClearcoat" | "materialClearcoatRoughness" | "materialSheen" | "materialSheenRoughness" | "materialIridescence" | "materialIridescenceIOR" | "materialIridescenceThickness" | "materialAnisotropy" | "materialTransmission" | "materialThickness" | "materialAttenuationDistance" | "materialAttenuationColor" | "materialDispersion" | "materialShininess" | "materialSpecular" | "modelWorldMatrix" | "modelNormalMatrix" | "cameraProjectionMatrix" | "screenCoordinate" | "screenSize" | "frontFacing" | "tangentGeometry" | "asinh" | "acosh" | "atanh" | "packHalf2x16" | "unpackHalf2x16" | "packSnorm2x16" | "unpackSnorm2x16" | "packUnorm2x16" | "unpackUnorm2x16" | "packUnorm4x8" | "unpackUnorm4x8" | "packSnorm4x8" | "unpackSnorm4x8" | "countOneBits" | "countLeadingZeros" | "countTrailingZeros" | "PI2" | "pack4xI8" | "pack4xI8Clamp" | "pack4xU8" | "pack4xU8Clamp" | "unpack4xI8" | "unpack4xU8" | "dot4I8Packed" | "dot4U8Packed" | "transformNormalByViewMatrix" | "transformNormalByInverseViewMatrix" | "bitcast" | "triNoise3D" | "incrementBefore" | "decrementBefore" | "incrementAfter" | "decrementAfter" | "parabola" | "pcurve" | "sinc" | "groundedSkybox" | "rNoise" | "taaJitter" | "softParticleFade" | "specularBRDF" | "cbrt" | "reciprocal" | "pow2" | "pow3" | "pow4" | "lengthSq" | "rand" | "bayer" | "voronoiNoise" | "mixElement" | "stepElement" | "smoothstepElement" | "PI" | "TWO_PI" | "HALF_PI" | "EPSILON" | "INFINITY" | "cameraNear" | "cameraFar" | "reflectVector" | "reflectView" | "refractVector" | "refractView" | "viewportTexture" | "modelWorldMatrixInverse" | "modelDirection" | "objectPosition" | "objectScale" | "objectDirection" | "objectWorldMatrix" | "bitangentGeometry" | "morphReference" | "modelPosition" | "modelScale" | "cameraProjectionMatrixInverse" | "cameraNormalMatrix" | "positionView" | "positionViewDirection" | "positionWorldDirection" | "positionGeometry" | "normalView" | "normalGeometry" | "screenUV" | "viewportCoordinate" | "viewportSize" | "fragmentDepth" | "cameraDepth" | "faceDirection" | "outputStruct" | "defineFunction" | "triplanarTexture" | "bypass" | "isolate" | "Break" | "Continue" | "Discard" | "Return" | "varyingProperty" | "Var" | "Const" | "equirectUV" | "pmremTexture" | "shapeCircle" | "rangeFogFactor" | "densityFogFactor" | "exponentialHeightFogFactor" | "glslFn" | "wgslFn" | "LTC_Uv" | "LTC_ClippedSphereFormFactor" | "LTC_EdgeVectorFormFactor" | "LTC_Evaluate" | "LTC_Evaluate_Volume" | "EON_DirectionalAlbedo" | "js" | "toonOutlinePass" | "viewportDepthTexture" | "viewportLinearDepth" | "viewportMipTexture" | "viewportSharedTexture" | "perspectiveDepthToViewZ" | "orthographicDepthToViewZ" | "viewZToPerspectiveDepth" | "viewZToOrthographicDepth" | "viewZToReversedPerspectiveDepth" | "viewZToReversedOrthographicDepth" | "linearDepth" | "cdl" | "directionToFaceDirection" | "negateOnBackSide" | "workingLuminanceCoefficients" | "colorSpaceToWorking" | "workingToColorSpace" | "convertColorSpace" | "logarithmicDepthToViewZ" | "viewZToLogarithmicDepth" | "projectionDepth" | "toneMappingExposure" | "screenDPR" | "viewportOpaqueMipTexture" | "passTexture" | "tangentLocal" | "bitangentLocal" | "tangentView" | "bitangentView" | "TBNViewMatrix" | "remap" | "remapClamp" | "rotateUV" | "oscSine" | "oscSquare" | "oscTriangle" | "oscSawtooth" | "checker" | "matcapUV" | "spritesheetUV" | "posterize" | "Switch" | "sRGBTransferOETF" | "sRGBTransferEOTF" | "unpremultiplyAlpha" | "linearToneMapping" | "reinhardToneMapping" | "cineonToneMapping" | "acesFilmicToneMapping" | "agxToneMapping" | "neutralToneMapping" | "blendBurn" | "blendDodge" | "blendScreen" | "blendOverlay" | "tangentWorld" | "bitangentWorld" | "colorPrimaries" | "renderOutput" | "workgroupArray" | "storageStore" | "atomicResult" | "workgroupBarrier" | "storageBarrier" | "textureBarrier" | "clusteredLights" | "clusterDiagnostics" | "shadowPositionWorld" | "getDistanceAttenuation" | "BasicShadowFilter" | "PCFShadowFilter" | "BasicPointShadowFilter" | "PointShadowFilter" | "VSMShadowFilter" | "cascadeVisibility" | "directPointLight" | "lightingContext" | "mx_add" | "mx_subtract" | "mx_multiply" | "mx_divide" | "mx_modulo" | "mx_power" | "mx_safepower" | "mx_atan2" | "mx_contrast" | "mx_invert" | "mx_ifgreater" | "mx_ifgreatereq" | "mx_ifequal" | "mx_timer" | "mx_frame" | "mx_separate" | "mx_rgbtohsv" | "mx_hsvtorgb" | "mx_srgb_texture_to_lin_rec709" | "mx_rotate2d" | "mx_rotate3d" | "mx_transform_uv" | "mx_place2d" | "mx_ramplr" | "mx_ramptb" | "mx_ramp4" | "mx_smoothstep" | "mx_aastep" | "mx_splitlr" | "mx_splittb" | "mx_heighttonormal" | "mx_noise_float" | "mx_noise_vec3" | "mx_noise_vec4" | "mx_cell_noise_float" | "mx_cell_noise_vec3" | "mx_fractal_noise_float_2d" | "mx_fractal_noise_float" | "mx_fractal_noise_vec2" | "mx_fractal_noise_vec3" | "mx_fractal_noise_vec4" | "mx_worley_noise_float" | "mx_worley_noise_float_2d" | "mx_worley_noise_float_3d" | "mx_worley_noise_vec2" | "mx_worley_noise_vec3" | "mx_worley_noise_vec3_style" | "mx_unifiednoise2d" | "mx_unifiednoise3d" | "D_GGX" | "D_GGX_Anisotropic" | "V_GGX_SmithCorrelated" | "V_GGX_SmithCorrelated_Anisotropic" | "F_Schlick" | "Schlick_to_F0" | "BRDF_GGX" | "BRDF_Lambert" | "BRDF_Sheen" | "BRDF_EON" | "createOperationRegistry" | "hexTileSample")[], "cubeTexture", "texture3D", "textureSize", "textureLoad", "overloadingFn"];
     sceneLightCount: TslNode;
     clusteredLights(maximum: number, response: (light: ReturnType<(slot: number) => {
         readonly direction: TslNode;
@@ -143943,6 +144215,37 @@ export declare function lightingClustered(options?: AuraClusteredLightsConfig): 
 //# sourceMappingURL=nextGenLighting.d.ts.map
 ```
 
+### `./dist/engine/public/shims/environmentsPublic.d.ts`
+
+```ts
+import type { environments as Composite } from "../../agent-api/nodes/environments.composite.js";
+type E = typeof Composite;
+export declare const color: E["color"];
+export declare const debug: E["debug"];
+export declare const grounded: E["grounded"];
+export declare const preset: E["preset"];
+export declare const neutral: E["neutral"];
+export declare const none: E["none"];
+export declare const capture: E["capture"];
+export declare const hdri: E["hdri"];
+export declare const studio: E["studio"];
+export declare const materialLab: E["materialLab"];
+export declare const productHero: E["productHero"];
+export declare const nightCinematic: E["nightCinematic"];
+export declare const metalStudio: E["metalStudio"];
+export declare const glassStudio: E["glassStudio"];
+export declare const presets: E["presets"];
+export declare const forMaterial: E["forMaterial"];
+export declare const prefiltered: E["prefiltered"];
+export declare const outdoor: E["outdoor"];
+export declare const room: E["room"];
+export declare const space: E["space"];
+export declare const underwater: E["underwater"];
+export declare const pmrem: E["pmrem"];
+export {};
+//# sourceMappingURL=environmentsPublic.d.ts.map
+```
+
 ### `./dist/engine/public/shims/materialPublic.d.ts`
 
 ```ts
@@ -147218,7 +147521,7 @@ export declare const character: {
     readonly authoredHumanoid: (options?: import("../types.js").AuraPrimitiveHumanoidPrefabOptions) => readonly import("../types.js").AuraSceneNode[];
     readonly primitiveHumanoid: (options?: import("../types.js").AuraPrimitiveHumanoidPrefabOptions) => readonly import("../types.js").AuraSceneNode[];
     readonly performance: typeof import("../../AnimationPerformance.js").createAnimationPerformance;
-    readonly importedRigRuntime: (options: import("../../../../assets/browser-index.js").GLTFSceneAnimationRuntimeOptions) => Promise<import("../../../../assets/browser-index.js").GLTFSceneAnimationRuntime>;
+    readonly importedRigRuntime: (options: import("@aura3d/engine/assets").GLTFSceneAnimationRuntimeOptions) => Promise<import("@aura3d/engine/assets").GLTFSceneAnimationRuntime>;
     readonly visualQA: typeof import("../../looks/structuralQA.js").validatePrimitiveHumanoidVisualQA;
     readonly validatePrimitiveHumanoid: typeof import("../../looks/structuralQA.js").validatePrimitiveHumanoidVisualQA;
 };
@@ -148024,6 +148327,44 @@ export type AuraNodeBuilder<TNode extends import("../../agent-api/nodes/types.js
 export declare const frameCameraPose: typeof _frameCameraPose;
 export declare const measureFrameFill: typeof _measureFrameFill;
 //# sourceMappingURL=sceneLeaves.d.ts.map
+```
+
+### `./dist/engine/public/shims/geometryPublic.d.ts`
+
+```ts
+import { geometry as core } from "../../agent-api/nodes/geometry.js";
+type G = typeof core;
+export declare const load: G["load"];
+export declare const parse: G["parse"];
+export declare const define: G["define"];
+export declare const custom: G["custom"];
+export declare const dynamic: G["dynamic"];
+export declare const computeBounds: G["computeBounds"];
+export declare const computeNormals: G["computeNormals"];
+export declare const applyMatrix4: G["applyMatrix4"];
+export declare const edges: G["edges"];
+export declare const wireframe: G["wireframe"];
+export declare const convex: G["convex"];
+export declare const toNonIndexed: G["toNonIndexed"];
+export declare const merge: G["merge"];
+export declare const splitGroups: G["splitGroups"];
+export declare const multiMaterial: G["multiMaterial"];
+export declare const translate: G["translate"];
+export declare const scale: G["scale"];
+export declare const rotate: G["rotate"];
+export declare const center: G["center"];
+export declare const computeBoundingSphere: G["computeBoundingSphere"];
+export declare const computeTangents: G["computeTangents"];
+export declare const fromPoints: G["fromPoints"];
+export declare const setIndex: G["setIndex"];
+export declare const addGroup: G["addGroup"];
+export declare const clearGroups: G["clearGroups"];
+export declare const setDrawRange: G["setDrawRange"];
+export declare const sliceSolid: G["sliceSolid"];
+export declare const impactCrumple: G["impactCrumple"];
+export declare const buildUVAtlas: G["buildUVAtlas"];
+export {};
+//# sourceMappingURL=geometryPublic.d.ts.map
 ```
 
 ### `./dist/engine/public/shims/rootRuntime.d.ts`
@@ -149671,6 +150012,8 @@ import type { AuraScreenshot } from "../nodes/types.js";
  * backing size; calling screenshot() (toDataURL, a full GPU readback + PNG
  * encode) on every diagnostics() call owned ~85-95 % of READY time.
  */
+/** @internal The mounted renderer's own report and the app's live messages, read by a render worker's app wrapper. */
+export declare const AURA_APP_RENDERER_REPORT: unique symbol;
 export declare const AURA_APP_CANVAS: unique symbol;
 /** Canvas of an app created by createAuraApp, without any readback. */
 export declare function appCanvasOf(app: object): HTMLCanvasElement | undefined;
@@ -168610,11 +168953,11 @@ export {};
 ### `./dist/assets/JSONAssetLoaders.d.ts`
 
 ```ts
-import { AnimationClip } from "../animation/asset-runtime.js";
+import type { AnimationClip } from "../animation/browser-index.js";
 import type { Geometry } from "../rendering/index.js";
 import { type FileLoaderOptions } from "./FileLoader.js";
 import { parseGeometry } from "./GeometryJSONParser.js";
-declare function parseClips(input: unknown): AnimationClip[];
+import { parseClips } from "./ClipJSONParser.js";
 /** Returns one clip per document entry. External key times use fps, explicit durations are in seconds. */
 export declare const clips: {
     parse: typeof parseClips;
@@ -168625,7 +168968,6 @@ export declare const geometry: {
     parse: typeof parseGeometry;
     load(url: string, options?: FileLoaderOptions): Promise<Geometry>;
 };
-export {};
 //# sourceMappingURL=JSONAssetLoaders.d.ts.map
 ```
 
@@ -168701,7 +169043,7 @@ import type { Material } from "../rendering/index.js";
 import { Scene, type SceneNode } from "../scene/index.js";
 import type { AnimationClip } from "../animation/browser-index.js";
 type ObjectDocumentClipParser = (entry: unknown) => AnimationClip;
-/** Register the full `@aura3d/animation` clip parser when `JSONAssetLoaders` is loaded. */
+/** Replace the parser `loadObjectDocument` uses for the document's animation clips. */
 export declare function registerObjectDocumentClipParser(parser: ObjectDocumentClipParser): void;
 type RecordJSON = Record<string, unknown>;
 export interface ObjectSceneAsset {
@@ -172025,6 +172367,10 @@ interface RuntimePostEffectState {
 export type RuntimePostOverrides = Map<string, RuntimePostEffectState>;
 /** Test hook: forgets the canvas-less runtime overrides (per-canvas stores go with their canvas). */
 export declare function resetRuntimePostOverrides(): void;
+/** Check a runtime post write without applying it; a worker app's page rejects a bad name or field at the call. */
+export declare function checkRuntimePostEffect(name: string, patch: Parameters<typeof writeRuntimePostEffect>[2], enabled: boolean | undefined): void;
+/** Validates and merges one `setEffect` / `setEffectEnabled` call into `store`. */
+declare function writeRuntimePostEffect(store: RuntimePostOverrides, name: string, patch: Record<string, number | string | boolean | number[] | readonly string[]> | undefined, enabled: boolean | undefined): void;
 /**
  * Applies the runtime post overrides (`app.post.setEffect` /
  * `setEffectEnabled`) to a flattened node list: patched effects get their
@@ -189735,6 +190081,8 @@ export interface TerrainRecord {
     samplingOnly?: boolean;
 }
 export declare function terrainRecordFor(id: string): TerrainRecord | undefined;
+/** Worker side: adopt a terrain record the page sent (`world.grass({ heightAt })` grows on one that no scene node names). */
+export declare function adoptTerrainRecord(record: TerrainRecord): void;
 /** Ids of the drawable terrains (sampling-only records are skipped). */
 export declare function terrainRecordIds(): readonly string[];
 /** fbm/ridged/terraced/flatten height generator (§7.1.4 procedural source). */
@@ -190820,12 +191168,6 @@ export declare function skyHillaire(options?: SkyHillaireOptions): AuraNodeBuild
 ### `./dist/engine/agent-api/world/vegetation.d.ts`
 
 ```ts
-/**
- * Next-gen vegetation, procedural trees, million-tree forest impostors,
- * droplet-eroded terrain, and waterfall 1-line world builders for Aura3D.
- *
- * Zero external GLB/texture downloads; dual WebGL2 (GLSL 300 es) + WebGPU (WGSL).
- */
 import type { AuraMaterialSpec, AuraVec3 } from "../nodes/types.js";
 import type { AuraWorldNodeBase } from "./types.js";
 import { AuraWorldNodeBuilder } from "./worldNodeBuilder.js";
@@ -197126,8 +197468,8 @@ export interface A3DGltfRendererInputOptions {
 export declare class A3DGltfScene {
     private readonly pipeline;
     constructor(pipeline: ProductionGLTFRenderPipeline);
-    get asset(): import("../../assets/browser-index.js").GLTFAsset;
-    get resources(): import("../../assets/browser-index.js").GLTFRenderResources;
+    get asset(): import("@aura3d/engine/assets").GLTFAsset;
+    get resources(): import("@aura3d/engine/assets").GLTFRenderResources;
     get metadata(): ProductionGLTFRenderMetadata;
     createRendererInput(options: A3DGltfRendererInputOptions): {
         readonly source: RenderSource;
@@ -200761,8 +201103,8 @@ export declare const visualEffectBuilders: {
 
 ## @aura3d/engine/animation
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=35629a4f047b11d5a59681b881d52753aacd65308a4169642ff329d33e22893d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/engine@6.5.2#contents-sha256=5e049e4aefc67565de3d674ba670e07c0bd540a7d0b28b3e9704a8524b2fbda9`
 
 ### Export conditions
 
@@ -207697,8 +208039,8 @@ export declare class ArkitFaceRigController {
 
 ## @aura3d/engine/assets
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=35629a4f047b11d5a59681b881d52753aacd65308a4169642ff329d33e22893d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/engine@6.5.2#contents-sha256=5e049e4aefc67565de3d674ba670e07c0bd540a7d0b28b3e9704a8524b2fbda9`
 
 ### Export conditions
 
@@ -214619,11 +214961,11 @@ export {};
 ### `./dist/assets/JSONAssetLoaders.d.ts`
 
 ```ts
-import { AnimationClip } from "../animation/asset-runtime.js";
+import type { AnimationClip } from "../animation/browser-index.js";
 import type { Geometry } from "../rendering/index.js";
 import { type FileLoaderOptions } from "./FileLoader.js";
 import { parseGeometry } from "./GeometryJSONParser.js";
-declare function parseClips(input: unknown): AnimationClip[];
+import { parseClips } from "./ClipJSONParser.js";
 /** Returns one clip per document entry. External key times use fps, explicit durations are in seconds. */
 export declare const clips: {
     parse: typeof parseClips;
@@ -214634,7 +214976,6 @@ export declare const geometry: {
     parse: typeof parseGeometry;
     load(url: string, options?: FileLoaderOptions): Promise<Geometry>;
 };
-export {};
 //# sourceMappingURL=JSONAssetLoaders.d.ts.map
 ```
 
@@ -214710,7 +215051,7 @@ import type { Material } from "../rendering/index.js";
 import { Scene, type SceneNode } from "../scene/index.js";
 import type { AnimationClip } from "../animation/browser-index.js";
 type ObjectDocumentClipParser = (entry: unknown) => AnimationClip;
-/** Register the full `@aura3d/animation` clip parser when `JSONAssetLoaders` is loaded. */
+/** Replace the parser `loadObjectDocument` uses for the document's animation clips. */
 export declare function registerObjectDocumentClipParser(parser: ObjectDocumentClipParser): void;
 type RecordJSON = Record<string, unknown>;
 export interface ObjectSceneAsset {
@@ -216114,8 +216455,8 @@ export { HDRLoaderThreeCompat as HDRLoader } from "./loaders/HDRLoader.js";
 
 ## @aura3d/engine/audio
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=35629a4f047b11d5a59681b881d52753aacd65308a4169642ff329d33e22893d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/engine@6.5.2#contents-sha256=5e049e4aefc67565de3d674ba670e07c0bd540a7d0b28b3e9704a8524b2fbda9`
 
 ### Export conditions
 
@@ -219498,8 +219839,8 @@ export interface SynthVoice {
 
 ## @aura3d/engine/controls
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=35629a4f047b11d5a59681b881d52753aacd65308a4169642ff329d33e22893d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/engine@6.5.2#contents-sha256=5e049e4aefc67565de3d674ba670e07c0bd540a7d0b28b3e9704a8524b2fbda9`
 
 ### Export conditions
 
@@ -223323,8 +223664,8 @@ export declare class SelectionHelper {
 
 ## @aura3d/engine/devtools
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=35629a4f047b11d5a59681b881d52753aacd65308a4169642ff329d33e22893d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/engine@6.5.2#contents-sha256=5e049e4aefc67565de3d674ba670e07c0bd540a7d0b28b3e9704a8524b2fbda9`
 
 ### Export conditions
 
@@ -233023,6 +233364,8 @@ import type { AuraScreenshot } from "../nodes/types.js";
  * backing size; calling screenshot() (toDataURL, a full GPU readback + PNG
  * encode) on every diagnostics() call owned ~85-95 % of READY time.
  */
+/** @internal The mounted renderer's own report and the app's live messages, read by a render worker's app wrapper. */
+export declare const AURA_APP_RENDERER_REPORT: unique symbol;
 export declare const AURA_APP_CANVAS: unique symbol;
 /** Canvas of an app created by createAuraApp, without any readback. */
 export declare function appCanvasOf(app: object): HTMLCanvasElement | undefined;
@@ -252629,13 +252972,34 @@ export declare const solar: {
 ```ts
 import type { AuraPrimitiveOptions, AuraPrimitiveNode } from "./types.js";
 import type { AuraCustomGeometrySpec, AuraText3DOptions } from "../RootGeometry.js";
-import type { LoadedFont, SdfFontAtlas, SdfTextOcclusionPolicy, SdfTextStyle, TextDirection } from "../../../rendering/index.js";
+import type { DynamicSdfTextOptions, LoadedFont, SdfFontAtlas, SdfTextLayoutOptions, SdfTextOcclusionPolicy, SdfTextStyle, TextDirection } from "../../../rendering/index.js";
 import { AuraNodeBuilder } from "./builder.js";
 type TextDescriptor = NonNullable<AuraPrimitiveNode["text3D"]>;
+type LiveTextOptions = {
+    readonly kind: "font";
+    readonly options: DynamicSdfTextOptions;
+    readonly accessibleLabel?: string | false;
+} | {
+    readonly kind: "builtin";
+    readonly options: SdfTextLayoutOptions;
+    readonly extrusion: AuraText3DOptions;
+    readonly accessibleLabel?: string | false;
+};
 /** Reject shader and material features that the text texture compiler cannot apply. */
 export declare function assertSdfTextMaterialSupported(spec: AuraPrimitiveNode["material"]): void;
 /** Reshape a retained font-backed or explicitly opted-in built-in descriptor. */
 export declare function reshapeWorldTextDescriptor(previous: TextDescriptor, text: string): TextDescriptor;
+/**
+ * What `setText` needs to reshape a text node, as plain data for a render worker: the authoring options behind a built-in
+ * shared-atlas descriptor. A loaded font is shaped on the page, which then sends the shaped descriptor.
+ */
+export declare function exportLiveText(descriptor: TextDescriptor): Extract<LiveTextOptions, {
+    kind: "builtin";
+}> | undefined;
+/** Worker side of {@link exportLiveText}. */
+export declare function importLiveText(descriptor: TextDescriptor, retained: ReturnType<typeof exportLiveText>): void;
+/** Worker side: `run` (a `setText` call) takes the descriptor the page shaped with its loaded font. */
+export declare function withShapedText<T>(descriptor: TextDescriptor, run: () => T): T;
 /** Lazily rebuild the opted-in built-in fallback with its original extrusion intent. */
 export declare function createLiveBuiltinTextFallbackGeometry(descriptor: TextDescriptor): AuraCustomGeometrySpec;
 export declare function rootSdfFontAtlas(): SdfFontAtlas;
@@ -252730,6 +253094,7 @@ export { edgesParityMesh } from "./geometry/Edges.js";
 export type { EdgesInput } from "./geometry/Edges.js";
 export { wireframeParityMesh, wireframeStrokeGeometry, type WireframeStrokeGeometry } from "./geometry/Wireframe.js";
 export { wireframeGeometryBuildCount, wireframeGeometryFor, wireframeLineIndices } from "./geometry/WireframeGeometry.js";
+export { applyMaterialOpacityState, setMaterialOpacityState, type MaterialOpacityState } from "./forward/OpacityState.js";
 export { MATERIAL_WIREFRAME_PARAM, materialDrawsWireframe, setMaterialWireframe, wireframeRenderItem } from "./forward/WireframeDraw.js";
 export type { WireframeInput } from "./geometry/Wireframe.js";
 export { InstanceBuffer } from "./resources/InstanceBuffer.js";
@@ -253083,6 +253448,9 @@ export { RESIDENT_PARTICLE_CAMERA, ResidentGPUParticleRenderer, residentLifecycl
 export type { ResidentGPUParticleOptions, ResidentParticleCPUPhases, ResidentParticleFrame, ResidentParticlePacingControl } from "./effects/ResidentGPUParticleRenderer.js";
 import "./lanes/prd01.js";
 export * from "./contracts/index.js";
+export { generateProgram } from "./program/generateProgram.js";
+export { ensureMaterialLobes } from "./materials/ensureMaterialLobes.js";
+export { prepareProbeSky } from "./probes/prepareProbeSky.js";
 export * from "./lane-exports/index.js";
 export { DIRECT_MULTISCATTER_UNIFORM, directMultiscatterModel, setDirectMultiscatterModel, type DirectMultiscatterModel } from "./program/directMultiscatter.js";
 export { neutralToneCurve, setNeutralToneCurve, type NeutralToneCurve } from "./output/neutralToneCurve.js";
@@ -260304,6 +260672,7 @@ export declare function hasForwardDrawHooks(): boolean;
 export interface ReplayProofMemo {
     readonly geometries: WeakMap<Geometry, boolean>;
     readonly pooledGeometries: WeakMap<Geometry, boolean>;
+    readonly pooledPrototypes: WeakMap<object, boolean>;
     readonly materials: WeakMap<object, boolean>;
     readonly materialTextures: WeakMap<object, boolean>;
     readonly passLightMaterials: WeakMap<object, boolean>;
@@ -262705,6 +263074,24 @@ export declare function releaseWireframeGeometry(source: Geometry): void;
 //# sourceMappingURL=WireframeGeometry.d.ts.map
 ```
 
+### `./dist/rendering/forward/OpacityState.d.ts`
+
+```ts
+import type { Material, RenderState } from "../Material.js";
+/** The render state a material has at a given model opacity: blended below 1, its own state at 1. */
+export type MaterialOpacityState = (opacity: number) => Partial<RenderState>;
+/** Registers how `material` blends at each model opacity. The glTF loader calls this for the materials it creates. */
+export declare function setMaterialOpacityState(material: Material, state: MaterialOpacityState): void;
+/**
+ * Switches a loaded material between its opaque and its blended state when its model opacity crosses 1. A material
+ * without a registered state is left alone. Returns true when the state changed.
+ */
+export declare function applyMaterialOpacityState(material: Material, opacity: number): boolean;
+/** Runs `draw` with the state `material` had before its last blend switch. False when it has not switched. */
+export declare function withPreviousOpacityState(material: Material, draw: () => void): boolean;
+//# sourceMappingURL=OpacityState.d.ts.map
+```
+
 ### `./dist/rendering/forward/WireframeDraw.d.ts`
 
 ```ts
@@ -263026,6 +263413,8 @@ export interface GenerateProgramOptions {
     readonly onDegradation?: (degradation: ProgramDegradation) => void;
 }
 export declare function registerProgramWgslEmitter(emitter: (features: ProgramFeatures) => GeneratedProgram): void;
+/** The BRDF without the rough-diffuse model in the light loop (`PROGRAM_LAMBERT_FEATURE`): that model is exactly 1 there. */
+export declare const LAMBERT_BRDF_GLSL: string;
 export declare function isBuiltinGeneratedWgsl(program: GeneratedProgram): boolean;
 /** Real C-02 program generation (PRD-01 §6.4). Flags may be omitted: feature bits then resolve no contributors. */
 export declare function generateProgramImpl(features: ProgramFeatures, options?: GenerateProgramOptions): GeneratedProgram;
@@ -263290,6 +263679,14 @@ import type { MaterialExtensionFeature, ProgramFeatures } from "../contracts/pro
 import type { MaterialFeatureContext } from "../contracts/materialLobes.js";
 type FeatureRecord = Omit<ProgramFeatures, "lights" | "shadows" | "environment" | "fog" | "pass" | "target" | "backgroundCoverage">;
 export declare const PHYSICAL_GEOMETRY_TANGENT_FEATURE = "prd04.geometryTangent";
+/**
+ * Lit material without diffuse roughness or retroreflection: the program leaves the rough-diffuse model out of its light
+ * loop. Only a shortcut: a program without this bit shades such a material the same. The forward pass and its warm-up set
+ * it per draw; a material's own record never carries it.
+ */
+export declare const PROGRAM_LAMBERT_FEATURE = "a3d.lambert";
+/** True when the material has no diffuse roughness and no retroreflection (`PROGRAM_LAMBERT_FEATURE`). */
+export declare const plainDiffuse: (material: Pick<Material, "getParameter">) => boolean;
 /** Select masking from the effective per-draw parameter, including an
  * instance override. Blend remains a separate mode; an authored mask stays a
  * mask even when its live cutoff is zero. */
@@ -280753,6 +281150,11 @@ type StockFrameFeedKind = "vfx" | "atmosphere";
 export declare function registerStockFrameFeed<T extends object>(feed: T, kind: StockFrameFeedKind, owner: object, validate: () => boolean): T;
 export declare function stockFrameFeedOwner(feed: unknown, kind: StockFrameFeedKind): object | null;
 export declare function registerFrameContributor(contributor: FrameContributor): () => void;
+/**
+ * @internal Register a built-in contributor that is also exported. An app that registers the same object itself, which
+ * it had to do before the renderer did, takes the registration over instead of failing as a duplicate.
+ */
+export declare function registerReplaceableFrameContributor(contributor: FrameContributor): void;
 export declare function frameContributors(flags: QrFlags): readonly FrameContributor[];
 /** Presence without reading contributor metadata or invoking provider accessors. */
 export declare function hasRegisteredFrameContributors(): boolean;
@@ -282236,6 +282638,64 @@ export declare function xrDepthFragment(format: "luminance-alpha" | "float32" | 
 //# sourceMappingURL=XRDepth.d.ts.map
 ```
 
+### `./dist/rendering/program/generateProgram.d.ts`
+
+```ts
+import { type GeneratedProgram, type ProgramFeatures } from "../contracts/program.js";
+/**
+ * Generate the shader sources of one program variant. This is the contract's `generateProgram` with the generator
+ * installed on first use: a bundler drops the import that installs it for an unbundled app.
+ */
+export declare function generateProgram(features: ProgramFeatures): GeneratedProgram;
+//# sourceMappingURL=generateProgram.d.ts.map
+```
+
+### `./dist/rendering/materials/ensureMaterialLobes.d.ts`
+
+```ts
+/** Loads and registers the physical material lobes for code that is about to need them. */
+/**
+ * Register the physical material lobes: clearcoat, sheen, transmission, volume, specular, IOR, iridescence, anisotropy,
+ * dispersion and the rest, with the shader features and the scene capture they draw with. They sit in a module of their
+ * own that is fetched on the first call, so a bundled app that draws none of them does not download them.
+ *
+ * `Renderer.create()` with the materials feature on and `createGLTFRenderResources()` for a file that uses one already
+ * do this. Call it yourself only when you construct `new Renderer(...)` directly or read `materialLobes()` before either
+ * has run. Repeated calls share one load.
+ *
+ * @example
+ * ```ts
+ * import { allMaterialLobes, ensureMaterialLobes } from "@aura3d/rendering";
+ *
+ * await ensureMaterialLobes();
+ * console.log(allMaterialLobes().some((lobe) => lobe.id === "clearcoat")); // true
+ * ```
+ */
+export declare function ensureMaterialLobes(): Promise<void>;
+//# sourceMappingURL=ensureMaterialLobes.d.ts.map
+```
+
+### `./dist/rendering/probes/prepareProbeSky.d.ts`
+
+```ts
+/** Loads the sky drawn into reflection-probe faces. */
+/**
+ * Load the sky pass that `renderer.renderProbeFace(..., { sky })` draws. `@aura3d/engine` loads it with its sky and
+ * atmosphere effects. An app that uses `@aura3d/rendering` on its own awaits this before the first capture that asks
+ * for a sky; without it that capture has no sky and the renderer says so in the console.
+ *
+ * @example
+ * ```ts
+ * import { prepareProbeSky } from "@aura3d/rendering";
+ *
+ * await prepareProbeSky();
+ * // renderer.renderProbeFace(scene, 0, target, viewProjection, { sky });
+ * ```
+ */
+export declare function prepareProbeSky(): Promise<void>;
+//# sourceMappingURL=prepareProbeSky.d.ts.map
+```
+
 ### `./dist/rendering/lane-exports/index.d.ts`
 
 ```ts
@@ -283373,6 +283833,8 @@ interface CascadeCasterCullEntry {
     readonly hy: number;
     readonly hz: number;
     readonly footprintRadius: number;
+    /** The depth program bends it with the wind every frame. */
+    readonly wind?: true;
 }
 /**
  * Quality-tier sub-texel shadow caster diameter threshold `k`:
@@ -284288,6 +284750,17 @@ export type ContactShadowLightInput = {
     readonly kind: "local";
     readonly position: readonly [number, number, number];
 };
+/** The space a spot or point light can reach, as forward lighting attenuates it (zero past `range` and outside the cone). */
+export interface ContactLightVolume {
+    readonly position: readonly [number, number, number];
+    /** Infinity for a light without a range. */
+    readonly range: number;
+    /** Spot lights: unit travel direction and outer half-angle in radians. */
+    readonly cone?: {
+        readonly direction: readonly [number, number, number];
+        readonly halfAngle: number;
+    };
+}
 /** Upper bound on marched lights per mask: the clustered forward path's per-tile light capacity. */
 export declare const MAX_CONTACT_SHADOW_LIGHTS = 64;
 /** Atlas layout of a mask holding `lightCount` lights (four per RGBA layer, layers in a near-square grid). */
@@ -284307,6 +284780,11 @@ export interface ContactShadowPassInput {
      * `MAX_CONTACT_SHADOW_LIGHTS`. Absent: `[{ kind: "directional", direction: sunDirection }]`.
      */
     readonly lights?: readonly ContactShadowLightInput[];
+    /**
+     * By slot: the space each light reaches. A pixel outside a spot's cone skips that light's march, because forward
+     * lighting never reads the channel there. A slot without one is marched everywhere.
+     */
+    readonly lightVolumes?: readonly (ContactLightVolume | undefined)[];
     /** Steps for local (spot/point) lights; defaults to `options.steps`. The directional march always uses `options.steps`. */
     readonly localSteps?: number;
     readonly camera: {
@@ -284451,6 +284929,8 @@ export interface ContactShadowMaskAtlasLayout {
 }
 /** `u_prd02ContactLights`: one vec4 per slot (direction toward with w 0, or position with w 1); unused slots w = -1. */
 export declare function packContactLights(lights: readonly ContactShadowLightInput[]): Float32Array;
+/** `u_prd02ContactVolumes`: each slot's spot cone, or a vector every receiver passes. */
+export declare function packContactVolumes(volumes: readonly (ContactLightVolume | undefined)[] | undefined): Float32Array;
 //# sourceMappingURL=ContactShadowPass.d.ts.map
 ```
 
@@ -284458,9 +284938,10 @@ export declare function packContactLights(lights: readonly ContactShadowLightInp
 
 ```ts
 import { type FrameContributorContext, type FrameContributor } from "../contracts/frameGraph.js";
-import { type ContactShadowLightInput, type ContactShadowOptions } from "./ContactShadowPass.js";
+import { type ContactLightVolume, type ContactShadowLightInput, type ContactShadowOptions } from "./ContactShadowPass.js";
 import { type RenderItem } from "../ForwardPass.js";
 import type { AuraQualityTier } from "../contracts/quality.js";
+import { itemWorldBounds } from "../shadows/DirectionalCascadeFitter.js";
 import type { RayTracedSunShadowConfig } from "../contracts/shadows.js";
 export declare const CONTACT_SHADOWS_SUB_FLAG = "A3D_QR_LIGHTING_CONTACT";
 interface ContactShadowsDiagnostics {
@@ -284518,7 +284999,31 @@ export declare const CONTACT_SHADOW_LOCAL_STEPS: Readonly<Record<AuraQualityTier
 export interface ContactShadowMarchedLight {
     readonly source: object;
     readonly input: ContactShadowLightInput;
+    /** Spot and point lights with a bounded volume: where forward lighting can receive this light. Absent: anywhere. */
+    readonly volume?: ContactLightVolume;
 }
+/** Where a blocker can sit relative to a lit receiver (`contactBlockerReach`). */
+export interface ContactBlockerReach {
+    /** World distance a blocker can sit in front of a march point, along the view ray. */
+    readonly toward: number;
+    /** World size of two mask texels per unit of distance from the camera: the depth is read from the nearest texel. */
+    readonly texel: number;
+    readonly eye: readonly [number, number, number];
+}
+/**
+ * False when none of the marched lights can use the item in the mask. A light adds nothing to a surface outside its
+ * volume, so that surface's own mask value is never read. A march point runs from a lit receiver toward the light, so
+ * it stays inside the volume, and its blocker sits in front of it on the same view ray: moving the item away from the
+ * camera by at most `reach.toward` must bring it into the volume. The cone test looks for a plane between the two; it
+ * keeps an item it cannot separate. Skinned, morphed and unbounded items always count as reached.
+ * @internal Exported for unit tests.
+ */
+export declare function contactDepthItemReached(item: RenderItem, volumes: readonly ContactLightVolume[], reach: ContactBlockerReach, known?: ReturnType<typeof itemWorldBounds>): boolean;
+/**
+ * A blocker sits less than twice the march length nearer in view depth than the march point it hides.
+ * @internal Exported for unit tests.
+ */
+export declare function contactBlockerReach(contactLength: number, viewProjection: ArrayLike<number>, eye: readonly number[], maskWidth: number, maskHeight: number): ContactBlockerReach | undefined;
 /**
  * Lights marched into the mask, in slot order: shadow-casting directional lights first, then spot and point casters,
  * each group in collection order (stable frame to frame). `lights: "sun"` keeps the directional ones only. At most
@@ -284553,7 +285058,9 @@ export declare const CONTACT_DEPTH_NEAR_FIELD_LENGTHS = 64;
  * screen scale of the projection's x and y rows, so it over-estimates the projected length in every direction.
  * @internal Exported for unit tests.
  */
-export declare function contactDepthItemRelevant(item: RenderItem, viewProjection: ArrayLike<number>, maskWidth: number, maskHeight: number, contactLength: number): boolean;
+export declare function contactDepthItemRelevant(item: RenderItem, viewProjection: ArrayLike<number>, maskWidth: number, maskHeight: number, contactLength: number, 
+/** `itemWorldBounds(item)` when the caller has it already. */
+known?: ReturnType<typeof itemWorldBounds>): boolean;
 /**
  * Orthographic cameras do not always say so: the frame camera's `projection` defaults to "perspective" when the scene
  * camera has no such field (OrthographicCamera has none), which on the first GPU orthographic run left the mask at all
@@ -285895,6 +286402,8 @@ export declare function cpuLinearGradePasses(passes: readonly RendererPostProces
  */
 export declare function postV2SeamDeclineReason(deviceKind: string, postprocess: RendererPostProcessOptions, passes: readonly RendererPostProcessPassPlan[], sourceIsHdr: boolean): string | null;
 export declare function postprocessRequiresDepthTexture(postprocess: RendererPostProcessOptions, postScopeId?: object): boolean;
+/** True when this frame reads the view's reactive surface: the TAA resolve, or a custom pass with a `reactive` input. */
+export declare function postReadsReactive(postprocess: RendererPostProcessOptions, postScopeId?: object): boolean;
 export declare function defaultPostprocessTargetFormat(device: RenderDevice, postprocess: RendererPostProcessOptions): Extract<RenderTargetDescriptor["format"], "rgba8" | "rgba16f" | "rgba32f">;
 /**
  * Keep v2 scene color in a float target until the native linear output conversion.
@@ -288283,7 +288792,86 @@ export declare function packFogVolumes(volumes: readonly Prd07FogVolume[]): Floa
 ```ts
 /** The shader source shipped in 5.8.1. */
 export declare const PRD07_FOG_CHUNK_GLSL: "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\nuniform vec4 u_fogNoise;        // atmosphere.volumetric.noise: scale (1/m), strength, 0, 0 — strength 0 (unbound) = off\nuniform vec3 u_fogNoiseOffset;  // wind · speed · t (m)\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\n// Value noise shared bit-for-bit with the froxel inject pass (a3dVolNoise) and its CPU mirror volumetricValueNoise.\nuint a3dFogNoiseHash(uint xIn) {\n  uint x = xIn + 0x6d2b79f5u;\n  uint t = (x ^ (x >> 15u)) * (1u | x);\n  t = (t + ((t ^ (t >> 7u)) * (61u | t))) ^ t;\n  return t ^ (t >> 14u);\n}\nfloat a3dFogNoiseLattice(ivec3 cell) {\n  ivec3 c = cell & ivec3(255);\n  return float(a3dFogNoiseHash(uint((c.x * 3) ^ (c.y * 7) ^ (c.z * 13)))) * (1.0 / 4294967296.0);\n}\nfloat a3dFogValueNoise(vec3 p) {\n  ivec3 ip = ivec3(floor(p));\n  vec3 fp = fract(p);\n  vec3 u = fp * fp * (3.0 - 2.0 * fp);\n  float x00 = mix(a3dFogNoiseLattice(ip), a3dFogNoiseLattice(ip + ivec3(1, 0, 0)), u.x);\n  float x10 = mix(a3dFogNoiseLattice(ip + ivec3(0, 1, 0)), a3dFogNoiseLattice(ip + ivec3(1, 1, 0)), u.x);\n  float x01 = mix(a3dFogNoiseLattice(ip + ivec3(0, 0, 1)), a3dFogNoiseLattice(ip + ivec3(1, 0, 1)), u.x);\n  float x11 = mix(a3dFogNoiseLattice(ip + ivec3(0, 1, 1)), a3dFogNoiseLattice(ip + ivec3(1, 1, 1)), u.x);\n  return mix(mix(x00, x10, u.y), mix(x01, x11, u.y), u.z);\n}\n// Analytic fog density noise: the froxel medium multiplier averaged over 4 midpoints of the view ray (CPU twin\n// analyticFogNoiseFactor). 1 when no noise is bound.\nfloat a3dFogNoiseFactor(vec3 c, vec3 v, float d) {\n  if (u_fogNoise.y <= 0.0 || d <= 0.0) return 1.0;\n  float sum = 0.0;\n  for (int i = 0; i < 4; i++) {\n    vec3 p = c + v * (d * (float(i) + 0.5) * 0.25);\n    sum += max(0.0, 1.0 + (a3dFogValueNoise((p - u_fogNoiseOffset) * u_fogNoise.x) * 2.0 - 1.0) * u_fogNoise.y);\n  }\n  return sum * 0.25;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid → unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 — verbatim a3dEnvironmentFogFactor over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  vec3 noiseRay = worldPosition - u_cameraPosition;\n  float noiseDistance = length(noiseRay);\n  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, noiseRay / max(noiseDistance, 1e-5), noiseDistance);\n  return clamp(factor * heightMultiplier * fogNoiseK, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * d\n            : (u_fogMode == 3.0) ? (u_fogA.x * d) * (u_fogA.x * d) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, v, d);\n  float f = (u_fogMode == 4.0) ? clamp(clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0) * fogNoiseK, 0.0, 1.0) : 1.0 - exp(-tau * fogNoiseK);\n  return min(f, u_fogB.y);\n}\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) {                  // stable entry point (PRD 10)\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { float len = length(r); vec3 T = exp(-u_fogAbsorption * len * a3dFogNoiseFactor(u_cameraPosition, r / max(len, 1e-5), len)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (§8.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\n#endif // A3D_PRD07_FOG_CHUNK\n";
-export declare const PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL: "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\nuniform vec4 u_fogNoise;        // atmosphere.volumetric.noise: scale (1/m), strength, 0, 0 — strength 0 (unbound) = off\nuniform vec3 u_fogNoiseOffset;  // wind · speed · t (m)\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\n// Value noise shared bit-for-bit with the froxel inject pass (a3dVolNoise) and its CPU mirror volumetricValueNoise.\nuint a3dFogNoiseHash(uint xIn) {\n  uint x = xIn + 0x6d2b79f5u;\n  uint t = (x ^ (x >> 15u)) * (1u | x);\n  t = (t + ((t ^ (t >> 7u)) * (61u | t))) ^ t;\n  return t ^ (t >> 14u);\n}\nfloat a3dFogNoiseLattice(ivec3 cell) {\n  ivec3 c = cell & ivec3(255);\n  return float(a3dFogNoiseHash(uint((c.x * 3) ^ (c.y * 7) ^ (c.z * 13)))) * (1.0 / 4294967296.0);\n}\nfloat a3dFogValueNoise(vec3 p) {\n  ivec3 ip = ivec3(floor(p));\n  vec3 fp = fract(p);\n  vec3 u = fp * fp * (3.0 - 2.0 * fp);\n  float x00 = mix(a3dFogNoiseLattice(ip), a3dFogNoiseLattice(ip + ivec3(1, 0, 0)), u.x);\n  float x10 = mix(a3dFogNoiseLattice(ip + ivec3(0, 1, 0)), a3dFogNoiseLattice(ip + ivec3(1, 1, 0)), u.x);\n  float x01 = mix(a3dFogNoiseLattice(ip + ivec3(0, 0, 1)), a3dFogNoiseLattice(ip + ivec3(1, 0, 1)), u.x);\n  float x11 = mix(a3dFogNoiseLattice(ip + ivec3(0, 1, 1)), a3dFogNoiseLattice(ip + ivec3(1, 1, 1)), u.x);\n  return mix(mix(x00, x10, u.y), mix(x01, x11, u.y), u.z);\n}\n// Analytic fog density noise: the froxel medium multiplier averaged over 4 midpoints of the view ray (CPU twin\n// analyticFogNoiseFactor). 1 when no noise is bound.\nfloat a3dFogNoiseFactor(vec3 c, vec3 v, float d) {\n  if (u_fogNoise.y <= 0.0 || d <= 0.0) return 1.0;\n  float sum = 0.0;\n  for (int i = 0; i < 4; i++) {\n    vec3 p = c + v * (d * (float(i) + 0.5) * 0.25);\n    sum += max(0.0, 1.0 + (a3dFogValueNoise((p - u_fogNoiseOffset) * u_fogNoise.x) * 2.0 - 1.0) * u_fogNoise.y);\n  }\n  return sum * 0.25;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid → unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 — distance-based fog over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  vec3 noiseRay = worldPosition - u_cameraPosition;\n  float noiseDistance = length(noiseRay);\n  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, noiseRay / max(noiseDistance, 1e-5), noiseDistance);\n  return clamp(factor * heightMultiplier * fogNoiseK, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float depth = viewDepth >= 0.0 && u_fogAbsorption.x < 0.5 ? viewDepth : d;\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * depth\n            : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, v, d);\n  float f = 1.0 - exp(-tau * fogNoiseK);\n  if (u_fogMode == 4.0) {\n    f = viewDepth >= 0.0 && u_fogAbsorption.y < 0.5 ? smoothstep(u_fogNear, u_fogFar, depth)\n      : clamp((depth - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);\n    f = clamp(f * fogNoiseK, 0.0, 1.0);\n  }\n  return min(f, u_fogB.y);\n}\n\nfloat a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { float len = length(r); vec3 T = exp(-u_fogAbsorption * len * a3dFogNoiseFactor(u_cameraPosition, r / max(len, 1e-5), len)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (§8.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos, viewDepth);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }\n#endif // A3D_PRD07_FOG_CHUNK\n";
+export declare const PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL: `
+#ifndef A3D_PRD07_FOG_CHUNK
+#define A3D_PRD07_FOG_CHUNK
+#ifndef A3D_MAX_FOG_VOLUMES
+#define A3D_MAX_FOG_VOLUMES 8
+#endif
+uniform vec4 u_fogA;   // \u03C3_d, \u03C3_h, b, h0 \u2014 mode 6: density, heightFalloff, heightReference, legacyMode
+uniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g \u2014 mode 6: near, far, maxOpacity, 0
+// #880: the C-02 generator's fog_default chunk already declares u_fogColor
+// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted
+// before feature declarations, so share it instead of redeclaring.
+#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)
+${string}float a3dLegacyFogFactor(vec3 worldPosition) {
+  // u_fogMode == 6.0 \u2014 distance-based fog over the aliased slots.
+  float distanceToCamera = length(u_cameraPosition - worldPosition);
+  float factor = 0.0;
+  float legacyMode = u_fogA.w;
+  if (legacyMode < 1.5) {
+    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);
+  } else if (legacyMode < 2.5) {
+    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);
+  } else {
+    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;
+    factor = 1.0 - exp(-(scaledDensity * scaledDensity));
+  }
+  float heightMultiplier = u_fogA.y > 0.0
+    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)
+    : 1.0;
+  vec3 noiseRay = worldPosition - u_cameraPosition;
+  float noiseDistance = length(noiseRay);
+  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, noiseRay / max(noiseDistance, 1e-5), noiseDistance);
+  return clamp(factor * heightMultiplier * fogNoiseK, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);
+}
+
+float a3dFogAmount(vec3 worldPos, float viewDepth) {
+  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);
+  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);
+  float depth = viewDepth >= 0.0 && u_fogAbsorption.x < 0.5 ? viewDepth : d;
+  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)
+            : (u_fogMode == 2.0) ? u_fogA.x * depth
+            : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;
+  tau += a3dFogVolumesTau(u_cameraPosition, v, d);
+  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, v, d);
+  float f = 1.0 - exp(-tau * fogNoiseK);
+  if (u_fogMode == 4.0) {
+    f = viewDepth >= 0.0 && u_fogAbsorption.y < 0.5 ? smoothstep(u_fogNear, u_fogFar, depth)
+      : clamp((depth - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);
+    f = clamp(f * fogNoiseK, 0.0, 1.0);
+  }
+  return min(f, u_fogB.y);
+}
+
+float a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }
+
+vec3 a3dFogInscatter(vec3 v) {
+  float g = u_fogB.w; float mu = dot(v, u_sunDirection);
+  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));
+  return u_fogColor + u_sunColor * hg * u_fogB.z;
+}
+
+vec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {
+  if (u_fogMode == 0.0) return color;
+  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);
+  if (u_fogMode == 5.0) { float len = length(r); vec3 T = exp(-u_fogAbsorption * len * a3dFogNoiseFactor(u_cameraPosition, r / max(len, 1e-5), len)); return color * T + u_fogColor * (1.0 - T); }
+#if defined(FOG_VOLUMETRIC)
+  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()
+  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel
+  // volume is composited there by VolumetricFogPass apply (\u00A78.7).
+  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance
+  color = color * s.a + s.rgb;                                 // near part from the volume
+#endif
+  float f = a3dFogAmount(worldPos, viewDepth);
+  // Mode 6 (legacy parity): the legacy formula has no sun inscatter \u2014 u_fogB.z
+  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.
+  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);
+  return mix(color, fogged, f);
+}
+vec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }
+#endif // A3D_PRD07_FOG_CHUNK
+`;
 export declare const PRD07_FOG_SHADER_MARKER = "a3d_prd07_fog_v2";
 /**
  * #880 / T0-05 — `fragment:fog` call chunk (statements only, inside `main()`).
@@ -309289,6 +309877,11 @@ export declare function parseAuraColorSrgb(color: AuraColorInput): readonly [num
 export declare function parseAuraColorLinear(color: AuraColorInput): readonly [number, number, number, number];
 /** Linear-light RGBA — delegates to {@link parseAuraColorLinear}, preserving wide-gamut linear Rec.709 coordinates. */
 export declare function parseAuraColor(color: AuraColorInput): readonly [number, number, number, number];
+/**
+ * Linear colour of a `material.basic` uniform authored before this parser loaded: `value` was read through an sRGB canvas, so
+ * a `css` colour outside sRGB gets its own coordinates back. A value changed since then is returned as it is.
+ */
+export declare function unclippedUniformColor(value: unknown, css: unknown): unknown;
 //# sourceMappingURL=color.d.ts.map
 ```
 
@@ -317306,11 +317899,11 @@ export {};
 ### `./dist/assets/JSONAssetLoaders.d.ts`
 
 ```ts
-import { AnimationClip } from "../animation/asset-runtime.js";
+import type { AnimationClip } from "../animation/browser-index.js";
 import type { Geometry } from "../rendering/index.js";
 import { type FileLoaderOptions } from "./FileLoader.js";
 import { parseGeometry } from "./GeometryJSONParser.js";
-declare function parseClips(input: unknown): AnimationClip[];
+import { parseClips } from "./ClipJSONParser.js";
 /** Returns one clip per document entry. External key times use fps, explicit durations are in seconds. */
 export declare const clips: {
     parse: typeof parseClips;
@@ -317321,7 +317914,6 @@ export declare const geometry: {
     parse: typeof parseGeometry;
     load(url: string, options?: FileLoaderOptions): Promise<Geometry>;
 };
-export {};
 //# sourceMappingURL=JSONAssetLoaders.d.ts.map
 ```
 
@@ -317397,7 +317989,7 @@ import type { Material } from "../rendering/index.js";
 import { Scene, type SceneNode } from "../scene/index.js";
 import type { AnimationClip } from "../animation/browser-index.js";
 type ObjectDocumentClipParser = (entry: unknown) => AnimationClip;
-/** Register the full `@aura3d/animation` clip parser when `JSONAssetLoaders` is loaded. */
+/** Replace the parser `loadObjectDocument` uses for the document's animation clips. */
 export declare function registerObjectDocumentClipParser(parser: ObjectDocumentClipParser): void;
 type RecordJSON = Record<string, unknown>;
 export interface ObjectSceneAsset {
@@ -321089,6 +321681,10 @@ interface RuntimePostEffectState {
 export type RuntimePostOverrides = Map<string, RuntimePostEffectState>;
 /** Test hook: forgets the canvas-less runtime overrides (per-canvas stores go with their canvas). */
 export declare function resetRuntimePostOverrides(): void;
+/** Check a runtime post write without applying it; a worker app's page rejects a bad name or field at the call. */
+export declare function checkRuntimePostEffect(name: string, patch: Parameters<typeof writeRuntimePostEffect>[2], enabled: boolean | undefined): void;
+/** Validates and merges one `setEffect` / `setEffectEnabled` call into `store`. */
+declare function writeRuntimePostEffect(store: RuntimePostOverrides, name: string, patch: Record<string, number | string | boolean | number[] | readonly string[]> | undefined, enabled: boolean | undefined): void;
 /**
  * Applies the runtime post overrides (`app.post.setEffect` /
  * `setEffectEnabled`) to a flattened node list: patched effects get their
@@ -326907,6 +327503,7 @@ export type PhysicsSnapshot = {
     readonly stats: PhysicsStepStats;
 };
 export declare class PhysicsWorld {
+    #private;
     readonly gravity: [number, number, number];
     readonly fixedDelta: number;
     private readonly solverIterations;
@@ -326998,6 +327595,13 @@ export declare class PhysicsWorld {
     private createRapierJoint;
     private synchronizeRapierJoints;
     private stepProduction;
+    /**
+     * A body moved and put to sleep stays asleep where it was put. The solver wakes a body whose contacts end, and here
+     * they end only because it was moved away: it would fall from its new place, and once falling freely it never sleeps
+     * again and its speed sets the substep count of every later step. A moving body touching it at the new place still
+     * wakes it. Returns whether the solver had woken the body.
+     */
+    private keepParkedBodyAsleep;
     private planContinuousCollisionStep;
     private earliestTimeOfImpact;
     private assertContinuousCollisionPlan;
@@ -348929,7 +349533,7 @@ declare function bool(value: boolean | TslNode): TslNode;
 /** `color("#rrggbb")`, `color(r, g, b)` or `color(grey)` → vec3 as authored (no colour-space conversion). */
 declare function color(...args: [string] | [number] | [number, number, number]): TslNode;
 /** Every name in the supported subset (also the codemod's and docs' source of truth). */
-export declare const TSL_SUPPORTED_NAMES: readonly ["positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "time", "cameraPosition", "uniform", "uniformCell", "uniformArray", "texture", "waterRefraction", "color", "float", "int", "bool", "vec2", "vec3", "vec4", "add", "sub", "mul", "div", "mod", "mix", "smoothstep", "clamp", "pow", "abs", "min", "max", "dot", "cross", "normalize", "length", "distance", "sin", "cos", "tan", "fract", "floor", "ceil", "sign", "sqrt", "exp", "log", "step", "atan2", "saturate", "oneMinus", "negate", "select", "lessThan", "greaterThan", "lessThanEqual", "greaterThanEqual", "equal", "notEqual", "and", "or", "not", "translator", "Fn", "If", "Loop", "floatBitsToInt", "intBitsToFloat", ...("shadow" | "ambientOcclusion" | "cache" | "increment" | "decrement" | "toneMapping" | "uint" | "array" | "luminance" | "storage" | "depth" | "uv3" | "equals" | "transformDirection" | "inverse" | "range" | "all" | "skinning" | "viewport" | "context" | "mat4" | "premultiplyAlpha" | "blendColor" | "code" | "output" | "difference" | "hue" | "saturation" | "xor" | "round" | "glsl" | "wgsl" | "expression" | "exp2" | "pass" | "struct" | "lights" | "fog" | "normalMap" | "any" | "storageLoad" | "call" | "noise" | "lightProbeGrid" | "dFdx" | "dFdy" | "modInt" | "bitAnd" | "bitOr" | "bitXor" | "shiftLeft" | "shiftRight" | "bitNot" | "hash" | "compute" | "mat3" | "bvec3" | "bvec4" | "bvec2" | "ivec3" | "ivec4" | "ivec2" | "uvec3" | "uvec4" | "uvec2" | "mat2" | "mat3x4" | "mat3x2" | "mat4x3" | "mat4x2" | "mat2x3" | "mat2x4" | "asin" | "acos" | "sinh" | "cosh" | "tanh" | "radians" | "degrees" | "log2" | "inverseSqrt" | "inversesqrt" | "trunc" | "fwidth" | "transpose" | "reflect" | "faceForward" | "faceforward" | "atan" | "determinant" | "refract" | "floatBitsToUint" | "uintBitsToFloat" | "sceneLightCount" | "sceneAmbient" | "sceneDiffuse" | "sceneSpecular" | "instanceIndex" | "viewportUV" | "atomicStore" | "atomicLoad" | "atomicAdd" | "atomicSub" | "atomicMax" | "atomicMin" | "atomicAnd" | "atomicOr" | "atomicXor" | "atomicExchange" | "atomicCompareExchangeWeak" | "textureStore" | "varying" | "vertexIndex" | "instanceMatrix" | "instanceColor" | "sceneLight" | "grayscale" | "vibrance" | "raymarch" | "pointShadow" | "frameContext" | "gain" | "cameraWorldMatrix" | "cameraViewMatrix" | "depthPass" | "mrt" | "vertexColor" | "property" | "modelViewProjection" | "rotate" | "storageTexture" | "curlNoise" | "bumpMap" | "modelViewMatrix" | "materialColor" | "materialOpacity" | "materialEmissive" | "materialRoughness" | "materialMetalness" | "materialNormal" | "materialAO" | "materialIOR" | "materialSpecularIntensity" | "materialSpecularColor" | "materialClearcoat" | "materialClearcoatRoughness" | "materialSheen" | "materialSheenRoughness" | "materialIridescence" | "materialIridescenceIOR" | "materialIridescenceThickness" | "materialAnisotropy" | "materialTransmission" | "materialThickness" | "materialAttenuationDistance" | "materialAttenuationColor" | "materialDispersion" | "materialShininess" | "materialSpecular" | "modelWorldMatrix" | "modelNormalMatrix" | "cameraProjectionMatrix" | "screenCoordinate" | "screenSize" | "frontFacing" | "tangentGeometry" | "asinh" | "acosh" | "atanh" | "packHalf2x16" | "unpackHalf2x16" | "packSnorm2x16" | "unpackSnorm2x16" | "packUnorm2x16" | "unpackUnorm2x16" | "packUnorm4x8" | "unpackUnorm4x8" | "packSnorm4x8" | "unpackSnorm4x8" | "countOneBits" | "countLeadingZeros" | "countTrailingZeros" | "PI2" | "pack4xI8" | "pack4xI8Clamp" | "pack4xU8" | "pack4xU8Clamp" | "unpack4xI8" | "unpack4xU8" | "dot4I8Packed" | "dot4U8Packed" | "transformNormalByViewMatrix" | "transformNormalByInverseViewMatrix" | "bitcast" | "triNoise3D" | "incrementBefore" | "decrementBefore" | "incrementAfter" | "decrementAfter" | "parabola" | "pcurve" | "sinc" | "groundedSkybox" | "rNoise" | "taaJitter" | "softParticleFade" | "specularBRDF" | "cbrt" | "reciprocal" | "pow2" | "pow3" | "pow4" | "lengthSq" | "rand" | "bayer" | "voronoiNoise" | "mixElement" | "stepElement" | "smoothstepElement" | "PI" | "TWO_PI" | "HALF_PI" | "EPSILON" | "INFINITY" | "cameraNear" | "cameraFar" | "reflectVector" | "reflectView" | "refractVector" | "refractView" | "viewportTexture" | "modelWorldMatrixInverse" | "modelDirection" | "objectPosition" | "objectScale" | "objectDirection" | "objectWorldMatrix" | "bitangentGeometry" | "morphReference" | "modelPosition" | "modelScale" | "cameraProjectionMatrixInverse" | "cameraNormalMatrix" | "positionView" | "positionViewDirection" | "positionWorldDirection" | "positionGeometry" | "normalView" | "normalGeometry" | "screenUV" | "viewportCoordinate" | "viewportSize" | "fragmentDepth" | "cameraDepth" | "faceDirection" | "outputStruct" | "defineFunction" | "triplanarTexture" | "bypass" | "isolate" | "Break" | "Continue" | "Discard" | "Return" | "varyingProperty" | "Var" | "Const" | "equirectUV" | "pmremTexture" | "shapeCircle" | "rangeFogFactor" | "densityFogFactor" | "exponentialHeightFogFactor" | "glslFn" | "wgslFn" | "LTC_Uv" | "LTC_ClippedSphereFormFactor" | "LTC_EdgeVectorFormFactor" | "LTC_Evaluate" | "LTC_Evaluate_Volume" | "EON_DirectionalAlbedo" | "js" | "toonOutlinePass" | "viewportDepthTexture" | "viewportLinearDepth" | "viewportMipTexture" | "viewportSharedTexture" | "perspectiveDepthToViewZ" | "orthographicDepthToViewZ" | "viewZToPerspectiveDepth" | "viewZToOrthographicDepth" | "viewZToReversedPerspectiveDepth" | "viewZToReversedOrthographicDepth" | "linearDepth" | "cdl" | "directionToFaceDirection" | "negateOnBackSide" | "workingLuminanceCoefficients" | "colorSpaceToWorking" | "workingToColorSpace" | "convertColorSpace" | "logarithmicDepthToViewZ" | "viewZToLogarithmicDepth" | "projectionDepth" | "toneMappingExposure" | "screenDPR" | "viewportOpaqueMipTexture" | "passTexture" | "tangentLocal" | "bitangentLocal" | "tangentView" | "bitangentView" | "TBNViewMatrix" | "remap" | "remapClamp" | "rotateUV" | "oscSine" | "oscSquare" | "oscTriangle" | "oscSawtooth" | "checker" | "matcapUV" | "spritesheetUV" | "posterize" | "Switch" | "sRGBTransferOETF" | "sRGBTransferEOTF" | "unpremultiplyAlpha" | "linearToneMapping" | "reinhardToneMapping" | "cineonToneMapping" | "acesFilmicToneMapping" | "agxToneMapping" | "neutralToneMapping" | "blendBurn" | "blendDodge" | "blendScreen" | "blendOverlay" | "tangentWorld" | "bitangentWorld" | "colorPrimaries" | "renderOutput" | "workgroupArray" | "storageStore" | "atomicResult" | "workgroupBarrier" | "storageBarrier" | "textureBarrier" | "clusteredLights" | "clusterDiagnostics" | "shadowPositionWorld" | "getDistanceAttenuation" | "BasicShadowFilter" | "PCFShadowFilter" | "BasicPointShadowFilter" | "PointShadowFilter" | "VSMShadowFilter" | "cascadeVisibility" | "directPointLight" | "lightingContext" | "mx_add" | "mx_subtract" | "mx_multiply" | "mx_divide" | "mx_modulo" | "mx_power" | "mx_safepower" | "mx_atan2" | "mx_contrast" | "mx_invert" | "mx_ifgreater" | "mx_ifgreatereq" | "mx_ifequal" | "mx_timer" | "mx_frame" | "mx_separate" | "mx_rgbtohsv" | "mx_hsvtorgb" | "mx_srgb_texture_to_lin_rec709" | "mx_rotate2d" | "mx_rotate3d" | "mx_transform_uv" | "mx_place2d" | "mx_ramplr" | "mx_ramptb" | "mx_ramp4" | "mx_smoothstep" | "mx_aastep" | "mx_splitlr" | "mx_splittb" | "mx_heighttonormal" | "mx_noise_float" | "mx_noise_vec3" | "mx_noise_vec4" | "mx_cell_noise_float" | "mx_cell_noise_vec3" | "mx_fractal_noise_float_2d" | "mx_fractal_noise_float" | "mx_fractal_noise_vec2" | "mx_fractal_noise_vec3" | "mx_fractal_noise_vec4" | "mx_worley_noise_float" | "mx_worley_noise_float_2d" | "mx_worley_noise_float_3d" | "mx_worley_noise_vec2" | "mx_worley_noise_vec3" | "mx_worley_noise_vec3_style" | "mx_unifiednoise2d" | "mx_unifiednoise3d" | "D_GGX" | "D_GGX_Anisotropic" | "V_GGX_SmithCorrelated" | "V_GGX_SmithCorrelated_Anisotropic" | "F_Schlick" | "Schlick_to_F0" | "BRDF_GGX" | "BRDF_Lambert" | "BRDF_Sheen" | "BRDF_EON" | "createOperationRegistry" | "hexTileSample")[], "cubeTexture", "texture3D", "textureSize", "textureLoad", "overloadingFn"];
+export declare const TSL_SUPPORTED_NAMES: readonly ["positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "time", "cameraPosition", "uniform", "uniformCell", "uniformArray", "texture", "waterRefraction", "color", "float", "int", "bool", "vec2", "vec3", "vec4", "add", "sub", "mul", "div", "mod", "mix", "smoothstep", "clamp", "pow", "abs", "min", "max", "dot", "cross", "normalize", "length", "distance", "sin", "cos", "tan", "fract", "floor", "ceil", "sign", "sqrt", "exp", "log", "step", "atan2", "saturate", "oneMinus", "negate", "select", "lessThan", "greaterThan", "lessThanEqual", "greaterThanEqual", "equal", "notEqual", "and", "or", "not", "translator", "Fn", "If", "Loop", "floatBitsToInt", "intBitsToFloat", ...("shadow" | "ambientOcclusion" | "cache" | "increment" | "decrement" | "toneMapping" | "uint" | "array" | "luminance" | "storage" | "depth" | "uv3" | "equals" | "transformDirection" | "inverse" | "range" | "all" | "skinning" | "viewport" | "context" | "wgsl" | "glsl" | "mat4" | "premultiplyAlpha" | "blendColor" | "code" | "output" | "difference" | "hue" | "saturation" | "xor" | "round" | "expression" | "exp2" | "pass" | "struct" | "lights" | "fog" | "normalMap" | "any" | "storageLoad" | "call" | "noise" | "lightProbeGrid" | "dFdx" | "dFdy" | "modInt" | "bitAnd" | "bitOr" | "bitXor" | "shiftLeft" | "shiftRight" | "bitNot" | "hash" | "compute" | "mat3" | "bvec3" | "bvec4" | "bvec2" | "ivec3" | "ivec4" | "ivec2" | "uvec3" | "uvec4" | "uvec2" | "mat2" | "mat3x4" | "mat3x2" | "mat4x3" | "mat4x2" | "mat2x3" | "mat2x4" | "asin" | "acos" | "sinh" | "cosh" | "tanh" | "radians" | "degrees" | "log2" | "inverseSqrt" | "inversesqrt" | "trunc" | "fwidth" | "transpose" | "reflect" | "faceForward" | "faceforward" | "atan" | "determinant" | "refract" | "floatBitsToUint" | "uintBitsToFloat" | "sceneLightCount" | "sceneAmbient" | "sceneDiffuse" | "sceneSpecular" | "instanceIndex" | "viewportUV" | "atomicStore" | "atomicLoad" | "atomicAdd" | "atomicSub" | "atomicMax" | "atomicMin" | "atomicAnd" | "atomicOr" | "atomicXor" | "atomicExchange" | "atomicCompareExchangeWeak" | "textureStore" | "varying" | "vertexIndex" | "instanceMatrix" | "instanceColor" | "sceneLight" | "grayscale" | "vibrance" | "raymarch" | "pointShadow" | "frameContext" | "gain" | "cameraWorldMatrix" | "cameraViewMatrix" | "depthPass" | "mrt" | "vertexColor" | "property" | "modelViewProjection" | "rotate" | "storageTexture" | "curlNoise" | "bumpMap" | "modelViewMatrix" | "materialColor" | "materialOpacity" | "materialEmissive" | "materialRoughness" | "materialMetalness" | "materialNormal" | "materialAO" | "materialIOR" | "materialSpecularIntensity" | "materialSpecularColor" | "materialClearcoat" | "materialClearcoatRoughness" | "materialSheen" | "materialSheenRoughness" | "materialIridescence" | "materialIridescenceIOR" | "materialIridescenceThickness" | "materialAnisotropy" | "materialTransmission" | "materialThickness" | "materialAttenuationDistance" | "materialAttenuationColor" | "materialDispersion" | "materialShininess" | "materialSpecular" | "modelWorldMatrix" | "modelNormalMatrix" | "cameraProjectionMatrix" | "screenCoordinate" | "screenSize" | "frontFacing" | "tangentGeometry" | "asinh" | "acosh" | "atanh" | "packHalf2x16" | "unpackHalf2x16" | "packSnorm2x16" | "unpackSnorm2x16" | "packUnorm2x16" | "unpackUnorm2x16" | "packUnorm4x8" | "unpackUnorm4x8" | "packSnorm4x8" | "unpackSnorm4x8" | "countOneBits" | "countLeadingZeros" | "countTrailingZeros" | "PI2" | "pack4xI8" | "pack4xI8Clamp" | "pack4xU8" | "pack4xU8Clamp" | "unpack4xI8" | "unpack4xU8" | "dot4I8Packed" | "dot4U8Packed" | "transformNormalByViewMatrix" | "transformNormalByInverseViewMatrix" | "bitcast" | "triNoise3D" | "incrementBefore" | "decrementBefore" | "incrementAfter" | "decrementAfter" | "parabola" | "pcurve" | "sinc" | "groundedSkybox" | "rNoise" | "taaJitter" | "softParticleFade" | "specularBRDF" | "cbrt" | "reciprocal" | "pow2" | "pow3" | "pow4" | "lengthSq" | "rand" | "bayer" | "voronoiNoise" | "mixElement" | "stepElement" | "smoothstepElement" | "PI" | "TWO_PI" | "HALF_PI" | "EPSILON" | "INFINITY" | "cameraNear" | "cameraFar" | "reflectVector" | "reflectView" | "refractVector" | "refractView" | "viewportTexture" | "modelWorldMatrixInverse" | "modelDirection" | "objectPosition" | "objectScale" | "objectDirection" | "objectWorldMatrix" | "bitangentGeometry" | "morphReference" | "modelPosition" | "modelScale" | "cameraProjectionMatrixInverse" | "cameraNormalMatrix" | "positionView" | "positionViewDirection" | "positionWorldDirection" | "positionGeometry" | "normalView" | "normalGeometry" | "screenUV" | "viewportCoordinate" | "viewportSize" | "fragmentDepth" | "cameraDepth" | "faceDirection" | "outputStruct" | "defineFunction" | "triplanarTexture" | "bypass" | "isolate" | "Break" | "Continue" | "Discard" | "Return" | "varyingProperty" | "Var" | "Const" | "equirectUV" | "pmremTexture" | "shapeCircle" | "rangeFogFactor" | "densityFogFactor" | "exponentialHeightFogFactor" | "glslFn" | "wgslFn" | "LTC_Uv" | "LTC_ClippedSphereFormFactor" | "LTC_EdgeVectorFormFactor" | "LTC_Evaluate" | "LTC_Evaluate_Volume" | "EON_DirectionalAlbedo" | "js" | "toonOutlinePass" | "viewportDepthTexture" | "viewportLinearDepth" | "viewportMipTexture" | "viewportSharedTexture" | "perspectiveDepthToViewZ" | "orthographicDepthToViewZ" | "viewZToPerspectiveDepth" | "viewZToOrthographicDepth" | "viewZToReversedPerspectiveDepth" | "viewZToReversedOrthographicDepth" | "linearDepth" | "cdl" | "directionToFaceDirection" | "negateOnBackSide" | "workingLuminanceCoefficients" | "colorSpaceToWorking" | "workingToColorSpace" | "convertColorSpace" | "logarithmicDepthToViewZ" | "viewZToLogarithmicDepth" | "projectionDepth" | "toneMappingExposure" | "screenDPR" | "viewportOpaqueMipTexture" | "passTexture" | "tangentLocal" | "bitangentLocal" | "tangentView" | "bitangentView" | "TBNViewMatrix" | "remap" | "remapClamp" | "rotateUV" | "oscSine" | "oscSquare" | "oscTriangle" | "oscSawtooth" | "checker" | "matcapUV" | "spritesheetUV" | "posterize" | "Switch" | "sRGBTransferOETF" | "sRGBTransferEOTF" | "unpremultiplyAlpha" | "linearToneMapping" | "reinhardToneMapping" | "cineonToneMapping" | "acesFilmicToneMapping" | "agxToneMapping" | "neutralToneMapping" | "blendBurn" | "blendDodge" | "blendScreen" | "blendOverlay" | "tangentWorld" | "bitangentWorld" | "colorPrimaries" | "renderOutput" | "workgroupArray" | "storageStore" | "atomicResult" | "workgroupBarrier" | "storageBarrier" | "textureBarrier" | "clusteredLights" | "clusterDiagnostics" | "shadowPositionWorld" | "getDistanceAttenuation" | "BasicShadowFilter" | "PCFShadowFilter" | "BasicPointShadowFilter" | "PointShadowFilter" | "VSMShadowFilter" | "cascadeVisibility" | "directPointLight" | "lightingContext" | "mx_add" | "mx_subtract" | "mx_multiply" | "mx_divide" | "mx_modulo" | "mx_power" | "mx_safepower" | "mx_atan2" | "mx_contrast" | "mx_invert" | "mx_ifgreater" | "mx_ifgreatereq" | "mx_ifequal" | "mx_timer" | "mx_frame" | "mx_separate" | "mx_rgbtohsv" | "mx_hsvtorgb" | "mx_srgb_texture_to_lin_rec709" | "mx_rotate2d" | "mx_rotate3d" | "mx_transform_uv" | "mx_place2d" | "mx_ramplr" | "mx_ramptb" | "mx_ramp4" | "mx_smoothstep" | "mx_aastep" | "mx_splitlr" | "mx_splittb" | "mx_heighttonormal" | "mx_noise_float" | "mx_noise_vec3" | "mx_noise_vec4" | "mx_cell_noise_float" | "mx_cell_noise_vec3" | "mx_fractal_noise_float_2d" | "mx_fractal_noise_float" | "mx_fractal_noise_vec2" | "mx_fractal_noise_vec3" | "mx_fractal_noise_vec4" | "mx_worley_noise_float" | "mx_worley_noise_float_2d" | "mx_worley_noise_float_3d" | "mx_worley_noise_vec2" | "mx_worley_noise_vec3" | "mx_worley_noise_vec3_style" | "mx_unifiednoise2d" | "mx_unifiednoise3d" | "D_GGX" | "D_GGX_Anisotropic" | "V_GGX_SmithCorrelated" | "V_GGX_SmithCorrelated_Anisotropic" | "F_Schlick" | "Schlick_to_F0" | "BRDF_GGX" | "BRDF_Lambert" | "BRDF_Sheen" | "BRDF_EON" | "createOperationRegistry" | "hexTileSample")[], "cubeTexture", "texture3D", "textureSize", "textureLoad", "overloadingFn"];
 /** Nested contexts inherit properties. Rebinding an inherited key shadows it only in that context. */
 interface GraphContext {
     property(name: string, input?: TslInput): TslNode;
@@ -349045,7 +349649,7 @@ declare const tslCore: {
     evaluate: typeof evaluateTsl;
     /** Aura3D 6.4.2 — Portable 3-tap Neyret/MaterialX stochastic hex-tiling TSL sampler (`vec4`). */
     hexTileSample: (tex: unknown, uvInput?: TslInput | undefined, options?: import("./hexTileSample.js").AuraHexTileSampleOptions | undefined) => ReturnType<typeof tslHexTileSample>;
-    supportedNames: readonly ["positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "time", "cameraPosition", "uniform", "uniformCell", "uniformArray", "texture", "waterRefraction", "color", "float", "int", "bool", "vec2", "vec3", "vec4", "add", "sub", "mul", "div", "mod", "mix", "smoothstep", "clamp", "pow", "abs", "min", "max", "dot", "cross", "normalize", "length", "distance", "sin", "cos", "tan", "fract", "floor", "ceil", "sign", "sqrt", "exp", "log", "step", "atan2", "saturate", "oneMinus", "negate", "select", "lessThan", "greaterThan", "lessThanEqual", "greaterThanEqual", "equal", "notEqual", "and", "or", "not", "translator", "Fn", "If", "Loop", "floatBitsToInt", "intBitsToFloat", ...("shadow" | "ambientOcclusion" | "cache" | "increment" | "decrement" | "toneMapping" | "uint" | "array" | "luminance" | "storage" | "depth" | "uv3" | "equals" | "transformDirection" | "inverse" | "range" | "all" | "skinning" | "viewport" | "context" | "mat4" | "premultiplyAlpha" | "blendColor" | "code" | "output" | "difference" | "hue" | "saturation" | "xor" | "round" | "glsl" | "wgsl" | "expression" | "exp2" | "pass" | "struct" | "lights" | "fog" | "normalMap" | "any" | "storageLoad" | "call" | "noise" | "lightProbeGrid" | "dFdx" | "dFdy" | "modInt" | "bitAnd" | "bitOr" | "bitXor" | "shiftLeft" | "shiftRight" | "bitNot" | "hash" | "compute" | "mat3" | "bvec3" | "bvec4" | "bvec2" | "ivec3" | "ivec4" | "ivec2" | "uvec3" | "uvec4" | "uvec2" | "mat2" | "mat3x4" | "mat3x2" | "mat4x3" | "mat4x2" | "mat2x3" | "mat2x4" | "asin" | "acos" | "sinh" | "cosh" | "tanh" | "radians" | "degrees" | "log2" | "inverseSqrt" | "inversesqrt" | "trunc" | "fwidth" | "transpose" | "reflect" | "faceForward" | "faceforward" | "atan" | "determinant" | "refract" | "floatBitsToUint" | "uintBitsToFloat" | "sceneLightCount" | "sceneAmbient" | "sceneDiffuse" | "sceneSpecular" | "instanceIndex" | "viewportUV" | "atomicStore" | "atomicLoad" | "atomicAdd" | "atomicSub" | "atomicMax" | "atomicMin" | "atomicAnd" | "atomicOr" | "atomicXor" | "atomicExchange" | "atomicCompareExchangeWeak" | "textureStore" | "varying" | "vertexIndex" | "instanceMatrix" | "instanceColor" | "sceneLight" | "grayscale" | "vibrance" | "raymarch" | "pointShadow" | "frameContext" | "gain" | "cameraWorldMatrix" | "cameraViewMatrix" | "depthPass" | "mrt" | "vertexColor" | "property" | "modelViewProjection" | "rotate" | "storageTexture" | "curlNoise" | "bumpMap" | "modelViewMatrix" | "materialColor" | "materialOpacity" | "materialEmissive" | "materialRoughness" | "materialMetalness" | "materialNormal" | "materialAO" | "materialIOR" | "materialSpecularIntensity" | "materialSpecularColor" | "materialClearcoat" | "materialClearcoatRoughness" | "materialSheen" | "materialSheenRoughness" | "materialIridescence" | "materialIridescenceIOR" | "materialIridescenceThickness" | "materialAnisotropy" | "materialTransmission" | "materialThickness" | "materialAttenuationDistance" | "materialAttenuationColor" | "materialDispersion" | "materialShininess" | "materialSpecular" | "modelWorldMatrix" | "modelNormalMatrix" | "cameraProjectionMatrix" | "screenCoordinate" | "screenSize" | "frontFacing" | "tangentGeometry" | "asinh" | "acosh" | "atanh" | "packHalf2x16" | "unpackHalf2x16" | "packSnorm2x16" | "unpackSnorm2x16" | "packUnorm2x16" | "unpackUnorm2x16" | "packUnorm4x8" | "unpackUnorm4x8" | "packSnorm4x8" | "unpackSnorm4x8" | "countOneBits" | "countLeadingZeros" | "countTrailingZeros" | "PI2" | "pack4xI8" | "pack4xI8Clamp" | "pack4xU8" | "pack4xU8Clamp" | "unpack4xI8" | "unpack4xU8" | "dot4I8Packed" | "dot4U8Packed" | "transformNormalByViewMatrix" | "transformNormalByInverseViewMatrix" | "bitcast" | "triNoise3D" | "incrementBefore" | "decrementBefore" | "incrementAfter" | "decrementAfter" | "parabola" | "pcurve" | "sinc" | "groundedSkybox" | "rNoise" | "taaJitter" | "softParticleFade" | "specularBRDF" | "cbrt" | "reciprocal" | "pow2" | "pow3" | "pow4" | "lengthSq" | "rand" | "bayer" | "voronoiNoise" | "mixElement" | "stepElement" | "smoothstepElement" | "PI" | "TWO_PI" | "HALF_PI" | "EPSILON" | "INFINITY" | "cameraNear" | "cameraFar" | "reflectVector" | "reflectView" | "refractVector" | "refractView" | "viewportTexture" | "modelWorldMatrixInverse" | "modelDirection" | "objectPosition" | "objectScale" | "objectDirection" | "objectWorldMatrix" | "bitangentGeometry" | "morphReference" | "modelPosition" | "modelScale" | "cameraProjectionMatrixInverse" | "cameraNormalMatrix" | "positionView" | "positionViewDirection" | "positionWorldDirection" | "positionGeometry" | "normalView" | "normalGeometry" | "screenUV" | "viewportCoordinate" | "viewportSize" | "fragmentDepth" | "cameraDepth" | "faceDirection" | "outputStruct" | "defineFunction" | "triplanarTexture" | "bypass" | "isolate" | "Break" | "Continue" | "Discard" | "Return" | "varyingProperty" | "Var" | "Const" | "equirectUV" | "pmremTexture" | "shapeCircle" | "rangeFogFactor" | "densityFogFactor" | "exponentialHeightFogFactor" | "glslFn" | "wgslFn" | "LTC_Uv" | "LTC_ClippedSphereFormFactor" | "LTC_EdgeVectorFormFactor" | "LTC_Evaluate" | "LTC_Evaluate_Volume" | "EON_DirectionalAlbedo" | "js" | "toonOutlinePass" | "viewportDepthTexture" | "viewportLinearDepth" | "viewportMipTexture" | "viewportSharedTexture" | "perspectiveDepthToViewZ" | "orthographicDepthToViewZ" | "viewZToPerspectiveDepth" | "viewZToOrthographicDepth" | "viewZToReversedPerspectiveDepth" | "viewZToReversedOrthographicDepth" | "linearDepth" | "cdl" | "directionToFaceDirection" | "negateOnBackSide" | "workingLuminanceCoefficients" | "colorSpaceToWorking" | "workingToColorSpace" | "convertColorSpace" | "logarithmicDepthToViewZ" | "viewZToLogarithmicDepth" | "projectionDepth" | "toneMappingExposure" | "screenDPR" | "viewportOpaqueMipTexture" | "passTexture" | "tangentLocal" | "bitangentLocal" | "tangentView" | "bitangentView" | "TBNViewMatrix" | "remap" | "remapClamp" | "rotateUV" | "oscSine" | "oscSquare" | "oscTriangle" | "oscSawtooth" | "checker" | "matcapUV" | "spritesheetUV" | "posterize" | "Switch" | "sRGBTransferOETF" | "sRGBTransferEOTF" | "unpremultiplyAlpha" | "linearToneMapping" | "reinhardToneMapping" | "cineonToneMapping" | "acesFilmicToneMapping" | "agxToneMapping" | "neutralToneMapping" | "blendBurn" | "blendDodge" | "blendScreen" | "blendOverlay" | "tangentWorld" | "bitangentWorld" | "colorPrimaries" | "renderOutput" | "workgroupArray" | "storageStore" | "atomicResult" | "workgroupBarrier" | "storageBarrier" | "textureBarrier" | "clusteredLights" | "clusterDiagnostics" | "shadowPositionWorld" | "getDistanceAttenuation" | "BasicShadowFilter" | "PCFShadowFilter" | "BasicPointShadowFilter" | "PointShadowFilter" | "VSMShadowFilter" | "cascadeVisibility" | "directPointLight" | "lightingContext" | "mx_add" | "mx_subtract" | "mx_multiply" | "mx_divide" | "mx_modulo" | "mx_power" | "mx_safepower" | "mx_atan2" | "mx_contrast" | "mx_invert" | "mx_ifgreater" | "mx_ifgreatereq" | "mx_ifequal" | "mx_timer" | "mx_frame" | "mx_separate" | "mx_rgbtohsv" | "mx_hsvtorgb" | "mx_srgb_texture_to_lin_rec709" | "mx_rotate2d" | "mx_rotate3d" | "mx_transform_uv" | "mx_place2d" | "mx_ramplr" | "mx_ramptb" | "mx_ramp4" | "mx_smoothstep" | "mx_aastep" | "mx_splitlr" | "mx_splittb" | "mx_heighttonormal" | "mx_noise_float" | "mx_noise_vec3" | "mx_noise_vec4" | "mx_cell_noise_float" | "mx_cell_noise_vec3" | "mx_fractal_noise_float_2d" | "mx_fractal_noise_float" | "mx_fractal_noise_vec2" | "mx_fractal_noise_vec3" | "mx_fractal_noise_vec4" | "mx_worley_noise_float" | "mx_worley_noise_float_2d" | "mx_worley_noise_float_3d" | "mx_worley_noise_vec2" | "mx_worley_noise_vec3" | "mx_worley_noise_vec3_style" | "mx_unifiednoise2d" | "mx_unifiednoise3d" | "D_GGX" | "D_GGX_Anisotropic" | "V_GGX_SmithCorrelated" | "V_GGX_SmithCorrelated_Anisotropic" | "F_Schlick" | "Schlick_to_F0" | "BRDF_GGX" | "BRDF_Lambert" | "BRDF_Sheen" | "BRDF_EON" | "createOperationRegistry" | "hexTileSample")[], "cubeTexture", "texture3D", "textureSize", "textureLoad", "overloadingFn"];
+    supportedNames: readonly ["positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "time", "cameraPosition", "uniform", "uniformCell", "uniformArray", "texture", "waterRefraction", "color", "float", "int", "bool", "vec2", "vec3", "vec4", "add", "sub", "mul", "div", "mod", "mix", "smoothstep", "clamp", "pow", "abs", "min", "max", "dot", "cross", "normalize", "length", "distance", "sin", "cos", "tan", "fract", "floor", "ceil", "sign", "sqrt", "exp", "log", "step", "atan2", "saturate", "oneMinus", "negate", "select", "lessThan", "greaterThan", "lessThanEqual", "greaterThanEqual", "equal", "notEqual", "and", "or", "not", "translator", "Fn", "If", "Loop", "floatBitsToInt", "intBitsToFloat", ...("shadow" | "ambientOcclusion" | "cache" | "increment" | "decrement" | "toneMapping" | "uint" | "array" | "luminance" | "storage" | "depth" | "uv3" | "equals" | "transformDirection" | "inverse" | "range" | "all" | "skinning" | "viewport" | "context" | "wgsl" | "glsl" | "mat4" | "premultiplyAlpha" | "blendColor" | "code" | "output" | "difference" | "hue" | "saturation" | "xor" | "round" | "expression" | "exp2" | "pass" | "struct" | "lights" | "fog" | "normalMap" | "any" | "storageLoad" | "call" | "noise" | "lightProbeGrid" | "dFdx" | "dFdy" | "modInt" | "bitAnd" | "bitOr" | "bitXor" | "shiftLeft" | "shiftRight" | "bitNot" | "hash" | "compute" | "mat3" | "bvec3" | "bvec4" | "bvec2" | "ivec3" | "ivec4" | "ivec2" | "uvec3" | "uvec4" | "uvec2" | "mat2" | "mat3x4" | "mat3x2" | "mat4x3" | "mat4x2" | "mat2x3" | "mat2x4" | "asin" | "acos" | "sinh" | "cosh" | "tanh" | "radians" | "degrees" | "log2" | "inverseSqrt" | "inversesqrt" | "trunc" | "fwidth" | "transpose" | "reflect" | "faceForward" | "faceforward" | "atan" | "determinant" | "refract" | "floatBitsToUint" | "uintBitsToFloat" | "sceneLightCount" | "sceneAmbient" | "sceneDiffuse" | "sceneSpecular" | "instanceIndex" | "viewportUV" | "atomicStore" | "atomicLoad" | "atomicAdd" | "atomicSub" | "atomicMax" | "atomicMin" | "atomicAnd" | "atomicOr" | "atomicXor" | "atomicExchange" | "atomicCompareExchangeWeak" | "textureStore" | "varying" | "vertexIndex" | "instanceMatrix" | "instanceColor" | "sceneLight" | "grayscale" | "vibrance" | "raymarch" | "pointShadow" | "frameContext" | "gain" | "cameraWorldMatrix" | "cameraViewMatrix" | "depthPass" | "mrt" | "vertexColor" | "property" | "modelViewProjection" | "rotate" | "storageTexture" | "curlNoise" | "bumpMap" | "modelViewMatrix" | "materialColor" | "materialOpacity" | "materialEmissive" | "materialRoughness" | "materialMetalness" | "materialNormal" | "materialAO" | "materialIOR" | "materialSpecularIntensity" | "materialSpecularColor" | "materialClearcoat" | "materialClearcoatRoughness" | "materialSheen" | "materialSheenRoughness" | "materialIridescence" | "materialIridescenceIOR" | "materialIridescenceThickness" | "materialAnisotropy" | "materialTransmission" | "materialThickness" | "materialAttenuationDistance" | "materialAttenuationColor" | "materialDispersion" | "materialShininess" | "materialSpecular" | "modelWorldMatrix" | "modelNormalMatrix" | "cameraProjectionMatrix" | "screenCoordinate" | "screenSize" | "frontFacing" | "tangentGeometry" | "asinh" | "acosh" | "atanh" | "packHalf2x16" | "unpackHalf2x16" | "packSnorm2x16" | "unpackSnorm2x16" | "packUnorm2x16" | "unpackUnorm2x16" | "packUnorm4x8" | "unpackUnorm4x8" | "packSnorm4x8" | "unpackSnorm4x8" | "countOneBits" | "countLeadingZeros" | "countTrailingZeros" | "PI2" | "pack4xI8" | "pack4xI8Clamp" | "pack4xU8" | "pack4xU8Clamp" | "unpack4xI8" | "unpack4xU8" | "dot4I8Packed" | "dot4U8Packed" | "transformNormalByViewMatrix" | "transformNormalByInverseViewMatrix" | "bitcast" | "triNoise3D" | "incrementBefore" | "decrementBefore" | "incrementAfter" | "decrementAfter" | "parabola" | "pcurve" | "sinc" | "groundedSkybox" | "rNoise" | "taaJitter" | "softParticleFade" | "specularBRDF" | "cbrt" | "reciprocal" | "pow2" | "pow3" | "pow4" | "lengthSq" | "rand" | "bayer" | "voronoiNoise" | "mixElement" | "stepElement" | "smoothstepElement" | "PI" | "TWO_PI" | "HALF_PI" | "EPSILON" | "INFINITY" | "cameraNear" | "cameraFar" | "reflectVector" | "reflectView" | "refractVector" | "refractView" | "viewportTexture" | "modelWorldMatrixInverse" | "modelDirection" | "objectPosition" | "objectScale" | "objectDirection" | "objectWorldMatrix" | "bitangentGeometry" | "morphReference" | "modelPosition" | "modelScale" | "cameraProjectionMatrixInverse" | "cameraNormalMatrix" | "positionView" | "positionViewDirection" | "positionWorldDirection" | "positionGeometry" | "normalView" | "normalGeometry" | "screenUV" | "viewportCoordinate" | "viewportSize" | "fragmentDepth" | "cameraDepth" | "faceDirection" | "outputStruct" | "defineFunction" | "triplanarTexture" | "bypass" | "isolate" | "Break" | "Continue" | "Discard" | "Return" | "varyingProperty" | "Var" | "Const" | "equirectUV" | "pmremTexture" | "shapeCircle" | "rangeFogFactor" | "densityFogFactor" | "exponentialHeightFogFactor" | "glslFn" | "wgslFn" | "LTC_Uv" | "LTC_ClippedSphereFormFactor" | "LTC_EdgeVectorFormFactor" | "LTC_Evaluate" | "LTC_Evaluate_Volume" | "EON_DirectionalAlbedo" | "js" | "toonOutlinePass" | "viewportDepthTexture" | "viewportLinearDepth" | "viewportMipTexture" | "viewportSharedTexture" | "perspectiveDepthToViewZ" | "orthographicDepthToViewZ" | "viewZToPerspectiveDepth" | "viewZToOrthographicDepth" | "viewZToReversedPerspectiveDepth" | "viewZToReversedOrthographicDepth" | "linearDepth" | "cdl" | "directionToFaceDirection" | "negateOnBackSide" | "workingLuminanceCoefficients" | "colorSpaceToWorking" | "workingToColorSpace" | "convertColorSpace" | "logarithmicDepthToViewZ" | "viewZToLogarithmicDepth" | "projectionDepth" | "toneMappingExposure" | "screenDPR" | "viewportOpaqueMipTexture" | "passTexture" | "tangentLocal" | "bitangentLocal" | "tangentView" | "bitangentView" | "TBNViewMatrix" | "remap" | "remapClamp" | "rotateUV" | "oscSine" | "oscSquare" | "oscTriangle" | "oscSawtooth" | "checker" | "matcapUV" | "spritesheetUV" | "posterize" | "Switch" | "sRGBTransferOETF" | "sRGBTransferEOTF" | "unpremultiplyAlpha" | "linearToneMapping" | "reinhardToneMapping" | "cineonToneMapping" | "acesFilmicToneMapping" | "agxToneMapping" | "neutralToneMapping" | "blendBurn" | "blendDodge" | "blendScreen" | "blendOverlay" | "tangentWorld" | "bitangentWorld" | "colorPrimaries" | "renderOutput" | "workgroupArray" | "storageStore" | "atomicResult" | "workgroupBarrier" | "storageBarrier" | "textureBarrier" | "clusteredLights" | "clusterDiagnostics" | "shadowPositionWorld" | "getDistanceAttenuation" | "BasicShadowFilter" | "PCFShadowFilter" | "BasicPointShadowFilter" | "PointShadowFilter" | "VSMShadowFilter" | "cascadeVisibility" | "directPointLight" | "lightingContext" | "mx_add" | "mx_subtract" | "mx_multiply" | "mx_divide" | "mx_modulo" | "mx_power" | "mx_safepower" | "mx_atan2" | "mx_contrast" | "mx_invert" | "mx_ifgreater" | "mx_ifgreatereq" | "mx_ifequal" | "mx_timer" | "mx_frame" | "mx_separate" | "mx_rgbtohsv" | "mx_hsvtorgb" | "mx_srgb_texture_to_lin_rec709" | "mx_rotate2d" | "mx_rotate3d" | "mx_transform_uv" | "mx_place2d" | "mx_ramplr" | "mx_ramptb" | "mx_ramp4" | "mx_smoothstep" | "mx_aastep" | "mx_splitlr" | "mx_splittb" | "mx_heighttonormal" | "mx_noise_float" | "mx_noise_vec3" | "mx_noise_vec4" | "mx_cell_noise_float" | "mx_cell_noise_vec3" | "mx_fractal_noise_float_2d" | "mx_fractal_noise_float" | "mx_fractal_noise_vec2" | "mx_fractal_noise_vec3" | "mx_fractal_noise_vec4" | "mx_worley_noise_float" | "mx_worley_noise_float_2d" | "mx_worley_noise_float_3d" | "mx_worley_noise_vec2" | "mx_worley_noise_vec3" | "mx_worley_noise_vec3_style" | "mx_unifiednoise2d" | "mx_unifiednoise3d" | "D_GGX" | "D_GGX_Anisotropic" | "V_GGX_SmithCorrelated" | "V_GGX_SmithCorrelated_Anisotropic" | "F_Schlick" | "Schlick_to_F0" | "BRDF_GGX" | "BRDF_Lambert" | "BRDF_Sheen" | "BRDF_EON" | "createOperationRegistry" | "hexTileSample")[], "cubeTexture", "texture3D", "textureSize", "textureLoad", "overloadingFn"];
     sceneLightCount: TslNode;
     clusteredLights(maximum: number, response: (light: ReturnType<(slot: number) => {
         readonly direction: TslNode;
@@ -349990,8 +350594,9 @@ export declare const shadows: {
     readonly contact: typeof unifiedContactShadow;
     /**
      * Virtual shadow maps for the sun: a page-snapped camera clipmap rendered page by page where receivers need it.
-     * For large, mostly still scenes. Each moving caster redraws the pages it touches on every level, so with many moving
-     * or animated casters it is slower than the default cascades. `enabled: false` keeps the node and uses the cascades.
+     * Each moving caster redraws only the pages it touches, once per level, and the coarse levels refresh moving casters
+     * every few frames. Add the builder itself to the scene or to a running app (`app.nodes.add`); its `postPass` only
+     * copies the frame. `enabled: false` keeps the node and uses the cascades.
      */
     readonly vsm: typeof shadowsVsm;
     /** Local-light (spot, point, rect) shadow atlas budget and tile sizes; over-budget lights are reported. */
@@ -352342,8 +352947,8 @@ export declare function withColdStartLook(snapshot: AuraSceneSnapshot, animation
 
 ## @aura3d/engine/ecs
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=35629a4f047b11d5a59681b881d52753aacd65308a4169642ff329d33e22893d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/engine@6.5.2#contents-sha256=5e049e4aefc67565de3d674ba670e07c0bd540a7d0b28b3e9704a8524b2fbda9`
 
 ### Export conditions
 
@@ -353009,8 +353614,8 @@ export declare class CameraSystem implements System {
 
 ## @aura3d/engine/editor-runtime
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=35629a4f047b11d5a59681b881d52753aacd65308a4169642ff329d33e22893d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/engine@6.5.2#contents-sha256=5e049e4aefc67565de3d674ba670e07c0bd540a7d0b28b3e9704a8524b2fbda9`
 
 ### Export conditions
 
@@ -355591,8 +356196,8 @@ export declare class TransformCommand implements Command {
 
 ## @aura3d/engine/game
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=35629a4f047b11d5a59681b881d52753aacd65308a4169642ff329d33e22893d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/engine@6.5.2#contents-sha256=5e049e4aefc67565de3d674ba670e07c0bd540a7d0b28b3e9704a8524b2fbda9`
 
 ### Export conditions
 
@@ -356759,6 +357364,7 @@ export { edgesParityMesh } from "./geometry/Edges.js";
 export type { EdgesInput } from "./geometry/Edges.js";
 export { wireframeParityMesh, wireframeStrokeGeometry, type WireframeStrokeGeometry } from "./geometry/Wireframe.js";
 export { wireframeGeometryBuildCount, wireframeGeometryFor, wireframeLineIndices } from "./geometry/WireframeGeometry.js";
+export { applyMaterialOpacityState, setMaterialOpacityState, type MaterialOpacityState } from "./forward/OpacityState.js";
 export { MATERIAL_WIREFRAME_PARAM, materialDrawsWireframe, setMaterialWireframe, wireframeRenderItem } from "./forward/WireframeDraw.js";
 export type { WireframeInput } from "./geometry/Wireframe.js";
 export { InstanceBuffer } from "./resources/InstanceBuffer.js";
@@ -357112,6 +357718,9 @@ export { RESIDENT_PARTICLE_CAMERA, ResidentGPUParticleRenderer, residentLifecycl
 export type { ResidentGPUParticleOptions, ResidentParticleCPUPhases, ResidentParticleFrame, ResidentParticlePacingControl } from "./effects/ResidentGPUParticleRenderer.js";
 import "./lanes/prd01.js";
 export * from "./contracts/index.js";
+export { generateProgram } from "./program/generateProgram.js";
+export { ensureMaterialLobes } from "./materials/ensureMaterialLobes.js";
+export { prepareProbeSky } from "./probes/prepareProbeSky.js";
 export * from "./lane-exports/index.js";
 export { DIRECT_MULTISCATTER_UNIFORM, directMultiscatterModel, setDirectMultiscatterModel, type DirectMultiscatterModel } from "./program/directMultiscatter.js";
 export { neutralToneCurve, setNeutralToneCurve, type NeutralToneCurve } from "./output/neutralToneCurve.js";
@@ -364333,6 +364942,7 @@ export declare function hasForwardDrawHooks(): boolean;
 export interface ReplayProofMemo {
     readonly geometries: WeakMap<Geometry, boolean>;
     readonly pooledGeometries: WeakMap<Geometry, boolean>;
+    readonly pooledPrototypes: WeakMap<object, boolean>;
     readonly materials: WeakMap<object, boolean>;
     readonly materialTextures: WeakMap<object, boolean>;
     readonly passLightMaterials: WeakMap<object, boolean>;
@@ -366763,6 +367373,24 @@ export declare function releaseWireframeGeometry(source: Geometry): void;
 //# sourceMappingURL=WireframeGeometry.d.ts.map
 ```
 
+### `./dist/rendering/forward/OpacityState.d.ts`
+
+```ts
+import type { Material, RenderState } from "../Material.js";
+/** The render state a material has at a given model opacity: blended below 1, its own state at 1. */
+export type MaterialOpacityState = (opacity: number) => Partial<RenderState>;
+/** Registers how `material` blends at each model opacity. The glTF loader calls this for the materials it creates. */
+export declare function setMaterialOpacityState(material: Material, state: MaterialOpacityState): void;
+/**
+ * Switches a loaded material between its opaque and its blended state when its model opacity crosses 1. A material
+ * without a registered state is left alone. Returns true when the state changed.
+ */
+export declare function applyMaterialOpacityState(material: Material, opacity: number): boolean;
+/** Runs `draw` with the state `material` had before its last blend switch. False when it has not switched. */
+export declare function withPreviousOpacityState(material: Material, draw: () => void): boolean;
+//# sourceMappingURL=OpacityState.d.ts.map
+```
+
 ### `./dist/rendering/forward/WireframeDraw.d.ts`
 
 ```ts
@@ -367084,6 +367712,8 @@ export interface GenerateProgramOptions {
     readonly onDegradation?: (degradation: ProgramDegradation) => void;
 }
 export declare function registerProgramWgslEmitter(emitter: (features: ProgramFeatures) => GeneratedProgram): void;
+/** The BRDF without the rough-diffuse model in the light loop (`PROGRAM_LAMBERT_FEATURE`): that model is exactly 1 there. */
+export declare const LAMBERT_BRDF_GLSL: string;
 export declare function isBuiltinGeneratedWgsl(program: GeneratedProgram): boolean;
 /** Real C-02 program generation (PRD-01 §6.4). Flags may be omitted: feature bits then resolve no contributors. */
 export declare function generateProgramImpl(features: ProgramFeatures, options?: GenerateProgramOptions): GeneratedProgram;
@@ -367348,6 +367978,14 @@ import type { MaterialExtensionFeature, ProgramFeatures } from "../contracts/pro
 import type { MaterialFeatureContext } from "../contracts/materialLobes.js";
 type FeatureRecord = Omit<ProgramFeatures, "lights" | "shadows" | "environment" | "fog" | "pass" | "target" | "backgroundCoverage">;
 export declare const PHYSICAL_GEOMETRY_TANGENT_FEATURE = "prd04.geometryTangent";
+/**
+ * Lit material without diffuse roughness or retroreflection: the program leaves the rough-diffuse model out of its light
+ * loop. Only a shortcut: a program without this bit shades such a material the same. The forward pass and its warm-up set
+ * it per draw; a material's own record never carries it.
+ */
+export declare const PROGRAM_LAMBERT_FEATURE = "a3d.lambert";
+/** True when the material has no diffuse roughness and no retroreflection (`PROGRAM_LAMBERT_FEATURE`). */
+export declare const plainDiffuse: (material: Pick<Material, "getParameter">) => boolean;
 /** Select masking from the effective per-draw parameter, including an
  * instance override. Blend remains a separate mode; an authored mask stays a
  * mask even when its live cutoff is zero. */
@@ -384811,6 +385449,11 @@ type StockFrameFeedKind = "vfx" | "atmosphere";
 export declare function registerStockFrameFeed<T extends object>(feed: T, kind: StockFrameFeedKind, owner: object, validate: () => boolean): T;
 export declare function stockFrameFeedOwner(feed: unknown, kind: StockFrameFeedKind): object | null;
 export declare function registerFrameContributor(contributor: FrameContributor): () => void;
+/**
+ * @internal Register a built-in contributor that is also exported. An app that registers the same object itself, which
+ * it had to do before the renderer did, takes the registration over instead of failing as a duplicate.
+ */
+export declare function registerReplaceableFrameContributor(contributor: FrameContributor): void;
 export declare function frameContributors(flags: QrFlags): readonly FrameContributor[];
 /** Presence without reading contributor metadata or invoking provider accessors. */
 export declare function hasRegisteredFrameContributors(): boolean;
@@ -386294,6 +386937,64 @@ export declare function xrDepthFragment(format: "luminance-alpha" | "float32" | 
 //# sourceMappingURL=XRDepth.d.ts.map
 ```
 
+### `./dist/rendering/program/generateProgram.d.ts`
+
+```ts
+import { type GeneratedProgram, type ProgramFeatures } from "../contracts/program.js";
+/**
+ * Generate the shader sources of one program variant. This is the contract's `generateProgram` with the generator
+ * installed on first use: a bundler drops the import that installs it for an unbundled app.
+ */
+export declare function generateProgram(features: ProgramFeatures): GeneratedProgram;
+//# sourceMappingURL=generateProgram.d.ts.map
+```
+
+### `./dist/rendering/materials/ensureMaterialLobes.d.ts`
+
+```ts
+/** Loads and registers the physical material lobes for code that is about to need them. */
+/**
+ * Register the physical material lobes: clearcoat, sheen, transmission, volume, specular, IOR, iridescence, anisotropy,
+ * dispersion and the rest, with the shader features and the scene capture they draw with. They sit in a module of their
+ * own that is fetched on the first call, so a bundled app that draws none of them does not download them.
+ *
+ * `Renderer.create()` with the materials feature on and `createGLTFRenderResources()` for a file that uses one already
+ * do this. Call it yourself only when you construct `new Renderer(...)` directly or read `materialLobes()` before either
+ * has run. Repeated calls share one load.
+ *
+ * @example
+ * ```ts
+ * import { allMaterialLobes, ensureMaterialLobes } from "@aura3d/rendering";
+ *
+ * await ensureMaterialLobes();
+ * console.log(allMaterialLobes().some((lobe) => lobe.id === "clearcoat")); // true
+ * ```
+ */
+export declare function ensureMaterialLobes(): Promise<void>;
+//# sourceMappingURL=ensureMaterialLobes.d.ts.map
+```
+
+### `./dist/rendering/probes/prepareProbeSky.d.ts`
+
+```ts
+/** Loads the sky drawn into reflection-probe faces. */
+/**
+ * Load the sky pass that `renderer.renderProbeFace(..., { sky })` draws. `@aura3d/engine` loads it with its sky and
+ * atmosphere effects. An app that uses `@aura3d/rendering` on its own awaits this before the first capture that asks
+ * for a sky; without it that capture has no sky and the renderer says so in the console.
+ *
+ * @example
+ * ```ts
+ * import { prepareProbeSky } from "@aura3d/rendering";
+ *
+ * await prepareProbeSky();
+ * // renderer.renderProbeFace(scene, 0, target, viewProjection, { sky });
+ * ```
+ */
+export declare function prepareProbeSky(): Promise<void>;
+//# sourceMappingURL=prepareProbeSky.d.ts.map
+```
+
 ### `./dist/rendering/lane-exports/index.d.ts`
 
 ```ts
@@ -387431,6 +388132,8 @@ interface CascadeCasterCullEntry {
     readonly hy: number;
     readonly hz: number;
     readonly footprintRadius: number;
+    /** The depth program bends it with the wind every frame. */
+    readonly wind?: true;
 }
 /**
  * Quality-tier sub-texel shadow caster diameter threshold `k`:
@@ -388346,6 +389049,17 @@ export type ContactShadowLightInput = {
     readonly kind: "local";
     readonly position: readonly [number, number, number];
 };
+/** The space a spot or point light can reach, as forward lighting attenuates it (zero past `range` and outside the cone). */
+export interface ContactLightVolume {
+    readonly position: readonly [number, number, number];
+    /** Infinity for a light without a range. */
+    readonly range: number;
+    /** Spot lights: unit travel direction and outer half-angle in radians. */
+    readonly cone?: {
+        readonly direction: readonly [number, number, number];
+        readonly halfAngle: number;
+    };
+}
 /** Upper bound on marched lights per mask: the clustered forward path's per-tile light capacity. */
 export declare const MAX_CONTACT_SHADOW_LIGHTS = 64;
 /** Atlas layout of a mask holding `lightCount` lights (four per RGBA layer, layers in a near-square grid). */
@@ -388365,6 +389079,11 @@ export interface ContactShadowPassInput {
      * `MAX_CONTACT_SHADOW_LIGHTS`. Absent: `[{ kind: "directional", direction: sunDirection }]`.
      */
     readonly lights?: readonly ContactShadowLightInput[];
+    /**
+     * By slot: the space each light reaches. A pixel outside a spot's cone skips that light's march, because forward
+     * lighting never reads the channel there. A slot without one is marched everywhere.
+     */
+    readonly lightVolumes?: readonly (ContactLightVolume | undefined)[];
     /** Steps for local (spot/point) lights; defaults to `options.steps`. The directional march always uses `options.steps`. */
     readonly localSteps?: number;
     readonly camera: {
@@ -388509,6 +389228,8 @@ export interface ContactShadowMaskAtlasLayout {
 }
 /** `u_prd02ContactLights`: one vec4 per slot (direction toward with w 0, or position with w 1); unused slots w = -1. */
 export declare function packContactLights(lights: readonly ContactShadowLightInput[]): Float32Array;
+/** `u_prd02ContactVolumes`: each slot's spot cone, or a vector every receiver passes. */
+export declare function packContactVolumes(volumes: readonly (ContactLightVolume | undefined)[] | undefined): Float32Array;
 //# sourceMappingURL=ContactShadowPass.d.ts.map
 ```
 
@@ -388516,9 +389237,10 @@ export declare function packContactLights(lights: readonly ContactShadowLightInp
 
 ```ts
 import { type FrameContributorContext, type FrameContributor } from "../contracts/frameGraph.js";
-import { type ContactShadowLightInput, type ContactShadowOptions } from "./ContactShadowPass.js";
+import { type ContactLightVolume, type ContactShadowLightInput, type ContactShadowOptions } from "./ContactShadowPass.js";
 import { type RenderItem } from "../ForwardPass.js";
 import type { AuraQualityTier } from "../contracts/quality.js";
+import { itemWorldBounds } from "../shadows/DirectionalCascadeFitter.js";
 import type { RayTracedSunShadowConfig } from "../contracts/shadows.js";
 export declare const CONTACT_SHADOWS_SUB_FLAG = "A3D_QR_LIGHTING_CONTACT";
 interface ContactShadowsDiagnostics {
@@ -388576,7 +389298,31 @@ export declare const CONTACT_SHADOW_LOCAL_STEPS: Readonly<Record<AuraQualityTier
 export interface ContactShadowMarchedLight {
     readonly source: object;
     readonly input: ContactShadowLightInput;
+    /** Spot and point lights with a bounded volume: where forward lighting can receive this light. Absent: anywhere. */
+    readonly volume?: ContactLightVolume;
 }
+/** Where a blocker can sit relative to a lit receiver (`contactBlockerReach`). */
+export interface ContactBlockerReach {
+    /** World distance a blocker can sit in front of a march point, along the view ray. */
+    readonly toward: number;
+    /** World size of two mask texels per unit of distance from the camera: the depth is read from the nearest texel. */
+    readonly texel: number;
+    readonly eye: readonly [number, number, number];
+}
+/**
+ * False when none of the marched lights can use the item in the mask. A light adds nothing to a surface outside its
+ * volume, so that surface's own mask value is never read. A march point runs from a lit receiver toward the light, so
+ * it stays inside the volume, and its blocker sits in front of it on the same view ray: moving the item away from the
+ * camera by at most `reach.toward` must bring it into the volume. The cone test looks for a plane between the two; it
+ * keeps an item it cannot separate. Skinned, morphed and unbounded items always count as reached.
+ * @internal Exported for unit tests.
+ */
+export declare function contactDepthItemReached(item: RenderItem, volumes: readonly ContactLightVolume[], reach: ContactBlockerReach, known?: ReturnType<typeof itemWorldBounds>): boolean;
+/**
+ * A blocker sits less than twice the march length nearer in view depth than the march point it hides.
+ * @internal Exported for unit tests.
+ */
+export declare function contactBlockerReach(contactLength: number, viewProjection: ArrayLike<number>, eye: readonly number[], maskWidth: number, maskHeight: number): ContactBlockerReach | undefined;
 /**
  * Lights marched into the mask, in slot order: shadow-casting directional lights first, then spot and point casters,
  * each group in collection order (stable frame to frame). `lights: "sun"` keeps the directional ones only. At most
@@ -388611,7 +389357,9 @@ export declare const CONTACT_DEPTH_NEAR_FIELD_LENGTHS = 64;
  * screen scale of the projection's x and y rows, so it over-estimates the projected length in every direction.
  * @internal Exported for unit tests.
  */
-export declare function contactDepthItemRelevant(item: RenderItem, viewProjection: ArrayLike<number>, maskWidth: number, maskHeight: number, contactLength: number): boolean;
+export declare function contactDepthItemRelevant(item: RenderItem, viewProjection: ArrayLike<number>, maskWidth: number, maskHeight: number, contactLength: number, 
+/** `itemWorldBounds(item)` when the caller has it already. */
+known?: ReturnType<typeof itemWorldBounds>): boolean;
 /**
  * Orthographic cameras do not always say so: the frame camera's `projection` defaults to "perspective" when the scene
  * camera has no such field (OrthographicCamera has none), which on the first GPU orthographic run left the mask at all
@@ -389953,6 +390701,8 @@ export declare function cpuLinearGradePasses(passes: readonly RendererPostProces
  */
 export declare function postV2SeamDeclineReason(deviceKind: string, postprocess: RendererPostProcessOptions, passes: readonly RendererPostProcessPassPlan[], sourceIsHdr: boolean): string | null;
 export declare function postprocessRequiresDepthTexture(postprocess: RendererPostProcessOptions, postScopeId?: object): boolean;
+/** True when this frame reads the view's reactive surface: the TAA resolve, or a custom pass with a `reactive` input. */
+export declare function postReadsReactive(postprocess: RendererPostProcessOptions, postScopeId?: object): boolean;
 export declare function defaultPostprocessTargetFormat(device: RenderDevice, postprocess: RendererPostProcessOptions): Extract<RenderTargetDescriptor["format"], "rgba8" | "rgba16f" | "rgba32f">;
 /**
  * Keep v2 scene color in a float target until the native linear output conversion.
@@ -392341,7 +393091,86 @@ export declare function packFogVolumes(volumes: readonly Prd07FogVolume[]): Floa
 ```ts
 /** The shader source shipped in 5.8.1. */
 export declare const PRD07_FOG_CHUNK_GLSL: "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\nuniform vec4 u_fogNoise;        // atmosphere.volumetric.noise: scale (1/m), strength, 0, 0 — strength 0 (unbound) = off\nuniform vec3 u_fogNoiseOffset;  // wind · speed · t (m)\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\n// Value noise shared bit-for-bit with the froxel inject pass (a3dVolNoise) and its CPU mirror volumetricValueNoise.\nuint a3dFogNoiseHash(uint xIn) {\n  uint x = xIn + 0x6d2b79f5u;\n  uint t = (x ^ (x >> 15u)) * (1u | x);\n  t = (t + ((t ^ (t >> 7u)) * (61u | t))) ^ t;\n  return t ^ (t >> 14u);\n}\nfloat a3dFogNoiseLattice(ivec3 cell) {\n  ivec3 c = cell & ivec3(255);\n  return float(a3dFogNoiseHash(uint((c.x * 3) ^ (c.y * 7) ^ (c.z * 13)))) * (1.0 / 4294967296.0);\n}\nfloat a3dFogValueNoise(vec3 p) {\n  ivec3 ip = ivec3(floor(p));\n  vec3 fp = fract(p);\n  vec3 u = fp * fp * (3.0 - 2.0 * fp);\n  float x00 = mix(a3dFogNoiseLattice(ip), a3dFogNoiseLattice(ip + ivec3(1, 0, 0)), u.x);\n  float x10 = mix(a3dFogNoiseLattice(ip + ivec3(0, 1, 0)), a3dFogNoiseLattice(ip + ivec3(1, 1, 0)), u.x);\n  float x01 = mix(a3dFogNoiseLattice(ip + ivec3(0, 0, 1)), a3dFogNoiseLattice(ip + ivec3(1, 0, 1)), u.x);\n  float x11 = mix(a3dFogNoiseLattice(ip + ivec3(0, 1, 1)), a3dFogNoiseLattice(ip + ivec3(1, 1, 1)), u.x);\n  return mix(mix(x00, x10, u.y), mix(x01, x11, u.y), u.z);\n}\n// Analytic fog density noise: the froxel medium multiplier averaged over 4 midpoints of the view ray (CPU twin\n// analyticFogNoiseFactor). 1 when no noise is bound.\nfloat a3dFogNoiseFactor(vec3 c, vec3 v, float d) {\n  if (u_fogNoise.y <= 0.0 || d <= 0.0) return 1.0;\n  float sum = 0.0;\n  for (int i = 0; i < 4; i++) {\n    vec3 p = c + v * (d * (float(i) + 0.5) * 0.25);\n    sum += max(0.0, 1.0 + (a3dFogValueNoise((p - u_fogNoiseOffset) * u_fogNoise.x) * 2.0 - 1.0) * u_fogNoise.y);\n  }\n  return sum * 0.25;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid → unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 — verbatim a3dEnvironmentFogFactor over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  vec3 noiseRay = worldPosition - u_cameraPosition;\n  float noiseDistance = length(noiseRay);\n  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, noiseRay / max(noiseDistance, 1e-5), noiseDistance);\n  return clamp(factor * heightMultiplier * fogNoiseK, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * d\n            : (u_fogMode == 3.0) ? (u_fogA.x * d) * (u_fogA.x * d) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, v, d);\n  float f = (u_fogMode == 4.0) ? clamp(clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0) * fogNoiseK, 0.0, 1.0) : 1.0 - exp(-tau * fogNoiseK);\n  return min(f, u_fogB.y);\n}\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) {                  // stable entry point (PRD 10)\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { float len = length(r); vec3 T = exp(-u_fogAbsorption * len * a3dFogNoiseFactor(u_cameraPosition, r / max(len, 1e-5), len)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (§8.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\n#endif // A3D_PRD07_FOG_CHUNK\n";
-export declare const PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL: "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\nuniform vec4 u_fogNoise;        // atmosphere.volumetric.noise: scale (1/m), strength, 0, 0 — strength 0 (unbound) = off\nuniform vec3 u_fogNoiseOffset;  // wind · speed · t (m)\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\n// Value noise shared bit-for-bit with the froxel inject pass (a3dVolNoise) and its CPU mirror volumetricValueNoise.\nuint a3dFogNoiseHash(uint xIn) {\n  uint x = xIn + 0x6d2b79f5u;\n  uint t = (x ^ (x >> 15u)) * (1u | x);\n  t = (t + ((t ^ (t >> 7u)) * (61u | t))) ^ t;\n  return t ^ (t >> 14u);\n}\nfloat a3dFogNoiseLattice(ivec3 cell) {\n  ivec3 c = cell & ivec3(255);\n  return float(a3dFogNoiseHash(uint((c.x * 3) ^ (c.y * 7) ^ (c.z * 13)))) * (1.0 / 4294967296.0);\n}\nfloat a3dFogValueNoise(vec3 p) {\n  ivec3 ip = ivec3(floor(p));\n  vec3 fp = fract(p);\n  vec3 u = fp * fp * (3.0 - 2.0 * fp);\n  float x00 = mix(a3dFogNoiseLattice(ip), a3dFogNoiseLattice(ip + ivec3(1, 0, 0)), u.x);\n  float x10 = mix(a3dFogNoiseLattice(ip + ivec3(0, 1, 0)), a3dFogNoiseLattice(ip + ivec3(1, 1, 0)), u.x);\n  float x01 = mix(a3dFogNoiseLattice(ip + ivec3(0, 0, 1)), a3dFogNoiseLattice(ip + ivec3(1, 0, 1)), u.x);\n  float x11 = mix(a3dFogNoiseLattice(ip + ivec3(0, 1, 1)), a3dFogNoiseLattice(ip + ivec3(1, 1, 1)), u.x);\n  return mix(mix(x00, x10, u.y), mix(x01, x11, u.y), u.z);\n}\n// Analytic fog density noise: the froxel medium multiplier averaged over 4 midpoints of the view ray (CPU twin\n// analyticFogNoiseFactor). 1 when no noise is bound.\nfloat a3dFogNoiseFactor(vec3 c, vec3 v, float d) {\n  if (u_fogNoise.y <= 0.0 || d <= 0.0) return 1.0;\n  float sum = 0.0;\n  for (int i = 0; i < 4; i++) {\n    vec3 p = c + v * (d * (float(i) + 0.5) * 0.25);\n    sum += max(0.0, 1.0 + (a3dFogValueNoise((p - u_fogNoiseOffset) * u_fogNoise.x) * 2.0 - 1.0) * u_fogNoise.y);\n  }\n  return sum * 0.25;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid → unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 — distance-based fog over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  vec3 noiseRay = worldPosition - u_cameraPosition;\n  float noiseDistance = length(noiseRay);\n  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, noiseRay / max(noiseDistance, 1e-5), noiseDistance);\n  return clamp(factor * heightMultiplier * fogNoiseK, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float depth = viewDepth >= 0.0 && u_fogAbsorption.x < 0.5 ? viewDepth : d;\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * depth\n            : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, v, d);\n  float f = 1.0 - exp(-tau * fogNoiseK);\n  if (u_fogMode == 4.0) {\n    f = viewDepth >= 0.0 && u_fogAbsorption.y < 0.5 ? smoothstep(u_fogNear, u_fogFar, depth)\n      : clamp((depth - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);\n    f = clamp(f * fogNoiseK, 0.0, 1.0);\n  }\n  return min(f, u_fogB.y);\n}\n\nfloat a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { float len = length(r); vec3 T = exp(-u_fogAbsorption * len * a3dFogNoiseFactor(u_cameraPosition, r / max(len, 1e-5), len)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (§8.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos, viewDepth);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }\n#endif // A3D_PRD07_FOG_CHUNK\n";
+export declare const PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL: `
+#ifndef A3D_PRD07_FOG_CHUNK
+#define A3D_PRD07_FOG_CHUNK
+#ifndef A3D_MAX_FOG_VOLUMES
+#define A3D_MAX_FOG_VOLUMES 8
+#endif
+uniform vec4 u_fogA;   // \u03C3_d, \u03C3_h, b, h0 \u2014 mode 6: density, heightFalloff, heightReference, legacyMode
+uniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g \u2014 mode 6: near, far, maxOpacity, 0
+// #880: the C-02 generator's fog_default chunk already declares u_fogColor
+// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted
+// before feature declarations, so share it instead of redeclaring.
+#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)
+${string}float a3dLegacyFogFactor(vec3 worldPosition) {
+  // u_fogMode == 6.0 \u2014 distance-based fog over the aliased slots.
+  float distanceToCamera = length(u_cameraPosition - worldPosition);
+  float factor = 0.0;
+  float legacyMode = u_fogA.w;
+  if (legacyMode < 1.5) {
+    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);
+  } else if (legacyMode < 2.5) {
+    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);
+  } else {
+    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;
+    factor = 1.0 - exp(-(scaledDensity * scaledDensity));
+  }
+  float heightMultiplier = u_fogA.y > 0.0
+    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)
+    : 1.0;
+  vec3 noiseRay = worldPosition - u_cameraPosition;
+  float noiseDistance = length(noiseRay);
+  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, noiseRay / max(noiseDistance, 1e-5), noiseDistance);
+  return clamp(factor * heightMultiplier * fogNoiseK, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);
+}
+
+float a3dFogAmount(vec3 worldPos, float viewDepth) {
+  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);
+  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);
+  float depth = viewDepth >= 0.0 && u_fogAbsorption.x < 0.5 ? viewDepth : d;
+  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)
+            : (u_fogMode == 2.0) ? u_fogA.x * depth
+            : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;
+  tau += a3dFogVolumesTau(u_cameraPosition, v, d);
+  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, v, d);
+  float f = 1.0 - exp(-tau * fogNoiseK);
+  if (u_fogMode == 4.0) {
+    f = viewDepth >= 0.0 && u_fogAbsorption.y < 0.5 ? smoothstep(u_fogNear, u_fogFar, depth)
+      : clamp((depth - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);
+    f = clamp(f * fogNoiseK, 0.0, 1.0);
+  }
+  return min(f, u_fogB.y);
+}
+
+float a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }
+
+vec3 a3dFogInscatter(vec3 v) {
+  float g = u_fogB.w; float mu = dot(v, u_sunDirection);
+  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));
+  return u_fogColor + u_sunColor * hg * u_fogB.z;
+}
+
+vec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {
+  if (u_fogMode == 0.0) return color;
+  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);
+  if (u_fogMode == 5.0) { float len = length(r); vec3 T = exp(-u_fogAbsorption * len * a3dFogNoiseFactor(u_cameraPosition, r / max(len, 1e-5), len)); return color * T + u_fogColor * (1.0 - T); }
+#if defined(FOG_VOLUMETRIC)
+  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()
+  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel
+  // volume is composited there by VolumetricFogPass apply (\u00A78.7).
+  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance
+  color = color * s.a + s.rgb;                                 // near part from the volume
+#endif
+  float f = a3dFogAmount(worldPos, viewDepth);
+  // Mode 6 (legacy parity): the legacy formula has no sun inscatter \u2014 u_fogB.z
+  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.
+  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);
+  return mix(color, fogged, f);
+}
+vec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }
+#endif // A3D_PRD07_FOG_CHUNK
+`;
 export declare const PRD07_FOG_SHADER_MARKER = "a3d_prd07_fog_v2";
 /**
  * #880 / T0-05 — `fragment:fog` call chunk (statements only, inside `main()`).
@@ -414254,11 +415083,11 @@ export {};
 ### `./dist/assets/JSONAssetLoaders.d.ts`
 
 ```ts
-import { AnimationClip } from "../animation/asset-runtime.js";
+import type { AnimationClip } from "../animation/browser-index.js";
 import type { Geometry } from "../rendering/index.js";
 import { type FileLoaderOptions } from "./FileLoader.js";
 import { parseGeometry } from "./GeometryJSONParser.js";
-declare function parseClips(input: unknown): AnimationClip[];
+import { parseClips } from "./ClipJSONParser.js";
 /** Returns one clip per document entry. External key times use fps, explicit durations are in seconds. */
 export declare const clips: {
     parse: typeof parseClips;
@@ -414269,7 +415098,6 @@ export declare const geometry: {
     parse: typeof parseGeometry;
     load(url: string, options?: FileLoaderOptions): Promise<Geometry>;
 };
-export {};
 //# sourceMappingURL=JSONAssetLoaders.d.ts.map
 ```
 
@@ -414345,7 +415173,7 @@ import type { Material } from "../rendering/index.js";
 import { Scene, type SceneNode } from "../scene/index.js";
 import type { AnimationClip } from "../animation/browser-index.js";
 type ObjectDocumentClipParser = (entry: unknown) => AnimationClip;
-/** Register the full `@aura3d/animation` clip parser when `JSONAssetLoaders` is loaded. */
+/** Replace the parser `loadObjectDocument` uses for the document's animation clips. */
 export declare function registerObjectDocumentClipParser(parser: ObjectDocumentClipParser): void;
 type RecordJSON = Record<string, unknown>;
 export interface ObjectSceneAsset {
@@ -427527,6 +428355,8 @@ import type { AuraScreenshot } from "../nodes/types.js";
  * backing size; calling screenshot() (toDataURL, a full GPU readback + PNG
  * encode) on every diagnostics() call owned ~85-95 % of READY time.
  */
+/** @internal The mounted renderer's own report and the app's live messages, read by a render worker's app wrapper. */
+export declare const AURA_APP_RENDERER_REPORT: unique symbol;
 export declare const AURA_APP_CANVAS: unique symbol;
 /** Canvas of an app created by createAuraApp, without any readback. */
 export declare function appCanvasOf(app: object): HTMLCanvasElement | undefined;
@@ -447104,13 +447934,34 @@ export declare const solar: {
 ```ts
 import type { AuraPrimitiveOptions, AuraPrimitiveNode } from "./types.js";
 import type { AuraCustomGeometrySpec, AuraText3DOptions } from "../RootGeometry.js";
-import type { LoadedFont, SdfFontAtlas, SdfTextOcclusionPolicy, SdfTextStyle, TextDirection } from "../../../rendering/index.js";
+import type { DynamicSdfTextOptions, LoadedFont, SdfFontAtlas, SdfTextLayoutOptions, SdfTextOcclusionPolicy, SdfTextStyle, TextDirection } from "../../../rendering/index.js";
 import { AuraNodeBuilder } from "./builder.js";
 type TextDescriptor = NonNullable<AuraPrimitiveNode["text3D"]>;
+type LiveTextOptions = {
+    readonly kind: "font";
+    readonly options: DynamicSdfTextOptions;
+    readonly accessibleLabel?: string | false;
+} | {
+    readonly kind: "builtin";
+    readonly options: SdfTextLayoutOptions;
+    readonly extrusion: AuraText3DOptions;
+    readonly accessibleLabel?: string | false;
+};
 /** Reject shader and material features that the text texture compiler cannot apply. */
 export declare function assertSdfTextMaterialSupported(spec: AuraPrimitiveNode["material"]): void;
 /** Reshape a retained font-backed or explicitly opted-in built-in descriptor. */
 export declare function reshapeWorldTextDescriptor(previous: TextDescriptor, text: string): TextDescriptor;
+/**
+ * What `setText` needs to reshape a text node, as plain data for a render worker: the authoring options behind a built-in
+ * shared-atlas descriptor. A loaded font is shaped on the page, which then sends the shaped descriptor.
+ */
+export declare function exportLiveText(descriptor: TextDescriptor): Extract<LiveTextOptions, {
+    kind: "builtin";
+}> | undefined;
+/** Worker side of {@link exportLiveText}. */
+export declare function importLiveText(descriptor: TextDescriptor, retained: ReturnType<typeof exportLiveText>): void;
+/** Worker side: `run` (a `setText` call) takes the descriptor the page shaped with its loaded font. */
+export declare function withShapedText<T>(descriptor: TextDescriptor, run: () => T): T;
 /** Lazily rebuild the opted-in built-in fallback with its original extrusion intent. */
 export declare function createLiveBuiltinTextFallbackGeometry(descriptor: TextDescriptor): AuraCustomGeometrySpec;
 export declare function rootSdfFontAtlas(): SdfFontAtlas;
@@ -453110,6 +453961,11 @@ export declare function parseAuraColorSrgb(color: AuraColorInput): readonly [num
 export declare function parseAuraColorLinear(color: AuraColorInput): readonly [number, number, number, number];
 /** Linear-light RGBA — delegates to {@link parseAuraColorLinear}, preserving wide-gamut linear Rec.709 coordinates. */
 export declare function parseAuraColor(color: AuraColorInput): readonly [number, number, number, number];
+/**
+ * Linear colour of a `material.basic` uniform authored before this parser loaded: `value` was read through an sRGB canvas, so
+ * a `css` colour outside sRGB gets its own coordinates back. A value changed since then is returned as it is.
+ */
+export declare function unclippedUniformColor(value: unknown, css: unknown): unknown;
 //# sourceMappingURL=color.d.ts.map
 ```
 
@@ -456968,6 +457824,10 @@ interface RuntimePostEffectState {
 export type RuntimePostOverrides = Map<string, RuntimePostEffectState>;
 /** Test hook: forgets the canvas-less runtime overrides (per-canvas stores go with their canvas). */
 export declare function resetRuntimePostOverrides(): void;
+/** Check a runtime post write without applying it; a worker app's page rejects a bad name or field at the call. */
+export declare function checkRuntimePostEffect(name: string, patch: Parameters<typeof writeRuntimePostEffect>[2], enabled: boolean | undefined): void;
+/** Validates and merges one `setEffect` / `setEffectEnabled` call into `store`. */
+declare function writeRuntimePostEffect(store: RuntimePostOverrides, name: string, patch: Record<string, number | string | boolean | number[] | readonly string[]> | undefined, enabled: boolean | undefined): void;
 /**
  * Applies the runtime post overrides (`app.post.setEffect` /
  * `setEffectEnabled`) to a flattened node list: patched effects get their
@@ -462786,6 +463646,7 @@ export type PhysicsSnapshot = {
     readonly stats: PhysicsStepStats;
 };
 export declare class PhysicsWorld {
+    #private;
     readonly gravity: [number, number, number];
     readonly fixedDelta: number;
     private readonly solverIterations;
@@ -462877,6 +463738,13 @@ export declare class PhysicsWorld {
     private createRapierJoint;
     private synchronizeRapierJoints;
     private stepProduction;
+    /**
+     * A body moved and put to sleep stays asleep where it was put. The solver wakes a body whose contacts end, and here
+     * they end only because it was moved away: it would fall from its new place, and once falling freely it never sleeps
+     * again and its speed sets the substep count of every later step. A moving body touching it at the new place still
+     * wakes it. Returns whether the solver had woken the body.
+     */
+    private keepParkedBodyAsleep;
     private planContinuousCollisionStep;
     private earliestTimeOfImpact;
     private assertContinuousCollisionPlan;
@@ -484454,7 +485322,7 @@ declare function bool(value: boolean | TslNode): TslNode;
 /** `color("#rrggbb")`, `color(r, g, b)` or `color(grey)` → vec3 as authored (no colour-space conversion). */
 declare function color(...args: [string] | [number] | [number, number, number]): TslNode;
 /** Every name in the supported subset (also the codemod's and docs' source of truth). */
-export declare const TSL_SUPPORTED_NAMES: readonly ["positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "time", "cameraPosition", "uniform", "uniformCell", "uniformArray", "texture", "waterRefraction", "color", "float", "int", "bool", "vec2", "vec3", "vec4", "add", "sub", "mul", "div", "mod", "mix", "smoothstep", "clamp", "pow", "abs", "min", "max", "dot", "cross", "normalize", "length", "distance", "sin", "cos", "tan", "fract", "floor", "ceil", "sign", "sqrt", "exp", "log", "step", "atan2", "saturate", "oneMinus", "negate", "select", "lessThan", "greaterThan", "lessThanEqual", "greaterThanEqual", "equal", "notEqual", "and", "or", "not", "translator", "Fn", "If", "Loop", "floatBitsToInt", "intBitsToFloat", ...("shadow" | "ambientOcclusion" | "cache" | "increment" | "decrement" | "toneMapping" | "uint" | "array" | "luminance" | "storage" | "depth" | "uv3" | "equals" | "transformDirection" | "inverse" | "range" | "all" | "skinning" | "viewport" | "context" | "mat4" | "premultiplyAlpha" | "blendColor" | "code" | "output" | "difference" | "hue" | "saturation" | "xor" | "round" | "glsl" | "wgsl" | "expression" | "exp2" | "pass" | "struct" | "lights" | "fog" | "normalMap" | "any" | "storageLoad" | "call" | "noise" | "lightProbeGrid" | "dFdx" | "dFdy" | "modInt" | "bitAnd" | "bitOr" | "bitXor" | "shiftLeft" | "shiftRight" | "bitNot" | "hash" | "compute" | "mat3" | "bvec3" | "bvec4" | "bvec2" | "ivec3" | "ivec4" | "ivec2" | "uvec3" | "uvec4" | "uvec2" | "mat2" | "mat3x4" | "mat3x2" | "mat4x3" | "mat4x2" | "mat2x3" | "mat2x4" | "asin" | "acos" | "sinh" | "cosh" | "tanh" | "radians" | "degrees" | "log2" | "inverseSqrt" | "inversesqrt" | "trunc" | "fwidth" | "transpose" | "reflect" | "faceForward" | "faceforward" | "atan" | "determinant" | "refract" | "floatBitsToUint" | "uintBitsToFloat" | "sceneLightCount" | "sceneAmbient" | "sceneDiffuse" | "sceneSpecular" | "instanceIndex" | "viewportUV" | "atomicStore" | "atomicLoad" | "atomicAdd" | "atomicSub" | "atomicMax" | "atomicMin" | "atomicAnd" | "atomicOr" | "atomicXor" | "atomicExchange" | "atomicCompareExchangeWeak" | "textureStore" | "varying" | "vertexIndex" | "instanceMatrix" | "instanceColor" | "sceneLight" | "grayscale" | "vibrance" | "raymarch" | "pointShadow" | "frameContext" | "gain" | "cameraWorldMatrix" | "cameraViewMatrix" | "depthPass" | "mrt" | "vertexColor" | "property" | "modelViewProjection" | "rotate" | "storageTexture" | "curlNoise" | "bumpMap" | "modelViewMatrix" | "materialColor" | "materialOpacity" | "materialEmissive" | "materialRoughness" | "materialMetalness" | "materialNormal" | "materialAO" | "materialIOR" | "materialSpecularIntensity" | "materialSpecularColor" | "materialClearcoat" | "materialClearcoatRoughness" | "materialSheen" | "materialSheenRoughness" | "materialIridescence" | "materialIridescenceIOR" | "materialIridescenceThickness" | "materialAnisotropy" | "materialTransmission" | "materialThickness" | "materialAttenuationDistance" | "materialAttenuationColor" | "materialDispersion" | "materialShininess" | "materialSpecular" | "modelWorldMatrix" | "modelNormalMatrix" | "cameraProjectionMatrix" | "screenCoordinate" | "screenSize" | "frontFacing" | "tangentGeometry" | "asinh" | "acosh" | "atanh" | "packHalf2x16" | "unpackHalf2x16" | "packSnorm2x16" | "unpackSnorm2x16" | "packUnorm2x16" | "unpackUnorm2x16" | "packUnorm4x8" | "unpackUnorm4x8" | "packSnorm4x8" | "unpackSnorm4x8" | "countOneBits" | "countLeadingZeros" | "countTrailingZeros" | "PI2" | "pack4xI8" | "pack4xI8Clamp" | "pack4xU8" | "pack4xU8Clamp" | "unpack4xI8" | "unpack4xU8" | "dot4I8Packed" | "dot4U8Packed" | "transformNormalByViewMatrix" | "transformNormalByInverseViewMatrix" | "bitcast" | "triNoise3D" | "incrementBefore" | "decrementBefore" | "incrementAfter" | "decrementAfter" | "parabola" | "pcurve" | "sinc" | "groundedSkybox" | "rNoise" | "taaJitter" | "softParticleFade" | "specularBRDF" | "cbrt" | "reciprocal" | "pow2" | "pow3" | "pow4" | "lengthSq" | "rand" | "bayer" | "voronoiNoise" | "mixElement" | "stepElement" | "smoothstepElement" | "PI" | "TWO_PI" | "HALF_PI" | "EPSILON" | "INFINITY" | "cameraNear" | "cameraFar" | "reflectVector" | "reflectView" | "refractVector" | "refractView" | "viewportTexture" | "modelWorldMatrixInverse" | "modelDirection" | "objectPosition" | "objectScale" | "objectDirection" | "objectWorldMatrix" | "bitangentGeometry" | "morphReference" | "modelPosition" | "modelScale" | "cameraProjectionMatrixInverse" | "cameraNormalMatrix" | "positionView" | "positionViewDirection" | "positionWorldDirection" | "positionGeometry" | "normalView" | "normalGeometry" | "screenUV" | "viewportCoordinate" | "viewportSize" | "fragmentDepth" | "cameraDepth" | "faceDirection" | "outputStruct" | "defineFunction" | "triplanarTexture" | "bypass" | "isolate" | "Break" | "Continue" | "Discard" | "Return" | "varyingProperty" | "Var" | "Const" | "equirectUV" | "pmremTexture" | "shapeCircle" | "rangeFogFactor" | "densityFogFactor" | "exponentialHeightFogFactor" | "glslFn" | "wgslFn" | "LTC_Uv" | "LTC_ClippedSphereFormFactor" | "LTC_EdgeVectorFormFactor" | "LTC_Evaluate" | "LTC_Evaluate_Volume" | "EON_DirectionalAlbedo" | "js" | "toonOutlinePass" | "viewportDepthTexture" | "viewportLinearDepth" | "viewportMipTexture" | "viewportSharedTexture" | "perspectiveDepthToViewZ" | "orthographicDepthToViewZ" | "viewZToPerspectiveDepth" | "viewZToOrthographicDepth" | "viewZToReversedPerspectiveDepth" | "viewZToReversedOrthographicDepth" | "linearDepth" | "cdl" | "directionToFaceDirection" | "negateOnBackSide" | "workingLuminanceCoefficients" | "colorSpaceToWorking" | "workingToColorSpace" | "convertColorSpace" | "logarithmicDepthToViewZ" | "viewZToLogarithmicDepth" | "projectionDepth" | "toneMappingExposure" | "screenDPR" | "viewportOpaqueMipTexture" | "passTexture" | "tangentLocal" | "bitangentLocal" | "tangentView" | "bitangentView" | "TBNViewMatrix" | "remap" | "remapClamp" | "rotateUV" | "oscSine" | "oscSquare" | "oscTriangle" | "oscSawtooth" | "checker" | "matcapUV" | "spritesheetUV" | "posterize" | "Switch" | "sRGBTransferOETF" | "sRGBTransferEOTF" | "unpremultiplyAlpha" | "linearToneMapping" | "reinhardToneMapping" | "cineonToneMapping" | "acesFilmicToneMapping" | "agxToneMapping" | "neutralToneMapping" | "blendBurn" | "blendDodge" | "blendScreen" | "blendOverlay" | "tangentWorld" | "bitangentWorld" | "colorPrimaries" | "renderOutput" | "workgroupArray" | "storageStore" | "atomicResult" | "workgroupBarrier" | "storageBarrier" | "textureBarrier" | "clusteredLights" | "clusterDiagnostics" | "shadowPositionWorld" | "getDistanceAttenuation" | "BasicShadowFilter" | "PCFShadowFilter" | "BasicPointShadowFilter" | "PointShadowFilter" | "VSMShadowFilter" | "cascadeVisibility" | "directPointLight" | "lightingContext" | "mx_add" | "mx_subtract" | "mx_multiply" | "mx_divide" | "mx_modulo" | "mx_power" | "mx_safepower" | "mx_atan2" | "mx_contrast" | "mx_invert" | "mx_ifgreater" | "mx_ifgreatereq" | "mx_ifequal" | "mx_timer" | "mx_frame" | "mx_separate" | "mx_rgbtohsv" | "mx_hsvtorgb" | "mx_srgb_texture_to_lin_rec709" | "mx_rotate2d" | "mx_rotate3d" | "mx_transform_uv" | "mx_place2d" | "mx_ramplr" | "mx_ramptb" | "mx_ramp4" | "mx_smoothstep" | "mx_aastep" | "mx_splitlr" | "mx_splittb" | "mx_heighttonormal" | "mx_noise_float" | "mx_noise_vec3" | "mx_noise_vec4" | "mx_cell_noise_float" | "mx_cell_noise_vec3" | "mx_fractal_noise_float_2d" | "mx_fractal_noise_float" | "mx_fractal_noise_vec2" | "mx_fractal_noise_vec3" | "mx_fractal_noise_vec4" | "mx_worley_noise_float" | "mx_worley_noise_float_2d" | "mx_worley_noise_float_3d" | "mx_worley_noise_vec2" | "mx_worley_noise_vec3" | "mx_worley_noise_vec3_style" | "mx_unifiednoise2d" | "mx_unifiednoise3d" | "D_GGX" | "D_GGX_Anisotropic" | "V_GGX_SmithCorrelated" | "V_GGX_SmithCorrelated_Anisotropic" | "F_Schlick" | "Schlick_to_F0" | "BRDF_GGX" | "BRDF_Lambert" | "BRDF_Sheen" | "BRDF_EON" | "createOperationRegistry" | "hexTileSample")[], "cubeTexture", "texture3D", "textureSize", "textureLoad", "overloadingFn"];
+export declare const TSL_SUPPORTED_NAMES: readonly ["positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "time", "cameraPosition", "uniform", "uniformCell", "uniformArray", "texture", "waterRefraction", "color", "float", "int", "bool", "vec2", "vec3", "vec4", "add", "sub", "mul", "div", "mod", "mix", "smoothstep", "clamp", "pow", "abs", "min", "max", "dot", "cross", "normalize", "length", "distance", "sin", "cos", "tan", "fract", "floor", "ceil", "sign", "sqrt", "exp", "log", "step", "atan2", "saturate", "oneMinus", "negate", "select", "lessThan", "greaterThan", "lessThanEqual", "greaterThanEqual", "equal", "notEqual", "and", "or", "not", "translator", "Fn", "If", "Loop", "floatBitsToInt", "intBitsToFloat", ...("shadow" | "ambientOcclusion" | "cache" | "increment" | "decrement" | "toneMapping" | "uint" | "array" | "luminance" | "storage" | "depth" | "uv3" | "equals" | "transformDirection" | "inverse" | "range" | "all" | "skinning" | "viewport" | "context" | "wgsl" | "glsl" | "mat4" | "premultiplyAlpha" | "blendColor" | "code" | "output" | "difference" | "hue" | "saturation" | "xor" | "round" | "expression" | "exp2" | "pass" | "struct" | "lights" | "fog" | "normalMap" | "any" | "storageLoad" | "call" | "noise" | "lightProbeGrid" | "dFdx" | "dFdy" | "modInt" | "bitAnd" | "bitOr" | "bitXor" | "shiftLeft" | "shiftRight" | "bitNot" | "hash" | "compute" | "mat3" | "bvec3" | "bvec4" | "bvec2" | "ivec3" | "ivec4" | "ivec2" | "uvec3" | "uvec4" | "uvec2" | "mat2" | "mat3x4" | "mat3x2" | "mat4x3" | "mat4x2" | "mat2x3" | "mat2x4" | "asin" | "acos" | "sinh" | "cosh" | "tanh" | "radians" | "degrees" | "log2" | "inverseSqrt" | "inversesqrt" | "trunc" | "fwidth" | "transpose" | "reflect" | "faceForward" | "faceforward" | "atan" | "determinant" | "refract" | "floatBitsToUint" | "uintBitsToFloat" | "sceneLightCount" | "sceneAmbient" | "sceneDiffuse" | "sceneSpecular" | "instanceIndex" | "viewportUV" | "atomicStore" | "atomicLoad" | "atomicAdd" | "atomicSub" | "atomicMax" | "atomicMin" | "atomicAnd" | "atomicOr" | "atomicXor" | "atomicExchange" | "atomicCompareExchangeWeak" | "textureStore" | "varying" | "vertexIndex" | "instanceMatrix" | "instanceColor" | "sceneLight" | "grayscale" | "vibrance" | "raymarch" | "pointShadow" | "frameContext" | "gain" | "cameraWorldMatrix" | "cameraViewMatrix" | "depthPass" | "mrt" | "vertexColor" | "property" | "modelViewProjection" | "rotate" | "storageTexture" | "curlNoise" | "bumpMap" | "modelViewMatrix" | "materialColor" | "materialOpacity" | "materialEmissive" | "materialRoughness" | "materialMetalness" | "materialNormal" | "materialAO" | "materialIOR" | "materialSpecularIntensity" | "materialSpecularColor" | "materialClearcoat" | "materialClearcoatRoughness" | "materialSheen" | "materialSheenRoughness" | "materialIridescence" | "materialIridescenceIOR" | "materialIridescenceThickness" | "materialAnisotropy" | "materialTransmission" | "materialThickness" | "materialAttenuationDistance" | "materialAttenuationColor" | "materialDispersion" | "materialShininess" | "materialSpecular" | "modelWorldMatrix" | "modelNormalMatrix" | "cameraProjectionMatrix" | "screenCoordinate" | "screenSize" | "frontFacing" | "tangentGeometry" | "asinh" | "acosh" | "atanh" | "packHalf2x16" | "unpackHalf2x16" | "packSnorm2x16" | "unpackSnorm2x16" | "packUnorm2x16" | "unpackUnorm2x16" | "packUnorm4x8" | "unpackUnorm4x8" | "packSnorm4x8" | "unpackSnorm4x8" | "countOneBits" | "countLeadingZeros" | "countTrailingZeros" | "PI2" | "pack4xI8" | "pack4xI8Clamp" | "pack4xU8" | "pack4xU8Clamp" | "unpack4xI8" | "unpack4xU8" | "dot4I8Packed" | "dot4U8Packed" | "transformNormalByViewMatrix" | "transformNormalByInverseViewMatrix" | "bitcast" | "triNoise3D" | "incrementBefore" | "decrementBefore" | "incrementAfter" | "decrementAfter" | "parabola" | "pcurve" | "sinc" | "groundedSkybox" | "rNoise" | "taaJitter" | "softParticleFade" | "specularBRDF" | "cbrt" | "reciprocal" | "pow2" | "pow3" | "pow4" | "lengthSq" | "rand" | "bayer" | "voronoiNoise" | "mixElement" | "stepElement" | "smoothstepElement" | "PI" | "TWO_PI" | "HALF_PI" | "EPSILON" | "INFINITY" | "cameraNear" | "cameraFar" | "reflectVector" | "reflectView" | "refractVector" | "refractView" | "viewportTexture" | "modelWorldMatrixInverse" | "modelDirection" | "objectPosition" | "objectScale" | "objectDirection" | "objectWorldMatrix" | "bitangentGeometry" | "morphReference" | "modelPosition" | "modelScale" | "cameraProjectionMatrixInverse" | "cameraNormalMatrix" | "positionView" | "positionViewDirection" | "positionWorldDirection" | "positionGeometry" | "normalView" | "normalGeometry" | "screenUV" | "viewportCoordinate" | "viewportSize" | "fragmentDepth" | "cameraDepth" | "faceDirection" | "outputStruct" | "defineFunction" | "triplanarTexture" | "bypass" | "isolate" | "Break" | "Continue" | "Discard" | "Return" | "varyingProperty" | "Var" | "Const" | "equirectUV" | "pmremTexture" | "shapeCircle" | "rangeFogFactor" | "densityFogFactor" | "exponentialHeightFogFactor" | "glslFn" | "wgslFn" | "LTC_Uv" | "LTC_ClippedSphereFormFactor" | "LTC_EdgeVectorFormFactor" | "LTC_Evaluate" | "LTC_Evaluate_Volume" | "EON_DirectionalAlbedo" | "js" | "toonOutlinePass" | "viewportDepthTexture" | "viewportLinearDepth" | "viewportMipTexture" | "viewportSharedTexture" | "perspectiveDepthToViewZ" | "orthographicDepthToViewZ" | "viewZToPerspectiveDepth" | "viewZToOrthographicDepth" | "viewZToReversedPerspectiveDepth" | "viewZToReversedOrthographicDepth" | "linearDepth" | "cdl" | "directionToFaceDirection" | "negateOnBackSide" | "workingLuminanceCoefficients" | "colorSpaceToWorking" | "workingToColorSpace" | "convertColorSpace" | "logarithmicDepthToViewZ" | "viewZToLogarithmicDepth" | "projectionDepth" | "toneMappingExposure" | "screenDPR" | "viewportOpaqueMipTexture" | "passTexture" | "tangentLocal" | "bitangentLocal" | "tangentView" | "bitangentView" | "TBNViewMatrix" | "remap" | "remapClamp" | "rotateUV" | "oscSine" | "oscSquare" | "oscTriangle" | "oscSawtooth" | "checker" | "matcapUV" | "spritesheetUV" | "posterize" | "Switch" | "sRGBTransferOETF" | "sRGBTransferEOTF" | "unpremultiplyAlpha" | "linearToneMapping" | "reinhardToneMapping" | "cineonToneMapping" | "acesFilmicToneMapping" | "agxToneMapping" | "neutralToneMapping" | "blendBurn" | "blendDodge" | "blendScreen" | "blendOverlay" | "tangentWorld" | "bitangentWorld" | "colorPrimaries" | "renderOutput" | "workgroupArray" | "storageStore" | "atomicResult" | "workgroupBarrier" | "storageBarrier" | "textureBarrier" | "clusteredLights" | "clusterDiagnostics" | "shadowPositionWorld" | "getDistanceAttenuation" | "BasicShadowFilter" | "PCFShadowFilter" | "BasicPointShadowFilter" | "PointShadowFilter" | "VSMShadowFilter" | "cascadeVisibility" | "directPointLight" | "lightingContext" | "mx_add" | "mx_subtract" | "mx_multiply" | "mx_divide" | "mx_modulo" | "mx_power" | "mx_safepower" | "mx_atan2" | "mx_contrast" | "mx_invert" | "mx_ifgreater" | "mx_ifgreatereq" | "mx_ifequal" | "mx_timer" | "mx_frame" | "mx_separate" | "mx_rgbtohsv" | "mx_hsvtorgb" | "mx_srgb_texture_to_lin_rec709" | "mx_rotate2d" | "mx_rotate3d" | "mx_transform_uv" | "mx_place2d" | "mx_ramplr" | "mx_ramptb" | "mx_ramp4" | "mx_smoothstep" | "mx_aastep" | "mx_splitlr" | "mx_splittb" | "mx_heighttonormal" | "mx_noise_float" | "mx_noise_vec3" | "mx_noise_vec4" | "mx_cell_noise_float" | "mx_cell_noise_vec3" | "mx_fractal_noise_float_2d" | "mx_fractal_noise_float" | "mx_fractal_noise_vec2" | "mx_fractal_noise_vec3" | "mx_fractal_noise_vec4" | "mx_worley_noise_float" | "mx_worley_noise_float_2d" | "mx_worley_noise_float_3d" | "mx_worley_noise_vec2" | "mx_worley_noise_vec3" | "mx_worley_noise_vec3_style" | "mx_unifiednoise2d" | "mx_unifiednoise3d" | "D_GGX" | "D_GGX_Anisotropic" | "V_GGX_SmithCorrelated" | "V_GGX_SmithCorrelated_Anisotropic" | "F_Schlick" | "Schlick_to_F0" | "BRDF_GGX" | "BRDF_Lambert" | "BRDF_Sheen" | "BRDF_EON" | "createOperationRegistry" | "hexTileSample")[], "cubeTexture", "texture3D", "textureSize", "textureLoad", "overloadingFn"];
 /** Nested contexts inherit properties. Rebinding an inherited key shadows it only in that context. */
 interface GraphContext {
     property(name: string, input?: TslInput): TslNode;
@@ -484570,7 +485438,7 @@ declare const tslCore: {
     evaluate: typeof evaluateTsl;
     /** Aura3D 6.4.2 — Portable 3-tap Neyret/MaterialX stochastic hex-tiling TSL sampler (`vec4`). */
     hexTileSample: (tex: unknown, uvInput?: TslInput | undefined, options?: import("./hexTileSample.js").AuraHexTileSampleOptions | undefined) => ReturnType<typeof tslHexTileSample>;
-    supportedNames: readonly ["positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "time", "cameraPosition", "uniform", "uniformCell", "uniformArray", "texture", "waterRefraction", "color", "float", "int", "bool", "vec2", "vec3", "vec4", "add", "sub", "mul", "div", "mod", "mix", "smoothstep", "clamp", "pow", "abs", "min", "max", "dot", "cross", "normalize", "length", "distance", "sin", "cos", "tan", "fract", "floor", "ceil", "sign", "sqrt", "exp", "log", "step", "atan2", "saturate", "oneMinus", "negate", "select", "lessThan", "greaterThan", "lessThanEqual", "greaterThanEqual", "equal", "notEqual", "and", "or", "not", "translator", "Fn", "If", "Loop", "floatBitsToInt", "intBitsToFloat", ...("shadow" | "ambientOcclusion" | "cache" | "increment" | "decrement" | "toneMapping" | "uint" | "array" | "luminance" | "storage" | "depth" | "uv3" | "equals" | "transformDirection" | "inverse" | "range" | "all" | "skinning" | "viewport" | "context" | "mat4" | "premultiplyAlpha" | "blendColor" | "code" | "output" | "difference" | "hue" | "saturation" | "xor" | "round" | "glsl" | "wgsl" | "expression" | "exp2" | "pass" | "struct" | "lights" | "fog" | "normalMap" | "any" | "storageLoad" | "call" | "noise" | "lightProbeGrid" | "dFdx" | "dFdy" | "modInt" | "bitAnd" | "bitOr" | "bitXor" | "shiftLeft" | "shiftRight" | "bitNot" | "hash" | "compute" | "mat3" | "bvec3" | "bvec4" | "bvec2" | "ivec3" | "ivec4" | "ivec2" | "uvec3" | "uvec4" | "uvec2" | "mat2" | "mat3x4" | "mat3x2" | "mat4x3" | "mat4x2" | "mat2x3" | "mat2x4" | "asin" | "acos" | "sinh" | "cosh" | "tanh" | "radians" | "degrees" | "log2" | "inverseSqrt" | "inversesqrt" | "trunc" | "fwidth" | "transpose" | "reflect" | "faceForward" | "faceforward" | "atan" | "determinant" | "refract" | "floatBitsToUint" | "uintBitsToFloat" | "sceneLightCount" | "sceneAmbient" | "sceneDiffuse" | "sceneSpecular" | "instanceIndex" | "viewportUV" | "atomicStore" | "atomicLoad" | "atomicAdd" | "atomicSub" | "atomicMax" | "atomicMin" | "atomicAnd" | "atomicOr" | "atomicXor" | "atomicExchange" | "atomicCompareExchangeWeak" | "textureStore" | "varying" | "vertexIndex" | "instanceMatrix" | "instanceColor" | "sceneLight" | "grayscale" | "vibrance" | "raymarch" | "pointShadow" | "frameContext" | "gain" | "cameraWorldMatrix" | "cameraViewMatrix" | "depthPass" | "mrt" | "vertexColor" | "property" | "modelViewProjection" | "rotate" | "storageTexture" | "curlNoise" | "bumpMap" | "modelViewMatrix" | "materialColor" | "materialOpacity" | "materialEmissive" | "materialRoughness" | "materialMetalness" | "materialNormal" | "materialAO" | "materialIOR" | "materialSpecularIntensity" | "materialSpecularColor" | "materialClearcoat" | "materialClearcoatRoughness" | "materialSheen" | "materialSheenRoughness" | "materialIridescence" | "materialIridescenceIOR" | "materialIridescenceThickness" | "materialAnisotropy" | "materialTransmission" | "materialThickness" | "materialAttenuationDistance" | "materialAttenuationColor" | "materialDispersion" | "materialShininess" | "materialSpecular" | "modelWorldMatrix" | "modelNormalMatrix" | "cameraProjectionMatrix" | "screenCoordinate" | "screenSize" | "frontFacing" | "tangentGeometry" | "asinh" | "acosh" | "atanh" | "packHalf2x16" | "unpackHalf2x16" | "packSnorm2x16" | "unpackSnorm2x16" | "packUnorm2x16" | "unpackUnorm2x16" | "packUnorm4x8" | "unpackUnorm4x8" | "packSnorm4x8" | "unpackSnorm4x8" | "countOneBits" | "countLeadingZeros" | "countTrailingZeros" | "PI2" | "pack4xI8" | "pack4xI8Clamp" | "pack4xU8" | "pack4xU8Clamp" | "unpack4xI8" | "unpack4xU8" | "dot4I8Packed" | "dot4U8Packed" | "transformNormalByViewMatrix" | "transformNormalByInverseViewMatrix" | "bitcast" | "triNoise3D" | "incrementBefore" | "decrementBefore" | "incrementAfter" | "decrementAfter" | "parabola" | "pcurve" | "sinc" | "groundedSkybox" | "rNoise" | "taaJitter" | "softParticleFade" | "specularBRDF" | "cbrt" | "reciprocal" | "pow2" | "pow3" | "pow4" | "lengthSq" | "rand" | "bayer" | "voronoiNoise" | "mixElement" | "stepElement" | "smoothstepElement" | "PI" | "TWO_PI" | "HALF_PI" | "EPSILON" | "INFINITY" | "cameraNear" | "cameraFar" | "reflectVector" | "reflectView" | "refractVector" | "refractView" | "viewportTexture" | "modelWorldMatrixInverse" | "modelDirection" | "objectPosition" | "objectScale" | "objectDirection" | "objectWorldMatrix" | "bitangentGeometry" | "morphReference" | "modelPosition" | "modelScale" | "cameraProjectionMatrixInverse" | "cameraNormalMatrix" | "positionView" | "positionViewDirection" | "positionWorldDirection" | "positionGeometry" | "normalView" | "normalGeometry" | "screenUV" | "viewportCoordinate" | "viewportSize" | "fragmentDepth" | "cameraDepth" | "faceDirection" | "outputStruct" | "defineFunction" | "triplanarTexture" | "bypass" | "isolate" | "Break" | "Continue" | "Discard" | "Return" | "varyingProperty" | "Var" | "Const" | "equirectUV" | "pmremTexture" | "shapeCircle" | "rangeFogFactor" | "densityFogFactor" | "exponentialHeightFogFactor" | "glslFn" | "wgslFn" | "LTC_Uv" | "LTC_ClippedSphereFormFactor" | "LTC_EdgeVectorFormFactor" | "LTC_Evaluate" | "LTC_Evaluate_Volume" | "EON_DirectionalAlbedo" | "js" | "toonOutlinePass" | "viewportDepthTexture" | "viewportLinearDepth" | "viewportMipTexture" | "viewportSharedTexture" | "perspectiveDepthToViewZ" | "orthographicDepthToViewZ" | "viewZToPerspectiveDepth" | "viewZToOrthographicDepth" | "viewZToReversedPerspectiveDepth" | "viewZToReversedOrthographicDepth" | "linearDepth" | "cdl" | "directionToFaceDirection" | "negateOnBackSide" | "workingLuminanceCoefficients" | "colorSpaceToWorking" | "workingToColorSpace" | "convertColorSpace" | "logarithmicDepthToViewZ" | "viewZToLogarithmicDepth" | "projectionDepth" | "toneMappingExposure" | "screenDPR" | "viewportOpaqueMipTexture" | "passTexture" | "tangentLocal" | "bitangentLocal" | "tangentView" | "bitangentView" | "TBNViewMatrix" | "remap" | "remapClamp" | "rotateUV" | "oscSine" | "oscSquare" | "oscTriangle" | "oscSawtooth" | "checker" | "matcapUV" | "spritesheetUV" | "posterize" | "Switch" | "sRGBTransferOETF" | "sRGBTransferEOTF" | "unpremultiplyAlpha" | "linearToneMapping" | "reinhardToneMapping" | "cineonToneMapping" | "acesFilmicToneMapping" | "agxToneMapping" | "neutralToneMapping" | "blendBurn" | "blendDodge" | "blendScreen" | "blendOverlay" | "tangentWorld" | "bitangentWorld" | "colorPrimaries" | "renderOutput" | "workgroupArray" | "storageStore" | "atomicResult" | "workgroupBarrier" | "storageBarrier" | "textureBarrier" | "clusteredLights" | "clusterDiagnostics" | "shadowPositionWorld" | "getDistanceAttenuation" | "BasicShadowFilter" | "PCFShadowFilter" | "BasicPointShadowFilter" | "PointShadowFilter" | "VSMShadowFilter" | "cascadeVisibility" | "directPointLight" | "lightingContext" | "mx_add" | "mx_subtract" | "mx_multiply" | "mx_divide" | "mx_modulo" | "mx_power" | "mx_safepower" | "mx_atan2" | "mx_contrast" | "mx_invert" | "mx_ifgreater" | "mx_ifgreatereq" | "mx_ifequal" | "mx_timer" | "mx_frame" | "mx_separate" | "mx_rgbtohsv" | "mx_hsvtorgb" | "mx_srgb_texture_to_lin_rec709" | "mx_rotate2d" | "mx_rotate3d" | "mx_transform_uv" | "mx_place2d" | "mx_ramplr" | "mx_ramptb" | "mx_ramp4" | "mx_smoothstep" | "mx_aastep" | "mx_splitlr" | "mx_splittb" | "mx_heighttonormal" | "mx_noise_float" | "mx_noise_vec3" | "mx_noise_vec4" | "mx_cell_noise_float" | "mx_cell_noise_vec3" | "mx_fractal_noise_float_2d" | "mx_fractal_noise_float" | "mx_fractal_noise_vec2" | "mx_fractal_noise_vec3" | "mx_fractal_noise_vec4" | "mx_worley_noise_float" | "mx_worley_noise_float_2d" | "mx_worley_noise_float_3d" | "mx_worley_noise_vec2" | "mx_worley_noise_vec3" | "mx_worley_noise_vec3_style" | "mx_unifiednoise2d" | "mx_unifiednoise3d" | "D_GGX" | "D_GGX_Anisotropic" | "V_GGX_SmithCorrelated" | "V_GGX_SmithCorrelated_Anisotropic" | "F_Schlick" | "Schlick_to_F0" | "BRDF_GGX" | "BRDF_Lambert" | "BRDF_Sheen" | "BRDF_EON" | "createOperationRegistry" | "hexTileSample")[], "cubeTexture", "texture3D", "textureSize", "textureLoad", "overloadingFn"];
+    supportedNames: readonly ["positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "time", "cameraPosition", "uniform", "uniformCell", "uniformArray", "texture", "waterRefraction", "color", "float", "int", "bool", "vec2", "vec3", "vec4", "add", "sub", "mul", "div", "mod", "mix", "smoothstep", "clamp", "pow", "abs", "min", "max", "dot", "cross", "normalize", "length", "distance", "sin", "cos", "tan", "fract", "floor", "ceil", "sign", "sqrt", "exp", "log", "step", "atan2", "saturate", "oneMinus", "negate", "select", "lessThan", "greaterThan", "lessThanEqual", "greaterThanEqual", "equal", "notEqual", "and", "or", "not", "translator", "Fn", "If", "Loop", "floatBitsToInt", "intBitsToFloat", ...("shadow" | "ambientOcclusion" | "cache" | "increment" | "decrement" | "toneMapping" | "uint" | "array" | "luminance" | "storage" | "depth" | "uv3" | "equals" | "transformDirection" | "inverse" | "range" | "all" | "skinning" | "viewport" | "context" | "wgsl" | "glsl" | "mat4" | "premultiplyAlpha" | "blendColor" | "code" | "output" | "difference" | "hue" | "saturation" | "xor" | "round" | "expression" | "exp2" | "pass" | "struct" | "lights" | "fog" | "normalMap" | "any" | "storageLoad" | "call" | "noise" | "lightProbeGrid" | "dFdx" | "dFdy" | "modInt" | "bitAnd" | "bitOr" | "bitXor" | "shiftLeft" | "shiftRight" | "bitNot" | "hash" | "compute" | "mat3" | "bvec3" | "bvec4" | "bvec2" | "ivec3" | "ivec4" | "ivec2" | "uvec3" | "uvec4" | "uvec2" | "mat2" | "mat3x4" | "mat3x2" | "mat4x3" | "mat4x2" | "mat2x3" | "mat2x4" | "asin" | "acos" | "sinh" | "cosh" | "tanh" | "radians" | "degrees" | "log2" | "inverseSqrt" | "inversesqrt" | "trunc" | "fwidth" | "transpose" | "reflect" | "faceForward" | "faceforward" | "atan" | "determinant" | "refract" | "floatBitsToUint" | "uintBitsToFloat" | "sceneLightCount" | "sceneAmbient" | "sceneDiffuse" | "sceneSpecular" | "instanceIndex" | "viewportUV" | "atomicStore" | "atomicLoad" | "atomicAdd" | "atomicSub" | "atomicMax" | "atomicMin" | "atomicAnd" | "atomicOr" | "atomicXor" | "atomicExchange" | "atomicCompareExchangeWeak" | "textureStore" | "varying" | "vertexIndex" | "instanceMatrix" | "instanceColor" | "sceneLight" | "grayscale" | "vibrance" | "raymarch" | "pointShadow" | "frameContext" | "gain" | "cameraWorldMatrix" | "cameraViewMatrix" | "depthPass" | "mrt" | "vertexColor" | "property" | "modelViewProjection" | "rotate" | "storageTexture" | "curlNoise" | "bumpMap" | "modelViewMatrix" | "materialColor" | "materialOpacity" | "materialEmissive" | "materialRoughness" | "materialMetalness" | "materialNormal" | "materialAO" | "materialIOR" | "materialSpecularIntensity" | "materialSpecularColor" | "materialClearcoat" | "materialClearcoatRoughness" | "materialSheen" | "materialSheenRoughness" | "materialIridescence" | "materialIridescenceIOR" | "materialIridescenceThickness" | "materialAnisotropy" | "materialTransmission" | "materialThickness" | "materialAttenuationDistance" | "materialAttenuationColor" | "materialDispersion" | "materialShininess" | "materialSpecular" | "modelWorldMatrix" | "modelNormalMatrix" | "cameraProjectionMatrix" | "screenCoordinate" | "screenSize" | "frontFacing" | "tangentGeometry" | "asinh" | "acosh" | "atanh" | "packHalf2x16" | "unpackHalf2x16" | "packSnorm2x16" | "unpackSnorm2x16" | "packUnorm2x16" | "unpackUnorm2x16" | "packUnorm4x8" | "unpackUnorm4x8" | "packSnorm4x8" | "unpackSnorm4x8" | "countOneBits" | "countLeadingZeros" | "countTrailingZeros" | "PI2" | "pack4xI8" | "pack4xI8Clamp" | "pack4xU8" | "pack4xU8Clamp" | "unpack4xI8" | "unpack4xU8" | "dot4I8Packed" | "dot4U8Packed" | "transformNormalByViewMatrix" | "transformNormalByInverseViewMatrix" | "bitcast" | "triNoise3D" | "incrementBefore" | "decrementBefore" | "incrementAfter" | "decrementAfter" | "parabola" | "pcurve" | "sinc" | "groundedSkybox" | "rNoise" | "taaJitter" | "softParticleFade" | "specularBRDF" | "cbrt" | "reciprocal" | "pow2" | "pow3" | "pow4" | "lengthSq" | "rand" | "bayer" | "voronoiNoise" | "mixElement" | "stepElement" | "smoothstepElement" | "PI" | "TWO_PI" | "HALF_PI" | "EPSILON" | "INFINITY" | "cameraNear" | "cameraFar" | "reflectVector" | "reflectView" | "refractVector" | "refractView" | "viewportTexture" | "modelWorldMatrixInverse" | "modelDirection" | "objectPosition" | "objectScale" | "objectDirection" | "objectWorldMatrix" | "bitangentGeometry" | "morphReference" | "modelPosition" | "modelScale" | "cameraProjectionMatrixInverse" | "cameraNormalMatrix" | "positionView" | "positionViewDirection" | "positionWorldDirection" | "positionGeometry" | "normalView" | "normalGeometry" | "screenUV" | "viewportCoordinate" | "viewportSize" | "fragmentDepth" | "cameraDepth" | "faceDirection" | "outputStruct" | "defineFunction" | "triplanarTexture" | "bypass" | "isolate" | "Break" | "Continue" | "Discard" | "Return" | "varyingProperty" | "Var" | "Const" | "equirectUV" | "pmremTexture" | "shapeCircle" | "rangeFogFactor" | "densityFogFactor" | "exponentialHeightFogFactor" | "glslFn" | "wgslFn" | "LTC_Uv" | "LTC_ClippedSphereFormFactor" | "LTC_EdgeVectorFormFactor" | "LTC_Evaluate" | "LTC_Evaluate_Volume" | "EON_DirectionalAlbedo" | "js" | "toonOutlinePass" | "viewportDepthTexture" | "viewportLinearDepth" | "viewportMipTexture" | "viewportSharedTexture" | "perspectiveDepthToViewZ" | "orthographicDepthToViewZ" | "viewZToPerspectiveDepth" | "viewZToOrthographicDepth" | "viewZToReversedPerspectiveDepth" | "viewZToReversedOrthographicDepth" | "linearDepth" | "cdl" | "directionToFaceDirection" | "negateOnBackSide" | "workingLuminanceCoefficients" | "colorSpaceToWorking" | "workingToColorSpace" | "convertColorSpace" | "logarithmicDepthToViewZ" | "viewZToLogarithmicDepth" | "projectionDepth" | "toneMappingExposure" | "screenDPR" | "viewportOpaqueMipTexture" | "passTexture" | "tangentLocal" | "bitangentLocal" | "tangentView" | "bitangentView" | "TBNViewMatrix" | "remap" | "remapClamp" | "rotateUV" | "oscSine" | "oscSquare" | "oscTriangle" | "oscSawtooth" | "checker" | "matcapUV" | "spritesheetUV" | "posterize" | "Switch" | "sRGBTransferOETF" | "sRGBTransferEOTF" | "unpremultiplyAlpha" | "linearToneMapping" | "reinhardToneMapping" | "cineonToneMapping" | "acesFilmicToneMapping" | "agxToneMapping" | "neutralToneMapping" | "blendBurn" | "blendDodge" | "blendScreen" | "blendOverlay" | "tangentWorld" | "bitangentWorld" | "colorPrimaries" | "renderOutput" | "workgroupArray" | "storageStore" | "atomicResult" | "workgroupBarrier" | "storageBarrier" | "textureBarrier" | "clusteredLights" | "clusterDiagnostics" | "shadowPositionWorld" | "getDistanceAttenuation" | "BasicShadowFilter" | "PCFShadowFilter" | "BasicPointShadowFilter" | "PointShadowFilter" | "VSMShadowFilter" | "cascadeVisibility" | "directPointLight" | "lightingContext" | "mx_add" | "mx_subtract" | "mx_multiply" | "mx_divide" | "mx_modulo" | "mx_power" | "mx_safepower" | "mx_atan2" | "mx_contrast" | "mx_invert" | "mx_ifgreater" | "mx_ifgreatereq" | "mx_ifequal" | "mx_timer" | "mx_frame" | "mx_separate" | "mx_rgbtohsv" | "mx_hsvtorgb" | "mx_srgb_texture_to_lin_rec709" | "mx_rotate2d" | "mx_rotate3d" | "mx_transform_uv" | "mx_place2d" | "mx_ramplr" | "mx_ramptb" | "mx_ramp4" | "mx_smoothstep" | "mx_aastep" | "mx_splitlr" | "mx_splittb" | "mx_heighttonormal" | "mx_noise_float" | "mx_noise_vec3" | "mx_noise_vec4" | "mx_cell_noise_float" | "mx_cell_noise_vec3" | "mx_fractal_noise_float_2d" | "mx_fractal_noise_float" | "mx_fractal_noise_vec2" | "mx_fractal_noise_vec3" | "mx_fractal_noise_vec4" | "mx_worley_noise_float" | "mx_worley_noise_float_2d" | "mx_worley_noise_float_3d" | "mx_worley_noise_vec2" | "mx_worley_noise_vec3" | "mx_worley_noise_vec3_style" | "mx_unifiednoise2d" | "mx_unifiednoise3d" | "D_GGX" | "D_GGX_Anisotropic" | "V_GGX_SmithCorrelated" | "V_GGX_SmithCorrelated_Anisotropic" | "F_Schlick" | "Schlick_to_F0" | "BRDF_GGX" | "BRDF_Lambert" | "BRDF_Sheen" | "BRDF_EON" | "createOperationRegistry" | "hexTileSample")[], "cubeTexture", "texture3D", "textureSize", "textureLoad", "overloadingFn"];
     sceneLightCount: TslNode;
     clusteredLights(maximum: number, response: (light: ReturnType<(slot: number) => {
         readonly direction: TslNode;
@@ -485515,8 +486383,9 @@ export declare const shadows: {
     readonly contact: typeof unifiedContactShadow;
     /**
      * Virtual shadow maps for the sun: a page-snapped camera clipmap rendered page by page where receivers need it.
-     * For large, mostly still scenes. Each moving caster redraws the pages it touches on every level, so with many moving
-     * or animated casters it is slower than the default cascades. `enabled: false` keeps the node and uses the cascades.
+     * Each moving caster redraws only the pages it touches, once per level, and the coarse levels refresh moving casters
+     * every few frames. Add the builder itself to the scene or to a running app (`app.nodes.add`); its `postPass` only
+     * copies the frame. `enabled: false` keeps the node and uses the cascades.
      */
     readonly vsm: typeof shadowsVsm;
     /** Local-light (spot, point, rect) shadow atlas budget and tile sizes; over-budget lights are reported. */
@@ -494552,8 +495421,8 @@ export declare function emitAiActivity(detail: PresentationActivityInput): void;
 
 ## @aura3d/engine/game/art
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=35629a4f047b11d5a59681b881d52753aacd65308a4169642ff329d33e22893d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/engine@6.5.2#contents-sha256=5e049e4aefc67565de3d674ba670e07c0bd540a7d0b28b3e9704a8524b2fbda9`
 
 ### Export conditions
 
@@ -494816,6 +495685,11 @@ export declare function parseAuraColorSrgb(color: AuraColorInput): readonly [num
 export declare function parseAuraColorLinear(color: AuraColorInput): readonly [number, number, number, number];
 /** Linear-light RGBA — delegates to {@link parseAuraColorLinear}, preserving wide-gamut linear Rec.709 coordinates. */
 export declare function parseAuraColor(color: AuraColorInput): readonly [number, number, number, number];
+/**
+ * Linear colour of a `material.basic` uniform authored before this parser loaded: `value` was read through an sRGB canvas, so
+ * a `css` colour outside sRGB gets its own coordinates back. A value changed since then is returned as it is.
+ */
+export declare function unclippedUniformColor(value: unknown, css: unknown): unknown;
 //# sourceMappingURL=color.d.ts.map
 ```
 
@@ -498764,8 +499638,8 @@ export declare function canvasBlankCheck(rgba: Uint8ClampedArray, width: number,
 
 ## @aura3d/engine/game/capture
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=35629a4f047b11d5a59681b881d52753aacd65308a4169642ff329d33e22893d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/engine@6.5.2#contents-sha256=5e049e4aefc67565de3d674ba670e07c0bd540a7d0b28b3e9704a8524b2fbda9`
 
 ### Export conditions
 
@@ -499591,6 +500465,7 @@ export { edgesParityMesh } from "./geometry/Edges.js";
 export type { EdgesInput } from "./geometry/Edges.js";
 export { wireframeParityMesh, wireframeStrokeGeometry, type WireframeStrokeGeometry } from "./geometry/Wireframe.js";
 export { wireframeGeometryBuildCount, wireframeGeometryFor, wireframeLineIndices } from "./geometry/WireframeGeometry.js";
+export { applyMaterialOpacityState, setMaterialOpacityState, type MaterialOpacityState } from "./forward/OpacityState.js";
 export { MATERIAL_WIREFRAME_PARAM, materialDrawsWireframe, setMaterialWireframe, wireframeRenderItem } from "./forward/WireframeDraw.js";
 export type { WireframeInput } from "./geometry/Wireframe.js";
 export { InstanceBuffer } from "./resources/InstanceBuffer.js";
@@ -499944,6 +500819,9 @@ export { RESIDENT_PARTICLE_CAMERA, ResidentGPUParticleRenderer, residentLifecycl
 export type { ResidentGPUParticleOptions, ResidentParticleCPUPhases, ResidentParticleFrame, ResidentParticlePacingControl } from "./effects/ResidentGPUParticleRenderer.js";
 import "./lanes/prd01.js";
 export * from "./contracts/index.js";
+export { generateProgram } from "./program/generateProgram.js";
+export { ensureMaterialLobes } from "./materials/ensureMaterialLobes.js";
+export { prepareProbeSky } from "./probes/prepareProbeSky.js";
 export * from "./lane-exports/index.js";
 export { DIRECT_MULTISCATTER_UNIFORM, directMultiscatterModel, setDirectMultiscatterModel, type DirectMultiscatterModel } from "./program/directMultiscatter.js";
 export { neutralToneCurve, setNeutralToneCurve, type NeutralToneCurve } from "./output/neutralToneCurve.js";
@@ -507165,6 +508043,7 @@ export declare function hasForwardDrawHooks(): boolean;
 export interface ReplayProofMemo {
     readonly geometries: WeakMap<Geometry, boolean>;
     readonly pooledGeometries: WeakMap<Geometry, boolean>;
+    readonly pooledPrototypes: WeakMap<object, boolean>;
     readonly materials: WeakMap<object, boolean>;
     readonly materialTextures: WeakMap<object, boolean>;
     readonly passLightMaterials: WeakMap<object, boolean>;
@@ -509595,6 +510474,24 @@ export declare function releaseWireframeGeometry(source: Geometry): void;
 //# sourceMappingURL=WireframeGeometry.d.ts.map
 ```
 
+### `./dist/rendering/forward/OpacityState.d.ts`
+
+```ts
+import type { Material, RenderState } from "../Material.js";
+/** The render state a material has at a given model opacity: blended below 1, its own state at 1. */
+export type MaterialOpacityState = (opacity: number) => Partial<RenderState>;
+/** Registers how `material` blends at each model opacity. The glTF loader calls this for the materials it creates. */
+export declare function setMaterialOpacityState(material: Material, state: MaterialOpacityState): void;
+/**
+ * Switches a loaded material between its opaque and its blended state when its model opacity crosses 1. A material
+ * without a registered state is left alone. Returns true when the state changed.
+ */
+export declare function applyMaterialOpacityState(material: Material, opacity: number): boolean;
+/** Runs `draw` with the state `material` had before its last blend switch. False when it has not switched. */
+export declare function withPreviousOpacityState(material: Material, draw: () => void): boolean;
+//# sourceMappingURL=OpacityState.d.ts.map
+```
+
 ### `./dist/rendering/forward/WireframeDraw.d.ts`
 
 ```ts
@@ -509916,6 +510813,8 @@ export interface GenerateProgramOptions {
     readonly onDegradation?: (degradation: ProgramDegradation) => void;
 }
 export declare function registerProgramWgslEmitter(emitter: (features: ProgramFeatures) => GeneratedProgram): void;
+/** The BRDF without the rough-diffuse model in the light loop (`PROGRAM_LAMBERT_FEATURE`): that model is exactly 1 there. */
+export declare const LAMBERT_BRDF_GLSL: string;
 export declare function isBuiltinGeneratedWgsl(program: GeneratedProgram): boolean;
 /** Real C-02 program generation (PRD-01 §6.4). Flags may be omitted: feature bits then resolve no contributors. */
 export declare function generateProgramImpl(features: ProgramFeatures, options?: GenerateProgramOptions): GeneratedProgram;
@@ -510180,6 +511079,14 @@ import type { MaterialExtensionFeature, ProgramFeatures } from "../contracts/pro
 import type { MaterialFeatureContext } from "../contracts/materialLobes.js";
 type FeatureRecord = Omit<ProgramFeatures, "lights" | "shadows" | "environment" | "fog" | "pass" | "target" | "backgroundCoverage">;
 export declare const PHYSICAL_GEOMETRY_TANGENT_FEATURE = "prd04.geometryTangent";
+/**
+ * Lit material without diffuse roughness or retroreflection: the program leaves the rough-diffuse model out of its light
+ * loop. Only a shortcut: a program without this bit shades such a material the same. The forward pass and its warm-up set
+ * it per draw; a material's own record never carries it.
+ */
+export declare const PROGRAM_LAMBERT_FEATURE = "a3d.lambert";
+/** True when the material has no diffuse roughness and no retroreflection (`PROGRAM_LAMBERT_FEATURE`). */
+export declare const plainDiffuse: (material: Pick<Material, "getParameter">) => boolean;
 /** Select masking from the effective per-draw parameter, including an
  * instance override. Blend remains a separate mode; an authored mask stays a
  * mask even when its live cutoff is zero. */
@@ -527643,6 +528550,11 @@ type StockFrameFeedKind = "vfx" | "atmosphere";
 export declare function registerStockFrameFeed<T extends object>(feed: T, kind: StockFrameFeedKind, owner: object, validate: () => boolean): T;
 export declare function stockFrameFeedOwner(feed: unknown, kind: StockFrameFeedKind): object | null;
 export declare function registerFrameContributor(contributor: FrameContributor): () => void;
+/**
+ * @internal Register a built-in contributor that is also exported. An app that registers the same object itself, which
+ * it had to do before the renderer did, takes the registration over instead of failing as a duplicate.
+ */
+export declare function registerReplaceableFrameContributor(contributor: FrameContributor): void;
 export declare function frameContributors(flags: QrFlags): readonly FrameContributor[];
 /** Presence without reading contributor metadata or invoking provider accessors. */
 export declare function hasRegisteredFrameContributors(): boolean;
@@ -529126,6 +530038,64 @@ export declare function xrDepthFragment(format: "luminance-alpha" | "float32" | 
 //# sourceMappingURL=XRDepth.d.ts.map
 ```
 
+### `./dist/rendering/program/generateProgram.d.ts`
+
+```ts
+import { type GeneratedProgram, type ProgramFeatures } from "../contracts/program.js";
+/**
+ * Generate the shader sources of one program variant. This is the contract's `generateProgram` with the generator
+ * installed on first use: a bundler drops the import that installs it for an unbundled app.
+ */
+export declare function generateProgram(features: ProgramFeatures): GeneratedProgram;
+//# sourceMappingURL=generateProgram.d.ts.map
+```
+
+### `./dist/rendering/materials/ensureMaterialLobes.d.ts`
+
+```ts
+/** Loads and registers the physical material lobes for code that is about to need them. */
+/**
+ * Register the physical material lobes: clearcoat, sheen, transmission, volume, specular, IOR, iridescence, anisotropy,
+ * dispersion and the rest, with the shader features and the scene capture they draw with. They sit in a module of their
+ * own that is fetched on the first call, so a bundled app that draws none of them does not download them.
+ *
+ * `Renderer.create()` with the materials feature on and `createGLTFRenderResources()` for a file that uses one already
+ * do this. Call it yourself only when you construct `new Renderer(...)` directly or read `materialLobes()` before either
+ * has run. Repeated calls share one load.
+ *
+ * @example
+ * ```ts
+ * import { allMaterialLobes, ensureMaterialLobes } from "@aura3d/rendering";
+ *
+ * await ensureMaterialLobes();
+ * console.log(allMaterialLobes().some((lobe) => lobe.id === "clearcoat")); // true
+ * ```
+ */
+export declare function ensureMaterialLobes(): Promise<void>;
+//# sourceMappingURL=ensureMaterialLobes.d.ts.map
+```
+
+### `./dist/rendering/probes/prepareProbeSky.d.ts`
+
+```ts
+/** Loads the sky drawn into reflection-probe faces. */
+/**
+ * Load the sky pass that `renderer.renderProbeFace(..., { sky })` draws. `@aura3d/engine` loads it with its sky and
+ * atmosphere effects. An app that uses `@aura3d/rendering` on its own awaits this before the first capture that asks
+ * for a sky; without it that capture has no sky and the renderer says so in the console.
+ *
+ * @example
+ * ```ts
+ * import { prepareProbeSky } from "@aura3d/rendering";
+ *
+ * await prepareProbeSky();
+ * // renderer.renderProbeFace(scene, 0, target, viewProjection, { sky });
+ * ```
+ */
+export declare function prepareProbeSky(): Promise<void>;
+//# sourceMappingURL=prepareProbeSky.d.ts.map
+```
+
 ### `./dist/rendering/lane-exports/index.d.ts`
 
 ```ts
@@ -530263,6 +531233,8 @@ interface CascadeCasterCullEntry {
     readonly hy: number;
     readonly hz: number;
     readonly footprintRadius: number;
+    /** The depth program bends it with the wind every frame. */
+    readonly wind?: true;
 }
 /**
  * Quality-tier sub-texel shadow caster diameter threshold `k`:
@@ -531178,6 +532150,17 @@ export type ContactShadowLightInput = {
     readonly kind: "local";
     readonly position: readonly [number, number, number];
 };
+/** The space a spot or point light can reach, as forward lighting attenuates it (zero past `range` and outside the cone). */
+export interface ContactLightVolume {
+    readonly position: readonly [number, number, number];
+    /** Infinity for a light without a range. */
+    readonly range: number;
+    /** Spot lights: unit travel direction and outer half-angle in radians. */
+    readonly cone?: {
+        readonly direction: readonly [number, number, number];
+        readonly halfAngle: number;
+    };
+}
 /** Upper bound on marched lights per mask: the clustered forward path's per-tile light capacity. */
 export declare const MAX_CONTACT_SHADOW_LIGHTS = 64;
 /** Atlas layout of a mask holding `lightCount` lights (four per RGBA layer, layers in a near-square grid). */
@@ -531197,6 +532180,11 @@ export interface ContactShadowPassInput {
      * `MAX_CONTACT_SHADOW_LIGHTS`. Absent: `[{ kind: "directional", direction: sunDirection }]`.
      */
     readonly lights?: readonly ContactShadowLightInput[];
+    /**
+     * By slot: the space each light reaches. A pixel outside a spot's cone skips that light's march, because forward
+     * lighting never reads the channel there. A slot without one is marched everywhere.
+     */
+    readonly lightVolumes?: readonly (ContactLightVolume | undefined)[];
     /** Steps for local (spot/point) lights; defaults to `options.steps`. The directional march always uses `options.steps`. */
     readonly localSteps?: number;
     readonly camera: {
@@ -531341,6 +532329,8 @@ export interface ContactShadowMaskAtlasLayout {
 }
 /** `u_prd02ContactLights`: one vec4 per slot (direction toward with w 0, or position with w 1); unused slots w = -1. */
 export declare function packContactLights(lights: readonly ContactShadowLightInput[]): Float32Array;
+/** `u_prd02ContactVolumes`: each slot's spot cone, or a vector every receiver passes. */
+export declare function packContactVolumes(volumes: readonly (ContactLightVolume | undefined)[] | undefined): Float32Array;
 //# sourceMappingURL=ContactShadowPass.d.ts.map
 ```
 
@@ -531348,9 +532338,10 @@ export declare function packContactLights(lights: readonly ContactShadowLightInp
 
 ```ts
 import { type FrameContributorContext, type FrameContributor } from "../contracts/frameGraph.js";
-import { type ContactShadowLightInput, type ContactShadowOptions } from "./ContactShadowPass.js";
+import { type ContactLightVolume, type ContactShadowLightInput, type ContactShadowOptions } from "./ContactShadowPass.js";
 import { type RenderItem } from "../ForwardPass.js";
 import type { AuraQualityTier } from "../contracts/quality.js";
+import { itemWorldBounds } from "../shadows/DirectionalCascadeFitter.js";
 import type { RayTracedSunShadowConfig } from "../contracts/shadows.js";
 export declare const CONTACT_SHADOWS_SUB_FLAG = "A3D_QR_LIGHTING_CONTACT";
 interface ContactShadowsDiagnostics {
@@ -531408,7 +532399,31 @@ export declare const CONTACT_SHADOW_LOCAL_STEPS: Readonly<Record<AuraQualityTier
 export interface ContactShadowMarchedLight {
     readonly source: object;
     readonly input: ContactShadowLightInput;
+    /** Spot and point lights with a bounded volume: where forward lighting can receive this light. Absent: anywhere. */
+    readonly volume?: ContactLightVolume;
 }
+/** Where a blocker can sit relative to a lit receiver (`contactBlockerReach`). */
+export interface ContactBlockerReach {
+    /** World distance a blocker can sit in front of a march point, along the view ray. */
+    readonly toward: number;
+    /** World size of two mask texels per unit of distance from the camera: the depth is read from the nearest texel. */
+    readonly texel: number;
+    readonly eye: readonly [number, number, number];
+}
+/**
+ * False when none of the marched lights can use the item in the mask. A light adds nothing to a surface outside its
+ * volume, so that surface's own mask value is never read. A march point runs from a lit receiver toward the light, so
+ * it stays inside the volume, and its blocker sits in front of it on the same view ray: moving the item away from the
+ * camera by at most `reach.toward` must bring it into the volume. The cone test looks for a plane between the two; it
+ * keeps an item it cannot separate. Skinned, morphed and unbounded items always count as reached.
+ * @internal Exported for unit tests.
+ */
+export declare function contactDepthItemReached(item: RenderItem, volumes: readonly ContactLightVolume[], reach: ContactBlockerReach, known?: ReturnType<typeof itemWorldBounds>): boolean;
+/**
+ * A blocker sits less than twice the march length nearer in view depth than the march point it hides.
+ * @internal Exported for unit tests.
+ */
+export declare function contactBlockerReach(contactLength: number, viewProjection: ArrayLike<number>, eye: readonly number[], maskWidth: number, maskHeight: number): ContactBlockerReach | undefined;
 /**
  * Lights marched into the mask, in slot order: shadow-casting directional lights first, then spot and point casters,
  * each group in collection order (stable frame to frame). `lights: "sun"` keeps the directional ones only. At most
@@ -531443,7 +532458,9 @@ export declare const CONTACT_DEPTH_NEAR_FIELD_LENGTHS = 64;
  * screen scale of the projection's x and y rows, so it over-estimates the projected length in every direction.
  * @internal Exported for unit tests.
  */
-export declare function contactDepthItemRelevant(item: RenderItem, viewProjection: ArrayLike<number>, maskWidth: number, maskHeight: number, contactLength: number): boolean;
+export declare function contactDepthItemRelevant(item: RenderItem, viewProjection: ArrayLike<number>, maskWidth: number, maskHeight: number, contactLength: number, 
+/** `itemWorldBounds(item)` when the caller has it already. */
+known?: ReturnType<typeof itemWorldBounds>): boolean;
 /**
  * Orthographic cameras do not always say so: the frame camera's `projection` defaults to "perspective" when the scene
  * camera has no such field (OrthographicCamera has none), which on the first GPU orthographic run left the mask at all
@@ -532785,6 +533802,8 @@ export declare function cpuLinearGradePasses(passes: readonly RendererPostProces
  */
 export declare function postV2SeamDeclineReason(deviceKind: string, postprocess: RendererPostProcessOptions, passes: readonly RendererPostProcessPassPlan[], sourceIsHdr: boolean): string | null;
 export declare function postprocessRequiresDepthTexture(postprocess: RendererPostProcessOptions, postScopeId?: object): boolean;
+/** True when this frame reads the view's reactive surface: the TAA resolve, or a custom pass with a `reactive` input. */
+export declare function postReadsReactive(postprocess: RendererPostProcessOptions, postScopeId?: object): boolean;
 export declare function defaultPostprocessTargetFormat(device: RenderDevice, postprocess: RendererPostProcessOptions): Extract<RenderTargetDescriptor["format"], "rgba8" | "rgba16f" | "rgba32f">;
 /**
  * Keep v2 scene color in a float target until the native linear output conversion.
@@ -535173,7 +536192,86 @@ export declare function packFogVolumes(volumes: readonly Prd07FogVolume[]): Floa
 ```ts
 /** The shader source shipped in 5.8.1. */
 export declare const PRD07_FOG_CHUNK_GLSL: "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\nuniform vec4 u_fogNoise;        // atmosphere.volumetric.noise: scale (1/m), strength, 0, 0 — strength 0 (unbound) = off\nuniform vec3 u_fogNoiseOffset;  // wind · speed · t (m)\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\n// Value noise shared bit-for-bit with the froxel inject pass (a3dVolNoise) and its CPU mirror volumetricValueNoise.\nuint a3dFogNoiseHash(uint xIn) {\n  uint x = xIn + 0x6d2b79f5u;\n  uint t = (x ^ (x >> 15u)) * (1u | x);\n  t = (t + ((t ^ (t >> 7u)) * (61u | t))) ^ t;\n  return t ^ (t >> 14u);\n}\nfloat a3dFogNoiseLattice(ivec3 cell) {\n  ivec3 c = cell & ivec3(255);\n  return float(a3dFogNoiseHash(uint((c.x * 3) ^ (c.y * 7) ^ (c.z * 13)))) * (1.0 / 4294967296.0);\n}\nfloat a3dFogValueNoise(vec3 p) {\n  ivec3 ip = ivec3(floor(p));\n  vec3 fp = fract(p);\n  vec3 u = fp * fp * (3.0 - 2.0 * fp);\n  float x00 = mix(a3dFogNoiseLattice(ip), a3dFogNoiseLattice(ip + ivec3(1, 0, 0)), u.x);\n  float x10 = mix(a3dFogNoiseLattice(ip + ivec3(0, 1, 0)), a3dFogNoiseLattice(ip + ivec3(1, 1, 0)), u.x);\n  float x01 = mix(a3dFogNoiseLattice(ip + ivec3(0, 0, 1)), a3dFogNoiseLattice(ip + ivec3(1, 0, 1)), u.x);\n  float x11 = mix(a3dFogNoiseLattice(ip + ivec3(0, 1, 1)), a3dFogNoiseLattice(ip + ivec3(1, 1, 1)), u.x);\n  return mix(mix(x00, x10, u.y), mix(x01, x11, u.y), u.z);\n}\n// Analytic fog density noise: the froxel medium multiplier averaged over 4 midpoints of the view ray (CPU twin\n// analyticFogNoiseFactor). 1 when no noise is bound.\nfloat a3dFogNoiseFactor(vec3 c, vec3 v, float d) {\n  if (u_fogNoise.y <= 0.0 || d <= 0.0) return 1.0;\n  float sum = 0.0;\n  for (int i = 0; i < 4; i++) {\n    vec3 p = c + v * (d * (float(i) + 0.5) * 0.25);\n    sum += max(0.0, 1.0 + (a3dFogValueNoise((p - u_fogNoiseOffset) * u_fogNoise.x) * 2.0 - 1.0) * u_fogNoise.y);\n  }\n  return sum * 0.25;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid → unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 — verbatim a3dEnvironmentFogFactor over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  vec3 noiseRay = worldPosition - u_cameraPosition;\n  float noiseDistance = length(noiseRay);\n  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, noiseRay / max(noiseDistance, 1e-5), noiseDistance);\n  return clamp(factor * heightMultiplier * fogNoiseK, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * d\n            : (u_fogMode == 3.0) ? (u_fogA.x * d) * (u_fogA.x * d) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, v, d);\n  float f = (u_fogMode == 4.0) ? clamp(clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0) * fogNoiseK, 0.0, 1.0) : 1.0 - exp(-tau * fogNoiseK);\n  return min(f, u_fogB.y);\n}\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) {                  // stable entry point (PRD 10)\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { float len = length(r); vec3 T = exp(-u_fogAbsorption * len * a3dFogNoiseFactor(u_cameraPosition, r / max(len, 1e-5), len)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (§8.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\n#endif // A3D_PRD07_FOG_CHUNK\n";
-export declare const PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL: "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\nuniform vec4 u_fogNoise;        // atmosphere.volumetric.noise: scale (1/m), strength, 0, 0 — strength 0 (unbound) = off\nuniform vec3 u_fogNoiseOffset;  // wind · speed · t (m)\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\n// Value noise shared bit-for-bit with the froxel inject pass (a3dVolNoise) and its CPU mirror volumetricValueNoise.\nuint a3dFogNoiseHash(uint xIn) {\n  uint x = xIn + 0x6d2b79f5u;\n  uint t = (x ^ (x >> 15u)) * (1u | x);\n  t = (t + ((t ^ (t >> 7u)) * (61u | t))) ^ t;\n  return t ^ (t >> 14u);\n}\nfloat a3dFogNoiseLattice(ivec3 cell) {\n  ivec3 c = cell & ivec3(255);\n  return float(a3dFogNoiseHash(uint((c.x * 3) ^ (c.y * 7) ^ (c.z * 13)))) * (1.0 / 4294967296.0);\n}\nfloat a3dFogValueNoise(vec3 p) {\n  ivec3 ip = ivec3(floor(p));\n  vec3 fp = fract(p);\n  vec3 u = fp * fp * (3.0 - 2.0 * fp);\n  float x00 = mix(a3dFogNoiseLattice(ip), a3dFogNoiseLattice(ip + ivec3(1, 0, 0)), u.x);\n  float x10 = mix(a3dFogNoiseLattice(ip + ivec3(0, 1, 0)), a3dFogNoiseLattice(ip + ivec3(1, 1, 0)), u.x);\n  float x01 = mix(a3dFogNoiseLattice(ip + ivec3(0, 0, 1)), a3dFogNoiseLattice(ip + ivec3(1, 0, 1)), u.x);\n  float x11 = mix(a3dFogNoiseLattice(ip + ivec3(0, 1, 1)), a3dFogNoiseLattice(ip + ivec3(1, 1, 1)), u.x);\n  return mix(mix(x00, x10, u.y), mix(x01, x11, u.y), u.z);\n}\n// Analytic fog density noise: the froxel medium multiplier averaged over 4 midpoints of the view ray (CPU twin\n// analyticFogNoiseFactor). 1 when no noise is bound.\nfloat a3dFogNoiseFactor(vec3 c, vec3 v, float d) {\n  if (u_fogNoise.y <= 0.0 || d <= 0.0) return 1.0;\n  float sum = 0.0;\n  for (int i = 0; i < 4; i++) {\n    vec3 p = c + v * (d * (float(i) + 0.5) * 0.25);\n    sum += max(0.0, 1.0 + (a3dFogValueNoise((p - u_fogNoiseOffset) * u_fogNoise.x) * 2.0 - 1.0) * u_fogNoise.y);\n  }\n  return sum * 0.25;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid → unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 — distance-based fog over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  vec3 noiseRay = worldPosition - u_cameraPosition;\n  float noiseDistance = length(noiseRay);\n  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, noiseRay / max(noiseDistance, 1e-5), noiseDistance);\n  return clamp(factor * heightMultiplier * fogNoiseK, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float depth = viewDepth >= 0.0 && u_fogAbsorption.x < 0.5 ? viewDepth : d;\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * depth\n            : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, v, d);\n  float f = 1.0 - exp(-tau * fogNoiseK);\n  if (u_fogMode == 4.0) {\n    f = viewDepth >= 0.0 && u_fogAbsorption.y < 0.5 ? smoothstep(u_fogNear, u_fogFar, depth)\n      : clamp((depth - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);\n    f = clamp(f * fogNoiseK, 0.0, 1.0);\n  }\n  return min(f, u_fogB.y);\n}\n\nfloat a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { float len = length(r); vec3 T = exp(-u_fogAbsorption * len * a3dFogNoiseFactor(u_cameraPosition, r / max(len, 1e-5), len)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (§8.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos, viewDepth);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }\n#endif // A3D_PRD07_FOG_CHUNK\n";
+export declare const PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL: `
+#ifndef A3D_PRD07_FOG_CHUNK
+#define A3D_PRD07_FOG_CHUNK
+#ifndef A3D_MAX_FOG_VOLUMES
+#define A3D_MAX_FOG_VOLUMES 8
+#endif
+uniform vec4 u_fogA;   // \u03C3_d, \u03C3_h, b, h0 \u2014 mode 6: density, heightFalloff, heightReference, legacyMode
+uniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g \u2014 mode 6: near, far, maxOpacity, 0
+// #880: the C-02 generator's fog_default chunk already declares u_fogColor
+// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted
+// before feature declarations, so share it instead of redeclaring.
+#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)
+${string}float a3dLegacyFogFactor(vec3 worldPosition) {
+  // u_fogMode == 6.0 \u2014 distance-based fog over the aliased slots.
+  float distanceToCamera = length(u_cameraPosition - worldPosition);
+  float factor = 0.0;
+  float legacyMode = u_fogA.w;
+  if (legacyMode < 1.5) {
+    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);
+  } else if (legacyMode < 2.5) {
+    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);
+  } else {
+    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;
+    factor = 1.0 - exp(-(scaledDensity * scaledDensity));
+  }
+  float heightMultiplier = u_fogA.y > 0.0
+    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)
+    : 1.0;
+  vec3 noiseRay = worldPosition - u_cameraPosition;
+  float noiseDistance = length(noiseRay);
+  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, noiseRay / max(noiseDistance, 1e-5), noiseDistance);
+  return clamp(factor * heightMultiplier * fogNoiseK, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);
+}
+
+float a3dFogAmount(vec3 worldPos, float viewDepth) {
+  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);
+  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);
+  float depth = viewDepth >= 0.0 && u_fogAbsorption.x < 0.5 ? viewDepth : d;
+  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)
+            : (u_fogMode == 2.0) ? u_fogA.x * depth
+            : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;
+  tau += a3dFogVolumesTau(u_cameraPosition, v, d);
+  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, v, d);
+  float f = 1.0 - exp(-tau * fogNoiseK);
+  if (u_fogMode == 4.0) {
+    f = viewDepth >= 0.0 && u_fogAbsorption.y < 0.5 ? smoothstep(u_fogNear, u_fogFar, depth)
+      : clamp((depth - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);
+    f = clamp(f * fogNoiseK, 0.0, 1.0);
+  }
+  return min(f, u_fogB.y);
+}
+
+float a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }
+
+vec3 a3dFogInscatter(vec3 v) {
+  float g = u_fogB.w; float mu = dot(v, u_sunDirection);
+  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));
+  return u_fogColor + u_sunColor * hg * u_fogB.z;
+}
+
+vec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {
+  if (u_fogMode == 0.0) return color;
+  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);
+  if (u_fogMode == 5.0) { float len = length(r); vec3 T = exp(-u_fogAbsorption * len * a3dFogNoiseFactor(u_cameraPosition, r / max(len, 1e-5), len)); return color * T + u_fogColor * (1.0 - T); }
+#if defined(FOG_VOLUMETRIC)
+  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()
+  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel
+  // volume is composited there by VolumetricFogPass apply (\u00A78.7).
+  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance
+  color = color * s.a + s.rgb;                                 // near part from the volume
+#endif
+  float f = a3dFogAmount(worldPos, viewDepth);
+  // Mode 6 (legacy parity): the legacy formula has no sun inscatter \u2014 u_fogB.z
+  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.
+  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);
+  return mix(color, fogged, f);
+}
+vec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }
+#endif // A3D_PRD07_FOG_CHUNK
+`;
 export declare const PRD07_FOG_SHADER_MARKER = "a3d_prd07_fog_v2";
 /**
  * #880 / T0-05 — `fragment:fog` call chunk (statements only, inside `main()`).
@@ -557086,11 +558184,11 @@ export {};
 ### `./dist/assets/JSONAssetLoaders.d.ts`
 
 ```ts
-import { AnimationClip } from "../animation/asset-runtime.js";
+import type { AnimationClip } from "../animation/browser-index.js";
 import type { Geometry } from "../rendering/index.js";
 import { type FileLoaderOptions } from "./FileLoader.js";
 import { parseGeometry } from "./GeometryJSONParser.js";
-declare function parseClips(input: unknown): AnimationClip[];
+import { parseClips } from "./ClipJSONParser.js";
 /** Returns one clip per document entry. External key times use fps, explicit durations are in seconds. */
 export declare const clips: {
     parse: typeof parseClips;
@@ -557101,7 +558199,6 @@ export declare const geometry: {
     parse: typeof parseGeometry;
     load(url: string, options?: FileLoaderOptions): Promise<Geometry>;
 };
-export {};
 //# sourceMappingURL=JSONAssetLoaders.d.ts.map
 ```
 
@@ -557177,7 +558274,7 @@ import type { Material } from "../rendering/index.js";
 import { Scene, type SceneNode } from "../scene/index.js";
 import type { AnimationClip } from "../animation/browser-index.js";
 type ObjectDocumentClipParser = (entry: unknown) => AnimationClip;
-/** Register the full `@aura3d/animation` clip parser when `JSONAssetLoaders` is loaded. */
+/** Replace the parser `loadObjectDocument` uses for the document's animation clips. */
 export declare function registerObjectDocumentClipParser(parser: ObjectDocumentClipParser): void;
 type RecordJSON = Record<string, unknown>;
 export interface ObjectSceneAsset {
@@ -570359,6 +571456,8 @@ import type { AuraScreenshot } from "../nodes/types.js";
  * backing size; calling screenshot() (toDataURL, a full GPU readback + PNG
  * encode) on every diagnostics() call owned ~85-95 % of READY time.
  */
+/** @internal The mounted renderer's own report and the app's live messages, read by a render worker's app wrapper. */
+export declare const AURA_APP_RENDERER_REPORT: unique symbol;
 export declare const AURA_APP_CANVAS: unique symbol;
 /** Canvas of an app created by createAuraApp, without any readback. */
 export declare function appCanvasOf(app: object): HTMLCanvasElement | undefined;
@@ -589936,13 +591035,34 @@ export declare const solar: {
 ```ts
 import type { AuraPrimitiveOptions, AuraPrimitiveNode } from "./types.js";
 import type { AuraCustomGeometrySpec, AuraText3DOptions } from "../RootGeometry.js";
-import type { LoadedFont, SdfFontAtlas, SdfTextOcclusionPolicy, SdfTextStyle, TextDirection } from "../../../rendering/index.js";
+import type { DynamicSdfTextOptions, LoadedFont, SdfFontAtlas, SdfTextLayoutOptions, SdfTextOcclusionPolicy, SdfTextStyle, TextDirection } from "../../../rendering/index.js";
 import { AuraNodeBuilder } from "./builder.js";
 type TextDescriptor = NonNullable<AuraPrimitiveNode["text3D"]>;
+type LiveTextOptions = {
+    readonly kind: "font";
+    readonly options: DynamicSdfTextOptions;
+    readonly accessibleLabel?: string | false;
+} | {
+    readonly kind: "builtin";
+    readonly options: SdfTextLayoutOptions;
+    readonly extrusion: AuraText3DOptions;
+    readonly accessibleLabel?: string | false;
+};
 /** Reject shader and material features that the text texture compiler cannot apply. */
 export declare function assertSdfTextMaterialSupported(spec: AuraPrimitiveNode["material"]): void;
 /** Reshape a retained font-backed or explicitly opted-in built-in descriptor. */
 export declare function reshapeWorldTextDescriptor(previous: TextDescriptor, text: string): TextDescriptor;
+/**
+ * What `setText` needs to reshape a text node, as plain data for a render worker: the authoring options behind a built-in
+ * shared-atlas descriptor. A loaded font is shaped on the page, which then sends the shaped descriptor.
+ */
+export declare function exportLiveText(descriptor: TextDescriptor): Extract<LiveTextOptions, {
+    kind: "builtin";
+}> | undefined;
+/** Worker side of {@link exportLiveText}. */
+export declare function importLiveText(descriptor: TextDescriptor, retained: ReturnType<typeof exportLiveText>): void;
+/** Worker side: `run` (a `setText` call) takes the descriptor the page shaped with its loaded font. */
+export declare function withShapedText<T>(descriptor: TextDescriptor, run: () => T): T;
 /** Lazily rebuild the opted-in built-in fallback with its original extrusion intent. */
 export declare function createLiveBuiltinTextFallbackGeometry(descriptor: TextDescriptor): AuraCustomGeometrySpec;
 export declare function rootSdfFontAtlas(): SdfFontAtlas;
@@ -595942,6 +597062,11 @@ export declare function parseAuraColorSrgb(color: AuraColorInput): readonly [num
 export declare function parseAuraColorLinear(color: AuraColorInput): readonly [number, number, number, number];
 /** Linear-light RGBA — delegates to {@link parseAuraColorLinear}, preserving wide-gamut linear Rec.709 coordinates. */
 export declare function parseAuraColor(color: AuraColorInput): readonly [number, number, number, number];
+/**
+ * Linear colour of a `material.basic` uniform authored before this parser loaded: `value` was read through an sRGB canvas, so
+ * a `css` colour outside sRGB gets its own coordinates back. A value changed since then is returned as it is.
+ */
+export declare function unclippedUniformColor(value: unknown, css: unknown): unknown;
 //# sourceMappingURL=color.d.ts.map
 ```
 
@@ -599800,6 +600925,10 @@ interface RuntimePostEffectState {
 export type RuntimePostOverrides = Map<string, RuntimePostEffectState>;
 /** Test hook: forgets the canvas-less runtime overrides (per-canvas stores go with their canvas). */
 export declare function resetRuntimePostOverrides(): void;
+/** Check a runtime post write without applying it; a worker app's page rejects a bad name or field at the call. */
+export declare function checkRuntimePostEffect(name: string, patch: Parameters<typeof writeRuntimePostEffect>[2], enabled: boolean | undefined): void;
+/** Validates and merges one `setEffect` / `setEffectEnabled` call into `store`. */
+declare function writeRuntimePostEffect(store: RuntimePostOverrides, name: string, patch: Record<string, number | string | boolean | number[] | readonly string[]> | undefined, enabled: boolean | undefined): void;
 /**
  * Applies the runtime post overrides (`app.post.setEffect` /
  * `setEffectEnabled`) to a flattened node list: patched effects get their
@@ -605618,6 +606747,7 @@ export type PhysicsSnapshot = {
     readonly stats: PhysicsStepStats;
 };
 export declare class PhysicsWorld {
+    #private;
     readonly gravity: [number, number, number];
     readonly fixedDelta: number;
     private readonly solverIterations;
@@ -605709,6 +606839,13 @@ export declare class PhysicsWorld {
     private createRapierJoint;
     private synchronizeRapierJoints;
     private stepProduction;
+    /**
+     * A body moved and put to sleep stays asleep where it was put. The solver wakes a body whose contacts end, and here
+     * they end only because it was moved away: it would fall from its new place, and once falling freely it never sleeps
+     * again and its speed sets the substep count of every later step. A moving body touching it at the new place still
+     * wakes it. Returns whether the solver had woken the body.
+     */
+    private keepParkedBodyAsleep;
     private planContinuousCollisionStep;
     private earliestTimeOfImpact;
     private assertContinuousCollisionPlan;
@@ -627286,7 +628423,7 @@ declare function bool(value: boolean | TslNode): TslNode;
 /** `color("#rrggbb")`, `color(r, g, b)` or `color(grey)` → vec3 as authored (no colour-space conversion). */
 declare function color(...args: [string] | [number] | [number, number, number]): TslNode;
 /** Every name in the supported subset (also the codemod's and docs' source of truth). */
-export declare const TSL_SUPPORTED_NAMES: readonly ["positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "time", "cameraPosition", "uniform", "uniformCell", "uniformArray", "texture", "waterRefraction", "color", "float", "int", "bool", "vec2", "vec3", "vec4", "add", "sub", "mul", "div", "mod", "mix", "smoothstep", "clamp", "pow", "abs", "min", "max", "dot", "cross", "normalize", "length", "distance", "sin", "cos", "tan", "fract", "floor", "ceil", "sign", "sqrt", "exp", "log", "step", "atan2", "saturate", "oneMinus", "negate", "select", "lessThan", "greaterThan", "lessThanEqual", "greaterThanEqual", "equal", "notEqual", "and", "or", "not", "translator", "Fn", "If", "Loop", "floatBitsToInt", "intBitsToFloat", ...("shadow" | "ambientOcclusion" | "cache" | "increment" | "decrement" | "toneMapping" | "uint" | "array" | "luminance" | "storage" | "depth" | "uv3" | "equals" | "transformDirection" | "inverse" | "range" | "all" | "skinning" | "viewport" | "context" | "mat4" | "premultiplyAlpha" | "blendColor" | "code" | "output" | "difference" | "hue" | "saturation" | "xor" | "round" | "glsl" | "wgsl" | "expression" | "exp2" | "pass" | "struct" | "lights" | "fog" | "normalMap" | "any" | "storageLoad" | "call" | "noise" | "lightProbeGrid" | "dFdx" | "dFdy" | "modInt" | "bitAnd" | "bitOr" | "bitXor" | "shiftLeft" | "shiftRight" | "bitNot" | "hash" | "compute" | "mat3" | "bvec3" | "bvec4" | "bvec2" | "ivec3" | "ivec4" | "ivec2" | "uvec3" | "uvec4" | "uvec2" | "mat2" | "mat3x4" | "mat3x2" | "mat4x3" | "mat4x2" | "mat2x3" | "mat2x4" | "asin" | "acos" | "sinh" | "cosh" | "tanh" | "radians" | "degrees" | "log2" | "inverseSqrt" | "inversesqrt" | "trunc" | "fwidth" | "transpose" | "reflect" | "faceForward" | "faceforward" | "atan" | "determinant" | "refract" | "floatBitsToUint" | "uintBitsToFloat" | "sceneLightCount" | "sceneAmbient" | "sceneDiffuse" | "sceneSpecular" | "instanceIndex" | "viewportUV" | "atomicStore" | "atomicLoad" | "atomicAdd" | "atomicSub" | "atomicMax" | "atomicMin" | "atomicAnd" | "atomicOr" | "atomicXor" | "atomicExchange" | "atomicCompareExchangeWeak" | "textureStore" | "varying" | "vertexIndex" | "instanceMatrix" | "instanceColor" | "sceneLight" | "grayscale" | "vibrance" | "raymarch" | "pointShadow" | "frameContext" | "gain" | "cameraWorldMatrix" | "cameraViewMatrix" | "depthPass" | "mrt" | "vertexColor" | "property" | "modelViewProjection" | "rotate" | "storageTexture" | "curlNoise" | "bumpMap" | "modelViewMatrix" | "materialColor" | "materialOpacity" | "materialEmissive" | "materialRoughness" | "materialMetalness" | "materialNormal" | "materialAO" | "materialIOR" | "materialSpecularIntensity" | "materialSpecularColor" | "materialClearcoat" | "materialClearcoatRoughness" | "materialSheen" | "materialSheenRoughness" | "materialIridescence" | "materialIridescenceIOR" | "materialIridescenceThickness" | "materialAnisotropy" | "materialTransmission" | "materialThickness" | "materialAttenuationDistance" | "materialAttenuationColor" | "materialDispersion" | "materialShininess" | "materialSpecular" | "modelWorldMatrix" | "modelNormalMatrix" | "cameraProjectionMatrix" | "screenCoordinate" | "screenSize" | "frontFacing" | "tangentGeometry" | "asinh" | "acosh" | "atanh" | "packHalf2x16" | "unpackHalf2x16" | "packSnorm2x16" | "unpackSnorm2x16" | "packUnorm2x16" | "unpackUnorm2x16" | "packUnorm4x8" | "unpackUnorm4x8" | "packSnorm4x8" | "unpackSnorm4x8" | "countOneBits" | "countLeadingZeros" | "countTrailingZeros" | "PI2" | "pack4xI8" | "pack4xI8Clamp" | "pack4xU8" | "pack4xU8Clamp" | "unpack4xI8" | "unpack4xU8" | "dot4I8Packed" | "dot4U8Packed" | "transformNormalByViewMatrix" | "transformNormalByInverseViewMatrix" | "bitcast" | "triNoise3D" | "incrementBefore" | "decrementBefore" | "incrementAfter" | "decrementAfter" | "parabola" | "pcurve" | "sinc" | "groundedSkybox" | "rNoise" | "taaJitter" | "softParticleFade" | "specularBRDF" | "cbrt" | "reciprocal" | "pow2" | "pow3" | "pow4" | "lengthSq" | "rand" | "bayer" | "voronoiNoise" | "mixElement" | "stepElement" | "smoothstepElement" | "PI" | "TWO_PI" | "HALF_PI" | "EPSILON" | "INFINITY" | "cameraNear" | "cameraFar" | "reflectVector" | "reflectView" | "refractVector" | "refractView" | "viewportTexture" | "modelWorldMatrixInverse" | "modelDirection" | "objectPosition" | "objectScale" | "objectDirection" | "objectWorldMatrix" | "bitangentGeometry" | "morphReference" | "modelPosition" | "modelScale" | "cameraProjectionMatrixInverse" | "cameraNormalMatrix" | "positionView" | "positionViewDirection" | "positionWorldDirection" | "positionGeometry" | "normalView" | "normalGeometry" | "screenUV" | "viewportCoordinate" | "viewportSize" | "fragmentDepth" | "cameraDepth" | "faceDirection" | "outputStruct" | "defineFunction" | "triplanarTexture" | "bypass" | "isolate" | "Break" | "Continue" | "Discard" | "Return" | "varyingProperty" | "Var" | "Const" | "equirectUV" | "pmremTexture" | "shapeCircle" | "rangeFogFactor" | "densityFogFactor" | "exponentialHeightFogFactor" | "glslFn" | "wgslFn" | "LTC_Uv" | "LTC_ClippedSphereFormFactor" | "LTC_EdgeVectorFormFactor" | "LTC_Evaluate" | "LTC_Evaluate_Volume" | "EON_DirectionalAlbedo" | "js" | "toonOutlinePass" | "viewportDepthTexture" | "viewportLinearDepth" | "viewportMipTexture" | "viewportSharedTexture" | "perspectiveDepthToViewZ" | "orthographicDepthToViewZ" | "viewZToPerspectiveDepth" | "viewZToOrthographicDepth" | "viewZToReversedPerspectiveDepth" | "viewZToReversedOrthographicDepth" | "linearDepth" | "cdl" | "directionToFaceDirection" | "negateOnBackSide" | "workingLuminanceCoefficients" | "colorSpaceToWorking" | "workingToColorSpace" | "convertColorSpace" | "logarithmicDepthToViewZ" | "viewZToLogarithmicDepth" | "projectionDepth" | "toneMappingExposure" | "screenDPR" | "viewportOpaqueMipTexture" | "passTexture" | "tangentLocal" | "bitangentLocal" | "tangentView" | "bitangentView" | "TBNViewMatrix" | "remap" | "remapClamp" | "rotateUV" | "oscSine" | "oscSquare" | "oscTriangle" | "oscSawtooth" | "checker" | "matcapUV" | "spritesheetUV" | "posterize" | "Switch" | "sRGBTransferOETF" | "sRGBTransferEOTF" | "unpremultiplyAlpha" | "linearToneMapping" | "reinhardToneMapping" | "cineonToneMapping" | "acesFilmicToneMapping" | "agxToneMapping" | "neutralToneMapping" | "blendBurn" | "blendDodge" | "blendScreen" | "blendOverlay" | "tangentWorld" | "bitangentWorld" | "colorPrimaries" | "renderOutput" | "workgroupArray" | "storageStore" | "atomicResult" | "workgroupBarrier" | "storageBarrier" | "textureBarrier" | "clusteredLights" | "clusterDiagnostics" | "shadowPositionWorld" | "getDistanceAttenuation" | "BasicShadowFilter" | "PCFShadowFilter" | "BasicPointShadowFilter" | "PointShadowFilter" | "VSMShadowFilter" | "cascadeVisibility" | "directPointLight" | "lightingContext" | "mx_add" | "mx_subtract" | "mx_multiply" | "mx_divide" | "mx_modulo" | "mx_power" | "mx_safepower" | "mx_atan2" | "mx_contrast" | "mx_invert" | "mx_ifgreater" | "mx_ifgreatereq" | "mx_ifequal" | "mx_timer" | "mx_frame" | "mx_separate" | "mx_rgbtohsv" | "mx_hsvtorgb" | "mx_srgb_texture_to_lin_rec709" | "mx_rotate2d" | "mx_rotate3d" | "mx_transform_uv" | "mx_place2d" | "mx_ramplr" | "mx_ramptb" | "mx_ramp4" | "mx_smoothstep" | "mx_aastep" | "mx_splitlr" | "mx_splittb" | "mx_heighttonormal" | "mx_noise_float" | "mx_noise_vec3" | "mx_noise_vec4" | "mx_cell_noise_float" | "mx_cell_noise_vec3" | "mx_fractal_noise_float_2d" | "mx_fractal_noise_float" | "mx_fractal_noise_vec2" | "mx_fractal_noise_vec3" | "mx_fractal_noise_vec4" | "mx_worley_noise_float" | "mx_worley_noise_float_2d" | "mx_worley_noise_float_3d" | "mx_worley_noise_vec2" | "mx_worley_noise_vec3" | "mx_worley_noise_vec3_style" | "mx_unifiednoise2d" | "mx_unifiednoise3d" | "D_GGX" | "D_GGX_Anisotropic" | "V_GGX_SmithCorrelated" | "V_GGX_SmithCorrelated_Anisotropic" | "F_Schlick" | "Schlick_to_F0" | "BRDF_GGX" | "BRDF_Lambert" | "BRDF_Sheen" | "BRDF_EON" | "createOperationRegistry" | "hexTileSample")[], "cubeTexture", "texture3D", "textureSize", "textureLoad", "overloadingFn"];
+export declare const TSL_SUPPORTED_NAMES: readonly ["positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "time", "cameraPosition", "uniform", "uniformCell", "uniformArray", "texture", "waterRefraction", "color", "float", "int", "bool", "vec2", "vec3", "vec4", "add", "sub", "mul", "div", "mod", "mix", "smoothstep", "clamp", "pow", "abs", "min", "max", "dot", "cross", "normalize", "length", "distance", "sin", "cos", "tan", "fract", "floor", "ceil", "sign", "sqrt", "exp", "log", "step", "atan2", "saturate", "oneMinus", "negate", "select", "lessThan", "greaterThan", "lessThanEqual", "greaterThanEqual", "equal", "notEqual", "and", "or", "not", "translator", "Fn", "If", "Loop", "floatBitsToInt", "intBitsToFloat", ...("shadow" | "ambientOcclusion" | "cache" | "increment" | "decrement" | "toneMapping" | "uint" | "array" | "luminance" | "storage" | "depth" | "uv3" | "equals" | "transformDirection" | "inverse" | "range" | "all" | "skinning" | "viewport" | "context" | "wgsl" | "glsl" | "mat4" | "premultiplyAlpha" | "blendColor" | "code" | "output" | "difference" | "hue" | "saturation" | "xor" | "round" | "expression" | "exp2" | "pass" | "struct" | "lights" | "fog" | "normalMap" | "any" | "storageLoad" | "call" | "noise" | "lightProbeGrid" | "dFdx" | "dFdy" | "modInt" | "bitAnd" | "bitOr" | "bitXor" | "shiftLeft" | "shiftRight" | "bitNot" | "hash" | "compute" | "mat3" | "bvec3" | "bvec4" | "bvec2" | "ivec3" | "ivec4" | "ivec2" | "uvec3" | "uvec4" | "uvec2" | "mat2" | "mat3x4" | "mat3x2" | "mat4x3" | "mat4x2" | "mat2x3" | "mat2x4" | "asin" | "acos" | "sinh" | "cosh" | "tanh" | "radians" | "degrees" | "log2" | "inverseSqrt" | "inversesqrt" | "trunc" | "fwidth" | "transpose" | "reflect" | "faceForward" | "faceforward" | "atan" | "determinant" | "refract" | "floatBitsToUint" | "uintBitsToFloat" | "sceneLightCount" | "sceneAmbient" | "sceneDiffuse" | "sceneSpecular" | "instanceIndex" | "viewportUV" | "atomicStore" | "atomicLoad" | "atomicAdd" | "atomicSub" | "atomicMax" | "atomicMin" | "atomicAnd" | "atomicOr" | "atomicXor" | "atomicExchange" | "atomicCompareExchangeWeak" | "textureStore" | "varying" | "vertexIndex" | "instanceMatrix" | "instanceColor" | "sceneLight" | "grayscale" | "vibrance" | "raymarch" | "pointShadow" | "frameContext" | "gain" | "cameraWorldMatrix" | "cameraViewMatrix" | "depthPass" | "mrt" | "vertexColor" | "property" | "modelViewProjection" | "rotate" | "storageTexture" | "curlNoise" | "bumpMap" | "modelViewMatrix" | "materialColor" | "materialOpacity" | "materialEmissive" | "materialRoughness" | "materialMetalness" | "materialNormal" | "materialAO" | "materialIOR" | "materialSpecularIntensity" | "materialSpecularColor" | "materialClearcoat" | "materialClearcoatRoughness" | "materialSheen" | "materialSheenRoughness" | "materialIridescence" | "materialIridescenceIOR" | "materialIridescenceThickness" | "materialAnisotropy" | "materialTransmission" | "materialThickness" | "materialAttenuationDistance" | "materialAttenuationColor" | "materialDispersion" | "materialShininess" | "materialSpecular" | "modelWorldMatrix" | "modelNormalMatrix" | "cameraProjectionMatrix" | "screenCoordinate" | "screenSize" | "frontFacing" | "tangentGeometry" | "asinh" | "acosh" | "atanh" | "packHalf2x16" | "unpackHalf2x16" | "packSnorm2x16" | "unpackSnorm2x16" | "packUnorm2x16" | "unpackUnorm2x16" | "packUnorm4x8" | "unpackUnorm4x8" | "packSnorm4x8" | "unpackSnorm4x8" | "countOneBits" | "countLeadingZeros" | "countTrailingZeros" | "PI2" | "pack4xI8" | "pack4xI8Clamp" | "pack4xU8" | "pack4xU8Clamp" | "unpack4xI8" | "unpack4xU8" | "dot4I8Packed" | "dot4U8Packed" | "transformNormalByViewMatrix" | "transformNormalByInverseViewMatrix" | "bitcast" | "triNoise3D" | "incrementBefore" | "decrementBefore" | "incrementAfter" | "decrementAfter" | "parabola" | "pcurve" | "sinc" | "groundedSkybox" | "rNoise" | "taaJitter" | "softParticleFade" | "specularBRDF" | "cbrt" | "reciprocal" | "pow2" | "pow3" | "pow4" | "lengthSq" | "rand" | "bayer" | "voronoiNoise" | "mixElement" | "stepElement" | "smoothstepElement" | "PI" | "TWO_PI" | "HALF_PI" | "EPSILON" | "INFINITY" | "cameraNear" | "cameraFar" | "reflectVector" | "reflectView" | "refractVector" | "refractView" | "viewportTexture" | "modelWorldMatrixInverse" | "modelDirection" | "objectPosition" | "objectScale" | "objectDirection" | "objectWorldMatrix" | "bitangentGeometry" | "morphReference" | "modelPosition" | "modelScale" | "cameraProjectionMatrixInverse" | "cameraNormalMatrix" | "positionView" | "positionViewDirection" | "positionWorldDirection" | "positionGeometry" | "normalView" | "normalGeometry" | "screenUV" | "viewportCoordinate" | "viewportSize" | "fragmentDepth" | "cameraDepth" | "faceDirection" | "outputStruct" | "defineFunction" | "triplanarTexture" | "bypass" | "isolate" | "Break" | "Continue" | "Discard" | "Return" | "varyingProperty" | "Var" | "Const" | "equirectUV" | "pmremTexture" | "shapeCircle" | "rangeFogFactor" | "densityFogFactor" | "exponentialHeightFogFactor" | "glslFn" | "wgslFn" | "LTC_Uv" | "LTC_ClippedSphereFormFactor" | "LTC_EdgeVectorFormFactor" | "LTC_Evaluate" | "LTC_Evaluate_Volume" | "EON_DirectionalAlbedo" | "js" | "toonOutlinePass" | "viewportDepthTexture" | "viewportLinearDepth" | "viewportMipTexture" | "viewportSharedTexture" | "perspectiveDepthToViewZ" | "orthographicDepthToViewZ" | "viewZToPerspectiveDepth" | "viewZToOrthographicDepth" | "viewZToReversedPerspectiveDepth" | "viewZToReversedOrthographicDepth" | "linearDepth" | "cdl" | "directionToFaceDirection" | "negateOnBackSide" | "workingLuminanceCoefficients" | "colorSpaceToWorking" | "workingToColorSpace" | "convertColorSpace" | "logarithmicDepthToViewZ" | "viewZToLogarithmicDepth" | "projectionDepth" | "toneMappingExposure" | "screenDPR" | "viewportOpaqueMipTexture" | "passTexture" | "tangentLocal" | "bitangentLocal" | "tangentView" | "bitangentView" | "TBNViewMatrix" | "remap" | "remapClamp" | "rotateUV" | "oscSine" | "oscSquare" | "oscTriangle" | "oscSawtooth" | "checker" | "matcapUV" | "spritesheetUV" | "posterize" | "Switch" | "sRGBTransferOETF" | "sRGBTransferEOTF" | "unpremultiplyAlpha" | "linearToneMapping" | "reinhardToneMapping" | "cineonToneMapping" | "acesFilmicToneMapping" | "agxToneMapping" | "neutralToneMapping" | "blendBurn" | "blendDodge" | "blendScreen" | "blendOverlay" | "tangentWorld" | "bitangentWorld" | "colorPrimaries" | "renderOutput" | "workgroupArray" | "storageStore" | "atomicResult" | "workgroupBarrier" | "storageBarrier" | "textureBarrier" | "clusteredLights" | "clusterDiagnostics" | "shadowPositionWorld" | "getDistanceAttenuation" | "BasicShadowFilter" | "PCFShadowFilter" | "BasicPointShadowFilter" | "PointShadowFilter" | "VSMShadowFilter" | "cascadeVisibility" | "directPointLight" | "lightingContext" | "mx_add" | "mx_subtract" | "mx_multiply" | "mx_divide" | "mx_modulo" | "mx_power" | "mx_safepower" | "mx_atan2" | "mx_contrast" | "mx_invert" | "mx_ifgreater" | "mx_ifgreatereq" | "mx_ifequal" | "mx_timer" | "mx_frame" | "mx_separate" | "mx_rgbtohsv" | "mx_hsvtorgb" | "mx_srgb_texture_to_lin_rec709" | "mx_rotate2d" | "mx_rotate3d" | "mx_transform_uv" | "mx_place2d" | "mx_ramplr" | "mx_ramptb" | "mx_ramp4" | "mx_smoothstep" | "mx_aastep" | "mx_splitlr" | "mx_splittb" | "mx_heighttonormal" | "mx_noise_float" | "mx_noise_vec3" | "mx_noise_vec4" | "mx_cell_noise_float" | "mx_cell_noise_vec3" | "mx_fractal_noise_float_2d" | "mx_fractal_noise_float" | "mx_fractal_noise_vec2" | "mx_fractal_noise_vec3" | "mx_fractal_noise_vec4" | "mx_worley_noise_float" | "mx_worley_noise_float_2d" | "mx_worley_noise_float_3d" | "mx_worley_noise_vec2" | "mx_worley_noise_vec3" | "mx_worley_noise_vec3_style" | "mx_unifiednoise2d" | "mx_unifiednoise3d" | "D_GGX" | "D_GGX_Anisotropic" | "V_GGX_SmithCorrelated" | "V_GGX_SmithCorrelated_Anisotropic" | "F_Schlick" | "Schlick_to_F0" | "BRDF_GGX" | "BRDF_Lambert" | "BRDF_Sheen" | "BRDF_EON" | "createOperationRegistry" | "hexTileSample")[], "cubeTexture", "texture3D", "textureSize", "textureLoad", "overloadingFn"];
 /** Nested contexts inherit properties. Rebinding an inherited key shadows it only in that context. */
 interface GraphContext {
     property(name: string, input?: TslInput): TslNode;
@@ -627402,7 +628539,7 @@ declare const tslCore: {
     evaluate: typeof evaluateTsl;
     /** Aura3D 6.4.2 — Portable 3-tap Neyret/MaterialX stochastic hex-tiling TSL sampler (`vec4`). */
     hexTileSample: (tex: unknown, uvInput?: TslInput | undefined, options?: import("./hexTileSample.js").AuraHexTileSampleOptions | undefined) => ReturnType<typeof tslHexTileSample>;
-    supportedNames: readonly ["positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "time", "cameraPosition", "uniform", "uniformCell", "uniformArray", "texture", "waterRefraction", "color", "float", "int", "bool", "vec2", "vec3", "vec4", "add", "sub", "mul", "div", "mod", "mix", "smoothstep", "clamp", "pow", "abs", "min", "max", "dot", "cross", "normalize", "length", "distance", "sin", "cos", "tan", "fract", "floor", "ceil", "sign", "sqrt", "exp", "log", "step", "atan2", "saturate", "oneMinus", "negate", "select", "lessThan", "greaterThan", "lessThanEqual", "greaterThanEqual", "equal", "notEqual", "and", "or", "not", "translator", "Fn", "If", "Loop", "floatBitsToInt", "intBitsToFloat", ...("shadow" | "ambientOcclusion" | "cache" | "increment" | "decrement" | "toneMapping" | "uint" | "array" | "luminance" | "storage" | "depth" | "uv3" | "equals" | "transformDirection" | "inverse" | "range" | "all" | "skinning" | "viewport" | "context" | "mat4" | "premultiplyAlpha" | "blendColor" | "code" | "output" | "difference" | "hue" | "saturation" | "xor" | "round" | "glsl" | "wgsl" | "expression" | "exp2" | "pass" | "struct" | "lights" | "fog" | "normalMap" | "any" | "storageLoad" | "call" | "noise" | "lightProbeGrid" | "dFdx" | "dFdy" | "modInt" | "bitAnd" | "bitOr" | "bitXor" | "shiftLeft" | "shiftRight" | "bitNot" | "hash" | "compute" | "mat3" | "bvec3" | "bvec4" | "bvec2" | "ivec3" | "ivec4" | "ivec2" | "uvec3" | "uvec4" | "uvec2" | "mat2" | "mat3x4" | "mat3x2" | "mat4x3" | "mat4x2" | "mat2x3" | "mat2x4" | "asin" | "acos" | "sinh" | "cosh" | "tanh" | "radians" | "degrees" | "log2" | "inverseSqrt" | "inversesqrt" | "trunc" | "fwidth" | "transpose" | "reflect" | "faceForward" | "faceforward" | "atan" | "determinant" | "refract" | "floatBitsToUint" | "uintBitsToFloat" | "sceneLightCount" | "sceneAmbient" | "sceneDiffuse" | "sceneSpecular" | "instanceIndex" | "viewportUV" | "atomicStore" | "atomicLoad" | "atomicAdd" | "atomicSub" | "atomicMax" | "atomicMin" | "atomicAnd" | "atomicOr" | "atomicXor" | "atomicExchange" | "atomicCompareExchangeWeak" | "textureStore" | "varying" | "vertexIndex" | "instanceMatrix" | "instanceColor" | "sceneLight" | "grayscale" | "vibrance" | "raymarch" | "pointShadow" | "frameContext" | "gain" | "cameraWorldMatrix" | "cameraViewMatrix" | "depthPass" | "mrt" | "vertexColor" | "property" | "modelViewProjection" | "rotate" | "storageTexture" | "curlNoise" | "bumpMap" | "modelViewMatrix" | "materialColor" | "materialOpacity" | "materialEmissive" | "materialRoughness" | "materialMetalness" | "materialNormal" | "materialAO" | "materialIOR" | "materialSpecularIntensity" | "materialSpecularColor" | "materialClearcoat" | "materialClearcoatRoughness" | "materialSheen" | "materialSheenRoughness" | "materialIridescence" | "materialIridescenceIOR" | "materialIridescenceThickness" | "materialAnisotropy" | "materialTransmission" | "materialThickness" | "materialAttenuationDistance" | "materialAttenuationColor" | "materialDispersion" | "materialShininess" | "materialSpecular" | "modelWorldMatrix" | "modelNormalMatrix" | "cameraProjectionMatrix" | "screenCoordinate" | "screenSize" | "frontFacing" | "tangentGeometry" | "asinh" | "acosh" | "atanh" | "packHalf2x16" | "unpackHalf2x16" | "packSnorm2x16" | "unpackSnorm2x16" | "packUnorm2x16" | "unpackUnorm2x16" | "packUnorm4x8" | "unpackUnorm4x8" | "packSnorm4x8" | "unpackSnorm4x8" | "countOneBits" | "countLeadingZeros" | "countTrailingZeros" | "PI2" | "pack4xI8" | "pack4xI8Clamp" | "pack4xU8" | "pack4xU8Clamp" | "unpack4xI8" | "unpack4xU8" | "dot4I8Packed" | "dot4U8Packed" | "transformNormalByViewMatrix" | "transformNormalByInverseViewMatrix" | "bitcast" | "triNoise3D" | "incrementBefore" | "decrementBefore" | "incrementAfter" | "decrementAfter" | "parabola" | "pcurve" | "sinc" | "groundedSkybox" | "rNoise" | "taaJitter" | "softParticleFade" | "specularBRDF" | "cbrt" | "reciprocal" | "pow2" | "pow3" | "pow4" | "lengthSq" | "rand" | "bayer" | "voronoiNoise" | "mixElement" | "stepElement" | "smoothstepElement" | "PI" | "TWO_PI" | "HALF_PI" | "EPSILON" | "INFINITY" | "cameraNear" | "cameraFar" | "reflectVector" | "reflectView" | "refractVector" | "refractView" | "viewportTexture" | "modelWorldMatrixInverse" | "modelDirection" | "objectPosition" | "objectScale" | "objectDirection" | "objectWorldMatrix" | "bitangentGeometry" | "morphReference" | "modelPosition" | "modelScale" | "cameraProjectionMatrixInverse" | "cameraNormalMatrix" | "positionView" | "positionViewDirection" | "positionWorldDirection" | "positionGeometry" | "normalView" | "normalGeometry" | "screenUV" | "viewportCoordinate" | "viewportSize" | "fragmentDepth" | "cameraDepth" | "faceDirection" | "outputStruct" | "defineFunction" | "triplanarTexture" | "bypass" | "isolate" | "Break" | "Continue" | "Discard" | "Return" | "varyingProperty" | "Var" | "Const" | "equirectUV" | "pmremTexture" | "shapeCircle" | "rangeFogFactor" | "densityFogFactor" | "exponentialHeightFogFactor" | "glslFn" | "wgslFn" | "LTC_Uv" | "LTC_ClippedSphereFormFactor" | "LTC_EdgeVectorFormFactor" | "LTC_Evaluate" | "LTC_Evaluate_Volume" | "EON_DirectionalAlbedo" | "js" | "toonOutlinePass" | "viewportDepthTexture" | "viewportLinearDepth" | "viewportMipTexture" | "viewportSharedTexture" | "perspectiveDepthToViewZ" | "orthographicDepthToViewZ" | "viewZToPerspectiveDepth" | "viewZToOrthographicDepth" | "viewZToReversedPerspectiveDepth" | "viewZToReversedOrthographicDepth" | "linearDepth" | "cdl" | "directionToFaceDirection" | "negateOnBackSide" | "workingLuminanceCoefficients" | "colorSpaceToWorking" | "workingToColorSpace" | "convertColorSpace" | "logarithmicDepthToViewZ" | "viewZToLogarithmicDepth" | "projectionDepth" | "toneMappingExposure" | "screenDPR" | "viewportOpaqueMipTexture" | "passTexture" | "tangentLocal" | "bitangentLocal" | "tangentView" | "bitangentView" | "TBNViewMatrix" | "remap" | "remapClamp" | "rotateUV" | "oscSine" | "oscSquare" | "oscTriangle" | "oscSawtooth" | "checker" | "matcapUV" | "spritesheetUV" | "posterize" | "Switch" | "sRGBTransferOETF" | "sRGBTransferEOTF" | "unpremultiplyAlpha" | "linearToneMapping" | "reinhardToneMapping" | "cineonToneMapping" | "acesFilmicToneMapping" | "agxToneMapping" | "neutralToneMapping" | "blendBurn" | "blendDodge" | "blendScreen" | "blendOverlay" | "tangentWorld" | "bitangentWorld" | "colorPrimaries" | "renderOutput" | "workgroupArray" | "storageStore" | "atomicResult" | "workgroupBarrier" | "storageBarrier" | "textureBarrier" | "clusteredLights" | "clusterDiagnostics" | "shadowPositionWorld" | "getDistanceAttenuation" | "BasicShadowFilter" | "PCFShadowFilter" | "BasicPointShadowFilter" | "PointShadowFilter" | "VSMShadowFilter" | "cascadeVisibility" | "directPointLight" | "lightingContext" | "mx_add" | "mx_subtract" | "mx_multiply" | "mx_divide" | "mx_modulo" | "mx_power" | "mx_safepower" | "mx_atan2" | "mx_contrast" | "mx_invert" | "mx_ifgreater" | "mx_ifgreatereq" | "mx_ifequal" | "mx_timer" | "mx_frame" | "mx_separate" | "mx_rgbtohsv" | "mx_hsvtorgb" | "mx_srgb_texture_to_lin_rec709" | "mx_rotate2d" | "mx_rotate3d" | "mx_transform_uv" | "mx_place2d" | "mx_ramplr" | "mx_ramptb" | "mx_ramp4" | "mx_smoothstep" | "mx_aastep" | "mx_splitlr" | "mx_splittb" | "mx_heighttonormal" | "mx_noise_float" | "mx_noise_vec3" | "mx_noise_vec4" | "mx_cell_noise_float" | "mx_cell_noise_vec3" | "mx_fractal_noise_float_2d" | "mx_fractal_noise_float" | "mx_fractal_noise_vec2" | "mx_fractal_noise_vec3" | "mx_fractal_noise_vec4" | "mx_worley_noise_float" | "mx_worley_noise_float_2d" | "mx_worley_noise_float_3d" | "mx_worley_noise_vec2" | "mx_worley_noise_vec3" | "mx_worley_noise_vec3_style" | "mx_unifiednoise2d" | "mx_unifiednoise3d" | "D_GGX" | "D_GGX_Anisotropic" | "V_GGX_SmithCorrelated" | "V_GGX_SmithCorrelated_Anisotropic" | "F_Schlick" | "Schlick_to_F0" | "BRDF_GGX" | "BRDF_Lambert" | "BRDF_Sheen" | "BRDF_EON" | "createOperationRegistry" | "hexTileSample")[], "cubeTexture", "texture3D", "textureSize", "textureLoad", "overloadingFn"];
+    supportedNames: readonly ["positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "time", "cameraPosition", "uniform", "uniformCell", "uniformArray", "texture", "waterRefraction", "color", "float", "int", "bool", "vec2", "vec3", "vec4", "add", "sub", "mul", "div", "mod", "mix", "smoothstep", "clamp", "pow", "abs", "min", "max", "dot", "cross", "normalize", "length", "distance", "sin", "cos", "tan", "fract", "floor", "ceil", "sign", "sqrt", "exp", "log", "step", "atan2", "saturate", "oneMinus", "negate", "select", "lessThan", "greaterThan", "lessThanEqual", "greaterThanEqual", "equal", "notEqual", "and", "or", "not", "translator", "Fn", "If", "Loop", "floatBitsToInt", "intBitsToFloat", ...("shadow" | "ambientOcclusion" | "cache" | "increment" | "decrement" | "toneMapping" | "uint" | "array" | "luminance" | "storage" | "depth" | "uv3" | "equals" | "transformDirection" | "inverse" | "range" | "all" | "skinning" | "viewport" | "context" | "wgsl" | "glsl" | "mat4" | "premultiplyAlpha" | "blendColor" | "code" | "output" | "difference" | "hue" | "saturation" | "xor" | "round" | "expression" | "exp2" | "pass" | "struct" | "lights" | "fog" | "normalMap" | "any" | "storageLoad" | "call" | "noise" | "lightProbeGrid" | "dFdx" | "dFdy" | "modInt" | "bitAnd" | "bitOr" | "bitXor" | "shiftLeft" | "shiftRight" | "bitNot" | "hash" | "compute" | "mat3" | "bvec3" | "bvec4" | "bvec2" | "ivec3" | "ivec4" | "ivec2" | "uvec3" | "uvec4" | "uvec2" | "mat2" | "mat3x4" | "mat3x2" | "mat4x3" | "mat4x2" | "mat2x3" | "mat2x4" | "asin" | "acos" | "sinh" | "cosh" | "tanh" | "radians" | "degrees" | "log2" | "inverseSqrt" | "inversesqrt" | "trunc" | "fwidth" | "transpose" | "reflect" | "faceForward" | "faceforward" | "atan" | "determinant" | "refract" | "floatBitsToUint" | "uintBitsToFloat" | "sceneLightCount" | "sceneAmbient" | "sceneDiffuse" | "sceneSpecular" | "instanceIndex" | "viewportUV" | "atomicStore" | "atomicLoad" | "atomicAdd" | "atomicSub" | "atomicMax" | "atomicMin" | "atomicAnd" | "atomicOr" | "atomicXor" | "atomicExchange" | "atomicCompareExchangeWeak" | "textureStore" | "varying" | "vertexIndex" | "instanceMatrix" | "instanceColor" | "sceneLight" | "grayscale" | "vibrance" | "raymarch" | "pointShadow" | "frameContext" | "gain" | "cameraWorldMatrix" | "cameraViewMatrix" | "depthPass" | "mrt" | "vertexColor" | "property" | "modelViewProjection" | "rotate" | "storageTexture" | "curlNoise" | "bumpMap" | "modelViewMatrix" | "materialColor" | "materialOpacity" | "materialEmissive" | "materialRoughness" | "materialMetalness" | "materialNormal" | "materialAO" | "materialIOR" | "materialSpecularIntensity" | "materialSpecularColor" | "materialClearcoat" | "materialClearcoatRoughness" | "materialSheen" | "materialSheenRoughness" | "materialIridescence" | "materialIridescenceIOR" | "materialIridescenceThickness" | "materialAnisotropy" | "materialTransmission" | "materialThickness" | "materialAttenuationDistance" | "materialAttenuationColor" | "materialDispersion" | "materialShininess" | "materialSpecular" | "modelWorldMatrix" | "modelNormalMatrix" | "cameraProjectionMatrix" | "screenCoordinate" | "screenSize" | "frontFacing" | "tangentGeometry" | "asinh" | "acosh" | "atanh" | "packHalf2x16" | "unpackHalf2x16" | "packSnorm2x16" | "unpackSnorm2x16" | "packUnorm2x16" | "unpackUnorm2x16" | "packUnorm4x8" | "unpackUnorm4x8" | "packSnorm4x8" | "unpackSnorm4x8" | "countOneBits" | "countLeadingZeros" | "countTrailingZeros" | "PI2" | "pack4xI8" | "pack4xI8Clamp" | "pack4xU8" | "pack4xU8Clamp" | "unpack4xI8" | "unpack4xU8" | "dot4I8Packed" | "dot4U8Packed" | "transformNormalByViewMatrix" | "transformNormalByInverseViewMatrix" | "bitcast" | "triNoise3D" | "incrementBefore" | "decrementBefore" | "incrementAfter" | "decrementAfter" | "parabola" | "pcurve" | "sinc" | "groundedSkybox" | "rNoise" | "taaJitter" | "softParticleFade" | "specularBRDF" | "cbrt" | "reciprocal" | "pow2" | "pow3" | "pow4" | "lengthSq" | "rand" | "bayer" | "voronoiNoise" | "mixElement" | "stepElement" | "smoothstepElement" | "PI" | "TWO_PI" | "HALF_PI" | "EPSILON" | "INFINITY" | "cameraNear" | "cameraFar" | "reflectVector" | "reflectView" | "refractVector" | "refractView" | "viewportTexture" | "modelWorldMatrixInverse" | "modelDirection" | "objectPosition" | "objectScale" | "objectDirection" | "objectWorldMatrix" | "bitangentGeometry" | "morphReference" | "modelPosition" | "modelScale" | "cameraProjectionMatrixInverse" | "cameraNormalMatrix" | "positionView" | "positionViewDirection" | "positionWorldDirection" | "positionGeometry" | "normalView" | "normalGeometry" | "screenUV" | "viewportCoordinate" | "viewportSize" | "fragmentDepth" | "cameraDepth" | "faceDirection" | "outputStruct" | "defineFunction" | "triplanarTexture" | "bypass" | "isolate" | "Break" | "Continue" | "Discard" | "Return" | "varyingProperty" | "Var" | "Const" | "equirectUV" | "pmremTexture" | "shapeCircle" | "rangeFogFactor" | "densityFogFactor" | "exponentialHeightFogFactor" | "glslFn" | "wgslFn" | "LTC_Uv" | "LTC_ClippedSphereFormFactor" | "LTC_EdgeVectorFormFactor" | "LTC_Evaluate" | "LTC_Evaluate_Volume" | "EON_DirectionalAlbedo" | "js" | "toonOutlinePass" | "viewportDepthTexture" | "viewportLinearDepth" | "viewportMipTexture" | "viewportSharedTexture" | "perspectiveDepthToViewZ" | "orthographicDepthToViewZ" | "viewZToPerspectiveDepth" | "viewZToOrthographicDepth" | "viewZToReversedPerspectiveDepth" | "viewZToReversedOrthographicDepth" | "linearDepth" | "cdl" | "directionToFaceDirection" | "negateOnBackSide" | "workingLuminanceCoefficients" | "colorSpaceToWorking" | "workingToColorSpace" | "convertColorSpace" | "logarithmicDepthToViewZ" | "viewZToLogarithmicDepth" | "projectionDepth" | "toneMappingExposure" | "screenDPR" | "viewportOpaqueMipTexture" | "passTexture" | "tangentLocal" | "bitangentLocal" | "tangentView" | "bitangentView" | "TBNViewMatrix" | "remap" | "remapClamp" | "rotateUV" | "oscSine" | "oscSquare" | "oscTriangle" | "oscSawtooth" | "checker" | "matcapUV" | "spritesheetUV" | "posterize" | "Switch" | "sRGBTransferOETF" | "sRGBTransferEOTF" | "unpremultiplyAlpha" | "linearToneMapping" | "reinhardToneMapping" | "cineonToneMapping" | "acesFilmicToneMapping" | "agxToneMapping" | "neutralToneMapping" | "blendBurn" | "blendDodge" | "blendScreen" | "blendOverlay" | "tangentWorld" | "bitangentWorld" | "colorPrimaries" | "renderOutput" | "workgroupArray" | "storageStore" | "atomicResult" | "workgroupBarrier" | "storageBarrier" | "textureBarrier" | "clusteredLights" | "clusterDiagnostics" | "shadowPositionWorld" | "getDistanceAttenuation" | "BasicShadowFilter" | "PCFShadowFilter" | "BasicPointShadowFilter" | "PointShadowFilter" | "VSMShadowFilter" | "cascadeVisibility" | "directPointLight" | "lightingContext" | "mx_add" | "mx_subtract" | "mx_multiply" | "mx_divide" | "mx_modulo" | "mx_power" | "mx_safepower" | "mx_atan2" | "mx_contrast" | "mx_invert" | "mx_ifgreater" | "mx_ifgreatereq" | "mx_ifequal" | "mx_timer" | "mx_frame" | "mx_separate" | "mx_rgbtohsv" | "mx_hsvtorgb" | "mx_srgb_texture_to_lin_rec709" | "mx_rotate2d" | "mx_rotate3d" | "mx_transform_uv" | "mx_place2d" | "mx_ramplr" | "mx_ramptb" | "mx_ramp4" | "mx_smoothstep" | "mx_aastep" | "mx_splitlr" | "mx_splittb" | "mx_heighttonormal" | "mx_noise_float" | "mx_noise_vec3" | "mx_noise_vec4" | "mx_cell_noise_float" | "mx_cell_noise_vec3" | "mx_fractal_noise_float_2d" | "mx_fractal_noise_float" | "mx_fractal_noise_vec2" | "mx_fractal_noise_vec3" | "mx_fractal_noise_vec4" | "mx_worley_noise_float" | "mx_worley_noise_float_2d" | "mx_worley_noise_float_3d" | "mx_worley_noise_vec2" | "mx_worley_noise_vec3" | "mx_worley_noise_vec3_style" | "mx_unifiednoise2d" | "mx_unifiednoise3d" | "D_GGX" | "D_GGX_Anisotropic" | "V_GGX_SmithCorrelated" | "V_GGX_SmithCorrelated_Anisotropic" | "F_Schlick" | "Schlick_to_F0" | "BRDF_GGX" | "BRDF_Lambert" | "BRDF_Sheen" | "BRDF_EON" | "createOperationRegistry" | "hexTileSample")[], "cubeTexture", "texture3D", "textureSize", "textureLoad", "overloadingFn"];
     sceneLightCount: TslNode;
     clusteredLights(maximum: number, response: (light: ReturnType<(slot: number) => {
         readonly direction: TslNode;
@@ -628347,8 +629484,9 @@ export declare const shadows: {
     readonly contact: typeof unifiedContactShadow;
     /**
      * Virtual shadow maps for the sun: a page-snapped camera clipmap rendered page by page where receivers need it.
-     * For large, mostly still scenes. Each moving caster redraws the pages it touches on every level, so with many moving
-     * or animated casters it is slower than the default cascades. `enabled: false` keeps the node and uses the cascades.
+     * Each moving caster redraws only the pages it touches, once per level, and the coarse levels refresh moving casters
+     * every few frames. Add the builder itself to the scene or to a running app (`app.nodes.add`); its `postPass` only
+     * copies the frame. `enabled: false` keeps the node and uses the cascades.
      */
     readonly vsm: typeof shadowsVsm;
     /** Local-light (spot, point, rect) shadow atlas budget and tile sizes; over-budget lights are reported. */
@@ -630766,8 +631904,8 @@ export {};
 
 ## @aura3d/engine/game/styles.css
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=35629a4f047b11d5a59681b881d52753aacd65308a4169642ff329d33e22893d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/engine@6.5.2#contents-sha256=5e049e4aefc67565de3d674ba670e07c0bd540a7d0b28b3e9704a8524b2fbda9`
 
 ### Export conditions
 
@@ -630777,8 +631915,8 @@ This export has no TypeScript declaration (non-code or explicitly blocked target
 
 ## @aura3d/engine/game/util
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=35629a4f047b11d5a59681b881d52753aacd65308a4169642ff329d33e22893d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/engine@6.5.2#contents-sha256=5e049e4aefc67565de3d674ba670e07c0bd540a7d0b28b3e9704a8524b2fbda9`
 
 ### Export conditions
 
@@ -630831,8 +631969,8 @@ export declare function nowSeconds(): number;
 
 ## @aura3d/engine/geometry-tools
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=35629a4f047b11d5a59681b881d52753aacd65308a4169642ff329d33e22893d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/engine@6.5.2#contents-sha256=5e049e4aefc67565de3d674ba670e07c0bd540a7d0b28b3e9704a8524b2fbda9`
 
 ### Export conditions
 
@@ -633201,6 +634339,11 @@ type StockFrameFeedKind = "vfx" | "atmosphere";
 export declare function registerStockFrameFeed<T extends object>(feed: T, kind: StockFrameFeedKind, owner: object, validate: () => boolean): T;
 export declare function stockFrameFeedOwner(feed: unknown, kind: StockFrameFeedKind): object | null;
 export declare function registerFrameContributor(contributor: FrameContributor): () => void;
+/**
+ * @internal Register a built-in contributor that is also exported. An app that registers the same object itself, which
+ * it had to do before the renderer did, takes the registration over instead of failing as a duplicate.
+ */
+export declare function registerReplaceableFrameContributor(contributor: FrameContributor): void;
 export declare function frameContributors(flags: QrFlags): readonly FrameContributor[];
 /** Presence without reading contributor metadata or invoking provider accessors. */
 export declare function hasRegisteredFrameContributors(): boolean;
@@ -635175,8 +636318,8 @@ export declare class TileCreasedNormalsPlugin {
 
 ## @aura3d/engine/input
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=35629a4f047b11d5a59681b881d52753aacd65308a4169642ff329d33e22893d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/engine@6.5.2#contents-sha256=5e049e4aefc67565de3d674ba670e07c0bd540a7d0b28b3e9704a8524b2fbda9`
 
 ### Export conditions
 
@@ -636474,8 +637617,8 @@ export type { Gesture } from "./GestureRecognizer.js";
 
 ## @aura3d/engine/lighting
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=35629a4f047b11d5a59681b881d52753aacd65308a4169642ff329d33e22893d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/engine@6.5.2#contents-sha256=5e049e4aefc67565de3d674ba670e07c0bd540a7d0b28b3e9704a8524b2fbda9`
 
 ### Export conditions
 
@@ -638583,8 +639726,8 @@ export declare class GpuLightmapGather {
 
 ## @aura3d/engine/math
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=35629a4f047b11d5a59681b881d52753aacd65308a4169642ff329d33e22893d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/engine@6.5.2#contents-sha256=5e049e4aefc67565de3d674ba670e07c0bd540a7d0b28b3e9704a8524b2fbda9`
 
 ### Export conditions
 
@@ -641535,8 +642678,8 @@ export declare class NURBSVolume {
 
 ## @aura3d/engine/media-node
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=35629a4f047b11d5a59681b881d52753aacd65308a4169642ff329d33e22893d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/engine@6.5.2#contents-sha256=5e049e4aefc67565de3d674ba670e07c0bd540a7d0b28b3e9704a8524b2fbda9`
 
 ### Export conditions
 
@@ -642160,8 +643303,8 @@ export declare function createCloudRenderAdapter(options?: CreateCloudRenderAdap
 
 ## @aura3d/engine/physics
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=35629a4f047b11d5a59681b881d52753aacd65308a4169642ff329d33e22893d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/engine@6.5.2#contents-sha256=5e049e4aefc67565de3d674ba670e07c0bd540a7d0b28b3e9704a8524b2fbda9`
 
 ### Export conditions
 
@@ -644556,6 +645699,7 @@ export type PhysicsSnapshot = {
     readonly stats: PhysicsStepStats;
 };
 export declare class PhysicsWorld {
+    #private;
     readonly gravity: [number, number, number];
     readonly fixedDelta: number;
     private readonly solverIterations;
@@ -644647,6 +645791,13 @@ export declare class PhysicsWorld {
     private createRapierJoint;
     private synchronizeRapierJoints;
     private stepProduction;
+    /**
+     * A body moved and put to sleep stays asleep where it was put. The solver wakes a body whose contacts end, and here
+     * they end only because it was moved away: it would fall from its new place, and once falling freely it never sleeps
+     * again and its speed sets the substep count of every later step. A moving body touching it at the new place still
+     * wakes it. Returns whether the solver had woken the body.
+     */
+    private keepParkedBodyAsleep;
     private planContinuousCollisionStep;
     private earliestTimeOfImpact;
     private assertContinuousCollisionPlan;
@@ -647376,8 +648527,8 @@ export declare function ensurePhysics(): ReturnType<typeof ensureSolver>;
 
 ## @aura3d/engine/physics/solverless
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=35629a4f047b11d5a59681b881d52753aacd65308a4169642ff329d33e22893d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/engine@6.5.2#contents-sha256=5e049e4aefc67565de3d674ba670e07c0bd540a7d0b28b3e9704a8524b2fbda9`
 
 ### Export conditions
 
@@ -651162,6 +652313,7 @@ export type PhysicsSnapshot = {
     readonly stats: PhysicsStepStats;
 };
 export declare class PhysicsWorld {
+    #private;
     readonly gravity: [number, number, number];
     readonly fixedDelta: number;
     private readonly solverIterations;
@@ -651253,6 +652405,13 @@ export declare class PhysicsWorld {
     private createRapierJoint;
     private synchronizeRapierJoints;
     private stepProduction;
+    /**
+     * A body moved and put to sleep stays asleep where it was put. The solver wakes a body whose contacts end, and here
+     * they end only because it was moved away: it would fall from its new place, and once falling freely it never sleeps
+     * again and its speed sets the substep count of every later step. A moving body touching it at the new place still
+     * wakes it. Returns whether the solver had woken the body.
+     */
+    private keepParkedBodyAsleep;
     private planContinuousCollisionStep;
     private earliestTimeOfImpact;
     private assertContinuousCollisionPlan;
@@ -651265,8 +652424,8 @@ export declare class PhysicsWorld {
 
 ## @aura3d/engine/physics/world
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=35629a4f047b11d5a59681b881d52753aacd65308a4169642ff329d33e22893d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/engine@6.5.2#contents-sha256=5e049e4aefc67565de3d674ba670e07c0bd540a7d0b28b3e9704a8524b2fbda9`
 
 ### Export conditions
 
@@ -651411,6 +652570,7 @@ export type PhysicsSnapshot = {
     readonly stats: PhysicsStepStats;
 };
 export declare class PhysicsWorld {
+    #private;
     readonly gravity: [number, number, number];
     readonly fixedDelta: number;
     private readonly solverIterations;
@@ -651502,6 +652662,13 @@ export declare class PhysicsWorld {
     private createRapierJoint;
     private synchronizeRapierJoints;
     private stepProduction;
+    /**
+     * A body moved and put to sleep stays asleep where it was put. The solver wakes a body whose contacts end, and here
+     * they end only because it was moved away: it would fall from its new place, and once falling freely it never sleeps
+     * again and its speed sets the substep count of every later step. A moving body touching it at the new place still
+     * wakes it. Returns whether the solver had woken the body.
+     */
+    private keepParkedBodyAsleep;
     private planContinuousCollisionStep;
     private earliestTimeOfImpact;
     private assertContinuousCollisionPlan;
@@ -651528,8 +652695,8 @@ export declare const physicsLoadMode: "eager" | "on-demand" | "stripped";
 
 ## @aura3d/engine/procedural
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=35629a4f047b11d5a59681b881d52753aacd65308a4169642ff329d33e22893d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/engine@6.5.2#contents-sha256=5e049e4aefc67565de3d674ba670e07c0bd540a7d0b28b3e9704a8524b2fbda9`
 
 ### Export conditions
 
@@ -652621,8 +653788,8 @@ export declare function rgbToHsv(r: number, g: number, b: number): {
 
 ## @aura3d/engine/renderer
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=35629a4f047b11d5a59681b881d52753aacd65308a4169642ff329d33e22893d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/engine@6.5.2#contents-sha256=5e049e4aefc67565de3d674ba670e07c0bd540a7d0b28b3e9704a8524b2fbda9`
 
 ### Export conditions
 
@@ -652788,6 +653955,7 @@ export { edgesParityMesh } from "./geometry/Edges.js";
 export type { EdgesInput } from "./geometry/Edges.js";
 export { wireframeParityMesh, wireframeStrokeGeometry, type WireframeStrokeGeometry } from "./geometry/Wireframe.js";
 export { wireframeGeometryBuildCount, wireframeGeometryFor, wireframeLineIndices } from "./geometry/WireframeGeometry.js";
+export { applyMaterialOpacityState, setMaterialOpacityState, type MaterialOpacityState } from "./forward/OpacityState.js";
 export { MATERIAL_WIREFRAME_PARAM, materialDrawsWireframe, setMaterialWireframe, wireframeRenderItem } from "./forward/WireframeDraw.js";
 export type { WireframeInput } from "./geometry/Wireframe.js";
 export { InstanceBuffer } from "./resources/InstanceBuffer.js";
@@ -653141,6 +654309,9 @@ export { RESIDENT_PARTICLE_CAMERA, ResidentGPUParticleRenderer, residentLifecycl
 export type { ResidentGPUParticleOptions, ResidentParticleCPUPhases, ResidentParticleFrame, ResidentParticlePacingControl } from "./effects/ResidentGPUParticleRenderer.js";
 import "./lanes/prd01.js";
 export * from "./contracts/index.js";
+export { generateProgram } from "./program/generateProgram.js";
+export { ensureMaterialLobes } from "./materials/ensureMaterialLobes.js";
+export { prepareProbeSky } from "./probes/prepareProbeSky.js";
 export * from "./lane-exports/index.js";
 export { DIRECT_MULTISCATTER_UNIFORM, directMultiscatterModel, setDirectMultiscatterModel, type DirectMultiscatterModel } from "./program/directMultiscatter.js";
 export { neutralToneCurve, setNeutralToneCurve, type NeutralToneCurve } from "./output/neutralToneCurve.js";
@@ -660362,6 +661533,7 @@ export declare function hasForwardDrawHooks(): boolean;
 export interface ReplayProofMemo {
     readonly geometries: WeakMap<Geometry, boolean>;
     readonly pooledGeometries: WeakMap<Geometry, boolean>;
+    readonly pooledPrototypes: WeakMap<object, boolean>;
     readonly materials: WeakMap<object, boolean>;
     readonly materialTextures: WeakMap<object, boolean>;
     readonly passLightMaterials: WeakMap<object, boolean>;
@@ -662792,6 +663964,24 @@ export declare function releaseWireframeGeometry(source: Geometry): void;
 //# sourceMappingURL=WireframeGeometry.d.ts.map
 ```
 
+### `./dist/rendering/forward/OpacityState.d.ts`
+
+```ts
+import type { Material, RenderState } from "../Material.js";
+/** The render state a material has at a given model opacity: blended below 1, its own state at 1. */
+export type MaterialOpacityState = (opacity: number) => Partial<RenderState>;
+/** Registers how `material` blends at each model opacity. The glTF loader calls this for the materials it creates. */
+export declare function setMaterialOpacityState(material: Material, state: MaterialOpacityState): void;
+/**
+ * Switches a loaded material between its opaque and its blended state when its model opacity crosses 1. A material
+ * without a registered state is left alone. Returns true when the state changed.
+ */
+export declare function applyMaterialOpacityState(material: Material, opacity: number): boolean;
+/** Runs `draw` with the state `material` had before its last blend switch. False when it has not switched. */
+export declare function withPreviousOpacityState(material: Material, draw: () => void): boolean;
+//# sourceMappingURL=OpacityState.d.ts.map
+```
+
 ### `./dist/rendering/forward/WireframeDraw.d.ts`
 
 ```ts
@@ -663113,6 +664303,8 @@ export interface GenerateProgramOptions {
     readonly onDegradation?: (degradation: ProgramDegradation) => void;
 }
 export declare function registerProgramWgslEmitter(emitter: (features: ProgramFeatures) => GeneratedProgram): void;
+/** The BRDF without the rough-diffuse model in the light loop (`PROGRAM_LAMBERT_FEATURE`): that model is exactly 1 there. */
+export declare const LAMBERT_BRDF_GLSL: string;
 export declare function isBuiltinGeneratedWgsl(program: GeneratedProgram): boolean;
 /** Real C-02 program generation (PRD-01 §6.4). Flags may be omitted: feature bits then resolve no contributors. */
 export declare function generateProgramImpl(features: ProgramFeatures, options?: GenerateProgramOptions): GeneratedProgram;
@@ -663377,6 +664569,14 @@ import type { MaterialExtensionFeature, ProgramFeatures } from "../contracts/pro
 import type { MaterialFeatureContext } from "../contracts/materialLobes.js";
 type FeatureRecord = Omit<ProgramFeatures, "lights" | "shadows" | "environment" | "fog" | "pass" | "target" | "backgroundCoverage">;
 export declare const PHYSICAL_GEOMETRY_TANGENT_FEATURE = "prd04.geometryTangent";
+/**
+ * Lit material without diffuse roughness or retroreflection: the program leaves the rough-diffuse model out of its light
+ * loop. Only a shortcut: a program without this bit shades such a material the same. The forward pass and its warm-up set
+ * it per draw; a material's own record never carries it.
+ */
+export declare const PROGRAM_LAMBERT_FEATURE = "a3d.lambert";
+/** True when the material has no diffuse roughness and no retroreflection (`PROGRAM_LAMBERT_FEATURE`). */
+export declare const plainDiffuse: (material: Pick<Material, "getParameter">) => boolean;
 /** Select masking from the effective per-draw parameter, including an
  * instance override. Blend remains a separate mode; an authored mask stays a
  * mask even when its live cutoff is zero. */
@@ -680840,6 +682040,11 @@ type StockFrameFeedKind = "vfx" | "atmosphere";
 export declare function registerStockFrameFeed<T extends object>(feed: T, kind: StockFrameFeedKind, owner: object, validate: () => boolean): T;
 export declare function stockFrameFeedOwner(feed: unknown, kind: StockFrameFeedKind): object | null;
 export declare function registerFrameContributor(contributor: FrameContributor): () => void;
+/**
+ * @internal Register a built-in contributor that is also exported. An app that registers the same object itself, which
+ * it had to do before the renderer did, takes the registration over instead of failing as a duplicate.
+ */
+export declare function registerReplaceableFrameContributor(contributor: FrameContributor): void;
 export declare function frameContributors(flags: QrFlags): readonly FrameContributor[];
 /** Presence without reading contributor metadata or invoking provider accessors. */
 export declare function hasRegisteredFrameContributors(): boolean;
@@ -682323,6 +683528,64 @@ export declare function xrDepthFragment(format: "luminance-alpha" | "float32" | 
 //# sourceMappingURL=XRDepth.d.ts.map
 ```
 
+### `./dist/rendering/program/generateProgram.d.ts`
+
+```ts
+import { type GeneratedProgram, type ProgramFeatures } from "../contracts/program.js";
+/**
+ * Generate the shader sources of one program variant. This is the contract's `generateProgram` with the generator
+ * installed on first use: a bundler drops the import that installs it for an unbundled app.
+ */
+export declare function generateProgram(features: ProgramFeatures): GeneratedProgram;
+//# sourceMappingURL=generateProgram.d.ts.map
+```
+
+### `./dist/rendering/materials/ensureMaterialLobes.d.ts`
+
+```ts
+/** Loads and registers the physical material lobes for code that is about to need them. */
+/**
+ * Register the physical material lobes: clearcoat, sheen, transmission, volume, specular, IOR, iridescence, anisotropy,
+ * dispersion and the rest, with the shader features and the scene capture they draw with. They sit in a module of their
+ * own that is fetched on the first call, so a bundled app that draws none of them does not download them.
+ *
+ * `Renderer.create()` with the materials feature on and `createGLTFRenderResources()` for a file that uses one already
+ * do this. Call it yourself only when you construct `new Renderer(...)` directly or read `materialLobes()` before either
+ * has run. Repeated calls share one load.
+ *
+ * @example
+ * ```ts
+ * import { allMaterialLobes, ensureMaterialLobes } from "@aura3d/rendering";
+ *
+ * await ensureMaterialLobes();
+ * console.log(allMaterialLobes().some((lobe) => lobe.id === "clearcoat")); // true
+ * ```
+ */
+export declare function ensureMaterialLobes(): Promise<void>;
+//# sourceMappingURL=ensureMaterialLobes.d.ts.map
+```
+
+### `./dist/rendering/probes/prepareProbeSky.d.ts`
+
+```ts
+/** Loads the sky drawn into reflection-probe faces. */
+/**
+ * Load the sky pass that `renderer.renderProbeFace(..., { sky })` draws. `@aura3d/engine` loads it with its sky and
+ * atmosphere effects. An app that uses `@aura3d/rendering` on its own awaits this before the first capture that asks
+ * for a sky; without it that capture has no sky and the renderer says so in the console.
+ *
+ * @example
+ * ```ts
+ * import { prepareProbeSky } from "@aura3d/rendering";
+ *
+ * await prepareProbeSky();
+ * // renderer.renderProbeFace(scene, 0, target, viewProjection, { sky });
+ * ```
+ */
+export declare function prepareProbeSky(): Promise<void>;
+//# sourceMappingURL=prepareProbeSky.d.ts.map
+```
+
 ### `./dist/rendering/lane-exports/index.d.ts`
 
 ```ts
@@ -683460,6 +684723,8 @@ interface CascadeCasterCullEntry {
     readonly hy: number;
     readonly hz: number;
     readonly footprintRadius: number;
+    /** The depth program bends it with the wind every frame. */
+    readonly wind?: true;
 }
 /**
  * Quality-tier sub-texel shadow caster diameter threshold `k`:
@@ -684375,6 +685640,17 @@ export type ContactShadowLightInput = {
     readonly kind: "local";
     readonly position: readonly [number, number, number];
 };
+/** The space a spot or point light can reach, as forward lighting attenuates it (zero past `range` and outside the cone). */
+export interface ContactLightVolume {
+    readonly position: readonly [number, number, number];
+    /** Infinity for a light without a range. */
+    readonly range: number;
+    /** Spot lights: unit travel direction and outer half-angle in radians. */
+    readonly cone?: {
+        readonly direction: readonly [number, number, number];
+        readonly halfAngle: number;
+    };
+}
 /** Upper bound on marched lights per mask: the clustered forward path's per-tile light capacity. */
 export declare const MAX_CONTACT_SHADOW_LIGHTS = 64;
 /** Atlas layout of a mask holding `lightCount` lights (four per RGBA layer, layers in a near-square grid). */
@@ -684394,6 +685670,11 @@ export interface ContactShadowPassInput {
      * `MAX_CONTACT_SHADOW_LIGHTS`. Absent: `[{ kind: "directional", direction: sunDirection }]`.
      */
     readonly lights?: readonly ContactShadowLightInput[];
+    /**
+     * By slot: the space each light reaches. A pixel outside a spot's cone skips that light's march, because forward
+     * lighting never reads the channel there. A slot without one is marched everywhere.
+     */
+    readonly lightVolumes?: readonly (ContactLightVolume | undefined)[];
     /** Steps for local (spot/point) lights; defaults to `options.steps`. The directional march always uses `options.steps`. */
     readonly localSteps?: number;
     readonly camera: {
@@ -684538,6 +685819,8 @@ export interface ContactShadowMaskAtlasLayout {
 }
 /** `u_prd02ContactLights`: one vec4 per slot (direction toward with w 0, or position with w 1); unused slots w = -1. */
 export declare function packContactLights(lights: readonly ContactShadowLightInput[]): Float32Array;
+/** `u_prd02ContactVolumes`: each slot's spot cone, or a vector every receiver passes. */
+export declare function packContactVolumes(volumes: readonly (ContactLightVolume | undefined)[] | undefined): Float32Array;
 //# sourceMappingURL=ContactShadowPass.d.ts.map
 ```
 
@@ -684545,9 +685828,10 @@ export declare function packContactLights(lights: readonly ContactShadowLightInp
 
 ```ts
 import { type FrameContributorContext, type FrameContributor } from "../contracts/frameGraph.js";
-import { type ContactShadowLightInput, type ContactShadowOptions } from "./ContactShadowPass.js";
+import { type ContactLightVolume, type ContactShadowLightInput, type ContactShadowOptions } from "./ContactShadowPass.js";
 import { type RenderItem } from "../ForwardPass.js";
 import type { AuraQualityTier } from "../contracts/quality.js";
+import { itemWorldBounds } from "../shadows/DirectionalCascadeFitter.js";
 import type { RayTracedSunShadowConfig } from "../contracts/shadows.js";
 export declare const CONTACT_SHADOWS_SUB_FLAG = "A3D_QR_LIGHTING_CONTACT";
 interface ContactShadowsDiagnostics {
@@ -684605,7 +685889,31 @@ export declare const CONTACT_SHADOW_LOCAL_STEPS: Readonly<Record<AuraQualityTier
 export interface ContactShadowMarchedLight {
     readonly source: object;
     readonly input: ContactShadowLightInput;
+    /** Spot and point lights with a bounded volume: where forward lighting can receive this light. Absent: anywhere. */
+    readonly volume?: ContactLightVolume;
 }
+/** Where a blocker can sit relative to a lit receiver (`contactBlockerReach`). */
+export interface ContactBlockerReach {
+    /** World distance a blocker can sit in front of a march point, along the view ray. */
+    readonly toward: number;
+    /** World size of two mask texels per unit of distance from the camera: the depth is read from the nearest texel. */
+    readonly texel: number;
+    readonly eye: readonly [number, number, number];
+}
+/**
+ * False when none of the marched lights can use the item in the mask. A light adds nothing to a surface outside its
+ * volume, so that surface's own mask value is never read. A march point runs from a lit receiver toward the light, so
+ * it stays inside the volume, and its blocker sits in front of it on the same view ray: moving the item away from the
+ * camera by at most `reach.toward` must bring it into the volume. The cone test looks for a plane between the two; it
+ * keeps an item it cannot separate. Skinned, morphed and unbounded items always count as reached.
+ * @internal Exported for unit tests.
+ */
+export declare function contactDepthItemReached(item: RenderItem, volumes: readonly ContactLightVolume[], reach: ContactBlockerReach, known?: ReturnType<typeof itemWorldBounds>): boolean;
+/**
+ * A blocker sits less than twice the march length nearer in view depth than the march point it hides.
+ * @internal Exported for unit tests.
+ */
+export declare function contactBlockerReach(contactLength: number, viewProjection: ArrayLike<number>, eye: readonly number[], maskWidth: number, maskHeight: number): ContactBlockerReach | undefined;
 /**
  * Lights marched into the mask, in slot order: shadow-casting directional lights first, then spot and point casters,
  * each group in collection order (stable frame to frame). `lights: "sun"` keeps the directional ones only. At most
@@ -684640,7 +685948,9 @@ export declare const CONTACT_DEPTH_NEAR_FIELD_LENGTHS = 64;
  * screen scale of the projection's x and y rows, so it over-estimates the projected length in every direction.
  * @internal Exported for unit tests.
  */
-export declare function contactDepthItemRelevant(item: RenderItem, viewProjection: ArrayLike<number>, maskWidth: number, maskHeight: number, contactLength: number): boolean;
+export declare function contactDepthItemRelevant(item: RenderItem, viewProjection: ArrayLike<number>, maskWidth: number, maskHeight: number, contactLength: number, 
+/** `itemWorldBounds(item)` when the caller has it already. */
+known?: ReturnType<typeof itemWorldBounds>): boolean;
 /**
  * Orthographic cameras do not always say so: the frame camera's `projection` defaults to "perspective" when the scene
  * camera has no such field (OrthographicCamera has none), which on the first GPU orthographic run left the mask at all
@@ -685982,6 +687292,8 @@ export declare function cpuLinearGradePasses(passes: readonly RendererPostProces
  */
 export declare function postV2SeamDeclineReason(deviceKind: string, postprocess: RendererPostProcessOptions, passes: readonly RendererPostProcessPassPlan[], sourceIsHdr: boolean): string | null;
 export declare function postprocessRequiresDepthTexture(postprocess: RendererPostProcessOptions, postScopeId?: object): boolean;
+/** True when this frame reads the view's reactive surface: the TAA resolve, or a custom pass with a `reactive` input. */
+export declare function postReadsReactive(postprocess: RendererPostProcessOptions, postScopeId?: object): boolean;
 export declare function defaultPostprocessTargetFormat(device: RenderDevice, postprocess: RendererPostProcessOptions): Extract<RenderTargetDescriptor["format"], "rgba8" | "rgba16f" | "rgba32f">;
 /**
  * Keep v2 scene color in a float target until the native linear output conversion.
@@ -688370,7 +689682,86 @@ export declare function packFogVolumes(volumes: readonly Prd07FogVolume[]): Floa
 ```ts
 /** The shader source shipped in 5.8.1. */
 export declare const PRD07_FOG_CHUNK_GLSL: "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\nuniform vec4 u_fogNoise;        // atmosphere.volumetric.noise: scale (1/m), strength, 0, 0 — strength 0 (unbound) = off\nuniform vec3 u_fogNoiseOffset;  // wind · speed · t (m)\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\n// Value noise shared bit-for-bit with the froxel inject pass (a3dVolNoise) and its CPU mirror volumetricValueNoise.\nuint a3dFogNoiseHash(uint xIn) {\n  uint x = xIn + 0x6d2b79f5u;\n  uint t = (x ^ (x >> 15u)) * (1u | x);\n  t = (t + ((t ^ (t >> 7u)) * (61u | t))) ^ t;\n  return t ^ (t >> 14u);\n}\nfloat a3dFogNoiseLattice(ivec3 cell) {\n  ivec3 c = cell & ivec3(255);\n  return float(a3dFogNoiseHash(uint((c.x * 3) ^ (c.y * 7) ^ (c.z * 13)))) * (1.0 / 4294967296.0);\n}\nfloat a3dFogValueNoise(vec3 p) {\n  ivec3 ip = ivec3(floor(p));\n  vec3 fp = fract(p);\n  vec3 u = fp * fp * (3.0 - 2.0 * fp);\n  float x00 = mix(a3dFogNoiseLattice(ip), a3dFogNoiseLattice(ip + ivec3(1, 0, 0)), u.x);\n  float x10 = mix(a3dFogNoiseLattice(ip + ivec3(0, 1, 0)), a3dFogNoiseLattice(ip + ivec3(1, 1, 0)), u.x);\n  float x01 = mix(a3dFogNoiseLattice(ip + ivec3(0, 0, 1)), a3dFogNoiseLattice(ip + ivec3(1, 0, 1)), u.x);\n  float x11 = mix(a3dFogNoiseLattice(ip + ivec3(0, 1, 1)), a3dFogNoiseLattice(ip + ivec3(1, 1, 1)), u.x);\n  return mix(mix(x00, x10, u.y), mix(x01, x11, u.y), u.z);\n}\n// Analytic fog density noise: the froxel medium multiplier averaged over 4 midpoints of the view ray (CPU twin\n// analyticFogNoiseFactor). 1 when no noise is bound.\nfloat a3dFogNoiseFactor(vec3 c, vec3 v, float d) {\n  if (u_fogNoise.y <= 0.0 || d <= 0.0) return 1.0;\n  float sum = 0.0;\n  for (int i = 0; i < 4; i++) {\n    vec3 p = c + v * (d * (float(i) + 0.5) * 0.25);\n    sum += max(0.0, 1.0 + (a3dFogValueNoise((p - u_fogNoiseOffset) * u_fogNoise.x) * 2.0 - 1.0) * u_fogNoise.y);\n  }\n  return sum * 0.25;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid → unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 — verbatim a3dEnvironmentFogFactor over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  vec3 noiseRay = worldPosition - u_cameraPosition;\n  float noiseDistance = length(noiseRay);\n  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, noiseRay / max(noiseDistance, 1e-5), noiseDistance);\n  return clamp(factor * heightMultiplier * fogNoiseK, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * d\n            : (u_fogMode == 3.0) ? (u_fogA.x * d) * (u_fogA.x * d) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, v, d);\n  float f = (u_fogMode == 4.0) ? clamp(clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0) * fogNoiseK, 0.0, 1.0) : 1.0 - exp(-tau * fogNoiseK);\n  return min(f, u_fogB.y);\n}\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) {                  // stable entry point (PRD 10)\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { float len = length(r); vec3 T = exp(-u_fogAbsorption * len * a3dFogNoiseFactor(u_cameraPosition, r / max(len, 1e-5), len)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (§8.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\n#endif // A3D_PRD07_FOG_CHUNK\n";
-export declare const PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL: "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\nuniform vec4 u_fogNoise;        // atmosphere.volumetric.noise: scale (1/m), strength, 0, 0 — strength 0 (unbound) = off\nuniform vec3 u_fogNoiseOffset;  // wind · speed · t (m)\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\n// Value noise shared bit-for-bit with the froxel inject pass (a3dVolNoise) and its CPU mirror volumetricValueNoise.\nuint a3dFogNoiseHash(uint xIn) {\n  uint x = xIn + 0x6d2b79f5u;\n  uint t = (x ^ (x >> 15u)) * (1u | x);\n  t = (t + ((t ^ (t >> 7u)) * (61u | t))) ^ t;\n  return t ^ (t >> 14u);\n}\nfloat a3dFogNoiseLattice(ivec3 cell) {\n  ivec3 c = cell & ivec3(255);\n  return float(a3dFogNoiseHash(uint((c.x * 3) ^ (c.y * 7) ^ (c.z * 13)))) * (1.0 / 4294967296.0);\n}\nfloat a3dFogValueNoise(vec3 p) {\n  ivec3 ip = ivec3(floor(p));\n  vec3 fp = fract(p);\n  vec3 u = fp * fp * (3.0 - 2.0 * fp);\n  float x00 = mix(a3dFogNoiseLattice(ip), a3dFogNoiseLattice(ip + ivec3(1, 0, 0)), u.x);\n  float x10 = mix(a3dFogNoiseLattice(ip + ivec3(0, 1, 0)), a3dFogNoiseLattice(ip + ivec3(1, 1, 0)), u.x);\n  float x01 = mix(a3dFogNoiseLattice(ip + ivec3(0, 0, 1)), a3dFogNoiseLattice(ip + ivec3(1, 0, 1)), u.x);\n  float x11 = mix(a3dFogNoiseLattice(ip + ivec3(0, 1, 1)), a3dFogNoiseLattice(ip + ivec3(1, 1, 1)), u.x);\n  return mix(mix(x00, x10, u.y), mix(x01, x11, u.y), u.z);\n}\n// Analytic fog density noise: the froxel medium multiplier averaged over 4 midpoints of the view ray (CPU twin\n// analyticFogNoiseFactor). 1 when no noise is bound.\nfloat a3dFogNoiseFactor(vec3 c, vec3 v, float d) {\n  if (u_fogNoise.y <= 0.0 || d <= 0.0) return 1.0;\n  float sum = 0.0;\n  for (int i = 0; i < 4; i++) {\n    vec3 p = c + v * (d * (float(i) + 0.5) * 0.25);\n    sum += max(0.0, 1.0 + (a3dFogValueNoise((p - u_fogNoiseOffset) * u_fogNoise.x) * 2.0 - 1.0) * u_fogNoise.y);\n  }\n  return sum * 0.25;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid → unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 — distance-based fog over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  vec3 noiseRay = worldPosition - u_cameraPosition;\n  float noiseDistance = length(noiseRay);\n  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, noiseRay / max(noiseDistance, 1e-5), noiseDistance);\n  return clamp(factor * heightMultiplier * fogNoiseK, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float depth = viewDepth >= 0.0 && u_fogAbsorption.x < 0.5 ? viewDepth : d;\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * depth\n            : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, v, d);\n  float f = 1.0 - exp(-tau * fogNoiseK);\n  if (u_fogMode == 4.0) {\n    f = viewDepth >= 0.0 && u_fogAbsorption.y < 0.5 ? smoothstep(u_fogNear, u_fogFar, depth)\n      : clamp((depth - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);\n    f = clamp(f * fogNoiseK, 0.0, 1.0);\n  }\n  return min(f, u_fogB.y);\n}\n\nfloat a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { float len = length(r); vec3 T = exp(-u_fogAbsorption * len * a3dFogNoiseFactor(u_cameraPosition, r / max(len, 1e-5), len)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (§8.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos, viewDepth);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }\n#endif // A3D_PRD07_FOG_CHUNK\n";
+export declare const PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL: `
+#ifndef A3D_PRD07_FOG_CHUNK
+#define A3D_PRD07_FOG_CHUNK
+#ifndef A3D_MAX_FOG_VOLUMES
+#define A3D_MAX_FOG_VOLUMES 8
+#endif
+uniform vec4 u_fogA;   // \u03C3_d, \u03C3_h, b, h0 \u2014 mode 6: density, heightFalloff, heightReference, legacyMode
+uniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g \u2014 mode 6: near, far, maxOpacity, 0
+// #880: the C-02 generator's fog_default chunk already declares u_fogColor
+// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted
+// before feature declarations, so share it instead of redeclaring.
+#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)
+${string}float a3dLegacyFogFactor(vec3 worldPosition) {
+  // u_fogMode == 6.0 \u2014 distance-based fog over the aliased slots.
+  float distanceToCamera = length(u_cameraPosition - worldPosition);
+  float factor = 0.0;
+  float legacyMode = u_fogA.w;
+  if (legacyMode < 1.5) {
+    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);
+  } else if (legacyMode < 2.5) {
+    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);
+  } else {
+    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;
+    factor = 1.0 - exp(-(scaledDensity * scaledDensity));
+  }
+  float heightMultiplier = u_fogA.y > 0.0
+    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)
+    : 1.0;
+  vec3 noiseRay = worldPosition - u_cameraPosition;
+  float noiseDistance = length(noiseRay);
+  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, noiseRay / max(noiseDistance, 1e-5), noiseDistance);
+  return clamp(factor * heightMultiplier * fogNoiseK, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);
+}
+
+float a3dFogAmount(vec3 worldPos, float viewDepth) {
+  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);
+  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);
+  float depth = viewDepth >= 0.0 && u_fogAbsorption.x < 0.5 ? viewDepth : d;
+  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)
+            : (u_fogMode == 2.0) ? u_fogA.x * depth
+            : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;
+  tau += a3dFogVolumesTau(u_cameraPosition, v, d);
+  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, v, d);
+  float f = 1.0 - exp(-tau * fogNoiseK);
+  if (u_fogMode == 4.0) {
+    f = viewDepth >= 0.0 && u_fogAbsorption.y < 0.5 ? smoothstep(u_fogNear, u_fogFar, depth)
+      : clamp((depth - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);
+    f = clamp(f * fogNoiseK, 0.0, 1.0);
+  }
+  return min(f, u_fogB.y);
+}
+
+float a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }
+
+vec3 a3dFogInscatter(vec3 v) {
+  float g = u_fogB.w; float mu = dot(v, u_sunDirection);
+  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));
+  return u_fogColor + u_sunColor * hg * u_fogB.z;
+}
+
+vec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {
+  if (u_fogMode == 0.0) return color;
+  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);
+  if (u_fogMode == 5.0) { float len = length(r); vec3 T = exp(-u_fogAbsorption * len * a3dFogNoiseFactor(u_cameraPosition, r / max(len, 1e-5), len)); return color * T + u_fogColor * (1.0 - T); }
+#if defined(FOG_VOLUMETRIC)
+  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()
+  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel
+  // volume is composited there by VolumetricFogPass apply (\u00A78.7).
+  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance
+  color = color * s.a + s.rgb;                                 // near part from the volume
+#endif
+  float f = a3dFogAmount(worldPos, viewDepth);
+  // Mode 6 (legacy parity): the legacy formula has no sun inscatter \u2014 u_fogB.z
+  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.
+  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);
+  return mix(color, fogged, f);
+}
+vec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }
+#endif // A3D_PRD07_FOG_CHUNK
+`;
 export declare const PRD07_FOG_SHADER_MARKER = "a3d_prd07_fog_v2";
 /**
  * #880 / T0-05 — `fragment:fog` call chunk (statements only, inside `main()`).
@@ -717217,6 +718608,8 @@ import type { AuraScreenshot } from "../nodes/types.js";
  * backing size; calling screenshot() (toDataURL, a full GPU readback + PNG
  * encode) on every diagnostics() call owned ~85-95 % of READY time.
  */
+/** @internal The mounted renderer's own report and the app's live messages, read by a render worker's app wrapper. */
+export declare const AURA_APP_RENDERER_REPORT: unique symbol;
 export declare const AURA_APP_CANVAS: unique symbol;
 /** Canvas of an app created by createAuraApp, without any readback. */
 export declare function appCanvasOf(app: object): HTMLCanvasElement | undefined;
@@ -735316,13 +736709,34 @@ export declare const solar: {
 ```ts
 import type { AuraPrimitiveOptions, AuraPrimitiveNode } from "./types.js";
 import type { AuraCustomGeometrySpec, AuraText3DOptions } from "../RootGeometry.js";
-import type { LoadedFont, SdfFontAtlas, SdfTextOcclusionPolicy, SdfTextStyle, TextDirection } from "../../../rendering/index.js";
+import type { DynamicSdfTextOptions, LoadedFont, SdfFontAtlas, SdfTextLayoutOptions, SdfTextOcclusionPolicy, SdfTextStyle, TextDirection } from "../../../rendering/index.js";
 import { AuraNodeBuilder } from "./builder.js";
 type TextDescriptor = NonNullable<AuraPrimitiveNode["text3D"]>;
+type LiveTextOptions = {
+    readonly kind: "font";
+    readonly options: DynamicSdfTextOptions;
+    readonly accessibleLabel?: string | false;
+} | {
+    readonly kind: "builtin";
+    readonly options: SdfTextLayoutOptions;
+    readonly extrusion: AuraText3DOptions;
+    readonly accessibleLabel?: string | false;
+};
 /** Reject shader and material features that the text texture compiler cannot apply. */
 export declare function assertSdfTextMaterialSupported(spec: AuraPrimitiveNode["material"]): void;
 /** Reshape a retained font-backed or explicitly opted-in built-in descriptor. */
 export declare function reshapeWorldTextDescriptor(previous: TextDescriptor, text: string): TextDescriptor;
+/**
+ * What `setText` needs to reshape a text node, as plain data for a render worker: the authoring options behind a built-in
+ * shared-atlas descriptor. A loaded font is shaped on the page, which then sends the shaped descriptor.
+ */
+export declare function exportLiveText(descriptor: TextDescriptor): Extract<LiveTextOptions, {
+    kind: "builtin";
+}> | undefined;
+/** Worker side of {@link exportLiveText}. */
+export declare function importLiveText(descriptor: TextDescriptor, retained: ReturnType<typeof exportLiveText>): void;
+/** Worker side: `run` (a `setText` call) takes the descriptor the page shaped with its loaded font. */
+export declare function withShapedText<T>(descriptor: TextDescriptor, run: () => T): T;
 /** Lazily rebuild the opted-in built-in fallback with its original extrusion intent. */
 export declare function createLiveBuiltinTextFallbackGeometry(descriptor: TextDescriptor): AuraCustomGeometrySpec;
 export declare function rootSdfFontAtlas(): SdfFontAtlas;
@@ -741353,6 +742767,11 @@ export declare function parseAuraColorSrgb(color: AuraColorInput): readonly [num
 export declare function parseAuraColorLinear(color: AuraColorInput): readonly [number, number, number, number];
 /** Linear-light RGBA — delegates to {@link parseAuraColorLinear}, preserving wide-gamut linear Rec.709 coordinates. */
 export declare function parseAuraColor(color: AuraColorInput): readonly [number, number, number, number];
+/**
+ * Linear colour of a `material.basic` uniform authored before this parser loaded: `value` was read through an sRGB canvas, so
+ * a `css` colour outside sRGB gets its own coordinates back. A value changed since then is returned as it is.
+ */
+export declare function unclippedUniformColor(value: unknown, css: unknown): unknown;
 //# sourceMappingURL=color.d.ts.map
 ```
 
@@ -749480,11 +750899,11 @@ export {};
 ### `./dist/assets/JSONAssetLoaders.d.ts`
 
 ```ts
-import { AnimationClip } from "../animation/asset-runtime.js";
+import type { AnimationClip } from "../animation/browser-index.js";
 import type { Geometry } from "../rendering/index.js";
 import { type FileLoaderOptions } from "./FileLoader.js";
 import { parseGeometry } from "./GeometryJSONParser.js";
-declare function parseClips(input: unknown): AnimationClip[];
+import { parseClips } from "./ClipJSONParser.js";
 /** Returns one clip per document entry. External key times use fps, explicit durations are in seconds. */
 export declare const clips: {
     parse: typeof parseClips;
@@ -749495,7 +750914,6 @@ export declare const geometry: {
     parse: typeof parseGeometry;
     load(url: string, options?: FileLoaderOptions): Promise<Geometry>;
 };
-export {};
 //# sourceMappingURL=JSONAssetLoaders.d.ts.map
 ```
 
@@ -749571,7 +750989,7 @@ import type { Material } from "../rendering/index.js";
 import { Scene, type SceneNode } from "../scene/index.js";
 import type { AnimationClip } from "../animation/browser-index.js";
 type ObjectDocumentClipParser = (entry: unknown) => AnimationClip;
-/** Register the full `@aura3d/animation` clip parser when `JSONAssetLoaders` is loaded. */
+/** Replace the parser `loadObjectDocument` uses for the document's animation clips. */
 export declare function registerObjectDocumentClipParser(parser: ObjectDocumentClipParser): void;
 type RecordJSON = Record<string, unknown>;
 export interface ObjectSceneAsset {
@@ -753263,6 +754681,10 @@ interface RuntimePostEffectState {
 export type RuntimePostOverrides = Map<string, RuntimePostEffectState>;
 /** Test hook: forgets the canvas-less runtime overrides (per-canvas stores go with their canvas). */
 export declare function resetRuntimePostOverrides(): void;
+/** Check a runtime post write without applying it; a worker app's page rejects a bad name or field at the call. */
+export declare function checkRuntimePostEffect(name: string, patch: Parameters<typeof writeRuntimePostEffect>[2], enabled: boolean | undefined): void;
+/** Validates and merges one `setEffect` / `setEffectEnabled` call into `store`. */
+declare function writeRuntimePostEffect(store: RuntimePostOverrides, name: string, patch: Record<string, number | string | boolean | number[] | readonly string[]> | undefined, enabled: boolean | undefined): void;
 /**
  * Applies the runtime post overrides (`app.post.setEffect` /
  * `setEffectEnabled`) to a flattened node list: patched effects get their
@@ -759081,6 +760503,7 @@ export type PhysicsSnapshot = {
     readonly stats: PhysicsStepStats;
 };
 export declare class PhysicsWorld {
+    #private;
     readonly gravity: [number, number, number];
     readonly fixedDelta: number;
     private readonly solverIterations;
@@ -759172,6 +760595,13 @@ export declare class PhysicsWorld {
     private createRapierJoint;
     private synchronizeRapierJoints;
     private stepProduction;
+    /**
+     * A body moved and put to sleep stays asleep where it was put. The solver wakes a body whose contacts end, and here
+     * they end only because it was moved away: it would fall from its new place, and once falling freely it never sleeps
+     * again and its speed sets the substep count of every later step. A moving body touching it at the new place still
+     * wakes it. Returns whether the solver had woken the body.
+     */
+    private keepParkedBodyAsleep;
     private planContinuousCollisionStep;
     private earliestTimeOfImpact;
     private assertContinuousCollisionPlan;
@@ -781275,7 +782705,7 @@ declare function bool(value: boolean | TslNode): TslNode;
 /** `color("#rrggbb")`, `color(r, g, b)` or `color(grey)` → vec3 as authored (no colour-space conversion). */
 declare function color(...args: [string] | [number] | [number, number, number]): TslNode;
 /** Every name in the supported subset (also the codemod's and docs' source of truth). */
-export declare const TSL_SUPPORTED_NAMES: readonly ["positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "time", "cameraPosition", "uniform", "uniformCell", "uniformArray", "texture", "waterRefraction", "color", "float", "int", "bool", "vec2", "vec3", "vec4", "add", "sub", "mul", "div", "mod", "mix", "smoothstep", "clamp", "pow", "abs", "min", "max", "dot", "cross", "normalize", "length", "distance", "sin", "cos", "tan", "fract", "floor", "ceil", "sign", "sqrt", "exp", "log", "step", "atan2", "saturate", "oneMinus", "negate", "select", "lessThan", "greaterThan", "lessThanEqual", "greaterThanEqual", "equal", "notEqual", "and", "or", "not", "translator", "Fn", "If", "Loop", "floatBitsToInt", "intBitsToFloat", ...("shadow" | "ambientOcclusion" | "cache" | "increment" | "decrement" | "toneMapping" | "uint" | "array" | "luminance" | "storage" | "depth" | "uv3" | "equals" | "transformDirection" | "inverse" | "range" | "all" | "skinning" | "viewport" | "context" | "mat4" | "premultiplyAlpha" | "blendColor" | "code" | "output" | "difference" | "hue" | "saturation" | "xor" | "round" | "glsl" | "wgsl" | "expression" | "exp2" | "pass" | "struct" | "lights" | "fog" | "normalMap" | "any" | "storageLoad" | "call" | "noise" | "lightProbeGrid" | "dFdx" | "dFdy" | "modInt" | "bitAnd" | "bitOr" | "bitXor" | "shiftLeft" | "shiftRight" | "bitNot" | "hash" | "compute" | "mat3" | "bvec3" | "bvec4" | "bvec2" | "ivec3" | "ivec4" | "ivec2" | "uvec3" | "uvec4" | "uvec2" | "mat2" | "mat3x4" | "mat3x2" | "mat4x3" | "mat4x2" | "mat2x3" | "mat2x4" | "asin" | "acos" | "sinh" | "cosh" | "tanh" | "radians" | "degrees" | "log2" | "inverseSqrt" | "inversesqrt" | "trunc" | "fwidth" | "transpose" | "reflect" | "faceForward" | "faceforward" | "atan" | "determinant" | "refract" | "floatBitsToUint" | "uintBitsToFloat" | "sceneLightCount" | "sceneAmbient" | "sceneDiffuse" | "sceneSpecular" | "instanceIndex" | "viewportUV" | "atomicStore" | "atomicLoad" | "atomicAdd" | "atomicSub" | "atomicMax" | "atomicMin" | "atomicAnd" | "atomicOr" | "atomicXor" | "atomicExchange" | "atomicCompareExchangeWeak" | "textureStore" | "varying" | "vertexIndex" | "instanceMatrix" | "instanceColor" | "sceneLight" | "grayscale" | "vibrance" | "raymarch" | "pointShadow" | "frameContext" | "gain" | "cameraWorldMatrix" | "cameraViewMatrix" | "depthPass" | "mrt" | "vertexColor" | "property" | "modelViewProjection" | "rotate" | "storageTexture" | "curlNoise" | "bumpMap" | "modelViewMatrix" | "materialColor" | "materialOpacity" | "materialEmissive" | "materialRoughness" | "materialMetalness" | "materialNormal" | "materialAO" | "materialIOR" | "materialSpecularIntensity" | "materialSpecularColor" | "materialClearcoat" | "materialClearcoatRoughness" | "materialSheen" | "materialSheenRoughness" | "materialIridescence" | "materialIridescenceIOR" | "materialIridescenceThickness" | "materialAnisotropy" | "materialTransmission" | "materialThickness" | "materialAttenuationDistance" | "materialAttenuationColor" | "materialDispersion" | "materialShininess" | "materialSpecular" | "modelWorldMatrix" | "modelNormalMatrix" | "cameraProjectionMatrix" | "screenCoordinate" | "screenSize" | "frontFacing" | "tangentGeometry" | "asinh" | "acosh" | "atanh" | "packHalf2x16" | "unpackHalf2x16" | "packSnorm2x16" | "unpackSnorm2x16" | "packUnorm2x16" | "unpackUnorm2x16" | "packUnorm4x8" | "unpackUnorm4x8" | "packSnorm4x8" | "unpackSnorm4x8" | "countOneBits" | "countLeadingZeros" | "countTrailingZeros" | "PI2" | "pack4xI8" | "pack4xI8Clamp" | "pack4xU8" | "pack4xU8Clamp" | "unpack4xI8" | "unpack4xU8" | "dot4I8Packed" | "dot4U8Packed" | "transformNormalByViewMatrix" | "transformNormalByInverseViewMatrix" | "bitcast" | "triNoise3D" | "incrementBefore" | "decrementBefore" | "incrementAfter" | "decrementAfter" | "parabola" | "pcurve" | "sinc" | "groundedSkybox" | "rNoise" | "taaJitter" | "softParticleFade" | "specularBRDF" | "cbrt" | "reciprocal" | "pow2" | "pow3" | "pow4" | "lengthSq" | "rand" | "bayer" | "voronoiNoise" | "mixElement" | "stepElement" | "smoothstepElement" | "PI" | "TWO_PI" | "HALF_PI" | "EPSILON" | "INFINITY" | "cameraNear" | "cameraFar" | "reflectVector" | "reflectView" | "refractVector" | "refractView" | "viewportTexture" | "modelWorldMatrixInverse" | "modelDirection" | "objectPosition" | "objectScale" | "objectDirection" | "objectWorldMatrix" | "bitangentGeometry" | "morphReference" | "modelPosition" | "modelScale" | "cameraProjectionMatrixInverse" | "cameraNormalMatrix" | "positionView" | "positionViewDirection" | "positionWorldDirection" | "positionGeometry" | "normalView" | "normalGeometry" | "screenUV" | "viewportCoordinate" | "viewportSize" | "fragmentDepth" | "cameraDepth" | "faceDirection" | "outputStruct" | "defineFunction" | "triplanarTexture" | "bypass" | "isolate" | "Break" | "Continue" | "Discard" | "Return" | "varyingProperty" | "Var" | "Const" | "equirectUV" | "pmremTexture" | "shapeCircle" | "rangeFogFactor" | "densityFogFactor" | "exponentialHeightFogFactor" | "glslFn" | "wgslFn" | "LTC_Uv" | "LTC_ClippedSphereFormFactor" | "LTC_EdgeVectorFormFactor" | "LTC_Evaluate" | "LTC_Evaluate_Volume" | "EON_DirectionalAlbedo" | "js" | "toonOutlinePass" | "viewportDepthTexture" | "viewportLinearDepth" | "viewportMipTexture" | "viewportSharedTexture" | "perspectiveDepthToViewZ" | "orthographicDepthToViewZ" | "viewZToPerspectiveDepth" | "viewZToOrthographicDepth" | "viewZToReversedPerspectiveDepth" | "viewZToReversedOrthographicDepth" | "linearDepth" | "cdl" | "directionToFaceDirection" | "negateOnBackSide" | "workingLuminanceCoefficients" | "colorSpaceToWorking" | "workingToColorSpace" | "convertColorSpace" | "logarithmicDepthToViewZ" | "viewZToLogarithmicDepth" | "projectionDepth" | "toneMappingExposure" | "screenDPR" | "viewportOpaqueMipTexture" | "passTexture" | "tangentLocal" | "bitangentLocal" | "tangentView" | "bitangentView" | "TBNViewMatrix" | "remap" | "remapClamp" | "rotateUV" | "oscSine" | "oscSquare" | "oscTriangle" | "oscSawtooth" | "checker" | "matcapUV" | "spritesheetUV" | "posterize" | "Switch" | "sRGBTransferOETF" | "sRGBTransferEOTF" | "unpremultiplyAlpha" | "linearToneMapping" | "reinhardToneMapping" | "cineonToneMapping" | "acesFilmicToneMapping" | "agxToneMapping" | "neutralToneMapping" | "blendBurn" | "blendDodge" | "blendScreen" | "blendOverlay" | "tangentWorld" | "bitangentWorld" | "colorPrimaries" | "renderOutput" | "workgroupArray" | "storageStore" | "atomicResult" | "workgroupBarrier" | "storageBarrier" | "textureBarrier" | "clusteredLights" | "clusterDiagnostics" | "shadowPositionWorld" | "getDistanceAttenuation" | "BasicShadowFilter" | "PCFShadowFilter" | "BasicPointShadowFilter" | "PointShadowFilter" | "VSMShadowFilter" | "cascadeVisibility" | "directPointLight" | "lightingContext" | "mx_add" | "mx_subtract" | "mx_multiply" | "mx_divide" | "mx_modulo" | "mx_power" | "mx_safepower" | "mx_atan2" | "mx_contrast" | "mx_invert" | "mx_ifgreater" | "mx_ifgreatereq" | "mx_ifequal" | "mx_timer" | "mx_frame" | "mx_separate" | "mx_rgbtohsv" | "mx_hsvtorgb" | "mx_srgb_texture_to_lin_rec709" | "mx_rotate2d" | "mx_rotate3d" | "mx_transform_uv" | "mx_place2d" | "mx_ramplr" | "mx_ramptb" | "mx_ramp4" | "mx_smoothstep" | "mx_aastep" | "mx_splitlr" | "mx_splittb" | "mx_heighttonormal" | "mx_noise_float" | "mx_noise_vec3" | "mx_noise_vec4" | "mx_cell_noise_float" | "mx_cell_noise_vec3" | "mx_fractal_noise_float_2d" | "mx_fractal_noise_float" | "mx_fractal_noise_vec2" | "mx_fractal_noise_vec3" | "mx_fractal_noise_vec4" | "mx_worley_noise_float" | "mx_worley_noise_float_2d" | "mx_worley_noise_float_3d" | "mx_worley_noise_vec2" | "mx_worley_noise_vec3" | "mx_worley_noise_vec3_style" | "mx_unifiednoise2d" | "mx_unifiednoise3d" | "D_GGX" | "D_GGX_Anisotropic" | "V_GGX_SmithCorrelated" | "V_GGX_SmithCorrelated_Anisotropic" | "F_Schlick" | "Schlick_to_F0" | "BRDF_GGX" | "BRDF_Lambert" | "BRDF_Sheen" | "BRDF_EON" | "createOperationRegistry" | "hexTileSample")[], "cubeTexture", "texture3D", "textureSize", "textureLoad", "overloadingFn"];
+export declare const TSL_SUPPORTED_NAMES: readonly ["positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "time", "cameraPosition", "uniform", "uniformCell", "uniformArray", "texture", "waterRefraction", "color", "float", "int", "bool", "vec2", "vec3", "vec4", "add", "sub", "mul", "div", "mod", "mix", "smoothstep", "clamp", "pow", "abs", "min", "max", "dot", "cross", "normalize", "length", "distance", "sin", "cos", "tan", "fract", "floor", "ceil", "sign", "sqrt", "exp", "log", "step", "atan2", "saturate", "oneMinus", "negate", "select", "lessThan", "greaterThan", "lessThanEqual", "greaterThanEqual", "equal", "notEqual", "and", "or", "not", "translator", "Fn", "If", "Loop", "floatBitsToInt", "intBitsToFloat", ...("shadow" | "ambientOcclusion" | "cache" | "increment" | "decrement" | "toneMapping" | "uint" | "array" | "luminance" | "storage" | "depth" | "uv3" | "equals" | "transformDirection" | "inverse" | "range" | "all" | "skinning" | "viewport" | "context" | "wgsl" | "glsl" | "mat4" | "premultiplyAlpha" | "blendColor" | "code" | "output" | "difference" | "hue" | "saturation" | "xor" | "round" | "expression" | "exp2" | "pass" | "struct" | "lights" | "fog" | "normalMap" | "any" | "storageLoad" | "call" | "noise" | "lightProbeGrid" | "dFdx" | "dFdy" | "modInt" | "bitAnd" | "bitOr" | "bitXor" | "shiftLeft" | "shiftRight" | "bitNot" | "hash" | "compute" | "mat3" | "bvec3" | "bvec4" | "bvec2" | "ivec3" | "ivec4" | "ivec2" | "uvec3" | "uvec4" | "uvec2" | "mat2" | "mat3x4" | "mat3x2" | "mat4x3" | "mat4x2" | "mat2x3" | "mat2x4" | "asin" | "acos" | "sinh" | "cosh" | "tanh" | "radians" | "degrees" | "log2" | "inverseSqrt" | "inversesqrt" | "trunc" | "fwidth" | "transpose" | "reflect" | "faceForward" | "faceforward" | "atan" | "determinant" | "refract" | "floatBitsToUint" | "uintBitsToFloat" | "sceneLightCount" | "sceneAmbient" | "sceneDiffuse" | "sceneSpecular" | "instanceIndex" | "viewportUV" | "atomicStore" | "atomicLoad" | "atomicAdd" | "atomicSub" | "atomicMax" | "atomicMin" | "atomicAnd" | "atomicOr" | "atomicXor" | "atomicExchange" | "atomicCompareExchangeWeak" | "textureStore" | "varying" | "vertexIndex" | "instanceMatrix" | "instanceColor" | "sceneLight" | "grayscale" | "vibrance" | "raymarch" | "pointShadow" | "frameContext" | "gain" | "cameraWorldMatrix" | "cameraViewMatrix" | "depthPass" | "mrt" | "vertexColor" | "property" | "modelViewProjection" | "rotate" | "storageTexture" | "curlNoise" | "bumpMap" | "modelViewMatrix" | "materialColor" | "materialOpacity" | "materialEmissive" | "materialRoughness" | "materialMetalness" | "materialNormal" | "materialAO" | "materialIOR" | "materialSpecularIntensity" | "materialSpecularColor" | "materialClearcoat" | "materialClearcoatRoughness" | "materialSheen" | "materialSheenRoughness" | "materialIridescence" | "materialIridescenceIOR" | "materialIridescenceThickness" | "materialAnisotropy" | "materialTransmission" | "materialThickness" | "materialAttenuationDistance" | "materialAttenuationColor" | "materialDispersion" | "materialShininess" | "materialSpecular" | "modelWorldMatrix" | "modelNormalMatrix" | "cameraProjectionMatrix" | "screenCoordinate" | "screenSize" | "frontFacing" | "tangentGeometry" | "asinh" | "acosh" | "atanh" | "packHalf2x16" | "unpackHalf2x16" | "packSnorm2x16" | "unpackSnorm2x16" | "packUnorm2x16" | "unpackUnorm2x16" | "packUnorm4x8" | "unpackUnorm4x8" | "packSnorm4x8" | "unpackSnorm4x8" | "countOneBits" | "countLeadingZeros" | "countTrailingZeros" | "PI2" | "pack4xI8" | "pack4xI8Clamp" | "pack4xU8" | "pack4xU8Clamp" | "unpack4xI8" | "unpack4xU8" | "dot4I8Packed" | "dot4U8Packed" | "transformNormalByViewMatrix" | "transformNormalByInverseViewMatrix" | "bitcast" | "triNoise3D" | "incrementBefore" | "decrementBefore" | "incrementAfter" | "decrementAfter" | "parabola" | "pcurve" | "sinc" | "groundedSkybox" | "rNoise" | "taaJitter" | "softParticleFade" | "specularBRDF" | "cbrt" | "reciprocal" | "pow2" | "pow3" | "pow4" | "lengthSq" | "rand" | "bayer" | "voronoiNoise" | "mixElement" | "stepElement" | "smoothstepElement" | "PI" | "TWO_PI" | "HALF_PI" | "EPSILON" | "INFINITY" | "cameraNear" | "cameraFar" | "reflectVector" | "reflectView" | "refractVector" | "refractView" | "viewportTexture" | "modelWorldMatrixInverse" | "modelDirection" | "objectPosition" | "objectScale" | "objectDirection" | "objectWorldMatrix" | "bitangentGeometry" | "morphReference" | "modelPosition" | "modelScale" | "cameraProjectionMatrixInverse" | "cameraNormalMatrix" | "positionView" | "positionViewDirection" | "positionWorldDirection" | "positionGeometry" | "normalView" | "normalGeometry" | "screenUV" | "viewportCoordinate" | "viewportSize" | "fragmentDepth" | "cameraDepth" | "faceDirection" | "outputStruct" | "defineFunction" | "triplanarTexture" | "bypass" | "isolate" | "Break" | "Continue" | "Discard" | "Return" | "varyingProperty" | "Var" | "Const" | "equirectUV" | "pmremTexture" | "shapeCircle" | "rangeFogFactor" | "densityFogFactor" | "exponentialHeightFogFactor" | "glslFn" | "wgslFn" | "LTC_Uv" | "LTC_ClippedSphereFormFactor" | "LTC_EdgeVectorFormFactor" | "LTC_Evaluate" | "LTC_Evaluate_Volume" | "EON_DirectionalAlbedo" | "js" | "toonOutlinePass" | "viewportDepthTexture" | "viewportLinearDepth" | "viewportMipTexture" | "viewportSharedTexture" | "perspectiveDepthToViewZ" | "orthographicDepthToViewZ" | "viewZToPerspectiveDepth" | "viewZToOrthographicDepth" | "viewZToReversedPerspectiveDepth" | "viewZToReversedOrthographicDepth" | "linearDepth" | "cdl" | "directionToFaceDirection" | "negateOnBackSide" | "workingLuminanceCoefficients" | "colorSpaceToWorking" | "workingToColorSpace" | "convertColorSpace" | "logarithmicDepthToViewZ" | "viewZToLogarithmicDepth" | "projectionDepth" | "toneMappingExposure" | "screenDPR" | "viewportOpaqueMipTexture" | "passTexture" | "tangentLocal" | "bitangentLocal" | "tangentView" | "bitangentView" | "TBNViewMatrix" | "remap" | "remapClamp" | "rotateUV" | "oscSine" | "oscSquare" | "oscTriangle" | "oscSawtooth" | "checker" | "matcapUV" | "spritesheetUV" | "posterize" | "Switch" | "sRGBTransferOETF" | "sRGBTransferEOTF" | "unpremultiplyAlpha" | "linearToneMapping" | "reinhardToneMapping" | "cineonToneMapping" | "acesFilmicToneMapping" | "agxToneMapping" | "neutralToneMapping" | "blendBurn" | "blendDodge" | "blendScreen" | "blendOverlay" | "tangentWorld" | "bitangentWorld" | "colorPrimaries" | "renderOutput" | "workgroupArray" | "storageStore" | "atomicResult" | "workgroupBarrier" | "storageBarrier" | "textureBarrier" | "clusteredLights" | "clusterDiagnostics" | "shadowPositionWorld" | "getDistanceAttenuation" | "BasicShadowFilter" | "PCFShadowFilter" | "BasicPointShadowFilter" | "PointShadowFilter" | "VSMShadowFilter" | "cascadeVisibility" | "directPointLight" | "lightingContext" | "mx_add" | "mx_subtract" | "mx_multiply" | "mx_divide" | "mx_modulo" | "mx_power" | "mx_safepower" | "mx_atan2" | "mx_contrast" | "mx_invert" | "mx_ifgreater" | "mx_ifgreatereq" | "mx_ifequal" | "mx_timer" | "mx_frame" | "mx_separate" | "mx_rgbtohsv" | "mx_hsvtorgb" | "mx_srgb_texture_to_lin_rec709" | "mx_rotate2d" | "mx_rotate3d" | "mx_transform_uv" | "mx_place2d" | "mx_ramplr" | "mx_ramptb" | "mx_ramp4" | "mx_smoothstep" | "mx_aastep" | "mx_splitlr" | "mx_splittb" | "mx_heighttonormal" | "mx_noise_float" | "mx_noise_vec3" | "mx_noise_vec4" | "mx_cell_noise_float" | "mx_cell_noise_vec3" | "mx_fractal_noise_float_2d" | "mx_fractal_noise_float" | "mx_fractal_noise_vec2" | "mx_fractal_noise_vec3" | "mx_fractal_noise_vec4" | "mx_worley_noise_float" | "mx_worley_noise_float_2d" | "mx_worley_noise_float_3d" | "mx_worley_noise_vec2" | "mx_worley_noise_vec3" | "mx_worley_noise_vec3_style" | "mx_unifiednoise2d" | "mx_unifiednoise3d" | "D_GGX" | "D_GGX_Anisotropic" | "V_GGX_SmithCorrelated" | "V_GGX_SmithCorrelated_Anisotropic" | "F_Schlick" | "Schlick_to_F0" | "BRDF_GGX" | "BRDF_Lambert" | "BRDF_Sheen" | "BRDF_EON" | "createOperationRegistry" | "hexTileSample")[], "cubeTexture", "texture3D", "textureSize", "textureLoad", "overloadingFn"];
 /** Nested contexts inherit properties. Rebinding an inherited key shadows it only in that context. */
 interface GraphContext {
     property(name: string, input?: TslInput): TslNode;
@@ -781391,7 +782821,7 @@ declare const tslCore: {
     evaluate: typeof evaluateTsl;
     /** Aura3D 6.4.2 — Portable 3-tap Neyret/MaterialX stochastic hex-tiling TSL sampler (`vec4`). */
     hexTileSample: (tex: unknown, uvInput?: TslInput | undefined, options?: import("./hexTileSample.js").AuraHexTileSampleOptions | undefined) => ReturnType<typeof tslHexTileSample>;
-    supportedNames: readonly ["positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "time", "cameraPosition", "uniform", "uniformCell", "uniformArray", "texture", "waterRefraction", "color", "float", "int", "bool", "vec2", "vec3", "vec4", "add", "sub", "mul", "div", "mod", "mix", "smoothstep", "clamp", "pow", "abs", "min", "max", "dot", "cross", "normalize", "length", "distance", "sin", "cos", "tan", "fract", "floor", "ceil", "sign", "sqrt", "exp", "log", "step", "atan2", "saturate", "oneMinus", "negate", "select", "lessThan", "greaterThan", "lessThanEqual", "greaterThanEqual", "equal", "notEqual", "and", "or", "not", "translator", "Fn", "If", "Loop", "floatBitsToInt", "intBitsToFloat", ...("shadow" | "ambientOcclusion" | "cache" | "increment" | "decrement" | "toneMapping" | "uint" | "array" | "luminance" | "storage" | "depth" | "uv3" | "equals" | "transformDirection" | "inverse" | "range" | "all" | "skinning" | "viewport" | "context" | "mat4" | "premultiplyAlpha" | "blendColor" | "code" | "output" | "difference" | "hue" | "saturation" | "xor" | "round" | "glsl" | "wgsl" | "expression" | "exp2" | "pass" | "struct" | "lights" | "fog" | "normalMap" | "any" | "storageLoad" | "call" | "noise" | "lightProbeGrid" | "dFdx" | "dFdy" | "modInt" | "bitAnd" | "bitOr" | "bitXor" | "shiftLeft" | "shiftRight" | "bitNot" | "hash" | "compute" | "mat3" | "bvec3" | "bvec4" | "bvec2" | "ivec3" | "ivec4" | "ivec2" | "uvec3" | "uvec4" | "uvec2" | "mat2" | "mat3x4" | "mat3x2" | "mat4x3" | "mat4x2" | "mat2x3" | "mat2x4" | "asin" | "acos" | "sinh" | "cosh" | "tanh" | "radians" | "degrees" | "log2" | "inverseSqrt" | "inversesqrt" | "trunc" | "fwidth" | "transpose" | "reflect" | "faceForward" | "faceforward" | "atan" | "determinant" | "refract" | "floatBitsToUint" | "uintBitsToFloat" | "sceneLightCount" | "sceneAmbient" | "sceneDiffuse" | "sceneSpecular" | "instanceIndex" | "viewportUV" | "atomicStore" | "atomicLoad" | "atomicAdd" | "atomicSub" | "atomicMax" | "atomicMin" | "atomicAnd" | "atomicOr" | "atomicXor" | "atomicExchange" | "atomicCompareExchangeWeak" | "textureStore" | "varying" | "vertexIndex" | "instanceMatrix" | "instanceColor" | "sceneLight" | "grayscale" | "vibrance" | "raymarch" | "pointShadow" | "frameContext" | "gain" | "cameraWorldMatrix" | "cameraViewMatrix" | "depthPass" | "mrt" | "vertexColor" | "property" | "modelViewProjection" | "rotate" | "storageTexture" | "curlNoise" | "bumpMap" | "modelViewMatrix" | "materialColor" | "materialOpacity" | "materialEmissive" | "materialRoughness" | "materialMetalness" | "materialNormal" | "materialAO" | "materialIOR" | "materialSpecularIntensity" | "materialSpecularColor" | "materialClearcoat" | "materialClearcoatRoughness" | "materialSheen" | "materialSheenRoughness" | "materialIridescence" | "materialIridescenceIOR" | "materialIridescenceThickness" | "materialAnisotropy" | "materialTransmission" | "materialThickness" | "materialAttenuationDistance" | "materialAttenuationColor" | "materialDispersion" | "materialShininess" | "materialSpecular" | "modelWorldMatrix" | "modelNormalMatrix" | "cameraProjectionMatrix" | "screenCoordinate" | "screenSize" | "frontFacing" | "tangentGeometry" | "asinh" | "acosh" | "atanh" | "packHalf2x16" | "unpackHalf2x16" | "packSnorm2x16" | "unpackSnorm2x16" | "packUnorm2x16" | "unpackUnorm2x16" | "packUnorm4x8" | "unpackUnorm4x8" | "packSnorm4x8" | "unpackSnorm4x8" | "countOneBits" | "countLeadingZeros" | "countTrailingZeros" | "PI2" | "pack4xI8" | "pack4xI8Clamp" | "pack4xU8" | "pack4xU8Clamp" | "unpack4xI8" | "unpack4xU8" | "dot4I8Packed" | "dot4U8Packed" | "transformNormalByViewMatrix" | "transformNormalByInverseViewMatrix" | "bitcast" | "triNoise3D" | "incrementBefore" | "decrementBefore" | "incrementAfter" | "decrementAfter" | "parabola" | "pcurve" | "sinc" | "groundedSkybox" | "rNoise" | "taaJitter" | "softParticleFade" | "specularBRDF" | "cbrt" | "reciprocal" | "pow2" | "pow3" | "pow4" | "lengthSq" | "rand" | "bayer" | "voronoiNoise" | "mixElement" | "stepElement" | "smoothstepElement" | "PI" | "TWO_PI" | "HALF_PI" | "EPSILON" | "INFINITY" | "cameraNear" | "cameraFar" | "reflectVector" | "reflectView" | "refractVector" | "refractView" | "viewportTexture" | "modelWorldMatrixInverse" | "modelDirection" | "objectPosition" | "objectScale" | "objectDirection" | "objectWorldMatrix" | "bitangentGeometry" | "morphReference" | "modelPosition" | "modelScale" | "cameraProjectionMatrixInverse" | "cameraNormalMatrix" | "positionView" | "positionViewDirection" | "positionWorldDirection" | "positionGeometry" | "normalView" | "normalGeometry" | "screenUV" | "viewportCoordinate" | "viewportSize" | "fragmentDepth" | "cameraDepth" | "faceDirection" | "outputStruct" | "defineFunction" | "triplanarTexture" | "bypass" | "isolate" | "Break" | "Continue" | "Discard" | "Return" | "varyingProperty" | "Var" | "Const" | "equirectUV" | "pmremTexture" | "shapeCircle" | "rangeFogFactor" | "densityFogFactor" | "exponentialHeightFogFactor" | "glslFn" | "wgslFn" | "LTC_Uv" | "LTC_ClippedSphereFormFactor" | "LTC_EdgeVectorFormFactor" | "LTC_Evaluate" | "LTC_Evaluate_Volume" | "EON_DirectionalAlbedo" | "js" | "toonOutlinePass" | "viewportDepthTexture" | "viewportLinearDepth" | "viewportMipTexture" | "viewportSharedTexture" | "perspectiveDepthToViewZ" | "orthographicDepthToViewZ" | "viewZToPerspectiveDepth" | "viewZToOrthographicDepth" | "viewZToReversedPerspectiveDepth" | "viewZToReversedOrthographicDepth" | "linearDepth" | "cdl" | "directionToFaceDirection" | "negateOnBackSide" | "workingLuminanceCoefficients" | "colorSpaceToWorking" | "workingToColorSpace" | "convertColorSpace" | "logarithmicDepthToViewZ" | "viewZToLogarithmicDepth" | "projectionDepth" | "toneMappingExposure" | "screenDPR" | "viewportOpaqueMipTexture" | "passTexture" | "tangentLocal" | "bitangentLocal" | "tangentView" | "bitangentView" | "TBNViewMatrix" | "remap" | "remapClamp" | "rotateUV" | "oscSine" | "oscSquare" | "oscTriangle" | "oscSawtooth" | "checker" | "matcapUV" | "spritesheetUV" | "posterize" | "Switch" | "sRGBTransferOETF" | "sRGBTransferEOTF" | "unpremultiplyAlpha" | "linearToneMapping" | "reinhardToneMapping" | "cineonToneMapping" | "acesFilmicToneMapping" | "agxToneMapping" | "neutralToneMapping" | "blendBurn" | "blendDodge" | "blendScreen" | "blendOverlay" | "tangentWorld" | "bitangentWorld" | "colorPrimaries" | "renderOutput" | "workgroupArray" | "storageStore" | "atomicResult" | "workgroupBarrier" | "storageBarrier" | "textureBarrier" | "clusteredLights" | "clusterDiagnostics" | "shadowPositionWorld" | "getDistanceAttenuation" | "BasicShadowFilter" | "PCFShadowFilter" | "BasicPointShadowFilter" | "PointShadowFilter" | "VSMShadowFilter" | "cascadeVisibility" | "directPointLight" | "lightingContext" | "mx_add" | "mx_subtract" | "mx_multiply" | "mx_divide" | "mx_modulo" | "mx_power" | "mx_safepower" | "mx_atan2" | "mx_contrast" | "mx_invert" | "mx_ifgreater" | "mx_ifgreatereq" | "mx_ifequal" | "mx_timer" | "mx_frame" | "mx_separate" | "mx_rgbtohsv" | "mx_hsvtorgb" | "mx_srgb_texture_to_lin_rec709" | "mx_rotate2d" | "mx_rotate3d" | "mx_transform_uv" | "mx_place2d" | "mx_ramplr" | "mx_ramptb" | "mx_ramp4" | "mx_smoothstep" | "mx_aastep" | "mx_splitlr" | "mx_splittb" | "mx_heighttonormal" | "mx_noise_float" | "mx_noise_vec3" | "mx_noise_vec4" | "mx_cell_noise_float" | "mx_cell_noise_vec3" | "mx_fractal_noise_float_2d" | "mx_fractal_noise_float" | "mx_fractal_noise_vec2" | "mx_fractal_noise_vec3" | "mx_fractal_noise_vec4" | "mx_worley_noise_float" | "mx_worley_noise_float_2d" | "mx_worley_noise_float_3d" | "mx_worley_noise_vec2" | "mx_worley_noise_vec3" | "mx_worley_noise_vec3_style" | "mx_unifiednoise2d" | "mx_unifiednoise3d" | "D_GGX" | "D_GGX_Anisotropic" | "V_GGX_SmithCorrelated" | "V_GGX_SmithCorrelated_Anisotropic" | "F_Schlick" | "Schlick_to_F0" | "BRDF_GGX" | "BRDF_Lambert" | "BRDF_Sheen" | "BRDF_EON" | "createOperationRegistry" | "hexTileSample")[], "cubeTexture", "texture3D", "textureSize", "textureLoad", "overloadingFn"];
+    supportedNames: readonly ["positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "time", "cameraPosition", "uniform", "uniformCell", "uniformArray", "texture", "waterRefraction", "color", "float", "int", "bool", "vec2", "vec3", "vec4", "add", "sub", "mul", "div", "mod", "mix", "smoothstep", "clamp", "pow", "abs", "min", "max", "dot", "cross", "normalize", "length", "distance", "sin", "cos", "tan", "fract", "floor", "ceil", "sign", "sqrt", "exp", "log", "step", "atan2", "saturate", "oneMinus", "negate", "select", "lessThan", "greaterThan", "lessThanEqual", "greaterThanEqual", "equal", "notEqual", "and", "or", "not", "translator", "Fn", "If", "Loop", "floatBitsToInt", "intBitsToFloat", ...("shadow" | "ambientOcclusion" | "cache" | "increment" | "decrement" | "toneMapping" | "uint" | "array" | "luminance" | "storage" | "depth" | "uv3" | "equals" | "transformDirection" | "inverse" | "range" | "all" | "skinning" | "viewport" | "context" | "wgsl" | "glsl" | "mat4" | "premultiplyAlpha" | "blendColor" | "code" | "output" | "difference" | "hue" | "saturation" | "xor" | "round" | "expression" | "exp2" | "pass" | "struct" | "lights" | "fog" | "normalMap" | "any" | "storageLoad" | "call" | "noise" | "lightProbeGrid" | "dFdx" | "dFdy" | "modInt" | "bitAnd" | "bitOr" | "bitXor" | "shiftLeft" | "shiftRight" | "bitNot" | "hash" | "compute" | "mat3" | "bvec3" | "bvec4" | "bvec2" | "ivec3" | "ivec4" | "ivec2" | "uvec3" | "uvec4" | "uvec2" | "mat2" | "mat3x4" | "mat3x2" | "mat4x3" | "mat4x2" | "mat2x3" | "mat2x4" | "asin" | "acos" | "sinh" | "cosh" | "tanh" | "radians" | "degrees" | "log2" | "inverseSqrt" | "inversesqrt" | "trunc" | "fwidth" | "transpose" | "reflect" | "faceForward" | "faceforward" | "atan" | "determinant" | "refract" | "floatBitsToUint" | "uintBitsToFloat" | "sceneLightCount" | "sceneAmbient" | "sceneDiffuse" | "sceneSpecular" | "instanceIndex" | "viewportUV" | "atomicStore" | "atomicLoad" | "atomicAdd" | "atomicSub" | "atomicMax" | "atomicMin" | "atomicAnd" | "atomicOr" | "atomicXor" | "atomicExchange" | "atomicCompareExchangeWeak" | "textureStore" | "varying" | "vertexIndex" | "instanceMatrix" | "instanceColor" | "sceneLight" | "grayscale" | "vibrance" | "raymarch" | "pointShadow" | "frameContext" | "gain" | "cameraWorldMatrix" | "cameraViewMatrix" | "depthPass" | "mrt" | "vertexColor" | "property" | "modelViewProjection" | "rotate" | "storageTexture" | "curlNoise" | "bumpMap" | "modelViewMatrix" | "materialColor" | "materialOpacity" | "materialEmissive" | "materialRoughness" | "materialMetalness" | "materialNormal" | "materialAO" | "materialIOR" | "materialSpecularIntensity" | "materialSpecularColor" | "materialClearcoat" | "materialClearcoatRoughness" | "materialSheen" | "materialSheenRoughness" | "materialIridescence" | "materialIridescenceIOR" | "materialIridescenceThickness" | "materialAnisotropy" | "materialTransmission" | "materialThickness" | "materialAttenuationDistance" | "materialAttenuationColor" | "materialDispersion" | "materialShininess" | "materialSpecular" | "modelWorldMatrix" | "modelNormalMatrix" | "cameraProjectionMatrix" | "screenCoordinate" | "screenSize" | "frontFacing" | "tangentGeometry" | "asinh" | "acosh" | "atanh" | "packHalf2x16" | "unpackHalf2x16" | "packSnorm2x16" | "unpackSnorm2x16" | "packUnorm2x16" | "unpackUnorm2x16" | "packUnorm4x8" | "unpackUnorm4x8" | "packSnorm4x8" | "unpackSnorm4x8" | "countOneBits" | "countLeadingZeros" | "countTrailingZeros" | "PI2" | "pack4xI8" | "pack4xI8Clamp" | "pack4xU8" | "pack4xU8Clamp" | "unpack4xI8" | "unpack4xU8" | "dot4I8Packed" | "dot4U8Packed" | "transformNormalByViewMatrix" | "transformNormalByInverseViewMatrix" | "bitcast" | "triNoise3D" | "incrementBefore" | "decrementBefore" | "incrementAfter" | "decrementAfter" | "parabola" | "pcurve" | "sinc" | "groundedSkybox" | "rNoise" | "taaJitter" | "softParticleFade" | "specularBRDF" | "cbrt" | "reciprocal" | "pow2" | "pow3" | "pow4" | "lengthSq" | "rand" | "bayer" | "voronoiNoise" | "mixElement" | "stepElement" | "smoothstepElement" | "PI" | "TWO_PI" | "HALF_PI" | "EPSILON" | "INFINITY" | "cameraNear" | "cameraFar" | "reflectVector" | "reflectView" | "refractVector" | "refractView" | "viewportTexture" | "modelWorldMatrixInverse" | "modelDirection" | "objectPosition" | "objectScale" | "objectDirection" | "objectWorldMatrix" | "bitangentGeometry" | "morphReference" | "modelPosition" | "modelScale" | "cameraProjectionMatrixInverse" | "cameraNormalMatrix" | "positionView" | "positionViewDirection" | "positionWorldDirection" | "positionGeometry" | "normalView" | "normalGeometry" | "screenUV" | "viewportCoordinate" | "viewportSize" | "fragmentDepth" | "cameraDepth" | "faceDirection" | "outputStruct" | "defineFunction" | "triplanarTexture" | "bypass" | "isolate" | "Break" | "Continue" | "Discard" | "Return" | "varyingProperty" | "Var" | "Const" | "equirectUV" | "pmremTexture" | "shapeCircle" | "rangeFogFactor" | "densityFogFactor" | "exponentialHeightFogFactor" | "glslFn" | "wgslFn" | "LTC_Uv" | "LTC_ClippedSphereFormFactor" | "LTC_EdgeVectorFormFactor" | "LTC_Evaluate" | "LTC_Evaluate_Volume" | "EON_DirectionalAlbedo" | "js" | "toonOutlinePass" | "viewportDepthTexture" | "viewportLinearDepth" | "viewportMipTexture" | "viewportSharedTexture" | "perspectiveDepthToViewZ" | "orthographicDepthToViewZ" | "viewZToPerspectiveDepth" | "viewZToOrthographicDepth" | "viewZToReversedPerspectiveDepth" | "viewZToReversedOrthographicDepth" | "linearDepth" | "cdl" | "directionToFaceDirection" | "negateOnBackSide" | "workingLuminanceCoefficients" | "colorSpaceToWorking" | "workingToColorSpace" | "convertColorSpace" | "logarithmicDepthToViewZ" | "viewZToLogarithmicDepth" | "projectionDepth" | "toneMappingExposure" | "screenDPR" | "viewportOpaqueMipTexture" | "passTexture" | "tangentLocal" | "bitangentLocal" | "tangentView" | "bitangentView" | "TBNViewMatrix" | "remap" | "remapClamp" | "rotateUV" | "oscSine" | "oscSquare" | "oscTriangle" | "oscSawtooth" | "checker" | "matcapUV" | "spritesheetUV" | "posterize" | "Switch" | "sRGBTransferOETF" | "sRGBTransferEOTF" | "unpremultiplyAlpha" | "linearToneMapping" | "reinhardToneMapping" | "cineonToneMapping" | "acesFilmicToneMapping" | "agxToneMapping" | "neutralToneMapping" | "blendBurn" | "blendDodge" | "blendScreen" | "blendOverlay" | "tangentWorld" | "bitangentWorld" | "colorPrimaries" | "renderOutput" | "workgroupArray" | "storageStore" | "atomicResult" | "workgroupBarrier" | "storageBarrier" | "textureBarrier" | "clusteredLights" | "clusterDiagnostics" | "shadowPositionWorld" | "getDistanceAttenuation" | "BasicShadowFilter" | "PCFShadowFilter" | "BasicPointShadowFilter" | "PointShadowFilter" | "VSMShadowFilter" | "cascadeVisibility" | "directPointLight" | "lightingContext" | "mx_add" | "mx_subtract" | "mx_multiply" | "mx_divide" | "mx_modulo" | "mx_power" | "mx_safepower" | "mx_atan2" | "mx_contrast" | "mx_invert" | "mx_ifgreater" | "mx_ifgreatereq" | "mx_ifequal" | "mx_timer" | "mx_frame" | "mx_separate" | "mx_rgbtohsv" | "mx_hsvtorgb" | "mx_srgb_texture_to_lin_rec709" | "mx_rotate2d" | "mx_rotate3d" | "mx_transform_uv" | "mx_place2d" | "mx_ramplr" | "mx_ramptb" | "mx_ramp4" | "mx_smoothstep" | "mx_aastep" | "mx_splitlr" | "mx_splittb" | "mx_heighttonormal" | "mx_noise_float" | "mx_noise_vec3" | "mx_noise_vec4" | "mx_cell_noise_float" | "mx_cell_noise_vec3" | "mx_fractal_noise_float_2d" | "mx_fractal_noise_float" | "mx_fractal_noise_vec2" | "mx_fractal_noise_vec3" | "mx_fractal_noise_vec4" | "mx_worley_noise_float" | "mx_worley_noise_float_2d" | "mx_worley_noise_float_3d" | "mx_worley_noise_vec2" | "mx_worley_noise_vec3" | "mx_worley_noise_vec3_style" | "mx_unifiednoise2d" | "mx_unifiednoise3d" | "D_GGX" | "D_GGX_Anisotropic" | "V_GGX_SmithCorrelated" | "V_GGX_SmithCorrelated_Anisotropic" | "F_Schlick" | "Schlick_to_F0" | "BRDF_GGX" | "BRDF_Lambert" | "BRDF_Sheen" | "BRDF_EON" | "createOperationRegistry" | "hexTileSample")[], "cubeTexture", "texture3D", "textureSize", "textureLoad", "overloadingFn"];
     sceneLightCount: TslNode;
     clusteredLights(maximum: number, response: (light: ReturnType<(slot: number) => {
         readonly direction: TslNode;
@@ -782336,8 +783766,9 @@ export declare const shadows: {
     readonly contact: typeof unifiedContactShadow;
     /**
      * Virtual shadow maps for the sun: a page-snapped camera clipmap rendered page by page where receivers need it.
-     * For large, mostly still scenes. Each moving caster redraws the pages it touches on every level, so with many moving
-     * or animated casters it is slower than the default cascades. `enabled: false` keeps the node and uses the cascades.
+     * Each moving caster redraws only the pages it touches, once per level, and the coarse levels refresh moving casters
+     * every few frames. Add the builder itself to the scene or to a running app (`app.nodes.add`); its `postPass` only
+     * copies the frame. `enabled: false` keeps the node and uses the cascades.
      */
     readonly vsm: typeof shadowsVsm;
     /** Local-light (spot, point, rect) shadow atlas budget and tile sizes; over-budget lights are reported. */
@@ -785146,8 +786577,8 @@ export interface A3DGltfRendererInputOptions {
 export declare class A3DGltfScene {
     private readonly pipeline;
     constructor(pipeline: ProductionGLTFRenderPipeline);
-    get asset(): import("../../assets/browser-index.js").GLTFAsset;
-    get resources(): import("../../assets/browser-index.js").GLTFRenderResources;
+    get asset(): import("@aura3d/engine/assets").GLTFAsset;
+    get resources(): import("@aura3d/engine/assets").GLTFRenderResources;
     get metadata(): ProductionGLTFRenderMetadata;
     createRendererInput(options: A3DGltfRendererInputOptions): {
         readonly source: RenderSource;
@@ -788440,8 +789871,8 @@ export declare function rippleMaterial(options: RippleOptions): AuraMaterialSpec
 
 ## @aura3d/engine/scatter
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=35629a4f047b11d5a59681b881d52753aacd65308a4169642ff329d33e22893d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/engine@6.5.2#contents-sha256=5e049e4aefc67565de3d674ba670e07c0bd540a7d0b28b3e9704a8524b2fbda9`
 
 ### Export conditions
 
@@ -788671,8 +790102,8 @@ export {};
 
 ## @aura3d/engine/scene
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=35629a4f047b11d5a59681b881d52753aacd65308a4169642ff329d33e22893d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/engine@6.5.2#contents-sha256=5e049e4aefc67565de3d674ba670e07c0bd540a7d0b28b3e9704a8524b2fbda9`
 
 ### Export conditions
 
@@ -791441,8 +792872,8 @@ export declare function validatedFog(fog: SceneFogSettings): SceneFogSettings;
 
 ## @aura3d/engine/scene/math
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=35629a4f047b11d5a59681b881d52753aacd65308a4169642ff329d33e22893d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/engine@6.5.2#contents-sha256=5e049e4aefc67565de3d674ba670e07c0bd540a7d0b28b3e9704a8524b2fbda9`
 
 ### Export conditions
 
@@ -791525,8 +792956,8 @@ export declare function decomposeMat4(matrix: Readonly<Mat4>): {
 
 ## @aura3d/engine/scripting
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=35629a4f047b11d5a59681b881d52753aacd65308a4169642ff329d33e22893d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/engine@6.5.2#contents-sha256=5e049e4aefc67565de3d674ba670e07c0bd540a7d0b28b3e9704a8524b2fbda9`
 
 ### Export conditions
 
@@ -792705,8 +794136,8 @@ export declare function validateNode(node: VisualNode): readonly string[];
 
 ## @aura3d/engine/sculpt
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=35629a4f047b11d5a59681b881d52753aacd65308a4169642ff329d33e22893d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/engine@6.5.2#contents-sha256=5e049e4aefc67565de3d674ba670e07c0bd540a7d0b28b3e9704a8524b2fbda9`
 
 ### Export conditions
 
@@ -794107,8 +795538,8 @@ export declare function sculptPaintedLimbChain(chain: SdfLimbChain, hexByTag: Re
 
 ## @aura3d/engine/shader-graph-runtime
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=35629a4f047b11d5a59681b881d52753aacd65308a4169642ff329d33e22893d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/engine@6.5.2#contents-sha256=5e049e4aefc67565de3d674ba670e07c0bd540a7d0b28b3e9704a8524b2fbda9`
 
 ### Export conditions
 
@@ -800663,8 +802094,8 @@ export declare class NodeObjectLoader extends NodeLoader {
 
 ## @aura3d/engine/v5
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=35629a4f047b11d5a59681b881d52753aacd65308a4169642ff329d33e22893d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/engine@6.5.2#contents-sha256=5e049e4aefc67565de3d674ba670e07c0bd540a7d0b28b3e9704a8524b2fbda9`
 
 ### Export conditions
 
@@ -800691,6 +802122,8 @@ export * from "../agent-api/isolated-index.js";
 export { createAuraApp, createGameApp, game, games, physics, preloadPhysics, sceneKits } from "./v5-context.js";
 export { createGame } from "./v5-internal.js";
 export { rippleMaterial, skyDomeMaterial } from "../agent-api/materials/reflectionSky.js";
+export * as environments from "./shims/environmentsPublic.js";
+export * as geometry from "./shims/geometryPublic.js";
 export { splats } from "../agent-api/packs/splats.js";
 export { lod } from "../agent-api/nodes/lod.js";
 export { text } from "../agent-api/nodes/textGpu.js";
@@ -809393,11 +810826,11 @@ export {};
 ### `./dist/assets/JSONAssetLoaders.d.ts`
 
 ```ts
-import { AnimationClip } from "../animation/asset-runtime.js";
+import type { AnimationClip } from "../animation/browser-index.js";
 import type { Geometry } from "../rendering/index.js";
 import { type FileLoaderOptions } from "./FileLoader.js";
 import { parseGeometry } from "./GeometryJSONParser.js";
-declare function parseClips(input: unknown): AnimationClip[];
+import { parseClips } from "./ClipJSONParser.js";
 /** Returns one clip per document entry. External key times use fps, explicit durations are in seconds. */
 export declare const clips: {
     parse: typeof parseClips;
@@ -809408,7 +810841,6 @@ export declare const geometry: {
     parse: typeof parseGeometry;
     load(url: string, options?: FileLoaderOptions): Promise<Geometry>;
 };
-export {};
 //# sourceMappingURL=JSONAssetLoaders.d.ts.map
 ```
 
@@ -809484,7 +810916,7 @@ import type { Material } from "../rendering/index.js";
 import { Scene, type SceneNode } from "../scene/index.js";
 import type { AnimationClip } from "../animation/browser-index.js";
 type ObjectDocumentClipParser = (entry: unknown) => AnimationClip;
-/** Register the full `@aura3d/animation` clip parser when `JSONAssetLoaders` is loaded. */
+/** Replace the parser `loadObjectDocument` uses for the document's animation clips. */
 export declare function registerObjectDocumentClipParser(parser: ObjectDocumentClipParser): void;
 type RecordJSON = Record<string, unknown>;
 export interface ObjectSceneAsset {
@@ -814039,6 +815471,7 @@ export { edgesParityMesh } from "./geometry/Edges.js";
 export type { EdgesInput } from "./geometry/Edges.js";
 export { wireframeParityMesh, wireframeStrokeGeometry, type WireframeStrokeGeometry } from "./geometry/Wireframe.js";
 export { wireframeGeometryBuildCount, wireframeGeometryFor, wireframeLineIndices } from "./geometry/WireframeGeometry.js";
+export { applyMaterialOpacityState, setMaterialOpacityState, type MaterialOpacityState } from "./forward/OpacityState.js";
 export { MATERIAL_WIREFRAME_PARAM, materialDrawsWireframe, setMaterialWireframe, wireframeRenderItem } from "./forward/WireframeDraw.js";
 export type { WireframeInput } from "./geometry/Wireframe.js";
 export { InstanceBuffer } from "./resources/InstanceBuffer.js";
@@ -814392,6 +815825,9 @@ export { RESIDENT_PARTICLE_CAMERA, ResidentGPUParticleRenderer, residentLifecycl
 export type { ResidentGPUParticleOptions, ResidentParticleCPUPhases, ResidentParticleFrame, ResidentParticlePacingControl } from "./effects/ResidentGPUParticleRenderer.js";
 import "./lanes/prd01.js";
 export * from "./contracts/index.js";
+export { generateProgram } from "./program/generateProgram.js";
+export { ensureMaterialLobes } from "./materials/ensureMaterialLobes.js";
+export { prepareProbeSky } from "./probes/prepareProbeSky.js";
 export * from "./lane-exports/index.js";
 export { DIRECT_MULTISCATTER_UNIFORM, directMultiscatterModel, setDirectMultiscatterModel, type DirectMultiscatterModel } from "./program/directMultiscatter.js";
 export { neutralToneCurve, setNeutralToneCurve, type NeutralToneCurve } from "./output/neutralToneCurve.js";
@@ -821613,6 +823049,7 @@ export declare function hasForwardDrawHooks(): boolean;
 export interface ReplayProofMemo {
     readonly geometries: WeakMap<Geometry, boolean>;
     readonly pooledGeometries: WeakMap<Geometry, boolean>;
+    readonly pooledPrototypes: WeakMap<object, boolean>;
     readonly materials: WeakMap<object, boolean>;
     readonly materialTextures: WeakMap<object, boolean>;
     readonly passLightMaterials: WeakMap<object, boolean>;
@@ -824043,6 +825480,24 @@ export declare function releaseWireframeGeometry(source: Geometry): void;
 //# sourceMappingURL=WireframeGeometry.d.ts.map
 ```
 
+### `./dist/rendering/forward/OpacityState.d.ts`
+
+```ts
+import type { Material, RenderState } from "../Material.js";
+/** The render state a material has at a given model opacity: blended below 1, its own state at 1. */
+export type MaterialOpacityState = (opacity: number) => Partial<RenderState>;
+/** Registers how `material` blends at each model opacity. The glTF loader calls this for the materials it creates. */
+export declare function setMaterialOpacityState(material: Material, state: MaterialOpacityState): void;
+/**
+ * Switches a loaded material between its opaque and its blended state when its model opacity crosses 1. A material
+ * without a registered state is left alone. Returns true when the state changed.
+ */
+export declare function applyMaterialOpacityState(material: Material, opacity: number): boolean;
+/** Runs `draw` with the state `material` had before its last blend switch. False when it has not switched. */
+export declare function withPreviousOpacityState(material: Material, draw: () => void): boolean;
+//# sourceMappingURL=OpacityState.d.ts.map
+```
+
 ### `./dist/rendering/forward/WireframeDraw.d.ts`
 
 ```ts
@@ -824364,6 +825819,8 @@ export interface GenerateProgramOptions {
     readonly onDegradation?: (degradation: ProgramDegradation) => void;
 }
 export declare function registerProgramWgslEmitter(emitter: (features: ProgramFeatures) => GeneratedProgram): void;
+/** The BRDF without the rough-diffuse model in the light loop (`PROGRAM_LAMBERT_FEATURE`): that model is exactly 1 there. */
+export declare const LAMBERT_BRDF_GLSL: string;
 export declare function isBuiltinGeneratedWgsl(program: GeneratedProgram): boolean;
 /** Real C-02 program generation (PRD-01 §6.4). Flags may be omitted: feature bits then resolve no contributors. */
 export declare function generateProgramImpl(features: ProgramFeatures, options?: GenerateProgramOptions): GeneratedProgram;
@@ -824628,6 +826085,14 @@ import type { MaterialExtensionFeature, ProgramFeatures } from "../contracts/pro
 import type { MaterialFeatureContext } from "../contracts/materialLobes.js";
 type FeatureRecord = Omit<ProgramFeatures, "lights" | "shadows" | "environment" | "fog" | "pass" | "target" | "backgroundCoverage">;
 export declare const PHYSICAL_GEOMETRY_TANGENT_FEATURE = "prd04.geometryTangent";
+/**
+ * Lit material without diffuse roughness or retroreflection: the program leaves the rough-diffuse model out of its light
+ * loop. Only a shortcut: a program without this bit shades such a material the same. The forward pass and its warm-up set
+ * it per draw; a material's own record never carries it.
+ */
+export declare const PROGRAM_LAMBERT_FEATURE = "a3d.lambert";
+/** True when the material has no diffuse roughness and no retroreflection (`PROGRAM_LAMBERT_FEATURE`). */
+export declare const plainDiffuse: (material: Pick<Material, "getParameter">) => boolean;
 /** Select masking from the effective per-draw parameter, including an
  * instance override. Blend remains a separate mode; an authored mask stays a
  * mask even when its live cutoff is zero. */
@@ -842091,6 +843556,11 @@ type StockFrameFeedKind = "vfx" | "atmosphere";
 export declare function registerStockFrameFeed<T extends object>(feed: T, kind: StockFrameFeedKind, owner: object, validate: () => boolean): T;
 export declare function stockFrameFeedOwner(feed: unknown, kind: StockFrameFeedKind): object | null;
 export declare function registerFrameContributor(contributor: FrameContributor): () => void;
+/**
+ * @internal Register a built-in contributor that is also exported. An app that registers the same object itself, which
+ * it had to do before the renderer did, takes the registration over instead of failing as a duplicate.
+ */
+export declare function registerReplaceableFrameContributor(contributor: FrameContributor): void;
 export declare function frameContributors(flags: QrFlags): readonly FrameContributor[];
 /** Presence without reading contributor metadata or invoking provider accessors. */
 export declare function hasRegisteredFrameContributors(): boolean;
@@ -843574,6 +845044,64 @@ export declare function xrDepthFragment(format: "luminance-alpha" | "float32" | 
 //# sourceMappingURL=XRDepth.d.ts.map
 ```
 
+### `./dist/rendering/program/generateProgram.d.ts`
+
+```ts
+import { type GeneratedProgram, type ProgramFeatures } from "../contracts/program.js";
+/**
+ * Generate the shader sources of one program variant. This is the contract's `generateProgram` with the generator
+ * installed on first use: a bundler drops the import that installs it for an unbundled app.
+ */
+export declare function generateProgram(features: ProgramFeatures): GeneratedProgram;
+//# sourceMappingURL=generateProgram.d.ts.map
+```
+
+### `./dist/rendering/materials/ensureMaterialLobes.d.ts`
+
+```ts
+/** Loads and registers the physical material lobes for code that is about to need them. */
+/**
+ * Register the physical material lobes: clearcoat, sheen, transmission, volume, specular, IOR, iridescence, anisotropy,
+ * dispersion and the rest, with the shader features and the scene capture they draw with. They sit in a module of their
+ * own that is fetched on the first call, so a bundled app that draws none of them does not download them.
+ *
+ * `Renderer.create()` with the materials feature on and `createGLTFRenderResources()` for a file that uses one already
+ * do this. Call it yourself only when you construct `new Renderer(...)` directly or read `materialLobes()` before either
+ * has run. Repeated calls share one load.
+ *
+ * @example
+ * ```ts
+ * import { allMaterialLobes, ensureMaterialLobes } from "@aura3d/rendering";
+ *
+ * await ensureMaterialLobes();
+ * console.log(allMaterialLobes().some((lobe) => lobe.id === "clearcoat")); // true
+ * ```
+ */
+export declare function ensureMaterialLobes(): Promise<void>;
+//# sourceMappingURL=ensureMaterialLobes.d.ts.map
+```
+
+### `./dist/rendering/probes/prepareProbeSky.d.ts`
+
+```ts
+/** Loads the sky drawn into reflection-probe faces. */
+/**
+ * Load the sky pass that `renderer.renderProbeFace(..., { sky })` draws. `@aura3d/engine` loads it with its sky and
+ * atmosphere effects. An app that uses `@aura3d/rendering` on its own awaits this before the first capture that asks
+ * for a sky; without it that capture has no sky and the renderer says so in the console.
+ *
+ * @example
+ * ```ts
+ * import { prepareProbeSky } from "@aura3d/rendering";
+ *
+ * await prepareProbeSky();
+ * // renderer.renderProbeFace(scene, 0, target, viewProjection, { sky });
+ * ```
+ */
+export declare function prepareProbeSky(): Promise<void>;
+//# sourceMappingURL=prepareProbeSky.d.ts.map
+```
+
 ### `./dist/rendering/lane-exports/index.d.ts`
 
 ```ts
@@ -844711,6 +846239,8 @@ interface CascadeCasterCullEntry {
     readonly hy: number;
     readonly hz: number;
     readonly footprintRadius: number;
+    /** The depth program bends it with the wind every frame. */
+    readonly wind?: true;
 }
 /**
  * Quality-tier sub-texel shadow caster diameter threshold `k`:
@@ -845626,6 +847156,17 @@ export type ContactShadowLightInput = {
     readonly kind: "local";
     readonly position: readonly [number, number, number];
 };
+/** The space a spot or point light can reach, as forward lighting attenuates it (zero past `range` and outside the cone). */
+export interface ContactLightVolume {
+    readonly position: readonly [number, number, number];
+    /** Infinity for a light without a range. */
+    readonly range: number;
+    /** Spot lights: unit travel direction and outer half-angle in radians. */
+    readonly cone?: {
+        readonly direction: readonly [number, number, number];
+        readonly halfAngle: number;
+    };
+}
 /** Upper bound on marched lights per mask: the clustered forward path's per-tile light capacity. */
 export declare const MAX_CONTACT_SHADOW_LIGHTS = 64;
 /** Atlas layout of a mask holding `lightCount` lights (four per RGBA layer, layers in a near-square grid). */
@@ -845645,6 +847186,11 @@ export interface ContactShadowPassInput {
      * `MAX_CONTACT_SHADOW_LIGHTS`. Absent: `[{ kind: "directional", direction: sunDirection }]`.
      */
     readonly lights?: readonly ContactShadowLightInput[];
+    /**
+     * By slot: the space each light reaches. A pixel outside a spot's cone skips that light's march, because forward
+     * lighting never reads the channel there. A slot without one is marched everywhere.
+     */
+    readonly lightVolumes?: readonly (ContactLightVolume | undefined)[];
     /** Steps for local (spot/point) lights; defaults to `options.steps`. The directional march always uses `options.steps`. */
     readonly localSteps?: number;
     readonly camera: {
@@ -845789,6 +847335,8 @@ export interface ContactShadowMaskAtlasLayout {
 }
 /** `u_prd02ContactLights`: one vec4 per slot (direction toward with w 0, or position with w 1); unused slots w = -1. */
 export declare function packContactLights(lights: readonly ContactShadowLightInput[]): Float32Array;
+/** `u_prd02ContactVolumes`: each slot's spot cone, or a vector every receiver passes. */
+export declare function packContactVolumes(volumes: readonly (ContactLightVolume | undefined)[] | undefined): Float32Array;
 //# sourceMappingURL=ContactShadowPass.d.ts.map
 ```
 
@@ -845796,9 +847344,10 @@ export declare function packContactLights(lights: readonly ContactShadowLightInp
 
 ```ts
 import { type FrameContributorContext, type FrameContributor } from "../contracts/frameGraph.js";
-import { type ContactShadowLightInput, type ContactShadowOptions } from "./ContactShadowPass.js";
+import { type ContactLightVolume, type ContactShadowLightInput, type ContactShadowOptions } from "./ContactShadowPass.js";
 import { type RenderItem } from "../ForwardPass.js";
 import type { AuraQualityTier } from "../contracts/quality.js";
+import { itemWorldBounds } from "../shadows/DirectionalCascadeFitter.js";
 import type { RayTracedSunShadowConfig } from "../contracts/shadows.js";
 export declare const CONTACT_SHADOWS_SUB_FLAG = "A3D_QR_LIGHTING_CONTACT";
 interface ContactShadowsDiagnostics {
@@ -845856,7 +847405,31 @@ export declare const CONTACT_SHADOW_LOCAL_STEPS: Readonly<Record<AuraQualityTier
 export interface ContactShadowMarchedLight {
     readonly source: object;
     readonly input: ContactShadowLightInput;
+    /** Spot and point lights with a bounded volume: where forward lighting can receive this light. Absent: anywhere. */
+    readonly volume?: ContactLightVolume;
 }
+/** Where a blocker can sit relative to a lit receiver (`contactBlockerReach`). */
+export interface ContactBlockerReach {
+    /** World distance a blocker can sit in front of a march point, along the view ray. */
+    readonly toward: number;
+    /** World size of two mask texels per unit of distance from the camera: the depth is read from the nearest texel. */
+    readonly texel: number;
+    readonly eye: readonly [number, number, number];
+}
+/**
+ * False when none of the marched lights can use the item in the mask. A light adds nothing to a surface outside its
+ * volume, so that surface's own mask value is never read. A march point runs from a lit receiver toward the light, so
+ * it stays inside the volume, and its blocker sits in front of it on the same view ray: moving the item away from the
+ * camera by at most `reach.toward` must bring it into the volume. The cone test looks for a plane between the two; it
+ * keeps an item it cannot separate. Skinned, morphed and unbounded items always count as reached.
+ * @internal Exported for unit tests.
+ */
+export declare function contactDepthItemReached(item: RenderItem, volumes: readonly ContactLightVolume[], reach: ContactBlockerReach, known?: ReturnType<typeof itemWorldBounds>): boolean;
+/**
+ * A blocker sits less than twice the march length nearer in view depth than the march point it hides.
+ * @internal Exported for unit tests.
+ */
+export declare function contactBlockerReach(contactLength: number, viewProjection: ArrayLike<number>, eye: readonly number[], maskWidth: number, maskHeight: number): ContactBlockerReach | undefined;
 /**
  * Lights marched into the mask, in slot order: shadow-casting directional lights first, then spot and point casters,
  * each group in collection order (stable frame to frame). `lights: "sun"` keeps the directional ones only. At most
@@ -845891,7 +847464,9 @@ export declare const CONTACT_DEPTH_NEAR_FIELD_LENGTHS = 64;
  * screen scale of the projection's x and y rows, so it over-estimates the projected length in every direction.
  * @internal Exported for unit tests.
  */
-export declare function contactDepthItemRelevant(item: RenderItem, viewProjection: ArrayLike<number>, maskWidth: number, maskHeight: number, contactLength: number): boolean;
+export declare function contactDepthItemRelevant(item: RenderItem, viewProjection: ArrayLike<number>, maskWidth: number, maskHeight: number, contactLength: number, 
+/** `itemWorldBounds(item)` when the caller has it already. */
+known?: ReturnType<typeof itemWorldBounds>): boolean;
 /**
  * Orthographic cameras do not always say so: the frame camera's `projection` defaults to "perspective" when the scene
  * camera has no such field (OrthographicCamera has none), which on the first GPU orthographic run left the mask at all
@@ -847233,6 +848808,8 @@ export declare function cpuLinearGradePasses(passes: readonly RendererPostProces
  */
 export declare function postV2SeamDeclineReason(deviceKind: string, postprocess: RendererPostProcessOptions, passes: readonly RendererPostProcessPassPlan[], sourceIsHdr: boolean): string | null;
 export declare function postprocessRequiresDepthTexture(postprocess: RendererPostProcessOptions, postScopeId?: object): boolean;
+/** True when this frame reads the view's reactive surface: the TAA resolve, or a custom pass with a `reactive` input. */
+export declare function postReadsReactive(postprocess: RendererPostProcessOptions, postScopeId?: object): boolean;
 export declare function defaultPostprocessTargetFormat(device: RenderDevice, postprocess: RendererPostProcessOptions): Extract<RenderTargetDescriptor["format"], "rgba8" | "rgba16f" | "rgba32f">;
 /**
  * Keep v2 scene color in a float target until the native linear output conversion.
@@ -849621,7 +851198,86 @@ export declare function packFogVolumes(volumes: readonly Prd07FogVolume[]): Floa
 ```ts
 /** The shader source shipped in 5.8.1. */
 export declare const PRD07_FOG_CHUNK_GLSL: "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\nuniform vec4 u_fogNoise;        // atmosphere.volumetric.noise: scale (1/m), strength, 0, 0 — strength 0 (unbound) = off\nuniform vec3 u_fogNoiseOffset;  // wind · speed · t (m)\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\n// Value noise shared bit-for-bit with the froxel inject pass (a3dVolNoise) and its CPU mirror volumetricValueNoise.\nuint a3dFogNoiseHash(uint xIn) {\n  uint x = xIn + 0x6d2b79f5u;\n  uint t = (x ^ (x >> 15u)) * (1u | x);\n  t = (t + ((t ^ (t >> 7u)) * (61u | t))) ^ t;\n  return t ^ (t >> 14u);\n}\nfloat a3dFogNoiseLattice(ivec3 cell) {\n  ivec3 c = cell & ivec3(255);\n  return float(a3dFogNoiseHash(uint((c.x * 3) ^ (c.y * 7) ^ (c.z * 13)))) * (1.0 / 4294967296.0);\n}\nfloat a3dFogValueNoise(vec3 p) {\n  ivec3 ip = ivec3(floor(p));\n  vec3 fp = fract(p);\n  vec3 u = fp * fp * (3.0 - 2.0 * fp);\n  float x00 = mix(a3dFogNoiseLattice(ip), a3dFogNoiseLattice(ip + ivec3(1, 0, 0)), u.x);\n  float x10 = mix(a3dFogNoiseLattice(ip + ivec3(0, 1, 0)), a3dFogNoiseLattice(ip + ivec3(1, 1, 0)), u.x);\n  float x01 = mix(a3dFogNoiseLattice(ip + ivec3(0, 0, 1)), a3dFogNoiseLattice(ip + ivec3(1, 0, 1)), u.x);\n  float x11 = mix(a3dFogNoiseLattice(ip + ivec3(0, 1, 1)), a3dFogNoiseLattice(ip + ivec3(1, 1, 1)), u.x);\n  return mix(mix(x00, x10, u.y), mix(x01, x11, u.y), u.z);\n}\n// Analytic fog density noise: the froxel medium multiplier averaged over 4 midpoints of the view ray (CPU twin\n// analyticFogNoiseFactor). 1 when no noise is bound.\nfloat a3dFogNoiseFactor(vec3 c, vec3 v, float d) {\n  if (u_fogNoise.y <= 0.0 || d <= 0.0) return 1.0;\n  float sum = 0.0;\n  for (int i = 0; i < 4; i++) {\n    vec3 p = c + v * (d * (float(i) + 0.5) * 0.25);\n    sum += max(0.0, 1.0 + (a3dFogValueNoise((p - u_fogNoiseOffset) * u_fogNoise.x) * 2.0 - 1.0) * u_fogNoise.y);\n  }\n  return sum * 0.25;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid → unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 — verbatim a3dEnvironmentFogFactor over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  vec3 noiseRay = worldPosition - u_cameraPosition;\n  float noiseDistance = length(noiseRay);\n  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, noiseRay / max(noiseDistance, 1e-5), noiseDistance);\n  return clamp(factor * heightMultiplier * fogNoiseK, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * d\n            : (u_fogMode == 3.0) ? (u_fogA.x * d) * (u_fogA.x * d) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, v, d);\n  float f = (u_fogMode == 4.0) ? clamp(clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0) * fogNoiseK, 0.0, 1.0) : 1.0 - exp(-tau * fogNoiseK);\n  return min(f, u_fogB.y);\n}\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) {                  // stable entry point (PRD 10)\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { float len = length(r); vec3 T = exp(-u_fogAbsorption * len * a3dFogNoiseFactor(u_cameraPosition, r / max(len, 1e-5), len)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (§8.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\n#endif // A3D_PRD07_FOG_CHUNK\n";
-export declare const PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL: "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\nuniform vec4 u_fogNoise;        // atmosphere.volumetric.noise: scale (1/m), strength, 0, 0 — strength 0 (unbound) = off\nuniform vec3 u_fogNoiseOffset;  // wind · speed · t (m)\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\n// Value noise shared bit-for-bit with the froxel inject pass (a3dVolNoise) and its CPU mirror volumetricValueNoise.\nuint a3dFogNoiseHash(uint xIn) {\n  uint x = xIn + 0x6d2b79f5u;\n  uint t = (x ^ (x >> 15u)) * (1u | x);\n  t = (t + ((t ^ (t >> 7u)) * (61u | t))) ^ t;\n  return t ^ (t >> 14u);\n}\nfloat a3dFogNoiseLattice(ivec3 cell) {\n  ivec3 c = cell & ivec3(255);\n  return float(a3dFogNoiseHash(uint((c.x * 3) ^ (c.y * 7) ^ (c.z * 13)))) * (1.0 / 4294967296.0);\n}\nfloat a3dFogValueNoise(vec3 p) {\n  ivec3 ip = ivec3(floor(p));\n  vec3 fp = fract(p);\n  vec3 u = fp * fp * (3.0 - 2.0 * fp);\n  float x00 = mix(a3dFogNoiseLattice(ip), a3dFogNoiseLattice(ip + ivec3(1, 0, 0)), u.x);\n  float x10 = mix(a3dFogNoiseLattice(ip + ivec3(0, 1, 0)), a3dFogNoiseLattice(ip + ivec3(1, 1, 0)), u.x);\n  float x01 = mix(a3dFogNoiseLattice(ip + ivec3(0, 0, 1)), a3dFogNoiseLattice(ip + ivec3(1, 0, 1)), u.x);\n  float x11 = mix(a3dFogNoiseLattice(ip + ivec3(0, 1, 1)), a3dFogNoiseLattice(ip + ivec3(1, 1, 1)), u.x);\n  return mix(mix(x00, x10, u.y), mix(x01, x11, u.y), u.z);\n}\n// Analytic fog density noise: the froxel medium multiplier averaged over 4 midpoints of the view ray (CPU twin\n// analyticFogNoiseFactor). 1 when no noise is bound.\nfloat a3dFogNoiseFactor(vec3 c, vec3 v, float d) {\n  if (u_fogNoise.y <= 0.0 || d <= 0.0) return 1.0;\n  float sum = 0.0;\n  for (int i = 0; i < 4; i++) {\n    vec3 p = c + v * (d * (float(i) + 0.5) * 0.25);\n    sum += max(0.0, 1.0 + (a3dFogValueNoise((p - u_fogNoiseOffset) * u_fogNoise.x) * 2.0 - 1.0) * u_fogNoise.y);\n  }\n  return sum * 0.25;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid → unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 — distance-based fog over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  vec3 noiseRay = worldPosition - u_cameraPosition;\n  float noiseDistance = length(noiseRay);\n  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, noiseRay / max(noiseDistance, 1e-5), noiseDistance);\n  return clamp(factor * heightMultiplier * fogNoiseK, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float depth = viewDepth >= 0.0 && u_fogAbsorption.x < 0.5 ? viewDepth : d;\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * depth\n            : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, v, d);\n  float f = 1.0 - exp(-tau * fogNoiseK);\n  if (u_fogMode == 4.0) {\n    f = viewDepth >= 0.0 && u_fogAbsorption.y < 0.5 ? smoothstep(u_fogNear, u_fogFar, depth)\n      : clamp((depth - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);\n    f = clamp(f * fogNoiseK, 0.0, 1.0);\n  }\n  return min(f, u_fogB.y);\n}\n\nfloat a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { float len = length(r); vec3 T = exp(-u_fogAbsorption * len * a3dFogNoiseFactor(u_cameraPosition, r / max(len, 1e-5), len)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (§8.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos, viewDepth);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }\n#endif // A3D_PRD07_FOG_CHUNK\n";
+export declare const PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL: `
+#ifndef A3D_PRD07_FOG_CHUNK
+#define A3D_PRD07_FOG_CHUNK
+#ifndef A3D_MAX_FOG_VOLUMES
+#define A3D_MAX_FOG_VOLUMES 8
+#endif
+uniform vec4 u_fogA;   // \u03C3_d, \u03C3_h, b, h0 \u2014 mode 6: density, heightFalloff, heightReference, legacyMode
+uniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g \u2014 mode 6: near, far, maxOpacity, 0
+// #880: the C-02 generator's fog_default chunk already declares u_fogColor
+// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted
+// before feature declarations, so share it instead of redeclaring.
+#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)
+${string}float a3dLegacyFogFactor(vec3 worldPosition) {
+  // u_fogMode == 6.0 \u2014 distance-based fog over the aliased slots.
+  float distanceToCamera = length(u_cameraPosition - worldPosition);
+  float factor = 0.0;
+  float legacyMode = u_fogA.w;
+  if (legacyMode < 1.5) {
+    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);
+  } else if (legacyMode < 2.5) {
+    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);
+  } else {
+    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;
+    factor = 1.0 - exp(-(scaledDensity * scaledDensity));
+  }
+  float heightMultiplier = u_fogA.y > 0.0
+    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)
+    : 1.0;
+  vec3 noiseRay = worldPosition - u_cameraPosition;
+  float noiseDistance = length(noiseRay);
+  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, noiseRay / max(noiseDistance, 1e-5), noiseDistance);
+  return clamp(factor * heightMultiplier * fogNoiseK, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);
+}
+
+float a3dFogAmount(vec3 worldPos, float viewDepth) {
+  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);
+  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);
+  float depth = viewDepth >= 0.0 && u_fogAbsorption.x < 0.5 ? viewDepth : d;
+  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)
+            : (u_fogMode == 2.0) ? u_fogA.x * depth
+            : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;
+  tau += a3dFogVolumesTau(u_cameraPosition, v, d);
+  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, v, d);
+  float f = 1.0 - exp(-tau * fogNoiseK);
+  if (u_fogMode == 4.0) {
+    f = viewDepth >= 0.0 && u_fogAbsorption.y < 0.5 ? smoothstep(u_fogNear, u_fogFar, depth)
+      : clamp((depth - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);
+    f = clamp(f * fogNoiseK, 0.0, 1.0);
+  }
+  return min(f, u_fogB.y);
+}
+
+float a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }
+
+vec3 a3dFogInscatter(vec3 v) {
+  float g = u_fogB.w; float mu = dot(v, u_sunDirection);
+  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));
+  return u_fogColor + u_sunColor * hg * u_fogB.z;
+}
+
+vec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {
+  if (u_fogMode == 0.0) return color;
+  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);
+  if (u_fogMode == 5.0) { float len = length(r); vec3 T = exp(-u_fogAbsorption * len * a3dFogNoiseFactor(u_cameraPosition, r / max(len, 1e-5), len)); return color * T + u_fogColor * (1.0 - T); }
+#if defined(FOG_VOLUMETRIC)
+  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()
+  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel
+  // volume is composited there by VolumetricFogPass apply (\u00A78.7).
+  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance
+  color = color * s.a + s.rgb;                                 // near part from the volume
+#endif
+  float f = a3dFogAmount(worldPos, viewDepth);
+  // Mode 6 (legacy parity): the legacy formula has no sun inscatter \u2014 u_fogB.z
+  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.
+  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);
+  return mix(color, fogged, f);
+}
+vec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }
+#endif // A3D_PRD07_FOG_CHUNK
+`;
 export declare const PRD07_FOG_SHADER_MARKER = "a3d_prd07_fog_v2";
 /**
  * #880 / T0-05 — `fragment:fog` call chunk (statements only, inside `main()`).
@@ -864867,13 +866523,34 @@ export declare const geometry: {
 ```ts
 import type { AuraPrimitiveOptions, AuraPrimitiveNode } from "./types.js";
 import type { AuraCustomGeometrySpec, AuraText3DOptions } from "../RootGeometry.js";
-import type { LoadedFont, SdfFontAtlas, SdfTextOcclusionPolicy, SdfTextStyle, TextDirection } from "../../../rendering/index.js";
+import type { DynamicSdfTextOptions, LoadedFont, SdfFontAtlas, SdfTextLayoutOptions, SdfTextOcclusionPolicy, SdfTextStyle, TextDirection } from "../../../rendering/index.js";
 import { AuraNodeBuilder } from "./builder.js";
 type TextDescriptor = NonNullable<AuraPrimitiveNode["text3D"]>;
+type LiveTextOptions = {
+    readonly kind: "font";
+    readonly options: DynamicSdfTextOptions;
+    readonly accessibleLabel?: string | false;
+} | {
+    readonly kind: "builtin";
+    readonly options: SdfTextLayoutOptions;
+    readonly extrusion: AuraText3DOptions;
+    readonly accessibleLabel?: string | false;
+};
 /** Reject shader and material features that the text texture compiler cannot apply. */
 export declare function assertSdfTextMaterialSupported(spec: AuraPrimitiveNode["material"]): void;
 /** Reshape a retained font-backed or explicitly opted-in built-in descriptor. */
 export declare function reshapeWorldTextDescriptor(previous: TextDescriptor, text: string): TextDescriptor;
+/**
+ * What `setText` needs to reshape a text node, as plain data for a render worker: the authoring options behind a built-in
+ * shared-atlas descriptor. A loaded font is shaped on the page, which then sends the shaped descriptor.
+ */
+export declare function exportLiveText(descriptor: TextDescriptor): Extract<LiveTextOptions, {
+    kind: "builtin";
+}> | undefined;
+/** Worker side of {@link exportLiveText}. */
+export declare function importLiveText(descriptor: TextDescriptor, retained: ReturnType<typeof exportLiveText>): void;
+/** Worker side: `run` (a `setText` call) takes the descriptor the page shaped with its loaded font. */
+export declare function withShapedText<T>(descriptor: TextDescriptor, run: () => T): T;
 /** Lazily rebuild the opted-in built-in fallback with its original extrusion intent. */
 export declare function createLiveBuiltinTextFallbackGeometry(descriptor: TextDescriptor): AuraCustomGeometrySpec;
 export declare function rootSdfFontAtlas(): SdfFontAtlas;
@@ -865627,6 +867304,8 @@ export interface TerrainRecord {
     samplingOnly?: boolean;
 }
 export declare function terrainRecordFor(id: string): TerrainRecord | undefined;
+/** Worker side: adopt a terrain record the page sent (`world.grass({ heightAt })` grows on one that no scene node names). */
+export declare function adoptTerrainRecord(record: TerrainRecord): void;
 /** Ids of the drawable terrains (sampling-only records are skipped). */
 export declare function terrainRecordIds(): readonly string[];
 /** fbm/ridged/terraced/flatten height generator (§7.1.4 procedural source). */
@@ -866712,12 +868391,6 @@ export declare function skyHillaire(options?: SkyHillaireOptions): AuraNodeBuild
 ### `./dist/engine/agent-api/world/vegetation.d.ts`
 
 ```ts
-/**
- * Next-gen vegetation, procedural trees, million-tree forest impostors,
- * droplet-eroded terrain, and waterfall 1-line world builders for Aura3D.
- *
- * Zero external GLB/texture downloads; dual WebGL2 (GLSL 300 es) + WebGPU (WGSL).
- */
 import type { AuraMaterialSpec, AuraVec3 } from "../nodes/types.js";
 import type { AuraWorldNodeBase } from "./types.js";
 import { AuraWorldNodeBuilder } from "./worldNodeBuilder.js";
@@ -880046,8 +881719,9 @@ export declare const shadows: {
     readonly contact: typeof unifiedContactShadow;
     /**
      * Virtual shadow maps for the sun: a page-snapped camera clipmap rendered page by page where receivers need it.
-     * For large, mostly still scenes. Each moving caster redraws the pages it touches on every level, so with many moving
-     * or animated casters it is slower than the default cascades. `enabled: false` keeps the node and uses the cascades.
+     * Each moving caster redraws only the pages it touches, once per level, and the coarse levels refresh moving casters
+     * every few frames. Add the builder itself to the scene or to a running app (`app.nodes.add`); its `postPass` only
+     * copies the frame. `enabled: false` keeps the node and uses the cascades.
      */
     readonly vsm: typeof shadowsVsm;
     /** Local-light (spot, point, rect) shadow atlas budget and tile sizes; over-budget lights are reported. */
@@ -883958,6 +885632,7 @@ export type PhysicsSnapshot = {
     readonly stats: PhysicsStepStats;
 };
 export declare class PhysicsWorld {
+    #private;
     readonly gravity: [number, number, number];
     readonly fixedDelta: number;
     private readonly solverIterations;
@@ -884049,6 +885724,13 @@ export declare class PhysicsWorld {
     private createRapierJoint;
     private synchronizeRapierJoints;
     private stepProduction;
+    /**
+     * A body moved and put to sleep stays asleep where it was put. The solver wakes a body whose contacts end, and here
+     * they end only because it was moved away: it would fall from its new place, and once falling freely it never sleeps
+     * again and its speed sets the substep count of every later step. A moving body touching it at the new place still
+     * wakes it. Returns whether the solver had woken the body.
+     */
+    private keepParkedBodyAsleep;
     private planContinuousCollisionStep;
     private earliestTimeOfImpact;
     private assertContinuousCollisionPlan;
@@ -887250,7 +888932,7 @@ declare function bool(value: boolean | TslNode): TslNode;
 /** `color("#rrggbb")`, `color(r, g, b)` or `color(grey)` → vec3 as authored (no colour-space conversion). */
 declare function color(...args: [string] | [number] | [number, number, number]): TslNode;
 /** Every name in the supported subset (also the codemod's and docs' source of truth). */
-export declare const TSL_SUPPORTED_NAMES: readonly ["positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "time", "cameraPosition", "uniform", "uniformCell", "uniformArray", "texture", "waterRefraction", "color", "float", "int", "bool", "vec2", "vec3", "vec4", "add", "sub", "mul", "div", "mod", "mix", "smoothstep", "clamp", "pow", "abs", "min", "max", "dot", "cross", "normalize", "length", "distance", "sin", "cos", "tan", "fract", "floor", "ceil", "sign", "sqrt", "exp", "log", "step", "atan2", "saturate", "oneMinus", "negate", "select", "lessThan", "greaterThan", "lessThanEqual", "greaterThanEqual", "equal", "notEqual", "and", "or", "not", "translator", "Fn", "If", "Loop", "floatBitsToInt", "intBitsToFloat", ...("shadow" | "ambientOcclusion" | "cache" | "increment" | "decrement" | "toneMapping" | "uint" | "array" | "luminance" | "storage" | "depth" | "uv3" | "equals" | "transformDirection" | "inverse" | "range" | "all" | "skinning" | "viewport" | "context" | "mat4" | "premultiplyAlpha" | "blendColor" | "code" | "output" | "difference" | "hue" | "saturation" | "xor" | "round" | "glsl" | "wgsl" | "expression" | "exp2" | "pass" | "struct" | "lights" | "fog" | "normalMap" | "any" | "storageLoad" | "call" | "noise" | "lightProbeGrid" | "dFdx" | "dFdy" | "modInt" | "bitAnd" | "bitOr" | "bitXor" | "shiftLeft" | "shiftRight" | "bitNot" | "hash" | "compute" | "mat3" | "bvec3" | "bvec4" | "bvec2" | "ivec3" | "ivec4" | "ivec2" | "uvec3" | "uvec4" | "uvec2" | "mat2" | "mat3x4" | "mat3x2" | "mat4x3" | "mat4x2" | "mat2x3" | "mat2x4" | "asin" | "acos" | "sinh" | "cosh" | "tanh" | "radians" | "degrees" | "log2" | "inverseSqrt" | "inversesqrt" | "trunc" | "fwidth" | "transpose" | "reflect" | "faceForward" | "faceforward" | "atan" | "determinant" | "refract" | "floatBitsToUint" | "uintBitsToFloat" | "sceneLightCount" | "sceneAmbient" | "sceneDiffuse" | "sceneSpecular" | "instanceIndex" | "viewportUV" | "atomicStore" | "atomicLoad" | "atomicAdd" | "atomicSub" | "atomicMax" | "atomicMin" | "atomicAnd" | "atomicOr" | "atomicXor" | "atomicExchange" | "atomicCompareExchangeWeak" | "textureStore" | "varying" | "vertexIndex" | "instanceMatrix" | "instanceColor" | "sceneLight" | "grayscale" | "vibrance" | "raymarch" | "pointShadow" | "frameContext" | "gain" | "cameraWorldMatrix" | "cameraViewMatrix" | "depthPass" | "mrt" | "vertexColor" | "property" | "modelViewProjection" | "rotate" | "storageTexture" | "curlNoise" | "bumpMap" | "modelViewMatrix" | "materialColor" | "materialOpacity" | "materialEmissive" | "materialRoughness" | "materialMetalness" | "materialNormal" | "materialAO" | "materialIOR" | "materialSpecularIntensity" | "materialSpecularColor" | "materialClearcoat" | "materialClearcoatRoughness" | "materialSheen" | "materialSheenRoughness" | "materialIridescence" | "materialIridescenceIOR" | "materialIridescenceThickness" | "materialAnisotropy" | "materialTransmission" | "materialThickness" | "materialAttenuationDistance" | "materialAttenuationColor" | "materialDispersion" | "materialShininess" | "materialSpecular" | "modelWorldMatrix" | "modelNormalMatrix" | "cameraProjectionMatrix" | "screenCoordinate" | "screenSize" | "frontFacing" | "tangentGeometry" | "asinh" | "acosh" | "atanh" | "packHalf2x16" | "unpackHalf2x16" | "packSnorm2x16" | "unpackSnorm2x16" | "packUnorm2x16" | "unpackUnorm2x16" | "packUnorm4x8" | "unpackUnorm4x8" | "packSnorm4x8" | "unpackSnorm4x8" | "countOneBits" | "countLeadingZeros" | "countTrailingZeros" | "PI2" | "pack4xI8" | "pack4xI8Clamp" | "pack4xU8" | "pack4xU8Clamp" | "unpack4xI8" | "unpack4xU8" | "dot4I8Packed" | "dot4U8Packed" | "transformNormalByViewMatrix" | "transformNormalByInverseViewMatrix" | "bitcast" | "triNoise3D" | "incrementBefore" | "decrementBefore" | "incrementAfter" | "decrementAfter" | "parabola" | "pcurve" | "sinc" | "groundedSkybox" | "rNoise" | "taaJitter" | "softParticleFade" | "specularBRDF" | "cbrt" | "reciprocal" | "pow2" | "pow3" | "pow4" | "lengthSq" | "rand" | "bayer" | "voronoiNoise" | "mixElement" | "stepElement" | "smoothstepElement" | "PI" | "TWO_PI" | "HALF_PI" | "EPSILON" | "INFINITY" | "cameraNear" | "cameraFar" | "reflectVector" | "reflectView" | "refractVector" | "refractView" | "viewportTexture" | "modelWorldMatrixInverse" | "modelDirection" | "objectPosition" | "objectScale" | "objectDirection" | "objectWorldMatrix" | "bitangentGeometry" | "morphReference" | "modelPosition" | "modelScale" | "cameraProjectionMatrixInverse" | "cameraNormalMatrix" | "positionView" | "positionViewDirection" | "positionWorldDirection" | "positionGeometry" | "normalView" | "normalGeometry" | "screenUV" | "viewportCoordinate" | "viewportSize" | "fragmentDepth" | "cameraDepth" | "faceDirection" | "outputStruct" | "defineFunction" | "triplanarTexture" | "bypass" | "isolate" | "Break" | "Continue" | "Discard" | "Return" | "varyingProperty" | "Var" | "Const" | "equirectUV" | "pmremTexture" | "shapeCircle" | "rangeFogFactor" | "densityFogFactor" | "exponentialHeightFogFactor" | "glslFn" | "wgslFn" | "LTC_Uv" | "LTC_ClippedSphereFormFactor" | "LTC_EdgeVectorFormFactor" | "LTC_Evaluate" | "LTC_Evaluate_Volume" | "EON_DirectionalAlbedo" | "js" | "toonOutlinePass" | "viewportDepthTexture" | "viewportLinearDepth" | "viewportMipTexture" | "viewportSharedTexture" | "perspectiveDepthToViewZ" | "orthographicDepthToViewZ" | "viewZToPerspectiveDepth" | "viewZToOrthographicDepth" | "viewZToReversedPerspectiveDepth" | "viewZToReversedOrthographicDepth" | "linearDepth" | "cdl" | "directionToFaceDirection" | "negateOnBackSide" | "workingLuminanceCoefficients" | "colorSpaceToWorking" | "workingToColorSpace" | "convertColorSpace" | "logarithmicDepthToViewZ" | "viewZToLogarithmicDepth" | "projectionDepth" | "toneMappingExposure" | "screenDPR" | "viewportOpaqueMipTexture" | "passTexture" | "tangentLocal" | "bitangentLocal" | "tangentView" | "bitangentView" | "TBNViewMatrix" | "remap" | "remapClamp" | "rotateUV" | "oscSine" | "oscSquare" | "oscTriangle" | "oscSawtooth" | "checker" | "matcapUV" | "spritesheetUV" | "posterize" | "Switch" | "sRGBTransferOETF" | "sRGBTransferEOTF" | "unpremultiplyAlpha" | "linearToneMapping" | "reinhardToneMapping" | "cineonToneMapping" | "acesFilmicToneMapping" | "agxToneMapping" | "neutralToneMapping" | "blendBurn" | "blendDodge" | "blendScreen" | "blendOverlay" | "tangentWorld" | "bitangentWorld" | "colorPrimaries" | "renderOutput" | "workgroupArray" | "storageStore" | "atomicResult" | "workgroupBarrier" | "storageBarrier" | "textureBarrier" | "clusteredLights" | "clusterDiagnostics" | "shadowPositionWorld" | "getDistanceAttenuation" | "BasicShadowFilter" | "PCFShadowFilter" | "BasicPointShadowFilter" | "PointShadowFilter" | "VSMShadowFilter" | "cascadeVisibility" | "directPointLight" | "lightingContext" | "mx_add" | "mx_subtract" | "mx_multiply" | "mx_divide" | "mx_modulo" | "mx_power" | "mx_safepower" | "mx_atan2" | "mx_contrast" | "mx_invert" | "mx_ifgreater" | "mx_ifgreatereq" | "mx_ifequal" | "mx_timer" | "mx_frame" | "mx_separate" | "mx_rgbtohsv" | "mx_hsvtorgb" | "mx_srgb_texture_to_lin_rec709" | "mx_rotate2d" | "mx_rotate3d" | "mx_transform_uv" | "mx_place2d" | "mx_ramplr" | "mx_ramptb" | "mx_ramp4" | "mx_smoothstep" | "mx_aastep" | "mx_splitlr" | "mx_splittb" | "mx_heighttonormal" | "mx_noise_float" | "mx_noise_vec3" | "mx_noise_vec4" | "mx_cell_noise_float" | "mx_cell_noise_vec3" | "mx_fractal_noise_float_2d" | "mx_fractal_noise_float" | "mx_fractal_noise_vec2" | "mx_fractal_noise_vec3" | "mx_fractal_noise_vec4" | "mx_worley_noise_float" | "mx_worley_noise_float_2d" | "mx_worley_noise_float_3d" | "mx_worley_noise_vec2" | "mx_worley_noise_vec3" | "mx_worley_noise_vec3_style" | "mx_unifiednoise2d" | "mx_unifiednoise3d" | "D_GGX" | "D_GGX_Anisotropic" | "V_GGX_SmithCorrelated" | "V_GGX_SmithCorrelated_Anisotropic" | "F_Schlick" | "Schlick_to_F0" | "BRDF_GGX" | "BRDF_Lambert" | "BRDF_Sheen" | "BRDF_EON" | "createOperationRegistry" | "hexTileSample")[], "cubeTexture", "texture3D", "textureSize", "textureLoad", "overloadingFn"];
+export declare const TSL_SUPPORTED_NAMES: readonly ["positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "time", "cameraPosition", "uniform", "uniformCell", "uniformArray", "texture", "waterRefraction", "color", "float", "int", "bool", "vec2", "vec3", "vec4", "add", "sub", "mul", "div", "mod", "mix", "smoothstep", "clamp", "pow", "abs", "min", "max", "dot", "cross", "normalize", "length", "distance", "sin", "cos", "tan", "fract", "floor", "ceil", "sign", "sqrt", "exp", "log", "step", "atan2", "saturate", "oneMinus", "negate", "select", "lessThan", "greaterThan", "lessThanEqual", "greaterThanEqual", "equal", "notEqual", "and", "or", "not", "translator", "Fn", "If", "Loop", "floatBitsToInt", "intBitsToFloat", ...("shadow" | "ambientOcclusion" | "cache" | "increment" | "decrement" | "toneMapping" | "uint" | "array" | "luminance" | "storage" | "depth" | "uv3" | "equals" | "transformDirection" | "inverse" | "range" | "all" | "skinning" | "viewport" | "context" | "wgsl" | "glsl" | "mat4" | "premultiplyAlpha" | "blendColor" | "code" | "output" | "difference" | "hue" | "saturation" | "xor" | "round" | "expression" | "exp2" | "pass" | "struct" | "lights" | "fog" | "normalMap" | "any" | "storageLoad" | "call" | "noise" | "lightProbeGrid" | "dFdx" | "dFdy" | "modInt" | "bitAnd" | "bitOr" | "bitXor" | "shiftLeft" | "shiftRight" | "bitNot" | "hash" | "compute" | "mat3" | "bvec3" | "bvec4" | "bvec2" | "ivec3" | "ivec4" | "ivec2" | "uvec3" | "uvec4" | "uvec2" | "mat2" | "mat3x4" | "mat3x2" | "mat4x3" | "mat4x2" | "mat2x3" | "mat2x4" | "asin" | "acos" | "sinh" | "cosh" | "tanh" | "radians" | "degrees" | "log2" | "inverseSqrt" | "inversesqrt" | "trunc" | "fwidth" | "transpose" | "reflect" | "faceForward" | "faceforward" | "atan" | "determinant" | "refract" | "floatBitsToUint" | "uintBitsToFloat" | "sceneLightCount" | "sceneAmbient" | "sceneDiffuse" | "sceneSpecular" | "instanceIndex" | "viewportUV" | "atomicStore" | "atomicLoad" | "atomicAdd" | "atomicSub" | "atomicMax" | "atomicMin" | "atomicAnd" | "atomicOr" | "atomicXor" | "atomicExchange" | "atomicCompareExchangeWeak" | "textureStore" | "varying" | "vertexIndex" | "instanceMatrix" | "instanceColor" | "sceneLight" | "grayscale" | "vibrance" | "raymarch" | "pointShadow" | "frameContext" | "gain" | "cameraWorldMatrix" | "cameraViewMatrix" | "depthPass" | "mrt" | "vertexColor" | "property" | "modelViewProjection" | "rotate" | "storageTexture" | "curlNoise" | "bumpMap" | "modelViewMatrix" | "materialColor" | "materialOpacity" | "materialEmissive" | "materialRoughness" | "materialMetalness" | "materialNormal" | "materialAO" | "materialIOR" | "materialSpecularIntensity" | "materialSpecularColor" | "materialClearcoat" | "materialClearcoatRoughness" | "materialSheen" | "materialSheenRoughness" | "materialIridescence" | "materialIridescenceIOR" | "materialIridescenceThickness" | "materialAnisotropy" | "materialTransmission" | "materialThickness" | "materialAttenuationDistance" | "materialAttenuationColor" | "materialDispersion" | "materialShininess" | "materialSpecular" | "modelWorldMatrix" | "modelNormalMatrix" | "cameraProjectionMatrix" | "screenCoordinate" | "screenSize" | "frontFacing" | "tangentGeometry" | "asinh" | "acosh" | "atanh" | "packHalf2x16" | "unpackHalf2x16" | "packSnorm2x16" | "unpackSnorm2x16" | "packUnorm2x16" | "unpackUnorm2x16" | "packUnorm4x8" | "unpackUnorm4x8" | "packSnorm4x8" | "unpackSnorm4x8" | "countOneBits" | "countLeadingZeros" | "countTrailingZeros" | "PI2" | "pack4xI8" | "pack4xI8Clamp" | "pack4xU8" | "pack4xU8Clamp" | "unpack4xI8" | "unpack4xU8" | "dot4I8Packed" | "dot4U8Packed" | "transformNormalByViewMatrix" | "transformNormalByInverseViewMatrix" | "bitcast" | "triNoise3D" | "incrementBefore" | "decrementBefore" | "incrementAfter" | "decrementAfter" | "parabola" | "pcurve" | "sinc" | "groundedSkybox" | "rNoise" | "taaJitter" | "softParticleFade" | "specularBRDF" | "cbrt" | "reciprocal" | "pow2" | "pow3" | "pow4" | "lengthSq" | "rand" | "bayer" | "voronoiNoise" | "mixElement" | "stepElement" | "smoothstepElement" | "PI" | "TWO_PI" | "HALF_PI" | "EPSILON" | "INFINITY" | "cameraNear" | "cameraFar" | "reflectVector" | "reflectView" | "refractVector" | "refractView" | "viewportTexture" | "modelWorldMatrixInverse" | "modelDirection" | "objectPosition" | "objectScale" | "objectDirection" | "objectWorldMatrix" | "bitangentGeometry" | "morphReference" | "modelPosition" | "modelScale" | "cameraProjectionMatrixInverse" | "cameraNormalMatrix" | "positionView" | "positionViewDirection" | "positionWorldDirection" | "positionGeometry" | "normalView" | "normalGeometry" | "screenUV" | "viewportCoordinate" | "viewportSize" | "fragmentDepth" | "cameraDepth" | "faceDirection" | "outputStruct" | "defineFunction" | "triplanarTexture" | "bypass" | "isolate" | "Break" | "Continue" | "Discard" | "Return" | "varyingProperty" | "Var" | "Const" | "equirectUV" | "pmremTexture" | "shapeCircle" | "rangeFogFactor" | "densityFogFactor" | "exponentialHeightFogFactor" | "glslFn" | "wgslFn" | "LTC_Uv" | "LTC_ClippedSphereFormFactor" | "LTC_EdgeVectorFormFactor" | "LTC_Evaluate" | "LTC_Evaluate_Volume" | "EON_DirectionalAlbedo" | "js" | "toonOutlinePass" | "viewportDepthTexture" | "viewportLinearDepth" | "viewportMipTexture" | "viewportSharedTexture" | "perspectiveDepthToViewZ" | "orthographicDepthToViewZ" | "viewZToPerspectiveDepth" | "viewZToOrthographicDepth" | "viewZToReversedPerspectiveDepth" | "viewZToReversedOrthographicDepth" | "linearDepth" | "cdl" | "directionToFaceDirection" | "negateOnBackSide" | "workingLuminanceCoefficients" | "colorSpaceToWorking" | "workingToColorSpace" | "convertColorSpace" | "logarithmicDepthToViewZ" | "viewZToLogarithmicDepth" | "projectionDepth" | "toneMappingExposure" | "screenDPR" | "viewportOpaqueMipTexture" | "passTexture" | "tangentLocal" | "bitangentLocal" | "tangentView" | "bitangentView" | "TBNViewMatrix" | "remap" | "remapClamp" | "rotateUV" | "oscSine" | "oscSquare" | "oscTriangle" | "oscSawtooth" | "checker" | "matcapUV" | "spritesheetUV" | "posterize" | "Switch" | "sRGBTransferOETF" | "sRGBTransferEOTF" | "unpremultiplyAlpha" | "linearToneMapping" | "reinhardToneMapping" | "cineonToneMapping" | "acesFilmicToneMapping" | "agxToneMapping" | "neutralToneMapping" | "blendBurn" | "blendDodge" | "blendScreen" | "blendOverlay" | "tangentWorld" | "bitangentWorld" | "colorPrimaries" | "renderOutput" | "workgroupArray" | "storageStore" | "atomicResult" | "workgroupBarrier" | "storageBarrier" | "textureBarrier" | "clusteredLights" | "clusterDiagnostics" | "shadowPositionWorld" | "getDistanceAttenuation" | "BasicShadowFilter" | "PCFShadowFilter" | "BasicPointShadowFilter" | "PointShadowFilter" | "VSMShadowFilter" | "cascadeVisibility" | "directPointLight" | "lightingContext" | "mx_add" | "mx_subtract" | "mx_multiply" | "mx_divide" | "mx_modulo" | "mx_power" | "mx_safepower" | "mx_atan2" | "mx_contrast" | "mx_invert" | "mx_ifgreater" | "mx_ifgreatereq" | "mx_ifequal" | "mx_timer" | "mx_frame" | "mx_separate" | "mx_rgbtohsv" | "mx_hsvtorgb" | "mx_srgb_texture_to_lin_rec709" | "mx_rotate2d" | "mx_rotate3d" | "mx_transform_uv" | "mx_place2d" | "mx_ramplr" | "mx_ramptb" | "mx_ramp4" | "mx_smoothstep" | "mx_aastep" | "mx_splitlr" | "mx_splittb" | "mx_heighttonormal" | "mx_noise_float" | "mx_noise_vec3" | "mx_noise_vec4" | "mx_cell_noise_float" | "mx_cell_noise_vec3" | "mx_fractal_noise_float_2d" | "mx_fractal_noise_float" | "mx_fractal_noise_vec2" | "mx_fractal_noise_vec3" | "mx_fractal_noise_vec4" | "mx_worley_noise_float" | "mx_worley_noise_float_2d" | "mx_worley_noise_float_3d" | "mx_worley_noise_vec2" | "mx_worley_noise_vec3" | "mx_worley_noise_vec3_style" | "mx_unifiednoise2d" | "mx_unifiednoise3d" | "D_GGX" | "D_GGX_Anisotropic" | "V_GGX_SmithCorrelated" | "V_GGX_SmithCorrelated_Anisotropic" | "F_Schlick" | "Schlick_to_F0" | "BRDF_GGX" | "BRDF_Lambert" | "BRDF_Sheen" | "BRDF_EON" | "createOperationRegistry" | "hexTileSample")[], "cubeTexture", "texture3D", "textureSize", "textureLoad", "overloadingFn"];
 /** Nested contexts inherit properties. Rebinding an inherited key shadows it only in that context. */
 interface GraphContext {
     property(name: string, input?: TslInput): TslNode;
@@ -887366,7 +889048,7 @@ declare const tslCore: {
     evaluate: typeof evaluateTsl;
     /** Aura3D 6.4.2 — Portable 3-tap Neyret/MaterialX stochastic hex-tiling TSL sampler (`vec4`). */
     hexTileSample: (tex: unknown, uvInput?: TslInput | undefined, options?: import("./hexTileSample.js").AuraHexTileSampleOptions | undefined) => ReturnType<typeof tslHexTileSample>;
-    supportedNames: readonly ["positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "time", "cameraPosition", "uniform", "uniformCell", "uniformArray", "texture", "waterRefraction", "color", "float", "int", "bool", "vec2", "vec3", "vec4", "add", "sub", "mul", "div", "mod", "mix", "smoothstep", "clamp", "pow", "abs", "min", "max", "dot", "cross", "normalize", "length", "distance", "sin", "cos", "tan", "fract", "floor", "ceil", "sign", "sqrt", "exp", "log", "step", "atan2", "saturate", "oneMinus", "negate", "select", "lessThan", "greaterThan", "lessThanEqual", "greaterThanEqual", "equal", "notEqual", "and", "or", "not", "translator", "Fn", "If", "Loop", "floatBitsToInt", "intBitsToFloat", ...("shadow" | "ambientOcclusion" | "cache" | "increment" | "decrement" | "toneMapping" | "uint" | "array" | "luminance" | "storage" | "depth" | "uv3" | "equals" | "transformDirection" | "inverse" | "range" | "all" | "skinning" | "viewport" | "context" | "mat4" | "premultiplyAlpha" | "blendColor" | "code" | "output" | "difference" | "hue" | "saturation" | "xor" | "round" | "glsl" | "wgsl" | "expression" | "exp2" | "pass" | "struct" | "lights" | "fog" | "normalMap" | "any" | "storageLoad" | "call" | "noise" | "lightProbeGrid" | "dFdx" | "dFdy" | "modInt" | "bitAnd" | "bitOr" | "bitXor" | "shiftLeft" | "shiftRight" | "bitNot" | "hash" | "compute" | "mat3" | "bvec3" | "bvec4" | "bvec2" | "ivec3" | "ivec4" | "ivec2" | "uvec3" | "uvec4" | "uvec2" | "mat2" | "mat3x4" | "mat3x2" | "mat4x3" | "mat4x2" | "mat2x3" | "mat2x4" | "asin" | "acos" | "sinh" | "cosh" | "tanh" | "radians" | "degrees" | "log2" | "inverseSqrt" | "inversesqrt" | "trunc" | "fwidth" | "transpose" | "reflect" | "faceForward" | "faceforward" | "atan" | "determinant" | "refract" | "floatBitsToUint" | "uintBitsToFloat" | "sceneLightCount" | "sceneAmbient" | "sceneDiffuse" | "sceneSpecular" | "instanceIndex" | "viewportUV" | "atomicStore" | "atomicLoad" | "atomicAdd" | "atomicSub" | "atomicMax" | "atomicMin" | "atomicAnd" | "atomicOr" | "atomicXor" | "atomicExchange" | "atomicCompareExchangeWeak" | "textureStore" | "varying" | "vertexIndex" | "instanceMatrix" | "instanceColor" | "sceneLight" | "grayscale" | "vibrance" | "raymarch" | "pointShadow" | "frameContext" | "gain" | "cameraWorldMatrix" | "cameraViewMatrix" | "depthPass" | "mrt" | "vertexColor" | "property" | "modelViewProjection" | "rotate" | "storageTexture" | "curlNoise" | "bumpMap" | "modelViewMatrix" | "materialColor" | "materialOpacity" | "materialEmissive" | "materialRoughness" | "materialMetalness" | "materialNormal" | "materialAO" | "materialIOR" | "materialSpecularIntensity" | "materialSpecularColor" | "materialClearcoat" | "materialClearcoatRoughness" | "materialSheen" | "materialSheenRoughness" | "materialIridescence" | "materialIridescenceIOR" | "materialIridescenceThickness" | "materialAnisotropy" | "materialTransmission" | "materialThickness" | "materialAttenuationDistance" | "materialAttenuationColor" | "materialDispersion" | "materialShininess" | "materialSpecular" | "modelWorldMatrix" | "modelNormalMatrix" | "cameraProjectionMatrix" | "screenCoordinate" | "screenSize" | "frontFacing" | "tangentGeometry" | "asinh" | "acosh" | "atanh" | "packHalf2x16" | "unpackHalf2x16" | "packSnorm2x16" | "unpackSnorm2x16" | "packUnorm2x16" | "unpackUnorm2x16" | "packUnorm4x8" | "unpackUnorm4x8" | "packSnorm4x8" | "unpackSnorm4x8" | "countOneBits" | "countLeadingZeros" | "countTrailingZeros" | "PI2" | "pack4xI8" | "pack4xI8Clamp" | "pack4xU8" | "pack4xU8Clamp" | "unpack4xI8" | "unpack4xU8" | "dot4I8Packed" | "dot4U8Packed" | "transformNormalByViewMatrix" | "transformNormalByInverseViewMatrix" | "bitcast" | "triNoise3D" | "incrementBefore" | "decrementBefore" | "incrementAfter" | "decrementAfter" | "parabola" | "pcurve" | "sinc" | "groundedSkybox" | "rNoise" | "taaJitter" | "softParticleFade" | "specularBRDF" | "cbrt" | "reciprocal" | "pow2" | "pow3" | "pow4" | "lengthSq" | "rand" | "bayer" | "voronoiNoise" | "mixElement" | "stepElement" | "smoothstepElement" | "PI" | "TWO_PI" | "HALF_PI" | "EPSILON" | "INFINITY" | "cameraNear" | "cameraFar" | "reflectVector" | "reflectView" | "refractVector" | "refractView" | "viewportTexture" | "modelWorldMatrixInverse" | "modelDirection" | "objectPosition" | "objectScale" | "objectDirection" | "objectWorldMatrix" | "bitangentGeometry" | "morphReference" | "modelPosition" | "modelScale" | "cameraProjectionMatrixInverse" | "cameraNormalMatrix" | "positionView" | "positionViewDirection" | "positionWorldDirection" | "positionGeometry" | "normalView" | "normalGeometry" | "screenUV" | "viewportCoordinate" | "viewportSize" | "fragmentDepth" | "cameraDepth" | "faceDirection" | "outputStruct" | "defineFunction" | "triplanarTexture" | "bypass" | "isolate" | "Break" | "Continue" | "Discard" | "Return" | "varyingProperty" | "Var" | "Const" | "equirectUV" | "pmremTexture" | "shapeCircle" | "rangeFogFactor" | "densityFogFactor" | "exponentialHeightFogFactor" | "glslFn" | "wgslFn" | "LTC_Uv" | "LTC_ClippedSphereFormFactor" | "LTC_EdgeVectorFormFactor" | "LTC_Evaluate" | "LTC_Evaluate_Volume" | "EON_DirectionalAlbedo" | "js" | "toonOutlinePass" | "viewportDepthTexture" | "viewportLinearDepth" | "viewportMipTexture" | "viewportSharedTexture" | "perspectiveDepthToViewZ" | "orthographicDepthToViewZ" | "viewZToPerspectiveDepth" | "viewZToOrthographicDepth" | "viewZToReversedPerspectiveDepth" | "viewZToReversedOrthographicDepth" | "linearDepth" | "cdl" | "directionToFaceDirection" | "negateOnBackSide" | "workingLuminanceCoefficients" | "colorSpaceToWorking" | "workingToColorSpace" | "convertColorSpace" | "logarithmicDepthToViewZ" | "viewZToLogarithmicDepth" | "projectionDepth" | "toneMappingExposure" | "screenDPR" | "viewportOpaqueMipTexture" | "passTexture" | "tangentLocal" | "bitangentLocal" | "tangentView" | "bitangentView" | "TBNViewMatrix" | "remap" | "remapClamp" | "rotateUV" | "oscSine" | "oscSquare" | "oscTriangle" | "oscSawtooth" | "checker" | "matcapUV" | "spritesheetUV" | "posterize" | "Switch" | "sRGBTransferOETF" | "sRGBTransferEOTF" | "unpremultiplyAlpha" | "linearToneMapping" | "reinhardToneMapping" | "cineonToneMapping" | "acesFilmicToneMapping" | "agxToneMapping" | "neutralToneMapping" | "blendBurn" | "blendDodge" | "blendScreen" | "blendOverlay" | "tangentWorld" | "bitangentWorld" | "colorPrimaries" | "renderOutput" | "workgroupArray" | "storageStore" | "atomicResult" | "workgroupBarrier" | "storageBarrier" | "textureBarrier" | "clusteredLights" | "clusterDiagnostics" | "shadowPositionWorld" | "getDistanceAttenuation" | "BasicShadowFilter" | "PCFShadowFilter" | "BasicPointShadowFilter" | "PointShadowFilter" | "VSMShadowFilter" | "cascadeVisibility" | "directPointLight" | "lightingContext" | "mx_add" | "mx_subtract" | "mx_multiply" | "mx_divide" | "mx_modulo" | "mx_power" | "mx_safepower" | "mx_atan2" | "mx_contrast" | "mx_invert" | "mx_ifgreater" | "mx_ifgreatereq" | "mx_ifequal" | "mx_timer" | "mx_frame" | "mx_separate" | "mx_rgbtohsv" | "mx_hsvtorgb" | "mx_srgb_texture_to_lin_rec709" | "mx_rotate2d" | "mx_rotate3d" | "mx_transform_uv" | "mx_place2d" | "mx_ramplr" | "mx_ramptb" | "mx_ramp4" | "mx_smoothstep" | "mx_aastep" | "mx_splitlr" | "mx_splittb" | "mx_heighttonormal" | "mx_noise_float" | "mx_noise_vec3" | "mx_noise_vec4" | "mx_cell_noise_float" | "mx_cell_noise_vec3" | "mx_fractal_noise_float_2d" | "mx_fractal_noise_float" | "mx_fractal_noise_vec2" | "mx_fractal_noise_vec3" | "mx_fractal_noise_vec4" | "mx_worley_noise_float" | "mx_worley_noise_float_2d" | "mx_worley_noise_float_3d" | "mx_worley_noise_vec2" | "mx_worley_noise_vec3" | "mx_worley_noise_vec3_style" | "mx_unifiednoise2d" | "mx_unifiednoise3d" | "D_GGX" | "D_GGX_Anisotropic" | "V_GGX_SmithCorrelated" | "V_GGX_SmithCorrelated_Anisotropic" | "F_Schlick" | "Schlick_to_F0" | "BRDF_GGX" | "BRDF_Lambert" | "BRDF_Sheen" | "BRDF_EON" | "createOperationRegistry" | "hexTileSample")[], "cubeTexture", "texture3D", "textureSize", "textureLoad", "overloadingFn"];
+    supportedNames: readonly ["positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "time", "cameraPosition", "uniform", "uniformCell", "uniformArray", "texture", "waterRefraction", "color", "float", "int", "bool", "vec2", "vec3", "vec4", "add", "sub", "mul", "div", "mod", "mix", "smoothstep", "clamp", "pow", "abs", "min", "max", "dot", "cross", "normalize", "length", "distance", "sin", "cos", "tan", "fract", "floor", "ceil", "sign", "sqrt", "exp", "log", "step", "atan2", "saturate", "oneMinus", "negate", "select", "lessThan", "greaterThan", "lessThanEqual", "greaterThanEqual", "equal", "notEqual", "and", "or", "not", "translator", "Fn", "If", "Loop", "floatBitsToInt", "intBitsToFloat", ...("shadow" | "ambientOcclusion" | "cache" | "increment" | "decrement" | "toneMapping" | "uint" | "array" | "luminance" | "storage" | "depth" | "uv3" | "equals" | "transformDirection" | "inverse" | "range" | "all" | "skinning" | "viewport" | "context" | "wgsl" | "glsl" | "mat4" | "premultiplyAlpha" | "blendColor" | "code" | "output" | "difference" | "hue" | "saturation" | "xor" | "round" | "expression" | "exp2" | "pass" | "struct" | "lights" | "fog" | "normalMap" | "any" | "storageLoad" | "call" | "noise" | "lightProbeGrid" | "dFdx" | "dFdy" | "modInt" | "bitAnd" | "bitOr" | "bitXor" | "shiftLeft" | "shiftRight" | "bitNot" | "hash" | "compute" | "mat3" | "bvec3" | "bvec4" | "bvec2" | "ivec3" | "ivec4" | "ivec2" | "uvec3" | "uvec4" | "uvec2" | "mat2" | "mat3x4" | "mat3x2" | "mat4x3" | "mat4x2" | "mat2x3" | "mat2x4" | "asin" | "acos" | "sinh" | "cosh" | "tanh" | "radians" | "degrees" | "log2" | "inverseSqrt" | "inversesqrt" | "trunc" | "fwidth" | "transpose" | "reflect" | "faceForward" | "faceforward" | "atan" | "determinant" | "refract" | "floatBitsToUint" | "uintBitsToFloat" | "sceneLightCount" | "sceneAmbient" | "sceneDiffuse" | "sceneSpecular" | "instanceIndex" | "viewportUV" | "atomicStore" | "atomicLoad" | "atomicAdd" | "atomicSub" | "atomicMax" | "atomicMin" | "atomicAnd" | "atomicOr" | "atomicXor" | "atomicExchange" | "atomicCompareExchangeWeak" | "textureStore" | "varying" | "vertexIndex" | "instanceMatrix" | "instanceColor" | "sceneLight" | "grayscale" | "vibrance" | "raymarch" | "pointShadow" | "frameContext" | "gain" | "cameraWorldMatrix" | "cameraViewMatrix" | "depthPass" | "mrt" | "vertexColor" | "property" | "modelViewProjection" | "rotate" | "storageTexture" | "curlNoise" | "bumpMap" | "modelViewMatrix" | "materialColor" | "materialOpacity" | "materialEmissive" | "materialRoughness" | "materialMetalness" | "materialNormal" | "materialAO" | "materialIOR" | "materialSpecularIntensity" | "materialSpecularColor" | "materialClearcoat" | "materialClearcoatRoughness" | "materialSheen" | "materialSheenRoughness" | "materialIridescence" | "materialIridescenceIOR" | "materialIridescenceThickness" | "materialAnisotropy" | "materialTransmission" | "materialThickness" | "materialAttenuationDistance" | "materialAttenuationColor" | "materialDispersion" | "materialShininess" | "materialSpecular" | "modelWorldMatrix" | "modelNormalMatrix" | "cameraProjectionMatrix" | "screenCoordinate" | "screenSize" | "frontFacing" | "tangentGeometry" | "asinh" | "acosh" | "atanh" | "packHalf2x16" | "unpackHalf2x16" | "packSnorm2x16" | "unpackSnorm2x16" | "packUnorm2x16" | "unpackUnorm2x16" | "packUnorm4x8" | "unpackUnorm4x8" | "packSnorm4x8" | "unpackSnorm4x8" | "countOneBits" | "countLeadingZeros" | "countTrailingZeros" | "PI2" | "pack4xI8" | "pack4xI8Clamp" | "pack4xU8" | "pack4xU8Clamp" | "unpack4xI8" | "unpack4xU8" | "dot4I8Packed" | "dot4U8Packed" | "transformNormalByViewMatrix" | "transformNormalByInverseViewMatrix" | "bitcast" | "triNoise3D" | "incrementBefore" | "decrementBefore" | "incrementAfter" | "decrementAfter" | "parabola" | "pcurve" | "sinc" | "groundedSkybox" | "rNoise" | "taaJitter" | "softParticleFade" | "specularBRDF" | "cbrt" | "reciprocal" | "pow2" | "pow3" | "pow4" | "lengthSq" | "rand" | "bayer" | "voronoiNoise" | "mixElement" | "stepElement" | "smoothstepElement" | "PI" | "TWO_PI" | "HALF_PI" | "EPSILON" | "INFINITY" | "cameraNear" | "cameraFar" | "reflectVector" | "reflectView" | "refractVector" | "refractView" | "viewportTexture" | "modelWorldMatrixInverse" | "modelDirection" | "objectPosition" | "objectScale" | "objectDirection" | "objectWorldMatrix" | "bitangentGeometry" | "morphReference" | "modelPosition" | "modelScale" | "cameraProjectionMatrixInverse" | "cameraNormalMatrix" | "positionView" | "positionViewDirection" | "positionWorldDirection" | "positionGeometry" | "normalView" | "normalGeometry" | "screenUV" | "viewportCoordinate" | "viewportSize" | "fragmentDepth" | "cameraDepth" | "faceDirection" | "outputStruct" | "defineFunction" | "triplanarTexture" | "bypass" | "isolate" | "Break" | "Continue" | "Discard" | "Return" | "varyingProperty" | "Var" | "Const" | "equirectUV" | "pmremTexture" | "shapeCircle" | "rangeFogFactor" | "densityFogFactor" | "exponentialHeightFogFactor" | "glslFn" | "wgslFn" | "LTC_Uv" | "LTC_ClippedSphereFormFactor" | "LTC_EdgeVectorFormFactor" | "LTC_Evaluate" | "LTC_Evaluate_Volume" | "EON_DirectionalAlbedo" | "js" | "toonOutlinePass" | "viewportDepthTexture" | "viewportLinearDepth" | "viewportMipTexture" | "viewportSharedTexture" | "perspectiveDepthToViewZ" | "orthographicDepthToViewZ" | "viewZToPerspectiveDepth" | "viewZToOrthographicDepth" | "viewZToReversedPerspectiveDepth" | "viewZToReversedOrthographicDepth" | "linearDepth" | "cdl" | "directionToFaceDirection" | "negateOnBackSide" | "workingLuminanceCoefficients" | "colorSpaceToWorking" | "workingToColorSpace" | "convertColorSpace" | "logarithmicDepthToViewZ" | "viewZToLogarithmicDepth" | "projectionDepth" | "toneMappingExposure" | "screenDPR" | "viewportOpaqueMipTexture" | "passTexture" | "tangentLocal" | "bitangentLocal" | "tangentView" | "bitangentView" | "TBNViewMatrix" | "remap" | "remapClamp" | "rotateUV" | "oscSine" | "oscSquare" | "oscTriangle" | "oscSawtooth" | "checker" | "matcapUV" | "spritesheetUV" | "posterize" | "Switch" | "sRGBTransferOETF" | "sRGBTransferEOTF" | "unpremultiplyAlpha" | "linearToneMapping" | "reinhardToneMapping" | "cineonToneMapping" | "acesFilmicToneMapping" | "agxToneMapping" | "neutralToneMapping" | "blendBurn" | "blendDodge" | "blendScreen" | "blendOverlay" | "tangentWorld" | "bitangentWorld" | "colorPrimaries" | "renderOutput" | "workgroupArray" | "storageStore" | "atomicResult" | "workgroupBarrier" | "storageBarrier" | "textureBarrier" | "clusteredLights" | "clusterDiagnostics" | "shadowPositionWorld" | "getDistanceAttenuation" | "BasicShadowFilter" | "PCFShadowFilter" | "BasicPointShadowFilter" | "PointShadowFilter" | "VSMShadowFilter" | "cascadeVisibility" | "directPointLight" | "lightingContext" | "mx_add" | "mx_subtract" | "mx_multiply" | "mx_divide" | "mx_modulo" | "mx_power" | "mx_safepower" | "mx_atan2" | "mx_contrast" | "mx_invert" | "mx_ifgreater" | "mx_ifgreatereq" | "mx_ifequal" | "mx_timer" | "mx_frame" | "mx_separate" | "mx_rgbtohsv" | "mx_hsvtorgb" | "mx_srgb_texture_to_lin_rec709" | "mx_rotate2d" | "mx_rotate3d" | "mx_transform_uv" | "mx_place2d" | "mx_ramplr" | "mx_ramptb" | "mx_ramp4" | "mx_smoothstep" | "mx_aastep" | "mx_splitlr" | "mx_splittb" | "mx_heighttonormal" | "mx_noise_float" | "mx_noise_vec3" | "mx_noise_vec4" | "mx_cell_noise_float" | "mx_cell_noise_vec3" | "mx_fractal_noise_float_2d" | "mx_fractal_noise_float" | "mx_fractal_noise_vec2" | "mx_fractal_noise_vec3" | "mx_fractal_noise_vec4" | "mx_worley_noise_float" | "mx_worley_noise_float_2d" | "mx_worley_noise_float_3d" | "mx_worley_noise_vec2" | "mx_worley_noise_vec3" | "mx_worley_noise_vec3_style" | "mx_unifiednoise2d" | "mx_unifiednoise3d" | "D_GGX" | "D_GGX_Anisotropic" | "V_GGX_SmithCorrelated" | "V_GGX_SmithCorrelated_Anisotropic" | "F_Schlick" | "Schlick_to_F0" | "BRDF_GGX" | "BRDF_Lambert" | "BRDF_Sheen" | "BRDF_EON" | "createOperationRegistry" | "hexTileSample")[], "cubeTexture", "texture3D", "textureSize", "textureLoad", "overloadingFn"];
     sceneLightCount: TslNode;
     clusteredLights(maximum: number, response: (light: ReturnType<(slot: number) => {
         readonly direction: TslNode;
@@ -897071,6 +898753,10 @@ interface RuntimePostEffectState {
 export type RuntimePostOverrides = Map<string, RuntimePostEffectState>;
 /** Test hook: forgets the canvas-less runtime overrides (per-canvas stores go with their canvas). */
 export declare function resetRuntimePostOverrides(): void;
+/** Check a runtime post write without applying it; a worker app's page rejects a bad name or field at the call. */
+export declare function checkRuntimePostEffect(name: string, patch: Parameters<typeof writeRuntimePostEffect>[2], enabled: boolean | undefined): void;
+/** Validates and merges one `setEffect` / `setEffectEnabled` call into `store`. */
+declare function writeRuntimePostEffect(store: RuntimePostOverrides, name: string, patch: Record<string, number | string | boolean | number[] | readonly string[]> | undefined, enabled: boolean | undefined): void;
 /**
  * Applies the runtime post overrides (`app.post.setEffect` /
  * `setEffectEnabled`) to a flattened node list: patched effects get their
@@ -900851,6 +902537,11 @@ export declare function parseAuraColorSrgb(color: AuraColorInput): readonly [num
 export declare function parseAuraColorLinear(color: AuraColorInput): readonly [number, number, number, number];
 /** Linear-light RGBA — delegates to {@link parseAuraColorLinear}, preserving wide-gamut linear Rec.709 coordinates. */
 export declare function parseAuraColor(color: AuraColorInput): readonly [number, number, number, number];
+/**
+ * Linear colour of a `material.basic` uniform authored before this parser loaded: `value` was read through an sRGB canvas, so
+ * a `css` colour outside sRGB gets its own coordinates back. A value changed since then is returned as it is.
+ */
+export declare function unclippedUniformColor(value: unknown, css: unknown): unknown;
 //# sourceMappingURL=color.d.ts.map
 ```
 
@@ -912504,6 +914195,75 @@ export declare function rippleMaterial(options: RippleOptions): AuraMaterialSpec
 //# sourceMappingURL=reflectionSky.d.ts.map
 ```
 
+### `./dist/engine/public/shims/environmentsPublic.d.ts`
+
+```ts
+import type { environments as Composite } from "../../agent-api/nodes/environments.composite.js";
+type E = typeof Composite;
+export declare const color: E["color"];
+export declare const debug: E["debug"];
+export declare const grounded: E["grounded"];
+export declare const preset: E["preset"];
+export declare const neutral: E["neutral"];
+export declare const none: E["none"];
+export declare const capture: E["capture"];
+export declare const hdri: E["hdri"];
+export declare const studio: E["studio"];
+export declare const materialLab: E["materialLab"];
+export declare const productHero: E["productHero"];
+export declare const nightCinematic: E["nightCinematic"];
+export declare const metalStudio: E["metalStudio"];
+export declare const glassStudio: E["glassStudio"];
+export declare const presets: E["presets"];
+export declare const forMaterial: E["forMaterial"];
+export declare const prefiltered: E["prefiltered"];
+export declare const outdoor: E["outdoor"];
+export declare const room: E["room"];
+export declare const space: E["space"];
+export declare const underwater: E["underwater"];
+export declare const pmrem: E["pmrem"];
+export {};
+//# sourceMappingURL=environmentsPublic.d.ts.map
+```
+
+### `./dist/engine/public/shims/geometryPublic.d.ts`
+
+```ts
+import { geometry as core } from "../../agent-api/nodes/geometry.js";
+type G = typeof core;
+export declare const load: G["load"];
+export declare const parse: G["parse"];
+export declare const define: G["define"];
+export declare const custom: G["custom"];
+export declare const dynamic: G["dynamic"];
+export declare const computeBounds: G["computeBounds"];
+export declare const computeNormals: G["computeNormals"];
+export declare const applyMatrix4: G["applyMatrix4"];
+export declare const edges: G["edges"];
+export declare const wireframe: G["wireframe"];
+export declare const convex: G["convex"];
+export declare const toNonIndexed: G["toNonIndexed"];
+export declare const merge: G["merge"];
+export declare const splitGroups: G["splitGroups"];
+export declare const multiMaterial: G["multiMaterial"];
+export declare const translate: G["translate"];
+export declare const scale: G["scale"];
+export declare const rotate: G["rotate"];
+export declare const center: G["center"];
+export declare const computeBoundingSphere: G["computeBoundingSphere"];
+export declare const computeTangents: G["computeTangents"];
+export declare const fromPoints: G["fromPoints"];
+export declare const setIndex: G["setIndex"];
+export declare const addGroup: G["addGroup"];
+export declare const clearGroups: G["clearGroups"];
+export declare const setDrawRange: G["setDrawRange"];
+export declare const sliceSolid: G["sliceSolid"];
+export declare const impactCrumple: G["impactCrumple"];
+export declare const buildUVAtlas: G["buildUVAtlas"];
+export {};
+//# sourceMappingURL=geometryPublic.d.ts.map
+```
+
 ### `./dist/engine/agent-api/packs/splats.d.ts`
 
 ```ts
@@ -917954,6 +919714,8 @@ import type { AuraScreenshot } from "../nodes/types.js";
  * backing size; calling screenshot() (toDataURL, a full GPU readback + PNG
  * encode) on every diagnostics() call owned ~85-95 % of READY time.
  */
+/** @internal The mounted renderer's own report and the app's live messages, read by a render worker's app wrapper. */
+export declare const AURA_APP_RENDERER_REPORT: unique symbol;
 export declare const AURA_APP_CANVAS: unique symbol;
 /** Canvas of an app created by createAuraApp, without any readback. */
 export declare function appCanvasOf(app: object): HTMLCanvasElement | undefined;
@@ -939871,8 +941633,8 @@ export interface A3DGltfRendererInputOptions {
 export declare class A3DGltfScene {
     private readonly pipeline;
     constructor(pipeline: ProductionGLTFRenderPipeline);
-    get asset(): import("../../assets/browser-index.js").GLTFAsset;
-    get resources(): import("../../assets/browser-index.js").GLTFRenderResources;
+    get asset(): import("@aura3d/engine/assets").GLTFAsset;
+    get resources(): import("@aura3d/engine/assets").GLTFRenderResources;
     get metadata(): ProductionGLTFRenderMetadata;
     createRendererInput(options: A3DGltfRendererInputOptions): {
         readonly source: RenderSource;
@@ -942638,8 +944400,8 @@ export declare function defineStage(options: StageOptions): (target: AuraAppTarg
 
 ## @aura3d/engine/v5/context
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=35629a4f047b11d5a59681b881d52753aacd65308a4169642ff329d33e22893d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/engine@6.5.2#contents-sha256=5e049e4aefc67565de3d674ba670e07c0bd540a7d0b28b3e9704a8524b2fbda9`
 
 ### Export conditions
 
@@ -942886,8 +944648,8 @@ export { createGameAppWithPhysicsWorldAccess };
 
 ## @aura3d/engine/v5/game
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=35629a4f047b11d5a59681b881d52753aacd65308a4169642ff329d33e22893d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/engine@6.5.2#contents-sha256=5e049e4aefc67565de3d674ba670e07c0bd540a7d0b28b3e9704a8524b2fbda9`
 
 ### Export conditions
 
@@ -943847,6 +945609,7 @@ export { edgesParityMesh } from "./geometry/Edges.js";
 export type { EdgesInput } from "./geometry/Edges.js";
 export { wireframeParityMesh, wireframeStrokeGeometry, type WireframeStrokeGeometry } from "./geometry/Wireframe.js";
 export { wireframeGeometryBuildCount, wireframeGeometryFor, wireframeLineIndices } from "./geometry/WireframeGeometry.js";
+export { applyMaterialOpacityState, setMaterialOpacityState, type MaterialOpacityState } from "./forward/OpacityState.js";
 export { MATERIAL_WIREFRAME_PARAM, materialDrawsWireframe, setMaterialWireframe, wireframeRenderItem } from "./forward/WireframeDraw.js";
 export type { WireframeInput } from "./geometry/Wireframe.js";
 export { InstanceBuffer } from "./resources/InstanceBuffer.js";
@@ -944200,6 +945963,9 @@ export { RESIDENT_PARTICLE_CAMERA, ResidentGPUParticleRenderer, residentLifecycl
 export type { ResidentGPUParticleOptions, ResidentParticleCPUPhases, ResidentParticleFrame, ResidentParticlePacingControl } from "./effects/ResidentGPUParticleRenderer.js";
 import "./lanes/prd01.js";
 export * from "./contracts/index.js";
+export { generateProgram } from "./program/generateProgram.js";
+export { ensureMaterialLobes } from "./materials/ensureMaterialLobes.js";
+export { prepareProbeSky } from "./probes/prepareProbeSky.js";
 export * from "./lane-exports/index.js";
 export { DIRECT_MULTISCATTER_UNIFORM, directMultiscatterModel, setDirectMultiscatterModel, type DirectMultiscatterModel } from "./program/directMultiscatter.js";
 export { neutralToneCurve, setNeutralToneCurve, type NeutralToneCurve } from "./output/neutralToneCurve.js";
@@ -951421,6 +953187,7 @@ export declare function hasForwardDrawHooks(): boolean;
 export interface ReplayProofMemo {
     readonly geometries: WeakMap<Geometry, boolean>;
     readonly pooledGeometries: WeakMap<Geometry, boolean>;
+    readonly pooledPrototypes: WeakMap<object, boolean>;
     readonly materials: WeakMap<object, boolean>;
     readonly materialTextures: WeakMap<object, boolean>;
     readonly passLightMaterials: WeakMap<object, boolean>;
@@ -953851,6 +955618,24 @@ export declare function releaseWireframeGeometry(source: Geometry): void;
 //# sourceMappingURL=WireframeGeometry.d.ts.map
 ```
 
+### `./dist/rendering/forward/OpacityState.d.ts`
+
+```ts
+import type { Material, RenderState } from "../Material.js";
+/** The render state a material has at a given model opacity: blended below 1, its own state at 1. */
+export type MaterialOpacityState = (opacity: number) => Partial<RenderState>;
+/** Registers how `material` blends at each model opacity. The glTF loader calls this for the materials it creates. */
+export declare function setMaterialOpacityState(material: Material, state: MaterialOpacityState): void;
+/**
+ * Switches a loaded material between its opaque and its blended state when its model opacity crosses 1. A material
+ * without a registered state is left alone. Returns true when the state changed.
+ */
+export declare function applyMaterialOpacityState(material: Material, opacity: number): boolean;
+/** Runs `draw` with the state `material` had before its last blend switch. False when it has not switched. */
+export declare function withPreviousOpacityState(material: Material, draw: () => void): boolean;
+//# sourceMappingURL=OpacityState.d.ts.map
+```
+
 ### `./dist/rendering/forward/WireframeDraw.d.ts`
 
 ```ts
@@ -954172,6 +955957,8 @@ export interface GenerateProgramOptions {
     readonly onDegradation?: (degradation: ProgramDegradation) => void;
 }
 export declare function registerProgramWgslEmitter(emitter: (features: ProgramFeatures) => GeneratedProgram): void;
+/** The BRDF without the rough-diffuse model in the light loop (`PROGRAM_LAMBERT_FEATURE`): that model is exactly 1 there. */
+export declare const LAMBERT_BRDF_GLSL: string;
 export declare function isBuiltinGeneratedWgsl(program: GeneratedProgram): boolean;
 /** Real C-02 program generation (PRD-01 §6.4). Flags may be omitted: feature bits then resolve no contributors. */
 export declare function generateProgramImpl(features: ProgramFeatures, options?: GenerateProgramOptions): GeneratedProgram;
@@ -954436,6 +956223,14 @@ import type { MaterialExtensionFeature, ProgramFeatures } from "../contracts/pro
 import type { MaterialFeatureContext } from "../contracts/materialLobes.js";
 type FeatureRecord = Omit<ProgramFeatures, "lights" | "shadows" | "environment" | "fog" | "pass" | "target" | "backgroundCoverage">;
 export declare const PHYSICAL_GEOMETRY_TANGENT_FEATURE = "prd04.geometryTangent";
+/**
+ * Lit material without diffuse roughness or retroreflection: the program leaves the rough-diffuse model out of its light
+ * loop. Only a shortcut: a program without this bit shades such a material the same. The forward pass and its warm-up set
+ * it per draw; a material's own record never carries it.
+ */
+export declare const PROGRAM_LAMBERT_FEATURE = "a3d.lambert";
+/** True when the material has no diffuse roughness and no retroreflection (`PROGRAM_LAMBERT_FEATURE`). */
+export declare const plainDiffuse: (material: Pick<Material, "getParameter">) => boolean;
 /** Select masking from the effective per-draw parameter, including an
  * instance override. Blend remains a separate mode; an authored mask stays a
  * mask even when its live cutoff is zero. */
@@ -971899,6 +973694,11 @@ type StockFrameFeedKind = "vfx" | "atmosphere";
 export declare function registerStockFrameFeed<T extends object>(feed: T, kind: StockFrameFeedKind, owner: object, validate: () => boolean): T;
 export declare function stockFrameFeedOwner(feed: unknown, kind: StockFrameFeedKind): object | null;
 export declare function registerFrameContributor(contributor: FrameContributor): () => void;
+/**
+ * @internal Register a built-in contributor that is also exported. An app that registers the same object itself, which
+ * it had to do before the renderer did, takes the registration over instead of failing as a duplicate.
+ */
+export declare function registerReplaceableFrameContributor(contributor: FrameContributor): void;
 export declare function frameContributors(flags: QrFlags): readonly FrameContributor[];
 /** Presence without reading contributor metadata or invoking provider accessors. */
 export declare function hasRegisteredFrameContributors(): boolean;
@@ -973382,6 +975182,64 @@ export declare function xrDepthFragment(format: "luminance-alpha" | "float32" | 
 //# sourceMappingURL=XRDepth.d.ts.map
 ```
 
+### `./dist/rendering/program/generateProgram.d.ts`
+
+```ts
+import { type GeneratedProgram, type ProgramFeatures } from "../contracts/program.js";
+/**
+ * Generate the shader sources of one program variant. This is the contract's `generateProgram` with the generator
+ * installed on first use: a bundler drops the import that installs it for an unbundled app.
+ */
+export declare function generateProgram(features: ProgramFeatures): GeneratedProgram;
+//# sourceMappingURL=generateProgram.d.ts.map
+```
+
+### `./dist/rendering/materials/ensureMaterialLobes.d.ts`
+
+```ts
+/** Loads and registers the physical material lobes for code that is about to need them. */
+/**
+ * Register the physical material lobes: clearcoat, sheen, transmission, volume, specular, IOR, iridescence, anisotropy,
+ * dispersion and the rest, with the shader features and the scene capture they draw with. They sit in a module of their
+ * own that is fetched on the first call, so a bundled app that draws none of them does not download them.
+ *
+ * `Renderer.create()` with the materials feature on and `createGLTFRenderResources()` for a file that uses one already
+ * do this. Call it yourself only when you construct `new Renderer(...)` directly or read `materialLobes()` before either
+ * has run. Repeated calls share one load.
+ *
+ * @example
+ * ```ts
+ * import { allMaterialLobes, ensureMaterialLobes } from "@aura3d/rendering";
+ *
+ * await ensureMaterialLobes();
+ * console.log(allMaterialLobes().some((lobe) => lobe.id === "clearcoat")); // true
+ * ```
+ */
+export declare function ensureMaterialLobes(): Promise<void>;
+//# sourceMappingURL=ensureMaterialLobes.d.ts.map
+```
+
+### `./dist/rendering/probes/prepareProbeSky.d.ts`
+
+```ts
+/** Loads the sky drawn into reflection-probe faces. */
+/**
+ * Load the sky pass that `renderer.renderProbeFace(..., { sky })` draws. `@aura3d/engine` loads it with its sky and
+ * atmosphere effects. An app that uses `@aura3d/rendering` on its own awaits this before the first capture that asks
+ * for a sky; without it that capture has no sky and the renderer says so in the console.
+ *
+ * @example
+ * ```ts
+ * import { prepareProbeSky } from "@aura3d/rendering";
+ *
+ * await prepareProbeSky();
+ * // renderer.renderProbeFace(scene, 0, target, viewProjection, { sky });
+ * ```
+ */
+export declare function prepareProbeSky(): Promise<void>;
+//# sourceMappingURL=prepareProbeSky.d.ts.map
+```
+
 ### `./dist/rendering/lane-exports/index.d.ts`
 
 ```ts
@@ -974519,6 +976377,8 @@ interface CascadeCasterCullEntry {
     readonly hy: number;
     readonly hz: number;
     readonly footprintRadius: number;
+    /** The depth program bends it with the wind every frame. */
+    readonly wind?: true;
 }
 /**
  * Quality-tier sub-texel shadow caster diameter threshold `k`:
@@ -975434,6 +977294,17 @@ export type ContactShadowLightInput = {
     readonly kind: "local";
     readonly position: readonly [number, number, number];
 };
+/** The space a spot or point light can reach, as forward lighting attenuates it (zero past `range` and outside the cone). */
+export interface ContactLightVolume {
+    readonly position: readonly [number, number, number];
+    /** Infinity for a light without a range. */
+    readonly range: number;
+    /** Spot lights: unit travel direction and outer half-angle in radians. */
+    readonly cone?: {
+        readonly direction: readonly [number, number, number];
+        readonly halfAngle: number;
+    };
+}
 /** Upper bound on marched lights per mask: the clustered forward path's per-tile light capacity. */
 export declare const MAX_CONTACT_SHADOW_LIGHTS = 64;
 /** Atlas layout of a mask holding `lightCount` lights (four per RGBA layer, layers in a near-square grid). */
@@ -975453,6 +977324,11 @@ export interface ContactShadowPassInput {
      * `MAX_CONTACT_SHADOW_LIGHTS`. Absent: `[{ kind: "directional", direction: sunDirection }]`.
      */
     readonly lights?: readonly ContactShadowLightInput[];
+    /**
+     * By slot: the space each light reaches. A pixel outside a spot's cone skips that light's march, because forward
+     * lighting never reads the channel there. A slot without one is marched everywhere.
+     */
+    readonly lightVolumes?: readonly (ContactLightVolume | undefined)[];
     /** Steps for local (spot/point) lights; defaults to `options.steps`. The directional march always uses `options.steps`. */
     readonly localSteps?: number;
     readonly camera: {
@@ -975597,6 +977473,8 @@ export interface ContactShadowMaskAtlasLayout {
 }
 /** `u_prd02ContactLights`: one vec4 per slot (direction toward with w 0, or position with w 1); unused slots w = -1. */
 export declare function packContactLights(lights: readonly ContactShadowLightInput[]): Float32Array;
+/** `u_prd02ContactVolumes`: each slot's spot cone, or a vector every receiver passes. */
+export declare function packContactVolumes(volumes: readonly (ContactLightVolume | undefined)[] | undefined): Float32Array;
 //# sourceMappingURL=ContactShadowPass.d.ts.map
 ```
 
@@ -975604,9 +977482,10 @@ export declare function packContactLights(lights: readonly ContactShadowLightInp
 
 ```ts
 import { type FrameContributorContext, type FrameContributor } from "../contracts/frameGraph.js";
-import { type ContactShadowLightInput, type ContactShadowOptions } from "./ContactShadowPass.js";
+import { type ContactLightVolume, type ContactShadowLightInput, type ContactShadowOptions } from "./ContactShadowPass.js";
 import { type RenderItem } from "../ForwardPass.js";
 import type { AuraQualityTier } from "../contracts/quality.js";
+import { itemWorldBounds } from "../shadows/DirectionalCascadeFitter.js";
 import type { RayTracedSunShadowConfig } from "../contracts/shadows.js";
 export declare const CONTACT_SHADOWS_SUB_FLAG = "A3D_QR_LIGHTING_CONTACT";
 interface ContactShadowsDiagnostics {
@@ -975664,7 +977543,31 @@ export declare const CONTACT_SHADOW_LOCAL_STEPS: Readonly<Record<AuraQualityTier
 export interface ContactShadowMarchedLight {
     readonly source: object;
     readonly input: ContactShadowLightInput;
+    /** Spot and point lights with a bounded volume: where forward lighting can receive this light. Absent: anywhere. */
+    readonly volume?: ContactLightVolume;
 }
+/** Where a blocker can sit relative to a lit receiver (`contactBlockerReach`). */
+export interface ContactBlockerReach {
+    /** World distance a blocker can sit in front of a march point, along the view ray. */
+    readonly toward: number;
+    /** World size of two mask texels per unit of distance from the camera: the depth is read from the nearest texel. */
+    readonly texel: number;
+    readonly eye: readonly [number, number, number];
+}
+/**
+ * False when none of the marched lights can use the item in the mask. A light adds nothing to a surface outside its
+ * volume, so that surface's own mask value is never read. A march point runs from a lit receiver toward the light, so
+ * it stays inside the volume, and its blocker sits in front of it on the same view ray: moving the item away from the
+ * camera by at most `reach.toward` must bring it into the volume. The cone test looks for a plane between the two; it
+ * keeps an item it cannot separate. Skinned, morphed and unbounded items always count as reached.
+ * @internal Exported for unit tests.
+ */
+export declare function contactDepthItemReached(item: RenderItem, volumes: readonly ContactLightVolume[], reach: ContactBlockerReach, known?: ReturnType<typeof itemWorldBounds>): boolean;
+/**
+ * A blocker sits less than twice the march length nearer in view depth than the march point it hides.
+ * @internal Exported for unit tests.
+ */
+export declare function contactBlockerReach(contactLength: number, viewProjection: ArrayLike<number>, eye: readonly number[], maskWidth: number, maskHeight: number): ContactBlockerReach | undefined;
 /**
  * Lights marched into the mask, in slot order: shadow-casting directional lights first, then spot and point casters,
  * each group in collection order (stable frame to frame). `lights: "sun"` keeps the directional ones only. At most
@@ -975699,7 +977602,9 @@ export declare const CONTACT_DEPTH_NEAR_FIELD_LENGTHS = 64;
  * screen scale of the projection's x and y rows, so it over-estimates the projected length in every direction.
  * @internal Exported for unit tests.
  */
-export declare function contactDepthItemRelevant(item: RenderItem, viewProjection: ArrayLike<number>, maskWidth: number, maskHeight: number, contactLength: number): boolean;
+export declare function contactDepthItemRelevant(item: RenderItem, viewProjection: ArrayLike<number>, maskWidth: number, maskHeight: number, contactLength: number, 
+/** `itemWorldBounds(item)` when the caller has it already. */
+known?: ReturnType<typeof itemWorldBounds>): boolean;
 /**
  * Orthographic cameras do not always say so: the frame camera's `projection` defaults to "perspective" when the scene
  * camera has no such field (OrthographicCamera has none), which on the first GPU orthographic run left the mask at all
@@ -977041,6 +978946,8 @@ export declare function cpuLinearGradePasses(passes: readonly RendererPostProces
  */
 export declare function postV2SeamDeclineReason(deviceKind: string, postprocess: RendererPostProcessOptions, passes: readonly RendererPostProcessPassPlan[], sourceIsHdr: boolean): string | null;
 export declare function postprocessRequiresDepthTexture(postprocess: RendererPostProcessOptions, postScopeId?: object): boolean;
+/** True when this frame reads the view's reactive surface: the TAA resolve, or a custom pass with a `reactive` input. */
+export declare function postReadsReactive(postprocess: RendererPostProcessOptions, postScopeId?: object): boolean;
 export declare function defaultPostprocessTargetFormat(device: RenderDevice, postprocess: RendererPostProcessOptions): Extract<RenderTargetDescriptor["format"], "rgba8" | "rgba16f" | "rgba32f">;
 /**
  * Keep v2 scene color in a float target until the native linear output conversion.
@@ -979429,7 +981336,86 @@ export declare function packFogVolumes(volumes: readonly Prd07FogVolume[]): Floa
 ```ts
 /** The shader source shipped in 5.8.1. */
 export declare const PRD07_FOG_CHUNK_GLSL: "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\nuniform vec4 u_fogNoise;        // atmosphere.volumetric.noise: scale (1/m), strength, 0, 0 — strength 0 (unbound) = off\nuniform vec3 u_fogNoiseOffset;  // wind · speed · t (m)\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\n// Value noise shared bit-for-bit with the froxel inject pass (a3dVolNoise) and its CPU mirror volumetricValueNoise.\nuint a3dFogNoiseHash(uint xIn) {\n  uint x = xIn + 0x6d2b79f5u;\n  uint t = (x ^ (x >> 15u)) * (1u | x);\n  t = (t + ((t ^ (t >> 7u)) * (61u | t))) ^ t;\n  return t ^ (t >> 14u);\n}\nfloat a3dFogNoiseLattice(ivec3 cell) {\n  ivec3 c = cell & ivec3(255);\n  return float(a3dFogNoiseHash(uint((c.x * 3) ^ (c.y * 7) ^ (c.z * 13)))) * (1.0 / 4294967296.0);\n}\nfloat a3dFogValueNoise(vec3 p) {\n  ivec3 ip = ivec3(floor(p));\n  vec3 fp = fract(p);\n  vec3 u = fp * fp * (3.0 - 2.0 * fp);\n  float x00 = mix(a3dFogNoiseLattice(ip), a3dFogNoiseLattice(ip + ivec3(1, 0, 0)), u.x);\n  float x10 = mix(a3dFogNoiseLattice(ip + ivec3(0, 1, 0)), a3dFogNoiseLattice(ip + ivec3(1, 1, 0)), u.x);\n  float x01 = mix(a3dFogNoiseLattice(ip + ivec3(0, 0, 1)), a3dFogNoiseLattice(ip + ivec3(1, 0, 1)), u.x);\n  float x11 = mix(a3dFogNoiseLattice(ip + ivec3(0, 1, 1)), a3dFogNoiseLattice(ip + ivec3(1, 1, 1)), u.x);\n  return mix(mix(x00, x10, u.y), mix(x01, x11, u.y), u.z);\n}\n// Analytic fog density noise: the froxel medium multiplier averaged over 4 midpoints of the view ray (CPU twin\n// analyticFogNoiseFactor). 1 when no noise is bound.\nfloat a3dFogNoiseFactor(vec3 c, vec3 v, float d) {\n  if (u_fogNoise.y <= 0.0 || d <= 0.0) return 1.0;\n  float sum = 0.0;\n  for (int i = 0; i < 4; i++) {\n    vec3 p = c + v * (d * (float(i) + 0.5) * 0.25);\n    sum += max(0.0, 1.0 + (a3dFogValueNoise((p - u_fogNoiseOffset) * u_fogNoise.x) * 2.0 - 1.0) * u_fogNoise.y);\n  }\n  return sum * 0.25;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid → unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 — verbatim a3dEnvironmentFogFactor over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  vec3 noiseRay = worldPosition - u_cameraPosition;\n  float noiseDistance = length(noiseRay);\n  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, noiseRay / max(noiseDistance, 1e-5), noiseDistance);\n  return clamp(factor * heightMultiplier * fogNoiseK, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * d\n            : (u_fogMode == 3.0) ? (u_fogA.x * d) * (u_fogA.x * d) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, v, d);\n  float f = (u_fogMode == 4.0) ? clamp(clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0) * fogNoiseK, 0.0, 1.0) : 1.0 - exp(-tau * fogNoiseK);\n  return min(f, u_fogB.y);\n}\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) {                  // stable entry point (PRD 10)\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { float len = length(r); vec3 T = exp(-u_fogAbsorption * len * a3dFogNoiseFactor(u_cameraPosition, r / max(len, 1e-5), len)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (§8.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\n#endif // A3D_PRD07_FOG_CHUNK\n";
-export declare const PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL: "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\nuniform vec4 u_fogNoise;        // atmosphere.volumetric.noise: scale (1/m), strength, 0, 0 — strength 0 (unbound) = off\nuniform vec3 u_fogNoiseOffset;  // wind · speed · t (m)\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\n// Value noise shared bit-for-bit with the froxel inject pass (a3dVolNoise) and its CPU mirror volumetricValueNoise.\nuint a3dFogNoiseHash(uint xIn) {\n  uint x = xIn + 0x6d2b79f5u;\n  uint t = (x ^ (x >> 15u)) * (1u | x);\n  t = (t + ((t ^ (t >> 7u)) * (61u | t))) ^ t;\n  return t ^ (t >> 14u);\n}\nfloat a3dFogNoiseLattice(ivec3 cell) {\n  ivec3 c = cell & ivec3(255);\n  return float(a3dFogNoiseHash(uint((c.x * 3) ^ (c.y * 7) ^ (c.z * 13)))) * (1.0 / 4294967296.0);\n}\nfloat a3dFogValueNoise(vec3 p) {\n  ivec3 ip = ivec3(floor(p));\n  vec3 fp = fract(p);\n  vec3 u = fp * fp * (3.0 - 2.0 * fp);\n  float x00 = mix(a3dFogNoiseLattice(ip), a3dFogNoiseLattice(ip + ivec3(1, 0, 0)), u.x);\n  float x10 = mix(a3dFogNoiseLattice(ip + ivec3(0, 1, 0)), a3dFogNoiseLattice(ip + ivec3(1, 1, 0)), u.x);\n  float x01 = mix(a3dFogNoiseLattice(ip + ivec3(0, 0, 1)), a3dFogNoiseLattice(ip + ivec3(1, 0, 1)), u.x);\n  float x11 = mix(a3dFogNoiseLattice(ip + ivec3(0, 1, 1)), a3dFogNoiseLattice(ip + ivec3(1, 1, 1)), u.x);\n  return mix(mix(x00, x10, u.y), mix(x01, x11, u.y), u.z);\n}\n// Analytic fog density noise: the froxel medium multiplier averaged over 4 midpoints of the view ray (CPU twin\n// analyticFogNoiseFactor). 1 when no noise is bound.\nfloat a3dFogNoiseFactor(vec3 c, vec3 v, float d) {\n  if (u_fogNoise.y <= 0.0 || d <= 0.0) return 1.0;\n  float sum = 0.0;\n  for (int i = 0; i < 4; i++) {\n    vec3 p = c + v * (d * (float(i) + 0.5) * 0.25);\n    sum += max(0.0, 1.0 + (a3dFogValueNoise((p - u_fogNoiseOffset) * u_fogNoise.x) * 2.0 - 1.0) * u_fogNoise.y);\n  }\n  return sum * 0.25;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid → unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 — distance-based fog over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  vec3 noiseRay = worldPosition - u_cameraPosition;\n  float noiseDistance = length(noiseRay);\n  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, noiseRay / max(noiseDistance, 1e-5), noiseDistance);\n  return clamp(factor * heightMultiplier * fogNoiseK, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float depth = viewDepth >= 0.0 && u_fogAbsorption.x < 0.5 ? viewDepth : d;\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * depth\n            : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, v, d);\n  float f = 1.0 - exp(-tau * fogNoiseK);\n  if (u_fogMode == 4.0) {\n    f = viewDepth >= 0.0 && u_fogAbsorption.y < 0.5 ? smoothstep(u_fogNear, u_fogFar, depth)\n      : clamp((depth - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);\n    f = clamp(f * fogNoiseK, 0.0, 1.0);\n  }\n  return min(f, u_fogB.y);\n}\n\nfloat a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { float len = length(r); vec3 T = exp(-u_fogAbsorption * len * a3dFogNoiseFactor(u_cameraPosition, r / max(len, 1e-5), len)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (§8.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos, viewDepth);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }\n#endif // A3D_PRD07_FOG_CHUNK\n";
+export declare const PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL: `
+#ifndef A3D_PRD07_FOG_CHUNK
+#define A3D_PRD07_FOG_CHUNK
+#ifndef A3D_MAX_FOG_VOLUMES
+#define A3D_MAX_FOG_VOLUMES 8
+#endif
+uniform vec4 u_fogA;   // \u03C3_d, \u03C3_h, b, h0 \u2014 mode 6: density, heightFalloff, heightReference, legacyMode
+uniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g \u2014 mode 6: near, far, maxOpacity, 0
+// #880: the C-02 generator's fog_default chunk already declares u_fogColor
+// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted
+// before feature declarations, so share it instead of redeclaring.
+#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)
+${string}float a3dLegacyFogFactor(vec3 worldPosition) {
+  // u_fogMode == 6.0 \u2014 distance-based fog over the aliased slots.
+  float distanceToCamera = length(u_cameraPosition - worldPosition);
+  float factor = 0.0;
+  float legacyMode = u_fogA.w;
+  if (legacyMode < 1.5) {
+    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);
+  } else if (legacyMode < 2.5) {
+    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);
+  } else {
+    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;
+    factor = 1.0 - exp(-(scaledDensity * scaledDensity));
+  }
+  float heightMultiplier = u_fogA.y > 0.0
+    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)
+    : 1.0;
+  vec3 noiseRay = worldPosition - u_cameraPosition;
+  float noiseDistance = length(noiseRay);
+  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, noiseRay / max(noiseDistance, 1e-5), noiseDistance);
+  return clamp(factor * heightMultiplier * fogNoiseK, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);
+}
+
+float a3dFogAmount(vec3 worldPos, float viewDepth) {
+  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);
+  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);
+  float depth = viewDepth >= 0.0 && u_fogAbsorption.x < 0.5 ? viewDepth : d;
+  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)
+            : (u_fogMode == 2.0) ? u_fogA.x * depth
+            : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;
+  tau += a3dFogVolumesTau(u_cameraPosition, v, d);
+  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, v, d);
+  float f = 1.0 - exp(-tau * fogNoiseK);
+  if (u_fogMode == 4.0) {
+    f = viewDepth >= 0.0 && u_fogAbsorption.y < 0.5 ? smoothstep(u_fogNear, u_fogFar, depth)
+      : clamp((depth - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);
+    f = clamp(f * fogNoiseK, 0.0, 1.0);
+  }
+  return min(f, u_fogB.y);
+}
+
+float a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }
+
+vec3 a3dFogInscatter(vec3 v) {
+  float g = u_fogB.w; float mu = dot(v, u_sunDirection);
+  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));
+  return u_fogColor + u_sunColor * hg * u_fogB.z;
+}
+
+vec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {
+  if (u_fogMode == 0.0) return color;
+  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);
+  if (u_fogMode == 5.0) { float len = length(r); vec3 T = exp(-u_fogAbsorption * len * a3dFogNoiseFactor(u_cameraPosition, r / max(len, 1e-5), len)); return color * T + u_fogColor * (1.0 - T); }
+#if defined(FOG_VOLUMETRIC)
+  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()
+  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel
+  // volume is composited there by VolumetricFogPass apply (\u00A78.7).
+  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance
+  color = color * s.a + s.rgb;                                 // near part from the volume
+#endif
+  float f = a3dFogAmount(worldPos, viewDepth);
+  // Mode 6 (legacy parity): the legacy formula has no sun inscatter \u2014 u_fogB.z
+  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.
+  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);
+  return mix(color, fogged, f);
+}
+vec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }
+#endif // A3D_PRD07_FOG_CHUNK
+`;
 export declare const PRD07_FOG_SHADER_MARKER = "a3d_prd07_fog_v2";
 /**
  * #880 / T0-05 — `fragment:fog` call chunk (statements only, inside `main()`).
@@ -1001342,11 +1003328,11 @@ export {};
 ### `./dist/assets/JSONAssetLoaders.d.ts`
 
 ```ts
-import { AnimationClip } from "../animation/asset-runtime.js";
+import type { AnimationClip } from "../animation/browser-index.js";
 import type { Geometry } from "../rendering/index.js";
 import { type FileLoaderOptions } from "./FileLoader.js";
 import { parseGeometry } from "./GeometryJSONParser.js";
-declare function parseClips(input: unknown): AnimationClip[];
+import { parseClips } from "./ClipJSONParser.js";
 /** Returns one clip per document entry. External key times use fps, explicit durations are in seconds. */
 export declare const clips: {
     parse: typeof parseClips;
@@ -1001357,7 +1003343,6 @@ export declare const geometry: {
     parse: typeof parseGeometry;
     load(url: string, options?: FileLoaderOptions): Promise<Geometry>;
 };
-export {};
 //# sourceMappingURL=JSONAssetLoaders.d.ts.map
 ```
 
@@ -1001433,7 +1003418,7 @@ import type { Material } from "../rendering/index.js";
 import { Scene, type SceneNode } from "../scene/index.js";
 import type { AnimationClip } from "../animation/browser-index.js";
 type ObjectDocumentClipParser = (entry: unknown) => AnimationClip;
-/** Register the full `@aura3d/animation` clip parser when `JSONAssetLoaders` is loaded. */
+/** Replace the parser `loadObjectDocument` uses for the document's animation clips. */
 export declare function registerObjectDocumentClipParser(parser: ObjectDocumentClipParser): void;
 type RecordJSON = Record<string, unknown>;
 export interface ObjectSceneAsset {
@@ -1014615,6 +1016600,8 @@ import type { AuraScreenshot } from "../nodes/types.js";
  * backing size; calling screenshot() (toDataURL, a full GPU readback + PNG
  * encode) on every diagnostics() call owned ~85-95 % of READY time.
  */
+/** @internal The mounted renderer's own report and the app's live messages, read by a render worker's app wrapper. */
+export declare const AURA_APP_RENDERER_REPORT: unique symbol;
 export declare const AURA_APP_CANVAS: unique symbol;
 /** Canvas of an app created by createAuraApp, without any readback. */
 export declare function appCanvasOf(app: object): HTMLCanvasElement | undefined;
@@ -1034192,13 +1036179,34 @@ export declare const solar: {
 ```ts
 import type { AuraPrimitiveOptions, AuraPrimitiveNode } from "./types.js";
 import type { AuraCustomGeometrySpec, AuraText3DOptions } from "../RootGeometry.js";
-import type { LoadedFont, SdfFontAtlas, SdfTextOcclusionPolicy, SdfTextStyle, TextDirection } from "../../../rendering/index.js";
+import type { DynamicSdfTextOptions, LoadedFont, SdfFontAtlas, SdfTextLayoutOptions, SdfTextOcclusionPolicy, SdfTextStyle, TextDirection } from "../../../rendering/index.js";
 import { AuraNodeBuilder } from "./builder.js";
 type TextDescriptor = NonNullable<AuraPrimitiveNode["text3D"]>;
+type LiveTextOptions = {
+    readonly kind: "font";
+    readonly options: DynamicSdfTextOptions;
+    readonly accessibleLabel?: string | false;
+} | {
+    readonly kind: "builtin";
+    readonly options: SdfTextLayoutOptions;
+    readonly extrusion: AuraText3DOptions;
+    readonly accessibleLabel?: string | false;
+};
 /** Reject shader and material features that the text texture compiler cannot apply. */
 export declare function assertSdfTextMaterialSupported(spec: AuraPrimitiveNode["material"]): void;
 /** Reshape a retained font-backed or explicitly opted-in built-in descriptor. */
 export declare function reshapeWorldTextDescriptor(previous: TextDescriptor, text: string): TextDescriptor;
+/**
+ * What `setText` needs to reshape a text node, as plain data for a render worker: the authoring options behind a built-in
+ * shared-atlas descriptor. A loaded font is shaped on the page, which then sends the shaped descriptor.
+ */
+export declare function exportLiveText(descriptor: TextDescriptor): Extract<LiveTextOptions, {
+    kind: "builtin";
+}> | undefined;
+/** Worker side of {@link exportLiveText}. */
+export declare function importLiveText(descriptor: TextDescriptor, retained: ReturnType<typeof exportLiveText>): void;
+/** Worker side: `run` (a `setText` call) takes the descriptor the page shaped with its loaded font. */
+export declare function withShapedText<T>(descriptor: TextDescriptor, run: () => T): T;
 /** Lazily rebuild the opted-in built-in fallback with its original extrusion intent. */
 export declare function createLiveBuiltinTextFallbackGeometry(descriptor: TextDescriptor): AuraCustomGeometrySpec;
 export declare function rootSdfFontAtlas(): SdfFontAtlas;
@@ -1040198,6 +1042206,11 @@ export declare function parseAuraColorSrgb(color: AuraColorInput): readonly [num
 export declare function parseAuraColorLinear(color: AuraColorInput): readonly [number, number, number, number];
 /** Linear-light RGBA — delegates to {@link parseAuraColorLinear}, preserving wide-gamut linear Rec.709 coordinates. */
 export declare function parseAuraColor(color: AuraColorInput): readonly [number, number, number, number];
+/**
+ * Linear colour of a `material.basic` uniform authored before this parser loaded: `value` was read through an sRGB canvas, so
+ * a `css` colour outside sRGB gets its own coordinates back. A value changed since then is returned as it is.
+ */
+export declare function unclippedUniformColor(value: unknown, css: unknown): unknown;
 //# sourceMappingURL=color.d.ts.map
 ```
 
@@ -1044056,6 +1046069,10 @@ interface RuntimePostEffectState {
 export type RuntimePostOverrides = Map<string, RuntimePostEffectState>;
 /** Test hook: forgets the canvas-less runtime overrides (per-canvas stores go with their canvas). */
 export declare function resetRuntimePostOverrides(): void;
+/** Check a runtime post write without applying it; a worker app's page rejects a bad name or field at the call. */
+export declare function checkRuntimePostEffect(name: string, patch: Parameters<typeof writeRuntimePostEffect>[2], enabled: boolean | undefined): void;
+/** Validates and merges one `setEffect` / `setEffectEnabled` call into `store`. */
+declare function writeRuntimePostEffect(store: RuntimePostOverrides, name: string, patch: Record<string, number | string | boolean | number[] | readonly string[]> | undefined, enabled: boolean | undefined): void;
 /**
  * Applies the runtime post overrides (`app.post.setEffect` /
  * `setEffectEnabled`) to a flattened node list: patched effects get their
@@ -1049874,6 +1051891,7 @@ export type PhysicsSnapshot = {
     readonly stats: PhysicsStepStats;
 };
 export declare class PhysicsWorld {
+    #private;
     readonly gravity: [number, number, number];
     readonly fixedDelta: number;
     private readonly solverIterations;
@@ -1049965,6 +1051983,13 @@ export declare class PhysicsWorld {
     private createRapierJoint;
     private synchronizeRapierJoints;
     private stepProduction;
+    /**
+     * A body moved and put to sleep stays asleep where it was put. The solver wakes a body whose contacts end, and here
+     * they end only because it was moved away: it would fall from its new place, and once falling freely it never sleeps
+     * again and its speed sets the substep count of every later step. A moving body touching it at the new place still
+     * wakes it. Returns whether the solver had woken the body.
+     */
+    private keepParkedBodyAsleep;
     private planContinuousCollisionStep;
     private earliestTimeOfImpact;
     private assertContinuousCollisionPlan;
@@ -1071542,7 +1073567,7 @@ declare function bool(value: boolean | TslNode): TslNode;
 /** `color("#rrggbb")`, `color(r, g, b)` or `color(grey)` → vec3 as authored (no colour-space conversion). */
 declare function color(...args: [string] | [number] | [number, number, number]): TslNode;
 /** Every name in the supported subset (also the codemod's and docs' source of truth). */
-export declare const TSL_SUPPORTED_NAMES: readonly ["positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "time", "cameraPosition", "uniform", "uniformCell", "uniformArray", "texture", "waterRefraction", "color", "float", "int", "bool", "vec2", "vec3", "vec4", "add", "sub", "mul", "div", "mod", "mix", "smoothstep", "clamp", "pow", "abs", "min", "max", "dot", "cross", "normalize", "length", "distance", "sin", "cos", "tan", "fract", "floor", "ceil", "sign", "sqrt", "exp", "log", "step", "atan2", "saturate", "oneMinus", "negate", "select", "lessThan", "greaterThan", "lessThanEqual", "greaterThanEqual", "equal", "notEqual", "and", "or", "not", "translator", "Fn", "If", "Loop", "floatBitsToInt", "intBitsToFloat", ...("shadow" | "ambientOcclusion" | "cache" | "increment" | "decrement" | "toneMapping" | "uint" | "array" | "luminance" | "storage" | "depth" | "uv3" | "equals" | "transformDirection" | "inverse" | "range" | "all" | "skinning" | "viewport" | "context" | "mat4" | "premultiplyAlpha" | "blendColor" | "code" | "output" | "difference" | "hue" | "saturation" | "xor" | "round" | "glsl" | "wgsl" | "expression" | "exp2" | "pass" | "struct" | "lights" | "fog" | "normalMap" | "any" | "storageLoad" | "call" | "noise" | "lightProbeGrid" | "dFdx" | "dFdy" | "modInt" | "bitAnd" | "bitOr" | "bitXor" | "shiftLeft" | "shiftRight" | "bitNot" | "hash" | "compute" | "mat3" | "bvec3" | "bvec4" | "bvec2" | "ivec3" | "ivec4" | "ivec2" | "uvec3" | "uvec4" | "uvec2" | "mat2" | "mat3x4" | "mat3x2" | "mat4x3" | "mat4x2" | "mat2x3" | "mat2x4" | "asin" | "acos" | "sinh" | "cosh" | "tanh" | "radians" | "degrees" | "log2" | "inverseSqrt" | "inversesqrt" | "trunc" | "fwidth" | "transpose" | "reflect" | "faceForward" | "faceforward" | "atan" | "determinant" | "refract" | "floatBitsToUint" | "uintBitsToFloat" | "sceneLightCount" | "sceneAmbient" | "sceneDiffuse" | "sceneSpecular" | "instanceIndex" | "viewportUV" | "atomicStore" | "atomicLoad" | "atomicAdd" | "atomicSub" | "atomicMax" | "atomicMin" | "atomicAnd" | "atomicOr" | "atomicXor" | "atomicExchange" | "atomicCompareExchangeWeak" | "textureStore" | "varying" | "vertexIndex" | "instanceMatrix" | "instanceColor" | "sceneLight" | "grayscale" | "vibrance" | "raymarch" | "pointShadow" | "frameContext" | "gain" | "cameraWorldMatrix" | "cameraViewMatrix" | "depthPass" | "mrt" | "vertexColor" | "property" | "modelViewProjection" | "rotate" | "storageTexture" | "curlNoise" | "bumpMap" | "modelViewMatrix" | "materialColor" | "materialOpacity" | "materialEmissive" | "materialRoughness" | "materialMetalness" | "materialNormal" | "materialAO" | "materialIOR" | "materialSpecularIntensity" | "materialSpecularColor" | "materialClearcoat" | "materialClearcoatRoughness" | "materialSheen" | "materialSheenRoughness" | "materialIridescence" | "materialIridescenceIOR" | "materialIridescenceThickness" | "materialAnisotropy" | "materialTransmission" | "materialThickness" | "materialAttenuationDistance" | "materialAttenuationColor" | "materialDispersion" | "materialShininess" | "materialSpecular" | "modelWorldMatrix" | "modelNormalMatrix" | "cameraProjectionMatrix" | "screenCoordinate" | "screenSize" | "frontFacing" | "tangentGeometry" | "asinh" | "acosh" | "atanh" | "packHalf2x16" | "unpackHalf2x16" | "packSnorm2x16" | "unpackSnorm2x16" | "packUnorm2x16" | "unpackUnorm2x16" | "packUnorm4x8" | "unpackUnorm4x8" | "packSnorm4x8" | "unpackSnorm4x8" | "countOneBits" | "countLeadingZeros" | "countTrailingZeros" | "PI2" | "pack4xI8" | "pack4xI8Clamp" | "pack4xU8" | "pack4xU8Clamp" | "unpack4xI8" | "unpack4xU8" | "dot4I8Packed" | "dot4U8Packed" | "transformNormalByViewMatrix" | "transformNormalByInverseViewMatrix" | "bitcast" | "triNoise3D" | "incrementBefore" | "decrementBefore" | "incrementAfter" | "decrementAfter" | "parabola" | "pcurve" | "sinc" | "groundedSkybox" | "rNoise" | "taaJitter" | "softParticleFade" | "specularBRDF" | "cbrt" | "reciprocal" | "pow2" | "pow3" | "pow4" | "lengthSq" | "rand" | "bayer" | "voronoiNoise" | "mixElement" | "stepElement" | "smoothstepElement" | "PI" | "TWO_PI" | "HALF_PI" | "EPSILON" | "INFINITY" | "cameraNear" | "cameraFar" | "reflectVector" | "reflectView" | "refractVector" | "refractView" | "viewportTexture" | "modelWorldMatrixInverse" | "modelDirection" | "objectPosition" | "objectScale" | "objectDirection" | "objectWorldMatrix" | "bitangentGeometry" | "morphReference" | "modelPosition" | "modelScale" | "cameraProjectionMatrixInverse" | "cameraNormalMatrix" | "positionView" | "positionViewDirection" | "positionWorldDirection" | "positionGeometry" | "normalView" | "normalGeometry" | "screenUV" | "viewportCoordinate" | "viewportSize" | "fragmentDepth" | "cameraDepth" | "faceDirection" | "outputStruct" | "defineFunction" | "triplanarTexture" | "bypass" | "isolate" | "Break" | "Continue" | "Discard" | "Return" | "varyingProperty" | "Var" | "Const" | "equirectUV" | "pmremTexture" | "shapeCircle" | "rangeFogFactor" | "densityFogFactor" | "exponentialHeightFogFactor" | "glslFn" | "wgslFn" | "LTC_Uv" | "LTC_ClippedSphereFormFactor" | "LTC_EdgeVectorFormFactor" | "LTC_Evaluate" | "LTC_Evaluate_Volume" | "EON_DirectionalAlbedo" | "js" | "toonOutlinePass" | "viewportDepthTexture" | "viewportLinearDepth" | "viewportMipTexture" | "viewportSharedTexture" | "perspectiveDepthToViewZ" | "orthographicDepthToViewZ" | "viewZToPerspectiveDepth" | "viewZToOrthographicDepth" | "viewZToReversedPerspectiveDepth" | "viewZToReversedOrthographicDepth" | "linearDepth" | "cdl" | "directionToFaceDirection" | "negateOnBackSide" | "workingLuminanceCoefficients" | "colorSpaceToWorking" | "workingToColorSpace" | "convertColorSpace" | "logarithmicDepthToViewZ" | "viewZToLogarithmicDepth" | "projectionDepth" | "toneMappingExposure" | "screenDPR" | "viewportOpaqueMipTexture" | "passTexture" | "tangentLocal" | "bitangentLocal" | "tangentView" | "bitangentView" | "TBNViewMatrix" | "remap" | "remapClamp" | "rotateUV" | "oscSine" | "oscSquare" | "oscTriangle" | "oscSawtooth" | "checker" | "matcapUV" | "spritesheetUV" | "posterize" | "Switch" | "sRGBTransferOETF" | "sRGBTransferEOTF" | "unpremultiplyAlpha" | "linearToneMapping" | "reinhardToneMapping" | "cineonToneMapping" | "acesFilmicToneMapping" | "agxToneMapping" | "neutralToneMapping" | "blendBurn" | "blendDodge" | "blendScreen" | "blendOverlay" | "tangentWorld" | "bitangentWorld" | "colorPrimaries" | "renderOutput" | "workgroupArray" | "storageStore" | "atomicResult" | "workgroupBarrier" | "storageBarrier" | "textureBarrier" | "clusteredLights" | "clusterDiagnostics" | "shadowPositionWorld" | "getDistanceAttenuation" | "BasicShadowFilter" | "PCFShadowFilter" | "BasicPointShadowFilter" | "PointShadowFilter" | "VSMShadowFilter" | "cascadeVisibility" | "directPointLight" | "lightingContext" | "mx_add" | "mx_subtract" | "mx_multiply" | "mx_divide" | "mx_modulo" | "mx_power" | "mx_safepower" | "mx_atan2" | "mx_contrast" | "mx_invert" | "mx_ifgreater" | "mx_ifgreatereq" | "mx_ifequal" | "mx_timer" | "mx_frame" | "mx_separate" | "mx_rgbtohsv" | "mx_hsvtorgb" | "mx_srgb_texture_to_lin_rec709" | "mx_rotate2d" | "mx_rotate3d" | "mx_transform_uv" | "mx_place2d" | "mx_ramplr" | "mx_ramptb" | "mx_ramp4" | "mx_smoothstep" | "mx_aastep" | "mx_splitlr" | "mx_splittb" | "mx_heighttonormal" | "mx_noise_float" | "mx_noise_vec3" | "mx_noise_vec4" | "mx_cell_noise_float" | "mx_cell_noise_vec3" | "mx_fractal_noise_float_2d" | "mx_fractal_noise_float" | "mx_fractal_noise_vec2" | "mx_fractal_noise_vec3" | "mx_fractal_noise_vec4" | "mx_worley_noise_float" | "mx_worley_noise_float_2d" | "mx_worley_noise_float_3d" | "mx_worley_noise_vec2" | "mx_worley_noise_vec3" | "mx_worley_noise_vec3_style" | "mx_unifiednoise2d" | "mx_unifiednoise3d" | "D_GGX" | "D_GGX_Anisotropic" | "V_GGX_SmithCorrelated" | "V_GGX_SmithCorrelated_Anisotropic" | "F_Schlick" | "Schlick_to_F0" | "BRDF_GGX" | "BRDF_Lambert" | "BRDF_Sheen" | "BRDF_EON" | "createOperationRegistry" | "hexTileSample")[], "cubeTexture", "texture3D", "textureSize", "textureLoad", "overloadingFn"];
+export declare const TSL_SUPPORTED_NAMES: readonly ["positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "time", "cameraPosition", "uniform", "uniformCell", "uniformArray", "texture", "waterRefraction", "color", "float", "int", "bool", "vec2", "vec3", "vec4", "add", "sub", "mul", "div", "mod", "mix", "smoothstep", "clamp", "pow", "abs", "min", "max", "dot", "cross", "normalize", "length", "distance", "sin", "cos", "tan", "fract", "floor", "ceil", "sign", "sqrt", "exp", "log", "step", "atan2", "saturate", "oneMinus", "negate", "select", "lessThan", "greaterThan", "lessThanEqual", "greaterThanEqual", "equal", "notEqual", "and", "or", "not", "translator", "Fn", "If", "Loop", "floatBitsToInt", "intBitsToFloat", ...("shadow" | "ambientOcclusion" | "cache" | "increment" | "decrement" | "toneMapping" | "uint" | "array" | "luminance" | "storage" | "depth" | "uv3" | "equals" | "transformDirection" | "inverse" | "range" | "all" | "skinning" | "viewport" | "context" | "wgsl" | "glsl" | "mat4" | "premultiplyAlpha" | "blendColor" | "code" | "output" | "difference" | "hue" | "saturation" | "xor" | "round" | "expression" | "exp2" | "pass" | "struct" | "lights" | "fog" | "normalMap" | "any" | "storageLoad" | "call" | "noise" | "lightProbeGrid" | "dFdx" | "dFdy" | "modInt" | "bitAnd" | "bitOr" | "bitXor" | "shiftLeft" | "shiftRight" | "bitNot" | "hash" | "compute" | "mat3" | "bvec3" | "bvec4" | "bvec2" | "ivec3" | "ivec4" | "ivec2" | "uvec3" | "uvec4" | "uvec2" | "mat2" | "mat3x4" | "mat3x2" | "mat4x3" | "mat4x2" | "mat2x3" | "mat2x4" | "asin" | "acos" | "sinh" | "cosh" | "tanh" | "radians" | "degrees" | "log2" | "inverseSqrt" | "inversesqrt" | "trunc" | "fwidth" | "transpose" | "reflect" | "faceForward" | "faceforward" | "atan" | "determinant" | "refract" | "floatBitsToUint" | "uintBitsToFloat" | "sceneLightCount" | "sceneAmbient" | "sceneDiffuse" | "sceneSpecular" | "instanceIndex" | "viewportUV" | "atomicStore" | "atomicLoad" | "atomicAdd" | "atomicSub" | "atomicMax" | "atomicMin" | "atomicAnd" | "atomicOr" | "atomicXor" | "atomicExchange" | "atomicCompareExchangeWeak" | "textureStore" | "varying" | "vertexIndex" | "instanceMatrix" | "instanceColor" | "sceneLight" | "grayscale" | "vibrance" | "raymarch" | "pointShadow" | "frameContext" | "gain" | "cameraWorldMatrix" | "cameraViewMatrix" | "depthPass" | "mrt" | "vertexColor" | "property" | "modelViewProjection" | "rotate" | "storageTexture" | "curlNoise" | "bumpMap" | "modelViewMatrix" | "materialColor" | "materialOpacity" | "materialEmissive" | "materialRoughness" | "materialMetalness" | "materialNormal" | "materialAO" | "materialIOR" | "materialSpecularIntensity" | "materialSpecularColor" | "materialClearcoat" | "materialClearcoatRoughness" | "materialSheen" | "materialSheenRoughness" | "materialIridescence" | "materialIridescenceIOR" | "materialIridescenceThickness" | "materialAnisotropy" | "materialTransmission" | "materialThickness" | "materialAttenuationDistance" | "materialAttenuationColor" | "materialDispersion" | "materialShininess" | "materialSpecular" | "modelWorldMatrix" | "modelNormalMatrix" | "cameraProjectionMatrix" | "screenCoordinate" | "screenSize" | "frontFacing" | "tangentGeometry" | "asinh" | "acosh" | "atanh" | "packHalf2x16" | "unpackHalf2x16" | "packSnorm2x16" | "unpackSnorm2x16" | "packUnorm2x16" | "unpackUnorm2x16" | "packUnorm4x8" | "unpackUnorm4x8" | "packSnorm4x8" | "unpackSnorm4x8" | "countOneBits" | "countLeadingZeros" | "countTrailingZeros" | "PI2" | "pack4xI8" | "pack4xI8Clamp" | "pack4xU8" | "pack4xU8Clamp" | "unpack4xI8" | "unpack4xU8" | "dot4I8Packed" | "dot4U8Packed" | "transformNormalByViewMatrix" | "transformNormalByInverseViewMatrix" | "bitcast" | "triNoise3D" | "incrementBefore" | "decrementBefore" | "incrementAfter" | "decrementAfter" | "parabola" | "pcurve" | "sinc" | "groundedSkybox" | "rNoise" | "taaJitter" | "softParticleFade" | "specularBRDF" | "cbrt" | "reciprocal" | "pow2" | "pow3" | "pow4" | "lengthSq" | "rand" | "bayer" | "voronoiNoise" | "mixElement" | "stepElement" | "smoothstepElement" | "PI" | "TWO_PI" | "HALF_PI" | "EPSILON" | "INFINITY" | "cameraNear" | "cameraFar" | "reflectVector" | "reflectView" | "refractVector" | "refractView" | "viewportTexture" | "modelWorldMatrixInverse" | "modelDirection" | "objectPosition" | "objectScale" | "objectDirection" | "objectWorldMatrix" | "bitangentGeometry" | "morphReference" | "modelPosition" | "modelScale" | "cameraProjectionMatrixInverse" | "cameraNormalMatrix" | "positionView" | "positionViewDirection" | "positionWorldDirection" | "positionGeometry" | "normalView" | "normalGeometry" | "screenUV" | "viewportCoordinate" | "viewportSize" | "fragmentDepth" | "cameraDepth" | "faceDirection" | "outputStruct" | "defineFunction" | "triplanarTexture" | "bypass" | "isolate" | "Break" | "Continue" | "Discard" | "Return" | "varyingProperty" | "Var" | "Const" | "equirectUV" | "pmremTexture" | "shapeCircle" | "rangeFogFactor" | "densityFogFactor" | "exponentialHeightFogFactor" | "glslFn" | "wgslFn" | "LTC_Uv" | "LTC_ClippedSphereFormFactor" | "LTC_EdgeVectorFormFactor" | "LTC_Evaluate" | "LTC_Evaluate_Volume" | "EON_DirectionalAlbedo" | "js" | "toonOutlinePass" | "viewportDepthTexture" | "viewportLinearDepth" | "viewportMipTexture" | "viewportSharedTexture" | "perspectiveDepthToViewZ" | "orthographicDepthToViewZ" | "viewZToPerspectiveDepth" | "viewZToOrthographicDepth" | "viewZToReversedPerspectiveDepth" | "viewZToReversedOrthographicDepth" | "linearDepth" | "cdl" | "directionToFaceDirection" | "negateOnBackSide" | "workingLuminanceCoefficients" | "colorSpaceToWorking" | "workingToColorSpace" | "convertColorSpace" | "logarithmicDepthToViewZ" | "viewZToLogarithmicDepth" | "projectionDepth" | "toneMappingExposure" | "screenDPR" | "viewportOpaqueMipTexture" | "passTexture" | "tangentLocal" | "bitangentLocal" | "tangentView" | "bitangentView" | "TBNViewMatrix" | "remap" | "remapClamp" | "rotateUV" | "oscSine" | "oscSquare" | "oscTriangle" | "oscSawtooth" | "checker" | "matcapUV" | "spritesheetUV" | "posterize" | "Switch" | "sRGBTransferOETF" | "sRGBTransferEOTF" | "unpremultiplyAlpha" | "linearToneMapping" | "reinhardToneMapping" | "cineonToneMapping" | "acesFilmicToneMapping" | "agxToneMapping" | "neutralToneMapping" | "blendBurn" | "blendDodge" | "blendScreen" | "blendOverlay" | "tangentWorld" | "bitangentWorld" | "colorPrimaries" | "renderOutput" | "workgroupArray" | "storageStore" | "atomicResult" | "workgroupBarrier" | "storageBarrier" | "textureBarrier" | "clusteredLights" | "clusterDiagnostics" | "shadowPositionWorld" | "getDistanceAttenuation" | "BasicShadowFilter" | "PCFShadowFilter" | "BasicPointShadowFilter" | "PointShadowFilter" | "VSMShadowFilter" | "cascadeVisibility" | "directPointLight" | "lightingContext" | "mx_add" | "mx_subtract" | "mx_multiply" | "mx_divide" | "mx_modulo" | "mx_power" | "mx_safepower" | "mx_atan2" | "mx_contrast" | "mx_invert" | "mx_ifgreater" | "mx_ifgreatereq" | "mx_ifequal" | "mx_timer" | "mx_frame" | "mx_separate" | "mx_rgbtohsv" | "mx_hsvtorgb" | "mx_srgb_texture_to_lin_rec709" | "mx_rotate2d" | "mx_rotate3d" | "mx_transform_uv" | "mx_place2d" | "mx_ramplr" | "mx_ramptb" | "mx_ramp4" | "mx_smoothstep" | "mx_aastep" | "mx_splitlr" | "mx_splittb" | "mx_heighttonormal" | "mx_noise_float" | "mx_noise_vec3" | "mx_noise_vec4" | "mx_cell_noise_float" | "mx_cell_noise_vec3" | "mx_fractal_noise_float_2d" | "mx_fractal_noise_float" | "mx_fractal_noise_vec2" | "mx_fractal_noise_vec3" | "mx_fractal_noise_vec4" | "mx_worley_noise_float" | "mx_worley_noise_float_2d" | "mx_worley_noise_float_3d" | "mx_worley_noise_vec2" | "mx_worley_noise_vec3" | "mx_worley_noise_vec3_style" | "mx_unifiednoise2d" | "mx_unifiednoise3d" | "D_GGX" | "D_GGX_Anisotropic" | "V_GGX_SmithCorrelated" | "V_GGX_SmithCorrelated_Anisotropic" | "F_Schlick" | "Schlick_to_F0" | "BRDF_GGX" | "BRDF_Lambert" | "BRDF_Sheen" | "BRDF_EON" | "createOperationRegistry" | "hexTileSample")[], "cubeTexture", "texture3D", "textureSize", "textureLoad", "overloadingFn"];
 /** Nested contexts inherit properties. Rebinding an inherited key shadows it only in that context. */
 interface GraphContext {
     property(name: string, input?: TslInput): TslNode;
@@ -1071658,7 +1073683,7 @@ declare const tslCore: {
     evaluate: typeof evaluateTsl;
     /** Aura3D 6.4.2 — Portable 3-tap Neyret/MaterialX stochastic hex-tiling TSL sampler (`vec4`). */
     hexTileSample: (tex: unknown, uvInput?: TslInput | undefined, options?: import("./hexTileSample.js").AuraHexTileSampleOptions | undefined) => ReturnType<typeof tslHexTileSample>;
-    supportedNames: readonly ["positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "time", "cameraPosition", "uniform", "uniformCell", "uniformArray", "texture", "waterRefraction", "color", "float", "int", "bool", "vec2", "vec3", "vec4", "add", "sub", "mul", "div", "mod", "mix", "smoothstep", "clamp", "pow", "abs", "min", "max", "dot", "cross", "normalize", "length", "distance", "sin", "cos", "tan", "fract", "floor", "ceil", "sign", "sqrt", "exp", "log", "step", "atan2", "saturate", "oneMinus", "negate", "select", "lessThan", "greaterThan", "lessThanEqual", "greaterThanEqual", "equal", "notEqual", "and", "or", "not", "translator", "Fn", "If", "Loop", "floatBitsToInt", "intBitsToFloat", ...("shadow" | "ambientOcclusion" | "cache" | "increment" | "decrement" | "toneMapping" | "uint" | "array" | "luminance" | "storage" | "depth" | "uv3" | "equals" | "transformDirection" | "inverse" | "range" | "all" | "skinning" | "viewport" | "context" | "mat4" | "premultiplyAlpha" | "blendColor" | "code" | "output" | "difference" | "hue" | "saturation" | "xor" | "round" | "glsl" | "wgsl" | "expression" | "exp2" | "pass" | "struct" | "lights" | "fog" | "normalMap" | "any" | "storageLoad" | "call" | "noise" | "lightProbeGrid" | "dFdx" | "dFdy" | "modInt" | "bitAnd" | "bitOr" | "bitXor" | "shiftLeft" | "shiftRight" | "bitNot" | "hash" | "compute" | "mat3" | "bvec3" | "bvec4" | "bvec2" | "ivec3" | "ivec4" | "ivec2" | "uvec3" | "uvec4" | "uvec2" | "mat2" | "mat3x4" | "mat3x2" | "mat4x3" | "mat4x2" | "mat2x3" | "mat2x4" | "asin" | "acos" | "sinh" | "cosh" | "tanh" | "radians" | "degrees" | "log2" | "inverseSqrt" | "inversesqrt" | "trunc" | "fwidth" | "transpose" | "reflect" | "faceForward" | "faceforward" | "atan" | "determinant" | "refract" | "floatBitsToUint" | "uintBitsToFloat" | "sceneLightCount" | "sceneAmbient" | "sceneDiffuse" | "sceneSpecular" | "instanceIndex" | "viewportUV" | "atomicStore" | "atomicLoad" | "atomicAdd" | "atomicSub" | "atomicMax" | "atomicMin" | "atomicAnd" | "atomicOr" | "atomicXor" | "atomicExchange" | "atomicCompareExchangeWeak" | "textureStore" | "varying" | "vertexIndex" | "instanceMatrix" | "instanceColor" | "sceneLight" | "grayscale" | "vibrance" | "raymarch" | "pointShadow" | "frameContext" | "gain" | "cameraWorldMatrix" | "cameraViewMatrix" | "depthPass" | "mrt" | "vertexColor" | "property" | "modelViewProjection" | "rotate" | "storageTexture" | "curlNoise" | "bumpMap" | "modelViewMatrix" | "materialColor" | "materialOpacity" | "materialEmissive" | "materialRoughness" | "materialMetalness" | "materialNormal" | "materialAO" | "materialIOR" | "materialSpecularIntensity" | "materialSpecularColor" | "materialClearcoat" | "materialClearcoatRoughness" | "materialSheen" | "materialSheenRoughness" | "materialIridescence" | "materialIridescenceIOR" | "materialIridescenceThickness" | "materialAnisotropy" | "materialTransmission" | "materialThickness" | "materialAttenuationDistance" | "materialAttenuationColor" | "materialDispersion" | "materialShininess" | "materialSpecular" | "modelWorldMatrix" | "modelNormalMatrix" | "cameraProjectionMatrix" | "screenCoordinate" | "screenSize" | "frontFacing" | "tangentGeometry" | "asinh" | "acosh" | "atanh" | "packHalf2x16" | "unpackHalf2x16" | "packSnorm2x16" | "unpackSnorm2x16" | "packUnorm2x16" | "unpackUnorm2x16" | "packUnorm4x8" | "unpackUnorm4x8" | "packSnorm4x8" | "unpackSnorm4x8" | "countOneBits" | "countLeadingZeros" | "countTrailingZeros" | "PI2" | "pack4xI8" | "pack4xI8Clamp" | "pack4xU8" | "pack4xU8Clamp" | "unpack4xI8" | "unpack4xU8" | "dot4I8Packed" | "dot4U8Packed" | "transformNormalByViewMatrix" | "transformNormalByInverseViewMatrix" | "bitcast" | "triNoise3D" | "incrementBefore" | "decrementBefore" | "incrementAfter" | "decrementAfter" | "parabola" | "pcurve" | "sinc" | "groundedSkybox" | "rNoise" | "taaJitter" | "softParticleFade" | "specularBRDF" | "cbrt" | "reciprocal" | "pow2" | "pow3" | "pow4" | "lengthSq" | "rand" | "bayer" | "voronoiNoise" | "mixElement" | "stepElement" | "smoothstepElement" | "PI" | "TWO_PI" | "HALF_PI" | "EPSILON" | "INFINITY" | "cameraNear" | "cameraFar" | "reflectVector" | "reflectView" | "refractVector" | "refractView" | "viewportTexture" | "modelWorldMatrixInverse" | "modelDirection" | "objectPosition" | "objectScale" | "objectDirection" | "objectWorldMatrix" | "bitangentGeometry" | "morphReference" | "modelPosition" | "modelScale" | "cameraProjectionMatrixInverse" | "cameraNormalMatrix" | "positionView" | "positionViewDirection" | "positionWorldDirection" | "positionGeometry" | "normalView" | "normalGeometry" | "screenUV" | "viewportCoordinate" | "viewportSize" | "fragmentDepth" | "cameraDepth" | "faceDirection" | "outputStruct" | "defineFunction" | "triplanarTexture" | "bypass" | "isolate" | "Break" | "Continue" | "Discard" | "Return" | "varyingProperty" | "Var" | "Const" | "equirectUV" | "pmremTexture" | "shapeCircle" | "rangeFogFactor" | "densityFogFactor" | "exponentialHeightFogFactor" | "glslFn" | "wgslFn" | "LTC_Uv" | "LTC_ClippedSphereFormFactor" | "LTC_EdgeVectorFormFactor" | "LTC_Evaluate" | "LTC_Evaluate_Volume" | "EON_DirectionalAlbedo" | "js" | "toonOutlinePass" | "viewportDepthTexture" | "viewportLinearDepth" | "viewportMipTexture" | "viewportSharedTexture" | "perspectiveDepthToViewZ" | "orthographicDepthToViewZ" | "viewZToPerspectiveDepth" | "viewZToOrthographicDepth" | "viewZToReversedPerspectiveDepth" | "viewZToReversedOrthographicDepth" | "linearDepth" | "cdl" | "directionToFaceDirection" | "negateOnBackSide" | "workingLuminanceCoefficients" | "colorSpaceToWorking" | "workingToColorSpace" | "convertColorSpace" | "logarithmicDepthToViewZ" | "viewZToLogarithmicDepth" | "projectionDepth" | "toneMappingExposure" | "screenDPR" | "viewportOpaqueMipTexture" | "passTexture" | "tangentLocal" | "bitangentLocal" | "tangentView" | "bitangentView" | "TBNViewMatrix" | "remap" | "remapClamp" | "rotateUV" | "oscSine" | "oscSquare" | "oscTriangle" | "oscSawtooth" | "checker" | "matcapUV" | "spritesheetUV" | "posterize" | "Switch" | "sRGBTransferOETF" | "sRGBTransferEOTF" | "unpremultiplyAlpha" | "linearToneMapping" | "reinhardToneMapping" | "cineonToneMapping" | "acesFilmicToneMapping" | "agxToneMapping" | "neutralToneMapping" | "blendBurn" | "blendDodge" | "blendScreen" | "blendOverlay" | "tangentWorld" | "bitangentWorld" | "colorPrimaries" | "renderOutput" | "workgroupArray" | "storageStore" | "atomicResult" | "workgroupBarrier" | "storageBarrier" | "textureBarrier" | "clusteredLights" | "clusterDiagnostics" | "shadowPositionWorld" | "getDistanceAttenuation" | "BasicShadowFilter" | "PCFShadowFilter" | "BasicPointShadowFilter" | "PointShadowFilter" | "VSMShadowFilter" | "cascadeVisibility" | "directPointLight" | "lightingContext" | "mx_add" | "mx_subtract" | "mx_multiply" | "mx_divide" | "mx_modulo" | "mx_power" | "mx_safepower" | "mx_atan2" | "mx_contrast" | "mx_invert" | "mx_ifgreater" | "mx_ifgreatereq" | "mx_ifequal" | "mx_timer" | "mx_frame" | "mx_separate" | "mx_rgbtohsv" | "mx_hsvtorgb" | "mx_srgb_texture_to_lin_rec709" | "mx_rotate2d" | "mx_rotate3d" | "mx_transform_uv" | "mx_place2d" | "mx_ramplr" | "mx_ramptb" | "mx_ramp4" | "mx_smoothstep" | "mx_aastep" | "mx_splitlr" | "mx_splittb" | "mx_heighttonormal" | "mx_noise_float" | "mx_noise_vec3" | "mx_noise_vec4" | "mx_cell_noise_float" | "mx_cell_noise_vec3" | "mx_fractal_noise_float_2d" | "mx_fractal_noise_float" | "mx_fractal_noise_vec2" | "mx_fractal_noise_vec3" | "mx_fractal_noise_vec4" | "mx_worley_noise_float" | "mx_worley_noise_float_2d" | "mx_worley_noise_float_3d" | "mx_worley_noise_vec2" | "mx_worley_noise_vec3" | "mx_worley_noise_vec3_style" | "mx_unifiednoise2d" | "mx_unifiednoise3d" | "D_GGX" | "D_GGX_Anisotropic" | "V_GGX_SmithCorrelated" | "V_GGX_SmithCorrelated_Anisotropic" | "F_Schlick" | "Schlick_to_F0" | "BRDF_GGX" | "BRDF_Lambert" | "BRDF_Sheen" | "BRDF_EON" | "createOperationRegistry" | "hexTileSample")[], "cubeTexture", "texture3D", "textureSize", "textureLoad", "overloadingFn"];
+    supportedNames: readonly ["positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "time", "cameraPosition", "uniform", "uniformCell", "uniformArray", "texture", "waterRefraction", "color", "float", "int", "bool", "vec2", "vec3", "vec4", "add", "sub", "mul", "div", "mod", "mix", "smoothstep", "clamp", "pow", "abs", "min", "max", "dot", "cross", "normalize", "length", "distance", "sin", "cos", "tan", "fract", "floor", "ceil", "sign", "sqrt", "exp", "log", "step", "atan2", "saturate", "oneMinus", "negate", "select", "lessThan", "greaterThan", "lessThanEqual", "greaterThanEqual", "equal", "notEqual", "and", "or", "not", "translator", "Fn", "If", "Loop", "floatBitsToInt", "intBitsToFloat", ...("shadow" | "ambientOcclusion" | "cache" | "increment" | "decrement" | "toneMapping" | "uint" | "array" | "luminance" | "storage" | "depth" | "uv3" | "equals" | "transformDirection" | "inverse" | "range" | "all" | "skinning" | "viewport" | "context" | "wgsl" | "glsl" | "mat4" | "premultiplyAlpha" | "blendColor" | "code" | "output" | "difference" | "hue" | "saturation" | "xor" | "round" | "expression" | "exp2" | "pass" | "struct" | "lights" | "fog" | "normalMap" | "any" | "storageLoad" | "call" | "noise" | "lightProbeGrid" | "dFdx" | "dFdy" | "modInt" | "bitAnd" | "bitOr" | "bitXor" | "shiftLeft" | "shiftRight" | "bitNot" | "hash" | "compute" | "mat3" | "bvec3" | "bvec4" | "bvec2" | "ivec3" | "ivec4" | "ivec2" | "uvec3" | "uvec4" | "uvec2" | "mat2" | "mat3x4" | "mat3x2" | "mat4x3" | "mat4x2" | "mat2x3" | "mat2x4" | "asin" | "acos" | "sinh" | "cosh" | "tanh" | "radians" | "degrees" | "log2" | "inverseSqrt" | "inversesqrt" | "trunc" | "fwidth" | "transpose" | "reflect" | "faceForward" | "faceforward" | "atan" | "determinant" | "refract" | "floatBitsToUint" | "uintBitsToFloat" | "sceneLightCount" | "sceneAmbient" | "sceneDiffuse" | "sceneSpecular" | "instanceIndex" | "viewportUV" | "atomicStore" | "atomicLoad" | "atomicAdd" | "atomicSub" | "atomicMax" | "atomicMin" | "atomicAnd" | "atomicOr" | "atomicXor" | "atomicExchange" | "atomicCompareExchangeWeak" | "textureStore" | "varying" | "vertexIndex" | "instanceMatrix" | "instanceColor" | "sceneLight" | "grayscale" | "vibrance" | "raymarch" | "pointShadow" | "frameContext" | "gain" | "cameraWorldMatrix" | "cameraViewMatrix" | "depthPass" | "mrt" | "vertexColor" | "property" | "modelViewProjection" | "rotate" | "storageTexture" | "curlNoise" | "bumpMap" | "modelViewMatrix" | "materialColor" | "materialOpacity" | "materialEmissive" | "materialRoughness" | "materialMetalness" | "materialNormal" | "materialAO" | "materialIOR" | "materialSpecularIntensity" | "materialSpecularColor" | "materialClearcoat" | "materialClearcoatRoughness" | "materialSheen" | "materialSheenRoughness" | "materialIridescence" | "materialIridescenceIOR" | "materialIridescenceThickness" | "materialAnisotropy" | "materialTransmission" | "materialThickness" | "materialAttenuationDistance" | "materialAttenuationColor" | "materialDispersion" | "materialShininess" | "materialSpecular" | "modelWorldMatrix" | "modelNormalMatrix" | "cameraProjectionMatrix" | "screenCoordinate" | "screenSize" | "frontFacing" | "tangentGeometry" | "asinh" | "acosh" | "atanh" | "packHalf2x16" | "unpackHalf2x16" | "packSnorm2x16" | "unpackSnorm2x16" | "packUnorm2x16" | "unpackUnorm2x16" | "packUnorm4x8" | "unpackUnorm4x8" | "packSnorm4x8" | "unpackSnorm4x8" | "countOneBits" | "countLeadingZeros" | "countTrailingZeros" | "PI2" | "pack4xI8" | "pack4xI8Clamp" | "pack4xU8" | "pack4xU8Clamp" | "unpack4xI8" | "unpack4xU8" | "dot4I8Packed" | "dot4U8Packed" | "transformNormalByViewMatrix" | "transformNormalByInverseViewMatrix" | "bitcast" | "triNoise3D" | "incrementBefore" | "decrementBefore" | "incrementAfter" | "decrementAfter" | "parabola" | "pcurve" | "sinc" | "groundedSkybox" | "rNoise" | "taaJitter" | "softParticleFade" | "specularBRDF" | "cbrt" | "reciprocal" | "pow2" | "pow3" | "pow4" | "lengthSq" | "rand" | "bayer" | "voronoiNoise" | "mixElement" | "stepElement" | "smoothstepElement" | "PI" | "TWO_PI" | "HALF_PI" | "EPSILON" | "INFINITY" | "cameraNear" | "cameraFar" | "reflectVector" | "reflectView" | "refractVector" | "refractView" | "viewportTexture" | "modelWorldMatrixInverse" | "modelDirection" | "objectPosition" | "objectScale" | "objectDirection" | "objectWorldMatrix" | "bitangentGeometry" | "morphReference" | "modelPosition" | "modelScale" | "cameraProjectionMatrixInverse" | "cameraNormalMatrix" | "positionView" | "positionViewDirection" | "positionWorldDirection" | "positionGeometry" | "normalView" | "normalGeometry" | "screenUV" | "viewportCoordinate" | "viewportSize" | "fragmentDepth" | "cameraDepth" | "faceDirection" | "outputStruct" | "defineFunction" | "triplanarTexture" | "bypass" | "isolate" | "Break" | "Continue" | "Discard" | "Return" | "varyingProperty" | "Var" | "Const" | "equirectUV" | "pmremTexture" | "shapeCircle" | "rangeFogFactor" | "densityFogFactor" | "exponentialHeightFogFactor" | "glslFn" | "wgslFn" | "LTC_Uv" | "LTC_ClippedSphereFormFactor" | "LTC_EdgeVectorFormFactor" | "LTC_Evaluate" | "LTC_Evaluate_Volume" | "EON_DirectionalAlbedo" | "js" | "toonOutlinePass" | "viewportDepthTexture" | "viewportLinearDepth" | "viewportMipTexture" | "viewportSharedTexture" | "perspectiveDepthToViewZ" | "orthographicDepthToViewZ" | "viewZToPerspectiveDepth" | "viewZToOrthographicDepth" | "viewZToReversedPerspectiveDepth" | "viewZToReversedOrthographicDepth" | "linearDepth" | "cdl" | "directionToFaceDirection" | "negateOnBackSide" | "workingLuminanceCoefficients" | "colorSpaceToWorking" | "workingToColorSpace" | "convertColorSpace" | "logarithmicDepthToViewZ" | "viewZToLogarithmicDepth" | "projectionDepth" | "toneMappingExposure" | "screenDPR" | "viewportOpaqueMipTexture" | "passTexture" | "tangentLocal" | "bitangentLocal" | "tangentView" | "bitangentView" | "TBNViewMatrix" | "remap" | "remapClamp" | "rotateUV" | "oscSine" | "oscSquare" | "oscTriangle" | "oscSawtooth" | "checker" | "matcapUV" | "spritesheetUV" | "posterize" | "Switch" | "sRGBTransferOETF" | "sRGBTransferEOTF" | "unpremultiplyAlpha" | "linearToneMapping" | "reinhardToneMapping" | "cineonToneMapping" | "acesFilmicToneMapping" | "agxToneMapping" | "neutralToneMapping" | "blendBurn" | "blendDodge" | "blendScreen" | "blendOverlay" | "tangentWorld" | "bitangentWorld" | "colorPrimaries" | "renderOutput" | "workgroupArray" | "storageStore" | "atomicResult" | "workgroupBarrier" | "storageBarrier" | "textureBarrier" | "clusteredLights" | "clusterDiagnostics" | "shadowPositionWorld" | "getDistanceAttenuation" | "BasicShadowFilter" | "PCFShadowFilter" | "BasicPointShadowFilter" | "PointShadowFilter" | "VSMShadowFilter" | "cascadeVisibility" | "directPointLight" | "lightingContext" | "mx_add" | "mx_subtract" | "mx_multiply" | "mx_divide" | "mx_modulo" | "mx_power" | "mx_safepower" | "mx_atan2" | "mx_contrast" | "mx_invert" | "mx_ifgreater" | "mx_ifgreatereq" | "mx_ifequal" | "mx_timer" | "mx_frame" | "mx_separate" | "mx_rgbtohsv" | "mx_hsvtorgb" | "mx_srgb_texture_to_lin_rec709" | "mx_rotate2d" | "mx_rotate3d" | "mx_transform_uv" | "mx_place2d" | "mx_ramplr" | "mx_ramptb" | "mx_ramp4" | "mx_smoothstep" | "mx_aastep" | "mx_splitlr" | "mx_splittb" | "mx_heighttonormal" | "mx_noise_float" | "mx_noise_vec3" | "mx_noise_vec4" | "mx_cell_noise_float" | "mx_cell_noise_vec3" | "mx_fractal_noise_float_2d" | "mx_fractal_noise_float" | "mx_fractal_noise_vec2" | "mx_fractal_noise_vec3" | "mx_fractal_noise_vec4" | "mx_worley_noise_float" | "mx_worley_noise_float_2d" | "mx_worley_noise_float_3d" | "mx_worley_noise_vec2" | "mx_worley_noise_vec3" | "mx_worley_noise_vec3_style" | "mx_unifiednoise2d" | "mx_unifiednoise3d" | "D_GGX" | "D_GGX_Anisotropic" | "V_GGX_SmithCorrelated" | "V_GGX_SmithCorrelated_Anisotropic" | "F_Schlick" | "Schlick_to_F0" | "BRDF_GGX" | "BRDF_Lambert" | "BRDF_Sheen" | "BRDF_EON" | "createOperationRegistry" | "hexTileSample")[], "cubeTexture", "texture3D", "textureSize", "textureLoad", "overloadingFn"];
     sceneLightCount: TslNode;
     clusteredLights(maximum: number, response: (light: ReturnType<(slot: number) => {
         readonly direction: TslNode;
@@ -1072603,8 +1074628,9 @@ export declare const shadows: {
     readonly contact: typeof unifiedContactShadow;
     /**
      * Virtual shadow maps for the sun: a page-snapped camera clipmap rendered page by page where receivers need it.
-     * For large, mostly still scenes. Each moving caster redraws the pages it touches on every level, so with many moving
-     * or animated casters it is slower than the default cascades. `enabled: false` keeps the node and uses the cascades.
+     * Each moving caster redraws only the pages it touches, once per level, and the coarse levels refresh moving casters
+     * every few frames. Add the builder itself to the scene or to a running app (`app.nodes.add`); its `postPass` only
+     * copies the frame. `enabled: false` keeps the node and uses the cascades.
      */
     readonly vsm: typeof shadowsVsm;
     /** Local-light (spot, point, rect) shadow atlas budget and tile sizes; over-budget lights are reported. */
@@ -1081790,8 +1083816,8 @@ export declare function emitAiActivity(detail: PresentationActivityInput): void;
 
 ## @aura3d/engine/v5/internal
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=35629a4f047b11d5a59681b881d52753aacd65308a4169642ff329d33e22893d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/engine@6.5.2#contents-sha256=5e049e4aefc67565de3d674ba670e07c0bd540a7d0b28b3e9704a8524b2fbda9`
 
 ### Export conditions
 
@@ -1088725,8 +1090751,8 @@ export declare function createGameAppRuntime<TApp extends AuraAppHandle>(app: TA
 
 ## @aura3d/engine/v5/math/hull
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=35629a4f047b11d5a59681b881d52753aacd65308a4169642ff329d33e22893d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/engine@6.5.2#contents-sha256=5e049e4aefc67565de3d674ba670e07c0bd540a7d0b28b3e9704a8524b2fbda9`
 
 ### Export conditions
 
@@ -1089413,8 +1091439,8 @@ export declare class ConvexHull {
 
 ## @aura3d/engine/worker
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=35629a4f047b11d5a59681b881d52753aacd65308a4169642ff329d33e22893d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/engine@6.5.2#contents-sha256=5e049e4aefc67565de3d674ba670e07c0bd540a7d0b28b3e9704a8524b2fbda9`
 
 ### Export conditions
 
@@ -1089723,6 +1091749,11 @@ export declare function validateWorkerSceneGroups(scene: AuraSceneSnapshot): voi
 export declare function collectWorkerRendererGlobals(source?: object): Record<string, string | number | boolean> | undefined;
 /** Worker side of {@link collectWorkerRendererGlobals}; a switch the worker already defines is left alone. */
 export declare function installWorkerRendererGlobals(globals: unknown, target?: object): void;
+/**
+ * The renderer reads page switches from `location.search` (`?diag=1`, quality and render-path flags) and resolves relative
+ * asset URLs against `location.href`. In a worker those name the worker script, so the page's URL replaces them.
+ */
+export declare function installWorkerPageLocation(pageUrl: unknown, target?: object): void;
 /** A live 2D image source whose pixels the host can read back (canvas, image, bitmap); never a video. */
 export declare function isWorkerReadableImageTexture(texture: Texture): boolean;
 /**
@@ -1089732,6 +1091763,8 @@ export declare function isWorkerReadableImageTexture(texture: Texture): boolean;
  * differently from its texture, or no 2D canvas in this realm).
  */
 export declare function readWorkerImageTexturePixels(texture: Texture): Uint8ClampedArray | undefined;
+/** Page side: a node for `nodes.add()`, made portable like the nodes of a scene. */
+export declare function portableNode(node: AuraSceneSnapshot["nodes"][number]): AuraSceneSnapshot["nodes"][number];
 /** Worker-side image texture rebuilt from a host canvas snapshot; host repaints write into `write`. */
 interface WorkerCanvasTexture {
     readonly hostId: string;
@@ -1089806,6 +1091839,8 @@ export declare class AuraWorkerError extends Error {
 
 ```ts
 export declare function markWorkerCanvasTransferAttempted(canvas: object): void;
+/** Worker side: the worker owns this canvas, so its app may mount on it. */
+export declare function adoptWorkerCanvas(canvas: object): void;
 export declare function workerCanvasTransferAttempted(canvas: HTMLCanvasElement | OffscreenCanvas): boolean;
 export declare function recordWorkerCanvasCssSize(canvas: object, size: {
     readonly width: number;
@@ -1089815,6 +1091850,19 @@ export declare function readWorkerCanvasCssSize(canvas: object): {
     readonly width: number;
     readonly height: number;
 } | undefined;
+/**
+ * Worker side: the CSS size and device pixel ratio the page last reported for a canvas a worker owns. An OffscreenCanvas
+ * has no layout, so the frame loop measures this instead of the DOM and sizes the backing store from it.
+ */
+export interface WorkerHostSize {
+    readonly width: number;
+    readonly height: number;
+    readonly pixelRatio: number;
+}
+export declare function readWorkerHostSize(canvas: object): WorkerHostSize | undefined;
+/** Record a size reported by the page and re-run the frame loop's sizing for that canvas. */
+export declare function publishWorkerHostSize(canvas: object, size: WorkerHostSize): void;
+export declare function onWorkerHostSize(canvas: object, listener: () => void): () => void;
 //# sourceMappingURL=workerCanvasState.d.ts.map
 ```
 
@@ -1090144,6 +1092192,7 @@ export interface AuraWorkerHostEndpoint {
  * worker. Kept free of registry/query imports so the worker entry stays small.
  */
 import type { AuraRuntimeNodeRegistry, AuraSceneNode, AuraSceneSnapshot } from "../nodes/types.js";
+import { type WorkerAppCall, type WorkerNodePatchOp } from "./workerInternalProtocol.js";
 import { type BatchedMeshStateSnapshot } from "../nodes/batchedState.js";
 /**
  * Function-valued node-handle extension members (for example prd09
@@ -1090221,16 +1092270,28 @@ export declare const WORKER_HOST_READS: Set<string>;
  */
 export declare function markWorkerOwnedBuffer(buffer: ArrayBufferLike | undefined): void;
 /** Collect unique patch-owned `ArrayBuffer`s safe to pass in the `postMessage` transfer list. */
-export declare function collectWorkerPatchTransferables(ops: readonly AuraWorkerNodePatchOp[]): Transferable[];
+export declare function collectWorkerPatchTransferables(ops: readonly WorkerNodePatchOp[]): Transferable[];
 /** Absolute writes: a later op with the same key makes an earlier one redundant. */
-export declare function coalesceKey(op: AuraWorkerNodePatchOp): string | undefined;
+export declare function coalesceKey(op: WorkerNodePatchOp): string | undefined;
 /**
  * Worker side: replay ops on the registry the renderer reads. Every op is
  * attempted; the first failure is rethrown (recoverable) after the rest ran,
  * so one stale id does not drop a whole frame of movement.
  */
-export declare function applyWorkerNodePatch(registry: AuraRuntimeNodeRegistry | undefined, scene: AuraSceneSnapshot | undefined, ops: readonly AuraWorkerNodePatchOp[], textures?: (id: string) => AuraWorkerPatchTextureTarget | undefined, appCall?: (call: AuraWorkerAppCall, args: readonly unknown[]) => void, handleStructure?: (registry: AuraRuntimeNodeRegistry, op: Extract<AuraWorkerNodePatchOp, {
+export declare function applyWorkerNodePatch(registry: AuraRuntimeNodeRegistry | undefined, scene: AuraSceneSnapshot | undefined, ops: readonly WorkerNodePatchOp[], textures?: (id: string) => AuraWorkerPatchTextureTarget | undefined, appCall?: (call: WorkerAppCall, args: readonly unknown[]) => void, handleStructure?: (registry: AuraRuntimeNodeRegistry, op: Extract<WorkerNodePatchOp, {
     structural: string;
+}>) => boolean, 
+/** Scene data outside the registry: material uniforms, world records and the camera of an app-backed renderer. */
+handleData?: (op: Extract<WorkerNodePatchOp, {
+    uniforms: number;
+} | {
+    record: string;
+} | {
+    model: string;
+} | {
+    renderSource: unknown;
+} | {
+    camera: AuraSceneSnapshot["camera"];
 }>) => boolean): number;
 //# sourceMappingURL=workerPatch.d.ts.map
 ```
@@ -1090399,8 +1092460,8 @@ export declare function createWorkerFrameScheduler<Input>(options: WorkerFrameSc
 
 ## @aura3d/engine/workflows
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=35629a4f047b11d5a59681b881d52753aacd65308a4169642ff329d33e22893d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/engine@6.5.2#contents-sha256=5e049e4aefc67565de3d674ba670e07c0bd540a7d0b28b3e9704a8524b2fbda9`
 
 ### Export conditions
 
@@ -1090857,8 +1092918,8 @@ export declare function createWorkflowDiagnosticsSummary(): WorkflowDiagnosticsS
 
 ## @aura3d/input
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/input@6.5.1#contents-sha256=036ffd47b6fff486a9f731f56c32e6e9ff2dcd06fdd1cdfc3cf1655deb723b2f`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/input@6.5.2#contents-sha256=c94f6f994fbef67d489e4c8e13d4e4d7a5221e1abe8af7ca6c4d6a2c0003ae9d`
 
 ### Export conditions
 
@@ -1092157,8 +1094218,8 @@ export type { Gesture } from "./GestureRecognizer.js";
 
 ## @aura3d/math
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/math@6.5.1#contents-sha256=ec64797fc71523d4441081f8a5ba6b01634d48ad66505e29c10250de439e21b4`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/math@6.5.2#contents-sha256=4462c57048d7272faad2e290d4363b994aae69b38b5ce01a5d69550b17a3d4eb`
 
 ### Export conditions
 
@@ -1095106,8 +1097167,8 @@ export declare class NURBSVolume {
 
 ## @aura3d/math/three
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/math@6.5.1#contents-sha256=ec64797fc71523d4441081f8a5ba6b01634d48ad66505e29c10250de439e21b4`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/math@6.5.2#contents-sha256=4462c57048d7272faad2e290d4363b994aae69b38b5ce01a5d69550b17a3d4eb`
 
 ### Export conditions
 
@@ -1097645,8 +1099706,8 @@ export {};
 
 ## @aura3d/mcp
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/mcp@6.5.1#contents-sha256=3bd8c689fad6be5c2e9d235f761ebc7bb0aba62a1e7e055b7d31554391c4a5d5`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/mcp@6.5.2#contents-sha256=a0b9a5300e0d6e568090fd041ac3b06f0705317da14339fe256980ebf2a533f8`
 
 ### Export conditions
 
@@ -1098161,8 +1100222,8 @@ export declare function runProfileScene(options: ProfileSceneOptions): Promise<P
 
 ## @aura3d/navigation-recast
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/navigation-recast@6.5.1#contents-sha256=e9558bf2899ecfb3878b00ea767e418506e2bcd4a0b443455ee27afe3c55f086`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/navigation-recast@6.5.2#contents-sha256=d09ed0ad9c32cfd1adcf416a7fe9f34f887263ebbb67e5626cc245806a6547b9`
 
 ### Export conditions
 
@@ -1098292,8 +1100353,8 @@ export declare function createRecastNavigation({ moduleLoader, generatorLoader }
 
 ## @aura3d/physics
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/physics@6.5.1#contents-sha256=73e06264e529700ad966d0deb2222572e0f7bd9a4c4e53fad2d0cb8f73d7052d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/physics@6.5.2#contents-sha256=39f07f3709e1da60329350e3dfcc8e2b7ca5e5e2510654f50315b4d36bcbba32`
 
 ### Export conditions
 
@@ -1100236,6 +1102297,7 @@ export type PhysicsSnapshot = {
     readonly stats: PhysicsStepStats;
 };
 export declare class PhysicsWorld {
+    #private;
     readonly gravity: [number, number, number];
     readonly fixedDelta: number;
     private readonly solverIterations;
@@ -1100327,6 +1102389,13 @@ export declare class PhysicsWorld {
     private createRapierJoint;
     private synchronizeRapierJoints;
     private stepProduction;
+    /**
+     * A body moved and put to sleep stays asleep where it was put. The solver wakes a body whose contacts end, and here
+     * they end only because it was moved away: it would fall from its new place, and once falling freely it never sleeps
+     * again and its speed sets the substep count of every later step. A moving body touching it at the new place still
+     * wakes it. Returns whether the solver had woken the body.
+     */
+    private keepParkedBodyAsleep;
     private planContinuousCollisionStep;
     private earliestTimeOfImpact;
     private assertContinuousCollisionPlan;
@@ -1103046,8 +1105115,8 @@ export declare class PacejkaVehicleController {
 
 ## @aura3d/physics-rapier
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/physics-rapier@6.5.1#contents-sha256=b9b2f7536af8d981dc985dfa7fcc46ca5284c5d83ce7032406e089bb654f549a`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/physics-rapier@6.5.2#contents-sha256=0907829bf48c127c5e7bf3e632855ea354f25a4ea93a7eae2e8b42e0515c0abf`
 
 ### Export conditions
 
@@ -1103541,8 +1105610,8 @@ export declare function createCollidersFromSidecar(world: RapierPhysicsWorld, so
 
 ## @aura3d/physics-rapier/runtime
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/physics-rapier@6.5.1#contents-sha256=b9b2f7536af8d981dc985dfa7fcc46ca5284c5d83ce7032406e089bb654f549a`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/physics-rapier@6.5.2#contents-sha256=0907829bf48c127c5e7bf3e632855ea354f25a4ea93a7eae2e8b42e0515c0abf`
 
 ### Export conditions
 
@@ -1103991,8 +1106060,8 @@ export declare function createRapierPhysicsSync(options?: Omit<RapierPhysicsOpti
 
 ## @aura3d/physics/solverless
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/physics@6.5.1#contents-sha256=73e06264e529700ad966d0deb2222572e0f7bd9a4c4e53fad2d0cb8f73d7052d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/physics@6.5.2#contents-sha256=39f07f3709e1da60329350e3dfcc8e2b7ca5e5e2510654f50315b4d36bcbba32`
 
 ### Export conditions
 
@@ -1107778,6 +1109847,7 @@ export type PhysicsSnapshot = {
     readonly stats: PhysicsStepStats;
 };
 export declare class PhysicsWorld {
+    #private;
     readonly gravity: [number, number, number];
     readonly fixedDelta: number;
     private readonly solverIterations;
@@ -1107869,6 +1109939,13 @@ export declare class PhysicsWorld {
     private createRapierJoint;
     private synchronizeRapierJoints;
     private stepProduction;
+    /**
+     * A body moved and put to sleep stays asleep where it was put. The solver wakes a body whose contacts end, and here
+     * they end only because it was moved away: it would fall from its new place, and once falling freely it never sleeps
+     * again and its speed sets the substep count of every later step. A moving body touching it at the new place still
+     * wakes it. Returns whether the solver had woken the body.
+     */
+    private keepParkedBodyAsleep;
     private planContinuousCollisionStep;
     private earliestTimeOfImpact;
     private assertContinuousCollisionPlan;
@@ -1107881,8 +1109958,8 @@ export declare class PhysicsWorld {
 
 ## @aura3d/physics/world
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/physics@6.5.1#contents-sha256=73e06264e529700ad966d0deb2222572e0f7bd9a4c4e53fad2d0cb8f73d7052d`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/physics@6.5.2#contents-sha256=39f07f3709e1da60329350e3dfcc8e2b7ca5e5e2510654f50315b4d36bcbba32`
 
 ### Export conditions
 
@@ -1108028,6 +1110105,7 @@ export type PhysicsSnapshot = {
     readonly stats: PhysicsStepStats;
 };
 export declare class PhysicsWorld {
+    #private;
     readonly gravity: [number, number, number];
     readonly fixedDelta: number;
     private readonly solverIterations;
@@ -1108119,6 +1110197,13 @@ export declare class PhysicsWorld {
     private createRapierJoint;
     private synchronizeRapierJoints;
     private stepProduction;
+    /**
+     * A body moved and put to sleep stays asleep where it was put. The solver wakes a body whose contacts end, and here
+     * they end only because it was moved away: it would fall from its new place, and once falling freely it never sleeps
+     * again and its speed sets the substep count of every later step. A moving body touching it at the new place still
+     * wakes it. Returns whether the solver had woken the body.
+     */
+    private keepParkedBodyAsleep;
     private planContinuousCollisionStep;
     private earliestTimeOfImpact;
     private assertContinuousCollisionPlan;
@@ -1108145,8 +1110230,8 @@ export declare const physicsLoadMode: "eager" | "on-demand" | "stripped";
 
 ## @aura3d/product-studio
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/product-studio@6.5.1#contents-sha256=0223aedcdf28fe0d95f5491642f3ce859291c7cb01438f9e07ab6621ca9a46c5`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/product-studio@6.5.2#contents-sha256=b9e77b6115a1c9eedc9eb66e135066e813f37cccca2bd7d3fc9ca39897090dfc`
 
 ### Export conditions
 
@@ -1108427,8 +1110512,8 @@ export interface ProductStudio {
 
 ## @aura3d/react
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/react@6.5.1#contents-sha256=159627608488a031382083dc17c4a05e2878d485e7a6ee1cdd2b769eab88025b`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/react@6.5.2#contents-sha256=32090d288e3649c08060b05029981885e38fb5c2c1d37e7ba091f30492d1a87d`
 
 ### Export conditions
 
@@ -1108821,8 +1110906,8 @@ export {};
 
 ## @aura3d/rendering
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1108897,6 +1110982,7 @@ export { edgesParityMesh } from "./geometry/Edges.js";
 export type { EdgesInput } from "./geometry/Edges.js";
 export { wireframeParityMesh, wireframeStrokeGeometry, type WireframeStrokeGeometry } from "./geometry/Wireframe.js";
 export { wireframeGeometryBuildCount, wireframeGeometryFor, wireframeLineIndices } from "./geometry/WireframeGeometry.js";
+export { applyMaterialOpacityState, setMaterialOpacityState, type MaterialOpacityState } from "./forward/OpacityState.js";
 export { MATERIAL_WIREFRAME_PARAM, materialDrawsWireframe, setMaterialWireframe, wireframeRenderItem } from "./forward/WireframeDraw.js";
 export type { WireframeInput } from "./geometry/Wireframe.js";
 export { InstanceBuffer } from "./resources/InstanceBuffer.js";
@@ -1109250,6 +1111336,9 @@ export { RESIDENT_PARTICLE_CAMERA, ResidentGPUParticleRenderer, residentLifecycl
 export type { ResidentGPUParticleOptions, ResidentParticleCPUPhases, ResidentParticleFrame, ResidentParticlePacingControl } from "./effects/ResidentGPUParticleRenderer.js";
 import "./lanes/prd01.js";
 export * from "./contracts/index.js";
+export { generateProgram } from "./program/generateProgram.js";
+export { ensureMaterialLobes } from "./materials/ensureMaterialLobes.js";
+export { prepareProbeSky } from "./probes/prepareProbeSky.js";
 export * from "./lane-exports/index.js";
 export { DIRECT_MULTISCATTER_UNIFORM, directMultiscatterModel, setDirectMultiscatterModel, type DirectMultiscatterModel } from "./program/directMultiscatter.js";
 export { neutralToneCurve, setNeutralToneCurve, type NeutralToneCurve } from "./output/neutralToneCurve.js";
@@ -1116471,6 +1118560,7 @@ export declare function hasForwardDrawHooks(): boolean;
 export interface ReplayProofMemo {
     readonly geometries: WeakMap<Geometry, boolean>;
     readonly pooledGeometries: WeakMap<Geometry, boolean>;
+    readonly pooledPrototypes: WeakMap<object, boolean>;
     readonly materials: WeakMap<object, boolean>;
     readonly materialTextures: WeakMap<object, boolean>;
     readonly passLightMaterials: WeakMap<object, boolean>;
@@ -1118901,6 +1120991,24 @@ export declare function releaseWireframeGeometry(source: Geometry): void;
 //# sourceMappingURL=WireframeGeometry.d.ts.map
 ```
 
+### `./dist/forward/OpacityState.d.ts`
+
+```ts
+import type { Material, RenderState } from "../Material.js";
+/** The render state a material has at a given model opacity: blended below 1, its own state at 1. */
+export type MaterialOpacityState = (opacity: number) => Partial<RenderState>;
+/** Registers how `material` blends at each model opacity. The glTF loader calls this for the materials it creates. */
+export declare function setMaterialOpacityState(material: Material, state: MaterialOpacityState): void;
+/**
+ * Switches a loaded material between its opaque and its blended state when its model opacity crosses 1. A material
+ * without a registered state is left alone. Returns true when the state changed.
+ */
+export declare function applyMaterialOpacityState(material: Material, opacity: number): boolean;
+/** Runs `draw` with the state `material` had before its last blend switch. False when it has not switched. */
+export declare function withPreviousOpacityState(material: Material, draw: () => void): boolean;
+//# sourceMappingURL=OpacityState.d.ts.map
+```
+
 ### `./dist/forward/WireframeDraw.d.ts`
 
 ```ts
@@ -1119222,6 +1121330,8 @@ export interface GenerateProgramOptions {
     readonly onDegradation?: (degradation: ProgramDegradation) => void;
 }
 export declare function registerProgramWgslEmitter(emitter: (features: ProgramFeatures) => GeneratedProgram): void;
+/** The BRDF without the rough-diffuse model in the light loop (`PROGRAM_LAMBERT_FEATURE`): that model is exactly 1 there. */
+export declare const LAMBERT_BRDF_GLSL: string;
 export declare function isBuiltinGeneratedWgsl(program: GeneratedProgram): boolean;
 /** Real C-02 program generation (PRD-01 §6.4). Flags may be omitted: feature bits then resolve no contributors. */
 export declare function generateProgramImpl(features: ProgramFeatures, options?: GenerateProgramOptions): GeneratedProgram;
@@ -1119486,6 +1121596,14 @@ import type { MaterialExtensionFeature, ProgramFeatures } from "../contracts/pro
 import type { MaterialFeatureContext } from "../contracts/materialLobes.js";
 type FeatureRecord = Omit<ProgramFeatures, "lights" | "shadows" | "environment" | "fog" | "pass" | "target" | "backgroundCoverage">;
 export declare const PHYSICAL_GEOMETRY_TANGENT_FEATURE = "prd04.geometryTangent";
+/**
+ * Lit material without diffuse roughness or retroreflection: the program leaves the rough-diffuse model out of its light
+ * loop. Only a shortcut: a program without this bit shades such a material the same. The forward pass and its warm-up set
+ * it per draw; a material's own record never carries it.
+ */
+export declare const PROGRAM_LAMBERT_FEATURE = "a3d.lambert";
+/** True when the material has no diffuse roughness and no retroreflection (`PROGRAM_LAMBERT_FEATURE`). */
+export declare const plainDiffuse: (material: Pick<Material, "getParameter">) => boolean;
 /** Select masking from the effective per-draw parameter, including an
  * instance override. Blend remains a separate mode; an authored mask stays a
  * mask even when its live cutoff is zero. */
@@ -1136949,6 +1139067,11 @@ type StockFrameFeedKind = "vfx" | "atmosphere";
 export declare function registerStockFrameFeed<T extends object>(feed: T, kind: StockFrameFeedKind, owner: object, validate: () => boolean): T;
 export declare function stockFrameFeedOwner(feed: unknown, kind: StockFrameFeedKind): object | null;
 export declare function registerFrameContributor(contributor: FrameContributor): () => void;
+/**
+ * @internal Register a built-in contributor that is also exported. An app that registers the same object itself, which
+ * it had to do before the renderer did, takes the registration over instead of failing as a duplicate.
+ */
+export declare function registerReplaceableFrameContributor(contributor: FrameContributor): void;
 export declare function frameContributors(flags: QrFlags): readonly FrameContributor[];
 /** Presence without reading contributor metadata or invoking provider accessors. */
 export declare function hasRegisteredFrameContributors(): boolean;
@@ -1138432,6 +1140555,64 @@ export declare function xrDepthFragment(format: "luminance-alpha" | "float32" | 
 //# sourceMappingURL=XRDepth.d.ts.map
 ```
 
+### `./dist/program/generateProgram.d.ts`
+
+```ts
+import { type GeneratedProgram, type ProgramFeatures } from "../contracts/program.js";
+/**
+ * Generate the shader sources of one program variant. This is the contract's `generateProgram` with the generator
+ * installed on first use: a bundler drops the import that installs it for an unbundled app.
+ */
+export declare function generateProgram(features: ProgramFeatures): GeneratedProgram;
+//# sourceMappingURL=generateProgram.d.ts.map
+```
+
+### `./dist/materials/ensureMaterialLobes.d.ts`
+
+```ts
+/** Loads and registers the physical material lobes for code that is about to need them. */
+/**
+ * Register the physical material lobes: clearcoat, sheen, transmission, volume, specular, IOR, iridescence, anisotropy,
+ * dispersion and the rest, with the shader features and the scene capture they draw with. They sit in a module of their
+ * own that is fetched on the first call, so a bundled app that draws none of them does not download them.
+ *
+ * `Renderer.create()` with the materials feature on and `createGLTFRenderResources()` for a file that uses one already
+ * do this. Call it yourself only when you construct `new Renderer(...)` directly or read `materialLobes()` before either
+ * has run. Repeated calls share one load.
+ *
+ * @example
+ * ```ts
+ * import { allMaterialLobes, ensureMaterialLobes } from "@aura3d/rendering";
+ *
+ * await ensureMaterialLobes();
+ * console.log(allMaterialLobes().some((lobe) => lobe.id === "clearcoat")); // true
+ * ```
+ */
+export declare function ensureMaterialLobes(): Promise<void>;
+//# sourceMappingURL=ensureMaterialLobes.d.ts.map
+```
+
+### `./dist/probes/prepareProbeSky.d.ts`
+
+```ts
+/** Loads the sky drawn into reflection-probe faces. */
+/**
+ * Load the sky pass that `renderer.renderProbeFace(..., { sky })` draws. `@aura3d/engine` loads it with its sky and
+ * atmosphere effects. An app that uses `@aura3d/rendering` on its own awaits this before the first capture that asks
+ * for a sky; without it that capture has no sky and the renderer says so in the console.
+ *
+ * @example
+ * ```ts
+ * import { prepareProbeSky } from "@aura3d/rendering";
+ *
+ * await prepareProbeSky();
+ * // renderer.renderProbeFace(scene, 0, target, viewProjection, { sky });
+ * ```
+ */
+export declare function prepareProbeSky(): Promise<void>;
+//# sourceMappingURL=prepareProbeSky.d.ts.map
+```
+
 ### `./dist/lane-exports/index.d.ts`
 
 ```ts
@@ -1139569,6 +1141750,8 @@ interface CascadeCasterCullEntry {
     readonly hy: number;
     readonly hz: number;
     readonly footprintRadius: number;
+    /** The depth program bends it with the wind every frame. */
+    readonly wind?: true;
 }
 /**
  * Quality-tier sub-texel shadow caster diameter threshold `k`:
@@ -1140484,6 +1142667,17 @@ export type ContactShadowLightInput = {
     readonly kind: "local";
     readonly position: readonly [number, number, number];
 };
+/** The space a spot or point light can reach, as forward lighting attenuates it (zero past `range` and outside the cone). */
+export interface ContactLightVolume {
+    readonly position: readonly [number, number, number];
+    /** Infinity for a light without a range. */
+    readonly range: number;
+    /** Spot lights: unit travel direction and outer half-angle in radians. */
+    readonly cone?: {
+        readonly direction: readonly [number, number, number];
+        readonly halfAngle: number;
+    };
+}
 /** Upper bound on marched lights per mask: the clustered forward path's per-tile light capacity. */
 export declare const MAX_CONTACT_SHADOW_LIGHTS = 64;
 /** Atlas layout of a mask holding `lightCount` lights (four per RGBA layer, layers in a near-square grid). */
@@ -1140503,6 +1142697,11 @@ export interface ContactShadowPassInput {
      * `MAX_CONTACT_SHADOW_LIGHTS`. Absent: `[{ kind: "directional", direction: sunDirection }]`.
      */
     readonly lights?: readonly ContactShadowLightInput[];
+    /**
+     * By slot: the space each light reaches. A pixel outside a spot's cone skips that light's march, because forward
+     * lighting never reads the channel there. A slot without one is marched everywhere.
+     */
+    readonly lightVolumes?: readonly (ContactLightVolume | undefined)[];
     /** Steps for local (spot/point) lights; defaults to `options.steps`. The directional march always uses `options.steps`. */
     readonly localSteps?: number;
     readonly camera: {
@@ -1140647,6 +1142846,8 @@ export interface ContactShadowMaskAtlasLayout {
 }
 /** `u_prd02ContactLights`: one vec4 per slot (direction toward with w 0, or position with w 1); unused slots w = -1. */
 export declare function packContactLights(lights: readonly ContactShadowLightInput[]): Float32Array;
+/** `u_prd02ContactVolumes`: each slot's spot cone, or a vector every receiver passes. */
+export declare function packContactVolumes(volumes: readonly (ContactLightVolume | undefined)[] | undefined): Float32Array;
 //# sourceMappingURL=ContactShadowPass.d.ts.map
 ```
 
@@ -1140654,9 +1142855,10 @@ export declare function packContactLights(lights: readonly ContactShadowLightInp
 
 ```ts
 import { type FrameContributorContext, type FrameContributor } from "../contracts/frameGraph.js";
-import { type ContactShadowLightInput, type ContactShadowOptions } from "./ContactShadowPass.js";
+import { type ContactLightVolume, type ContactShadowLightInput, type ContactShadowOptions } from "./ContactShadowPass.js";
 import { type RenderItem } from "../ForwardPass.js";
 import type { AuraQualityTier } from "../contracts/quality.js";
+import { itemWorldBounds } from "../shadows/DirectionalCascadeFitter.js";
 import type { RayTracedSunShadowConfig } from "../contracts/shadows.js";
 export declare const CONTACT_SHADOWS_SUB_FLAG = "A3D_QR_LIGHTING_CONTACT";
 interface ContactShadowsDiagnostics {
@@ -1140714,7 +1142916,31 @@ export declare const CONTACT_SHADOW_LOCAL_STEPS: Readonly<Record<AuraQualityTier
 export interface ContactShadowMarchedLight {
     readonly source: object;
     readonly input: ContactShadowLightInput;
+    /** Spot and point lights with a bounded volume: where forward lighting can receive this light. Absent: anywhere. */
+    readonly volume?: ContactLightVolume;
 }
+/** Where a blocker can sit relative to a lit receiver (`contactBlockerReach`). */
+export interface ContactBlockerReach {
+    /** World distance a blocker can sit in front of a march point, along the view ray. */
+    readonly toward: number;
+    /** World size of two mask texels per unit of distance from the camera: the depth is read from the nearest texel. */
+    readonly texel: number;
+    readonly eye: readonly [number, number, number];
+}
+/**
+ * False when none of the marched lights can use the item in the mask. A light adds nothing to a surface outside its
+ * volume, so that surface's own mask value is never read. A march point runs from a lit receiver toward the light, so
+ * it stays inside the volume, and its blocker sits in front of it on the same view ray: moving the item away from the
+ * camera by at most `reach.toward` must bring it into the volume. The cone test looks for a plane between the two; it
+ * keeps an item it cannot separate. Skinned, morphed and unbounded items always count as reached.
+ * @internal Exported for unit tests.
+ */
+export declare function contactDepthItemReached(item: RenderItem, volumes: readonly ContactLightVolume[], reach: ContactBlockerReach, known?: ReturnType<typeof itemWorldBounds>): boolean;
+/**
+ * A blocker sits less than twice the march length nearer in view depth than the march point it hides.
+ * @internal Exported for unit tests.
+ */
+export declare function contactBlockerReach(contactLength: number, viewProjection: ArrayLike<number>, eye: readonly number[], maskWidth: number, maskHeight: number): ContactBlockerReach | undefined;
 /**
  * Lights marched into the mask, in slot order: shadow-casting directional lights first, then spot and point casters,
  * each group in collection order (stable frame to frame). `lights: "sun"` keeps the directional ones only. At most
@@ -1140749,7 +1142975,9 @@ export declare const CONTACT_DEPTH_NEAR_FIELD_LENGTHS = 64;
  * screen scale of the projection's x and y rows, so it over-estimates the projected length in every direction.
  * @internal Exported for unit tests.
  */
-export declare function contactDepthItemRelevant(item: RenderItem, viewProjection: ArrayLike<number>, maskWidth: number, maskHeight: number, contactLength: number): boolean;
+export declare function contactDepthItemRelevant(item: RenderItem, viewProjection: ArrayLike<number>, maskWidth: number, maskHeight: number, contactLength: number, 
+/** `itemWorldBounds(item)` when the caller has it already. */
+known?: ReturnType<typeof itemWorldBounds>): boolean;
 /**
  * Orthographic cameras do not always say so: the frame camera's `projection` defaults to "perspective" when the scene
  * camera has no such field (OrthographicCamera has none), which on the first GPU orthographic run left the mask at all
@@ -1142091,6 +1144319,8 @@ export declare function cpuLinearGradePasses(passes: readonly RendererPostProces
  */
 export declare function postV2SeamDeclineReason(deviceKind: string, postprocess: RendererPostProcessOptions, passes: readonly RendererPostProcessPassPlan[], sourceIsHdr: boolean): string | null;
 export declare function postprocessRequiresDepthTexture(postprocess: RendererPostProcessOptions, postScopeId?: object): boolean;
+/** True when this frame reads the view's reactive surface: the TAA resolve, or a custom pass with a `reactive` input. */
+export declare function postReadsReactive(postprocess: RendererPostProcessOptions, postScopeId?: object): boolean;
 export declare function defaultPostprocessTargetFormat(device: RenderDevice, postprocess: RendererPostProcessOptions): Extract<RenderTargetDescriptor["format"], "rgba8" | "rgba16f" | "rgba32f">;
 /**
  * Keep v2 scene color in a float target until the native linear output conversion.
@@ -1144479,7 +1146709,86 @@ export declare function packFogVolumes(volumes: readonly Prd07FogVolume[]): Floa
 ```ts
 /** The shader source shipped in 5.8.1. */
 export declare const PRD07_FOG_CHUNK_GLSL: "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\nuniform vec4 u_fogNoise;        // atmosphere.volumetric.noise: scale (1/m), strength, 0, 0 — strength 0 (unbound) = off\nuniform vec3 u_fogNoiseOffset;  // wind · speed · t (m)\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\n// Value noise shared bit-for-bit with the froxel inject pass (a3dVolNoise) and its CPU mirror volumetricValueNoise.\nuint a3dFogNoiseHash(uint xIn) {\n  uint x = xIn + 0x6d2b79f5u;\n  uint t = (x ^ (x >> 15u)) * (1u | x);\n  t = (t + ((t ^ (t >> 7u)) * (61u | t))) ^ t;\n  return t ^ (t >> 14u);\n}\nfloat a3dFogNoiseLattice(ivec3 cell) {\n  ivec3 c = cell & ivec3(255);\n  return float(a3dFogNoiseHash(uint((c.x * 3) ^ (c.y * 7) ^ (c.z * 13)))) * (1.0 / 4294967296.0);\n}\nfloat a3dFogValueNoise(vec3 p) {\n  ivec3 ip = ivec3(floor(p));\n  vec3 fp = fract(p);\n  vec3 u = fp * fp * (3.0 - 2.0 * fp);\n  float x00 = mix(a3dFogNoiseLattice(ip), a3dFogNoiseLattice(ip + ivec3(1, 0, 0)), u.x);\n  float x10 = mix(a3dFogNoiseLattice(ip + ivec3(0, 1, 0)), a3dFogNoiseLattice(ip + ivec3(1, 1, 0)), u.x);\n  float x01 = mix(a3dFogNoiseLattice(ip + ivec3(0, 0, 1)), a3dFogNoiseLattice(ip + ivec3(1, 0, 1)), u.x);\n  float x11 = mix(a3dFogNoiseLattice(ip + ivec3(0, 1, 1)), a3dFogNoiseLattice(ip + ivec3(1, 1, 1)), u.x);\n  return mix(mix(x00, x10, u.y), mix(x01, x11, u.y), u.z);\n}\n// Analytic fog density noise: the froxel medium multiplier averaged over 4 midpoints of the view ray (CPU twin\n// analyticFogNoiseFactor). 1 when no noise is bound.\nfloat a3dFogNoiseFactor(vec3 c, vec3 v, float d) {\n  if (u_fogNoise.y <= 0.0 || d <= 0.0) return 1.0;\n  float sum = 0.0;\n  for (int i = 0; i < 4; i++) {\n    vec3 p = c + v * (d * (float(i) + 0.5) * 0.25);\n    sum += max(0.0, 1.0 + (a3dFogValueNoise((p - u_fogNoiseOffset) * u_fogNoise.x) * 2.0 - 1.0) * u_fogNoise.y);\n  }\n  return sum * 0.25;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid → unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 — verbatim a3dEnvironmentFogFactor over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  vec3 noiseRay = worldPosition - u_cameraPosition;\n  float noiseDistance = length(noiseRay);\n  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, noiseRay / max(noiseDistance, 1e-5), noiseDistance);\n  return clamp(factor * heightMultiplier * fogNoiseK, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * d\n            : (u_fogMode == 3.0) ? (u_fogA.x * d) * (u_fogA.x * d) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, v, d);\n  float f = (u_fogMode == 4.0) ? clamp(clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0) * fogNoiseK, 0.0, 1.0) : 1.0 - exp(-tau * fogNoiseK);\n  return min(f, u_fogB.y);\n}\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) {                  // stable entry point (PRD 10)\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { float len = length(r); vec3 T = exp(-u_fogAbsorption * len * a3dFogNoiseFactor(u_cameraPosition, r / max(len, 1e-5), len)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (§8.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\n#endif // A3D_PRD07_FOG_CHUNK\n";
-export declare const PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL: "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\nuniform vec4 u_fogNoise;        // atmosphere.volumetric.noise: scale (1/m), strength, 0, 0 — strength 0 (unbound) = off\nuniform vec3 u_fogNoiseOffset;  // wind · speed · t (m)\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\n// Value noise shared bit-for-bit with the froxel inject pass (a3dVolNoise) and its CPU mirror volumetricValueNoise.\nuint a3dFogNoiseHash(uint xIn) {\n  uint x = xIn + 0x6d2b79f5u;\n  uint t = (x ^ (x >> 15u)) * (1u | x);\n  t = (t + ((t ^ (t >> 7u)) * (61u | t))) ^ t;\n  return t ^ (t >> 14u);\n}\nfloat a3dFogNoiseLattice(ivec3 cell) {\n  ivec3 c = cell & ivec3(255);\n  return float(a3dFogNoiseHash(uint((c.x * 3) ^ (c.y * 7) ^ (c.z * 13)))) * (1.0 / 4294967296.0);\n}\nfloat a3dFogValueNoise(vec3 p) {\n  ivec3 ip = ivec3(floor(p));\n  vec3 fp = fract(p);\n  vec3 u = fp * fp * (3.0 - 2.0 * fp);\n  float x00 = mix(a3dFogNoiseLattice(ip), a3dFogNoiseLattice(ip + ivec3(1, 0, 0)), u.x);\n  float x10 = mix(a3dFogNoiseLattice(ip + ivec3(0, 1, 0)), a3dFogNoiseLattice(ip + ivec3(1, 1, 0)), u.x);\n  float x01 = mix(a3dFogNoiseLattice(ip + ivec3(0, 0, 1)), a3dFogNoiseLattice(ip + ivec3(1, 0, 1)), u.x);\n  float x11 = mix(a3dFogNoiseLattice(ip + ivec3(0, 1, 1)), a3dFogNoiseLattice(ip + ivec3(1, 1, 1)), u.x);\n  return mix(mix(x00, x10, u.y), mix(x01, x11, u.y), u.z);\n}\n// Analytic fog density noise: the froxel medium multiplier averaged over 4 midpoints of the view ray (CPU twin\n// analyticFogNoiseFactor). 1 when no noise is bound.\nfloat a3dFogNoiseFactor(vec3 c, vec3 v, float d) {\n  if (u_fogNoise.y <= 0.0 || d <= 0.0) return 1.0;\n  float sum = 0.0;\n  for (int i = 0; i < 4; i++) {\n    vec3 p = c + v * (d * (float(i) + 0.5) * 0.25);\n    sum += max(0.0, 1.0 + (a3dFogValueNoise((p - u_fogNoiseOffset) * u_fogNoise.x) * 2.0 - 1.0) * u_fogNoise.y);\n  }\n  return sum * 0.25;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid → unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 — distance-based fog over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  vec3 noiseRay = worldPosition - u_cameraPosition;\n  float noiseDistance = length(noiseRay);\n  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, noiseRay / max(noiseDistance, 1e-5), noiseDistance);\n  return clamp(factor * heightMultiplier * fogNoiseK, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float depth = viewDepth >= 0.0 && u_fogAbsorption.x < 0.5 ? viewDepth : d;\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * depth\n            : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, v, d);\n  float f = 1.0 - exp(-tau * fogNoiseK);\n  if (u_fogMode == 4.0) {\n    f = viewDepth >= 0.0 && u_fogAbsorption.y < 0.5 ? smoothstep(u_fogNear, u_fogFar, depth)\n      : clamp((depth - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);\n    f = clamp(f * fogNoiseK, 0.0, 1.0);\n  }\n  return min(f, u_fogB.y);\n}\n\nfloat a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { float len = length(r); vec3 T = exp(-u_fogAbsorption * len * a3dFogNoiseFactor(u_cameraPosition, r / max(len, 1e-5), len)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (§8.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos, viewDepth);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }\n#endif // A3D_PRD07_FOG_CHUNK\n";
+export declare const PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL: `
+#ifndef A3D_PRD07_FOG_CHUNK
+#define A3D_PRD07_FOG_CHUNK
+#ifndef A3D_MAX_FOG_VOLUMES
+#define A3D_MAX_FOG_VOLUMES 8
+#endif
+uniform vec4 u_fogA;   // \u03C3_d, \u03C3_h, b, h0 \u2014 mode 6: density, heightFalloff, heightReference, legacyMode
+uniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g \u2014 mode 6: near, far, maxOpacity, 0
+// #880: the C-02 generator's fog_default chunk already declares u_fogColor
+// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted
+// before feature declarations, so share it instead of redeclaring.
+#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)
+${string}float a3dLegacyFogFactor(vec3 worldPosition) {
+  // u_fogMode == 6.0 \u2014 distance-based fog over the aliased slots.
+  float distanceToCamera = length(u_cameraPosition - worldPosition);
+  float factor = 0.0;
+  float legacyMode = u_fogA.w;
+  if (legacyMode < 1.5) {
+    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);
+  } else if (legacyMode < 2.5) {
+    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);
+  } else {
+    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;
+    factor = 1.0 - exp(-(scaledDensity * scaledDensity));
+  }
+  float heightMultiplier = u_fogA.y > 0.0
+    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)
+    : 1.0;
+  vec3 noiseRay = worldPosition - u_cameraPosition;
+  float noiseDistance = length(noiseRay);
+  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, noiseRay / max(noiseDistance, 1e-5), noiseDistance);
+  return clamp(factor * heightMultiplier * fogNoiseK, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);
+}
+
+float a3dFogAmount(vec3 worldPos, float viewDepth) {
+  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);
+  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);
+  float depth = viewDepth >= 0.0 && u_fogAbsorption.x < 0.5 ? viewDepth : d;
+  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)
+            : (u_fogMode == 2.0) ? u_fogA.x * depth
+            : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;
+  tau += a3dFogVolumesTau(u_cameraPosition, v, d);
+  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, v, d);
+  float f = 1.0 - exp(-tau * fogNoiseK);
+  if (u_fogMode == 4.0) {
+    f = viewDepth >= 0.0 && u_fogAbsorption.y < 0.5 ? smoothstep(u_fogNear, u_fogFar, depth)
+      : clamp((depth - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);
+    f = clamp(f * fogNoiseK, 0.0, 1.0);
+  }
+  return min(f, u_fogB.y);
+}
+
+float a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }
+
+vec3 a3dFogInscatter(vec3 v) {
+  float g = u_fogB.w; float mu = dot(v, u_sunDirection);
+  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));
+  return u_fogColor + u_sunColor * hg * u_fogB.z;
+}
+
+vec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {
+  if (u_fogMode == 0.0) return color;
+  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);
+  if (u_fogMode == 5.0) { float len = length(r); vec3 T = exp(-u_fogAbsorption * len * a3dFogNoiseFactor(u_cameraPosition, r / max(len, 1e-5), len)); return color * T + u_fogColor * (1.0 - T); }
+#if defined(FOG_VOLUMETRIC)
+  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()
+  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel
+  // volume is composited there by VolumetricFogPass apply (\u00A78.7).
+  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance
+  color = color * s.a + s.rgb;                                 // near part from the volume
+#endif
+  float f = a3dFogAmount(worldPos, viewDepth);
+  // Mode 6 (legacy parity): the legacy formula has no sun inscatter \u2014 u_fogB.z
+  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.
+  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);
+  return mix(color, fogged, f);
+}
+vec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }
+#endif // A3D_PRD07_FOG_CHUNK
+`;
 export declare const PRD07_FOG_SHADER_MARKER = "a3d_prd07_fog_v2";
 /**
  * #880 / T0-05 — `fragment:fog` call chunk (statements only, inside `main()`).
@@ -1159483,8 +1161792,8 @@ export declare const SHADOW_ATLAS_FAIL_OPEN_GLSL = "#version 300 es\nprecision h
 
 ## @aura3d/rendering/asset-runtime
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1159503,13 +1161812,10 @@ export declare const SHADOW_ATLAS_FAIL_OPEN_GLSL = "#version 300 es\nprecision h
  * Node's default heap on a machine with 7 GB). These are the same modules the root re-exports, so classes and shared
  * state are identical through either entry. Keep it to what `@aura3d/assets` imports.
  *
- * The bare imports keep what loading the root also did: an app that pairs `@aura3d/assets` with the
- * `production-runtime` or `webgpu` entry has nothing else that provides the prd01 frame uniforms, instance buffers and
- * program cache, the physical material lobes (clearcoat, sheen, ...), or the sky of reflection probes.
+ * It registers nothing by being imported: bundlers drop such imports. `Renderer.create()` provides the frame uniforms,
+ * instance buffers and program cache; `ensureMaterialLobes()` provides the physical material lobes.
  */
-import "./lanes/prd01.js";
-import "./atmosphere/SkyBackgroundPass.js";
-import "./production-runtime/materials/PBRShaderFeatures.js";
+export { ensureMaterialLobes } from "./materials/ensureMaterialLobes.js";
 export { Geometry } from "./Geometry.js";
 export { IndexBuffer } from "./IndexBuffer.js";
 export { InstancedPBRMaterial } from "./InstancedPBRMaterial.js";
@@ -1159517,6 +1161823,7 @@ export { InstancedUnlitMaterial } from "./InstancedUnlitMaterial.js";
 export { Material } from "./Material.js";
 export { PBRMaterial } from "./PBRMaterial.js";
 export { Sampler } from "./Sampler.js";
+export { setMaterialOpacityState } from "./forward/OpacityState.js";
 export { SkinnedLitMaterial } from "./SkinnedLitMaterial.js";
 export { Texture } from "./Texture.js";
 export { TextureBinding } from "./TextureBinding.js";
@@ -1159537,6 +1161844,31 @@ export { triangulateShape } from "./geometry/Support.js";
 export { compressedTextureByteLength } from "./textures/CompressedBlocks.js";
 export { skinningPaletteCache } from "./lane-exports/prd06Palette.js";
 //# sourceMappingURL=asset-runtime.d.ts.map
+```
+
+### `./dist/materials/ensureMaterialLobes.d.ts`
+
+```ts
+/** Loads and registers the physical material lobes for code that is about to need them. */
+/**
+ * Register the physical material lobes: clearcoat, sheen, transmission, volume, specular, IOR, iridescence, anisotropy,
+ * dispersion and the rest, with the shader features and the scene capture they draw with. They sit in a module of their
+ * own that is fetched on the first call, so a bundled app that draws none of them does not download them.
+ *
+ * `Renderer.create()` with the materials feature on and `createGLTFRenderResources()` for a file that uses one already
+ * do this. Call it yourself only when you construct `new Renderer(...)` directly or read `materialLobes()` before either
+ * has run. Repeated calls share one load.
+ *
+ * @example
+ * ```ts
+ * import { allMaterialLobes, ensureMaterialLobes } from "@aura3d/rendering";
+ *
+ * await ensureMaterialLobes();
+ * console.log(allMaterialLobes().some((lobe) => lobe.id === "clearcoat")); // true
+ * ```
+ */
+export declare function ensureMaterialLobes(): Promise<void>;
+//# sourceMappingURL=ensureMaterialLobes.d.ts.map
 ```
 
 ### `./dist/Geometry.d.ts`
@@ -1161065,6 +1163397,24 @@ export interface SamplerAnisotropyResolution {
  */
 export declare function resolveSamplerAnisotropy(request?: SamplerAnisotropyRequest): SamplerAnisotropyResolution;
 //# sourceMappingURL=Sampler.d.ts.map
+```
+
+### `./dist/forward/OpacityState.d.ts`
+
+```ts
+import type { Material, RenderState } from "../Material.js";
+/** The render state a material has at a given model opacity: blended below 1, its own state at 1. */
+export type MaterialOpacityState = (opacity: number) => Partial<RenderState>;
+/** Registers how `material` blends at each model opacity. The glTF loader calls this for the materials it creates. */
+export declare function setMaterialOpacityState(material: Material, state: MaterialOpacityState): void;
+/**
+ * Switches a loaded material between its opaque and its blended state when its model opacity crosses 1. A material
+ * without a registered state is left alone. Returns true when the state changed.
+ */
+export declare function applyMaterialOpacityState(material: Material, opacity: number): boolean;
+/** Runs `draw` with the state `material` had before its last blend switch. False when it has not switched. */
+export declare function withPreviousOpacityState(material: Material, draw: () => void): boolean;
+//# sourceMappingURL=OpacityState.d.ts.map
 ```
 
 ### `./dist/SkinnedLitMaterial.d.ts`
@@ -1162960,8 +1165310,8 @@ export declare const skinningPaletteCache: SkinningPaletteTextureCache;
 
 ## @aura3d/rendering/contracts
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1163191,6 +1165541,11 @@ type StockFrameFeedKind = "vfx" | "atmosphere";
 export declare function registerStockFrameFeed<T extends object>(feed: T, kind: StockFrameFeedKind, owner: object, validate: () => boolean): T;
 export declare function stockFrameFeedOwner(feed: unknown, kind: StockFrameFeedKind): object | null;
 export declare function registerFrameContributor(contributor: FrameContributor): () => void;
+/**
+ * @internal Register a built-in contributor that is also exported. An app that registers the same object itself, which
+ * it had to do before the renderer did, takes the registration over instead of failing as a duplicate.
+ */
+export declare function registerReplaceableFrameContributor(contributor: FrameContributor): void;
 export declare function frameContributors(flags: QrFlags): readonly FrameContributor[];
 /** Presence without reading contributor metadata or invoking provider accessors. */
 export declare function hasRegisteredFrameContributors(): boolean;
@@ -1165121,8 +1167476,8 @@ export declare function xrDepthFragment(format: "luminance-alpha" | "float32" | 
 
 ## @aura3d/rendering/contracts/atmosphere
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1165166,8 +1167521,8 @@ export {};
 
 ## @aura3d/rendering/contracts/blend
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1165211,8 +1167566,8 @@ export declare function renderStateKey(state: RenderCommandState): number;
 
 ## @aura3d/rendering/contracts/core
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1165282,8 +1167637,8 @@ export declare function createRegistry<E extends RegistryEntry>(name: string): R
 
 ## @aura3d/rendering/contracts/deform
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1165335,8 +1167690,8 @@ export declare function buildMorphTargetTexture(item: import("./renderItem.js").
 
 ## @aura3d/rendering/contracts/device
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1165421,8 +1167776,8 @@ export declare const renderTargetPoolSlot: ContractSlot<(device: RenderDevice) =
 
 ## @aura3d/rendering/contracts/environment
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1165501,8 +1167856,8 @@ export declare const PRD02_IBL_FEATURE: "prd02.ibl";
 
 ## @aura3d/rendering/contracts/flags.state
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1165531,8 +1167886,8 @@ export declare const REMOVED_QR_FLAGS: readonly QrFlagName[];
 
 ## @aura3d/rendering/contracts/frameGraph
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1165663,6 +1168018,11 @@ type StockFrameFeedKind = "vfx" | "atmosphere";
 export declare function registerStockFrameFeed<T extends object>(feed: T, kind: StockFrameFeedKind, owner: object, validate: () => boolean): T;
 export declare function stockFrameFeedOwner(feed: unknown, kind: StockFrameFeedKind): object | null;
 export declare function registerFrameContributor(contributor: FrameContributor): () => void;
+/**
+ * @internal Register a built-in contributor that is also exported. An app that registers the same object itself, which
+ * it had to do before the renderer did, takes the registration over instead of failing as a duplicate.
+ */
+export declare function registerReplaceableFrameContributor(contributor: FrameContributor): void;
 export declare function frameContributors(flags: QrFlags): readonly FrameContributor[];
 /** Presence without reading contributor metadata or invoking provider accessors. */
 export declare function hasRegisteredFrameContributors(): boolean;
@@ -1165676,8 +1168036,8 @@ export {};
 
 ## @aura3d/rendering/contracts/frameUniforms
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1165734,8 +1168094,8 @@ export declare const frameUniformsSlot: ContractSlot<(device: RenderDevice) => F
 
 ## @aura3d/rendering/contracts/geometry
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1165782,8 +1168142,8 @@ export declare const instanceBufferSlot: ContractSlot<(device: RenderDevice, cap
 
 ## @aura3d/rendering/contracts/index
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1166013,6 +1168373,11 @@ type StockFrameFeedKind = "vfx" | "atmosphere";
 export declare function registerStockFrameFeed<T extends object>(feed: T, kind: StockFrameFeedKind, owner: object, validate: () => boolean): T;
 export declare function stockFrameFeedOwner(feed: unknown, kind: StockFrameFeedKind): object | null;
 export declare function registerFrameContributor(contributor: FrameContributor): () => void;
+/**
+ * @internal Register a built-in contributor that is also exported. An app that registers the same object itself, which
+ * it had to do before the renderer did, takes the registration over instead of failing as a duplicate.
+ */
+export declare function registerReplaceableFrameContributor(contributor: FrameContributor): void;
 export declare function frameContributors(flags: QrFlags): readonly FrameContributor[];
 /** Presence without reading contributor metadata or invoking provider accessors. */
 export declare function hasRegisteredFrameContributors(): boolean;
@@ -1167943,8 +1170308,8 @@ export declare function xrDepthFragment(format: "luminance-alpha" | "float32" | 
 
 ## @aura3d/rendering/contracts/materialLobes
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1168011,8 +1170376,8 @@ export declare function potentiallyActiveMaterialLobes(flags: QrFlags): readonly
 
 ## @aura3d/rendering/contracts/output
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1168107,8 +1170472,8 @@ export declare function probeHdrTargetFormat(device: RenderDevice): HdrTargetFor
 
 ## @aura3d/rendering/contracts/particles
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1168206,8 +1170571,8 @@ export declare const PARTICLE_PROGRAM_DEFINES: readonly ["PARTICLE_SOURCE", "STR
 
 ## @aura3d/rendering/contracts/post
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1168413,8 +1170778,8 @@ export interface PostPipelineOptions {
 
 ## @aura3d/rendering/contracts/program
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1168671,8 +1171036,8 @@ export declare function isUvSetIndex(value: unknown): value is UvSetIndex;
 
 ## @aura3d/rendering/contracts/quality
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1168806,8 +1171171,8 @@ export declare class StubQualityController implements AuraQualityController {
 
 ## @aura3d/rendering/contracts/rendererFactory
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1168894,8 +1171259,8 @@ export declare const resourceRegistrySlot: ContractSlot<() => ResourceRegistryLi
 
 ## @aura3d/rendering/contracts/renderItem
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1169130,8 +1171495,8 @@ export interface RenderItem {
 
 ## @aura3d/rendering/contracts/renderSource
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1169260,8 +1171625,8 @@ export interface RenderSource {
 
 ## @aura3d/rendering/contracts/sampling
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1169321,8 +1171686,8 @@ export declare const LIGHTING_SAMPLER_DROP_ORDER: readonly ["contact-shadow", "i
 
 ## @aura3d/rendering/contracts/shaders/CurveModifier
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1169340,8 +1171705,8 @@ export declare function curveModifierShaders(pass: AuraCurvePass): ShaderSources
 
 ## @aura3d/rendering/contracts/shaders/OutlineCutout
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1169366,8 +1171731,8 @@ export declare function outlineCutoutShaders(mapped: boolean): {
 
 ## @aura3d/rendering/contracts/shaders/PixelSceneOutput
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1169392,8 +1171757,8 @@ export declare function pixelSceneShaders(texture: boolean, snap: boolean): {
 
 ## @aura3d/rendering/contracts/shaders/XRDepth
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1169410,8 +1171775,8 @@ export declare function xrDepthFragment(format: "luminance-alpha" | "float32" | 
 
 ## @aura3d/rendering/contracts/shadows
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1169524,8 +1171889,8 @@ export interface LocalShadowAtlasConfig {
 
 ## @aura3d/rendering/contracts/structuralMemo
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1169564,8 +1171929,8 @@ export declare class StructuralMemo<V> {
 
 ## @aura3d/rendering/contracts/testing/ChunkHarness
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1169597,8 +1171962,8 @@ export declare function buildChunkHarnessProgram(chunks: readonly ShaderChunk[],
 
 ## @aura3d/rendering/contracts/textureFormats
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1169630,8 +1171995,8 @@ export declare function resolveCompressedTextureFormatSlot(): ContractSlot<(form
 
 ## @aura3d/rendering/contracts/uvSets
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1169654,8 +1172019,8 @@ export declare function isUvSetIndex(value: unknown): value is UvSetIndex;
 
 ## @aura3d/rendering/contracts/velocity
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1169726,8 +1172091,8 @@ export declare function resetTemporalHistory(reason: TemporalResetReason, target
 
 ## @aura3d/rendering/engine-shaders
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1169793,8 +1172158,8 @@ export declare const PT_COPY_FRAGMENT_GLSL_TEMPLATE: (ptMarker: unknown) => stri
 
 ## @aura3d/rendering/extension-scalar-atlas
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1169834,8 +1172199,8 @@ export declare function createExtensionScalarAtlas(inputs: Readonly<Partial<Reco
 
 ## @aura3d/rendering/lanes
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1171057,6 +1173422,8 @@ interface CascadeCasterCullEntry {
     readonly hy: number;
     readonly hz: number;
     readonly footprintRadius: number;
+    /** The depth program bends it with the wind every frame. */
+    readonly wind?: true;
 }
 /**
  * Quality-tier sub-texel shadow caster diameter threshold `k`:
@@ -1171972,6 +1174339,17 @@ export type ContactShadowLightInput = {
     readonly kind: "local";
     readonly position: readonly [number, number, number];
 };
+/** The space a spot or point light can reach, as forward lighting attenuates it (zero past `range` and outside the cone). */
+export interface ContactLightVolume {
+    readonly position: readonly [number, number, number];
+    /** Infinity for a light without a range. */
+    readonly range: number;
+    /** Spot lights: unit travel direction and outer half-angle in radians. */
+    readonly cone?: {
+        readonly direction: readonly [number, number, number];
+        readonly halfAngle: number;
+    };
+}
 /** Upper bound on marched lights per mask: the clustered forward path's per-tile light capacity. */
 export declare const MAX_CONTACT_SHADOW_LIGHTS = 64;
 /** Atlas layout of a mask holding `lightCount` lights (four per RGBA layer, layers in a near-square grid). */
@@ -1171991,6 +1174369,11 @@ export interface ContactShadowPassInput {
      * `MAX_CONTACT_SHADOW_LIGHTS`. Absent: `[{ kind: "directional", direction: sunDirection }]`.
      */
     readonly lights?: readonly ContactShadowLightInput[];
+    /**
+     * By slot: the space each light reaches. A pixel outside a spot's cone skips that light's march, because forward
+     * lighting never reads the channel there. A slot without one is marched everywhere.
+     */
+    readonly lightVolumes?: readonly (ContactLightVolume | undefined)[];
     /** Steps for local (spot/point) lights; defaults to `options.steps`. The directional march always uses `options.steps`. */
     readonly localSteps?: number;
     readonly camera: {
@@ -1172135,6 +1174518,8 @@ export interface ContactShadowMaskAtlasLayout {
 }
 /** `u_prd02ContactLights`: one vec4 per slot (direction toward with w 0, or position with w 1); unused slots w = -1. */
 export declare function packContactLights(lights: readonly ContactShadowLightInput[]): Float32Array;
+/** `u_prd02ContactVolumes`: each slot's spot cone, or a vector every receiver passes. */
+export declare function packContactVolumes(volumes: readonly (ContactLightVolume | undefined)[] | undefined): Float32Array;
 //# sourceMappingURL=ContactShadowPass.d.ts.map
 ```
 
@@ -1172142,9 +1174527,10 @@ export declare function packContactLights(lights: readonly ContactShadowLightInp
 
 ```ts
 import { type FrameContributorContext, type FrameContributor } from "../contracts/frameGraph.js";
-import { type ContactShadowLightInput, type ContactShadowOptions } from "./ContactShadowPass.js";
+import { type ContactLightVolume, type ContactShadowLightInput, type ContactShadowOptions } from "./ContactShadowPass.js";
 import { type RenderItem } from "../ForwardPass.js";
 import type { AuraQualityTier } from "../contracts/quality.js";
+import { itemWorldBounds } from "../shadows/DirectionalCascadeFitter.js";
 import type { RayTracedSunShadowConfig } from "../contracts/shadows.js";
 export declare const CONTACT_SHADOWS_SUB_FLAG = "A3D_QR_LIGHTING_CONTACT";
 interface ContactShadowsDiagnostics {
@@ -1172202,7 +1174588,31 @@ export declare const CONTACT_SHADOW_LOCAL_STEPS: Readonly<Record<AuraQualityTier
 export interface ContactShadowMarchedLight {
     readonly source: object;
     readonly input: ContactShadowLightInput;
+    /** Spot and point lights with a bounded volume: where forward lighting can receive this light. Absent: anywhere. */
+    readonly volume?: ContactLightVolume;
 }
+/** Where a blocker can sit relative to a lit receiver (`contactBlockerReach`). */
+export interface ContactBlockerReach {
+    /** World distance a blocker can sit in front of a march point, along the view ray. */
+    readonly toward: number;
+    /** World size of two mask texels per unit of distance from the camera: the depth is read from the nearest texel. */
+    readonly texel: number;
+    readonly eye: readonly [number, number, number];
+}
+/**
+ * False when none of the marched lights can use the item in the mask. A light adds nothing to a surface outside its
+ * volume, so that surface's own mask value is never read. A march point runs from a lit receiver toward the light, so
+ * it stays inside the volume, and its blocker sits in front of it on the same view ray: moving the item away from the
+ * camera by at most `reach.toward` must bring it into the volume. The cone test looks for a plane between the two; it
+ * keeps an item it cannot separate. Skinned, morphed and unbounded items always count as reached.
+ * @internal Exported for unit tests.
+ */
+export declare function contactDepthItemReached(item: RenderItem, volumes: readonly ContactLightVolume[], reach: ContactBlockerReach, known?: ReturnType<typeof itemWorldBounds>): boolean;
+/**
+ * A blocker sits less than twice the march length nearer in view depth than the march point it hides.
+ * @internal Exported for unit tests.
+ */
+export declare function contactBlockerReach(contactLength: number, viewProjection: ArrayLike<number>, eye: readonly number[], maskWidth: number, maskHeight: number): ContactBlockerReach | undefined;
 /**
  * Lights marched into the mask, in slot order: shadow-casting directional lights first, then spot and point casters,
  * each group in collection order (stable frame to frame). `lights: "sun"` keeps the directional ones only. At most
@@ -1172237,7 +1174647,9 @@ export declare const CONTACT_DEPTH_NEAR_FIELD_LENGTHS = 64;
  * screen scale of the projection's x and y rows, so it over-estimates the projected length in every direction.
  * @internal Exported for unit tests.
  */
-export declare function contactDepthItemRelevant(item: RenderItem, viewProjection: ArrayLike<number>, maskWidth: number, maskHeight: number, contactLength: number): boolean;
+export declare function contactDepthItemRelevant(item: RenderItem, viewProjection: ArrayLike<number>, maskWidth: number, maskHeight: number, contactLength: number, 
+/** `itemWorldBounds(item)` when the caller has it already. */
+known?: ReturnType<typeof itemWorldBounds>): boolean;
 /**
  * Orthographic cameras do not always say so: the frame camera's `projection` defaults to "perspective" when the scene
  * camera has no such field (OrthographicCamera has none), which on the first GPU orthographic run left the mask at all
@@ -1173746,6 +1176158,8 @@ export declare function cpuLinearGradePasses(passes: readonly RendererPostProces
  */
 export declare function postV2SeamDeclineReason(deviceKind: string, postprocess: RendererPostProcessOptions, passes: readonly RendererPostProcessPassPlan[], sourceIsHdr: boolean): string | null;
 export declare function postprocessRequiresDepthTexture(postprocess: RendererPostProcessOptions, postScopeId?: object): boolean;
+/** True when this frame reads the view's reactive surface: the TAA resolve, or a custom pass with a `reactive` input. */
+export declare function postReadsReactive(postprocess: RendererPostProcessOptions, postScopeId?: object): boolean;
 export declare function defaultPostprocessTargetFormat(device: RenderDevice, postprocess: RendererPostProcessOptions): Extract<RenderTargetDescriptor["format"], "rgba8" | "rgba16f" | "rgba32f">;
 /**
  * Keep v2 scene color in a float target until the native linear output conversion.
@@ -1176458,7 +1178872,86 @@ export declare function packFogVolumes(volumes: readonly Prd07FogVolume[]): Floa
 ```ts
 /** The shader source shipped in 5.8.1. */
 export declare const PRD07_FOG_CHUNK_GLSL: "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\nuniform vec4 u_fogNoise;        // atmosphere.volumetric.noise: scale (1/m), strength, 0, 0 — strength 0 (unbound) = off\nuniform vec3 u_fogNoiseOffset;  // wind · speed · t (m)\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\n// Value noise shared bit-for-bit with the froxel inject pass (a3dVolNoise) and its CPU mirror volumetricValueNoise.\nuint a3dFogNoiseHash(uint xIn) {\n  uint x = xIn + 0x6d2b79f5u;\n  uint t = (x ^ (x >> 15u)) * (1u | x);\n  t = (t + ((t ^ (t >> 7u)) * (61u | t))) ^ t;\n  return t ^ (t >> 14u);\n}\nfloat a3dFogNoiseLattice(ivec3 cell) {\n  ivec3 c = cell & ivec3(255);\n  return float(a3dFogNoiseHash(uint((c.x * 3) ^ (c.y * 7) ^ (c.z * 13)))) * (1.0 / 4294967296.0);\n}\nfloat a3dFogValueNoise(vec3 p) {\n  ivec3 ip = ivec3(floor(p));\n  vec3 fp = fract(p);\n  vec3 u = fp * fp * (3.0 - 2.0 * fp);\n  float x00 = mix(a3dFogNoiseLattice(ip), a3dFogNoiseLattice(ip + ivec3(1, 0, 0)), u.x);\n  float x10 = mix(a3dFogNoiseLattice(ip + ivec3(0, 1, 0)), a3dFogNoiseLattice(ip + ivec3(1, 1, 0)), u.x);\n  float x01 = mix(a3dFogNoiseLattice(ip + ivec3(0, 0, 1)), a3dFogNoiseLattice(ip + ivec3(1, 0, 1)), u.x);\n  float x11 = mix(a3dFogNoiseLattice(ip + ivec3(0, 1, 1)), a3dFogNoiseLattice(ip + ivec3(1, 1, 1)), u.x);\n  return mix(mix(x00, x10, u.y), mix(x01, x11, u.y), u.z);\n}\n// Analytic fog density noise: the froxel medium multiplier averaged over 4 midpoints of the view ray (CPU twin\n// analyticFogNoiseFactor). 1 when no noise is bound.\nfloat a3dFogNoiseFactor(vec3 c, vec3 v, float d) {\n  if (u_fogNoise.y <= 0.0 || d <= 0.0) return 1.0;\n  float sum = 0.0;\n  for (int i = 0; i < 4; i++) {\n    vec3 p = c + v * (d * (float(i) + 0.5) * 0.25);\n    sum += max(0.0, 1.0 + (a3dFogValueNoise((p - u_fogNoiseOffset) * u_fogNoise.x) * 2.0 - 1.0) * u_fogNoise.y);\n  }\n  return sum * 0.25;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid → unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 — verbatim a3dEnvironmentFogFactor over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  vec3 noiseRay = worldPosition - u_cameraPosition;\n  float noiseDistance = length(noiseRay);\n  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, noiseRay / max(noiseDistance, 1e-5), noiseDistance);\n  return clamp(factor * heightMultiplier * fogNoiseK, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * d\n            : (u_fogMode == 3.0) ? (u_fogA.x * d) * (u_fogA.x * d) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, v, d);\n  float f = (u_fogMode == 4.0) ? clamp(clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0) * fogNoiseK, 0.0, 1.0) : 1.0 - exp(-tau * fogNoiseK);\n  return min(f, u_fogB.y);\n}\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) {                  // stable entry point (PRD 10)\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { float len = length(r); vec3 T = exp(-u_fogAbsorption * len * a3dFogNoiseFactor(u_cameraPosition, r / max(len, 1e-5), len)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (§8.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\n#endif // A3D_PRD07_FOG_CHUNK\n";
-export declare const PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL: "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\nuniform vec4 u_fogNoise;        // atmosphere.volumetric.noise: scale (1/m), strength, 0, 0 — strength 0 (unbound) = off\nuniform vec3 u_fogNoiseOffset;  // wind · speed · t (m)\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\n// Value noise shared bit-for-bit with the froxel inject pass (a3dVolNoise) and its CPU mirror volumetricValueNoise.\nuint a3dFogNoiseHash(uint xIn) {\n  uint x = xIn + 0x6d2b79f5u;\n  uint t = (x ^ (x >> 15u)) * (1u | x);\n  t = (t + ((t ^ (t >> 7u)) * (61u | t))) ^ t;\n  return t ^ (t >> 14u);\n}\nfloat a3dFogNoiseLattice(ivec3 cell) {\n  ivec3 c = cell & ivec3(255);\n  return float(a3dFogNoiseHash(uint((c.x * 3) ^ (c.y * 7) ^ (c.z * 13)))) * (1.0 / 4294967296.0);\n}\nfloat a3dFogValueNoise(vec3 p) {\n  ivec3 ip = ivec3(floor(p));\n  vec3 fp = fract(p);\n  vec3 u = fp * fp * (3.0 - 2.0 * fp);\n  float x00 = mix(a3dFogNoiseLattice(ip), a3dFogNoiseLattice(ip + ivec3(1, 0, 0)), u.x);\n  float x10 = mix(a3dFogNoiseLattice(ip + ivec3(0, 1, 0)), a3dFogNoiseLattice(ip + ivec3(1, 1, 0)), u.x);\n  float x01 = mix(a3dFogNoiseLattice(ip + ivec3(0, 0, 1)), a3dFogNoiseLattice(ip + ivec3(1, 0, 1)), u.x);\n  float x11 = mix(a3dFogNoiseLattice(ip + ivec3(0, 1, 1)), a3dFogNoiseLattice(ip + ivec3(1, 1, 1)), u.x);\n  return mix(mix(x00, x10, u.y), mix(x01, x11, u.y), u.z);\n}\n// Analytic fog density noise: the froxel medium multiplier averaged over 4 midpoints of the view ray (CPU twin\n// analyticFogNoiseFactor). 1 when no noise is bound.\nfloat a3dFogNoiseFactor(vec3 c, vec3 v, float d) {\n  if (u_fogNoise.y <= 0.0 || d <= 0.0) return 1.0;\n  float sum = 0.0;\n  for (int i = 0; i < 4; i++) {\n    vec3 p = c + v * (d * (float(i) + 0.5) * 0.25);\n    sum += max(0.0, 1.0 + (a3dFogValueNoise((p - u_fogNoiseOffset) * u_fogNoise.x) * 2.0 - 1.0) * u_fogNoise.y);\n  }\n  return sum * 0.25;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid → unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 — distance-based fog over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  vec3 noiseRay = worldPosition - u_cameraPosition;\n  float noiseDistance = length(noiseRay);\n  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, noiseRay / max(noiseDistance, 1e-5), noiseDistance);\n  return clamp(factor * heightMultiplier * fogNoiseK, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float depth = viewDepth >= 0.0 && u_fogAbsorption.x < 0.5 ? viewDepth : d;\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * depth\n            : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, v, d);\n  float f = 1.0 - exp(-tau * fogNoiseK);\n  if (u_fogMode == 4.0) {\n    f = viewDepth >= 0.0 && u_fogAbsorption.y < 0.5 ? smoothstep(u_fogNear, u_fogFar, depth)\n      : clamp((depth - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);\n    f = clamp(f * fogNoiseK, 0.0, 1.0);\n  }\n  return min(f, u_fogB.y);\n}\n\nfloat a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { float len = length(r); vec3 T = exp(-u_fogAbsorption * len * a3dFogNoiseFactor(u_cameraPosition, r / max(len, 1e-5), len)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (§8.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos, viewDepth);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }\n#endif // A3D_PRD07_FOG_CHUNK\n";
+export declare const PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL: `
+#ifndef A3D_PRD07_FOG_CHUNK
+#define A3D_PRD07_FOG_CHUNK
+#ifndef A3D_MAX_FOG_VOLUMES
+#define A3D_MAX_FOG_VOLUMES 8
+#endif
+uniform vec4 u_fogA;   // \u03C3_d, \u03C3_h, b, h0 \u2014 mode 6: density, heightFalloff, heightReference, legacyMode
+uniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g \u2014 mode 6: near, far, maxOpacity, 0
+// #880: the C-02 generator's fog_default chunk already declares u_fogColor
+// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted
+// before feature declarations, so share it instead of redeclaring.
+#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)
+${string}float a3dLegacyFogFactor(vec3 worldPosition) {
+  // u_fogMode == 6.0 \u2014 distance-based fog over the aliased slots.
+  float distanceToCamera = length(u_cameraPosition - worldPosition);
+  float factor = 0.0;
+  float legacyMode = u_fogA.w;
+  if (legacyMode < 1.5) {
+    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);
+  } else if (legacyMode < 2.5) {
+    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);
+  } else {
+    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;
+    factor = 1.0 - exp(-(scaledDensity * scaledDensity));
+  }
+  float heightMultiplier = u_fogA.y > 0.0
+    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)
+    : 1.0;
+  vec3 noiseRay = worldPosition - u_cameraPosition;
+  float noiseDistance = length(noiseRay);
+  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, noiseRay / max(noiseDistance, 1e-5), noiseDistance);
+  return clamp(factor * heightMultiplier * fogNoiseK, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);
+}
+
+float a3dFogAmount(vec3 worldPos, float viewDepth) {
+  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);
+  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);
+  float depth = viewDepth >= 0.0 && u_fogAbsorption.x < 0.5 ? viewDepth : d;
+  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)
+            : (u_fogMode == 2.0) ? u_fogA.x * depth
+            : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;
+  tau += a3dFogVolumesTau(u_cameraPosition, v, d);
+  float fogNoiseK = a3dFogNoiseFactor(u_cameraPosition, v, d);
+  float f = 1.0 - exp(-tau * fogNoiseK);
+  if (u_fogMode == 4.0) {
+    f = viewDepth >= 0.0 && u_fogAbsorption.y < 0.5 ? smoothstep(u_fogNear, u_fogFar, depth)
+      : clamp((depth - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);
+    f = clamp(f * fogNoiseK, 0.0, 1.0);
+  }
+  return min(f, u_fogB.y);
+}
+
+float a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }
+
+vec3 a3dFogInscatter(vec3 v) {
+  float g = u_fogB.w; float mu = dot(v, u_sunDirection);
+  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));
+  return u_fogColor + u_sunColor * hg * u_fogB.z;
+}
+
+vec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {
+  if (u_fogMode == 0.0) return color;
+  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);
+  if (u_fogMode == 5.0) { float len = length(r); vec3 T = exp(-u_fogAbsorption * len * a3dFogNoiseFactor(u_cameraPosition, r / max(len, 1e-5), len)); return color * T + u_fogColor * (1.0 - T); }
+#if defined(FOG_VOLUMETRIC)
+  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()
+  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel
+  // volume is composited there by VolumetricFogPass apply (\u00A78.7).
+  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance
+  color = color * s.a + s.rgb;                                 // near part from the volume
+#endif
+  float f = a3dFogAmount(worldPos, viewDepth);
+  // Mode 6 (legacy parity): the legacy formula has no sun inscatter \u2014 u_fogB.z
+  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.
+  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);
+  return mix(color, fogged, f);
+}
+vec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }
+#endif // A3D_PRD07_FOG_CHUNK
+`;
 export declare const PRD07_FOG_SHADER_MARKER = "a3d_prd07_fog_v2";
 /**
  * #880 / T0-05 — `fragment:fog` call chunk (statements only, inside `main()`).
@@ -1178690,8 +1181183,8 @@ export {};
 
 ## @aura3d/rendering/lighting
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1180799,8 +1183292,8 @@ export declare class GpuLightmapGather {
 
 ## @aura3d/rendering/neural-pbr-compression
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1181139,8 +1183632,8 @@ export declare function createNeuralPbrShaderSpec(options: NeuralPbrOptionsInput
 
 ## @aura3d/rendering/procedural-soundscape
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1181270,8 +1183763,8 @@ export declare class ProceduralSoundscape {
 
 ## @aura3d/rendering/production-runtime
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1185400,8 +1187893,8 @@ export declare function createNativeFrameGraphBindings(options: NativeFrameGraph
 
 ## @aura3d/rendering/reference
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1186183,8 +1188676,8 @@ export declare function createCinematicDepthHazePass(options?: Partial<Omit<Cine
 
 ## @aura3d/rendering/reflection-surfaces
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1186592,8 +1189085,8 @@ export {};
 
 ## @aura3d/rendering/shader-graph
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1187226,8 +1189719,8 @@ export {};
 
 ## @aura3d/rendering/volumetrics
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1187864,8 +1190357,8 @@ export declare function compileVolumeSample(graph: VolumeSampleGraph, target: Sh
 
 ## @aura3d/rendering/webgpu
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1189868,9 +1192361,10 @@ export declare const WEBGPU_BLOOM_V2_COMPOSITE_FRAGMENT = "@group(0) @binding(0)
 /**
  * The v2 S10 linear grade (`HDR_GRADE_GLSL`, post/shaders/hdrGrade.glsl.ts) without the S8 multiply: white balance,
  * ASC-CDL lift/gamma/gain, then the shadows/midtones/highlights weights over log2 luma. Uniforms: seven vec4 rows
- * (whiteBalance, lift, gamma, gain, shadows, midtones, highlights; w unused).
+ * (whiteBalance, lift, gamma, gain, shadows, midtones, highlights). whiteBalance.w is 1 on Display-P3 output: colours
+ * outside sRGB (negative components) then pass the curve.
  */
-export declare const WEBGPU_HDR_GRADE_FRAGMENT = "struct HdrGrade { whiteBalance: vec4<f32>, lift: vec4<f32>, gamma: vec4<f32>, gain: vec4<f32>,\n  shadows: vec4<f32>, midtones: vec4<f32>, highlights: vec4<f32> };\n@group(0) @binding(0) var<uniform> grade: HdrGrade;\n@group(0) @binding(1) var u_sampler: sampler;\n@group(0) @binding(2) var u_hdr: texture_2d<f32>;\n@fragment\nfn fs_hdr_grade(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {\n  let src = textureSampleLevel(u_hdr, u_sampler, position.xy / vec2<f32>(textureDimensions(u_hdr)), 0.0);\n  var c = src.rgb * grade.whiteBalance.rgb;\n  let safeGamma = max(grade.gamma.rgb, vec3<f32>(1e-3));\n  c = pow(max(c * grade.gain.rgb + grade.lift.rgb, vec3<f32>(0.0)), vec3<f32>(1.0) / safeGamma);\n  let s = clamp(log2(max(dot(c, vec3<f32>(0.2126, 0.7152, 0.0722)), 1e-6) / 0.18) / 8.0 + 0.5, 0.0, 1.0);\n  c = c * (grade.shadows.rgb * (1.0 - s) * (1.0 - s) + grade.midtones.rgb * 2.0 * s * (1.0 - s) + grade.highlights.rgb * s * s);\n  return vec4<f32>(c, src.a);\n}\n";
+export declare const WEBGPU_HDR_GRADE_FRAGMENT = "struct HdrGrade { whiteBalance: vec4<f32>, lift: vec4<f32>, gamma: vec4<f32>, gain: vec4<f32>,\n  shadows: vec4<f32>, midtones: vec4<f32>, highlights: vec4<f32> };\n@group(0) @binding(0) var<uniform> grade: HdrGrade;\n@group(0) @binding(1) var u_sampler: sampler;\n@group(0) @binding(2) var u_hdr: texture_2d<f32>;\n@fragment\nfn fs_hdr_grade(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {\n  let src = textureSampleLevel(u_hdr, u_sampler, position.xy / vec2<f32>(textureDimensions(u_hdr)), 0.0);\n  var c = src.rgb * grade.whiteBalance.rgb;\n  let safeGamma = max(grade.gamma.rgb, vec3<f32>(1e-3));\n  let outside = min(c * grade.gain.rgb, vec3<f32>(0.0)) * grade.whiteBalance.w;\n  c = pow(max(c * grade.gain.rgb + grade.lift.rgb, vec3<f32>(0.0)), vec3<f32>(1.0) / safeGamma) + outside;\n  let s = clamp(log2(max(dot(c, vec3<f32>(0.2126, 0.7152, 0.0722)), 1e-6) / 0.18) / 8.0 + 0.5, 0.0, 1.0);\n  c = c * (grade.shadows.rgb * (1.0 - s) * (1.0 - s) + grade.midtones.rgb * 2.0 * s * (1.0 - s) + grade.highlights.rgb * s * s);\n  return vec4<f32>(c, src.a);\n}\n";
 export interface WebGPUOutlineOptions {
     readonly threshold?: number;
     readonly width?: number;
@@ -1191479,8 +1193973,8 @@ export declare function drawMeshletsWebGL2(gl: Pick<WebGL2RenderingContext, "TRI
 
 ## @aura3d/rendering/wireframe-edges
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1191518,8 +1194012,8 @@ export declare function wireframeStrokeGeometry(input: WireframeInput): Wirefram
 
 ## @aura3d/rendering/world
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=912a50b5323f806d9f683ab38771d3eb72c7fad28839f9e4409fe60e5508d5d2`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/rendering@6.5.2#contents-sha256=d75ec3b260861a821e9b1949eb2877f8fa3743912872af1c7348de68c08119d7`
 
 ### Export conditions
 
@@ -1198990,8 +1201484,8 @@ export declare function simplifyProceduralTreeForLod(tree: ProceduralTreeGeometr
 
 ## @aura3d/scene
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/scene@6.5.1#contents-sha256=d2a8b08345e9a8cb5673939d95a0637c36f086a218ee698edb878ddb6188d47b`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/scene@6.5.2#contents-sha256=ec96d3448f4c0b2abc605311011f688df938aff4daf58dcd8b2e8c19d7b3e18f`
 
 ### Export conditions
 
@@ -1201761,8 +1204255,8 @@ export declare function validatedFog(fog: SceneFogSettings): SceneFogSettings;
 
 ## @aura3d/scene/math
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/scene@6.5.1#contents-sha256=d2a8b08345e9a8cb5673939d95a0637c36f086a218ee698edb878ddb6188d47b`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/scene@6.5.2#contents-sha256=ec96d3448f4c0b2abc605311011f688df938aff4daf58dcd8b2e8c19d7b3e18f`
 
 ### Export conditions
 
@@ -1201846,8 +1204340,8 @@ export declare function decomposeMat4(matrix: Readonly<Mat4>): {
 
 ## @aura3d/scripting
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/scripting@6.5.1#contents-sha256=32ff4f06d228fafcd28c877c0859260cfd67ef3ab98181252b7e5caa70eab4bd`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/scripting@6.5.2#contents-sha256=9628174b4b6eff37b6bc89adf88f5c29adfbdfda6cfc6619896084a98619e7a8`
 
 ### Export conditions
 
@@ -1203027,8 +1205521,8 @@ export declare function validateNode(node: VisualNode): readonly string[];
 
 ## @aura3d/workflows
 
-- Version: `6.5.1`
-- Packed identity: `archive:@aura3d/workflows@6.5.1#contents-sha256=d2f9037adc011b14b1719777e08175b07649be03fa9b6487d967c638349f52d6`
+- Version: `6.5.2`
+- Packed identity: `archive:@aura3d/workflows@6.5.2#contents-sha256=3971309793cc3964f22170fa0bd9db2b9170a98a9be4aafd8b11b4b72a00130b`
 
 ### Export conditions
 
