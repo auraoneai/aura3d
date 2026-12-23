@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Runs inside the immutable source image. Test and egress exits remain distinct.
 set -uo pipefail
+# No core files: the ACR agent's core_pattern is `core` with no size limit, so a crashed process wrote multi-gigabyte
+# dumps into its working directory (6.5.0: 3.98 GB in a consumer project). A crash still fails by its exit code.
+ulimit -c 0
 cd /repo
 
 if [ "$#" -ne 0 ]; then echo 'source task refuses extra argv' >&2; exit 2; fi

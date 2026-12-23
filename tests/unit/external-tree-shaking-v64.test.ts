@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 import { build as esbuild } from "esbuild";
 import { build as viteBuild } from "vite";
@@ -16,6 +16,12 @@ import {
 
 const REPO_ROOT = resolve(import.meta.dirname, "../..");
 const BUILT_PUBLIC_ENTRY = join(REPO_ROOT, "dist/engine/public/index.js");
+
+/**
+ * Load a finished bundle with Node itself. `import()` in a test goes through vite-node, which transforms the whole
+ * multi-megabyte bundle again in the main vitest process (2.5 GB there, on an ACR agent with 6.8 GB in total).
+ */
+const loadBundle = createRequire(import.meta.url);
 
 const V64_MATERIAL_NAMES = [
   "neuralPBR",
@@ -218,7 +224,7 @@ describe("External @aura3d/engine tree-shaking & v6.4 public surface", () => {
       const bundlePath = join(outDir, "bundle.mjs");
       expect(existsSync(bundlePath)).toBe(true);
 
-      const mod = (await import(pathToFileURL(bundlePath).href)) as {
+      const mod = loadBundle(bundlePath) as {
         verifyV64PublicSurface: () => Record<string, unknown>;
       };
       const result = mod.verifyV64PublicSurface();
@@ -251,7 +257,7 @@ describe("External @aura3d/engine tree-shaking & v6.4 public surface", () => {
         logLevel: "silent"
       });
 
-      const mod = (await import(pathToFileURL(outFile).href)) as {
+      const mod = loadBundle(outFile) as {
         verifyV64PublicSurface: () => Record<string, unknown>;
       };
       const result = mod.verifyV64PublicSurface();
