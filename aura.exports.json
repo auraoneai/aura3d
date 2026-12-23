@@ -592,6 +592,10 @@
       "packages/animation/src/lanes/index.ts"
     ],
     [
+      "@aura3d/animation/asset-runtime",
+      "packages/animation/src/asset-runtime.ts"
+    ],
+    [
       "@aura3d/animation",
       "packages/animation/src/index.ts",
       {
@@ -865,6 +869,9 @@
       },
       "./contracts": {
         "source": "src/contracts/index.ts"
+      },
+      "./asset-runtime": {
+        "source": "src/asset-runtime.ts"
       }
     },
     "packages/apps": {

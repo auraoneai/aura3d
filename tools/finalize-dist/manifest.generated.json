@@ -411,6 +411,10 @@
       "file": "packages/animation/src/lanes/index.ts"
     },
     {
+      "name": "@aura3d/animation/asset-runtime",
+      "file": "packages/animation/src/asset-runtime.ts"
+    },
+    {
       "name": "@aura3d/animation",
       "file": "packages/animation/src/index.ts",
       "browserFile": "packages/animation/src/browser-index.ts"

@@ -21,6 +21,10 @@
     "./contracts": {
       "types": "./dist/contracts/index.d.ts",
       "import": "./dist/contracts/index.js"
+    },
+    "./asset-runtime": {
+      "types": "./dist/asset-runtime.d.ts",
+      "import": "./dist/asset-runtime.js"
     }
   },
   "dependencies": {

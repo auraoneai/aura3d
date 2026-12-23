@@ -79,6 +79,7 @@ export const aliasEntries = [
   ["@aura3d/product-studio", "./packages/product-studio/src/index.ts"],
   ["@aura3d/animation/browser", "./packages/animation/src/browser-index.ts"],
   ["@aura3d/animation/lanes", "./packages/animation/src/lanes/index.ts"],
+  ["@aura3d/animation/asset-runtime", "./packages/animation/src/asset-runtime.ts"],
   ["@aura3d/animation", "./packages/animation/src/browser-index.ts"],
   ["@aura3d/assets/asset-corpus", "./packages/assets/src/asset-corpus/index.ts"],
   ["@aura3d/assets/advanced-gallery", "./packages/assets/src/advanced-gallery/index.ts"],

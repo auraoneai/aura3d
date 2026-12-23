@@ -1,4 +1,5 @@
-import { AnimationClip, AnimationTrack, Skeleton, type Quat, type Vec3 } from "@aura3d/animation";
+import { AnimationClip, AnimationTrack, Skeleton } from "@aura3d/animation/asset-runtime";
+import type { Quat, Vec3 } from "@aura3d/animation";
 import { mergeAssetRequestOptions, type AssetLoadRequest, type AssetLoader } from "../AssetLoader";
 import type { LoadContext } from "../LoadContext";
 import { fetchBytes } from "../LoaderFetch";

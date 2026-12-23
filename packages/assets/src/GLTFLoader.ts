@@ -16,7 +16,8 @@ import {
   type SceneNode,
   type Vec3 as SceneVec3
 } from "@aura3d/scene";
-import { AnimationClip, AnimationTrack, Skeleton, type Mat4, type Quat, type SerializedAnimationClip, type SkinningPalette, type TrackValueType, type Vec3 } from "@aura3d/animation";
+import { AnimationClip, AnimationTrack, Skeleton } from "@aura3d/animation/asset-runtime";
+import type { Mat4, Quat, SerializedAnimationClip, SkinningPalette, TrackValueType, Vec3 } from "@aura3d/animation";
 import { mergeAssetRequestOptions, redactAssetUrl, requestIdentityDetails, type AssetLoadProgress, type AssetLoadRequest, type AssetLoader, type AssetRequestOptions } from "./AssetLoader";
 import { fetchBytes, isNonRetryableAssetError, verifyAssetBytes } from "./LoaderFetch";
 import {

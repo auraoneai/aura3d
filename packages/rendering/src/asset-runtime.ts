@@ -6,7 +6,14 @@
  * that also imports `@aura3d/assets` made its bundler parse the whole renderer twice (6.5.0: `vite build` ran out of
  * Node's default heap on a machine with 7 GB). These are the same modules the root re-exports, so classes and shared
  * state are identical through either entry. Keep it to what `@aura3d/assets` imports.
+ *
+ * The bare imports keep what loading the root also did: an app that pairs `@aura3d/assets` with the
+ * `production-runtime` or `webgpu` entry has nothing else that provides the prd01 frame uniforms, instance buffers and
+ * program cache, the physical material lobes (clearcoat, sheen, ...), or the sky of reflection probes.
  */
+import "./lanes/prd01.js";
+import "./atmosphere/SkyBackgroundPass";
+import "./production-runtime/materials/PBRShaderFeatures";
 export { Geometry } from "./Geometry";
 export { IndexBuffer } from "./IndexBuffer";
 export { InstancedPBRMaterial } from "./InstancedPBRMaterial";
