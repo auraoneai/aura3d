@@ -143,6 +143,12 @@ describe("world.waterfallVolumetric mounts through scene().add", () => {
     const volume = customLeaves(node)[0]!.material.custom!;
     expect(volume.transparent).toBe(true);
     expect(volume.depthWrite).toBe(false);
+    // Crossed sine products gave the curtain a fixed lattice (6.5.0): the falling strands are noise on both backends.
+    for (const source of [volume.glsl!.fragment!, volume.wgsl!.fragment!]) {
+      const density = source.slice(source.indexOf("a3dWfStrands"), source.indexOf("scatterParams.x"));
+      expect(density).toContain("a3dWfNoise(");
+      expect(density).not.toMatch(/\bsin\(/);
+    }
 
     const { items, degradations } = await compiledRenderItems([fall]);
     expect(degradations.filter((d) => /unknown to the compiler/.test(d.message))).toEqual([]);

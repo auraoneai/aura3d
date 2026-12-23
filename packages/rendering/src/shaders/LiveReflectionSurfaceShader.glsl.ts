@@ -82,7 +82,10 @@ void main() {
   vec3 viewDir = normalize(-toEye);
   vec3 n = dot(toEye, normal) >= 0.0 ? normal : -normal;
   float cosTheta = clamp(abs(dot(viewDir, n)), 0.02, 1.0);
-  vec2 slope = rsWaveSlope(v_rsLocal * u_rsPane.xy) * u_rsOptics.x;
+  vec2 metres = v_rsLocal * u_rsPane.xy;
+  float footprint = max(length(dFdx(metres)), length(dFdy(metres)));
+  vec3 field = rsWaterField(metres, footprint) * u_rsOptics.x;
+  vec2 slope = field.xy;
   float roughness = clamp(u_rsOptics.y, 0.0, 1.0);
   float blur = roughness * u_rsFlags.w;
   float f0 = u_rsWaves.w;
@@ -91,12 +94,16 @@ void main() {
   float fresnel = f0 + (1.0 - f0) * pow(1.0 - cosBent, 5.0);
   vec2 refrBase = rsCapUv(v_rsUv, u_rsFlags.y);
   float shore = clamp(rsColumn(refrBase) * u_rsDepthRange.w, 0.0, 1.0);
-  vec2 refrUv = refrBase - vec2(slope.x * u_rsFlags.y, slope.y) * u_rsPane.zw * shore;
+  // Refraction bends a near-vertical ray by about a quarter of the slope per metre of water.
+  float reach = 0.25 * min(rsColumn(refrBase), 4.0) * shore;
+  vec2 refrUv = refrBase - vec2(slope.x * u_rsFlags.y, slope.y) * reach / u_rsPane.xy;
   float column = rsColumn(refrUv);
   vec3 transmittance = exp(-u_rsAbsorption * (column / cosTheta));
-  vec3 bed = rsBlur(u_rsRefraction, refrUv, blur * 0.5);
+  // Crests focus light on the bed and troughs spread it; strongest near one metre of water, blurred out below.
+  float focus = clamp(field.z * (column / (0.6 + column * column * 0.35)), -0.45, 1.4) * shore;
+  vec3 bed = rsBlur(u_rsRefraction, refrUv, blur * 0.5) * (1.0 + focus * (0.75 + 0.45 * max(focus, 0.0)));
   vec3 water = bed * transmittance + u_rsDeepColor * (vec3(1.0) - transmittance);
-  vec2 mirrorUv = rsCapUv(v_rsUv, -u_rsFlags.y) + vec2(-slope.x * u_rsFlags.y, slope.y) * u_rsPane.zw;
+  vec2 mirrorUv = rsCapUv(v_rsUv, -u_rsFlags.y) + vec2(-slope.x * u_rsFlags.y, slope.y) * u_rsPane.zw * 2.0;
   vec3 mirror = rsHasEnv() && rsBackground(u_rsReflectionDepth, mirrorUv) ? rsEnv(reflect(viewDir, bent), roughness) : rsBlur(u_rsReflection, mirrorUv, blur);
   vec3 color = mix(water, mirror, fresnel) * u_rsTint.rgb;
   outColor = vec4(max(color, vec3(0.0)), 1.0);

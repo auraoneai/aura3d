@@ -780,7 +780,12 @@ describe("WP-08: Dual GLSL ES 3.00 & WGSL Shader Compilation & Parity Checks", (
     expect(createLensRainPass().wgsl).toContain("lr_drop_layer");
     expect(createSnowAccumulationShaderSpec().wgsl.compute).toContain("textureStore");
     expect(createLightningShaderSpec().wgsl.fragment).toContain("plasmaCore");
-    expect(createVolumetricTornadoShaderSpec().wgsl.fragment).toContain("tor_sample_density");
+    const tornado = createVolumetricTornadoShaderSpec();
+    expect(tornado.wgsl.fragment).toContain("tor_sample_density");
+    // The raw spec needs no host chunk; only the mounted tornado asks for the scene depth.
+    expect(tornado.glsl.fragment + tornado.wgsl.fragment).not.toMatch(/a3dScene|a3d_scene_depth/);
+    expect(tornado).not.toHaveProperty("depthTest");
+    expect(createVolumetricTornadoShaderSpec({ sceneDepth: true })).toMatchObject({ sceneDepth: true, depthTest: false });
     expect(createHeatHazePass().wgsl).toContain("hh_read_depth");
     expect(createAeolianSurfaceShaderSpec().wgsl.compute).toContain("u_windExposureOut");
     expect(createFlowerMeadowShaderSpec().wgsl.compute).toContain("atomicAdd");

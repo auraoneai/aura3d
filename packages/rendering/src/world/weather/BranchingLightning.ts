@@ -985,7 +985,12 @@ export const TORNADO_FUNNEL_VERTEX_GLSL = TORNADO_VERTEX_BODY_GLSL;
 
 export const TORNADO_FUNNEL_STANDALONE_VERTEX_GLSL = TORNADO_FUNNEL_STANDALONE_VERTEX_GLSL_TEMPLATE(TORNADO_VERTEX_BODY_GLSL);
 
-const TORNADO_FRAGMENT_BODY_GLSL = /* glsl */ `
+/**
+ * Funnel fragment stage. The march is confined to the slab and radius the ray can actually meet, so its samples land on
+ * the cloud instead of the empty bounding cylinder. `sceneDepth` variants stop the ray at the opaque scene (the mounted
+ * tornado); the portable variant has no scene to read and marches the whole volume.
+ */
+const tornadoFragmentGlsl = (sceneDepth: boolean): string => /* glsl */ `
 in vec3 v_worldPos;
 in vec2 v_uv;
 out vec4 outColor;
@@ -1026,87 +1031,132 @@ float torFbm(vec3 p) {
   return v;
 }
 
-// Evaluates volumetric density at world point p: returns vec2(funnelDensity, dustSkirtDensity).
-vec2 torSampleDensity(vec3 p) {
-  float height = max(u_tornadoOrigin.w, 4.0);
-  float relY = p.y - u_tornadoOrigin.y;
-  if (relY < -0.5 || relY > height * 1.06) return vec2(0.0);
+// Cloud radius at height fraction h: the gameplay funnel radius, spreading into the wall cloud at the top.
+float torCloudRadius(float h) {
+  return mix(u_tornadoShape.x, u_tornadoShape.y, pow(max(h, 1e-5), 1.65)) * (1.0 + 0.4 * smoothstep(0.6, 0.95, h));
+}
 
-  float h = clamp(relY / height, 0.0, 1.0);
+vec2 torCenter(float h) {
   float t = u_tornadoStyle.x;
   float sway = u_tornadoShape.w * h * (0.45 + 0.55 * h);
-  vec2 center = u_tornadoOrigin.xz + vec2(
-    sin(h * 5.1836 - t * 1.1) * sway,
-    cos(h * 4.2412 - t * 0.85) * sway * 0.75
-  );
+  return u_tornadoOrigin.xz + vec2(sin(h * 5.1836 - t * 1.1) * sway, cos(h * 4.2412 - t * 0.85) * sway * 0.75);
+}
 
-  vec2 d = p.xz - center;
+// Density at world point p: vec4(funnel, dust skirt, distance / cloud radius, strand noise 0..1).
+vec4 torSampleDensity(vec3 p) {
+  float height = max(u_tornadoOrigin.w, 4.0);
+  float relY = p.y - u_tornadoOrigin.y;
+  if (relY < 0.0 || relY > height * 1.06) return vec4(0.0);
+  float h = clamp(relY / height, 0.0, 1.0);
+  float t = u_tornadoStyle.x;
+  float base = u_tornadoShape.x;
+  vec2 d = p.xz - torCenter(h);
   float dist = length(d);
-  float funnelR = mix(u_tornadoShape.x, u_tornadoShape.y, pow(h, 1.65));
-
-  // Helical twisted cylindrical coordinates for rotating cloud bands.
-  float ang = atan(d.y, d.x) + h * 7.5 - t * (0.35 * u_tornadoShape.z / max(funnelR, 1.0));
-  vec3 twisted = vec3(cos(ang) * dist * 0.24, relY * 0.16 - t * 1.4, sin(ang) * dist * 0.24);
-  float turb = torFbm(twisted);
-
-  float wall = smoothstep(funnelR * 1.38, funnelR * 0.42, dist + (turb - 0.5) * funnelR * 0.55);
-  float coreHollow = 0.55 + 0.45 * smoothstep(0.0, funnelR * 0.45, dist);
-  float funnelD = wall * coreHollow * smoothstep(0.0, 0.06, h) * (1.0 - smoothstep(0.92, 1.04, h));
-
-  // Ground-hugging swirling debris & dust skirt collar.
-  float skirtD = 0.0;
-  if (u_tornadoStyle.y > 0.5) {
-    float skirtH = 1.0 - smoothstep(0.0, 0.24, h);
-    float skirtR = u_tornadoShape.x * (2.6 + 0.8 * (1.0 - h));
-    float skirtRing = smoothstep(skirtR, u_tornadoShape.x * 0.45, dist) * skirtH;
-    float dustNoise = torFbm(vec3(d.x * 0.35 - t * 1.8, relY * 0.5, d.y * 0.35 + t * 1.4));
-    skirtD = skirtRing * smoothstep(0.26, 0.78, dustNoise) * 1.15;
+  float r = dist / torCloudRadius(h);
+  float azimuth = atan(d.y, d.x);
+  // One turn rate for the whole column: a rate that varied with height would wind the strands ever tighter over time.
+  float spin = t * 0.35 * u_tornadoShape.z / max(mix(base, u_tornadoShape.y, 0.3), 1.0);
+  float funnelD = 0.0;
+  float strands = 0.5;
+  if (r < 1.4) {
+    // Co-rotating, twisted frame: noise stretched along the helix reads as strands wrapping up the column.
+    float ang = azimuth + h * 7.5 - spin;
+    strands = torFbm(vec3(cos(ang) * r * 2.6, relY * 0.11 - t * 0.55, sin(ang) * r * 2.6));
+    float shell = smoothstep(0.0, 0.42, 1.08 - r + (strands - 0.47) * 1.15);
+    float hollow = 0.5 + 0.5 * smoothstep(0.0, 0.5, r);
+    float ragged = 1.0 - smoothstep(0.86, 1.05, h + (strands - 0.47) * 0.5 + 0.08 * r);
+    funnelD = shell * hollow * ragged * mix(0.35, 1.5, smoothstep(0.3, 0.66, strands));
   }
 
-  return vec2(funnelD, skirtD) * u_tornadoStyle.z;
+  // Debris skirt: dust thrown out along the ground and rolled up around the foot of the funnel.
+  float skirtD = 0.0;
+  float rs = dist / base;
+  float skirtTop = base * (0.45 + 1.75 * exp(-(rs - 1.35) * (rs - 1.35) * 0.62));
+  if (u_tornadoStyle.y > 0.5 && rs < 4.1 && relY < skirtTop * 1.6) {
+    float ang = azimuth + rs * 0.55 - spin * 1.5;
+    float dust = torFbm(vec3(cos(ang) * rs * 1.25, relY / base * 1.15 - t * 0.7, sin(ang) * rs * 1.25));
+    float top = skirtTop * (0.1 + 2.0 * dust * dust + 0.5 * dust);
+    skirtD = smoothstep(0.0, 0.55, 1.0 - relY / top) * (1.0 - smoothstep(1.9, 3.7, rs + (0.47 - dust) * 3.0)) * smoothstep(0.3, 0.66, dust) * 0.8;
+    if (skirtD > funnelD) strands = dust;
+  }
+  return vec4(vec2(funnelD, skirtD) * u_tornadoStyle.z, r, strands);
+}
+
+// Optical depth proxy without noise, for the self-shadow sample.
+float torCoarseDensity(vec3 p) {
+  float height = max(u_tornadoOrigin.w, 4.0);
+  float h = (p.y - u_tornadoOrigin.y) / height;
+  if (h < 0.0 || h > 1.0) return 0.0;
+  float r = length(p.xz - torCenter(h)) / torCloudRadius(h);
+  return (1.0 - smoothstep(0.5, 1.2, r)) * (1.0 - smoothstep(0.85, 1.0, h));
 }
 
 void main() {
   vec3 ro = cameraPosition;
   vec3 rd = normalize(v_worldPos - cameraPosition);
-  float maxR = max(u_tornadoShape.y * 1.9, u_tornadoShape.x * 3.4) + u_tornadoShape.w + 2.0;
+  float height = max(u_tornadoOrigin.w, 4.0);
+  float base = u_tornadoShape.x;
+  float maxR = max(u_tornadoShape.y * 1.9, base * 4.2) + u_tornadoShape.w;
 
-  // Ray-cylinder intersection around tornado bounding volume for fast empty-space skipping.
-  vec2 oc = ro.xz - u_tornadoOrigin.xz;
-  float a = dot(rd.xz, rd.xz);
+  // Height slab, then the bounding cylinder, then (twice) the largest radius the cloud has over the heights left on the ray.
+  float invY = 1.0 / (abs(rd.y) < 1e-5 ? 1e-5 : rd.y);
+  float s0 = (u_tornadoOrigin.y - ro.y) * invY;
+  float s1 = (u_tornadoOrigin.y + height * 1.06 - ro.y) * invY;
+  float tNear = max(0.05, min(s0, s1));
+  float tFar = max(s0, s1);
+${sceneDepth ? `  tFar = min(tFar, a3dSceneLinearDepth(gl_FragCoord.xy) / max(a3dViewDepth(ro + rd), 1e-4));
+` : ""}  vec2 oc = ro.xz - u_tornadoOrigin.xz;
+  float a = max(dot(rd.xz, rd.xz), 1e-6);
   float b = dot(oc, rd.xz);
-  float c = dot(oc, oc) - maxR * maxR;
-  float disc = b * b - a * c;
-  if (disc < 0.0) discard;
-
-  float sqrtD = sqrt(max(disc, 0.0));
-  float denom = max(a, 1e-5);
-  float tNear = max(0.1, (-b - sqrtD) / denom);
-  float tFar = max(tNear + 0.5, (-b + sqrtD) / denom);
+  float reach = maxR;
+  for (int i = 0; i < 3; i++) {
+    float disc = b * b - a * (dot(oc, oc) - reach * reach);
+    if (disc <= 0.0) discard;
+    float root = sqrt(disc);
+    tNear = max(tNear, (-b - root) / a);
+    tFar = min(tFar, (-b + root) / a);
+    if (tFar <= tNear) discard;
+    float y0 = ro.y + rd.y * tNear - u_tornadoOrigin.y;
+    float y1 = ro.y + rd.y * tFar - u_tornadoOrigin.y;
+    float top = clamp(max(y0, y1) / height, 0.0, 1.0);
+    float cloud = torCloudRadius(top) * 1.4 + u_tornadoShape.w * top;
+    float skirt = u_tornadoStyle.y > 0.5 && min(y0, y1) < base * 3.6 ? base * 4.1 : 0.0;
+    reach = min(maxR, max(cloud, skirt));
+  }
 
   int steps = clamp(int(u_tornadoStyle.w + 0.5), 12, 48);
   float stepLen = (tFar - tNear) / float(steps);
   vec3 sun = normalize(u_sunDir);
+  vec2 sunFlat = sun.xz / max(length(sun.xz), 1e-4);
+  // Interleaved gradient noise: a per-pixel start offset that hides the steps with the least visible grain.
+  float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
 
   vec3 accumColor = vec3(0.0);
   float transmittance = 1.0;
 
   for (int i = 0; i < 48; i++) {
     if (i >= steps || transmittance < 0.02) break;
-    float t = tNear + (float(i) + 0.5) * stepLen;
+    float t = tNear + (float(i) + jitter) * stepLen;
     vec3 p = ro + rd * t;
-    vec2 dens = torSampleDensity(p);
-    float totalD = dens.x + dens.y;
+    vec4 dens = torSampleDensity(p);
+    // Soft contact where the march ends on the ground or on an object.
+    float totalD = (dens.x + dens.y)${sceneDepth ? " * clamp((tFar - t) / (base * 0.3), 0.0, 1.0)" : ""};
     if (totalD <= 0.004) continue;
 
-    // Single-step sun directional self-shadowing inside funnel wall.
-    vec2 lightDens = torSampleDensity(p + sun * (u_tornadoShape.x * 0.9));
-    float shadow = exp(-(lightDens.x + lightDens.y) * 1.6);
-    float dustMix = dens.y / max(totalD, 1e-4);
-    vec3 baseCol = mix(u_cloudColor, u_dustColor, dustMix);
-    vec3 shaded = baseCol * (0.28 + 0.72 * shadow);
+    float h = clamp((p.y - u_tornadoOrigin.y) / height, 0.0, 1.0);
+    float radius = torCloudRadius(h);
+    float shadow = exp(-torCoarseDensity(p + sun * radius * 0.7) * 1.5);
+    vec2 outward = (p.xz - torCenter(h)) / max(dens.z * radius, 1e-3);
+    float facing = 0.5 + 0.5 * dot(outward, sunFlat);
+    float dustMix = dens.y / max(dens.x + dens.y, 1e-4);
+    // Creases between strands and the inside of the column sit in shade; the dust lifted by the foot warms the base.
+    float crease = smoothstep(0.26, 0.7, dens.w);
+    float depthShade = mix(0.45, 1.0, smoothstep(0.35, 1.05, dens.z + dustMix * 0.5));
+    vec3 baseCol = mix(u_cloudColor, u_dustColor, clamp(dustMix + 0.55 * (1.0 - smoothstep(0.0, 0.3, h)), 0.0, 1.0));
+    float key = shadow * mix(0.18, 1.0, facing * facing);
+    vec3 shaded = baseCol * (0.16 + 1.15 * key) * mix(0.42, 1.12, crease) * depthShade * (1.0 - 0.35 * smoothstep(0.72, 1.0, h)) * mix(1.0, mix(0.4, 0.95, smoothstep(0.0, base * 2.0, h * height)), dustMix);
 
-    float alpha = 1.0 - exp(-totalD * stepLen * 0.42);
+    float alpha = 1.0 - exp(-totalD * stepLen * 0.5);
     accumColor += shaded * alpha * transmittance;
     transmittance *= (1.0 - alpha);
   }
@@ -1116,6 +1166,8 @@ void main() {
   outColor = vec4(accumColor / max(finalAlpha, 1e-4), finalAlpha);
 }
 `;
+
+const TORNADO_FRAGMENT_BODY_GLSL = tornadoFragmentGlsl(false);
 
 export const TORNADO_FUNNEL_FRAGMENT_GLSL = TORNADO_FRAGMENT_BODY_GLSL;
 
@@ -1146,11 +1198,12 @@ struct TornadoVarying {
 }
 `;
 
-export const TORNADO_FUNNEL_FRAGMENT_WGSL = /* wgsl */ `
+const tornadoFragmentWgsl = (sceneDepth: boolean): string => /* wgsl */ `
 /* @aura3d-bindings */
+${sceneDepth ? "#include <a3d_scene_depth>" : ""}
 fn tor_hash31(p: vec3<f32>) -> f32 {
   var q = fract(p * vec3<f32>(0.1031, 0.1030, 0.0973));
-  q = q + vec3<f32>(dot(q, q.yzx + vec3<f32>(33.33)));
+  q += vec3<f32>(dot(q, q.yzx + vec3<f32>(33.33)));
   return fract((q.x + q.y) * q.z);
 }
 
@@ -1178,108 +1231,155 @@ fn tor_fbm(pIn: vec3<f32>) -> f32 {
   var v = 0.0;
   var a = 0.55;
   for (var i = 0; i < 3; i = i + 1) {
-    v = v + tor_noise3(p) * a;
+    v += tor_noise3(p) * a;
     p = p * 2.03 + vec3<f32>(7.1, 13.4, 5.7);
-    a = a * 0.48;
+    a *= 0.48;
   }
   return v;
 }
 
-fn tor_sample_density(p: vec3<f32>) -> vec2<f32> {
-  let height = max(aura.u_tornadoOrigin.w, 4.0);
-  let relY = p.y - aura.u_tornadoOrigin.y;
-  if (relY < -0.5 || relY > height * 1.06) {
-    return vec2<f32>(0.0);
-  }
+// Cloud radius at height fraction h: the gameplay funnel radius, spreading into the wall cloud at the top.
+fn tor_cloud_radius(h: f32) -> f32 {
+  return mix(aura.u_tornadoShape.x, aura.u_tornadoShape.y, pow(max(h, 1e-5), 1.65)) * (1.0 + 0.4 * smoothstep(0.6, 0.95, h));
+}
 
-  let h = clamp(relY / height, 0.0, 1.0);
+fn tor_center(h: f32) -> vec2<f32> {
   let t = aura.u_tornadoStyle.x;
   let sway = aura.u_tornadoShape.w * h * (0.45 + 0.55 * h);
-  let center = aura.u_tornadoOrigin.xz + vec2<f32>(
-    sin(h * 5.1836 - t * 1.1) * sway,
-    cos(h * 4.2412 - t * 0.85) * sway * 0.75
-  );
+  return aura.u_tornadoOrigin.xz + vec2<f32>(sin(h * 5.1836 - t * 1.1) * sway, cos(h * 4.2412 - t * 0.85) * sway * 0.75);
+}
 
-  let d = p.xz - center;
+// Density at world point p: vec4(funnel, dust skirt, distance / cloud radius, strand noise 0..1).
+fn tor_sample_density(p: vec3<f32>) -> vec4<f32> {
+  let height = max(aura.u_tornadoOrigin.w, 4.0);
+  let relY = p.y - aura.u_tornadoOrigin.y;
+  if (relY < 0.0 || relY > height * 1.06) { return vec4<f32>(0.0); }
+  let h = clamp(relY / height, 0.0, 1.0);
+  let t = aura.u_tornadoStyle.x;
+  let base = aura.u_tornadoShape.x;
+  let d = p.xz - tor_center(h);
   let dist = length(d);
-  let funnelR = mix(aura.u_tornadoShape.x, aura.u_tornadoShape.y, pow(max(h, 1e-5), 1.65));
-
-  let ang = atan2(d.y, d.x) + h * 7.5 - t * (0.35 * aura.u_tornadoShape.z / max(funnelR, 1.0));
-  let twisted = vec3<f32>(cos(ang) * dist * 0.24, relY * 0.16 - t * 1.4, sin(ang) * dist * 0.24);
-  let turb = tor_fbm(twisted);
-
-  let wall = smoothstep(funnelR * 1.38, funnelR * 0.42, dist + (turb - 0.5) * funnelR * 0.55);
-  let coreHollow = 0.55 + 0.45 * smoothstep(0.0, funnelR * 0.45, dist);
-  let funnelD = wall * coreHollow * smoothstep(0.0, 0.06, h) * (1.0 - smoothstep(0.92, 1.04, h));
-
-  var skirtD = 0.0;
-  if (aura.u_tornadoStyle.y > 0.5) {
-    let skirtH = 1.0 - smoothstep(0.0, 0.24, h);
-    let skirtR = aura.u_tornadoShape.x * (2.6 + 0.8 * (1.0 - h));
-    let skirtRing = smoothstep(skirtR, aura.u_tornadoShape.x * 0.45, dist) * skirtH;
-    let dustNoise = tor_fbm(vec3<f32>(d.x * 0.35 - t * 1.8, relY * 0.5, d.y * 0.35 + t * 1.4));
-    skirtD = skirtRing * smoothstep(0.26, 0.78, dustNoise) * 1.15;
+  let r = dist / tor_cloud_radius(h);
+  let azimuth = atan2(d.y, d.x);
+  // One turn rate for the whole column: a rate that varied with height would wind the strands ever tighter over time.
+  let spin = t * 0.35 * aura.u_tornadoShape.z / max(mix(base, aura.u_tornadoShape.y, 0.3), 1.0);
+  var funnelD = 0.0;
+  var strands = 0.5;
+  if (r < 1.4) {
+    // Co-rotating, twisted frame: noise stretched along the helix reads as strands wrapping up the column.
+    let ang = azimuth + h * 7.5 - spin;
+    strands = tor_fbm(vec3<f32>(cos(ang) * r * 2.6, relY * 0.11 - t * 0.55, sin(ang) * r * 2.6));
+    let shell = smoothstep(0.0, 0.42, 1.08 - r + (strands - 0.47) * 1.15);
+    let hollow = 0.5 + 0.5 * smoothstep(0.0, 0.5, r);
+    let ragged = 1.0 - smoothstep(0.86, 1.05, h + (strands - 0.47) * 0.5 + 0.08 * r);
+    funnelD = shell * hollow * ragged * mix(0.35, 1.5, smoothstep(0.3, 0.66, strands));
   }
 
-  return vec2<f32>(funnelD, skirtD) * aura.u_tornadoStyle.z;
+  // Debris skirt: dust thrown out along the ground and rolled up around the foot of the funnel.
+  var skirtD = 0.0;
+  let rs = dist / base;
+  let skirtTop = base * (0.45 + 1.75 * exp(-(rs - 1.35) * (rs - 1.35) * 0.62));
+  if (aura.u_tornadoStyle.y > 0.5 && rs < 4.1 && relY < skirtTop * 1.6) {
+    let ang = azimuth + rs * 0.55 - spin * 1.5;
+    let dust = tor_fbm(vec3<f32>(cos(ang) * rs * 1.25, relY / base * 1.15 - t * 0.7, sin(ang) * rs * 1.25));
+    let top = skirtTop * (0.1 + 2.0 * dust * dust + 0.5 * dust);
+    skirtD = smoothstep(0.0, 0.55, 1.0 - relY / top) * (1.0 - smoothstep(1.9, 3.7, rs + (0.47 - dust) * 3.0)) * smoothstep(0.3, 0.66, dust) * 0.8;
+    if (skirtD > funnelD) { strands = dust; }
+  }
+  return vec4<f32>(vec2<f32>(funnelD, skirtD) * aura.u_tornadoStyle.z, r, strands);
+}
+
+// Optical depth proxy without noise, for the self-shadow sample.
+fn tor_coarse_density(p: vec3<f32>) -> f32 {
+  let height = max(aura.u_tornadoOrigin.w, 4.0);
+  let h = (p.y - aura.u_tornadoOrigin.y) / height;
+  if (h < 0.0 || h > 1.0) { return 0.0; }
+  let r = length(p.xz - tor_center(h)) / tor_cloud_radius(h);
+  return (1.0 - smoothstep(0.5, 1.2, r)) * (1.0 - smoothstep(0.85, 1.0, h));
 }
 
 @fragment fn fs_main(
+  @builtin(position) fragPos: vec4<f32>,
   @location(0) v_worldPos: vec3<f32>,
   @location(1) v_uv: vec2<f32>
 ) -> @location(0) vec4<f32> {
   let _uv = v_uv;
   let ro = aura.u_cameraPosition;
   let rd = normalize(v_worldPos - aura.u_cameraPosition);
-  let maxR = max(aura.u_tornadoShape.y * 1.9, aura.u_tornadoShape.x * 3.4) + aura.u_tornadoShape.w + 2.0;
+  let height = max(aura.u_tornadoOrigin.w, 4.0);
+  let base = aura.u_tornadoShape.x;
+  let maxR = max(aura.u_tornadoShape.y * 1.9, base * 4.2) + aura.u_tornadoShape.w;
 
-  let oc = ro.xz - aura.u_tornadoOrigin.xz;
-  let a = dot(rd.xz, rd.xz);
+  // Height slab, then the bounding cylinder, then (twice) the largest radius the cloud has over the heights left on the ray.
+  let invY = 1.0 / select(rd.y, 1e-5, abs(rd.y) < 1e-5);
+  let s0 = (aura.u_tornadoOrigin.y - ro.y) * invY;
+  let s1 = (aura.u_tornadoOrigin.y + height * 1.06 - ro.y) * invY;
+  var tNear = max(0.05, min(s0, s1));
+  var tFar = max(s0, s1);
+${sceneDepth ? `  tFar = min(tFar, a3dSceneLinearDepth(fragPos.xy) / max(a3dViewDepth(ro + rd), 1e-4));
+` : ""}  let oc = ro.xz - aura.u_tornadoOrigin.xz;
+  let a = max(dot(rd.xz, rd.xz), 1e-6);
   let b = dot(oc, rd.xz);
-  let c = dot(oc, oc) - maxR * maxR;
-  let disc = b * b - a * c;
-  if (disc < 0.0) {
-    discard;
+  var reach = maxR;
+  for (var i = 0; i < 3; i = i + 1) {
+    let disc = b * b - a * (dot(oc, oc) - reach * reach);
+    if (disc <= 0.0) { discard; }
+    let root = sqrt(disc);
+    tNear = max(tNear, (-b - root) / a);
+    tFar = min(tFar, (-b + root) / a);
+    if (tFar <= tNear) { discard; }
+    let y0 = ro.y + rd.y * tNear - aura.u_tornadoOrigin.y;
+    let y1 = ro.y + rd.y * tFar - aura.u_tornadoOrigin.y;
+    let top = clamp(max(y0, y1) / height, 0.0, 1.0);
+    let cloud = tor_cloud_radius(top) * 1.4 + aura.u_tornadoShape.w * top;
+    let skirt = select(0.0, base * 4.1, aura.u_tornadoStyle.y > 0.5 && min(y0, y1) < base * 3.6);
+    reach = min(maxR, max(cloud, skirt));
   }
-
-  let sqrtD = sqrt(max(disc, 0.0));
-  let denom = max(a, 1e-5);
-  let tNear = max(0.1, (-b - sqrtD) / denom);
-  let tFar = max(tNear + 0.5, (-b + sqrtD) / denom);
 
   let steps = clamp(i32(aura.u_tornadoStyle.w + 0.5), 12, 48);
   let stepLen = (tFar - tNear) / f32(steps);
   let sun = normalize(aura.u_sunDir);
+  let sunFlat = sun.xz / max(length(sun.xz), 1e-4);
+  // Interleaved gradient noise: a per-pixel start offset that hides the steps with the least visible grain.
+  let jitter = fract(52.9829189 * fract(dot(fragPos.xy, vec2<f32>(0.06711056, 0.00583715))));
 
   var accumColor = vec3<f32>(0.0);
   var transmittance = 1.0;
 
   for (var i = 0; i < 48; i = i + 1) {
     if (i >= steps || transmittance < 0.02) { break; }
-    let t = tNear + (f32(i) + 0.5) * stepLen;
+    let t = tNear + (f32(i) + jitter) * stepLen;
     let p = ro + rd * t;
     let dens = tor_sample_density(p);
-    let totalD = dens.x + dens.y;
+    // Soft contact where the march ends on the ground or on an object.
+    let totalD = (dens.x + dens.y)${sceneDepth ? " * clamp((tFar - t) / (base * 0.3), 0.0, 1.0)" : ""};
     if (totalD <= 0.004) { continue; }
 
-    let lightDens = tor_sample_density(p + sun * (aura.u_tornadoShape.x * 0.9));
-    let shadow = exp(-(lightDens.x + lightDens.y) * 1.6);
-    let dustMix = dens.y / max(totalD, 1e-4);
-    let baseCol = mix(aura.u_cloudColor, aura.u_dustColor, dustMix);
-    let shaded = baseCol * (0.28 + 0.72 * shadow);
+    let h = clamp((p.y - aura.u_tornadoOrigin.y) / height, 0.0, 1.0);
+    let radius = tor_cloud_radius(h);
+    let shadow = exp(-tor_coarse_density(p + sun * radius * 0.7) * 1.5);
+    let outward = (p.xz - tor_center(h)) / max(dens.z * radius, 1e-3);
+    let facing = 0.5 + 0.5 * dot(outward, sunFlat);
+    let dustMix = dens.y / max(dens.x + dens.y, 1e-4);
+    // Creases between strands and the inside of the column sit in shade; the dust lifted by the foot warms the base.
+    let crease = smoothstep(0.26, 0.7, dens.w);
+    let depthShade = mix(0.45, 1.0, smoothstep(0.35, 1.05, dens.z + dustMix * 0.5));
+    let baseCol = mix(aura.u_cloudColor, aura.u_dustColor, clamp(dustMix + 0.55 * (1.0 - smoothstep(0.0, 0.3, h)), 0.0, 1.0));
+    let key = shadow * mix(0.18, 1.0, facing * facing);
+    let shaded = baseCol * (0.16 + 1.15 * key) * mix(0.42, 1.12, crease) * depthShade * (1.0 - 0.35 * smoothstep(0.72, 1.0, h)) * mix(1.0, mix(0.4, 0.95, smoothstep(0.0, base * 2.0, h * height)), dustMix);
 
-    let alpha = 1.0 - exp(-totalD * stepLen * 0.42);
-    accumColor = accumColor + shaded * alpha * transmittance;
-    transmittance = transmittance * (1.0 - alpha);
+    let alpha = 1.0 - exp(-totalD * stepLen * 0.5);
+    accumColor += shaded * alpha * transmittance;
+    transmittance *= (1.0 - alpha);
   }
 
   let finalAlpha = clamp(1.0 - transmittance, 0.0, 1.0);
-  if (finalAlpha < 0.004) {
-    discard;
-  }
+  if (finalAlpha < 0.004) { discard; }
   return vec4<f32>(accumColor / max(finalAlpha, 1e-4), finalAlpha);
 }
 `;
+
+export const TORNADO_FUNNEL_FRAGMENT_WGSL = tornadoFragmentWgsl(false);
 
 export interface VolumetricTornadoShaderOptions {
   readonly system?: VolumetricTornadoSystem;
@@ -1288,6 +1388,13 @@ export interface VolumetricTornadoShaderOptions {
   readonly dustColor?: StormVec3;
   readonly densityScale?: number;
   readonly stepCount?: number;
+  /**
+   * Stop the march at the opaque scene and fade the cloud where it meets it. Needs a host that provides the
+   * `a3d_scene_depth` chunk (`material.custom({ sceneDepth: true })`); the mounted `effects.tornado` uses it. The spec
+   * then turns the fixed depth test off, because the proxy's back wall lies behind the ground the skirt stands on.
+   * `standaloneGlsl` stays free of the chunk. Default false.
+   */
+  readonly sceneDepth?: boolean;
 }
 
 export interface VolumetricTornadoShaderSpec {
@@ -1299,6 +1406,10 @@ export interface VolumetricTornadoShaderSpec {
   readonly transparent: true;
   readonly depthWrite: false;
   readonly side: "back";
+  /** Set with the `sceneDepth` option. */
+  readonly depthTest?: false;
+  /** Set with the `sceneDepth` option. */
+  readonly sceneDepth?: true;
 }
 
 export function createVolumetricTornadoShaderSpec(
@@ -1307,12 +1418,12 @@ export function createVolumetricTornadoShaderSpec(
   const sys = options.system;
   const pos = sys?.position ?? [0, 0, 0];
   return {
-    glsl: { vertex: TORNADO_FUNNEL_VERTEX_GLSL, fragment: TORNADO_FUNNEL_FRAGMENT_GLSL },
+    glsl: { vertex: TORNADO_FUNNEL_VERTEX_GLSL, fragment: options.sceneDepth ? tornadoFragmentGlsl(true) : TORNADO_FUNNEL_FRAGMENT_GLSL },
     standaloneGlsl: {
       vertex: TORNADO_FUNNEL_STANDALONE_VERTEX_GLSL,
       fragment: TORNADO_FUNNEL_STANDALONE_FRAGMENT_GLSL
     },
-    wgsl: { vertex: TORNADO_FUNNEL_VERTEX_WGSL, fragment: TORNADO_FUNNEL_FRAGMENT_WGSL },
+    wgsl: { vertex: TORNADO_FUNNEL_VERTEX_WGSL, fragment: options.sceneDepth ? tornadoFragmentWgsl(true) : TORNADO_FUNNEL_FRAGMENT_WGSL },
     portableBindings: TORNADO_PORTABLE_BINDINGS,
     uniforms: {
       u_tornadoOrigin: { type: "vec4", value: [pos[0], pos[1], pos[2], sys?.height ?? 48] },
@@ -1335,7 +1446,8 @@ export function createVolumetricTornadoShaderSpec(
     },
     transparent: true,
     depthWrite: false,
-    side: "back"
+    side: "back",
+    ...(options.sceneDepth ? { depthTest: false as const, sceneDepth: true as const } : {})
   };
 }
 

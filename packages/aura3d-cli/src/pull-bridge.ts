@@ -17,9 +17,9 @@
  * deliberately pure so it can be unit-tested without a network or the CLI.
  */
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import * as assetIndex from "@aura3d/asset-index";
 import type {
   FederatedResolver as FederatedResolverType,
@@ -27,6 +27,7 @@ import type {
 } from "@aura3d/asset-index";
 import { admitAssetForRole } from "./asset-role-admission.js";
 import type { AssetAdmissionRole } from "./asset-role-admission.js";
+import { captureGlbSource } from "./glb-dependency-validation.js";
 import { addAsset, inspectAsset } from "./index.js";
 import type {
   AssetCliResult,
@@ -292,6 +293,14 @@ export async function runResolve(options: ResolveOptions): Promise<ResolveReport
           throw new Error(`library entry ${asset.library!.entryId} file missing: ${libraryPath} (run assets library sync)`);
         }
         copyFileSync(source, tempFile);
+        // A GLB that keeps its textures beside it needs them at the same relative path to be added.
+        if (ext === "glb") {
+          for (const dependency of captureGlbSource(options.projectDir ?? process.cwd(), source).dependencies) {
+            const target = join(dir, dependency.path);
+            mkdirSync(dirname(target), { recursive: true });
+            writeFileSync(target, dependency.bytes);
+          }
+        }
       } else {
         const downloadResult = await download(asset.url, tempFile);
         resolvedFile = downloadResult?.path ?? tempFile;

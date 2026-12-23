@@ -39,7 +39,7 @@ import {
   type AuraPaintSurfaceNode,
   type AuraTireTrailsNode
 } from "../world/trails.js";
-import { occludedRainRecordFor, tornadoRecordFor, type AuraOccludedRainNode, type AuraTornadoNode, type OccludedRainRecord } from "../world/weatherSystems.js";
+import { createVolumetricTornadoShaderSpec, occludedRainRecordFor, tornadoRecordFor, type AuraOccludedRainNode, type AuraTornadoNode, type OccludedRainRecord } from "../world/weatherSystems.js";
 import {
   RAIN_SPLASH_FRAGMENT_GLSL,
   RAIN_SPLASH_FRAGMENT_WGSL,
@@ -464,7 +464,7 @@ function debrisChunkGeometry(): Geometry {
 
 /** Funnel proxy radius: the shader's bounding-cylinder radius (`maxR`) plus a margin. */
 export function tornadoProxyRadius(system: { readonly baseRadius: number; readonly topRadius: number; readonly bendAmplitude: number }): number {
-  return Math.max(system.topRadius * 1.9, system.baseRadius * 3.4) + system.bendAmplitude + 2.5;
+  return Math.max(system.topRadius * 1.9, system.baseRadius * 4.2) + system.bendAmplitude + 2.5;
 }
 
 export const tornadoHandler: NodeHandler<{ readonly kind: "volumetricTornado" }> = {
@@ -484,7 +484,8 @@ export const tornadoHandler: NodeHandler<{ readonly kind: "volumetricTornado" }>
     }
     tornadoGpu.set(rawNode, {
       proxy: buildProxyCylinderGeometry(tornadoProxyRadius(system), system.height * 1.08 + 1),
-      material: material(record.shaderSpec(), label),
+      // Scene depth: debris and scenery inside the funnel are veiled by it, and the skirt stands on the ground.
+      material: material(createVolumetricTornadoShaderSpec({ system, sceneDepth: true }) as unknown as AuraCustomMaterialSpec, label),
       debris: debrisCount > 0 ? debrisChunkGeometry() : null,
       debrisMaterial,
       debrisTransforms: debrisCount > 0 ? new Float32Array(debrisCount * 16) : null,
@@ -522,7 +523,10 @@ export const tornadoHandler: NodeHandler<{ readonly kind: "volumetricTornado" }>
       const spin = system.timeSeconds * 3.1;
       for (let i = 0; i < system.debrisCount; i += 1) {
         const o = i * 16;
-        const scale = 0.12 + 0.28 * ((i * 0.6180339) % 1);
+        // Many small chunks and a few large ones; heavy pieces stay low, so the debris thickens toward the skirt.
+        const pick = (i * 0.6180339) % 1;
+        const low = 1 - Math.min(1, Math.max(0, (pos[i * 3 + 1]! - py) / (system.height * 0.45)));
+        const scale = (0.13 + 0.5 * pick * pick * pick) * (0.75 + 0.75 * low);
         const a = spin + i * 1.7;
         const c = Math.cos(a) * scale, s = Math.sin(a) * scale;
         t[o] = c; t[o + 1] = 0; t[o + 2] = -s; t[o + 3] = 0;
