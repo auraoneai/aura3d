@@ -118,6 +118,8 @@ export interface EffectNodeLike extends AuraTransformSpec {
     readonly color?: string | readonly number[];
     /** Seconds before fade-out ends the decal (default: permanent). */
     readonly lifetime?: number;
+    /** Seconds at the end of `lifetime` over which the decal fades out (default 0). */
+    readonly fadeOut?: number;
   };
   /** Group nodes nest authored children; false-visible groups hide the subtree. */
   readonly children?: readonly EffectNodeLike[];

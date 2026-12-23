@@ -7,7 +7,7 @@ import type { EffectNodeLike } from "../../../packages/engine/src/production-run
 
 type Frame = (frame: { dt: number }) => void;
 
-function managedHarness(initial: readonly EffectNodeLike[] = []) {
+function managedHarness(initial: readonly EffectNodeLike[] = [], options: ConstructorParameters<typeof ProductionEffectSystem>[1] = {}) {
   const callbacks = new Set<Frame>();
   const sceneListeners = new Set<() => void>();
   let snapshot = { nodes: initial, version: 0 };
@@ -33,7 +33,7 @@ function managedHarness(initial: readonly EffectNodeLike[] = []) {
       sceneWithRuntimeAdditions: () => ({ nodes: [...effectiveNodes] })
     }
   };
-  const system = new ProductionEffectSystem(app, { tier: "high" });
+  const system = new ProductionEffectSystem(app, { tier: "high", ...options });
   const owner = {};
   system.bindRuntimeOwner(app, owner);
   return {
@@ -225,6 +225,29 @@ describe("managed VFX frame demand", () => {
         expect((v[0]! - position[0]) * normal[0] + (v[1]! - position[1]) * normal[1] + (v[2]! - position[2]) * normal[2]).toBeCloseTo(0.01, 5);
         for (let k = 0; k < 3; k += 1) expect(v[3 + k]).toBeCloseTo(normal[k]!, 5);
       }
+    } finally { h.system.dispose(); }
+  });
+
+  it("shows a textured decal once its image is loaded and fades it over fadeOut", async () => {
+    let load: () => void = () => undefined;
+    const h = managedHarness([], { spriteLoader: () => new Promise((resolve) => { load = () => resolve({ width: 1, height: 1, data: new Uint8Array(4).fill(255) }); }) });
+    try {
+      h.frame(0);
+      const decal = { size: [2, 2] as const, normal: [0, 1, 0] as const, textureUrl: "blob:tag", baseOpacity: 0.8 };
+      h.system.addInstance("tag", { kind: "effect", effect: "decal", id: "tag", decal: { ...decal, lifetime: 10, fadeOut: 4 } });
+      h.system.addInstance("kept", { kind: "effect", effect: "decal", id: "kept", decal });
+      expect(h.system.decalFeed().size).toBe(0); // no flat square while it loads
+      load();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(h.callbacks.size).toBe(1);
+      const alphas = () => { const g = h.system.decalFeed().buildAll(0); expect(g).toHaveLength(1); expect(g[0]!.texture).toBeDefined(); const v = g[0]!.vertices, n = v.length / 8; return [v[11]!, v[4 * n + 11]!]; };
+      expect(alphas()[0]).toBeCloseTo(0.8, 5);
+      h.frame(8);
+      expect(alphas()[0]).toBeCloseTo(0.4, 5);
+      expect(alphas()[1]).toBeCloseTo(0.8, 5);
+      h.frame(2.1);
+      expect(h.system.instanceAlive("tag")).toBe(false);
+      expect(h.system.instanceAlive("kept")).toBe(true);
     } finally { h.system.dispose(); }
   });
 

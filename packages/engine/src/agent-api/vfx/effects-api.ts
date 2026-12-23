@@ -7,7 +7,7 @@ import type { AuraVfxKind, AuraVfxEffectSpec, AuraEffectInstanceHandle, AuraBurs
 import type { QrFlags, AuraQualityTier } from "@aura3d/rendering/contracts";
 import { StubAppEffects } from "../../contracts/effects";
 import { ProductionEffectSystem, type AppLike } from "../../production-runtime/effects/ProductionEffectSystem";
-import type { EffectNodeLike } from "../../production-runtime/effects/EffectNodeLowering";
+import { textureAssetUrl, type EffectNodeLike } from "../../production-runtime/effects/EffectNodeLowering";
 import { ownedRootRenderSourceOverlay } from "../RootRuntimeSupport";
 import { attachAppVfxBridge, bindOwnedVfxBridge, detachOwnedVfxBridge, ownedVfxBridgeOverlay, type Prd07MountAuthority } from "./bridge";
 import { parseAuraColorSrgb } from "../color.js";
@@ -593,6 +593,7 @@ export function createAppEffects(app: AuraApp, system: ProductionEffectSystem): 
   const spawnDecal = (at: { position: AuraVec3; normal: AuraVec3; target?: string }, options: AuraDecalOptions | undefined): AuraEffectInstanceHandle => {
     const id = `fx-${nextInstanceId++}`;
     const size = Math.max(0.01, options?.size ?? 0.5);
+    const textureUrl = textureAssetUrl(options?.texture);
     system.addInstance(id, {
       kind: "effect",
       effect: "decal",
@@ -603,6 +604,9 @@ export function createAppEffects(app: AuraApp, system: ProductionEffectSystem): 
         normal: at.normal,
         baseOpacity: options?.opacity ?? 0.85,
         ...(options?.color !== undefined ? { color: options.color } : {}),
+        ...(textureUrl ? { textureUrl } : {}),
+        ...(options?.fade ? { fade: options.fade } : {}),
+        ...(options?.fadeOut !== undefined ? { fadeOut: options.fadeOut } : {}),
         ...(options?.lifetime !== undefined ? { lifetime: options.lifetime } : {})
       }
     });
