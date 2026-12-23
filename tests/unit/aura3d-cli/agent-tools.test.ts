@@ -32,7 +32,7 @@ function io(cwd: string) {
 const FAKE_ENGINE_DTS = `
 export interface PbrOptions { readonly color?: string; readonly metallic?: number; readonly roughness?: number }
 export interface MaterialSpec { readonly kind: string }
-export declare const material: { readonly pbr: (options?: PbrOptions) => MaterialSpec; readonly glass: (options?: PbrOptions) => MaterialSpec };
+export declare const material: { readonly pbr: (options?: PbrOptions) => MaterialSpec; readonly glass: (options?: PbrOptions) => MaterialSpec; readonly carPaint: (...args: [options?: PbrOptions & { readonly flakes?: boolean }]) => MaterialSpec };
 export declare const lights: { readonly directional: (options?: { readonly position?: readonly [number, number, number]; readonly intensity?: number }) => unknown };
 export declare function createAuraApp(target: string, options: { readonly scene: unknown }): { ready(): Promise<void> };
 export declare function scene(options?: { readonly background?: string }): { add(node: unknown): ReturnType<typeof scene>; camera(c: unknown): ReturnType<typeof scene> };
@@ -122,7 +122,7 @@ describe("aura3d info", () => {
     const report = buildInfoReport(dir);
     expect(report.ok).toBe(true);
     expect(report.engine).toMatchObject({ version: "5.2.0", source: "installed", functions: expect.arrayContaining(["createAuraApp", "scene"]), classes: ["AnimationController"], deprecated: ["legacyMaterial"] });
-    expect(report.engine!.namespaces).toEqual([{ name: "lights", members: ["directional"] }, { name: "material", members: ["glass", "pbr"] }]);
+    expect(report.engine!.namespaces).toEqual([{ name: "lights", members: ["directional"] }, { name: "material", members: ["carPaint", "glass", "pbr"] }]);
     expect(report.engine!.functions).not.toContain("legacyMaterial");
     expect(report.packages.find((p) => p.name === "@aura3d/react")).toEqual({ name: "@aura3d/react", declared: "^5.2.0" });
     expect(report.warnings.join(" ")).toMatch(/@aura3d\/react is declared .* not installed/);
@@ -132,7 +132,10 @@ describe("aura3d info", () => {
     const dir = project(engineFiles());
     const located = locateEngine(dir);
     if ("error" in located) throw new Error(located.error);
-    expect(describeExport(located.entry, "material")).toMatchObject({ kind: "namespace", members: [{ name: "glass" }, { name: "pbr" }] });
+    expect(describeExport(located.entry, "material")).toMatchObject({ kind: "namespace", members: [{ name: "carPaint" }, { name: "glass" }, { name: "pbr" }] });
+    // A rest-tuple parameter lists the options of its element, not the members of Array.
+    const carPaint = describeExport(located.entry, "material.carPaint") as { options: { name: string }[] };
+    expect(carPaint.options.map((o) => o.name).sort()).toEqual(["color", "flakes", "metallic", "roughness"]);
     expect(describeExport(located.entry, "material.pbr")).toMatchObject({ kind: "function", options: [{ name: "color" }, { name: "metallic" }, { name: "roughness" }] });
     expect(describeExport(located.entry, "material.glassy")).toMatchObject({ error: expect.stringContaining("no member"), suggestions: ["glass"] });
     expect(describeExport(located.entry, "createAuraAp")).toMatchObject({ suggestions: ["createAuraApp"] });
