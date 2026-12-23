@@ -78,7 +78,7 @@ export function buildDiamondV64SceneNodes(
     sunDirection
   };
 
-  // 2. No `world.grass` here: 6.4.2 never drew it, and it costs more frame time than this scene has to spare.
+  // 2. No `world.grass` here. Tried again in 6.5.2 with 2 to 5 cm blades: 2% of the frame, and at broadcast distance mown turf only gained specks.
 
   // 3. Forward-facing (+Z toward home plate & broadcast camera) outfield scoreboard typography (`text.gpu` + SDF `text3D`)
   const sb = scoreboardPlacement(park);
