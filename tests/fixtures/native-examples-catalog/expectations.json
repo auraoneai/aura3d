@@ -1452,7 +1452,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/app/createAuraAppCore.ts",
-          "sha256": "f31c79bf16369b242a2fe233b50f357c261aed2e11cbde9833103db88499050e"
+          "sha256": "50cf1ccf7170868aa50a6132a05c45d9fb3e7173b240c9938225266a58bab444"
         },
         {
           "path": "packages/engine/src/agent-api/app/runtimeNodes.ts",
@@ -1508,7 +1508,7 @@
         },
         {
           "path": "packages/engine/src/production-runtime/TypedGLBActor.ts",
-          "sha256": "a8afe9059f26c0f4756e9325e925522d45e089c33f62950db232f50cff907999"
+          "sha256": "f3aed0bfddd5dbcc4c25c668bd719610ac015b6d90272384c827baff990b4db2"
         },
         {
           "path": "packages/engine/src/production-runtime/actor/extensions.ts",
@@ -1516,7 +1516,7 @@
         },
         {
           "path": "packages/assets/src/GLTFRenderResources.ts",
-          "sha256": "52e51bf376975a23af72af0b6f9a4ca949afca9779e7b844b94d1e81501ea694"
+          "sha256": "b028e761c7b5406ae62e399065134f9586888e6498cf6d273dd4f3a25f2210fe"
         },
         {
           "path": "packages/engine/src/agent-api/looks/lookPresets.ts",
@@ -2628,7 +2628,7 @@
       },
       "source": {
         "path": "apps/showcase-aura-hoops-3d/src/main.ts",
-        "sha256": "5da47c40c0993f20b24e04ddcb5612efd2fa32c215f73b701ee078046d65bee2"
+        "sha256": "50e5054728b45d7f4099ce6fac406667a3aa60a3e2bd079df82a397b55e2f951"
       },
       "sourceDependencies": [
         {
