@@ -20,6 +20,8 @@ import type { AuraAssetErrorEvent, AuraAssetProgressEvent } from "../nodes/types
 import { BatchedMeshState, batchedStateFor, registerBatchedState, type BatchedMeshStateSnapshot } from "../nodes/batchedState.js";
 
 import { applyWorkerUniforms, exportWorldNodes, importWorldNodes, indexWorkerUniforms, loadWorldRecordHandles, workerUniformTag, WORKER_UNIFORMS_KEY } from "./workerSceneData.js";
+import { createWorkerModelReplayer } from "./workerModelHandles.js";
+import { createWorkerRenderSource } from "./workerRenderSource.js";
 import { hostLoading, workerLoading } from "../loading/workerLoading.js";
 import { AuraWorkerError } from "./workerError.js";
 import { publishWorkerHostSize, markWorkerCanvasTransferAttempted, readWorkerCanvasCssSize, recordWorkerCanvasCssSize, workerCanvasTransferAttempted } from "./workerCanvasState.js";
@@ -88,6 +90,9 @@ export interface AuraWorkerRendererOptions {
   readonly onAssetError?: (event: AuraAssetErrorEvent) => void;
   /** 5.5.6: override host coarse-pointer detection forwarded to the worker's `init` request. */
   readonly coarsePointer?: boolean;
+  /** @internal Reports and answers for `handle.materials` / `handle.animation` (workerModelHandles.ts). */
+  readonly onModelState?: (reports: readonly import("./workerModelHandles.js").WorkerModelReport[]) => void;
+  readonly onModelResult?: (result: import("./workerModelHandles.js").WorkerModelResult) => void;
   /** @internal Degradations the worker's app reported. */
   readonly onDegradation?: (degradation: import("../../contracts/compiler.js").AuraDegradation) => void;
   /** Maximum wait for worker teardown before terminating it. Default 5000 ms. */
@@ -415,6 +420,8 @@ export function createWorkerRenderer(options: AuraWorkerRendererOptions): AuraWo
       }
       return;
     }
+    if (message.type === "model-state") { if (!disposing) options.onModelState?.(message.reports); return; }
+    if (message.type === "model-result") { if (!disposing) options.onModelResult?.(message.result); return; }
     if (message.type === "degradation") {
       if (!disposing) options.onDegradation?.(message.degradation);
       return;
@@ -780,6 +787,20 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
   // new mount replays without a transition (a remount rebuilds the atmosphere).
   const liveAtmospheres = new Set<AuraAppAtmosphere>();
   const effectsReplayer = createWorkerEffectsReplayer();
+  const modelReplayer = createWorkerModelReplayer((result) => send({ type: "model-result", id: 0, result }));
+  /** App members the page awaits. A precompile holds the renderer, so no frame runs meanwhile (as on the page). */
+  const appCalls = {
+    precompile: (options?: object) => scheduler.runExclusive(() => {
+      const app = renderApp();
+      if (!app?.precompile) throw new AuraWorkerError("app.precompile() is not available in this worker renderer.", "patch-unsupported", "recoverable");
+      return app.precompile(undefined, options);
+    })
+  };
+  let renderSource: ReturnType<typeof createWorkerRenderSource> | undefined;
+  const reportSourceError = (error: unknown): void => {
+    const actual = asWorkerError(error, "recoverable");
+    send({ type: "error", id: 0, message: actual.message, code: actual.code, severity: "recoverable" });
+  };
   // 5.4 `app.lighting`: one PRD-02 lighting runtime per mounted renderer (keyed by its runtime node registry, as the
   // main-thread extension is keyed by app.nodes); the environment state is replayed on a new mount.
   type WorkerLighting = { setShadowAutoUpdate(enabled: boolean): void; requestShadowUpdate(name?: string): void; setEnvironmentIntensity(v: number): void; setEnvironmentRotation(r: import("@aura3d/scene").EnvironmentRotation): void; setEnvironment(t: unknown, o?: unknown): void; updateProbe(n: string): Promise<void>; rebakeIrradiance(n?: string): Promise<void>; dispose(): void };
@@ -809,10 +830,10 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
     }
     if (failure !== undefined) throw failure;
   };
-  const atmosphereState: { fog?: readonly unknown[]; sky?: Record<string, unknown>; wetness?: number } = {};
+  const atmosphereState: { fog?: readonly unknown[]; sky?: Record<string, unknown> | null; wetness?: number } = {};
   const replayAtmosphere = (controls: AuraAppAtmosphere): void => {
     if (atmosphereState.fog) controls.setFog(atmosphereState.fog[0] as Parameters<typeof controls.setFog>[0], { ...(atmosphereState.fog[1] as object | undefined), transitionSeconds: 0 } as Parameters<typeof controls.setFog>[1]);
-    if (atmosphereState.sky) controls.setSky(atmosphereState.sky as Parameters<typeof controls.setSky>[0], { transitionSeconds: 0 });
+    if (atmosphereState.sky !== undefined) controls.setSky(atmosphereState.sky as Parameters<typeof controls.setSky>[0], { transitionSeconds: 0 });
     if (atmosphereState.wetness !== undefined) controls.setWetness(atmosphereState.wetness, { transitionSeconds: 0 });
   };
   let sceneRevision = 0;
@@ -941,6 +962,13 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
   const loadAppBridges = async (): Promise<void> => {
     if (!postBridge || !outputBridge || !flagsModule) [postBridge, outputBridge, flagsModule] = await Promise.all([import("../postBridge.js"), import("../../lanes/prd01/outputSurface.js"), import("../../contracts/flags.js")]);
   };
+  const appFrameState = (): Pick<AuraWorkerFrameResult, "info" | "tier"> => {
+    const app = renderApp();
+    const info = app?.info;
+    const tier = app?.quality?.tier;
+    // Plain copies: the renderer may expose live getters.
+    return { ...(info ? { info: { ...info, render: { ...info.render }, memory: { ...info.memory } } } : {}), ...(tier ? { tier } : {}) };
+  };
   const applyOutput = (): void => {
     const app = renderApp();
     if (app) { if (appOutput) (app as { setOutput?: (output: unknown) => void }).setOutput?.(appOutput); return; }
@@ -955,8 +983,9 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
       atmosphereState.fog = [...args];
     } else if (call === "atmosphere.setSky") {
       const spec = args[0];
-      if (!spec || typeof spec !== "object" || Array.isArray(spec)) throw new Error("app.atmosphere.setSky() expects a sky spec object.");
-      atmosphereState.sky = { ...atmosphereState.sky, ...(spec as Record<string, unknown>) };
+      // `null` drops the live sky, as LiveAtmosphere.setSky does on the page; a spec replaces the previous one there too.
+      if (typeof spec !== "object" || Array.isArray(spec)) throw new Error("app.atmosphere.setSky() expects a sky spec object or null.");
+      atmosphereState.sky = spec as Record<string, unknown> | null;
     } else {
       if (typeof args[0] !== "number" || !Number.isFinite(args[0])) throw new Error("app.atmosphere.setWetness() expects a finite number.");
       atmosphereState.wetness = args[0];
@@ -996,10 +1025,12 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
     if (call.startsWith("atmosphere.")) { applyAtmosphereCall(call, args); return; }
     if (call.startsWith("effects.")) { effectsReplayer.apply(call, args); return; }
     if (call.startsWith("lighting.")) { applyLightingCall(call, args); return; }
-    if (call === "setPerformanceQuality") {
-      const app = renderApp();
-      if (!app) throw new AuraWorkerError("This worker renderer has no adaptive quality.", "patch-unsupported", "recoverable");
-      app.setPerformanceQuality(args[0] as Parameters<AuraApp["setPerformanceQuality"]>[0]);
+    if (APP_MEMBER_CALLS.has(call)) {
+      const app = renderApp() as unknown as Record<string, unknown> | undefined;
+      const [owner, member] = call.startsWith("quality.") ? [app?.quality, call.slice("quality.".length)] : [app, call];
+      const run = (owner as Record<string, unknown> | undefined)?.[member];
+      if (typeof run !== "function") throw new AuraWorkerError(`app.${call}() is not available in this worker renderer.`, "patch-unsupported", "recoverable");
+      void (run as (...values: unknown[]) => unknown).apply(owner, [...args]);
       return;
     }
     if (!postBridge || !outputBridge || !flagsModule) throw new AuraWorkerError(`app.${call}() needs the worker's post and output modules.`, "not-initialized", "recoverable");
@@ -1089,6 +1120,7 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
     const nextUniforms = new Map(uniformSets);
     indexWorkerUniforms(hydrated.scene, nextUniforms);
     uniformSets = nextUniforms;
+    modelReplayer.reset();
     if (closing || signal.aborted) { for (const handle of hydrated.created) handle.dispose(); throw cancelled(); }
     const target = canvas;
     const previousScene = renderer ? scene : undefined;
@@ -1282,12 +1314,15 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
       if (suspended()) return;
       if (renderer.deviceLost?.()) throw new AuraWorkerError("Renderer device is lost; wait for restoration.", "device-lost", "recoverable");
       const texturedMaterials = sampleTexturedMaterials(renderer);
+      const modelNodes = workerRendererNodes.get(renderer);
+      const reports = modelNodes && modelReplayer.report(modelNodes);
+      if (reports) send({ type: "model-state", id: 0, reports });
       const viewProjection = sceneHasLabels(scene) && typeof (renderer as { viewProjection?: (t?: number) => Float32Array }).viewProjection === "function"
         ? (renderer as { viewProjection(t?: number): Float32Array }).viewProjection(frame.time)
         : undefined;
       const helperSamples = helpers.size ? Array.from(helpers.values()).filter((entry) => entry.report)
         .map(({ token, helper }) => ({ token, positions: helper.positions })) : undefined;
-      lastFrame = { ...(helperSamples?.length ? { helperSamples } : {}), backend: renderer.backend, drawCalls, width: canvas.width, height: canvas.height, time: frame.time, deltaSeconds: frame.deltaSeconds, source: frame.source, presentedAt: workerNow(), ...(texturedMaterials ? { texturedMaterials } : {}), ...(viewProjection ? { viewProjection } : {}) };
+      lastFrame = { ...(helperSamples?.length ? { helperSamples } : {}), backend: renderer.backend, drawCalls, width: canvas.width, height: canvas.height, time: frame.time, deltaSeconds: frame.deltaSeconds, source: frame.source, presentedAt: workerNow(), ...(texturedMaterials ? { texturedMaterials } : {}), ...appFrameState(), ...(viewProjection ? { viewProjection } : {}) };
       if (frame.source === "automatic") send({ type: "presented", id: 0, result: lastFrame });
     }
   });
@@ -1314,6 +1349,7 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
       try { postSurface?.dispose(); } catch (error) { failures.push(error); }
       postFrames.clear();
       postPassReleases.clear();
+      try { renderSource?.dispose(); } catch (error) { failures.push(error); }
       try { await disposeRenderer(); } catch (error) { failures.push(error); }
       for (const handle of sceneTextures) { try { handle.dispose(); } catch (error) { failures.push(error); } }
       sceneTextures.clear();
@@ -1427,7 +1463,7 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
           const live = Array.isArray(message.ops) && message.ops.some(op => op?.structural === "add" && op.node?.userData?.auraLiveHelper)
             ? await import("../nodes/liveHelpers.js") : undefined;
           if (!replayRecordCall && Array.isArray(message.ops) && message.ops.some((op) => op && typeof op === "object" && "record" in op)) replayRecordCall = await loadWorldRecordHandles();
-          await scheduler.runExclusive(() => {
+          await scheduler.runExclusive(async () => {
             const current = renderer;
             const nodes = current ? workerRendererNodes.get(current) ?? (current as { runtimeNodes?: AuraRuntimeNodeRegistry }).runtimeNodes : undefined;
             // 5.4: textures in call arguments (setMaterial) arrive as snapshots or ids of textures the worker holds.
@@ -1440,7 +1476,7 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
             if (global.created.size) optionTextures = new Set([...optionTextures, ...global.created]);
             let scopedAt = 0;
             let globalAt = 0;
-            const ops = Array.isArray(message.ops) ? list.map((op) => isAppOp(op) ? global.args[globalAt++]! : scoped.args[scopedAt++]!) : message.ops;
+            const ops = Array.isArray(message.ops) ? await importAddedNodes(list.map((op) => isAppOp(op) ? global.args[globalAt++]! : scoped.args[scopedAt++]!)) : message.ops;
             indexWorkerUniforms(ops, uniformSets);
             applyWorkerNodePatch(nodes, scene, ops, (id) => findWorkerCanvasTexture(sceneTextures, id), applyAppCall, (registry, op) => {
               if (op.structural === "clear") releaseHelpers();
@@ -1458,7 +1494,9 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
               helpers.set(helper.id, { token: spec.token, report: !!spec.target, helper });
               return true;
             }, (op) => {
-              if ("uniforms" in op) applyWorkerUniforms(uniformSets, op.uniforms, op.values);
+              if ("model" in op) modelReplayer.apply(nodes!, op, appCalls);
+              else if ("renderSource" in op) (renderSource ??= createWorkerRenderSource(canvas!, reportSourceError)).apply(op.renderSource);
+              else if ("uniforms" in op) applyWorkerUniforms(uniformSets, op.uniforms, op.values);
               else if ("record" in op) replayRecordCall!(op.record, op.call, op.args);
               else {
                 const live = renderApp()?.scene as { camera?: AuraSceneSnapshot["camera"] } | undefined;
@@ -1712,6 +1750,8 @@ export function installWorkerPageLocation(pageUrl: unknown, target: object = glo
 /** 5.5.1: the presentation clock reported with each frame (`AuraWorkerFrameResult.presentedAt`). */
 const workerNow = (): number => (typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : Date.now());
 
+/** App calls that go straight to the member of the worker's app. */
+const APP_MEMBER_CALLS: ReadonlySet<string> = new Set(["setPerformanceQuality", "setOutputOverlay", "setPixelRatio", "setClearColor", "cutCamera", "quality.set", "quality.lock", "quality.unlock", "quality.forceRenderScale"]);
 /** Presented frames between reads of the worker renderer's textured-material status. */
 const TEXTURED_SAMPLE_FRAMES = 15;
 type WorkerPostSurface = import("../postBridge.js").Prd03PostSurface;
@@ -1932,6 +1972,25 @@ function portableMaterial(value: object): object {
 
 /** Page side: everything of a scene that lives outside the snapshot joins it. */
 const portableScene = (scene: AuraSceneSnapshot): AuraSceneSnapshot => exportWorldNodes(withWorkerBatchedStates(scene), mapSceneNodes);
+
+/** Page side: a node for `nodes.add()`, made portable like the nodes of a scene. */
+export function portableNode(node: AuraSceneSnapshot["nodes"][number]): AuraSceneSnapshot["nodes"][number] {
+  const { nodes, ...outside } = portableScene({ nodes: [node] } as unknown as AuraSceneSnapshot);
+  return Object.keys(outside).length ? { ...nodes[0]!, [NODE_SCENE_DATA_KEY]: outside } as typeof node : nodes[0]!;
+}
+
+/** Worker side of {@link portableNode}. */
+async function importAddedNodes(ops: readonly AuraWorkerNodePatchOp[]): Promise<readonly AuraWorkerNodePatchOp[]> {
+  if (!ops.some((op) => op && typeof op === "object" && "structural" in op && op.structural === "add")) return ops;
+  await import("../nodes/batched.js");
+  return Promise.all(ops.map(async (op) => {
+    if (!op || typeof op !== "object" || !("structural" in op) || op.structural !== "add") return op;
+    const { [NODE_SCENE_DATA_KEY]: outside, ...node } = op.node as unknown as Record<string, unknown>;
+    const imported = await importWorldNodes(registerWorkerBatchedStates({ ...(outside as object | undefined), nodes: [node] } as unknown as AuraSceneSnapshot), mapSceneNodes);
+    return { ...op, node: imported.nodes[0]! };
+  }));
+}
+const NODE_SCENE_DATA_KEY = "workerSceneData";
 
 /** Snapshot host pixels synchronously; neither the host handle nor its backing crosses realms. */
 function snapshotTransferableScene(scene: AuraSceneSnapshot, transfers: readonly Transferable[], reserve: (size: number) => void, copyPixels = true): AuraSceneSnapshot {

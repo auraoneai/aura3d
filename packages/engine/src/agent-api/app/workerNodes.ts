@@ -23,8 +23,10 @@ import { raycast, type SceneQueryHit } from "../SceneQueries.js";
 import { onWorldRecordCall } from "../world/recordCalls.js";
 import { flattenSceneForRender } from "./renderSnapshot.js";
 import { changedWorkerUniforms, collectWorkerUniforms } from "./workerSceneData.js";
+import { createWorkerModelHandles, WORKER_MODEL_MEMBERS, type WorkerModelHandles } from "./workerModelHandles.js";
+import { nodeHandleExtensionFor } from "../../contracts/runtimeNodes.js";
 import type { QrFlags } from "@aura3d/rendering/contracts";
-import { AuraWorkerError, collectWorkerTextureIds, isWorkerReadableImageTexture, readWorkerImageTexturePixels, snapshotWorkerPatchArgs } from "./workerRuntime.js";
+import { AuraWorkerError, collectWorkerTextureIds, isWorkerReadableImageTexture, portableNode, readWorkerImageTexturePixels, snapshotWorkerPatchArgs } from "./workerRuntime.js";
 import { auraTextureRefTexture } from "../nodes/texture.js";
 import type { AuraTextureRef } from "../nodes/types.js";
 import type { Texture } from "@aura3d/rendering";
@@ -127,6 +129,8 @@ export interface AuraWorkerNodeMirror {
   /** The registry the proxies write through (host-side reads, picking). */
   readonly registry: AuraRuntimeNodeRegistry;
   readonly scene: AuraSceneSnapshot;
+  /** `materials` and `animation` of the model nodes. */
+  readonly models: WorkerModelHandles;
   /** Number of queued ops. */
   readonly pending: number;
   /** Record a full camera spec replacement. */
@@ -195,7 +199,9 @@ function collectBatchedStates(nodes: AuraSceneSnapshot["nodes"]): { state: Batch
  * every scene replacement; proxies of an older mirror keep updating that old
  * mirror but no longer record ops (the worker owns a different scene).
  */
-export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags): AuraWorkerNodeMirror {
+export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags,
+  /** Told about every node write before it is recorded (workerPhysics.ts moves the node's body). */
+  onWrite?: (id: string, member: string, args: readonly unknown[]) => void): AuraWorkerNodeMirror {
   // Node-handle extensions read the app's scene (prd09 setInstanceTransforms finds its instanced node there); the
   // mirror's scene stands in for the app, as the worker's scene does on the worker side.
   const app = { scene } as unknown as AuraApp;
@@ -310,6 +316,7 @@ export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags
     ops.push(op);
     live += 1;
   };
+  const models = createWorkerModelHandles((op) => record({ ...op, args: sendable(op.args, `node.${op.call}()`) }));
   const proxyOf = (handle: AuraRuntimeNodeHandle | undefined): AuraRuntimeNodeHandle | undefined => {
     if (!handle) return undefined;
     const existing = proxies.get(handle);
@@ -323,6 +330,7 @@ export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags
         if (key === "then") return Reflect.get(target, key, target);
         const cached = memberCache.get(key);
         if (cached !== undefined) return cached;
+        if (WORKER_MODEL_MEMBERS.has(key) && target.kind === "model" && nodeHandleExtensionFor(key as "materials")) return models.member(id, key);
         if (METHODS.has(key) || (isReplayableExtensionMethod(key) && typeof Reflect.get(target, key, target) === "function")) {
           const method = Reflect.get(target, key, target) as ((...args: unknown[]) => unknown) | undefined;
           if (typeof method !== "function") return method;
@@ -334,6 +342,7 @@ export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags
             // The host mirror never renders, so nothing drains the attribute
             // writes it queues for the next frame; keep only the worker's copy.
             if (key === "updateAttribute" || key === "setGeometry") (target as unknown as { __parityL2AttributeUpdates?: unknown[] }).__parityL2AttributeUpdates = [];
+            onWrite?.(id, key, args);
             const shaped = key === "setText" ? (target as { readonly __auraText3D?: { readonly sdfDynamic?: unknown } }).__auraText3D : undefined;
             // Text of a loaded font is shaped here, where the font is; the worker takes the shaped descriptor.
             record({ id, call: key, args: shaped?.sdfDynamic ? [...sent, sendable(shaped, "node.setText()")] : sent });
@@ -369,6 +378,7 @@ export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags
         if (typeof key === "string" && PROPERTIES.has(key)) {
           const sent = sendable(value, `node.${key}`);
           Reflect.set(target, key, value, target);
+          onWrite?.(id, key, [value]);
           record({ id, set: key as AuraWorkerPatchProperty, value: sent });
           return true;
         }
@@ -396,7 +406,7 @@ export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags
       const nodeWithId: AuraSceneNode = rawRuntime?.id === added.id
         ? raw
         : ({ ...raw, runtime: { ...(rawRuntime ?? {}), id: added.id } } as AuraSceneNode);
-      const sentNode = sendable(nodeWithId, "nodes.add()");
+      const sentNode = sendable(portableNode(nodeWithId), "nodes.add()");
       const sentOptions = options ? sendable(options, "nodes.add()") : undefined;
       (scene as unknown as { nodes: AuraSceneNode[] }).nodes = insertMirrorSceneNode(scene.nodes, nodeWithId, options?.parent);
       for (const entry of collectBatchedStates([nodeWithId])) {
@@ -426,6 +436,7 @@ export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags
     nodes,
     registry,
     scene,
+    models,
     // Uniform sets are compared in drain(), which returns nothing when none changed.
     get pending() { return live + dirtyTextures().length + dirtyBatched().length + (active && uniformSets.size > 0 ? 1 : 0); },
     setCamera(camera) {
@@ -480,6 +491,7 @@ export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags
     dispose() {
       active = false;
       releaseRecordCalls();
+      models.dispose();
       ops = [];
       index = new Map();
       live = 0;

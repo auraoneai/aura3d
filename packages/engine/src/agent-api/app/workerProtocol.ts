@@ -220,6 +220,9 @@ export interface AuraWorkerFrameResult {
    * sent on a presented frame only when it changed since the last one sent.
    */
   readonly texturedMaterials?: AuraRendererDiagnosticReport["runtime"]["texturedMaterials"];
+  /** 6.5.2: `app.info` and the quality tier of the worker's app after this frame. */
+  readonly info?: import("../nodes/types/runtime.js").AuraRendererInfo;
+  readonly tier?: import("@aura3d/rendering/contracts").AuraQualityTier;
   /**
    * 5.5.6: the presented frame's 4x4 column-major camera view-projection matrix when the mounted scene carries DOM
    * `label` overlays on the host thread.
@@ -252,6 +255,10 @@ export type AuraWorkerResponse =
   | { readonly type: "scene-commit" | "scene-abort"; readonly id: 0; readonly revision: number }
   | { readonly type: "presented"; readonly id: 0; readonly result: AuraWorkerFrameResult }
   | { readonly type: "capture-presented"; readonly id: 0; readonly result: AuraWorkerFrameResult }
+  /** 6.5.2: watched model materials, animation state and sockets, after a presented frame. */
+  | { readonly type: "model-state"; readonly id: 0; readonly reports: readonly import("./workerModelHandles.js").WorkerModelReport[] }
+  /** 6.5.2: the outcome of an awaited model call. */
+  | { readonly type: "model-result"; readonly id: 0; readonly result: import("./workerModelHandles.js").WorkerModelResult }
   /** 6.5.2: a degradation the worker's app reported, for the page's `onDegradation`. */
   | { readonly type: "degradation"; readonly id: 0; readonly degradation: import("../../contracts/compiler.js").AuraDegradation }
   /** 5.4: sanitized asset events of the worker renderer, sent only when `init.assetEvents` is set. */

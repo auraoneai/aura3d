@@ -228,6 +228,7 @@ function createDeferredWorkerRootApp(
     if (inner) fn(inner);
     else if (!disposed) pendingOps.push(fn);
   };
+  const createHeadless = (headless: AuraCreateAppOptions): AuraApp => createAuraAppWithPhysicsWorldAccess(physicsAccess, undefined as unknown as AuraAppTarget, headless);
   const loading = import("./workerRootApp.js").then((mod) => {
     if (disposed) {
       if (!workerCanvas || !workerCanvasTransferAttempted(workerCanvas)) reservation?.release();
@@ -235,7 +236,7 @@ function createDeferredWorkerRootApp(
     }
     let result: ReturnType<typeof CreateWorkerRootAppFn>;
     try {
-      result = mod.createWorkerRootApp(workerCanvas ?? target, options);
+      result = mod.createWorkerRootApp(workerCanvas ?? target, options, createHeadless);
     } catch (error) {
       if (!workerCanvas || !workerCanvasTransferAttempted(workerCanvas)) reservation?.release();
       throw error;
@@ -275,7 +276,7 @@ function createDeferredWorkerRootApp(
     get scene() { return inner?.scene ?? initialSnapshot; },
     get backend() { return inner?.backend ?? "headless"; },
     get nodes() { return inner ? inner.nodes : createAuraRuntimeNodeRegistry(initialSnapshot); },
-    get physics(): never { return unsupportedLazy("app.physics"); },
+    get physics() { return inner ? inner.physics : unsupportedLazy("app.physics before app.ready()"); },
     get compute(): never { return unsupportedLazy("app.compute"); },
     get runtime() { return inner?.runtime ?? { paused, frame: 0, time: 0, fixedDt: 1 / 60, alpha: 0 }; },
     setScene(next) { delegate((a) => a.setScene(next)); },
@@ -554,7 +555,7 @@ export function createAuraAppWithPhysicsWorldAccess(
     }
     let result: ReturnType<typeof CreateWorkerRootAppFn>;
     try {
-      result = workerFactory(workerCanvas ?? target, options);
+      result = workerFactory(workerCanvas ?? target, options, (headless) => createAuraAppWithPhysicsWorldAccess(physicsAccess, undefined as unknown as AuraAppTarget, headless));
     } catch (error) {
       if (!workerCanvas || !workerCanvasTransferAttempted(workerCanvas)) reservation?.release();
       throw error;

@@ -1,4 +1,5 @@
 import { GLTFSharedTextureCache, mergeAssetRequestOptions, requestIdentityDetails } from "@aura3d/assets/runtime";
+import { recordSkinnedClone } from "./cloneRecord.js";
 import type { TypedGLBActor, TypedGLBActorAsset, TypedGLBActorOptions } from "../../production-runtime/TypedGLBActor.js";
 import { valueToken } from "../../production-runtime/GlbResourceCache.js";
 import { modelTextureShareKey } from "../../production-runtime/actor/ModelTextureShare.js";
@@ -180,6 +181,7 @@ export async function cloneSkinned(model: CloneSkinnedModelInput, count: number,
         ...(context ? { sharedTextures } : {})
       });
       if (context) actorSharedTextures.set(actor, context);
+      recordSkinnedClone(actor, asset, optionsSnapshot.width ?? 512, optionsSnapshot.height ?? 512);
       actors.push(actor);
     }
   } catch (error) {

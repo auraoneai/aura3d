@@ -48,6 +48,10 @@ export type AuraWorkerNodePatchOp =
   | { readonly uniforms: number; readonly values: Readonly<Record<string, unknown>> }
   /** 6.5.2: a call on a world builder's handle (`grass.stamp`, `trail.stampTireRut`), replayed on the worker's record. */
   | { readonly record: string; readonly call: string; readonly args: readonly unknown[] }
+  /** 6.5.2: a call on `handle.materials` / `handle.animation`, or a request to report their state. */
+  | import("./workerModelHandles.js").WorkerModelOp
+  /** 6.5.2: the draws of a page `attachRootRenderSource` this frame. */
+  | { readonly renderSource: import("./workerRenderSource.js").WorkerRenderSourceOp }
   /** 5.5.6: structural scene-graph additions/removals (`app.nodes.add` / `remove` / `clear`) replayed in order. */
   | { readonly structural: "add"; readonly node: AuraSceneNode; readonly options?: { readonly parent?: string } }
   | { readonly structural: "remove"; readonly id: string }
@@ -58,7 +62,8 @@ export type AuraWorkerNodePatchOp =
  * post-effect overrides, custom post passes, the atmosphere (fog, sky, wetness), runtime effects and the lighting environment. They apply to the worker renderer between frames, like node patches.
  */
 export const WORKER_APP_CALLS = [
-  "setOutput", "setPerformanceQuality", "post.setEffect", "post.setEffectEnabled", "post.setQualityTier", "post.setPassUniform",
+  "setOutput", "setPerformanceQuality", "setOutputOverlay", "setPixelRatio", "setClearColor", "cutCamera",
+  "quality.set", "quality.lock", "quality.unlock", "quality.forceRenderScale", "post.setEffect", "post.setEffectEnabled", "post.setQualityTier", "post.setPassUniform",
   // `post.addPostPass` carries [token, pass]; the host's release posts `post.removePostPass` [token].
   "post.addPostPass", "post.removePostPass", "post.setChain", "post.addChain", "post.editChain",
   // `app.atmosphere` fog/sky/wetness: replayed into the worker's PRD-07 atmosphere (and again after a remount).
@@ -147,11 +152,20 @@ export function collectWorkerPatchTransferables(ops: readonly AuraWorkerNodePatc
 /** Absolute writes: a later op with the same key makes an earlier one redundant. */
 export function coalesceKey(op: AuraWorkerNodePatchOp): string | undefined {
   if ("camera" in op) return "camera";
-  if ("uniforms" in op || "record" in op) return undefined;
+  if ("uniforms" in op || "record" in op || "renderSource" in op) return undefined;
+  if ("model" in op) {
+    if (op.token !== undefined) return undefined;
+    if (op.call === "materials.setMaterialOverrides" || op.call === "materials.setMaterialVariant") return `${op.model}\u0000${op.call}`;
+    if (op.call === "materials.setEmissive" || op.call === "animation.pose.setLocalRotation") return `${op.model}\u0000${op.call}\u0000${String(op.args[0])}`;
+    return undefined;
+  }
   if ("structural" in op) return undefined;
   if ("app" in op) {
     switch (op.app) {
-      case "setPerformanceQuality": return "\u0000app\u0000setPerformanceQuality";
+      case "setPerformanceQuality":
+      case "setOutputOverlay":
+      case "setPixelRatio":
+      case "setClearColor": return `\u0000app\u0000${op.app}`;
       case "setOutput": return "\u0000app\u0000setOutput";
       case "post.setQualityTier": return "\u0000app\u0000post.setQualityTier";
       case "post.setEffectEnabled": return `\u0000app\u0000post.setEffectEnabled\u0000${String(op.args[0])}`;
@@ -209,20 +223,21 @@ export function applyWorkerNodePatch(registry: AuraRuntimeNodeRegistry | undefin
   appCall?: (call: AuraWorkerAppCall, args: readonly unknown[]) => void,
   handleStructure?: (registry: AuraRuntimeNodeRegistry, op: Extract<AuraWorkerNodePatchOp, { structural: string }>) => boolean,
   /** Scene data outside the registry: material uniforms, world records and the camera of an app-backed renderer. */
-  handleData?: (op: Extract<AuraWorkerNodePatchOp, { uniforms: number } | { record: string } | { camera: AuraSceneSnapshot["camera"] }>) => boolean): number {
+  handleData?: (op: Extract<AuraWorkerNodePatchOp, { uniforms: number } | { record: string } | { model: string } | { renderSource: unknown } | { camera: AuraSceneSnapshot["camera"] }>) => boolean): number {
   if (!Array.isArray(ops)) throw new AuraWorkerError("Worker patch ops must be an array.", "invalid-patch", "recoverable");
   let applied = 0;
   let failure: unknown;
   for (const op of ops) {
     try {
       if (!op || typeof op !== "object") throw new Error("Worker patch op must be an object.");
-      if ("uniforms" in op || "record" in op) {
+      if ("uniforms" in op || "record" in op || "model" in op || "renderSource" in op) {
         if (!handleData?.(op)) throw new AuraWorkerError("This worker renderer does not accept scene data patches.", "patch-unsupported", "recoverable");
         applied += 1;
         continue;
       }
       if ("camera" in op) {
-        handleData?.(op);
+        // Written into the mounted camera object; replacing the object would detach the compiled scene from later writes.
+        if (handleData?.(op)) { applied += 1; continue; }
         if (!scene) throw new Error("Worker scene is not mounted.");
         (scene as { camera: AuraSceneSnapshot["camera"] }).camera = op.camera;
         applied += 1;
