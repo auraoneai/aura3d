@@ -19,6 +19,19 @@ afterAll(() => rmSync(work, { recursive: true, force: true }));
 const alias = aliasEntries.map(([find, target]) => [find, resolve(root, target)] as const);
 const external = [/^node:/, "rhino3dm", /^@dimforge\//, /recast/];
 
+const namespaces = (from: string): string => `    import { environments, geometry } from "${from}";
+    void (async () => {
+    const document = { attributes: { position: { itemSize: 3, type: "Float32Array", array: [0, 0, 0, 1, 0, 0, 0, 1, 0] } } };
+    const pmrem = environments.pmrem();
+    globalThis.report({
+      biomes: ["outdoor", "room", "space", "underwater"].map((name) => environments[name]().toJSON().biome),
+      studio: environments.studio().toJSON().preset,
+      pmrem: typeof pmrem.fromEquirectangular,
+      vertices: geometry.parse({ data: document }).vertexBuffer.vertexCount
+    });
+    pmrem.dispose();
+    })();`;
+
 const APPS = {
   /** @aura3d/assets and @aura3d/rendering without the engine. */
   gltf: `    import { createGLTFRenderResources, GLTFLoader, LoadContext } from "@aura3d/assets/browser";
@@ -65,18 +78,9 @@ const APPS = {
     globalThis.report(result);
     })();`,
   /** Members of the engine's root namespaces that another module used to provide. */
-  engine: `    import { environments, geometry } from "@aura3d/engine";
-    void (async () => {
-    const document = { attributes: { position: { itemSize: 3, type: "Float32Array", array: [0, 0, 0, 1, 0, 0, 0, 1, 0] } } };
-    const pmrem = environments.pmrem();
-    globalThis.report({
-      biomes: ["outdoor", "room", "space", "underwater"].map((name) => environments[name]().toJSON().biome),
-      studio: environments.studio().toJSON().preset,
-      pmrem: typeof pmrem.fromEquirectangular,
-      vertices: geometry.parse({ data: document }).vertexBuffer.vertexCount
-    });
-    pmrem.dispose();
-    })();`,
+  engine: namespaces("@aura3d/engine"),
+  /** The same members of the versioned entry. */
+  v5: namespaces("@aura3d/engine/v5"),
   /** An object document's clips are real animation clips without the JSON loaders in the app. */
   document: `    import { loadObjectDocument } from "@aura3d/assets/object-document";
     void (async () => {
@@ -155,8 +159,8 @@ describe.each(["vite", "esbuild"] as const)("registrations in a %s bundle", (bun
     expect(String(result.generator)).not.toContain("PROGRAM_GENERATOR_PENDING");
   }, 240_000);
 
-  it("the engine's environments and geometry namespaces keep the members that need another module", async () => {
-    const { result } = await run(bundler, "engine");
+  it.each(["engine", "v5"] as const)("the %s entry's environments and geometry namespaces keep the members that need another module", async (entry) => {
+    const { result } = await run(bundler, entry);
     expect(result).toEqual({ biomes: ["outdoor-day", "interior-neutral", "space", "underwater"], studio: "studio", pmrem: "function", vertices: 3 });
   }, 240_000);
 

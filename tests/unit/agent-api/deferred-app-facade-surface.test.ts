@@ -42,6 +42,9 @@ describe("lazily mounted createAuraApp facade surface", () => {
       expect(nodes.has("ball")).toBe(false);
 
       expect(app.compileEvidence?.()).toEqual({});
+      // A shake on the first frames (`game.juice`) reads the camera layers before there are any.
+      app.camera!.shake.add(0.4);
+      expect(app.camera!.evidence()).toMatchObject({ kind: "aura-camera-presented", layers: [], pose: { fov: 50 } });
       expect(() => app.getFrameCapture?.({})).toThrow(/No idle renderer/);
       expect(typeof app.inspectFrame).toBe("function");
 

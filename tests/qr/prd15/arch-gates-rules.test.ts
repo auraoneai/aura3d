@@ -81,6 +81,20 @@ describe("arch-gates unique-ownership", () => {
     })).toHaveLength(1);
   });
 
+  it("accepts a namespace module that reads the original loaders once, but not one that wraps or swaps them", () => {
+    const module = (load: string) => check(`export * as geometry from "./geometry";`, {
+      "packages/engine/src/geometry.ts": `
+        import { geometry as loaders } from "../../assets/src/index";
+        export const load: typeof loaders.load = ${load};
+        export const parse: typeof loaders.parse = (() => loaders.parse)();
+      `
+    });
+    expect(module("(() => loaders.load)()")).toEqual([]);
+    expect(module("(() => loaders.parse)()")).toHaveLength(1);
+    expect(module("() => loaders.load()")).toHaveLength(1);
+    expect(module("(() => () => loaders.load())()")).toHaveLength(1);
+  });
+
   it("treats a typed const identity alias as the same declaration, but not a wrapper", () => {
     const pkgs = (engine: string) => checkUniqueOwnership(fixture({
       "tsconfig.base.json": JSON.stringify({ compilerOptions: { noLib: true, types: [] } }),

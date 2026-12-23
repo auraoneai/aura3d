@@ -53,12 +53,15 @@ const noop = (): void => {};
 const NAMESPACES = "camera xr effects atmosphere lighting feel post output quality time world loading";
 const BOOLEAN_METHODS = "deviceLost forceContextLoss forceContextRestore";
 const ASYNC_METHODS = "precompile capture exportScene lookSignature inspectFrame";
+const presentedPose = () => ({ position: [0, 1.6, 5], target: [0, 1, 0], up: [0, 1, 0], roll: 0, fov: 50, near: 0.1, far: 1000 });
 /** What a namespace member answers before the core app exists; every other member queues or waits. */
 const NAMESPACE_ANSWERS: Members = {
   "quality.tier": "high",
   "effects.liveCount": 0,
   "effects.presets": {},
-  "camera.presented": () => ({ position: [0, 1.6, 5], target: [0, 1, 0], up: [0, 1, 0], roll: 0, fov: 50, near: 0.1, far: 1000 }),
+  "camera.presented": presentedPose,
+  // `game.juice` reads the layers right after it adds a shake, which can be before the mount.
+  "camera.evidence": () => ({ kind: "aura-camera-presented", rig: "", pose: presentedPose(), viewProjection: [], layers: [], cutThisFrame: false }),
   "atmosphere.state": () => ({ fog: null, sky: null, wetness: 0 }),
   "feel.evidence": () => ({ emitted: 0, executed: {} }),
   "world.raycast": () => [],
