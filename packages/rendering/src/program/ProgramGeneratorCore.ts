@@ -56,7 +56,7 @@ import type { ShaderChunk, ShaderFeature, ShaderHookPoint, ProgramFeatures, Gene
 import { shaderChunk, shaderFeaturesFor } from "../contracts/program";
 import { isUvSetIndex } from "../contracts/uvSets";
 import { snapshotOf } from "../contracts/structuralMemo";
-import { PHYSICAL_GEOMETRY_TANGENT_FEATURE, PHYSICAL_LOBE_MAP_BITS } from "./MaterialFeatures";
+import { PHYSICAL_GEOMETRY_TANGENT_FEATURE, PHYSICAL_LOBE_MAP_BITS, PROGRAM_LAMBERT_FEATURE } from "./MaterialFeatures";
 import { materialLobes } from "../contracts/materialLobes";
 import { COMMON_CHUNK_GLSL } from "./chunks/common.glsl";
 import { GLSL_VERSION_DIRECTIVE } from "./chunks/version.glsl";
@@ -183,6 +183,9 @@ export function registerProgramWgslEmitter(emitter: (features: ProgramFeatures) 
   wgslEmitter = emitter;
 }
 
+/** The BRDF without the rough-diffuse model in the light loop (`PROGRAM_LAMBERT_FEATURE`): that model is exactly 1 there. */
+export const LAMBERT_BRDF_GLSL = BRDF_CHUNK_GLSL.replace(/= a3dRoughDiffuse\(N, [^;]*;/, "= vec3(1.0);");
+
 // Identifies our own emissions without attaching forgeable metadata to the
 // public result or changing the contract for externally registered emitters.
 const builtinWgslPrograms = new WeakSet<GeneratedProgram>();
@@ -256,6 +259,7 @@ function definesFor(f: ProgramFeatures, contributions: readonly Contribution[]):
   if (f.doubleSided) d.DOUBLE_SIDED = true;
   if (f.flatShading) d.FLAT_SHADING = true;
   if (f.diffuseModel === "burley") d.DIFFUSE_BURLEY = true;
+  if (f.features[PROGRAM_LAMBERT_FEATURE] === true) d.A3D_LAMBERT = true;
   if (f.specularAntialiasing) d.SPECULAR_AA = true;
   if (f.backgroundCoverage) d.BACKGROUND_COVERAGE = true;
   if (f.features[DEPTH_COVERAGE_FEATURE] === true) d.A3D_DEPTH_COVERAGE = true;
@@ -1435,7 +1439,7 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
     ...nativeDiffuseDeclarations(defines),
     ...(defines.A3D_LOCAL_PROBE ? [PROBE_BOX_CHUNK_GLSL, "uniform float u_a3dLocalProbeIntensity;"] : []),
     ...(lit && (f.maps.diffuseRoughness || f.maps.bump) ? [SURFACE_DETAIL_GLSL] : []),
-    ...(withBrdf ? [BRDF_CHUNK_GLSL] : []),
+    ...(withBrdf ? [defines.A3D_LAMBERT ? LAMBERT_BRDF_GLSL : BRDF_CHUNK_GLSL] : []),
     ...(lit || f.maps.normal ? [NORMAL_CHUNK_GLSL] : []),
     ALPHA_CHUNK_GLSL,
     ...(f.features[ALPHA_HASH] ? [ALPHA_HASH_GLSL] : []),

@@ -55,7 +55,7 @@ export function createLinksV64Enhancements(
   const rightZ = fwdX;
   const sunDir: readonly [number, number, number] = [0.46, 0.72, 0.52];
 
-  // 1. No `world.grass` here: 6.4.2 never drew it, and it costs more frame time than this scene has to spare.
+  // 1. No `world.grass` here. Tried again in 6.5.2 with 5 to 13 cm blades in the rough: too cheap to measure, but from the tee only dark specks showed.
 
   // 2. world.pcg — procedural perimeter rock & rough shrub scatter strictly outside fairway, tee, green, bunkers & ponds
   const fairwaySpline: AuraVec3[] = hole.layout.path.map(([px, pz]) => [px, terrain.height(px, pz), pz]);

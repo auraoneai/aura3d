@@ -37,9 +37,10 @@ import { PROJECTED_SPOT_WGSL, projectorSuffixes } from "../lighting/ProjectedSpo
 import { PHOTOMETRIC_PROFILE_WGSL } from "../lighting/shaders/PhotometricProfile.wgsl";
 import { DIRECT_MULTISCATTER_UNIFORM } from "../program/directMultiscatter";
 import { DEPTH_COVERAGE_FEATURE, PHOTOMETRIC_PROFILE_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, depthCoverageUnsupportedReason, directLightLoopBound } from "../program/ProgramFeatures";
-import { PHYSICAL_LIGHTING_WGSL } from "./PhysicalLighting.wgsl";
+import { PROGRAM_LAMBERT_FEATURE } from "../program/MaterialFeatures";
+import { LAMBERT_PHYSICAL_LIGHTING_WGSL, PHYSICAL_LIGHTING_WGSL } from "./PhysicalLighting.wgsl";
 import { PRD07_WETNESS_WGSL } from "../atmosphere/shaders/wetness.wgsl";
-import { PRD07_FOG_WGSL_FIELDS, packPrd07FogWgslFields, prd07FogWgsl } from "../atmosphere/shaders/fog.wgsl";
+import { PRD07_FOG_VARIANTS, PRD07_FOG_WGSL_FIELDS, packPrd07FogWgslFields, prd07FogWgsl, type Prd07FogVariant } from "../atmosphere/shaders/fog.wgsl";
 import { prd10WindOffsetWgsl } from "../world/vegetation/shaders/wind.js";
 import { isTextureBinding } from "../TextureBinding";
 import { contactShadowLightFactorWgsl } from "../shaders/chunks/contact_shadow_mask.glsl";
@@ -462,7 +463,7 @@ function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: bool
     if (!["prd02.ibl", "prd02.shadowFilter", "prd03.indirectFraction", "prd04.tangentFrame", "prd04.transmissionTarget", "prd06.deform", "a3d.packedLoopColor", "prd07.wetness", "prd07.fog", "prd10.wind", "prd04.rim", INSTANCE_COLOR_TARGET_FEATURE, ALPHA_TO_COVERAGE_FEATURE].includes(item.id) && !STANDARD_SLOT_FEATURE_IDS.includes(item.id)) unsupported("activeFeatures", `contributor ${item.id}`);
     active.set(item.id, item.value);
   }
-  const structural = new Set([ALPHA_HASH, SOURCE_PREMULTIPLIED, OUTPUT_PREMULTIPLIED, OUTPUT_HOOK_FEATURE, MATERIAL_OUTPUT, SSR_GUIDES, "a3d.sceneGuide", "prd02.ibl", "prd02.shadowFilter", "prd03.indirectFraction", "prd02.localProbe", "prd02.irradianceVolume", "prd04.tangentFrame", "prd04.geometryTangent", "prd04.transmissionTarget", "prd06.deform", "prd06.joint0Type", "prd06.joint1Type", "a3d.output.srgb", "a3d.clipping", "a3d.packedLoopColor", "a3d.independentPhysicalPreview", "a3d.nativeProbeGrid", "a3d.nativeVoxelIndirect", "a3d.nativeBakedLightmap", "a3d.nativeLightmapUv", "a3d.legacyPointShadow", "a3d.legacySpotShadow", "a3d.shadowContactHardening", "a3d.photometricProfile", "a3d.projectedSpot", "a3d.projectedSpotCount", AREA_LIGHT_SHAPES_FEATURE, AREA_LIGHT_TEXTURE_FEATURE, AREA_SHADOW_PCSS_FEATURE, "a3d.nativeDdgi", "a3d.voxelReflections", "prd07.wetness", "prd07.fog", "prd10.wind", "prd04.rim", INSTANCE_COLOR_TARGET_FEATURE, ALPHA_TO_COVERAGE_FEATURE, DEPTH_COVERAGE_FEATURE, PROGRAM_LOG_DEPTH_FEATURE]);
+  const structural = new Set([ALPHA_HASH, SOURCE_PREMULTIPLIED, OUTPUT_PREMULTIPLIED, OUTPUT_HOOK_FEATURE, MATERIAL_OUTPUT, SSR_GUIDES, "a3d.sceneGuide", "prd02.ibl", "prd02.shadowFilter", "prd03.indirectFraction", "prd02.localProbe", "prd02.irradianceVolume", "prd04.tangentFrame", "prd04.geometryTangent", "prd04.transmissionTarget", "prd06.deform", "prd06.joint0Type", "prd06.joint1Type", "a3d.output.srgb", "a3d.clipping", "a3d.packedLoopColor", "a3d.independentPhysicalPreview", "a3d.nativeProbeGrid", "a3d.nativeVoxelIndirect", "a3d.nativeBakedLightmap", "a3d.nativeLightmapUv", "a3d.legacyPointShadow", "a3d.legacySpotShadow", "a3d.shadowContactHardening", "a3d.photometricProfile", "a3d.projectedSpot", "a3d.projectedSpotCount", AREA_LIGHT_SHAPES_FEATURE, AREA_LIGHT_TEXTURE_FEATURE, AREA_SHADOW_PCSS_FEATURE, "a3d.nativeDdgi", "a3d.voxelReflections", PROGRAM_LAMBERT_FEATURE, "prd07.wetness", "prd07.fog", "prd10.wind", "prd04.rim", INSTANCE_COLOR_TARGET_FEATURE, ALPHA_TO_COVERAGE_FEATURE, DEPTH_COVERAGE_FEATURE, PROGRAM_LOG_DEPTH_FEATURE]);
   for (const id of STANDARD_SLOT_FEATURE_IDS) structural.add(id); // r187 parity (s08): displacementMap, alphaMap, lightMap
   const slots = standardSlotMode(descriptor, unsupported);
   for (const [name, value] of Object.entries(f.features)) {
@@ -656,7 +657,7 @@ function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: bool
   const sampled = ibl || f.environment === "none" ? "none" : f.environment === "pmrem-cube" ? "cube" : "equirect";
   const expected: Readonly<Record<string, boolean>> = {
     A3D_GENERATED_PROGRAM: true, A3D_LIT: true, A3D_NEED_NORMAL: true,
-    VERTEX_COLORS: f.vertexColors, FLAT_SHADING: f.flatShading, DIFFUSE_BURLEY: f.diffuseModel === "burley",
+    VERTEX_COLORS: f.vertexColors, FLAT_SHADING: f.flatShading, DIFFUSE_BURLEY: f.diffuseModel === "burley", A3D_LAMBERT: f.features[PROGRAM_LAMBERT_FEATURE] === true,
     USE_INSTANCING: Boolean(f.instancing), USE_INSTANCING_COLOR: f.instancing?.color === true, USE_INSTANCING_EMISSIVE: false,
     USE_SKINNING: Boolean(f.skinning),
     USE_MORPH: Boolean(f.morph), A3D_MORPH_NORMALS: morph?.normals === true, A3D_MORPH_TANGENTS: morph?.tangents === true,
@@ -674,7 +675,7 @@ function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: bool
     DOUBLE_SIDED: f.doubleSided, SPECULAR_AA: f.specularAntialiasing, SHADOW_CONTACT: f.shadows.contact,
     FOG_LINEAR: f.fog === "linear", FOG_EXP: f.fog === "exp", FOG_EXP2: f.fog === "exp2" || f.fog === "height", FOG_HEIGHT: f.fog === "height", A3D_CLIPPING: f.features["a3d.clipping"] === true,
     A3D_PROJECTED_SPOT: f.features["a3d.projectedSpot"] === true, A3D_PHOTOMETRIC_PROFILE: photometric, A3D_DEPTH_COVERAGE: writesDepthCoverage, A3D_WETNESS: wetness,
-    A3D_FOG: prd07Fog !== undefined, A3D_FOG_FROXEL_TIER: prd07Fog === "volumetric", A3D_PRD10_WIND: wind, A3D_PRD04_RIM: rim,
+    A3D_FOG: prd07Fog !== undefined, A3D_FOG_FROXEL_TIER: prd07Fog?.startsWith("volumetric") === true, A3D_FOG_NOISE: prd07Fog?.endsWith("-noise") === true, A3D_PRD10_WIND: wind, A3D_PRD04_RIM: rim,
     A3D_INSTANCE_COLOR_EMISSIVE: instanceColorTarget, A3D_INSTANCE_EMISSIVE_ATTRIBUTE: emissiveTarget, A3D_INSTANCE_TEXTURE: instanceTexture,
     A3D_LOG_DEPTH: f.features[PROGRAM_LOG_DEPTH_FEATURE] === true,
     A3D_PRD04_ALPHA_TO_COVERAGE: alphaToCoverage, ALPHA_TO_COVERAGE: alphaToCoverage,
@@ -744,17 +745,17 @@ ${prd10WindOffsetWgsl("generatedWindOffset", "material.windDirStrength", "materi
  */
 export function validatePrd07FogMetadata(
   descriptor: GeneratedPbrDescriptor, active: ReadonlyMap<string, string | number | boolean>, fail: (field: string, detail: string) => never
-): "height" | "volumetric" | undefined {
+): Prd07FogVariant | undefined {
   const value = active.get("prd07.fog");
   const bit = descriptor.features.features["prd07.fog"];
   if (value === undefined) {
     if (bit !== undefined && bit !== false) fail("features.prd07.fog", "inactive fog metadata");
     return undefined;
   }
-  if ((value !== "height" && value !== "volumetric") || bit !== value) fail("features.prd07.fog", "inconsistent fog metadata");
+  if (!PRD07_FOG_VARIANTS.includes(value as Prd07FogVariant) || bit !== value) fail("features.prd07.fog", "inconsistent fog metadata");
   if (!descriptor.verifiedFeatures?.includes("prd07.fog")) fail("activeFeatures", "a replaced or unverified prd07.fog contributor");
   if (descriptor.defines.A3D_FOG !== 1 && descriptor.defines.A3D_FOG !== true) fail("defines.A3D_FOG", "invalid fog define");
-  return value as "height" | "volumetric";
+  return value as Prd07FogVariant;
 }
 
 const SHEEN_WGSL = `const sheenAlbedo: array<f32, ${A3D_SHEEN_ALBEDO_LUT.length}> = array<f32, ${A3D_SHEEN_ALBEDO_LUT.length}>(${A3D_SHEEN_ALBEDO_LUT.map((v) => v.toFixed(8)).join(", ")});
@@ -1474,14 +1475,14 @@ fn generatedAdvancedIrradiance(world: vec3f, normal: vec3f, global: vec3f) -> ve
   // GLSL derivative. Swap the cross operands to retain the same flat normal.
   const premultiplied = f.features[SOURCE_PREMULTIPLIED] === true;
   const fragment = `${f.features[ALPHA_HASH] ? ALPHA_HASH_WGSL : ""}
-${f.shadows.contact ? CONTACT_MATERIAL_STRUCT : MATERIAL_STRUCT}\n${FRAME_STRUCT}\n${textureDecls}\n${PHYSICAL_LIGHTING_WGSL}
+${f.shadows.contact ? CONTACT_MATERIAL_STRUCT : MATERIAL_STRUCT}\n${FRAME_STRUCT}\n${textureDecls}\n${f.features[PROGRAM_LAMBERT_FEATURE] === true ? LAMBERT_PHYSICAL_LIGHTING_WGSL : PHYSICAL_LIGHTING_WGSL}
 ${packedLoopColor ? PACKED_LOOP_PHYSICAL_WGSL : ""}
 ${burley}
 ${mode.sheen ? independentPhysicalPreview ? A3D_PRD04_SHEEN_FAST_WGSL : SHEEN_WGSL : ""}
 ${photometricProfile ? PHOTOMETRIC_PROFILE_WGSL : ""}
 ${projectors.length ? PROJECTED_SPOT_WGSL : ""}
 ${mode.wetness ? PRD07_WETNESS_WGSL : ""}
-${mode.prd07Fog ? prd07FogWgsl() : ""}
+${mode.prd07Fog ? prd07FogWgsl("material", f.features["prd07.fog"] !== "height" && f.features["prd07.fog"] !== "volumetric") : ""}
 ${directEnabled ? DIRECT_LIGHT_WGSL : ""}
 ${f.lights.rect ? RECT_LIGHT_WGSL : ""}${areaShapes ? `\n${AREA_LIGHT_SHAPES_WGSL}` : ""}
 ${(f.shadows.cascades || f.shadows.localShadows) && directEnabled ? VARIANCE_RECEIVER_WGSL : ""}

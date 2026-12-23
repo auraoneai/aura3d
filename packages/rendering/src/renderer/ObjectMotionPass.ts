@@ -702,6 +702,43 @@ function rigidUniforms(item: RenderItem, inputs: VelocityMotionInputs, camera: R
   ]);
 }
 
+/** Own motion (pixels a frame) below which motion blur cannot show a surface apart from one that stands still. */
+const SETTLED_PIXELS = 0.5;
+
+/**
+ * True when a moved rigid draw need not write velocity for motion blur: every corner of its box stays within
+ * `SETTLED_PIXELS` of where the camera alone would have put it last frame (the scene-depth draw already gives that
+ * motion), or the box is out of view. Temporal resolves need the exact value and never skip.
+ */
+export function settledForBlur(item: RenderItem, inputs: Pick<VelocityMotionInputs, "model" | "previousModel">,
+  camera: { readonly unjittered: Mat4; readonly previous: Mat4 }, width: number, height: number): boolean {
+  if (item.instanceTransforms) return false;
+  const { min, max } = item.geometry.bounds;
+  const geometry = item.geometryMatrix as unknown as Mat4 | undefined;
+  const place = (view: Mat4, model: Float32Array): ArrayLike<number> => {
+    const world = multiplyMat4(view, model as unknown as Mat4);
+    return (geometry ? multiplyMat4(world, geometry) : world) as unknown as ArrayLike<number>;
+  };
+  const now = place(camera.unjittered, inputs.model), rest = place(camera.previous, inputs.model), before = place(camera.previous, inputs.previousModel);
+  let left = 0, right = 0, below = 0, above = 0, still = true;
+  for (let corner = 0; corner < 8; corner += 1) {
+    const x = corner & 1 ? max[0] : min[0], y = corner & 2 ? max[1] : min[1], z = corner & 4 ? max[2] : min[2];
+    const at = (m: ArrayLike<number>, row: number): number => m[row]! * x + m[row + 4]! * y + m[row + 8]! * z + m[row + 12]!;
+    const cx = at(now, 0), cy = at(now, 1), cw = at(now, 3);
+    if (cx < -cw) left += 1;
+    if (cx > cw) right += 1;
+    if (cy < -cw) below += 1;
+    if (cy > cw) above += 1;
+    if (!still) continue;
+    const restW = at(rest, 3), beforeW = at(before, 3);
+    // Written so that a corner behind the camera or a non-finite value keeps the draw.
+    still = restW > 1e-4 && beforeW > 1e-4
+      && Math.abs(at(rest, 0) / restW - at(before, 0) / beforeW) * 0.5 * width <= SETTLED_PIXELS
+      && Math.abs(at(rest, 1) / restW - at(before, 1) / beforeW) * 0.5 * height <= SETTLED_PIXELS;
+  }
+  return still || left === 8 || right === 8 || below === 8 || above === 8;
+}
+
 interface RigidPrograms { readonly modules: Map<RigidMotionInstances, ShaderModule>; readonly pipelines: WeakMap<VertexFormat, Map<string, RenderPipeline>> }
 const rigidPrograms = new WeakMap<RenderDevice, RigidPrograms>();
 
@@ -843,9 +880,12 @@ function backgroundGeometryForDevice(device: RenderDevice): Geometry {
  *
  * With `sceneDepth` (the pass then runs after the scene) one fullscreen draw gives every opaque surface that did not move
  * its camera motion and depth, and only the draws that moved are drawn again.
+ *
+ * `reactiveRead: false` (motion blur alone reads velocity only) leaves the reactive target untouched and skips the
+ * draws that would only mark it, and those of rigid objects too slow for the blur to show (`settledForBlur`).
  */
 export function renderObjectMotion(device: RenderDevice, library: ShaderLibrary, velocity: RenderTarget, reactive: RenderTarget,
-  prepared: readonly RenderItem[], frame: ObjectMotionFrame, width: number, height: number, palettes?: ObjectMotionPalettes, sceneDepth?: ObjectMotionSceneDepth): ObjectMotionResult {
+  prepared: readonly RenderItem[], frame: ObjectMotionFrame, width: number, height: number, palettes?: ObjectMotionPalettes, sceneDepth?: ObjectMotionSceneDepth, reactiveRead = true): ObjectMotionResult {
   const unsupported = new Set<string>();
   const materials: Material[] = [];
   const transient: Geometry[] = [];
@@ -872,8 +912,9 @@ export function renderObjectMotion(device: RenderDevice, library: ShaderLibrary,
       if ((item as RenderItem & { readonly multiDraw?: unknown }).multiDraw !== undefined) { unsupported.add("batch-motion"); continue; }
       // Lines and points carry no surface correspondence: reactive coverage only.
       const transparent = blended(item) || Boolean(item.writesReactive) || item.geometry.topology !== "triangles";
-      if (sceneDepth && !transparent && unmoved(item, inputs)) continue;
+      if (transparent ? !reactiveRead : sceneDepth && unmoved(item, inputs)) continue;
       if (!transparent && rigidMotion(item, inputs)) {
+        if (!reactiveRead && sceneDepth && settledForBlur(item, inputs, camera, width, height)) continue;
         const uniforms = rigidUniforms(item, inputs, camera), now = item.instanceTransforms;
         if (!now) { rigid.push({ item, uniforms, instances: "none" }); continue; }
         const before = inputs.previousInstanceTransforms;
@@ -998,9 +1039,11 @@ export function renderObjectMotion(device: RenderDevice, library: ShaderLibrary,
     execute(opaque.map((draw) => withMaterial(draw, PASS_VELOCITY, false)));
     // Reactive: only content that marks history as unreliable draws, tested against the depth of the velocity pass.
     // Every other pixel keeps the clear value, so the scene is not drawn a second time.
-    device.setRenderTarget(reactive);
-    device.clear([0, 0, 0, 1]);
-    const marking = draws.filter((draw) => draw.reactive > 0);
+    const marking = reactiveRead ? draws.filter((draw) => draw.reactive > 0) : [];
+    if (reactiveRead) {
+      device.setRenderTarget(reactive);
+      device.clear([0, 0, 0, 1]);
+    }
     if (marking.length > 0) {
       if (!velocity.depthTexture) throw new RenderDeviceError("Object motion needs a velocity target with a depth texture", "TEMPORAL_INVALID_INPUT", { label: velocity.label });
       depthBinding = new TextureBinding({ name: "u_a3dMotionDepth", texture: velocity.depthTexture, sampler: PALETTE_SAMPLER, required: true });

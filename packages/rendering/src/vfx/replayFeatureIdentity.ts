@@ -26,7 +26,7 @@ export const PRD07_FOG_FEATURE: ShaderFeature = trackStockFeature({
   // Never define FOG_VOLUMETRIC on forward programs: even a value of 0 is
   // `defined()` and would require a3dSampleFroxel(), while the volume pass
   // composites froxels separately. The select value still keys the variant.
-  defines: (value) => ({ A3D_FOG: 1, ...(value === "volumetric" ? { A3D_FOG_FROXEL_TIER: 1 } : {}) }),
+  defines: (value) => ({ A3D_FOG: 1, ...(String(value).startsWith("volumetric") ? { A3D_FOG_FROXEL_TIER: 1 } : {}), ...(String(value).endsWith("-noise") ? { A3D_FOG_NOISE: 1 } : {}) }),
   chunks: [FOG_CHUNK_NAME, FOG_APPLY_CHUNK_NAME],
   hooks: ["fragment:pars", "fragment:fog"],
   // Explicitly managed contexts use their live packet or fail closed; other

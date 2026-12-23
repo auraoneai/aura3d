@@ -157,3 +157,7 @@ fn a3dPhysicalDistanceFalloff(distance: f32, range: f32, decay: f32) -> f32 {
   return window / max(power, 0.01);
 }
 `;
+
+/** The same functions for materials without diffuse roughness or retroreflection (`PROGRAM_LAMBERT_FEATURE`). */
+export const LAMBERT_PHYSICAL_LIGHTING_WGSL = PHYSICAL_LIGHTING_WGSL.replace(
+  /(fn a3dPhysicalRoughDiffuse\([^)]*\) -> vec3f \{)[\s\S]*?\n\}/, "$1 return vec3f(1.0); }");

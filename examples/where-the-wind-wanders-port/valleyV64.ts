@@ -96,7 +96,7 @@ export function createValleyV64Enhancements(options: ValleyV64Options): ValleyV6
   const nodes: ValleySceneAddNode[] = [];
   const low = options.quality === "low";
 
-  // 1. No `world.grass` here: 6.4.2 never drew it, and it costs more frame time than this scene has to spare.
+  // 1. No `world.grass` here. Tried again in 6.5.2 with 6 to 16 cm blades: the interactive meadow (art/wave3Meadow.ts) already covers this ground and looks better alone.
 
   // 2. world.flowerMeadow — sunlit wildflower patches along meadow slopes
   const pathFlowers = world.flowerMeadow({

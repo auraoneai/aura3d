@@ -37,7 +37,7 @@ import {
 import type { AuraSkySpecLike } from "./contracts/atmosphere";
 import { isTrustedQrFlags, type QrFlagName, type QrFlags } from "./contracts/core";
 import { FrameCapture, type NativeFrameCapture } from "./renderer/FrameCapture";
-import { RendererPostprocessPipeline, collectPostprocess, createPostprocessDiagnostics, resolvePostprocessTargetFormat, linearHdrWithoutTone, nativeDofConflicts, postprocessRequiresDepthTexture, validateNativeDofRoute, webgpuAutoExposureRequested, webgpuDepthOfFieldRequested, webgpuMultisampledDepthServesPost, webgpuNativeDepthPassesCover, webgpuNativeDofGap } from "./renderer/PostprocessExecution";
+import { RendererPostprocessPipeline, collectPostprocess, createPostprocessDiagnostics, resolvePostprocessTargetFormat, linearHdrWithoutTone, nativeDofConflicts, postReadsReactive, postprocessRequiresDepthTexture, validateNativeDofRoute, webgpuAutoExposureRequested, webgpuDepthOfFieldRequested, webgpuMultisampledDepthServesPost, webgpuNativeDepthPassesCover, webgpuNativeDofGap } from "./renderer/PostprocessExecution";
 import { postprocessSceneClearColor } from "./renderer/postprocessClearColor";
 import type { PostHistoryCompletion, RendererHost } from "./renderer/RendererHost";
 import { createRenderer } from "./renderer/RendererFactory";
@@ -105,7 +105,7 @@ import type { DofOptions } from "./post/PostGraph";
 import type { PostPipelineOptions } from "./contracts/post";
 import { materialLobes } from "./contracts/materialLobes";
 import { shaderFeaturesFor } from "./contracts/program";
-import { featuresForGeometry, materialRoutesToGeneratedProgram, withLiveAlphaCutoff } from "./program/MaterialFeatures";
+import { featuresForGeometry, materialRoutesToGeneratedProgram, PROGRAM_LAMBERT_FEATURE, plainDiffuse, withLiveAlphaCutoff } from "./program/MaterialFeatures";
 import { selectShaderFeatureBits } from "./program/FeatureSelect";
 import { directMultiscatterModel } from "./program/directMultiscatter";
 import { DEPTH_COVERAGE_FEATURE, normalizeProgramFeatures, PROGRAM_OUTPUT_SRGB_FEATURE, PROGRAM_REVERSED_FOG_DEPTH_FEATURE, PROGRAM_TRANSPARENCY_FEATURE } from "./program/ProgramFeatures";
@@ -3448,7 +3448,7 @@ export class Renderer {
     const effect = (postprocess?.taa || postprocess?.motionBlur || undefined) as { readonly temporal?: import("./TemporalHistory").TemporalGpuBindings } | undefined;
     const bindings = effect?.temporal;
     if (!bindings?.v2 || !this.temporalHistory) return;
-    this.temporalHistory.renderDeferredMotion(bindings.velocity, multiSampled || !scene ? undefined : motionSceneDepth(this.device, scene, bindings.velocity, (width, height, storage) => this.ensureSceneDepthCopy(width, height, storage)));
+    this.temporalHistory.renderDeferredMotion(bindings.velocity, multiSampled || !scene ? undefined : motionSceneDepth(this.device, scene, bindings.velocity, (width, height, storage) => this.ensureSceneDepthCopy(width, height, storage)), postReadsReactive(postprocess!, this.viewScopeId));
     if (scene) this.device.setRenderTarget(scene);
   }
 
@@ -7822,6 +7822,7 @@ export class Renderer {
       const fmtInfo = warmupVertexFormatInfo(item.geometry.vertexBuffer.format);
       const has = fmtInfo.has;
       const selectedFeatures = { ...mf.features, ...selected };
+      if (mf.lighting === "lit" && plainDiffuse(material)) selectedFeatures[PROGRAM_LAMBERT_FEATURE] = true;
       if (item.sceneGuide) selectedFeatures["a3d.sceneGuide"] = item.sceneGuide.channel;
       if (item.depthOutput) selectedFeatures[OUTPUT_HOOK_FEATURE] = depthOutputHook(item.depthOutput);
       // Warm the variant ForwardPass selects from the active frame convention.
