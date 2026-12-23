@@ -1518,6 +1518,8 @@ export interface AuraLabelNode extends AuraTransformSpec {
   readonly leader?: boolean;
   readonly screenAnchor?: "top-left" | "top-right" | "bottom-left" | "bottom-right";
   readonly occlusionAware?: boolean;
+  /** What an occluded label does: stay readable at lower opacity (`"dim"`, the default) or leave the overlay. */
+  readonly occlusionPolicy?: "dim" | "hide";
   readonly collisionAvoidance?: boolean;
   readonly animation?: AuraAnimationSpec;
   readonly runtime?: AuraRuntimeNodeSpec;

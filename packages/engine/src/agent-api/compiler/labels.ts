@@ -61,6 +61,7 @@ export function worldLabelsFromSnapshot(snapshot: AuraSceneSnapshot, runtimeNode
        * was documented, accepted, and inert.
        */
       occlusionAware: node.occlusionAware ?? true,
+      ...(node.occlusionPolicy ? { occlusionPolicy: node.occlusionPolicy } : {}),
       ...(node.label === "hud" && node.screenAnchor ? { screenAnchor: node.screenAnchor } : {}),
       ...(node.label === "hud" && !node.screenAnchor ? { screenAnchor: "top-left" as const } : {})
     } satisfies WorldLabel & { readonly leaderAnchor?: readonly [number, number, number] };

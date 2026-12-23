@@ -580,7 +580,8 @@ export function checkScaffoldCommands(blocks: readonly DocBlock[], projectDir: s
       if (!/\bnpx\s+create-aura3d(?:@[^\s]+)?\b/.test(line)) continue;
       const template = line.match(/--template(?:=|\s+)([^\s#]+)/)?.[1];
       if (template === "product-viewer") productViewerPresent = true;
-      if (template && !templates.has(template)) errors.push(`${block.file}:${block.line + offset + 1}: template ${template} is absent from packed create-aura3d`);
+      // `<name>` stands for any template.
+      if (template && !/^<.+>$/.test(template) && !templates.has(template)) errors.push(`${block.file}:${block.line + offset + 1}: template ${template} is absent from packed create-aura3d`);
     }
   }
   return { errors, productViewerPresent };
