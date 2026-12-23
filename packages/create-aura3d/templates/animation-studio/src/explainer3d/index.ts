@@ -38,7 +38,7 @@ import { validateExplainer3DBeat } from "./validate.js";
 
 export * from "./types.js";
 export { validateExplainer3DBeat, validateExplainer3DBeats } from "./validate.js";
-export { labelBurnInstruction, projectedLabelBox, labelSampleTimes, type LabelBurnInstruction } from "./math.js";
+export { labelBurnInstruction, projectedLabelBox, labelSampleTimes } from "./math.js";
 export { createPhysicsChainStepper } from "./chain-reaction.js";
 
 /** Typed asset keys available to explainer rigs (`src/aura-assets.ts`). */

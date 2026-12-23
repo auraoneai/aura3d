@@ -16,6 +16,7 @@
 import {
   camera,
   createAuraApp,
+  drawLabelBurnIn,
   effects,
   environments,
   geometry,
@@ -166,50 +167,33 @@ function visibleStageLabels(
 }
 
 /**
- * Paint the on-screen world labels onto a captured plate frame. Engine `labels.*` render as DOM
- * overlays, so a canvas pixel capture never contains them; without this, every explainer callout
- * (label leaders, globe pins, chart ticks, exploded-view parts) would be missing from the video.
- * Geometry comes from `labelBurnInstruction`, the same box readcheck measures.
+ * Lay out the world labels on screen now and return a painter that burns them onto a plate frame.
+ * Engine `labels.*` render as DOM overlays, so a canvas pixel capture never contains them; without
+ * this, every explainer callout (label leaders, globe pins, chart ticks, exploded-view parts) would
+ * be missing from the video. The engine's `drawLabelBurnIn` does the drawing; geometry and look come
+ * from `labelBurnInstruction`, the same box readcheck measures. Single frames and temporal-shutter
+ * averages both go through here, so their labels are identical.
  */
-async function burnWorldLabels(app: AuraApp, canvas: HTMLCanvasElement, dataUrl: string): Promise<string> {
+function worldLabelPainter(app: AuraApp, canvas: HTMLCanvasElement): (dataUrl: string) => Promise<string> {
   const { labels: shown, sx, sy } = visibleStageLabels(app, canvas);
   const instructions = shown
     .map((label) => labelBurnInstruction(label, sx, sy))
     .filter((i): i is NonNullable<typeof i> => i !== null);
-  if (instructions.length === 0) return dataUrl;
-  const img = new Image();
-  img.src = dataUrl;
-  await img.decode();
-  const out = document.createElement("canvas");
-  out.width = img.naturalWidth || canvas.width;
-  out.height = img.naturalHeight || canvas.height;
-  const ctx = out.getContext("2d");
-  if (!ctx) return dataUrl;
-  ctx.drawImage(img, 0, 0);
-  for (const ins of instructions) {
-    const { x0, y0, x1, y1 } = ins.box;
-    ctx.globalAlpha = ins.alpha;
-    if (ins.leader) {
-      ctx.strokeStyle = ins.color;
-      ctx.lineWidth = Math.max(1.5, ins.fontPx * 0.09);
-      ctx.beginPath();
-      ctx.moveTo(ins.leader.x0, ins.leader.y0);
-      ctx.lineTo(ins.leader.x1, ins.leader.y1);
-      ctx.stroke();
-    }
-    const r = Math.min(10, (y1 - y0) / 2);
-    ctx.fillStyle = ins.background;
-    ctx.beginPath();
-    ctx.roundRect(x0, y0, x1 - x0, y1 - y0, r);
-    ctx.fill();
-    ctx.fillStyle = ins.color;
-    ctx.font = `700 ${ins.fontPx.toFixed(1)}px Inter, "SF Pro Display", system-ui, -apple-system, "PingFang SC", "Noto Sans CJK SC", "Geeza Pro", sans-serif`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(ins.text, (x0 + x1) / 2, (y0 + y1) / 2, Math.max(1, x1 - x0 - 8));
-  }
-  ctx.globalAlpha = 1;
-  return out.toDataURL("image/png");
+  return async (dataUrl) => {
+    if (instructions.length === 0) return dataUrl;
+    const img = new Image();
+    img.src = dataUrl;
+    await img.decode();
+    const out = document.createElement("canvas");
+    out.width = img.naturalWidth || canvas.width;
+    out.height = img.naturalHeight || canvas.height;
+    const ctx = out.getContext("2d");
+    if (!ctx) return dataUrl;
+    ctx.drawImage(img, 0, 0);
+    // One call per label: a later label's leader crosses over earlier pills.
+    for (const instruction of instructions) drawLabelBurnIn(ctx, [instruction]);
+    return out.toDataURL("image/png");
+  };
 }
 
 const BANNED_WARNING_RE =
@@ -3221,7 +3205,10 @@ export async function mountBroadcastStageHost(
     }
     return dataUrl ?? canvas.toDataURL("image/png");
   };
-  liveWindow.__auraCapturePng__ = async (): Promise<string> => burnWorldLabels(app, canvas, await captureUnlabeledPng());
+  liveWindow.__auraCapturePng__ = async (): Promise<string> => {
+    const plate = await captureUnlabeledPng();
+    return worldLabelPainter(app, canvas)(plate);
+  };
   liveWindow.__auraSeekAccumulate__ = createSeekAccumulate<BroadcastStageSeekProof>({
     seek: seekAt,
     statefulSeek: true,
@@ -3229,7 +3216,7 @@ export async function mountBroadcastStageHost(
     // AuraApp.getFrameCapture reads linear HDR only when every draw item carries a runtime id; the
     // broadcast stage's set pieces do not, so this host accumulates the display-referred frames.
     linearUnavailableReason: "broadcast stage host has no linear HDR readback (AuraApp.getFrameCapture needs a runtime id on every draw item)",
-    burnLabels: (dataUrl) => burnWorldLabels(app, canvas, dataUrl)
+    labelPainter: () => worldLabelPainter(app, canvas)
   });
   liveWindow.__AURA_LIVE_ROUTE_READY__ = {
     ready: true,
