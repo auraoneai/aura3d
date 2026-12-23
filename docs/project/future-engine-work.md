@@ -40,6 +40,10 @@ All numbers: one Apple M6 Mac, uncapped frame time, medians of alternating runs.
 
 - **Soundglass's cream title is almost unreadable** on the near-white backdrop that its default studio HDRI brings. The website serves that
   file, so visitors would see it. The game is not on the site yet.
+- **Soundglass before it goes public:** use the engine's audio instead of its own `AudioContext`
+  (`audio-context-ownership.test.ts`), and stop importing the root `vite.config`, so it builds on its own from the packed engine.
+- **Tidebound on WebGPU:** 2 of 3 starts drew nothing with Chrome's frame cap off, though all 26 starts at a normal frame rate worked. It
+  stays on WebGL2 until the stall is understood.
 
 ## Agent efficiency
 
