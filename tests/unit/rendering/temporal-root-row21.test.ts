@@ -217,7 +217,8 @@ describe("row 21: per-object velocity for every geometry kind", () => {
     try {
       owner.renderDeferredMotion(owner.prepare(device, 8, 8, contentKinds(1, shared), vp, options(1)).velocity, undefined, false);
       owner.commit("v", 1);
-      const second = owner.prepare(device, 8, 8, contentKinds(2, shared), vp, options(2));
+      const items = contentKinds(2, shared);
+      const second = owner.prepare(device, 8, 8, items, vp, options(2));
       const targets: unknown[] = [];
       const set = device.setRenderTarget.bind(device);
       device.setRenderTarget = (target) => { targets.push(target); return set(target); };
@@ -226,6 +227,9 @@ describe("row 21: per-object velocity for every geometry kind", () => {
       expect(targets).not.toContain(second.v2!.reactive);
       const materials = (owner as unknown as { views: Map<unknown, { materials: Material[] }> }).views.get("v")!.materials;
       expect(materials.filter(material => material.getParameter("u_a3dMotionPass") === 1)).toHaveLength(0);
+      // Without jitter the scene draws the caller's own items, not a copy of each.
+      expect(second.renderItems.length).toBe(7);
+      expect(second.renderItems.every((item, index) => item === items[index])).toBe(true);
       // Velocity itself is complete: the same opaque draws as with a reactive reader.
       expect(materials.filter(material => material.getParameter("u_a3dMotionPass") === 0)).toHaveLength(2);
     } finally {

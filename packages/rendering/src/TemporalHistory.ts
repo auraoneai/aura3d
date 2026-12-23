@@ -327,12 +327,13 @@ function copyTemporalItems(items: readonly RenderItem[]): readonly RenderItem[] 
   });
 }
 
-function copyTemporalBindings(bindings: TemporalGpuBindings): TemporalGpuBindings {
+/** `callerItems`: the list this frame was prepared from; bindings that return it unchanged have nothing of their own to protect. */
+function copyTemporalBindings(bindings: TemporalGpuBindings, callerItems?: readonly RenderItem[]): TemporalGpuBindings {
   const { renderItems, v2, ...rest } = bindings;
   const frame = v2 ? copyTemporalV2(v2) : undefined;
   return Object.freeze({
     ...rest,
-    get renderItems() { return copyTemporalItems(renderItems); },
+    get renderItems() { return renderItems === callerItems ? renderItems : copyTemporalItems(renderItems); },
     ...(frame ? { v2: frame } : {})
   });
 }
@@ -1655,7 +1656,7 @@ export class TemporalHistory {
     try {
       result = copyTemporalBindings(v2
         ? this.prepareV2(state, width, height, items, viewProjection, options, frameId, mode, ownedMotion)
-        : this.prepareLegacy(state, device, width, height, items, viewProjection, options));
+        : this.prepareLegacy(state, device, width, height, items, viewProjection, options), items);
       state.cached = result;
       if (expectedDepth) rememberExpectedDepthBinding(result, expectedDepth, key, frameId,
         () => this.views.get(key) === state && state.cached === result && state.activeFrame === frameId && state.device === device);
@@ -1825,7 +1826,7 @@ export class TemporalHistory {
     // motion pass writes the exact value when both projections are known.
     const exactOwnedDepth = ownedMotion && cam.projection !== undefined && cam.previousProjection !== undefined;
     const unsupported = new Set<string>(options.expectedPreviousDepth === "velocity-alpha" || exactOwnedDepth ? [] : ["previous-depth-approximation"]);
-    state.renderItems = items.map(item => {
+    const prepared = items.map(item => {
       const base = item.material instanceof MaterialInstance ? item.material.baseMaterial : item.material;
       // Camera-only velocity cannot represent deformation. The built-in MRT
       // feature reprojects the previous pose (previous bone palette, morph
@@ -1854,6 +1855,9 @@ export class TemporalHistory {
       transferPackedLoopMember(item, result);
       return result;
     });
+    // Without jitter the view's own motion pass is the only reader of the prepared copies: the scene keeps drawing the
+    // caller's items, which the renderer recognizes from the frame before.
+    state.renderItems = ownedMotion && jitter[0] === 0 && jitter[1] === 0 && options.velocityMrtWritable !== true ? items : prepared;
     let motionTargets: [RenderTarget, RenderTarget] | undefined;
     const unsupportedMotion: string[] = [];
     state.pendingMotion = undefined;
@@ -1866,7 +1870,7 @@ export class TemporalHistory {
       if (failures.length) throw new AggregateError(failures, "Failed to retire temporal motion materials");
       // Engine batch carriers draw their logical members, each reprojected
       // with its own previous model under its lifetime identity.
-      const drawList = objectMotionDrawList(items, state.renderItems, member => state.velocity.prepareItem(member, false));
+      const drawList = objectMotionDrawList(items, prepared, member => state.velocity.prepareItem(member, false));
       const draw = (sceneDepth?: ObjectMotionSceneDepth, reactiveRead?: boolean): void => {
         const motion = renderObjectMotion(device, this.library, motionTargets![0], motionTargets![1], drawList,
           { matrices: cam, jitterClip: jitter }, width, height, state.motionPalettes ??= new ObjectMotionPalettes(), sceneDepth, reactiveRead);
