@@ -495,7 +495,7 @@ function validateContactDepthItems(ctx: FrameContributorContext, contactLength: 
   const initialMemo = createReplayProofMemo({ reuseTextureProofs: true });
   const candidates: RenderItem[] = [];
   for (const item of relevant) {
-    const excludedReason = checkBuiltInItem(item, initialMemo);
+    const excludedReason = checkBuiltInItem(item, initialMemo, statics?.provenRecently(tracks.get(item)));
     if (excludedReason === null) candidates.push(item);
     else recordExcluded(item, excludedReason);
   }
@@ -546,9 +546,9 @@ function validateContactDepthItems(ctx: FrameContributorContext, contactLength: 
   }
   if (!statics || !viewProjection) return included;
   return statics.resolve(included, included.map((item) => tracks.get(item)), (bounds) => boundsOutsideView(bounds, viewProjection));
-  function checkBuiltInItem(item: RenderItem, activeMemo: ReturnType<typeof createReplayProofMemo>): string | null {
+  function checkBuiltInItem(item: RenderItem, activeMemo: ReturnType<typeof createReplayProofMemo>, provenRecently = false): string | null {
     // Providers were proven once above for ctx.flags; nothing in this function runs user code.
-    if (!forwardContactGeometrySafe(item, ctx.flags, true, activeMemo)) return "an unverified material or geometry participant";
+    if (!provenRecently && !forwardContactGeometrySafe(item, ctx.flags, true, activeMemo)) return "an unverified material or geometry participant";
     if (item.instanceTransforms !== undefined && item.instanceTransforms.length === 0) return null;
     const material = item.material;
     const base = material instanceof MaterialInstance ? material.baseMaterial : material;
@@ -557,7 +557,7 @@ function validateContactDepthItems(ctx: FrameContributorContext, contactLength: 
     // that does not move vertices, by the position-only depth. Anything else keeps the old refusal.
     const portable = base instanceof PortableShaderMaterial ? base : undefined;
     if (portable && (strict || !portableContactDepthRepresentable(item, portable))) return "an unverified custom or graph material participant";
-    if (!portable && !forwardContactParticipantSafe(item, ctx.flags, true, activeMemo)) return "an unverified material or geometry participant";
+    if (!portable && !provenRecently && !forwardContactParticipantSafe(item, ctx.flags, true, activeMemo)) return "an unverified material or geometry participant";
     if (item.geometry.topology !== "triangles") return "non-triangle coverage";
     if (item.geometryMatrix && !identityMatrix(item.geometryMatrix)) return "a geometry transform";
     if (item.instanceAttributes?.length || (item.instanceCount !== undefined && item.instanceCount > 1 && !item.instanceTransforms)) return "custom instance attributes";

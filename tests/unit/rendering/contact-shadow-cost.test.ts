@@ -150,6 +150,34 @@ describe("one draw for unmoving participants", () => {
     expect(statics.resolve(items.slice(1), tracks.slice(1), () => false)).toHaveLength(9);
   });
 
+  it("copies a large mesh over several frames, keeps single draws meanwhile, and starts over when a source moves", () => {
+    const big = Geometry.uvSphere(1, 96, 64), statics = new ContactStaticDepth(), items = [...props().slice(0, 7), at(0, 5, 0, { geometry: big }), at(3, 5, 0, { geometry: big })];
+    expect(big.vertexBuffer.vertexCount).toBeGreaterThan(4000);
+    const lengths: number[] = [];
+    for (let i = 0; i < CONTACT_STATIC_STILL_FRAMES + 16; i += 1) lengths.push(run(statics, items).length);
+    const done = lengths.indexOf(1);
+    expect(done).toBeGreaterThan(CONTACT_STATIC_STILL_FRAMES);
+    expect(lengths.slice(0, done).every((length) => length === 9)).toBe(true);
+    const late = new ContactStaticDepth();
+    for (let i = 0; i < done; i += 1) run(late, items);
+    items[7] = at(0, 5.5, 0, { geometry: big });
+    expect(run(late, items)).toHaveLength(9);
+  });
+
+  it("lets a copied source's proof wait, but not past its turn, and never for a source that is not copied", () => {
+    const statics = new ContactStaticDepth(), items = props(), waits: boolean[] = [];
+    statics.begin();
+    expect(statics.provenRecently(statics.track(items[0]!))).toBe(false);
+    settle(statics, items);
+    for (let i = 0; i < 60; i += 1) {
+      statics.begin();
+      const tracks = items.map((item) => statics.track(item));
+      waits.push(statics.provenRecently(tracks[0]));
+      statics.resolve(items, tracks, () => false);
+    }
+    expect(waits.filter((wait) => !wait)).toHaveLength(2);
+  });
+
   it("reverses the winding of mirrored items and separates two-sided ones", () => {
     const statics = new ContactStaticDepth(), items = props();
     items[0] = { ...items[0]!, modelMatrix: new Float32Array([-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -7, 0, 0, 1]) };
