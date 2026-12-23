@@ -961,9 +961,6 @@ export class VolumetricTornadoSystem {
 
 // --- Dual Raymarched 3D Volumetric Tornado Shaders (GLSL ES 3.00 + WGSL) ---
 
-/** Samples per unit of the stepCount option. */
-const TORNADO_STEP_SCALE = "1.375";
-
 export const TORNADO_PORTABLE_BINDINGS: readonly PortableShaderBinding[] = [
   { name: "u_tornadoOrigin", kind: "vec4" },  // [posX, posY, posZ, height]
   { name: "u_tornadoShape", kind: "vec4" },   // [baseRadius, topRadius, swirlSpeed, bendAmplitude]
@@ -1119,8 +1116,9 @@ ${sceneDepth ? `  tFar = min(tFar, a3dSceneLinearDepth(gl_FragCoord.xy) / max(a3
     reach = min(maxR, max(cloud, skirt));
   }
 
-  // Too long a stride shows the start offsets below as grain in the strands.
-  int steps = int(clamp(u_tornadoStyle.w, 12.0, 48.0) * ${TORNADO_STEP_SCALE} + 0.5);
+  // Too long a stride shows the start offsets below as grain in the strands, which widen with height. The dust is soft enough.
+  float lowest = ro.y + min(rd.y * tNear, rd.y * tFar) - u_tornadoOrigin.y;
+  int steps = int(clamp(u_tornadoStyle.w, 12.0, 48.0) * mix(1.0, 1.4, smoothstep(base * 3.0, base * 7.0, lowest)) + 0.5);
   float stepLen = (tFar - tNear) / float(steps);
   vec3 sun = normalize(u_sunDir);
   vec2 sunFlat = sun.xz / max(length(sun.xz), 1e-4);
@@ -1333,8 +1331,9 @@ ${sceneDepth ? `  tFar = min(tFar, a3dSceneLinearDepth(fragPos.xy) / max(a3dView
     reach = min(maxR, max(cloud, skirt));
   }
 
-  // Too long a stride shows the start offsets below as grain in the strands.
-  let steps = i32(clamp(aura.u_tornadoStyle.w, 12.0, 48.0) * ${TORNADO_STEP_SCALE} + 0.5);
+  // Too long a stride shows the start offsets below as grain in the strands, which widen with height. The dust is soft enough.
+  let lowest = ro.y + min(rd.y * tNear, rd.y * tFar) - aura.u_tornadoOrigin.y;
+  let steps = i32(clamp(aura.u_tornadoStyle.w, 12.0, 48.0) * mix(1.0, 1.4, smoothstep(base * 3.0, base * 7.0, lowest)) + 0.5);
   let stepLen = (tFar - tNear) / f32(steps);
   let sun = normalize(aura.u_sunDir);
   let sunFlat = sun.xz / max(length(sun.xz), 1e-4);
