@@ -48,15 +48,16 @@ const APPS = {
     })();`,
   /** The renderer alone, with materials built in code. */
   renderer: `    import { generateProgram, PBRMaterial, Renderer } from "@aura3d/rendering";
-    import { frameUniformsSlot, instanceBufferSlot, materialLobes, programCacheSlot } from "@aura3d/rendering/contracts";
+    import { frameContributors, frameUniformsSlot, instanceBufferSlot, materialLobes, programCacheSlot, shaderFeaturesFor } from "@aura3d/rendering/contracts";
     void (async () => {
-    const on = { values: { A3D_QR_MATERIALS: true }, on: (name) => name === "A3D_QR_MATERIALS" };
+    const on = { values: { A3D_QR_MATERIALS: true }, on: (name) => name.startsWith("A3D_QR_MATERIALS") };
     const lobes = () => materialLobes(on).map((lobe) => lobe.id).sort();
     const slots = () => [frameUniformsSlot, instanceBufferSlot, programCacheSlot].map((slot) => slot.provided);
     (await Renderer.create({ backend: "mock", width: 4, height: 4 })).dispose();
     const result = { slots: slots(), withoutMaterials: lobes() };
     (await Renderer.create({ backend: "mock", width: 4, height: 4, qrFlags: on })).dispose();
     result.withMaterials = lobes();
+    result.transmission = [shaderFeaturesFor(on), frameContributors(on)].map((list) => list.some((entry) => entry.id.startsWith("prd04.")));
     const tier = { maxLightsPerPixel: 16 };
     const features = new PBRMaterial({ clearcoatFactor: 1 }).programFeatures({ flags: on, tier });
     result.extensions = features.extensions.map((extension) => extension.lobe).sort();
@@ -149,6 +150,7 @@ describe.each(["vite", "esbuild"] as const)("registrations in a %s bundle", (bun
     expect(result.slots).toEqual([true, true, true]);
     expect(result.withoutMaterials).toEqual([]);
     expect(result.withMaterials).toEqual(expect.arrayContaining(["clearcoat", "sheen", "transmission"]));
+    expect(result.transmission, "shader features and scene capture").toEqual([true, true]);
     expect(result.extensions).toContain("clearcoat");
     expect(String(result.generator)).not.toContain("PROGRAM_GENERATOR_PENDING");
   }, 240_000);
