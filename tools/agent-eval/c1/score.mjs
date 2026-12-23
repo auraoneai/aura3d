@@ -324,7 +324,9 @@ async function main(argv) {
     }
     return;
   }
-  let browser = await startChrome(cdpPort);
+  // With a shared GPU lock no browser of ours may exist outside it: Chrome starts after the lock is taken and stops before
+  // it is released.
+  let browser = lockDir ? null : await startChrome(cdpPort);
   // A crashed or wedged Chrome (GPU process loss) gets one restart per phase; a second failure is recorded, not fatal.
   const measureWithRestart = async (args) => {
     for (let attempt = 1; ; attempt += 1) {
@@ -341,14 +343,17 @@ async function main(argv) {
     let browserStarted = Date.now();
     for (const id of ids) {
       // The machine's process reaper kills headless Chrome older than 30 minutes; recycle ours well before that.
-      if (Date.now() - browserStarted > 20 * 60 * 1000) {
+      if (!lockDir && Date.now() - browserStarted > 20 * 60 * 1000) {
         browser.stop();
         browser = await startChrome(cdpPort);
         browserStarted = Date.now();
       }
       const run = JSON.parse(readFileSync(join(batchDir, "runs", id, "run.json"), "utf8"));
       const task = tasks[run.task];
-      if (lockDir) await takeLock(lockDir);
+      if (lockDir) {
+        await takeLock(lockDir);
+        browser = await startChrome(cdpPort);
+      }
       const entry = { runId: id, arm: run.arm, task: run.task, phases: {} };
       for (const phase of ["main", "followup"]) {
         const dir = join(work, batch, id, `phase-${phase}`);
@@ -373,12 +378,17 @@ async function main(argv) {
         const pr = Object.values(result.probes ?? {}).map((p) => `${p.name} ${p.passed}/${p.total}`).join(", ");
         console.log(`[c1-score] ${id} ${phase} build=${build.ok} ready=${result.ready} load=${result.loadMs}ms fps=${result.fps} errors=${result.pageErrors?.length ?? "-"} ${pr}`);
       }
-      if (lockDir) await releaseLock(lockDir);
+      if (lockDir) {
+        browser.stop();
+        browser = null;
+        await releaseLock(lockDir);
+      }
       results[id] = entry;
       writeFileSync(outFile, JSON.stringify(results, null, 2));
     }
   } finally {
-    browser.stop();
+    browser?.stop();
+    if (lockDir && browser) await releaseLock(lockDir);
   }
   console.log("wrote", outFile);
 }
