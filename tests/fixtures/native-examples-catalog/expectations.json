@@ -34,7 +34,7 @@
         },
         {
           "path": "tools/agent-examples/index.ts",
-          "sha256": "ef15643ab00fa76c664a37a0678497783b29643fb2373b237625781bb49749ce"
+          "sha256": "8bcb8c27d7fd18872f311fc2f97f7ab27b2ab5f2f82aa17d9f2eca972fe1205e"
         }
       ],
       "regions": [
@@ -117,7 +117,7 @@
         },
         {
           "path": "tools/agent-examples/index.ts",
-          "sha256": "ef15643ab00fa76c664a37a0678497783b29643fb2373b237625781bb49749ce"
+          "sha256": "8bcb8c27d7fd18872f311fc2f97f7ab27b2ab5f2f82aa17d9f2eca972fe1205e"
         }
       ],
       "regions": [
@@ -200,7 +200,7 @@
         },
         {
           "path": "tools/agent-examples/index.ts",
-          "sha256": "ef15643ab00fa76c664a37a0678497783b29643fb2373b237625781bb49749ce"
+          "sha256": "8bcb8c27d7fd18872f311fc2f97f7ab27b2ab5f2f82aa17d9f2eca972fe1205e"
         }
       ],
       "regions": [
@@ -283,7 +283,7 @@
         },
         {
           "path": "tools/agent-examples/index.ts",
-          "sha256": "ef15643ab00fa76c664a37a0678497783b29643fb2373b237625781bb49749ce"
+          "sha256": "8bcb8c27d7fd18872f311fc2f97f7ab27b2ab5f2f82aa17d9f2eca972fe1205e"
         }
       ],
       "regions": [
@@ -366,7 +366,7 @@
         },
         {
           "path": "tools/agent-examples/index.ts",
-          "sha256": "ef15643ab00fa76c664a37a0678497783b29643fb2373b237625781bb49749ce"
+          "sha256": "8bcb8c27d7fd18872f311fc2f97f7ab27b2ab5f2f82aa17d9f2eca972fe1205e"
         },
         {
           "path": "packages/engine/src/agent-api/camera/rigs/orbit.ts",
@@ -1092,7 +1092,7 @@
         },
         {
           "path": "tools/agent-examples/index.ts",
-          "sha256": "ef15643ab00fa76c664a37a0678497783b29643fb2373b237625781bb49749ce"
+          "sha256": "8bcb8c27d7fd18872f311fc2f97f7ab27b2ab5f2f82aa17d9f2eca972fe1205e"
         }
       ],
       "regions": [
@@ -7017,7 +7017,7 @@
       },
       "source": {
         "path": "apps/showcase-ramayan/src/main.ts",
-        "sha256": "26ceb642b1f6017e4767f8cb8cc8fa79ffa5373be26f43af5eb7d1fc2a44acee"
+        "sha256": "a92cdc89e2cd8d1864cea3539666f7341a84bbdcf71b1a9bff4ca9115a5c28bf"
       },
       "sourceDependencies": [
         {
@@ -7093,7 +7093,7 @@
       },
       "source": {
         "path": "apps/showcase-tidebound/src/main.ts",
-        "sha256": "3c0055ed538741b74a54933320c7df73f45ba173bbaaf441978cf069753b21e1"
+        "sha256": "253c4bad69d643e52c475a7c3e0653ab53e9b2c78b1a56d7ef94a0375d26c70f"
       },
       "sourceDependencies": [
         {

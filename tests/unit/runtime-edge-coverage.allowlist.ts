@@ -110,12 +110,12 @@ export const parityRuntimeMarkers: readonly RuntimeEdgeAllowlistGroup[] = [
     ]
   },
   {
-    file: "packages/engine/src/agent-api/app/createAuraAppCore.ts",
+    file: "packages/engine/src/agent-api/app/diagnosticsReport.ts",
     reason: "An invalidated capture cannot be presented to callers as a readable frame.",
     expires: EXPIRES,
     reviewer: "agent (6.1 source review, 2026-12-14)",
     markers: [
-      "...(report.renderer.frameCapture ? { frameCapture: \"unavailable\" as const } : {})",
+      "...section, outputColorSpace: \"unknown\" as const, ...(section.frameCapture ? { frameCapture: \"unavailable\" as const } : {})",
     ]
   },
   {
