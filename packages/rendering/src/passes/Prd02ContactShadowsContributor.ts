@@ -17,7 +17,7 @@
 
 import { BaseRenderPass, type RenderPassContext } from "../RenderPass";
 import { captureFrameContributor, matchesFrameContributor, type FrameContributorFingerprint, type FrameContributorContext, type FrameContributor } from "../contracts/frameGraph";
-import { ContactShadowPass, MAX_CONTACT_SHADOW_LIGHTS, type ContactShadowLightInput, type ContactShadowOptions, type ContactShadowPassInput, CONTACT_MASK_BLACKBOARD_KEY } from "./ContactShadowPass";
+import { ContactShadowPass, MAX_CONTACT_SHADOW_LIGHTS, type ContactLightVolume, type ContactShadowLightInput, type ContactShadowOptions, type ContactShadowPassInput, CONTACT_MASK_BLACKBOARD_KEY } from "./ContactShadowPass";
 import { contactShadowMaskBelongsToView, contactShadowMaskDrawCounters, resolveContactShadowMask, setContactShadowMask, validContactShadowFrameIdentity } from "../forward/contactShadowMaskStore";
 import { RenderDeviceError, type RenderDevice } from "../RenderDevice";
 import { collectLight, isLightVisibleInHierarchy, type CollectedLight } from "../LightCollector";
@@ -148,6 +148,85 @@ export const CONTACT_SHADOW_LOCAL_STEPS: Readonly<Record<AuraQualityTier, number
 export interface ContactShadowMarchedLight {
   readonly source: object;
   readonly input: ContactShadowLightInput;
+  /** Spot and point lights with a bounded volume: where forward lighting can receive this light. Absent: anywhere. */
+  readonly volume?: ContactLightVolume;
+}
+
+function contactLightVolume(light: CollectedLight): ContactLightVolume | undefined {
+  // A photometric profile replaces the cone with its own distribution.
+  if (light.photometricProfile) return undefined;
+  const range = light.range > 0 ? light.range : Infinity;
+  const length = Math.hypot(...light.direction);
+  const cone = light.kind === "spot" && light.twoSided !== true && length > 0 && light.spotAngle > 0 && light.spotAngle < Math.PI / 2
+    ? { direction: [light.direction[0] / length, light.direction[1] / length, light.direction[2] / length] as const, halfAngle: light.spotAngle } : undefined;
+  return cone || Number.isFinite(range) ? { position: [light.position[0], light.position[1], light.position[2]], range, ...(cone ? { cone } : {}) } : undefined;
+}
+
+/** Where a blocker can sit relative to a lit receiver (`contactBlockerReach`). */
+export interface ContactBlockerReach {
+  /** World distance a blocker can sit in front of a march point, along the view ray. */
+  readonly toward: number;
+  /** World size of two mask texels per unit of distance from the camera: the depth is read from the nearest texel. */
+  readonly texel: number;
+  readonly eye: readonly [number, number, number];
+}
+
+/** Smallest value of `n . (x - o)` over the box. */
+function boxSupport(min: readonly number[], max: readonly number[], n: readonly number[], o: readonly number[]): number {
+  let sum = 0;
+  for (let i = 0; i < 3; i += 1) sum += n[i]! * ((n[i]! > 0 ? min[i]! : max[i]!) - o[i]!);
+  return sum;
+}
+
+function boxDistance(min: readonly number[], max: readonly number[], p: readonly number[]): number {
+  return Math.hypot(Math.max(min[0]! - p[0]!, 0, p[0]! - max[0]!), Math.max(min[1]! - p[1]!, 0, p[1]! - max[1]!), Math.max(min[2]! - p[2]!, 0, p[2]! - max[2]!));
+}
+
+/**
+ * False when none of the marched lights can use the item in the mask. A light adds nothing to a surface outside its
+ * volume, so that surface's own mask value is never read. A march point runs from a lit receiver toward the light, so
+ * it stays inside the volume, and its blocker sits in front of it on the same view ray: moving the item away from the
+ * camera by at most `reach.toward` must bring it into the volume. The cone test looks for a plane between the two; it
+ * keeps an item it cannot separate. Skinned, morphed and unbounded items always count as reached.
+ * @internal Exported for unit tests.
+ */
+export function contactDepthItemReached(item: RenderItem, volumes: readonly ContactLightVolume[], reach: ContactBlockerReach): boolean {
+  if (item.skinning || item.morphTargets !== undefined || item.morphWeights !== undefined) return true;
+  const bounds = itemWorldBounds(item);
+  if (!bounds) return true;
+  const { min, max } = bounds, { eye, toward } = reach;
+  const nearest = boxDistance(min, max, eye);
+  const slack = reach.texel * (nearest + Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) + toward);
+  if (!(nearest > 0) || !Number.isFinite(slack)) return true;
+  for (const { position: p, range, cone } of volumes) {
+    if (boxDistance(min, max, p) > range + toward + slack) continue;
+    if (!cone) return true;
+    const d = cone.direction;
+    const x = (min[0] + max[0]) / 2 - p[0], y = (min[1] + max[1]) / 2 - p[1], z = (min[2] + max[2]) / 2 - p[2];
+    const along = x * d[0] + y * d[1] + z * d[2];
+    const ax = x - along * d[0], ay = y - along * d[1], az = z - along * d[2], across = Math.hypot(ax, ay, az);
+    if (!(across > 1e-6)) return true;
+    // The cone's side plane facing the item: every point of the cone lies on its inner side.
+    const cos = Math.cos(cone.halfAngle), sin = Math.sin(cone.halfAngle);
+    const n = [ax / across * cos - d[0] * sin, ay / across * cos - d[1] * sin, az / across * cos - d[2] * sin];
+    // Moving away from the camera approaches the plane by at most this share of the distance moved.
+    const approach = Math.min(0, Math.max(-1, boxSupport(min, max, n, eye) / nearest));
+    if (boxSupport(min, max, n, p) + toward * approach <= slack) return true;
+  }
+  return false;
+}
+
+/**
+ * A blocker sits less than twice the march length nearer in view depth than the march point it hides.
+ * @internal Exported for unit tests.
+ */
+export function contactBlockerReach(contactLength: number, viewProjection: ArrayLike<number>, eye: readonly number[], maskWidth: number, maskHeight: number): ContactBlockerReach | undefined {
+  const m = viewProjection, w = Math.hypot(m[3]!, m[7]!, m[11]!);
+  // An orthographic matrix has no view axis in its w row: those cameras keep every participant.
+  if (!(w > 1e-6) || !eye.every(Number.isFinite)) return undefined;
+  const tanX = w / Math.hypot(m[0]!, m[4]!, m[8]!), tanY = w / Math.hypot(m[1]!, m[5]!, m[9]!);
+  const toward = 2 * contactLength * Math.hypot(1, tanX, tanY), texel = 4 * Math.max(tanX / maskWidth, tanY / maskHeight);
+  return Number.isFinite(toward + texel) ? { toward, texel, eye: [eye[0]!, eye[1]!, eye[2]!] } : undefined;
 }
 
 /**
@@ -176,7 +255,8 @@ export function contactShadowMarchedLights(ctx: FrameContributorContext, request
     } else if ((light.kind === "spot" || light.kind === "point") && request.lights !== "sun") {
       if (!light.position.every(Number.isFinite)) continue;
       seen.add(light.source);
-      local.push({ source: light.source, input: { kind: "local", position: [light.position[0], light.position[1], light.position[2]] } });
+      const volume = contactLightVolume(light);
+      local.push({ source: light.source, input: { kind: "local", position: [light.position[0], light.position[1], light.position[2]] }, ...(volume ? { volume } : {}) });
     }
   }
   return [...directional, ...local].slice(0, MAX_CONTACT_SHADOW_LIGHTS);
@@ -325,7 +405,7 @@ export function contactDepthItemRelevant(
   return !(projected < CONTACT_DEPTH_MIN_PROJECTED_PIXELS);
 }
 
-function validateContactDepthItems(ctx: FrameContributorContext, contactLength: number): readonly RenderItem[] {
+function validateContactDepthItems(ctx: FrameContributorContext, contactLength: number, marched: readonly ContactShadowMarchedLight[]): readonly RenderItem[] {
   const strict = ctx.flags.on("A3D_QR_STRICT");
   // Outside strict, participants that cannot matter to this frame's mask (off screen, or so far that the march length
   // is below a mask pixel) are left out of its depth before their material proof: they cost neither the proof nor a
@@ -334,6 +414,9 @@ function validateContactDepthItems(ctx: FrameContributorContext, contactLength: 
   const maskWidth = Math.max(1, Math.floor(ctx.width / 2));
   const maskHeight = Math.max(1, Math.floor(ctx.height / 2));
   const cullIrrelevant = !strict && viewProjection !== undefined && viewProjection.length === 16 && Number.isFinite(contactLength) && contactLength > 0;
+  // With only bounded spot and point lights marched, a surface none of them reaches is left out the same way.
+  const volumes = cullIrrelevant && marched.every((light) => light.volume !== undefined) ? marched.map((light) => light.volume!) : undefined;
+  const reach = volumes && ctx.camera ? contactBlockerReach(contactLength, viewProjection!, ctx.camera.position, maskWidth, maskHeight) : undefined;
   const fail = (item: RenderItem, reason: string): never => {
     throw new RenderDeviceError(`Contact shadow camera depth cannot represent ${reason}`, "CONTACT_SHADOW_DEPTH_UNSUPPORTED", { label: item.label, reason });
   };
@@ -380,7 +463,8 @@ function validateContactDepthItems(ctx: FrameContributorContext, contactLength: 
     if (item.onBeforeRender) fail(item, "a draw callback that may change the scene");
     // The geometry proof comes first: it shows the item and geometry fields the relevance test reads are plain data.
     if (cullIrrelevant && forwardContactGeometrySafe(item, ctx.flags, true, initialMemo)
-      && !contactDepthItemRelevant(item, viewProjection!, maskWidth, maskHeight, contactLength)) continue;
+      && (!contactDepthItemRelevant(item, viewProjection!, maskWidth, maskHeight, contactLength)
+        || (volumes !== undefined && reach !== undefined && !contactDepthItemReached(item, volumes, reach)))) continue;
     const excludedReason = checkBuiltInItem(item, initialMemo);
     if (excludedReason === null) candidates.push(item);
     else recordExcluded(item, excludedReason);
@@ -544,7 +628,7 @@ class Prd02ContactShadowsRenderPass extends BaseRenderPass {
     // TOWARD the light (the forward shaders use `lightDirection = -direction` the same way).
     const input = {
       sunDirection: sunDirection ? ([-sunDirection[0], -sunDirection[1], -sunDirection[2]] as const) : ([0, 1, 0] as const),
-      ...(shading ? { lights: marched.map((light) => light.input), localSteps: Math.min(request.steps ?? 12, CONTACT_SHADOW_LOCAL_STEPS[tierNameOf(ctx) ?? "high"]) } : {}),
+      ...(shading ? { lights: marched.map((light) => light.input), lightVolumes: marched.map((light) => light.volume), localSteps: Math.min(request.steps ?? 12, CONTACT_SHADOW_LOCAL_STEPS[tierNameOf(ctx) ?? "high"]) } : {}),
       camera: ctx.camera
         ? {
             viewMatrix: ctx.camera.viewMatrix,
@@ -643,7 +727,7 @@ class Prd02ContactShadowsRenderPass extends BaseRenderPass {
           recordUnavailable(this.ctx, `degraded:${degraded}`, `CONTACT_SHADOW_DEGRADED: ${degraded}. The contact shadow mask is skipped; the scene still draws.`);
           return;
         }
-        try { depthItems = validateContactDepthItems(this.ctx, this.request.length ?? 0.25); }
+        try { depthItems = validateContactDepthItems(this.ctx, this.request.length ?? 0.25, this.marched); }
         catch (error) {
           if (strict || !(error instanceof RenderDeviceError) || error.code !== "CONTACT_SHADOW_DEPTH_UNSUPPORTED") throw error;
           // A participant the mask's camera depth cannot represent: degrade to no mask for the frame instead of failing the mount.
