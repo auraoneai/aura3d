@@ -7,9 +7,9 @@ import type { AuraApp, shadows } from "@aura3d/engine";
  */
 export function mountVsm(app: AuraApp, vsm: ReturnType<typeof shadows.vsm>): (() => void) | undefined {
   const node = vsm.toJSON();
-  if ((node as { readonly enabled?: boolean }).enabled === false || !app.nodes?.add) return undefined;
+  if ((node as { readonly enabled?: boolean }).enabled === false || !app.nodes.add) return undefined;
   const handle = app.nodes.add(node);
-  return () => { app.nodes.remove(handle.id); };
+  return () => { app.nodes.remove?.(handle.id); };
 }
 
 /** `?vsm=1` on a showcase page turns its virtual shadow map on. */
