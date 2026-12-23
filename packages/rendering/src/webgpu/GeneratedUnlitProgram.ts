@@ -253,7 +253,7 @@ export function createGeneratedUnlitProgram(descriptor: GeneratedPbrDescriptor):
     ALPHA_MASK: f.alphaMode === "mask", ALPHA_BLEND: f.alphaMode === "blend", DOUBLE_SIDED: f.doubleSided,
     FLAT_SHADING: f.flatShading, DIFFUSE_BURLEY: f.diffuseModel === "burley", SPECULAR_AA: f.specularAntialiasing,
     FOG_LINEAR: f.fog === "linear", FOG_EXP: f.fog === "exp", FOG_EXP2: f.fog === "exp2" || f.fog === "height", FOG_HEIGHT: f.fog === "height",
-    A3D_FOG: prd07Fog !== undefined, A3D_FOG_FROXEL_TIER: prd07Fog === "volumetric",
+    A3D_FOG: prd07Fog !== undefined, A3D_FOG_FROXEL_TIER: prd07Fog?.startsWith("volumetric") === true, A3D_FOG_NOISE: prd07Fog?.endsWith("-noise") === true,
     A3D_PRD02_IBL: ibl, A3D_INDIRECT_FRACTION: fraction, A3D_PACKED_LOOP_COLOR: packedLoopColor,
     ENVMAP_TYPE_EQUIRECT: f.environment === "equirect", ENVMAP_TYPE_CUBE_UV: f.environment === "pmrem-cube",
     A3D_ENV_SAMPLE: f.environment !== "none", LIGHTS_CLUSTERED: f.lights.clustered, LIGHT_HEMISPHERE: f.lights.hemisphere,
@@ -319,7 +319,7 @@ struct VertexOutput { @builtin(position) position: vec4f, ${varyings} };
   const premultiplied = f.features[SOURCE_PREMULTIPLIED] === true;
   const fragment = `${f.features[ALPHA_HASH] ? ALPHA_HASH_WGSL : ""}
 ${materialStruct}\n${FRAME}\n${textureDecls}\n${point ? NATIVE_POINT_WGSL : ""}\n${clipping ? CLIPPING : ""}\n${logDepth ? LOG_DEPTH : ""}\n${baseMap || emissiveMap || point?.mapped || mask ? MAP_UV : ""}\n${baseMap ? TEXTURE_MAPPING_WGSL : ""}\n${outputSrgb ? (policy >= 3 ? DISPLAY_TRANSFER_WGSL : OUTPUT) : ""}
-${outputSrgb && policy % 3 === 2 ? MATERIAL_NOISE_WGSL : ""}\n${prd07Fog ? prd07FogWgsl() : ""}
+${outputSrgb && policy % 3 === 2 ? MATERIAL_NOISE_WGSL : ""}\n${prd07Fog ? prd07FogWgsl("material", prd07Fog.endsWith("-noise")) : ""}
 struct FragmentInput { @builtin(position) position: vec4f, ${varyings} };
 ${writesDepthCoverage ? "struct GeneratedDepthCoverageOutput { @location(0) color: vec4f, @location(1) depthCoverage: vec4f, };" : ""}
 ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location(0) color: vec4f, @builtin(frag_depth) depth: f32, };" : ""}

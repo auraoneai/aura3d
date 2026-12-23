@@ -128,6 +128,15 @@ float a3dFogVolumesTau(vec3 c, vec3 v, float d) {
 
 `;
 
+// The published chunk below keeps its text; the engine's own chunk leaves unused density noise out of forward programs.
+const guardedFogFunctions = fogFunctions
+  .replace("// Value noise shared", `// A forward program (A3D_FOG) carries the noise only while the live fog has some; every other consumer always does.
+#if defined(A3D_FOG) && !defined(A3D_FOG_NOISE)
+#define a3dFogNoiseFactor(c, v, d) 1.0
+#else
+$&`)
+  .replace("  return sum * 0.25;\n}\n", "$&#endif\n");
+
 const legacyFogFactorBody = `  float distanceToCamera = length(u_cameraPosition - worldPosition);
   float factor = 0.0;
   float legacyMode = u_fogA.w;
@@ -201,7 +210,7 @@ ${fogChunkEnd}` as const;
 export const PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL = `${fogUniformHeader}// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted
 // before feature declarations, so share it instead of redeclaring.
 #if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)
-${fogFunctions}float a3dLegacyFogFactor(vec3 worldPosition) {
+${guardedFogFunctions}float a3dLegacyFogFactor(vec3 worldPosition) {
   // u_fogMode == 6.0 — distance-based fog over the aliased slots.
 ${legacyFogFactorBody}float a3dFogAmount(vec3 worldPos, float viewDepth) {
   if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);

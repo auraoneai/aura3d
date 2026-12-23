@@ -56,7 +56,7 @@ import type { ShaderChunk, ShaderFeature, ShaderHookPoint, ProgramFeatures, Gene
 import { shaderChunk, shaderFeaturesFor } from "../contracts/program";
 import { isUvSetIndex } from "../contracts/uvSets";
 import { snapshotOf } from "../contracts/structuralMemo";
-import { PHYSICAL_GEOMETRY_TANGENT_FEATURE, PHYSICAL_LOBE_MAP_BITS } from "./MaterialFeatures";
+import { PHYSICAL_GEOMETRY_TANGENT_FEATURE, PHYSICAL_LOBE_MAP_BITS, PROGRAM_LAMBERT_FEATURE } from "./MaterialFeatures";
 import { materialLobes } from "../contracts/materialLobes";
 import { COMMON_CHUNK_GLSL } from "./chunks/common.glsl";
 import { GLSL_VERSION_DIRECTIVE } from "./chunks/version.glsl";
@@ -256,6 +256,7 @@ function definesFor(f: ProgramFeatures, contributions: readonly Contribution[]):
   if (f.doubleSided) d.DOUBLE_SIDED = true;
   if (f.flatShading) d.FLAT_SHADING = true;
   if (f.diffuseModel === "burley") d.DIFFUSE_BURLEY = true;
+  if (f.features[PROGRAM_LAMBERT_FEATURE] === true) d.A3D_LAMBERT = true;
   if (f.specularAntialiasing) d.SPECULAR_AA = true;
   if (f.backgroundCoverage) d.BACKGROUND_COVERAGE = true;
   if (f.features[DEPTH_COVERAGE_FEATURE] === true) d.A3D_DEPTH_COVERAGE = true;

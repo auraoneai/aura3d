@@ -29,6 +29,15 @@ import { isTextureBinding, type TextureBinding } from "../TextureBinding";
 
 type FeatureRecord = Omit<ProgramFeatures, "lights" | "shadows" | "environment" | "fog" | "pass" | "target" | "backgroundCoverage">;
 export const PHYSICAL_GEOMETRY_TANGENT_FEATURE = "prd04.geometryTangent";
+/**
+ * Lit material without diffuse roughness or retroreflection: the program leaves the rough-diffuse model out of its light
+ * loop. Only a shortcut: a program without this bit shades such a material the same.
+ */
+export const PROGRAM_LAMBERT_FEATURE = "a3d.lambert";
+
+/** True when the material has no diffuse roughness and no retroreflection (`PROGRAM_LAMBERT_FEATURE`). */
+export const plainDiffuse = (material: Pick<Material, "getParameter">): boolean =>
+  !material.getParameter("u_diffuseRoughness") && !material.getParameter("u_retroreflection");
 
 /** Select masking from the effective per-draw parameter, including an
  * instance override. Blend remains a separate mode; an authored mask stays a
@@ -191,10 +200,12 @@ export function defaultProgramFeatures(material: Material, ctx: MaterialFeatureC
 
   const features: Record<string, string | number | boolean> = {};
   if (skinned) features["prd06.deform"] = true;
+  const lit = LIT_SHADER_MARKERS.test(material.shaderKey);
+  if (lit && plainDiffuse(material)) features[PROGRAM_LAMBERT_FEATURE] = true;
 
   void ctx;
   const result: FeatureRecord = {
-    lighting: LIT_SHADER_MARKERS.test(material.shaderKey) ? "lit" : "unlit",
+    lighting: lit ? "lit" : "unlit",
     maps,
     extensions,
     alphaMode: transparent ? "blend" : alphaCutoff > 0 ? "mask" : "opaque",

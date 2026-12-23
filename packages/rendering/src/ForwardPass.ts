@@ -85,7 +85,7 @@ import { SHADOW_CONTACT_HARDENING_FEATURE, directLightLoopBound, totalLightCount
 import { normalizeProgramFeatures, PROGRAM_CLIPPING_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, PROGRAM_REVERSED_FOG_DEPTH_FEATURE, PROGRAM_OUTPUT_SRGB_FEATURE, PROGRAM_TRANSPARENCY_FEATURE, NATIVE_PROBE_GRID_FEATURE, NATIVE_VOXEL_INDIRECT_FEATURE, NATIVE_DDGI_FEATURE, VOXEL_REFLECTIONS_FEATURE, NATIVE_BAKED_LIGHTMAP_FEATURE, LEGACY_POINT_SHADOW_FEATURE, LEGACY_SPOT_SHADOW_FEATURE, PHOTOMETRIC_PROFILE_FEATURE, PROJECTED_SPOT_FEATURE, DEPTH_COVERAGE_FEATURE } from "./program/ProgramFeatures";
 import { weightedPortableGlslFragment, weightedPortableWgslFragment, weightedShaderVariantKey } from "./transparency/WeightedPortableShader";
 import { weightedTransparencyIneligibility, type WeightedTransparencyBindings, type WeightedTransparencyPhase } from "./transparency/WeightedTransparency";
-import { featuresForGeometry, geometryHasSkin, materialFeatureWarning, materialRoutesToGeneratedProgram, withLiveAlphaCutoff } from "./program/MaterialFeatures";
+import { featuresForGeometry, geometryHasSkin, PROGRAM_LAMBERT_FEATURE, materialFeatureWarning, materialRoutesToGeneratedProgram, withLiveAlphaCutoff } from "./program/MaterialFeatures";
 import { bindShaderFeatureUniforms, selectShaderFeatureBits, stockArrayMatches } from "./program/FeatureSelect";
 import { bindMaterialLobeUniforms, observeSelectiveLobes, withLivePhysicalMapFeatures } from "./materials/PhysicalFeatures";
 import { QUALITY_TIERS, type AuraQualityTierSettings } from "./contracts/quality";
@@ -1730,6 +1730,7 @@ function sameGeneratedSlotFeatures(a: ProgramFeatures | undefined, b: ProgramFea
     fa[PRD02_IRRADIANCE_VOLUME_FEATURE] === fb[PRD02_IRRADIANCE_VOLUME_FEATURE] &&
     fa[SELECTIVE_BLOOM_FEATURE] === fb[SELECTIVE_BLOOM_FEATURE] &&
     fa["prd04.tangentFrame"] === fb["prd04.tangentFrame"] &&
+    fa[PROGRAM_LAMBERT_FEATURE] === fb[PROGRAM_LAMBERT_FEATURE] &&
     fa[PROGRAM_TRANSPARENCY_FEATURE] === fb[PROGRAM_TRANSPARENCY_FEATURE]
   );
 }

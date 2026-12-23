@@ -18,15 +18,17 @@
 import type { ShaderFeatureSelectInput } from "../contracts/program";
 import { MaterialInstance } from "../MaterialInstance";
 import { prd07WetnessState } from "../atmosphere/shaders/wetness.glsl";
+import type { Prd07FogVariant } from "../atmosphere/shaders/fog.wgsl";
 import { prd07ForwardFog } from "../atmosphere/fogUniformStore";
 import { hasPrd07ManagedFrameContext } from "./Prd07FrameState";
 
-/** "prd07.fog" — height fog model on analytic tiers, volumetric otherwise. */
-export function prd07FogSelect(input: Pick<ShaderFeatureSelectInput, "flags" | "tier"> & Partial<Pick<ShaderFeatureSelectInput, "item">>): "height" | "volumetric" | undefined {
+/** "prd07.fog": height fog model on analytic tiers, volumetric otherwise; `-noise` while the live fog has density noise. */
+export function prd07FogSelect(input: Pick<ShaderFeatureSelectInput, "flags" | "tier"> & Partial<Pick<ShaderFeatureSelectInput, "item" | "frameContext">>): Prd07FogVariant | undefined {
   if (!input.flags.on("A3D_QR_VFX_FOG")) return undefined;
   // three.js `material.fog = false`: a material that opts out of scene fog draws with the fog-free program.
   if (prd07MaterialFogOptOut(input.item)) return undefined;
-  return input.tier.volumetricFog === "analytic" ? "height" : "volumetric";
+  const model = input.tier.volumetricFog === "analytic" ? "height" : "volumetric";
+  return (prd07ForwardFog(input.frameContext)?.uniforms.fogNoise?.[1] ?? 0) > 0 ? `${model}-noise` : model;
 }
 
 /** True when the item's material sets `fog: false` (its base material, for a material instance). */

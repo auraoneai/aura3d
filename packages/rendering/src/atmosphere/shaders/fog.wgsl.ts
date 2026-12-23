@@ -23,20 +23,11 @@ export const PRD07_FOG_WGSL_FIELDS: readonly { readonly name: string; readonly l
   { name: "prd07FogVolumes", length: 2 * A3D_MAX_FOG_VOLUMES }
 ];
 
-/** `a3dPrd07ApplyFog(color, worldPos, viewDepth)`; `m` is the material struct variable name. */
-export function prd07FogWgsl(m = "material"): string {
-  return `
-// a3d_prd07_fog (WGSL)
-fn a3dPrd07HeightFogTau(c: vec3f, v: vec3f, d: f32) -> f32 {
-  let dd = max(d - ${m}.prd07FogB.x, 0.0);
-  var tau = ${m}.prd07FogA.x * dd;
-  let k = ${m}.prd07FogA.z * v.y * dd;
-  let line = select((1.0 - exp(-k)) / k, 1.0, abs(k) < 1e-4);
-  tau += ${m}.prd07FogA.y * exp(-${m}.prd07FogA.z * (c.y - ${m}.prd07FogA.w)) * dd * line;
-  return tau;
-}
+/** `prd07.fog` values: the tier's fog model, and whether the live fog has density noise (a program of its own). */
+export type Prd07FogVariant = "height" | "volumetric" | "height-noise" | "volumetric-noise";
+export const PRD07_FOG_VARIANTS: readonly Prd07FogVariant[] = ["height", "volumetric", "height-noise", "volumetric-noise"];
 
-// Value noise shared bit-for-bit with the froxel inject pass (a3dVolNoise) and the CPU mirror volumetricValueNoise.
+function prd07FogNoiseWgsl(m: string): string { return `// Value noise shared bit-for-bit with the froxel inject pass (a3dVolNoise) and the CPU mirror volumetricValueNoise.
 fn a3dPrd07FogNoiseHash(xIn: u32) -> u32 {
   let x = xIn + 0x6d2b79f5u;
   var t = (x ^ (x >> 15u)) * (1u | x);
@@ -69,7 +60,22 @@ fn a3dPrd07FogNoiseFactor(c: vec3f, v: vec3f, d: f32) -> f32 {
   }
   return sum * 0.25;
 }
+`; }
 
+/** `a3dPrd07ApplyFog(color, worldPos, viewDepth)`; `m` is the material struct variable name. */
+export function prd07FogWgsl(m = "material", noise = true): string {
+  return `
+// a3d_prd07_fog (WGSL)
+fn a3dPrd07HeightFogTau(c: vec3f, v: vec3f, d: f32) -> f32 {
+  let dd = max(d - ${m}.prd07FogB.x, 0.0);
+  var tau = ${m}.prd07FogA.x * dd;
+  let k = ${m}.prd07FogA.z * v.y * dd;
+  let line = select((1.0 - exp(-k)) / k, 1.0, abs(k) < 1e-4);
+  tau += ${m}.prd07FogA.y * exp(-${m}.prd07FogA.z * (c.y - ${m}.prd07FogA.w)) * dd * line;
+  return tau;
+}
+
+${noise ? prd07FogNoiseWgsl(m) : "fn a3dPrd07FogNoiseFactor(c: vec3f, v: vec3f, d: f32) -> f32 { return 1.0; }\n"}
 fn a3dPrd07FogVolumesTau(c: vec3f, v: vec3f, d: f32) -> f32 {
   var tau = 0.0;
   for (var i = 0u; i < ${A3D_MAX_FOG_VOLUMES}u; i += 1u) {

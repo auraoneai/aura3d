@@ -47,7 +47,9 @@ describe("native prd07.fog", () => {
     expect(fogged.defines.A3D_FOG).toBe(1);
     const program = createGeneratedPbrProgram(fogged);
     expect(program.prd07Fog).toBe(true);
-    expect(program.fragment).toContain(prd07FogWgsl());
+    expect(program.fragment).toContain(prd07FogWgsl("material", false));
+    // Density noise is part of the program only for the variants a noisy fog selects.
+    expect(createGeneratedPbrProgram(lit({ "prd07.fog": "volumetric-noise" }, { fog: "height" })).fragment).toContain(prd07FogWgsl());
     expect(program.fragment).toContain("let litColor = a3dPrd07ApplyFog(unfoggedColor, input.worldPosition, max(-(frame.view * vec4f(input.worldPosition, 1.0)).z, 0.0));");
     // The GLSL fragment:fog hook replaces the default fog body; so does the native template.
     expect(program.fragment).not.toContain("let fogDepth");
