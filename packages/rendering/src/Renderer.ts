@@ -37,7 +37,7 @@ import {
 import type { AuraSkySpecLike } from "./contracts/atmosphere";
 import { isTrustedQrFlags, type QrFlagName, type QrFlags } from "./contracts/core";
 import { FrameCapture, type NativeFrameCapture } from "./renderer/FrameCapture";
-import { RendererPostprocessPipeline, collectPostprocess, createPostprocessDiagnostics, resolvePostprocessTargetFormat, linearHdrWithoutTone, nativeDofConflicts, postprocessRequiresDepthTexture, validateNativeDofRoute, webgpuAutoExposureRequested, webgpuDepthOfFieldRequested, webgpuMultisampledDepthServesPost, webgpuNativeDepthPassesCover, webgpuNativeDofGap } from "./renderer/PostprocessExecution";
+import { RendererPostprocessPipeline, collectPostprocess, createPostprocessDiagnostics, resolvePostprocessTargetFormat, linearHdrWithoutTone, nativeDofConflicts, postReadsReactive, postprocessRequiresDepthTexture, validateNativeDofRoute, webgpuAutoExposureRequested, webgpuDepthOfFieldRequested, webgpuMultisampledDepthServesPost, webgpuNativeDepthPassesCover, webgpuNativeDofGap } from "./renderer/PostprocessExecution";
 import { postprocessSceneClearColor } from "./renderer/postprocessClearColor";
 import type { PostHistoryCompletion, RendererHost } from "./renderer/RendererHost";
 import { createRenderer } from "./renderer/RendererFactory";
@@ -3448,7 +3448,7 @@ export class Renderer {
     const effect = (postprocess?.taa || postprocess?.motionBlur || undefined) as { readonly temporal?: import("./TemporalHistory").TemporalGpuBindings } | undefined;
     const bindings = effect?.temporal;
     if (!bindings?.v2 || !this.temporalHistory) return;
-    this.temporalHistory.renderDeferredMotion(bindings.velocity, multiSampled || !scene ? undefined : motionSceneDepth(this.device, scene, bindings.velocity, (width, height, storage) => this.ensureSceneDepthCopy(width, height, storage)));
+    this.temporalHistory.renderDeferredMotion(bindings.velocity, multiSampled || !scene ? undefined : motionSceneDepth(this.device, scene, bindings.velocity, (width, height, storage) => this.ensureSceneDepthCopy(width, height, storage)), postReadsReactive(postprocess!, this.viewScopeId));
     if (scene) this.device.setRenderTarget(scene);
   }
 

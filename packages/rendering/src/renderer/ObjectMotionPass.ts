@@ -843,9 +843,12 @@ function backgroundGeometryForDevice(device: RenderDevice): Geometry {
  *
  * With `sceneDepth` (the pass then runs after the scene) one fullscreen draw gives every opaque surface that did not move
  * its camera motion and depth, and only the draws that moved are drawn again.
+ *
+ * `reactiveRead: false` (motion blur alone reads velocity only) leaves the reactive target untouched and skips the
+ * draws that would only mark it.
  */
 export function renderObjectMotion(device: RenderDevice, library: ShaderLibrary, velocity: RenderTarget, reactive: RenderTarget,
-  prepared: readonly RenderItem[], frame: ObjectMotionFrame, width: number, height: number, palettes?: ObjectMotionPalettes, sceneDepth?: ObjectMotionSceneDepth): ObjectMotionResult {
+  prepared: readonly RenderItem[], frame: ObjectMotionFrame, width: number, height: number, palettes?: ObjectMotionPalettes, sceneDepth?: ObjectMotionSceneDepth, reactiveRead = true): ObjectMotionResult {
   const unsupported = new Set<string>();
   const materials: Material[] = [];
   const transient: Geometry[] = [];
@@ -872,7 +875,7 @@ export function renderObjectMotion(device: RenderDevice, library: ShaderLibrary,
       if ((item as RenderItem & { readonly multiDraw?: unknown }).multiDraw !== undefined) { unsupported.add("batch-motion"); continue; }
       // Lines and points carry no surface correspondence: reactive coverage only.
       const transparent = blended(item) || Boolean(item.writesReactive) || item.geometry.topology !== "triangles";
-      if (sceneDepth && !transparent && unmoved(item, inputs)) continue;
+      if (transparent ? !reactiveRead : sceneDepth && unmoved(item, inputs)) continue;
       if (!transparent && rigidMotion(item, inputs)) {
         const uniforms = rigidUniforms(item, inputs, camera), now = item.instanceTransforms;
         if (!now) { rigid.push({ item, uniforms, instances: "none" }); continue; }
@@ -998,9 +1001,11 @@ export function renderObjectMotion(device: RenderDevice, library: ShaderLibrary,
     execute(opaque.map((draw) => withMaterial(draw, PASS_VELOCITY, false)));
     // Reactive: only content that marks history as unreliable draws, tested against the depth of the velocity pass.
     // Every other pixel keeps the clear value, so the scene is not drawn a second time.
-    device.setRenderTarget(reactive);
-    device.clear([0, 0, 0, 1]);
-    const marking = draws.filter((draw) => draw.reactive > 0);
+    const marking = reactiveRead ? draws.filter((draw) => draw.reactive > 0) : [];
+    if (reactiveRead) {
+      device.setRenderTarget(reactive);
+      device.clear([0, 0, 0, 1]);
+    }
     if (marking.length > 0) {
       if (!velocity.depthTexture) throw new RenderDeviceError("Object motion needs a velocity target with a depth texture", "TEMPORAL_INVALID_INPUT", { label: velocity.label });
       depthBinding = new TextureBinding({ name: "u_a3dMotionDepth", texture: velocity.depthTexture, sampler: PALETTE_SAMPLER, required: true });

@@ -118,7 +118,7 @@ interface ViewState {
   /** Renderer-owned object velocity (rgba32f) and reactive (rgba8) surfaces. */
   motionTargets?: [RenderTarget, RenderTarget];
   /** This frame's motion pass, waiting for the scene's depth (`TemporalFrameOptions.deferMotion`). */
-  pendingMotion?: ((sceneDepth?: ObjectMotionSceneDepth) => void) | undefined;
+  pendingMotion?: ((sceneDepth?: ObjectMotionSceneDepth, reactiveRead?: boolean) => void) | undefined;
   /** Joint textures of the motion pass's skinned draws. */
   motionPalettes?: ObjectMotionPalettes;
   previous: Map<TemporalIdentity, Float32Array>;
@@ -1867,9 +1867,9 @@ export class TemporalHistory {
       // Engine batch carriers draw their logical members, each reprojected
       // with its own previous model under its lifetime identity.
       const drawList = objectMotionDrawList(items, state.renderItems, member => state.velocity.prepareItem(member, false));
-      const draw = (sceneDepth?: ObjectMotionSceneDepth): void => {
+      const draw = (sceneDepth?: ObjectMotionSceneDepth, reactiveRead?: boolean): void => {
         const motion = renderObjectMotion(device, this.library, motionTargets![0], motionTargets![1], drawList,
-          { matrices: cam, jitterClip: jitter }, width, height, state.motionPalettes ??= new ObjectMotionPalettes(), sceneDepth);
+          { matrices: cam, jitterClip: jitter }, width, height, state.motionPalettes ??= new ObjectMotionPalettes(), sceneDepth, reactiveRead);
         state.materials.push(...motion.materials);
         for (const reason of motion.unsupported) if (!unsupportedMotion.includes(reason)) unsupportedMotion.push(reason);
       };
@@ -1894,15 +1894,16 @@ export class TemporalHistory {
   /**
    * Draw the motion pass a `deferMotion` prepare left for after the scene. A single-sample scene depth texture of the
    * same size gives every surface that did not move its motion, so only moving draws repeat; without one, all draw.
+   * With `reactiveRead: false` nothing this frame reads the reactive surface, and it is not drawn.
    */
-  renderDeferredMotion(velocity: RenderTarget, sceneDepth: Texture | null | undefined): void {
+  renderDeferredMotion(velocity: RenderTarget, sceneDepth: Texture | null | undefined, reactiveRead = true): void {
     for (const state of this.views.values()) {
       if (!state.pendingMotion || state.motionTargets?.[0] !== velocity) continue;
       const draw = state.pendingMotion;
       state.pendingMotion = undefined;
       const usable = sceneDepth && !sceneDepth.disposed && sceneDepth.width === velocity.width && sceneDepth.height === velocity.height
         && state.device?.getDepthConvention?.()?.mode !== "logarithmic";
-      draw(usable ? { texture: sceneDepth } : undefined);
+      draw(usable ? { texture: sceneDepth } : undefined, reactiveRead);
       return;
     }
   }

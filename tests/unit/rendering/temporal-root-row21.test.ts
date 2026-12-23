@@ -23,6 +23,7 @@ import { VertexFormat } from "../../../packages/rendering/src/VertexFormat";
 import { IndexBuffer } from "../../../packages/rendering/src/IndexBuffer";
 import { MockRenderDevice, type RenderTarget } from "../../../packages/rendering/src/RenderDevice";
 import { ShaderLibrary } from "../../../packages/rendering/src/ShaderLibraryCore";
+import { postReadsReactive } from "../../../packages/rendering/src/renderer/PostprocessExecution";
 import { TemporalHistory } from "../../../packages/rendering/src/TemporalHistory";
 import { setRendererQrFlags } from "../../../packages/rendering/src/renderer/FrameGraph";
 import { VelocityHistory } from "../../../packages/rendering/src/forward/Velocity";
@@ -202,6 +203,43 @@ describe("row 21: per-object velocity for every geometry kind", () => {
       }
     });
   }
+
+  it("motion blur alone reads no reactive surface: the pass then skips the reactive target and the draws that only mark it", () => {
+    const device = withKind(new MockRenderDevice(), "webgpu");
+    setRendererQrFlags(v2Flags, device);
+    device.beginFrame(8, 8);
+    const owner = new TemporalHistory();
+    const shared = { skin: skinnedGeometry(), lines: topologyGeometry("lines"), points: topologyGeometry("points"),
+      keys: { static: {}, rigid: {}, instanced: {}, skinned: {}, morph: {}, lines: {}, points: {} } };
+    const projection = Float32Array.from(perspectiveMat4(1, 1, 0.25, 100));
+    const vp = mul(projection, translate(0, 0, -5));
+    const options = (frameId: number) => ({ viewId: "v", frameId, motion: "renderer" as const, projection, depthNear: 0.25, deferMotion: true });
+    try {
+      owner.renderDeferredMotion(owner.prepare(device, 8, 8, contentKinds(1, shared), vp, options(1)).velocity, undefined, false);
+      owner.commit("v", 1);
+      const second = owner.prepare(device, 8, 8, contentKinds(2, shared), vp, options(2));
+      const targets: unknown[] = [];
+      const set = device.setRenderTarget.bind(device);
+      device.setRenderTarget = (target) => { targets.push(target); return set(target); };
+      owner.renderDeferredMotion(second.velocity, undefined, false);
+      expect(targets).toContain(second.velocity);
+      expect(targets).not.toContain(second.v2!.reactive);
+      const materials = (owner as unknown as { views: Map<unknown, { materials: Material[] }> }).views.get("v")!.materials;
+      expect(materials.filter(material => material.getParameter("u_a3dMotionPass") === 1)).toHaveLength(0);
+      // Velocity itself is complete: the same opaque draws as with a reactive reader.
+      expect(materials.filter(material => material.getParameter("u_a3dMotionPass") === 0)).toHaveLength(2);
+    } finally {
+      owner.dispose(); shared.skin.dispose(); shared.lines.dispose(); shared.points.dispose(); device.dispose();
+    }
+  });
+
+  it("only TAA and custom passes with a reactive input read the reactive surface", () => {
+    expect(postReadsReactive({ motionBlur: {} } as never)).toBe(false);
+    expect(postReadsReactive({ taa: {}, motionBlur: {} } as never)).toBe(true);
+    const pass = { id: "t.reactive", inputs: ["color", "reactive"] };
+    expect(postReadsReactive({ motionBlur: {}, pipeline: { customPasses: [pass] } } as never)).toBe(true);
+    expect(postReadsReactive({ motionBlur: {}, pipeline: { customPasses: [{ ...pass, postScopeMatches: () => false }] } } as never)).toBe(false);
+  });
 
   it("previous instance matrices feed the instanced draw directly from the view history", () => {
     const device = new MockRenderDevice();
