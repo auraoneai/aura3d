@@ -326,7 +326,8 @@ async function bootGridDispatch(): Promise<void> {
   // same frame, >= 0.92x WebGL2 fps); ?backend=webgl2 opts out. The game keeps its own renderer quality tier and merges the
   // backend into it. `?gamut=p3` stays off by default; `?worker=1` renders in a worker (main-thread fallback kept); `?depth` is not wired (not stable for this game).
   const lab = readLabFlags();
-  const labOpts = labAppOptions(lab, { backend: "auto", createWorker: createWorkerRendererWorker });
+  // WebGL2 by default: WebGPU ran at 0.85x of its frame rate (median of 3 pairs, 2026-12-23). ?backend=webgpu tries it.
+  const labOpts = labAppOptions(lab, { createWorker: createWorkerRendererWorker });
   const coarsePointer = window.matchMedia?.("(pointer: coarse)")?.matches ?? false;
   const coarseMobileDpr = coarsePointer ? Math.min(window.devicePixelRatio || 1, 1.35) : undefined;
   let activeTier1: GridDispatchTier1Out = { batches: [], fleetCars: {} };
