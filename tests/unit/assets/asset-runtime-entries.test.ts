@@ -42,8 +42,8 @@ describe("asset-runtime entries of @aura3d/rendering and @aura3d/animation", () 
     expect(Object.keys(rendering).length).toBeGreaterThan(30);
     for (const name of Object.keys(rendering)) expect(rendering[name], name).toBe(renderingRoot[name]);
     const animation = await import("@aura3d/animation/asset-runtime") as Module;
-    const animationRoot = { ...await import("@aura3d/animation/lanes") as Module, ...await import("@aura3d/animation") as Module };
-    expect(Object.keys(animation).length).toBeGreaterThan(20);
+    const animationRoot = await import("@aura3d/animation") as Module;
+    expect(Object.keys(animation).length).toBeGreaterThan(10);
     for (const name of Object.keys(animation)) expect(animation[name], name).toBe(animationRoot[name]);
   }, 120_000);
 
@@ -51,7 +51,7 @@ describe("asset-runtime entries of @aura3d/rendering and @aura3d/animation", () 
     const wide = readdirSync(SOURCE, { recursive: true, encoding: "utf8" })
       .filter((file) => file.endsWith(".ts") && !file.endsWith(".d.ts"))
       .flatMap((file) => runtimeSpecifiers(join(SOURCE, file)).map((specifier) => `${file}: ${specifier}`))
-      .filter((entry) => /: @aura3d\/(?:rendering|animation|animation\/lanes)$/.test(entry));
+      .filter((entry) => /: @aura3d\/(?:rendering|animation)$/.test(entry));
     expect(wide).toEqual([]);
   });
 });

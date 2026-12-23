@@ -25,13 +25,7 @@ import type {
   TrackValueType,
   TwoBoneIkResult
 } from "@aura3d/animation";
-import {
-  bindSkeleton,
-  compileClip,
-  createPoseBuffer,
-  makeClipAdditive,
-  PoseMixer
-} from "@aura3d/animation/asset-runtime";
+import { bindSkeleton, compileClip, createPoseBuffer, makeClipAdditive, PoseMixer } from "@aura3d/animation/lanes";
 import type { CompiledClip, PoseBuffer, PoseSampleSpec, SkeletonBinding } from "@aura3d/animation/lanes";
 import {
   AURA3D_RETARGET_ENGINE_VERSION,
@@ -44,7 +38,7 @@ import {
   retargetClipsHash,
   retargetSkeletonHash,
   writeRetargetCache
-} from "@aura3d/animation/asset-runtime";
+} from "@aura3d/animation/lanes";
 import type { BakeRetargetedClipsOptions } from "@aura3d/animation/lanes";
 import { composeMat4, decomposeMat4, invertMat4, MAX_RENDERABLE_SKINNING_JOINTS, multiplyMat4, Renderable, Scene, OrthographicCamera, PerspectiveCamera, transformPoint, type Light, type Mat4, type Quat, type SceneNode, type Vec3 } from "@aura3d/scene";
 import { skinningPaletteCache } from "@aura3d/rendering/asset-runtime";
