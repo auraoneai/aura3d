@@ -187,6 +187,13 @@ function yawToQuat(yaw: number): readonly [number, number, number, number] {
   return [0, s, 0, Math.cos(yaw / 2)];
 }
 
+/**
+ * Upper bound of solver substeps per frame. Every dynamic body also has the solver's own continuous collision, so the
+ * substeps are for contact quality; the thinnest collider (the banner pole, 3 cm) asks for more than 100 of them for a
+ * fast bird, which a 60 Hz frame cannot hold.
+ */
+const MAX_SUBSTEPS = 32;
+
 export class SiegeSim {
   world!: SimWorld;
   level!: LevelSpec;
@@ -236,7 +243,7 @@ export class SiegeSim {
       solverIterations: 12,
       enableSleeping: true,
       seed: seed + level.id,
-      continuousCollision: { mode: "adaptive-substeps" as const, maxSubSteps: 512, motionThreshold: 0.22, onSubstepLimit: "clamp" as const }
+      continuousCollision: { mode: "adaptive-substeps" as const, maxSubSteps: MAX_SUBSTEPS, motionThreshold: 0.22, onSubstepLimit: "clamp" as const }
     };
   }
 
@@ -519,7 +526,8 @@ export class SiegeSim {
     this.retired += 1;
     const col = this.retired % 16;
     const row = Math.floor(this.retired / 16);
-    body.setPosition([col * 1.4 - 11, -55 - row * 1.6 - this.retired * 0.01, 24]);
+    // Wider than the longest block, so two parked blocks never touch and wake each other.
+    body.setPosition([col * 3 - 22, -55 - row * 3 - this.retired * 0.01, 24]);
     body.sleep();
   }
 

@@ -7,6 +7,7 @@ import { DEFAULT_PBR_ENVIRONMENT_INTENSITY, DEFAULT_PBR_PROCEDURAL_ENVIRONMENT_M
 import { PBR_SURFACE_DETAIL_UNIFORM_SCHEMA, pbrDetailAttributes, pbrSurfaceDetailParameters, type PBRSurfaceDetailOptions } from "./PBRMaterial";
 import { DEFAULT_INSTANCED_PBR_SHADER_NAME } from "./ShaderLibraryCore";
 import { TextureBinding } from "./TextureBinding";
+import { isDisplayColor } from "./wideGamutColor";
 
 export const MAX_INSTANCED_PBR_INSTANCES = 64;
 
@@ -117,7 +118,7 @@ export class InstancedPBRMaterial extends Material {
     validateNonNegative(options.environmentMapSpecularIntensity ?? 0, "environmentMapSpecularIntensity");
     validateFinite(options.environmentMapRotation ?? 0, "environmentMapRotation");
     validateMipCount(options.environmentMapMipCount ?? 1);
-    validateColor3(emissiveColor, "emissiveColor");
+    if (emissiveColor.length !== 3 || !isDisplayColor(emissiveColor)) validateColor3(emissiveColor, "emissiveColor");
     validateNonNegativeColor3(specularColorFactor, "specularColorFactor");
     validateColor3(sheenColorFactor, "sheenColorFactor");
     validateColor3(diffuseTransmissionColorFactor, "diffuseTransmissionColorFactor");
@@ -320,8 +321,8 @@ function validateUnit(value: number, label: string): void {
 }
 
 function validateColor4(value: readonly number[], label: string): void {
-  if (value.length !== 4 || value.some((channel) => !Number.isFinite(channel) || channel < 0 || channel > 1)) {
-    throw new RangeError(`InstancedPBRMaterial ${label} must contain four finite values in [0, 1]`);
+  if (value.length !== 4 || !isDisplayColor(value)) {
+    throw new RangeError(`InstancedPBRMaterial ${label} must contain four finite values in the Rec. 2020 gamut`);
   }
 }
 

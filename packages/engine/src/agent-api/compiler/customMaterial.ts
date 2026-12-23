@@ -71,6 +71,7 @@ import {
 import type { BlendMode } from "@aura3d/rendering/contracts";
 import { shaderGraphGlslFieldNames, portableLightVisibility } from "@aura3d/rendering/shader-graph";
 import { AuraRuntimeError } from "./errors.js";
+import { unclippedUniformColor } from "../color.js";
 import { applyMaterialRenderOptions } from "./materialRenderState.js";
 import { assertCustomAttributeName } from "../RootGeometry.js";
 import { auraTextureRefTexture } from "../nodes/texture.js";
@@ -175,7 +176,7 @@ function lowerUniforms(spec: AuraCustomMaterialSpec): readonly LoweredUniform[] 
     const lowered = LOWERED_TYPES[auraType];
     const uniformName = spec.rawAttributes || publicName.startsWith("u_") ? publicName : `u_${publicName}`;
     const value = isRecord(uniform) && uniform.value !== undefined
-      ? normalizeCustomUniformValue(auraType, uniform.value, publicName)
+      ? normalizeCustomUniformValue(auraType, unclippedUniformColor(uniform.value, (uniform as { readonly css?: unknown }).css), publicName)
       : isCustomTextureUniformType(auraType)
         ? new TextureBinding({ name: uniformName, texture: null, required: auraType !== "texture2d", expectedDimension: isDepthBindingKind(auraType) ? depthBindings[auraType].dimension : (auraType === "textureCube" || auraType === "texture-cube") ? "cube" : auraType === "texture3d" ? "3d" : auraType === "texture2d-array" ? "2d-array" : "2d" })
         : DEFAULT_VALUES[auraType];

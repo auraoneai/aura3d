@@ -47,4 +47,27 @@ describe("startup colour parser", () => {
     expect(() => parse("tomato")).toThrow(/COLOR_INVALID/);
     expect(channels(parse("orange"))).toEqual([255, 165, 0, 255]);
   });
+
+  it("material.basic keeps a Display-P3 colour authored before the full parser loaded, and leaves sRGB colours alone", async () => {
+    vi.resetModules();
+    const bridges = globalThis as Record<symbol, unknown>, keys = ["aura3d.color.fullParser", "aura3d.material.extensions", "aura3d.material.fullInstalled"].map((name) => Symbol.for(name));
+    const saved = keys.map((key) => bridges[key]);
+    for (const key of keys) delete bridges[key];
+    try {
+      const { basic } = await import("../../../packages/engine/src/agent-api/nodes/materialBasic.js");
+      const uniform = (color: string): { value: number[]; css?: string } => (structuredClone(basic({ color })) as unknown as { custom: { uniforms: { clColor: { value: number[]; css?: string } } } }).custom.uniforms.clColor;
+      const wide = uniform("color(display-p3 1 0 0)"), plain = uniform("tomato"), hex = uniform("#ff0000");
+      expect(Math.max(...wide.value)).toBeLessThanOrEqual(1);
+      const { parseAuraColorLinear, unclippedUniformColor } = await import("../../../packages/engine/src/agent-api/color.js");
+      const drawn = unclippedUniformColor(wide.value, wide.css) as number[];
+      expect(drawn).toEqual(parseAuraColorLinear("color(display-p3 1 0 0)").slice(0, 3));
+      expect(drawn[0]).toBeGreaterThan(1);
+      expect(unclippedUniformColor(plain.value, plain.css)).toBe(plain.value);
+      expect(hex.css).toBeUndefined();
+      // The app set another colour before the renderer read it: that one is drawn.
+      expect(unclippedUniformColor([0, 1, 0], wide.css)).toEqual([0, 1, 0]);
+    } finally {
+      keys.forEach((key, i) => { if (saved[i] === undefined) delete bridges[key]; else bridges[key] = saved[i]; });
+    }
+  });
 });

@@ -106,12 +106,14 @@ const hud = mountTideboundHud({
 });
 
 const lookOptions = looks.appOptions("outdoor-day");
-const { renderer, worker } = labAppOptions(parseLabFlags(location.search), { createWorker: createWorkerRendererWorker });
+// WebGL2 by default: WebGPU can take over a minute to become ready here with the frame cap off (2026-12-23). ?backend=webgpu tries it.
+const { renderer, output, worker } = labAppOptions(parseLabFlags(location.search), { createWorker: createWorkerRendererWorker });
 const game = createGame({
   id: "tidebound",
   target: "#app",
   ...lookOptions,
   ...(renderer ? { renderer: { ...lookOptions.renderer, ...renderer } } : {}),
+  ...(output ? { output: { ...lookOptions.output, ...output } } : {}),
   ...(worker ? { worker } : {}),
   pixelRatio: 1,
   diagnostics: { overlay: false, performancePanel: false },

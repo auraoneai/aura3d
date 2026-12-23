@@ -46,7 +46,7 @@ A patch release that fixes missing effects, freezes and black frames. No API cha
 
 ### Wide colour
 
-- On a Display-P3 canvas, colours outside sRGB reach the screen unclipped on WebGL2 and WebGPU, for base and emissive colours. Custom `after-tonemap` passes run there on WebGL2 too.
+- On a Display-P3 canvas, colours outside sRGB reach the screen unclipped on WebGL2 and WebGPU, for base and emissive colours, also in the first scene of a production build. Custom `after-tonemap` passes run there on WebGL2 too.
 
 ### Building and tools
 
@@ -61,7 +61,7 @@ A patch release that fixes missing effects, freezes and black frames. No API cha
 - Aura Hoops: no white flash during camera swings at Rucker, the chase camera no longer passes through floodlight masts, and jams leave spray tags that fade over 20 seconds.
 - Slingshot Siege: physics steps cost less in crowded levels.
 - Veer Wonder World: Home Nook and Moonlit Nursery use disc lights again.
-@@WEBGPU@@
+- Vault Breakers, Bank Shot, Patrol Wing and Blockfall Reactor use WebGPU by default. Lamplight Line, Teleoperator and Aura Diamond 3D return to WebGL2, which is faster for them.
 
 ## 6.5.1 (2026-12-23)
 

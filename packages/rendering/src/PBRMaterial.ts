@@ -8,6 +8,7 @@ import type { PhysicalFeatureSet } from "./materials/PhysicalMaterial";
 import { DEFAULT_PBR_ENVIRONMENT_INTENSITY, DEFAULT_PBR_PROCEDURAL_ENVIRONMENT_MAP } from "./PBRLightingDefaults";
 import { isTextureBinding, TextureBinding, type TextureTransformDescriptor } from "./TextureBinding";
 import { DEFAULT_PBR_SHADER_NAME } from "./ShaderLibraryCore";
+import { isDisplayColor } from "./wideGamutColor";
 
 export { DEFAULT_PBR_SHADER_NAME, DEFAULT_PBR_SHADER_MARKER } from "./ShaderLibraryCore";
 
@@ -221,7 +222,7 @@ export class PBRMaterial extends Material {
     validateNonNegative(options.environmentMapSpecularIntensity ?? 0, "environmentMapSpecularIntensity");
     validateFinite(options.environmentMapRotation ?? 0, "environmentMapRotation");
     validateMipCount(options.environmentMapMipCount ?? 1);
-    validateColor3(emissiveColor, "emissiveColor");
+    if (emissiveColor.length !== 3 || !isDisplayColor(emissiveColor)) validateColor3(emissiveColor, "emissiveColor");
     validateNonNegativeColor3(specularColorFactor, "specularColorFactor");
     validateColor3(diffuseTransmissionColorFactor, "diffuseTransmissionColorFactor");
     validateColor3(sheenColorFactor, "sheenColorFactor");
@@ -568,8 +569,8 @@ function validateIridescenceIOR(value: number): void {
 }
 
 function validateColor4(value: readonly number[], label: string): void {
-  if (value.length !== 4 || value.some((channel) => !Number.isFinite(channel) || channel < 0 || channel > 1)) {
-    throw new RangeError(`PBR ${label} must contain four finite values in [0, 1]`);
+  if (value.length !== 4 || !isDisplayColor(value)) {
+    throw new RangeError(`PBR ${label} must contain four finite values in the Rec. 2020 gamut`);
   }
 }
 

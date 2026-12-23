@@ -397,12 +397,12 @@ function startPlay(goal?: number): void {
 /** True from a render until the end of the current task: `pixels()` right after `frame()` (one evaluate) need not render again. */
 let freshFrame = false;
 /**
- * A WebGPU-capable backend (the default `auto`, or `?backend=webgpu`) renders with async frames: on WebGPU the station reflection probes cannot capture
+ * A WebGPU-capable backend (`?backend=auto` or `?backend=webgpu`) renders with async frames: on WebGPU the station reflection probes cannot capture
  * on a synchronous frame (WEBGPU_PROBE_CAPTURE_ASYNC_REQUIRED). While one is in flight the next render is skipped (the scene
  * may not be mutated under a pending submission). Absent the flag every render is a synchronous `app.step(frameDt)`.
  */
 const USE_PROBES = flag("probes");
-const LAB_ASYNC_FRAMES = USE_PROBES && resolveLabBackend(readLabFlags(), "auto") !== undefined;
+const LAB_ASYNC_FRAMES = USE_PROBES && resolveLabBackend(readLabFlags()) !== undefined;
 let asyncFrame: Promise<void> | null = null;
 /** A failed async frame (e.g. a mount failure) is reported once, not on every later frame; frames keep being attempted. */
 let asyncFrameErrorReported = false;
@@ -668,9 +668,9 @@ async function boot(): Promise<void> {
   const world = buildWorld(data, LOOK, { probes: USE_PROBES, deferTier1 });
   mark("scene built");
   $("loading-status").textContent = "Loading tram and stations…";
-  /* Lab flags: WebGPU by default (backend "auto", WebGL2 fallback kept; real-GPU check 2026-11-09 after the 5.5.1 draw-path work: same frame, 0 errors, median 0.97x WebGL2 over 3 load-clean pairs; owner-approved switch;
-     >= 0.92x WebGL2 fps); ?backend=webgl2 opts out. `?gamut=p3` stays off by default; the worker is opt-in. */
-  const lab = labAppOptions(readLabFlags(), { backend: "auto", createWorker: labRenderWorker });
+  /* Lab flags: WebGL2 by default; ?backend=auto selects WebGPU. Same picture on both, but WebGPU ran at a median 0.91x of the WebGL2
+     frame rate over 10 alternating pairs (Apple M6, 2026-12-23), under the 0.92x a game needs to default to it. */
+  const lab = labAppOptions(readLabFlags(), { createWorker: labRenderWorker });
   app = createAuraApp(canvas, {
     autoStart: false, resize: false, pixelRatio: DPR,
     ...(lab.renderer ? { renderer: lab.renderer } : {}),

@@ -6,33 +6,31 @@
  *   frameTiming  — a bounded 120-frame rAF sampler, armed on demand only
  * Budget: ≤ 1 KB gzip added to @aura3d/engine (§17.2) — keep this file small.
  *
- * T1.14-fix. Sections run *inside* `app.diagnostics()` (createAuraApp.ts runs
- * every registered section), so `appliedLook` calling back into
- * `app.diagnostics()` recursed until a RangeError that the catch swallowed —
- * on every poll, in every build. A per-app reentrancy guard now bounds it: the
- * outer collect makes exactly one nested `diagnostics()` call to read the
- * renderer report, and the nested `appliedLook` returns null at once without
- * calling back. (A single-pass read needs a renderer-report seam in the PRD-15
- * createAuraApp; that is a §12.3 request, not a lane-12 edit.)
+ * Sections run *inside* `app.diagnostics()`, which passes the current renderer
+ * report. Only without one (the app is busy or disposed) does `appliedLook` read
+ * `app.diagnostics()`; the per-app guard makes that nested call return null for
+ * this section instead of calling back again.
  */
-import type { AuraApp } from "../agent-api/nodes/types.js";
+import type { AuraApp, AuraRendererDiagnosticReport } from "../agent-api/nodes/types.js";
 import { createProductionRuntimeCollectedLights } from "../agent-api/compiler/observations.js";
 import type { AppliedLookReport, DiagnosticsSection, ShadowReport } from "../contracts/diagnostics";
-import { registerDiagnosticsSection } from "../contracts/diagnostics";
+import { diagnosticsSectionsAll, registerDiagnosticsSection } from "../contracts/diagnostics";
 import { resolveQrFlags } from "../contracts/flags";
 
 /** Apps whose `appliedLook` is being assembled right now (reentrancy guard). */
 const assembling = new WeakSet<object>();
 
-function collectAppliedLook(app: AuraApp): AppliedLookReport | null {
+function collectAppliedLook(app: AuraApp, current?: AuraRendererDiagnosticReport): AppliedLookReport | null {
   // Nested call from our own app.diagnostics() below: never call back again.
   if (assembling.has(app)) return null;
   assembling.add(app);
   try {
-    const diag = app.diagnostics();
-    const renderer = diag.renderer;
+    // The renderer report comes with the call while a frame is current; without one, read the app's last report.
+    const diag = current ? undefined : app.diagnostics();
+    const renderer = current ?? diag?.renderer;
     if (!renderer) return null;
-    const outputSection = (diag as { output?: { exposure?: { applied?: unknown } | null } }).output;
+    const outputSection = (current ? diagnosticsSectionsAll().find((section) => section.key === "output")?.collect(app, current)
+      : (diag as { output?: unknown }).output) as { exposure?: { applied?: unknown } | null } | undefined;
     const outputState = (app as {
       output?: { [key: symbol]: { snapshot?: () => { applied?: { exposure?: unknown }; requested?: { exposure?: unknown } } } };
     }).output?.[Symbol.for("a3d.prd01.output-state")]?.snapshot?.();

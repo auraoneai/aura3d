@@ -194,9 +194,11 @@ const hudBindings = [
 let latestSnapshot: BlockfallReactorEvidence | undefined;
 setupOpeningBoard();
 
-const { renderer, worker } = labAppOptions(readLabFlags(), { createWorker: createWorkerRendererWorker });
+// WebGPU by default (real-GPU check 2026-12-23: same picture, frame rate at least 0.92x WebGL2); ?backend=webgl2 opts out.
+const { renderer, output, worker } = labAppOptions(readLabFlags(), { backend: "auto", createWorker: createWorkerRendererWorker });
 const blockfallGame = createGame({
   ...(renderer ? { renderer } : {}),
+  ...(output ? { output } : {}),
   ...(worker ? { worker } : {}),
   id: "blockfall-reactor",
   target: "#app",

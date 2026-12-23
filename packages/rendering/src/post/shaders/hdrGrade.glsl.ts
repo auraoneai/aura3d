@@ -26,6 +26,7 @@ uniform sampler2D u_hdr;
 uniform sampler2D u_ev;           // 1×1 EV target (S8); bound to a blank texel when u_hasEv == 0
 uniform int u_hasEv;
 uniform int u_hasGrade;
+uniform float u_keepWideGamut;    // 1 on Display-P3 output: colours outside sRGB (negative components) pass the curve
 uniform vec3 u_whiteBalance;      // CAT02-cone LMS balance, resolved per temperature/tint on CPU
 uniform vec3 u_lift;
 uniform vec3 u_gamma;
@@ -47,7 +48,8 @@ void main() {
   if (u_hasGrade != 0) {
     c *= u_whiteBalance;
     vec3 safeGamma = max(u_gamma, vec3(1e-3));
-    c = pow(max(c * u_gain + u_lift, vec3(0.0)), vec3(1.0) / safeGamma);
+    vec3 outside = min(c * u_gain, vec3(0.0)) * u_keepWideGamut;
+    c = pow(max(c * u_gain + u_lift, vec3(0.0)), vec3(1.0) / safeGamma) + outside;
     float s = clamp(log2(max(gradeLuma(c), 1e-6) / 0.18) / 8.0 + 0.5, 0.0, 1.0);
     c *= u_shadows * (1.0 - s) * (1.0 - s)
        + u_midtones * 2.0 * s * (1.0 - s)

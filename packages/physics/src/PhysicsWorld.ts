@@ -868,7 +868,6 @@ export class PhysicsWorld {
 
     finiteEntries.sort((a, b) => a.bounds.min[0] - b.bounds.min[0] || a.collider.id - b.collider.id);
     const pairs: PotentialPair[] = [];
-    const seen = new Set<string>();
     const active: BroadphaseEntry[] = [];
 
     for (const entry of finiteEntries) {
@@ -880,14 +879,14 @@ export class PhysicsWorld {
       for (const other of active) {
         profile.candidateTests += 1;
         if (boundsOverlap(other.bounds, entry.bounds)) {
-          pushPotentialPair(pairs, seen, other, entry);
+          pushPotentialPair(pairs, other, entry);
         } else {
           profile.rejectedByBounds += 1;
         }
       }
       for (const infinite of infiniteEntries) {
         profile.candidateTests += 1;
-        pushPotentialPair(pairs, seen, infinite, entry);
+        pushPotentialPair(pairs, infinite, entry);
       }
       active.push(entry);
       profile.activeMax = Math.max(profile.activeMax, active.length);
@@ -896,7 +895,7 @@ export class PhysicsWorld {
     for (let i = 0; i < infiniteEntries.length; i += 1) {
       for (let j = i + 1; j < infiniteEntries.length; j += 1) {
         profile.candidateTests += 1;
-        pushPotentialPair(pairs, seen, infiniteEntries[i]!, infiniteEntries[j]!);
+        pushPotentialPair(pairs, infiniteEntries[i]!, infiniteEntries[j]!);
       }
     }
 
@@ -968,10 +967,13 @@ export class PhysicsWorld {
         stepForces.set(body.id, { force, torque });
         body.clearForces();
       }
+      if (!body.sleeping) this.#parkedBodies.delete(body.id);
+      else if (body.poseOverridden && body.type === "dynamic") this.#parkedBodies.add(body.id);
       syncRapierFromAura(body, rapierBody);
     }
     this.synchronizeRapierJoints();
     const subDelta = dt / continuousStep.subSteps;
+    const rewoken = new Set<number>();
     const transitions: CollisionEvent[] = [];
     const stable = new Map<string, CollisionEvent>();
     const transitioned = new Set<string>();
@@ -985,6 +987,7 @@ export class PhysicsWorld {
         raw.addTorque(toRapierVector(pending.torque), true);
       }
       this.rapierWorld.step(subDelta);
+      for (const id of this.#parkedBodies) if (this.keepParkedBodyAsleep(id)) rewoken.add(id);
       for (const body of this.bodyValues()) {
         const rapierBody = this.rapierBodiesByAuraId.get(body.id);
         if (rapierBody) syncAuraFromRapier(rapierBody, body, index === 0);
@@ -1006,9 +1009,46 @@ export class PhysicsWorld {
       raw?.resetForces(false);
       raw?.resetTorques(false);
     }
+    // A whole step without waking: the contacts it left are gone, and any later wake is a real one.
+    for (const id of this.#parkedBodies) if (!rewoken.has(id)) this.#parkedBodies.delete(id);
     this.lastEvents = [...transitions, ...stable.values()];
     this.steps += 1;
     return this.lastEvents;
+  }
+
+  /** Bodies moved and put to sleep whose old contacts may still be ending in the solver. */
+  readonly #parkedBodies = new Set<number>();
+
+  /**
+   * A body moved and put to sleep stays asleep where it was put. The solver wakes a body whose contacts end, and here
+   * they end only because it was moved away: it would fall from its new place, and once falling freely it never sleeps
+   * again and its speed sets the substep count of every later step. A moving body touching it at the new place still
+   * wakes it. Returns whether the solver had woken the body.
+   */
+  private keepParkedBodyAsleep(bodyId: number): boolean {
+    const body = this.bodiesById.get(bodyId);
+    const raw = this.rapierBodiesByAuraId.get(bodyId)?.unsafeRapierBody();
+    if (!body || !raw || raw.isSleeping()) return false;
+    const world = this.rapierWorld.unsafeRapierWorld();
+    let touched = false;
+    for (const colliderId of this.bodyColliders.get(bodyId) ?? []) {
+      const collider = this.rapierCollidersByAuraId.get(colliderId)?.unsafeRapierCollider();
+      if (!collider) continue;
+      world.contactPairsWith(collider, (other) => {
+        const parent = other.parent();
+        if (touched || !parent || parent.isFixed() || parent.isSleeping()) return;
+        for (const parkedId of this.#parkedBodies) if (this.rapierBodiesByAuraId.get(parkedId)?.id === parent.handle) return;
+        world.contactPair(collider, other, (manifold) => { if (manifold.numContacts() > 0) touched = true; });
+      });
+    }
+    if (touched) {
+      this.#parkedBodies.delete(bodyId);
+      return true;
+    }
+    raw.setTranslation(toRapierVector(body.position), false);
+    raw.setRotation({ x: body.rotation[0], y: body.rotation[1], z: body.rotation[2], w: body.rotation[3] }, false);
+    raw.sleep(); // also clears its velocity
+    return true;
   }
 
   private planContinuousCollisionStep(dt: number): ContinuousCollisionStepPlan {
@@ -1384,7 +1424,8 @@ function isHeightfieldConvexPair(a: PhysicsShape, b: PhysicsShape): boolean {
   return other !== undefined && (other.kind === "sphere" || other.kind === "box" || other.kind === "capsule" || other.kind === "convex-hull");
 }
 
-function pushPotentialPair(pairs: PotentialPair[], seen: Set<string>, a: BroadphaseEntry, b: BroadphaseEntry): void {
+/** The sweep visits each pair of entries once, so no pair is pushed twice. */
+function pushPotentialPair(pairs: PotentialPair[], a: BroadphaseEntry, b: BroadphaseEntry): void {
   if (a.collider.bodyId === b.collider.bodyId || !a.collider.canCollideWith(b.collider)) {
     return;
   }
@@ -1400,10 +1441,5 @@ function pushPotentialPair(pairs: PotentialPair[], seen: Set<string>, a: Broadph
   }
   const first = a.collider.id < b.collider.id ? a : b;
   const second = a.collider.id < b.collider.id ? b : a;
-  const key = `${first.collider.id}:${second.collider.id}`;
-  if (seen.has(key)) {
-    return;
-  }
-  seen.add(key);
   pairs.push([first.collider, first.body, second.collider, second.body]);
 }

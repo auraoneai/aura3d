@@ -13,6 +13,7 @@ import { MAX_UNIFORM_SKINNING_JOINTS } from "./ShaderChunks";
 import { DEFAULT_SKINNED_LIT_EIGHT_INFLUENCE_SHADER_NAME, DEFAULT_SKINNED_LIT_SHADER_NAME } from "./ShaderLibraryCore";
 import { MAX_DATA_TEXTURE_SKINNING_JOINTS } from "./SkinnedUnlitMaterial";
 import { TextureBinding } from "./TextureBinding";
+import { isDisplayColor } from "./wideGamutColor";
 
 export interface SkinnedLitMaterialOptions extends PBRSurfaceDetailOptions {
   readonly textureTexCoords?: Readonly<Partial<Record<TexturedPBRTextureSlot, number>>>;
@@ -130,7 +131,7 @@ export class SkinnedLitMaterial extends Material {
     validateFinite(options.baseColorTextureRotation ?? 0, "baseColorTextureRotation");
     validateUnit(options.occlusionStrength ?? 1, "occlusionStrength");
     validateColor3(environmentColor, "environmentColor");
-    validateColor3(emissiveColor, "emissiveColor");
+    if (emissiveColor.length !== 3 || !isDisplayColor(emissiveColor)) validateColor3(emissiveColor, "emissiveColor");
     validateColor3(diffuseTransmissionColorFactor, "diffuseTransmissionColorFactor");
     validateColor3(volumeAttenuationColor, "volumeAttenuationColor");
     validateNonNegativeColor3(specularColorFactor, "specularColorFactor");
@@ -417,8 +418,8 @@ function skinnedTextureParameters(options: SkinnedLitMaterialOptions) {
 }
 
 function validateColor4(color: readonly [number, number, number, number], label: string): void {
-  if (color.length !== 4 || color.some((channel) => channel < 0 || channel > 1 || !Number.isFinite(channel))) {
-    throw new Error(`SkinnedLitMaterial ${label} must contain four finite values in [0, 1]`);
+  if (color.length !== 4 || !isDisplayColor(color)) {
+    throw new Error(`SkinnedLitMaterial ${label} must contain four finite values in the Rec. 2020 gamut`);
   }
 }
 

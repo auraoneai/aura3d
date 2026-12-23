@@ -117,6 +117,29 @@ fn a3dToneNeutral(c: vec3<f32>) -> vec3<f32> {
   return a3dSceneP3ToSrgb(vec3<f32>(compressed) + (scaled - vec3<f32>(compressed)) * keepColor);
 }`;
 
+/** AgX on Display-P3; see `AGX_P3_WORKING_SPACE` in the GLSL twin. */
+const AGX_P3_WGSL = `fn a3dToneAgx(c: vec3<f32>) -> vec3<f32> {
+  // The Rec. 2020 working space of the sRGB output, so a colour inside sRGB looks the same on both canvases.
+  let wide = max(a3dRows(c, vec3<f32>(0.6274, 0.3293, 0.0433), vec3<f32>(0.0691, 0.9195, 0.0113), vec3<f32>(0.0164, 0.0880, 0.8956)), vec3<f32>(0.0));
+  let inset = a3dRows(wide,
+    vec3<f32>(0.856627153315983, 0.0951212405381588, 0.0482516061458583),
+    vec3<f32>(0.137318972929847, 0.761241990602591, 0.101439036467562),
+    vec3<f32>(0.11189821299995, 0.0767994186031903, 0.811302368396859));
+  let logExposure = clamp((log2(max(inset, vec3<f32>(1e-10))) + vec3<f32>(12.47393)) / 16.499999, vec3<f32>(0.0), vec3<f32>(1.0));
+  let outset = a3dRows(a3dAgxContrast(logExposure),
+    vec3<f32>(1.1271005818144368, -0.11060664309660323, -0.016493938717834573),
+    vec3<f32>(-0.1413297634984383, 1.157823702216272, -0.016493938717834257),
+    vec3<f32>(-0.14132976349843826, -0.11060664309660294, 1.2519364065950405));
+  return a3dRows(pow(max(outset, vec3<f32>(0.0)), vec3<f32>(2.2)),
+    vec3<f32>(1.6605, -0.5876, -0.0728), vec3<f32>(-0.1246, 1.1329, -0.0083), vec3<f32>(-0.0182, -0.1006, 1.1187));
+}
+`;
+
+function agxP3ToneWgsl(): string {
+  const start = OUTPUT_TONE_P3_WGSL.indexOf("fn a3dToneAgx"), end = OUTPUT_TONE_P3_WGSL.indexOf("fn a3dToneCineon");
+  return OUTPUT_TONE_P3_WGSL.slice(0, start) + AGX_P3_WGSL + OUTPUT_TONE_P3_WGSL.slice(end);
+}
+
 // Explicit rows avoid relying on a language's matrix-constructor ordering.
 // These are the independently authored Aura3D curves in the existing output
 // contract; inputs are already exposed and outputs are linear display light.
@@ -341,7 +364,7 @@ export function createOutputWgsl(options: OutputWgslOptions): {
   const gradeWgsl = isP3 ? OUTPUT_COLOR_GRADE_P3_WGSL : OUTPUT_COLOR_GRADE_WGSL;
   const fragment = `// a3d.output
 /* @aura3d-bindings */
-${isP3 ? OUTPUT_TONE_P3_WGSL : OUTPUT_TONE_WGSL}${legacyNeutral ? LEGACY_NEUTRAL_TONE_WGSL : ""}
+${isP3 ? (options.toneMapping === "agx" ? agxP3ToneWgsl() : OUTPUT_TONE_P3_WGSL) : OUTPUT_TONE_WGSL}${legacyNeutral ? LEGACY_NEUTRAL_TONE_WGSL : ""}
 ${options.toneMapping === "custom" ? OUTPUT_CUSTOM_TONE_WGSL : ""}${OUTPUT_TRANSFER_WGSL}
 fn a3dOutputGamut(linearSrgb: vec3<f32>) -> vec3<f32> { ${gamut} }
 ${options.vignette ? OUTPUT_VIGNETTE_WGSL : ""}

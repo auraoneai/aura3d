@@ -86,6 +86,7 @@ void capture();
 ## Observe
 
 - `app.diagnostics()` returns a snapshot: `backend`, `fps` (average over frames presented in the last second), `drawCalls`, `renderSize`, `renderPath`, `visualDefaults`, `assets`, `warnings`, `errors`, and sections for post, lighting, materials, animation, camera, world and more.
+  Reading only `backend`, `fps`, `drawCalls`, `renderSize` and `errors` costs about 0.1 ms, so a HUD can poll them every frame. The other sections are computed when first read (about 3 ms for all of them in a large game) and describe the moment of the call.
 - `app.screenshot()` re-renders and returns a PNG data URL; `app.evidence()` collects runtime evidence for QA.
 - `diagnostics: { overlay: true }` shows an on-page overlay. Dev panels and route-health helpers are in `@aura3d/engine/devtools`; see [profiling and diagnostics](../debug/profiling-and-diagnostics.md).
 

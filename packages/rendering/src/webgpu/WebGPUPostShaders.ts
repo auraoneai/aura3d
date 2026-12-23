@@ -541,7 +541,8 @@ fn fs_bloom_composite(@builtin(position) position: vec4<f32>) -> @location(0) ve
 /**
  * The v2 S10 linear grade (`HDR_GRADE_GLSL`, post/shaders/hdrGrade.glsl.ts) without the S8 multiply: white balance,
  * ASC-CDL lift/gamma/gain, then the shadows/midtones/highlights weights over log2 luma. Uniforms: seven vec4 rows
- * (whiteBalance, lift, gamma, gain, shadows, midtones, highlights; w unused).
+ * (whiteBalance, lift, gamma, gain, shadows, midtones, highlights). whiteBalance.w is 1 on Display-P3 output: colours
+ * outside sRGB (negative components) then pass the curve.
  */
 export const WEBGPU_HDR_GRADE_FRAGMENT = `struct HdrGrade { whiteBalance: vec4<f32>, lift: vec4<f32>, gamma: vec4<f32>, gain: vec4<f32>,
   shadows: vec4<f32>, midtones: vec4<f32>, highlights: vec4<f32> };
@@ -553,7 +554,8 @@ fn fs_hdr_grade(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32
   let src = textureSampleLevel(u_hdr, u_sampler, position.xy / vec2<f32>(textureDimensions(u_hdr)), 0.0);
   var c = src.rgb * grade.whiteBalance.rgb;
   let safeGamma = max(grade.gamma.rgb, vec3<f32>(1e-3));
-  c = pow(max(c * grade.gain.rgb + grade.lift.rgb, vec3<f32>(0.0)), vec3<f32>(1.0) / safeGamma);
+  let outside = min(c * grade.gain.rgb, vec3<f32>(0.0)) * grade.whiteBalance.w;
+  c = pow(max(c * grade.gain.rgb + grade.lift.rgb, vec3<f32>(0.0)), vec3<f32>(1.0) / safeGamma) + outside;
   let s = clamp(log2(max(dot(c, vec3<f32>(0.2126, 0.7152, 0.0722)), 1e-6) / 0.18) / 8.0 + 0.5, 0.0, 1.0);
   c = c * (grade.shadows.rgb * (1.0 - s) * (1.0 - s) + grade.midtones.rgb * 2.0 * s * (1.0 - s) + grade.highlights.rgb * s * s);
   return vec4<f32>(c, src.a);

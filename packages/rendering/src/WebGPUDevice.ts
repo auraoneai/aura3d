@@ -139,6 +139,7 @@ import { convertNativeVertexRecords, needsNativeVertexConversion, planNativeVert
   NATIVE_VERTEX_CONVERSION_MAX_BYTES, NATIVE_VERTEX_CONVERSION_MAX_INDICES, NATIVE_VERTEX_CONVERSION_MAX_OPERATIONS,
   type NativeVertexConversionPlan } from "./webgpu/NativeVertexAttributeConversion";
 import { assertRgba8Level, filterNativeDataMip, planNativeDataMipmaps } from "./webgpu/NativeDataMipmaps";
+import { filtersDataMipsOnGpu, renderDataMips } from "./webgpu/NativeDataMipBlit";
 import { negotiateDepthConvention, resolveDepthDrawState, type DepthConvention, type DepthPrecisionSupport, type DepthStorage } from "./DepthConvention";
 import { deriveShaderDataLayout, type ShaderDataLayout, type ShaderDataType, type ShaderDataValue } from "./webgpu/ShaderDataLayout";
 import { createUniformDataWriter, deriveUniformDataLayout, emitWgslStruct, type UniformBlockLayout, type UniformDataWriter } from "./program/UniformLayout";
@@ -503,13 +504,31 @@ struct ToneParameters { base: vec4f, curve: vec4f }
 // The matrix converts linear sRGB primaries to linear Display-P3. Both
 // encodings then use the same nonlinear output transfer on unorm canvases.
   if (!p3) return fragment;
+  // A tone curve clipped to sRGB would leave a P3 canvas nothing to show outside it. ACES and AgX already work in wider
+  // primaries, so only their input and result stop clipping; the per-channel curves keep their sRGB result for colours
+  // inside sRGB and carry the negative part of the others through to the gamut transform.
+  const wide = (source: string, from: string, to: string): string => {
+    if (!source.includes(from)) throw new Error(`Native tone fragment lost its P3 anchor: ${from.slice(0, 40)}`);
+    return source.replace(from, to);
+  };
+  let toned = wide(fragment, " let w = vec3<f32>(dot(vec3<f32>(0.59719", " let s = vec3<f32>(dot(vec3<f32>(0.59719");
+  toned = wide(toned, " let f = ((w ", " let w = max(s, vec3<f32>(0.0));\n let f = ((w ");
+  toned = wide(toned, "return clamp(vec3<f32>(dot(vec3<f32>(1.60475, -0.53108, -0.07367), f), dot(vec3<f32>(-0.10208, 1.10813, -0.00605), f), dot(vec3<f32>(-0.00327, -0.07276, 1.07602), f)), vec3<f32>(0.0), vec3<f32>(1.0));",
+    "return vec3<f32>(dot(vec3<f32>(1.60475, -0.53108, -0.07367), f), dot(vec3<f32>(-0.10208, 1.10813, -0.00605), f), dot(vec3<f32>(-0.00327, -0.07276, 1.07602), f));");
+  toned = wide(toned, "let wide = a3dNativeRows(max(c, vec3<f32>(0.0)), vec3<f32>(0.6274, 0.3293, 0.0433), vec3<f32>(0.0691, 0.9195, 0.0113), vec3<f32>(0.0164, 0.0880, 0.8956));",
+    "let wide = max(a3dNativeRows(c, vec3<f32>(0.6274, 0.3293, 0.0433), vec3<f32>(0.0691, 0.9195, 0.0113), vec3<f32>(0.0164, 0.0880, 0.8956)), vec3<f32>(0.0));");
+  toned = wide(toned, "return clamp(a3dNativeRows(display, vec3<f32>(1.6605, -0.5876, -0.0728), vec3<f32>(-0.1246, 1.1329, -0.0083), vec3<f32>(-0.0182, -0.1006, 1.1187)), vec3<f32>(0.0), vec3<f32>(1.0));",
+    "return a3dNativeRows(display, vec3<f32>(1.6605, -0.5876, -0.0728), vec3<f32>(-0.1246, 1.1329, -0.0083), vec3<f32>(-0.0182, -0.1006, 1.1187));");
+  toned = wide(toned, " if (params.y > 0.5) { c = max(c, vec3f(0.0)); }\n",
+    " let wideTone = (params.y > 3.5 && params.y <= 4.5) || (params.y > 1.5 && params.y <= 2.5);\n let belowGamut = select(min(c, vec3f(0.0)), vec3f(0.0), wideTone || params.y <= 0.5);\n if (params.y > 0.5 && !wideTone) { c = max(c, vec3f(0.0)); }\n");
+  toned = wide(toned, " if (code >= 3.0) { c = raw.rgb; }", " c += belowGamut;\n if (code >= 3.0) { c = raw.rgb; }");
   return `
 fn a3dLinearSrgbToDisplayP3(c: vec3<f32>) -> vec3<f32> {
  return vec3<f32>(dot(c, vec3<f32>(0.822461969, 0.177538031, 0.0)),
    dot(c, vec3<f32>(0.033194199, 0.966805801, 0.0)),
    dot(c, vec3<f32>(0.017082631, 0.072397441, 0.910519929)));
 }
-${fragment}`;
+${toned}`;
 }
 const WEBGPU_NATIVE_TONE_FRAGMENT = nativeToneFragment(false, false);
 const WEBGPU_NATIVE_TONE_P3_FRAGMENT = nativeToneFragment(false, true);
@@ -6545,7 +6564,7 @@ export class WebGPUDevice implements RenderDevice {
    * gray, one WGSL fullscreen pass into a fresh caller-owned rgba8 target.
    */
   /** The v2 S10 linear grade on an HDR target (`WEBGPU_HDR_GRADE_FRAGMENT`); returns a caller-owned target of the source format. */
-  private executeWebGPUHdrGrade(source: RenderTarget, grade: NonNullable<WebGPUNativePostPresentationOptions["nativeHdrGrade"]>): RenderTarget {
+  private executeWebGPUHdrGrade(source: RenderTarget, grade: NonNullable<WebGPUNativePostPresentationOptions["nativeHdrGrade"]>, displayP3 = false): RenderTarget {
     const src = this.requireRenderTarget(source);
     if (!src.nativeView) throw new RenderDeviceError("WebGPU HDR grade source target has no native view", "NATIVE_POST_UNSUPPORTED", { label: src.label });
     const format = src.colorTexture.format === "rgba32f" ? "rgba32f" : src.colorTexture.format === "rgba8" ? "rgba8" : "rgba16f";
@@ -6553,6 +6572,7 @@ export class WebGPUDevice implements RenderDevice {
     const rows = [grade.whiteBalance, grade.lift, grade.gamma, grade.gain, grade.shadows, grade.midtones, grade.highlights];
     const uniforms = new Float32Array(28);
     rows.forEach((row, index) => uniforms.set([row[0], row[1], row[2], 0], index * 4));
+    uniforms[3] = displayP3 ? 1 : 0;
     try {
       this.runWebGPUFullscreenPass({ label: "webgpu-hdr-grade", fragment: WEBGPU_HDR_GRADE_FRAGMENT, entryPoint: "fs_hdr_grade", uniforms, views: [src.nativeView], target: out });
       return out;
@@ -7560,7 +7580,7 @@ export class WebGPUDevice implements RenderDevice {
     const runHdrGrade = (): void => {
       if (hdrGradeRun || !options.nativeHdrGrade) return;
       hdrGradeRun = true;
-      track(this.executeWebGPUHdrGrade(current, options.nativeHdrGrade));
+      track(this.executeWebGPUHdrGrade(current, options.nativeHdrGrade, displayP3));
       if (diagnosticToken) recordPostStage(exposureFrame ? "S10:hdr-grade:folded-s8" : "S10:hdr-grade", diagnosticToken);
     };
     // Legacy post chains (`compat.post: "3.0"` / A3D_QR_POST off) carry the S10 linear grade and the `.cube` LUT on the
@@ -12957,7 +12977,7 @@ fn fs_mipmap_blit(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
       size: { width: texture.width, height: texture.height, depthOrArrayLayers },
       ...(texture.dimension === "3d" ? { dimension: "3d" as const } : {}),
       format: webgpuSampledTextureFormat(texture, format),
-      usage: nativeTextureUsage(texture),
+      usage: nativeTextureUsage(texture) | (dataMipPlan && filtersDataMipsOnGpu(this.device, texture.width, texture.height) ? TEXTURE_USAGE.RENDER_ATTACHMENT : 0),
       mipLevelCount: dataMipPlan?.mipLevelCount ?? texture.mipLevelCount
     });
     registerNative(nativeTexture);
@@ -13395,6 +13415,8 @@ fn fs_mipmap_blit(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
 
   /**
    * Upload the full chain on each revision; no generated CPU data is retained.
+   * Missing levels are filtered on the GPU where the device has render passes,
+   * and in script otherwise and for small textures.
    * Filtering is synchronous, so cancellation is observed between levels and
    * immediately after a queue callback, rather than during a pixel loop.
    */
@@ -13408,10 +13430,19 @@ fn fs_mipmap_blit(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
         throw new RenderDeviceError("Texture changed during data mip generation", "WEBGPU_TEXTURE_UPLOAD_STALE");
       }
     };
+    const gpuFormat = filtersDataMipsOnGpu(this.device, texture.width, texture.height) ? webgpuSampledTextureFormat(texture, "rgba8") : undefined;
     let previous: ReturnType<Texture["getMipLevel"]> = null;
     for (let mip = 0; mip < mipLevelCount; mip += 1) {
       assertGenerationCurrent();
       const authored = mip < texture.mipLevelCount ? texture.getMipLevel(mip) : null;
+      if (!authored && gpuFormat && mip > 0) {
+        const first = mip;
+        while (mip + 1 < mipLevelCount && !(mip + 1 < texture.mipLevelCount && texture.getMipLevel(mip + 1))) mip += 1;
+        const end = mip + 1;
+        this.performNativeTextureUpload(native, () => renderDataMips(this.device, native, gpuFormat, first, end));
+        assertGenerationCurrent();
+        continue;
+      }
       const level: ReturnType<Texture["getMipLevel"]> = authored ? { ...authored, data: texture.uploadPixels(authored.data) } : (previous ? filterNativeDataMip(previous, colorSpace) : null);
       if (!level) throw new RenderDeviceError("Data mip generation requires a base level", "WEBGPU_DATA_MIP_GENERATION_UNSUPPORTED");
       const width = Math.max(1, Math.floor(texture.width / 2 ** mip));

@@ -105,6 +105,8 @@ import type { DofOptions } from "./post/PostGraph";
 import type { PostPipelineOptions } from "./contracts/post";
 import { materialLobes } from "./contracts/materialLobes";
 import { shaderFeaturesFor } from "./contracts/program";
+import { WIDE_GAMUT_COLOR } from "./program/alphaHash";
+import { hasWideGamutColor } from "./wideGamutColor";
 import { featuresForGeometry, materialRoutesToGeneratedProgram, PROGRAM_LAMBERT_FEATURE, plainDiffuse, withLiveAlphaCutoff } from "./program/MaterialFeatures";
 import { selectShaderFeatureBits } from "./program/FeatureSelect";
 import { directMultiscatterModel } from "./program/directMultiscatter";
@@ -7824,6 +7826,7 @@ export class Renderer {
       const has = fmtInfo.has;
       const selectedFeatures = { ...mf.features, ...selected };
       if (mf.lighting === "lit" && plainDiffuse(material)) selectedFeatures[PROGRAM_LAMBERT_FEATURE] = true;
+      if (hasWideGamutColor(material)) selectedFeatures[WIDE_GAMUT_COLOR] = true;
       if (item.sceneGuide) selectedFeatures["a3d.sceneGuide"] = item.sceneGuide.channel;
       if (item.depthOutput) selectedFeatures[OUTPUT_HOOK_FEATURE] = depthOutputHook(item.depthOutput);
       // Warm the variant ForwardPass selects from the active frame convention.

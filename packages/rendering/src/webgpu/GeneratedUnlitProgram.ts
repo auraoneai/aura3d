@@ -1,7 +1,7 @@
 import { FRAME_STRUCT as FRAME, logDepthWgsl, mapUvWgsl, encodeOutputWgsl } from "./GeneratedMaterial.wgsl";
 import { TEXTURE_MAPPING_WGSL, unlitMappedBaseUv } from "../shaders/textureMapping";
 import { applyOutputWgsl, OUTPUT_HOOK_FEATURE, outputHookSource } from "../ShaderTemplateHooks";
-import { ALPHA_HASH, ALPHA_HASH_WGSL, SOURCE_PREMULTIPLIED, OUTPUT_PREMULTIPLIED } from "../program/alphaHash";
+import { ALPHA_HASH, ALPHA_HASH_WGSL, SOURCE_PREMULTIPLIED, OUTPUT_PREMULTIPLIED, WIDE_GAMUT_COLOR } from "../program/alphaHash";
 import { MATERIAL_OUTPUT, readOutputCode, DISPLAY_TRANSFER_WGSL, MATERIAL_NOISE_WGSL } from "../output/materialOutput";
 /** Generated forward unlit variants for native WebGPU draws. */
 import { RenderDeviceError, type UniformValue } from "../RenderDevice";
@@ -168,7 +168,7 @@ export function createGeneratedUnlitProgram(descriptor: GeneratedPbrDescriptor):
   for (const [name, map] of Object.entries(f.maps)) {
     if (map && (name !== "baseColor" && name !== "emissive" || !isUvSetIndex(map.uvSet))) unsupported(`maps.${name}`, `map ${name}`);
   }
-  const allowedFeatures = new Set([ALPHA_HASH, SOURCE_PREMULTIPLIED, OUTPUT_PREMULTIPLIED, OUTPUT_HOOK_FEATURE, "prd06.deform", "prd06.joint0Type", "prd06.joint1Type", MATERIAL_OUTPUT, "a3d.nativePrimitive", "a3d.clipping", "a3d.output.srgb", "a3d.packedLoopColor", "prd02.ibl", "prd02.shadowFilter", "prd03.indirectFraction", ALPHA_TO_COVERAGE_FEATURE, DEPTH_COVERAGE_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, "prd07.fog", ...(isPoint ? ["prd15.parityPoints"] : primitive === "triangles" ? ["prd15.paritySprite", "prd15.parityPoints"] : [])]);
+  const allowedFeatures = new Set([ALPHA_HASH, WIDE_GAMUT_COLOR, SOURCE_PREMULTIPLIED, OUTPUT_PREMULTIPLIED, OUTPUT_HOOK_FEATURE, "prd06.deform", "prd06.joint0Type", "prd06.joint1Type", MATERIAL_OUTPUT, "a3d.nativePrimitive", "a3d.clipping", "a3d.output.srgb", "a3d.packedLoopColor", "prd02.ibl", "prd02.shadowFilter", "prd03.indirectFraction", ALPHA_TO_COVERAGE_FEATURE, DEPTH_COVERAGE_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, "prd07.fog", ...(isPoint ? ["prd15.parityPoints"] : primitive === "triangles" ? ["prd15.paritySprite", "prd15.parityPoints"] : [])]);
   for (const [name, value] of Object.entries(f.features)) {
     if (value !== false && !allowedFeatures.has(name)) unsupported(`features.${name}`, `feature ${name}`);
     if ((name === "a3d.clipping" || name === "a3d.output.srgb" || name === "a3d.packedLoopColor" || name === PROGRAM_LOG_DEPTH_FEATURE) && typeof value !== "boolean") unsupported(`features.${name}`, `invalid ${name}`);
@@ -331,7 +331,7 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
   ${premultiplied ? `base = vec4f(select(vec3f(0.0), base.rgb / max(base.a, 1e-20), base.a > 0.0), base.a);` : ""}
   ${f.features[ALPHA_HASH] ? `if (base.a <= a3dAlphaHash(input.world)) { discard; }` : ""}
   ${alphaToCoverage ? GENERATED_ALPHA_TO_COVERAGE_WGSL("base.a", "material.alphaControls.x") : f.alphaMode === "mask" ? "if (base.a < material.alphaControls.x) { discard; }" : ""}
-  let ${f.fog === "none" && !prd07Fog ? "color" : "unfogged"} = max(base.rgb + material.emissive.rgb * material.emissive.a${emissiveMap ? " * emissiveSample" : ""}, vec3f(0.0));
+  let ${f.fog === "none" && !prd07Fog ? "color" : "unfogged"} = max(base.rgb + material.emissive.rgb * material.emissive.a${emissiveMap ? " * emissiveSample" : ""}, ${f.features[WIDE_GAMUT_COLOR] === true ? "min(base.rgb * 65504.0 + material.emissive.rgb, vec3f(0.0))" : "vec3f(0.0)"});
   ${prd07Fog ? "let color = a3dPrd07ApplyFog(unfogged, input.world, max(-(frame.view * vec4f(input.world, 1.0)).z, 0.0));" : ""}
   ${f.fog !== "none" && !prd07Fog ? `let eyeDepth = -(frame.view * vec4f(input.world, 1.0)).z;
   let fogDepth = select(eyeDepth, length(input.world - frame.cameraPositionNear.xyz), (u32(material.fogColor.w) & 1u) != 0u);

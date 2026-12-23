@@ -418,7 +418,7 @@ export const LOOK = parseLook(QUERY.get("look"));
  * Weather and mote sprites: screen-aligned quads (point-quads.ts) whenever the backend may be WebGPU (the default `auto`, or
  * `?backend=webgpu`), since WebGPU has no point size; `?backend=webgl2` keeps the `gl_PointSize` points.
  */
-const SPRITE_QUADS = resolveLabBackend(readLabFlags(), "auto") !== undefined;
+const SPRITE_QUADS = resolveLabBackend(readLabFlags()) !== undefined;
 const spriteGeometry = (input: Parameters<typeof geometry.dynamic>[0] & { positions: Float32Array; attributes: Record<string, { itemSize: 1 | 2 | 3 | 4; data: Float32Array }> }) =>
   SPRITE_QUADS ? geometry.dynamic(quadGeometryInput(input.positions, input.attributes)) : geometry.dynamic(input);
 const spriteMaterial = (tint: readonly [number, number, number]) => material.custom(SPRITE_QUADS ? pointQuadSpec(tint) : pointsSpec(tint));

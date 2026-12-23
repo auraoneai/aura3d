@@ -53,6 +53,9 @@ remove?.();                                            // take the pass out of t
 `after-tonemap` (display-referred, `rgba8` target). `order` sorts passes that share an anchor. `enabled: false`
 keeps the pass registered and skips it.
 
+On a Display-P3 canvas (`output.outputColorSpace: "display-p3"`) an `after-tonemap` pass reads and writes P3-encoded
+colours, on WebGL2 and WebGPU alike.
+
 Cost: one full-screen draw and one pooled render target of the frame size per enabled pass.
 
 ### Texture uniforms

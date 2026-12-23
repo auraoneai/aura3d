@@ -4,6 +4,7 @@ import { DEFAULT_TEXTURED_UNLIT_SHADER_NAME } from "./ShaderLibraryCore";
 import { Sampler } from "./Sampler";
 import { Texture } from "./Texture";
 import { TextureBinding } from "./TextureBinding";
+import { isDisplayColor } from "./wideGamutColor";
 
 export interface TexturedUnlitMaterialOptions {
   readonly fog?: boolean;
@@ -101,8 +102,8 @@ function defaultTexturedUnlitInstanceMatrices(): Float32Array {
 }
 
 function validateColor(color: readonly [number, number, number, number]): void {
-  if (color.length !== 4 || color.some((channel) => channel < 0 || channel > 1 || !Number.isFinite(channel))) {
-    throw new Error("TexturedUnlitMaterial color must contain four finite values in [0, 1]");
+  if (color.length !== 4 || !isDisplayColor(color)) {
+    throw new Error("TexturedUnlitMaterial color must contain four finite values in the Rec. 2020 gamut");
   }
 }
 

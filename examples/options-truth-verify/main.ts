@@ -1,7 +1,7 @@
 /**
  * Options-truth verification route (gap rows 26, 31, 35, plus camera.roll from row 30).
  * Case ids: solar-sun, solar-practical, flipbook-atlas, flipbook-stagger, fog-noise(-off), smaa-compat(-half|-off),
- * camera-roll(-0).
+ * camera-roll(-0), wide-gamut (with `&gamut=p3` and `&post=grade,vignette,grain,smaa,fxaa,custom`).
  *
  *   /examples/options-truth-verify/index.html?case=<id>&backend=webgl2|webgpu
  *
@@ -14,6 +14,7 @@ import { buildSolarCase } from "./cases/solar";
 import { buildFlipbookCase } from "./cases/flipbook";
 import { buildFogNoiseCase } from "./cases/fog-noise";
 import { buildSmaaCase } from "./cases/smaa";
+import { buildWideGamutCase } from "./cases/wide-gamut";
 
 type CaseResult = { readonly scene: ReturnType<typeof scene>; readonly appOptions?: Partial<AuraCreateAppOptions> };
 
@@ -50,7 +51,8 @@ const CASES: Record<string, () => CaseResult | Promise<CaseResult>> = {
   "smaa-compat-half": () => buildSmaaCase("smaa-compat-half") as CaseResult,
   "smaa-compat-off": () => buildSmaaCase("smaa-compat-off") as CaseResult,
   "camera-roll-0": () => rollCase(0),
-  "camera-roll": () => rollCase(0.35)
+  "camera-roll": () => rollCase(0.35),
+  "wide-gamut": () => buildWideGamutCase(new URLSearchParams(location.search)) as CaseResult
 };
 
 async function main(): Promise<void> {

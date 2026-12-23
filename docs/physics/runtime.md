@@ -120,6 +120,7 @@ pnpm exec vitest run tests/unit/physics --reporter=dot
 
 ## Limits
 
-- CCD is opt-in and uses adaptive substeps; `timeOfImpact` sweeps finite world AABBs and ignores rotation and infinite planes.
+- CCD is opt-in and uses adaptive substeps; `timeOfImpact` sweeps finite world AABBs and ignores rotation and infinite planes. The fastest awake body and the smallest collider set the substep count for the whole world; `maxSubSteps` with `onSubstepLimit: "clamp"` bounds it.
+- A body moved with `setPosition()` and then put to `sleep()` stays asleep there, even while the contacts it left behind end; a moving body that touches it, or `wake()`, wakes it.
 - `mesh` and `heightfield` colliders are static-only.
 - Navigation and crowds are not in this package; they live in [@aura3d/navigation-recast](../../packages/navigation-recast/README.md).
