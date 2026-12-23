@@ -195,7 +195,6 @@ async function openStudio() {
     output: { toneMapping: "aces", exposure: 1.04, dither: true },
     diagnostics: false
   });
-  const releaseVsm = app.post?.addPostPass?.(studioVsm.postPass);
   const releaseAnamorphic = app.post?.addPostPass?.(createVesperStudioShaderSpecs().anamorphic);
   studioVsm.snapOrigin(initialEye, 0);
   function positionCamera() {
@@ -403,7 +402,6 @@ async function openStudio() {
   app.onRenderTermination?.(event => {
     if (event.state !== "disposed") return;
     lifetime.abort();
-    releaseVsm?.();
     releaseAnamorphic?.();
     studioAudio.dispose();
     clearTimeout(openingTimer);

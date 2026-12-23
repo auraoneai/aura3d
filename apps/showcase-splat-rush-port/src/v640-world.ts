@@ -32,6 +32,7 @@ import {
   type WorldRuntime,
   type WorldView
 } from "../../../examples/splat-rush-port/world";
+import { mountVsm } from "../../../examples/shared/vsm-node";
 
 export { TITLE_RAIL_SECONDS, hexLinear, type World, type WorldOptions, type WorldRuntime, type WorldView };
 
@@ -276,9 +277,9 @@ export function buildWorld(options: WorldOptions): World {
       const orbHandles: (AuraRuntimeNodeHandle | undefined)[] = orbIds.map((id) => app.nodes.get(id));
 
       try {
-        app.post?.addPostPass?.(vsm.postPass);
+        mountVsm(app, vsm);
       } catch {
-        /* route without post pipeline */
+        /* route without a node registry */
       }
 
       let shockActive = false;

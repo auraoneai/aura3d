@@ -31,6 +31,7 @@ import {
   type WorldOptions,
   type WorldRuntime
 } from "../../../examples/ninja-runner-port/world";
+import { mountVsm } from "../../../examples/shared/vsm-node";
 
 export { ACTOR_COUNT, loadActors, type ActorAssets, type World, type WorldOptions, type WorldRuntime };
 
@@ -365,9 +366,9 @@ export function buildWorld(options: WorldOptions): World {
       ribbonHandle?.setVisible(false);
       decoyHandle?.setVisible(false);
       try {
-        app.post?.addPostPass?.(vsm.postPass);
+        mountVsm(app, vsm);
       } catch {
-        /* route without post pipeline */
+        /* route without a node registry */
       }
 
       let shockActive = false;

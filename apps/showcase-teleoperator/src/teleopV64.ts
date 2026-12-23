@@ -6,7 +6,7 @@
  *  - `material.wetCarPaint`: rain-beaded teleop cruiser roof sensor-pod aerodynamic shroud
  *  - `material.wearLayer`: scuffed & oil-grimed SF curb aprons flanking the avenue verges
  *  - `effects.tireTrails`: dynamic rear-wheel tire roll & brake skidmarks (`geometry.dynamic` + `updateAttribute`)
- *  - `shadows.vsm`: 6-level directional Virtual Shadow Map post-pass + live `snapOrigin` snapping
+ *  - `shadows.vsm`: 6-level directional Virtual Shadow Map
  *  - `audio.acoustics`: SF urban corridor reverb & Doppler solver + gesture-unlocked Web Audio tail
  *  - `ai.navMesh`: SF grid intersection navigation mesh computing live curb-beacon pull-in routes
  *  - `text.gpu`: Slug layout + `reshape()` driving a forward-facing shared-atlas SDF `text3D` overhead gantry sign
@@ -29,6 +29,7 @@ import {
   type AuraSceneNode
 } from "@aura3d/engine";
 import { CURB_BEACON_X, INTERSECTION_STRIDE_Z, KERB_STOP_X, type AutopilotLevel, type WeatherPreset } from "./rules";
+import { mountVsm } from "../../../examples/shared/vsm-node";
 
 export const TELEOP_V64_IDS = {
   roofPod: "teleop-v64-wet-roof-pod",
@@ -353,7 +354,7 @@ export function createTeleopV64Controller(): TeleopV64Controller {
     activateTier1(app: AuraApp): void {
       if (!releaseVsmPass) {
         try {
-          releaseVsmPass = app.post?.addPostPass?.(vsm.postPass);
+          releaseVsmPass = mountVsm(app, vsm);
         } catch {
           releaseVsmPass = undefined;
         }

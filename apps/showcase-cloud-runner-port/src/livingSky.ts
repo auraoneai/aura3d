@@ -28,6 +28,7 @@ import {
   type AuraTransformSpec
 } from "@aura3d/engine";
 import { at, frameAt, type V3 } from "../../../examples/kid-goku-beyond-the-clouds-port/course";
+import { mountVsm } from "../../../examples/shared/vsm-node";
 
 const FLOCK_ID = "cumulus-v64-sky-flock";
 const BOLT_A_ID = "cumulus-v64-storm-bolt-a";
@@ -421,7 +422,7 @@ export function createCumulusLivingSky(): CumulusLivingSky {
       bubbleHandles = bubbleIds.map((id) => app.nodes.get(id));
       wingHandles = wingIds.map((id) => app.nodes.get(id));
       try {
-        releaseVsmPass = app.post?.addPostPass?.(vsm.postPass);
+        releaseVsmPass = mountVsm(app, vsm);
       } catch {
         releaseVsmPass = undefined;
       }

@@ -31,6 +31,7 @@ import {
 } from "@aura3d/engine";
 import { buildRoadSamples, frameAt, onRoad, type RoadSample } from "../../../examples/saiyan-snake-way-port/road";
 import { ROAD_LENGTH, type RunState } from "../../../examples/saiyan-snake-way-port/sim";
+import { mountVsm } from "../../../examples/shared/vsm-node";
 
 const EAGLES_ID = "serpent-v64-canyon-eagles";
 const BLOSSOMS_ID = "serpent-v64-mountain-blossoms";
@@ -421,7 +422,7 @@ export function createSerpentLivingCanyon(): SerpentLivingCanyon {
       // Hide legacy sky dome so `sky.stylised` drives crisp balanced painted clouds with zero z-fighting or orange washout.
       app.nodes.get("sky")?.setVisible(false);
       try {
-        releaseVsmPass = app.post?.addPostPass?.(vsm.postPass);
+        releaseVsmPass = mountVsm(app, vsm);
       } catch {
         releaseVsmPass = undefined;
       }

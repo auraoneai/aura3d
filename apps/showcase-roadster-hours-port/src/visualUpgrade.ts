@@ -30,6 +30,7 @@ import {
   type AuraTransformSpec
 } from "@aura3d/engine";
 import { SALTWIND_LOOK, type SaltwindLookRow, type SaltwindVariant } from "../../../examples/roadster-hours-port/art/look";
+import { mountVsm } from "../../../examples/shared/vsm-node";
 
 const WAVE2_SALTWIND_ASSETS = defineAuraAssets({
   saltwindSpyderBody: {
@@ -443,7 +444,7 @@ function mountWave2SaltwindUpgrades(app: AuraApp): () => void {
   });
   let releaseVsmPass: (() => void) | undefined;
   try {
-    releaseVsmPass = app.post?.addPostPass?.(vsm.postPass);
+    releaseVsmPass = mountVsm(app, vsm);
   } catch {
     releaseVsmPass = undefined;
   }

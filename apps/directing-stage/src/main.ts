@@ -313,7 +313,6 @@ async function boot() {
     output: { toneMapping: "aces", exposure: 1.04, dither: true },
     diagnostics: false
   });
-  const releaseVsm = app.post?.addPostPass?.(worldRuntime.vsm.postPass);
   worldRuntime.vsm.snapOrigin(camCurrent.pos, 0);
 
   function syncBackendBadge() {
@@ -514,7 +513,6 @@ async function boot() {
   syncBackendBadge();
   window.addEventListener("pagehide", () => {
     ac.abort();
-    releaseVsm?.();
     gorgeAudio.dispose();
     app.dispose();
   }, { once: true });
