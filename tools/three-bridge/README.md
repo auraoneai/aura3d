@@ -4,7 +4,7 @@ Agent guide: [docs/agents/three-bridge.md](../../docs/agents/three-bridge.md).
 
 `aura3d import-three` runs a structured three.js scene factory headless at build time, exports it with three's
 `GLTFExporter`, admits the GLB as a typed Aura3D asset, emits Aura3D source that references it, and writes a
-supported / approximated / unsupported report. Plan row: B1 in `docs/project/future-engine-work.md` section 4.
+supported / approximated / unsupported report. Plan row: B1 in `docs/archive/project/engine-work-5.2-to-6.5.1.md` section 4.
 Behaviour (input, physics, scoring, UI) stays native; the bridge only carries assets, lights, camera and output.
 
 Code: `packages/aura3d-cli/src/import-three/` (contract, headless shims, analysis, emitter, pipeline) and the
