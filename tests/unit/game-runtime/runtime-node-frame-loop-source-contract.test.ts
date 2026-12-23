@@ -56,10 +56,9 @@ describe("game runtime frame-loop and package source contracts", () => {
     //   native-worker-bundle.test.ts);
     // - the staged v5 entry public/v5.js (tests/unit/packaging/native-isolated-entrypoints.test.ts);
     // - repo-only example/app/template sources, which load for their side effects
-    //   (d6ce480b7, tests/unit/parity/side-effects-allowlist.test.ts);
-    // - the two modules `rendering/asset-runtime` loads for their setup (same parity test). Startup size limits still hold.
+    //   (d6ce480b7, tests/unit/parity/side-effects-allowlist.test.ts).
     for (const glob of rootPackage.sideEffects as readonly string[]) {
-      expect(glob, glob).toMatch(/^(\*\.css|\.\/(examples|apps|templates)\/\*\*|\.\/dist\/[a-z-]+\/(lanes\/\*\*\/\*\.js|public\/(index|v5)\.js|program\/ProgramGenerator\.js|atmosphere\/SkyBackgroundPass\.js|production-runtime\/materials\/PBRShaderFeatures\.js|agent-api\/.+\.js|(?:[a-z-]+\/)*[a-z0-9-]+\.worker(?:\.bundle)?\.js))$/);
+      expect(glob, glob).toMatch(/^(\*\.css|\.\/(examples|apps|templates)\/\*\*|\.\/dist\/[a-z-]+\/(lanes\/\*\*\/\*\.js|public\/(index|v5)\.js|program\/ProgramGenerator\.js|agent-api\/.+\.js|(?:[a-z-]+\/)*[a-z0-9-]+\.worker(?:\.bundle)?\.js))$/);
     }
     // PRD-15 §6.1: "." resolves to the explicit public surface entry.
     expect(publicRoot).toMatchObject({

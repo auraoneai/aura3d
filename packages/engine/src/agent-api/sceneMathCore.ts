@@ -54,6 +54,18 @@ const BASIC_NAMED_COLORS: Readonly<Record<string, number>> = {
   silver: 0xc0c0c0, navy: 0x000080, teal: 0x008080, olive: 0x808000, maroon: 0x800000
 };
 
+/** Every other CSS colour (the remaining names, `oklch()`), as the browser paints it on one pixel. */
+function paintedColor(input: string): Rgba | undefined {
+  const context = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(1, 1).getContext("2d") : null;
+  if (!context) return undefined;
+  // A canvas ignores a value it cannot parse and keeps the one it has.
+  context.fillStyle = "#010203";
+  context.fillStyle = input;
+  if (context.fillStyle === "#010203") return undefined;
+  context.fillRect(0, 0, 1, 1);
+  return [...context.getImageData(0, 0, 1, 1).data].map((byte) => byte / 255) as unknown as Rgba;
+}
+
 type Rgba = readonly [number, number, number, number];
 const clamp01 = (value: number): number => Math.max(0, Math.min(1, value));
 /** The channels of `count` packed bytes; three bytes are opaque. */
@@ -88,6 +100,8 @@ export function parseMinimalSrgb(color: string | number): Rgba {
     }
     if ([...rgb, alpha].every(Number.isFinite)) return [...rgb, alpha] as unknown as Rgba;
   }
+  const painted = paintedColor(input);
+  if (painted) return painted;
   throw createColorParseError(color);
 }
 

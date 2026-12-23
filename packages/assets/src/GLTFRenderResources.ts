@@ -24,7 +24,8 @@ import {
   isTexturedPbrTextureSlotShaderActive,
   DEFAULT_TEXTURED_PBR_SHADER_NAME,
   applyTextureBudget,
-  releaseTextureBudget
+  releaseTextureBudget,
+  ensureMaterialLobes
 } from "@aura3d/rendering/asset-runtime";
 import type {
   CameraFrameBounds,
@@ -597,6 +598,13 @@ function gltfResourceObjectId(value: object | undefined): number {
   return id;
 }
 
+/** Material extensions drawn by a physical lobe; the lobes load with the first file that uses one. */
+const LOBE_EXTENSIONS = [
+  "clearcoat", "sheen", "transmission", "diffuseTransmission", "volume", "ior", "specular", "anisotropy", "iridescence", "dispersion"
+] as const satisfies readonly (keyof GLTFMaterialAsset)[];
+const usesMaterialLobe = (material: GLTFMaterialAsset): boolean =>
+  LOBE_EXTENSIONS.some((extension) => material[extension] !== undefined) || (material.emissiveStrength ?? 1) !== 1;
+
 export async function createGLTFRenderResources(
   asset: GLTFAsset,
   options: GLTFRenderResourceOptions = {}
@@ -626,6 +634,7 @@ export async function createGLTFRenderResources(
       workerAssets.dracoModule, workerAssets.dracoWasm, workerAssets.meshoptModule]
   ];
   assertGLTFTextureBudgetDevice(textureBudgetDevice);
+  if (asset.materials.some(usesMaterialLobe)) await ensureMaterialLobes();
   const geometryLibrary = new Map<string, Geometry>();
   const tangentPaths = new Map<string, GLTFTangentPath>();
   const geometryUvSources = new Map<string, GLTFGeometryUvSources>();
