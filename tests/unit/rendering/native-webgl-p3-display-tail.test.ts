@@ -425,7 +425,20 @@ describe("WebGL P3 encoded display tails", () => {
   const custom: PostPassDescriptor = { id: "test.display", owner: "prd03", flag: "A3D_QR_POST", insertAt: "after-tonemap", space: "display",
     inputs: ["color"], fragment: { glsl: "void main() {}" }, gpuOnly: true };
   it.each([
-    ["custom display pass", { customPasses: [custom] }],
+    ["alone", {}],
+    ["with FXAA, vignette and grain", { antiAliasing: "fxaa", vignette: { intensity: 0.4 }, filmGrain: { intensity: 0.1 } }]
+  ] as const)("runs an after-tonemap custom pass on the encoded P3 surface (%s)", (_name, options) => {
+    const f = fixture();
+    try {
+      f.run({ ...options, customPasses: [custom], outputColorSpace: "display-p3" }, 1);
+      expect(f.device.getOutputColorSpaceNegotiation()).toMatchObject({ requested: "display-p3", active: "display-p3" });
+      expect(finalDraw(f.state.draws)?.colorSpace).toBe("display-p3");
+      expect(outputDraw(f.state.draws)?.source).toContain("#define OUTPUT_DISPLAY_P3");
+      expect(f.state.draws.some((draw) => draw.framebuffer !== null && draw.source.includes("void main() {}"))).toBe(true);
+    } finally { f.device.dispose(); }
+  });
+
+  it.each([
     ["upscale", { renderScale: 0.75 }]
   ] as const)("keeps unsupported %s combinations on an honestly reported sRGB fallback", (_name, options) => {
     const f = fixture();

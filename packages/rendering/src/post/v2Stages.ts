@@ -2438,8 +2438,8 @@ function snapshotDisplayStage(options: unknown, numeric: readonly string[], with
 /**
  * Snapshot the bounded display-P3 tail before any encoded P3 scratch is written. The admitted stages are gamut-agnostic
  * kernels on encoded display values (display vignette, film grain, SMAA, FXAA, pixelation, glitch, afterimage) plus a
- * user LUT, fetched on the sRGB re-encoding of each colour (`u_lutP3`). An upscale/RCAS pass, other native effects
- * and after-tonemap custom passes keep the sRGB fallback.
+ * user LUT, fetched on the sRGB re-encoding of each colour (`u_lutP3`). After-tonemap custom passes run on the encoded
+ * P3 values, as on WebGPU. An upscale/RCAS pass and other native effects keep the sRGB fallback.
  */
 /** Why a pipeline's LDR tail cannot run on an encoded Display-P3 surface, or undefined when it can. */
 export function p3DisplayTailBlocker(pipeline: PostPipelineOptions, token?: PostDiagnosticToken, postScopeId?: object): string | undefined {
@@ -2452,7 +2452,6 @@ export function p3DisplayTailBlocker(pipeline: PostPipelineOptions, token?: Post
   if (pipeline.nativeEffects !== undefined && !Array.isArray(pipeline.nativeEffects)) return "native-effects";
   const unadmitted = (pipeline.nativeEffects ?? []).find((effect) => effect.kind !== "pixelation" && effect.kind !== "glitch" && effect.kind !== "afterimage");
   if (unadmitted) return `native-effect:${unadmitted.kind}`;
-  if (mergedCustomPasses(pipeline, token, postScopeId).some(pass => pass.insertAt === "after-tonemap")) return "after-tonemap-custom-pass";
   return undefined;
 }
 
@@ -2539,7 +2538,6 @@ export function runV2LdrTail(
     throw new Error("POSTPROCESS_HISTORY_IDENTITY_REQUIRED");
   }
   const displayCustoms = sortCustomPassesAtAnchor(mergedCustomPasses(pipeline, diagnosticToken, frameContext?.scopeId), "after-tonemap");
-  if (p3 && displayCustoms.length) throw new RenderDeviceError("Display-P3 custom tail passes are not admitted", "OUTPUT_COLOR_SPACE_UNAVAILABLE");
   const rcas = (pipeline.renderScale ?? 1) < 1 ? 0.2 : 0;
   // GU47 E-C (EC-2): the user `.cube` LUT, uploaded once per source.
   const lut = displayLutBinding(host, state, pipeline.lut, diagnosticToken);
@@ -2660,7 +2658,14 @@ export function runV2LdrTail(
   const tailLinZLease = displayCustomLinearDepth(host, state, scratch, displayCustoms, frameContext, w, h);
   const tailLinZ = tailLinZLease?.target;
   for (const pass of displayCustoms) {
+    if (p3) host.device.assertEncodedDisplayTarget(current);
     const out = runCustomPass(host, state, scratch, pass, current, tailLinZ ? { linZ: tailLinZ } : {}, null, frameContext);
+    if (p3) {
+      // A pass runs app code: the encoded surface and the P3 canvas must still be the ones this frame started with.
+      assertEncodedDisplaySurfaceWritten(encodedSurface!, host.device, ldr);
+      host.device.assertDisplayOutputScope("display-p3");
+      if (out) host.device.assertEncodedDisplayTarget(out.target);
+    }
     if (out) replaceCurrent(out.target, out);
   }
   scratch.release(tailLinZLease);
