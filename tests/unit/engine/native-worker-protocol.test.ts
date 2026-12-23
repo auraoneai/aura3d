@@ -1,3 +1,4 @@
+import type { WorkerAppRendererOptions } from "../../../packages/engine/src/agent-api/app/workerInternalProtocol.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createWorkerRenderer, createWorkerRendererOrFallback, installWorkerRenderer, workerRendererUrl } from "../../../packages/engine/src/agent-api/app/workerRuntime.js";
 import { createWorkerRendererWorker } from "../../../packages/engine/src/agent-api/app/workerFactory.js";
@@ -249,7 +250,7 @@ describe("worker-owned rendering protocol", () => {
     production.mount.mockReset().mockResolvedValue(appRenderer(log, scene));
     installWorkerRenderer(endpoint(remote));
     const app = createWorkerRenderer({ canvas: new Canvas() as unknown as HTMLCanvasElement, worker: worker(host), scene, renderer: { backend: "webgpu" },
-      app: { renderer: { backend: "webgpu" }, strict: true, pixelRatio: 1.5 }, assets: { decoders: { basePath: "/nested/codecs/" } }, autoStart: false, bridgeEvents: false });
+      app: { renderer: { backend: "webgpu" }, strict: true, pixelRatio: 1.5 }, assets: { decoders: { basePath: "/nested/codecs/" } }, autoStart: false, bridgeEvents: false } as WorkerAppRendererOptions);
     await app.ready;
     expect(production.mount).toHaveBeenCalledOnce();
     const [canvas, mountedScene, options, signal] = production.mount.mock.calls[0];

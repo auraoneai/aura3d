@@ -1,4 +1,5 @@
 import { timedPass } from "./webgpu/PassTimestamps";
+import { borrowsTaaResult, withBorrowedTaaResult } from "./renderer/callOptions";
 import { installWebGPUDebugAids, type WebGPUDebugAids, type WebGPUDebugAidsOptions, type WebGPUDebugNativeDevice } from "./webgpu/DebugAids";
 import { PassSurfaces, deviceCapabilities, type DeviceCapabilities } from "./DeviceRuntime";
 import { CUSTOM_TONE_WGSL } from "./shaders/CustomToneCurve";
@@ -7769,7 +7770,8 @@ export class WebGPUDevice implements RenderDevice {
         if (!inputs.v2 || options.passes.some(pass => pass.name === "taa")) {
           throw new RenderDeviceError("Native TAA needs one v2 resolve per frame", "WEBGPU_TAA_INPUTS_REQUIRED");
         }
-        const resolved = this.executeWebGPUTaa(current, inputs, { source, cameraMotion }, true);
+        const taaSource = current;
+        const resolved = withBorrowedTaaResult(this, () => this.executeWebGPUTaa(taaSource, inputs, { source, cameraMotion }));
         // The view owns its history: read it, never release it with the chain's own targets.
         if (resolved === inputs.historyOutput) current = resolved; else track(resolved);
         recordPostStage("S5:taa", diagnosticToken);
@@ -8741,7 +8743,7 @@ export class WebGPUDevice implements RenderDevice {
    * bilinear-history resolve; omitted or `"full"` runs the full 3x3 / Catmull-Rom resolve.
    */
   executeWebGPUTaa(source: RenderTarget, options: WebGPUTemporalInputs,
-    guide?: { source: RenderTarget; cameraMotion: WebGPUMotionBlurRequest }, borrowResolved = false): RenderTarget {
+    guide?: { source: RenderTarget; cameraMotion: WebGPUMotionBlurRequest }): RenderTarget {
     this.assertAlive();
     if (options.v2) {
       validateWebGPUTemporalInputs(source, options);
@@ -8782,7 +8784,7 @@ export class WebGPUDevice implements RenderDevice {
       const outWidth = historyOut.width, outHeight = historyOut.height;
       const outFormat = src.colorTexture.format === "rgba32f" ? "rgba32f" : src.colorTexture.format === "rgba8" ? "rgba8" : "rgba16f";
       // At one size and format the copy pass would only repeat the history: a chain that borrows reads it directly.
-      const borrowed = borrowResolved && historyOut.colorTexture.format === outFormat;
+      const borrowed = borrowsTaaResult(this) && historyOut.colorTexture.format === outFormat;
       const out = borrowed ? options.historyOutput
         : this.transientPostTarget({ width: outWidth, height: outHeight, format: outFormat, depth: false, label: "a3d-webgpu-taa-v2-color" });
       try {
@@ -13415,12 +13417,12 @@ fn fs_mipmap_blit(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
 
   /**
    * Upload the full chain on each revision; no generated CPU data is retained.
-   * Missing levels are filtered on the GPU where the device has render passes,
-   * and in script otherwise and for small textures.
    * Filtering is synchronous, so cancellation is observed between levels and
    * immediately after a queue callback, rather than during a pixel loop.
    */
   private writeNativeGeneratedDataMipmaps(texture: Texture, native: WebGPUTextureLike, mipLevelCount: number, assertCurrent: () => void): boolean {
+    // Missing levels are filtered on the GPU where the device has render passes, and in script otherwise and for small
+    // textures.
     const write = this.device.queue.writeTexture;
     if (!write) return false;
     const colorSpace = texture.colorSpace;

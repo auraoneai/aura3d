@@ -52,7 +52,6 @@ A patch release that fixes missing effects, freezes and black frames. No API cha
 
 - `vite build` with `auraDecodersPlugin()`, which every template uses, needs about 225 to 500 MB less memory.
 - New in `@aura3d/rendering`: `ensureMaterialLobes()` and `prepareProbeSky()`.
-- `app.effects.decal` accepts `texture`, `fade` and `fadeOut`.
 - `aura3d import-three` keeps the three.js look in new scenes. For a scene generated earlier, add the `effects` option by hand.
 - `aura3d info` lists the real options of `material.carPaint`.
 

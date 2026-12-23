@@ -102,7 +102,7 @@ describe("live canvas textures across the worker boundary", () => {
       mirror.drain();
 
       const revision = workerTexture.revision;
-      await app.patch!(ops);
+      await app.patch!(ops as Parameters<NonNullable<typeof app.patch>>[0]);
       expect([...(workerTexture.source as unknown as FakeCanvas).pixels]).toEqual([1, 2, 3, 255, 4, 5, 6, 255]);
       expect(workerTexture.revision).toBeGreaterThan(revision);
       // A size change is rejected (the worker texture keeps its allocation).

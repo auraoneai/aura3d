@@ -70,7 +70,7 @@ describe("scene data for a render worker", () => {
     const lut = texture.data({ width: 4, height: 2, data: new Uint8Array(32).fill(7) });
     const output = { lut: { texture: lut, intensity: 0.5 } };
     const init = posted(scene().add(primitives.box()).toJSON(), { renderer: { output }, app: { output } });
-    const hydrated = hydrateWorkerPatchArgs([init.app], new Set());
+    const hydrated = hydrateWorkerPatchArgs([(init as { readonly app?: unknown }).app], new Set());
     expect(hydrated.created.size).toBe(1);
     expect([...[...hydrated.created][0]!.texture.data as Uint8Array]).toEqual(Array(32).fill(7));
   });

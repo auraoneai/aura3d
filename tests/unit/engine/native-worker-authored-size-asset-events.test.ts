@@ -1,3 +1,4 @@
+import type { TexturedDecalOptions } from "../../../packages/engine/src/agent-api/vfx/decalOptions.js";
 import { describe, expect, it, vi } from "vitest";
 import { forwardAuthoredCanvasSize } from "../../../packages/engine/src/agent-api/app/canvas.js";
 import { collectWorkerRendererGlobals, createWorkerRenderer, hydrateWorkerPatchArgs, installWorkerRenderer, installWorkerRendererGlobals, snapshotWorkerPatchArgs } from "../../../packages/engine/src/agent-api/app/workerRuntime.js";
@@ -322,7 +323,7 @@ describe("worker app.effects", () => {
     expect(second.calls.at(-1)).toBe("stop:trail");
     expect(host.liveCount).toBe(1);
 
-    host.decal({ position: [0, 0, 0], normal: [0, 1, 0] }, { size: 2, lifetime: 20, fadeOut: 5, texture: { type: "texture", url: "blob:https://x/tag" } as never });
+    host.decal({ position: [0, 0, 0], normal: [0, 1, 0] }, { size: 2, lifetime: 20, fadeOut: 5, texture: { type: "texture", url: "blob:https://x/tag" } as never } as TexturedDecalOptions);
     expect(ops.at(-1)).toEqual(["effects.decal", [3, { position: [0, 0, 0], normal: [0, 1, 0] }, { size: 2, lifetime: 20, fadeOut: 5, texture: "blob:https://x/tag" }]]);
   });
 });

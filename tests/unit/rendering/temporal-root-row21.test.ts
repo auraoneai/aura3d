@@ -8,6 +8,7 @@
  *  - motion blur and TAA spec -> pipeline uniforms;
  *  - diagnostics report TAA / motion blur from the executed stage trace, on both backends.
  */
+import { withoutReactiveMotion } from "../../../packages/rendering/src/renderer/callOptions";
 import { motionSceneDepth } from "../../../packages/rendering/src/renderer/motionSceneDepth";
 import { afterEach, describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
@@ -215,14 +216,14 @@ describe("row 21: per-object velocity for every geometry kind", () => {
     const vp = mul(projection, translate(0, 0, -5));
     const options = (frameId: number) => ({ viewId: "v", frameId, motion: "renderer" as const, projection, depthNear: 0.25, deferMotion: true });
     try {
-      owner.renderDeferredMotion(owner.prepare(device, 8, 8, contentKinds(1, shared), vp, options(1)).velocity, undefined, false);
+      withoutReactiveMotion(owner, () => owner.renderDeferredMotion(owner.prepare(device, 8, 8, contentKinds(1, shared), vp, options(1)).velocity, undefined));
       owner.commit("v", 1);
       const items = contentKinds(2, shared);
       const second = owner.prepare(device, 8, 8, items, vp, options(2));
       const targets: unknown[] = [];
       const set = device.setRenderTarget.bind(device);
       device.setRenderTarget = (target) => { targets.push(target); return set(target); };
-      owner.renderDeferredMotion(second.velocity, undefined, false);
+      withoutReactiveMotion(owner, () => owner.renderDeferredMotion(second.velocity, undefined));
       expect(targets).toContain(second.velocity);
       expect(targets).not.toContain(second.v2!.reactive);
       const materials = (owner as unknown as { views: Map<unknown, { materials: Material[] }> }).views.get("v")!.materials;
