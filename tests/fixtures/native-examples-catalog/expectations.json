@@ -1452,7 +1452,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/app/createAuraAppCore.ts",
-          "sha256": "8f1ab6c4b23fed5733dde89f5b5d57bff7ae935e9db51083d4843acb8b5fc4a3"
+          "sha256": "ae6fc7d25d378a6bb1e0d71369f59ac058f10cb9a8f21a626a79bd40a22aa161"
         },
         {
           "path": "packages/engine/src/agent-api/app/runtimeNodes.ts",
@@ -2928,7 +2928,7 @@
         },
         {
           "path": "apps/showcase-slingshot-siege/src/game/sim.ts",
-          "sha256": "7d703ea2fdf01f72277ebe9edbc055e8b74ff180d00c69d1b865ac600dc29e93"
+          "sha256": "2be226e299c8e6d7a0c4eda4de1f99f51716f5a10329f3b45be27877951dfe70"
         },
         {
           "path": "apps/showcase-slingshot-siege/src/game/presentation.ts",
@@ -4075,7 +4075,7 @@
       },
       "source": {
         "path": "examples/last-train-port/main.ts",
-        "sha256": "279d573e266d99f38004de72909f3d32eb9596f52b13dcaa2ff2901489608127"
+        "sha256": "94f715911be46bb85bdee1eb83e9077a197940f3200378a4ceb2d144c2cc6971"
       },
       "sourceDependencies": [
         {
@@ -4084,7 +4084,7 @@
         },
         {
           "path": "examples/last-train-port/world.ts",
-          "sha256": "324d4d064324852c15ab9c81399bfac55e7bc5f2e22b31bba28d9027e79a24eb"
+          "sha256": "9abaefd557d87ce2991797ded59567486d3c46e22c5a2f1d1bccf7d082589c1d"
         },
         {
           "path": "examples/last-train-port/sim.ts",
@@ -4180,11 +4180,11 @@
         },
         {
           "path": "examples/last-train-port/main.ts",
-          "sha256": "279d573e266d99f38004de72909f3d32eb9596f52b13dcaa2ff2901489608127"
+          "sha256": "94f715911be46bb85bdee1eb83e9077a197940f3200378a4ceb2d144c2cc6971"
         },
         {
           "path": "examples/last-train-port/world.ts",
-          "sha256": "324d4d064324852c15ab9c81399bfac55e7bc5f2e22b31bba28d9027e79a24eb"
+          "sha256": "9abaefd557d87ce2991797ded59567486d3c46e22c5a2f1d1bccf7d082589c1d"
         },
         {
           "path": "examples/last-train-port/sim.ts",
@@ -7017,7 +7017,7 @@
       },
       "source": {
         "path": "apps/showcase-ramayan/src/main.ts",
-        "sha256": "2400908c4932def0597fd69628b0c0c14ac0e052ede62263f0bad0196de64d9a"
+        "sha256": "31d95f25bb954e507e5bc6feb46bc9cb4a146544cb0ffe8f1d523618339ddc8c"
       },
       "sourceDependencies": [
         {
@@ -7093,7 +7093,7 @@
       },
       "source": {
         "path": "apps/showcase-tidebound/src/main.ts",
-        "sha256": "92d433266039546ce5be87fdc50d28da59f15f813ce2dd452db92e43d341d567"
+        "sha256": "2e52e3162aaf50215fc9b0e42647680f8e288a5efd3721bc2c4c1acf645f6aba"
       },
       "sourceDependencies": [
         {
