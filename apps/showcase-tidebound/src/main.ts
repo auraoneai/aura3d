@@ -106,8 +106,8 @@ const hud = mountTideboundHud({
 });
 
 const lookOptions = looks.appOptions("outdoor-day");
-// WebGL2 by default: WebGPU can take over a minute to become ready here with the frame cap off (2026-12-23). ?backend=webgpu tries it.
-const { renderer, output, worker } = labAppOptions(parseLabFlags(location.search), { createWorker: createWorkerRendererWorker });
+// WebGPU by default (real-GPU check 2026-12-23: same picture, frames about 19% shorter than on WebGL2, ready as fast); ?backend=webgl2 opts out.
+const { renderer, output, worker } = labAppOptions(parseLabFlags(location.search), { backend: "auto", createWorker: createWorkerRendererWorker });
 const game = createGame({
   id: "tidebound",
   target: "#app",

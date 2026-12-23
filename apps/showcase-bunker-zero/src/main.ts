@@ -1238,7 +1238,8 @@ const targetPixelRatio =
   typeof window !== "undefined"
     ? Math.min(window.devicePixelRatio || 1, (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches) ? 1.35 : 2)
     : 1;
-const labOptions = labAppOptions(readLabFlags(), { backend: "auto", createWorker: createWorkerRendererWorker });
+// WebGL2 by default: WebGPU ran at 0.66 of its frame rate here (real GPU, 2026-12-23), under the 0.92 rule. ?backend=webgpu tries it.
+const labOptions = labAppOptions(readLabFlags(), { createWorker: createWorkerRendererWorker });
 const mg = createGame({
   id: "showcase-bunker-zero",
   target: "#app",
