@@ -27,15 +27,30 @@ function allowlist(root: string): readonly AllowEntry[] {
   return (JSON.parse(readFileSync(p, "utf8")) as AllowEntry[]).filter((e) => e.rule === "unique-ownership" && (!e.expires || e.expires >= today));
 }
 
+/** `loaders.load` of `export const load = (() => loaders.load)()`: a direct reference that bundlers may drop when unused. */
+function readOnce(decl: ts.VariableDeclaration): ts.Expression | undefined {
+  const call = decl.initializer;
+  if (!(decl.parent.flags & ts.NodeFlags.Const) || !call || !ts.isCallExpression(call) || call.arguments.length) return;
+  const read = ts.isParenthesizedExpression(call.expression) ? call.expression.expression : call.expression;
+  return ts.isArrowFunction(read) && !read.parameters.length && !read.modifiers?.length && ts.isPropertyAccessExpression(read.body) ? read.body : undefined;
+}
+
 // 6.0 exports the loader namespaces on assets, then adds authoring operations
 // on engine. Resolve direct references only. A wrapper, even one with an
 // identical signature, owns a different implementation.
 function referencedValue(checker: ts.TypeChecker, decl: ts.Declaration): ts.Declaration | undefined {
   const rhs = ts.isPropertyAssignment(decl) ? decl.initializer
+    : ts.isVariableDeclaration(decl) ? readOnce(decl)
     : ts.isPropertyAccessExpression(decl) && ts.isBinaryExpression(decl.parent)
       && decl.parent.left === decl && decl.parent.operatorToken.kind === ts.SyntaxKind.EqualsToken
       ? decl.parent.right : undefined;
   if (!rhs || !(ts.isIdentifier(rhs) || ts.isPropertyAccessExpression(rhs))) return;
+  if (ts.isVariableDeclaration(decl) && ts.isPropertyAccessExpression(rhs)) {
+    // The namespace may itself be an identity alias with declared types (assets `shims/jsonLoaders.ts`).
+    const named = checker.getSymbolAtLocation(rhs.expression);
+    const owner = named && throughIdentityAliases(checker, named.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(named) : named);
+    return owner?.valueDeclaration && checker.getTypeOfSymbolAtLocation(owner, owner.valueDeclaration).getProperty(rhs.name.text)?.valueDeclaration;
+  }
   const symbol = checker.getSymbolAtLocation(rhs);
   if (!symbol) return;
   return (symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol).valueDeclaration;
