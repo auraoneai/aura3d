@@ -10,6 +10,17 @@ A patch release: no API changes incompatibly and no default changes. Upgrade not
 
 <!-- LANES: speed, feature cost, visuals -->
 
+### Effects and world
+
+- `effects.tornado` has twisted strands, a ragged top and a dust skirt that meets the ground and objects. In a close-up test scene it takes about half the frame time.
+- Fixed: a tornado without a runtime id stood at twice its `position`.
+- `surfaces.reflection({ kind: "water-refraction" })` shows natural ripples and moving light on the bed instead of a steep checker pattern.
+- `world.waterfallVolumetric` no longer shows a crosshatch.
+
+### Assets
+
+- Five Kenney library models include their textures, and `assets resolve` copies the texture files a library model keeps beside it.
+
 ### Packages and licences
 
 - `@aura3d/assets` no longer loads the whole renderer. An app that imports it next to `@aura3d/engine` needs about 400 MB less memory to build.

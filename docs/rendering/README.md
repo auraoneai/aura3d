@@ -581,7 +581,7 @@ and chains to `app.post.addChain(...)`. Reference: [postprocess options and evid
 | `effects.rain` | node | Rain particle effect. |
 | `effects.snow` | node | Snow particle effect. |
 | `effects.lightning` | node | Seeded branching lightning bolts with sheet flash and a light curve. |
-| `effects.tornado` | node | Raymarched tornado funnel with dust skirt and orbiting debris; `.handle.sampleVortexForce(...)` pulls gameplay objects. |
+| `effects.tornado` | node | Raymarched tornado: twisted funnel, ragged top, a dust skirt that settles on the ground and around objects, and orbiting debris. It stands at `position`; `.handle.sampleVortexForce(...)` pulls gameplay objects. |
 | `effects.spell` | node | Procedural elemental spell VFX by kind. |
 | `effects.bladeSlash` | node | Swept blade-slash ribbon. |
 | `effects.cloth` | node | Cloth simulation (`net`, `cape`, `flag`, `sail`) that steps with the app and collides with its physics colliders. |
@@ -626,7 +626,7 @@ export const app = createAuraApp("#app", {
 | `world.water` | node | Water surface: Sierra spectrum by default, `oceanFFT`, `stylized` or `classic` modes. |
 | `world.waterNextGen` | node | Next-generation water builder behind `world.water` (`oceanFFT` on WebGPU, `stylized`). |
 | `world.underwater` | node | Underwater biome: water surface seen from below, kelp, bubbles, plankton, fish, mantas and a caustic seabed. |
-| `world.waterfallVolumetric` | node | Raymarched backlit waterfall with foam and spray. |
+| `world.waterfallVolumetric` | node | Raymarched backlit waterfall with falling strands, foam and spray. |
 | `world.clouds` | node | Volumetric cloud layer with ground shadows and light shafts ([physical sky and clouds](#physical-sky-and-clouds)). |
 | `world.scatter` | node | Deterministic scatter over a surface, drawn as instanced models. |
 | `world.grass` | node | GPU-generated grass field on terrain or a `heightAt` function. |
@@ -714,7 +714,7 @@ Capture size and rate of `surfaces.reflection` follow the quality tier; `REFLECT
 | --- | --- |
 | `surfaces.mirror` | Horizontal planar mirror sampling a live reflection target (three.js `Reflector`). |
 | `surfaces.glass` | Vertical refracting glass pane that captures its background each frame (three.js `Refractor`). |
-| `surfaces.reflection` | Live reflection surface by `kind`: `planar-reflector`, `refractor-glass` (ripples, blur, thickness absorption) or `water-refraction` (reflection plus depth-based absorption). Reflections include shadows. |
+| `surfaces.reflection` | Live reflection surface by `kind`: `planar-reflector`, `refractor-glass` (ripples, blur, thickness absorption) or `water-refraction` (reflection, depth-based absorption, ripples that bend the view of the bed, and moving light on it). Reflections include shadows. |
 | `surfaces.wetPavement` | Same as `material.wetPavement`: wet street with puddles and rain ripples. |
 | `surfaces.wetCarPaint` | Same as `material.wetCarPaint`: wet clearcoat car paint with rain beads. |
 | `surfaces.wiperGlass` | Same as `material.wiperGlass`: rainy windscreen with wiper arcs. |
