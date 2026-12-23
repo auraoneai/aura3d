@@ -14,7 +14,7 @@ const reps = opt("--reps", "1,2,3").split(",").map(Number);
 const tasks = opt("--tasks", "101,102,104,106,109");
 const cap = Number(opt("--cap", 108));
 const prefix = opt("--prefix", "e1-652");
-const evidence = resolve(REPO, "evidence/agent-eval-c1");
+const evidence = resolve(REPO, process.env.AGENT_EVAL_EVIDENCE ?? "evidence/agent-eval-c1");
 
 export const ARMS = {
   [`${prefix}-base`]: { AGENT_EVAL_RENDER_DESC: "summary" },

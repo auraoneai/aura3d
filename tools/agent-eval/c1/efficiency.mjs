@@ -18,7 +18,7 @@ const taskIds = opt("--tasks", "101,104,109").split(",").map(Number);
 const out = resolve(REPO, opt("--out", "tests/reports/benchmark-c1/EFFICIENCY.md"));
 const notes = opt("--notes", null);
 const tasks = Object.fromEntries(loadTasks().tasks.map((t) => [t.id, t]));
-const dir = (b) => resolve(REPO, "evidence/agent-eval-c1", b);
+const dir = (b) => resolve(REPO, process.env.AGENT_EVAL_EVIDENCE ?? "evidence/agent-eval-c1", b);
 const readJson = (f, d = null) => (existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : d);
 
 function toolCounts(transcript) {
