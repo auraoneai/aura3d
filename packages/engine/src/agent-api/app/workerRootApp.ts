@@ -24,8 +24,8 @@ import { AURA_APP_CANVAS } from "./screenshot.js";
 import { labelLayerViewport } from "../WorldLabelRenderer.js";
 import { loadLabelBurnIn, prefetchLabelBurnIn } from "../lazy/labelBurnIn.js";
 import { normalizeCreateAppRendererOptions, resolveBackendOptions, resolveDrawingPathOptions } from "./rendererOptions.js";
-import { AuraWorkerError, createWorkerRenderer, measureWorkerCanvas, readWorkerCanvasCssSize, supportsWorkerRendering, validateWorkerSceneGroups, workerCanvasTransferAttempted } from "./workerRuntime.js";
-import type { AuraWorkerFrameResult, AuraWorkerHostEndpoint, AuraWorkerInput, AuraWorkerNodePatchOp, AuraWorkerRenderFlags } from "./workerProtocol.js";
+import { AuraWorkerError, collectWorkerTextureIds, createWorkerRenderer, snapshotWorkerPatchArgs, measureWorkerCanvas, readWorkerCanvasCssSize, supportsWorkerRendering, validateWorkerSceneGroups, workerCanvasTransferAttempted } from "./workerRuntime.js";
+import type { AuraWorkerFrameResult, AuraWorkerHostEndpoint, AuraWorkerInput, AuraWorkerAppOptions, AuraWorkerNodePatchOp, AuraWorkerRenderFlags } from "./workerProtocol.js";
 import { coalesceKey, type AuraWorkerAppCall } from "./workerPatch.js";
 import { isCoarsePointerDevice } from "../platform.js";
 import { normalizeOutputToneMapping } from "./toneMappingNames.js";
@@ -35,14 +35,15 @@ import { StubLightingRuntime, type AuraLightingRuntime } from "../../contracts/l
 import { createWorkerHostChains } from "./workerPostChains.js";
 import { createWorkerHostEffects } from "./workerEffects.js";
 import { builtInEffectPresets } from "../vfx/effects-api.js";
+import { validateRootPerformanceQuality } from "../RootRuntimeSupport.js";
 import { createWorkerNodeMirror, type AuraWorkerNodeMirror } from "./workerNodes.js";
 import { qrFlagsWithAnimationMixer, resolveQrFlags } from "../../contracts/flags.js";
 import { appExtensionsAll } from "../../contracts/app.js";
 import { collectGameRuntimeEvidence } from "../GameEvidence.js";
 import { watchReadyStall } from "./readyStallWarning.js";
 
-/** App extensions that only need app.onFrame, app.nodes and app.scene, so they run on the host of a worker app. */
-const WORKER_HOST_EXTENSIONS = new Set(["camera", "time"]);
+/** App extensions that work from app.onFrame, the node handles and app.scene, so they run on the page of a worker app. */
+const WORKER_HOST_EXTENSIONS = new Set(["camera", "time", "feel", "world"]);
 
 type ReadyBackend = "webgl2" | "webgpu";
 
@@ -97,17 +98,9 @@ function validateWorkerOptions(options: AuraCreateAppOptions): void {
   if (worker.disposeTimeoutMs !== undefined && (!Number.isFinite(worker.disposeTimeoutMs) || worker.disposeTimeoutMs < 0 || worker.disposeTimeoutMs > 2_147_483_647)) {
     throw new AuraWorkerError("worker.disposeTimeoutMs must be within the timer range.", "invalid-worker-option");
   }
-  // qualityRebuild flags and the animation mixer are mirrored to the worker
-  // renderer; camera runs host-side (K3); onAssetProgress/onAssetError are
-  // forwarded from the worker (5.4). The rest stays main-thread only.
-  const unsupportedOptions = [
-    "physics", "performanceQuality", "quality", "preserveDrawingBuffer",
-    "lighting", "formatRegistry", "accessibility", "strict",
-    "onDegradation", "compat", "loop"
-  ] as const;
-  for (const key of unsupportedOptions) {
-    // quality: "auto" is the default pipeline selection, which the worker renderer already uses.
-    if (key === "quality" && options.quality === "auto") continue;
+  // The worker mounts the same app with these options (workerRenderApp.ts); a format registry holds functions, and an
+  // XR session belongs to the page.
+  for (const key of ["physics", "formatRegistry", "xr"] as const) {
     if (options[key] !== undefined) unsupported(`options.${key}`, "Use the main-thread renderer for this option.");
   }
   const diagnosticsOption = options.diagnostics as unknown;
@@ -186,6 +179,14 @@ function cloneCameraValue<T>(value: T, depth = 0): T {
 
 function cloneCameraSpec(camera: AuraCameraSpec | undefined): AuraCameraSpec | undefined {
   return camera ? cloneCameraValue(camera) : undefined;
+}
+
+/** The options the worker's app mounts with. Everything else runs on the page or is sent separately. */
+const WORKER_APP_OPTIONS = ["output", "quality", "performanceQuality", "effects", "lighting", "pixelRatio", "resize", "strict", "compat", "plainLook", "preserveDrawingBuffer", "accessibility"] as const;
+function workerAppOptions(options: AuraCreateAppOptions): AuraWorkerAppOptions {
+  const picked: Record<string, unknown> = {};
+  for (const key of ["renderer", ...WORKER_APP_OPTIONS] as const) if (options[key] !== undefined) picked[key] = options[key];
+  return picked as AuraWorkerAppOptions;
 }
 
 const MAX_PATCHES_IN_FLIGHT = 2;
@@ -441,7 +442,7 @@ export function createWorkerRootApp(
   try {
     const hostCoarsePointer = isCoarsePointerDevice();
     worker = createWorkerRenderer({
-      canvas, worker: endpoint, scene: snapshot, renderer: rendererOptions, assets: options.assets, ...(renderFlags ? { flags: renderFlags } : {}),
+      canvas, worker: endpoint, scene: snapshot, renderer: rendererOptions, assets: options.assets, app: workerAppOptions(options), ...(renderFlags ? { flags: renderFlags } : {}),
       ...(hostCoarsePointer ? { coarsePointer: true } : {}),
       autoStart: options.autoStart, resize: options.resize, size: measureSize(), measureSize,
       disposeTimeoutMs: workerOptions?.disposeTimeoutMs,
@@ -493,6 +494,11 @@ export function createWorkerRootApp(
       appLoading,
       ...(options.onAssetProgress ? { onAssetProgress: options.onAssetProgress } : {}),
       ...(options.onAssetError ? { onAssetError: options.onAssetError } : {}),
+      onDegradation(degradation) {
+        const text = `[${degradation.code}] ${degradation.message}`;
+        if (!diagnostics.warnings.includes(text)) diagnostics.warnings.push(text);
+        options.onDegradation?.(degradation);
+      },
       onInput: (input) => {
         if (!disposed) inputSnapshot = { pointers: input.pointers.map((pointer) => ({ ...pointer })), keys: [...input.keys], timestamp: input.timestamp };
       }
@@ -610,6 +616,7 @@ export function createWorkerRootApp(
   // 5.4: app-level calls (setOutput, post.setEffect/setEffectEnabled) ride the patch stream after the node ops.
   // They are not scene-scoped, so a scene replacement keeps them.
   let appOps: AuraWorkerNodePatchOp[] = [];
+  const appTextureIds = collectWorkerTextureIds(workerAppOptions(options));
   const syncCameraIntoMirror = (): void => {
     const currentCamera = mirror.scene.camera;
     if (!cameraValuesEqual(currentCamera, sentCamera)) {
@@ -619,7 +626,8 @@ export function createWorkerRootApp(
   };
   const queueAppCall = (call: AuraWorkerAppCall, args: readonly unknown[]): void => {
     if (disposed) return;
-    const op: AuraWorkerNodePatchOp = { app: call, args: structuredClone(args) };
+    // Textures in app calls (an output LUT, an environment) outlive the scene, so they are known apart from its own.
+    const op: AuraWorkerNodePatchOp = { app: call, args: structuredClone(snapshotWorkerPatchArgs(args, appTextureIds)) };
     const key = coalesceKey(op);
     if (key !== undefined) {
       for (let i = appOps.length - 1; i >= 0; i -= 1) {
@@ -825,7 +833,7 @@ export function createWorkerRootApp(
         if (!disposed && serial === sceneSerial) { mountPending = false; if (!failure) reportFailure(error); }
       });
     },
-    setPerformanceQuality(): never { return unsupported("app.setPerformanceQuality", "Select renderer options before creating the worker."); },
+    setPerformanceQuality(settings) { queueAppCall("setPerformanceQuality", [validateRootPerformanceQuality(settings)]); },
     // 5.4: output and runtime post controls are replayed in the worker (between frames, like node patches).
     setOutput(output) {
       const patch = { ...normalizeOutputToneMapping(output, "app.setOutput") };

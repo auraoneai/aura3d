@@ -3,6 +3,7 @@
  * worker. Kept free of registry/query imports so the worker entry stays small.
  */
 import type { AuraRuntimeNodeRegistry, AuraSceneNode, AuraSceneSnapshot } from "../nodes/types.js";
+import { withShapedText } from "../nodes/text3d.js";
 import { AuraWorkerError } from "./workerError.js";
 import { nodeHandleExtensionsAll } from "../../contracts/runtimeNodes.js";
 import { batchedStateFor, type BatchedMeshStateSnapshot } from "../nodes/batchedState.js";
@@ -43,6 +44,10 @@ export type AuraWorkerNodePatchOp =
   | { readonly batched: string; readonly state: BatchedMeshStateSnapshot }
   /** 5.4: an app-level runtime control replayed in the worker (see {@link WORKER_APP_CALLS}). */
   | { readonly app: AuraWorkerAppCall; readonly args: readonly unknown[] }
+  /** 6.5.2: uniform values the page wrote in place on a custom material of the scene (`forceField.hit()`). */
+  | { readonly uniforms: number; readonly values: Readonly<Record<string, unknown>> }
+  /** 6.5.2: a call on a world builder's handle (`grass.stamp`, `trail.stampTireRut`), replayed on the worker's record. */
+  | { readonly record: string; readonly call: string; readonly args: readonly unknown[] }
   /** 5.5.6: structural scene-graph additions/removals (`app.nodes.add` / `remove` / `clear`) replayed in order. */
   | { readonly structural: "add"; readonly node: AuraSceneNode; readonly options?: { readonly parent?: string } }
   | { readonly structural: "remove"; readonly id: string }
@@ -53,7 +58,7 @@ export type AuraWorkerNodePatchOp =
  * post-effect overrides, custom post passes, the atmosphere (fog, sky, wetness), runtime effects and the lighting environment. They apply to the worker renderer between frames, like node patches.
  */
 export const WORKER_APP_CALLS = [
-  "setOutput", "post.setEffect", "post.setEffectEnabled", "post.setQualityTier", "post.setPassUniform",
+  "setOutput", "setPerformanceQuality", "post.setEffect", "post.setEffectEnabled", "post.setQualityTier", "post.setPassUniform",
   // `post.addPostPass` carries [token, pass]; the host's release posts `post.removePostPass` [token].
   "post.addPostPass", "post.removePostPass", "post.setChain", "post.addChain", "post.editChain",
   // `app.atmosphere` fog/sky/wetness: replayed into the worker's PRD-07 atmosphere (and again after a remount).
@@ -142,9 +147,11 @@ export function collectWorkerPatchTransferables(ops: readonly AuraWorkerNodePatc
 /** Absolute writes: a later op with the same key makes an earlier one redundant. */
 export function coalesceKey(op: AuraWorkerNodePatchOp): string | undefined {
   if ("camera" in op) return "camera";
+  if ("uniforms" in op || "record" in op) return undefined;
   if ("structural" in op) return undefined;
   if ("app" in op) {
     switch (op.app) {
+      case "setPerformanceQuality": return "\u0000app\u0000setPerformanceQuality";
       case "setOutput": return "\u0000app\u0000setOutput";
       case "post.setQualityTier": return "\u0000app\u0000post.setQualityTier";
       case "post.setEffectEnabled": return `\u0000app\u0000post.setEffectEnabled\u0000${String(op.args[0])}`;
@@ -168,6 +175,7 @@ export function coalesceKey(op: AuraWorkerNodePatchOp): string | undefined {
     case "setRotation": return op.args.length === 1 ? `${op.id}\u0000spriteRotation` : `${op.id}\u0000rotation`;
     case "setScale": return `${op.id}\u0000scale`;
     case "setVisible": return `${op.id}\u0000visible`;
+    case "setText": return `${op.id}\u0000text`;
     case "setMaterial": return `${op.id}\u0000material`;
     case "setColor": return `${op.id}\u0000color`;
     case "setOpacity": return `${op.id}\u0000opacity`;
@@ -199,14 +207,22 @@ export function coalesceKey(op: AuraWorkerNodePatchOp): string | undefined {
 export function applyWorkerNodePatch(registry: AuraRuntimeNodeRegistry | undefined, scene: AuraSceneSnapshot | undefined, ops: readonly AuraWorkerNodePatchOp[],
   textures?: (id: string) => AuraWorkerPatchTextureTarget | undefined,
   appCall?: (call: AuraWorkerAppCall, args: readonly unknown[]) => void,
-  handleStructure?: (registry: AuraRuntimeNodeRegistry, op: Extract<AuraWorkerNodePatchOp, { structural: string }>) => boolean): number {
+  handleStructure?: (registry: AuraRuntimeNodeRegistry, op: Extract<AuraWorkerNodePatchOp, { structural: string }>) => boolean,
+  /** Scene data outside the registry: material uniforms, world records and the camera of an app-backed renderer. */
+  handleData?: (op: Extract<AuraWorkerNodePatchOp, { uniforms: number } | { record: string } | { camera: AuraSceneSnapshot["camera"] }>) => boolean): number {
   if (!Array.isArray(ops)) throw new AuraWorkerError("Worker patch ops must be an array.", "invalid-patch", "recoverable");
   let applied = 0;
   let failure: unknown;
   for (const op of ops) {
     try {
       if (!op || typeof op !== "object") throw new Error("Worker patch op must be an object.");
+      if ("uniforms" in op || "record" in op) {
+        if (!handleData?.(op)) throw new AuraWorkerError("This worker renderer does not accept scene data patches.", "patch-unsupported", "recoverable");
+        applied += 1;
+        continue;
+      }
       if ("camera" in op) {
+        handleData?.(op);
         if (!scene) throw new Error("Worker scene is not mounted.");
         (scene as { camera: AuraSceneSnapshot["camera"] }).camera = op.camera;
         applied += 1;
@@ -274,7 +290,8 @@ export function applyWorkerNodePatch(registry: AuraRuntimeNodeRegistry | undefin
           || (!WORKER_PATCH_METHOD_SET.has(op.call) && !isReplayableExtensionMethod(op.call))) throw new Error(`Worker patch cannot call node.${String((op as { call?: unknown }).call)}().`);
         const method = Reflect.get(handle, op.call, handle);
         if (typeof method !== "function") throw new Error(`node.${op.call}() is not available in the render worker (its extension or quality flag is missing there).`);
-        (method as (...args: unknown[]) => unknown).apply(handle, op.args);
+        if (op.call === "setText" && op.args[1]) withShapedText(op.args[1] as Parameters<typeof withShapedText>[0], () => handle.setText!(op.args[0] as string));
+        else (method as (...args: unknown[]) => unknown).apply(handle, op.args);
       }
       applied += 1;
     } catch (error) {

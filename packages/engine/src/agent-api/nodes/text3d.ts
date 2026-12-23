@@ -39,6 +39,7 @@ export function assertSdfTextMaterialSupported(spec: AuraPrimitiveNode["material
 
 /** Reshape a retained font-backed or explicitly opted-in built-in descriptor. */
 export function reshapeWorldTextDescriptor(previous: TextDescriptor, text: string): TextDescriptor {
+  if (shapedByPage) return shapedByPage;
   const retained = liveTextOptions.get(previous);
   if (!retained) throw new Error("Aura3D live text updates require a node created with an undisposed loaded font or an original shared-atlas built-in descriptor; recreate serialized nodes first.");
   let next: TextDescriptor;
@@ -63,6 +64,27 @@ export function reshapeWorldTextDescriptor(previous: TextDescriptor, text: strin
   }
   liveTextOptions.set(next, retained);
   return next;
+}
+
+/**
+ * What `setText` needs to reshape a text node, as plain data for a render worker: the authoring options behind a built-in
+ * shared-atlas descriptor. A loaded font is shaped on the page, which then sends the shaped descriptor.
+ */
+export function exportLiveText(descriptor: TextDescriptor): Extract<LiveTextOptions, { kind: "builtin" }> | undefined {
+  const retained = liveTextOptions.get(descriptor);
+  return retained?.kind === "builtin" ? retained : undefined;
+}
+
+/** Worker side of {@link exportLiveText}. */
+export function importLiveText(descriptor: TextDescriptor, retained: ReturnType<typeof exportLiveText>): void {
+  if (retained) liveTextOptions.set(descriptor, retained);
+}
+
+let shapedByPage: TextDescriptor | undefined;
+/** Worker side: `run` (a `setText` call) takes the descriptor the page shaped with its loaded font. */
+export function withShapedText<T>(descriptor: TextDescriptor, run: () => T): T {
+  shapedByPage = descriptor;
+  try { return run(); } finally { shapedByPage = undefined; }
 }
 
 /** Lazily rebuild the opted-in built-in fallback with its original extrusion intent. */

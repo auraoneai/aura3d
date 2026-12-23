@@ -106,7 +106,7 @@ describe("production compiler with an offscreen worker canvas", () => {
     vi.stubGlobal("OffscreenCanvas", FakeOffscreenCanvas);
     vi.stubGlobal("WebGL2RenderingContext", undefined);
     const createElement = vi.fn(() => { throw new Error("unexpected DOM overlay"); });
-    vi.stubGlobal("document", documentPresent ? { createElement, body: {} } : undefined);
+    vi.stubGlobal("document", documentPresent ? { createElement, body: {}, addEventListener() {}, removeEventListener() {} } : undefined);
     const actualCreate = Renderer.create.bind(Renderer);
     const renderers: Renderer[] = [];
     vi.spyOn(Renderer, "create").mockImplementation(async options => {
@@ -114,7 +114,7 @@ describe("production compiler with an offscreen worker canvas", () => {
       Object.defineProperty(renderer.device, "kind", { value: "webgl2" });
       Object.defineProperty(renderer.device, "info", { value: { ...renderer.device.info,
         capabilities: [...(renderer.device.info.capabilities ?? []), "hdr-render-targets"] } });
-      vi.spyOn(renderer, "renderAsync");
+      vi.spyOn(renderer, "render");
       vi.spyOn(renderer, "dispose");
       renderers.push(renderer);
       return renderer;
@@ -145,7 +145,7 @@ describe("production compiler with an offscreen worker canvas", () => {
       expect(Array.from(copy.texture.data as Uint8Array)).toEqual([1, 2, 3, 255]);
       const first = await app.step(0.016, 1);
       expect(first).toMatchObject({ backend: "webgl2", width: 8, height: 8 });
-      const source = vi.mocked(renderers[0]!.renderAsync).mock.calls[0]![0] as RenderSource;
+      const source = vi.mocked(renderers[0]!.render).mock.calls[0]![0] as RenderSource;
       expect([...(source.collectRenderItems?.() ?? [])].some(item => item.label?.includes(":first"))).toBe(true);
       expect((source.postprocess as { depthOfField?: unknown }).depthOfField).toBeTruthy();
 
@@ -156,7 +156,7 @@ describe("production compiler with an offscreen worker canvas", () => {
       expect(copy.texture.disposed).toBe(true);
       expect(renderers[0]!.dispose).toHaveBeenCalledOnce();
       expect(await app.step(0.016, 3)).toMatchObject({ width: 40, height: 20 });
-      const replacement = vi.mocked(renderers[1]!.renderAsync).mock.calls[0]![0] as RenderSource;
+      const replacement = vi.mocked(renderers[1]!.render).mock.calls[0]![0] as RenderSource;
       expect([...(replacement.collectRenderItems?.() ?? [])].some(item => item.label?.includes(":second"))).toBe(true);
       expect(createElement).not.toHaveBeenCalled();
     } finally {

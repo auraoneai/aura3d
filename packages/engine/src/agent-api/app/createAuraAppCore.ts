@@ -17,7 +17,7 @@ import { devicePixelRatioSafe, markTiming, performanceNow } from "../platform.js
 import { collectAuraSceneEvidence } from "../sceneEvidence.js";
 import { animatedPosition, animatedRotation, normalizeSceneSnapshot, scaleToVec3 } from "../sceneMath.js";
 import { validateHdriNode } from "../nodes/assets.js";
-import { configureCanvas, resolveCanvas } from "./canvas.js";
+import { configureCanvas, isOffscreenCanvas, resolveCanvas } from "./canvas.js";
 import { resolveAppOutputColorPolicy } from "./colorManagement.js";
 import { normalizeAppToneMapping } from "./toneMappingNames.js";
 import { mountFailureConsoleMessage } from "./mountFailure.js";
@@ -35,7 +35,7 @@ import { clearPageEvidenceWithoutPublishers } from "./pageEvidence.js";
 import { registerCompileEvidence, type AuraCompileEvidence, type CompileEvidenceRegistration } from "../compiler/compileEvidence.js";
 import type { MutableDiagnostics } from "../diagnostics.js";
 import { enrollRouteState, markRouteError, markRouteReady, releaseRouteState, resetRouteState } from "./routeState.js";
-import { AURA_APP_CANVAS, captureAuraScreenshot } from "./screenshot.js";
+import { AURA_APP_CANVAS, AURA_APP_RENDERER_REPORT, captureAuraScreenshot } from "./screenshot.js";
 import { labelLayerViewport } from "../WorldLabelRenderer.js";
 import { labelBurnInIfLoaded, loadLabelBurnIn, requireLabelBurnIn, type LabelBurnInModule } from "../lazy/labelBurnIn.js";
 import { sceneHasLabels } from "../compiler/labels.js";
@@ -69,10 +69,7 @@ import { createAuraRuntimeNodeRegistry, prepareRuntimeNodeWorldPose, runtimeNode
 import { setPrd01ModelMatrixCache } from "../compiler/renderInput.js";
 import { createModelMatrixCache, decomposeMatrix } from "../sceneGraph.js";
 import { flattenAuraSceneNodes, flattenNodesWithLineWorldMatrices, modelMatrixFor, parentTransformOf, worldTransformOf } from "../compiler/sceneGraph.js";
-import { appendToMountedNodes, flattenTaggingMountedRoots } from "../compiler/mountedRoots.js";
-import { pathTraceMarkers } from "../pathtrace/state.js";
-import { resolveOutlineGroupTargets } from "../nodes/outlineTargets.js";
-import { noteSceneSunOwner } from "../sceneMath.lookLowering.js";
+import { flattenSceneForRender } from "./renderSnapshot.js";
 import { setPrd01ColorParsing } from "../compiler/color.js";
 import { lookupOwnedCanvasContext } from "../compiler/ownedCanvasContext.js";
 import { collectGeneratedCodeWarnings } from "../looks/generatedCodeWarnings.js";
@@ -96,6 +93,8 @@ interface Prd07AppHooks {
 
 const PRD07_APP_HOOKS = Symbol.for("aura3d.prd07.appHooks");
 const PRD07_PENDING_OWNERS = Symbol.for("aura3d.prd07.pendingAppOwners");
+/** A page can present to its canvas; a render worker has no `window` and presents to the OffscreenCanvas it was given. */
+const canPresentTo = (canvas: object): boolean => typeof window !== "undefined" || isOffscreenCanvas(canvas);
 const XR_RUNTIME_HOOKS = Symbol.for("aura3d.xr.runtimeHooks");
 const LATE_APP_EXTENSION_SYNC = Symbol.for("aura3d.lateAppExtensionSync");
 
@@ -608,21 +607,7 @@ export function createAuraAppWithPhysicsWorldAccess(
     }
     snapshot = staged;
   }
-  /*
-   * One top-level node at a time, so the compiled scene can find the children of a mounted group or look by the group's
-   * runtime id (`app.nodes.remove`). The concatenation is the same node list as flattening the whole list at once.
-   */
-  const flattenForRender = (scene: AuraSceneSnapshot, hierarchical: boolean): AuraSceneSnapshot => {
-    // What depends on the whole tree is settled before the nodes are flattened one by one.
-    noteSceneSunOwner(scene.nodes);
-    return {
-      ...scene,
-      // The compiler finds each mounted group's children through the flattened array, so the markers keep its spans.
-      nodes: appendToMountedNodes(flattenTaggingMountedRoots(resolveOutlineGroupTargets(scene.nodes), hierarchical && qrFlags.on("A3D_QR_CORE")
-        ? (nodes, options) => flattenAuraSceneNodes(nodes, qrFlags, options)
-        : flattenNodesWithLineWorldMatrices), pathTraceMarkers(scene.nodes)) as AuraSceneNode[]
-    };
-  };
+  const flattenForRender = (scene: AuraSceneSnapshot, hierarchical: boolean): AuraSceneSnapshot => flattenSceneForRender(scene, qrFlags, hierarchical);
   // Select the graph path only after flags resolve. A speculative legacy
   // flatten can reject a hierarchy that the hierarchical path supports.
   let renderSnapshot: AuraSceneSnapshot;
@@ -1128,7 +1113,7 @@ export function createAuraAppWithPhysicsWorldAccess(
       // A rejected app gets no usable canvas at all. Its extensions, preview,
       // sizing and remounts cannot mutate the admitted owner's surface.
       const admittedCanvas = canvasAdmissionError ? undefined : resolved;
-      const usesProductionRenderer = Boolean(admittedCanvas && hasRootRenderableContent(admittedCanvas, declaresWebGLContent(renderSnapshot.nodes), runtimeOwner) && typeof window !== "undefined");
+      const usesProductionRenderer = Boolean(admittedCanvas && hasRootRenderableContent(admittedCanvas, declaresWebGLContent(renderSnapshot.nodes), runtimeOwner) && canPresentTo(admittedCanvas));
       try {
         initialRuntimePhysics = usesProductionRenderer ? undefined : previewScenePhysics(renderSnapshot);
       } catch (error) {
@@ -2002,7 +1987,7 @@ export function createAuraAppWithPhysicsWorldAccess(
     if (!disposed) runSimDrivers(dt);
   };
   const shouldUseProductionRendererForScene = (candidate: AuraSceneSnapshot) =>
-    Boolean(canvas && hasRootRenderableContent(canvas, declaresWebGLContent(candidate.nodes), runtimeOwner) && typeof window !== "undefined");
+    Boolean(canvas && hasRootRenderableContent(canvas, declaresWebGLContent(candidate.nodes), runtimeOwner) && canPresentTo(canvas));
   const shouldUseProductionRendererForCurrentScene = () => shouldUseProductionRendererForScene(renderSnapshot);
   const resetDiagnosticsForCurrentScene = (backend: AuraBackend) => {
     const fresh = createInitialDiagnostics(renderSnapshot, options.renderer);
@@ -3671,6 +3656,8 @@ export function createAuraAppWithPhysicsWorldAccess(
   registerAuraApp(app, { publish: options.routeState !== false });
   // #1131: diagnostics read the canvas size through this slot, not screenshot().
   Object.defineProperty(app, AURA_APP_CANVAS, { value: canvas, enumerable: false });
+  // The render worker reports the renderer's own report without building the whole app diagnostics (workerRenderApp.ts).
+  Object.defineProperty(app, AURA_APP_RENDERER_REPORT, { value: () => productionController?.diagnostics, enumerable: false });
   // Mirrors assertMutableFrame minus the auto-async probe case (advance()/step() defer it), plus an in-flight precompile
   // whose warmup holds the device lease (an explicit render then throws PRD07_DEVICE_LEASE_BUSY).
   registerFrameSubmissionPending(app, () => !disposed && (pendingAsyncSteps > 0 || pendingPrecompiles > 0

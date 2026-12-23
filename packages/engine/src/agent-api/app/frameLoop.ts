@@ -31,7 +31,8 @@ import { resolveCameraFrame } from "../compiler/camera.js";
 import { updateRouteDiagnostics } from "./routeState.js";
 import { worldLabelsFromSnapshot, createSceneLabelLayer, createSceneLabelOcclusionTest, sceneLabelLayerWanted } from "../compiler/labels.js";
 import { loadLabelBurnIn } from "../lazy/labelBurnIn.js";
-import { authoredBackingResize, canvasContentBox, noteEngineCanvasSize, ownSizedCanvasAxes, refreshOwnSizedAxes } from "./canvas.js";
+import { authoredBackingResize, canvasContentBox, isOffscreenCanvas, noteEngineCanvasSize, ownSizedCanvasAxes, refreshOwnSizedAxes } from "./canvas.js";
+import { onWorkerHostSize, readWorkerHostSize } from "./workerCanvasState.js";
 import { setAdvancedLightingInvalidator } from "./advancedLightingState.js";
 import type { Prd07MountAuthority } from "../vfx/bridge.js";
 import { RuntimeQualityGovernor, bindRuntimeQualityDevice, clearRuntimeQualityState, ensureRuntimeQualityState, isPrd07DeviceLeaseBusy } from "@aura3d/rendering";
@@ -438,22 +439,44 @@ export async function startProductionRender(
     }
   };
   const ownAxes = ownSizedCanvasAxes(canvas);
-  const parentFit = options.resize === false ? undefined : createParentFit(canvas, {
+  // A canvas owned by a render worker has no layout: the page reports its CSS size and pixel ratio (workerCanvasState.ts).
+  const workerSized = options.resize !== false && isOffscreenCanvas(canvas);
+  const parentFit = options.resize === false || workerSized ? undefined : createParentFit(canvas, {
     get width() { return ownAxes.width; },
     get height() { return ownAxes.height; },
     box: () => canvasContentBox(canvas)
   });
+  const backingSize = (cssWidth: number, cssHeight: number): { readonly width: number; readonly height: number } => {
+    const pixelRatio = coreDpr ? resolvePixelRatio() : legacyPixelRatio;
+    const scale = getRootPerformanceQuality(canvas)?.resolutionScale ?? automaticResolutionScale;
+    return {
+      width: Math.max(1, Math.round(Math.max(backingMinimum.width, cssWidth * pixelRatio) * scale)),
+      height: Math.max(1, Math.round(Math.max(backingMinimum.height, cssHeight * pixelRatio) * scale))
+    };
+  };
+  const resizeWorkerCanvas = (): void => {
+    const css = readWorkerHostSize(canvas);
+    if (!css) return;
+    if (pendingFrames > 0) { resourceOwner.requestResize(); return; }
+    const { width, height } = backingSize(css.width, css.height);
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+    // The worker writes the backing store before publishing a size, so compare with what the renderer last saw.
+    if (syncedWidth === width && syncedHeight === height) return;
+    renderer.resize?.(width, height);
+    syncedWidth = width; syncedHeight = height;
+  };
   const resizeRenderer = (): void => {
-    if (disposed || !parentFit) return;
+    if (disposed) return;
+    if (workerSized) { resizeWorkerCanvas(); return; }
+    if (!parentFit) return;
     if (pendingFrames > 0) { resourceOwner.requestResize(); return; }
     refreshOwnSizedAxes(canvas);
     const { cssWidth, cssHeight, ownWidth, ownHeight } = parentFit.measure(
       (typeof window !== "undefined" ? window.innerWidth : 960) || 960,
       (typeof window !== "undefined" ? window.innerHeight : 540) || 540
     );
-    const pixelRatio = coreDpr ? resolvePixelRatio() : legacyPixelRatio;
-    const width = Math.max(1, Math.round(Math.max(backingMinimum.width, cssWidth * pixelRatio) * (getRootPerformanceQuality(canvas)?.resolutionScale ?? automaticResolutionScale)));
-    const height = Math.max(1, Math.round(Math.max(backingMinimum.height, cssHeight * pixelRatio) * (getRootPerformanceQuality(canvas)?.resolutionScale ?? automaticResolutionScale)));
+    const { width, height } = backingSize(cssWidth, cssHeight);
     if (canvas.width === width && canvas.height === height) return;
     // top-tennis C2: an axis the page's CSS sizes (smaller than the parent) keeps that CSS; only the backing store follows it.
     if (!ownWidth) canvas.style.width = `${cssWidth}px`;
@@ -474,6 +497,8 @@ export async function startProductionRender(
   // A CSS-sized canvas can change size without its parent moving (a media query changes the reserved bands).
   resizeObserver?.observe(canvas as unknown as Element);
   if (options.resize !== false && typeof window !== "undefined") window.addEventListener("resize", resizeRenderer);
+  const releaseWorkerSize = workerSized ? onWorkerHostSize(canvas, resizeRenderer) : undefined;
+  if (workerSized) resizeRenderer();
 
   const resetHistory = (reason: string): void => {
     if (disposed) return;
@@ -1104,6 +1129,7 @@ export async function startProductionRender(
         if (animationHandle && typeof cancelAnimationFrame !== "undefined") cleanup(() => cancelAnimationFrame(animationHandle));
         cleanup(() => resizeObserver?.disconnect());
         if (typeof window !== "undefined") cleanup(() => window.removeEventListener("resize", resizeRenderer));
+        if (releaseWorkerSize) cleanup(releaseWorkerSize);
         if (typeof document !== "undefined") cleanup(() => document.removeEventListener("visibilitychange", onVisibilityChange));
         if (activeSynchronousFrames > 0) disposeAfterSynchronousFrames = true;
         else cleanup(() => resourceOwner.dispose());

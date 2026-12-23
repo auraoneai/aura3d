@@ -5,6 +5,7 @@
 import { audio, game, installQaHooks, type AuraRuntimeNodeHandle } from "@aura3d/engine";
 // PRD-09: createGame owns mount/lifecycle, HUD theme, touch preset and cues.
 import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
+import { createWorkerRendererWorker } from "@aura3d/engine/worker";
 import { installSafetyNet } from "@aura3d/debug";
 import { createAutoplayHarness, createGame, readAutoplayFlag } from "@aura3d/engine/game";
 import hdriUrl from "../assets/env/studio_small_08_1k.hdr?url";
@@ -191,9 +192,10 @@ const DIRECTION_AUDIO_EVENTS = new Set(["ball-impact", "cushion", "pocket", "cue
 const requestedAudioEvents = new Set<string>();
 const playedAudioEvents = new Set<string>();
 
-const { renderer } = labAppOptions(readLabFlags());
+const { renderer, worker } = labAppOptions(readLabFlags(), { createWorker: createWorkerRendererWorker });
 const bankShotGame = createGame({
   ...(renderer ? { renderer } : {}),
+  ...(worker ? { worker } : {}),
   id: "showcase-bank-shot",
   target: "#app",
   diagnostics: { overlay: false, performancePanel: false },

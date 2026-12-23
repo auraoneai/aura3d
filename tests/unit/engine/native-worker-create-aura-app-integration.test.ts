@@ -395,10 +395,10 @@ describe("createAuraApp worker integration", () => {
   it("rejects unsupported host callbacks before constructing or transferring a worker", async () => {
     const f = fixture();
     expect(() => createAuraApp(f.canvas as unknown as HTMLCanvasElement, {
-      // onAssetProgress/onAssetError are forwarded from the worker since 5.4; onDegradation stays main-thread only.
-      scene: makeScene("callback"), onDegradation: () => {},
+      // Asset events (5.4) and degradations (6.5.2) come back from the worker; a format registry holds loader functions.
+      scene: makeScene("callback"), formatRegistry: { loaders: [] } as never,
       worker: { createWorker: f.createWorker }
-    })).toThrow(/onDegradation.*worker/i);
+    })).toThrow(/formatRegistry.*worker/i);
     expect(f.createWorker).not.toHaveBeenCalled();
     expect(f.canvas.transfer).not.toHaveBeenCalled();
     await f.stop();

@@ -20,6 +20,9 @@ import type { AuraNodeBuilder } from "../nodes/builder.js";
 import { createAuraRuntimeNodeRegistry } from "./runtimeNodes.js";
 import { createViewProjection } from "../sceneMath.js";
 import { raycast, type SceneQueryHit } from "../SceneQueries.js";
+import { onWorldRecordCall } from "../world/recordCalls.js";
+import { flattenSceneForRender } from "./renderSnapshot.js";
+import { changedWorkerUniforms, collectWorkerUniforms } from "./workerSceneData.js";
 import type { QrFlags } from "@aura3d/rendering/contracts";
 import { AuraWorkerError, collectWorkerTextureIds, isWorkerReadableImageTexture, readWorkerImageTexturePixels, snapshotWorkerPatchArgs } from "./workerRuntime.js";
 import { auraTextureRefTexture } from "../nodes/texture.js";
@@ -76,7 +79,8 @@ function tryFastCloneSendable(value: unknown, depth = 0): unknown {
   const proto = Object.getPrototypeOf(value);
   if (proto !== Object.prototype && proto !== null) return FAST_CLONE_FALLBACK;
   const record = value as Record<string, unknown>;
-  if (record.kind === "aura-texture-ref") return FAST_CLONE_FALLBACK;
+  // Textures are sent by id; a custom material's uniform set is tagged (workerSceneData.ts).
+  if (record.kind === "aura-texture-ref" || record.uniforms !== undefined) return FAST_CLONE_FALLBACK;
   const keys = Object.keys(record);
   const out: Record<string, unknown> = proto === null ? Object.create(null) as Record<string, unknown> : {};
   for (let i = 0; i < keys.length; i += 1) {
@@ -195,7 +199,8 @@ export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags
   // Node-handle extensions read the app's scene (prd09 setInstanceTransforms finds its instanced node there); the
   // mirror's scene stands in for the app, as the worker's scene does on the worker side.
   const app = { scene } as unknown as AuraApp;
-  const registry = createAuraRuntimeNodeRegistry(scene, { ...(flags ? { flags } : {}), app, getScene: () => scene }) as AuraRuntimeNodeRegistry & { dispose?: () => void };
+  // Flattened as the renderer's scene is, so a node inside a group has its parents' transform here too.
+  const registry = createAuraRuntimeNodeRegistry(flags ? flattenSceneForRender(scene, flags, true) : scene, { ...(flags ? { flags } : {}), app, getScene: () => scene }, scene) as AuraRuntimeNodeRegistry & { dispose?: () => void };
   let ops: (AuraWorkerNodePatchOp | undefined)[] = [];
   let live = 0;
   let index = new Map<string, number>();
@@ -214,6 +219,19 @@ export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags
   const dirtyBatched = (): { state: BatchedMeshState; version: number }[] => active
     ? batchedStates.filter((entry) => !entry.state.disposed && entry.state.version !== entry.version)
     : [];
+  const uniformSets = collectWorkerUniforms(scene.nodes);
+  const recordIds = new Set<string>();
+  const trackRecords = (root: readonly AuraSceneNode[]): void => {
+    for (const node of root) {
+      if (node.kind === "group") trackRecords(node.children);
+      const id = (node as { readonly id?: unknown }).id;
+      if (typeof id === "string") recordIds.add(id);
+    }
+  };
+  trackRecords(scene.nodes);
+  const releaseRecordCalls = onWorldRecordCall((id, call, args) => {
+    if (active && recordIds.has(id)) record({ record: id, call, args: cloneArgs(args, `${call}()`) });
+  });
   // 5.4: textures the worker holds (by host id). Patch arguments name these by id and snapshot any other one.
   const knownTextures = collectWorkerTextureIds(scene.nodes);
   const sendable = <T>(value: T, what: string): T => {
@@ -221,6 +239,7 @@ export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags
     if (fast !== FAST_CLONE_FALLBACK) return fast as T;
     const before = knownTextures.size;
     const sent = cloneArgs(snapshotWorkerPatchArgs(value, knownTextures), what);
+    collectWorkerUniforms(value, uniformSets);
     if (knownTextures.size !== before) {
       // Repaints of a newly sent live canvas reach the worker like those of the scene's own canvases.
       for (const entry of collectLiveImageTextures(value)) {
@@ -246,7 +265,7 @@ export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags
   const record = (nextOp: AuraWorkerNodePatchOp): void => {
     if (!active) return;
     let op = nextOp;
-    if ("call" in op && op.call === "setMaterial") {
+    if ("id" in op && "call" in op && op.call === "setMaterial") {
       // A full material replacement supersedes earlier material sub-property setters in the same batch.
       dropKey(`${op.id}\u0000color`);
       dropKey(`${op.id}\u0000opacity`);
@@ -258,7 +277,7 @@ export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags
       if (previous !== undefined && ops[previous]) {
         const prevOp = ops[previous]!;
         let canDropPrevious = true;
-        if ("call" in op && "call" in prevOp) {
+        if ("id" in op && "call" in op && "call" in prevOp) {
           if (op.call === "setLight" && prevOp.call === "setLight") {
             const prevPatch = prevOp.args[0];
             const nextPatch = op.args[0];
@@ -315,7 +334,9 @@ export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags
             // The host mirror never renders, so nothing drains the attribute
             // writes it queues for the next frame; keep only the worker's copy.
             if (key === "updateAttribute" || key === "setGeometry") (target as unknown as { __parityL2AttributeUpdates?: unknown[] }).__parityL2AttributeUpdates = [];
-            record({ id, call: key, args: sent });
+            const shaped = key === "setText" ? (target as { readonly __auraText3D?: { readonly sdfDynamic?: unknown } }).__auraText3D : undefined;
+            // Text of a loaded font is shaped here, where the font is; the worker takes the shaped descriptor.
+            record({ id, call: key, args: shaped?.sdfDynamic ? [...sent, sendable(shaped, "node.setText()")] : sent });
             return result === target ? proxy : result;
           };
           memberCache.set(key, wrapped);
@@ -381,6 +402,7 @@ export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags
       for (const entry of collectBatchedStates([nodeWithId])) {
         if (!batchedStates.some((known) => known.state === entry.state)) batchedStates.push(entry);
       }
+      trackRecords([nodeWithId]);
       record({ structural: "add", node: sentNode, ...(sentOptions ? { options: sentOptions } : {}) });
       return proxyOf(added)!;
     },
@@ -404,7 +426,8 @@ export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags
     nodes,
     registry,
     scene,
-    get pending() { return live + dirtyTextures().length + dirtyBatched().length; },
+    // Uniform sets are compared in drain(), which returns nothing when none changed.
+    get pending() { return live + dirtyTextures().length + dirtyBatched().length + (active && uniformSets.size > 0 ? 1 : 0); },
     setCamera(camera) {
       const sent = cloneArgs(camera, "camera");
       (scene as { camera: AuraSceneSnapshot["camera"] }).camera = camera;
@@ -435,6 +458,7 @@ export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags
         }
       }
       out.push(...ops.filter((op): op is AuraWorkerNodePatchOp => op !== undefined));
+      if (active) out.push(...changedWorkerUniforms(uniformSets.values()));
       ops = [];
       index = new Map();
       live = 0;
@@ -455,6 +479,7 @@ export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags
     },
     dispose() {
       active = false;
+      releaseRecordCalls();
       ops = [];
       index = new Map();
       live = 0;

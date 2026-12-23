@@ -4,6 +4,7 @@
  *
  * Zero external GLB/texture downloads; dual WebGL2 (GLSL 300 es) + WebGPU (WGSL).
  */
+import { noteWorldRecordCall } from "./recordCalls.js";
 import type { AuraCustomMaterialSpec, AuraCustomUniformSpec, AuraGroupNode, AuraMaterialSpec, AuraSceneNode, AuraTransformSpec, AuraVec3 } from "../nodes/types.js";
 import { assertPureCustomMaterialSpec } from "../sceneMathCore.js";
 import { geometry as geometryNodes } from "../nodes/geometry.js";
@@ -460,14 +461,17 @@ export function worldInteractiveGrass(options: AuraInteractiveGrassOptions = {})
   const stamp: AuraInteractiveGrassHandle["stamp"] = (x, z, r = 0.85, dirX = 0, dirZ = 0, strength = 1.0) => {
     if (!interactive) return;
     state.stamp(x, z, r, dirX, dirZ, strength);
+    noteWorldRecordCall(id, "stamp", [x, z, r, dirX, dirZ, strength]);
   };
   const mow: AuraInteractiveGrassHandle["mow"] = (x, z, r = 1.2, cutHeight = 0.2) => {
     if (!mowable) return;
     state.mow(x, z, r, cutHeight);
+    noteWorldRecordCall(id, "mow", [x, z, r, cutHeight]);
   };
   const ignite: AuraInteractiveGrassHandle["ignite"] = (x, z, r = 1.0, intensity = 1.0) => {
     if (!flammable) return;
     state.ignite(x, z, r, intensity);
+    noteWorldRecordCall(id, "ignite", [x, z, r, intensity]);
   };
   const step: AuraInteractiveGrassHandle["step"] = (dt, cameraXZ) => {
     if (cameraXZ) {
