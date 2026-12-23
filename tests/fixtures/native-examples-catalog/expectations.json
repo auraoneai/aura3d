@@ -3601,7 +3601,7 @@
       },
       "source": {
         "path": "apps/showcase-teleoperator/src/main.ts",
-        "sha256": "44c8362abd4e637bee002b488f6486504fe4a0b1501465ef7ff04d3151e1184c"
+        "sha256": "f3075703c35631c08d6f324a1c12a3f5d41c7a24fd79525bed3ec06acf89e35f"
       },
       "sourceDependencies": [
         {
@@ -6134,7 +6134,7 @@
       },
       "source": {
         "path": "apps/showcase-aura-diamond-3d/src/main.ts",
-        "sha256": "75ff17583119f916ad81124906988af469c700a7a6d761191a84de8fcdb24078"
+        "sha256": "33e16802559510adeae4a7384340265ae288a8f12f796919dbc228dceed6298c"
       },
       "sourceDependencies": [
         {
