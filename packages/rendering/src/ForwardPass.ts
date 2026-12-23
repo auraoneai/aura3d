@@ -5314,7 +5314,7 @@ function legacyRequiredAttributes(material: Material, item: RenderItem): readonl
   return material.requiredAttributes.filter((attribute) => attribute !== "a_joints1" && attribute !== "a_weights1");
 }
 
-function resolveDrawRange(geometry: Geometry, range: RenderItemDrawRange | undefined): { readonly start: number; readonly count: number } {
+export function resolveDrawRange(geometry: Geometry, range: RenderItemDrawRange | undefined): { readonly start: number; readonly count: number } {
   const available = geometry.indexBuffer?.count ?? geometry.vertexBuffer.vertexCount;
   // threejs-parity L2: three's `geometry.setDrawRange` clamps every draw to the
   // authored [start, start+count) window; a RenderItem override intersects it.

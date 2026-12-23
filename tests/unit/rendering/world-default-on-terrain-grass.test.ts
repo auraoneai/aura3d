@@ -21,6 +21,8 @@ import { terrainRecordFor, worldTerrain } from "../../../packages/engine/src/age
 import { worldSpline } from "../../../packages/engine/src/agent-api/world/spline";
 import { grassGrowthMask, worldGrass, worldScatter } from "../../../packages/engine/src/agent-api/world/scatter";
 import { grassRecords, scatterRecords } from "../../../packages/engine/src/agent-api/compiler/world";
+import { multiplyMat4, perspectiveMat4 } from "@aura3d/scene";
+import { grassChunkRing } from "../../../packages/rendering/src/world/vegetation/GrassField";
 import { grassChunkGrows, grassNodeIds, grassOpaquePass, grassProgramStatus, syncGrassNodes, unregisterGrassNode } from "../../../packages/engine/src/production-runtime/world/GrassRuntime";
 import { terrainAfterOpaquePass, terrainProgramStatus } from "../../../packages/engine/src/production-runtime/world/TerrainRuntime";
 import { lowerScatterNode, scatterPlacementTransforms } from "../../../packages/engine/src/agent-api/world/scatterLowering";
@@ -69,6 +71,12 @@ function camera() {
 
 function passCtx() {
   return { camera: camera(), tier: QUALITY_TIERS.high, timeSeconds: 1.5, flags: resolveQrFlags({}), blackboard: new Map() } as never;
+}
+
+/** The chunks (origin x, origin z, size, seed) one Path S grass draw covers. */
+function grassDrawChunks(command: { readonly instanceCount?: number; readonly uniforms?: ReadonlyMap<string, unknown> }): number[][] {
+  const chunks = command.uniforms!.get("u_grassChunks") as Float32Array;
+  return Array.from({ length: command.instanceCount! / (command.uniforms!.get("u_grassBladeCount") as number) }, (_, i) => Array.from(chunks.subarray(i * 4, i * 4 + 4)));
 }
 
 describe("default flags (rows 10/11/34)", () => {
@@ -174,6 +182,35 @@ describe("terrain + grass draw by default (WebGL2 mock device)", () => {
     expect(grassNodeIds()).not.toContain("dflt-grass");
   });
 
+  it("world.grass draws only the chunks in view, 64 to a draw", () => {
+    const node = worldGrass({ id: "wide-grass", heightAt: () => 0, bounds: { min: [-200, -200], max: [200, 200] }, resolution: 9, density: { low: 4, medium: 4, high: 4, ultra: 4 }, radius: { low: 100, medium: 100, high: 100, ultra: 100 } }).toJSON();
+    grassRecords.set(node.id, node);
+    try {
+      syncGrassNodes();
+      const draw = (viewProjectionMatrix: Float32Array) => {
+        const device = new MockRenderDevice();
+        device.beginFrame(64, 64);
+        const ctx = passCtx() as unknown as { camera: object };
+        grassOpaquePass({ ...ctx, camera: { ...ctx.camera, position: [0, 2, 0], viewProjectionMatrix } } as never).execute({ device, width: 64, height: 64 } as never);
+        return device.drawCommands.filter((d) => d.label === "prd10.grass.wide-grass");
+      };
+      const ring = grassChunkRing([0, 0], 100, 8);
+      // A map view over the whole ring keeps every chunk, and packs them.
+      const all = draw(Float32Array.from([0.005, 0, 0, 0, 0, 0, 0.001, 0, 0, 0.005, 0, 0, 0, 0, 0, 1]));
+      expect(all).toHaveLength(Math.ceil(ring.length / 64));
+      expect(all.flatMap(grassDrawChunks)).toEqual(ring.map((c) => [c.originX, c.originZ, c.size, c.seed]));
+      expect(all.reduce((sum, d) => sum + d.instanceCount!, 0)).toBe(ring.length * 256);
+      // A 60 degree view down -z from the middle keeps about a sixth of the ring, all of it ahead of the camera.
+      const view = multiplyMat4(perspectiveMat4(Math.PI / 3, 1, 0.1, 200), [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, -2, 0, 1] as never);
+      const ahead = draw(Float32Array.from(view as unknown as number[])).flatMap(grassDrawChunks);
+      expect(ahead.length).toBeLessThan(ring.length * 0.3);
+      const inView = ring.filter((c) => c.originZ + 4 < -8 && Math.abs(c.originX + 4) < Math.tan(Math.PI / 6) * -(c.originZ + 4));
+      const kept = new Set(ahead.map((c) => c.slice(0, 2).join()));
+      expect(inView.every((c) => kept.has([c.originX, c.originZ].join()))).toBe(true);
+      expect(ahead.every((c) => c[1]! < 8)).toBe(true);
+    } finally { grassRecords.delete(node.id); syncGrassNodes(); }
+  });
+
   it("world.grass keeps excluded ground bare, honours onLayers and the authored blade heights, and skips empty chunks", () => {
     const square = (r: number) => ({ kind: "polygon" as const, points: [[-r, -r], [r, -r], [r, r], [-r, r]] as [number, number][] });
     const path = worldSpline([[-20, 3, 14], [0, 0, 14], [20, -3, 14]]);
@@ -196,8 +233,7 @@ describe("terrain + grass draw by default (WebGL2 mock device)", () => {
       grassOpaquePass(passCtx()).execute({ device, width: 64, height: 64 } as never);
       const draws = device.drawCommands.filter((d) => d.label === "prd10.grass.masked-grass");
       expect(draws.length).toBeGreaterThan(0);
-      const origin = (d: (typeof draws)[number]) => Array.from(d.uniforms!.get("u_grassChunk") as Float32Array).slice(0, 2).join();
-      expect(draws.map(origin)).not.toContain("0,0");
+      expect(draws.flatMap(grassDrawChunks).map((c) => c.slice(0, 2).join())).not.toContain("0,0");
       const height = draws[0]!.uniforms!.get("u_grassBladeHeight") as Float32Array;
       expect([height[0], height[1]].map((v) => +v!.toFixed(3))).toEqual([0.05, 0.12]);
       // Blades are lit-scene linear colour: sRGB mid grey is 0.216.

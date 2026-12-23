@@ -959,7 +959,6 @@ describe("temporal reconstruction math and native GPU bindings", () => {
 describe("renderer-owned object motion", () => {
   const translate = (x: number, y = 0, z = 0) => { const out = id(); out[12] = x; out[13] = y; out[14] = z; return out; };
   const mul = (a: ArrayLike<number>, b: ArrayLike<number>) => Float32Array.from(multiplyMat4(Array.from(a) as never, Array.from(b) as never));
-  const apply = (m: ArrayLike<number>, p: readonly number[]) => [0, 1, 2, 3].map(r => m[r]! * p[0]! + m[4 + r]! * p[1]! + m[8 + r]! * p[2]! + m[12 + r]! * (p[3] ?? 1));
   const skinned = () => {
     const buffer = new VertexBuffer(VertexFormat.P3J4W4, 3);
     [[0, 0, 0], [1, 0, 0], [0, 1, 0]].forEach((p, v) => {
@@ -1051,13 +1050,13 @@ describe("renderer-owned object motion", () => {
       // Previous linear depth of the rigid triangle's origin: view0 at z = -5 => 5.
       const velocityMaterials = (owner as unknown as { views: Map<unknown, { materials: Material[] }> }).views.get("left")!.materials
         .filter(material => material.getParameter("u_a3dMotionPass") === 0);
-      const rigid = velocityMaterials.find(material => material.getParameter("u_a3dMotionDeformed") === 0
-        && Array.from(material.getParameter("u_a3dMotionCurrent") as Float32Array).every((value, index) =>
+      // Rigid surfaces go straight to the device; this frame has no jitter, so the raster matrix is the current one.
+      const rigid = device.drawCommands.map(command => command.uniforms!).reverse().find(uniforms => uniforms.has("u_a3dMotionPreviousDepthRow")
+        && Array.from(uniforms.get("u_a3dMotionRaster") as Float32Array).every((value, index) =>
           Math.abs(value - mul(vp1, translate(1))[index]!) < 1e-5))!;
-      expect(rigid.getParameter("u_a3dMotionExactDepth")).toBe(1);
-      const previousView = rigid.getParameter("u_a3dMotionPreviousView") as Float32Array;
-      const viewPoint = apply(previousView, [0, 0, 0]);
-      expect(-viewPoint[2]! / viewPoint[3]!).toBeCloseTo(5, 4);
+      expect(rigid.get("u_a3dMotionExactDepth")).toBe(1);
+      const row = (name: string) => rigid.get(name) as Float32Array;
+      expect(-row("u_a3dMotionPreviousDepthRow")[3]! / row("u_a3dMotionPreviousWRow")[3]!).toBeCloseTo(5, 4);
       // The skinned draw reprojects its previous palette (joint moved 0 -> 2).
       expect(velocityMaterials.some(material => material.getParameter("u_a3dMotionDeformed") === 1)).toBe(true);
       // Views are isolated and retire their own surfaces.
@@ -1088,12 +1087,11 @@ describe("renderer-owned object motion", () => {
       owner.prepare(device, 8, 8, [carrier(0)], id(), { viewId: "b", frameId: 1, motion: "renderer", projection: id() });
       owner.commit("b", 1);
       owner.prepare(device, 8, 8, [carrier(1)], id(), { viewId: "b", frameId: 2, motion: "renderer", projection: id() });
-      const velocity = (owner as unknown as { views: Map<unknown, { materials: Material[] }> }).views.get("b")!.materials
-        .filter(material => material.getParameter("u_a3dMotionPass") === 0);
+      const velocity = device.drawCommands.map(command => command.uniforms!).filter(uniforms => uniforms.has("u_a3dMotionPreviousDepthRow")).slice(-2);
       // Each member's current transform is paired with its own previous one (both were at the origin).
-      const currents = velocity.map(material => (material.getParameter("u_a3dMotionCurrent") as Float32Array)[12]).sort();
+      const currents = velocity.map(uniforms => (uniforms.get("u_a3dMotionRaster") as Float32Array)[12]).sort();
       expect(currents).toEqual([1, 2]);
-      for (const material of velocity) expect((material.getParameter("u_a3dMotionPrevious") as Float32Array)[12]).toBe(0);
+      for (const uniforms of velocity) expect((uniforms.get("u_a3dMotionPrevious") as Float32Array)[12]).toBe(0);
     } finally { owner.dispose(); device.dispose(); }
   });
 });

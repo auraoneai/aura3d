@@ -1,7 +1,8 @@
 /**
  * PRD-10 T3.7 §8.5 — `GrassRuntime`: the Path S frame pass for `grass` nodes.
  * Per frame it rebuilds the 8 m chunk ring around the camera
- * (`grassChunkRing`) and issues one instanced draw per chunk with the
+ * (`grassChunkRing`), drops the chunks outside the view and issues one
+ * instanced draw per 64 chunks with the
  * `prd10.grass` program (`grassPathSShaderSources`: GLSL on WebGL2, WGSL on
  * WebGPU; stratified jitter hash per instance, quadratic blade, density
  * falloff, analytic wind, terrain `heightBilinear` root placement).
@@ -23,6 +24,7 @@ import { Sampler, Texture, TextureBinding, VertexFormat } from "@aura3d/renderin
 import type { FrameContributorContext } from "@aura3d/rendering/contracts";
 import {
   GRASS_CHUNK_SIZE,
+  GRASS_MAX_CHUNKS_PER_DRAW,
   grassBladeIndices,
   grassBladeVertices,
   grassCardIndices,
@@ -52,6 +54,8 @@ interface GrassNodeState {
   /** `exclude` / `onLayers` growth mask; undefined until the first draw, null when grass grows everywhere. */
   mask: GrassGrowthMask | null | undefined;
   maskTex: Texture | null;
+  /** Lowest and highest terrain height under the node (m), worked out on the first draw. */
+  heights?: readonly [number, number];
 }
 
 interface GrassDeviceState {
@@ -153,6 +157,38 @@ export function grassChunkGrows(chunk: { readonly originX: number; readonly orig
   return false;
 }
 
+function terrainHeights(st: GrassNodeState): readonly [number, number] {
+  let low = Infinity, high = -Infinity;
+  for (const height of st.record.grid!.heights) { if (height < low) low = height; if (height > high) high = height; }
+  const a = low * st.record.heightScale, b = high * st.record.heightScale;
+  return [Math.min(a, b), Math.max(a, b)];
+}
+
+/**
+ * True when a chunk's blades can reach the view: some corner of its box lies inside each side plane of the frustum. The
+ * box is the chunk grown by `reach` (lean, wind and width) between two heights. The near and far planes are not tested,
+ * so the answer does not depend on the depth convention.
+ */
+export function grassChunkInView(chunk: { readonly originX: number; readonly originZ: number; readonly size: number },
+  heights: readonly [number, number], reach: number, viewProjection: ArrayLike<number>): boolean {
+  const m = viewProjection;
+  let left = 0, right = 0, below = 0, above = 0, behind = 0;
+  for (let corner = 0; corner < 8; corner += 1) {
+    const x = corner & 1 ? chunk.originX + chunk.size + reach : chunk.originX - reach;
+    const y = corner & 2 ? heights[1] : heights[0];
+    const z = corner & 4 ? chunk.originZ + chunk.size + reach : chunk.originZ - reach;
+    const cx = m[0]! * x + m[4]! * y + m[8]! * z + m[12]!;
+    const cy = m[1]! * x + m[5]! * y + m[9]! * z + m[13]!;
+    const cw = m[3]! * x + m[7]! * y + m[11]! * z + m[15]!;
+    if (cx < -cw) left += 1;
+    if (cx > cw) right += 1;
+    if (cy < -cw) below += 1;
+    if (cy > cw) above += 1;
+    if (cw <= 0) behind += 1;
+  }
+  return left < 8 && right < 8 && below < 8 && above < 8 && behind < 8;
+}
+
 function tierOpts(node: AuraGrassNode, tier: string): { radius: number; density: number; bladeHeight: readonly [number, number]; bladeWidth: number } {
   const o = node.options as AuraGrassOptions;
   return {
@@ -177,7 +213,7 @@ function grassProgram(device: RenderDevice, ds: GrassDeviceState): RenderShaderP
 
 /**
  * The Path S grass pass (`prd10.grass`), emitted by the `prd10.world` contributor right after the terrain pass when a
- * grass node is registered. One instanced draw per 8 m chunk in the ring around the camera: `density` blades per m²
+ * grass node is registered. One instanced draw per 64 visible 8 m chunks of the ring around the camera: `density` blades per m²
  * (capped at 1024 per chunk) on Medium+, an eighth as many camera-facing cards on Low. Blades root on the node's
  * terrain (or the heightfield baked from `world.grass({ heightAt, bounds })`) and are dropped outside its rectangle.
  * Wind comes from the first `world.wind` node (else the defaults) and the frame time.
@@ -207,8 +243,15 @@ export function grassOpaquePass(ctx: FrameContributorContext): RenderPass {
         const g = st.record.grid!;
         if (st.mask === undefined) st.mask = grassGrowthMask(st.node.options, st.record);
         const maskTex = maskTexture(st);
+        const tallest = Math.max(o.bladeHeight[0], o.bladeHeight[1]);
+        // Furthest a blade tip leaves its root: lean, wind (gust and sway at their peak) and its own width.
+        const sway = 0.35 * tallest * (1.25 * Math.abs(wind.strength) + Math.abs(wind.gust));
+        const reach = tallest * 0.5 + sway + o.bladeWidth * 3;
+        const heights = st.heights ??= terrainHeights(st);
+        const span: readonly [number, number] = [heights[0] - (sway * sway) / (2 * Math.max(0.01, Math.min(o.bladeHeight[0], o.bladeHeight[1]))), heights[1] + tallest];
         const ring = grassChunkRing([camera.position[0], camera.position[2]], o.radius, GRASS_CHUNK_SIZE)
-          .filter((chunk) => grassChunkGrows(chunk, st.record, st.mask));
+          .filter((chunk) => grassChunkInView(chunk, span, reach, camera.viewProjectionMatrix) && grassChunkGrows(chunk, st.record, st.mask));
+        if (ring.length === 0) continue;
         // Low tier with density 0 (the default) still draws sparse cards: 1.25 cards per m² before the 1/8 thinning.
         const density = o.density > 0 ? o.density : 10;
         const perChunk = Math.min(1024, Math.max(1, Math.round(density * GRASS_CHUNK_SIZE * GRASS_CHUNK_SIZE * (useCards ? 0.125 : 1))));
@@ -220,11 +263,17 @@ export function grassOpaquePass(ctx: FrameContributorContext): RenderPass {
           : (st.bladeIB ??= device.createBuffer("index", grassBladeIndices().byteLength, grassBladeIndices()));
         const base = st.node.options.colorFromTerrain === false ? [0.4, 0.5, 0.2] : [0.25, 0.42, 0.14];
         const tip = st.node.options.tipColor ? colorToLinearRgba(st.node.options.tipColor) : [0.55, 0.7, 0.3, 1] as const;
-        for (const chunk of ring) {
+        for (let first = 0; first < ring.length; first += GRASS_MAX_CHUNKS_PER_DRAW) {
+          const count = Math.min(GRASS_MAX_CHUNKS_PER_DRAW, ring.length - first);
+          const chunks = new Float32Array(GRASS_MAX_CHUNKS_PER_DRAW * 4);
+          for (let i = 0; i < count; i += 1) {
+            const chunk = ring[first + i]!;
+            chunks.set([chunk.originX, chunk.originZ, chunk.size, chunk.seed], i * 4);
+          }
           const uniforms = new Map<string, UniformValue>([
             ["u_viewProjection", camera.viewProjectionMatrix],
             ["u_cameraPosition", new Float32Array([camera.position[0], camera.position[1], camera.position[2]])],
-            ["u_grassChunk", new Float32Array([chunk.originX, chunk.originZ, chunk.size, chunk.seed])],
+            ["u_grassChunks", chunks],
             ["u_grassBladeCount", perChunk],
             ["u_grassRadius", o.radius],
             ["u_grassBladeHeight", new Float32Array(o.bladeHeight)],
@@ -251,7 +300,7 @@ export function grassOpaquePass(ctx: FrameContributorContext): RenderPass {
             indexBuffer: ib,
             indexType: "uint16",
             indexCount: useCards ? 6 : 15,
-            instanceCount: perChunk,
+            instanceCount: perChunk * count,
             shader: program,
             uniforms
           });

@@ -3447,9 +3447,21 @@ export class Renderer {
     const effect = (postprocess?.taa || postprocess?.motionBlur || undefined) as { readonly temporal?: import("./TemporalHistory").TemporalGpuBindings } | undefined;
     const bindings = effect?.temporal;
     if (!bindings?.v2 || !this.temporalHistory) return;
-    const depth = multiSampled || (scene?.sampleCount ?? 1) > 1 ? undefined : scene?.depthTexture;
-    this.temporalHistory.renderDeferredMotion(bindings.velocity, depth);
+    this.temporalHistory.renderDeferredMotion(bindings.velocity, multiSampled || !scene ? undefined : this.motionSceneDepth(scene, bindings.velocity));
     if (scene) this.device.setRenderTarget(scene);
+  }
+
+  /**
+   * One depth per pixel of the drawn scene for the motion pass. Without it the pass repeats every opaque draw, so a
+   * multisampled scene is resolved: WebGL2 blits its depth texture when the target changes, WebGPU takes the nearest sample.
+   */
+  private motionSceneDepth(scene: RenderTarget, velocity: RenderTarget): import("./Texture").Texture | undefined {
+    if ((scene.sampleCount ?? 1) === 1 || this.device.kind === "webgl2") return scene.depthTexture;
+    if (this.device.kind !== "webgpu" || scene.sampleCount !== 4 || !scene.multisampledDepthTexture || !this.device.drawChecked
+      || scene.width !== velocity.width || scene.height !== velocity.height || this.device.getDepthConvention?.()?.mode === "logarithmic") return undefined;
+    const copy = this.ensureSceneDepthCopy(scene.width, scene.height, scene.depthStorage ?? "fixed");
+    new SceneDepthCopyPass(scene, copy, []).execute({ device: this.device, width: scene.width, height: scene.height });
+    return copy.depthTexture;
   }
 
   private executeSceneSamples(ssaa: ReturnType<typeof prepareSsaa> | undefined, target: RenderTarget | undefined,

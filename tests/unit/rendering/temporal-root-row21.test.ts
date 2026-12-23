@@ -20,12 +20,13 @@ import { Material } from "../../../packages/rendering/src/Material";
 import { VertexBuffer } from "../../../packages/rendering/src/VertexBuffer";
 import { VertexFormat } from "../../../packages/rendering/src/VertexFormat";
 import { IndexBuffer } from "../../../packages/rendering/src/IndexBuffer";
-import { MockRenderDevice } from "../../../packages/rendering/src/RenderDevice";
+import { MockRenderDevice, type RenderTarget } from "../../../packages/rendering/src/RenderDevice";
+import { Renderer } from "../../../packages/rendering/src/Renderer";
 import { ShaderLibrary } from "../../../packages/rendering/src/ShaderLibraryCore";
 import { TemporalHistory } from "../../../packages/rendering/src/TemporalHistory";
 import { setRendererQrFlags } from "../../../packages/rendering/src/renderer/FrameGraph";
 import { VelocityHistory } from "../../../packages/rendering/src/forward/Velocity";
-import { OBJECT_MOTION_SHADER, objectMotionPointQuads, objectMotionShader, renderObjectMotion, type ObjectMotionFeatures } from "../../../packages/rendering/src/renderer/ObjectMotionPass";
+import { ObjectMotionPalettes, OBJECT_MOTION_SHADER, objectMotionPointQuads, objectMotionRigidShader, objectMotionShader, renderObjectMotion, type ObjectMotionFeatures } from "../../../packages/rendering/src/renderer/ObjectMotionPass";
 import { WebGPUDevice, type WebGPUDeviceLike } from "../../../packages/rendering/src/WebGPUDevice";
 import { TAA_RESOLVE_GLSL } from "../../../packages/rendering/src/post/shaders/taa.glsl";
 import { MB_TILE_MAX_GLSL, MB_NEIGHBOR_GLSL, MB_RECONSTRUCT_GLSL } from "../../../packages/rendering/src/post/shaders/motionBlur.glsl";
@@ -160,7 +161,10 @@ describe("row 21: per-object velocity for every geometry kind", () => {
         const reactive = materials.filter(material => material.getParameter("u_a3dMotionPass") === 1);
         // Five triangle draws write velocity. Only lines and points mark reactive: they test the depth the velocity
         // pass stored, so the opaque draws are not repeated into the reactive target.
-        expect(velocity).toHaveLength(5);
+        // The rigid and instanced ones go straight to the device through the rigid program, without a material each.
+        const rigidDraws = device.drawCommands.filter(command => command.uniforms?.has("u_a3dMotionPreviousDepthRow")).slice(-3);
+        expect(rigidDraws.map(command => command.label)).toEqual(["object-motion:static", "object-motion:rigid", "object-motion:instanced"]);
+        expect(velocity).toHaveLength(2);
         expect(reactive).toHaveLength(2);
         expect(reactive.every(material => material.getParameter("u_a3dMotionReactive") === 1)).toBe(true);
         const depth = reactive[0]!.getParameter("u_a3dMotionDepth") as TextureBinding;
@@ -169,9 +173,13 @@ describe("row 21: per-object velocity for every geometry kind", () => {
         // Skinned and morphed draws reproject their deformed previous pose.
         expect(velocity.filter(material => material.getParameter("u_a3dMotionDeformed") === 1)).toHaveLength(2);
         // The rigid mover pairs its current transform with last frame's.
-        const rigid = velocity.find(material => (material.getParameter("u_a3dMotionCurrent") as Float32Array)[12] !== (material.getParameter("u_a3dMotionPrevious") as Float32Array)[12]
-          && material.getParameter("u_a3dMotionDeformed") === 0);
-        expect(rigid).toBeDefined();
+        const [still, moved] = rigidDraws.map(command => command.uniforms!);
+        const at = (uniforms: ReadonlyMap<string, unknown>, name: string) => Array.from(uniforms.get(name) as Float32Array);
+        const p = projection[0]!;
+        expect(at(moved!, "u_a3dMotionRaster")[12]! - at(moved!, "u_a3dMotionPrevious")[12]!).toBeCloseTo(0.5 * p, 6);
+        expect(at(still!, "u_a3dMotionRaster")).toEqual(at(still!, "u_a3dMotionPrevious"));
+        // Previous linear depth of the origin is 5: the z and w rows of the previous view transform.
+        expect(-at(moved!, "u_a3dMotionPreviousDepthRow")[3]! / at(moved!, "u_a3dMotionPreviousWRow")[3]!).toBeCloseTo(5, 5);
         // Instanced draws reproject through per-instance previous matrices (their own program variant on WebGPU).
         const keys = velocity.map(material => material.shaderKey);
         // The skinned draw keeps its own geometry and skins both poses on the GPU; the morph draw deforms on the CPU.
@@ -183,7 +191,6 @@ describe("row 21: per-object velocity for every geometry kind", () => {
         const texels = palette.data as Float32Array;
         expect([texels[32 + 12], texels[32 + 16 + 12]]).toEqual([2, 0]);
         if (kind === "webgpu") {
-          expect(keys).toContain("renderer-object-motion-0-1");
           expect(keys).toContain("renderer-object-motion-1-0");
           // Points are expanded to screen-sized quads (no point-size raster on WebGPU) and drawn with the point variant.
           expect(reactive.map(material => material.shaderKey)).toContain("renderer-object-motion-0-0-pt-over");
@@ -220,6 +227,10 @@ describe("row 21: per-object velocity for every geometry kind", () => {
       for (const material of result.materials) material.dispose();
       const streams = () => device.drawCommands.at(-1)!.instanceAttributes!.filter(attribute => attribute.shaderName.startsWith("a_a3dPrevInstance"));
       // The four previous-matrix columns share one interleaved buffer.
+      const previousBuffer = streams()[0]!.buffer;
+      const currentBuffer = device.drawCommands.at(-1)!.instanceAttributes!.find(attribute => attribute.shaderName === "a_instanceMatrix0")!.buffer;
+      expect(previousBuffer).not.toBe(currentBuffer);
+      expect(device.drawCommands.at(-1)!.instanceCount).toBe(2);
       expect(streams()).toHaveLength(4);
       expect(new Set(streams().map(attribute => attribute.buffer)).size).toBe(1);
       expect(streams().map(attribute => attribute.offset)).toEqual([0, 16, 32, 48]);
@@ -227,9 +238,85 @@ describe("row 21: per-object velocity for every geometry kind", () => {
       history.commit(2);
       const still = history.prepare(id(), [0, 0], 3, id());
       const resting = renderObjectMotion(device, library, targets[0]!, targets[1]!, [history.prepareItem(instanced(1))], { matrices: still, jitterClip: [0, 0] }, 8, 8);
-      expect(resting.materials.map(material => material.shaderKey)).toContain("renderer-object-motion-0-1-still");
+      expect(device.drawCommands.at(-1)!.shader!.label).toBe("renderer-object-motion-rigid-still");
       expect(streams()).toHaveLength(0);
       for (const material of resting.materials) material.dispose();
+    } finally { for (const target of targets) target.dispose(); device.dispose(); }
+  });
+
+  it("instances that keep moving upload one set of matrices a frame: last frame's current buffer is the previous one", () => {
+    const device = new MockRenderDevice();
+    const palettes = new ObjectMotionPalettes(), key = {};
+    const uploads: { buffer: unknown; x: number }[] = [];
+    const update = device.updateBuffer.bind(device);
+    device.updateBuffer = (buffer, offset, data) => { uploads.push({ buffer, x: (data as Float32Array)[12]! }); update(buffer, offset, data); };
+    const frame = (now: number, before?: number) => {
+      uploads.length = 0;
+      palettes.beginFrame();
+      const pair = palettes.instances(device, key, translate(now), before === undefined ? undefined : translate(before));
+      // Primitives of one object share the pair.
+      expect(palettes.instances(device, key, translate(now), before === undefined ? undefined : translate(before))).toEqual(pair);
+      return pair;
+    };
+    const first = frame(1);
+    const second = frame(2, 1);
+    expect(second).toEqual([first[1], first[0]]);
+    expect(uploads).toEqual([{ buffer: second[0], x: 2 }]);
+    const third = frame(3, 2);
+    expect(third).toEqual([second[1], second[0]]);
+    expect(uploads).toEqual([{ buffer: third[0], x: 3 }]);
+    frame(3);
+    expect(uploads).toEqual([]);
+    palettes.dispose(); device.dispose();
+  });
+
+  it("a multisampled scene is resolved for the motion pass, so what stands still is not drawn again", () => {
+    const pick = (Renderer.prototype as unknown as { motionSceneDepth(this: object, scene: object, velocity: object): unknown }).motionSceneDepth;
+    for (const kind of ["webgl2", "webgpu"] as const) {
+      const device = withKind(new MockRenderDevice(), kind);
+      device.beginFrame(8, 8);
+      const scene = device.createRenderTarget({ width: 8, height: 8, format: "rgba16f", depth: "texture", sampleCount: 4 }) as RenderTarget;
+      const copy = device.createRenderTarget({ width: 8, height: 8, format: "rgba8", depth: "texture" });
+      const velocity = device.createRenderTarget({ width: 8, height: 8, format: "rgba32f", depth: "texture" });
+      if (kind === "webgpu") {
+        Object.defineProperty(scene, "multisampledDepthTexture", { value: scene.depthTexture ?? copy.depthTexture });
+        Object.assign(device, { drawChecked: (command: never) => device.draw(command) });
+        device.getDepthConvention = () => ({ mode: "standard", clearValue: 1, compare: "less-equal", clipRange: "zero-to-one" }) as never;
+      }
+      const depth = pick.call({ device, ensureSceneDepthCopy: () => copy }, scene, velocity);
+      const resolves = device.drawCommands.filter(command => command.label === "prd01-scene-depth-resolve");
+      expect(depth, kind).toBe(kind === "webgpu" ? copy.depthTexture : scene.depthTexture);
+      expect(depth, kind).toBeDefined();
+      expect(resolves, kind).toHaveLength(kind === "webgpu" ? 1 : 0);
+      device.endFrame(); device.dispose();
+    }
+  });
+
+  it("a moving rigid draw folds its geometry matrix, keeps its draw range and jitter, and builds no material", () => {
+    const device = new MockRenderDevice();
+    device.beginFrame(8, 8);
+    const history = new VelocityHistory();
+    const library = new ShaderLibrary();
+    library.register(OBJECT_MOTION_SHADER);
+    const key = {}, geometry = Geometry.triangle();
+    const item = (x: number, y: number): RenderItem => ({ geometry, label: "r", temporalObjectKey: key, modelMatrix: translate(x), geometryMatrix: translate(0, y), drawRange: { start: 0, count: 3 } } as RenderItem);
+    const targets = [device.createRenderTarget({ width: 8, height: 8, format: "rgba32f", depth: "texture" }), device.createRenderTarget({ width: 8, height: 8, format: "rgba8", depth: false })];
+    try {
+      history.prepare(id(), [0, 0], 1, id());
+      history.prepareItem(item(0, 2));
+      history.commit(1);
+      const matrices = history.prepare(id(), [0.25, -0.5], 2, id());
+      const result = renderObjectMotion(device, library, targets[0]!, targets[1]!, [history.prepareItem(item(3, 2))], { matrices, jitterClip: [0.25, -0.5] }, 8, 8);
+      expect(result.velocityDraws).toBe(1);
+      // Only the camera-only background keeps a material.
+      expect(result.materials).toHaveLength(1);
+      const command = device.drawCommands.at(-1)!;
+      expect(command.label).toBe("object-motion:r");
+      expect([command.indexCount ?? command.vertexCount, command.renderState?.cullMode, command.renderState?.depthWrite]).toEqual([3, "none", true]);
+      expect(Array.from(command.uniforms!.get("u_a3dMotionRaster") as Float32Array).slice(12, 14)).toEqual([3.25, 1.5]);
+      expect(Array.from(command.uniforms!.get("u_a3dMotionPrevious") as Float32Array).slice(12, 14)).toEqual([0, 2]);
+      expect(Array.from(command.uniforms!.get("u_a3dMotionJitter") as Float32Array)).toEqual([0.25, -0.5]);
+      for (const material of result.materials) material.dispose();
     } finally { for (const target of targets) target.dispose(); device.dispose(); }
   });
 
@@ -262,6 +349,10 @@ describe("row 21: per-object velocity for every geometry kind", () => {
     }
     const still = objectMotionShader("motion-scene-depth", false, false, undefined, false, { sceneDepth: true });
     compileGlsl("motionscene", still.vertex, still.fragment);
+    for (const instances of ["none", "still", "moving"] as const) {
+      const rigid = objectMotionRigidShader(instances);
+      compileGlsl(`motionrigid${instances}`, rigid.vertex, rigid.fragment);
+    }
   });
 
   it.runIf(naga)("validates every WGSL object-motion variant through the WebGPU device's portable binding injection", async () => {
@@ -282,7 +373,11 @@ describe("row 21: per-object velocity for every geometry kind", () => {
       }
       const still = objectMotionShader("motion-scene-depth", false, false, undefined, false, { sceneDepth: true });
       device.createShaderProgram({ ...still, label: still.name } as never);
-      expect(modules.length).toBe(16 + 2 * FEATURES.length + 2);
+      for (const instances of ["none", "still", "moving"] as const) {
+        const rigid = objectMotionRigidShader(instances);
+        device.createShaderProgram({ ...rigid, label: rigid.name } as never);
+      }
+      expect(modules.length).toBe(16 + 2 * FEATURES.length + 2 + 6);
       modules.forEach((code, index) => validateWgsl(`motion-${index}`, code));
     } finally { device.dispose(); }
   });

@@ -136,3 +136,39 @@ fn rayMotion(ndc: vec2<f32>) -> vec4<f32> {
 }`}`
   };
 }
+
+/** WGSL twin of `OBJECT_MOTION_RIGID_SHADER` (renderer/ObjectMotionPass.ts). */
+export function objectMotionRigidStages(instances: "none" | "still" | "moving" = "none"): NativeShaderStages {
+  const matrices = (name: string, first: number) => [0, 1, 2, 3].map((i) => `, @location(${first + i}) ${name}${i}: vec4<f32>`).join("");
+  const inputs = instances === "none" ? "" : matrices("a_instanceMatrix", 4) + (instances === "moving" ? matrices("a_a3dPrevInstance", 8) : "");
+  const columns = (name: string) => `mat4x4<f32>(${name}0, ${name}1, ${name}2, ${name}3)`;
+  const varyings = "@location(0) current: vec4<f32>, @location(1) previous: vec4<f32>, @location(2) previousView: vec2<f32>";
+  return {
+    vertex: `// AURA_RENDERER_OBJECT_MOTION
+/* @aura3d-bindings */
+${ZERO_TO_ONE_PROJECTION_WGSL}
+struct Output { @builtin(position) position: vec4<f32>, ${varyings} };
+@vertex fn main(@location(0) a_position: vec3<f32>${inputs}) -> Output {
+  ${instances === "none" ? "let local = vec4<f32>(a_position, 1.0);\n  let prior = local;" : `let placed = aura.u_a3dMotionGeometry * vec4<f32>(a_position, 1.0);
+  let local = ${columns("a_instanceMatrix")} * placed;
+  let prior = ${instances === "moving" ? `${columns("a_a3dPrevInstance")} * placed` : "local"};`}
+  let clip = aura.u_a3dMotionRaster * local;
+  var result: Output;
+  result.current = clip;
+  result.previous = aura.u_a3dMotionPrevious * prior;
+  result.previousView = vec2<f32>(dot(aura.u_a3dMotionPreviousDepthRow, prior), dot(aura.u_a3dMotionPreviousWRow, prior));
+  result.position = vec4<f32>(clip.xy, ${rasterClipDepthWgsl("clip")}, clip.w);
+  return result;
+}`,
+    fragment: `// AURA_RENDERER_OBJECT_MOTION
+/* @aura3d-bindings */
+@fragment fn main(${varyings}) -> @location(0) vec4<f32> {
+  let invalid = vec4<f32>(0.0, 0.0, 0.0, 3.0e38);
+  if (previous.w <= 1e-6 || abs(current.w) <= 1e-20) { return invalid; }
+  var depth = invalid.a;
+  if (aura.u_a3dMotionExactDepth > 0.5 && abs(previousView.y) > 1e-20) { depth = -previousView.x / previousView.y; }
+  let moved = current.xy / current.w - aura.u_a3dMotionJitter - previous.xy / previous.w;
+  return vec4<f32>(clamp(moved * vec2<f32>(0.5, -0.5), vec2<f32>(-0.25), vec2<f32>(0.25)), 0.0, depth);
+}`
+  };
+}

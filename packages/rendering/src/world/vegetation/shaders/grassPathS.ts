@@ -1,7 +1,8 @@
 /**
  * The Path S grass program (`prd10.grass`) for both backends: GLSL ES 3.00 for
  * WebGL2 and a portable-binding WGSL twin for WebGPU, drawn by `GrassRuntime`
- * once per 8 m chunk around the camera with one instance per blade.
+ * around the camera with one instance per blade: up to `GRASS_MAX_CHUNKS_PER_DRAW` 8 m
+ * chunks share a draw, `u_grassBladeCount` consecutive instances each.
  *
  * Self-contained on purpose: the earlier GLSL spliced the `a3d_prd10_grass`
  * and `a3d_prd10_wind` chunks, which did not compile (`int * float` in the
@@ -19,11 +20,14 @@
 import type { PortableShaderBinding, ShaderSources } from "../../../RenderDevice.js";
 import { ZERO_TO_ONE_PROJECTION_WGSL, rasterClipDepthWgsl } from "../../../webgpu/ProjectionClip.js";
 
+/** Chunks one draw can cover (the length of `u_grassChunks`). */
+export const GRASS_MAX_CHUNKS_PER_DRAW = 64;
+
 /** Uniforms and textures of the Path S grass program. */
 export const GRASS_PATH_S_PORTABLE_BINDINGS: readonly PortableShaderBinding[] = [
   { name: "u_viewProjection", kind: "mat4" },
   { name: "u_cameraPosition", kind: "vec3" },
-  { name: "u_grassChunk", kind: "vec4" },
+  { name: "u_grassChunks", kind: "vec4", arrayLength: GRASS_MAX_CHUNKS_PER_DRAW },
   { name: "u_grassBladeCount", kind: "float" },
   { name: "u_grassRadius", kind: "float" },
   { name: "u_grassBladeHeight", kind: "vec2" },
@@ -48,7 +52,7 @@ precision highp int;
 in vec2 a_blade;
 uniform mat4 u_viewProjection;
 uniform vec3 u_cameraPosition;
-uniform vec4 u_grassChunk;       // chunk origin xz, chunk size, seed
+uniform vec4 u_grassChunks[${GRASS_MAX_CHUNKS_PER_DRAW}]; // per chunk: origin xz, size, seed
 uniform float u_grassBladeCount;
 uniform float u_grassRadius;
 uniform vec2 u_grassBladeHeight;   // shortest, tallest (m)
@@ -88,11 +92,14 @@ vec4 grassHash(uint seed, uint i) {
 }
 
 void main() {
-  float fi = float(gl_InstanceID);
-  vec4 h = grassHash(uint(abs(u_grassChunk.w)), uint(gl_InstanceID));
+  int blades = int(u_grassBladeCount);
+  vec4 chunk = u_grassChunks[gl_InstanceID / blades];
+  int blade = gl_InstanceID % blades;
+  float fi = float(blade);
+  vec4 h = grassHash(uint(abs(chunk.w)), uint(blade));
   float n = max(1.0, ceil(sqrt(u_grassBladeCount)));
   vec2 cell = vec2(mod(fi, n), floor(fi / n)) / n;
-  vec2 xz = u_grassChunk.xy + (cell + (h.xy * 0.9 + 0.05) / n) * u_grassChunk.z;
+  vec2 xz = chunk.xy + (cell + (h.xy * 0.9 + 0.05) / n) * chunk.z;
   float yaw = h.z * 6.2831853;
   float height = mix(u_grassBladeHeight.x, u_grassBladeHeight.y, h.w);
   float bend = 0.15 + 0.35 * h.y;
@@ -101,7 +108,7 @@ void main() {
   bool inside = tuv.x >= 0.0 && tuv.y >= 0.0 && tuv.x <= 1.0 && tuv.y <= 1.0;
   float d = distance(u_cameraPosition.xz, xz);
   bool bare = inside && texelFetch(u_grassMask, ivec2(min(tuv * u_grassMaskSize, u_grassMaskSize - 1.0)), 0).r < 0.5;
-  if (!inside || bare || d > u_grassRadius * (0.5 + 0.5 * h.w) || fi >= u_grassBladeCount) height = 0.0;
+  if (!inside || bare || d > u_grassRadius * (0.5 + 0.5 * h.w)) height = 0.0;
   vec3 root = vec3(xz.x, heightBilinear(xz), xz.y);
   float t;
   vec3 p;
@@ -185,11 +192,14 @@ fn grassHash(seed: u32, i: u32) -> vec4<f32> {
 
 @vertex
 fn vs_main(@location(0) a_blade: vec2<f32>, @builtin(instance_index) instance: u32) -> GrassVarying {
-  let fi = f32(instance);
-  let h = grassHash(u32(abs(aura.u_grassChunk.w)), instance);
+  let blades = u32(aura.u_grassBladeCount);
+  let chunk = aura.u_grassChunks[instance / blades];
+  let blade = instance % blades;
+  let fi = f32(blade);
+  let h = grassHash(u32(abs(chunk.w)), blade);
   let n = max(1.0, ceil(sqrt(aura.u_grassBladeCount)));
   let cell = vec2<f32>(fi - n * floor(fi / n), floor(fi / n)) / n;
-  let xz = aura.u_grassChunk.xy + (cell + (h.xy * 0.9 + vec2<f32>(0.05)) / n) * aura.u_grassChunk.z;
+  let xz = chunk.xy + (cell + (h.xy * 0.9 + vec2<f32>(0.05)) / n) * chunk.z;
   let yaw = h.z * 6.2831853;
   var height = mix(aura.u_grassBladeHeight.x, aura.u_grassBladeHeight.y, h.w);
   let bend = 0.15 + 0.35 * h.y;
@@ -199,7 +209,7 @@ fn vs_main(@location(0) a_blade: vec2<f32>, @builtin(instance_index) instance: u
   let d = distance(aura.u_cameraPosition.xz, xz);
   let maskTexel = vec2<i32>(clamp(tuv * aura.u_grassMaskSize, vec2<f32>(0.0), aura.u_grassMaskSize - vec2<f32>(1.0)));
   let bare = textureLoad(u_grassMaskTexture, maskTexel, 0).r < 0.5;
-  if (!inside || bare || d > aura.u_grassRadius * (0.5 + 0.5 * h.w) || fi >= aura.u_grassBladeCount) { height = 0.0; }
+  if (!inside || bare || d > aura.u_grassRadius * (0.5 + 0.5 * h.w)) { height = 0.0; }
   let root = vec3<f32>(xz.x, heightBilinear(xz), xz.y);
   var t: f32;
   var p: vec3<f32>;
