@@ -233,7 +233,7 @@ const slotParameters = new Map([...LOBE_PACK_SLOTS, ...CORE_SLOTS].map((slot) =>
 
 function boundTexture(source: ParameterSource, slot: string): TextureBinding | undefined {
   const names = slotParameters.get(slot)!;
-  // Textured materials bind a placeholder to every slot and switch it off here, so most slots end at this read.
+  // Textured materials bind a stand-in texture to every slot and switch it off here, so most slots end at this read.
   if (source.getParameter(names.enabled) === 0) return undefined;
   const binding = source.getParameter(names.texture);
   return isTextureBinding(binding) && binding.texture && !binding.texture.disposed ? binding : undefined;
