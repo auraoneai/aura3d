@@ -962,7 +962,7 @@ export class VolumetricTornadoSystem {
 // --- Dual Raymarched 3D Volumetric Tornado Shaders (GLSL ES 3.00 + WGSL) ---
 
 /** Samples per unit of the stepCount option. */
-const TORNADO_STEP_SCALE = "2.25";
+const TORNADO_STEP_SCALE = "1.375";
 
 export const TORNADO_PORTABLE_BINDINGS: readonly PortableShaderBinding[] = [
   { name: "u_tornadoOrigin", kind: "vec4" },  // [posX, posY, posZ, height]
@@ -1015,13 +1015,14 @@ float torNoise3(vec3 p) {
   return mix(row.x, row.y, f.y);
 }
 
-// Three octaves. A sum that cannot reach needed stops after the first one (the other two add at most 0.391).
-float torFbm(vec3 p, float needed) {
+// Three octaves. A sum that cannot reach needed stops after the first one (the other two add at most 0.391). The last
+// octave gives way to its mean where the march steps are longer than its features: they would only show as grain.
+float torFbm(vec3 p, float detail, float needed) {
   float v = torNoise3(p) * 0.55;
   if (v + 0.391 <= needed) return v;
   p = p * 2.03 + vec3(7.1, 13.4, 5.7);
   v += torNoise3(p) * 0.264;
-  return v + torNoise3(p * 2.03 + vec3(7.1, 13.4, 5.7)) * 0.12672;
+  return v + 0.12672 * (detail > 0.0 ? mix(0.5, torNoise3(p * 2.03 + vec3(7.1, 13.4, 5.7)), detail) : 0.5);
 }
 
 // Cloud radius at height fraction h: the gameplay funnel radius, spreading into the wall cloud at the top.
@@ -1035,26 +1036,23 @@ vec2 torCenter(float h) {
   return u_tornadoOrigin.xz + vec2(sin(h * 5.1836 - t * 1.1) * sway, cos(h * 4.2412 - t * 0.85) * sway * 0.75);
 }
 
-// Density at world point p: vec4(funnel, dust skirt, distance / cloud radius, strand noise 0..1).
-vec4 torSampleDensity(vec3 p) {
-  float height = max(u_tornadoOrigin.w, 4.0);
-  float relY = p.y - u_tornadoOrigin.y;
-  if (relY < 0.0 || relY > height * 1.06) return vec4(0.0);
-  float h = clamp(relY / height, 0.0, 1.0);
+// Density at height relY (fraction h) and offset d from the centre line: vec4(funnel, dust skirt, distance / cloud radius,
+// strand noise 0..1).
+vec4 torSampleDensity(float relY, float h, vec2 d, float radius, float stepLen) {
   float t = u_tornadoStyle.x;
   float base = u_tornadoShape.x;
-  vec2 d = p.xz - torCenter(h);
   float dist = length(d);
-  float r = dist / torCloudRadius(h);
-  float azimuth = atan(d.y, d.x);
+  float r = dist / radius;
   // One turn rate for the whole column: a rate that varied with height would wind the strands ever tighter over time.
   float spin = t * 0.35 * u_tornadoShape.z / max(mix(base, u_tornadoShape.y, 0.3), 1.0);
   float funnelD = 0.0;
   float strands = 0.5;
   if (r < 1.4) {
     // Co-rotating, twisted frame: noise stretched along the helix reads as strands wrapping up the column.
-    float ang = azimuth + h * 7.5 - spin;
-    strands = torFbm(vec3(cos(ang) * r * 2.6, relY * 0.11 - t * 0.55, sin(ang) * r * 2.6), 0.47 - (1.08 - r) / 1.15);
+    float ang = h * 7.5 - spin;
+    float scale = 2.6 / radius;
+    vec2 q = (d * cos(ang) + vec2(-d.y, d.x) * sin(ang)) * scale;
+    strands = torFbm(vec3(q.x, relY * 0.11 - t * 0.55, q.y), clamp(2.2 - stepLen * scale * 4.12, 0.0, 1.0), 0.47 - (1.08 - r) / 1.15);
     float shell = smoothstep(0.0, 0.42, 1.08 - r + (strands - 0.47) * 1.15);
     float hollow = 0.5 + 0.5 * smoothstep(0.0, 0.5, r);
     float ragged = 1.0 - smoothstep(0.86, 1.05, h + (strands - 0.47) * 0.5 + 0.08 * r);
@@ -1064,13 +1062,17 @@ vec4 torSampleDensity(vec3 p) {
   // Debris skirt: dust thrown out along the ground and rolled up around the foot of the funnel.
   float skirtD = 0.0;
   float rs = dist / base;
-  float skirtTop = base * (0.45 + 1.75 * exp(-(rs - 1.35) * (rs - 1.35) * 0.62));
-  if (u_tornadoStyle.y > 0.5 && rs < 4.1 && relY < skirtTop * 1.6) {
-    float ang = azimuth + rs * 0.55 - spin * 1.5;
-    float dust = torFbm(vec3(cos(ang) * rs * 1.25, relY / base * 1.15 - t * 0.7, sin(ang) * rs * 1.25), 0.0);
-    float top = skirtTop * (0.1 + 2.0 * dust * dust + 0.5 * dust);
-    skirtD = smoothstep(0.0, 0.55, 1.0 - relY / top) * (1.0 - smoothstep(1.9, 3.7, rs + (0.47 - dust) * 3.0)) * smoothstep(0.3, 0.66, dust) * 0.8;
-    if (skirtD > funnelD) strands = dust;
+  if (u_tornadoStyle.y > 0.5 && rs < 4.1 && relY < base * 3.6) {
+    float skirtTop = base * (0.45 + 1.75 * exp(-(rs - 1.35) * (rs - 1.35) * 0.62));
+    if (relY < skirtTop * 1.6) {
+      float ang = rs * 0.55 - spin * 1.5;
+      float scale = 1.25 / base;
+      vec2 q = (d * cos(ang) + vec2(-d.y, d.x) * sin(ang)) * scale;
+      float dust = torFbm(vec3(q.x, relY / base * 1.15 - t * 0.7, q.y), clamp(2.2 - stepLen * scale * 4.12, 0.0, 1.0), 0.0);
+      float top = skirtTop * (0.1 + 2.0 * dust * dust + 0.5 * dust);
+      skirtD = smoothstep(0.0, 0.55, 1.0 - relY / top) * (1.0 - smoothstep(1.9, 3.7, rs + (0.47 - dust) * 3.0)) * smoothstep(0.3, 0.66, dust) * 0.8;
+      if (skirtD > funnelD) strands = dust;
+    }
   }
   return vec4(vec2(funnelD, skirtD) * u_tornadoStyle.z, r, strands);
 }
@@ -1127,25 +1129,29 @@ ${sceneDepth ? `  tFar = min(tFar, a3dSceneLinearDepth(gl_FragCoord.xy) / max(a3
 
   vec3 accumColor = vec3(0.0);
   float transmittance = 1.0;
+  float shadow = 1.0;
+  int shadowFor = -1;
 
   for (int i = 0; i < steps; i++) {
     if (transmittance < 0.02) break;
     float t = tNear + (float(i) + jitter) * stepLen;
     vec3 p = ro + rd * t;
-    vec4 dens = torSampleDensity(p);
+    float relY = p.y - u_tornadoOrigin.y;
+    float h = clamp(relY / height, 0.0, 1.0);
+    float radius = torCloudRadius(h);
+    vec2 offset = p.xz - torCenter(h);
+    vec4 dens = torSampleDensity(relY, h, offset, radius, stepLen);
     // Soft contact where the march ends on the ground or on an object.
     float totalD = (dens.x + dens.y)${sceneDepth ? " * clamp((tFar - t) / (base * 0.3), 0.0, 1.0)" : ""};
     if (totalD <= 0.004) {
       // Above the dust, nothing is closer than the side of the column: skip the samples up to it.
-      float above = p.y - u_tornadoOrigin.y;
-      if (dens.z > 1.4 && above > base * 3.6) i += int((dens.z - 1.4) * torCloudRadius(clamp(above / height, 0.0, 1.0)) * 0.75 / stepLen);
+      if (dens.z > 1.4 && relY > base * 3.6) i += int((dens.z - 1.4) * radius * 0.75 / stepLen);
       continue;
     }
 
-    float h = clamp((p.y - u_tornadoOrigin.y) / height, 0.0, 1.0);
-    float radius = torCloudRadius(h);
-    float shadow = exp(-torCoarseDensity(p + sun * radius * 0.7) * 1.5);
-    vec2 outward = (p.xz - torCenter(h)) / max(dens.z * radius, 1e-3);
+    // The self-shadow is smooth: one lookup serves two samples.
+    if (shadowFor < i) { shadow = exp(-torCoarseDensity(p + sun * radius * 0.7) * 1.5); shadowFor = i + 1; }
+    vec2 outward = offset / max(dens.z * radius, 1e-3);
     float facing = 0.5 + 0.5 * dot(outward, sunFlat);
     float dustMix = dens.y / max(dens.x + dens.y, 1e-4);
     // Creases between strands and the inside of the column sit in shade; the dust lifted by the foot warms the base.
@@ -1217,12 +1223,15 @@ fn tor_noise3(p: vec3<f32>) -> f32 {
   return mix(row.x, row.y, f.y);
 }
 
-// Three octaves. A sum that cannot reach needed stops after the first one (the other two add at most 0.391).
-fn tor_fbm(p: vec3<f32>, needed: f32) -> f32 {
+// Three octaves. A sum that cannot reach needed stops after the first one (the other two add at most 0.391). The last
+// octave gives way to its mean where the march steps are longer than its features: they would only show as grain.
+fn tor_fbm(p: vec3<f32>, detail: f32, needed: f32) -> f32 {
   let v = tor_noise3(p) * 0.55;
   if (v + 0.391 <= needed) { return v; }
   let q = p * 2.03 + vec3<f32>(7.1, 13.4, 5.7);
-  return v + tor_noise3(q) * 0.264 + tor_noise3(q * 2.03 + vec3<f32>(7.1, 13.4, 5.7)) * 0.12672;
+  var fine = 0.5;
+  if (detail > 0.0) { fine = mix(0.5, tor_noise3(q * 2.03 + vec3<f32>(7.1, 13.4, 5.7)), detail); }
+  return v + tor_noise3(q) * 0.264 + 0.12672 * fine;
 }
 
 // Cloud radius at height fraction h: the gameplay funnel radius, spreading into the wall cloud at the top.
@@ -1236,26 +1245,23 @@ fn tor_center(h: f32) -> vec2<f32> {
   return aura.u_tornadoOrigin.xz + vec2<f32>(sin(h * 5.1836 - t * 1.1) * sway, cos(h * 4.2412 - t * 0.85) * sway * 0.75);
 }
 
-// Density at world point p: vec4(funnel, dust skirt, distance / cloud radius, strand noise 0..1).
-fn tor_sample_density(p: vec3<f32>) -> vec4<f32> {
-  let height = max(aura.u_tornadoOrigin.w, 4.0);
-  let relY = p.y - aura.u_tornadoOrigin.y;
-  if (relY < 0.0 || relY > height * 1.06) { return vec4<f32>(0.0); }
-  let h = clamp(relY / height, 0.0, 1.0);
+// Density at height relY (fraction h) and offset d from the centre line: vec4(funnel, dust skirt, distance / cloud radius,
+// strand noise 0..1).
+fn tor_sample_density(relY: f32, h: f32, d: vec2<f32>, radius: f32, stepLen: f32) -> vec4<f32> {
   let t = aura.u_tornadoStyle.x;
   let base = aura.u_tornadoShape.x;
-  let d = p.xz - tor_center(h);
   let dist = length(d);
-  let r = dist / tor_cloud_radius(h);
-  let azimuth = atan2(d.y, d.x);
+  let r = dist / radius;
   // One turn rate for the whole column: a rate that varied with height would wind the strands ever tighter over time.
   let spin = t * 0.35 * aura.u_tornadoShape.z / max(mix(base, aura.u_tornadoShape.y, 0.3), 1.0);
   var funnelD = 0.0;
   var strands = 0.5;
   if (r < 1.4) {
     // Co-rotating, twisted frame: noise stretched along the helix reads as strands wrapping up the column.
-    let ang = azimuth + h * 7.5 - spin;
-    strands = tor_fbm(vec3<f32>(cos(ang) * r * 2.6, relY * 0.11 - t * 0.55, sin(ang) * r * 2.6), 0.47 - (1.08 - r) / 1.15);
+    let ang = h * 7.5 - spin;
+    let scale = 2.6 / radius;
+    let q = (d * cos(ang) + vec2<f32>(-d.y, d.x) * sin(ang)) * scale;
+    strands = tor_fbm(vec3<f32>(q.x, relY * 0.11 - t * 0.55, q.y), clamp(2.2 - stepLen * scale * 4.12, 0.0, 1.0), 0.47 - (1.08 - r) / 1.15);
     let shell = smoothstep(0.0, 0.42, 1.08 - r + (strands - 0.47) * 1.15);
     let hollow = 0.5 + 0.5 * smoothstep(0.0, 0.5, r);
     let ragged = 1.0 - smoothstep(0.86, 1.05, h + (strands - 0.47) * 0.5 + 0.08 * r);
@@ -1265,13 +1271,17 @@ fn tor_sample_density(p: vec3<f32>) -> vec4<f32> {
   // Debris skirt: dust thrown out along the ground and rolled up around the foot of the funnel.
   var skirtD = 0.0;
   let rs = dist / base;
-  let skirtTop = base * (0.45 + 1.75 * exp(-(rs - 1.35) * (rs - 1.35) * 0.62));
-  if (aura.u_tornadoStyle.y > 0.5 && rs < 4.1 && relY < skirtTop * 1.6) {
-    let ang = azimuth + rs * 0.55 - spin * 1.5;
-    let dust = tor_fbm(vec3<f32>(cos(ang) * rs * 1.25, relY / base * 1.15 - t * 0.7, sin(ang) * rs * 1.25), 0.0);
-    let top = skirtTop * (0.1 + 2.0 * dust * dust + 0.5 * dust);
-    skirtD = smoothstep(0.0, 0.55, 1.0 - relY / top) * (1.0 - smoothstep(1.9, 3.7, rs + (0.47 - dust) * 3.0)) * smoothstep(0.3, 0.66, dust) * 0.8;
-    if (skirtD > funnelD) { strands = dust; }
+  if (aura.u_tornadoStyle.y > 0.5 && rs < 4.1 && relY < base * 3.6) {
+    let skirtTop = base * (0.45 + 1.75 * exp(-(rs - 1.35) * (rs - 1.35) * 0.62));
+    if (relY < skirtTop * 1.6) {
+      let ang = rs * 0.55 - spin * 1.5;
+      let scale = 1.25 / base;
+      let q = (d * cos(ang) + vec2<f32>(-d.y, d.x) * sin(ang)) * scale;
+      let dust = tor_fbm(vec3<f32>(q.x, relY / base * 1.15 - t * 0.7, q.y), clamp(2.2 - stepLen * scale * 4.12, 0.0, 1.0), 0.0);
+      let top = skirtTop * (0.1 + 2.0 * dust * dust + 0.5 * dust);
+      skirtD = smoothstep(0.0, 0.55, 1.0 - relY / top) * (1.0 - smoothstep(1.9, 3.7, rs + (0.47 - dust) * 3.0)) * smoothstep(0.3, 0.66, dust) * 0.8;
+      if (skirtD > funnelD) { strands = dust; }
+    }
   }
   return vec4<f32>(vec2<f32>(funnelD, skirtD) * aura.u_tornadoStyle.z, r, strands);
 }
@@ -1333,25 +1343,29 @@ ${sceneDepth ? `  tFar = min(tFar, a3dSceneLinearDepth(fragPos.xy) / max(a3dView
 
   var accumColor = vec3<f32>(0.0);
   var transmittance = 1.0;
+  var shadow = 1.0;
+  var shadowFor = -1;
 
   for (var i = 0; i < steps; i = i + 1) {
     if (transmittance < 0.02) { break; }
     let t = tNear + (f32(i) + jitter) * stepLen;
     let p = ro + rd * t;
-    let dens = tor_sample_density(p);
+    let relY = p.y - aura.u_tornadoOrigin.y;
+    let h = clamp(relY / height, 0.0, 1.0);
+    let radius = tor_cloud_radius(h);
+    let offset = p.xz - tor_center(h);
+    let dens = tor_sample_density(relY, h, offset, radius, stepLen);
     // Soft contact where the march ends on the ground or on an object.
     let totalD = (dens.x + dens.y)${sceneDepth ? " * clamp((tFar - t) / (base * 0.3), 0.0, 1.0)" : ""};
     if (totalD <= 0.004) {
       // Above the dust, nothing is closer than the side of the column: skip the samples up to it.
-      let above = p.y - aura.u_tornadoOrigin.y;
-      if (dens.z > 1.4 && above > base * 3.6) { i = i + i32((dens.z - 1.4) * tor_cloud_radius(clamp(above / height, 0.0, 1.0)) * 0.75 / stepLen); }
+      if (dens.z > 1.4 && relY > base * 3.6) { i = i + i32((dens.z - 1.4) * radius * 0.75 / stepLen); }
       continue;
     }
 
-    let h = clamp((p.y - aura.u_tornadoOrigin.y) / height, 0.0, 1.0);
-    let radius = tor_cloud_radius(h);
-    let shadow = exp(-tor_coarse_density(p + sun * radius * 0.7) * 1.5);
-    let outward = (p.xz - tor_center(h)) / max(dens.z * radius, 1e-3);
+    // The self-shadow is smooth: one lookup serves two samples.
+    if (shadowFor < i) { shadow = exp(-tor_coarse_density(p + sun * radius * 0.7) * 1.5); shadowFor = i + 1; }
+    let outward = offset / max(dens.z * radius, 1e-3);
     let facing = 0.5 + 0.5 * dot(outward, sunFlat);
     let dustMix = dens.y / max(dens.x + dens.y, 1e-4);
     // Creases between strands and the inside of the column sit in shade; the dust lifted by the foot warms the base.

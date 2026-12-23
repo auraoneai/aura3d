@@ -3831,6 +3831,8 @@ function updateCamera(dt: number): void {
   if (game_.phase !== "menu" && !QA_CAM_WIDE && !QA_CAM_FREE) { clearSight(want.eye, want.target); pushEyeClear(want.eye); }
   const k = 1 - Math.pow(0.02, dt);
   cam.eye = [lerp(cam.eye[0], want.eye[0], k), lerp(cam.eye[1], want.eye[1], k), lerp(cam.eye[2], want.eye[2], k)];
+  // The eased eye can cut through a pole between two clear views: its sunlit bars then flashed over the frame for a frame or two.
+  if (game_.phase !== "menu" && !QA_CAM_WIDE && !QA_CAM_FREE) pushEyeClear(cam.eye);
   cam.target = [lerp(cam.target[0], want.target[0], k), lerp(cam.target[1], want.target[1], k), lerp(cam.target[2], want.target[2], k)];
   cam.fov = lerp(cam.fov, want.fov, k);
   cam.punch = lerp(cam.punch, 0, 1 - Math.pow(0.05, dt));
