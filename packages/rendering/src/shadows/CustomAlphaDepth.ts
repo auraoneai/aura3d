@@ -133,11 +133,22 @@ export function customDepthIsDefaultOpaque(depthKey: string): boolean {
 /** The forward fragment of a custom caster discards (an author cutout such as `if (a < cutoff) discard;`). */
 export function customForwardDiscards(forwardKey: string): boolean {
   const forward = globalShaderSource(forwardKey);
-  return forward !== undefined && /\bdiscard\b/.test(forward.fragment);
+  return forward !== undefined && fragmentTraits(forward).discards;
+}
+
+/** Text facts of a registered pair (its sources never change), read for every custom caster of every shadow pass. */
+const pairTraits = new WeakMap<ShaderSourcePair, { readonly discards: boolean; readonly opaqueDepth: boolean }>();
+function fragmentTraits(pair: ShaderSourcePair): { readonly discards: boolean; readonly opaqueDepth: boolean } {
+  let traits = pairTraits.get(pair);
+  if (!traits) {
+    const discards = /\bdiscard\b/.test(pair.fragment);
+    pairTraits.set(pair, traits = { discards, opaqueDepth: !discards && pair.fragment.includes(DEFAULT_CUSTOM_DEPTH_FRAGMENT) });
+  }
+  return traits;
 }
 
 function isDefaultOpaqueDepth(pair: ShaderSourcePair): boolean {
-  return pair.fragment.includes(DEFAULT_CUSTOM_DEPTH_FRAGMENT) && !/\bdiscard\b/.test(pair.fragment);
+  return fragmentTraits(pair).opaqueDepth;
 }
 
 function withMarker(source: string, marker: string): string {

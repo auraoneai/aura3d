@@ -82,7 +82,7 @@ export interface LobeTexturePackPlan {
 /** Shader uniform name of packed array `index`. */
 export const lobePackUniform = (index: number): string => `u_a3dLobePack${index}`;
 
-type ParameterSource = { getParameter(name: string): unknown };
+type ParameterSource = { getParameter(name: string): unknown; textureBindingsSnapshot?(): readonly unknown[] };
 
 function samplerKey(sampler: Sampler): string {
   return `${sampler.minFilter}|${sampler.magFilter}|${sampler.addressU}|${sampler.addressV}|${sampler.maxAnisotropy}|${sampler.mirror}`;
@@ -229,10 +229,14 @@ export const LOBE_PACK_SLOTS = ["specular", "specularColor", "clearcoat", "clear
   "iridescence", "iridescenceThickness", "anisotropy", "diffuseTransmission", "diffuseTransmissionColor", "transmission", "volumeThickness"] as const;
 const CORE_SLOTS = ["baseColor", "normal", "metallicRoughness", "occlusion", "emissive", "diffuseRoughness", "bump"] as const;
 
+const slotParameters = new Map([...LOBE_PACK_SLOTS, ...CORE_SLOTS].map((slot) => [slot as string, { texture: `u_${slot}Texture`, enabled: `u_${slot}TextureEnabled` }]));
+
 function boundTexture(source: ParameterSource, slot: string): TextureBinding | undefined {
-  const binding = source.getParameter(`u_${slot}Texture`);
-  if (!isTextureBinding(binding) || !binding.texture || binding.texture.disposed || source.getParameter(`u_${slot}TextureEnabled`) === 0) return undefined;
-  return binding;
+  const names = slotParameters.get(slot)!;
+  // Textured materials bind a placeholder to every slot and switch it off here, so most slots end at this read.
+  if (source.getParameter(names.enabled) === 0) return undefined;
+  const binding = source.getParameter(names.texture);
+  return isTextureBinding(binding) && binding.texture && !binding.texture.disposed ? binding : undefined;
 }
 
 /**
@@ -242,6 +246,10 @@ function boundTexture(source: ParameterSource, slot: string): TextureBinding | u
  * while the texture set is unchanged, so device-side packs are cached on it.
  */
 export function lobeTexturePackPlan(source: ParameterSource): LobeTexturePackPlan | undefined {
+  // Every counted map is one of the material's texture bindings, so a material whose whole (cached) list fits the budget
+  // never packs. This runs for each material each frame; the per-slot parameter reads below are only for the few over it.
+  const bound = source.textureBindingsSnapshot?.();
+  if (bound && bound.length + LOBE_PACK_RENDERER_RESERVED_UNITS <= LOBE_PACK_TEXTURE_UNIT_LIMIT) return undefined;
   const entries: { slot: string; binding: TextureBinding }[] = [];
   const pairs = new Set<string>();
   for (const slot of LOBE_PACK_SLOTS) {
