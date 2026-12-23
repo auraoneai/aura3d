@@ -33,6 +33,12 @@ describe("asset-runtime entries of @aura3d/rendering and @aura3d/animation", () 
     expect(lobes()).toEqual([]);
     (await createRenderer({ backend: "mock", width: 4, height: 4, qrFlags: flags })).dispose();
     expect(lobes()).toEqual(expect.arrayContaining(["clearcoat", "sheen", "transmission", "iridescence", "anisotropy"]));
+    // An app that registers the exported transmission capture itself, as it had to before 6.5.2, still can.
+    const { registerFrameContributor } = await import("../../../packages/rendering/src/contracts/frameGraph");
+    const { transmissionFrameContributor } = await import("../../../packages/rendering/src/forward/Transmission");
+    const remove = registerFrameContributor(transmissionFrameContributor);
+    expect(() => registerFrameContributor({ ...transmissionFrameContributor, id: transmissionFrameContributor.id } as never)).toThrow("REGISTRY_DUPLICATE");
+    remove();
     // The factory is registered once it gets as far as using the device.
     expect(registries.createRegisteredProbeSkyPass({} as never)).toBeNull();
     const { prepareProbeSky } = await import("../../../packages/rendering/src/probes/prepareProbeSky");
