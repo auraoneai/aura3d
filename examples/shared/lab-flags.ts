@@ -38,9 +38,9 @@ export interface LabFlags {
 export interface LabAppOptions {
   readonly renderer?: { readonly backend: LabBackend; readonly allowFallback: true };
   /**
-   * Absent means no worker was requested. `createGame` accepts this fragment as is (games run on the main thread and
-   * honor `fallback: "main-thread"`). For `createAuraApp` pass the game's `createWorker` as the second argument of
-   * `labAppOptions` so the fragment carries it (see `LabAppOptionsWithWorker`).
+   * Absent means no worker was requested. Without `createWorker` the app runs on the main thread
+   * (`fallback: "main-thread"`), so pass the game's `createWorker` as the second argument of `labAppOptions` and the
+   * fragment carries it to `createGame` or `createAuraApp` (see `LabAppOptionsWithWorker`).
    */
   readonly worker?: { readonly fallback: "main-thread"; readonly createWorker?: () => Worker };
   readonly output?: { readonly outputColorSpace: "display-p3" };

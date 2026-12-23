@@ -1,4 +1,6 @@
 import { createAuraApp, type AuraVec3 } from "@aura3d/engine";
+import { createWorkerRendererWorker } from "@aura3d/engine/worker";
+import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
 import { AudioContextManager } from "@aura3d/engine/audio";
 import {
   SHRINE_POS,
@@ -304,9 +306,11 @@ async function boot() {
 
   const gorgeAudio = createGorgeSpatialSoundscape(worldRuntime.acoustics, worldRuntime.waterfallPos);
 
+  const LAB = labAppOptions(readLabFlags(), { createWorker: createWorkerRendererWorker });
   const app = createAuraApp(viewport, {
     scene: worldRuntime.sceneBuilder,
     renderer: { backend: requestedBackend, allowFallback: requestedBackend !== "webgl2" },
+    ...(LAB.worker ? { worker: LAB.worker } : {}),
     effects: { ambientOcclusion: false, screenSpaceReflections: false },
     qualityRebuild: { flags: ["A3D_QR_WORLD_TERRAIN"] },
     pixelRatio: { max: 1.75 },

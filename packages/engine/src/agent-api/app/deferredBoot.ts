@@ -2,7 +2,7 @@
  * The full runtime behind the lazily booting `createAuraApp` facade: this chunk, loaded next to the lane core, carries
  * the core app, mounts it for a facade and replays onto it what the caller did before it existed.
  */
-import { createAuraAppWithPhysicsWorldAccess } from "./createAuraAppCore.js";
+import { createAuraAppWithPhysicsWorldAccess, mountedWorkerApp, workerRuntimeLoaded } from "./createAuraAppCore.js";
 import { ensureEffectsLane, ensureOptionalLanesForScene } from "../../lanes/optionalLoader.js";
 import type { AuraApp, AuraAppTarget, AuraCreateAppOptions } from "../nodes/types.js";
 import type { PhysicsWorldAccess, PhysicsWorldConstructor } from "../physics/PhysicsWorldAccess.js";
@@ -65,8 +65,12 @@ function createOnDemandPhysicsAccess(): PhysicsWorldAccess {
 /** The static access, once a scene that declares physics has loaded it. */
 let staticPhysicsAccess: PhysicsWorldAccess | undefined;
 
-/** The core app of a page whose runtime is already loaded, created synchronously. */
-export function createLoadedApp(target: AuraAppTarget, options: AuraCreateAppOptions, physicsAccess?: PhysicsWorldAccess): AuraApp {
+/**
+ * The core app of a page whose runtime is already loaded, created synchronously. `undefined` for a worker app whose own
+ * runtime has not loaded: that one needs the facade, which queues calls until it has.
+ */
+export function createLoadedApp(target: AuraAppTarget, options: AuraCreateAppOptions, physicsAccess?: PhysicsWorldAccess): AuraApp | undefined {
+  if (options.worker?.createWorker && !workerRuntimeLoaded()) return undefined;
   return createAuraAppWithPhysicsWorldAccess(physicsAccess ?? registeredPhysicsAccess() ?? staticPhysicsAccess ?? createOnDemandPhysicsAccess(), target, options);
 }
 
@@ -109,11 +113,17 @@ export async function bootDeferredApp(state: DeferredAppState): Promise<AuraApp 
     ]);
   }
   if (state.disposed) return undefined;
-  const app = createAuraAppWithPhysicsWorldAccess(given ?? registeredPhysicsAccess() ?? createOnDemandPhysicsAccess(), state.target, {
+  const created = createAuraAppWithPhysicsWorldAccess(given ?? registeredPhysicsAccess() ?? createOnDemandPhysicsAccess(), state.target, {
     ...options,
     scene: state.scene,
     ...(channel ? { [PREMOUNT_ASSET_CHANNEL]: channel } : {})
   });
+  // A worker app loads its runtime first; what was queued here has to reach that app and its node handles.
+  const app = await mountedWorkerApp(created) ?? created;
+  if (state.disposed) {
+    await created.disposeAsync();
+    return undefined;
+  }
   adopt(state, app);
   return app;
 }

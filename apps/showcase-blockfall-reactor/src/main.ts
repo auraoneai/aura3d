@@ -11,6 +11,7 @@
 import "../../showcase-port-shared/hud-tokens.css";
 import "./reactor-hud.css";
 import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
+import { createWorkerRendererWorker } from "@aura3d/engine/worker";
 import {
   audio,
   game,
@@ -193,9 +194,10 @@ const hudBindings = [
 let latestSnapshot: BlockfallReactorEvidence | undefined;
 setupOpeningBoard();
 
-const { renderer } = labAppOptions(readLabFlags());
+const { renderer, worker } = labAppOptions(readLabFlags(), { createWorker: createWorkerRendererWorker });
 const blockfallGame = createGame({
   ...(renderer ? { renderer } : {}),
+  ...(worker ? { worker } : {}),
   id: "blockfall-reactor",
   target: "#app",
   diagnostics: { overlay: false, performancePanel: false },

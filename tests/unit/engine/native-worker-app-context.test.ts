@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import "../../../packages/rendering/src/lanes/prd01.js";
+import "../../../packages/engine/src/lanes/prd03.js";
 import "../../../packages/engine/src/lanes/prd07.js";
 import { Renderer } from "../../../packages/rendering/src/Renderer.js";
 import { createWorkerRenderer, installWorkerRenderer } from "../../../packages/engine/src/agent-api/app/workerRuntime.js";

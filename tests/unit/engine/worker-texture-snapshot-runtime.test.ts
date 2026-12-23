@@ -5,7 +5,7 @@
  * structuredClone port as they do between a page and a module worker. The
  * drawn material must sample a worker-owned texture with the snapshot pixels.
  */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAuraApp, material, primitives, scene, camera, lights } from "../../../packages/engine/src/public/index.js";
 import { texture, TextureHandle } from "../../../packages/engine/src/agent-api/nodes/texture.js";
 import { createWorkerRenderer, installWorkerRenderer } from "../../../packages/engine/src/agent-api/app/workerRuntime.js";
@@ -14,11 +14,15 @@ import { MockRenderDevice } from "../../../packages/rendering/src/RenderDevice.j
 import { Renderer } from "../../../packages/rendering/src/Renderer.js";
 import { TextureBinding } from "../../../packages/rendering/src/TextureBinding.js";
 
+class FakeOffscreenCanvas {
+  constructor(public width: number, public height: number) {}
+  getContext() { return null; }
+  addEventListener() {}
+  removeEventListener() {}
+}
 class Canvas {
   width = 64; height = 32;
-  transferControlToOffscreen(): OffscreenCanvas {
-    return { width: this.width, height: this.height, getContext: () => null, addEventListener() {}, removeEventListener() {} } as unknown as OffscreenCanvas;
-  }
+  transferControlToOffscreen(): OffscreenCanvas { return new FakeOffscreenCanvas(this.width, this.height) as unknown as OffscreenCanvas; }
 }
 class Port {
   peer?: Port;
@@ -38,6 +42,8 @@ class Port {
   terminate(): void { this.terminated++; }
 }
 
+// A worker realm has OffscreenCanvas; the core app mounts on nothing else there.
+beforeEach(() => { vi.stubGlobal("OffscreenCanvas", FakeOffscreenCanvas); });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 /** An HTML canvas as createAuraApp sees it, with a spied transferControlToOffscreen. */

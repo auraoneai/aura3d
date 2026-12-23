@@ -278,9 +278,8 @@ export async function createProductionRuntimeSceneRenderer(
   canvasContext?: import("../app/mountRenderer.js").AuraCanvasContextOptions,
   mountContext?: ProductionRuntimeMountContext
 ): Promise<WebGLSceneRenderer & { readonly loadedAssetIds: readonly string[] }> {
-  // The root app's extension hooks are HTML-canvas-only; worker rendering owns
-  // its separate state without installing those DOM lifecycle hooks.
-  const htmlCanvas = isHtmlCanvas(canvas) ? canvas : undefined;
+  // Render sources, quality state and visual defaults are keyed by the canvas object, so a worker's OffscreenCanvas has them too.
+  const htmlCanvas = canvas as HTMLCanvasElement;
   const requestPhotometricProfiles = resolvePhotometricProfilesOption(rendererOptions);
   const requestProjectedSpotImages = resolveProjectedSpotImagesOption(rendererOptions);
   const runtimeOwner = mountContext?.runtimeOwner ?? canvas;
@@ -792,7 +791,7 @@ export async function createProductionRuntimeSceneRenderer(
     const textureSizeLimit = productionRenderer.device.kind === "webgl2"
       ? (typeof probedWebGLMaxTextureSize === "number" && Number.isSafeInteger(probedWebGLMaxTextureSize) && probedWebGLMaxTextureSize > 0
           ? probedWebGLMaxTextureSize
-          : htmlCanvas ? webGL2MaxTextureSize(htmlCanvas) : (() => {
+          : isHtmlCanvas(canvas) ? webGL2MaxTextureSize(canvas) : (() => {
               // OffscreenCanvas supports the same WebGL2 query, but does not have
               // the HTML element type expected by the existing DOM helper.
               const gl = webGL2Context(canvas);

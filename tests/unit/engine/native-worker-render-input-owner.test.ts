@@ -66,7 +66,6 @@ describe("worker render-input ownership", () => {
     const originalMount = rendererModule.createProductionRuntimeSceneRenderer;
     const owners: object[] = [];
     vi.spyOn(rendererModule, "createProductionRuntimeSceneRenderer").mockImplementation((...args) => {
-      expect(args[7]?.ownRenderInputCache).toBe(true);
       owners.push(args[7]!.runtimeOwner!);
       return originalMount(...args);
     });
@@ -78,7 +77,7 @@ describe("worker render-input ownership", () => {
       Object.defineProperty(renderer.device, "info", { value: {
         ...renderer.device.info, capabilities: [...(renderer.device.info.capabilities ?? []), "hdr-render-targets"]
       } });
-      vi.spyOn(renderer, "renderAsync");
+      vi.spyOn(renderer, "render");
       devices.push(renderer);
       return renderer;
     });
@@ -94,7 +93,7 @@ describe("worker render-input ownership", () => {
       expect(owners).toHaveLength(1);
       expect(frameUsesLegacyModelMatrix(owners[0]!)).toBe(!core);
       await worker.step(0.016, 1);
-      const source = vi.mocked(devices[0]!.renderAsync).mock.calls[0]![0] as RenderSource;
+      const source = vi.mocked(devices[0]!.render).mock.calls[0]![0] as RenderSource;
       const item = [...(source.collectRenderItems?.() ?? [])][0]!;
       expect(item.modelMatrix![0]).toBeCloseTo(core ? 0 : 1);
       expect(item.modelMatrix![2]).toBeCloseTo(core ? -1 : 0);
@@ -102,11 +101,11 @@ describe("worker render-input ownership", () => {
 
       await worker.setScene(snapshot("next", core));
       expect(owners).toHaveLength(2);
-      expect(owners[1]).not.toBe(owners[0]);
-      expect(frameUsesLegacyModelMatrix(owners[0]!)).toBe(true);
+      // The worker's app keeps its owner (and matrix cache) across scenes, as a page app does.
+      expect(owners[1]).toBe(owners[0]);
       expect(frameUsesLegacyModelMatrix(owners[1]!)).toBe(!core);
       await worker.step(0.016, 2);
-      const next = vi.mocked(devices[1]!.renderAsync).mock.calls[0]![0] as RenderSource;
+      const next = vi.mocked(devices[1]!.render).mock.calls[0]![0] as RenderSource;
       expect([...(next.collectRenderItems?.() ?? [])][0]!.modelMatrix![2]).toBeCloseTo(core ? -1 : 0);
     } finally {
       await worker.dispose();

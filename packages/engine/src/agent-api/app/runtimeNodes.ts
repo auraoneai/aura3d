@@ -268,9 +268,12 @@ export function createAuraRuntimeNodeRegistry(snapshot: AuraSceneSnapshot, deps:
       notifying = false;
     }
   };
+  let sceneBatchDepth = 0;
+  let sceneBatchChanged = false;
   const notifySceneChange = (): void => {
     transformVersion += 1;
     if (disposed || sceneChangeListeners.size === 0) return;
+    if (sceneBatchDepth > 0) { sceneBatchChanged = true; return; }
     pendingSceneChanges += 1;
     if (notifyingScene) return;
     notifyingScene = true;
@@ -293,6 +296,17 @@ export function createAuraRuntimeNodeRegistry(snapshot: AuraSceneSnapshot, deps:
       }
     } finally {
       notifyingScene = false;
+    }
+  };
+  const batchChanges = (run: () => void): void => {
+    sceneBatchDepth += 1;
+    try { run(); } finally {
+      sceneBatchDepth -= 1;
+      if (sceneBatchDepth === 0 && sceneBatchChanged) {
+        sceneBatchChanged = false;
+        transformVersion -= 1; // counted by the changes themselves
+        notifySceneChange();
+      }
     }
   };
   const notifyTopologyChange = (): void => { clippingVersion += 1; notifyChange(); notifySceneChange(); };
@@ -894,6 +908,7 @@ export function createAuraRuntimeNodeRegistry(snapshot: AuraSceneSnapshot, deps:
     }
   };
   registry.reset(snapshot, authoredSnapshot);
+  sceneChangeBatches.set(registry, batchChanges);
   return registry;
 }
 
@@ -956,6 +971,14 @@ const runtimeNodeVersionBump = new WeakMap<AuraRuntimeNodeHandle, () => void>();
 const rebindRuntimeNode = new WeakMap<AuraRuntimeNodeHandle, (node: MutableAuraRuntimeSceneNode) => void>();
 const runtimeHierarchyEnabled = new WeakSet<AuraRuntimeNodeHandle>();
 const anonymousGraphHandles = new WeakSet<AuraRuntimeNodeHandle>();
+const sceneChangeBatches = new WeakMap<AuraRuntimeNodeRegistry, (run: () => void) => void>();
+
+/** Run many node writes with one scene-change notification at the end (a render worker applying a page's patch). */
+export function batchSceneChanges(registry: AuraRuntimeNodeRegistry | undefined, run: () => void): void {
+  const batch = registry && sceneChangeBatches.get(registry);
+  if (batch) batch(run); else run();
+}
+
 const registrySceneHandles = new WeakMap<AuraRuntimeNodeRegistry, WeakMap<AuraSceneNode, AuraRuntimeNodeHandle>>();
 
 const copyLocalTransform = (node: AuraTransformSpec): AuraTransformSpec => ({

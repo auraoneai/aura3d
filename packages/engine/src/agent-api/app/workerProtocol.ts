@@ -1,4 +1,4 @@
-import type { AuraBackend, AuraCreateAppRendererOptions, AuraRendererDiagnosticReport, AuraSceneSnapshot } from "../nodes/types.js";
+import type { AuraBackend, AuraCreateAppOptions, AuraCreateAppRendererOptions, AuraRendererDiagnosticReport, AuraSceneSnapshot } from "../nodes/types.js";
 import type { OffscreenCanvasSize } from "./canvas.js";
 import type { AuraAssetsOption } from "../../contracts/assets.js";
 import type { AuraWorkerNodePatchOp } from "./workerPatch.js";
@@ -13,6 +13,14 @@ export interface AuraWorkerRenderFlags {
   /** The page URL whose `?a3d-qr=` flags apply after the option flags (absent when the app opted out). */
   readonly url?: string;
 }
+
+/**
+ * The `createAuraApp` options the worker's app mounts with, as plain data. Functions, the scene, the target, assets and
+ * the options the page keeps for itself (input, loop, physics, worker) are not part of it.
+ */
+export type AuraWorkerAppOptions = Partial<Pick<AuraCreateAppOptions,
+  "renderer" | "output" | "quality" | "performanceQuality" | "effects" | "lighting" | "pixelRatio" | "resize" | "strict" | "compat"
+  | "plainLook" | "preserveDrawingBuffer" | "accessibility">>;
 
 /** A pointer snapshot in content-box CSS pixels, for untransformed or positively axis-scaled canvases. */
 export interface AuraWorkerPointer {
@@ -171,7 +179,7 @@ export function createWorkerPointerEventBuffer(): {
  */
 export type AuraWorkerRequest =
   | import("../loading/workerLoading.js").LoadingReply
-  | { readonly type: "init"; readonly id: number; readonly canvas: OffscreenCanvas; readonly scene: AuraSceneSnapshot; readonly renderer?: AuraCreateAppRendererOptions; readonly assets?: AuraAssetsOption; readonly size: OffscreenCanvasSize; readonly autoStart: boolean; readonly syncLocalScenes?: boolean; readonly flags?: AuraWorkerRenderFlags; /** 5.4: forward the worker app's asset progress and error events (`asset-progress` / `asset-error`). */ readonly assetEvents?: boolean; readonly loading?: boolean; /** 5.4: the page's `globalThis.__A3D_*__` renderer switches (string, number or boolean values), installed in the worker before the first mount. */ readonly globals?: Readonly<Record<string, string | number | boolean>>; /** 5.5.6: whether the host device has a coarse/touch primary pointer, mirrored into the worker's `mediaMatches("(pointer: coarse)")` / `isCoarsePointerDevice()`. */ readonly coarsePointer?: boolean }
+  | { readonly type: "init"; readonly id: number; readonly canvas: OffscreenCanvas; readonly scene: AuraSceneSnapshot; readonly renderer?: AuraCreateAppRendererOptions; readonly assets?: AuraAssetsOption; readonly size: OffscreenCanvasSize; readonly autoStart: boolean; readonly syncLocalScenes?: boolean; readonly flags?: AuraWorkerRenderFlags; /** 5.4: forward the worker app's asset progress and error events (`asset-progress` / `asset-error`). */ readonly assetEvents?: boolean; readonly loading?: boolean; /** 5.4: the page's `globalThis.__A3D_*__` renderer switches (string, number or boolean values), installed in the worker before the first mount. */ readonly globals?: Readonly<Record<string, string | number | boolean>>; /** 5.5.6: whether the host device has a coarse/touch primary pointer, mirrored into the worker's `mediaMatches("(pointer: coarse)")` / `isCoarsePointerDevice()`. */ readonly coarsePointer?: boolean; /** 6.5.2: the page's app options, mounted by the worker's app. */ readonly app?: AuraWorkerAppOptions; /** 6.5.2: the page URL, for renderer switches in its query and for relative asset URLs. */ readonly pageUrl?: string }
   | { readonly type: "scene"; readonly id: number; readonly scene: AuraSceneSnapshot }
   | { readonly type: "input"; readonly id: number; readonly input: AuraWorkerInput }
   /** K1: batched node transform, visibility, material, animation-param and camera changes, applied before the next frame. */
@@ -212,6 +220,13 @@ export interface AuraWorkerFrameResult {
    * sent on a presented frame only when it changed since the last one sent.
    */
   readonly texturedMaterials?: AuraRendererDiagnosticReport["runtime"]["texturedMaterials"];
+  /** 6.5.2: `app.info` and the quality tier of the worker's app after this frame. */
+  readonly info?: import("../nodes/types/runtime.js").AuraRendererInfo;
+  /** 6.5.2: the worker app's warnings and errors, sent when their number changed. */
+  readonly messages?: { readonly warnings: readonly string[]; readonly errors: readonly string[] };
+  readonly tier?: import("@aura3d/rendering/contracts").AuraQualityTier;
+  /** 6.5.2: what the worker's renderer did with post-processing and the environment, sent about once a second when it changed. */
+  readonly report?: Pick<AuraRendererDiagnosticReport, "postprocess" | "environment">;
   /**
    * 5.5.6: the presented frame's 4x4 column-major camera view-projection matrix when the mounted scene carries DOM
    * `label` overlays on the host thread.
@@ -244,6 +259,14 @@ export type AuraWorkerResponse =
   | { readonly type: "scene-commit" | "scene-abort"; readonly id: 0; readonly revision: number }
   | { readonly type: "presented"; readonly id: 0; readonly result: AuraWorkerFrameResult }
   | { readonly type: "capture-presented"; readonly id: 0; readonly result: AuraWorkerFrameResult }
+  /** 6.5.2: watched model materials, animation state and sockets, after a presented frame. */
+  | { readonly type: "model-state"; readonly id: 0; readonly reports: readonly import("./workerModelHandles.js").WorkerModelReport[] }
+  /** 6.5.2: the outcome of an awaited model call. */
+  | { readonly type: "model-result"; readonly id: 0; readonly result: import("./workerModelHandles.js").WorkerModelResult }
+  /** 6.5.2: a degradation the worker's app reported, for the page's `onDegradation`. */
+  | { readonly type: "degradation"; readonly id: 0; readonly degradation: import("../../contracts/compiler.js").AuraDegradation }
+  /** 6.5.2: a shader the worker's app could not compile, for the page's `onShaderError`. */
+  | { readonly type: "shader-failure"; readonly id: 0; readonly failure: import("@aura3d/rendering").ShaderFailureRecord }
   /** 5.4: sanitized asset events of the worker renderer, sent only when `init.assetEvents` is set. */
   | { readonly type: "asset-progress"; readonly id: 0; readonly event: AuraAssetProgressEvent }
   | { readonly type: "asset-error"; readonly id: 0; readonly event: { readonly url?: string; readonly assetId?: string; readonly message: string } };

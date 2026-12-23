@@ -4,9 +4,8 @@
  * A main-thread app's `app.effects` (C-20 prd07) spawns bursts, looping specs, trails and decals on the app's
  * ProductionEffectSystem. A worker app had no `effects` member, so games that guard with `app.effects?.trail(...)`
  * drew no trails, bursts or scuffs under `?worker=1`. The host member below records each call as an allowlisted
- * app op with a numeric token; the render worker replays it on the worker's own effects extension (installed with
- * its PRD-07 atmosphere, see workerAtmosphere.ts) and keeps token -> live handle. Handle methods (stop,
- * setPosition, clear, translate) name the token.
+ * app op with a numeric token; the render worker replays it on the worker's own app (workerRenderApp.ts) and keeps
+ * token -> live handle. Handle methods (stop, setPosition, clear, translate) name the token.
  *
  * Host-side reads are estimates: a handle is `alive` until it is stopped or cleared, a trail reports length and
  * pointCount 0, and `liveCount` counts the handles still alive. Looping specs, trails, registered presets and the
