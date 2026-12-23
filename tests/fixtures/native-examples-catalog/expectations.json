@@ -1516,7 +1516,7 @@
         },
         {
           "path": "packages/assets/src/GLTFRenderResources.ts",
-          "sha256": "5125d4105f39a0349527788e525722bef48884e4a25cbc5d566ce6f2507b1ec5"
+          "sha256": "52e51bf376975a23af72af0b6f9a4ca949afca9779e7b844b94d1e81501ea694"
         },
         {
           "path": "packages/engine/src/agent-api/looks/lookPresets.ts",
@@ -2489,7 +2489,7 @@
         },
         {
           "path": "packages/create-aura3d/templates/animation-studio/src/scene-player.ts",
-          "sha256": "c166f6e41e0b29eff7843ae38e426aec36f0eee3a4a2b5c817cbc99ce2993cb8"
+          "sha256": "448124f70eb3b70cc348f19b1933a8ea921e59bb380effe1dd1aa3eda171d5f0"
         },
         {
           "path": "packages/create-aura3d/templates/animation-studio/index.html",

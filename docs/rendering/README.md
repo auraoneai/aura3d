@@ -987,7 +987,8 @@ Captured on a real Apple GPU on both backends.
 
 - `app.screenshot({ includeLabels: true })` and `app.screenshotAsync(...)` draw the visible DOM labels into the PNG. The
   default leaves them out. `labelBurnInInstructions(app.diagnostics().labels)` returns the exact boxes and
-  `drawLabelBurnIn(ctx, instructions)` draws them on your own 2D canvas.
+  `drawLabelBurnIn(ctx, instructions, { leaderCap })` draws them on your own 2D canvas, which can hold a screenshot or
+  several averaged frames. `leaderCap` sets the ends of leader lines (default `"round"`).
 - `app.requestFrameCapture(frame)`, then a step, then `app.getFrameCapture(frame)` returns the linear HDR radiance of that
   frame; no runtime ids are needed. Pass an id map to also get an object-id image: nodes without a runtime id are counted
   in `unidentified`, and a node that has an id but is missing from the map throws `FRAME_CAPTURE_UNKNOWN_OBJECT`.

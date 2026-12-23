@@ -23,6 +23,27 @@ different evidence requirements.
 
 Never restart a running ACR pass for a change that belongs to the first two rows. Never push to a `release/*` branch that is under test. Never delete a locked worktree.
 
+## Before the ACR pass
+
+Pack the candidate once and run the packed checks locally. They take about 15 minutes and catch what would otherwise cost
+a full pass:
+
+```sh
+A3D_RELEASE_PACK_DIR=<new dir> node tools/release/publish-all.mjs --pack-only --out-plan <plan.json>
+pnpm verify:api-docs --candidate-plan <plan.json>
+export A3D_RELEASE_PLAN=<plan.json>
+pnpm exec tsx --tsconfig tsconfig.base.json tools/public-api-contract/index.ts --candidate-plan <plan.json>
+pnpm exec tsx --tsconfig tsconfig.base.json tools/native-consumer-matrix/index.ts --phase source --run-id <id>
+pnpm exec tsx --tsconfig tsconfig.base.json tools/package-clean-install/index.ts --phase source --run-id <id>
+pnpm exec tsx --tsconfig tsconfig.base.json tools/native-runtime-audit/index.ts --phase source
+```
+
+- `native-runtime-audit` must end at `scan-complete`. A new candidate needs a true, file-specific review in
+  `docs/prds/aura3d-native-provenance-record.json`, or a notice in `tools/third-party-notices/sources.json`.
+- `native-consumer-matrix` fails when a command leaves a core dump or a file over 512 MB, and names both.
+- Every release also updates the docs its changes affect, not only version numbers: changelog, migration guide, known
+  limits, API and concept pages, READMEs, `llms*.txt`, skills and the website pages.
+
 ## Process
 
 1. Select a path from the table above.

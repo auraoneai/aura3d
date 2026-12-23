@@ -109,4 +109,4 @@ Read [`llms.txt`](./llms.txt) first. Next read [`docs/agents/agent-quickstart.md
 
 ## Contributing
 
-See [`CONTRIBUTING.md`](./CONTRIBUTING.md). Open issues with the package version, the prompt or route, the asset source, and a screenshot or route-health output. Licensed under MIT. Published by [AuraOne, Inc.](https://auraone.ai)
+See [`CONTRIBUTING.md`](./CONTRIBUTING.md). Open issues with the package version, the prompt or route, the asset source, and a screenshot or route-health output. Licensed under MIT; adapted open-source code is listed in [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md). Published by [AuraOne, Inc.](https://auraone.ai)

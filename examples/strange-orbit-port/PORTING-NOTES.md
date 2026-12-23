@@ -126,7 +126,7 @@ None blocked the port. Three things worth fixing in the engine:
    uniform called `time` lowers to `u_time`, which the generated prelude already declares,
    so validation passes and the program then fails to compile (`'u_time' : redefinition`).
    The reserved-name list checks the authored name, not the lowered one. The port names
-   them `veilTime` and `veilPulse`.
+   them `veilTime` and `veilPulse`. (Since 6.5.1 the gate curtain is an original Aura3D shader, not a port.)
 3. **A shader compile failure's message omits the GLSL info log.** The log is on
    `error.details` (`{ label, log, stage }`); `main.ts` prints it. The port's compile test
    exists so these never reach a GPU run.

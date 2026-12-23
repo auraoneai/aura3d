@@ -114,6 +114,19 @@ Good first contributions include:
 - adding screenshot or route-health evidence to examples;
 - improving troubleshooting docs for blank canvas, missing GLB/glTF assets, Vite deploy paths, and screenshot failures.
 
+## Adapted Third-Party Code
+
+If you port or adapt code, shaders or data from another project:
+
+1. Check that its licence allows it, and read the licence file in the upstream repository.
+2. Add the project (URL, licence id, copyright lines, revision) and the files that use it to
+   `tools/third-party-notices/sources.json`.
+3. Run `node tools/third-party-notices/sync.mjs`. It writes every `THIRD_PARTY_NOTICES.md`; do not edit those by hand.
+4. Name the upstream project in a source comment (`adapted from owner/repo`).
+
+`tests/unit/tools/third-party-notices.test.ts` fails when a named project has no entry or a copy is out of date. Do not
+add code whose licence you cannot establish.
+
 ## Docs And Example PRs
 
 For docs or example pull requests, include:

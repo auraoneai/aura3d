@@ -34,6 +34,8 @@ against `three@0.165.0` remain recorded but cannot close the current
 
 - [ ] `pnpm install` has been run for the current lockfile.
 - [ ] `pnpm typecheck` passes.
+- [ ] `node tools/third-party-notices/sync.mjs --check` passes and `native-runtime-audit` ends at `scan-complete`.
+- [ ] Every doc the release's changes affect is updated, and `pnpm check:doc-surface` and `pnpm check:skills` pass.
 - [ ] `pnpm test:unit` passes. The only permitted next action is to obtain the
   required human showcase verdict, then rerun the unmodified suite.
 - [ ] No focused retained-evidence test is failing; the current

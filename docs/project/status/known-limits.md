@@ -23,7 +23,7 @@ in-game workarounds in [future-engine-work.md](../future-engine-work.md#after-56
 Most features that earlier versions listed here as missing now draw on WebGL2 and WebGPU. What remains:
 
 - **GPU coverage is one machine.** The 6.5 feature captures ran on an Apple M6 Mac in headless Chrome
-  ([summary](../../../evidence/gpu-verify/6.5.0/summary.json): all 726 cases passed). Windows GPUs, phones
+  ([summary](../../../evidence/gpu-verify/6.5.0/summary.json): 725 of 726 cases passed). Windows GPUs, phones
   and XR headsets were not measured.
 - **TAA costs CPU time in scenes with many moving draws**, because a velocity pass draws every moved object again. It is
   opt-in below the `ultra` tier: `effects: { antiAlias: "taa" }`.

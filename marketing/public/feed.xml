@@ -11,53 +11,18 @@
     <uri>https://auraone.ai</uri>
   </author>
   <entry>
+    <title>Aura3D developer documentation and guides</title>
+    <id>https://auraone.ai/aura3d/docs/</id>
+    <link href="https://auraone.ai/aura3d/docs/" rel="alternate" type="text/html" />
+    <updated>2026-12-22T00:00:00Z</updated>
+    <summary>Aura3D 6.5.0 docs: built-in WebGPU/WebGL2 visual systems, 4-way showdown, @aura3d/mcp 25-tool loop, three.js migration &amp; deploy checks.</summary>
+  </entry>
+  <entry>
     <title>Aura Diamond 3D | Making the Aura3D game</title>
     <id>https://auraone.ai/aura3d/games/aura-diamond-3d/</id>
     <link href="https://auraone.ai/aura3d/games/aura-diamond-3d/" rel="alternate" type="text/html" />
     <updated>2026-12-22T00:00:00Z</updated>
     <summary>Read the pitch and find the sweet spot. Take a three-inning game from a sandlot to a lunar ballpark. A free sports browser game built with Aura3D.</summary>
-  </entry>
-  <entry>
-    <title>Thermal Drift | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/heatsink/</id>
-    <link href="https://auraone.ai/aura3d/games/heatsink/" rel="alternate" type="text/html" />
-    <updated>2026-12-22T00:00:00Z</updated>
-    <summary>Push an anti-gravity drone through a rain-lit city. Stay on the throttle and watch the heat rise. A free racing and driving browser game built with Aura3D.</summary>
-  </entry>
-  <entry>
-    <title>Serpentine Sky Run | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/serpentine-sky-run/</id>
-    <link href="https://auraone.ai/aura3d/games/serpentine-sky-run/" rel="alternate" type="text/html" />
-    <updated>2026-12-22T00:00:00Z</updated>
-    <summary>Follow a twisting road through the sky. Boost through the straights and keep your footing as the track rolls. A free browser game built with Aura3D.</summary>
-  </entry>
-  <entry>
-    <title>Aura Links 3D | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/aura-links-3d/</id>
-    <link href="https://auraone.ai/aura3d/games/aura-links-3d/" rel="alternate" type="text/html" />
-    <updated>2026-12-22T00:00:00Z</updated>
-    <summary>Pick a club, read the wind and time a three-click swing across six courses. A free sports browser game built with Aura3D: play it, then read how it works.</summary>
-  </entry>
-  <entry>
-    <title>Craterline GP | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/craterline-gp/</id>
-    <link href="https://auraone.ai/aura3d/games/craterline-gp/" rel="alternate" type="text/html" />
-    <updated>2026-12-22T00:00:00Z</updated>
-    <summary>Race a bike around a lunar rim. Split off the main line and find your way back to the surface. A free racing and driving browser game built with Aura3D.</summary>
-  </entry>
-  <entry>
-    <title>Apex Overdrive | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/roadster-rush/</id>
-    <link href="https://auraone.ai/aura3d/games/roadster-rush/" rel="alternate" type="text/html" />
-    <updated>2026-12-22T00:00:00Z</updated>
-    <summary>Thread sunset traffic, hit a ramp and take the race above the freeway. A racing and driving game built with Aura3D: play free and read how it works.</summary>
-  </entry>
-  <entry>
-    <title>The Bellkeeper's Walk | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/the-bellkeepers-walk/</id>
-    <link href="https://auraone.ai/aura3d/games/the-bellkeepers-walk/" rel="alternate" type="text/html" />
-    <updated>2026-12-22T00:00:00Z</updated>
-    <summary>Walk the meadow, collect three letters and ring the bell above the valley. A free arcade and exploration browser game built with Aura3D.</summary>
   </entry>
   <entry>
     <title>Aura FC 3D | Making the Aura3D game</title>
@@ -74,11 +39,32 @@
     <summary>Call for the ball, cross over a defender and release your shot on a street court. A sports game built with Aura3D: play free and read how it works.</summary>
   </entry>
   <entry>
+    <title>Aura Links 3D | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/aura-links-3d/</id>
+    <link href="https://auraone.ai/aura3d/games/aura-links-3d/" rel="alternate" type="text/html" />
+    <updated>2026-12-22T00:00:00Z</updated>
+    <summary>Pick a club, read the wind and time a three-click swing across six courses. A free sports browser game built with Aura3D: play it, then read how it works.</summary>
+  </entry>
+  <entry>
     <title>Bank Shot | Making the Aura3D game</title>
     <id>https://auraone.ai/aura3d/games/bank-shot/</id>
     <link href="https://auraone.ai/aura3d/games/bank-shot/" rel="alternate" type="text/html" />
     <updated>2026-12-22T00:00:00Z</updated>
     <summary>Aim, draw back, and strike with the right power. A free sports browser game built with Aura3D: play it, then read how it works.</summary>
+  </entry>
+  <entry>
+    <title>Beat Hopper | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/beat-hopper/</id>
+    <link href="https://auraone.ai/aura3d/games/beat-hopper/" rel="alternate" type="text/html" />
+    <updated>2026-12-22T00:00:00Z</updated>
+    <summary>Jump, duck and change lanes to a 132 BPM pulse. Clear the next crate on the beat. A free platformers and runners browser game built with Aura3D.</summary>
+  </entry>
+  <entry>
+    <title>Blockfall Reactor | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/blockfall-reactor/</id>
+    <link href="https://auraone.ai/aura3d/games/blockfall-reactor/" rel="alternate" type="text/html" />
+    <updated>2026-12-22T00:00:00Z</updated>
+    <summary>Clear four rows at once to discharge the core. A free arcade and exploration browser game built with Aura3D: play it, then read how it works.</summary>
   </entry>
   <entry>
     <title>Bunker Zero | Making the Aura3D game</title>
@@ -95,6 +81,20 @@
     <summary>Guide a rolling ball through matching color gates and leave a splash on the course. A free platformers and runners browser game built with Aura3D.</summary>
   </entry>
   <entry>
+    <title>Craterline GP | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/craterline-gp/</id>
+    <link href="https://auraone.ai/aura3d/games/craterline-gp/" rel="alternate" type="text/html" />
+    <updated>2026-12-22T00:00:00Z</updated>
+    <summary>Race a bike around a lunar rim. Split off the main line and find your way back to the surface. A free racing and driving browser game built with Aura3D.</summary>
+  </entry>
+  <entry>
+    <title>Cross Hop | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/cross-hop/</id>
+    <link href="https://auraone.ai/aura3d/games/cross-hop/" rel="alternate" type="text/html" />
+    <updated>2026-12-22T00:00:00Z</updated>
+    <summary>Time a hop between cars, balance on a river log and keep moving before the hawk arrives. A free platformers and runners browser game built with Aura3D.</summary>
+  </entry>
+  <entry>
     <title>Cumulus Dash | Making the Aura3D game</title>
     <id>https://auraone.ai/aura3d/games/cumulus-dash/</id>
     <link href="https://auraone.ai/aura3d/games/cumulus-dash/" rel="alternate" type="text/html" />
@@ -102,11 +102,32 @@
     <summary>Ride a cloud through a sky course of creatures and boulders, then face the duel ahead. A free platformers and runners browser game built with Aura3D.</summary>
   </entry>
   <entry>
+    <title>Glint Courier | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/dot-dash-3d/</id>
+    <link href="https://auraone.ai/aura3d/games/dot-dash-3d/" rel="alternate" type="text/html" />
+    <updated>2026-12-22T00:00:00Z</updated>
+    <summary>Sweep six glowing circuit boards for data shards while four sentries close in. A free arcade and exploration browser game built with Aura3D.</summary>
+  </entry>
+  <entry>
+    <title>Duneglide | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/duneglide/</id>
+    <link href="https://auraone.ai/aura3d/games/duneglide/" rel="alternate" type="text/html" />
+    <updated>2026-12-22T00:00:00Z</updated>
+    <summary>Bank a glider over the dunes and pick a line between ring beacons and ruins. A free arcade and exploration browser game built with Aura3D.</summary>
+  </entry>
+  <entry>
     <title>Gridlock Courier | Making the Aura3D game</title>
     <id>https://auraone.ai/aura3d/games/gridlock-courier/</id>
     <link href="https://auraone.ai/aura3d/games/gridlock-courier/" rel="alternate" type="text/html" />
     <updated>2026-12-22T00:00:00Z</updated>
     <summary>Slide around city blocks, scoop up coins and weave between lines of traffic. A racing and driving game built with Aura3D: play free and read how it works.</summary>
+  </entry>
+  <entry>
+    <title>Thermal Drift | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/heatsink/</id>
+    <link href="https://auraone.ai/aura3d/games/heatsink/" rel="alternate" type="text/html" />
+    <updated>2026-12-22T00:00:00Z</updated>
+    <summary>Push an anti-gravity drone through a rain-lit city. Stay on the throttle and watch the heat rise. A free racing and driving browser game built with Aura3D.</summary>
   </entry>
   <entry>
     <title>Ion Circuit | Making the Aura3D game</title>
@@ -130,11 +151,32 @@
     <summary>Drive a tram through a changing day, picking up passengers and bringing them home. A free racing and driving browser game built with Aura3D.</summary>
   </entry>
   <entry>
+    <title>Number Surge | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/number-surge/</id>
+    <link href="https://auraone.ai/aura3d/games/number-surge/" rel="alternate" type="text/html" />
+    <updated>2026-12-22T00:00:00Z</updated>
+    <summary>Take the better arithmetic gate, build your number and break through the boss wall. A free platformers and runners browser game built with Aura3D.</summary>
+  </entry>
+  <entry>
     <title>Patrol Wing | Making the Aura3D game</title>
     <id>https://auraone.ai/aura3d/games/patrol-wing/</id>
     <link href="https://auraone.ai/aura3d/games/patrol-wing/" rel="alternate" type="text/html" />
     <updated>2026-12-22T00:00:00Z</updated>
     <summary>Hold the ring line, then flare onto the pad. A free racing and driving browser game built with Aura3D: play it, then read how it works.</summary>
+  </entry>
+  <entry>
+    <title>Pip's Big Leap | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/pips-big-leap/</id>
+    <link href="https://auraone.ai/aura3d/games/pips-big-leap/" rel="alternate" type="text/html" />
+    <updated>2026-12-22T00:00:00Z</updated>
+    <summary>Double-jump, dive and glide across six worlds in search of sun-seeds. A platformers and runners game built with Aura3D: play free and read how it works.</summary>
+  </entry>
+  <entry>
+    <title>Polarity Orbs | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/polarity-orbs/</id>
+    <link href="https://auraone.ai/aura3d/games/polarity-orbs/" rel="alternate" type="text/html" />
+    <updated>2026-12-22T00:00:00Z</updated>
+    <summary>Flip between red and blue to collect matching orbs. Time the switch as the opposite charge approaches. A free browser game built with Aura3D.</summary>
   </entry>
   <entry>
     <title>Ramayan | Making the Aura3D game</title>
@@ -144,11 +186,25 @@
     <summary>Wield your bow across a sunlit valley, shadow wood, sunset crag and canyon sky-flight. A free action and combat browser game built with Aura3D.</summary>
   </entry>
   <entry>
+    <title>Apex Overdrive | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/roadster-rush/</id>
+    <link href="https://auraone.ai/aura3d/games/roadster-rush/" rel="alternate" type="text/html" />
+    <updated>2026-12-22T00:00:00Z</updated>
+    <summary>Thread sunset traffic, hit a ramp and take the race above the freeway. A racing and driving game built with Aura3D: play free and read how it works.</summary>
+  </entry>
+  <entry>
     <title>Saltwind Highway | Making the Aura3D game</title>
     <id>https://auraone.ai/aura3d/games/saltwind-highway/</id>
     <link href="https://auraone.ai/aura3d/games/saltwind-highway/" rel="alternate" type="text/html" />
     <updated>2026-12-22T00:00:00Z</updated>
     <summary>Follow a coastal highway over jumps, around traffic and through relay gates. A racing and driving game built with Aura3D: play free and read how it works.</summary>
+  </entry>
+  <entry>
+    <title>Serpentine Sky Run | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/serpentine-sky-run/</id>
+    <link href="https://auraone.ai/aura3d/games/serpentine-sky-run/" rel="alternate" type="text/html" />
+    <updated>2026-12-22T00:00:00Z</updated>
+    <summary>Follow a twisting road through the sky. Boost through the straights and keep your footing as the track rolls. A free browser game built with Aura3D.</summary>
   </entry>
   <entry>
     <title>Shadowstep Gauntlet | Making the Aura3D game</title>
@@ -158,6 +214,13 @@
     <summary>Dodge rooftop hazards and gather a line of clones for the fight at the end of the course. A free action and combat browser game built with Aura3D.</summary>
   </entry>
   <entry>
+    <title>Shape Shift Sprint | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/shape-shift-sprint/</id>
+    <link href="https://auraone.ai/aura3d/games/shape-shift-sprint/" rel="alternate" type="text/html" />
+    <updated>2026-12-22T00:00:00Z</updated>
+    <summary>Thread a sphere, cube or cone through its matching cutout. A morph pickup changes the next decision. A free browser game built with Aura3D.</summary>
+  </entry>
+  <entry>
     <title>Slingshot Siege | Making the Aura3D game</title>
     <id>https://auraone.ai/aura3d/games/slingshot-siege/</id>
     <link href="https://auraone.ai/aura3d/games/slingshot-siege/" rel="alternate" type="text/html" />
@@ -165,11 +228,25 @@
     <summary>Pull back, let go and watch the tower come apart. Choose your ammunition across 30 stages. A free action and combat browser game built with Aura3D.</summary>
   </entry>
   <entry>
+    <title>Splat Turf | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/splat-turf/</id>
+    <link href="https://auraone.ai/aura3d/games/splat-turf/" rel="alternate" type="text/html" />
+    <updated>2026-12-22T00:00:00Z</updated>
+    <summary>Paint your way along six lanes. Keep the tank topped up and protect your trail from eraser bots. A free browser game built with Aura3D.</summary>
+  </entry>
+  <entry>
     <title>Grid Dispatch | Making the Aura3D game</title>
     <id>https://auraone.ai/aura3d/games/teleoperator/</id>
     <link href="https://auraone.ai/aura3d/games/teleoperator/" rel="alternate" type="text/html" />
     <updated>2026-12-22T00:00:00Z</updated>
     <summary>Take the wheel of a San Francisco robotaxi and bring each fare to the right curb. A free racing and driving browser game built with Aura3D.</summary>
+  </entry>
+  <entry>
+    <title>The Bellkeeper's Walk | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/the-bellkeepers-walk/</id>
+    <link href="https://auraone.ai/aura3d/games/the-bellkeepers-walk/" rel="alternate" type="text/html" />
+    <updated>2026-12-22T00:00:00Z</updated>
+    <summary>Walk the meadow, collect three letters and ring the bell above the valley. A free arcade and exploration browser game built with Aura3D.</summary>
   </entry>
   <entry>
     <title>Tidebound: Echo Lagoon | Making the Aura3D game</title>
@@ -186,87 +263,10 @@
     <summary>Serve on grass, rally on clay, then take your game to the Moon. A free sports browser game built with Aura3D: play it, then read how it works.</summary>
   </entry>
   <entry>
-    <title>Aura3D developer documentation and guides</title>
-    <id>https://auraone.ai/aura3d/docs/</id>
-    <link href="https://auraone.ai/aura3d/docs/" rel="alternate" type="text/html" />
-    <updated>2026-12-22T00:00:00Z</updated>
-    <summary>Aura3D 6.5.0 docs: built-in WebGPU/WebGL2 visual systems, 4-way showdown, @aura3d/mcp 25-tool loop, three.js migration &amp; deploy checks.</summary>
-  </entry>
-  <entry>
-    <title>Cross Hop | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/cross-hop/</id>
-    <link href="https://auraone.ai/aura3d/games/cross-hop/" rel="alternate" type="text/html" />
-    <updated>2026-12-21T00:00:00Z</updated>
-    <summary>Time a hop between cars, balance on a river log and keep moving before the hawk arrives. A free platformers and runners browser game built with Aura3D.</summary>
-  </entry>
-  <entry>
-    <title>Glint Courier | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/dot-dash-3d/</id>
-    <link href="https://auraone.ai/aura3d/games/dot-dash-3d/" rel="alternate" type="text/html" />
-    <updated>2026-12-21T00:00:00Z</updated>
-    <summary>Sweep six glowing circuit boards for data shards while four sentries close in. A free arcade and exploration browser game built with Aura3D.</summary>
-  </entry>
-  <entry>
-    <title>Pip's Big Leap | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/pips-big-leap/</id>
-    <link href="https://auraone.ai/aura3d/games/pips-big-leap/" rel="alternate" type="text/html" />
-    <updated>2026-12-21T00:00:00Z</updated>
-    <summary>Double-jump, dive and glide across six worlds in search of sun-seeds. A platformers and runners game built with Aura3D: play free and read how it works.</summary>
-  </entry>
-  <entry>
-    <title>Beat Hopper | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/beat-hopper/</id>
-    <link href="https://auraone.ai/aura3d/games/beat-hopper/" rel="alternate" type="text/html" />
-    <updated>2026-12-21T00:00:00Z</updated>
-    <summary>Jump, duck and change lanes to a 132 BPM pulse. Clear the next crate on the beat. A free platformers and runners browser game built with Aura3D.</summary>
-  </entry>
-  <entry>
-    <title>Blockfall Reactor | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/blockfall-reactor/</id>
-    <link href="https://auraone.ai/aura3d/games/blockfall-reactor/" rel="alternate" type="text/html" />
-    <updated>2026-12-21T00:00:00Z</updated>
-    <summary>Clear four rows at once to discharge the core. A free arcade and exploration browser game built with Aura3D: play it, then read how it works.</summary>
-  </entry>
-  <entry>
-    <title>Duneglide | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/duneglide/</id>
-    <link href="https://auraone.ai/aura3d/games/duneglide/" rel="alternate" type="text/html" />
-    <updated>2026-12-21T00:00:00Z</updated>
-    <summary>Bank a glider over the dunes and pick a line between ring beacons and ruins. A free arcade and exploration browser game built with Aura3D.</summary>
-  </entry>
-  <entry>
-    <title>Number Surge | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/number-surge/</id>
-    <link href="https://auraone.ai/aura3d/games/number-surge/" rel="alternate" type="text/html" />
-    <updated>2026-12-21T00:00:00Z</updated>
-    <summary>Take the better arithmetic gate, build your number and break through the boss wall. A free platformers and runners browser game built with Aura3D.</summary>
-  </entry>
-  <entry>
-    <title>Polarity Orbs | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/polarity-orbs/</id>
-    <link href="https://auraone.ai/aura3d/games/polarity-orbs/" rel="alternate" type="text/html" />
-    <updated>2026-12-21T00:00:00Z</updated>
-    <summary>Flip between red and blue to collect matching orbs. Time the switch as the opposite charge approaches. A free browser game built with Aura3D.</summary>
-  </entry>
-  <entry>
-    <title>Shape Shift Sprint | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/shape-shift-sprint/</id>
-    <link href="https://auraone.ai/aura3d/games/shape-shift-sprint/" rel="alternate" type="text/html" />
-    <updated>2026-12-21T00:00:00Z</updated>
-    <summary>Thread a sphere, cube or cone through its matching cutout. A morph pickup changes the next decision. A free browser game built with Aura3D.</summary>
-  </entry>
-  <entry>
-    <title>Splat Turf | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/splat-turf/</id>
-    <link href="https://auraone.ai/aura3d/games/splat-turf/" rel="alternate" type="text/html" />
-    <updated>2026-12-21T00:00:00Z</updated>
-    <summary>Paint your way along six lanes. Keep the tank topped up and protect your trail from eraser bots. A free browser game built with Aura3D.</summary>
-  </entry>
-  <entry>
     <title>Vault Breakers | Making the Aura3D game</title>
     <id>https://auraone.ai/aura3d/games/vault-breakers/</id>
     <link href="https://auraone.ai/aura3d/games/vault-breakers/" rel="alternate" type="text/html" />
-    <updated>2026-12-21T00:00:00Z</updated>
+    <updated>2026-12-22T00:00:00Z</updated>
     <summary>Clear five banks and the vault opens. A free arcade and exploration browser game built with Aura3D: play it, then read how it works.</summary>
   </entry>
   <entry>

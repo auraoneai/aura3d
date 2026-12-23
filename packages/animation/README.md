@@ -2,7 +2,7 @@
 
 The animation runtime of Aura3D: deterministic keyframe tracks and clips, mixers and layers, skeletons and skinning palettes, blend trees and state machines, root motion, retargeting, IK, procedural motion, motion matching and face rigs. It has no renderer dependency, so it runs in tests, tools and workers as well as in an app.
 
-Apps import it from the engine: `@aura3d/engine/animation` re-exports this package unchanged. `@aura3d/animation` is also published on its own, with `./pose` and `./contracts` subpaths (`createPoseMixer`, `AuraPose`).
+Apps import it from the engine: `@aura3d/engine/animation` re-exports this package unchanged. `@aura3d/animation` is also published on its own, with `./pose` and `./contracts` subpaths (`createPoseMixer`, `AuraPose`) and `./asset-runtime`, the part `@aura3d/assets` needs to play glTF clips.
 
 ```ts
 import { AnimationClip, AnimationMixer, AnimationTrack } from "@aura3d/engine/animation";

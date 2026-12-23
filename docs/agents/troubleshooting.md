@@ -19,6 +19,11 @@ How to read diagnostics at run time: `app.diagnostics()` returns `warnings`, `er
 - Check the installed package versions and each package's `exports` and `peerDependencies`; use an exported subpath and install the peer required by the integration you actually use. For example, the React adapter declares React 18 or 19 and a compatible `@aura3d/engine` peer. An optional peer can be absent until its feature is requested.
 - A package's `import`, `browser`, `types`, or `require` condition applies only when its installed export map declares that condition. An ESM import working does not establish a CommonJS `require` path.
 
+**`vite build` ends with `JavaScript heap out of memory`**
+- Cause: the app imports a lower-level package such as `@aura3d/assets` or `@aura3d/rendering` next to `@aura3d/engine`. The engine ships its own copy of the renderer, so the bundler parses that code twice.
+- Fix: import through the engine (`@aura3d/engine/assets`, `@aura3d/engine/renderer`) and drop the separate package. If you need `@aura3d/assets` itself, use 6.5.1 or later, which loads only the renderer modules it needs.
+- Stopgap: `NODE_OPTIONS=--max-old-space-size=4096 npm run build`.
+
 ## 2. Runtime errors (`AuraRuntimeError`, `error.code`)
 
 **`missing-canvas`** - "Aura3D could not find canvas target "#app"".

@@ -24,6 +24,7 @@ without the engine.
 | `@aura3d/rendering/reflection-surfaces` | Planar mirror, glass and water surfaces (`createReflectionSurface`, live when given a renderer) and the SSR pass |
 | `@aura3d/rendering/extension-scalar-atlas` | Scalar atlas shared by renderer extensions |
 | `@aura3d/rendering/wireframe-edges`, `@aura3d/rendering/procedural-soundscape`, `@aura3d/rendering/engine-shaders`, `@aura3d/rendering/neural-pbr-compression` | Small modules the engine and CLI import without the whole barrel |
+| `@aura3d/rendering/asset-runtime` | The geometry, material and texture modules `@aura3d/assets` needs, without the rest of the renderer. The same classes as the root entry |
 | `@aura3d/rendering/contracts`, `@aura3d/rendering/lanes`, `@aura3d/rendering/reference` | Shared contract types, engine integration lanes, and reference post passes used by tests |
 
 ## Example: a device and a portable material

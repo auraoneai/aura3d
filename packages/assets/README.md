@@ -26,6 +26,13 @@ a format codec yourself.
 | `@aura3d/assets/vite` | Vite plugins: `aura3d()` (decoders plus physics), `auraDecodersPlugin()` (same-origin Basis, Draco and Meshopt decoders), `auraPhysicsPlugin()`. |
 | `@aura3d/assets/vite-client` | Type declarations for the decoder plugin's virtual module. |
 
+The package loads only the renderer and animation modules it uses (`@aura3d/rendering/asset-runtime` and
+`@aura3d/animation/asset-runtime`), so an app that imports it next to `@aura3d/engine` does not make its bundler parse
+the whole renderer a second time. Before 6.5.1 such an app needed about 2.2 GB of Node heap to build; it now needs about
+1.8 GB. Most apps can avoid the second copy completely by importing `@aura3d/engine/assets` instead.
+
+`LICENSE` and `THIRD_PARTY_NOTICES.md` ship in the package.
+
 ## Main exports
 
 - `AssetManager`, `AssetRegistry`, `AssetCache`, `AssetHandle`: registration,
