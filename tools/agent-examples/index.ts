@@ -301,6 +301,15 @@ export function discoverExampleCatalog(root: string): { entries: ExampleCatalogE
       exemptions.push({ sourcePath: path, reason: "no current public documentation or classified example" });
       continue;
     }
+    // A game whose simulation and unit tests land before its page has nothing to build or show yet: no page, manifest or
+    // entry module. Public docs, a label, a release gate or a site-catalog listing still require it, and it joins the
+    // catalog by itself as soon as a page, manifest or entry module exists.
+    if (directory === "apps" && hasSource && !definedPublic && !label && !gate && !publicReferences.has(path) && !liveCatalogGames.has(path) &&
+        !existsSync(resolve(root, "tests/fixtures", name, "index.html")) &&
+        !walkFiles(resolve(root, path)).some((file) => /\.html$|(?:^|[\\/])(?:package\.json|(?:main|index)\.[cm]?[jt]sx?)$/.test(file))) {
+      exemptions.push({ sourcePath: path, reason: "source modules only: no page, manifest or entry module to build" });
+      continue;
+    }
     if (directory !== "apps" && directory !== "examples") continue;
     const starter = Boolean(label && /^starter example/i.test(label));
     entries.push({ id: starter ? `starter-example:${name}` : `documented-example:${path}`, kind: starter ? "starter-example" : "documented-example", sourcePath: path });

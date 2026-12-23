@@ -34,7 +34,7 @@
         },
         {
           "path": "tools/agent-examples/index.ts",
-          "sha256": "1046306ffc9a638b2228b155913cb316493f0cfc80913a9d74aad1ba6f8bb21a"
+          "sha256": "ef15643ab00fa76c664a37a0678497783b29643fb2373b237625781bb49749ce"
         }
       ],
       "regions": [
@@ -117,7 +117,7 @@
         },
         {
           "path": "tools/agent-examples/index.ts",
-          "sha256": "1046306ffc9a638b2228b155913cb316493f0cfc80913a9d74aad1ba6f8bb21a"
+          "sha256": "ef15643ab00fa76c664a37a0678497783b29643fb2373b237625781bb49749ce"
         }
       ],
       "regions": [
@@ -200,7 +200,7 @@
         },
         {
           "path": "tools/agent-examples/index.ts",
-          "sha256": "1046306ffc9a638b2228b155913cb316493f0cfc80913a9d74aad1ba6f8bb21a"
+          "sha256": "ef15643ab00fa76c664a37a0678497783b29643fb2373b237625781bb49749ce"
         }
       ],
       "regions": [
@@ -283,7 +283,7 @@
         },
         {
           "path": "tools/agent-examples/index.ts",
-          "sha256": "1046306ffc9a638b2228b155913cb316493f0cfc80913a9d74aad1ba6f8bb21a"
+          "sha256": "ef15643ab00fa76c664a37a0678497783b29643fb2373b237625781bb49749ce"
         }
       ],
       "regions": [
@@ -366,7 +366,7 @@
         },
         {
           "path": "tools/agent-examples/index.ts",
-          "sha256": "1046306ffc9a638b2228b155913cb316493f0cfc80913a9d74aad1ba6f8bb21a"
+          "sha256": "ef15643ab00fa76c664a37a0678497783b29643fb2373b237625781bb49749ce"
         },
         {
           "path": "packages/engine/src/agent-api/camera/rigs/orbit.ts",
@@ -1092,7 +1092,7 @@
         },
         {
           "path": "tools/agent-examples/index.ts",
-          "sha256": "1046306ffc9a638b2228b155913cb316493f0cfc80913a9d74aad1ba6f8bb21a"
+          "sha256": "ef15643ab00fa76c664a37a0678497783b29643fb2373b237625781bb49749ce"
         }
       ],
       "regions": [
@@ -7146,6 +7146,191 @@
               ],
               "minFraction": 0.2,
               "maxFraction": 0.85
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "documented-example:apps/showcase-soundglass",
+      "kind": "numeric",
+      "author": "Aura3D native catalog fixture authors",
+      "subject": "Soundglass's cutaway conservatory: cream marble floors, the dark marble foundation in front of them, its brass rails and its outline against the backdrop.",
+      "provenance": "No reference capture is stored in this fixture. The query passes the game's own default seed (DEFAULT_SEED in src/game/contract.ts) and starts live play; ?manual=1 is not used because it leaves the pause dialog over the canvas. The rig holds a fixed landscape camera and the rooms do not move, so the crops do not depend on elapsed time. The committed sources do not ship /hdri/studio_small_08_1k.hdr, which their look requests, so two WebGL2 builds were measured on 2026-12-23 at 1280×720 in Chrome on an Apple GPU: A, the sources as committed, which fall back to generated studio lighting on a dark backdrop; and B, a scratch copy with that file in its public folder, which has a near-white backdrop. Every band holds in both. Subject crop 480×250 at (400,300): A 61.27% floor, 30.52% foundation, luma standard deviation 33.09; B 54.95%, 34.88%, 43.33. Front-edge crop 260×180 at (560,430), where the foundation must dominate the floor: A 14.61% floor, 76.97% foundation, 2.87% brass, 38.36; B 17.81%, 76.49%, 4.68%, 34.38. Control crop 240×95 at (720,510) across the building's outline, where most pixels must stay backdrop: A 44.36% foundation, 72.88; B 43.74%, 40.90. The scratch copy forced to WebGPU gives values within 0.6 percentage points of B. The limits reject both blank backdrops, a flood of any band color, and both frames when mirrored, flipped, moved 120 pixels sideways or 90 pixels up, or drawn at half size. The catalog browser still reports the missing file itself as a failure of build A, separately from these pixels. A packed candidate build remains unverified.",
+      "surface": {
+        "kind": "canvas",
+        "selector": "#app canvas"
+      },
+      "query": "?seed=51731",
+      "settle": {
+        "signal": "__AURA_SOUNDGLASS__.seed",
+        "equals": 51731,
+        "timeoutMs": 60000
+      },
+      "source": {
+        "path": "apps/showcase-soundglass/src/main.ts",
+        "sha256": "284456371310ebee22fad187199830be59f6eaf586ecc97473d30ce088187c0f"
+      },
+      "sourceDependencies": [
+        {
+          "path": "apps/showcase-soundglass/src/game/art.ts",
+          "sha256": "affa46bec42ea28a3b9b60516843d67c4b806dec0ec37d39499c5936098efbbe"
+        },
+        {
+          "path": "apps/showcase-soundglass/src/game/rig.ts",
+          "sha256": "8315808570da884eeb206db75350b1377b327f1f70d9cd485e3e85fe713a375a"
+        },
+        {
+          "path": "apps/showcase-soundglass/src/game/contract.ts",
+          "sha256": "50a34be12c6a34a73236ccf0207ad0e1051bce4be4b9cabeb533f2a613f66d4a"
+        },
+        {
+          "path": "apps/showcase-soundglass/src/game/sim.ts",
+          "sha256": "bf326fad530de60b78929baf2068a1bee9b755b52c8390cec5b8db6984d57a16"
+        },
+        {
+          "path": "apps/showcase-soundglass/src/game/hud.ts",
+          "sha256": "6dd4839632255a52013840da7e244612bfde935dbc4004782b09bec75b8c6d5c"
+        },
+        {
+          "path": "apps/showcase-soundglass/src/styles.css",
+          "sha256": "31d4c0003a67a521f6935ddd2d5bdcd626744d7e5abf850e37e72f62788e123c"
+        },
+        {
+          "path": "apps/showcase-soundglass/index.html",
+          "sha256": "88c570215f7c7d24e55f6de984e49279c077118efdedc37c99ca9561302f9d96"
+        }
+      ],
+      "regions": [
+        {
+          "label": "subject",
+          "x": 400,
+          "y": 300,
+          "width": 480,
+          "height": 250,
+          "minContrast": 18,
+          "colors": [
+            {
+              "name": "cream marble floor",
+              "red": [
+                215,
+                255
+              ],
+              "green": [
+                205,
+                255
+              ],
+              "blue": [
+                190,
+                245
+              ],
+              "minFraction": 0.22,
+              "maxFraction": 0.8
+            },
+            {
+              "name": "dark marble foundation",
+              "red": [
+                125,
+                212
+              ],
+              "green": [
+                125,
+                212
+              ],
+              "blue": [
+                105,
+                195
+              ],
+              "minFraction": 0.2,
+              "maxFraction": 0.5
+            }
+          ]
+        },
+        {
+          "label": "output",
+          "x": 560,
+          "y": 430,
+          "width": 260,
+          "height": 180,
+          "minContrast": 18,
+          "colors": [
+            {
+              "name": "cream marble floor",
+              "red": [
+                215,
+                255
+              ],
+              "green": [
+                205,
+                255
+              ],
+              "blue": [
+                190,
+                245
+              ],
+              "minFraction": 0.08,
+              "maxFraction": 0.25
+            },
+            {
+              "name": "dark marble foundation",
+              "red": [
+                125,
+                212
+              ],
+              "green": [
+                125,
+                212
+              ],
+              "blue": [
+                105,
+                195
+              ],
+              "minFraction": 0.65,
+              "maxFraction": 0.88
+            },
+            {
+              "name": "brass rails",
+              "red": [
+                70,
+                210
+              ],
+              "green": [
+                35,
+                160
+              ],
+              "blue": [
+                0,
+                100
+              ],
+              "minFraction": 0.015,
+              "maxFraction": 0.08
+            }
+          ]
+        },
+        {
+          "label": "output",
+          "x": 720,
+          "y": 510,
+          "width": 240,
+          "height": 95,
+          "minContrast": 18,
+          "colors": [
+            {
+              "name": "dark marble foundation",
+              "red": [
+                125,
+                212
+              ],
+              "green": [
+                125,
+                212
+              ],
+              "blue": [
+                105,
+                195
+              ],
+              "minFraction": 0.15,
+              "maxFraction": 0.5
             }
           ]
         }

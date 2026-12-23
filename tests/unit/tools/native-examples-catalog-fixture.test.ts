@@ -1251,6 +1251,22 @@ describe("source-backed native example catalog fixture", () => {
     expect(() => loadExpectations(directory, path)).toThrow(/invalid route start/);
   });
 
+  it("rejects blank backdrops and solid floods in every Soundglass region, under both of its measured lightings", () => {
+    const { regions } = fixture().cases.find(({ id }) => id === "documented-example:apps/showcase-soundglass")!;
+    expect(regions).toHaveLength(3);
+    const solids: Record<string, readonly [number, number, number]> = {
+      "dark backdrop (no HDRI)": [51, 47, 40], "white backdrop (HDRI)": [234, 233, 231], black: [0, 0, 0],
+      "floor (no HDRI)": [248, 245, 239], "floor (HDRI)": [225, 216, 202],
+      "foundation (no HDRI)": [200, 203, 187], "foundation (HDRI)": [142, 143, 124],
+      "brass (no HDRI)": [193, 146, 89], "brass (HDRI)": [91, 52, 21]
+    };
+    for (const [name, color] of Object.entries(solids)) {
+      const solid = image();
+      paint(solid, 0, 0, WIDTH, HEIGHT, color);
+      expect(compareNumericCatalogRegions(solid, WIDTH, HEIGHT, regions).map(({ pass }) => pass), name).toEqual([false, false, false]);
+    }
+  });
+
   it("accepts only a bounded subject-colored sample in its own region, not blanks, wrong colors or misplaced subjects", () => {
     const samples: Record<string, readonly (readonly [number, number, number])[]> = {
       "capability-example:typed-model": [[246, 192, 156], [73, 103, 124]],
@@ -1338,10 +1354,11 @@ describe("source-backed native example catalog fixture", () => {
       "documented-example:apps/showcase-beat-hopper": [[30, 225, 250]],
       "documented-example:apps/showcase-ramayan": [[215, 150, 50]],
       "documented-example:apps/showcase-tidebound": [[175, 108, 85]],
+      "documented-example:apps/showcase-soundglass": [[225, 216, 202], [142, 143, 124]],
     };
     // Patch width per band where the default half-region patch falls outside a
     // case's authored fraction bounds, and a warm wrong color for cyan/teal subjects.
-    const sampleScale: Record<string, number> = { "template:racing-starter": 0.4, "documented-example:apps/showcase-slingshot-siege": 0.62, "documented-example:examples/custom-attributes-lab": 0.6, "documented-example:examples/custom-material-lab": 0.6, "documented-example:examples/tsl-lab": 0.61 , "documented-example:apps/showcase-top-tennis": 0.9, "documented-example:examples/animation-state-machine": 0.8, "documented-example:examples/parity-runtime-lab": 0.8, "documented-example:examples/custom-draw-probe": 0.8, "documented-example:examples/post-order-lab": 0.7, "documented-example:examples/custom-shader-webgpu-lab": 0.7, "documented-example:examples/character-animation-viewer": 0.7, "documented-example:examples/aura-slam": 0.9};
+    const sampleScale: Record<string, number> = { "template:racing-starter": 0.4, "documented-example:apps/showcase-slingshot-siege": 0.62, "documented-example:examples/custom-attributes-lab": 0.6, "documented-example:examples/custom-material-lab": 0.6, "documented-example:examples/tsl-lab": 0.61 , "documented-example:apps/showcase-top-tennis": 0.9, "documented-example:examples/animation-state-machine": 0.8, "documented-example:examples/parity-runtime-lab": 0.8, "documented-example:examples/custom-draw-probe": 0.8, "documented-example:examples/post-order-lab": 0.7, "documented-example:examples/custom-shader-webgpu-lab": 0.7, "documented-example:examples/character-animation-viewer": 0.7, "documented-example:examples/aura-slam": 0.9, "documented-example:apps/showcase-soundglass": 0.9};
     const warmWrong = new Set(["documented-example:examples/context-recovery-lab", "documented-example:examples/rendering-large-scene", "documented-example:apps/showcase-dot-dash-3d", "documented-example:apps/showcase-bunker-zero", "documented-example:apps/showcase-top-tennis", "documented-example:examples/kid-goku-beyond-the-clouds-port", "documented-example:apps/showcase-cloud-runner-port", "documented-example:examples/parity-runtime-lab", "documented-example:examples/external-interior-scene", "documented-example:examples/external-material-studio", "documented-example:examples/aura-slam", "documented-example:apps/showcase-number-surge", "documented-example:apps/showcase-beat-hopper"]);
     const data = fixture();
     expect(new Set(data.cases.map(({ id }) => id))).toEqual(new Set(Object.keys(samples)));
