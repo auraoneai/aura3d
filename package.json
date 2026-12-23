@@ -426,7 +426,9 @@
     "./templates/**",
     "./dist/engine/agent-api/app/runtimeNodes.js",
     "./dist/engine/agent-api/app/workerRootApp.js",
-    "./dist/engine/agent-api/app/createAuraAppCore.js"
+    "./dist/engine/agent-api/app/createAuraAppCore.js",
+    "./dist/rendering/atmosphere/SkyBackgroundPass.js",
+    "./dist/rendering/production-runtime/materials/PBRShaderFeatures.js"
   ],
   "description": "AI-native TypeScript WebGPU & WebGL2 3D engine beyond Three.js: 95.5% r187 parity (0 missing), opt-out cinematic defaults, 3.7x smaller startup, typed GLB assets, Rapier physics & game kits.",
   "keywords": [
