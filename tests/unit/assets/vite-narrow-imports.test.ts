@@ -9,7 +9,7 @@ import { auraDecodersPlugin } from "../../../packages/assets/src/vite/auraDecode
 const dir = realpathSync(mkdtempSync(join(tmpdir(), "aura-narrow-")));
 const FILES: Readonly<Record<string, string>> = {
   "package.json": '{"type":"module","private":true}',
-  "node_modules/@aura3d/kit/package.json": JSON.stringify({ name: "@aura3d/kit", type: "module", sideEffects: ["./dist/setup.js"], exports: { ".": "./dist/index.js", "./more": "./dist/more.js" } }),
+  "node_modules/@aura3d/kit/package.json": JSON.stringify({ name: "@aura3d/kit", type: "module", sideEffects: ["./dist/setup.js", "./dist/lanes.js"], exports: { ".": "./dist/index.js", "./more": "./dist/more.js" } }),
   "node_modules/@aura3d/kit/dist/index.js": `
     import { renamed as local } from "./used.js";
     import * as shapes from "./shapes.js";
@@ -18,12 +18,17 @@ const FILES: Readonly<Record<string, string>> = {
     export { used, default as fallback } from "./used.js";
     export { unused } from "./unused.js";
     export * from "./star.js";
+    export * from "./lanes.js";
     export { fromSetup } from "./setup.js";
     export const own = "own";`,
   "node_modules/@aura3d/kit/dist/used.js": `export const used = "used"; export const renamed = "renamed"; export default "default";`,
   "node_modules/@aura3d/kit/dist/unused.js": `import "./deep.js"; export const unused = "UNUSED";`,
   "node_modules/@aura3d/kit/dist/deep.js": `export const deep = 1;`,
-  "node_modules/@aura3d/kit/dist/star.js": `export const { starred, other: [second] } = { starred: "starred", other: ["second"] };`,
+  "node_modules/@aura3d/kit/dist/lanes.js": `export { twice } from "./star.js"; export const lane = "lane"; globalThis.lanesRan = true;`,
+  "star-only.js": `import { starred } from "@aura3d/kit"; export const result = [starred];`,
+  "lane.js": `import { lane } from "@aura3d/kit"; export const result = [lane];`,
+  "node_modules/@aura3d/kit/dist/star.js": `export const { starred, other: [second] } = { starred: "starred", other: ["second"] }; export const twice = "twice";`,
+  "twice.js": `import { twice } from "@aura3d/kit"; export const result = [twice];`,
   "node_modules/@aura3d/kit/dist/setup.js": `export { deeper as fromSetup } from "./deeper.js"; globalThis.setupRan = true;`,
   "node_modules/@aura3d/kit/dist/deeper.js": `export const deeper = "deeper";`,
   "node_modules/@aura3d/kit/dist/tools.js": `export const hammer = () => "hammer"; export const saw = () => "SAW";`,
@@ -70,6 +75,20 @@ describe("narrowed imports on vite build", () => {
     expect(after.reexported).toBe("used");
     expect(after.modules).not.toContain("unused.js");
     expect(after.code).not.toContain("SAW");
+  });
+
+  it("sees past a star re-export of a module with side effects that lacks the name", async () => {
+    const after = await bundle("star-only.js", narrow());
+    expect(after.result).toEqual(["starred"]);
+    expect(after.modules.sort()).toEqual(["star-only.js", "star.js"]);
+    const twice = await bundle("twice.js", narrow());
+    expect(twice.result).toEqual(["twice"]);
+    expect(twice.modules).not.toContain("unused.js");
+    expect(twice.code, "the route with side effects still runs").toContain("lanesRan");
+    const lane = await bundle("lane.js", narrow());
+    expect(lane.result).toEqual(["lane"]);
+    expect(lane.modules).not.toContain("unused.js");
+    expect(lane.code).toContain("lanesRan");
   });
 
   it("keeps the setup of a module its package lists as having side effects", async () => {

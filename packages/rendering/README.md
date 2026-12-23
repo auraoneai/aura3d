@@ -27,6 +27,28 @@ without the engine.
 | `@aura3d/rendering/asset-runtime` | The geometry, material and texture modules `@aura3d/assets` needs, without the rest of the renderer. The same classes as the root entry |
 | `@aura3d/rendering/contracts`, `@aura3d/rendering/lanes`, `@aura3d/rendering/reference` | Shared contract types, engine integration lanes, and reference post passes used by tests |
 
+## Using the renderer without the engine
+
+`@aura3d/engine` decides which renderer features to load. An app on `@aura3d/rendering` alone asks for them:
+
+- **Physical materials** (clearcoat, sheen, transmission, specular and the rest): pass flags to `Renderer.create()`. The code
+  for them is a separate chunk of about 59 KB gzip that is fetched only then, or when `createGLTFRenderResources()` from
+  `@aura3d/assets` meets a file that uses one. Transmission has a flag of its own because it captures the scene behind the
+  surface. With `new Renderer(...)`, await `ensureMaterialLobes()` yourself first.
+
+  ```ts
+  import { Renderer } from "@aura3d/rendering";
+  import { createTrustedQrFlags } from "@aura3d/rendering/contracts";
+
+  const qrFlags = createTrustedQrFlags({ A3D_QR_CORE: true, A3D_QR_MATERIALS: true, A3D_QR_MATERIALS_TRANSMISSION: true });
+  const renderer = await Renderer.create({ backend: "mock", width: 320, height: 180, qrFlags });
+  renderer.dispose();
+  ```
+
+- **A sky in reflection probes**: await `prepareProbeSky()` before the first `renderProbeFace(..., { sky })`.
+
+Do not await these at the top level of a module: a production bundle can deadlock there. Call them from a function.
+
 ## Example: a device and a portable material
 
 `createRenderDevice` loads the backend you ask for. A host that already owns a WebGL2 context can lend it; dispose the

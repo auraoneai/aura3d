@@ -20,8 +20,9 @@ How to read diagnostics at run time: `app.diagnostics()` returns `warnings`, `er
 - A package's `import`, `browser`, `types`, or `require` condition applies only when its installed export map declares that condition. An ESM import working does not establish a CommonJS `require` path.
 
 **`vite build` ends with `JavaScript heap out of memory`**
-- Cause: the app imports a lower-level package such as `@aura3d/assets` or `@aura3d/rendering` next to `@aura3d/engine`. The engine ships its own copy of the renderer, so the bundler parses that code twice.
-- Fix: import through the engine (`@aura3d/engine/assets`, `@aura3d/engine/renderer`) and drop the separate package. If you need `@aura3d/assets` itself, use 6.5.1 or later, which loads only the renderer modules it needs.
+- Cause: Rollup, the bundler in Vite 7 and earlier, keeps every module it can reach in memory, used or not. An Aura3D app needs about 1.4 GB with the plugin below and up to 1.9 GB without it; Node's default heap can be smaller than that on a machine with little memory.
+- Fix: add `auraDecodersPlugin()` from `@aura3d/assets/vite` (every template has it; it needs 6.5.2 or later for this). On `vite build` it loads only the Aura3D modules the app imports. Or use Vite 8, which built the same apps with a 250 MB heap.
+- Also import through the engine (`@aura3d/engine/assets`, `@aura3d/engine/renderer`) rather than adding `@aura3d/assets` or `@aura3d/rendering` next to it: the engine ships its own copy of both.
 - Stopgap: `NODE_OPTIONS=--max-old-space-size=4096 npm run build`.
 
 ## 2. Runtime errors (`AuraRuntimeError`, `error.code`)

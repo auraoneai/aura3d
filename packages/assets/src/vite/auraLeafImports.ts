@@ -20,7 +20,8 @@ interface ModuleShape {
   readonly exports: ReadonlyMap<string, Binding>;
   readonly stars: readonly string[];
 }
-interface Declaration { readonly file: string; readonly name: string }
+/** Import `name` from `file`; `origin` is the module and name behind it, which differ when the search ended early. */
+interface Declaration { readonly file: string; readonly name: string; readonly origin: string }
 
 /** The parts of Rollup's plugin context this uses. */
 export interface LeafImportContext {
@@ -96,6 +97,7 @@ export function createLeafImports() {
   let resolvePath: LeafPathResolver | undefined;
   const shapes = new Map<string, ModuleShape>();
   const packages = new Map<string, { dir: string; impure: true | readonly RegExp[] } | undefined>();
+  const declarations = new Map<string, Declaration | undefined>();
   const bare = new Map<string, Promise<string | undefined>>();
 
   const packageOf = (dir: string): { dir: string; impure: true | readonly RegExp[] } | undefined => {
@@ -150,28 +152,39 @@ export function createLeafImports() {
   };
 
   /** Where `name`, as exported by `file`, is declared; `undefined` when `file` does not export it. */
-  const declaration = async (context: LeafImportContext, file: string, name: string, visited: Set<string>): Promise<Declaration | undefined> => {
+  const declaration = async (context: LeafImportContext, file: string, name: string, trail: readonly string[] = []): Promise<Declaration | undefined> => {
     const key = `${file}\n${name}`;
-    if (visited.has(key)) return undefined;
-    visited.add(key);
-    if (name === "*" || !isPure(file)) return { file, name };
+    if (name === "*") return { file, name, origin: key };
+    if (declarations.has(key)) return declarations.get(key);
+    // Star re-exports may form a loop.
+    if (trail.includes(key)) return undefined;
+    const found = await lookup(file, name, context, [...trail, key]);
+    // A module with side effects runs even when it only passes the name on, so the search ends at it.
+    const result = found && !isPure(file) ? { file, name, origin: found.origin } : found;
+    if (result || trail.length === 0) declarations.set(key, result);
+    return result;
+  };
+
+  const lookup = async (file: string, name: string, context: LeafImportContext, trail: readonly string[]): Promise<Declaration | undefined> => {
+    const own: Declaration = { file, name, origin: `${file}\n${name}` };
     const { exports, stars } = shape(context, file);
     const binding = exports.get(name);
-    if (binding === "own") return { file, name };
+    if (binding === "own") return own;
     if (binding) {
       const next = await locate(binding.from, file);
-      return next && !LEAVE_ALONE.test(next) ? await declaration(context, next, binding.name, visited) ?? { file, name } : { file, name };
+      return next && !LEAVE_ALONE.test(next) ? await declaration(context, next, binding.name, trail) ?? own : own;
     }
     if (name === "default") return undefined;
     let match: Declaration | undefined;
     for (const star of stars) {
       const next = await locate(star, file);
       // An unseen module could export the name too: leave the import as it is.
-      if (!next) return { file, name };
-      const found = await declaration(context, next, name, visited);
+      if (!next) return own;
+      const found = await declaration(context, next, name, trail);
       if (!found) continue;
-      if (match && (match.file !== found.file || match.name !== found.name)) return { file, name };
-      match = found;
+      // The same binding by two routes: take the one through a module with side effects, so that it still runs.
+      if (match && (match.origin !== found.origin || (match.file !== found.file && !isPure(match.file) && !isPure(found.file)))) return own;
+      if (!match || !isPure(found.file)) match = found;
     }
     return match;
   };
@@ -188,7 +201,7 @@ export function createLeafImports() {
     /** Start a build. Without a resolver nothing is rewritten. */
     start(resolver: LeafPathResolver | undefined): void {
       resolvePath = resolver;
-      for (const cache of [shapes, packages, bare]) cache.clear();
+      for (const cache of [shapes, packages, declarations, bare]) cache.clear();
     },
     async transform(context: LeafImportContext, code: string, id: string): Promise<{ code: string; map: null } | null> {
       const file = id.split("?", 1)[0]!;
@@ -209,7 +222,7 @@ export function createLeafImports() {
         for (const specifier of specifiers) {
           const name = importedName(specifier);
           const local = text(isImport ? specifier.local : specifier.exported);
-          const found: Declaration | undefined = name === "*" ? undefined : await declaration(context, target, name, new Set());
+          const found: Declaration | undefined = name === "*" ? undefined : await declaration(context, target, name);
           const direct = found && found.file !== target ? specifierFor(found.file, file) : undefined;
           changed ||= direct !== undefined;
           const from = direct ?? source;
