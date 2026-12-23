@@ -343,18 +343,21 @@ struct UvVarying {
   return out;
 }`);
 
-export const VEIL_FRAGMENT_WGSL = wgslStage([POW], /* wgsl */ `
+export const VEIL_FRAGMENT_WGSL = wgslStage([], /* wgsl */ `
 @fragment fn fs_main(@location(0) vUv: vec2<f32>) -> @location(0) vec4<f32> {
-  let y = vUv.y * 13.0;
-  let t = clamp((y + 0.6) / 13.5, 0.0, 1.0);
-  let z = (vUv.x - 0.5) * 23.0;
-  let edge = 10.1 - 8.3 * t * t - (1.3 * a3dPow(1.0 - t, 0.55) + 0.1);
-  let mask = 1.0 - smoothstep(edge - 0.35, edge, abs(z));
-  let stream = a3dPow(max(0.0, sin(z * 8.0 + sin(y * 0.65 - aura.u_veilTime) * 1.1 - aura.u_veilTime * 0.4)), 36.0);
-  let rim = exp(-a3dPow((abs(z) - edge + 0.22) * 3.8, 2.0));
-  let alpha = (stream * 0.025 + rim * 0.82) * mask * smoothstep(0.0, 0.6, y) * (1.0 - smoothstep(11.6, 13.0, y));
-  let gateCol = mix(vec3<f32>(0.18, 0.86, 1.0), vec3<f32>(1.0, 0.72, 0.26), vec3<f32>(0.35 + 0.35 * sin(aura.u_veilTime + y * 0.5))) * 2.3;
-  return vec4<f32>(gateCol, alpha * (1.0 + aura.u_veilPulse * 2.0) * aura.u_veilFade);
+  let at = vec2<f32>((vUv.x - 0.5) * 23.0, vUv.y * 13.0);
+  let corner = abs(at - vec2<f32>(0.0, 4.2)) - vec2<f32>(8.0, 5.8);
+  let outside = length(max(corner, vec2<f32>(0.0))) + min(max(corner.x, corner.y), 0.0) - 2.2;
+  let core = 1.0 - smoothstep(0.0, 0.22, abs(outside + 0.25));
+  let glow = select(0.0, 0.42 / (1.0 + outside * outside * 2.6), outside < 0.0);
+  let climb = fract(at.y * 0.21 - aura.u_veilTime * 0.16);
+  let sheet = smoothstep(0.0, 0.08, climb) * (1.0 - smoothstep(0.08, 0.55, climb));
+  let body = select(0.0, sheet * (0.035 + 0.13 * smoothstep(3.0, 9.5, abs(at.x))), outside < 0.0);
+  let ground = smoothstep(0.0, 0.8, at.y);
+  let warm = smoothstep(3.0, 12.0, at.y + sin(aura.u_veilTime * 0.7) * 1.5);
+  let tint = mix(vec3<f32>(0.28, 1.7, 2.1), vec3<f32>(2.2, 1.45, 0.55), vec3<f32>(warm * 0.75));
+  let alpha = (core * 0.7 + glow + body) * ground;
+  return vec4<f32>(tint, alpha * (1.0 + aura.u_veilPulse * 2.0) * aura.u_veilFade);
 }`);
 
 export const RIDER_SHADOW_FRAGMENT_WGSL = wgslStage([POW], /* wgsl */ `

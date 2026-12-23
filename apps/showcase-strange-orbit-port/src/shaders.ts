@@ -363,7 +363,7 @@ void main() {
 }`;
 export const SOLID_FRAGMENT = solidFragment(true);
 
-/** Additive checkpoint veil (ported from the original gate `ShaderMaterial`; uv.y runs up the 13 m curtain). */
+/** Additive checkpoint curtain: a rounded light frame inside the gate, with bands of light rising through it. */
 export const VEIL_VERTEX = /* glsl */ `
 out vec2 vUv;
 void main() {
@@ -375,16 +375,22 @@ export const VEIL_FRAGMENT = /* glsl */ `
 in vec2 vUv;
 out vec4 outColor;
 void main() {
-  float y = vUv.y * 13.0;
-  float t = clamp((y + 0.6) / 13.5, 0.0, 1.0);
-  float z = (vUv.x - 0.5) * 23.0;
-  float edge = 10.1 - 8.3 * t * t - (1.3 * pow(1.0 - t, 0.55) + 0.1);
-  float mask = 1.0 - smoothstep(edge - 0.35, edge, abs(z));
-  float stream = pow(max(0.0, sin(z * 8.0 + sin(y * 0.65 - veilTime) * 1.1 - veilTime * 0.4)), 36.0);
-  float rim = exp(-pow((abs(z) - edge + 0.22) * 3.8, 2.0));
-  float alpha = (stream * 0.025 + rim * 0.82) * mask * smoothstep(0.0, 0.6, y) * (1.0 - smoothstep(11.6, 13.0, y));
-  vec3 gateCol = mix(vec3(0.18, 0.86, 1.0), vec3(1.0, 0.72, 0.26), 0.35 + 0.35 * sin(veilTime + y * 0.5)) * 2.3;
-  outColor = vec4(gateCol, alpha * (1.0 + veilPulse * 2.0) * veilFade);
+  // Metres across and up the 23 x 13 m quad. The light frame is a rounded box just inside the pylons and the lintel.
+  vec2 at = vec2((vUv.x - 0.5) * 23.0, vUv.y * 13.0);
+  vec2 corner = abs(at - vec2(0.0, 4.2)) - vec2(8.0, 5.8);
+  float outside = length(max(corner, 0.0)) + min(max(corner.x, corner.y), 0.0) - 2.2;
+  // A thin core on the frame with a softer glow that only falls inward.
+  float core = 1.0 - smoothstep(0.0, 0.22, abs(outside + 0.25));
+  float glow = outside < 0.0 ? 0.42 / (1.0 + outside * outside * 2.6) : 0.0;
+  // Sheets of light climb the opening and thin out towards its middle, so the road ahead stays readable.
+  float climb = fract(at.y * 0.21 - veilTime * 0.16);
+  float sheet = smoothstep(0.0, 0.08, climb) * (1.0 - smoothstep(0.08, 0.55, climb));
+  float body = outside < 0.0 ? sheet * (0.035 + 0.13 * smoothstep(3.0, 9.5, abs(at.x))) : 0.0;
+  float ground = smoothstep(0.0, 0.8, at.y);
+  float warm = smoothstep(3.0, 12.0, at.y + sin(veilTime * 0.7) * 1.5);
+  vec3 tint = mix(vec3(0.28, 1.7, 2.1), vec3(2.2, 1.45, 0.55), warm * 0.75);
+  float alpha = (core * 0.7 + glow + body) * ground;
+  outColor = vec4(tint, alpha * (1.0 + veilPulse * 2.0) * veilFade);
 }`;
 
 /** Round glowing points with a per-point `size` (stars, stardust, exhaust). */
