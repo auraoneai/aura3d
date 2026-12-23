@@ -51,8 +51,7 @@ import { lights } from "../nodes/lights.js";
 import { primitive, primitives } from "../nodes/primitives.js";
 import { defineAuraDynamicGeometry } from "../RootGeometry.js";
 import { auraColorToHex } from "../color.js";
-import { assertPureCustomMaterialSpec } from "../sceneMathCore.js";
-import { parsePureAuraColorLinear } from "../linearColorPure.js";
+import { assertPureCustomMaterialSpec, parsePureAuraColorLinear } from "../sceneMathCore.js";
 
 function resolveAssetDescriptor(
   asset: AuraAssetRef | string,

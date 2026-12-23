@@ -24,8 +24,7 @@ import { instances } from "../nodes/instances.js";
 import { AuraRuntimeError } from "../../contracts/runtimeError.js";
 import type { AuraWorldNodeBase } from "./types.js";
 import { AuraWorldNodeBuilder } from "./worldNodeBuilder.js";
-import { assertPureCustomMaterialSpec } from "../sceneMathCore.js";
-import { parsePureAuraColorLinear } from "../linearColorPure.js";
+import { assertPureCustomMaterialSpec, parsePureAuraColorLinear } from "../sceneMathCore.js";
 import {
   DEFAULT_CITY_BLOCK_WFC_TILES,
   DEFAULT_URBAN_FACADE_WFC_TILES,

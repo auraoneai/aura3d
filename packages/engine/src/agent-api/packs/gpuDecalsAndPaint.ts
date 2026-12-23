@@ -58,8 +58,7 @@ import { registerEffectHandle } from "../../production-runtime/effects/EffectHan
 import { defineAuraCustomGeometry, normalizeGeometryAttributes, type AuraCustomGeometrySpec } from "../RootGeometry.js";
 import { primitive } from "../nodes/primitives.js";
 import { texture as textureNamespace } from "../nodes/texture.js";
-import { primitiveSize } from "../sceneMathCore.js";
-import { parsePureAuraColorLinear } from "../linearColorPure.js";
+import { parsePureAuraColorLinear, primitiveSize } from "../sceneMathCore.js";
 import { localMatrixOf, multiplyMat4Into } from "../sceneGraph.js";
 import { MESH_PAINT_FOLLOW_KEY, invertAffine4, meshPaintAnchorKey, type MeshPaintFollowSpec } from "../nodes/meshPaintFollow.js";
 import type {

@@ -450,3 +450,13 @@ export function parseAuraColorLinear(color: AuraColorInput): readonly [number, n
 export function parseAuraColor(color: AuraColorInput): readonly [number, number, number, number] {
   return parseAuraColorLinear(color);
 }
+
+/**
+ * Linear colour of a `material.basic` uniform authored before this parser loaded: `value` was read through an sRGB canvas, so
+ * a `css` colour outside sRGB gets its own coordinates back. A value changed since then is returned as it is.
+ */
+export function unclippedUniformColor(value: unknown, css: unknown): unknown {
+  if (typeof css !== "string" || !Array.isArray(value)) return value;
+  const linear = parseAuraColorLinear(css).slice(0, 3);
+  return linear.some((v) => v < 0 || v > 1) && linear.every((v, i) => Math.abs(Math.min(1, Math.max(0, v)) - value[i]) < 0.02) ? linear : value;
+}

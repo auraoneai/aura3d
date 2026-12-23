@@ -11,7 +11,7 @@
 // practical scale exactly like a PBR emissive (compiler/practicalEmission.ts).
 
 import type { AuraColor, AuraCustomMaterialSpec, AuraMaterialSpec } from "./types.js";
-import { parsePureAuraColorLinear } from "../linearColorPure.js";
+import { parsePureAuraColorLinear } from "../sceneMathCore.js";
 import { WGSL_VIS_CLIP, WGSL_VIS_NOISE_3D } from "./material.visual.js";
 
 export type AuraSolarShaderTag = "solar-sun" | "solar-corona";

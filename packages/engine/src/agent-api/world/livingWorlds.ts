@@ -119,7 +119,7 @@ import {
   type VatVertexSample
 } from "@aura3d/rendering/world";
 import type { AuraAssetRef, AuraColor, AuraVec3 } from "../nodes/types.js";
-import { parsePureAuraColorLinear } from "../linearColorPure.js";
+import { parsePureAuraColorLinear } from "../sceneMathCore.js";
 import type { AuraWorldNodeBase } from "./types.js";
 import { AuraWorldNodeBuilder } from "./worldNodeBuilder.js";
 import { AuraRuntimeError } from "../../contracts/runtimeError.js";

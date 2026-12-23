@@ -2,8 +2,7 @@
 import type { material as FullMaterialNamespace } from "./material.js";
 import type { AuraCustomMaterialSpec, AuraMaterialSpec } from "./types.js";
 import { definedOptions } from "./definedOptions.js";
-import { assertPureCustomMaterialSpec } from "../sceneMathCore.js";
-import { parsePureAuraColorLinear } from "../linearColorPure.js";
+import { assertPureCustomMaterialSpec, parsePureAuraColorLinear } from "../sceneMathCore.js";
 
 export type MaterialFullExtensions = {
   readonly [K in keyof typeof FullMaterialNamespace]: (typeof FullMaterialNamespace)[K];
@@ -44,7 +43,7 @@ function simpleBasicFallback(options: Record<string, unknown> = {}): AuraMateria
   if (options.flatShading === true) return requireExt("basic")(options as never);
   const opacity = options.opacity === undefined ? 1 : Number(options.opacity);
   if (!Number.isFinite(opacity) || opacity < 0 || opacity > 1) throw new RangeError("material.basic: opacity must be in [0, 1]");
-  const [r, g, b] = parsePureAuraColorLinear((options.color ?? "#ffffff") as string | number);
+  const color = (options.color ?? "#ffffff") as string, [r, g, b] = parsePureAuraColorLinear(color);
   const blended = options.transparent === true || opacity < 1;
   const fog = options.fog !== false;
   const glsl = {
@@ -55,6 +54,7 @@ function simpleBasicFallback(options: Record<string, unknown> = {}): AuraMateria
     vertex: BASIC_VERTEX_WGSL,
     fragment: `/* @aura3d-bindings */\n@fragment fn fs_main(@builtin(front_facing) f: bool, @builtin(position) p: vec4<f32>, @location(0) vClWorld: vec3<f32>) -> @location(0) vec4<f32> {\n  return vec4<f32>(aura.u_clColor, ${blended ? "aura.u_clOpacity" : "1.0"});\n}`
   };
+  // `css`: this parser clips to sRGB, so the material compiler reads a colour that can be wider again.
   const custom: AuraCustomMaterialSpec = {
     glsl,
     wgsl,
@@ -62,7 +62,7 @@ function simpleBasicFallback(options: Record<string, unknown> = {}): AuraMateria
       glsl: { vertex: BASIC_VERTEX_GLSL, fragment: BASIC_DEPTH_GLSL },
       wgsl: { vertex: BASIC_VERTEX_WGSL, fragment: BASIC_DEPTH_WGSL }
     },
-    uniforms: { clColor: { type: "vec3", value: [r, g, b] }, clOpacity: { type: "f32", value: opacity } },
+    uniforms: { clColor: { type: "vec3", value: [r, g, b], ...(/^[^#rh]/.test(color) && { css: color }) }, clOpacity: { type: "f32", value: opacity } },
     uniformAliases: { color: "clColor", opacity: "clOpacity" },
     ...(blended ? { transparent: true } : {}),
     ...definedOptions(options as unknown as AuraCustomMaterialSpec, "side", "shadowSide", "wireframe", "depthWrite", "depthTest", "toneMapped", "dithering"),
