@@ -1251,6 +1251,22 @@ describe("source-backed native example catalog fixture", () => {
     expect(() => loadExpectations(directory, path)).toThrow(/invalid route start/);
   });
 
+  it("rejects blank backdrops and solid floods in every Soundglass region, under both of its measured lightings", () => {
+    const { regions } = fixture().cases.find(({ id }) => id === "documented-example:apps/showcase-soundglass")!;
+    expect(regions).toHaveLength(3);
+    const solids: Record<string, readonly [number, number, number]> = {
+      "dark backdrop (no HDRI)": [51, 47, 40], "white backdrop (HDRI)": [234, 233, 231], black: [0, 0, 0],
+      "floor (no HDRI)": [248, 245, 239], "floor (HDRI)": [225, 216, 202],
+      "foundation (no HDRI)": [200, 203, 187], "foundation (HDRI)": [142, 143, 124],
+      "brass (no HDRI)": [193, 146, 89], "brass (HDRI)": [91, 52, 21]
+    };
+    for (const [name, color] of Object.entries(solids)) {
+      const solid = image();
+      paint(solid, 0, 0, WIDTH, HEIGHT, color);
+      expect(compareNumericCatalogRegions(solid, WIDTH, HEIGHT, regions).map(({ pass }) => pass), name).toEqual([false, false, false]);
+    }
+  });
+
   it("accepts only a bounded subject-colored sample in its own region, not blanks, wrong colors or misplaced subjects", () => {
     const samples: Record<string, readonly (readonly [number, number, number])[]> = {
       "capability-example:typed-model": [[246, 192, 156], [73, 103, 124]],

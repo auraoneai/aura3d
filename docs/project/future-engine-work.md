@@ -32,6 +32,10 @@ All numbers: one Apple M6 Mac, uncapped frame time, medians of alternating runs.
   was 1.2 GB. About 26 of the 33 MB of source that is loaded is really used, so less needs a split engine package or Vite 8,
   which built the same apps in 250 MB.
 
+## Showcase games
+
+- **Soundglass requests `/hdri/studio_small_08_1k.hdr` but does not ship it** (404, fallback lighting): its owner should add the file under the app's `public/hdri/`, and then fix the cream title, which is almost unreadable on the near-white backdrop that file brings.
+
 ## Agent efficiency
 
 - **E1, exact signatures plus a screenshot on every render:** median turns fell from 29 to 21 and input tokens from 1.30M to 807K
