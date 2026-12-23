@@ -211,6 +211,23 @@ describe("managed VFX frame demand", () => {
     } finally { h.system.dispose(); }
   });
 
+  it.each([[[0, 1, 0]], [[0, -1, 0]], [[0, 0, 1]], [[1, 0, 0]], [[0.6, 0.8, 0]]] as const)("lays a runtime decal flat on a surface facing %j", (normal) => {
+    const h = managedHarness();
+    try {
+      h.frame(0);
+      const position = [3, 0.02, -1] as const;
+      h.system.addInstance("tag", { kind: "effect", effect: "decal", id: "tag", position: [...position], decal: { size: [2, 2], normal: [...normal], normalOffset: 0.01 } });
+      h.frame(0);
+      const { vertices } = h.system.decalFeed().buildAll(0)[0]!;
+      const stride = vertices.length / 4;
+      for (let i = 0; i < 4; i += 1) {
+        const v = vertices.subarray(i * stride, i * stride + 6);
+        expect((v[0]! - position[0]) * normal[0] + (v[1]! - position[1]) * normal[1] + (v[2]! - position[2]) * normal[2]).toBeCloseTo(0.01, 5);
+        for (let k = 0; k < 3; k += 1) expect(v[3 + k]).toBeCloseTo(normal[k]!, 5);
+      }
+    } finally { h.system.dispose(); }
+  });
+
   it("continues following and fading a trail, then wakes again for a flash", () => {
     const h = managedHarness();
     try {
