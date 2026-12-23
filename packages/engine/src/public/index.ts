@@ -20,7 +20,7 @@ export { createAuraApp } from "../agent-api/app/createAuraApp.js";
 export { AuraSceneBuilder, scene } from "../agent-api/nodes/scene.js";
 export * as camera from "./shims/cameraPublic.js";
 export * as lights from "./shims/lightsPublic.js";
-export { environments } from "../agent-api/nodes/environments.composite.js";
+export * as environments from "./shims/environmentsPublic.js";
 export { primitives } from "../agent-api/nodes/primitives.js";
 export * as material from "./shims/materialPublic.js";
 // Registration side-effects for dense/batched builders live on the `instances` and `batched` shims
@@ -48,7 +48,7 @@ export { tsl } from "../agent-api/nodes/shims/tsl.js";
 
 // ── Live surface (§6.6 keep-set) ────────────────────────────────────────
 export { defineAuraAssets, distanceLod, group, groups } from "./shims/sceneLeaves.js";
-export { geometry } from "../agent-api/nodes/geometry.js";
+export * as geometry from "./shims/geometryPublic.js";
 export { shadows } from "../agent-api/nodes/shadows.js";
 export { physics } from "../agent-api/nodes/physics.js";
 export { createGame } from "../contracts/stubs/game.js";

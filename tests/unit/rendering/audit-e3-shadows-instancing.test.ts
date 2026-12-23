@@ -39,6 +39,8 @@ import { prd02DepthFeatures, ensurePrd02DepthFeatures, registerPrd02DepthShader 
 import type { ShadowCasterVariantKey } from "../../../packages/rendering/src/contracts/shadows";
 
 const FLAGS_ON = resolveQrFlags({ options: { A3D_QR_LIGHTING: true } });
+// Per-draw cascade selection is the non-generated shader path; generated programs select per pixel (CascadeUse.perFragment).
+const PER_DRAW = resolveQrFlags({ options: { A3D_QR_LIGHTING: true, A3D_QR_CORE_GENERATOR: false } });
 const BASE = resolveQrFlags({ options: ["none"] });
 afterEach(() => setRendererQrFlags(BASE));
 
@@ -196,7 +198,7 @@ describe("SI-1 and SI-5 in a real Renderer frame (mock device, bridged prd02 cas
   }
 
   async function frame(skip: boolean) {
-    const renderer = await Renderer.create({ backend: "mock", width: 320, height: 180, qrFlags: FLAGS_ON });
+    const renderer = await Renderer.create({ backend: "mock", width: 320, height: 180, qrFlags: PER_DRAW });
     try {
       const device = renderer.device as unknown as MockRenderDevice & { skipUnusedShadowCascades?: boolean };
       if (skip) device.skipUnusedShadowCascades = true;

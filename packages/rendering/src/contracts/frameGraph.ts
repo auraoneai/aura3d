@@ -245,7 +245,17 @@ export function registerFrameContributor(contributor: FrameContributor): () => v
       throw new Error(`FRAME_PHASE_RESERVED:${phase}:${contributor.id}`);
     }
   }
+  replaceable.get(contributor)?.();
   return frameContributorRegistry.register(contributor);
+}
+
+const replaceable = new WeakMap<FrameContributor, () => void>();
+/**
+ * @internal Register a built-in contributor that is also exported. An app that registers the same object itself, which
+ * it had to do before the renderer did, takes the registration over instead of failing as a duplicate.
+ */
+export function registerReplaceableFrameContributor(contributor: FrameContributor): void {
+  replaceable.set(contributor, registerFrameContributor(contributor));
 }
 
 export function frameContributors(flags: QrFlags): readonly FrameContributor[] {

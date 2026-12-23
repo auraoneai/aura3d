@@ -95,6 +95,14 @@ load classic scripts there. The plugin generates these modules from the same
 vendored codec source in development and when building the site. The KTX2
 transcode pool itself still runs its packaged classic `ktx2.worker.js`.
 
+## Build memory
+
+On `vite build` the plugin also points imports from the Aura3D packages at the modules that declare them, so the bundler
+does not load the rest of each package. The app gets the same code with less memory. It does nothing in development, nor
+under Vite 8, whose bundler does not need it. Turn it off with `auraDecodersPlugin({ narrowImports: false })`.
+
+## Without the plugin
+
 For a static deployment prepared without the Vite plugin, include both module
 files alongside the `.js` and `.wasm` files. Copy the Basis `LICENSE.txt` and
 `LICENSE-zstd.txt`, the Draco `LICENSE.txt`, and the Meshopt `LICENSE.txt` for

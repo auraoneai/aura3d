@@ -7,13 +7,10 @@
  * Node's default heap on a machine with 7 GB). These are the same modules the root re-exports, so classes and shared
  * state are identical through either entry. Keep it to what `@aura3d/assets` imports.
  *
- * The bare imports keep what loading the root also did: an app that pairs `@aura3d/assets` with the
- * `production-runtime` or `webgpu` entry has nothing else that provides the prd01 frame uniforms, instance buffers and
- * program cache, the physical material lobes (clearcoat, sheen, ...), or the sky of reflection probes.
+ * It registers nothing by being imported: bundlers drop such imports. `Renderer.create()` provides the frame uniforms,
+ * instance buffers and program cache; `ensureMaterialLobes()` provides the physical material lobes.
  */
-import "./lanes/prd01.js";
-import "./atmosphere/SkyBackgroundPass";
-import "./production-runtime/materials/PBRShaderFeatures";
+export { ensureMaterialLobes } from "./materials/ensureMaterialLobes";
 export { Geometry } from "./Geometry";
 export { IndexBuffer } from "./IndexBuffer";
 export { InstancedPBRMaterial } from "./InstancedPBRMaterial";

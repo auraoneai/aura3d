@@ -1858,6 +1858,7 @@ export class Renderer {
     const items = (options.skyOnly ? [] : collectRenderItemsWithDiagnostics(source, vp, undefined, false, undefined, this).items).filter((item) => !item.environmentCube);
     const frameCamera = prd07View ? prd07ProbeCamera(vp) : null;
     const probeSky = options.sky ? (this.probeSkyPass ??= createRegisteredProbeSkyPass(this.device) ?? undefined) ?? null : null;
+    if (options.sky && !probeSky) reportMissingProbeSky();
     if (probeSky && options.sky) {
       probeSky.setFog(null);
       probeSky.setSpec(options.sky, 0);
@@ -10731,6 +10732,14 @@ Object.defineProperty(Renderer, Symbol.for("@aura3d/rendering/webgpu-native-dept
 
 function needsMaterialGuides(pipeline?: PostPipelineOptions): boolean {
   return Boolean(pipeline?.ssr || (pipeline?.ao as { normalSource?: string } | undefined)?.normalSource === "shading");
+}
+
+let missingProbeSkyReported = false;
+/** One console error per page: the capture still completes, without its sky. */
+function reportMissingProbeSky(): void {
+  if (missingProbeSkyReported) return;
+  missingProbeSkyReported = true;
+  console.error("[aura3d] renderProbeFace({ sky }): the sky pass is not loaded, so this capture has no sky. Await prepareProbeSky() from @aura3d/rendering first.");
 }
 
 /**

@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import type { AuraDecoderManifest } from "../DecoderManifest.js";
+import { leafImportHooks, type LeafImportConfig } from "./auraLeafImports.js";
 import { auraPhysicsPlugin, type AuraPhysicsBuildMode } from "./auraPhysics.js";
 
 const VENDOR_ROOT = fileURLToPath(new URL("../../vendor", import.meta.url));
@@ -58,6 +59,11 @@ const MIME: Readonly<Record<string, string>> = {
 export interface AuraDecodersPluginOptions {
   /** Absolute same-origin URL beneath Vite's base. Defaults to `<vite-base>aura-decoders/`. */
   readonly basePath?: string;
+  /**
+   * On `vite build`, point imports from the Aura3D packages at the modules that declare them, so the bundler does not
+   * load the rest of each package. It lowers the build's memory; the bundle holds the same code. Default `true`.
+   */
+  readonly narrowImports?: boolean;
   /** Families to deploy; omitted means all. KTX2 requires `basis`. */
   readonly codecs?: readonly AuraDecoderCodec[];
   /**
@@ -256,6 +262,7 @@ export function auraDecodersPlugin(options: AuraDecodersPluginOptions = {}) {
   let injectedBase: string | undefined;
   let injectedManifest: string | undefined;
   let rawBaseRelative = false;
+  const leafs = leafImportHooks(options.narrowImports);
 
   function middleware(root: () => string, workspaceWorker = false): Middleware {
     return (req, res, next) => {
@@ -342,6 +349,7 @@ export function auraDecodersPlugin(options: AuraDecodersPluginOptions = {}) {
     },
     configResolved(config: { command?: "build" | "serve"; root?: string; base?: string; build?: { outDir?: string }; define?: Record<string, unknown>; optimizeDeps?: { esbuildOptions?: { define?: Record<string, string> } } }) {
       configIsResolved = false;
+      leafs.configResolved(config as LeafImportConfig);
       deployment = resolvePluginDeployment(config.base, options, config.command, rawBaseRelative);
       if (injectedBase !== undefined && (injectedBase !== deployment.basePath
         || config.define?.[MANIFEST_DEFINE] !== injectedManifest
@@ -354,6 +362,8 @@ export function auraDecodersPlugin(options: AuraDecodersPluginOptions = {}) {
       outDir = path.resolve(config.root ?? process.cwd(), config.build?.outDir ?? "dist");
       configIsResolved = true;
     },
+    buildStart: leafs.buildStart,
+    transform: leafs.transform,
     resolveId(id: string) {
       return id === DEPLOYMENT_MODULE ? RESOLVED_DEPLOYMENT_MODULE : null;
     },
@@ -415,7 +425,7 @@ export interface Aura3DVitePluginOptions {
   readonly decoders?: AuraDecodersPluginOptions | false;
 }
 
-/** The Aura3D Vite plugin set: same-origin decoder deployment plus build-time physics selection. */
+/** The Aura3D Vite plugin set: same-origin decoder deployment (with narrowed imports) plus build-time physics selection. */
 export function aura3d(options: Aura3DVitePluginOptions = {}) {
   return [
     ...(options.decoders === false ? [] : [auraDecodersPlugin(options.decoders ?? {})]),

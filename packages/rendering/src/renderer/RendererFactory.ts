@@ -7,6 +7,8 @@ import { assertRendererFeatures } from "../RendererFeatureGates";
 import { registerPackedLoopDevice } from "../batching/BatchMembers";
 import { RenderDeviceError } from "../RenderDevice";
 import { resourceDisposalPending } from "../ResourceLifecycle";
+import { ensureMaterialLobes } from "../materials/ensureMaterialLobes";
+import { registerPrd01RenderingLane } from "../lane-exports/prd01";
 import { createLeanCoreShaderLibrary, type ShaderLibrary } from "../ShaderLibraryCore";
 import { qrGeneratedProgramsOn } from "./qrSubFlags";
 
@@ -38,6 +40,10 @@ export async function createRenderer(options: RendererOptions = {}): Promise<Ren
       assertRendererFeatures(device, options.requiredFeatures);
     }
     const hints = (options as RendererOptions & { readonly [RENDERER_FACTORY_HINTS]?: RendererFactoryHints })[RENDERER_FACTORY_HINTS];
+    // An unbundled app got the program cache and the lobes from importing the package index; a bundler drops that import.
+    // `@aura3d/engine` loads the lobes with the first scene that needs them.
+    registerPrd01RenderingLane();
+    if (!hints && options.qrFlags?.on("A3D_QR_MATERIALS")) await ensureMaterialLobes();
     const useLeanLibrary = !options.shaderLibrary && hints?.lazyLegacyShaderLibrary === true
       && options.qrFlags !== undefined && qrGeneratedProgramsOn(options.qrFlags);
     const shaderLibrary = options.shaderLibrary

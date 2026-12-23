@@ -7,7 +7,7 @@
  * renderer scope and view, and are retired on resize, view removal or loss.
  */
 import { BaseRenderPass, type RenderPassContext } from "../RenderPass.js";
-import { type FrameContributor, type FrameContributorContext, registerFrameContributor } from "../contracts/frameGraph.js";
+import { type FrameContributor, type FrameContributorContext, registerReplaceableFrameContributor } from "../contracts/frameGraph.js";
 import { QUALITY_TIERS, type AuraQualityTier, type AuraQualityTierSettings } from "../contracts/quality.js";
 import { RenderDeviceError, type DrawCommand, type RenderBuffer, type RenderDevice, type RenderShaderProgram, type RenderTarget, type UniformValue } from "../RenderDevice.js";
 import { TextureBinding } from "../TextureBinding.js";
@@ -337,5 +337,5 @@ let contributorRegistered = false;
 export function registerPrd04TransmissionContributor(): void {
   if (contributorRegistered) return;
   contributorRegistered = true;
-  registerFrameContributor(transmissionFrameContributor);
+  registerReplaceableFrameContributor(transmissionFrameContributor);
 }
