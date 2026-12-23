@@ -17,6 +17,9 @@ export * from "../agent-api/isolated-index.js";
 export { createAuraApp, createGameApp, game, games, physics, preloadPhysics, sceneKits } from "./v5-context.js";
 export { createGame } from "./v5-internal.js";
 export { rippleMaterial, skyDomeMaterial } from "../agent-api/materials/reflectionSky.js";
+// The root's namespace modules: the lazy namespaces of the barrel above lose their loaders and world builders in a bundle.
+export * as environments from "./shims/environmentsPublic.js";
+export * as geometry from "./shims/geometryPublic.js";
 // 6.4.2 top-level leaf namespaces: the same leaf modules the root re-exports, so both entries share identity.
 export { splats } from "../agent-api/packs/splats.js";
 export { lod } from "../agent-api/nodes/lod.js";

@@ -34,7 +34,8 @@ describe("public UV atlas geometry operation", () => {
     expect(membersBefore).toContain("buildUVAtlas");
     expect("buildUVAtlas" in rootGeometry).toBe(true);
     expect(rootGeometry.buildUVAtlas).toBe(v5Geometry.buildUVAtlas);
-    expect(Object.getOwnPropertyDescriptor(rootGeometry, "buildUVAtlas")?.value).toBe(rootGeometry.buildUVAtlas);
+    // `geometry` is a module namespace: an own member, which the test runner exposes through a getter.
+    expect(Object.hasOwn(rootGeometry, "buildUVAtlas")).toBe(true);
     expect(Object.keys(v5Geometry)).toEqual(membersBefore);
     expect(rootGeometry.define).toBe(defineBefore);
     expect(rootGeometry.computeBounds).toBe(boundsBefore);
