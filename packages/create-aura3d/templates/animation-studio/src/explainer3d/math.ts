@@ -865,7 +865,7 @@ export function labelBurnInstruction(
     const ex = clamp(ax, x0, x1);
     const ey = clamp(ay, y0, y1);
     if (Math.hypot(ax - ex, ay - ey) > 2) {
-      leader = { x1: ex, y1: ey, x2: ax, y2: ay, width: Math.max(1.5, fontPx * 0.09), color, opacity: alpha, cap: "butt" };
+      leader = { x1: ex, y1: ey, x2: ax, y2: ay, width: Math.max(1.5, fontPx * 0.09), color, opacity: alpha };
     }
   }
   return {

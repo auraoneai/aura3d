@@ -107,7 +107,7 @@ describe("drawLabelBurnIn", () => {
     drawLabelBurnIn(plain.ctx, [item!]);
     expect(plain.ops).toContain("lineCap=round");
     const own = fakeContext();
-    drawLabelBurnIn(own.ctx, [{ ...item!, font: "700 20.0px Inter", borderWidth: 0, leader: { ...item!.leader!, cap: "butt" } }]);
+    drawLabelBurnIn(own.ctx, [{ ...item!, font: "700 20.0px Inter", borderWidth: 0 }], { leaderCap: "butt" });
     expect(own.ops).toContain("lineCap=butt");
     expect(own.ops).toContain("font=700 20.0px Inter");
     expect(own.ops.filter((op) => op === "stroke()")).toHaveLength(1);

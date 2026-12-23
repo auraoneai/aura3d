@@ -487,7 +487,7 @@ describe("plate label burn-in", () => {
       text: "Dome", x: 100, y: 100, width: 80, height: 40, fontSize: 20, visible: true, occlusionOpacity: 0.5,
       color: "#ffffff", background: "#101010", leader: true, anchorX: 100, anchorY: 200
     };
-    drawLabelBurnIn(ctx, [labelBurnInstruction(label, 2, 2)!]);
+    drawLabelBurnIn(ctx, [labelBurnInstruction(label, 2, 2)!], { leaderCap: "butt" });
     expect(ops).toContain('font=700 40.0px Inter, "SF Pro Display", system-ui, -apple-system, "PingFang SC", "Noto Sans CJK SC", "Geeza Pro", sans-serif');
     expect(ops).toContain("fillText(Dome,200,200,152)");
     expect(ops).toContain("moveTo(200,240)");

@@ -71,8 +71,6 @@ export interface LabelBurnInInstruction {
   readonly leader?: {
     readonly x1: number; readonly y1: number; readonly x2: number; readonly y2: number;
     readonly width: number; readonly color: string; readonly opacity: number;
-    /** Line ends. Default `"round"`, as the DOM layer draws them. */
-    readonly cap?: CanvasLineCap | undefined;
   } | undefined;
 }
 
@@ -171,9 +169,14 @@ export type LabelBurnInContext = Pick<CanvasRenderingContext2D,
  *
  * The context can hold any image (a screenshot, or several averaged frames). Font, weight, colours, radius, border and
  * leader come from each instruction, so a caller with its own label look builds instructions and passes them here; one
- * call per instruction keeps each leader directly under its own pill.
+ * call per instruction keeps each leader directly under its own pill. `leaderCap` sets the leader's line ends (default
+ * `"round"`, as the DOM layer draws them).
  */
-export function drawLabelBurnIn(context: LabelBurnInContext, instructions: readonly LabelBurnInInstruction[]): void {
+export function drawLabelBurnIn(
+  context: LabelBurnInContext,
+  instructions: readonly LabelBurnInInstruction[],
+  options: { readonly leaderCap?: CanvasLineCap | undefined } = {}
+): void {
   if (!instructions.length) return;
   context.save();
   try {
@@ -183,7 +186,7 @@ export function drawLabelBurnIn(context: LabelBurnInContext, instructions: reado
       context.globalAlpha = leader.opacity;
       context.strokeStyle = leader.color;
       context.lineWidth = leader.width;
-      context.lineCap = leader.cap ?? "round";
+      context.lineCap = options.leaderCap ?? "round";
       context.beginPath();
       context.moveTo(leader.x1, leader.y1);
       context.lineTo(leader.x2, leader.y2);
