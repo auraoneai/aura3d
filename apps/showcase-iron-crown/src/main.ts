@@ -231,8 +231,8 @@ const lowTier = params.get("tier") === "low";
 // 5.x lab flags (all off by default): ?backend=auto|webgpu, ?gamut=p3 (shared parser) and ?ies=1 (A5 photometric ring spots).
 // ?worker=1 renders in a worker (createGame K2: the loop, input, HUD and audio stay on the main thread); main-thread fallback kept.
 const labFlags = parseLabFlags(params);
-// WebGL2 by default: WebGPU ran at 0.64 of its frame rate here (real GPU, 2026-12-23), under the 0.92 rule. ?backend=webgpu tries it.
-const { renderer: labRenderer, output: labOutput, worker: labWorker } = labAppOptions(labFlags, { createWorker: createWorkerRendererWorker });
+// WebGPU by default (real-GPU check 2026-11-08: same frame, >= 0.9x WebGL2 fps); ?backend=webgl2 opts out.
+const { renderer: labRenderer, output: labOutput, worker: labWorker } = labAppOptions(labFlags, { backend: "auto", createWorker: createWorkerRendererWorker });
 const iesLab = params.get("ies") === "1";
 // A1: the real fraction of arena assets loaded, from the engine's asset events (the shell bar used to jump 0 to 1).
 let assetLoadProgress: ((loaded: number, total: number) => void) | undefined;

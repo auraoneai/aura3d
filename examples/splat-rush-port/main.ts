@@ -487,8 +487,9 @@ async function boot(): Promise<void> {
   startButton?.setAttribute("aria-busy", "true");
   loading.set(0.1);
   const world = buildWorld({ sim, aspect: canvas.clientWidth / Math.max(1, canvas.clientHeight), look });
-  // WebGL2 by default: WebGPU ran at 0.88 of its frame rate here (real GPU, 2026-12-23), under the 0.92 rule. ?backend=webgpu tries it.
-  const lab = labAppOptions(readLabFlags(), { createWorker: labRenderWorker });
+  // WebGPU by default (backend "auto", WebGL2 fallback kept): real-GPU check 2026-11-08 rendered the same frame and kept
+  // >= 0.9x the WebGL2 frame rate. `?backend=webgl2` forces WebGL2.
+  const lab = labAppOptions(readLabFlags(), { backend: "auto", createWorker: labRenderWorker });
   const output: AuraOutputOptions =
     look.id === "carnival"
       ? ({

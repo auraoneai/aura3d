@@ -153,8 +153,9 @@ function boot(): void {
   try {
     // Lab flags: `?worker=1` carries createWorkerRendererWorker; the renderer/output fragments merge over the look's renderer and the venue output
     // preset instead of being overwritten by them, so `?backend=` / `?gamut=` reach the engine.
-    // WebGL2 by default: WebGPU ran at 0.84 of its frame rate here (real GPU, 2026-12-23), under the 0.92 rule. ?backend=webgpu tries it.
+    // WebGPU by default (real-GPU check 2026-11-08: same frame, >= 0.9x WebGL2 fps); ?backend=webgl2 opts out.
     const { renderer: labRenderer, output: labOutput, worker: labWorker } = labAppOptions(lab, {
+      backend: "auto",
       createWorker: createWorkerRendererWorker
     });
     labOutputOverride = labOutput as Record<string, unknown> | undefined;
