@@ -39,6 +39,9 @@ class ParallelCompileDevice extends MockRenderDevice {
   release(): void { for (const done of this.held.splice(0)) done(); }
 }
 
+/** A change with no ready sibling program: unlike a light that arrives, fog needs its own variant before anything can draw. */
+const FOG = { mode: "linear", color: [0.5, 0.6, 0.7], near: 1, far: 40, density: 0 } as const;
+
 const flush = async (): Promise<void> => { for (let i = 0; i < 4; i += 1) await new Promise<void>((resolve) => setTimeout(resolve, 0)); };
 
 function frame(device: ParallelCompileDevice, items: readonly RenderItem[], lights: ReturnType<typeof collectLight>[]): number {
@@ -90,7 +93,7 @@ describe("transient light program fallback", () => {
     device.dispose();
   });
 
-  it("a light arriving never borrows a smaller-bound program (WebGPU rejects the packet) and draws once its variant is ready", async () => {
+  it("a light arriving keeps every lit mesh drawn with the lights it had until its variant is ready", async () => {
     setRendererQrFlags(V2);
     const device = new ParallelCompileDevice();
     const { items, sun, flash, flash2 } = lit();
@@ -98,20 +101,68 @@ describe("transient light program fallback", () => {
     await flush();
     const steady = frame(device, items, [sun]);
     expect(steady).toBe(items.length);
-    // No ready variant can hold 2 lights: the draws wait (no throw, no wrong-bound program).
+    // No ready variant can hold 2 lights (WebGPU rejects the packet), so the sun alone is packed. The flash comes first in
+    // the light list: the light that is dropped must be the new one, not the last one.
     device.hold = true;
-    expect(() => frame(device, items, [sun, flash])).not.toThrow();
-    expect(frame(device, items, [sun, flash])).toBe(0);
+    for (let i = 0; i < 3; i += 1) {
+      expect(frame(device, items, [flash, sun])).toBe(steady);
+      for (const command of device.drawCommands.slice(-steady)) {
+        expect(command.uniforms?.get("u_lightCount")).toBe(1);
+        expect((command.uniforms?.get("u_lightData") as Float32Array)[11]).toBe(0); // directional
+      }
+    }
     device.hold = false;
     device.release();
     await flush();
-    expect(frame(device, items, [sun, flash])).toBe(steady);
+    expect(frame(device, items, [flash, sun])).toBe(steady);
+    expect(device.drawCommands.at(-1)?.uniforms?.get("u_lightCount")).toBe(2);
     // Warm a 3-light variant (what games do for VFX lights); dropping back to 2 lights while the 2-light variant is
     // evicted/pending borrows the warmed larger one.
     frame(device, items, [sun, flash, flash2]);
     await flush();
     expect(frame(device, items, [sun, flash, flash2])).toBe(steady);
     device.dispose();
+  });
+
+  it("a light arriving in an unlit-by-lights scene, or with a new light kind, keeps the meshes drawn", async () => {
+    setRendererQrFlags(V2);
+    const device = new ParallelCompileDevice();
+    const { items, sun, flash } = lit();
+    frame(device, items, []);
+    await flush();
+    expect(frame(device, items, [])).toBe(items.length);
+    device.hold = true;
+    expect(frame(device, items, [flash])).toBe(items.length);
+    const area = { ...flash, kind: "rect-area" as const, width: 1, height: 1, areaShape: "disc" as const };
+    expect(frame(device, items, [area])).toBe(items.length);
+    expect(frame(device, items, [sun, area])).toBe(items.length);
+    device.release();
+    await flush();
+    device.dispose();
+  });
+
+  it("a renderer frame with an arriving light is drawn and presented, and item hooks run once", async () => {
+    const device = new ParallelCompileDevice();
+    const renderer = new Renderer(device, {
+      backend: "mock", width: 16, height: 16, qrFlags: DIRECT, shaderLibrary: createDefaultShaderLibrary()
+    }, new TemporalHistory());
+    const { items, sun, flash } = lit();
+    const before = vi.fn(), after = vi.fn();
+    const renderItems = items.map(item => ({ ...item, onBeforeRender: before, onAfterRender: after }));
+    try {
+      await renderer.precompile({ renderItems, collectedLights: [sun] });
+      expect(renderer.render({ renderItems, collectedLights: [sun] }).drawCalls).toBe(2);
+      device.hold = true;
+      const arrival = renderer.render({ renderItems, collectedLights: [sun, flash] });
+      expect(arrival.pendingProgramDraws).toBeUndefined();
+      expect(arrival.drawCalls).toBe(2);
+      expect(before).toHaveBeenCalledTimes(4);
+      expect(after).toHaveBeenCalledTimes(4);
+    } finally {
+      device.release();
+      renderer.dispose();
+      for (const item of items) { item.geometry.dispose(); (item.material as PBRMaterial).dispose(); }
+    }
   });
 
   it("reports the program and affected draws when an authored frame misses a light variant", async () => {
@@ -122,7 +173,7 @@ describe("transient light program fallback", () => {
     const { items, sun, flash } = lit();
     const renderItems = items.map(item => ({ ...item, diagnosticNodeId: `fixture-${item.label}` }));
     const steady = { renderItems, collectedLights: [sun] };
-    const changed = { renderItems, collectedLights: [sun, flash] };
+    const changed = { renderItems, collectedLights: [sun, flash], environmentFog: FOG };
     try {
       await renderer.precompile(steady);
       expect(renderer.render(steady).pendingProgramDraws).toBeUndefined();
@@ -159,7 +210,7 @@ describe("transient light program fallback", () => {
     const beforeDraw = vi.fn();
     const renderItems = items.map(item => ({ ...item, onBeforeRender: beforeDraw, diagnosticNodeId: `fixture-${item.label}` }));
     const steady = { renderItems, collectedLights: [sun] };
-    const changed = { renderItems, collectedLights: [sun, flash] };
+    const changed = { renderItems, collectedLights: [sun, flash], environmentFog: FOG };
     const clear = vi.spyOn(device, "clear");
     const submitted = vi.spyOn(renderer as unknown as { markFrameSubmitted(): void }, "markFrameSubmitted");
     try {
@@ -240,7 +291,7 @@ describe("transient light program fallback", () => {
     });
     const postprocess: RendererPostProcessOptions = { execution: "auto", toneMapping: { operator: "linear" }, temporal: { sceneKey: "transient-lights" }, taa: { blend: .9 } };
     const steady = { target, views, source: { renderItems: items, collectedLights: [sun], postprocess } };
-    const changed = { ...steady, source: { ...steady.source, collectedLights: [sun, flash] } };
+    const changed = { ...steady, source: { ...steady.source, collectedLights: [sun, flash], environmentFog: FOG } };
     try {
       await renderer.precompile(steady);
       expect(renderer.render(steady).pendingProgramDraws).toBeUndefined();
@@ -313,7 +364,7 @@ describe("transient light program fallback", () => {
     const readyTarget = device.createRenderTarget({ width: 16, height: 16 });
     const postprocess: RendererPostProcessOptions = { execution: "auto", toneMapping: { operator: "linear" } };
     const steady = { renderItems: items, collectedLights: [sun], postprocess };
-    const changed = { ...steady, collectedLights: [sun, flash] };
+    const changed = { ...steady, collectedLights: [sun, flash], environmentFog: FOG };
     try {
       await renderer.precompile(steady);
       device.hold = true;

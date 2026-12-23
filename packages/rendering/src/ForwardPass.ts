@@ -2635,7 +2635,7 @@ export class ForwardPass extends BaseRenderPass {
     }
     // threejs-parity L7/SG-09: three's Object3D.onBeforeRender fires
     // immediately before the draw call.
-    if (!preflight && item.onBeforeRender) {
+    if (!preflight && item.onBeforeRender && !readyLightsRetry) {
       this.sharedPrototypesVerifiedInPass = false;
       item.onBeforeRender(item);
     }
@@ -2765,6 +2765,8 @@ export class ForwardPass extends BaseRenderPass {
       return;
     }
     if (shader === undefined) {
+      if (!combined && !staticCapture && !photometric && !projected
+        && drawWithReadyLights(this as unknown as ForwardLightState, this.programCache(device), baseMaterial, () => this.drawItemBody(device, sourceItem, undefined, undefined, preflight))) return;
       if (preflight) return this.reportPendingProgramDraw(item, baseMaterial);
       if (this.options.weightedTransparency) throw new RenderDeviceError("The weighted transparency program is not ready", "WEIGHTED_TRANSPARENCY_PROGRAM_UNAVAILABLE");
       if (this.options.nativeDepthCoverage) throw new RenderDeviceError("The native depth-coverage program is not ready", "NATIVE_DOF_COVERAGE_PROGRAM_UNAVAILABLE");
@@ -4084,6 +4086,7 @@ export class ForwardPass extends BaseRenderPass {
   }
 
   private reportPendingProgramDraw(item: RenderItem, material: Material): void {
+    if (readyLightsRetry) { readyLightsRetry.missed = true; return; }
     if (this.lastPendingProgramKey !== undefined) {
       this.options.onPendingProgramDraw?.({
         programKey: this.lastPendingProgramKey,
@@ -4241,7 +4244,7 @@ export class ForwardPass extends BaseRenderPass {
         this.lastProgramFeatures = undefined;
       } else {
         if (handle.status === "ready") {
-          if (handle.program) rememberReadyLightVariant(this.programCache(device), material, this.lastProgramFeatures, handle.program);
+          if (handle.program) rememberReadyLightVariant(this.programCache(device), material, this.lastProgramFeatures, handle.program, this.options.lights);
           return handle.program;
         }
         // A pending variant whose only difference from a ready one is the direct-light bucket (a transient VFX
@@ -4929,29 +4932,35 @@ interface ReadyLightVariant {
   readonly features: ProgramFeatures;
   readonly program: RenderShaderProgram;
   family?: string;
+  /** The lights of the last pass that drew the material with this program. */
+  lights?: readonly CollectedLight[];
 }
 const READY_LIGHT_VARIANTS_PER_MATERIAL = 8;
 const readyLightVariants = new WeakMap<ProgramCacheLike, WeakMap<Material, ReadyLightVariant[]>>();
 
-/** Program key with the per-kind direct-light buckets erased (keeps clustered/hemisphere, rect presence, any-light). */
+/**
+ * Program key with the per-kind direct-light buckets erased (keeps clustered/hemisphere, rect presence, any-light). Opaque and
+ * blended count as one: a surface that starts or ends a fade keeps its last program until the other one compiles.
+ */
 function lightFamilyKey(features: ProgramFeatures): string {
   const lights = features.lights;
   const total = totalLightCount(lights);
-  return programKey({ ...features, lights: { ...lights, dir: total > 0 ? 1 : 0, point: 0, spot: 0, rect: lights.rect > 0 ? 1 : 0 } });
+  return programKey({ ...features, alphaMode: features.alphaMode === "blend" ? "opaque" : features.alphaMode, lights: { ...lights, dir: total > 0 ? 1 : 0, point: 0, spot: 0, rect: lights.rect > 0 ? 1 : 0 } });
 }
 
-function rememberReadyLightVariant(cache: ProgramCacheLike, material: Material, features: ProgramFeatures, program: RenderShaderProgram): void {
+function rememberReadyLightVariant(cache: ProgramCacheLike, material: Material, features: ProgramFeatures, program: RenderShaderProgram, lights: readonly CollectedLight[] | undefined): void {
   let byMaterial = readyLightVariants.get(cache);
   if (!byMaterial) readyLightVariants.set(cache, byMaterial = new WeakMap());
   let list = byMaterial.get(material);
   if (!list) byMaterial.set(material, list = []);
   for (let i = 0; i < list.length; i += 1) {
     if (list[i]!.program === program) {
+      list[i]!.lights = lights;
       if (i !== list.length - 1) list.push(list.splice(i, 1)[0]!);
       return;
     }
   }
-  list.push({ features, program });
+  list.push({ features, program, lights });
   if (list.length > READY_LIGHT_VARIANTS_PER_MATERIAL) list.shift();
 }
 
@@ -4970,6 +4979,54 @@ function readyLightVariantFallback(cache: ProgramCacheLike, material: Material, 
     if (candidate.family === family && directLightLoopBound(candidate.features.lights) >= needed) return candidate;
   }
   return undefined;
+}
+
+/** The pass state an item's lights reach its features, uniforms and shadow slots through. */
+interface ForwardLightState {
+  options: ForwardPassOptions;
+  clusteredLighting: unknown;
+  shadedLightsMemo: unknown;
+  packedLightsMemo: unknown;
+  passHasPhotometricLight: unknown;
+  generatedCascadeMemo: unknown;
+  lastProgramFeatures: unknown;
+  lastPendingProgramKey: string | undefined;
+}
+
+/** Set while an item is drawn again with the lights of a ready program; its hooks already ran and its miss is not reported. */
+let readyLightsRetry: { missed: boolean } | undefined;
+
+/**
+ * A light that arrives (a VFX flash) needs programs that are still compiling. Until they are ready, draw the item with the
+ * lights it had in its last drawn frame, at their current values: those programs exist, so the item stays on screen and
+ * only the new light is late. Returns false when no such program is ready.
+ */
+function drawWithReadyLights(pass: ForwardLightState, cache: ProgramCacheLike, material: Material, draw: () => unknown): boolean {
+  const lights = pass.options.lights;
+  const variants = readyLightVariants.get(cache)?.get(material);
+  if (readyLightsRetry || !lights?.length || !variants) return false;
+  const saved = { options: pass.options, clusteredLighting: pass.clusteredLighting, shadedLightsMemo: pass.shadedLightsMemo,
+    packedLightsMemo: pass.packedLightsMemo, passHasPhotometricLight: pass.passHasPhotometricLight, generatedCascadeMemo: pass.generatedCascadeMemo,
+    lastProgramFeatures: pass.lastProgramFeatures, lastPendingProgramKey: pass.lastPendingProgramKey };
+  // Newest first; drawing moves entries, so walk a copy.
+  for (const variant of [...variants].reverse()) {
+    if (variant.program.disposed) continue;
+    const known = new Set(variant.lights?.map((light) => light.source));
+    const kept = lights.filter((light) => known.has(light.source));
+    if (kept.length === lights.length) continue;
+    const retry = readyLightsRetry = { missed: false };
+    try {
+      Object.assign(pass, { options: { ...saved.options, lights: kept }, shadedLightsMemo: undefined, packedLightsMemo: undefined,
+        passHasPhotometricLight: undefined, generatedCascadeMemo: undefined,
+        ...(kept.length <= FORWARD_DIRECT_LIGHT_CAPACITY ? { clusteredLighting: null } : {}) });
+      draw();
+      if (!retry.missed) return true;
+    } finally {
+      readyLightsRetry = undefined;
+      Object.assign(pass, saved);
+    }
+  }
+  return false;
 }
 
 function lightBucket(count: number, max: 4 | 8 = 8): 0 | 1 | 2 | 4 | 8 {
