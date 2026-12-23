@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // E1 A/B runner (SPEC.md): both arms at the same time, one replicate after another, with a list-price stop line.
-//   node tools/agent-eval/c1/ab-652/run.mjs [--reps 1,2,3] [--tasks 101,102,104,106,109] [--cap 108] [--concurrency 5] [--prefix e1-652]
+//   node tools/agent-eval/c1/ab-652/run.mjs [--prefix e1-652-rr] [--reps 1,2,3] [--tasks 101,102,104,106,109] [--cap 108] [--concurrency 5]
 // Environment for the agents' box: PRISM_KEY_FILE, AGENT_EVAL_AURA_VERSION=6.5.1, AGENT_EVAL_BASE_ROOT, AGENT_EVAL_WORK.
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 
@@ -22,6 +23,10 @@ export const ARMS = {
   [`${prefix}-base`]: { AGENT_EVAL_RENDER_DESC: "summary" },
   [`${prefix}-sigshot`]: { AGENT_EVAL_RENDER_SHOT: "1", AGENT_EVAL_SIGNATURES: join(HERE, "signatures.md") }
 };
+
+// The probes are part of the spec: refuse to spend money against a file that is not the frozen one.
+const frozen = readFileSync(join(HERE, "PROBE.sha256"), "utf8").trim().split(/\s+/)[0];
+if (createHash("sha256").update(readFileSync(join(HERE, "../probes.mjs"))).digest("hex") !== frozen) throw new Error("probes.mjs differs from PROBE.sha256");
 
 /** List-price dollars of every run recorded so far for this A/B, valid or not. */
 export function spent() {

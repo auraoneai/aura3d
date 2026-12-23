@@ -49,6 +49,63 @@ export function blueMinusRed(frame) {
   return sum / (d.length / 4);
 }
 
+/** Horizontal centroid (0..1) of the pixels that changed between two frames, or null when almost nothing moved. */
+export function movingCentroidX(a, b, { minPixels = 30, threshold = 30 } = {}) {
+  if (!a || !b || a.width !== b.width || a.height !== b.height) return null;
+  const { width: w, height: h } = a;
+  let sum = 0;
+  let n = 0;
+  for (let y = 0; y < h; y += 2) {
+    for (let x = 0; x < w; x += 2) {
+      const i = (y * w + x) * 4;
+      if (Math.abs(a.data[i] - b.data[i]) + Math.abs(a.data[i + 1] - b.data[i + 1]) + Math.abs(a.data[i + 2] - b.data[i + 2]) > threshold) {
+        sum += x;
+        n += 1;
+      }
+    }
+  }
+  return n >= minPixels ? sum / n / w : null;
+}
+
+/**
+ * Press Space when the sliding slab is in the middle of its swing, the point above the tower it slides over, read from
+ * pixels alone: the slab is what moves between frames. Once its on-screen centre has turned round twice, the range it
+ * covered is the swing, and the press comes when it next crosses the middle. No game-specific state is read. Without a
+ * swing in `timeoutMs` and `minFrames` (both; a slow renderer gets the frames it needs, up to `maxMs`) it presses anyway.
+ */
+export async function dropWhenCentred(page, { timeoutMs = 9000, minFrames = 60, maxMs = 90000, minSwing = 0.05, minStep = 0.003 } = {}) {
+  const started = Date.now();
+  let frames = 0;
+  let lo = Infinity;
+  let hi = -Infinity;
+  let prev = await page.frame();
+  let last = null;
+  let dir = 0;
+  let turns = 0;
+  while (Date.now() - started < maxMs && (Date.now() - started < timeoutMs || frames < minFrames)) {
+    const cur = await page.frame();
+    frames += 1;
+    const cx = movingCentroidX(prev, cur);
+    prev = cur;
+    if (cx === null) continue;
+    lo = Math.min(lo, cx);
+    hi = Math.max(hi, cx);
+    if (last !== null && Math.abs(cx - last) > minStep) {
+      const d = Math.sign(cx - last);
+      if (dir !== 0 && d !== dir) turns += 1;
+      dir = d;
+      const mid = (lo + hi) / 2;
+      if (turns >= 2 && hi - lo >= minSwing && (last - mid) * (cx - mid) <= 0) {
+        await page.key("Space");
+        return { centred: true, swing: [lo, hi], at: cx, frames };
+      }
+    }
+    if (last === null || Math.abs(cx - last) > minStep) last = cx;
+  }
+  await page.key("Space");
+  return { centred: false, turns, frames };
+}
+
 function planetsMoved(a, b) {
   const pa = Array.isArray(a?.planets) ? a.planets : [];
   const pb = Array.isArray(b?.planets) ? b.planets : [];
@@ -147,8 +204,13 @@ export const PROBES = {
   async stacker(page) {
     const s0 = await page.state();
     let best = s0?.height ?? 0;
-    // Drop at a fixed cadence: some drops land, eventually one misses (or the game is won) and the status leaves "playing".
-    let s = s0;
+    // First drop when the slab is over the tower (E1 rerun, 2026-12-23): a fixed first press can land at the far end of
+    // the swing, past the tower's edge, and lose a working game.
+    const first = s0?.status === "playing" ? await dropWhenCentred(page) : null;
+    await page.sleep(400);
+    let s = await page.state();
+    if (num(s?.height)) best = Math.max(best, s.height);
+    // Then drop at a fixed cadence: some drops land, eventually one misses (or the game is won) and the status leaves "playing".
     for (let i = 0; i < 40 && s?.status === "playing"; i += 1) {
       await page.key("Space");
       await page.sleep(i < 3 ? 120 : 650);
@@ -167,7 +229,7 @@ export const PROBES = {
         hudShowsScore: /score/i.test(hud),
         restartResets: r?.status === "playing" && r?.score === 0
       },
-      notes: { bestHeight: best, endStatus: s?.status ?? null }
+      notes: { bestHeight: best, endStatus: s?.status ?? null, firstDrop: first }
     };
   },
   async "stacker-followup"(page) {

@@ -248,7 +248,7 @@ export async function measurePhase({ cdpPort, url, framesPrefix, probes }) {
 
 export async function startChrome(cdpPort) {
   const profile = mkdtempSync(join(tmpdir(), "a3d-c1-chrome-"));
-  const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${cdpPort}`, "--remote-debugging-address=127.0.0.1", `--user-data-dir=${profile}`, "--use-angle=metal", "--ignore-gpu-blocklist", "--enable-webgl", "--no-first-run", "--disable-extensions", "--window-size=640,360", "about:blank"], { stdio: "ignore" });
+  const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${cdpPort}`, "--remote-debugging-address=127.0.0.1", `--user-data-dir=${profile}`, `--use-angle=${process.env.AGENT_EVAL_ANGLE ?? "metal"}`, "--ignore-gpu-blocklist", "--enable-webgl", "--no-first-run", "--disable-extensions", "--window-size=640,360", "about:blank"], { stdio: "ignore" });
   for (let i = 0; i < 100; i += 1) {
     try {
       await (await fetch(`http://127.0.0.1:${cdpPort}/json/version`, { signal: AbortSignal.timeout(2000) })).json();
