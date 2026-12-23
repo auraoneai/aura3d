@@ -102,7 +102,7 @@ describe("Counterweight commissions and replay", () => {
     it(`solves commission ${index + 1}: ${commission.title}`, () => {
       const sim = solutionSim(index); sim.launch();
       const state = pumpUntilTerminal(sim);
-      expect(state.status, state.failure).toBe("won");
+      expect(state.status, state.failure ?? undefined).toBe("won");
       expect(state.lanternLit && state.cageOpen && state.bellRung).toBe(true);
       expect(state.trace.filter((e) => e.kind === "objective").map((e) => e.station)).toEqual(["lantern", "birdcage", "rooftop-bell"]);
       expect(state.cost).toBeLessThanOrEqual(commission.budget);

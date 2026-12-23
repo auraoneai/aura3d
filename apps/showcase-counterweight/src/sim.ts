@@ -87,9 +87,11 @@ function emptySnapshot(commission: Commission): SimSnapshot {
   return { frame: 0, time: 0, phase: "build", status: "editing", phaseProgress: 0, speed: 0, energy: 0, placements: {}, cost: 0, pose: basePose(), trace: [], failure: null, lanternLit: false, cageOpen: false, bellRung: false };
 }
 
+type MutableSnapshot = { -readonly [K in keyof SimSnapshot]: SimSnapshot[K] };
+
 /** Bounded, route-local deterministic mechanics. It is not a general rigid-body engine. */
 export class MechanismSim {
-  private state: SimSnapshot;
+  private state: MutableSnapshot;
   private build: Partial<Record<StationId, Placement>> = {};
   private eventScratch: ChainEvent[] = [];
 

@@ -61,7 +61,7 @@ export function runAutoplay(maxSeconds = 150): AutoplayReport {
   const cap = Math.ceil(maxSeconds / FIXED_DT);
   for (; steps < cap && harness.diag().restarts === 0; steps += 1) {
     const frame = harness.step(FIXED_DT);
-    if (frame.command) { game.command(frame.command); commands += 1; }
+    if (frame?.command) { game.command(frame.command); commands += 1; }
     const before = game.snapshot();
     const after = game.step();
     if (after.status === "won" && before.status !== "won") trace.push(`${after.commissionIndex}:${after.trials}:${after.score}`);
