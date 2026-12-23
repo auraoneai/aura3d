@@ -477,6 +477,17 @@ describe("createAuraApp worker integration", () => {
     await app.disposeAsync();
   });
 
+  it("shows the post-processing and environment the worker's renderer reports", async () => {
+    const f = fixture();
+    (f.renderer as unknown as { diagnostics: object }).diagnostics = { postprocess: { runtimeStatus: "active", actualPasses: ["bloom"] }, environment: { enabled: true, preset: "studio" } };
+    const app = createAuraApp(f.canvas as unknown as HTMLCanvasElement, { scene: makeScene("report"), autoStart: false, worker: { createWorker: f.createWorker } });
+    await app.readyStrict();
+    expect(app.diagnostics().renderer?.environment.preset).toBeUndefined();
+    await app.stepAsync(0);
+    expect(app.diagnostics().renderer).toMatchObject({ postprocess: { runtimeStatus: "active" }, environment: { preset: "studio" } });
+    await app.disposeAsync();
+  });
+
   it("forwards app options the worker's app mounts with, and app members that act on it", async () => {
     const f = fixture();
     const app = createAuraApp(f.canvas as unknown as HTMLCanvasElement, {

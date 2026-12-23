@@ -9,7 +9,7 @@ import { createWorkerNodeMirror } from "../../../packages/engine/src/agent-api/a
 import { applyWorkerNodePatch } from "../../../packages/engine/src/agent-api/app/workerPatch.js";
 import { createWorkerModelHandles, createWorkerModelReplayer, type WorkerModelOp, type WorkerModelReport } from "../../../packages/engine/src/agent-api/app/workerModelHandles.js";
 import { createWorkerPostState } from "../../../packages/engine/src/agent-api/app/workerPostChains.js";
-import { createAuraRuntimeNodeRegistry } from "../../../packages/engine/src/agent-api/app/runtimeNodes.js";
+import { batchSceneChanges, createAuraRuntimeNodeRegistry } from "../../../packages/engine/src/agent-api/app/runtimeNodes.js";
 import { resolveQrFlags } from "../../../packages/engine/src/contracts/flags.js";
 import type { AuraRuntimeNodeRegistry, AuraSceneNode, AuraSceneSnapshot } from "../../../packages/engine/src/agent-api/nodes/types.js";
 import { group } from "../../../packages/engine/src/agent-api/nodes/groups.js";
@@ -116,6 +116,19 @@ describe("scene data for a render worker", () => {
     const mirror = createWorkerNodeMirror(snapshot, resolveQrFlags({}));
     expect([...mirror.nodes.require("child").getWorldPosition!()]).toEqual([11, 0, 0]);
     mirror.dispose();
+  });
+
+  it("notifies scene listeners once for a batch of node writes, also when one throws", () => {
+    const registry = createAuraRuntimeNodeRegistry(scene().add(primitives.box().runtime({ id: "a" })).add(primitives.box().runtime({ id: "b" })).toJSON());
+    const changed = vi.fn();
+    registry.onSceneChange!(changed);
+    batchSceneChanges(registry, () => { registry.require("a").setPosition(1, 0, 0); registry.require("b").setPosition(2, 0, 0); expect(changed).not.toHaveBeenCalled(); });
+    expect(changed).toHaveBeenCalledOnce();
+    expect(() => batchSceneChanges(registry, () => { registry.require("a").setPosition(3, 0, 0); throw new Error("bad op"); })).toThrow("bad op");
+    expect(changed).toHaveBeenCalledTimes(2);
+    batchSceneChanges(registry, () => undefined);
+    expect(changed).toHaveBeenCalledTimes(2);
+    registry.dispose();
   });
 
   it("writes the camera into the mounted camera object", () => {

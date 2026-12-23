@@ -346,6 +346,7 @@ export function createWorkerRootApp(
   // worker's own presentation clock when it reports one, so a busy host thread does not bunch the samples.
   const frameRate = createFrameRateMeter();
   let rendererInfo: AuraRendererInfo | undefined;
+  let workerReport: AuraWorkerFrameResult["report"];
   // Reads the diagnostics object of the scene mounted now.
   const overlay = !isOffscreenCanvas(canvas) && shouldRenderOverlay(options.diagnostics, authoredScene)
     ? createDiagnosticsOverlay(canvas as HTMLCanvasElement, new Proxy({} as typeof diagnostics, { get: (_target, key) => Reflect.get(diagnostics, key) as unknown }))
@@ -380,6 +381,9 @@ export function createWorkerRootApp(
     }
     diagnostics.backend = actual;
     diagnostics.drawCalls = result.drawCalls;
+    // Kept across a scene swap, which starts from the page's own estimate again.
+    if (result.report) workerReport = result.report;
+    if (workerReport && diagnostics.renderer && diagnostics.renderer.environment !== workerReport.environment) diagnostics.renderer = { ...diagnostics.renderer, ...workerReport };
     diagnostics.renderSize = [result.width, result.height];
     if (result.helperSamples) publishHelperPositions(mirror.nodes, result.helperSamples);
     for (const kind of ["warnings", "errors"] as const) {

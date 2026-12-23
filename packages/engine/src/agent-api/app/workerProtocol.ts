@@ -225,6 +225,8 @@ export interface AuraWorkerFrameResult {
   /** 6.5.2: the worker app's warnings and errors, sent when their number changed. */
   readonly messages?: { readonly warnings: readonly string[]; readonly errors: readonly string[] };
   readonly tier?: import("@aura3d/rendering/contracts").AuraQualityTier;
+  /** 6.5.2: what the worker's renderer did with post-processing and the environment, sent about once a second when it changed. */
+  readonly report?: Pick<AuraRendererDiagnosticReport, "postprocess" | "environment">;
   /**
    * 5.5.6: the presented frame's 4x4 column-major camera view-projection matrix when the mounted scene carries DOM
    * `label` overlays on the host thread.

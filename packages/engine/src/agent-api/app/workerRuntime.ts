@@ -1,4 +1,4 @@
-import type { AuraApp, AuraBackend, AuraCreateAppRendererOptions, AuraSceneSnapshot, AuraScreenshot, WebGLSceneRenderer } from "../nodes/types.js";
+import type { AuraRendererDiagnosticReport, AuraApp, AuraBackend, AuraCreateAppRendererOptions, AuraSceneSnapshot, AuraScreenshot, WebGLSceneRenderer } from "../nodes/types.js";
 import { formatDiagnosticError } from "../sanitizeDiagnostics.js";
 import { resizeOffscreenCanvas, workerCanvasBackingSize, type OffscreenCanvasSize } from "./canvas.js";
 import { createWorkerFrameScheduler, type WorkerScheduledFrame } from "./workerFrameLoop.js";
@@ -19,6 +19,7 @@ import type { AuraTextureRef } from "../nodes/types.js";
 import type { AuraAssetErrorEvent, AuraAssetProgressEvent } from "../nodes/types/runtime.js";
 import { BatchedMeshState, batchedStateFor, registerBatchedState, type BatchedMeshStateSnapshot } from "../nodes/batchedState.js";
 
+import { batchSceneChanges } from "./runtimeNodes.js";
 import { applyWorkerUniforms, exportWorldNodes, importWorldNodes, indexWorkerUniforms, loadWorldRecordHandles, workerUniformTag, WORKER_UNIFORMS_KEY } from "./workerSceneData.js";
 import { createWorkerModelReplayer } from "./workerModelHandles.js";
 import { createWorkerRenderSource } from "./workerRenderSource.js";
@@ -976,13 +977,27 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
     sentMessages = signature;
     return { warnings: [...current.warnings], errors: [...current.errors] };
   };
-  const appFrameState = (): Pick<AuraWorkerFrameResult, "info" | "tier" | "messages"> => {
+  let reportFrames = 0;
+  let sentReport = "";
+  const appReport = (): AuraWorkerFrameResult["report"] => {
+    if (reportFrames++ % REPORT_SAMPLE_FRAMES !== 0) return undefined;
+    try {
+      const { postprocess, environment } = (renderer as { readonly diagnostics: AuraRendererDiagnosticReport }).diagnostics;
+      if (!postprocess || !environment) return undefined;
+      const text = JSON.stringify({ postprocess, environment });
+      if (text === sentReport) return undefined;
+      sentReport = text;
+      return JSON.parse(text) as AuraWorkerFrameResult["report"];
+    } catch { return undefined; }
+  };
+  const appFrameState = (): Pick<AuraWorkerFrameResult, "info" | "tier" | "messages" | "report"> => {
     const app = renderApp();
     const info = app?.info;
     const tier = app?.quality?.tier;
     // Plain copies: the renderer may expose live getters.
     const messages = appMessages();
-    return { ...(messages ? { messages } : {}), ...(info ? { info: { ...info, render: { ...info.render }, memory: { ...info.memory } } } : {}), ...(tier ? { tier } : {}) };
+    const report = appReport();
+    return { ...(report ? { report } : {}), ...(messages ? { messages } : {}), ...(info ? { info: { ...info, render: { ...info.render }, memory: { ...info.memory } } } : {}), ...(tier ? { tier } : {}) };
   };
   const applyOutput = (): void => {
     const app = renderApp();
@@ -1485,16 +1500,16 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
             // 5.4: textures in call arguments (setMaterial) arrive as snapshots or ids of textures the worker holds.
             const list = Array.isArray(message.ops) ? message.ops : [];
             const isAppOp = (op: AuraWorkerNodePatchOp): boolean => Boolean(op) && typeof op === "object" && "app" in op;
-            const scoped = hydrateWorkerPatchArgs(list.filter((op) => !isAppOp(op)), sceneTextures);
+            const scoped = hydrateWorkerPatchArgs(list.filter((op) => !isAppOp(op) && !isFlatOp(op)), sceneTextures);
             if (scoped.created.size) sceneTextures = new Set([...sceneTextures, ...scoped.created]);
             // Textures of app calls (an output LUT) stay when the scene is replaced.
             const global = hydrateWorkerPatchArgs(list.filter(isAppOp), optionTextures);
             if (global.created.size) optionTextures = new Set([...optionTextures, ...global.created]);
             let scopedAt = 0;
             let globalAt = 0;
-            const ops = Array.isArray(message.ops) ? await importAddedNodes(list.map((op) => isAppOp(op) ? global.args[globalAt++]! : scoped.args[scopedAt++]!)) : message.ops;
-            indexWorkerUniforms(ops, uniformSets);
-            applyWorkerNodePatch(nodes, scene, ops, (id) => findWorkerCanvasTexture(sceneTextures, id), applyAppCall, (registry, op) => {
+            const ops = Array.isArray(message.ops) ? await importAddedNodes(list.map((op) => isFlatOp(op) ? op : isAppOp(op) ? global.args[globalAt++]! : scoped.args[scopedAt++]!)) : message.ops;
+            indexWorkerUniforms(ops.filter((op) => !isFlatOp(op)), uniformSets);
+            batchSceneChanges(nodes, () => applyWorkerNodePatch(nodes, scene, ops, (id) => findWorkerCanvasTexture(sceneTextures, id), applyAppCall, (registry, op) => {
               if (op.structural === "clear") releaseHelpers();
               if (op.structural === "remove") {
                 const entry = helpers.get(op.id);
@@ -1524,7 +1539,7 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
                 Object.assign(target, next);
               }
               return true;
-            });
+            }));
           });
           break;
         case "input": {
@@ -1770,6 +1785,7 @@ const workerNow = (): number => (typeof performance !== "undefined" && typeof pe
 const APP_MEMBER_CALLS: ReadonlySet<string> = new Set(["setPerformanceQuality", "setOutputOverlay", "setPixelRatio", "setClearColor", "cutCamera", "quality.set", "quality.lock", "quality.unlock", "quality.forceRenderScale"]);
 /** Presented frames between reads of the worker renderer's textured-material status. */
 const TEXTURED_SAMPLE_FRAMES = 15;
+const REPORT_SAMPLE_FRAMES = 60;
 type WorkerPostSurface = import("../postBridge.js").Prd03PostSurface;
 /** Per texture (every mip level counted). */
 const MAX_WORKER_TEXTURE_BYTES = 16 * 1024 * 1024;
@@ -1996,6 +2012,16 @@ export function portableNode(node: AuraSceneSnapshot["nodes"][number]): AuraScen
 }
 
 /** Worker side of {@link portableNode}. */
+const isFlat = (value: unknown): boolean => value === null || typeof value !== "object" || ArrayBuffer.isView(value)
+  || (Array.isArray(value) && value.every((item) => item === null || typeof item !== "object"));
+/** A node write of numbers, strings and number arrays (transforms, visibility), which holds no texture, material or node. */
+function isFlatOp(op: AuraWorkerNodePatchOp): boolean {
+  if (!op || typeof op !== "object" || !("id" in op) || typeof op.id !== "string") return false;
+  if ("set" in op) return isFlat(op.value);
+  if (!("call" in op) || !Array.isArray(op.args)) return false;
+  return op.args.every((arg) => isFlat(arg) || (!Array.isArray(arg) && !("kind" in (arg as object)) && Object.getPrototypeOf(arg) === Object.prototype && Object.values(arg as object).every(isFlat)));
+}
+
 async function importAddedNodes(ops: readonly AuraWorkerNodePatchOp[]): Promise<readonly AuraWorkerNodePatchOp[]> {
   if (!ops.some((op) => op && typeof op === "object" && "structural" in op && op.structural === "add")) return ops;
   await import("../nodes/batched.js");

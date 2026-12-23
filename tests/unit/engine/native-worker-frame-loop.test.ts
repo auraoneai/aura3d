@@ -44,6 +44,30 @@ describe("worker canvas and frame scheduling", () => {
     expect(() => resolveCanvas("#missing")).toThrow(/document is unavailable/);
   });
 
+  it("draws a display frame that arrived during a long frame right after it, and never two at once", async () => {
+    const timer = clock();
+    const deltas: number[] = [];
+    let finish: () => void = () => {};
+    const scheduler = createWorkerFrameScheduler<object>({
+      ...timer,
+      onFrame(frame) { deltas.push(Math.round(frame.deltaSeconds * 1000)); return new Promise<void>((done) => { finish = done; }); },
+      applyResize() {}, resetHistory() {}
+    });
+    scheduler.start();
+    timer.tick(100);
+    await flush();
+    expect(deltas).toEqual([0]);
+    expect(timer.count()).toBe(1); // asked for while the first still draws
+    timer.tick(116);
+    await flush();
+    expect(deltas).toEqual([0]);
+    expect(timer.count()).toBe(0); // one waiting frame at most
+    finish();
+    await vi.waitFor(() => expect(deltas).toEqual([0, 16]));
+    scheduler.dispose();
+    finish();
+  });
+
   it("coalesces hidden resize and input, resets history, bounds live catch-up and keeps manual steps exact", async () => {
     const timer = clock();
     const events: string[] = [];
