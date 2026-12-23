@@ -3,7 +3,7 @@
 > Historical (pre-5.6.0): written for the 5.5.x C1 run. 5.5.0 is now on npm, so the
 > "not on npm yet" notes below no longer apply; pick `AGENT_EVAL_AURA_VERSION` and `--docs-ref` for the release being measured.
 
-Plan item C1 in `docs/project/future-engine-work.md` (section 4 and the 5.5.1 task list): 8 tasks chosen before results,
+Plan item C1 in `docs/archive/project/engine-work-5.2-to-6.5.1.md` (section 4 and the 5.5.1 task list): 8 tasks chosen before results,
 3 runs each, arms native Aura3D, three.js, and three.js + the B1 bridge, with every authoring, export, CLI and repair
 step counted. The frozen spec (tasks, arms, measurements, probe checks, visual rubric, decision rule) is
 `tests/reports/benchmark-c1/SPEC.md`; read it first. This directory extends `tools/agent-eval` (same sandbox, base

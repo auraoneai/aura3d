@@ -1,5 +1,5 @@
 /**
- * 5.7.0 behaviour change (lessons-learned M18, future-engine-work F1): the transform setters and getters of a runtime
+ * 5.7.0 behaviour change (lessons-learned M18, engine-work-5.2-to-6.5.1 F1): the transform setters and getters of a runtime
  * node handle nested inside a group are parent-local, for models (static and skinned) exactly as for primitives,
  * groups, runtime-added children and three.js `Object3D.position`.
  *

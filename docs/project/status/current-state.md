@@ -186,4 +186,4 @@ No route may move to public-ready based only on boot success, nonblank screensho
 - Known limitations: `docs/project/status/known-limits.md`
 - Showcase gates: `docs/project/showcase/quality-gates.md`
 - Release process: `docs/project/release-process.md`
-- Engine follow-ups after 5.6.0: `docs/project/future-engine-work.md`
+- Open engine work: `docs/project/future-engine-work.md`

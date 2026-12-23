@@ -1,6 +1,6 @@
 # Aura3D Known Limits
 
-Date: 2026-12-22
+Date: 2026-12-23
 Status: canonical limitations doc
 
 This file lists the engine's current engineering limits and the roadmap
@@ -13,9 +13,9 @@ Prior real-GPU acceptance covered 30 live games. Each capability
 claim is tied to its public API, package, route, and retained evidence, and a
 route's visual approval covers that route.
 
-Engine limits found in the 5.6.0 real-GPU QA of the 30 games (nested model handles took world
-coordinates until 5.7.0 made them parent-local, static-group instance batches, CPU mip builds, physics CCD cost) are tracked with their
-in-game workarounds in [future-engine-work.md](../future-engine-work.md#after-560-2026-11-19-from-the-30-game-real-gpu-idol-qa-pass).
+The engine limits found in the 5.6.0 real-GPU QA of the 30 games are fixed as of 6.5.2
+([history](../../archive/project/engine-work-5.2-to-6.5.1.md#after-560-2026-11-19-from-the-30-game-real-gpu-idol-qa-pass)). Open
+engine work is in [future-engine-work.md](../future-engine-work.md).
 
 ## 6.5 limits
 
@@ -28,8 +28,8 @@ Most features that earlier versions listed here as missing now draw on WebGL2 an
   (since 6.5.1 without building a material for each: about 13% of the frame in one racing game, down from 32%). It is
   opt-in below the `ultra` tier: `effects: { antiAlias: "taa" }`. Motion blur uses the same pass: it added 8 to 16%
   in three racing games in 6.5.2.
-- **`shadows.vsm` is slower than ordinary cascades when many casters move or animate.** Each one redraws the shadow pages it
-  touches on every level. It pays off in large scenes that are mostly still.
+- **`shadows.vsm` gains little in small scenes.** In three games it cost between 2% less and 4% more than the default cascades. It pays
+  off in large scenes that are mostly still.
 - **Traced GI converges more slowly on WebGL2.** On WebGL2 the rays run on the CPU inside a time budget, so large scenes converge more slowly.
 - **WebGL2 fallbacks.** `physics.mpm`, `physics.gpuAvbd` and `physics.deformable` run on the CPU with smaller budgets.
   Your own compute shaders and storage textures need WebGPU.
@@ -155,7 +155,7 @@ candidate. Final release claims require regeneration and source-bound receipts.
 ## WebGPU Limits
 
 - Showcase defaults: WebGPU is the default in all 30 games since the 5.5.1 site update (28 in 5.5.0). Pip's Big Leap and Lamplight Line were switched on a small load-clean sample (1.01x on 1 pair, 0.97x median on 3 pairs, same frame, 0 errors); the 10-pair sample is still to be repeated on a quiet machine. In 5.6.0, native WebGPU adds 1×/4× SSR, full-frame WGSL outline, WGSL SMAA 1×, Display-P3 post stages, and WGSL twins for built-in visual/toon materials. WebGL2 stays available with `?backend=webgl2`.
-- Rapid-turn background flash (F1, reported 2026-11-10 on Lamplight Line and Duneglide): 5.5.6 addresses the synchronous shader-warmup flag (`warmGeneratedProgramsSync`), WebGPU `[0, 1]` Reversed-Z far-plane frustum culling, `setScene()` swapchain handoff, and collinear/180° camera guards (`docs/project/future-engine-work.md`).
+- Rapid-turn background flash (F1, reported 2026-11-10 on Lamplight Line and Duneglide): 5.5.6 addresses the synchronous shader-warmup flag (`warmGeneratedProgramsSync`), WebGPU `[0, 1]` Reversed-Z far-plane frustum culling, `setScene()` swapchain handoff, and collinear/180° camera guards (`docs/archive/project/engine-work-5.2-to-6.5.1.md`).
 - Worker rendering is opt-in in every showcase game (`?worker=1`). It frees the page's main thread but rarely raises the frame rate: in ten games measured for 6.5.2 the change was between +6% (Ramayan, 26.1 to 27.7 fps) and -24% (Cross Hop, 45.6 to 34.8 fps). What a worker app cannot do is listed in [`docs/api/worker-renderer.md`](../../api/worker-renderer.md#not-supported). Worker fps is reported from 5.5.1 (worker-presented frames) and was not measurable in 5.5.0.
 - WebGPU behavior depends on browser and hardware support.
 - Native WebGPU claims require adapter/backend state, dispatch/render evidence,

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // C1 report: merges run.json (agent cost, time, turns), c1-score.json (build, size, load, fps, functional probes) and
 // c1-judge.json (blind visual pairs) into <batch>/c1-metrics.json and <batch>/REPORT.md, and evaluates the bridge
-// decision rule from docs/project/future-engine-work.md section 4.
+// decision rule from docs/archive/project/engine-work-5.2-to-6.5.1.md section 4.
 //   node tools/agent-eval/c1/report.mjs <batch>
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";

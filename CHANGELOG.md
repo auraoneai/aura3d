@@ -1,8 +1,67 @@
 # Changelog
 
-Version: 6.5.1
+Version: 6.5.2
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
+
+## 6.5.2 (2026-12-23)
+
+A patch release that fixes missing effects, freezes and black frames. No API changes incompatibly. Some pictures change: see [Upgrading to 6.5.2](docs/migration/6.1.md#upgrading-to-652).
+
+### Fixed
+
+- **Physical materials in bundled apps:** an app that uses `@aura3d/rendering` and `@aura3d/assets` without `@aura3d/engine` keeps clearcoat, sheen, transmission and the other coatings in a production build. They load in a separate file only when a scene uses one.
+- **Colours:** every CSS colour name, `oklch()` and `hwb()` work from the first scene of a production build. In 6.5.1 a name such as `"tomato"` threw `COLOR_INVALID` and drew a black page.
+- **Environments and geometry in bundles:** `environments.outdoor`, `room`, `space` and `underwater` draw their own light in a production build instead of the studio's, and `environments.pmrem` and `geometry.load` / `parse` work there. Also on `@aura3d/engine/v5`.
+- **Scene switches on WebGPU** keep the last frame on screen until the new scene draws, instead of a blank canvas.
+- **A light that arrives** no longer freezes the picture for 1 to 3 frames. The new light itself appears when its shaders are ready.
+- **Model opacity:** changing a loaded model's opacity while the app runs switches it between solid and see-through.
+- **Decals:** `app.effects.decal` lies flat on the surface it marks.
+- **Tornado:** `effects.tornado` strands show no grain up close, at no extra cost.
+- **Physics:** a body moved and put to sleep stays where it was put, instead of waking, falling and making every later step expensive.
+- **Camera:** `app.camera.evidence()` answers before the app has mounted. A `game.juice` shake in the first frames threw inside `onFrame`.
+- **Virtual shadow maps:** 13 showcase apps mounted `shadows.vsm(...).postPass`, which draws nothing. They add the node now, and the engine warns once when an app uses that pass.
+
+### Lights
+
+- Disc, sphere and tube area lights are integrated inside their outline. Against a high-sample reference the mean diffuse error falls from 6 to 40% to under 4%. They were mostly too dark, so these lights get brighter.
+
+### Speed
+
+- Contact shadows under spot and point lights take far fewer draws with the same picture. Iron Crown's mask went from 82 depth draws a frame to about 13.
+- `shadows.vsm` draws each caster once per level. In three games it costs between 2% less and 4% more than the default cascades.
+- WebGPU TAA drops one full-screen copy per frame.
+- Lit materials without diffuse roughness, and fog without noise, no longer pay for those terms.
+- Motion blur without TAA skips a mask, a copy of the draw list and objects that are slow or out of view. In Roadster Rush it still adds about 13%.
+- `app.diagnostics()` computes its large sections only when you read them.
+- WebGPU filters the smaller levels of data textures on the GPU.
+- The smallest app starts with about 2 KB less JavaScript (gzip).
+
+### Worker rendering
+
+- Apps that render in a worker (`worker: { createWorker }`) draw the same picture as other apps: visual defaults, post effects, world nodes, live text and cloned characters. **An existing worker app may look different.**
+- They support physics, DOM labels, the diagnostics overlay, `app.precompile`, `app.capture`, `app.quality`, model `materials` / `animation` handles and `onShaderError`.
+- Fixed: calls made before a worker app had finished loading were lost.
+- It stays opt-in. It frees the page's main thread, but does not make games faster: in ten games the frame rate changed by between +6% and -24%, and input delay rose. Measured numbers: [`docs/api/worker-renderer.md`](docs/api/worker-renderer.md).
+
+### Wide colour
+
+- On a Display-P3 canvas, colours outside sRGB reach the screen unclipped on WebGL2 and WebGPU, for base and emissive colours. Custom `after-tonemap` passes run there on WebGL2 too.
+
+### Building and tools
+
+- `vite build` with `auraDecodersPlugin()`, which every template uses, needs about 225 to 500 MB less memory.
+- New in `@aura3d/rendering`: `ensureMaterialLobes()` and `prepareProbeSky()`.
+- `app.effects.decal` accepts `texture`, `fade` and `fadeOut`.
+- `aura3d import-three` keeps the three.js look in new scenes. For a scene generated earlier, add the `effects` option by hand.
+- `aura3d info` lists the real options of `material.carPaint`.
+
+### Games
+
+- Aura Hoops: no white flash during camera swings at Rucker, the chase camera no longer passes through floodlight masts, and jams leave spray tags that fade over 20 seconds.
+- Slingshot Siege: physics steps cost less in crowded levels.
+- Veer Wonder World: Home Nook and Moonlit Nursery use disc lights again.
+@@WEBGPU@@
 
 ## 6.5.1 (2026-12-23)
 
