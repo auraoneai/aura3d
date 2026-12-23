@@ -66,6 +66,8 @@ export function vsmPackedDrawViewProjection(drawViewProjection: ArrayLike<number
 }
 /** A level whose dirty pages split into more rectangles than this redraws their bounding rectangle instead. */
 export const VSM_MAX_RECTS_PER_LEVEL = 8;
+/** The same limit for a level drawn in one pass (`singlePass`): a rectangle then costs one clear, not a pass over its casters. */
+export const VSM_MAX_SINGLE_PASS_RECTS = 32;
 /** Pages the eye may drift from a level's origin before the level re-centres (and re-renders). */
 export const VSM_ORIGIN_SLACK_PAGES = 2;
 
@@ -87,6 +89,12 @@ export interface VirtualClipmapLevelPlan {
   readonly neededPages: number;
   readonly cachedPages: number;
   readonly rects: readonly VirtualPageRect[];
+  /**
+   * The rectangles can be cleared first and every caster that reaches one drawn once over them all. A caster also covers
+   * pages outside the rectangles, so this needs each of those to hold its current depth already: no page of the level
+   * waits for a refresh and no caster sways between its refresh frames.
+   */
+  readonly singlePass?: boolean;
   /** Texture and (packed layouts) half the level renders into; see `vsmLevelLayout`. */
   readonly slot: VsmLevelSlot;
   /** Pages the rectangles redraw (can exceed the dirty needed pages when rectangles were merged). */
@@ -143,7 +151,13 @@ export function vsmRefreshPeriod(level: number): number {
 }
 
 interface CasterSnapshot {
-  readonly key: readonly unknown[]; readonly bounds: { min: Vec3; max: Vec3 } | null; readonly dynamic: boolean;
+  readonly geometry: unknown; readonly revision: unknown; readonly castShadow: unknown;
+  /** Model matrix, then geometry matrix, when the item has them. */
+  readonly matrices: Float64Array;
+  readonly instances: number | undefined; readonly instanceCount: number | undefined; readonly instancesHash: number;
+  readonly bounds: { min: Vec3; max: Vec3 } | null; readonly dynamic: boolean;
+  /** World diagonal of `bounds` (casters below a level's draw threshold are not in it). */
+  readonly diagonal: number;
   /** A custom shader moves its vertices with `u_time` (leaves, flags): redrawn every `SWAY_REFRESH_FRAMES`. */
   readonly sways: boolean;
 }
@@ -281,18 +295,26 @@ function casterSnapshot(item: RenderItem): CasterSnapshot {
   try { revision = geometry?.getAttributeBuffer?.("position")?.revision; } catch { revision = undefined; }
   const dynamic = Boolean(item.skinning || item.morphTargets?.length || item.morphWeights?.length || item.onBeforeShadow
     || item.onBeforeRender || revision === undefined);
+  const model = item.modelMatrix, inner = item.geometryMatrix;
+  const matrices = new Float64Array((model?.length ?? 0) + (inner?.length ?? 0));
+  if (model) matrices.set(model);
+  if (inner) matrices.set(inner, model?.length ?? 0);
+  const bounds = itemWorldBounds(item);
   return {
-    key: [geometry, revision, item.castShadow, ...(item.modelMatrix ?? []), ...(item.geometryMatrix ?? []),
-      item.instanceTransforms?.length, item.instanceCount, item.instanceTransforms ? transformsHash(item.instanceTransforms) : 0],
-    bounds: itemWorldBounds(item),
+    geometry, revision, castShadow: item.castShadow, matrices,
+    instances: item.instanceTransforms?.length, instanceCount: item.instanceCount,
+    instancesHash: item.instanceTransforms ? transformsHash(item.instanceTransforms) : 0,
+    bounds,
+    diagonal: bounds ? Math.hypot(bounds.max[0] - bounds.min[0], bounds.max[1] - bounds.min[1], bounds.max[2] - bounds.min[2]) : Infinity,
     dynamic,
     sways: sways(item)
   };
 }
 
-function sameKey(a: readonly unknown[], b: readonly unknown[]): boolean {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) return false;
+function sameCaster(a: CasterSnapshot, b: CasterSnapshot): boolean {
+  if (a.geometry !== b.geometry || a.revision !== b.revision || a.castShadow !== b.castShadow || a.instances !== b.instances
+    || a.instanceCount !== b.instanceCount || a.instancesHash !== b.instancesHash || a.matrices.length !== b.matrices.length) return false;
+  for (let i = 0; i < a.matrices.length; i += 1) if (a.matrices[i] !== b.matrices[i]) return false;
   return true;
 }
 
@@ -351,19 +373,35 @@ export class VirtualShadowClipmap {
       }
       if (!Number.isFinite(lateral)) lateral = 1.5;
     }
-    const casterBoxes: { box: ReturnType<typeof lightBox>; snapshot: CasterSnapshot; changed: boolean; previous?: CasterSnapshot }[] = [];
+    const casterBoxes: ReturnType<typeof lightBox>[] = [];
+    // Old and new footprints of the casters that changed, were added or went away, with their world diagonal.
+    const moved: { readonly box: ReturnType<typeof lightBox>; readonly diagonal: number }[] = [];
+    // Most casters are receivers too: their bounds are worked out once.
+    const known = new Map<RenderItem, { readonly bounds: { min: Vec3; max: Vec3 }; readonly box: ReturnType<typeof lightBox> }>();
+    const swayFrame = this.frame % SWAY_REFRESH_FRAMES === 0;
+    let swaying = false;
     for (const caster of input.casters) {
       const snapshot = casterSnapshot(caster);
       const previous = this.casters.advance(caster, snapshot);
-      const changed = !previous || snapshot.dynamic || (snapshot.sways && this.frame % SWAY_REFRESH_FRAMES === 0) || !sameKey(previous.key, snapshot.key);
-      if (snapshot.bounds) casterBoxes.push({ box: lightBox(snapshot.bounds, basis), snapshot, changed, ...(previous ? { previous } : {}) });
-      else if (changed) casterBoxes.push({ box: { x0: -Infinity, x1: Infinity, y0: -Infinity, y1: Infinity, z0: 0, z1: 0 }, snapshot, changed, ...(previous ? { previous } : {}) });
+      const changed = !previous || snapshot.dynamic || (snapshot.sways && swayFrame) || !sameCaster(previous, snapshot);
+      if (snapshot.sways && !changed) swaying = true;
+      const box = snapshot.bounds ? lightBox(snapshot.bounds, basis)
+        : changed ? { x0: -Infinity, x1: Infinity, y0: -Infinity, y1: Infinity, z0: -Infinity, z1: Infinity } : undefined;
+      if (!box) continue;
+      casterBoxes.push(box);
+      if (snapshot.bounds) known.set(caster, { bounds: snapshot.bounds, box });
+      if (!changed) continue;
+      moved.push({ box, diagonal: snapshot.diagonal });
+      if (previous?.bounds) moved.push({ box: lightBox(previous.bounds, basis), diagonal: previous.diagonal });
     }
-    const removed = this.casters.finish();
-    const receiverBoxes = input.receivers
-      ?.map((item) => ({ bounds: itemWorldBounds(item), single: input.singleLevelReceiver?.(item) === true }))
-      .filter((b): b is { bounds: { min: Vec3; max: Vec3 }; single: boolean } => b.bounds !== null && !outsideFrustum(b.bounds, vp))
-      .map((b) => ({ box: lightBox(b.bounds, basis), single: b.single }));
+    for (const snapshot of this.casters.finish()) if (snapshot.bounds) moved.push({ box: lightBox(snapshot.bounds, basis), diagonal: snapshot.diagonal });
+    const receiverBoxes: { readonly box: ReturnType<typeof lightBox>; readonly single: boolean }[] | undefined = input.receivers ? [] : undefined;
+    for (const item of input.receivers ?? []) {
+      const seen = known.get(item);
+      const bounds = seen?.bounds ?? itemWorldBounds(item);
+      if (!bounds || outsideFrustum(bounds, vp)) continue;
+      receiverBoxes!.push({ box: seen?.box ?? lightBox(bounds, basis), single: input.singleLevelReceiver?.(item) === true });
+    }
     const eyeX = dot(input.eye, basis.right), eyeY = dot(input.eye, basis.up), eyeZ = dot(input.eye, basis.forward);
     const plans: VirtualClipmapLevelPlan[] = [];
     let previousSplit = near;
@@ -385,7 +423,7 @@ export class VirtualShadowClipmap {
       // so small caster motion does not move the range (a moved range invalidates the level).
       const reach = Math.max(8 * extent, 200);
       let zMin = eyeZ - extent, zMax = eyeZ + extent;
-      for (const { box } of casterBoxes) {
+      for (const box of casterBoxes) {
         if (box.x1 < cx - half || box.x0 > cx + half || box.y1 < cy - half || box.y0 > cy + half || !Number.isFinite(box.z0)) continue;
         zMin = Math.min(zMin, Math.max(box.z0, eyeZ - reach));
         zMax = Math.max(zMax, Math.min(box.z1, eyeZ + reach));
@@ -441,22 +479,16 @@ export class VirtualShadowClipmap {
         }
       };
       // Invalidate pages under changed or removed casters (old and new footprints).
+      let singlePass = !swaying;
       if (!invalidated) {
         // Casters below the draw threshold (`filterCastersForCascade`, at least 1.5 texels across) are not in this level.
-        const visible = (bounds: CasterSnapshot["bounds"]): boolean => !bounds
-          || Math.hypot(bounds.max[0] - bounds.min[0], bounds.max[1] - bounds.min[1], bounds.max[2] - bounds.min[2]) >= 1.5 * fit.texelWorld;
         const stale = state.stale ??= new Uint8Array(pageCount);
-        for (const { box, snapshot, changed, previous } of casterBoxes) {
-          if (!changed) continue;
-          if (visible(snapshot.bounds)) markRange(box, stale, 1);
-          if (previous?.bounds && visible(previous.bounds)) markRange(lightBox(previous.bounds, basis), stale, 1);
-        }
-        for (const snapshot of removed) if (snapshot.bounds && visible(snapshot.bounds)) markRange(lightBox(snapshot.bounds, basis), stale, 1);
+        for (const { box, diagonal } of moved) if (l === 0 || diagonal >= 1.5 * fit.texelWorld) markRange(box, stale, 1);
         const period = vsmRefreshPeriod(l);
         if (this.frame % period === l % period) {
           for (let i = 0; i < pageCount; i += 1) if (stale[i]) state.valid[i] = 0;
           stale.fill(0);
-        }
+        } else if (stale.includes(1)) singlePass = false;
       }
       // Needed pages: receivers in view, clipped to this level's frustum slice.
       const needed = new Uint8Array(pageCount);
@@ -501,7 +533,8 @@ export class VirtualShadowClipmap {
       }
       const slot = layout.slots[l]!;
       // Packed layouts: the right-hand level's scissors start one map width to the right.
-      const rects = mergePageRects(dirty, pagesPerAxis, pageTexels, drawViewProjection, slot.half === 1 ? input.mapSize : 0);
+      const rects = mergePageRects(dirty, pagesPerAxis, pageTexels, drawViewProjection, slot.half === 1 ? input.mapSize : 0,
+        singlePass ? VSM_MAX_SINGLE_PASS_RECTS : VSM_MAX_RECTS_PER_LEVEL);
       let renderedPages = 0;
       for (const rect of rects) {
         for (let y = rect.py0; y < rect.py1; y += 1) for (let x = rect.px0; x < rect.px1; x += 1) {
@@ -511,7 +544,7 @@ export class VirtualShadowClipmap {
         renderedPages += (rect.px1 - rect.px0) * (rect.py1 - rect.py0);
       }
       needTotal += neededPages; renderTotal += renderedPages; cachedTotal += cachedPages;
-      plans.push({ fit, pagesPerAxis, neededPages, cachedPages, rects, slot, renderedPages, invalidated });
+      plans.push({ fit, pagesPerAxis, neededPages, cachedPages, rects, slot, renderedPages, invalidated, singlePass });
       previousSplit = splitFar;
     }
     this.levels.length = count;
@@ -554,10 +587,12 @@ export class VirtualShadowClipmap {
         for (let x = Math.max(0, a0); x <= Math.min(pagesPerAxis - 1, a1); x += 1) into[y * pagesPerAxis + x] = value;
       }
     };
+    let swaying = false;
     for (const caster of input.casters) {
       const snapshot = casterSnapshot(caster);
       const previous = this.casters.advance(caster, snapshot);
-      const changed = !previous || snapshot.dynamic || (snapshot.sways && this.frame % SWAY_REFRESH_FRAMES === 0) || !sameKey(previous.key, snapshot.key);
+      const changed = !previous || snapshot.dynamic || (snapshot.sways && this.frame % SWAY_REFRESH_FRAMES === 0) || !sameCaster(previous, snapshot);
+      if (snapshot.sways && !changed) swaying = true;
       if (invalidated || !changed) continue;
       if (snapshot.bounds) markRange(lightBox(snapshot.bounds, basis), state.valid, 0);
       else state.valid.fill(0);
@@ -581,14 +616,14 @@ export class VirtualShadowClipmap {
       neededPages += 1;
       if (state.valid[i]) cachedPages += 1; else dirty[i] = 1;
     }
-    const rects = mergePageRects(dirty, pagesPerAxis, pageTexels, fit.drawViewProjection);
+    const rects = mergePageRects(dirty, pagesPerAxis, pageTexels, fit.drawViewProjection, 0, swaying ? VSM_MAX_RECTS_PER_LEVEL : VSM_MAX_SINGLE_PASS_RECTS);
     let renderedPages = 0;
     for (const rect of rects) {
       for (let y = rect.py0; y < rect.py1; y += 1) for (let x = rect.px0; x < rect.px1; x += 1) state.valid[y * pagesPerAxis + x] = 1;
       renderedPages += (rect.px1 - rect.px0) * (rect.py1 - rect.py0);
     }
     this.lastStats = { neededPages, renderedPages, cachedPages, levels: 1 };
-    return { levels: [{ fit, pagesPerAxis, neededPages, cachedPages, rects, slot: { target: 0 }, renderedPages, invalidated }], requestedLevels: this.config.levels, pageTexels, packed: false, fixedFit: true };
+    return { levels: [{ fit, pagesPerAxis, neededPages, cachedPages, rects, slot: { target: 0 }, renderedPages, invalidated, singlePass: !swaying }], requestedLevels: this.config.levels, pageTexels, packed: false, fixedFit: true };
   }
 
   /** Forget the validity of every page (call when the targets' contents are lost or a draw failed). */
@@ -599,10 +634,11 @@ export class VirtualShadowClipmap {
 
 /**
  * Dirty pages → scissor rectangles: horizontal runs per row, merged downward when the next row has the same run.
- * More than `VSM_MAX_RECTS_PER_LEVEL` rectangles collapse into their bounding rectangle (fewer draws, more texels).
+ * More than `maxRects` rectangles collapse into their bounding rectangle (fewer draws, more texels).
  * `scissorOffsetX` shifts the scissors (not the page indices) into the right half of a packed target.
  */
-export function mergePageRects(dirty: Uint8Array, pagesPerAxis: number, pageTexels: number, drawViewProjection: Float32Array, scissorOffsetX = 0): VirtualPageRect[] {
+export function mergePageRects(dirty: Uint8Array, pagesPerAxis: number, pageTexels: number, drawViewProjection: Float32Array, scissorOffsetX = 0,
+  maxRects = VSM_MAX_RECTS_PER_LEVEL): VirtualPageRect[] {
   const open = new Map<string, { px0: number; px1: number; py0: number; py1: number }>();
   const done: { px0: number; px1: number; py0: number; py1: number }[] = [];
   for (let y = 0; y < pagesPerAxis; y += 1) {
@@ -626,7 +662,7 @@ export function mergePageRects(dirty: Uint8Array, pagesPerAxis: number, pageTexe
   }
   for (const rect of open.values()) done.push(rect);
   let rects = done;
-  if (rects.length > VSM_MAX_RECTS_PER_LEVEL) {
+  if (rects.length > maxRects) {
     const bound = rects.reduce((acc, r) => ({ px0: Math.min(acc.px0, r.px0), px1: Math.max(acc.px1, r.px1), py0: Math.min(acc.py0, r.py0), py1: Math.max(acc.py1, r.py1) }),
       { px0: Infinity, px1: -Infinity, py0: Infinity, py1: -Infinity });
     rects = [bound];
