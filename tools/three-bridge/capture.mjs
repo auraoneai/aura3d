@@ -17,7 +17,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function shot(url, file) {
   const prof = `/tmp/three-bridge-prof-${port}`;
-  rmSync(prof, { recursive: true, force: true });
+  rmSync(prof, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   const chrome = spawn("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", [
     "--headless=new", `--user-data-dir=${prof}`, `--remote-debugging-port=${port}`, "--remote-debugging-address=127.0.0.1", "--window-size=960,540",
     "--use-angle=metal", "--ignore-gpu-blocklist", "--disable-extensions", "--no-first-run", ...(process.env.CHROME_EXTRA ? process.env.CHROME_EXTRA.split(" ") : []), "about:blank"], { stdio: "ignore", detached: true });

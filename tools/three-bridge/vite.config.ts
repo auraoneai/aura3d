@@ -20,7 +20,8 @@ export default defineConfig({
   publicDir: resolve(here, "public"),
   plugins: [nodeBuiltinStubs()],
   resolve: {
-    alias: (aliasEntries as ReadonlyArray<readonly [string, string]>).map(([find, replacement]) => ({ find, replacement: resolve(REPO, replacement) }))
+    // The generated table has no row for this subpath, and its bare "@aura3d/physics-rapier" row would match it by prefix.
+    alias: ([["@aura3d/physics-rapier/runtime", "./packages/physics-rapier/src/runtime.ts"], ...aliasEntries] as ReadonlyArray<readonly [string, string]>).map(([find, replacement]) => ({ find, replacement: resolve(REPO, replacement) }))
   },
   server: { fs: { allow: [REPO] } },
   build: {
