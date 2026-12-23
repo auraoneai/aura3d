@@ -495,7 +495,9 @@ function validateContactDepthItems(ctx: FrameContributorContext, contactLength: 
   const initialMemo = createReplayProofMemo({ reuseTextureProofs: true });
   const candidates: RenderItem[] = [];
   for (const item of relevant) {
-    const excludedReason = checkBuiltInItem(item, initialMemo, statics?.provenRecently(tracks.get(item)));
+    const track = tracks.get(item), recent = statics?.provenRecently(track) === true;
+    const excludedReason = checkBuiltInItem(item, initialMemo, recent);
+    if (!recent && excludedReason === null) statics?.proved(track);
     if (excludedReason === null) candidates.push(item);
     else recordExcluded(item, excludedReason);
   }

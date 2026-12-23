@@ -192,18 +192,18 @@ describe("one draw for unmoving participants", () => {
     expect(run(late, items)).toHaveLength(9);
   });
 
-  it("lets a copied source's proof wait, but not past its turn, and never for a source that is not copied", () => {
-    const statics = new ContactStaticDepth(), items = props(), waits: boolean[] = [];
-    statics.begin();
-    expect(statics.provenRecently(statics.track(items[0]!))).toBe(false);
-    settle(statics, items);
-    for (let i = 0; i < 60; i += 1) {
-      statics.begin();
-      const tracks = items.map((item) => statics.track(item));
-      waits.push(statics.provenRecently(tracks[0]));
-      statics.resolve(items, tracks, () => false);
-    }
-    expect(waits.filter((wait) => !wait)).toHaveLength(2);
+  it("lets an unchanged source's proof wait at most 30 frames, and asks again at once when it changes", () => {
+    const statics = new ContactStaticDepth(), items = props(), asked: number[] = [];
+    const step = () => { statics.begin(); const track = statics.track({ ...items[0]! }); const recent = statics.provenRecently(track); if (!recent) statics.proved(track); return !recent; };
+    for (let i = 0; i < 95; i += 1) if (step()) asked.push(i);
+    expect(asked[0]).toBe(0);
+    for (let i = 1; i < asked.length; i += 1) expect(asked[i]! - asked[i - 1]!).toBeLessThanOrEqual(30);
+    expect(asked.length).toBeLessThan(6);
+    expect(step()).toBe(false);
+    items[0] = at(-7, 0.01, 0);
+    expect(step()).toBe(true);
+    items[0] = { ...items[0]!, material: new UnlitMaterial({ name: "other", color: [1, 1, 1, 1] }) };
+    expect(step()).toBe(true);
   });
 
   it("reverses the winding of mirrored items and separates two-sided ones", () => {

@@ -28,7 +28,7 @@ const MAX_ITEM_VERTICES = 60000, MAX_VERTICES = 160000;
 const COPY_VERTICES_PER_FRAME = 8000;
 /** A few late participants are not worth a build at once, only after this many frames. */
 const LATE_FRAMES = 240;
-/** Frames between two proofs that a copied participant is still plain engine data. */
+/** Frames between two full proofs that an unchanged participant is still plain engine data (texture objects wait 60). */
 const PROOF_FRAMES = 30;
 const MAX_INSTANCES = 128;
 /** One face-culling group of a build. */
@@ -64,9 +64,10 @@ export interface ContactStaticTrack {
   seen: number;
   proven: number;
   skipped: number;
-  /** The build that holds a copy, and its place there. */
+  /** Frame of the last full proof, 0 before the first. */
+  checked: number;
+  /** The build that holds a copy. */
   member: number;
-  slot: number;
   /** First vertex of the copy in its group. */
   first: number;
 }
@@ -106,6 +107,7 @@ export class ContactStaticDepth {
   private members: ContactStaticTrack[] = [];
   private merged: { readonly cullMode: "back" | "none"; readonly geometry: Geometry; readonly item: RenderItem }[] = [];
   private builtAt = 0;
+  private staggered = 0;
   private nextPlan = 0;
   private readonly moves = new WeakMap<Geometry, number>();
   private pending: Pending | undefined;
@@ -146,18 +148,24 @@ export class ContactStaticDepth {
     }
     const entry: ContactStaticTrack = {
       geometry, material: item.material, cullMode, frontFace, positionRevision, indexRevision, matrix: Float64Array.from(matrix),
-      instances: instances ? Float32Array.from(instances) : null, still: 0, bounds: itemWorldBounds(item), vertices: geometry.getAttributeBuffer("position").vertexCount, seen: this.frame, proven: 0, skipped: 0, member: -1, slot: 0, first: 0
+      instances: instances ? Float32Array.from(instances) : null, still: 0, bounds: itemWorldBounds(item), vertices: geometry.getAttributeBuffer("position").vertexCount, seen: this.frame, proven: 0, skipped: 0, checked: 0, member: -1, first: 0
     };
     if (free < 0) list.push(entry); else list[free] = entry;
     return entry;
   }
 
   /**
-   * True when this participant's copy stands for it and its proof can wait: the mask reads the copied numbers, compared
-   * with the source in this frame, never the item. The caller still checks its material state. Staggered over frames.
+   * True when this participant is unchanged since its last full proof (same geometry, buffer revisions, material object and
+   * transforms, compared in this frame) and that proof is younger than `PROOF_FRAMES`. The caller still checks its
+   * material state every frame, and calls `proved` after a full proof that passed.
    */
   provenRecently(entry: ContactStaticTrack | undefined): boolean {
-    return entry !== undefined && entry.member === this.build && this.merged.length > 0 && (this.frame + entry.slot) % PROOF_FRAMES !== 0;
+    return entry !== undefined && entry.checked > 0 && this.frame - entry.checked < PROOF_FRAMES;
+  }
+
+  /** The full proof of this participant passed. The first ones are spread out so that they do not all fall due together. */
+  proved(entry: ContactStaticTrack | undefined): void {
+    if (entry) entry.checked = Math.max(1, entry.checked === 0 ? this.frame - this.staggered++ % PROOF_FRAMES : this.frame);
   }
 
   /** The participant was left out of the depth because nothing in this frame's mask can depend on it. */
@@ -265,7 +273,7 @@ export class ContactStaticDepth {
     // Every source must match this very frame; `resolve` checks the following ones.
     if (!pending.entries.every((entry) => entry.seen === this.frame && entry.proven === this.frame && current(entry))) return;
     this.members = [...pending.entries];
-    this.members.forEach((entry, slot) => { entry.member = this.build; entry.slot = slot; entry.first = pending.first[slot]!; });
+    this.members.forEach((entry, slot) => { entry.member = this.build; entry.first = pending.first[slot]!; });
     for (const cullMode of ["back", "none"] as const) {
       const { positions, indices } = pending.groups[cullMode];
       if (indices.length === 0) continue;
