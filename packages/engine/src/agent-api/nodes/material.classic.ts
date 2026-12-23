@@ -14,7 +14,8 @@ import { toonInk, toonStyles, type ToonStyle } from "./shaders/toonStyle.js";
 import type { AuraAssetRef, AuraColor, AuraCustomMaterialSpec, AuraCustomUniformSpec, AuraMaterialRimSpec, AuraMaterialSpec, AuraTextureRef } from "./types.js";
 import { auraTextureRefTexture } from "../materials/textureBacking.js";
 import { WGSL_SUN_SHADOW } from "../materials/shadowSurface.js";
-import { assertPureCustomMaterialSpec, parsePureAuraColorLinear } from "../sceneMathCore.js";
+import { assertPureCustomMaterialSpec } from "../sceneMathCore.js";
+import { parsePureAuraColorLinear } from "../linearColorPure.js";
 import { auraTextureRefTransformPure } from "../textureRefPure.js";
 
 /**

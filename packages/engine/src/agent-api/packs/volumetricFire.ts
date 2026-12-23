@@ -16,7 +16,8 @@ import { group } from "../nodes/groups.js";
 import { lights } from "../nodes/lights.js";
 import { primitives } from "../nodes/primitives.js";
 import { auraColorToHex } from "../color.js";
-import { assertPureCustomMaterialSpec, parsePureAuraColorLinear } from "../sceneMathCore.js";
+import { assertPureCustomMaterialSpec } from "../sceneMathCore.js";
+import { parsePureAuraColorLinear } from "../linearColorPure.js";
 
 export type AuraVolumetricFireKind = VolumetricFireKind;
 

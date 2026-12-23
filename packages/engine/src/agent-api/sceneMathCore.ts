@@ -112,13 +112,6 @@ export function parseMinimalSrgb(color: string | number): Rgba {
   throw createColorParseError(color);
 }
 
-export function parsePureAuraColorLinear(color: string | number): readonly [number, number, number, number] {
-  const full = (globalThis as Record<symbol, FullColorParserBridge | undefined>)[FULL_COLOR_PARSER_KEY];
-  if (full) return full.parseLinear(color);
-  const [r, g, b, a] = parseMinimalSrgb(color);
-  return [srgbToLinearChannelPure(r), srgbToLinearChannelPure(g), srgbToLinearChannelPure(b), a];
-}
-
 export function assertPureAuraColorOption(value: unknown, where: string): void {
   const full = (globalThis as Record<symbol, FullColorParserBridge | undefined>)[FULL_COLOR_PARSER_KEY];
   if (full) {

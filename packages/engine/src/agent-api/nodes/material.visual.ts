@@ -6,7 +6,8 @@
 // the built-in `uTime` clock only where they animate (caustics, beam); strata is static and never forces redraws.
 
 import type { AuraColor, AuraCustomMaterialSpec, AuraCustomUniformSpec, AuraMaterialSpec } from "./types.js";
-import { assertPureCustomMaterialSpec, parsePureAuraColorLinear } from "../sceneMathCore.js";
+import { assertPureCustomMaterialSpec } from "../sceneMathCore.js";
+import { parsePureAuraColorLinear } from "../linearColorPure.js";
 
 const rgb = (color: AuraColor): readonly [number, number, number] => {
   const [r, g, b] = parsePureAuraColorLinear(color);

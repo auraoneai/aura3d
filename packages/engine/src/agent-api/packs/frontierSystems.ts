@@ -23,7 +23,8 @@
 
 import type { AuraCameraRig, AuraEaseName } from "../../contracts/camera.js";
 import type { AuraCustomPostPass, AuraPostPassOrder } from "../../contracts/post.js";
-import { assertPureCustomMaterialSpec, parsePureAuraColorLinear } from "../sceneMathCore.js";
+import { assertPureCustomMaterialSpec } from "../sceneMathCore.js";
+import { parsePureAuraColorLinear } from "../linearColorPure.js";
 import { AuraNodeBuilder } from "../nodes/builder.js";
 import { PATH_TRACE_USER_DATA_KEY, readPathTraceStats, type AuraPathTraceNodeSpec, type ScenePathTraceStats } from "../pathtrace/state.js";
 import { postEffectBuilders } from "../nodes/effects.post.js";

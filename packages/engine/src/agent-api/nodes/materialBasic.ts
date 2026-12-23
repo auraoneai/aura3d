@@ -2,7 +2,8 @@
 import type { material as FullMaterialNamespace } from "./material.js";
 import type { AuraCustomMaterialSpec, AuraMaterialSpec } from "./types.js";
 import { definedOptions } from "./definedOptions.js";
-import { assertPureCustomMaterialSpec, parsePureAuraColorLinear } from "../sceneMathCore.js";
+import { assertPureCustomMaterialSpec } from "../sceneMathCore.js";
+import { parsePureAuraColorLinear } from "../linearColorPure.js";
 
 export type MaterialFullExtensions = {
   readonly [K in keyof typeof FullMaterialNamespace]: (typeof FullMaterialNamespace)[K];

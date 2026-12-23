@@ -10,7 +10,8 @@
 
 import type { AuraCustomPostPass, AuraPostPassOrder } from "../../contracts/post.js";
 import type { AuraColor, AuraCustomMaterialSpec, AuraCustomUniformSpec, AuraMaterialSpec } from "../nodes/types.js";
-import { assertPureCustomMaterialSpec, parsePureAuraColorLinear } from "../sceneMathCore.js";
+import { assertPureCustomMaterialSpec } from "../sceneMathCore.js";
+import { parsePureAuraColorLinear } from "../linearColorPure.js";
 import { postEffectBuilders } from "../nodes/effects.post.js";
 import {
   createInteriorWindowShaderSpec,

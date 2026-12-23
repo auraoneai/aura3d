@@ -11,7 +11,8 @@
 
 import type { AuraCustomPostPass, AuraPostPassOrder } from "../../contracts/post.js";
 import { defineAuraCustomGeometry } from "../RootGeometry.js";
-import { assertPureCustomMaterialSpec, parsePureAuraColorLinear } from "../sceneMathCore.js";
+import { assertPureCustomMaterialSpec } from "../sceneMathCore.js";
+import { parsePureAuraColorLinear } from "../linearColorPure.js";
 import { AuraNodeBuilder } from "../nodes/builder.js";
 import { postEffectBuilders } from "../nodes/effects.post.js";
 import { lights } from "../nodes/lights.js";

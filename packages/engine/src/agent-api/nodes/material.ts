@@ -10,7 +10,8 @@ import { SHADOW_FRAGMENT_GLSL, SHADOW_FRAGMENT_WGSL, SPECIAL_SURFACE_VERTEX_GLSL
 import type { AuraAssetRef, AuraColor, AuraCustomMaterialSpec, AuraCustomUniformSpec, AuraEditableMaterialParameters, AuraMaterialCapabilityDiagnostics, AuraMaterialCapabilityInput, AuraMaterialInspectorPanel, AuraMaterialSpec, AuraMaterialVisualQAResult, AuraProceduralTextureSpec, AuraSceneNode, AuraTextureRef, AuraToonMaterialOptions, AuraVec3 } from "../nodes/types.js";
 import { assertAuraCustomMaterialSpec } from "../compiler/customMaterial.js";
 import { certifyCompiledGraphMaterialSpec, isCertifiedGraphSpec } from "../materials/customSpec.js";
-import { CUSTOM_SPEC_ASSERT_KEY, FULL_COLOR_PARSER_KEY, PURE_COLOR_ERROR_CLASS_KEY, assertPureAuraColorOption, parsePureAuraColorLinear } from "../sceneMathCore.js";
+import { CUSTOM_SPEC_ASSERT_KEY, FULL_COLOR_PARSER_KEY, PURE_COLOR_ERROR_CLASS_KEY, assertPureAuraColorOption } from "../sceneMathCore.js";
+import { parsePureAuraColorLinear } from "../linearColorPure.js";
 import { AuraColorParseError, assertAuraColorOption, parseAuraColorLinear, parseAuraColorSrgb } from "../color.js";
 import type { RawMaterialOptions } from "../compiler/rawShader.js";
 import { matcapNodeMaterial, normalNodeMaterial } from "./material.viewNodes.js";
