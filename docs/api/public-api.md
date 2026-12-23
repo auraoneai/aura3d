@@ -16,149 +16,151 @@ pnpm verify:api-docs -- --candidate-plan path/to/candidate-plan.json
 
 | Package | Version | Entrypoint | Export declarations |
 |---|---:|---|---:|
-| `@aura3d/addons` | `6.5.0` | `./dist/index.d.ts` | 162 |
-| `@aura3d/addons/effects/AsciiOutput` | `6.5.0` | `./dist/effects/AsciiOutput.d.ts` | 5 |
-| `@aura3d/addons/effects/OutlineOutput` | `6.5.0` | `./dist/effects/OutlineOutput.d.ts` | 6 |
-| `@aura3d/addons/effects/StereoOutputs` | `6.5.0` | `./dist/effects/StereoOutputs.d.ts` | 9 |
-| `@aura3d/addons/generators/EnvironmentGenerators` | `6.5.0` | `./dist/generators/EnvironmentGenerators.d.ts` | 28 |
-| `@aura3d/addons/objects/MarchingCubes` | `6.5.0` | `./dist/objects/MarchingCubes.d.ts` | 8 |
-| `@aura3d/addons/objects/SpecializedObjects` | `6.5.0` | `./dist/objects/SpecializedObjects.d.ts` | 22 |
-| `@aura3d/addons/renderers/SpatialDOMRenderer` | `6.5.0` | `./dist/renderers/SpatialDOMRenderer.d.ts` | 17 |
-| `@aura3d/addons/renderers/VectorRenderer` | `6.5.0` | `./dist/renderers/VectorRenderer.d.ts` | 17 |
-| `@aura3d/addons/tools/Fracture` | `6.5.0` | `./dist/tools/Fracture.d.ts` | 9 |
-| `@aura3d/addons/tools/Sculptor` | `6.5.0` | `./dist/tools/Sculptor.d.ts` | 12 |
-| `@aura3d/addons/tools/TubePainter` | `6.5.0` | `./dist/tools/TubePainter.d.ts` | 5 |
-| `@aura3d/addons/utils/WorkerPool` | `6.5.0` | `./dist/utils/WorkerPool.d.ts` | 12 |
-| `@aura3d/animation` | `6.5.0` | `./dist/index.d.ts` | 698 |
-| `@aura3d/animation/contracts` | `6.5.0` | `./dist/contracts/index.d.ts` | 6 |
-| `@aura3d/animation/lanes` | `6.5.0` | `./dist/lanes/index.d.ts` | 190 |
-| `@aura3d/animation/pose` | `6.5.0` | `./dist/contracts/pose.d.ts` | 5 |
-| `@aura3d/apps` | `6.5.0` | `./dist/index.d.ts` | 10 |
-| `@aura3d/asset-index` | `6.5.0` | `./dist/index.d.ts` | 99 |
-| `@aura3d/assets` | `6.5.0` | `./dist/browser-index.d.ts, ./dist/index.d.ts` | 914 |
-| `@aura3d/assets/browser` | `6.5.0` | `./dist/browser-index.d.ts` | 640 |
-| `@aura3d/assets/exporters` | `6.5.0` | `./dist/exporters/index.d.ts` | 115 |
-| `@aura3d/assets/gltf-runtime` | `6.5.0` | `./dist/gltf-runtime.d.ts` | 202 |
-| `@aura3d/assets/importers` | `6.5.0` | `./dist/importers.d.ts` | 328 |
-| `@aura3d/assets/object-document` | `6.5.0` | `./dist/ObjectDocument.d.ts` | 5 |
-| `@aura3d/assets/request-policy` | `6.5.0` | `./dist/requestPolicy.d.ts` | 6 |
-| `@aura3d/assets/runtime` | `6.5.0` | `./dist/runtime.d.ts` | 93 |
-| `@aura3d/assets/vite` | `6.5.0` | `./dist/vite/auraDecoders.d.ts` | 27 |
-| `@aura3d/assets/vite-client` | `6.5.0` | `./vite-client.d.ts` | 1 |
-| `@aura3d/audio` | `6.5.0` | `./dist/index.d.ts` | 313 |
-| `@aura3d/cli` | `6.5.0` | `./dist/index.d.ts` | 305 |
-| `@aura3d/controls` | `6.5.0` | `./dist/index.d.ts` | 228 |
-| `@aura3d/core` | `6.5.0` | `./dist/index.d.ts` | 77 |
-| `create-aura3d` | `6.5.0` | `./dist/index.d.ts` | 110 |
-| `@aura3d/debug` | `6.5.0` | `./dist/index.d.ts` | 202 |
-| `@aura3d/debug/helpers` | `6.5.0` | `./dist/helpers.d.ts` | 40 |
-| `@aura3d/ecs` | `6.5.0` | `./dist/index.d.ts` | 76 |
-| `@aura3d/editor-runtime` | `6.5.0` | `./dist/index.d.ts` | 331 |
-| `@aura3d/editor-runtime/viewport-studio` | `6.5.0` | `./dist/ViewportStudio.d.ts` | 52 |
-| `@aura3d/engine` | `6.5.0` | `./dist/engine/public/index.d.ts` | 16869 |
-| `@aura3d/engine/animation` | `6.5.0` | `./dist/animation/index.d.ts` | 698 |
-| `@aura3d/engine/assets` | `6.5.0` | `./dist/assets/browser-index.d.ts, ./dist/assets/index.d.ts` | 914 |
-| `@aura3d/engine/audio` | `6.5.0` | `./dist/audio/index.d.ts` | 313 |
-| `@aura3d/engine/controls` | `6.5.0` | `./dist/controls/index.d.ts` | 228 |
-| `@aura3d/engine/devtools` | `6.5.0` | `./dist/engine/public/devtools.d.ts` | 14520 |
-| `@aura3d/engine/ecs` | `6.5.0` | `./dist/ecs/index.d.ts` | 76 |
-| `@aura3d/engine/editor-runtime` | `6.5.0` | `./dist/editor-runtime/index.d.ts` | 331 |
-| `@aura3d/engine/game` | `6.5.0` | `./dist/game/index.d.ts` | 15486 |
-| `@aura3d/engine/game/art` | `6.5.0` | `./dist/game/art/index.d.ts` | 346 |
-| `@aura3d/engine/game/capture` | `6.5.0` | `./dist/game/capture/index.d.ts` | 14877 |
-| `@aura3d/engine/game/styles.css` | `6.5.0` | `non-code or disabled export` | 0 |
-| `@aura3d/engine/game/util` | `6.5.0` | `./dist/game/util/index.d.ts` | 2 |
-| `@aura3d/engine/geometry-tools` | `6.5.0` | `./dist/engine/public/geometry-tools.d.ts` | 432 |
-| `@aura3d/engine/input` | `6.5.0` | `./dist/input/index.d.ts` | 165 |
-| `@aura3d/engine/lighting` | `6.5.0` | `./dist/rendering/lighting/index.d.ts` | 185 |
-| `@aura3d/engine/math` | `6.5.0` | `./dist/math/index.d.ts` | 203 |
-| `@aura3d/engine/media-node` | `6.5.0` | `./dist/engine/agent-api/media-node.d.ts` | 91 |
-| `@aura3d/engine/physics` | `6.5.0` | `./dist/engine/public/browser-physics.d.ts, ./dist/physics/index.d.ts` | 465 |
-| `@aura3d/engine/physics/solverless` | `6.5.0` | `./dist/physics/solverless.d.ts` | 323 |
-| `@aura3d/engine/physics/world` | `6.5.0` | `./dist/physics/world.d.ts` | 16 |
-| `@aura3d/engine/procedural` | `6.5.0` | `./dist/engine/public/procedural.d.ts` | 82 |
-| `@aura3d/engine/renderer` | `6.5.0` | `./dist/engine/public/renderer.d.ts` | 15204 |
-| `@aura3d/engine/scatter` | `6.5.0` | `./dist/engine/agent-api/nodes/scatter.d.ts` | 13 |
-| `@aura3d/engine/scene` | `6.5.0` | `./dist/scene/index.d.ts` | 236 |
-| `@aura3d/engine/scene/math` | `6.5.0` | `./dist/scene/MathTypes.d.ts` | 36 |
-| `@aura3d/engine/scripting` | `6.5.0` | `./dist/scripting/index.d.ts` | 203 |
-| `@aura3d/engine/sculpt` | `6.5.0` | `./dist/engine/public/sculpt.d.ts` | 82 |
-| `@aura3d/engine/shader-graph-runtime` | `6.5.0` | `./dist/engine/public/shader-graph-runtime.d.ts` | 400 |
-| `@aura3d/engine/v5` | `6.5.0` | `./dist/engine/public/v5.d.ts` | 16045 |
-| `@aura3d/engine/v5/context` | `6.5.0` | `./dist/engine/public/v5-context.d.ts` | 9 |
-| `@aura3d/engine/v5/game` | `6.5.0` | `./dist/game/v5.d.ts` | 15482 |
-| `@aura3d/engine/v5/internal` | `6.5.0` | `./dist/engine/public/v5-internal.d.ts` | 429 |
-| `@aura3d/engine/v5/math/hull` | `6.5.0` | `./dist/math/independent/hull-entry.d.ts` | 11 |
-| `@aura3d/engine/worker` | `6.5.0` | `./dist/engine/public/worker.d.ts` | 91 |
-| `@aura3d/engine/workflows` | `6.5.0` | `./dist/workflows/index.d.ts` | 89 |
-| `@aura3d/input` | `6.5.0` | `./dist/index.d.ts` | 165 |
-| `@aura3d/math` | `6.5.0` | `./dist/index.d.ts` | 203 |
-| `@aura3d/math/three` | `6.5.0` | `./dist/three/index.d.ts` | 107 |
-| `@aura3d/mcp` | `6.5.0` | `./dist/index.d.ts` | 96 |
-| `@aura3d/navigation-recast` | `6.5.0` | `./dist/index.d.ts` | 16 |
-| `@aura3d/physics` | `6.5.0` | `./dist/index.d.ts` | 428 |
-| `@aura3d/physics-rapier` | `6.5.0` | `./dist/index.d.ts` | 40 |
-| `@aura3d/physics-rapier/runtime` | `6.5.0` | `./dist/runtime.d.ts` | 33 |
-| `@aura3d/physics/solverless` | `6.5.0` | `./dist/solverless.d.ts` | 323 |
-| `@aura3d/physics/world` | `6.5.0` | `./dist/world.d.ts` | 16 |
-| `@aura3d/product-studio` | `6.5.0` | `./dist/index.d.ts` | 51 |
-| `@aura3d/react` | `6.5.0` | `./dist/index.d.ts` | 51 |
-| `@aura3d/rendering` | `6.5.0` | `./dist/index.d.ts` | 6472 |
-| `@aura3d/rendering/contracts` | `6.5.0` | `./dist/contracts/index.d.ts` | 261 |
-| `@aura3d/rendering/contracts/atmosphere` | `6.5.0` | `./dist/contracts/atmosphere.d.ts` | 8 |
-| `@aura3d/rendering/contracts/blend` | `6.5.0` | `./dist/contracts/blend.d.ts` | 12 |
-| `@aura3d/rendering/contracts/core` | `6.5.0` | `./dist/contracts/core.d.ts` | 12 |
-| `@aura3d/rendering/contracts/deform` | `6.5.0` | `./dist/contracts/deform.d.ts` | 7 |
-| `@aura3d/rendering/contracts/device` | `6.5.0` | `./dist/contracts/device.d.ts` | 7 |
-| `@aura3d/rendering/contracts/environment` | `6.5.0` | `./dist/contracts/environment.d.ts` | 9 |
-| `@aura3d/rendering/contracts/flags.state` | `6.5.0` | `./dist/contracts/flags.state.d.ts` | 3 |
-| `@aura3d/rendering/contracts/frameGraph` | `6.5.0` | `./dist/contracts/frameGraph.d.ts` | 20 |
-| `@aura3d/rendering/contracts/frameUniforms` | `6.5.0` | `./dist/contracts/frameUniforms.d.ts` | 6 |
-| `@aura3d/rendering/contracts/geometry` | `6.5.0` | `./dist/contracts/geometry.d.ts` | 3 |
-| `@aura3d/rendering/contracts/index` | `6.5.0` | `./dist/contracts/index.d.ts` | 261 |
-| `@aura3d/rendering/contracts/materialLobes` | `6.5.0` | `./dist/contracts/materialLobes.d.ts` | 11 |
-| `@aura3d/rendering/contracts/output` | `6.5.0` | `./dist/contracts/output.d.ts` | 9 |
-| `@aura3d/rendering/contracts/particles` | `6.5.0` | `./dist/contracts/particles.d.ts` | 7 |
-| `@aura3d/rendering/contracts/post` | `6.5.0` | `./dist/contracts/post.d.ts` | 9 |
-| `@aura3d/rendering/contracts/program` | `6.5.0` | `./dist/contracts/program.d.ts` | 34 |
-| `@aura3d/rendering/contracts/quality` | `6.5.0` | `./dist/contracts/quality.d.ts` | 13 |
-| `@aura3d/rendering/contracts/rendererFactory` | `6.5.0` | `./dist/contracts/rendererFactory.d.ts` | 7 |
-| `@aura3d/rendering/contracts/renderItem` | `6.5.0` | `./dist/contracts/renderItem.d.ts` | 5 |
-| `@aura3d/rendering/contracts/renderSource` | `6.5.0` | `./dist/contracts/renderSource.d.ts` | 1 |
-| `@aura3d/rendering/contracts/sampling` | `6.5.0` | `./dist/contracts/sampling.d.ts` | 8 |
-| `@aura3d/rendering/contracts/shaders/CurveModifier` | `6.5.0` | `./dist/contracts/shaders/CurveModifier.d.ts` | 2 |
-| `@aura3d/rendering/contracts/shaders/OutlineCutout` | `6.5.0` | `./dist/contracts/shaders/OutlineCutout.d.ts` | 1 |
-| `@aura3d/rendering/contracts/shaders/PixelSceneOutput` | `6.5.0` | `./dist/contracts/shaders/PixelSceneOutput.d.ts` | 1 |
-| `@aura3d/rendering/contracts/shaders/XRDepth` | `6.5.0` | `./dist/contracts/shaders/XRDepth.d.ts` | 2 |
-| `@aura3d/rendering/contracts/shadows` | `6.5.0` | `./dist/contracts/shadows.d.ts` | 21 |
-| `@aura3d/rendering/contracts/structuralMemo` | `6.5.0` | `./dist/contracts/structuralMemo.d.ts` | 3 |
-| `@aura3d/rendering/contracts/testing/ChunkHarness` | `6.5.0` | `./dist/contracts/testing/ChunkHarness.d.ts` | 2 |
-| `@aura3d/rendering/contracts/textureFormats` | `6.5.0` | `./dist/contracts/textureFormats.d.ts` | 2 |
-| `@aura3d/rendering/contracts/uvSets` | `6.5.0` | `./dist/contracts/uvSets.d.ts` | 3 |
-| `@aura3d/rendering/contracts/velocity` | `6.5.0` | `./dist/contracts/velocity.d.ts` | 9 |
-| `@aura3d/rendering/engine-shaders` | `6.5.0` | `./dist/shaders/engine/index.d.ts` | 11 |
-| `@aura3d/rendering/extension-scalar-atlas` | `6.5.0` | `./dist/extension-scalar-atlas.d.ts` | 7 |
-| `@aura3d/rendering/lanes` | `6.5.0` | `./dist/lanes/index.d.ts` | 1227 |
-| `@aura3d/rendering/lighting` | `6.5.0` | `./dist/lighting/index.d.ts` | 185 |
-| `@aura3d/rendering/neural-pbr-compression` | `6.5.0` | `./dist/materials/NeuralPbrCompression.d.ts` | 59 |
-| `@aura3d/rendering/procedural-soundscape` | `6.5.0` | `./dist/audio/ProceduralSoundscape.d.ts` | 11 |
-| `@aura3d/rendering/production-runtime` | `6.5.0` | `./dist/production-runtime/index.d.ts` | 428 |
-| `@aura3d/rendering/reference` | `6.5.0` | `./dist/reference/index.d.ts` | 119 |
-| `@aura3d/rendering/reflection-surfaces` | `6.5.0` | `./dist/reflection-surfaces.d.ts` | 35 |
-| `@aura3d/rendering/shader-graph` | `6.5.0` | `./dist/program/ShaderGraphCompiler.d.ts` | 38 |
-| `@aura3d/rendering/volumetrics` | `6.5.0` | `./dist/volumetrics.d.ts` | 64 |
-| `@aura3d/rendering/webgpu` | `6.5.0` | `./dist/webgpu.d.ts` | 255 |
-| `@aura3d/rendering/wireframe-edges` | `6.5.0` | `./dist/geometry/WireframeEdges.d.ts` | 3 |
-| `@aura3d/rendering/world` | `6.5.0` | `./dist/world/index.d.ts` | 969 |
-| `@aura3d/scene` | `6.5.0` | `./dist/index.d.ts` | 236 |
-| `@aura3d/scene/math` | `6.5.0` | `./dist/MathTypes.d.ts` | 36 |
-| `@aura3d/scripting` | `6.5.0` | `./dist/index.d.ts` | 203 |
-| `@aura3d/workflows` | `6.5.0` | `./dist/index.d.ts` | 89 |
+| `@aura3d/addons` | `6.5.1` | `./dist/index.d.ts` | 162 |
+| `@aura3d/addons/effects/AsciiOutput` | `6.5.1` | `./dist/effects/AsciiOutput.d.ts` | 5 |
+| `@aura3d/addons/effects/OutlineOutput` | `6.5.1` | `./dist/effects/OutlineOutput.d.ts` | 6 |
+| `@aura3d/addons/effects/StereoOutputs` | `6.5.1` | `./dist/effects/StereoOutputs.d.ts` | 9 |
+| `@aura3d/addons/generators/EnvironmentGenerators` | `6.5.1` | `./dist/generators/EnvironmentGenerators.d.ts` | 28 |
+| `@aura3d/addons/objects/MarchingCubes` | `6.5.1` | `./dist/objects/MarchingCubes.d.ts` | 8 |
+| `@aura3d/addons/objects/SpecializedObjects` | `6.5.1` | `./dist/objects/SpecializedObjects.d.ts` | 22 |
+| `@aura3d/addons/renderers/SpatialDOMRenderer` | `6.5.1` | `./dist/renderers/SpatialDOMRenderer.d.ts` | 17 |
+| `@aura3d/addons/renderers/VectorRenderer` | `6.5.1` | `./dist/renderers/VectorRenderer.d.ts` | 17 |
+| `@aura3d/addons/tools/Fracture` | `6.5.1` | `./dist/tools/Fracture.d.ts` | 9 |
+| `@aura3d/addons/tools/Sculptor` | `6.5.1` | `./dist/tools/Sculptor.d.ts` | 12 |
+| `@aura3d/addons/tools/TubePainter` | `6.5.1` | `./dist/tools/TubePainter.d.ts` | 5 |
+| `@aura3d/addons/utils/WorkerPool` | `6.5.1` | `./dist/utils/WorkerPool.d.ts` | 12 |
+| `@aura3d/animation` | `6.5.1` | `./dist/index.d.ts` | 698 |
+| `@aura3d/animation/asset-runtime` | `6.5.1` | `./dist/asset-runtime.d.ts` | 108 |
+| `@aura3d/animation/contracts` | `6.5.1` | `./dist/contracts/index.d.ts` | 6 |
+| `@aura3d/animation/lanes` | `6.5.1` | `./dist/lanes/index.d.ts` | 190 |
+| `@aura3d/animation/pose` | `6.5.1` | `./dist/contracts/pose.d.ts` | 5 |
+| `@aura3d/apps` | `6.5.1` | `./dist/index.d.ts` | 10 |
+| `@aura3d/asset-index` | `6.5.1` | `./dist/index.d.ts` | 99 |
+| `@aura3d/assets` | `6.5.1` | `./dist/browser-index.d.ts, ./dist/index.d.ts` | 914 |
+| `@aura3d/assets/browser` | `6.5.1` | `./dist/browser-index.d.ts` | 640 |
+| `@aura3d/assets/exporters` | `6.5.1` | `./dist/exporters/index.d.ts` | 115 |
+| `@aura3d/assets/gltf-runtime` | `6.5.1` | `./dist/gltf-runtime.d.ts` | 202 |
+| `@aura3d/assets/importers` | `6.5.1` | `./dist/importers.d.ts` | 328 |
+| `@aura3d/assets/object-document` | `6.5.1` | `./dist/ObjectDocument.d.ts` | 5 |
+| `@aura3d/assets/request-policy` | `6.5.1` | `./dist/requestPolicy.d.ts` | 6 |
+| `@aura3d/assets/runtime` | `6.5.1` | `./dist/runtime.d.ts` | 93 |
+| `@aura3d/assets/vite` | `6.5.1` | `./dist/vite/auraDecoders.d.ts` | 27 |
+| `@aura3d/assets/vite-client` | `6.5.1` | `./vite-client.d.ts` | 1 |
+| `@aura3d/audio` | `6.5.1` | `./dist/index.d.ts` | 313 |
+| `@aura3d/cli` | `6.5.1` | `./dist/index.d.ts` | 305 |
+| `@aura3d/controls` | `6.5.1` | `./dist/index.d.ts` | 228 |
+| `@aura3d/core` | `6.5.1` | `./dist/index.d.ts` | 77 |
+| `create-aura3d` | `6.5.1` | `./dist/index.d.ts` | 110 |
+| `@aura3d/debug` | `6.5.1` | `./dist/index.d.ts` | 202 |
+| `@aura3d/debug/helpers` | `6.5.1` | `./dist/helpers.d.ts` | 40 |
+| `@aura3d/ecs` | `6.5.1` | `./dist/index.d.ts` | 76 |
+| `@aura3d/editor-runtime` | `6.5.1` | `./dist/index.d.ts` | 331 |
+| `@aura3d/editor-runtime/viewport-studio` | `6.5.1` | `./dist/ViewportStudio.d.ts` | 52 |
+| `@aura3d/engine` | `6.5.1` | `./dist/engine/public/index.d.ts` | 16873 |
+| `@aura3d/engine/animation` | `6.5.1` | `./dist/animation/index.d.ts` | 698 |
+| `@aura3d/engine/assets` | `6.5.1` | `./dist/assets/browser-index.d.ts, ./dist/assets/index.d.ts` | 914 |
+| `@aura3d/engine/audio` | `6.5.1` | `./dist/audio/index.d.ts` | 313 |
+| `@aura3d/engine/controls` | `6.5.1` | `./dist/controls/index.d.ts` | 228 |
+| `@aura3d/engine/devtools` | `6.5.1` | `./dist/engine/public/devtools.d.ts` | 14524 |
+| `@aura3d/engine/ecs` | `6.5.1` | `./dist/ecs/index.d.ts` | 76 |
+| `@aura3d/engine/editor-runtime` | `6.5.1` | `./dist/editor-runtime/index.d.ts` | 331 |
+| `@aura3d/engine/game` | `6.5.1` | `./dist/game/index.d.ts` | 15490 |
+| `@aura3d/engine/game/art` | `6.5.1` | `./dist/game/art/index.d.ts` | 346 |
+| `@aura3d/engine/game/capture` | `6.5.1` | `./dist/game/capture/index.d.ts` | 14881 |
+| `@aura3d/engine/game/styles.css` | `6.5.1` | `non-code or disabled export` | 0 |
+| `@aura3d/engine/game/util` | `6.5.1` | `./dist/game/util/index.d.ts` | 2 |
+| `@aura3d/engine/geometry-tools` | `6.5.1` | `./dist/engine/public/geometry-tools.d.ts` | 432 |
+| `@aura3d/engine/input` | `6.5.1` | `./dist/input/index.d.ts` | 165 |
+| `@aura3d/engine/lighting` | `6.5.1` | `./dist/rendering/lighting/index.d.ts` | 185 |
+| `@aura3d/engine/math` | `6.5.1` | `./dist/math/index.d.ts` | 203 |
+| `@aura3d/engine/media-node` | `6.5.1` | `./dist/engine/agent-api/media-node.d.ts` | 91 |
+| `@aura3d/engine/physics` | `6.5.1` | `./dist/engine/public/browser-physics.d.ts, ./dist/physics/index.d.ts` | 465 |
+| `@aura3d/engine/physics/solverless` | `6.5.1` | `./dist/physics/solverless.d.ts` | 323 |
+| `@aura3d/engine/physics/world` | `6.5.1` | `./dist/physics/world.d.ts` | 16 |
+| `@aura3d/engine/procedural` | `6.5.1` | `./dist/engine/public/procedural.d.ts` | 82 |
+| `@aura3d/engine/renderer` | `6.5.1` | `./dist/engine/public/renderer.d.ts` | 15208 |
+| `@aura3d/engine/scatter` | `6.5.1` | `./dist/engine/agent-api/nodes/scatter.d.ts` | 13 |
+| `@aura3d/engine/scene` | `6.5.1` | `./dist/scene/index.d.ts` | 236 |
+| `@aura3d/engine/scene/math` | `6.5.1` | `./dist/scene/MathTypes.d.ts` | 36 |
+| `@aura3d/engine/scripting` | `6.5.1` | `./dist/scripting/index.d.ts` | 203 |
+| `@aura3d/engine/sculpt` | `6.5.1` | `./dist/engine/public/sculpt.d.ts` | 82 |
+| `@aura3d/engine/shader-graph-runtime` | `6.5.1` | `./dist/engine/public/shader-graph-runtime.d.ts` | 400 |
+| `@aura3d/engine/v5` | `6.5.1` | `./dist/engine/public/v5.d.ts` | 16049 |
+| `@aura3d/engine/v5/context` | `6.5.1` | `./dist/engine/public/v5-context.d.ts` | 9 |
+| `@aura3d/engine/v5/game` | `6.5.1` | `./dist/game/v5.d.ts` | 15486 |
+| `@aura3d/engine/v5/internal` | `6.5.1` | `./dist/engine/public/v5-internal.d.ts` | 429 |
+| `@aura3d/engine/v5/math/hull` | `6.5.1` | `./dist/math/independent/hull-entry.d.ts` | 11 |
+| `@aura3d/engine/worker` | `6.5.1` | `./dist/engine/public/worker.d.ts` | 91 |
+| `@aura3d/engine/workflows` | `6.5.1` | `./dist/workflows/index.d.ts` | 89 |
+| `@aura3d/input` | `6.5.1` | `./dist/index.d.ts` | 165 |
+| `@aura3d/math` | `6.5.1` | `./dist/index.d.ts` | 203 |
+| `@aura3d/math/three` | `6.5.1` | `./dist/three/index.d.ts` | 107 |
+| `@aura3d/mcp` | `6.5.1` | `./dist/index.d.ts` | 96 |
+| `@aura3d/navigation-recast` | `6.5.1` | `./dist/index.d.ts` | 16 |
+| `@aura3d/physics` | `6.5.1` | `./dist/index.d.ts` | 428 |
+| `@aura3d/physics-rapier` | `6.5.1` | `./dist/index.d.ts` | 40 |
+| `@aura3d/physics-rapier/runtime` | `6.5.1` | `./dist/runtime.d.ts` | 33 |
+| `@aura3d/physics/solverless` | `6.5.1` | `./dist/solverless.d.ts` | 323 |
+| `@aura3d/physics/world` | `6.5.1` | `./dist/world.d.ts` | 16 |
+| `@aura3d/product-studio` | `6.5.1` | `./dist/index.d.ts` | 51 |
+| `@aura3d/react` | `6.5.1` | `./dist/index.d.ts` | 51 |
+| `@aura3d/rendering` | `6.5.1` | `./dist/index.d.ts` | 6476 |
+| `@aura3d/rendering/asset-runtime` | `6.5.1` | `./dist/asset-runtime.d.ts` | 311 |
+| `@aura3d/rendering/contracts` | `6.5.1` | `./dist/contracts/index.d.ts` | 261 |
+| `@aura3d/rendering/contracts/atmosphere` | `6.5.1` | `./dist/contracts/atmosphere.d.ts` | 8 |
+| `@aura3d/rendering/contracts/blend` | `6.5.1` | `./dist/contracts/blend.d.ts` | 12 |
+| `@aura3d/rendering/contracts/core` | `6.5.1` | `./dist/contracts/core.d.ts` | 12 |
+| `@aura3d/rendering/contracts/deform` | `6.5.1` | `./dist/contracts/deform.d.ts` | 7 |
+| `@aura3d/rendering/contracts/device` | `6.5.1` | `./dist/contracts/device.d.ts` | 7 |
+| `@aura3d/rendering/contracts/environment` | `6.5.1` | `./dist/contracts/environment.d.ts` | 9 |
+| `@aura3d/rendering/contracts/flags.state` | `6.5.1` | `./dist/contracts/flags.state.d.ts` | 3 |
+| `@aura3d/rendering/contracts/frameGraph` | `6.5.1` | `./dist/contracts/frameGraph.d.ts` | 20 |
+| `@aura3d/rendering/contracts/frameUniforms` | `6.5.1` | `./dist/contracts/frameUniforms.d.ts` | 6 |
+| `@aura3d/rendering/contracts/geometry` | `6.5.1` | `./dist/contracts/geometry.d.ts` | 3 |
+| `@aura3d/rendering/contracts/index` | `6.5.1` | `./dist/contracts/index.d.ts` | 261 |
+| `@aura3d/rendering/contracts/materialLobes` | `6.5.1` | `./dist/contracts/materialLobes.d.ts` | 11 |
+| `@aura3d/rendering/contracts/output` | `6.5.1` | `./dist/contracts/output.d.ts` | 9 |
+| `@aura3d/rendering/contracts/particles` | `6.5.1` | `./dist/contracts/particles.d.ts` | 7 |
+| `@aura3d/rendering/contracts/post` | `6.5.1` | `./dist/contracts/post.d.ts` | 9 |
+| `@aura3d/rendering/contracts/program` | `6.5.1` | `./dist/contracts/program.d.ts` | 34 |
+| `@aura3d/rendering/contracts/quality` | `6.5.1` | `./dist/contracts/quality.d.ts` | 13 |
+| `@aura3d/rendering/contracts/rendererFactory` | `6.5.1` | `./dist/contracts/rendererFactory.d.ts` | 7 |
+| `@aura3d/rendering/contracts/renderItem` | `6.5.1` | `./dist/contracts/renderItem.d.ts` | 5 |
+| `@aura3d/rendering/contracts/renderSource` | `6.5.1` | `./dist/contracts/renderSource.d.ts` | 1 |
+| `@aura3d/rendering/contracts/sampling` | `6.5.1` | `./dist/contracts/sampling.d.ts` | 8 |
+| `@aura3d/rendering/contracts/shaders/CurveModifier` | `6.5.1` | `./dist/contracts/shaders/CurveModifier.d.ts` | 2 |
+| `@aura3d/rendering/contracts/shaders/OutlineCutout` | `6.5.1` | `./dist/contracts/shaders/OutlineCutout.d.ts` | 1 |
+| `@aura3d/rendering/contracts/shaders/PixelSceneOutput` | `6.5.1` | `./dist/contracts/shaders/PixelSceneOutput.d.ts` | 1 |
+| `@aura3d/rendering/contracts/shaders/XRDepth` | `6.5.1` | `./dist/contracts/shaders/XRDepth.d.ts` | 2 |
+| `@aura3d/rendering/contracts/shadows` | `6.5.1` | `./dist/contracts/shadows.d.ts` | 21 |
+| `@aura3d/rendering/contracts/structuralMemo` | `6.5.1` | `./dist/contracts/structuralMemo.d.ts` | 3 |
+| `@aura3d/rendering/contracts/testing/ChunkHarness` | `6.5.1` | `./dist/contracts/testing/ChunkHarness.d.ts` | 2 |
+| `@aura3d/rendering/contracts/textureFormats` | `6.5.1` | `./dist/contracts/textureFormats.d.ts` | 2 |
+| `@aura3d/rendering/contracts/uvSets` | `6.5.1` | `./dist/contracts/uvSets.d.ts` | 3 |
+| `@aura3d/rendering/contracts/velocity` | `6.5.1` | `./dist/contracts/velocity.d.ts` | 9 |
+| `@aura3d/rendering/engine-shaders` | `6.5.1` | `./dist/shaders/engine/index.d.ts` | 11 |
+| `@aura3d/rendering/extension-scalar-atlas` | `6.5.1` | `./dist/extension-scalar-atlas.d.ts` | 7 |
+| `@aura3d/rendering/lanes` | `6.5.1` | `./dist/lanes/index.d.ts` | 1228 |
+| `@aura3d/rendering/lighting` | `6.5.1` | `./dist/lighting/index.d.ts` | 185 |
+| `@aura3d/rendering/neural-pbr-compression` | `6.5.1` | `./dist/materials/NeuralPbrCompression.d.ts` | 59 |
+| `@aura3d/rendering/procedural-soundscape` | `6.5.1` | `./dist/audio/ProceduralSoundscape.d.ts` | 11 |
+| `@aura3d/rendering/production-runtime` | `6.5.1` | `./dist/production-runtime/index.d.ts` | 428 |
+| `@aura3d/rendering/reference` | `6.5.1` | `./dist/reference/index.d.ts` | 119 |
+| `@aura3d/rendering/reflection-surfaces` | `6.5.1` | `./dist/reflection-surfaces.d.ts` | 35 |
+| `@aura3d/rendering/shader-graph` | `6.5.1` | `./dist/program/ShaderGraphCompiler.d.ts` | 38 |
+| `@aura3d/rendering/volumetrics` | `6.5.1` | `./dist/volumetrics.d.ts` | 64 |
+| `@aura3d/rendering/webgpu` | `6.5.1` | `./dist/webgpu.d.ts` | 255 |
+| `@aura3d/rendering/wireframe-edges` | `6.5.1` | `./dist/geometry/WireframeEdges.d.ts` | 3 |
+| `@aura3d/rendering/world` | `6.5.1` | `./dist/world/index.d.ts` | 970 |
+| `@aura3d/scene` | `6.5.1` | `./dist/index.d.ts` | 236 |
+| `@aura3d/scene/math` | `6.5.1` | `./dist/MathTypes.d.ts` | 36 |
+| `@aura3d/scripting` | `6.5.1` | `./dist/index.d.ts` | 203 |
+| `@aura3d/workflows` | `6.5.1` | `./dist/index.d.ts` | 89 |
 
 ## @aura3d/addons
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/addons@6.5.0#contents-sha256=ae3a069f4144c2330f56106b24784ce40c833f5c482f62c6e27f5484c8650694`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/addons@6.5.1#contents-sha256=f6756f5746e2c8d498b7c8f4afd4086bafeb14e25961ccd8e1ab91f1f3811775`
 
 ### Export conditions
 
@@ -1762,8 +1764,8 @@ export declare function installWorkerPoolHandler<Task, Result>(port: WorkerPoolH
 
 ## @aura3d/addons/effects/AsciiOutput
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/addons@6.5.0#contents-sha256=ae3a069f4144c2330f56106b24784ce40c833f5c482f62c6e27f5484c8650694`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/addons@6.5.1#contents-sha256=f6756f5746e2c8d498b7c8f4afd4086bafeb14e25961ccd8e1ab91f1f3811775`
 
 ### Export conditions
 
@@ -1844,8 +1846,8 @@ export declare class AsciiOutput {
 
 ## @aura3d/addons/effects/OutlineOutput
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/addons@6.5.0#contents-sha256=ae3a069f4144c2330f56106b24784ce40c833f5c482f62c6e27f5484c8650694`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/addons@6.5.1#contents-sha256=f6756f5746e2c8d498b7c8f4afd4086bafeb14e25961ccd8e1ab91f1f3811775`
 
 ### Export conditions
 
@@ -1952,8 +1954,8 @@ export declare function writeOutlineVertices(item: RenderItem, output: VertexBuf
 
 ## @aura3d/addons/effects/StereoOutputs
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/addons@6.5.0#contents-sha256=ae3a069f4144c2330f56106b24784ce40c833f5c482f62c6e27f5484c8650694`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/addons@6.5.1#contents-sha256=f6756f5746e2c8d498b7c8f4afd4086bafeb14e25961ccd8e1ab91f1f3811775`
 
 ### Export conditions
 
@@ -2090,8 +2092,8 @@ export declare class StereoOutput {
 
 ## @aura3d/addons/generators/EnvironmentGenerators
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/addons@6.5.0#contents-sha256=ae3a069f4144c2330f56106b24784ce40c833f5c482f62c6e27f5484c8650694`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/addons@6.5.1#contents-sha256=f6756f5746e2c8d498b7c8f4afd4086bafeb14e25961ccd8e1ab91f1f3811775`
 
 ### Export conditions
 
@@ -2298,8 +2300,8 @@ export {};
 
 ## @aura3d/addons/objects/MarchingCubes
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/addons@6.5.0#contents-sha256=ae3a069f4144c2330f56106b24784ce40c833f5c482f62c6e27f5484c8650694`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/addons@6.5.1#contents-sha256=f6756f5746e2c8d498b7c8f4afd4086bafeb14e25961ccd8e1ab91f1f3811775`
 
 ### Export conditions
 
@@ -2411,8 +2413,8 @@ export declare function createMarchingCubes(options: MarchingCubesOptions): Marc
 
 ## @aura3d/addons/objects/SpecializedObjects
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/addons@6.5.0#contents-sha256=ae3a069f4144c2330f56106b24784ce40c833f5c482f62c6e27f5484c8650694`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/addons@6.5.1#contents-sha256=f6756f5746e2c8d498b7c8f4afd4086bafeb14e25961ccd8e1ab91f1f3811775`
 
 ### Export conditions
 
@@ -2620,8 +2622,8 @@ export {};
 
 ## @aura3d/addons/renderers/SpatialDOMRenderer
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/addons@6.5.0#contents-sha256=ae3a069f4144c2330f56106b24784ce40c833f5c482f62c6e27f5484c8650694`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/addons@6.5.1#contents-sha256=f6756f5746e2c8d498b7c8f4afd4086bafeb14e25961ccd8e1ab91f1f3811775`
 
 ### Export conditions
 
@@ -2803,8 +2805,8 @@ export declare class HTMLMesh {
 
 ## @aura3d/addons/renderers/VectorRenderer
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/addons@6.5.0#contents-sha256=ae3a069f4144c2330f56106b24784ce40c833f5c482f62c6e27f5484c8650694`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/addons@6.5.1#contents-sha256=f6756f5746e2c8d498b7c8f4afd4086bafeb14e25961ccd8e1ab91f1f3811775`
 
 ### Export conditions
 
@@ -2974,8 +2976,8 @@ export {};
 
 ## @aura3d/addons/tools/Fracture
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/addons@6.5.0#contents-sha256=ae3a069f4144c2330f56106b24784ce40c833f5c482f62c6e27f5484c8650694`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/addons@6.5.1#contents-sha256=f6756f5746e2c8d498b7c8f4afd4086bafeb14e25961ccd8e1ab91f1f3811775`
 
 ### Export conditions
 
@@ -3098,8 +3100,8 @@ export declare function fractureConvex(input: ConvexFractureInput, options?: Con
 
 ## @aura3d/addons/tools/Sculptor
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/addons@6.5.0#contents-sha256=ae3a069f4144c2330f56106b24784ce40c833f5c482f62c6e27f5484c8650694`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/addons@6.5.1#contents-sha256=f6756f5746e2c8d498b7c8f4afd4086bafeb14e25961ccd8e1ab91f1f3811775`
 
 ### Export conditions
 
@@ -3266,8 +3268,8 @@ export declare class SculptController {
 
 ## @aura3d/addons/tools/TubePainter
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/addons@6.5.0#contents-sha256=ae3a069f4144c2330f56106b24784ce40c833f5c482f62c6e27f5484c8650694`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/addons@6.5.1#contents-sha256=f6756f5746e2c8d498b7c8f4afd4086bafeb14e25961ccd8e1ab91f1f3811775`
 
 ### Export conditions
 
@@ -3349,8 +3351,8 @@ export declare class TubePainter {
 
 ## @aura3d/addons/utils/WorkerPool
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/addons@6.5.0#contents-sha256=ae3a069f4144c2330f56106b24784ce40c833f5c482f62c6e27f5484c8650694`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/addons@6.5.1#contents-sha256=f6756f5746e2c8d498b7c8f4afd4086bafeb14e25961ccd8e1ab91f1f3811775`
 
 ### Export conditions
 
@@ -3459,8 +3461,8 @@ export declare function installWorkerPoolHandler<Task, Result>(port: WorkerPoolH
 
 ## @aura3d/animation
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/animation@6.5.0#contents-sha256=f75118424100c62efbf8f28160179603ea022c7d0abad77fa63cb8d685b76994`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/animation@6.5.1#contents-sha256=741e1d4d21e52129fb7788cca5103d9bef25ab00da227a74017d9621fa4ca9c6`
 
 ### Export conditions
 
@@ -10394,10 +10396,1749 @@ export declare class ArkitFaceRigController {
 //# sourceMappingURL=ArkitFaceRig.d.ts.map
 ```
 
+## @aura3d/animation/asset-runtime
+
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/animation@6.5.1#contents-sha256=741e1d4d21e52129fb7788cca5103d9bef25ab00da227a74017d9621fa4ca9c6`
+
+### Export conditions
+
+- `types`: `./dist/asset-runtime.d.ts`
+- `import`: `./dist/asset-runtime.js`
+
+### `./dist/asset-runtime.d.ts`
+
+```ts
+/**
+ * What `@aura3d/assets` needs from this package at run time: clips, tracks, mixers, skeletons and foot IK.
+ *
+ * The package root also loads motion matching, facial rigs, procedural gaits and the rest. An app that imports both
+ * `@aura3d/engine`, which ships its own copy, and `@aura3d/assets` made its bundler parse all of that twice. These are
+ * the same modules the root re-exports. Keep it to what `@aura3d/assets` imports, and leave the pose mixer to `./lanes`: in
+ * this file it would join every bundle that uses a clip.
+ */
+export { AnimationAction } from "./AnimationAction.js";
+export { AnimationClip } from "./AnimationClip.js";
+export { AnimationLayer } from "./AnimationLayer.js";
+export { AnimationMixer } from "./AnimationMixer.js";
+export { AnimationTrack, BooleanKeyframeTrack, ColorKeyframeTrack, NumberKeyframeTrack, QuaternionKeyframeTrack, StringKeyframeTrack, VectorKeyframeTrack } from "./AnimationTrack.js";
+export { createFootIkRig } from "./FootIk.js";
+export { solveTwoBoneIk } from "./IK.js";
+export { normalizeQuat, slerpQuat } from "./Keyframe.js";
+export { consumeRootMotion, extractRootMotion } from "./RootMotion.js";
+export { Skeleton } from "./Skeleton.js";
+//# sourceMappingURL=asset-runtime.d.ts.map
+```
+
+### `./dist/AnimationAction.d.ts`
+
+```ts
+import { AnimationClip } from "./AnimationClip.js";
+import { type AnimationEvent } from "./AnimationEvents.js";
+import type { AnimationCurveEndings } from "./Keyframe.js";
+import { type AnimationActionRoot } from "./actionOwnership.js";
+import type { AnimationMixer } from "./AnimationMixer.js";
+export type LoopMode = "once" | "repeat" | "pingpong";
+/**
+ * How an action's sampled values combine with the other actions on the same target.
+ * `normal` blends by weight; `additive` adds `value * weight` on top of the blended base, so the
+ * clip should hold offsets from a reference pose (see `makeClipAdditive`).
+ *
+ * @example
+ * import { type AnimationBlendMode } from "@aura3d/engine/animation";
+ *
+ * const mode: AnimationBlendMode = "additive";
+ */
+export type AnimationBlendMode = "normal" | "additive";
+export type AnimationActionSnapshot = {
+    readonly clipName: string;
+    readonly duration: number;
+    readonly time: number;
+    readonly weight: number;
+    readonly timeScale: number;
+    readonly playing: boolean;
+    readonly paused: boolean;
+    readonly loopMode: LoopMode;
+    /**
+     * Playback details are included for inspection. Use `serialize()` rather than
+     * `snapshot()` when the result must be restored: serialization also verifies
+     * and records the complete clip identity.
+     */
+    readonly state?: {
+        readonly version: 1;
+        readonly clipIdentity?: string;
+        /** `null` represents unlimited repetitions in JSON. */
+        readonly repetitions: number | null;
+        readonly clampWhenFinished: boolean;
+        readonly maxEventCatchUp: number;
+        readonly pingPongForward: boolean;
+        readonly loopsCompleted: number;
+        readonly fade: {
+            readonly duration: number;
+            readonly elapsed: number;
+            readonly startWeight: number;
+            readonly targetWeight: number;
+        } | null;
+        readonly warp: {
+            readonly duration: number;
+            readonly elapsed: number;
+            readonly from: number;
+            readonly to: number;
+        } | null;
+        readonly lastPlaybackDelta: number;
+        readonly signals: {
+            readonly loopDelta: number;
+            readonly finishedDirection: -1 | 0 | 1;
+            /** `null` represents an unrepresentably large event overflow. */
+            readonly eventOverflow: number | null;
+        };
+        /**
+         * Fade-in / fade-out, enable, blend-mode, scheduled-start and curve-ending state. Present only
+         * when at least one of them differs from its default, so snapshots of actions that never use
+         * these features are unchanged.
+         */
+        readonly blend?: {
+            readonly enabled: boolean;
+            readonly blendMode: AnimationBlendMode;
+            readonly fade: {
+                readonly duration: number;
+                readonly elapsed: number;
+                readonly from: number;
+                readonly to: number;
+            } | null;
+            readonly startDelay: number;
+            /** `null` stands for "not set". */
+            readonly zeroSlopeAtStart: boolean | null;
+            readonly zeroSlopeAtEnd: boolean | null;
+        };
+    };
+    /** Optional derived field used by the glTF binding; it is not an enabled flag. */
+    readonly active?: boolean;
+};
+/**
+ * Playback signals an {@link AnimationAction} produced during `update` and that
+ * the owning {@link AnimationMixer} drains to fire its `loop`/`finished`
+ * events (three's `AnimationMixer` event contract). `loopDelta` is signed by
+ * playback direction; `finishedDirection` is `0` while the action still runs.
+ */
+export type AnimationActionPlaybackSignals = {
+    readonly loopDelta: number;
+    readonly finishedDirection: -1 | 0 | 1;
+    /** Marker occurrences omitted because the per-update catch-up limit was reached. */
+    readonly eventOverflow: number;
+};
+type WarpSegment = {
+    readonly distance: number;
+    readonly duration: number;
+    readonly elapsed: number;
+    readonly from: number;
+    readonly to: number;
+    readonly inWarp: boolean;
+};
+export declare class AnimationAction {
+    readonly clip: AnimationClip;
+    time: number;
+    weight: number;
+    /**
+     * Signed playback-rate multiplier. Negative values play the clip backwards —
+     * three's `action.timeScale = -1` semantics (SA-01). Repeat loops wrap at the
+     * start boundary, `once` finishes at time 0 with direction `-1`, and pingpong
+     * bounces at both ends.
+     */
+    timeScale: number;
+    loopMode: LoopMode;
+    /**
+     * Number of clip wraps the action performs before finishing (three's
+     * `action.repetitions`). `Infinity` loops forever; `once` mode always
+     * finishes after a single pass regardless of this value.
+     */
+    repetitions: number;
+    /**
+     * When `true` (three's `clampWhenFinished`), finishing pauses the action with
+     * `time` clamped to the boundary it crossed instead of stopping it, so the
+     * last evaluated pose persists for blending.
+     */
+    clampWhenFinished: boolean;
+    playing: boolean;
+    paused: boolean;
+    /** Maximum marker callbacks produced by one update. Excess is reported in playback signals. */
+    maxEventCatchUp: number;
+    /** Signed unwrapped clip-time distance actually traveled by the last update. */
+    lastPlaybackDelta: number;
+    private pingPongForward;
+    private loopsCompleted;
+    private signalLoopDelta;
+    private signalFinishedDirection;
+    private signalEventOverflow;
+    private fadeDuration;
+    private fadeElapsed;
+    private fadeStartWeight;
+    private fadeTargetWeight;
+    private warpState;
+    /**
+     * When `false` the action contributes nothing and its playhead does not advance. A completed
+     * `fadeOut` sets it to `false`; `fadeIn`, `reset` and `setEffectiveWeight` leave or set it `true`.
+     *
+     * @example
+     * import { AnimationAction } from "@aura3d/engine/animation";
+     *
+     * declare const action: AnimationAction;
+     * action.enabled = false; // mute without losing the playhead
+     */
+    enabled: boolean;
+    /**
+     * `normal` blends this action by weight with the others; `additive` adds it on top of them.
+     *
+     * @example
+     * import { AnimationClip, AnimationMixer, makeClipAdditive } from "@aura3d/engine/animation";
+     *
+     * declare const mixer: AnimationMixer;
+     * declare const leanClip: AnimationClip;
+     * const lean = mixer.clipAction(makeClipAdditive(leanClip));
+     * lean.blendMode = "additive";
+     */
+    blendMode: AnimationBlendMode;
+    /**
+     * Flatten `smooth` tracks at the clip start. Left unset, the mixer samples every loop with the
+     * plain endpoint slopes. Setting either flag turns on per-loop endings: flat (`true`) or zero
+     * curvature (`false`) where the clip really starts or ends, continuous across a repeat seam,
+     * and flat at both ends in ping-pong. The flag left unset then counts as `true`.
+     *
+     * @example
+     * import { AnimationAction } from "@aura3d/engine/animation";
+     *
+     * declare const action: AnimationAction;
+     * action.zeroSlopeAtStart = true;
+     * action.zeroSlopeAtEnd = true;
+     */
+    zeroSlopeAtStart: boolean | undefined;
+    /**
+     * Flatten `smooth` tracks at the clip end. See {@link AnimationAction.zeroSlopeAtStart}.
+     *
+     * @example
+     * import { AnimationAction } from "@aura3d/engine/animation";
+     *
+     * declare const action: AnimationAction;
+     * action.setLoop("once").zeroSlopeAtEnd = true;
+     */
+    zeroSlopeAtEnd: boolean | undefined;
+    private fadeFactor;
+    private weightFade;
+    private startDelay;
+    constructor(clip: AnimationClip);
+    /**
+     * Ramps the effective weight from 0 to `weight` over `duration` seconds and enables the action.
+     * `weight` itself is not changed. Call `play()` as well: a fade only advances while playing.
+     *
+     * @example
+     * import { AnimationClip, AnimationMixer } from "@aura3d/engine/animation";
+     *
+     * declare const mixer: AnimationMixer;
+     * declare const walkClip: AnimationClip;
+     * mixer.clipAction(walkClip).reset().fadeIn(0.3).play();
+     */
+    fadeIn(duration: number): this;
+    /**
+     * Ramps the effective weight from `weight` to 0 over `duration` seconds, then disables the
+     * action (`enabled = false`) so it stops advancing.
+     *
+     * @example
+     * import { AnimationAction } from "@aura3d/engine/animation";
+     *
+     * declare const idle: AnimationAction;
+     * idle.fadeOut(0.3);
+     */
+    fadeOut(duration: number): this;
+    /**
+     * Fades this action in while `fadeOutAction` fades out over the same `duration`, so the two
+     * effective weights always sum to the pair's nominal weight. With `warp` the two playback rates
+     * are also blended, so clips of different length stay in step (the outgoing clip ends at the
+     * incoming clip's pace, the incoming clip starts at the outgoing clip's pace).
+     *
+     * @example
+     * import { AnimationAction } from "@aura3d/engine/animation";
+     *
+     * declare const run: AnimationAction;
+     * declare const walk: AnimationAction;
+     * run.reset().play().crossFadeFrom(walk, 0.4, true);
+     */
+    crossFadeFrom(fadeOutAction: AnimationAction, duration: number, warp?: boolean): this;
+    /**
+     * Fades this action out while `fadeInAction` fades in. See {@link AnimationAction.crossFadeFrom}.
+     *
+     * @example
+     * import { AnimationAction } from "@aura3d/engine/animation";
+     *
+     * declare const walk: AnimationAction;
+     * declare const run: AnimationAction;
+     * walk.crossFadeTo(run.reset().play(), 0.4);
+     */
+    crossFadeTo(fadeInAction: AnimationAction, duration: number, warp?: boolean): this;
+    /**
+     * Cancels a running `fadeIn`, `fadeOut` or `fadeTo`. The effective weight returns to `weight`.
+     *
+     * @example
+     * import { AnimationAction } from "@aura3d/engine/animation";
+     *
+     * declare const action: AnimationAction;
+     * action.stopFading();
+     */
+    stopFading(): this;
+    /**
+     * Cancels a running `warp` or `halt`. Playback continues at `timeScale`.
+     *
+     * @example
+     * import { AnimationAction } from "@aura3d/engine/animation";
+     *
+     * declare const action: AnimationAction;
+     * action.stopWarping();
+     */
+    stopWarping(): this;
+    /**
+     * Decelerates the action from its current rate to a standstill over `duration` seconds, then
+     * pauses it with `timeScale` 0. To resume, set a time scale and call `play()`.
+     *
+     * @example
+     * import { AnimationAction } from "@aura3d/engine/animation";
+     *
+     * declare const action: AnimationAction;
+     * action.halt(0.5);
+     */
+    halt(duration: number): this;
+    /**
+     * Sets `timeScale` so one pass of the clip takes `seconds`, and cancels any warp.
+     *
+     * @example
+     * import { AnimationAction } from "@aura3d/engine/animation";
+     *
+     * declare const action: AnimationAction;
+     * action.setDuration(2); // a 1 s clip now plays at half speed
+     */
+    setDuration(seconds: number): this;
+    /**
+     * Copies the playhead and rate of `other` and cancels any warp, so two actions run in step.
+     *
+     * @example
+     * import { AnimationAction } from "@aura3d/engine/animation";
+     *
+     * declare const upperBody: AnimationAction;
+     * declare const lowerBody: AnimationAction;
+     * upperBody.syncWith(lowerBody);
+     */
+    syncWith(other: AnimationAction): this;
+    /**
+     * Delays the start. With a mixer, `time` is a mixer time (`mixer.time`); without one it is a
+     * delay in seconds from now. Until then the action holds its first frame at its weight.
+     *
+     * @example
+     * import { AnimationClip, AnimationMixer } from "@aura3d/engine/animation";
+     *
+     * declare const mixer: AnimationMixer;
+     * declare const waveClip: AnimationClip;
+     * mixer.clipAction(waveClip).startAt(mixer.time + 0.5).play();
+     */
+    startAt(time: number): this;
+    /**
+     * Sets `weight`, enables the action and cancels any fade, so the effective weight is exactly
+     * `weight` from now on.
+     *
+     * @example
+     * import { AnimationAction } from "@aura3d/engine/animation";
+     *
+     * declare const action: AnimationAction;
+     * action.setEffectiveWeight(0.25);
+     */
+    setEffectiveWeight(weight: number): this;
+    /**
+     * The weight the mixer blends with: `weight` scaled by a running fade, or 0 when disabled.
+     *
+     * @example
+     * import { AnimationAction } from "@aura3d/engine/animation";
+     *
+     * declare const action: AnimationAction;
+     * const share = action.getEffectiveWeight();
+     */
+    getEffectiveWeight(): number;
+    /**
+     * Sets `timeScale` and cancels any warp.
+     *
+     * @example
+     * import { AnimationAction } from "@aura3d/engine/animation";
+     *
+     * declare const action: AnimationAction;
+     * action.setEffectiveTimeScale(0.5);
+     */
+    setEffectiveTimeScale(timeScale: number): this;
+    /**
+     * The rate the playhead moves at right now: 0 when paused, the interpolated rate during a warp,
+     * otherwise `timeScale`.
+     *
+     * @example
+     * import { AnimationAction } from "@aura3d/engine/animation";
+     *
+     * declare const action: AnimationAction;
+     * const rate = action.getEffectiveTimeScale();
+     */
+    getEffectiveTimeScale(): number;
+    /**
+     * True while the playhead is advancing: playing, enabled, not paused, not waiting on `startAt`
+     * and with a non-zero rate.
+     *
+     * @example
+     * import { AnimationAction } from "@aura3d/engine/animation";
+     *
+     * declare const action: AnimationAction;
+     * if (!action.isRunning()) action.play();
+     */
+    isRunning(): boolean;
+    /**
+     * True once `play()` has been called and until the action stops or finishes without clamping.
+     *
+     * @example
+     * import { AnimationAction } from "@aura3d/engine/animation";
+     *
+     * declare const action: AnimationAction;
+     * const active = action.isScheduled();
+     */
+    isScheduled(): boolean;
+    /**
+     * The mixer this action was created by or added to, if any.
+     *
+     * @example
+     * import { AnimationAction } from "@aura3d/engine/animation";
+     *
+     * declare const action: AnimationAction;
+     * action.getMixer()?.stopAllAction();
+     */
+    getMixer(): AnimationMixer | undefined;
+    /**
+     * The clip this action plays.
+     *
+     * @example
+     * import { AnimationAction } from "@aura3d/engine/animation";
+     *
+     * declare const action: AnimationAction;
+     * const seconds = action.getClip().duration;
+     */
+    getClip(): AnimationClip;
+    /**
+     * The object or object group this action writes to: the root passed to
+     * `mixer.clipAction(clip, root)`, else the mixer's root.
+     *
+     * @example
+     * import { AnimationClip, AnimationMixer } from "@aura3d/engine/animation";
+     *
+     * declare const mixer: AnimationMixer;
+     * declare const waveClip: AnimationClip;
+     * declare const armNode: { name: string };
+     * const arm = mixer.clipAction(waveClip, armNode).getRoot();
+     */
+    getRoot(): AnimationActionRoot | undefined;
+    /**
+     * Endpoint shapes for `smooth` tracks in the current loop, or `undefined` when neither
+     * `zeroSlopeAtStart` nor `zeroSlopeAtEnd` is set. Pass the result to `track.sample(time, endings)`.
+     *
+     * @example
+     * import { AnimationAction, AnimationTrack } from "@aura3d/engine/animation";
+     *
+     * declare const track: AnimationTrack<number>;
+     * declare const action: AnimationAction;
+     * const value = track.sample(action.time, action.getCurveEndings());
+     */
+    getCurveEndings(): AnimationCurveEndings | undefined;
+    private currentRate;
+    private scheduleWeightFade;
+    play(): this;
+    pause(): this;
+    stop(): this;
+    setWeight(weight: number): this;
+    setTimeScale(timeScale: number): this;
+    /**
+     * three's `setLoop(mode, repetitions)`: sets the wrap mode and, when
+     * provided, how many boundary crossings the action performs before emitting
+     * `finished`. `once` ignores `repetitions` (a single pass by definition);
+     * `repeat`/`pingpong` default to `Infinity`.
+     */
+    setLoop(loopMode: LoopMode, repetitions?: number): this;
+    reset(): this;
+    /** Copy the phase and reflected direction of another action, optionally scaling its phase. */
+    synchronizePlayback(other: AnimationAction, normalized?: boolean): this;
+    seek(time: number): this;
+    fadeTo(weight: number, duration: number): this;
+    /** Linearly interpolate the signed playback rate over unpaused mixer time. */
+    warp(startTimeScale: number, endTimeScale: number, duration: number): this;
+    /** @internal Convert travel through a monotonic linear-rate segment to mixer time. */
+    static consumedWarpDuration(segment: Pick<WarpSegment, "distance" | "duration" | "from" | "to">, travelled: number): number;
+    /**
+     * Advances playback by `delta` seconds scaled by `timeScale` (signed — a
+     * negative product reverses the playhead) and returns the clip marker events
+     * crossed. Loop boundaries the action wraps across are recorded for the
+     * mixer to consume via {@link consumePlaybackSignals}; when `repetitions` is
+     * exhausted or a `once` action reaches its end boundary the action finishes:
+     * with `clampWhenFinished` it pauses clamped to that boundary (the last pose
+     * keeps blending), otherwise it stops.
+     */
+    update(delta: number): readonly AnimationEvent[];
+    private step;
+    /** @internal Integrate monotonic parts separately so a rate reversal retains marker crossings. */
+    static warpSegments(delta: number, warp: {
+        readonly duration: number;
+        readonly elapsed: number;
+        readonly from: number;
+        readonly to: number;
+    }): WarpSegment[];
+    private advancePlayback;
+    /**
+     * Drains the `loop`/`finished` signals accumulated by the last `update`. The
+     * owning {@link AnimationMixer} calls this once per update per action; direct
+     * `AnimationAction` users may drain it themselves to observe the same
+     * transitions without a mixer.
+     */
+    consumePlaybackSignals(): AnimationActionPlaybackSignals;
+    private finish;
+    snapshot(): AnimationActionSnapshot;
+    /**
+     * Capture a JSON-safe, restorable action state. The identity covers the full
+     * clip, including keyframes, interpolation and event payloads; custom clip
+     * implementations and non-JSON event payloads cannot be silently dropped.
+     */
+    serialize(): AnimationActionSnapshot;
+    /**
+     * Restore in place without calling `play()`, emitting events, or applying a
+     * pose. Pre-versioned snapshots retain their fields but start with unlimited
+     * repetitions, forward reflection, no transition and no pending signals.
+     */
+    restore(snapshot: AnimationActionSnapshot): this;
+}
+export {};
+//# sourceMappingURL=AnimationAction.d.ts.map
+```
+
+### `./dist/AnimationClip.d.ts`
+
+```ts
+import type { AnimationEventMarker } from "./AnimationEvents.js";
+import { AnimationTrack, type SerializedAnimationTrack } from "./AnimationTrack.js";
+import { type MorphTargetSequenceEntry } from "./clipHelpers.js";
+export type AnimationClipDescriptor = {
+    readonly name: string;
+    readonly duration?: number;
+    readonly tracks: readonly AnimationTrack[];
+    readonly events?: readonly AnimationEventMarker[];
+};
+export type SerializedAnimationClip = {
+    readonly name: string;
+    readonly duration: number;
+    readonly tracks: readonly SerializedAnimationTrack[];
+    readonly events: readonly AnimationEventMarker[];
+};
+export declare class AnimationClip {
+    readonly name: string;
+    readonly tracks: readonly AnimationTrack[];
+    readonly events: readonly AnimationEventMarker[];
+    readonly duration: number;
+    constructor(descriptor: AnimationClipDescriptor);
+    toJSON(): SerializedAnimationClip;
+    /**
+     * A copy that shares no track data with this clip.
+     *
+     * @example
+     * import { AnimationClip } from "@aura3d/engine/animation";
+     *
+     * declare const clip: AnimationClip;
+     * const copy = clip.clone();
+     */
+    clone(): AnimationClip;
+    /**
+     * A clip without the keyframes that do not change its curves.
+     *
+     * @example
+     * import { AnimationClip } from "@aura3d/engine/animation";
+     *
+     * declare const clip: AnimationClip;
+     * const lean = clip.optimize();
+     */
+    optimize(): AnimationClip;
+    /**
+     * True when every track can be sampled.
+     *
+     * @example
+     * import { AnimationClip } from "@aura3d/engine/animation";
+     *
+     * declare const clip: AnimationClip;
+     * if (!clip.validate()) console.warn(clip.name);
+     */
+    validate(): boolean;
+    /**
+     * A clip whose tracks keep only the keyframes inside its duration.
+     *
+     * @example
+     * import { AnimationClip } from "@aura3d/engine/animation";
+     *
+     * declare const clip: AnimationClip;
+     * const trimmed = clip.trim();
+     */
+    trim(): AnimationClip;
+    /**
+     * A clip whose duration is exactly the end of its last keyframe.
+     *
+     * @example
+     * import { AnimationClip } from "@aura3d/engine/animation";
+     *
+     * declare const clip: AnimationClip;
+     * const tight = clip.resetDuration();
+     */
+    resetDuration(): AnimationClip;
+    /**
+     * Finds a clip by name in a list of clips or in an object's `animations`.
+     *
+     * @example
+     * import { AnimationClip } from "@aura3d/engine/animation";
+     *
+     * declare const model: { animations: AnimationClip[] };
+     * const walk = AnimationClip.findByName(model.animations, "Walk");
+     */
+    static findByName(source: readonly AnimationClip[] | {
+        readonly animations?: readonly AnimationClip[];
+    }, name: string): AnimationClip | undefined;
+    /**
+     * Builds a clip from serialized clip data. Same as `fromJSON`.
+     *
+     * @example
+     * import { AnimationClip } from "@aura3d/engine/animation";
+     *
+     * declare const text: string;
+     * const clip = AnimationClip.parse(JSON.parse(text));
+     */
+    static parse(serialized: SerializedAnimationClip): AnimationClip;
+    /**
+     * Builds a clip that plays morph targets one after another. See `createClipFromMorphTargetSequence`.
+     *
+     * @example
+     * import { AnimationClip } from "@aura3d/engine/animation";
+     *
+     * const blink = AnimationClip.createFromMorphTargetSequence("blink", [{ name: "open" }, { name: "shut" }], 12);
+     */
+    static createFromMorphTargetSequence(name: string, sequence: readonly MorphTargetSequenceEntry[], fps: number, noLoop?: boolean): AnimationClip;
+    /**
+     * Builds one clip per numbered group of morph targets. See `createClipsFromMorphTargetSequences`.
+     *
+     * @example
+     * import { AnimationClip, type MorphTargetSequenceEntry } from "@aura3d/engine/animation";
+     *
+     * declare const mesh: { morphTargets: MorphTargetSequenceEntry[] };
+     * const clips = AnimationClip.createClipsFromMorphTargetSequences(mesh.morphTargets, 24);
+     */
+    static createClipsFromMorphTargetSequences(morphTargets: readonly MorphTargetSequenceEntry[], fps: number, noLoop?: boolean): AnimationClip[];
+    static fromJSON(serialized: SerializedAnimationClip): AnimationClip;
+}
+//# sourceMappingURL=AnimationClip.d.ts.map
+```
+
+### `./dist/AnimationLayer.d.ts`
+
+```ts
+import type { AnimationAction } from "./AnimationAction.js";
+export type AnimationLayerSnapshot = {
+    readonly name: string;
+    readonly weight: number;
+    readonly additive: boolean;
+    readonly mask: readonly string[];
+    readonly actions: readonly string[];
+};
+export type AnimationLayerOptions = {
+    readonly weight?: number;
+    readonly additive?: boolean;
+    readonly mask?: readonly string[];
+};
+export declare class AnimationLayer {
+    readonly name: string;
+    weight: number;
+    additive: boolean;
+    readonly mask: readonly string[];
+    readonly actions: AnimationAction[];
+    private readonly baseWeights;
+    constructor(name: string, weightOrOptions?: number | AnimationLayerOptions);
+    add(action: AnimationAction): void;
+    setWeight(weight: number): void;
+    applyWeight(): void;
+    capturesTarget(target: string): boolean;
+    snapshot(): AnimationLayerSnapshot;
+}
+//# sourceMappingURL=AnimationLayer.d.ts.map
+```
+
+### `./dist/AnimationMixer.d.ts`
+
+```ts
+import { AnimationAction, type AnimationActionSnapshot } from "./AnimationAction.js";
+import type { AnimationClip } from "./AnimationClip.js";
+import type { AnimationEvent } from "./AnimationEvents.js";
+import { AnimationLayer, type AnimationLayerSnapshot } from "./AnimationLayer.js";
+import { type AnimationValue } from "./Keyframe.js";
+import { type RootMotionSample } from "./RootMotion.js";
+import { type AnimationActionRoot } from "./actionOwnership.js";
+import { type PropertyBindingLike } from "./PropertyBinding.js";
+import type { AnimationBlendMode } from "./AnimationAction.js";
+export type { AnimationActionRoot } from "./actionOwnership.js";
+export type AnimationTarget = {
+    setAnimationValue?: (target: string, value: AnimationValue) => void;
+    applyRootMotion?: (sample: RootMotionSample) => void;
+    /** Authoritative movement sink. When supplied, the mixer never also writes position. */
+    consumeRootMotion?: (sample: RootMotionSample) => void;
+    position?: [number, number, number];
+};
+export type AnimationMixerOptions = {
+    readonly applyRootMotion?: boolean;
+    readonly rootMotionTrack?: string;
+    readonly rootMotionScale?: number;
+    /** Remove extracted displacement from the sampled local root pose. Opt in for actor locomotion. */
+    readonly consumeRootMotionTrack?: boolean;
+    /**
+     * The object (or `AnimationObjectGroup`) this mixer animates. Track names such as
+     * `"arm.rotation"` or `".material.opacity"` are resolved against it and written straight to the
+     * object, and `clipAction(clip)` binds to it. Where the playing actions weigh less than 1 in
+     * total the object's own value fills the rest, and a property no action drives any more gets
+     * its own value back.
+     *
+     * @example
+     * import { AnimationClip, AnimationMixer } from "@aura3d/engine/animation";
+     *
+     * declare const openClip: AnimationClip;
+     * const door = { name: "door", angle: 0 };
+     * const mixer = new AnimationMixer(undefined, { root: door });
+     * mixer.clipAction(openClip).play();
+     * mixer.update(0.5); // door.angle is now mid-way
+     */
+    readonly root?: AnimationActionRoot;
+};
+export type AnimationMixerSnapshot = {
+    readonly timeScale: number;
+    readonly actionCount: number;
+    readonly actions: readonly AnimationActionSnapshot[];
+    readonly layers: readonly AnimationLayerSnapshot[];
+    readonly values: Readonly<Record<string, AnimationValue>>;
+    readonly applyErrors: readonly AnimationApplyError[];
+    /** Present on `serialize()` output; ordinary diagnostic snapshots remain lightweight. */
+    readonly state?: {
+        readonly version: 1;
+        readonly options: {
+            readonly applyRootMotion: boolean;
+            readonly rootMotionTrack: string;
+            readonly rootMotionScale: number;
+            readonly consumeRootMotionTrack: boolean;
+        };
+        /** Target callbacks and position are externally owned and must be rebound by the adapter. */
+        readonly target: {
+            readonly present: boolean;
+            readonly setAnimationValue: boolean;
+            readonly applyRootMotion: boolean;
+            readonly consumeRootMotion: boolean;
+            readonly position: boolean;
+        };
+        readonly layers: readonly {
+            readonly actionIndices: readonly number[];
+            readonly baseWeights: readonly number[];
+        }[];
+        readonly inertialTransition: {
+            readonly from: number;
+            readonly to: number;
+            readonly elapsed: number;
+            readonly halfLife: number;
+        } | null;
+        readonly warnedEmptyUpdate: boolean;
+        /** Mixer clock in seconds. Present only when it is not 0, so older snapshots are unchanged. */
+        readonly time?: number;
+    };
+};
+export type AnimationApplyError = {
+    readonly target: string;
+    readonly message: string;
+};
+/**
+ * Low-level playback events the mixer dispatches via {@link AnimationMixer.addEventListener}
+ * (three's `AnimationMixer` "finished"/"loop" contract, SA-01). Clip marker
+ * events remain on {@link AnimationMixer.onEvent}.
+ */
+export type AnimationMixerPlaybackEventType = "finished" | "loop" | "overflow";
+export interface AnimationMixerFinishedEvent {
+    readonly type: "finished";
+    readonly action: AnimationAction;
+    /** `1` when the playhead crossed the clip end, `-1` when it crossed the start (negative timeScale). */
+    readonly direction: number;
+}
+export interface AnimationMixerLoopEvent {
+    readonly type: "loop";
+    readonly action: AnimationAction;
+    /** Signed count of clip boundaries wrapped during this update (negative in reverse). */
+    readonly loopDelta: number;
+}
+export interface AnimationMixerOverflowEvent {
+    readonly type: "overflow";
+    readonly action: AnimationAction;
+    /** Marker occurrences skipped after the action's catch-up limit. */
+    readonly dropped: number;
+}
+export type AnimationMixerPlaybackEvent = AnimationMixerFinishedEvent | AnimationMixerLoopEvent | AnimationMixerOverflowEvent;
+export type AnimationMixerPlaybackEventListener = (event: AnimationMixerPlaybackEvent) => void;
+/** three's event-map overload: listeners narrow to the event matching `type`. */
+export interface AnimationMixerPlaybackEventMap {
+    readonly finished: AnimationMixerFinishedEvent;
+    readonly loop: AnimationMixerLoopEvent;
+    readonly overflow: AnimationMixerOverflowEvent;
+}
+export declare class AnimationMixer {
+    readonly target: AnimationTarget | undefined;
+    timeScale: number;
+    private readonly actions;
+    private readonly layers;
+    private readonly values;
+    private applyErrors;
+    private readonly eventListeners;
+    private readonly playbackListeners;
+    private disposed;
+    private warnedEmptyUpdate;
+    private updateDepth;
+    private inertialTransition;
+    private readonly options;
+    private readonly root;
+    private readonly actionCache;
+    private readonly rootBindings;
+    /**
+     * Seconds this mixer has advanced, scaled by `timeScale`. `action.startAt(time)` is measured
+     * against it.
+     *
+     * @example
+     * import { AnimationMixer } from "@aura3d/engine/animation";
+     *
+     * declare const mixer: AnimationMixer;
+     * mixer.update(0.25);
+     * console.log(mixer.time); // 0.25
+     */
+    time: number;
+    constructor(target?: AnimationTarget, options?: AnimationMixerOptions);
+    /**
+     * Returns the action that plays `clip` on `root` (default: the mixer's root or target), creating
+     * and registering it on first use. The same clip, root and blend mode always give the same action, so state
+     * such as weight and loop mode persists. A clip name is looked up in `root.animations`.
+     * The action starts stopped: call `play()`. A clip made with `makeClipAdditive` gets an
+     * additive action unless `blendMode` says otherwise.
+     *
+     * @example
+     * import { AnimationClip, AnimationMixer } from "@aura3d/engine/animation";
+     *
+     * declare const mixer: AnimationMixer;
+     * declare const waveClip: AnimationClip;
+     * declare const armNode: { name: string };
+     * const wave = mixer.clipAction(waveClip, armNode); // animates only the arm sub-tree
+     * wave.setLoop("once").play();
+     */
+    clipAction(clip: AnimationClip | string, root?: AnimationActionRoot, blendMode?: AnimationBlendMode): AnimationAction;
+    /**
+     * The action `clipAction(clip, root)` would return, or `undefined` when it was never created.
+     *
+     * @example
+     * import { AnimationClip, AnimationMixer } from "@aura3d/engine/animation";
+     *
+     * declare const mixer: AnimationMixer;
+     * declare const waveClip: AnimationClip;
+     * declare const armNode: { name: string };
+     * mixer.existingAction(waveClip, armNode)?.stop();
+     */
+    existingAction(clip: AnimationClip | string, root?: AnimationActionRoot, blendMode?: AnimationBlendMode): AnimationAction | undefined;
+    /**
+     * The root object passed as `options.root`, if any.
+     *
+     * @example
+     * import { AnimationMixer } from "@aura3d/engine/animation";
+     *
+     * declare const mixer: AnimationMixer;
+     * const root = mixer.getRoot();
+     */
+    getRoot(): AnimationActionRoot | undefined;
+    /**
+     * Stops every action and gives each root-bound property its own value back.
+     *
+     * @example
+     * import { AnimationMixer } from "@aura3d/engine/animation";
+     *
+     * declare const mixer: AnimationMixer;
+     * mixer.stopAllAction();
+     */
+    stopAllAction(): this;
+    /**
+     * Rewinds the mixer and all its actions to zero, then advances by `seconds` (scaled by
+     * `timeScale`, like `update`). Use it to jump to an absolute time, for example when scrubbing.
+     *
+     * @example
+     * import { AnimationMixer } from "@aura3d/engine/animation";
+     *
+     * declare const mixer: AnimationMixer;
+     * mixer.setTime(1.5);
+     */
+    setTime(seconds: number): this;
+    /**
+     * Stops and forgets every action created for `clip`, on every root.
+     *
+     * @example
+     * import { AnimationClip, AnimationMixer } from "@aura3d/engine/animation";
+     *
+     * declare const mixer: AnimationMixer;
+     * declare const waveClip: AnimationClip;
+     * mixer.uncacheClip(waveClip);
+     */
+    uncacheClip(clip: AnimationClip): void;
+    /**
+     * Stops and forgets every action bound to `root`, restores the properties they drove and drops
+     * the property bindings held for that root. Call it before discarding an animated object.
+     *
+     * @example
+     * import { AnimationMixer } from "@aura3d/engine/animation";
+     *
+     * declare const mixer: AnimationMixer;
+     * declare const armNode: { name: string };
+     * mixer.uncacheRoot(armNode);
+     */
+    uncacheRoot(root: AnimationActionRoot): void;
+    /**
+     * Stops and forgets the one action for `clip` on `root`.
+     *
+     * @example
+     * import { AnimationClip, AnimationMixer } from "@aura3d/engine/animation";
+     *
+     * declare const mixer: AnimationMixer;
+     * declare const waveClip: AnimationClip;
+     * declare const armNode: { name: string };
+     * mixer.uncacheAction(waveClip, armNode);
+     */
+    uncacheAction(clip: AnimationClip, root?: AnimationActionRoot, blendMode?: AnimationBlendMode): void;
+    /** Gives every property of a root that no playing action drives any more its own value back. */
+    private releaseIdleRoots;
+    private rootKey;
+    private resolveClip;
+    private forgetAction;
+    private releaseBinding;
+    private writeRoot;
+    play(clip: AnimationClip): AnimationAction;
+    addAction(action: AnimationAction): void;
+    addLayer(layer: AnimationLayer): void;
+    setTimeScale(timeScale: number): void;
+    stopAll(): void;
+    crossFade(from: AnimationAction, to: AnimationAction, duration: number): void;
+    /**
+     * Inertialized transition between two actions: instead of the linear weight ramp of
+     * {@link crossFade}, the source action's weight follows a critically-damped decay (zero initial
+     * slope, momentum-preserving) so the blend carries through instead of dissolving. The transition
+     * is advanced deterministically inside {@link update}; weights always sum to 1 and the source is
+     * stopped once it has effectively faded. Pass a `halfLife` (seconds) to tune snappiness.
+     */
+    inertialCrossFade(from: AnimationAction, to: AnimationAction, halfLife?: number): void;
+    update(delta: number): readonly AnimationEvent[];
+    private updateActions;
+    getValue(target: string): AnimationValue | undefined;
+    onEvent(listener: (event: AnimationEvent) => void): () => void;
+    /**
+     * three's `mixer.addEventListener("finished" | "loop", listener)` — fires when
+     * any registered action crosses its final repetition ("finished", once per
+     * finish) or wraps a loop boundary ("loop", with the signed `loopDelta`).
+     * Returns an unsubscribe callback.
+     */
+    addEventListener<K extends AnimationMixerPlaybackEventType>(type: K, listener: (event: AnimationMixerPlaybackEventMap[K]) => void): () => void;
+    removeEventListener<K extends AnimationMixerPlaybackEventType>(type: K, listener: (event: AnimationMixerPlaybackEventMap[K]) => void): void;
+    private dispatchPlaybackEvent;
+    snapshot(): AnimationMixerSnapshot;
+    /**
+     * Capture restorable mixer-owned state. Listeners are executable closures and
+     * must be unsubscribed before capture and explicitly reattached afterwards.
+     * Targets are external dependencies: pass `{ externalTarget: "rebind" }` to
+     * explicitly acknowledge that the target, its callbacks and scene/position
+     * will be restored by the adapter. Only its binding capabilities are recorded.
+     */
+    serialize(options?: {
+        readonly externalTarget?: "rebind";
+    }): AnimationMixerSnapshot;
+    /**
+     * Restore into already registered actions and layers in their original order.
+     * The target, listener registrations and external scene state are not changed.
+     * Validation of every action and layer completes before anything is mutated.
+     */
+    restore(snapshot: AnimationMixerSnapshot): this;
+    private prepareRestore;
+    dispose(): void;
+    private assertAlive;
+    private assertCrossFadePair;
+    private advanceInertialTransition;
+    private layersForAction;
+}
+/** Standalone access to the same normal, rest-pose and additive kernels used by root actions. */
+export declare function createPropertyAccumulator(binding: PropertyBindingLike, type: import("./AnimationTrack.js").TrackValueType, size: number): {
+    save: () => void;
+    restore: () => void;
+    accumulate: (value: AnimationValue, weight?: number, additive?: boolean) => void;
+    accumulateAdditive(value: AnimationValue, weight?: number): void;
+    apply(): void;
+};
+//# sourceMappingURL=AnimationMixer.d.ts.map
+```
+
+### `./dist/actionOwnership.d.ts`
+
+```ts
+import type { AnimationAction } from "./AnimationAction.js";
+import type { AnimationMixer } from "./AnimationMixer.js";
+/**
+ * What an action can be bound to: one object (and the named objects below it in `children`), a
+ * scene node, or an `AnimationObjectGroup` of objects that share the same animation.
+ *
+ * @example
+ * import { type AnimationActionRoot } from "@aura3d/engine/animation";
+ *
+ * const root: AnimationActionRoot = { name: "door", angle: 0 };
+ */
+export type AnimationActionRoot = object;
+/** Which mixer registered an action, and the root the action was requested for. */
+export declare const actionOwnership: WeakMap<AnimationAction, {
+    readonly mixer: AnimationMixer;
+    readonly root: AnimationActionRoot | undefined;
+}>;
+//# sourceMappingURL=actionOwnership.d.ts.map
+```
+
+### `./dist/AnimationTrack.d.ts`
+
+```ts
+import { type AnimationCurveEndings, type AnimationValue, type InterpolationMode, type Keyframe, type NumberArray, type Quat, type SerializedKeyframe, type Vec3 } from "./Keyframe.js";
+import { type TrackInterpolant } from "./trackInterpolants.js";
+/**
+ * SM-03: `color` is a first-class track channel (three's `ColorKeyframeTrack`),
+ * sampled as an `[r, g, b]` tuple and interpolated like `vector3`.
+ */
+export type TrackValueType = "scalar" | "vector3" | "quaternion" | "color" | "number-array" | "boolean" | "string";
+export type AnimationTrackDescriptor<T extends AnimationValue = AnimationValue> = {
+    readonly target: string;
+    readonly valueType: TrackValueType;
+    /** Component count, required to match every value and tangent when supplied. */
+    readonly valueSize?: number;
+    readonly keyframes: readonly Keyframe<T>[];
+    /**
+     * A custom interpolant that computes the value between two keyframes in place of the keyframes'
+     * own interpolation mode. See `AnimationTrack.withInterpolant`.
+     *
+     * @example
+     * import { AnimationTrack } from "@aura3d/engine/animation";
+     *
+     * const track = new AnimationTrack<number>({
+     *   target: "door.angle", valueType: "scalar",
+     *   keyframes: [{ time: 0, value: 0 }, { time: 1, value: 90 }],
+     *   interpolant: ({ from, to, t }) => from.value + (to.value - from.value) * t * t
+     * });
+     */
+    readonly interpolant?: TrackInterpolant<T>;
+};
+export type SerializedAnimationTrack<T extends AnimationValue = AnimationValue> = {
+    readonly target: string;
+    readonly valueType: TrackValueType;
+    readonly valueSize?: number;
+    readonly keyframes: readonly SerializedKeyframe<T>[];
+};
+export declare class AnimationTrack<T extends AnimationValue = AnimationValue> {
+    readonly target: string;
+    readonly valueType: TrackValueType;
+    readonly valueSize: number;
+    readonly keyframes: readonly Keyframe<T>[];
+    readonly duration: number;
+    constructor(descriptor: AnimationTrackDescriptor<T>);
+    /**
+     * The custom interpolant of this track, or `undefined` when the keyframes' own interpolation
+     * modes apply. It is a function, so `toJSON` rejects it, and an action or mixer playing
+     * a clip that holds such a track refuses `serialize()`.
+     *
+     * @example
+     * import { AnimationTrack } from "@aura3d/engine/animation";
+     *
+     * declare const track: AnimationTrack<number>;
+     * if (track.interpolant) console.log(`${track.target} uses a custom curve`);
+     */
+    get interpolant(): TrackInterpolant<T> | undefined;
+    /**
+     * Samples the track at `time` seconds. `endings` shapes `smooth` segments at the first and last
+     * keyframe (zero slope, zero curvature or wrap-around); without it the endpoints keep their
+     * one-sided slope.
+     *
+     * @example
+     * import { NumberKeyframeTrack } from "@aura3d/engine/animation";
+     *
+     * const track = NumberKeyframeTrack("door.angle", [0, 1, 2], [0, 1, 0], "smooth");
+     * const eased = track.sample(0.1, { start: "zero-slope", end: "zero-slope" });
+     */
+    sample(time: number, endings?: AnimationCurveEndings): T;
+    toJSON(): SerializedAnimationTrack<T>;
+    /**
+     * A new track with every keyframe moved by `offset` seconds.
+     *
+     * @example
+     * import { AnimationTrack } from "@aura3d/engine/animation";
+     *
+     * declare const track: AnimationTrack<number>;
+     * const later = track.shift(0.5);
+     */
+    shift(offset: number): AnimationTrack<T>;
+    /**
+     * A new track with every keyframe time multiplied by `factor` (2 is half speed).
+     *
+     * @example
+     * import { AnimationTrack } from "@aura3d/engine/animation";
+     *
+     * declare const track: AnimationTrack<number>;
+     * const slower = track.scale(2);
+     */
+    scale(factor: number): AnimationTrack<T>;
+    /**
+     * A new track holding only the keyframes from `startTime` to `endTime`.
+     *
+     * @example
+     * import { AnimationTrack } from "@aura3d/engine/animation";
+     *
+     * declare const track: AnimationTrack<number>;
+     * const middle = track.trim(1, 2);
+     */
+    trim(startTime: number, endTime: number): AnimationTrack<T>;
+    /**
+     * True when the keyframe data can be sampled.
+     *
+     * @example
+     * import { AnimationTrack } from "@aura3d/engine/animation";
+     *
+     * declare const track: AnimationTrack<number>;
+     * if (!track.validate()) console.warn(track.target);
+     */
+    validate(): boolean;
+    /**
+     * A new track without the keyframes that do not change the sampled curve.
+     *
+     * @example
+     * import { AnimationTrack } from "@aura3d/engine/animation";
+     *
+     * declare const track: AnimationTrack<number>;
+     * const lean = track.optimize();
+     */
+    optimize(): AnimationTrack<T>;
+    /**
+     * A new track with every segment set to `interpolation`.
+     *
+     * @example
+     * import { AnimationTrack } from "@aura3d/engine/animation";
+     *
+     * declare const track: AnimationTrack<number>;
+     * const stepped = track.setInterpolation("step");
+     */
+    setInterpolation(interpolation: InterpolationMode): AnimationTrack<T>;
+    /**
+     * The interpolation the segments share, or `"mixed"`.
+     *
+     * @example
+     * import { AnimationTrack } from "@aura3d/engine/animation";
+     *
+     * declare const track: AnimationTrack<number>;
+     * track.getInterpolation(); // "linear"
+     */
+    getInterpolation(): InterpolationMode | "mixed";
+    /**
+     * A copy that shares no keyframe data with this track.
+     *
+     * @example
+     * import { AnimationTrack } from "@aura3d/engine/animation";
+     *
+     * declare const track: AnimationTrack<number>;
+     * const copy = track.clone();
+     */
+    clone(): AnimationTrack<T>;
+    /**
+     * A new track with the same keyframes whose values between keyframes come from `interpolant`
+     * and not from the keyframes' interpolation modes. Pass `undefined` to go back to the modes.
+     * Editing calls (`shift`, `scale`, `trim`, `optimize`, `clone`) keep the interpolant.
+     *
+     * @example
+     * import { AnimationTrack } from "@aura3d/engine/animation";
+     *
+     * declare const track: AnimationTrack<number>;
+     * const bouncy = track.withInterpolant(({ from, to, t }) => {
+     *   const k = 1 - Math.abs(Math.cos(t * Math.PI * 2.5)) * (1 - t);
+     *   return (from.value as number) + ((to.value as number) - (from.value as number)) * k;
+     * });
+     */
+    withInterpolant(interpolant: TrackInterpolant<T> | undefined): AnimationTrack<T>;
+    /**
+     * The keyframe times in seconds.
+     *
+     * @example
+     * import { AnimationTrack } from "@aura3d/engine/animation";
+     *
+     * declare const track: AnimationTrack<number>;
+     * track.times; // [0, 0.5, 1]
+     */
+    get times(): number[];
+    /**
+     * The keyframe values as one flat array, `valueSize` numbers per keyframe.
+     *
+     * @example
+     * import { AnimationTrack } from "@aura3d/engine/animation";
+     *
+     * declare const track: AnimationTrack<number>;
+     * track.values; // [0, 0, 0, 1, 2, 3]
+     */
+    get values(): (number | boolean | string)[];
+    static fromJSON<T extends AnimationValue = AnimationValue>(serialized: SerializedAnimationTrack<T>): AnimationTrack<T>;
+}
+/**
+ * SM-03 typed track factories matching three's `*KeyframeTrack` constructors:
+ * `(name, times, values, interpolation?)`, with `values` accepted either flat
+ * (component-major, `stride` numbers per key) or as per-key tuples.
+ */
+export declare function NumberKeyframeTrack(target: string, times: readonly number[], values: readonly number[], interpolation?: InterpolationMode): AnimationTrack<number>;
+export declare function ScalarKeyframeTrack(target: string, times: readonly number[], values: readonly number[], interpolation?: InterpolationMode): AnimationTrack<number>;
+export declare function VectorKeyframeTrack(target: string, times: readonly number[], values: readonly number[] | readonly Vec3[], interpolation?: InterpolationMode): AnimationTrack<Vec3>;
+export declare function VectorKeyframeTrack(target: string, times: readonly number[], values: readonly number[] | readonly (readonly number[])[], valueSize: number): AnimationTrack<NumberArray>;
+export declare function VectorKeyframeTrack(target: string, times: readonly number[], values: readonly number[] | readonly (readonly number[])[], interpolation: InterpolationMode | undefined, valueSize: number): AnimationTrack<NumberArray>;
+export declare function QuaternionKeyframeTrack(target: string, times: readonly number[], values: readonly number[] | readonly Quat[], interpolation?: InterpolationMode): AnimationTrack<Quat>;
+export declare function ColorKeyframeTrack(target: string, times: readonly number[], values: readonly number[] | readonly Vec3[], interpolation?: InterpolationMode): AnimationTrack<Vec3>;
+export declare function BooleanKeyframeTrack(target: string, times: readonly number[], values: readonly boolean[]): AnimationTrack<boolean>;
+export declare function StringKeyframeTrack(target: string, times: readonly number[], values: readonly string[]): AnimationTrack<string>;
+//# sourceMappingURL=AnimationTrack.d.ts.map
+```
+
+### `./dist/FootIk.d.ts`
+
+```ts
+import type { Vec3 } from "./Keyframe.js";
+/** Runtime foot-placement telemetry for one leg. */
+export interface FootIkSample {
+    readonly side: "left" | "right";
+    readonly sourceFoot: Vec3;
+    readonly plantedFoot: Vec3;
+    readonly groundNormal: Vec3;
+    readonly grounded: boolean;
+    readonly verticalCorrection: number;
+    readonly targetError: number;
+}
+/** Result of a downward ground query: where the ground is and its surface normal. */
+export interface GroundSample {
+    readonly point: Vec3;
+    readonly normal: Vec3;
+    readonly distance: number;
+}
+/** Minimal ground query the rig needs: cast a downward ray and report the first ground hit. */
+export interface GroundRaycaster {
+    raycastDown(origin: Vec3, maxDistance: number): GroundSample | undefined;
+}
+/**
+ * Analytic ground query from a height function — deterministic and physics-free, ideal for tests
+ * and procedural terrain. `heightAt` returns the ground height (and optional normal) at an (x, z).
+ */
+export declare function createHeightFieldGround(heightAt: (x: number, z: number) => {
+    height: number;
+    normal?: Vec3;
+}): GroundRaycaster;
+/**
+ * Moving-platform ground adapter (E2): wraps any base `GroundRaycaster` (terrain heightfield,
+ * physics raycaster, …) and adds the platform's current vertical offset under feet standing
+ * on it. `platformHeightAt` returns the platform top height at (x, z), or `undefined` when no
+ * platform is under the query point — in which case the base ground answer is used unchanged.
+ * The platform offset is also reported so callers can carry a locked foot with the platform.
+ */
+export declare function createMovingPlatformGround(base: GroundRaycaster, platformHeightAt: (x: number, z: number) => number | undefined): GroundRaycaster & {
+    platformOffsetAt(x: number, z: number): number | undefined;
+};
+/** One leg: the hip (root), knee (mid), ankle (end), and an optional pole/knee hint. */
+export interface FootLegInput {
+    readonly side: "left" | "right";
+    readonly hip: Vec3;
+    readonly knee: Vec3;
+    readonly ankle: Vec3;
+    readonly pole?: Vec3;
+    /** Measured joint-to-sole offset for this leg; overrides the rig fallback. */
+    readonly ankleHeight?: number;
+    /** Authored contact phase. False always releases; true still requires a ground hit. */
+    readonly contact?: boolean;
+    /** Stable support identity plus its displacement since the preceding solve, in world units. */
+    readonly support?: {
+        readonly id: string;
+        readonly delta: Vec3;
+    };
+}
+export interface FootIkRigOptions {
+    readonly legs: readonly FootLegInput[];
+    readonly raycaster: GroundRaycaster;
+    /** Height the ankle joint sits above the ground contact point (default 0.035). */
+    readonly ankleHeight?: number;
+    /** How far above the ankle to start the downward ray (default 0.6). */
+    readonly rayStartHeight?: number;
+    /** Max ray distance (default 2). */
+    readonly maxRayDistance?: number;
+    /** Foot is in stance (locks) when its height above the ground target is ≤ this (default 0.02). */
+    readonly plantThreshold?: number;
+    /** Hip-drop factor applied to the deepest required correction (default 0.72, matches fixture). */
+    readonly hipDropFactor?: number;
+}
+export interface SolvedLeg {
+    readonly side: "left" | "right";
+    readonly sample: FootIkSample;
+    /** Solved joint chain (write these back onto the skeleton). */
+    readonly hip: Vec3;
+    readonly knee: Vec3;
+    readonly ankle: Vec3;
+    /** True while the foot is locked to a world position (stance). */
+    readonly locked: boolean;
+    readonly reached: boolean;
+}
+export interface FootIkSolveResult {
+    readonly feet: readonly SolvedLeg[];
+    /** Vertical hip offset (≤ 0) so the lower planted foot can reach the ground. */
+    readonly hipOffset: number;
+    readonly groundedFeet: number;
+    readonly averageTargetError: number;
+}
+export interface FootIkRig {
+    /**
+     * Solve foot placement for the current pose. Pass updated leg transforms (e.g. sampled from the
+     * animation) via `pose.legs`, or omit to reuse the legs the rig was created with. Optionally
+     * override the ground query for this frame.
+     */
+    solveFootPlacement(pose?: {
+        legs?: readonly FootLegInput[];
+    }, groundQuery?: GroundRaycaster): FootIkSolveResult;
+    /** Whether a given side is currently foot-locked. */
+    isLocked(side: "left" | "right"): boolean;
+    /** Clear all foot-lock state (e.g. on teleport / respawn). */
+    reset(): void;
+}
+/** Create a foot-IK rig. Foot-lock state persists across `solveFootPlacement` calls. */
+export declare function createFootIkRig(options: FootIkRigOptions): FootIkRig;
+import { type TwoBoneIkConstraintSpec } from "./IK.js";
+import type { PoseBuffer } from "./pose/PoseBuffer.js";
+import type { SkeletonBinding } from "./pose/SkeletonBinding.js";
+export interface FootIkConstraintSpec {
+    /** One two-bone leg spec per leg (root/mid/tip name the thigh/knee/ankle joints). */
+    readonly legs: readonly (TwoBoneIkConstraintSpec & {
+        /** Ankle joint height above the sole contact point (default 0.035 m). */
+        readonly ankleHeight?: number;
+    })[];
+    /** Scene-supplied ground query (C-26 interface). */
+    readonly ground: GroundRaycaster;
+    /** Optional pelvis bone — dropped by the deepest required correction. */
+    readonly pelvis?: string;
+    /** Maximum pelvis drop in metres (default 0.4). */
+    readonly maxPelvisDrop?: number;
+    /** Maximum sole-normal tilt toward the ground normal (default 35°). */
+    readonly maxFootTiltDeg?: number;
+    /** Feet already planted (within `plantThreshold`) keep their current pose when true. */
+    readonly lockOnContact?: boolean;
+    /** Foot is planted when its required vertical correction is ≤ this (default 0.02 m). */
+    readonly plantThreshold?: number;
+    /** Ray origin offset above the ankle and max ray distance (defaults 0.6 / 2). */
+    readonly rayStartHeight?: number;
+    readonly maxRayDistance?: number;
+}
+/**
+ * T3.2 — evaluate a foot-IK constraint on a pose: for each leg, raycast the
+ * ground under the ankle, drop the pelvis by the deepest required correction
+ * (min of per-foot deltas, clamped to `maxPelvisDrop`), solve each leg's
+ * rotations toward `ground.point + normal * ankleHeight`, then tilt each foot
+ * bone toward the ground normal capped at `maxFootTiltDeg`.
+ *
+ * Returns per-leg telemetry (grounded, correction applied, tilt degrees) for
+ * the §17.3 foot-surface diagnostic.
+ */
+export declare function solveFootIkConstraint(pose: PoseBuffer, skeleton: SkeletonBinding, modelMatrix: Float32Array | readonly number[], spec: FootIkConstraintSpec): readonly {
+    readonly leg: number;
+    readonly grounded: boolean;
+    readonly verticalCorrection: number;
+    readonly tiltDeg: number;
+}[];
+//# sourceMappingURL=FootIk.d.ts.map
+```
+
+### `./dist/IK.d.ts`
+
+```ts
+import { type Vec3 } from "./Keyframe.js";
+export interface TwoBoneIkInput {
+    readonly root: Vec3;
+    readonly mid: Vec3;
+    readonly end: Vec3;
+    readonly target: Vec3;
+    readonly pole?: Vec3;
+    readonly weight?: number;
+    readonly allowStretch?: boolean;
+}
+export interface TwoBoneIkResult {
+    readonly root: Vec3;
+    readonly mid: Vec3;
+    readonly end: Vec3;
+    readonly reached: boolean;
+    readonly stretched: boolean;
+    readonly upperLength: number;
+    readonly lowerLength: number;
+    readonly targetDistance: number;
+    readonly endDistanceToTarget: number;
+    readonly poleInfluence: number;
+}
+export declare function solveTwoBoneIk(input: TwoBoneIkInput): TwoBoneIkResult;
+/**
+ * Convenience knee/elbow pole hint: a point offset from the mid-joint along a forward direction,
+ * giving {@link solveTwoBoneIk} a stable bend plane (knees point forward, elbows back). Pure.
+ */
+export declare function kneePoleHint(root: Vec3, mid: Vec3, forward: Vec3, distance?: number): Vec3;
+import type { PoseBuffer } from "./pose/PoseBuffer.js";
+import type { SkeletonBinding } from "./pose/SkeletonBinding.js";
+/** PRD-06 §7.1 `TwoBoneIkConstraintSpec` — resolved against a bound skeleton by name. */
+export interface TwoBoneIkConstraintSpec {
+    readonly root: string;
+    readonly mid: string;
+    readonly tip: string;
+    /** Pole plane hint: "auto" keeps the current bend plane; a point or `{bone}` steers it. */
+    readonly pole?: "auto" | readonly [number, number, number] | {
+        readonly bone: string;
+    };
+    /** Optional twist distribution bone (receives `twistWeight` of the plane-align twist). */
+    readonly twistBone?: string;
+    readonly twistWeight?: number;
+    /** Blend of the solve into the current pose (1 = full solve, 0 = untouched). */
+    readonly weight?: number;
+    /** Reach stretch multiplier > 1 permits targets beyond limb length. */
+    readonly allowStretch?: number;
+}
+export declare function solveTwoBoneIkRotations(pose: PoseBuffer, skeleton: SkeletonBinding, modelMatrix: Float32Array | readonly number[], spec: TwoBoneIkConstraintSpec, target: readonly [number, number, number]): void;
+/**
+ * @deprecated PRD-06 T3.1: prefer {@link solveTwoBoneIkRotations}, which writes
+ * local pose rotations directly. `solveTwoBoneIk` stays for position-space
+ * consumers (e.g. FootIk mid points) until they migrate.
+ */
+export type { TwoBoneIkInput as LegacyTwoBoneIkInput };
+//# sourceMappingURL=IK.d.ts.map
+```
+
+### `./dist/Keyframe.d.ts`
+
+```ts
+export type Vec3 = readonly [number, number, number];
+export type Quat = readonly [number, number, number, number];
+export type Mat4 = readonly [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number
+];
+export type NumberArray = readonly number[];
+export type AnimationValue = number | boolean | string | Vec3 | Quat | NumberArray;
+/** Structured input error for an animation field that cannot be evaluated. */
+export declare class AnimationValidationError extends Error {
+    readonly code: string;
+    readonly field: string;
+    constructor(code: string, field: string, message: string);
+}
+/**
+ * Interpolation is selected by the key at the beginning of each interval.
+ * `cubicspline` uses glTF-style derivatives per second. `smooth` also uses
+ * derivatives, estimating any missing derivative from neighboring keys.
+ * `bezier` interprets outTangent/inTangent as absolute value-space controls.
+ */
+export type InterpolationMode = "step" | "linear" | "cubicspline" | "smooth" | "bezier";
+export type Keyframe<T extends AnimationValue = AnimationValue> = {
+    readonly time: number;
+    readonly value: T;
+    readonly interpolation?: InterpolationMode;
+    readonly inTangent?: T;
+    readonly outTangent?: T;
+    /**
+     * Where the `outTangent` control point of a `bezier` segment sits in time, as a fraction of the
+     * segment that starts at this keyframe (0 is this keyframe, 1 is the next). One number for every
+     * component or one per component. Without it the control sits at one third.
+     *
+     * @example
+     * import { type Keyframe } from "@aura3d/engine/animation";
+     *
+     * const key: Keyframe<number> = { time: 0, value: 0, interpolation: "bezier", outTangent: 0, outTangentTime: 0.8 };
+     */
+    readonly outTangentTime?: number | readonly number[];
+    /**
+     * Where the `inTangent` control point of a `bezier` segment sits in time, as a fraction of the
+     * segment that ends at this keyframe (0 is the previous keyframe, 1 is this one). Without it the
+     * control sits at two thirds.
+     *
+     * @example
+     * import { type Keyframe } from "@aura3d/engine/animation";
+     *
+     * const key: Keyframe<number> = { time: 1, value: 10, inTangent: 10, inTangentTime: 0.2 };
+     */
+    readonly inTangentTime?: number | readonly number[];
+};
+export type SerializedKeyframe<T extends AnimationValue = AnimationValue> = {
+    readonly time: number;
+    readonly value: T;
+    readonly interpolation?: InterpolationMode;
+    readonly inTangent?: T;
+    readonly outTangent?: T;
+    readonly outTangentTime?: number | readonly number[];
+    readonly inTangentTime?: number | readonly number[];
+};
+export declare function validateKeyframes<T extends AnimationValue>(keyframes: readonly Keyframe<T>[]): void;
+/**
+ * How a `smooth` track shapes its curve at the first or last keyframe.
+ * - `zero-curvature`: the second derivative is zero at the endpoint (a natural spline end).
+ * - `zero-slope`: the curve is flat at the endpoint, so a clamped or ping-pong clip eases in and out.
+ * - `wrap-around`: the endpoint slope continues across the loop seam, for a clip whose first and
+ *   last keys hold the same value.
+ *
+ * @example
+ * import { type AnimationCurveEnding } from "@aura3d/engine/animation";
+ *
+ * const ending: AnimationCurveEnding = "zero-slope";
+ */
+export type AnimationCurveEnding = "zero-curvature" | "zero-slope" | "wrap-around";
+/**
+ * Endpoint shapes for `smooth` interpolation. An omitted side keeps the one-sided difference
+ * that `AnimationTrack.sample(time)` uses without this argument.
+ *
+ * @example
+ * import { type AnimationCurveEndings } from "@aura3d/engine/animation";
+ *
+ * const endings: AnimationCurveEndings = { start: "zero-slope", end: "wrap-around" };
+ */
+export interface AnimationCurveEndings {
+    readonly start?: AnimationCurveEnding;
+    readonly end?: AnimationCurveEnding;
+}
+/** One-sided endpoint and time-weighted centered interior derivatives for smooth tracks. */
+export declare function smoothKeyframeTangent(keyframes: readonly Keyframe[], index: number, side: "in" | "out", endings?: AnimationCurveEndings): AnimationValue;
+export declare function serializeKeyframe<T extends AnimationValue>(keyframe: Keyframe<T>): SerializedKeyframe<T>;
+export declare function deserializeKeyframe<T extends AnimationValue>(keyframe: SerializedKeyframe<T>): Keyframe<T>;
+export declare function cloneAnimationValue<T extends AnimationValue>(value: T): T;
+export declare function lerpNumber(a: number, b: number, t: number): number;
+export declare function lerpVec3(a: Vec3, b: Vec3, t: number): Vec3;
+export declare function normalizeQuat(q: Quat): Quat;
+export declare function slerpQuat(a: Quat, b: Quat, t: number): Quat;
+export declare function identityMat4(): Mat4;
+export declare function composeMat4(translation?: Vec3, rotation?: Quat, scale?: Vec3): Mat4;
+export declare function multiplyMat4(a: Mat4, b: Mat4): Mat4;
+export declare function invertTranslationMat4(matrix: Mat4): Mat4;
+//# sourceMappingURL=Keyframe.d.ts.map
+```
+
+### `./dist/RootMotion.d.ts`
+
+```ts
+import type { AnimationClip } from "./AnimationClip.js";
+import type { Vec3 } from "./Keyframe.js";
+export type RootMotionExtractionDescriptor = {
+    readonly target?: string;
+    readonly fromTime: number;
+    readonly toTime: number;
+    readonly loop?: boolean;
+};
+export type RootMotionSample = {
+    readonly target: string;
+    readonly fromTime: number;
+    readonly toTime: number;
+    readonly looped: boolean;
+    readonly delta: Vec3;
+};
+export type RootMotionTarget = {
+    position: [number, number, number];
+};
+export declare function extractRootMotion(clip: AnimationClip, descriptor: RootMotionExtractionDescriptor): RootMotionSample;
+export interface RootMotionSlideReport {
+    /** Per-cycle displacement of the looping clip (the distance one walk cycle travels). */
+    readonly cycleDelta: Vec3;
+    /** Length of `cycleDelta` (0 for in-place clips). */
+    readonly cycleDistance: number;
+    /**
+     * Loop-closure error (units/second): magnitude of the root-velocity discontinuity at the
+     * loop point, `|v(0+) − v(duration−)|` via finite differences. Zero means no root velocity
+     * snap at the seam; planted-foot contact must be measured independently.
+     */
+    readonly loopClosureError: number;
+    /**
+     * Peak mid-loop velocity deviation (units/second): the largest deviation of any sampled
+     * segment velocity from the cycle-average velocity `cycleDelta / duration`. Catches what
+     * `loopClosureError` cannot — a teleport or pop *inside* the loop (e.g. a walk cycle that
+     * snaps back mid-stride). A seamless constant-velocity loop reports ~0; a clip whose feet
+     * pop every cycle reports a large value here.
+     */
+    readonly maxVelocityDeviation: number;
+}
+/**
+ * Root-track continuity metric only: this does not measure planted-foot slip. Verify the root
+ * advances by a stable per-cycle delta with (near-)zero loop-closure error. Pure and
+ * deterministic.
+ */
+export declare function measureRootMotionLoopClosure(clip: AnimationClip, target?: string): RootMotionSlideReport;
+export declare function applyRootMotion(target: RootMotionTarget, sample: RootMotionSample, scale?: number): RootMotionTarget;
+/** Convert a clip-space displacement to world space; translation of the matrix is deliberately ignored. */
+export declare function transformRootMotionDelta(delta: Vec3, worldFromLocal: ArrayLike<number>): Vec3;
+export interface RootMotionConsumption {
+    readonly requested: Vec3;
+    readonly accepted: Vec3;
+    /** Rejected displacement is diagnostic, never silently carried into the next frame. */
+    readonly rejected: Vec3;
+}
+/** The injected authority (e.g. Rapier character controller) is the only position owner. */
+export declare function consumeRootMotion(sample: RootMotionSample, worldFromLocal: ArrayLike<number>, move: (requestedWorldDelta: Vec3) => Vec3): RootMotionConsumption;
+//# sourceMappingURL=RootMotion.d.ts.map
+```
+
+### `./dist/Skeleton.d.ts`
+
+```ts
+import { Bone, type BoneDescriptor } from "./Bone.js";
+import type { Mat4, Quat, Vec3 } from "./Keyframe.js";
+export declare class Skeleton {
+    readonly bones: readonly Bone[];
+    private readonly localScratch;
+    private readonly worldBuffer;
+    private readonly worldViews;
+    private readonly paletteBuffer;
+    private readonly paletteViews;
+    private readonly positionBuffer;
+    private readonly positionViews;
+    constructor(bones: readonly (Bone | BoneDescriptor)[]);
+    private computeWorldBuffer;
+    /** Contiguous `boneCount * 16` column-major world matrices reused across frames. */
+    worldMatricesBuffer(): Float32Array;
+    worldMatrices(): readonly Mat4[];
+    /** Contiguous `boneCount * 16` column-major skinning palette reused across frames. */
+    matrixPaletteBuffer(): Float32Array;
+    matrixPalette(): readonly Mat4[];
+    /** World-space positions (translation component of each bone's world matrix). */
+    boneWorldPositions(): readonly Vec3[];
+    /**
+     * The bone with this name, or `undefined`.
+     *
+     * @example
+     * import { Skeleton } from "@aura3d/engine/animation";
+     *
+     * declare const skeleton: Skeleton;
+     * const hand = skeleton.getBoneByName("hand.L");
+     */
+    getBoneByName(name: string): Bone | undefined;
+    /**
+     * Index of the bone with this name, or -1. The index is the joint number used by skin weights.
+     *
+     * @example
+     * import { Skeleton } from "@aura3d/engine/animation";
+     *
+     * declare const skeleton: Skeleton;
+     * const joint = skeleton.getBoneIndex("hand.L");
+     */
+    getBoneIndex(name: string): number;
+    /**
+     * Recomputes every bone's inverse bind matrix from the current pose, making the current pose
+     * the bind pose: a mesh skinned to this skeleton is then drawn undeformed in this pose.
+     *
+     * @example
+     * import { Skeleton } from "@aura3d/engine/animation";
+     *
+     * declare const skeleton: Skeleton;
+     * skeleton.calculateInverses(); // "this is the rest pose"
+     */
+    calculateInverses(): void;
+    /**
+     * Puts every bone back in its bind pose: the local translation, rotation and scale that the
+     * inverse bind matrices describe. Use it to reset a skeleton after animating it.
+     *
+     * @example
+     * import { Skeleton } from "@aura3d/engine/animation";
+     *
+     * declare const skeleton: Skeleton;
+     * skeleton.pose();
+     */
+    pose(): void;
+    /**
+     * Packs the current skinning palette into RGBA float texels: four texels (one matrix column
+     * each) per bone, in a square texture whose side is a multiple of 4. Upload `data` as an
+     * RGBA32F texture of `size` x `size` to skin on the GPU from a texture.
+     *
+     * @example
+     * import { Skeleton } from "@aura3d/engine/animation";
+     *
+     * declare const skeleton: Skeleton;
+     * const { data, size } = skeleton.computeBoneTexture(); // 49 bones -> a 16 x 16 texture
+     */
+    computeBoneTexture(): {
+        readonly data: Float32Array;
+        readonly size: number;
+    };
+    /**
+     * A new skeleton with copies of the bones in their current pose. The copy shares nothing with
+     * this skeleton, so it can be animated independently.
+     *
+     * @example
+     * import { Skeleton } from "@aura3d/engine/animation";
+     *
+     * declare const skeleton: Skeleton;
+     * const second = skeleton.clone();
+     */
+    clone(): Skeleton;
+    /**
+     * Ordered descendant chain from a bone (by name or index), following the first child at each
+     * level. Returns bone indices root-first — the input to {@link createSpringChain} (use the
+     * matching {@link boneWorldPositions} as the rest pose). Members tagged `springChain` are honored;
+     * the walk stops at the first leaf or when a child is no longer part of the chain.
+     */
+    springChainIndices(root: string | number): readonly number[];
+    /**
+     * Write solved spring-chain world positions back onto the bones as local translations (relative
+     * to each bone's solved parent), so the deformed chain renders. `chainIndices` and `positions`
+     * are root-first and aligned.
+     */
+    writeSpringChainBack(chainIndices: readonly number[], positions: readonly Vec3[]): void;
+}
+/** Structural joint API implemented by Aura3D SceneNode. Include all intermediate TRS nodes, parents first. */
+export interface SkeletonSceneNode {
+    readonly name: string;
+    readonly parent?: SkeletonSceneNode | null;
+    readonly transform: {
+        readonly position: Vec3;
+        readonly rotation: Quat;
+        readonly scale: Vec3;
+        setPosition(x: number, y: number, z: number): unknown;
+        setRotation(x: number, y: number, z: number, w: number): unknown;
+        setScale(x: number, y: number, z: number): unknown;
+    };
+}
+/**
+ * Bind local TRS both ways. External parents define skeleton space. A clone
+ * detaches the pose and palette from the scene, like a regular Skeleton.
+ */
+export declare class NodeSkeleton extends Skeleton {
+    private readonly previous;
+    private revision;
+    private static readonly uploads;
+    private readonly owner;
+    private readonly nodes;
+    constructor(nodes: readonly SkeletonSceneNode[], inverseBinds?: readonly Mat4[]);
+    /** Color and shadow passes share a destination key. Use a new key on device restoration. */
+    uploadPalette(destination: object, upload: (palette: Float32Array) => void): boolean;
+}
+//# sourceMappingURL=Skeleton.d.ts.map
+```
+
 ## @aura3d/animation/contracts
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/animation@6.5.0#contents-sha256=f75118424100c62efbf8f28160179603ea022c7d0abad77fa63cb8d685b76994`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/animation@6.5.1#contents-sha256=741e1d4d21e52129fb7788cca5103d9bef25ab00da227a74017d9621fa4ca9c6`
 
 ### Export conditions
 
@@ -10443,8 +12184,8 @@ export declare function createPoseMixer(_options?: PoseMixerOptions): PoseMixer;
 
 ## @aura3d/animation/lanes
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/animation@6.5.0#contents-sha256=f75118424100c62efbf8f28160179603ea022c7d0abad77fa63cb8d685b76994`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/animation@6.5.1#contents-sha256=741e1d4d21e52129fb7788cca5103d9bef25ab00da227a74017d9621fa4ca9c6`
 
 ### Export conditions
 
@@ -12261,8 +14002,8 @@ export {};
 
 ## @aura3d/animation/pose
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/animation@6.5.0#contents-sha256=f75118424100c62efbf8f28160179603ea022c7d0abad77fa63cb8d685b76994`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/animation@6.5.1#contents-sha256=741e1d4d21e52129fb7788cca5103d9bef25ab00da227a74017d9621fa4ca9c6`
 
 ### Export conditions
 
@@ -12301,8 +14042,8 @@ export declare function createPoseMixer(_options?: PoseMixerOptions): PoseMixer;
 
 ## @aura3d/apps
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/apps@6.5.0#contents-sha256=4332807197fdd258197f89d75a385861cf5a91280ab81f0e3074d43af16e8459`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/apps@6.5.1#contents-sha256=e72fbe93779cfbeb66aac30d5b436e5621b2409985253331e21a7942b072a801`
 
 ### Export conditions
 
@@ -12366,8 +14107,8 @@ export declare function createA3DApp(options?: A3DAppOptions): Promise<A3DApp>;
 
 ## @aura3d/asset-index
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/asset-index@6.5.0#contents-sha256=30f49a950551420ce5ad1a5469131879e827469787b1254c56ab9dca48defa3d`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/asset-index@6.5.1#contents-sha256=244893ac8bbc5e2479d90dbe3eeec493809bd65defbc52df1b227bf36101c259`
 
 ### Export conditions
 
@@ -13104,8 +14845,8 @@ export declare function embeddingRanker(provider: EmbeddingProvider, query: stri
 
 ## @aura3d/assets
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=b6daed70fb5ead31722ff27fdacef8808535c2ccc8c1f49855e7f6be40844ddc`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/assets@6.5.1#contents-sha256=19638aeb9b2bbfd6db53b69023c7848dcafb8520251fc54ae03b8362e533f01f`
 
 ### Export conditions
 
@@ -13981,7 +15722,8 @@ export declare class ImageLoader implements AssetLoader<ImageAsset> {
 ```ts
 import { type GLTFExtensionFactory, type GLTFExtensionOptions } from "./GLTFPlugins.js";
 import { Scene } from "@aura3d/scene";
-import { AnimationClip, AnimationTrack, Skeleton, type Mat4, type Quat, type SerializedAnimationClip, type SkinningPalette, type TrackValueType, type Vec3 } from "@aura3d/animation";
+import { AnimationClip, AnimationTrack, Skeleton } from "@aura3d/animation/asset-runtime";
+import type { Mat4, Quat, SerializedAnimationClip, SkinningPalette, TrackValueType, Vec3 } from "@aura3d/animation";
 import { type AssetLoadProgress, type AssetLoadRequest, type AssetLoader, type AssetRequestOptions } from "./AssetLoader.js";
 import { type GLTFExtensionSupportEvaluation } from "./GLTFExtensionSupport.js";
 import { type GLTFXmpMetadata } from "./GLTFXmpMetadata.js";
@@ -15677,9 +17419,11 @@ export declare function evaluateGLTFExtensionSupport(extensionsUsed?: readonly s
 ### `./dist/GLTFAnimationRuntime.d.ts`
 
 ```ts
-import { AnimationAction, AnimationClip, AnimationMixer, type RootMotionConsumption, type RootMotionSample, type AnimationEvent, type AnimationMixerOptions, type AnimationMixerSnapshot, type AnimationTrack, type AnimationValue, type GroundRaycaster, type LoopMode, type TwoBoneIkResult } from "@aura3d/animation";
-import { PoseMixer, type CompiledClip, type PoseBuffer, type SkeletonBinding } from "@aura3d/animation/lanes";
-import { type BakeRetargetedClipsOptions } from "@aura3d/animation/lanes";
+import { AnimationAction, AnimationClip, AnimationMixer } from "@aura3d/animation/asset-runtime";
+import type { RootMotionConsumption, RootMotionSample, AnimationEvent, AnimationMixerOptions, AnimationMixerSnapshot, AnimationTrack, AnimationValue, GroundRaycaster, LoopMode, TwoBoneIkResult } from "@aura3d/animation";
+import { PoseMixer } from "@aura3d/animation/lanes";
+import type { CompiledClip, PoseBuffer, SkeletonBinding } from "@aura3d/animation/lanes";
+import type { BakeRetargetedClipsOptions } from "@aura3d/animation/lanes";
 import { Scene, type Mat4, type SceneNode } from "@aura3d/scene";
 import type { GLTFAsset } from "./GLTFLoader.js";
 import { getGLTFLightAnimationTrackIdentity } from "./GLTFLightPointerIdentity.js";
@@ -16533,7 +18277,8 @@ export {};
 ### `./dist/GLTFRenderResources.d.ts`
 
 ```ts
-import { Geometry, Material, Texture, type CameraFrameBounds, type CameraFrameViewport, type CameraLike, type CollectedLight, type EnvironmentLightingOptions, type ForwardShadowMapOptions, type PerspectiveCameraFrame, type PerspectiveCameraFrameOptions, type MorphTargetDelta, type RenderItem, type RendererCameraPolicy, type RendererInput, type RendererPostProcessOptions, type RenderDevice, type RendererShadowOptions, type RenderSource, type RenderState, type TextureFormat, type TextureMipLevelDescriptor, type TexturePixelData, type TexturedPBRTextureSlot } from "@aura3d/rendering";
+import { Geometry, Material, Texture } from "@aura3d/rendering/asset-runtime";
+import type { CameraFrameBounds, CameraFrameViewport, CameraLike, CollectedLight, EnvironmentLightingOptions, ForwardShadowMapOptions, PerspectiveCameraFrame, PerspectiveCameraFrameOptions, MorphTargetDelta, RenderItem, RendererCameraPolicy, RendererInput, RendererPostProcessOptions, RenderDevice, RendererShadowOptions, RenderSource, RenderState, TextureFormat, TextureMipLevelDescriptor, TexturePixelData, TexturedPBRTextureSlot } from "@aura3d/rendering";
 import { type GLTFAsset, type GLTFImageAsset, type GLTFMaterialAsset, type GLTFMaterialVariantMappingAsset, type GLTFSceneCreateOptions } from "./GLTFLoader.js";
 import type { KTX2BasisTargetFormat, KTX2BasisTextureTranscoderOptions } from "./KTX2BasisTextureTranscoder.js";
 import { type GLTFTextureResidencyMip } from "./gltf/GLTFTextureResidency.js";
@@ -17789,7 +19534,7 @@ export declare const validateExternalParityCorpusManifest: typeof validateExtern
 ### `./dist/loadRenderableAsset.d.ts`
 
 ```ts
-import { type CanonicalProductSceneFixture } from "@aura3d/rendering";
+import type { CanonicalProductSceneFixture } from "@aura3d/rendering";
 import { type AssetLoadProgress } from "./AssetLoader.js";
 import type { GLTFAsset } from "./GLTFLoader.js";
 import type { FormatMetadata, FormatRegistry, RegisteredFormatAsset } from "./FormatRegistry.js";
@@ -17824,7 +19569,7 @@ export declare function loadRenderableAsset(urlOrAsset: string | RenderableAsset
 ### `./dist/createRenderableScene.d.ts`
 
 ```ts
-import { type CameraFrameViewport, type RenderSource, type RendererPostProcessOptions, type RendererShadowOptions } from "@aura3d/rendering";
+import type { CameraFrameViewport, RenderSource, RendererPostProcessOptions, RendererShadowOptions } from "@aura3d/rendering";
 import { type AssetRenderLightingPreset } from "./AssetRenderDefaults.js";
 import { type GLTFRendererInput, type GLTFRenderQualityPreset, type GLTFRenderResourceOptions } from "./GLTFRenderResources.js";
 import type { RenderableAsset } from "./loadRenderableAsset.js";
@@ -20021,7 +21766,7 @@ export {};
 ### `./dist/JSONAssetLoaders.d.ts`
 
 ```ts
-import { AnimationClip } from "@aura3d/animation";
+import { AnimationClip } from "@aura3d/animation/asset-runtime";
 import type { Geometry } from "@aura3d/rendering";
 import { type FileLoaderOptions } from "./FileLoader.js";
 import { parseGeometry } from "./GeometryJSONParser.js";
@@ -20045,7 +21790,8 @@ export {};
 ```ts
 import { type AssetLoadRequest, type AssetLoader } from "./AssetLoader.js";
 import { LoadContext } from "./LoadContext.js";
-import { Material, Sampler, type Texture } from "@aura3d/rendering";
+import { Material, Sampler } from "@aura3d/rendering/asset-runtime";
+import type { Texture } from "@aura3d/rendering";
 /**
  * A material description loaded from JSON: an optional `name`, the shading `model`, and a `properties` bag of
  * factors. `createMaterial()` builds a new material from it on every call, and the caller disposes each one.
@@ -20106,7 +21852,8 @@ export {};
 ### `./dist/ObjectDocument.d.ts`
 
 ```ts
-import { Geometry, Texture, type Material } from "@aura3d/rendering";
+import { Geometry, Texture } from "@aura3d/rendering/asset-runtime";
+import type { Material } from "@aura3d/rendering";
 import { Scene, type SceneNode } from "@aura3d/scene";
 import type { AnimationClip } from "@aura3d/animation";
 type ObjectDocumentClipParser = (entry: unknown) => AnimationClip;
@@ -21369,7 +23116,7 @@ export declare function createMeshOptimizationStage(options?: MeshOptimizationSt
 ```ts
 import { loadObjectDocument, type ObjectSceneAsset } from "./ObjectDocument.js";
 import type { Texture } from "@aura3d/rendering";
-import { AnimationClip } from "@aura3d/animation";
+import { AnimationClip } from "@aura3d/animation/asset-runtime";
 import { Scene } from "@aura3d/scene";
 import { type AssetLoadRequest, type AssetLoader } from "./AssetLoader.js";
 import type { LoadContext } from "./LoadContext.js";
@@ -21514,8 +23261,8 @@ export { HDRLoaderThreeCompat as HDRLoader } from "./loaders/HDRLoader.js";
 
 ## @aura3d/assets/browser
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=b6daed70fb5ead31722ff27fdacef8808535c2ccc8c1f49855e7f6be40844ddc`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/assets@6.5.1#contents-sha256=19638aeb9b2bbfd6db53b69023c7848dcafb8520251fc54ae03b8362e533f01f`
 
 ### Export conditions
 
@@ -22389,7 +24136,8 @@ export declare class ImageLoader implements AssetLoader<ImageAsset> {
 ```ts
 import { type GLTFExtensionFactory, type GLTFExtensionOptions } from "./GLTFPlugins.js";
 import { Scene } from "@aura3d/scene";
-import { AnimationClip, AnimationTrack, Skeleton, type Mat4, type Quat, type SerializedAnimationClip, type SkinningPalette, type TrackValueType, type Vec3 } from "@aura3d/animation";
+import { AnimationClip, AnimationTrack, Skeleton } from "@aura3d/animation/asset-runtime";
+import type { Mat4, Quat, SerializedAnimationClip, SkinningPalette, TrackValueType, Vec3 } from "@aura3d/animation";
 import { type AssetLoadProgress, type AssetLoadRequest, type AssetLoader, type AssetRequestOptions } from "./AssetLoader.js";
 import { type GLTFExtensionSupportEvaluation } from "./GLTFExtensionSupport.js";
 import { type GLTFXmpMetadata } from "./GLTFXmpMetadata.js";
@@ -24085,9 +25833,11 @@ export declare function evaluateGLTFExtensionSupport(extensionsUsed?: readonly s
 ### `./dist/GLTFAnimationRuntime.d.ts`
 
 ```ts
-import { AnimationAction, AnimationClip, AnimationMixer, type RootMotionConsumption, type RootMotionSample, type AnimationEvent, type AnimationMixerOptions, type AnimationMixerSnapshot, type AnimationTrack, type AnimationValue, type GroundRaycaster, type LoopMode, type TwoBoneIkResult } from "@aura3d/animation";
-import { PoseMixer, type CompiledClip, type PoseBuffer, type SkeletonBinding } from "@aura3d/animation/lanes";
-import { type BakeRetargetedClipsOptions } from "@aura3d/animation/lanes";
+import { AnimationAction, AnimationClip, AnimationMixer } from "@aura3d/animation/asset-runtime";
+import type { RootMotionConsumption, RootMotionSample, AnimationEvent, AnimationMixerOptions, AnimationMixerSnapshot, AnimationTrack, AnimationValue, GroundRaycaster, LoopMode, TwoBoneIkResult } from "@aura3d/animation";
+import { PoseMixer } from "@aura3d/animation/lanes";
+import type { CompiledClip, PoseBuffer, SkeletonBinding } from "@aura3d/animation/lanes";
+import type { BakeRetargetedClipsOptions } from "@aura3d/animation/lanes";
 import { Scene, type Mat4, type SceneNode } from "@aura3d/scene";
 import type { GLTFAsset } from "./GLTFLoader.js";
 import { getGLTFLightAnimationTrackIdentity } from "./GLTFLightPointerIdentity.js";
@@ -24941,7 +26691,8 @@ export {};
 ### `./dist/GLTFRenderResources.d.ts`
 
 ```ts
-import { Geometry, Material, Texture, type CameraFrameBounds, type CameraFrameViewport, type CameraLike, type CollectedLight, type EnvironmentLightingOptions, type ForwardShadowMapOptions, type PerspectiveCameraFrame, type PerspectiveCameraFrameOptions, type MorphTargetDelta, type RenderItem, type RendererCameraPolicy, type RendererInput, type RendererPostProcessOptions, type RenderDevice, type RendererShadowOptions, type RenderSource, type RenderState, type TextureFormat, type TextureMipLevelDescriptor, type TexturePixelData, type TexturedPBRTextureSlot } from "@aura3d/rendering";
+import { Geometry, Material, Texture } from "@aura3d/rendering/asset-runtime";
+import type { CameraFrameBounds, CameraFrameViewport, CameraLike, CollectedLight, EnvironmentLightingOptions, ForwardShadowMapOptions, PerspectiveCameraFrame, PerspectiveCameraFrameOptions, MorphTargetDelta, RenderItem, RendererCameraPolicy, RendererInput, RendererPostProcessOptions, RenderDevice, RendererShadowOptions, RenderSource, RenderState, TextureFormat, TextureMipLevelDescriptor, TexturePixelData, TexturedPBRTextureSlot } from "@aura3d/rendering";
 import { type GLTFAsset, type GLTFImageAsset, type GLTFMaterialAsset, type GLTFMaterialVariantMappingAsset, type GLTFSceneCreateOptions } from "./GLTFLoader.js";
 import type { KTX2BasisTargetFormat, KTX2BasisTextureTranscoderOptions } from "./KTX2BasisTextureTranscoder.js";
 import { type GLTFTextureResidencyMip } from "./gltf/GLTFTextureResidency.js";
@@ -26197,7 +27948,7 @@ export declare const validateExternalParityCorpusManifest: typeof validateExtern
 ### `./dist/loadRenderableAsset.d.ts`
 
 ```ts
-import { type CanonicalProductSceneFixture } from "@aura3d/rendering";
+import type { CanonicalProductSceneFixture } from "@aura3d/rendering";
 import { type AssetLoadProgress } from "./AssetLoader.js";
 import type { GLTFAsset } from "./GLTFLoader.js";
 import type { FormatMetadata, FormatRegistry, RegisteredFormatAsset } from "./FormatRegistry.js";
@@ -26232,7 +27983,7 @@ export declare function loadRenderableAsset(urlOrAsset: string | RenderableAsset
 ### `./dist/createRenderableScene.d.ts`
 
 ```ts
-import { type CameraFrameViewport, type RenderSource, type RendererPostProcessOptions, type RendererShadowOptions } from "@aura3d/rendering";
+import type { CameraFrameViewport, RenderSource, RendererPostProcessOptions, RendererShadowOptions } from "@aura3d/rendering";
 import { type AssetRenderLightingPreset } from "./AssetRenderDefaults.js";
 import { type GLTFRendererInput, type GLTFRenderQualityPreset, type GLTFRenderResourceOptions } from "./GLTFRenderResources.js";
 import type { RenderableAsset } from "./loadRenderableAsset.js";
@@ -28429,7 +30180,7 @@ export {};
 ### `./dist/JSONAssetLoaders.d.ts`
 
 ```ts
-import { AnimationClip } from "@aura3d/animation";
+import { AnimationClip } from "@aura3d/animation/asset-runtime";
 import type { Geometry } from "@aura3d/rendering";
 import { type FileLoaderOptions } from "./FileLoader.js";
 import { parseGeometry } from "./GeometryJSONParser.js";
@@ -28453,7 +30204,8 @@ export {};
 ```ts
 import { type AssetLoadRequest, type AssetLoader } from "./AssetLoader.js";
 import { LoadContext } from "./LoadContext.js";
-import { Material, Sampler, type Texture } from "@aura3d/rendering";
+import { Material, Sampler } from "@aura3d/rendering/asset-runtime";
+import type { Texture } from "@aura3d/rendering";
 /**
  * A material description loaded from JSON: an optional `name`, the shading `model`, and a `properties` bag of
  * factors. `createMaterial()` builds a new material from it on every call, and the caller disposes each one.
@@ -28514,7 +30266,8 @@ export {};
 ### `./dist/ObjectDocument.d.ts`
 
 ```ts
-import { Geometry, Texture, type Material } from "@aura3d/rendering";
+import { Geometry, Texture } from "@aura3d/rendering/asset-runtime";
+import type { Material } from "@aura3d/rendering";
 import { Scene, type SceneNode } from "@aura3d/scene";
 import type { AnimationClip } from "@aura3d/animation";
 type ObjectDocumentClipParser = (entry: unknown) => AnimationClip;
@@ -28666,8 +30419,8 @@ export declare class ImageColorLutLoader implements AssetLoader<ColorLut3D> {
 
 ## @aura3d/assets/exporters
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=b6daed70fb5ead31722ff27fdacef8808535c2ccc8c1f49855e7f6be40844ddc`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/assets@6.5.1#contents-sha256=19638aeb9b2bbfd6db53b69023c7848dcafb8520251fc54ae03b8362e533f01f`
 
 ### Export conditions
 
@@ -29705,8 +31458,8 @@ export declare function encodeRgb9e5ProbeKTX2(mipLevels: readonly Rgb9e5ProbeLev
 
 ## @aura3d/assets/gltf-runtime
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=b6daed70fb5ead31722ff27fdacef8808535c2ccc8c1f49855e7f6be40844ddc`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/assets@6.5.1#contents-sha256=19638aeb9b2bbfd6db53b69023c7848dcafb8520251fc54ae03b8362e533f01f`
 
 ### Export conditions
 
@@ -29740,9 +31493,11 @@ export { animatedTextureInfo, animatedTextureSlots } from "./GLTFAnimatedTexture
 ### `./dist/GLTFAnimationRuntime.d.ts`
 
 ```ts
-import { AnimationAction, AnimationClip, AnimationMixer, type RootMotionConsumption, type RootMotionSample, type AnimationEvent, type AnimationMixerOptions, type AnimationMixerSnapshot, type AnimationTrack, type AnimationValue, type GroundRaycaster, type LoopMode, type TwoBoneIkResult } from "@aura3d/animation";
-import { PoseMixer, type CompiledClip, type PoseBuffer, type SkeletonBinding } from "@aura3d/animation/lanes";
-import { type BakeRetargetedClipsOptions } from "@aura3d/animation/lanes";
+import { AnimationAction, AnimationClip, AnimationMixer } from "@aura3d/animation/asset-runtime";
+import type { RootMotionConsumption, RootMotionSample, AnimationEvent, AnimationMixerOptions, AnimationMixerSnapshot, AnimationTrack, AnimationValue, GroundRaycaster, LoopMode, TwoBoneIkResult } from "@aura3d/animation";
+import { PoseMixer } from "@aura3d/animation/lanes";
+import type { CompiledClip, PoseBuffer, SkeletonBinding } from "@aura3d/animation/lanes";
+import type { BakeRetargetedClipsOptions } from "@aura3d/animation/lanes";
 import { Scene, type Mat4, type SceneNode } from "@aura3d/scene";
 import type { GLTFAsset } from "./GLTFLoader.js";
 import { getGLTFLightAnimationTrackIdentity } from "./GLTFLightPointerIdentity.js";
@@ -30596,7 +32351,7 @@ export {};
 ### `./dist/GLTFSceneSerialization.d.ts`
 
 ```ts
-import { type AnimationEvent, type AnimationMixerFinishedEvent, type AnimationMixerLoopEvent, type AnimationMixerOverflowEvent, type RootMotionSample } from "@aura3d/animation";
+import type { AnimationEvent, AnimationMixerFinishedEvent, AnimationMixerLoopEvent, AnimationMixerOverflowEvent, RootMotionSample } from "@aura3d/animation";
 import { type Scene, type SceneDeserializationOptions, type SceneNode, type SceneSerializationAdapter, type SceneSerializationDisposeScope } from "@aura3d/scene";
 import { type GLTFAsset } from "./GLTFLoader.js";
 import { GLTFSceneAnimationMixerBinding } from "./GLTFAnimationRuntime.js";
@@ -30678,7 +32433,8 @@ export declare const GLTF_SCENE_SERIALIZATION_ADAPTER_ID = "aura3d.gltf-scene-an
 ```ts
 import { type GLTFExtensionFactory, type GLTFExtensionOptions } from "./GLTFPlugins.js";
 import { Scene } from "@aura3d/scene";
-import { AnimationClip, AnimationTrack, Skeleton, type Mat4, type Quat, type SerializedAnimationClip, type SkinningPalette, type TrackValueType, type Vec3 } from "@aura3d/animation";
+import { AnimationClip, AnimationTrack, Skeleton } from "@aura3d/animation/asset-runtime";
+import type { Mat4, Quat, SerializedAnimationClip, SkinningPalette, TrackValueType, Vec3 } from "@aura3d/animation";
 import { type AssetLoadProgress, type AssetLoadRequest, type AssetLoader, type AssetRequestOptions } from "./AssetLoader.js";
 import { type GLTFExtensionSupportEvaluation } from "./GLTFExtensionSupport.js";
 import { type GLTFXmpMetadata } from "./GLTFXmpMetadata.js";
@@ -32668,8 +34424,8 @@ export declare function animatedTextureInfo(material: unknown, slot: typeof anim
 
 ## @aura3d/assets/importers
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=b6daed70fb5ead31722ff27fdacef8808535c2ccc8c1f49855e7f6be40844ddc`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/assets@6.5.1#contents-sha256=19638aeb9b2bbfd6db53b69023c7848dcafb8520251fc54ae03b8362e533f01f`
 
 ### Export conditions
 
@@ -32710,7 +34466,8 @@ export { scene, loadObjectDocument, type ObjectSceneAsset } from "./ObjectDocume
 ### `./dist/loaders/AnimationFormatLoaders.d.ts`
 
 ```ts
-import { AnimationClip, Skeleton, type Vec3 } from "@aura3d/animation";
+import { AnimationClip, Skeleton } from "@aura3d/animation/asset-runtime";
+import type { Vec3 } from "@aura3d/animation";
 import { type AssetLoadRequest, type AssetLoader } from "../AssetLoader.js";
 import type { LoadContext } from "../LoadContext.js";
 import { type GLTFAsset } from "../GLTFLoader.js";
@@ -35333,7 +37090,8 @@ export declare function admitNativeFormat(input: Uint8Array | ArrayBuffer, forma
 ### `./dist/ObjectDocument.d.ts`
 
 ```ts
-import { Geometry, Texture, type Material } from "@aura3d/rendering";
+import { Geometry, Texture } from "@aura3d/rendering/asset-runtime";
+import type { Material } from "@aura3d/rendering";
 import { Scene, type SceneNode } from "@aura3d/scene";
 import type { AnimationClip } from "@aura3d/animation";
 type ObjectDocumentClipParser = (entry: unknown) => AnimationClip;
@@ -35366,8 +37124,8 @@ export {};
 
 ## @aura3d/assets/object-document
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=b6daed70fb5ead31722ff27fdacef8808535c2ccc8c1f49855e7f6be40844ddc`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/assets@6.5.1#contents-sha256=19638aeb9b2bbfd6db53b69023c7848dcafb8520251fc54ae03b8362e533f01f`
 
 ### Export conditions
 
@@ -35377,7 +37135,8 @@ export {};
 ### `./dist/ObjectDocument.d.ts`
 
 ```ts
-import { Geometry, Texture, type Material } from "@aura3d/rendering";
+import { Geometry, Texture } from "@aura3d/rendering/asset-runtime";
+import type { Material } from "@aura3d/rendering";
 import { Scene, type SceneNode } from "@aura3d/scene";
 import type { AnimationClip } from "@aura3d/animation";
 type ObjectDocumentClipParser = (entry: unknown) => AnimationClip;
@@ -35410,8 +37169,8 @@ export {};
 
 ## @aura3d/assets/request-policy
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=b6daed70fb5ead31722ff27fdacef8808535c2ccc8c1f49855e7f6be40844ddc`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/assets@6.5.1#contents-sha256=19638aeb9b2bbfd6db53b69023c7848dcafb8520251fc54ae03b8362e533f01f`
 
 ### Export conditions
 
@@ -35480,8 +37239,8 @@ export declare function eitherSignal(first?: AbortSignal, second?: AbortSignal):
 
 ## @aura3d/assets/runtime
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=b6daed70fb5ead31722ff27fdacef8808535c2ccc8c1f49855e7f6be40844ddc`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/assets@6.5.1#contents-sha256=19638aeb9b2bbfd6db53b69023c7848dcafb8520251fc54ae03b8362e533f01f`
 
 ### Export conditions
 
@@ -36442,8 +38201,8 @@ export declare class ImageColorLutLoader implements AssetLoader<ColorLut3D> {
 
 ## @aura3d/assets/vite
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=b6daed70fb5ead31722ff27fdacef8808535c2ccc8c1f49855e7f6be40844ddc`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/assets@6.5.1#contents-sha256=19638aeb9b2bbfd6db53b69023c7848dcafb8520251fc54ae03b8362e533f01f`
 
 ### Export conditions
 
@@ -36753,8 +38512,8 @@ export {};
 
 ## @aura3d/assets/vite-client
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/assets@6.5.0#contents-sha256=b6daed70fb5ead31722ff27fdacef8808535c2ccc8c1f49855e7f6be40844ddc`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/assets@6.5.1#contents-sha256=19638aeb9b2bbfd6db53b69023c7848dcafb8520251fc54ae03b8362e533f01f`
 
 ### Export conditions
 
@@ -36773,8 +38532,8 @@ declare module "virtual:aura3d-decoder-deployment" {
 
 ## @aura3d/audio
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/audio@6.5.0#contents-sha256=d926969410480b0052c3fe840551645d46cf578ee3cb09447862a8f132f92ea1`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/audio@6.5.1#contents-sha256=db71ab9588303340df6ea96e069773367411b92c6e79dd6e9c28ee2683ea5cff`
 
 ### Export conditions
 
@@ -40158,8 +41917,8 @@ export interface SynthVoice {
 
 ## @aura3d/cli
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/cli@6.5.0#contents-sha256=86a32bdd3b7fdcd808b170d02ce7e1b6d2d854561b595078249c5b0b58d65dbd`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/cli@6.5.1#contents-sha256=05b83c1e390ff4f1b18c26d85798528bdec07084e71a82a81b2e851461c2ec83`
 
 ### Export conditions
 
@@ -42400,8 +44159,8 @@ export declare function canThumbnailAsset(asset: Pick<AuraCliAssetEntry, "id" | 
 
 ## @aura3d/controls
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/controls@6.5.0#contents-sha256=1ece97d6f95568395c76bfe49a769b2ecedd51aaa9e7fd6eb8c294fd52880b69`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/controls@6.5.1#contents-sha256=ae2ec017da4931ea4f5c52f4f7b7df9fdeb2a75790d28f54058cb8e899a68898`
 
 ### Export conditions
 
@@ -46226,8 +47985,8 @@ export declare class SelectionHelper {
 
 ## @aura3d/core
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/core@6.5.0#contents-sha256=4aeb1b938ea399ff6b927e690947125590ce66a598fd10ec65402419207da692`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/core@6.5.1#contents-sha256=4fcf45806e193b15df188fd87860c338dc30fb42b8755471b62ae5d6d8bcee89`
 
 ### Export conditions
 
@@ -46762,8 +48521,8 @@ export declare function currentWorkerAssets(): Readonly<AuraWorkerAssetUrls> | u
 
 ## create-aura3d
 
-- Version: `6.5.0`
-- Packed identity: `archive:create-aura3d@6.5.0#contents-sha256=e18e64a58e7fb70be3cd4cc4cd9106985079849173a81b6be95926f3906dd695`
+- Version: `6.5.1`
+- Packed identity: `archive:create-aura3d@6.5.1#contents-sha256=dadaa4adeaa24e1160b2a1063424cccc020886817010ac3d01739d7633af2201`
 
 ### Export conditions
 
@@ -47532,8 +49291,8 @@ export declare function writeAgentSkills(options: WriteAgentSkillsOptions): Writ
 
 ## @aura3d/debug
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/debug@6.5.0#contents-sha256=5a42a18e40a54fc209e62f357f24ea3b62b7295e48f8a03f2c446e5eede3f2a8`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/debug@6.5.1#contents-sha256=133635b71a711a4c478d98ce873de69eb20d023b66c62d921cb0e7cf09e07220`
 
 ### Export conditions
 
@@ -48930,8 +50689,8 @@ export declare function resolveQualitySwitches(options?: ResolveQualitySwitchesO
 
 ## @aura3d/debug/helpers
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/debug@6.5.0#contents-sha256=5a42a18e40a54fc209e62f357f24ea3b62b7295e48f8a03f2c446e5eede3f2a8`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/debug@6.5.1#contents-sha256=133635b71a711a4c478d98ce873de69eb20d023b66c62d921cb0e7cf09e07220`
 
 ### Export conditions
 
@@ -49141,8 +50900,8 @@ export declare function buildTangentHelper(options: TangentHelperOptions): reado
 
 ## @aura3d/ecs
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/ecs@6.5.0#contents-sha256=f31b198a90bd8f1f665d5577eebf6e504f65db82e0a00b39005389f3c4200d14`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/ecs@6.5.1#contents-sha256=7a1260d75750908c4f5e84ae726869df8daaeb59021d318c48c473aabd550570`
 
 ### Export conditions
 
@@ -49809,8 +51568,8 @@ export declare class CameraSystem implements System {
 
 ## @aura3d/editor-runtime
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/editor-runtime@6.5.0#contents-sha256=88a903a1c580c6b1b77a510037d40ff11528035b6b1d0ad3e106b123c4aada3a`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/editor-runtime@6.5.1#contents-sha256=a527be8024e18139cad7bcb004a15b462afb3290f72b731610a04a16dc372a2f`
 
 ### Export conditions
 
@@ -52392,8 +54151,8 @@ export declare class TransformCommand implements Command {
 
 ## @aura3d/editor-runtime/viewport-studio
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/editor-runtime@6.5.0#contents-sha256=88a903a1c580c6b1b77a510037d40ff11528035b6b1d0ad3e106b123c4aada3a`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/editor-runtime@6.5.1#contents-sha256=a527be8024e18139cad7bcb004a15b462afb3290f72b731610a04a16dc372a2f`
 
 ### Export conditions
 
@@ -52739,8 +54498,8 @@ export declare const studio: {
 
 ## @aura3d/engine
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=13149d7e34214d8fda0bd0675308e2d8b1eb0158942156fb7ca00384fe225ae0`
 
 ### Export conditions
 
@@ -68738,6 +70497,11 @@ export declare class Renderer {
     getFrameInspectionHistory(): readonly RendererFrameInspection[];
     /** Velocity and reactive surfaces of the temporal effects, from the scene that was just drawn. */
     private drawDeferredMotion;
+    /**
+     * One depth per pixel of the drawn scene for the motion pass. Without it the pass repeats every opaque draw, so a
+     * multisampled scene is resolved: WebGL2 blits its depth texture when the target changes, WebGPU takes the nearest sample.
+     */
+    private motionSceneDepth;
     private executeSceneSamples;
     private executeInspectedGraph;
     private executeInspectedGraphScoped;
@@ -71088,6 +72852,10 @@ export { SkinningPaletteUploadManager, releaseMorphScratchGeometry } from "./for
  */
 export declare function generatedFogUniformValues(fog: ForwardEnvironmentFogOptions | false | undefined): ReadonlyMap<string, UniformValue> | undefined;
 export declare function applyGeneratedFogUniforms(fog: ForwardEnvironmentFogOptions | false | undefined, shader: RenderShaderProgram, uniforms: Map<string, UniformValue>, authoredParams?: ReadonlyMap<string, RecursiveUniformValue>): void;
+export declare function resolveDrawRange(geometry: Geometry, range: RenderItemDrawRange | undefined): {
+    readonly start: number;
+    readonly count: number;
+};
 export declare function resolveForwardClipping(item: RenderItem, options: Pick<ForwardPassOptions, "globalClipping" | "materialClippingFor" | "clippingPlaneLimit">, device: Pick<RenderDevice, "kind">): ClippingBinding;
 /** Check specialized paths before any forward or shadow work for a clipped item. */
 export declare function assertForwardClippingSupported(item: RenderItem, clipping: ClippingBinding, options?: {
@@ -88768,13 +90536,24 @@ import type { PortableShaderSources } from "./PortableShaderMaterial.js";
  *   path. Per-channel Beer-Lambert absorption with in-scatter toward the deep colour, then a Fresnel mix with the
  *   mirror capture. Distortion fades out at the shoreline so the bed does not smear above the waterline.
  *
- * Distortion is an analytic four-wave slope field in pane metres (`u_rsWaves.x` rad/m, `u_rsWaves.y` speed),
- * scaled by `u_rsOptics.x`, applied to the capture uv and to the shading normal. Roughness widens a 9-tap blur of
+ * Pane distortion is an analytic four-wave slope field in pane metres (`u_rsWaves.x` rad/m, `u_rsWaves.y` speed),
+ * scaled by `u_rsOptics.x`, applied to the capture uv and to the shading normal. Water uses the eight-wave field
+ * `LIVE_REFLECTION_WATER_WAVES` instead: water-like slopes (peak about 0.3), short waves faded out where they are
+ * smaller than a pixel, a bed offset that grows with the column, and caustic light on the bed from the wave curvature. Roughness widens a 9-tap blur of
  * the captures. Captures hold linear radiance (`Renderer.renderProbeFace`); where a capture saw only background
  * (depth 1) and the scene has an environment map or procedural environment, that environment is shown instead.
  * `u_rsFlags.z` flips v on WebGPU, where render targets store row 0 at the top.
  */
 export type LiveReflectionSurfaceShaderVariant = "pane" | "water";
+/**
+ * Water ripple field: `[directionX, directionY, frequency, phaseSpeed, slope]` per wave. Frequency multiplies
+ * `2 pi / waveLength`; speeds follow deep-water dispersion (`sqrt(frequency)`), so long waves overtake short ones.
+ * Directions and frequencies are unrelated, which keeps the sum from forming a visible grid. Both shader languages are
+ * generated from this table.
+ */
+export declare const LIVE_REFLECTION_WATER_WAVES: readonly (readonly [number, number, number, number, number])[];
+/** CPU twin of the shader's water field (used by tests): `[slopeX, slopeY, focusing]` at a point in pane metres. */
+export declare function sampleLiveReflectionWaterField(x: number, y: number, time: number, waveLength: number, footprint?: number): [number, number, number];
 /** Paired GLSL / WGSL sources of one live reflection surface program variant. */
 export declare function liveReflectionSurfaceShader(variant: LiveReflectionSurfaceShaderVariant): PortableShaderSources;
 //# sourceMappingURL=LiveReflectionSurfaceShader.d.ts.map
@@ -97172,24 +98951,39 @@ export declare function addressMode(gl: WebGL2RenderingContext, mode: "clamp-to-
  * Side-effect-free exports and explicit registrar for rendering lane prd06
  * (C-18 skinning palette cache, GPU morph target texture, deform chunks & WGSL twins).
  */
-import { type ContractSlot, type QrFlagName, type QrFlags } from "../contracts/core.js";
-import { SkinningPaletteTextureCache, type SkinningPaletteTextureCacheLike } from "../SkinningPaletteTextureCache.js";
+import { type ContractSlot } from "../contracts/core.js";
+import type { SkinningPaletteTextureCacheLike } from "../SkinningPaletteTextureCache.js";
 import { type MorphTargetTextureResult } from "../resources/MorphTargetTexture.js";
 import type { Geometry } from "../Geometry.js";
 import type { MorphTargetDelta } from "../MorphTarget.js";
 import type { MorphTextureLimits } from "../resources/MorphTargetTexture.js";
-export declare function prd06QrFlags(): QrFlags;
-export declare function prd06FlagsOn(name: QrFlagName): boolean;
+export { prd06FlagsOn, prd06QrFlags, skinningPaletteCache } from "./prd06Palette.js";
 export interface DeformResources {
     readonly skinningPalettes: SkinningPaletteTextureCacheLike;
     buildMorphTargetTexture(geometry: Geometry, targets: readonly MorphTargetDelta[], limits: MorphTextureLimits, format?: "rgba16f" | "rgba32f"): MorphTargetTextureResult;
 }
 export declare const deformResources: ContractSlot<DeformResources>;
-export declare const skinningPaletteCache: SkinningPaletteTextureCache;
 export declare function registerPrd06RenderingLane(): void;
 export { morphTargetBucket, MORPH_TARGET_COUNT_BUCKETS, type MorphTargetTextureResult, type MorphTextureLimits } from "../resources/MorphTargetTexture.js";
 export { applySkinningUniformsCached, bindBoneTexture, bindBoneTextureForSkinning, paletteKeyOf } from "../SkinningUniforms.js";
 //# sourceMappingURL=prd06.d.ts.map
+```
+
+### `./dist/rendering/lane-exports/prd06Palette.d.ts`
+
+```ts
+/**
+ * The shared skinning palette cache of lane prd06 and its flag reader, without the lane's shaders and depth features.
+ *
+ * Importing this file registers the cache with the forward pass, exactly as importing the lane did: an app that pairs
+ * `@aura3d/assets` with a renderer entry other than the package root has no other import that registers it.
+ */
+import type { QrFlagName, QrFlags } from "../contracts/core.js";
+import { SkinningPaletteTextureCache } from "../SkinningPaletteTextureCache.js";
+export declare function prd06QrFlags(): QrFlags;
+export declare function prd06FlagsOn(name: QrFlagName): boolean;
+export declare const skinningPaletteCache: SkinningPaletteTextureCache;
+//# sourceMappingURL=prd06Palette.d.ts.map
 ```
 
 ### `./dist/rendering/resources/MorphTargetTexture.d.ts`
@@ -160777,7 +162571,8 @@ export declare class ImageLoader implements AssetLoader<ImageAsset> {
 ```ts
 import { type GLTFExtensionFactory, type GLTFExtensionOptions } from "./GLTFPlugins.js";
 import { Scene } from "../scene/index.js";
-import { AnimationClip, AnimationTrack, Skeleton, type Mat4, type Quat, type SerializedAnimationClip, type SkinningPalette, type TrackValueType, type Vec3 } from "../animation/browser-index.js";
+import { AnimationClip, AnimationTrack, Skeleton } from "../animation/asset-runtime.js";
+import type { Mat4, Quat, SerializedAnimationClip, SkinningPalette, TrackValueType, Vec3 } from "../animation/browser-index.js";
 import { type AssetLoadProgress, type AssetLoadRequest, type AssetLoader, type AssetRequestOptions } from "./AssetLoader.js";
 import { type GLTFExtensionSupportEvaluation } from "./GLTFExtensionSupport.js";
 import { type GLTFXmpMetadata } from "./GLTFXmpMetadata.js";
@@ -162473,9 +164268,11 @@ export declare function evaluateGLTFExtensionSupport(extensionsUsed?: readonly s
 ### `./dist/assets/GLTFAnimationRuntime.d.ts`
 
 ```ts
-import { AnimationAction, AnimationClip, AnimationMixer, type RootMotionConsumption, type RootMotionSample, type AnimationEvent, type AnimationMixerOptions, type AnimationMixerSnapshot, type AnimationTrack, type AnimationValue, type GroundRaycaster, type LoopMode, type TwoBoneIkResult } from "../animation/browser-index.js";
-import { PoseMixer, type CompiledClip, type PoseBuffer, type SkeletonBinding } from "../animation/lanes/index.js";
-import { type BakeRetargetedClipsOptions } from "../animation/lanes/index.js";
+import { AnimationAction, AnimationClip, AnimationMixer } from "../animation/asset-runtime.js";
+import type { RootMotionConsumption, RootMotionSample, AnimationEvent, AnimationMixerOptions, AnimationMixerSnapshot, AnimationTrack, AnimationValue, GroundRaycaster, LoopMode, TwoBoneIkResult } from "../animation/browser-index.js";
+import { PoseMixer } from "../animation/lanes/index.js";
+import type { CompiledClip, PoseBuffer, SkeletonBinding } from "../animation/lanes/index.js";
+import type { BakeRetargetedClipsOptions } from "../animation/lanes/index.js";
 import { Scene, type Mat4, type SceneNode } from "../scene/index.js";
 import type { GLTFAsset } from "./GLTFLoader.js";
 import { getGLTFLightAnimationTrackIdentity } from "./GLTFLightPointerIdentity.js";
@@ -163329,7 +165126,8 @@ export {};
 ### `./dist/assets/GLTFRenderResources.d.ts`
 
 ```ts
-import { Geometry, Material, Texture, type CameraFrameBounds, type CameraFrameViewport, type CameraLike, type CollectedLight, type EnvironmentLightingOptions, type ForwardShadowMapOptions, type PerspectiveCameraFrame, type PerspectiveCameraFrameOptions, type MorphTargetDelta, type RenderItem, type RendererCameraPolicy, type RendererInput, type RendererPostProcessOptions, type RenderDevice, type RendererShadowOptions, type RenderSource, type RenderState, type TextureFormat, type TextureMipLevelDescriptor, type TexturePixelData, type TexturedPBRTextureSlot } from "../rendering/index.js";
+import { Geometry, Material, Texture } from "../rendering/asset-runtime.js";
+import type { CameraFrameBounds, CameraFrameViewport, CameraLike, CollectedLight, EnvironmentLightingOptions, ForwardShadowMapOptions, PerspectiveCameraFrame, PerspectiveCameraFrameOptions, MorphTargetDelta, RenderItem, RendererCameraPolicy, RendererInput, RendererPostProcessOptions, RenderDevice, RendererShadowOptions, RenderSource, RenderState, TextureFormat, TextureMipLevelDescriptor, TexturePixelData, TexturedPBRTextureSlot } from "../rendering/index.js";
 import { type GLTFAsset, type GLTFImageAsset, type GLTFMaterialAsset, type GLTFMaterialVariantMappingAsset, type GLTFSceneCreateOptions } from "./GLTFLoader.js";
 import type { KTX2BasisTargetFormat, KTX2BasisTextureTranscoderOptions } from "./KTX2BasisTextureTranscoder.js";
 import { type GLTFTextureResidencyMip } from "./gltf/GLTFTextureResidency.js";
@@ -164585,7 +166383,7 @@ export declare const validateExternalParityCorpusManifest: typeof validateExtern
 ### `./dist/assets/loadRenderableAsset.d.ts`
 
 ```ts
-import { type CanonicalProductSceneFixture } from "../rendering/index.js";
+import type { CanonicalProductSceneFixture } from "../rendering/index.js";
 import { type AssetLoadProgress } from "./AssetLoader.js";
 import type { GLTFAsset } from "./GLTFLoader.js";
 import type { FormatMetadata, FormatRegistry, RegisteredFormatAsset } from "./FormatRegistry.js";
@@ -164620,7 +166418,7 @@ export declare function loadRenderableAsset(urlOrAsset: string | RenderableAsset
 ### `./dist/assets/createRenderableScene.d.ts`
 
 ```ts
-import { type CameraFrameViewport, type RenderSource, type RendererPostProcessOptions, type RendererShadowOptions } from "../rendering/index.js";
+import type { CameraFrameViewport, RenderSource, RendererPostProcessOptions, RendererShadowOptions } from "../rendering/index.js";
 import { type AssetRenderLightingPreset } from "./AssetRenderDefaults.js";
 import { type GLTFRendererInput, type GLTFRenderQualityPreset, type GLTFRenderResourceOptions } from "./GLTFRenderResources.js";
 import type { RenderableAsset } from "./loadRenderableAsset.js";
@@ -166817,7 +168615,7 @@ export {};
 ### `./dist/assets/JSONAssetLoaders.d.ts`
 
 ```ts
-import { AnimationClip } from "../animation/browser-index.js";
+import { AnimationClip } from "../animation/asset-runtime.js";
 import type { Geometry } from "../rendering/index.js";
 import { type FileLoaderOptions } from "./FileLoader.js";
 import { parseGeometry } from "./GeometryJSONParser.js";
@@ -166841,7 +168639,8 @@ export {};
 ```ts
 import { type AssetLoadRequest, type AssetLoader } from "./AssetLoader.js";
 import { LoadContext } from "./LoadContext.js";
-import { Material, Sampler, type Texture } from "../rendering/index.js";
+import { Material, Sampler } from "../rendering/asset-runtime.js";
+import type { Texture } from "../rendering/index.js";
 /**
  * A material description loaded from JSON: an optional `name`, the shading `model`, and a `properties` bag of
  * factors. `createMaterial()` builds a new material from it on every call, and the caller disposes each one.
@@ -166902,7 +168701,8 @@ export {};
 ### `./dist/assets/ObjectDocument.d.ts`
 
 ```ts
-import { Geometry, Texture, type Material } from "../rendering/index.js";
+import { Geometry, Texture } from "../rendering/asset-runtime.js";
+import type { Material } from "../rendering/index.js";
 import { Scene, type SceneNode } from "../scene/index.js";
 import type { AnimationClip } from "../animation/browser-index.js";
 type ObjectDocumentClipParser = (entry: unknown) => AnimationClip;
@@ -172236,8 +174036,15 @@ export type LabelBurnInContext = Pick<CanvasRenderingContext2D, "save" | "restor
 /**
  * Draw instructions onto a 2D context already holding the frame. Leaders first, then pills and text in
  * order, matching the DOM layer, where the leader SVG sits beneath every label element.
+ *
+ * The context can hold any image (a screenshot, or several averaged frames). Font, weight, colours, radius, border and
+ * leader come from each instruction, so a caller with its own label look builds instructions and passes them here; one
+ * call per instruction keeps each leader directly under its own pill. `leaderCap` sets the leader's line ends (default
+ * `"round"`, as the DOM layer draws them).
  */
-export declare function drawLabelBurnIn(context: LabelBurnInContext, instructions: readonly LabelBurnInInstruction[]): void;
+export declare function drawLabelBurnIn(context: LabelBurnInContext, instructions: readonly LabelBurnInInstruction[], options?: {
+    readonly leaderCap?: CanvasLineCap | undefined;
+}): void;
 /** Labels overlay for a native frame capture (sized to the capture, i.e. the canvas backing store): draw list plus the rasterized overlay. */
 export interface AuraFrameCaptureLabels {
     readonly width: number;
@@ -196239,7 +198046,8 @@ export { scene, loadObjectDocument, type ObjectSceneAsset } from "./ObjectDocume
 ### `./dist/assets/loaders/AnimationFormatLoaders.d.ts`
 
 ```ts
-import { AnimationClip, Skeleton, type Vec3 } from "../../animation/browser-index.js";
+import { AnimationClip, Skeleton } from "../../animation/asset-runtime.js";
+import type { Vec3 } from "../../animation/browser-index.js";
 import { type AssetLoadRequest, type AssetLoader } from "../AssetLoader.js";
 import type { LoadContext } from "../LoadContext.js";
 import { type GLTFAsset } from "../GLTFLoader.js";
@@ -198958,8 +200766,8 @@ export declare const visualEffectBuilders: {
 
 ## @aura3d/engine/animation
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=13149d7e34214d8fda0bd0675308e2d8b1eb0158942156fb7ca00384fe225ae0`
 
 ### Export conditions
 
@@ -205894,8 +207702,8 @@ export declare class ArkitFaceRigController {
 
 ## @aura3d/engine/assets
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=13149d7e34214d8fda0bd0675308e2d8b1eb0158942156fb7ca00384fe225ae0`
 
 ### Export conditions
 
@@ -206772,7 +208580,8 @@ export declare class ImageLoader implements AssetLoader<ImageAsset> {
 ```ts
 import { type GLTFExtensionFactory, type GLTFExtensionOptions } from "./GLTFPlugins.js";
 import { Scene } from "../scene/index.js";
-import { AnimationClip, AnimationTrack, Skeleton, type Mat4, type Quat, type SerializedAnimationClip, type SkinningPalette, type TrackValueType, type Vec3 } from "../animation/browser-index.js";
+import { AnimationClip, AnimationTrack, Skeleton } from "../animation/asset-runtime.js";
+import type { Mat4, Quat, SerializedAnimationClip, SkinningPalette, TrackValueType, Vec3 } from "../animation/browser-index.js";
 import { type AssetLoadProgress, type AssetLoadRequest, type AssetLoader, type AssetRequestOptions } from "./AssetLoader.js";
 import { type GLTFExtensionSupportEvaluation } from "./GLTFExtensionSupport.js";
 import { type GLTFXmpMetadata } from "./GLTFXmpMetadata.js";
@@ -208468,9 +210277,11 @@ export declare function evaluateGLTFExtensionSupport(extensionsUsed?: readonly s
 ### `./dist/assets/GLTFAnimationRuntime.d.ts`
 
 ```ts
-import { AnimationAction, AnimationClip, AnimationMixer, type RootMotionConsumption, type RootMotionSample, type AnimationEvent, type AnimationMixerOptions, type AnimationMixerSnapshot, type AnimationTrack, type AnimationValue, type GroundRaycaster, type LoopMode, type TwoBoneIkResult } from "../animation/browser-index.js";
-import { PoseMixer, type CompiledClip, type PoseBuffer, type SkeletonBinding } from "../animation/lanes/index.js";
-import { type BakeRetargetedClipsOptions } from "../animation/lanes/index.js";
+import { AnimationAction, AnimationClip, AnimationMixer } from "../animation/asset-runtime.js";
+import type { RootMotionConsumption, RootMotionSample, AnimationEvent, AnimationMixerOptions, AnimationMixerSnapshot, AnimationTrack, AnimationValue, GroundRaycaster, LoopMode, TwoBoneIkResult } from "../animation/browser-index.js";
+import { PoseMixer } from "../animation/lanes/index.js";
+import type { CompiledClip, PoseBuffer, SkeletonBinding } from "../animation/lanes/index.js";
+import type { BakeRetargetedClipsOptions } from "../animation/lanes/index.js";
 import { Scene, type Mat4, type SceneNode } from "../scene/index.js";
 import type { GLTFAsset } from "./GLTFLoader.js";
 import { getGLTFLightAnimationTrackIdentity } from "./GLTFLightPointerIdentity.js";
@@ -209324,7 +211135,8 @@ export {};
 ### `./dist/assets/GLTFRenderResources.d.ts`
 
 ```ts
-import { Geometry, Material, Texture, type CameraFrameBounds, type CameraFrameViewport, type CameraLike, type CollectedLight, type EnvironmentLightingOptions, type ForwardShadowMapOptions, type PerspectiveCameraFrame, type PerspectiveCameraFrameOptions, type MorphTargetDelta, type RenderItem, type RendererCameraPolicy, type RendererInput, type RendererPostProcessOptions, type RenderDevice, type RendererShadowOptions, type RenderSource, type RenderState, type TextureFormat, type TextureMipLevelDescriptor, type TexturePixelData, type TexturedPBRTextureSlot } from "../rendering/index.js";
+import { Geometry, Material, Texture } from "../rendering/asset-runtime.js";
+import type { CameraFrameBounds, CameraFrameViewport, CameraLike, CollectedLight, EnvironmentLightingOptions, ForwardShadowMapOptions, PerspectiveCameraFrame, PerspectiveCameraFrameOptions, MorphTargetDelta, RenderItem, RendererCameraPolicy, RendererInput, RendererPostProcessOptions, RenderDevice, RendererShadowOptions, RenderSource, RenderState, TextureFormat, TextureMipLevelDescriptor, TexturePixelData, TexturedPBRTextureSlot } from "../rendering/index.js";
 import { type GLTFAsset, type GLTFImageAsset, type GLTFMaterialAsset, type GLTFMaterialVariantMappingAsset, type GLTFSceneCreateOptions } from "./GLTFLoader.js";
 import type { KTX2BasisTargetFormat, KTX2BasisTextureTranscoderOptions } from "./KTX2BasisTextureTranscoder.js";
 import { type GLTFTextureResidencyMip } from "./gltf/GLTFTextureResidency.js";
@@ -210580,7 +212392,7 @@ export declare const validateExternalParityCorpusManifest: typeof validateExtern
 ### `./dist/assets/loadRenderableAsset.d.ts`
 
 ```ts
-import { type CanonicalProductSceneFixture } from "../rendering/index.js";
+import type { CanonicalProductSceneFixture } from "../rendering/index.js";
 import { type AssetLoadProgress } from "./AssetLoader.js";
 import type { GLTFAsset } from "./GLTFLoader.js";
 import type { FormatMetadata, FormatRegistry, RegisteredFormatAsset } from "./FormatRegistry.js";
@@ -210615,7 +212427,7 @@ export declare function loadRenderableAsset(urlOrAsset: string | RenderableAsset
 ### `./dist/assets/createRenderableScene.d.ts`
 
 ```ts
-import { type CameraFrameViewport, type RenderSource, type RendererPostProcessOptions, type RendererShadowOptions } from "../rendering/index.js";
+import type { CameraFrameViewport, RenderSource, RendererPostProcessOptions, RendererShadowOptions } from "../rendering/index.js";
 import { type AssetRenderLightingPreset } from "./AssetRenderDefaults.js";
 import { type GLTFRendererInput, type GLTFRenderQualityPreset, type GLTFRenderResourceOptions } from "./GLTFRenderResources.js";
 import type { RenderableAsset } from "./loadRenderableAsset.js";
@@ -212812,7 +214624,7 @@ export {};
 ### `./dist/assets/JSONAssetLoaders.d.ts`
 
 ```ts
-import { AnimationClip } from "../animation/browser-index.js";
+import { AnimationClip } from "../animation/asset-runtime.js";
 import type { Geometry } from "../rendering/index.js";
 import { type FileLoaderOptions } from "./FileLoader.js";
 import { parseGeometry } from "./GeometryJSONParser.js";
@@ -212836,7 +214648,8 @@ export {};
 ```ts
 import { type AssetLoadRequest, type AssetLoader } from "./AssetLoader.js";
 import { LoadContext } from "./LoadContext.js";
-import { Material, Sampler, type Texture } from "../rendering/index.js";
+import { Material, Sampler } from "../rendering/asset-runtime.js";
+import type { Texture } from "../rendering/index.js";
 /**
  * A material description loaded from JSON: an optional `name`, the shading `model`, and a `properties` bag of
  * factors. `createMaterial()` builds a new material from it on every call, and the caller disposes each one.
@@ -212897,7 +214710,8 @@ export {};
 ### `./dist/assets/ObjectDocument.d.ts`
 
 ```ts
-import { Geometry, Texture, type Material } from "../rendering/index.js";
+import { Geometry, Texture } from "../rendering/asset-runtime.js";
+import type { Material } from "../rendering/index.js";
 import { Scene, type SceneNode } from "../scene/index.js";
 import type { AnimationClip } from "../animation/browser-index.js";
 type ObjectDocumentClipParser = (entry: unknown) => AnimationClip;
@@ -214160,7 +215974,7 @@ export declare function createMeshOptimizationStage(options?: MeshOptimizationSt
 ```ts
 import { loadObjectDocument, type ObjectSceneAsset } from "./ObjectDocument.js";
 import type { Texture } from "../rendering/index.js";
-import { AnimationClip } from "../animation/browser-index.js";
+import { AnimationClip } from "../animation/asset-runtime.js";
 import { Scene } from "../scene/index.js";
 import { type AssetLoadRequest, type AssetLoader } from "./AssetLoader.js";
 import type { LoadContext } from "./LoadContext.js";
@@ -214305,8 +216119,8 @@ export { HDRLoaderThreeCompat as HDRLoader } from "./loaders/HDRLoader.js";
 
 ## @aura3d/engine/audio
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=13149d7e34214d8fda0bd0675308e2d8b1eb0158942156fb7ca00384fe225ae0`
 
 ### Export conditions
 
@@ -217689,8 +219503,8 @@ export interface SynthVoice {
 
 ## @aura3d/engine/controls
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=13149d7e34214d8fda0bd0675308e2d8b1eb0158942156fb7ca00384fe225ae0`
 
 ### Export conditions
 
@@ -221514,8 +223328,8 @@ export declare class SelectionHelper {
 
 ## @aura3d/engine/devtools
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=13149d7e34214d8fda0bd0675308e2d8b1eb0158942156fb7ca00384fe225ae0`
 
 ### Export conditions
 
@@ -256855,6 +258669,11 @@ export declare class Renderer {
     getFrameInspectionHistory(): readonly RendererFrameInspection[];
     /** Velocity and reactive surfaces of the temporal effects, from the scene that was just drawn. */
     private drawDeferredMotion;
+    /**
+     * One depth per pixel of the drawn scene for the motion pass. Without it the pass repeats every opaque draw, so a
+     * multisampled scene is resolved: WebGL2 blits its depth texture when the target changes, WebGPU takes the nearest sample.
+     */
+    private motionSceneDepth;
     private executeSceneSamples;
     private executeInspectedGraph;
     private executeInspectedGraphScoped;
@@ -259205,6 +261024,10 @@ export { SkinningPaletteUploadManager, releaseMorphScratchGeometry } from "./for
  */
 export declare function generatedFogUniformValues(fog: ForwardEnvironmentFogOptions | false | undefined): ReadonlyMap<string, UniformValue> | undefined;
 export declare function applyGeneratedFogUniforms(fog: ForwardEnvironmentFogOptions | false | undefined, shader: RenderShaderProgram, uniforms: Map<string, UniformValue>, authoredParams?: ReadonlyMap<string, RecursiveUniformValue>): void;
+export declare function resolveDrawRange(geometry: Geometry, range: RenderItemDrawRange | undefined): {
+    readonly start: number;
+    readonly count: number;
+};
 export declare function resolveForwardClipping(item: RenderItem, options: Pick<ForwardPassOptions, "globalClipping" | "materialClippingFor" | "clippingPlaneLimit">, device: Pick<RenderDevice, "kind">): ClippingBinding;
 /** Check specialized paths before any forward or shadow work for a clipped item. */
 export declare function assertForwardClippingSupported(item: RenderItem, clipping: ClippingBinding, options?: {
@@ -276856,13 +278679,24 @@ import type { PortableShaderSources } from "./PortableShaderMaterial.js";
  *   path. Per-channel Beer-Lambert absorption with in-scatter toward the deep colour, then a Fresnel mix with the
  *   mirror capture. Distortion fades out at the shoreline so the bed does not smear above the waterline.
  *
- * Distortion is an analytic four-wave slope field in pane metres (`u_rsWaves.x` rad/m, `u_rsWaves.y` speed),
- * scaled by `u_rsOptics.x`, applied to the capture uv and to the shading normal. Roughness widens a 9-tap blur of
+ * Pane distortion is an analytic four-wave slope field in pane metres (`u_rsWaves.x` rad/m, `u_rsWaves.y` speed),
+ * scaled by `u_rsOptics.x`, applied to the capture uv and to the shading normal. Water uses the eight-wave field
+ * `LIVE_REFLECTION_WATER_WAVES` instead: water-like slopes (peak about 0.3), short waves faded out where they are
+ * smaller than a pixel, a bed offset that grows with the column, and caustic light on the bed from the wave curvature. Roughness widens a 9-tap blur of
  * the captures. Captures hold linear radiance (`Renderer.renderProbeFace`); where a capture saw only background
  * (depth 1) and the scene has an environment map or procedural environment, that environment is shown instead.
  * `u_rsFlags.z` flips v on WebGPU, where render targets store row 0 at the top.
  */
 export type LiveReflectionSurfaceShaderVariant = "pane" | "water";
+/**
+ * Water ripple field: `[directionX, directionY, frequency, phaseSpeed, slope]` per wave. Frequency multiplies
+ * `2 pi / waveLength`; speeds follow deep-water dispersion (`sqrt(frequency)`), so long waves overtake short ones.
+ * Directions and frequencies are unrelated, which keeps the sum from forming a visible grid. Both shader languages are
+ * generated from this table.
+ */
+export declare const LIVE_REFLECTION_WATER_WAVES: readonly (readonly [number, number, number, number, number])[];
+/** CPU twin of the shader's water field (used by tests): `[slopeX, slopeY, focusing]` at a point in pane metres. */
+export declare function sampleLiveReflectionWaterField(x: number, y: number, time: number, waveLength: number, footprint?: number): [number, number, number];
 /** Paired GLSL / WGSL sources of one live reflection surface program variant. */
 export declare function liveReflectionSurfaceShader(variant: LiveReflectionSurfaceShaderVariant): PortableShaderSources;
 //# sourceMappingURL=LiveReflectionSurfaceShader.d.ts.map
@@ -285260,24 +287094,39 @@ export declare function addressMode(gl: WebGL2RenderingContext, mode: "clamp-to-
  * Side-effect-free exports and explicit registrar for rendering lane prd06
  * (C-18 skinning palette cache, GPU morph target texture, deform chunks & WGSL twins).
  */
-import { type ContractSlot, type QrFlagName, type QrFlags } from "../contracts/core.js";
-import { SkinningPaletteTextureCache, type SkinningPaletteTextureCacheLike } from "../SkinningPaletteTextureCache.js";
+import { type ContractSlot } from "../contracts/core.js";
+import type { SkinningPaletteTextureCacheLike } from "../SkinningPaletteTextureCache.js";
 import { type MorphTargetTextureResult } from "../resources/MorphTargetTexture.js";
 import type { Geometry } from "../Geometry.js";
 import type { MorphTargetDelta } from "../MorphTarget.js";
 import type { MorphTextureLimits } from "../resources/MorphTargetTexture.js";
-export declare function prd06QrFlags(): QrFlags;
-export declare function prd06FlagsOn(name: QrFlagName): boolean;
+export { prd06FlagsOn, prd06QrFlags, skinningPaletteCache } from "./prd06Palette.js";
 export interface DeformResources {
     readonly skinningPalettes: SkinningPaletteTextureCacheLike;
     buildMorphTargetTexture(geometry: Geometry, targets: readonly MorphTargetDelta[], limits: MorphTextureLimits, format?: "rgba16f" | "rgba32f"): MorphTargetTextureResult;
 }
 export declare const deformResources: ContractSlot<DeformResources>;
-export declare const skinningPaletteCache: SkinningPaletteTextureCache;
 export declare function registerPrd06RenderingLane(): void;
 export { morphTargetBucket, MORPH_TARGET_COUNT_BUCKETS, type MorphTargetTextureResult, type MorphTextureLimits } from "../resources/MorphTargetTexture.js";
 export { applySkinningUniformsCached, bindBoneTexture, bindBoneTextureForSkinning, paletteKeyOf } from "../SkinningUniforms.js";
 //# sourceMappingURL=prd06.d.ts.map
+```
+
+### `./dist/rendering/lane-exports/prd06Palette.d.ts`
+
+```ts
+/**
+ * The shared skinning palette cache of lane prd06 and its flag reader, without the lane's shaders and depth features.
+ *
+ * Importing this file registers the cache with the forward pass, exactly as importing the lane did: an app that pairs
+ * `@aura3d/assets` with a renderer entry other than the package root has no other import that registers it.
+ */
+import type { QrFlagName, QrFlags } from "../contracts/core.js";
+import { SkinningPaletteTextureCache } from "../SkinningPaletteTextureCache.js";
+export declare function prd06QrFlags(): QrFlags;
+export declare function prd06FlagsOn(name: QrFlagName): boolean;
+export declare const skinningPaletteCache: SkinningPaletteTextureCache;
+//# sourceMappingURL=prd06Palette.d.ts.map
 ```
 
 ### `./dist/rendering/resources/MorphTargetTexture.d.ts`
@@ -309423,7 +311272,8 @@ export declare class ImageLoader implements AssetLoader<ImageAsset> {
 ```ts
 import { type GLTFExtensionFactory, type GLTFExtensionOptions } from "./GLTFPlugins.js";
 import { Scene } from "../scene/index.js";
-import { AnimationClip, AnimationTrack, Skeleton, type Mat4, type Quat, type SerializedAnimationClip, type SkinningPalette, type TrackValueType, type Vec3 } from "../animation/browser-index.js";
+import { AnimationClip, AnimationTrack, Skeleton } from "../animation/asset-runtime.js";
+import type { Mat4, Quat, SerializedAnimationClip, SkinningPalette, TrackValueType, Vec3 } from "../animation/browser-index.js";
 import { type AssetLoadProgress, type AssetLoadRequest, type AssetLoader, type AssetRequestOptions } from "./AssetLoader.js";
 import { type GLTFExtensionSupportEvaluation } from "./GLTFExtensionSupport.js";
 import { type GLTFXmpMetadata } from "./GLTFXmpMetadata.js";
@@ -311119,9 +312969,11 @@ export declare function evaluateGLTFExtensionSupport(extensionsUsed?: readonly s
 ### `./dist/assets/GLTFAnimationRuntime.d.ts`
 
 ```ts
-import { AnimationAction, AnimationClip, AnimationMixer, type RootMotionConsumption, type RootMotionSample, type AnimationEvent, type AnimationMixerOptions, type AnimationMixerSnapshot, type AnimationTrack, type AnimationValue, type GroundRaycaster, type LoopMode, type TwoBoneIkResult } from "../animation/browser-index.js";
-import { PoseMixer, type CompiledClip, type PoseBuffer, type SkeletonBinding } from "../animation/lanes/index.js";
-import { type BakeRetargetedClipsOptions } from "../animation/lanes/index.js";
+import { AnimationAction, AnimationClip, AnimationMixer } from "../animation/asset-runtime.js";
+import type { RootMotionConsumption, RootMotionSample, AnimationEvent, AnimationMixerOptions, AnimationMixerSnapshot, AnimationTrack, AnimationValue, GroundRaycaster, LoopMode, TwoBoneIkResult } from "../animation/browser-index.js";
+import { PoseMixer } from "../animation/lanes/index.js";
+import type { CompiledClip, PoseBuffer, SkeletonBinding } from "../animation/lanes/index.js";
+import type { BakeRetargetedClipsOptions } from "../animation/lanes/index.js";
 import { Scene, type Mat4, type SceneNode } from "../scene/index.js";
 import type { GLTFAsset } from "./GLTFLoader.js";
 import { getGLTFLightAnimationTrackIdentity } from "./GLTFLightPointerIdentity.js";
@@ -311975,7 +313827,8 @@ export {};
 ### `./dist/assets/GLTFRenderResources.d.ts`
 
 ```ts
-import { Geometry, Material, Texture, type CameraFrameBounds, type CameraFrameViewport, type CameraLike, type CollectedLight, type EnvironmentLightingOptions, type ForwardShadowMapOptions, type PerspectiveCameraFrame, type PerspectiveCameraFrameOptions, type MorphTargetDelta, type RenderItem, type RendererCameraPolicy, type RendererInput, type RendererPostProcessOptions, type RenderDevice, type RendererShadowOptions, type RenderSource, type RenderState, type TextureFormat, type TextureMipLevelDescriptor, type TexturePixelData, type TexturedPBRTextureSlot } from "../rendering/index.js";
+import { Geometry, Material, Texture } from "../rendering/asset-runtime.js";
+import type { CameraFrameBounds, CameraFrameViewport, CameraLike, CollectedLight, EnvironmentLightingOptions, ForwardShadowMapOptions, PerspectiveCameraFrame, PerspectiveCameraFrameOptions, MorphTargetDelta, RenderItem, RendererCameraPolicy, RendererInput, RendererPostProcessOptions, RenderDevice, RendererShadowOptions, RenderSource, RenderState, TextureFormat, TextureMipLevelDescriptor, TexturePixelData, TexturedPBRTextureSlot } from "../rendering/index.js";
 import { type GLTFAsset, type GLTFImageAsset, type GLTFMaterialAsset, type GLTFMaterialVariantMappingAsset, type GLTFSceneCreateOptions } from "./GLTFLoader.js";
 import type { KTX2BasisTargetFormat, KTX2BasisTextureTranscoderOptions } from "./KTX2BasisTextureTranscoder.js";
 import { type GLTFTextureResidencyMip } from "./gltf/GLTFTextureResidency.js";
@@ -313231,7 +315084,7 @@ export declare const validateExternalParityCorpusManifest: typeof validateExtern
 ### `./dist/assets/loadRenderableAsset.d.ts`
 
 ```ts
-import { type CanonicalProductSceneFixture } from "../rendering/index.js";
+import type { CanonicalProductSceneFixture } from "../rendering/index.js";
 import { type AssetLoadProgress } from "./AssetLoader.js";
 import type { GLTFAsset } from "./GLTFLoader.js";
 import type { FormatMetadata, FormatRegistry, RegisteredFormatAsset } from "./FormatRegistry.js";
@@ -313266,7 +315119,7 @@ export declare function loadRenderableAsset(urlOrAsset: string | RenderableAsset
 ### `./dist/assets/createRenderableScene.d.ts`
 
 ```ts
-import { type CameraFrameViewport, type RenderSource, type RendererPostProcessOptions, type RendererShadowOptions } from "../rendering/index.js";
+import type { CameraFrameViewport, RenderSource, RendererPostProcessOptions, RendererShadowOptions } from "../rendering/index.js";
 import { type AssetRenderLightingPreset } from "./AssetRenderDefaults.js";
 import { type GLTFRendererInput, type GLTFRenderQualityPreset, type GLTFRenderResourceOptions } from "./GLTFRenderResources.js";
 import type { RenderableAsset } from "./loadRenderableAsset.js";
@@ -315463,7 +317316,7 @@ export {};
 ### `./dist/assets/JSONAssetLoaders.d.ts`
 
 ```ts
-import { AnimationClip } from "../animation/browser-index.js";
+import { AnimationClip } from "../animation/asset-runtime.js";
 import type { Geometry } from "../rendering/index.js";
 import { type FileLoaderOptions } from "./FileLoader.js";
 import { parseGeometry } from "./GeometryJSONParser.js";
@@ -315487,7 +317340,8 @@ export {};
 ```ts
 import { type AssetLoadRequest, type AssetLoader } from "./AssetLoader.js";
 import { LoadContext } from "./LoadContext.js";
-import { Material, Sampler, type Texture } from "../rendering/index.js";
+import { Material, Sampler } from "../rendering/asset-runtime.js";
+import type { Texture } from "../rendering/index.js";
 /**
  * A material description loaded from JSON: an optional `name`, the shading `model`, and a `properties` bag of
  * factors. `createMaterial()` builds a new material from it on every call, and the caller disposes each one.
@@ -315548,7 +317402,8 @@ export {};
 ### `./dist/assets/ObjectDocument.d.ts`
 
 ```ts
-import { Geometry, Texture, type Material } from "../rendering/index.js";
+import { Geometry, Texture } from "../rendering/asset-runtime.js";
+import type { Material } from "../rendering/index.js";
 import { Scene, type SceneNode } from "../scene/index.js";
 import type { AnimationClip } from "../animation/browser-index.js";
 type ObjectDocumentClipParser = (entry: unknown) => AnimationClip;
@@ -328600,8 +330455,15 @@ export type LabelBurnInContext = Pick<CanvasRenderingContext2D, "save" | "restor
 /**
  * Draw instructions onto a 2D context already holding the frame. Leaders first, then pills and text in
  * order, matching the DOM layer, where the leader SVG sits beneath every label element.
+ *
+ * The context can hold any image (a screenshot, or several averaged frames). Font, weight, colours, radius, border and
+ * leader come from each instruction, so a caller with its own label look builds instructions and passes them here; one
+ * call per instruction keeps each leader directly under its own pill. `leaderCap` sets the leader's line ends (default
+ * `"round"`, as the DOM layer draws them).
  */
-export declare function drawLabelBurnIn(context: LabelBurnInContext, instructions: readonly LabelBurnInInstruction[]): void;
+export declare function drawLabelBurnIn(context: LabelBurnInContext, instructions: readonly LabelBurnInInstruction[], options?: {
+    readonly leaderCap?: CanvasLineCap | undefined;
+}): void;
 /** Labels overlay for a native frame capture (sized to the capture, i.e. the canvas backing store): draw list plus the rasterized overlay. */
 export interface AuraFrameCaptureLabels {
     readonly width: number;
@@ -350490,8 +352352,8 @@ export declare function withColdStartLook(snapshot: AuraSceneSnapshot, animation
 
 ## @aura3d/engine/ecs
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=13149d7e34214d8fda0bd0675308e2d8b1eb0158942156fb7ca00384fe225ae0`
 
 ### Export conditions
 
@@ -351157,8 +353019,8 @@ export declare class CameraSystem implements System {
 
 ## @aura3d/engine/editor-runtime
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=13149d7e34214d8fda0bd0675308e2d8b1eb0158942156fb7ca00384fe225ae0`
 
 ### Export conditions
 
@@ -353739,8 +355601,8 @@ export declare class TransformCommand implements Command {
 
 ## @aura3d/engine/game
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=13149d7e34214d8fda0bd0675308e2d8b1eb0158942156fb7ca00384fe225ae0`
 
 ### Export conditions
 
@@ -360841,6 +362703,11 @@ export declare class Renderer {
     getFrameInspectionHistory(): readonly RendererFrameInspection[];
     /** Velocity and reactive surfaces of the temporal effects, from the scene that was just drawn. */
     private drawDeferredMotion;
+    /**
+     * One depth per pixel of the drawn scene for the motion pass. Without it the pass repeats every opaque draw, so a
+     * multisampled scene is resolved: WebGL2 blits its depth texture when the target changes, WebGPU takes the nearest sample.
+     */
+    private motionSceneDepth;
     private executeSceneSamples;
     private executeInspectedGraph;
     private executeInspectedGraphScoped;
@@ -363191,6 +365058,10 @@ export { SkinningPaletteUploadManager, releaseMorphScratchGeometry } from "./for
  */
 export declare function generatedFogUniformValues(fog: ForwardEnvironmentFogOptions | false | undefined): ReadonlyMap<string, UniformValue> | undefined;
 export declare function applyGeneratedFogUniforms(fog: ForwardEnvironmentFogOptions | false | undefined, shader: RenderShaderProgram, uniforms: Map<string, UniformValue>, authoredParams?: ReadonlyMap<string, RecursiveUniformValue>): void;
+export declare function resolveDrawRange(geometry: Geometry, range: RenderItemDrawRange | undefined): {
+    readonly start: number;
+    readonly count: number;
+};
 export declare function resolveForwardClipping(item: RenderItem, options: Pick<ForwardPassOptions, "globalClipping" | "materialClippingFor" | "clippingPlaneLimit">, device: Pick<RenderDevice, "kind">): ClippingBinding;
 /** Check specialized paths before any forward or shadow work for a clipped item. */
 export declare function assertForwardClippingSupported(item: RenderItem, clipping: ClippingBinding, options?: {
@@ -380871,13 +382742,24 @@ import type { PortableShaderSources } from "./PortableShaderMaterial.js";
  *   path. Per-channel Beer-Lambert absorption with in-scatter toward the deep colour, then a Fresnel mix with the
  *   mirror capture. Distortion fades out at the shoreline so the bed does not smear above the waterline.
  *
- * Distortion is an analytic four-wave slope field in pane metres (`u_rsWaves.x` rad/m, `u_rsWaves.y` speed),
- * scaled by `u_rsOptics.x`, applied to the capture uv and to the shading normal. Roughness widens a 9-tap blur of
+ * Pane distortion is an analytic four-wave slope field in pane metres (`u_rsWaves.x` rad/m, `u_rsWaves.y` speed),
+ * scaled by `u_rsOptics.x`, applied to the capture uv and to the shading normal. Water uses the eight-wave field
+ * `LIVE_REFLECTION_WATER_WAVES` instead: water-like slopes (peak about 0.3), short waves faded out where they are
+ * smaller than a pixel, a bed offset that grows with the column, and caustic light on the bed from the wave curvature. Roughness widens a 9-tap blur of
  * the captures. Captures hold linear radiance (`Renderer.renderProbeFace`); where a capture saw only background
  * (depth 1) and the scene has an environment map or procedural environment, that environment is shown instead.
  * `u_rsFlags.z` flips v on WebGPU, where render targets store row 0 at the top.
  */
 export type LiveReflectionSurfaceShaderVariant = "pane" | "water";
+/**
+ * Water ripple field: `[directionX, directionY, frequency, phaseSpeed, slope]` per wave. Frequency multiplies
+ * `2 pi / waveLength`; speeds follow deep-water dispersion (`sqrt(frequency)`), so long waves overtake short ones.
+ * Directions and frequencies are unrelated, which keeps the sum from forming a visible grid. Both shader languages are
+ * generated from this table.
+ */
+export declare const LIVE_REFLECTION_WATER_WAVES: readonly (readonly [number, number, number, number, number])[];
+/** CPU twin of the shader's water field (used by tests): `[slopeX, slopeY, focusing]` at a point in pane metres. */
+export declare function sampleLiveReflectionWaterField(x: number, y: number, time: number, waveLength: number, footprint?: number): [number, number, number];
 /** Paired GLSL / WGSL sources of one live reflection surface program variant. */
 export declare function liveReflectionSurfaceShader(variant: LiveReflectionSurfaceShaderVariant): PortableShaderSources;
 //# sourceMappingURL=LiveReflectionSurfaceShader.d.ts.map
@@ -389275,24 +391157,39 @@ export declare function addressMode(gl: WebGL2RenderingContext, mode: "clamp-to-
  * Side-effect-free exports and explicit registrar for rendering lane prd06
  * (C-18 skinning palette cache, GPU morph target texture, deform chunks & WGSL twins).
  */
-import { type ContractSlot, type QrFlagName, type QrFlags } from "../contracts/core.js";
-import { SkinningPaletteTextureCache, type SkinningPaletteTextureCacheLike } from "../SkinningPaletteTextureCache.js";
+import { type ContractSlot } from "../contracts/core.js";
+import type { SkinningPaletteTextureCacheLike } from "../SkinningPaletteTextureCache.js";
 import { type MorphTargetTextureResult } from "../resources/MorphTargetTexture.js";
 import type { Geometry } from "../Geometry.js";
 import type { MorphTargetDelta } from "../MorphTarget.js";
 import type { MorphTextureLimits } from "../resources/MorphTargetTexture.js";
-export declare function prd06QrFlags(): QrFlags;
-export declare function prd06FlagsOn(name: QrFlagName): boolean;
+export { prd06FlagsOn, prd06QrFlags, skinningPaletteCache } from "./prd06Palette.js";
 export interface DeformResources {
     readonly skinningPalettes: SkinningPaletteTextureCacheLike;
     buildMorphTargetTexture(geometry: Geometry, targets: readonly MorphTargetDelta[], limits: MorphTextureLimits, format?: "rgba16f" | "rgba32f"): MorphTargetTextureResult;
 }
 export declare const deformResources: ContractSlot<DeformResources>;
-export declare const skinningPaletteCache: SkinningPaletteTextureCache;
 export declare function registerPrd06RenderingLane(): void;
 export { morphTargetBucket, MORPH_TARGET_COUNT_BUCKETS, type MorphTargetTextureResult, type MorphTextureLimits } from "../resources/MorphTargetTexture.js";
 export { applySkinningUniformsCached, bindBoneTexture, bindBoneTextureForSkinning, paletteKeyOf } from "../SkinningUniforms.js";
 //# sourceMappingURL=prd06.d.ts.map
+```
+
+### `./dist/rendering/lane-exports/prd06Palette.d.ts`
+
+```ts
+/**
+ * The shared skinning palette cache of lane prd06 and its flag reader, without the lane's shaders and depth features.
+ *
+ * Importing this file registers the cache with the forward pass, exactly as importing the lane did: an app that pairs
+ * `@aura3d/assets` with a renderer entry other than the package root has no other import that registers it.
+ */
+import type { QrFlagName, QrFlags } from "../contracts/core.js";
+import { SkinningPaletteTextureCache } from "../SkinningPaletteTextureCache.js";
+export declare function prd06QrFlags(): QrFlags;
+export declare function prd06FlagsOn(name: QrFlagName): boolean;
+export declare const skinningPaletteCache: SkinningPaletteTextureCache;
+//# sourceMappingURL=prd06Palette.d.ts.map
 ```
 
 ### `./dist/rendering/resources/MorphTargetTexture.d.ts`
@@ -406328,7 +408225,8 @@ export declare class ImageLoader implements AssetLoader<ImageAsset> {
 ```ts
 import { type GLTFExtensionFactory, type GLTFExtensionOptions } from "./GLTFPlugins.js";
 import { Scene } from "../scene/index.js";
-import { AnimationClip, AnimationTrack, Skeleton, type Mat4, type Quat, type SerializedAnimationClip, type SkinningPalette, type TrackValueType, type Vec3 } from "../animation/browser-index.js";
+import { AnimationClip, AnimationTrack, Skeleton } from "../animation/asset-runtime.js";
+import type { Mat4, Quat, SerializedAnimationClip, SkinningPalette, TrackValueType, Vec3 } from "../animation/browser-index.js";
 import { type AssetLoadProgress, type AssetLoadRequest, type AssetLoader, type AssetRequestOptions } from "./AssetLoader.js";
 import { type GLTFExtensionSupportEvaluation } from "./GLTFExtensionSupport.js";
 import { type GLTFXmpMetadata } from "./GLTFXmpMetadata.js";
@@ -408024,9 +409922,11 @@ export declare function evaluateGLTFExtensionSupport(extensionsUsed?: readonly s
 ### `./dist/assets/GLTFAnimationRuntime.d.ts`
 
 ```ts
-import { AnimationAction, AnimationClip, AnimationMixer, type RootMotionConsumption, type RootMotionSample, type AnimationEvent, type AnimationMixerOptions, type AnimationMixerSnapshot, type AnimationTrack, type AnimationValue, type GroundRaycaster, type LoopMode, type TwoBoneIkResult } from "../animation/browser-index.js";
-import { PoseMixer, type CompiledClip, type PoseBuffer, type SkeletonBinding } from "../animation/lanes/index.js";
-import { type BakeRetargetedClipsOptions } from "../animation/lanes/index.js";
+import { AnimationAction, AnimationClip, AnimationMixer } from "../animation/asset-runtime.js";
+import type { RootMotionConsumption, RootMotionSample, AnimationEvent, AnimationMixerOptions, AnimationMixerSnapshot, AnimationTrack, AnimationValue, GroundRaycaster, LoopMode, TwoBoneIkResult } from "../animation/browser-index.js";
+import { PoseMixer } from "../animation/lanes/index.js";
+import type { CompiledClip, PoseBuffer, SkeletonBinding } from "../animation/lanes/index.js";
+import type { BakeRetargetedClipsOptions } from "../animation/lanes/index.js";
 import { Scene, type Mat4, type SceneNode } from "../scene/index.js";
 import type { GLTFAsset } from "./GLTFLoader.js";
 import { getGLTFLightAnimationTrackIdentity } from "./GLTFLightPointerIdentity.js";
@@ -408880,7 +410780,8 @@ export {};
 ### `./dist/assets/GLTFRenderResources.d.ts`
 
 ```ts
-import { Geometry, Material, Texture, type CameraFrameBounds, type CameraFrameViewport, type CameraLike, type CollectedLight, type EnvironmentLightingOptions, type ForwardShadowMapOptions, type PerspectiveCameraFrame, type PerspectiveCameraFrameOptions, type MorphTargetDelta, type RenderItem, type RendererCameraPolicy, type RendererInput, type RendererPostProcessOptions, type RenderDevice, type RendererShadowOptions, type RenderSource, type RenderState, type TextureFormat, type TextureMipLevelDescriptor, type TexturePixelData, type TexturedPBRTextureSlot } from "../rendering/index.js";
+import { Geometry, Material, Texture } from "../rendering/asset-runtime.js";
+import type { CameraFrameBounds, CameraFrameViewport, CameraLike, CollectedLight, EnvironmentLightingOptions, ForwardShadowMapOptions, PerspectiveCameraFrame, PerspectiveCameraFrameOptions, MorphTargetDelta, RenderItem, RendererCameraPolicy, RendererInput, RendererPostProcessOptions, RenderDevice, RendererShadowOptions, RenderSource, RenderState, TextureFormat, TextureMipLevelDescriptor, TexturePixelData, TexturedPBRTextureSlot } from "../rendering/index.js";
 import { type GLTFAsset, type GLTFImageAsset, type GLTFMaterialAsset, type GLTFMaterialVariantMappingAsset, type GLTFSceneCreateOptions } from "./GLTFLoader.js";
 import type { KTX2BasisTargetFormat, KTX2BasisTextureTranscoderOptions } from "./KTX2BasisTextureTranscoder.js";
 import { type GLTFTextureResidencyMip } from "./gltf/GLTFTextureResidency.js";
@@ -410136,7 +412037,7 @@ export declare const validateExternalParityCorpusManifest: typeof validateExtern
 ### `./dist/assets/loadRenderableAsset.d.ts`
 
 ```ts
-import { type CanonicalProductSceneFixture } from "../rendering/index.js";
+import type { CanonicalProductSceneFixture } from "../rendering/index.js";
 import { type AssetLoadProgress } from "./AssetLoader.js";
 import type { GLTFAsset } from "./GLTFLoader.js";
 import type { FormatMetadata, FormatRegistry, RegisteredFormatAsset } from "./FormatRegistry.js";
@@ -410171,7 +412072,7 @@ export declare function loadRenderableAsset(urlOrAsset: string | RenderableAsset
 ### `./dist/assets/createRenderableScene.d.ts`
 
 ```ts
-import { type CameraFrameViewport, type RenderSource, type RendererPostProcessOptions, type RendererShadowOptions } from "../rendering/index.js";
+import type { CameraFrameViewport, RenderSource, RendererPostProcessOptions, RendererShadowOptions } from "../rendering/index.js";
 import { type AssetRenderLightingPreset } from "./AssetRenderDefaults.js";
 import { type GLTFRendererInput, type GLTFRenderQualityPreset, type GLTFRenderResourceOptions } from "./GLTFRenderResources.js";
 import type { RenderableAsset } from "./loadRenderableAsset.js";
@@ -412368,7 +414269,7 @@ export {};
 ### `./dist/assets/JSONAssetLoaders.d.ts`
 
 ```ts
-import { AnimationClip } from "../animation/browser-index.js";
+import { AnimationClip } from "../animation/asset-runtime.js";
 import type { Geometry } from "../rendering/index.js";
 import { type FileLoaderOptions } from "./FileLoader.js";
 import { parseGeometry } from "./GeometryJSONParser.js";
@@ -412392,7 +414293,8 @@ export {};
 ```ts
 import { type AssetLoadRequest, type AssetLoader } from "./AssetLoader.js";
 import { LoadContext } from "./LoadContext.js";
-import { Material, Sampler, type Texture } from "../rendering/index.js";
+import { Material, Sampler } from "../rendering/asset-runtime.js";
+import type { Texture } from "../rendering/index.js";
 /**
  * A material description loaded from JSON: an optional `name`, the shading `model`, and a `properties` bag of
  * factors. `createMaterial()` builds a new material from it on every call, and the caller disposes each one.
@@ -412453,7 +414355,8 @@ export {};
 ### `./dist/assets/ObjectDocument.d.ts`
 
 ```ts
-import { Geometry, Texture, type Material } from "../rendering/index.js";
+import { Geometry, Texture } from "../rendering/asset-runtime.js";
+import type { Material } from "../rendering/index.js";
 import { Scene, type SceneNode } from "../scene/index.js";
 import type { AnimationClip } from "../animation/browser-index.js";
 type ObjectDocumentClipParser = (entry: unknown) => AnimationClip;
@@ -464436,8 +466339,15 @@ export type LabelBurnInContext = Pick<CanvasRenderingContext2D, "save" | "restor
 /**
  * Draw instructions onto a 2D context already holding the frame. Leaders first, then pills and text in
  * order, matching the DOM layer, where the leader SVG sits beneath every label element.
+ *
+ * The context can hold any image (a screenshot, or several averaged frames). Font, weight, colours, radius, border and
+ * leader come from each instruction, so a caller with its own label look builds instructions and passes them here; one
+ * call per instruction keeps each leader directly under its own pill. `leaderCap` sets the leader's line ends (default
+ * `"round"`, as the DOM layer draws them).
  */
-export declare function drawLabelBurnIn(context: LabelBurnInContext, instructions: readonly LabelBurnInInstruction[]): void;
+export declare function drawLabelBurnIn(context: LabelBurnInContext, instructions: readonly LabelBurnInInstruction[], options?: {
+    readonly leaderCap?: CanvasLineCap | undefined;
+}): void;
 /** Labels overlay for a native frame capture (sized to the capture, i.e. the canvas backing store): draw list plus the rasterized overlay. */
 export interface AuraFrameCaptureLabels {
     readonly width: number;
@@ -492657,8 +494567,8 @@ export declare function emitAiActivity(detail: PresentationActivityInput): void;
 
 ## @aura3d/engine/game/art
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=13149d7e34214d8fda0bd0675308e2d8b1eb0158942156fb7ca00384fe225ae0`
 
 ### Export conditions
 
@@ -496869,8 +498779,8 @@ export declare function canvasBlankCheck(rgba: Uint8ClampedArray, width: number,
 
 ## @aura3d/engine/game/capture
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=13149d7e34214d8fda0bd0675308e2d8b1eb0158942156fb7ca00384fe225ae0`
 
 ### Export conditions
 
@@ -503630,6 +505540,11 @@ export declare class Renderer {
     getFrameInspectionHistory(): readonly RendererFrameInspection[];
     /** Velocity and reactive surfaces of the temporal effects, from the scene that was just drawn. */
     private drawDeferredMotion;
+    /**
+     * One depth per pixel of the drawn scene for the motion pass. Without it the pass repeats every opaque draw, so a
+     * multisampled scene is resolved: WebGL2 blits its depth texture when the target changes, WebGPU takes the nearest sample.
+     */
+    private motionSceneDepth;
     private executeSceneSamples;
     private executeInspectedGraph;
     private executeInspectedGraphScoped;
@@ -505980,6 +507895,10 @@ export { SkinningPaletteUploadManager, releaseMorphScratchGeometry } from "./for
  */
 export declare function generatedFogUniformValues(fog: ForwardEnvironmentFogOptions | false | undefined): ReadonlyMap<string, UniformValue> | undefined;
 export declare function applyGeneratedFogUniforms(fog: ForwardEnvironmentFogOptions | false | undefined, shader: RenderShaderProgram, uniforms: Map<string, UniformValue>, authoredParams?: ReadonlyMap<string, RecursiveUniformValue>): void;
+export declare function resolveDrawRange(geometry: Geometry, range: RenderItemDrawRange | undefined): {
+    readonly start: number;
+    readonly count: number;
+};
 export declare function resolveForwardClipping(item: RenderItem, options: Pick<ForwardPassOptions, "globalClipping" | "materialClippingFor" | "clippingPlaneLimit">, device: Pick<RenderDevice, "kind">): ClippingBinding;
 /** Check specialized paths before any forward or shadow work for a clipped item. */
 export declare function assertForwardClippingSupported(item: RenderItem, clipping: ClippingBinding, options?: {
@@ -523660,13 +525579,24 @@ import type { PortableShaderSources } from "./PortableShaderMaterial.js";
  *   path. Per-channel Beer-Lambert absorption with in-scatter toward the deep colour, then a Fresnel mix with the
  *   mirror capture. Distortion fades out at the shoreline so the bed does not smear above the waterline.
  *
- * Distortion is an analytic four-wave slope field in pane metres (`u_rsWaves.x` rad/m, `u_rsWaves.y` speed),
- * scaled by `u_rsOptics.x`, applied to the capture uv and to the shading normal. Roughness widens a 9-tap blur of
+ * Pane distortion is an analytic four-wave slope field in pane metres (`u_rsWaves.x` rad/m, `u_rsWaves.y` speed),
+ * scaled by `u_rsOptics.x`, applied to the capture uv and to the shading normal. Water uses the eight-wave field
+ * `LIVE_REFLECTION_WATER_WAVES` instead: water-like slopes (peak about 0.3), short waves faded out where they are
+ * smaller than a pixel, a bed offset that grows with the column, and caustic light on the bed from the wave curvature. Roughness widens a 9-tap blur of
  * the captures. Captures hold linear radiance (`Renderer.renderProbeFace`); where a capture saw only background
  * (depth 1) and the scene has an environment map or procedural environment, that environment is shown instead.
  * `u_rsFlags.z` flips v on WebGPU, where render targets store row 0 at the top.
  */
 export type LiveReflectionSurfaceShaderVariant = "pane" | "water";
+/**
+ * Water ripple field: `[directionX, directionY, frequency, phaseSpeed, slope]` per wave. Frequency multiplies
+ * `2 pi / waveLength`; speeds follow deep-water dispersion (`sqrt(frequency)`), so long waves overtake short ones.
+ * Directions and frequencies are unrelated, which keeps the sum from forming a visible grid. Both shader languages are
+ * generated from this table.
+ */
+export declare const LIVE_REFLECTION_WATER_WAVES: readonly (readonly [number, number, number, number, number])[];
+/** CPU twin of the shader's water field (used by tests): `[slopeX, slopeY, focusing]` at a point in pane metres. */
+export declare function sampleLiveReflectionWaterField(x: number, y: number, time: number, waveLength: number, footprint?: number): [number, number, number];
 /** Paired GLSL / WGSL sources of one live reflection surface program variant. */
 export declare function liveReflectionSurfaceShader(variant: LiveReflectionSurfaceShaderVariant): PortableShaderSources;
 //# sourceMappingURL=LiveReflectionSurfaceShader.d.ts.map
@@ -532064,24 +533994,39 @@ export declare function addressMode(gl: WebGL2RenderingContext, mode: "clamp-to-
  * Side-effect-free exports and explicit registrar for rendering lane prd06
  * (C-18 skinning palette cache, GPU morph target texture, deform chunks & WGSL twins).
  */
-import { type ContractSlot, type QrFlagName, type QrFlags } from "../contracts/core.js";
-import { SkinningPaletteTextureCache, type SkinningPaletteTextureCacheLike } from "../SkinningPaletteTextureCache.js";
+import { type ContractSlot } from "../contracts/core.js";
+import type { SkinningPaletteTextureCacheLike } from "../SkinningPaletteTextureCache.js";
 import { type MorphTargetTextureResult } from "../resources/MorphTargetTexture.js";
 import type { Geometry } from "../Geometry.js";
 import type { MorphTargetDelta } from "../MorphTarget.js";
 import type { MorphTextureLimits } from "../resources/MorphTargetTexture.js";
-export declare function prd06QrFlags(): QrFlags;
-export declare function prd06FlagsOn(name: QrFlagName): boolean;
+export { prd06FlagsOn, prd06QrFlags, skinningPaletteCache } from "./prd06Palette.js";
 export interface DeformResources {
     readonly skinningPalettes: SkinningPaletteTextureCacheLike;
     buildMorphTargetTexture(geometry: Geometry, targets: readonly MorphTargetDelta[], limits: MorphTextureLimits, format?: "rgba16f" | "rgba32f"): MorphTargetTextureResult;
 }
 export declare const deformResources: ContractSlot<DeformResources>;
-export declare const skinningPaletteCache: SkinningPaletteTextureCache;
 export declare function registerPrd06RenderingLane(): void;
 export { morphTargetBucket, MORPH_TARGET_COUNT_BUCKETS, type MorphTargetTextureResult, type MorphTextureLimits } from "../resources/MorphTargetTexture.js";
 export { applySkinningUniformsCached, bindBoneTexture, bindBoneTextureForSkinning, paletteKeyOf } from "../SkinningUniforms.js";
 //# sourceMappingURL=prd06.d.ts.map
+```
+
+### `./dist/rendering/lane-exports/prd06Palette.d.ts`
+
+```ts
+/**
+ * The shared skinning palette cache of lane prd06 and its flag reader, without the lane's shaders and depth features.
+ *
+ * Importing this file registers the cache with the forward pass, exactly as importing the lane did: an app that pairs
+ * `@aura3d/assets` with a renderer entry other than the package root has no other import that registers it.
+ */
+import type { QrFlagName, QrFlags } from "../contracts/core.js";
+import { SkinningPaletteTextureCache } from "../SkinningPaletteTextureCache.js";
+export declare function prd06QrFlags(): QrFlags;
+export declare function prd06FlagsOn(name: QrFlagName): boolean;
+export declare const skinningPaletteCache: SkinningPaletteTextureCache;
+//# sourceMappingURL=prd06Palette.d.ts.map
 ```
 
 ### `./dist/rendering/resources/MorphTargetTexture.d.ts`
@@ -549117,7 +551062,8 @@ export declare class ImageLoader implements AssetLoader<ImageAsset> {
 ```ts
 import { type GLTFExtensionFactory, type GLTFExtensionOptions } from "./GLTFPlugins.js";
 import { Scene } from "../scene/index.js";
-import { AnimationClip, AnimationTrack, Skeleton, type Mat4, type Quat, type SerializedAnimationClip, type SkinningPalette, type TrackValueType, type Vec3 } from "../animation/browser-index.js";
+import { AnimationClip, AnimationTrack, Skeleton } from "../animation/asset-runtime.js";
+import type { Mat4, Quat, SerializedAnimationClip, SkinningPalette, TrackValueType, Vec3 } from "../animation/browser-index.js";
 import { type AssetLoadProgress, type AssetLoadRequest, type AssetLoader, type AssetRequestOptions } from "./AssetLoader.js";
 import { type GLTFExtensionSupportEvaluation } from "./GLTFExtensionSupport.js";
 import { type GLTFXmpMetadata } from "./GLTFXmpMetadata.js";
@@ -550813,9 +552759,11 @@ export declare function evaluateGLTFExtensionSupport(extensionsUsed?: readonly s
 ### `./dist/assets/GLTFAnimationRuntime.d.ts`
 
 ```ts
-import { AnimationAction, AnimationClip, AnimationMixer, type RootMotionConsumption, type RootMotionSample, type AnimationEvent, type AnimationMixerOptions, type AnimationMixerSnapshot, type AnimationTrack, type AnimationValue, type GroundRaycaster, type LoopMode, type TwoBoneIkResult } from "../animation/browser-index.js";
-import { PoseMixer, type CompiledClip, type PoseBuffer, type SkeletonBinding } from "../animation/lanes/index.js";
-import { type BakeRetargetedClipsOptions } from "../animation/lanes/index.js";
+import { AnimationAction, AnimationClip, AnimationMixer } from "../animation/asset-runtime.js";
+import type { RootMotionConsumption, RootMotionSample, AnimationEvent, AnimationMixerOptions, AnimationMixerSnapshot, AnimationTrack, AnimationValue, GroundRaycaster, LoopMode, TwoBoneIkResult } from "../animation/browser-index.js";
+import { PoseMixer } from "../animation/lanes/index.js";
+import type { CompiledClip, PoseBuffer, SkeletonBinding } from "../animation/lanes/index.js";
+import type { BakeRetargetedClipsOptions } from "../animation/lanes/index.js";
 import { Scene, type Mat4, type SceneNode } from "../scene/index.js";
 import type { GLTFAsset } from "./GLTFLoader.js";
 import { getGLTFLightAnimationTrackIdentity } from "./GLTFLightPointerIdentity.js";
@@ -551669,7 +553617,8 @@ export {};
 ### `./dist/assets/GLTFRenderResources.d.ts`
 
 ```ts
-import { Geometry, Material, Texture, type CameraFrameBounds, type CameraFrameViewport, type CameraLike, type CollectedLight, type EnvironmentLightingOptions, type ForwardShadowMapOptions, type PerspectiveCameraFrame, type PerspectiveCameraFrameOptions, type MorphTargetDelta, type RenderItem, type RendererCameraPolicy, type RendererInput, type RendererPostProcessOptions, type RenderDevice, type RendererShadowOptions, type RenderSource, type RenderState, type TextureFormat, type TextureMipLevelDescriptor, type TexturePixelData, type TexturedPBRTextureSlot } from "../rendering/index.js";
+import { Geometry, Material, Texture } from "../rendering/asset-runtime.js";
+import type { CameraFrameBounds, CameraFrameViewport, CameraLike, CollectedLight, EnvironmentLightingOptions, ForwardShadowMapOptions, PerspectiveCameraFrame, PerspectiveCameraFrameOptions, MorphTargetDelta, RenderItem, RendererCameraPolicy, RendererInput, RendererPostProcessOptions, RenderDevice, RendererShadowOptions, RenderSource, RenderState, TextureFormat, TextureMipLevelDescriptor, TexturePixelData, TexturedPBRTextureSlot } from "../rendering/index.js";
 import { type GLTFAsset, type GLTFImageAsset, type GLTFMaterialAsset, type GLTFMaterialVariantMappingAsset, type GLTFSceneCreateOptions } from "./GLTFLoader.js";
 import type { KTX2BasisTargetFormat, KTX2BasisTextureTranscoderOptions } from "./KTX2BasisTextureTranscoder.js";
 import { type GLTFTextureResidencyMip } from "./gltf/GLTFTextureResidency.js";
@@ -552925,7 +554874,7 @@ export declare const validateExternalParityCorpusManifest: typeof validateExtern
 ### `./dist/assets/loadRenderableAsset.d.ts`
 
 ```ts
-import { type CanonicalProductSceneFixture } from "../rendering/index.js";
+import type { CanonicalProductSceneFixture } from "../rendering/index.js";
 import { type AssetLoadProgress } from "./AssetLoader.js";
 import type { GLTFAsset } from "./GLTFLoader.js";
 import type { FormatMetadata, FormatRegistry, RegisteredFormatAsset } from "./FormatRegistry.js";
@@ -552960,7 +554909,7 @@ export declare function loadRenderableAsset(urlOrAsset: string | RenderableAsset
 ### `./dist/assets/createRenderableScene.d.ts`
 
 ```ts
-import { type CameraFrameViewport, type RenderSource, type RendererPostProcessOptions, type RendererShadowOptions } from "../rendering/index.js";
+import type { CameraFrameViewport, RenderSource, RendererPostProcessOptions, RendererShadowOptions } from "../rendering/index.js";
 import { type AssetRenderLightingPreset } from "./AssetRenderDefaults.js";
 import { type GLTFRendererInput, type GLTFRenderQualityPreset, type GLTFRenderResourceOptions } from "./GLTFRenderResources.js";
 import type { RenderableAsset } from "./loadRenderableAsset.js";
@@ -555157,7 +557106,7 @@ export {};
 ### `./dist/assets/JSONAssetLoaders.d.ts`
 
 ```ts
-import { AnimationClip } from "../animation/browser-index.js";
+import { AnimationClip } from "../animation/asset-runtime.js";
 import type { Geometry } from "../rendering/index.js";
 import { type FileLoaderOptions } from "./FileLoader.js";
 import { parseGeometry } from "./GeometryJSONParser.js";
@@ -555181,7 +557130,8 @@ export {};
 ```ts
 import { type AssetLoadRequest, type AssetLoader } from "./AssetLoader.js";
 import { LoadContext } from "./LoadContext.js";
-import { Material, Sampler, type Texture } from "../rendering/index.js";
+import { Material, Sampler } from "../rendering/asset-runtime.js";
+import type { Texture } from "../rendering/index.js";
 /**
  * A material description loaded from JSON: an optional `name`, the shading `model`, and a `properties` bag of
  * factors. `createMaterial()` builds a new material from it on every call, and the caller disposes each one.
@@ -555242,7 +557192,8 @@ export {};
 ### `./dist/assets/ObjectDocument.d.ts`
 
 ```ts
-import { Geometry, Texture, type Material } from "../rendering/index.js";
+import { Geometry, Texture } from "../rendering/asset-runtime.js";
+import type { Material } from "../rendering/index.js";
 import { Scene, type SceneNode } from "../scene/index.js";
 import type { AnimationClip } from "../animation/browser-index.js";
 type ObjectDocumentClipParser = (entry: unknown) => AnimationClip;
@@ -607225,8 +609176,15 @@ export type LabelBurnInContext = Pick<CanvasRenderingContext2D, "save" | "restor
 /**
  * Draw instructions onto a 2D context already holding the frame. Leaders first, then pills and text in
  * order, matching the DOM layer, where the leader SVG sits beneath every label element.
+ *
+ * The context can hold any image (a screenshot, or several averaged frames). Font, weight, colours, radius, border and
+ * leader come from each instruction, so a caller with its own label look builds instructions and passes them here; one
+ * call per instruction keeps each leader directly under its own pill. `leaderCap` sets the leader's line ends (default
+ * `"round"`, as the DOM layer draws them).
  */
-export declare function drawLabelBurnIn(context: LabelBurnInContext, instructions: readonly LabelBurnInInstruction[]): void;
+export declare function drawLabelBurnIn(context: LabelBurnInContext, instructions: readonly LabelBurnInInstruction[], options?: {
+    readonly leaderCap?: CanvasLineCap | undefined;
+}): void;
 /** Labels overlay for a native frame capture (sized to the capture, i.e. the canvas backing store): draw list plus the rasterized overlay. */
 export interface AuraFrameCaptureLabels {
     readonly width: number;
@@ -628828,8 +630786,8 @@ export {};
 
 ## @aura3d/engine/game/styles.css
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=13149d7e34214d8fda0bd0675308e2d8b1eb0158942156fb7ca00384fe225ae0`
 
 ### Export conditions
 
@@ -628839,8 +630797,8 @@ This export has no TypeScript declaration (non-code or explicitly blocked target
 
 ## @aura3d/engine/game/util
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=13149d7e34214d8fda0bd0675308e2d8b1eb0158942156fb7ca00384fe225ae0`
 
 ### Export conditions
 
@@ -628893,8 +630851,8 @@ export declare function nowSeconds(): number;
 
 ## @aura3d/engine/geometry-tools
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=13149d7e34214d8fda0bd0675308e2d8b1eb0158942156fb7ca00384fe225ae0`
 
 ### Export conditions
 
@@ -633237,8 +635195,8 @@ export declare class TileCreasedNormalsPlugin {
 
 ## @aura3d/engine/input
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=13149d7e34214d8fda0bd0675308e2d8b1eb0158942156fb7ca00384fe225ae0`
 
 ### Export conditions
 
@@ -634536,8 +636494,8 @@ export type { Gesture } from "./GestureRecognizer.js";
 
 ## @aura3d/engine/lighting
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=13149d7e34214d8fda0bd0675308e2d8b1eb0158942156fb7ca00384fe225ae0`
 
 ### Export conditions
 
@@ -636645,8 +638603,8 @@ export declare class GpuLightmapGather {
 
 ## @aura3d/engine/math
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=13149d7e34214d8fda0bd0675308e2d8b1eb0158942156fb7ca00384fe225ae0`
 
 ### Export conditions
 
@@ -639597,8 +641555,8 @@ export declare class NURBSVolume {
 
 ## @aura3d/engine/media-node
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=13149d7e34214d8fda0bd0675308e2d8b1eb0158942156fb7ca00384fe225ae0`
 
 ### Export conditions
 
@@ -640222,8 +642180,8 @@ export declare function createCloudRenderAdapter(options?: CreateCloudRenderAdap
 
 ## @aura3d/engine/physics
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=13149d7e34214d8fda0bd0675308e2d8b1eb0158942156fb7ca00384fe225ae0`
 
 ### Export conditions
 
@@ -645438,8 +647396,8 @@ export declare function ensurePhysics(): ReturnType<typeof ensureSolver>;
 
 ## @aura3d/engine/physics/solverless
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=13149d7e34214d8fda0bd0675308e2d8b1eb0158942156fb7ca00384fe225ae0`
 
 ### Export conditions
 
@@ -649327,8 +651285,8 @@ export declare class PhysicsWorld {
 
 ## @aura3d/engine/physics/world
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=13149d7e34214d8fda0bd0675308e2d8b1eb0158942156fb7ca00384fe225ae0`
 
 ### Export conditions
 
@@ -649590,8 +651548,8 @@ export declare const physicsLoadMode: "eager" | "on-demand" | "stripped";
 
 ## @aura3d/engine/procedural
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=13149d7e34214d8fda0bd0675308e2d8b1eb0158942156fb7ca00384fe225ae0`
 
 ### Export conditions
 
@@ -650683,8 +652641,8 @@ export declare function rgbToHsv(r: number, g: number, b: number): {
 
 ## @aura3d/engine/renderer
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=13149d7e34214d8fda0bd0675308e2d8b1eb0158942156fb7ca00384fe225ae0`
 
 ### Export conditions
 
@@ -656784,6 +658742,11 @@ export declare class Renderer {
     getFrameInspectionHistory(): readonly RendererFrameInspection[];
     /** Velocity and reactive surfaces of the temporal effects, from the scene that was just drawn. */
     private drawDeferredMotion;
+    /**
+     * One depth per pixel of the drawn scene for the motion pass. Without it the pass repeats every opaque draw, so a
+     * multisampled scene is resolved: WebGL2 blits its depth texture when the target changes, WebGPU takes the nearest sample.
+     */
+    private motionSceneDepth;
     private executeSceneSamples;
     private executeInspectedGraph;
     private executeInspectedGraphScoped;
@@ -659134,6 +661097,10 @@ export { SkinningPaletteUploadManager, releaseMorphScratchGeometry } from "./for
  */
 export declare function generatedFogUniformValues(fog: ForwardEnvironmentFogOptions | false | undefined): ReadonlyMap<string, UniformValue> | undefined;
 export declare function applyGeneratedFogUniforms(fog: ForwardEnvironmentFogOptions | false | undefined, shader: RenderShaderProgram, uniforms: Map<string, UniformValue>, authoredParams?: ReadonlyMap<string, RecursiveUniformValue>): void;
+export declare function resolveDrawRange(geometry: Geometry, range: RenderItemDrawRange | undefined): {
+    readonly start: number;
+    readonly count: number;
+};
 export declare function resolveForwardClipping(item: RenderItem, options: Pick<ForwardPassOptions, "globalClipping" | "materialClippingFor" | "clippingPlaneLimit">, device: Pick<RenderDevice, "kind">): ClippingBinding;
 /** Check specialized paths before any forward or shadow work for a clipped item. */
 export declare function assertForwardClippingSupported(item: RenderItem, clipping: ClippingBinding, options?: {
@@ -676814,13 +678781,24 @@ import type { PortableShaderSources } from "./PortableShaderMaterial.js";
  *   path. Per-channel Beer-Lambert absorption with in-scatter toward the deep colour, then a Fresnel mix with the
  *   mirror capture. Distortion fades out at the shoreline so the bed does not smear above the waterline.
  *
- * Distortion is an analytic four-wave slope field in pane metres (`u_rsWaves.x` rad/m, `u_rsWaves.y` speed),
- * scaled by `u_rsOptics.x`, applied to the capture uv and to the shading normal. Roughness widens a 9-tap blur of
+ * Pane distortion is an analytic four-wave slope field in pane metres (`u_rsWaves.x` rad/m, `u_rsWaves.y` speed),
+ * scaled by `u_rsOptics.x`, applied to the capture uv and to the shading normal. Water uses the eight-wave field
+ * `LIVE_REFLECTION_WATER_WAVES` instead: water-like slopes (peak about 0.3), short waves faded out where they are
+ * smaller than a pixel, a bed offset that grows with the column, and caustic light on the bed from the wave curvature. Roughness widens a 9-tap blur of
  * the captures. Captures hold linear radiance (`Renderer.renderProbeFace`); where a capture saw only background
  * (depth 1) and the scene has an environment map or procedural environment, that environment is shown instead.
  * `u_rsFlags.z` flips v on WebGPU, where render targets store row 0 at the top.
  */
 export type LiveReflectionSurfaceShaderVariant = "pane" | "water";
+/**
+ * Water ripple field: `[directionX, directionY, frequency, phaseSpeed, slope]` per wave. Frequency multiplies
+ * `2 pi / waveLength`; speeds follow deep-water dispersion (`sqrt(frequency)`), so long waves overtake short ones.
+ * Directions and frequencies are unrelated, which keeps the sum from forming a visible grid. Both shader languages are
+ * generated from this table.
+ */
+export declare const LIVE_REFLECTION_WATER_WAVES: readonly (readonly [number, number, number, number, number])[];
+/** CPU twin of the shader's water field (used by tests): `[slopeX, slopeY, focusing]` at a point in pane metres. */
+export declare function sampleLiveReflectionWaterField(x: number, y: number, time: number, waveLength: number, footprint?: number): [number, number, number];
 /** Paired GLSL / WGSL sources of one live reflection surface program variant. */
 export declare function liveReflectionSurfaceShader(variant: LiveReflectionSurfaceShaderVariant): PortableShaderSources;
 //# sourceMappingURL=LiveReflectionSurfaceShader.d.ts.map
@@ -685218,24 +687196,39 @@ export declare function addressMode(gl: WebGL2RenderingContext, mode: "clamp-to-
  * Side-effect-free exports and explicit registrar for rendering lane prd06
  * (C-18 skinning palette cache, GPU morph target texture, deform chunks & WGSL twins).
  */
-import { type ContractSlot, type QrFlagName, type QrFlags } from "../contracts/core.js";
-import { SkinningPaletteTextureCache, type SkinningPaletteTextureCacheLike } from "../SkinningPaletteTextureCache.js";
+import { type ContractSlot } from "../contracts/core.js";
+import type { SkinningPaletteTextureCacheLike } from "../SkinningPaletteTextureCache.js";
 import { type MorphTargetTextureResult } from "../resources/MorphTargetTexture.js";
 import type { Geometry } from "../Geometry.js";
 import type { MorphTargetDelta } from "../MorphTarget.js";
 import type { MorphTextureLimits } from "../resources/MorphTargetTexture.js";
-export declare function prd06QrFlags(): QrFlags;
-export declare function prd06FlagsOn(name: QrFlagName): boolean;
+export { prd06FlagsOn, prd06QrFlags, skinningPaletteCache } from "./prd06Palette.js";
 export interface DeformResources {
     readonly skinningPalettes: SkinningPaletteTextureCacheLike;
     buildMorphTargetTexture(geometry: Geometry, targets: readonly MorphTargetDelta[], limits: MorphTextureLimits, format?: "rgba16f" | "rgba32f"): MorphTargetTextureResult;
 }
 export declare const deformResources: ContractSlot<DeformResources>;
-export declare const skinningPaletteCache: SkinningPaletteTextureCache;
 export declare function registerPrd06RenderingLane(): void;
 export { morphTargetBucket, MORPH_TARGET_COUNT_BUCKETS, type MorphTargetTextureResult, type MorphTextureLimits } from "../resources/MorphTargetTexture.js";
 export { applySkinningUniformsCached, bindBoneTexture, bindBoneTextureForSkinning, paletteKeyOf } from "../SkinningUniforms.js";
 //# sourceMappingURL=prd06.d.ts.map
+```
+
+### `./dist/rendering/lane-exports/prd06Palette.d.ts`
+
+```ts
+/**
+ * The shared skinning palette cache of lane prd06 and its flag reader, without the lane's shaders and depth features.
+ *
+ * Importing this file registers the cache with the forward pass, exactly as importing the lane did: an app that pairs
+ * `@aura3d/assets` with a renderer entry other than the package root has no other import that registers it.
+ */
+import type { QrFlagName, QrFlags } from "../contracts/core.js";
+import { SkinningPaletteTextureCache } from "../SkinningPaletteTextureCache.js";
+export declare function prd06QrFlags(): QrFlags;
+export declare function prd06FlagsOn(name: QrFlagName): boolean;
+export declare const skinningPaletteCache: SkinningPaletteTextureCache;
+//# sourceMappingURL=prd06Palette.d.ts.map
 ```
 
 ### `./dist/rendering/resources/MorphTargetTexture.d.ts`
@@ -741468,7 +743461,8 @@ export declare class ImageLoader implements AssetLoader<ImageAsset> {
 ```ts
 import { type GLTFExtensionFactory, type GLTFExtensionOptions } from "./GLTFPlugins.js";
 import { Scene } from "../scene/index.js";
-import { AnimationClip, AnimationTrack, Skeleton, type Mat4, type Quat, type SerializedAnimationClip, type SkinningPalette, type TrackValueType, type Vec3 } from "../animation/browser-index.js";
+import { AnimationClip, AnimationTrack, Skeleton } from "../animation/asset-runtime.js";
+import type { Mat4, Quat, SerializedAnimationClip, SkinningPalette, TrackValueType, Vec3 } from "../animation/browser-index.js";
 import { type AssetLoadProgress, type AssetLoadRequest, type AssetLoader, type AssetRequestOptions } from "./AssetLoader.js";
 import { type GLTFExtensionSupportEvaluation } from "./GLTFExtensionSupport.js";
 import { type GLTFXmpMetadata } from "./GLTFXmpMetadata.js";
@@ -743164,9 +745158,11 @@ export declare function evaluateGLTFExtensionSupport(extensionsUsed?: readonly s
 ### `./dist/assets/GLTFAnimationRuntime.d.ts`
 
 ```ts
-import { AnimationAction, AnimationClip, AnimationMixer, type RootMotionConsumption, type RootMotionSample, type AnimationEvent, type AnimationMixerOptions, type AnimationMixerSnapshot, type AnimationTrack, type AnimationValue, type GroundRaycaster, type LoopMode, type TwoBoneIkResult } from "../animation/browser-index.js";
-import { PoseMixer, type CompiledClip, type PoseBuffer, type SkeletonBinding } from "../animation/lanes/index.js";
-import { type BakeRetargetedClipsOptions } from "../animation/lanes/index.js";
+import { AnimationAction, AnimationClip, AnimationMixer } from "../animation/asset-runtime.js";
+import type { RootMotionConsumption, RootMotionSample, AnimationEvent, AnimationMixerOptions, AnimationMixerSnapshot, AnimationTrack, AnimationValue, GroundRaycaster, LoopMode, TwoBoneIkResult } from "../animation/browser-index.js";
+import { PoseMixer } from "../animation/lanes/index.js";
+import type { CompiledClip, PoseBuffer, SkeletonBinding } from "../animation/lanes/index.js";
+import type { BakeRetargetedClipsOptions } from "../animation/lanes/index.js";
 import { Scene, type Mat4, type SceneNode } from "../scene/index.js";
 import type { GLTFAsset } from "./GLTFLoader.js";
 import { getGLTFLightAnimationTrackIdentity } from "./GLTFLightPointerIdentity.js";
@@ -744020,7 +746016,8 @@ export {};
 ### `./dist/assets/GLTFRenderResources.d.ts`
 
 ```ts
-import { Geometry, Material, Texture, type CameraFrameBounds, type CameraFrameViewport, type CameraLike, type CollectedLight, type EnvironmentLightingOptions, type ForwardShadowMapOptions, type PerspectiveCameraFrame, type PerspectiveCameraFrameOptions, type MorphTargetDelta, type RenderItem, type RendererCameraPolicy, type RendererInput, type RendererPostProcessOptions, type RenderDevice, type RendererShadowOptions, type RenderSource, type RenderState, type TextureFormat, type TextureMipLevelDescriptor, type TexturePixelData, type TexturedPBRTextureSlot } from "../rendering/index.js";
+import { Geometry, Material, Texture } from "../rendering/asset-runtime.js";
+import type { CameraFrameBounds, CameraFrameViewport, CameraLike, CollectedLight, EnvironmentLightingOptions, ForwardShadowMapOptions, PerspectiveCameraFrame, PerspectiveCameraFrameOptions, MorphTargetDelta, RenderItem, RendererCameraPolicy, RendererInput, RendererPostProcessOptions, RenderDevice, RendererShadowOptions, RenderSource, RenderState, TextureFormat, TextureMipLevelDescriptor, TexturePixelData, TexturedPBRTextureSlot } from "../rendering/index.js";
 import { type GLTFAsset, type GLTFImageAsset, type GLTFMaterialAsset, type GLTFMaterialVariantMappingAsset, type GLTFSceneCreateOptions } from "./GLTFLoader.js";
 import type { KTX2BasisTargetFormat, KTX2BasisTextureTranscoderOptions } from "./KTX2BasisTextureTranscoder.js";
 import { type GLTFTextureResidencyMip } from "./gltf/GLTFTextureResidency.js";
@@ -745276,7 +747273,7 @@ export declare const validateExternalParityCorpusManifest: typeof validateExtern
 ### `./dist/assets/loadRenderableAsset.d.ts`
 
 ```ts
-import { type CanonicalProductSceneFixture } from "../rendering/index.js";
+import type { CanonicalProductSceneFixture } from "../rendering/index.js";
 import { type AssetLoadProgress } from "./AssetLoader.js";
 import type { GLTFAsset } from "./GLTFLoader.js";
 import type { FormatMetadata, FormatRegistry, RegisteredFormatAsset } from "./FormatRegistry.js";
@@ -745311,7 +747308,7 @@ export declare function loadRenderableAsset(urlOrAsset: string | RenderableAsset
 ### `./dist/assets/createRenderableScene.d.ts`
 
 ```ts
-import { type CameraFrameViewport, type RenderSource, type RendererPostProcessOptions, type RendererShadowOptions } from "../rendering/index.js";
+import type { CameraFrameViewport, RenderSource, RendererPostProcessOptions, RendererShadowOptions } from "../rendering/index.js";
 import { type AssetRenderLightingPreset } from "./AssetRenderDefaults.js";
 import { type GLTFRendererInput, type GLTFRenderQualityPreset, type GLTFRenderResourceOptions } from "./GLTFRenderResources.js";
 import type { RenderableAsset } from "./loadRenderableAsset.js";
@@ -747508,7 +749505,7 @@ export {};
 ### `./dist/assets/JSONAssetLoaders.d.ts`
 
 ```ts
-import { AnimationClip } from "../animation/browser-index.js";
+import { AnimationClip } from "../animation/asset-runtime.js";
 import type { Geometry } from "../rendering/index.js";
 import { type FileLoaderOptions } from "./FileLoader.js";
 import { parseGeometry } from "./GeometryJSONParser.js";
@@ -747532,7 +749529,8 @@ export {};
 ```ts
 import { type AssetLoadRequest, type AssetLoader } from "./AssetLoader.js";
 import { LoadContext } from "./LoadContext.js";
-import { Material, Sampler, type Texture } from "../rendering/index.js";
+import { Material, Sampler } from "../rendering/asset-runtime.js";
+import type { Texture } from "../rendering/index.js";
 /**
  * A material description loaded from JSON: an optional `name`, the shading `model`, and a `properties` bag of
  * factors. `createMaterial()` builds a new material from it on every call, and the caller disposes each one.
@@ -747593,7 +749591,8 @@ export {};
 ### `./dist/assets/ObjectDocument.d.ts`
 
 ```ts
-import { Geometry, Texture, type Material } from "../rendering/index.js";
+import { Geometry, Texture } from "../rendering/asset-runtime.js";
+import type { Material } from "../rendering/index.js";
 import { Scene, type SceneNode } from "../scene/index.js";
 import type { AnimationClip } from "../animation/browser-index.js";
 type ObjectDocumentClipParser = (entry: unknown) => AnimationClip;
@@ -760645,8 +762644,15 @@ export type LabelBurnInContext = Pick<CanvasRenderingContext2D, "save" | "restor
 /**
  * Draw instructions onto a 2D context already holding the frame. Leaders first, then pills and text in
  * order, matching the DOM layer, where the leader SVG sits beneath every label element.
+ *
+ * The context can hold any image (a screenshot, or several averaged frames). Font, weight, colours, radius, border and
+ * leader come from each instruction, so a caller with its own label look builds instructions and passes them here; one
+ * call per instruction keeps each leader directly under its own pill. `leaderCap` sets the leader's line ends (default
+ * `"round"`, as the DOM layer draws them).
  */
-export declare function drawLabelBurnIn(context: LabelBurnInContext, instructions: readonly LabelBurnInInstruction[]): void;
+export declare function drawLabelBurnIn(context: LabelBurnInContext, instructions: readonly LabelBurnInInstruction[], options?: {
+    readonly leaderCap?: CanvasLineCap | undefined;
+}): void;
 /** Labels overlay for a native frame capture (sized to the capture, i.e. the canvas backing store): draw list plus the rasterized overlay. */
 export interface AuraFrameCaptureLabels {
     readonly width: number;
@@ -784080,7 +786086,8 @@ export { scene, loadObjectDocument, type ObjectSceneAsset } from "./ObjectDocume
 ### `./dist/assets/loaders/AnimationFormatLoaders.d.ts`
 
 ```ts
-import { AnimationClip, Skeleton, type Vec3 } from "../../animation/browser-index.js";
+import { AnimationClip, Skeleton } from "../../animation/asset-runtime.js";
+import type { Vec3 } from "../../animation/browser-index.js";
 import { type AssetLoadRequest, type AssetLoader } from "../AssetLoader.js";
 import type { LoadContext } from "../LoadContext.js";
 import { type GLTFAsset } from "../GLTFLoader.js";
@@ -786458,8 +788465,8 @@ export declare function rippleMaterial(options: RippleOptions): AuraMaterialSpec
 
 ## @aura3d/engine/scatter
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=13149d7e34214d8fda0bd0675308e2d8b1eb0158942156fb7ca00384fe225ae0`
 
 ### Export conditions
 
@@ -786689,8 +788696,8 @@ export {};
 
 ## @aura3d/engine/scene
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=13149d7e34214d8fda0bd0675308e2d8b1eb0158942156fb7ca00384fe225ae0`
 
 ### Export conditions
 
@@ -789459,8 +791466,8 @@ export declare function validatedFog(fog: SceneFogSettings): SceneFogSettings;
 
 ## @aura3d/engine/scene/math
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=13149d7e34214d8fda0bd0675308e2d8b1eb0158942156fb7ca00384fe225ae0`
 
 ### Export conditions
 
@@ -789543,8 +791550,8 @@ export declare function decomposeMat4(matrix: Readonly<Mat4>): {
 
 ## @aura3d/engine/scripting
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=13149d7e34214d8fda0bd0675308e2d8b1eb0158942156fb7ca00384fe225ae0`
 
 ### Export conditions
 
@@ -790723,8 +792730,8 @@ export declare function validateNode(node: VisualNode): readonly string[];
 
 ## @aura3d/engine/sculpt
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=13149d7e34214d8fda0bd0675308e2d8b1eb0158942156fb7ca00384fe225ae0`
 
 ### Export conditions
 
@@ -792125,8 +794132,8 @@ export declare function sculptPaintedLimbChain(chain: SdfLimbChain, hexByTag: Re
 
 ## @aura3d/engine/shader-graph-runtime
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=13149d7e34214d8fda0bd0675308e2d8b1eb0158942156fb7ca00384fe225ae0`
 
 ### Export conditions
 
@@ -798681,8 +800688,8 @@ export declare class NodeObjectLoader extends NodeLoader {
 
 ## @aura3d/engine/v5
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=13149d7e34214d8fda0bd0675308e2d8b1eb0158942156fb7ca00384fe225ae0`
 
 ### Export conditions
 
@@ -801367,7 +803374,8 @@ export declare class ImageLoader implements AssetLoader<ImageAsset> {
 ```ts
 import { type GLTFExtensionFactory, type GLTFExtensionOptions } from "./GLTFPlugins.js";
 import { Scene } from "../scene/index.js";
-import { AnimationClip, AnimationTrack, Skeleton, type Mat4, type Quat, type SerializedAnimationClip, type SkinningPalette, type TrackValueType, type Vec3 } from "../animation/browser-index.js";
+import { AnimationClip, AnimationTrack, Skeleton } from "../animation/asset-runtime.js";
+import type { Mat4, Quat, SerializedAnimationClip, SkinningPalette, TrackValueType, Vec3 } from "../animation/browser-index.js";
 import { type AssetLoadProgress, type AssetLoadRequest, type AssetLoader, type AssetRequestOptions } from "./AssetLoader.js";
 import { type GLTFExtensionSupportEvaluation } from "./GLTFExtensionSupport.js";
 import { type GLTFXmpMetadata } from "./GLTFXmpMetadata.js";
@@ -803063,9 +805071,11 @@ export declare function evaluateGLTFExtensionSupport(extensionsUsed?: readonly s
 ### `./dist/assets/GLTFAnimationRuntime.d.ts`
 
 ```ts
-import { AnimationAction, AnimationClip, AnimationMixer, type RootMotionConsumption, type RootMotionSample, type AnimationEvent, type AnimationMixerOptions, type AnimationMixerSnapshot, type AnimationTrack, type AnimationValue, type GroundRaycaster, type LoopMode, type TwoBoneIkResult } from "../animation/browser-index.js";
-import { PoseMixer, type CompiledClip, type PoseBuffer, type SkeletonBinding } from "../animation/lanes/index.js";
-import { type BakeRetargetedClipsOptions } from "../animation/lanes/index.js";
+import { AnimationAction, AnimationClip, AnimationMixer } from "../animation/asset-runtime.js";
+import type { RootMotionConsumption, RootMotionSample, AnimationEvent, AnimationMixerOptions, AnimationMixerSnapshot, AnimationTrack, AnimationValue, GroundRaycaster, LoopMode, TwoBoneIkResult } from "../animation/browser-index.js";
+import { PoseMixer } from "../animation/lanes/index.js";
+import type { CompiledClip, PoseBuffer, SkeletonBinding } from "../animation/lanes/index.js";
+import type { BakeRetargetedClipsOptions } from "../animation/lanes/index.js";
 import { Scene, type Mat4, type SceneNode } from "../scene/index.js";
 import type { GLTFAsset } from "./GLTFLoader.js";
 import { getGLTFLightAnimationTrackIdentity } from "./GLTFLightPointerIdentity.js";
@@ -803919,7 +805929,8 @@ export {};
 ### `./dist/assets/GLTFRenderResources.d.ts`
 
 ```ts
-import { Geometry, Material, Texture, type CameraFrameBounds, type CameraFrameViewport, type CameraLike, type CollectedLight, type EnvironmentLightingOptions, type ForwardShadowMapOptions, type PerspectiveCameraFrame, type PerspectiveCameraFrameOptions, type MorphTargetDelta, type RenderItem, type RendererCameraPolicy, type RendererInput, type RendererPostProcessOptions, type RenderDevice, type RendererShadowOptions, type RenderSource, type RenderState, type TextureFormat, type TextureMipLevelDescriptor, type TexturePixelData, type TexturedPBRTextureSlot } from "../rendering/index.js";
+import { Geometry, Material, Texture } from "../rendering/asset-runtime.js";
+import type { CameraFrameBounds, CameraFrameViewport, CameraLike, CollectedLight, EnvironmentLightingOptions, ForwardShadowMapOptions, PerspectiveCameraFrame, PerspectiveCameraFrameOptions, MorphTargetDelta, RenderItem, RendererCameraPolicy, RendererInput, RendererPostProcessOptions, RenderDevice, RendererShadowOptions, RenderSource, RenderState, TextureFormat, TextureMipLevelDescriptor, TexturePixelData, TexturedPBRTextureSlot } from "../rendering/index.js";
 import { type GLTFAsset, type GLTFImageAsset, type GLTFMaterialAsset, type GLTFMaterialVariantMappingAsset, type GLTFSceneCreateOptions } from "./GLTFLoader.js";
 import type { KTX2BasisTargetFormat, KTX2BasisTextureTranscoderOptions } from "./KTX2BasisTextureTranscoder.js";
 import { type GLTFTextureResidencyMip } from "./gltf/GLTFTextureResidency.js";
@@ -805175,7 +807186,7 @@ export declare const validateExternalParityCorpusManifest: typeof validateExtern
 ### `./dist/assets/loadRenderableAsset.d.ts`
 
 ```ts
-import { type CanonicalProductSceneFixture } from "../rendering/index.js";
+import type { CanonicalProductSceneFixture } from "../rendering/index.js";
 import { type AssetLoadProgress } from "./AssetLoader.js";
 import type { GLTFAsset } from "./GLTFLoader.js";
 import type { FormatMetadata, FormatRegistry, RegisteredFormatAsset } from "./FormatRegistry.js";
@@ -805210,7 +807221,7 @@ export declare function loadRenderableAsset(urlOrAsset: string | RenderableAsset
 ### `./dist/assets/createRenderableScene.d.ts`
 
 ```ts
-import { type CameraFrameViewport, type RenderSource, type RendererPostProcessOptions, type RendererShadowOptions } from "../rendering/index.js";
+import type { CameraFrameViewport, RenderSource, RendererPostProcessOptions, RendererShadowOptions } from "../rendering/index.js";
 import { type AssetRenderLightingPreset } from "./AssetRenderDefaults.js";
 import { type GLTFRendererInput, type GLTFRenderQualityPreset, type GLTFRenderResourceOptions } from "./GLTFRenderResources.js";
 import type { RenderableAsset } from "./loadRenderableAsset.js";
@@ -807407,7 +809418,7 @@ export {};
 ### `./dist/assets/JSONAssetLoaders.d.ts`
 
 ```ts
-import { AnimationClip } from "../animation/browser-index.js";
+import { AnimationClip } from "../animation/asset-runtime.js";
 import type { Geometry } from "../rendering/index.js";
 import { type FileLoaderOptions } from "./FileLoader.js";
 import { parseGeometry } from "./GeometryJSONParser.js";
@@ -807431,7 +809442,8 @@ export {};
 ```ts
 import { type AssetLoadRequest, type AssetLoader } from "./AssetLoader.js";
 import { LoadContext } from "./LoadContext.js";
-import { Material, Sampler, type Texture } from "../rendering/index.js";
+import { Material, Sampler } from "../rendering/asset-runtime.js";
+import type { Texture } from "../rendering/index.js";
 /**
  * A material description loaded from JSON: an optional `name`, the shading `model`, and a `properties` bag of
  * factors. `createMaterial()` builds a new material from it on every call, and the caller disposes each one.
@@ -807492,7 +809504,8 @@ export {};
 ### `./dist/assets/ObjectDocument.d.ts`
 
 ```ts
-import { Geometry, Texture, type Material } from "../rendering/index.js";
+import { Geometry, Texture } from "../rendering/asset-runtime.js";
+import type { Material } from "../rendering/index.js";
 import { Scene, type SceneNode } from "../scene/index.js";
 import type { AnimationClip } from "../animation/browser-index.js";
 type ObjectDocumentClipParser = (entry: unknown) => AnimationClip;
@@ -817985,6 +819998,11 @@ export declare class Renderer {
     getFrameInspectionHistory(): readonly RendererFrameInspection[];
     /** Velocity and reactive surfaces of the temporal effects, from the scene that was just drawn. */
     private drawDeferredMotion;
+    /**
+     * One depth per pixel of the drawn scene for the motion pass. Without it the pass repeats every opaque draw, so a
+     * multisampled scene is resolved: WebGL2 blits its depth texture when the target changes, WebGPU takes the nearest sample.
+     */
+    private motionSceneDepth;
     private executeSceneSamples;
     private executeInspectedGraph;
     private executeInspectedGraphScoped;
@@ -820335,6 +822353,10 @@ export { SkinningPaletteUploadManager, releaseMorphScratchGeometry } from "./for
  */
 export declare function generatedFogUniformValues(fog: ForwardEnvironmentFogOptions | false | undefined): ReadonlyMap<string, UniformValue> | undefined;
 export declare function applyGeneratedFogUniforms(fog: ForwardEnvironmentFogOptions | false | undefined, shader: RenderShaderProgram, uniforms: Map<string, UniformValue>, authoredParams?: ReadonlyMap<string, RecursiveUniformValue>): void;
+export declare function resolveDrawRange(geometry: Geometry, range: RenderItemDrawRange | undefined): {
+    readonly start: number;
+    readonly count: number;
+};
 export declare function resolveForwardClipping(item: RenderItem, options: Pick<ForwardPassOptions, "globalClipping" | "materialClippingFor" | "clippingPlaneLimit">, device: Pick<RenderDevice, "kind">): ClippingBinding;
 /** Check specialized paths before any forward or shadow work for a clipped item. */
 export declare function assertForwardClippingSupported(item: RenderItem, clipping: ClippingBinding, options?: {
@@ -838015,13 +840037,24 @@ import type { PortableShaderSources } from "./PortableShaderMaterial.js";
  *   path. Per-channel Beer-Lambert absorption with in-scatter toward the deep colour, then a Fresnel mix with the
  *   mirror capture. Distortion fades out at the shoreline so the bed does not smear above the waterline.
  *
- * Distortion is an analytic four-wave slope field in pane metres (`u_rsWaves.x` rad/m, `u_rsWaves.y` speed),
- * scaled by `u_rsOptics.x`, applied to the capture uv and to the shading normal. Roughness widens a 9-tap blur of
+ * Pane distortion is an analytic four-wave slope field in pane metres (`u_rsWaves.x` rad/m, `u_rsWaves.y` speed),
+ * scaled by `u_rsOptics.x`, applied to the capture uv and to the shading normal. Water uses the eight-wave field
+ * `LIVE_REFLECTION_WATER_WAVES` instead: water-like slopes (peak about 0.3), short waves faded out where they are
+ * smaller than a pixel, a bed offset that grows with the column, and caustic light on the bed from the wave curvature. Roughness widens a 9-tap blur of
  * the captures. Captures hold linear radiance (`Renderer.renderProbeFace`); where a capture saw only background
  * (depth 1) and the scene has an environment map or procedural environment, that environment is shown instead.
  * `u_rsFlags.z` flips v on WebGPU, where render targets store row 0 at the top.
  */
 export type LiveReflectionSurfaceShaderVariant = "pane" | "water";
+/**
+ * Water ripple field: `[directionX, directionY, frequency, phaseSpeed, slope]` per wave. Frequency multiplies
+ * `2 pi / waveLength`; speeds follow deep-water dispersion (`sqrt(frequency)`), so long waves overtake short ones.
+ * Directions and frequencies are unrelated, which keeps the sum from forming a visible grid. Both shader languages are
+ * generated from this table.
+ */
+export declare const LIVE_REFLECTION_WATER_WAVES: readonly (readonly [number, number, number, number, number])[];
+/** CPU twin of the shader's water field (used by tests): `[slopeX, slopeY, focusing]` at a point in pane metres. */
+export declare function sampleLiveReflectionWaterField(x: number, y: number, time: number, waveLength: number, footprint?: number): [number, number, number];
 /** Paired GLSL / WGSL sources of one live reflection surface program variant. */
 export declare function liveReflectionSurfaceShader(variant: LiveReflectionSurfaceShaderVariant): PortableShaderSources;
 //# sourceMappingURL=LiveReflectionSurfaceShader.d.ts.map
@@ -846419,24 +848452,39 @@ export declare function addressMode(gl: WebGL2RenderingContext, mode: "clamp-to-
  * Side-effect-free exports and explicit registrar for rendering lane prd06
  * (C-18 skinning palette cache, GPU morph target texture, deform chunks & WGSL twins).
  */
-import { type ContractSlot, type QrFlagName, type QrFlags } from "../contracts/core.js";
-import { SkinningPaletteTextureCache, type SkinningPaletteTextureCacheLike } from "../SkinningPaletteTextureCache.js";
+import { type ContractSlot } from "../contracts/core.js";
+import type { SkinningPaletteTextureCacheLike } from "../SkinningPaletteTextureCache.js";
 import { type MorphTargetTextureResult } from "../resources/MorphTargetTexture.js";
 import type { Geometry } from "../Geometry.js";
 import type { MorphTargetDelta } from "../MorphTarget.js";
 import type { MorphTextureLimits } from "../resources/MorphTargetTexture.js";
-export declare function prd06QrFlags(): QrFlags;
-export declare function prd06FlagsOn(name: QrFlagName): boolean;
+export { prd06FlagsOn, prd06QrFlags, skinningPaletteCache } from "./prd06Palette.js";
 export interface DeformResources {
     readonly skinningPalettes: SkinningPaletteTextureCacheLike;
     buildMorphTargetTexture(geometry: Geometry, targets: readonly MorphTargetDelta[], limits: MorphTextureLimits, format?: "rgba16f" | "rgba32f"): MorphTargetTextureResult;
 }
 export declare const deformResources: ContractSlot<DeformResources>;
-export declare const skinningPaletteCache: SkinningPaletteTextureCache;
 export declare function registerPrd06RenderingLane(): void;
 export { morphTargetBucket, MORPH_TARGET_COUNT_BUCKETS, type MorphTargetTextureResult, type MorphTextureLimits } from "../resources/MorphTargetTexture.js";
 export { applySkinningUniformsCached, bindBoneTexture, bindBoneTextureForSkinning, paletteKeyOf } from "../SkinningUniforms.js";
 //# sourceMappingURL=prd06.d.ts.map
+```
+
+### `./dist/rendering/lane-exports/prd06Palette.d.ts`
+
+```ts
+/**
+ * The shared skinning palette cache of lane prd06 and its flag reader, without the lane's shaders and depth features.
+ *
+ * Importing this file registers the cache with the forward pass, exactly as importing the lane did: an app that pairs
+ * `@aura3d/assets` with a renderer entry other than the package root has no other import that registers it.
+ */
+import type { QrFlagName, QrFlags } from "../contracts/core.js";
+import { SkinningPaletteTextureCache } from "../SkinningPaletteTextureCache.js";
+export declare function prd06QrFlags(): QrFlags;
+export declare function prd06FlagsOn(name: QrFlagName): boolean;
+export declare const skinningPaletteCache: SkinningPaletteTextureCache;
+//# sourceMappingURL=prd06Palette.d.ts.map
 ```
 
 ### `./dist/rendering/resources/MorphTargetTexture.d.ts`
@@ -911429,8 +913477,15 @@ export type LabelBurnInContext = Pick<CanvasRenderingContext2D, "save" | "restor
 /**
  * Draw instructions onto a 2D context already holding the frame. Leaders first, then pills and text in
  * order, matching the DOM layer, where the leader SVG sits beneath every label element.
+ *
+ * The context can hold any image (a screenshot, or several averaged frames). Font, weight, colours, radius, border and
+ * leader come from each instruction, so a caller with its own label look builds instructions and passes them here; one
+ * call per instruction keeps each leader directly under its own pill. `leaderCap` sets the leader's line ends (default
+ * `"round"`, as the DOM layer draws them).
  */
-export declare function drawLabelBurnIn(context: LabelBurnInContext, instructions: readonly LabelBurnInInstruction[]): void;
+export declare function drawLabelBurnIn(context: LabelBurnInContext, instructions: readonly LabelBurnInInstruction[], options?: {
+    readonly leaderCap?: CanvasLineCap | undefined;
+}): void;
 /** Labels overlay for a native frame capture (sized to the capture, i.e. the canvas backing store): draw list plus the rasterized overlay. */
 export interface AuraFrameCaptureLabels {
     readonly width: number;
@@ -938656,7 +940711,8 @@ export { scene, loadObjectDocument, type ObjectSceneAsset } from "./ObjectDocume
 ### `./dist/assets/loaders/AnimationFormatLoaders.d.ts`
 
 ```ts
-import { AnimationClip, Skeleton, type Vec3 } from "../../animation/browser-index.js";
+import { AnimationClip, Skeleton } from "../../animation/asset-runtime.js";
+import type { Vec3 } from "../../animation/browser-index.js";
 import { type AssetLoadRequest, type AssetLoader } from "../AssetLoader.js";
 import type { LoadContext } from "../LoadContext.js";
 import { type GLTFAsset } from "../GLTFLoader.js";
@@ -940612,8 +942668,8 @@ export declare function defineStage(options: StageOptions): (target: AuraAppTarg
 
 ## @aura3d/engine/v5/context
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=13149d7e34214d8fda0bd0675308e2d8b1eb0158942156fb7ca00384fe225ae0`
 
 ### Export conditions
 
@@ -940860,8 +942916,8 @@ export { createGameAppWithPhysicsWorldAccess };
 
 ## @aura3d/engine/v5/game
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=13149d7e34214d8fda0bd0675308e2d8b1eb0158942156fb7ca00384fe225ae0`
 
 ### Export conditions
 
@@ -947755,6 +949811,11 @@ export declare class Renderer {
     getFrameInspectionHistory(): readonly RendererFrameInspection[];
     /** Velocity and reactive surfaces of the temporal effects, from the scene that was just drawn. */
     private drawDeferredMotion;
+    /**
+     * One depth per pixel of the drawn scene for the motion pass. Without it the pass repeats every opaque draw, so a
+     * multisampled scene is resolved: WebGL2 blits its depth texture when the target changes, WebGPU takes the nearest sample.
+     */
+    private motionSceneDepth;
     private executeSceneSamples;
     private executeInspectedGraph;
     private executeInspectedGraphScoped;
@@ -950105,6 +952166,10 @@ export { SkinningPaletteUploadManager, releaseMorphScratchGeometry } from "./for
  */
 export declare function generatedFogUniformValues(fog: ForwardEnvironmentFogOptions | false | undefined): ReadonlyMap<string, UniformValue> | undefined;
 export declare function applyGeneratedFogUniforms(fog: ForwardEnvironmentFogOptions | false | undefined, shader: RenderShaderProgram, uniforms: Map<string, UniformValue>, authoredParams?: ReadonlyMap<string, RecursiveUniformValue>): void;
+export declare function resolveDrawRange(geometry: Geometry, range: RenderItemDrawRange | undefined): {
+    readonly start: number;
+    readonly count: number;
+};
 export declare function resolveForwardClipping(item: RenderItem, options: Pick<ForwardPassOptions, "globalClipping" | "materialClippingFor" | "clippingPlaneLimit">, device: Pick<RenderDevice, "kind">): ClippingBinding;
 /** Check specialized paths before any forward or shadow work for a clipped item. */
 export declare function assertForwardClippingSupported(item: RenderItem, clipping: ClippingBinding, options?: {
@@ -967785,13 +969850,24 @@ import type { PortableShaderSources } from "./PortableShaderMaterial.js";
  *   path. Per-channel Beer-Lambert absorption with in-scatter toward the deep colour, then a Fresnel mix with the
  *   mirror capture. Distortion fades out at the shoreline so the bed does not smear above the waterline.
  *
- * Distortion is an analytic four-wave slope field in pane metres (`u_rsWaves.x` rad/m, `u_rsWaves.y` speed),
- * scaled by `u_rsOptics.x`, applied to the capture uv and to the shading normal. Roughness widens a 9-tap blur of
+ * Pane distortion is an analytic four-wave slope field in pane metres (`u_rsWaves.x` rad/m, `u_rsWaves.y` speed),
+ * scaled by `u_rsOptics.x`, applied to the capture uv and to the shading normal. Water uses the eight-wave field
+ * `LIVE_REFLECTION_WATER_WAVES` instead: water-like slopes (peak about 0.3), short waves faded out where they are
+ * smaller than a pixel, a bed offset that grows with the column, and caustic light on the bed from the wave curvature. Roughness widens a 9-tap blur of
  * the captures. Captures hold linear radiance (`Renderer.renderProbeFace`); where a capture saw only background
  * (depth 1) and the scene has an environment map or procedural environment, that environment is shown instead.
  * `u_rsFlags.z` flips v on WebGPU, where render targets store row 0 at the top.
  */
 export type LiveReflectionSurfaceShaderVariant = "pane" | "water";
+/**
+ * Water ripple field: `[directionX, directionY, frequency, phaseSpeed, slope]` per wave. Frequency multiplies
+ * `2 pi / waveLength`; speeds follow deep-water dispersion (`sqrt(frequency)`), so long waves overtake short ones.
+ * Directions and frequencies are unrelated, which keeps the sum from forming a visible grid. Both shader languages are
+ * generated from this table.
+ */
+export declare const LIVE_REFLECTION_WATER_WAVES: readonly (readonly [number, number, number, number, number])[];
+/** CPU twin of the shader's water field (used by tests): `[slopeX, slopeY, focusing]` at a point in pane metres. */
+export declare function sampleLiveReflectionWaterField(x: number, y: number, time: number, waveLength: number, footprint?: number): [number, number, number];
 /** Paired GLSL / WGSL sources of one live reflection surface program variant. */
 export declare function liveReflectionSurfaceShader(variant: LiveReflectionSurfaceShaderVariant): PortableShaderSources;
 //# sourceMappingURL=LiveReflectionSurfaceShader.d.ts.map
@@ -976189,24 +978265,39 @@ export declare function addressMode(gl: WebGL2RenderingContext, mode: "clamp-to-
  * Side-effect-free exports and explicit registrar for rendering lane prd06
  * (C-18 skinning palette cache, GPU morph target texture, deform chunks & WGSL twins).
  */
-import { type ContractSlot, type QrFlagName, type QrFlags } from "../contracts/core.js";
-import { SkinningPaletteTextureCache, type SkinningPaletteTextureCacheLike } from "../SkinningPaletteTextureCache.js";
+import { type ContractSlot } from "../contracts/core.js";
+import type { SkinningPaletteTextureCacheLike } from "../SkinningPaletteTextureCache.js";
 import { type MorphTargetTextureResult } from "../resources/MorphTargetTexture.js";
 import type { Geometry } from "../Geometry.js";
 import type { MorphTargetDelta } from "../MorphTarget.js";
 import type { MorphTextureLimits } from "../resources/MorphTargetTexture.js";
-export declare function prd06QrFlags(): QrFlags;
-export declare function prd06FlagsOn(name: QrFlagName): boolean;
+export { prd06FlagsOn, prd06QrFlags, skinningPaletteCache } from "./prd06Palette.js";
 export interface DeformResources {
     readonly skinningPalettes: SkinningPaletteTextureCacheLike;
     buildMorphTargetTexture(geometry: Geometry, targets: readonly MorphTargetDelta[], limits: MorphTextureLimits, format?: "rgba16f" | "rgba32f"): MorphTargetTextureResult;
 }
 export declare const deformResources: ContractSlot<DeformResources>;
-export declare const skinningPaletteCache: SkinningPaletteTextureCache;
 export declare function registerPrd06RenderingLane(): void;
 export { morphTargetBucket, MORPH_TARGET_COUNT_BUCKETS, type MorphTargetTextureResult, type MorphTextureLimits } from "../resources/MorphTargetTexture.js";
 export { applySkinningUniformsCached, bindBoneTexture, bindBoneTextureForSkinning, paletteKeyOf } from "../SkinningUniforms.js";
 //# sourceMappingURL=prd06.d.ts.map
+```
+
+### `./dist/rendering/lane-exports/prd06Palette.d.ts`
+
+```ts
+/**
+ * The shared skinning palette cache of lane prd06 and its flag reader, without the lane's shaders and depth features.
+ *
+ * Importing this file registers the cache with the forward pass, exactly as importing the lane did: an app that pairs
+ * `@aura3d/assets` with a renderer entry other than the package root has no other import that registers it.
+ */
+import type { QrFlagName, QrFlags } from "../contracts/core.js";
+import { SkinningPaletteTextureCache } from "../SkinningPaletteTextureCache.js";
+export declare function prd06QrFlags(): QrFlags;
+export declare function prd06FlagsOn(name: QrFlagName): boolean;
+export declare const skinningPaletteCache: SkinningPaletteTextureCache;
+//# sourceMappingURL=prd06Palette.d.ts.map
 ```
 
 ### `./dist/rendering/resources/MorphTargetTexture.d.ts`
@@ -993242,7 +995333,8 @@ export declare class ImageLoader implements AssetLoader<ImageAsset> {
 ```ts
 import { type GLTFExtensionFactory, type GLTFExtensionOptions } from "./GLTFPlugins.js";
 import { Scene } from "../scene/index.js";
-import { AnimationClip, AnimationTrack, Skeleton, type Mat4, type Quat, type SerializedAnimationClip, type SkinningPalette, type TrackValueType, type Vec3 } from "../animation/browser-index.js";
+import { AnimationClip, AnimationTrack, Skeleton } from "../animation/asset-runtime.js";
+import type { Mat4, Quat, SerializedAnimationClip, SkinningPalette, TrackValueType, Vec3 } from "../animation/browser-index.js";
 import { type AssetLoadProgress, type AssetLoadRequest, type AssetLoader, type AssetRequestOptions } from "./AssetLoader.js";
 import { type GLTFExtensionSupportEvaluation } from "./GLTFExtensionSupport.js";
 import { type GLTFXmpMetadata } from "./GLTFXmpMetadata.js";
@@ -994938,9 +997030,11 @@ export declare function evaluateGLTFExtensionSupport(extensionsUsed?: readonly s
 ### `./dist/assets/GLTFAnimationRuntime.d.ts`
 
 ```ts
-import { AnimationAction, AnimationClip, AnimationMixer, type RootMotionConsumption, type RootMotionSample, type AnimationEvent, type AnimationMixerOptions, type AnimationMixerSnapshot, type AnimationTrack, type AnimationValue, type GroundRaycaster, type LoopMode, type TwoBoneIkResult } from "../animation/browser-index.js";
-import { PoseMixer, type CompiledClip, type PoseBuffer, type SkeletonBinding } from "../animation/lanes/index.js";
-import { type BakeRetargetedClipsOptions } from "../animation/lanes/index.js";
+import { AnimationAction, AnimationClip, AnimationMixer } from "../animation/asset-runtime.js";
+import type { RootMotionConsumption, RootMotionSample, AnimationEvent, AnimationMixerOptions, AnimationMixerSnapshot, AnimationTrack, AnimationValue, GroundRaycaster, LoopMode, TwoBoneIkResult } from "../animation/browser-index.js";
+import { PoseMixer } from "../animation/lanes/index.js";
+import type { CompiledClip, PoseBuffer, SkeletonBinding } from "../animation/lanes/index.js";
+import type { BakeRetargetedClipsOptions } from "../animation/lanes/index.js";
 import { Scene, type Mat4, type SceneNode } from "../scene/index.js";
 import type { GLTFAsset } from "./GLTFLoader.js";
 import { getGLTFLightAnimationTrackIdentity } from "./GLTFLightPointerIdentity.js";
@@ -995794,7 +997888,8 @@ export {};
 ### `./dist/assets/GLTFRenderResources.d.ts`
 
 ```ts
-import { Geometry, Material, Texture, type CameraFrameBounds, type CameraFrameViewport, type CameraLike, type CollectedLight, type EnvironmentLightingOptions, type ForwardShadowMapOptions, type PerspectiveCameraFrame, type PerspectiveCameraFrameOptions, type MorphTargetDelta, type RenderItem, type RendererCameraPolicy, type RendererInput, type RendererPostProcessOptions, type RenderDevice, type RendererShadowOptions, type RenderSource, type RenderState, type TextureFormat, type TextureMipLevelDescriptor, type TexturePixelData, type TexturedPBRTextureSlot } from "../rendering/index.js";
+import { Geometry, Material, Texture } from "../rendering/asset-runtime.js";
+import type { CameraFrameBounds, CameraFrameViewport, CameraLike, CollectedLight, EnvironmentLightingOptions, ForwardShadowMapOptions, PerspectiveCameraFrame, PerspectiveCameraFrameOptions, MorphTargetDelta, RenderItem, RendererCameraPolicy, RendererInput, RendererPostProcessOptions, RenderDevice, RendererShadowOptions, RenderSource, RenderState, TextureFormat, TextureMipLevelDescriptor, TexturePixelData, TexturedPBRTextureSlot } from "../rendering/index.js";
 import { type GLTFAsset, type GLTFImageAsset, type GLTFMaterialAsset, type GLTFMaterialVariantMappingAsset, type GLTFSceneCreateOptions } from "./GLTFLoader.js";
 import type { KTX2BasisTargetFormat, KTX2BasisTextureTranscoderOptions } from "./KTX2BasisTextureTranscoder.js";
 import { type GLTFTextureResidencyMip } from "./gltf/GLTFTextureResidency.js";
@@ -997050,7 +999145,7 @@ export declare const validateExternalParityCorpusManifest: typeof validateExtern
 ### `./dist/assets/loadRenderableAsset.d.ts`
 
 ```ts
-import { type CanonicalProductSceneFixture } from "../rendering/index.js";
+import type { CanonicalProductSceneFixture } from "../rendering/index.js";
 import { type AssetLoadProgress } from "./AssetLoader.js";
 import type { GLTFAsset } from "./GLTFLoader.js";
 import type { FormatMetadata, FormatRegistry, RegisteredFormatAsset } from "./FormatRegistry.js";
@@ -997085,7 +999180,7 @@ export declare function loadRenderableAsset(urlOrAsset: string | RenderableAsset
 ### `./dist/assets/createRenderableScene.d.ts`
 
 ```ts
-import { type CameraFrameViewport, type RenderSource, type RendererPostProcessOptions, type RendererShadowOptions } from "../rendering/index.js";
+import type { CameraFrameViewport, RenderSource, RendererPostProcessOptions, RendererShadowOptions } from "../rendering/index.js";
 import { type AssetRenderLightingPreset } from "./AssetRenderDefaults.js";
 import { type GLTFRendererInput, type GLTFRenderQualityPreset, type GLTFRenderResourceOptions } from "./GLTFRenderResources.js";
 import type { RenderableAsset } from "./loadRenderableAsset.js";
@@ -999282,7 +1001377,7 @@ export {};
 ### `./dist/assets/JSONAssetLoaders.d.ts`
 
 ```ts
-import { AnimationClip } from "../animation/browser-index.js";
+import { AnimationClip } from "../animation/asset-runtime.js";
 import type { Geometry } from "../rendering/index.js";
 import { type FileLoaderOptions } from "./FileLoader.js";
 import { parseGeometry } from "./GeometryJSONParser.js";
@@ -999306,7 +1001401,8 @@ export {};
 ```ts
 import { type AssetLoadRequest, type AssetLoader } from "./AssetLoader.js";
 import { LoadContext } from "./LoadContext.js";
-import { Material, Sampler, type Texture } from "../rendering/index.js";
+import { Material, Sampler } from "../rendering/asset-runtime.js";
+import type { Texture } from "../rendering/index.js";
 /**
  * A material description loaded from JSON: an optional `name`, the shading `model`, and a `properties` bag of
  * factors. `createMaterial()` builds a new material from it on every call, and the caller disposes each one.
@@ -999367,7 +1001463,8 @@ export {};
 ### `./dist/assets/ObjectDocument.d.ts`
 
 ```ts
-import { Geometry, Texture, type Material } from "../rendering/index.js";
+import { Geometry, Texture } from "../rendering/asset-runtime.js";
+import type { Material } from "../rendering/index.js";
 import { Scene, type SceneNode } from "../scene/index.js";
 import type { AnimationClip } from "../animation/browser-index.js";
 type ObjectDocumentClipParser = (entry: unknown) => AnimationClip;
@@ -1051350,8 +1053447,15 @@ export type LabelBurnInContext = Pick<CanvasRenderingContext2D, "save" | "restor
 /**
  * Draw instructions onto a 2D context already holding the frame. Leaders first, then pills and text in
  * order, matching the DOM layer, where the leader SVG sits beneath every label element.
+ *
+ * The context can hold any image (a screenshot, or several averaged frames). Font, weight, colours, radius, border and
+ * leader come from each instruction, so a caller with its own label look builds instructions and passes them here; one
+ * call per instruction keeps each leader directly under its own pill. `leaderCap` sets the leader's line ends (default
+ * `"round"`, as the DOM layer draws them).
  */
-export declare function drawLabelBurnIn(context: LabelBurnInContext, instructions: readonly LabelBurnInInstruction[]): void;
+export declare function drawLabelBurnIn(context: LabelBurnInContext, instructions: readonly LabelBurnInInstruction[], options?: {
+    readonly leaderCap?: CanvasLineCap | undefined;
+}): void;
 /** Labels overlay for a native frame capture (sized to the capture, i.e. the canvas backing store): draw list plus the rasterized overlay. */
 export interface AuraFrameCaptureLabels {
     readonly width: number;
@@ -1079721,8 +1081825,8 @@ export declare function emitAiActivity(detail: PresentationActivityInput): void;
 
 ## @aura3d/engine/v5/internal
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=13149d7e34214d8fda0bd0675308e2d8b1eb0158942156fb7ca00384fe225ae0`
 
 ### Export conditions
 
@@ -1086656,8 +1088760,8 @@ export declare function createGameAppRuntime<TApp extends AuraAppHandle>(app: TA
 
 ## @aura3d/engine/v5/math/hull
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=13149d7e34214d8fda0bd0675308e2d8b1eb0158942156fb7ca00384fe225ae0`
 
 ### Export conditions
 
@@ -1087344,8 +1089448,8 @@ export declare class ConvexHull {
 
 ## @aura3d/engine/worker
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=13149d7e34214d8fda0bd0675308e2d8b1eb0158942156fb7ca00384fe225ae0`
 
 ### Export conditions
 
@@ -1088330,8 +1090434,8 @@ export declare function createWorkerFrameScheduler<Input>(options: WorkerFrameSc
 
 ## @aura3d/engine/workflows
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/engine@6.5.0#contents-sha256=bb128d4fa1b1265bdb33b9f4ecffbb80451b5e45558029f5a6a9d95d5e038b35`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/engine@6.5.1#contents-sha256=13149d7e34214d8fda0bd0675308e2d8b1eb0158942156fb7ca00384fe225ae0`
 
 ### Export conditions
 
@@ -1088788,8 +1090892,8 @@ export declare function createWorkflowDiagnosticsSummary(): WorkflowDiagnosticsS
 
 ## @aura3d/input
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/input@6.5.0#contents-sha256=efe48af48df780cdf5fff20160104d2c36cc893318085f7ba2946e3c83464e13`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/input@6.5.1#contents-sha256=036ffd47b6fff486a9f731f56c32e6e9ff2dcd06fdd1cdfc3cf1655deb723b2f`
 
 ### Export conditions
 
@@ -1090088,8 +1092192,8 @@ export type { Gesture } from "./GestureRecognizer.js";
 
 ## @aura3d/math
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/math@6.5.0#contents-sha256=65cadf4c883bafec3ee7647555e36018c963d789474071fd8f63753014a379f1`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/math@6.5.1#contents-sha256=ec64797fc71523d4441081f8a5ba6b01634d48ad66505e29c10250de439e21b4`
 
 ### Export conditions
 
@@ -1093037,8 +1095141,8 @@ export declare class NURBSVolume {
 
 ## @aura3d/math/three
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/math@6.5.0#contents-sha256=65cadf4c883bafec3ee7647555e36018c963d789474071fd8f63753014a379f1`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/math@6.5.1#contents-sha256=ec64797fc71523d4441081f8a5ba6b01634d48ad66505e29c10250de439e21b4`
 
 ### Export conditions
 
@@ -1095576,8 +1097680,8 @@ export {};
 
 ## @aura3d/mcp
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/mcp@6.5.0#contents-sha256=f99ce506d8cdf4d585e9b339b81a6f665b466f65a0a6c5a43419b436a663450d`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/mcp@6.5.1#contents-sha256=3bd8c689fad6be5c2e9d235f761ebc7bb0aba62a1e7e055b7d31554391c4a5d5`
 
 ### Export conditions
 
@@ -1096092,8 +1098196,8 @@ export declare function runProfileScene(options: ProfileSceneOptions): Promise<P
 
 ## @aura3d/navigation-recast
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/navigation-recast@6.5.0#contents-sha256=923324c63571e2a68f080337908d0c43b360f3139903882dea8e8e4c22068516`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/navigation-recast@6.5.1#contents-sha256=e9558bf2899ecfb3878b00ea767e418506e2bcd4a0b443455ee27afe3c55f086`
 
 ### Export conditions
 
@@ -1096223,8 +1098327,8 @@ export declare function createRecastNavigation({ moduleLoader, generatorLoader }
 
 ## @aura3d/physics
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/physics@6.5.0#contents-sha256=586684aad2e1f0c698615e4d5efc1bc72a2257d1fa9d4b645101195724664a85`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/physics@6.5.1#contents-sha256=73e06264e529700ad966d0deb2222572e0f7bd9a4c4e53fad2d0cb8f73d7052d`
 
 ### Export conditions
 
@@ -1100977,8 +1103081,8 @@ export declare class PacejkaVehicleController {
 
 ## @aura3d/physics-rapier
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/physics-rapier@6.5.0#contents-sha256=9d3c79426cbfeb8f57ef673b25f2ee2e215617546f27a30460ab4a202f09211f`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/physics-rapier@6.5.1#contents-sha256=b9b2f7536af8d981dc985dfa7fcc46ca5284c5d83ce7032406e089bb654f549a`
 
 ### Export conditions
 
@@ -1101472,8 +1103576,8 @@ export declare function createCollidersFromSidecar(world: RapierPhysicsWorld, so
 
 ## @aura3d/physics-rapier/runtime
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/physics-rapier@6.5.0#contents-sha256=9d3c79426cbfeb8f57ef673b25f2ee2e215617546f27a30460ab4a202f09211f`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/physics-rapier@6.5.1#contents-sha256=b9b2f7536af8d981dc985dfa7fcc46ca5284c5d83ce7032406e089bb654f549a`
 
 ### Export conditions
 
@@ -1101922,8 +1104026,8 @@ export declare function createRapierPhysicsSync(options?: Omit<RapierPhysicsOpti
 
 ## @aura3d/physics/solverless
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/physics@6.5.0#contents-sha256=586684aad2e1f0c698615e4d5efc1bc72a2257d1fa9d4b645101195724664a85`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/physics@6.5.1#contents-sha256=73e06264e529700ad966d0deb2222572e0f7bd9a4c4e53fad2d0cb8f73d7052d`
 
 ### Export conditions
 
@@ -1105812,8 +1107916,8 @@ export declare class PhysicsWorld {
 
 ## @aura3d/physics/world
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/physics@6.5.0#contents-sha256=586684aad2e1f0c698615e4d5efc1bc72a2257d1fa9d4b645101195724664a85`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/physics@6.5.1#contents-sha256=73e06264e529700ad966d0deb2222572e0f7bd9a4c4e53fad2d0cb8f73d7052d`
 
 ### Export conditions
 
@@ -1106076,8 +1108180,8 @@ export declare const physicsLoadMode: "eager" | "on-demand" | "stripped";
 
 ## @aura3d/product-studio
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/product-studio@6.5.0#contents-sha256=d52a1e49dfc25a042d3c28b6ba43160db38107f1c6d6ca6afcce244f3c48c06d`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/product-studio@6.5.1#contents-sha256=0223aedcdf28fe0d95f5491642f3ce859291c7cb01438f9e07ab6621ca9a46c5`
 
 ### Export conditions
 
@@ -1106358,8 +1108462,8 @@ export interface ProductStudio {
 
 ## @aura3d/react
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/react@6.5.0#contents-sha256=03df40e25d68d1455c8f872476b24a31fe5844cb5b36a4c6e45a22a6d3fcfc73`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/react@6.5.1#contents-sha256=159627608488a031382083dc17c4a05e2878d485e7a6ee1cdd2b769eab88025b`
 
 ### Export conditions
 
@@ -1106752,8 +1108856,8 @@ export {};
 
 ## @aura3d/rendering
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1112762,6 +1114866,11 @@ export declare class Renderer {
     getFrameInspectionHistory(): readonly RendererFrameInspection[];
     /** Velocity and reactive surfaces of the temporal effects, from the scene that was just drawn. */
     private drawDeferredMotion;
+    /**
+     * One depth per pixel of the drawn scene for the motion pass. Without it the pass repeats every opaque draw, so a
+     * multisampled scene is resolved: WebGL2 blits its depth texture when the target changes, WebGPU takes the nearest sample.
+     */
+    private motionSceneDepth;
     private executeSceneSamples;
     private executeInspectedGraph;
     private executeInspectedGraphScoped;
@@ -1115112,6 +1117221,10 @@ export { SkinningPaletteUploadManager, releaseMorphScratchGeometry } from "./for
  */
 export declare function generatedFogUniformValues(fog: ForwardEnvironmentFogOptions | false | undefined): ReadonlyMap<string, UniformValue> | undefined;
 export declare function applyGeneratedFogUniforms(fog: ForwardEnvironmentFogOptions | false | undefined, shader: RenderShaderProgram, uniforms: Map<string, UniformValue>, authoredParams?: ReadonlyMap<string, RecursiveUniformValue>): void;
+export declare function resolveDrawRange(geometry: Geometry, range: RenderItemDrawRange | undefined): {
+    readonly start: number;
+    readonly count: number;
+};
 export declare function resolveForwardClipping(item: RenderItem, options: Pick<ForwardPassOptions, "globalClipping" | "materialClippingFor" | "clippingPlaneLimit">, device: Pick<RenderDevice, "kind">): ClippingBinding;
 /** Check specialized paths before any forward or shadow work for a clipped item. */
 export declare function assertForwardClippingSupported(item: RenderItem, clipping: ClippingBinding, options?: {
@@ -1132792,13 +1134905,24 @@ import type { PortableShaderSources } from "./PortableShaderMaterial.js";
  *   path. Per-channel Beer-Lambert absorption with in-scatter toward the deep colour, then a Fresnel mix with the
  *   mirror capture. Distortion fades out at the shoreline so the bed does not smear above the waterline.
  *
- * Distortion is an analytic four-wave slope field in pane metres (`u_rsWaves.x` rad/m, `u_rsWaves.y` speed),
- * scaled by `u_rsOptics.x`, applied to the capture uv and to the shading normal. Roughness widens a 9-tap blur of
+ * Pane distortion is an analytic four-wave slope field in pane metres (`u_rsWaves.x` rad/m, `u_rsWaves.y` speed),
+ * scaled by `u_rsOptics.x`, applied to the capture uv and to the shading normal. Water uses the eight-wave field
+ * `LIVE_REFLECTION_WATER_WAVES` instead: water-like slopes (peak about 0.3), short waves faded out where they are
+ * smaller than a pixel, a bed offset that grows with the column, and caustic light on the bed from the wave curvature. Roughness widens a 9-tap blur of
  * the captures. Captures hold linear radiance (`Renderer.renderProbeFace`); where a capture saw only background
  * (depth 1) and the scene has an environment map or procedural environment, that environment is shown instead.
  * `u_rsFlags.z` flips v on WebGPU, where render targets store row 0 at the top.
  */
 export type LiveReflectionSurfaceShaderVariant = "pane" | "water";
+/**
+ * Water ripple field: `[directionX, directionY, frequency, phaseSpeed, slope]` per wave. Frequency multiplies
+ * `2 pi / waveLength`; speeds follow deep-water dispersion (`sqrt(frequency)`), so long waves overtake short ones.
+ * Directions and frequencies are unrelated, which keeps the sum from forming a visible grid. Both shader languages are
+ * generated from this table.
+ */
+export declare const LIVE_REFLECTION_WATER_WAVES: readonly (readonly [number, number, number, number, number])[];
+/** CPU twin of the shader's water field (used by tests): `[slopeX, slopeY, focusing]` at a point in pane metres. */
+export declare function sampleLiveReflectionWaterField(x: number, y: number, time: number, waveLength: number, footprint?: number): [number, number, number];
 /** Paired GLSL / WGSL sources of one live reflection surface program variant. */
 export declare function liveReflectionSurfaceShader(variant: LiveReflectionSurfaceShaderVariant): PortableShaderSources;
 //# sourceMappingURL=LiveReflectionSurfaceShader.d.ts.map
@@ -1141196,24 +1143320,39 @@ export declare function addressMode(gl: WebGL2RenderingContext, mode: "clamp-to-
  * Side-effect-free exports and explicit registrar for rendering lane prd06
  * (C-18 skinning palette cache, GPU morph target texture, deform chunks & WGSL twins).
  */
-import { type ContractSlot, type QrFlagName, type QrFlags } from "../contracts/core.js";
-import { SkinningPaletteTextureCache, type SkinningPaletteTextureCacheLike } from "../SkinningPaletteTextureCache.js";
+import { type ContractSlot } from "../contracts/core.js";
+import type { SkinningPaletteTextureCacheLike } from "../SkinningPaletteTextureCache.js";
 import { type MorphTargetTextureResult } from "../resources/MorphTargetTexture.js";
 import type { Geometry } from "../Geometry.js";
 import type { MorphTargetDelta } from "../MorphTarget.js";
 import type { MorphTextureLimits } from "../resources/MorphTargetTexture.js";
-export declare function prd06QrFlags(): QrFlags;
-export declare function prd06FlagsOn(name: QrFlagName): boolean;
+export { prd06FlagsOn, prd06QrFlags, skinningPaletteCache } from "./prd06Palette.js";
 export interface DeformResources {
     readonly skinningPalettes: SkinningPaletteTextureCacheLike;
     buildMorphTargetTexture(geometry: Geometry, targets: readonly MorphTargetDelta[], limits: MorphTextureLimits, format?: "rgba16f" | "rgba32f"): MorphTargetTextureResult;
 }
 export declare const deformResources: ContractSlot<DeformResources>;
-export declare const skinningPaletteCache: SkinningPaletteTextureCache;
 export declare function registerPrd06RenderingLane(): void;
 export { morphTargetBucket, MORPH_TARGET_COUNT_BUCKETS, type MorphTargetTextureResult, type MorphTextureLimits } from "../resources/MorphTargetTexture.js";
 export { applySkinningUniformsCached, bindBoneTexture, bindBoneTextureForSkinning, paletteKeyOf } from "../SkinningUniforms.js";
 //# sourceMappingURL=prd06.d.ts.map
+```
+
+### `./dist/lane-exports/prd06Palette.d.ts`
+
+```ts
+/**
+ * The shared skinning palette cache of lane prd06 and its flag reader, without the lane's shaders and depth features.
+ *
+ * Importing this file registers the cache with the forward pass, exactly as importing the lane did: an app that pairs
+ * `@aura3d/assets` with a renderer entry other than the package root has no other import that registers it.
+ */
+import type { QrFlagName, QrFlags } from "../contracts/core.js";
+import { SkinningPaletteTextureCache } from "../SkinningPaletteTextureCache.js";
+export declare function prd06QrFlags(): QrFlags;
+export declare function prd06FlagsOn(name: QrFlagName): boolean;
+export declare const skinningPaletteCache: SkinningPaletteTextureCache;
+//# sourceMappingURL=prd06Palette.d.ts.map
 ```
 
 ### `./dist/resources/MorphTargetTexture.d.ts`
@@ -1157382,10 +1159521,3487 @@ export declare const SHADOW_ATLAS_FAIL_OPEN_GLSL = "#version 300 es\nprecision h
 //# sourceMappingURL=VirtualShadowMaps.glsl.d.ts.map
 ```
 
+## @aura3d/rendering/asset-runtime
+
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
+
+### Export conditions
+
+- `types`: `./dist/asset-runtime.d.ts`
+- `import`: `./dist/asset-runtime.js`
+
+### `./dist/asset-runtime.d.ts`
+
+```ts
+/**
+ * What `@aura3d/assets` needs from this package at run time: geometry, materials, textures, framing and the shared
+ * skinning palette cache.
+ *
+ * The package root loads every module of the renderer. `@aura3d/engine` ships its own copy of the renderer, so an app
+ * that also imports `@aura3d/assets` made its bundler parse the whole renderer twice (6.5.0: `vite build` ran out of
+ * Node's default heap on a machine with 7 GB). These are the same modules the root re-exports, so classes and shared
+ * state are identical through either entry. Keep it to what `@aura3d/assets` imports.
+ *
+ * The bare imports keep what loading the root also did: an app that pairs `@aura3d/assets` with the
+ * `production-runtime` or `webgpu` entry has nothing else that provides the prd01 frame uniforms, instance buffers and
+ * program cache, the physical material lobes (clearcoat, sheen, ...), or the sky of reflection probes.
+ */
+import "./lanes/prd01.js";
+import "./atmosphere/SkyBackgroundPass.js";
+import "./production-runtime/materials/PBRShaderFeatures.js";
+export { Geometry } from "./Geometry.js";
+export { IndexBuffer } from "./IndexBuffer.js";
+export { InstancedPBRMaterial } from "./InstancedPBRMaterial.js";
+export { InstancedUnlitMaterial } from "./InstancedUnlitMaterial.js";
+export { Material } from "./Material.js";
+export { PBRMaterial } from "./PBRMaterial.js";
+export { Sampler } from "./Sampler.js";
+export { SkinnedLitMaterial } from "./SkinnedLitMaterial.js";
+export { Texture } from "./Texture.js";
+export { TextureBinding } from "./TextureBinding.js";
+export { TexturedPBRMaterial, isTexturedPbrTextureSlotShaderActive } from "./TexturedPBRMaterial.js";
+export { TexturedUnlitMaterial } from "./TexturedUnlitMaterial.js";
+export { UnlitMaterial } from "./UnlitMaterial.js";
+export { VertexBuffer } from "./VertexBuffer.js";
+export { createExternalParityEnvironmentLighting } from "./ExternalParityRenderPreset.js";
+export { computePerspectiveCameraFrame } from "./CameraFraming.js";
+export { computeSkinnedMorphTargetEnvelopeBounds } from "./SkinningBounds.js";
+export { VertexFormat, vertexFormatHasUvSet, assignCustomAttributeLocations, customAttributeSemantic } from "./VertexFormat.js";
+export { DEFAULT_PBR_ENVIRONMENT_INTENSITY } from "./PBRLightingDefaults.js";
+export { DEFAULT_TEXTURED_PBR_SHADER_NAME } from "./ShaderLibraryCore.js";
+export { applyTextureBudget, releaseTextureBudget } from "./textures/TextureBudget.js";
+export { createLightingDefault } from "./LightingDefaults.js";
+export { createCanonicalProductSceneRenderKit } from "./CanonicalProductScene.js";
+export { triangulateShape } from "./geometry/Support.js";
+export { compressedTextureByteLength } from "./textures/CompressedBlocks.js";
+export { skinningPaletteCache } from "./lane-exports/prd06Palette.js";
+//# sourceMappingURL=asset-runtime.d.ts.map
+```
+
+### `./dist/Geometry.d.ts`
+
+```ts
+import { IndexBuffer } from "./IndexBuffer.js";
+import { type PrimitiveTopology, type RenderBuffer, type RenderDevice } from "./RenderDevice.js";
+import { VertexBuffer } from "./VertexBuffer.js";
+import { type VertexAttributeSemantic } from "./VertexFormat.js";
+import { GeometryAttribute, type GeometryAttributeSource } from "./geometry/GeometryAttribute.js";
+import { type ObjectLoaderGeometryJSON } from "./geometry/ObjectLoaderGeometry.js";
+import type { BoundingSphere3, GeometryJSON } from "./geometry/GeometryOps.js";
+export interface Bounds3 {
+    readonly min: readonly [number, number, number];
+    readonly max: readonly [number, number, number];
+}
+/** SG-05 (threejs-parity L2): three's `GeometryGroup` — a contiguous index range with a material slot. */
+export interface GeometryGroup {
+    readonly start: number;
+    readonly count: number;
+    readonly materialIndex?: number;
+}
+/** SG-05 (L2): three's `setDrawRange` — the subset of the index/vertex stream a draw submits. */
+export interface GeometryDrawRange {
+    readonly start: number;
+    readonly count: number;
+}
+/** Authored packed vec3 deltas carried on a geometry for the morph path. */
+export interface GeometryMorphTarget {
+    readonly name?: string;
+    readonly positions: Float32Array | readonly number[];
+    readonly normals?: Float32Array | readonly number[];
+    readonly tangents?: Float32Array | readonly number[];
+    /** Per-vertex RGB (3 * vertexCount) or RGBA (4 * vertexCount) color deltas. */
+    readonly colors?: Float32Array | readonly number[];
+}
+export interface CylinderGeometryOptions {
+    /** Legacy shorthand: sets both radii. `radiusTop`/`radiusBottom` win when set. */
+    readonly radius?: number;
+    readonly radiusTop?: number;
+    readonly radiusBottom?: number;
+    readonly height?: number;
+    readonly segments?: number;
+    readonly heightSegments?: number;
+    readonly capped?: boolean;
+    /** C-07 (PRD-01): `openEnded` is the inverse of `capped`; wins when both are set. */
+    readonly openEnded?: boolean;
+    readonly textured?: boolean;
+}
+export interface CapsuleGeometryOptions {
+    /** Length between hemisphere centers. Mutually exclusive with total height. */
+    readonly bodyHeight?: number;
+    readonly heightSegments?: number;
+    readonly radius?: number;
+    readonly height?: number;
+    readonly segments?: number;
+    readonly rings?: number;
+    /** C-07 (PRD-01 §6.3): x/z radius ratio; 1 = circular cross-section. */
+    readonly ellipticity?: number;
+    readonly textured?: boolean;
+}
+/** Torus in the XY plane (axis +Z), engine proportions radius 0.43 / tube 0.045. */
+export interface TorusGeometryOptions {
+    /** Sweep around the main ring in radians. Theta controls the tube. */
+    readonly arc?: number;
+    readonly thetaStart?: number;
+    readonly thetaLength?: number;
+    readonly radius?: number;
+    readonly tube?: number;
+    /** Divisions around the main ring (legacy `radialSegments`, default 64). */
+    readonly radialSegments?: number;
+    /** Divisions around the tube cross-section (legacy `tubeSegments`, default 16). */
+    readonly tubularSegments?: number;
+    readonly textured?: boolean;
+}
+export interface PlaneGeometryOptions {
+    readonly orientation?: "xz" | "xy";
+    readonly widthSegments?: number;
+    readonly heightSegments?: number;
+    /** C-07: emit P3N3T4T2 (uv + tangent) instead of P3N3. Default false = legacy. */
+    readonly textured?: boolean;
+}
+export interface BoxGeometryOptions {
+    /** Assign material slots +X, −X, +Y, −Y, +Z, −Z in that order. */
+    readonly materialGroups?: boolean;
+    readonly widthSegments?: number;
+    readonly heightSegments?: number;
+    readonly depthSegments?: number;
+    /** Default true for the C-07 path (emits P3N3T4T2). */
+    readonly textured?: boolean;
+}
+export interface WideLineSegment {
+    readonly start: readonly [number, number, number];
+    readonly end: readonly [number, number, number];
+    readonly width: number;
+}
+/** A polyline for screen-space fat-line rendering. */
+export interface ScreenSpaceLineSegment {
+    readonly join?: "round" | "none";
+    readonly joinStart?: boolean;
+    readonly joinEnd?: boolean;
+    readonly start: readonly [number, number, number];
+    readonly end: readonly [number, number, number];
+    /** Linear RGBA at each endpoint. Missing colors default to opaque white. */
+    readonly startColor?: readonly [number, number, number, number];
+    readonly endColor?: readonly [number, number, number, number];
+    /** Optional explicit arc-length coordinates, e.g. after a world transform. */
+    readonly startDistance?: number;
+    readonly endDistance?: number;
+}
+export interface UVSphereGeometryOptions {
+    readonly phiStart?: number;
+    readonly phiLength?: number;
+    readonly thetaStart?: number;
+    readonly thetaLength?: number;
+    readonly textured?: boolean;
+}
+type LinePosition = readonly [number, number, number];
+type LineColor = readonly [number, number, number, number];
+/** Registers a callback that runs when any geometry is disposed, before it releases its buffers. */
+export declare function onGeometryDispose(hook: (geometry: Geometry) => void): void;
+/**
+ * The vertex and index data of a drawable: one primary `VertexBuffer`, an optional `IndexBuffer`, a
+ * topology (`"triangles"` by default) and local-space `bounds`, computed from the positions unless given.
+ * Static factories build common shapes: `cube` and `triangle` carry positions only, `litCube`, `litPlane`
+ * and `uvSphere` add normals, and `box` adds UVs and tangents. A geometry shares its buffers by
+ * reference count: `dispose()` releases its hold and frees a buffer when no other geometry uses it.
+ *
+ * @example
+ * ```ts
+ * import { Geometry } from "@aura3d/engine/renderer";
+ *
+ * const box = Geometry.box({ widthSegments: 2 });
+ * console.log(box.attributeNames);      // ["position", "normal", "tangent", "uv"]
+ * console.log(box.bounds.min, box.bounds.max); // [-0.5, -0.5, -0.5] [0.5, 0.5, 0.5]
+ * console.log(box.indexBuffer?.count);  // 60: ten quads of two triangles
+ * box.dispose();
+ * ```
+ */
+export declare class Geometry {
+    readonly topology: PrimitiveTopology;
+    /** UV index for a synthesized frame. Authored tangents have no such restriction. */
+    generatedTangentUvSet?: number;
+    /** Multiply the material tint by this geometry's linear color attribute, including on unlit draws. */
+    useVertexColors?: boolean;
+    /** @internal Opt-in inspection of the last submitted forward program for each scene node. */
+    submittedPrograms?: WeakMap<object, {
+        material: object;
+        features: import("./contracts/program.js").ProgramFeatures | undefined;
+        uniforms: ReadonlySet<string>;
+    }>;
+    private cachedBounds;
+    private boundsBuffer?;
+    private boundsRevision;
+    private boundsChannels?;
+    private boundsDeltas?;
+    private morphEnvelopeChanged;
+    /** Cached local envelope. Position streams can be shared and edited through other geometries. */
+    get bounds(): Bounds3;
+    set bounds(value: Bounds3);
+    private primaryVertexBuffer;
+    private currentIndexBuffer;
+    private extraVertexBuffers;
+    constructor(vertexBuffer: VertexBuffer, indexBuffer?: IndexBuffer | null, topology?: PrimitiveTopology, bounds?: Bounds3, additionalVertexBuffers?: readonly VertexBuffer[]);
+    private closed;
+    private disposing;
+    private disposalComplete;
+    private pendingOwnedDisposals;
+    private readonly pendingUnownedDisposals;
+    private readonly unownedDisposalsInFlight;
+    /** Defined only for geometry created by `screenSpaceLineSegments`. */
+    private screenSpaceLineCount?;
+    /** Defined only for geometry created by `lineSegments`. */
+    private lineVertexCount?;
+    /** True only when all of this geometry's owned cleanup has completed. */
+    get disposed(): boolean;
+    /** The current primary stream. Assignment transfers this geometry's retain. */
+    get vertexBuffer(): VertexBuffer;
+    set vertexBuffer(buffer: VertexBuffer);
+    /** The current index stream. Plain assignment leaves the old buffer live. */
+    get indexBuffer(): IndexBuffer | null;
+    set indexBuffer(buffer: IndexBuffer | null);
+    /** Additional format streams retained until this geometry is disposed. */
+    get additionalVertexBuffers(): readonly VertexBuffer[];
+    /**
+     * Replace the index stream and retire the old one once no geometry owns it.
+     * Build and validate a replacement before calling this method.
+     */
+    replaceIndexBuffer(buffer: IndexBuffer | null): void;
+    /**
+     * Make the requested primary and index buffers private to this geometry.
+     * Unique buffers are returned unchanged. Shared buffers are copied before
+     * either replacement is published, so a failed allocation or validation
+     * cannot partially apply the caller's subsequent edits. Direct writes to a
+     * buffer without this opt-in remain visible to all geometries sharing it.
+     */
+    ensureWritableBuffers(options?: {
+        readonly vertex?: boolean;
+        readonly index?: boolean;
+    }): {
+        readonly vertexBuffer: VertexBuffer;
+        readonly indexBuffer: IndexBuffer | null;
+    };
+    /** Resolve a declared stream by slot; slot 0 always follows the current primary buffer. */
+    getVertexBuffer(slot: number): VertexBuffer;
+    /** Locate the stream containing an attribute without assuming an interleaved layout. */
+    getAttributeBuffer(semantic: VertexAttributeSemantic): VertexBuffer;
+    /** Upload each owned stream into its actual slot, validating record counts first. */
+    uploadVertexBuffers(device: RenderDevice, instanceCount?: number): readonly (RenderBuffer | undefined)[];
+    /** Recompute the local bounds after modifying positions or morph deltas. */
+    refreshBounds(): Bounds3;
+    private get internals();
+    /** Swap every vertex stream for a re-laid-out set and retire the old ones that no other geometry owns. */
+    private replaceVertexStreams;
+    /**
+     * Names of the vertex attributes this geometry stores, for example `["position", "normal", "uv"]`.
+     *
+     * @example
+     * ```ts
+     * import { Geometry } from "@aura3d/engine/renderer";
+     *
+     * console.log(Geometry.box().attributeNames); // ["position", "normal", "tangent", "uv", "uv1"]
+     * ```
+     */
+    get attributeNames(): readonly string[];
+    /**
+     * True when the geometry stores an attribute with this name.
+     *
+     * @example
+     * ```ts
+     * import { Geometry } from "@aura3d/engine/renderer";
+     *
+     * const geometry = Geometry.triangle();
+     * console.log(geometry.hasAttribute("position"), geometry.hasAttribute("color")); // true false
+     * ```
+     */
+    hasAttribute(name: string): boolean;
+    /**
+     * A view of one named attribute for reading and writing its values, or `undefined` when the geometry
+     * has no such attribute. Builtin names are `position`, `normal`, `uv`, `uv1`, `tangent`, `color`,
+     * `joints` and `weights`; any other name is a custom attribute a shader reads by that name.
+     *
+     * @example
+     * ```ts
+     * import { Geometry } from "@aura3d/engine/renderer";
+     *
+     * const geometry = Geometry.triangle();
+     * const position = geometry.getAttribute("position")!;
+     * position.setXYZ(2, 0, 0.8, 0); // only these 12 bytes are uploaded on the next draw
+     * geometry.computeBoundingBox();
+     * ```
+     */
+    getAttribute(name: string): GeometryAttribute | undefined;
+    /**
+     * Describe a vertex stream for setAttribute. Retains the input array until attachment,
+     * when setAttribute packs the values into the geometry. Integer normalization affects
+     * shader reads only. Data must contain one or more whole vectors of 1–4 components.
+     *
+     * @example
+     * ```ts
+     * import { Geometry } from "@aura3d/engine/renderer";
+     * const heat = Geometry.attribute(new Uint8Array([0, 127, 255]), 1, true);
+     * const mesh = Geometry.triangle().setAttribute("heat", heat);
+     * ```
+     */
+    static attribute(data: GeometryAttributeSource["data"], itemSize: GeometryAttributeSource["itemSize"], normalized?: boolean): GeometryAttributeSource;
+    /**
+     * Add a named attribute, or replace one. Replacing an attribute with data of the same shape rewrites
+     * it in place and uploads only that attribute. A new attribute, or one with a different item size or
+     * type, lays the vertex data out again (the attributes share one interleaved buffer). Buffers shared
+     * with another geometry are copied first, so the other geometry is unaffected.
+     *
+     * @example
+     * ```ts
+     * import { Geometry } from "@aura3d/engine/renderer";
+     *
+     * const geometry = Geometry.triangle();
+     * geometry.setAttribute("color", { data: new Float32Array([1, 0, 0, 1, 0, 1, 0, 1, 0, 0, 1, 1]), itemSize: 4 });
+     * geometry.setAttribute("heat", { data: new Uint8Array([0, 128, 255]), itemSize: 1, normalized: true }); // custom, read as 0..1
+     * ```
+     */
+    setAttribute(name: string, source: GeometryAttributeSource): this;
+    /**
+     * Remove a named attribute. Returns `false` when the geometry has no such attribute. `position` cannot
+     * be removed.
+     *
+     * @example
+     * ```ts
+     * import { Geometry } from "@aura3d/engine/renderer";
+     *
+     * const geometry = Geometry.box();
+     * geometry.deleteAttribute("uv1"); // true
+     * ```
+     */
+    deleteAttribute(name: string): boolean;
+    /**
+     * Replace the vertex positions with a list of points (`[x, y]` or `[x, y, z]`). When the point count
+     * differs from the current vertex count, the other per-vertex attributes, the index, groups, draw
+     * range and morph targets are dropped, because they describe the previous vertices.
+     *
+     * @example
+     * ```ts
+     * import { Geometry } from "@aura3d/engine/renderer";
+     *
+     * const path = Geometry.lineSegments([[0, 0, 0], [1, 0, 0]]);
+     * path.setFromPoints([[0, 0, 0], [1, 1, 0], [2, 0, 0], [3, 1, 0]]);
+     * ```
+     */
+    setFromPoints(points: readonly (readonly number[])[]): this;
+    /**
+     * The triangle (or line) indices, or `null` for a non-indexed geometry. The returned array is the live
+     * storage; change it with `setIndex`.
+     *
+     * @example
+     * ```ts
+     * import { Geometry } from "@aura3d/engine/renderer";
+     *
+     * console.log(Geometry.triangle().getIndex()); // Uint16Array [0, 1, 2]
+     * ```
+     */
+    getIndex(): Uint16Array | Uint32Array | null;
+    /**
+     * Set the indices, or pass `null` to make the geometry non-indexed. Indices of the same count are
+     * written in place and only those bytes are uploaded.
+     *
+     * @example
+     * ```ts
+     * import { Geometry } from "@aura3d/engine/renderer";
+     *
+     * const geometry = Geometry.triangle();
+     * geometry.setIndex([2, 1, 0]); // reverse the winding
+     * ```
+     */
+    setIndex(indices: readonly number[] | Uint16Array | Uint32Array | null): this;
+    /**
+     * Append a group: a run of indices (or of vertices, when non-indexed) drawn with material slot
+     * `materialIndex`.
+     *
+     * @example
+     * ```ts
+     * import { Geometry } from "@aura3d/engine/renderer";
+     *
+     * const box = Geometry.box();
+     * box.clearGroups();
+     * box.addGroup(0, 18, 0);  // the first three faces
+     * box.addGroup(18, 18, 1); // the other three
+     * ```
+     */
+    addGroup(start: number, count: number, materialIndex?: number): this;
+    /**
+     * Remove every group.
+     *
+     * @example
+     * ```ts
+     * import { Geometry } from "@aura3d/engine/renderer";
+     *
+     * const box = Geometry.box();
+     * box.clearGroups();
+     * ```
+     */
+    clearGroups(): this;
+    /**
+     * Draw only `count` indices (or vertices) starting at `start`. The range is clamped to the geometry;
+     * `count` may be `Infinity` for "to the end".
+     *
+     * @example
+     * ```ts
+     * import { Geometry } from "@aura3d/engine/renderer";
+     *
+     * const box = Geometry.box();
+     * box.setDrawRange(0, 6); // one face
+     * ```
+     */
+    setDrawRange(start: number, count: number): this;
+    /**
+     * Recompute and return the local axis-aligned bounds from the positions. Call it after writing the
+     * `position` attribute; the same box is kept in `geometry.bounds`.
+     *
+     * @example
+     * ```ts
+     * import { Geometry } from "@aura3d/engine/renderer";
+     *
+     * const box = Geometry.box().computeBoundingBox();
+     * console.log(box.min, box.max); // [-0.5, -0.5, -0.5] [0.5, 0.5, 0.5]
+     * ```
+     */
+    computeBoundingBox(): Bounds3;
+    /**
+     * Compute the local bounding sphere: centred on the middle of the bounding box, with the radius of the
+     * farthest vertex.
+     *
+     * @example
+     * ```ts
+     * import { Geometry } from "@aura3d/engine/renderer";
+     *
+     * const sphere = Geometry.box().computeBoundingSphere();
+     * console.log(sphere.radius); // 0.866: half the diagonal of the unit box
+     * ```
+     */
+    computeBoundingSphere(): BoundingSphere3;
+    /**
+     * Compute smooth vertex normals from the triangles (each face contributes in proportion to its area)
+     * and store them in the `normal` attribute, adding it when missing.
+     *
+     * @example
+     * ```ts
+     * import { Geometry } from "@aura3d/engine/renderer";
+     *
+     * const geometry = Geometry.triangle();
+     * geometry.computeVertexNormals();
+     * console.log(geometry.getAttribute("normal")!.getZ(0)); // 1: the triangle faces +Z
+     * ```
+     */
+    computeVertexNormals(): this;
+    /**
+     * Compute per-vertex tangents from the positions, normals and UVs and store them in the `tangent`
+     * attribute (xyz plus a handedness sign in w), adding it when missing. Normal-mapped materials need it.
+     *
+     * @example
+     * ```ts
+     * import { Geometry } from "@aura3d/engine/renderer";
+     *
+     * const plane = Geometry.litPlane({ textured: true });
+     * plane.computeTangents();
+     * console.log(plane.getAttribute("tangent")!.itemSize); // 4
+     * ```
+     */
+    computeTangents(): this;
+    /**
+     * Transform the geometry in place by a column-major 4x4 matrix: positions by the matrix, normals by its
+     * inverse transpose, tangents and morph deltas by its linear part. Bounds are recomputed.
+     *
+     * @example
+     * ```ts
+     * import { Geometry } from "@aura3d/engine/renderer";
+     *
+     * const box = Geometry.box();
+     * box.applyMatrix4([2, 0, 0, 0,  0, 1, 0, 0,  0, 0, 1, 0,  3, 0, 0, 1]); // twice as wide, moved 3 along X
+     * console.log(box.bounds.min[0], box.bounds.max[0]); // 2 4
+     * ```
+     */
+    applyMatrix4(matrix: ArrayLike<number>): this;
+    /**
+     * Move every vertex by an offset.
+     *
+     * @example
+     * ```ts
+     * import { Geometry } from "@aura3d/engine/renderer";
+     *
+     * const box = Geometry.box().translate(0, 0.5, 0); // rest it on the ground plane
+     * ```
+     */
+    translate(x: number, y: number, z: number): this;
+    /**
+     * Scale every vertex about the origin. Normals are corrected for a non-uniform scale.
+     *
+     * @example
+     * ```ts
+     * import { Geometry } from "@aura3d/engine/renderer";
+     *
+     * const slab = Geometry.box().scale(4, 0.2, 4);
+     * ```
+     */
+    scale(x: number, y: number, z: number): this;
+    /**
+     * Rotate the vertices about the X axis by `angle` radians.
+     *
+     * @example
+     * ```ts
+     * import { Geometry } from "@aura3d/engine/renderer";
+     *
+     * const wall = Geometry.litPlane().rotateX(Math.PI / 2); // stand the ground plane upright
+     * ```
+     */
+    rotateX(angle: number): this;
+    /**
+     * Rotate the vertices about the Y axis by `angle` radians.
+     *
+     * @example
+     * ```ts
+     * import { Geometry } from "@aura3d/engine/renderer";
+     *
+     * const turned = Geometry.box().rotateY(Math.PI / 4);
+     * ```
+     */
+    rotateY(angle: number): this;
+    /**
+     * Rotate the vertices about the Z axis by `angle` radians.
+     *
+     * @example
+     * ```ts
+     * import { Geometry } from "@aura3d/engine/renderer";
+     *
+     * const tilted = Geometry.box().rotateZ(Math.PI / 6);
+     * ```
+     */
+    rotateZ(angle: number): this;
+    /**
+     * Move the geometry so the middle of its bounding box is at the origin. Returns the offset applied.
+     *
+     * @example
+     * ```ts
+     * import { Geometry } from "@aura3d/engine/renderer";
+     *
+     * const box = Geometry.box().translate(5, 0, 0);
+     * console.log(box.center()); // [-5, -0, -0]
+     * ```
+     */
+    center(): readonly [number, number, number];
+    /**
+     * A new geometry with one vertex per index, in index order, and no index. Faces no longer share
+     * vertices, which flat shading and per-face attributes need. A non-indexed geometry is copied.
+     *
+     * @example
+     * ```ts
+     * import { Geometry } from "@aura3d/engine/renderer";
+     *
+     * const flat = Geometry.cube().toNonIndexed();
+     * console.log(flat.vertexBuffer.vertexCount, flat.getIndex()); // 36 null
+     * ```
+     */
+    toNonIndexed(): Geometry;
+    /**
+     * A deep copy with its own buffers, so writing one geometry does not change the other.
+     *
+     * @example
+     * ```ts
+     * import { Geometry } from "@aura3d/engine/renderer";
+     *
+     * const a = Geometry.box();
+     * const b = a.clone().scale(2, 2, 2); // `a` keeps its size
+     * ```
+     */
+    clone(): Geometry;
+    /**
+     * The geometry as plain JSON-safe data: attributes, index, topology, groups, draw range and morph targets.
+     * `Geometry.fromJSON` builds an equal geometry from it. The format is Aura3D's own.
+     *
+     * @example
+     * ```ts
+     * import { Geometry } from "@aura3d/engine/renderer";
+     *
+     * const text = JSON.stringify(Geometry.box().toJSON());
+     * const restored = Geometry.fromJSON(JSON.parse(text));
+     * ```
+     */
+    toJSON(): GeometryJSON;
+    /** Export the standalone BufferGeometry subset of ObjectLoader JSON with relative morph targets. */
+    toObjectLoaderJSON(): ObjectLoaderGeometryJSON;
+    /** Import versioned BufferGeometry JSON, converting absolute morph channels to local deltas. */
+    static fromObjectLoaderJSON(value: unknown): Geometry;
+    /**
+     * Build a geometry from the data `geometry.toJSON()` produced.
+     *
+     * @example
+     * ```ts
+     * import { Geometry } from "@aura3d/engine/renderer";
+     *
+     * const restored = Geometry.fromJSON(Geometry.triangle().toJSON());
+     * console.log(restored.attributeNames); // ["position"]
+     * ```
+     */
+    static fromJSON(json: GeometryJSON): Geometry;
+    /**
+     * Concatenate geometries into a new one. They must share a topology and the same vertex attributes.
+     * With `useGroups`, each source becomes a group whose material slot is its position in the list.
+     *
+     * @example
+     * ```ts
+     * import { Geometry } from "@aura3d/engine/renderer";
+     *
+     * const left = Geometry.box().translate(-1, 0, 0);
+     * const right = Geometry.box().translate(1, 0, 0);
+     * const both = Geometry.merge([left, right], { useGroups: true }); // one draw, two material slots
+     * ```
+     */
+    static merge(geometries: readonly Geometry[], options?: {
+        readonly useGroups?: boolean;
+    }): Geometry;
+    /**
+     * SG-05 (threejs-parity L2): three's `geometry.groups` — material-index
+     * segments over the index stream. Mutable so `handle.setGeometry` can
+     * refresh them on an in-place update.
+     */
+    groups?: readonly GeometryGroup[];
+    /**
+     * SG-05 (L2): three's `geometry.drawRange` — when set, the forward/depth
+     * draws submit only this index (or vertex) range instead of the full
+     * buffer. Mutable so `handle.setGeometry` can re-clamp without realloc.
+     */
+    drawRange?: GeometryDrawRange;
+    /**
+     * Authored position and optional normal/tangent deltas. Data survives
+     * geometry metadata round-trips; the renderer consumes supported channels
+     * through the morph-target pipeline.
+     */
+    morphTargets?: readonly GeometryMorphTarget[];
+    static triangle(): Geometry;
+    static lineSegments(positions: readonly LinePosition[], colors?: readonly LineColor[]): Geometry;
+    /** Update retained native line segments, keeping their uploaded buffer within capacity. */
+    updateLineSegments(positions: readonly LinePosition[], colors?: readonly LineColor[]): void;
+    /**
+     * Geometry for true screen-space fat lines.
+     *
+     * Unlike `wideLineSegments`, which bakes a world-space half-width offset into vertex
+     * positions, this carries both endpoints and a corner selector per vertex so the
+     * *vertex shader* can project the endpoints and expand the quad in pixel space. That
+     * is what makes the rendered width independent of distance, field of view, viewport
+     * size, and device pixel ratio — the property world-space quads cannot provide,
+     * because a world-space offset shrinks with perspective.
+     *
+     * `lineDistance` accumulates arc length along the polyline so the fragment stage can
+     * apply dash patterns in world units.
+     */
+    static screenSpaceLineSegments(segments: readonly ScreenSpaceLineSegment[]): Geometry;
+    /**
+     * Replace a retained screen-space line's segments. Updates within capacity
+     * reuse both GPU buffers; growth creates new buffers and disposes the old
+     * ones. Empty input hides the line while keeping its capacity for reuse.
+     */
+    updateScreenSpaceLineSegments(segments: readonly ScreenSpaceLineSegment[]): void;
+    static wideLineSegments(segments: readonly WideLineSegment[]): Geometry;
+    static points(positions: readonly (readonly [number, number, number])[]): Geometry;
+    static litTriangle(): Geometry;
+    /** Unit XZ floor plane with upward-facing normals. */
+    static litPlane(options?: PlaneGeometryOptions): Geometry;
+    static litCube(size?: number): Geometry;
+    static texturedCube(size?: number): Geometry;
+    static uvSphere(radius?: number, segments?: number, rings?: number, options?: UVSphereGeometryOptions): Geometry;
+    static cylinder(options?: CylinderGeometryOptions): Geometry;
+    /**
+     * threejs-parity L2-01: a cone is the cylinder path with `radiusTop: 0`
+     * (the `radiusTop`/`radiusBottom` options at `:30-36`). For three-exact
+     * `ConeGeometry` buffers use `coneParityMesh` in `geometry/Cone`.
+     */
+    static cone(options?: Omit<CylinderGeometryOptions, "radiusTop">): Geometry;
+    static capsule(options?: CapsuleGeometryOptions): Geometry;
+    /**
+     * Torus in the XY plane (axis +Z) — same orientation and proportions as the
+     * legacy engine generator (`index.ts` createTorusGeometry), with UVs and
+     * tangents for the C-07 textured path.
+     */
+    static torus(options?: TorusGeometryOptions): Geometry;
+    /**
+     * Unit box (−0.5..0.5) with per-face segment subdivision, UVs and tangents
+     * (C-07). Segment counts map per face: ±z use width×height, ±x use
+     * depth×height, ±y use width×depth.
+     */
+    static box(options?: BoxGeometryOptions): Geometry;
+    static cube(size?: number): Geometry;
+    dispose(): void;
+    private retireUnownedBuffer;
+    private finishDisposal;
+    private validateVertexStreams;
+    private assertAlive;
+}
+export declare function computeBounds(vertexBuffer: VertexBuffer, vertexCount?: number): Bounds3;
+export {};
+//# sourceMappingURL=Geometry.d.ts.map
+```
+
+### `./dist/IndexBuffer.d.ts`
+
+```ts
+import { type IndexType, type RenderBuffer, type RenderDevice } from "./RenderDevice.js";
+/**
+ * The index list of an indexed geometry. Indices are stored as 16-bit numbers, or 32-bit when one exceeds
+ * 65535 or `type` asks for it. Passing `vertexCount` checks every index against it and throws a
+ * `RangeError` for one that is out of range. `setIndices` rewrites part of the list and `upload(device)`
+ * then sends only the changed range.
+ *
+ * @example
+ * ```ts
+ * import { IndexBuffer } from "@aura3d/engine/renderer";
+ *
+ * const quad = new IndexBuffer([0, 1, 2, 0, 2, 3], 4);
+ * console.log(quad.count, quad.type, quad.byteLength); // 6 "uint16" 12
+ * quad.setIndices(3, [2, 1, 3]); // re-triangulate the second half
+ * ```
+ */
+export declare class IndexBuffer {
+    #private;
+    readonly type: IndexType;
+    readonly data: Uint16Array | Uint32Array;
+    private readonly deviceBuffers;
+    private readonly retiringBuffers;
+    private readonly retiringInFlight;
+    private readonly uploadsInFlight;
+    /** The most recently uploaded resource, retained for the existing accessor. */
+    private gpuBuffer;
+    private gpuDevice;
+    private closed;
+    private disposing;
+    private disposalComplete;
+    private dirtyStart;
+    private dirtyEnd;
+    private mutationRevision;
+    constructor(indices: readonly number[] | Uint16Array | Uint32Array, vertexCount?: number, type?: IndexType);
+    get count(): number;
+    get byteLength(): number;
+    /** Changes when indices are written or the buffer is disposed. */
+    get revision(): number;
+    get uploadedBuffer(): RenderBuffer | null;
+    /** True only after all device allocations have been retired. */
+    get disposed(): boolean;
+    /** Monotonic even if an upload fails before producing a RenderBuffer. */
+    get hasAttemptedUpload(): boolean;
+    /** Validate CPU access without creating or modifying any device resource. */
+    assertReadable(): void;
+    /** Copy CPU indices, preserving their storage width without sharing uploads. */
+    clone(): IndexBuffer;
+    /**
+     * threejs-parity L2 (SG-05): partial index write — the same-count
+     * `handle.setGeometry` path. Writes mark a dirty element range; `upload()`
+     * flushes only that range through `device.updateBuffer` instead of
+     * re-creating the GPU index buffer.
+     */
+    setIndices(start: number, values: readonly number[] | Uint16Array | Uint32Array): void;
+    getDirtyRange(): {
+        readonly start: number;
+        readonly end: number;
+    } | null;
+    upload(device: RenderDevice): RenderBuffer;
+    dispose(): void;
+    private retireBuffer;
+    private finishDisposal;
+    private assertUploadDevice;
+    private assertUploadedResource;
+    private markDirty;
+    private clearDirty;
+    private assertAlive;
+}
+//# sourceMappingURL=IndexBuffer.d.ts.map
+```
+
+### `./dist/InstancedPBRMaterial.d.ts`
+
+```ts
+import type { MaterialFeatureContext } from "./contracts/materialLobes.js";
+import { Material, type RenderState } from "./Material.js";
+import type { PhysicalFeatureSet } from "./materials/PhysicalMaterial.js";
+import { type PBRSurfaceDetailOptions } from "./PBRMaterial.js";
+import { TextureBinding } from "./TextureBinding.js";
+export declare const MAX_INSTANCED_PBR_INSTANCES = 64;
+export interface InstancedPBRMaterialOptions extends PBRSurfaceDetailOptions {
+    /** Multiply by geometry RGBA independently of instance tint. Auto uses compatible color attributes. */
+    readonly vertexColors?: "auto" | "on" | "off";
+    readonly name?: string;
+    readonly baseColor?: readonly [number, number, number, number];
+    readonly renderState?: Partial<RenderState>;
+    readonly metallic?: number;
+    readonly roughness?: number;
+    readonly environmentColor?: readonly [number, number, number];
+    readonly environmentIntensity?: number;
+    readonly envMapIntensity?: number;
+    readonly proceduralEnvironmentMap?: InstancedPBRProceduralEnvironmentMapOptions;
+    readonly environmentMapTexture?: TextureBinding;
+    readonly environmentMapIntensity?: number;
+    readonly environmentMapSpecularIntensity?: number;
+    readonly environmentMapRotation?: number;
+    readonly environmentMapMipCount?: number;
+    readonly environmentBrdfLutTexture?: TextureBinding;
+    readonly emissiveColor?: readonly [number, number, number];
+    readonly emissiveStrength?: number;
+    readonly clearcoatFactor?: number;
+    readonly clearcoatRoughnessFactor?: number;
+    readonly clearcoatNormalScale?: number | readonly [number, number];
+    readonly transmissionFactor?: number;
+    readonly diffuseTransmissionFactor?: number;
+    readonly diffuseTransmissionColorFactor?: readonly [number, number, number];
+    readonly transmissionFallbackEnergy?: number;
+    readonly volumeThicknessFactor?: number;
+    readonly volumeAttenuationDistance?: number;
+    readonly volumeAttenuationColor?: readonly [number, number, number];
+    readonly ior?: number;
+    readonly specularFactor?: number;
+    readonly specularColorFactor?: readonly [number, number, number];
+    readonly sheenColorFactor?: readonly [number, number, number];
+    readonly sheenRoughnessFactor?: number;
+    readonly anisotropyStrength?: number;
+    readonly anisotropyRotation?: number;
+    readonly iridescenceFactor?: number;
+    readonly iridescenceIor?: number;
+    readonly iridescenceThicknessMinimum?: number;
+    readonly iridescenceThicknessMaximum?: number;
+    readonly dispersion?: number;
+    /** threejs-parity L7/SR-02: three's `material.fog` — `false` opts this draw out of scene fog. */
+    readonly fog?: boolean;
+}
+export interface InstancedPBRProceduralEnvironmentMapOptions {
+    readonly skyColor: readonly [number, number, number];
+    readonly horizonColor: readonly [number, number, number];
+    readonly groundColor: readonly [number, number, number];
+    readonly specularColor: readonly [number, number, number];
+    readonly intensity: number;
+    readonly specularIntensity: number;
+}
+/**
+ * The physically based material for geometry drawn many times in one call. It takes the same options as
+ * `PBRMaterial`; the per-instance matrices come from the render item's `instanceTransforms` (16 numbers
+ * per instance), not from the material. The geometry needs `position` and `normal` attributes.
+ *
+ * @example
+ * ```ts
+ * import { Geometry, InstancedPBRMaterial } from "@aura3d/engine/renderer";
+ * import type { RenderItem } from "@aura3d/engine/renderer";
+ *
+ * const transforms = new Float32Array(3 * 16);
+ * for (let index = 0; index < 3; index += 1) {
+ *   transforms.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, index * 2, 0, 0, 1], index * 16);
+ * }
+ * const posts: RenderItem = {
+ *   geometry: Geometry.litCube(1),
+ *   material: new InstancedPBRMaterial({ baseColor: [0.5, 0.5, 0.55, 1] }),
+ *   instanceTransforms: transforms
+ * };
+ * ```
+ */
+export declare class InstancedPBRMaterial extends Material {
+    private readonly prd04Options;
+    get vertexColors(): "auto" | "on" | "off";
+    set vertexColors(mode: "auto" | "on" | "off");
+    constructor(options?: InstancedPBRMaterialOptions);
+    /** C-03 `ProgramFeatureSource` (PRD-04 P3-1): generated-path features from this material's options. Pure — unread by the legacy path. */
+    programFeatures(ctx: MaterialFeatureContext): PhysicalFeatureSet;
+}
+//# sourceMappingURL=InstancedPBRMaterial.d.ts.map
+```
+
+### `./dist/InstancedUnlitMaterial.d.ts`
+
+```ts
+import { Material, type RenderState } from "./Material.js";
+export declare const MAX_INSTANCED_UNLIT_INSTANCES = 64;
+export interface InstancedUnlitMaterialOptions {
+    readonly fog?: boolean;
+    readonly name?: string;
+    readonly color?: readonly [number, number, number, number];
+    readonly renderState?: Partial<RenderState>;
+}
+export declare class InstancedUnlitMaterial extends Material {
+    constructor(options?: InstancedUnlitMaterialOptions);
+}
+//# sourceMappingURL=InstancedUnlitMaterial.d.ts.map
+```
+
+### `./dist/Material.d.ts`
+
+```ts
+import { type RecursiveUniformValue, type UniformValue } from "./RenderDevice.js";
+import type { ShaderDataType } from "./webgpu/ShaderDataLayout.js";
+import { type BlendMode, type DepthCompare as DepthCompareV2 } from "./contracts/blend.js";
+import type { RenderColorAttachmentState } from "./RenderDevice.js";
+import { TextureBinding } from "./TextureBinding.js";
+export type CullMode = "none" | "back" | "front";
+export type DepthCompare = "always" | "less-equal";
+export type ColorWriteMask = readonly [boolean, boolean, boolean, boolean];
+export type StencilCompare = "never" | "less" | "less-equal" | "greater" | "greater-equal" | "equal" | "not-equal" | "always";
+export type StencilOperation = "keep" | "zero" | "replace" | "increment" | "decrement" | "invert" | "increment-wrap" | "decrement-wrap";
+export interface ScissorRect {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+}
+export interface PolygonOffsetState {
+    readonly factor: number;
+    readonly units: number;
+    /**
+     * Maximum absolute depth offset (0 = unclamped). WebGPU applies it as the
+     * pipeline `depthBiasClamp`; WebGL2 applies it with
+     * `EXT_polygon_offset_clamp` and refuses it with `UNSUPPORTED_RENDER_STATE`
+     * when the extension is unavailable.
+     */
+    readonly clamp?: number;
+}
+export interface StencilState {
+    readonly compare?: StencilCompare;
+    readonly reference?: number;
+    readonly readMask?: number;
+    readonly writeMask?: number;
+    readonly fail?: StencilOperation;
+    readonly depthFail?: StencilOperation;
+    readonly depthPass?: StencilOperation;
+}
+export interface RenderState {
+    /** Draw both sides of a blended triangle in one pass (true) or back then front (false). Defaults to one pass. */
+    readonly forceSinglePass?: boolean;
+    /** Use stable world-space stochastic coverage for translucent surfaces. */
+    readonly alphaHash?: boolean;
+    /** Source RGB is already multiplied by its alpha. */
+    readonly premultipliedAlpha?: boolean;
+    /** Override the output stage's dither for this surface. Omit to inherit the frame setting. */
+    readonly dithering?: boolean;
+    /** Set false for display-referred linear colors that bypass exposure and the tone curve. */
+    readonly toneMapped?: boolean;
+    readonly depthTest: boolean;
+    readonly depthWrite: boolean;
+    readonly cullMode: CullMode;
+    readonly blend: boolean;
+    readonly depthCompare: DepthCompare;
+    /** C-04 (PR 0a/PRD-01): named blend state; wins over `blend` when set. */
+    readonly blendMode?: BlendMode;
+    /** C-04 (PR 0a/PRD-01): full depth-compare vocabulary; wins over `depthCompare` when set. */
+    readonly depthCompareV2?: DepthCompareV2;
+    /** @internal Compare/offset already expressed in the active frame depth convention. */
+    readonly depthConventionApplied?: boolean;
+    /** PR 0a (PRD 04): MSAA alpha-to-coverage; copied into the command state. */
+    readonly alphaToCoverage?: boolean;
+    readonly colorWrite: ColorWriteMask;
+    readonly scissor?: ScissorRect | null;
+    readonly polygonOffset?: PolygonOffsetState | null;
+    readonly stencil?: StencilState | null;
+    /** Front-face winding used with `cullMode` (default counter-clockwise). */
+    readonly frontFace?: "ccw" | "cw";
+    /**
+     * Multisample coverage mask. WebGPU applies any 32-bit mask; WebGL2 can only
+     * express all-samples or no-samples and refuses other masks with
+     * `UNSUPPORTED_RENDER_STATE`.
+     */
+    readonly sampleMask?: number;
+    /** Constant color for `constant` / `one-minus-constant` blend factors. */
+    readonly blendConstant?: readonly [number, number, number, number];
+    /** Opt in to depth writes for a blended material (otherwise rejected). */
+    readonly blendedDepthWrite?: "allow";
+    /**
+     * Per-color-attachment overrides for multiple render targets; omitted
+     * entries inherit `colorWrite` and `blendMode`. WebGL2 applies them with
+     * `OES_draw_buffers_indexed` and refuses them without it.
+     */
+    readonly colorAttachments?: readonly (RenderColorAttachmentState | undefined)[];
+    /**
+     * Faces culled when this material is drawn into a shadow map (three.js `Material.shadowSide`): `"back"` casts with
+     * the front faces, `"front"` with the back faces, `"none"` with both. Unset: the shadow pass uses `cullMode`, as
+     * before. Read only by depth passes that render shadow casters (`DepthPassOptions.shadowCasterSide`).
+     */
+    readonly shadowCullMode?: CullMode;
+}
+/** True when a state uses command-state fields beyond the base material set. */
+export declare function renderStateHasExtendedCommandFields(state: Partial<RenderState>): boolean;
+export type MaterialUniformKind = "any" | "float" | "i32" | "u32" | "bool" | "vec2" | "vec3" | "vec4" | "mat4" | "data" | "texture2d" | "texture2d-array" | "texture3d" | import("./DepthBinding.js").DepthBindingKind | "textureCube";
+export interface MaterialUniformDescriptor {
+    readonly name: string;
+    readonly kind: MaterialUniformKind;
+    /** Portable data schemas are validated and bound only by PortableShaderMaterial. */
+    readonly dataType?: ShaderDataType;
+    readonly arrayLength?: number;
+    readonly required?: boolean;
+    /**
+     * The engine declares this uniform in the shader on the author's behalf, so the
+     * GL compiler may optimise it out of the linked program when the shader never
+     * reads it. Its absence from the program is then reported as a non-fatal
+     * `[CUSTOM_UNIFORM_UNUSED]` warning instead of failing binding (and skipping the draw).
+     */
+    readonly optimizable?: boolean;
+}
+export interface MaterialDescriptor<TUniform extends RecursiveUniformValue = UniformValue> {
+    readonly name?: string;
+    readonly shaderKey: string;
+    readonly shaderVariant?: string;
+    readonly renderState?: Partial<RenderState>;
+    readonly parameters?: Readonly<Record<string, TUniform>>;
+    readonly requiredAttributes?: readonly string[];
+    readonly requiredUniforms?: readonly string[];
+    readonly uniformSchema?: readonly MaterialUniformDescriptor[];
+    /**
+     * threejs-parity L7/SR-02: three's `material.fog` — `false` opts the draw
+     * out of scene/environment fog (ForwardPass selects a fog-free program on
+     * the generated path and binds fog-disabled uniforms on the legacy one).
+     * Defaults to true.
+     */
+    readonly fog?: boolean;
+}
+export declare const DEFAULT_RENDER_STATE: RenderState;
+/** True when `name` is a pass-injected light/shadow frame uniform that never affects material program features. */
+export declare function isPassFrameUniformName(name: string): boolean;
+/** True when `next` is the exact same frozen `TextureBinding` instance (cannot have mutated `.offset`/`.scale`). */
+export declare function isIdenticalFrozenTextureBinding(current: RecursiveUniformValue | undefined, next: RecursiveUniformValue): boolean;
+/**
+ * The base of every material: the key of a shader program in the renderer's shader library, a render
+ * state (depth test and write on, back-face culling and no blending by default) and named uniform
+ * parameters. `setParameter` stores a copy of the value and `getParameter` returns a copy. Subclasses
+ * such as `PBRMaterial` fill these in; construct this class directly only for a shader you registered
+ * yourself. After `dispose()` every parameter call throws.
+ *
+ * @example
+ * ```ts
+ * import { Material } from "@aura3d/engine/renderer";
+ *
+ * const material = new Material({ shaderKey: "my-shader", parameters: { u_tint: [1, 0, 0, 1] } });
+ * material.setParameter("u_tint", [0, 1, 0, 1]);
+ * console.log(material.name, material.getParameter("u_tint")); // "my-shader" [0, 1, 0, 1]
+ * console.log(material.renderState.cullMode); // "back"
+ * ```
+ */
+export declare class Material<TUniform extends RecursiveUniformValue = UniformValue> {
+    disposed: boolean;
+    readonly name: string;
+    readonly shaderKey: string;
+    readonly shaderVariant?: string;
+    readonly renderState: RenderState;
+    readonly requiredAttributes: readonly string[];
+    readonly requiredUniforms: readonly string[];
+    readonly uniformSchema: readonly MaterialUniformDescriptor[];
+    /** threejs-parity L7/SR-02: three's `material.fog` (default true). */
+    private fogEnabled;
+    get fog(): boolean;
+    /** Model overrides can switch the fog variant without replacing GPU resources. */
+    setFog(enabled: boolean): void;
+    protected readonly parameters: Map<string, RecursiveUniformValue>;
+    private dirty;
+    private disposeListeners?;
+    /** Subscribe to the end of this material's lifetime. The returned callback unsubscribes. */
+    onDispose(listener: () => void): () => void;
+    /** Invalidate cached material features without changing owned parameter values. */
+    set needsUpdate(value: boolean);
+    get needsUpdate(): boolean;
+    private revision;
+    private featureRevision;
+    private textureBindingsCache;
+    private snapshotBase;
+    constructor(descriptor: MaterialDescriptor<NoInfer<TUniform>>);
+    setParameter(name: string, value: TUniform): void;
+    /** Shared owned storage; subclasses validate their expanded value type first. */
+    protected setParameterValue(name: string, value: RecursiveUniformValue): void;
+    getParameter(name: string): TUniform | undefined;
+    /** Polymorphic consumers must use the recursive surface for portable materials. */
+    getRecursiveParameter(name: string): RecursiveUniformValue | undefined;
+    getParameters(): ReadonlyMap<string, TUniform>;
+    /** Owned snapshots, retaining aggregate values without a legacy-uniform cast. */
+    getRecursiveParameters(): ReadonlyMap<string, RecursiveUniformValue>;
+    private parameterSnapshotCache;
+    /**
+     * Renderer read path: one owned copy of `getRecursiveParameters()`, shared by every draw until the next
+     * parameter change (revision). Per-draw binding updates only changed keys from the previous snapshot. Treat as read-only.
+     */
+    parameterSnapshot(): ReadonlyMap<string, RecursiveUniformValue>;
+    /** Revision incremented only when non-pass-frame material parameters change. */
+    getFeatureRevision(): number;
+    /** Cached read-only list of `TextureBinding` values currently stored on this material. */
+    textureBindingsSnapshot(): readonly TextureBinding[];
+    isDirty(): boolean;
+    /**
+     * C-02 (PRD-01): the feature record this material contributes to a program
+     * key. Default derives maps/lighting/alphaMode/skinning/instancing from
+     * parameters via `program/MaterialFeatures.defaultProgramFeatures`;
+     * subclasses may override for material-specific bits. Lights/shadows/
+     * environment/fog/pass/target/backgroundCoverage are supplied by the pass.
+     */
+    programFeatures(ctx: import("./contracts/materialLobes.js").MaterialFeatureContext): Omit<import("./contracts/program.js").ProgramFeatures, "lights" | "shadows" | "environment" | "fog" | "pass" | "target" | "backgroundCoverage">;
+    getRevision(): number;
+    markClean(): void;
+    dispose(): void;
+    private assertAlive;
+}
+export declare function validateRenderState(state: RenderState): RenderState;
+/** Exact equality for numbers and flat numeric (typed) arrays of the same kind; other values are never equal. */
+export declare function flatUniformValuesEqual(current: RecursiveUniformValue | undefined, next: RecursiveUniformValue): boolean;
+//# sourceMappingURL=Material.d.ts.map
+```
+
+### `./dist/PBRMaterial.d.ts`
+
+```ts
+import { type CharacterSurface } from "./materials/CharacterSurface.js";
+import type { MaterialFeatureContext } from "./contracts/materialLobes.js";
+import { Material, type MaterialUniformDescriptor, type RenderState } from "./Material.js";
+import type { UniformValue } from "./RenderDevice.js";
+import type { PhysicalFeatureSet } from "./materials/PhysicalMaterial.js";
+import { TextureBinding, type TextureTransformDescriptor } from "./TextureBinding.js";
+export { DEFAULT_PBR_SHADER_NAME, DEFAULT_PBR_SHADER_MARKER } from "./ShaderLibraryCore.js";
+/** Optional linear scalar maps shared by the legacy physical material families. */
+export interface PBRSurfaceDetailOptions {
+    readonly characterSurface?: CharacterSurface;
+    readonly diffuseRoughness?: number;
+    readonly retroreflection?: number;
+    readonly diffuseRoughnessTexture?: TextureBinding;
+    readonly diffuseRoughnessTextureTexCoord?: number;
+    readonly bumpFactor?: number;
+    readonly bumpTexture?: TextureBinding;
+    readonly bumpTextureTexCoord?: number;
+    /** EXT_materials_bump uses linear red height. Override only the supplied UV axes of a shared binding. */
+    readonly bumpTextureTransform?: TextureTransformDescriptor;
+}
+/**
+ * Both maps are linear red-channel data. Transform and sampler state travel
+ * with the binding; separate uniforms expose them to shader variants.
+ * Missing samplers stay absent so materials without maps do not allocate or
+ * validate unused textures. A shader declaring them needs a backend fallback.
+ */
+export declare function pbrSurfaceDetailParameters(options: PBRSurfaceDetailOptions): Record<string, UniformValue>;
+export declare function pbrDetailAttributes(options: PBRSurfaceDetailOptions): string[];
+export declare const PBR_SURFACE_DETAIL_UNIFORM_SCHEMA: readonly MaterialUniformDescriptor[];
+export interface PBRMaterialOptions extends PBRSurfaceDetailOptions {
+    /** Multiply by geometry RGBA independently of instance tint. Auto uses compatible color attributes. */
+    readonly vertexColors?: "auto" | "on" | "off";
+    readonly name?: string;
+    readonly baseColor?: readonly [number, number, number, number];
+    readonly renderState?: Partial<RenderState>;
+    readonly metallic?: number;
+    readonly roughness?: number;
+    readonly environmentColor?: readonly [number, number, number];
+    readonly environmentIntensity?: number;
+    readonly envMapIntensity?: number;
+    readonly proceduralEnvironmentMap?: PBRProceduralEnvironmentMapOptions;
+    readonly environmentMapTexture?: TextureBinding;
+    readonly environmentMapIntensity?: number;
+    readonly environmentMapSpecularIntensity?: number;
+    readonly environmentMapRotation?: number;
+    readonly environmentMapMipCount?: number;
+    readonly environmentBrdfLutTexture?: TextureBinding;
+    readonly emissiveColor?: readonly [number, number, number];
+    readonly emissiveStrength?: number;
+    readonly clearcoatFactor?: number;
+    readonly clearcoatRoughnessFactor?: number;
+    readonly transmissionFactor?: number;
+    readonly diffuseTransmissionFactor?: number;
+    readonly diffuseTransmissionColorFactor?: readonly [number, number, number];
+    readonly transmissionFallbackEnergy?: number;
+    readonly volumeThicknessFactor?: number;
+    readonly volumeAttenuationDistance?: number;
+    readonly volumeAttenuationColor?: readonly [number, number, number];
+    readonly transmissionParallaxStrength?: number;
+    readonly transmissionParallaxBoxMin?: readonly [number, number, number];
+    readonly transmissionParallaxBoxMax?: readonly [number, number, number];
+    readonly transmissionBounceCount?: number;
+    readonly transmissionCausticStrength?: number;
+    readonly ior?: number;
+    readonly specularFactor?: number;
+    readonly specularColorFactor?: readonly [number, number, number];
+    readonly sheenColorFactor?: readonly [number, number, number];
+    readonly sheenRoughnessFactor?: number;
+    readonly anisotropyStrength?: number;
+    readonly anisotropyRotation?: number;
+    readonly iridescenceFactor?: number;
+    readonly iridescenceIor?: number;
+    readonly iridescenceThicknessMinimum?: number;
+    readonly iridescenceThicknessMaximum?: number;
+    readonly dispersion?: number;
+    /** threejs-parity L7/SR-02: three's `material.fog` — `false` opts this draw out of scene fog. */
+    readonly fog?: boolean;
+}
+export interface PBRProceduralEnvironmentMapOptions {
+    readonly skyColor: readonly [number, number, number];
+    readonly horizonColor: readonly [number, number, number];
+    readonly groundColor: readonly [number, number, number];
+    readonly specularColor: readonly [number, number, number];
+    readonly intensity: number;
+    readonly specularIntensity: number;
+}
+/**
+ * A physically based material without texture maps: `baseColor` (RGBA, white by default), `metallic`
+ * (default 0) and `roughness` (default 0.5), each 0..1, plus emission and the glTF extension terms
+ * (clearcoat, transmission, sheen, iridescence, anisotropy). The geometry needs `position` and `normal`
+ * attributes. A value outside its range throws a `RangeError`, in the constructor and in the setters.
+ *
+ * @example
+ * ```ts
+ * import { Geometry, PBRMaterial } from "@aura3d/engine/renderer";
+ *
+ * const gold = new PBRMaterial({ baseColor: [1, 0.77, 0.34, 1], metallic: 1, roughness: 0.25 });
+ * const item = { geometry: Geometry.uvSphere(0.5), material: gold };
+ * gold.roughness = 0.6; // duller on the next frame
+ * console.log(item.material.metallic, item.material.roughness); // 1 0.6
+ * ```
+ */
+export declare class PBRMaterial extends Material {
+    private readonly prd04Options;
+    get vertexColors(): "auto" | "on" | "off";
+    set vertexColors(mode: "auto" | "on" | "off");
+    constructor(options?: PBRMaterialOptions);
+    set baseColor(value: readonly [number, number, number, number]);
+    get baseColor(): readonly [number, number, number, number];
+    set metallic(value: number);
+    get metallic(): number;
+    set roughness(value: number);
+    get roughness(): number;
+    set environmentColor(value: readonly [number, number, number]);
+    get environmentColor(): readonly [number, number, number];
+    set environmentIntensity(value: number);
+    get environmentIntensity(): number;
+    set proceduralEnvironmentMap(value: PBRProceduralEnvironmentMapOptions);
+    get proceduralEnvironmentMap(): PBRProceduralEnvironmentMapOptions;
+    set environmentMapTexture(value: TextureBinding | null);
+    get environmentMapTexture(): TextureBinding | null;
+    set environmentMapIntensity(value: number);
+    get environmentMapIntensity(): number;
+    set environmentMapSpecularIntensity(value: number);
+    get environmentMapSpecularIntensity(): number;
+    set environmentMapRotation(value: number);
+    get environmentMapRotation(): number;
+    set environmentMapMipCount(value: number);
+    get environmentMapMipCount(): number;
+    set environmentBrdfLutTexture(value: TextureBinding | null);
+    get environmentBrdfLutTexture(): TextureBinding | null;
+    /** C-03 `ProgramFeatureSource` (PRD-04 P3-1): generated-path features from this material's options. Pure — unread by the legacy path. */
+    programFeatures(ctx: MaterialFeatureContext): PhysicalFeatureSet;
+}
+//# sourceMappingURL=PBRMaterial.d.ts.map
+```
+
+### `./dist/ShaderLibraryCore.d.ts`
+
+```ts
+import { type ShaderOutputHook } from "./ShaderTemplateHooks.js";
+import { type ShaderAttributeReflection, type ShaderUniformReflection } from "./ShaderReflection.js";
+export type { ShaderOutputHook } from "./ShaderTemplateHooks.js";
+import { type ShaderPreprocessOptions } from "./ShaderPreprocessor.js";
+import type { NativeShaderStages, PortableShaderBinding } from "./RenderDevice.js";
+export declare const DEFAULT_PBR_SHADER_NAME = "aura3d/pbr-direct";
+export declare const DEFAULT_PBR_SHADER_MARKER = "@aura3d-shader:pbr-direct";
+export interface ShaderSourcePair {
+    readonly family?: string;
+    readonly name: string;
+    readonly marker: string;
+    readonly vertex: string;
+    readonly fragment: string;
+    readonly webgpu?: NativeShaderStages;
+    readonly portableBindings?: readonly PortableShaderBinding[];
+    readonly variants?: readonly ShaderVariantDescriptor[];
+}
+export interface ShaderVariantDescriptor {
+    readonly name: string;
+    readonly defines?: Readonly<Record<string, string | number | boolean>>;
+}
+export interface ShaderTemplateDescriptor {
+    readonly family: string;
+    readonly version: 1;
+    readonly name: string;
+    readonly variants: readonly string[];
+    readonly attributes: readonly ShaderAttributeReflection[];
+    readonly uniforms: readonly ShaderUniformReflection[];
+    readonly hooks: readonly "fragment:output"[];
+    /** WGSL is either supplied directly or emitted by the native backend for this built-in. */
+    readonly wgsl: "portable" | "native" | "generated" | "unavailable";
+}
+export interface CompiledShaderSource {
+    readonly wgslOutputHook?: string;
+    readonly label: string;
+    readonly marker: string;
+    readonly vertex: string;
+    readonly fragment: string;
+    readonly webgpu?: NativeShaderStages;
+    readonly portableBindings?: readonly PortableShaderBinding[];
+}
+export declare class ShaderLibrary {
+    private readonly shaders;
+    private readonly chunks;
+    private readonly preprocessor;
+    private readonly variantCache;
+    private revision;
+    private readonly wgslChunks;
+    private readonly outputHooks;
+    private readonly programRevisions;
+    /** Snapshot the selected family's actual, preprocessed input schema. */
+    template(name: string, variant?: string): ShaderTemplateDescriptor;
+    templates(): readonly ShaderTemplateDescriptor[];
+    private supportsOutput;
+    /** Apply to one family and exact variant (omitting variant means the default only). Returns an idempotent remover. */
+    patchOutput(name: string, hook: ShaderOutputHook, variant?: string): () => void;
+    /** Feature identity for generated programs. Both native and reflection stages must change together. */
+    outputFeature(name: string, variant?: string): string | undefined;
+    private expandWgsl;
+    /** Revisions are scoped to the family and variant for existing, successfully compiled programs.
+     * New chunk names cannot change an already resolved include. */
+    programRevision(name: string, variant?: string): number;
+    private invalidate;
+    register(shader: ShaderSourcePair): void;
+    replace(shader: ShaderSourcePair): void;
+    unregister(name: string): boolean;
+    getRevision(): number;
+    registerChunk(name: string, source: string, wgsl?: string): void;
+    has(name: string): boolean;
+    get(name: string): ShaderSourcePair;
+    compileSource(name: string, options?: ShaderPreprocessOptions, variant?: string): CompiledShaderSource;
+    compileVariant(name: string, variantName: string, options?: ShaderPreprocessOptions): CompiledShaderSource;
+    names(): readonly string[];
+    private assertMarker;
+    private assertVariants;
+}
+export declare const DEFAULT_UNLIT_SHADER_NAME = "aura3d/unlit";
+export declare const DEFAULT_UNLIT_SHADER_MARKER = "@aura3d-shader:unlit";
+export declare const DEFAULT_INSTANCED_UNLIT_SHADER_NAME = "aura3d/instanced-unlit";
+export declare const DEFAULT_INSTANCED_UNLIT_SHADER_MARKER = "@aura3d-shader:instanced-unlit";
+export declare const DEFAULT_INSTANCED_PBR_SHADER_NAME = "aura3d/instanced-pbr";
+export declare const DEFAULT_INSTANCED_PBR_SHADER_MARKER = "@aura3d-shader:instanced-pbr";
+export declare const DEFAULT_TEXTURED_UNLIT_SHADER_NAME = "aura3d/textured-unlit";
+export declare const DEFAULT_TEXTURED_UNLIT_SHADER_MARKER = "@aura3d-shader:textured-unlit";
+export declare const DEFAULT_SKINNED_UNLIT_SHADER_NAME = "aura3d/skinned-unlit";
+export declare const DEFAULT_SKINNED_UNLIT_SHADER_MARKER = "@aura3d-shader:skinned-unlit";
+export declare const DEFAULT_SKINNED_LIT_SHADER_NAME = "aura3d/skinned-lit";
+export declare const DEFAULT_SKINNED_LIT_SHADER_MARKER = "@aura3d-shader:skinned-lit";
+/**
+ * Eight-influence skinned shaders. These read a second `JOINTS_1`/`WEIGHTS_1`
+ * attribute set and select between uniform-array and data-texture joint palettes at
+ * runtime through `u_jointPaletteMode`, so a single program serves both small rigs
+ * and rigs above the uniform-array joint limit.
+ */
+export declare const DEFAULT_SKINNED_UNLIT_EIGHT_INFLUENCE_SHADER_NAME = "aura3d/skinned-unlit-8";
+export declare const DEFAULT_SKINNED_UNLIT_EIGHT_INFLUENCE_SHADER_MARKER = "@aura3d-shader:skinned-unlit-8";
+export declare const DEFAULT_SKINNED_LIT_EIGHT_INFLUENCE_SHADER_NAME = "aura3d/skinned-lit-8";
+export declare const DEFAULT_SKINNED_LIT_EIGHT_INFLUENCE_SHADER_MARKER = "@aura3d-shader:skinned-lit-8";
+export declare const DEFAULT_MORPH_UNLIT_SHADER_NAME = "aura3d/morph-unlit";
+export declare const DEFAULT_MORPH_UNLIT_SHADER_MARKER = "@aura3d-shader:morph-unlit";
+export declare const DEFAULT_NORMAL_MAPPED_PBR_SHADER_NAME = "aura3d/pbr-normal-map";
+export declare const DEFAULT_NORMAL_MAPPED_PBR_SHADER_MARKER = "@aura3d-shader:pbr-normal-map";
+export declare const DEFAULT_TEXTURED_PBR_SHADER_NAME = "aura3d/pbr-textured";
+export declare const DEFAULT_TEXTURED_PBR_SHADER_MARKER = "@aura3d-shader:pbr-textured";
+export declare const DEFAULT_TEXTURED_PBR_CLEARCOAT_TEXTURES_VARIANT = "clearcoat-textures";
+export declare const DEFAULT_TEXTURED_PBR_TRANSMISSION_VOLUME_TEXTURES_VARIANT = "transmission-volume-textures";
+export declare const DEFAULT_TEXTURED_PBR_SPECULAR_SHEEN_ANISOTROPY_TEXTURES_VARIANT = "specular-sheen-anisotropy-textures";
+export declare const DEFAULT_TEXTURED_PBR_IRIDESCENCE_TEXTURES_VARIANT = "iridescence-textures";
+export declare const DEFAULT_TEXTURED_PBR_CLEARCOAT_TRANSMISSION_VOLUME_TEXTURES_VARIANT = "clearcoat-transmission-volume-textures";
+export declare const DEFAULT_TEXTURED_PBR_CLEARCOAT_SHEEN_ANISOTROPY_TEXTURES_VARIANT = "clearcoat-sheen-anisotropy-textures";
+export declare const DEFAULT_TEXTURED_PBR_CLEARCOAT_IRIDESCENCE_TEXTURES_VARIANT = "clearcoat-iridescence-textures";
+export declare const DEFAULT_TEXTURED_PBR_CLEARCOAT_SPECULAR_TEXTURES_VARIANT = "clearcoat-specular-textures";
+export declare const DEFAULT_TEXTURED_PBR_SPECULAR_SHEEN_ANISOTROPY_IRIDESCENCE_TEXTURES_VARIANT = "specular-sheen-anisotropy-iridescence-textures";
+/**
+ * True screen-space fat lines, equivalent in intent to Three.js `Line2`/`LineMaterial`.
+ * Width is specified in pixels and stays constant across distance, FOV, viewport size,
+ * and device pixel ratio.
+ */
+export declare const DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME = "aura3d/screen-space-line";
+export declare const DEFAULT_SCREEN_SPACE_LINE_SHADER_MARKER = "@aura3d-shader:screen-space-line";
+export declare const DEFAULT_DEPTH_SHADER_NAME = "aura3d/depth";
+export declare const DEFAULT_DEPTH_SHADER_MARKER = "@aura3d-shader:depth";
+export declare const DEFAULT_ENVIRONMENT_BACKGROUND_SHADER_NAME = "aura3d/environment-background";
+export declare const DEFAULT_ENVIRONMENT_BACKGROUND_SHADER_MARKER = "@aura3d-shader:environment-background";
+/** Shared legacy PBR detail sampling. Texture data is linear and uses the red
+ * channel; UV transforms are applied after choosing the authored UV set. */
+export declare const LEGACY_PBR_SURFACE_DETAIL_GLSL = "\nuniform float u_diffuseRoughness;\nuniform float u_retroreflection;\n#ifdef A3D_PBR_DIFFUSE_ROUGHNESS_MAP\nuniform sampler2D u_diffuseRoughnessTexture;\nuniform float u_diffuseRoughnessTextureEnabled;\nuniform vec2 u_diffuseRoughnessTextureOffset;\nuniform vec2 u_diffuseRoughnessTextureScale;\nuniform float u_diffuseRoughnessTextureRotation;\nuniform float u_diffuseRoughnessTextureTexCoord;\n#endif\n#ifdef A3D_PBR_BUMP_MAP\nuniform sampler2D u_bumpTexture;\nuniform float u_bumpTextureEnabled;\nuniform vec2 u_bumpTextureOffset;\nuniform vec2 u_bumpTextureScale;\nuniform float u_bumpTextureRotation;\nuniform float u_bumpTextureTexCoord;\nuniform float u_bumpFactor;\n#endif\nin vec2 v_a3dDetailUv0;\nin vec2 v_a3dDetailUv1;\nvec2 a3dLegacyDetailUv(float setIndex, vec2 offset, vec2 scale, float rotation) {\n  vec2 p = (setIndex > 0.5 ? v_a3dDetailUv1 : v_a3dDetailUv0) * scale;\n  float c = cos(rotation), s = sin(rotation);\n  return vec2(c * p.x - s * p.y, s * p.x + c * p.y) + offset;\n}\nvoid a3dLegacySetDiffuseDetail() {\n  a3dPbrDiffuseRoughness = clamp(u_diffuseRoughness, 0.0, 1.0);\n  a3dPbrRetroreflection = clamp(u_retroreflection, 0.0, 1.0);\n#ifdef A3D_PBR_DIFFUSE_ROUGHNESS_MAP\n  if (u_diffuseRoughnessTextureEnabled > 0.5) {\n    vec2 uv = a3dLegacyDetailUv(u_diffuseRoughnessTextureTexCoord, u_diffuseRoughnessTextureOffset, u_diffuseRoughnessTextureScale, u_diffuseRoughnessTextureRotation);\n    a3dPbrDiffuseRoughness *= clamp(texture(u_diffuseRoughnessTexture, uv).r, 0.0, 1.0);\n  }\n#endif\n}\nvec3 a3dLegacyBumpNormal(vec3 position, vec3 geometryNormal, vec3 shadingNormal) {\n#ifdef A3D_PBR_BUMP_MAP\n  if (u_bumpTextureEnabled < 0.5 || u_bumpFactor == 0.0) return shadingNormal;\n  vec2 uv = a3dLegacyDetailUv(u_bumpTextureTexCoord, u_bumpTextureOffset, u_bumpTextureScale, u_bumpTextureRotation);\n  float height = texture(u_bumpTexture, uv).r * u_bumpFactor;\n  vec3 dx = dFdx(position), dy = dFdy(position);\n  float dhdx = dFdx(height), dhdy = dFdy(height);\n  vec3 dualX = cross(dy, geometryNormal), dualY = cross(geometryNormal, dx);\n  float determinant = dot(dx, dualX);\n  if (abs(determinant) < 1e-8) return shadingNormal;\n  vec3 perturbed = shadingNormal - (dualX * dhdx + dualY * dhdy) / determinant;\n  float lengthSquared = dot(perturbed, perturbed);\n  return lengthSquared > 1e-12 ? perturbed * inversesqrt(lengthSquared) : shadingNormal;\n#else\n  return shadingNormal;\n#endif\n}";
+export declare function registerLeanUnlitShader(library: ShaderLibrary): void;
+export declare function registerLeanPbrShader(library: ShaderLibrary): void;
+export declare function registerLeanDepthShader(library: ShaderLibrary): void;
+export declare function registerLeanEnvironmentBackgroundShader(library: ShaderLibrary): void;
+export declare function createLeanCoreShaderLibrary(): ShaderLibrary;
+export declare const DEFAULT_TEXTURED_PBR_EXTENSION_ATLAS_VARIANT = "extension-scalar-atlas";
+/**
+ * SH-10: register a `#include <name>` chunk for every ShaderLibrary. Duplicate and built-in names throw.
+ *
+ * The registry is global and has no removal: register each chunk once at start-up, before the first
+ * material that includes it is compiled. The name must be an identifier (letters, digits, `_`, `-`).
+ *
+ * @example
+ * ```ts
+ * import { registerShaderChunk } from "@aura3d/engine/renderer";
+ * import { createCustomShaderMaterial } from "@aura3d/engine/shader-graph-runtime";
+ *
+ * registerShaderChunk("my_noise", "float myNoise(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }");
+ * const material = createCustomShaderMaterial({
+ *   glsl: { fragment: "#include <my_noise>\nout vec4 outColor;\nvoid main() { outColor = vec4(vec3(myNoise(gl_FragCoord.xy)), 1.0); }" }
+ * });
+ * console.log(material.sources.glsl.fragment.includes("myNoise")); // true
+ * ```
+ */
+export declare function registerShaderChunk(name: string, glsl: string, wgsl?: string): void;
+export declare function globalShaderChunkRevision(): number;
+/** GLSL chunk source by name (global registry only; built-ins live on the library). */
+export declare function globalShaderChunkSource(name: string): string | undefined;
+/** WGSL chunk source for `name` — GLSL-only registrations deliberately have no WebGPU twin. */
+export declare function globalShaderWgslChunkSource(name: string): string | undefined;
+export declare function globalShaderChunkEntries(): IterableIterator<[string, string]>;
+/** All globally registered chunk names (diagnostics/tests). */
+export declare function globalShaderChunkNames(): readonly string[];
+/** SH-02: publish a portable shader source pair so any ShaderLibrary resolves it. Idempotent per name. */
+export declare function registerGlobalShaderSource(pair: ShaderSourcePair): void;
+export declare function unregisterGlobalShaderSource(name: string): boolean;
+export declare function globalShaderSource(name: string): ShaderSourcePair | undefined;
+//# sourceMappingURL=ShaderLibraryCore.d.ts.map
+```
+
+### `./dist/ShaderTemplateHooks.d.ts`
+
+```ts
+/** Statements operating on mutable RGBA variable `color` after encoding, before the location-zero write.
+ * Keep alpha unchanged for tagged HDR outputs. Depth, coverage and SSR attachments are independent. */
+export interface ShaderOutputHook {
+    readonly glsl: string;
+    readonly wgsl: string;
+}
+export declare const OUTPUT_HOOK_FEATURE = "a3d.fragmentOutput.v1";
+export declare function requireShaderTwin(glsl: string, wgsl: string): void;
+/** Both halves participate in programKey, even when generating reflection GLSL for a WGSL program. */
+export declare function outputHookSource(value: unknown, backend: keyof ShaderOutputHook): string | undefined;
+export declare function applyOutputGlsl(fragment: string, statements?: string): string;
+/** Built-in fragment entry points return either a vec4 or an MRT struct whose first field is color. */
+export declare function applyOutputWgsl(fragment: string, statements?: string, world?: string): string;
+//# sourceMappingURL=ShaderTemplateHooks.d.ts.map
+```
+
+### `./dist/Sampler.d.ts`
+
+```ts
+import type { AuraQualityTier } from "./contracts/quality.js";
+import { type AuraTextureSampling, type AuraTextureWrap } from "./contracts/sampling.js";
+export type TextureMagFilter = "nearest" | "linear";
+export type TextureMinFilter = TextureMagFilter | "nearest-mipmap-nearest" | "linear-mipmap-nearest" | "nearest-mipmap-linear" | "linear-mipmap-linear";
+export type TextureFilter = TextureMinFilter;
+export type TextureAddressMode = "clamp-to-edge" | "repeat" | "mirror-repeat";
+export interface SamplerDescriptor {
+    readonly minFilter?: TextureMinFilter;
+    readonly magFilter?: TextureMagFilter;
+    readonly addressU?: TextureAddressMode;
+    readonly addressV?: TextureAddressMode;
+    readonly maxAnisotropy?: number;
+    /** C-12 (PR 0a): depth-compare sampler mode (PRD 02 shadow compare samplers). */
+    readonly compare?: import("./contracts/blend.js").DepthCompare;
+    /** C-12 (PR 0a): third axis address mode. */
+    readonly addressW?: TextureAddressMode;
+    /** C-12 (PR 0a): mirror-once address mode for U/V/W when the backend supports it. */
+    readonly mirror?: boolean;
+}
+/**
+ * How a texture is filtered and wrapped. The default is linear minification and magnification with no
+ * mipmaps, clamped at both edges, anisotropy 1. `Sampler.trilinear(...)` builds a mipmapped sampler, and
+ * `fromGLTF`, `fromThree` and `fromSampling` convert other descriptions. A sampler is immutable, and
+ * `maxAnisotropy` below 1 throws a `RangeError`.
+ *
+ * @example
+ * ```ts
+ * import { Sampler } from "@aura3d/engine/renderer";
+ *
+ * const pixelArt = new Sampler({ minFilter: "nearest", magFilter: "nearest", addressU: "repeat", addressV: "repeat" });
+ * const ground = Sampler.trilinear({ wrap: "repeat", anisotropy: 8 });
+ * console.log(pixelArt.magFilter, ground.minFilter, ground.maxAnisotropy); // "nearest" "linear-mipmap-linear" 8
+ * ```
+ */
+export declare class Sampler {
+    readonly minFilter: TextureMinFilter;
+    readonly magFilter: TextureMagFilter;
+    readonly addressU: TextureAddressMode;
+    readonly addressV: TextureAddressMode;
+    readonly maxAnisotropy: number;
+    readonly compare: "less-equal" | "greater-equal" | undefined;
+    /** Full 8-predicate depth comparison mode; `compare` preserves the 6.0 declared union for minor compatibility. */
+    readonly compareFunction: import("./contracts/blend.js").DepthCompare | undefined;
+    readonly addressW: TextureAddressMode | undefined;
+    readonly mirror: boolean;
+    constructor(descriptor?: SamplerDescriptor);
+    /**
+     * PRD-04 P2-6: trilinear (mipmapped-linear) material sampler. `wrap` takes a single address
+     * mode or a `[u, v]` pair; the public `AuraTextureWrap` aliases map — `"clamp"` →
+     * `"clamp-to-edge"`, `"mirror"` → `"mirror-repeat"`.
+     */
+    static trilinear(options?: {
+        readonly wrap?: TextureAddressMode | "clamp" | "mirror" | readonly [TextureAddressMode | "clamp" | "mirror", TextureAddressMode | "clamp" | "mirror"];
+        readonly anisotropy?: number;
+    }): Sampler;
+    /** PRD-04 P2-6: a glTF sampler descriptor (`magFilter`/`minFilter`/`wrapS`/`wrapT` enums). */
+    static fromGLTF(info: {
+        readonly magFilter?: number;
+        readonly minFilter?: number;
+        readonly wrapS?: number;
+        readonly wrapT?: number;
+    } | undefined, anisotropy?: number): Sampler;
+    /**
+     * threejs-parity ST-02/ST-04 (L4): build a sampler from an
+     * `AuraTextureSampling` descriptor — the shape `texture.*` handles and
+     * `material.sampling`/`slotSampling` carry. Per-axis `wrapS`/`wrapT` win
+     * over the shared `wrap`; `minFilter`/`magFilter` (three names or numeric
+     * enum) win over the legacy `filter` shorthand
+     * ("trilinear"/"bilinear"/"nearest").
+     */
+    static fromSampling(sampling: AuraTextureSampling | undefined, options?: {
+        readonly anisotropy?: number;
+        readonly defaultWrap?: TextureAddressMode;
+    }): Sampler;
+    /**
+     * threejs-parity ST-02/ST-04 (L4): a three `Texture` sampler view —
+     * `{ wrapS, wrapT, minFilter, magFilter, anisotropy }` where wrap/filter
+     * fields accept three's numeric enums (RepeatWrapping 1000, ClampToEdgeWrapping
+     * 1001, MirroredRepeatWrapping 1002, NearestFilter 1003 …
+     * LinearMipmapLinearFilter 1008) or the matching Aura strings.
+     */
+    static fromThree(info: {
+        readonly wrapS?: number | AuraTextureWrap;
+        readonly wrapT?: number | AuraTextureWrap;
+        readonly wrapR?: number | AuraTextureWrap;
+        readonly minFilter?: number | TextureMinFilter;
+        readonly magFilter?: number | TextureMagFilter;
+        readonly anisotropy?: number;
+    } | undefined): Sampler;
+}
+/** threejs-parity ST-04 (L4): Aura wrap name → device address mode. */
+export declare function auraWrapMode(wrap: AuraTextureWrap | TextureAddressMode | undefined): TextureAddressMode | undefined;
+/** threejs-parity ST-04 (L4): three wrap enum or Aura name → device address mode. */
+export declare function threeToWrapMode(wrap: number | AuraTextureWrap | TextureAddressMode | undefined): TextureAddressMode | undefined;
+/** threejs-parity ST-04 (L4): three min-filter enum or name → `TextureMinFilter`. */
+export declare function threeToMinFilter(filter: number | TextureMinFilter | undefined): TextureMinFilter | undefined;
+/** threejs-parity ST-04 (L4): three mag-filter enum or name → `TextureMagFilter`. */
+export declare function threeToMagFilter(filter: number | TextureMagFilter | undefined): TextureMagFilter | undefined;
+/** Device-quantized sampler anisotropy steps (muse3jsparity-PRD C3). */
+export declare const SAMPLER_ANISOTROPY_STEPS: readonly [1, 2, 4, 8, 16];
+/**
+ * C3 floor: root material builders request at least 8x where supported.
+ * The renderer still clamps to the device maximum at upload time, so a
+ * request above the device capability folds down instead of failing.
+ */
+export declare const DEFAULT_SAMPLER_ANISOTROPY = 8;
+export interface SamplerAnisotropyRequest {
+    /**
+     * Desired anisotropy. Defaults to {@link DEFAULT_SAMPLER_ANISOTROPY} — or to the `tier`
+     * default (C-12 R9: low 4 / medium 8 / high 16 / ultra 16) when `tier` is given (PRD-04 P2-6).
+     */
+    readonly desired?: number;
+    /**
+     * Capability-probe result: maximum anisotropy the device supports.
+     * When absent the request passes through at the desired level and the
+     * renderer clamps to the device maximum at upload time.
+     */
+    readonly maxSupported?: number;
+    /** PRD-04 P2-6: quality tier supplying the default when `desired` is undefined (C-12 R9). */
+    readonly tier?: AuraQualityTier;
+    /** PRD-04 P2-6: C-12 contract alias of `maxSupported` — the device maximum. */
+    readonly deviceMax?: number;
+}
+export interface SamplerAnisotropyResolution {
+    readonly applied: number;
+    readonly capped: boolean;
+    readonly detail: string;
+}
+/**
+ * C3 capability-gated anisotropy for root material builders. Snaps the
+ * request down to a device-quantized step and, when the device capability
+ * is known, caps it instead of failing.
+ */
+export declare function resolveSamplerAnisotropy(request?: SamplerAnisotropyRequest): SamplerAnisotropyResolution;
+//# sourceMappingURL=Sampler.d.ts.map
+```
+
+### `./dist/SkinnedLitMaterial.d.ts`
+
+```ts
+import type { TexturedPBRTextureSlot } from "./TexturedPBRMaterial.js";
+import type { MaterialFeatureContext } from "./contracts/materialLobes.js";
+import { Material, type RenderState } from "./Material.js";
+import type { PhysicalFeatureSet } from "./materials/PhysicalMaterial.js";
+import { type PBRProceduralEnvironmentMapOptions, type PBRSurfaceDetailOptions } from "./PBRMaterial.js";
+import { TextureBinding } from "./TextureBinding.js";
+export interface SkinnedLitMaterialOptions extends PBRSurfaceDetailOptions {
+    readonly textureTexCoords?: Readonly<Partial<Record<TexturedPBRTextureSlot, number>>>;
+    readonly specularTexture?: TextureBinding;
+    readonly specularColorTexture?: TextureBinding;
+    readonly clearcoatRoughnessTexture?: TextureBinding;
+    readonly diffuseTransmissionTexture?: TextureBinding;
+    readonly diffuseTransmissionColorTexture?: TextureBinding;
+    readonly fog?: boolean;
+    readonly name?: string;
+    readonly color?: readonly [number, number, number, number];
+    readonly baseColor?: readonly [number, number, number, number];
+    readonly baseColorTexture?: TextureBinding;
+    readonly baseColorTextureOffset?: readonly [number, number];
+    readonly baseColorTextureScale?: readonly [number, number];
+    readonly baseColorTextureRotation?: number;
+    readonly normalTexture?: TextureBinding;
+    readonly normalScale?: number | readonly [number, number];
+    readonly normalMapType?: "tangent" | "object";
+    readonly metallicRoughnessTexture?: TextureBinding;
+    readonly occlusionTexture?: TextureBinding;
+    readonly occlusionStrength?: number;
+    readonly emissiveTexture?: TextureBinding;
+    readonly clearcoatTexture?: TextureBinding;
+    readonly clearcoatNormalTexture?: TextureBinding;
+    readonly clearcoatNormalScale?: number | readonly [number, number];
+    readonly sheenColorTexture?: TextureBinding;
+    readonly sheenRoughnessTexture?: TextureBinding;
+    readonly transmissionTexture?: TextureBinding;
+    readonly iridescenceTexture?: TextureBinding;
+    readonly iridescenceThicknessTexture?: TextureBinding;
+    readonly anisotropyTexture?: TextureBinding;
+    readonly volumeThicknessTexture?: TextureBinding;
+    readonly renderState?: Partial<RenderState>;
+    readonly metallic?: number;
+    readonly roughness?: number;
+    readonly environmentColor?: readonly [number, number, number];
+    readonly environmentIntensity?: number;
+    readonly proceduralEnvironmentMap?: PBRProceduralEnvironmentMapOptions;
+    readonly environmentMapTexture?: TextureBinding;
+    readonly environmentMapIntensity?: number;
+    readonly environmentMapSpecularIntensity?: number;
+    readonly environmentMapRotation?: number;
+    readonly environmentMapMipCount?: number;
+    readonly environmentBrdfLutTexture?: TextureBinding;
+    readonly emissiveColor?: readonly [number, number, number];
+    readonly emissiveStrength?: number;
+    readonly clearcoatFactor?: number;
+    readonly clearcoatRoughnessFactor?: number;
+    readonly transmissionFactor?: number;
+    readonly diffuseTransmissionFactor?: number;
+    readonly diffuseTransmissionColorFactor?: readonly [number, number, number];
+    readonly transmissionFallbackEnergy?: number;
+    readonly volumeThicknessFactor?: number;
+    readonly volumeAttenuationDistance?: number;
+    readonly volumeAttenuationColor?: readonly [number, number, number];
+    readonly ior?: number;
+    readonly specularFactor?: number;
+    readonly specularColorFactor?: readonly [number, number, number];
+    readonly sheenColorFactor?: readonly [number, number, number];
+    readonly sheenRoughnessFactor?: number;
+    readonly anisotropyStrength?: number;
+    readonly anisotropyRotation?: number;
+    readonly iridescenceFactor?: number;
+    readonly iridescenceIor?: number;
+    readonly iridescenceThicknessMinimum?: number;
+    readonly iridescenceThicknessMaximum?: number;
+    readonly dispersion?: number;
+    readonly keyLightDirection?: readonly [number, number, number];
+    readonly keyLightColor?: readonly [number, number, number];
+    readonly fillLightColor?: readonly [number, number, number];
+    readonly lightIntensity?: number;
+    readonly maxJoints?: number;
+    /**
+     * Use the eight-influence shader, reading a second `joints1`/`weights1` attribute
+     * set. Required for glTF meshes that ship `JOINTS_1`/`WEIGHTS_1`.
+     */
+    readonly extraInfluences?: boolean;
+}
+/**
+ * A lit, physically based material for meshes deformed by a skeleton. The geometry needs `position`,
+ * `normal`, `joints` and `weights` attributes; `extraInfluences: true` selects eight joints per vertex and
+ * also needs `joints1` and `weights1`. `maxJoints` (default 96, an integer from 1 to 1024) states the rig
+ * size the material is built for: above 96 its generated program reads the joint matrices from a data
+ * texture, otherwise from a uniform array. It is not compared with the joint count of a draw; the
+ * matrices come from the render item's `skinning`.
+ *
+ * @example
+ * ```ts
+ * import { SkinnedLitMaterial } from "@aura3d/engine/renderer";
+ *
+ * const skin = new SkinnedLitMaterial({ baseColor: [0.9, 0.7, 0.6, 1], roughness: 0.7, maxJoints: 64 });
+ * console.log(skin.maxJoints, skin.extraInfluences); // 64 false
+ * console.log(skin.requiredAttributes); // ["a_position", "a_normal", "a_joints", "a_weights"]
+ * ```
+ */
+export declare class SkinnedLitMaterial extends Material {
+    readonly maxJoints: number;
+    private readonly prd04Options;
+    readonly extraInfluences: boolean;
+    constructor(options?: SkinnedLitMaterialOptions);
+    /** C-03 `ProgramFeatureSource` (PRD-04 P3-1): generated-path features from this material's options. Pure — unread by the legacy path. */
+    programFeatures(ctx: MaterialFeatureContext): PhysicalFeatureSet;
+}
+//# sourceMappingURL=SkinnedLitMaterial.d.ts.map
+```
+
+### `./dist/Texture.d.ts`
+
+```ts
+import { type ExtendedColorTextureFormat } from "./textures/TextureFormatInfo.js";
+import { type TextureCompressedFormat } from "./textures/CompressedBlocks.js";
+export * from "./textures/CompressedBlocks.js";
+export type TextureFormat = "rgba8" | "rgba16f" | "rgba32f" | "r32f" | "depth24" | TextureCompressedFormat | ExtendedColorTextureFormat;
+export type TextureColorSpace = "linear" | "srgb";
+export type TexturePixelData = Uint8Array | Uint8ClampedArray | Uint16Array | Float32Array | Int8Array | Int16Array | Uint32Array | Int32Array;
+export type TextureDimension = "2d" | "cube" | "2d-array" | "3d";
+export type TextureCubeFace = "px" | "nx" | "py" | "ny" | "pz" | "nz";
+export type TextureUsage = "sampled" | "storage" | "render-attachment" | "copy-src" | "copy-dst";
+export interface TextureMipLevelDescriptor {
+    readonly width: number;
+    readonly height: number;
+    /** Volume depth for this mip; omitted for 2D images and array layers. */
+    readonly depth?: number;
+    readonly data: TexturePixelData;
+}
+export interface TextureMipLevel {
+    readonly width: number;
+    readonly height: number;
+    readonly depth?: number;
+    readonly data: TexturePixelData;
+}
+export interface TextureCubeFaceDescriptor {
+    readonly face: TextureCubeFace;
+    readonly mipLevels: readonly TextureMipLevelDescriptor[];
+}
+export interface TextureCubeFaceLevel {
+    readonly face: TextureCubeFace;
+    readonly mipLevels: readonly TextureMipLevel[];
+}
+export interface TextureDescriptor {
+    readonly width: number;
+    readonly height: number;
+    readonly dimension?: TextureDimension;
+    readonly format?: TextureFormat;
+    /** Native storage transfer. For rgba8-srgb this must be srgb. */
+    readonly colorSpace?: TextureColorSpace;
+    /** Data textures carry numeric channels and bypass all color conversion. */
+    readonly colorRole?: "color" | "data";
+    /** Source transfer of raw RGBA pixels. Defaults to the native storage transfer. */
+    readonly transfer?: TextureColorSpace;
+    /** Source D65 primaries. Display-P3 is converted to working sRGB before upload. */
+    readonly primaries?: "srgb" | "display-p3";
+    readonly label?: string;
+    readonly data?: TexturePixelData;
+    readonly mipLevels?: readonly TextureMipLevelDescriptor[];
+    readonly depthAttachment?: import("./DepthBinding.js").DepthAttachmentDescriptor;
+    readonly cubeFaces?: readonly TextureCubeFaceDescriptor[];
+    readonly source?: TexImageSource;
+    readonly fallbackCubeFaces?: readonly TextureCubeFaceDescriptor[];
+    readonly fallbackData?: Uint8Array | Uint8ClampedArray;
+    readonly fallbackMipLevels?: readonly TextureMipLevelDescriptor[];
+    /** C-18 (PR 0a): layer count when `dimension` is "2d-array" (morph textures). */
+    readonly layers?: number;
+    /** Volume depth. Required for 3D textures; it shrinks at each mip level. */
+    readonly depth?: number;
+    /** Allocated levels. Defaults to the supplied mip count, or one. */
+    readonly mipLevelCount?: number;
+    /** Intended GPU usages. Defaults to sampled + copy-dst, plus render-attachment for targets. */
+    readonly usage?: readonly TextureUsage[];
+    /**
+     * C-18 (PRD-06 T0.10a): mark a flat 2D data texture for repeated
+     * `update()`-driven re-uploads. Devices allocate immutable storage once
+     * (`texStorage2D`) and refresh it via `texSubImage2D`; non-dynamic textures
+     * keep the legacy `texImage2D` path.
+     *
+     * threejs-parity ST-03 (L4): `dynamic` may be combined with `source` for
+     * canvas/video textures — the source image is re-uploaded in place whenever
+     * `markNeedsUpdate()`/`needsUpdate` bumps `revision`.
+     */
+    readonly dynamic?: boolean;
+    /**
+     * threejs-parity ST-02 (L4): vertical flip applied to `source` uploads
+     * (three's `Texture.flipY`). WebGL2 applies it through
+     * `UNPACK_FLIP_Y_WEBGL`; WebGPU through `copyExternalImageToTexture`'s
+     * `flipY` option or the canvas readback path. Ignored for raw data,
+     * compressed, cube and depth textures (three applies flipY only to image
+     * uploads as well).
+     */
+    readonly flipY?: boolean;
+    /**
+     * threejs-parity ST-02 (L4): whether the device generates a full mip chain
+     * after uploading (three's `Texture.generateMipmaps`, default true).
+     * Source-backed textures honour it on every revision upload; flat data
+     * textures honour it on the initial upload.
+     */
+    readonly generateMipmaps?: boolean;
+    /**
+     * Render-target attachment created by a device's `createRenderTarget`. The
+     * GPU storage is allocated by the device (texStorage2D for cube faces), so
+     * cube attachments carry no `cubeFaces` and may use `depth24`.
+     */
+    readonly renderAttachment?: boolean;
+    /**
+     * MEM-1: When `false`, retain caller-supplied immutable CPU pixel/mip buffers
+     * by reference instead of cloning multi-megabyte `Uint8Array` mip chains.
+     * Defaults to `true` so callers that mutate input buffers after construction
+     * keep isolated snapshots.
+     */
+    readonly copyCpuData?: boolean;
+}
+export declare function currentTextureDisposeEpoch(): number;
+/** @internal Claim a device-created attachment once; ownership survives disposal and loss. */
+export declare function claimRenderTargetTextureOwner(texture: Texture, device: object): void;
+/** @internal Unclaimed CPU-authored textures can be uploaded by multiple devices. */
+export declare function getRenderTargetTextureOwner(texture: Texture): object | undefined;
+/**
+ * CPU-side description of a texture: its size, format (`"rgba8"` by default), colour space (`"linear"`
+ * by default) and pixels, given as `data`, `mipLevels`, `cubeFaces` or an image `source`. Pixel arrays
+ * are copied unless `copyCpuData` is false. The GPU copy is made by the device the first time a material
+ * samples the texture. `dispose()` releases the pixels and tells every device to free its copy.
+ *
+ * @example
+ * ```ts
+ * import { Texture } from "@aura3d/engine/renderer";
+ *
+ * const checker = new Texture({
+ *   width: 2, height: 2, colorSpace: "srgb", label: "checker",
+ *   data: new Uint8Array([255, 255, 255, 255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255, 255])
+ * });
+ * console.log(checker.format, checker.dimension, checker.byteLength); // "rgba8" "2d" 16
+ * checker.dispose();
+ * ```
+ */
+export declare class Texture {
+    readonly width: number;
+    readonly height: number;
+    readonly dimension: TextureDimension;
+    readonly depthAttachment?: import("./DepthBinding.js").DepthAttachmentDescriptor;
+    readonly format: TextureFormat;
+    readonly colorRole: "color" | "data";
+    readonly primaries: "srgb" | "display-p3";
+    private readonly sourceTransfer;
+    get transfer(): TextureColorSpace;
+    private _colorSpace;
+    get colorSpace(): TextureColorSpace;
+    set colorSpace(value: TextureColorSpace);
+    readonly label: string;
+    /** CPU content is released after disposal listeners have run. */
+    readonly data: TexturePixelData | null;
+    readonly mipLevels: readonly TextureMipLevel[];
+    readonly cubeFaces: readonly TextureCubeFaceLevel[];
+    /** Borrowed image source; the reference is released after disposal listeners run. */
+    readonly source: TexImageSource | null;
+    /** threejs-parity ST-02 (L4): see {@link TextureDescriptor.flipY}. */
+    flipY: boolean;
+    premultiplyAlpha: boolean;
+    /** Convert a private upload copy, preserving the source shared by other views. */
+    uploadPixels<T extends TexturePixelData>(pixels: T): T;
+    /** threejs-parity ST-02 (L4): see {@link TextureDescriptor.generateMipmaps}. */
+    generateMipmaps: boolean;
+    readonly fallbackData: Uint8Array | null;
+    readonly fallbackMipLevels: readonly TextureMipLevel[];
+    /** C-18: layer count for `2d-array` textures; 1 for 2d/cube. */
+    readonly layers: number;
+    readonly depth: number;
+    readonly mipLevelCount: number;
+    readonly usage: readonly TextureUsage[];
+    /** C-18 (T0.10a): true when constructed for `update()`-driven re-uploads. */
+    readonly dynamic: boolean;
+    disposed: boolean;
+    private readonly disposeListeners;
+    constructor(descriptor: TextureDescriptor);
+    /**
+     * Retire this texture and release its CPU content references after all
+     * synchronous disposal listeners run. Retained aliases remain caller-owned;
+     * dimensions and {@link byteLength} still describe the original layout.
+     */
+    dispose(): void;
+    /**
+     * MEM-1: Release retained CPU pixel/mip buffers after GPU upload when CPU
+     * readback or context-loss re-upload is not required, while keeping the
+     * texture live (`disposed === false`) and preserving layout metadata.
+     */
+    releaseCpuData(options?: {
+        readonly keepFallback?: boolean;
+    }): void;
+    /**
+     * MEM-1: Release decoded RGBA8 fallback buffers once native compressed GPU
+     * upload succeeds on a device that never needs software fallback upload.
+     */
+    releaseFallbackCpuData(): void;
+    /** Subscribe to resource disposal. Registering on a disposed texture fires immediately. */
+    onDispose(listener: () => void): () => void;
+    get byteLength(): number;
+    get fallbackByteLength(): number;
+    /** Bytes retained by CPU content references, including snapshots and borrowed update data. */
+    get cpuByteLength(): number;
+    get textureLevels(): readonly TextureMipLevel[];
+    get fallbackTextureLevels(): readonly TextureMipLevel[];
+    /** C-18 (PR 0a): content revision, incremented by `update`. */
+    revision: number;
+    private readonly mipOverrides;
+    private readonly mipEdits;
+    private readonly mipRevisions;
+    private fullContentRevision;
+    private contentMarkPending;
+    private uploadAcknowledgements;
+    private fallbackInvalid;
+    private fallbackReplacement;
+    /** True while a decoded fallback supplied by `replaceFallbackLevels` is current. */
+    get fallbackReplaced(): boolean;
+    /**
+     * Snapshot one decoded level per allocated mip, largest first. Signed RGTC
+     * and BC6H use RGBA16F. Other formats use RGBA8. Cube levels contain six
+     * consecutive faces in px, nx, py, ny, pz, nz order.
+     * Block edits invalidate this chain unless accompanied by decoded pixels.
+     */
+    replaceFallbackLevels(levels: readonly TextureMipLevelDescriptor[]): void;
+    private readonly compressionResults;
+    /** Current compressed or decoded storage, separately negotiated by each device. */
+    compressionInfo(device: object): {
+        readonly format: TextureFormat;
+        readonly bytes: number;
+    } | undefined;
+    /** @internal */
+    recordCompression(device: object, bytes?: number, decoded?: boolean): void;
+    /** Signed and HDR blocks require floating-point decoded samples. */
+    get fallbackFormat(): "rgba16f" | "rgba8";
+    private validateFallback;
+    private packFallbackFaces;
+    replaceFallbackFaces(faces: readonly TextureCubeFaceDescriptor[]): void;
+    private decodedEdit?;
+    /** @internal Older devices refresh the complete retained chain. */
+    private fallbackEditSince;
+    /** Latest contiguous layer edit, usable only when the device has all earlier edits. */
+    private readonly compressedEdits;
+    compressedRange(level: number, since: number): {
+        previous: number;
+        start: number;
+        count: number;
+    } | undefined;
+    /** @internal */
+    fallbackPatch(previous: number): {
+        width: number;
+        height: number;
+        data: Uint8Array<ArrayBufferLike> | Float32Array<ArrayBufferLike> | Uint32Array<ArrayBufferLike> | Int32Array<ArrayBufferLike> | Uint16Array<ArrayBufferLike> | Uint8ClampedArray<ArrayBufferLike> | Int8Array<ArrayBufferLike> | Int16Array<ArrayBufferLike>;
+        revision: number;
+        level: number;
+        start: number;
+        count: number;
+        face?: TextureCubeFace;
+    } | undefined;
+    /** Current full-subresource data, or null if it has no CPU content or is disposed. */
+    getMipLevel(level: number, face?: TextureCubeFace): TextureMipLevel | null;
+    getMipRevision(level: number, face?: TextureCubeFace): number;
+    /** @internal Null means this device needs a complete mip upload. */
+    getMipPatches(level: number, previous: number, face?: TextureCubeFace): {
+        data: TexturePixelData;
+        x: number;
+        y: number;
+        z: number;
+        width: number;
+        height: number;
+        depth: number;
+    }[] | null;
+    /**
+     * Replace one complete mip (and one cube face where applicable), or merge a
+     * bounded rectangle or volume into a complete, CPU-authoritative retained mip. Such a
+     * mip must not have GPU-only writes. Inputs are snapshotted; other mips are
+     * neither modified nor regenerated.
+     */
+    updateMip(level: number, data: TexturePixelData, options?: TextureMipUpdateOptions): void;
+    /** Replace complete array layers atomically. Only the listed slices become dirty. */
+    updateLayers(layers: readonly {
+        readonly layer: number;
+        readonly data: TexturePixelData;
+    }[], level?: number): void;
+    private mipKey;
+    /**
+     * threejs-parity ST-02/ST-03 (L4): dirty flag mirroring three's
+     * `Texture.needsUpdate`. Consecutive `true` writes coalesce until the dirty
+     * flag is cleared or another explicit edit is recorded.
+     * A pending mip or metadata edit does not subsume a full-content mark:
+     * retained bytes can also have changed in place.
+     * Acknowledgement never consumes the revisions used by other devices.
+     */
+    private _needsUpdate;
+    get needsUpdate(): boolean;
+    set needsUpdate(value: boolean);
+    /**
+     * @internal Allow marks during an upload to create a new revision. If the
+     * attempt fails, the returned callback restores its original dirty state
+     * unless a newer edit or another device's acknowledgement superseded it.
+     */
+    beginUploadAttempt(): () => void;
+    /**
+     * Mark the texture's content changed for the next upload. Consecutive marks
+     * are idempotent until the dirty flag is cleared or a distinct edit is recorded.
+     */
+    markNeedsUpdate(): void;
+    /** Recreate the upload interpretation without changing retained pixel bytes. */
+    markMetadataNeedsUpdate(): void;
+    /** Record a distinct source frame even when an earlier frame is still dirty. */
+    recordContentChange(): void;
+    /**
+     * threejs-parity ST-03 (L4): optional source-driven poll for live sources
+     * (video textures). Devices call it before comparing `revision` on the
+     * cached handle, letting a source mark `needsUpdate` when a new frame is
+     * ready — per-frame video upload without an app-level driver.
+     */
+    pollContentRevision?: () => void;
+    private sourceCosts?;
+    /** Cumulative RGBA8 source work across devices. Readbacks include mip pixels,
+     * exclude row padding, and are zero for native copies. Mips exclude level 0. */
+    get sourceUploadCosts(): {
+        readbackCount: number;
+        readbackBytes: number;
+        generatedMipLevels: number;
+        generatedMipBytes: number;
+    };
+    /** @internal Record source work independently of GPU residency and upload padding. */
+    recordSourceWork(readbackBytes: number, generatedMipLevels: number, generatedMipBytes: number): void;
+    /** @internal A producer-owned native texture has no uploadable CPU storage. */
+    readonly borrowedWebGPU?: boolean;
+    /** @internal Called only after a device has committed the current revision. */
+    onSourceUploaded?: () => void;
+    acknowledgeUpload(): void;
+    /**
+     * C-18: the pending sub-region recorded by the last `update`. Consumed by the
+     * device's texture upload path and cleared after the re-upload is issued.
+     */
+    pendingUpdateRegion: TextureUpdateRegion | null;
+    /**
+     * C-18 (PRD-06 §7.3): replace pixel content in place and bump `revision`.
+     *
+     * For 2D/array updates the caller keeps ownership of `data` — it is stored by
+     * reference, unlike the constructor. The device observes the revision to
+     * decide whether to re-upload; `webgl2/TextureUpload.ts` re-uploads with
+     * `texSubImage2D`/`texSubImage3D` rather than reallocating. Compressed and
+     * 2D mip-mapped textures cannot be updated this way and throw. 3D updates
+     * instead delegate to `updateMip(0, ...)`, including its snapshot, retained
+     * content and CPU-authority requirements for regions.
+     */
+    update(data: TexturePixelData, region?: TextureUpdateRegion | NonNullable<TextureMipUpdateOptions["region"]>): void;
+}
+export interface TextureMipUpdateOptions {
+    readonly layer?: number;
+    readonly layerCount?: number;
+    /** Matching decoded pixels for the same subresource, preserving other decoded levels. */
+    readonly fallbackData?: Uint8Array | Uint16Array;
+    readonly face?: TextureCubeFace;
+    /** Tightly packed texels, x fastest, then rows (y), then depth slices (z). */
+    readonly region?: TextureUpdateRegion | {
+        readonly x: number;
+        readonly y: number;
+        readonly z: number;
+        readonly width: number;
+        readonly height: number;
+        readonly depth: number;
+        readonly layer?: never;
+    };
+}
+export interface TextureUpdateRegion {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+    /** Layer index for `2d-array` textures (texSubImage3D). */
+    readonly layer?: number;
+}
+export declare function bytesPerPixel(format: TextureFormat): number;
+/**
+ * Floating-point colour formats.
+ *
+ * These are not guaranteed mipmap- or linear-filterable in WebGL2 without
+ * `OES_texture_float_linear`, so callers must not call `generateMipmap` on them.
+ */
+export declare function isFloatColorTextureFormat(format: TextureFormat): boolean;
+//# sourceMappingURL=Texture.d.ts.map
+```
+
+### `./dist/textures/CompressedBlocks.d.ts`
+
+```ts
+declare const astcSizes: readonly ["4x4", "5x4", "5x5", "6x5", "6x6", "8x5", "8x6", "8x8", "10x5", "10x6", "10x8", "10x10", "12x10", "12x12"];
+export type TextureCompressedFormat = "bc1-rgb-unorm" | "bc1-rgba-unorm" | "bc2-rgba-unorm" | "bc3-rgba-unorm" | "bc4-r-unorm" | "bc4-r-snorm" | "bc5-rg-unorm" | "bc5-rg-snorm" | "bc6h-rgb-ufloat" | "bc6h-rgb-float" | "bc7-rgba-unorm" | "etc2-rgba8unorm" | "etc2-rgb8unorm" | `astc-${typeof astcSizes[number]}-rgba-unorm` | `pvrtc-${2 | 4}bpp-${"rgb" | "rgba"}-unorm`;
+interface Block {
+    readonly width: number;
+    readonly height: number;
+    readonly bytes: number;
+    readonly minBlocks: number;
+    readonly astcIndex?: number;
+}
+export declare function isCompressedTextureFormat(format: string): format is TextureCompressedFormat;
+export declare function compressedBlockDescriptor(format: TextureCompressedFormat): Block;
+export declare function compressedBlockByteLength(format: TextureCompressedFormat): number;
+export declare function compressedLayout(width: number, height: number, format: TextureCompressedFormat): {
+    width: number;
+    height: number;
+    bytesPerRow: number;
+    rowsPerImage: number;
+    byteLength: number;
+};
+export declare function compressedTextureByteLength(width: number, height: number, format: TextureCompressedFormat): number;
+export {};
+//# sourceMappingURL=CompressedBlocks.d.ts.map
+```
+
+### `./dist/TextureBinding.d.ts`
+
+```ts
+import { Sampler } from "./Sampler.js";
+import { Texture, type TextureColorSpace, type TextureDimension } from "./Texture.js";
+declare const TEXTURE_BINDING_BRAND: unique symbol;
+export interface TextureBindingDescriptor {
+    readonly name: string;
+    readonly texture?: Texture | null;
+    readonly sampler?: Sampler;
+    readonly required?: boolean;
+    readonly ready?: boolean;
+    readonly expectedColorSpace?: TextureColorSpace;
+    readonly expectedDimension?: TextureDimension;
+    readonly transform?: TextureTransformDescriptor;
+}
+export interface TextureTransformDescriptor {
+    readonly offset?: readonly [number, number];
+    readonly scale?: readonly [number, number];
+    readonly rotation?: number;
+}
+export interface TextureBindingValidation {
+    readonly ok: boolean;
+    readonly diagnostics: readonly string[];
+    readonly warnings: readonly string[];
+}
+/**
+ * A texture together with how it is sampled: the uniform `name` it binds to, a `Sampler` (linear and
+ * clamped by default) and a UV transform. It is immutable; to change a setting, build a new binding.
+ * `validate()` reports a missing required texture, a disposed texture or a colour-space or dimension
+ * mismatch without throwing. `transformUV` applies scale, then rotation, then offset.
+ *
+ * @example
+ * ```ts
+ * import { PBRMaterial, Sampler, TextureBinding } from "@aura3d/engine/renderer";
+ * import type { Texture } from "@aura3d/engine/renderer";
+ *
+ * function withBump(bump: Texture): PBRMaterial {
+ *   const tiled = new Sampler({ addressU: "repeat", addressV: "repeat" });
+ *   const binding = new TextureBinding({ name: "u_bumpTexture", texture: bump, sampler: tiled, transform: { scale: [4, 4] } });
+ *   console.log(binding.validate().ok, binding.transformUV([0.25, 0.5])); // true [1, 2]
+ *   return new PBRMaterial({ bumpTexture: binding, bumpFactor: 0.5 });
+ * }
+ * ```
+ */
+export declare class TextureBinding {
+    readonly [TEXTURE_BINDING_BRAND] = true;
+    readonly name: string;
+    readonly texture: Texture | null;
+    readonly sampler: Sampler;
+    readonly required: boolean;
+    readonly ready: boolean;
+    readonly expectedColorSpace?: TextureColorSpace;
+    readonly expectedDimension?: TextureDimension;
+    readonly offset: readonly [number, number];
+    readonly scale: readonly [number, number];
+    readonly rotation: number;
+    constructor(descriptor: TextureBindingDescriptor);
+    validate(): TextureBindingValidation;
+    transformUV(uv: readonly [number, number]): readonly [number, number];
+}
+/**
+ * Recognizes texture bindings across duplicated package instances.
+ *
+ * The compatibility `@aura3d/engine` package contains a finalized copy of the
+ * renderer, while modular consumers can create render resources through the
+ * standalone `@aura3d/assets` package. `instanceof` is false across those two
+ * module instances even though both objects implement the same public
+ * contract. A global symbol keeps the public packages interoperable without
+ * weakening validation to arbitrary duck typing.
+ */
+export declare function isTextureBinding(value: unknown): value is TextureBinding;
+export {};
+//# sourceMappingURL=TextureBinding.d.ts.map
+```
+
+### `./dist/TexturedPBRMaterial.d.ts`
+
+```ts
+import type { ExtensionScalarAtlas } from "./ExtensionScalarAtlas.js";
+import type { MaterialFeatureContext } from "./contracts/materialLobes.js";
+import type { PhysicalFeatureSet } from "./materials/PhysicalMaterial.js";
+import { Material, type RenderState } from "./Material.js";
+import { Sampler } from "./Sampler.js";
+import { Texture } from "./Texture.js";
+import { TextureBinding } from "./TextureBinding.js";
+export type TexturedPBRTextureSlot = "baseColor" | "diffuseRoughness" | "bump" | "normal" | "metallicRoughness" | "occlusion" | "emissive" | "clearcoat" | "clearcoatRoughness" | "clearcoatNormal" | "transmission" | "diffuseTransmission" | "diffuseTransmissionColor" | "volumeThickness" | "specular" | "specularColor" | "sheenColor" | "sheenRoughness" | "anisotropy" | "iridescence" | "iridescenceThickness";
+export type ExtensionScalarAtlasBinding = ExtensionScalarAtlas;
+export interface TexturedPBRMaterialOptions {
+    /** Multiply by geometry RGBA independently of instance tint. Auto uses compatible color attributes. */
+    readonly vertexColors?: "auto" | "on" | "off";
+    readonly characterSurface?: import("./materials/CharacterSurface.js").CharacterSurface;
+    readonly extensionScalarAtlas?: ExtensionScalarAtlasBinding;
+    readonly name?: string;
+    /**
+     * PRD-04 P2-8 (A3D_QR_MATERIALS, set by compiler/textures.ts): emit wrap code 3.0 for
+     * non-atlas texture slots so WebGL2 hardware samplers handle wrap natively. Honoured only
+     * when the registered legacy textured shader carries the Q-01-2 `mode > 2.5` passthrough
+     * (PRD 01's `a3dTexturedPbrWrapCoordinate` patch); otherwise it is ignored and
+     * `hardwareWrapPending` reports `hardware-wrap-pending` via `inspectMaterials().warnings`.
+     */
+    readonly hardwareWrap?: boolean;
+    readonly baseColor?: readonly [number, number, number, number];
+    readonly renderState?: Partial<RenderState>;
+    readonly fog?: boolean;
+    readonly metallic?: number;
+    readonly roughness?: number;
+    readonly environmentColor?: readonly [number, number, number];
+    readonly environmentIntensity?: number;
+    readonly envMapIntensity?: number;
+    readonly proceduralEnvironmentMap?: TexturedPBRProceduralEnvironmentMapOptions;
+    readonly environmentMapTexture?: TextureBinding;
+    readonly environmentMapIntensity?: number;
+    readonly environmentMapSpecularIntensity?: number;
+    readonly materialEnvironmentSpecularScale?: number;
+    readonly environmentMapRotation?: number;
+    readonly environmentMapMipCount?: number;
+    readonly environmentBrdfLutTexture?: TextureBinding;
+    readonly emissiveColor?: readonly [number, number, number];
+    readonly emissiveStrength?: number;
+    readonly textureTexCoords?: Readonly<Partial<Record<TexturedPBRTextureSlot, number>>>;
+    readonly diffuseRoughness?: number;
+    readonly retroreflection?: number;
+    readonly diffuseRoughnessTexture?: Texture;
+    readonly diffuseRoughnessSampler?: Sampler;
+    readonly diffuseRoughnessTextureTransform?: {
+        readonly offset?: readonly [number, number];
+        readonly scale?: readonly [number, number];
+        readonly rotation?: number;
+    };
+    readonly bumpFactor?: number;
+    readonly bumpTexture?: Texture;
+    readonly bumpSampler?: Sampler;
+    readonly bumpTextureTransform?: {
+        readonly offset?: readonly [number, number];
+        readonly scale?: readonly [number, number];
+        readonly rotation?: number;
+    };
+    readonly baseColorTexture?: Texture;
+    readonly baseColorSampler?: Sampler;
+    readonly baseColorTextureTransform?: {
+        readonly offset?: readonly [number, number];
+        readonly scale?: readonly [number, number];
+        readonly rotation?: number;
+    };
+    readonly normalTexture?: Texture;
+    readonly normalSampler?: Sampler;
+    readonly normalTextureTransform?: {
+        readonly offset?: readonly [number, number];
+        readonly scale?: readonly [number, number];
+        readonly rotation?: number;
+    };
+    readonly normalScale?: number | readonly [number, number];
+    readonly normalMapType?: "tangent" | "object";
+    readonly metallicRoughnessTexture?: Texture;
+    readonly metallicRoughnessSampler?: Sampler;
+    readonly metallicRoughnessTextureTransform?: {
+        readonly offset?: readonly [number, number];
+        readonly scale?: readonly [number, number];
+        readonly rotation?: number;
+    };
+    readonly occlusionTexture?: Texture;
+    readonly occlusionSampler?: Sampler;
+    readonly occlusionTextureTransform?: {
+        readonly offset?: readonly [number, number];
+        readonly scale?: readonly [number, number];
+        readonly rotation?: number;
+    };
+    readonly occlusionStrength?: number;
+    readonly emissiveTexture?: Texture;
+    readonly emissiveSampler?: Sampler;
+    readonly emissiveTextureTransform?: {
+        readonly offset?: readonly [number, number];
+        readonly scale?: readonly [number, number];
+        readonly rotation?: number;
+    };
+    readonly clearcoatFactor?: number;
+    readonly clearcoatTexture?: Texture;
+    readonly clearcoatSampler?: Sampler;
+    readonly clearcoatTextureTransform?: {
+        readonly offset?: readonly [number, number];
+        readonly scale?: readonly [number, number];
+        readonly rotation?: number;
+    };
+    readonly clearcoatRoughnessFactor?: number;
+    readonly clearcoatRoughnessTexture?: Texture;
+    readonly clearcoatRoughnessSampler?: Sampler;
+    readonly clearcoatRoughnessTextureTransform?: {
+        readonly offset?: readonly [number, number];
+        readonly scale?: readonly [number, number];
+        readonly rotation?: number;
+    };
+    readonly clearcoatNormalTexture?: Texture;
+    readonly clearcoatNormalSampler?: Sampler;
+    readonly clearcoatNormalTextureTransform?: {
+        readonly offset?: readonly [number, number];
+        readonly scale?: readonly [number, number];
+        readonly rotation?: number;
+    };
+    readonly clearcoatNormalScale?: number | readonly [number, number];
+    readonly transmissionFactor?: number;
+    readonly transmissionTexture?: Texture;
+    readonly transmissionSampler?: Sampler;
+    readonly transmissionTextureTransform?: {
+        readonly offset?: readonly [number, number];
+        readonly scale?: readonly [number, number];
+        readonly rotation?: number;
+    };
+    readonly transmissionFallbackEnergy?: number;
+    readonly diffuseTransmissionFactor?: number;
+    readonly diffuseTransmissionTexture?: Texture;
+    readonly diffuseTransmissionSampler?: Sampler;
+    readonly diffuseTransmissionTextureTransform?: {
+        readonly offset?: readonly [number, number];
+        readonly scale?: readonly [number, number];
+        readonly rotation?: number;
+    };
+    readonly diffuseTransmissionColorFactor?: readonly [number, number, number];
+    readonly diffuseTransmissionColorTexture?: Texture;
+    readonly diffuseTransmissionColorSampler?: Sampler;
+    readonly diffuseTransmissionColorTextureTransform?: {
+        readonly offset?: readonly [number, number];
+        readonly scale?: readonly [number, number];
+        readonly rotation?: number;
+    };
+    readonly volumeThicknessFactor?: number;
+    readonly volumeThicknessTexture?: Texture;
+    readonly volumeThicknessSampler?: Sampler;
+    readonly volumeThicknessTextureTransform?: {
+        readonly offset?: readonly [number, number];
+        readonly scale?: readonly [number, number];
+        readonly rotation?: number;
+    };
+    readonly volumeAttenuationDistance?: number;
+    readonly volumeAttenuationColor?: readonly [number, number, number];
+    readonly transmissionParallaxStrength?: number;
+    readonly transmissionParallaxBoxMin?: readonly [number, number, number];
+    readonly transmissionParallaxBoxMax?: readonly [number, number, number];
+    readonly transmissionBounceCount?: number;
+    readonly transmissionCausticStrength?: number;
+    readonly transmissionBackdropTexture?: TextureBinding;
+    readonly transmissionBackdropStrength?: number;
+    readonly transmissionBackdropResolution?: readonly [number, number];
+    readonly transmissionBackdropMipCount?: number;
+    readonly transmissionBackdropRefractionScale?: number;
+    readonly ior?: number;
+    readonly specularFactor?: number;
+    readonly specularTexture?: Texture;
+    readonly specularSampler?: Sampler;
+    readonly specularTextureTransform?: {
+        readonly offset?: readonly [number, number];
+        readonly scale?: readonly [number, number];
+        readonly rotation?: number;
+    };
+    readonly specularColorFactor?: readonly [number, number, number];
+    readonly specularColorTexture?: Texture;
+    readonly specularColorSampler?: Sampler;
+    readonly specularColorTextureTransform?: {
+        readonly offset?: readonly [number, number];
+        readonly scale?: readonly [number, number];
+        readonly rotation?: number;
+    };
+    readonly sheenColorFactor?: readonly [number, number, number];
+    readonly sheenColorTexture?: Texture;
+    readonly sheenColorSampler?: Sampler;
+    readonly sheenColorTextureTransform?: {
+        readonly offset?: readonly [number, number];
+        readonly scale?: readonly [number, number];
+        readonly rotation?: number;
+    };
+    readonly sheenRoughnessFactor?: number;
+    readonly sheenRoughnessTexture?: Texture;
+    readonly sheenRoughnessSampler?: Sampler;
+    readonly sheenRoughnessTextureTransform?: {
+        readonly offset?: readonly [number, number];
+        readonly scale?: readonly [number, number];
+        readonly rotation?: number;
+    };
+    readonly anisotropyStrength?: number;
+    readonly anisotropyRotation?: number;
+    readonly anisotropyTexture?: Texture;
+    readonly anisotropySampler?: Sampler;
+    readonly anisotropyTextureTransform?: {
+        readonly offset?: readonly [number, number];
+        readonly scale?: readonly [number, number];
+        readonly rotation?: number;
+    };
+    readonly iridescenceFactor?: number;
+    readonly iridescenceTexture?: Texture;
+    readonly iridescenceSampler?: Sampler;
+    readonly iridescenceTextureTransform?: {
+        readonly offset?: readonly [number, number];
+        readonly scale?: readonly [number, number];
+        readonly rotation?: number;
+    };
+    readonly iridescenceIor?: number;
+    readonly iridescenceThicknessMinimum?: number;
+    readonly iridescenceThicknessMaximum?: number;
+    readonly iridescenceThicknessTexture?: Texture;
+    readonly iridescenceThicknessSampler?: Sampler;
+    readonly iridescenceThicknessTextureTransform?: {
+        readonly offset?: readonly [number, number];
+        readonly scale?: readonly [number, number];
+        readonly rotation?: number;
+    };
+    readonly dispersion?: number;
+}
+export interface TexturedPBRProceduralEnvironmentMapOptions {
+    readonly skyColor: readonly [number, number, number];
+    readonly horizonColor: readonly [number, number, number];
+    readonly groundColor: readonly [number, number, number];
+    readonly specularColor: readonly [number, number, number];
+    readonly intensity: number;
+    readonly specularIntensity: number;
+}
+export declare function texturedPbrShaderActiveTextureSlots(shaderVariant?: string): readonly TexturedPBRTextureSlot[];
+export declare function isTexturedPbrTextureSlotShaderActive(slot: TexturedPBRTextureSlot, shaderVariant?: string): boolean;
+/**
+ * A physically based material with texture maps: base colour, normal, metallic-roughness, occlusion and
+ * emissive, plus maps for the glTF extension terms. Each map is a `Texture` with an optional `Sampler`
+ * and UV transform. The geometry needs `position`, `normal` and `uv` attributes, and `tangent` as well
+ * when a normal or clearcoat-normal map is set. The material does not own its textures.
+ *
+ * @example
+ * ```ts
+ * import { Geometry, Texture, TexturedPBRMaterial } from "@aura3d/engine/renderer";
+ *
+ * const checker = new Texture({
+ *   width: 2, height: 2, colorSpace: "srgb",
+ *   data: new Uint8Array([255, 255, 255, 255, 40, 40, 40, 255, 40, 40, 40, 255, 255, 255, 255, 255])
+ * });
+ * const material = new TexturedPBRMaterial({ baseColorTexture: checker, roughness: 0.8 });
+ * const item = { geometry: Geometry.box(), material };
+ * console.log(item.material.requiredAttributes); // ["a_position", "a_normal", "a_uv"]
+ * ```
+ */
+export declare class TexturedPBRMaterial extends Material {
+    /** PRD-04 P2-8: `hardwareWrap` was requested but the legacy shader lacks the Q-01-2 passthrough. */
+    readonly hardwareWrapPending: boolean;
+    readonly requiresGeneratedLobes: boolean;
+    private readonly prd04Options;
+    get vertexColors(): "auto" | "on" | "off";
+    set vertexColors(mode: "auto" | "on" | "off");
+    constructor(options?: TexturedPBRMaterialOptions);
+    /**
+     * C-03 `ProgramFeatureSource` (PRD-04 P3-1): the generated-path program
+     * features for this material, derived from the constructor options.
+     * Pure — the legacy shader path never reads it.
+     */
+    programFeatures(ctx: MaterialFeatureContext): PhysicalFeatureSet;
+}
+/**
+ * Test hook (PRD-04 P2-8): substitute the legacy-shader-source probe with a stub source
+ * (with or without the `mode > 2.5` passthrough line). `null` restores the real library.
+ */
+export declare function setTexturedPbrHardwareWrapProbeForTest(provider: (() => string) | null): void;
+//# sourceMappingURL=TexturedPBRMaterial.d.ts.map
+```
+
+### `./dist/TexturedUnlitMaterial.d.ts`
+
+```ts
+import { Material, type RenderState } from "./Material.js";
+import { Sampler } from "./Sampler.js";
+import { Texture } from "./Texture.js";
+export interface TexturedUnlitMaterialOptions {
+    readonly fog?: boolean;
+    readonly name?: string;
+    readonly texture: Texture;
+    readonly texCoord?: number;
+    readonly sampler?: Sampler;
+    readonly textureTransform?: {
+        readonly offset?: readonly [number, number];
+        readonly scale?: readonly [number, number];
+        readonly rotation?: number;
+    };
+    readonly color?: readonly [number, number, number, number];
+    readonly renderState?: Partial<RenderState>;
+}
+/**
+ * An unlit material that multiplies one texture by `color` (white by default). The geometry must have
+ * `position` and `uv` attributes. `sampler` defaults to linear filtering clamped at the edges, and
+ * `textureTransform` offsets, scales and rotates the UVs. The material does not own the texture: dispose
+ * it yourself.
+ *
+ * @example
+ * ```ts
+ * import { createRenderTarget, Geometry, TexturedUnlitMaterial } from "@aura3d/engine/renderer";
+ * import type { Renderer } from "@aura3d/engine/renderer";
+ *
+ * function createScreen(renderer: Renderer) {
+ *   const feed = createRenderTarget(renderer, { width: 512, height: 512 });
+ *   const material = new TexturedUnlitMaterial({ texture: feed.colorTexture, textureTransform: { scale: [1, -1] } });
+ *   return { feed, item: { geometry: Geometry.box(), material } };
+ * }
+ * ```
+ */
+export declare class TexturedUnlitMaterial extends Material {
+    constructor(options: TexturedUnlitMaterialOptions);
+}
+//# sourceMappingURL=TexturedUnlitMaterial.d.ts.map
+```
+
+### `./dist/UnlitMaterial.d.ts`
+
+```ts
+import { Material, type RenderState } from "./Material.js";
+import type { TextureBinding } from "./TextureBinding.js";
+export interface UnlitMaterialOptions {
+    readonly fog?: boolean;
+    readonly name?: string;
+    readonly color?: readonly [number, number, number, number];
+    /**
+     * Point size in *CSS* pixels for `points` geometry (three's
+     * `PointsMaterial.size`). The L6 compiler folds devicePixelRatio into this
+     * before draw; no upper bound is imposed here — WebGL clamps to the device's
+     * `ALIASED_POINT_SIZE_RANGE` (three.js behaves the same way).
+     */
+    readonly pointSize?: number;
+    readonly pointMaxScreen?: number;
+    /**
+     * three.js `PointsMaterial.sizeAttenuation` (SG-07): when true the generated
+     * program divides the (device-pixel) point size by view depth so distant
+     * points shrink. Consumed by the `prd15.parityPoints` ShaderFeature — on the
+     * legacy lean shader it is ignored.
+     */
+    readonly sizeAttenuation?: boolean;
+    /**
+     * three.js `PointsMaterial.map` (SG-07): sampled at `gl_PointCoord` on the
+     * generated path via `prd15.parityPoints`. Stored under `u_pointMap` so it
+     * does not collide with the mesh `u_baseColorMap` (which samples `v_uv`).
+     */
+    readonly map?: TextureBinding;
+    /**
+     * three.js `Material.alphaTest` (SG-07/SG-08): >0 selects the generated
+     * `ALPHA_MASK` path (`u_alphaCutoff` discards below the threshold).
+     */
+    readonly alphaTest?: number;
+    /** Geometry carries `a_color`; the generated path multiplies `a3dBaseColor`. */
+    readonly vertexColors?: boolean;
+    /**
+     * SG-08 marker: this unlit material drives a billboard sprite quad. Selects
+     * the `prd15.paritySprite` ShaderFeature (camera-facing `gl_Position`
+     * rebuild, anchor + rotation + size attenuation).
+     */
+    readonly spriteMode?: boolean;
+    /** Sprite anchor in [0,1]² (three's `Sprite.center`); default [0.5, 0.5]. */
+    readonly spriteCenter?: readonly [number, number];
+    /** Sprite rotation in radians (three's `SpriteMaterial.rotation`). */
+    readonly spriteRotation?: number;
+    /** three's `Sprite.sizeAttenuation` (default true). */
+    readonly spriteSizeAttenuation?: boolean;
+    readonly roundPoints?: boolean;
+    readonly renderState?: Partial<RenderState>;
+}
+/**
+ * A material that outputs its colour with no lighting, for helpers, overlays, points and sprites. `color`
+ * is RGBA in 0..1 (white by default) and can be reassigned; a channel outside that range throws.
+ * `pointSize` (default 7, CSS pixels) applies to geometry with the `"points"` topology. It needs only the
+ * position attribute, so it works with any geometry.
+ *
+ * @example
+ * ```ts
+ * import { Geometry, UnlitMaterial } from "@aura3d/engine/renderer";
+ *
+ * const material = new UnlitMaterial({ color: [1, 0.4, 0.1, 1] });
+ * const item = { geometry: Geometry.cube(1), material };
+ * material.color = [0.1, 0.6, 1, 1]; // takes effect on the next frame
+ * console.log(item.material.color); // [0.1, 0.6, 1, 1]
+ * ```
+ */
+export declare class UnlitMaterial extends Material {
+    constructor(options?: UnlitMaterialOptions);
+    set color(value: readonly [number, number, number, number]);
+    get color(): readonly [number, number, number, number];
+    /**
+     * SG-07: `pointSize` is finite-positive with no fixed upper bound — the GL
+     * implementation clamps to `ALIASED_POINT_SIZE_RANGE` at draw time, matching
+     * three.js behaviour on oversized points.
+     */
+    set pointSize(value: number);
+    get pointSize(): number;
+    /** L6: per-frame device-pixel-ratio fold for point size (compiler-owned). */
+    set pointSizeAttenuation(enabled: boolean);
+}
+//# sourceMappingURL=UnlitMaterial.d.ts.map
+```
+
+### `./dist/VertexBuffer.d.ts`
+
+```ts
+import { type BufferUsageHint, type RenderBuffer, type RenderDevice } from "./RenderDevice.js";
+import { type VertexAttributeSemantic, VertexFormat } from "./VertexFormat.js";
+import type { Bounds3 } from "./Geometry.js";
+/** Caller owns the WebGL handle, updates its contents and supplies matching local bounds.
+ * After context loss construct a fresh view with a new handle and device generation. */
+export interface BorrowedWebGLVertexStream {
+    readonly device: RenderDevice;
+    readonly handle: WebGLBuffer;
+    readonly generation: number;
+    readonly bounds: Bounds3;
+}
+/**
+ * CPU-side vertex data in one `VertexFormat`, with room for `vertexCount` vertices, all zero at first.
+ * `setAttribute` writes one attribute of one vertex and marks those bytes changed; `upload(device)`
+ * creates the GPU buffer on first use and afterwards sends only the changed range. Each device gets its
+ * own GPU buffer. `dispose()` frees them on every device; reading or writing afterwards throws.
+ *
+ * @example
+ * ```ts
+ * import { Geometry, IndexBuffer, VertexBuffer, VertexFormat } from "@aura3d/engine/renderer";
+ *
+ * const vertices = new VertexBuffer(VertexFormat.P3N3, 3);
+ * const corners = [[0, 0, 0], [1, 0, 0], [0, 1, 0]];
+ * corners.forEach((corner, index) => {
+ *   vertices.setAttribute(index, "position", corner);
+ *   vertices.setAttribute(index, "normal", [0, 0, 1]);
+ * });
+ * const triangle = new Geometry(vertices, new IndexBuffer([0, 1, 2], 3));
+ * console.log(vertices.byteLength, triangle.bounds.max); // 72 [1, 1, 0]
+ * ```
+ */
+export declare class VertexBuffer {
+    #private;
+    readonly format: VertexFormat;
+    readonly vertexCount: number;
+    /** Format stream stored here; `vertexCount` is the record count for this slot. */
+    readonly bufferSlot: number;
+    readonly borrowedBounds?: Bounds3;
+    readonly ownership: "owned" | "borrowed";
+    private readonly allocationBytes;
+    readonly data: ArrayBuffer;
+    /** Legacy float view over complete 4-byte words. Use attribute access for typed layouts. */
+    readonly floats: Float32Array;
+    private readonly view;
+    private readonly streamStride;
+    private readonly deviceBuffers;
+    private readonly retiringBuffers;
+    private readonly retiringInFlight;
+    private readonly uploadsInFlight;
+    /** The most recently uploaded buffer, retained for the existing accessor. */
+    private gpuBuffer;
+    private gpuDevice;
+    private dirtyStart;
+    private dirtyEnd;
+    private mutationRevision;
+    private closed;
+    private disposing;
+    private disposalComplete;
+    /**
+     * How often this buffer's bytes are expected to change. It is passed to the device when the buffer is
+     * next allocated there; a buffer already on a device keeps the allocation it has.
+     */
+    usageHint?: BufferUsageHint;
+    constructor(format: VertexFormat, vertexCount: number, 
+    /** Format stream stored here; `vertexCount` is the record count for this slot. */
+    bufferSlot?: number, borrowed?: BorrowedWebGLVertexStream);
+    get byteLength(): number;
+    /** Changes when CPU bytes are written or an externally written range is marked dirty. */
+    get revision(): number;
+    get uploadedBuffer(): RenderBuffer | null;
+    /** True only after all device allocations have been retired. */
+    get disposed(): boolean;
+    /** Monotonic even if an upload fails before producing a RenderBuffer. */
+    get hasAttemptedUpload(): boolean;
+    setAttribute(vertexIndex: number, semantic: VertexAttributeSemantic, values: readonly number[]): void;
+    getAttribute(vertexIndex: number, semantic: VertexAttributeSemantic): readonly number[];
+    /** Return the shader-visible numeric values while preserving raw getAttribute semantics. */
+    getDecodedAttribute(vertexIndex: number, semantic: VertexAttributeSemantic): readonly number[];
+    /**
+     * Accumulate the decoded component-wise min and max of `semantic` over records `[0, vertexCount)` into `min` and
+     * `max` (missing components read as 0). Allocation-free: bounds of per-frame dynamic geometry are recomputed
+     * whenever its position revision changes, so this runs on the render loop's hot path.
+     * Optional `deltas` are packed xyz morph deltas; each can contribute independently with a weight from zero to one.
+     */
+    accumulateDecodedBounds(semantic: VertexAttributeSemantic, vertexCount: number, min: [number, number, number], max: [number, number, number], deltas?: readonly ArrayLike<number>[]): void;
+    /** Copy exactly the requested bytes, independent of the backing view's element type. */
+    readBytes(byteOffset?: number, byteLength?: number): Uint8Array;
+    /** Write the view's bytes, including its byteOffset and byteLength, without numeric conversion. */
+    writeBytes(byteOffset: number, data: ArrayBufferView): void;
+    /** Notify uploads after direct writes through the legacy `data` or `floats` views. */
+    markDirtyRange(byteOffset: number, byteLength: number): void;
+    /**
+     * Mark a byte range for upload as its own range. `markDirtyRange` and the write methods grow one
+     * bounding range, so two writes far apart upload everything between them; ranges marked here upload
+     * separately (up to 32 per upload, then the bounding range), so only the changed bytes are sent.
+     *
+     * @example
+     * ```ts
+     * import { VertexBuffer, VertexFormat } from "@aura3d/engine/renderer";
+     *
+     * const vertices = new VertexBuffer(VertexFormat.P3, 1000);
+     * vertices.floats[0] = 1;       // first vertex, x
+     * vertices.floats[2997] = 1;    // last vertex, x
+     * vertices.markUpdateRange(0, 4);
+     * vertices.markUpdateRange(11988, 4); // the next upload sends 8 bytes in two writes
+     * ```
+     */
+    markUpdateRange(byteOffset: number, byteLength: number): void;
+    upload(device: RenderDevice): RenderBuffer;
+    getDirtyRange(): {
+        readonly start: number;
+        readonly end: number;
+    } | null;
+    dispose(): void;
+    private retireBuffer;
+    private finishDisposal;
+    private assertUploadDevice;
+    private assertUploadedResource;
+    private assertVertexIndex;
+    private assertAttributeSlot;
+    private assertByteRange;
+    private assertAlive;
+    private markDirty;
+    private clearDirty;
+}
+//# sourceMappingURL=VertexBuffer.d.ts.map
+```
+
+### `./dist/ExternalParityRenderPreset.d.ts`
+
+```ts
+import { type EnvironmentMapResourceSet } from "./EnvironmentMapResources.js";
+import { type PostProcessColorSpace, type ToneMappingOperator } from "./PostProcessPass.js";
+import type { EnvironmentLightingOptions } from "./ForwardPass.js";
+export type ExternalParityRenderPresetFeature = "color-management" | "tone-mapping" | "exposure" | "pbr" | "bounded-pbr" | "environment-reflections" | "directional-shadows" | "contact-shadows" | "postprocess-bloom" | "postprocess-fxaa" | "depth-textures" | "lod" | "gpu-timing" | "hdr";
+export interface ExternalParityRenderPresetFeatureStatus {
+    readonly feature: ExternalParityRenderPresetFeature;
+    readonly state: "active" | "blocked" | "unsupported";
+    readonly evidence?: string;
+    readonly reason?: string;
+}
+export interface ExternalParityRenderPresetEvidence {
+    readonly presetId: "aura3d-external-parity-visual-quality-preset";
+    readonly presetVersion: 1;
+    readonly exampleId: string;
+    readonly screenshotPath: string;
+    readonly colorManagement: {
+        readonly inputColorSpace: PostProcessColorSpace;
+        readonly outputColorSpace: PostProcessColorSpace;
+        readonly toneMapper: ToneMappingOperator | "bounded-direct";
+        readonly exposure: number;
+        readonly whitePoint: number;
+    };
+    readonly activeFeatures: readonly ExternalParityRenderPresetFeature[];
+    readonly blockedFeatures: readonly ExternalParityRenderPresetFeatureStatus[];
+    readonly features: readonly ExternalParityRenderPresetFeatureStatus[];
+}
+export type ExternalParityEnvironmentPreset = "studio" | "softbox" | "inspection" | "daylight" | "exhibit" | "evening" | "gameplay";
+export interface ExternalParityEnvironmentLightingBundle {
+    readonly presetId: "aura3d-external-parity-visual-quality-preset";
+    readonly manifestPath: "fixtures/environment-corpus/manifest.json";
+    readonly preset: ExternalParityEnvironmentPreset;
+    readonly lighting: EnvironmentLightingOptions;
+    readonly resources: EnvironmentMapResourceSet["diagnostics"] & {
+        readonly environmentTextureLabel: string;
+        readonly brdfLutTextureLabel: string;
+        readonly sourceWidth: number;
+        readonly sourceHeight: number;
+        readonly resourceSet: "generated-local-linear-hdr-environment";
+        readonly validation: {
+            readonly environmentTexture: boolean;
+            readonly brdfLutTexture: boolean;
+            readonly specularMipLevels: boolean;
+            readonly diffuseIrradiance: boolean;
+        };
+    };
+}
+export interface ExternalParityLdrPostprocessSummary {
+    readonly source: "webgl2-backbuffer-readback";
+    readonly path: "ExternalParityRenderPreset.toneMapPixels.bloomPixels.fxaaPixels";
+    readonly width: number;
+    readonly height: number;
+    readonly inputNonDarkPixels: number;
+    readonly outputNonDarkPixels: number;
+    readonly inputColorBuckets: number;
+    readonly outputColorBuckets: number;
+    readonly toneMapper: ToneMappingOperator;
+    readonly exposure: number;
+    readonly whitePoint: number;
+    readonly inputColorSpace: PostProcessColorSpace;
+    readonly outputColorSpace: PostProcessColorSpace;
+    readonly colorCalibrationMonotonic: boolean;
+    readonly bloomBrightPixelCount: number;
+    readonly bloomBrightEnergy: number;
+    readonly bloomMaxNeighborBoost: number;
+    readonly fxaaEdgePixels: number;
+    readonly changedPixels: number;
+}
+export interface ExternalParityDirectionalShadowEvidence {
+    readonly mode: "bounded-directional-shadow-map" | "renderer-owned-directional-shadow-map";
+    readonly presetId: "aura3d-external-parity-visual-quality-preset";
+    readonly exampleId: string;
+    readonly cascadeCount: number;
+    readonly mapSize: number;
+    readonly bias: number;
+    readonly pcfSamples: number;
+    readonly lightDirection: readonly [number, number, number];
+    readonly casterCount: number;
+    readonly receiverCount: number;
+    readonly stableTexelSnapping: true;
+    readonly visibleReceiverDarkening: boolean;
+    readonly productionShadowSamplingClaimed: boolean;
+    readonly knownLimit: "directional-shadow-map-fit-and-visible-receiver-evidence-without-production-forward-shadow-sampling" | "renderer-owned-forward-shadow-map-sampling-evidence";
+}
+export interface ExternalParityReadbackDevice {
+    readPixels(x: number, y: number, width: number, height: number): Uint8Array;
+}
+export interface ExternalParityRenderPresetEvidenceOptions {
+    readonly exampleId: string;
+    readonly screenshotPath: string;
+    readonly toneMapper?: ExternalParityRenderPresetEvidence["colorManagement"]["toneMapper"];
+    readonly inputColorSpace?: PostProcessColorSpace;
+    readonly outputColorSpace?: PostProcessColorSpace;
+    readonly exposure?: number;
+    readonly whitePoint?: number;
+    readonly features: readonly ExternalParityRenderPresetFeatureStatus[];
+}
+/**
+ * @param flags  E3 stage-2b: under the conjunction
+ * (`A3D_QR_COMPILER` ∧ `A3D_QR_LIGHTING` — explicit `flags` when the caller
+ * has them, else the renderer's ambient flags) the bundle's environment
+ * texture is rgba16f/linear with explicit half-float mips and
+ * `environmentMapEncoding: "linear"`. Conjunction-off the bundle is the
+ * legacy RGBA8/Reinhard/sRGB one, byte-identical. The other bundle
+ * consumers (`LightingDefaults`, `GLTFRenderResources`, `ProductTurntable`)
+ * pass no flags and only consume `lighting`, so flag-off they keep the
+ * legacy bundle and flag-on they share the half-float one with the
+ * compiler path — one texture per preset per mode.
+ */
+export declare function createExternalParityEnvironmentLighting(preset: ExternalParityEnvironmentPreset, flags?: {
+    on(name: string): boolean;
+}): ExternalParityEnvironmentLightingBundle;
+export declare function createExternalParityGeneratedHdrEnvironmentMapSource(preset: ExternalParityEnvironmentPreset, width?: number, height?: number): {
+    readonly width: number;
+    readonly height: number;
+    readonly data: Float32Array;
+};
+export declare function createExternalParityGeneratedEnvironmentMapSource(preset: ExternalParityEnvironmentPreset, width?: number, height?: number): {
+    readonly width: number;
+    readonly height: number;
+    readonly data: Uint8Array;
+};
+export declare function createExternalParityFlagshipRenderPresetEvidence(options: {
+    readonly exampleId: string;
+    readonly screenshotPath: string;
+    readonly exposure?: number;
+    readonly whitePoint?: number;
+    readonly productionPbrEvidence?: boolean;
+    readonly directionalShadowEvidence?: boolean;
+    readonly productionShadowSamplingEvidence?: boolean;
+    readonly postprocessEvidence?: boolean;
+    readonly depthTextureEvidence?: boolean;
+    readonly hdrRenderTargetEvidence?: boolean;
+    readonly lodEvidence?: boolean;
+}): ExternalParityRenderPresetEvidence;
+export declare function createExternalParityDirectionalShadowEvidence(options: {
+    readonly exampleId: string;
+    readonly casterCount: number;
+    readonly receiverCount: number;
+    readonly visibleReceiverDarkening: boolean;
+    readonly cascadeCount?: number;
+    readonly mapSize?: number;
+    readonly bias?: number;
+    readonly pcfSamples?: number;
+    readonly lightDirection?: readonly [number, number, number];
+    readonly productionShadowSamplingClaimed?: boolean;
+}): ExternalParityDirectionalShadowEvidence;
+export declare function sampleExternalParityLdrPostprocessReadback(options: {
+    readonly device: ExternalParityReadbackDevice;
+    readonly framebufferWidth: number;
+    readonly framebufferHeight: number;
+    readonly exposure?: number;
+    readonly whitePoint?: number;
+    readonly toneMapper?: ToneMappingOperator;
+    readonly inputColorSpace?: PostProcessColorSpace;
+    readonly outputColorSpace?: PostProcessColorSpace;
+    readonly maxWidth?: number;
+    readonly maxHeight?: number;
+}): ExternalParityLdrPostprocessSummary;
+export declare function createExternalParityRenderPresetEvidence(options: ExternalParityRenderPresetEvidenceOptions): ExternalParityRenderPresetEvidence;
+export declare function externalParityActiveFeature(feature: ExternalParityRenderPresetFeature, evidence: string): ExternalParityRenderPresetFeatureStatus;
+export declare function externalParityBlockedFeature(feature: ExternalParityRenderPresetFeature, reason: string): ExternalParityRenderPresetFeatureStatus;
+export declare function externalParityUnsupportedFeature(feature: ExternalParityRenderPresetFeature, reason: string): ExternalParityRenderPresetFeatureStatus;
+//# sourceMappingURL=ExternalParityRenderPreset.d.ts.map
+```
+
+### `./dist/CameraFraming.d.ts`
+
+```ts
+import { type Mat4, type Vec3 } from "@aura3d/scene";
+export interface CameraFrameBounds {
+    readonly min: readonly [number, number, number];
+    readonly max: readonly [number, number, number];
+}
+export interface CameraFrameViewport {
+    readonly width: number;
+    readonly height: number;
+}
+export interface PerspectiveCameraFrameOptions {
+    readonly fovYRadians?: number;
+    readonly paddingRatio?: number;
+    readonly minDistance?: number;
+    readonly nearPadding?: number;
+    readonly farPadding?: number;
+    readonly yawRadians?: number;
+    readonly pitchRadians?: number;
+}
+export interface PerspectiveCameraFrame {
+    readonly center: Vec3;
+    readonly cameraPosition: Vec3;
+    readonly near: number;
+    readonly far: number;
+    readonly fovYRadians: number;
+    readonly aspect: number;
+    readonly viewMatrix: Mat4;
+    readonly projectionMatrix: Mat4;
+    readonly viewProjectionMatrix: Mat4;
+}
+export declare function computePerspectiveCameraFrame(bounds: CameraFrameBounds, viewport: CameraFrameViewport, options?: PerspectiveCameraFrameOptions): PerspectiveCameraFrame;
+/**
+ * How an orthographic frame reconciles the subject's aspect with the viewport's.
+ *
+ * An orthographic frustum has no field of view to absorb a mismatch, so the
+ * caller has to say which axis is authoritative. `contain` is the safe default
+ * because it is the only mode that guarantees every bounds corner stays inside
+ * clip space; the two `fit-*` modes deliberately let the other axis overflow so
+ * a caller can pin a known-good extent (a floor plan's width, a character
+ * sheet's height) and accept cropping.
+ *
+ * `stretch` reproduces the anisotropic mapping you get from a hand-written
+ * frustum whose half-extents ignore the viewport aspect. It exists because that
+ * is what an orthographic camera constructed directly from symmetric
+ * half-extents does on a non-square canvas, and matching an external reference
+ * render is impossible without it.
+ */
+export type OrthographicCameraFrameFitMode = "contain" | "fit-vertical" | "fit-horizontal" | "stretch";
+export interface OrthographicCameraFrameOptions {
+    readonly paddingRatio?: number;
+    readonly minDistance?: number;
+    readonly nearPadding?: number;
+    readonly farPadding?: number;
+    readonly yawRadians?: number;
+    readonly pitchRadians?: number;
+    readonly fitMode?: OrthographicCameraFrameFitMode;
+}
+export interface OrthographicCameraFrame {
+    readonly center: Vec3;
+    readonly cameraPosition: Vec3;
+    readonly near: number;
+    readonly far: number;
+    readonly aspect: number;
+    readonly left: number;
+    readonly right: number;
+    readonly bottom: number;
+    readonly top: number;
+    readonly fitMode: OrthographicCameraFrameFitMode;
+    readonly viewMatrix: Mat4;
+    readonly projectionMatrix: Mat4;
+    readonly viewProjectionMatrix: Mat4;
+}
+/**
+ * Bounds-derived orthographic framing, the parallel-projection counterpart to
+ * {@link computePerspectiveCameraFrame}.
+ *
+ * Orthographic framing is not a cosmetic variant of perspective framing. CAD
+ * views, isometric games, technical diagrams, floor plans, sprite bakes and
+ * product turntables are all defined by the absence of foreshortening, so
+ * approximating them with a long-lens perspective camera changes the image in
+ * ways a viewer reads immediately. Before this helper existed the renderer's
+ * auto-frame path could only build a perspective frustum, which meant a scene
+ * that asked for an orthographic camera silently received a perspective one.
+ */
+export declare function computeOrthographicCameraFrame(bounds: CameraFrameBounds, viewport: CameraFrameViewport, options?: OrthographicCameraFrameOptions): OrthographicCameraFrame;
+export interface OrthographicCameraViewOptions {
+    readonly left: number;
+    readonly right: number;
+    readonly bottom: number;
+    readonly top: number;
+    readonly near?: number;
+    readonly far?: number;
+    readonly eye?: Vec3;
+    readonly target?: Vec3;
+    readonly yawRadians?: number;
+    readonly pitchRadians?: number;
+}
+/**
+ * An explicit orthographic view, for callers who already know the frustum they
+ * need rather than deriving it from bounds.
+ *
+ * Reproducing a reference render, matching a drawing scale such as 1:50, or
+ * baking a sprite at a fixed world size all start from a known frustum, and the
+ * only alternative was for the caller to assemble the projection and view
+ * matrices by hand. That put 4x4 matrix construction in application code, where
+ * a transposed or mis-signed term produces a plausible-looking but wrong image.
+ */
+export declare function computeOrthographicCameraView(options: OrthographicCameraViewOptions): OrthographicCameraFrame;
+//# sourceMappingURL=CameraFraming.d.ts.map
+```
+
+### `./dist/SkinningBounds.d.ts`
+
+```ts
+import { Geometry, type Bounds3 } from "./Geometry.js";
+import { type MorphTargetDelta } from "./MorphTarget.js";
+export interface SkinningBoundsPalette {
+    readonly jointCount: number;
+    readonly matrices: Float32Array | readonly number[];
+    readonly extraInfluences?: boolean;
+}
+/**
+ * T2.6 (PRD-06 §T2.6) — per-joint local AABBs in bind space. For each joint,
+ * the AABB of every vertex that joint influences with positive weight.
+ * `bindSkeleton` carries no
+ * vertex data, so the computation is keyed on `Geometry` and cached in a
+ * WeakMap — recomputed if the joint count or any contributing stream changes.
+ * Layout: jointCount * 6 floats — [minX, minY, minZ, maxX, maxY, maxZ] per
+ * joint, or Infinity/-Infinity for an unused joint.
+ */
+export declare function computeGeometryJointLocalBounds(geometry: Geometry, jointCount: number): Float32Array;
+/**
+ * Union each joint's local box transformed by that joint's palette matrix —
+ * the 8 corners of the bind-space box mapped through `matrices[j*16..]`.
+ * Conservative for any pose (each influenced vertex lives in its joint's box,
+ * so its skinned position lands inside that joint's transformed box), and
+ * much tighter than the whole-geometry bound for articulated rigs.
+ */
+export declare function computeSkinnedGeometryBoundsFromJointBoxes(geometry: Geometry, skinning: SkinningBoundsPalette | undefined): Bounds3;
+export declare function computeSkinnedGeometryBounds(geometry: Geometry, skinning: SkinningBoundsPalette | undefined): Bounds3;
+/**
+ * Auto-recompute culling-correct bounds for an animated skinned mesh.
+ *
+ * A single-frame skinned bound is only valid for that frame: as joints move, vertices can
+ * leave the bound and the mesh gets frustum-culled while still visible ("disappearing
+ * heroes"). This unions the skinned bounds across per-frame joint palettes (e.g. sampled
+ * clip keyframes), producing one conservative bound that stays valid for the whole motion.
+ * Pure and deterministic. Returns the rest-pose geometry bounds when `palettes` is empty.
+ */
+export declare function computeAnimatedSkinnedBoundsUnion(geometry: Geometry, palettes: readonly (SkinningBoundsPalette | undefined)[]): Bounds3;
+export declare function computeSkinnedMorphTargetWeightedBounds(geometry: Geometry, skinning: SkinningBoundsPalette | undefined, targets: readonly MorphTargetDelta[] | undefined, weights: readonly number[] | undefined): Bounds3;
+export declare function computeSkinnedMorphTargetEnvelopeBounds(geometry: Geometry, skinning: SkinningBoundsPalette | undefined, targets: readonly MorphTargetDelta[] | undefined): Bounds3;
+//# sourceMappingURL=SkinningBounds.d.ts.map
+```
+
+### `./dist/VertexFormat.d.ts`
+
+```ts
+export type VertexAttributeSemantic = "position" | "normal" | "uv" | "uv1" | "uv2" | "uv3" | "tangent" | "color" | "joints" | "weights"
+/** Second influence set, glTF `JOINTS_1`. Enables eight-influence skinning. */
+ | "joints1"
+/** Second influence set, glTF `WEIGHTS_1`. */
+ | "weights1"
+/** Screen-space line: world-space start point of the segment this vertex belongs to. */
+ | "lineStart"
+/** Screen-space line: world-space end point of the segment. */
+ | "lineEnd"
+/**
+ * Screen-space line corner selector. `x` is the side (-1 or +1) the vertex expands
+ * toward, `y` is the position along the segment (0 at start, 1 at end).
+ */
+ | "lineCorner"
+/** Accumulated arc length at this vertex, in world units, for dash patterns. */
+ | "lineDistance"
+/** R-23: author-named per-vertex attribute (`custom:<glslName>`); see {@link customAttributeSemantic}. */
+ | `custom:${string}`;
+/**
+ * R-23: shader locations a custom attribute may take, in assignment order.
+ * Excludes 0/1/2 (position/normal/uv), 4 (color) and 7 (uv1) because the
+ * custom-geometry path emits those and the native WebGPU atlas shader keys on
+ * 4 and 7; also every entry is below WebGPU's default `maxVertexAttributes`
+ * (16), which a flat "14 and up" scheme would exceed after two attributes.
+ */
+export declare const CUSTOM_ATTRIBUTE_LOCATION_POOL: readonly number[];
+export declare function customAttributeSemantic(name: string): `custom:${string}`;
+export declare function isCustomAttributeSemantic(semantic: VertexAttributeSemantic): semantic is `custom:${string}`;
+/**
+ * Texture coordinate streams. Sets 0..3 are `a_uv` (location 2), `a_uv1` (7), `a_uv2` (13) and `a_uv3` (15); set
+ * n + 4 is packed into the `.zw` half of stream n, which then carries four components (`[u_n, v_n, u_n+4, v_n+4]`).
+ * Eight sets therefore take the same four locations as four, so instancing, eight-influence skinning, tangents and
+ * vertex colours keep their slots. A vec2 shader input reading a four-component stream sees set n unchanged.
+ */
+export declare const UV_STREAM_SEMANTICS: readonly ["uv", "uv1", "uv2", "uv3"];
+export type UvStreamSemantic = typeof UV_STREAM_SEMANTICS[number];
+/** Number of texture coordinate sets a vertex format can carry in its four UV streams. */
+export declare const MAX_UV_SETS = 8;
+/** The stream and half that carry texture coordinate set `set` (0..7). */
+export declare function uvSetStream(set: number): {
+    readonly semantic: UvStreamSemantic;
+    readonly half: "xy" | "zw";
+    readonly components: 2 | 4;
+};
+/** Shader input that carries UV set `set`: `a_uv`, `a_uv1`, `a_uv2` or `a_uv3` (sets 4..7 share set - 4's input). */
+export declare function uvSetShaderAttribute(set: number): string;
+/** True when `format` carries texture coordinate set `set` as floating-point data. */
+export declare function vertexFormatHasUvSet(format: {
+    readonly attributes: readonly VertexAttribute[];
+}, set: number): boolean;
+/** `a_uv4`..`a_uv7` name the packed upper halves; returns the set, or undefined for any other name. */
+export declare function packedUvSetFromShaderName(name: string): number | undefined;
+/**
+ * Shader-name presence test that also answers the packed sets: `a_uv5` is present when the `uv1` stream has four
+ * components. Every other name matches a declared semantic or shader name.
+ */
+export declare function vertexFormatHasShaderAttribute(format: {
+    readonly attributes: readonly VertexAttribute[];
+}, name: string): boolean;
+/**
+ * Stable legacy preferences followed by every unoccupied location. CPU geometry
+ * can supply a provisional capacity. At draw time the device limit is authoritative.
+ */
+export declare function assignCustomAttributeLocations(names: readonly string[], options?: {
+    readonly maxVertexAttributes?: number;
+    readonly occupied?: readonly (number | {
+        readonly location: number;
+        readonly columns?: number;
+    })[];
+}): ReadonlyMap<string, number>;
+/** Storage type in the vertex buffer; offsets and strides are measured in bytes. */
+export type VertexAttributeType = "float16" | "float32" | "int8" | "uint8" | "int16" | "uint16" | "int32" | "uint32";
+export type VertexStepMode = "vertex" | "instance";
+/** One independently bound, optionally interleaved vertex-buffer stream. */
+export interface VertexStreamDescriptor {
+    readonly slot: number;
+    readonly stride: number;
+    readonly stepMode?: VertexStepMode;
+    /** Instances per source record. WebGPU expands repeated records on upload. */
+    readonly divisor?: number;
+}
+export interface VertexStream {
+    readonly slot: number;
+    readonly stride: number;
+    readonly stepMode: VertexStepMode;
+    readonly divisor: number;
+}
+/** Component storage width; input values remain in their original byte representation. */
+export declare function vertexAttributeComponentBytes(type: VertexAttributeType): number;
+export interface VertexAttributeDescriptor {
+    readonly semantic: VertexAttributeSemantic;
+    readonly components: 1 | 2 | 3 | 4;
+    readonly offset: number;
+    readonly type?: VertexAttributeType;
+    /** Convert integer storage to [-1, 1] or [0, 1] for a float shader input; ignored for float32 for compatibility. */
+    readonly normalized?: boolean;
+    /** Read integer storage as an integer shader input instead of converting it to float. */
+    readonly integer?: boolean;
+    /** Buffer slot, default 0. A slot's stride and step mode are shared by its attributes. */
+    readonly bufferSlot?: number;
+    readonly shaderLocation?: number;
+    readonly shaderName?: string;
+}
+export declare class VertexAttribute {
+    readonly semantic: VertexAttributeSemantic;
+    readonly components: 1 | 2 | 3 | 4;
+    readonly offset: number;
+    readonly type: VertexAttributeType;
+    readonly normalized: boolean;
+    readonly integer: boolean;
+    readonly bufferSlot: number;
+    readonly shaderLocation: number;
+    readonly shaderName: string;
+    constructor(descriptor: VertexAttributeDescriptor);
+    get byteLength(): number;
+}
+/**
+ * The layout of one vertex: which attributes it has, how many components each takes, and their byte
+ * offsets. `stride` is the size of one vertex in bytes for buffer slot 0, taken from the attributes when
+ * not given. Ready-made layouts are static: `P3` (position, 12 bytes), `P3N3` (plus normal, 24),
+ * `P3N3T2` (plus UV, 32) and `P3N3T4T2` (plus tangent, 48). `getAttribute` throws for a semantic the
+ * format lacks; test with `hasAttribute` first.
+ *
+ * @example
+ * ```ts
+ * import { VertexBuffer, VertexFormat } from "@aura3d/engine/renderer";
+ *
+ * const format = new VertexFormat([
+ *   { semantic: "position", components: 3, offset: 0 },
+ *   { semantic: "color", components: 4, offset: 12 }
+ * ]);
+ * console.log(format.stride, format.hasAttribute("uv")); // 28 false
+ * const vertices = new VertexBuffer(format, 3);
+ * vertices.setAttribute(0, "color", [1, 0, 0, 1]);
+ * ```
+ */
+export declare class VertexFormat {
+    readonly attributes: readonly VertexAttribute[];
+    readonly streams: readonly VertexStream[];
+    /** Stride of slot 0, retained for existing interleaved vertex buffers. */
+    readonly stride: number;
+    constructor(attributes: readonly VertexAttributeDescriptor[], stride?: number, streams?: readonly VertexStreamDescriptor[]);
+    static readonly P3: VertexFormat;
+    static readonly P3N3: VertexFormat;
+    static readonly P3N3T2: VertexFormat;
+    static readonly P3N3T4T2: VertexFormat;
+    /**
+     * Dual-UV production primitive format with analytic tangents
+     * (muse3jsparity-PRD C1): the second set drives the native texCoord
+     * selector, tangents satisfy the normal-mapped material contract.
+     */
+    static readonly P3N3T4T2T2: VertexFormat;
+    static readonly P3J4W4: VertexFormat;
+    static readonly P3N3J4W4: VertexFormat;
+    /**
+     * Eight-influence skinning, position only. glTF permits `JOINTS_1`/`WEIGHTS_1` for
+     * vertices bound to more than four joints; without a second influence set those
+     * extra bindings are silently dropped and the mesh deforms incorrectly at joints
+     * with dense weighting (shoulders, hips, face rigs).
+     */
+    static readonly P3J8W8: VertexFormat;
+    /** Eight-influence skinning with normals, for lit skinned meshes. */
+    static readonly P3N3J8W8: VertexFormat;
+    /**
+     * Screen-space fat-line format.
+     *
+     * `position` is unused by the shader for placement: both endpoints travel as
+     * `lineStart`/`lineEnd` so the vertex stage can project them independently and
+     * expand the quad in *pixel* space. It is retained so bounds computation and
+     * frustum culling see real world-space geometry.
+     */
+    static readonly SCREEN_SPACE_LINE: VertexFormat;
+    getAttribute(semantic: VertexAttributeSemantic): VertexAttribute;
+    hasAttribute(semantic: VertexAttributeSemantic): boolean;
+}
+export declare function defaultShaderLocation(semantic: VertexAttributeSemantic): number;
+export declare const FULLSCREEN_TRIANGLE_FORMAT: VertexFormat;
+//# sourceMappingURL=VertexFormat.d.ts.map
+```
+
+### `./dist/PBRLightingDefaults.d.ts`
+
+```ts
+import type { PBRProceduralEnvironmentMapOptions } from "./PBRMaterial.js";
+/**
+ * Public API (re-exported from the package index): the value must not
+ * change — flag-off CPU goldens and direct-API brightness pin it. E3 step 5
+ * resolves the stale-default problem at the ForwardPass bind layer instead
+ * (see applyEnvironmentLightingUniforms): under A3D_QR_COMPILER ∧
+ * A3D_QR_LIGHTING a no-environment draw binds `u_environmentIntensity = 0`,
+ * so this constructor default never survives into a conjunction draw.
+ */
+export declare const DEFAULT_PBR_ENVIRONMENT_INTENSITY = 0.18;
+export declare const DEFAULT_PBR_PROCEDURAL_ENVIRONMENT_MAP: PBRProceduralEnvironmentMapOptions;
+//# sourceMappingURL=PBRLightingDefaults.d.ts.map
+```
+
+### `./dist/textures/TextureBudget.d.ts`
+
+```ts
+/** Per-device texture admission and accounting for live or retiring allocations. */
+import type { RenderDevice } from "../RenderDevice.js";
+import { Texture, type TextureDescriptor } from "../Texture.js";
+export interface TextureBudgetPolicy {
+    readonly textureBudgetBytes?: number;
+    readonly maxTextureSize?: number;
+    readonly maxBytes?: number;
+    readonly maxDimension?: number;
+}
+export declare const DEFAULT_TEXTURE_BUDGET_POLICY: TextureBudgetPolicy;
+export declare class TextureBudgetExceededError extends Error {
+    readonly code = "TEXTURE_BUDGET_EXCEEDED";
+    constructor(message: string);
+}
+/**
+ * Admit a texture for one device. Existing allocations are never silently shrunk:
+ * the new texture must fit in the remaining space, or admission fails atomically.
+ * An optional scope creates a separate, device-specific admission namespace;
+ * it does not contribute to the device's physical residency report.
+ */
+export declare function applyTextureBudget<T extends Texture | TextureDescriptor>(desc: T, policy?: TextureBudgetPolicy, device?: RenderDevice, scope?: object): T;
+/** Adjust the charge when a device selects a different upload representation, e.g. RGBA fallback. */
+export declare function setTextureBudgetResidentBytes(texture: Texture | TextureDescriptor, bytes: number, device?: RenderDevice): void;
+/**
+ * Reserve a same-handle storage redefinition while prior GPU uses can still
+ * reference the old storage. Both representations remain charged until the
+ * caller retires the returned overlap charge after a fence.
+ */
+export declare function beginTextureBudgetResize(texture: Texture | TextureDescriptor, bytes: number, device?: RenderDevice): {
+    commit(): () => void;
+    rollback(): () => void;
+};
+/**
+ * Reserve an exact physical allocation in the same ledger as ordinary
+ * textures. The caller keeps the release function until native destruction
+ * really completes; it may also use it to roll back a failed allocation.
+ * `maxBytes` is an admission limit for this transaction, not a persistent
+ * minimum: a residency controller may subsequently increase its budget.
+ */
+export declare function reserveTextureBudget(bytes: number, maxBytes?: number, device?: RenderDevice): () => void;
+/**
+ * A mutable, device-wide admission ceiling. Lowering it does not fabricate
+ * releases: existing allocations remain charged, and later allocations wait
+ * until real retirement creates enough room. Each owner releases only its own
+ * lease, so independent limits compose by taking the minimum.
+ */
+export declare function acquireTextureBudgetLimit(maxBytes: number, device?: RenderDevice): {
+    setLimit(maxBytes: number): void;
+    release(): void;
+};
+/** Release either identity exactly once, from the same namespace as admission. */
+export declare function releaseTextureBudget(texture: Texture | TextureDescriptor, device?: RenderDevice, scope?: object): void;
+/** Detach a retiring allocation while it remains charged until its device fence completes. */
+export declare function retireTextureBudget(texture: Texture | TextureDescriptor, device?: RenderDevice): () => void;
+export declare function textureBudgetReport(device?: RenderDevice): {
+    readonly textureBytes: number;
+    readonly downscaled: readonly {
+        id: string;
+        from: number;
+        to: number;
+    }[];
+};
+/** Allocation-free byte lookup for per-frame device diagnostics. */
+export declare function textureBudgetUsage(device?: RenderDevice): number;
+/** Current resident charge for one admitted identity, or undefined for non-ledger resources. */
+export declare function textureBudgetResidentBytes(texture: Texture | TextureDescriptor, device?: RenderDevice): number | undefined;
+export declare function resetTextureBudgetLedger(device?: RenderDevice): void;
+//# sourceMappingURL=TextureBudget.d.ts.map
+```
+
+### `./dist/LightingDefaults.d.ts`
+
+```ts
+import type { EnvironmentLightingOptions } from "./ForwardPass.js";
+import type { RendererPostProcessOptions, RendererShadowOptions } from "./Renderer.js";
+export type LightingDefaultPreset = "studioProduct" | "outdoorDay" | "interiorGallery" | "gameNight";
+export interface LightingDefault {
+    readonly id: LightingDefaultPreset;
+    readonly environmentLighting: EnvironmentLightingOptions;
+    readonly exposure: number;
+    readonly whitePoint: number;
+    readonly shadow: RendererShadowOptions;
+    readonly postprocess: RendererPostProcessOptions;
+}
+export declare function createLightingDefault(preset?: LightingDefaultPreset): LightingDefault;
+//# sourceMappingURL=LightingDefaults.d.ts.map
+```
+
+### `./dist/CanonicalProductScene.d.ts`
+
+```ts
+import { type ProductTurntableRenderKit, type ProductTurntableRenderKitOptions } from "./ProductTurntable.js";
+export interface CanonicalProductSceneFixture {
+    readonly id: "engine-readiness-canonical-product-scene";
+    readonly sourceFixture: "createProductTurntableRenderKit";
+    readonly publicSetupLineBudget: 30;
+    readonly featureChecklist: readonly string[];
+    readonly blockedClaims: readonly string[];
+}
+export interface CanonicalProductSceneRenderKit extends ProductTurntableRenderKit {
+    readonly canonical: CanonicalProductSceneFixture;
+}
+export declare function createCanonicalProductSceneRenderKit(options?: ProductTurntableRenderKitOptions): CanonicalProductSceneRenderKit;
+//# sourceMappingURL=CanonicalProductScene.d.ts.map
+```
+
+### `./dist/geometry/Support.d.ts`
+
+```ts
+/**
+ * Geometry support routines for the native primitive builders.
+ *
+ * Provenance (reviewed 2026-11-02, WP-13/WP-29): the curve adapter, frame
+ * transport and axis rotation were rewritten from the cited published methods
+ * (chord-length arc tables, double-reflection rotation-minimizing frames,
+ * Rodrigues' rotation formula), replacing portions of an earlier port.
+ * Triangulation delegates to `@aura3d/math`'s independent polygon
+ * triangulator; no earlier earcut-derived code remains in this file. See
+ * docs/prds/aura3d-native-provenance-record.json.
+ */
+import { Matrix4, Vector2, Vector3 } from "@aura3d/math";
+import type { Curve, FrenetFrame } from "@aura3d/math";
+import { Geometry } from "../Geometry.js";
+export interface ParityMesh {
+    readonly positions: number[];
+    readonly normals?: number[];
+    readonly uvs?: number[];
+    readonly indices?: number[];
+    readonly groups?: readonly {
+        readonly start: number;
+        readonly count: number;
+        readonly materialIndex?: number;
+    }[];
+}
+export interface ParityBounds {
+    readonly min: readonly [number, number, number];
+    readonly max: readonly [number, number, number];
+}
+export declare function computeParityBounds(positions: ArrayLike<number>): ParityBounds;
+/** Average triangle-space tangents at each vertex; degenerate UVs get a stable fallback. */
+export declare function computeParityTangents(positions: ArrayLike<number>, uvs: ArrayLike<number>, indices: readonly number[]): Float32Array;
+/** Calculate normalized, equally weighted triangle normals. */
+export declare function computeVertexNormals(positions: ArrayLike<number>, indices?: readonly number[]): number[];
+export declare function parityMeshToGeometry(mesh: ParityMesh, topology?: "triangles" | "lines"): Geometry;
+export interface ResolvedShape2D {
+    readonly shape: Vector2[];
+    readonly holes: Vector2[][];
+}
+type Point2 = {
+    readonly x: number;
+    readonly y: number;
+};
+export declare function validateCurveSegments(curveSegments: number): void;
+export declare function resolveShape2D(input: unknown, curveSegments?: number): ResolvedShape2D;
+export declare function shapeArea(contour: readonly Point2[]): number;
+export declare function isClockWise(points: readonly Point2[]): boolean;
+export declare function removeDupEndPts(points: {
+    x: number;
+    y: number;
+}[]): void;
+/**
+ * Polygon triangulation using visible cuts. Each returned index addresses the
+ * original input point; no synthetic vertices escape.
+ * Intersecting contours, holes outside the outline and non-simple rings throw.
+ * Work is bounded to 4,096 holes and 8,000,000 geometric predicates; valid
+ * inputs exceeding either bound throw rather than return incomplete faces.
+ */
+export declare function earcut(data: ArrayLike<number>, holeIndices: readonly number[] | null | undefined, dim?: number): number[];
+/** Indices address the contour followed by its holes, excluding closing duplicates. */
+export declare function triangulateShape(contour: readonly Point2[], holes: readonly (readonly Point2[])[]): number[][];
+/** Rotation by `angle` about a unit `axis`, as a column-major matrix built from rotated basis vectors. */
+export declare function rotationAxisMatrix(axis: Vector3, angle: number): Matrix4;
+/**
+ * Adapts a point sampler `t -> point` (t in [0, 1]) to the public Curve
+ * contract.
+ *
+ * - Arc length is the cumulative chord length of `arcLengthDivisions` uniform
+ *   parameter samples; arc-length fractions are inverted by interpolating that
+ *   monotone table.
+ * - Tangents are normalized finite differences of the sampler.
+ * - Frames are rotation-minimizing frames computed with the double-reflection
+ *   method (Wang, Juttler, Zheng and Liu, "Computation of Rotation Minimizing
+ *   Frames", ACM Transactions on Graphics 27(1), 2008). On closed curves the
+ *   residual twist between the last and first normal is spread linearly along
+ *   the curve so the seam frames coincide.
+ */
+export declare class Curve3Adapter implements Curve<Vector3> {
+    private readonly sampler;
+    readonly arcLengthDivisions = 200;
+    closed: boolean;
+    isCatmullRomCurve3: boolean;
+    private table?;
+    constructor(sampler: (t: number) => Vector3);
+    getPoint(t: number): Vector3;
+    getPointAt(u: number): Vector3;
+    getTangent(t: number): Vector3;
+    getTangentAt(u: number): Vector3;
+    getPoints(divisions?: number): Vector3[];
+    getSpacedPoints(divisions?: number): Vector3[];
+    getLength(): number;
+    getLengths(divisions?: number): number[];
+    updateArcLengths(): void;
+    getUtoTmapping(u: number, distance?: number): number;
+    computeFrenetFrames(segments: number, closed?: boolean): FrenetFrame;
+}
+export declare function resolveCurve3(input: unknown): Curve<Vector3>;
+export {};
+//# sourceMappingURL=Support.d.ts.map
+```
+
+### `./dist/lane-exports/prd06Palette.d.ts`
+
+```ts
+/**
+ * The shared skinning palette cache of lane prd06 and its flag reader, without the lane's shaders and depth features.
+ *
+ * Importing this file registers the cache with the forward pass, exactly as importing the lane did: an app that pairs
+ * `@aura3d/assets` with a renderer entry other than the package root has no other import that registers it.
+ */
+import type { QrFlagName, QrFlags } from "../contracts/core.js";
+import { SkinningPaletteTextureCache } from "../SkinningPaletteTextureCache.js";
+export declare function prd06QrFlags(): QrFlags;
+export declare function prd06FlagsOn(name: QrFlagName): boolean;
+export declare const skinningPaletteCache: SkinningPaletteTextureCache;
+//# sourceMappingURL=prd06Palette.d.ts.map
+```
+
 ## @aura3d/rendering/contracts
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1159545,8 +1165161,8 @@ export declare function xrDepthFragment(format: "luminance-alpha" | "float32" | 
 
 ## @aura3d/rendering/contracts/atmosphere
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1159590,8 +1165206,8 @@ export {};
 
 ## @aura3d/rendering/contracts/blend
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1159635,8 +1165251,8 @@ export declare function renderStateKey(state: RenderCommandState): number;
 
 ## @aura3d/rendering/contracts/core
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1159706,8 +1165322,8 @@ export declare function createRegistry<E extends RegistryEntry>(name: string): R
 
 ## @aura3d/rendering/contracts/deform
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1159759,8 +1165375,8 @@ export declare function buildMorphTargetTexture(item: import("./renderItem.js").
 
 ## @aura3d/rendering/contracts/device
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1159845,8 +1165461,8 @@ export declare const renderTargetPoolSlot: ContractSlot<(device: RenderDevice) =
 
 ## @aura3d/rendering/contracts/environment
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1159925,8 +1165541,8 @@ export declare const PRD02_IBL_FEATURE: "prd02.ibl";
 
 ## @aura3d/rendering/contracts/flags.state
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1159955,8 +1165571,8 @@ export declare const REMOVED_QR_FLAGS: readonly QrFlagName[];
 
 ## @aura3d/rendering/contracts/frameGraph
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1160100,8 +1165716,8 @@ export {};
 
 ## @aura3d/rendering/contracts/frameUniforms
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1160158,8 +1165774,8 @@ export declare const frameUniformsSlot: ContractSlot<(device: RenderDevice) => F
 
 ## @aura3d/rendering/contracts/geometry
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1160206,8 +1165822,8 @@ export declare const instanceBufferSlot: ContractSlot<(device: RenderDevice, cap
 
 ## @aura3d/rendering/contracts/index
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1162367,8 +1167983,8 @@ export declare function xrDepthFragment(format: "luminance-alpha" | "float32" | 
 
 ## @aura3d/rendering/contracts/materialLobes
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1162435,8 +1168051,8 @@ export declare function potentiallyActiveMaterialLobes(flags: QrFlags): readonly
 
 ## @aura3d/rendering/contracts/output
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1162531,8 +1168147,8 @@ export declare function probeHdrTargetFormat(device: RenderDevice): HdrTargetFor
 
 ## @aura3d/rendering/contracts/particles
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1162630,8 +1168246,8 @@ export declare const PARTICLE_PROGRAM_DEFINES: readonly ["PARTICLE_SOURCE", "STR
 
 ## @aura3d/rendering/contracts/post
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1162837,8 +1168453,8 @@ export interface PostPipelineOptions {
 
 ## @aura3d/rendering/contracts/program
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1163095,8 +1168711,8 @@ export declare function isUvSetIndex(value: unknown): value is UvSetIndex;
 
 ## @aura3d/rendering/contracts/quality
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1163230,8 +1168846,8 @@ export declare class StubQualityController implements AuraQualityController {
 
 ## @aura3d/rendering/contracts/rendererFactory
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1163318,8 +1168934,8 @@ export declare const resourceRegistrySlot: ContractSlot<() => ResourceRegistryLi
 
 ## @aura3d/rendering/contracts/renderItem
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1163554,8 +1169170,8 @@ export interface RenderItem {
 
 ## @aura3d/rendering/contracts/renderSource
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1163684,8 +1169300,8 @@ export interface RenderSource {
 
 ## @aura3d/rendering/contracts/sampling
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1163745,8 +1169361,8 @@ export declare const LIGHTING_SAMPLER_DROP_ORDER: readonly ["contact-shadow", "i
 
 ## @aura3d/rendering/contracts/shaders/CurveModifier
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1163764,8 +1169380,8 @@ export declare function curveModifierShaders(pass: AuraCurvePass): ShaderSources
 
 ## @aura3d/rendering/contracts/shaders/OutlineCutout
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1163790,8 +1169406,8 @@ export declare function outlineCutoutShaders(mapped: boolean): {
 
 ## @aura3d/rendering/contracts/shaders/PixelSceneOutput
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1163816,8 +1169432,8 @@ export declare function pixelSceneShaders(texture: boolean, snap: boolean): {
 
 ## @aura3d/rendering/contracts/shaders/XRDepth
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1163834,8 +1169450,8 @@ export declare function xrDepthFragment(format: "luminance-alpha" | "float32" | 
 
 ## @aura3d/rendering/contracts/shadows
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1163948,8 +1169564,8 @@ export interface LocalShadowAtlasConfig {
 
 ## @aura3d/rendering/contracts/structuralMemo
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1163988,8 +1169604,8 @@ export declare class StructuralMemo<V> {
 
 ## @aura3d/rendering/contracts/testing/ChunkHarness
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1164021,8 +1169637,8 @@ export declare function buildChunkHarnessProgram(chunks: readonly ShaderChunk[],
 
 ## @aura3d/rendering/contracts/textureFormats
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1164054,8 +1169670,8 @@ export declare function resolveCompressedTextureFormatSlot(): ContractSlot<(form
 
 ## @aura3d/rendering/contracts/uvSets
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1164078,8 +1169694,8 @@ export declare function isUvSetIndex(value: unknown): value is UvSetIndex;
 
 ## @aura3d/rendering/contracts/velocity
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1164150,8 +1169766,8 @@ export declare function resetTemporalHistory(reason: TemporalResetReason, target
 
 ## @aura3d/rendering/engine-shaders
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1164217,8 +1169833,8 @@ export declare const PT_COPY_FRAGMENT_GLSL_TEMPLATE: (ptMarker: unknown) => stri
 
 ## @aura3d/rendering/extension-scalar-atlas
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1164258,8 +1169874,8 @@ export declare function createExtensionScalarAtlas(inputs: Readonly<Partial<Reco
 
 ## @aura3d/rendering/lanes
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1169615,24 +1175231,39 @@ export * from "../lane-exports/prd06.js";
  * Side-effect-free exports and explicit registrar for rendering lane prd06
  * (C-18 skinning palette cache, GPU morph target texture, deform chunks & WGSL twins).
  */
-import { type ContractSlot, type QrFlagName, type QrFlags } from "../contracts/core.js";
-import { SkinningPaletteTextureCache, type SkinningPaletteTextureCacheLike } from "../SkinningPaletteTextureCache.js";
+import { type ContractSlot } from "../contracts/core.js";
+import type { SkinningPaletteTextureCacheLike } from "../SkinningPaletteTextureCache.js";
 import { type MorphTargetTextureResult } from "../resources/MorphTargetTexture.js";
 import type { Geometry } from "../Geometry.js";
 import type { MorphTargetDelta } from "../MorphTarget.js";
 import type { MorphTextureLimits } from "../resources/MorphTargetTexture.js";
-export declare function prd06QrFlags(): QrFlags;
-export declare function prd06FlagsOn(name: QrFlagName): boolean;
+export { prd06FlagsOn, prd06QrFlags, skinningPaletteCache } from "./prd06Palette.js";
 export interface DeformResources {
     readonly skinningPalettes: SkinningPaletteTextureCacheLike;
     buildMorphTargetTexture(geometry: Geometry, targets: readonly MorphTargetDelta[], limits: MorphTextureLimits, format?: "rgba16f" | "rgba32f"): MorphTargetTextureResult;
 }
 export declare const deformResources: ContractSlot<DeformResources>;
-export declare const skinningPaletteCache: SkinningPaletteTextureCache;
 export declare function registerPrd06RenderingLane(): void;
 export { morphTargetBucket, MORPH_TARGET_COUNT_BUCKETS, type MorphTargetTextureResult, type MorphTextureLimits } from "../resources/MorphTargetTexture.js";
 export { applySkinningUniformsCached, bindBoneTexture, bindBoneTextureForSkinning, paletteKeyOf } from "../SkinningUniforms.js";
 //# sourceMappingURL=prd06.d.ts.map
+```
+
+### `./dist/lane-exports/prd06Palette.d.ts`
+
+```ts
+/**
+ * The shared skinning palette cache of lane prd06 and its flag reader, without the lane's shaders and depth features.
+ *
+ * Importing this file registers the cache with the forward pass, exactly as importing the lane did: an app that pairs
+ * `@aura3d/assets` with a renderer entry other than the package root has no other import that registers it.
+ */
+import type { QrFlagName, QrFlags } from "../contracts/core.js";
+import { SkinningPaletteTextureCache } from "../SkinningPaletteTextureCache.js";
+export declare function prd06QrFlags(): QrFlags;
+export declare function prd06FlagsOn(name: QrFlagName): boolean;
+export declare const skinningPaletteCache: SkinningPaletteTextureCache;
+//# sourceMappingURL=prd06Palette.d.ts.map
 ```
 
 ### `./dist/resources/MorphTargetTexture.d.ts`
@@ -1173099,8 +1178730,8 @@ export {};
 
 ## @aura3d/rendering/lighting
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1175208,8 +1180839,8 @@ export declare class GpuLightmapGather {
 
 ## @aura3d/rendering/neural-pbr-compression
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1175548,8 +1181179,8 @@ export declare function createNeuralPbrShaderSpec(options: NeuralPbrOptionsInput
 
 ## @aura3d/rendering/procedural-soundscape
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1175679,8 +1181310,8 @@ export declare class ProceduralSoundscape {
 
 ## @aura3d/rendering/production-runtime
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1177126,6 +1182757,11 @@ export declare class Renderer {
     getFrameInspectionHistory(): readonly RendererFrameInspection[];
     /** Velocity and reactive surfaces of the temporal effects, from the scene that was just drawn. */
     private drawDeferredMotion;
+    /**
+     * One depth per pixel of the drawn scene for the motion pass. Without it the pass repeats every opaque draw, so a
+     * multisampled scene is resolved: WebGL2 blits its depth texture when the target changes, WebGPU takes the nearest sample.
+     */
+    private motionSceneDepth;
     private executeSceneSamples;
     private executeInspectedGraph;
     private executeInspectedGraphScoped;
@@ -1179809,8 +1185445,8 @@ export declare function createNativeFrameGraphBindings(options: NativeFrameGraph
 
 ## @aura3d/rendering/reference
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1180592,8 +1186228,8 @@ export declare function createCinematicDepthHazePass(options?: Partial<Omit<Cine
 
 ## @aura3d/rendering/reflection-surfaces
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1181001,8 +1186637,8 @@ export {};
 
 ## @aura3d/rendering/shader-graph
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1181635,8 +1187271,8 @@ export {};
 
 ## @aura3d/rendering/volumetrics
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1182273,8 +1187909,8 @@ export declare function compileVolumeSample(graph: VolumeSampleGraph, target: Sh
 
 ## @aura3d/rendering/webgpu
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1185888,8 +1191524,8 @@ export declare function drawMeshletsWebGL2(gl: Pick<WebGL2RenderingContext, "TRI
 
 ## @aura3d/rendering/wireframe-edges
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1185927,8 +1191563,8 @@ export declare function wireframeStrokeGeometry(input: WireframeInput): Wirefram
 
 ## @aura3d/rendering/world
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/rendering@6.5.0#contents-sha256=a6937eb61df0936ff302d09793d43aceae1d80e97e33100d243db5fd34c5d51c`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/rendering@6.5.1#contents-sha256=3b7863837417deac22819f9e6383181cc3a02ef8b0bc29db355bffe40eb4e4cc`
 
 ### Export conditions
 
@@ -1187651,7 +1193287,8 @@ export declare const a3d_prd10_grass: ShaderChunk;
 /**
  * The Path S grass program (`prd10.grass`) for both backends: GLSL ES 3.00 for
  * WebGL2 and a portable-binding WGSL twin for WebGPU, drawn by `GrassRuntime`
- * once per 8 m chunk around the camera with one instance per blade.
+ * around the camera with one instance per blade: up to `GRASS_MAX_CHUNKS_PER_DRAW` 8 m
+ * chunks share a draw, `u_grassBladeCount` consecutive instances each.
  *
  * Self-contained on purpose: the earlier GLSL spliced the `a3d_prd10_grass`
  * and `a3d_prd10_wind` chunks, which did not compile (`int * float` in the
@@ -1187667,9 +1193304,11 @@ export declare const a3d_prd10_grass: ShaderChunk;
  * fetch the terrain itself uses.
  */
 import type { PortableShaderBinding, ShaderSources } from "../../../RenderDevice.js";
+/** Chunks one draw can cover (the length of `u_grassChunks`). */
+export declare const GRASS_MAX_CHUNKS_PER_DRAW = 64;
 /** Uniforms and textures of the Path S grass program. */
 export declare const GRASS_PATH_S_PORTABLE_BINDINGS: readonly PortableShaderBinding[];
-export declare const GRASS_PATH_S_VERT_GLSL = "#version 300 es\n// prd10.grass \u2014 RenderDevice shader marker\nprecision highp float;\nprecision highp int;\nin vec2 a_blade;\nuniform mat4 u_viewProjection;\nuniform vec3 u_cameraPosition;\nuniform vec4 u_grassChunk;       // chunk origin xz, chunk size, seed\nuniform float u_grassBladeCount;\nuniform float u_grassRadius;\nuniform vec2 u_grassBladeHeight;   // shortest, tallest (m)\nuniform float u_grassBladeWidth;\nuniform vec4 u_terrain;          // terrain origin xz, size xz\nuniform float u_heightScale;\nuniform vec2 u_heightTexSize;\nuniform highp sampler2D u_height;\nuniform vec2 u_grassMaskSize;\nuniform highp sampler2D u_grassMask; // r < 0.5: bare ground\nuniform vec4 u_windDirStrength;  // dir xz, strength, time (s)\nuniform vec4 u_windGust;         // gust strength, 1 / gust scale\nuniform vec4 u_grassColor;       // base rgb, tip mix\nuniform vec3 u_tipColor;\nuniform float u_cards;\nout vec3 v_color;\nout vec2 v_uv;\n\nfloat heightBilinear(vec2 xz) {\n  vec2 uv = (xz - u_terrain.xy) / u_terrain.zw;\n  vec2 p = uv * (u_heightTexSize - 1.0);\n  ivec2 i = ivec2(floor(p));\n  ivec2 hi = ivec2(u_heightTexSize) - ivec2(1);\n  vec2 f = fract(p);\n  float h00 = texelFetch(u_height, clamp(i, ivec2(0), hi), 0).r;\n  float h10 = texelFetch(u_height, clamp(i + ivec2(1, 0), ivec2(0), hi), 0).r;\n  float h01 = texelFetch(u_height, clamp(i + ivec2(0, 1), ivec2(0), hi), 0).r;\n  float h11 = texelFetch(u_height, clamp(i + ivec2(1, 1), ivec2(0), hi), 0).r;\n  return mix(mix(h00, h10, f.x), mix(h01, h11, f.x), f.y) * u_heightScale;\n}\n\nvec4 grassHash(uint seed, uint i) {\n  uint h = i * 1013904223u + seed * 1664525u + 374761393u;\n  h ^= h >> 16u; h *= 2246822519u; h ^= h >> 13u; h *= 3266489917u; h ^= h >> 16u;\n  uvec4 v = uvec4(h, h * 3266489917u + 1u, h ^ 668265263u, h * 374761393u);\n  return vec4(v >> 8u) * (1.0 / 16777216.0);\n}\n\nvoid main() {\n  float fi = float(gl_InstanceID);\n  vec4 h = grassHash(uint(abs(u_grassChunk.w)), uint(gl_InstanceID));\n  float n = max(1.0, ceil(sqrt(u_grassBladeCount)));\n  vec2 cell = vec2(mod(fi, n), floor(fi / n)) / n;\n  vec2 xz = u_grassChunk.xy + (cell + (h.xy * 0.9 + 0.05) / n) * u_grassChunk.z;\n  float yaw = h.z * 6.2831853;\n  float height = mix(u_grassBladeHeight.x, u_grassBladeHeight.y, h.w);\n  float bend = 0.15 + 0.35 * h.y;\n  float phase = h.x * 6.2831853;\n  vec2 tuv = (xz - u_terrain.xy) / u_terrain.zw;\n  bool inside = tuv.x >= 0.0 && tuv.y >= 0.0 && tuv.x <= 1.0 && tuv.y <= 1.0;\n  float d = distance(u_cameraPosition.xz, xz);\n  bool bare = inside && texelFetch(u_grassMask, ivec2(min(tuv * u_grassMaskSize, u_grassMaskSize - 1.0)), 0).r < 0.5;\n  if (!inside || bare || d > u_grassRadius * (0.5 + 0.5 * h.w) || fi >= u_grassBladeCount) height = 0.0;\n  vec3 root = vec3(xz.x, heightBilinear(xz), xz.y);\n  float t;\n  vec3 p;\n  if (u_cards > 0.5) {\n    t = a_blade.y;\n    vec3 toCam = vec3(u_cameraPosition.x - root.x, 0.0, u_cameraPosition.z - root.z);\n    vec3 fwd = length(toCam) > 1e-4 ? normalize(toCam) : vec3(0.0, 0.0, 1.0);\n    vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), fwd));\n    p = root + right * (a_blade.x * u_grassBladeWidth * 3.0) + vec3(0.0, t * height, 0.0);\n  } else {\n    t = a_blade.x;\n    vec2 facing = vec2(cos(yaw), sin(yaw));\n    vec2 side = vec2(-facing.y, facing.x);\n    vec2 lean = facing * bend * t * t;\n    p = vec3(root.x + lean.x * height, root.y + t * height, root.z + lean.y * height);\n    p.xz += side * (u_grassBladeWidth * mix(1.0, 0.05, t * t) * a_blade.y);\n  }\n  // Analytic wind: travelling gust bands plus per-blade sway, quadratic toward the tip.\n  vec2 dir = u_windDirStrength.xy;\n  float strength = u_windDirStrength.z;\n  float time = u_windDirStrength.w;\n  float gust = (0.5 + 0.5 * sin(dot(root.xz, dir) * max(u_windGust.y, 1e-3) * 6.2831853 - time * 1.7)) * u_windGust.x;\n  float sway = sin(time * (1.1 + h.y) + dot(root.xz, vec2(0.37, 0.71)) + phase) * 0.25 * strength;\n  vec2 windOffset = dir * (strength + gust + sway) * t * t * 0.35 * height;\n  p.xz += windOffset;\n  p.y -= dot(windOffset, windOffset) * 0.5 / max(height, 0.01);\n  v_uv = u_cards > 0.5 ? a_blade : vec2(a_blade.y, t);\n  v_color = mix(u_grassColor.rgb, u_tipColor, t * u_grassColor.a);\n  gl_Position = u_viewProjection * vec4(p, 1.0);\n}\n";
+export declare const GRASS_PATH_S_VERT_GLSL = "#version 300 es\n// prd10.grass \u2014 RenderDevice shader marker\nprecision highp float;\nprecision highp int;\nin vec2 a_blade;\nuniform mat4 u_viewProjection;\nuniform vec3 u_cameraPosition;\nuniform vec4 u_grassChunks[64]; // per chunk: origin xz, size, seed\nuniform float u_grassBladeCount;\nuniform float u_grassRadius;\nuniform vec2 u_grassBladeHeight;   // shortest, tallest (m)\nuniform float u_grassBladeWidth;\nuniform vec4 u_terrain;          // terrain origin xz, size xz\nuniform float u_heightScale;\nuniform vec2 u_heightTexSize;\nuniform highp sampler2D u_height;\nuniform vec2 u_grassMaskSize;\nuniform highp sampler2D u_grassMask; // r < 0.5: bare ground\nuniform vec4 u_windDirStrength;  // dir xz, strength, time (s)\nuniform vec4 u_windGust;         // gust strength, 1 / gust scale\nuniform vec4 u_grassColor;       // base rgb, tip mix\nuniform vec3 u_tipColor;\nuniform float u_cards;\nout vec3 v_color;\nout vec2 v_uv;\n\nfloat heightBilinear(vec2 xz) {\n  vec2 uv = (xz - u_terrain.xy) / u_terrain.zw;\n  vec2 p = uv * (u_heightTexSize - 1.0);\n  ivec2 i = ivec2(floor(p));\n  ivec2 hi = ivec2(u_heightTexSize) - ivec2(1);\n  vec2 f = fract(p);\n  float h00 = texelFetch(u_height, clamp(i, ivec2(0), hi), 0).r;\n  float h10 = texelFetch(u_height, clamp(i + ivec2(1, 0), ivec2(0), hi), 0).r;\n  float h01 = texelFetch(u_height, clamp(i + ivec2(0, 1), ivec2(0), hi), 0).r;\n  float h11 = texelFetch(u_height, clamp(i + ivec2(1, 1), ivec2(0), hi), 0).r;\n  return mix(mix(h00, h10, f.x), mix(h01, h11, f.x), f.y) * u_heightScale;\n}\n\nvec4 grassHash(uint seed, uint i) {\n  uint h = i * 1013904223u + seed * 1664525u + 374761393u;\n  h ^= h >> 16u; h *= 2246822519u; h ^= h >> 13u; h *= 3266489917u; h ^= h >> 16u;\n  uvec4 v = uvec4(h, h * 3266489917u + 1u, h ^ 668265263u, h * 374761393u);\n  return vec4(v >> 8u) * (1.0 / 16777216.0);\n}\n\nvoid main() {\n  int blades = int(u_grassBladeCount);\n  vec4 chunk = u_grassChunks[gl_InstanceID / blades];\n  int blade = gl_InstanceID % blades;\n  float fi = float(blade);\n  vec4 h = grassHash(uint(abs(chunk.w)), uint(blade));\n  float n = max(1.0, ceil(sqrt(u_grassBladeCount)));\n  vec2 cell = vec2(mod(fi, n), floor(fi / n)) / n;\n  vec2 xz = chunk.xy + (cell + (h.xy * 0.9 + 0.05) / n) * chunk.z;\n  float yaw = h.z * 6.2831853;\n  float height = mix(u_grassBladeHeight.x, u_grassBladeHeight.y, h.w);\n  float bend = 0.15 + 0.35 * h.y;\n  float phase = h.x * 6.2831853;\n  vec2 tuv = (xz - u_terrain.xy) / u_terrain.zw;\n  bool inside = tuv.x >= 0.0 && tuv.y >= 0.0 && tuv.x <= 1.0 && tuv.y <= 1.0;\n  float d = distance(u_cameraPosition.xz, xz);\n  bool bare = inside && texelFetch(u_grassMask, ivec2(min(tuv * u_grassMaskSize, u_grassMaskSize - 1.0)), 0).r < 0.5;\n  if (!inside || bare || d > u_grassRadius * (0.5 + 0.5 * h.w)) height = 0.0;\n  vec3 root = vec3(xz.x, heightBilinear(xz), xz.y);\n  float t;\n  vec3 p;\n  if (u_cards > 0.5) {\n    t = a_blade.y;\n    vec3 toCam = vec3(u_cameraPosition.x - root.x, 0.0, u_cameraPosition.z - root.z);\n    vec3 fwd = length(toCam) > 1e-4 ? normalize(toCam) : vec3(0.0, 0.0, 1.0);\n    vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), fwd));\n    p = root + right * (a_blade.x * u_grassBladeWidth * 3.0) + vec3(0.0, t * height, 0.0);\n  } else {\n    t = a_blade.x;\n    vec2 facing = vec2(cos(yaw), sin(yaw));\n    vec2 side = vec2(-facing.y, facing.x);\n    vec2 lean = facing * bend * t * t;\n    p = vec3(root.x + lean.x * height, root.y + t * height, root.z + lean.y * height);\n    p.xz += side * (u_grassBladeWidth * mix(1.0, 0.05, t * t) * a_blade.y);\n  }\n  // Analytic wind: travelling gust bands plus per-blade sway, quadratic toward the tip.\n  vec2 dir = u_windDirStrength.xy;\n  float strength = u_windDirStrength.z;\n  float time = u_windDirStrength.w;\n  float gust = (0.5 + 0.5 * sin(dot(root.xz, dir) * max(u_windGust.y, 1e-3) * 6.2831853 - time * 1.7)) * u_windGust.x;\n  float sway = sin(time * (1.1 + h.y) + dot(root.xz, vec2(0.37, 0.71)) + phase) * 0.25 * strength;\n  vec2 windOffset = dir * (strength + gust + sway) * t * t * 0.35 * height;\n  p.xz += windOffset;\n  p.y -= dot(windOffset, windOffset) * 0.5 / max(height, 0.01);\n  v_uv = u_cards > 0.5 ? a_blade : vec2(a_blade.y, t);\n  v_color = mix(u_grassColor.rgb, u_tipColor, t * u_grassColor.a);\n  gl_Position = u_viewProjection * vec4(p, 1.0);\n}\n";
 export declare const GRASS_PATH_S_FRAG_GLSL = "#version 300 es\n// prd10.grass \u2014 RenderDevice shader marker\nprecision highp float;\nin vec3 v_color;\nin vec2 v_uv;\nuniform float u_cards;\nout vec4 o_color;\nvoid main() {\n  float t = v_uv.y;\n  // Card: taper to a point at the top (alpha-tested silhouette).\n  if (u_cards > 0.5 && abs(v_uv.x) > 1.0 - t) discard;\n  float ao = mix(0.45, 1.0, t);\n  o_color = vec4(v_color * ao, 1.0);\n}\n";
 export declare const GRASS_PATH_S_VERT_WGSL: string;
 export declare const GRASS_PATH_S_FRAG_WGSL = "\n// prd10.grass \u2014 RenderDevice shader marker (WGSL twin of GRASS_PATH_S_FRAG_GLSL)\n/* @aura3d-bindings */\n\nstruct GrassVarying {\n  @builtin(position) position: vec4<f32>,\n  @location(0) color: vec3<f32>,\n  @location(1) uv: vec2<f32>,\n};\n\n@fragment\nfn fs_main(in: GrassVarying) -> @location(0) vec4<f32> {\n  let t = in.uv.y;\n  if (aura.u_cards > 0.5 && abs(in.uv.x) > 1.0 - t) { discard; }\n  let ao = mix(0.45, 1.0, t);\n  return vec4<f32>(in.color * ao, 1.0);\n}\n";
@@ -1189103,10 +1194742,10 @@ export declare class VolumetricTornadoSystem {
 export declare const TORNADO_PORTABLE_BINDINGS: readonly PortableShaderBinding[];
 export declare const TORNADO_FUNNEL_VERTEX_GLSL = "\nout vec3 v_worldPos;\nout vec2 v_uv;\nvoid main() {\n  v_uv = uv;\n  vec4 wp = modelMatrix * vec4(position, 1.0);\n  v_worldPos = wp.xyz;\n  gl_Position = modelViewProjectionMatrix * vec4(position, 1.0);\n}\n";
 export declare const TORNADO_FUNNEL_STANDALONE_VERTEX_GLSL: string;
-export declare const TORNADO_FUNNEL_FRAGMENT_GLSL = "\nin vec3 v_worldPos;\nin vec2 v_uv;\nout vec4 outColor;\n\nfloat torHash31(vec3 p) {\n  vec3 q = fract(p * vec3(0.1031, 0.1030, 0.0973));\n  q += dot(q, q.yzx + 33.33);\n  return fract((q.x + q.y) * q.z);\n}\n\nfloat torNoise3(vec3 p) {\n  vec3 i = floor(p);\n  vec3 f = fract(p);\n  f = f * f * (3.0 - 2.0 * f);\n  float n000 = torHash31(i + vec3(0.0, 0.0, 0.0));\n  float n100 = torHash31(i + vec3(1.0, 0.0, 0.0));\n  float n010 = torHash31(i + vec3(0.0, 1.0, 0.0));\n  float n110 = torHash31(i + vec3(1.0, 1.0, 0.0));\n  float n001 = torHash31(i + vec3(0.0, 0.0, 1.0));\n  float n101 = torHash31(i + vec3(1.0, 0.0, 1.0));\n  float n011 = torHash31(i + vec3(0.0, 1.0, 1.0));\n  float n111 = torHash31(i + vec3(1.0, 1.0, 1.0));\n  float nx00 = mix(n000, n100, f.x);\n  float nx10 = mix(n010, n110, f.x);\n  float nx01 = mix(n001, n101, f.x);\n  float nx11 = mix(n011, n111, f.x);\n  return mix(mix(nx00, nx10, f.y), mix(nx01, nx11, f.y), f.z);\n}\n\nfloat torFbm(vec3 p) {\n  float v = 0.0;\n  float a = 0.55;\n  for (int i = 0; i < 3; i++) {\n    v += torNoise3(p) * a;\n    p = p * 2.03 + vec3(7.1, 13.4, 5.7);\n    a *= 0.48;\n  }\n  return v;\n}\n\n// Evaluates volumetric density at world point p: returns vec2(funnelDensity, dustSkirtDensity).\nvec2 torSampleDensity(vec3 p) {\n  float height = max(u_tornadoOrigin.w, 4.0);\n  float relY = p.y - u_tornadoOrigin.y;\n  if (relY < -0.5 || relY > height * 1.06) return vec2(0.0);\n\n  float h = clamp(relY / height, 0.0, 1.0);\n  float t = u_tornadoStyle.x;\n  float sway = u_tornadoShape.w * h * (0.45 + 0.55 * h);\n  vec2 center = u_tornadoOrigin.xz + vec2(\n    sin(h * 5.1836 - t * 1.1) * sway,\n    cos(h * 4.2412 - t * 0.85) * sway * 0.75\n  );\n\n  vec2 d = p.xz - center;\n  float dist = length(d);\n  float funnelR = mix(u_tornadoShape.x, u_tornadoShape.y, pow(h, 1.65));\n\n  // Helical twisted cylindrical coordinates for rotating cloud bands.\n  float ang = atan(d.y, d.x) + h * 7.5 - t * (0.35 * u_tornadoShape.z / max(funnelR, 1.0));\n  vec3 twisted = vec3(cos(ang) * dist * 0.24, relY * 0.16 - t * 1.4, sin(ang) * dist * 0.24);\n  float turb = torFbm(twisted);\n\n  float wall = smoothstep(funnelR * 1.38, funnelR * 0.42, dist + (turb - 0.5) * funnelR * 0.55);\n  float coreHollow = 0.55 + 0.45 * smoothstep(0.0, funnelR * 0.45, dist);\n  float funnelD = wall * coreHollow * smoothstep(0.0, 0.06, h) * (1.0 - smoothstep(0.92, 1.04, h));\n\n  // Ground-hugging swirling debris & dust skirt collar.\n  float skirtD = 0.0;\n  if (u_tornadoStyle.y > 0.5) {\n    float skirtH = 1.0 - smoothstep(0.0, 0.24, h);\n    float skirtR = u_tornadoShape.x * (2.6 + 0.8 * (1.0 - h));\n    float skirtRing = smoothstep(skirtR, u_tornadoShape.x * 0.45, dist) * skirtH;\n    float dustNoise = torFbm(vec3(d.x * 0.35 - t * 1.8, relY * 0.5, d.y * 0.35 + t * 1.4));\n    skirtD = skirtRing * smoothstep(0.26, 0.78, dustNoise) * 1.15;\n  }\n\n  return vec2(funnelD, skirtD) * u_tornadoStyle.z;\n}\n\nvoid main() {\n  vec3 ro = cameraPosition;\n  vec3 rd = normalize(v_worldPos - cameraPosition);\n  float maxR = max(u_tornadoShape.y * 1.9, u_tornadoShape.x * 3.4) + u_tornadoShape.w + 2.0;\n\n  // Ray-cylinder intersection around tornado bounding volume for fast empty-space skipping.\n  vec2 oc = ro.xz - u_tornadoOrigin.xz;\n  float a = dot(rd.xz, rd.xz);\n  float b = dot(oc, rd.xz);\n  float c = dot(oc, oc) - maxR * maxR;\n  float disc = b * b - a * c;\n  if (disc < 0.0) discard;\n\n  float sqrtD = sqrt(max(disc, 0.0));\n  float denom = max(a, 1e-5);\n  float tNear = max(0.1, (-b - sqrtD) / denom);\n  float tFar = max(tNear + 0.5, (-b + sqrtD) / denom);\n\n  int steps = clamp(int(u_tornadoStyle.w + 0.5), 12, 48);\n  float stepLen = (tFar - tNear) / float(steps);\n  vec3 sun = normalize(u_sunDir);\n\n  vec3 accumColor = vec3(0.0);\n  float transmittance = 1.0;\n\n  for (int i = 0; i < 48; i++) {\n    if (i >= steps || transmittance < 0.02) break;\n    float t = tNear + (float(i) + 0.5) * stepLen;\n    vec3 p = ro + rd * t;\n    vec2 dens = torSampleDensity(p);\n    float totalD = dens.x + dens.y;\n    if (totalD <= 0.004) continue;\n\n    // Single-step sun directional self-shadowing inside funnel wall.\n    vec2 lightDens = torSampleDensity(p + sun * (u_tornadoShape.x * 0.9));\n    float shadow = exp(-(lightDens.x + lightDens.y) * 1.6);\n    float dustMix = dens.y / max(totalD, 1e-4);\n    vec3 baseCol = mix(u_cloudColor, u_dustColor, dustMix);\n    vec3 shaded = baseCol * (0.28 + 0.72 * shadow);\n\n    float alpha = 1.0 - exp(-totalD * stepLen * 0.42);\n    accumColor += shaded * alpha * transmittance;\n    transmittance *= (1.0 - alpha);\n  }\n\n  float finalAlpha = clamp(1.0 - transmittance, 0.0, 1.0);\n  if (finalAlpha < 0.004) discard;\n  outColor = vec4(accumColor / max(finalAlpha, 1e-4), finalAlpha);\n}\n";
+export declare const TORNADO_FUNNEL_FRAGMENT_GLSL: string;
 export declare const TORNADO_FUNNEL_STANDALONE_FRAGMENT_GLSL: string;
 export declare const TORNADO_FUNNEL_VERTEX_WGSL: string;
-export declare const TORNADO_FUNNEL_FRAGMENT_WGSL = "\n/* @aura3d-bindings */\nfn tor_hash31(p: vec3<f32>) -> f32 {\n  var q = fract(p * vec3<f32>(0.1031, 0.1030, 0.0973));\n  q = q + vec3<f32>(dot(q, q.yzx + vec3<f32>(33.33)));\n  return fract((q.x + q.y) * q.z);\n}\n\nfn tor_noise3(p: vec3<f32>) -> f32 {\n  let i = floor(p);\n  var f = fract(p);\n  f = f * f * (vec3<f32>(3.0) - 2.0 * f);\n  let n000 = tor_hash31(i + vec3<f32>(0.0, 0.0, 0.0));\n  let n100 = tor_hash31(i + vec3<f32>(1.0, 0.0, 0.0));\n  let n010 = tor_hash31(i + vec3<f32>(0.0, 1.0, 0.0));\n  let n110 = tor_hash31(i + vec3<f32>(1.0, 1.0, 0.0));\n  let n001 = tor_hash31(i + vec3<f32>(0.0, 0.0, 1.0));\n  let n101 = tor_hash31(i + vec3<f32>(1.0, 0.0, 1.0));\n  let n011 = tor_hash31(i + vec3<f32>(0.0, 1.0, 1.0));\n  let n111 = tor_hash31(i + vec3<f32>(1.0, 1.0, 1.0));\n  let nx00 = mix(n000, n100, f.x);\n  let nx10 = mix(n010, n110, f.x);\n  let nx01 = mix(n001, n101, f.x);\n  let nx11 = mix(n011, n111, f.x);\n  return mix(mix(nx00, nx10, f.y), mix(nx01, nx11, f.y), f.z);\n}\n\nfn tor_fbm(pIn: vec3<f32>) -> f32 {\n  var p = pIn;\n  var v = 0.0;\n  var a = 0.55;\n  for (var i = 0; i < 3; i = i + 1) {\n    v = v + tor_noise3(p) * a;\n    p = p * 2.03 + vec3<f32>(7.1, 13.4, 5.7);\n    a = a * 0.48;\n  }\n  return v;\n}\n\nfn tor_sample_density(p: vec3<f32>) -> vec2<f32> {\n  let height = max(aura.u_tornadoOrigin.w, 4.0);\n  let relY = p.y - aura.u_tornadoOrigin.y;\n  if (relY < -0.5 || relY > height * 1.06) {\n    return vec2<f32>(0.0);\n  }\n\n  let h = clamp(relY / height, 0.0, 1.0);\n  let t = aura.u_tornadoStyle.x;\n  let sway = aura.u_tornadoShape.w * h * (0.45 + 0.55 * h);\n  let center = aura.u_tornadoOrigin.xz + vec2<f32>(\n    sin(h * 5.1836 - t * 1.1) * sway,\n    cos(h * 4.2412 - t * 0.85) * sway * 0.75\n  );\n\n  let d = p.xz - center;\n  let dist = length(d);\n  let funnelR = mix(aura.u_tornadoShape.x, aura.u_tornadoShape.y, pow(max(h, 1e-5), 1.65));\n\n  let ang = atan2(d.y, d.x) + h * 7.5 - t * (0.35 * aura.u_tornadoShape.z / max(funnelR, 1.0));\n  let twisted = vec3<f32>(cos(ang) * dist * 0.24, relY * 0.16 - t * 1.4, sin(ang) * dist * 0.24);\n  let turb = tor_fbm(twisted);\n\n  let wall = smoothstep(funnelR * 1.38, funnelR * 0.42, dist + (turb - 0.5) * funnelR * 0.55);\n  let coreHollow = 0.55 + 0.45 * smoothstep(0.0, funnelR * 0.45, dist);\n  let funnelD = wall * coreHollow * smoothstep(0.0, 0.06, h) * (1.0 - smoothstep(0.92, 1.04, h));\n\n  var skirtD = 0.0;\n  if (aura.u_tornadoStyle.y > 0.5) {\n    let skirtH = 1.0 - smoothstep(0.0, 0.24, h);\n    let skirtR = aura.u_tornadoShape.x * (2.6 + 0.8 * (1.0 - h));\n    let skirtRing = smoothstep(skirtR, aura.u_tornadoShape.x * 0.45, dist) * skirtH;\n    let dustNoise = tor_fbm(vec3<f32>(d.x * 0.35 - t * 1.8, relY * 0.5, d.y * 0.35 + t * 1.4));\n    skirtD = skirtRing * smoothstep(0.26, 0.78, dustNoise) * 1.15;\n  }\n\n  return vec2<f32>(funnelD, skirtD) * aura.u_tornadoStyle.z;\n}\n\n@fragment fn fs_main(\n  @location(0) v_worldPos: vec3<f32>,\n  @location(1) v_uv: vec2<f32>\n) -> @location(0) vec4<f32> {\n  let _uv = v_uv;\n  let ro = aura.u_cameraPosition;\n  let rd = normalize(v_worldPos - aura.u_cameraPosition);\n  let maxR = max(aura.u_tornadoShape.y * 1.9, aura.u_tornadoShape.x * 3.4) + aura.u_tornadoShape.w + 2.0;\n\n  let oc = ro.xz - aura.u_tornadoOrigin.xz;\n  let a = dot(rd.xz, rd.xz);\n  let b = dot(oc, rd.xz);\n  let c = dot(oc, oc) - maxR * maxR;\n  let disc = b * b - a * c;\n  if (disc < 0.0) {\n    discard;\n  }\n\n  let sqrtD = sqrt(max(disc, 0.0));\n  let denom = max(a, 1e-5);\n  let tNear = max(0.1, (-b - sqrtD) / denom);\n  let tFar = max(tNear + 0.5, (-b + sqrtD) / denom);\n\n  let steps = clamp(i32(aura.u_tornadoStyle.w + 0.5), 12, 48);\n  let stepLen = (tFar - tNear) / f32(steps);\n  let sun = normalize(aura.u_sunDir);\n\n  var accumColor = vec3<f32>(0.0);\n  var transmittance = 1.0;\n\n  for (var i = 0; i < 48; i = i + 1) {\n    if (i >= steps || transmittance < 0.02) { break; }\n    let t = tNear + (f32(i) + 0.5) * stepLen;\n    let p = ro + rd * t;\n    let dens = tor_sample_density(p);\n    let totalD = dens.x + dens.y;\n    if (totalD <= 0.004) { continue; }\n\n    let lightDens = tor_sample_density(p + sun * (aura.u_tornadoShape.x * 0.9));\n    let shadow = exp(-(lightDens.x + lightDens.y) * 1.6);\n    let dustMix = dens.y / max(totalD, 1e-4);\n    let baseCol = mix(aura.u_cloudColor, aura.u_dustColor, dustMix);\n    let shaded = baseCol * (0.28 + 0.72 * shadow);\n\n    let alpha = 1.0 - exp(-totalD * stepLen * 0.42);\n    accumColor = accumColor + shaded * alpha * transmittance;\n    transmittance = transmittance * (1.0 - alpha);\n  }\n\n  let finalAlpha = clamp(1.0 - transmittance, 0.0, 1.0);\n  if (finalAlpha < 0.004) {\n    discard;\n  }\n  return vec4<f32>(accumColor / max(finalAlpha, 1e-4), finalAlpha);\n}\n";
+export declare const TORNADO_FUNNEL_FRAGMENT_WGSL: string;
 export interface VolumetricTornadoShaderOptions {
     readonly system?: VolumetricTornadoSystem;
     readonly sunDir?: StormVec3;
@@ -1189114,6 +1194753,13 @@ export interface VolumetricTornadoShaderOptions {
     readonly dustColor?: StormVec3;
     readonly densityScale?: number;
     readonly stepCount?: number;
+    /**
+     * Stop the march at the opaque scene and fade the cloud where it meets it. Needs a host that provides the
+     * `a3d_scene_depth` chunk (`material.custom({ sceneDepth: true })`); the mounted `effects.tornado` uses it. The spec
+     * then turns the fixed depth test off, because the proxy's back wall lies behind the ground the skirt stands on.
+     * `standaloneGlsl` stays free of the chunk. Default false.
+     */
+    readonly sceneDepth?: boolean;
 }
 export interface VolumetricTornadoShaderSpec {
     readonly glsl: {
@@ -1189136,6 +1194782,10 @@ export interface VolumetricTornadoShaderSpec {
     readonly transparent: true;
     readonly depthWrite: false;
     readonly side: "back";
+    /** Set with the `sceneDepth` option. */
+    readonly depthTest?: false;
+    /** Set with the `sceneDepth` option. */
+    readonly sceneDepth?: true;
 }
 export declare function createVolumetricTornadoShaderSpec(options?: VolumetricTornadoShaderOptions): VolumetricTornadoShaderSpec;
 export type HeatHazeMaskMode = "horizon" | "volume";
@@ -1193385,8 +1199035,8 @@ export declare function simplifyProceduralTreeForLod(tree: ProceduralTreeGeometr
 
 ## @aura3d/scene
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/scene@6.5.0#contents-sha256=0d24c7f18ecd752ab77aa7f887a5b29d568fcc34b748f1b7ccfcf66ba4d8d290`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/scene@6.5.1#contents-sha256=d2a8b08345e9a8cb5673939d95a0637c36f086a218ee698edb878ddb6188d47b`
 
 ### Export conditions
 
@@ -1196156,8 +1201806,8 @@ export declare function validatedFog(fog: SceneFogSettings): SceneFogSettings;
 
 ## @aura3d/scene/math
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/scene@6.5.0#contents-sha256=0d24c7f18ecd752ab77aa7f887a5b29d568fcc34b748f1b7ccfcf66ba4d8d290`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/scene@6.5.1#contents-sha256=d2a8b08345e9a8cb5673939d95a0637c36f086a218ee698edb878ddb6188d47b`
 
 ### Export conditions
 
@@ -1196241,8 +1201891,8 @@ export declare function decomposeMat4(matrix: Readonly<Mat4>): {
 
 ## @aura3d/scripting
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/scripting@6.5.0#contents-sha256=d49390f2c01c5c078112e24f30de6763fffb84591e21536fbef93e62a4e6a567`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/scripting@6.5.1#contents-sha256=32ff4f06d228fafcd28c877c0859260cfd67ef3ab98181252b7e5caa70eab4bd`
 
 ### Export conditions
 
@@ -1197422,8 +1203072,8 @@ export declare function validateNode(node: VisualNode): readonly string[];
 
 ## @aura3d/workflows
 
-- Version: `6.5.0`
-- Packed identity: `archive:@aura3d/workflows@6.5.0#contents-sha256=eee77708b0abd8124bfdba4ff6302cecf50e61043b11ba51de50b8c0d30e9c05`
+- Version: `6.5.1`
+- Packed identity: `archive:@aura3d/workflows@6.5.1#contents-sha256=d2f9037adc011b14b1719777e08175b07649be03fa9b6487d967c638349f52d6`
 
 ### Export conditions
 
