@@ -322,8 +322,7 @@ async function bootGridDispatch(): Promise<void> {
   await probeBuildingModels();
   bootProgress(22);
   // 5.0.2: `qualityRebuild.flags` accepts the record form (QrFlagInput), so the old `as unknown as readonly string[]` cast is gone.
-  // Lab flags: WebGPU by default (backend "auto", WebGL2 fallback kept; real-GPU check 2026-11-09 after WebGPU perf round 4:
-  // same frame, >= 0.92x WebGL2 fps); ?backend=webgl2 opts out. The game keeps its own renderer quality tier and merges the
+  // The game keeps its own renderer quality tier and merges the
   // backend into it. `?gamut=p3` stays off by default; `?worker=1` renders in a worker (main-thread fallback kept); `?depth` is not wired (not stable for this game).
   const lab = readLabFlags();
   // WebGL2 by default: WebGPU ran at 0.85x of its frame rate (median of 3 pairs, 2026-12-23). ?backend=webgpu tries it.

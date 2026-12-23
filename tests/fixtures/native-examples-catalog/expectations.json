@@ -3601,7 +3601,7 @@
       },
       "source": {
         "path": "apps/showcase-teleoperator/src/main.ts",
-        "sha256": "267148a37f85608981daa3b389cdc007f74353ae80bc9baa377de460d4d43256"
+        "sha256": "44c8362abd4e637bee002b488f6486504fe4a0b1501465ef7ff04d3151e1184c"
       },
       "sourceDependencies": [
         {
@@ -7017,7 +7017,7 @@
       },
       "source": {
         "path": "apps/showcase-ramayan/src/main.ts",
-        "sha256": "31d95f25bb954e507e5bc6feb46bc9cb4a146544cb0ffe8f1d523618339ddc8c"
+        "sha256": "26ceb642b1f6017e4767f8cb8cc8fa79ffa5373be26f43af5eb7d1fc2a44acee"
       },
       "sourceDependencies": [
         {
