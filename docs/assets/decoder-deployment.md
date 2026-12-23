@@ -98,8 +98,13 @@ transcode pool itself still runs its packaged classic `ktx2.worker.js`.
 ## Build memory
 
 On `vite build` the plugin also points imports from the Aura3D packages at the modules that declare them, so the bundler
-does not load the rest of each package. The app gets the same code with less memory. It does nothing in development, nor
-under Vite 8, whose bundler does not need it. Turn it off with `auraDecodersPlugin({ narrowImports: false })`.
+does not load the rest of each package. The app gets the same code, and the build needs less memory. It does nothing in
+development. Turn it off with `auraDecodersPlugin({ narrowImports: false })`.
+
+The plugin supports Vite 7 and Vite 8. New projects use Vite 8, which builds the same app in seconds with a fraction of the
+memory. On its own Vite 8 splits the code an Aura3D app starts with into dozens of files; for an app with one page the plugin
+puts it in a single file, `start-<hash>.js`. An app that sets `codeSplitting` or `manualChunks` keeps its own layout. Turn it
+off with `auraDecodersPlugin({ groupStartup: false })`.
 
 ## Without the plugin
 

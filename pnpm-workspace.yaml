@@ -1,6 +1,7 @@
 packages:
   - "packages/*"
   - "workers/*"
+  - "tests/support/vite8"
 allowBuilds:
   esbuild: true
   sharp: true

@@ -1,0 +1,10 @@
+{
+  "name": "aura3d-test-vite8",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Vite 8 beside the repository's Vite 7, so bundler tests run against both.",
+  "dependencies": {
+    "vite": "8.4.5"
+  }
+}

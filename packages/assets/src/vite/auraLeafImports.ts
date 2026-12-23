@@ -254,16 +254,16 @@ export interface LeafImportConfig {
 
 /**
  * The hooks `auraDecodersPlugin()` carries. They act on `vite build` only; the development server
- * never loads the whole graph at once. Vite 8 loads index files lazily by itself, so there the rewrite stays off.
+ * never loads the whole graph at once. Vite 8 does not need it for memory, but there it keeps an index file that is also
+ * loaded with `import()` out of the startup code.
  */
 export function leafImportHooks(enabled = true) {
   const leafs = createLeafImports();
   let config: LeafImportConfig | undefined;
   return {
     configResolved(resolved: LeafImportConfig): void { config = resolved; },
-    buildStart(this: unknown): void {
-      const rolldown = (this as { meta?: { rolldownVersion?: string } } | undefined)?.meta?.rolldownVersion;
-      const active = enabled && config?.command === "build" && !rolldown;
+    buildStart(): void {
+      const active = enabled && config?.command === "build";
       leafs.start(active ? config?.createResolver?.() : undefined);
     },
     transform(this: LeafImportContext, code: string, id: string) { return leafs.transform(this, code, id); }
