@@ -10,7 +10,7 @@
  */
 import type { MaterialExtensionFeature, ProgramFeatures } from "../contracts/program";
 import { isUvSetIndex, type UvSetIndex } from "../contracts/uvSets";
-import { PHYSICAL_LOBE_MAP_BITS, PROGRAM_LAMBERT_FEATURE, plainDiffuse } from "../program/MaterialFeatures";
+import { PHYSICAL_LOBE_MAP_BITS } from "../program/MaterialFeatures";
 import { QUALITY_TIERS } from "../contracts/quality";
 import { materialLobes, type MaterialFeatureContext, type MaterialLobeInput } from "../contracts/materialLobes";
 import type { MaterialLobe } from "../contracts/materialLobes";
@@ -507,7 +507,6 @@ function computeLivePhysicalMapFeatures<T extends PhysicalFeatureSet>(
   });
   const tint = source.getParameter("u_vertexColorMode");
   if (tint === 1 || tint === -1) record = { ...record, vertexColors: tint === 1, vertexColorMode: tint === 1 ? "on" : "off" };
-  if (record.lighting === "lit" && plainDiffuse(source)) record = { ...record, features: { ...record.features, [PROGRAM_LAMBERT_FEATURE]: true } };
   // r187 parity (s04): `u_flatShading = 1` selects the flat-normal variant, as it does for default-feature materials.
   if (source.getParameter("u_flatShading") === 1) return { ...record, maps, extensions, flatShading: true };
   return { ...record, maps, extensions };

@@ -31,7 +31,8 @@ type FeatureRecord = Omit<ProgramFeatures, "lights" | "shadows" | "environment" 
 export const PHYSICAL_GEOMETRY_TANGENT_FEATURE = "prd04.geometryTangent";
 /**
  * Lit material without diffuse roughness or retroreflection: the program leaves the rough-diffuse model out of its light
- * loop. Only a shortcut: a program without this bit shades such a material the same.
+ * loop. Only a shortcut: a program without this bit shades such a material the same. The forward pass and its warm-up set
+ * it per draw; a material's own record never carries it.
  */
 export const PROGRAM_LAMBERT_FEATURE = "a3d.lambert";
 
@@ -200,12 +201,10 @@ export function defaultProgramFeatures(material: Material, ctx: MaterialFeatureC
 
   const features: Record<string, string | number | boolean> = {};
   if (skinned) features["prd06.deform"] = true;
-  const lit = LIT_SHADER_MARKERS.test(material.shaderKey);
-  if (lit && plainDiffuse(material)) features[PROGRAM_LAMBERT_FEATURE] = true;
 
   void ctx;
   const result: FeatureRecord = {
-    lighting: lit ? "lit" : "unlit",
+    lighting: LIT_SHADER_MARKERS.test(material.shaderKey) ? "lit" : "unlit",
     maps,
     extensions,
     alphaMode: transparent ? "blend" : alphaCutoff > 0 ? "mask" : "opaque",

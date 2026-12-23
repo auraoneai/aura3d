@@ -161,11 +161,7 @@ void a3dDirectLight(vec3 L, vec3 radiance, vec3 V, vec3 N, PhysicalMaterial m, i
   vec3 viewFresnel = F_Schlick(m.specularColorBlended, m.specularF90, nv);
   vec3 lightFresnel = F_Schlick(m.specularColorBlended, m.specularF90, nl);
   vec3 available = vec3(1.0) - saturate(max(viewFresnel, lightFresnel));
-#ifdef A3D_LAMBERT
-  vec3 diffuse = vec3(1.0);
-#else
   vec3 diffuse = a3dRoughDiffuse(N, V, L, m.diffuseRoughness, u_retroreflection, m.diffuseContribution);
-#endif
 #ifdef DIFFUSE_BURLEY
   diffuse *= a3dBurleyTerm(N, V, L, m.roughness);
 #endif

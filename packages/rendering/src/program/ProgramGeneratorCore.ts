@@ -183,6 +183,9 @@ export function registerProgramWgslEmitter(emitter: (features: ProgramFeatures) 
   wgslEmitter = emitter;
 }
 
+/** The BRDF without the rough-diffuse model in the light loop (`PROGRAM_LAMBERT_FEATURE`): that model is exactly 1 there. */
+export const LAMBERT_BRDF_GLSL = BRDF_CHUNK_GLSL.replace(/= a3dRoughDiffuse\(N, [^;]*;/, "= vec3(1.0);");
+
 // Identifies our own emissions without attaching forgeable metadata to the
 // public result or changing the contract for externally registered emitters.
 const builtinWgslPrograms = new WeakSet<GeneratedProgram>();
@@ -1436,7 +1439,7 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
     ...nativeDiffuseDeclarations(defines),
     ...(defines.A3D_LOCAL_PROBE ? [PROBE_BOX_CHUNK_GLSL, "uniform float u_a3dLocalProbeIntensity;"] : []),
     ...(lit && (f.maps.diffuseRoughness || f.maps.bump) ? [SURFACE_DETAIL_GLSL] : []),
-    ...(withBrdf ? [BRDF_CHUNK_GLSL] : []),
+    ...(withBrdf ? [defines.A3D_LAMBERT ? LAMBERT_BRDF_GLSL : BRDF_CHUNK_GLSL] : []),
     ...(lit || f.maps.normal ? [NORMAL_CHUNK_GLSL] : []),
     ALPHA_CHUNK_GLSL,
     ...(f.features[ALPHA_HASH] ? [ALPHA_HASH_GLSL] : []),
