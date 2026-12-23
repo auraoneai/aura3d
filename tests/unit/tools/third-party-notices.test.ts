@@ -5,7 +5,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-// @ts-expect-error plain ESM tool without type declarations
 import { LICENSE_COPIES, NOTICES_FILE, driftedFiles, groupsFor, loadSources, publishedPackages, renderNotices } from "../../../tools/third-party-notices/sync.mjs";
 
 const repo = resolve(__dirname, "../../..");
