@@ -62,7 +62,8 @@ import { StubAppAtmosphere } from "../../contracts/atmosphere.js";
 import { worldQueriesSlot } from "../../contracts/world.js";
 import { snapshotAuraAssetsOption } from "./assetsOptionSnapshot.js";
 import { readinessErrorCode, readyStrictOutcome } from "./readinessOutcome.js";
-import { diagnosticsSectionsAll } from "../../contracts/diagnostics.js";
+import { createAppDiagnosticsReport } from "./diagnosticsReport.js";
+import { createLazyReports } from "./lazyReport.js";
 import { assertWarmupActive, beginRendererPrecompileRequest, waitForWarmup, type AuraQualityTier } from "@aura3d/rendering/contracts";
 import { bindShaderFailureStore, createShaderFailureStore, onShaderFailure, RenderDeviceError, setShaderFailureMode, type RenderDevice } from "@aura3d/rendering";
 import { createAuraRuntimeNodeRegistry, prepareRuntimeNodeWorldPose, runtimeNodeHandleForSceneNode, runtimeNodeParentedTransform } from "./runtimeNodes.js";
@@ -1181,6 +1182,8 @@ export function createAuraAppWithPhysicsWorldAccess(
   // renderer.materialStrictness "strict") fails the frame with AuraRuntimeError("custom-shader-compile-failed"),
   // otherwise the failing draw is skipped (magenta with ?diag=1) and the failure is reported in diagnostics.
   const shaderFailures = createShaderFailureStore();
+  // Unread parts of the last `app.diagnostics()` report are computed before the next frame or scene change.
+  const lazyReports = createLazyReports();
   bindShaderFailureStore(runtimeOwner, shaderFailures);
   setShaderFailureMode(
     options.renderer?.shaderFailures ?? ((options.strict ?? qrFlags.on("A3D_QR_STRICT")) || options.renderer?.materialStrictness === "strict" ? "throw" : undefined),
@@ -1965,6 +1968,7 @@ export function createAuraAppWithPhysicsWorldAccess(
     }
   };
   const runRuntimeFrame = (dt: number, source: AuraFrameInfo["source"]) => {
+    lazyReports.settle();
     if (disposed) return;
     runtimeFrame += 1;
     runtimeTime += dt;
@@ -2738,6 +2742,7 @@ export function createAuraAppWithPhysicsWorldAccess(
   // endregion parity:L7
   const replaceScene = (nextScene: Parameters<AuraApp["setScene"]>[0], replacedRuntimeIds?: ReadonlySet<string>): void => {
     assertMutableFrame();
+    lazyReports.settle();
     // An app that booted on the plain path re-decides per scene: a later scene that authors a look, post effect or HDRI
     // drops the neutral output (its look's own output applies again); a plain scene keeps it. Apps that did not boot on
     // the plain path never gain it here, so existing games that switch scenes keep their look.
@@ -3280,56 +3285,14 @@ export function createAuraAppWithPhysicsWorldAccess(
       return result;
     },
     diagnostics() {
-      const rendererBusy = pendingAsyncSteps > 0 || Boolean(productionController?.busy?.());
-      const rendererSnapshot = readRootDiagnosticSnapshot(
-        diagnosticsState.renderer,
-        productionController?.diagnostics,
-        disposed,
-        rendererBusy
-      );
-      diagnosticsState.renderer = rendererSnapshot;
-      // Extract these from the current completed renderer report before the
-      // rest of that report consumes its independent sanitization budget.
-      const lightWarnings = rendererSnapshot.warnings.filter((warning) =>
-        warning.includes("LIGHT_MODULATION_UNSUPPORTED:") || warning.includes("PHOTOMETRIC_PROFILE_UNSUPPORTED:") ||
-        warning.includes("PROJECTED_SPOT_UNSUPPORTED:") || warning.includes("PROJECTED_SPOT_LOAD_FAILED:"));
-      const snapshot = snapshotDiagnostics(diagnosticsState, shaderFailures);
-      // Independently sanitize both copies, retaining their view/frame detail
-      // without bypassing the normal text, size or redaction limits.
-      const sanitizedRenderer = snapshot.renderer;
-      const report = lightWarnings.length ? {
-        ...snapshot,
-        warnings: sanitizeDiagnosticValue([...new Set([...lightWarnings, ...diagnosticsState.warnings])]) as readonly string[],
-        ...(sanitizedRenderer ? { renderer: {
-          ...sanitizedRenderer,
-          warnings: sanitizeDiagnosticValue(rendererSnapshot.warnings) as readonly string[],
-          runtime: sanitizedRenderer.runtime && typeof sanitizedRenderer.runtime === "object"
-            ? { ...sanitizedRenderer.runtime, warnings: sanitizeDiagnosticValue(rendererSnapshot.runtime.warnings) as readonly string[] }
-            : sanitizedRenderer.runtime
-        } } : {})
-      } : snapshot;
-      // The rest of the report intentionally keeps the last completed frame
-      // while busy or disposed. Canvas color and borrowed capture availability are live values.
-      const outputUnavailable = disposed || rendererBusy || !productionController || Boolean(currentRenderTermination);
-      const currentReport = outputUnavailable && report.renderer
-        ? { ...report, renderer: {
-            ...report.renderer, outputColorSpace: "unknown" as const,
-            ...(report.renderer.frameCapture ? { frameCapture: "unavailable" as const } : {})
-          } }
-        : report;
-      for (const section of diagnosticsSectionsAll()) {
-        const collected = sanitizeDiagnosticValue(section.collect(app, outputUnavailable || rendererSnapshot.backendSelection?.deviceLost ? undefined : rendererSnapshot));
-        // A queued async step can be busy before the device has a frame token.
-        // Do not let the output section expose its prior canvas/pass as current
-        // when the main renderer report has already masked that observation.
-        (currentReport as unknown as Record<string, unknown>)[section.key] =
-          section.id === "prd01.output" && outputUnavailable && collected && typeof collected === "object" && !Array.isArray(collected)
-            ? { ...collected, configured: null, effective: null, applied: (collected as Record<string, unknown>).applied === null ? null : {},
-                colorSpace: { active: "unknown" }, toneMapping: null, exposure: null, dithering: null, targetFormat: null, degraded: null }
-            : collected;
-        if (section.id === "look" && section.owner === "prd13") Object.assign(currentReport, { lookDiagnostics: collected });
-      }
-      return currentReport;
+      lazyReports.settle();
+      return createAppDiagnosticsReport({
+        app, reports: lazyReports, state: diagnosticsState, shaderFailures,
+        disposed: () => disposed,
+        busy: () => pendingAsyncSteps > 0 || Boolean(productionController?.busy?.()),
+        outputReady: () => Boolean(productionController) && !currentRenderTermination,
+        readRenderer: () => productionController?.diagnostics
+      });
     },
     evidence(evidenceOptions = {}) {
       return collectGameRuntimeEvidenceV105(
@@ -3393,6 +3356,7 @@ export function createAuraAppWithPhysicsWorldAccess(
           retryControllerRetirements(true);
           return;
         }
+        lazyReports.settle();
         disposed = true;
         frameCallbacks.clear();
         const failures: unknown[] = [];

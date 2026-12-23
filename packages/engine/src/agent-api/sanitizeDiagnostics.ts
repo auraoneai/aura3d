@@ -9,11 +9,14 @@ function formatDiagnosticBigInt(value: bigint): string {
   return `${value}n`;
 }
 
+// Every pattern below needs one of these to change a string; most diagnostic text has none of them.
+const SUSPECT_TEXT = /[?#@&]|bearer|basic|header|authorization|cookie|passw|secret|token|key|credential|signature/i;
+
 /** Bound diagnostic text and remove credentials, URL queries and header values. */
 export function sanitizeDiagnosticText(text: string): string {
   // Bound input before running regexes; content beyond this is never exposed.
   const input = text.slice(0, MAX_DIAGNOSTIC_STRING * 4);
-  const safe = input
+  const safe = !SUSPECT_TEXT.test(input) ? input : input
     .replace(/\bhttps?:\/\/[^\s<>"']+/gi, (url) => url.replace(/\/\/[^/@\s]+@/, "//[redacted]@").replace(/[?#].*$/, "?[redacted]"))
     .replace(/((?:\/|\.\.?\/|[a-z0-9_-]+\/)[^\s"'<>?#]*|[a-z0-9_.-]+\.[a-z0-9]{1,10})[?#][^\s"'<>]*/gi, "$1?[redacted]")
     .replace(/([?&](?:token|access_token|api[_-]?key|signature|sig|x-amz-[^=&#\s]+|x-goog-[^=&#\s]+)=)[^&#\s]*/gi, "$1[redacted]")
