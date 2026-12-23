@@ -141,8 +141,8 @@ Object.defineProperty(window, "__AURA3D_SHOWCASE_PATROL_WING__", {
   get: readSnapshot
 });
 
-// WebGPU by default (real-GPU check 2026-12-23: same picture, frame rate at least 0.92x WebGL2); ?backend=webgl2 opts out.
-const { renderer, output, worker } = labAppOptions(readLabFlags(), { backend: "auto", createWorker: createWorkerRendererWorker });
+// WebGL2 by default: WebGPU drew 0.88 times its frames here (real GPU, 2026-12-23), under the 0.92 rule. ?backend=webgpu tries it.
+const { renderer, output, worker } = labAppOptions(readLabFlags(), { createWorker: createWorkerRendererWorker });
 const patrolGame = createGame({
   ...(renderer ? { renderer } : {}),
   ...(output ? { output } : {}),
