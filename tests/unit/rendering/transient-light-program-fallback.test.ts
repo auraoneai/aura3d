@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { DirectionalLight, PointLight, identityMat4 } from "@aura3d/scene";
 import "../../../packages/rendering/src/lanes/prd01";
 import { ForwardPass, type RenderItem } from "../../../packages/rendering/src/ForwardPass";
+import { applyMaterialOpacityState, setMaterialOpacityState } from "../../../packages/rendering/src/forward/OpacityState";
 import { Geometry } from "../../../packages/rendering/src/Geometry";
 import { PBRMaterial } from "../../../packages/rendering/src/PBRMaterial";
 import { Renderer, type RendererPostProcessOptions } from "../../../packages/rendering/src/Renderer";
@@ -163,6 +164,35 @@ describe("transient light program fallback", () => {
       renderer.dispose();
       for (const item of items) { item.geometry.dispose(); (item.material as PBRMaterial).dispose(); }
     }
+  });
+
+  it("a material that starts to fade keeps its opaque look until its blended program is ready", async () => {
+    setRendererQrFlags(V2);
+    const device = new ParallelCompileDevice();
+    const { items, sun } = lit();
+    const kart = items[1]!.material as PBRMaterial;
+    setMaterialOpacityState(kart, (opacity) => ({ blend: opacity < 1, depthWrite: opacity >= 1 }));
+    frame(device, items, [sun]);
+    await flush();
+    frame(device, items, [sun]);
+    const kartState = () => device.drawCommands.at(-1)!.renderState!;
+    device.hold = true;
+    expect(applyMaterialOpacityState(kart, 0.5)).toBe(true);
+    expect(applyMaterialOpacityState(kart, 0.4)).toBe(false);
+    for (let i = 0; i < 2; i += 1) {
+      expect(frame(device, items, [sun])).toBe(2);
+      expect(kartState()).toMatchObject({ blend: false, depthWrite: true });
+      expect(kart.renderState).toMatchObject({ blend: true, depthWrite: false });
+    }
+    device.hold = false;
+    device.release();
+    await flush();
+    expect(frame(device, items, [sun])).toBe(2);
+    expect(kartState()).toMatchObject({ blend: true, depthWrite: false });
+    expect(applyMaterialOpacityState(kart, 1)).toBe(true);
+    expect(frame(device, items, [sun])).toBe(2);
+    expect(kartState()).toMatchObject({ blend: false, depthWrite: true });
+    device.dispose();
   });
 
   it("reports the program and affected draws when an authored frame misses a light variant", async () => {

@@ -26,6 +26,7 @@ import { camera } from "../../../packages/engine/src/agent-api/nodes/camera";
 import { asRuntimeImpl, realCompilerImpl, type MountSceneCompileContext } from "../../../packages/engine/src/agent-api/compiler/compileScene";
 import { createActorAnimationContext, bindActorAnimationContext, disposeActorAnimationContext } from "../../../packages/engine/src/agent-api/app/actorAnimationHandle";
 import { liveTypedGLBActor } from "../../../packages/engine/src/production-runtime/TypedGLBActor";
+import { QUALITY_TIERS } from "../../../packages/rendering/src/contracts/quality";
 import { resolveQrFlags } from "../../../packages/engine/src/contracts/flags";
 
 const asset = {
@@ -212,6 +213,9 @@ describe("native model option bridge", () => {
     plain.setMaterialOverrides([{ opacity: 0.4 }]);
     expect(loaded().renderState).toMatchObject({ blend: true, depthWrite: false, cullMode: authored.cullMode });
     expect(loaded().getFeatureRevision()).toBeGreaterThan(revision);
+    // The program must write the blend alpha too: an opaque program's alpha carries an ambient-occlusion tag.
+    const tier = QUALITY_TIERS.high, flags = resolveQrFlags({ env: { A3D_QR_CORE: "v2" } });
+    expect(loaded().programFeatures({ flags, tier }).alphaMode).toBe("blend");
     expect((loaded().getParameter("u_baseColor") as number[])[3]).toBeCloseTo(0.4);
     // One state object per mode: a fade must not build a pipeline per frame.
     const blended = loaded().renderState;
@@ -223,6 +227,7 @@ describe("native model option bridge", () => {
     plain.setMaterialOverrides([{ opacity: 0.3 }]);
     plain.setMaterialOverrides([]);
     expect(loaded().renderState).toMatchObject({ blend: false, depthWrite: true });
+    expect(loaded().programFeatures({ flags, tier }).alphaMode).toBe("opaque");
     plain.dispose();
 
     const faded = await load({ material: material.pbr({ opacity: 0.5 }) });
