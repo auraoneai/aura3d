@@ -8,6 +8,7 @@
  *  - motion blur and TAA spec -> pipeline uniforms;
  *  - diagnostics report TAA / motion blur from the executed stage trace, on both backends.
  */
+import { motionSceneDepth } from "../../../packages/rendering/src/renderer/motionSceneDepth";
 import { afterEach, describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -21,7 +22,6 @@ import { VertexBuffer } from "../../../packages/rendering/src/VertexBuffer";
 import { VertexFormat } from "../../../packages/rendering/src/VertexFormat";
 import { IndexBuffer } from "../../../packages/rendering/src/IndexBuffer";
 import { MockRenderDevice, type RenderTarget } from "../../../packages/rendering/src/RenderDevice";
-import { Renderer } from "../../../packages/rendering/src/Renderer";
 import { ShaderLibrary } from "../../../packages/rendering/src/ShaderLibraryCore";
 import { TemporalHistory } from "../../../packages/rendering/src/TemporalHistory";
 import { setRendererQrFlags } from "../../../packages/rendering/src/renderer/FrameGraph";
@@ -271,7 +271,6 @@ describe("row 21: per-object velocity for every geometry kind", () => {
   });
 
   it("a multisampled scene is resolved for the motion pass, so what stands still is not drawn again", () => {
-    const pick = (Renderer.prototype as unknown as { motionSceneDepth(this: object, scene: object, velocity: object): unknown }).motionSceneDepth;
     for (const kind of ["webgl2", "webgpu"] as const) {
       const device = withKind(new MockRenderDevice(), kind);
       device.beginFrame(8, 8);
@@ -283,7 +282,7 @@ describe("row 21: per-object velocity for every geometry kind", () => {
         Object.assign(device, { drawChecked: (command: never) => device.draw(command) });
         device.getDepthConvention = () => ({ mode: "standard", clearValue: 1, compare: "less-equal", clipRange: "zero-to-one" }) as never;
       }
-      const depth = pick.call({ device, ensureSceneDepthCopy: () => copy }, scene, velocity);
+      const depth = motionSceneDepth(device, scene, velocity, () => copy);
       const resolves = device.drawCommands.filter(command => command.label === "prd01-scene-depth-resolve");
       expect(depth, kind).toBe(kind === "webgpu" ? copy.depthTexture : scene.depthTexture);
       expect(depth, kind).toBeDefined();
