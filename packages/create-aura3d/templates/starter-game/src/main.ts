@@ -103,12 +103,9 @@ createFixedStepLoop({
   state: () => ({ x: state.x, z: state.z, gems: state.collected.size, time: state.time, over: state.over })
 };
 
+// The engine sets `data-aura3d-ready` on the page itself, once a complete frame is on screen.
 void app.ready().then(() => {
   started = true;
-  const diagnostics = app.diagnostics();
-  document.body.dataset.aura3dReady = "true";
-  document.body.dataset.aura3dDrawCalls = String(diagnostics.drawCalls);
-  (window as unknown as { __AURA3D_ROUTE_READY__?: unknown }).__AURA3D_ROUTE_READY__ = { ready: true, diagnostics };
 }).catch((error: unknown) => {
   document.body.dataset.aura3dError = error instanceof Error ? error.message : String(error);
 });

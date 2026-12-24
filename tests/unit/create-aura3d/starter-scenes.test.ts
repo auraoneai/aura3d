@@ -24,7 +24,9 @@ describe("create-aura3d starter scenes", () => {
       expect(source, template).toContain(`const LOOK_ID = "${look}" as const;`);
       expect(source, template).toContain("...looks.appOptions(LOOK_ID)");
       expect(source, template).not.toMatch(/lights\.ambient\(|from "three"|\.glb["']/);
-      expect(source, template).toContain("document.body.dataset.aura3dReady");
+      // The engine publishes readiness after the first complete frame; app.ready() resolves before it.
+      expect(source, template).toContain("app.ready()");
+      expect(source, template).not.toContain("dataset.aura3dReady");
     }
   });
 

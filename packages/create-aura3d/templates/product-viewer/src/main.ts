@@ -17,7 +17,6 @@ import { assets } from "./aura-assets";
 declare global {
   interface Window {
     __AURA3D_PRODUCT_VIEWER__?: ProductViewerEvidence;
-    __AURA3D_ROUTE_READY__?: unknown;
   }
 }
 
@@ -88,12 +87,7 @@ window.__AURA3D_PRODUCT_VIEWER__ = {
   evidence: { entry: "@aura3d/engine" }
 };
 
-void app.ready().then(() => {
-  const diagnostics = app.diagnostics();
-  document.body.dataset.aura3dReady = "true";
-  document.body.dataset.aura3dRuntimeBackend = diagnostics.backend;
-  document.body.dataset.aura3dDrawCalls = String(diagnostics.drawCalls);
-  window.__AURA3D_ROUTE_READY__ = { ready: true, diagnostics };
-}).catch((error: unknown) => {
+// The engine sets `data-aura3d-ready` on the page itself, once a complete frame is on screen.
+void app.ready().catch((error: unknown) => {
   document.body.dataset.aura3dError = error instanceof Error ? error.message : String(error);
 });
