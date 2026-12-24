@@ -44,7 +44,7 @@ describe("worker canvas and frame scheduling", () => {
     expect(() => resolveCanvas("#missing")).toThrow(/document is unavailable/);
   });
 
-  it("draws a display frame that arrived during a long frame right after it, and never two at once", async () => {
+  it("draws only inside a display callback, and skips one that comes while a frame is still drawing", async () => {
     const timer = clock();
     const deltas: number[] = [];
     let finish: () => void = () => {};
@@ -61,9 +61,14 @@ describe("worker canvas and frame scheduling", () => {
     timer.tick(116);
     await flush();
     expect(deltas).toEqual([0]);
-    expect(timer.count()).toBe(0); // one waiting frame at most
+    expect(timer.count()).toBe(1); // the next display callback is asked for, nothing is queued
     finish();
-    await vi.waitFor(() => expect(deltas).toEqual([0, 16]));
+    await new Promise((done) => setTimeout(done, 5));
+    expect(deltas).toEqual([0]); // a frame drawn here would be shown late or not at all
+    expect(timer.count()).toBe(1);
+    timer.tick(133);
+    await flush();
+    expect(deltas).toEqual([0, 33]);
     scheduler.dispose();
     finish();
   });

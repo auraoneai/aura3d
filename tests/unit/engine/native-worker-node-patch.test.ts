@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { camera, createAuraApp, primitives, scene } from "../../../packages/engine/src/index.js";
-import { installWorkerRenderer } from "../../../packages/engine/src/agent-api/app/workerRuntime.js";
+import { installWorkerRenderer, workerPatchHolds } from "../../../packages/engine/src/agent-api/app/workerRuntime.js";
 import { applyWorkerNodePatch, createWorkerNodeMirror } from "../../../packages/engine/src/agent-api/app/workerNodes.js";
+import { collectWorkerPatchTransferables, packWorkerInstances, unpackWorkerInstances } from "../../../packages/engine/src/agent-api/app/workerPatch.js";
+import { createProductionInstanceColors } from "../../../packages/engine/src/agent-api/compiler/primitives.js";
 import { createAuraRuntimeNodeRegistry } from "../../../packages/engine/src/agent-api/app/runtimeNodes.js";
 import { normalizeSceneSnapshot } from "../../../packages/engine/src/agent-api/sceneMath.js";
 import { sprite } from "../../../packages/engine/src/agent-api/nodes/sprites.js";
@@ -181,6 +183,52 @@ describe("worker node mirror (K1)", () => {
     expect(applyWorkerNodePatch(registry, workerScene, ops)).toBe(1);
   });
 
+  it("sends a crowd's setInstances as transferred numbers and gives the worker the same transforms and colours", () => {
+    const pooled = () => normalizeSceneSnapshot(scene().add(instances.box({ name: "pool", size: [1, 1, 1],
+      transforms: [{ position: [0, -999, 0] }, { position: [0, -999, 0] }] }).runtime({ id: "pool" })));
+    const mirror = createWorkerNodeMirror(pooled());
+    const transforms = [
+      { position: [1.1, 2, 3], rotation: [0.1, 0, 0], scale: [1, 2, 1] },
+      { position: [4, 5, 6], rotation: [0, 0.2, 0], scale: [0.5, 0.5, 0.5] }
+    ] as { position: [number, number, number]; rotation: [number, number, number]; scale: [number, number, number] }[];
+    const colors = ["#Ff8000", "#0a0b0c"];
+    mirror.nodes.require("pool").setInstances!(transforms, colors);
+    const ops = mirror.drain();
+    // A later write on the page must not reach the queued patch.
+    transforms[0]!.position[0] = 99;
+    expect(collectWorkerPatchTransferables(ops)).toHaveLength(2);
+    const workerScene = pooled();
+    const registry = createAuraRuntimeNodeRegistry(workerScene);
+    expect(applyWorkerNodePatch(registry, workerScene, structuredClone(ops))).toBe(1);
+    const drawn = registry.require("pool").snapshot() as unknown as { instances: unknown; instanceColors: never };
+    expect(drawn.instances).toMatchObject([{ position: [1.1, 2, 3], rotation: [0.1, 0, 0], scale: [1, 2, 1] }, { position: [4, 5, 6], rotation: [0, 0.2, 0], scale: [0.5, 0.5, 0.5] }]);
+    expect(createProductionInstanceColors(drawn.instanceColors, 2)).toEqual(createProductionInstanceColors(colors, 2));
+  });
+
+  it("sends instance lists with other members or other colour forms as they are", () => {
+    const full = { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] };
+    expect(packWorkerInstances([[{ ...full, quaternion: [0, 0, 0, 1] }]])).toBeUndefined();
+    expect(packWorkerInstances([[{ position: [0, 0, 0] }]])).toBeUndefined();
+    expect(packWorkerInstances([[{ ...full, scale: 2 }]])).toBeUndefined();
+    expect(packWorkerInstances([[full], ["red"]])).toBeUndefined();
+    expect(packWorkerInstances([[full], ["#fff"]])).toBeUndefined();
+    expect(packWorkerInstances([[]])).toBeUndefined();
+    expect(unpackWorkerInstances(packWorkerInstances([[full]])!)).toEqual([[full]]);
+    const args = [[full], ["red"]];
+    expect(unpackWorkerInstances(args)).toBe(args);
+  });
+
+  it("finds textures and uniform sets in patch arguments without copying them", () => {
+    expect(workerPatchHolds([{ id: "a", call: "setInstances", args: [[{ position: [0, 0, 0] }], ["#fff"]] }])).toEqual({ textures: false, uniforms: false });
+    expect(workerPatchHolds([{ id: "a", call: "setMaterial", args: [{ map: { kind: "aura-worker-texture-id", id: "t" } }] }])).toEqual({ textures: true, uniforms: false });
+    expect(workerPatchHolds([{ id: "a", call: "setMaterial", args: [{ map: { kind: "aura-worker-cpu-texture/2", id: "t" } }] }]).textures).toBe(true);
+    expect(workerPatchHolds([{ id: "a", call: "setMaterial", args: [{ workerUniforms: 3, uniforms: {} }] }])).toEqual({ textures: false, uniforms: true });
+    const loop: Record<string, unknown> = {};
+    loop.self = loop;
+    expect(workerPatchHolds([loop])).toEqual({ textures: true, uniforms: true });
+    expect(workerPatchHolds([new Map()])).toEqual({ textures: true, uniforms: true });
+  });
+
   it("replays updateAttribute and keeps no undrained attribute writes on the host mirror", () => {
     const mirror = createWorkerNodeMirror(normalizeSceneSnapshot(boxScene()));
     const node = mirror.nodes.require("mover");
@@ -258,6 +306,58 @@ describe("worker app node patches, host frames and picking (K1-K3)", () => {
     expect(app.evidence()).toBeTruthy();
     await app.disposeAsync();
     await f.stop();
+  });
+
+  it("holds a frame back while a slow GPU still has two, and never when frames are quick or the device changed", async () => {
+    const run = async (gpuMs: number) => {
+      const host = new Port();
+      const remote = new Port();
+      host.peer = remote;
+      remote.peer = host;
+      let now = 0;
+      const frames: ((time: number) => void)[] = [];
+      const waiting: { at: number; done: () => void }[] = [];
+      const fence = { waitForSubmittedWork: () => new Promise<void>((done) => { waiting.push({ at: Math.max(now, waiting.at(-1)?.at ?? 0) + gpuMs, done }); }) };
+      const aura = { device: fence as object };
+      const clockSpy = vi.spyOn(performance, "now").mockImplementation(() => now);
+      vi.stubGlobal("requestAnimationFrame", (callback: (time: number) => void) => frames.push(callback));
+      vi.stubGlobal("cancelAnimationFrame", () => {});
+      const render = vi.fn((_time: number) => 1);
+      const stop = installWorkerRenderer(remote as unknown as AuraWorkerEndpoint<AuraWorkerRequest, AuraWorkerResponse>, {
+        createRenderer: async () => ({
+          backend: "webgpu", diagnostics: {}, render, resize: vi.fn(), resetTemporalHistory: vi.fn(), deviceLost: () => false,
+          viewProjection: () => new Float32Array(16), dispose: vi.fn(), auraRenderer: aura
+        }) as unknown as WebGLSceneRenderer
+      });
+      const app = createAuraApp(new Canvas() as unknown as HTMLCanvasElement, { scene: boxScene(), worker: { createWorker: () => host as unknown as Worker } });
+      await app.readyStrict();
+      // The page's own loop shares this queue; both ask once per refresh.
+      const refresh = async () => {
+        now += 16;
+        while (waiting.length && waiting[0]!.at <= now) { waiting.shift()!.done(); await flush(); }
+        for (const callback of frames.splice(0)) callback(now);
+        await flush();
+      };
+      for (let i = 0; i < 60; i += 1) await refresh();
+      const settled = render.mock.calls.length;
+      const most = Math.max(waiting.length, 0);
+      for (let i = 0; i < 60; i += 1) await refresh();
+      const drawn = render.mock.calls.length - settled;
+      aura.device = { waitForSubmittedWork: () => new Promise<void>(() => {}) };
+      const before = render.mock.calls.length;
+      for (let i = 0; i < 10; i += 1) await refresh();
+      const afterSwap = render.mock.calls.length - before;
+      await app.disposeAsync();
+      await stop();
+      clockSpy.mockRestore();
+      return { drawn, most, afterSwap };
+    };
+    const slow = await run(40);
+    expect(slow.most).toBeLessThanOrEqual(2);
+    expect(slow.drawn).toBeGreaterThanOrEqual(20); // the GPU's own rate, 60 * 16 / 40 = 24
+    expect(slow.drawn).toBeLessThanOrEqual(26);
+    expect(slow.afterSwap).toBe(10); // frames of the old device do not count against the new one
+    expect((await run(10)).drawn).toBe(60);
   });
 
   it("keeps at most one host-loop patch in flight and coalesces the rest (backpressure)", async () => {

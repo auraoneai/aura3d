@@ -1270,7 +1270,43 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
   };
   const classifyFrameError = (error: unknown): "recoverable" | "terminal" =>
     knownWorkerError(error)?.severity ?? (renderer?.deviceLost?.() ? "recoverable" : "terminal");
+  // A page's loop is held back by the compositor when the GPU falls behind. A worker's display callback is not: its frames
+  // would queue on the GPU in front of the page's own, so fewer reach the screen and input waits longer. Completion is only
+  // reported between tasks, so a short queue is no sign of a slow GPU; the shortest recent frame time is.
+  // Kept per device: work of a lost or replaced one may never report back.
+  let gpu: { readonly device: object; frames: number; doneAt: number; readonly times: number[] } | undefined;
+  const gpuDevice = () => (renderer as { auraRenderer?: { device?: { waitForSubmittedWork?(): Promise<void> } } } | undefined)?.auraRenderer?.device;
+  const trackGpuFrame = (): void => {
+    const device = gpuDevice();
+    const done = device?.waitForSubmittedWork?.();
+    if (!device || !done) return;
+    if (gpu?.device !== device) gpu = { device, frames: 0, doneAt: 0, times: [] };
+    const queue = gpu;
+    const submittedAt = workerNow();
+    queue.frames += 1;
+    done.then(() => {
+      queue.frames -= 1;
+      const now = workerNow();
+      queue.times.push(now - Math.max(queue.doneAt, submittedAt));
+      if (queue.times.length > GPU_TIME_FRAMES) queue.times.shift();
+      queue.doneAt = now;
+    }, () => { queue.frames -= 1; });
+  };
+  const gpuBehind = (): boolean => gpu !== undefined && gpu.frames >= MAX_GPU_FRAMES && gpu.times.length === GPU_TIME_FRAMES
+    && Math.min(...gpu.times) > SLOW_GPU_FRAME_MS && gpu.device === gpuDevice();
+  let displayFrame = 0;
+  const pacedFrames = typeof requestAnimationFrame === "function" && typeof cancelAnimationFrame === "function" ? {
+    requestFrame: (callback: (time: number) => void): number => {
+      const onDisplayFrame = (time: number): void => {
+        if (gpuBehind()) displayFrame = requestAnimationFrame(onDisplayFrame);
+        else callback(time);
+      };
+      return displayFrame = requestAnimationFrame(onDisplayFrame);
+    },
+    cancelFrame: (): void => cancelAnimationFrame(displayFrame)
+  } : {};
   const scheduler = createWorkerFrameScheduler<AuraWorkerInput>({
+    ...pacedFrames,
     applyResize(size) {
       if (!canvas) throw new AuraWorkerError("Worker renderer is not initialized.", "not-initialized");
       if (renderApp()) { publishHostSize(size); return; }
@@ -1350,7 +1386,10 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
       const helperSamples = helpers.size ? Array.from(helpers.values()).filter((entry) => entry.report)
         .map(({ token, helper }) => ({ token, positions: helper.positions })) : undefined;
       lastFrame = { ...(helperSamples?.length ? { helperSamples } : {}), backend: renderer.backend, drawCalls, width: canvas.width, height: canvas.height, time: frame.time, deltaSeconds: frame.deltaSeconds, source: frame.source, presentedAt: workerNow(), ...(texturedMaterials ? { texturedMaterials } : {}), ...appFrameState(), ...(viewProjection ? { viewProjection } : {}) };
-      if (frame.source === "automatic") send({ type: "presented", id: 0, result: lastFrame });
+      if (frame.source === "automatic") {
+        trackGpuFrame();
+        send({ type: "presented", id: 0, result: lastFrame });
+      }
     }
   });
   let stopPromise: Promise<void> | undefined;
@@ -1496,7 +1535,9 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
             // 5.4: textures in call arguments (setMaterial) arrive as snapshots or ids of textures the worker holds.
             const list = Array.isArray(message.ops) ? message.ops : [];
             const isAppOp = (op: WorkerNodePatchOp): boolean => Boolean(op) && typeof op === "object" && "app" in op;
-            const scoped = hydrateWorkerPatchArgs(list.filter((op) => !isAppOp(op) && !isFlatOp(op)), sceneTextures);
+            const own = list.filter((op) => !isAppOp(op) && !isFlatOp(op));
+            const holds = workerPatchHolds(own);
+            const scoped = holds.textures ? hydrateWorkerPatchArgs(own, sceneTextures) : { args: own, created: NO_TEXTURES };
             if (scoped.created.size) sceneTextures = new Set([...sceneTextures, ...scoped.created]);
             // Textures of app calls (an output LUT) stay when the scene is replaced.
             const global = hydrateWorkerPatchArgs(list.filter(isAppOp), optionTextures);
@@ -1504,7 +1545,7 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
             let scopedAt = 0;
             let globalAt = 0;
             const ops = Array.isArray(message.ops) ? await importAddedNodes(list.map((op) => isFlatOp(op) ? op : isAppOp(op) ? global.args[globalAt++]! : scoped.args[scopedAt++]!)) : message.ops;
-            indexWorkerUniforms(ops.filter((op) => !isFlatOp(op)), uniformSets);
+            if (holds.uniforms) indexWorkerUniforms(ops.filter((op) => !isFlatOp(op)), uniformSets);
             batchSceneChanges(nodes, () => applyWorkerNodePatch(nodes, scene, ops, (id) => findWorkerCanvasTexture(sceneTextures, id), applyAppCall, (registry, op) => {
               if (op.structural === "clear") releaseHelpers();
               if (op.structural === "remove") {
@@ -1783,6 +1824,10 @@ const APP_MEMBER_CALLS: ReadonlySet<string> = new Set(["setPerformanceQuality", 
 const TEXTURED_SAMPLE_FRAMES = 15;
 const REPORT_SAMPLE_FRAMES = 60;
 const INFO_SAMPLE_FRAMES = 15;
+/** Frames the GPU may hold when it needs longer than {@link SLOW_GPU_FRAME_MS} for each of the last {@link GPU_TIME_FRAMES}. */
+const MAX_GPU_FRAMES = 2;
+const GPU_TIME_FRAMES = 8;
+const SLOW_GPU_FRAME_MS = 20;
 type WorkerPostSurface = import("../postBridge.js").Prd03PostSurface;
 /** Per texture (every mip level counted). */
 const MAX_WORKER_TEXTURE_BYTES = 16 * 1024 * 1024;
@@ -2017,6 +2062,39 @@ function isFlatOp(op: WorkerNodePatchOp): boolean {
   if ("set" in op) return isFlat(op.value);
   if (!("call" in op) || !Array.isArray(op.args)) return false;
   return op.args.every((arg) => isFlat(arg) || (!Array.isArray(arg) && !("kind" in (arg as object)) && Object.getPrototypeOf(arg) === Object.prototype && Object.values(arg as object).every(isFlat)));
+}
+
+const NO_TEXTURES: ReadonlySet<TextureHandle> = new Set();
+/**
+ * Whether patch arguments hold a texture to resolve or a uniform set to index. Most hold neither: a crowd's instance list is
+ * thousands of small objects per frame, so they are only read here, never copied. A value too deep or too large to settle
+ * quickly counts as holding both.
+ */
+export function workerPatchHolds(ops: readonly unknown[]): { readonly textures: boolean; readonly uniforms: boolean } {
+  let textures = false;
+  let uniforms = false;
+  let budget = 1_000_000;
+  const read = (value: object, depth: number): void => {
+    if (ArrayBuffer.isView(value) || value instanceof ArrayBuffer) return;
+    if (depth > 32 || (budget -= 1) < 0 || value instanceof Map || value instanceof Set) { textures = uniforms = true; return; }
+    if (Array.isArray(value)) {
+      for (let i = 0; i < value.length && !(textures && uniforms); i += 1) {
+        const item = value[i] as unknown;
+        if (item !== null && typeof item === "object") read(item, depth + 1);
+      }
+      return;
+    }
+    const kind = (value as { kind?: unknown }).kind;
+    if (kind === WORKER_TEXTURE_KIND || kind === WORKER_TEXTURE_ID_KIND) textures = true;
+    if (WORKER_UNIFORMS_KEY in value) uniforms = true;
+    for (const key in value) {
+      if (textures && uniforms) return;
+      const item = (value as Record<string, unknown>)[key];
+      if (item !== null && typeof item === "object") read(item, depth + 1);
+    }
+  };
+  read(ops, 0);
+  return { textures, uniforms };
 }
 
 async function importAddedNodes(ops: readonly WorkerNodePatchOp[]): Promise<readonly WorkerNodePatchOp[]> {

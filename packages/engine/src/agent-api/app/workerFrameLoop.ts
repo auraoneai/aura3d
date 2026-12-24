@@ -69,12 +69,6 @@ export function createWorkerFrameScheduler<Input>(options: WorkerFrameSchedulerO
   const cancelFrame = options.cancelFrame ?? (hasRaf
     ? (handle: number) => globalThis.cancelAnimationFrame(handle)
     : (handle: number) => globalThis.clearTimeout(handle));
-  const nextTask = (run: () => void): void => {
-    if (typeof MessageChannel !== "function") { globalThis.setTimeout(run, 0); return; }
-    const channel = new MessageChannel();
-    channel.port1.onmessage = () => { channel.port1.close(); run(); };
-    channel.port2.postMessage(undefined);
-  };
   let running = false;
   let visible = true;
   let terminal = false;
@@ -82,8 +76,6 @@ export function createWorkerFrameScheduler<Input>(options: WorkerFrameSchedulerO
   let handle: number | undefined;
   let generation = 0;
   let automaticPending = false;
-  /** The next display frame arrived while one was still drawing: it is drawn right after, not one refresh later. */
-  let overdueTime: number | undefined;
   let previousAutomaticTime: number | undefined;
   let renderTime = 0;
   let input: Input | undefined;
@@ -99,7 +91,6 @@ export function createWorkerFrameScheduler<Input>(options: WorkerFrameSchedulerO
 
   const cancelScheduled = (): void => {
     generation += 1;
-    overdueTime = undefined;
     const scheduled = handle;
     handle = undefined;
     if (scheduled !== undefined) cancelFrame(scheduled);
@@ -151,13 +142,15 @@ export function createWorkerFrameScheduler<Input>(options: WorkerFrameSchedulerO
     }
   };
   const schedule = (): void => {
-    if (!running || !visible || disposed || terminal || handle !== undefined || overdueTime !== undefined) return;
+    if (!running || !visible || disposed || terminal || handle !== undefined) return;
     const ticket = generation;
     handle = requestFrame((time) => {
       if (ticket !== generation || disposed || terminal || !running || !visible) return;
       handle = undefined;
       const safeTime = Number.isFinite(time) ? time : (typeof performance !== "undefined" ? performance.now() : Date.now());
-      if (automaticPending) overdueTime = safeTime;
+      // Never outside the callback: a browser shows an offscreen canvas drawn there only at a later refresh, and of two
+      // such frames just the last.
+      if (automaticPending) schedule();
       else draw(safeTime, ticket);
     });
   };
@@ -179,16 +172,7 @@ export function createWorkerFrameScheduler<Input>(options: WorkerFrameSchedulerO
       }
     }).catch(() => undefined).finally(() => {
       automaticPending = false;
-      const overdue = overdueTime;
-      const current = generation;
-      overdueTime = undefined;
-      if (overdue === undefined) { schedule(); return; }
-      // A new task, so patches and input that arrived meanwhile are applied first.
-      nextTask(() => {
-        if (current !== generation || disposed || terminal || !running || !visible) return;
-        if (automaticPending) overdueTime = overdue;
-        else draw(overdue, current);
-      });
+      schedule();
     });
   };
   const begin = (): void => {
