@@ -28,7 +28,7 @@ import { blurAloneReadsVelocity, motionBlurShutter, postReadsReactive } from "..
 import { TemporalHistory } from "../../../packages/rendering/src/TemporalHistory";
 import { setRendererQrFlags } from "../../../packages/rendering/src/renderer/FrameGraph";
 import { VelocityHistory } from "../../../packages/rendering/src/forward/Velocity";
-import { ObjectMotionPalettes, OBJECT_MOTION_SHADER, objectMotionPointQuads, objectMotionRigidShader, objectMotionShader, renderObjectMotion, settledForBlur, type ObjectMotionFeatures } from "../../../packages/rendering/src/renderer/ObjectMotionPass";
+import { ObjectMotionPalettes, OBJECT_MOTION_SHADER, objectMotionPointQuads, objectMotionRigidShader, objectMotionShader, renderObjectMotion, rigidMotionCull, settledForBlur, type ObjectMotionFeatures } from "../../../packages/rendering/src/renderer/ObjectMotionPass";
 import { WebGPUDevice, type WebGPUDeviceLike } from "../../../packages/rendering/src/WebGPUDevice";
 import { TAA_RESOLVE_GLSL } from "../../../packages/rendering/src/post/shaders/taa.glsl";
 import { MB_TILE_MAX_GLSL, MB_NEIGHBOR_GLSL, MB_RECONSTRUCT_GLSL } from "../../../packages/rendering/src/post/shaders/motionBlur.glsl";
@@ -259,6 +259,14 @@ describe("row 21: per-object velocity for every geometry kind", () => {
     // Instances have no single box.
     expect(settledForBlur({ geometry, instanceTransforms: translate(0, 0, 0) } as never, { model: translate(0, 0, 0), previousModel: translate(0, 0, 0) }, camera, 1000, 1000)).toBe(false);
     geometry.dispose();
+  });
+
+  it("draws the faces the scene draws: mirrored models swap them, instances draw both", () => {
+    const item = (cullMode: "none" | "front" | "back", scale = 1, extra: object = {}) =>
+      rigidMotionCull({ material: new Material({ shaderKey: "x", renderState: { cullMode } }), modelMatrix: [scale, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], ...extra } as never);
+    expect([item("back"), item("front"), item("none")]).toEqual(["back", "front", "none"]);
+    expect([item("back", -1), item("front", -1), item("none", -1)]).toEqual(["front", "back", "none"]);
+    expect(item("back", 1, { instanceTransforms: new Float32Array(16) })).toBe("none");
   });
 
   it("motion blur's shutter is scaled as its stage scales velocity, and unknown while anything else reads the velocity", () => {

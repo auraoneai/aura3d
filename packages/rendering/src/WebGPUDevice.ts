@@ -2006,6 +2006,8 @@ export class WebGPUDevice implements RenderDevice {
   readonly #bloomTargetPool = new Map<string, RenderTarget>();
   #bloomTargetPoolLastUsed = 0;
   readonly #webgpuPostScopeUses = new Map<string, number>();
+  /** Post pipelines whose shader can leave a pixel unwritten. */
+  readonly #partialPostPipelines = new WeakSet<object>();
   /** Single-use post-chain targets kept across frames (see transientPostTarget). */
   readonly #postTargetPool = new Map<string, { targets: RenderTarget[]; lastUsed: number }>();
   readonly #postTargetPoolMembers = new WeakSet<RenderTarget>();
@@ -3184,7 +3186,7 @@ export class WebGPUDevice implements RenderDevice {
   private colorNegotiation: RenderOutputColorSpaceNegotiation = describeOutputColor({ requested: "srgb", active: "srgb", supported: ["srgb"] });
 
   negotiateOutputColorSpace(requested: "srgb" | "display-p3" = "srgb"): RenderOutputColorSpaceNegotiation {
-    this.assertAlive();
+    this.assertUsableKeepingDrawBatch();
     this.assertOutsideMrtSubmission();
     if (requested !== "srgb" && requested !== "display-p3") throw new RenderDeviceError("Unknown output color space", "WEBGPU_INVALID_COLOR_SPACE", { requested });
     if (!this.canvasContext) return this.colorNegotiation = describeOutputColor({ requested, active: "srgb", supported: ["srgb"], ...(requested === "display-p3" ? { fallbackReason: "Canvas context is unavailable" } : {}) });
@@ -3219,8 +3221,11 @@ export class WebGPUDevice implements RenderDevice {
       if (this.canvasColorUsable && this.activeColorSpace === "srgb" && configuration !== null && (!configuration || matches(configuration, "srgb"))) {
         return this.colorNegotiation = describeOutputColor({ requested, active: "srgb", supported: supported() });
       }
+      this.assertAlive();
       return restoreSrgb();
     }
+    // From here the canvas may be configured anew, which recorded draws must not see.
+    this.assertAlive();
     if (alphaMode !== "opaque" || (this.presentationFormat !== "rgba8unorm" && this.presentationFormat !== "bgra8unorm")) {
       this.displayP3Verified = false;
       return this.activeColorSpace === "srgb" && this.canvasColorUsable
@@ -4890,7 +4895,9 @@ export class WebGPUDevice implements RenderDevice {
 
   /** Direct native paths cannot apply the device's retained viewport/scissor state. */
   hasNativeSurfaceViewOverride(target: RenderTarget | null = null): boolean {
-    this.assertFrame();
+    // A question about state: recorded draws need not be submitted for it.
+    this.assertUsableKeepingDrawBatch();
+    if (!this.frameActive) throw new RenderDeviceError("No active frame", "NO_ACTIVE_FRAME");
     if (target) this.requireRenderTarget(target);
     return (target === null && this.persistentViewportRect !== null) ||
       (this.viewStateTarget === target && (this.viewportOverride !== null || (this.scissorTestOn && this.scissorOverride !== null)));
@@ -9291,7 +9298,10 @@ export class WebGPUDevice implements RenderDevice {
         });
         this.nativeRenderPipelinesCreated += 1;
         this.webgpuPostPipelines.set(cacheKey, pipeline);
+        if (/\bdiscard\b/.test(args.fragment)) this.#partialPostPipelines.add(pipeline);
       }
+      // The triangle writes every pixel, so reading the target's old contents back into tile memory would be wasted.
+      const loadOp = args.loadOp ?? (target && !args.viewport && !this.#partialPostPipelines.has(pipeline) ? "clear" : "load");
       if (!loadBindings && !this.webgpuPostLinearSampler) {
         this.webgpuPostLinearSampler = this.device.createSampler!({
           minFilter: "linear", magFilter: "linear", addressModeU: "clamp-to-edge", addressModeV: "clamp-to-edge"
@@ -9331,7 +9341,7 @@ export class WebGPUDevice implements RenderDevice {
       };
       const group = args.exposureBindings ? this.device.createBindGroup(groupDescriptor) : this.cachedBindGroup(groupDescriptor);
       const passDescriptor = (): WebGPURenderPassDescriptorLike => ({ label: `${args.label}-pass`, colorAttachments: [{ view: targetView,
-        ...(args.targetViewOverride === undefined ? nativeColorSlice(target) : {}), loadOp: args.loadOp ?? "load", storeOp: "store", ...(args.loadOp === "clear" ? { clearValue: [0, 0, 0, 0] as const } : {}) },
+        ...(args.targetViewOverride === undefined ? nativeColorSlice(target) : {}), loadOp, storeOp: "store", ...(loadOp === "clear" ? { clearValue: [0, 0, 0, 0] as const } : {}) },
         ...extraColors.map((entry) => ({ view: entry.view, loadOp: "load" as const, storeOp: "store" as const }))] });
       if (batched) {
         // Its own render pass in the batch encoder (`clear` forces a new pass); no later draw may join it.

@@ -89,4 +89,20 @@ describe("WebGPU forward pass with reflection guides", () => {
     expect(new Set(values).size).toBe(1);
     f.device.dispose();
   });
+
+  it("answers questions about the target's view state and the canvas colours without submitting the recorded draws", async () => {
+    const f = await fixture();
+    f.device.beginFrame(4, 4); f.device.setRenderTarget(f.target); f.device.bindUniformBuffer(f.frame, 0);
+    f.device.beginDrawBatch();
+    f.draw(true, 1);
+    const recorded = f.device.pendingBatchedDraws, submits = f.submits;
+    expect(recorded).toBe(1);
+    expect(f.device.hasNativeSurfaceViewOverride(f.target)).toBe(false);
+    f.device.negotiateOutputColorSpace("srgb");
+    expect(f.device.pendingBatchedDraws).toBe(recorded);
+    expect(f.submits).toBe(submits);
+    f.device.endDrawBatch(); f.device.endFrame();
+    expect(() => f.device.hasNativeSurfaceViewOverride(f.target)).toThrow(/No active frame/);
+    f.device.dispose();
+  });
 });

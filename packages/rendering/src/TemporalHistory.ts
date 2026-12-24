@@ -1,3 +1,4 @@
+import { STATIC_INSTANCE_TRANSFORMS_SYMBOL } from "./renderer/StaticInstanceBatch";
 import { identityMat4, multiplyMat4, type Mat4 } from "@aura3d/scene";
 import { ZERO_TO_ONE_PROJECTION_WGSL, rasterClipDepthWgsl } from "./webgpu/ProjectionClip";
 import { ForwardPass, type RenderItem } from "./ForwardPass";
@@ -210,14 +211,21 @@ function copyNumbers(values: ArrayLike<number>): readonly number[] {
   return values instanceof Float32Array ? values.slice() as unknown as readonly number[] : Array.from(values);
 }
 const bitViews = new WeakMap<object, Int32Array>();
+const staticDigests = new WeakMap<object, readonly number[]>();
 /** Length and content hash of a large matrix array; the snapshot only answers whether a repeated frame changed it. */
 function digest(values: ArrayLike<number>): readonly number[] {
   if (!(values instanceof Float32Array)) return Array.from(values);
+  // A marked static matrix array never changes, so neither does its hash.
+  const fixed = (values as Float32Array & { readonly [STATIC_INSTANCE_TRANSFORMS_SYMBOL]?: boolean })[STATIC_INSTANCE_TRANSFORMS_SYMBOL] === true;
+  const known = fixed ? staticDigests.get(values) : undefined;
+  if (known) return known;
   let bits = bitViews.get(values);
   if (!bits) bitViews.set(values, bits = new Int32Array(values.buffer, values.byteOffset, values.length));
   let hash = -2128831035;
   for (let i = 0; i < bits.length; i += 1) hash = Math.imul(hash ^ bits[i]!, 16777619);
-  return [values.length, hash];
+  const result = [values.length, hash];
+  if (fixed) staticDigests.set(values, result);
+  return result;
 }
 function snapshotItems(items: readonly RenderItem[]): TemporalItemSnapshot[] {
   return items.map(item => {

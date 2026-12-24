@@ -96,8 +96,11 @@ interface PoseState {
 }
 
 function finiteArray(value: Float32Array | readonly number[], name: string): Float32Array {
-  const copy = new Float32Array(value.length);
-  for (let i = 0; i < copy.length; i += 1) if (!Number.isFinite(copy[i] = value[i]!) || !Number.isFinite(copy[i])) throw new RangeError(`Temporal ${name} must be finite`);
+  const copy = new Float32Array(value);
+  // Zero times a finite number is zero, times anything else NaN. The copy also shows a double that overflows single precision.
+  let sum = 0;
+  for (let i = 0; i < copy.length; i += 1) sum += copy[i]! * 0;
+  if (sum !== 0) throw new RangeError(`Temporal ${name} must be finite`);
   return copy;
 }
 const STATIC_INSTANCE_TRANSFORMS = Symbol.for("aura3d.staticInstanceTransforms");
