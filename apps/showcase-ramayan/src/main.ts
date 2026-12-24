@@ -598,8 +598,8 @@ const initialBuilt = buildActScene(sim);
 worldMeta = initialBuilt.meta;
 mountedAct = sim.act;
 
-// WebGL2 by default: with the frame cap off, WebGPU took 20-26 s to become ready in 2 of 3 fresh-profile starts (2026-12-23). ?backend=webgpu tries it.
-const { renderer, output, worker } = labAppOptions(readLabFlags(), { createWorker: createWorkerRendererWorker });
+// WebGPU by default: it drew 1.40 times the frames WebGL2 did (real GPU, 2026-12-23); ?backend=webgl2 opts out.
+const { renderer, output, worker } = labAppOptions(readLabFlags(), { backend: "auto", createWorker: createWorkerRendererWorker });
 app = createAuraApp(canvas, {
   ...(renderer ? { renderer } : {}),
   ...(output ? { output } : {}),

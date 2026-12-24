@@ -383,3 +383,31 @@ export { scene, scene as objectScene, loadObjectDocument, type ObjectSceneAsset 
 
 // CPU-only display LUT admission, shared with the root post bridge.
 export { parseColorCube, bakeColorLutTexture } from "./loaders/ColorLutLoaders";
+
+// S3-compatible Backblaze B2 object storage adapter (default bucket: auraone-aura3d-assets).
+export {
+  BackblazeB2Error,
+  BackblazeB2StorageAdapter,
+  createBackblazeB2StorageAdapter,
+  DEFAULT_B2_ASSETS_BUCKET,
+  DEFAULT_B2_REGION,
+  encodeRfc3986,
+  inferB2RegionFromEndpoint,
+  parseListObjectsV2Xml,
+  resolveBackblazeB2Config,
+  signBackblazeS3Request
+} from "./storage/BackblazeB2StorageAdapter.js";
+export type {
+  B2DeleteObjectResult,
+  B2GetObjectResult,
+  B2HeadObjectResult,
+  B2ListObjectsOptions,
+  B2ListObjectsResult,
+  B2ListedObject,
+  B2PutObjectOptions,
+  B2PutObjectResult,
+  BackblazeB2AdapterOptions,
+  BackblazeB2Config,
+  BackblazeB2Env,
+  SignedS3Request
+} from "./storage/BackblazeB2StorageAdapter.js";
