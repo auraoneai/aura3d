@@ -146,7 +146,7 @@ const app = createAuraApp("#app", {
 void app.ready().then(() => console.log(app.diagnostics().renderer?.backendSelection));
 ```
 
-Post effects (SSAO/GTAO, screen-space reflections, depth of field, god rays, motion blur, volumetric light, bloom, grade), sky, fog, particles and generated PBR all have native WGSL paths. The showcase games run on both backends with the same picture, and each one defaults to the backend that ran faster for it on a real GPU (6.5.2); `?backend=webgl2` and `?backend=webgpu` select one. Without the option, `createAuraApp` uses WebGL2. Details: [`rendering/webgpu-fallback.md`](rendering/webgpu-fallback.md); the per-game check tables are archived in [`archive/upgrade-5.0.0/README.md`](archive/upgrade-5.0.0/README.md).
+Post effects (SSAO/GTAO, screen-space reflections, depth of field, god rays, motion blur, volumetric light, bloom, grade), sky, fog, particles and generated PBR all have native WGSL paths. The showcase games run on both backends with the same picture, and each one defaults to WebGPU where it draws at least 0.92 times the WebGL2 frames on a real GPU, and to WebGL2 otherwise; `?backend=webgl2` and `?backend=webgpu` select one. Without the option, `createAuraApp` uses WebGL2. Details: [`rendering/webgpu-fallback.md`](rendering/webgpu-fallback.md); the per-game check tables are archived in [`archive/upgrade-5.0.0/README.md`](archive/upgrade-5.0.0/README.md).
 
 ### 4. Worker rendering in one option
 
