@@ -224,6 +224,14 @@ export type Prd09CreateGameOptions<TCue extends string, TEvent extends string> =
      * be awaited here because the runtime is suspended until this returns.
      */
     readonly onReset?: (game: Prd09Game<TCue, TEvent>, context: { readonly signal: AbortSignal }) => void | Promise<void>;
+    /**
+     * Work to finish before play starts, such as `warmPrograms(app)`. It runs once, from the first `start()` or `ready()`,
+     * as soon as the renderer is mounted. Until it settles and two frames in a row then draw with every shader compiled
+     * (waiting for shaders at most 5 s), the game stays in `"loading"`, `ready()` stays pending and the page is not marked
+     * ready. Set the first scene up before it returns. A failure is logged and play starts anyway; the signal aborts when
+     * the game is disposed. Without this option play starts at the first complete frame.
+     */
+    readonly warmUp?: (game: Prd09Game<TCue, TEvent>, context: { readonly signal: AbortSignal }) => unknown;
   };
 
 /** Structural form of the engine's entry-scoped physics access. */
@@ -285,13 +293,17 @@ export function createGameImplWithGameApp<TCue extends string, TEvent extends st
 
   const {
     id: _id, target: _target, layout: _layout, hud: _hud, touch: _touch, sound: _sound,
-    juice: _juice, scenarios: _scenarios, soundAdapter, evidence: _evidence, onReset: _onReset,
+    juice: _juice, scenarios: _scenarios, soundAdapter, evidence: _evidence, onReset: _onReset, warmUp,
     worker,
     ...appOptions
   } = options;
   const renderWorker = assertGameWorkerRequest(worker);
+  let warmed = !warmUp;
+  let releaseRouteReady: (() => void) | undefined;
+  const routeReadyAfter = warmUp ? new Promise<void>((resolve) => { releaseRouteReady = resolve; }) : undefined;
   const runtime = createGameAppForEntry(options.target, {
     ...appOptions,
+    ...(routeReadyAfter ? { routeReadyAfter } : {}),
     ...(renderWorker ? { worker: { createWorker: renderWorker.createWorker!, ...(renderWorker.fallback ? { fallback: renderWorker.fallback } : {}), ...(renderWorker.disposeTimeoutMs !== undefined ? { disposeTimeoutMs: renderWorker.disposeTimeoutMs } : {}) } } : {}),
     diagnostics: {
       overlay: false,
@@ -796,6 +808,26 @@ export function createGameImplWithGameApp<TCue extends string, TEvent extends st
   const defaultReplayDomTarget = (): EventTarget | undefined =>
     canvasTarget ?? (app as { canvas?: EventTarget }).canvas ?? targetEl ?? undefined;
 
+  /** The `warmUp` option. A renderer that failed to mount is left to the presented-frame wait, which reports it. */
+  const runWarmUp = async (signal: AbortSignal): Promise<void> => {
+    if (session.state === "booting") session.transition("loading");
+    try {
+      await app.ready();
+      if ((await app.readiness({ stage: "renderer", signal })).state !== "ready") return;
+    } catch { return; }
+    if (signal.aborted || warmed) return;
+    warmed = true;
+    try { await warmUp!(game, { signal }); } catch (error) {
+      if (!signal.aborted) console.warn("[aura3d] createGame warmUp failed; play starts without it.", error);
+    }
+    // The first frames of the running game can need shaders that the warm-up did not draw.
+    const deadline = Date.now() + 5000;
+    for (let complete = 0; complete < 2 && Date.now() < deadline && !signal.aborted && !app.renderTermination?.();) {
+      try { await runtime.firstPresentedFrame({ signal }); } catch { return; }
+      complete = app.diagnostics().renderer?.pendingProgramDraws?.count ? 0 : complete + 1;
+    }
+  };
+
   const game: Prd09Game<TCue, TEvent> = {
     id: options.id,
     app,
@@ -903,6 +935,7 @@ export function createGameImplWithGameApp<TCue extends string, TEvent extends st
         const controller = new AbortController();
         readyController = controller;
         const work = (async () => {
+          if (!warmed) await runWarmUp(controller.signal);
           // T0-30 (#54): `playing` is a *presented* state — wait until a frame
           // that actually drew was presented, never just `app.ready()`. The
           // helper also watches for mount and terminal frame failures.
@@ -919,6 +952,7 @@ export function createGameImplWithGameApp<TCue extends string, TEvent extends st
             if (session.state === "loading" || session.state === "title") {
               session.transition("playing");
             }
+            releaseRouteReady?.();
             return true;
           });
         })();

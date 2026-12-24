@@ -6,7 +6,9 @@ materials and shadows, with the diagnostics overlay on.
 ## What it does out of the box
 
 - Renders the Kenney Car Kit sedan-sports GLB (`assets.asset`, CC0-1.0) on a
-  neutral inspection stage (`primitives.box`, `material.pbr`).
+  neutral inspection stage (`primitives.box`, `material.pbr`), at the size the
+  file was made in (`scaleMode: "world"`): 1.30 x 1.10 x 2.55 m. The stage and
+  the camera follow the asset's bounds.
 - Places a 25 cm reference cube next to the asset so you can judge scale.
 - Turns on the diagnostics overlay with `createAuraApp(..., { diagnostics: {
   overlay: true } })` (backend, draw calls and frame stats on screen).
@@ -46,8 +48,8 @@ runner with a GPU browser.
    npx @aura3d/cli@latest assets validate
    ```
 
-2. Remove `.scale(0.75)` on the model to see it at its fitted size, and move
-   the reference cube to compare against the part you care about.
+2. Move the reference cube next to the part you care about. If the asset is not
+   at a sensible size, fix the file; `scaleMode: "world"` never hides it.
 3. Switch `LOOK_ID` to `outdoor-day` or `night-city` to see how the materials
    behave under a different environment.
 

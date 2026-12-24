@@ -121,8 +121,8 @@ describe("source-backed template catalog expectations", () => {
       template: "asset-inspector",
       subjectMeshes: ["body", "spoiler"],
       pins: [
-        'model(assets.asset, { name: "inspected typed asset" }).position(0, 0.02, 0).rotate(0, 0.5, 0).scale(0.75)',
-        "camera.orbit({ target: [0, 0.75, 0], distance: 4.4, fov: 36 })",
+        'model(assets.asset, { name: "inspected typed asset", scaleMode: "world" }).rotate(0, 0.5, 0)',
+        "camera.orbit({ target: [0, assets.asset.bounds[1] / 2, 0], distance: SPAN * 2, fov: 36 })",
         "diagnostics: { overlay: true }"
       ],
       bands: [{ name: "blue-grey body panels", minShare: 0.2, meshes: ["body"] }, { name: "orange trim", minShare: 0.1, meshes: ["body"] }]

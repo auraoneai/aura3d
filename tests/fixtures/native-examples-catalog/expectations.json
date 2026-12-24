@@ -1452,7 +1452,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/app/createAuraAppCore.ts",
-          "sha256": "ae6fc7d25d378a6bb1e0d71369f59ac058f10cb9a8f21a626a79bd40a22aa161"
+          "sha256": "eb95e335a83fc4bad5e9139e892dd9fb1afdd413b1fd3a74266f8485fdcbe3d5"
         },
         {
           "path": "packages/engine/src/agent-api/app/runtimeNodes.ts",
@@ -1524,7 +1524,7 @@
         },
         {
           "path": "packages/game/src/createGameCore.ts",
-          "sha256": "a7106dce1a1803cfce70721c85402fcc3503476cc47449e50e61c4a50c71b673"
+          "sha256": "a2030444b225ae3216695fea3fa73551db9b7cda4584eb806df31471a3a70b02"
         },
         {
           "path": "packages/game/src/touch/TouchControls.ts",
@@ -1764,12 +1764,12 @@
       },
       "source": {
         "path": "packages/create-aura3d/templates/asset-inspector/src/main.ts",
-        "sha256": "5d7ff85a3d42fb5295c7988ad769c2a98ff22f0ba76ed25f3041a6660e394b70"
+        "sha256": "7c30fb788b5738d8c920c1fb9bf1198629c028d8ba9ec2b4ecdfd0e5c937f026"
       },
       "sourceDependencies": [
         {
           "path": "packages/create-aura3d/templates/asset-inspector/src/aura-assets.ts",
-          "sha256": "4bb18696ab26d0ac890f457e1810f11b2321009c397bb5f3ce87208c4eaac277"
+          "sha256": "de5424e7d47fc6abf225dba2bf54ff1618b50a6ec386193b96d8ed94c50dc0a8"
         },
         {
           "path": "packages/create-aura3d/templates/asset-inspector/index.html",
@@ -2990,7 +2990,7 @@
       },
       "source": {
         "path": "apps/showcase-dot-dash-3d/src/main.ts",
-        "sha256": "e80de076fc2264cbe97960dbee3fe0c05c3f982f8d162b39ebdf18466ed77f2b"
+        "sha256": "261b76bf3eef7323f7e1247da853d9e1fee95e6680fc3c3bda3c6c3c716819ac"
       },
       "sourceDependencies": [
         {

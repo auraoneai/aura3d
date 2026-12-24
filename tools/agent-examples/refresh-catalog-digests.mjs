@@ -42,8 +42,10 @@ export function refreshCatalogDigests({ root, file = DEFAULT_EXPECTATIONS, write
     const p = resolve(root, rel);
     if (!existsSync(p)) return undefined;
     const bytes = readFileSync(p);
-    // An un-materialised git-lfs pointer hashes to the pointer text, never the real asset: treat it as unavailable.
-    if (bytes.length < 200 && bytes.subarray(0, 40).toString("utf8").startsWith("version https://git-lfs.github.com/spec")) return undefined;
+    // A checkout without its git-lfs files holds a small pointer instead of the asset. The pointer names the asset's own
+    // sha256, so use that and never the hash of the pointer text; a pointer without one counts as missing.
+    if (bytes.length < 200 && bytes.subarray(0, 40).toString("utf8").startsWith("version https://git-lfs.github.com/spec"))
+      return /^oid sha256:([0-9a-f]{64})$/m.exec(bytes.toString("utf8"))?.[1];
     return createHash("sha256").update(bytes).digest("hex");
   };
   const result = refreshDigestsInText(readFileSync(abs, "utf8"), hashOf);

@@ -45,7 +45,7 @@ import { MAX_UNIFORM_SKINNING_JOINTS as SHADER_MAX_UNIFORM_SKINNING_JOINTS } fro
 import { type SkinningCpuFallbackReason } from "./WebGPUSkinningLimits";
 import { ShaderModule } from "./ShaderModule";
 import { formatShaderFailure, isShaderFailureError, reportShaderFailure, resolveShaderFailureMode, shaderFailureStoreFor, type ShaderFailureMode } from "./ShaderFailures";
-import { createLeanCoreShaderLibrary, DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME, DEFAULT_SKINNED_LIT_EIGHT_INFLUENCE_SHADER_NAME, DEFAULT_SKINNED_LIT_SHADER_NAME, DEFAULT_UNLIT_SHADER_NAME, type ShaderLibrary } from "./ShaderLibraryCore";
+import { createLeanCoreShaderLibrary, DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME, DEFAULT_SKINNED_LIT_EIGHT_INFLUENCE_SHADER_NAME, DEFAULT_SKINNED_LIT_SHADER_NAME, DEFAULT_UNLIT_SHADER_MARKER, DEFAULT_UNLIT_SHADER_NAME, type ShaderLibrary } from "./ShaderLibraryCore";
 import { type ShadowFilterKernel } from "./ShadowMap";
 import type { ShadowPcfTapTier } from "./shadows/ShadowFilterTier";
 import type { ForwardSpotShadowMapOptions } from "./shadows/SpotShadowMaps";
@@ -8381,7 +8381,9 @@ function applyInstanceBinding(
   const source = validateInstanceTransformSource(item);
   const instanceCount = source.length / 16;
   const extraBindings = createExtraInstanceAttributeBindings(device, item, instanceCount);
-  if (supportsInstanceAttributes(shader) && instanceCount > MAX_GPU_INSTANCES) {
+  // The WGSL twin of the built-in unlit program reads instance matrices from attributes only.
+  const attributesOnly = device.kind === "webgpu" && shader.marker === DEFAULT_UNLIT_SHADER_MARKER;
+  if (supportsInstanceAttributes(shader) && (attributesOnly || instanceCount > MAX_GPU_INSTANCES)) {
     const data = source instanceof Float32Array ? source : new Float32Array(source);
     const buffer = device.createBuffer("vertex", data.byteLength, data);
     uniforms.set("u_instanceCount", instanceCount);

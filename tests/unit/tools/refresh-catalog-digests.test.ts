@@ -26,7 +26,18 @@ describe("refresh-catalog-digests", () => {
     expect(refreshCatalogDigests({ root, file: "t/expectations.json", write: false }).changes).toEqual([]);
   });
 
-  it("reports an un-materialised git-lfs pointer as missing instead of hashing it", () => {
+  it("reads the asset's sha256 from an un-materialised git-lfs pointer", () => {
+    const root = mkdtempSync(join(tmpdir(), "digest-"));
+    dirs.push(root);
+    for (const [name, content] of [["same.glb", "real"], ["changed.glb", "new"]] as const)
+      writeFileSync(join(root, name), `version https://git-lfs.github.com/spec/v1\noid sha256:${sha(content)}\nsize 10\n`);
+    writeFileSync(join(root, "e.json"), JSON.stringify({ a: { path: "same.glb", sha256: sha("real") }, b: { path: "changed.glb", sha256: sha("old") } }));
+    const r = refreshCatalogDigests({ root, file: "e.json", write: false });
+    expect(r.missing).toEqual([]);
+    expect(r.changes).toEqual([{ path: "changed.glb", from: sha("old"), to: sha("new") }]);
+  });
+
+  it("reports a git-lfs pointer without a sha256 as missing instead of hashing it", () => {
     const root = mkdtempSync(join(tmpdir(), "digest-"));
     dirs.push(root);
     writeFileSync(join(root, "big.glb"), "version https://git-lfs.github.com/spec/v1\noid sha256:abc\nsize 10\n");
