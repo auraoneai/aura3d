@@ -16,7 +16,7 @@ import { isTrustedQrFlags } from "./contracts/core";
 import { transferPackedLoopMember } from "./batching/BatchMembers";
 import { OBJECT_MOTION_SHADER, type ObjectMotionSceneDepth, ObjectMotionPalettes, objectMotionDrawList, renderObjectMotion } from "./renderer/ObjectMotionPass";
 import { getRenderTargetTextureOwner, type Texture } from "./Texture";
-import { readsReactiveMotion } from "./renderer/callOptions";
+import { keepsBlurVelocity, readsReactiveMotion } from "./renderer/callOptions";
 
 export interface TemporalFrameOptions {
   readonly sceneKey?: string;
@@ -1924,8 +1924,10 @@ export class TemporalHistory {
 
   /** Allocate or reuse this view's render-sized motion surfaces. */
   private ensureMotionTargets(state: ViewState, device: RenderDevice, width: number, height: number): [RenderTarget, RenderTarget] {
-    const existing = state.motionTargets;
-    if (existing && existing.every(liveTarget) && existing.every(target => target.width === width && target.height === height)) return existing;
+    const existing = state.motionTargets, format = keepsBlurVelocity(this) ? "rgba16f" : "rgba32f";
+    // A later pass of the same frame keeps the surface the frame began with.
+    if (existing && existing.every(liveTarget) && existing.every(target => target.width === width && target.height === height)
+      && (state.cached || existing[0].colorTexture.format === format)) return existing;
     if (existing) {
       state.motionTargets = undefined;
       const failures = this.retireResources(state, existing);
@@ -1933,7 +1935,7 @@ export class TemporalHistory {
     }
     const made: RenderTarget[] = [];
     try {
-      made.push(device.createRenderTarget({ width, height, format: "rgba32f", depth: "texture", sampleCount: 1, label: "renderer-temporal-object-velocity" }));
+      made.push(device.createRenderTarget({ width, height, format, depth: "texture", sampleCount: 1, label: "renderer-temporal-object-velocity" }));
       made.push(device.createRenderTarget({ width, height, format: "rgba8", depth: false, sampleCount: 1, label: "renderer-temporal-reactive" }));
     } catch (error) {
       const failures = this.retireResources(state, made);

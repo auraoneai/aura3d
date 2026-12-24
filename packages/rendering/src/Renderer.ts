@@ -1,5 +1,5 @@
 import { depthOutputHook } from "./shaders/depthOutput";
-import { withoutReactiveMotion } from "./renderer/callOptions";
+import { withBlurVelocity, withoutReactiveMotion } from "./renderer/callOptions";
 import { OUTPUT_HOOK_FEATURE } from "./ShaderTemplateHooks";
 import type { ShaderGraphDocument, ShaderGraphTarget } from "./program/ShaderGraphCompiler";
 import type { TemporalFrameOptions, TemporalHistory } from "./TemporalHistory";
@@ -38,7 +38,7 @@ import {
 import type { AuraSkySpecLike } from "./contracts/atmosphere";
 import { isTrustedQrFlags, type QrFlagName, type QrFlags } from "./contracts/core";
 import { FrameCapture, type NativeFrameCapture } from "./renderer/FrameCapture";
-import { RendererPostprocessPipeline, collectPostprocess, createPostprocessDiagnostics, resolvePostprocessTargetFormat, linearHdrWithoutTone, nativeDofConflicts, postReadsReactive, postprocessRequiresDepthTexture, validateNativeDofRoute, webgpuAutoExposureRequested, webgpuDepthOfFieldRequested, webgpuMultisampledDepthServesPost, webgpuNativeDepthPassesCover, webgpuNativeDofGap } from "./renderer/PostprocessExecution";
+import { RendererPostprocessPipeline, collectPostprocess, createPostprocessDiagnostics, resolvePostprocessTargetFormat, linearHdrWithoutTone, nativeDofConflicts, blurAloneReadsVelocity, postReadsReactive, postprocessRequiresDepthTexture, validateNativeDofRoute, webgpuAutoExposureRequested, webgpuDepthOfFieldRequested, webgpuMultisampledDepthServesPost, webgpuNativeDepthPassesCover, webgpuNativeDofGap } from "./renderer/PostprocessExecution";
 import { postprocessSceneClearColor } from "./renderer/postprocessClearColor";
 import type { PostHistoryCompletion, RendererHost } from "./renderer/RendererHost";
 import { createRenderer } from "./renderer/RendererFactory";
@@ -6234,7 +6234,7 @@ export class Renderer {
         const temporalTargetHeight = ownedTargets[0]?.height ?? this.height;
         const temporalHistory = this.temporalHistory;
         const temporal = withRendererQrProofAccess(this.device, this.#rendererFlagOwner, temporalHistory, this.activeViewId, this.authoredFrameId, "prepare",
-          () => temporalHistory.prepare(this.device, temporalTargetWidth, temporalTargetHeight, items, cameraViewProjection, { ...postprocess!.temporal, ...rendererOwnedMotionOptions(postprocess!.temporal!, forwardCamera), depthNear: postprocess!.temporal!.depthNear ?? toFrameCamera(resolvedCamera, cameraViewProjection, cameraPosition)?.near ?? 0, viewId: this.activeViewId, frameId: this.authoredFrameId, jitter: Boolean(postprocess!.taa), ...((temporalAutoReset || this.activeCameraCut) ? { reset: true } : {}) }));
+          () => withBlurVelocity(temporalHistory, blurAloneReadsVelocity(postprocess!, this.viewScopeId), () => temporalHistory.prepare(this.device, temporalTargetWidth, temporalTargetHeight, items, cameraViewProjection, { ...postprocess!.temporal, ...rendererOwnedMotionOptions(postprocess!.temporal!, forwardCamera), depthNear: postprocess!.temporal!.depthNear ?? toFrameCamera(resolvedCamera, cameraViewProjection, cameraPosition)?.near ?? 0, viewId: this.activeViewId, frameId: this.authoredFrameId, jitter: Boolean(postprocess!.taa), ...((temporalAutoReset || this.activeCameraCut) ? { reset: true } : {}) })));
         temporalPrevVp = temporal.v2?.previous;
         if (temporal.v2) this.temporalViews.set(this.activeTemporalReportId, { ...(temporal.v2.resetReason ? { resetReason: temporal.v2.resetReason } : {}), motionSource: temporal.v2.motionSource, unsupportedMotion: temporal.v2.unsupportedMotion, coverage: { ...temporal.v2.coverage } });
         // PRD-03 §8.6 (flag-on): generated programs project through the
@@ -7306,7 +7306,7 @@ export class Renderer {
         const temporalTargetHeight = ownedTargets[0]?.height ?? this.height;
         const temporalHistory = this.temporalHistory;
         const temporal = withRendererQrProofAccess(this.device, this.#rendererFlagOwner, temporalHistory, this.activeViewId, this.authoredFrameId, "prepare",
-          () => temporalHistory.prepare(this.device, temporalTargetWidth, temporalTargetHeight, items, cameraViewProjection, { ...postprocess!.temporal, ...rendererOwnedMotionOptions(postprocess!.temporal!, forwardCamera), depthNear: postprocess!.temporal!.depthNear ?? toFrameCamera(resolvedCamera, cameraViewProjection, cameraPosition)?.near ?? 0, viewId: this.activeViewId, frameId: this.authoredFrameId, jitter: Boolean(postprocess!.taa), ...((temporalAutoReset || this.activeCameraCut) ? { reset: true } : {}) }));
+          () => withBlurVelocity(temporalHistory, blurAloneReadsVelocity(postprocess!, this.viewScopeId), () => temporalHistory.prepare(this.device, temporalTargetWidth, temporalTargetHeight, items, cameraViewProjection, { ...postprocess!.temporal, ...rendererOwnedMotionOptions(postprocess!.temporal!, forwardCamera), depthNear: postprocess!.temporal!.depthNear ?? toFrameCamera(resolvedCamera, cameraViewProjection, cameraPosition)?.near ?? 0, viewId: this.activeViewId, frameId: this.authoredFrameId, jitter: Boolean(postprocess!.taa), ...((temporalAutoReset || this.activeCameraCut) ? { reset: true } : {}) })));
         temporalPrevVp = temporal.v2?.previous;
         if (temporal.v2) this.temporalViews.set(this.activeTemporalReportId, { ...(temporal.v2.resetReason ? { resetReason: temporal.v2.resetReason } : {}), motionSource: temporal.v2.motionSource, unsupportedMotion: temporal.v2.unsupportedMotion, coverage: { ...temporal.v2.coverage } });
         // PRD-03 §8.6 (flag-on): generated programs project through the

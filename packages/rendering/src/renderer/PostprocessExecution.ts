@@ -1016,10 +1016,19 @@ function v2PipelineNeedsDepth(pipeline: unknown): boolean {
 
 /** True when this frame reads the view's reactive surface: the TAA resolve, or a custom pass with a `reactive` input. */
 export function postReadsReactive(postprocess: RendererPostProcessOptions, postScopeId?: object): boolean {
+  return postReadsMotion(postprocess, ["reactive"], postScopeId);
+}
+
+/** True when motion blur is all that reads this frame's velocity. */
+export function blurAloneReadsVelocity(postprocess: RendererPostProcessOptions, postScopeId?: object): boolean {
+  return !postReadsMotion(postprocess, ["reactive", "velocity", "previousDepth"], postScopeId) && !postprocess.temporal?.expectedPreviousDepth;
+}
+
+function postReadsMotion(postprocess: RendererPostProcessOptions, inputs: readonly string[], postScopeId: object | undefined): boolean {
   if (postprocess.taa) return true;
   const { customPasses } = (postprocess.pipeline ?? {}) as { readonly customPasses?: readonly PostPassDescriptor[] };
   return [...(customPasses ?? []), ...registeredPostPasses()]
-    .some((pass) => pass.postScopeMatches?.(postScopeId) !== false && pass.inputs.includes("reactive"));
+    .some((pass) => pass.postScopeMatches?.(postScopeId) !== false && pass.inputs.some((input) => inputs.includes(input)));
 }
 
 /**

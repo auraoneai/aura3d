@@ -24,7 +24,7 @@ import { VertexFormat } from "../../../packages/rendering/src/VertexFormat";
 import { IndexBuffer } from "../../../packages/rendering/src/IndexBuffer";
 import { MockRenderDevice, type RenderTarget } from "../../../packages/rendering/src/RenderDevice";
 import { ShaderLibrary } from "../../../packages/rendering/src/ShaderLibraryCore";
-import { postReadsReactive } from "../../../packages/rendering/src/renderer/PostprocessExecution";
+import { blurAloneReadsVelocity, postReadsReactive } from "../../../packages/rendering/src/renderer/PostprocessExecution";
 import { TemporalHistory } from "../../../packages/rendering/src/TemporalHistory";
 import { setRendererQrFlags } from "../../../packages/rendering/src/renderer/FrameGraph";
 import { VelocityHistory } from "../../../packages/rendering/src/forward/Velocity";
@@ -261,6 +261,12 @@ describe("row 21: per-object velocity for every geometry kind", () => {
   it("only TAA and custom passes with a reactive input read the reactive surface", () => {
     expect(postReadsReactive({ motionBlur: {} } as never)).toBe(false);
     expect(postReadsReactive({ taa: {}, motionBlur: {} } as never)).toBe(true);
+    // Half-float velocity is for motion blur as the only reader.
+    expect(blurAloneReadsVelocity({ motionBlur: {} } as never)).toBe(true);
+    expect(blurAloneReadsVelocity({ taa: {}, motionBlur: {} } as never)).toBe(false);
+    for (const input of ["velocity", "previousDepth", "reactive"]) {
+      expect(blurAloneReadsVelocity({ motionBlur: {}, pipeline: { customPasses: [{ id: "t.v", inputs: ["color", input] }] } } as never)).toBe(false);
+    }
     const pass = { id: "t.reactive", inputs: ["color", "reactive"] };
     expect(postReadsReactive({ motionBlur: {}, pipeline: { customPasses: [pass] } } as never)).toBe(true);
     expect(postReadsReactive({ motionBlur: {}, pipeline: { customPasses: [{ ...pass, postScopeMatches: () => false }] } } as never)).toBe(false);
