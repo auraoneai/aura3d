@@ -46,7 +46,13 @@ if (evidenceMode) {
   // A single step(0) leaves an automated page (WebDriver, REA, screenshots) on a near-black frame: the camera
   // dolly, rain and typed hero need a short warm-up. Step 45 frames at 1/60 (the look-floor cadence) so the
   // frame an evidence run captures is the lit hero shot.
+  // On a fast GPU those steps can all finish before the shaders compile, and no frame would be complete: first draw,
+  // without advancing time, until one is.
   void app.ready().then(async () => {
+    do {
+      await app.stepAsync(0);
+      await new Promise((resolve) => setTimeout(resolve, 16));
+    } while (app.diagnostics().drawCalls === 0);
     for (let frame = 0; frame < 45; frame += 1) await app.stepAsync(1 / 60);
   }).catch((error: unknown) => {
     document.body.dataset.aura3dError = error instanceof Error ? error.message : String(error);
