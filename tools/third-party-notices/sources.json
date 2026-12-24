@@ -2220,7 +2220,7 @@
       ]
     },
     {
-      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.6.0)",
+      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.6.1)",
       "title": "Temporal/Spatial Upscaling & Real-Time Denoising (Package 1)",
       "description": "FSR3/TAAU/FSR1/SGSR upscaling, dynamic-scale control, and AMD FidelityFX / Intel OIDN fp16 denoising.",
       "files": [
@@ -2257,7 +2257,7 @@
       ]
     },
     {
-      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.6.0)",
+      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.6.1)",
       "title": "Neural PBR Texture Compression `AF-NTC` (Package 2)",
       "description": "Register-resident WebGPU `shader-f16` 5-channel neural PBR texture compression and `.afntc` container encoding/decoding.",
       "files": [
@@ -2272,7 +2272,7 @@
       ]
     },
     {
-      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.6.0)",
+      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.6.1)",
       "title": "Next-Gen Lighting Quartet (Package 3)",
       "description": "Analytic Heitz LTC rect/tube/disc/sphere area lights, camera-independent 6-cone voxel radiance reflections, real-time multi-bounce radiance cache & SH9 lightmap baking, wavefront screen-space contact shadows, and dual WebGPU/WebGL2 clustered lighting.",
       "files": [
@@ -2302,7 +2302,7 @@
       ]
     },
     {
-      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.6.0)",
+      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.6.1)",
       "title": "GPU Screen-Space & Clustered Decals + UV Mesh Painting (Package 4)",
       "description": "Instanced OBB depth-reconstructed PBR decals, Forward+ WGSL clustered decal binning, and BVH-accelerated O(1) UV-space mesh painting.",
       "files": [
@@ -2323,7 +2323,7 @@
       ]
     },
     {
-      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.6.0)",
+      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.6.1)",
       "title": "Character realism (Package 5)",
       "description": "Multi-layer GPU shell fur, Kajiya-Kay dual-lobe hair, procedural Voronoi parallax eyeballs, single-pass & separable SSS, and Charlie microfiber velvet.",
       "files": [
@@ -2349,7 +2349,7 @@
       ]
     },
     {
-      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.6.0)",
+      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.6.1)",
       "title": "Procedural animation and IK (Package 5)",
       "description": "FABRIK/CCD/closed-chain DLS IK, terrain foot-locking, VRM 1.0 SpringBones, zero-clip creature gaits, multi-mode transform locomotion, and PD-motor active ragdolls.",
       "files": [
@@ -2377,7 +2377,7 @@
       ]
     },
     {
-      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.6.0)",
+      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.6.1)",
       "title": "Shader Studies Wave 2 — Stochastic Hex-Tiling, Silhouette POM, 3D TSL Solids & Refractive Optics (Package 6)",
       "description": "3-tap stochastic hex-tiling, Silhouette POM, 3D solid TSL materials, 15 composable wear masks, Wave-2 study packs, BVH dispersive gemstones, Belcour-Barla Airy thin-film soap bubbles, parallax ice crystal, lava crust, bioluminescent, and slime gel.",
       "files": [
@@ -2412,7 +2412,7 @@
       ]
     },
     {
-      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.6.0)",
+      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.6.1)",
       "title": "Dynamic Weather, Roof-Occluded Rain, Snow, Branching Lightning & Aeolian Worlds (Package 7)",
       "description": "Roof-occluded GPU rain, sliding/merging lens raindrop refraction, snow accumulation & 4-season morph, branching lightning, volumetric tornadoes, heat haze, bufferless aeolian sand/snow surfaces, and compute-culled flower meadows.",
       "files": [
@@ -2444,7 +2444,7 @@
       ]
     },
     {
-      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.6.0)",
+      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.6.1)",
       "title": "Underwater Biome, Multi-Cascade GPU FFT Open Ocean & Stylized Water (Package 8)",
       "description": "Beer-Lambert underwater optics, wave-broken Snell's window, split-waterline lens meniscus, Stockham IFFT ocean cascades, plunging shore breakers, interactive wave-equation tank, buoyant dive camera, and stylized water.",
       "files": [
@@ -2469,7 +2469,7 @@
       ]
     },
     {
-      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.6.0)",
+      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.6.1)",
       "title": "Living Worlds — Spatial-Hash Boids, Leaves/Fireflies, VAT Crowds & 144-View Universal Impostors (Package 9)",
       "description": "Uniform-grid spatial-hash GPU boids, swirling leaves, Kuramoto fireflies, 1-draw VAT & octahedral-impostor crowds, 144-view universal impostors, botanical alpha-cutout leaf sprays, 38 tree species, living tree physics, and understory foliage.",
       "files": [
@@ -2501,7 +2501,7 @@
       ]
     },
     {
-      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.6.0)",
+      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.6.1)",
       "title": "Signature Game VFX, Audio-Reactive Drivers, NPR Looks, Film Post & 1-Draw GPU Text (Package 10)",
       "description": "Depth-colliding GPU compute particles, Web Audio FFT/beat drivers, hex force-fields, burn dissolve, volumetric lasers, 244 pixel VFX, Moebius/halftone/Sumi-e/cel/impasto/PS1/CRT NPR looks, physical bokeh DoF, film halation, and 1-draw Slug/MSDF GPU 3D text.",
       "files": [
@@ -2542,7 +2542,7 @@
       ]
     },
     {
-      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.6.0)",
+      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.6.1)",
       "title": "3D Gaussian Splatting & SDF Pixel-Splat Dioramas (Package 11)",
       "description": "Single-draw GPU radix-sorted `.spz`/`.ply`/`.rad`/`.rdx` Gaussian splats with PBR depth compositing and SDF octree pixel-art splat dioramas.",
       "files": [
@@ -2561,7 +2561,7 @@
       ]
     },
     {
-      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.6.0)",
+      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.6.1)",
       "title": "Neural Multigrid Deformables, MLS-MPM Continuum & GPU AVBD Physics (Package 12)",
       "description": "FP16 WebGPU multigrid deformables (Cosserat hair, tearing cloth, softbodies, Mesh-to-SDF), 100k-particle MLS-MPM continuum, and GPU-compute graph-colored AVBD.",
       "files": [
@@ -2589,7 +2589,7 @@
       ]
     },
     {
-      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.6.0)",
+      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.6.1)",
       "title": "Voxel Destruction, Voronoi Shatter, WebGPU Marching Cubes & XPBD Ropes (Package 13)",
       "description": "Flood-fill voxel chunk destruction, watertight Voronoi fracturing, Blelloch-scan WebGPU Marching Cubes metaballs/SDF volumes, XPBD ropes/chains, and shatter-reform VFX.",
       "files": [
@@ -2640,7 +2640,7 @@
       ]
     },
     {
-      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.6.0)",
+      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.6.1)",
       "title": "Sparse OpenVDB Volumes & Compute Froxel Fog (Package 14)",
       "description": "Sparse `.vdb`/`.wvdb` blackbody volume raymarching, streaming `.abc`/`.webabc` mesh caches, and WebGPU `160×90×64` compute froxel volumetric fog.",
       "files": [
@@ -2659,7 +2659,7 @@
       ]
     },
     {
-      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.6.0)",
+      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.6.1)",
       "title": "Parallax Interior Rooms, Procedural Cities/Roads/OSM & Neon Signage (Package 15)",
       "description": "1-quad parallax interior rooms, deterministic WFC cities, banked spline highways, binary OSM cities, and neon/LED signage.",
       "files": [
@@ -2687,7 +2687,7 @@
       ]
     },
     {
-      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.6.0)",
+      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.6.1)",
       "title": "Space, Planetary Scattering, Black Holes, Aurora, Nebulae & Floating Origin (Package 16)",
       "description": "Bruneton ground-to-orbit planet atmospheres & rings, O(1) geodesic LUT & Kerr black holes, aurora curtains, volumetric nebulae, warp lines, and floating-origin recentering.",
       "files": [
@@ -2716,7 +2716,7 @@
       ]
     },
     {
-      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.6.0)",
+      "section": "Visual, shader, physics, world and directing systems (Aura3D 6.6.1)",
       "title": "WebGPU Path Tracing, Cinemachine Director, Cutaway, Portals, Pacejka Vehicles, Edinburgh Optics & Impact Crumple (Packages 17–18)",
       "description": "BVH WebGPU progressive path tracing + 1-spp `Hush` denoising, Cinemachine virtual camera director, shadow-safe isometric cutaway, recursive oblique-frustum portals, Pacejka suspension vehicles, dual-HDRI sky/IBL split + `after-rain-*` & `sunfall-cinema` polarized film print grade + shift-lens projection + 180° shutter blur + chipped paint, and radial-crease math impact crumple.",
       "files": [
@@ -2793,7 +2793,7 @@
       ]
     },
     {
-      "section": "Browser engine pillars (Aura3D 6.6.0)",
+      "section": "Browser engine pillars (Aura3D 6.6.1)",
       "title": "Pillar 1 — Browser Nanite (Virtual Geometry Meshlets, Cluster DAG & Hi-Z)",
       "description": "2-phase Cluster DAG culling (`<= 8` storage buffers/stage), 4-mip LDS Hi-Z occlusion, 4-bucket `drawIndexedIndirect`, meshlet Range streaming, and `WEBGL_multi_draw` WebGL2 fallback.",
       "files": [
@@ -2812,7 +2812,7 @@
       ]
     },
     {
-      "section": "Browser engine pillars (Aura3D 6.6.0)",
+      "section": "Browser engine pillars (Aura3D 6.6.1)",
       "title": "Pillar 2 — Virtual Shadow Maps (Paged VSM, Shadow Atlas & Sparse RT Sun Shadows)",
       "description": "GPU-driven paged VSM clipmaps, toroidal page caching, quadtree buddy shadow atlases, and edge-only sparse compute RT sun shadows.",
       "files": [
@@ -2832,7 +2832,7 @@
       ]
     },
     {
-      "section": "Browser engine pillars (Aura3D 6.6.0)",
+      "section": "Browser engine pillars (Aura3D 6.6.1)",
       "title": "Pillar 3 — Composable PCG Biome & Spline Graphs",
       "description": "Deterministic hash-keyed PCG DAGs, Field-AST to WGSL compute compilation, incremental `partialCook`, road/river SDF exclusion masks, and terrain-sheared spline bridges/fences.",
       "files": [
@@ -2850,7 +2850,7 @@
       ]
     },
     {
-      "section": "Browser engine pillars (Aura3D 6.6.0)",
+      "section": "Browser engine pillars (Aura3D 6.6.1)",
       "title": "Pillar 4 — Live Browser Viewport Studio & Surgical Code Sync",
       "description": "AST source provenance stamping, surgical `.ts` scene-patch writeback, non-destructive scene patches, G-buffer LookDev debug modes, and undoable gizmo/MCP command buses.",
       "files": [
@@ -2868,7 +2868,7 @@
       ]
     },
     {
-      "section": "Browser engine pillars (Aura3D 6.6.0)",
+      "section": "Browser engine pillars (Aura3D 6.6.1)",
       "title": "Pillar 5 — Motion Matching, Spring Inertialization & ARKit-52 Face Rig",
       "description": "Pure-TS zero-WASM 2-level AABB motion matching, Bollo/Holden critically damped spring inertialization, 52-channel ARKit One-Euro smoothing & VRM/Oculus viseme retargeting, and UE5 LiveLinkFace 61-float binary UDP / VMC OSC bridges.",
       "files": [
@@ -2890,7 +2890,7 @@
       ]
     },
     {
-      "section": "Browser engine pillars (Aura3D 6.6.0)",
+      "section": "Browser engine pillars (Aura3D 6.6.1)",
       "title": "Pillar 6 — Pure-TS Recast NavMesh, ORCA Crowds & Game AI",
       "description": "Pure-TS zero-WASM Recast/Detour NavMesh & BV-tree funneling, exact 2D/3D ORCA crowd avoidance & RTS flow fields, multi-sense vision/hearing perception, EQS tactical cover queries, reactive Behavior Trees, and GOAP planning.",
       "files": [
@@ -2916,7 +2916,7 @@
       ]
     },
     {
-      "section": "Browser engine pillars (Aura3D 6.6.0)",
+      "section": "Browser engine pillars (Aura3D 6.6.1)",
       "title": "Pillar 7 — Raytraced Acoustics & MetaSounds Audio Graph",
       "description": "Budgeted WebGPU WGSL 64-bit carry acoustic ray walks, Kurze-Anderson knife-edge diffraction, retarded-time Doppler, native-browser HRTF extraction, volumetric reverb zones, and cycle-safe single-Worklet MetaSounds DSP graphs.",
       "files": [
@@ -2938,7 +2938,7 @@
       ]
     },
     {
-      "section": "Browser engine pillars (Aura3D 6.6.0)",
+      "section": "Browser engine pillars (Aura3D 6.6.1)",
       "title": "Pillar 8 — Multiplayer Replication, Client Prediction & GGPO Rollback",
       "description": "Unreliable WebTransport/WebRTC datagram rooms, flat columnar `Uint8Array` `memcmp` delta rings, O(1) `StateView` interest management, client prediction/reconciliation, GGPO XOR+RLE rollback, Q16.16 determinism, and sub-tick server lag rewind.",
       "files": [

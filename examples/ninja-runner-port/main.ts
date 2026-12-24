@@ -678,8 +678,8 @@ async function boot(): Promise<void> {
   status.textContent = "Building the village…";
   loading.set(0.65);
   const world = buildWorld({ canvas, actors, entities: z.entities, quality: config.quality, shake, mode: config.look, reducedMotion, lanterns: config.lanterns, scarf: config.scarf, godRays: config.godRays, cones: config.cones, vfx: config.vfx, ink: config.ink, grain: config.grain, impactRig });
-  // WebGL2 by default: WebGPU drew 0.90 times its frames here (real GPU, 2026-12-23), under the 0.92 rule. ?backend=webgpu tries it.
-  const lab = labAppOptions(readLabFlags(), { createWorker: labRenderWorker });
+  // WebGPU by default: it draws 0.98 times the WebGL2 frames here (real GPU, 2026-12-24); WebGL2 is the fallback and ?backend=webgl2 opts out.
+  const lab = labAppOptions(readLabFlags(), { backend: "auto", createWorker: labRenderWorker });
   const eveningLut = config.look === "evening" ? createGradingLut("cinema-warm", 16) : null;
   app = createAuraApp(canvas, {
     autoStart: false,

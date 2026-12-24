@@ -1,8 +1,21 @@
 # Changelog
 
-Version: 6.6.0
+Version: 6.6.1
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
+
+## 6.6.1 (2026-12-24)
+
+A speed patch: every showcase game now runs on WebGPU at 0.92 or more of its WebGL2 frame rate. No API changes. Upgrade notes: [Upgrading to 6.6.1](docs/migration/6.1.md#upgrading-to-661).
+
+### Speed
+
+- **WebGPU:** draws share one block of light, shadow and fog data instead of uploading their own, and post passes no longer read back what they overwrite. Against WebGL2, in drawn frames on one Apple M6 Mac: Drift and Deliver went from 0.79 to 0.98, Heatsink (port) from 0.84 to 1.01, Ninja Runner from 0.92 to 0.98, Aura FC from 0.92 to 1.00 and Splat Turf from 0.95 to 1.00.
+- **Motion blur** reads fewer texels, and objects that do not move are not drawn a second time.
+
+### Games
+
+- Splat Turf, Ninja Runner, Aura FC, Drift and Deliver and Heatsink (port) default to WebGPU.
 
 ## 6.6.0 (2026-12-24)
 

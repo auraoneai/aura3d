@@ -1,8 +1,8 @@
 # Migrating three.js code to Aura3D
 
-Version: 6.6.0
+Version: 6.6.1
 
-Current release: Aura3D 6.6.0.
+Current release: Aura3D 6.6.1.
 
 ## Current migration surface
 
