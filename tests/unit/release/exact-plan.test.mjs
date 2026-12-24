@@ -25,6 +25,7 @@ function fixture(version='3.0.1', count=29) {
  const root=mkdtempSync(join(tmpdir(),'aura-exact-plan-')); const write=(p,data)=>{mkdirSync(join(root,p,'..'),{recursive:true});writeFileSync(join(root,p),data);};
  write('tools/release/publish-all.mjs',readFileSync(resolve('tools/release/publish-all.mjs')));
  write('tools/release/source-identity.mjs',readFileSync(resolve('tools/release/source-identity.mjs')));
+ for(const f of ['deterministic-archive.mjs','publish-tag.mjs'])write(`tools/release/${f}`,readFileSync(resolve(`tools/release/${f}`)));
  write('tools/release/release-inventory.mjs',readFileSync(resolve('tools/release/release-inventory.mjs')));
  write('tools/release/exact-release-plan.mjs',readFileSync(resolve('tools/release/exact-release-plan.mjs')));
  const names=inventoryFixtureNames(version,count);assert.equal(names.length,count);
@@ -74,6 +75,7 @@ for(const [version,count,expected] of [['3.0.1',24,29],['4.0.0',29,24]]) {
 test('lean preparation checks 24 manifests without changing the candidate or selecting a release',()=>{const f=fixture('4.0.0',24);try{
  const write=(path,data)=>{mkdirSync(join(f.root,path,'..'),{recursive:true});writeFileSync(join(f.root,path),data);};
  write('tools/release/prepare-version.mjs',readFileSync(resolve('tools/release/prepare-version.mjs')));
+ write('tools/release/template-manifests.mjs',readFileSync(resolve('tools/release/template-manifests.mjs')));
  write('packages/create-aura3d/src/index.ts','export const CREATE_AURA3D_TEMPLATES = ["minimal"] as const;\n');
  write('packages/create-aura3d/templates/minimal/package.json',JSON.stringify({dependencies:{'@aura3d/engine':'4.0.0'}},null,2)+'\n');
  write('marketing/package.json',JSON.stringify({dependencies:{'@aura3d/engine':'4.0.0'}},null,2)+'\n');
