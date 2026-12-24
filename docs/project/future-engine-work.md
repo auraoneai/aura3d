@@ -13,9 +13,9 @@ All numbers: one Apple M6 Mac, uncapped frame time, medians of alternating runs.
 - **Motion blur adds 5 to 7% per drawn frame on WebGPU** in four games and 21% in Roadster Rush on WebGL2, just above the 5% goal, so it
   stays off in the games. What is left on WebGPU is about 1 ms, mostly GPU time in the final blur step. Storing depth with the velocity saves
   about 4% but changes the picture slightly.
-- **Worker rendering reaches 97% of the page's frame rate in five of ten games.** Below it: Aura Diamond 0.965, Ramayan 0.93, Bunker Zero
-  0.92, Lamplight Line 0.88, Bellkeeper's Walk 0.87. A slightly late worker frame waits a whole display refresh, so a further gain needs
-  cheaper drawing. It stays opt-in. Numbers: `docs/api/worker-renderer.md`.
+- **Worker rendering shows at least 97% of the page's frames in seven of ten games.** Below it: Vault Breakers 0.96, Lamplight
+  Line 0.95, Bunker Zero 0.93. In Lamplight Line the worker's thread has no idle time left; in Bunker Zero the GPU blurs the picture
+  behind the HUD on every page repaint (without the HUD the worker reaches 1.01). It stays opt-in. Numbers: `docs/api/worker-renderer.md`.
 
 ## WebGPU
 

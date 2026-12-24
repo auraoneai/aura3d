@@ -148,8 +148,8 @@ export function createWorkerFrameScheduler<Input>(options: WorkerFrameSchedulerO
       if (ticket !== generation || disposed || terminal || !running || !visible) return;
       handle = undefined;
       const safeTime = Number.isFinite(time) ? time : (typeof performance !== "undefined" ? performance.now() : Date.now());
-      // Never outside the callback: a browser shows an offscreen canvas drawn there only at a later refresh, and of two
-      // such frames just the last.
+      // `requestFrame` knows when a frame may be drawn (workerFramePacer.ts): one drawn at any other time could cover a
+      // picture the browser has not taken yet.
       if (automaticPending) schedule();
       else draw(safeTime, ticket);
     });

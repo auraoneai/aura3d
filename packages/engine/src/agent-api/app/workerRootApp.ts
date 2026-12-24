@@ -999,9 +999,9 @@ export function createWorkerRootApp(
       if (!Number.isFinite(dt) || dt < 0) throw new RangeError("step requires a finite non-negative delta.");
       if (disposed) throw new AuraWorkerError("Worker app is disposed.", "disposed");
       runCallbacks(dt, "manual");
-      // Coalesce like the host loop; a manual present below flushes first.
-      flushPatches();
+      // The step and its changes travel in one message.
       if (paused && !mounting && !failure && !lost) requestPresent(dt);
+      else flushPatches();
     },
     stepAsync(dt = 1 / 60) {
       if (!Number.isFinite(dt) || dt < 0) return Promise.reject(new RangeError("stepAsync requires a finite non-negative delta."));

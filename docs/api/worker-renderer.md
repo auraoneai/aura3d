@@ -23,10 +23,11 @@ With `fallback: "main-thread"` an app that cannot use a worker runs on the page 
 
 The worker takes scene compilation and draw submission off the page, so the page has time for heavy game logic or a busy
 UI. It does not make drawing faster. In ten showcase games on an Apple silicon Mac (1280x720 page in a visible window,
-medians of five alternating rounds, counting frames that reached the screen) five games showed as many frames as on the
-page or more (0.99 to 1.11 times), and five showed fewer (0.87 to 0.97 times). The slowest input responses (95th percentile)
-were clearly faster in five games, about the same in four and 4 ms slower in one. A game loses frames when drawing one takes
-nearly a whole display refresh: a worker's canvas has no slack, so a frame that is slightly late waits for the next refresh.
+medians of four alternating rounds, counting frames that reached the screen) seven games showed at least 0.97 times as many
+frames as on the page (up to 1.18 times), and three showed fewer (0.93 to 0.96 times). The slowest input responses (95th
+percentile) were clearly faster in three games, about the same in six and 2 ms slower in one. A game loses frames when
+drawing takes the worker's whole time, or when the GPU is the limit and the page has blurred panels (`backdrop-filter`) over
+the canvas: the page then repaints more often than the canvas changes, and the GPU blurs the picture behind them each time.
 Measure your own scene with and without the option.
 
 A game that calls `app.step()` itself, as `createGameApp` does, does not wait for the worker: its steps add up until the

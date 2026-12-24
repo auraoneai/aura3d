@@ -313,13 +313,13 @@ describe("worker app node patches, host frames and picking (K1-K3)", () => {
 
   describe("a game that steps itself", () => {
     const setup = async () => {
-      const f = workerFixture();
       const waiting = new Map<number, (time: number) => void>();
       let id = 0;
-      const app = createAuraApp(f.canvas as unknown as HTMLCanvasElement, { scene: boxScene(), autoStart: false, worker: { createWorker: f.createWorker } });
-      await app.readyStrict();
       vi.stubGlobal("requestAnimationFrame", (callback: (time: number) => void) => { waiting.set(++id, callback); return id; });
       vi.stubGlobal("cancelAnimationFrame", (handle: number) => { waiting.delete(handle); });
+      const f = workerFixture();
+      const app = createAuraApp(f.canvas as unknown as HTMLCanvasElement, { scene: boxScene(), autoStart: false, worker: { createWorker: f.createWorker } });
+      await app.readyStrict();
       const refresh = async () => { const due = [...waiting.values()]; waiting.clear(); for (const callback of due) callback(0); await flush(); };
       f.render.mockClear();
       return { f, app, refresh, waiting, done: async () => { await app.disposeAsync(); await f.stop(); } };

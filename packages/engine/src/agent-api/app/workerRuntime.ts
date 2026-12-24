@@ -2,6 +2,7 @@ import type { AuraRendererDiagnosticReport, AuraApp, AuraBackend, AuraCreateAppR
 import { formatDiagnosticError } from "../sanitizeDiagnostics.js";
 import { resizeOffscreenCanvas, workerCanvasBackingSize, type OffscreenCanvasSize } from "./canvas.js";
 import { createWorkerFrameScheduler, type WorkerScheduledFrame } from "./workerFrameLoop.js";
+import { createTaskQueue, createWorkerFramePacer } from "./workerFramePacer.js";
 import { createWorkerKeyEventBuffer, createWorkerPointerEventBuffer } from "./workerProtocol.js";
 import type { AuraWorkerEndpoint, AuraWorkerFrameResult, AuraWorkerHostEndpoint, AuraWorkerInput, AuraWorkerNodePatchOp, AuraWorkerPointer, AuraWorkerPointerEvent, AuraWorkerRenderFlags, AuraWorkerRequest, AuraWorkerResponse, AuraWorkerScreenshotPayload } from "./workerProtocol.js";
 import { applyWorkerNodePatch, collectWorkerPatchTransferables } from "./workerPatch.js";
@@ -1271,42 +1272,18 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
   };
   const classifyFrameError = (error: unknown): "recoverable" | "terminal" =>
     knownWorkerError(error)?.severity ?? (renderer?.deviceLost?.() ? "recoverable" : "terminal");
-  // A page's loop is held back by the compositor when the GPU falls behind. A worker's display callback is not: its frames
-  // would queue on the GPU in front of the page's own, so fewer reach the screen and input waits longer. Two unfinished
-  // frames are no sign of that (finished ones go unreported while script runs); one that has waited for two refreshes is.
-  // Kept per device: work of a lost or replaced one may never report back.
-  let gpu: { readonly device: object; readonly submitted: Set<{ readonly at: number }> } | undefined;
   const gpuDevice = () => (renderer as { auraRenderer?: { device?: { waitForSubmittedWork?(): Promise<void> } } } | undefined)?.auraRenderer?.device;
-  const trackGpuFrame = (): void => {
-    const device = gpuDevice();
-    const done = device?.waitForSubmittedWork?.();
-    if (!device || !done) return;
-    if (gpu?.device !== device) gpu = { device, submitted: new Set() };
-    const { submitted } = gpu;
-    const frame = { at: workerNow() };
-    submitted.add(frame);
-    const finished = (): void => { submitted.delete(frame); };
-    done.then(finished, finished);
-  };
-  const gpuBehind = (): boolean => {
-    if (!gpu || gpu.submitted.size < 2 || gpu.device !== gpuDevice()) return false;
-    const [oldest] = gpu.submitted; // a Set keeps submission order
-    const waited = workerNow() - oldest!.at;
-    return waited > MAX_GPU_WAIT_MS && waited < LOST_GPU_FRAME_MS;
-  };
-  let displayFrame = 0;
-  const pacedFrames = typeof requestAnimationFrame === "function" && typeof cancelAnimationFrame === "function" ? {
-    requestFrame: (callback: (time: number) => void): number => {
-      const onDisplayFrame = (time: number): void => {
-        if (gpuBehind()) displayFrame = requestAnimationFrame(onDisplayFrame);
-        else callback(time);
-      };
-      return displayFrame = requestAnimationFrame(onDisplayFrame);
-    },
-    cancelFrame: (): void => cancelAnimationFrame(displayFrame)
-  } : {};
+  const taskQueue = createTaskQueue();
+  const pacer = typeof requestAnimationFrame === "function" && typeof cancelAnimationFrame === "function" ? createWorkerFramePacer({
+    now: workerNow,
+    requestFrame: (callback) => requestAnimationFrame(callback),
+    cancelFrame: (handle) => cancelAnimationFrame(handle),
+    defer: taskQueue.defer,
+    delay: (task, ms) => { setTimeout(task, ms); },
+    device: gpuDevice
+  }) : undefined;
   const scheduler = createWorkerFrameScheduler<AuraWorkerInput>({
-    ...pacedFrames,
+    ...(pacer ? { requestFrame: pacer.request, cancelFrame: pacer.cancel } : {}),
     applyResize(size) {
       if (!canvas) throw new AuraWorkerError("Worker renderer is not initialized.", "not-initialized");
       if (renderApp()) { publishHostSize(size); return; }
@@ -1372,6 +1349,8 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
       if (suspended()) return;
       if (!renderer) throw new AuraWorkerError("Worker renderer is not initialized.", "not-initialized");
       if (renderer.deviceLost?.()) throw new AuraWorkerError("Renderer device is lost; wait for restoration.", "device-lost", "recoverable");
+      const paced = frame.source === "automatic" || stepping;
+      if (paced) pacer?.begin();
       for (const render of postFrames) render();
       const drawCalls = renderer.renderAsync ? await renderer.renderAsync(frame.time) : renderer.render(frame.time);
       if (suspended()) return;
@@ -1386,14 +1365,13 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
       const helperSamples = helpers.size ? Array.from(helpers.values()).filter((entry) => entry.report)
         .map(({ token, helper }) => ({ token, positions: helper.positions })) : undefined;
       lastFrame = { ...(helperSamples?.length ? { helperSamples } : {}), backend: renderer.backend, drawCalls, width: canvas.width, height: canvas.height, time: frame.time, deltaSeconds: frame.deltaSeconds, source: frame.source, presentedAt: workerNow(), ...(texturedMaterials ? { texturedMaterials } : {}), ...appFrameState(), ...(viewProjection ? { viewProjection } : {}) };
-      if (frame.source === "automatic" || stepping) {
-        trackGpuFrame();
+      if (paced) {
+        pacer?.end(gpuDevice()?.waitForSubmittedWork?.());
         send({ type: "presented", id: 0, result: lastFrame });
       }
     }
   });
-  // Steps of a page that drives its own loop. Drawn in the display callback, like automatic frames: a canvas frame made in a
-  // message is shown late, and of two in one refresh only the last is seen.
+  // Steps of a page that drives its own loop, drawn when the pacer says so, like automatic frames.
   let stepDue: WorkerPageStep | undefined;
   let stepping = false;
   /** A request other than a patch or input is being handled. */
@@ -1403,7 +1381,7 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
   const dropStepRequest = (): void => {
     clearTimeout(stepTimer);
     stepTimer = undefined;
-    if (stepFrame) cancelAnimationFrame(stepFrame);
+    if (stepFrame) pacer?.cancel(stepFrame);
     stepFrame = 0;
   };
   /** Draws the steps that are due; a failure reaches the page through the scheduler's `onError`. */
@@ -1420,15 +1398,13 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
   };
   const requestSteps = (): void => {
     if (!stepDue || stepping || stepFrame || stepTimer !== undefined || closing) return;
-    if (typeof requestAnimationFrame !== "function" || typeof cancelAnimationFrame !== "function") { void drawSteps(); return; }
-    const onDisplayFrame = (): void => {
+    if (!pacer) { void drawSteps(); return; }
+    stepFrame = pacer.request(() => {
       stepFrame = 0;
       // Not while a scene is being replaced: its renderer may be gone. The request that does it asks again.
-      if (replacing) { dropStepRequest(); return; }
-      if (gpuBehind()) stepFrame = requestAnimationFrame(onDisplayFrame);
+      if (replacing) dropStepRequest();
       else void drawSteps();
-    };
-    stepFrame = requestAnimationFrame(onDisplayFrame);
+    });
     // A hidden page gets no display callbacks, and its explicit steps are still drawn.
     stepTimer = setTimeout(() => { if (replacing) dropStepRequest(); else void drawSteps(); }, HIDDEN_STEP_MS);
   };
@@ -1444,6 +1420,7 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
       if (!closing) {
         closing = true;
         dropStepRequest();
+        taskQueue.close();
         try { endpoint.removeEventListener("message", onMessage); } catch (error) { failures.push(error); }
         try { lifetime.abort(); } catch (error) { failures.push(error); }
         for (const controller of controllers.values()) {
@@ -1876,10 +1853,6 @@ const REPORT_SAMPLE_FRAMES = 60;
 const INFO_SAMPLE_FRAMES = 15;
 /** A page's step is drawn after this long even when the browser runs no display callback. */
 const HIDDEN_STEP_MS = 100;
-/** How long the GPU may take to finish a frame before the next is held back while a newer one also waits. */
-const MAX_GPU_WAIT_MS = 34;
-/** A frame unfinished for this long is taken as never reported, so that it cannot stop the drawing. */
-const LOST_GPU_FRAME_MS = 1000;
 type WorkerPostSurface = import("../postBridge.js").Prd03PostSurface;
 /** Per texture (every mip level counted). */
 const MAX_WORKER_TEXTURE_BYTES = 16 * 1024 * 1024;
