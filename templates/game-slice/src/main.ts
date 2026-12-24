@@ -23,7 +23,7 @@ root.innerHTML = `
     <canvas data-testid="game-slice-canvas" width="960" height="540" tabindex="0"></canvas>
     <section>
       <h1>Game Slice</h1>
-      <p>Click or press Space in the viewport to jump.</p>
+      <p>Click or press Space to jump. Steer with the left and right arrow keys. Touch the gold pickup to collect it.</p>
       <pre data-status>booting</pre>
     </section>
   </main>
@@ -39,8 +39,14 @@ let renderer: Renderer;
 let frameCount = 0;
 const input = new InputSystem(canvas);
 const physics = new PhysicsWorld({ gravity: [0, -9.81, 0], fixedDelta: 1 / 60, solverIterations: 3 });
-const player = physics.createRigidBody({ position: [0, 0.2, 0], velocity: [0.16, 0, 0] });
-physics.createCollider(player, { shape: Shape.box(0.24, 0.24, 0.24), restitution: 0.08 });
+const FLOOR_Y = -0.74;
+const PLAYER_HALF = 0.12;
+const PICKUP_Y = FLOOR_Y + 0.42; // within a jump
+const EDGE_X = 0.86 - PLAYER_HALF; // the floor line runs from -0.9 to 0.9
+const floor = physics.createRigidBody({ type: "static", position: [0, FLOOR_Y - 0.1, 0] });
+physics.createCollider(floor, { shape: Shape.box(2, 0.1, 1) });
+const player = physics.createRigidBody({ position: [-0.6, FLOOR_Y + 0.4, 0], restitution: 0.08, friction: 0 });
+physics.createCollider(player, { shape: Shape.box(PLAYER_HALF, PLAYER_HALF, PLAYER_HALF) });
 
 const mixer = new AnimationMixer();
 mixer.play(
@@ -61,7 +67,70 @@ mixer.play(
   }),
 );
 
+const playerItem: { -readonly [K in keyof RenderItem]: RenderItem[K] } = {
+  geometry: Geometry.litCube(PLAYER_HALF * 2),
+  material: new PBRMaterial({
+    name: "player",
+    baseColor: [0.2, 0.76, 1, 1],
+    roughness: 0.34,
+    metallic: 0.18,
+    emissiveColor: [0.02, 0.18, 0.36],
+    emissiveStrength: 1,
+    renderState: { cullMode: "none" },
+  }),
+  label: "player",
+};
+const pickupItem: { -readonly [K in keyof RenderItem]: RenderItem[K] } = {
+  geometry: Geometry.uvSphere(0.07, 16, 8),
+  material: new PBRMaterial({
+    name: "pickup",
+    baseColor: [1, 0.76, 0.22, 1],
+    roughness: 0.26,
+    metallic: 0.2,
+    emissiveColor: [0.9, 0.5, 0.08],
+    emissiveStrength: 1.4,
+    renderState: { cullMode: "none" },
+  }),
+  label: "animated-pickup",
+};
+// Geometry and materials are created once; each frame only moves the player and the pickup.
+const items: readonly RenderItem[] = [
+  playerItem,
+  pickupItem,
+  {
+    geometry: Geometry.lineSegments([
+      [-0.9, FLOOR_Y, 0],
+      [0.9, FLOOR_Y, 0],
+    ]),
+    material: new UnlitMaterial({ name: "floor", color: [0.65, 0.78, 0.88, 1] }),
+    label: "floor",
+  },
+  ...Array.from({ length: 13 }, (_, index): RenderItem => {
+    const column = index % 7;
+    const row = Math.floor(index / 7);
+    const x = -0.78 + column * 0.26;
+    const y = 0.2 + row * 0.22;
+    const pulse = 0.018 + ((index % 3) * 0.006);
+    return {
+      geometry: Geometry.lineSegments([
+        [x - pulse, y, 0],
+        [x + pulse, y, 0],
+        [x, y - pulse, 0],
+        [x, y + pulse, 0],
+      ]),
+      material: new UnlitMaterial({
+        name: `arena-spark-${index}`,
+        color: index % 2 === 0 ? [0.22, 1, 0.78, 1] : [1, 0.82, 0.32, 1],
+      }),
+      label: `arena-spark-${index}`,
+    };
+  }),
+];
+
 let interactions = 0;
+let heading = 1; // the player patrols the floor and turns at its ends
+let pickupX = 0.3;
+let collected = 0;
 let lastFrame: number | undefined;
 const gameWindow = window as GameDemoWindow;
 
@@ -69,15 +138,15 @@ gameWindow.__AURA3D_GAME_DEMO__ = {
   status: "booting",
   metrics: {
     playerX: player.position[0],
-    visualAssetsLoaded: false,
   },
 };
 
 canvas.addEventListener("pointerdown", jump);
 
 function jump(): void {
+  if (player.position[1] > FLOOR_Y + PLAYER_HALF + 0.03) return; // only from the floor
   interactions += 1;
-  player.velocity[1] = 1.8;
+  player.setVelocity([player.velocity[0], 2.6, 0]);
 }
 
 function frame(time: number): void {
@@ -90,33 +159,29 @@ function frame(time: number): void {
   const testPadJump = gameWindow.__AURA3D_TEST_GAMEPADS__?.[0]?.buttons?.some((button) => button.pressed === true) === true;
   if (snapshot.keys.has("Space")) jump();
   if (testPadJump) jump();
-  player.velocity[0] = 0.16 + testPadAxis * 1.8;
+  const steer = (snapshot.keys.has("ArrowRight") ? 1 : 0) - (snapshot.keys.has("ArrowLeft") ? 1 : 0) + testPadAxis;
+  if (Math.abs(steer) > 0.2) heading = Math.sign(steer);
+  if (player.position[0] > EDGE_X) heading = -1;
+  if (player.position[0] < -EDGE_X) heading = 1;
+  player.setVelocity([heading * (0.3 + Math.min(1, Math.abs(steer)) * 0.5), player.velocity[1], 0]);
   input.endFrame();
   physics.step(dt);
   mixer.update(dt);
 
   const pickupScale = Number(mixer.getValue("pickup.scale") ?? 1);
-  const renderItems = createRenderItems(player.position[0], pickupScale);
-  const diagnostics = renderer.render(renderItems);
+  if (Math.hypot(player.position[0] - pickupX, player.position[1] - PICKUP_Y) < PLAYER_HALF + 0.07) {
+    collected += 1;
+    pickupX = pickupX > 0 ? -0.55 + (collected % 3) * 0.12 : 0.3 + (collected % 3) * 0.12;
+  }
+  playerItem.modelMatrix = place(player.position[0], player.position[1]);
+  pickupItem.modelMatrix = place(pickupX, PICKUP_Y, pickupScale);
+  const diagnostics = renderer.render(items);
   frameCount += 1;
   const metrics: Record<string, GameDemoMetricValue> = {
     playerX: player.position[0],
-    characterController: true,
-    cameraFollowEnabled: true,
-    characterControllerBodyId: 1,
-    characterControllerColliderId: 1,
-    cameraFollowUpdates: frameCount,
-    visualAssetsLoaded: true,
-    productionLikePlayerModel: true,
-    productionLikeArenaAsset: true,
-    primitivePlayerFallback: false,
-    visualAssetPlayerUrl: "/assets/aura-runtime-fighter.gltf",
-    visualAssetArenaUrl: "/assets/aura-runtime-arena.gltf",
-    visualAssetPlayerMeshes: 5,
-    visualAssetArenaMeshes: 6,
-    visualAssetRenderItems: renderItems.length,
-    contactShadowProxy: true,
-    shadowMode: "contact-shadow-proxy",
+    playerY: player.position[1],
+    collected,
+    frames: frameCount,
     drawCalls: diagnostics.drawCalls,
     physicsBodies: physics.snapshot().stats.bodies,
   };
@@ -154,65 +219,10 @@ async function boot(): Promise<void> {
   requestAnimationFrame(frame);
 }
 
-function createRenderItems(playerX: number, pickupScale: number): RenderItem[] {
-  return [
-    {
-      geometry: Geometry.litCube(0.48),
-      material: new PBRMaterial({
-        name: "player",
-        baseColor: [0.2, 0.76, 1, 1],
-        roughness: 0.34,
-        metallic: 0.18,
-        emissiveColor: [0.02, 0.18, 0.36],
-        emissiveStrength: 1,
-        renderState: { cullMode: "none" },
-      }),
-      label: `player-${playerX.toFixed(2)}`,
-    },
-    {
-      geometry: Geometry.uvSphere(0.26 * pickupScale, 16, 8),
-      material: new PBRMaterial({
-        name: "pickup",
-        baseColor: [1, 0.76, 0.22, 1],
-        roughness: 0.26,
-        metallic: 0.2,
-        emissiveColor: [0.9, 0.5, 0.08],
-        emissiveStrength: 1.4,
-        renderState: { cullMode: "none" },
-      }),
-      label: "animated-pickup",
-    },
-    {
-      geometry: Geometry.lineSegments([
-        [-0.9, -0.74, 0],
-        [0.9, -0.74, 0],
-      ]),
-      material: new UnlitMaterial({ name: "floor", color: [0.65, 0.78, 0.88, 1] }),
-      label: "floor",
-    },
-    ...Array.from({ length: 13 }, (_, index): RenderItem => {
-      const column = index % 7;
-      const row = Math.floor(index / 7);
-      const x = -0.78 + column * 0.26;
-      const y = -0.48 + row * 0.22;
-      const pulse = 0.018 + ((index % 3) * 0.006);
-      return {
-        geometry: Geometry.lineSegments([
-          [x - pulse, y, 0],
-          [x + pulse, y, 0],
-          [x, y - pulse, 0],
-          [x, y + pulse, 0],
-        ]),
-        material: new UnlitMaterial({
-          name: `arena-spark-${index}`,
-          color: index % 2 === 0 ? [0.22, 1, 0.78, 1] : [1, 0.82, 0.32, 1],
-        }),
-        label: `arena-spark-${index}`,
-      };
-    }),
-  ];
+/** Column-major transform: uniform scale, then a move in the view, which spans -1 to 1 on both axes. */
+function place(x: number, y: number, scale = 1): Float32Array {
+  return new Float32Array([scale, 0, 0, 0, 0, scale, 0, 0, 0, 0, scale, 0, x, y, 0, 1]);
 }
-
 function installStyles(): void {
   const style = document.createElement("style");
   style.textContent = `
