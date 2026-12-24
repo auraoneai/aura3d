@@ -435,8 +435,9 @@ fn motionPixels(velocity: vec2<f32>, size: vec2<f32>) -> vec2<f32> {
   let maxLen = clamp(u.blur.y, 0.0, 2.0 * length(size));
   return direction * min(component, maxLen / length(direction));
 }
-fn reachAt(pixel: vec2<i32>, size: vec2<f32>) -> f32 {
-  return 0.5 * length(motionPixels(textureLoad(velocityTex, pixel, 0).rg * size, size));
+// Half the length of motionPixels, without its direction. Velocities are at most a quarter of the frame, so nothing overflows here.
+fn reachAt(pixel: vec2<i32>, scale: vec2<f32>, maxReach: f32) -> f32 {
+  return min(0.5 * length(clamp(textureLoad(velocityTex, pixel, 0).rg * scale, vec2<f32>(-1e10), vec2<f32>(1e10))), maxReach);
 }
 fn motionCone(d: f32, reach: f32) -> f32 { return clamp(1.0 - d / max(reach, 1e-4), 0.0, 1.0); }
 fn motionCylinder(d: f32, reach: f32) -> f32 { return 1.0 - smoothstep(0.95 * reach, 1.05 * reach + 1e-4, d); }
@@ -448,45 +449,39 @@ fn linearAtPixel(pixel: vec2<i32>, size: vec2<f32>) -> f32 {
 
 @fragment
 fn fs_motion_reconstruct(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
-  _ = linearSampler;
   let sizeI = vec2<i32>(textureDimensions(colorTex));
   let size = vec2<f32>(sizeI);
   let pixel = clamp(vec2<i32>(position.xy), vec2<i32>(0), sizeI - vec2<i32>(1));
   let src = textureLoad(colorTex, pixel, 0);
-  let samples = clamp(i32(u.blur.z + 0.5), 1, 16);
-  if (samples == 1) { return src; }
-  let zSelf = linearAtPixel(pixel, size);
   let neighborMax = vec2<i32>(textureDimensions(neighborTex)) - vec2<i32>(1);
   let tile = clamp(pixel / max(i32(u.blur.w + 0.5), 1), vec2<i32>(0), neighborMax);
   let neighbor = motionPixels(textureLoad(neighborTex, tile, 0).rg, size);
-  if (dot(neighbor, neighbor) < 0.25) { return src; }
-  let reachSelf = reachAt(pixel, size);
+  let blurLength = length(neighbor);
+  // One tap per pixel of the blur is enough: a short blur takes fewer than the authored count.
+  let samples = min(clamp(i32(u.blur.z + 0.5), 1, 16), i32(ceil(blurLength)) + 1);
+  if (blurLength < 0.5 || samples == 1) { return src; }
+  let scale = size * clamp(u.blur.x, -1e10, 1e10);
+  let maxReach = 0.5 * clamp(u.blur.y, 0.0, 2.0 * length(size));
+  let zSelf = linearAtPixel(pixel, size);
+  let reachSelf = reachAt(pixel, scale, maxReach);
   var wsum = 1.0 / max(reachSelf, 0.5);
   var sum = src * wsum;
-  for (var i = 0; i < 16; i = i + 1) {
-    if (i >= samples) { break; }
+  for (var i = 0; i < samples; i = i + 1) {
     let t = (f32(i) + 0.5) / f32(samples) - 0.5;
-    let d = length(neighbor) * abs(t);
+    let d = blurLength * abs(t);
+    // The colour is filtered at the tap's own place; its motion and depth are those of the pixel it lies in.
     let pos = clamp(vec2<f32>(pixel) + neighbor * t, vec2<f32>(0.0), size - vec2<f32>(1.0));
-    let base = vec2<i32>(floor(pos));
-    let fraction = fract(pos);
-    for (var y = 0; y < 2; y = y + 1) {
-      for (var x = 0; x < 2; x = x + 1) {
-        let coverage = select(fraction.x, 1.0 - fraction.x, x == 0) * select(fraction.y, 1.0 - fraction.y, y == 0);
-        if (coverage <= 0.0) { continue; }
-        let tapPx = clamp(base + vec2<i32>(x, y), vec2<i32>(0), sizeI - vec2<i32>(1));
-        let reachTap = reachAt(tapPx, size);
-        // Neither motion reaches this tap: its weight is zero whatever its depth and colour are.
-        if (d >= 1.05 * max(reachTap, reachSelf) + 1e-4) { continue; }
-        let ahead = (zSelf - linearAtPixel(tapPx, size)) / 0.05;
-        let w = coverage * (clamp(1.0 + ahead, 0.0, 1.0) * motionCone(d, reachTap) + clamp(1.0 - ahead, 0.0, 1.0) * motionCone(d, reachSelf)
-          + 2.0 * motionCylinder(d, reachTap) * motionCylinder(d, reachSelf));
-        var sampleColor = textureLoad(colorTex, tapPx, 0);
-        if (src.a <= 1.0) { sampleColor.a = clamp(sampleColor.a, 0.0, 1.0); }
-        sum = sum + sampleColor * w;
-        wsum = wsum + w;
-      }
-    }
+    let tapPx = vec2<i32>(pos + vec2<f32>(0.5));
+    let reachTap = reachAt(tapPx, scale, maxReach);
+    // Neither motion reaches this tap: its weight is zero whatever its depth and colour are.
+    if (d >= 1.05 * max(reachTap, reachSelf) + 1e-4) { continue; }
+    let ahead = (zSelf - linearAtPixel(tapPx, size)) / 0.05;
+    let w = clamp(1.0 + ahead, 0.0, 1.0) * motionCone(d, reachTap) + clamp(1.0 - ahead, 0.0, 1.0) * motionCone(d, reachSelf)
+      + 2.0 * motionCylinder(d, reachTap) * motionCylinder(d, reachSelf);
+    var sampleColor = textureSampleLevel(colorTex, linearSampler, (pos + vec2<f32>(0.5)) / size, 0.0);
+    if (src.a <= 1.0) { sampleColor.a = clamp(sampleColor.a, 0.0, 1.0); }
+    sum = sum + sampleColor * w;
+    wsum = wsum + w;
   }
   let filtered = sum / wsum;
   return select(filtered, vec4<f32>(filtered.rgb, src.a), src.a > 1.0);

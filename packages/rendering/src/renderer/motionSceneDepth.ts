@@ -1,5 +1,5 @@
 import type { RenderDevice, RenderTarget } from "../RenderDevice";
-import { SceneDepthCopyPass } from "./SceneDepthCopyPass";
+import { SceneDepthCopyPass, sceneDepthCopied } from "./SceneDepthCopyPass";
 
 /**
  * One depth per pixel of the drawn scene for the motion pass. Without it the pass repeats every opaque draw, so a
@@ -16,6 +16,7 @@ export function motionSceneDepth(
   if (device.kind !== "webgpu" || scene.sampleCount !== 4 || !scene.multisampledDepthTexture || !device.drawChecked
     || scene.width !== velocity.width || scene.height !== velocity.height || device.getDepthConvention?.()?.mode === "logarithmic") return undefined;
   const copy = depthCopy(scene.width, scene.height, scene.depthStorage ?? "fixed");
-  new SceneDepthCopyPass(scene, copy, []).execute({ device, width: scene.width, height: scene.height });
+  // The transparent draws often took this copy already.
+  if (!sceneDepthCopied(scene, copy)) new SceneDepthCopyPass(scene, copy, []).execute({ device, width: scene.width, height: scene.height });
   return copy.depthTexture;
 }

@@ -1,5 +1,5 @@
 import { depthOutputHook } from "./shaders/depthOutput";
-import { withBlurVelocity, withoutReactiveMotion } from "./renderer/callOptions";
+import { withBlurShutter, withBlurVelocity, withoutReactiveMotion } from "./renderer/callOptions";
 import { OUTPUT_HOOK_FEATURE } from "./ShaderTemplateHooks";
 import type { ShaderGraphDocument, ShaderGraphTarget } from "./program/ShaderGraphCompiler";
 import type { TemporalFrameOptions, TemporalHistory } from "./TemporalHistory";
@@ -38,7 +38,7 @@ import {
 import type { AuraSkySpecLike } from "./contracts/atmosphere";
 import { isTrustedQrFlags, type QrFlagName, type QrFlags } from "./contracts/core";
 import { FrameCapture, type NativeFrameCapture } from "./renderer/FrameCapture";
-import { RendererPostprocessPipeline, collectPostprocess, createPostprocessDiagnostics, resolvePostprocessTargetFormat, linearHdrWithoutTone, nativeDofConflicts, blurAloneReadsVelocity, postReadsReactive, postprocessRequiresDepthTexture, validateNativeDofRoute, webgpuAutoExposureRequested, webgpuDepthOfFieldRequested, webgpuMultisampledDepthServesPost, webgpuNativeDepthPassesCover, webgpuNativeDofGap } from "./renderer/PostprocessExecution";
+import { RendererPostprocessPipeline, collectPostprocess, createPostprocessDiagnostics, resolvePostprocessTargetFormat, linearHdrWithoutTone, nativeDofConflicts, blurAloneReadsVelocity, motionBlurShutter, postReadsReactive, postprocessRequiresDepthTexture, validateNativeDofRoute, webgpuAutoExposureRequested, webgpuDepthOfFieldRequested, webgpuMultisampledDepthServesPost, webgpuNativeDepthPassesCover, webgpuNativeDofGap } from "./renderer/PostprocessExecution";
 import { postprocessSceneClearColor } from "./renderer/postprocessClearColor";
 import type { PostHistoryCompletion, RendererHost } from "./renderer/RendererHost";
 import { createRenderer } from "./renderer/RendererFactory";
@@ -3472,7 +3472,8 @@ export class Renderer {
     const history = this.temporalHistory;
     const depth = multiSampled || !scene ? undefined : motionSceneDepth(this.device, scene, bindings.velocity, (width, height, storage) => this.ensureSceneDepthCopy(width, height, storage));
     const draw = (): void => history.renderDeferredMotion(bindings.velocity, depth);
-    if (postReadsReactive(postprocess!, this.viewScopeId)) draw(); else withoutReactiveMotion(history, draw);
+    if (postReadsReactive(postprocess!, this.viewScopeId)) draw();
+    else withoutReactiveMotion(history, () => withBlurShutter(history, motionBlurShutter(postprocess!, bindings.v2!.frameTime, this.viewScopeId), draw));
     if (scene) this.device.setRenderTarget(scene);
   }
 

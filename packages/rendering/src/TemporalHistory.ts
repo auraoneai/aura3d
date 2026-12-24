@@ -9,14 +9,14 @@ import { webgl2Identity } from "./webgl2/DeviceIdentity";
 import { ShaderLibrary } from "./ShaderLibraryCore";
 import { rendererQrFlags, rendererQrFlagsVersion, rendererQrSealedBindingCurrent,
   consumeRendererQrProofAccess, rendererQrFrameBeginAuthorized, rendererQrIsScopedBinding } from "./renderer/FrameGraph";
-import { VelocityHistory, type VelocityCoverage } from "./forward/Velocity";
+import { VelocityHistory, withMotionCopies, type VelocityCoverage } from "./forward/Velocity";
 import type { TemporalFrameId, TemporalIdentity, TemporalResetReason } from "./contracts/velocity";
 import { temporalJitter } from "./TemporalMath";
 import { isTrustedQrFlags } from "./contracts/core";
 import { transferPackedLoopMember } from "./batching/BatchMembers";
 import { OBJECT_MOTION_SHADER, type ObjectMotionSceneDepth, ObjectMotionPalettes, objectMotionDrawList, renderObjectMotion } from "./renderer/ObjectMotionPass";
 import { getRenderTargetTextureOwner, type Texture } from "./Texture";
-import { keepsBlurVelocity, readsReactiveMotion } from "./renderer/callOptions";
+import { blurShutter, keepsBlurVelocity, readsReactiveMotion } from "./renderer/callOptions";
 
 export interface TemporalFrameOptions {
   readonly sceneKey?: string;
@@ -119,7 +119,7 @@ interface ViewState {
   /** Renderer-owned object velocity (rgba32f) and reactive (rgba8) surfaces. */
   motionTargets?: [RenderTarget, RenderTarget];
   /** This frame's motion pass, waiting for the scene's depth (`TemporalFrameOptions.deferMotion`). */
-  pendingMotion?: ((sceneDepth?: ObjectMotionSceneDepth, reactiveRead?: boolean) => void) | undefined;
+  pendingMotion?: ((sceneDepth?: ObjectMotionSceneDepth, reactiveRead?: boolean, shutter?: number) => void) | undefined;
   /** Joint textures of the motion pass's skinned draws. */
   motionPalettes?: ObjectMotionPalettes;
   previous: Map<TemporalIdentity, Float32Array>;
@@ -1835,7 +1835,7 @@ export class TemporalHistory {
     // Without jitter the view's own motion pass is the only reader of the prepared copies: the scene keeps drawing the
     // caller's items, which the renderer recognizes from the frame before, and the copies need no projected matrix.
     const motionOnly = ownedMotion && jitter[0] === 0 && jitter[1] === 0 && options.velocityMrtWritable !== true;
-    const prepared = items.map(item => {
+    const prepare = (): RenderItem[] => items.map(item => {
       const base = item.material instanceof MaterialInstance ? item.material.baseMaterial : item.material;
       // Camera-only velocity cannot represent deformation. The built-in MRT
       // feature reprojects the previous pose (previous bone palette, morph
@@ -1868,6 +1868,7 @@ export class TemporalHistory {
       transferPackedLoopMember(item, result);
       return result;
     });
+    const prepared = motionOnly ? withMotionCopies(state.velocity, prepare) : prepare();
     state.renderItems = motionOnly ? items : prepared;
     let motionTargets: [RenderTarget, RenderTarget] | undefined;
     const unsupportedMotion: string[] = [];
@@ -1881,10 +1882,10 @@ export class TemporalHistory {
       if (failures.length) throw new AggregateError(failures, "Failed to retire temporal motion materials");
       // Engine batch carriers draw their logical members, each reprojected
       // with its own previous model under its lifetime identity.
-      const drawList = objectMotionDrawList(items, prepared, member => state.velocity.prepareItem(member, false));
-      const draw = (sceneDepth?: ObjectMotionSceneDepth, reactiveRead?: boolean): void => {
+      const drawList = withMotionCopies(state.velocity, () => objectMotionDrawList(items, prepared, member => state.velocity.prepareItem(member, false)));
+      const draw = (sceneDepth?: ObjectMotionSceneDepth, reactiveRead?: boolean, shutter?: number): void => {
         const motion = renderObjectMotion(device, this.library, motionTargets![0], motionTargets![1], drawList,
-          { matrices: cam, jitterClip: jitter }, width, height, state.motionPalettes ??= new ObjectMotionPalettes(), sceneDepth, reactiveRead);
+          { matrices: cam, jitterClip: jitter }, width, height, state.motionPalettes ??= new ObjectMotionPalettes(), sceneDepth, reactiveRead, shutter);
         state.materials.push(...motion.materials);
         for (const reason of motion.unsupported) if (!unsupportedMotion.includes(reason)) unsupportedMotion.push(reason);
       };
@@ -1917,7 +1918,7 @@ export class TemporalHistory {
       state.pendingMotion = undefined;
       const usable = sceneDepth && !sceneDepth.disposed && sceneDepth.width === velocity.width && sceneDepth.height === velocity.height
         && state.device?.getDepthConvention?.()?.mode !== "logarithmic";
-      draw(usable ? { texture: sceneDepth } : undefined, readsReactiveMotion(this));
+      draw(usable ? { texture: sceneDepth } : undefined, readsReactiveMotion(this), blurShutter(this));
       return;
     }
   }

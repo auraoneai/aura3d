@@ -151,6 +151,22 @@ function matrix(value: Float32Array | readonly number[]): Float32Array {
   return copy;
 }
 
+const motionCopies = new WeakSet<VelocityHistory>();
+/**
+ * `VelocityHistory.prepareItem` in `run` returns only what the object-motion pass reads of an item. A full copy of every
+ * item was most of what motion blur cost in script, and nothing else sees these.
+ */
+export function withMotionCopies<T>(history: VelocityHistory, run: () => T): T {
+  motionCopies.add(history);
+  try { return run(); } finally { motionCopies.delete(history); }
+}
+function motionCopy(item: RenderItem & { readonly multiDraw?: unknown }): RenderItem {
+  return { geometry: item.geometry, material: item.material, label: item.label, modelMatrix: item.modelMatrix, geometryMatrix: item.geometryMatrix,
+    instanceTransforms: item.instanceTransforms, instanceCount: item.instanceCount, instanceAttributes: item.instanceAttributes, instanceColors: item.instanceColors,
+    skinning: item.skinning, morphTargets: item.morphTargets, morphWeights: item.morphWeights, drawRange: item.drawRange, writesReactive: item.writesReactive,
+    multiDraw: item.multiDraw } as unknown as RenderItem;
+}
+
 /**
  * A history is owned by one renderer/device/view. Explicit frame IDs retain the
  * previous state until commit(), and repeated prepare calls do not advance it.
@@ -321,7 +337,7 @@ export class VelocityHistory implements TemporalHistoryLike {
     const deformed = Boolean(item.skinning || item.morphTargets?.length || item.instanceTransforms?.length);
     const reactive = item.writesReactive || poseUnavailable || (deformed && (!mrtWritable || (pose.instances && !instanceSlots))) ? 1 : 0;
     return {
-      ...item,
+      ...(motionCopies.has(this) && !mrtWritable ? motionCopy(item) : item),
       temporalObjectKey: key,
       // Only MRT draws consume previous pose inputs; other passes keep the
       // caller's item fields unchanged.

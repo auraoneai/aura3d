@@ -1397,6 +1397,8 @@ class WebGPURenderTarget implements RenderTarget {
     }
   }
   public nativeClearColor: readonly [number, number, number, number] = [0, 0, 0, 1];
+  /** Counts what may have changed the depth attachment: clears and draws that write depth (`sceneDepthCopied`). */
+  public depthWrites = 0;
   /** Clear colors of extra attachments that differ from `nativeClearColor` in the pending clear, by extra attachment index. */
   public extraClearColors: (readonly [number, number, number, number] | undefined)[] = [];
   extraClearColor(index: number): readonly [number, number, number, number] { return this.extraClearColors[index] ?? this.nativeClearColor; }
@@ -4953,6 +4955,7 @@ export class WebGPUDevice implements RenderDevice {
         this.resourceInterop.submit(commands, [...resources.map(resource => ({ resource, mode: needsClear ? "write" as const : "readwrite" as const })),
           ...readResources.map(resource => ({ resource, mode: "read" as const }))]);
         submitted = true;
+        owned.depthWrites += 1;
         owned.nativeNeedsClear = false;
         this.nativeSubmissions += 1;
         this.drawCalls += 1;
@@ -5992,6 +5995,7 @@ export class WebGPUDevice implements RenderDevice {
     if (this.gaussianSplatBorrowedDepth && this.nativeSubmissions === submissionsBefore) {
       throw new RenderDeviceError("WebGPU Gaussian splat draw could not be submitted", "GAUSSIAN_SPLAT_NATIVE_UNAVAILABLE");
     }
+    if (this.activeRenderTarget && command.renderState?.depthWrite !== false) this.activeRenderTarget.depthWrites += 1;
     this.drawCalls += 1;
   }
 
@@ -12621,6 +12625,7 @@ export class WebGPUDevice implements RenderDevice {
         access(owned.nativeTexture!, "write");
         access(owned.nativeDepthTexture!, "write");
         owned.nativeNeedsClear = false;
+        owned.depthWrites += 1;
         batch.draws += draws;
         this.drawCalls += draws;
         this.nativeSubmissions += draws;
@@ -14595,6 +14600,7 @@ fn fs_mipmap_blit(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
     if (!this.activeRenderTarget) return;
     // Phase 1 freeze: clears are native-load-op state only (no CPU shadow).
     this.activeRenderTarget.nativeNeedsClear = true;
+    this.activeRenderTarget.depthWrites += 1;
     this.activeRenderTarget.nativeClearColor = color;
     if (this.activeRenderTarget.extraClearColors.length) this.activeRenderTarget.extraClearColors = [];
   }

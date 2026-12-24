@@ -98,51 +98,41 @@ void main() {
   ivec2 size = textureSize(u_color, 0);
   ivec2 pixel = clamp(ivec2(gl_FragCoord.xy), ivec2(0), size - 1);
   vec4 src = texelFetch(u_color, pixel, 0);
-  int samples = clamp(u_samples, 1, 16);
-  // Avoid a zero denominator, extra reads, and any change to a one-tap image.
-  if (samples == 1) { o_color = src; return; }
-
   ivec2 depthSize = textureSize(u_linearDepth, 0);
   ivec2 depthMax = depthSize - 1;
   // Multiply by the bounded scale, avoiding the pixel × dimension intermediate.
   vec2 depthScale = vec2(depthSize) / vec2(size);
   ivec2 depthPixel = clamp(ivec2((vec2(pixel) + 0.5) * depthScale), ivec2(0), depthMax);
-  float zSelf = texelFetch(u_linearDepth, depthPixel, 0).r;
   ivec2 neighborMax = textureSize(u_neighbor, 0) - 1;
   ivec2 tile = clamp(depthPixel / max(u_tileSize, 1), ivec2(0), neighborMax);
   vec2 neighbor = mbPixels(texelFetch(u_neighbor, tile, 0).rg, size);
-  if (dot(neighbor, neighbor) < 0.25) { o_color = src; return; }
+  float blurLength = length(neighbor);
+  // One tap per pixel of the blur is enough: a short blur takes fewer than the authored count.
+  int samples = min(clamp(u_samples, 1, 16), int(ceil(blurLength)) + 1);
+  // Avoid a zero denominator, extra reads, and any change to a one-tap image.
+  if (blurLength < 0.5 || samples == 1) { o_color = src; return; }
+  float zSelf = texelFetch(u_linearDepth, depthPixel, 0).r;
   float reachSelf = 0.5 * length(mbPixels(texelFetch(u_velocity, depthPixel, 0).rg, size));
 
   float wsum = 1.0 / max(reachSelf, 0.5);
   vec4 sum = src * wsum;
-  for (int i = 0; i < 16; i += 1) {
-    if (i >= samples) break;
+  for (int i = 0; i < samples; i += 1) {
     // Midpoints form symmetric pairs around zero for odd and even counts.
     float t = (float(i) + 0.5) / float(samples) - 0.5;
-    float d = length(neighbor) * abs(t);
-    // Manually bilinear-sample with per-texel weights: unlike rounding
-    // to a nearest texel, this keeps paired samples centered at half pixels.
+    float d = blurLength * abs(t);
+    // The colour is filtered at the tap's own place; its motion and depth are those of the pixel it lies in.
     vec2 pos = clamp(vec2(pixel) + neighbor * t, vec2(0.0), vec2(size - 1));
-    ivec2 base = ivec2(floor(pos));
-    vec2 fraction = fract(pos);
-    for (int y = 0; y < 2; y += 1) for (int x = 0; x < 2; x += 1) {
-      float coverage = (x == 0 ? 1.0 - fraction.x : fraction.x)
-                     * (y == 0 ? 1.0 - fraction.y : fraction.y);
-      if (coverage <= 0.0) continue;
-      ivec2 tapPx = clamp(base + ivec2(x, y), ivec2(0), size - 1);
-      ivec2 depthTap = clamp(ivec2((vec2(tapPx) + 0.5) * depthScale), ivec2(0), depthMax);
-      float reachTap = 0.5 * length(mbPixels(texelFetch(u_velocity, depthTap, 0).rg, size));
-      // Neither motion reaches this tap: its weight is zero whatever its depth and colour are.
-      if (d >= 1.05 * max(reachTap, reachSelf) + 1e-4) continue;
-      float ahead = (zSelf - texelFetch(u_linearDepth, depthTap, 0).r) / 0.05;
-      float w = coverage * (clamp(1.0 + ahead, 0.0, 1.0) * mbCone(d, reachTap) + clamp(1.0 - ahead, 0.0, 1.0) * mbCone(d, reachSelf)
-        + 2.0 * mbCylinder(d, reachTap) * mbCylinder(d, reachSelf));
-      vec4 sampleColor = texelFetch(u_color, tapPx, 0);
-      if (src.a <= 1.0) sampleColor.a = clamp(sampleColor.a, 0.0, 1.0);
-      sum += sampleColor * w;
-      wsum += w;
-    }
+    ivec2 depthTap = clamp(ivec2((floor(pos + 0.5) + 0.5) * depthScale), ivec2(0), depthMax);
+    float reachTap = 0.5 * length(mbPixels(texelFetch(u_velocity, depthTap, 0).rg, size));
+    // Neither motion reaches this tap: its weight is zero whatever its depth and colour are.
+    if (d >= 1.05 * max(reachTap, reachSelf) + 1e-4) continue;
+    float ahead = (zSelf - texelFetch(u_linearDepth, depthTap, 0).r) / 0.05;
+    float w = clamp(1.0 + ahead, 0.0, 1.0) * mbCone(d, reachTap) + clamp(1.0 - ahead, 0.0, 1.0) * mbCone(d, reachSelf)
+      + 2.0 * mbCylinder(d, reachTap) * mbCylinder(d, reachSelf);
+    vec4 sampleColor = textureLod(u_color, (pos + 0.5) / vec2(size), 0.0);
+    if (src.a <= 1.0) sampleColor.a = clamp(sampleColor.a, 0.0, 1.0);
+    sum += sampleColor * w;
+    wsum += w;
   }
   // Values above one carry the renderer's indirect-light tag, not opacity.
   // Keep that tag at the center while filtering ordinary premultiplied alpha.
