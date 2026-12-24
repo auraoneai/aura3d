@@ -42,7 +42,7 @@ export function spent() {
 }
 
 const batch = (name, env, idx) => new Promise((done) => {
-  const child = spawn(process.execPath, [join(HERE, "../run-c1.mjs"), "--arm", "aura", "--task", tasks, "--runs", "3", "--idx", String(idx), "--batch", name, "--concurrency", opt("--concurrency", "5"), "--docs-ref", "v6.5.1", "--docs-root", opt("--docs-root", "/tmp/agents/docs")], { stdio: "inherit", env: { ...process.env, ...env } });
+  const child = spawn(process.execPath, [join(HERE, "../run-c1.mjs"), "--arm", "aura", "--task", tasks, "--runs", "3", "--idx", String(idx), "--batch", name, "--concurrency", opt("--concurrency", "5"), "--docs-ref", opt("--docs-ref", "v6.5.1"), "--docs-root", opt("--docs-root", "/tmp/agents/docs")], { stdio: "inherit", env: { ...process.env, ...env } });
   child.on("exit", done);
 });
 
