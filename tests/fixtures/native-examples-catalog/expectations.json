@@ -7169,7 +7169,7 @@
       },
       "source": {
         "path": "apps/showcase-soundglass/src/main.ts",
-        "sha256": "284456371310ebee22fad187199830be59f6eaf586ecc97473d30ce088187c0f"
+        "sha256": "a5d872f5fd745da869657fc734ea2444cbaf9196221233301a3d381661b814c5"
       },
       "sourceDependencies": [
         {
@@ -7194,7 +7194,7 @@
         },
         {
           "path": "apps/showcase-soundglass/src/styles.css",
-          "sha256": "31d4c0003a67a521f6935ddd2d5bdcd626744d7e5abf850e37e72f62788e123c"
+          "sha256": "2ab671e2104290463bcf96afd85b4316ea703b18bb3c145fc21bea5dfcc1a74e"
         },
         {
           "path": "apps/showcase-soundglass/index.html",

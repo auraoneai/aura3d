@@ -1,6 +1,7 @@
 import "./styles.css";
 import { createFixedStepLoop, installQaHooks, readQaParams } from "@aura3d/engine";
 import { createGame, readAutoplayFlag } from "@aura3d/engine/game";
+import { labAppOptions, parseLabFlags } from "../../showcase-port-shared/lab-flags";
 import { DEFAULT_SEED, EMPTY_INPUT, PLAYER_START, TUNING, type SimInput } from "./game/contract";
 import { createSoundglassSim } from "./game/sim";
 import { buildSoundglassScene } from "./game/art";
@@ -21,6 +22,7 @@ try {
   reducedMotion = localStorage.getItem("soundglass-reduced-motion") === "1";
   if (localStorage.getItem("soundglass-reduced-motion") === null) reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 } catch { reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches; }
+if (muted) audio.setMuted(true);
 document.documentElement.dataset.motion = reducedMotion ? "reduced" : "full";
 let autoplay = readAutoplayFlag(location.search);
 let ready = false;
@@ -58,6 +60,8 @@ const hud = mountSoundglassHud({
 });
 const game = createGame({
   id: "soundglass",
+  // `?backend=webgpu` draws with WebGPU; without a flag the engine's default backend is used.
+  ...labAppOptions(parseLabFlags(location.search)),
   target: "#app",
   pixelRatio: 1,
   diagnostics: { overlay: false, performancePanel: false },
