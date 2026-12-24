@@ -121,8 +121,8 @@ Pass a registry. An explicit registry is authoritative: a format that is not in 
 rejected, as before.
 
 ```ts
-import { createBuiltinFormatRegistry } from "@aura3d/assets";
 import { createAuraApp, scene } from "@aura3d/engine";
+import { createBuiltinFormatRegistry } from "@aura3d/engine/assets";
 
 // Accept only STL and OBJ, each capped at 8 MiB.
 const formatRegistry = createBuiltinFormatRegistry({ formats: ["stl", "obj"], limits: { maxFileBytes: 8 * 1024 * 1024 } });

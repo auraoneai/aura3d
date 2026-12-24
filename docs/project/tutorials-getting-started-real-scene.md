@@ -27,7 +27,7 @@ async function main(canvas: HTMLCanvasElement): Promise<void> {
   const asset = await loadRenderableAsset("/fixtures/asset-corpus/damaged-helmet.glb");
   const scene = await createRenderableScene(asset, {
     camera: "auto-frame",
-    lighting: "studio-product",
+    lighting: "studioProduct",
     shadows: true,
     postprocess: "product-default"
   });

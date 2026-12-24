@@ -162,8 +162,7 @@ createAuraApp("#app", {
     .add(primitives.box({ position: [0, 0.5, 0] }))
     .add(labels.billboard("Subject", {
       position: [0, 1.4, 0],
-      occlusionAware: true,
-      occlusionPolicy: "dim"
+      occlusionAware: true
     }))
     .add(labels.anchor("Metal", "chrome swatch", {
       position: [-1.4, 0.4, 0.4],
@@ -203,13 +202,16 @@ itself.
 - `"hide"` removes it from the overlay.
 
 ```ts
-labels.billboard("Behind the wall", {
-  occlusionAware: true,
-  occlusionPolicy: "hide"
-});
+import { labels } from "@aura3d/engine";
+
+const hideWhenCovered = { occlusionAware: true, occlusionPolicy: "hide" };
+labels.billboard("Behind the wall", { ...hideWhenCovered });
 
 labels.billboard("Always visible", { occlusionAware: false });
 ```
+
+The option types do not list `occlusionPolicy` yet, so TypeScript rejects it written directly in the call; spread it from
+an object as above.
 
 Proof: `tests/unit/agent-api/label-occlusion.test.ts` and
 `tests/browser/label-occlusion.spec.ts`.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { projectWorldLabels, type LabelOcclusionTest, type WorldLabel } from "../../../packages/engine/src";
+import { labels, projectWorldLabels, scene, type LabelOcclusionTest, type WorldLabel } from "../../../packages/engine/src";
+import { worldLabelsFromSnapshot } from "../../../packages/engine/src/agent-api/compiler/labels";
 
 /**
  * WS-2.7 — occlusion-aware annotations.
@@ -45,6 +46,14 @@ describe("label occlusion (WS-2.7)", () => {
     expect(projected!.occluded).toBe(false);
     expect(projected!.occlusionOpacity).toBe(1);
     expect(projected!.visible).toBe(true);
+  });
+
+  it("carries the policy a scene label authors through to the label layer", () => {
+    const authored = scene().add(labels.billboard("Behind the wall", { ...{ occlusionAware: true, occlusionPolicy: "hide" } })).add(labels.billboard("Default")).toJSON();
+    const [hide, plain] = worldLabelsFromSnapshot(authored);
+    expect(hide!.occlusionPolicy).toBe("hide");
+    expect(plain!.occlusionPolicy).toBeUndefined();
+    expect(projectWorldLabels([hide!], IDENTITY, VIEWPORT, () => true)[0]!.visible).toBe(false);
   });
 
   it("hides rather than dims when the label asks for it", () => {

@@ -803,8 +803,7 @@ app.onFrame(({ dt }) => {
 
 ```ts
 const collisions = game.collisionWorld({
-  gravity: [0, 0, 0],
-  backend: "aura-js"
+  gravity: [0, 0, 0]
 });
 
 collisions.addBox("player", [0.45, 0.9, 0.35], {
