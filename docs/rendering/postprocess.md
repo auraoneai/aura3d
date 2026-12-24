@@ -81,8 +81,8 @@ This contract covers software WebGL2 only. The real-GPU captures for post-proces
 - Call `app.camera.cut()` on hard camera cuts so the old image does not smear into the new one.
 - TAA has a cost that grows with your scene: a velocity pass draws every object that moved a second time. In one small test
   scene it took about as long as 4x MSAA ([capture summary](../../evidence/gpu-verify/6.5.0/summary.json)); in games with
-  hundreds of moving draws it added about a quarter to a third to the frame time in 6.5.0 and about 13% in one such game since
-  6.5.1. Measure your own scene.
+  hundreds of moving draws it added about a quarter to a third to the frame time in 6.5.0. In Roadster Rush it now adds about 4%
+  per drawn frame on WebGPU and 15% on WebGL2. Measure your own scene.
 - The velocity pass runs only while TAA or motion blur is on. Motion blur without TAA skips the mask of transparent surfaces and
   the velocity of rigid objects that move less than half a pixel. Counted per drawn frame, it adds 5 to 7% to the frame time
   in four of our games on WebGPU (13 to 25% in 6.5.2) and about 21% in the one we measured on WebGL2, so measure it before

@@ -25,7 +25,7 @@ Most features that earlier versions listed here as missing now draw on WebGL2 an
   ([summary](../../../evidence/gpu-verify/6.5.0/summary.json): 725 of 726 cases passed). Windows GPUs, phones
   and XR headsets were not measured.
 - **TAA costs CPU time in scenes with many moving draws**, because a velocity pass draws every moved object again
-  (since 6.5.1 without building a material for each: about 13% of the frame in one racing game, down from 32%). It is
+  (without building a material for each: in Roadster Rush about 4% per drawn frame on WebGPU and 15% on WebGL2). It is
   opt-in below the `ultra` tier: `effects: { antiAlias: "taa" }`. Motion blur uses a shorter version of that pass:
   it adds 5 to 7% per drawn frame in four of our games on WebGPU and about 21% in the one measured on WebGL2.
 - **`shadows.vsm` gains little in small scenes.** In three games it cost between 2% less and 4% more than the default cascades. It pays
