@@ -1,0 +1,196 @@
+{
+  "args": {
+    "arm": "aura",
+    "task": "101,102,104,106,109",
+    "runs": 3,
+    "seed": 20261108,
+    "concurrency": 3,
+    "model": "claude-sonnet-5.5",
+    "condition": "base",
+    "stub": false,
+    "estimate": false,
+    "idx": 1,
+    "batch": "e1-652-rr-sigshot",
+    "docsRef": "v6.5.2",
+    "docsRoot": "/tmp/agents/docs2",
+    "maxTurns": 40,
+    "followUpTurns": 15
+  },
+  "plan": [
+    {
+      "task": 102,
+      "arm": "aura",
+      "idx": 1,
+      "order": 0,
+      "runId": "e1-652-rr-sigshot-t102-aura-r1",
+      "seed": 20261108000
+    },
+    {
+      "task": 106,
+      "arm": "aura",
+      "idx": 1,
+      "order": 1,
+      "runId": "e1-652-rr-sigshot-t106-aura-r1",
+      "seed": 20261108001
+    },
+    {
+      "task": 101,
+      "arm": "aura",
+      "idx": 1,
+      "order": 6,
+      "runId": "e1-652-rr-sigshot-t101-aura-r1",
+      "seed": 20261108006
+    },
+    {
+      "task": 109,
+      "arm": "aura",
+      "idx": 1,
+      "order": 8,
+      "runId": "e1-652-rr-sigshot-t109-aura-r1",
+      "seed": 20261108008
+    },
+    {
+      "task": 104,
+      "arm": "aura",
+      "idx": 1,
+      "order": 9,
+      "runId": "e1-652-rr-sigshot-t104-aura-r1",
+      "seed": 20261108009
+    }
+  ],
+  "bases": {
+    "aura": {
+      "baseDir": "/tmp/agents/base652/aura",
+      "patch": "not-needed",
+      "versions": {
+        "engine": "6.5.2",
+        "cli": "6.5.2",
+        "three": null,
+        "vite": "7.3.2",
+        "typescript": "5.9.3"
+      }
+    }
+  },
+  "tasks": [
+    {
+      "id": 101,
+      "slug": "spider",
+      "coverage": "character / animation",
+      "category": "animation",
+      "source": "origin/bench/505-animation:tools/agent-eval/tasks/10-walking-spider.md",
+      "bench505": {
+        "medianTurns": {
+          "aura": 13,
+          "auraSheet": 5,
+          "three": 5
+        }
+      },
+      "causes": [
+        "A look/lighting",
+        "E framing",
+        "C shadows"
+      ],
+      "probe": "spider",
+      "followUp": {
+        "text": "Pressing Space toggles the spider between walking and paused: when paused the legs and body freeze in their current pose; pressing Space again resumes the walk. Expose window.__TASK_STATE__ = { walking: boolean } and keep it up to date.",
+        "probe": "spider-followup"
+      },
+      "assetHeavy": true
+    },
+    {
+      "id": 102,
+      "slug": "portal",
+      "coverage": "shader / effect",
+      "category": "effects",
+      "source": "origin/bench/505-effects:tools/agent-eval/tasks/11-effects-portal.md",
+      "bench505": {
+        "medianTurns": {
+          "aura": 25,
+          "auraSheet": 11,
+          "three": 5
+        }
+      },
+      "causes": [
+        "control: Aura3D competitive on effects-2 in benchmark 505"
+      ],
+      "probe": "portal",
+      "followUp": {
+        "text": "Add a DOM button labelled 'Close portal' outside the canvas. Clicking it closes the portal: the energy disc and all particles disappear, window.__TASK_STATE__.portalActive becomes false, particleCount becomes 0 and the label changes to 'Open portal'. Clicking it again reopens the portal.",
+        "probe": "portal-followup"
+      },
+      "assetHeavy": false
+    },
+    {
+      "id": 104,
+      "slug": "stacker",
+      "coverage": "small game",
+      "category": "games",
+      "source": "origin/bench/505-games:tools/agent-eval/tasks/12-games-2.md",
+      "bench505": {
+        "medianTurns": {
+          "aura": 19,
+          "auraSheet": 11,
+          "three": 4
+        }
+      },
+      "causes": [
+        "J silent colour fallback (hsl)",
+        "A look"
+      ],
+      "probe": "stacker",
+      "followUp": {
+        "text": "Add pause: pressing P pauses the game (the slab stops moving and Space or clicks do not drop it) and pressing P again resumes. Show 'Paused' in the HUD while paused and add paused: boolean to window.__TASK_STATE__.",
+        "probe": "stacker-followup"
+      },
+      "assetHeavy": false
+    },
+    {
+      "id": 106,
+      "slug": "materials",
+      "coverage": "materials (metal / glass)",
+      "category": "materials",
+      "source": "origin/bench/505-materials:tools/agent-eval/tasks/10-materials-1.md",
+      "bench505": {
+        "medianTurns": {
+          "aura": 20,
+          "auraSheet": 16,
+          "three": 6
+        }
+      },
+      "causes": [
+        "B glass/metal against uniform environment",
+        "A look"
+      ],
+      "probe": "materials",
+      "followUp": {
+        "text": "Keys 1, 2 and 3 select the glass, metal and fabric sphere; the selected sphere slowly spins about its vertical axis and the others stay still. Add selected: 'glass' | 'metal' | 'fabric' | null (null before any key) to window.__TASK_STATE__.",
+        "probe": "materials-followup"
+      },
+      "assetHeavy": false
+    },
+    {
+      "id": 109,
+      "slug": "product",
+      "coverage": "product viewer",
+      "category": "materials",
+      "source": "origin/bench/505-materials:tools/agent-eval/tasks/11-materials-2.md",
+      "bench505": {
+        "medianTurns": {
+          "aura": 33,
+          "auraSheet": 13,
+          "three": 6
+        }
+      },
+      "causes": [
+        "B clearcoat / metal against a uniform environment",
+        "A look"
+      ],
+      "probe": "product",
+      "followUp": {
+        "text": "Add three DOM buttons outside the canvas labelled 'Red', 'Blue' and 'Black' that repaint the car body (base paint colour only; the clear coat, flakes, chrome and glass stay) in candy red, deep metallic blue and gloss black. Red is the starting colour. Add paintColor: 'red' | 'blue' | 'black' to window.__TASK_STATE__.",
+        "probe": "product-followup"
+      },
+      "assetHeavy": true
+    }
+  ]
+}
