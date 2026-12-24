@@ -1278,23 +1278,26 @@ function samePackage(a: ts.Symbol, b: ts.Symbol): boolean {
   return owner(a) !== undefined && owner(a) === owner(b);
 }
 /**
- * A non-generic alias of an intersection (`Base & { ... }`) whose parts keep their count, order and text, except object
- * literals that only gain optional members or widen optional ones (`widenedTypeLiteralMembers`).
+ * An alias of an intersection (`Base & { ... }`) whose parts keep their count, order and text, except object literals that
+ * only gain optional members or widen optional ones (`widenedTypeLiteralMembers`). A generic alias must also keep its type
+ * parameters word for word, and its members are compared by text alone, since the checker cannot relate unbound parameters.
  */
 function aliasIntersectionLiteralWidens(checker: ts.TypeChecker, before: ts.Symbol, after: ts.Symbol): boolean {
-  const parts = (symbol: ts.Symbol) => {
+  const alias = (symbol: ts.Symbol) => {
     const declarations = symbol.getDeclarations() ?? [];
     const node = declarations.length === 1 ? declarations[0]! : undefined;
-    return node && ts.isTypeAliasDeclaration(node) && !node.typeParameters?.length && ts.isIntersectionTypeNode(node.type) ? node.type.types.map(unwrapParens) : undefined;
+    return node && ts.isTypeAliasDeclaration(node) && ts.isIntersectionTypeNode(node.type)
+      ? { parts: node.type.types.map(unwrapParens), parameters: (node.typeParameters ?? []).map((p) => normalizeDeclText(p.getText())).join(",") } : undefined;
   };
-  const oldParts = parts(before), newParts = parts(after);
-  if (!oldParts || !newParts || oldParts.length !== newParts.length) return false;
+  const oldAlias = alias(before), newAlias = alias(after);
+  if (!oldAlias || !newAlias || oldAlias.parameters !== newAlias.parameters || oldAlias.parts.length !== newAlias.parts.length) return false;
+  const { parts: oldParts } = oldAlias, { parts: newParts } = newAlias;
   let widened = 0;
   for (const [index, oldPart] of oldParts.entries()) {
     const newPart = newParts[index]!;
     if (memberTextsEqualIgnoringComments(`x: ${normalizeDeclText(oldPart.getText())}`, `x: ${normalizeDeclText(newPart.getText())}`)) continue;
     if (!ts.isTypeLiteralNode(oldPart) || !ts.isTypeLiteralNode(newPart)) return false;
-    const members = widenedTypeLiteralMembers(oldPart.members, newPart.members, checker);
+    const members = widenedTypeLiteralMembers(oldPart.members, newPart.members, oldAlias.parameters ? undefined : checker);
     if (members < 0) return false;
     widened += members;
   }

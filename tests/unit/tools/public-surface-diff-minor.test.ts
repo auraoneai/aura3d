@@ -852,6 +852,15 @@ describe("minor release widening: signatures by parts, received-only types and r
     expect(breaking(alias(""), alias(`readonly far: number;`))).toMatchObject({ Options: "breaking" });
   });
 
+  it("lets the object literal of a generic intersection alias gain optional members only", () => {
+    const alias = (body: string, parameters = "T extends string") => `${NODE} export interface Game<T> { readonly event: T; readonly node: NodeBuilder } interface Base { readonly id?: string } export type Options<${parameters}> = Omit<Base, "x"> & { readonly rows: number; readonly onReset?: (game: Game<T>) => void; ${body} }; export declare function make<${parameters}>(options: Options<T>): Game<T>;`;
+    expect(breaking(alias(""), alias(`readonly warmUp?: (game: Game<T>) => unknown;`))).toEqual({});
+    expect(breaking(alias(""), alias(`readonly warmUp: (game: Game<T>) => unknown;`))).toMatchObject({ Options: "breaking" });
+    expect(breaking(alias(`readonly lod?: T;`), alias(""))).toMatchObject({ Options: "breaking" });
+    expect(breaking(alias(`readonly lod?: T;`), alias(`readonly lod?: number; readonly far?: number;`))).toMatchObject({ Options: "breaking" });
+    expect(breaking(alias(""), alias(`readonly far?: number;`, `T extends "a"`))).toMatchObject({ Options: "breaking" });
+  });
+
   it("follows an inventory list built with a spread, and fails a dropped or moved name", () => {
     const list = (elements: string, extra = "") => `${NODE} export declare const kit: { readonly names: readonly [${elements}]; readonly node: () => NodeBuilder${extra} };`;
     const before = list(`"a", "b", ...("c" | "d")[], "e"`);

@@ -36,7 +36,7 @@
     <id>https://auraone.ai/aura3d/docs/</id>
     <link href="https://auraone.ai/aura3d/docs/" rel="alternate" type="text/html" />
     <updated>2026-12-23T00:00:00Z</updated>
-    <summary>Aura3D 6.5.3 docs: built-in WebGPU/WebGL2 visual systems, 4-way showdown, @aura3d/mcp 25-tool loop, three.js migration &amp; deploy checks.</summary>
+    <summary>Aura3D 6.6.0 docs: built-in WebGPU/WebGL2 visual systems, 4-way showdown, @aura3d/mcp 25-tool loop, three.js migration &amp; deploy checks.</summary>
   </entry>
   <entry>
     <title>Aura Diamond 3D | Making the Aura3D game</title>
@@ -291,11 +291,11 @@
     <summary>The @aura3d/engine API by job: scenes, looks, world, cameras, motion, physics, game kits and GPU code from one import; the engine owns the frame loop.</summary>
   </entry>
   <entry>
-    <title>Aura3D 6.5.3 vs Three.js r187: Parity, Speed &amp; Visuals</title>
+    <title>Aura3D 6.6.0 vs Three.js r187: Parity, Speed &amp; Visuals</title>
     <id>https://auraone.ai/aura3d/docs/aura3d-vs-threejs</id>
     <link href="https://auraone.ai/aura3d/docs/aura3d-vs-threejs" rel="alternate" type="text/html" />
     <updated>2026-12-21T00:00:00Z</updated>
-    <summary>Aura3D 6.5.3 vs Three.js r187: 95.5% parity (0 missing), built-in visual systems, 3.7x smaller boot (34.84 KB gz on 6.1.4) &amp; 25-tool MCP.</summary>
+    <summary>Aura3D 6.6.0 vs Three.js r187: 95.5% parity (0 missing), built-in visual systems, 3.7x smaller boot (34.84 KB gz on 6.1.4) &amp; 25-tool MCP.</summary>
   </entry>
   <entry>
     <title>3D Character Animation, Retargeting &amp; IK in JS</title>
@@ -312,11 +312,11 @@
     <summary>How bloom, ambient occlusion, reflections and depth of field work in a browser 3D scene, which are on by default in Aura3D, and how to turn each off.</summary>
   </entry>
   <entry>
-    <title>Aura3D 6.5.3 capabilities and proof</title>
+    <title>Aura3D 6.6.0 capabilities and proof</title>
     <id>https://auraone.ai/aura3d/docs/claims</id>
     <link href="https://auraone.ai/aura3d/docs/claims" rel="alternate" type="text/html" />
     <updated>2026-12-21T00:00:00Z</updated>
-    <summary>What Aura3D 6.5.3 ships: 95.5% Three.js r187 parity (717/751, 0 missing), built-in visual systems, a 25-tool MCP loop, opt-out render defaults &amp; receipts.</summary>
+    <summary>What Aura3D 6.6.0 ships: 95.5% Three.js r187 parity (717/751, 0 missing), built-in visual systems, a 25-tool MCP loop, opt-out render defaults &amp; receipts.</summary>
   </entry>
   <entry>
     <title>Build an Aura3D scene with Claude Code &amp; MCP</title>
@@ -396,11 +396,11 @@
     <summary>Build 3D views in React 18 or 19 without three.js using @aura3d/react: AuraCanvas, SSR safety, Suspense asset preloading and imperative ref updates.</summary>
   </entry>
   <entry>
-    <title>Aura3D 6.5.3 vs Three.js r187, UE5 &amp; Talos Engine</title>
+    <title>Aura3D 6.6.0 vs Three.js r187, UE5 &amp; Talos Engine</title>
     <id>https://auraone.ai/aura3d/docs/showdown</id>
     <link href="https://auraone.ai/aura3d/docs/showdown" rel="alternate" type="text/html" />
     <updated>2026-12-21T00:00:00Z</updated>
-    <summary>Aura3D 6.5.3 vs Three.js r187, UE5 &amp; Talos — built-in WebGPU/WebGL2 visual systems, 34.84 KB boot, 95.5% parity &amp; 25-tool MCP loop.</summary>
+    <summary>Aura3D 6.6.0 vs Three.js r187, UE5 &amp; Talos — built-in WebGPU/WebGL2 visual systems, 34.84 KB boot, 95.5% parity &amp; 25-tool MCP loop.</summary>
   </entry>
   <entry>
     <title>Choose an Aura3D starter template</title>
@@ -410,11 +410,11 @@
     <summary>All 26 create-aura3d templates: starter scenes, product viewers, cinematic scenes, game genre kits and the animation studio, each with editable TypeScript.</summary>
   </entry>
   <entry>
-    <title>Quickstart: Build a 3D scene with Aura3D 6.5.3</title>
+    <title>Quickstart: Build a 3D scene with Aura3D 6.6.0</title>
     <id>https://auraone.ai/aura3d/docs/agent-quickstart</id>
     <link href="https://auraone.ai/aura3d/docs/agent-quickstart" rel="alternate" type="text/html" />
     <updated>2026-12-17T00:00:00Z</updated>
-    <summary>Scaffold an Aura3D 6.5.3 WebGPU viewer or game with built-in visual systems, auto .mcp.json, 25-tool @aura3d/mcp &amp; deploy checks.</summary>
+    <summary>Scaffold an Aura3D 6.6.0 WebGPU viewer or game with built-in visual systems, auto .mcp.json, 25-tool @aura3d/mcp &amp; deploy checks.</summary>
   </entry>
   <entry>
     <title>Fix a black or blank WebGL canvas in production</title>

@@ -1,6 +1,6 @@
 # Claims and Boundaries
 
-Version: 6.5.3
+Version: 6.6.0
 
 Aura3D is a TypeScript engine for browser games and interactive 3D apps, built for AI coding agents. One `@aura3d/engine` import gives you WebGPU and WebGL2 rendering from the same code. On top of that come opt-out modern rendering defaults (GTAO, screen-space reflections, PCSS sun shadows, HDR bloom, a filmic grade and 4x MSAA, with a quality governor and opt-in TAA), ray-traced global illumination, PBR, IBL, TSL node materials and compute, and world systems (`world.*`, `sky.*`, `weather`). It also includes Rapier physics, an animation controller with skinning, retargeting and IK, the Animation Studio broadcast pipeline, game kits, and typed, SHA-256-checked assets with a CLI that finds, converts, generates and admits them. Use all of it freely.
 

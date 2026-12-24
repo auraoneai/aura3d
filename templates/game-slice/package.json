@@ -7,10 +7,10 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@aura3d/animation": "6.5.3",
-    "@aura3d/input": "6.5.3",
-    "@aura3d/physics": "6.5.3",
-    "@aura3d/rendering": "6.5.3",
+    "@aura3d/animation": "6.6.0",
+    "@aura3d/input": "6.6.0",
+    "@aura3d/physics": "6.6.0",
+    "@aura3d/rendering": "6.6.0",
     "typescript": "^5.8.3",
     "vite": "^8.4.5"
   },
