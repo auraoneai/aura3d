@@ -1,0 +1,426 @@
+{
+  "schema": "aura3d.agent-eval.c1-run/1",
+  "runId": "e1-652-rr-base-t101-aura-r1",
+  "batch": "e1-652-rr-base",
+  "arm": "aura",
+  "task": 101,
+  "slug": "spider",
+  "idx": 1,
+  "order": 6,
+  "seed": 20261108006,
+  "model": "claude-sonnet-5.5",
+  "stub": false,
+  "condition": "base",
+  "startedAt": "2026-12-24T00:41:44.946Z",
+  "docsCommit": "v6.5.2",
+  "docs": {
+    "files": 135,
+    "sha256": "e81491e9dcc10703690f11181e0d110d1a78622bfb7c0e5eb2110d77d0161782"
+  },
+  "base": {
+    "versions": {
+      "engine": "6.5.2",
+      "cli": "6.5.2",
+      "three": null,
+      "vite": "7.3.2",
+      "typescript": "5.9.3"
+    },
+    "patch": "not-needed"
+  },
+  "followUp": "Pressing Space toggles the spider between walking and paused: when paused the legs and body freeze in their current pose; pressing Space again resumes the walk. Expose window.__TASK_STATE__ = { walking: boolean } and keep it up to date.",
+  "harnessEnv": {
+    "AGENT_EVAL_RENDER_DESC": "summary",
+    "AGENT_EVAL_SOFTWARE_GL": "1"
+  },
+  "invalid": false,
+  "endReason": "finished",
+  "followUpEndReason": "finished",
+  "wallMs": 345424,
+  "usage": {
+    "input": 363235,
+    "uncachedInput": 68249,
+    "cacheRead": 294986,
+    "cacheWrite": 0,
+    "output": 4266,
+    "turns": 16,
+    "providerCredits": 2.5998200000000002,
+    "providerCostUsd": null,
+    "modelMs": 75037,
+    "toolMs": 270385,
+    "perTurnInput": [
+      3990,
+      4830,
+      11581,
+      16409,
+      21888,
+      22184,
+      26032,
+      26338,
+      27455,
+      27577,
+      28146,
+      28533,
+      28964,
+      29505,
+      29630,
+      30173
+    ],
+    "perTurnOutput": [
+      13,
+      12,
+      56,
+      48,
+      685,
+      29,
+      2424,
+      65,
+      209,
+      5,
+      87,
+      1,
+      258,
+      230,
+      5,
+      139
+    ],
+    "perTurnCacheRead": [
+      0,
+      0,
+      4600,
+      3306,
+      13658,
+      14249,
+      25589,
+      21953,
+      26489,
+      11930,
+      28050,
+      28017,
+      28744,
+      29225,
+      29103,
+      30073
+    ]
+  },
+  "phases": [
+    {
+      "name": "main",
+      "endReason": "finished",
+      "wallMs": 259296,
+      "input": 273927,
+      "uncachedInput": 67342,
+      "cacheRead": 206585,
+      "cacheWrite": 0,
+      "output": 3892,
+      "turns": 13,
+      "providerCredits": 2.280473,
+      "providerCostUsd": null,
+      "modelMs": 69249,
+      "toolMs": 190045,
+      "perTurnInput": [
+        3990,
+        4830,
+        11581,
+        16409,
+        21888,
+        22184,
+        26032,
+        26338,
+        27455,
+        27577,
+        28146,
+        28533,
+        28964
+      ],
+      "perTurnOutput": [
+        13,
+        12,
+        56,
+        48,
+        685,
+        29,
+        2424,
+        65,
+        209,
+        5,
+        87,
+        1,
+        258
+      ],
+      "perTurnCacheRead": [
+        0,
+        0,
+        4600,
+        3306,
+        13658,
+        14249,
+        25589,
+        21953,
+        26489,
+        11930,
+        28050,
+        28017,
+        28744
+      ],
+      "cost": {
+        "billedUsd": 0.214921,
+        "listUsd": 0.214921,
+        "providerUsd": null,
+        "providerCredits": 2.280473,
+        "source": "list-price-estimate"
+      }
+    },
+    {
+      "name": "followup",
+      "endReason": "finished",
+      "wallMs": 86128,
+      "input": 89308,
+      "uncachedInput": 907,
+      "cacheRead": 88401,
+      "cacheWrite": 0,
+      "output": 374,
+      "turns": 3,
+      "providerCredits": 0.319347,
+      "providerCostUsd": null,
+      "modelMs": 5788,
+      "toolMs": 80340,
+      "perTurnInput": [
+        29505,
+        29630,
+        30173
+      ],
+      "perTurnOutput": [
+        230,
+        5,
+        139
+      ],
+      "perTurnCacheRead": [
+        29225,
+        29103,
+        30073
+      ],
+      "cost": {
+        "billedUsd": 0.023234,
+        "listUsd": 0.023234,
+        "providerUsd": null,
+        "providerCredits": 0.319347,
+        "source": "list-price-estimate"
+      }
+    }
+  ],
+  "cost": {
+    "billedUsd": 0.238155,
+    "listUsd": 0.238155,
+    "providerUsd": null,
+    "providerCredits": 2.59982,
+    "source": "list-price-estimate"
+  },
+  "events": [
+    {
+      "i": 0,
+      "t": 1277,
+      "type": "read",
+      "path": "TASK.md",
+      "lines": 12
+    },
+    {
+      "i": 1,
+      "t": 1277,
+      "type": "read",
+      "path": "AGENTS.md",
+      "lines": 4
+    },
+    {
+      "i": 2,
+      "t": 2261,
+      "type": "read",
+      "path": "llms.txt",
+      "lines": 166
+    },
+    {
+      "i": 3,
+      "t": 2261,
+      "type": "list",
+      "path": "src"
+    },
+    {
+      "i": 4,
+      "t": 5316,
+      "type": "aura3d",
+      "command": "info",
+      "exit": 0,
+      "ms": 1483
+    },
+    {
+      "i": 5,
+      "t": 5335,
+      "type": "search",
+      "pattern": "setRotation|\\.rotation\\("
+    },
+    {
+      "i": 6,
+      "t": 6994,
+      "type": "read",
+      "path": "docs/agents/recipes-src/procedural-humanoid/main.ts",
+      "lines": 78
+    },
+    {
+      "i": 7,
+      "t": 34321,
+      "type": "search",
+      "pattern": "group\\(|lights\\.key|looks\\.preset|shadow"
+    },
+    {
+      "i": 8,
+      "t": 35351,
+      "type": "search",
+      "pattern": "declare function group\\(|function group\\("
+    },
+    {
+      "i": 9,
+      "t": 58337,
+      "type": "write",
+      "tool": "write_file",
+      "path": "src/main.ts",
+      "bytes": 5738
+    },
+    {
+      "i": 10,
+      "t": 59833,
+      "type": "aura3d",
+      "command": "validate",
+      "exit": 0,
+      "ms": 1496
+    },
+    {
+      "i": 11,
+      "t": 61058,
+      "type": "typecheck",
+      "pass": true
+    },
+    {
+      "i": 12,
+      "t": 105820,
+      "type": "aura3d",
+      "command": "render",
+      "exit": 0,
+      "ms": 42616
+    },
+    {
+      "i": 13,
+      "t": 108747,
+      "type": "write",
+      "tool": "edit_file",
+      "path": "src/main.ts"
+    },
+    {
+      "i": 14,
+      "t": 108747,
+      "type": "write",
+      "tool": "edit_file",
+      "path": "src/main.ts"
+    },
+    {
+      "i": 15,
+      "t": 177181,
+      "type": "aura3d",
+      "command": "render",
+      "exit": 0,
+      "ms": 67587
+    },
+    {
+      "i": 16,
+      "t": 179351,
+      "type": "write",
+      "tool": "edit_file",
+      "path": "src/main.ts"
+    },
+    {
+      "i": 17,
+      "t": 253917,
+      "type": "aura3d",
+      "command": "render",
+      "exit": 0,
+      "ms": 74566
+    },
+    {
+      "i": 18,
+      "t": 255735,
+      "type": "typecheck",
+      "pass": true
+    },
+    {
+      "i": 19,
+      "t": 259296,
+      "type": "finish"
+    },
+    {
+      "i": 20,
+      "t": 262991,
+      "type": "write",
+      "tool": "edit_file",
+      "path": "src/main.ts"
+    },
+    {
+      "i": 21,
+      "t": 263848,
+      "type": "typecheck",
+      "pass": true
+    },
+    {
+      "i": 22,
+      "t": 344145,
+      "type": "aura3d",
+      "command": "render",
+      "exit": 0,
+      "ms": 79483
+    },
+    {
+      "i": 23,
+      "t": 346323,
+      "type": "finish"
+    }
+  ],
+  "bridgeExports": [],
+  "cliCalls": [
+    {
+      "command": "info",
+      "exit": 0,
+      "ms": 1483
+    },
+    {
+      "command": "validate",
+      "exit": 0,
+      "ms": 1496
+    },
+    {
+      "command": "render",
+      "exit": 0,
+      "ms": 42616
+    },
+    {
+      "command": "render",
+      "exit": 0,
+      "ms": 67587
+    },
+    {
+      "command": "render",
+      "exit": 0,
+      "ms": 74566
+    },
+    {
+      "command": "render",
+      "exit": 0,
+      "ms": 79483
+    }
+  ],
+  "docsOpened": [
+    "AGENTS.md",
+    "docs/agents/recipes-src/procedural-humanoid/main.ts",
+    "llms.txt"
+  ],
+  "typesOpened": [],
+  "typecheckAfterMain": true,
+  "typecheckAfterFollowUp": true,
+  "summary": "Space now toggles the spider between walking and paused. The change is in src/main.ts. The walk uses its own clock, which advances only while walking. Pausing freezes the legs and body in their current pose, and resuming continues from that pose. `window.__TASK_STATE__ = { walking: boolean }` starts as `walking: true` and flips on each Space press. Key auto-repeat is ignored, and the page's default Space action (scrolling) is suppressed. `typecheck` passed and `render` ran with no errors. I didn't test the Space toggle itself in a browser, because `render` doesn't send key presses."
+}
