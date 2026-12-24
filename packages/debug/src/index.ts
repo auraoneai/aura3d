@@ -52,6 +52,26 @@ export type { ShaderGraphInspectionSource, InspectedShaderDiagnostic, InspectedS
 export { ReportExporter } from "./ReportExporter.js";
 export type { DebugReport } from "./ReportExporter.js";
 export {
+  AURA3D_SENTRY_SDK_NAME,
+  AURA3D_SENTRY_SDK_VERSION,
+  buildAuraSentryAuthHeader,
+  captureAuraException,
+  captureAuraMessage,
+  createAuraSentryClient,
+  flushAuraSentry,
+  initAuraSentry,
+  isAuraSentryEnabled,
+  parseAuraSentryDsn,
+  resetAuraSentryForTests
+} from "./SentryTelemetry.js";
+export type {
+  AuraSentryCaptureContext,
+  AuraSentryClient,
+  AuraSentryEnv,
+  AuraSentryOptions,
+  ParsedAuraSentryDsn
+} from "./SentryTelemetry.js";
+export {
   DEFAULT_HEAL_LADDER,
   DEFAULT_HEAL_STORAGE_KEY,
   QR_HEAL_LADDER,

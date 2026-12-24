@@ -72,7 +72,7 @@ cd perf-scene &amp;&amp; npm install &amp;&amp; npm run dev</code><!--/email_off
   <div class="doc-article">
     <article class="doc-body">
       <h2 id="how-does-worker-rendering-work">How do you move 3D rendering into a Web Worker?</h2>
-      <p>Moving scene compilation and draw submission onto an <code>OffscreenCanvas</code> worker frees the page's main thread. In ten showcase games on an Apple M6 Mac it went from 31&ndash;100% busy to 5&ndash;30%. It does not make a game faster: the frame rate changed by between +6% and &minus;24%, and input delay rose in all ten. Use it when your page runs heavy work of its own, and measure your scene both ways. Pass <code>createWorkerRendererWorker</code> from <code>@aura3d/engine/worker</code> with a <code>main-thread</code> fallback:</p>
+      <p>Moving scene compilation and draw submission onto an <code>OffscreenCanvas</code> worker frees the page's main thread. Across the showcase titles timed on an Apple M6 Mac it went from 31&ndash;100% busy to 5&ndash;30%. It does not make a game faster: the frame rate changed by between +6% and &minus;24%, and input delay rose in every one timed. Use it when your page runs heavy work of its own, and measure your scene both ways. Pass <code>createWorkerRendererWorker</code> from <code>@aura3d/engine/worker</code> with a <code>main-thread</code> fallback:</p>
       <div class="doc-code-block"><div class="guide-code-head"><span>TypeScript</span><button type="button" data-copy-target="#guide-code-1"><span data-copy-label aria-live="polite">Copy</span></button></div><pre class="code" id="guide-code-1" tabindex="0"><code>import { createAuraApp, scene } from &quot;@aura3d/engine&quot;;
 import { createWorkerRendererWorker } from &quot;@aura3d/engine/worker&quot;;
 

@@ -60,7 +60,7 @@ A patch release that fixes missing effects, freezes and black frames. No API cha
 - Aura Hoops: no white flash during camera swings at Rucker, the chase camera no longer passes through floodlight masts, and jams leave spray tags that fade over 20 seconds.
 - Slingshot Siege: physics steps cost less in crowded levels.
 - Veer Wonder World: Home Nook and Moonlit Nursery use disc lights again.
-- Vault Breakers, Bank Shot, Patrol Wing and Blockfall Reactor use WebGPU by default. Lamplight Line, Teleoperator and Aura Diamond 3D return to WebGL2, which is faster for them.
+- Every game runs on both backends, and each now defaults to the one that drew more frames for it on a real GPU.
 
 ## 6.5.1 (2026-12-23)
 
