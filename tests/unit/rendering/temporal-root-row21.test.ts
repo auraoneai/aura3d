@@ -468,6 +468,9 @@ describe("row 21: TAA kernels clip history and reject disocclusion on both backe
 
   it.runIf(glslang)("compiles the GLSL TAA resolve and motion-blur kernels", () => {
     compileGlslFragment("taa", TAA_RESOLVE_GLSL);
+    for (const [index, span] of ["ivec2(16,1)", "ivec2(1,16)"].entries()) {
+      compileGlslFragment(`mbtilestep${index}`, MB_TILE_MAX_GLSL.replace("#version 300 es", `#version 300 es\n#define MB_TILE_SIZE 16\n#define MB_TILE_SPAN ${span}`));
+    }
     for (const tile of [8, 16, 32]) compileGlslFragment(`mbtile${tile}`, MB_TILE_MAX_GLSL.replace("#version 300 es", `#version 300 es\n#define MB_TILE_SIZE ${tile}`));
     compileGlslFragment("mbneighbor", MB_NEIGHBOR_GLSL);
     compileGlslFragment("mbrecon", MB_RECONSTRUCT_GLSL);

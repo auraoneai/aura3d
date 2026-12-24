@@ -2,7 +2,9 @@
  * PRD-03 §8.8 — S7 motion blur, McGuire 2012 tile reconstruction (WebGL2).
  *
  *   Pass 1 MB_TILE_MAX_GLSL   — per MB_TILE_SIZE tile: the velocity with the
- *                               largest magnitude (direction preserved).
+ *                               largest magnitude (direction preserved). The
+ *                               driver runs it twice, along the rows and then
+ *                               along the columns (MB_TILE_SPAN).
  *   Pass 2 MB_NEIGHBOR_GLSL   — max of the 3×3 tile neighborhood so a fast
  *                               object bleeds onto still pixels beside it.
  *   Pass 3 MB_RECONSTRUCT_GLSL — per pixel: taps along the neighbor-max
@@ -25,6 +27,9 @@ precision highp int;
 `;
 
 export const MB_TILE_MAX_GLSL = /* glsl */ `${HEADER}
+#ifndef MB_TILE_SPAN
+#define MB_TILE_SPAN ivec2(MB_TILE_SIZE)
+#endif
 uniform highp sampler2D u_velocity; // dilated velocity (.rg), render res
 out vec4 o_color;
 
@@ -33,8 +38,9 @@ void main() {
   ivec2 size = textureSize(u_velocity, 0);
   vec4 best = vec4(0.0);
   float mag = 0.0;
-  for (int y = 0; y < MB_TILE_SIZE; y += 1) for (int x = 0; x < MB_TILE_SIZE; x += 1) {
-    ivec2 p = tile * MB_TILE_SIZE + ivec2(x, y);
+  const ivec2 span = MB_TILE_SPAN;
+  for (int y = 0; y < span.y; y += 1) for (int x = 0; x < span.x; x += 1) {
+    ivec2 p = tile * span + ivec2(x, y);
     if (p.x >= size.x || p.y >= size.y) continue;
     vec2 v = texelFetch(u_velocity, p, 0).rg;
     float m = dot(v.xy, v.xy);
@@ -126,8 +132,10 @@ void main() {
       if (coverage <= 0.0) continue;
       ivec2 tapPx = clamp(base + ivec2(x, y), ivec2(0), size - 1);
       ivec2 depthTap = clamp(ivec2((vec2(tapPx) + 0.5) * depthScale), ivec2(0), depthMax);
-      float ahead = (zSelf - texelFetch(u_linearDepth, depthTap, 0).r) / 0.05;
       float reachTap = 0.5 * length(mbPixels(texelFetch(u_velocity, depthTap, 0).rg, size));
+      // Neither motion reaches this tap: its weight is zero whatever its depth and colour are.
+      if (d >= 1.05 * max(reachTap, reachSelf) + 1e-4) continue;
+      float ahead = (zSelf - texelFetch(u_linearDepth, depthTap, 0).r) / 0.05;
       float w = coverage * (clamp(1.0 + ahead, 0.0, 1.0) * mbCone(d, reachTap) + clamp(1.0 - ahead, 0.0, 1.0) * mbCone(d, reachSelf)
         + 2.0 * mbCylinder(d, reachTap) * mbCylinder(d, reachSelf));
       vec4 sampleColor = texelFetch(u_color, tapPx, 0);

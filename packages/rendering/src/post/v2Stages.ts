@@ -2131,10 +2131,15 @@ export function runV2HdrStages(
     recordStage(`S7:motion-blur-${samples}x${tile}`);
     const tileMaxLease = scratch.acquire({ width: tw, height: th, format: "rgba16f", samples: 1, depth: false });
     const tileMax = tileMaxLease.target;
-    const tileProg = program(state, gl, `mb-tile-${tile}`, withDefines(MB_TILE_MAX_GLSL, { MB_TILE_SIZE: tile }));
-    draw(host, state, tileProg, asGlTarget(tileMax), [asGlTarget(motion).colorHandle], (g) => {
-      g.uniform1i(cachedUniformLocation(g, tileProg, "u_velocity"), 0);
-    });
+    // Two steps of `tile` reads each: one fragment reading the whole tile left the work to very few fragments.
+    const rowsLease = scratch.acquire({ width: tw, height: h, format: motion.colorTexture.format === "rgba32f" ? "rgba32f" : "rgba16f", samples: 1, depth: false });
+    for (const [span, from, to] of [[`ivec2(${tile},1)`, motion, rowsLease.target], [`ivec2(1,${tile})`, rowsLease.target, tileMax]] as const) {
+      const tileProg = program(state, gl, `mb-tile-${span}`, withDefines(MB_TILE_MAX_GLSL, { MB_TILE_SIZE: tile, MB_TILE_SPAN: span }));
+      draw(host, state, tileProg, asGlTarget(to), [asGlTarget(from).colorHandle], (g) => {
+        g.uniform1i(cachedUniformLocation(g, tileProg, "u_velocity"), 0);
+      });
+    }
+    scratch.release(rowsLease);
     const neighborLease = scratch.acquire({ width: tw, height: th, format: "rgba16f", samples: 1, depth: false });
     const neighbor = neighborLease.target;
     const neighborProg = program(state, gl, "mb-neighbor", MB_NEIGHBOR_GLSL);

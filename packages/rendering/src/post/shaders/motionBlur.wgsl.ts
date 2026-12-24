@@ -108,8 +108,10 @@ fn fs_mb_reconstruct(@builtin(position) frag_coord: vec4<f32>) -> @location(0) v
         if (coverage <= 0.0) { continue; }
         let tap_px = clamp(base + vec2<i32>(x, y), vec2<i32>(0), size - vec2<i32>(1));
         let depth_tap = clamp(vec2<i32>((vec2<f32>(tap_px) + vec2<f32>(0.5)) * vec2<f32>(depth_size) / vec2<f32>(size)), vec2<i32>(0), depth_max);
-        let ahead = (z_self - textureLoad(u_linear_depth_tex, depth_tap, 0).r) / 0.05;
         let reach_tap = 0.5 * length(mb_pixels(textureLoad(u_velocity_tex, depth_tap, 0).rg, size));
+        // Neither motion reaches this tap: its weight is zero whatever its depth and colour are.
+        if (d >= 1.05 * max(reach_tap, reach_self) + 1e-4) { continue; }
+        let ahead = (z_self - textureLoad(u_linear_depth_tex, depth_tap, 0).r) / 0.05;
         let w = coverage * (clamp(1.0 + ahead, 0.0, 1.0) * mb_cone(d, reach_tap) + clamp(1.0 - ahead, 0.0, 1.0) * mb_cone(d, reach_self)
           + 2.0 * mb_cylinder(d, reach_tap) * mb_cylinder(d, reach_self));
         var sample_color = textureLoad(u_color_tex, tap_px, 0);

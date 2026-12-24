@@ -8688,8 +8688,8 @@ export class WebGPUDevice implements RenderDevice {
     }
     const tileWidth = Math.max(1, Math.ceil(width / request.tileSize)), tileHeight = Math.max(1, Math.ceil(height / request.tileSize));
     const scratch: RenderTarget[] = [];
-    const make = (w: number, h: number, label: string): RenderTarget => {
-      const target = this.transientPostTarget({ width: w, height: h, format: "rgba16f", depth: false, label });
+    const make = (w: number, h: number, label: string, format: "rgba16f" | "rgba32f" = "rgba16f"): RenderTarget => {
+      const target = this.transientPostTarget({ width: w, height: h, format, depth: false, label });
       scratch.push(target);
       return target;
     };
@@ -8701,9 +8701,12 @@ export class WebGPUDevice implements RenderDevice {
         if (velocity.colorTexture === current.colorTexture) throw new RenderDeviceError("S7 velocity aliases HDR color", "TEMPORAL_INVALID_INPUT");
       } else this.runWebGPUFullscreenPass({ label: depth.multisampled ? "webgpu-motion-velocity-ms" : "webgpu-motion-velocity", fragment: webgpuMotionVelocityFragment(depth.multisampled),
         entryPoint: "fs_motion_velocity", uniforms: webgpuMotionVelocityUniforms(request, width, height), views: [depth.view], target: velocity });
+      const rows = make(tileWidth, height, "a3d-webgpu-motion-tile-rows", velocity.colorTexture.format === "rgba32f" ? "rgba32f" : "rgba16f");
       const tiles = make(tileWidth, tileHeight, "a3d-webgpu-motion-tiles");
-      this.runWebGPUFullscreenPass({ label: "webgpu-motion-tile", textureLoadBindings: true, fragment: WEBGPU_MOTION_TILE_MAX_FRAGMENT, entryPoint: "fs_motion_tile",
-        uniforms: webgpuMotionTileUniforms(request), views: [this.requireRenderTarget(velocity).nativeView], target: tiles });
+      for (const [step, from, to] of [[0, velocity, rows], [1, rows, tiles]] as const) {
+        this.runWebGPUFullscreenPass({ label: step ? "webgpu-motion-tile" : "webgpu-motion-tile-rows", textureLoadBindings: true, fragment: WEBGPU_MOTION_TILE_MAX_FRAGMENT, entryPoint: "fs_motion_tile",
+          uniforms: webgpuMotionTileUniforms(request, step), views: [this.requireRenderTarget(from).nativeView], target: to });
+      }
       const neighbor = make(tileWidth, tileHeight, "a3d-webgpu-motion-neighbor");
       this.runWebGPUFullscreenPass({ label: "webgpu-motion-neighbor", fragment: WEBGPU_MOTION_NEIGHBOR_FRAGMENT, entryPoint: "fs_motion_neighbor",
         uniforms: webgpuMotionTileUniforms(request), views: [this.requireRenderTarget(tiles).nativeView], target: neighbor });
@@ -8711,7 +8714,7 @@ export class WebGPUDevice implements RenderDevice {
       this.runWebGPUFullscreenPass({ label: depth.multisampled ? "webgpu-motion-reconstruct-ms" : "webgpu-motion-reconstruct", fragment: webgpuMotionReconstructFragment(depth.multisampled),
         entryPoint: "fs_motion_reconstruct", uniforms: webgpuMotionReconstructUniforms(request),
         views: [color.nativeView, this.requireRenderTarget(neighbor).nativeView, depth.view, this.requireRenderTarget(velocity).nativeView], target: out });
-      this.nativeDepthStagePasses += request.velocity ? 3 : 4;
+      this.nativeDepthStagePasses += request.velocity ? 4 : 5;
       return out;
     } catch (error) {
       if (out) this.releaseTransientPostTarget(out);
