@@ -54738,7 +54738,7 @@ export declare const studio: {
 ## @aura3d/engine
 
 - Version: `6.6.0`
-- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=a68a67704657b5d2c0141cc474220ccaa4cf7e9b1078e0af54e0bdd89410600a`
+- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=789250fa8441cc768e201109b6b26102c7071b988a67fa1ff547ce4ac4407781`
 
 ### Export conditions
 
@@ -201371,7 +201371,7 @@ export declare const visualEffectBuilders: {
 ## @aura3d/engine/animation
 
 - Version: `6.6.0`
-- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=a68a67704657b5d2c0141cc474220ccaa4cf7e9b1078e0af54e0bdd89410600a`
+- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=789250fa8441cc768e201109b6b26102c7071b988a67fa1ff547ce4ac4407781`
 
 ### Export conditions
 
@@ -208307,7 +208307,7 @@ export declare class ArkitFaceRigController {
 ## @aura3d/engine/assets
 
 - Version: `6.6.0`
-- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=a68a67704657b5d2c0141cc474220ccaa4cf7e9b1078e0af54e0bdd89410600a`
+- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=789250fa8441cc768e201109b6b26102c7071b988a67fa1ff547ce4ac4407781`
 
 ### Export conditions
 
@@ -216872,7 +216872,7 @@ export declare function createBackblazeB2StorageAdapter(options?: BackblazeB2Ada
 ## @aura3d/engine/audio
 
 - Version: `6.6.0`
-- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=a68a67704657b5d2c0141cc474220ccaa4cf7e9b1078e0af54e0bdd89410600a`
+- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=789250fa8441cc768e201109b6b26102c7071b988a67fa1ff547ce4ac4407781`
 
 ### Export conditions
 
@@ -220256,7 +220256,7 @@ export interface SynthVoice {
 ## @aura3d/engine/controls
 
 - Version: `6.6.0`
-- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=a68a67704657b5d2c0141cc474220ccaa4cf7e9b1078e0af54e0bdd89410600a`
+- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=789250fa8441cc768e201109b6b26102c7071b988a67fa1ff547ce4ac4407781`
 
 ### Export conditions
 
@@ -224081,7 +224081,7 @@ export declare class SelectionHelper {
 ## @aura3d/engine/devtools
 
 - Version: `6.6.0`
-- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=a68a67704657b5d2c0141cc474220ccaa4cf7e9b1078e0af54e0bdd89410600a`
+- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=789250fa8441cc768e201109b6b26102c7071b988a67fa1ff547ce4ac4407781`
 
 ### Export conditions
 
@@ -353405,7 +353405,7 @@ export declare function withColdStartLook(snapshot: AuraSceneSnapshot, animation
 ## @aura3d/engine/ecs
 
 - Version: `6.6.0`
-- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=a68a67704657b5d2c0141cc474220ccaa4cf7e9b1078e0af54e0bdd89410600a`
+- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=789250fa8441cc768e201109b6b26102c7071b988a67fa1ff547ce4ac4407781`
 
 ### Export conditions
 
@@ -354072,7 +354072,7 @@ export declare class CameraSystem implements System {
 ## @aura3d/engine/editor-runtime
 
 - Version: `6.6.0`
-- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=a68a67704657b5d2c0141cc474220ccaa4cf7e9b1078e0af54e0bdd89410600a`
+- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=789250fa8441cc768e201109b6b26102c7071b988a67fa1ff547ce4ac4407781`
 
 ### Export conditions
 
@@ -356654,7 +356654,7 @@ export declare class TransformCommand implements Command {
 ## @aura3d/engine/game
 
 - Version: `6.6.0`
-- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=a68a67704657b5d2c0141cc474220ccaa4cf7e9b1078e0af54e0bdd89410600a`
+- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=789250fa8441cc768e201109b6b26102c7071b988a67fa1ff547ce4ac4407781`
 
 ### Export conditions
 
@@ -356907,9 +356907,9 @@ export type Prd09CreateGameOptions<TCue extends string, TEvent extends string> =
      * ready. Set the first scene up before it returns. A failure is logged and play starts anyway; the signal aborts when
      * the game is disposed. Without this option play starts at the first complete frame.
      */
-    warmUp?(game: Prd09Game<TCue, TEvent>, context: {
+    readonly warmUp?: (game: Prd09Game<TCue, TEvent>, context: {
         readonly signal: AbortSignal;
-    }): unknown;
+    }) => unknown;
 };
 /** Structural form of the engine's entry-scoped physics access. */
 export interface GamePhysicsWorldAccess {
@@ -495930,7 +495930,7 @@ export declare function emitAiActivity(detail: PresentationActivityInput): void;
 ## @aura3d/engine/game/art
 
 - Version: `6.6.0`
-- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=a68a67704657b5d2c0141cc474220ccaa4cf7e9b1078e0af54e0bdd89410600a`
+- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=789250fa8441cc768e201109b6b26102c7071b988a67fa1ff547ce4ac4407781`
 
 ### Export conditions
 
@@ -500164,7 +500164,7 @@ export declare function canvasBlankCheck(rgba: Uint8ClampedArray, width: number,
 ## @aura3d/engine/game/capture
 
 - Version: `6.6.0`
-- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=a68a67704657b5d2c0141cc474220ccaa4cf7e9b1078e0af54e0bdd89410600a`
+- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=789250fa8441cc768e201109b6b26102c7071b988a67fa1ff547ce4ac4407781`
 
 ### Export conditions
 
@@ -632471,7 +632471,7 @@ export {};
 ## @aura3d/engine/game/styles.css
 
 - Version: `6.6.0`
-- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=a68a67704657b5d2c0141cc474220ccaa4cf7e9b1078e0af54e0bdd89410600a`
+- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=789250fa8441cc768e201109b6b26102c7071b988a67fa1ff547ce4ac4407781`
 
 ### Export conditions
 
@@ -632482,7 +632482,7 @@ This export has no TypeScript declaration (non-code or explicitly blocked target
 ## @aura3d/engine/game/util
 
 - Version: `6.6.0`
-- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=a68a67704657b5d2c0141cc474220ccaa4cf7e9b1078e0af54e0bdd89410600a`
+- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=789250fa8441cc768e201109b6b26102c7071b988a67fa1ff547ce4ac4407781`
 
 ### Export conditions
 
@@ -632536,7 +632536,7 @@ export declare function nowSeconds(): number;
 ## @aura3d/engine/geometry-tools
 
 - Version: `6.6.0`
-- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=a68a67704657b5d2c0141cc474220ccaa4cf7e9b1078e0af54e0bdd89410600a`
+- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=789250fa8441cc768e201109b6b26102c7071b988a67fa1ff547ce4ac4407781`
 
 ### Export conditions
 
@@ -636885,7 +636885,7 @@ export declare class TileCreasedNormalsPlugin {
 ## @aura3d/engine/input
 
 - Version: `6.6.0`
-- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=a68a67704657b5d2c0141cc474220ccaa4cf7e9b1078e0af54e0bdd89410600a`
+- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=789250fa8441cc768e201109b6b26102c7071b988a67fa1ff547ce4ac4407781`
 
 ### Export conditions
 
@@ -638184,7 +638184,7 @@ export type { Gesture } from "./GestureRecognizer.js";
 ## @aura3d/engine/lighting
 
 - Version: `6.6.0`
-- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=a68a67704657b5d2c0141cc474220ccaa4cf7e9b1078e0af54e0bdd89410600a`
+- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=789250fa8441cc768e201109b6b26102c7071b988a67fa1ff547ce4ac4407781`
 
 ### Export conditions
 
@@ -640295,7 +640295,7 @@ export declare class GpuLightmapGather {
 ## @aura3d/engine/math
 
 - Version: `6.6.0`
-- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=a68a67704657b5d2c0141cc474220ccaa4cf7e9b1078e0af54e0bdd89410600a`
+- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=789250fa8441cc768e201109b6b26102c7071b988a67fa1ff547ce4ac4407781`
 
 ### Export conditions
 
@@ -643247,7 +643247,7 @@ export declare class NURBSVolume {
 ## @aura3d/engine/media-node
 
 - Version: `6.6.0`
-- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=a68a67704657b5d2c0141cc474220ccaa4cf7e9b1078e0af54e0bdd89410600a`
+- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=789250fa8441cc768e201109b6b26102c7071b988a67fa1ff547ce4ac4407781`
 
 ### Export conditions
 
@@ -643872,7 +643872,7 @@ export declare function createCloudRenderAdapter(options?: CreateCloudRenderAdap
 ## @aura3d/engine/physics
 
 - Version: `6.6.0`
-- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=a68a67704657b5d2c0141cc474220ccaa4cf7e9b1078e0af54e0bdd89410600a`
+- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=789250fa8441cc768e201109b6b26102c7071b988a67fa1ff547ce4ac4407781`
 
 ### Export conditions
 
@@ -649096,7 +649096,7 @@ export declare function ensurePhysics(): ReturnType<typeof ensureSolver>;
 ## @aura3d/engine/physics/solverless
 
 - Version: `6.6.0`
-- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=a68a67704657b5d2c0141cc474220ccaa4cf7e9b1078e0af54e0bdd89410600a`
+- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=789250fa8441cc768e201109b6b26102c7071b988a67fa1ff547ce4ac4407781`
 
 ### Export conditions
 
@@ -652993,7 +652993,7 @@ export declare class PhysicsWorld {
 ## @aura3d/engine/physics/world
 
 - Version: `6.6.0`
-- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=a68a67704657b5d2c0141cc474220ccaa4cf7e9b1078e0af54e0bdd89410600a`
+- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=789250fa8441cc768e201109b6b26102c7071b988a67fa1ff547ce4ac4407781`
 
 ### Export conditions
 
@@ -653264,7 +653264,7 @@ export declare const physicsLoadMode: "eager" | "on-demand" | "stripped";
 ## @aura3d/engine/procedural
 
 - Version: `6.6.0`
-- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=a68a67704657b5d2c0141cc474220ccaa4cf7e9b1078e0af54e0bdd89410600a`
+- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=789250fa8441cc768e201109b6b26102c7071b988a67fa1ff547ce4ac4407781`
 
 ### Export conditions
 
@@ -654357,7 +654357,7 @@ export declare function rgbToHsv(r: number, g: number, b: number): {
 ## @aura3d/engine/renderer
 
 - Version: `6.6.0`
-- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=a68a67704657b5d2c0141cc474220ccaa4cf7e9b1078e0af54e0bdd89410600a`
+- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=789250fa8441cc768e201109b6b26102c7071b988a67fa1ff547ce4ac4407781`
 
 ### Export conditions
 
@@ -790481,7 +790481,7 @@ export declare function rippleMaterial(options: RippleOptions): AuraMaterialSpec
 ## @aura3d/engine/scatter
 
 - Version: `6.6.0`
-- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=a68a67704657b5d2c0141cc474220ccaa4cf7e9b1078e0af54e0bdd89410600a`
+- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=789250fa8441cc768e201109b6b26102c7071b988a67fa1ff547ce4ac4407781`
 
 ### Export conditions
 
@@ -790712,7 +790712,7 @@ export {};
 ## @aura3d/engine/scene
 
 - Version: `6.6.0`
-- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=a68a67704657b5d2c0141cc474220ccaa4cf7e9b1078e0af54e0bdd89410600a`
+- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=789250fa8441cc768e201109b6b26102c7071b988a67fa1ff547ce4ac4407781`
 
 ### Export conditions
 
@@ -793482,7 +793482,7 @@ export declare function validatedFog(fog: SceneFogSettings): SceneFogSettings;
 ## @aura3d/engine/scene/math
 
 - Version: `6.6.0`
-- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=a68a67704657b5d2c0141cc474220ccaa4cf7e9b1078e0af54e0bdd89410600a`
+- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=789250fa8441cc768e201109b6b26102c7071b988a67fa1ff547ce4ac4407781`
 
 ### Export conditions
 
@@ -793566,7 +793566,7 @@ export declare function decomposeMat4(matrix: Readonly<Mat4>): {
 ## @aura3d/engine/scripting
 
 - Version: `6.6.0`
-- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=a68a67704657b5d2c0141cc474220ccaa4cf7e9b1078e0af54e0bdd89410600a`
+- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=789250fa8441cc768e201109b6b26102c7071b988a67fa1ff547ce4ac4407781`
 
 ### Export conditions
 
@@ -794746,7 +794746,7 @@ export declare function validateNode(node: VisualNode): readonly string[];
 ## @aura3d/engine/sculpt
 
 - Version: `6.6.0`
-- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=a68a67704657b5d2c0141cc474220ccaa4cf7e9b1078e0af54e0bdd89410600a`
+- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=789250fa8441cc768e201109b6b26102c7071b988a67fa1ff547ce4ac4407781`
 
 ### Export conditions
 
@@ -796148,7 +796148,7 @@ export declare function sculptPaintedLimbChain(chain: SdfLimbChain, hexByTag: Re
 ## @aura3d/engine/shader-graph-runtime
 
 - Version: `6.6.0`
-- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=a68a67704657b5d2c0141cc474220ccaa4cf7e9b1078e0af54e0bdd89410600a`
+- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=789250fa8441cc768e201109b6b26102c7071b988a67fa1ff547ce4ac4407781`
 
 ### Export conditions
 
@@ -802711,7 +802711,7 @@ export declare class NodeObjectLoader extends NodeLoader {
 ## @aura3d/engine/v5
 
 - Version: `6.6.0`
-- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=a68a67704657b5d2c0141cc474220ccaa4cf7e9b1078e0af54e0bdd89410600a`
+- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=789250fa8441cc768e201109b6b26102c7071b988a67fa1ff547ce4ac4407781`
 
 ### Export conditions
 
@@ -945058,7 +945058,7 @@ export declare function defineStage(options: StageOptions): (target: AuraAppTarg
 ## @aura3d/engine/v5/context
 
 - Version: `6.6.0`
-- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=a68a67704657b5d2c0141cc474220ccaa4cf7e9b1078e0af54e0bdd89410600a`
+- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=789250fa8441cc768e201109b6b26102c7071b988a67fa1ff547ce4ac4407781`
 
 ### Export conditions
 
@@ -945306,7 +945306,7 @@ export { createGameAppWithPhysicsWorldAccess };
 ## @aura3d/engine/v5/game
 
 - Version: `6.6.0`
-- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=a68a67704657b5d2c0141cc474220ccaa4cf7e9b1078e0af54e0bdd89410600a`
+- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=789250fa8441cc768e201109b6b26102c7071b988a67fa1ff547ce4ac4407781`
 
 ### Export conditions
 
@@ -1077879,9 +1077879,9 @@ export type Prd09CreateGameOptions<TCue extends string, TEvent extends string> =
      * ready. Set the first scene up before it returns. A failure is logged and play starts anyway; the signal aborts when
      * the game is disposed. Without this option play starts at the first complete frame.
      */
-    warmUp?(game: Prd09Game<TCue, TEvent>, context: {
+    readonly warmUp?: (game: Prd09Game<TCue, TEvent>, context: {
         readonly signal: AbortSignal;
-    }): unknown;
+    }) => unknown;
 };
 /** Structural form of the engine's entry-scoped physics access. */
 export interface GamePhysicsWorldAccess {
@@ -1084525,7 +1084525,7 @@ export declare function emitAiActivity(detail: PresentationActivityInput): void;
 ## @aura3d/engine/v5/internal
 
 - Version: `6.6.0`
-- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=a68a67704657b5d2c0141cc474220ccaa4cf7e9b1078e0af54e0bdd89410600a`
+- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=789250fa8441cc768e201109b6b26102c7071b988a67fa1ff547ce4ac4407781`
 
 ### Export conditions
 
@@ -1091467,7 +1091467,7 @@ export declare function createGameAppRuntime<TApp extends AuraAppHandle>(app: TA
 ## @aura3d/engine/v5/math/hull
 
 - Version: `6.6.0`
-- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=a68a67704657b5d2c0141cc474220ccaa4cf7e9b1078e0af54e0bdd89410600a`
+- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=789250fa8441cc768e201109b6b26102c7071b988a67fa1ff547ce4ac4407781`
 
 ### Export conditions
 
@@ -1092155,7 +1092155,7 @@ export declare class ConvexHull {
 ## @aura3d/engine/worker
 
 - Version: `6.6.0`
-- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=a68a67704657b5d2c0141cc474220ccaa4cf7e9b1078e0af54e0bdd89410600a`
+- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=789250fa8441cc768e201109b6b26102c7071b988a67fa1ff547ce4ac4407781`
 
 ### Export conditions
 
@@ -1093198,7 +1093198,7 @@ export declare function createWorkerFrameScheduler<Input>(options: WorkerFrameSc
 ## @aura3d/engine/workflows
 
 - Version: `6.6.0`
-- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=a68a67704657b5d2c0141cc474220ccaa4cf7e9b1078e0af54e0bdd89410600a`
+- Packed identity: `archive:@aura3d/engine@6.6.0#contents-sha256=789250fa8441cc768e201109b6b26102c7071b988a67fa1ff547ce4ac4407781`
 
 ### Export conditions
 
