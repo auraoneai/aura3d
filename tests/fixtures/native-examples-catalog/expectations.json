@@ -726,7 +726,7 @@
       },
       "source": {
         "path": "packages/create-aura3d/templates/falling-blocks-starter/src/main.ts",
-        "sha256": "66c95fe6b7b9d91d9a95b1f724d0ed3a2cb9387302761c1807344657388dca7b"
+        "sha256": "bf22531f100ba1bdb0fab6bc3998ebda6d871dceb1e7e11b1b37be3cbc2eb538"
       },
       "sourceDependencies": [
         {
