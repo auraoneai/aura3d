@@ -1965,6 +1965,8 @@ export class WebGPUDevice implements RenderDevice {
   readonly #pbrPackSlots: DrawSlots<GeneratedPbrPackSlot> = new WeakMap();
   /** The same per-slot reuse for fast portable uniform blocks (shadow casters, post and custom portable shaders). */
   readonly #portableSlots: DrawSlots<PortableUniformSlot> = new WeakMap();
+  /** Uploaded images a draw of this frame already resolved, with the revision it saw. */
+  readonly #frameTextures = new WeakMap<Texture, { readonly frame: object; readonly revision: number; readonly colorSpace: Texture["colorSpace"]; readonly resource: { readonly texture: WebGPUTextureLike; readonly view: unknown } }>();
   /** Validated layouts of vertex formats whose streams are bound as they are (`#plainVertexStreams`). */
   readonly #plainVertexLayouts = new WeakMap<WebGPUShaderProgram, WeakMap<VertexFormat, PlainVertexLayouts | null>>();
   /** Samplers are immutable and never destroyed, so one per descriptor serves every draw on this device. */
@@ -2022,7 +2024,8 @@ export class WebGPUDevice implements RenderDevice {
   /** Canvas view per current canvas texture, so canvas draws in one frame share a view (and a batch pass). */
   #canvasViewCache: { readonly texture: unknown; readonly view: unknown } | null = null;
   /** Largest index per buffer contents revision and range, so a draw does not rescan an unchanged index buffer. */
-  readonly #indexRangeMax = new WeakMap<WebGPURenderBuffer, { readonly revision: number; readonly ranges: Map<string, number> }>();
+  readonly #indexRangeMax = new WeakMap<WebGPURenderBuffer, { readonly revision: number; readonly ranges: Map<string, number>;
+    /** The range asked for last. */ firstIndex: number; indexCount: number; bytesPerIndex: number; max: number }>();
   private readonly pointBufferRetirements = new WeakMap<WebGPURenderBuffer, Promise<void>>();
   private readonly pointViewportSnapshots = new WeakMap<WebGPUNativePointViewport, WebGPUNativePointViewport>();
   private readonly pointInvalidationListeners = new Set<() => void>();
@@ -5786,7 +5789,7 @@ export class WebGPUDevice implements RenderDevice {
     // feedback check and the batch access list read below.
     let bindings: TextureBinding[] | null = null;
     if (command.uniforms) for (const [name, value] of command.uniforms) {
-      if (typeof value === "number") continue;
+      if (typeof value === "number" || value instanceof Float32Array) continue;
       if (!isLegacyUniformValue(value)) (structured ??= []).push(name);
       if (isTextureBinding(value)) (bindings ??= []).push(value);
     }
@@ -11803,14 +11806,8 @@ export class WebGPUDevice implements RenderDevice {
             layout: this.pipelineGroupLayout(pipeline, 0),
             entries: portableResources?.entries ?? [
               { binding: 0, resource: uniformResource(uniformBuffer!) },
-              ...generatedTextures.flatMap(resource => [
-                ...("samplerBinding" in resource && "sampler" in resource ? [{ binding: resource.samplerBinding, resource: resource.sampler }] : []),
-                { binding: resource.textureBinding, resource: resource.view }
-              ]),
-              ...generatedUnlitTextures.flatMap(resource => [
-                { binding: resource.samplerBinding, resource: resource.sampler },
-                { binding: resource.textureBinding, resource: resource.view }
-              ]),
+              ...sampledEntries(generatedTextures),
+              ...sampledEntries(generatedUnlitTextures),
               ...(atlasResources?.entries ?? []),
               ...(sampledTexture ? [
                 { binding: 1, resource: sampledTexture.sampler },
@@ -11891,7 +11888,7 @@ export class WebGPUDevice implements RenderDevice {
         }));
       }
       const frameGroup = frameBuffer && pipeline.getBindGroupLayout && typeof this.device.createBindGroup === "function"
-        ? this.cachedBindGroup({ label: `${command.label ?? "draw"}-frame-bind-group`, layout: this.pipelineGroupLayout(pipeline, 1), entries: [{ binding: 0, resource: { buffer: nativeBufferHandle(frameBuffer) } }] })
+        ? this.cachedBindGroup({ label: `${command.label ?? "draw"}-frame-bind-group`, layout: this.pipelineGroupLayout(pipeline, 1), entries: [{ binding: 0, resource: { buffer: nativeBufferHandle(frameBuffer) } }] }, pipeline)
         : null;
       if (frameBuffer && !frameGroup) {
         throw new RenderDeviceError("Generated program cannot bind AuraFrame", "WEBGPU_FRAME_UNIFORM_REQUIRED");
@@ -12816,12 +12813,16 @@ export class WebGPUDevice implements RenderDevice {
   private maxIndexInRange(indexBuffer: WebGPURenderBuffer, firstIndex: number, indexCount: number, bytesPerIndex: number): number {
     let cache = this.#indexRangeMax.get(indexBuffer);
     if (!cache || cache.revision !== indexBuffer.writeRevision) {
-      cache = { revision: indexBuffer.writeRevision, ranges: new Map() };
+      cache = { revision: indexBuffer.writeRevision, ranges: new Map(), firstIndex: -1, indexCount: -1, bytesPerIndex: 0, max: 0 };
       this.#indexRangeMax.set(indexBuffer, cache);
     }
+    if (cache.firstIndex === firstIndex && cache.indexCount === indexCount && cache.bytesPerIndex === bytesPerIndex) return cache.max;
     const key = `${firstIndex}:${indexCount}:${bytesPerIndex}`;
     const known = cache.ranges.get(key);
-    if (known !== undefined) return known;
+    if (known !== undefined) {
+      cache.firstIndex = firstIndex; cache.indexCount = indexCount; cache.bytesPerIndex = bytesPerIndex; cache.max = known;
+      return known;
+    }
     const view = new DataView(indexBuffer.bytes.buffer, indexBuffer.bytes.byteOffset, indexBuffer.bytes.byteLength);
     const end = (firstIndex + indexCount) * bytesPerIndex;
     let max = 0;
@@ -12844,6 +12845,12 @@ export class WebGPUDevice implements RenderDevice {
       if (!allowUnfilterable) throw new RenderDeviceError("Float32 texture sampling requires float32-filterable with the active automatic pipeline layout", "WEBGPU_FLOAT32_FILTERABLE_REQUIRED", { label: texture.label, format: texture.format });
       assertNonFilteringSampler(binding.sampler, binding.name);
     }
+    const known = this.#frameTextures.get(texture);
+    if (known && known.frame === this.frameToken && known.revision === texture.revision && known.colorSpace === texture.colorSpace
+      && this.nativeSampledTextures.get(texture) === known.resource) {
+      this.resourceInterop.assertUsable(known.resource.texture);
+      return { view: known.resource.view, sampler: this.nativeSamplerFor(binding.sampler), actual: true, native: known.resource.texture };
+    }
     const native = this.getNativeSampledTexture(texture);
     const resource = this.nativeSampledTextures.get(texture);
     // Target color attachments can be sampled directly after their pass (or
@@ -12853,6 +12860,11 @@ export class WebGPUDevice implements RenderDevice {
       ?? this.liveTargetWithColor(texture)?.nativeSampledViewFor(texture);
     if (!view) throw new RenderDeviceError("Texture view cannot be sampled", "WEBGPU_TEXTURE_VIEW_UNAVAILABLE", { label: texture.label });
     this.resourceInterop.assertUsable(native);
+    // Plain CPU images only: a target, a stream, a borrowed texture or a live source is looked at again for every draw.
+    if (this.frameToken && resource && resource.view === view && resource.texture === native && !streaming && !texture.source && !texture.pollContentRevision
+      && !texture.borrowedWebGPU && !getRenderTargetTextureOwner(texture)) {
+      this.#frameTextures.set(texture, { frame: this.frameToken, revision: texture.revision, colorSpace: texture.colorSpace, resource });
+    }
     return {
       view,
       sampler: this.nativeSamplerFor(binding.sampler),
@@ -15521,6 +15533,16 @@ function sameBindGroupEntries(a: readonly WebGPUBindGroupEntryLike[], b: readonl
       || p.buffer !== q.buffer || p.offset !== q.offset || p.size !== q.size || !isObjectLike(p.buffer)) return false;
   }
   return true;
+}
+
+/** Bind-group entries of a draw's sampled textures, each after its sampler when the program declares one. */
+function sampledEntries(resources: readonly { readonly textureBinding: number; readonly view: unknown; readonly samplerBinding?: number; readonly sampler?: WebGPUSamplerLike }[]): WebGPUBindGroupEntryLike[] {
+  const entries: WebGPUBindGroupEntryLike[] = [];
+  for (const resource of resources) {
+    if (resource.samplerBinding !== undefined && resource.sampler !== undefined) entries.push({ binding: resource.samplerBinding, resource: resource.sampler });
+    entries.push({ binding: resource.textureBinding, resource: resource.view });
+  }
+  return entries;
 }
 
 function isObjectLike(value: unknown): boolean {
