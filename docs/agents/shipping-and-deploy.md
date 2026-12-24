@@ -30,7 +30,7 @@ The owner lost most of 2026-11-08/09 to release-process overhead: full ACR passe
 - **Production Domain:** `https://aura3d.auraone.ai` (`CNAME` → `aura3d.pages.dev` in `auraone.ai` Cloudflare zone)
 - **Build & Deploy Command:**
   ```bash
-  source ~/.config/auraone/cloudflare-env.sh && pnpm build && pnpm --dir marketing build && wrangler pages deploy marketing/dist --project-name aura3d --branch main
+  source ~/.config/auraone/cloudflare-env.sh && pnpm build && pnpm --dir marketing build && ~/.local/bin/auraone-cost-guard cloudflare-preflight --resource-type pages --name aura3d --environment production --owner aura3d --purpose "site deploy" && wrangler pages deploy marketing/dist --project-name aura3d --branch main
   ```
 
 ### 2. `aura3d-wonder-world` App (`veer.auraone.ai` / `https://aura3d-wonder-world.pages.dev`)
@@ -39,5 +39,5 @@ The owner lost most of 2026-11-08/09 to release-process overhead: full ACR passe
 - **Production Domain:** `https://veer.auraone.ai` (`CNAME` → `aura3d-wonder-world.pages.dev` in `auraone.ai` Cloudflare zone)
 - **Build & Deploy Command:**
   ```bash
-  source ~/.config/auraone/cloudflare-env.sh && bash apps/veer-wonder-world/tools/deploy-build.sh && wrangler pages deploy apps/veer-wonder-world/dist --project-name aura3d-wonder-world --branch main
+  source ~/.config/auraone/cloudflare-env.sh && bash apps/veer-wonder-world/tools/deploy-build.sh && ~/.local/bin/auraone-cost-guard cloudflare-preflight --resource-type pages --name aura3d-wonder-world --environment production --owner aura3d --purpose "site deploy" && wrangler pages deploy apps/veer-wonder-world/dist --project-name aura3d-wonder-world --branch main
   ```

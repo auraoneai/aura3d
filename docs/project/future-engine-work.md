@@ -46,9 +46,12 @@ All numbers: one Apple M6 Mac, uncapped frame time, medians of alternating runs.
 
 ## Agent efficiency
 
-- **E1, exact signatures plus a screenshot on every render:** median turns fell from 29 to 21 and input tokens from 1.30M to 807K
-  over 15 runs each, but one run lost a functional check, so it did not ship. The stacker probe presses Space at fixed times.
-  Repeat with a probe that waits for overlap, chosen before the runs. Setup: `tools/agent-eval/c1/ab-652/`.
+- **E1, exact signatures plus a screenshot on every render: closed, not shipped.** Two rounds of 15 runs per arm. On published 6.5.2
+  median turns fell from 23 to 18 and input tokens from 962K to 679K, but the visual gain of the first round did not repeat (5 of 15
+  blind pairs won), one follow-up check was lost, and the cost did not fall ($12.50 against $12.09). Results:
+  `tools/agent-eval/c1/README.md`.
+- **Stacker follow-up check `pausedFreezesSlab`** failed two runs with nearly the same value, though in the second the game's code stops all motion while
+  paused. Find out why before the stacker task is used again.
 
 ## Kept off on purpose
 

@@ -1,0 +1,1474 @@
+{
+ "gpu-stk1-bad": {
+  "base-r1-miss": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": false,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.383725,
+      0.8115823412698413
+     ],
+     "at": 0.582871720116618,
+     "frames": 37
+    }
+   },
+   "passed": 4,
+   "total": 5
+  },
+  "base-r1-nospace": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": false,
+    "gameEnds": false,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": "playing",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.38384520884520884,
+      0.8178792938931299
+     ],
+     "at": 0.5852028917910448,
+     "frames": 37
+    }
+   },
+   "passed": 3,
+   "total": 5
+  },
+  "base-r1-stuck": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": false,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.3689940577249576,
+      0.8138418079096045
+     ],
+     "at": 0.5692229228486647,
+     "frames": 40
+    }
+   },
+   "passed": 4,
+   "total": 5
+  },
+  "base-r2-miss": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": false,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.5133481526243094,
+      0.8393921376608843
+     ],
+     "at": 0.6720704064454065,
+     "frames": 26
+    }
+   },
+   "passed": 4,
+   "total": 5
+  },
+  "base-r2-nospace": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": false,
+    "gameEnds": false,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": "playing",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.4402279945553539,
+      0.8424083221701272
+     ],
+     "at": 0.6132425291545189,
+     "frames": 32
+    }
+   },
+   "passed": 3,
+   "total": 5
+  },
+  "base-r2-stuck": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": false,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.4328695255474453,
+      0.8396901709401708
+     ],
+     "at": 0.6222274550315994,
+     "frames": 31
+    }
+   },
+   "passed": 4,
+   "total": 5
+  },
+  "sigshot-r1-miss": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": false,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.6001031839622641,
+      0.8362927756653992
+     ],
+     "at": 0.6632930513595167,
+     "frames": 8
+    }
+   },
+   "passed": 4,
+   "total": 5
+  },
+  "sigshot-r1-nospace": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": false,
+    "gameEnds": false,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": "playing",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.5918127828054299,
+      0.8328601953601954
+     ],
+     "at": 0.6864891549648947,
+     "frames": 8
+    }
+   },
+   "passed": 3,
+   "total": 5
+  },
+  "sigshot-r1-stuck": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": false,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.6016297846889952,
+      0.8454679459691252
+     ],
+     "at": 0.6748024152756702,
+     "frames": 8
+    }
+   },
+   "passed": 4,
+   "total": 5
+  }
+ },
+ "gpu-stk1-ok": {
+  "base-r1": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": true,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 2,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.39465886454183263,
+      0.8074753480278423
+     ],
+     "at": 0.5793619791666667,
+     "frames": 37
+    }
+   },
+   "passed": 5,
+   "total": 5
+  },
+  "base-r2": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": true,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 1,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.5269356490233144,
+      0.8416272759103641
+     ],
+     "at": 0.6782955596669751,
+     "frames": 28
+    }
+   },
+   "passed": 5,
+   "total": 5
+  },
+  "base-r3": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": true,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 2,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.47806490384615385,
+      0.5313704238921002
+     ],
+     "at": 0.5313704238921002,
+     "frames": 4
+    }
+   },
+   "passed": 5,
+   "total": 5
+  },
+  "sigshot-r1": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": true,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 1,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.2333431603773585,
+      0.8391660216718266
+     ],
+     "at": 0.5810867537313433,
+     "frames": 31
+    }
+   },
+   "passed": 5,
+   "total": 5
+  },
+  "sigshot-r2": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": true,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 1,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.3421166918429003,
+      0.7889660493827161
+     ],
+     "at": 0.57596875,
+     "frames": 71
+    }
+   },
+   "passed": 5,
+   "total": 5
+  },
+  "sigshot-r3": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": true,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 2,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.37246192893401014,
+      0.8001119146005509
+     ],
+     "at": 0.5930176654740608,
+     "frames": 93
+    }
+   },
+   "passed": 5,
+   "total": 5
+  }
+ },
+ "gpu-stk2-ok": {
+  "base-r1": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": true,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 2,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.3669419642857143,
+      0.8055100293542073
+     ],
+     "at": 0.5626074498567335,
+     "frames": 40
+    }
+   },
+   "passed": 5,
+   "total": 5
+  },
+  "base-r2": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": true,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 1,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.5244431891542931,
+      0.8386166557591623
+     ],
+     "at": 0.6708521915197714,
+     "frames": 28
+    }
+   },
+   "passed": 5,
+   "total": 5
+  },
+  "base-r3": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": true,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 2,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.3091796875,
+      0.8019075403949731
+     ],
+     "at": 0.5718579545454545,
+     "frames": 72
+    }
+   },
+   "passed": 5,
+   "total": 5
+  },
+  "sigshot-r1": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": true,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 1,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.2409581218274112,
+      0.8433572404371585
+     ],
+     "at": 0.5705979896061268,
+     "frames": 33
+    }
+   },
+   "passed": 5,
+   "total": 5
+  },
+  "sigshot-r2": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": true,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 1,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.34364451476793245,
+      0.7878079616182573
+     ],
+     "at": 0.5689380372492836,
+     "frames": 71
+    }
+   },
+   "passed": 5,
+   "total": 5
+  },
+  "sigshot-r3": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": true,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 2,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.363671875,
+      0.8037865497076023
+     ],
+     "at": 0.6122952793834296,
+     "frames": 88
+    }
+   },
+   "passed": 5,
+   "total": 5
+  }
+ },
+ "gpu-stk3-ok": {
+  "base-r1": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": true,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 1,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.3617871233859397,
+      0.4165588017751479
+     ],
+     "at": 0.4165588017751479,
+     "frames": 5
+    }
+   },
+   "passed": 5,
+   "total": 5
+  },
+  "base-r2": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": true,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 2,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.4312118902439025,
+      0.8425854557640751
+     ],
+     "at": 0.6037766959798996,
+     "frames": 33
+    }
+   },
+   "passed": 5,
+   "total": 5
+  },
+  "base-r3": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": true,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 2,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.31313100961538465,
+      0.798379970544919
+     ],
+     "at": 0.5733693181818181,
+     "frames": 69
+    }
+   },
+   "passed": 5,
+   "total": 5
+  },
+  "sigshot-r1": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": true,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 1,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.23448561946902652,
+      0.8271337510803803
+     ],
+     "at": 0.5444937619961612,
+     "frames": 34
+    }
+   },
+   "passed": 5,
+   "total": 5
+  },
+  "sigshot-r2": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": true,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 1,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.34115588803088803,
+      0.7837406454630496
+     ],
+     "at": 0.5742992424242425,
+     "frames": 68
+    }
+   },
+   "passed": 5,
+   "total": 5
+  },
+  "sigshot-r3": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": true,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 2,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.37472014925373137,
+      0.8062293865435356
+     ],
+     "at": 0.6142660910518053,
+     "frames": 90
+    }
+   },
+   "passed": 5,
+   "total": 5
+  }
+ },
+ "software-stk-bad": {
+  "base-r1-miss": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": false,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.337322965571205,
+      0.7845216528640442
+     ],
+     "at": 0.4691069347319347,
+     "frames": 14
+    }
+   },
+   "passed": 4,
+   "total": 5
+  },
+  "base-r1-nospace": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": false,
+    "gameEnds": false,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": "playing",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.3351605036297641,
+      0.7876244095816464
+     ],
+     "at": 0.4691069347319347,
+     "frames": 14
+    }
+   },
+   "passed": 3,
+   "total": 5
+  },
+  "base-r1-stuck": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": false,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.3351605036297641,
+      0.7876244095816464
+     ],
+     "at": 0.4691069347319347,
+     "frames": 14
+    }
+   },
+   "passed": 4,
+   "total": 5
+  },
+  "base-r2-miss": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": false,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.3496495051837889,
+      0.7983132421734437
+     ],
+     "at": 0.5152802893309223,
+     "frames": 10
+    }
+   },
+   "passed": 4,
+   "total": 5
+  },
+  "base-r2-nospace": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": false,
+    "gameEnds": false,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": "playing",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.3496495051837889,
+      0.7983132421734437
+     ],
+     "at": 0.5152802893309223,
+     "frames": 10
+    }
+   },
+   "passed": 3,
+   "total": 5
+  },
+  "base-r2-stuck": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": false,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.3506051216089804,
+      0.7997720588235294
+     ],
+     "at": 0.5127173295454546,
+     "frames": 10
+    }
+   },
+   "passed": 4,
+   "total": 5
+  },
+  "sigshot-r1-miss": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": false,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.2647777427490542,
+      0.7927898550724637
+     ],
+     "at": 0.5175505328518584,
+     "frames": 15
+    }
+   },
+   "passed": 4,
+   "total": 5
+  },
+  "sigshot-r1-nospace": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": false,
+    "gameEnds": false,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": "playing",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.2647777427490542,
+      0.7927898550724637
+     ],
+     "at": 0.5175505328518584,
+     "frames": 15
+    }
+   },
+   "passed": 3,
+   "total": 5
+  },
+  "sigshot-r1-stuck": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": false,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.2647777427490542,
+      0.7927898550724637
+     ],
+     "at": 0.5175505328518584,
+     "frames": 15
+    }
+   },
+   "passed": 4,
+   "total": 5
+  }
+ },
+ "software-stk-ctl": {
+  "base-t101-r1": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": false,
+    "dropStacks": false,
+    "gameEnds": false,
+    "hudShowsScore": false,
+    "restartResets": false
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": null,
+    "firstDrop": null
+   },
+   "passed": 0,
+   "total": 5
+  },
+  "base-t101-r2": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": false,
+    "dropStacks": false,
+    "gameEnds": false,
+    "hudShowsScore": false,
+    "restartResets": false
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": null,
+    "firstDrop": null
+   },
+   "passed": 0,
+   "total": 5
+  },
+  "base-t101-r3": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": false,
+    "dropStacks": false,
+    "gameEnds": false,
+    "hudShowsScore": false,
+    "restartResets": false
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": null,
+    "firstDrop": null
+   },
+   "passed": 0,
+   "total": 5
+  },
+  "base-t102-r1": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": false,
+    "dropStacks": false,
+    "gameEnds": false,
+    "hudShowsScore": false,
+    "restartResets": false
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": null,
+    "firstDrop": null
+   },
+   "passed": 0,
+   "total": 5
+  },
+  "base-t102-r2": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": false,
+    "dropStacks": false,
+    "gameEnds": false,
+    "hudShowsScore": false,
+    "restartResets": false
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": null,
+    "firstDrop": null
+   },
+   "passed": 0,
+   "total": 5
+  },
+  "base-t102-r3": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": false,
+    "dropStacks": false,
+    "gameEnds": false,
+    "hudShowsScore": false,
+    "restartResets": false
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": null,
+    "firstDrop": null
+   },
+   "passed": 0,
+   "total": 5
+  },
+  "base-t106-r1": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": false,
+    "dropStacks": false,
+    "gameEnds": false,
+    "hudShowsScore": false,
+    "restartResets": false
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": null,
+    "firstDrop": null
+   },
+   "passed": 0,
+   "total": 5
+  },
+  "base-t106-r2": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": false,
+    "dropStacks": false,
+    "gameEnds": false,
+    "hudShowsScore": false,
+    "restartResets": false
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": null,
+    "firstDrop": null
+   },
+   "passed": 0,
+   "total": 5
+  },
+  "base-t106-r3": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": false,
+    "dropStacks": false,
+    "gameEnds": false,
+    "hudShowsScore": false,
+    "restartResets": false
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": null,
+    "firstDrop": null
+   },
+   "passed": 0,
+   "total": 5
+  },
+  "base-t109-r1": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": false,
+    "dropStacks": false,
+    "gameEnds": false,
+    "hudShowsScore": false,
+    "restartResets": false
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": null,
+    "firstDrop": null
+   },
+   "passed": 0,
+   "total": 5
+  },
+  "base-t109-r2": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": false,
+    "dropStacks": false,
+    "gameEnds": false,
+    "hudShowsScore": false,
+    "restartResets": false
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": null,
+    "firstDrop": null
+   },
+   "passed": 0,
+   "total": 5
+  },
+  "base-t109-r3": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": false,
+    "dropStacks": false,
+    "gameEnds": false,
+    "hudShowsScore": false,
+    "restartResets": false
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": null,
+    "firstDrop": null
+   },
+   "passed": 0,
+   "total": 5
+  },
+  "sigshot-t101-r1": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": false,
+    "dropStacks": false,
+    "gameEnds": false,
+    "hudShowsScore": false,
+    "restartResets": false
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": null,
+    "firstDrop": null
+   },
+   "passed": 0,
+   "total": 5
+  },
+  "sigshot-t101-r2": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": false,
+    "dropStacks": false,
+    "gameEnds": false,
+    "hudShowsScore": false,
+    "restartResets": false
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": null,
+    "firstDrop": null
+   },
+   "passed": 0,
+   "total": 5
+  },
+  "sigshot-t101-r3": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": false,
+    "dropStacks": false,
+    "gameEnds": false,
+    "hudShowsScore": false,
+    "restartResets": false
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": null,
+    "firstDrop": null
+   },
+   "passed": 0,
+   "total": 5
+  },
+  "sigshot-t102-r1": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": false,
+    "dropStacks": false,
+    "gameEnds": false,
+    "hudShowsScore": false,
+    "restartResets": false
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": null,
+    "firstDrop": null
+   },
+   "passed": 0,
+   "total": 5
+  },
+  "sigshot-t102-r2": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": false,
+    "dropStacks": false,
+    "gameEnds": false,
+    "hudShowsScore": false,
+    "restartResets": false
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": null,
+    "firstDrop": null
+   },
+   "passed": 0,
+   "total": 5
+  },
+  "sigshot-t102-r3": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": false,
+    "dropStacks": false,
+    "gameEnds": false,
+    "hudShowsScore": false,
+    "restartResets": false
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": null,
+    "firstDrop": null
+   },
+   "passed": 0,
+   "total": 5
+  },
+  "sigshot-t106-r1": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": false,
+    "dropStacks": false,
+    "gameEnds": false,
+    "hudShowsScore": false,
+    "restartResets": false
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": null,
+    "firstDrop": null
+   },
+   "passed": 0,
+   "total": 5
+  },
+  "sigshot-t106-r2": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": false,
+    "dropStacks": false,
+    "gameEnds": false,
+    "hudShowsScore": false,
+    "restartResets": false
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": null,
+    "firstDrop": null
+   },
+   "passed": 0,
+   "total": 5
+  },
+  "sigshot-t106-r3": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": false,
+    "dropStacks": false,
+    "gameEnds": false,
+    "hudShowsScore": false,
+    "restartResets": false
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": null,
+    "firstDrop": null
+   },
+   "passed": 0,
+   "total": 5
+  },
+  "sigshot-t109-r1": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": false,
+    "dropStacks": false,
+    "gameEnds": false,
+    "hudShowsScore": false,
+    "restartResets": false
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": null,
+    "firstDrop": null
+   },
+   "passed": 0,
+   "total": 5
+  },
+  "sigshot-t109-r2": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": false,
+    "dropStacks": false,
+    "gameEnds": false,
+    "hudShowsScore": false,
+    "restartResets": false
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": null,
+    "firstDrop": null
+   },
+   "passed": 0,
+   "total": 5
+  },
+  "sigshot-t109-r3": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": false,
+    "dropStacks": false,
+    "gameEnds": false,
+    "hudShowsScore": false,
+    "restartResets": false
+   },
+   "notes": {
+    "bestHeight": 0,
+    "endStatus": null,
+    "firstDrop": null
+   },
+   "passed": 0,
+   "total": 5
+  }
+ },
+ "software-stk-ok": {
+  "base-r1": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": true,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 2,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.33848888314374354,
+      0.7863430007052187
+     ],
+     "at": 0.5611241087344029,
+     "frames": 13
+    }
+   },
+   "passed": 5,
+   "total": 5
+  },
+  "base-r2": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": true,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 1,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.3496580188679245,
+      0.798550140958518
+     ],
+     "at": 0.5151632156596515,
+     "frames": 10
+    }
+   },
+   "passed": 5,
+   "total": 5
+  },
+  "base-r3": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": true,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 1,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.32827839611872145,
+      0.7897780874785592
+     ],
+     "at": 0.5734393469267139,
+     "frames": 19
+    }
+   },
+   "passed": 5,
+   "total": 5
+  },
+  "sigshot-r1": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": true,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 1,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.2647777427490542,
+      0.792644027189659
+     ],
+     "at": 0.5176472530375066,
+     "frames": 15
+    }
+   },
+   "passed": 5,
+   "total": 5
+  },
+  "sigshot-r2": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": true,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 1,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.34879032258064513,
+      0.7511359146582379
+     ],
+     "at": 0.5795556151645208,
+     "frames": 24
+    }
+   },
+   "passed": 5,
+   "total": 5
+  },
+  "sigshot-r3": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": true,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 2,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.38058149405772496,
+      0.7861813583815029
+     ],
+     "at": 0.5885374811652435,
+     "frames": 25
+    }
+   },
+   "passed": 5,
+   "total": 5
+  }
+ }
+}
