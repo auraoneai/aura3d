@@ -1167,7 +1167,7 @@ const progressTimer = setInterval(() => {
 
 /** A1: shared readiness helper; drives the loading panel's progress bar (`--aura3d-loading`, `aria-valuenow`) through the boot phases. */
 const loadingProgress = createLoadingProgress({ element: document.getElementById("loading-bar") ?? undefined });
-/** WebGPU by default: it draws 0.98 times the WebGL2 frames here (real GPU, 2026-12-24); WebGL2 is the fallback and ?backend=webgl2 opts out.
+/** WebGPU by default: it draws 0.98 times the WebGL2 frames here (real GPU, 2026-12-24); WebGL2 is the fallback and ?backend=webgl2 opts out. */
 const lab = labAppOptions(readLabFlags(), { backend: "auto", createWorker: labRenderWorker });
 
 async function boot(): Promise<void> {
