@@ -515,7 +515,7 @@ describe("source-backed native example catalog fixture", () => {
   it("contains the seeded falling-board cells under the authored orthographic camera", () => {
     const entry = fixture().cases.find(({ id }) => id === "template:falling-blocks-starter")!;
     const source = readFileSync(resolve(root, entry.source.path), "utf8");
-    expect(source).toContain('falling.setActive({ kind: "I", x: 3, y: boardHeight - 3, rotation: 0 })');
+    expect(source).toContain('falling.setActive({ kind: "I", x: 3, y: boardHeight - 12, rotation: 0 })');
     expect(source).toContain('x >= 3 && x <= 6 ? null : "O"');
     const region = entry.regions[0]!;
     const eye: Vec3 = [0.35, 0.75, 4.6];
@@ -524,7 +524,7 @@ describe("source-backed native example catalog fixture", () => {
       expect(inside(region, projectOrthographic([-1.2 + (x + 0.5) * 0.24, -2.06, 0], eye, target, 2.9))).toBe(true);
     }
     for (const x of [3, 4, 5, 6]) {
-      expect(inside(region, projectOrthographic([-1.2 + (x + 0.5) * 0.24, -1.82, 0.14], eye, target, 2.9))).toBe(true);
+      expect(inside(region, projectOrthographic([-1.2 + (x + 0.5) * 0.24, 0.34, 0.14], eye, target, 2.9))).toBe(true);
     }
   });
 

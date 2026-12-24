@@ -291,7 +291,8 @@ function recordKitEvents(state: KitState): void {
 function setupPracticeBoard(): void {
   falling.reset(7);
   falling.setBoard(createPracticeBoard());
-  falling.setActive({ kind: "I", x: 3, y: boardHeight - 3, rotation: 0 });
+  // Above the stacks: inside the well between them the piece could neither move nor rotate.
+  falling.setActive({ kind: "I", x: 3, y: boardHeight - 12, rotation: 0 });
 }
 
 function createPracticeBoard(): Cell[][] {
