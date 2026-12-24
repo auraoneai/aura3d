@@ -159,6 +159,8 @@ rerun is finished. The recorded E1 scores were made with the frozen version and 
 - **What was wrong with `pausedFreezesSlab`:** it averaged the change over the whole picture. The engine dithers its last pass
   anew every frame (`triangularDither` in `post/shaders/finalize.glsl.ts`). In the rerun's failing game that moves about 41% of
   the colour values by one level, at most three: 0.44 on average, above the limit of 0.2, with the game standing still.
+  Another build that stands still (`base` r3) keeps settling its picture for about a second after the pause, so it passed or
+  failed by timing: 0.04 when recorded, 0.27 to 0.31 when run again.
 - **What it does now:** it hides every page element but the canvas, sees in which rows the slab slides before the pause, waits
   1.5 s, and compares four frames over 2.7 s. If at least 30 sampled pixels clearly change it watches once more; change in
   both is motion.
