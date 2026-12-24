@@ -308,7 +308,7 @@ describe("worker app node patches, host frames and picking (K1-K3)", () => {
     await f.stop();
   });
 
-  it("holds a frame back while a slow GPU still has two, and never when frames are quick or the device changed", async () => {
+  it("holds a frame back while an earlier one waits on a slow GPU, and never when frames are quick or the device changed", async () => {
     const run = async (gpuMs: number) => {
       const host = new Port();
       const remote = new Port();
@@ -345,18 +345,23 @@ describe("worker app node patches, host frames and picking (K1-K3)", () => {
       const drawn = render.mock.calls.length - settled;
       aura.device = { waitForSubmittedWork: () => new Promise<void>(() => {}) };
       const before = render.mock.calls.length;
-      for (let i = 0; i < 10; i += 1) await refresh();
+      await refresh();
       const afterSwap = render.mock.calls.length - before;
+      for (let i = 0; i < 70; i += 1) await refresh();
+      const later = render.mock.calls.length;
+      for (let i = 0; i < 20; i += 1) await refresh();
+      const unreported = render.mock.calls.length - later;
       await app.disposeAsync();
       await stop();
       clockSpy.mockRestore();
-      return { drawn, most, afterSwap };
+      return { drawn, most, afterSwap, unreported };
     };
     const slow = await run(40);
-    expect(slow.most).toBeLessThanOrEqual(2);
+    expect(slow.most).toBeLessThanOrEqual(3); // unbounded without the hold
     expect(slow.drawn).toBeGreaterThanOrEqual(20); // the GPU's own rate, 60 * 16 / 40 = 24
     expect(slow.drawn).toBeLessThanOrEqual(26);
-    expect(slow.afterSwap).toBe(10); // frames of the old device do not count against the new one
+    expect(slow.afterSwap).toBe(1); // frames of the old device do not count against the new one
+    expect(slow.unreported).toBe(20); // a device that never reports cannot stop the drawing
     expect((await run(10)).drawn).toBe(60);
   });
 

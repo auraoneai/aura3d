@@ -1271,29 +1271,28 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
   const classifyFrameError = (error: unknown): "recoverable" | "terminal" =>
     knownWorkerError(error)?.severity ?? (renderer?.deviceLost?.() ? "recoverable" : "terminal");
   // A page's loop is held back by the compositor when the GPU falls behind. A worker's display callback is not: its frames
-  // would queue on the GPU in front of the page's own, so fewer reach the screen and input waits longer. Completion is only
-  // reported between tasks, so a short queue is no sign of a slow GPU; the shortest recent frame time is.
+  // would queue on the GPU in front of the page's own, so fewer reach the screen and input waits longer. Two unfinished
+  // frames are no sign of that (finished ones go unreported while script runs); one that has waited for two refreshes is.
   // Kept per device: work of a lost or replaced one may never report back.
-  let gpu: { readonly device: object; frames: number; doneAt: number; readonly times: number[] } | undefined;
+  let gpu: { readonly device: object; readonly submitted: Set<{ readonly at: number }> } | undefined;
   const gpuDevice = () => (renderer as { auraRenderer?: { device?: { waitForSubmittedWork?(): Promise<void> } } } | undefined)?.auraRenderer?.device;
   const trackGpuFrame = (): void => {
     const device = gpuDevice();
     const done = device?.waitForSubmittedWork?.();
     if (!device || !done) return;
-    if (gpu?.device !== device) gpu = { device, frames: 0, doneAt: 0, times: [] };
-    const queue = gpu;
-    const submittedAt = workerNow();
-    queue.frames += 1;
-    done.then(() => {
-      queue.frames -= 1;
-      const now = workerNow();
-      queue.times.push(now - Math.max(queue.doneAt, submittedAt));
-      if (queue.times.length > GPU_TIME_FRAMES) queue.times.shift();
-      queue.doneAt = now;
-    }, () => { queue.frames -= 1; });
+    if (gpu?.device !== device) gpu = { device, submitted: new Set() };
+    const { submitted } = gpu;
+    const frame = { at: workerNow() };
+    submitted.add(frame);
+    const finished = (): void => { submitted.delete(frame); };
+    done.then(finished, finished);
   };
-  const gpuBehind = (): boolean => gpu !== undefined && gpu.frames >= MAX_GPU_FRAMES && gpu.times.length === GPU_TIME_FRAMES
-    && Math.min(...gpu.times) > SLOW_GPU_FRAME_MS && gpu.device === gpuDevice();
+  const gpuBehind = (): boolean => {
+    if (!gpu || gpu.submitted.size < 2 || gpu.device !== gpuDevice()) return false;
+    const [oldest] = gpu.submitted; // a Set keeps submission order
+    const waited = workerNow() - oldest!.at;
+    return waited > MAX_GPU_WAIT_MS && waited < LOST_GPU_FRAME_MS;
+  };
   let displayFrame = 0;
   const pacedFrames = typeof requestAnimationFrame === "function" && typeof cancelAnimationFrame === "function" ? {
     requestFrame: (callback: (time: number) => void): number => {
@@ -1824,10 +1823,10 @@ const APP_MEMBER_CALLS: ReadonlySet<string> = new Set(["setPerformanceQuality", 
 const TEXTURED_SAMPLE_FRAMES = 15;
 const REPORT_SAMPLE_FRAMES = 60;
 const INFO_SAMPLE_FRAMES = 15;
-/** Frames the GPU may hold when it needs longer than {@link SLOW_GPU_FRAME_MS} for each of the last {@link GPU_TIME_FRAMES}. */
-const MAX_GPU_FRAMES = 2;
-const GPU_TIME_FRAMES = 8;
-const SLOW_GPU_FRAME_MS = 20;
+/** How long the GPU may take to finish a frame before the next is held back while a newer one also waits. */
+const MAX_GPU_WAIT_MS = 34;
+/** A frame unfinished for this long is taken as never reported, so that it cannot stop the drawing. */
+const LOST_GPU_FRAME_MS = 1000;
 type WorkerPostSurface = import("../postBridge.js").Prd03PostSurface;
 /** Per texture (every mip level counted). */
 const MAX_WORKER_TEXTURE_BYTES = 16 * 1024 * 1024;
