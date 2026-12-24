@@ -3718,7 +3718,8 @@ export class WebGPUDevice implements RenderDevice {
     webgpuBuffer.writeRevision += 1;
     try {
       webgpuBuffer.bytes.set(viewBytes(data), byteOffset);
-      written = webgpuBuffer.bytes.slice(start, end);
+      // The queue copies what it is given; only the frame-uniform snapshot below keeps these bytes.
+      written = webgpuBuffer.usage === "uniform" ? webgpuBuffer.bytes.slice(start, end) : webgpuBuffer.bytes.subarray(start, end);
       writeAlignedQueueBuffer(this.device.queue, nativeBufferHandle(webgpuBuffer), start, written, webgpuBuffer.nativeByteLength);
       if (fullReplacement) webgpuBuffer.shadowValid = true;
     } catch (error) {
@@ -12869,8 +12870,8 @@ export class WebGPUDevice implements RenderDevice {
       ?? this.liveTargetWithColor(texture)?.nativeSampledViewFor(texture);
     if (!view) throw new RenderDeviceError("Texture view cannot be sampled", "WEBGPU_TEXTURE_VIEW_UNAVAILABLE", { label: texture.label });
     this.resourceInterop.assertUsable(native);
-    // Plain CPU images only: a target, a stream, a borrowed texture or a live source is looked at again for every draw.
-    if (this.frameToken && resource && resource.view === view && resource.texture === native && !streaming && !texture.source && !texture.pollContentRevision
+    // Plain CPU images and decoded bitmaps only: a target, a stream, a borrowed texture or a live source is looked at again for every draw.
+    if (this.frameToken && resource && resource.view === view && resource.texture === native && !streaming && (!texture.source || isStillImage(texture.source)) && !texture.pollContentRevision
       && !texture.borrowedWebGPU && !getRenderTargetTextureOwner(texture)) {
       this.#frameTextures.set(texture, { frame: this.frameToken, revision: texture.revision, colorSpace: texture.colorSpace, resource });
     }
@@ -14795,6 +14796,11 @@ function nativeTextureSourceLevels(texture: Texture): readonly {
     levels.push({ width: levelWidth, height: levelHeight, bytesPerRow, data });
   }
   return levels;
+}
+
+/** A decoded bitmap never changes; a canvas, video or image element can. */
+function isStillImage(source: unknown): boolean {
+  return typeof ImageBitmap === "function" && source instanceof ImageBitmap;
 }
 
 function nativeTextureExtent(texture: Texture): readonly [number, number] {
