@@ -33,7 +33,7 @@ import { auraTextureRefTexture } from "../nodes/texture.js";
 import type { AuraTextureRef } from "../nodes/types.js";
 import type { Texture } from "@aura3d/rendering";
 import { batchedStateFor, type BatchedMeshState } from "../nodes/batchedState.js";
-import { WORKER_HOST_READS as READS, WORKER_PATCH_METHOD_SET as METHODS, WORKER_PATCH_PROPERTY_SET as PROPERTIES, coalesceKey, isReplayableExtensionMethod, markWorkerOwnedBuffer, type AuraWorkerPatchProperty } from "./workerPatch.js";
+import { WORKER_HOST_READS as READS, WORKER_PATCH_METHOD_SET as METHODS, WORKER_PATCH_PROPERTY_SET as PROPERTIES, coalesceKey, isReplayableExtensionMethod, markWorkerOwnedBuffer, packWorkerInstances, type AuraWorkerPatchProperty } from "./workerPatch.js";
 
 export type { AuraWorkerNodePatchOp, AuraWorkerPatchMethod, AuraWorkerPatchProperty } from "./workerPatch.js";
 export { applyWorkerNodePatch, collectWorkerPatchTransferables, WORKER_PATCH_METHODS, WORKER_PATCH_PROPERTIES } from "./workerPatch.js";
@@ -348,7 +348,7 @@ export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags
           const wrapped = (...args: unknown[]) => {
             // morphInfluence(name) is a read.
             if (key === "morphInfluence" && args.length < 2) return method.apply(target, args);
-            const sent = sendable(args, `node.${key}()`);
+            const sent = (key === "setInstances" ? packWorkerInstances(args) : undefined) ?? sendable(args, `node.${key}()`);
             const result = method.apply(target, args);
             // The host mirror never renders, so nothing drains the attribute
             // writes it queues for the next frame; keep only the worker's copy.

@@ -82,7 +82,8 @@ export async function createWorkerAppRenderer(
       app.step(dt);
       const termination = app.renderTermination?.();
       if (termination?.state === "failed") throw new AuraWorkerError(termination.message, termination.code);
-      return app.info?.render.calls ?? 0;
+      const counted = auraRenderer() as { readonly device?: { drawCallCount?(): number } } | undefined;
+      return counted?.device?.drawCallCount?.() ?? app.info?.render.calls ?? 0;
     },
     // The page projects its DOM labels with the camera of the frame just drawn.
     viewProjection: (time) => createViewProjection(app.scene, canvas.width / Math.max(1, canvas.height), time, app.nodes),

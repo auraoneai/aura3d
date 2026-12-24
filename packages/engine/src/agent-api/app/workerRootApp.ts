@@ -26,7 +26,7 @@ import { loadLabelBurnIn, prefetchLabelBurnIn } from "../lazy/labelBurnIn.js";
 import { normalizeCreateAppRendererOptions, resolveBackendOptions, resolveDrawingPathOptions } from "./rendererOptions.js";
 import { AuraWorkerError, collectWorkerTextureIds, createWorkerRenderer, snapshotWorkerPatchArgs, measureWorkerCanvas, readWorkerCanvasCssSize, supportsWorkerRendering, validateWorkerSceneGroups, workerCanvasTransferAttempted } from "./workerRuntime.js";
 import type { AuraWorkerHostEndpoint, AuraWorkerInput, AuraWorkerRenderFlags } from "./workerProtocol.js";
-import type { WorkerAppCall, WorkerAppOptions, WorkerAppRendererOptions, WorkerFrameResult, WorkerNodePatchOp } from "./workerInternalProtocol.js";
+import type { WorkerAppCall, WorkerAppOptions, WorkerAppRendererOptions, WorkerFrameResult, WorkerNodePatchOp, WorkerPageStep } from "./workerInternalProtocol.js";
 import { coalesceKey, type AuraWorkerNodePatchOp } from "./workerPatch.js";
 import { isCoarsePointerDevice } from "../platform.js";
 import { normalizeOutputToneMapping } from "./toneMappingNames.js";
@@ -394,6 +394,8 @@ export function createWorkerRootApp(
       }
     }
     if (result.info) rendererInfo = result.info;
+    // The worker reads its device counters now and then; the draw and frame counts come with every frame.
+    else if (rendererInfo) rendererInfo = { ...rendererInfo, render: { ...rendererInfo.render, calls: result.drawCalls, frame: rendererInfo.render.frame + 1 } };
     quality.follow(result.tier);
     syncLabelLayer(result.time, result.viewProjection);
     overlay?.update();
@@ -709,15 +711,17 @@ export function createWorkerRootApp(
   const flushPatches = (force = false): Promise<void> | undefined => {
     if (disposed) return undefined;
     syncCameraIntoMirror();
-    if (nothingPending() || sceneReplacementsPending > 0) return undefined;
+    if ((nothingPending() && !stepDue) || sceneReplacementsPending > 0) return undefined;
     if (!force && patchesInFlight > 0) return undefined;
     if (force && patchesInFlight >= MAX_PATCHES_IN_FLIGHT) return undefined;
     const ops = drainPendingPatchOps();
-    if (ops.length === 0) return undefined;
+    const step = stepDue;
+    stepDue = undefined;
+    if (ops.length === 0 && !step) return undefined;
     // Posted now (not when the queue reaches it) so ops always precede any
     // later scene replacement; earlier replacements are awaited above.
     // createWorkerRenderer always provides patch (optional only in the public interface type).
-    const sent = worker.patch!(ops as readonly AuraWorkerNodePatchOp[]);
+    const sent = (worker.patch as (ops: readonly WorkerNodePatchOp[], step?: WorkerPageStep) => Promise<void>)(ops, step);
     patchesInFlight += 1;
     // Ops that coalesced while this patch was in flight go out as soon as it
     // returns, so the last changes arrive even when no further frame runs
@@ -746,31 +750,16 @@ export function createWorkerRootApp(
     physicsHost?.step(dt, mirror.nodes);
     renderSourceDue = readRenderSource !== undefined;
   };
-  // A synchronous app.step() presents through at most one in-flight manual
-  // worker frame; further steps coalesce into the next one.
-  let presentInFlight = false;
-  let presentQueuedDt: number | undefined;
+  // A game that steps itself (createGameApp) posts each step with its changes and does not wait for the picture, as the
+  // host loop below does not. Steps the worker has not been sent yet add up; so do steps it has not drawn yet.
+  let stepDue: WorkerPageStep | undefined;
+  let stepTime = 0;
+  /** App time in milliseconds after `dt` more seconds, counting steps whose picture has not come back. */
+  const nextStepTime = (dt: number): number => { stepTime = Math.max(stepTime, time) + dt; return stepTime * 1000; };
   const requestPresent = (dt: number): void => {
-    if (presentInFlight) { presentQueuedDt = (presentQueuedDt ?? 0) + dt; return; }
-    presentInFlight = true;
+    stepDue = { deltaSeconds: (stepDue?.deltaSeconds ?? 0) + dt, time: nextStepTime(dt) };
+    void worker.flushInput().catch(() => undefined);
     flushPatches(true);
-    void enqueue(async () => {
-      requireRenderer();
-      if (sceneReplacementsPending === 0) {
-        const remaining = drainPendingPatchOps();
-        if (remaining.length > 0) await worker.patch!(remaining as readonly AuraWorkerNodePatchOp[]);
-      }
-      await worker.flushInput();
-      const result = await worker.step(dt, (time + dt) * 1000);
-      present(result);
-    }).catch((error: unknown) => {
-      if (!disposed && (error as AuraWorkerError)?.severity === "recoverable") appendError(errorDetails(error).message);
-    }).finally(() => {
-      presentInFlight = false;
-      const next = presentQueuedDt;
-      presentQueuedDt = undefined;
-      if (next !== undefined && !disposed) requestPresent(next);
-    });
   };
   // Host loop for apps that own their automatic loop: rAF → callbacks → patch.
   // The worker presents on its own clock; the host never waits for it.
@@ -1027,7 +1016,7 @@ export function createWorkerRootApp(
         }
         await worker.flushInput();
         requireRenderer();
-        const result = await worker.step(dt, (time + dt) * 1000);
+        const result = await worker.step(dt, nextStepTime(dt));
         present(result);
         requireRenderer();
       }).finally(() => { pendingSteps -= 1; });

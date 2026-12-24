@@ -98,6 +98,66 @@ export function markWorkerOwnedBuffer(buffer: ArrayBufferLike | undefined): void
   if (buffer instanceof ArrayBuffer && buffer.byteLength > 0) ownedPatchBuffers.add(buffer);
 }
 
+/** `setInstances` arguments as numbers: nine per instance (position, rotation, scale), and colours as 0xRRGGBB. */
+interface PackedInstances { readonly packedInstances: Float64Array; readonly packedColors?: Uint32Array }
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+
+/**
+ * Page side: a crowd's instance list as one transferred array instead of thousands of cloned objects. Undefined when an
+ * instance has any other member or a colour is not `#rrggbb`; the list is then sent as it is.
+ */
+export function packWorkerInstances(args: readonly unknown[]): [PackedInstances] | undefined {
+  const [transforms, colors] = args as [readonly Record<string, unknown>[] | undefined, readonly unknown[] | undefined];
+  if (args.length > 2 || !Array.isArray(transforms) || transforms.length === 0 || (colors !== undefined && !Array.isArray(colors))) return undefined;
+  const values = new Float64Array(transforms.length * 9);
+  let at = 0;
+  for (const transform of transforms) {
+    if (!transform || typeof transform !== "object") return undefined;
+    let members = 0;
+    for (const key in transform) { if (key !== "position" && key !== "rotation" && key !== "scale") return undefined; members += 1; }
+    if (members !== 3) return undefined;
+    for (const vector of [transform.position, transform.rotation, transform.scale] as readonly unknown[]) {
+      if (!Array.isArray(vector) || vector.length !== 3) return undefined;
+      for (let axis = 0; axis < 3; axis += 1) {
+        const value = vector[axis] as unknown;
+        if (typeof value !== "number") return undefined;
+        values[at++] = value;
+      }
+    }
+  }
+  let packedColors: Uint32Array | undefined;
+  if (colors) {
+    packedColors = new Uint32Array(colors.length);
+    const known = new Map<string, number>();
+    for (let i = 0; i < colors.length; i += 1) {
+      const color = colors[i] as unknown;
+      if (typeof color !== "string") return undefined;
+      let value = known.get(color);
+      if (value === undefined) {
+        if (!HEX_COLOR.test(color)) return undefined;
+        known.set(color, value = Number.parseInt(color.slice(1), 16));
+      }
+      packedColors[i] = value;
+    }
+    markWorkerOwnedBuffer(packedColors.buffer);
+  }
+  markWorkerOwnedBuffer(values.buffer);
+  return [{ packedInstances: values, ...(packedColors ? { packedColors } : {}) }];
+}
+
+/** Worker side of {@link packWorkerInstances}; other arguments are returned unchanged. */
+export function unpackWorkerInstances(args: readonly unknown[]): readonly unknown[] {
+  const packed = args[0] as PackedInstances | undefined;
+  if (!(packed?.packedInstances instanceof Float64Array)) return args;
+  const v = packed.packedInstances;
+  const transforms: unknown[] = new Array(v.length / 9);
+  for (let i = 0, at = 0; i < transforms.length; i += 1, at += 9) {
+    transforms[i] = { position: [v[at], v[at + 1], v[at + 2]], rotation: [v[at + 3], v[at + 4], v[at + 5]], scale: [v[at + 6], v[at + 7], v[at + 8]] };
+  }
+  // The renderer's colour parser reads 0xRRGGBB as it reads the same `#rrggbb`.
+  return packed.packedColors ? [transforms, Array.from(packed.packedColors)] : [transforms];
+}
+
 /** Collect unique patch-owned `ArrayBuffer`s safe to pass in the `postMessage` transfer list. */
 export function collectWorkerPatchTransferables(ops: readonly WorkerNodePatchOp[]): Transferable[] {
   const seen = new Set<ArrayBuffer>();
@@ -298,7 +358,7 @@ export function applyWorkerNodePatch(registry: AuraRuntimeNodeRegistry | undefin
         const method = Reflect.get(handle, op.call, handle);
         if (typeof method !== "function") throw new Error(`node.${op.call}() is not available in the render worker (its extension or quality flag is missing there).`);
         if (op.call === "setText" && op.args[1]) withShapedText(op.args[1] as Parameters<typeof withShapedText>[0], () => handle.setText!(op.args[0] as string));
-        else (method as (...args: unknown[]) => unknown).apply(handle, op.args);
+        else (method as (...args: unknown[]) => unknown).apply(handle, (op.call === "setInstances" ? unpackWorkerInstances(op.args) : op.args) as unknown[]);
       }
       applied += 1;
     } catch (error) {

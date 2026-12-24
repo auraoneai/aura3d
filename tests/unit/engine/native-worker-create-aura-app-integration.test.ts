@@ -149,7 +149,8 @@ describe("createAuraApp worker integration", () => {
       // The game loop splits the step into fixed substeps, as on the main thread.
       expect(frames.length).toBeGreaterThan(0);
       await flush();
-      expect(f.host.sent.map((message) => message.type)).toContain("frame");
+      expect((f.host.sent as { step?: { deltaSeconds: number } }[]).filter((message) => message.step).length).toBeGreaterThan(0);
+      expect(f.renderer.render).toHaveBeenCalled();
       expect(game.evidence.kind).toBe("aura-game-app-runtime-evidence");
     } finally {
       game.dispose();

@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { camera, createAuraApp, primitives, scene } from "../../../packages/engine/src/index.js";
-import { installWorkerRenderer } from "../../../packages/engine/src/agent-api/app/workerRuntime.js";
+import { installWorkerRenderer, workerPatchHolds } from "../../../packages/engine/src/agent-api/app/workerRuntime.js";
 import { applyWorkerNodePatch, createWorkerNodeMirror } from "../../../packages/engine/src/agent-api/app/workerNodes.js";
+import { collectWorkerPatchTransferables, packWorkerInstances, unpackWorkerInstances } from "../../../packages/engine/src/agent-api/app/workerPatch.js";
+import { createProductionInstanceColors } from "../../../packages/engine/src/agent-api/compiler/primitives.js";
 import { createAuraRuntimeNodeRegistry } from "../../../packages/engine/src/agent-api/app/runtimeNodes.js";
 import { normalizeSceneSnapshot } from "../../../packages/engine/src/agent-api/sceneMath.js";
 import { sprite } from "../../../packages/engine/src/agent-api/nodes/sprites.js";
@@ -181,6 +183,52 @@ describe("worker node mirror (K1)", () => {
     expect(applyWorkerNodePatch(registry, workerScene, ops)).toBe(1);
   });
 
+  it("sends a crowd's setInstances as transferred numbers and gives the worker the same transforms and colours", () => {
+    const pooled = () => normalizeSceneSnapshot(scene().add(instances.box({ name: "pool", size: [1, 1, 1],
+      transforms: [{ position: [0, -999, 0] }, { position: [0, -999, 0] }] }).runtime({ id: "pool" })));
+    const mirror = createWorkerNodeMirror(pooled());
+    const transforms = [
+      { position: [1.1, 2, 3], rotation: [0.1, 0, 0], scale: [1, 2, 1] },
+      { position: [4, 5, 6], rotation: [0, 0.2, 0], scale: [0.5, 0.5, 0.5] }
+    ] as { position: [number, number, number]; rotation: [number, number, number]; scale: [number, number, number] }[];
+    const colors = ["#Ff8000", "#0a0b0c"];
+    mirror.nodes.require("pool").setInstances!(transforms, colors);
+    const ops = mirror.drain();
+    // A later write on the page must not reach the queued patch.
+    transforms[0]!.position[0] = 99;
+    expect(collectWorkerPatchTransferables(ops)).toHaveLength(2);
+    const workerScene = pooled();
+    const registry = createAuraRuntimeNodeRegistry(workerScene);
+    expect(applyWorkerNodePatch(registry, workerScene, structuredClone(ops))).toBe(1);
+    const drawn = registry.require("pool").snapshot() as unknown as { instances: unknown; instanceColors: never };
+    expect(drawn.instances).toMatchObject([{ position: [1.1, 2, 3], rotation: [0.1, 0, 0], scale: [1, 2, 1] }, { position: [4, 5, 6], rotation: [0, 0.2, 0], scale: [0.5, 0.5, 0.5] }]);
+    expect(createProductionInstanceColors(drawn.instanceColors, 2)).toEqual(createProductionInstanceColors(colors, 2));
+  });
+
+  it("sends instance lists with other members or other colour forms as they are", () => {
+    const full = { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] };
+    expect(packWorkerInstances([[{ ...full, quaternion: [0, 0, 0, 1] }]])).toBeUndefined();
+    expect(packWorkerInstances([[{ position: [0, 0, 0] }]])).toBeUndefined();
+    expect(packWorkerInstances([[{ ...full, scale: 2 }]])).toBeUndefined();
+    expect(packWorkerInstances([[full], ["red"]])).toBeUndefined();
+    expect(packWorkerInstances([[full], ["#fff"]])).toBeUndefined();
+    expect(packWorkerInstances([[]])).toBeUndefined();
+    expect(unpackWorkerInstances(packWorkerInstances([[full]])!)).toEqual([[full]]);
+    const args = [[full], ["red"]];
+    expect(unpackWorkerInstances(args)).toBe(args);
+  });
+
+  it("finds textures and uniform sets in patch arguments without copying them", () => {
+    expect(workerPatchHolds([{ id: "a", call: "setInstances", args: [[{ position: [0, 0, 0] }], ["#fff"]] }])).toEqual({ textures: false, uniforms: false });
+    expect(workerPatchHolds([{ id: "a", call: "setMaterial", args: [{ map: { kind: "aura-worker-texture-id", id: "t" } }] }])).toEqual({ textures: true, uniforms: false });
+    expect(workerPatchHolds([{ id: "a", call: "setMaterial", args: [{ map: { kind: "aura-worker-cpu-texture/2", id: "t" } }] }]).textures).toBe(true);
+    expect(workerPatchHolds([{ id: "a", call: "setMaterial", args: [{ workerUniforms: 3, uniforms: {} }] }])).toEqual({ textures: false, uniforms: true });
+    const loop: Record<string, unknown> = {};
+    loop.self = loop;
+    expect(workerPatchHolds([loop])).toEqual({ textures: true, uniforms: true });
+    expect(workerPatchHolds([new Map()])).toEqual({ textures: true, uniforms: true });
+  });
+
   it("replays updateAttribute and keeps no undrained attribute writes on the host mirror", () => {
     const mirror = createWorkerNodeMirror(normalizeSceneSnapshot(boxScene()));
     const node = mirror.nodes.require("mover");
@@ -251,13 +299,141 @@ describe("worker app node patches, host frames and picking (K1-K3)", () => {
     await flush();
     await flush();
     expect(f.mounted.nodes!.require("mover").position).toEqual([3, 0, 0]);
-    // Three steps, at most two worker frames (one in flight, the rest coalesced).
-    const frames = f.host.sent.filter((message) => message.type === "frame").length;
-    expect(frames).toBeGreaterThanOrEqual(1);
-    expect(frames).toBeLessThanOrEqual(2);
+    // Three steps, at most three worker frames, and no step's time is lost or drawn twice.
+    const steps = (f.host.sent as { type: string; step?: { deltaSeconds: number; time: number } }[]).filter((message) => message.step).map((message) => message.step!);
+    expect(steps.length).toBeGreaterThanOrEqual(1);
+    expect(steps.reduce((sum, step) => sum + step.deltaSeconds, 0)).toBeCloseTo(0.3);
+    expect(f.render).toHaveBeenCalled();
+    expect(f.render.mock.calls.length).toBeLessThanOrEqual(3);
+    expect(f.render.mock.calls.at(-1)![0]).toBeCloseTo(300);
     expect(app.evidence()).toBeTruthy();
     await app.disposeAsync();
     await f.stop();
+  });
+
+  describe("a game that steps itself", () => {
+    const setup = async () => {
+      const f = workerFixture();
+      const waiting = new Map<number, (time: number) => void>();
+      let id = 0;
+      const app = createAuraApp(f.canvas as unknown as HTMLCanvasElement, { scene: boxScene(), autoStart: false, worker: { createWorker: f.createWorker } });
+      await app.readyStrict();
+      vi.stubGlobal("requestAnimationFrame", (callback: (time: number) => void) => { waiting.set(++id, callback); return id; });
+      vi.stubGlobal("cancelAnimationFrame", (handle: number) => { waiting.delete(handle); });
+      const refresh = async () => { const due = [...waiting.values()]; waiting.clear(); for (const callback of due) callback(0); await flush(); };
+      f.render.mockClear();
+      return { f, app, refresh, waiting, done: async () => { await app.disposeAsync(); await f.stop(); } };
+    };
+
+    it("is drawn in the worker's display callback, with all changes and all the time of its steps", async () => {
+      const { f, app, refresh, done } = await setup();
+      app.nodes.require("mover").setPosition(1, 0, 0);
+      app.step(0.1);
+      app.step(0.1);
+      app.nodes.require("mover").setPosition(2, 0, 0);
+      app.step(0.1);
+      await flush();
+      expect(f.render).not.toHaveBeenCalled();
+      await refresh();
+      expect(f.render).toHaveBeenCalledTimes(1);
+      expect(f.render.mock.calls[0]![0]).toBeCloseTo(300);
+      expect(f.mounted.nodes!.require("mover").position).toEqual([2, 0, 0]);
+      expect(app.runtime.time).toBeCloseTo(0.3);
+      await refresh();
+      expect(f.render).toHaveBeenCalledTimes(1); // nothing more to draw
+      app.step(0); // unchanged, and still one frame
+      await flush();
+      await refresh();
+      expect(f.render).toHaveBeenCalledTimes(2);
+      await done();
+    });
+
+    it("draws earlier steps before a stepAsync() that follows them", async () => {
+      const { f, app, done } = await setup();
+      app.step(0.25);
+      await app.stepAsync(0.5);
+      expect(f.render.mock.calls.map(([time]) => Math.round(time))).toEqual([250, 750]);
+      expect(app.runtime.time).toBeCloseTo(0.75);
+      await done();
+    });
+
+    it("is drawn after a scene swap, never during it, and in a hidden page without display callbacks", async () => {
+      const { f, app, refresh, waiting, done } = await setup();
+      app.step(0.1);
+      const before = f.mounted.scene;
+      app.setScene(boxScene());
+      await vi.waitFor(async () => { await refresh(); expect(f.render.mock.calls.at(-1)?.[0]).toBeCloseTo(100); });
+      await app.readyStrict();
+      expect(f.mounted.scene).not.toBe(before);
+      app.step(0.1);
+      await flush();
+      await refresh();
+      expect(f.render.mock.calls.at(-1)![0]).toBeCloseTo(200);
+      f.render.mockClear();
+      app.step(0.1);
+      await flush();
+      expect(waiting.size).toBe(1);
+      await vi.waitFor(() => expect(f.render).toHaveBeenCalledTimes(1));
+      expect(waiting.size).toBe(0);
+      await done();
+    });
+  });
+
+  it("holds a frame back while an earlier one waits on a slow GPU, and never when frames are quick or the device changed", async () => {
+    const run = async (gpuMs: number) => {
+      const host = new Port();
+      const remote = new Port();
+      host.peer = remote;
+      remote.peer = host;
+      let now = 0;
+      const frames: ((time: number) => void)[] = [];
+      const waiting: { at: number; done: () => void }[] = [];
+      const fence = { waitForSubmittedWork: () => new Promise<void>((done) => { waiting.push({ at: Math.max(now, waiting.at(-1)?.at ?? 0) + gpuMs, done }); }) };
+      const aura = { device: fence as object };
+      const clockSpy = vi.spyOn(performance, "now").mockImplementation(() => now);
+      vi.stubGlobal("requestAnimationFrame", (callback: (time: number) => void) => frames.push(callback));
+      vi.stubGlobal("cancelAnimationFrame", () => {});
+      const render = vi.fn((_time: number) => 1);
+      const stop = installWorkerRenderer(remote as unknown as AuraWorkerEndpoint<AuraWorkerRequest, AuraWorkerResponse>, {
+        createRenderer: async () => ({
+          backend: "webgpu", diagnostics: {}, render, resize: vi.fn(), resetTemporalHistory: vi.fn(), deviceLost: () => false,
+          viewProjection: () => new Float32Array(16), dispose: vi.fn(), auraRenderer: aura
+        }) as unknown as WebGLSceneRenderer
+      });
+      const app = createAuraApp(new Canvas() as unknown as HTMLCanvasElement, { scene: boxScene(), worker: { createWorker: () => host as unknown as Worker } });
+      await app.readyStrict();
+      // The page's own loop shares this queue; both ask once per refresh.
+      const refresh = async () => {
+        now += 16;
+        while (waiting.length && waiting[0]!.at <= now) { waiting.shift()!.done(); await flush(); }
+        for (const callback of frames.splice(0)) callback(now);
+        await flush();
+      };
+      for (let i = 0; i < 60; i += 1) await refresh();
+      const settled = render.mock.calls.length;
+      const most = Math.max(waiting.length, 0);
+      for (let i = 0; i < 60; i += 1) await refresh();
+      const drawn = render.mock.calls.length - settled;
+      aura.device = { waitForSubmittedWork: () => new Promise<void>(() => {}) };
+      const before = render.mock.calls.length;
+      await refresh();
+      const afterSwap = render.mock.calls.length - before;
+      for (let i = 0; i < 70; i += 1) await refresh();
+      const later = render.mock.calls.length;
+      for (let i = 0; i < 20; i += 1) await refresh();
+      const unreported = render.mock.calls.length - later;
+      await app.disposeAsync();
+      await stop();
+      clockSpy.mockRestore();
+      return { drawn, most, afterSwap, unreported };
+    };
+    const slow = await run(40);
+    expect(slow.most).toBeLessThanOrEqual(3); // unbounded without the hold
+    expect(slow.drawn).toBeGreaterThanOrEqual(20); // the GPU's own rate, 60 * 16 / 40 = 24
+    expect(slow.drawn).toBeLessThanOrEqual(26);
+    expect(slow.afterSwap).toBe(1); // frames of the old device do not count against the new one
+    expect(slow.unreported).toBe(20); // a device that never reports cannot stop the drawing
+    expect((await run(10)).drawn).toBe(60);
   });
 
   it("keeps at most one host-loop patch in flight and coalesces the rest (backpressure)", async () => {
