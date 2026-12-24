@@ -101,6 +101,23 @@ export function sanitizeDiagnosticValue(value: unknown): unknown {
   return visit(value, 0);
 }
 
+/**
+ * {@link sanitizeDiagnosticValue} for a report whose top-level fields callers read by name. One long section (the draws
+ * waiting for a shader, say) can use up the shared budget; the fields after it then get a budget of their own instead
+ * of going missing.
+ */
+export function sanitizeDiagnosticReport<T extends object>(report: T): T {
+  const section = sanitizeDiagnosticValue(report) as Record<string, unknown>;
+  if (!section || typeof section !== "object" || Array.isArray(section)) return section as T;
+  for (const key of Object.keys(report).slice(0, MAX_DIAGNOSTIC_ITEMS)) {
+    if (Object.hasOwn(section, key) && section[key] !== "[truncated]") continue;
+    const descriptor = Object.getOwnPropertyDescriptor(report, key);
+    if (descriptor) Object.assign(section, sanitizeDiagnosticValue(Object.defineProperty({}, key, descriptor)));
+  }
+  if (Object.keys(report).length <= MAX_DIAGNOSTIC_ITEMS) delete section["[truncated]"];
+  return section as T;
+}
+
 function readDiagnosticField(value: object, key: string): unknown {
   try { return Reflect.get(value, key); } catch { return undefined; }
 }

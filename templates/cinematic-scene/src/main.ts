@@ -46,9 +46,11 @@ if (evidenceMode) {
   // A single step(0) leaves an automated page (WebDriver, REA, screenshots) on a near-black frame: the camera
   // dolly, rain and typed hero need a short warm-up. Step 45 frames at 1/60 (the look-floor cadence) so the
   // frame an evidence run captures is the lit hero shot.
-  void app.ready().then(async () => {
+  // `stepAsync` waits for the renderer; `ready()` settles only once one of these frames is presented.
+  void (async () => {
     for (let frame = 0; frame < 45; frame += 1) await app.stepAsync(1 / 60);
-  }).catch((error: unknown) => {
+    await app.ready();
+  })().catch((error: unknown) => {
     document.body.dataset.aura3dError = error instanceof Error ? error.message : String(error);
   });
 }

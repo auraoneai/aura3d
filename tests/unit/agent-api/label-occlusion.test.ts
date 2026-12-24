@@ -49,7 +49,7 @@ describe("label occlusion (WS-2.7)", () => {
   });
 
   it("carries the policy a scene label authors through to the label layer", () => {
-    const authored = scene().add(labels.billboard("Behind the wall", { occlusionPolicy: "hide" })).add(labels.billboard("Default")).toJSON();
+    const authored = scene().add(labels.billboard("Behind the wall", { ...{ occlusionAware: true, occlusionPolicy: "hide" } })).add(labels.billboard("Default")).toJSON();
     const [hide, plain] = worldLabelsFromSnapshot(authored);
     expect(hide!.occlusionPolicy).toBe("hide");
     expect(plain!.occlusionPolicy).toBeUndefined();

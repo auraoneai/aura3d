@@ -9,7 +9,7 @@ import { createRendererDiagnosticReport } from "./rendererDiagnostics.js";
 import { formatShaderFailure, getShaderFailures, type ShaderFailureRecord } from "@aura3d/rendering";
 import { assertBuiltinModelFormatMetadata, findBuiltinModelFormat } from "@aura3d/assets/runtime";
 
-import { sanitizeDiagnosticValue } from "./sanitizeDiagnostics.js";
+import { sanitizeDiagnosticReport, sanitizeDiagnosticValue } from "./sanitizeDiagnostics.js";
 import { resolveAssetVariant } from "../production-runtime/actor/assetVariant.js";
 export { formatDiagnosticError, sanitizeDiagnosticText, sanitizeDiagnosticValue } from "./sanitizeDiagnostics.js";
 
@@ -353,7 +353,7 @@ export function snapshotDiagnostics(value: MutableDiagnostics, shaderFailureStor
   };
   // Each section receives a separate budget so a large scene/evidence report
   // cannot suppress later warnings or errors.
-  const sanitized = Object.fromEntries(Object.entries(report).map(([key, entry]) => [key, sanitizeDiagnosticValue(entry)])) as unknown as AuraDiagnostics;
+  const sanitized = Object.fromEntries(Object.entries(report).map(([key, entry]) => [key, key === "renderer" && entry ? sanitizeDiagnosticReport(entry as object) : sanitizeDiagnosticValue(entry)])) as unknown as AuraDiagnostics;
   // Runtime warnings and pass diagnostics can consume the renderer budget
   // before the asynchronous HDRI state. Isolate that section without invoking
   // accessors or relaxing the bounds on the main renderer report.
