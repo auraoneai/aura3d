@@ -5,7 +5,7 @@ import { VertexFormat } from "../../../packages/rendering/src/VertexFormat";
 import { WebGPUDevice, type WebGPUDeviceLike } from "../../../packages/rendering/src/WebGPUDevice";
 import { generateProgramImpl, GENERATED_PROGRAM_MARKER } from "../../../packages/rendering/src/program/ProgramGenerator";
 import { normalizeProgramFeatures } from "../../../packages/rendering/src/program/ProgramFeatures";
-import { generatedPbrPatchByteRange, packGeneratedPbrMaterialUniforms, patchGeneratedPbrMaterialUniform } from "../../../packages/rendering/src/webgpu/GeneratedPbrProgram";
+import { GENERATED_PBR_OBJECT_BLOCK, GENERATED_PBR_SHARED_BINDING, GENERATED_PBR_SHARED_BLOCK, generatedPbrBlockBytes, generatedPbrPatchByteRange, packGeneratedPbrMaterialUniforms, patchGeneratedPbrMaterialUniform } from "../../../packages/rendering/src/webgpu/GeneratedPbrProgram";
 import { UniformArena, UniformArenaRegion, type UniformArenaImageTag } from "../../../packages/rendering/src/webgpu/UniformArena";
 import { MembershipVersionedSet, TextureOwnerMemo } from "../../../packages/rendering/src/webgpu/TextureOwnerMemo";
 
@@ -231,13 +231,15 @@ describe("5.5.1 batched draws on the uniform arena", () => {
   const flags: QrFlags = { values: {}, on: () => true };
   const matrix = (seed: number) => Array.from({ length: 16 }, (_, index) => seed + index / 8);
   const lit = (model: number, roughness = 0.5) => new Map<string, UniformValue>([
-    ["u_modelMatrix", matrix(model)], ["u_normalMatrix", matrix(2)], ["u_baseColor", [0.2, 0.4, 0.6, 1]], ["u_roughness", roughness]
+    ["u_modelMatrix", matrix(model)], ["u_normalMatrix", matrix(2)], ["u_baseColor", [0.2, 0.4, 0.6, 1]], ["u_roughness", roughness],
+    ["u_fogColor", [0.5, 0.6, 0.7]], ["u_fogRange", [1, 50]]
   ]);
 
   async function deviceFixture() {
     const contents = new Map<object, Uint8Array>();
     const events: string[] = [];
     const bound: { buffer: { size: number }; offset?: number; size?: number }[] = [];
+    const boundShared: typeof bound = [];
     const native = {
       limits: { minUniformBufferOffsetAlignment: 256 },
       queue: {
@@ -262,8 +264,9 @@ describe("5.5.1 batched draws on the uniform arena", () => {
           draw() { events.push("draw"); }, drawIndexed() { events.push("draw"); },
           setBindGroup(index: number, group: { descriptor?: { entries: readonly { binding: number; resource: unknown }[] } }) {
             if (index !== 0) return;
-            const resource = group.descriptor?.entries.find((entry) => entry.binding === 0)?.resource as { buffer: { size: number }; offset?: number; size?: number };
-            bound.push(resource);
+            for (const [binding, list] of [[0, bound], [GENERATED_PBR_SHARED_BINDING, boundShared]] as const) {
+              list.push(group.descriptor?.entries.find((entry) => entry.binding === binding)?.resource as (typeof bound)[number]);
+            }
           }
         }),
         finish: () => ({})
@@ -271,7 +274,7 @@ describe("5.5.1 batched draws on the uniform arena", () => {
       destroy() {}
     };
     const device = await WebGPUDevice.create({ adapter: { requestDevice: async () => native as unknown as WebGPUDeviceLike }, nativeDrawBatching: true });
-    const generated = generateProgramImpl(normalizeProgramFeatures({ lighting: "lit", maps: {}, extensions: [], environment: "none" }), { flags });
+    const generated = generateProgramImpl(normalizeProgramFeatures({ lighting: "lit", maps: {}, extensions: [], environment: "none", fog: "linear" }), { flags });
     const shader = device.createShaderProgram({ label: "generated", marker: GENERATED_PROGRAM_MARKER, vertex: generated.vertex, fragment: generated.fragment, generatedProgram: generated.descriptor! });
     const frame = device.createBuffer("uniform", 304, new Float32Array(76));
     const target = device.createRenderTarget({ width: 2, height: 2, format: "rgba16f", depth: false });
@@ -283,7 +286,7 @@ describe("5.5.1 batched draws on the uniform arena", () => {
     const draw = (label: string, uniforms: ReadonlyMap<string, UniformValue>) =>
       device.draw({ label, topology: "triangles", vertexBuffer: vertices, vertexFormat: VertexFormat.P3N3, vertexCount: 3, shader, uniforms: new Map(uniforms) });
     const open = () => { device.beginFrame(2, 2); device.setRenderTarget(target); device.bindUniformBuffer(frame, 0); };
-    return { device, events, bound, boundBytes, draw, open, contents };
+    return { device, events, bound, boundShared, boundBytes, draw, open, contents };
   }
 
   it("uploads staged blocks before the submit of the batch that reads them, including draws recorded after a mid-batch flush", async () => {
@@ -307,7 +310,13 @@ describe("5.5.1 batched draws on the uniform arena", () => {
     f.device.endFrame();
     expect(f.bound).toHaveLength(3);
     expect(new Set(f.bound.map((resource) => resource.offset)).size).toBe(3);
-    for (const [index, uniforms] of [lit(1), lit(3), lit(5)].entries()) expect(f.boundBytes(f.bound[index]!)).toEqual(packGeneratedPbrMaterialUniforms(uniforms));
+    // The three draws share one block of lights, shadows and fog.
+    expect(new Set(f.boundShared.map((resource) => resource.offset)).size).toBe(1);
+    for (const [index, uniforms] of [lit(1), lit(3), lit(5)].entries()) {
+      const packed = packGeneratedPbrMaterialUniforms(uniforms);
+      expect(f.boundBytes(f.bound[index]!)).toEqual(generatedPbrBlockBytes(packed, GENERATED_PBR_OBJECT_BLOCK));
+      expect(f.boundBytes(f.boundShared[index]!)).toEqual(generatedPbrBlockBytes(packed, GENERATED_PBR_SHARED_BLOCK));
+    }
   });
 
   it("writes only changed runs on later frames, equal to a full repack, and still throws for refused values", async () => {
@@ -318,7 +327,9 @@ describe("5.5.1 batched draws on the uniform arena", () => {
       f.device.beginDrawBatch();
       try { for (const [index, model] of models.entries()) f.draw(`d${index}`, lit(model, roughness)); }
       finally { f.device.endDrawBatch(); f.device.endFrame(); }
-      for (const [index, model] of models.entries()) expect(f.boundBytes(f.bound[index]!)).toEqual(packGeneratedPbrMaterialUniforms(lit(model, roughness)));
+      for (const [index, model] of models.entries()) {
+        expect(f.boundBytes(f.bound[index]!)).toEqual(generatedPbrBlockBytes(packGeneratedPbrMaterialUniforms(lit(model, roughness)), GENERATED_PBR_OBJECT_BLOCK));
+      }
     };
     run([1, 2, 3]);
     // Unchanged frame: no arena write at all.

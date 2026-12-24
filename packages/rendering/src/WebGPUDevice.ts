@@ -175,10 +175,11 @@ import { normalizeWebGPUGtaoOptions, normalizeWebGPUSsaoOptions, packWebGPUAoApp
   WEBGPU_AO_MINMAX_HALF_FRAGMENT, WEBGPU_SSAO_FRAGMENT, webgpuSsaoFragment } from "./webgpu/WebGPUAmbientOcclusion";
 import { WEBGPU_LEGACY_CA_FRAGMENT, WEBGPU_LEGACY_FILM_GRAIN_FRAGMENT, packWebGPULegacyCaUniforms, packWebGPULegacyContactShadowUniforms, packWebGPULegacyDofUniforms, packWebGPULegacyFilmGrainUniforms, webgpuLegacyContactShadowFragment, webgpuLegacyDofFragment } from "./webgpu/WebGPULegacyPostStages";
 import { generateProgramImpl, GENERATED_PROGRAM_MARKER } from "./program/ProgramGenerator";
-import { diffUniformSnapshot, recordUniformReads, uniformSnapshotEntry, updateUniformSnapshotEntry, type UniformSnapshot } from "./webgpu/UniformMapSnapshot";
+import { PbrUniformBlocks, type PbrSharedBlock } from "./webgpu/PbrUniformBlocks";
+import { diffUniformSnapshot, numericSequence, recordUniformReads, uniformSnapshotEntry, updateUniformSnapshotEntry, type UniformSnapshot } from "./webgpu/UniformMapSnapshot";
 import { composeWeightedWgslFragment } from "./program/WeightedTransparency.wgsl";
 import { PROGRAM_TRANSPARENCY_FEATURE } from "./program/ProgramFeatures";
-import { createGeneratedPbrProgram, generatedPbrPatchByteRange, packGeneratedPbrMaterialUniforms, patchGeneratedPbrMaterialUniform, validateGeneratedPbrTarget, validateGeneratedPhotometricPacket, type GeneratedPbrProgram } from "./webgpu/GeneratedPbrProgram";
+import { createGeneratedPbrProgram, GENERATED_PBR_SHARED_BINDING, generatedPbrPatchByteRange, packGeneratedPbrMaterialUniforms, patchGeneratedPbrMaterialUniform, splitGeneratedPbrBlocks, validateGeneratedPbrTarget, validateGeneratedPhotometricPacket, type GeneratedPbrProgram } from "./webgpu/GeneratedPbrProgram";
 import { createGeneratedUnlitProgram, packGeneratedUnlitMaterialUniforms, GENERATED_UNLIT_MATERIAL_OFFSETS, type GeneratedUnlitProgram } from "./webgpu/GeneratedUnlitProgram";
 import { assertNativePointQuadSubmission, withNativePointQuadLease, type NativePointQuadSubmission } from "./webgpu/NativePointQuads";
 import { validateNativePointRasterInputs } from "./webgpu/NativePointShader";
@@ -1232,6 +1233,8 @@ class WebGPUShaderProgram implements RenderShaderProgram {
    */
   public portableUniformUnused = false;
   public clampsPackedSunMap: boolean | undefined;
+  /** A generated PBR program compiled with its shared fields in a block of their own: whether a stage reads that block. */
+  public pbrBlocks: { readonly vertex: string; readonly shared: boolean } | undefined;
 
   constructor(
     public readonly id: number,
@@ -1394,6 +1397,9 @@ class WebGPURenderTarget implements RenderTarget {
     }
   }
   public nativeClearColor: readonly [number, number, number, number] = [0, 0, 0, 1];
+  /** Clear colors of extra attachments that differ from `nativeClearColor` in the pending clear, by extra attachment index. */
+  public extraClearColors: (readonly [number, number, number, number] | undefined)[] = [];
+  extraClearColor(index: number): readonly [number, number, number, number] { return this.extraClearColors[index] ?? this.nativeClearColor; }
   /** Native color texture format (allows internal single/dual-channel overrides such as r32float / rg32float). */
   public nativeColorFormat: string | null = null;
   /** Native depth/stencil format; every pipeline drawing into this target must match it. */
@@ -1968,6 +1974,17 @@ export class WebGPUDevice implements RenderDevice {
    * uniforms they were packed from. A slot whose uniforms are unchanged reuses its bytes instead of repacking 8 KB.
    */
   readonly #pbrPackSlots: DrawSlots<GeneratedPbrPackSlot> = new WeakMap();
+  /** The same slots of programs in the two-block layout (`shader.pbrBlocks`). */
+  readonly #pbrBlockSlots: DrawSlots<object> = new WeakMap();
+  readonly #pbrBlocks = new PbrUniformBlocks({
+    bump: (image) => this.bumpSlotImage(image),
+    patched: (image, base, start, end) => {
+      const baseVersion = this.#slotImageVersions.get(base);
+      if (baseVersion !== undefined && start < end) this.#slotImagePatches.set(image, { base, baseVersion, start, end });
+    }
+  });
+  /** The shared block of the generated PBR draw being recorded. */
+  #drawSharedBlock: PbrSharedBlock | null = null;
   /** The same per-slot reuse for fast portable uniform blocks (shadow casters, post and custom portable shaders). */
   readonly #portableSlots: DrawSlots<PortableUniformSlot> = new WeakMap();
   /** Uploaded images a draw of this frame already resolved, with the revision it saw. */
@@ -2060,7 +2077,7 @@ export class WebGPUDevice implements RenderDevice {
   /** The last material bind group per arena range, with the entries it was created from (see `cachedBindGroup`). */
   readonly #bindGroupMemo = new WeakMap<object, { readonly layout: unknown; readonly entries: readonly WebGPUBindGroupEntryLike[]; readonly group: WebGPUBindGroupLike }>();
   /** The attachments of the last batched draw and their pass key (object ids are stable per object). */
-  #batchPassKey: { readonly nativeView: unknown; readonly resolveView: unknown; readonly depthView: unknown; readonly extraColor0: unknown;
+  #batchPassKey: { readonly nativeView: unknown; readonly resolveView: unknown; readonly depthView: unknown; readonly extras: readonly unknown[] | null;
     readonly sampleCount: number; readonly hasDepthStencil: boolean; readonly depthSlice: number | undefined; readonly key: string } | null = null;
   private readonly pendingRenderTargetDisposals = new Set<WebGPURenderTarget>();
   private readonly activeTargetDisposals = new Set<WebGPURenderTarget>();
@@ -3780,7 +3797,9 @@ export class WebGPUDevice implements RenderDevice {
         marker: sources.marker
       });
     }
-    const nativeSources = createNativeShaderSources(sources);
+    const oneBlockSources = createNativeShaderSources(sources);
+    const pbrBlocks = this.#drawBatchingEnabled ? pbrBlockSources(oneBlockSources) : null;
+    const nativeSources = pbrBlocks ? { ...oneBlockSources, ...pbrBlocks } : oneBlockSources;
     const pointFeatures = nativeSources.generatedUnlit?.primitive === "points" && sources.generatedProgram
       ? { alphaMode: sources.generatedProgram.features.alphaMode, vertexColors: sources.generatedProgram.features.vertexColors } : undefined;
     if (nativeSources.uniformLayout === "portable") this.validatePortableResourceLimits(nativeSources.portableBindings ?? []);
@@ -3815,6 +3834,7 @@ export class WebGPUDevice implements RenderDevice {
     if (nativeSources.uniformLayout === "portable") {
       shader.clampsPackedSunMap = [nativeSources.vertex, nativeSources.fragment].some((code) => /\.\s*u_shadowMapPacked\b/.test(code));
     }
+    if (pbrBlocks) shader.pbrBlocks = { vertex: pbrBlocks.vertex, shared: /\bmaterialShared\./.test(pbrBlocks.vertex + pbrBlocks.fragment) };
     shader.projectionOverride = declaresZeroToOneProjectionOverride(nativeSources.vertex);
     this.shaders.add(shader);
     if (nativeSources.weighted) this.#weightedShaders.add(shader);
@@ -5720,7 +5740,7 @@ export class WebGPUDevice implements RenderDevice {
 
   clearRenderTarget(color: readonly [number, number, number, number], attachment?: number): void {
     // Inside a pass group a whole-target clear becomes a load operation of the target's next pass, after the passes recorded before it.
-    const keepBatch = attachment === undefined && this.passGroupBatchActive() && !this.#nativeDofActive && !this.#drawBatchRecording;
+    const keepBatch = (attachment === undefined || (this.activeRenderTarget?.nativeNeedsClear === true && isSsrTarget(this.activeRenderTarget))) && this.passGroupBatchActive() && !this.#nativeDofActive && !this.#drawBatchRecording;
     if (keepBatch) this.assertUsableKeepingDrawBatch();
     else this.assertFrame();
     this.assertOutsideMrtSubmission();
@@ -5743,6 +5763,11 @@ export class WebGPUDevice implements RenderDevice {
       const target = this.requireRenderTarget(this.activeRenderTarget);
       const trackingProof = proof?.phase === "recording" && proof.target === target ? proof : undefined;
       const clearColor = [...color] as [number, number, number, number];
+      if (!proof && target.nativeNeedsClear && isSsrTarget(target) && attachment >= 1 && attachment <= target.nativeExtraColors.length) {
+        // The target's own clear is still to come: that pass clears this attachment to its color too.
+        target.extraClearColors[attachment - 1] = clearColor;
+        return;
+      }
       if (trackingProof &&
           (!trackingProof.normalClear || target.nativeClearColor[3] !== 1 || !target.nativeClearColor.every(Number.isFinite) ||
             target.nativeClearColor.slice(0, 3).some(value => value < 0 || value > 1))) {
@@ -6231,38 +6256,46 @@ export class WebGPUDevice implements RenderDevice {
   getDiagnostics(): RenderDeviceDiagnostics {
     const liveRenderTargets = [...this.renderTargets].filter((target) => !target.disposed);
     // Include converted and expanded instance streams until their native fences retire.
-    const bufferBytes = [...this.buffers].filter((buffer) => !buffer.disposed).reduce((total, buffer) => total + buffer.byteLength, this.vertexConversionBytes);
-    const sampledTextures = [...this.nativeSampledTextures.keys()].filter((texture) => !texture.disposed);
-    let shaderModules = 0, pipelines = this.webgpuPostPipelines.size;
+    let bufferBytes = this.vertexConversionBytes, buffers = this.vertexConversionCount;
+    for (const buffer of this.buffers) if (!buffer.disposed) { buffers += 1; bufferBytes += buffer.byteLength; }
+    let sampledTextures = 0, compressedTextures = 0, compressedTextureBytes = 0, textureFallbacks = 0, fallbackBytes = 0;
+    for (const texture of this.nativeSampledTextures.keys()) {
+      if (texture.disposed) continue;
+      sampledTextures += 1;
+      const fallback = this.nativeCompressedFallbackBytes.get(texture);
+      if (fallback !== undefined) { textureFallbacks += 1; fallbackBytes += fallback; }
+      else if (isCompressedTextureFormat(texture.format)) { compressedTextures += 1; compressedTextureBytes += (this.nativeBudgetedTextures.get(texture) ?? texture).byteLength; }
+    }
+    let shaders = 0, disposedShaders = 0, shaderModules = 0, pipelines = this.webgpuPostPipelines.size;
     for (const shader of this.shaders) {
-      if (shader.disposed) continue;
+      if (shader.disposed) { disposedShaders += 1; continue; }
+      shaders += 1;
       shaderModules += shader.modules.length + shader.atlasVertexModules.size + shader.skinningVertexModules.size + shader.leanUnlitVertexModules.size
         + (shader.nativeColorDefaultModule ? 1 : 0);
       pipelines += shader.renderPipelines.size;
     }
     const fallbackCount = this.nativeFallbackTextures.size;
-    const fallbackBytes = sampledTextures.reduce((total, texture) => total + (this.nativeCompressedFallbackBytes.get(texture) ?? 0), 0);
     // The ledger retains charges for fence-retired allocations until native
     // destruction, including a replacement coexisting with its predecessor.
     const textureBytes = textureBudgetReport(this).textureBytes;
     return {
       ...(!this.disposed && !this.contextLost ? { deviceCapabilities: this.capabilitiesForGeneration(), passSurfaces: this.passSurfaces.snapshot() } : {}),
       drawCalls: this.drawCalls,
-      buffers: [...this.buffers].filter((buffer) => !buffer.disposed).length + this.vertexConversionCount,
-      shaders: [...this.shaders].filter((shader) => !shader.disposed).length,
+      buffers,
+      shaders,
       shaderModules, pipelines,
       renderTargets: liveRenderTargets.length,
       maxRenderTargetSampleCount: Math.max(1, ...liveRenderTargets.map((target) => target.sampleCount)),
-      textures: liveRenderTargets.reduce((total, target) => total + (target.colorTextures?.length ?? 1), 0) + sampledTextures.length + fallbackCount,
+      textures: liveRenderTargets.reduce((total, target) => total + (target.colorTextures?.length ?? 1), 0) + sampledTextures + fallbackCount,
       bufferBytes,
       textureBytes,
       approximateGpuMemoryBytes: bufferBytes + textureBytes,
-      compressedTextures: sampledTextures.filter((texture) => isCompressedTextureFormat(texture.format) && !this.nativeCompressedFallbackBytes.has(texture)).length,
-      compressedTextureBytes: sampledTextures.filter((texture) => isCompressedTextureFormat(texture.format) && !this.nativeCompressedFallbackBytes.has(texture)).reduce((total, texture) => total + (this.nativeBudgetedTextures.get(texture) ?? texture).byteLength, 0),
-      textureFallbacks: sampledTextures.filter((texture) => this.nativeCompressedFallbackBytes.has(texture)).length,
+      compressedTextures,
+      compressedTextureBytes,
+      textureFallbacks,
       textureFallbackBytes: fallbackBytes,
       disposedBuffers: this.disposedBufferCount,
-      disposedShaders: [...this.shaders].filter((shader) => shader.disposed).length,
+      disposedShaders,
       disposedRenderTargets: this.disposedRenderTargets,
       disposedTextures: this.disposedSampledTextures + this.disposedRenderTargetTextures,
       ...spreadGpuTargetInventory(
@@ -10338,7 +10371,7 @@ export class WebGPUDevice implements RenderDevice {
       const key = jointKinds.join(":");
       vertexVariant = `skin:${key}`;
       if (!shader.skinningVertexModules.has(key)) {
-        let source = generated.vertex;
+        let source = shader.pbrBlocks?.vertex ?? generated.vertex;
         for (const [index, kind] of jointKinds.entries()) {
           if (kind === "float") continue;
           const name = index === 0 ? "joints" : "joints1", location = index === 0 ? 5 : 8;
@@ -10666,6 +10699,7 @@ export class WebGPUDevice implements RenderDevice {
       material.push({ binding: resource.textureBinding, visibility: vertexStage(resource.uniform) ? 1 : 2,
         texture: { sampleType: resource.sampleType === "unfilterable-float" ? "unfilterable-float" : "float", viewDimension: resource.dimension } });
     }
+    if (shader.pbrBlocks?.shared) material.push({ binding: GENERATED_PBR_SHARED_BINDING, visibility: 3, buffer: { type: "uniform" } });
     material.sort((a, b) => a.binding - b.binding);
     const groups: (readonly WebGPUBindGroupLayoutEntryLike[])[] = [material, [{ binding: 0, visibility: 3, buffer: { type: "uniform" } }]];
     if (this.#weightedShaders.has(shader)) groups.push(WEIGHTED_DEPTH_GROUP);
@@ -11087,11 +11121,12 @@ export class WebGPUDevice implements RenderDevice {
     const generatedCoverage = identity?.coverage === true;
     const checkMrtShader = Boolean(mrtTarget || generatedCoverage || shader.generatedPbr?.writesDepthCoverage || shader.generatedUnlit?.writesDepthCoverage);
     if (checkMrtShader) checkShaderIdentity();
-    // A guide target is only MRT for the generated material variant. Background,
-    // unlit and transparent pipelines retain just their ordinary color output.
+    // Only the generated material variant writes the guides. Background, unlit and transparent pipelines keep just their
+    // ordinary color output: they declare the guide attachments with nothing written to them, so they record into the
+    // material draws' pass. A pass of their own loaded, stored and resolved every (multisampled) attachment at each change.
     const ssrTarget = isSsrTarget(mrtTarget);
     const writesGuides = shader.generatedPbr?.writesSsrGuides === true || shader.writesSsrGuides;
-    const omitGuides = ssrTarget && !writesGuides;
+    const maskGuides = ssrTarget && !writesGuides;
     if (writesGuides && !ssrTarget) {
       throw new RenderDeviceError("SSR material shader requires its forward guide attachments", "SSR_MATERIAL_TARGET_REQUIRED");
     }
@@ -11300,7 +11335,7 @@ export class WebGPUDevice implements RenderDevice {
     const targetFormats = this.activeRenderTarget
       ? this.activeRenderTarget.depthOnly
         ? EMPTY_COLOR_FORMATS
-        : !omitGuides && this.activeRenderTarget.colorTextures
+        : this.activeRenderTarget.colorTextures
           ? this.activeRenderTarget.colorTextures.map((texture) => webgpuTextureFormat(texture.format))
           : [this.activeRenderTarget.nativeColorFormat ?? webgpuTextureFormat(this.activeRenderTarget.colorTexture.format)]
       : [this.presentationFormat];
@@ -11322,7 +11357,8 @@ export class WebGPUDevice implements RenderDevice {
     const sampleCount = this.activeRenderTarget?.sampleCount ?? 1;
     // A single-sample target (the TAA default) has no sample mask to write: alpha-to-coverage does nothing there, as on
     // WebGL2, while a WebGPU pipeline that enables it is invalid.
-    const state: RenderCommandState = requestedState.alphaToCoverage && sampleCount === 1 ? { ...requestedState, alphaToCoverage: false } : requestedState;
+    const sampledState: RenderCommandState = requestedState.alphaToCoverage && sampleCount === 1 ? { ...requestedState, alphaToCoverage: false } : requestedState;
+    const state: RenderCommandState = maskGuides ? { ...sampledState, colorAttachments: [sampledState.colorAttachments?.[0], ...MASKED_GUIDES] } : sampledState;
     // Generated programs support alpha-to-coverage only when their MASK
     // variant writes coverage to output alpha (`prd04.alphaToCoverage`).
     if ((shader.generatedPbr || shader.generatedUnlit) && state.alphaToCoverage && (shader.generatedPbr ?? shader.generatedUnlit)!.alphaToCoverage !== true) {
@@ -11800,6 +11836,7 @@ export class WebGPUDevice implements RenderDevice {
     if (shader.nativeUniformLayout === "generated-program-ambient-pbr" && !sampledTexture) {
       throw new RenderDeviceError("Generated PBR requires a live base-color map", "TEXTURE_BINDING_MISSING", { binding: "u_baseColorMap" });
     }
+    this.#drawSharedBlock = null;
     const uniformBuffer = shader.nativeUniformLayout === "generated-program-ambient-pbr"
       ? this.createNativeGeneratedAmbientUniformBuffer(command)
       : shader.nativeUniformLayout === "generated-program-pbr"
@@ -11809,6 +11846,7 @@ export class WebGPUDevice implements RenderDevice {
         : morphPacket ? this.createNativeMorphUniformBuffer(command.label, morphPacket.data)
         : usesNativeDrawUniforms(shader.nativeUniformLayout) ? this.createNativeDrawUniformBuffer(command) : null;
     let weightedControls: TransientUniform | undefined;
+    let sharedUniform: TransientUniform | undefined;
     let atlasResources: ReturnType<WebGPUDevice["createNativeAtlasBindings"]> = null;
     let passTimer: WebGPUForwardPassTimer | null = null;
     try {
@@ -11826,12 +11864,15 @@ export class WebGPUDevice implements RenderDevice {
         return;
       }
       if (shader.nativeUniformLayout === "portable" && !portableResources) return;
+      const sharedBlock = this.#drawSharedBlock;
+      if (sharedBlock) { this.#drawSharedBlock = null; sharedUniform = this.#sharedBlockUniform(command.label, sharedBlock); }
       const bindGroup = (uniformBuffer || portableResources) && pipeline.getBindGroupLayout && typeof this.device.createBindGroup === "function"
         ? this.cachedBindGroup({
             label: `${command.label ?? "draw"}-draw-bind-group`,
             layout: this.pipelineGroupLayout(pipeline, 0),
             entries: portableResources?.entries ?? [
               { binding: 0, resource: uniformResource(uniformBuffer!) },
+              ...(sharedUniform ? [{ binding: GENERATED_PBR_SHARED_BINDING, resource: uniformResource(sharedUniform) }] : []),
               ...sampledEntries(generatedTextures),
               ...sampledEntries(generatedUnlitTextures),
               ...(atlasResources?.entries ?? []),
@@ -11947,8 +11988,8 @@ export class WebGPUDevice implements RenderDevice {
             clearValue: activeTarget ? webgpuClearValue(activeTarget.colorTexture.format, activeTarget.nativeClearColor) : this.clearColor,
             loadOp: shouldClear ? "clear" as const : "load" as const,
             storeOp: discardMsaaColor ? "discard" as const : "store" as const
-          }] : []), ...((omitGuides ? [] : activeTarget?.nativeExtraColors.map((color) => ({
-            view: color.multisampleView ?? color.view, ...(color.multisampleView ? { resolveTarget: color.view } : {}), clearValue: webgpuClearValue(color.texture.format, activeTarget.nativeClearColor),
+          }] : []), ...((activeTarget?.nativeExtraColors.map((color, index) => ({
+            view: color.multisampleView ?? color.view, ...(color.multisampleView ? { resolveTarget: color.view } : {}), clearValue: webgpuClearValue(color.texture.format, activeTarget.extraClearColor(index)),
             loadOp: shouldClear ? "clear" as const : "load" as const,
             storeOp: (color.multisampleView && !ssrTarget && !activeTarget.multiPassMsaaHint) ? "discard" as const : "store" as const
           }))) ?? [])],
@@ -11975,13 +12016,12 @@ export class WebGPUDevice implements RenderDevice {
         this.nativeRenderPasses += 1;
       } else {
         const depthSlice = this.activeRenderTarget?.nativeDepthSlice;
-        const extraColors = omitGuides ? undefined : this.activeRenderTarget?.nativeExtraColors;
-        const extraColor0 = extraColors?.length ? (extraColors[0]!.multisampleView ?? extraColors[0]!.view) : null;
+        const extraColors = this.activeRenderTarget?.nativeExtraColors;
         let memo = this.#batchPassKey;
         if (!memo || memo.nativeView !== nativeView || memo.resolveView !== resolveView || memo.depthView !== depthView
-          || memo.extraColor0 !== extraColor0 || memo.sampleCount !== sampleCount || memo.hasDepthStencil !== hasDepthStencil || memo.depthSlice !== depthSlice || (extraColors && extraColors.length > 1)) {
+          || !sameExtraViews(memo.extras, extraColors) || memo.sampleCount !== sampleCount || memo.hasDepthStencil !== hasDepthStencil || memo.depthSlice !== depthSlice) {
           const extraKey = extraColors?.length ? extraColors.map((c) => `${this.bindGroupObjectId(c.multisampleView ?? c.view)}:${this.bindGroupObjectId(c.view)}`).join(",") : "";
-          memo = this.#batchPassKey = { nativeView, resolveView, depthView, extraColor0, sampleCount, hasDepthStencil, depthSlice,
+          memo = this.#batchPassKey = { nativeView, resolveView, depthView, extras: extraColors?.length ? extraColors.flatMap((c) => [c.multisampleView, c.view]) : null, sampleCount, hasDepthStencil, depthSlice,
             key: [nativeView, resolveView, depthView].map(value => this.bindGroupObjectId(value)).join(":")
               + `:${extraKey}:${sampleCount}:${hasDepthStencil ? 1 : 0}:${JSON.stringify(nativeColorSlice(this.activeRenderTarget))}` };
         }
@@ -12038,6 +12078,7 @@ export class WebGPUDevice implements RenderDevice {
           endPass();
           passTimer?.cancel();
           if (weightedControls) this.releaseTransientUniform(weightedControls);
+          if (sharedUniform) this.releaseTransientUniform(sharedUniform);
           if (uniformBuffer) this.releaseTransientUniform(uniformBuffer);
           if (atlasResources) this.releaseTransientUniform(atlasResources.buffer);
           if (portableResources) this.releaseTransientUniform(portableResources.buffer);
@@ -12112,6 +12153,7 @@ export class WebGPUDevice implements RenderDevice {
         const batch = this.#drawBatch!;
         batch.draws += 1;
         if (weightedControls && !(weightedControls instanceof UniformArenaRegion)) batch.releaseUniforms.push(weightedControls);
+        if (sharedUniform && !(sharedUniform instanceof UniformArenaRegion)) batch.releaseUniforms.push(sharedUniform);
         if (uniformBuffer && !(uniformBuffer instanceof UniformArenaRegion)) batch.releaseUniforms.push(uniformBuffer);
         if (atlasResources && !(atlasResources.buffer instanceof UniformArenaRegion)) batch.releaseUniforms.push(atlasResources.buffer);
         if (portableResources && !(portableResources.buffer instanceof UniformArenaRegion)) batch.releaseUniforms.push(portableResources.buffer);
@@ -12149,6 +12191,7 @@ export class WebGPUDevice implements RenderDevice {
       else if (this.activeRenderTarget) this.activeRenderTarget.nativeNeedsClear = false;
       if (encoder) {
         if (weightedControls) this.releaseTransientUniform(weightedControls);
+        if (sharedUniform) this.releaseTransientUniform(sharedUniform);
         if (uniformBuffer) this.releaseTransientUniform(uniformBuffer);
         if (atlasResources) this.releaseTransientUniform(atlasResources.buffer);
         if (portableResources) this.releaseTransientUniform(portableResources.buffer);
@@ -12183,7 +12226,7 @@ export class WebGPUDevice implements RenderDevice {
       try { passTimer?.cancel(); } catch { /* Preserve the original draw error. */ }
       // A batched draw may already be recorded into the open pass: its buffers stay out of the pool until the flush.
       const pending = encoder ? null : this.#drawBatch;
-      for (const buffer of [weightedControls, uniformBuffer, atlasResources?.buffer, portableResources?.buffer]) {
+      for (const buffer of [weightedControls, sharedUniform, uniformBuffer, atlasResources?.buffer, portableResources?.buffer]) {
         if (!buffer) continue;
         if (pending) { if (!pending.releaseUniforms.includes(buffer)) pending.releaseUniforms.push(buffer); }
         else this.releaseTransientUniform(buffer);
@@ -12277,6 +12320,7 @@ export class WebGPUDevice implements RenderDevice {
     // A depth-only target clears through its depth attachment alone.
     if (!target.nativeNeedsClear || (!drawView && !(target.depthOnly && target.nativeDepthView)) || !this.device.createCommandEncoder) return;
     const clearColor = [...target.nativeClearColor] as [number, number, number, number];
+    const extraClearColors = [...target.extraClearColors];
     const proof = this.#nativeDofActive?.phase === "recording" && this.#nativeDofActive.target === target ? this.#nativeDofActive : undefined;
     const clearBatchable = this.passGroupBatchActive() && !proof && !this.#drawBatchRecording && !this.#drawBatchDrawActive;
     const assertCurrent = (): void => {
@@ -12298,8 +12342,8 @@ export class WebGPUDevice implements RenderDevice {
         clearValue: webgpuClearValue(target.colorTexture.format, clearColor),
         loadOp: "clear" as const,
         storeOp: "store" as const
-      }] : []), ...target.nativeExtraColors.map((color) => ({ view: color.multisampleView ?? color.view,
-        ...(color.multisampleView ? { resolveTarget: color.view } : {}), clearValue: webgpuClearValue(color.texture.format, clearColor),
+      }] : []), ...target.nativeExtraColors.map((color, index) => ({ view: color.multisampleView ?? color.view,
+        ...(color.multisampleView ? { resolveTarget: color.view } : {}), clearValue: webgpuClearValue(color.texture.format, extraClearColors[index] ?? clearColor),
         loadOp: "clear" as const, storeOp: "store" as const }))],
       ...(target.nativeDepthView
         ? {
@@ -13984,7 +14028,8 @@ fn fs_mipmap_blit(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
   }
 
   private createNativeGeneratedPbrUniformBuffer(command: DrawCommand): TransientUniform {
-    const program = command.shader ? this.requireShader(command.shader).generatedPbr : undefined;
+    const shader = command.shader ? this.requireShader(command.shader) : undefined;
+    const program = shader?.generatedPbr;
     // Copy the uniform map only when this draw adds the transmission viewport to it.
     let uniforms: NonNullable<DrawCommand["uniforms"]> = command.uniforms ?? new Map();
     if (program?.transmission) {
@@ -13992,9 +14037,26 @@ fn fs_mipmap_blit(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
       copy.set("u_webgpuTransmissionViewport", this.normalizedTransmissionViewport());
       uniforms = copy;
     }
-    const data = this.packGeneratedPbrForSlot(command.shader ? this.requireShader(command.shader) : undefined, uniforms,
+    if (shader?.pbrBlocks) {
+      const list = this.frameToken && !uniforms.has("u_puddleNoise") ? drawSlotList(this.#pbrBlockSlots, shader, command.vertexBuffer, command.firstIndex ?? 0, this.frameToken) : null;
+      const ordinal = list ? list.next++ : 0;
+      const kept = list !== null && ordinal < GENERATED_PBR_PACK_SLOTS;
+      const { bytes, shared } = this.#pbrBlocks.pack(kept ? list.slots : [], kept ? ordinal : 0, this.frameToken ?? {}, uniforms, Boolean(program?.packedLoopColor));
+      this.#drawSharedBlock = shader.pbrBlocks.shared ? shared : null;
+      return this.acquireTransientUniform(`${command.label ?? "draw"}-generated-pbr-material`, bytes);
+    }
+    const data = this.packGeneratedPbrForSlot(shader, uniforms,
       Boolean(program?.packedLoopColor), Boolean(program?.photometricProfile), command.vertexBuffer, command.firstIndex ?? 0);
     return this.acquireTransientUniform(`${command.label ?? "draw"}-generated-pbr-material`, data);
+  }
+
+  /** The uniform range of a shared block: one arena range per frame for every draw that uses it, or a buffer of the draw's own. */
+  #sharedBlockUniform(label: string | undefined, block: PbrSharedBlock): TransientUniform {
+    const arena = this.#uniformArena, frame = this.frameToken, range = block.range;
+    if (this.#arenaDraw && range && range.arena === arena && range.frame === frame) return range.region as UniformArenaRegion<WebGPUBufferLike>;
+    const uniform = this.acquireTransientUniform(`${label ?? "draw"}-generated-pbr-shared`, block.bytes);
+    if (uniform instanceof UniformArenaRegion && this.#uniformArena && frame) block.range = { arena: this.#uniformArena, frame, region: uniform };
+    return uniform;
   }
 
   /**
@@ -14027,7 +14089,8 @@ fn fs_mipmap_blit(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
         let start = bytes.byteLength, end = 0;
         for (const index of differing) {
           const { name, length } = uniformSnapshotEntry(slot.snapshot, index);
-          if (!patchGeneratedPbrMaterialUniform(bytes, name, uniforms.get(name), length, photometricProfile)) { patched = false; break; }
+          if (!patchGeneratedPbrMaterialUniform(bytes, name, uniforms.get(name), length, photometricProfile,
+            name === "u_lightCount" ? numericSequence(uniforms.get("u_lightData"))?.length : 0)) { patched = false; break; }
           const range = generatedPbrPatchByteRange(name, length);
           if (range) { start = Math.min(start, range[0]); end = Math.max(end, range[1]); }
           else { start = 0; end = bytes.byteLength; }
@@ -14533,6 +14596,7 @@ fn fs_mipmap_blit(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
     // Phase 1 freeze: clears are native-load-op state only (no CPU shadow).
     this.activeRenderTarget.nativeNeedsClear = true;
     this.activeRenderTarget.nativeClearColor = color;
+    if (this.activeRenderTarget.extraClearColors.length) this.activeRenderTarget.extraClearColors = [];
   }
 
   private indicesFor(command: DrawCommand): readonly number[] {
@@ -15096,6 +15160,14 @@ export function createNativeShaderSources(sources: ShaderSources) {
   return sources.wgslOutputHook ? { ...native, fragment: applyOutputWgsl(native.fragment, sources.wgslOutputHook) } : native;
 }
 
+/** The stages of a generated PBR program with the shared fields in a block of their own (`splitGeneratedPbrBlocks`), or null for any other program. */
+function pbrBlockSources(sources: ReturnType<typeof createNativeShaderSources>): { readonly vertex: string; readonly fragment: string } | null {
+  // A photometric packet is checked against the light rows as one unit.
+  if (sources.uniformLayout !== "generated-program-pbr" || !sources.generatedPbr || sources.generatedPbr.photometricProfile) return null;
+  const vertex = splitGeneratedPbrBlocks(sources.vertex), fragment = splitGeneratedPbrBlocks(sources.fragment);
+  return vertex !== null && fragment !== null ? { vertex, fragment } : null;
+}
+
 function resolveNativeShaderSources(sources: ShaderSources): {
   readonly vertex: string;
   readonly fragment: string;
@@ -15562,6 +15634,15 @@ interface NativeDofPassArgs {
 
 /** A draw's uniform block: a pooled buffer of its own, or a range of the frame's uniform arena. */
 type TransientUniform = WebGPUBufferLike | UniformArenaRegion<WebGPUBufferLike>;
+
+/** The guide attachments of a draw that writes none of them. */
+const MASKED_GUIDES: NonNullable<RenderCommandState["colorAttachments"]> = Object.freeze([1, 2].map(() => Object.freeze({ blendMode: "opaque" as const, colorWrite: [false, false, false, false] as const })));
+
+/** Whether a remembered pass key was built for these extra color attachments. */
+function sameExtraViews(views: readonly unknown[] | null, colors: readonly WebGPUColorAttachment[] | undefined): boolean {
+  if (!views || !colors?.length) return !views && !colors?.length;
+  return views.length === colors.length * 2 && colors.every((color, index) => views[index * 2] === color.multisampleView && views[index * 2 + 1] === color.view);
+}
 
 /** An arena range (stable per offset and size across frames) as a bind-group memo key; pooled buffers are shared, so none. */
 function arenaMemoKey(uniform: TransientUniform | null | undefined): object | undefined {

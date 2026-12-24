@@ -67,22 +67,29 @@ export function recordUniformReads<V, R>(uniforms: ReadonlyMap<string, V>, read:
   const recorder = new RecordingUniformMap(uniforms);
   const result = read(recorder);
   if (recorder.iterated) return { result, snapshot: null };
-  const names = [...recorder.reads.keys()];
+  return { result, snapshot: snapshotUniforms(uniforms, [...recorder.reads.keys()], (name) => !recorder.reads.get(name)) };
+}
+
+/**
+ * A snapshot of `names` in `uniforms`; `presenceOnly` marks names of which only the presence matters. Null when a value
+ * cannot be copied.
+ */
+export function snapshotUniforms(uniforms: ReadonlyMap<string, unknown>, names: readonly string[], presenceOnly: (name: string) => boolean = () => false): UniformSnapshot | null {
   const kinds = new Int32Array(names.length), starts = new Int32Array(names.length);
   const refs: unknown[] = new Array(names.length);
   let total = 0;
   for (let index = 0; index < names.length; index += 1) {
     const name = names[index]!;
-    if (!recorder.reads.get(name)) { kinds[index] = HAS_ONLY; refs[index] = uniforms.has(name); continue; }
+    if (presenceOnly(name)) { kinds[index] = HAS_ONLY; refs[index] = uniforms.has(name); continue; }
     const value = uniforms.get(name);
     if (typeof value === "number") { kinds[index] = NUMBER; starts[index] = total; total += 1; continue; }
     const sequence = numericSequence(value);
     if (sequence) {
-      for (let i = 0; i < sequence.length; i += 1) if (typeof sequence[i] !== "number") return { result, snapshot: null };
+      for (let i = 0; i < sequence.length; i += 1) if (typeof sequence[i] !== "number") return null;
       kinds[index] = sequence.length; starts[index] = total; total += sequence.length;
       continue;
     }
-    if (ArrayBuffer.isView(value)) return { result, snapshot: null };
+    if (ArrayBuffer.isView(value)) return null;
     kinds[index] = REFERENCE; refs[index] = value;
   }
   const numbers = new Float64Array(total);
@@ -109,7 +116,7 @@ export function recordUniformReads<V, R>(uniforms: ReadonlyMap<string, V>, read:
       exactF32[index] = allExact;
     }
   }
-  return { result, snapshot: { names, kinds, starts, numbers, f32, f32Bits, exactF32, refs, order: null } };
+  return { names, kinds, starts, numbers, f32, f32Bits, exactF32, refs, order: null };
 }
 
 /** True when `value` equals what the snapshot holds for entry `index`. */
@@ -188,6 +195,12 @@ export function diffUniformSnapshot(snapshot: UniformSnapshot, uniforms: Readonl
   return differing;
 }
 
+/** True when every read name of `uniforms` has the value the snapshot holds. */
+export function matchesUniformSnapshot(snapshot: UniformSnapshot, uniforms: ReadonlyMap<string, unknown>): boolean {
+  for (let index = 0; index < snapshot.names.length; index += 1) if (!entryMatches(snapshot, index, uniforms)) return false;
+  return true;
+}
+
 const ascending = (a: number, b: number): number => a - b;
 
 /** Keep the map's name order when every read name has the presence it was read with, so only values can differ later. */
@@ -243,5 +256,71 @@ export function updateUniformSnapshotEntry(snapshot: UniformSnapshot, index: num
     if (allExact && (!Number.isFinite(v) || !Object.is(snapshot.f32[start + i]!, v))) allExact = 0;
   }
   snapshot.exactF32[index] = allExact;
+  return true;
+}
+
+/** A copy of `snapshot` that can be updated on its own. */
+export function cloneUniformSnapshot(snapshot: UniformSnapshot): UniformSnapshot {
+  const f32 = snapshot.f32.slice();
+  return { names: snapshot.names, kinds: snapshot.kinds, starts: snapshot.starts, numbers: snapshot.numbers.slice(), f32,
+    f32Bits: new Uint32Array(f32.buffer), exactF32: snapshot.exactF32.slice(), refs: snapshot.refs.slice(), order: null };
+}
+
+/** The part of `snapshot` whose names pass `keep`. */
+export function filterUniformSnapshot(snapshot: UniformSnapshot, keep: (name: string) => boolean): UniformSnapshot {
+  const at = snapshot.names.flatMap((name, index) => keep(name) ? [index] : []);
+  return { ...snapshot, names: at.map((index) => snapshot.names[index]!), kinds: Int32Array.from(at, (index) => snapshot.kinds[index]!),
+    starts: Int32Array.from(at, (index) => snapshot.starts[index]!), exactF32: Uint8Array.from(at, (index) => snapshot.exactF32[index]!),
+    refs: at.map((index) => snapshot.refs[index]), order: null };
+}
+
+/** Which entry of two snapshots each name of a draw's uniform map is, in the map's order (-1: neither reads it). */
+export interface UniformPairOrder { readonly names: readonly string[]; readonly own: Int32Array; readonly shared: Int32Array }
+
+/**
+ * The order of `uniforms` for a pair of snapshots, or null while some name has another presence than the snapshot read:
+ * with an order, a map of exactly these names can differ from either snapshot in values only.
+ */
+export function uniformPairOrder(own: UniformSnapshot, shared: UniformSnapshot, uniforms: ReadonlyMap<string, unknown>): UniformPairOrder | null {
+  const entries = [own, shared].map((snapshot) => {
+    const at = new Map<string, number>();
+    for (const [index, name] of snapshot.names.entries()) {
+      const read = snapshot.kinds[index] === HAS_ONLY ? snapshot.refs[index] === true : snapshot.kinds[index] !== REFERENCE || snapshot.refs[index] !== undefined;
+      if (read !== uniforms.has(name)) return null;
+      at.set(name, index);
+    }
+    return at;
+  });
+  const [a, b] = entries;
+  if (!a || !b) return null;
+  const names = [...uniforms.keys()];
+  return { names, own: Int32Array.from(names, (name) => a.get(name) ?? -1), shared: Int32Array.from(names, (name) => b.get(name) ?? -1) };
+}
+
+/** Result of `diffUniformPair`: the differing entries of the draw's own snapshot (null: none, false: too many), and whether every shared value matches. */
+export interface UniformPairDiff { own: number[] | null | false; sharedMatches: boolean }
+
+/** Compare a map with two snapshots in one walk; false when the map does not have exactly the names of `order`. */
+export function diffUniformPair(order: UniformPairOrder, own: UniformSnapshot, shared: UniformSnapshot, uniforms: ReadonlyMap<string, unknown>, limit: number, out: UniformPairDiff): boolean {
+  const names = order.names, ownAt = order.own, sharedAt = order.shared, kinds = own.kinds, refs = own.refs, sharedKinds = shared.kinds, sharedRefs = shared.refs;
+  if (names.length !== uniforms.size) return false;
+  let differing: number[] | null = null, sharedMatches = true, at = 0;
+  for (const [name, value] of uniforms) {
+    if (name !== names[at]) return false;
+    const index = ownAt[at]!;
+    if (index >= 0) {
+      const kind = kinds[index]!;
+      if (kind !== HAS_ONLY && !(kind === REFERENCE ? value === refs[index] : valueMatches(own, index, kind, value))) (differing ??= []).push(index);
+    } else if (sharedMatches) {
+      const entry = sharedAt[at]!;
+      if (entry >= 0) {
+        const kind = sharedKinds[entry]!;
+        if (!(kind === REFERENCE ? value === sharedRefs[entry] : valueMatches(shared, entry, kind, value))) sharedMatches = false;
+      }
+    }
+    at += 1;
+  }
+  out.own = differing !== null && differing.length > limit ? false : differing;
+  out.sharedMatches = sharedMatches;
   return true;
 }

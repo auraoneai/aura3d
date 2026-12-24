@@ -297,6 +297,68 @@ const materialStruct = (contact: boolean): string => `struct GeneratedPbrMateria
 const MATERIAL_STRUCT = materialStruct(false);
 const CONTACT_MATERIAL_STRUCT = materialStruct(true);
 
+/**
+ * The device's two-block form of the material struct. Lights, cascades, shadow receivers and fog are the same for most
+ * draws of a view and change every frame the camera moves; in the one block above they made every draw rewrite and upload
+ * all of its bytes. `splitGeneratedPbrBlocks` moves them to a block of their own (group 0, `GENERATED_PBR_SHARED_BINDING`)
+ * that draws with equal values share, so a still object uploads nothing. The contact fields stay last, as above.
+ */
+const SHARED_FIELDS: ReadonlySet<string> = new Set(["ambientIrradiance", "hemiSky", "hemiGround", "hemiDirection", "lightSH", "sh", "lights",
+  "shadowMatrix", "shadowSamples", "localShadowMatrices", "localShadowReceivers", "localShadowRects", "localShadowScales", "localShadowParams",
+  "localShadowTexel", "localShadowPcss", "pointShadowPositionRange", "pointShadowParams", "pointShadowTexel", "pointShadowMatrices", "pointShadowRects",
+  "pointShadowSamples", "spotShadowPositionRange", "spotShadowDirectionAngle", "spotShadowParams", "spotShadowTexel", "spotShadowMatrix",
+  "spotShadowSamples", "fogColor", "fogParams", "clusterGrid", ...PRD07_FOG_WGSL_FIELDS.map(({ name }) => name), "logDepthView", "csmFar", "csmStart",
+  "csmRadius", "csmNormal", "csmDepth", "csmMatrices", "envOrientation", "scenePrevious", "csmFar2", "csmStart2", "csmNormal2", "csmRadius2",
+  "csmMatrices2", "contactLayout", "contactSlots"]);
+export const GENERATED_PBR_SHARED_BINDING = 200;
+/** Uniforms that only fields of the shared block read, and those it reads only while `u_fogMode` is present. */
+const SHARED_UNIFORMS: readonly string[] = ["u_ambientIrradiance", "u_hemiSky", "u_hemiGround", "u_hemiDirection", "u_lightSH", "u_envSH", "u_lightData",
+  "u_shadowMapMatrix", "u_shadowPcfSamples", "u_shadowPcss", "u_localShadowMatrices", "u_localShadowReceivers", "u_localShadowRects", "u_localShadowTexelScale",
+  "u_localShadowParams", "u_localShadowAtlasTexel", "u_localShadowPcss", "u_pointShadowLightPosition", "u_pointShadowRange", "u_pointShadowMapEnabled",
+  "u_pointShadowStrength", "u_pointShadowBias", "u_pointShadowSlopeBias", "u_pointShadowTexelSize", "u_pointShadowPcfSampleCount", "u_pointShadowFaceMatrices",
+  "u_pointShadowFaceRects", "u_pointShadowPcfSamples", "u_spotShadowLightPosition", "u_spotShadowRange", "u_spotShadowLightDirection", "u_spotShadowCone",
+  "u_spotShadowMapEnabled", "u_spotShadowStrength", "u_spotShadowBias", "u_spotShadowSlopeBias", "u_spotShadowTexelSize", "u_spotShadowPcfSampleCount",
+  "u_spotShadowMatrix", "u_spotShadowPcfSamples", "u_fogColor", "u_fogSelection", "u_fogRange", "u_fogDensity", "u_fogHeightFalloff", "u_clusterGridSize",
+  "u_clusterViewportSize", "u_a3dLogDepthView", "u_csmFar", "u_csmStart", "u_csmRadius", "u_csmNormal", "u_csmDepth", "u_csmMatrices", "u_envOrientation",
+  "u_scenePrevious", "u_csmFar2", "u_csmStart2", "u_csmNormal2", "u_csmRadius2", "u_csmMatrices2", "u_contactShadowMaskLayout", "u_contactShadowLightSlots",
+  "u_fogMode"];
+const SHARED_FOG_UNIFORMS: readonly string[] = ["u_fogVolumes", "u_fogNoise", "u_fogNoiseOffset", "u_fogA", "u_fogB", "u_fogAbsorption", "u_fogNear", "u_fogFar",
+  "u_cameraPosition", "u_sunDirection", "u_sunColor"];
+const SHARED_FOG_ALL = [...SHARED_UNIFORMS, ...SHARED_FOG_UNIFORMS];
+/** The uniforms the shared block of a draw is packed from. */
+export const generatedPbrSharedUniforms = (uniforms: ReadonlyMap<string, unknown>): readonly string[] => uniforms.has("u_fogMode") ? SHARED_FOG_ALL : SHARED_UNIFORMS;
+const SHARED_UNIFORM_SET: ReadonlySet<string> = new Set(SHARED_FOG_ALL);
+export const isGeneratedPbrSharedUniform = (name: string): boolean => SHARED_UNIFORM_SET.has(name);
+
+/** One of the two blocks: its size, and per field where it starts in the block and in the one-block layout. */
+export interface GeneratedPbrBlock { readonly size: number; readonly offsets: ReadonlyMap<string, number>; readonly runs: readonly (readonly [from: number, to: number, bytes: number])[] }
+function materialBlock(shared: boolean): GeneratedPbrBlock {
+  const layout = deriveShaderDataLayout({ kind: "struct", fields: MATERIAL_FIELDS.filter(({ name }) => SHARED_FIELDS.has(name) === shared).map(({ name, type }) => ({ name, type })) }, "wgsl-uniform");
+  return { size: layout.size, offsets: new Map(layout.members!.map(({ name, offset }) => [name, offset])),
+    runs: layout.members!.map(({ name, offset, layout: member }) => [GENERATED_PBR_MATERIAL_OFFSETS[name]!, offset, member.size] as const) };
+}
+export const GENERATED_PBR_OBJECT_BLOCK = materialBlock(false);
+export const GENERATED_PBR_SHARED_BLOCK = materialBlock(true);
+
+/** The bytes of one block of a packed one-block image. */
+export function generatedPbrBlockBytes(packed: Uint8Array, block: GeneratedPbrBlock): Uint8Array {
+  const bytes = new Uint8Array(block.size);
+  for (const [from, to, length] of block.runs) bytes.set(packed.subarray(from, from + length), to);
+  return bytes;
+}
+
+/** `source` with the shared fields in their own uniform block, or null when it does not declare the material struct as generated. */
+export function splitGeneratedPbrBlocks(source: string): string | null {
+  const contact = source.includes(CONTACT_MATERIAL_STRUCT);
+  const struct = contact ? CONTACT_MATERIAL_STRUCT : MATERIAL_STRUCT;
+  if (!source.includes(struct)) return null;
+  const fields = (shared: boolean): string => MATERIAL_FIELDS.filter(({ name }) => SHARED_FIELDS.has(name) === shared && (contact || !CONTACT_MATERIAL_FIELDS.has(name)))
+    .map(({ name, wgsl }) => `  ${name}: ${wgsl},`).join("\n");
+  return source.replace(struct, () => `struct GeneratedPbrMaterial {\n${fields(false)}\n};\n@group(0) @binding(0) var<uniform> material: GeneratedPbrMaterial;
+struct GeneratedPbrShared {\n${fields(true)}\n};\n@group(0) @binding(${GENERATED_PBR_SHARED_BINDING}) var<uniform> materialShared: GeneratedPbrShared;`)
+    .replace(/\bmaterial\s*\.\s*(\w+)/g, (whole, field: string) => SHARED_FIELDS.has(field) ? `materialShared.${field}` : whole);
+}
+
 /** `prd04.instanceColorTarget` (shaders/chunks/instance_color_target.glsl.ts; named here to keep this module free of Material imports). */
 const INSTANCE_COLOR_TARGET_FEATURE = "prd04.instanceColorTarget";
 function unsupported(field: string, detail: string): never {
@@ -2183,6 +2245,7 @@ const GENERATED_PBR_DIRECT_UNIFORMS: ReadonlyMap<string, { readonly field: strin
   ["u_baseColor", { field: "baseColor", component: 0, length: 4 }],
   ["u_emissiveColor", { field: "emissive", component: 0, length: 3 }],
   ["u_emissiveStrength", { field: "emissive", component: 3, length: -1 }],
+  ["u_metallic", { field: "surface", component: 0, length: -1 }],
   ["u_roughness", { field: "surface", component: 1, length: -1 }],
   ["u_environmentColor", { field: "ambient", component: 0, length: 3 }],
   ["u_environmentIntensity", { field: "ambient", component: 3, length: -1 }],
@@ -2206,9 +2269,11 @@ const GENERATED_PBR_DIRECT_UNIFORMS: ReadonlyMap<string, { readonly field: strin
   ["u_localShadowParams", { field: "localShadowParams", component: 0, length: 4 }],
   ["u_localShadowPcss", { field: "localShadowPcss", component: 0, length: 48 }],
   ["u_spotShadowLightPosition", { field: "spotShadowPositionRange", component: 0, length: 3 }],
+  ["u_spotShadowLightDirection", { field: "spotShadowDirectionAngle", component: 0, length: 3 }],
   ["u_spotShadowRange", { field: "spotShadowPositionRange", component: 3, length: -1 }],
   ["u_spotShadowMatrix", { field: "spotShadowMatrix", component: 0, length: 16 }],
   ["u_pointShadowLightPosition", { field: "pointShadowPositionRange", component: 0, length: 3 }],
+  ["u_pointShadowRange", { field: "pointShadowPositionRange", component: 3, length: -1 }],
   ["u_pointShadowFaceMatrices", { field: "pointShadowMatrices", component: 0, length: 96 }],
   ["u_pointShadowFaceRects", { field: "pointShadowRects", component: 0, length: 24 }],
   ["u_windDirStrength", { field: "windDirStrength", component: 0, length: 4 }],
@@ -2228,7 +2293,10 @@ const GENERATED_PBR_DIRECT_UNIFORMS: ReadonlyMap<string, { readonly field: strin
   ["u_csmMatrices2", { field: "csmMatrices2", component: 0, length: 64 }],
   // Classic fog and environment intensities that day/night and weather animate.
   ["u_fogColor", { field: "fogColor", component: 0, length: 3 }],
+  // A camera-relative fog (Drift and Deliver) moves its range every frame.
+  ["u_fogRange", { field: "fogParams", component: 0, length: 2 }],
   ["u_fogDensity", { field: "fogParams", component: 2, length: -1 }],
+  ["u_fogHeightFalloff", { field: "fogParams", component: 3, length: -1 }],
   ["u_envDiffuseIntensity", { field: "probe", component: 2, length: -1 }],
   ["u_envSpecularIntensity", { field: "probe", component: 3, length: -1 }],
   ["u_environmentMapIntensity", { field: "envMap", component: 0, length: -1 }],
@@ -2240,22 +2308,36 @@ const GENERATED_PBR_DIRECT_UNIFORMS: ReadonlyMap<string, { readonly field: strin
   // Read only through the prd07.fog fields (only while u_fogMode is present), like u_cameraPosition below.
   ["u_fogA", { field: "prd07FogA", component: 0, length: 4 }],
   ["u_fogB", { field: "prd07FogB", component: 0, length: 4 }],
+  ["u_fogNear", { field: "prd07FogRange", component: 0, length: -1 }],
+  ["u_fogFar", { field: "prd07FogRange", component: 1, length: -1 }],
+  ["u_fogAbsorption", { field: "prd07FogAbsorption", component: 0, length: 3 }],
+  ["u_sunDirection", { field: "prd07FogSunDirection", component: 0, length: 3 }],
+  ["u_sunColor", { field: "prd07FogSunColor", component: 0, length: 3 }],
+  ["u_scenePrevious", { field: "scenePrevious", component: 0, length: 16 }],
+  ["u_a3dLogDepthView", { field: "logDepthView", component: 0, length: 16 }],
+  ["u_envOrientation", { field: "envOrientation", component: 0, length: 16 }],
+  ["u_contactShadowMaskViewport", { field: "contactShadow", component: 1, length: 2 }],
   ["u_wetness", { field: "wetness", component: 0, length: -1 }],
   ["u_rainRipples", { field: "wetness", component: 2, length: -1 }],
   ["u_snowCover", { field: "wetness", component: 3, length: -1 }],
   // Read only through the prd07.fog fields, as a vec3 (only while u_fogMode is present).
   ["u_cameraPosition", { field: "prd07FogCamera", component: 0, length: 3 }],
+  // Checked against the light rows by `patchGeneratedPbrMaterialUniform`.
+  ["u_lightCount", { field: "direct", component: 0, length: -1 }],
   // Rows of vec4 from the start of `lights`; the photometric packet also validates them, so not with a profile.
   ["u_lightData", { field: "lights", component: 0, length: 0 }]
 ]);
+
+/** Where a field starts: in the one-block layout, or in `block` (undefined when the other block has it). */
+const fieldOffset = (field: string, block: GeneratedPbrBlock | undefined): number | undefined => block ? block.offsets.get(field) : GENERATED_PBR_MATERIAL_OFFSETS[field];
 
 /**
  * The byte range `[start, end)` of the material block that `patchGeneratedPbrMaterialUniform` writes for `name` with
  * `length` values (-1: a number), or null when `name` is not a direct uniform. Bytes outside it are left as they were.
  */
-export function generatedPbrPatchByteRange(name: string, length: number): readonly [number, number] | null {
+export function generatedPbrPatchByteRange(name: string, length: number, block?: GeneratedPbrBlock): readonly [number, number] | null {
   const direct = GENERATED_PBR_DIRECT_UNIFORMS.get(name);
-  const offset = direct ? GENERATED_PBR_MATERIAL_OFFSETS[direct.field] : undefined;
+  const offset = direct ? fieldOffset(direct.field, block) : undefined;
   if (!direct || offset === undefined || !Number.isSafeInteger(length) || length < -1) return null;
   const start = offset + direct.component * 4;
   return [start, start + Math.max(1, length) * 4];
@@ -2267,12 +2349,14 @@ export function generatedPbrPatchByteRange(name: string, length: number): readon
  * when the uniform is not a direct one or the value is not one the packer would accept with the same layout; the bytes
  * may then be partly rewritten and must be packed again.
  */
-export function patchGeneratedPbrMaterialUniform(bytes: Uint8Array, name: string, value: unknown, previousLength: number, photometricProfile: boolean): boolean {
-  if (name === "u_shadowPcss") return patchShadowPcss(bytes, value, previousLength);
+export function patchGeneratedPbrMaterialUniform(bytes: Uint8Array, name: string, value: unknown, previousLength: number, photometricProfile: boolean, lightDataLength = 0, block?: GeneratedPbrBlock): boolean {
+  if (name === "u_shadowPcss") return patchShadowPcss(bytes, value, previousLength, block);
+  // The packer's own checks on the count: a whole number of at most 16 lights that the light rows hold.
+  if (name === "u_lightCount" && !(Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 16 && lightDataLength >= (value as number) * 24)) return false;
   const direct = GENERATED_PBR_DIRECT_UNIFORMS.get(name);
-  if (!direct || (photometricProfile && name === "u_lightData")) return false;
-  const offset = GENERATED_PBR_MATERIAL_OFFSETS[direct.field];
-  if (offset === undefined || bytes.byteLength !== GENERATED_PBR_MATERIAL_LAYOUT.size || bytes.byteOffset % 4 !== 0) return false;
+  if (!direct || (photometricProfile && (name === "u_lightData" || name === "u_lightCount"))) return false;
+  const offset = fieldOffset(direct.field, block);
+  if (offset === undefined || bytes.byteLength !== (block ?? GENERATED_PBR_MATERIAL_LAYOUT).size || bytes.byteOffset % 4 !== 0) return false;
   const f32 = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength >> 2);
   const at = (offset >> 2) + direct.component;
   if (direct.length === -1) {
@@ -2298,14 +2382,14 @@ export function patchGeneratedPbrMaterialUniform(bytes: Uint8Array, name: string
  * `packGeneratedPbrMaterialUniforms`). Only a value that enables PCSS (x > 0) is patched: with x <= 0 those w components
  * come from `u_shadowPcfSamples`, so the draw is packed again.
  */
-function patchShadowPcss(bytes: Uint8Array, value: unknown, previousLength: number): boolean {
-  if (previousLength !== 4 || bytes.byteLength !== GENERATED_PBR_MATERIAL_LAYOUT.size || bytes.byteOffset % 4 !== 0) return false;
+function patchShadowPcss(bytes: Uint8Array, value: unknown, previousLength: number, block?: GeneratedPbrBlock): boolean {
+  if (previousLength !== 4 || bytes.byteLength !== (block ?? GENERATED_PBR_MATERIAL_LAYOUT).size || bytes.byteOffset % 4 !== 0) return false;
   if (!Array.isArray(value) && (!ArrayBuffer.isView(value) || value instanceof DataView)) return false;
   const pcss = value as ArrayLike<unknown>;
   if (pcss.length !== 4 || !allFinite(pcss)) return false;
   const [radiusPerDepth, minRadius, cap, quality] = [pcss[0] as number, pcss[1] as number, pcss[2] as number, pcss[3] as number];
   if (!(radiusPerDepth > 0)) return false;
-  const texelAt = GENERATED_PBR_MATERIAL_OFFSETS.localShadowTexel, samplesAt = GENERATED_PBR_MATERIAL_OFFSETS.shadowSamples;
+  const texelAt = fieldOffset("localShadowTexel", block), samplesAt = fieldOffset("shadowSamples", block);
   if (texelAt === undefined || samplesAt === undefined) return false;
   const f32 = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength >> 2);
   f32[(texelAt >> 2) + 2] = radiusPerDepth;
