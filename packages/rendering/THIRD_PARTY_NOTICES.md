@@ -292,7 +292,7 @@ Projects:
 - **IanCadle/ultra-elements** (https://github.com/IanCadle/ultra-elements), MIT
   - Copyright (c) 2026 Humpalumps
 
-## Visual, shader, physics, world and directing systems (Aura3D 6.5.2)
+## Visual, shader, physics, world and directing systems (Aura3D 6.5.3)
 
 ### Temporal/Spatial Upscaling & Real-Time Denoising (Package 1)
 
@@ -759,7 +759,7 @@ Projects:
 - **lovisdotio/low-sun** (https://github.com/lovisdotio/low-sun), MIT
   - Copyright (c) 2026 Lovis Odin
 
-## Browser engine pillars (Aura3D 6.5.2)
+## Browser engine pillars (Aura3D 6.5.3)
 
 ### Pillar 1 — Browser Nanite (Virtual Geometry Meshlets, Cluster DAG & Hi-Z)
 

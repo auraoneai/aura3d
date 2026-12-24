@@ -4,6 +4,22 @@ Version: 6.5.2
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
 
+## 6.5.3 (2026-12-24)
+
+A patch release for new projects and debugging: every `create-aura3d` template starts again. No API changes incompatibly. Upgrade notes: [Upgrading to 6.5.3](docs/migration/6.1.md#upgrading-to-653).
+
+### Fixed
+
+- **Diagnostics overlay:** an app that opens the overlay starts again, on WebGL2 and WebGPU. While shaders compiled, a long list of waiting draws cut later sections out of the overlay's report, and the app stopped with "Cannot read properties of undefined (reading 'exposure')" and an empty canvas. The `racing-starter`, `asset-inspector`, `animation-channel`, `episode-builder` and `prompt-animation-channel` templates were affected. Seen in 6.4.2, 6.5.1 and 6.5.2.
+- **`app.diagnostics().renderer`** keeps every section while shaders compile.
+- **Toon materials on WebGPU:** `AnimationToonMaterial` draws meshes that have no vertex colours. The `animation-studio` template was black there.
+- **Label occlusion:** `occlusionPolicy` on a label works. It was documented but had no effect.
+- **`cinematic-scene` template:** screenshots taken by automated browsers show the lit scene instead of a black frame.
+
+### Building and tools
+
+- The release checks now scaffold and build every template and start it on WebGL2 and WebGPU.
+
 ## 6.5.2 (2026-12-23)
 
 A patch release that fixes missing effects, freezes and black frames. No API changes incompatibly. Some pictures change: see [Upgrading to 6.5.2](docs/migration/6.1.md#upgrading-to-652).
