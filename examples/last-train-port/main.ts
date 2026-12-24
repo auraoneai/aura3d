@@ -668,9 +668,8 @@ async function boot(): Promise<void> {
   const world = buildWorld(data, LOOK, { probes: USE_PROBES, deferTier1 });
   mark("scene built");
   $("loading-status").textContent = "Loading tram and stations…";
-  /* Lab flags: WebGL2 by default; ?backend=auto selects WebGPU. Same picture on both, but WebGPU ran at a median 0.91x of the WebGL2
-     frame rate over 10 alternating pairs (Apple M6, 2026-12-23), under the 0.92x a game needs to default to it. */
-  const lab = labAppOptions(readLabFlags(), { createWorker: labRenderWorker });
+  // WebGPU by default: it draws 1.02 times the WebGL2 frames here (real GPU, 2026-12-24); WebGL2 is the fallback and ?backend=webgl2 opts out.
+  const lab = labAppOptions(readLabFlags(), { backend: "auto", createWorker: labRenderWorker });
   app = createAuraApp(canvas, {
     autoStart: false, resize: false, pixelRatio: DPR,
     ...(lab.renderer ? { renderer: lab.renderer } : {}),

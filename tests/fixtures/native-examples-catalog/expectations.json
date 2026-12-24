@@ -3522,7 +3522,7 @@
       },
       "source": {
         "path": "apps/showcase-roadster-rush/src/main.ts",
-        "sha256": "82ae5ff5a71332c8460128c3f5342165ca13fa45822e10f2fd7387d821f3e3d4"
+        "sha256": "827318ac0f76e9fd0347ab6815c83d06b2da1a4f996e5c88822be6e8cee8b3d4"
       },
       "sourceDependencies": [
         {
@@ -3601,7 +3601,7 @@
       },
       "source": {
         "path": "apps/showcase-teleoperator/src/main.ts",
-        "sha256": "f3075703c35631c08d6f324a1c12a3f5d41c7a24fd79525bed3ec06acf89e35f"
+        "sha256": "05545f7b4cf16c47e6298a04a905d7dc05eb46ee649de02cda4cf2cb9b22e3f3"
       },
       "sourceDependencies": [
         {
@@ -4075,7 +4075,7 @@
       },
       "source": {
         "path": "examples/last-train-port/main.ts",
-        "sha256": "94f715911be46bb85bdee1eb83e9077a197940f3200378a4ceb2d144c2cc6971"
+        "sha256": "b583807d1d20de46c81a641a588249b0c2c06d40c683ed653891840d340f2e93"
       },
       "sourceDependencies": [
         {
@@ -4180,7 +4180,7 @@
         },
         {
           "path": "examples/last-train-port/main.ts",
-          "sha256": "94f715911be46bb85bdee1eb83e9077a197940f3200378a4ceb2d144c2cc6971"
+          "sha256": "b583807d1d20de46c81a641a588249b0c2c06d40c683ed653891840d340f2e93"
         },
         {
           "path": "examples/last-train-port/world.ts",
@@ -4980,7 +4980,7 @@
       },
       "source": {
         "path": "examples/silt-and-signal-port/main.ts",
-        "sha256": "c3c70c072d85090128fc83815d4bb6a565cd3b770c3931ec987ca15fab38e54a"
+        "sha256": "1dcbb17497843479f7e2be7ce03eb8ae9fa645e0f8ec6939ff580c2e6762ea3a"
       },
       "sourceDependencies": [
         {
@@ -5076,7 +5076,7 @@
         },
         {
           "path": "examples/silt-and-signal-port/main.ts",
-          "sha256": "c3c70c072d85090128fc83815d4bb6a565cd3b770c3931ec987ca15fab38e54a"
+          "sha256": "1dcbb17497843479f7e2be7ce03eb8ae9fa645e0f8ec6939ff580c2e6762ea3a"
         },
         {
           "path": "apps/showcase-port-shared/diag.ts",
@@ -5275,7 +5275,7 @@
       },
       "source": {
         "path": "examples/splat-rush-port/main.ts",
-        "sha256": "46e4cb674d5d82e864143441c4dcfd3907abc903148db90be31ffa5ea781c1af"
+        "sha256": "68e6c56f04f672315b609d1bdaa54fe0722713e7cc5c0316276a1ec9da6027cb"
       },
       "sourceDependencies": [
         {
@@ -5371,7 +5371,7 @@
       "sourceDependencies": [
         {
           "path": "examples/splat-rush-port/main.ts",
-          "sha256": "46e4cb674d5d82e864143441c4dcfd3907abc903148db90be31ffa5ea781c1af"
+          "sha256": "68e6c56f04f672315b609d1bdaa54fe0722713e7cc5c0316276a1ec9da6027cb"
         },
         {
           "path": "examples/splat-rush-port/sim.ts",
@@ -5457,7 +5457,7 @@
       },
       "source": {
         "path": "examples/strange-orbit-port/main.ts",
-        "sha256": "656905442905651f936b9c3e005ab652856f4bfd554b9b6be863d3d4fa40dde7"
+        "sha256": "0266d447243fba8df7bb9802ceb21000130908458da29bb8cdd02935cd25847a"
       },
       "sourceDependencies": [
         {
@@ -5549,7 +5549,7 @@
       "sourceDependencies": [
         {
           "path": "examples/strange-orbit-port/main.ts",
-          "sha256": "656905442905651f936b9c3e005ab652856f4bfd554b9b6be863d3d4fa40dde7"
+          "sha256": "0266d447243fba8df7bb9802ceb21000130908458da29bb8cdd02935cd25847a"
         },
         {
           "path": "examples/strange-orbit-port/world.ts",
@@ -6134,7 +6134,7 @@
       },
       "source": {
         "path": "apps/showcase-aura-diamond-3d/src/main.ts",
-        "sha256": "33e16802559510adeae4a7384340265ae288a8f12f796919dbc228dceed6298c"
+        "sha256": "ac62a5c91bb60c87209cc8480c0767b7fffe2de4aa9df1c5707760a34825a233"
       },
       "sourceDependencies": [
         {

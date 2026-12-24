@@ -4,6 +4,37 @@ Version: 6.5.3
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
 
+## Unreleased (6.6.0)
+
+### Added
+
+- `createGame({ warmUp })` holds play, `ready()` and the page's ready flag until your own warm-up ends. `createAuraApp` gains `routeReadyAfter`.
+- `app.effects.decal` takes a `texture` (asset or URL), `fadeOut` and `fade`. Labels take `occlusionPolicy: "dim" | "hide"`. Both worked before but were missing from the types.
+- New projects build with Vite 8: a template needs a 125 MB Node heap instead of 1.4 to 1.7 GB. They need Node 20.19+ or 22.12+; Vite 7 still works. On Vite 8, `auraDecodersPlugin` puts a one-page app's startup code in one file; `groupStartup: false` turns that off.
+- `@aura3d/assets` has a Backblaze B2 storage adapter, and `@aura3d/debug` can report to Sentry through `SENTRY_DSN`.
+
+### Speed
+
+- **WebGPU does less work per draw:** opaque shadow casters draw in one pass, moving a node no longer scans the scene for sky and fog, and layouts, pipelines and textures are looked up less often. Against WebGL2, Roadster Rush went from 0.81 to 0.98 of the drawn frames, Strange Orbit from 0.83 to 0.97 and Aura Diamond from 0.86 to 0.98 (Apple M6 Mac).
+- **Rendering in a worker** draws more frames: Ramayan 40 a second instead of 33, Bunker Zero 33 instead of 28, Cross Hop 47 instead of 39. Five of ten games now reach 97% of the page's frame rate. It stays opt-in.
+
+### Fixed
+
+- `installSafetyNet` judges only frames that were drawn. It could read the canvas before a draw, see black and reload a healthy game at lower quality.
+- `UnlitMaterial` meshes and lines draw in a low-level `Renderer` on WebGPU. They were skipped.
+
+### Templates
+
+- **Falling blocks** is playable: the first piece moves and rotates, and the board is drawn at its real size. **Game slice** too: the player moves, jumps and collects pickups.
+- The character-controller hero is 1.62 m tall, characters in the three animation templates stand on the ground, and the asset inspector shows assets at their real size.
+- Templates report `data-aura3d-ready` only once a complete frame is on screen.
+
+### Games
+
+- Roadster Rush, Aura Diamond, Patrol Wing, Teleoperator, Last Train and Tidebound default to WebGPU. Heatsink (port) and Ninja Runner default to WebGL2, where they draw more frames.
+- Tidebound starts on WebGPU with Chrome's frame cap off. Roadster Rush no longer shows an empty screen after loading on WebGL2, and Glint Courier no longer starts with pieces missing.
+- Soundglass (not on the site yet): readable title, the engine's audio, and it builds on its own.
+
 ## 6.5.3 (2026-12-24)
 
 A patch release: every `create-aura3d` template starts again, and motion blur on WebGPU costs less than half as much. No API changes incompatibly. Upgrade notes: [Upgrading to 6.5.3](docs/migration/6.1.md#upgrading-to-653).
@@ -84,7 +115,7 @@ A patch release that fixes missing effects, freezes and black frames. No API cha
 - Aura Hoops: no white flash during camera swings at Rucker, the chase camera no longer passes through floodlight masts, and jams leave spray tags that fade over 20 seconds.
 - Slingshot Siege: physics steps cost less in crowded levels.
 - Veer Wonder World: Home Nook and Moonlit Nursery use disc lights again.
-- Every game runs on both backends, and each now defaults to the one that drew more frames for it on a real GPU.
+- Every game runs on both backends, and most default to the one that drew more frames for them on a real GPU. (Corrected 2026-12-24: five ported games stayed on WebGPU, which drew 0.83 to 0.90 times the WebGL2 frames for them. Fixed in the next release.)
 
 ## 6.5.1 (2026-12-23)
 

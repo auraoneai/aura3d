@@ -773,7 +773,8 @@ async function boot(): Promise<void> {
   });
   const look = chapterLook(config.chapter);
   const inked = config.look === "inked";
-  // W-8 lab flags (?backend=, ?gamut=p3). WebGPU by default (backend "auto", WebGL2 fallback kept; real-GPU check 2026-11-08 after WebGPU perf round 2: same frame, >= 0.9x WebGL2 fps); ?backend=webgl2 opts out.
+  // W-8 lab flags (?backend=, ?gamut=p3).
+  // WebGPU by default: it draws 1.10 times the WebGL2 frames here (real GPU, 2026-12-24); WebGL2 is the fallback and ?backend=webgl2 opts out.
   const lab = labAppOptions(readLabFlags(), { backend: "auto", createWorker: labRenderWorker });
   const warmLut = createGradingLut("cinema-warm");
   app = createAuraApp(canvas, {

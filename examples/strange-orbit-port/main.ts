@@ -702,8 +702,8 @@ async function boot(): Promise<void> {
   loadingBar.set(0.08, "Building the course");
   const world = buildWorld({ vehicle: config.vehicle, rider: config.rider, quality: config.quality, ghost: config.mode === "trial", reducedMotion: config.reducedMotion, look: config.look });
   // `?worker=1` renders in the worker the showcase route registers (labRenderWorker); main-thread fallback kept.
-  // WebGL2 by default: WebGPU drew 0.83 times its frames here (real GPU, 2026-12-23), under the 0.92 rule. ?backend=webgpu tries it.
-  const lab = labAppOptions(parseLabFlags(typeof location !== "undefined" ? location.search : undefined), { createWorker: labRenderWorker });
+  // WebGPU by default: it draws 0.97 times the WebGL2 frames here (real GPU, 2026-12-24); WebGL2 is the fallback and ?backend=webgl2 opts out.
+  const lab = labAppOptions(parseLabFlags(typeof location !== "undefined" ? location.search : undefined), { backend: "auto", createWorker: labRenderWorker });
   const gradingLut = config.look === "gouache" ? createGradingLut("cinema-warm", 16) : null;
   app = createAuraApp(canvas, {
     autoStart: false,

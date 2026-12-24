@@ -19,8 +19,9 @@ All numbers: one Apple M6 Mac, uncapped frame time, medians of alternating runs.
 
 ## WebGPU
 
-- **WebGPU draws fewer frames than WebGL2 in some games**, mostly the racing and runner games with many draws (0.8 to 0.9 times). They
-  default to WebGL2 until it reaches 0.92.
+- **Five games still draw fewer than 0.92 of their WebGL2 frames on WebGPU:** Splat Turf 0.91, Ninja Runner 0.91, Aura FC 0.90, Drift and
+  Deliver 0.89, Heatsink port 0.85. They default to WebGL2. What is left is spread thin; the largest single item is uploading uniforms,
+  about 0.3 ms a frame in Drift.
 - **Aura Hoops drew an all-white WebGPU canvas once** on 6.5.1. 106 cold starts under stress were clean and two suspected causes are ruled
   out. Closed unless it is seen again.
 

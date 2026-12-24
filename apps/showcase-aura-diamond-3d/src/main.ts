@@ -447,8 +447,8 @@ function boot(): void {
   }
   let auraApp: ReturnType<typeof createAuraApp>;
   const labFlags = readLabFlags();
-  // WebGL2 by default: WebGPU ran at 0.76x of its frame rate (median of 3 pairs, 2026-12-23). ?backend=webgpu tries it.
-  const lab = labAppOptions(labFlags, { createWorker: createWorkerRendererWorker });
+  // WebGPU by default: it draws 0.98 times the WebGL2 frames here (real GPU, 2026-12-24); WebGL2 is the fallback and ?backend=webgl2 opts out.
+  const lab = labAppOptions(labFlags, { backend: "auto", createWorker: createWorkerRendererWorker });
   try {
     const bootPlan = lookPlan(bootPark, sceneCtx.variant, sceneCtx.tier, sceneCtx.skyMode);
     const bootLut = parkLutFor(bootPark);

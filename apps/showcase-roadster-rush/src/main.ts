@@ -1089,8 +1089,8 @@ function paintBootProgress(fraction: number): void {
  * and `?gamut=p3` (output), and `?worker=1` (worker rendering; the game loop stays on the main thread, fallback kept).
  */
 function labRendererAndOutput(): Pick<ReturnType<typeof labAppOptions>, "renderer" | "output"> & { worker?: { fallback: "main-thread"; createWorker: () => Worker } } {
-  // WebGL2 by default: WebGPU drew 0.81 times its frames here (real GPU, 2026-12-23), under the 0.92 rule. ?backend=webgpu tries it.
-  const { renderer, output, worker } = labAppOptions(readLabFlags(), { createWorker: createWorkerRendererWorker });
+  // WebGPU by default: it draws 0.98 times the WebGL2 frames here (real GPU, 2026-12-24); WebGL2 is the fallback and ?backend=webgl2 opts out.
+  const { renderer, output, worker } = labAppOptions(readLabFlags(), { backend: "auto", createWorker: createWorkerRendererWorker });
   return { ...(renderer ? { renderer } : {}), ...(output ? { output } : {}), ...(worker ? { worker } : {}) };
 }
 
