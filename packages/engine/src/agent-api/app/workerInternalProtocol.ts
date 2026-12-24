@@ -46,7 +46,13 @@ export type WorkerRequest =
   | Exclude<AuraWorkerRequest, { type: "init" | "patch" }>
   /** `app`: the page's app options, mounted by the worker's app. `pageUrl`: for renderer switches in its query and relative asset URLs. */
   | (InitRequest & { readonly app?: WorkerAppOptions; readonly pageUrl?: string })
-  | { readonly type: "patch"; readonly id: number; readonly ops: readonly WorkerNodePatchOp[] };
+  | {
+      readonly type: "patch"; readonly id: number; readonly ops: readonly WorkerNodePatchOp[];
+      /** A paused app ran `step()`: draw these seconds, up to this app time in milliseconds, in the next display callback. */
+      readonly step?: WorkerPageStep;
+    };
+
+export interface WorkerPageStep { readonly deltaSeconds: number; readonly time: number }
 
 export interface WorkerFrameResult extends AuraWorkerFrameResult {
   /** `app.info` of the worker's app after this frame. */

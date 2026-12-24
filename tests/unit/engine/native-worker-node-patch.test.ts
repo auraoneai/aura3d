@@ -299,13 +299,84 @@ describe("worker app node patches, host frames and picking (K1-K3)", () => {
     await flush();
     await flush();
     expect(f.mounted.nodes!.require("mover").position).toEqual([3, 0, 0]);
-    // Three steps, at most two worker frames (one in flight, the rest coalesced).
-    const frames = f.host.sent.filter((message) => message.type === "frame").length;
-    expect(frames).toBeGreaterThanOrEqual(1);
-    expect(frames).toBeLessThanOrEqual(2);
+    // Three steps, at most three worker frames, and no step's time is lost or drawn twice.
+    const steps = (f.host.sent as { type: string; step?: { deltaSeconds: number; time: number } }[]).filter((message) => message.step).map((message) => message.step!);
+    expect(steps.length).toBeGreaterThanOrEqual(1);
+    expect(steps.reduce((sum, step) => sum + step.deltaSeconds, 0)).toBeCloseTo(0.3);
+    expect(f.render).toHaveBeenCalled();
+    expect(f.render.mock.calls.length).toBeLessThanOrEqual(3);
+    expect(f.render.mock.calls.at(-1)![0]).toBeCloseTo(300);
     expect(app.evidence()).toBeTruthy();
     await app.disposeAsync();
     await f.stop();
+  });
+
+  describe("a game that steps itself", () => {
+    const setup = async () => {
+      const f = workerFixture();
+      const waiting = new Map<number, (time: number) => void>();
+      let id = 0;
+      const app = createAuraApp(f.canvas as unknown as HTMLCanvasElement, { scene: boxScene(), autoStart: false, worker: { createWorker: f.createWorker } });
+      await app.readyStrict();
+      vi.stubGlobal("requestAnimationFrame", (callback: (time: number) => void) => { waiting.set(++id, callback); return id; });
+      vi.stubGlobal("cancelAnimationFrame", (handle: number) => { waiting.delete(handle); });
+      const refresh = async () => { const due = [...waiting.values()]; waiting.clear(); for (const callback of due) callback(0); await flush(); };
+      f.render.mockClear();
+      return { f, app, refresh, waiting, done: async () => { await app.disposeAsync(); await f.stop(); } };
+    };
+
+    it("is drawn in the worker's display callback, with all changes and all the time of its steps", async () => {
+      const { f, app, refresh, done } = await setup();
+      app.nodes.require("mover").setPosition(1, 0, 0);
+      app.step(0.1);
+      app.step(0.1);
+      app.nodes.require("mover").setPosition(2, 0, 0);
+      app.step(0.1);
+      await flush();
+      expect(f.render).not.toHaveBeenCalled();
+      await refresh();
+      expect(f.render).toHaveBeenCalledTimes(1);
+      expect(f.render.mock.calls[0]![0]).toBeCloseTo(300);
+      expect(f.mounted.nodes!.require("mover").position).toEqual([2, 0, 0]);
+      expect(app.runtime.time).toBeCloseTo(0.3);
+      await refresh();
+      expect(f.render).toHaveBeenCalledTimes(1); // nothing more to draw
+      app.step(0); // unchanged, and still one frame
+      await flush();
+      await refresh();
+      expect(f.render).toHaveBeenCalledTimes(2);
+      await done();
+    });
+
+    it("draws earlier steps before a stepAsync() that follows them", async () => {
+      const { f, app, done } = await setup();
+      app.step(0.25);
+      await app.stepAsync(0.5);
+      expect(f.render.mock.calls.map(([time]) => Math.round(time))).toEqual([250, 750]);
+      expect(app.runtime.time).toBeCloseTo(0.75);
+      await done();
+    });
+
+    it("is drawn after a scene swap, never during it, and in a hidden page without display callbacks", async () => {
+      const { f, app, refresh, waiting, done } = await setup();
+      app.step(0.1);
+      const before = f.mounted.scene;
+      app.setScene(boxScene());
+      await vi.waitFor(async () => { await refresh(); expect(f.render.mock.calls.at(-1)?.[0]).toBeCloseTo(100); });
+      await app.readyStrict();
+      expect(f.mounted.scene).not.toBe(before);
+      app.step(0.1);
+      await flush();
+      await refresh();
+      expect(f.render.mock.calls.at(-1)![0]).toBeCloseTo(200);
+      f.render.mockClear();
+      app.step(0.1);
+      await flush();
+      expect(waiting.size).toBe(1);
+      await vi.waitFor(() => expect(f.render).toHaveBeenCalledTimes(1));
+      expect(waiting.size).toBe(0);
+      await done();
+    });
   });
 
   it("holds a frame back while an earlier one waits on a slow GPU, and never when frames are quick or the device changed", async () => {
