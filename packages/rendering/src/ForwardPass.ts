@@ -761,6 +761,15 @@ function forwardPassLightsProvidersSafe(flags: QrFlags, sharedPrototypesVerified
     && passLightsExtraPrototypesUnchanged();
 }
 
+/** Cheap per-draw test: a callback, or a material class of the caller's own. */
+function mayRunCallerCode(item: RenderItem): boolean {
+  if (item.onBeforeRender || item.onAfterRender || Object.getPrototypeOf(item) !== Object.prototype) return true;
+  const input = item.material;
+  if (!input) return false;
+  if (input instanceof MaterialInstance && Object.getPrototypeOf(input) !== MaterialInstance.prototype) return true;
+  return !PASS_LIGHTS_MATERIAL_PROTOTYPES.has(Object.getPrototypeOf(input instanceof MaterialInstance ? input.baseMaterial : input));
+}
+
 function passLightsParticipantSafe(item: RenderItem, memo: ReplayProofMemo): boolean {
   if (item.onBeforeRender || item.gpuStreams || !replayBuiltinObject(item, Object.prototype, memo) || !replayGeometrySafe(item.geometry, true, memo)) return false;
   const input = item.material;
@@ -2711,10 +2720,10 @@ export class ForwardPass extends BaseRenderPass {
     if (item.onBeforeRender || !this.allDrawsSoFarCallbackFree || !forwardBuiltinParticipantSafeMemo(item, this.passReplayMemo)) {
       this.allDrawsSoFarCallbackFree = false;
     }
-    const plainParticipant = !item.onBeforeRender && passLightsParticipantSafe(item, this.passReplayMemo);
-    if (!plainParticipant || passFeatureKey.tainted) passFeatureKey.owner = undefined;
-    passFeatureKey.tainted = !plainParticipant || item.onAfterRender !== undefined;
-    if (!this.passLightsStable || !plainParticipant) {
+    const runsCallerCode = mayRunCallerCode(item);
+    if (runsCallerCode || passFeatureKey.tainted) passFeatureKey.owner = undefined;
+    passFeatureKey.tainted = runsCallerCode;
+    if (item.onBeforeRender || !this.passLightsStable || !passLightsParticipantSafe(item, this.passReplayMemo)) {
       this.passLightsStable = false;
       this.photometricPassVerified = false;
       this.generatedCascadeMemo = undefined;

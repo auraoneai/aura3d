@@ -3535,6 +3535,12 @@ export class WebGPUDevice implements RenderDevice {
     // Any other submission must reach the queue after the draws already recorded in an open batch.
     this.resourceInterop.beforeSubmit = () => { if (!this.#drawBatchRecording) this.flushDrawBatch(); };
     if (this.#drawBatchingEnabled) registerNativeDrawAccess(this, { device, handle: (buffer) => nativeBufferHandle(this.requireBuffer(buffer)),
+      drawable: (target) => {
+        const owned = this.requireRenderTarget(target);
+        return this.frameActive && this.activeRenderTarget === owned && owned.sampleCount === 1 && !owned.nativeExtraColors.length && owned.nativeDepthSlice === undefined
+          && !!owned.nativeView && !!owned.nativeDepthView && !!owned.depthTexture && !this.hasNativeSurfaceViewOverride(target);
+      },
+      lease: (target) => this.#leaseSurface(this.requireRenderTarget(target)),
       counted: (draws) => { this.drawCalls += draws; this.nativeDrawSubmissions += draws; } });
     // A compare/clear change alone is not reversed-depth support: the shadow,
     // shader and post paths must all use the same encoding first.
@@ -4891,6 +4897,10 @@ export class WebGPUDevice implements RenderDevice {
     if (owned.colorTexture.format !== "rgba16f" && owned.colorTexture.format !== "rgba32f") {
       throw new RenderDeviceError("Deferred surface requires an HDR color target", "WEBGPU_DEFERRED_SURFACE_UNAVAILABLE");
     }
+    return this.#leaseSurface(owned);
+  }
+
+  #leaseSurface(owned: WebGPURenderTarget): WebGPUNativeDeferredSurface {
     if (!owned.nativeTexture || !owned.nativeView || !owned.nativeDepthTexture || !owned.nativeDepthView
       || (owned.sampleCount > 1 && (!owned.nativeMultisampleTexture || !owned.nativeMultisampleView))) {
       throw new RenderDeviceError("Deferred surface requires native color and depth attachments", "WEBGPU_DEFERRED_SURFACE_UNAVAILABLE");

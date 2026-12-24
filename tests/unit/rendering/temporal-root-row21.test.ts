@@ -370,8 +370,8 @@ describe("row 21: per-object velocity for every geometry kind", () => {
       const matrices = history.prepare(id(), [0.25, -0.5], 2, id());
       const result = renderObjectMotion(device, library, targets[0]!, targets[1]!, [history.prepareItem(item(3, 2))], { matrices, jitterClip: [0.25, -0.5] }, 8, 8);
       expect(result.velocityDraws).toBe(1);
-      // Only the camera-only background keeps a material.
-      expect(result.materials).toHaveLength(1);
+      // Neither the background nor a rigid draw builds a material.
+      expect(result.materials).toHaveLength(0);
       const command = device.drawCommands.at(-1)!;
       expect(command.label).toBe("object-motion:r");
       expect([command.indexCount ?? command.vertexCount, command.renderState?.cullMode, command.renderState?.depthWrite]).toEqual([3, "none", true]);

@@ -5,7 +5,7 @@ import { ShaderLibrary } from "../../../packages/rendering/src/ShaderLibraryCore
 import { VelocityHistory } from "../../../packages/rendering/src/forward/Velocity";
 import { OBJECT_MOTION_SHADER, renderObjectMotion } from "../../../packages/rendering/src/renderer/ObjectMotionPass";
 import { WebGPUDevice, type WebGPUDeviceLike } from "../../../packages/rendering/src/WebGPUDevice";
-import { RIGID_MOTION_FLOATS, RIGID_MOTION_LAYOUT } from "../../../packages/rendering/src/webgpu/ObjectMotionDirect";
+import { RIGID_DRAW_FLOATS, RIGID_DRAW_LAYOUT } from "../../../packages/rendering/src/webgpu/RigidDraws";
 
 const id = () => Float32Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 const translate = (x: number, y = 0): Float32Array => { const m = id(); m[12] = x; m[13] = y; return m; };
@@ -81,14 +81,18 @@ describe("rigid object motion on WebGPU", () => {
     expect(motion[0]!.draws.map(({ offset, count, instances }) => [offset, count, instances])).toEqual([[0, 3, 1], [256, 3, 2], [512, 3, 1]]);
     // None, current plus previous, and current instance matrices.
     expect(motion[0]!.draws.map(({ pipeline }) => pipeline.vertex.buffers!.length)).toEqual([1, 3, 2]);
-    const uploads = writes.filter((write) => write.label === "aura3d-rigid-motion");
+    // Every moving instance's matrices, this frame's then the previous frame's, go up in one write.
+    const matrices = writes.filter((write) => write.label === "aura3d-rigid-draws-instances");
+    expect(matrices).toHaveLength(1);
+    expect(Array.from(matrices[0]!.data)).toEqual([translate(0, 1), translate(4, 1), translate(0, 0), translate(4, 0)].flatMap((matrix) => Array.from(matrix)));
+    const uploads = writes.filter((write) => write.label === "aura3d-rigid-draws");
     expect(uploads).toHaveLength(1);
-    const block = (draw: number, at: number, size: number) => Array.from(uploads[0]!.data.slice(draw * RIGID_MOTION_FLOATS + at, draw * RIGID_MOTION_FLOATS + at + size));
-    expect(uploads[0]!.data).toHaveLength(3 * RIGID_MOTION_FLOATS);
-    expect(block(0, RIGID_MOTION_LAYOUT.raster + 12, 2)).toEqual([1.25, 1.5]);
-    expect(block(0, RIGID_MOTION_LAYOUT.previous + 12, 2)).toEqual([0, 2]);
-    expect(block(0, RIGID_MOTION_LAYOUT.jitter, 3)).toEqual([0.25, -0.5, 1]);
-    expect(block(1, RIGID_MOTION_LAYOUT.geometry, 16)).toEqual(Array.from(id()));
+    const block = (draw: number, at: number, size: number) => Array.from(uploads[0]!.data.slice(draw * RIGID_DRAW_FLOATS + at, draw * RIGID_DRAW_FLOATS + at + size));
+    expect(uploads[0]!.data).toHaveLength(3 * RIGID_DRAW_FLOATS);
+    expect(block(0, RIGID_DRAW_LAYOUT.raster + 12, 2)).toEqual([1.25, 1.5]);
+    expect(block(0, RIGID_DRAW_LAYOUT.previous + 12, 2)).toEqual([0, 2]);
+    expect(block(0, RIGID_DRAW_LAYOUT.jitter, 3)).toEqual([0.25, -0.5, 1]);
+    expect(block(1, RIGID_DRAW_LAYOUT.geometry, 16)).toEqual(Array.from(id()));
     expect(device.getDiagnostics().drawCalls - before).toBe(4);
     device.endFrame();
     device.dispose();
@@ -98,7 +102,7 @@ describe("rigid object motion on WebGPU", () => {
     const { device, passes, writes } = await fixture(false);
     expect(frame(device, [0.25, -0.5]).velocityDraws).toBe(3);
     expect(passes.some((pass) => pass.label === "object-motion-velocity")).toBe(false);
-    expect(writes.some((write) => write.label === "aura3d-rigid-motion")).toBe(false);
+    expect(writes.some((write) => write.label === "aura3d-rigid-draws")).toBe(false);
     expect(passes.flatMap((pass) => pass.draws)).toHaveLength(4);
     device.endFrame();
     device.dispose();

@@ -18,6 +18,7 @@ import { Sampler } from "../Sampler";
 import { invertMat4, multiplyMat4, type Mat4 } from "@aura3d/scene";
 import type { RenderItem } from "../ForwardPass";
 import { DepthPass, type DepthPassOptions } from "../DepthPass";
+import { drawRigidCameraDepth } from "./RigidCameraDepth";
 import { FULLSCREEN_TRIANGLE_FORMAT } from "../VertexFormat";
 import { clearContactShadowMaskTexture, createContactShadowMaskTarget, setContactShadowMask } from "../forward/contactShadowMaskStore";
 import type { DepthConvention } from "../DepthConvention";
@@ -375,7 +376,7 @@ export class ContactShadowPass extends BaseRenderPass {
   private lastTraceViewProjection: Float32Array | null = null;
   private lastTraceTemporal = false;
   private triBuffer: RenderBuffer | null = null;
-  private depthPass: DepthPass | null = null;
+  private rendersDepth = false;
   private lastMask: Texture | null = null;
   private lastDepthSource: "scene" | "self" | "none" = "none";
   private executed = false;
@@ -396,15 +397,14 @@ export class ContactShadowPass extends BaseRenderPass {
    */
   configure(input: ContactShadowPassInput): void {
     this.input = input;
-    if (!input.sceneDepth?.available && input.casters?.length) {
-      this.depthPass = new DepthPass({
-        casters: input.casters,
-        viewProjectionMatrix: cameraViewProjection(input.camera),
-        ...(input.depthPassOptions ?? {}),
-      });
-    } else {
-      this.depthPass = null;
-    }
+    this.rendersDepth = !input.sceneDepth?.available && Boolean(input.casters?.length);
+  }
+
+  /** The camera depth of `casters`: on WebGPU the rigid ones in one direct pass, everything else through `DepthPass`. */
+  private drawCameraDepth(device: RenderDevice, target: RenderTarget, casters: readonly RenderItem[], viewProjection: Mat4, width: number, height: number): void {
+    const options = this.input.depthPassOptions ?? {};
+    const rest = options.depthVariantFeatures?.length ? casters : drawRigidCameraDepth(device, target, casters, viewProjection, options.depthConvention);
+    if (rest.length > 0) new DepthPass({ casters: rest, viewProjectionMatrix: viewProjection, ...options }).execute({ device, width, height });
   }
 
   /**
@@ -583,11 +583,11 @@ export class ContactShadowPass extends BaseRenderPass {
       if (this.input.sceneDepth?.available && this.input.sceneDepth.texture) {
         depthTex = this.input.sceneDepth.texture;
         this.lastDepthSource = "scene";
-      } else if (this.depthPass) {
+      } else if (this.rendersDepth) {
         this.ownDepth = this.target(device, this.ownDepth, w, h, true);
         device.setRenderTarget(this.ownDepth);
         device.clear([0, 0, 0, 0]);
-        this.depthPass.execute({ device, width: w, height: h });
+        this.drawCameraDepth(device, this.ownDepth, this.input.casters!, viewProjection, w, h);
         depthTex = this.ownDepth.depthTexture ?? null;
         this.lastDepthSource = "self";
       }
