@@ -8044,17 +8044,17 @@ export class Renderer {
       const light = lights[i]!;
       scratch.push(light.kind, light.castsShadow === true, (light as { readonly localShadowSlot?: unknown }).localShadowSlot !== undefined);
     }
-    // Above the direct capacity the tiles decide what the programs read; these are all they depend on.
-    if (lights.length > FORWARD_DIRECT_LIGHT_CAPACITY || this.clusteredLighting?.enabled) scratch.push(
-      this.width, this.height, cameraViewProjection !== undefined, lights.some((light) => light.kind !== "directional" && light.range > 0),
-      lights.some((light) => light.photometricProfile !== undefined), ...Object.values(this.clusteredLighting ?? {}));
+    if (lights.length > FORWARD_DIRECT_LIGHT_CAPACITY || this.clusteredLighting?.enabled) scratch.push(this.clusteredLighting?.enabled, this.width, this.height, cameraViewProjection !== undefined,
+      lights.some((light) => light.kind !== "directional" && light.range > 0), lights.some((light) => light.photometricProfile !== undefined));
+    // Without tiles the lights beyond the direct capacity are picked by position and strength: every item is warmed again then.
+    const placed = lights.length > FORWARD_DIRECT_LIGHT_CAPACITY && this.clusteredLighting?.enabled === false;
     let keyValid = true;
     // Items whose programs depend on more than their key are warmed again every frame.
     const frameInputs = scratch.length, keyed: RenderItem[] = [], always: RenderItem[] = [];
     for (let i = 0; i < items.length; i += 1) {
       const item = items[i]!;
       const mat = item.material;
-      if (!mat || itemMayClip(item) || item.morphTargets?.length || item.instanceAttributes?.length) {
+      if (placed || !mat || itemMayClip(item) || item.morphTargets?.length || item.instanceAttributes?.length) {
         keyValid = false;
         always.push(item);
         continue;

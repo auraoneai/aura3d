@@ -403,8 +403,11 @@ export class ContactShadowPass extends BaseRenderPass {
   /** The camera depth of `casters`: on WebGPU the rigid ones in one direct pass, everything else through `DepthPass`. */
   private drawCameraDepth(device: RenderDevice, target: RenderTarget, casters: readonly RenderItem[], viewProjection: Mat4, width: number, height: number): void {
     const options = this.input.depthPassOptions ?? {};
-    const rest = options.depthVariantFeatures?.length ? casters : drawRigidCameraDepth(device, target, casters, viewProjection, options.depthConvention);
-    if (rest.length > 0) new DepthPass({ casters: rest, viewProjectionMatrix: viewProjection, ...options }).execute({ device, width, height });
+    device.beginDrawBatch?.();
+    try {
+      const rest = options.depthVariantFeatures?.length ? casters : drawRigidCameraDepth(device, target, casters, viewProjection, options.depthConvention);
+      if (rest.length > 0) new DepthPass({ casters: rest, viewProjectionMatrix: viewProjection, ...options }).execute({ device, width, height });
+    } finally { device.endDrawBatch?.(); }
   }
 
   /**

@@ -1,4 +1,4 @@
-import { registerNativeDrawAccess } from "./webgpu/NativeDrawAccess";
+import { registerNativeDrawAccess, type NativeDrawAccess } from "./webgpu/NativeDrawAccess";
 import { timedPass } from "./webgpu/PassTimestamps";
 import { borrowsTaaResult, withBorrowedTaaResult } from "./renderer/callOptions";
 import { installWebGPUDebugAids, type WebGPUDebugAids, type WebGPUDebugAidsOptions, type WebGPUDebugNativeDevice } from "./webgpu/DebugAids";
@@ -3534,14 +3534,7 @@ export class WebGPUDevice implements RenderDevice {
     this.#multiPassBatchingEnabled = Boolean(options.nativeMultiPassBatching) && this.#drawBatchingEnabled;
     // Any other submission must reach the queue after the draws already recorded in an open batch.
     this.resourceInterop.beforeSubmit = () => { if (!this.#drawBatchRecording) this.flushDrawBatch(); };
-    if (this.#drawBatchingEnabled) registerNativeDrawAccess(this, { device, handle: (buffer) => nativeBufferHandle(this.requireBuffer(buffer)),
-      drawable: (target) => {
-        const owned = this.requireRenderTarget(target);
-        return this.frameActive && this.activeRenderTarget === owned && owned.sampleCount === 1 && !owned.nativeExtraColors.length && owned.nativeDepthSlice === undefined
-          && !!owned.nativeView && !!owned.nativeDepthView && !!owned.depthTexture && !this.hasNativeSurfaceViewOverride(target);
-      },
-      lease: (target) => this.#leaseSurface(this.requireRenderTarget(target)),
-      counted: (draws) => { this.drawCalls += draws; this.nativeDrawSubmissions += draws; } });
+    if (this.#drawBatchingEnabled) registerNativeDrawAccess(this, this.#directDrawAccess());
     // A compare/clear change alone is not reversed-depth support: the shadow,
     // shader and post paths must all use the same encoding first.
     this.#depthConvention = negotiateDepthConvention({ mode: options.depthMode, allowFallback: options.allowDepthFallback }, { clipRange: "zero-to-one", reversed: true, logarithmic: false });
@@ -4897,10 +4890,6 @@ export class WebGPUDevice implements RenderDevice {
     if (owned.colorTexture.format !== "rgba16f" && owned.colorTexture.format !== "rgba32f") {
       throw new RenderDeviceError("Deferred surface requires an HDR color target", "WEBGPU_DEFERRED_SURFACE_UNAVAILABLE");
     }
-    return this.#leaseSurface(owned);
-  }
-
-  #leaseSurface(owned: WebGPURenderTarget): WebGPUNativeDeferredSurface {
     if (!owned.nativeTexture || !owned.nativeView || !owned.nativeDepthTexture || !owned.nativeDepthView
       || (owned.sampleCount > 1 && (!owned.nativeMultisampleTexture || !owned.nativeMultisampleView))) {
       throw new RenderDeviceError("Deferred surface requires native color and depth attachments", "WEBGPU_DEFERRED_SURFACE_UNAVAILABLE");
@@ -12463,6 +12452,59 @@ export class WebGPUDevice implements RenderDevice {
   /** Draws recorded in the open batch and not yet submitted (diagnostics and tests). */
   get pendingBatchedDraws(): number { return this.#drawBatch?.draws ?? 0; }
 
+  /** The open batch, or a new one. */
+  #openDrawBatch(): WebGPUDrawBatch {
+    return this.#drawBatch ??= { encoder: this.device.createCommandEncoder!({ label: "aura3d-draw-batch-encoder" }), pass: null, passKey: null,
+      bound: emptyBatchPassBindings(), postPasses: 0, mrt: false, accesses: new Map(), releaseUniforms: [], retirements: [], draws: 0,
+      beforeSubmitChecks: [] };
+  }
+
+  #directDrawAccess(): NativeDrawAccess {
+    const epoch = (): number => this.nativeFrameEpoch;
+    return {
+      device: this.device,
+      get epoch() { return epoch(); },
+      handle: (buffer) => {
+        const native = nativeBufferHandle(this.requireBuffer(buffer));
+        this.resourceInterop.assertUsable(native);
+        return native;
+      },
+      drawable: (target) => {
+        const owned = this.requireRenderTarget(target);
+        return this.frameActive && this.activeRenderTarget === owned && owned.sampleCount === 1 && !owned.nativeExtraColors.length && owned.nativeDepthSlice === undefined
+          && !!owned.nativeTexture && !!owned.nativeView && !!owned.nativeDepthTexture && !!owned.nativeDepthView && !!owned.depthTexture && !this.hasNativeSurfaceViewOverride(target);
+      },
+      record: (target, draws, encode) => {
+        this.assertFrame();
+        const owned = this.requireRenderTarget(target);
+        const batch = this.#openDrawBatch();
+        this.closeDrawBatchPass();
+        this.#drawBatchRecording = true;
+        let reads: Iterable<object>;
+        try {
+          reads = encode(batch.encoder, {
+            colorView: owned.nativeView, depthAttachmentView: owned.nativeDepthView, colorFormat: webgpuTextureFormat(owned.colorTexture.format), depthFormat: owned.nativeDepthFormat,
+            width: owned.width, height: owned.height, generation: this.generation, loadOp: owned.nativeNeedsClear ? "clear" : "load",
+            clearColor: [...owned.nativeClearColor] as [number, number, number, number], depthClearValue: this.depthConvention.clearValue, stencilClearValue: 0
+          });
+        } finally { this.#drawBatchRecording = false; }
+        const access = (resource: object, mode: "read" | "write"): void => {
+          const previous = batch.accesses.get(resource);
+          batch.accesses.set(resource, previous === undefined || previous === mode ? mode : "readwrite");
+        };
+        for (const resource of reads) access(resource, "read");
+        access(owned.nativeTexture!, "write");
+        access(owned.nativeDepthTexture!, "write");
+        owned.nativeNeedsClear = false;
+        batch.draws += draws;
+        this.drawCalls += draws;
+        this.nativeSubmissions += draws;
+        this.nativeDrawSubmissions += draws;
+        this.nativeRenderPasses += 1;
+      }
+    };
+  }
+
   /** End the open batch pass, finish the batch encoder and submit it. */
   flushDrawBatch(): void {
     const batch = this.#drawBatch;
@@ -12490,13 +12532,7 @@ export class WebGPUDevice implements RenderDevice {
 
   /** The open batch pass for these attachments, starting a new pass (same encoder) when they differ or a clear is due. */
   private drawBatchPass(key: string, clear: boolean, descriptor: () => WebGPURenderPassDescriptorLike): WebGPURenderPassEncoderLike {
-    let batch = this.#drawBatch;
-    if (!batch) {
-      batch = { encoder: this.device.createCommandEncoder!({ label: "aura3d-draw-batch-encoder" }), pass: null, passKey: null,
-        bound: emptyBatchPassBindings(), postPasses: 0, mrt: false, accesses: new Map(), releaseUniforms: [], retirements: [], draws: 0,
-        beforeSubmitChecks: [] };
-      this.#drawBatch = batch;
-    }
+    const batch = this.#openDrawBatch();
     if (batch.pass && batch.passKey === key && !clear) return batch.pass;
     batch.pass?.end();
     batch.pass = null;

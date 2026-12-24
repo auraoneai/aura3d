@@ -1090,7 +1090,9 @@ function passFeatureInputs(owner: object, options: ForwardPassOptions, clustered
   if (passFeatureKey.owner === owner && forwardDrawHooks.length === 0 && isReplaySafeVelocityBinder()) return passFeatureKey.key;
   const { shadowMap, environmentLighting: env, lights } = options, target = device.getRenderTarget?.(), inputs: unknown[] = [];
   let key: object | undefined;
-  if (fillStaticFrameInputs(inputs, device, flags, options.frameContext)) {
+  // Lights beyond the direct capacity that no tiles hold are picked by position and strength (`forwardPassFeatureAxes`).
+  const picked = !clustered && options.clusteredLighting !== undefined && (lights?.length ?? 0) > FORWARD_DIRECT_LIGHT_CAPACITY;
+  if (!picked && fillStaticFrameInputs(inputs, device, flags, options.frameContext)) {
     inputs.push(
       clustered, isSsrTarget(target), target ? !target.depthOnly && target.colorTexture.format : undefined,
       options.qualityTier ?? QUALITY_TIERS.high, options.outputColorSpace, options.nativeDepthCoverage, options.backgroundCoverage,

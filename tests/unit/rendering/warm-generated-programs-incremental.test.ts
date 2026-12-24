@@ -14,11 +14,11 @@ import "../../../packages/rendering/src/lanes/prd01";
 
 type Item = { readonly geometry: Geometry; readonly material: PBRMaterial | UnlitMaterial };
 
-function setup() {
+function setup(options: object = {}) {
   const device = new MockRenderDevice();
   Object.defineProperty(device, "kind", { value: "webgpu" });
   const flags = createTrustedQrFlags({ A3D_QR_CORE: true, A3D_QR_CORE_GENERATOR: true });
-  const renderer = new Renderer(device, { backend: "mock", width: 8, height: 8, qrFlags: flags, shaderLibrary: createDefaultShaderLibrary() }, new TemporalHistory());
+  const renderer = new Renderer(device, { backend: "mock", width: 8, height: 8, qrFlags: flags, shaderLibrary: createDefaultShaderLibrary(), ...options }, new TemporalHistory());
   const cache = rendererProgramCache(device, rendererQrFlags(device));
   const precompile = vi.spyOn(cache, "precompile");
   const sync = renderer as unknown as { warmGeneratedProgramsSync(items: readonly Item[], lights: readonly unknown[], ...rest: readonly undefined[]): void };
@@ -47,6 +47,16 @@ describe("program warmup between frames", () => {
       expect(again.length).toBeGreaterThan(0);
       expect(again.every((features) => features.lighting === "unlit")).toBe(true);
     } finally { renderer.dispose(); box.dispose(); lit.dispose(); plain.dispose(); late.dispose(); device.dispose(); }
+  });
+
+  it("keeps warming every item while cluster options may pick the lights by position", () => {
+    const { renderer, device, warm } = setup({ clusteredLighting: { enabled: false } });
+    const box = Geometry.box(), lit = new PBRMaterial(), items = [{ geometry: box, material: lit }];
+    const lights = Array.from({ length: 20 }, () => ({ kind: "point", castsShadow: false, range: 4, position: [0, 0, 0], direction: [0, -1, 0], color: [1, 1, 1], intensity: 1, source: {} }));
+    try {
+      expect(warm(items, lights).length).toBeGreaterThan(0);
+      expect(warm(items, lights).length).toBeGreaterThan(0);
+    } finally { renderer.dispose(); box.dispose(); lit.dispose(); device.dispose(); }
   });
 
   it("warms everything again when a frame-wide input changes, above the direct light capacity too, or a compile failed", async () => {

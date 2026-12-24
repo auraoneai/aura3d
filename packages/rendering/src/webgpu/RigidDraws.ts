@@ -9,7 +9,7 @@ import type { Geometry } from "../Geometry";
 import type { NativeShaderStages } from "../RenderDevice";
 import type { RenderBuffer, RenderCommandState, RenderDevice, RenderTarget } from "../RenderDevice";
 import type { RigidMotionInstances } from "../renderer/ObjectMotionPass";
-import { nativeDrawAccess, type NativeTargetLease } from "./NativeDrawAccess";
+import { nativeDrawAccess, type NativeTargetSurface } from "./NativeDrawAccess";
 import { resolveNativeRenderState, type NativeVertexBufferLayout } from "./NativeRenderState";
 import { timedPass } from "./PassTimestamps";
 import { ZERO_TO_ONE_PROJECTION_OVERRIDE, ZERO_TO_ONE_PROJECTION_WGSL } from "./ProjectionClip";
@@ -77,20 +77,39 @@ interface Gpu {
   createRenderPipeline(descriptor: object): object;
   createBindGroup(descriptor: object): object;
   createBuffer(descriptor: object): { destroy(): void };
-  createCommandEncoder(descriptor: object): { beginRenderPass(descriptor: object): Pass; finish(): object };
 }
+interface Encoder { beginRenderPass(descriptor: object): Pass }
 interface State {
   readonly generation: number | undefined;
   readonly layout: object;
   readonly pipelineLayout: object;
   readonly modules: Map<string, { readonly vertex: object; readonly fragment: object }>;
   readonly pipelines: Map<string, object>;
-  buffer?: { destroy(): void };
+  /** This frame's uniform blocks and instance matrices: lists of one frame follow each other, because they are submitted together. */
+  readonly blocks: Stream;
+  readonly matrices: Stream;
   group?: object;
-  capacity: number;
-  /** Matrices of the moving instances, and the array they are gathered in. */
-  matrices?: { destroy(): void };
   gathered: Float32Array;
+}
+/** A GPU buffer filled from the start again each frame. One that is outgrown stays alive until the frame's work is submitted. */
+interface Stream { buffer?: { destroy(): void }; readonly outgrown: { destroy(): void }[]; floats: number; used: number; epoch: number }
+const stream = (): Stream => ({ outgrown: [], floats: 0, used: 0, epoch: -1 });
+
+/** Room for `floats` more floats this frame: where they start. */
+function reserve(gpu: Gpu, into: Stream, epoch: number, floats: number, label: string, usage: number): number {
+  if (into.epoch !== epoch) {
+    for (const buffer of into.outgrown.splice(0)) buffer.destroy();
+    into.epoch = epoch;
+    into.used = 0;
+  }
+  if (into.used + floats > into.floats) {
+    if (into.buffer) into.outgrown.push(into.buffer);
+    into.floats = Math.max(4096, (into.used + floats) * 2);
+    into.buffer = gpu.createBuffer({ label, size: into.floats * 4, usage });
+  }
+  const at = into.used;
+  into.used += floats;
+  return at;
 }
 const states = new WeakMap<RenderDevice, State>();
 
@@ -110,7 +129,7 @@ export function directRigidDrawsAvailable(device: RenderDevice, target: RenderTa
 export function directRigidGeometry(geometry: Geometry): boolean { return positionStream(geometry) !== undefined; }
 
 /**
- * Draw the list into the active target. `uniforms` holds `RIGID_DRAW_FLOATS` floats per draw, `state` the render state of
+ * Record the list into the active target, in the device's open draw batch (the caller holds a `beginDrawBatch` window). `uniforms` holds `RIGID_DRAW_FLOATS` floats per draw, `state` the render state of
  * every draw, or of each one, in the device's depth convention.
  */
 export function encodeRigidDraws(device: RenderDevice, target: RenderTarget, program: DirectRigidProgram, draws: readonly DirectRigidDraw[], uniforms: Float32Array,
@@ -118,87 +137,85 @@ export function encodeRigidDraws(device: RenderDevice, target: RenderTarget, pro
   /** The matrices already give zero-to-one clip z. Default: as the device's own draws are treated. */
   zeroToOne?: boolean): void {
   const access = nativeDrawAccess(device)!, gpu = access.device as Gpu;
-  // Uploads come first: they may submit the open draw batch, and the target's lease below allows no submission but ours.
+  // Uploads come first: they may submit the open draw batch.
   const streams = draws.map(({ geometry }) => ({ position: geometry.getAttributeBuffer("position").upload(device), index: geometry.indexBuffer?.upload(device) }));
-  (device as RenderDevice & { flushDrawBatch?(): void }).flushDrawBatch?.();
-  const surface = access.lease(target);
   let own = states.get(device);
   if (!own || own.generation !== device.generation) {
     const layout = gpu.createBindGroupLayout({ label: "aura3d-rigid-draws", entries: [{ binding: 0, visibility: 3, buffer: { type: "uniform", hasDynamicOffset: true, minBindingSize: BLOCK } }] });
     states.set(device, own = { generation: device.generation, layout, pipelineLayout: gpu.createPipelineLayout({ label: "aura3d-rigid-draws", bindGroupLayouts: [layout] }),
-      modules: new Map(), pipelines: new Map(), capacity: 0, gathered: new Float32Array(0) });
+      modules: new Map(), pipelines: new Map(), blocks: stream(), matrices: stream(), gathered: new Float32Array(0) });
   }
-  if (own.capacity < draws.length) {
-    own.buffer?.destroy();
-    own.capacity = Math.max(64, draws.length * 2);
-    own.buffer = gpu.createBuffer({ label: "aura3d-rigid-draws", size: own.capacity * STRIDE, usage: 0x48 });
-    own.group = gpu.createBindGroup({ label: "aura3d-rigid-draws", layout: own.layout, entries: [{ binding: 0, resource: { buffer: own.buffer, offset: 0, size: BLOCK } }] });
+  const { blocks, matrices } = own, held = blocks.buffer;
+  const block = reserve(gpu, blocks, access.epoch, draws.length * RIGID_DRAW_FLOATS, "aura3d-rigid-draws", 0x48) * 4;
+  if (blocks.buffer !== held || !own.group) {
+    own.group = gpu.createBindGroup({ label: "aura3d-rigid-draws", layout: own.layout, entries: [{ binding: 0, resource: { buffer: blocks.buffer, offset: 0, size: BLOCK } }] });
   }
-  gpu.queue.writeBuffer(own.buffer!, 0, uniforms, 0, draws.length * RIGID_DRAW_FLOATS);
+  gpu.queue.writeBuffer(blocks.buffer!, block, uniforms, 0, draws.length * RIGID_DRAW_FLOATS);
   let floats = 0;
   for (const { moving } of draws) if (moving) floats += moving[0].length + moving[1].length;
-  if (own.gathered.length < floats) {
-    own.matrices?.destroy();
-    own.gathered = new Float32Array(Math.max(1024, floats * 2));
-    own.matrices = gpu.createBuffer({ label: "aura3d-rigid-draws-instances", size: own.gathered.byteLength, usage: 0x28 });
+  let offsets: readonly number[] = [];
+  if (floats > 0) {
+    if (own.gathered.length < floats) own.gathered = new Float32Array(floats * 2);
+    const { gathered } = own, first = reserve(gpu, matrices, access.epoch, floats, "aura3d-rigid-draws-instances", 0x28);
+    let at = 0;
+    offsets = draws.map(({ moving }) => {
+      if (!moving) return 0;
+      const start = at;
+      gathered.set(moving[0], at);
+      gathered.set(moving[1], at + moving[0].length);
+      at += moving[0].length + moving[1].length;
+      return (first + start) * 4;
+    });
+    gpu.queue.writeBuffer(matrices.buffer!, first * 4, gathered, 0, floats);
   }
-  floats = 0;
-  const offsets = draws.map(({ moving }) => {
-    if (!moving) return 0;
-    const at = floats;
-    own.gathered.set(moving[0], at);
-    own.gathered.set(moving[1], at + moving[0].length);
-    floats += moving[0].length + moving[1].length;
-    return at * 4;
-  });
-  if (floats > 0) gpu.queue.writeBuffer(own.matrices!, 0, own.gathered, 0, floats);
   const convention = device.getDepthConvention?.() as DepthConvention | undefined;
   const direct = zeroToOne ?? (convention?.mode === "reversed" && convention.projectionClipRange === "zero-to-one");
   const reads = new Set<object>();
-  const encoder = gpu.createCommandEncoder({ label: "aura3d-rigid-draws" });
-  const clear = surface.loadOp === "clear", [r, g, b, a] = surface.clearColor;
-  const pass = encoder.beginRenderPass(timedPass(gpu, "render", {
-    label: program.label,
-    colorAttachments: [{ view: surface.colorView, loadOp: surface.loadOp, storeOp: "store", ...(clear ? { clearValue: { r, g, b, a } } : {}) }],
-    depthStencilAttachment: { view: surface.depthAttachmentView, depthLoadOp: surface.loadOp, depthStoreOp: "store", ...(clear ? { depthClearValue: surface.depthClearValue } : {}),
-      ...(surface.depthFormat.includes("stencil") ? { stencilLoadOp: surface.loadOp, stencilStoreOp: "store", ...(clear ? { stencilClearValue: surface.stencilClearValue } : {}) } : {}) }
-  }, program.label));
-  const bound: (object | undefined)[] = [];
-  const vertices = (slot: number, buffer: RenderBuffer): void => {
-    const handle = access.handle(buffer);
-    if (bound[slot] === handle) return;
-    pass.setVertexBuffer(slot, handle);
-    bound[slot] = handle;
-    reads.add(handle);
-  };
-  let current: object | undefined;
-  for (let i = 0; i < draws.length; i += 1) {
-    const { geometry, range, instances, instanceCount, resting, moving } = draws[i]!, stream = streams[i]!, position = positionStream(geometry)!;
-    const drawState = Array.isArray(state) ? (state as readonly RenderCommandState[])[i]! : state as RenderCommandState;
-    const key = `${program.label}:${instances}:${position.stride}:${position.offset}:${direct}:${drawState.cullMode}:${drawState.depthCompareV2 ?? drawState.depthCompare}:${drawState.polygonOffset?.factor ?? 0}:${drawState.polygonOffset?.units ?? 0}:${surface.colorFormat}:${surface.depthFormat}`;
-    const pipeline = own.pipelines.get(key) ?? createPipeline(gpu, own, program, key, instances, position, direct, drawState, surface);
-    if (pipeline !== current) pass.setPipeline(current = pipeline);
-    pass.setBindGroup(0, own.group!, [i * STRIDE]);
-    vertices(0, stream.position);
-    if (moving) {
-      pass.setVertexBuffer(1, own.matrices!, offsets[i]);
-      if (instances === "moving") pass.setVertexBuffer(2, own.matrices!, offsets[i]! + moving[0].length * 4);
-      bound[1] = bound[2] = undefined;
-    } else if (resting) vertices(1, resting);
-    if (stream.index) {
-      const handle = access.handle(stream.index);
-      pass.setIndexBuffer(handle, geometry.indexBuffer!.type);
+  access.record(target, draws.length, (native, surface) => {
+    const encoder = native as Encoder;
+    const clear = surface.loadOp === "clear", [r, g, b, a] = surface.clearColor;
+    const pass = encoder.beginRenderPass(timedPass(gpu, "render", {
+      label: program.label,
+      colorAttachments: [{ view: surface.colorView, loadOp: surface.loadOp, storeOp: "store", ...(clear ? { clearValue: { r, g, b, a } } : {}) }],
+      depthStencilAttachment: { view: surface.depthAttachmentView, depthLoadOp: surface.loadOp, depthStoreOp: "store", ...(clear ? { depthClearValue: surface.depthClearValue } : {}),
+        ...(surface.depthFormat.includes("stencil") ? { stencilLoadOp: surface.loadOp, stencilStoreOp: "store", ...(clear ? { stencilClearValue: surface.stencilClearValue } : {}) } : {}) }
+    }, program.label));
+    const bound: (object | undefined)[] = [];
+    const vertices = (slot: number, buffer: RenderBuffer): void => {
+      const handle = access.handle(buffer);
+      if (bound[slot] === handle) return;
+      pass.setVertexBuffer(slot, handle);
+      bound[slot] = handle;
       reads.add(handle);
-      pass.drawIndexed(range.count, instanceCount, range.start);
-    } else pass.draw(range.count, instanceCount, range.start);
-  }
-  pass.end();
-  surface.submit([encoder.finish()], [...reads]);
-  access.counted(draws.length - 1);
+    };
+    let current: object | undefined;
+    for (let i = 0; i < draws.length; i += 1) {
+      const { geometry, range, instances, instanceCount, resting, moving } = draws[i]!, from = streams[i]!, position = positionStream(geometry)!;
+      const drawState = Array.isArray(state) ? (state as readonly RenderCommandState[])[i]! : state as RenderCommandState;
+      const key = `${program.label}:${instances}:${position.stride}:${position.offset}:${direct}:${drawState.cullMode}:${drawState.depthCompareV2 ?? drawState.depthCompare}:${drawState.polygonOffset?.factor ?? 0}:${drawState.polygonOffset?.units ?? 0}:${surface.colorFormat}:${surface.depthFormat}`;
+      const pipeline = own.pipelines.get(key) ?? createPipeline(gpu, own, program, key, instances, position, direct, drawState, surface);
+      if (pipeline !== current) pass.setPipeline(current = pipeline);
+      pass.setBindGroup(0, own.group!, [block + i * STRIDE]);
+      vertices(0, from.position);
+      if (moving) {
+        pass.setVertexBuffer(1, matrices.buffer!, offsets[i]);
+        if (instances === "moving") pass.setVertexBuffer(2, matrices.buffer!, offsets[i]! + moving[0].length * 4);
+        bound[1] = bound[2] = undefined;
+      } else if (resting) vertices(1, resting);
+      if (from.index) {
+        const handle = access.handle(from.index);
+        pass.setIndexBuffer(handle, geometry.indexBuffer!.type);
+        reads.add(handle);
+        pass.drawIndexed(range.count, instanceCount, range.start);
+      } else pass.draw(range.count, instanceCount, range.start);
+    }
+    pass.end();
+    return reads;
+  });
 }
 
 function createPipeline(gpu: Gpu, own: State, program: DirectRigidProgram, key: string, instances: RigidMotionInstances, position: { readonly offset: number; readonly stride: number },
-  direct: boolean, state: RenderCommandState, surface: NativeTargetLease): object {
+  direct: boolean, state: RenderCommandState, surface: NativeTargetSurface): object {
   const moduleKey = `${program.label}:${instances}`;
   let modules = own.modules.get(moduleKey);
   if (!modules) {
