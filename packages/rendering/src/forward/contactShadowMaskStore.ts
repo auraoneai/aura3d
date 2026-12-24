@@ -169,41 +169,42 @@ export function contactShadowMaskBelongsToView(context: FrameContributorContext)
   return !!publication && publication.owner === context.postScopeId && publication.viewId === context.viewId;
 }
 
-/** Single predicate shared by program selection and binding. */
+/** Single predicate shared by program selection and binding. A frame without a publication answers at once. */
 export function resolveContactShadowMask(scope: ContactShadowMaskScope | undefined): ContactShadowMaskFrame | undefined {
-  if (!scope?.frame || scope.device !== scope.frame.device || scope.frame.rasterViewportIsFull !== true || !validContactShadowFrameIdentity(scope.frame)) return undefined;
-  const publication = states.get(scope.device)?.publication;
+  // Asked many times per draw, so everything below compares in place: no closures, no copies.
+  const publication = scope?.frame && states.get(scope.device)?.publication;
   if (!publication) return undefined;
-  const frame = scope.frame;
-  const mask = publication.frame;
-  if (scope.device.disposed || scope.device.contextLost || scope.device.generation !== publication.generation ||
-      publication.device !== scope.device || frame.postScopeId !== publication.owner || frame.viewId !== publication.viewId ||
+  const frame = scope.frame!, device = scope.device, mask = publication.frame, camera = frame.camera;
+  if (device !== frame.device || frame.rasterViewportIsFull !== true || device.disposed || device.contextLost || device.generation !== publication.generation ||
+      publication.device !== device || frame.postScopeId !== publication.owner || frame.viewId !== publication.viewId ||
       frame.frameIndex !== publication.frameIndex || frame.blackboard !== publication.blackboard ||
       frame.blackboard.get("prd02.contactShadowMask") !== mask.texture ||
       frame.width !== mask.width || frame.height !== mask.height || scope.width !== mask.width || scope.height !== mask.height ||
-      mask.texture.disposed || !(mask.strength > 0) ||
+      mask.texture.disposed || !(mask.strength > 0) || !camera || frame.timeSeconds !== publication.timeSeconds ||
+      (scope.timeSeconds !== undefined && scope.timeSeconds !== publication.timeSeconds) ||
       (publication.target && (publication.target.disposed || publication.target.colorTexture !== mask.texture))) return undefined;
-  const matrix = frame.rasterViewProjectionMatrix ?? frame.camera!.viewProjectionMatrix;
-  const published = publication.viewProjection;
-  for (let index = 0; index < published.length; index += 1) if (published[index] !== matrix[index]) return undefined;
-  const samePosition = (value: readonly number[] | undefined) => !!value && value.length === 3 && mask.cameraPosition.every((entry, index) =>
-    Number.isFinite(value[index]) && Math.fround(entry) === Math.fround(value[index]!));
-  if (!samePosition(frame.camera!.position) || frame.timeSeconds !== publication.timeSeconds ||
-      (scope.cameraPosition && !samePosition(scope.cameraPosition)) ||
-      (scope.timeSeconds !== undefined && scope.timeSeconds !== publication.timeSeconds)) return undefined;
-  const drawn = scope.viewProjectionMatrix;
-  if (drawn && drawn !== matrix) {
-    if (drawn.length !== 16) return undefined;
+  // The published identity, matrix and position were finite, so equal values are too.
+  const matrix = frame.rasterViewProjectionMatrix ?? camera.viewProjectionMatrix, published = publication.viewProjection;
+  if (matrix.length !== 16 || !sameContactPosition(mask.cameraPosition, camera.position) ||
+      (scope.cameraPosition && !sameContactPosition(mask.cameraPosition, scope.cameraPosition))) return undefined;
+  const drawn = scope.viewProjectionMatrix === matrix ? undefined : scope.viewProjectionMatrix;
+  if (drawn && drawn.length !== 16) return undefined;
+  for (let index = 0; index < 16; index += 1) {
+    const value = published[index]!;
     // FrameCamera stores f32; a forward override may be the original f64
     // array, but both are packed to f32 before GPU rasterization.
-    for (let index = 0; index < 16; index += 1) {
-      if (!Number.isFinite(drawn[index]) || Math.fround(published[index]!) !== Math.fround(drawn[index]!)) return undefined;
-    }
+    if (value !== matrix[index] || (drawn && Math.fround(value) !== Math.fround(drawn[index]!))) return undefined;
   }
   return mask;
 }
 
+function sameContactPosition(a: readonly number[], b: readonly number[] | undefined): boolean {
+  return !!b && b.length === 3 && Math.fround(a[0]!) === Math.fround(b[0]!) && Math.fround(a[1]!) === Math.fround(b[1]!) && Math.fround(a[2]!) === Math.fround(b[2]!);
+}
+
 const ABSENT_MASK = new TextureBinding({ name: "u_contactShadowMask", required: false });
+/** One binding per mask texture: every masked draw of every frame uses the same one. */
+const maskBindings = new WeakMap<Texture, TextureBinding>();
 const MASK_SAMPLER = new Sampler({ minFilter: "linear", magFilter: "linear", addressU: "clamp-to-edge", addressV: "clamp-to-edge" });
 
 /** Bind only a live publication for this exact frame; selection uses the same resolver. */
@@ -226,7 +227,9 @@ export function applyContactShadowMaskUniforms(
     return;
   }
   if (state) state.counters.maskedDraws += 1;
-  uniforms.set("u_contactShadowMask", new TextureBinding({ name: "u_contactShadowMask", texture: frame.texture, sampler: MASK_SAMPLER }));
+  let binding = maskBindings.get(frame.texture);
+  if (!binding) maskBindings.set(frame.texture, binding = new TextureBinding({ name: "u_contactShadowMask", texture: frame.texture, sampler: MASK_SAMPLER }));
+  uniforms.set("u_contactShadowMask", binding);
   uniforms.set("u_contactShadowMaskStrength", Math.min(1, frame.strength));
   uniforms.set("u_contactShadowMaskViewport", [frame.width, frame.height]);
   if (shader.reflection.uniforms.has("u_contactShadowMaskLayout")) uniforms.set("u_contactShadowMaskLayout", contactShadowMaskLayoutUniform(frame));

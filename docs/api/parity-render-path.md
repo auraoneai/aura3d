@@ -80,7 +80,7 @@ const app = createAuraApp(canvas, { scene: myPlainScene });
 await app.ready();
 app.diagnostics().renderPath?.path;   // "direct"
 
-app.setOutput({ exposure: 0.5 });     // needs the output pass
+app.setOutput?.({ exposure: 0.5 });   // needs the output pass
 await app.ready();
 app.diagnostics().renderPath?.path;   // "hdr-msaa", reason "... plain look: app.setOutput()"
 ```

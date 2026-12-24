@@ -66,6 +66,8 @@ Record a scripted input run from the reference build in at least two independent
 
 Software GL (SwiftShader) proves correctness and draw-call counts, not real-GPU behavior or frame rate. Install the safety net (`docs/api/safety-net.md`) and get a real-GPU capture (in the Aura3D repo: headless Chrome over loopback CDP, `tools/release/render-gate/cdp-capture.mjs`) or a real-device `?diag=1` screenshot before claiming a page works on GPUs. For games, capture the whole `?autoplay=1` run, not only the opening frames. Label software-only runs "software GL".
 
+Before an npm release (in the Aura3D repo), run `node tools/release/render-gate/index.mjs --out <dir> --start --templates-source archives:<plan.json>` on a Mac with a real GPU. It scaffolds and production-builds every `create-aura3d` template and opens each with cold shaders on WebGL2 and on WebGPU. A page must report ready on that backend, draw, show a frame that is not flat, and log no error. `registry:<version>` checks a published version instead.
+
 Reports from saved evidence (flags in `docs/api/cli-reference.md`):
 
 - `aura3d perf-report --route <id> --telemetry <telemetry.json>` builds a route performance report from rAF intervals.

@@ -8,6 +8,11 @@ import { isRenderableModelNode } from "./observations.js";
 import { labelTelemetryRoleFor } from "../LabelTelemetry.js";
 import { primitiveGeometryBounds } from "./primitives.js";
 
+function occlusionPolicyOf(node: object): Pick<WorldLabel, "occlusionPolicy"> {
+  const { occlusionPolicy } = node as Pick<WorldLabel, "occlusionPolicy">;
+  return occlusionPolicy ? { occlusionPolicy } : {};
+}
+
 /**
  * Translate scene label nodes into world-anchored labels for the label layer.
  *
@@ -61,6 +66,8 @@ export function worldLabelsFromSnapshot(snapshot: AuraSceneSnapshot, runtimeNode
        * was documented, accepted, and inert.
        */
       occlusionAware: node.occlusionAware ?? true,
+      // Read untyped: the option joins the published `AuraLabelNode` type in the next minor release.
+      ...occlusionPolicyOf(node),
       ...(node.label === "hud" && node.screenAnchor ? { screenAnchor: node.screenAnchor } : {}),
       ...(node.label === "hud" && !node.screenAnchor ? { screenAnchor: "top-left" as const } : {})
     } satisfies WorldLabel & { readonly leaderAnchor?: readonly [number, number, number] };

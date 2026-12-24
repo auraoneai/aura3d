@@ -8,7 +8,7 @@ import { diagnosticsSectionsAll } from "../../contracts/diagnostics.js";
 import type { AuraApp, AuraDiagnostics, AuraRendererDiagnosticReport } from "../nodes/types.js";
 import type { MutableDiagnostics } from "../diagnostics.js";
 import { readRootDiagnosticSnapshot } from "../RootRuntimeSupport.js";
-import { sanitizeDiagnosticValue } from "../sanitizeDiagnostics.js";
+import { sanitizeDiagnosticReport, sanitizeDiagnosticValue } from "../sanitizeDiagnostics.js";
 import type { LazyReports } from "./lazyReport.js";
 
 export interface AppDiagnosticsSource {
@@ -101,7 +101,7 @@ export function createAppDiagnosticsReport(source: AppDiagnosticsSource): AuraDi
 function rendererSection({ renderer, lightWarnings, outputUnavailable }: {
   readonly renderer: AuraRendererDiagnosticReport; readonly lightWarnings: readonly string[]; readonly outputUnavailable: boolean;
 }): unknown {
-  let section = sanitizeDiagnosticValue(renderer) as AuraRendererDiagnosticReport;
+  let section = sanitizeDiagnosticReport(renderer);
   if (!section || typeof section !== "object") return section;
   // Runtime warnings and pass diagnostics can consume the renderer budget
   // before the asynchronous HDRI state, so that part has its own.

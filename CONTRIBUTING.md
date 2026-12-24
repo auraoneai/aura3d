@@ -1,8 +1,8 @@
 # Contributing Guide
 
-Version: 6.5.2
+Version: 6.5.3
 
-Current release: Aura3D 6.5.2. Release history is in [`CHANGELOG.md`](CHANGELOG.md).
+Current release: Aura3D 6.5.3. Release history is in [`CHANGELOG.md`](CHANGELOG.md).
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
 

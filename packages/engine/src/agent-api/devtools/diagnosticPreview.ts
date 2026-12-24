@@ -7,6 +7,7 @@ import { getParticleLife, writeParticlePosition } from "../compiler/effects.js";
 import { labelDefaultPosition } from "../compiler/labels.js";
 import { seededRange, animatedPosition } from "../sceneMath.js";
 import { snapshotDiagnostics } from "../diagnostics.js";
+import { sanitizeDiagnosticText } from "../sanitizeDiagnostics.js";
 
 /**
  * WS-2.5 — DIAGNOSTIC PREVIEW ONLY. Renamed from `renderSceneToCanvas`.
@@ -379,7 +380,8 @@ export function createDiagnosticsOverlay(canvas: HTMLCanvasElement, diagnosticsS
   parent.append(overlay);
   const update = () => {
     const diagnostics = snapshotDiagnostics(diagnosticsState);
-    const rendererDiagnostics = diagnostics.renderer;
+    // The live report: the snapshot's copy is cut to a size limit, so a field read here could be missing from it.
+    const rendererDiagnostics = diagnosticsState.renderer;
     overlay.innerHTML = [
       `<b>Aura3D diagnostics</b>`,
       `<div>backend: ${escapeHtml(diagnostics.backend)}</div>`,
@@ -390,7 +392,7 @@ export function createDiagnosticsOverlay(canvas: HTMLCanvasElement, diagnosticsS
       rendererDiagnostics ? `<div>bloom: ${rendererDiagnostics.bloom.enabled ? `${rendererDiagnostics.bloom.intensity}/${rendererDiagnostics.bloom.threshold} ${rendererDiagnostics.bloom.rendered ? "rendered" : "requested"}` : "off"}</div>` : "",
       rendererDiagnostics ? `<div>post: ${rendererDiagnostics.postprocess.runtimeStatus} ${rendererDiagnostics.postprocess.actualPasses.join("+") || rendererDiagnostics.postprocess.requestedPasses.join("+") || "none"}</div>` : "",
       rendererDiagnostics ? `<div>shadows: ${rendererDiagnostics.shadows.contactShadows} contact, ${rendererDiagnostics.shadows.mapType}</div>` : "",
-      rendererDiagnostics ? `<div>environment: ${rendererDiagnostics.environment.preset ?? "fallback"}</div>` : "",
+      rendererDiagnostics ? `<div>environment: ${escapeHtml(sanitizeDiagnosticText(rendererDiagnostics.environment.preset ?? "fallback"))}</div>` : "",
       `<div>assets: ${diagnostics.assets.map((asset) => `${asset.id}:${asset.status}`).join(", ") || "none"}</div>`,
       diagnostics.warnings.length ? `<div>warnings: ${diagnostics.warnings.length}</div>` : ""
     ].join("");

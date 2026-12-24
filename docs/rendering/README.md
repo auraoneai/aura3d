@@ -610,6 +610,8 @@ and custom passes all run on it, on WebGL2 and WebGPU. An upscaled render (`rend
 It only shows a difference for colours outside sRGB. Author them in CSS form and they reach the display unclipped:
 
 ```ts
+import { material, primitives } from "@aura3d/engine";
+
 primitives.box({ material: material.pbr({ color: "color(display-p3 1 0 0)", emissive: "color(display-p3 0 1 0)" }) });
 ```
 

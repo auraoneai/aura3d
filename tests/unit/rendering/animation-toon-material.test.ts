@@ -11,6 +11,16 @@ import {
   toonRimTerm,
   toonShadeColor
 } from "../../../packages/rendering/src";
+import { createNativeShaderSources } from "../../../packages/rendering/src/WebGPUDevice";
+
+describe("animation toon on WebGPU", () => {
+  it("has a vertex program for meshes without vertex colors", () => {
+    const native = createNativeShaderSources(createDefaultShaderLibrary().compileSource(ANIMATION_TOON_SHADER_NAME));
+    expect(native.vertex).toContain("@location(4) color: vec4f");
+    expect(native.colorDefaultVertex).not.toContain("@location(4)");
+    expect(native.colorDefaultVertex).toMatch(/fn vs_main\(@location\(0\) position: vec3f, @location\(1\) normal: vec3f\) -> ToonVertex \{\s+let color = vec4f\(1\.0\);/);
+  });
+});
 
 describe("animation toon ramp/quantize math", () => {
   it("quantizes a continuous term into discrete bands", () => {

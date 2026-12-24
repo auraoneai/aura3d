@@ -152,15 +152,17 @@ describe("#1143 lane-10 features on the generated-program path", () => {
     expect(foliage).toBeDefined();
     expect(isStaticForwardMaterialLobe(foliage!)).toBe(true);
     // Two draws of one material differ only by the caustics label: their static keys must differ.
-    const device = new MockRenderDevice();
-    Object.defineProperty(device, "kind", { value: "webgl2" });
-    const material = new PBRMaterial({ name: "seabed" });
-    const geometry = Geometry.litCube(1);
-    const key = (label: string) => staticForwardFeatureInputs(device, { geometry, material, label } as never, FLAGS, undefined);
-    const plain = key("seabed"), lit = key("prd10.caustics:seabed");
-    expect(plain).toBeDefined();
-    expect(lit).toBeDefined();
-    expect(lit).not.toEqual(plain);
-    material.dispose(); geometry.dispose(); device.dispose();
+    for (const kind of ["webgl2", "webgpu"]) {
+      const device = new MockRenderDevice();
+      Object.defineProperty(device, "kind", { value: kind });
+      const material = new PBRMaterial({ name: "seabed" });
+      const geometry = Geometry.litCube(1);
+      const key = (label: string) => staticForwardFeatureInputs(device, { geometry, material, label } as never, FLAGS, undefined);
+      const plain = key("seabed"), lit = key("prd10.caustics:seabed");
+      expect(plain).toBeDefined();
+      expect(lit).toBeDefined();
+      expect(lit).not.toEqual(plain);
+      material.dispose(); geometry.dispose(); device.dispose();
+    }
   });
 });

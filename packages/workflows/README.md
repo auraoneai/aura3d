@@ -18,21 +18,23 @@ npm install @aura3d/engine   # then import from "@aura3d/engine/workflows"
 
 ```ts
 import { createAssetViewerWorkflow, createInteractiveSceneWorkflow } from "@aura3d/engine/workflows";
-import { Renderer } from "@aura3d/rendering";
+import { Renderer } from "@aura3d/engine/renderer";
 
-const canvas = document.querySelector("canvas")!;
-const renderer = await Renderer.create({ backend: "webgl2", canvas, width: 1280, height: 720 });
+async function main(canvas: HTMLCanvasElement): Promise<void> {
+  const renderer = await Renderer.create({ backend: "webgl2", canvas, width: 1280, height: 720 });
 
-// Load and frame one glTF/GLB. Abort the signal when the user picks another model.
-const controller = new AbortController();
-const viewer = await createAssetViewerWorkflow({ url: "/models/helmet.glb", signal: controller.signal });
-renderer.render(viewer.source, viewer.camera);
-console.log(viewer.diagnostics.asset?.meshCount);
-viewer.dispose();
+  // Load and frame one glTF/GLB. Abort the signal when the user picks another model.
+  const controller = new AbortController();
+  const viewer = await createAssetViewerWorkflow({ url: "/models/helmet.glb", signal: controller.signal });
+  renderer.render(viewer.source, viewer.camera);
+  console.log(viewer.diagnostics.asset?.meshCount);
+  viewer.dispose();
 
-// A procedural scene with an update loop.
-const interactive = createInteractiveSceneWorkflow({ preset: "orbiting-products" });
-renderer.render(interactive.update(1.5), interactive.camera);
+  // A procedural scene with an update loop.
+  const interactive = createInteractiveSceneWorkflow({ preset: "orbiting-products" });
+  renderer.render(interactive.update(1.5), interactive.camera);
+}
+void main(document.querySelector("canvas")!);
 ```
 
 `createAssetViewerWorkflow` and `createProductConfiguratorWorkflow` are async

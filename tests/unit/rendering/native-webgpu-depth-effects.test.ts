@@ -480,7 +480,7 @@ describe("WebGPU device depth stages", () => {
       });
       const ms = sampleCount === 4 ? "-ms" : "";
       expect(f.passes.filter(label => label.startsWith("webgpu-godrays") || label.startsWith("webgpu-motion") || label === "webgpu-tone-pass" || label === "webgpu-post-present-pass")).toEqual([
-        `webgpu-godrays${ms}-pass`, "webgpu-godrays-composite-pass", `webgpu-motion-velocity${ms}-pass`, "webgpu-motion-tile-pass", "webgpu-motion-neighbor-pass",
+        `webgpu-godrays${ms}-pass`, "webgpu-godrays-composite-pass", `webgpu-motion-velocity${ms}-pass`, "webgpu-motion-tile-rows-pass", "webgpu-motion-tile-pass", "webgpu-motion-neighbor-pass",
         `webgpu-motion-reconstruct${ms}-pass`, "webgpu-tone-pass", "webgpu-post-present-pass"
       ]);
       // Each stage binds uniform, sampler and its textures; the depth reads come from the forward depth attachment.
@@ -490,7 +490,7 @@ describe("WebGPU device depth stages", () => {
       expect(f.views.filter(view => view.label === "forward-depth" && (view.descriptor as { aspect?: string } | undefined)?.aspect === "depth-only").length).toBe(1);
       expect(f.modules.some(code => code.includes(sampleCount === 4 ? "texture_depth_multisampled_2d" : "var depthTex: texture_depth_2d"))).toBe(true);
       expect(postStagesRan(token)).toEqual(expect.arrayContaining(["S4:god-rays-32", "S7:camera-only-fallback", "S7:motion-blur-12x16"]));
-      expect(f.device.captureState().get("nativeDepthStagePasses")).toBe(6);
+      expect(f.device.captureState().get("nativeDepthStagePasses")).toBe(7);
     } finally { postDiagnostics.resetScope(scopeId); f.device.dispose(); }
   });
 

@@ -151,8 +151,22 @@ export function evaluateRow(target, capture, thresholds, placeholders = ALLOWED_
     if (waived.length) { row.reasons = row.reasons.filter((r) => !WAIVABLE_FRAME_REASON.test(r)); row.placeholder = allowed.why; }
   }
   if (capture.finalUrl && target.url && capture.finalUrl !== target.url && /^https?:\/\/[^/]+\/?$/.test(capture.finalUrl)) row.reasons.push(`redirected to ${capture.finalUrl}`);
+  if (target.backend) row.reasons.push(...startReasons(capture, target.backend));
   row.pass = row.reasons.length === 0;
   return row;
+}
+
+/** Backends every template must start on; no query is the app exactly as scaffolded, which uses WebGL2. `backend` is the animation-studio player's own option. */
+export const START_BACKENDS = Object.freeze([{ backend: "webgl2", query: "" }, { backend: "webgpu", query: "?gate-backend=webgpu&backend=webgpu" }]);
+
+/** Reasons a page did not start: it must report ready, on the backend asked for, with draws, and without an exception. */
+export function startReasons(capture, backend) {
+  const errors = classifyEvents(capture.events ?? []).errors.filter((e) => e.kind === "page-error" || /RENDERER_MOUNT_FAILED/.test(e.text));
+  const reasons = [];
+  if (capture.ready !== "true") reasons.push(`data-aura3d-ready is ${capture.ready === null || capture.ready === undefined ? "not set" : `"${capture.ready}"`}`);
+  if (capture.backend !== backend) reasons.push(`runs on ${capture.backend ?? "no backend"}, not ${backend}`);
+  if (capture.drawCalls !== null && !(capture.drawCalls > 0)) reasons.push("no draw calls");
+  return [...reasons, ...new Set(errors.map((e) => e.text.split("\n")[0]))];
 }
 
 /** summary.md plus overall pass flag. Games and templates are separate tables; missing expected rows fail. */

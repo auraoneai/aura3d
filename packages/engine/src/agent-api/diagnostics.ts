@@ -9,7 +9,7 @@ import { createRendererDiagnosticReport } from "./rendererDiagnostics.js";
 import { formatShaderFailure, getShaderFailures, type ShaderFailureRecord } from "@aura3d/rendering";
 import { assertBuiltinModelFormatMetadata, findBuiltinModelFormat } from "@aura3d/assets/runtime";
 
-import { sanitizeDiagnosticValue } from "./sanitizeDiagnostics.js";
+import { sanitizeDiagnosticReport, sanitizeDiagnosticValue } from "./sanitizeDiagnostics.js";
 import { resolveAssetVariant } from "../production-runtime/actor/assetVariant.js";
 export { formatDiagnosticError, sanitizeDiagnosticText, sanitizeDiagnosticValue } from "./sanitizeDiagnostics.js";
 
@@ -351,20 +351,8 @@ export function snapshotDiagnostics(value: MutableDiagnostics, shaderFailureStor
     ...(value.triangles !== undefined ? { triangles: value.triangles } : {}),
     ...(value.textureBytes !== undefined ? { textureBytes: value.textureBytes } : {})
   };
-  // Each section receives a separate budget so a large scene/evidence report
-  // cannot suppress later warnings or errors.
-  const sanitized = Object.fromEntries(Object.entries(report).map(([key, entry]) => [key, sanitizeDiagnosticValue(entry)])) as unknown as AuraDiagnostics;
-  // Runtime warnings and pass diagnostics can consume the renderer budget
-  // before the asynchronous HDRI state. Isolate that section without invoking
-  // accessors or relaxing the bounds on the main renderer report.
-  if (report.renderer && sanitized.renderer && typeof sanitized.renderer === "object") {
-    const environment = Object.getOwnPropertyDescriptor(report.renderer, "environment");
-    if (environment && "value" in environment) {
-      return { ...sanitized, renderer: {
-        ...sanitized.renderer,
-        environment: sanitizeDiagnosticValue(environment.value) as AuraRendererDiagnosticReport["environment"]
-      } };
-    }
-  }
-  return sanitized;
+  // Each section, and each part of the renderer report, has its own budget, so a long one cannot cut the others.
+  return Object.fromEntries(Object.entries(report).map(([key, entry]) => [
+    key, key === "renderer" && entry ? sanitizeDiagnosticReport(entry as object) : sanitizeDiagnosticValue(entry)
+  ])) as unknown as AuraDiagnostics;
 }

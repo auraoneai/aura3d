@@ -1,3 +1,4 @@
+import { registerNativeDrawAccess, type NativeDrawAccess } from "./webgpu/NativeDrawAccess";
 import { timedPass } from "./webgpu/PassTimestamps";
 import { borrowsTaaResult, withBorrowedTaaResult } from "./renderer/callOptions";
 import { installWebGPUDebugAids, type WebGPUDebugAids, type WebGPUDebugAidsOptions, type WebGPUDebugNativeDevice } from "./webgpu/DebugAids";
@@ -3356,6 +3357,14 @@ export class WebGPUDevice implements RenderDevice {
     return configuration ? configuration.alphaMode ?? "opaque" : this.options.presentationAlphaMode === "premultiplied" ? "premultiplied" : "opaque";
   }
 
+  #presentationAlpha: { readonly epoch: number; readonly mode: "opaque" | "premultiplied" | undefined } | undefined;
+  /** `getPresentationAlphaMode` for the draws of one frame: the canvas is asked once, not for every lit draw. */
+  #framePresentationAlphaMode(): "opaque" | "premultiplied" | undefined {
+    if (!this.frameActive) return this.getPresentationAlphaMode();
+    if (this.#presentationAlpha?.epoch !== this.nativeFrameEpoch) this.#presentationAlpha = { epoch: this.nativeFrameEpoch, mode: this.getPresentationAlphaMode() };
+    return this.#presentationAlpha.mode;
+  }
+
   get outputColorSpace(): "srgb" | "display-p3" {
     if (this.canvasContext) this.assertActiveCanvasColor();
     return this.activeColorSpace;
@@ -3525,6 +3534,7 @@ export class WebGPUDevice implements RenderDevice {
     this.#multiPassBatchingEnabled = Boolean(options.nativeMultiPassBatching) && this.#drawBatchingEnabled;
     // Any other submission must reach the queue after the draws already recorded in an open batch.
     this.resourceInterop.beforeSubmit = () => { if (!this.#drawBatchRecording) this.flushDrawBatch(); };
+    if (this.#drawBatchingEnabled) registerNativeDrawAccess(this, this.#directDrawAccess());
     // A compare/clear change alone is not reversed-depth support: the shadow,
     // shader and post paths must all use the same encoding first.
     this.#depthConvention = negotiateDepthConvention({ mode: options.depthMode, allowFallback: options.allowDepthFallback }, { clipRange: "zero-to-one", reversed: true, logarithmic: false });
@@ -8678,8 +8688,8 @@ export class WebGPUDevice implements RenderDevice {
     }
     const tileWidth = Math.max(1, Math.ceil(width / request.tileSize)), tileHeight = Math.max(1, Math.ceil(height / request.tileSize));
     const scratch: RenderTarget[] = [];
-    const make = (w: number, h: number, label: string): RenderTarget => {
-      const target = this.transientPostTarget({ width: w, height: h, format: "rgba16f", depth: false, label });
+    const make = (w: number, h: number, label: string, format: "rgba16f" | "rgba32f" = "rgba16f"): RenderTarget => {
+      const target = this.transientPostTarget({ width: w, height: h, format, depth: false, label });
       scratch.push(target);
       return target;
     };
@@ -8691,9 +8701,12 @@ export class WebGPUDevice implements RenderDevice {
         if (velocity.colorTexture === current.colorTexture) throw new RenderDeviceError("S7 velocity aliases HDR color", "TEMPORAL_INVALID_INPUT");
       } else this.runWebGPUFullscreenPass({ label: depth.multisampled ? "webgpu-motion-velocity-ms" : "webgpu-motion-velocity", fragment: webgpuMotionVelocityFragment(depth.multisampled),
         entryPoint: "fs_motion_velocity", uniforms: webgpuMotionVelocityUniforms(request, width, height), views: [depth.view], target: velocity });
+      const rows = make(tileWidth, height, "a3d-webgpu-motion-tile-rows", velocity.colorTexture.format === "rgba32f" ? "rgba32f" : "rgba16f");
       const tiles = make(tileWidth, tileHeight, "a3d-webgpu-motion-tiles");
-      this.runWebGPUFullscreenPass({ label: "webgpu-motion-tile", textureLoadBindings: true, fragment: WEBGPU_MOTION_TILE_MAX_FRAGMENT, entryPoint: "fs_motion_tile",
-        uniforms: webgpuMotionTileUniforms(request), views: [this.requireRenderTarget(velocity).nativeView], target: tiles });
+      for (const [step, from, to] of [[0, velocity, rows], [1, rows, tiles]] as const) {
+        this.runWebGPUFullscreenPass({ label: step ? "webgpu-motion-tile" : "webgpu-motion-tile-rows", textureLoadBindings: true, fragment: WEBGPU_MOTION_TILE_MAX_FRAGMENT, entryPoint: "fs_motion_tile",
+          uniforms: webgpuMotionTileUniforms(request, step), views: [this.requireRenderTarget(from).nativeView], target: to });
+      }
       const neighbor = make(tileWidth, tileHeight, "a3d-webgpu-motion-neighbor");
       this.runWebGPUFullscreenPass({ label: "webgpu-motion-neighbor", fragment: WEBGPU_MOTION_NEIGHBOR_FRAGMENT, entryPoint: "fs_motion_neighbor",
         uniforms: webgpuMotionTileUniforms(request), views: [this.requireRenderTarget(tiles).nativeView], target: neighbor });
@@ -8701,7 +8714,7 @@ export class WebGPUDevice implements RenderDevice {
       this.runWebGPUFullscreenPass({ label: depth.multisampled ? "webgpu-motion-reconstruct-ms" : "webgpu-motion-reconstruct", fragment: webgpuMotionReconstructFragment(depth.multisampled),
         entryPoint: "fs_motion_reconstruct", uniforms: webgpuMotionReconstructUniforms(request),
         views: [color.nativeView, this.requireRenderTarget(neighbor).nativeView, depth.view, this.requireRenderTarget(velocity).nativeView], target: out });
-      this.nativeDepthStagePasses += request.velocity ? 3 : 4;
+      this.nativeDepthStagePasses += request.velocity ? 4 : 5;
       return out;
     } catch (error) {
       if (out) this.releaseTransientPostTarget(out);
@@ -11212,7 +11225,7 @@ export class WebGPUDevice implements RenderDevice {
       : [this.presentationFormat];
     const targetFormat = targetFormats[0]!;
     if (shader.generatedPbr) {
-      const alpha = this.getPresentationAlphaMode();
+      const alpha = this.#framePresentationAlphaMode();
       validateGeneratedPbrTarget(shader.generatedPbr, targetFormat, alpha !== undefined && alpha !== "opaque");
     }
     if (shader.generatedUnlit?.requiresFloatColorAttachment &&
@@ -12442,6 +12455,59 @@ export class WebGPUDevice implements RenderDevice {
   /** Draws recorded in the open batch and not yet submitted (diagnostics and tests). */
   get pendingBatchedDraws(): number { return this.#drawBatch?.draws ?? 0; }
 
+  /** The open batch, or a new one. */
+  #openDrawBatch(): WebGPUDrawBatch {
+    return this.#drawBatch ??= { encoder: this.device.createCommandEncoder!({ label: "aura3d-draw-batch-encoder" }), pass: null, passKey: null,
+      bound: emptyBatchPassBindings(), postPasses: 0, mrt: false, accesses: new Map(), releaseUniforms: [], retirements: [], draws: 0,
+      beforeSubmitChecks: [] };
+  }
+
+  #directDrawAccess(): NativeDrawAccess {
+    const epoch = (): number => this.nativeFrameEpoch;
+    return {
+      device: this.device,
+      get epoch() { return epoch(); },
+      handle: (buffer) => {
+        const native = nativeBufferHandle(this.requireBuffer(buffer));
+        this.resourceInterop.assertUsable(native);
+        return native;
+      },
+      drawable: (target) => {
+        const owned = this.requireRenderTarget(target);
+        return this.frameActive && this.activeRenderTarget === owned && owned.sampleCount === 1 && !owned.nativeExtraColors.length && owned.nativeDepthSlice === undefined
+          && !!owned.nativeTexture && !!owned.nativeView && !!owned.nativeDepthTexture && !!owned.nativeDepthView && !!owned.depthTexture && !this.hasNativeSurfaceViewOverride(target);
+      },
+      record: (target, draws, encode) => {
+        this.assertFrame();
+        const owned = this.requireRenderTarget(target);
+        const batch = this.#openDrawBatch();
+        this.closeDrawBatchPass();
+        this.#drawBatchRecording = true;
+        let reads: Iterable<object>;
+        try {
+          reads = encode(batch.encoder, {
+            colorView: owned.nativeView, depthAttachmentView: owned.nativeDepthView, colorFormat: webgpuTextureFormat(owned.colorTexture.format), depthFormat: owned.nativeDepthFormat,
+            width: owned.width, height: owned.height, generation: this.generation, loadOp: owned.nativeNeedsClear ? "clear" : "load",
+            clearColor: [...owned.nativeClearColor] as [number, number, number, number], depthClearValue: this.depthConvention.clearValue, stencilClearValue: 0
+          });
+        } finally { this.#drawBatchRecording = false; }
+        const access = (resource: object, mode: "read" | "write"): void => {
+          const previous = batch.accesses.get(resource);
+          batch.accesses.set(resource, previous === undefined || previous === mode ? mode : "readwrite");
+        };
+        for (const resource of reads) access(resource, "read");
+        access(owned.nativeTexture!, "write");
+        access(owned.nativeDepthTexture!, "write");
+        owned.nativeNeedsClear = false;
+        batch.draws += draws;
+        this.drawCalls += draws;
+        this.nativeSubmissions += draws;
+        this.nativeDrawSubmissions += draws;
+        this.nativeRenderPasses += 1;
+      }
+    };
+  }
+
   /** End the open batch pass, finish the batch encoder and submit it. */
   flushDrawBatch(): void {
     const batch = this.#drawBatch;
@@ -12469,13 +12535,7 @@ export class WebGPUDevice implements RenderDevice {
 
   /** The open batch pass for these attachments, starting a new pass (same encoder) when they differ or a clear is due. */
   private drawBatchPass(key: string, clear: boolean, descriptor: () => WebGPURenderPassDescriptorLike): WebGPURenderPassEncoderLike {
-    let batch = this.#drawBatch;
-    if (!batch) {
-      batch = { encoder: this.device.createCommandEncoder!({ label: "aura3d-draw-batch-encoder" }), pass: null, passKey: null,
-        bound: emptyBatchPassBindings(), postPasses: 0, mrt: false, accesses: new Map(), releaseUniforms: [], retirements: [], draws: 0,
-        beforeSubmitChecks: [] };
-      this.#drawBatch = batch;
-    }
+    const batch = this.#openDrawBatch();
     if (batch.pass && batch.passKey === key && !clear) return batch.pass;
     batch.pass?.end();
     batch.pass = null;
@@ -13056,8 +13116,7 @@ fn fs_mipmap_blit(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
     const targetOwner = getRenderTargetTextureOwner(texture);
     if (!targetOwner) return null;
     if (targetOwner !== this) throw new RenderDeviceError("Render-target texture belongs to another device", "FOREIGN_RESOURCE", { label: texture.label });
-    const target = [...this.renderTargets].find((candidate) => !candidate.disposed &&
-      (candidate.nativeColorFor(texture) !== undefined || candidate.depthTexture === texture || candidate.multisampledDepthTexture === texture));
+    const target = this.renderTargetOwning(texture);
     const native = target?.nativeColorFor(texture) ?? target?.nativeDepthTexture;
     if (!target || !native) throw new RenderDeviceError("Render-target texture is unavailable", "WEBGPU_TEXTURE_UNAVAILABLE", { label: texture.label });
     if (singleSampleDepth && texture.format === "depth24" && (target.depthTexture !== texture || target.sampleCount !== 1)) {
@@ -13265,7 +13324,7 @@ fn fs_mipmap_blit(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
     const targetOwner = getRenderTargetTextureOwner(texture);
     if (targetOwner && targetOwner !== this) throw new RenderDeviceError("Render-target texture belongs to another device", "FOREIGN_RESOURCE", { label: texture.label });
     if (targetOwner) {
-      const target = [...this.renderTargets].find((candidate) => !candidate.disposed && (candidate.nativeColorFor(texture) !== undefined || candidate.depthTexture === texture || candidate.multisampledDepthTexture === texture));
+      const target = this.renderTargetOwning(texture);
       const native = target?.nativeColorFor(texture) ?? target?.nativeDepthTexture;
       if (!native) throw new RenderDeviceError("Render-target texture is unavailable", "WEBGPU_TEXTURE_UNAVAILABLE", { label: texture.label });
       if (target && texture.mipLevelCount > 1 && !target.mipsReady(texture)) throw new RenderDeviceError("Render-target mip chain has not been generated", "WEBGPU_RENDER_TARGET_MIPS_UNAVAILABLE", { label: texture.label });
@@ -13282,7 +13341,7 @@ fn fs_mipmap_blit(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
         throw new RenderDeviceError("Data mip texture exceeds the native device dimension limit", "WEBGPU_TEXTURE_LIMIT_EXCEEDED", { width: size[0], height: size[1] });
       }
     }
-    const layout = nativeTextureLayoutKey(texture, size);
+    const layout = nativeTextureLayoutKey(texture, size, dataMipPlan);
     let resource = this.nativeSampledTextures.get(texture);
     if (resource && (this.nativeSampledTextureLayouts.get(texture) !== layout ||
       (this.nativeBudgetedTextures.get(texture) !== texture && this.nativeSampledTextureRevisions.get(texture) !== texture.revision))) {
@@ -14686,10 +14745,10 @@ function nativeTextureExtent(texture: Texture): readonly [number, number] {
   return [width, height];
 }
 
-function nativeTextureLayoutKey(texture: Texture, size: readonly [number, number]): string {
+function nativeTextureLayoutKey(texture: Texture, size: readonly [number, number], dataMips: ReturnType<typeof planNativeDataMipmaps>): string {
   // GPU texture storage is immutable. Reallocate if a live source changes
   // size, its transfer function changes, or the allocated mip count changes.
-  return JSON.stringify([size[0], size[1], texture.colorSpace, texture.source ? texture.generateMipmaps : (planNativeDataMipmaps(texture)?.mipLevelCount ?? texture.mipLevelCount)]);
+  return `${size[0]}:${size[1]}:${texture.colorSpace}:${texture.source ? texture.generateMipmaps : dataMips?.mipLevelCount ?? texture.mipLevelCount}`;
 }
 
 function nativeSampledResidentBytes(texture: Texture, size: readonly [number, number]): number {
@@ -14960,8 +15019,12 @@ function resolveNativeShaderSources(sources: ShaderSources): {
   if (sources.webgpu && sources.portableBindings &&
     (sources.portableBindings.length > 0 || sources.webgpu.vertex.includes(PORTABLE_BINDINGS_MARKER) || sources.webgpu.fragment.includes(PORTABLE_BINDINGS_MARKER))) {
     const portableBindings = snapshotPortableBindings(sources.portableBindings);
+    const vertex = injectPortableBindings(sources.webgpu.vertex, portableBindings);
     return {
-      vertex: injectPortableBindings(sources.webgpu.vertex, portableBindings),
+      vertex,
+      // Vertex colors are optional for the toon material: white without them, as WebGL2 supplies.
+      ...(sources.marker === "@aura3d-shader:animation-toon" ? { colorDefaultVertex: vertex
+        .replace(/, @location\(4\) color: vec4f\)([^{]*)\{/, ")$1{\n  let color = vec4f(1.0);") } : {}),
       fragment: injectPortableBindings(sources.webgpu.fragment, portableBindings),
       entryPoints: [inferWGSLVertexEntryPoint(sources.webgpu.vertex) ?? "vs_main", inferWGSLFragmentEntryPoint(sources.webgpu.fragment) ?? "fs_main"],
       uniformLayout: "portable",
