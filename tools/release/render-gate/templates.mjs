@@ -1,7 +1,7 @@
 // Template rows: scaffold each create-aura3d template from the packed archives or the registry, build it, serve dist on
 // loopback. The browser driver then loads the served URL like any game URL.
 import { execFile } from "node:child_process";
-import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { createReadStream, existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { promisify } from "node:util";
@@ -46,8 +46,11 @@ export function scaffoldCommands(source, template, dir, workDir) {
     const tarballs = plan.packages.map((p) => resolve(p.tarball));
     const create = plan.packages.find((p) => p.name === "create-aura3d");
     if (!create) throw new Error("plan has no create-aura3d archive");
+    // Its own dependency has the same unpublished version, so npm needs that archive too.
+    const index = plan.packages.find((p) => p.name === "@aura3d/asset-index");
+    const cli = [create, ...(index ? [index] : [])].map((p) => `--package=${resolve(p.tarball)}`);
     return [
-      { cmd: "npm", args: ["exec", "--yes", `--package=${resolve(create.tarball)}`, "--", "create-aura3d", dir, "--template", template], cwd: workDir },
+      { cmd: "npm", args: ["exec", "--yes", ...cli, "--", "create-aura3d", dir, "--template", template], cwd: workDir },
       { cmd: "npm", args: ["install", "--no-audit", "--no-fund", ...tarballs], cwd: join(workDir, dir) },
       { cmd: "npm", args: ["run", "build"], cwd: join(workDir, dir) }
     ];
@@ -55,14 +58,53 @@ export function scaffoldCommands(source, template, dir, workDir) {
   throw new Error(`unknown template source kind ${source.kind}`);
 }
 
+const APP_IMPORT = /import\s*\{([^}]*)\}\s*from\s*"@aura3d\/engine[^"]*"/g;
+
+/**
+ * Let `?gate-backend=webgl2|webgpu` choose the renderer of a scaffolded app, so one production build is checked on both
+ * backends. Without the query the app runs exactly as shipped. Returns how many app calls now accept it.
+ */
+export function addBackendQuery(source) {
+  let count = 0;
+  const code = source.replace(APP_IMPORT, (statement, names) => {
+    let wrappers = "";
+    const renamed = names.replace(/(^|[\s,])(createAuraApp|createGame)(?=\s*(,|$))/g, (_all, before, name) => {
+      count += 1;
+      const args = name === "createAuraApp" ? "target: any, options: any" : "options: any";
+      const pass = name === "createAuraApp" ? "target, gateBackend(options)" : "gateBackend(options)";
+      // Same type as the original: templates type-check as part of their build.
+      wrappers += `const ${name}: typeof gate_${name} = ((${args}) => (gate_${name} as any)(${pass})) as any;\n`;
+      return `${before}${name} as gate_${name}`;
+    });
+    return wrappers ? `${statement.replace(names, () => renamed)};\n${wrappers}` : statement;
+  });
+  if (count === 0) return { code: source, count };
+  return { count, code: `${code}\nfunction gateBackend(options: any): any {
+  const backend = new URLSearchParams(location.search).get("gate-backend");
+  return backend ? { ...options, renderer: { ...options.renderer, backend, allowFallback: false } } : options;
+}\n` };
+}
+
+function patchBackendQuery(projectDir) {
+  let count = 0;
+  for (const name of readdirSync(join(projectDir, "src"), { recursive: true })) {
+    if (!/\.tsx?$/.test(name)) continue;
+    const file = join(projectDir, "src", name), result = addBackendQuery(readFileSync(file, "utf8"));
+    if (result.count) { writeFileSync(file, result.code); count += result.count; }
+  }
+  if (count === 0) throw new Error("no createAuraApp or createGame call found in src");
+}
+
 /** Scaffold, install and build one template; returns the dist directory. Throws with the failing step on error. */
-export async function buildTemplate(source, template, workDir, run = execFileP) {
+export async function buildTemplate(source, template, workDir, run = execFileP, { backendQuery = false, assetBase } = {}) {
   // prebuilt:<dir> - dists already built from the workspace tree (tools/agent-templates/build-templates-workspace.ts --out <dir>).
   if (source.kind === "prebuilt") { const dist = join(source.root, template, "dist"); entryPage(dist); return dist; }
   const dir = `tpl-${template}`;
-  for (const { cmd, args, cwd } of scaffoldCommands(source, template, dir, workDir)) {
-    try { await run(cmd, args, { cwd, maxBuffer: 1 << 26, timeout: 15 * 60 * 1000 }); }
-    catch (e) { throw new Error(`${cmd} ${args.slice(0, 3).join(" ")} failed: ${String(e.stderr || e.message).split("\n").slice(-4).join(" | ")}`); }
+  const env = { ...process.env, ...(assetBase ? { AURA3D_TEMPLATE_ASSET_BASE: assetBase } : {}) };
+  for (const [step, { cmd, args, cwd }] of scaffoldCommands(source, template, dir, workDir).entries()) {
+    if (step === 1 && backendQuery) patchBackendQuery(join(workDir, dir));
+    try { await run(cmd, args, { cwd, env, maxBuffer: 1 << 26, timeout: 15 * 60 * 1000 }); }
+    catch (e) { throw new Error(`${cmd} ${args.slice(0, 3).join(" ")} failed: ${[e.stdout, e.stderr || e.message].join("\n").split("\n").filter((l) => l.trim()).slice(-6).join(" | ")}`); }
   }
   const dist = join(workDir, dir, "dist");
   entryPage(dist);

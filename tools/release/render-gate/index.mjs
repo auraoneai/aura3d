@@ -5,6 +5,8 @@
 //   node tools/release/render-gate/index.mjs --out <dir> --base http://127.0.0.1:8123 --games
 //   node tools/release/render-gate/index.mjs --out <dir> --templates --templates-source archives:<plan.json>
 //   node tools/release/render-gate/index.mjs --out <dir> --templates --templates-source prebuilt:<dir>   # <dir>/<template>/dist, e.g. build-templates-workspace.ts --out
+//   node tools/release/render-gate/index.mjs --out <dir> --start --templates-source archives:<plan.json>   # or registry:6.5.2
+//       every template, scaffolded and production-built, must start on WebGL2 and on WebGPU (real GPU, cold shaders; needs only Chrome)
 //   node tools/release/render-gate/index.mjs --out <dir> --driver saved --saved-dir <dir-with-id.json-and-id.png>
 //   node tools/release/render-gate/index.mjs --out <dir> --motion --base http://127.0.0.1:8123 --recipe-base http://127.0.0.1:4173 [--templates-source archives:<plan.json>]
 //       two frames N s apart per entry of motion-config.json flagged animated; --motion-threshold 0.2 --motion-grid 64x36 --interval-ms 1500
@@ -16,7 +18,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { evaluateRow, renderSummary } from "./analysis.mjs";
+import { START_BACKENDS, evaluateRow, renderSummary } from "./analysis.mjs";
+import { createCdpDriver } from "./cdp-driver.mjs";
 import { createReaCliDriver, createSavedDriver } from "./drivers.mjs";
 import { buildTemplate, entryPage, listTemplates, serveDirectory } from "./templates.mjs";
 import { MOTION_DEFAULTS, captureMotionFrames, evaluateMotionRow, extractScreenshots, lastTwo, loadMotionConfig, renderMotionSummary, resolveMotionTargets } from "./motion.mjs";
@@ -40,6 +43,8 @@ export function parseArgs(argv) {
     else if (a === "--settle-ms") o.settleMs = Number(next());
     else if (a === "--capture-timeout-ms") o.captureTimeoutMs = Number(next());
     else if (a === "--only") o.only = next().split(",");
+    else if (a === "--start") { o.start = true; o.templates = true; }
+    else if (a === "--chrome") o.chrome = next();
     else if (a === "--motion") o.motion = true;
     else if (a === "--motion-config") o.motionConfig = next();
     else if (a === "--motion-threshold") o.motionThreshold = Number(next());
@@ -136,7 +141,7 @@ async function main() {
   if (o.motion) return runMotion(o, out);
   const saved = o.driver === "saved";
   if (saved && !o.savedDir) throw new Error("--driver saved needs --saved-dir");
-  const driver = saved ? createSavedDriver(resolve(o.savedDir)) : createReaCliDriver({ reaBin: o.rea, settleMs: o.settleMs, ...(o.captureTimeoutMs ? { timeoutMs: o.captureTimeoutMs } : {}) });
+  const driver = o.start ? createCdpDriver({ chrome: o.chrome, ...(o.captureTimeoutMs ? { timeoutMs: o.captureTimeoutMs } : {}) }) : saved ? createSavedDriver(resolve(o.savedDir)) : createReaCliDriver({ reaBin: o.rea, settleMs: o.settleMs, ...(o.captureTimeoutMs ? { timeoutMs: o.captureTimeoutMs } : {}) });
   const rows = [];
   let expectedGames, expectedTemplates;
   const judge = async (target) => {
@@ -167,25 +172,32 @@ async function main() {
 
   if (o.templates) {
     const names = listTemplates(REPO).filter((n) => !o.only || o.only.includes(`template-${n}`) || o.only.includes(n));
-    expectedTemplates = o.only ? undefined : listTemplates(REPO).length;
+    expectedTemplates = o.only ? undefined : listTemplates(REPO).length * (o.start ? START_BACKENDS.length : 1);
     if (saved) for (const n of names) await judge({ id: `template-${n}`, kind: "template", url: `template:${n}` });
     else {
       const source = parseTemplateSource(o.templatesSource);
       const work = o.workDir ? resolve(o.workDir) : mkdtempSync(join(tmpdir(), "render-gate-templates-"));
       mkdirSync(work, { recursive: true });
+      if (o.start && source.kind === "prebuilt") throw new Error("--start scaffolds each template itself: use registry:<version> or archives:<plan.json>");
+      // An unpublished version has no tag to download its models from: serve them from this checkout.
+      const assets = o.start && source.kind === "archives" ? await serveDirectory(join(REPO, "packages/create-aura3d")) : null;
       for (const n of names) {
+        const targets = o.start ? START_BACKENDS.map((s) => ({ id: `template-${n}-${s.backend}`, ...s })) : [{ id: `template-${n}`, query: "" }];
         let server = null;
         try {
-          const dist = await buildTemplate(source, n, work);
+          const dist = await buildTemplate(source, n, work, undefined, { backendQuery: o.start, ...(assets ? { assetBase: assets.url.replace(/\/$/, "") } : {}) });
           server = await serveDirectory(dist);
-          await judge({ id: `template-${n}`, kind: "template", url: server.url + entryPage(dist) });
+          for (const { id, query, backend } of targets) await judge({ id, kind: "template", url: server.url + entryPage(dist) + query, ...(backend ? { backend } : {}) });
         } catch (e) {
-          const row = evaluateRow({ id: `template-${n}`, kind: "template", url: `template:${n}` }, null);
-          row.reasons = [`scaffold/build failed: ${e.message.slice(0, 300)}`];
-          console.log(`FAIL template template-${n} - ${row.reasons[0]}`);
-          rows.push(row);
+          for (const { id } of targets) {
+            const row = evaluateRow({ id, kind: "template", url: `template:${n}` }, null);
+            row.reasons = [`scaffold/build failed: ${e.message.slice(0, 300)}`];
+            console.log(`FAIL template ${id} - ${row.reasons[0]}`);
+            rows.push(row);
+          }
         } finally { if (server) await server.close(); }
       }
+      if (assets) await assets.close();
       if (!o.workDir) rmSync(work, { recursive: true, force: true });
     }
   }
