@@ -11,6 +11,27 @@
     <uri>https://auraone.ai</uri>
   </author>
   <entry>
+    <title>Aura FC 3D | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/aura-fc-3d/</id>
+    <link href="https://auraone.ai/aura3d/games/aura-fc-3d/" rel="alternate" type="text/html" />
+    <updated>2026-12-23T00:00:00Z</updated>
+    <summary>Play five-a-side from a neighborhood cage to an ice-lit arena. Curl a finisher past the keeper. A free sports browser game built with Aura3D.</summary>
+  </entry>
+  <entry>
+    <title>Splat | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/chroma-roll/</id>
+    <link href="https://auraone.ai/aura3d/games/chroma-roll/" rel="alternate" type="text/html" />
+    <updated>2026-12-23T00:00:00Z</updated>
+    <summary>Guide a rolling ball through matching color gates and leave a splash on the course. A free platformers and runners browser game built with Aura3D.</summary>
+  </entry>
+  <entry>
+    <title>Splat Turf | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/splat-turf/</id>
+    <link href="https://auraone.ai/aura3d/games/splat-turf/" rel="alternate" type="text/html" />
+    <updated>2026-12-23T00:00:00Z</updated>
+    <summary>Paint your way along six lanes. Keep the tank topped up and protect your trail from eraser bots. A free browser game built with Aura3D.</summary>
+  </entry>
+  <entry>
     <title>Aura3D developer documentation and guides</title>
     <id>https://auraone.ai/aura3d/docs/</id>
     <link href="https://auraone.ai/aura3d/docs/" rel="alternate" type="text/html" />
@@ -23,13 +44,6 @@
     <link href="https://auraone.ai/aura3d/games/aura-diamond-3d/" rel="alternate" type="text/html" />
     <updated>2026-12-23T00:00:00Z</updated>
     <summary>Read the pitch and find the sweet spot. Take a three-inning game from a sandlot to a lunar ballpark. A free sports browser game built with Aura3D.</summary>
-  </entry>
-  <entry>
-    <title>Aura FC 3D | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/aura-fc-3d/</id>
-    <link href="https://auraone.ai/aura3d/games/aura-fc-3d/" rel="alternate" type="text/html" />
-    <updated>2026-12-23T00:00:00Z</updated>
-    <summary>Play five-a-side from a neighborhood cage to an ice-lit arena. Curl a finisher past the keeper. A free sports browser game built with Aura3D.</summary>
   </entry>
   <entry>
     <title>Aura Hoops 3D | Making the Aura3D game</title>
@@ -72,13 +86,6 @@
     <link href="https://auraone.ai/aura3d/games/bunker-zero/" rel="alternate" type="text/html" />
     <updated>2026-12-23T00:00:00Z</updated>
     <summary>Find the key, spot the false wall and fight your way through six floors of a retro bunker. A free action and combat browser game built with Aura3D.</summary>
-  </entry>
-  <entry>
-    <title>Splat | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/chroma-roll/</id>
-    <link href="https://auraone.ai/aura3d/games/chroma-roll/" rel="alternate" type="text/html" />
-    <updated>2026-12-23T00:00:00Z</updated>
-    <summary>Guide a rolling ball through matching color gates and leave a splash on the course. A free platformers and runners browser game built with Aura3D.</summary>
   </entry>
   <entry>
     <title>Craterline GP | Making the Aura3D game</title>
@@ -226,13 +233,6 @@
     <link href="https://auraone.ai/aura3d/games/slingshot-siege/" rel="alternate" type="text/html" />
     <updated>2026-12-23T00:00:00Z</updated>
     <summary>Pull back, let go and watch the tower come apart. Choose your ammunition across 30 stages. A free action and combat browser game built with Aura3D.</summary>
-  </entry>
-  <entry>
-    <title>Splat Turf | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/splat-turf/</id>
-    <link href="https://auraone.ai/aura3d/games/splat-turf/" rel="alternate" type="text/html" />
-    <updated>2026-12-23T00:00:00Z</updated>
-    <summary>Paint your way along six lanes. Keep the tank topped up and protect your trail from eraser bots. A free browser game built with Aura3D.</summary>
   </entry>
   <entry>
     <title>Grid Dispatch | Making the Aura3D game</title>

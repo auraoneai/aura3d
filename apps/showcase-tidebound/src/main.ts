@@ -113,7 +113,7 @@ const game = createGame({
   target: "#app",
   ...lookOptions,
   ...(renderer ? { renderer: { ...lookOptions.renderer, ...renderer } } : {}),
-  ...(output ? { output: { ...lookOptions.output, ...output } } : {}),
+  ...(output ? { output } : {}),
   ...(worker ? { worker } : {}),
   pixelRatio: 1,
   diagnostics: { overlay: false, performancePanel: false },
