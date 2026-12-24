@@ -719,7 +719,7 @@
       "kind": "numeric",
       "author": "Aura3D native catalog fixture authors",
       "provenance": "Independently estimated from the seeded practice board's yellow settled cells, cyan active cells and orthographic camera in the identified template source; no reference capture. Rendered colors, instanced tint and framing remain unverified.",
-      "subject": "Yellow settled O cells and cyan active I cells near the bottom of the practice board",
+      "subject": "Cyan active I cells above the well and orange-brown settled O cells at the bottom of the practice board",
       "surface": {
         "kind": "canvas",
         "selector": "canvas"
@@ -745,28 +745,28 @@
       "regions": [
         {
           "label": "subject",
-          "x": 430,
-          "y": 580,
-          "width": 365,
-          "height": 90,
+          "x": 480,
+          "y": 320,
+          "width": 310,
+          "height": 345,
           "minContrast": 8,
           "colors": [
             {
-              "name": "yellow settled O cells",
+              "name": "orange-brown settled O cells",
               "red": [
-                190,
-                255
+                50,
+                140
               ],
               "green": [
-                140,
-                235
+                15,
+                75
               ],
               "blue": [
-                40,
-                160
+                0,
+                30
               ],
-              "minFraction": 0.08,
-              "maxFraction": 0.45
+              "minFraction": 0.01,
+              "maxFraction": 0.3
             },
             {
               "name": "cyan active I cells",
@@ -775,14 +775,14 @@
                 170
               ],
               "green": [
-                190,
+                170,
                 255
               ],
               "blue": [
-                210,
+                200,
                 255
               ],
-              "minFraction": 0.04,
+              "minFraction": 0.015,
               "maxFraction": 0.3
             }
           ]

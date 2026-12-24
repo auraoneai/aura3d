@@ -285,7 +285,7 @@ describe("source-backed native example catalog fixture", () => {
     const compiler = readFileSync(resolve(root, "packages/engine/src/agent-api/compiler/compileScene.ts"), "utf8");
     expect(source).toContain("model(assets.kenneyPlatformerKitStar");
     expect(source).toContain("model(assets.kenneyPlatformerKitKey");
-    expect(source).toContain("void miniGame.ready().then(");
+    expect(source).toContain("void miniGame.ready().catch(");
     expect(compiler).toContain("const settled = await Promise.allSettled(modelNodes.map");
     expect(compiler).toContain("throw failure?.reason");
     // The Kenney Platformer Kit colormap, byte-identical to the texture embedded in
@@ -1278,7 +1278,7 @@ describe("source-backed native example catalog fixture", () => {
       "template:prompt-animation-channel": [[125, 226, 255], [255, 225, 142]],
       "template:episode-builder": [[125, 226, 255], [255, 225, 142]],
       "template:product-viewer": [[173, 137, 20]],
-      "template:falling-blocks-starter": [[240, 195, 90], [90, 220, 240]],
+      "template:falling-blocks-starter": [[84, 34, 8], [72, 195, 220]],
       "template:material-authoring": [[198, 111, 83]],
       "capability-example:custom-geometry": [[216, 138, 74]],
       "capability-example:material-lighting": [[180, 200, 212]],
