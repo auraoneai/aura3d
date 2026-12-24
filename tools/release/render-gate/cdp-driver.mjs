@@ -2,9 +2,16 @@
 // cold (some start failures only happen while shaders are still compiling).
 import { connectCdp, launchHeadlessChrome, openPage, pageDiagnostics, sleep } from "./cdp-browser.mjs";
 
-/** What the page reports about itself. The root app publishes its state on `<body>` and `window.__AURA3D_ROUTE_READY__`. */
-const STATE = `(() => { const el = document.querySelector("[data-aura3d-ready]") ?? document.body; const route = window.__AURA3D_ROUTE_READY__;
-  return { ready: el?.dataset.aura3dReady ?? null, backend: route?.diagnostics?.backend ?? null, drawCalls: Number(el?.dataset.aura3dDrawCalls ?? 0) }; })()`;
+/**
+ * What the page reports about itself. The root app publishes its state on `<body>` and `window.__AURA3D_ROUTE_READY__`. The
+ * animation-studio player uses the low-level renderer and has its own flags, which carry no draw count (`null`).
+ */
+const STATE = `(() => { if (window.__AURA_LIVE_ROUTE_ERROR__) return { ready: "error", backend: null, drawCalls: null };
+  const player = window.__AURA_LIVE_ROUTE_READY__; if (player) return { ready: String(player.ready), backend: player.backend, drawCalls: null };
+  const el = document.querySelector("[data-aura3d-ready]") ?? document.body; const route = window.__AURA3D_ROUTE_READY__;
+  const app = window.__AURA3D_LIVE_APPS__?.all?.()[0]; let live = null; try { live = app?.diagnostics?.() ?? null; } catch {}
+  return { ready: el?.dataset.aura3dReady ?? null, backend: live?.backend ?? route?.diagnostics?.backend ?? null,
+    drawCalls: Number(live?.drawCalls ?? el?.dataset.aura3dDrawCalls ?? 0) }; })()`;
 
 export function createCdpDriver({ chrome, settleMs = 1500, timeoutMs = 45000 } = {}) {
   return {

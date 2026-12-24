@@ -156,8 +156,8 @@ export function evaluateRow(target, capture, thresholds, placeholders = ALLOWED_
   return row;
 }
 
-/** Backends every template must start on; no query is the app exactly as scaffolded, which uses WebGL2. */
-export const START_BACKENDS = Object.freeze([{ backend: "webgl2", query: "" }, { backend: "webgpu", query: "?gate-backend=webgpu" }]);
+/** Backends every template must start on; no query is the app exactly as scaffolded, which uses WebGL2. `backend` is the animation-studio player's own option. */
+export const START_BACKENDS = Object.freeze([{ backend: "webgl2", query: "" }, { backend: "webgpu", query: "?gate-backend=webgpu&backend=webgpu" }]);
 
 /** Reasons a page did not start: it must report ready, on the backend asked for, with draws, and without an exception. */
 export function startReasons(capture, backend) {
@@ -165,7 +165,7 @@ export function startReasons(capture, backend) {
   const reasons = [];
   if (capture.ready !== "true") reasons.push(`data-aura3d-ready is ${capture.ready === null || capture.ready === undefined ? "not set" : `"${capture.ready}"`}`);
   if (capture.backend !== backend) reasons.push(`runs on ${capture.backend ?? "no backend"}, not ${backend}`);
-  if (!(capture.drawCalls > 0)) reasons.push("no draw calls");
+  if (capture.drawCalls !== null && !(capture.drawCalls > 0)) reasons.push("no draw calls");
   return [...reasons, ...new Set(errors.map((e) => e.text.split("\n")[0]))];
 }
 

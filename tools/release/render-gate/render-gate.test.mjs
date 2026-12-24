@@ -168,6 +168,7 @@ test("start check: ready on the requested backend, with draws and no exception",
   // What 6.5.2 did with the diagnostics overlay on WebGL2.
   const stopped = { ready: "error", backend: "webgl2", drawCalls: 0, events: [{ kind: "page-error", level: "error", text: "TypeError: Cannot read properties of undefined (reading 'exposure')\n  at x" }] };
   assert.deepEqual(startReasons(stopped, "webgl2"), ['data-aura3d-ready is "error"', "no draw calls", "TypeError: Cannot read properties of undefined (reading 'exposure')"]);
+  assert.deepEqual(startReasons({ ...ok, drawCalls: null }, "webgl2"), []);
   assert.match(startReasons({ ...ok, ready: null }, "webgl2")[0], /not set/);
 });
 
