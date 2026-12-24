@@ -14,8 +14,8 @@ Fixed before any paid run of the rerun; not edited after it starts. The first A/
   The file is frozen with this spec; its SHA-256 is in `PROBE.sha256`, and the runner refuses to start if it differs.
 - **Batches:** `e1-652-rr-base` and `e1-652-rr-sigshot`.
 - **Probe check before freezing** (`evidence/e1-652/rerun/probe-check.json`): on the 30 retained first-round builds, software
-  GL and the M6 GPU agree: the 6 working stackers pass `dropStacks` (3 times each on the GPU, the first-round failure
-  included); 9 broken variants (Space ignored, every drop misses, height never counted; 3 games each) fail it; 24 scenes of
+  GL and the M6 GPU agree: the 6 working stackers pass `dropStacks` (16 GPU scores, 3 each for 4 of
+  them and 2 each for the others; the first-round failure included); 9 broken variants (Space ignored, every drop misses, height never counted; 3 games each) fail it; 24 scenes of
   the other tasks fail it.
 - **Rule:** ship only if all hold, as before:
   1. median turns and median input tokens (task + follow-up) are both lower on at least 3 of 5 tasks;
