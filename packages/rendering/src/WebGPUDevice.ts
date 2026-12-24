@@ -1,4 +1,5 @@
 import { registerNativeDrawAccess, type NativeDrawAccess } from "./webgpu/NativeDrawAccess";
+import { encodeRigidDraws, RIGID_SHADOW_PROGRAM } from "./webgpu/RigidDraws";
 import { timedPass } from "./webgpu/PassTimestamps";
 import { borrowsTaaResult, withBorrowedTaaResult } from "./renderer/callOptions";
 import { installWebGPUDebugAids, type WebGPUDebugAids, type WebGPUDebugAidsOptions, type WebGPUDebugNativeDevice } from "./webgpu/DebugAids";
@@ -12513,6 +12514,11 @@ export class WebGPUDevice implements RenderDevice {
 
   #directDrawAccess(): NativeDrawAccess {
     const epoch = (): number => this.nativeFrameEpoch;
+    const attachable = (target: RenderTarget): boolean => {
+      const owned = this.requireRenderTarget(target);
+      return this.frameActive && this.activeRenderTarget === owned && owned.sampleCount === 1 && !owned.nativeExtraColors.length && owned.nativeDepthSlice === undefined
+        && !!owned.nativeTexture && !!owned.nativeView && !!owned.nativeDepthTexture && !!owned.nativeDepthView && !this.hasNativeSurfaceViewOverride(target);
+    };
     return {
       device: this.device,
       get epoch() { return epoch(); },
@@ -12521,11 +12527,9 @@ export class WebGPUDevice implements RenderDevice {
         this.resourceInterop.assertUsable(native);
         return native;
       },
-      drawable: (target) => {
-        const owned = this.requireRenderTarget(target);
-        return this.frameActive && this.activeRenderTarget === owned && owned.sampleCount === 1 && !owned.nativeExtraColors.length && owned.nativeDepthSlice === undefined
-          && !!owned.nativeTexture && !!owned.nativeView && !!owned.nativeDepthTexture && !!owned.nativeDepthView && !!owned.depthTexture && !this.hasNativeSurfaceViewOverride(target);
-      },
+      drawable: (target) => attachable(target) && !!target.depthTexture,
+      attachable,
+      drawShadowCasters: (target, draws, uniforms, states, zeroToOne) => encodeRigidDraws(this, target, RIGID_SHADOW_PROGRAM, draws, uniforms, states, zeroToOne),
       record: (target, draws, encode) => {
         this.assertFrame();
         const owned = this.requireRenderTarget(target);
@@ -12535,7 +12539,7 @@ export class WebGPUDevice implements RenderDevice {
         let reads: Iterable<object>;
         try {
           reads = encode(batch.encoder, {
-            colorView: owned.nativeView, depthAttachmentView: owned.nativeDepthView, colorFormat: webgpuTextureFormat(owned.colorTexture.format), depthFormat: owned.nativeDepthFormat,
+            colorView: owned.nativeView, depthAttachmentView: owned.nativeDepthView, colorFormat: owned.nativeColorFormat ?? webgpuTextureFormat(owned.colorTexture.format), depthFormat: owned.nativeDepthFormat,
             width: owned.width, height: owned.height, generation: this.generation, loadOp: owned.nativeNeedsClear ? "clear" : "load",
             clearColor: [...owned.nativeClearColor] as [number, number, number, number], depthClearValue: this.depthConvention.clearValue, stencilClearValue: 0
           });

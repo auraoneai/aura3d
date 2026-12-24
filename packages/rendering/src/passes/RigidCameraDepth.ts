@@ -10,7 +10,7 @@ import { directRigidDrawsAvailable, directRigidGeometry, encodeRigidDraws, RIGID
 const MAX_INSTANCES = 512;
 
 /** An opaque surface whose camera depth is its positions under its matrices, with nothing cut out, deformed or streamed. */
-function plainDepth(item: RenderItem): boolean {
+export function plainDepth(item: RenderItem): boolean {
   const material = item.material, state = (material instanceof MaterialInstance ? material.baseMaterial : material)?.renderState;
   const cutoff = material?.getParameter("u_alphaCutoff"), instances = item.instanceTransforms;
   return item.geometry.topology === "triangles" && directRigidGeometry(item.geometry) && !item.geometry.drawRange && !item.drawRange && !item.shadowGeometry

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DepthPass } from "../../../packages/rendering/src/DepthPass";
 import type { RenderItem } from "../../../packages/rendering/src/ForwardPass";
 import { Geometry } from "../../../packages/rendering/src/Geometry";
 import { PBRMaterial } from "../../../packages/rendering/src/PBRMaterial";
@@ -64,5 +65,43 @@ describe("rigid camera depth of the contact mask", () => {
     expect(drawRigidCameraDepth(device, target, casters, Array.from(matrix()) as never, undefined)).toBe(casters);
     device.endFrame();
     material.dispose(); geometry.dispose(); device.dispose();
+  });
+});
+
+describe("opaque shadow casters", () => {
+  const variantOf = (item: RenderItem) => ({ skinning: 0, skinningTexture: false, morphTargets: false, instanced: Boolean(item.instanceTransforms), batched: false,
+    alphaTest: (item.material?.getParameter("u_alphaCutoff") as number | undefined ?? 0) > 0, alphaHash: false, doubleSided: item.material === undefined, features: {} }) as never;
+  it("go into one pass with the map's clear, their shadow side and geometry; masked, watched and cut-out-of-a-tile casters keep their own draws", async () => {
+    const { device, passes, blocks } = await fixture();
+    const geometry = Geometry.box(), plain = new PBRMaterial(), front = new PBRMaterial({ renderState: { shadowCullMode: "front" } }), cut = new PBRMaterial();
+    cut.setParameter("u_alphaCutoff", 0.5);
+    const target = device.createRenderTarget({ width: 8, height: 8, format: "rgba16f", depth: true });
+    const item = (material: PBRMaterial, extra: Partial<RenderItem> = {}): RenderItem => ({ geometry, material, modelMatrix: matrix(1), ...extra }) as RenderItem;
+    let watched = 0;
+    const casters = [item(plain), item(cut), item(front), item(plain, { modelMatrix: matrix(1, -1) }), item(plain, { onBeforeShadow: () => { watched += 1; } }),
+      item(plain, { geometryMatrix: matrix(5), instanceTransforms: new Float32Array([...matrix(3), ...matrix(4)]) })];
+    const draw = (extra: object = {}): DepthPass => {
+      const pass = new DepthPass({ casters, viewProjectionMatrix: matrix(10, 2), shadowCasterSide: true, checkedSubmission: true, variantResolver: variantOf, ...extra });
+      device.setRenderTarget(target);
+      device.clearRenderTarget([1, 1, 1, 1]);
+      pass.execute({ device, width: 8, height: 8 });
+      return pass;
+    };
+    device.beginFrame(8, 8);
+    expect(draw().drawCount).toBe(6);
+    expect(watched).toBe(1);
+    expect(passes[0]).toMatchObject({ label: "rigid-shadow-casters", load: "clear" });
+    expect(passes[0]!.draws.map(([pipeline, instances]) => [(pipeline as { primitive: { cullMode?: string } }).primitive.cullMode, instances])).toEqual([["back", 1], ["front", 1], ["front", 1], ["back", 2]]);
+    expect(passes.slice(1).every((pass) => pass.load === "load" && pass.label !== "rigid-shadow-casters")).toBe(true);
+    expect(passes.slice(1).flatMap((pass) => pass.draws)).toHaveLength(2);
+    expect(Array.from(blocks[0]!.slice(3 * RIGID_DRAW_FLOATS + RIGID_DRAW_LAYOUT.geometry, 3 * RIGID_DRAW_FLOATS + RIGID_DRAW_LAYOUT.geometry + 16))).toEqual(Array.from(matrix(5)));
+    expect(Array.from(blocks[0]!.slice(RIGID_DRAW_LAYOUT.raster, RIGID_DRAW_LAYOUT.raster + 16))).toEqual([2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 12, 0, 0, 1]);
+    passes.length = 0;
+    // One tile of an atlas is scissored: the general path.
+    expect(draw({ scissor: { x: 0, y: 0, width: 4, height: 4 } }).drawCount).toBe(6);
+    expect(passes.some((pass) => pass.label === "rigid-shadow-casters")).toBe(false);
+    device.endFrame();
+    for (const material of [plain, front, cut]) material.dispose();
+    geometry.dispose(); device.dispose();
   });
 });

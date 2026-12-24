@@ -4,7 +4,8 @@
  * the GPU, so, unlike `WebGPUDevice.getNativeBuffer`, the buffer keeps its CPU shadow. Registered by `WebGPUDevice`; a
  * module that draws directly needs no import of the device itself.
  */
-import type { RenderBuffer, RenderTarget } from "../RenderDevice";
+import type { RenderBuffer, RenderCommandState, RenderTarget } from "../RenderDevice";
+import type { DirectRigidDraw } from "./RigidDraws";
 
 /** Single-sample colour and depth attachments of the active target, and how its pending clear is done. */
 export interface NativeTargetSurface {
@@ -26,6 +27,10 @@ export interface NativeDrawAccess {
   handle(buffer: RenderBuffer): object;
   /** One colour attachment, one sample, sampleable depth, and no viewport or scissor of its own. */
   drawable(target: RenderTarget): boolean;
+  /** `drawable`, for a target whose depth only this pass tests against. */
+  attachable(target: RenderTarget): boolean;
+  /** `encodeRigidDraws` with the shadow-map program: a pass that also runs on WebGL2 reaches the encoder through the device. */
+  drawShadowCasters(target: RenderTarget, draws: readonly DirectRigidDraw[], uniforms: Float32Array, states: readonly RenderCommandState[], zeroToOne: boolean): void;
   /** Changes with every frame. All of a frame's batches are submitted before the next frame begins. */
   readonly epoch: number;
   /**
