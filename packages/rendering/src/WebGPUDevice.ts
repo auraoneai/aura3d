@@ -14960,8 +14960,12 @@ function resolveNativeShaderSources(sources: ShaderSources): {
   if (sources.webgpu && sources.portableBindings &&
     (sources.portableBindings.length > 0 || sources.webgpu.vertex.includes(PORTABLE_BINDINGS_MARKER) || sources.webgpu.fragment.includes(PORTABLE_BINDINGS_MARKER))) {
     const portableBindings = snapshotPortableBindings(sources.portableBindings);
+    const vertex = injectPortableBindings(sources.webgpu.vertex, portableBindings);
     return {
-      vertex: injectPortableBindings(sources.webgpu.vertex, portableBindings),
+      vertex,
+      // Vertex colors are optional for the toon material: white without them, as WebGL2 supplies.
+      ...(sources.marker === "@aura3d-shader:animation-toon" ? { colorDefaultVertex: vertex
+        .replace(/, @location\(4\) color: vec4f\)([^{]*)\{/, ")$1{\n  let color = vec4f(1.0);") } : {}),
       fragment: injectPortableBindings(sources.webgpu.fragment, portableBindings),
       entryPoints: [inferWGSLVertexEntryPoint(sources.webgpu.vertex) ?? "vs_main", inferWGSLFragmentEntryPoint(sources.webgpu.fragment) ?? "fs_main"],
       uniformLayout: "portable",

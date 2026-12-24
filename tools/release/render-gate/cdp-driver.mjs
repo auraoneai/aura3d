@@ -2,6 +2,9 @@
 // cold (some start failures only happen while shaders are still compiling).
 import { connectCdp, launchHeadlessChrome, openPage, pageDiagnostics, sleep } from "./cdp-browser.mjs";
 
+/** The size of the other live driver: the frame thresholds in analysis.mjs were set on it. */
+const SIZE = { width: 960, height: 540 };
+
 /**
  * What the page reports about itself. The root app publishes its state on `<body>` and `window.__AURA3D_ROUTE_READY__`. The
  * animation-studio player uses the low-level renderer and has its own flags, which carry no draw count (`null`).
@@ -17,13 +20,13 @@ export function createCdpDriver({ chrome, settleMs = 1500, timeoutMs = 45000 } =
   return {
     name: "cdp-start",
     async capture(target) {
-      const browser = await launchHeadlessChrome({ ...(chrome ? { chrome } : {}), gpuFlags: "angle", extraArgs: ["--enable-unsafe-webgpu", "--mute-audio"] });
+      const browser = await launchHeadlessChrome({ ...SIZE, ...(chrome ? { chrome } : {}), gpuFlags: "angle", extraArgs: ["--enable-unsafe-webgpu", "--mute-audio"] });
       const stop = () => { browser.kill(); process.exit(143); };
       process.once("SIGTERM", stop); process.once("SIGINT", stop);
       let cdp;
       try {
         cdp = await connectCdp(browser.wsUrl);
-        const page = await openPage(cdp, { width: 1280, height: 720 });
+        const page = await openPage(cdp, SIZE);
         await page.cmd("Page.navigate", { url: target.url });
         const deadline = Date.now() + timeoutMs;
         let state = null;
