@@ -9,13 +9,13 @@ import { directRigidDrawsAvailable, directRigidGeometry, encodeRigidDraws, RIGID
 /** Larger instance sets keep the resident buffers of `DepthPass`; smaller ones are cheaper to send with the list. */
 const MAX_INSTANCES = 512;
 
-/** An opaque surface whose camera depth is its positions under its matrices, with nothing cut out, deformed or streamed. */
+/** An opaque surface whose depth is its positions under its matrices, with nothing cut out, deformed or streamed. Instance colours cannot change it: only a masked surface reads their alpha. */
 export function plainDepth(item: RenderItem): boolean {
   const material = item.material, state = (material instanceof MaterialInstance ? material.baseMaterial : material)?.renderState;
   const cutoff = material?.getParameter("u_alphaCutoff"), instances = item.instanceTransforms;
   return item.geometry.topology === "triangles" && directRigidGeometry(item.geometry) && !item.geometry.drawRange && !item.drawRange && !item.shadowGeometry
     && !item.skinning && !item.morphTargets && !item.morphWeights && !item.instanceAttributes?.length && item.instanceCount === undefined && !item.gpuStreams
-    && (!instances || (instances.length >= 16 && instances.length <= MAX_INSTANCES * 16 && !item.instanceColors))
+    && (!instances || (instances.length >= 16 && instances.length <= MAX_INSTANCES * 16))
     && !(typeof cutoff === "number" && cutoff > 0) && !state?.alphaHash && !state?.alphaToCoverage && !state?.blend && (state?.blendMode ?? "opaque") === "opaque"
     && !item.onBeforeShadow && !item.onAfterShadow && !item.globalClipping && !item.materialClipping && !item.inheritedClipping?.length
     && (item as { readonly multiDraw?: unknown }).multiDraw === undefined && (item as { readonly gpuInstances?: unknown }).gpuInstances === undefined

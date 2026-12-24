@@ -2822,6 +2822,12 @@ function depthRenderState(
 
 const NO_MATRICES: readonly number[] = [];
 
+/** No feature changes the caster's shape or coverage. `prd02.depthInstancing` only names what `instanced` says. */
+function plainShadowVariant(variant: ShadowCasterVariantKey): boolean {
+  for (const id in variant.features) if (id !== "prd02.depthInstancing" && variant.features[id] !== undefined) return false;
+  return true;
+}
+
 /**
  * Draw the opaque, rigid, unclipped casters of a whole-map shadow pass with one WebGPU render pass, with the depth and
  * face culling of the general caster draw. Returns the casters that still need that draw: all of them on WebGL2, on a
@@ -2841,7 +2847,7 @@ function drawPlainShadowCasters(device: RenderDevice, options: DepthPassOptions,
     const variant = caster && plainDepth(caster.shadowGeometry ? { ...caster, shadowGeometry: undefined } : caster) ? options.variantResolver(caster) : undefined;
     const side = shadowCasterCullMode(options, base) ?? (variant?.doubleSided ? "none" : base?.renderState.cullMode === "front" ? "front" : "back");
     const instances = caster?.instanceTransforms;
-    if (!caster || !variant || variant.skinning || variant.morphTargets || variant.alphaTest || variant.alphaHash || Object.values(variant.features).some((value) => value !== undefined)
+    if (!caster || !variant || variant.skinning || variant.morphTargets || variant.alphaTest || variant.alphaHash || !plainShadowVariant(variant)
       || variant.instanced !== Boolean(instances) || (instances && (instances.length > PRD02_DEPTH_MAX_INSTANCES * 16 || instances.length % 16 !== 0
         || (side !== "none" && instancedItemNeedsPerInstanceCullState(caster, true))))) { rest.push(entry); continue; }
     const range = resolveDepthDrawRange(caster.geometry, undefined), at = draws.length * RIGID_DRAW_FLOATS;

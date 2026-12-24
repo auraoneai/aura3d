@@ -447,6 +447,8 @@ export class NativeRenderStateMemo {
   readonly #resolved = new Map<string, ResolvedRenderStateEntry[]>();
   readonly #layouts = new Map<string, { readonly limits: unknown; readonly result: readonly (NativeVertexBufferLayout | null)[] }>();
   readonly #layoutKeysByArray = new WeakMap<readonly (NativeVertexBufferLayout | null)[], string>();
+  /** For layouts whose key is remembered: the entries found last, so the next draw of the same program builds no key. */
+  readonly #entriesByLayouts = new WeakMap<readonly (NativeVertexBufferLayout | null)[], { shaderKey: string; layoutKey: string; entries: ResolvedRenderStateEntry[] }>();
   /**
    * The key of the layouts array most recently passed to `validateLayouts`, so the `resolve` that follows for the same
    * (unchanged) array does not rebuild it. The device builds a fresh layouts array per draw and never edits it.
@@ -455,6 +457,8 @@ export class NativeRenderStateMemo {
   #lastLayoutsKey: string | null = null;
 
   resolve(input: NativeRenderStateInput): NativeRenderState {
+    const recent = input.vertexLayouts !== undefined ? this.#entriesByLayouts.get(input.vertexLayouts) : undefined;
+    if (recent && recent.shaderKey === input.shaderKey && recent.layoutKey === input.layoutKey && sameInputExceptLayouts(input, recent.entries[0]!.input)) return recent.entries[0]!.result;
     const layoutsKey = input.vertexLayouts !== undefined && input.vertexLayouts === this.#lastLayouts
       ? this.#lastLayoutsKey
       : (input.vertexLayouts !== undefined ? this.#layoutKeysByArray.get(input.vertexLayouts) : undefined) ?? vertexLayoutsKey(input.vertexLayouts);
@@ -466,6 +470,9 @@ export class NativeRenderStateMemo {
         const entry = entries[index]!;
         if (sameInputExceptLayouts(input, entry.input)) {
           if (index > 0) { entries.splice(index, 1); entries.unshift(entry); }
+          if (input.vertexLayouts !== undefined && this.#layoutKeysByArray.has(input.vertexLayouts)) {
+            this.#entriesByLayouts.set(input.vertexLayouts, { shaderKey: input.shaderKey, layoutKey: input.layoutKey, entries });
+          }
           return entry.result;
         }
       }

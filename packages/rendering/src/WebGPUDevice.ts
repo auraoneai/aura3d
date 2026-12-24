@@ -3498,7 +3498,9 @@ export class WebGPUDevice implements RenderDevice {
   }
 
   setDepthConvention(convention: DepthConvention): void {
-    this.assertAlive();
+    // Recorded draws already carry the convention they were resolved with.
+    if (this.passGroupBatchActive()) this.assertUsableKeepingDrawBatch();
+    else this.assertAlive();
     // Scene WGSL programs remap a minus-one-to-one camera projection into
     // WebGPU's zero-to-one clip space, which preserves the reversed ordering
     // (near = 1, far = 0). A reversed frame negotiated with a zero-to-one
@@ -5710,7 +5712,10 @@ export class WebGPUDevice implements RenderDevice {
   }
 
   clearRenderTarget(color: readonly [number, number, number, number], attachment?: number): void {
-    this.assertFrame();
+    // Inside a pass group a whole-target clear becomes a load operation of the target's next pass, after the passes recorded before it.
+    const keepBatch = attachment === undefined && this.passGroupBatchActive() && !this.#nativeDofActive && !this.#drawBatchRecording;
+    if (keepBatch) this.assertUsableKeepingDrawBatch();
+    else this.assertFrame();
     this.assertOutsideMrtSubmission();
     this.assertOutsideGaussianSplatDraw();
     const proof = this.#nativeDofActive;

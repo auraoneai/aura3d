@@ -111,6 +111,7 @@ describe("6.0.0 gate: cascade, fog and environment uniforms patch in place", () 
       map.set("u_csmMatrices", Float32Array.from({ length: 64 }, (_, index) => seed + index / 16));
       map.set("u_fogColor", [seed / 10, 0.5, 0.25]); map.set("u_fogDensity", seed / 100);
       map.set("u_envDiffuseIntensity", seed / 3); map.set("u_envSpecularIntensity", seed / 5); map.set("u_environmentMapIntensity", seed / 7);
+      map.set("u_envBlend", seed / 9); map.set("u_envNextMips", seed + 4); map.set("u_envMipCount", seed + 5); map.set("u_envRotation", seed / 11);
       map.set("u_fogA", vec4(seed * 2)); map.set("u_fogB", vec4(seed * 3));
     };
     set(uniforms, 1);

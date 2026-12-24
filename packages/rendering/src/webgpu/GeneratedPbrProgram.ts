@@ -2232,6 +2232,11 @@ const GENERATED_PBR_DIRECT_UNIFORMS: ReadonlyMap<string, { readonly field: strin
   ["u_envDiffuseIntensity", { field: "probe", component: 2, length: -1 }],
   ["u_envSpecularIntensity", { field: "probe", component: 3, length: -1 }],
   ["u_environmentMapIntensity", { field: "envMap", component: 0, length: -1 }],
+  // An environment cross-fade moves its weight every frame.
+  ["u_envBlend", { field: "envBlend", component: 0, length: -1 }],
+  ["u_envNextMips", { field: "envBlend", component: 1, length: -1 }],
+  ["u_envMipCount", { field: "probe", component: 0, length: -1 }],
+  ["u_envRotation", { field: "probe", component: 1, length: -1 }],
   // Read only through the prd07.fog fields (only while u_fogMode is present), like u_cameraPosition below.
   ["u_fogA", { field: "prd07FogA", component: 0, length: 4 }],
   ["u_fogB", { field: "prd07FogB", component: 0, length: 4 }],
