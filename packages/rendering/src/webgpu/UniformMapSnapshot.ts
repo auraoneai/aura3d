@@ -25,6 +25,8 @@ export interface UniformSnapshot {
   readonly exactF32: Uint8Array;
   /** Presence for HAS_ONLY names; the value for REFERENCE names. */
   readonly refs: unknown[];
+  /** Names of the last compared map in its order, and the entry each one is (-1: never read). */
+  order: { readonly names: readonly string[]; readonly entries: Int32Array } | null;
 }
 
 const HAS_ONLY = -3;
@@ -107,7 +109,7 @@ export function recordUniformReads<V, R>(uniforms: ReadonlyMap<string, V>, read:
       exactF32[index] = allExact;
     }
   }
-  return { result, snapshot: { names, kinds, starts, numbers, f32, f32Bits, exactF32, refs } };
+  return { result, snapshot: { names, kinds, starts, numbers, f32, f32Bits, exactF32, refs, order: null } };
 }
 
 /** True when `value` equals what the snapshot holds for entry `index`. */
@@ -116,11 +118,19 @@ function entryMatches(snapshot: UniformSnapshot, index: number, uniforms: Readon
   if (kind === HAS_ONLY) return uniforms.has(name) === snapshot.refs[index];
   const value = uniforms.get(name);
   if (kind === REFERENCE) return value === snapshot.refs[index] && (value !== undefined || !uniforms.has(name));
+  return valueMatches(snapshot, index, kind, value);
+}
+
+/** Longer sequences are compared as 32-bit words; making that view costs more than it saves on a short one. */
+const WORD_COMPARE_LENGTH = 24;
+
+/** `entryMatches` for a copied number or numeric sequence. */
+function valueMatches(snapshot: UniformSnapshot, index: number, kind: number, value: unknown): boolean {
   if (kind === NUMBER) return typeof value === "number" && sameNumber(value, snapshot.numbers[snapshot.starts[index]!]!);
   const numbers = snapshot.numbers, start = snapshot.starts[index]!;
   if (value instanceof Float32Array) {
     if (value.length !== kind) return false;
-    if (snapshot.exactF32[index] === 1 && (value.byteOffset & 3) === 0) {
+    if (kind >= WORD_COMPARE_LENGTH && snapshot.exactF32[index] === 1 && (value.byteOffset & 3) === 0) {
       const vu = new Uint32Array(value.buffer, value.byteOffset, kind);
       const su = snapshot.f32Bits;
       for (let i = 0; i < kind; i += 1) {
@@ -149,12 +159,48 @@ function entryMatches(snapshot: UniformSnapshot, index: number, uniforms: Readon
  */
 export function diffUniformSnapshot(snapshot: UniformSnapshot, uniforms: ReadonlyMap<string, unknown>, limit: number): number[] | null | false {
   let differing: number[] | null = null;
+  const order = snapshot.order;
+  if (order !== null && order.names.length === uniforms.size) {
+    // A draw's uniforms are set in the same order every frame: walk the map once instead of looking up each name.
+    const { names, entries } = order, { kinds, refs } = snapshot;
+    let at = 0, sameOrder = true;
+    for (const [name, value] of uniforms) {
+      if (name !== names[at]) { sameOrder = false; break; }
+      const index = entries[at]!;
+      at += 1;
+      if (index < 0) continue;
+      const kind = kinds[index]!;
+      // A name that is present in the order was present when it was read (`rememberOrder`).
+      if (kind === HAS_ONLY || (kind === REFERENCE ? value === refs[index] : valueMatches(snapshot, index, kind, value))) continue;
+      (differing ??= []).push(index);
+      if (differing.length > limit) return false;
+    }
+    // Exactly the names of the remembered order: a name that was absent then still is.
+    if (sameOrder) return differing === null ? null : differing.sort(ascending);
+    differing = null;
+  }
   for (let index = 0; index < snapshot.names.length; index += 1) {
     if (entryMatches(snapshot, index, uniforms)) continue;
     (differing ??= []).push(index);
     if (differing.length > limit) return false;
   }
+  rememberOrder(snapshot, uniforms, differing);
   return differing;
+}
+
+const ascending = (a: number, b: number): number => a - b;
+
+/** Keep the map's name order when every read name has the presence it was read with, so only values can differ later. */
+function rememberOrder(snapshot: UniformSnapshot, uniforms: ReadonlyMap<string, unknown>, differing: readonly number[] | null): void {
+  for (const index of differing ?? []) {
+    const kind = snapshot.kinds[index]!;
+    if (kind === HAS_ONLY || kind === REFERENCE || !uniforms.has(snapshot.names[index]!)) return;
+  }
+  const entryOf = new Map<string, number>();
+  for (let index = 0; index < snapshot.names.length; index += 1) entryOf.set(snapshot.names[index]!, index);
+  const names = [...uniforms.keys()], entries = new Int32Array(names.length);
+  for (let at = 0; at < names.length; at += 1) entries[at] = entryOf.get(names[at]!) ?? -1;
+  snapshot.order = { names, entries };
 }
 
 /** The snapshot name at `index`, and the copied-sequence length (or -1 for a number, -2 for any other kind). */
@@ -177,6 +223,15 @@ export function updateUniformSnapshotEntry(snapshot: UniformSnapshot, index: num
     return true;
   }
   if (kind < 0) return false;
+  if (value instanceof Float32Array) {
+    if (value.length !== kind) return false;
+    snapshot.numbers.set(value, start);
+    snapshot.f32.set(value, start);
+    let finite = 1;
+    for (let i = 0; i < kind; i += 1) if (!Number.isFinite(value[i]!)) { finite = 0; break; }
+    snapshot.exactF32[index] = finite;
+    return true;
+  }
   const sequence = numericSequence(value);
   if (!sequence || sequence.length !== kind) return false;
   for (let i = 0; i < kind; i += 1) if (typeof sequence[i] !== "number") return false;
