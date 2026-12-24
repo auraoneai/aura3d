@@ -49,6 +49,9 @@ export interface SafetyNet {
   dispose(): void;
 }
 
+/** Time between looks at a canvas that has shown a picture. */
+const HEALTHY_LOOK_MS = 5000;
+
 const NOOP_REPORT = (switches: QualitySwitches): SafetyReport => ({ enabled: false, stage: 0, rung: "full", escalated: false, switches, panel: false });
 
 /**
@@ -75,7 +78,20 @@ export function installSafetyNet(options: SafetyNetOptions): SafetyNet {
     const active = watch = createBlackFrameWatch(watched, { enabled: switches.heal, ladder, ...settings.watch });
     // A game reports every tick of its loop, also ticks on which a busy renderer drew nothing. A WebGL canvas reads as black
     // then, so once its draws are seen they alone are judged: a healthy game was reloaded at a lower quality otherwise.
-    if (switches.heal) tap = installFrameTap({ onFrame: (canvas) => { if (canvas === watched) { tapped = true; active.sample(canvas); } } });
+    // Reading a drawn frame waits for the GPU, which delays input, so a healthy picture is looked at only now and then. A black
+    // look is followed up at the usual rate.
+    const now = settings.watch?.now ?? (() => performance.now());
+    let looks = 0;
+    let nextLook = -Infinity;
+    if (switches.heal) tap = installFrameTap({ onFrame: (canvas) => {
+      if (canvas !== watched) return;
+      tapped = true;
+      if (now() < nextLook) return;
+      active.sample(canvas);
+      const seen = active.observation();
+      if (seen.samples !== looks && seen.healthy && seen.consecutiveBlack === 0) nextLook = now() + HEALTHY_LOOK_MS;
+      looks = seen.samples;
+    } });
   }
   const showPanel = settings.panel === true || ((settings.panel === undefined || settings.panel === "query") && switches.diag);
   const report = (): SafetyReport => ({
