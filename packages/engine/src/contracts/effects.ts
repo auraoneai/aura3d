@@ -24,7 +24,25 @@ export interface AuraVfxEffectSpec {
   readonly attachTo?: string | { readonly node: string; readonly socket?: string };
 }
 export interface AuraEffectInstanceHandle { readonly id: string; readonly alive: boolean; stop(o?: { immediate?: boolean }): void; setPosition(p: AuraVec3): void; setDirection?(n: AuraVec3): void; }
-export interface AuraDecalOptions { readonly kind?: string; readonly size?: number; readonly lifetime?: number; readonly color?: AuraColor; readonly opacity?: number; }
+/** Options of `app.effects.decal`. */
+export interface AuraDecalOptions {
+  readonly kind?: string;
+  /** Edge length in metres (default 0.5). */
+  readonly size?: number;
+  /** Seconds the decal stays (default: until it is stopped). */
+  readonly lifetime?: number;
+  readonly color?: AuraColor;
+  readonly opacity?: number;
+  /**
+   * Image drawn on the decal: a texture asset or an image URL (straight alpha), multiplied by `color` (default white)
+   * and `opacity` (default 0.85). The decal stays hidden until the image has loaded. On a floor the image top points to -Z.
+   */
+  readonly texture?: AuraAssetRef<"texture"> | string;
+  /** Seconds at the end of `lifetime` over which the decal fades out (default 0: it ends at once). */
+  readonly fadeOut?: number;
+  /** Fade by viewing angle, in degrees from the surface normal (default 55 to 80), and by distance in metres (default none). */
+  readonly fade?: { readonly angleStart?: number; readonly angleEnd?: number; readonly near?: number; readonly far?: number };
+}
 /** GU47 E-F `effects.trail` options. */
 export interface AuraTrailOptions {
   /** Ribbon width in metres at full speed. */

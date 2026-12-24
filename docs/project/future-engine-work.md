@@ -8,12 +8,6 @@ least 0.92 times what it was. Until then it stays behind a flag (`?backend=`, `?
 
 All numbers: one Apple M6 Mac, uncapped frame time, medians of alternating runs. No Windows, phone or headset GPU was tested.
 
-## Next feature release
-
-- **Publish the decal `texture`, `fade` and `fadeOut` options** of `app.effects.decal`. They work at run time and Aura Hoops
-  uses them, but they are not in the public types yet.
-- **Publish `occlusionPolicy` on the label type.** It works since 6.5.3 but is not in the public types yet.
-
 ## Speed
 
 - **Motion blur adds 5 to 7% per drawn frame on WebGPU** in four games and 21% in Roadster Rush on WebGL2, just above the 5% goal, so it

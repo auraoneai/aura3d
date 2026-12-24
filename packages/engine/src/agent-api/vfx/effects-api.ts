@@ -6,7 +6,6 @@ import type { AuraApp, AuraVec3, AuraColor, AuraCreateAppOptions } from "../inde
 import type { AuraVfxKind, AuraVfxEffectSpec, AuraEffectInstanceHandle, AuraBurstOptions, AuraDecalOptions, AuraTrailHandle, AuraVfxGenreVariant } from "../../contracts/effects";
 import type { QrFlags, AuraQualityTier } from "@aura3d/rendering/contracts";
 import { StubAppEffects } from "../../contracts/effects";
-import type { TexturedDecalOptions } from "./decalOptions.js";
 import { ProductionEffectSystem, type AppLike } from "../../production-runtime/effects/ProductionEffectSystem";
 import { textureAssetUrl, type EffectNodeLike } from "../../production-runtime/effects/EffectNodeLowering";
 import { ownedRootRenderSourceOverlay } from "../RootRuntimeSupport";
@@ -591,7 +590,7 @@ export function createAppEffects(app: AuraApp, system: ProductionEffectSystem): 
   };
 
   // P6-T1 — runtime decal routed through the merged DecalBatch (§6.9) under A3D_QR_VFX_DECALS.
-  const spawnDecal = (at: { position: AuraVec3; normal: AuraVec3; target?: string }, options: TexturedDecalOptions | undefined): AuraEffectInstanceHandle => {
+  const spawnDecal = (at: { position: AuraVec3; normal: AuraVec3; target?: string }, options: AuraDecalOptions | undefined): AuraEffectInstanceHandle => {
     const id = `fx-${nextInstanceId++}`;
     const size = Math.max(0.01, options?.size ?? 0.5);
     const textureUrl = textureAssetUrl(options?.texture);

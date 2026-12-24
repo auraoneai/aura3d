@@ -204,14 +204,10 @@ itself.
 ```ts
 import { labels } from "@aura3d/engine";
 
-const hideWhenCovered = { occlusionAware: true, occlusionPolicy: "hide" };
-labels.billboard("Behind the wall", { ...hideWhenCovered });
+labels.billboard("Behind the wall", { occlusionAware: true, occlusionPolicy: "hide" });
 
 labels.billboard("Always visible", { occlusionAware: false });
 ```
-
-The option types do not list `occlusionPolicy` yet, so TypeScript rejects it written directly in the call; spread it from
-an object as above.
 
 Proof: `tests/unit/agent-api/label-occlusion.test.ts` and
 `tests/browser/label-occlusion.spec.ts`.

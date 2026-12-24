@@ -11,8 +11,7 @@
  * pointCount 0, and `liveCount` counts the handles still alive. Looping specs, trails, registered presets and the
  * runtime mode are replayed after a worker remount; one-shot bursts and decals are not.
  */
-import type { TexturedDecalOptions } from "../vfx/decalOptions.js";
-import type { AuraAppEffects, AuraEffectInstanceHandle, AuraTrailHandle } from "../../contracts/effects.js";
+import type { AuraDecalOptions, AuraAppEffects, AuraEffectInstanceHandle, AuraTrailHandle } from "../../contracts/effects.js";
 import type { AuraVec3 } from "../nodes/types.js";
 import type { WorkerAppCall } from "./workerInternalProtocol.js";
 
@@ -76,7 +75,7 @@ export function createWorkerHostEffects(queue: Queue, builtIns: () => Map<string
         translate(dx, dy, dz) { if (alive.has(token)) queue("effects.handle", [token, "translate", dx, dy, dz]); }
       };
     },
-    decal(at, options: TexturedDecalOptions) {
+    decal(at, options: AuraDecalOptions) {
       const where = { position: position(at.position), normal: position(at.normal), ...(at.target === undefined ? {} : { target: at.target }) };
       // The worker gets the image as an absolute URL: a relative one would resolve against the worker script.
       const url = typeof options?.texture === "string" ? options.texture : options?.texture?.url;
