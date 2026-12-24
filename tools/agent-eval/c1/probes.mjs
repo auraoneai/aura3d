@@ -106,6 +106,70 @@ export async function dropWhenCentred(page, { timeoutMs = 9000, minFrames = 60, 
   return { centred: false, turns, frames };
 }
 
+/**
+ * Share (0..1) of the rows and number of sampled pixels that clearly changed between two frames inside `rows`, or null when
+ * almost nothing did. The threshold leaves out per-frame dithering, which changes many pixels by a level or two.
+ */
+export function changedArea(a, b, { rows = [0, 1], minPixels = 30, threshold = 30 } = {}) {
+  if (!a || !b || a.width !== b.width || a.height !== b.height) return null;
+  const { width: w, height: h } = a;
+  let n = 0;
+  let top = h;
+  let bottom = 0;
+  for (let y = 2 * Math.ceil((rows[0] * h) / 2); y < rows[1] * h; y += 2) {
+    for (let x = 0; x < w; x += 2) {
+      const i = (y * w + x) * 4;
+      if (Math.abs(a.data[i] - b.data[i]) + Math.abs(a.data[i + 1] - b.data[i + 1]) + Math.abs(a.data[i + 2] - b.data[i + 2]) > threshold) {
+        n += 1;
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y + 2);
+      }
+    }
+  }
+  return n >= minPixels ? { pixels: n, rows: [top / h, Math.min(1, bottom / h)] } : null;
+}
+
+const CANVAS_ONLY = "c1-canvas-only";
+/** Hide every page element but the canvas (labels, clocks, pause overlays), so that frames show the drawn scene alone. */
+const showOnlyCanvas = (page) => page.eval(`(() => { const e = document.createElement("style"); e.id = "${CANVAS_ONLY}"; e.textContent = "body *{visibility:hidden!important}body canvas{visibility:visible!important}"; document.head.append(e); return true; })()`);
+const showAll = (page) => page.eval(`(() => { document.getElementById("${CANVAS_ONLY}")?.remove(); return true; })()`);
+
+/** Rows the sliding slab covers, read from what moves while the game runs. Null when nothing does. */
+export async function slabRows(page, { frames = 5, stepMs = 200, margin = 0.02 } = {}) {
+  let rows = null;
+  let prev = await page.frame();
+  for (let i = 1; i < frames; i += 1) {
+    await page.sleep(stepMs);
+    const cur = await page.frame();
+    const area = changedArea(prev, cur);
+    if (area) rows = rows ? [Math.min(rows[0], area.rows[0]), Math.max(rows[1], area.rows[1])] : area.rows;
+    prev = cur;
+  }
+  return rows && [Math.max(0, rows[0] - margin), Math.min(1, rows[1] + margin)];
+}
+
+/**
+ * Whether the slab still moves, `rows` being where it slides. Waits first for the last moving frame to reach the screen,
+ * then compares every pair of four frames, taken at uneven steps so a swing cannot repeat between them. A change is watched
+ * for once more: motion goes on, a single late redraw does not.
+ */
+export async function slabMoves(page, rows, { settleMs = 1500, stepsMs = [700, 1100, 900] } = {}) {
+  await page.sleep(settleMs);
+  const pixels = [];
+  for (let watch = 0; watch < 2; watch += 1) {
+    const frames = [await page.frame()];
+    for (const ms of stepsMs) {
+      await page.sleep(ms);
+      frames.push(await page.frame());
+    }
+    let most = 0;
+    for (let a = 0; a < frames.length; a += 1) for (let b = a + 1; b < frames.length; b += 1) most = Math.max(most, changedArea(frames[a], frames[b], { rows: rows ?? [0, 1] })?.pixels ?? 0);
+    pixels.push(most);
+    if (most === 0) break;
+  }
+  return { moves: pixels.length === 2 && pixels[1] > 0, pixels };
+}
+
 function planetsMoved(a, b) {
   const pa = Array.isArray(a?.planets) ? a.planets : [];
   const pb = Array.isArray(b?.planets) ? b.planets : [];
@@ -234,10 +298,15 @@ export const PROBES = {
   },
   async "stacker-followup"(page) {
     const s0 = await page.state();
+    await showOnlyCanvas(page);
+    const rows = await slabRows(page);
+    await showAll(page);
     await page.key("KeyP");
     const p = await waitFor(page, (s) => s?.paused === true, { timeoutMs: 1000 });
     const hud = await page.text();
-    const frozen = await motion(page, 500);
+    await showOnlyCanvas(page);
+    const slab = await slabMoves(page, rows);
+    await showAll(page);
     await page.key("Space");
     await page.sleep(400);
     const afterDrop = await page.state();
@@ -248,10 +317,11 @@ export const PROBES = {
         pPauses: p?.paused === true,
         hudSaysPaused: /paused/i.test(hud),
         pausedIgnoresDrop: p?.paused === true && afterDrop?.height === p?.height,
-        pausedFreezesSlab: frozen < MOVING,
+        // The slab has to be seen sliding first, or nothing is known about it standing still.
+        pausedFreezesSlab: rows !== null && !slab.moves,
         pResumes: r?.paused === false && s0?.status === r?.status
       },
-      notes: { frozen }
+      notes: { rows, slab }
     };
   },
 

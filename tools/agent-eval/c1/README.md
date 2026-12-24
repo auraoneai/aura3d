@@ -149,3 +149,20 @@ Result: **not shipped**, on two of the three conditions. 15 valid runs per arm, 
   same check and value as one first-round run). That game's source stops all motion while paused, so the check itself is
   suspect; its cause was not looked into. It does not decide the result: the visual condition fails without it.
 - The `stacker` probe now makes its first drop when the slab crosses the middle of its swing, read from pixels.
+
+### Probe version after the rerun (2026-12-24)
+
+`probes.mjs` differs from the version frozen in `ab-652/PROBE.sha256` (`2d54e5ff…`), so `ab-652/run.mjs` refuses to start: that
+rerun is finished. The recorded E1 scores were made with the frozen version and stay as they are. The new version is
+`0441cc4f679ff1aaa867865523ee786acf610e25f22b999e0cfb61fda2935e76`.
+
+- **What was wrong with `pausedFreezesSlab`:** it averaged the change over the whole picture. The engine dithers its last pass
+  anew every frame (`triangularDither` in `post/shaders/finalize.glsl.ts`). In the rerun's failing game that moves about 41% of
+  the colour values by one level, at most three: 0.44 on average, above the limit of 0.2, with the game standing still.
+  Another build that stands still (`base` r3) keeps settling its picture for about a second after the pause, so it passed or
+  failed by timing: 0.04 when recorded, 0.27 to 0.31 when run again.
+- **What it does now:** it hides every page element but the canvas, sees in which rows the slab slides before the pause, waits
+  1.5 s, and compares four frames over 2.7 s. If at least 30 sampled pixels clearly change it watches once more; change in
+  both is motion.
+- **Limit:** anything else drawn into the canvas in those rows that keeps moving while paused still counts as the slab.
+- A new comparison needs a new spec and a new `PROBE.sha256`.
