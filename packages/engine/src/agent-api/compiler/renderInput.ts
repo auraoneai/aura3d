@@ -62,7 +62,8 @@ let activeFrameCameraMemo: FrameCameraMemo | null = null;
 
 /** Motion blur is the only temporal effect of the frame. */
 function blursWithoutTaa(post: RendererPostProcessOptions): boolean {
-  return Boolean(post.motionBlur) && !post.taa && post.antiAliasing !== "taa";
+  const chain = post.pipeline as { readonly taa?: unknown; readonly antiAliasing?: unknown } | undefined;
+  return Boolean(post.motionBlur) && !post.taa && !chain?.taa && chain?.antiAliasing !== "taa";
 }
 
 /** Reuse one resolved camera frame across `buildFrame` and `createProductionRuntimeRendererInput`. */
