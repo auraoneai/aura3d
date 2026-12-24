@@ -1,8 +1,32 @@
 # Changelog
 
-Version: 6.5.2
+Version: 6.5.3
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
+
+## 6.5.3 (2026-12-24)
+
+A patch release: every `create-aura3d` template starts again, and motion blur on WebGPU costs less than half as much. No API changes incompatibly. Upgrade notes: [Upgrading to 6.5.3](docs/migration/6.1.md#upgrading-to-653).
+
+### Fixed
+
+- **Diagnostics overlay:** an app that opens the overlay starts again, on WebGL2 and WebGPU. While shaders compiled, a long list of waiting draws cut later sections out of the overlay's report, and the app stopped with "Cannot read properties of undefined (reading 'exposure')" and an empty canvas. The `racing-starter`, `asset-inspector`, `animation-channel`, `episode-builder` and `prompt-animation-channel` templates were affected. Seen in 6.4.2, 6.5.1 and 6.5.2.
+- **`app.diagnostics().renderer`** keeps every section while shaders compile.
+- **Toon materials on WebGPU:** `AnimationToonMaterial` draws meshes that have no vertex colours. The `animation-studio` template was black there.
+- **Label occlusion:** `occlusionPolicy` on a label works. It was documented but had no effect.
+- **`cinematic-scene` template:** screenshots taken by automated browsers show the lit scene instead of a black frame.
+
+### Speed
+
+Frame times on one Apple M6 Mac, WebGPU, counted in drawn frames.
+
+- **Motion blur on WebGPU costs less than half as much.** It adds about 7% to the frame in Roadster Rush (25% in 6.5.2), 6% in Heatsink (19%) and 5% in Strange Orbit (13%). On WebGL2 it adds 21% in Roadster Rush (28%). The 13% in the 6.5.2 notes was measured another way and was too low.
+- Iron Crown is back to its 6.4.2 frame time; 6.5.2 took 6% longer. Aura Links takes 7% less time than in 6.5.2. Ramayan did not change.
+- WebGPU remembers which shader program each draw uses, and simple moving objects skip most of the per-draw work for motion blur and contact shadows.
+
+### Building and tools
+
+- The release checks now scaffold and build every template and start it on WebGL2 and WebGPU.
 
 ## 6.5.2 (2026-12-23)
 

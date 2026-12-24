@@ -30,6 +30,7 @@ import { ForwardPass, renderStateForDepthConvention, resolveDrawRange, type Rend
 import { Geometry } from "../Geometry";
 import { IndexBuffer } from "../IndexBuffer";
 import { objectMotionRigidStages, objectMotionStages } from "../webgpu/ObjectMotion";
+import { directRigidDrawsAvailable, directRigidGeometry, encodeRigidDraws, RIGID_DRAW_FLOATS, RIGID_DRAW_LAYOUT, type DirectRigidDraw } from "../webgpu/RigidDraws";
 import { DEFAULT_RENDER_STATE, Material } from "../Material";
 import { MaterialInstance } from "../MaterialInstance";
 import { withStandardDeviceDepth } from "./FrameDepthConvention";
@@ -43,7 +44,7 @@ import { RenderPipeline } from "../RenderPipeline";
 import { ShaderModule } from "../ShaderModule";
 import { VertexBuffer } from "../VertexBuffer";
 import { VertexFormat } from "../VertexFormat";
-import { VELOCITY_PREVIOUS_INSTANCE_ATTRIBUTES, velocityMotionInputs, type VelocityMotionInputs } from "../forward/Velocity";
+import { VELOCITY_PREVIOUS_INSTANCE_ATTRIBUTES, sharedVelocityMotionInputs, type VelocityMotionInputs } from "../forward/Velocity";
 import type { TemporalCameraMatrices } from "../contracts/velocity";
 
 /** Program variants of the motion pass beyond its deformed / instanced / point inputs. */
@@ -656,9 +657,12 @@ interface RigidMotionCamera {
 /** One opaque rigid surface of `OBJECT_MOTION_RIGID_SHADER`. */
 interface RigidMotionDraw {
   readonly item: RenderItem;
-  readonly uniforms: Map<string, UniformValue>;
+  /** `RIGID_DRAW_LAYOUT` values. */
+  readonly block: Float32Array;
   readonly instances: RigidMotionInstances;
-  readonly attributes?: readonly InstanceVertexAttribute[];
+  readonly key: unknown;
+  /** The previous frame's matrices of instances that moved. */
+  readonly before?: Float32Array;
 }
 
 function matrixAttributes(buffer: RenderBuffer, names: readonly string[]): InstanceVertexAttribute[] {
@@ -674,36 +678,63 @@ function rigidMotion(item: RenderItem, inputs: VelocityMotionInputs): boolean {
     && format.hasAttribute("position") && format.streams.every((stream) => stream.stepMode !== "instance") && !motionCoverage(item, {});
 }
 
-function rigidUniforms(item: RenderItem, inputs: VelocityMotionInputs, camera: RigidMotionCamera): Map<string, UniformValue> {
-  const instanced = item.instanceTransforms !== undefined;
-  const geometry = instanced ? undefined : item.geometryMatrix as unknown as Mat4 | undefined;
-  const folded = (view: Mat4, model: Float32Array): Mat4 => {
-    const world = multiplyMat4(view, model as unknown as Mat4);
-    return geometry ? multiplyMat4(world, geometry) : world;
-  };
-  const current = folded(camera.unjittered, inputs.model) as unknown as number[];
-  const raster = new Float32Array(16);
+const folding = new Float64Array(16), foldedModel = new Float64Array(16);
+/** `view * model * geometry` in double precision, into a buffer the next call reuses. */
+function folded(view: ArrayLike<number>, model: ArrayLike<number>, geometry: ArrayLike<number> | undefined, out = folding): Float64Array {
+  if (geometry) model = multiplyInto(foldedModel, model, geometry);
+  return multiplyInto(out, view, model);
+}
+function multiplyInto(out: Float64Array, a: ArrayLike<number>, b: ArrayLike<number>): Float64Array {
+  for (let col = 0; col < 16; col += 4) {
+    const x = b[col]!, y = b[col + 1]!, z = b[col + 2]!, w = b[col + 3]!;
+    out[col] = a[0]! * x + a[4]! * y + a[8]! * z + a[12]! * w;
+    out[col + 1] = a[1]! * x + a[5]! * y + a[9]! * z + a[13]! * w;
+    out[col + 2] = a[2]! * x + a[6]! * y + a[10]! * z + a[14]! * w;
+    out[col + 3] = a[3]! * x + a[7]! * y + a[11]! * z + a[15]! * w;
+  }
+  return out;
+}
+
+/** Fill one draw's `RIGID_DRAW_LAYOUT` block. */
+function rigidBlock(item: RenderItem, inputs: VelocityMotionInputs, camera: RigidMotionCamera): Float32Array {
+  const instanced = item.instanceTransforms !== undefined, at = RIGID_DRAW_LAYOUT;
+  const geometry = instanced ? undefined : item.geometryMatrix;
+  const block = new Float32Array(RIGID_DRAW_FLOATS);
+  const raster = folded(camera.unjittered, inputs.model, geometry);
   // Jitter is added in double precision, so the shader's subtraction leaves a resting surface at zero velocity.
   for (let col = 0; col < 16; col += 4) {
-    raster[col] = current[col]! + camera.jitter[0]! * current[col + 3]!;
-    raster[col + 1] = current[col + 1]! + camera.jitter[1]! * current[col + 3]!;
-    raster[col + 2] = current[col + 2]!;
-    raster[col + 3] = current[col + 3]!;
+    raster[col] = raster[col]! + camera.jitter[0]! * raster[col + 3]!;
+    raster[col + 1] = raster[col + 1]! + camera.jitter[1]! * raster[col + 3]!;
   }
-  const view = camera.previousView ? folded(camera.previousView, inputs.previousModel) as unknown as number[] : IDENTITY;
+  block.set(raster, at.raster);
+  block.set(folded(camera.previous, inputs.previousModel, geometry), at.previous);
+  const view = camera.previousView ? folded(camera.previousView, inputs.previousModel, geometry) : IDENTITY;
+  for (let col = 0; col < 4; col += 1) {
+    block[at.depthRow + col] = view[col * 4 + 2]!;
+    block[at.wRow + col] = view[col * 4 + 3]!;
+  }
+  if (instanced) block.set(item.geometryMatrix ?? IDENTITY, at.geometry);
+  block.set(camera.jitter, at.jitter);
+  block[at.exactDepth] = camera.previousView ? 1 : 0;
+  return block;
+}
+
+function rigidUniforms(block: Float32Array, instanced: boolean): Map<string, UniformValue> {
+  const at = RIGID_DRAW_LAYOUT, part = (from: number, size: number): Float32Array => block.subarray(from, from + size);
   return new Map<string, UniformValue>([
-    ["u_a3dMotionRaster", raster],
-    ["u_a3dMotionPrevious", new Float32Array(folded(camera.previous, inputs.previousModel) as unknown as number[])],
-    ["u_a3dMotionPreviousDepthRow", Float32Array.of(view[2]!, view[6]!, view[10]!, view[14]!)],
-    ["u_a3dMotionPreviousWRow", Float32Array.of(view[3]!, view[7]!, view[11]!, view[15]!)],
-    ["u_a3dMotionJitter", camera.jitter],
-    ["u_a3dMotionExactDepth", camera.previousView ? 1 : 0],
-    ...(instanced ? [["u_a3dMotionGeometry", new Float32Array(item.geometryMatrix ?? IDENTITY)] as [string, UniformValue]] : [])
+    ["u_a3dMotionRaster", part(at.raster, 16)],
+    ["u_a3dMotionPrevious", part(at.previous, 16)],
+    ["u_a3dMotionPreviousDepthRow", part(at.depthRow, 4)],
+    ["u_a3dMotionPreviousWRow", part(at.wRow, 4)],
+    ["u_a3dMotionJitter", part(at.jitter, 2)],
+    ["u_a3dMotionExactDepth", block[at.exactDepth]!],
+    ...(instanced ? [["u_a3dMotionGeometry", part(at.geometry, 16)] as [string, UniformValue]] : [])
   ]);
 }
 
 /** Own motion (pixels a frame) below which motion blur cannot show a surface apart from one that stands still. */
 const SETTLED_PIXELS = 0.5;
+const settled = [new Float64Array(16), new Float64Array(16), new Float64Array(16)] as const;
 
 /**
  * True when a moved rigid draw need not write velocity for motion blur: every corner of its box stays within
@@ -714,12 +745,10 @@ export function settledForBlur(item: RenderItem, inputs: Pick<VelocityMotionInpu
   camera: { readonly unjittered: Mat4; readonly previous: Mat4 }, width: number, height: number): boolean {
   if (item.instanceTransforms) return false;
   const { min, max } = item.geometry.bounds;
-  const geometry = item.geometryMatrix as unknown as Mat4 | undefined;
-  const place = (view: Mat4, model: Float32Array): ArrayLike<number> => {
-    const world = multiplyMat4(view, model as unknown as Mat4);
-    return (geometry ? multiplyMat4(world, geometry) : world) as unknown as ArrayLike<number>;
-  };
-  const now = place(camera.unjittered, inputs.model), rest = place(camera.previous, inputs.model), before = place(camera.previous, inputs.previousModel);
+  const [now, rest, before] = settled, geometry = item.geometryMatrix;
+  folded(camera.unjittered, inputs.model, geometry, now);
+  folded(camera.previous, inputs.model, geometry, rest);
+  folded(camera.previous, inputs.previousModel, geometry, before);
   let left = 0, right = 0, below = 0, above = 0, still = true;
   for (let corner = 0; corner < 8; corner += 1) {
     const x = corner & 1 ? max[0] : min[0], y = corner & 2 ? max[1] : min[1], z = corner & 4 ? max[2] : min[2];
@@ -742,15 +771,38 @@ export function settledForBlur(item: RenderItem, inputs: Pick<VelocityMotionInpu
 interface RigidPrograms { readonly modules: Map<RigidMotionInstances, ShaderModule>; readonly pipelines: WeakMap<VertexFormat, Map<string, RenderPipeline>> }
 const rigidPrograms = new WeakMap<RenderDevice, RigidPrograms>();
 
+/** Depth state of the rigid draws: over the drawn scene, its own draw of the surface is already in the depth buffer, from another vertex program. */
+const rigidState = (overScene: boolean) => ({ ...DEFAULT_RENDER_STATE, cullMode: "none" as const, ...(overScene ? { polygonOffset: { factor: -1, units: -4 } } : {}) });
+
+const RIGID_MOTION_PROGRAM = { label: "object-motion-velocity", stages: objectMotionRigidStages };
+
+/** WebGPU: the draws that only need their positions go into one render pass (`encodeRigidDraws`). Returns the others. */
+function drawRigidDirect(device: RenderDevice, target: RenderTarget, draws: readonly RigidMotionDraw[], overScene: boolean, palettes: ObjectMotionPalettes): readonly RigidMotionDraw[] {
+  if (draws.length === 0 || !directRigidDrawsAvailable(device, target)) return draws;
+  const direct: DirectRigidDraw[] = [], rest: RigidMotionDraw[] = [], uniforms = new Float32Array(draws.length * RIGID_DRAW_FLOATS);
+  for (const draw of draws) {
+    const { item, instances, before, block, key } = draw, now = item.instanceTransforms;
+    if (!directRigidGeometry(item.geometry)) { rest.push(draw); continue; }
+    const range = resolveDrawRange(item.geometry, item.drawRange);
+    if (range.count === 0) continue;
+    uniforms.set(block, direct.length * RIGID_DRAW_FLOATS);
+    direct.push({ geometry: item.geometry, range, instances, instanceCount: now ? now.length / 16 : 1,
+      ...(!now ? {} : before ? { moving: [now, before] as const } : { resting: palettes.instances(device, key, now, undefined)[0] }) });
+  }
+  if (direct.length > 0) encodeRigidDraws(device, target, RIGID_MOTION_PROGRAM, direct, uniforms, renderStateForDepthConvention(rigidState(overScene), device.getDepthConvention?.()));
+  return rest;
+}
+
 /** Submit rigid draws straight to the device: one program, one pipeline per vertex format, no materials. */
-function drawRigidMotion(device: RenderDevice, draws: readonly RigidMotionDraw[], overScene: boolean): void {
+function drawRigidMotion(device: RenderDevice, target: RenderTarget, all: readonly RigidMotionDraw[], overScene: boolean, palettes: ObjectMotionPalettes): void {
+  const draws = drawRigidDirect(device, target, all, overScene, palettes);
   if (draws.length === 0) return;
   let programs = rigidPrograms.get(device);
   if (!programs) rigidPrograms.set(device, programs = { modules: new Map(), pipelines: new WeakMap() });
   const convention = device.getDepthConvention?.();
   device.beginDrawBatch?.();
   try {
-    for (const { item, uniforms, instances, attributes } of draws) {
+    for (const { item, block, instances, before, key: object } of draws) {
       const { geometry } = item;
       const available = resolveDrawRange(geometry, item.drawRange);
       if (available.count === 0) continue;
@@ -767,22 +819,51 @@ function drawRigidMotion(device: RenderDevice, draws: readonly RigidMotionDraw[]
       let pipeline = byState.get(key);
       if (!pipeline || pipeline.shader !== shader) {
         byState.set(key, pipeline = new RenderPipeline({ label: RIGID_SHADER_NAME, shader, vertexFormat, topology: "triangles", requiredAttributes: ["a_position"],
-          renderState: renderStateForDepthConvention({ ...DEFAULT_RENDER_STATE, cullMode: "none",
-            // The scene's own draw of this surface is already in the depth buffer, from another vertex program.
-            ...(overScene ? { polygonOffset: { factor: -1, units: -4 } } : {}) }, convention) }));
+          renderState: renderStateForDepthConvention(rigidState(overScene), convention) }));
       }
       const instanceCount = item.instanceTransforms ? item.instanceTransforms.length / 16 : 1;
+      const buffers = item.instanceTransforms && palettes.instances(device, object, item.instanceTransforms, before);
       const vertexBuffers = geometry.uploadVertexBuffers(device, instanceCount);
       const index = geometry.indexBuffer;
       device.draw(pipeline.createDrawCommand({
         label: `object-motion:${item.label ?? "item"}`,
-        vertexBuffer: vertexBuffers[0]!, vertexBuffers, uniforms, ...(attributes ? { instanceCount, instanceAttributes: attributes } : {}),
+        vertexBuffer: vertexBuffers[0]!, vertexBuffers, uniforms: rigidUniforms(block, buffers !== undefined),
+        ...(buffers ? { instanceCount, instanceAttributes: [...matrixAttributes(buffers[0], CURRENT_INSTANCE_ATTRIBUTES),
+          ...(instances === "moving" ? matrixAttributes(buffers[1], VELOCITY_PREVIOUS_INSTANCE_ATTRIBUTES) : [])] } : {}),
         ...(index
           ? { vertexCount: geometry.vertexBuffer.vertexCount, indexBuffer: index.upload(device), indexType: index.type, indexCount: available.count, firstIndex: available.start }
           : { vertexCount: available.count, firstVertex: available.start })
       }));
     }
   } finally { device.endDrawBatch?.(); }
+}
+
+const MOTION_DEFAULTS: Readonly<Record<string, UniformValue>> = {
+  u_a3dMotionAlpha: 1, u_a3dMotionHash: 0, u_a3dMotionCutoff: 0, u_a3dMotionModel: f32(IDENTITY),
+  u_a3dMotionDeformed: 0, u_a3dMotionReactive: 0, u_a3dMotionExactDepth: 0,
+  u_a3dMotionRaster: f32(IDENTITY), u_a3dMotionCurrent: f32(IDENTITY), u_a3dMotionPrevious: f32(IDENTITY),
+  u_a3dMotionPreviousView: f32(IDENTITY), u_a3dMotionGeometry: f32(IDENTITY), u_a3dMotionPointSize: 1, u_a3dMotionPointMaxScreen: 0
+};
+
+const backgroundPipelines = new WeakMap<RenderDevice, Map<string, { readonly module: ShaderModule; pipeline?: RenderPipeline }>>();
+
+/** The fullscreen draw under the moving surfaces, straight to the device: it needs no lights, frame uniforms or sorting. */
+function drawBackground(device: RenderDevice, overScene: boolean, uniforms: Readonly<Record<string, UniformValue>>): void {
+  const geometry = backgroundGeometryForDevice(device), convention = device.getDepthConvention?.();
+  let known = backgroundPipelines.get(device);
+  if (!known) backgroundPipelines.set(device, known = new Map());
+  const key = `${overScene}:${convention?.mode ?? "standard"}`;
+  let entry = known.get(key);
+  if (!entry) {
+    const source = overScene ? objectMotionShader(`${SHADER_NAME}-scene-depth`, false, false, undefined, false, { sceneDepth: true }) : OBJECT_MOTION_SHADER;
+    known.set(key, entry = { module: new ShaderModule({ ...source, label: source.name }) });
+  }
+  const shader = entry.module.compile(device);
+  if (entry.pipeline?.shader !== shader) entry.pipeline = new RenderPipeline({ label: SHADER_NAME, shader, vertexFormat: geometry.vertexBuffer.format, topology: "triangles", requiredAttributes: ["a_position"],
+    renderState: renderStateForDepthConvention({ ...DEFAULT_RENDER_STATE, cullMode: "none", depthTest: overScene, depthWrite: overScene, depthCompare: overScene ? "always" : "less-equal" }, convention) });
+  const vertexBuffers = geometry.uploadVertexBuffers(device);
+  device.draw(entry.pipeline.createDrawCommand({ label: "object-motion-background", vertexBuffer: vertexBuffers[0]!, vertexBuffers, vertexCount: 3,
+    uniforms: new Map(Object.entries(uniforms).filter(([name]) => device.kind === "webgpu" || shader.reflection.uniforms.has(name))) }));
 }
 
 function motionMaterial(pass: number, parameters: Record<string, UniformValue>, depthWrite: boolean,
@@ -794,10 +875,7 @@ function motionMaterial(pass: number, parameters: Record<string, UniformValue>, 
     requiredAttributes: ["a_position"],
     uniformSchema: motionUniforms(features, coverage),
     parameters: {
-      u_a3dMotionAlpha: 1, u_a3dMotionHash: 0, u_a3dMotionCutoff: 0, u_a3dMotionModel: f32(IDENTITY),
-      u_a3dMotionDeformed: 0, u_a3dMotionReactive: 0, u_a3dMotionExactDepth: 0,
-      u_a3dMotionRaster: f32(IDENTITY), u_a3dMotionCurrent: f32(IDENTITY), u_a3dMotionPrevious: f32(IDENTITY),
-      u_a3dMotionPreviousView: f32(IDENTITY), u_a3dMotionGeometry: f32(IDENTITY), u_a3dMotionPointSize: 1, u_a3dMotionPointMaxScreen: 0,
+      ...MOTION_DEFAULTS,
       ...parameters,
       u_a3dMotionPass: pass,
       u_a3dMotionInverseCurrent: inverseCurrent,
@@ -907,7 +985,7 @@ export function renderObjectMotion(device: RenderDevice, library: ShaderLibrary,
   const reversed = device.getDepthConvention?.()?.mode === "reversed";
   try {
     for (const item of prepared) {
-      const inputs = velocityMotionInputs(item);
+      const inputs = sharedVelocityMotionInputs(item);
       if (!inputs) { unsupported.add("motion-context"); continue; }
       if ((item as RenderItem & { readonly multiDraw?: unknown }).multiDraw !== undefined) { unsupported.add("batch-motion"); continue; }
       // Lines and points carry no surface correspondence: reactive coverage only.
@@ -915,13 +993,11 @@ export function renderObjectMotion(device: RenderDevice, library: ShaderLibrary,
       if (transparent ? !reactiveRead : sceneDepth && unmoved(item, inputs)) continue;
       if (!transparent && rigidMotion(item, inputs)) {
         if (!reactiveRead && sceneDepth && settledForBlur(item, inputs, camera, width, height)) continue;
-        const uniforms = rigidUniforms(item, inputs, camera), now = item.instanceTransforms;
-        if (!now) { rigid.push({ item, uniforms, instances: "none" }); continue; }
+        const block = rigidBlock(item, inputs, camera), now = item.instanceTransforms;
+        if (!now) { rigid.push({ item, block, instances: "none", key: inputs.objectKey }); continue; }
         const before = inputs.previousInstanceTransforms;
         const moved = before?.length === now.length && inputs.instancesUnchanged !== true && !sameTransforms(now, before);
-        const [current, previous] = joints.instances(device, inputs.objectKey, now, moved ? before : undefined);
-        rigid.push({ item, uniforms, instances: moved ? "moving" : "still",
-          attributes: [...matrixAttributes(current, CURRENT_INSTANCE_ATTRIBUTES), ...(moved ? matrixAttributes(previous, VELOCITY_PREVIOUS_INSTANCE_ATTRIBUTES) : [])] });
+        rigid.push({ item, block, instances: moved ? "moving" : "still", key: inputs.objectKey, ...(moved ? { before } : {}) });
         continue;
       }
       let geometry = item.geometry;
@@ -1012,30 +1088,32 @@ export function renderObjectMotion(device: RenderDevice, library: ShaderLibrary,
       return { ...draw.item, material };
     };
     // Velocity: camera-only background first, then every opaque surface.
-    const background = backgroundGeometryForDevice(device);
-    let backgroundMaterial: Material;
+    const viewport = Float32Array.of(width, height), previousCamera = f32(camera.previous);
+    let still: Record<string, UniformValue> = {};
     if (sceneDepth) {
-      const inverse = invertMat4(mat(frame.matrices.unjittered));
+      const inverse = invertMat4(camera.unjittered);
       const zeroToOne = device.getDepthConvention?.()?.projectionClipRange === "zero-to-one";
-      const key = `${SHADER_NAME}-scene-depth`;
-      if (!library.has(key)) library.register(objectMotionShader(key, false, false, undefined, false, { sceneDepth: true }));
-      backgroundMaterial = motionMaterial(PASS_BACKGROUND, {
+      still = {
         u_a3dMotionDepth: new TextureBinding({ name: "u_a3dMotionDepth", texture: sceneDepth.texture, sampler: PALETTE_SAMPLER, required: true }),
         u_a3dMotionDepthClip: Float32Array.from(zeroToOne ? [1, 0] : [2, -1]),
         // Folded in double precision, so distant worlds keep sub-pixel velocity.
-        u_a3dMotionClipToPrevious: f32(multiplyMat4(mat(frame.matrices.previous), inverse)),
+        u_a3dMotionClipToPrevious: f32(multiplyMat4(camera.previous, inverse)),
         u_a3dMotionClipToPreviousView: f32(previousView ? multiplyMat4(previousView, inverse) : IDENTITY),
         u_a3dMotionExactDepth: previousView ? 1 : 0,
         // The far clear value of a reversed frame is 0.
         u_a3dMotionReactive: reversed ? 1 : 0
-      }, true, true, frame, width, height, inverseCurrent, key, undefined, { sceneDepth: true }, "always");
-    } else backgroundMaterial = motionMaterial(PASS_BACKGROUND, {}, false, false, frame, width, height, inverseCurrent);
-    materials.push(backgroundMaterial);
+      };
+    }
     device.setRenderTarget(velocity);
     device.clear([0, 0, 0, OBJECT_MOTION_NO_PREVIOUS_DEPTH]);
-    execute([{ geometry: background, material: backgroundMaterial, label: "object-motion-background" }]);
     const opaque = draws.filter((draw) => !draw.transparent);
-    inOwnDepth(() => drawRigidMotion(device, rigid, sceneDepth !== undefined));
+    // One window: WebGPU submits the background and the rigid draws together.
+    device.beginDrawBatch?.();
+    try {
+      inOwnDepth(() => drawBackground(device, sceneDepth !== undefined, { ...MOTION_DEFAULTS, ...still, u_a3dMotionPass: PASS_BACKGROUND, u_a3dMotionInverseCurrent: inverseCurrent,
+        u_a3dMotionPreviousCamera: previousCamera, u_a3dMotionViewport: viewport, u_a3dMotionJitter: camera.jitter }));
+      inOwnDepth(() => drawRigidMotion(device, velocity, rigid, sceneDepth !== undefined, joints));
+    } finally { device.endDrawBatch?.(); }
     execute(opaque.map((draw) => withMaterial(draw, PASS_VELOCITY, false)));
     // Reactive: only content that marks history as unreliable draws, tested against the depth of the velocity pass.
     // Every other pixel keeps the clear value, so the scene is not drawn a second time.

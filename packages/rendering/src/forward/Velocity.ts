@@ -48,6 +48,8 @@ function snapshotPositionHook(item: RenderItem): PositionEvaluator | undefined {
 interface VelocityDrawContext extends MotionPositionPair {
   readonly matrices: TemporalCameraMatrices;
   readonly objectKey: TemporalIdentity;
+  /** This frame's and the previous frame's model matrix: private to the history, never written again. */
+  readonly model: Float32Array;
   readonly previousModel: Float32Array;
   readonly reactive: number;
   readonly owner: VelocityHistory;
@@ -94,8 +96,8 @@ interface PoseState {
 }
 
 function finiteArray(value: Float32Array | readonly number[], name: string): Float32Array {
-  const copy = Float32Array.from(value);
-  if (!copy.every(Number.isFinite)) throw new RangeError(`Temporal ${name} must be finite`);
+  const copy = new Float32Array(value.length);
+  for (let i = 0; i < copy.length; i += 1) if (!Number.isFinite(copy[i] = value[i]!) || !Number.isFinite(copy[i])) throw new RangeError(`Temporal ${name} must be finite`);
   return copy;
 }
 const STATIC_INSTANCE_TRANSFORMS = Symbol.for("aura3d.staticInstanceTransforms");
@@ -139,14 +141,13 @@ type ContextItem = RenderItem & {
 };
 
 function sameMatrix(a: Float32Array, b: Float32Array | readonly number[]): boolean {
-  return a === b || a.length === b.length && a.every((value, i) => value === b[i]);
+  return a === b || a.length === b.length && sameValues(a, b);
 }
 function matrix(value: Float32Array | readonly number[]): Float32Array {
   if (value.length !== 16) throw new RangeError("Temporal transform must be a finite mat4");
-  const values = Array.from(value);
-  if (values.length !== 16 || !values.every(Number.isFinite)) throw new RangeError("Temporal transform must be a finite mat4");
-  const copy = Float32Array.from(values);
-  if (!copy.every(Number.isFinite)) throw new RangeError("Temporal transform must be a finite mat4");
+  const copy = new Float32Array(16);
+  // The second test catches a double that overflows single precision.
+  for (let i = 0; i < 16; i += 1) if (!Number.isFinite(copy[i] = value[i]!) || !Number.isFinite(copy[i])) throw new RangeError("Temporal transform must be a finite mat4");
   return copy;
 }
 
@@ -178,7 +179,7 @@ export class VelocityHistory implements TemporalHistoryLike {
   private implicit = false;
   private committedFrame?: TemporalFrameId;
   private beforeCommit?: { readonly viewProjection?: Float32Array; readonly projection?: Float32Array; readonly committedFrame?: TemporalFrameId };
-  private currentCoverage: VelocityCoverage = emptyCoverage();
+  private currentCoverage: { -readonly [K in keyof VelocityCoverage]: VelocityCoverage[K] } = emptyCoverage();
   private preparedJitter: readonly [number, number] = [0, 0];
 
   prepare(viewProjection: Float32Array, jitter: readonly [number, number], frameId?: TemporalFrameId, projection?: Float32Array | readonly number[]): TemporalCameraMatrices {
@@ -241,8 +242,10 @@ export class VelocityHistory implements TemporalHistoryLike {
     const typed = item as ContextItem;
     const key = typed.temporalObjectKey ?? item;
     if (typeof key === "number" && !Number.isFinite(key)) throw new RangeError("Temporal object ID must be finite");
-    const model = item.modelMatrix ? matrix(item.modelMatrix) : identity();
-    const baseline = item.previousModelMatrix ? matrix(item.previousModelMatrix) : this.framePreviousModels.get(key);
+    const last = this.framePreviousModels.get(key);
+    // An object that stands still keeps last frame's private copy instead of a new one.
+    const model = item.modelMatrix ? last && item.modelMatrix.length === 16 && sameValues(last, item.modelMatrix) ? last : matrix(item.modelMatrix) : identity();
+    const baseline = item.previousModelMatrix ? matrix(item.previousModelMatrix) : last;
     const priorPending = this.pendingModels.get(key);
     if (priorPending && !sameMatrix(priorPending, model)) throw new RangeError("A temporal object key has conflicting transforms within one frame");
     const positionHook = snapshotPositionHook(item);
@@ -272,17 +275,16 @@ export class VelocityHistory implements TemporalHistoryLike {
       }
       // Preserve history availability separately from the model fallback: it
       // affects coverage even when an explicit previous transform equals it.
-      this.pendingPreviousModels.set(key, baseline === undefined ? undefined : new Float32Array(baseline));
+      this.pendingPreviousModels.set(key, baseline);
     }
     if (!this.counted.has(key)) {
       this.counted.add(key);
       const moving = !baseline || !sameMatrix(baseline, model);
-      this.currentCoverage = {
-        items: this.currentCoverage.items + 1,
-        withVelocity: this.currentCoverage.withVelocity + (baseline ? 1 : 0),
-        moving: this.currentCoverage.moving + (moving ? 1 : 0),
-        movingWithHistory: this.currentCoverage.movingWithHistory + (moving && baseline ? 1 : 0)
-      };
+      const counts = this.currentCoverage;
+      counts.items += 1;
+      if (baseline) counts.withVelocity += 1;
+      if (moving) counts.moving += 1;
+      if (moving && baseline) counts.movingWithHistory += 1;
     }
     // The MRT program reprojects the previous pose: previous bone palette
     // (palette cache), previous morph weights and previous instance matrices
@@ -330,12 +332,12 @@ export class VelocityHistory implements TemporalHistoryLike {
           !(VELOCITY_PREVIOUS_INSTANCE_ATTRIBUTES as readonly string[]).includes(attribute.shaderName)), ...instanceColumns(previousInstances!)] }
         : {}),
       [velocityContext]: {
-        matrices: this.prepared, objectKey: key, previousModel: new Float32Array(baseline ?? model), reactive, owner: this, mrtWritable,
+        matrices: this.prepared, objectKey: key, model, previousModel: baseline ?? model, reactive, owner: this, mrtWritable,
         poseUnavailable,
         ...(positionHook ? { positionHook, previousPositionHook: prior?.positionHook ?? positionHook } : {}),
-        ...(previousMorph ? { previousMorph: new Float32Array(previousMorph) } : {}),
-        ...(previousInstances ? { previousInstances: retained(previousInstances), instancesUnchanged: previousInstances === pose.instances } : {}),
-        ...(previousJoints ? { previousJoints: new Float32Array(previousJoints) } : {})
+        ...(previousMorph ? { previousMorph } : {}),
+        ...(previousInstances ? { previousInstances, instancesUnchanged: previousInstances === pose.instances } : {}),
+        ...(previousJoints ? { previousJoints } : {})
       }
     } as ContextItem;
   }
@@ -442,6 +444,24 @@ export function velocityMotionInputs(item: RenderItem): VelocityMotionInputs | u
     ...(context.previousMorph ? { previousMorphWeights: new Float32Array(context.previousMorph) } : {}),
     ...(context.previousInstances ? { previousInstanceTransforms: retained(context.previousInstances), instancesUnchanged: context.instancesUnchanged === true } : {}),
     ...(context.previousJoints ? { previousJointMatrices: new Float32Array(context.previousJoints) } : {})
+  };
+}
+/**
+ * `velocityMotionInputs` for the engine's own motion pass: the history's arrays themselves, not copies, and the model
+ * matrix the item was prepared with. The caller must not write to them.
+ * @internal
+ */
+export function sharedVelocityMotionInputs(item: RenderItem): VelocityMotionInputs | undefined {
+  const context = currentVelocityContext(item);
+  if (!context) return undefined;
+  const { positionHook, previousMorph, previousInstances, previousJoints } = context;
+  return {
+    objectKey: context.objectKey, matrices: context.matrices, model: context.model, previousModel: context.previousModel,
+    poseUnavailable: context.poseUnavailable,
+    ...(positionHook ? { positionHook, previousPositionHook: context.previousPositionHook! } : {}),
+    ...(previousMorph ? { previousMorphWeights: previousMorph } : {}),
+    ...(previousInstances ? { previousInstanceTransforms: previousInstances, instancesUnchanged: context.instancesUnchanged === true } : {}),
+    ...(previousJoints ? { previousJointMatrices: previousJoints } : {})
   };
 }
 export function velocityFramePrepared(item?: RenderItem): boolean {

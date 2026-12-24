@@ -24,7 +24,7 @@ import { VertexFormat } from "../../../packages/rendering/src/VertexFormat";
 import { IndexBuffer } from "../../../packages/rendering/src/IndexBuffer";
 import { MockRenderDevice, type RenderTarget } from "../../../packages/rendering/src/RenderDevice";
 import { ShaderLibrary } from "../../../packages/rendering/src/ShaderLibraryCore";
-import { postReadsReactive } from "../../../packages/rendering/src/renderer/PostprocessExecution";
+import { blurAloneReadsVelocity, postReadsReactive } from "../../../packages/rendering/src/renderer/PostprocessExecution";
 import { TemporalHistory } from "../../../packages/rendering/src/TemporalHistory";
 import { setRendererQrFlags } from "../../../packages/rendering/src/renderer/FrameGraph";
 import { VelocityHistory } from "../../../packages/rendering/src/forward/Velocity";
@@ -261,6 +261,12 @@ describe("row 21: per-object velocity for every geometry kind", () => {
   it("only TAA and custom passes with a reactive input read the reactive surface", () => {
     expect(postReadsReactive({ motionBlur: {} } as never)).toBe(false);
     expect(postReadsReactive({ taa: {}, motionBlur: {} } as never)).toBe(true);
+    // Half-float velocity is for motion blur as the only reader.
+    expect(blurAloneReadsVelocity({ motionBlur: {} } as never)).toBe(true);
+    expect(blurAloneReadsVelocity({ taa: {}, motionBlur: {} } as never)).toBe(false);
+    for (const input of ["velocity", "previousDepth", "reactive"]) {
+      expect(blurAloneReadsVelocity({ motionBlur: {}, pipeline: { customPasses: [{ id: "t.v", inputs: ["color", input] }] } } as never)).toBe(false);
+    }
     const pass = { id: "t.reactive", inputs: ["color", "reactive"] };
     expect(postReadsReactive({ motionBlur: {}, pipeline: { customPasses: [pass] } } as never)).toBe(true);
     expect(postReadsReactive({ motionBlur: {}, pipeline: { customPasses: [{ ...pass, postScopeMatches: () => false }] } } as never)).toBe(false);
@@ -370,8 +376,8 @@ describe("row 21: per-object velocity for every geometry kind", () => {
       const matrices = history.prepare(id(), [0.25, -0.5], 2, id());
       const result = renderObjectMotion(device, library, targets[0]!, targets[1]!, [history.prepareItem(item(3, 2))], { matrices, jitterClip: [0.25, -0.5] }, 8, 8);
       expect(result.velocityDraws).toBe(1);
-      // Only the camera-only background keeps a material.
-      expect(result.materials).toHaveLength(1);
+      // Neither the background nor a rigid draw builds a material.
+      expect(result.materials).toHaveLength(0);
       const command = device.drawCommands.at(-1)!;
       expect(command.label).toBe("object-motion:r");
       expect([command.indexCount ?? command.vertexCount, command.renderState?.cullMode, command.renderState?.depthWrite]).toEqual([3, "none", true]);
@@ -462,6 +468,9 @@ describe("row 21: TAA kernels clip history and reject disocclusion on both backe
 
   it.runIf(glslang)("compiles the GLSL TAA resolve and motion-blur kernels", () => {
     compileGlslFragment("taa", TAA_RESOLVE_GLSL);
+    for (const [index, span] of ["ivec2(16,1)", "ivec2(1,16)"].entries()) {
+      compileGlslFragment(`mbtilestep${index}`, MB_TILE_MAX_GLSL.replace("#version 300 es", `#version 300 es\n#define MB_TILE_SIZE 16\n#define MB_TILE_SPAN ${span}`));
+    }
     for (const tile of [8, 16, 32]) compileGlslFragment(`mbtile${tile}`, MB_TILE_MAX_GLSL.replace("#version 300 es", `#version 300 es\n#define MB_TILE_SIZE ${tile}`));
     compileGlslFragment("mbneighbor", MB_NEIGHBOR_GLSL);
     compileGlslFragment("mbrecon", MB_RECONSTRUCT_GLSL);

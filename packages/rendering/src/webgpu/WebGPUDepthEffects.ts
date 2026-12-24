@@ -112,8 +112,8 @@ export function webgpuMotionVelocityUniforms(request: WebGPUMotionBlurRequest, w
 }
 
 /** 16 bytes holding tile size and the UV-to-pixel conversion for object velocity. */
-export function webgpuMotionTileUniforms(request: WebGPUMotionBlurRequest): Float32Array {
-  return new Float32Array([request.tileSize, request.velocity ? request.velocity.width : 1, request.velocity ? request.velocity.height : 1, 0]);
+export function webgpuMotionTileUniforms(request: WebGPUMotionBlurRequest, step: 0 | 1 = 0): Float32Array {
+  return new Float32Array([request.tileSize, request.velocity ? request.velocity.width : 1, request.velocity ? request.velocity.height : 1, step]);
 }
 
 /** 96 bytes: decode (80), blur. */
@@ -360,25 +360,26 @@ fn fs_taa_guide(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32
 
 /** Tile max of the per-pixel velocity (largest magnitude, direction kept). */
 export const WEBGPU_MOTION_TILE_MAX_FRAGMENT = /* wgsl */ `
-@group(0) @binding(0) var<uniform> params: vec4<f32>; // tile size, UV-to-pixel scale.xy
+@group(0) @binding(0) var<uniform> params: vec4<f32>; // tile size, UV-to-pixel scale.xy, step (0 along x, 1 along y)
 @group(0) @binding(2) var velocityTex: texture_2d<f32>;
+// The largest velocity of a tile in two steps: of each tile row, then of the tile's rows. One pass read the whole tile in
+// one fragment, so few fragments did all the work. The first step keeps the source's own values, so both compare the same.
 @fragment
 fn fs_motion_tile(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
   let tileSize = i32(params.x + 0.5);
-  let tile = vec2<i32>(position.xy);
+  let columns = params.w > 0.5;
+  let along = select(vec2<i32>(1, 0), vec2<i32>(0, 1), columns);
+  let first = vec2<i32>(position.xy) * select(vec2<i32>(tileSize, 1), vec2<i32>(1, tileSize), columns);
   let size = vec2<i32>(textureDimensions(velocityTex));
   var best = vec4<f32>(0.0);
   var mag = 0.0;
-  for (var y = 0; y < 32; y = y + 1) {
-    if (y >= tileSize) { break; }
-    for (var x = 0; x < 32; x = x + 1) {
-      if (x >= tileSize) { break; }
-      let p = tile * tileSize + vec2<i32>(x, y);
-      if (p.x >= size.x || p.y >= size.y) { continue; }
-      let v = textureLoad(velocityTex, p, 0).rg * params.yz;
-      let m = dot(v.xy, v.xy);
-      if (m > mag) { mag = m; best = vec4<f32>(v, vec2<f32>(p)); }
-    }
+  for (var i = 0; i < 32; i = i + 1) {
+    let p = first + along * i;
+    if (i >= tileSize || p.x >= size.x || p.y >= size.y) { break; }
+    let texel = textureLoad(velocityTex, p, 0);
+    let v = texel.rg * params.yz;
+    let m = dot(v, v);
+    if (m > mag) { mag = m; best = select(vec4<f32>(texel.rg, vec2<f32>(p)), vec4<f32>(v, texel.ba), columns); }
   }
   return best;
 }`;
@@ -474,8 +475,10 @@ fn fs_motion_reconstruct(@builtin(position) position: vec4<f32>) -> @location(0)
         let coverage = select(fraction.x, 1.0 - fraction.x, x == 0) * select(fraction.y, 1.0 - fraction.y, y == 0);
         if (coverage <= 0.0) { continue; }
         let tapPx = clamp(base + vec2<i32>(x, y), vec2<i32>(0), sizeI - vec2<i32>(1));
-        let ahead = (zSelf - linearAtPixel(tapPx, size)) / 0.05;
         let reachTap = reachAt(tapPx, size);
+        // Neither motion reaches this tap: its weight is zero whatever its depth and colour are.
+        if (d >= 1.05 * max(reachTap, reachSelf) + 1e-4) { continue; }
+        let ahead = (zSelf - linearAtPixel(tapPx, size)) / 0.05;
         let w = coverage * (clamp(1.0 + ahead, 0.0, 1.0) * motionCone(d, reachTap) + clamp(1.0 - ahead, 0.0, 1.0) * motionCone(d, reachSelf)
           + 2.0 * motionCylinder(d, reachTap) * motionCylinder(d, reachSelf));
         var sampleColor = textureLoad(colorTex, tapPx, 0);

@@ -1,8 +1,8 @@
 # Release Process
 
-Version: 6.5.2
+Version: 6.5.3
 
-Current release: Aura3D 6.5.2.
+Current release: Aura3D 6.5.3.
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
 

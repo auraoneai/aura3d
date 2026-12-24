@@ -1,0 +1,319 @@
+{
+  "schema": "aura3d.agent-eval.c1-run/1",
+  "runId": "e1-652-rr-sigshot-t101-aura-r2",
+  "batch": "e1-652-rr-sigshot",
+  "arm": "aura",
+  "task": 101,
+  "slug": "spider",
+  "idx": 2,
+  "order": 4,
+  "seed": 20261108004,
+  "model": "claude-sonnet-5.5",
+  "stub": false,
+  "condition": "base",
+  "startedAt": "2026-12-24T00:59:30.683Z",
+  "docsCommit": "v6.5.2",
+  "docs": {
+    "files": 135,
+    "sha256": "6c39e8eca46b32e0c3e0115ce0d2a4799dc7996d1adf6a00f23586d71e20c028"
+  },
+  "base": {
+    "versions": {
+      "engine": "6.5.2",
+      "cli": "6.5.2",
+      "three": null,
+      "vite": "7.3.2",
+      "typescript": "5.9.3"
+    },
+    "patch": "not-needed"
+  },
+  "followUp": "Pressing Space toggles the spider between walking and paused: when paused the legs and body freeze in their current pose; pressing Space again resumes the walk. Expose window.__TASK_STATE__ = { walking: boolean } and keep it up to date.",
+  "harnessEnv": {
+    "AGENT_EVAL_RENDER_SHOT": "1",
+    "AGENT_EVAL_SIGNATURES": "/root/work/agents/tools/agent-eval/c1/ab-652/signatures.md",
+    "AGENT_EVAL_SOFTWARE_GL": "1"
+  },
+  "invalid": false,
+  "endReason": "finished",
+  "followUpEndReason": "finished",
+  "wallMs": 190329,
+  "usage": {
+    "input": 228646,
+    "uncachedInput": 110301,
+    "cacheRead": 118345,
+    "cacheWrite": 0,
+    "output": 3942,
+    "turns": 11,
+    "providerCredits": 2.135024,
+    "providerCostUsd": null,
+    "modelMs": 70868,
+    "toolMs": 119460,
+    "perTurnInput": [
+      3859,
+      4703,
+      11329,
+      24390,
+      24583,
+      25628,
+      25753,
+      26431,
+      27122,
+      27312,
+      27536
+    ],
+    "perTurnOutput": [
+      13,
+      14,
+      42,
+      2921,
+      79,
+      203,
+      5,
+      229,
+      276,
+      47,
+      113
+    ],
+    "perTurnCacheRead": [
+      0,
+      0,
+      4278,
+      4895,
+      8439,
+      24790,
+      10425,
+      0,
+      11568,
+      26777,
+      27173
+    ]
+  },
+  "phases": [
+    {
+      "name": "main",
+      "endReason": "finished",
+      "wallMs": 181825,
+      "input": 146676,
+      "uncachedInput": 93849,
+      "cacheRead": 52827,
+      "cacheWrite": 0,
+      "output": 3506,
+      "turns": 8,
+      "providerCredits": 1.8131,
+      "providerCostUsd": null,
+      "modelMs": 64074,
+      "toolMs": 117750,
+      "perTurnInput": [
+        3859,
+        4703,
+        11329,
+        24390,
+        24583,
+        25628,
+        25753,
+        26431
+      ],
+      "perTurnOutput": [
+        13,
+        14,
+        42,
+        2921,
+        79,
+        203,
+        5,
+        229
+      ],
+      "perTurnCacheRead": [
+        0,
+        0,
+        4278,
+        4895,
+        8439,
+        24790,
+        10425,
+        0
+      ],
+      "cost": {
+        "billedUsd": 0.233323,
+        "listUsd": 0.233323,
+        "providerUsd": null,
+        "providerCredits": 1.8131,
+        "source": "list-price-estimate"
+      }
+    },
+    {
+      "name": "followup",
+      "endReason": "finished",
+      "wallMs": 8504,
+      "input": 81970,
+      "uncachedInput": 16452,
+      "cacheRead": 65518,
+      "cacheWrite": 0,
+      "output": 436,
+      "turns": 3,
+      "providerCredits": 0.321924,
+      "providerCostUsd": null,
+      "modelMs": 6794,
+      "toolMs": 1710,
+      "perTurnInput": [
+        27122,
+        27312,
+        27536
+      ],
+      "perTurnOutput": [
+        276,
+        47,
+        113
+      ],
+      "perTurnCacheRead": [
+        11568,
+        26777,
+        27173
+      ],
+      "cost": {
+        "billedUsd": 0.050368,
+        "listUsd": 0.050368,
+        "providerUsd": null,
+        "providerCredits": 0.321924,
+        "source": "list-price-estimate"
+      }
+    }
+  ],
+  "cost": {
+    "billedUsd": 0.283691,
+    "listUsd": 0.283691,
+    "providerUsd": null,
+    "providerCredits": 2.135024,
+    "source": "list-price-estimate"
+  },
+  "events": [
+    {
+      "i": 0,
+      "t": 1055,
+      "type": "read",
+      "path": "TASK.md",
+      "lines": 12
+    },
+    {
+      "i": 1,
+      "t": 1055,
+      "type": "read",
+      "path": "AGENTS.md",
+      "lines": 4
+    },
+    {
+      "i": 2,
+      "t": 2019,
+      "type": "read",
+      "path": "llms.txt",
+      "lines": 160
+    },
+    {
+      "i": 3,
+      "t": 2019,
+      "type": "error",
+      "tool": "read_file"
+    },
+    {
+      "i": 4,
+      "t": 3497,
+      "type": "read",
+      "path": "llms.txt",
+      "lines": 98
+    },
+    {
+      "i": 5,
+      "t": 54401,
+      "type": "write",
+      "tool": "write_file",
+      "path": "src/main.ts",
+      "bytes": 4835
+    },
+    {
+      "i": 6,
+      "t": 92534,
+      "type": "aura3d",
+      "command": "render",
+      "exit": 0,
+      "ms": 35576
+    },
+    {
+      "i": 7,
+      "t": 95243,
+      "type": "write",
+      "tool": "edit_file",
+      "path": "src/main.ts"
+    },
+    {
+      "i": 8,
+      "t": 96452,
+      "type": "typecheck",
+      "pass": true
+    },
+    {
+      "i": 9,
+      "t": 178313,
+      "type": "aura3d",
+      "command": "render",
+      "exit": 0,
+      "ms": 80963
+    },
+    {
+      "i": 10,
+      "t": 181825,
+      "type": "finish"
+    },
+    {
+      "i": 11,
+      "t": 186229,
+      "type": "write",
+      "tool": "edit_file",
+      "path": "src/main.ts"
+    },
+    {
+      "i": 12,
+      "t": 186230,
+      "type": "write",
+      "tool": "edit_file",
+      "path": "src/main.ts"
+    },
+    {
+      "i": 13,
+      "t": 187153,
+      "type": "typecheck",
+      "pass": true
+    },
+    {
+      "i": 14,
+      "t": 189505,
+      "type": "typecheck",
+      "pass": true
+    },
+    {
+      "i": 15,
+      "t": 191372,
+      "type": "finish"
+    }
+  ],
+  "bridgeExports": [],
+  "cliCalls": [
+    {
+      "command": "render",
+      "exit": 0,
+      "ms": 35576
+    },
+    {
+      "command": "render",
+      "exit": 0,
+      "ms": 80963
+    }
+  ],
+  "docsOpened": [
+    "AGENTS.md",
+    "llms.txt"
+  ],
+  "typesOpened": [],
+  "typecheckAfterMain": true,
+  "typecheckAfterFollowUp": true,
+  "summary": "Space now toggles the spider between walking and paused. The gait runs on its own clock, which advances only while walking. Pausing freezes the legs and body in their current pose, and resuming continues from that pose with no jump. `window.__TASK_STATE__ = { walking: boolean }` is set to `{ walking: true }` at startup and updated on every toggle. The handler ignores key repeat and calls `preventDefault`. Typecheck passes. I did not re-render or press Space in a browser after this change."
+}

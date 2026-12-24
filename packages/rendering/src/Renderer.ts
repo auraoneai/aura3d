@@ -1,5 +1,5 @@
 import { depthOutputHook } from "./shaders/depthOutput";
-import { withoutReactiveMotion } from "./renderer/callOptions";
+import { withBlurVelocity, withoutReactiveMotion } from "./renderer/callOptions";
 import { OUTPUT_HOOK_FEATURE } from "./ShaderTemplateHooks";
 import type { ShaderGraphDocument, ShaderGraphTarget } from "./program/ShaderGraphCompiler";
 import type { TemporalFrameOptions, TemporalHistory } from "./TemporalHistory";
@@ -38,7 +38,7 @@ import {
 import type { AuraSkySpecLike } from "./contracts/atmosphere";
 import { isTrustedQrFlags, type QrFlagName, type QrFlags } from "./contracts/core";
 import { FrameCapture, type NativeFrameCapture } from "./renderer/FrameCapture";
-import { RendererPostprocessPipeline, collectPostprocess, createPostprocessDiagnostics, resolvePostprocessTargetFormat, linearHdrWithoutTone, nativeDofConflicts, postReadsReactive, postprocessRequiresDepthTexture, validateNativeDofRoute, webgpuAutoExposureRequested, webgpuDepthOfFieldRequested, webgpuMultisampledDepthServesPost, webgpuNativeDepthPassesCover, webgpuNativeDofGap } from "./renderer/PostprocessExecution";
+import { RendererPostprocessPipeline, collectPostprocess, createPostprocessDiagnostics, resolvePostprocessTargetFormat, linearHdrWithoutTone, nativeDofConflicts, blurAloneReadsVelocity, postReadsReactive, postprocessRequiresDepthTexture, validateNativeDofRoute, webgpuAutoExposureRequested, webgpuDepthOfFieldRequested, webgpuMultisampledDepthServesPost, webgpuNativeDepthPassesCover, webgpuNativeDofGap } from "./renderer/PostprocessExecution";
 import { postprocessSceneClearColor } from "./renderer/postprocessClearColor";
 import type { PostHistoryCompletion, RendererHost } from "./renderer/RendererHost";
 import { createRenderer } from "./renderer/RendererFactory";
@@ -1238,6 +1238,23 @@ const staticBatchFrameItems = new WeakMap<RenderSource, {
   readonly items: readonly RenderItem[];
   readonly collect: () => readonly RenderItem[];
 }>();
+
+/** Program inputs `warmGeneratedProgramsSync` has warmed for one set of frame-wide inputs, per material. */
+interface WarmedItems { readonly frame: readonly unknown[]; readonly byMaterial: WeakMap<object, (readonly unknown[])[]> }
+const warmedItems = new WeakMap<object, WarmedItems>();
+/** Vertex layouts and draw kinds of one material that are told apart. */
+const WARMED_PER_MATERIAL = 8;
+
+/** Record one item's inputs, `size` values of `inputs` from `start` on: the material and its revision first. False when they were known. */
+function rememberWarmed(warmed: WarmedItems, inputs: readonly unknown[], start: number, size: number): boolean {
+  const material = inputs[start] as object;
+  let list = warmed.byMaterial.get(material);
+  if (list?.some((known) => known.every((value, i) => Object.is(value, inputs[start + i])))) return false;
+  // Entries of an earlier revision (base or override) can never match again.
+  if (!list || list.length >= WARMED_PER_MATERIAL || list[0]![1] !== inputs[start + 1] || list[0]![2] !== inputs[start + 2]) warmed.byMaterial.set(material, list = []);
+  list.push(inputs.slice(start, start + size));
+  return true;
+}
 
 const CONTACT_SHADOW_DEGRADED_KEY = "prd02.contactShadowDegraded";
 const contactShadowDegradedWarned = new Set<string>();
@@ -6217,7 +6234,7 @@ export class Renderer {
         const temporalTargetHeight = ownedTargets[0]?.height ?? this.height;
         const temporalHistory = this.temporalHistory;
         const temporal = withRendererQrProofAccess(this.device, this.#rendererFlagOwner, temporalHistory, this.activeViewId, this.authoredFrameId, "prepare",
-          () => temporalHistory.prepare(this.device, temporalTargetWidth, temporalTargetHeight, items, cameraViewProjection, { ...postprocess!.temporal, ...rendererOwnedMotionOptions(postprocess!.temporal!, forwardCamera), depthNear: postprocess!.temporal!.depthNear ?? toFrameCamera(resolvedCamera, cameraViewProjection, cameraPosition)?.near ?? 0, viewId: this.activeViewId, frameId: this.authoredFrameId, jitter: Boolean(postprocess!.taa), ...((temporalAutoReset || this.activeCameraCut) ? { reset: true } : {}) }));
+          () => withBlurVelocity(temporalHistory, blurAloneReadsVelocity(postprocess!, this.viewScopeId), () => temporalHistory.prepare(this.device, temporalTargetWidth, temporalTargetHeight, items, cameraViewProjection, { ...postprocess!.temporal, ...rendererOwnedMotionOptions(postprocess!.temporal!, forwardCamera), depthNear: postprocess!.temporal!.depthNear ?? toFrameCamera(resolvedCamera, cameraViewProjection, cameraPosition)?.near ?? 0, viewId: this.activeViewId, frameId: this.authoredFrameId, jitter: Boolean(postprocess!.taa), ...((temporalAutoReset || this.activeCameraCut) ? { reset: true } : {}) })));
         temporalPrevVp = temporal.v2?.previous;
         if (temporal.v2) this.temporalViews.set(this.activeTemporalReportId, { ...(temporal.v2.resetReason ? { resetReason: temporal.v2.resetReason } : {}), motionSource: temporal.v2.motionSource, unsupportedMotion: temporal.v2.unsupportedMotion, coverage: { ...temporal.v2.coverage } });
         // PRD-03 §8.6 (flag-on): generated programs project through the
@@ -7289,7 +7306,7 @@ export class Renderer {
         const temporalTargetHeight = ownedTargets[0]?.height ?? this.height;
         const temporalHistory = this.temporalHistory;
         const temporal = withRendererQrProofAccess(this.device, this.#rendererFlagOwner, temporalHistory, this.activeViewId, this.authoredFrameId, "prepare",
-          () => temporalHistory.prepare(this.device, temporalTargetWidth, temporalTargetHeight, items, cameraViewProjection, { ...postprocess!.temporal, ...rendererOwnedMotionOptions(postprocess!.temporal!, forwardCamera), depthNear: postprocess!.temporal!.depthNear ?? toFrameCamera(resolvedCamera, cameraViewProjection, cameraPosition)?.near ?? 0, viewId: this.activeViewId, frameId: this.authoredFrameId, jitter: Boolean(postprocess!.taa), ...((temporalAutoReset || this.activeCameraCut) ? { reset: true } : {}) }));
+          () => withBlurVelocity(temporalHistory, blurAloneReadsVelocity(postprocess!, this.viewScopeId), () => temporalHistory.prepare(this.device, temporalTargetWidth, temporalTargetHeight, items, cameraViewProjection, { ...postprocess!.temporal, ...rendererOwnedMotionOptions(postprocess!.temporal!, forwardCamera), depthNear: postprocess!.temporal!.depthNear ?? toFrameCamera(resolvedCamera, cameraViewProjection, cameraPosition)?.near ?? 0, viewId: this.activeViewId, frameId: this.authoredFrameId, jitter: Boolean(postprocess!.taa), ...((temporalAutoReset || this.activeCameraCut) ? { reset: true } : {}) })));
         temporalPrevVp = temporal.v2?.previous;
         if (temporal.v2) this.temporalViews.set(this.activeTemporalReportId, { ...(temporal.v2.resetReason ? { resetReason: temporal.v2.resetReason } : {}), motionSource: temporal.v2.motionSource, unsupportedMotion: temporal.v2.unsupportedMotion, coverage: { ...temporal.v2.coverage } });
         // PRD-03 §8.6 (flag-on): generated programs project through the
@@ -7999,72 +8016,91 @@ export class Renderer {
     const tier: AuraQualityTier = this.qualityTierName ?? prd11LiveQualityTier(flags)?.tier ?? "high";
     const cache = rendererProgramCache(this.device, flags);
     let key: unknown[] | undefined;
-    if (lights.length <= FORWARD_DIRECT_LIGHT_CAPACITY && cache.stats().pending === 0) {
-      const wetness = readRegisteredPrd07WetnessState(frameContext);
-      const scratch = this.syncWarmupScratch;
-      scratch.length = 0;
-      scratch.push(
-        cache, this.device.generation, flags, tier, this.warmOutputSrgb, directOutputTone(this.device),
-        this.device.getDepthConvention?.()?.mode, prewarmClipping, nativeDepthCoverage,
-        shaderFeaturesFor(flags), materialLobes(flags),
-        forwardFogMode(environmentFog), isRegisteredPrd07ForwardFogActive(frameContext),
-        wetness.wetness > 0 || wetness.rainRipples > 0 || wetness.snowCover > 0,
-        environmentLighting?.proceduralMap !== undefined,
-        environmentLighting?.environmentCubeMapTexture?.texture?.dimension,
-        environmentLighting?.environmentMapTexture?.texture !== undefined,
-        prd02IblEnvironmentAvailable(environmentLighting),
-        environmentLighting?.environmentMapSpecularIntensity,
-        shadowMap !== undefined, shadowMap?.cascades?.length ?? 0,
-        (shadowMap?.localShadows?.slots.size ?? 0) > 0,
-        shadowMap?.pointLight !== undefined && shadowMap.pointLight.strength !== 0,
-        shadowMap?.spotLight !== undefined && shadowMap.spotLight.strength !== 0,
-        shadowMap?.pcss !== undefined,
-        lights.length
-      );
-      for (let i = 0; i < lights.length; i += 1) {
-        const light = lights[i]!;
-        scratch.push(light.kind, light.castsShadow === true, (light as { readonly localShadowSlot?: unknown }).localShadowSlot !== undefined);
-      }
-      let keyValid = true;
-      for (let i = 0; i < items.length; i += 1) {
-        const item = items[i]!;
-        const mat = item.material;
-        if (!mat || itemMayClip(item) || item.morphTargets?.length || item.instanceAttributes?.length) {
-          keyValid = false;
-          break;
-        }
-        const base = mat instanceof MaterialInstance ? mat.baseMaterial : mat;
-        scratch.push(
-          mat,
-          base.getFeatureRevision(),
-          mat instanceof MaterialInstance ? mat.getFeatureOverrideRevision() : 0,
-          item.geometry.vertexBuffer.format,
-          item.geometry.topology,
-          item.geometry.useVertexColors === true,
-          item.instanceTransforms !== undefined,
-          item.instanceColors !== undefined,
-          item.skinning !== undefined,
-          item.skinning?.jointCount ?? 0,
-          item.receiveShadow !== false,
-          item.environmentCube?.texture?.dimension,
-          item.sceneGuide?.channel,
-          item.depthOutput?.packing,
-          item.depthOutput?.near,
-          item.depthOutput?.far,
-          item.depthOutput?.alphaCutoff
-        );
-      }
-      if (keyValid) {
-        if (!bootUnculledItems && this.syncWarmup && sameForwardFeatureInputs(this.syncWarmup, scratch)) return;
-        key = scratch.slice();
-      }
+    // What an earlier frame with the same frame-wide inputs already warmed is left out: a moving view changes the drawn
+    // set nearly every frame, but only a new material, revision or vertex layout can need another program. `precompile`
+    // starts every compile it is given, so nothing has to be asked for twice, whatever else the cache has pending.
+    const wetness = readRegisteredPrd07WetnessState(frameContext);
+    const scratch = this.syncWarmupScratch;
+    scratch.length = 0;
+    scratch.push(
+      cache, this.device.generation, flags, tier, this.warmOutputSrgb, directOutputTone(this.device),
+      this.device.getDepthConvention?.()?.mode, prewarmClipping, nativeDepthCoverage,
+      shaderFeaturesFor(flags), materialLobes(flags),
+      forwardFogMode(environmentFog), isRegisteredPrd07ForwardFogActive(frameContext),
+      wetness.wetness > 0 || wetness.rainRipples > 0 || wetness.snowCover > 0,
+      environmentLighting?.proceduralMap !== undefined,
+      environmentLighting?.environmentCubeMapTexture?.texture?.dimension,
+      environmentLighting?.environmentMapTexture?.texture !== undefined,
+      prd02IblEnvironmentAvailable(environmentLighting),
+      environmentLighting?.environmentMapSpecularIntensity,
+      shadowMap !== undefined, shadowMap?.cascades?.length ?? 0,
+      (shadowMap?.localShadows?.slots.size ?? 0) > 0,
+      shadowMap?.pointLight !== undefined && shadowMap.pointLight.strength !== 0,
+      shadowMap?.spotLight !== undefined && shadowMap.spotLight.strength !== 0,
+      shadowMap?.pcss !== undefined,
+      lights.length
+    );
+    for (let i = 0; i < lights.length; i += 1) {
+      const light = lights[i]!;
+      scratch.push(light.kind, light.castsShadow === true, (light as { readonly localShadowSlot?: unknown }).localShadowSlot !== undefined);
     }
-    const input = this.collectWarmupInput(items, lights, environmentLighting, environmentFog, shadowMap, cameraViewProjection, flags, tier, shadowOptions, prewarmClipping, frameContext, nativeDepthCoverage);
+    if (lights.length > FORWARD_DIRECT_LIGHT_CAPACITY || this.clusteredLighting?.enabled) scratch.push(this.clusteredLighting?.enabled, this.width, this.height, cameraViewProjection !== undefined,
+      lights.some((light) => light.kind !== "directional" && light.range > 0), lights.some((light) => light.photometricProfile !== undefined));
+    // Without tiles the lights beyond the direct capacity are picked by position and strength: every item is warmed again then.
+    const placed = lights.length > FORWARD_DIRECT_LIGHT_CAPACITY && this.clusteredLighting?.enabled === false;
+    let keyValid = true;
+    // Items whose programs depend on more than their key are warmed again every frame.
+    const frameInputs = scratch.length, keyed: RenderItem[] = [], always: RenderItem[] = [];
+    for (let i = 0; i < items.length; i += 1) {
+      const item = items[i]!;
+      const mat = item.material;
+      if (placed || !mat || itemMayClip(item) || item.morphTargets?.length || item.instanceAttributes?.length) {
+        keyValid = false;
+        always.push(item);
+        continue;
+      }
+      const base = mat instanceof MaterialInstance ? mat.baseMaterial : mat;
+      keyed.push(item);
+      scratch.push(
+        mat,
+        base.getFeatureRevision(),
+        mat instanceof MaterialInstance ? mat.getFeatureOverrideRevision() : 0,
+        item.geometry.vertexBuffer.format,
+        item.geometry.topology,
+        item.geometry.useVertexColors === true,
+        item.instanceTransforms !== undefined,
+        item.instanceColors !== undefined,
+        item.skinning !== undefined,
+        item.skinning?.jointCount ?? 0,
+        item.receiveShadow !== false,
+        item.environmentCube?.texture?.dimension,
+        item.sceneGuide?.channel,
+        item.depthOutput?.packing,
+        item.depthOutput?.near,
+        item.depthOutput?.far,
+        item.depthOutput?.alphaCutoff
+      );
+    }
+    if (keyValid) {
+      if (!bootUnculledItems && this.syncWarmup && sameForwardFeatureInputs(this.syncWarmup, scratch)) return;
+      key = scratch.slice();
+    }
+    const frame = scratch.slice(0, frameInputs);
+    let warmed = warmedItems.get(this);
+    if (!warmed || !sameForwardFeatureInputs(warmed.frame, frame)) warmed = { frame, byMaterial: new WeakMap() };
+    const size = keyed.length ? (scratch.length - frameInputs) / keyed.length : 0;
+    const fresh = [...keyed.filter((_, i) => rememberWarmed(warmed, scratch, frameInputs + i * size, size)), ...always];
+    if (fresh.length === 0 && !bootUnculledItems) { this.syncWarmup = key; return; }
+    // Kept only once the list below exists: a frame whose collection throws warms everything again.
+    warmedItems.delete(this);
+    const input = this.collectWarmupInput(fresh, lights, environmentLighting, environmentFog, shadowMap, cameraViewProjection, flags, tier, shadowOptions, prewarmClipping, frameContext, nativeDepthCoverage);
     const featuresList = collectWarmupFeatures(input, tier);
     this.syncWarmup = key;
+    warmedItems.set(this, warmed);
     if (featuresList.length > 0) {
       void cache.precompile(featuresList).catch(() => {
         if (this.syncWarmup === key) this.syncWarmup = undefined;
+        if (warmedItems.get(this) === warmed) warmedItems.delete(this);
       });
     }
     if (bootUnculledItems && bootUnculledItems.length > 0) {

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// E1 A/B result table: applies the rule in SPEC.md. node table.mjs [--prefix e1-652] ; AGENT_EVAL_EVIDENCE as for the runner.
+// E1 A/B result table: applies the rule in SPEC.md. node table.mjs [--prefix e1-652|e1-652-rr] ; AGENT_EVAL_EVIDENCE as for the runner.
 // Writes <evidence>/<prefix>-result.json and prints markdown.
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -7,7 +7,8 @@ import { loadTasks } from "../run-c1.mjs";
 
 const REPO = resolve(import.meta.dirname, "../../../..");
 const root = resolve(REPO, process.env.AGENT_EVAL_EVIDENCE ?? "evidence/agent-eval-c1");
-const A = "e1-652-base", B = "e1-652-sigshot";
+const prefix = process.argv.includes("--prefix") ? process.argv[process.argv.indexOf("--prefix") + 1] : "e1-652";
+const A = `${prefix}-base`, B = `${prefix}-sigshot`;
 const json = (f, d = null) => (existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : d);
 const tasks = Object.fromEntries(loadTasks().tasks.map((t) => [t.id, t]));
 const med = (v) => { const s = v.filter((x) => typeof x === "number").sort((a, b) => a - b); return s.length ? (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2 : null; };
@@ -57,4 +58,4 @@ const rule = {
 };
 rule.ship = Boolean(rule.efficiency.pass && rule.functional.pass && rule.visual?.pass);
 console.log(`\n${JSON.stringify(rule, null, 1)}`);
-writeFileSync(join(root, "e1-652-result.json"), JSON.stringify({ rule, judgeCost: judge?.judgeCost ?? null, rows }, null, 1));
+writeFileSync(join(root, `${prefix}-result.json`), JSON.stringify({ rule, judgeCost: judge?.judgeCost ?? null, rows }, null, 1));

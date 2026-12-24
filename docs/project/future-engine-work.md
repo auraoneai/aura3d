@@ -12,15 +12,13 @@ All numbers: one Apple M6 Mac, uncapped frame time, medians of alternating runs.
 
 - **Publish the decal `texture`, `fade` and `fadeOut` options** of `app.effects.decal`. They work at run time and Aura Hoops
   uses them, but they are not in the public types yet.
+- **Publish `occlusionPolicy` on the label type.** It works since 6.5.3 but is not in the public types yet.
 
 ## Speed
 
-- **Iron Crown is still slower than on 6.4.2:** 1.06 to 1.14 in JavaScript per frame, 1.14 in uncapped frame time (1.17 on
-  6.5.1). The rest is about 1.5 ms for the contact mask under spot lights, which 6.4.2 did not draw. With contact shadows off
-  the game matches 6.4.2.
-- **Motion blur adds about 13% in Roadster Rush** (16% in Heatsink, 8% in Strange Orbit), above the 5% goal, so it is off in
-  the games. Nearly every object really moves there, so each one is drawn again for its velocity. A real gain needs velocity
-  written in the main pass.
+- **Motion blur adds 5 to 7% per drawn frame on WebGPU** in four games and 21% in Roadster Rush on WebGL2, just above the 5% goal, so it
+  stays off in the games. What is left on WebGPU is about 1 ms, mostly GPU time in the final blur step. Storing depth with the velocity saves
+  about 4% but changes the picture slightly.
 - **Worker rendering presents fewer frames than the page in most games** (between +6% and -24% in ten games) and input delay
   rises. The cause is not found. It stays opt-in.
 
@@ -32,9 +30,10 @@ All numbers: one Apple M6 Mac, uncapped frame time, medians of alternating runs.
 
 ## Building apps
 
-- **Build memory is about 1.4 GB** of heap for an app that uses most of the engine, and 1.3 to 1.4 GB for the templates. The goal
-  was 1.2 GB. About 26 of the 33 MB of source that is loaded is really used, so less needs a split engine package or Vite 8,
-  which built the same apps in 250 MB.
+- **New projects move to Vite 8 in the next release.** Building a template then needs a 125 MB Node heap instead of 1.35 to 1.7 GB. It is
+  finished and tested (commit 140e2c3a30) but adds a public option and changes builds for people already on Vite 8, so it is not in a patch.
+- **Template browser specs:** framing values are out of date in several templates, and `character-controller` and `fighting-game` look for a
+  model the template does not have. Eight templates set `data-aura3d-ready` before the first complete frame.
 
 ## Showcase games
 
@@ -47,9 +46,12 @@ All numbers: one Apple M6 Mac, uncapped frame time, medians of alternating runs.
 
 ## Agent efficiency
 
-- **E1, exact signatures plus a screenshot on every render:** median turns fell from 29 to 21 and input tokens from 1.30M to 807K
-  over 15 runs each, but one run lost a functional check, so it did not ship. The stacker probe presses Space at fixed times.
-  Repeat with a probe that waits for overlap, chosen before the runs. Setup: `tools/agent-eval/c1/ab-652/`.
+- **E1, exact signatures plus a screenshot on every render: closed, not shipped.** Two rounds of 15 runs per arm. On published 6.5.2
+  median turns fell from 23 to 18 and input tokens from 962K to 679K, but the visual gain of the first round did not repeat (5 of 15
+  blind pairs won), one follow-up check was lost, and the cost did not fall ($12.50 against $12.09). Results:
+  `tools/agent-eval/c1/README.md`.
+- **Stacker follow-up check `pausedFreezesSlab`** failed two runs with nearly the same value, though in the second the game's code stops all motion while
+  paused. Find out why before the stacker task is used again.
 
 ## Kept off on purpose
 
