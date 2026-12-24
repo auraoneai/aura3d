@@ -44,6 +44,7 @@ export default defineConfig({
     port: 4189,
     strictPort: false
   },
+  worker: { format: "es" },
   build: {
     target: "es2022",
     outDir: "dist",
