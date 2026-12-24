@@ -34,7 +34,10 @@ import { identityMat4, invertMat4, multiplyMat4, type Mat4 } from "@aura3d/scene
 import { InstanceBuffer } from "./resources/InstanceBuffer";
 import { staticInstanceBatchFor } from "./renderer/StaticInstanceBatch";
 import { resolveGpuStreamBuffer } from "./webgpu/GpuStreams";
-import type { DepthConvention } from "./DepthConvention";
+import { nativeDrawAccess } from "./webgpu/NativeDrawAccess";
+import { RIGID_DRAW_FLOATS, RIGID_DRAW_LAYOUT, type DirectRigidDraw } from "./webgpu/RigidDraws";
+import { plainDepth } from "./passes/RigidCameraDepth";
+import { resolveDepthDrawState, type DepthConvention } from "./DepthConvention";
 import { createClippingBinding, createClippingUniforms, type ClippingBinding, type ClippingGroupInput, type ClippingPass } from "./ClippingPlanes";
 import { resolveRenderGeometry, validateSkinningGeometryContract } from "./forward/Deform";
 import { applySkinningUniforms } from "./SkinningUniforms";
@@ -1551,7 +1554,7 @@ export class DepthPass extends BaseRenderPass {
     // WebGPU records the caster loop into one command encoder (RenderDevice.beginDrawBatch); WebGL2 has no window.
     device.beginDrawBatch?.();
     try {
-      for (const entry of entries) this.drawCaster(device, entry.drawSource, entry.clip);
+      for (const entry of drawPlainShadowCasters(device, this.options, entries, (count) => { this.submittedDraws += count; })) this.drawCaster(device, entry.drawSource, entry.clip);
     } finally {
       device.endDrawBatch?.();
     }
@@ -2815,6 +2818,52 @@ function depthRenderState(
     ...(convention?.mode === "reversed" ? { depthCompareV2: "greater-equal" as const, depthConventionApplied: true } : {}),
     ...(scissor ? { scissor } : {})
   };
+}
+
+const NO_MATRICES: readonly number[] = [];
+
+/** No feature changes the caster's shape or coverage. `prd02.depthInstancing` only names what `instanced` says. */
+function plainShadowVariant(variant: ShadowCasterVariantKey): boolean {
+  for (const id in variant.features) if (id !== "prd02.depthInstancing" && variant.features[id] !== undefined) return false;
+  return true;
+}
+
+/**
+ * Draw the opaque, rigid, unclipped casters of a whole-map shadow pass with one WebGPU render pass, with the depth and
+ * face culling of the general caster draw. Returns the casters that still need that draw: all of them on WebGL2, on a
+ * target with its own viewport or when the pass asks for something the direct encoder does not carry.
+ */
+function drawPlainShadowCasters(device: RenderDevice, options: DepthPassOptions, entries: readonly PreparedDepthEntry[], submitted: (count: number) => void): readonly PreparedDepthEntry[] {
+  const access = nativeDrawAccess(device), target = device.getRenderTarget?.();
+  if (!access || !target || !options.shadowCasterSide || !options.variantResolver || options.scissor || options.shadowPoint || options.globalClipping || options.cullFixedShadowInstances
+    || (options.clippingPass ?? "shadow") !== "shadow" || options.depthConvention?.mode === "logarithmic" || hasForwardDrawHooks() || !access.attachable(target)) return entries;
+  const rest: PreparedDepthEntry[] = [], draws: DirectRigidDraw[] = [], states: RenderCommandState[] = [];
+  const blocks = new Float32Array(entries.length * RIGID_DRAW_FLOATS), current = device.getDepthConvention?.();
+  const viewProjection: Mat4 = options.viewProjectionMatrix ? toMat4(options.viewProjectionMatrix, "shadow") : SHARED_IDENTITY_MAT4;
+  const zeroToOne = options.depthConvention?.clipRange === "zero-to-one";
+  for (const entry of entries) {
+    const item = entry.drawSource, base = item.material instanceof MaterialInstance ? item.material.baseMaterial : item.material;
+    const caster = entry.clip.groups.length > 0 || (base as { readonly graphMaterial?: unknown } | undefined)?.graphMaterial || lineProgramFor(item) ? undefined : selectDepthCasterGeometry(item, undefined);
+    const variant = caster && plainDepth(caster.shadowGeometry ? { ...caster, shadowGeometry: undefined } : caster) ? options.variantResolver(caster) : undefined;
+    const side = shadowCasterCullMode(options, base) ?? (variant?.doubleSided ? "none" : base?.renderState.cullMode === "front" ? "front" : "back");
+    const instances = caster?.instanceTransforms;
+    if (!caster || !variant || variant.skinning || variant.morphTargets || variant.alphaTest || variant.alphaHash || !plainShadowVariant(variant)
+      || variant.instanced !== Boolean(instances) || (instances && (instances.length > PRD02_DEPTH_MAX_INSTANCES * 16 || instances.length % 16 !== 0
+        || (side !== "none" && instancedItemNeedsPerInstanceCullState(caster, true))))) { rest.push(entry); continue; }
+    const range = resolveDepthDrawRange(caster.geometry, undefined), at = draws.length * RIGID_DRAW_FLOATS;
+    if (range.count === 0) { rest.push(entry); continue; }
+    blocks.set(caster.modelMatrix ? multiplyMat4(viewProjection, toMat4(caster.modelMatrix, caster.label)) : viewProjection, at + RIGID_DRAW_LAYOUT.raster);
+    blocks.set(caster.geometryMatrix ? toMat4(caster.geometryMatrix, caster.label) : SHARED_IDENTITY_MAT4, at + RIGID_DRAW_LAYOUT.geometry);
+    blocks[at + RIGID_DRAW_LAYOUT.exactDepth] = zeroToOne ? 1 : 0;
+    draws.push({ geometry: caster.geometry, range, instances: instances ? "still" : "none", instanceCount: instances ? instances.length / 16 : 1,
+      ...(instances ? { moving: [instances, NO_MATRICES] as const } : {}) });
+    states.push(resolveDepthDrawState(depthRenderState(undefined, side, options.depthConvention, renderItemHasNegativeHandedness(caster, true) !== (base?.renderState.frontFace === "cw")), current));
+  }
+  if (draws.length > 0) {
+    access.drawShadowCasters(target, draws, blocks, states, zeroToOne);
+    submitted(draws.length);
+  }
+  return rest;
 }
 
 function resolveDepthDrawRange(geometry: RenderItem["geometry"], range: RenderItem["drawRange"]): { readonly start: number; readonly count: number } {

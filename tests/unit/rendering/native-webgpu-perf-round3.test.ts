@@ -54,6 +54,24 @@ describe("WebGPU perf round 3: uniform dependency snapshots", () => {
     expect(diffUniformSnapshot(snapshot!, new Map(), 3)).toBe(false);
   });
 
+  it("answers the same once it knows the map's order, for every value change, a new name, a missing name and another order", () => {
+    const values = (): [string, UniformValue][] => [["u_unread", 7], ["u_a", 1], ["u_m", new Float32Array(16).fill(2)], ["u_long", new Float32Array(40).fill(3)], ["u_flag", 1], ["u_list", [4, 5]]];
+    const read = (map: ReadonlyMap<string, UniformValue>): number => { map.get("u_absent"); map.has("u_gone"); map.has("u_flag"); return [map.get("u_a"), map.get("u_m"), map.get("u_long"), map.get("u_list")].length; };
+    const cases: ((entries: [string, UniformValue][]) => [string, UniformValue][])[] = [
+      (e) => e, (e) => e.map(([n, v]) => [n, n === "u_a" ? 2 : v]), (e) => e.map(([n, v]) => [n, n === "u_unread" ? 9 : v]),
+      (e) => e.map(([n, v]) => [n, n === "u_m" ? new Float32Array(16).fill(-2) : v]), (e) => e.map(([n, v]) => [n, n === "u_long" ? new Float32Array(40).fill(-0) : v]),
+      (e) => e.map(([n, v]) => [n, n === "u_list" ? [4, 6] : v]), (e) => e.map(([n, v]) => [n, n === "u_m" ? new Float32Array(15).fill(2) : v]),
+      (e) => e.map(([n, v]) => [n, n === "u_a" ? Number.NaN : v]), (e) => [...e, ["u_gone", 1]], (e) => [...e, ["u_absent", 1]],
+      (e) => e.filter(([n]) => n !== "u_flag"), (e) => e.filter(([n]) => n !== "u_a"), (e) => [...e].reverse(),
+      (e) => e.map(([n, v]) => n === "u_flag" ? ["u_gone", v] : [n, v]), (e) => e.map(([n, v]) => n === "u_a" ? ["u_b", v] : [n, v])
+    ];
+    for (const first of cases) for (const second of cases) {
+      const fresh = recordUniformReads(new Map(values()), read).snapshot!, known = recordUniformReads(new Map(values()), read).snapshot!;
+      diffUniformSnapshot(known, new Map(first(values())), 8);
+      expect(diffUniformSnapshot(known, new Map(second(values())), 8)).toEqual(diffUniformSnapshot(fresh, new Map(second(values())), 8));
+    }
+  });
+
   it("gives no snapshot for a reader that iterates the map", () => {
     const { result, snapshot } = recordUniformReads(baseUniforms(), (map) => [...map.keys()].length);
     expect(result).toBe(13);
@@ -93,6 +111,7 @@ describe("6.0.0 gate: cascade, fog and environment uniforms patch in place", () 
       map.set("u_csmMatrices", Float32Array.from({ length: 64 }, (_, index) => seed + index / 16));
       map.set("u_fogColor", [seed / 10, 0.5, 0.25]); map.set("u_fogDensity", seed / 100);
       map.set("u_envDiffuseIntensity", seed / 3); map.set("u_envSpecularIntensity", seed / 5); map.set("u_environmentMapIntensity", seed / 7);
+      map.set("u_envBlend", seed / 9); map.set("u_envNextMips", seed + 4); map.set("u_envMipCount", seed + 5); map.set("u_envRotation", seed / 11);
       map.set("u_fogA", vec4(seed * 2)); map.set("u_fogB", vec4(seed * 3));
     };
     set(uniforms, 1);
@@ -100,7 +119,7 @@ describe("6.0.0 gate: cascade, fog and environment uniforms patch in place", () 
     const next = new Map(uniforms);
     set(next, 2);
     const differing = diffUniformSnapshot(snapshot!, next, 24) as number[];
-    expect(differing.length).toBe(13);
+    expect(differing.length).toBe(17);
     const bytes = before.slice();
     for (const index of differing) {
       const { name, length } = uniformSnapshotEntry(snapshot!, index);

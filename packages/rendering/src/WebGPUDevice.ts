@@ -1,4 +1,5 @@
 import { registerNativeDrawAccess, type NativeDrawAccess } from "./webgpu/NativeDrawAccess";
+import { encodeRigidDraws, RIGID_SHADOW_PROGRAM } from "./webgpu/RigidDraws";
 import { timedPass } from "./webgpu/PassTimestamps";
 import { borrowsTaaResult, withBorrowedTaaResult } from "./renderer/callOptions";
 import { installWebGPUDebugAids, type WebGPUDebugAids, type WebGPUDebugAidsOptions, type WebGPUDebugNativeDevice } from "./webgpu/DebugAids";
@@ -1966,13 +1967,13 @@ export class WebGPUDevice implements RenderDevice {
    * Generated-PBR material bytes per draw slot (the nth draw of a shader in a frame), kept with a value snapshot of the
    * uniforms they were packed from. A slot whose uniforms are unchanged reuses its bytes instead of repacking 8 KB.
    */
-  readonly #pbrPackSlots = new WeakMap<WebGPUShaderProgram, WeakMap<object, Map<number, (GeneratedPbrPackSlot | undefined)[]>>>();
-  readonly #pbrPackOrdinals = new Map<WebGPUShaderProgram, Map<object, Map<number, number>>>();
-  #pbrPackFrame: object | null = null;
+  readonly #pbrPackSlots: DrawSlots<GeneratedPbrPackSlot> = new WeakMap();
   /** The same per-slot reuse for fast portable uniform blocks (shadow casters, post and custom portable shaders). */
-  readonly #portableSlots = new WeakMap<readonly PortableShaderBinding[], (PortableUniformSlot | undefined)[]>();
-  readonly #portableSlotOrdinals = new Map<readonly PortableShaderBinding[], number>();
-  #portableSlotFrame: object | null = null;
+  readonly #portableSlots: DrawSlots<PortableUniformSlot> = new WeakMap();
+  /** Uploaded images a draw of this frame already resolved, with the revision it saw. */
+  readonly #frameTextures = new WeakMap<Texture, { readonly frame: object; readonly revision: number; readonly colorSpace: Texture["colorSpace"]; readonly resource: { readonly texture: WebGPUTextureLike; readonly view: unknown } }>();
+  /** Validated layouts of vertex formats whose streams are bound as they are (`#plainVertexStreams`). */
+  readonly #plainVertexLayouts = new WeakMap<WebGPUShaderProgram, WeakMap<VertexFormat, PlainVertexLayouts | null>>();
   /** Samplers are immutable and never destroyed, so one per descriptor serves every draw on this device. */
   readonly #nativeSamplers = new Map<string, WebGPUSamplerLike>();
   readonly #nativeSamplersBySampler = new Map<string, WebGPUSamplerLike>();
@@ -2028,7 +2029,8 @@ export class WebGPUDevice implements RenderDevice {
   /** Canvas view per current canvas texture, so canvas draws in one frame share a view (and a batch pass). */
   #canvasViewCache: { readonly texture: unknown; readonly view: unknown } | null = null;
   /** Largest index per buffer contents revision and range, so a draw does not rescan an unchanged index buffer. */
-  readonly #indexRangeMax = new WeakMap<WebGPURenderBuffer, { readonly revision: number; readonly ranges: Map<string, number> }>();
+  readonly #indexRangeMax = new WeakMap<WebGPURenderBuffer, { readonly revision: number; readonly ranges: Map<string, number>;
+    /** The range asked for last. */ firstIndex: number; indexCount: number; bytesPerIndex: number; max: number }>();
   private readonly pointBufferRetirements = new WeakMap<WebGPURenderBuffer, Promise<void>>();
   private readonly pointViewportSnapshots = new WeakMap<WebGPUNativePointViewport, WebGPUNativePointViewport>();
   private readonly pointInvalidationListeners = new Set<() => void>();
@@ -3500,7 +3502,9 @@ export class WebGPUDevice implements RenderDevice {
   }
 
   setDepthConvention(convention: DepthConvention): void {
-    this.assertAlive();
+    // Recorded draws already carry the convention they were resolved with.
+    if (this.passGroupBatchActive()) this.assertUsableKeepingDrawBatch();
+    else this.assertAlive();
     // Scene WGSL programs remap a minus-one-to-one camera projection into
     // WebGPU's zero-to-one clip space, which preserves the reversed ordering
     // (near = 1, far = 0). A reversed frame negotiated with a zero-to-one
@@ -3718,7 +3722,8 @@ export class WebGPUDevice implements RenderDevice {
     webgpuBuffer.writeRevision += 1;
     try {
       webgpuBuffer.bytes.set(viewBytes(data), byteOffset);
-      written = webgpuBuffer.bytes.slice(start, end);
+      // The queue copies what it is given; only the frame-uniform snapshot below keeps these bytes.
+      written = webgpuBuffer.usage === "uniform" ? webgpuBuffer.bytes.slice(start, end) : webgpuBuffer.bytes.subarray(start, end);
       writeAlignedQueueBuffer(this.device.queue, nativeBufferHandle(webgpuBuffer), start, written, webgpuBuffer.nativeByteLength);
       if (fullReplacement) webgpuBuffer.shadowValid = true;
     } catch (error) {
@@ -5714,7 +5719,10 @@ export class WebGPUDevice implements RenderDevice {
   }
 
   clearRenderTarget(color: readonly [number, number, number, number], attachment?: number): void {
-    this.assertFrame();
+    // Inside a pass group a whole-target clear becomes a load operation of the target's next pass, after the passes recorded before it.
+    const keepBatch = attachment === undefined && this.passGroupBatchActive() && !this.#nativeDofActive && !this.#drawBatchRecording;
+    if (keepBatch) this.assertUsableKeepingDrawBatch();
+    else this.assertFrame();
     this.assertOutsideMrtSubmission();
     this.assertOutsideGaussianSplatDraw();
     const proof = this.#nativeDofActive;
@@ -5794,7 +5802,7 @@ export class WebGPUDevice implements RenderDevice {
     // feedback check and the batch access list read below.
     let bindings: TextureBinding[] | null = null;
     if (command.uniforms) for (const [name, value] of command.uniforms) {
-      if (typeof value === "number") continue;
+      if (typeof value === "number" || value instanceof Float32Array) continue;
       if (!isLegacyUniformValue(value)) (structured ??= []).push(name);
       if (isTextureBinding(value)) (bindings ??= []).push(value);
     }
@@ -9998,7 +10006,7 @@ export class WebGPUDevice implements RenderDevice {
   /** Lock the CPU sources and their authority until the queue has accepted the draw. */
   private withVertexConversionPins(command: DrawCommand, submit: () => void): void {
     const format = command.vertexFormat;
-    if (!format?.attributes.some(needsNativeVertexConversion) && !format?.streams.some(s => s.divisor > 1)
+    if (!(format && vertexFormatNeedsConversion(format))
       && !command.instanceAttributes?.some(a => (a.divisor ?? 1) > 1)) { submit(); return; }
     const maxBuffers = this.device.limits?.maxVertexBuffers ?? 8;
     const maxAttributes = this.device.limits?.maxVertexAttributes ?? 16;
@@ -10360,10 +10368,64 @@ export class WebGPUDevice implements RenderDevice {
     return { variant: vertexVariant, module: vertexModule };
   }
 
+  /**
+   * `nativeVertexStreams` for a format whose streams are bound as they are: its layouts are resolved and validated once
+   * per shader. Undefined when the draw needs the full path, which also reports everything that is wrong with it.
+   */
+  #plainVertexStreams(command: DrawCommand, shader: WebGPUShaderProgram): { layouts: (WebGPUVertexBufferLayoutLike | null)[]; buffers: Map<number, WebGPUBufferLike> } | undefined {
+    const format = command.vertexFormat;
+    if (!format || command.instanceAttributes?.length) return undefined;
+    let known = this.#plainVertexLayouts.get(shader);
+    if (!known) this.#plainVertexLayouts.set(shader, known = new WeakMap());
+    let plain = known.get(format);
+    if (plain === undefined) known.set(format, plain = this.#resolvePlainVertexLayouts(format, shader));
+    if (plain === null) return undefined;
+    let lastVertex = (command.firstVertex ?? 0) + command.vertexCount - 1;
+    if (command.indexBuffer) {
+      const indexBuffer = this.requireBuffer(command.indexBuffer), bytesPerIndex = command.indexType === "uint32" ? 4 : 2;
+      const end = ((command.firstIndex ?? 0) + command.indexCount!) * bytesPerIndex;
+      if (!Number.isSafeInteger(end) || end > indexBuffer.byteLength || !indexBuffer.shadowValid) return undefined;
+      lastVertex = this.maxIndexInRange(indexBuffer, command.firstIndex ?? 0, command.indexCount!, bytesPerIndex);
+    }
+    const buffers = new Map<number, WebGPUBufferLike>(), lastInstance = (command.instanceCount ?? 1) - 1;
+    for (const { slot, stride, end, instanced } of plain.streams) {
+      const source = command.vertexBuffers?.[slot] ?? (slot === 0 ? command.vertexBuffer : undefined);
+      if (!source) return undefined;
+      const buffer = this.requireBuffer(source), required = (instanced ? lastInstance : lastVertex) * stride + end;
+      if (!Number.isSafeInteger(required) || required > buffer.byteLength) return undefined;
+      buffers.set(slot, nativeBufferHandle(buffer));
+    }
+    return { layouts: plain.layouts, buffers };
+  }
+
+  #resolvePlainVertexLayouts(format: VertexFormat, shader: WebGPUShaderProgram): PlainVertexLayouts | null {
+    const limits = this.device.limits;
+    // As in `NativeRenderStateMemo.validateLayouts`: a plain limits object could change in place.
+    if (vertexFormatNeedsConversion(format) || (limits !== undefined && Object.getPrototypeOf(limits) === Object.prototype)) return null;
+    const layouts: (WebGPUVertexBufferLayoutLike | null)[] = [], streams: PlainVertexLayouts["streams"][number][] = [];
+    try {
+      const live = nativePipelineAttributes(format, shader.nativeInputs);
+      for (const stream of format.streams) {
+        if (!live.some((attribute) => attribute.bufferSlot === stream.slot)) continue;
+        const { attributes, stride, plan } = nativeFormatStreamLayout(live, stream);
+        if (plan || attributes.length === 0) return null;
+        while (layouts.length <= stream.slot) layouts.push(null);
+        layouts[stream.slot] = { arrayStride: stride, stepMode: stream.stepMode, attributes };
+        streams.push({ slot: stream.slot, stride, instanced: stream.stepMode === "instance",
+          end: Math.max(...attributes.map((attribute) => attribute.offset + nativeVertexFormatSize(attribute.format))) });
+      }
+      this.#renderStateMemo.validateLayouts(layouts, limits);
+    } catch { return null; }
+    this.#renderStateMemo.cacheImmutableLayoutsKey(layouts);
+    return { layouts, streams };
+  }
+
   private nativeVertexStreams(command: DrawCommand, shader: WebGPUShaderProgram): {
     layouts: (WebGPUVertexBufferLayoutLike | null)[];
     buffers: Map<number, WebGPUBufferLike>;
   } {
+    const plain = this.#plainVertexStreams(command, shader);
+    if (plain) return plain;
     const layouts: (WebGPUVertexBufferLayoutLike | null)[] = [];
     const sources = new Map<number, WebGPURenderBuffer>();
     const plans = new Map<number, NativeVertexConversionPlan>();
@@ -11770,14 +11832,8 @@ export class WebGPUDevice implements RenderDevice {
             layout: this.pipelineGroupLayout(pipeline, 0),
             entries: portableResources?.entries ?? [
               { binding: 0, resource: uniformResource(uniformBuffer!) },
-              ...generatedTextures.flatMap(resource => [
-                ...("samplerBinding" in resource && "sampler" in resource ? [{ binding: resource.samplerBinding, resource: resource.sampler }] : []),
-                { binding: resource.textureBinding, resource: resource.view }
-              ]),
-              ...generatedUnlitTextures.flatMap(resource => [
-                { binding: resource.samplerBinding, resource: resource.sampler },
-                { binding: resource.textureBinding, resource: resource.view }
-              ]),
+              ...sampledEntries(generatedTextures),
+              ...sampledEntries(generatedUnlitTextures),
               ...(atlasResources?.entries ?? []),
               ...(sampledTexture ? [
                 { binding: 1, resource: sampledTexture.sampler },
@@ -11858,7 +11914,7 @@ export class WebGPUDevice implements RenderDevice {
         }));
       }
       const frameGroup = frameBuffer && pipeline.getBindGroupLayout && typeof this.device.createBindGroup === "function"
-        ? this.cachedBindGroup({ label: `${command.label ?? "draw"}-frame-bind-group`, layout: this.pipelineGroupLayout(pipeline, 1), entries: [{ binding: 0, resource: { buffer: nativeBufferHandle(frameBuffer) } }] })
+        ? this.cachedBindGroup({ label: `${command.label ?? "draw"}-frame-bind-group`, layout: this.pipelineGroupLayout(pipeline, 1), entries: [{ binding: 0, resource: { buffer: nativeBufferHandle(frameBuffer) } }] }, pipeline)
         : null;
       if (frameBuffer && !frameGroup) {
         throw new RenderDeviceError("Generated program cannot bind AuraFrame", "WEBGPU_FRAME_UNIFORM_REQUIRED");
@@ -12483,6 +12539,11 @@ export class WebGPUDevice implements RenderDevice {
 
   #directDrawAccess(): NativeDrawAccess {
     const epoch = (): number => this.nativeFrameEpoch;
+    const attachable = (target: RenderTarget): boolean => {
+      const owned = this.requireRenderTarget(target);
+      return this.frameActive && this.activeRenderTarget === owned && owned.sampleCount === 1 && !owned.nativeExtraColors.length && owned.nativeDepthSlice === undefined
+        && !!owned.nativeTexture && !!owned.nativeView && !!owned.nativeDepthTexture && !!owned.nativeDepthView && !this.hasNativeSurfaceViewOverride(target);
+    };
     return {
       device: this.device,
       get epoch() { return epoch(); },
@@ -12491,11 +12552,9 @@ export class WebGPUDevice implements RenderDevice {
         this.resourceInterop.assertUsable(native);
         return native;
       },
-      drawable: (target) => {
-        const owned = this.requireRenderTarget(target);
-        return this.frameActive && this.activeRenderTarget === owned && owned.sampleCount === 1 && !owned.nativeExtraColors.length && owned.nativeDepthSlice === undefined
-          && !!owned.nativeTexture && !!owned.nativeView && !!owned.nativeDepthTexture && !!owned.nativeDepthView && !!owned.depthTexture && !this.hasNativeSurfaceViewOverride(target);
-      },
+      drawable: (target) => attachable(target) && !!target.depthTexture,
+      attachable,
+      drawShadowCasters: (target, draws, uniforms, states, zeroToOne) => encodeRigidDraws(this, target, RIGID_SHADOW_PROGRAM, draws, uniforms, states, zeroToOne),
       record: (target, draws, encode) => {
         this.assertFrame();
         const owned = this.requireRenderTarget(target);
@@ -12505,7 +12564,7 @@ export class WebGPUDevice implements RenderDevice {
         let reads: Iterable<object>;
         try {
           reads = encode(batch.encoder, {
-            colorView: owned.nativeView, depthAttachmentView: owned.nativeDepthView, colorFormat: webgpuTextureFormat(owned.colorTexture.format), depthFormat: owned.nativeDepthFormat,
+            colorView: owned.nativeView, depthAttachmentView: owned.nativeDepthView, colorFormat: owned.nativeColorFormat ?? webgpuTextureFormat(owned.colorTexture.format), depthFormat: owned.nativeDepthFormat,
             width: owned.width, height: owned.height, generation: this.generation, loadOp: owned.nativeNeedsClear ? "clear" : "load",
             clearColor: [...owned.nativeClearColor] as [number, number, number, number], depthClearValue: this.depthConvention.clearValue, stencilClearValue: 0
           });
@@ -12783,12 +12842,16 @@ export class WebGPUDevice implements RenderDevice {
   private maxIndexInRange(indexBuffer: WebGPURenderBuffer, firstIndex: number, indexCount: number, bytesPerIndex: number): number {
     let cache = this.#indexRangeMax.get(indexBuffer);
     if (!cache || cache.revision !== indexBuffer.writeRevision) {
-      cache = { revision: indexBuffer.writeRevision, ranges: new Map() };
+      cache = { revision: indexBuffer.writeRevision, ranges: new Map(), firstIndex: -1, indexCount: -1, bytesPerIndex: 0, max: 0 };
       this.#indexRangeMax.set(indexBuffer, cache);
     }
+    if (cache.firstIndex === firstIndex && cache.indexCount === indexCount && cache.bytesPerIndex === bytesPerIndex) return cache.max;
     const key = `${firstIndex}:${indexCount}:${bytesPerIndex}`;
     const known = cache.ranges.get(key);
-    if (known !== undefined) return known;
+    if (known !== undefined) {
+      cache.firstIndex = firstIndex; cache.indexCount = indexCount; cache.bytesPerIndex = bytesPerIndex; cache.max = known;
+      return known;
+    }
     const view = new DataView(indexBuffer.bytes.buffer, indexBuffer.bytes.byteOffset, indexBuffer.bytes.byteLength);
     const end = (firstIndex + indexCount) * bytesPerIndex;
     let max = 0;
@@ -12811,6 +12874,12 @@ export class WebGPUDevice implements RenderDevice {
       if (!allowUnfilterable) throw new RenderDeviceError("Float32 texture sampling requires float32-filterable with the active automatic pipeline layout", "WEBGPU_FLOAT32_FILTERABLE_REQUIRED", { label: texture.label, format: texture.format });
       assertNonFilteringSampler(binding.sampler, binding.name);
     }
+    const known = this.#frameTextures.get(texture);
+    if (known && known.frame === this.frameToken && known.revision === texture.revision && known.colorSpace === texture.colorSpace
+      && this.nativeSampledTextures.get(texture) === known.resource) {
+      this.resourceInterop.assertUsable(known.resource.texture);
+      return { view: known.resource.view, sampler: this.nativeSamplerFor(binding.sampler), actual: true, native: known.resource.texture };
+    }
     const native = this.getNativeSampledTexture(texture);
     const resource = this.nativeSampledTextures.get(texture);
     // Target color attachments can be sampled directly after their pass (or
@@ -12820,6 +12889,11 @@ export class WebGPUDevice implements RenderDevice {
       ?? this.liveTargetWithColor(texture)?.nativeSampledViewFor(texture);
     if (!view) throw new RenderDeviceError("Texture view cannot be sampled", "WEBGPU_TEXTURE_VIEW_UNAVAILABLE", { label: texture.label });
     this.resourceInterop.assertUsable(native);
+    // Plain CPU images and decoded bitmaps only: a target, a stream, a borrowed texture or a live source is looked at again for every draw.
+    if (this.frameToken && resource && resource.view === view && resource.texture === native && !streaming && (!texture.source || isStillImage(texture.source)) && !texture.pollContentRevision
+      && !texture.borrowedWebGPU && !getRenderTargetTextureOwner(texture)) {
+      this.#frameTextures.set(texture, { frame: this.frameToken, revision: texture.revision, colorSpace: texture.colorSpace, resource });
+    }
     return {
       view,
       sampler: this.nativeSamplerFor(binding.sampler),
@@ -13938,20 +14012,8 @@ fn fs_mipmap_blit(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
   ): Uint8Array {
     // The puddle-noise refusal reads the binding's texture, which a by-reference snapshot would not see change.
     if (!shader || !this.frameToken || uniforms.has("u_puddleNoise")) return packGeneratedPbrMaterialUniforms(uniforms, packedLoopColor, photometricProfile);
-    if (this.#pbrPackFrame !== this.frameToken) { this.#pbrPackFrame = this.frameToken; this.#pbrPackOrdinals.clear(); }
-    const bucketObj = meshKey ?? shader;
-    let shaderOrds = this.#pbrPackOrdinals.get(shader);
-    if (!shaderOrds) { shaderOrds = new Map(); this.#pbrPackOrdinals.set(shader, shaderOrds); }
-    let meshOrds = shaderOrds.get(bucketObj);
-    if (!meshOrds) { meshOrds = new Map(); shaderOrds.set(bucketObj, meshOrds); }
-    const ordinal = meshOrds.get(submeshOffset) ?? 0;
-    meshOrds.set(submeshOffset, ordinal + 1);
-    let shaderSlots = this.#pbrPackSlots.get(shader);
-    if (!shaderSlots) { shaderSlots = new WeakMap(); this.#pbrPackSlots.set(shader, shaderSlots); }
-    let meshSlots = shaderSlots.get(bucketObj);
-    if (!meshSlots) { meshSlots = new Map(); shaderSlots.set(bucketObj, meshSlots); }
-    let slots = meshSlots.get(submeshOffset);
-    if (!slots) { slots = []; meshSlots.set(submeshOffset, slots); }
+    const list = drawSlotList(this.#pbrPackSlots, shader, meshKey ?? shader, submeshOffset, this.frameToken);
+    const slots = list.slots, ordinal = list.next++;
     const slot = slots[ordinal];
     if (slot && slot.packedLoopColor === packedLoopColor && slot.photometricProfile === photometricProfile) {
       const differing = diffUniformSnapshot(slot.snapshot, uniforms, GENERATED_PBR_PATCH_LIMIT);
@@ -13959,7 +14021,8 @@ fn fs_mipmap_blit(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
       if (differing) {
         // Rewritten in the slot's other image: the bytes handed out last time are left as they were.
         const bytes = slot.spare ?? new Uint8Array(slot.bytes.byteLength);
-        bytes.set(slot.bytes);
+        if (slot.spare) bytes.set(slot.bytes.subarray(slot.start, slot.end), slot.start);
+        else bytes.set(slot.bytes);
         let patched = true;
         let start = bytes.byteLength, end = 0;
         for (const index of differing) {
@@ -13979,7 +14042,9 @@ fn fs_mipmap_blit(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
           this.bumpSlotImage(bytes);
           if (baseVersion !== undefined && start < end) this.#slotImagePatches.set(bytes, { base, baseVersion, start, end });
           else this.#slotImagePatches.delete(bytes);
-          slot.spare = slot.bytes; slot.bytes = bytes; return bytes;
+          slot.spare = slot.bytes; slot.bytes = bytes;
+          slot.start = Math.min(start, end); slot.end = end;
+          return bytes;
         }
         // The spare was overwritten: a buffer that still holds its last image must not be taken as current.
         this.bumpSlotImage(bytes);
@@ -13988,7 +14053,7 @@ fn fs_mipmap_blit(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
     }
     if (ordinal >= GENERATED_PBR_PACK_SLOTS) return packGeneratedPbrMaterialUniforms(uniforms, packedLoopColor, photometricProfile);
     const { result: bytes, snapshot } = recordUniformReads(uniforms, (recorded) => packGeneratedPbrMaterialUniforms(recorded, packedLoopColor, photometricProfile));
-    if (snapshot) { slots[ordinal] = { snapshot, bytes, spare: null, packedLoopColor, photometricProfile }; this.bumpSlotImage(bytes); }
+    if (snapshot) { slots[ordinal] = { snapshot, bytes, spare: null, start: 0, end: 0, packedLoopColor, photometricProfile }; this.bumpSlotImage(bytes); }
     return bytes;
   }
 
@@ -13997,13 +14062,11 @@ fn fs_mipmap_blit(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
    * wrote last frame: unchanged members are kept and changed ones are rewritten (every fast member is a direct copy).
    * A declined value drops the slot and returns the full writer's null, so the validating path reports it.
    */
-  private writeFastPortableForSlot(bindings: readonly PortableShaderBinding[], size: number, plan: readonly FastPortableMember[], uniforms: ReadonlyMap<string, unknown> | undefined): Uint8Array | null {
+  private writeFastPortableForSlot(bindings: readonly PortableShaderBinding[], size: number, plan: readonly FastPortableMember[], uniforms: ReadonlyMap<string, unknown> | undefined,
+    meshKey: object = bindings, submeshOffset = 0): Uint8Array | null {
     if (!uniforms || !this.frameToken || size % 4 !== 0) return writeFastPortableUniforms(size, plan, uniforms);
-    if (this.#portableSlotFrame !== this.frameToken) { this.#portableSlotFrame = this.frameToken; this.#portableSlotOrdinals.clear(); }
-    const ordinal = this.#portableSlotOrdinals.get(bindings) ?? 0;
-    this.#portableSlotOrdinals.set(bindings, ordinal + 1);
-    let slots = this.#portableSlots.get(bindings);
-    if (!slots) { slots = []; this.#portableSlots.set(bindings, slots); }
+    const list = drawSlotList(this.#portableSlots, bindings, meshKey, submeshOffset, this.frameToken);
+    const slots = list.slots, ordinal = list.next++;
     const slot = slots[ordinal];
     if (slot && slot.plan === plan && slot.bytes.byteLength === size) {
       const differing = diffUniformSnapshot(slot.snapshot, uniforms, PORTABLE_REWRITE_LIMIT);
@@ -14301,7 +14364,7 @@ fn fs_mipmap_blit(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
     }
     // Float-only blocks with well-formed values take the direct writer; anything else (and every invalid value, so
     // that it reports the same error) goes through portableUniformValue and the validating layout writer.
-    let bytes: Uint8Array | null = prepared.fast ? this.writeFastPortableForSlot(bindings, layout.size, prepared.fast, command.uniforms) : null;
+    let bytes: Uint8Array | null = prepared.fast ? this.writeFastPortableForSlot(bindings, layout.size, prepared.fast, command.uniforms, command.vertexBuffer, command.firstIndex ?? 0) : null;
     if (!bytes) {
       const values: Record<string, ShaderDataValue> = Object.create(null);
       if (!numericBindings.length) values.a3d_dummy = 0;
@@ -14752,6 +14815,11 @@ function nativeTextureSourceLevels(texture: Texture): readonly {
     levels.push({ width: levelWidth, height: levelHeight, bytesPerRow, data });
   }
   return levels;
+}
+
+/** A decoded bitmap never changes; a canvas, video or image element can. */
+function isStillImage(source: unknown): boolean {
+  return typeof ImageBitmap === "function" && source instanceof ImageBitmap;
 }
 
 function nativeTextureExtent(texture: Texture): readonly [number, number] {
@@ -15406,6 +15474,36 @@ function snapshotPortableBindings(bindings: readonly PortableShaderBinding[]): r
   });
 }
 
+/** Remembered uniform images by program (or binding list), mesh and first index: the nth such draw of a frame has the nth slot. */
+type DrawSlots<S> = WeakMap<object, WeakMap<object, Map<number, DrawSlotList<S>>>>;
+interface DrawSlotList<S> { frame: object | null; next: number; readonly slots: (S | undefined)[] }
+function drawSlotList<S>(all: DrawSlots<S>, program: object, mesh: object, firstIndex: number, frame: object): DrawSlotList<S> {
+  let meshes = all.get(program);
+  if (!meshes) all.set(program, meshes = new WeakMap());
+  let ranges = meshes.get(mesh);
+  if (!ranges) meshes.set(mesh, ranges = new Map());
+  let list = ranges.get(firstIndex);
+  if (!list) ranges.set(firstIndex, list = { frame: null, next: 0, slots: [] });
+  if (list.frame !== frame) { list.frame = frame; list.next = 0; }
+  return list;
+}
+
+/** The layouts of a vertex format that needs no conversion, and per bound stream how far one record reaches. */
+interface PlainVertexLayouts {
+  readonly layouts: (WebGPUVertexBufferLayoutLike | null)[];
+  readonly streams: readonly { readonly slot: number; readonly stride: number; readonly end: number; readonly instanced: boolean }[];
+}
+const convertedVertexFormats = new WeakMap<VertexFormat, boolean>();
+/** True when some stream of the format has to be rewritten for WebGPU before it can be bound. */
+function vertexFormatNeedsConversion(format: VertexFormat): boolean {
+  let known = convertedVertexFormats.get(format);
+  if (known === undefined) {
+    known = format.attributes.some(needsNativeVertexConversion) || format.streams.some((stream) => stream.divisor > 1);
+    convertedVertexFormats.set(format, known);
+  }
+  return known;
+}
+
 /** More differing members than this rewrite the whole portable block. */
 const PORTABLE_REWRITE_LIMIT = 8;
 interface PortableUniformSlot {
@@ -15447,6 +15545,9 @@ interface GeneratedPbrPackSlot {
   bytes: Uint8Array;
   /** The previous image, reused for the next rewrite. */
   spare: Uint8Array | null;
+  /** The byte range in which `spare` differs from `bytes`. */
+  start: number;
+  end: number;
   readonly packedLoopColor: boolean;
   readonly photometricProfile: boolean;
 }
@@ -15481,6 +15582,16 @@ function sameBindGroupEntries(a: readonly WebGPUBindGroupEntryLike[], b: readonl
       || p.buffer !== q.buffer || p.offset !== q.offset || p.size !== q.size || !isObjectLike(p.buffer)) return false;
   }
   return true;
+}
+
+/** Bind-group entries of a draw's sampled textures, each after its sampler when the program declares one. */
+function sampledEntries(resources: readonly { readonly textureBinding: number; readonly view: unknown; readonly samplerBinding?: number; readonly sampler?: WebGPUSamplerLike }[]): WebGPUBindGroupEntryLike[] {
+  const entries: WebGPUBindGroupEntryLike[] = [];
+  for (const resource of resources) {
+    if (resource.samplerBinding !== undefined && resource.sampler !== undefined) entries.push({ binding: resource.samplerBinding, resource: resource.sampler });
+    entries.push({ binding: resource.textureBinding, resource: resource.view });
+  }
+  return entries;
 }
 
 function isObjectLike(value: unknown): boolean {

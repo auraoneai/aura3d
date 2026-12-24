@@ -786,6 +786,19 @@ export class ProductionEffectSystem {
     return cached;
   }
 
+  #runtimeNodes: readonly EffectNodeLike[] = [];
+  /**
+   * The app's nodes with those added at run time. The registry composes a new array on every read once there are any, so
+   * an equal one is answered with the array of the read before: everything here that is remembered per array stays valid,
+   * and moving one node does not walk the whole scene again.
+   */
+  #runtimeSceneNodes(): readonly EffectNodeLike[] {
+    const nodes = (this.#app.nodes?.sceneWithRuntimeAdditions?.() ?? this.#app.scene).nodes, known = this.#runtimeNodes;
+    if (nodes === known) return known;
+    if (nodes !== this.#app.scene.nodes && nodes.length === known.length && nodes.every((node, index) => node === known[index])) return known;
+    return this.#runtimeNodes = nodes;
+  }
+
   #isManagedSceneAtmosphereUnchanged(): boolean {
     if (this.#disposed || this.#managedStaging || !this.#managedSnapshot) return false;
     const prev = this.#lastAtmoRefreshState;
@@ -810,7 +823,7 @@ export class ProductionEffectSystem {
     }
     const nodes = prev.nodes === appScene.nodes
       ? prev.nodes
-      : (registry?.sceneWithRuntimeAdditions?.() ?? this.#app.scene).nodes;
+      : this.#runtimeSceneNodes();
     if (nodes !== prev.nodes) return false;
     const candidates = this.#getAtmoCandidates(nodes);
     if (candidates.length !== prev.visibleFlags.length) return false;
@@ -864,7 +877,7 @@ export class ProductionEffectSystem {
   /** Read the registry's committed topology and effective handle state at ingestion time. */
   #refreshManagedAtmosphereScene(): void {
     const registry = this.#app.nodes;
-    const scene = registry?.sceneWithRuntimeAdditions?.() ?? this.#app.scene;
+    const scene = { nodes: this.#runtimeSceneNodes() };
     const fogNodes: EffectNodeLike[] = [], volumes: EffectNodeLike[] = [];
     let sky: object | null = null;
     let skyCaptureEnvironment = true;

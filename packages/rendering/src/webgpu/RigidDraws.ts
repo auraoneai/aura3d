@@ -58,6 +58,23 @@ ${ZERO_TO_ONE_PROJECTION_WGSL}
   })
 };
 
+/** The opaque shadow-map program (`prd02DepthWgsl`): a caster's clip depth, also written to the map's colour attachment. */
+export const RIGID_SHADOW_PROGRAM: DirectRigidProgram = {
+  label: "rigid-shadow-casters",
+  stages: (instances) => ({
+    vertex: `/* @aura3d-bindings */
+@vertex fn main(@location(0) a_position: vec3<f32>${instances === "none" ? "" : [0, 1, 2, 3].map((i) => `, @location(${4 + i}) a_instanceMatrix${i}: vec4<f32>`).join("")}) -> @builtin(position) vec4<f32> {
+  let geometryLocal = aura.u_a3dMotionGeometry * vec4<f32>(a_position, 1.0);
+  let placed = ${instances === "none" ? "" : "mat4x4<f32>(a_instanceMatrix0, a_instanceMatrix1, a_instanceMatrix2, a_instanceMatrix3) * "}geometryLocal;
+  let clip = aura.u_a3dMotionRaster * placed;
+  return vec4<f32>(clip.xy, select((clip.z + clip.w) * 0.5, clip.z, aura.u_a3dMotionExactDepth > 0.5), clip.w);
+}`,
+    fragment: `@fragment fn main(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
+  return vec4<f32>(position.z, position.z, position.z, 1.0);
+}`
+  })
+};
+
 interface Pass {
   setPipeline(pipeline: object): void;
   setBindGroup(index: number, group: object, offsets: readonly number[]): void;
