@@ -1,4 +1,5 @@
 import { createBlackFrameWatch, DEFAULT_HEAL_LADDER, healRungName, healStage, type BlackFrameWatch, type BlackFrameWatchOptions, type HealRung, type WatchObservation } from "./blackFrame.js";
+import { installFrameTap, type FrameTap } from "./frameTap.js";
 import { installDiagnosticsPanel, type DiagnosticsAppLike, type DiagnosticsPanelHandle } from "./diagnosticsPanel.js";
 import { resolveQualitySwitches, type QualitySwitches } from "./switches.js";
 
@@ -48,6 +49,9 @@ export interface SafetyNet {
   dispose(): void;
 }
 
+/** Time between looks at a canvas that has shown a picture. */
+const HEALTHY_LOOK_MS = 5000;
+
 const NOOP_REPORT = (switches: QualitySwitches): SafetyReport => ({ enabled: false, stage: 0, rung: "full", escalated: false, switches, panel: false });
 
 /**
@@ -67,8 +71,27 @@ export function installSafetyNet(options: SafetyNetOptions): SafetyNet {
   }
 
   let watch: BlackFrameWatch | undefined;
+  let tap: FrameTap | undefined;
+  let tapped = false;
   if (options.canvas && settings.selfHeal !== false) {
-    watch = createBlackFrameWatch(options.canvas, { enabled: switches.heal, ladder, ...settings.watch });
+    const watched = options.canvas;
+    const active = watch = createBlackFrameWatch(watched, { enabled: switches.heal, ladder, ...settings.watch });
+    // A game reports every tick of its loop, also ticks on which a busy renderer drew nothing. A WebGL canvas reads as black
+    // then, so once its draws are seen they alone are judged: a healthy game was reloaded at a lower quality otherwise.
+    // Reading a drawn frame waits for the GPU, which delays input, so a healthy picture is looked at only now and then. A black
+    // look is followed up at the usual rate.
+    const now = settings.watch?.now ?? (() => performance.now());
+    let looks = 0;
+    let nextLook = -Infinity;
+    if (switches.heal) tap = installFrameTap({ onFrame: (canvas) => {
+      if (canvas !== watched) return;
+      tapped = true;
+      if (now() < nextLook) return;
+      active.sample(canvas);
+      const seen = active.observation();
+      if (seen.samples !== looks && seen.healthy && seen.consecutiveBlack === 0) nextLook = now() + HEALTHY_LOOK_MS;
+      looks = seen.samples;
+    } });
   }
   const showPanel = settings.panel === true || ((settings.panel === undefined || settings.panel === "query") && switches.diag);
   const report = (): SafetyReport => ({
@@ -103,10 +126,11 @@ export function installSafetyNet(options: SafetyNetOptions): SafetyNet {
   g.__AURA_SAFETY__ = report;
   return {
     switches,
-    sample: (framesDrawn) => watch?.sample(framesDrawn),
+    sample: (framesDrawn) => { if (!tapped) watch?.sample(framesDrawn); },
     report,
     dispose() {
       panel?.dispose();
+      tap?.dispose();
       if (g.__AURA_SAFETY__ === report) delete g.__AURA_SAFETY__;
     }
   };

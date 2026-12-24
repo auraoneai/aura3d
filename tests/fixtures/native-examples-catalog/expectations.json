@@ -7093,7 +7093,7 @@
       },
       "source": {
         "path": "apps/showcase-tidebound/src/main.ts",
-        "sha256": "b6b6ec1ad874e8c2b9d734c5b53d6900057cb9a2f9cd4f8e8e50be55c235ef15"
+        "sha256": "3432b6064228e94cbb0240c2cec1c3fd455010049c81f5be33cf19487e89ea0a"
       },
       "sourceDependencies": [
         {
@@ -7118,7 +7118,7 @@
         },
         {
           "path": "apps/showcase-tidebound/index.html",
-          "sha256": "89db0e6aaa45f04a80f2802bdb4770d123468fc95ce0ff7f18d8f72951271109"
+          "sha256": "cf45bc32d944657664b233e3ea83a289bef0e8987439586305770c46970947e1"
         }
       ],
       "regions": [

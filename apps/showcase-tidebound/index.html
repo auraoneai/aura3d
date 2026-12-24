@@ -33,7 +33,9 @@
       }
       #boot-gate[data-ready="true"] { opacity: 0; visibility: hidden; pointer-events: none; }
       .boot-mark { display: grid; justify-items: center; gap: 14px; }
-      .boot-ring { width: 42px; height: 42px; border: 1px solid rgba(246,236,214,.28); border-top-color: #ff8a66; border-radius: 50%; animation: tide-spin 1.2s linear infinite; }
+      /* In steps, so most frames change nothing: with Chrome's frame cap off, a page that changes every frame keeps the GPU
+         process too busy to answer WebGPU's requestDevice(), and the game never starts. */
+      .boot-ring { width: 42px; height: 42px; border: 1px solid rgba(246,236,214,.28); border-top-color: #ff8a66; border-radius: 50%; animation: tide-spin 1.2s steps(24) infinite; }
       @keyframes tide-spin { to { transform: rotate(360deg); } }
       @media (prefers-reduced-motion: reduce) { .boot-ring { animation: none; } }
     </style>

@@ -51,6 +51,10 @@ rung down the ladder (`no-aa`, `no-post`, `aces-tone`, `no-env`, `no-shadow`, `l
 the scene is drawing but the output is black. It is deliberately conservative, because a false positive reloads a healthy
 page at lower quality:
 
+With `installSafetyNet`, only frames in which a WebGL canvas was really drawn are judged, also when the game calls `sample()`
+on ticks without a draw. Reading a frame waits for the GPU, so a canvas that has shown a picture is looked at once every five
+seconds, and a black look is followed up at the usual rate.
+
 - **Ready first.** Nothing is judged until the app is ready: the document has loaded, no loading overlay is visible
   (`#boot`, `#loading`, `.loading`, `[aria-busy="true"]` and similar), no asset fetches are in flight
   (`window.__aura3dInFlightByteFetches`), and your own `isReady()` (for example the app's `ready()` promise) agrees. Frames are
