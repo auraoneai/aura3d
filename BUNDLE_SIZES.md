@@ -5,8 +5,8 @@ Generated reproducibly by `pnpm check:bundle-size` from the current source and `
 Measurement method: esbuild ESM splitting, minify, statically reachable critical-path
 chunks, conservative per-chunk gzip sum, and `size-limit` against the concatenated gzip members.
 
-Candidate: `tests/reports/native-capabilities/r660b/candidate-plan.json` (SHA-256 `18dbe481de1afc28b5063d8195e18459023f14f057c612553f0ca3c1f24307ec`), version `6.6.0`.
-Source revision: `f31eff3a751c09a700572c11047d61f91ad8f4f9`; source fingerprint: `1e4dea5318f023ed239a5d05f2804c39796c065ae8bac1589f183de0a09bc8d8`; lock SHA-256: `b3c0aa3ff0d6407190b82d01a727b404440eac9994594fffac203c7d88c732cc`.
+Candidate: `tests/reports/native-capabilities/r660b/candidate-plan.json` (SHA-256 `693cee94098c33266a0ecb48de7d96dc05196a3898dcc9ddf704aeaf225fc1e9`), version `6.6.0`.
+Source revision: `9ee402acadf693c165cabbf47db9853682268394`; source fingerprint: `0d5855f0d11952c83d849d0371debe700223386ba8808ed442a7f2065d76ce39`; lock SHA-256: `b3c0aa3ff0d6407190b82d01a727b404440eac9994594fffac203c7d88c732cc`.
 
 The enforced core row bundles the public barrel with every export as an entry point;
 the informational one-cube row instead measures a consumer importing only its used API.
@@ -20,10 +20,10 @@ the informational one-cube row instead measures a consumer importing only its us
 | `opt-in devtools exports` | 1,297 | 710 | 20,000 | pass |
 | `cinematic presets/effects helpers` | 171,572 | 47,965 | 55,000 | pass |
 | `@aura3d/input barrel (incl. PointerLeases) excluding math/scene` | 55,318 | 17,708 | 17,920 | pass |
-| `opt-in @aura3d/engine/game slice excluding engine` | 7,000,696 | 2,125,983 | 1 | informational |
+| `opt-in @aura3d/engine/game slice excluding engine` | 7,000,696 | 2,125,994 | 1 | informational |
 | `optional @aura3d/physics/solverless slice` | 350,541 | 114,492 | 1 | informational |
 | `optional @aura3d/navigation-recast slice excluding recast-navigation` | 5,578 | 2,002 | 1 | informational |
-| `product-viewer starter app before user assets` | 6,397,070 | 1,887,122 | 1,909,000 | pass |
+| `product-viewer starter app before user assets` | 6,397,116 | 1,887,149 | 1,909,000 | pass |
 | `cinematic-scene starter app before user assets` | 7,116,326 | 2,124,255 | 2,160,000 | pass |
 | `mini-game starter app before user assets` | 8,182,255 | 2,485,616 | 2,518,000 | pass |
 
