@@ -7,7 +7,8 @@ import { analyzeFrame, classifyEvents, evaluateRow, normalizeCapture, renderSumm
 import { decodePng, encodePng } from "./png.mjs";
 import { createFunctionDriver, createSavedDriver, buildScenario } from "./drivers.mjs";
 import { gameTargets, parseArgs, parseTemplateSource } from "./index.mjs";
-import { scaffoldCommands, entryPage } from "./templates.mjs";
+import { addBackendQuery, scaffoldCommands, entryPage } from "./templates.mjs";
+import { startReasons } from "./analysis.mjs";
 
 const W = 320, H = 180;
 function image(fill) {
@@ -158,4 +159,24 @@ test("driver failure reports timeout and stderr; --capture-timeout-ms parses", a
   const driver = createReaCliDriver({ timeoutMs: 5, runner: async () => { throw Object.assign(new Error("x"), { killed: true, stderr: "chrome gone\n" }); } });
   await assert.rejects(() => driver.capture({ url: "http://127.0.0.1:1/" }), /timed out after 5ms: chrome gone/);
   assert.equal(parseArgs(["--capture-timeout-ms", "900000"]).captureTimeoutMs, 900000);
+});
+
+test("start check: ready on the requested backend, with draws and no exception", () => {
+  const ok = { ready: "true", backend: "webgl2", drawCalls: 4, events: [] };
+  assert.deepEqual(startReasons(ok, "webgl2"), []);
+  assert.match(startReasons(ok, "webgpu")[0], /runs on webgl2, not webgpu/);
+  // What 6.5.2 did with the diagnostics overlay on WebGL2.
+  const stopped = { ready: "error", backend: "webgl2", drawCalls: 0, events: [{ kind: "page-error", level: "error", text: "TypeError: Cannot read properties of undefined (reading 'exposure')\n  at x" }] };
+  assert.deepEqual(startReasons(stopped, "webgl2"), ['data-aura3d-ready is "error"', "no draw calls", "TypeError: Cannot read properties of undefined (reading 'exposure')"]);
+  assert.match(startReasons({ ...ok, ready: null }, "webgl2")[0], /not set/);
+});
+
+test("start check: the backend query wraps createAuraApp and createGame and leaves other modules alone", () => {
+  const app = addBackendQuery('import { camera, createAuraApp, scene } from "@aura3d/engine";\ncreateAuraApp("#app", {});');
+  assert.equal(app.count, 1);
+  assert.match(app.code, /import \{ camera, createAuraApp as gate_createAuraApp, scene \}/);
+  assert.match(app.code, /const createAuraApp: typeof gate_createAuraApp = /);
+  assert.equal(addBackendQuery('import { createGame, sfxUrl } from "@aura3d/engine/game";\ncreateGame({});').count, 1);
+  const other = 'import { createGameLoop } from "@aura3d/engine";';
+  assert.deepEqual(addBackendQuery(other), { code: other, count: 0 });
 });
