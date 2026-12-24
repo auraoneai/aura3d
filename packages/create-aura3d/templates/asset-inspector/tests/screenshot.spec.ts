@@ -12,7 +12,7 @@ test("Aura3D three compat asset inspector screenshot clears the look floor", asy
   await page.goto("/");
   await expect.poll(() => page.locator("body").getAttribute("data-aura3d-ready"), { timeout: 150_000 }).toBe("true");
 
-  const floor = await assertTemplateLookFloor(page, { subject: { x: 0.05, y: 0.47, width: 0.86, height: 0.49 } });
+  const floor = await assertTemplateLookFloor(page, { subject: { x: 0.07, y: 0.35, width: 0.86, height: 0.57 } });
   const screenshot = await page.screenshot({ fullPage: false });
   mkdirSync(resolve("tests/reports"), { recursive: true });
   writeFileSync(resolve("tests/reports/screenshot.png"), screenshot);

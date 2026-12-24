@@ -1764,12 +1764,12 @@
       },
       "source": {
         "path": "packages/create-aura3d/templates/asset-inspector/src/main.ts",
-        "sha256": "5d7ff85a3d42fb5295c7988ad769c2a98ff22f0ba76ed25f3041a6660e394b70"
+        "sha256": "7c30fb788b5738d8c920c1fb9bf1198629c028d8ba9ec2b4ecdfd0e5c937f026"
       },
       "sourceDependencies": [
         {
           "path": "packages/create-aura3d/templates/asset-inspector/src/aura-assets.ts",
-          "sha256": "4bb18696ab26d0ac890f457e1810f11b2321009c397bb5f3ce87208c4eaac277"
+          "sha256": "de5424e7d47fc6abf225dba2bf54ff1618b50a6ec386193b96d8ed94c50dc0a8"
         },
         {
           "path": "packages/create-aura3d/templates/asset-inspector/index.html",
