@@ -110,7 +110,8 @@ import {
   type WebGPUOutlineOptions
 } from "./webgpu/WebGPUPostShaders";
 import { generateSmaaAreaData, generateSmaaSearchData } from "./post/smaa/textures";
-import { DEFAULT_DEPTH_SHADER_MARKER } from "./ShaderLibraryCore";
+import { DEFAULT_DEPTH_SHADER_MARKER, DEFAULT_UNLIT_SHADER_MARKER, DEFAULT_UNLIT_SHADER_NAME, ShaderLibrary, registerLeanUnlitShader } from "./ShaderLibraryCore";
+import { leanUnlitWgslFragment, leanUnlitWgslVertex } from "./webgpu/LeanUnlitProgram";
 import { resolveBloomPyramidPlan, resolveBloomPyramidV2Response } from "./postprocess/NativeBloomPyramid";
 import { FXAA_NATIVE_INTERMEDIATE_WGSL } from "./post/shaders/fxaa.wgsl";
 import { antiAliasStrength } from "./reference/SmaaPixels";
@@ -1196,6 +1197,7 @@ class WebGPURenderBuffer implements RenderBuffer {
 
 type NativeUniformLayout =
   | "generated-basic"
+  | "generated-lean-unlit"
   | "generated-texture"
   | "generated-program-ambient-pbr"
   | "generated-program-pbr"
@@ -1216,6 +1218,8 @@ class WebGPUShaderProgram implements RenderShaderProgram {
   public nativeColorDefaultModule: unknown;
   public readonly atlasVertexModules = new Map<string, unknown>();
   public readonly skinningVertexModules = new Map<string, unknown>();
+  /** Vertex stages of the built-in unlit program, one per combination of optional vertex and instance inputs. */
+  public readonly leanUnlitVertexModules = new Map<string, unknown>();
   /** The vertex stage declares the `a3dZeroToOneProjection` pipeline override (zero-to-one reversed frames). */
   public projectionOverride = false;
   public sharedUniformSizes: readonly number[] = [];
@@ -3796,7 +3800,9 @@ export class WebGPUDevice implements RenderDevice {
       nativeSources.generatedPbr,
       nativeSources.generatedUnlit
     );
-    shader.nativeInputs = nativeVertexInputs(nativeSources.vertex, nativeSources.entryPoints[0]);
+    // The built-in unlit program picks its vertex stage per draw, so list the inputs of every stage.
+    shader.nativeInputs = nativeSources.uniformLayout === "generated-lean-unlit" ? new Map([["position", 0], ["color", 4]])
+      : nativeVertexInputs(nativeSources.vertex, nativeSources.entryPoints[0]);
     shader.sharedUniformSizes = Object.freeze([...(sources.webgpu?.sharedUniformSizes ?? [])]);
     shader.writesSsrGuides = nativeSources.uniformLayout === "portable" && sources.webgpu?.ssrGuides === true;
     shader.portableUniformUnused = nativeSources.uniformLayout === "portable"
@@ -6222,7 +6228,7 @@ export class WebGPUDevice implements RenderDevice {
     let shaderModules = 0, pipelines = this.webgpuPostPipelines.size;
     for (const shader of this.shaders) {
       if (shader.disposed) continue;
-      shaderModules += shader.modules.length + shader.atlasVertexModules.size + shader.skinningVertexModules.size
+      shaderModules += shader.modules.length + shader.atlasVertexModules.size + shader.skinningVertexModules.size + shader.leanUnlitVertexModules.size
         + (shader.nativeColorDefaultModule ? 1 : 0);
       pipelines += shader.renderPipelines.size;
     }
@@ -10297,9 +10303,22 @@ export class WebGPUDevice implements RenderDevice {
   }
 
   /** Vertex module variant for a vertex layout (shared by draw and pipeline warmup). */
-  private nativeVertexModuleVariant(shader: WebGPUShaderProgram, vertexFormat: VertexFormat | undefined, jointKinds: readonly ("float" | "uint" | "sint")[]): { readonly variant: string; readonly module: unknown } {
+  private nativeVertexModuleVariant(shader: WebGPUShaderProgram, vertexFormat: VertexFormat | undefined, jointKinds: readonly ("float" | "uint" | "sint")[],
+    instanceAttributes?: DrawCommand["instanceAttributes"]): { readonly variant: string; readonly module: unknown } {
     // GL supplies an opaque white default for an absent vertex color. Native
     // WGSL inputs must instead match the actual vertex buffer layout.
+    if (shader.nativeUniformLayout === "generated-lean-unlit") {
+      const has = (location: number, name: string): boolean => instanceAttributes?.some(attribute => attribute.shaderName === name) === true
+        || vertexFormat?.attributes.some(attribute => attribute.shaderLocation === location) === true;
+      const inputs = { color: has(4, "a_color"), instances: has(8, "a_instanceMatrix0"), instanceColor: has(12, "a_instanceColor") };
+      if (!inputs.color && !inputs.instances) return { variant: "default", module: shader.modules[0] };
+      const variant = `unlit:${inputs.color}:${inputs.instances}:${inputs.instanceColor}`;
+      if (!shader.leanUnlitVertexModules.has(variant)) {
+        shader.leanUnlitVertexModules.set(variant, this.device.createShaderModule?.({ label: `${shader.label}-vertex-${variant}`,
+          code: leanUnlitWgslVertex(shader.entryPoints[0], inputs) }));
+      }
+      return { variant, module: shader.leanUnlitVertexModules.get(variant) };
+    }
     const useDefaultColor = shader.nativeColorDefaultVertex && !vertexFormat?.attributes.some(attribute => attribute.semantic === "color");
     let vertexVariant = useDefaultColor ? "default-color" : "default";
     if (useDefaultColor && !shader.nativeColorDefaultModule) {
@@ -11213,7 +11232,7 @@ export class WebGPUDevice implements RenderDevice {
       if (frameBuffer.byteLength < 304) throw new RenderDeviceError("AuraFrame uniform buffer is too small", "WEBGPU_FRAME_UNIFORM_REQUIRED", { byteLength: frameBuffer.byteLength });
       this.resourceInterop.assertUsable(nativeBufferHandle(frameBuffer));
     }
-    const { variant: vertexVariant, module: vertexModule } = this.nativeVertexModuleVariant(shader, command.vertexFormat, jointKinds);
+    const { variant: vertexVariant, module: vertexModule } = this.nativeVertexModuleVariant(shader, command.vertexFormat, jointKinds, command.instanceAttributes);
     const fragmentModule = shader.modules[1] ?? vertexModule;
     if (!vertexModule || !fragmentModule) return;
     const targetFormats = this.activeRenderTarget
@@ -14993,6 +15012,17 @@ function identityMatrix(): readonly number[] {
   return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 }
 
+let leanUnlitSource: { readonly vertex: string; readonly fragment: string } | undefined;
+/** The built-in `UnlitMaterial` program itself; a replacement registered under its name keeps its own GLSL and needs its own WGSL. */
+function isLeanUnlitSource(sources: ShaderSources): boolean {
+  if (!leanUnlitSource) {
+    const library = new ShaderLibrary();
+    registerLeanUnlitShader(library);
+    leanUnlitSource = library.compileSource(DEFAULT_UNLIT_SHADER_NAME);
+  }
+  return sources.vertex === leanUnlitSource.vertex && sources.fragment === leanUnlitSource.fragment;
+}
+
 export function createNativeShaderSources(sources: ShaderSources) {
   const native = resolveNativeShaderSources(sources);
   return sources.wgslOutputHook ? { ...native, fragment: applyOutputWgsl(native.fragment, sources.wgslOutputHook) } : native;
@@ -15099,6 +15129,10 @@ function resolveNativeShaderSources(sources: ShaderSources): {
   }
   if (sources.marker.includes("morph-unlit")) {
     return { ...nativeMorphUnlitShader(vertexEntry, fragmentEntry, sources.marker), entryPoints: [vertexEntry, fragmentEntry], uniformLayout: "generated-morph-unlit" };
+  }
+  if (sources.marker === DEFAULT_UNLIT_SHADER_MARKER && isLeanUnlitSource(sources)) {
+    return { vertex: leanUnlitWgslVertex(vertexEntry, {}), fragment: leanUnlitWgslFragment(fragmentEntry),
+      entryPoints: [vertexEntry, fragmentEntry], uniformLayout: "generated-lean-unlit" };
   }
   // PRD 11 Phase 1 freeze: only the encoded-depth program keeps a generated
   // WGSL fallback (it is a real packed-depth shader, not a flat-colour stub).
