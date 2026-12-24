@@ -128,3 +128,24 @@ passed every main check against 15 of 15 for the baseline, and the rule fixed be
 `dropStacks` on one stacker run: the probe presses Space at fixed times, and the first press came while the slab was past
 the tower's edge. A repeat needs a stacker probe that waits for overlap, chosen before the runs.
 On a shared machine set `AGENT_EVAL_GPU_LOCK`: the scorer then opens Chrome only while it holds the lock.
+
+### Rerun on 6.5.2 (2026-12-23)
+
+Spec: [`ab-652/SPEC-RERUN.md`](ab-652/SPEC-RERUN.md), frozen before the first paid run; evidence: `evidence/e1-652/rerun/`.
+Result: **not shipped**, on two of the three conditions. 15 valid runs per arm, both on published 6.5.2.
+
+| | baseline | signatures + screenshot |
+|---|---|---|
+| median turns / input tokens | 23 / 962K | 18 / 679K |
+| tasks with both lower | | 3 of 5 (102, 104, 106): passes |
+| main / follow-up all-pass | 15/15, 15/15 | 15/15, **14/15**: fails |
+| blind pairs won, mean rubric | 10, 3.59 | **5, 3.41**: fails |
+| list price, 15 runs | $12.09 | $12.50 |
+
+- The visual gain of the first A/B (9 of 15 pairs) did not repeat (5 of 15), so it was within run-to-run noise. Cost did not
+  fall either: fewer tokens in total, but fewer of them cached.
+- Baseline agents asked for a PNG themselves on 52 renders and got it, so the baseline already sees its scenes.
+- The one functional miss is `pausedFreezesSlab` on a stacker follow-up (frame difference 0.41 against a limit of 0.2; the
+  same check and value as one first-round run). That game's source stops all motion while paused, so the check itself is
+  suspect; its cause was not looked into. It does not decide the result: the visual condition fails without it.
+- The `stacker` probe now makes its first drop when the slab crosses the middle of its swing, read from pixels.

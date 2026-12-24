@@ -630,6 +630,56 @@
    },
    "passed": 5,
    "total": 5
+  },
+  "sigshot-r2": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": true,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 1,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.34115588803088803,
+      0.7837406454630496
+     ],
+     "at": 0.5742992424242425,
+     "frames": 68
+    }
+   },
+   "passed": 5,
+   "total": 5
+  },
+  "sigshot-r3": {
+   "name": "stacker",
+   "checks": {
+    "startsPlaying": true,
+    "dropStacks": true,
+    "gameEnds": true,
+    "hudShowsScore": true,
+    "restartResets": true
+   },
+   "notes": {
+    "bestHeight": 2,
+    "endStatus": "lost",
+    "firstDrop": {
+     "centred": true,
+     "swing": [
+      0.37472014925373137,
+      0.8062293865435356
+     ],
+     "at": 0.6142660910518053,
+     "frames": 90
+    }
+   },
+   "passed": 5,
+   "total": 5
   }
  },
  "software-stk-bad": {

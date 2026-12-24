@@ -1,0 +1,1279 @@
+{
+  "schema": "aura3d.agent-eval.c1-judge-ab/1",
+  "batchA": "e1-652-rr-base",
+  "batchB": "e1-652-rr-sigshot",
+  "arm": "aura",
+  "judge": "claude-sonnet-5.5",
+  "callsPerPair": 3,
+  "pairs": [
+    {
+      "task": 101,
+      "idx": 1,
+      "a": "e1-652-rr-base-t101-aura-r1",
+      "b": "e1-652-rr-sigshot-t101-aura-r1",
+      "winner": "B",
+      "unanimous": true,
+      "calls": [
+        {
+          "order": [
+            "A",
+            "B"
+          ],
+          "winner": "B",
+          "scores": {
+            "A": {
+              "readability": 3,
+              "lighting": 3,
+              "materials": 3,
+              "fidelity": 4,
+              "polish": 3
+            },
+            "B": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 4,
+              "fidelity": 4,
+              "polish": 4
+            }
+          },
+          "why": "B frames the whole spider more centrally against a lighter ground, so the dark body and thin legs contrast better and the glossy highlight and cast shadows show form, while A's dark body blends into the darker ground and sits off to the left."
+        },
+        {
+          "order": [
+            "A",
+            "B"
+          ],
+          "winner": "B",
+          "scores": {
+            "A": {
+              "readability": 3,
+              "lighting": 3,
+              "materials": 3,
+              "fidelity": 4,
+              "polish": 3
+            },
+            "B": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 4,
+              "fidelity": 4,
+              "polish": 4
+            }
+          },
+          "why": "B is centred and fully framed, with a lighter floor, clearer shadows and a glossy body with highlights, while A's dark body blends into the dark ground and sits off-centre."
+        },
+        {
+          "order": [
+            "B",
+            "A"
+          ],
+          "winner": "B",
+          "scores": {
+            "B": {
+              "readability": 4,
+              "lighting": 3,
+              "materials": 3,
+              "fidelity": 4,
+              "polish": 4
+            },
+            "A": {
+              "readability": 3,
+              "lighting": 3,
+              "materials": 3,
+              "fidelity": 4,
+              "polish": 3
+            }
+          },
+          "why": "A frames the whole spider more centrally with all eight legs and the diagonal gait easy to read, while B sits left of centre, is cropped tighter, and its legs bunch up and overlap the body."
+        }
+      ]
+    },
+    {
+      "task": 101,
+      "idx": 2,
+      "a": "e1-652-rr-base-t101-aura-r2",
+      "b": "e1-652-rr-sigshot-t101-aura-r2",
+      "winner": "A",
+      "unanimous": true,
+      "calls": [
+        {
+          "order": [
+            "A",
+            "B"
+          ],
+          "winner": "A",
+          "scores": {
+            "A": {
+              "readability": 5,
+              "lighting": 4,
+              "materials": 4,
+              "fidelity": 5,
+              "polish": 4
+            },
+            "B": {
+              "readability": 3,
+              "lighting": 3,
+              "materials": 3,
+              "fidelity": 4,
+              "polish": 3
+            }
+          },
+          "why": "A shows the whole spider with good contrast between orange legs and dark body, clear shadows and visible leg motion, while B's black legs on a grey floor blend into the shadows, and its body is smaller and harder to read."
+        },
+        {
+          "order": [
+            "A",
+            "B"
+          ],
+          "winner": "A",
+          "scores": {
+            "A": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 4,
+              "fidelity": 5,
+              "polish": 4
+            },
+            "B": {
+              "readability": 3,
+              "lighting": 3,
+              "materials": 3,
+              "fidelity": 4,
+              "polish": 3
+            }
+          },
+          "why": "A's orange legs against the dark body and grey floor read clearly, with visible cast shadows and distinct leg lift between frames, while B's black legs on a dark floor have weaker contrast, smaller framing, and less visible leg detail."
+        },
+        {
+          "order": [
+            "A",
+            "B"
+          ],
+          "winner": "A",
+          "scores": {
+            "A": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 4,
+              "fidelity": 5,
+              "polish": 4
+            },
+            "B": {
+              "readability": 3,
+              "lighting": 3,
+              "materials": 3,
+              "fidelity": 4,
+              "polish": 3
+            }
+          },
+          "why": "A's orange legs with black joints contrast clearly against the grey floor, and its shadows are crisp. The spider is well framed, and the legs visibly change position between frames. B's black legs on dark grey blend into the background, so the form is harder to read, and its lighting and shadows are"
+        }
+      ]
+    },
+    {
+      "task": 101,
+      "idx": 3,
+      "a": "e1-652-rr-base-t101-aura-r3",
+      "b": "e1-652-rr-sigshot-t101-aura-r3",
+      "winner": "A",
+      "unanimous": false,
+      "calls": [
+        {
+          "order": [
+            "A",
+            "B"
+          ],
+          "winner": "A",
+          "scores": {
+            "A": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 4,
+              "fidelity": 4,
+              "polish": 4
+            },
+            "B": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 4,
+              "fidelity": 4,
+              "polish": 3
+            }
+          },
+          "why": "Both show a fully framed, shaded spider with orange joints and soft shadows on a studio-style floor, but A's white eyes, fangs and cleaner leg silhouettes read slightly better, while B's dark brown legs and tiny black eyes are harder to make out and its framing is a little off-centre."
+        },
+        {
+          "order": [
+            "A",
+            "B"
+          ],
+          "winner": "tie",
+          "scores": {
+            "A": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 4,
+              "fidelity": 4,
+              "polish": 4
+            },
+            "B": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 4,
+              "fidelity": 4,
+              "polish": 4
+            }
+          },
+          "why": "Both show a centred, fully framed spider with jointed legs, soft shadows and a changing gait between frames, and neither has a clear advantage in lighting, materials or artifacts."
+        },
+        {
+          "order": [
+            "B",
+            "A"
+          ],
+          "winner": "A",
+          "scores": {
+            "B": {
+              "readability": 3,
+              "lighting": 4,
+              "materials": 4,
+              "fidelity": 4,
+              "polish": 4
+            },
+            "A": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 4,
+              "fidelity": 4,
+              "polish": 4
+            }
+          },
+          "why": "B's spider has more contrast against the ground, a clear head with eyes and fangs, and a more readable leg layout, while A's head is partly hidden behind legs and the ground is washed out against the backdrop."
+        }
+      ]
+    },
+    {
+      "task": 102,
+      "idx": 1,
+      "a": "e1-652-rr-base-t102-aura-r1",
+      "b": "e1-652-rr-sigshot-t102-aura-r1",
+      "winner": "A",
+      "unanimous": true,
+      "calls": [
+        {
+          "order": [
+            "A",
+            "B"
+          ],
+          "winner": "A",
+          "scores": {
+            "A": {
+              "readability": 5,
+              "lighting": 4,
+              "materials": 3,
+              "fidelity": 5,
+              "polish": 4
+            },
+            "B": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 3,
+              "fidelity": 4,
+              "polish": 3
+            }
+          },
+          "why": "A frames the portal and platform more cleanly and centred, with a clearer spiral vortex, rune marks on the platform, and balanced pillars. B has a foreground pillar that blocks part of the view, a more cluttered edge, and a weaker vortex."
+        },
+        {
+          "order": [
+            "A",
+            "B"
+          ],
+          "winner": "A",
+          "scores": {
+            "A": {
+              "readability": 5,
+              "lighting": 4,
+              "materials": 3,
+              "fidelity": 5,
+              "polish": 4
+            },
+            "B": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 3,
+              "fidelity": 4,
+              "polish": 3
+            }
+          },
+          "why": "A frames the portal and all the pillars cleanly, with a visible spiral vortex, rune marks on the platform, and colored light spilling onto the stones; B has a more cluttered composition with a pillar partly blocking the view, a blobbier vortex, and a darker, less coherent surround."
+        },
+        {
+          "order": [
+            "B",
+            "A"
+          ],
+          "winner": "A",
+          "scores": {
+            "B": {
+              "readability": 3,
+              "lighting": 3,
+              "materials": 2,
+              "fidelity": 3,
+              "polish": 3
+            },
+            "A": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 3,
+              "fidelity": 4,
+              "polish": 4
+            }
+          },
+          "why": "B frames the portal more centrally and shows a clearer swirling vortex with a bright core, stronger bloom, runic platform glyphs and a coherent violet dusk palette, while A has a heavy foreground pillar, murkier lighting and a flatter look."
+        }
+      ]
+    },
+    {
+      "task": 102,
+      "idx": 2,
+      "a": "e1-652-rr-base-t102-aura-r2",
+      "b": "e1-652-rr-sigshot-t102-aura-r2",
+      "winner": "A",
+      "unanimous": false,
+      "calls": [
+        {
+          "order": [
+            "A",
+            "B"
+          ],
+          "winner": "B",
+          "scores": {
+            "A": {
+              "readability": 4,
+              "lighting": 3,
+              "materials": 2,
+              "fidelity": 4,
+              "polish": 3
+            },
+            "B": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 3,
+              "fidelity": 4,
+              "polish": 4
+            }
+          },
+          "why": "B has a brighter vortex core with a bloom-like glow, visible runes on the ring, more atmospheric light spill on the platform, and cleaner framing. A is flatter and its ring and stones look more like placeholders."
+        },
+        {
+          "order": [
+            "B",
+            "A"
+          ],
+          "winner": "A",
+          "scores": {
+            "B": {
+              "readability": 4,
+              "lighting": 3,
+              "materials": 2,
+              "fidelity": 3,
+              "polish": 3
+            },
+            "A": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 3,
+              "fidelity": 4,
+              "polish": 4
+            }
+          },
+          "why": "B shows more of the required scene: more ruined pillars and rubble, glowing rune rings on the platform, a clearly rotating vortex, and a camera orbit that shows depth. Its particles also read as colored motes. A's portal is bright, but its particles are plain white dots, the pillars are sparse and f"
+        },
+        {
+          "order": [
+            "B",
+            "A"
+          ],
+          "winner": "A",
+          "scores": {
+            "B": {
+              "readability": 4,
+              "lighting": 3,
+              "materials": 2,
+              "fidelity": 3,
+              "polish": 3
+            },
+            "A": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 3,
+              "fidelity": 4,
+              "polish": 4
+            }
+          },
+          "why": "B has a more complete ruin with several pillars, fallen columns and debris, glowing rune rings on the platform, and small colored particles that spiral. Its camera sway also shows depth, while A has a flatter look, large white dots that read as snow, and fewer ruin elements."
+        }
+      ]
+    },
+    {
+      "task": 102,
+      "idx": 3,
+      "a": "e1-652-rr-base-t102-aura-r3",
+      "b": "e1-652-rr-sigshot-t102-aura-r3",
+      "winner": "B",
+      "unanimous": true,
+      "calls": [
+        {
+          "order": [
+            "A",
+            "B"
+          ],
+          "winner": "B",
+          "scores": {
+            "A": {
+              "readability": 4,
+              "lighting": 3,
+              "materials": 2,
+              "fidelity": 3,
+              "polish": 3
+            },
+            "B": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 3,
+              "fidelity": 4,
+              "polish": 4
+            }
+          },
+          "why": ""
+        },
+        {
+          "order": [
+            "A",
+            "B"
+          ],
+          "winner": "B",
+          "scores": {
+            "A": {
+              "readability": 4,
+              "lighting": 3,
+              "materials": 2,
+              "fidelity": 3,
+              "polish": 3
+            },
+            "B": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 3,
+              "fidelity": 4,
+              "polish": 4
+            }
+          },
+          "why": "B shows the whole platform, several ruined pillars and rubble, and a cyan/violet vortex with a bright core, with warm and cool contrast and a visible haze. A is nearly monochrome blue, its pillars are dark and cropped by the frame edge, and the ruins and platform read as flat."
+        },
+        {
+          "order": [
+            "A",
+            "B"
+          ],
+          "winner": "B",
+          "scores": {
+            "A": {
+              "readability": 4,
+              "lighting": 3,
+              "materials": 2,
+              "fidelity": 3,
+              "polish": 3
+            },
+            "B": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 3,
+              "fidelity": 4,
+              "polish": 4
+            }
+          },
+          "why": "B shows the full platform, several ruined pillars and rubble, and a cyan/violet palette. Its vortex, particles, haze and lit stones read better, while A is almost monochrome blue with a dark, flat surround and large pillars that crop the frame."
+        }
+      ]
+    },
+    {
+      "task": 104,
+      "idx": 1,
+      "a": "e1-652-rr-base-t104-aura-r1",
+      "b": "e1-652-rr-sigshot-t104-aura-r1",
+      "winner": "A",
+      "unanimous": true,
+      "calls": [
+        {
+          "order": [
+            "B",
+            "A"
+          ],
+          "winner": "A",
+          "scores": {
+            "B": {
+              "readability": 3,
+              "lighting": 4,
+              "materials": 3,
+              "fidelity": 2,
+              "polish": 2
+            },
+            "A": {
+              "readability": 4,
+              "lighting": 3,
+              "materials": 3,
+              "fidelity": 4,
+              "polish": 4
+            }
+          },
+          "why": "B shows the HUD (score, best, status, height) with a centred, clearly framed tower, while A has stray scrollbars, no visible HUD, and an off-centre composition, even though A's slab shading is somewhat richer."
+        },
+        {
+          "order": [
+            "B",
+            "A"
+          ],
+          "winner": "A",
+          "scores": {
+            "B": {
+              "readability": 3,
+              "lighting": 4,
+              "materials": 3,
+              "fidelity": 2,
+              "polish": 2
+            },
+            "A": {
+              "readability": 4,
+              "lighting": 3,
+              "materials": 3,
+              "fidelity": 4,
+              "polish": 4
+            }
+          },
+          "why": "B shows the HUD (score, best, status, height) and is cleanly framed without scrollbars, while A has page scrollbars and no visible HUD despite its slightly richer shading."
+        },
+        {
+          "order": [
+            "B",
+            "A"
+          ],
+          "winner": "A",
+          "scores": {
+            "B": {
+              "readability": 3,
+              "lighting": 4,
+              "materials": 3,
+              "fidelity": 2,
+              "polish": 3
+            },
+            "A": {
+              "readability": 4,
+              "lighting": 3,
+              "materials": 3,
+              "fidelity": 4,
+              "polish": 4
+            }
+          },
+          "why": "B shows the HUD (score, best, status, height), keeps the slabs centred and framed, and has no page scrollbars, while A has better shading and background but no visible HUD, scrollbars from page overflow, and a slab drifting off-centre."
+        }
+      ]
+    },
+    {
+      "task": 104,
+      "idx": 2,
+      "a": "e1-652-rr-base-t104-aura-r2",
+      "b": "e1-652-rr-sigshot-t104-aura-r2",
+      "winner": "B",
+      "unanimous": true,
+      "calls": [
+        {
+          "order": [
+            "A",
+            "B"
+          ],
+          "winner": "B",
+          "scores": {
+            "A": {
+              "readability": 3,
+              "lighting": 3,
+              "materials": 2,
+              "fidelity": 3,
+              "polish": 3
+            },
+            "B": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 3,
+              "fidelity": 3,
+              "polish": 3
+            }
+          },
+          "why": "B centres the tower and has a sky gradient, softer shading, and a shadow with more depth, while A is an off-centre pair of flat-coloured slabs on a dark, dull floor."
+        },
+        {
+          "order": [
+            "A",
+            "B"
+          ],
+          "winner": "B",
+          "scores": {
+            "A": {
+              "readability": 3,
+              "lighting": 3,
+              "materials": 2,
+              "fidelity": 3,
+              "polish": 3
+            },
+            "B": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 3,
+              "fidelity": 3,
+              "polish": 3
+            }
+          },
+          "why": "B centres the tower and has a sky gradient, clearer face shading and a soft shadow, while A is off-centre with a flat dark floor and plain slab colours, and both show page scrollbars."
+        },
+        {
+          "order": [
+            "A",
+            "B"
+          ],
+          "winner": "B",
+          "scores": {
+            "A": {
+              "readability": 3,
+              "lighting": 3,
+              "materials": 2,
+              "fidelity": 3,
+              "polish": 3
+            },
+            "B": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 3,
+              "fidelity": 4,
+              "polish": 4
+            }
+          },
+          "why": "B shows a centred, stacked tower with a sky gradient, visible shading and shadows, and a clear colour change between slabs, while A shows two flat-shaded slabs on a dark floor with the moving slab offset to the side and no visible stacking."
+        }
+      ]
+    },
+    {
+      "task": 104,
+      "idx": 3,
+      "a": "e1-652-rr-base-t104-aura-r3",
+      "b": "e1-652-rr-sigshot-t104-aura-r3",
+      "winner": "B",
+      "unanimous": true,
+      "calls": [
+        {
+          "order": [
+            "A",
+            "B"
+          ],
+          "winner": "B",
+          "scores": {
+            "A": {
+              "readability": 3,
+              "lighting": 2,
+              "materials": 2,
+              "fidelity": 3,
+              "polish": 3
+            },
+            "B": {
+              "readability": 4,
+              "lighting": 3,
+              "materials": 3,
+              "fidelity": 3,
+              "polish": 3
+            }
+          },
+          "why": "B shows more contrast between the slab tops and sides, so the form reads better, and its framing is cleaner. A has flat, low-contrast slabs against a dark floor, and its moving slab is partly cropped."
+        },
+        {
+          "order": [
+            "A",
+            "B"
+          ],
+          "winner": "B",
+          "scores": {
+            "A": {
+              "readability": 3,
+              "lighting": 3,
+              "materials": 2,
+              "fidelity": 3,
+              "polish": 3
+            },
+            "B": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 3,
+              "fidelity": 3,
+              "polish": 4
+            }
+          },
+          "why": "B has clearer side-face shading with a darker side and brighter top, a cleaner slab silhouette, and a better-framed tower, while A's slabs look flat, with low contrast against the dark floor and a speckled sky."
+        },
+        {
+          "order": [
+            "A",
+            "B"
+          ],
+          "winner": "B",
+          "scores": {
+            "A": {
+              "readability": 3,
+              "lighting": 3,
+              "materials": 2,
+              "fidelity": 3,
+              "polish": 3
+            },
+            "B": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 3,
+              "fidelity": 3,
+              "polish": 4
+            }
+          },
+          "why": "B shows the two slabs with clearly separated top and side faces, higher contrast and a cleaner background, while A is flatter, its slab sides are barely distinguishable, and the scene is darker and muddier."
+        }
+      ]
+    },
+    {
+      "task": 106,
+      "idx": 1,
+      "a": "e1-652-rr-base-t106-aura-r1",
+      "b": "e1-652-rr-sigshot-t106-aura-r1",
+      "winner": "A",
+      "unanimous": true,
+      "calls": [
+        {
+          "order": [
+            "A",
+            "B"
+          ],
+          "winner": "A",
+          "scores": {
+            "A": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 4,
+              "fidelity": 4,
+              "polish": 3
+            },
+            "B": {
+              "readability": 3,
+              "lighting": 3,
+              "materials": 3,
+              "fidelity": 3,
+              "polish": 3
+            }
+          },
+          "why": "A has the light-grey seamless studio look the task asks for, a clearly visible woven red fabric with sheen and soft shadows, while B is a darker mid-grey with a dim, finely gridded fabric and flatter lighting, though its glass is slightly more transparent."
+        },
+        {
+          "order": [
+            "A",
+            "B"
+          ],
+          "winner": "A",
+          "scores": {
+            "A": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 4,
+              "fidelity": 4,
+              "polish": 3
+            },
+            "B": {
+              "readability": 3,
+              "lighting": 3,
+              "materials": 3,
+              "fidelity": 3,
+              "polish": 3
+            }
+          },
+          "why": "A has the requested light-grey seamless studio floor, a clearly visible woven red fabric and softer shading with better contrast, while B has a darker, flatter mid-grey scene, a weaker fabric weave and speckled artifacts under the glass sphere."
+        },
+        {
+          "order": [
+            "B",
+            "A"
+          ],
+          "winner": "A",
+          "scores": {
+            "B": {
+              "readability": 3,
+              "lighting": 3,
+              "materials": 3,
+              "fidelity": 3,
+              "polish": 3
+            },
+            "A": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 4,
+              "fidelity": 4,
+              "polish": 4
+            }
+          },
+          "why": "B has a lighter studio-grey floor and a clearer glass tint, and its red fabric shows a visible woven pattern, whereas A looks darker and flatter with a fine grid on the fabric and a faint glass sphere."
+        }
+      ]
+    },
+    {
+      "task": 106,
+      "idx": 2,
+      "a": "e1-652-rr-base-t106-aura-r2",
+      "b": "e1-652-rr-sigshot-t106-aura-r2",
+      "winner": "B",
+      "unanimous": false,
+      "calls": [
+        {
+          "order": [
+            "B",
+            "A"
+          ],
+          "winner": "A",
+          "scores": {
+            "B": {
+              "readability": 4,
+              "lighting": 3,
+              "materials": 3,
+              "fidelity": 3,
+              "polish": 3
+            },
+            "A": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 4,
+              "fidelity": 4,
+              "polish": 4
+            }
+          },
+          "why": "B has a lighter seamless studio floor, a finer velvet-like fabric weave and a softer overall look, while A's floor is mid-grey and its fabric reads as a coarse tile grid, though A grounds its spheres better with stronger shadows and a more clearly brushed metal."
+        },
+        {
+          "order": [
+            "B",
+            "A"
+          ],
+          "winner": "B",
+          "scores": {
+            "B": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 4,
+              "fidelity": 4,
+              "polish": 4
+            },
+            "A": {
+              "readability": 4,
+              "lighting": 3,
+              "materials": 3,
+              "fidelity": 3,
+              "polish": 3
+            }
+          },
+          "why": "A shows three clearly distinct materials (tinted glass with reflections, streaky brushed steel, red weave) with visible contact shadows, while B's floor is brighter but its glass looks washed out, its metal has odd vertical lobed streaks, and its shadows are faint so the spheres seem to float."
+        },
+        {
+          "order": [
+            "B",
+            "A"
+          ],
+          "winner": "B",
+          "scores": {
+            "B": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 4,
+              "fidelity": 4,
+              "polish": 4
+            },
+            "A": {
+              "readability": 4,
+              "lighting": 3,
+              "materials": 4,
+              "fidelity": 3,
+              "polish": 3
+            }
+          },
+          "why": "A grounds the spheres with visible soft contact shadows and shows three clearly distinct materials (tinted glass with window reflections, streaked steel, woven red fabric) with a visible highlight shift between frames, whereas B's spheres look like they float with faint shadows, its glass is washed "
+        }
+      ]
+    },
+    {
+      "task": 106,
+      "idx": 3,
+      "a": "e1-652-rr-base-t106-aura-r3",
+      "b": "e1-652-rr-sigshot-t106-aura-r3",
+      "winner": "A",
+      "unanimous": true,
+      "calls": [
+        {
+          "order": [
+            "B",
+            "A"
+          ],
+          "winner": "A",
+          "scores": {
+            "B": {
+              "readability": 4,
+              "lighting": 3,
+              "materials": 3,
+              "fidelity": 3,
+              "polish": 3
+            },
+            "A": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 4,
+              "fidelity": 4,
+              "polish": 3
+            }
+          },
+          "why": "B's metal sphere has a stretched, brushed-looking reflection and its glass has a convincing tint with bright highlights, while A's metal reads as polished chrome and its fabric looks like blocky tiles, though B's fabric is noisy and shimmers."
+        },
+        {
+          "order": [
+            "B",
+            "A"
+          ],
+          "winner": "A",
+          "scores": {
+            "B": {
+              "readability": 4,
+              "lighting": 3,
+              "materials": 3,
+              "fidelity": 3,
+              "polish": 3
+            },
+            "A": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 4,
+              "fidelity": 4,
+              "polish": 3
+            }
+          },
+          "why": "B's metal shows stretched brushed streaks that clearly differ from the glass, its glass has a convincing tint with bright highlights, and its grounded shadows are more visible, while A's metal reads as smooth chrome with jagged edge artifacts and its fabric looks like blocky tiles."
+        },
+        {
+          "order": [
+            "B",
+            "A"
+          ],
+          "winner": "A",
+          "scores": {
+            "B": {
+              "readability": 4,
+              "lighting": 3,
+              "materials": 3,
+              "fidelity": 3,
+              "polish": 3
+            },
+            "A": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 4,
+              "fidelity": 4,
+              "polish": 3
+            }
+          },
+          "why": "B's metal sphere has a clearly stretched, brushed-looking reflection, its glass is more convincingly tinted with bright highlights, and its fabric reads as a rough, dark velvet-like weave, so the three materials are more distinct. A's metal looks like polished chrome and its fabric looks like flat b"
+        }
+      ]
+    },
+    {
+      "task": 109,
+      "idx": 1,
+      "a": "e1-652-rr-base-t109-aura-r1",
+      "b": "e1-652-rr-sigshot-t109-aura-r1",
+      "winner": "A",
+      "unanimous": true,
+      "calls": [
+        {
+          "order": [
+            "A",
+            "B"
+          ],
+          "winner": "A",
+          "scores": {
+            "A": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 4,
+              "fidelity": 4,
+              "polish": 3
+            },
+            "B": {
+              "readability": 4,
+              "lighting": 3,
+              "materials": 3,
+              "fidelity": 4,
+              "polish": 3
+            }
+          },
+          "why": "A has a deeper red metallic body with visible flake and curved soft-box reflections, chrome trim and a strong ring-lit platform, while B's paint is flatter and its white-hub wheels look toy-like."
+        },
+        {
+          "order": [
+            "A",
+            "B"
+          ],
+          "winner": "A",
+          "scores": {
+            "A": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 4,
+              "fidelity": 4,
+              "polish": 4
+            },
+            "B": {
+              "readability": 4,
+              "lighting": 3,
+              "materials": 3,
+              "fidelity": 4,
+              "polish": 4
+            }
+          },
+          "why": "A has a deeper candy-red paint with visible metallic flake, long curved highlights, a chrome strip and a cool rim glow. B's body is a flatter, brighter red, though it does show a strip light, a faint floor reflection and a glossy cabin."
+        },
+        {
+          "order": [
+            "A",
+            "B"
+          ],
+          "winner": "A",
+          "scores": {
+            "A": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 4,
+              "fidelity": 4,
+              "polish": 3
+            },
+            "B": {
+              "readability": 4,
+              "lighting": 3,
+              "materials": 3,
+              "fidelity": 4,
+              "polish": 3
+            }
+          },
+          "why": "A has a deeper candy-red paint with visible metallic flake, a chrome side strip, soft strip highlights bending over the panels and a glossy black cabin, while B's flatter, brighter red body and white-hub wheels look more cartoonish, even though B shows a faint floor mirror and a visible soft-box lig"
+        }
+      ]
+    },
+    {
+      "task": 109,
+      "idx": 2,
+      "a": "e1-652-rr-base-t109-aura-r2",
+      "b": "e1-652-rr-sigshot-t109-aura-r2",
+      "winner": "A",
+      "unanimous": true,
+      "calls": [
+        {
+          "order": [
+            "A",
+            "B"
+          ],
+          "winner": "A",
+          "scores": {
+            "A": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 4,
+              "fidelity": 4,
+              "polish": 3
+            },
+            "B": {
+              "readability": 4,
+              "lighting": 3,
+              "materials": 3,
+              "fidelity": 3,
+              "polish": 3
+            }
+          },
+          "why": "A has a deeper candy-red clearcoat with visible soft-box streaks, chrome trim, a black glass dome and a clear mirrored floor, while B's paint looks flatter and pinker, its floor reflection is weak and its cabin shows messy artifacts in the front view."
+        },
+        {
+          "order": [
+            "A",
+            "B"
+          ],
+          "winner": "A",
+          "scores": {
+            "A": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 4,
+              "fidelity": 4,
+              "polish": 4
+            },
+            "B": {
+              "readability": 4,
+              "lighting": 3,
+              "materials": 3,
+              "fidelity": 4,
+              "polish": 3
+            }
+          },
+          "why": "A has deeper clearcoat reflections, a clearly mirrored floor and a glossy dark cabin, while B's body is flatter pink-red with odd squiggly reflections and only a faint floor mirror."
+        },
+        {
+          "order": [
+            "A",
+            "B"
+          ],
+          "winner": "A",
+          "scores": {
+            "A": {
+              "readability": 3,
+              "lighting": 4,
+              "materials": 4,
+              "fidelity": 4,
+              "polish": 3
+            },
+            "B": {
+              "readability": 4,
+              "lighting": 3,
+              "materials": 3,
+              "fidelity": 3,
+              "polish": 4
+            }
+          },
+          "why": "A has deeper candy-red paint with clearer soft-box highlights and a visible mirrored floor reflection, while B is cleaner and better framed but its paint and floor look flatter and the reflection is barely present."
+        }
+      ]
+    },
+    {
+      "task": 109,
+      "idx": 3,
+      "a": "e1-652-rr-base-t109-aura-r3",
+      "b": "e1-652-rr-sigshot-t109-aura-r3",
+      "winner": "A",
+      "unanimous": true,
+      "calls": [
+        {
+          "order": [
+            "B",
+            "A"
+          ],
+          "winner": "A",
+          "scores": {
+            "B": {
+              "readability": 3,
+              "lighting": 3,
+              "materials": 3,
+              "fidelity": 3,
+              "polish": 3
+            },
+            "A": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 4,
+              "fidelity": 4,
+              "polish": 3
+            }
+          },
+          "why": "B's deeper candy-red body with visible soft-box streaks and a larger, well-framed car reads more like clearcoat paint, while A's body looks pinkish and washed out and its wheels are blown out white in one frame, though A's turntable and dark showroom feel are more atmospheric."
+        },
+        {
+          "order": [
+            "A",
+            "B"
+          ],
+          "winner": "A",
+          "scores": {
+            "A": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 4,
+              "fidelity": 3,
+              "polish": 3
+            },
+            "B": {
+              "readability": 3,
+              "lighting": 3,
+              "materials": 3,
+              "fidelity": 4,
+              "polish": 4
+            }
+          },
+          "why": "A's paint is a deeper candy red with clearer soft-box streak reflections, a glass cabin and chrome trim, and the car fills the frame better, though its wheels are light grey instead of dark rubber; B has better wheels, a faint floor reflection and a more detailed platform, but its paint looks washed"
+        },
+        {
+          "order": [
+            "B",
+            "A"
+          ],
+          "winner": "A",
+          "scores": {
+            "B": {
+              "readability": 4,
+              "lighting": 3,
+              "materials": 3,
+              "fidelity": 4,
+              "polish": 3
+            },
+            "A": {
+              "readability": 4,
+              "lighting": 4,
+              "materials": 4,
+              "fidelity": 4,
+              "polish": 3
+            }
+          },
+          "why": "B's body is a deeper candy red with clearer glossy soft-box reflections and a bigger, better-framed subject, while A's paint looks pinkish and washed out and its wheels blow out to white, though A has the more convincing dark showroom platform with ring light."
+        }
+      ]
+    }
+  ],
+  "meanScores": {
+    "e1-652-rr-base-t101-aura-r1": 3.2000000000000006,
+    "e1-652-rr-sigshot-t101-aura-r1": 3.8666666666666667,
+    "e1-652-rr-base-t101-aura-r2": 4.266666666666667,
+    "e1-652-rr-sigshot-t101-aura-r2": 3.2000000000000006,
+    "e1-652-rr-base-t101-aura-r3": 4,
+    "e1-652-rr-sigshot-t101-aura-r3": 3.8666666666666667,
+    "e1-652-rr-base-t102-aura-r1": 4.066666666666666,
+    "e1-652-rr-sigshot-t102-aura-r1": 3.3333333333333335,
+    "e1-652-rr-base-t102-aura-r2": 3.6,
+    "e1-652-rr-sigshot-t102-aura-r2": 3.266666666666667,
+    "e1-652-rr-base-t102-aura-r3": 3,
+    "e1-652-rr-sigshot-t102-aura-r3": 3.7999999999999994,
+    "e1-652-rr-base-t104-aura-r1": 3.6,
+    "e1-652-rr-sigshot-t104-aura-r1": 2.8666666666666667,
+    "e1-652-rr-base-t104-aura-r2": 2.7999999999999994,
+    "e1-652-rr-sigshot-t104-aura-r2": 3.533333333333333,
+    "e1-652-rr-base-t104-aura-r3": 2.733333333333333,
+    "e1-652-rr-sigshot-t104-aura-r3": 3.466666666666667,
+    "e1-652-rr-base-t106-aura-r1": 3.8666666666666667,
+    "e1-652-rr-sigshot-t106-aura-r1": 3,
+    "e1-652-rr-base-t106-aura-r2": 3.533333333333333,
+    "e1-652-rr-sigshot-t106-aura-r2": 3.733333333333333,
+    "e1-652-rr-base-t106-aura-r3": 3.7999999999999994,
+    "e1-652-rr-sigshot-t106-aura-r3": 3.2000000000000006,
+    "e1-652-rr-base-t109-aura-r1": 3.8666666666666667,
+    "e1-652-rr-sigshot-t109-aura-r1": 3.466666666666667,
+    "e1-652-rr-base-t109-aura-r2": 3.8000000000000003,
+    "e1-652-rr-sigshot-t109-aura-r2": 3.3333333333333335,
+    "e1-652-rr-base-t109-aura-r3": 3.733333333333333,
+    "e1-652-rr-sigshot-t109-aura-r3": 3.266666666666667
+  },
+  "judgeCost": {
+    "billedUsd": 0.170068,
+    "listUsd": 0.170068,
+    "providerUsd": null,
+    "providerCredits": 3.611256,
+    "source": "list-price-estimate"
+  }
+}
