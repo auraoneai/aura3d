@@ -11,7 +11,7 @@ A speed patch: every showcase game now runs on WebGPU at 0.92 or more of its Web
 ### Speed
 
 - **WebGPU:** draws share one block of light, shadow and fog data instead of uploading their own, and post passes no longer read back what they overwrite. Against WebGL2, in drawn frames on one Apple M6 Mac: Drift and Deliver went from 0.79 to 0.98, Heatsink (port) from 0.84 to 1.01, Ninja Runner from 0.92 to 0.98, Aura FC from 0.92 to 1.00 and Splat Turf from 0.95 to 1.00.
-- **Motion blur** reads fewer texels, and objects that do not move are not drawn a second time.
+- **Motion blur** reads fewer texels, and objects that barely move are not drawn a second time. On WebGPU it adds about 3% to the frame in Heatsink instead of about 8%. In Roadster Rush it still adds 4 to 7%.
 
 ### Games
 
