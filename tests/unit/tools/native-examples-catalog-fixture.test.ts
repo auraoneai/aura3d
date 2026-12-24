@@ -137,7 +137,8 @@ describe("source-backed native example catalog fixture", () => {
     const source = readFileSync(resolve(root, "packages/create-aura3d/templates/character-controller/src/main.ts"), "utf8");
     const extension = readFileSync(resolve(root, "packages/engine/src/agent-api/camera/extension.ts"), "utf8");
     expect(source).toContain("autoStart: true");
-    expect(source).toContain("const HERO_SCALE = 1.62 / assets.auraclashPlayerRig.bounds[1]");
+    expect(source).toContain("const HERO_HEIGHT = 1.62;");
+    expect(source).toContain("targetHeight: HERO_HEIGHT");
     expect(source).toContain('.animate({ clip: CERTIFIED_CLIP, loop: true, speed: 0 })');
     // invariant: source must keep `const CERTIFIED_CLIP = "Walk_Loop"` — the character-controller template animates the hero with the certified rig clip
     expect(source).toContain('const CERTIFIED_CLIP = "Walk_Loop"');
@@ -179,8 +180,8 @@ describe("source-backed native example catalog fixture", () => {
       hash: "sha256-3318d671632878ed27b8af6de88c6e5ca647e0d4a04cf03780d555fa07cec087"
     } });
     const snapshot = scene()
-      .add(model(defs.hero, { name: "certified hero humanoid-a", castShadow: true })
-        .position(0, 0, 0).scale(1.62 / 1.788).animate({ clip: "Walk_Loop", loop: true, speed: 0 })
+      .add(model(defs.hero, { name: "certified hero humanoid-a", castShadow: true, targetHeight: 1.62 })
+        .position(0, 0, 0).animate({ clip: "Walk_Loop", loop: true, speed: 0 })
         .runtime({ id: "hero", tags: ["player"] }))
       .camera(camera.perspective({ position: [0.55, 1.75, -2.8], target: [0, 1.35, 1.1], fov: 55 }))
       .toJSON();
@@ -255,19 +256,19 @@ describe("source-backed native example catalog fixture", () => {
       }
       probe.beginFrame();
       expect(probe.sphereCast([0, 0.8525, 2.2], [-0.85, 1.55, -2.6], 0.2).node).toBe("hero");
-      expect(pose.position[0]).toBeCloseTo(-0.304655, 4);
-      expect(pose.position[1]).toBeCloseTo(1.102496, 4);
-      expect(pose.position[2]).toBeCloseTo(0.479595, 4);
+      expect(pose.position[0]).toBeCloseTo(-0.301013, 4);
+      expect(pose.position[1]).toBeCloseTo(1.099508, 4);
+      expect(pose.position[2]).toBeCloseTo(0.50016, 4);
       expect(pose.target[2]).toBeCloseTo(2.2, 4);
       expect([...warnings]).toEqual([]);
       expect(actor.animation.snapshot().lastApply?.clipName).toBe("mixer:Walk_Loop");
       expect(actor.animation.snapshot().lastApply?.time).toBe(0);
       expect(items[0]!.skinning?.jointCount).toBe(65);
-      expect(items[0]!.modelMatrix![0]).toBeCloseTo(0.7856316, 5);
-      expect(items[0]!.modelMatrix![13]).toBeCloseTo(0.0066048, 5);
+      expect(items[0]!.modelMatrix![0]).toBeCloseTo(0.9062641, 5);
+      expect(items[0]!.modelMatrix![13]).toBeCloseTo(0.0076189, 5);
       expect(allDepths.length).toBeGreaterThan(20_000);
       expect(allDepths.filter((depth) => depth < pose.near).length / allDepths.length).toBeGreaterThan(0.9);
-      expect(Math.max(...allDepths)).toBeLessThan(0.2);
+      expect(Math.max(...allDepths)).toBeCloseTo(0.204678, 4);
       expect(items.length).toBeGreaterThan(0);
     } finally {
       actor?.dispose();

@@ -298,8 +298,8 @@ describe("source-backed template catalog expectations", () => {
     expect(main).toContain('material.pbr({ color: "#4a6b3a", roughness: 0.92 })');
     expect(source("templates/character-controller/src/main.ts")).toBe(main);
     const snapshot = scene()
-      .add(model(controllerAssets.auraclashPlayerRig, { name: "certified hero humanoid-a", castShadow: true }).position(0, 0, 0)
-        .scale(1.62 / controllerAssets.auraclashPlayerRig.bounds[1]).animate({ clip: "Walk_Loop", loop: true, speed: 0 }).runtime({ id: "hero", tags: ["player"] }))
+      .add(model(controllerAssets.auraclashPlayerRig, { name: "certified hero humanoid-a", castShadow: true, targetHeight: 1.62 }).position(0, 0, 0)
+        .animate({ clip: "Walk_Loop", loop: true, speed: 0 }).runtime({ id: "hero", tags: ["player"] }))
       .add(primitives.box({ name: "walkable ground", size: [30, 0.1, 30], position: [0, -0.05, 0] }))
       .add(primitives.box({ name: "distance marker north", size: [0.4, 1.4, 0.4], position: [0, 0.7, -6] }))
       .add(primitives.box({ name: "distance marker east", size: [0.4, 1.4, 0.4], position: [5, 0.7, 0] }))

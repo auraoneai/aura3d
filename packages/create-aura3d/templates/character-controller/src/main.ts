@@ -46,9 +46,8 @@ const LOOK_ID = "outdoor-day" as const;
 const tuning = defaultCharacterControllerTuning;
 const kit = createLocomotionKit({ idleClip: "Idle", walkClip: "Walk", runClip: "Run", walkSpeed: tuning.walkSpeed, runSpeed: tuning.runSpeed });
 
-// auraclash-player-rig is authored in metres (1.79 m tall); the derived
-// scale keeps the hero at the 1.62 m height the level was tuned for.
-const HERO_SCALE = 1.62 / assets.auraclashPlayerRig.bounds[1];
+// The height the level was tuned for. `targetHeight` replaces the 1.55 m size model() gives every GLB by default.
+const HERO_HEIGHT = 1.62;
 // Locomotion is played by pacing the rig's walk loop to the movement speed
 // (0 = posed idle frame, >1 = run-paced walk).
 const CERTIFIED_CLIP = "Walk_Loop";
@@ -114,9 +113,8 @@ const controllerGame = createGame({
     // C-10: a world wall for the shoulder rig's collision damper to pull in on.
     .add(primitives.box({ name: "collision wall", size: [0.4, 2.4, 4], position: [2.4, 1.2, 4.2], material: material.pbr({ color: "#8a94a6", roughness: 0.85 }), castShadow: true }))
     .add(
-      model(assets.auraclashPlayerRig, { name: "certified hero humanoid-a", castShadow: true })
+      model(assets.auraclashPlayerRig, { name: "certified hero humanoid-a", castShadow: true, targetHeight: HERO_HEIGHT })
         .position(0, 0, 0)
-        .scale(HERO_SCALE)
         .animate({ clip: CERTIFIED_CLIP, loop: true, speed: 0 })
         .runtime(game.runtimeNode("hero", { tags: ["player"] }))
     )

@@ -9,10 +9,11 @@ test.setTimeout(600_000);
 // environment specular > 0, shadow strength >= 0.8, pixelRatio at tier cap,
 // subject bounds within ±10% — plus this template's bespoke assertions.
 test("Aura3D starter-presentation screenshot clears the look floor", async ({ page }) => {
-  await page.goto("/");
+  // Frozen just before the title leaves: headline, product and stage are all in the picture.
+  await page.goto("/?t=4");
   await expect.poll(() => page.locator("body").getAttribute("data-aura3d-ready"), { timeout: 150_000 }).toBe("true");
 
-  const floor = await assertTemplateLookFloor(page, { subject: { x: 0.34, y: 0.39, width: 0.53, height: 0.47 } });
+  const floor = await assertTemplateLookFloor(page, { subject: { x: 0.32, y: 0.29, width: 0.47, height: 0.65 } });
   const screenshot = await page.screenshot({ fullPage: false });
   mkdirSync(resolve("tests/reports"), { recursive: true });
   writeFileSync(resolve("tests/reports/screenshot.png"), screenshot);

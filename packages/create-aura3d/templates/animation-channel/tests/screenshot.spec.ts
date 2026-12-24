@@ -12,7 +12,7 @@ test("Aura3D animation channel screenshot clears the look floor", async ({ page 
   await page.goto("/");
   await expect.poll(() => page.locator("body").getAttribute("data-aura3d-ready"), { timeout: 150_000 }).toBe("true");
 
-  const floor = await assertTemplateLookFloor(page, { subject: { x: 0.2, y: 0.15, width: 0.6, height: 0.73 } });
+  const floor = await assertTemplateLookFloor(page, { subject: { x: 0.19, y: 0.34, width: 0.61, height: 0.54 } });
   const screenshot = await page.screenshot({ fullPage: false });
   mkdirSync(resolve("tests/reports"), { recursive: true });
   writeFileSync(resolve("tests/reports/screenshot.png"), screenshot);
