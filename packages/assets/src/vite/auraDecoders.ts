@@ -64,6 +64,13 @@ export interface AuraDecodersPluginOptions {
    * load the rest of each package. It lowers the build's memory; the bundle holds the same code. Default `true`.
    */
   readonly narrowImports?: boolean;
+  /**
+   * On `vite build` with Vite 8, put the code the app needs to start in one file. Vite 8 on its own spreads it over
+   * dozens, because the engine's physics uses top-level await; one file is a smaller download and a single request.
+   * Ignored when the app has several pages or configures `codeSplitting` or `manualChunks` itself, and in library and
+   * server-side builds. Default `true`.
+   */
+  readonly groupStartup?: boolean;
   /** Families to deploy; omitted means all. KTX2 requires `basis`. */
   readonly codecs?: readonly AuraDecoderCodec[];
   /**
@@ -250,6 +257,39 @@ function deploymentManifest(basePath: string, selected: ReadonlySet<string>): Au
   return { schemaVersion: 1, basePath, versions, files };
 }
 
+/** The dependency optimizer's defines: Vite 8 runs it with Rolldown, earlier versions with esbuild. */
+interface OptimizerDefines {
+  readonly esbuildOptions?: { readonly define?: Record<string, string> };
+  readonly rolldownOptions?: { readonly transform?: { readonly define?: Record<string, string> } };
+}
+const optimizerDefine = (optimizeDeps: OptimizerDefines | undefined, name: string): string | undefined =>
+  optimizeDeps?.rolldownOptions?.transform?.define?.[name] ?? optimizeDeps?.esbuildOptions?.define?.[name];
+
+/** Rolldown's version when the hook runs under Vite 8. */
+const rolldownVersion = (context: unknown): string | undefined =>
+  (context as { meta?: { rolldownVersion?: string } } | undefined)?.meta?.rolldownVersion;
+
+interface ChunkingConfig {
+  readonly lib?: unknown;
+  readonly ssr?: unknown;
+  readonly rolldownOptions?: { readonly input?: unknown; readonly output?: unknown };
+  readonly rollupOptions?: { readonly input?: unknown; readonly output?: unknown };
+}
+const CHUNKING_OPTIONS = ["codeSplitting", "advancedChunks", "manualChunks", "inlineDynamicImports", "preserveModules"];
+/** Whether to leave the chunks alone: the app decides itself how its code is split, or has pages with different startup code. */
+function configuresChunks(build: ChunkingConfig | undefined): boolean {
+  const input = build?.rolldownOptions?.input ?? build?.rollupOptions?.input;
+  if (typeof input === "object" && input !== null && Object.keys(input).length > 1) return true;
+  const output = build?.rolldownOptions?.output ?? build?.rollupOptions?.output;
+  return Boolean(build?.lib || build?.ssr) || Array.isArray(output)
+    || (typeof output === "object" && output !== null && CHUNKING_OPTIONS.some((option) => (output as Record<string, unknown>)[option] !== undefined));
+}
+/**
+ * One file with everything the entry loads before its own code runs. Following dependencies would add modules it imports
+ * but does not use.
+ */
+const STARTUP_GROUP = { name: "start", tags: ["$initial"], includeDependenciesRecursively: false };
+
 export function auraDecodersPlugin(options: AuraDecodersPluginOptions = {}) {
   const selected = new Set<string>(options.codecs ?? CODECS);
   for (const codec of selected) {
@@ -324,38 +364,46 @@ export function auraDecodersPlugin(options: AuraDecodersPluginOptions = {}) {
     // never mutable state on globalThis.
     config: {
       order: "post" as const,
-      handler(config: { base?: string; define?: Record<string, unknown>; optimizeDeps?: { esbuildOptions?: { define?: Record<string, string> } } }, env?: { command?: "build" | "serve"; isSsrBuild?: boolean }) {
+      handler(this: unknown, config: { base?: string; build?: object; define?: Record<string, unknown>; optimizeDeps?: OptimizerDefines }, env?: { command?: "build" | "serve"; isSsrBuild?: boolean }) {
         rawBaseRelative = isRelativeViteBase(config.base ?? "/");
         // Vite resolves a relative base to "/" for the dev server, static preview and server-side builds.
         const resolved = resolvePluginDeployment(config.base, options, env?.isSsrBuild ? "serve" : env?.command);
         const literal = JSON.stringify(resolved.basePath);
         const existing = config.define?.[DEPLOYMENT_DEFINE];
-        const optimized = config.optimizeDeps?.esbuildOptions?.define?.[DEPLOYMENT_DEFINE];
+        const optimized = optimizerDefine(config.optimizeDeps, DEPLOYMENT_DEFINE);
         if ((existing !== undefined && existing !== literal) || (optimized !== undefined && optimized !== literal)) {
           throw new Error("Conflicting Aura3D decoder deployment define");
         }
         injectedBase = resolved.basePath;
         const manifest = JSON.stringify(JSON.stringify(deploymentManifest(resolved.basePath, selected)));
         const configuredManifest = config.define?.[MANIFEST_DEFINE];
-        const optimizedManifest = config.optimizeDeps?.esbuildOptions?.define?.[MANIFEST_DEFINE];
+        const optimizedManifest = optimizerDefine(config.optimizeDeps, MANIFEST_DEFINE);
         if ((configuredManifest !== undefined && configuredManifest !== manifest)
           || (optimizedManifest !== undefined && optimizedManifest !== manifest)) {
           throw new Error("Conflicting Aura3D decoder manifest define");
         }
         injectedManifest = manifest;
         const define = { [DEPLOYMENT_DEFINE]: literal, [MANIFEST_DEFINE]: manifest };
-        return { define, optimizeDeps: { esbuildOptions: { define: { ...define } } } };
+        const forEsbuild = { define, optimizeDeps: { esbuildOptions: { define: { ...define } } } };
+        if (!rolldownVersion(this)) return forEsbuild;
+        const group = options.groupStartup !== false && env?.command === "build" && !env.isSsrBuild && !configuresChunks(config.build as ChunkingConfig);
+        // Typed as the shape every supported Vite accepts; these options exist only in Vite 8's own types.
+        return {
+          define,
+          optimizeDeps: { rolldownOptions: { transform: { define: { ...define } } } },
+          ...(group ? { build: { rolldownOptions: { output: { codeSplitting: { groups: [STARTUP_GROUP] } } } } } : {})
+        } as unknown as typeof forEsbuild;
       }
     },
-    configResolved(config: { command?: "build" | "serve"; root?: string; base?: string; build?: { outDir?: string }; define?: Record<string, unknown>; optimizeDeps?: { esbuildOptions?: { define?: Record<string, string> } } }) {
+    configResolved(config: { command?: "build" | "serve"; root?: string; base?: string; build?: { outDir?: string }; define?: Record<string, unknown>; optimizeDeps?: OptimizerDefines }) {
       configIsResolved = false;
       leafs.configResolved(config as LeafImportConfig);
       deployment = resolvePluginDeployment(config.base, options, config.command, rawBaseRelative);
       if (injectedBase !== undefined && (injectedBase !== deployment.basePath
         || config.define?.[MANIFEST_DEFINE] !== injectedManifest
-        || config.optimizeDeps?.esbuildOptions?.define?.[MANIFEST_DEFINE] !== injectedManifest
+        || optimizerDefine(config.optimizeDeps, MANIFEST_DEFINE) !== injectedManifest
         || config.define?.[DEPLOYMENT_DEFINE] !== JSON.stringify(injectedBase)
-        || config.optimizeDeps?.esbuildOptions?.define?.[DEPLOYMENT_DEFINE] !== JSON.stringify(injectedBase))) {
+        || optimizerDefine(config.optimizeDeps, DEPLOYMENT_DEFINE) !== JSON.stringify(injectedBase))) {
         throw new Error("Aura3D decoder deployment changed after configuration; align Vite base and decoder defines");
       }
       isBuild = config.command === "build";

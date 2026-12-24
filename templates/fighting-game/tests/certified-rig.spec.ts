@@ -6,48 +6,35 @@ import { expect, test } from "@playwright/test";
 test.setTimeout(240_000);
 
 /**
- * E1 certified-rig mount proof for the fighting-game template.
+ * Both fighters are the humanoid rigs the template ships, each resting in one of its model's own clips. Swapping a
+ * model, or falling back to a primitive, fails here; update FIGHTERS together with `src/game/fighters.ts`.
  *
- * Both fighters must be E1-certified hero rigs
- * (docs/rendering/skinning-and-morphs.md "Certified hero rigs"):
- * - player: showcaseWalkAnimatedGirl (humanoid-a) / "Take 001"
- * - rival: showcaseRunnerRobot (creature) / "WALK"
- * The mounted asset ids AND urls assert against that roster; a placeholder or
- * fixture swap regresses this spec instead of silently shipping uncertified
- * heroes.
+ * The urls and clip lists are read from the generated typed assets, so no raw model url is repeated in this file.
  */
-/*
- * No raw GLB URL literal lives in this file (public-example-boundary): expected
- * urls are read from the template's own generated typed assets. A placeholder
- * or fixture swap (roster id gone from aura-assets.ts) throws here instead of
- * silently shipping uncertified heroes.
- */
-const CERTIFIED_ROSTER = {
-  player: { assetId: "showcaseWalkAnimatedGirl", certifiedClip: "Take 001" },
-  rival: { assetId: "showcaseRunnerRobot", certifiedClip: "WALK" }
+const FIGHTERS = {
+  player: { assetId: "auraclashPlayerRig", certifiedClip: "Idle_Loop" },
+  rival: { assetId: "auraclashRivalRig", certifiedClip: "Zombie_Walk_Fwd_Loop" }
 } as const;
-function heroUrlFromTypedAssets(assetId: string): string {
+function typedAsset(assetId: string): { url: string; block: string } {
   const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "src", "aura-assets.ts"), "utf8");
-  const pattern = new RegExp(`${assetId}:([\\s\\S]*?)\\n  \\},?\\n`);
-  const block = pattern.exec(source)?.[1] ?? "";
+  const block = new RegExp(`\\n  ${assetId}:([\\s\\S]*?)\\n  \\},?\\n`).exec(source)?.[1] ?? "";
   const url = /url:\s*"([^"]+)"/.exec(block)?.[1];
-  if (!url) throw new Error(`certified-roster hero ${assetId} missing from the template typed assets`);
-  return url;
+  if (!url) throw new Error(`${assetId} is missing from the template typed assets`);
+  return { url, block };
 }
-const CERTIFIED_HEROES = {
-  player: { ...CERTIFIED_ROSTER.player, url: heroUrlFromTypedAssets(CERTIFIED_ROSTER.player.assetId) },
-  rival: { ...CERTIFIED_ROSTER.rival, url: heroUrlFromTypedAssets(CERTIFIED_ROSTER.rival.assetId) }
-} as const;
 
-test("fighting-game fighters mount certified hero rigs", async ({ page }) => {
+test("fighting-game fighters mount the shipped humanoid rigs", async ({ page }) => {
   await page.goto("/");
   await page.waitForFunction(() => Boolean((window as any).__AURA3D_GAME_SOURCE__?.readiness), undefined, {
     polling: 100,
     timeout: 60_000
   });
   const source = await page.evaluate(() => (window as any).__AURA3D_GAME_SOURCE__);
-  expect(source?.heroAssets?.player).toMatchObject(CERTIFIED_HEROES.player);
-  expect(source?.heroAssets?.rival).toMatchObject(CERTIFIED_HEROES.rival);
+  for (const side of ["player", "rival"] as const) {
+    const asset = typedAsset(FIGHTERS[side].assetId);
+    expect(source?.heroAssets?.[side], side).toMatchObject({ ...FIGHTERS[side], url: asset.url });
+    expect(asset.block, `the ${side} clip is one of the model's own`).toContain(`"${FIGHTERS[side].certifiedClip}"`);
+  }
   expect(source?.missingAssets ?? []).toEqual([]);
   expect(source?.readiness?.proofMode).toBe("typed-assets");
 });

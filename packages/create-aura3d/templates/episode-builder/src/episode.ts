@@ -30,6 +30,11 @@ function typedAsset(key: AnimationAssetKey): AuraAssetRef<"model"> | undefined {
   return typedAnimationAssets[key];
 }
 
+/** Height of a character's mark: a model stands with its feet on the path; the stand-in sphere is placed by its centre. */
+function markHeight(key: (typeof requiredAnimationCharacterAssets)[number], standInCentre: number): number {
+  return typedAsset(key) ? 0.07 : standInCentre;
+}
+
 export const youtubeDraftMetadata = {
   contractId: episodeContractId,
   title: "Moon Garden Cleanup | Aura3D Episode Builder",
@@ -208,8 +213,8 @@ export const episode = compilePromptEpisodePlan({
       props: ["moon-lilies", "glow-stones"],
       gestureByCharacterId: { miko: "gentle-point", luma: "soft-nod" },
       blockingByCharacterId: {
-        miko: { position: [-0.8, 0.75, 0], layer: "midground" },
-        luma: { position: [0.8, 0.72, 0], layer: "midground" }
+        miko: { position: [-0.8, markHeight("miko", 0.75), 0], layer: "midground" },
+        luma: { position: [0.8, markHeight("luma", 0.72), 0], layer: "midground" }
       },
       dialogue: [
         {
@@ -240,8 +245,8 @@ export const episode = compilePromptEpisodePlan({
       props: ["glow-broom", "glow-stones"],
       gestureByCharacterId: { miko: "curious-lean", luma: "small-wave" },
       blockingByCharacterId: {
-        miko: { position: [-0.55, 0.75, 0.05], layer: "foreground" },
-        luma: { position: [0.62, 0.72, -0.02], layer: "foreground" }
+        miko: { position: [-0.55, markHeight("miko", 0.75), 0.05], layer: "foreground" },
+        luma: { position: [0.62, markHeight("luma", 0.72), -0.02], layer: "foreground" }
       },
       dialogue: [
         {
@@ -272,8 +277,8 @@ export const episode = compilePromptEpisodePlan({
       props: ["moon-lilies", "glow-stones"],
       gestureByCharacterId: { miko: "small-wave", luma: "two-hand-wave" },
       blockingByCharacterId: {
-        miko: { position: [-0.65, 0.75, 0], layer: "midground" },
-        luma: { position: [0.68, 0.72, 0], layer: "midground" }
+        miko: { position: [-0.65, markHeight("miko", 0.75), 0], layer: "midground" },
+        luma: { position: [0.68, markHeight("luma", 0.72), 0], layer: "midground" }
       },
       dialogue: [
         {

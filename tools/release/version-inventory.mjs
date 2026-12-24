@@ -2,6 +2,7 @@ import {readFileSync,readdirSync,existsSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {expectedPublicPackageCount} from './release-inventory.mjs';
+import {templateManifests} from './template-manifests.mjs';
 const escapeVersion=v=>v.replace(/\./g,'\\.');
 const fail=(ok,message)=>{if(!ok)throw new Error(message)};
 export function validateVersionInventory(root,plan){
@@ -25,8 +26,10 @@ export function validateVersionInventory(root,plan){
  fail(rootTemplates.length>0 && new Set(rootTemplates).size===rootTemplates.length,'Root archive template inventory missing or duplicated');
  for(const path of rootTemplates){const packed=JSON.parse(execFileSync('tar',['-xOzf',resolve(root,archive.tarball),`package/${path}`],{encoding:'utf8'}));fail(JSON.stringify(packed)===JSON.stringify(read(path)),`Packed template differs from source: ${path}`);}
  const scaffoldPaths=templates.map(n=>`packages/create-aura3d/templates/${n}/package.json`);
- for(const path of [...published.map(p=>p.path),...scaffoldPaths,...rootTemplates,'marketing/package.json']){
-  const data=read(path),exact=scaffoldPaths.includes(path)||rootTemplates.includes(path)||path==='marketing/package.json';
+ // Templates outside the root archive are checked too: nine of them once stayed on 4.0.0.
+ const templatePaths=[...new Set([...scaffoldPaths,...rootTemplates,...templateManifests(root)])];
+ for(const path of [...published.map(p=>p.path),...templatePaths,'marketing/package.json']){
+  const data=read(path),exact=templatePaths.includes(path)||path==='marketing/package.json';
   for(const field of ['dependencies','devDependencies','peerDependencies','optionalDependencies'])for(const [name,constraint]of Object.entries(data[field]??{})){
    if(!name.startsWith('@aura3d/'))continue;
    fail(workspaceNames.has(name),`Unknown internal dependency: ${path} ${name}`);

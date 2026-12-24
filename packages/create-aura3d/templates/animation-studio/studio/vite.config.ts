@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { cpSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { basename, dirname, extname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { defineConfig, type Plugin, type PluginOption, type ViteDevServer } from "vite";
+import { defineConfig, type Plugin, type PluginOption, type ViteDevServer, version as viteVersion } from "vite";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 // Aura3D Animation Studio — unified 6.4.1 Animation & YouTube Broadcast Factory UI.
@@ -734,7 +734,8 @@ function syncAnimationStudioWebDist(): Plugin {
 export default defineConfig(async () => ({
   root: __dirname,
   plugins: [...(await loadReactPlugin()), auraBackend(), syncAnimationStudioWebDist()],
-  esbuild: { jsx: "automatic" as const },
+  // Vite 8 compiles JSX with Oxc; Vite 7 and earlier use esbuild.
+  ...(Number.parseInt(viteVersion, 10) >= 8 ? { oxc: { jsx: { runtime: "automatic" as const } } } : { esbuild: { jsx: "automatic" as const } }),
   server: { host: "127.0.0.1", port: 5188 },
   build: { outDir: resolve(__dirname, "dist"), emptyOutDir: true }
 }));

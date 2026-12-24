@@ -17,9 +17,11 @@
  *   5. `appliedLook.pixelRatio >= min(devicePixelRatio, tierCap)` — the
  *      renderer used the display density up to the tier cap (2).
  *
- * …plus the optional §T3.12 subject check: the lit-pixel bounding box of the
- * canvas' central region must sit within `tolerance` of the expected subject
- * bounds (default ±10% of frame).
+ * …plus the optional §T3.12 subject check: the box that holds the middle 90%
+ * of the picture's detail (edges, not brightness: a bright sky or studio wall
+ * has none) must sit within `tolerance` of the expected bounds (default ±10%
+ * of frame). To set them, open the picture, then copy the measured box from the
+ * failure message.
  *
  * Templates that mount through `createAuraApp` surface `appliedLook`/`look`
  * via the global `__AURA3D_LIVE_APPS__` registry — no per-template wiring.
@@ -29,7 +31,7 @@
 
 import { expect, type Page } from "@playwright/test";
 
-/** Normalized canvas-space bounds the lit subject mass is expected to occupy. */
+/** Normalized canvas-space box that holds the middle 90% of the picture's detail, per axis. */
 export interface LookFloorSubjectBounds {
   readonly x: number;
   readonly y: number;
@@ -229,16 +231,14 @@ export async function assertTemplateLookFloor(page: Page, options: LookFloorOpti
     let darkAlleyPixels = 0;
     let warmPixels = 0;
     let redPixels = 0;
-    // Central-region lit-pixel bbox: edges carry floor/backdrop, the subject
-    // mass is what every §6.4 template frames mid-frame.
-    const x0 = Math.floor(width * 0.1);
-    const x1 = Math.floor(width * 0.9);
-    const y0 = Math.floor(height * 0.1);
-    const y1 = Math.floor(height * 0.9);
-    let minX = Number.POSITIVE_INFINITY;
-    let maxX = Number.NEGATIVE_INFINITY;
-    let minY = Number.POSITIVE_INFINITY;
-    let maxY = Number.NEGATIVE_INFINITY;
+    // Where the picture has detail: samples whose luma steps against the next sample to the right or below.
+    const DETAIL_STEP = 12;
+    const detailColumns = new Array<number>(Math.ceil(width / stride)).fill(0);
+    const detailRows = new Array<number>(Math.ceil(height / stride)).fill(0);
+    const lumaAt = (px: number, py: number): number => {
+      const at = (Math.min(height - 1, py) * width + Math.min(width - 1, px)) * 4;
+      return 0.2126 * (pixels[at] ?? 0) + 0.7152 * (pixels[at + 1] ?? 0) + 0.0722 * (pixels[at + 2] ?? 0);
+    };
     for (let y = 0; y < height; y += stride) {
       for (let x = 0; x < width; x += stride) {
         const offset = (y * width + x) * 4;
@@ -265,22 +265,30 @@ export async function assertTemplateLookFloor(page: Page, options: LookFloorOpti
           if (r > 130 && g > 105 && b < 155 && r >= g * 0.9) warmPixels += 1;
           if (r > 120 && g < 150 && b < 180 && r > g * 1.03) redPixels += 1;
         }
-        if (luma > BRIGHT_LUMA) {
-          bright += 1;
-          if (x >= x0 && x <= x1 && y >= y0 && y <= y1) {
-            minX = Math.min(minX, x);
-            maxX = Math.max(maxX, x);
-            minY = Math.min(minY, y);
-            maxY = Math.max(maxY, y);
-          }
+        if (luma > BRIGHT_LUMA) bright += 1;
+        if (Math.abs(luma - lumaAt(x + stride, y)) + Math.abs(luma - lumaAt(x, y + stride)) > DETAIL_STEP) {
+          detailColumns[x / stride]! += 1;
+          detailRows[y / stride]! += 1;
         }
       }
     }
     // readPixels rows run bottom-up; report `y` in the same top-down
     // convention the composited-screenshot path produced so stored
     // expectations stay comparable across the switch.
-    const subjectBounds = Number.isFinite(minX)
-      ? { x: minX / width, y: 1 - maxY / height, width: (maxX - minX) / width, height: (maxY - minY) / height }
+    const middle = (counts: readonly number[]): readonly [number, number] | null => {
+      const total = counts.reduce((sum, count) => sum + count, 0);
+      if (total === 0) return null;
+      const reach = (share: number): number => {
+        let sum = 0;
+        return counts.findIndex((count) => (sum += count) >= total * share) / counts.length;
+      };
+      return [reach(0.05), reach(0.95)];
+    };
+    const across = middle(detailColumns);
+    const down = middle(detailRows);
+    const round = (value: number): number => Math.round(value * 1000) / 1000;
+    const subjectBounds = across && down
+      ? { x: round(across[0]), y: round(1 - down[1]), width: round(across[1] - across[0]), height: round(down[1] - down[0]) }
       : null;
 
     return {
@@ -325,11 +333,11 @@ export async function assertTemplateLookFloor(page: Page, options: LookFloorOpti
     expect(report.appliedLook!.pixelRatio).toBeGreaterThanOrEqual(Math.min(report.devicePixelRatio, 2));
   }
 
-  // 6. Subject bounds ±10%.
+  // 6. Framing: detail box ±10%.
   if (options.subject) {
     const tolerance = options.tolerance ?? 0.1;
     const measured = `measured ${JSON.stringify(report.subjectBounds)}`;
-    expect(report.subjectBounds, "no lit subject mass in the central frame").not.toBeNull();
+    expect(report.subjectBounds, "the picture has no detail").not.toBeNull();
     expect(Math.abs(report.subjectBounds!.x - options.subject.x), measured).toBeLessThanOrEqual(tolerance);
     expect(Math.abs(report.subjectBounds!.y - options.subject.y), measured).toBeLessThanOrEqual(tolerance);
     expect(Math.abs(report.subjectBounds!.width - options.subject.width), measured).toBeLessThanOrEqual(tolerance);

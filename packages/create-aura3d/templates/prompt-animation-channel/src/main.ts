@@ -180,10 +180,8 @@ window.__AURA3D_ANIMATION_TEMPLATE__ = {
 };
 
 installShotPlayback(app, shotPlaybackPlan, {
-  primitiveMouthNodeByCharacterId: {
-    miko: "miko:mouth",
-    luma: "luma:mouth"
-  },
+  // Mouth cards belong to the stand-in spheres; a model brings its own face.
+  primitiveMouthNodeByCharacterId: Object.fromEntries(missingAnimationCharacterAssets.map((key) => [key, `${key}:mouth`])),
   onCaption(caption, framePlan) {
     captionOverlay.textContent = caption?.text ?? firstCaption?.text ?? "";
     captionOverlay.dataset.shotId = framePlan.shotId ?? "";
@@ -203,7 +201,7 @@ function createCharacterBody(
   const asset = typedAnimationAssets[assetKey];
   const runtime = game.runtimeNode(id, { tags: ["character", id, asset ? "typed-asset" : "primitive-fallback"] });
   if (asset) {
-    return model(asset, { name: `${name} typed character asset` })
+    return model(asset, { name: `${name} typed character asset`, castShadow: true })
       .position(position[0], position[1], position[2])
       .scale(modelScale)
       .runtime(runtime);

@@ -1,7 +1,8 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { build, type Rollup } from "vite";
+import { build as build7, type Rollup } from "vite";
+import { build as untypedBuild8 } from "../../support/vite8/index";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { auraDecodersPlugin } from "../../../packages/assets/src/vite/auraDecoders";
 
@@ -46,6 +47,8 @@ beforeAll(() => {
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
+const build8 = untypedBuild8 as typeof build7;
+let build = build7;
 async function bundle(entry: string, plugins: unknown[]): Promise<{ result: unknown; reexported?: unknown; modules: string[]; code: string }> {
   const modules: string[] = [];
   const output = await build({
@@ -59,7 +62,9 @@ async function bundle(entry: string, plugins: unknown[]): Promise<{ result: unkn
 }
 const narrow = (): unknown[] => [{ ...auraDecodersPlugin(), closeBundle: undefined }];
 
-describe("narrowed imports on vite build", () => {
+describe.each<[string, typeof build7]>([["7", build7], ["8", build8]])("narrowed imports on vite build, Vite %s", (_version, bundler) => {
+  beforeAll(() => { build = bundler; });
+
   it("loads only the declaring module", async () => {
     const before = await bundle("narrow.js", []);
     const after = await bundle("narrow.js", narrow());
@@ -101,5 +106,53 @@ describe("narrowed imports on vite build", () => {
 
   it("can be switched off", async () => {
     expect((await bundle("narrow.js", [{ ...auraDecodersPlugin({ narrowImports: false }), closeBundle: undefined }])).modules).toContain("unused.js");
+  });
+});
+
+describe("startup code on Vite 8", () => {
+  /** An app whose shared code Vite 8 splits, because one of its modules uses top-level await. */
+  const page = (name: string): string => `<!doctype html><script type="module" src="/${name}.js"></script>`;
+  beforeAll(() => {
+    writeFileSync(join(dir, "wait.js"), "export const waited = await Promise.resolve(1);");
+    for (const name of ["one", "two"]) {
+      writeFileSync(join(dir, `${name}.html`), page(name));
+      writeFileSync(join(dir, `${name}.js`), `import { waited } from "./wait.js"; import { used } from "@aura3d/kit"; import { shared } from "./shared-${name}.js"; console.log(waited, used, shared); import("./lazy-${name}.js");`);
+      writeFileSync(join(dir, `shared-${name}.js`), `export const shared = "SHARED-${name}"; export const more = "MORE-${name}";`);
+      writeFileSync(join(dir, `lazy-${name}.js`), `import { more } from "./shared-${name}.js"; console.log(more);`);
+    }
+  });
+  const pages = async (names: readonly string[], plugins: unknown[], output?: object): Promise<string[][]> => {
+    const input = Object.fromEntries(names.map((name) => [name, join(dir, `${name}.html`)]));
+    const result = await build8({
+      root: dir, configFile: false, logLevel: "error", plugins: plugins as [],
+      build: { write: false, minify: false, rollupOptions: { input, ...(output ? { output } : {}) } }
+    }) as Rollup.RollupOutput;
+    const chunks = new Map(result.output.flatMap((item) => (item.type === "chunk" ? [[item.fileName, item] as const] : [])));
+    return names.map((name) => {
+      const html = String((result.output.find((item) => item.fileName === `${name}.html`) as Rollup.OutputAsset).source);
+      const code: string[] = [];
+      const visit = (file: string): void => { const chunk = chunks.get(file)!; if (code.includes(chunk.code)) return; code.push(chunk.code); chunk.imports.forEach(visit); };
+      visit(/<script[^>]* src="\/([^"]+)"/.exec(html)![1]!);
+      return code;
+    });
+  };
+
+  it("is one file, without the lazily loaded code", async () => {
+    const [code] = await pages(["one"], narrow());
+    expect(code).toHaveLength(1);
+    expect(code![0]).toContain("SHARED-one");
+    expect(code![0]).not.toContain("console.log(more)");
+  });
+
+  it("leaves a multi-page app alone", async () => {
+    const off = [{ ...auraDecodersPlugin({ groupStartup: false }), closeBundle: undefined }];
+    expect(await pages(["one", "two"], narrow())).toEqual(await pages(["one", "two"], off));
+  });
+
+  it("leaves an app's own chunk settings, and groupStartup: false, alone", async () => {
+    const own = { codeSplitting: { groups: [{ name: "mine", test: /shared-one/ }] } };
+    expect((await pages(["one"], narrow(), own))[0]!.length).toBeGreaterThan(1);
+    const off = [{ ...auraDecodersPlugin({ groupStartup: false }), closeBundle: undefined }];
+    expect((await pages(["one"], off))[0]).toEqual((await pages(["one"], []))[0]);
   });
 });

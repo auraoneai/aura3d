@@ -211,13 +211,8 @@ app.onFrame(({ dt }) => {
 
 publishEvidence(platformer.snapshot());
 renderHud(platformer.snapshot());
-void miniGame.ready().then(() => {
-  const diagnostics = app.diagnostics();
-  document.body.dataset.aura3dReady = "true";
-  document.body.dataset.aura3dRuntimeBackend = diagnostics.backend;
-  document.body.dataset.aura3dDrawCalls = String(diagnostics.drawCalls);
-  (window as unknown as { __AURA3D_ROUTE_READY__?: unknown }).__AURA3D_ROUTE_READY__ = { ready: true, diagnostics };
-}).catch((error: unknown) => {
+// The engine sets `data-aura3d-ready` on the page itself, once a complete frame is on screen.
+void miniGame.ready().catch((error: unknown) => {
   document.body.dataset.aura3dError = error instanceof Error ? error.message : String(error);
 });
 

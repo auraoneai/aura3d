@@ -63,14 +63,11 @@ const boardOrigin = { x: -1.2, y: -2.18 };
 const boardTop = boardOrigin.y + visibleRows * cellSize;
 const boardCenterY = (boardOrigin.y + boardTop) / 2;
 
-// quaternius-cube-crate is a 2.021 m cube vs the retired 1.082 m block; the
-// scale literals below were authored against the old cube, so RENORM keeps
-// every rendered size identical. CELL_SCALE brings the crate to one
-// 0.24 m board cell; the slight fill reduction keeps a visible bevel gap.
-const RENORM = 1.082 / assets.quaterniusCubeCrate.bounds[1];
-const bs = (n: number) => n * RENORM;
-const CELL_SCALE = (cellSize / 2) * RENORM;
-const CELL_FILL_SCALE = 0.112 * RENORM;
+// Sizes below are half-extents in metres. `bs` turns one into a scale for the crate, a 2.021 m cube centred on its
+// origin. model() fits every GLB to about 1.55 m by default, so everything built from the crate uses scaleMode: "world".
+const bs = (halfExtent: number) => halfExtent / (assets.quaterniusCubeCrate.bounds[1] / 2);
+const CELL_SCALE = bs(cellSize / 2);
+const CELL_FILL_SCALE = bs(0.112); // a little smaller than a cell, which leaves a visible bevel gap
 const FLASH_MS = 280;
 
 // Per-piece colours stay inside the neon-arcade palette family: the cyan
@@ -291,7 +288,8 @@ function recordKitEvents(state: KitState): void {
 function setupPracticeBoard(): void {
   falling.reset(7);
   falling.setBoard(createPracticeBoard());
-  falling.setActive({ kind: "I", x: 3, y: boardHeight - 3, rotation: 0 });
+  // Above the stacks: inside the well between them the piece could neither move nor rotate.
+  falling.setActive({ kind: "I", x: 3, y: boardHeight - 12, rotation: 0 });
 }
 
 function createPracticeBoard(): Cell[][] {
@@ -322,15 +320,15 @@ function buildScene(board: Board) {
       .position(1.9, 0.2, -0.7)
       .scale(0.2),
     // Dark glossy board backing sourced from the same typed block GLB.
-    model(assets.quaterniusCubeCrate, { name: "board glossy backplate", material: material.pbr({ color: "#141a30", roughness: 0.18, metalness: 0.55 }) })
+    model(assets.quaterniusCubeCrate, { scaleMode: "world", name: "board glossy backplate", material: material.pbr({ color: "#141a30", roughness: 0.18, metalness: 0.55 }) })
       .position(0, boardCenterY, -0.16)
-      .scale([bs(1.42), bs(2.5), bs(0.03)]),
+      .scale([bs((boardWidth * cellSize) / 2), bs((visibleRows * cellSize) / 2), bs(0.03)]),
     ...boardFrameNodes(),
     ...skylineNodes(),
     ...settledCellsNode(board),
     ...activeCellNodes(),
     ...flashRowNodes(),
-    model(assets.quaterniusCubeCrate, { name: "hold preview", material: material.neon({ color: "#b987d0", emissive: "#b987d0", emissiveIntensity: 0.5 }) })
+    model(assets.quaterniusCubeCrate, { scaleMode: "world", name: "hold preview", material: material.neon({ color: "#b987d0", emissive: "#b987d0", emissiveIntensity: 0.5 }) })
       .position(-2.05, 1.92, 0.1)
       .scale(bs(0.09))
       .runtime(game.runtimeNode("hold-preview", { tags: ["hold", "runtime"] }))
@@ -368,19 +366,20 @@ function boardFrameNodes(): AuraNodeInput[] {
   const rail = material.pbr({ color: FRAME_COLOR, roughness: 0.3, metalness: 0.5, emissive: FRAME_ACCENT, emissiveIntensity: 0.22 });
   const railThickness = 0.045; // 0.09 m rails around the 2.4 × 4.8 m well
   const railHeight = (visibleRows * cellSize) / 2 + railThickness;
+  const railWidth = (boardWidth * cellSize) / 2 + railThickness * 2;
   return [
-    model(assets.quaterniusCubeCrate, { name: "board frame left rail", material: rail })
+    model(assets.quaterniusCubeCrate, { scaleMode: "world", name: "board frame left rail", material: rail })
       .position(boardOrigin.x - railThickness, boardCenterY, 0)
       .scale([bs(railThickness), bs(railHeight), bs(0.09)]),
-    model(assets.quaterniusCubeCrate, { name: "board frame right rail", material: rail })
+    model(assets.quaterniusCubeCrate, { scaleMode: "world", name: "board frame right rail", material: rail })
       .position(-boardOrigin.x + railThickness, boardCenterY, 0)
       .scale([bs(railThickness), bs(railHeight), bs(0.09)]),
-    model(assets.quaterniusCubeCrate, { name: "board frame bottom rail", material: rail })
+    model(assets.quaterniusCubeCrate, { scaleMode: "world", name: "board frame bottom rail", material: rail })
       .position(0, boardOrigin.y - railThickness, 0)
-      .scale([bs(0.69), bs(railThickness), bs(0.09)]),
-    model(assets.quaterniusCubeCrate, { name: "board frame top rail", material: rail })
+      .scale([bs(railWidth), bs(railThickness), bs(0.09)]),
+    model(assets.quaterniusCubeCrate, { scaleMode: "world", name: "board frame top rail", material: rail })
       .position(0, boardTop + railThickness, 0)
-      .scale([bs(0.69), bs(railThickness), bs(0.09)])
+      .scale([bs(railWidth), bs(railThickness), bs(0.09)])
   ];
 }
 
@@ -406,6 +405,7 @@ function settledCellsNode(board: Board): AuraNodeInput[] {
   return [
     instances.model(assets.quaterniusCubeCrate, {
       name: "settled board cells",
+      scaleMode: "world",
       transforms,
       colors,
       material: material.pbr({ color: "#ffffff", roughness: 0.22, metalness: 0.3 }),
@@ -416,7 +416,7 @@ function settledCellsNode(board: Board): AuraNodeInput[] {
 
 function activeCellNodes(): AuraNodeInput[] {
   return Array.from({ length: 4 }, (_, index) =>
-    model(assets.quaterniusCubeCrate, { name: `active piece cell ${index}`, material: material.neon({ color: "#4de8ff", emissive: "#4de8ff", emissiveIntensity: 0.45 }) })
+    model(assets.quaterniusCubeCrate, { scaleMode: "world", name: `active piece cell ${index}`, material: material.neon({ color: "#4de8ff", emissive: "#4de8ff", emissiveIntensity: 0.45 }) })
       .position(0, -50, 0.14)
       .scale(CELL_SCALE)
       .runtime(game.runtimeNode(`active-cell-${index}`, { tags: ["active-cell", "runtime"] }))
@@ -427,9 +427,9 @@ function activeCellNodes(): AuraNodeInput[] {
 // bars stretch across the board and pulse emissive while a clear animates.
 function flashRowNodes(): AuraNodeInput[] {
   return Array.from({ length: 4 }, (_, index) =>
-    model(assets.quaterniusCubeCrate, { name: `line clear flash ${index}`, material: material.neon({ color: FRAME_ACCENT, emissive: FRAME_ACCENT, emissiveIntensity: 1.6 }) })
+    model(assets.quaterniusCubeCrate, { scaleMode: "world", name: `line clear flash ${index}`, material: material.neon({ color: FRAME_ACCENT, emissive: FRAME_ACCENT, emissiveIntensity: 1.6 }) })
       .position(0, -50, 0.16)
-      .scale([bs(0.66), CELL_FILL_SCALE, bs(0.05)])
+      .scale([bs((boardWidth * cellSize) / 2), CELL_FILL_SCALE, bs(0.05)])
       .runtime(game.runtimeNode(`flash-row-${index}`, { tags: ["flash", "runtime"] }))
   );
 }

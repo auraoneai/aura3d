@@ -1,16 +1,17 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { build as esbuild } from "esbuild";
-import { build as vite } from "vite";
+import { build as vite7 } from "vite";
+import { build as vite8 } from "../../support/vite8/index";
 import { afterAll, describe, expect, it } from "vitest";
 import { aliasEntries } from "../../../vite.aliases.generated";
 
 /**
  * Bundlers drop a module that is imported only for its setup, so code that relied on such an import worked unbundled
  * and lost its registrations in production. A check of the `sideEffects` lists cannot see that (6.5.1 passed one while
- * the bundle had no material lobes). These tests bundle small apps with Vite (Rollup) and esbuild and run the result.
+ * the bundle had no material lobes). These tests bundle small apps with Vite 7 (Rollup), Vite 8 (Rolldown) and esbuild and run the result.
  */
 const root = resolve(import.meta.dirname, "../../..");
 const work = mkdtempSync(join(tmpdir(), "aura-registrations-"));
@@ -94,14 +95,17 @@ const APPS = {
 } as const;
 type App = keyof typeof APPS;
 
+async function buildWithVite(vite: typeof vite7, entry: string, outDir: string): Promise<void> {
+  await vite({
+    root: work, configFile: false, logLevel: "error",
+    resolve: { alias: alias.map(([find, replacement]) => ({ find: new RegExp(`^${find.replace(/[/.]/g, "\\$&")}$`), replacement })) },
+    build: { outDir, minify: false, target: "esnext", lib: { entry, formats: ["es"], fileName: "entry" }, rollupOptions: { external } }
+  });
+}
+
 const BUNDLERS = {
-  async vite(entry: string, outDir: string): Promise<void> {
-    await vite({
-      root: work, configFile: false, logLevel: "error",
-      resolve: { alias: alias.map(([find, replacement]) => ({ find: new RegExp(`^${find.replace(/[/.]/g, "\\$&")}$`), replacement })) },
-      build: { outDir, minify: false, target: "esnext", lib: { entry, formats: ["es"], fileName: "entry" }, rollupOptions: { external } }
-    });
-  },
+  vite7: (entry: string, outDir: string) => buildWithVite(vite7, entry, outDir),
+  vite8: (entry: string, outDir: string) => buildWithVite(vite8 as typeof vite7, entry, outDir),
   async esbuild(entry: string, outDir: string): Promise<void> {
     const paths = new Map<string, string>(alias);
     await esbuild({
@@ -132,7 +136,8 @@ async function run(bundler: keyof typeof BUNDLERS, app: App): Promise<{ result: 
   // Everything the browser downloads before the app asks for more.
   const seen = new Set<string>();
   const follow = (file: string): string => {
-    if (seen.has(file)) return "";
+    // A bundle can quote an import in a comment.
+    if (seen.has(file) || !existsSync(join(outDir, file))) return "";
     seen.add(file);
     const code = readFileSync(join(outDir, file), "utf8");
     return code + [...code.matchAll(/(?:from|^import)\s*["']\.\/([^"']+)["']/gm)].map((match) => follow(match[1]!)).join("");
@@ -140,7 +145,7 @@ async function run(bundler: keyof typeof BUNDLERS, app: App): Promise<{ result: 
   return { result: JSON.parse(output.split("@@")[1]!) as Record<string, unknown>, startup: follow(entry) };
 }
 
-describe.each(["vite", "esbuild"] as const)("registrations in a %s bundle", (bundler) => {
+describe.each(["vite7", "vite8", "esbuild"] as const)("registrations in a %s bundle", (bundler) => {
   it("a glTF with a physical coating registers the lobes; one without does not load them", async () => {
     const { result, startup } = await run(bundler, "gltf");
     expect(result.start).toEqual([]);

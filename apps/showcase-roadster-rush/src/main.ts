@@ -2805,12 +2805,6 @@ async function bootRoadsterRushAura3D(): Promise<void> {
     syncRoadsterWorld(nativeGame, live ? viewOf(nativeGame, presenter.present(nativeGame, true)) : nativeGame);
   });
 
-  loading.done();
-  // AO-C1: three-shot letterboxed title intro on the title card (skippable; none for captures or reduced motion)
-  if (!AUTOSTART && !REDUCED_MOTION && nativeGame.mode === "title") playTitleIntro(() => nativeGame.mode !== "title");
-  document.getElementById("boot")?.classList.add("done");
-  document.body.dataset.aura3dReady = "true";
-  canvas.dataset.ready = "true";
   // Tier-1 progressive background stream: gantries, traffic wheels, near/far traffic fleets, and sky rivals
   if (tier1Batches.length > 0 && auraApp.nodes.add) {
     const addNode = auraApp.nodes.add.bind(auraApp.nodes);
@@ -2865,6 +2859,13 @@ async function bootRoadsterRushAura3D(): Promise<void> {
   } else {
     auraApp.resume();
   }
+  // Shaders still compile when the loop starts: without this wait the loading screen closed on an empty canvas.
+  if (!document.hidden) await auraApp.readiness?.({ stage: "first-frame" });
+  loading.done();
+  // AO-C1: three-shot letterboxed title intro on the title card (skippable; none for captures or reduced motion)
+  if (!AUTOSTART && !REDUCED_MOTION && nativeGame.mode === "title") playTitleIntro(() => nativeGame.mode !== "title");
+  document.getElementById("boot")?.classList.add("done");
+  canvas.dataset.ready = "true";
 }
 
 bootRoadsterRushAura3D().catch(showBootError);

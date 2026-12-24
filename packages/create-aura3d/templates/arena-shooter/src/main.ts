@@ -24,7 +24,6 @@ declare global {
   interface Window {
     __AURA3D_ARENA_SHOOTER__?: ArenaShooterEvidence;
     __AURA3D_GAME_SOURCE__?: unknown;
-    __AURA3D_ROUTE_READY__?: unknown;
   }
 }
 
@@ -416,13 +415,8 @@ app.onFrame(({ dt }) => {
   publishEvidence(frame);
 });
 
-void auraGame.ready().then(() => {
-  const diagnostics = app.diagnostics();
-  document.body.dataset.aura3dReady = "true";
-  document.body.dataset.aura3dRuntimeBackend = diagnostics.backend;
-  document.body.dataset.aura3dDrawCalls = String(diagnostics.drawCalls);
-  window.__AURA3D_ROUTE_READY__ = { ready: true, diagnostics };
-}).catch((error: unknown) => {
+// The engine sets `data-aura3d-ready` on the page itself, once a complete frame is on screen.
+void auraGame.ready().catch((error: unknown) => {
   document.body.dataset.aura3dError = error instanceof Error ? error.message : String(error);
 });
 

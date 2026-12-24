@@ -3,6 +3,7 @@ import { transform } from "esbuild";
 import { resolveConfig } from "vite";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as runtimeAssets from "@aura3d/assets/runtime";
+import { resolveConfig as resolveConfig8 } from "../../support/vite8/index";
 import { auraDecodersPlugin } from "../../../packages/assets/src/vite/auraDecoders";
 import { createAppAssetDecoders } from "../../../packages/engine/src/agent-api/AssetDecoders";
 import { ensureCompressedTextureSupport } from "../../../packages/assets/src/KTX2BasisTextureTranscoder";
@@ -34,6 +35,10 @@ describe("automatic build-scoped decoder deployment", () => {
     expect(one.optimizeDeps.esbuildOptions?.define?.[defineKey]).toBe('"/one/aura-decoders/"');
     expect(two.define?.[defineKey]).toBe('"/two/codec-v2/"');
     expect(two.optimizeDeps.esbuildOptions?.define?.[defineKey]).toBe('"/two/codec-v2/"');
+    // Vite 8 optimizes dependencies with Rolldown, which takes the same values under another option.
+    const eight = await (resolveConfig8 as typeof resolveConfig)({ configFile: false, envFile: false, logLevel: "silent", base: "/eight/", plugins: [auraDecodersPlugin()] }, "serve");
+    expect(eight.define?.[defineKey]).toBe('"/eight/aura-decoders/"');
+    expect((eight.optimizeDeps as { rolldownOptions?: { transform?: { define?: Record<string, string> } } }).rolldownOptions?.transform?.define?.[defineKey]).toBe('"/eight/aura-decoders/"');
     // An optimized installed dependency sees the same literal as application source.
     for (const file of [
       "packages/assets/src/KTX2BasisTextureTranscoder.ts",

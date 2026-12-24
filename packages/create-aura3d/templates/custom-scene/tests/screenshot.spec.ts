@@ -12,7 +12,7 @@ test("Aura3D three compat custom threejs migration screenshot clears the look fl
   await page.goto("/");
   await expect.poll(() => page.locator("body").getAttribute("data-aura3d-ready"), { timeout: 150_000 }).toBe("true");
 
-  const floor = await assertTemplateLookFloor(page, { subject: { x: 0.25, y: 0.15, width: 0.5, height: 0.7 } });
+  const floor = await assertTemplateLookFloor(page, { subject: { x: 0.38, y: 0.21, width: 0.29, height: 0.52 } });
   const screenshot = await page.screenshot({ fullPage: false });
   mkdirSync(resolve("tests/reports"), { recursive: true });
   writeFileSync(resolve("tests/reports/screenshot.png"), screenshot);

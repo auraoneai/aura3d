@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-import { readFileSync, readdirSync, existsSync, writeFileSync, globSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expectedPublicPackageCount } from './release-inventory.mjs';
+import { templateManifests } from './template-manifests.mjs';
 const root = resolve(import.meta.dirname, '../..');
 const version = process.argv[2];
 if (!/^\d+\.\d+\.\d+$/.test(version ?? '')) throw new Error('Usage: node tools/release/prepare-version.mjs VERSION [--check]');
@@ -19,16 +20,7 @@ const templates = [...templateBlock[1].matchAll(/"([^"]+)"/g)].map(m=>m[1]);
 if (new Set(templates).size !== templates.length || templates.length === 0) throw new Error('Canonical scaffold inventory must be non-empty and unique');
 if (version === '3.0.1' && templates.length !== 19) throw new Error('Expected 19 canonical scaffolds for 3.0.1');
 const manifests = new Set([...packages, ...templates.map(n=>`packages/create-aura3d/templates/${n}/package.json`)]);
-// Include only root templates actually selected for publication, not archived compatibility surfaces.
-const selectedRootFiles=new Set();
-for (const pattern of read('package.json').files ?? []) {
- const exclude=pattern.startsWith('!'), normalized=exclude?pattern.slice(1):pattern;
- for(const match of globSync(normalized,{cwd:root})) {
-  const candidates=statSync(resolve(root,match)).isDirectory()?globSync(`${match}/**/package.json`,{cwd:root}):[match];
-  for(const path of candidates) if(path.startsWith('templates/') && path.endsWith('/package.json')) {if(exclude)selectedRootFiles.delete(path);else selectedRootFiles.add(path);}
- }
-}
-for(const path of selectedRootFiles)manifests.add(path);
+for(const path of templateManifests(root))manifests.add(path);
 manifests.add('marketing/package.json');
 manifests.add('packages/engine/package.json');
 const changed=[];

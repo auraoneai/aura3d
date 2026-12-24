@@ -11,7 +11,7 @@ physics engine.
 
 - The typed rigged hero `assets.auraclashPlayerRig` plays its `Walk_Loop`
   clip, paced by speed: still when idle, normal speed when walking, faster
-  when running. `HERO_SCALE` sizes it to 1.62 m.
+  when running. `HERO_HEIGHT` sets its height, 1.62 m.
 - Controls: hold W/A/S/D or arrows to walk, hold Shift to run, T toggles the
   debug readout. The `dpad-2btn` touch preset covers phones.
 - `stepCharacterSpeed` in `src/controller.ts` accelerates and decelerates

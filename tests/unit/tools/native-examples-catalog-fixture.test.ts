@@ -137,7 +137,8 @@ describe("source-backed native example catalog fixture", () => {
     const source = readFileSync(resolve(root, "packages/create-aura3d/templates/character-controller/src/main.ts"), "utf8");
     const extension = readFileSync(resolve(root, "packages/engine/src/agent-api/camera/extension.ts"), "utf8");
     expect(source).toContain("autoStart: true");
-    expect(source).toContain("const HERO_SCALE = 1.62 / assets.auraclashPlayerRig.bounds[1]");
+    expect(source).toContain("const HERO_HEIGHT = 1.62;");
+    expect(source).toContain("targetHeight: HERO_HEIGHT");
     expect(source).toContain('.animate({ clip: CERTIFIED_CLIP, loop: true, speed: 0 })');
     // invariant: source must keep `const CERTIFIED_CLIP = "Walk_Loop"` — the character-controller template animates the hero with the certified rig clip
     expect(source).toContain('const CERTIFIED_CLIP = "Walk_Loop"');
@@ -179,8 +180,8 @@ describe("source-backed native example catalog fixture", () => {
       hash: "sha256-3318d671632878ed27b8af6de88c6e5ca647e0d4a04cf03780d555fa07cec087"
     } });
     const snapshot = scene()
-      .add(model(defs.hero, { name: "certified hero humanoid-a", castShadow: true })
-        .position(0, 0, 0).scale(1.62 / 1.788).animate({ clip: "Walk_Loop", loop: true, speed: 0 })
+      .add(model(defs.hero, { name: "certified hero humanoid-a", castShadow: true, targetHeight: 1.62 })
+        .position(0, 0, 0).animate({ clip: "Walk_Loop", loop: true, speed: 0 })
         .runtime({ id: "hero", tags: ["player"] }))
       .camera(camera.perspective({ position: [0.55, 1.75, -2.8], target: [0, 1.35, 1.1], fov: 55 }))
       .toJSON();
@@ -255,19 +256,19 @@ describe("source-backed native example catalog fixture", () => {
       }
       probe.beginFrame();
       expect(probe.sphereCast([0, 0.8525, 2.2], [-0.85, 1.55, -2.6], 0.2).node).toBe("hero");
-      expect(pose.position[0]).toBeCloseTo(-0.304655, 4);
-      expect(pose.position[1]).toBeCloseTo(1.102496, 4);
-      expect(pose.position[2]).toBeCloseTo(0.479595, 4);
+      expect(pose.position[0]).toBeCloseTo(-0.301013, 4);
+      expect(pose.position[1]).toBeCloseTo(1.099508, 4);
+      expect(pose.position[2]).toBeCloseTo(0.50016, 4);
       expect(pose.target[2]).toBeCloseTo(2.2, 4);
       expect([...warnings]).toEqual([]);
       expect(actor.animation.snapshot().lastApply?.clipName).toBe("mixer:Walk_Loop");
       expect(actor.animation.snapshot().lastApply?.time).toBe(0);
       expect(items[0]!.skinning?.jointCount).toBe(65);
-      expect(items[0]!.modelMatrix![0]).toBeCloseTo(0.7856316, 5);
-      expect(items[0]!.modelMatrix![13]).toBeCloseTo(0.0066048, 5);
+      expect(items[0]!.modelMatrix![0]).toBeCloseTo(0.9062641, 5);
+      expect(items[0]!.modelMatrix![13]).toBeCloseTo(0.0076189, 5);
       expect(allDepths.length).toBeGreaterThan(20_000);
       expect(allDepths.filter((depth) => depth < pose.near).length / allDepths.length).toBeGreaterThan(0.9);
-      expect(Math.max(...allDepths)).toBeLessThan(0.2);
+      expect(Math.max(...allDepths)).toBeCloseTo(0.204678, 4);
       expect(items.length).toBeGreaterThan(0);
     } finally {
       actor?.dispose();
@@ -285,7 +286,7 @@ describe("source-backed native example catalog fixture", () => {
     const compiler = readFileSync(resolve(root, "packages/engine/src/agent-api/compiler/compileScene.ts"), "utf8");
     expect(source).toContain("model(assets.kenneyPlatformerKitStar");
     expect(source).toContain("model(assets.kenneyPlatformerKitKey");
-    expect(source).toContain("void miniGame.ready().then(");
+    expect(source).toContain("void miniGame.ready().catch(");
     expect(compiler).toContain("const settled = await Promise.allSettled(modelNodes.map");
     expect(compiler).toContain("throw failure?.reason");
     // The Kenney Platformer Kit colormap, byte-identical to the texture embedded in
@@ -515,7 +516,7 @@ describe("source-backed native example catalog fixture", () => {
   it("contains the seeded falling-board cells under the authored orthographic camera", () => {
     const entry = fixture().cases.find(({ id }) => id === "template:falling-blocks-starter")!;
     const source = readFileSync(resolve(root, entry.source.path), "utf8");
-    expect(source).toContain('falling.setActive({ kind: "I", x: 3, y: boardHeight - 3, rotation: 0 })');
+    expect(source).toContain('falling.setActive({ kind: "I", x: 3, y: boardHeight - 12, rotation: 0 })');
     expect(source).toContain('x >= 3 && x <= 6 ? null : "O"');
     const region = entry.regions[0]!;
     const eye: Vec3 = [0.35, 0.75, 4.6];
@@ -524,7 +525,7 @@ describe("source-backed native example catalog fixture", () => {
       expect(inside(region, projectOrthographic([-1.2 + (x + 0.5) * 0.24, -2.06, 0], eye, target, 2.9))).toBe(true);
     }
     for (const x of [3, 4, 5, 6]) {
-      expect(inside(region, projectOrthographic([-1.2 + (x + 0.5) * 0.24, -1.82, 0.14], eye, target, 2.9))).toBe(true);
+      expect(inside(region, projectOrthographic([-1.2 + (x + 0.5) * 0.24, 0.34, 0.14], eye, target, 2.9))).toBe(true);
     }
   });
 
@@ -1278,7 +1279,7 @@ describe("source-backed native example catalog fixture", () => {
       "template:prompt-animation-channel": [[125, 226, 255], [255, 225, 142]],
       "template:episode-builder": [[125, 226, 255], [255, 225, 142]],
       "template:product-viewer": [[173, 137, 20]],
-      "template:falling-blocks-starter": [[240, 195, 90], [90, 220, 240]],
+      "template:falling-blocks-starter": [[84, 34, 8], [72, 195, 220]],
       "template:material-authoring": [[198, 111, 83]],
       "capability-example:custom-geometry": [[216, 138, 74]],
       "capability-example:material-lighting": [[180, 200, 212]],

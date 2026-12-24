@@ -444,7 +444,7 @@
       },
       "source": {
         "path": "packages/create-aura3d/templates/arena-shooter/src/main.ts",
-        "sha256": "ef5f05cdf7da8cd354751d094409a359db797bdddb126acf8c3ca574fb8e9e06"
+        "sha256": "05e90e242a30e0f82e2b9a529957b42f1634aaef1414c97739f438aceaa65d7c"
       },
       "sourceDependencies": [
         {
@@ -502,7 +502,7 @@
       },
       "source": {
         "path": "packages/create-aura3d/templates/prompt-animation-channel/src/main.ts",
-        "sha256": "d07bdad8922758b0452817e0a58add9f3ea65229f48d28c00e7ee57a8e5a9353"
+        "sha256": "4c9b6a09893ccaf67ef2e572b06dcc592ec681c96d3501c6ec12dda0632eb73f"
       },
       "sourceDependencies": [
         {
@@ -511,7 +511,7 @@
         },
         {
           "path": "packages/create-aura3d/templates/prompt-animation-channel/src/episode.ts",
-          "sha256": "a0472b416db31ffb4450bec51469ced29640fa57fa5bc966275bd2c13f4b157a"
+          "sha256": "6b89794cfe2f3d54c3b961a8aa3c432cde5d84e5d4500908d0c0d8b2a422351b"
         },
         {
           "path": "packages/create-aura3d/templates/prompt-animation-channel/index.html",
@@ -581,7 +581,7 @@
       },
       "source": {
         "path": "packages/create-aura3d/templates/episode-builder/src/main.ts",
-        "sha256": "d4d7e5e8b86c7e8e6919b05ff90a627ece26feb35d6c14e4d18c7feb359b664d"
+        "sha256": "e46b8975658fe89b0495aa110975b1d9f66dc1a65ca178f5b753f72c72b1565b"
       },
       "sourceDependencies": [
         {
@@ -590,7 +590,7 @@
         },
         {
           "path": "packages/create-aura3d/templates/episode-builder/src/episode.ts",
-          "sha256": "750e58d533b3a032475b1f4e8d2b572ee031440b6b1e50f36329924179277045"
+          "sha256": "58d26fb25407042d007eacfff1b04f4f3928b442761ab25d53f75be144c212eb"
         },
         {
           "path": "packages/create-aura3d/templates/episode-builder/src/builder.ts",
@@ -664,7 +664,7 @@
       },
       "source": {
         "path": "packages/create-aura3d/templates/product-viewer/src/main.ts",
-        "sha256": "69aeb1458f5af872714b7d153dc5f4ff88ee90708a7ae533071188ef9a12afb7"
+        "sha256": "c967ef0187ce57f3be8c5a6990fa8d14f875107aabc45e5461db4fddc05e85a6"
       },
       "sourceDependencies": [
         {
@@ -719,14 +719,14 @@
       "kind": "numeric",
       "author": "Aura3D native catalog fixture authors",
       "provenance": "Independently estimated from the seeded practice board's yellow settled cells, cyan active cells and orthographic camera in the identified template source; no reference capture. Rendered colors, instanced tint and framing remain unverified.",
-      "subject": "Yellow settled O cells and cyan active I cells near the bottom of the practice board",
+      "subject": "Cyan active I cells above the well and orange-brown settled O cells at the bottom of the practice board",
       "surface": {
         "kind": "canvas",
         "selector": "canvas"
       },
       "source": {
         "path": "packages/create-aura3d/templates/falling-blocks-starter/src/main.ts",
-        "sha256": "3a795289c2bcd335d7a36b0198a0de363bab167707a34b38b40928a88a898fad"
+        "sha256": "bf22531f100ba1bdb0fab6bc3998ebda6d871dceb1e7e11b1b37be3cbc2eb538"
       },
       "sourceDependencies": [
         {
@@ -745,28 +745,28 @@
       "regions": [
         {
           "label": "subject",
-          "x": 430,
-          "y": 580,
-          "width": 365,
-          "height": 90,
+          "x": 480,
+          "y": 320,
+          "width": 310,
+          "height": 345,
           "minContrast": 8,
           "colors": [
             {
-              "name": "yellow settled O cells",
+              "name": "orange-brown settled O cells",
               "red": [
-                190,
-                255
+                50,
+                140
               ],
               "green": [
-                140,
-                235
+                15,
+                75
               ],
               "blue": [
-                40,
-                160
+                0,
+                30
               ],
-              "minFraction": 0.08,
-              "maxFraction": 0.45
+              "minFraction": 0.01,
+              "maxFraction": 0.3
             },
             {
               "name": "cyan active I cells",
@@ -775,14 +775,14 @@
                 170
               ],
               "green": [
-                190,
+                170,
                 255
               ],
               "blue": [
-                210,
+                200,
                 255
               ],
-              "minFraction": 0.04,
+              "minFraction": 0.015,
               "maxFraction": 0.3
             }
           ]
@@ -2149,7 +2149,7 @@
       },
       "source": {
         "path": "packages/create-aura3d/templates/mini-game/src/main.ts",
-        "sha256": "516a9a4ecaa518039571f63dd76b697c3b65b96a2f20bdefbf6bf20a0bfef433"
+        "sha256": "af3948546f54e12d473ad0d72388082908f472d0bd2f0be094efe95ea5d935e9"
       },
       "sourceDependencies": [
         {
@@ -2232,12 +2232,12 @@
       },
       "source": {
         "path": "packages/create-aura3d/templates/character-controller/src/main.ts",
-        "sha256": "c34d487a84580086593d7efd5245b83cca81a45533e93023960d9c4b3cffd883"
+        "sha256": "d166a9117c757de074f5f9333ed0aa31ab4ddbfddd07dc4fa10513bb8de63f4b"
       },
       "sourceDependencies": [
         {
           "path": "templates/character-controller/src/main.ts",
-          "sha256": "c34d487a84580086593d7efd5245b83cca81a45533e93023960d9c4b3cffd883"
+          "sha256": "d166a9117c757de074f5f9333ed0aa31ab4ddbfddd07dc4fa10513bb8de63f4b"
         },
         {
           "path": "packages/create-aura3d/templates/character-controller/src/aura-assets.ts",
@@ -2414,7 +2414,7 @@
       },
       "source": {
         "path": "packages/create-aura3d/templates/animation-channel/src/main.ts",
-        "sha256": "50233148ca010f3742465ab4a7335437e2b18b3a3426fe57e818bc3e9218af03"
+        "sha256": "d8df3917ef211dbac5a709cb6a6b677c95abd53340aaa6487e3989b63cb137a4"
       },
       "sourceDependencies": [
         {
@@ -2990,7 +2990,7 @@
       },
       "source": {
         "path": "apps/showcase-dot-dash-3d/src/main.ts",
-        "sha256": "a4c0ecf1c8271f57a7d1e275f46774609d9ccdd838b2870f8e29077e9bd4afa7"
+        "sha256": "e80de076fc2264cbe97960dbee3fe0c05c3f982f8d162b39ebdf18466ed77f2b"
       },
       "sourceDependencies": [
         {
@@ -3522,7 +3522,7 @@
       },
       "source": {
         "path": "apps/showcase-roadster-rush/src/main.ts",
-        "sha256": "51eb0a32787670ef41884b664da44283c32084ba8ba88a9eb56a9e854da8acb6"
+        "sha256": "82ae5ff5a71332c8460128c3f5342165ca13fa45822e10f2fd7387d821f3e3d4"
       },
       "sourceDependencies": [
         {
@@ -6221,7 +6221,7 @@
       },
       "source": {
         "path": "packages/create-aura3d/templates/starter-game/src/main.ts",
-        "sha256": "f66694aaaeaf916dbf02bdd11a18e1e62de6c52c9a41e34c2068abd7ee1fbefc"
+        "sha256": "1637af6588e84372aee9f4311475c8f721f6c1ae4a95eb2087d59f2b39e59787"
       },
       "sourceDependencies": [
         {
@@ -6300,7 +6300,7 @@
       },
       "source": {
         "path": "packages/create-aura3d/templates/starter-product/src/main.ts",
-        "sha256": "50837ae0b124a1d4b95b6c6755f089133b05384b71d8ea8be93a2ad29664ae99"
+        "sha256": "725bb63771715addaecd1317176f7ae0d3ea75f4302abd4056ab82a545d7a09b"
       },
       "sourceDependencies": [
         {
@@ -6362,7 +6362,7 @@
       },
       "source": {
         "path": "packages/create-aura3d/templates/starter-outdoor/src/main.ts",
-        "sha256": "a0320bc69e094d05f9365b19e6ba3a41de8cefc3e0a5c02ee29f26f608af2e4f"
+        "sha256": "8a86e88941344e5c7a134e339669a64554952e4b8340536a32b87e6c92e47ab9"
       },
       "sourceDependencies": [
         {
@@ -6441,7 +6441,7 @@
       },
       "source": {
         "path": "packages/create-aura3d/templates/starter-interior/src/main.ts",
-        "sha256": "4edc62189db716040686bdb9a462ba12999e352015b69d5a06c552d8666fd95c"
+        "sha256": "8c39e05f44b1e3806f1e359ed7cbe239e1b55c91dbed53d519fb7a3116b087d8"
       },
       "sourceDependencies": [
         {
@@ -6491,7 +6491,7 @@
       },
       "source": {
         "path": "packages/create-aura3d/templates/starter-presentation/src/main.ts",
-        "sha256": "f7f507487b76d8be65d30a9b301d3f9c97619b5a4bc0e7699b001c351b92bd45"
+        "sha256": "10e74ee6629c8b3a9b37523f9e22ca710e4b2ade560c947c355dd869b31cc27b"
       },
       "sourceDependencies": [
         {
