@@ -1,10 +1,12 @@
 # Changelog
 
-Version: 6.5.3
+Version: 6.6.0
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
 
-## Unreleased (6.6.0)
+## 6.6.0 (2026-12-24)
+
+A feature release: more games run at full speed on WebGPU, new projects build with Vite 8, and several starter templates that could not be played are fixed. No API changes incompatibly. Upgrade notes: [Upgrading to 6.6.0](docs/migration/6.1.md#upgrading-to-660).
 
 ### Added
 
@@ -115,7 +117,7 @@ A patch release that fixes missing effects, freezes and black frames. No API cha
 - Aura Hoops: no white flash during camera swings at Rucker, the chase camera no longer passes through floodlight masts, and jams leave spray tags that fade over 20 seconds.
 - Slingshot Siege: physics steps cost less in crowded levels.
 - Veer Wonder World: Home Nook and Moonlit Nursery use disc lights again.
-- Every game runs on both backends, and most default to the one that drew more frames for them on a real GPU. (Corrected 2026-12-24: five ported games stayed on WebGPU, which drew 0.83 to 0.90 times the WebGL2 frames for them. Fixed in the next release.)
+- Every game runs on both backends, and most default to the one that drew more frames for them on a real GPU. (Corrected 2026-12-24: five ported games stayed on WebGPU, which drew 0.83 to 0.90 times the WebGL2 frames for them. Fixed in 6.6.0.)
 
 ## 6.5.1 (2026-12-23)
 

@@ -1,19 +1,19 @@
 ---
 name: aura3d-animation-studio
-description: "Directs the unified Aura3D 6.5.3 Animation & YouTube Broadcast Factory end to end: previs, Audio-First Master Clock, 10 built-in 6.5.3 sets, true createAuraApp Broadcast Stage Host, real-GPU 16:9 and 9:16 streaming image2pipe renders, Remotion hybrid editorial compositing, ExplainerMotion style packs, storyboard, explainer overlays and 3D explainer beats, procedural Foley, -14 LUFS mastering, 11-gate broadcast QC with slop lint and text-safety readcheck, A/B/C thumbnail lab, and Unlisted-first YouTube upload. Use when working in the `animation-studio` template, running `aura3d animation scene <verb>` or `pnpm scene`, editing `dist/scene/working.document.json`, or producing, rendering, compositing, or publishing an animated episode, YouTube Short, or mini-documentary."
+description: "Directs the unified Aura3D 6.6.0 Animation & YouTube Broadcast Factory end to end: previs, Audio-First Master Clock, 10 built-in 6.6.0 sets, true createAuraApp Broadcast Stage Host, real-GPU 16:9 and 9:16 streaming image2pipe renders, Remotion hybrid editorial compositing, ExplainerMotion style packs, storyboard, explainer overlays and 3D explainer beats, procedural Foley, -14 LUFS mastering, 11-gate broadcast QC with slop lint and text-safety readcheck, A/B/C thumbnail lab, and Unlisted-first YouTube upload. Use when working in the `animation-studio` template, running `aura3d animation scene <verb>` or `pnpm scene`, editing `dist/scene/working.document.json`, or producing, rendering, compositing, or publishing an animated episode, YouTube Short, or mini-documentary."
 when-to-use: Producing an animated episode, Short or explainer in the animation-studio template, from previs through QC and publish, including agent edits of the working document.
 compatibility: [node>=22, monorepo, real-gpu, remote-render, prism, network]
 related-skills: [aura3d-character-animation, aura3d-art-direction, aura3d-assets, aura3d-evidence-review]
 ---
 
-# Aura3D 6.5.3 Animation & YouTube Broadcast Factory
+# Aura3D 6.6.0 Animation & YouTube Broadcast Factory
 
 You are the director. Every Scene-Tool verb edits one validated `EpisodeDocument`
 at `dist/scene/working.document.json` (50-step `undo` history) and rejects edits
 that break scene coherence. Shared boundaries and claim labels live in
 [../aura3d-core/references/boundaries.md](../aura3d-core/references/boundaries.md).
 
-**Hard guardrails:** `$0` generative video cost (deterministic Aura3D 6.5.3 +
+**Hard guardrails:** `$0` generative video cost (deterministic Aura3D 6.6.0 +
 Chromium + FFmpeg + Remotion TSX), `0` Three.js / R3F / `@remotion/three`, `0`
 paid `fal.ai` video lane (`fal-music-video`, `fal-media-pipeline`,
 `music-video-director`), and `0` local AI weights (no Whisper, Kokoro, ComfyUI,
@@ -39,7 +39,7 @@ consistent across cuts so intercut `16:9` and `9:16` shots share one world.
 
 ## Procedure
 
-### Stage 1 — Previs, 10 Built-In 6.5.3 Sets & Audio-First Master Clock
+### Stage 1 — Previs, 10 Built-In 6.6.0 Sets & Audio-First Master Clock
 
 1. Write four one-line directions (A/B/C/D) differing in tone, set, or framing;
    pick one and sketch a one-line beat sheet before editing.
@@ -52,7 +52,7 @@ consistent across cuts so intercut `16:9` and `9:16` shots share one world.
    pnpm scene set-look --style pbr --post kodak-2383 --cosmic kerr-black-hole --vsm on
    ```
 
-   **10 built-in 6.5.3 sets:** 7 upgraded classic sets (`studio`, `garage`,
+   **10 built-in 6.6.0 sets:** 7 upgraded classic sets (`studio`, `garage`,
    `office`, `kitchen`, `moon-garden`, `space-station`, `meadow`) plus 3
    dedicated broadcast stages (`cosmic-stage`, `history-diorama`,
    `broadcast-desk`). Broadcast stages, active `--post` passes, or per-episode

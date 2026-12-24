@@ -7,8 +7,8 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@aura3d/assets": "6.5.3",
-    "@aura3d/engine": "6.5.3",
+    "@aura3d/assets": "6.6.0",
+    "@aura3d/engine": "6.6.0",
     "vite": "^8.4.5",
     "typescript": "^5.8.3"
   },
