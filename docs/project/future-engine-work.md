@@ -13,30 +13,16 @@ All numbers: one Apple M6 Mac, uncapped frame time, medians of alternating runs.
 - **Motion blur adds 5 to 7% per drawn frame on WebGPU** in four games and 21% in Roadster Rush on WebGL2, just above the 5% goal, so it
   stays off in the games. What is left on WebGPU is about 1 ms, mostly GPU time in the final blur step. Storing depth with the velocity saves
   about 4% but changes the picture slightly.
-- **Worker rendering presents fewer frames than the page in most games** (between +6% and -24% in ten games) and input delay
-  rises. The cause is not found. It stays opt-in.
+- **Worker rendering reaches 97% of the page's frame rate in five of ten games.** Below it: Aura Diamond 0.965, Ramayan 0.93, Bunker Zero
+  0.92, Lamplight Line 0.88, Bellkeeper's Walk 0.87. A slightly late worker frame waits a whole display refresh, so a further gain needs
+  cheaper drawing. It stays opt-in. Numbers: `docs/api/worker-renderer.md`.
 
 ## WebGPU
 
 - **WebGPU draws fewer frames than WebGL2 in some games**, mostly the racing and runner games with many draws (0.8 to 0.9 times). They
   default to WebGL2 until it reaches 0.92.
-- **Aura Hoops drew an all-white WebGPU canvas once** on 6.5.1. It did not happen again in about 60 loads. No cause is known.
-
-## Building apps
-
-- **New projects move to Vite 8 in the next release.** Building a template then needs a 125 MB Node heap instead of 1.35 to 1.7 GB. It is
-  finished and tested (commit 140e2c3a30) but adds a public option and changes builds for people already on Vite 8, so it is not in a patch.
-- **Template browser specs:** framing values are out of date in several templates, and `character-controller` and `fighting-game` look for a
-  model the template does not have. Eight templates set `data-aura3d-ready` before the first complete frame.
-
-## Showcase games
-
-- **Soundglass's cream title is almost unreadable** on the near-white backdrop that its default studio HDRI brings. The website serves that
-  file, so visitors would see it. The game is not on the site yet.
-- **Soundglass before it goes public:** use the engine's audio instead of its own `AudioContext`
-  (`audio-context-ownership.test.ts`), and stop importing the root `vite.config`, so it builds on its own from the packed engine.
-- **Tidebound on WebGPU:** 2 of 3 starts drew nothing with Chrome's frame cap off, though all 26 starts at a normal frame rate worked. It
-  stays on WebGL2 until the stall is understood.
+- **Aura Hoops drew an all-white WebGPU canvas once** on 6.5.1. 106 cold starts under stress were clean and two suspected causes are ruled
+  out. Closed unless it is seen again.
 
 ## Agent efficiency
 
