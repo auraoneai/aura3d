@@ -47,7 +47,7 @@ describe("WP09 R187-691: motionBlur WGSL/GLSL parity", () => {
     expect(MB_NEIGHBOR_GLSL).toContain("float m = dot(v.xy, v.xy);");
     expect(MB_NEIGHBOR_WGSL).toContain("let m = dot(v.xy, v.xy);");
     expect(MB_NEIGHBOR_WGSL).toContain("return best;");
-    const weight = (source: string): string => source.slice(source.indexOf("coverage * (clamp("), source.indexOf("));", source.indexOf("coverage * (clamp(")))
+    const weight = (source: string): string => source.slice(source.indexOf("w = clamp("), source.indexOf(";", source.indexOf("w = clamp(")))
       .replace(/\s+/g, " ").replaceAll("mb_cone", "mbCone").replaceAll("mb_cylinder", "mbCylinder").replaceAll("reach_tap", "reachTap").replaceAll("reach_self", "reachSelf");
     expect(weight(MB_RECONSTRUCT_GLSL)).toBe(weight(MB_RECONSTRUCT_WGSL));
     // A mover in front reaches over a still pixel by its own motion; a still tap behind a mover shows by the mover's.

@@ -307,7 +307,7 @@ Projects:
 - **savant117/avbd-demo3d** (https://github.com/savant117/avbd-demo3d), MIT
   - Copyright (c) 2025 Chris Giles
 
-## Visual, shader, physics, world and directing systems (Aura3D 6.6.0)
+## Visual, shader, physics, world and directing systems (Aura3D 6.6.1)
 
 ### Temporal/Spatial Upscaling & Real-Time Denoising (Package 1)
 
@@ -858,7 +858,7 @@ Projects:
   - Copyright (c) 2021 Dechode
   - Copyright (c) 2024 Baron Wittman
 
-## Browser engine pillars (Aura3D 6.6.0)
+## Browser engine pillars (Aura3D 6.6.1)
 
 ### Pillar 1 — Browser Nanite (Virtual Geometry Meshlets, Cluster DAG & Hi-Z)
 

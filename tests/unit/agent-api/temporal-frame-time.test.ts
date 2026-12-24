@@ -4,6 +4,8 @@
  */
 import { describe, expect, it } from "vitest";
 import { createProductionRuntimeRendererInput } from "../../../packages/engine/src/agent-api/compiler/renderInput";
+import { recordAuthoredPostContext, resetAuthoredPostContext } from "../../../packages/engine/src/agent-api/postBridge";
+import { createTrustedQrFlags } from "../../../packages/rendering/src/contracts/core";
 import { effects, primitives, scene } from "@aura3d/engine";
 
 describe("temporal frame time", () => {
@@ -17,5 +19,20 @@ describe("temporal frame time", () => {
     expect(read(1000 + 1000 / 60)).toBeCloseTo(1 / 60, 6);
     expect(read(1000 + 1000 / 60 + 50)).toBeCloseTo(0.05, 6);
     expect(read(1000 + 1000 / 60 + 50)).toBeCloseTo(1 / 60, 6);
+  });
+
+  it("leaves draws free to batch under motion blur alone, and not under TAA", () => {
+    const batching = (...nodes: ReturnType<typeof effects.motionBlur>[]): unknown => {
+      const canvas = { width: 100, height: 50 } as HTMLCanvasElement;
+      recordAuthoredPostContext({ flags: createTrustedQrFlags({ A3D_QR_POST: true }), options: {} }, { canvas } as never);
+      try {
+        const snapshot = scene().add(primitives.box()).addMany(nodes).toJSON();
+        const { source } = createProductionRuntimeRendererInput(snapshot, canvas, [], [], 1000, undefined, new Set(), { color: [0, 0, 0], intensity: 0 }, []);
+        expect(Boolean((source.postprocess as { temporal?: unknown } | undefined)?.temporal)).toBe(nodes.length > 0);
+        return source.staticBatching;
+      } finally { resetAuthoredPostContext(); }
+    };
+    const taa = effects.antiAlias({ mode: "taa" } as never) as never;
+    expect([batching(), batching(effects.motionBlur({ intensity: 1 })), batching(taa), batching(effects.motionBlur({ intensity: 1 }), taa)]).toEqual([true, true, false, false]);
   });
 });

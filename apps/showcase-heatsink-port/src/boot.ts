@@ -649,8 +649,8 @@ function sizeCanvas(): void {
 /* A1: shared loading-progress helper drives the determinate loading bar (#loading-bar); the status line keeps its copy. */
 const loadingProgress = createLoadingProgress({ element: document.getElementById("loading-bar") ?? undefined });
 /* W-8: experimental lab flags (?backend=, ?worker=, ?gamut=) are parsed here; all off by default, so `lab` is `{}` without a query. */
-// WebGL2 by default: WebGPU draws 0.85 times its frames here (real GPU, 2026-12-24), under the 0.92 rule. ?backend=webgpu tries it.
-const lab = labAppOptions(readLabFlags(), { createWorker: labRenderWorker });
+// WebGPU by default: it draws 1.01 times the WebGL2 frames here (real GPU, 2026-12-24); WebGL2 is the fallback and ?backend=webgl2 opts out.
+const lab = labAppOptions(readLabFlags(), { backend: "auto", createWorker: labRenderWorker });
 
 /** QA: how long the boot warm-up took (menu pose, countdown sweep poses) and the programs the sweep poses added */
 const bootTimings = { warmMenuMs: 0, warmSweepMs: 0, sweepPrograms: 0, settleMs: 0 };

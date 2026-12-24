@@ -27,7 +27,7 @@ Most features that earlier versions listed here as missing now draw on WebGL2 an
 - **TAA costs CPU time in scenes with many moving draws**, because a velocity pass draws every moved object again
   (without building a material for each: in Roadster Rush about 4% per drawn frame on WebGPU and 15% on WebGL2). It is
   opt-in below the `ultra` tier: `effects: { antiAlias: "taa" }`. Motion blur uses a shorter version of that pass:
-  it adds 5 to 7% per drawn frame in four of our games on WebGPU and about 21% in the one measured on WebGL2.
+  it adds about 3 to 7% per drawn frame on WebGPU in the three games measured since 6.6.1 and about 18% in the one measured on WebGL2.
 - **`shadows.vsm` gains little in small scenes.** In three games it cost between 2% less and 4% more than the default cascades. It pays
   off in large scenes that are mostly still.
 - **Traced GI converges more slowly on WebGL2.** On WebGL2 the rays run on the CPU inside a time budget, so large scenes converge more slowly.

@@ -6,7 +6,7 @@
 the project, its licence and its copyright notice. The licence texts are at the end. Only code covered by the named licence is used;
 no models, textures or audio from these projects are included. File paths are those of the Aura3D repository.
 
-## Visual, shader, physics, world and directing systems (Aura3D 6.6.0)
+## Visual, shader, physics, world and directing systems (Aura3D 6.6.1)
 
 ### Procedural animation and IK (Package 5)
 
@@ -36,7 +36,7 @@ Projects:
 - **ashleve/ActiveRagdoll** (https://github.com/ashleve/ActiveRagdoll), MIT
   - Copyright (c) 2020 Lucas Z.
 
-## Browser engine pillars (Aura3D 6.6.0)
+## Browser engine pillars (Aura3D 6.6.1)
 
 ### Pillar 5 — Motion Matching, Spring Inertialization & ARKit-52 Face Rig
 

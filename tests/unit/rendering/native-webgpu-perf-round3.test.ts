@@ -7,7 +7,7 @@ import { ShaderModule } from "../../../packages/rendering/src/ShaderModule";
 import { WebGPUDevice, type WebGPUDeviceLike } from "../../../packages/rendering/src/WebGPUDevice";
 import { generateProgramImpl, GENERATED_PROGRAM_MARKER } from "../../../packages/rendering/src/program/ProgramGenerator";
 import { normalizeProgramFeatures } from "../../../packages/rendering/src/program/ProgramFeatures";
-import { packGeneratedPbrMaterialUniforms, patchGeneratedPbrMaterialUniform } from "../../../packages/rendering/src/webgpu/GeneratedPbrProgram";
+import { GENERATED_PBR_OBJECT_BLOCK, generatedPbrBlockBytes, packGeneratedPbrMaterialUniforms, patchGeneratedPbrMaterialUniform } from "../../../packages/rendering/src/webgpu/GeneratedPbrProgram";
 import { NativeRenderStateMemo, resolveNativeRenderState, type NativeRenderStateInput } from "../../../packages/rendering/src/webgpu/NativeRenderState";
 import { diffUniformSnapshot, recordUniformReads, updateUniformSnapshotEntry, uniformSnapshotEntry } from "../../../packages/rendering/src/webgpu/UniformMapSnapshot";
 
@@ -92,7 +92,7 @@ describe("WebGPU perf round 3: uniform dependency snapshots", () => {
       expect(patchGeneratedPbrMaterialUniform(bytes, name, next.get(name), length, false)).toBe(true);
     }
     expect(bytes).toEqual(pack(next));
-    expect(patchGeneratedPbrMaterialUniform(before.slice(), "u_metallic", 0.9, -1, false)).toBe(false);
+    expect(patchGeneratedPbrMaterialUniform(before.slice(), "u_ior", 1.4, -1, false)).toBe(false);
     expect(patchGeneratedPbrMaterialUniform(before.slice(), "u_lightData", next.get("u_lightData"), 48, true)).toBe(false);
     expect(patchGeneratedPbrMaterialUniform(before.slice(), "u_modelMatrix", matrix(1).slice(0, 12), 16, false)).toBe(false);
     expect(patchGeneratedPbrMaterialUniform(before.slice(), "u_modelMatrix", [...matrix(1).slice(0, 15), Number.NaN], 16, false)).toBe(false);
@@ -131,6 +131,32 @@ describe("6.0.0 gate: cascade, fog and environment uniforms patch in place", () 
     expect(recordUniformReads(noFog, pack).snapshot!.names).not.toContain("u_fogA");
     expect(patchGeneratedPbrMaterialUniform(before.slice(), "u_csmMatrices", new Float32Array(60), 64, false)).toBe(false);
     expect(patchGeneratedPbrMaterialUniform(before.slice(), "u_csmNormal", [0, 0, Number.NaN, 0], 4, false)).toBe(false);
+  });
+});
+
+describe("6.6.0: fog range, light count and surface uniforms patch in place", () => {
+  it("rewrites each one to exactly the bytes of a full repack", () => {
+    const uniforms = baseUniforms();
+    const values: readonly (readonly [string, UniformValue, UniformValue])[] = [
+      ["u_fogRange", [10, 90], [12.5, 140]], ["u_fogHeightFalloff", 0.1, 0.3], ["u_metallic", 0.3, 0.9], ["u_lightCount", 2, 1],
+      ["u_spotShadowLightDirection", [0, -1, 0], [0.6, -0.8, 0]], ["u_pointShadowRange", 4, 9], ["u_contactShadowMaskViewport", [1280, 720], [640, 360]]
+    ];
+    for (const [name, value] of values) uniforms.set(name, value);
+    const { result: before, snapshot } = recordUniformReads(uniforms, pack);
+    for (const [name, , value] of values) {
+      const next = new Map(uniforms).set(name, value);
+      const [index, ...rest] = diffUniformSnapshot(snapshot!, next, 24) as number[];
+      expect(rest).toEqual([]);
+      const { length } = uniformSnapshotEntry(snapshot!, index!);
+      const bytes = before.slice();
+      expect(patchGeneratedPbrMaterialUniform(bytes, name, value, length, false, 48), name).toBe(true);
+      expect(bytes, name).toEqual(pack(next));
+    }
+    // The packer refuses a count that is not whole, above 16 or above the light rows; a photometric packet depends on it.
+    for (const [count, length] of [[1.5, 48], [-1, 48], [17, 960], [3, 48]] as const) {
+      expect(patchGeneratedPbrMaterialUniform(before.slice(), "u_lightCount", count, -1, false, length)).toBe(false);
+    }
+    expect(patchGeneratedPbrMaterialUniform(before.slice(), "u_lightCount", 1, -1, true, 48)).toBe(false);
   });
 });
 
@@ -201,6 +227,7 @@ describe("WebGPU perf round 3: render-state memo", () => {
 });
 
 describe("WebGPU perf round 3: generated-PBR material slots on the device", () => {
+  const ownBlock = (uniforms: ReadonlyMap<string, UniformValue>) => generatedPbrBlockBytes(pack(uniforms), GENERATED_PBR_OBJECT_BLOCK);
   async function fixture() {
     const contents = new Map<object, Uint8Array>();
     const writes: { label?: string; offset: number; size: number }[] = [];
@@ -251,16 +278,16 @@ describe("WebGPU perf round 3: generated-PBR material slots on the device", () =
     const f = await fixture();
     const first = lit();
     f.drawFrame(first);
-    expect(f.materialImage()).toEqual([pack(first)]);
+    expect(f.materialImage()).toEqual([ownBlock(first)]);
     const moved = lit(); moved.set("u_modelMatrix", matrix(4));
     const written = f.writes.length;
     f.drawFrame(moved);
-    expect(f.materialImage()).toEqual([pack(moved)]);
+    expect(f.materialImage()).toEqual([ownBlock(moved)]);
     const partial = f.writes.slice(written).filter(write => write.label?.endsWith("-generated-pbr-material"));
     expect(partial).toEqual([{ label: "pbr-generated-pbr-material", offset: 0, size: 64 }]);
     const recoloured = lit(); recoloured.set("u_modelMatrix", matrix(4)); recoloured.set("u_metallic", 0.75);
     f.drawFrame(recoloured);
-    expect(f.materialImage()).toEqual([pack(recoloured)]);
+    expect(f.materialImage()).toEqual([ownBlock(recoloured)]);
     const unchanged = f.writes.length;
     f.drawFrame(recoloured);
     expect(f.writes.length).toBe(unchanged);
@@ -277,7 +304,7 @@ describe("WebGPU perf round 3: generated-PBR material slots on the device", () =
     expect(() => f.drawFrame(huge)).toThrow();
     const again = lit(); again.set("u_baseColor", [1, 1, 1, 1]);
     f.drawFrame(again);
-    expect(f.materialImage()).toEqual([pack(again)]);
+    expect(f.materialImage()).toEqual([ownBlock(again)]);
     f.device.dispose();
   });
 });

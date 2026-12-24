@@ -79,47 +79,43 @@ fn fs_mb_reconstruct(@builtin(position) frag_coord: vec4<f32>) -> @location(0) v
   let size = vec2<i32>(textureDimensions(u_color_tex));
   let pixel = clamp(vec2<i32>(frag_coord.xy), vec2<i32>(0), size - vec2<i32>(1));
   let src = textureLoad(u_color_tex, pixel, 0);
-  let samples = clamp(u_params.samples, 1, 16);
-  if (samples == 1) { return src; }
-
   let depth_size = vec2<i32>(textureDimensions(u_linear_depth_tex));
   let depth_max = depth_size - vec2<i32>(1);
-  let depth_pixel = clamp(vec2<i32>((vec2<f32>(pixel) + vec2<f32>(0.5)) * vec2<f32>(depth_size) / vec2<f32>(size)), vec2<i32>(0), depth_max);
-  let z_self = textureLoad(u_linear_depth_tex, depth_pixel, 0).r;
+  let depth_scale = vec2<f32>(depth_size) / vec2<f32>(size);
+  let depth_pixel = clamp(vec2<i32>((vec2<f32>(pixel) + vec2<f32>(0.5)) * depth_scale), vec2<i32>(0), depth_max);
   let neighbor_max = vec2<i32>(textureDimensions(u_neighbor_tex)) - vec2<i32>(1);
   let tile = clamp(depth_pixel / max(u_params.tile_size, 1), vec2<i32>(0), neighbor_max);
   let neighbor = mb_pixels(textureLoad(u_neighbor_tex, tile, 0).rg, size);
-  if (dot(neighbor, neighbor) < 0.25) { return src; }
+  let blur_length = length(neighbor);
+  // One tap per pixel of the blur is enough: a short blur takes fewer than the authored count.
+  let samples = min(clamp(u_params.samples, 1, 16), i32(ceil(blur_length)) + 1);
+  if (blur_length < 0.5 || samples == 1) { return src; }
+  let z_self = textureLoad(u_linear_depth_tex, depth_pixel, 0).r;
   let reach_self = 0.5 * length(mb_pixels(textureLoad(u_velocity_tex, depth_pixel, 0).rg, size));
 
   var wsum = 1.0 / max(reach_self, 0.5);
   var sum = src * wsum;
-  for (var i = 0; i < 16; i = i + 1) {
-    if (i >= samples) { break; }
+  for (var i = 0; i < samples; i = i + 1) {
     let t = (f32(i) + 0.5) / f32(samples) - 0.5;
-    let d = length(neighbor) * abs(t);
+    let d = blur_length * abs(t);
+    // The colour is filtered at the tap's own place; its motion and depth are those of the pixel it lies in.
     let pos = clamp(vec2<f32>(pixel) + neighbor * t, vec2<f32>(0.0), vec2<f32>(size - vec2<i32>(1)));
+    let tap_px = vec2<i32>(pos + vec2<f32>(0.5));
+    let depth_tap = clamp(vec2<i32>((vec2<f32>(tap_px) + vec2<f32>(0.5)) * depth_scale), vec2<i32>(0), depth_max);
+    let reach_tap = 0.5 * length(mb_pixels(textureLoad(u_velocity_tex, depth_tap, 0).rg, size));
+    // Neither motion reaches this tap: its weight is zero whatever its depth and colour are.
+    if (d >= 1.05 * max(reach_tap, reach_self) + 1e-4) { continue; }
+    let ahead = (z_self - textureLoad(u_linear_depth_tex, depth_tap, 0).r) / 0.05;
+    let w = clamp(1.0 + ahead, 0.0, 1.0) * mb_cone(d, reach_tap) + clamp(1.0 - ahead, 0.0, 1.0) * mb_cone(d, reach_self)
+      + 2.0 * mb_cylinder(d, reach_tap) * mb_cylinder(d, reach_self);
     let base = vec2<i32>(floor(pos));
-    let fraction = fract(pos);
-    for (var y = 0; y < 2; y = y + 1) {
-      for (var x = 0; x < 2; x = x + 1) {
-        let coverage = select(fraction.x, 1.0 - fraction.x, x == 0)
-                     * select(fraction.y, 1.0 - fraction.y, y == 0);
-        if (coverage <= 0.0) { continue; }
-        let tap_px = clamp(base + vec2<i32>(x, y), vec2<i32>(0), size - vec2<i32>(1));
-        let depth_tap = clamp(vec2<i32>((vec2<f32>(tap_px) + vec2<f32>(0.5)) * vec2<f32>(depth_size) / vec2<f32>(size)), vec2<i32>(0), depth_max);
-        let reach_tap = 0.5 * length(mb_pixels(textureLoad(u_velocity_tex, depth_tap, 0).rg, size));
-        // Neither motion reaches this tap: its weight is zero whatever its depth and colour are.
-        if (d >= 1.05 * max(reach_tap, reach_self) + 1e-4) { continue; }
-        let ahead = (z_self - textureLoad(u_linear_depth_tex, depth_tap, 0).r) / 0.05;
-        let w = coverage * (clamp(1.0 + ahead, 0.0, 1.0) * mb_cone(d, reach_tap) + clamp(1.0 - ahead, 0.0, 1.0) * mb_cone(d, reach_self)
-          + 2.0 * mb_cylinder(d, reach_tap) * mb_cylinder(d, reach_self));
-        var sample_color = textureLoad(u_color_tex, tap_px, 0);
-        if (src.a <= 1.0) { sample_color.a = clamp(sample_color.a, 0.0, 1.0); }
-        sum = sum + sample_color * w;
-        wsum = wsum + w;
-      }
-    }
+    let next = min(base + vec2<i32>(1), size - vec2<i32>(1));
+    let f = fract(pos);
+    var sample_color = mix(mix(textureLoad(u_color_tex, base, 0), textureLoad(u_color_tex, vec2<i32>(next.x, base.y), 0), f.x),
+      mix(textureLoad(u_color_tex, vec2<i32>(base.x, next.y), 0), textureLoad(u_color_tex, next, 0), f.x), f.y);
+    if (src.a <= 1.0) { sample_color.a = clamp(sample_color.a, 0.0, 1.0); }
+    sum = sum + sample_color * w;
+    wsum = wsum + w;
   }
   let filtered = sum / wsum;
   // Tagged HDR alpha carries indirect-light metadata rather than opacity.

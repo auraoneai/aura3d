@@ -1,6 +1,6 @@
 # Future engine work
 
-What is still open in the engine after 6.5.2 (2026-12-23). Finished items and their history are in
+What is still open in the engine after 6.6.1 (2026-12-24). Finished items and their history are in
 [`docs/archive/project/engine-work-5.2-to-6.5.1.md`](../archive/project/engine-work-5.2-to-6.5.1.md).
 
 Rule for turning a feature on in a game: it draws without errors on a real GPU, the look matches, and the frame rate is at
@@ -10,18 +10,20 @@ All numbers: one Apple M6 Mac, uncapped frame time, medians of alternating runs.
 
 ## Speed
 
-- **Motion blur adds 5 to 7% per drawn frame on WebGPU** in four games and 21% in Roadster Rush on WebGL2, just above the 5% goal, so it
-  stays off in the games. What is left on WebGPU is about 1 ms, mostly GPU time in the final blur step. Storing depth with the velocity saves
-  about 4% but changes the picture slightly.
-- **Worker rendering shows at least 97% of the page's frames in seven of ten games.** Below it: Vault Breakers 0.96, Lamplight
-  Line 0.95, Bunker Zero 0.93. In Lamplight Line the worker's thread has no idle time left; in Bunker Zero the GPU blurs the picture
-  behind the HUD on every page repaint (without the HUD the worker reaches 1.01). It stays opt-in. Numbers: `docs/api/worker-renderer.md`.
+Motion blur and worker rendering are closed at their measured limits (2026-12-24); reopen one only with a new idea.
+
+- **Motion blur: closed.** It adds about 3% per drawn frame in Heatsink and its port on WebGPU, under the 5% goal, and 4 to 7% in Roadster Rush,
+  where the page's main thread is the limit. On WebGL2 it added about 18% there in the last standard run. It stays off in the games.
+- **Iron Crown draws about 4% fewer frames on 6.6.1 than on 6.6.0** (46.8 against 48.7 a second on WebGPU, ten alternating pairs). The cause is
+  not known. In the same test Slingshot Siege and Ramayan drew 4% more, Heatsink 11% and Drift and Deliver 20%.
+- **Worker rendering: closed as opt-in.** In 6.6.1 it is the 6.6.0 worker. A finished change that starts the next frame at once is on the branch
+  `worker-pacing` (d5da7276c2): Aura Diamond 0.975, Bellkeeper's Walk 0.98 and Ramayan 0.976 of the page's frames, four rounds each. Before it is
+  merged, compare page and worker pictures in the eight games not yet compared. Two games stay below 0.97: Lamplight Line 0.95, whose worker thread
+  is about 99% busy, and Bunker Zero 0.93, whose blurred HUD panels are drawn again on every page repaint (1.01 with the HUD hidden).
 
 ## WebGPU
 
-- **Five games still draw fewer than 0.92 of their WebGL2 frames on WebGPU:** Splat Turf 0.91, Ninja Runner 0.91, Aura FC 0.90, Drift and
-  Deliver 0.89, Heatsink port 0.85. They default to WebGL2. What is left is spread thin; the largest single item is uploading uniforms,
-  about 0.3 ms a frame in Drift.
+- **Speed goal met in 6.6.1:** every showcase game draws at least 0.92 of its WebGL2 frames and defaults to WebGPU.
 - **Aura Hoops drew an all-white WebGPU canvas once** on 6.5.1. 106 cold starts under stress were clean and two suspected causes are ruled
   out. Closed unless it is seen again.
 

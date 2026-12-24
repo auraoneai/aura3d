@@ -84,9 +84,9 @@ This contract covers software WebGL2 only. The real-GPU captures for post-proces
   hundreds of moving draws it added about a quarter to a third to the frame time in 6.5.0. In Roadster Rush it now adds about 4%
   per drawn frame on WebGPU and 15% on WebGL2. Measure your own scene.
 - The velocity pass runs only while TAA or motion blur is on. Motion blur without TAA skips the mask of transparent surfaces and
-  the velocity of rigid objects that move less than half a pixel. Counted per drawn frame, it adds 5 to 7% to the frame time
-  in four of our games on WebGPU (13 to 25% in 6.5.2) and about 21% in the one we measured on WebGL2, so measure it before
-  you ship it.
+  the velocity of rigid objects that move less than half a pixel. Counted per drawn frame, since 6.6.1 it adds about 3%
+  to the frame time in Heatsink and 4 to 7% in Roadster Rush on WebGPU, and about 18% in Roadster Rush on WebGL2, so measure it
+  before you ship it.
 
 ## Depth of field and outlines
 

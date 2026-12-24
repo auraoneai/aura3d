@@ -1615,18 +1615,21 @@ export function runV2HdrStages(
       g.uniformMatrix4fv(cachedUniformLocation(g, camVelProg, "u_invUnjitteredViewProjection"), false, IDENTITY_MAT4_F32);
     });
     }
-    // §8.6: closest-depth 3×3 velocity for the silhouette-correct reprojection.
-    assertExpectedDepth();
-    velocityLease = scratch.acquire({ width: w, height: h, format: exactPreviousDepth ? "rgba32f" : "rgba16f", samples: 1, depth: false });
-    dilatedVelocity = velocityLease.target;
-    const dilateProg = program(state, gl, "velocity-dilate", VELOCITY_DILATE_GLSL);
-    draw(host, state, dilateProg, asGlTarget(dilatedVelocity), [asGlTarget(temporal.velocity).colorHandle, asGlTarget(linZFull!).colorHandle], (g) => {
-      g.uniform1i(cachedUniformLocation(g, dilateProg, "u_velocity"), 0);
-      g.uniform1i(cachedUniformLocation(g, dilateProg, "u_linearDepth"), 1);
-      g.uniform1i(cachedUniformLocation(g, dilateProg, "u_hasExpectedDepth"), exactPreviousDepth ? 1 : 0);
-      if (exactPreviousDepth) g.uniform1f(cachedUniformLocation(g, dilateProg, "u_depthNear"), temporal.v2!.depthNear);
-    }, expectedDepth ? () => assertExpectedDepth([dilatedVelocity!]) : undefined);
-    assertExpectedDepth();
+    // §8.6: closest-depth 3×3 velocity for the silhouette-correct reprojection. Motion blur alone reads the velocity itself,
+    // as on WebGPU: its tiles already carry a mover's motion past its silhouette.
+    if (taaActive) {
+      assertExpectedDepth();
+      velocityLease = scratch.acquire({ width: w, height: h, format: exactPreviousDepth ? "rgba32f" : "rgba16f", samples: 1, depth: false });
+      dilatedVelocity = velocityLease.target;
+      const dilateProg = program(state, gl, "velocity-dilate", VELOCITY_DILATE_GLSL);
+      draw(host, state, dilateProg, asGlTarget(dilatedVelocity), [asGlTarget(temporal.velocity).colorHandle, asGlTarget(linZFull!).colorHandle], (g) => {
+        g.uniform1i(cachedUniformLocation(g, dilateProg, "u_velocity"), 0);
+        g.uniform1i(cachedUniformLocation(g, dilateProg, "u_linearDepth"), 1);
+        g.uniform1i(cachedUniformLocation(g, dilateProg, "u_hasExpectedDepth"), exactPreviousDepth ? 1 : 0);
+        if (exactPreviousDepth) g.uniform1f(cachedUniformLocation(g, dilateProg, "u_depthNear"), temporal.v2!.depthNear);
+      }, expectedDepth ? () => assertExpectedDepth([dilatedVelocity!]) : undefined);
+      assertExpectedDepth();
+    }
   }
 
   // Normal input: reconstructed once per view and frame from the convention-
@@ -2122,7 +2125,7 @@ export function runV2HdrStages(
   if (lensLinZLease) scratch.release(lensLinZLease);
 
   // ── S7: §8.8 motion blur (McGuire tile reconstruction) ────────────────────
-  const motion = mb.velocity ?? dilatedVelocity;
+  const motion = mb.velocity ?? dilatedVelocity ?? (needsVelocity && temporal?.v2 ? temporal.velocity : null);
   if (mbActive && motion && linZFull) {
     recordStage(mb.velocity ? "S7:velocity-override" : temporal?.v2?.motionSource === "object" ? "S7:velocity-object" : "S7:camera-only-fallback");
     const tile = mb.tileSize ?? 16;

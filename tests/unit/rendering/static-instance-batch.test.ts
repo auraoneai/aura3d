@@ -348,6 +348,22 @@ describe("WP-2: instancedMesh monotonic sourceRevision & autoInstancedBatching d
     geo.dispose();
     mat.dispose();
   });
+
+  it("merges still primitives while motion blur is on, and not under TAA", () => {
+    const geo = Geometry.litCube(1), mat = new PBRMaterial();
+    const at = (x: number): Float32Array => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1]);
+    const merged = (effect: object): number => {
+      const owner = { primitiveEntries: [0, 1, 2].map((index) => ({ node: { kind: "primitive", primitive: "box", name: `post-${index}` } })), actorEntries: [], itemCache: new Map(), liveNodes: [effect] };
+      const items: RenderItem[] = [0, 1, 2].map((index) => ({ geometry: geo, material: mat, label: `primitive-${index}:post:post`, modelMatrix: at(index * 2) }));
+      const count = coalesceStaticPrimitiveRenderItems(owner as never, { staticBatching: true }, items, () => false, () => false).length;
+      disposeAutoInstancedSceneState(owner);
+      return count;
+    };
+    expect(merged({ kind: "effect", effect: "motion-blur" })).toBe(1);
+    expect(merged({ kind: "effect", effect: "anti-alias", mode: "taa" })).toBe(3);
+    geo.dispose();
+    mat.dispose();
+  });
 });
 
 describe("WP-2: WebGPUDevice static instance caching & multi-pass command-encoder batching", () => {

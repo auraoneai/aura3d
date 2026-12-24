@@ -96,9 +96,15 @@ interface PoseState {
 }
 
 function finiteArray(value: Float32Array | readonly number[], name: string): Float32Array {
-  const copy = new Float32Array(value.length);
-  for (let i = 0; i < copy.length; i += 1) if (!Number.isFinite(copy[i] = value[i]!) || !Number.isFinite(copy[i])) throw new RangeError(`Temporal ${name} must be finite`);
+  const copy = new Float32Array(value);
+  if (!allFinite(copy)) throw new RangeError(`Temporal ${name} must be finite`);
   return copy;
+}
+/** Zero times a finite number is zero, times anything else NaN. A double that overflows single precision is infinite in its copy. */
+function allFinite(values: Float32Array): boolean {
+  let sum = 0;
+  for (let i = 0; i < values.length; i += 1) sum += values[i]! * 0;
+  return sum === 0;
 }
 const STATIC_INSTANCE_TRANSFORMS = Symbol.for("aura3d.staticInstanceTransforms");
 const finiteStaticInstances = new WeakSet<Float32Array>();
@@ -145,10 +151,25 @@ function sameMatrix(a: Float32Array, b: Float32Array | readonly number[]): boole
 }
 function matrix(value: Float32Array | readonly number[]): Float32Array {
   if (value.length !== 16) throw new RangeError("Temporal transform must be a finite mat4");
-  const copy = new Float32Array(16);
-  // The second test catches a double that overflows single precision.
-  for (let i = 0; i < 16; i += 1) if (!Number.isFinite(copy[i] = value[i]!) || !Number.isFinite(copy[i])) throw new RangeError("Temporal transform must be a finite mat4");
+  const copy = new Float32Array(value);
+  if (!allFinite(copy)) throw new RangeError("Temporal transform must be a finite mat4");
   return copy;
+}
+
+const motionCopies = new WeakSet<VelocityHistory>();
+/**
+ * `VelocityHistory.prepareItem` in `run` returns only what the object-motion pass reads of an item. A full copy of every
+ * item was most of what motion blur cost in script, and nothing else sees these.
+ */
+export function withMotionCopies<T>(history: VelocityHistory, run: () => T): T {
+  motionCopies.add(history);
+  try { return run(); } finally { motionCopies.delete(history); }
+}
+function motionCopy(item: RenderItem & { readonly multiDraw?: unknown }, context: VelocityDrawContext): RenderItem {
+  return { geometry: item.geometry, material: item.material, label: item.label, modelMatrix: item.modelMatrix, geometryMatrix: item.geometryMatrix,
+    instanceTransforms: item.instanceTransforms, instanceCount: item.instanceCount, instanceAttributes: item.instanceAttributes, instanceColors: item.instanceColors,
+    skinning: item.skinning, morphTargets: item.morphTargets, morphWeights: item.morphWeights, drawRange: item.drawRange, writesReactive: item.writesReactive,
+    multiDraw: item.multiDraw, temporalObjectKey: context.objectKey, [velocityContext]: context } as unknown as RenderItem;
 }
 
 /**
@@ -320,6 +341,11 @@ export class VelocityHistory implements TemporalHistoryLike {
     const instanceSlots = Boolean(previousInstances) && !item.skinning?.extraInfluences;
     const deformed = Boolean(item.skinning || item.morphTargets?.length || item.instanceTransforms?.length);
     const reactive = item.writesReactive || poseUnavailable || (deformed && (!mrtWritable || (pose.instances && !instanceSlots))) ? 1 : 0;
+    if (!mrtWritable && motionCopies.has(this)) {
+      return motionCopy(item, { matrices: this.prepared, objectKey: key, model, previousModel: baseline ?? model, reactive, owner: this, mrtWritable, poseUnavailable,
+        positionHook, previousPositionHook: positionHook && (prior?.positionHook ?? positionHook), previousMorph, previousInstances,
+        instancesUnchanged: previousInstances !== undefined && previousInstances === pose.instances, previousJoints } as VelocityDrawContext);
+    }
     return {
       ...item,
       temporalObjectKey: key,

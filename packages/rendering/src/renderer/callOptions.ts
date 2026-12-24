@@ -24,6 +24,17 @@ const blurVelocity = new WeakSet<TemporalHistory>();
  * within 0.02 pixels of its longest blur, and each of its passes moves half the memory. Previous depth does not fit.
  */
 export const withBlurVelocity = <T>(history: TemporalHistory, blurOnly: boolean, run: () => T): T => blurOnly ? during(blurVelocity, history, run) : run();
+const blurShutters = new WeakMap<TemporalHistory, number>();
+/**
+ * `TemporalHistory.renderDeferredMotion` in `run` draws velocity for motion blur alone, which shows `shutter` of a frame's
+ * motion: an object whose own part of that stays under half a pixel keeps the camera's motion and is not drawn.
+ */
+export function withBlurShutter<T>(history: TemporalHistory, shutter: number | undefined, run: () => T): T {
+  if (shutter === undefined) return run();
+  blurShutters.set(history, shutter);
+  try { return run(); } finally { blurShutters.delete(history); }
+}
+export const blurShutter = (history: TemporalHistory): number => blurShutters.get(history) ?? 1;
 export const keepsBlurVelocity = (history: TemporalHistory): boolean => blurVelocity.has(history);
 
 /** `WebGPUDevice.executeWebGPUTaa` in `run` may return the view's history itself instead of a copy the caller releases. */

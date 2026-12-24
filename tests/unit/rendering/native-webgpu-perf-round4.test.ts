@@ -5,7 +5,7 @@ import { VertexFormat } from "../../../packages/rendering/src/VertexFormat";
 import { WebGPUDevice, type WebGPUDeviceLike } from "../../../packages/rendering/src/WebGPUDevice";
 import { generateProgramImpl, GENERATED_PROGRAM_MARKER } from "../../../packages/rendering/src/program/ProgramGenerator";
 import { normalizeProgramFeatures } from "../../../packages/rendering/src/program/ProgramFeatures";
-import { packGeneratedPbrMaterialUniforms } from "../../../packages/rendering/src/webgpu/GeneratedPbrProgram";
+import { GENERATED_PBR_OBJECT_BLOCK, generatedPbrBlockBytes, packGeneratedPbrMaterialUniforms } from "../../../packages/rendering/src/webgpu/GeneratedPbrProgram";
 import { MembershipVersionedSet, TextureOwnerMemo } from "../../../packages/rendering/src/webgpu/TextureOwnerMemo";
 import { ReflectionProbeSystem, type ReflectionProbeSpec } from "../../../packages/rendering/src/probes/ReflectionProbeSystem";
 import { disposePrd02Probes, prd02BeforeFrameAsync } from "../../../packages/rendering/src/probes/Prd02ProbesContributor";
@@ -13,7 +13,8 @@ import type { RenderSource } from "../../../packages/rendering/src/contracts/ren
 
 const flags: QrFlags = { values: {}, on: () => true };
 const matrix = (seed: number) => Array.from({ length: 16 }, (_, index) => seed + index / 8);
-const pack = (uniforms: ReadonlyMap<string, UniformValue>) => packGeneratedPbrMaterialUniforms(uniforms);
+/** The bytes of a draw's own material block. */
+const pack = (uniforms: ReadonlyMap<string, UniformValue>) => generatedPbrBlockBytes(packGeneratedPbrMaterialUniforms(uniforms), GENERATED_PBR_OBJECT_BLOCK);
 
 /** A fake native device recording buffer contents, writes, submissions and the material buffer each draw bound. */
 async function nativeFixture() {

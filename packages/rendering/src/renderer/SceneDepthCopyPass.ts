@@ -221,6 +221,15 @@ function validateTargets(device: RenderDevice, input: RenderTarget, copy: Render
   return { sourceDepth, variant, reversed };
 }
 
+/** What a copy last took: the source, and its depth-write count then (WebGPU targets count them). */
+const copied = new WeakMap<RenderTarget, { readonly source: RenderTarget; readonly depthWrites: number }>();
+const depthWritesOf = (target: RenderTarget): number | undefined => (target as { readonly depthWrites?: number }).depthWrites;
+/** True when `copy` still holds the depth `source` has now: nothing cleared it or wrote depth since the copy. */
+export function sceneDepthCopied(source: RenderTarget, copy: RenderTarget): boolean {
+  const last = copied.get(copy);
+  return last !== undefined && last.source === source && last.depthWrites === depthWritesOf(source);
+}
+
 export class SceneDepthCopyPass extends BaseRenderPass {
   constructor(
     private readonly input: RenderTarget,
@@ -237,7 +246,8 @@ export class SceneDepthCopyPass extends BaseRenderPass {
       const { sourceDepth, variant, reversed } = validateTargets(device, this.input, this.copy);
       if (!device.getRenderTarget) throw new RenderDeviceError("Scene depth copy requires target state restoration", "SCENE_DEPTH_COPY_STATE_UNAVAILABLE");
       if (device.kind === "webgpu" && !device.drawChecked) throw new RenderDeviceError("WebGPU scene depth copy requires checked draw submission", "SCENE_DEPTH_COPY_SUBMISSION_UNAVAILABLE");
-      const previous = device.getRenderTarget();
+      const previous = device.getRenderTarget(), depthWrites = depthWritesOf(this.input);
+      copied.delete(this.copy);
       const cached = drawResources(device, variant);
       const uniforms = new Map<string, UniformValue>([["u_depth", new TextureBinding({ name: "u_depth", texture: sourceDepth, sampler: DEPTH_TEXTURE_SAMPLER, required: true })]]);
       if (variant === "resolve4x") uniforms.set("u_reversedDepth", reversed ? 1 : 0);
@@ -251,6 +261,7 @@ export class SceneDepthCopyPass extends BaseRenderPass {
         device.setRenderTarget(this.copy);
         if (device.kind === "webgpu") device.drawChecked!(command);
         else device.draw(command);
+        if (depthWrites !== undefined) copied.set(this.copy, { source: this.input, depthWrites });
       } finally {
         device.setRenderTarget(previous);
       }

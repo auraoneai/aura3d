@@ -26,7 +26,7 @@
 import { invertMat4, multiplyMat4, type Mat4 } from "@aura3d/scene";
 import { ALPHA_HASH_GLSL } from "../program/alphaHash";
 import { batchMembersFor } from "../batching/BatchMembers";
-import { ForwardPass, renderStateForDepthConvention, resolveDrawRange, type RenderItem } from "../ForwardPass";
+import { ForwardPass, renderItemHasNegativeHandedness, renderStateForDepthConvention, resolveDrawRange, type RenderItem } from "../ForwardPass";
 import { Geometry } from "../Geometry";
 import { IndexBuffer } from "../IndexBuffer";
 import { objectMotionRigidStages, objectMotionStages } from "../webgpu/ObjectMotion";
@@ -35,7 +35,7 @@ import { DEFAULT_RENDER_STATE, Material } from "../Material";
 import { MaterialInstance } from "../MaterialInstance";
 import { withStandardDeviceDepth } from "./FrameDepthConvention";
 import { motionCoverage, motionCoverageBindings, motionCoverageCode, type MotionCoverage } from "./MotionCoverage";
-import { RenderDeviceError, type InstanceVertexAttribute, type RenderBuffer, type RenderDevice, type RenderTarget, type UniformValue } from "../RenderDevice";
+import { RenderDeviceError, type InstanceVertexAttribute, type RenderBuffer, type RenderCommandState, type RenderDevice, type RenderTarget, type UniformValue } from "../RenderDevice";
 import type { ShaderLibrary, ShaderSourcePair } from "../ShaderLibraryCore";
 import { Sampler } from "../Sampler";
 import { Texture } from "../Texture";
@@ -732,18 +732,20 @@ function rigidUniforms(block: Float32Array, instanced: boolean): Map<string, Uni
   ]);
 }
 
-/** Own motion (pixels a frame) below which motion blur cannot show a surface apart from one that stands still. */
+/** Own motion (pixels of blur) below which motion blur cannot show a surface apart from one that stands still. */
 const SETTLED_PIXELS = 0.5;
 const settled = [new Float64Array(16), new Float64Array(16), new Float64Array(16)] as const;
 
 /**
  * True when a moved rigid draw need not write velocity for motion blur: every corner of its box stays within
  * `SETTLED_PIXELS` of where the camera alone would have put it last frame (the scene-depth draw already gives that
- * motion), or the box is out of view. Temporal resolves need the exact value and never skip.
+ * motion), or the box is out of view. `shutter` is the part of a frame's motion the blur shows (at most all of it counts).
+ * Temporal resolves need the exact value and never skip.
  */
 export function settledForBlur(item: RenderItem, inputs: Pick<VelocityMotionInputs, "model" | "previousModel">,
-  camera: { readonly unjittered: Mat4; readonly previous: Mat4 }, width: number, height: number): boolean {
+  camera: { readonly unjittered: Mat4; readonly previous: Mat4 }, width: number, height: number, shutter = 1): boolean {
   if (item.instanceTransforms) return false;
+  const scale = 0.5 * Math.min(1, shutter);
   const { min, max } = item.geometry.bounds;
   const [now, rest, before] = settled, geometry = item.geometryMatrix;
   folded(camera.unjittered, inputs.model, geometry, now);
@@ -762,8 +764,8 @@ export function settledForBlur(item: RenderItem, inputs: Pick<VelocityMotionInpu
     const restW = at(rest, 3), beforeW = at(before, 3);
     // Written so that a corner behind the camera or a non-finite value keeps the draw.
     still = restW > 1e-4 && beforeW > 1e-4
-      && Math.abs(at(rest, 0) / restW - at(before, 0) / beforeW) * 0.5 * width <= SETTLED_PIXELS
-      && Math.abs(at(rest, 1) / restW - at(before, 1) / beforeW) * 0.5 * height <= SETTLED_PIXELS;
+      && Math.abs(at(rest, 0) / restW - at(before, 0) / beforeW) * scale * width <= SETTLED_PIXELS
+      && Math.abs(at(rest, 1) / restW - at(before, 1) / beforeW) * scale * height <= SETTLED_PIXELS;
   }
   return still || left === 8 || right === 8 || below === 8 || above === 8;
 }
@@ -772,7 +774,15 @@ interface RigidPrograms { readonly modules: Map<RigidMotionInstances, ShaderModu
 const rigidPrograms = new WeakMap<RenderDevice, RigidPrograms>();
 
 /** Depth state of the rigid draws: over the drawn scene, its own draw of the surface is already in the depth buffer, from another vertex program. */
-const rigidState = (overScene: boolean) => ({ ...DEFAULT_RENDER_STATE, cullMode: "none" as const, ...(overScene ? { polygonOffset: { factor: -1, units: -4 } } : {}) });
+const rigidState = (overScene: boolean, cullMode: "none" | "front" | "back") => ({ ...DEFAULT_RENDER_STATE, cullMode, ...(overScene ? { polygonOffset: { factor: -1, units: -4 } } : {}) });
+
+/** The faces the scene's own draw of a surface leaves out are never the visible ones. Instances may mirror one by one, so they draw both. */
+export function rigidMotionCull(item: RenderItem): "none" | "front" | "back" {
+  const base = item.material instanceof MaterialInstance ? item.material.baseMaterial : item.material;
+  const side = item.instanceTransforms ? "none" : base?.renderState.cullMode ?? "none";
+  if (side === "none" || renderItemHasNegativeHandedness(item, true) === (base?.renderState.frontFace === "cw")) return side;
+  return side === "back" ? "front" : "back";
+}
 
 const RIGID_MOTION_PROGRAM = { label: "object-motion-velocity", stages: objectMotionRigidStages };
 
@@ -780,16 +790,19 @@ const RIGID_MOTION_PROGRAM = { label: "object-motion-velocity", stages: objectMo
 function drawRigidDirect(device: RenderDevice, target: RenderTarget, draws: readonly RigidMotionDraw[], overScene: boolean, palettes: ObjectMotionPalettes): readonly RigidMotionDraw[] {
   if (draws.length === 0 || !directRigidDrawsAvailable(device, target)) return draws;
   const direct: DirectRigidDraw[] = [], rest: RigidMotionDraw[] = [], uniforms = new Float32Array(draws.length * RIGID_DRAW_FLOATS);
+  const convention = device.getDepthConvention?.(), states: RenderCommandState[] = [];
+  const bySide = { none: rigidState(overScene, "none"), front: rigidState(overScene, "front"), back: rigidState(overScene, "back") };
   for (const draw of draws) {
     const { item, instances, before, block, key } = draw, now = item.instanceTransforms;
     if (!directRigidGeometry(item.geometry)) { rest.push(draw); continue; }
     const range = resolveDrawRange(item.geometry, item.drawRange);
     if (range.count === 0) continue;
     uniforms.set(block, direct.length * RIGID_DRAW_FLOATS);
+    states.push(renderStateForDepthConvention(bySide[rigidMotionCull(item)], convention));
     direct.push({ geometry: item.geometry, range, instances, instanceCount: now ? now.length / 16 : 1,
       ...(!now ? {} : before ? { moving: [now, before] as const } : { resting: palettes.instances(device, key, now, undefined)[0] }) });
   }
-  if (direct.length > 0) encodeRigidDraws(device, target, RIGID_MOTION_PROGRAM, direct, uniforms, renderStateForDepthConvention(rigidState(overScene), device.getDepthConvention?.()));
+  if (direct.length > 0) encodeRigidDraws(device, target, RIGID_MOTION_PROGRAM, direct, uniforms, states);
   return rest;
 }
 
@@ -812,14 +825,14 @@ function drawRigidMotion(device: RenderDevice, target: RenderTarget, all: readon
         programs.modules.set(instances, module = new ShaderModule({ ...source, label: source.name }));
       }
       const shader = module.compile(device);
-      const key = `${convention?.mode ?? "standard"}:${overScene}:${instances}`;
+      const cull = rigidMotionCull(item), key = `${convention?.mode ?? "standard"}:${overScene}:${instances}:${cull}`;
       const vertexFormat = geometry.vertexBuffer.format;
       let byState = programs.pipelines.get(vertexFormat);
       if (!byState) programs.pipelines.set(vertexFormat, byState = new Map());
       let pipeline = byState.get(key);
       if (!pipeline || pipeline.shader !== shader) {
         byState.set(key, pipeline = new RenderPipeline({ label: RIGID_SHADER_NAME, shader, vertexFormat, topology: "triangles", requiredAttributes: ["a_position"],
-          renderState: renderStateForDepthConvention(rigidState(overScene), convention) }));
+          renderState: renderStateForDepthConvention(rigidState(overScene, cull), convention) }));
       }
       const instanceCount = item.instanceTransforms ? item.instanceTransforms.length / 16 : 1;
       const buffers = item.instanceTransforms && palettes.instances(device, object, item.instanceTransforms, before);
@@ -963,7 +976,7 @@ function backgroundGeometryForDevice(device: RenderDevice): Geometry {
  * draws that would only mark it, and those of rigid objects too slow for the blur to show (`settledForBlur`).
  */
 export function renderObjectMotion(device: RenderDevice, library: ShaderLibrary, velocity: RenderTarget, reactive: RenderTarget,
-  prepared: readonly RenderItem[], frame: ObjectMotionFrame, width: number, height: number, palettes?: ObjectMotionPalettes, sceneDepth?: ObjectMotionSceneDepth, reactiveRead = true): ObjectMotionResult {
+  prepared: readonly RenderItem[], frame: ObjectMotionFrame, width: number, height: number, palettes?: ObjectMotionPalettes, sceneDepth?: ObjectMotionSceneDepth, reactiveRead = true, shutter = 1): ObjectMotionResult {
   const unsupported = new Set<string>();
   const materials: Material[] = [];
   const transient: Geometry[] = [];
@@ -992,7 +1005,7 @@ export function renderObjectMotion(device: RenderDevice, library: ShaderLibrary,
       const transparent = blended(item) || Boolean(item.writesReactive) || item.geometry.topology !== "triangles";
       if (transparent ? !reactiveRead : sceneDepth && unmoved(item, inputs)) continue;
       if (!transparent && rigidMotion(item, inputs)) {
-        if (!reactiveRead && sceneDepth && settledForBlur(item, inputs, camera, width, height)) continue;
+        if (!reactiveRead && sceneDepth && settledForBlur(item, inputs, camera, width, height, shutter)) continue;
         const block = rigidBlock(item, inputs, camera), now = item.instanceTransforms;
         if (!now) { rigid.push({ item, block, instances: "none", key: inputs.objectKey }); continue; }
         const before = inputs.previousInstanceTransforms;

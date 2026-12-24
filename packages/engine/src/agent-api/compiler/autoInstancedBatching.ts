@@ -299,7 +299,8 @@ export function coalesceStaticPrimitiveRenderItems(
   }
   if (source.staticBatching === false || impl.batchSceneClipping) return items as RenderItem[];
   if (impl.mountCtx && !impl.mountCtx.flags.on("A3D_QR_CORE_GENERATOR")) return items as RenderItem[];
-  if (impl.liveNodes?.some((n) => n.kind === "effect" && (n.effect === "motion-blur" || (n.effect === "anti-alias" && n.mode === "taa")))) {
+  // Motion blur alone reads velocity after the scene is drawn: what stands still, a batch included, takes it from the depth.
+  if (impl.liveNodes?.some((n) => n.kind === "effect" && n.effect === "anti-alias" && n.mode === "taa")) {
     return items as RenderItem[];
   }
 

@@ -1024,6 +1024,15 @@ export function blurAloneReadsVelocity(postprocess: RendererPostProcessOptions, 
   return !postReadsMotion(postprocess, ["reactive", "velocity", "previousDepth"], postScopeId) && !postprocess.temporal?.expectedPreviousDepth;
 }
 
+/** The part of one frame's motion that motion blur shows, as its stage scales velocity; undefined when something else reads the velocity too. */
+export function motionBlurShutter(postprocess: RendererPostProcessOptions, frameTime: number, postScopeId?: object): number | undefined {
+  if (!blurAloneReadsVelocity(postprocess, postScopeId)) return undefined;
+  const authored = (postprocess.pipeline as { readonly motionBlur?: { readonly shutter?: number; readonly timeScale?: number } } | undefined)?.motionBlur;
+  const legacy = postprocess.motionBlur as { readonly scale?: number } | undefined;
+  const shutter = (authored ? (authored.shutter ?? 0.5) * (authored.timeScale ?? 1) : legacy?.scale ?? 1) * ((1 / 60) / Math.max(frameTime, 1e-4));
+  return Number.isFinite(shutter) ? Math.abs(shutter) : undefined;
+}
+
 function postReadsMotion(postprocess: RendererPostProcessOptions, inputs: readonly string[], postScopeId: object | undefined): boolean {
   if (postprocess.taa) return true;
   const { customPasses } = (postprocess.pipeline ?? {}) as { readonly customPasses?: readonly PostPassDescriptor[] };

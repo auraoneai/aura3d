@@ -24,11 +24,11 @@ import { VertexFormat } from "../../../packages/rendering/src/VertexFormat";
 import { IndexBuffer } from "../../../packages/rendering/src/IndexBuffer";
 import { MockRenderDevice, type RenderTarget } from "../../../packages/rendering/src/RenderDevice";
 import { ShaderLibrary } from "../../../packages/rendering/src/ShaderLibraryCore";
-import { blurAloneReadsVelocity, postReadsReactive } from "../../../packages/rendering/src/renderer/PostprocessExecution";
+import { blurAloneReadsVelocity, motionBlurShutter, postReadsReactive } from "../../../packages/rendering/src/renderer/PostprocessExecution";
 import { TemporalHistory } from "../../../packages/rendering/src/TemporalHistory";
 import { setRendererQrFlags } from "../../../packages/rendering/src/renderer/FrameGraph";
 import { VelocityHistory } from "../../../packages/rendering/src/forward/Velocity";
-import { ObjectMotionPalettes, OBJECT_MOTION_SHADER, objectMotionPointQuads, objectMotionRigidShader, objectMotionShader, renderObjectMotion, settledForBlur, type ObjectMotionFeatures } from "../../../packages/rendering/src/renderer/ObjectMotionPass";
+import { ObjectMotionPalettes, OBJECT_MOTION_SHADER, objectMotionPointQuads, objectMotionRigidShader, objectMotionShader, renderObjectMotion, rigidMotionCull, settledForBlur, type ObjectMotionFeatures } from "../../../packages/rendering/src/renderer/ObjectMotionPass";
 import { WebGPUDevice, type WebGPUDeviceLike } from "../../../packages/rendering/src/WebGPUDevice";
 import { TAA_RESOLVE_GLSL } from "../../../packages/rendering/src/post/shaders/taa.glsl";
 import { MB_TILE_MAX_GLSL, MB_NEIGHBOR_GLSL, MB_RECONSTRUCT_GLSL } from "../../../packages/rendering/src/post/shaders/motionBlur.glsl";
@@ -253,9 +253,27 @@ describe("row 21: per-object velocity for every geometry kind", () => {
     // Fast, but entirely outside the view; and behind the camera's near side it is kept while any part can show.
     expect(settled(translate(60, 0, 0), translate(59, 0, 0))).toBe(true);
     expect(settled(translate(0, 0, 5), translate(0.1, 0, 5))).toBe(false);
+    // A short shutter shows a part of the motion: 1.8 pixels a frame at 0.12 is 0.2 pixels of blur, at 0.5 it is 0.9.
+    const shown = (shutter: number) => settledForBlur({ geometry, modelMatrix: translate(0.01, 0, 0) } as never, { model: translate(0.01, 0, 0), previousModel: translate(0, 0, 0) }, camera, 1000, 1000, shutter);
+    expect([0, 0.12, 0.5, 1, 4].map(shown)).toEqual([true, true, false, false, false]);
     // Instances have no single box.
     expect(settledForBlur({ geometry, instanceTransforms: translate(0, 0, 0) } as never, { model: translate(0, 0, 0), previousModel: translate(0, 0, 0) }, camera, 1000, 1000)).toBe(false);
     geometry.dispose();
+  });
+
+  it("draws the faces the scene draws: mirrored models swap them, instances draw both", () => {
+    const item = (cullMode: "none" | "front" | "back", scale = 1, extra: object = {}) =>
+      rigidMotionCull({ material: new Material({ shaderKey: "x", renderState: { cullMode } }), modelMatrix: [scale, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], ...extra } as never);
+    expect([item("back"), item("front"), item("none")]).toEqual(["back", "front", "none"]);
+    expect([item("back", -1), item("front", -1), item("none", -1)]).toEqual(["front", "back", "none"]);
+    expect(item("back", 1, { instanceTransforms: new Float32Array(16) })).toBe("none");
+  });
+
+  it("motion blur's shutter is scaled as its stage scales velocity, and unknown while anything else reads the velocity", () => {
+    expect(motionBlurShutter({ pipeline: { motionBlur: { shutter: 0.12 } }, motionBlur: { scale: 9 } } as never, 1 / 120)).toBeCloseTo(0.24, 6);
+    expect(motionBlurShutter({ pipeline: { motionBlur: { timeScale: 0.5 } } } as never, 1 / 60)).toBeCloseTo(0.25, 6);
+    expect(motionBlurShutter({ motionBlur: { scale: 0.3 } } as never, 1 / 60)).toBeCloseTo(0.3, 6);
+    expect(motionBlurShutter({ taa: {}, motionBlur: { scale: 0.3 } } as never, 1 / 60)).toBeUndefined();
   });
 
   it("only TAA and custom passes with a reactive input read the reactive surface", () => {
@@ -356,6 +374,14 @@ describe("row 21: per-object velocity for every geometry kind", () => {
       expect(depth, kind).toBe(kind === "webgpu" ? copy.depthTexture : scene.depthTexture);
       expect(depth, kind).toBeDefined();
       expect(resolves, kind).toHaveLength(kind === "webgpu" ? 1 : 0);
+      if (kind === "webgpu") {
+        // A target that counts its depth writes (the WebGPU device's) is resolved again only after one.
+        const count = (): number => { motionSceneDepth(device, scene, velocity, () => copy); return device.drawCommands.filter(command => command.label === "prd01-scene-depth-resolve").length; };
+        Object.assign(scene, { depthWrites: 3 });
+        expect([count(), count()]).toEqual([2, 2]);
+        Object.assign(scene, { depthWrites: 4 });
+        expect([count(), count()]).toEqual([3, 3]);
+      }
       device.endFrame(); device.dispose();
     }
   });
