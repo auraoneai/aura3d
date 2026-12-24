@@ -24,6 +24,15 @@ const REVIEWER = "agent (owner-delegated, 2026-11-03)";
 // These exact lines are also checked against the live files to retire outdated records.
 export const parityRuntimeMarkers: readonly RuntimeEdgeAllowlistGroup[] = [
   {
+    file: "packages/assets/src/storage/BackblazeB2StorageAdapter.ts",
+    reason: "Signing a storage request needs WebCrypto; the adapter says so and stops when the runtime does not have it.",
+    expires: EXPIRES,
+    reviewer: "agent (source review, 2026-12-24)",
+    markers: [
+      "throw new Error(\"WebCrypto subtle API is unavailable for AWS SigV4 signing.\");"
+    ]
+  },
+  {
     file: "packages/assets/src/GLTFAnimationRuntime.ts",
     reason: "Camera pointer validation distinguishes non-scalar tracks, targets outside the scene and unknown bindings.",
     expires: EXPIRES,
