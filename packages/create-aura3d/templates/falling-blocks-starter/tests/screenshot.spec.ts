@@ -12,7 +12,7 @@ test("Aura3D falling blocks starter screenshot clears the look floor", async ({ 
   await page.goto("/");
   await expect.poll(() => page.locator("body").getAttribute("data-aura3d-ready"), { timeout: 150_000 }).toBe("true");
 
-  const floor = await assertTemplateLookFloor(page, { subject: { x: 0.15, y: 0.15, width: 0.7, height: 0.7 } });
+  const floor = await assertTemplateLookFloor(page, { subject: { x: 0.1, y: 0.11, width: 0.84, height: 0.79 } });
   const screenshot = await page.screenshot({ fullPage: false });
   mkdirSync(resolve("tests/reports"), { recursive: true });
   writeFileSync(resolve("tests/reports/screenshot.png"), screenshot);

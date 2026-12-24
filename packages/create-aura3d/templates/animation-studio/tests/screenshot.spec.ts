@@ -29,7 +29,7 @@ test("Aura3D animation studio screenshot clears the look floor", async ({ page }
     )
     .toBe("ready");
 
-  const floor = await assertTemplateLookFloor(page, { subject: { x: 0.15, y: 0.25, width: 0.7, height: 0.6 }, skipAppDiagnostics: true });
+  const floor = await assertTemplateLookFloor(page, { subject: { x: 0.15, y: 0.18, width: 0.68, height: 0.61 }, skipAppDiagnostics: true });
   const screenshot = await page.screenshot({ fullPage: false });
   mkdirSync(resolve("tests/reports"), { recursive: true });
   writeFileSync(resolve("tests/reports/screenshot.png"), screenshot);

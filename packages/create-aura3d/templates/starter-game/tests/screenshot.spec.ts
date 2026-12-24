@@ -12,7 +12,7 @@ test("Aura3D starter-game screenshot clears the look floor", async ({ page }) =>
   await page.goto("/");
   await expect.poll(() => page.locator("body").getAttribute("data-aura3d-ready"), { timeout: 150_000 }).toBe("true");
 
-  const floor = await assertTemplateLookFloor(page, { subject: { x: 0.25, y: 0.15, width: 0.5, height: 0.7 } });
+  const floor = await assertTemplateLookFloor(page, { subject: { x: 0.09, y: 0.04, width: 0.87, height: 0.63 } });
   const screenshot = await page.screenshot({ fullPage: false });
   mkdirSync(resolve("tests/reports"), { recursive: true });
   writeFileSync(resolve("tests/reports/screenshot.png"), screenshot);

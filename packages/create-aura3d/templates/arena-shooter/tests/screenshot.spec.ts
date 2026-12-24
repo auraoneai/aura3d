@@ -13,7 +13,7 @@ test("Aura3D arena shooter screenshot clears the look floor", async ({ page }) =
   await page.waitForFunction(() => Boolean((window as unknown as { __AURA3D_ARENA_SHOOTER__?: unknown }).__AURA3D_ARENA_SHOOTER__));
   const hud = page.locator("#hud .hud__panel--status");
   await expect(hud).toContainText("Arena Shooter");
-  const floor = await assertTemplateLookFloor(page, { subject: { x: 0.1, y: 0.2, width: 0.8, height: 0.7 } });
+  const floor = await assertTemplateLookFloor(page, { subject: { x: 0.09, y: 0.04, width: 0.83, height: 0.73 } });
   const screenshot = await page.screenshot({ fullPage: false });
   mkdirSync(resolve("tests/reports"), { recursive: true });
   writeFileSync(resolve("tests/reports/screenshot.png"), screenshot);
