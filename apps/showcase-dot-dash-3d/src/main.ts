@@ -121,6 +121,7 @@ const g = createGame({
     ready: { punch: { fovDeg: 1.4, ms: 240 }, flash: { color: "#ffffff", peak: 0.1, ms: 220 } }
   },
   qualityRebuild: { flags: ["game", "materials"] },
+  warmUp: () => warmUpBoard(),
   // `?worker=1` (lab, default off): render in a worker; the game loop stays on the main thread. Fallback kept.
   ...(({ worker }) => (worker ? { worker } : {}))(labAppOptions(readLabFlags(), createWorkerRendererWorker)),
   evidence: {
@@ -385,8 +386,8 @@ app.onRenderTermination?.(({ state }) => {
   void g.dispose();
 });
 
-// `g.start()` above enters play at the first complete frame. The warm-up only needs the renderer, so it does not wait for that.
-void loading.track(app.ready(), 1, "Starting").then(async () => {
+/** The game's `warmUp`: play, the end of the loading box and the page's ready flag wait for it. */
+async function warmUpBoard(): Promise<void> {
   if (disposed) return;
   // Idol wow pass: the courier, hunter and pylon GLBs (about 27 MB, all mounted at boot; hunters parked off-board)
   // stream in after the mount, so their texture upgrades and new program variants used to compile in the first seconds
@@ -419,7 +420,7 @@ void loading.track(app.ready(), 1, "Starting").then(async () => {
   if (!vfxRegistered) vfxRegistered = safeRegister(vfxPrefs);
   syncVisuals(0);
   tickUI();
-}).catch(() => { /* mount error handled by engine */ });
+}
 
 let frames = 0;
 let lastMode = st.mode;

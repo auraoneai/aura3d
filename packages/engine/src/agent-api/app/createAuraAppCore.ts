@@ -2591,7 +2591,9 @@ export function createAuraAppWithPhysicsWorldAccess(
           // 6.0: the page-level route marker (`data-aura3d-ready`, `__AURA3D_ROUTE_READY__`) means "a complete frame is
           // on screen", not "mount finished". The frame loop settles first-frame only after a frame with no pending
           // draws, so a cold shader cache no longer publishes ready over a black canvas.
-          void readiness.firstFrame.promise.then((outcome) => {
+          const hold = options.routeReadyAfter;
+          const complete: Promise<AuraReadyOutcome> = readiness.firstFrame.promise;
+          void (hold ? complete.then<AuraReadyOutcome>((outcome) => outcome.state === "ready" ? hold.then(() => outcome, () => outcome) : outcome) : complete).then((outcome) => {
             if (disposed || mountReadiness !== readiness || currentMountFailure || reportedFailureRevision === revision) return;
             if (outcome.state === "ready") markRouteReady(snapshot, diagnosticsState);
             else if (outcome.state === "failed") markRouteError(snapshot, diagnosticsState);

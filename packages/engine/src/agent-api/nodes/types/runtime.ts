@@ -939,6 +939,11 @@ export interface AuraCreateAppOptions {
    * when the last publishing app is disposed.
    */
   readonly routeState?: boolean;
+  /**
+   * The page marker (`data-aura3d-ready`, `window.__AURA3D_ROUTE_READY__`) normally turns ready at the first complete
+   * frame. With this promise it also waits until the promise settles. `createGame({ warmUp })` sets it for you.
+   */
+  readonly routeReadyAfter?: Promise<unknown>;
   // C-38 additions (PR 0a, all optional)
   readonly pixelRatio?: number | { readonly max?: number; readonly min?: number };
   /** `flags`: a flag list, `"all"` / `"none"`, or the record form (`{ A3D_QR_POST: true }`); see `resolveQrFlags`. */

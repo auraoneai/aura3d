@@ -34,12 +34,14 @@ const bindings: GameImplementationBindings = {
  * The real game/session are exercised with a deterministic app/runtime seam.
  * A blank submitted frame and a frame with a draw are deliberately distinct.
  */
-function makeGame(backend: Backend = "webgl2") {
+function makeGame(backend: Backend = "webgl2", extra: { warmUp?: (game: unknown, context: { signal: AbortSignal }) => unknown } = {}) {
   let revision = 1;
   let disposed = false;
   let lost = false;
   let loseDuringSubscribe = false;
   let drawCalls = 0;
+  let pending = 0;
+  let appOptions: { routeReadyAfter?: Promise<unknown>; warmUp?: unknown } = {};
   let strictReadyFailure: Error | undefined;
   let renderer: ReadyOutcome = { state: "ready", stage: "renderer", backend: backend === "webgpu" ? "webgpu" : "webgl2" };
   let firstFrame = deferred<ReadyOutcome>();
@@ -141,7 +143,7 @@ function makeGame(backend: Backend = "webgl2") {
     get backend() { return backend; },
     nodes: { get: () => undefined },
     camera: {},
-    diagnostics: () => ({ drawCalls }),
+    diagnostics: () => ({ drawCalls, renderer: { pendingProgramDraws: { count: pending } } }),
     ready: async () => { if (strictReadyFailure) throw strictReadyFailure; },
     readiness(options?: { readonly stage?: "renderer" | "first-frame"; readonly signal?: AbortSignal }) {
       if (disposed) return Promise.resolve({ state: "disposed" } as const);
@@ -166,7 +168,8 @@ function makeGame(backend: Backend = "webgl2") {
     disposeAsync: async () => {}
   };
   runtime.app = app;
-  const game = createGameImplWithGameApp(() => runtime as never, bindings, {
+  const game = createGameImplWithGameApp((_target, options) => { appOptions = options as typeof appOptions; return runtime as never; }, bindings, {
+    ...extra,
     id: "synthetic-ready", target: null, autoStart: false, scene: () => scene()
   });
 
@@ -182,6 +185,8 @@ function makeGame(backend: Backend = "webgl2") {
     },
     setStrictReadyFailure(error?: Error) { strictReadyFailure = error; },
     loseDuringSubscription() { loseDuringSubscribe = true; },
+    setPending(count: number) { pending = count; },
+    appOptions: () => appOptions,
     currentWaiters: () => waiters.size,
     currentListeners: () => lossListeners.size + terminationListeners.size,
     expectOnlySessionListener() {
@@ -222,6 +227,65 @@ function makeGame(backend: Backend = "webgl2") {
 }
 
 describe("public game readiness failure and lifetime", () => {
+  it("holds play and the page marker until warmUp settles and two complete frames follow", async () => {
+    const work = deferred<void>();
+    const warmUp = vi.fn(() => work.promise);
+    const h = makeGame("webgpu", { warmUp });
+    const marker = vi.fn();
+    void h.appOptions().routeReadyAfter!.then(marker);
+    expect(h.appOptions().warmUp).toBeUndefined();
+    try {
+      h.game.start();
+      const ready = h.game.ready();
+      await flush();
+      expect(warmUp).toHaveBeenCalledTimes(1);
+      h.present(4); await flush(); // complete frames during the warm-up do not start play
+      expect(h.game.session.state).toBe("loading");
+      work.resolve(); await flush();
+      h.setPending(20); h.present(4); await flush();
+      h.setPending(0); h.present(4); await flush();
+      h.setPending(3); h.present(4); await flush();
+      h.setPending(0); h.present(4); await flush();
+      expect(h.game.session.state).toBe("loading");
+      expect(marker).not.toHaveBeenCalled();
+      h.present(4); await flush();
+      await ready;
+      expect(h.game.session.state).toBe("playing");
+      expect(marker).toHaveBeenCalledTimes(1);
+    } finally { await h.game.dispose(); }
+  });
+
+  it("starts play after a failed warmUp, and aborts one that disposal interrupts", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const failed = makeGame("webgl2", { warmUp: () => { throw new Error("no texture"); } });
+    let signal: AbortSignal | undefined;
+    const disposed = makeGame("webgl2", { warmUp: (_game, context) => { signal = context.signal; return new Promise(() => undefined); } });
+    try {
+      const ready = failed.game.ready();
+      await flush(); failed.present(2); await flush(); failed.present(2); await flush();
+      await ready;
+      expect(failed.game.session.state).toBe("playing");
+      expect(warn).toHaveBeenCalledTimes(1);
+      const pending = disposed.game.ready();
+      const rejected = expect(pending).rejects.toBeDefined();
+      await flush();
+      await disposed.game.dispose();
+      await rejected;
+      expect(signal!.aborted).toBe(true);
+    } finally { warn.mockRestore(); await failed.game.dispose(); }
+  });
+
+  it("changes nothing without warmUp: play starts at the first drawn frame and the page marker is not held", async () => {
+    const h = makeGame("webgpu");
+    try {
+      expect("routeReadyAfter" in h.appOptions()).toBe(false);
+      const ready = h.game.ready();
+      await flush(); h.setPending(20); h.present(1); await flush();
+      await ready;
+      expect(h.game.session.state).toBe("playing");
+    } finally { await h.game.dispose(); }
+  });
+
   it("rejects a non-strict GPU mount failure instead of waiting for a frame", async () => {
     const h = makeGame();
     h.setRenderer({ state: "failed", code: "mount-failed", message: "Synthetic mount failure" });
