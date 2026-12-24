@@ -119,7 +119,7 @@ describe("6.0.0 gate: cascade, fog and environment uniforms patch in place", () 
     const next = new Map(uniforms);
     set(next, 2);
     const differing = diffUniformSnapshot(snapshot!, next, 24) as number[];
-    expect(differing.length).toBe(13);
+    expect(differing.length).toBe(17);
     const bytes = before.slice();
     for (const index of differing) {
       const { name, length } = uniformSnapshotEntry(snapshot!, index);
