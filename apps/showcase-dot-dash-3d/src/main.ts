@@ -385,7 +385,8 @@ app.onRenderTermination?.(({ state }) => {
   void g.dispose();
 });
 
-void loading.track(g.ready(), 1, "Starting").then(async () => {
+// `g.start()` above enters play at the first complete frame. The warm-up only needs the renderer, so it does not wait for that.
+void loading.track(app.ready(), 1, "Starting").then(async () => {
   if (disposed) return;
   // Idol wow pass: the courier, hunter and pylon GLBs (about 27 MB, all mounted at boot; hunters parked off-board)
   // stream in after the mount, so their texture upgrades and new program variants used to compile in the first seconds
@@ -416,7 +417,6 @@ void loading.track(g.ready(), 1, "Starting").then(async () => {
   // A2: backend selection + readiness report for diagnostics and capture tools (read-only).
   void publishBackendReport(app as Parameters<typeof publishBackendReport>[0], ((window as unknown as Record<string, unknown>).__AURA3D_DOT_DASH_BACKEND__ = {}) as Record<string, unknown>).catch(() => { /* optional */ });
   if (!vfxRegistered) vfxRegistered = safeRegister(vfxPrefs);
-  document.body.dataset.aura3dReady = "true";
   syncVisuals(0);
   tickUI();
 }).catch(() => { /* mount error handled by engine */ });
