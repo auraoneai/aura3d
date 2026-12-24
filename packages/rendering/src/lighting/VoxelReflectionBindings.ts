@@ -77,6 +77,9 @@ export function stampVoxelReflection(item: RenderItem, frame: AdvancedLightingFr
   return { ...item, [VOXEL_REFLECTION_BINDING]: packet } as Tagged;
 }
 
+/** True when the item carries a voxel reflection packet, current or not. @internal */
+export function hasVoxelReflectionBinding(item: RenderItem): boolean { return (item as Tagged)[VOXEL_REFLECTION_BINDING] !== undefined; }
+
 /** The draw's voxel reflection uniforms for this frame, or null. */
 export function voxelReflectionItemBinding(item: RenderItem, frame?: Pick<AdvancedLightingFrame, "device" | "frameIndex">): Readonly<Record<string, UniformValue>> | null {
   const packet = (item as Tagged)[VOXEL_REFLECTION_BINDING];

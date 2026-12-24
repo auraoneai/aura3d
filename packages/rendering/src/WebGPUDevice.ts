@@ -1,3 +1,4 @@
+import { registerNativeDrawAccess } from "./webgpu/NativeDrawAccess";
 import { timedPass } from "./webgpu/PassTimestamps";
 import { borrowsTaaResult, withBorrowedTaaResult } from "./renderer/callOptions";
 import { installWebGPUDebugAids, type WebGPUDebugAids, type WebGPUDebugAidsOptions, type WebGPUDebugNativeDevice } from "./webgpu/DebugAids";
@@ -3356,6 +3357,14 @@ export class WebGPUDevice implements RenderDevice {
     return configuration ? configuration.alphaMode ?? "opaque" : this.options.presentationAlphaMode === "premultiplied" ? "premultiplied" : "opaque";
   }
 
+  #presentationAlpha: { readonly epoch: number; readonly mode: "opaque" | "premultiplied" | undefined } | undefined;
+  /** `getPresentationAlphaMode` for the draws of one frame: the canvas is asked once, not for every lit draw. */
+  #framePresentationAlphaMode(): "opaque" | "premultiplied" | undefined {
+    if (!this.frameActive) return this.getPresentationAlphaMode();
+    if (this.#presentationAlpha?.epoch !== this.nativeFrameEpoch) this.#presentationAlpha = { epoch: this.nativeFrameEpoch, mode: this.getPresentationAlphaMode() };
+    return this.#presentationAlpha.mode;
+  }
+
   get outputColorSpace(): "srgb" | "display-p3" {
     if (this.canvasContext) this.assertActiveCanvasColor();
     return this.activeColorSpace;
@@ -3525,6 +3534,8 @@ export class WebGPUDevice implements RenderDevice {
     this.#multiPassBatchingEnabled = Boolean(options.nativeMultiPassBatching) && this.#drawBatchingEnabled;
     // Any other submission must reach the queue after the draws already recorded in an open batch.
     this.resourceInterop.beforeSubmit = () => { if (!this.#drawBatchRecording) this.flushDrawBatch(); };
+    if (this.#drawBatchingEnabled) registerNativeDrawAccess(this, { device, handle: (buffer) => nativeBufferHandle(this.requireBuffer(buffer)),
+      counted: (draws) => { this.drawCalls += draws; this.nativeDrawSubmissions += draws; } });
     // A compare/clear change alone is not reversed-depth support: the shadow,
     // shader and post paths must all use the same encoding first.
     this.#depthConvention = negotiateDepthConvention({ mode: options.depthMode, allowFallback: options.allowDepthFallback }, { clipRange: "zero-to-one", reversed: true, logarithmic: false });
@@ -11212,7 +11223,7 @@ export class WebGPUDevice implements RenderDevice {
       : [this.presentationFormat];
     const targetFormat = targetFormats[0]!;
     if (shader.generatedPbr) {
-      const alpha = this.getPresentationAlphaMode();
+      const alpha = this.#framePresentationAlphaMode();
       validateGeneratedPbrTarget(shader.generatedPbr, targetFormat, alpha !== undefined && alpha !== "opaque");
     }
     if (shader.generatedUnlit?.requiresFloatColorAttachment &&
@@ -13056,8 +13067,7 @@ fn fs_mipmap_blit(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
     const targetOwner = getRenderTargetTextureOwner(texture);
     if (!targetOwner) return null;
     if (targetOwner !== this) throw new RenderDeviceError("Render-target texture belongs to another device", "FOREIGN_RESOURCE", { label: texture.label });
-    const target = [...this.renderTargets].find((candidate) => !candidate.disposed &&
-      (candidate.nativeColorFor(texture) !== undefined || candidate.depthTexture === texture || candidate.multisampledDepthTexture === texture));
+    const target = this.renderTargetOwning(texture);
     const native = target?.nativeColorFor(texture) ?? target?.nativeDepthTexture;
     if (!target || !native) throw new RenderDeviceError("Render-target texture is unavailable", "WEBGPU_TEXTURE_UNAVAILABLE", { label: texture.label });
     if (singleSampleDepth && texture.format === "depth24" && (target.depthTexture !== texture || target.sampleCount !== 1)) {
@@ -13265,7 +13275,7 @@ fn fs_mipmap_blit(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
     const targetOwner = getRenderTargetTextureOwner(texture);
     if (targetOwner && targetOwner !== this) throw new RenderDeviceError("Render-target texture belongs to another device", "FOREIGN_RESOURCE", { label: texture.label });
     if (targetOwner) {
-      const target = [...this.renderTargets].find((candidate) => !candidate.disposed && (candidate.nativeColorFor(texture) !== undefined || candidate.depthTexture === texture || candidate.multisampledDepthTexture === texture));
+      const target = this.renderTargetOwning(texture);
       const native = target?.nativeColorFor(texture) ?? target?.nativeDepthTexture;
       if (!native) throw new RenderDeviceError("Render-target texture is unavailable", "WEBGPU_TEXTURE_UNAVAILABLE", { label: texture.label });
       if (target && texture.mipLevelCount > 1 && !target.mipsReady(texture)) throw new RenderDeviceError("Render-target mip chain has not been generated", "WEBGPU_RENDER_TARGET_MIPS_UNAVAILABLE", { label: texture.label });
@@ -13282,7 +13292,7 @@ fn fs_mipmap_blit(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
         throw new RenderDeviceError("Data mip texture exceeds the native device dimension limit", "WEBGPU_TEXTURE_LIMIT_EXCEEDED", { width: size[0], height: size[1] });
       }
     }
-    const layout = nativeTextureLayoutKey(texture, size);
+    const layout = nativeTextureLayoutKey(texture, size, dataMipPlan);
     let resource = this.nativeSampledTextures.get(texture);
     if (resource && (this.nativeSampledTextureLayouts.get(texture) !== layout ||
       (this.nativeBudgetedTextures.get(texture) !== texture && this.nativeSampledTextureRevisions.get(texture) !== texture.revision))) {
@@ -14686,10 +14696,10 @@ function nativeTextureExtent(texture: Texture): readonly [number, number] {
   return [width, height];
 }
 
-function nativeTextureLayoutKey(texture: Texture, size: readonly [number, number]): string {
+function nativeTextureLayoutKey(texture: Texture, size: readonly [number, number], dataMips: ReturnType<typeof planNativeDataMipmaps>): string {
   // GPU texture storage is immutable. Reallocate if a live source changes
   // size, its transfer function changes, or the allocated mip count changes.
-  return JSON.stringify([size[0], size[1], texture.colorSpace, texture.source ? texture.generateMipmaps : (planNativeDataMipmaps(texture)?.mipLevelCount ?? texture.mipLevelCount)]);
+  return `${size[0]}:${size[1]}:${texture.colorSpace}:${texture.source ? texture.generateMipmaps : dataMips?.mipLevelCount ?? texture.mipLevelCount}`;
 }
 
 function nativeSampledResidentBytes(texture: Texture, size: readonly [number, number]): number {

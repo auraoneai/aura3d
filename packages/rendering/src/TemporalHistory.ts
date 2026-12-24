@@ -205,6 +205,10 @@ interface TemporalItemSnapshot {
   readonly previousJointTexture: RenderItem["previousJointTexture"];
   readonly reactive: boolean;
 }
+/** A detached copy of a matrix or weight list. */
+function copyNumbers(values: ArrayLike<number>): readonly number[] {
+  return values instanceof Float32Array ? values.slice() as unknown as readonly number[] : Array.from(values);
+}
 const bitViews = new WeakMap<object, Int32Array>();
 /** Length and content hash of a large matrix array; the snapshot only answers whether a repeated frame changed it. */
 function digest(values: ArrayLike<number>): readonly number[] {
@@ -221,18 +225,18 @@ function snapshotItems(items: readonly RenderItem[]): TemporalItemSnapshot[] {
     if (typeof key === "number" && !Number.isFinite(key)) throw new RangeError("Temporal object ID must be finite");
     return {
       key, geometry: item.geometry, material: item.material,
-      model: item.modelMatrix ? Array.from(item.modelMatrix) : undefined,
-      geometryMatrix: item.geometryMatrix ? Array.from(item.geometryMatrix) : undefined,
-      mvp: item.modelViewProjectionMatrix ? Array.from(item.modelViewProjectionMatrix) : undefined,
+      model: item.modelMatrix ? copyNumbers(item.modelMatrix) : undefined,
+      geometryMatrix: item.geometryMatrix ? copyNumbers(item.geometryMatrix) : undefined,
+      mvp: item.modelViewProjectionMatrix ? copyNumbers(item.modelViewProjectionMatrix) : undefined,
       instances: item.instanceTransforms ? digest(item.instanceTransforms) : undefined,
-      morphWeights: item.morphWeights ? Array.from(item.morphWeights) : undefined,
+      morphWeights: item.morphWeights ? copyNumbers(item.morphWeights) : undefined,
       morphTargets: item.morphTargets ? Array.from(item.morphTargets) : undefined,
       skinning: item.skinning,
       jointMatrices: item.skinning ? digest(item.skinning.matrices) : undefined,
       jointCount: item.skinning?.jointCount, extraInfluences: item.skinning?.extraInfluences,
-      previousModel: item.previousModelMatrix ? Array.from(item.previousModelMatrix) : undefined,
+      previousModel: item.previousModelMatrix ? copyNumbers(item.previousModelMatrix) : undefined,
       previousInstances: item.previousInstanceTransforms ? digest(item.previousInstanceTransforms) : undefined,
-      previousMorphWeights: item.previousMorphWeights ? Array.from(item.previousMorphWeights) : undefined,
+      previousMorphWeights: item.previousMorphWeights ? copyNumbers(item.previousMorphWeights) : undefined,
       previousJointTexture: item.previousJointTexture, reactive: Boolean(item.writesReactive)
     };
   });
@@ -1827,6 +1831,10 @@ export class TemporalHistory {
     // motion pass writes the exact value when both projections are known.
     const exactOwnedDepth = ownedMotion && cam.projection !== undefined && cam.previousProjection !== undefined;
     const unsupported = new Set<string>(options.expectedPreviousDepth === "velocity-alpha" || exactOwnedDepth ? [] : ["previous-depth-approximation"]);
+    const camera = Array.from(vp) as Mat4;
+    // Without jitter the view's own motion pass is the only reader of the prepared copies: the scene keeps drawing the
+    // caller's items, which the renderer recognizes from the frame before, and the copies need no projected matrix.
+    const motionOnly = ownedMotion && jitter[0] === 0 && jitter[1] === 0 && options.velocityMrtWritable !== true;
     const prepared = items.map(item => {
       const base = item.material instanceof MaterialInstance ? item.material.baseMaterial : item.material;
       // Camera-only velocity cannot represent deformation. The built-in MRT
@@ -1841,24 +1849,26 @@ export class TemporalHistory {
       if (rigidApproximation && item.morphTargets?.length) unsupported.add("morph-motion");
       if ((rigidApproximation || !mrtInstanceSlots) && item.instanceTransforms?.length) unsupported.add("instance-motion");
       if (!options.reactive && !ownedMotion && (item.writesReactive || base?.renderState.blend)) unsupported.add("transparent-reactive");
-      const unjittered = Float32Array.from(item.modelViewProjectionMatrix
-        ?? multiplyMat4(Array.from(vp) as Mat4, Array.from(item.modelMatrix ?? identityMat4()) as Mat4));
-      if (unjittered.length !== 16 || !unjittered.every(Number.isFinite)) throw new RenderDeviceError("Temporal transform must be finite mat4", "TEMPORAL_INVALID_MATRIX");
-      const current = new Float32Array(unjittered);
-      for (let col = 0; col < 4; col += 1) {
-        current[col * 4] = current[col * 4]! + jitter[0] * current[col * 4 + 3]!;
-        current[col * 4 + 1] = current[col * 4 + 1]! + jitter[1] * current[col * 4 + 3]!;
-      }
+      const given = item.modelViewProjectionMatrix;
+      const current = motionOnly ? given : new Float32Array(given ?? multiplyMat4(camera, (item.modelMatrix ?? identityMat4()) as unknown as Mat4));
+      let finite = current === undefined || current.length === 16;
+      for (let i = 0; current && finite && i < 16; i += 1) finite = Number.isFinite(Math.fround(current[i]!));
+      if (!finite) throw new RenderDeviceError("Temporal transform must be finite mat4", "TEMPORAL_INVALID_MATRIX");
       const velocityItem = base?.renderState.blend
         ? { ...item, temporalObjectKey: (item as KeyedItem).temporalObjectKey ?? item, writesReactive: true }
         : item;
-      const result = { ...state.velocity.prepareItem(velocityItem, options.velocityMrtWritable === true), modelViewProjectionMatrix: current };
+      const own = state.velocity.prepareItem(velocityItem, options.velocityMrtWritable === true);
+      if (motionOnly) return own;
+      const mvp = current as Float32Array;
+      for (let col = 0; col < 4; col += 1) {
+        mvp[col * 4] = mvp[col * 4]! + jitter[0] * mvp[col * 4 + 3]!;
+        mvp[col * 4 + 1] = mvp[col * 4 + 1]! + jitter[1] * mvp[col * 4 + 3]!;
+      }
+      const result = { ...own, modelViewProjectionMatrix: mvp };
       transferPackedLoopMember(item, result);
       return result;
     });
-    // Without jitter the view's own motion pass is the only reader of the prepared copies: the scene keeps drawing the
-    // caller's items, which the renderer recognizes from the frame before.
-    state.renderItems = ownedMotion && jitter[0] === 0 && jitter[1] === 0 && options.velocityMrtWritable !== true ? items : prepared;
+    state.renderItems = motionOnly ? items : prepared;
     let motionTargets: [RenderTarget, RenderTarget] | undefined;
     const unsupportedMotion: string[] = [];
     state.pendingMotion = undefined;
