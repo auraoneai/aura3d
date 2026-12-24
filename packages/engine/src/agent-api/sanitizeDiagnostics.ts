@@ -101,6 +101,21 @@ export function sanitizeDiagnosticValue(value: unknown): unknown {
   return visit(value, 0);
 }
 
+/**
+ * {@link sanitizeDiagnosticValue} for a report whose sections callers read by name: each section has its own budget.
+ * With one budget for the whole report, a long section (the draws waiting for a shader, say) cut the ones after it.
+ */
+export function sanitizeDiagnosticReport<T extends object>(report: T): T {
+  const out: Record<string, unknown> = {};
+  const keys = Object.keys(report);
+  for (const key of keys.slice(0, MAX_DIAGNOSTIC_ITEMS)) {
+    const section = Object.defineProperty({}, key, Object.getOwnPropertyDescriptor(report, key)!);
+    Object.assign(out, sanitizeDiagnosticValue(section));
+  }
+  if (keys.length > MAX_DIAGNOSTIC_ITEMS) out["[truncated]"] = true;
+  return out as T;
+}
+
 function readDiagnosticField(value: object, key: string): unknown {
   try { return Reflect.get(value, key); } catch { return undefined; }
 }
