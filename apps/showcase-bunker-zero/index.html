@@ -55,6 +55,9 @@
         --a3d-dim: rgba(243, 236, 217, 0.72);
       }
       .aura3d-top-bar button.floor-btn { font-family: var(--font-mono); font-size: 12px; min-width: 32px; padding: 0 6px; }
+      /* Panels on screen during play have no backdrop-filter: the GPU would blur the picture behind them again on every
+         refresh, about 3 ms here. A slightly denser fill hides the same detail. Menus keep their blur. */
+      .aura3d-top-bar { backdrop-filter: none; }
       .bz-floors-strip { display: contents; }
       .bz-floor-picker-btn { display: none; font-family: var(--font-mono); font-size: 12px; }
       @media (max-width: 640px) {
@@ -81,10 +84,10 @@
       .aura3d-controls-hint {
         position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
         z-index: 45; padding: 5px 14px; border-radius: 999px;
-        background: rgba(8, 10, 14, 0.84); border: 1px solid rgba(243, 236, 217, 0.16);
+        background: rgba(8, 10, 14, 0.91); border: 1px solid rgba(243, 236, 217, 0.16);
         color: #d8d2c0; font-family: var(--font-ui); font-weight: 500;
         font-size: 12px; font-variant-caps: all-small-caps; letter-spacing: 0.06em; pointer-events: none;
-        white-space: nowrap; backdrop-filter: blur(8px);
+        white-space: nowrap;
       }
 
       /* ---- Tactical Visor FPS HUD (HUD_THEMES["sci-fi-telemetry"] + --bz-lamp/--bz-hazard accents) ---- */
@@ -125,21 +128,19 @@
       #bz-coords {
         position: absolute; top: calc(var(--a3d-bar-space, 52px) + 6px); right: 16px;
         padding: 5px 10px; border-radius: var(--a3g-radius, 2px);
-        background: var(--a3g-bg, rgba(4, 16, 12, 0.78));
+        background: linear-gradient(rgba(4, 16, 12, 0.5), rgba(4, 16, 12, 0.5)), var(--a3g-bg, rgba(4, 16, 12, 0.78));
         border: 1px solid color-mix(in srgb, var(--bz-lamp) 45%, var(--a3g-edge, rgba(0, 255, 159, 0.4)));
         color: var(--bz-lamp);
         font-family: var(--font-mono); font-size: 12px; font-weight: 400; letter-spacing: 0.05em;
-        backdrop-filter: blur(8px);
       }
 
       #bz-status {
         position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%) scale(var(--bz-hud-scale, 1)); transform-origin: 50% 100%;
         display: flex; gap: 18px; align-items: flex-end;
         padding: 7px 16px; border-radius: var(--a3g-radius, 2px);
-        background: linear-gradient(180deg, rgba(8, 16, 16, 0.84), var(--a3g-bg, rgba(4, 14, 12, 0.9)));
+        background: linear-gradient(180deg, rgba(8, 16, 16, 0.5), rgba(4, 14, 12, 0.5)), linear-gradient(180deg, rgba(8, 16, 16, 0.84), var(--a3g-bg, rgba(4, 14, 12, 0.9)));
         border: 1px solid color-mix(in srgb, var(--bz-lamp) 40%, var(--a3g-edge, rgba(0, 255, 159, 0.35)));
         box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-        backdrop-filter: blur(10px);
       }
       .bz-stat { text-align: center; min-width: 62px; }
       .bz-stat .bz-label {
@@ -162,11 +163,10 @@
         font-family: var(--font-ui); font-weight: 600; font-size: 13px;
         font-variant-caps: all-small-caps; letter-spacing: 0.1em; color: var(--bz-lamp);
         /* BZ-17: olive-steel stencil plate with a hazard yellow-black edge; accent = the floor's lamp colour */
-        background: linear-gradient(180deg, rgba(66, 72, 43, 0.84), rgba(32, 36, 22, 0.9));
+        background: linear-gradient(180deg, rgba(66, 72, 43, 0.92), rgba(32, 36, 22, 0.94));
         border: 1px solid rgba(255, 182, 72, 0.24); border-left: 6px solid transparent;
         border-image: repeating-linear-gradient(135deg, var(--bz-hazard) 0 6px, #16150f 6px 12px) 0 0 0 6 / 0 0 0 6px stretch;
         padding: 5px 12px; border-radius: 3px;
-        backdrop-filter: blur(8px);
       }
       /* BZ-17: feathered SVG directional damage chevron (main.ts rotates it toward the last attacker) */
       #bz-damage-arc {
@@ -179,9 +179,8 @@
       #bz-key-compass {
         position: fixed; left: 50%; top: calc(var(--a3d-bar-space, 40px) + 8px); transform: translateX(-50%);
         z-index: 31; pointer-events: none; padding: 3px 10px; border-radius: 999px;
-        background: rgba(8, 12, 16, 0.78); border: 1px solid rgba(255, 182, 72, 0.48);
+        background: rgba(8, 12, 16, 0.88); border: 1px solid rgba(255, 182, 72, 0.48);
         color: var(--bz-amber); font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em;
-        backdrop-filter: blur(6px);
       }
       #bz-key-compass[hidden] { display: none; }
       /* BZ-16: elevator descent bars between floors */
@@ -223,9 +222,9 @@
         font-family: var(--font-ui); font-size: 12px; font-weight: 500;
       }
       .bz-tick {
-        color: #e2dcd0; background: rgba(8, 11, 16, 0.78); padding: 4px 10px;
+        color: #e2dcd0; background: rgba(8, 11, 16, 0.88); padding: 4px 10px;
         border-left: 2px solid rgba(255, 182, 72, 0.65); border-radius: 4px;
-        white-space: nowrap; letter-spacing: 0.02em; backdrop-filter: blur(6px);
+        white-space: nowrap; letter-spacing: 0.02em;
       }
       .bz-tick.warn { border-left-color: var(--bz-blood); color: #ffb3ac; }
 

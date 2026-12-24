@@ -3114,7 +3114,7 @@
         },
         {
           "path": "apps/showcase-bunker-zero/index.html",
-          "sha256": "05f5bedba006e6a6acac9c3de8b6ad70a1f6fae5cce740f2565e0f9e8565111f"
+          "sha256": "9b3b4b715906f049a6eee935e1239167409c9f11b286257245f86df99a5fee65"
         },
         {
           "path": "packages/engine/src/agent-api/SceneGroundingUtils.ts",
