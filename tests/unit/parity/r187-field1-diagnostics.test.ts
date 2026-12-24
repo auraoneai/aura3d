@@ -22,6 +22,11 @@ it("keeps every renderer section while a long list of draws waits for shaders", 
   const state = createInitialDiagnostics(scene().toJSON());
   const pendingProgramDraws = Array.from({ length: 100 }, (_, i) => ({ label: `draw ${i} ${"p".repeat(120)}`, shader: "pbr" }));
   state.renderer = { pendingProgramDraws, ...state.renderer } as typeof state.renderer;
+  // 57 draws end the old shared budget inside a later section, 100 before it.
+  for (const count of [57, 100]) {
+    const cut = { ...state, renderer: { ...state.renderer, pendingProgramDraws: pendingProgramDraws.slice(0, count) } } as unknown as typeof state;
+    expect(snapshotDiagnostics(cut).renderer!.postprocess).toEqual(state.renderer.postprocess);
+  }
   const renderer = snapshotDiagnostics(state).renderer!;
   expect(Object.keys(renderer).sort()).toEqual(Object.keys(state.renderer).sort());
   expect(renderer.exposure).toEqual(state.renderer.exposure);
