@@ -231,7 +231,7 @@ export type Prd09CreateGameOptions<TCue extends string, TEvent extends string> =
      * ready. Set the first scene up before it returns. A failure is logged and play starts anyway; the signal aborts when
      * the game is disposed. Without this option play starts at the first complete frame.
      */
-    readonly warmUp?: (game: Prd09Game<TCue, TEvent>, context: { readonly signal: AbortSignal }) => unknown;
+    warmUp?(game: Prd09Game<TCue, TEvent>, context: { readonly signal: AbortSignal }): unknown;
   };
 
 /** Structural form of the engine's entry-scoped physics access. */
