@@ -14038,7 +14038,7 @@ fn fs_mipmap_blit(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
   }
 
   /**
-   * `writeFastPortableUniforms` for the nth draw of a mesh with a portable binding list in this frame, reusing the bytes that slot
+   * `writeFastPortableUniforms` for the nth draw of a portable binding list in this frame, reusing the bytes that slot
    * wrote last frame: unchanged members are kept and changed ones are rewritten (every fast member is a direct copy).
    * A declined value drops the slot and returns the full writer's null, so the validating path reports it.
    */
