@@ -1,3 +1,4 @@
+// invariant: the game must set its warm-up before play starts, so no start shows the board with pieces missing.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 

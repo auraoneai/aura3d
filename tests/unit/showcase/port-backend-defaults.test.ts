@@ -1,3 +1,4 @@
+// invariant: both start files of a ported game must choose the same backend, or the website keeps the old one.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 

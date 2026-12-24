@@ -31,7 +31,7 @@ Public claims and release wording are governed by `docs/project/product-studio-c
 
 ### Games
 
-- Roadster Rush, Aura Diamond, Patrol Wing, Teleoperator, Last Train and Tidebound default to WebGPU. Heatsink (port) and Ninja Runner default to WebGL2, where they draw more frames.
+- Roadster Rush, Aura Diamond, Patrol Wing, Teleoperator, Last Train, Number Surge and Tidebound default to WebGPU. Heatsink (port) and Ninja Runner default to WebGL2, where they draw more frames.
 - Tidebound starts on WebGPU with Chrome's frame cap off. Roadster Rush no longer shows an empty screen after loading on WebGL2, and Glint Courier no longer starts with pieces missing.
 - Soundglass (not on the site yet): readable title, the engine's audio, and it builds on its own.
 

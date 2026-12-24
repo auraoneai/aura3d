@@ -369,8 +369,8 @@ async function boot(): Promise<void> {
   }
   loading.set(0.25);
   const world = buildWorld({ sim, aspect: canvas.clientWidth / Math.max(1, canvas.clientHeight), look: LOOK });
-  // WebGL2 by default: WebGPU drew 0.89 times its frames here (real GPU, 2026-12-23), under the 0.92 rule. ?backend=webgpu tries it.
-  const lab = labAppOptions(readLabFlags(), { createWorker: createWorkerRendererWorker });
+  // WebGPU by default: it draws 0.98 times the WebGL2 frames here (real GPU, 2026-12-24); WebGL2 is the fallback and ?backend=webgl2 opts out.
+  const lab = labAppOptions(readLabFlags(), { backend: "auto", createWorker: createWorkerRendererWorker });
   app = createAuraApp(canvas, {
     autoStart: false,
     resize: true,
