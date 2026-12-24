@@ -394,6 +394,8 @@ export function createWorkerRootApp(
       }
     }
     if (result.info) rendererInfo = result.info;
+    // The worker reads its device counters now and then; the draw and frame counts come with every frame.
+    else if (rendererInfo) rendererInfo = { ...rendererInfo, render: { ...rendererInfo.render, calls: result.drawCalls, frame: rendererInfo.render.frame + 1 } };
     quality.follow(result.tier);
     syncLabelLayer(result.time, result.viewProjection);
     overlay?.update();

@@ -971,6 +971,7 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
     return { warnings: [...current.warnings], errors: [...current.errors] };
   };
   let reportFrames = 0;
+  let infoFrames = 0;
   let sentReport = "";
   const appReport = (): WorkerFrameResult["report"] => {
     if (reportFrames++ % REPORT_SAMPLE_FRAMES !== 0) return undefined;
@@ -986,7 +987,8 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
   };
   const appFrameState = (): Pick<WorkerFrameResult, "info" | "tier" | "messages" | "report"> => {
     const app = renderApp();
-    const info = app?.info;
+    // Reading the counters walks every live buffer and texture.
+    const info = infoFrames++ % INFO_SAMPLE_FRAMES === 0 ? app?.info : undefined;
     const tier = app?.quality?.tier;
     // Plain copies: the renderer may expose live getters.
     const messages = appMessages();
@@ -1780,6 +1782,7 @@ const APP_MEMBER_CALLS: ReadonlySet<string> = new Set(["setPerformanceQuality", 
 /** Presented frames between reads of the worker renderer's textured-material status. */
 const TEXTURED_SAMPLE_FRAMES = 15;
 const REPORT_SAMPLE_FRAMES = 60;
+const INFO_SAMPLE_FRAMES = 15;
 type WorkerPostSurface = import("../postBridge.js").Prd03PostSurface;
 /** Per texture (every mip level counted). */
 const MAX_WORKER_TEXTURE_BYTES = 16 * 1024 * 1024;
