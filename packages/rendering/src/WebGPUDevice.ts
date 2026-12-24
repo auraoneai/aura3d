@@ -4896,8 +4896,7 @@ export class WebGPUDevice implements RenderDevice {
   /** Direct native paths cannot apply the device's retained viewport/scissor state. */
   hasNativeSurfaceViewOverride(target: RenderTarget | null = null): boolean {
     // A question about state: recorded draws need not be submitted for it.
-    this.assertUsableKeepingDrawBatch();
-    if (!this.frameActive) throw new RenderDeviceError("No active frame", "NO_ACTIVE_FRAME");
+    this.assertFrameKeepingDrawBatch();
     if (target) this.requireRenderTarget(target);
     return (target === null && this.persistentViewportRect !== null) ||
       (this.viewStateTarget === target && (this.viewportOverride !== null || (this.scissorTestOn && this.scissorOverride !== null)));
@@ -9697,6 +9696,11 @@ export class WebGPUDevice implements RenderDevice {
     }
   }
 
+  private assertFrameKeepingDrawBatch(): void {
+    this.assertUsableKeepingDrawBatch();
+    if (!this.frameActive) throw new RenderDeviceError("No active frame", "NO_ACTIVE_FRAME");
+  }
+
   private assertFrame(): void {
     this.assertAlive();
     if (!this.frameActive) {
@@ -12614,7 +12618,8 @@ export class WebGPUDevice implements RenderDevice {
       attachable,
       drawShadowCasters: (target, draws, uniforms, states, zeroToOne) => encodeRigidDraws(this, target, RIGID_SHADOW_PROGRAM, draws, uniforms, states, zeroToOne),
       record: (target, draws, encode) => {
-        this.assertFrame();
+        // Joins the open batch: its own data went to places no recorded draw reads (`RigidDraws` appends within a frame).
+        this.assertFrameKeepingDrawBatch();
         const owned = this.requireRenderTarget(target);
         const batch = this.#openDrawBatch();
         this.closeDrawBatchPass();

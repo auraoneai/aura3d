@@ -18,7 +18,7 @@ import { createSceneLabelOcclusionTest } from "./labels.js";
 import { createAssetProvenance, formatSkippedInlineModelWarning } from "../diagnostics.js";
 import { isRenderableModelNode, productionRenderErrorMessage } from "./observations.js";
 import { composeModelInstanceMatrices, createCameraProjection, getRootPerformanceQuality, getRootRenderSource, includeRootSourceMetadata, type RootRenderSourceBridge } from "../RootRuntimeSupport.js";
-import { getOrCreateStaticInstanceBatch, Renderer, resolveSdfTextFrameOpacity, resolveWrinkleMapStrength, staticInstanceBatchFor, warnOnInstancingFallback, type CameraLike, type CollectedLight, type EnvironmentLightingOptions, type ProductionRendererInput, type RenderItem, type RenderSource } from "@aura3d/rendering";
+import { getOrCreateStaticInstanceBatch, Renderer, resolveSdfTextFrameOpacity, resolveWrinkleMapStrength, staticInstanceBatchFor, warnOnInstancingFallback, type CameraLike, type CollectedLight, type EnvironmentLightingOptions, type ProductionRendererInput, type RenderItem, type RenderSource, type RendererPostProcessOptions } from "@aura3d/rendering";
 import { identityMat4 } from "@aura3d/scene/math";
 import { applyProductionActorAnimation, applySpecRootMotionTransform } from "./animation.js";
 import { resolveActorBoneAttachments } from "../app/actorAnimationHandle.js";
@@ -59,6 +59,11 @@ interface FrameCameraMemo {
 }
 
 let activeFrameCameraMemo: FrameCameraMemo | null = null;
+
+/** Motion blur is the only temporal effect of the frame. */
+function blursWithoutTaa(post: RendererPostProcessOptions): boolean {
+  return Boolean(post.motionBlur) && !post.taa && post.antiAliasing !== "taa";
+}
 
 /** Reuse one resolved camera frame across `buildFrame` and `createProductionRuntimeRendererInput`. */
 export function withFrameCameraMemo<T>(
@@ -1537,10 +1542,10 @@ function createProductionRuntimeRendererInputOwned(
     ...(sceneClipping ? { globalClipping: sceneClipping } : {}),
     ...(snapshot.transparencyMode ? { transparencyMode: snapshot.transparencyMode } : {}),
     cameraPolicy: compatibility?.source.cameraPolicy ?? "require",
-    // Flag-on the resolved AA (tier/auto → TAA) decides batching too — a scene
-    // whose postprocess carries a temporal bag can't static-batch (velocity).
+    // Flag-on the resolved AA (tier/auto → TAA) decides batching too: TAA jitters and tracks each draw. Motion blur
+    // alone lets draws batch, because its velocity pass gives every member of a batch its own motion.
     staticBatching: hasClipping ? false : postFlagOn
-      ? (typeof builtPostprocess === "object" && builtPostprocess !== null ? !builtPostprocess.temporal : true)
+      ? (typeof builtPostprocess === "object" && builtPostprocess !== null ? !builtPostprocess.temporal || blursWithoutTaa(builtPostprocess) : true)
       : !temporalRequested,
     ...(hasClipping ? { staticMeshConsolidation: false } : {}),
     frustumCulling: true,
