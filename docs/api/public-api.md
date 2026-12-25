@@ -16,151 +16,151 @@ pnpm verify:api-docs -- --candidate-plan path/to/candidate-plan.json
 
 | Package | Version | Entrypoint | Export declarations |
 |---|---:|---|---:|
-| `@aura3d/addons` | `6.6.1` | `./dist/index.d.ts` | 162 |
-| `@aura3d/addons/effects/AsciiOutput` | `6.6.1` | `./dist/effects/AsciiOutput.d.ts` | 5 |
-| `@aura3d/addons/effects/OutlineOutput` | `6.6.1` | `./dist/effects/OutlineOutput.d.ts` | 6 |
-| `@aura3d/addons/effects/StereoOutputs` | `6.6.1` | `./dist/effects/StereoOutputs.d.ts` | 9 |
-| `@aura3d/addons/generators/EnvironmentGenerators` | `6.6.1` | `./dist/generators/EnvironmentGenerators.d.ts` | 28 |
-| `@aura3d/addons/objects/MarchingCubes` | `6.6.1` | `./dist/objects/MarchingCubes.d.ts` | 8 |
-| `@aura3d/addons/objects/SpecializedObjects` | `6.6.1` | `./dist/objects/SpecializedObjects.d.ts` | 22 |
-| `@aura3d/addons/renderers/SpatialDOMRenderer` | `6.6.1` | `./dist/renderers/SpatialDOMRenderer.d.ts` | 17 |
-| `@aura3d/addons/renderers/VectorRenderer` | `6.6.1` | `./dist/renderers/VectorRenderer.d.ts` | 17 |
-| `@aura3d/addons/tools/Fracture` | `6.6.1` | `./dist/tools/Fracture.d.ts` | 9 |
-| `@aura3d/addons/tools/Sculptor` | `6.6.1` | `./dist/tools/Sculptor.d.ts` | 12 |
-| `@aura3d/addons/tools/TubePainter` | `6.6.1` | `./dist/tools/TubePainter.d.ts` | 5 |
-| `@aura3d/addons/utils/WorkerPool` | `6.6.1` | `./dist/utils/WorkerPool.d.ts` | 12 |
-| `@aura3d/animation` | `6.6.1` | `./dist/index.d.ts` | 698 |
-| `@aura3d/animation/asset-runtime` | `6.6.1` | `./dist/asset-runtime.d.ts` | 108 |
-| `@aura3d/animation/contracts` | `6.6.1` | `./dist/contracts/index.d.ts` | 6 |
-| `@aura3d/animation/lanes` | `6.6.1` | `./dist/lanes/index.d.ts` | 190 |
-| `@aura3d/animation/pose` | `6.6.1` | `./dist/contracts/pose.d.ts` | 5 |
-| `@aura3d/apps` | `6.6.1` | `./dist/index.d.ts` | 10 |
-| `@aura3d/asset-index` | `6.6.1` | `./dist/index.d.ts` | 99 |
-| `@aura3d/assets` | `6.6.1` | `./dist/browser-index.d.ts, ./dist/index.d.ts` | 937 |
-| `@aura3d/assets/browser` | `6.6.1` | `./dist/browser-index.d.ts` | 639 |
-| `@aura3d/assets/exporters` | `6.6.1` | `./dist/exporters/index.d.ts` | 115 |
-| `@aura3d/assets/gltf-runtime` | `6.6.1` | `./dist/gltf-runtime.d.ts` | 202 |
-| `@aura3d/assets/importers` | `6.6.1` | `./dist/importers.d.ts` | 328 |
-| `@aura3d/assets/object-document` | `6.6.1` | `./dist/ObjectDocument.d.ts` | 5 |
-| `@aura3d/assets/request-policy` | `6.6.1` | `./dist/requestPolicy.d.ts` | 6 |
-| `@aura3d/assets/runtime` | `6.6.1` | `./dist/runtime.d.ts` | 93 |
-| `@aura3d/assets/vite` | `6.6.1` | `./dist/vite/auraDecoders.d.ts` | 27 |
-| `@aura3d/assets/vite-client` | `6.6.1` | `./vite-client.d.ts` | 1 |
-| `@aura3d/audio` | `6.6.1` | `./dist/index.d.ts` | 313 |
-| `@aura3d/cli` | `6.6.1` | `./dist/index.d.ts` | 305 |
-| `@aura3d/controls` | `6.6.1` | `./dist/index.d.ts` | 228 |
-| `@aura3d/core` | `6.6.1` | `./dist/index.d.ts` | 77 |
-| `create-aura3d` | `6.6.1` | `./dist/index.d.ts` | 110 |
-| `@aura3d/debug` | `6.6.1` | `./dist/index.d.ts` | 220 |
-| `@aura3d/debug/helpers` | `6.6.1` | `./dist/helpers.d.ts` | 40 |
-| `@aura3d/ecs` | `6.6.1` | `./dist/index.d.ts` | 76 |
-| `@aura3d/editor-runtime` | `6.6.1` | `./dist/index.d.ts` | 331 |
-| `@aura3d/editor-runtime/viewport-studio` | `6.6.1` | `./dist/ViewportStudio.d.ts` | 52 |
-| `@aura3d/engine` | `6.6.1` | `./dist/engine/public/index.d.ts` | 16960 |
-| `@aura3d/engine/animation` | `6.6.1` | `./dist/animation/index.d.ts` | 698 |
-| `@aura3d/engine/assets` | `6.6.1` | `./dist/assets/browser-index.d.ts, ./dist/assets/index.d.ts` | 937 |
-| `@aura3d/engine/audio` | `6.6.1` | `./dist/audio/index.d.ts` | 313 |
-| `@aura3d/engine/controls` | `6.6.1` | `./dist/controls/index.d.ts` | 228 |
-| `@aura3d/engine/devtools` | `6.6.1` | `./dist/engine/public/devtools.d.ts` | 14557 |
-| `@aura3d/engine/ecs` | `6.6.1` | `./dist/ecs/index.d.ts` | 76 |
-| `@aura3d/engine/editor-runtime` | `6.6.1` | `./dist/editor-runtime/index.d.ts` | 331 |
-| `@aura3d/engine/game` | `6.6.1` | `./dist/game/index.d.ts` | 15523 |
-| `@aura3d/engine/game/art` | `6.6.1` | `./dist/game/art/index.d.ts` | 347 |
-| `@aura3d/engine/game/capture` | `6.6.1` | `./dist/game/capture/index.d.ts` | 14914 |
-| `@aura3d/engine/game/styles.css` | `6.6.1` | `non-code or disabled export` | 0 |
-| `@aura3d/engine/game/util` | `6.6.1` | `./dist/game/util/index.d.ts` | 2 |
-| `@aura3d/engine/geometry-tools` | `6.6.1` | `./dist/engine/public/geometry-tools.d.ts` | 433 |
-| `@aura3d/engine/input` | `6.6.1` | `./dist/input/index.d.ts` | 165 |
-| `@aura3d/engine/lighting` | `6.6.1` | `./dist/rendering/lighting/index.d.ts` | 186 |
-| `@aura3d/engine/math` | `6.6.1` | `./dist/math/index.d.ts` | 203 |
-| `@aura3d/engine/media-node` | `6.6.1` | `./dist/engine/agent-api/media-node.d.ts` | 91 |
-| `@aura3d/engine/physics` | `6.6.1` | `./dist/engine/public/browser-physics.d.ts, ./dist/physics/index.d.ts` | 465 |
-| `@aura3d/engine/physics/solverless` | `6.6.1` | `./dist/physics/solverless.d.ts` | 323 |
-| `@aura3d/engine/physics/world` | `6.6.1` | `./dist/physics/world.d.ts` | 16 |
-| `@aura3d/engine/procedural` | `6.6.1` | `./dist/engine/public/procedural.d.ts` | 82 |
-| `@aura3d/engine/renderer` | `6.6.1` | `./dist/engine/public/renderer.d.ts` | 15241 |
-| `@aura3d/engine/scatter` | `6.6.1` | `./dist/engine/agent-api/nodes/scatter.d.ts` | 13 |
-| `@aura3d/engine/scene` | `6.6.1` | `./dist/scene/index.d.ts` | 236 |
-| `@aura3d/engine/scene/math` | `6.6.1` | `./dist/scene/MathTypes.d.ts` | 36 |
-| `@aura3d/engine/scripting` | `6.6.1` | `./dist/scripting/index.d.ts` | 203 |
-| `@aura3d/engine/sculpt` | `6.6.1` | `./dist/engine/public/sculpt.d.ts` | 82 |
-| `@aura3d/engine/shader-graph-runtime` | `6.6.1` | `./dist/engine/public/shader-graph-runtime.d.ts` | 400 |
-| `@aura3d/engine/v5` | `6.6.1` | `./dist/engine/public/v5.d.ts` | 16138 |
-| `@aura3d/engine/v5/context` | `6.6.1` | `./dist/engine/public/v5-context.d.ts` | 9 |
-| `@aura3d/engine/v5/game` | `6.6.1` | `./dist/game/v5.d.ts` | 15519 |
-| `@aura3d/engine/v5/internal` | `6.6.1` | `./dist/engine/public/v5-internal.d.ts` | 429 |
-| `@aura3d/engine/v5/math/hull` | `6.6.1` | `./dist/math/independent/hull-entry.d.ts` | 11 |
-| `@aura3d/engine/worker` | `6.6.1` | `./dist/engine/public/worker.d.ts` | 102 |
-| `@aura3d/engine/workflows` | `6.6.1` | `./dist/workflows/index.d.ts` | 89 |
-| `@aura3d/input` | `6.6.1` | `./dist/index.d.ts` | 165 |
-| `@aura3d/math` | `6.6.1` | `./dist/index.d.ts` | 203 |
-| `@aura3d/math/three` | `6.6.1` | `./dist/three/index.d.ts` | 107 |
-| `@aura3d/mcp` | `6.6.1` | `./dist/index.d.ts` | 96 |
-| `@aura3d/navigation-recast` | `6.6.1` | `./dist/index.d.ts` | 16 |
-| `@aura3d/physics` | `6.6.1` | `./dist/index.d.ts` | 428 |
-| `@aura3d/physics-rapier` | `6.6.1` | `./dist/index.d.ts` | 40 |
-| `@aura3d/physics-rapier/runtime` | `6.6.1` | `./dist/runtime.d.ts` | 33 |
-| `@aura3d/physics/solverless` | `6.6.1` | `./dist/solverless.d.ts` | 323 |
-| `@aura3d/physics/world` | `6.6.1` | `./dist/world.d.ts` | 16 |
-| `@aura3d/product-studio` | `6.6.1` | `./dist/index.d.ts` | 51 |
-| `@aura3d/react` | `6.6.1` | `./dist/index.d.ts` | 51 |
-| `@aura3d/rendering` | `6.6.1` | `./dist/index.d.ts` | 6502 |
-| `@aura3d/rendering/asset-runtime` | `6.6.1` | `./dist/asset-runtime.d.ts` | 318 |
-| `@aura3d/rendering/contracts` | `6.6.1` | `./dist/contracts/index.d.ts` | 262 |
-| `@aura3d/rendering/contracts/atmosphere` | `6.6.1` | `./dist/contracts/atmosphere.d.ts` | 8 |
-| `@aura3d/rendering/contracts/blend` | `6.6.1` | `./dist/contracts/blend.d.ts` | 12 |
-| `@aura3d/rendering/contracts/core` | `6.6.1` | `./dist/contracts/core.d.ts` | 12 |
-| `@aura3d/rendering/contracts/deform` | `6.6.1` | `./dist/contracts/deform.d.ts` | 7 |
-| `@aura3d/rendering/contracts/device` | `6.6.1` | `./dist/contracts/device.d.ts` | 7 |
-| `@aura3d/rendering/contracts/environment` | `6.6.1` | `./dist/contracts/environment.d.ts` | 9 |
-| `@aura3d/rendering/contracts/flags.state` | `6.6.1` | `./dist/contracts/flags.state.d.ts` | 3 |
-| `@aura3d/rendering/contracts/frameGraph` | `6.6.1` | `./dist/contracts/frameGraph.d.ts` | 21 |
-| `@aura3d/rendering/contracts/frameUniforms` | `6.6.1` | `./dist/contracts/frameUniforms.d.ts` | 6 |
-| `@aura3d/rendering/contracts/geometry` | `6.6.1` | `./dist/contracts/geometry.d.ts` | 3 |
-| `@aura3d/rendering/contracts/index` | `6.6.1` | `./dist/contracts/index.d.ts` | 262 |
-| `@aura3d/rendering/contracts/materialLobes` | `6.6.1` | `./dist/contracts/materialLobes.d.ts` | 11 |
-| `@aura3d/rendering/contracts/output` | `6.6.1` | `./dist/contracts/output.d.ts` | 9 |
-| `@aura3d/rendering/contracts/particles` | `6.6.1` | `./dist/contracts/particles.d.ts` | 7 |
-| `@aura3d/rendering/contracts/post` | `6.6.1` | `./dist/contracts/post.d.ts` | 9 |
-| `@aura3d/rendering/contracts/program` | `6.6.1` | `./dist/contracts/program.d.ts` | 34 |
-| `@aura3d/rendering/contracts/quality` | `6.6.1` | `./dist/contracts/quality.d.ts` | 13 |
-| `@aura3d/rendering/contracts/rendererFactory` | `6.6.1` | `./dist/contracts/rendererFactory.d.ts` | 7 |
-| `@aura3d/rendering/contracts/renderItem` | `6.6.1` | `./dist/contracts/renderItem.d.ts` | 5 |
-| `@aura3d/rendering/contracts/renderSource` | `6.6.1` | `./dist/contracts/renderSource.d.ts` | 1 |
-| `@aura3d/rendering/contracts/sampling` | `6.6.1` | `./dist/contracts/sampling.d.ts` | 8 |
-| `@aura3d/rendering/contracts/shaders/CurveModifier` | `6.6.1` | `./dist/contracts/shaders/CurveModifier.d.ts` | 2 |
-| `@aura3d/rendering/contracts/shaders/OutlineCutout` | `6.6.1` | `./dist/contracts/shaders/OutlineCutout.d.ts` | 1 |
-| `@aura3d/rendering/contracts/shaders/PixelSceneOutput` | `6.6.1` | `./dist/contracts/shaders/PixelSceneOutput.d.ts` | 1 |
-| `@aura3d/rendering/contracts/shaders/XRDepth` | `6.6.1` | `./dist/contracts/shaders/XRDepth.d.ts` | 2 |
-| `@aura3d/rendering/contracts/shadows` | `6.6.1` | `./dist/contracts/shadows.d.ts` | 21 |
-| `@aura3d/rendering/contracts/structuralMemo` | `6.6.1` | `./dist/contracts/structuralMemo.d.ts` | 3 |
-| `@aura3d/rendering/contracts/testing/ChunkHarness` | `6.6.1` | `./dist/contracts/testing/ChunkHarness.d.ts` | 2 |
-| `@aura3d/rendering/contracts/textureFormats` | `6.6.1` | `./dist/contracts/textureFormats.d.ts` | 2 |
-| `@aura3d/rendering/contracts/uvSets` | `6.6.1` | `./dist/contracts/uvSets.d.ts` | 3 |
-| `@aura3d/rendering/contracts/velocity` | `6.6.1` | `./dist/contracts/velocity.d.ts` | 9 |
-| `@aura3d/rendering/engine-shaders` | `6.6.1` | `./dist/shaders/engine/index.d.ts` | 11 |
-| `@aura3d/rendering/extension-scalar-atlas` | `6.6.1` | `./dist/extension-scalar-atlas.d.ts` | 7 |
-| `@aura3d/rendering/lanes` | `6.6.1` | `./dist/lanes/index.d.ts` | 1238 |
-| `@aura3d/rendering/lighting` | `6.6.1` | `./dist/lighting/index.d.ts` | 186 |
-| `@aura3d/rendering/neural-pbr-compression` | `6.6.1` | `./dist/materials/NeuralPbrCompression.d.ts` | 59 |
-| `@aura3d/rendering/procedural-soundscape` | `6.6.1` | `./dist/audio/ProceduralSoundscape.d.ts` | 11 |
-| `@aura3d/rendering/production-runtime` | `6.6.1` | `./dist/production-runtime/index.d.ts` | 428 |
-| `@aura3d/rendering/reference` | `6.6.1` | `./dist/reference/index.d.ts` | 119 |
-| `@aura3d/rendering/reflection-surfaces` | `6.6.1` | `./dist/reflection-surfaces.d.ts` | 35 |
-| `@aura3d/rendering/shader-graph` | `6.6.1` | `./dist/program/ShaderGraphCompiler.d.ts` | 38 |
-| `@aura3d/rendering/volumetrics` | `6.6.1` | `./dist/volumetrics.d.ts` | 64 |
-| `@aura3d/rendering/webgpu` | `6.6.1` | `./dist/webgpu.d.ts` | 255 |
-| `@aura3d/rendering/wireframe-edges` | `6.6.1` | `./dist/geometry/WireframeEdges.d.ts` | 3 |
-| `@aura3d/rendering/world` | `6.6.1` | `./dist/world/index.d.ts` | 970 |
-| `@aura3d/scene` | `6.6.1` | `./dist/index.d.ts` | 236 |
-| `@aura3d/scene/math` | `6.6.1` | `./dist/MathTypes.d.ts` | 36 |
-| `@aura3d/scripting` | `6.6.1` | `./dist/index.d.ts` | 203 |
-| `@aura3d/workflows` | `6.6.1` | `./dist/index.d.ts` | 89 |
+| `@aura3d/addons` | `6.6.2` | `./dist/index.d.ts` | 162 |
+| `@aura3d/addons/effects/AsciiOutput` | `6.6.2` | `./dist/effects/AsciiOutput.d.ts` | 5 |
+| `@aura3d/addons/effects/OutlineOutput` | `6.6.2` | `./dist/effects/OutlineOutput.d.ts` | 6 |
+| `@aura3d/addons/effects/StereoOutputs` | `6.6.2` | `./dist/effects/StereoOutputs.d.ts` | 9 |
+| `@aura3d/addons/generators/EnvironmentGenerators` | `6.6.2` | `./dist/generators/EnvironmentGenerators.d.ts` | 28 |
+| `@aura3d/addons/objects/MarchingCubes` | `6.6.2` | `./dist/objects/MarchingCubes.d.ts` | 8 |
+| `@aura3d/addons/objects/SpecializedObjects` | `6.6.2` | `./dist/objects/SpecializedObjects.d.ts` | 22 |
+| `@aura3d/addons/renderers/SpatialDOMRenderer` | `6.6.2` | `./dist/renderers/SpatialDOMRenderer.d.ts` | 17 |
+| `@aura3d/addons/renderers/VectorRenderer` | `6.6.2` | `./dist/renderers/VectorRenderer.d.ts` | 17 |
+| `@aura3d/addons/tools/Fracture` | `6.6.2` | `./dist/tools/Fracture.d.ts` | 9 |
+| `@aura3d/addons/tools/Sculptor` | `6.6.2` | `./dist/tools/Sculptor.d.ts` | 12 |
+| `@aura3d/addons/tools/TubePainter` | `6.6.2` | `./dist/tools/TubePainter.d.ts` | 5 |
+| `@aura3d/addons/utils/WorkerPool` | `6.6.2` | `./dist/utils/WorkerPool.d.ts` | 12 |
+| `@aura3d/animation` | `6.6.2` | `./dist/index.d.ts` | 698 |
+| `@aura3d/animation/asset-runtime` | `6.6.2` | `./dist/asset-runtime.d.ts` | 108 |
+| `@aura3d/animation/contracts` | `6.6.2` | `./dist/contracts/index.d.ts` | 6 |
+| `@aura3d/animation/lanes` | `6.6.2` | `./dist/lanes/index.d.ts` | 190 |
+| `@aura3d/animation/pose` | `6.6.2` | `./dist/contracts/pose.d.ts` | 5 |
+| `@aura3d/apps` | `6.6.2` | `./dist/index.d.ts` | 10 |
+| `@aura3d/asset-index` | `6.6.2` | `./dist/index.d.ts` | 99 |
+| `@aura3d/assets` | `6.6.2` | `./dist/browser-index.d.ts, ./dist/index.d.ts` | 937 |
+| `@aura3d/assets/browser` | `6.6.2` | `./dist/browser-index.d.ts` | 639 |
+| `@aura3d/assets/exporters` | `6.6.2` | `./dist/exporters/index.d.ts` | 115 |
+| `@aura3d/assets/gltf-runtime` | `6.6.2` | `./dist/gltf-runtime.d.ts` | 202 |
+| `@aura3d/assets/importers` | `6.6.2` | `./dist/importers.d.ts` | 328 |
+| `@aura3d/assets/object-document` | `6.6.2` | `./dist/ObjectDocument.d.ts` | 5 |
+| `@aura3d/assets/request-policy` | `6.6.2` | `./dist/requestPolicy.d.ts` | 6 |
+| `@aura3d/assets/runtime` | `6.6.2` | `./dist/runtime.d.ts` | 93 |
+| `@aura3d/assets/vite` | `6.6.2` | `./dist/vite/auraDecoders.d.ts` | 27 |
+| `@aura3d/assets/vite-client` | `6.6.2` | `./vite-client.d.ts` | 1 |
+| `@aura3d/audio` | `6.6.2` | `./dist/index.d.ts` | 313 |
+| `@aura3d/cli` | `6.6.2` | `./dist/index.d.ts` | 305 |
+| `@aura3d/controls` | `6.6.2` | `./dist/index.d.ts` | 228 |
+| `@aura3d/core` | `6.6.2` | `./dist/index.d.ts` | 77 |
+| `create-aura3d` | `6.6.2` | `./dist/index.d.ts` | 110 |
+| `@aura3d/debug` | `6.6.2` | `./dist/index.d.ts` | 220 |
+| `@aura3d/debug/helpers` | `6.6.2` | `./dist/helpers.d.ts` | 40 |
+| `@aura3d/ecs` | `6.6.2` | `./dist/index.d.ts` | 76 |
+| `@aura3d/editor-runtime` | `6.6.2` | `./dist/index.d.ts` | 331 |
+| `@aura3d/editor-runtime/viewport-studio` | `6.6.2` | `./dist/ViewportStudio.d.ts` | 52 |
+| `@aura3d/engine` | `6.6.2` | `./dist/engine/public/index.d.ts` | 16960 |
+| `@aura3d/engine/animation` | `6.6.2` | `./dist/animation/index.d.ts` | 698 |
+| `@aura3d/engine/assets` | `6.6.2` | `./dist/assets/browser-index.d.ts, ./dist/assets/index.d.ts` | 937 |
+| `@aura3d/engine/audio` | `6.6.2` | `./dist/audio/index.d.ts` | 313 |
+| `@aura3d/engine/controls` | `6.6.2` | `./dist/controls/index.d.ts` | 228 |
+| `@aura3d/engine/devtools` | `6.6.2` | `./dist/engine/public/devtools.d.ts` | 14557 |
+| `@aura3d/engine/ecs` | `6.6.2` | `./dist/ecs/index.d.ts` | 76 |
+| `@aura3d/engine/editor-runtime` | `6.6.2` | `./dist/editor-runtime/index.d.ts` | 331 |
+| `@aura3d/engine/game` | `6.6.2` | `./dist/game/index.d.ts` | 15523 |
+| `@aura3d/engine/game/art` | `6.6.2` | `./dist/game/art/index.d.ts` | 347 |
+| `@aura3d/engine/game/capture` | `6.6.2` | `./dist/game/capture/index.d.ts` | 14914 |
+| `@aura3d/engine/game/styles.css` | `6.6.2` | `non-code or disabled export` | 0 |
+| `@aura3d/engine/game/util` | `6.6.2` | `./dist/game/util/index.d.ts` | 2 |
+| `@aura3d/engine/geometry-tools` | `6.6.2` | `./dist/engine/public/geometry-tools.d.ts` | 433 |
+| `@aura3d/engine/input` | `6.6.2` | `./dist/input/index.d.ts` | 165 |
+| `@aura3d/engine/lighting` | `6.6.2` | `./dist/rendering/lighting/index.d.ts` | 186 |
+| `@aura3d/engine/math` | `6.6.2` | `./dist/math/index.d.ts` | 203 |
+| `@aura3d/engine/media-node` | `6.6.2` | `./dist/engine/agent-api/media-node.d.ts` | 91 |
+| `@aura3d/engine/physics` | `6.6.2` | `./dist/engine/public/browser-physics.d.ts, ./dist/physics/index.d.ts` | 465 |
+| `@aura3d/engine/physics/solverless` | `6.6.2` | `./dist/physics/solverless.d.ts` | 323 |
+| `@aura3d/engine/physics/world` | `6.6.2` | `./dist/physics/world.d.ts` | 16 |
+| `@aura3d/engine/procedural` | `6.6.2` | `./dist/engine/public/procedural.d.ts` | 82 |
+| `@aura3d/engine/renderer` | `6.6.2` | `./dist/engine/public/renderer.d.ts` | 15241 |
+| `@aura3d/engine/scatter` | `6.6.2` | `./dist/engine/agent-api/nodes/scatter.d.ts` | 13 |
+| `@aura3d/engine/scene` | `6.6.2` | `./dist/scene/index.d.ts` | 236 |
+| `@aura3d/engine/scene/math` | `6.6.2` | `./dist/scene/MathTypes.d.ts` | 36 |
+| `@aura3d/engine/scripting` | `6.6.2` | `./dist/scripting/index.d.ts` | 203 |
+| `@aura3d/engine/sculpt` | `6.6.2` | `./dist/engine/public/sculpt.d.ts` | 82 |
+| `@aura3d/engine/shader-graph-runtime` | `6.6.2` | `./dist/engine/public/shader-graph-runtime.d.ts` | 400 |
+| `@aura3d/engine/v5` | `6.6.2` | `./dist/engine/public/v5.d.ts` | 16138 |
+| `@aura3d/engine/v5/context` | `6.6.2` | `./dist/engine/public/v5-context.d.ts` | 9 |
+| `@aura3d/engine/v5/game` | `6.6.2` | `./dist/game/v5.d.ts` | 15519 |
+| `@aura3d/engine/v5/internal` | `6.6.2` | `./dist/engine/public/v5-internal.d.ts` | 429 |
+| `@aura3d/engine/v5/math/hull` | `6.6.2` | `./dist/math/independent/hull-entry.d.ts` | 11 |
+| `@aura3d/engine/worker` | `6.6.2` | `./dist/engine/public/worker.d.ts` | 102 |
+| `@aura3d/engine/workflows` | `6.6.2` | `./dist/workflows/index.d.ts` | 89 |
+| `@aura3d/input` | `6.6.2` | `./dist/index.d.ts` | 165 |
+| `@aura3d/math` | `6.6.2` | `./dist/index.d.ts` | 203 |
+| `@aura3d/math/three` | `6.6.2` | `./dist/three/index.d.ts` | 107 |
+| `@aura3d/mcp` | `6.6.2` | `./dist/index.d.ts` | 96 |
+| `@aura3d/navigation-recast` | `6.6.2` | `./dist/index.d.ts` | 16 |
+| `@aura3d/physics` | `6.6.2` | `./dist/index.d.ts` | 428 |
+| `@aura3d/physics-rapier` | `6.6.2` | `./dist/index.d.ts` | 40 |
+| `@aura3d/physics-rapier/runtime` | `6.6.2` | `./dist/runtime.d.ts` | 33 |
+| `@aura3d/physics/solverless` | `6.6.2` | `./dist/solverless.d.ts` | 323 |
+| `@aura3d/physics/world` | `6.6.2` | `./dist/world.d.ts` | 16 |
+| `@aura3d/product-studio` | `6.6.2` | `./dist/index.d.ts` | 51 |
+| `@aura3d/react` | `6.6.2` | `./dist/index.d.ts` | 51 |
+| `@aura3d/rendering` | `6.6.2` | `./dist/index.d.ts` | 6502 |
+| `@aura3d/rendering/asset-runtime` | `6.6.2` | `./dist/asset-runtime.d.ts` | 318 |
+| `@aura3d/rendering/contracts` | `6.6.2` | `./dist/contracts/index.d.ts` | 262 |
+| `@aura3d/rendering/contracts/atmosphere` | `6.6.2` | `./dist/contracts/atmosphere.d.ts` | 8 |
+| `@aura3d/rendering/contracts/blend` | `6.6.2` | `./dist/contracts/blend.d.ts` | 12 |
+| `@aura3d/rendering/contracts/core` | `6.6.2` | `./dist/contracts/core.d.ts` | 12 |
+| `@aura3d/rendering/contracts/deform` | `6.6.2` | `./dist/contracts/deform.d.ts` | 7 |
+| `@aura3d/rendering/contracts/device` | `6.6.2` | `./dist/contracts/device.d.ts` | 7 |
+| `@aura3d/rendering/contracts/environment` | `6.6.2` | `./dist/contracts/environment.d.ts` | 9 |
+| `@aura3d/rendering/contracts/flags.state` | `6.6.2` | `./dist/contracts/flags.state.d.ts` | 3 |
+| `@aura3d/rendering/contracts/frameGraph` | `6.6.2` | `./dist/contracts/frameGraph.d.ts` | 21 |
+| `@aura3d/rendering/contracts/frameUniforms` | `6.6.2` | `./dist/contracts/frameUniforms.d.ts` | 6 |
+| `@aura3d/rendering/contracts/geometry` | `6.6.2` | `./dist/contracts/geometry.d.ts` | 3 |
+| `@aura3d/rendering/contracts/index` | `6.6.2` | `./dist/contracts/index.d.ts` | 262 |
+| `@aura3d/rendering/contracts/materialLobes` | `6.6.2` | `./dist/contracts/materialLobes.d.ts` | 11 |
+| `@aura3d/rendering/contracts/output` | `6.6.2` | `./dist/contracts/output.d.ts` | 9 |
+| `@aura3d/rendering/contracts/particles` | `6.6.2` | `./dist/contracts/particles.d.ts` | 7 |
+| `@aura3d/rendering/contracts/post` | `6.6.2` | `./dist/contracts/post.d.ts` | 9 |
+| `@aura3d/rendering/contracts/program` | `6.6.2` | `./dist/contracts/program.d.ts` | 34 |
+| `@aura3d/rendering/contracts/quality` | `6.6.2` | `./dist/contracts/quality.d.ts` | 13 |
+| `@aura3d/rendering/contracts/rendererFactory` | `6.6.2` | `./dist/contracts/rendererFactory.d.ts` | 7 |
+| `@aura3d/rendering/contracts/renderItem` | `6.6.2` | `./dist/contracts/renderItem.d.ts` | 5 |
+| `@aura3d/rendering/contracts/renderSource` | `6.6.2` | `./dist/contracts/renderSource.d.ts` | 1 |
+| `@aura3d/rendering/contracts/sampling` | `6.6.2` | `./dist/contracts/sampling.d.ts` | 8 |
+| `@aura3d/rendering/contracts/shaders/CurveModifier` | `6.6.2` | `./dist/contracts/shaders/CurveModifier.d.ts` | 2 |
+| `@aura3d/rendering/contracts/shaders/OutlineCutout` | `6.6.2` | `./dist/contracts/shaders/OutlineCutout.d.ts` | 1 |
+| `@aura3d/rendering/contracts/shaders/PixelSceneOutput` | `6.6.2` | `./dist/contracts/shaders/PixelSceneOutput.d.ts` | 1 |
+| `@aura3d/rendering/contracts/shaders/XRDepth` | `6.6.2` | `./dist/contracts/shaders/XRDepth.d.ts` | 2 |
+| `@aura3d/rendering/contracts/shadows` | `6.6.2` | `./dist/contracts/shadows.d.ts` | 21 |
+| `@aura3d/rendering/contracts/structuralMemo` | `6.6.2` | `./dist/contracts/structuralMemo.d.ts` | 3 |
+| `@aura3d/rendering/contracts/testing/ChunkHarness` | `6.6.2` | `./dist/contracts/testing/ChunkHarness.d.ts` | 2 |
+| `@aura3d/rendering/contracts/textureFormats` | `6.6.2` | `./dist/contracts/textureFormats.d.ts` | 2 |
+| `@aura3d/rendering/contracts/uvSets` | `6.6.2` | `./dist/contracts/uvSets.d.ts` | 3 |
+| `@aura3d/rendering/contracts/velocity` | `6.6.2` | `./dist/contracts/velocity.d.ts` | 9 |
+| `@aura3d/rendering/engine-shaders` | `6.6.2` | `./dist/shaders/engine/index.d.ts` | 11 |
+| `@aura3d/rendering/extension-scalar-atlas` | `6.6.2` | `./dist/extension-scalar-atlas.d.ts` | 7 |
+| `@aura3d/rendering/lanes` | `6.6.2` | `./dist/lanes/index.d.ts` | 1238 |
+| `@aura3d/rendering/lighting` | `6.6.2` | `./dist/lighting/index.d.ts` | 186 |
+| `@aura3d/rendering/neural-pbr-compression` | `6.6.2` | `./dist/materials/NeuralPbrCompression.d.ts` | 59 |
+| `@aura3d/rendering/procedural-soundscape` | `6.6.2` | `./dist/audio/ProceduralSoundscape.d.ts` | 11 |
+| `@aura3d/rendering/production-runtime` | `6.6.2` | `./dist/production-runtime/index.d.ts` | 428 |
+| `@aura3d/rendering/reference` | `6.6.2` | `./dist/reference/index.d.ts` | 119 |
+| `@aura3d/rendering/reflection-surfaces` | `6.6.2` | `./dist/reflection-surfaces.d.ts` | 35 |
+| `@aura3d/rendering/shader-graph` | `6.6.2` | `./dist/program/ShaderGraphCompiler.d.ts` | 38 |
+| `@aura3d/rendering/volumetrics` | `6.6.2` | `./dist/volumetrics.d.ts` | 64 |
+| `@aura3d/rendering/webgpu` | `6.6.2` | `./dist/webgpu.d.ts` | 255 |
+| `@aura3d/rendering/wireframe-edges` | `6.6.2` | `./dist/geometry/WireframeEdges.d.ts` | 3 |
+| `@aura3d/rendering/world` | `6.6.2` | `./dist/world/index.d.ts` | 970 |
+| `@aura3d/scene` | `6.6.2` | `./dist/index.d.ts` | 236 |
+| `@aura3d/scene/math` | `6.6.2` | `./dist/MathTypes.d.ts` | 36 |
+| `@aura3d/scripting` | `6.6.2` | `./dist/index.d.ts` | 203 |
+| `@aura3d/workflows` | `6.6.2` | `./dist/index.d.ts` | 89 |
 
 ## @aura3d/addons
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/addons@6.6.1#contents-sha256=4c33d040d6ee40e5518c70c9dd983dcd3062ee5347e9380c8622eb73b55c1fee`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/addons@6.6.2#contents-sha256=bfe9b5a314efd4355be05b6fd13d5c24d4941a61d4043a7f4a8f5dcfb57f22dc`
 
 ### Export conditions
 
@@ -1764,8 +1764,8 @@ export declare function installWorkerPoolHandler<Task, Result>(port: WorkerPoolH
 
 ## @aura3d/addons/effects/AsciiOutput
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/addons@6.6.1#contents-sha256=4c33d040d6ee40e5518c70c9dd983dcd3062ee5347e9380c8622eb73b55c1fee`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/addons@6.6.2#contents-sha256=bfe9b5a314efd4355be05b6fd13d5c24d4941a61d4043a7f4a8f5dcfb57f22dc`
 
 ### Export conditions
 
@@ -1846,8 +1846,8 @@ export declare class AsciiOutput {
 
 ## @aura3d/addons/effects/OutlineOutput
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/addons@6.6.1#contents-sha256=4c33d040d6ee40e5518c70c9dd983dcd3062ee5347e9380c8622eb73b55c1fee`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/addons@6.6.2#contents-sha256=bfe9b5a314efd4355be05b6fd13d5c24d4941a61d4043a7f4a8f5dcfb57f22dc`
 
 ### Export conditions
 
@@ -1954,8 +1954,8 @@ export declare function writeOutlineVertices(item: RenderItem, output: VertexBuf
 
 ## @aura3d/addons/effects/StereoOutputs
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/addons@6.6.1#contents-sha256=4c33d040d6ee40e5518c70c9dd983dcd3062ee5347e9380c8622eb73b55c1fee`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/addons@6.6.2#contents-sha256=bfe9b5a314efd4355be05b6fd13d5c24d4941a61d4043a7f4a8f5dcfb57f22dc`
 
 ### Export conditions
 
@@ -2092,8 +2092,8 @@ export declare class StereoOutput {
 
 ## @aura3d/addons/generators/EnvironmentGenerators
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/addons@6.6.1#contents-sha256=4c33d040d6ee40e5518c70c9dd983dcd3062ee5347e9380c8622eb73b55c1fee`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/addons@6.6.2#contents-sha256=bfe9b5a314efd4355be05b6fd13d5c24d4941a61d4043a7f4a8f5dcfb57f22dc`
 
 ### Export conditions
 
@@ -2300,8 +2300,8 @@ export {};
 
 ## @aura3d/addons/objects/MarchingCubes
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/addons@6.6.1#contents-sha256=4c33d040d6ee40e5518c70c9dd983dcd3062ee5347e9380c8622eb73b55c1fee`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/addons@6.6.2#contents-sha256=bfe9b5a314efd4355be05b6fd13d5c24d4941a61d4043a7f4a8f5dcfb57f22dc`
 
 ### Export conditions
 
@@ -2413,8 +2413,8 @@ export declare function createMarchingCubes(options: MarchingCubesOptions): Marc
 
 ## @aura3d/addons/objects/SpecializedObjects
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/addons@6.6.1#contents-sha256=4c33d040d6ee40e5518c70c9dd983dcd3062ee5347e9380c8622eb73b55c1fee`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/addons@6.6.2#contents-sha256=bfe9b5a314efd4355be05b6fd13d5c24d4941a61d4043a7f4a8f5dcfb57f22dc`
 
 ### Export conditions
 
@@ -2622,8 +2622,8 @@ export {};
 
 ## @aura3d/addons/renderers/SpatialDOMRenderer
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/addons@6.6.1#contents-sha256=4c33d040d6ee40e5518c70c9dd983dcd3062ee5347e9380c8622eb73b55c1fee`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/addons@6.6.2#contents-sha256=bfe9b5a314efd4355be05b6fd13d5c24d4941a61d4043a7f4a8f5dcfb57f22dc`
 
 ### Export conditions
 
@@ -2805,8 +2805,8 @@ export declare class HTMLMesh {
 
 ## @aura3d/addons/renderers/VectorRenderer
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/addons@6.6.1#contents-sha256=4c33d040d6ee40e5518c70c9dd983dcd3062ee5347e9380c8622eb73b55c1fee`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/addons@6.6.2#contents-sha256=bfe9b5a314efd4355be05b6fd13d5c24d4941a61d4043a7f4a8f5dcfb57f22dc`
 
 ### Export conditions
 
@@ -2976,8 +2976,8 @@ export {};
 
 ## @aura3d/addons/tools/Fracture
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/addons@6.6.1#contents-sha256=4c33d040d6ee40e5518c70c9dd983dcd3062ee5347e9380c8622eb73b55c1fee`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/addons@6.6.2#contents-sha256=bfe9b5a314efd4355be05b6fd13d5c24d4941a61d4043a7f4a8f5dcfb57f22dc`
 
 ### Export conditions
 
@@ -3100,8 +3100,8 @@ export declare function fractureConvex(input: ConvexFractureInput, options?: Con
 
 ## @aura3d/addons/tools/Sculptor
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/addons@6.6.1#contents-sha256=4c33d040d6ee40e5518c70c9dd983dcd3062ee5347e9380c8622eb73b55c1fee`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/addons@6.6.2#contents-sha256=bfe9b5a314efd4355be05b6fd13d5c24d4941a61d4043a7f4a8f5dcfb57f22dc`
 
 ### Export conditions
 
@@ -3268,8 +3268,8 @@ export declare class SculptController {
 
 ## @aura3d/addons/tools/TubePainter
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/addons@6.6.1#contents-sha256=4c33d040d6ee40e5518c70c9dd983dcd3062ee5347e9380c8622eb73b55c1fee`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/addons@6.6.2#contents-sha256=bfe9b5a314efd4355be05b6fd13d5c24d4941a61d4043a7f4a8f5dcfb57f22dc`
 
 ### Export conditions
 
@@ -3351,8 +3351,8 @@ export declare class TubePainter {
 
 ## @aura3d/addons/utils/WorkerPool
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/addons@6.6.1#contents-sha256=4c33d040d6ee40e5518c70c9dd983dcd3062ee5347e9380c8622eb73b55c1fee`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/addons@6.6.2#contents-sha256=bfe9b5a314efd4355be05b6fd13d5c24d4941a61d4043a7f4a8f5dcfb57f22dc`
 
 ### Export conditions
 
@@ -3461,8 +3461,8 @@ export declare function installWorkerPoolHandler<Task, Result>(port: WorkerPoolH
 
 ## @aura3d/animation
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/animation@6.6.1#contents-sha256=427e8b804074d5c788522adc80298141478fe864094d953905f0a4f39509dfaa`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/animation@6.6.2#contents-sha256=a3add3b7ec1ea7306c78c2ecd610d82091ddedf44d3cd5dff0bed7c1dea2ba8a`
 
 ### Export conditions
 
@@ -10398,8 +10398,8 @@ export declare class ArkitFaceRigController {
 
 ## @aura3d/animation/asset-runtime
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/animation@6.6.1#contents-sha256=427e8b804074d5c788522adc80298141478fe864094d953905f0a4f39509dfaa`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/animation@6.6.2#contents-sha256=a3add3b7ec1ea7306c78c2ecd610d82091ddedf44d3cd5dff0bed7c1dea2ba8a`
 
 ### Export conditions
 
@@ -12137,8 +12137,8 @@ export declare class NodeSkeleton extends Skeleton {
 
 ## @aura3d/animation/contracts
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/animation@6.6.1#contents-sha256=427e8b804074d5c788522adc80298141478fe864094d953905f0a4f39509dfaa`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/animation@6.6.2#contents-sha256=a3add3b7ec1ea7306c78c2ecd610d82091ddedf44d3cd5dff0bed7c1dea2ba8a`
 
 ### Export conditions
 
@@ -12184,8 +12184,8 @@ export declare function createPoseMixer(_options?: PoseMixerOptions): PoseMixer;
 
 ## @aura3d/animation/lanes
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/animation@6.6.1#contents-sha256=427e8b804074d5c788522adc80298141478fe864094d953905f0a4f39509dfaa`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/animation@6.6.2#contents-sha256=a3add3b7ec1ea7306c78c2ecd610d82091ddedf44d3cd5dff0bed7c1dea2ba8a`
 
 ### Export conditions
 
@@ -14002,8 +14002,8 @@ export {};
 
 ## @aura3d/animation/pose
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/animation@6.6.1#contents-sha256=427e8b804074d5c788522adc80298141478fe864094d953905f0a4f39509dfaa`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/animation@6.6.2#contents-sha256=a3add3b7ec1ea7306c78c2ecd610d82091ddedf44d3cd5dff0bed7c1dea2ba8a`
 
 ### Export conditions
 
@@ -14042,8 +14042,8 @@ export declare function createPoseMixer(_options?: PoseMixerOptions): PoseMixer;
 
 ## @aura3d/apps
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/apps@6.6.1#contents-sha256=6403b25b56ed0019e979b003a698ac4e1525c6cf006af0bdbffb37d3e9184b3d`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/apps@6.6.2#contents-sha256=ed99630f4156c8c258197099013bbbd59b8d83e7b9308ae64d771684d24c173c`
 
 ### Export conditions
 
@@ -14107,8 +14107,8 @@ export declare function createA3DApp(options?: A3DAppOptions): Promise<A3DApp>;
 
 ## @aura3d/asset-index
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/asset-index@6.6.1#contents-sha256=0c439dc3a86deb366d26f2d04dcd874cd405cbe0818c02048abcd047fb841dc4`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/asset-index@6.6.2#contents-sha256=54e7b0aba100840f576c2eca6a070609dd1110cc7df6fc84b98c5e3ecfe4860d`
 
 ### Export conditions
 
@@ -14845,8 +14845,8 @@ export declare function embeddingRanker(provider: EmbeddingProvider, query: stri
 
 ## @aura3d/assets
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/assets@6.6.1#contents-sha256=99008f329e93c8f77e9a8a0627fd9a3b18d69a7b612870415e82e3cb5048669d`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/assets@6.6.2#contents-sha256=1c161255c75ab2cece0587b89fd6747029dee1628b69ebdd34009dde9beb95d0`
 
 ### Export conditions
 
@@ -23409,8 +23409,8 @@ export declare function createBackblazeB2StorageAdapter(options?: BackblazeB2Ada
 
 ## @aura3d/assets/browser
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/assets@6.6.1#contents-sha256=99008f329e93c8f77e9a8a0627fd9a3b18d69a7b612870415e82e3cb5048669d`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/assets@6.6.2#contents-sha256=1c161255c75ab2cece0587b89fd6747029dee1628b69ebdd34009dde9beb95d0`
 
 ### Export conditions
 
@@ -30566,8 +30566,8 @@ export declare class ImageColorLutLoader implements AssetLoader<ColorLut3D> {
 
 ## @aura3d/assets/exporters
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/assets@6.6.1#contents-sha256=99008f329e93c8f77e9a8a0627fd9a3b18d69a7b612870415e82e3cb5048669d`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/assets@6.6.2#contents-sha256=1c161255c75ab2cece0587b89fd6747029dee1628b69ebdd34009dde9beb95d0`
 
 ### Export conditions
 
@@ -31605,8 +31605,8 @@ export declare function encodeRgb9e5ProbeKTX2(mipLevels: readonly Rgb9e5ProbeLev
 
 ## @aura3d/assets/gltf-runtime
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/assets@6.6.1#contents-sha256=99008f329e93c8f77e9a8a0627fd9a3b18d69a7b612870415e82e3cb5048669d`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/assets@6.6.2#contents-sha256=1c161255c75ab2cece0587b89fd6747029dee1628b69ebdd34009dde9beb95d0`
 
 ### Export conditions
 
@@ -34571,8 +34571,8 @@ export declare function animatedTextureInfo(material: unknown, slot: typeof anim
 
 ## @aura3d/assets/importers
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/assets@6.6.1#contents-sha256=99008f329e93c8f77e9a8a0627fd9a3b18d69a7b612870415e82e3cb5048669d`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/assets@6.6.2#contents-sha256=1c161255c75ab2cece0587b89fd6747029dee1628b69ebdd34009dde9beb95d0`
 
 ### Export conditions
 
@@ -37271,8 +37271,8 @@ export {};
 
 ## @aura3d/assets/object-document
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/assets@6.6.1#contents-sha256=99008f329e93c8f77e9a8a0627fd9a3b18d69a7b612870415e82e3cb5048669d`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/assets@6.6.2#contents-sha256=1c161255c75ab2cece0587b89fd6747029dee1628b69ebdd34009dde9beb95d0`
 
 ### Export conditions
 
@@ -37316,8 +37316,8 @@ export {};
 
 ## @aura3d/assets/request-policy
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/assets@6.6.1#contents-sha256=99008f329e93c8f77e9a8a0627fd9a3b18d69a7b612870415e82e3cb5048669d`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/assets@6.6.2#contents-sha256=1c161255c75ab2cece0587b89fd6747029dee1628b69ebdd34009dde9beb95d0`
 
 ### Export conditions
 
@@ -37386,8 +37386,8 @@ export declare function eitherSignal(first?: AbortSignal, second?: AbortSignal):
 
 ## @aura3d/assets/runtime
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/assets@6.6.1#contents-sha256=99008f329e93c8f77e9a8a0627fd9a3b18d69a7b612870415e82e3cb5048669d`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/assets@6.6.2#contents-sha256=1c161255c75ab2cece0587b89fd6747029dee1628b69ebdd34009dde9beb95d0`
 
 ### Export conditions
 
@@ -38348,8 +38348,8 @@ export declare class ImageColorLutLoader implements AssetLoader<ColorLut3D> {
 
 ## @aura3d/assets/vite
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/assets@6.6.1#contents-sha256=99008f329e93c8f77e9a8a0627fd9a3b18d69a7b612870415e82e3cb5048669d`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/assets@6.6.2#contents-sha256=1c161255c75ab2cece0587b89fd6747029dee1628b69ebdd34009dde9beb95d0`
 
 ### Export conditions
 
@@ -38678,8 +38678,8 @@ export {};
 
 ## @aura3d/assets/vite-client
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/assets@6.6.1#contents-sha256=99008f329e93c8f77e9a8a0627fd9a3b18d69a7b612870415e82e3cb5048669d`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/assets@6.6.2#contents-sha256=1c161255c75ab2cece0587b89fd6747029dee1628b69ebdd34009dde9beb95d0`
 
 ### Export conditions
 
@@ -38698,8 +38698,8 @@ declare module "virtual:aura3d-decoder-deployment" {
 
 ## @aura3d/audio
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/audio@6.6.1#contents-sha256=2605aef04e38d43d32170e0ac7f9d3c6c3cc945f8b214ed7a0af9ac392e3b32c`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/audio@6.6.2#contents-sha256=06162d7d848344a0a2081328b1ca542b9f68264797ef384c873896d412265b59`
 
 ### Export conditions
 
@@ -42083,8 +42083,8 @@ export interface SynthVoice {
 
 ## @aura3d/cli
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/cli@6.6.1#contents-sha256=8e1aa430743777cb35c593b316378284070e8b768b30b3d3267b42093090a9c8`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/cli@6.6.2#contents-sha256=b76b33a65b651bb73907b5181bcd02f23368c312edb4d5c09fe5428fbfffb6cf`
 
 ### Export conditions
 
@@ -44325,8 +44325,8 @@ export declare function canThumbnailAsset(asset: Pick<AuraCliAssetEntry, "id" | 
 
 ## @aura3d/controls
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/controls@6.6.1#contents-sha256=0914fcd8e250c95384f643eae24e8da86825f88f0ea110cdacad1f7c5ff79dd1`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/controls@6.6.2#contents-sha256=c31e008d6d2070dac1e1a02b0830550d3779314f53de465c92c2d4e960f0f886`
 
 ### Export conditions
 
@@ -48151,8 +48151,8 @@ export declare class SelectionHelper {
 
 ## @aura3d/core
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/core@6.6.1#contents-sha256=54219a08564e1bd2582a09ae7d46510f79d957b03a681c5c498455891c412c67`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/core@6.6.2#contents-sha256=144e276eb223cd5827666761082bc892ae2385e653289a5f3a799a46cea79110`
 
 ### Export conditions
 
@@ -48687,8 +48687,8 @@ export declare function currentWorkerAssets(): Readonly<AuraWorkerAssetUrls> | u
 
 ## create-aura3d
 
-- Version: `6.6.1`
-- Packed identity: `archive:create-aura3d@6.6.1#contents-sha256=73ee25d35911f7b66805128127238088fdfa8af1a8ea71fa73cf150a9a920282`
+- Version: `6.6.2`
+- Packed identity: `archive:create-aura3d@6.6.2#contents-sha256=f3aa43bc34c1144d9a67517d79a6352a20a1f1d4c0eadc0ffd8a69946526dba9`
 
 ### Export conditions
 
@@ -49457,8 +49457,8 @@ export declare function writeAgentSkills(options: WriteAgentSkillsOptions): Writ
 
 ## @aura3d/debug
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/debug@6.6.1#contents-sha256=7c3778fc2827bcd3aa2827e834674c724da7108ef7bda08775e4a6b428ee442f`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/debug@6.6.2#contents-sha256=b1bf75f7fbdd78052cc385c08a6bc9d85028e0e7fd76b744051152a07bcd01a5`
 
 ### Export conditions
 
@@ -50928,8 +50928,8 @@ export declare function resolveQualitySwitches(options?: ResolveQualitySwitchesO
 
 ## @aura3d/debug/helpers
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/debug@6.6.1#contents-sha256=7c3778fc2827bcd3aa2827e834674c724da7108ef7bda08775e4a6b428ee442f`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/debug@6.6.2#contents-sha256=b1bf75f7fbdd78052cc385c08a6bc9d85028e0e7fd76b744051152a07bcd01a5`
 
 ### Export conditions
 
@@ -51139,8 +51139,8 @@ export declare function buildTangentHelper(options: TangentHelperOptions): reado
 
 ## @aura3d/ecs
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/ecs@6.6.1#contents-sha256=91741a8c5e0b3661c5d82c238b20f0c4f5951eea5d0bf57151a87d3e5743ea05`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/ecs@6.6.2#contents-sha256=f0eee644d931dfab296f8c24a696b9ba663c7cf4b7dd1dd04bfd8a54501330c7`
 
 ### Export conditions
 
@@ -51807,8 +51807,8 @@ export declare class CameraSystem implements System {
 
 ## @aura3d/editor-runtime
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/editor-runtime@6.6.1#contents-sha256=ef626889c45ef274c02c9f6135f34155e492557c37cf9a87ed256e13e3cdc719`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/editor-runtime@6.6.2#contents-sha256=2b40fd0317b34c5fcf5dda2fa45c7b28dab5936dbf824ffde1b5f17f2011b3ce`
 
 ### Export conditions
 
@@ -54390,8 +54390,8 @@ export declare class TransformCommand implements Command {
 
 ## @aura3d/editor-runtime/viewport-studio
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/editor-runtime@6.6.1#contents-sha256=ef626889c45ef274c02c9f6135f34155e492557c37cf9a87ed256e13e3cdc719`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/editor-runtime@6.6.2#contents-sha256=2b40fd0317b34c5fcf5dda2fa45c7b28dab5936dbf824ffde1b5f17f2011b3ce`
 
 ### Export conditions
 
@@ -54737,8 +54737,8 @@ export declare const studio: {
 
 ## @aura3d/engine
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/engine@6.6.1#contents-sha256=c42e28330cffb150e518a0626a45831e20d1118dca2687458dfd3935e64d0464`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/engine@6.6.2#contents-sha256=acd4258c7f9f4c2d7bb66ab8b7a8bc6841292c21cf62cbd3e437929040e5fd5c`
 
 ### Export conditions
 
@@ -97874,7 +97874,6 @@ export declare class VelocityHistory implements TemporalHistoryLike {
     private framePreviousPoses;
     private pendingPoses;
     private pendingPreviousModels;
-    private counted;
     private activeFrame?;
     private prepared?;
     private frame;
@@ -97883,9 +97882,14 @@ export declare class VelocityHistory implements TemporalHistoryLike {
     private beforeCommit?;
     private currentCoverage;
     private preparedJitter;
+    /** The copies `withMotionCopies` hands out, written again by the next frame: only that frame's motion pass reads them. */
+    private readonly copies;
+    private copied;
     prepare(viewProjection: Float32Array, jitter: readonly [number, number], frameId?: TemporalFrameId, projection?: Float32Array | readonly number[]): TemporalCameraMatrices;
     /** Attach immutable per-draw context. Object keys survive item copies; labels do not identify objects. */
     prepareItem(item: RenderItem, mrtWritable?: boolean): RenderItem;
+    private motionCopy;
+    private countItem;
     get coverage(): VelocityCoverage;
     ownsMatrices(matrices: TemporalCameraMatrices): boolean;
     jitter(width: number, height: number): readonly [number, number];
@@ -201380,8 +201384,8 @@ export declare const visualEffectBuilders: {
 
 ## @aura3d/engine/animation
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/engine@6.6.1#contents-sha256=c42e28330cffb150e518a0626a45831e20d1118dca2687458dfd3935e64d0464`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/engine@6.6.2#contents-sha256=acd4258c7f9f4c2d7bb66ab8b7a8bc6841292c21cf62cbd3e437929040e5fd5c`
 
 ### Export conditions
 
@@ -208316,8 +208320,8 @@ export declare class ArkitFaceRigController {
 
 ## @aura3d/engine/assets
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/engine@6.6.1#contents-sha256=c42e28330cffb150e518a0626a45831e20d1118dca2687458dfd3935e64d0464`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/engine@6.6.2#contents-sha256=acd4258c7f9f4c2d7bb66ab8b7a8bc6841292c21cf62cbd3e437929040e5fd5c`
 
 ### Export conditions
 
@@ -216881,8 +216885,8 @@ export declare function createBackblazeB2StorageAdapter(options?: BackblazeB2Ada
 
 ## @aura3d/engine/audio
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/engine@6.6.1#contents-sha256=c42e28330cffb150e518a0626a45831e20d1118dca2687458dfd3935e64d0464`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/engine@6.6.2#contents-sha256=acd4258c7f9f4c2d7bb66ab8b7a8bc6841292c21cf62cbd3e437929040e5fd5c`
 
 ### Export conditions
 
@@ -220265,8 +220269,8 @@ export interface SynthVoice {
 
 ## @aura3d/engine/controls
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/engine@6.6.1#contents-sha256=c42e28330cffb150e518a0626a45831e20d1118dca2687458dfd3935e64d0464`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/engine@6.6.2#contents-sha256=acd4258c7f9f4c2d7bb66ab8b7a8bc6841292c21cf62cbd3e437929040e5fd5c`
 
 ### Export conditions
 
@@ -224090,8 +224094,8 @@ export declare class SelectionHelper {
 
 ## @aura3d/engine/devtools
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/engine@6.6.1#contents-sha256=c42e28330cffb150e518a0626a45831e20d1118dca2687458dfd3935e64d0464`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/engine@6.6.2#contents-sha256=acd4258c7f9f4c2d7bb66ab8b7a8bc6841292c21cf62cbd3e437929040e5fd5c`
 
 ### Export conditions
 
@@ -286570,7 +286574,6 @@ export declare class VelocityHistory implements TemporalHistoryLike {
     private framePreviousPoses;
     private pendingPoses;
     private pendingPreviousModels;
-    private counted;
     private activeFrame?;
     private prepared?;
     private frame;
@@ -286579,9 +286582,14 @@ export declare class VelocityHistory implements TemporalHistoryLike {
     private beforeCommit?;
     private currentCoverage;
     private preparedJitter;
+    /** The copies `withMotionCopies` hands out, written again by the next frame: only that frame's motion pass reads them. */
+    private readonly copies;
+    private copied;
     prepare(viewProjection: Float32Array, jitter: readonly [number, number], frameId?: TemporalFrameId, projection?: Float32Array | readonly number[]): TemporalCameraMatrices;
     /** Attach immutable per-draw context. Object keys survive item copies; labels do not identify objects. */
     prepareItem(item: RenderItem, mrtWritable?: boolean): RenderItem;
+    private motionCopy;
+    private countItem;
     get coverage(): VelocityCoverage;
     ownsMatrices(matrices: TemporalCameraMatrices): boolean;
     jitter(width: number, height: number): readonly [number, number];
@@ -353424,8 +353432,8 @@ export declare function withColdStartLook(snapshot: AuraSceneSnapshot, animation
 
 ## @aura3d/engine/ecs
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/engine@6.6.1#contents-sha256=c42e28330cffb150e518a0626a45831e20d1118dca2687458dfd3935e64d0464`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/engine@6.6.2#contents-sha256=acd4258c7f9f4c2d7bb66ab8b7a8bc6841292c21cf62cbd3e437929040e5fd5c`
 
 ### Export conditions
 
@@ -354091,8 +354099,8 @@ export declare class CameraSystem implements System {
 
 ## @aura3d/engine/editor-runtime
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/engine@6.6.1#contents-sha256=c42e28330cffb150e518a0626a45831e20d1118dca2687458dfd3935e64d0464`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/engine@6.6.2#contents-sha256=acd4258c7f9f4c2d7bb66ab8b7a8bc6841292c21cf62cbd3e437929040e5fd5c`
 
 ### Export conditions
 
@@ -356673,8 +356681,8 @@ export declare class TransformCommand implements Command {
 
 ## @aura3d/engine/game
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/engine@6.6.1#contents-sha256=c42e28330cffb150e518a0626a45831e20d1118dca2687458dfd3935e64d0464`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/engine@6.6.2#contents-sha256=acd4258c7f9f4c2d7bb66ab8b7a8bc6841292c21cf62cbd3e437929040e5fd5c`
 
 ### Export conditions
 
@@ -390918,7 +390926,6 @@ export declare class VelocityHistory implements TemporalHistoryLike {
     private framePreviousPoses;
     private pendingPoses;
     private pendingPreviousModels;
-    private counted;
     private activeFrame?;
     private prepared?;
     private frame;
@@ -390927,9 +390934,14 @@ export declare class VelocityHistory implements TemporalHistoryLike {
     private beforeCommit?;
     private currentCoverage;
     private preparedJitter;
+    /** The copies `withMotionCopies` hands out, written again by the next frame: only that frame's motion pass reads them. */
+    private readonly copies;
+    private copied;
     prepare(viewProjection: Float32Array, jitter: readonly [number, number], frameId?: TemporalFrameId, projection?: Float32Array | readonly number[]): TemporalCameraMatrices;
     /** Attach immutable per-draw context. Object keys survive item copies; labels do not identify objects. */
     prepareItem(item: RenderItem, mrtWritable?: boolean): RenderItem;
+    private motionCopy;
+    private countItem;
     get coverage(): VelocityCoverage;
     ownsMatrices(matrices: TemporalCameraMatrices): boolean;
     jitter(width: number, height: number): readonly [number, number];
@@ -495959,8 +495971,8 @@ export declare function emitAiActivity(detail: PresentationActivityInput): void;
 
 ## @aura3d/engine/game/art
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/engine@6.6.1#contents-sha256=c42e28330cffb150e518a0626a45831e20d1118dca2687458dfd3935e64d0464`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/engine@6.6.2#contents-sha256=acd4258c7f9f4c2d7bb66ab8b7a8bc6841292c21cf62cbd3e437929040e5fd5c`
 
 ### Export conditions
 
@@ -500193,8 +500205,8 @@ export declare function canvasBlankCheck(rgba: Uint8ClampedArray, width: number,
 
 ## @aura3d/engine/game/capture
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/engine@6.6.1#contents-sha256=c42e28330cffb150e518a0626a45831e20d1118dca2687458dfd3935e64d0464`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/engine@6.6.2#contents-sha256=acd4258c7f9f4c2d7bb66ab8b7a8bc6841292c21cf62cbd3e437929040e5fd5c`
 
 ### Export conditions
 
@@ -534087,7 +534099,6 @@ export declare class VelocityHistory implements TemporalHistoryLike {
     private framePreviousPoses;
     private pendingPoses;
     private pendingPreviousModels;
-    private counted;
     private activeFrame?;
     private prepared?;
     private frame;
@@ -534096,9 +534107,14 @@ export declare class VelocityHistory implements TemporalHistoryLike {
     private beforeCommit?;
     private currentCoverage;
     private preparedJitter;
+    /** The copies `withMotionCopies` hands out, written again by the next frame: only that frame's motion pass reads them. */
+    private readonly copies;
+    private copied;
     prepare(viewProjection: Float32Array, jitter: readonly [number, number], frameId?: TemporalFrameId, projection?: Float32Array | readonly number[]): TemporalCameraMatrices;
     /** Attach immutable per-draw context. Object keys survive item copies; labels do not identify objects. */
     prepareItem(item: RenderItem, mrtWritable?: boolean): RenderItem;
+    private motionCopy;
+    private countItem;
     get coverage(): VelocityCoverage;
     ownsMatrices(matrices: TemporalCameraMatrices): boolean;
     jitter(width: number, height: number): readonly [number, number];
@@ -632510,8 +632526,8 @@ export {};
 
 ## @aura3d/engine/game/styles.css
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/engine@6.6.1#contents-sha256=c42e28330cffb150e518a0626a45831e20d1118dca2687458dfd3935e64d0464`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/engine@6.6.2#contents-sha256=acd4258c7f9f4c2d7bb66ab8b7a8bc6841292c21cf62cbd3e437929040e5fd5c`
 
 ### Export conditions
 
@@ -632521,8 +632537,8 @@ This export has no TypeScript declaration (non-code or explicitly blocked target
 
 ## @aura3d/engine/game/util
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/engine@6.6.1#contents-sha256=c42e28330cffb150e518a0626a45831e20d1118dca2687458dfd3935e64d0464`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/engine@6.6.2#contents-sha256=acd4258c7f9f4c2d7bb66ab8b7a8bc6841292c21cf62cbd3e437929040e5fd5c`
 
 ### Export conditions
 
@@ -632575,8 +632591,8 @@ export declare function nowSeconds(): number;
 
 ## @aura3d/engine/geometry-tools
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/engine@6.6.1#contents-sha256=c42e28330cffb150e518a0626a45831e20d1118dca2687458dfd3935e64d0464`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/engine@6.6.2#contents-sha256=acd4258c7f9f4c2d7bb66ab8b7a8bc6841292c21cf62cbd3e437929040e5fd5c`
 
 ### Export conditions
 
@@ -636924,8 +636940,8 @@ export declare class TileCreasedNormalsPlugin {
 
 ## @aura3d/engine/input
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/engine@6.6.1#contents-sha256=c42e28330cffb150e518a0626a45831e20d1118dca2687458dfd3935e64d0464`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/engine@6.6.2#contents-sha256=acd4258c7f9f4c2d7bb66ab8b7a8bc6841292c21cf62cbd3e437929040e5fd5c`
 
 ### Export conditions
 
@@ -638223,8 +638239,8 @@ export type { Gesture } from "./GestureRecognizer.js";
 
 ## @aura3d/engine/lighting
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/engine@6.6.1#contents-sha256=c42e28330cffb150e518a0626a45831e20d1118dca2687458dfd3935e64d0464`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/engine@6.6.2#contents-sha256=acd4258c7f9f4c2d7bb66ab8b7a8bc6841292c21cf62cbd3e437929040e5fd5c`
 
 ### Export conditions
 
@@ -640334,8 +640350,8 @@ export declare class GpuLightmapGather {
 
 ## @aura3d/engine/math
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/engine@6.6.1#contents-sha256=c42e28330cffb150e518a0626a45831e20d1118dca2687458dfd3935e64d0464`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/engine@6.6.2#contents-sha256=acd4258c7f9f4c2d7bb66ab8b7a8bc6841292c21cf62cbd3e437929040e5fd5c`
 
 ### Export conditions
 
@@ -643286,8 +643302,8 @@ export declare class NURBSVolume {
 
 ## @aura3d/engine/media-node
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/engine@6.6.1#contents-sha256=c42e28330cffb150e518a0626a45831e20d1118dca2687458dfd3935e64d0464`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/engine@6.6.2#contents-sha256=acd4258c7f9f4c2d7bb66ab8b7a8bc6841292c21cf62cbd3e437929040e5fd5c`
 
 ### Export conditions
 
@@ -643911,8 +643927,8 @@ export declare function createCloudRenderAdapter(options?: CreateCloudRenderAdap
 
 ## @aura3d/engine/physics
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/engine@6.6.1#contents-sha256=c42e28330cffb150e518a0626a45831e20d1118dca2687458dfd3935e64d0464`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/engine@6.6.2#contents-sha256=acd4258c7f9f4c2d7bb66ab8b7a8bc6841292c21cf62cbd3e437929040e5fd5c`
 
 ### Export conditions
 
@@ -649135,8 +649151,8 @@ export declare function ensurePhysics(): ReturnType<typeof ensureSolver>;
 
 ## @aura3d/engine/physics/solverless
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/engine@6.6.1#contents-sha256=c42e28330cffb150e518a0626a45831e20d1118dca2687458dfd3935e64d0464`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/engine@6.6.2#contents-sha256=acd4258c7f9f4c2d7bb66ab8b7a8bc6841292c21cf62cbd3e437929040e5fd5c`
 
 ### Export conditions
 
@@ -653032,8 +653048,8 @@ export declare class PhysicsWorld {
 
 ## @aura3d/engine/physics/world
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/engine@6.6.1#contents-sha256=c42e28330cffb150e518a0626a45831e20d1118dca2687458dfd3935e64d0464`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/engine@6.6.2#contents-sha256=acd4258c7f9f4c2d7bb66ab8b7a8bc6841292c21cf62cbd3e437929040e5fd5c`
 
 ### Export conditions
 
@@ -653303,8 +653319,8 @@ export declare const physicsLoadMode: "eager" | "on-demand" | "stripped";
 
 ## @aura3d/engine/procedural
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/engine@6.6.1#contents-sha256=c42e28330cffb150e518a0626a45831e20d1118dca2687458dfd3935e64d0464`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/engine@6.6.2#contents-sha256=acd4258c7f9f4c2d7bb66ab8b7a8bc6841292c21cf62cbd3e437929040e5fd5c`
 
 ### Export conditions
 
@@ -654396,8 +654412,8 @@ export declare function rgbToHsv(r: number, g: number, b: number): {
 
 ## @aura3d/engine/renderer
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/engine@6.6.1#contents-sha256=c42e28330cffb150e518a0626a45831e20d1118dca2687458dfd3935e64d0464`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/engine@6.6.2#contents-sha256=acd4258c7f9f4c2d7bb66ab8b7a8bc6841292c21cf62cbd3e437929040e5fd5c`
 
 ### Export conditions
 
@@ -687630,7 +687646,6 @@ export declare class VelocityHistory implements TemporalHistoryLike {
     private framePreviousPoses;
     private pendingPoses;
     private pendingPreviousModels;
-    private counted;
     private activeFrame?;
     private prepared?;
     private frame;
@@ -687639,9 +687654,14 @@ export declare class VelocityHistory implements TemporalHistoryLike {
     private beforeCommit?;
     private currentCoverage;
     private preparedJitter;
+    /** The copies `withMotionCopies` hands out, written again by the next frame: only that frame's motion pass reads them. */
+    private readonly copies;
+    private copied;
     prepare(viewProjection: Float32Array, jitter: readonly [number, number], frameId?: TemporalFrameId, projection?: Float32Array | readonly number[]): TemporalCameraMatrices;
     /** Attach immutable per-draw context. Object keys survive item copies; labels do not identify objects. */
     prepareItem(item: RenderItem, mrtWritable?: boolean): RenderItem;
+    private motionCopy;
+    private countItem;
     get coverage(): VelocityCoverage;
     ownsMatrices(matrices: TemporalCameraMatrices): boolean;
     jitter(width: number, height: number): readonly [number, number];
@@ -790530,8 +790550,8 @@ export declare function rippleMaterial(options: RippleOptions): AuraMaterialSpec
 
 ## @aura3d/engine/scatter
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/engine@6.6.1#contents-sha256=c42e28330cffb150e518a0626a45831e20d1118dca2687458dfd3935e64d0464`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/engine@6.6.2#contents-sha256=acd4258c7f9f4c2d7bb66ab8b7a8bc6841292c21cf62cbd3e437929040e5fd5c`
 
 ### Export conditions
 
@@ -790761,8 +790781,8 @@ export {};
 
 ## @aura3d/engine/scene
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/engine@6.6.1#contents-sha256=c42e28330cffb150e518a0626a45831e20d1118dca2687458dfd3935e64d0464`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/engine@6.6.2#contents-sha256=acd4258c7f9f4c2d7bb66ab8b7a8bc6841292c21cf62cbd3e437929040e5fd5c`
 
 ### Export conditions
 
@@ -793531,8 +793551,8 @@ export declare function validatedFog(fog: SceneFogSettings): SceneFogSettings;
 
 ## @aura3d/engine/scene/math
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/engine@6.6.1#contents-sha256=c42e28330cffb150e518a0626a45831e20d1118dca2687458dfd3935e64d0464`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/engine@6.6.2#contents-sha256=acd4258c7f9f4c2d7bb66ab8b7a8bc6841292c21cf62cbd3e437929040e5fd5c`
 
 ### Export conditions
 
@@ -793615,8 +793635,8 @@ export declare function decomposeMat4(matrix: Readonly<Mat4>): {
 
 ## @aura3d/engine/scripting
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/engine@6.6.1#contents-sha256=c42e28330cffb150e518a0626a45831e20d1118dca2687458dfd3935e64d0464`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/engine@6.6.2#contents-sha256=acd4258c7f9f4c2d7bb66ab8b7a8bc6841292c21cf62cbd3e437929040e5fd5c`
 
 ### Export conditions
 
@@ -794795,8 +794815,8 @@ export declare function validateNode(node: VisualNode): readonly string[];
 
 ## @aura3d/engine/sculpt
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/engine@6.6.1#contents-sha256=c42e28330cffb150e518a0626a45831e20d1118dca2687458dfd3935e64d0464`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/engine@6.6.2#contents-sha256=acd4258c7f9f4c2d7bb66ab8b7a8bc6841292c21cf62cbd3e437929040e5fd5c`
 
 ### Export conditions
 
@@ -796197,8 +796217,8 @@ export declare function sculptPaintedLimbChain(chain: SdfLimbChain, hexByTag: Re
 
 ## @aura3d/engine/shader-graph-runtime
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/engine@6.6.1#contents-sha256=c42e28330cffb150e518a0626a45831e20d1118dca2687458dfd3935e64d0464`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/engine@6.6.2#contents-sha256=acd4258c7f9f4c2d7bb66ab8b7a8bc6841292c21cf62cbd3e437929040e5fd5c`
 
 ### Export conditions
 
@@ -802760,8 +802780,8 @@ export declare class NodeObjectLoader extends NodeLoader {
 
 ## @aura3d/engine/v5
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/engine@6.6.1#contents-sha256=c42e28330cffb150e518a0626a45831e20d1118dca2687458dfd3935e64d0464`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/engine@6.6.2#contents-sha256=acd4258c7f9f4c2d7bb66ab8b7a8bc6841292c21cf62cbd3e437929040e5fd5c`
 
 ### Export conditions
 
@@ -849204,7 +849224,6 @@ export declare class VelocityHistory implements TemporalHistoryLike {
     private framePreviousPoses;
     private pendingPoses;
     private pendingPreviousModels;
-    private counted;
     private activeFrame?;
     private prepared?;
     private frame;
@@ -849213,9 +849232,14 @@ export declare class VelocityHistory implements TemporalHistoryLike {
     private beforeCommit?;
     private currentCoverage;
     private preparedJitter;
+    /** The copies `withMotionCopies` hands out, written again by the next frame: only that frame's motion pass reads them. */
+    private readonly copies;
+    private copied;
     prepare(viewProjection: Float32Array, jitter: readonly [number, number], frameId?: TemporalFrameId, projection?: Float32Array | readonly number[]): TemporalCameraMatrices;
     /** Attach immutable per-draw context. Object keys survive item copies; labels do not identify objects. */
     prepareItem(item: RenderItem, mrtWritable?: boolean): RenderItem;
+    private motionCopy;
+    private countItem;
     get coverage(): VelocityCoverage;
     ownsMatrices(matrices: TemporalCameraMatrices): boolean;
     jitter(width: number, height: number): readonly [number, number];
@@ -945117,8 +945141,8 @@ export declare function defineStage(options: StageOptions): (target: AuraAppTarg
 
 ## @aura3d/engine/v5/context
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/engine@6.6.1#contents-sha256=c42e28330cffb150e518a0626a45831e20d1118dca2687458dfd3935e64d0464`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/engine@6.6.2#contents-sha256=acd4258c7f9f4c2d7bb66ab8b7a8bc6841292c21cf62cbd3e437929040e5fd5c`
 
 ### Export conditions
 
@@ -945365,8 +945389,8 @@ export { createGameAppWithPhysicsWorldAccess };
 
 ## @aura3d/engine/v5/game
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/engine@6.6.1#contents-sha256=c42e28330cffb150e518a0626a45831e20d1118dca2687458dfd3935e64d0464`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/engine@6.6.2#contents-sha256=acd4258c7f9f4c2d7bb66ab8b7a8bc6841292c21cf62cbd3e437929040e5fd5c`
 
 ### Export conditions
 
@@ -979393,7 +979417,6 @@ export declare class VelocityHistory implements TemporalHistoryLike {
     private framePreviousPoses;
     private pendingPoses;
     private pendingPreviousModels;
-    private counted;
     private activeFrame?;
     private prepared?;
     private frame;
@@ -979402,9 +979425,14 @@ export declare class VelocityHistory implements TemporalHistoryLike {
     private beforeCommit?;
     private currentCoverage;
     private preparedJitter;
+    /** The copies `withMotionCopies` hands out, written again by the next frame: only that frame's motion pass reads them. */
+    private readonly copies;
+    private copied;
     prepare(viewProjection: Float32Array, jitter: readonly [number, number], frameId?: TemporalFrameId, projection?: Float32Array | readonly number[]): TemporalCameraMatrices;
     /** Attach immutable per-draw context. Object keys survive item copies; labels do not identify objects. */
     prepareItem(item: RenderItem, mrtWritable?: boolean): RenderItem;
+    private motionCopy;
+    private countItem;
     get coverage(): VelocityCoverage;
     ownsMatrices(matrices: TemporalCameraMatrices): boolean;
     jitter(width: number, height: number): readonly [number, number];
@@ -1084594,8 +1084622,8 @@ export declare function emitAiActivity(detail: PresentationActivityInput): void;
 
 ## @aura3d/engine/v5/internal
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/engine@6.6.1#contents-sha256=c42e28330cffb150e518a0626a45831e20d1118dca2687458dfd3935e64d0464`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/engine@6.6.2#contents-sha256=acd4258c7f9f4c2d7bb66ab8b7a8bc6841292c21cf62cbd3e437929040e5fd5c`
 
 ### Export conditions
 
@@ -1091536,8 +1091564,8 @@ export declare function createGameAppRuntime<TApp extends AuraAppHandle>(app: TA
 
 ## @aura3d/engine/v5/math/hull
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/engine@6.6.1#contents-sha256=c42e28330cffb150e518a0626a45831e20d1118dca2687458dfd3935e64d0464`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/engine@6.6.2#contents-sha256=acd4258c7f9f4c2d7bb66ab8b7a8bc6841292c21cf62cbd3e437929040e5fd5c`
 
 ### Export conditions
 
@@ -1092224,8 +1092252,8 @@ export declare class ConvexHull {
 
 ## @aura3d/engine/worker
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/engine@6.6.1#contents-sha256=c42e28330cffb150e518a0626a45831e20d1118dca2687458dfd3935e64d0464`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/engine@6.6.2#contents-sha256=acd4258c7f9f4c2d7bb66ab8b7a8bc6841292c21cf62cbd3e437929040e5fd5c`
 
 ### Export conditions
 
@@ -1093267,8 +1093295,8 @@ export declare function createWorkerFrameScheduler<Input>(options: WorkerFrameSc
 
 ## @aura3d/engine/workflows
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/engine@6.6.1#contents-sha256=c42e28330cffb150e518a0626a45831e20d1118dca2687458dfd3935e64d0464`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/engine@6.6.2#contents-sha256=acd4258c7f9f4c2d7bb66ab8b7a8bc6841292c21cf62cbd3e437929040e5fd5c`
 
 ### Export conditions
 
@@ -1093725,8 +1093753,8 @@ export declare function createWorkflowDiagnosticsSummary(): WorkflowDiagnosticsS
 
 ## @aura3d/input
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/input@6.6.1#contents-sha256=5e55c62715e83c2bd187eb90dd6dc85132808aee5898fbc1ed62e990c44fd1e5`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/input@6.6.2#contents-sha256=fc343bb1d2d186523d3af7fd0c06533628df22eff16b94a5e2ac04f826f79cb8`
 
 ### Export conditions
 
@@ -1095025,8 +1095053,8 @@ export type { Gesture } from "./GestureRecognizer.js";
 
 ## @aura3d/math
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/math@6.6.1#contents-sha256=633323e44bb342390a9786802c9869cea3d10bf3d0caa66f229c9453efc5a375`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/math@6.6.2#contents-sha256=9384d7a5b5a5531caf99741614b45bb86fbe0e3dfe5243e5a6785d7ab0b4a58b`
 
 ### Export conditions
 
@@ -1097974,8 +1098002,8 @@ export declare class NURBSVolume {
 
 ## @aura3d/math/three
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/math@6.6.1#contents-sha256=633323e44bb342390a9786802c9869cea3d10bf3d0caa66f229c9453efc5a375`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/math@6.6.2#contents-sha256=9384d7a5b5a5531caf99741614b45bb86fbe0e3dfe5243e5a6785d7ab0b4a58b`
 
 ### Export conditions
 
@@ -1100513,8 +1100541,8 @@ export {};
 
 ## @aura3d/mcp
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/mcp@6.6.1#contents-sha256=62e558517aa16043a3d028edb429a6aa7acc1b142c807c5106ae871b275f2cdb`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/mcp@6.6.2#contents-sha256=e41968e78cd4b337fde9b1aac2c853f848bb1e455932add3d71de96701e7b0a2`
 
 ### Export conditions
 
@@ -1101029,8 +1101057,8 @@ export declare function runProfileScene(options: ProfileSceneOptions): Promise<P
 
 ## @aura3d/navigation-recast
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/navigation-recast@6.6.1#contents-sha256=3da12d483c05017c503acd3604aec8e062fa26223a4c00719f943e409a491979`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/navigation-recast@6.6.2#contents-sha256=18574fc2dc2f4868e7c39a22d7b4de2d30f48cfa2f66d58960fd160fb248f7f9`
 
 ### Export conditions
 
@@ -1101160,8 +1101188,8 @@ export declare function createRecastNavigation({ moduleLoader, generatorLoader }
 
 ## @aura3d/physics
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/physics@6.6.1#contents-sha256=61f95984338489ec80ebaed8429475f0016d5698c0e3363ef14752d13fd9bc76`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/physics@6.6.2#contents-sha256=252af29a32dddaa2d5b897470ef45366686fe600cad963c10a30e0da23efb563`
 
 ### Export conditions
 
@@ -1105922,8 +1105950,8 @@ export declare class PacejkaVehicleController {
 
 ## @aura3d/physics-rapier
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/physics-rapier@6.6.1#contents-sha256=74f774c57c3c020c3b83eb969d50acd017104af63b69439fdda84b8bee1ecdcb`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/physics-rapier@6.6.2#contents-sha256=bfeffc384973fc0f0531ddc190678823e223187e641a3229ce152f261c72f3aa`
 
 ### Export conditions
 
@@ -1106417,8 +1106445,8 @@ export declare function createCollidersFromSidecar(world: RapierPhysicsWorld, so
 
 ## @aura3d/physics-rapier/runtime
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/physics-rapier@6.6.1#contents-sha256=74f774c57c3c020c3b83eb969d50acd017104af63b69439fdda84b8bee1ecdcb`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/physics-rapier@6.6.2#contents-sha256=bfeffc384973fc0f0531ddc190678823e223187e641a3229ce152f261c72f3aa`
 
 ### Export conditions
 
@@ -1106867,8 +1106895,8 @@ export declare function createRapierPhysicsSync(options?: Omit<RapierPhysicsOpti
 
 ## @aura3d/physics/solverless
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/physics@6.6.1#contents-sha256=61f95984338489ec80ebaed8429475f0016d5698c0e3363ef14752d13fd9bc76`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/physics@6.6.2#contents-sha256=252af29a32dddaa2d5b897470ef45366686fe600cad963c10a30e0da23efb563`
 
 ### Export conditions
 
@@ -1110765,8 +1110793,8 @@ export declare class PhysicsWorld {
 
 ## @aura3d/physics/world
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/physics@6.6.1#contents-sha256=61f95984338489ec80ebaed8429475f0016d5698c0e3363ef14752d13fd9bc76`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/physics@6.6.2#contents-sha256=252af29a32dddaa2d5b897470ef45366686fe600cad963c10a30e0da23efb563`
 
 ### Export conditions
 
@@ -1111037,8 +1111065,8 @@ export declare const physicsLoadMode: "eager" | "on-demand" | "stripped";
 
 ## @aura3d/product-studio
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/product-studio@6.6.1#contents-sha256=a829298a58fd08feaf8d2aeab7b9daba478fe9da67425255b465a529676ba2b0`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/product-studio@6.6.2#contents-sha256=cb6222065935266722b676a29379f58eb39bbc58b34cab89cf255d5d3fa2525f`
 
 ### Export conditions
 
@@ -1111319,8 +1111347,8 @@ export interface ProductStudio {
 
 ## @aura3d/react
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/react@6.6.1#contents-sha256=bd92dafe15247998696b029db8d5f2f6c14a4e810fd2730e108ab18e0a58052c`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/react@6.6.2#contents-sha256=45e456583521724179fd0d7be04654b1fbf7f1062b9a9b64aee6d7c794c94997`
 
 ### Export conditions
 
@@ -1111713,8 +1111741,8 @@ export {};
 
 ## @aura3d/rendering
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1144856,7 +1144884,6 @@ export declare class VelocityHistory implements TemporalHistoryLike {
     private framePreviousPoses;
     private pendingPoses;
     private pendingPreviousModels;
-    private counted;
     private activeFrame?;
     private prepared?;
     private frame;
@@ -1144865,9 +1144892,14 @@ export declare class VelocityHistory implements TemporalHistoryLike {
     private beforeCommit?;
     private currentCoverage;
     private preparedJitter;
+    /** The copies `withMotionCopies` hands out, written again by the next frame: only that frame's motion pass reads them. */
+    private readonly copies;
+    private copied;
     prepare(viewProjection: Float32Array, jitter: readonly [number, number], frameId?: TemporalFrameId, projection?: Float32Array | readonly number[]): TemporalCameraMatrices;
     /** Attach immutable per-draw context. Object keys survive item copies; labels do not identify objects. */
     prepareItem(item: RenderItem, mrtWritable?: boolean): RenderItem;
+    private motionCopy;
+    private countItem;
     get coverage(): VelocityCoverage;
     ownsMatrices(matrices: TemporalCameraMatrices): boolean;
     jitter(width: number, height: number): readonly [number, number];
@@ -1162619,8 +1162651,8 @@ export declare const SHADOW_ATLAS_FAIL_OPEN_GLSL = "#version 300 es\nprecision h
 
 ## @aura3d/rendering/asset-runtime
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1166137,8 +1166169,8 @@ export declare const skinningPaletteCache: SkinningPaletteTextureCache;
 
 ## @aura3d/rendering/contracts
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1168303,8 +1168335,8 @@ export declare function xrDepthFragment(format: "luminance-alpha" | "float32" | 
 
 ## @aura3d/rendering/contracts/atmosphere
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1168348,8 +1168380,8 @@ export {};
 
 ## @aura3d/rendering/contracts/blend
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1168393,8 +1168425,8 @@ export declare function renderStateKey(state: RenderCommandState): number;
 
 ## @aura3d/rendering/contracts/core
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1168464,8 +1168496,8 @@ export declare function createRegistry<E extends RegistryEntry>(name: string): R
 
 ## @aura3d/rendering/contracts/deform
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1168517,8 +1168549,8 @@ export declare function buildMorphTargetTexture(item: import("./renderItem.js").
 
 ## @aura3d/rendering/contracts/device
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1168603,8 +1168635,8 @@ export declare const renderTargetPoolSlot: ContractSlot<(device: RenderDevice) =
 
 ## @aura3d/rendering/contracts/environment
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1168683,8 +1168715,8 @@ export declare const PRD02_IBL_FEATURE: "prd02.ibl";
 
 ## @aura3d/rendering/contracts/flags.state
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1168713,8 +1168745,8 @@ export declare const REMOVED_QR_FLAGS: readonly QrFlagName[];
 
 ## @aura3d/rendering/contracts/frameGraph
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1168863,8 +1168895,8 @@ export {};
 
 ## @aura3d/rendering/contracts/frameUniforms
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1168921,8 +1168953,8 @@ export declare const frameUniformsSlot: ContractSlot<(device: RenderDevice) => F
 
 ## @aura3d/rendering/contracts/geometry
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1168969,8 +1169001,8 @@ export declare const instanceBufferSlot: ContractSlot<(device: RenderDevice, cap
 
 ## @aura3d/rendering/contracts/index
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1171135,8 +1171167,8 @@ export declare function xrDepthFragment(format: "luminance-alpha" | "float32" | 
 
 ## @aura3d/rendering/contracts/materialLobes
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1171203,8 +1171235,8 @@ export declare function potentiallyActiveMaterialLobes(flags: QrFlags): readonly
 
 ## @aura3d/rendering/contracts/output
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1171299,8 +1171331,8 @@ export declare function probeHdrTargetFormat(device: RenderDevice): HdrTargetFor
 
 ## @aura3d/rendering/contracts/particles
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1171398,8 +1171430,8 @@ export declare const PARTICLE_PROGRAM_DEFINES: readonly ["PARTICLE_SOURCE", "STR
 
 ## @aura3d/rendering/contracts/post
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1171605,8 +1171637,8 @@ export interface PostPipelineOptions {
 
 ## @aura3d/rendering/contracts/program
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1171863,8 +1171895,8 @@ export declare function isUvSetIndex(value: unknown): value is UvSetIndex;
 
 ## @aura3d/rendering/contracts/quality
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1171998,8 +1172030,8 @@ export declare class StubQualityController implements AuraQualityController {
 
 ## @aura3d/rendering/contracts/rendererFactory
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1172086,8 +1172118,8 @@ export declare const resourceRegistrySlot: ContractSlot<() => ResourceRegistryLi
 
 ## @aura3d/rendering/contracts/renderItem
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1172322,8 +1172354,8 @@ export interface RenderItem {
 
 ## @aura3d/rendering/contracts/renderSource
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1172452,8 +1172484,8 @@ export interface RenderSource {
 
 ## @aura3d/rendering/contracts/sampling
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1172513,8 +1172545,8 @@ export declare const LIGHTING_SAMPLER_DROP_ORDER: readonly ["contact-shadow", "i
 
 ## @aura3d/rendering/contracts/shaders/CurveModifier
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1172532,8 +1172564,8 @@ export declare function curveModifierShaders(pass: AuraCurvePass): ShaderSources
 
 ## @aura3d/rendering/contracts/shaders/OutlineCutout
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1172558,8 +1172590,8 @@ export declare function outlineCutoutShaders(mapped: boolean): {
 
 ## @aura3d/rendering/contracts/shaders/PixelSceneOutput
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1172584,8 +1172616,8 @@ export declare function pixelSceneShaders(texture: boolean, snap: boolean): {
 
 ## @aura3d/rendering/contracts/shaders/XRDepth
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1172602,8 +1172634,8 @@ export declare function xrDepthFragment(format: "luminance-alpha" | "float32" | 
 
 ## @aura3d/rendering/contracts/shadows
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1172716,8 +1172748,8 @@ export interface LocalShadowAtlasConfig {
 
 ## @aura3d/rendering/contracts/structuralMemo
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1172756,8 +1172788,8 @@ export declare class StructuralMemo<V> {
 
 ## @aura3d/rendering/contracts/testing/ChunkHarness
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1172789,8 +1172821,8 @@ export declare function buildChunkHarnessProgram(chunks: readonly ShaderChunk[],
 
 ## @aura3d/rendering/contracts/textureFormats
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1172822,8 +1172854,8 @@ export declare function resolveCompressedTextureFormatSlot(): ContractSlot<(form
 
 ## @aura3d/rendering/contracts/uvSets
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1172846,8 +1172878,8 @@ export declare function isUvSetIndex(value: unknown): value is UvSetIndex;
 
 ## @aura3d/rendering/contracts/velocity
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1172918,8 +1172950,8 @@ export declare function resetTemporalHistory(reason: TemporalResetReason, target
 
 ## @aura3d/rendering/engine-shaders
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1172985,8 +1173017,8 @@ export declare const PT_COPY_FRAGMENT_GLSL_TEMPLATE: (ptMarker: unknown) => stri
 
 ## @aura3d/rendering/extension-scalar-atlas
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1173026,8 +1173058,8 @@ export declare function createExtensionScalarAtlas(inputs: Readonly<Partial<Reco
 
 ## @aura3d/rendering/lanes
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1176712,7 +1176744,6 @@ export declare class VelocityHistory implements TemporalHistoryLike {
     private framePreviousPoses;
     private pendingPoses;
     private pendingPreviousModels;
-    private counted;
     private activeFrame?;
     private prepared?;
     private frame;
@@ -1176721,9 +1176752,14 @@ export declare class VelocityHistory implements TemporalHistoryLike {
     private beforeCommit?;
     private currentCoverage;
     private preparedJitter;
+    /** The copies `withMotionCopies` hands out, written again by the next frame: only that frame's motion pass reads them. */
+    private readonly copies;
+    private copied;
     prepare(viewProjection: Float32Array, jitter: readonly [number, number], frameId?: TemporalFrameId, projection?: Float32Array | readonly number[]): TemporalCameraMatrices;
     /** Attach immutable per-draw context. Object keys survive item copies; labels do not identify objects. */
     prepareItem(item: RenderItem, mrtWritable?: boolean): RenderItem;
+    private motionCopy;
+    private countItem;
     get coverage(): VelocityCoverage;
     ownsMatrices(matrices: TemporalCameraMatrices): boolean;
     jitter(width: number, height: number): readonly [number, number];
@@ -1182027,8 +1182063,8 @@ export {};
 
 ## @aura3d/rendering/lighting
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1184138,8 +1184174,8 @@ export declare class GpuLightmapGather {
 
 ## @aura3d/rendering/neural-pbr-compression
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1184478,8 +1184514,8 @@ export declare function createNeuralPbrShaderSpec(options: NeuralPbrOptionsInput
 
 ## @aura3d/rendering/procedural-soundscape
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1184609,8 +1184645,8 @@ export declare class ProceduralSoundscape {
 
 ## @aura3d/rendering/production-runtime
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1188739,8 +1188775,8 @@ export declare function createNativeFrameGraphBindings(options: NativeFrameGraph
 
 ## @aura3d/rendering/reference
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1189522,8 +1189558,8 @@ export declare function createCinematicDepthHazePass(options?: Partial<Omit<Cine
 
 ## @aura3d/rendering/reflection-surfaces
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1189931,8 +1189967,8 @@ export {};
 
 ## @aura3d/rendering/shader-graph
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1190565,8 +1190601,8 @@ export {};
 
 ## @aura3d/rendering/volumetrics
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1191203,8 +1191239,8 @@ export declare function compileVolumeSample(graph: VolumeSampleGraph, target: Sh
 
 ## @aura3d/rendering/webgpu
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1194820,8 +1194856,8 @@ export declare function drawMeshletsWebGL2(gl: Pick<WebGL2RenderingContext, "TRI
 
 ## @aura3d/rendering/wireframe-edges
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1194859,8 +1194895,8 @@ export declare function wireframeStrokeGeometry(input: WireframeInput): Wirefram
 
 ## @aura3d/rendering/world
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/rendering@6.6.1#contents-sha256=68778df0bbb2d770eeac585567311f88202ef952dbfa8e4a28281a99f6f566f9`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/rendering@6.6.2#contents-sha256=01ca56f905c4652001451fe639adaa4d086a7dafd4158a6eede828b4f7af3d02`
 
 ### Export conditions
 
@@ -1202331,8 +1202367,8 @@ export declare function simplifyProceduralTreeForLod(tree: ProceduralTreeGeometr
 
 ## @aura3d/scene
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/scene@6.6.1#contents-sha256=5fdfeece849a32ad43f47ff5b6ea02bc4c8049b0f4ddec3105271e5895ed8276`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/scene@6.6.2#contents-sha256=6a6bca21b584e22c8522647acb1bba1b09e911d6d985c0044dfc92edee234e5b`
 
 ### Export conditions
 
@@ -1205102,8 +1205138,8 @@ export declare function validatedFog(fog: SceneFogSettings): SceneFogSettings;
 
 ## @aura3d/scene/math
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/scene@6.6.1#contents-sha256=5fdfeece849a32ad43f47ff5b6ea02bc4c8049b0f4ddec3105271e5895ed8276`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/scene@6.6.2#contents-sha256=6a6bca21b584e22c8522647acb1bba1b09e911d6d985c0044dfc92edee234e5b`
 
 ### Export conditions
 
@@ -1205187,8 +1205223,8 @@ export declare function decomposeMat4(matrix: Readonly<Mat4>): {
 
 ## @aura3d/scripting
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/scripting@6.6.1#contents-sha256=054a3f17ee2025b69a05d42de5e4775813d13252680f181f40136a8ae463e562`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/scripting@6.6.2#contents-sha256=162a3be9bd61b26079d4f9da6e6b4188d97a017c4f042302aa694ca82b189cda`
 
 ### Export conditions
 
@@ -1206368,8 +1206404,8 @@ export declare function validateNode(node: VisualNode): readonly string[];
 
 ## @aura3d/workflows
 
-- Version: `6.6.1`
-- Packed identity: `archive:@aura3d/workflows@6.6.1#contents-sha256=6137ffea2b505655a587bbc56e2dfd40efc9d98b1c68a21ee99bb21124cc4f42`
+- Version: `6.6.2`
+- Packed identity: `archive:@aura3d/workflows@6.6.2#contents-sha256=9d8e700f037b710048b9a428a1a2e80619800086bb720e17e7743f097a7cfcb1`
 
 ### Export conditions
 
