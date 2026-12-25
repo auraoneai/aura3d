@@ -105,4 +105,45 @@ describe("WebGPU forward pass with reflection guides", () => {
     expect(() => f.device.hasNativeSurfaceViewOverride(f.target)).toThrow(/No active frame/);
     f.device.dispose();
   });
+
+  it("leaves the guides out of a pass that a draw without them opens, until a draw with them comes", async () => {
+    const f = await fixture();
+    f.device.beginFrame(4, 4); f.device.setRenderTarget(f.target); f.device.bindUniformBuffer(f.frame, 0);
+    f.device.beginPassGroupBatch();
+    f.device.clearRenderTarget([0, 0, 0, 1]);
+    clearSsrGuides(f.device, f.target);
+    const window = (...draws: boolean[]) => { f.device.beginDrawBatch(); try { for (const [index, guided] of draws.entries()) f.draw(guided, index); } finally { f.device.endDrawBatch(); } };
+    window(false, true, false);
+    // The transparent draws after the depth copy: a pass of their own, with the scene color alone.
+    window(false, false);
+    window(false, true, false, true);
+    f.device.endPassGroupBatch(); f.device.endFrame();
+    expect(f.passes.map((pass) => [pass.draws, pass.colorAttachments.map((attachment) => attachment!.loadOp)])).toEqual([
+      [3, ["clear", "clear", "clear"]], [2, ["load"]], [1, ["load"]], [3, ["load", "load", "load"]]
+    ]);
+    f.device.dispose();
+  });
+
+  it("keeps the clear for the first draw when another target is drawn in between, and submits it before a read", async () => {
+    const f = await fixture();
+    const other = f.device.createRenderTarget({ label: "mask", width: 4, height: 4 });
+    const begin = () => {
+      f.passes.length = 0;
+      f.device.beginFrame(4, 4); f.device.bindUniformBuffer(f.frame, 0); f.device.beginPassGroupBatch();
+      f.device.setRenderTarget(f.target); f.device.clearRenderTarget([0.25, 0.5, 0.75, 1]); clearSsrGuides(f.device, f.target);
+      f.device.setRenderTarget(other); f.device.clearRenderTarget([0, 0, 0, 0]); f.draw(false, 1);
+    };
+    const loads = () => f.passes.map((pass) => pass.colorAttachments.map((attachment) => attachment!.loadOp));
+    begin();
+    f.device.setRenderTarget(f.target); f.draw(true, 2);
+    f.device.endPassGroupBatch(); f.device.endFrame();
+    expect(loads()).toEqual([["clear"], ["clear", "clear", "clear"]]);
+    begin();
+    f.device.getNativeSampledTexture(f.target.colorTextures![1]!);
+    expect(loads()).toEqual([["clear"], ["clear", "clear", "clear"]]);
+    f.device.setRenderTarget(f.target); f.draw(true, 2);
+    expect(loads()[2]).toEqual(["load", "load", "load"]);
+    f.device.endPassGroupBatch(); f.device.endFrame();
+    f.device.dispose();
+  });
 });

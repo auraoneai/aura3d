@@ -4687,7 +4687,11 @@ export class WebGPUDevice implements RenderDevice {
     if (keepBatch && this.activeRenderTarget !== target) {
       this.closeDrawBatchPass();
     }
-    if (this.activeRenderTarget && target !== this.activeRenderTarget && !this.activeRenderTarget.disposed && this.activeRenderTarget.nativeNeedsClear) {
+    // The clear of a forward target with reflection guides waits for the target's first draw, also when other passes (contact
+    // shadows) come between: a clear pass of its own stored, resolved and loaded again every multisampled attachment. A read
+    // of the target before that submits the clear, as for any target.
+    const keepClear = keepBatch && target !== null && isSsrTarget(this.activeRenderTarget) && !this.#nativeDofActive;
+    if (this.activeRenderTarget && target !== this.activeRenderTarget && !keepClear && !this.activeRenderTarget.disposed && this.activeRenderTarget.nativeNeedsClear) {
       this.flushNativeRenderTargetClear(this.activeRenderTarget);
     }
     this.activeRenderTarget = target as WebGPURenderTarget | null;
@@ -11139,12 +11143,14 @@ export class WebGPUDevice implements RenderDevice {
     const generatedCoverage = identity?.coverage === true;
     const checkMrtShader = Boolean(mrtTarget || generatedCoverage || shader.generatedPbr?.writesDepthCoverage || shader.generatedUnlit?.writesDepthCoverage);
     if (checkMrtShader) checkShaderIdentity();
-    // Only the generated material variant writes the guides. Background, unlit and transparent pipelines keep just their
-    // ordinary color output: they declare the guide attachments with nothing written to them, so they record into the
-    // material draws' pass. A pass of their own loaded, stored and resolved every (multisampled) attachment at each change.
+    // Only the generated material variant writes the guides; background, unlit and transparent pipelines keep just their
+    // ordinary color output. While a pass with the guides is open (or their clear is due) such a draw joins it: it declares
+    // the guide attachments with nothing written to them, instead of ending the pass. A draw that has to open a pass leaves
+    // the guides out of it: the transparent draws after the depth copy would load, store and resolve them for nothing.
     const ssrTarget = isSsrTarget(mrtTarget);
     const writesGuides = shader.generatedPbr?.writesSsrGuides === true || shader.writesSsrGuides;
-    const maskGuides = ssrTarget && !writesGuides;
+    const maskGuides = ssrTarget && !writesGuides && (mrtNeedsClear === true || this.#guidePassOpen(mrtTarget!));
+    const omitGuides = ssrTarget && !writesGuides && !maskGuides;
     if (writesGuides && !ssrTarget) {
       throw new RenderDeviceError("SSR material shader requires its forward guide attachments", "SSR_MATERIAL_TARGET_REQUIRED");
     }
@@ -11353,7 +11359,7 @@ export class WebGPUDevice implements RenderDevice {
     const targetFormats = this.activeRenderTarget
       ? this.activeRenderTarget.depthOnly
         ? EMPTY_COLOR_FORMATS
-        : this.activeRenderTarget.colorTextures
+        : !omitGuides && this.activeRenderTarget.colorTextures
           ? this.activeRenderTarget.colorTextures.map((texture) => webgpuTextureFormat(texture.format))
           : [this.activeRenderTarget.nativeColorFormat ?? webgpuTextureFormat(this.activeRenderTarget.colorTexture.format)]
       : [this.presentationFormat];
@@ -12006,7 +12012,7 @@ export class WebGPUDevice implements RenderDevice {
             clearValue: activeTarget ? webgpuClearValue(activeTarget.colorTexture.format, activeTarget.nativeClearColor) : this.clearColor,
             loadOp: shouldClear ? "clear" as const : "load" as const,
             storeOp: discardMsaaColor ? "discard" as const : "store" as const
-          }] : []), ...((activeTarget?.nativeExtraColors.map((color, index) => ({
+          }] : []), ...((omitGuides ? [] : activeTarget?.nativeExtraColors.map((color, index) => ({
             view: color.multisampleView ?? color.view, ...(color.multisampleView ? { resolveTarget: color.view } : {}), clearValue: webgpuClearValue(color.texture.format, activeTarget.extraClearColor(index)),
             loadOp: shouldClear ? "clear" as const : "load" as const,
             storeOp: (color.multisampleView && !ssrTarget && !activeTarget.multiPassMsaaHint) ? "discard" as const : "store" as const
@@ -12034,7 +12040,7 @@ export class WebGPUDevice implements RenderDevice {
         this.nativeRenderPasses += 1;
       } else {
         const depthSlice = this.activeRenderTarget?.nativeDepthSlice;
-        const extraColors = this.activeRenderTarget?.nativeExtraColors;
+        const extraColors = omitGuides ? undefined : this.activeRenderTarget?.nativeExtraColors;
         let memo = this.#batchPassKey;
         if (!memo || memo.nativeView !== nativeView || memo.resolveView !== resolveView || memo.depthView !== depthView
           || !sameExtraViews(memo.extras, extraColors) || memo.sampleCount !== sampleCount || memo.hasDepthStencil !== hasDepthStencil || memo.depthSlice !== depthSlice) {
@@ -12686,6 +12692,12 @@ export class WebGPUDevice implements RenderDevice {
     batch.passKey = key;
     this.nativeRenderPasses += 1;
     return batch.pass;
+  }
+
+  /** Whether the open batch pass has the extra color attachments of `target`. */
+  #guidePassOpen(target: WebGPURenderTarget): boolean {
+    const batch = this.#drawBatch, last = this.#batchPassKey;
+    return Boolean(batch?.pass && last?.extras) && batch!.passKey === last!.key && sameExtraViews(last!.extras, target.nativeExtraColors);
   }
 
   /** End the open batch pass after a failed draw so the next draw starts a clean pass. */
