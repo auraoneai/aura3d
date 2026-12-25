@@ -15,7 +15,8 @@ Nothing is open here (2026-12-25).
 - **Motion blur: free at 60 Hz on WebGPU, on `main` after 6.6.1.** In a visible window at the display's 60 Hz, turning it on and off inside a running
   game changed the frame rate by 0.04% in Roadster Rush (72 pairs) and not measurably in Heatsink (48 pairs). In the uncapped test browser it adds
   5.3% per drawn frame in Roadster Rush (52 pages; 6.5% in 6.6.1, 72 pages), so the 5% goal is missed there by 0.3. The rest is about 0.5 ms of
-  script in small parts. The pass no longer draws groups that are out of view, too slow to show or without a previous frame, and reuses its records.
+  script in small parts. A second rewrite, with one lasting record per object instead of per-frame tables, measured 5.3% again (55 pages), so it
+  is not merged (branch `motion-blur-records`); getting lower needs another design, not more tuning. The pass no longer draws groups that are out of view, too slow to show or without a previous frame, and reuses its records.
   On WebGL2, which no showcase game uses by default, it adds about 8%, also in a window, and these changes made no clear difference. It stays off
   in the games, as a choice of look.
 - **Iron Crown: closed, 6.6.1 is not slower.** In a visible window at the display's 60 Hz it drew 1.012 and 1.015 times the frames of 6.6.0 (two
