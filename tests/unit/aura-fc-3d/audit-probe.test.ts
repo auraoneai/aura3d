@@ -83,7 +83,7 @@ describe("aura fc audit probe", () => {
       tackleWins: sum((r) => r.counts["slide tackle wins it"] ?? 0),
       errors: rows.filter((r) => r.err).map((r) => r.err)
     }));
-  });
+  }, 30_000); // 24 whole matches: about 5 s on a build machine
 
   it("favela: goals still count with the walls up", () => {
     const rows: ReturnType<typeof cpuMatch>[] = [];
