@@ -1,8 +1,8 @@
 # Security Policy
 
-Version: 6.6.1
+Version: 6.6.2
 
-Current release: Aura3D 6.6.1.
+Current release: Aura3D 6.6.2.
 
 ## Aura3D advantage
 

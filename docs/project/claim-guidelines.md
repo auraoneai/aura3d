@@ -1,8 +1,8 @@
 # Aura3D Claim Guidelines
 
-Version: 6.6.1
+Version: 6.6.2
 
-Current release: Aura3D 6.6.1.
+Current release: Aura3D 6.6.2.
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
 

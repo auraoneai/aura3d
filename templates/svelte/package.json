@@ -7,8 +7,8 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@aura3d/assets": "6.6.1",
-    "@aura3d/engine": "6.6.1",
+    "@aura3d/assets": "6.6.2",
+    "@aura3d/engine": "6.6.2",
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "svelte": "^5.46.4",
     "typescript": "^5.8.3",

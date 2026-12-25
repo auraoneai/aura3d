@@ -27,7 +27,7 @@ Most features that earlier versions listed here as missing now draw on WebGL2 an
 - **TAA costs CPU time in scenes with many moving draws**, because a velocity pass draws every moved object again
   (without building a material for each: in Roadster Rush about 4% per drawn frame on WebGPU and 15% on WebGL2). It is
   opt-in below the `ultra` tier: `effects: { antiAlias: "taa" }`. Motion blur uses a shorter version of that pass:
-  it adds about 3 to 7% per drawn frame on WebGPU in the three games measured since 6.6.1 and about 18% in the one measured on WebGL2.
+  in 6.6.2 it adds about 5% per drawn frame in Roadster Rush on WebGPU with the frame limit off (no lost frames at 60 Hz) and about 8% on WebGL2.
 - **`shadows.vsm` gains little in small scenes.** In three games it cost between 2% less and 4% more than the default cascades. It pays
   off in large scenes that are mostly still.
 - **Traced GI converges more slowly on WebGL2.** On WebGL2 the rays run on the CPU inside a time budget, so large scenes converge more slowly.
@@ -156,7 +156,7 @@ candidate. Final release claims require regeneration and source-bound receipts.
 
 - Showcase defaults: every live game runs on both backends, and defaults to WebGPU where it draws at least 0.92 times the WebGL2 frames on a real GPU (one Apple M6 Mac), and to WebGL2 otherwise. A browser without WebGPU gets WebGL2 and one `BACKEND_FALLBACK` console message. In 5.6.0, native WebGPU adds 1×/4× SSR, full-frame WGSL outline, WGSL SMAA 1×, Display-P3 post stages, and WGSL twins for built-in visual/toon materials. WebGL2 stays available with `?backend=webgl2`.
 - Rapid-turn background flash (F1, reported 2026-11-10 on Lamplight Line and Duneglide): 5.5.6 addresses the synchronous shader-warmup flag (`warmGeneratedProgramsSync`), WebGPU `[0, 1]` Reversed-Z far-plane frustum culling, `setScene()` swapchain handoff, and collinear/180° camera guards (`docs/archive/project/engine-work-5.2-to-6.5.1.md`).
-- Worker rendering is opt-in in every showcase game (`?worker=1`). It frees the page's main thread but rarely raises the frame rate: in ten games measured for 6.5.2 the change was between +6% (Ramayan, 26.1 to 27.7 fps) and -24% (Cross Hop, 45.6 to 34.8 fps). What a worker app cannot do is listed in [`docs/api/worker-renderer.md`](../../api/worker-renderer.md#not-supported). Worker fps is reported from 5.5.1 (worker-presented frames) and was not measurable in 5.5.0.
+- Worker rendering is opt-in in every showcase game (`?worker=1`). In ten games measured for 6.6.2 in a visible window it showed between 0.965 (Lamplight Line) and 1.19 times (Vault Breakers) the page's frames. What a worker app cannot do is listed in [`docs/api/worker-renderer.md`](../../api/worker-renderer.md#not-supported). Worker fps is reported from 5.5.1 (worker-presented frames) and was not measurable in 5.5.0.
 - WebGPU behavior depends on browser and hardware support.
 - Native WebGPU claims require adapter/backend state, dispatch/render evidence,
   fallback state, telemetry, and pixels.

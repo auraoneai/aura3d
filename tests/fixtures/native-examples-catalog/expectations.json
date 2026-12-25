@@ -2551,7 +2551,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-aura-fc-3d/index.html",
-          "sha256": "fc61221e0460e3e245dce5c92aa708448b8bdf7af5c186bff2fbb65052ef0083"
+          "sha256": "bfad772dc6c475900170c27d931c4db96f65458c0068ee2b71f92ff570d5a56d"
         },
         {
           "path": "apps/showcase-aura-fc-3d/src/game/camera.ts",
@@ -2633,7 +2633,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-aura-hoops-3d/index.html",
-          "sha256": "b71a9f35d2b4d37752195d42e5cf61b367f53a491d87757eae1a19ab28963c8c"
+          "sha256": "e113439a39e890087ea09be090ea68c91340e5bdcf2b16378906815ef77b14f4"
         },
         {
           "path": "apps/showcase-aura-hoops-3d/src/broadcast.ts",
@@ -2727,7 +2727,7 @@
         },
         {
           "path": "apps/showcase-cross-hop/index.html",
-          "sha256": "12d79098f68a8ae5549c73e68ffd65a76196bca50e9e008d0eac5a5664ccca3b"
+          "sha256": "74d93df5c8b68f247335b5443f2897b4b60ab86062f9ff0f7519595f0516092e"
         },
         {
           "path": "apps/showcase-cross-hop/src/aura-assets.ts",
@@ -2793,7 +2793,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-pips-big-leap/index.html",
-          "sha256": "08b491b33bbf059f22ddaa154415e0e96f725f5cb51170c9fc0280c7f6a22317"
+          "sha256": "7f08af76962dc6e88a50de6eb56066a76d8137ddbb67206c083c00fb4c6824c6"
         },
         {
           "path": "apps/showcase-pips-big-leap/src/styles.css",
@@ -2904,7 +2904,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-slingshot-siege/index.html",
-          "sha256": "a7c1581def36f154117c8d3dcf3116bbfeda9638c73df163bbc15529eafc468b"
+          "sha256": "11585b97b30759766fe20a621ac6ca07929e808db97f71a8df3d167116e2bb66"
         },
         {
           "path": "apps/showcase-slingshot-siege/src/styles.css",
@@ -3031,7 +3031,7 @@
         },
         {
           "path": "apps/showcase-dot-dash-3d/index.html",
-          "sha256": "31084195dfb290a1dba138936792defc624e9dd61ae20e0d6b452c69109503df"
+          "sha256": "d83af63e5d724e6c01e8ea1485b638839b602c8967eab0847f267b9dca1117b7"
         },
         {
           "path": "apps/showcase-port-shared/quickbar.css",
@@ -3114,7 +3114,7 @@
         },
         {
           "path": "apps/showcase-bunker-zero/index.html",
-          "sha256": "9b3b4b715906f049a6eee935e1239167409c9f11b286257245f86df99a5fee65"
+          "sha256": "7d3b82524c8500b7a6007c6df79b6b61edcc0b8bfd14b6934e9bebf00ea05ec3"
         },
         {
           "path": "packages/engine/src/agent-api/SceneGroundingUtils.ts",
@@ -3214,7 +3214,7 @@
         },
         {
           "path": "apps/showcase-aura-links-3d/index.html",
-          "sha256": "91a83ac15864a2763e9eb20fd5c58008d1e50d4639549d3231e0530d3af757eb"
+          "sha256": "2f517668a51386ce3302006e84c9c415c780c641afc9d9fcecf279bd9ee826a7"
         },
         {
           "path": "public/aura-assets/linksIdolGolferBlue.32db386b.glb",
@@ -3297,7 +3297,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-top-tennis/index.html",
-          "sha256": "935cd743b87445f5750b59be9fdb90632672d37c8195d1a6598c8e7ef80e8b9d"
+          "sha256": "8d4476799bc347cab8dcafc651efc6bb5de978321bfa72983ad99ae35a6bf8cf"
         },
         {
           "path": "examples/aura-slam/main.ts",
@@ -3428,7 +3428,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-iron-crown/index.html",
-          "sha256": "f00e8029e109b91351b421939950a5c4b65e04c3fa347ce4169d3d786d0721e2"
+          "sha256": "a55c5b020eef3a4a1d835411f9e2aea4a3cee621f939624d0d0922010c6bb759"
         },
         {
           "path": "apps/showcase-iron-crown/src/styles.css",
@@ -3527,7 +3527,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-roadster-rush/index.html",
-          "sha256": "7cc3fa8bc134a283a94208225cd6ff7cb20c6da5ed3ee46ca08e124fdd9ef7f8"
+          "sha256": "b32bb228c7fa27ee55765f2c65bea7a7bfdfc56bf9c441a51d277413cbb1aefa"
         },
         {
           "path": "apps/showcase-roadster-rush/src/native/hud.css",
@@ -3606,7 +3606,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-teleoperator/index.html",
-          "sha256": "99e78ac1f4b2571daa903de93b510b465480c218518328d5ca429460832314f8"
+          "sha256": "d6bb0c3fdddce94df75a69603ead1e9bbe60448e7317a388f40d3a6bbe553351"
         },
         {
           "path": "apps/showcase-teleoperator/src/intro.ts",
@@ -3788,7 +3788,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-heatsink-port/index.html",
-          "sha256": "779f9dd7496a7a45f6b87ca411a1e148582c2313dc637f6223767d7ec6001e9b"
+          "sha256": "03f70540a7af4c1b65e08d2059aa4de9553d561209cd526f6577d1cc46781219"
         },
         {
           "path": "examples/heatsink-port/main.ts",
@@ -3984,7 +3984,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-drift-and-deliver-port/index.html",
-          "sha256": "b616b50b14b1b8d50ba4f740685845c7a398872cdea041807daa30be1504fb0d"
+          "sha256": "0eb52690e22a4896940e320d371486a9d50147e66e9acc0980aac0a74d6a77db"
         },
         {
           "path": "examples/drift-and-deliver-port/main.ts",
@@ -4176,7 +4176,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-last-train-port/index.html",
-          "sha256": "c94a590b5348ef752b715ffd091f5a619f487738fe7bccb5b739e8a3c7c0d630"
+          "sha256": "4d241ee5933094f824a9f65c982b05645894cf0ba0c94aac47f207cf9cfa175e"
         },
         {
           "path": "examples/last-train-port/main.ts",
@@ -4389,7 +4389,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-cloud-runner-port/index.html",
-          "sha256": "fd04386ea07751f7333741d1cee3f4e8357da555c64e92e7c9effee44bf42374"
+          "sha256": "5e00b7e2e521d7a1567a2ee7480f51fcad8e5ff614b5344cb81c2173286a1d96"
         },
         {
           "path": "examples/kid-goku-beyond-the-clouds-port/main.ts",
@@ -4621,7 +4621,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-ninja-runner-port/index.html",
-          "sha256": "baf0a2318ccd5fd4163a9ef0e8021176ce444820e23a0b5a1a6ed0a99cb577ed"
+          "sha256": "01e3c76da4e205d4ad06fa6de3761ebdeddaa60b6a506b115ff1b7423a5a61dc"
         },
         {
           "path": "examples/ninja-runner-port/main.ts",
@@ -4861,7 +4861,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-roadster-hours-port/index.html",
-          "sha256": "3ece0972d3de31de72498787e31a0e1dd964d83d3b3c4813a66a20e5e8ee5715"
+          "sha256": "faca2cf84ef8affbfae25fb573828fa180198d60b4d8a1c850234164b8fcffd4"
         },
         {
           "path": "examples/roadster-hours-port/main.ts",
@@ -5072,7 +5072,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-silt-and-signal-port/index.html",
-          "sha256": "deaf8ccd866a74e5621fc968b0f7045860214116173588735a88895e2d7a1fec"
+          "sha256": "d9fb8e47bec2e621d40bdde90dd1cf5bbe551984f454a221ec6ff115dc3bddfb"
         },
         {
           "path": "examples/silt-and-signal-port/main.ts",
@@ -5177,7 +5177,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-serpentine-sky-run-port/index.html",
-          "sha256": "c7e55072c983359221b7459ff96e5583d8dda912874c8e971cc6eb3511aee60c"
+          "sha256": "2098db8e20aaac8ba68010adc9ce2ff20b9245f33f2fdd6c75d376d00feaf8d3"
         },
         {
           "path": "apps/showcase-port-shared/diag.ts",
@@ -5399,7 +5399,7 @@
         },
         {
           "path": "apps/showcase-splat-rush-port/index.html",
-          "sha256": "3284ee096da201f3644144aad13ef28b35d53100d1fed22f6398fae80eff2c90"
+          "sha256": "933b9f95a5ebfce0697477a5c5284ef16ce62bcd1be091e7cb4245c876fc7886"
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
@@ -5581,7 +5581,7 @@
         },
         {
           "path": "apps/showcase-strange-orbit-port/index.html",
-          "sha256": "a643a7883cb31429e301ccfe5adb3d575b60ac2c16afa2cb33fa30e102e844ec"
+          "sha256": "e3106b6cfc7096c89e31b17249cd60fba0c238dbd6733f5bc180c60120fbe174"
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
@@ -5761,7 +5761,7 @@
         },
         {
           "path": "apps/showcase-where-the-wind-wanders-port/index.html",
-          "sha256": "3d888ce639a639bd1a528114564d4b46654f955a76fde938b0e6db0155d3a523"
+          "sha256": "2bf0865734facfbd82788277111af2c817a5e5955b21820e2885a6155a74c806"
         }
       ],
       "regions": [
@@ -6076,7 +6076,7 @@
         },
         {
           "path": "apps/showcase-heatsink/index.html",
-          "sha256": "0a31a40d1ca925922b15bf33e82d47f5869bbfaf483934cde40dffe8b7f4740a"
+          "sha256": "cfd9a0fadd350d755f486892b720022382b2295768bc0a33d62afba9cbfa5581"
         },
         {
           "path": "public/aura-assets/heatsinkDroneOrion.988f172d.glb",
@@ -6159,7 +6159,7 @@
         },
         {
           "path": "apps/showcase-aura-diamond-3d/index.html",
-          "sha256": "92058f9924f877e26cd1dbcb59110f03d267d1f2469fe13147d9ed6c55d5daf7"
+          "sha256": "048fed74358c0f7dca90b369e45054e3c454ff1f8ed827edd11a8d02d2afae84"
         }
       ],
       "regions": [
@@ -6589,7 +6589,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-shape-shift-sprint/index.html",
-          "sha256": "855b7a6725b4afd750bbc552c5083b01292471f1e66fa1a88432f1228ac7bb45"
+          "sha256": "e3c31d36b4dd503b9e2dcf5d0fec15ff212ac2f38487d5002106f2db11b968f0"
         },
         {
           "path": "apps/showcase-shape-shift-sprint/src/world.ts",
@@ -6672,7 +6672,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-number-surge/index.html",
-          "sha256": "344d6573e6e9e321dfcb24a8b810f532a3aeb37dcccb6d4c9227775132a1b4c6"
+          "sha256": "8d05e33b05cdf7556e629dc241cba92857ae7e7a626590d27e6a299e7bcbcdd4"
         },
         {
           "path": "apps/showcase-number-surge/src/world.ts",
@@ -6755,7 +6755,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-splat-turf/index.html",
-          "sha256": "a0f60da16de9762a393405226758b4d565c6474ab23fb9a27e4ee2d39239ef2e"
+          "sha256": "1ddd67f6f4bab3ab882588671f1b5e6d97d94b581ee6b91a4daf5d736b9546b2"
         },
         {
           "path": "apps/showcase-splat-turf/src/world.ts",
@@ -6838,7 +6838,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-polarity-orbs/index.html",
-          "sha256": "b2cb75157b1646b76fa7a1f1db9ee6b89e161eba3a00551b36aa202a7187bf40"
+          "sha256": "da300ffa0377cc826f356c62696d6a0b7f574507467a5a629e38fc77a9a2484e"
         },
         {
           "path": "apps/showcase-polarity-orbs/src/world.ts",
@@ -6938,7 +6938,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-beat-hopper/index.html",
-          "sha256": "c3328588788552636de7deacad9e0490d5b073a52434774804760e17c4250df3"
+          "sha256": "5edf20d2a276b3aa05e94c32b0698fd0f5a03e51be40e803fcdbc5f82fe74732"
         },
         {
           "path": "apps/showcase-beat-hopper/src/world.ts",
@@ -7042,7 +7042,7 @@
         },
         {
           "path": "apps/showcase-ramayan/index.html",
-          "sha256": "eb34bfe9b48fdac57d4fa27b5fa76dd443e8b750185f72e2e359257df9f96313"
+          "sha256": "7dd2a3ccca35391c592b63a7e9573c96d99e0f6de9b11be78b1f93d0da23af3e"
         }
       ],
       "regions": [
@@ -7118,7 +7118,7 @@
         },
         {
           "path": "apps/showcase-tidebound/index.html",
-          "sha256": "3a04c8e4130f03eb4001af8dc150dd16ec2b87e4dc11d58b1888850735cc9cd2"
+          "sha256": "4644e1c658bd14d97f01b103fd392bdbfa3eeb66b2c3f9916dc44241b937dd15"
         }
       ],
       "regions": [

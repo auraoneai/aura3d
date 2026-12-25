@@ -6,7 +6,7 @@
 the project, its licence and its copyright notice. The licence texts are at the end. Only code covered by the named licence is used;
 no models, textures or audio from these projects are included. File paths are those of the Aura3D repository.
 
-## Visual, shader, physics, world and directing systems (Aura3D 6.6.1)
+## Visual, shader, physics, world and directing systems (Aura3D 6.6.2)
 
 ### Neural PBR Texture Compression `AF-NTC` (Package 2)
 
@@ -23,7 +23,7 @@ Projects:
 - **wrong-nebula/afntc** (https://github.com/wrong-nebula/afntc), MIT
   - Copyright (c) 2026 wrong-nebula
 
-## Browser engine pillars (Aura3D 6.6.1)
+## Browser engine pillars (Aura3D 6.6.2)
 
 ### Pillar 4 — Live Browser Viewport Studio & Surgical Code Sync
 

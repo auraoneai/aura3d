@@ -30,7 +30,7 @@ Projects:
 - **savant117/avbd-demo3d** (https://github.com/savant117/avbd-demo3d), MIT
   - Copyright (c) 2025 Chris Giles
 
-## Visual, shader, physics, world and directing systems (Aura3D 6.6.1)
+## Visual, shader, physics, world and directing systems (Aura3D 6.6.2)
 
 ### Neural Multigrid Deformables, MLS-MPM Continuum & GPU AVBD Physics (Package 12)
 

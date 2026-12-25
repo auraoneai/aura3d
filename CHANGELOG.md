@@ -1,10 +1,12 @@
 # Changelog
 
-Version: 6.6.1
+Version: 6.6.2
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
 
-## Unreleased
+## 6.6.2 (2026-12-25)
+
+A small speed patch for rendering in a worker and for motion blur, both off by default in the showcase games. No API changes. Upgrade notes: [Upgrading to 6.6.2](docs/migration/6.1.md#upgrading-to-662).
 
 - **Worker rendering (opt-in):** a frame that ends just past its refresh no longer costs the next one, and transforms that did not change are not sent to the worker again. In ten showcase games it now shows 0.965 to 1.19 times the page's frames.
 - **Motion blur** does less work per frame: groups that are out of view, too slow to show or new this frame are not drawn into its velocity pass, see-through objects keep no history for it, and its per-object records are reused. In Roadster Rush on WebGPU, uncapped, it adds 5.3% per frame instead of 6.5%; at 60 Hz it costs no frames.

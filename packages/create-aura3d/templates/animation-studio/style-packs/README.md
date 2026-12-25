@@ -26,7 +26,7 @@ shots, dialogue, blocking and set dressing are never changed. The edit goes onto
 | `supports` | non-empty subset of `16:9`, `9:16`; the first entry is the default aspect for new editorial specs |
 | `palette` | `#RRGGBB` colours; `ink` on `paper` must reach WCAG contrast 4.5 or more |
 | `typography` | font tokens (`display-grotesk`, `editorial-serif`, `serif-italic`, `mono`, `rounded`, `condensed-impact`, `handwritten`) and `typeBudgetPerBeat` 1–3 |
-| `set` | `templateId` from the 10 built-in 6.6.1 sets and a `lookPostPass`; `cosmicPreset` only with `cosmic-stage`, `dioramaArchetype` only with `history-diorama` |
+| `set` | `templateId` from the 10 built-in 6.6.2 sets and a `lookPostPass`; `cosmicPreset` only with `cosmic-stage`, `dioramaArchetype` only with `history-diorama` |
 | `camera` | `grammar` plus shot-length bands in seconds for Shorts and long-form (used by `storyboard` and `lint` RL006) |
 | `editorial` | 16:9 and 9:16 compositions, caption preset, transition, ordered `preferredOverlays`, `beatPunch` |
 | `explainer3d` | ordered 3D explainer kinds the storyboard may place |
