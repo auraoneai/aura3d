@@ -147,7 +147,9 @@ interface ViewState {
   releasing: boolean;
   currentJitter: readonly [number, number];
   previousJitter: readonly [number, number];
-  frameItems?: readonly TemporalItemSnapshot[];
+  frameItems?: TemporalItemSnapshot[];
+  /** A finished frame's `frameItems`, for the next frame to write again. */
+  spareItems?: TemporalItemSnapshot[];
   frameObjects?: Map<TemporalIdentity, TemporalItemSnapshot>;
   expectedDepthCommitProof?: TemporalCommitProof;
   frameSettings?: {
@@ -187,70 +189,80 @@ function liveSized(target: RenderTarget, width: number, height: number, name: st
 }
 type KeyedItem = RenderItem & { readonly temporalObjectKey?: TemporalIdentity };
 interface TemporalItemSnapshot {
-  readonly key: TemporalIdentity;
-  readonly geometry: RenderItem["geometry"];
-  readonly material: RenderItem["material"];
-  readonly model?: readonly number[];
-  readonly geometryMatrix?: readonly number[];
-  readonly mvp?: readonly number[];
-  readonly instances?: readonly number[];
-  readonly morphWeights?: readonly number[];
-  readonly morphTargets?: readonly unknown[];
-  readonly skinning: RenderItem["skinning"];
-  readonly jointMatrices?: readonly number[];
-  readonly jointCount?: number;
-  readonly extraInfluences?: boolean;
-  readonly previousModel?: readonly number[];
-  readonly previousInstances?: readonly number[];
-  readonly previousMorphWeights?: readonly number[];
-  readonly previousJointTexture: RenderItem["previousJointTexture"];
-  readonly reactive: boolean;
+  key: TemporalIdentity;
+  geometry: RenderItem["geometry"];
+  material: RenderItem["material"];
+  /** Copies of the item's own matrices and weight lists, each behind its length (-1: none): `numbers[start..end)`. */
+  numbers: Float64Array;
+  start: number;
+  end: number;
+  /** Static instance matrices, by array. */
+  instances?: ArrayLike<number>;
+  morphTargets?: readonly unknown[];
+  skinning: RenderItem["skinning"];
+  jointCount?: number;
+  extraInfluences?: boolean;
+  previousInstances?: ArrayLike<number>;
+  previousJointTexture: RenderItem["previousJointTexture"];
+  reactive: boolean;
 }
-/** A detached copy of a matrix or weight list. */
-function copyNumbers(values: ArrayLike<number>): readonly number[] {
-  return values instanceof Float32Array ? values.slice() as unknown as readonly number[] : Array.from(values);
-}
-const bitViews = new WeakMap<object, Int32Array>();
-const staticDigests = new WeakMap<object, readonly number[]>();
-/** Length and content hash of a large matrix array; the snapshot only answers whether a repeated frame changed it. */
-function digest(values: ArrayLike<number>): readonly number[] {
-  if (!(values instanceof Float32Array)) return Array.from(values);
-  // A marked static matrix array never changes, so neither does its hash.
-  const fixed = (values as Float32Array & { readonly [STATIC_INSTANCE_TRANSFORMS_SYMBOL]?: boolean })[STATIC_INSTANCE_TRANSFORMS_SYMBOL] === true;
-  const known = fixed ? staticDigests.get(values) : undefined;
-  if (known) return known;
-  let bits = bitViews.get(values);
-  if (!bits) bitViews.set(values, bits = new Int32Array(values.buffer, values.byteOffset, values.length));
-  let hash = -2128831035;
-  for (let i = 0; i < bits.length; i += 1) hash = Math.imul(hash ^ bits[i]!, 16777619);
-  const result = [values.length, hash];
-  if (fixed) staticDigests.set(values, result);
-  return result;
-}
-function snapshotItems(items: readonly RenderItem[]): TemporalItemSnapshot[] {
-  return items.map(item => {
+/** A marked static matrix array never changes, so the array itself stands for its values. */
+const fixedArray = (values: ArrayLike<number>): boolean =>
+  (values as ArrayLike<number> & { readonly [STATIC_INSTANCE_TRANSFORMS_SYMBOL]?: boolean })[STATIC_INSTANCE_TRANSFORMS_SYMBOL] === true;
+const loose = (values: ArrayLike<number> | undefined): number => values && !fixedArray(values) ? values.length : 0;
+/**
+ * What the frame was prepared from, to recognize a repeated pass and one whose inputs changed. Nearly every frame has one
+ * pass and never compares, so all numbers go into one buffer, and `spare`, the snapshots of a frame that is over, is written again.
+ */
+function snapshotItems(items: readonly RenderItem[], spare?: TemporalItemSnapshot[]): TemporalItemSnapshot[] {
+  let size = 0;
+  for (const item of items) {
+    size += 9 + loose(item.instanceTransforms) + loose(item.previousInstanceTransforms) + (item.skinning?.matrices.length ?? 0) + (item.modelMatrix?.length ?? 0) + (item.geometryMatrix?.length ?? 0) + (item.modelViewProjectionMatrix?.length ?? 0)
+      + (item.previousModelMatrix?.length ?? 0) + (item.morphWeights?.length ?? 0) + (item.previousMorphWeights?.length ?? 0);
+  }
+  const used = spare?.[0]?.numbers, numbers = used && used.length >= size ? used : new Float64Array(Math.ceil(size * 1.25));
+  const snapshots = spare ?? [];
+  snapshots.length = Math.min(snapshots.length, items.length);
+  let end = 0;
+  const pack = (values: ArrayLike<number> | undefined): void => {
+    if (!values) { numbers[end++] = -1; return; }
+    const count = values.length;
+    numbers[end++] = count;
+    if (count > 32) numbers.set(values, end);
+    else for (let i = 0; i < count; i += 1) numbers[end + i] = values[i]!;
+    end += count;
+  };
+  for (const [index, item] of items.entries()) {
     const key = (item as KeyedItem).temporalObjectKey ?? item;
     if (typeof key === "number" && !Number.isFinite(key)) throw new RangeError("Temporal object ID must be finite");
-    return {
-      key, geometry: item.geometry, material: item.material,
-      model: item.modelMatrix ? copyNumbers(item.modelMatrix) : undefined,
-      geometryMatrix: item.geometryMatrix ? copyNumbers(item.geometryMatrix) : undefined,
-      mvp: item.modelViewProjectionMatrix ? copyNumbers(item.modelViewProjectionMatrix) : undefined,
-      instances: item.instanceTransforms ? digest(item.instanceTransforms) : undefined,
-      morphWeights: item.morphWeights ? copyNumbers(item.morphWeights) : undefined,
-      morphTargets: item.morphTargets ? Array.from(item.morphTargets) : undefined,
-      skinning: item.skinning,
-      jointMatrices: item.skinning ? digest(item.skinning.matrices) : undefined,
-      jointCount: item.skinning?.jointCount, extraInfluences: item.skinning?.extraInfluences,
-      previousModel: item.previousModelMatrix ? copyNumbers(item.previousModelMatrix) : undefined,
-      previousInstances: item.previousInstanceTransforms ? digest(item.previousInstanceTransforms) : undefined,
-      previousMorphWeights: item.previousMorphWeights ? copyNumbers(item.previousMorphWeights) : undefined,
-      previousJointTexture: item.previousJointTexture, reactive: Boolean(item.writesReactive)
-    };
-  });
+    const start = end;
+    pack(item.modelMatrix); pack(item.geometryMatrix); pack(item.modelViewProjectionMatrix);
+    pack(item.previousModelMatrix); pack(item.morphWeights); pack(item.previousMorphWeights);
+    const instances = item.instanceTransforms, previousInstances = item.previousInstanceTransforms;
+    const fixed = instances && fixedArray(instances) ? instances : undefined, previousFixed = previousInstances && fixedArray(previousInstances) ? previousInstances : undefined;
+    pack(fixed ? undefined : instances); pack(previousFixed ? undefined : previousInstances); pack(item.skinning?.matrices);
+    const morphTargets = item.morphTargets ? Array.from(item.morphTargets) : undefined, { skinning, previousJointTexture } = item, reactive = Boolean(item.writesReactive);
+    const known = snapshots[index];
+    if (!known) {
+      snapshots.push({ key, geometry: item.geometry, material: item.material, numbers, start, end, instances: fixed, morphTargets, skinning,
+        jointCount: skinning?.jointCount, extraInfluences: skinning?.extraInfluences, previousInstances: previousFixed, previousJointTexture, reactive });
+      continue;
+    }
+    known.key = key; known.geometry = item.geometry; known.material = item.material;
+    known.numbers = numbers; known.start = start; known.end = end;
+    known.instances = fixed; known.previousInstances = previousFixed; known.morphTargets = morphTargets;
+    known.skinning = skinning; known.jointCount = skinning?.jointCount; known.extraInfluences = skinning?.extraInfluences;
+    known.previousJointTexture = previousJointTexture; known.reactive = reactive;
+  }
+  return snapshots;
+}
+function sameNumbers(a: TemporalItemSnapshot, b: TemporalItemSnapshot): boolean {
+  const count = a.end - a.start;
+  if (b.end - b.start !== count) return false;
+  for (let i = 0; i < count; i += 1) if (a.numbers[a.start + i] !== b.numbers[b.start + i]) return false;
+  return true;
 }
 function sameItemSnapshots(a: readonly TemporalItemSnapshot[], b: readonly TemporalItemSnapshot[]): boolean {
-  const equal = (x?: readonly number[], y?: readonly number[]) => x === undefined ? y === undefined : y !== undefined && x.length === y.length && x.every((v, i) => v === y[i]);
   return a.length === b.length && a.every((left, i) => {
     const right = b[i]!;
     const sameMorphTargets = left.morphTargets === undefined ? right.morphTargets === undefined
@@ -259,12 +271,10 @@ function sameItemSnapshots(a: readonly TemporalItemSnapshot[], b: readonly Tempo
     return left.key === right.key && left.geometry === right.geometry && left.material === right.material
       && left.skinning === right.skinning && left.jointCount === right.jointCount && left.extraInfluences === right.extraInfluences
       && left.previousJointTexture === right.previousJointTexture && left.reactive === right.reactive && sameMorphTargets
-      && equal(left.model, right.model) && equal(left.geometryMatrix, right.geometryMatrix) && equal(left.mvp, right.mvp)
-      && equal(left.instances, right.instances) && equal(left.morphWeights, right.morphWeights) && equal(left.jointMatrices, right.jointMatrices)
-      && equal(left.previousModel, right.previousModel) && equal(left.previousInstances, right.previousInstances)
-      && equal(left.previousMorphWeights, right.previousMorphWeights);
+      && left.instances === right.instances && left.previousInstances === right.previousInstances && sameNumbers(left, right);
   });
 }
+const byKey = (items: readonly TemporalItemSnapshot[]): Map<TemporalIdentity, TemporalItemSnapshot> => new Map(items.map(item => [item.key, item]));
 
 /** A frame may contain several disjoint draws, but one key cannot change within it. */
 function unionFrameObjects(previous: ReadonlyMap<TemporalIdentity, TemporalItemSnapshot>,
@@ -1552,7 +1562,8 @@ export class TemporalHistory {
     state.preparing = true;
     try {
     const prepareRevision = this.revisions.get(key) ?? 0;
-    const frameItems = expectedItems ?? snapshotItems(items);
+    const frameItems = expectedItems ?? snapshotItems(items, state.spareItems);
+    if (!expectedItems) state.spareItems = undefined;
     const mode = options.reconstruction ?? "spatial";
     if (mode !== "spatial" && mode !== "temporal") throw new RenderDeviceError("Unknown temporal reconstruction mode", "TEMPORAL_INVALID_MODE");
     const outWidth = mode === "temporal" ? (options.outputWidth ?? width) : width;
@@ -1623,6 +1634,7 @@ export class TemporalHistory {
     if (state.cached) expectedDepthBindings.get(state.cached)?.releaseLiveWriteGuard?.();
     state.activeFrame = undefined;
     state.cached = undefined;
+    state.spareItems = state.frameItems;
     state.frameItems = undefined;
     state.frameObjects = undefined;
     state.frameSettings = undefined;
@@ -1654,11 +1666,9 @@ export class TemporalHistory {
     const writes = [state.targets![2], ...(state.linZTargets ? [state.linZTargets[1]] : [])].map(identityOf);
     validateRenderAttachmentAccess(reads, writes);
     // Preserve the existing first-pass duplicate checks in the velocity
-    // producer; the union is used to validate later passes before mutation.
-    const frameObjects = new Map(frameItems.map(item => [item.key, item]));
+    // producer; the union validates later passes before mutation (built by the first repeated pass).
     state.activeFrame = frameId;
     state.frameItems = frameItems;
-    state.frameObjects = frameObjects;
     state.frameSettings = { viewProjection: Array.from(viewProjection ?? identityMat4()), frameTime: options.frameTime ?? 1 / 60,
       velocityMrtWritable: Boolean(options.velocityMrtWritable), expectedPreviousDepth: options.expectedPreviousDepth,
       ...(ownedMotion ? { motion: "renderer" as const } : {}), reset: Boolean(options.reset) };
@@ -1691,7 +1701,7 @@ export class TemporalHistory {
     options: TemporalFrameOptions, frameId: TemporalFrameId, mode: "spatial" | "temporal",
     frameItems: readonly TemporalItemSnapshot[], expectedDepth?: ExpectedDepthSnapshot): TemporalGpuBindings {
     const cached = state.cached!;
-    const union = unionFrameObjects(state.frameObjects ?? new Map(), frameItems);
+    const union = unionFrameObjects(state.frameObjects ?? byKey(state.frameItems ?? []), frameItems);
     const previousInput = expectedDepthBindings.get(cached)?.input;
     const rebind = Boolean(expectedDepth && previousInput && expectedDepth.frameToken !== previousInput.frameToken);
     if (expectedDepth) {

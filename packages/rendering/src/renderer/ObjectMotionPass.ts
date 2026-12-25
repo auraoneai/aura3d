@@ -695,11 +695,13 @@ function multiplyInto(out: Float64Array, a: ArrayLike<number>, b: ArrayLike<numb
   return out;
 }
 
+/** One block per rigid draw, reused by the next pass: a pass submits its draws before it returns. */
+const rigidBlocks: Float32Array[] = [];
 /** Fill one draw's `RIGID_DRAW_LAYOUT` block. */
-function rigidBlock(item: RenderItem, inputs: VelocityMotionInputs, camera: RigidMotionCamera): Float32Array {
+function rigidBlock(slot: number, item: RenderItem, inputs: VelocityMotionInputs, camera: RigidMotionCamera): Float32Array {
   const instanced = item.instanceTransforms !== undefined, at = RIGID_DRAW_LAYOUT;
   const geometry = instanced ? undefined : item.geometryMatrix;
-  const block = new Float32Array(RIGID_DRAW_FLOATS);
+  const block = rigidBlocks[slot] ??= new Float32Array(RIGID_DRAW_FLOATS);
   const raster = folded(camera.unjittered, inputs.model, geometry);
   // Jitter is added in double precision, so the shader's subtraction leaves a resting surface at zero velocity.
   for (let col = 0; col < 16; col += 4) {
@@ -768,6 +770,58 @@ export function settledForBlur(item: RenderItem, inputs: Pick<VelocityMotionInpu
       && Math.abs(at(rest, 1) / restW - at(before, 1) / beforeW) * scale * height <= SETTLED_PIXELS;
   }
   return still || left === 8 || right === 8 || below === 8 || above === 8;
+}
+
+/** Length of a clip row's xyz: how much it can change over one unit of distance. */
+const rowReach = (m: ArrayLike<number>, row: number): number => Math.hypot(m[row]!, m[row + 4]!, m[row + 8]!);
+/** Instances worth testing: beyond this the test costs about as much as the draw it may save. */
+const MAX_SETTLED_INSTANCES = 64;
+
+/**
+ * `settledForBlur` for a group: true when every instance is too slow for the blur to show or out of view. Each is taken as
+ * a sphere around its box, and its motion as the most any point of that sphere can have moved, so the answer errs on the
+ * side of drawing. The first instance that shows ends the test.
+ */
+export function settledGroupForBlur(item: RenderItem, inputs: Pick<VelocityMotionInputs, "model" | "previousModel" | "previousInstanceTransforms">,
+  camera: { readonly unjittered: Mat4; readonly previous: Mat4 }, width: number, height: number, shutter = 1): boolean {
+  const now = item.instanceTransforms, before = inputs.previousInstanceTransforms;
+  if (!now || !before || now.length !== before.length || now.length > MAX_SETTLED_INSTANCES * 16 || !sameTransforms(inputs.model, inputs.previousModel)) return false;
+  const { min, max } = item.geometry.bounds, geometry = item.geometryMatrix ?? IDENTITY;
+  const mx = (min[0] + max[0]) / 2, my = (min[1] + max[1]) / 2, mz = (min[2] + max[2]) / 2;
+  const cx = geometry[0]! * mx + geometry[4]! * my + geometry[8]! * mz + geometry[12]!;
+  const cy = geometry[1]! * mx + geometry[5]! * my + geometry[9]! * mz + geometry[13]!;
+  const cz = geometry[2]! * mx + geometry[6]! * my + geometry[10]! * mz + geometry[14]!;
+  const reach = Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) / 2
+    * Math.hypot(geometry[0]!, geometry[1]!, geometry[2]!, geometry[4]!, geometry[5]!, geometry[6]!, geometry[8]!, geometry[9]!, geometry[10]!);
+  const [seen, last] = settled;
+  folded(camera.unjittered, inputs.model, undefined, seen);
+  folded(camera.previous, inputs.model, undefined, last);
+  const seenX = rowReach(seen, 0) + rowReach(seen, 3), seenY = rowReach(seen, 1) + rowReach(seen, 3), lastW = rowReach(last, 3);
+  // A point of the picture sits at most at 1 from its middle; 1.5 leaves room for what the camera turned since.
+  const pixels = 0.5 * Math.min(1, shutter) * Math.max((rowReach(last, 0) + 1.5 * lastW) * width, (rowReach(last, 1) + 1.5 * lastW) * height);
+  for (let at = 0; at < now.length; at += 16) {
+    let size = 0, turned = 0;
+    for (let col = 0; col < 12; col += 4) for (let row = 0; row < 3; row += 1) {
+      const value = now[at + col + row]!, change = value - before[at + col + row]!;
+      size += value * value;
+      turned += change * change;
+    }
+    const x = now[at]! * cx + now[at + 4]! * cy + now[at + 8]! * cz + now[at + 12]!;
+    const y = now[at + 1]! * cx + now[at + 5]! * cy + now[at + 9]! * cz + now[at + 13]!;
+    const z = now[at + 2]! * cx + now[at + 6]! * cy + now[at + 10]! * cz + now[at + 14]!;
+    const moved = Math.hypot(x - (before[at]! * cx + before[at + 4]! * cy + before[at + 8]! * cz + before[at + 12]!),
+      y - (before[at + 1]! * cx + before[at + 5]! * cy + before[at + 9]! * cz + before[at + 13]!),
+      z - (before[at + 2]! * cx + before[at + 6]! * cy + before[at + 10]! * cz + before[at + 14]!)) + reach * Math.sqrt(turned);
+    const radius = reach * Math.sqrt(size);
+    const nearest = last[3]! * x + last[7]! * y + last[11]! * z + last[15]! - (radius + moved) * lastW;
+    // Written so that a non-finite value keeps the draw.
+    if (nearest > 1e-4 && moved * pixels <= SETTLED_PIXELS * nearest) continue;
+    const clipX = seen[0]! * x + seen[4]! * y + seen[8]! * z + seen[12]!, clipY = seen[1]! * x + seen[5]! * y + seen[9]! * z + seen[13]!;
+    const clipW = seen[3]! * x + seen[7]! * y + seen[11]! * z + seen[15]!;
+    if (Math.abs(clipX) - clipW > radius * seenX || Math.abs(clipY) - clipW > radius * seenY) continue;
+    return false;
+  }
+  return true;
 }
 
 interface RigidPrograms { readonly modules: Map<RigidMotionInstances, ShaderModule>; readonly pipelines: WeakMap<VertexFormat, Map<string, RenderPipeline>> }
@@ -910,6 +964,15 @@ function unmoved(item: RenderItem, inputs: VelocityMotionInputs): boolean {
     && (!item.skinning || same(item.skinning.matrices, inputs.previousJointMatrices));
 }
 
+/**
+ * Instances whose number changed have no previous matrices, so the pass would draw them as standing still, which is what
+ * the scene's depth and the camera already say. Only the reactive mask tells them apart.
+ */
+function unmatchedInstances(item: RenderItem, inputs: VelocityMotionInputs): boolean {
+  return inputs.poseUnavailable && !inputs.positionHook && !item.skinning && !item.morphTargets?.length && Boolean(item.instanceTransforms?.length)
+    && sameTransforms(inputs.model, inputs.previousModel);
+}
+
 /** The drawn scene's depth: a single-sample texture of the motion targets' size in the frame's depth convention. */
 export interface ObjectMotionSceneDepth { readonly texture: Texture }
 
@@ -1004,9 +1067,10 @@ export function renderObjectMotion(device: RenderDevice, library: ShaderLibrary,
       // Lines and points carry no surface correspondence: reactive coverage only.
       const transparent = blended(item) || Boolean(item.writesReactive) || item.geometry.topology !== "triangles";
       if (transparent ? !reactiveRead : sceneDepth && unmoved(item, inputs)) continue;
+      if (!reactiveRead && sceneDepth && unmatchedInstances(item, inputs)) continue;
       if (!transparent && rigidMotion(item, inputs)) {
-        if (!reactiveRead && sceneDepth && settledForBlur(item, inputs, camera, width, height, shutter)) continue;
-        const block = rigidBlock(item, inputs, camera), now = item.instanceTransforms;
+        if (!reactiveRead && sceneDepth && (item.instanceTransforms ? settledGroupForBlur : settledForBlur)(item, inputs, camera, width, height, shutter)) continue;
+        const block = rigidBlock(rigid.length, item, inputs, camera), now = item.instanceTransforms;
         if (!now) { rigid.push({ item, block, instances: "none", key: inputs.objectKey }); continue; }
         const before = inputs.previousInstanceTransforms;
         const moved = before?.length === now.length && inputs.instancesUnchanged !== true && !sameTransforms(now, before);

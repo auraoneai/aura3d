@@ -45,24 +45,6 @@ function snapshotPositionHook(item: RenderItem): PositionEvaluator | undefined {
   return provider.snapshotMotionPosition?.(name => material.getParameter(name));
 }
 
-interface VelocityDrawContext extends MotionPositionPair {
-  readonly matrices: TemporalCameraMatrices;
-  readonly objectKey: TemporalIdentity;
-  /** This frame's and the previous frame's model matrix: private to the history, never written again. */
-  readonly model: Float32Array;
-  readonly previousModel: Float32Array;
-  readonly reactive: number;
-  readonly owner: VelocityHistory;
-  readonly mrtWritable: boolean;
-  /** Previous pose inputs, independent of the MRT item fields. */
-  readonly previousMorph?: Float32Array;
-  readonly previousInstances?: Float32Array;
-  readonly instancesUnchanged?: boolean;
-  readonly previousJoints?: Float32Array;
-  /** True when a deformed or instanced object has history but no pose correspondence. */
-  readonly poseUnavailable: boolean;
-}
-
 /**
  * Previous-pose inputs of one prepared draw, for a renderer-owned motion pass.
  * Only a draw prepared by a live history for its current frame has them.
@@ -79,6 +61,12 @@ export interface VelocityMotionInputs extends MotionPositionPair {
   readonly previousJointMatrices?: Float32Array;
   readonly poseUnavailable: boolean;
 }
+/** `model` and `previousModel` are private to the history and never written again; the previous-pose fields are independent of the MRT item's. */
+interface VelocityDrawContext extends VelocityMotionInputs {
+  readonly reactive: number;
+  readonly owner: VelocityHistory;
+  readonly mrtWritable: boolean;
+}
 const velocityContext: unique symbol = Symbol("aura.velocity.draw");
 
 /** Per-instance previous-matrix columns read by the velocity MRT vertex chunk. */
@@ -91,6 +79,8 @@ interface PoseState {
   readonly positionHook?: PositionEvaluator;
   readonly morph?: Float32Array;
   readonly instances?: Float32Array;
+  /** The instance copy of the frame before, which nothing reads any more once the next frame is prepared. */
+  readonly spareInstances?: Float32Array;
   /** Skinning joint palette (column-major mat4 per joint). */
   readonly joints?: Float32Array;
 }
@@ -109,6 +99,26 @@ function allFinite(values: Float32Array): boolean {
 const STATIC_INSTANCE_TRANSFORMS = Symbol.for("aura3d.staticInstanceTransforms");
 const finiteStaticInstances = new WeakSet<Float32Array>();
 /** A marked static matrix array never changes: it needs one scan and no copy, and equals itself next frame by reference. */
+/**
+ * `instanceArray` for a history that only the motion pass reads: a moving group writes into the copy of two frames ago
+ * instead of a new one. The copy is not marked as shareable, so readers outside the pass get their own.
+ */
+function recycledInstances(value: Float32Array | readonly number[], prior: PoseState | undefined): Pick<PoseState, "instances" | "spareInstances"> {
+  const before = prior?.instances, spare = prior?.spareInstances;
+  if ((value as { readonly [STATIC_INSTANCE_TRANSFORMS]?: boolean })[STATIC_INSTANCE_TRANSFORMS] === true) return { instances: instanceArray(value, before) };
+  const count = value.length, copy = spare?.length === count ? spare : new Float32Array(count);
+  let same = before?.length === count, sum = 0;
+  for (let i = 0; i < count; i += 1) {
+    const number = value[i]!;
+    copy[i] = number;
+    sum += copy[i]! * 0;
+    if (same && before![i] !== number) same = false;
+  }
+  if (sum !== 0) throw new RangeError("Temporal instance transforms must be finite");
+  // Shared arrays (marked static, or from a frame other passes read) are never written.
+  const reusable = before && !finiteStaticInstances.has(before) ? before : undefined;
+  return same ? { instances: before!, spareInstances: copy } : { instances: copy, ...(reusable ? { spareInstances: reusable } : {}) };
+}
 function instanceArray(value: Float32Array | readonly number[], prior?: Float32Array): Float32Array {
   if (!(value instanceof Float32Array) || (value as Float32Array & { readonly [STATIC_INSTANCE_TRANSFORMS]?: boolean })[STATIC_INSTANCE_TRANSFORMS] !== true) {
     // Most instances stand still: last frame's private copy then serves again instead of a new one.
@@ -156,6 +166,8 @@ function matrix(value: Float32Array | readonly number[]): Float32Array {
   return copy;
 }
 
+/** The pose of a draw without morphs, instances, joints or a position hook. */
+const RIGID_POSE: PoseState = Object.freeze({});
 const motionCopies = new WeakSet<VelocityHistory>();
 /**
  * `VelocityHistory.prepareItem` in `run` returns only what the object-motion pass reads of an item. A full copy of every
@@ -165,11 +177,16 @@ export function withMotionCopies<T>(history: VelocityHistory, run: () => T): T {
   motionCopies.add(history);
   try { return run(); } finally { motionCopies.delete(history); }
 }
-function motionCopy(item: RenderItem & { readonly multiDraw?: unknown }, context: VelocityDrawContext): RenderItem {
-  return { geometry: item.geometry, material: item.material, label: item.label, modelMatrix: item.modelMatrix, geometryMatrix: item.geometryMatrix,
-    instanceTransforms: item.instanceTransforms, instanceCount: item.instanceCount, instanceAttributes: item.instanceAttributes, instanceColors: item.instanceColors,
-    skinning: item.skinning, morphTargets: item.morphTargets, morphWeights: item.morphWeights, drawRange: item.drawRange, writesReactive: item.writesReactive,
-    multiDraw: item.multiDraw, temporalObjectKey: context.objectKey, [velocityContext]: context } as unknown as RenderItem;
+type Writable<T> = { -readonly [K in keyof T]: T[K] };
+type MotionCopy = Writable<RenderItem> & { multiDraw?: unknown; temporalObjectKey?: TemporalIdentity; [velocityContext]: Writable<VelocityDrawContext> };
+/** Every field is there from the start, so all copies share one shape. */
+function emptyMotionCopy(owner: VelocityHistory): MotionCopy {
+  return { geometry: undefined, material: undefined, label: undefined, modelMatrix: undefined, geometryMatrix: undefined, instanceTransforms: undefined, instanceCount: undefined,
+    instanceAttributes: undefined, instanceColors: undefined, skinning: undefined, morphTargets: undefined, morphWeights: undefined, drawRange: undefined, writesReactive: undefined,
+    multiDraw: undefined, temporalObjectKey: undefined,
+    [velocityContext]: { matrices: undefined, objectKey: undefined, model: undefined, previousModel: undefined, reactive: 0, owner, mrtWritable: false, poseUnavailable: false,
+      positionHook: undefined, previousPositionHook: undefined, previousMorphWeights: undefined, previousInstanceTransforms: undefined, instancesUnchanged: false, previousJointMatrices: undefined }
+  } as unknown as MotionCopy;
 }
 
 /**
@@ -193,7 +210,6 @@ export class VelocityHistory implements TemporalHistoryLike {
   private framePreviousPoses = new Map<TemporalIdentity, PoseState>();
   private pendingPoses = new Map<TemporalIdentity, PoseState>();
   private pendingPreviousModels = new Map<TemporalIdentity, Float32Array | undefined>();
-  private counted = new Set<TemporalIdentity>();
   private activeFrame?: TemporalFrameId;
   private prepared?: TemporalCameraMatrices;
   private frame = 0;
@@ -202,6 +218,9 @@ export class VelocityHistory implements TemporalHistoryLike {
   private beforeCommit?: { readonly viewProjection?: Float32Array; readonly projection?: Float32Array; readonly committedFrame?: TemporalFrameId };
   private currentCoverage: { -readonly [K in keyof VelocityCoverage]: VelocityCoverage[K] } = emptyCoverage();
   private preparedJitter: readonly [number, number] = [0, 0];
+  /** The copies `withMotionCopies` hands out, written again by the next frame: only that frame's motion pass reads them. */
+  private readonly copies: MotionCopy[] = [];
+  private copied = 0;
 
   prepare(viewProjection: Float32Array, jitter: readonly [number, number], frameId?: TemporalFrameId, projection?: Float32Array | readonly number[]): TemporalCameraMatrices {
     const [jitterX, jitterY] = jitter;
@@ -237,8 +256,10 @@ export class VelocityHistory implements TemporalHistoryLike {
     this.pendingModels = new Map();
     this.pendingPoses = new Map();
     this.pendingPreviousModels = new Map();
-    this.counted = new Set();
     this.currentCoverage = emptyCoverage();
+    // A scene that shrank lets go of what the unused copies still point at.
+    this.copies.length = Math.min(this.copies.length, this.copied);
+    this.copied = 0;
     this.preparedJitter = [jitterX, jitterY];
     const previous = new Float32Array(this.previousViewProjection ?? vp);
     this.preparedProjection = projectionCopy;
@@ -269,20 +290,30 @@ export class VelocityHistory implements TemporalHistoryLike {
     const baseline = item.previousModelMatrix ? matrix(item.previousModelMatrix) : last;
     const priorPending = this.pendingModels.get(key);
     if (priorPending && !sameMatrix(priorPending, model)) throw new RangeError("A temporal object key has conflicting transforms within one frame");
+    if (!mrtWritable && !priorPending && motionCopies.has(this) && !item.morphTargets?.length && !item.instanceTransforms?.length
+      && !item.skinning && !snapshotPositionHook(item)) {
+      // A plain rigid draw has no history but its model matrix. A key without a pending pose is one of these.
+      this.pendingModels.set(key, model);
+      if (item.previousModelMatrix) this.pendingPreviousModels.set(key, baseline);
+      this.countItem(model, baseline);
+      return this.motionCopy(item, key, model, baseline ?? model, item.writesReactive ? 1 : 0, false);
+    }
     const positionHook = snapshotPositionHook(item);
     const pose: PoseState = {
       ...(positionHook ? { positionHook } : {}),
       ...(item.morphTargets?.length && item.morphWeights ? { morph: finiteArray(item.morphWeights, "morph weights") } : {}),
-      ...(item.instanceTransforms?.length ? { instances: instanceArray(item.instanceTransforms, this.framePreviousPoses.get(key)?.instances) } : {}),
+      ...(item.instanceTransforms?.length ? !mrtWritable && !priorPending && motionCopies.has(this)
+        ? recycledInstances(item.instanceTransforms, this.framePreviousPoses.get(key))
+        : { instances: instanceArray(item.instanceTransforms, this.framePreviousPoses.get(key)?.instances) } : {}),
       ...(item.skinning?.matrices.length ? { joints: finiteArray(item.skinning.matrices, "joint matrices") } : {})
     };
-    const priorPose = this.pendingPoses.get(key);
+    const priorPose = this.pendingPoses.get(key) ?? (priorPending ? RIGID_POSE : undefined);
     if (priorPose && (!sameOptional(priorPose.morph, pose.morph) || !sameOptional(priorPose.instances, pose.instances)
       || !sameOptional(priorPose.joints, pose.joints))) {
       throw new RangeError("A temporal object key has conflicting deformation or instance state within one frame");
     }
     if (priorPending) {
-      const priorBaseline = this.pendingPreviousModels.get(key);
+      const priorBaseline = this.pendingPreviousModels.has(key) ? this.pendingPreviousModels.get(key) : last;
       if ((priorBaseline === undefined) !== (baseline === undefined)
         || (priorBaseline !== undefined && baseline !== undefined && !sameMatrix(priorBaseline, baseline))) {
         throw new RangeError("A temporal object key has conflicting previous transforms within one frame");
@@ -290,22 +321,10 @@ export class VelocityHistory implements TemporalHistoryLike {
     } else {
       this.pendingModels.set(key, model);
       this.pendingPoses.set(key, pose);
-      if (this.committedFrame === this.activeFrame) {
-        this.previousModels.set(key, new Float32Array(model));
-        this.previousPoses.set(key, pose);
-      }
       // Preserve history availability separately from the model fallback: it
       // affects coverage even when an explicit previous transform equals it.
       this.pendingPreviousModels.set(key, baseline);
-    }
-    if (!this.counted.has(key)) {
-      this.counted.add(key);
-      const moving = !baseline || !sameMatrix(baseline, model);
-      const counts = this.currentCoverage;
-      counts.items += 1;
-      if (baseline) counts.withVelocity += 1;
-      if (moving) counts.moving += 1;
-      if (moving && baseline) counts.movingWithHistory += 1;
+      this.countItem(model, baseline);
     }
     // The MRT program reprojects the previous pose: previous bone palette
     // (palette cache), previous morph weights and previous instance matrices
@@ -342,9 +361,14 @@ export class VelocityHistory implements TemporalHistoryLike {
     const deformed = Boolean(item.skinning || item.morphTargets?.length || item.instanceTransforms?.length);
     const reactive = item.writesReactive || poseUnavailable || (deformed && (!mrtWritable || (pose.instances && !instanceSlots))) ? 1 : 0;
     if (!mrtWritable && motionCopies.has(this)) {
-      return motionCopy(item, { matrices: this.prepared, objectKey: key, model, previousModel: baseline ?? model, reactive, owner: this, mrtWritable, poseUnavailable,
-        positionHook, previousPositionHook: positionHook && (prior?.positionHook ?? positionHook), previousMorph, previousInstances,
-        instancesUnchanged: previousInstances !== undefined && previousInstances === pose.instances, previousJoints } as VelocityDrawContext);
+      const copy = this.motionCopy(item, key, model, baseline ?? model, reactive, poseUnavailable), context = copy[velocityContext];
+      context.positionHook = positionHook;
+      context.previousPositionHook = positionHook && (prior?.positionHook ?? positionHook);
+      context.previousMorphWeights = previousMorph;
+      context.previousInstanceTransforms = previousInstances;
+      context.instancesUnchanged = previousInstances !== undefined && previousInstances === pose.instances;
+      context.previousJointMatrices = previousJoints;
+      return copy;
     }
     return {
       ...item,
@@ -361,11 +385,34 @@ export class VelocityHistory implements TemporalHistoryLike {
         matrices: this.prepared, objectKey: key, model, previousModel: baseline ?? model, reactive, owner: this, mrtWritable,
         poseUnavailable,
         ...(positionHook ? { positionHook, previousPositionHook: prior?.positionHook ?? positionHook } : {}),
-        ...(previousMorph ? { previousMorph } : {}),
-        ...(previousInstances ? { previousInstances, instancesUnchanged: previousInstances === pose.instances } : {}),
-        ...(previousJoints ? { previousJoints } : {})
+        ...(previousMorph ? { previousMorphWeights: previousMorph } : {}),
+        ...(previousInstances ? { previousInstanceTransforms: previousInstances, instancesUnchanged: previousInstances === pose.instances } : {}),
+        ...(previousJoints ? { previousJointMatrices: previousJoints } : {})
       }
     } as ContextItem;
+  }
+
+  private motionCopy(item: RenderItem & { readonly multiDraw?: unknown }, key: TemporalIdentity, model: Float32Array, previousModel: Float32Array, reactive: number, poseUnavailable: boolean): MotionCopy {
+    const copy = this.copies[this.copied] ??= emptyMotionCopy(this), context = copy[velocityContext];
+    this.copied += 1;
+    copy.geometry = item.geometry; copy.material = item.material; copy.label = item.label; copy.modelMatrix = item.modelMatrix; copy.geometryMatrix = item.geometryMatrix;
+    copy.instanceTransforms = item.instanceTransforms; copy.instanceCount = item.instanceCount; copy.instanceAttributes = item.instanceAttributes; copy.instanceColors = item.instanceColors;
+    copy.skinning = item.skinning; copy.morphTargets = item.morphTargets; copy.morphWeights = item.morphWeights; copy.drawRange = item.drawRange;
+    copy.writesReactive = item.writesReactive; copy.multiDraw = item.multiDraw; copy.temporalObjectKey = key;
+    context.matrices = this.prepared!; context.objectKey = key; context.model = model; context.previousModel = previousModel;
+    context.reactive = reactive; context.poseUnavailable = poseUnavailable;
+    context.positionHook = context.previousPositionHook = context.previousMorphWeights = context.previousInstanceTransforms = context.previousJointMatrices = undefined;
+    context.instancesUnchanged = false;
+    return copy;
+  }
+
+  private countItem(model: Float32Array, baseline: Float32Array | undefined): void {
+    const moving = !baseline || !sameMatrix(baseline, model);
+    const counts = this.currentCoverage;
+    counts.items += 1;
+    if (baseline) counts.withVelocity += 1;
+    if (moving) counts.moving += 1;
+    if (moving && baseline) counts.movingWithHistory += 1;
   }
 
   get coverage(): VelocityCoverage { return { ...this.currentCoverage }; }
@@ -378,8 +425,10 @@ export class VelocityHistory implements TemporalHistoryLike {
     this.beforeCommit = { viewProjection: this.previousViewProjection, projection: this.previousProjection, committedFrame: this.committedFrame };
     this.previousViewProjection = new Float32Array(this.prepared.unjittered);
     this.previousProjection = this.preparedProjection ? new Float32Array(this.preparedProjection) : undefined;
-    this.previousModels = new Map(this.pendingModels);
-    this.previousPoses = new Map(this.pendingPoses);
+    // The same maps, not copies: passes of this frame prepared after the commit still count for the next one, and the next
+    // `prepare` starts new ones.
+    this.previousModels = this.pendingModels;
+    this.previousPoses = this.pendingPoses;
     this.committedFrame = frameId;
     this.frame += 1;
   }
@@ -411,7 +460,6 @@ export class VelocityHistory implements TemporalHistoryLike {
     this.pendingModels.clear();
     this.pendingPoses.clear();
     this.pendingPreviousModels.clear();
-    this.counted.clear();
     this.activeFrame = undefined;
     this.prepared = undefined;
     this.preparedProjection = undefined;
@@ -431,7 +479,6 @@ export class VelocityHistory implements TemporalHistoryLike {
     this.framePreviousPoses.clear();
     this.pendingPoses.clear();
     this.pendingPreviousModels.clear();
-    this.counted.clear();
     this.activeFrame = undefined;
     this.committedFrame = undefined;
     this.prepared = undefined;
@@ -467,9 +514,9 @@ export function velocityMotionInputs(item: RenderItem): VelocityMotionInputs | u
     previousModel: new Float32Array(context.previousModel),
     poseUnavailable: context.poseUnavailable,
     ...(context.positionHook ? { positionHook: context.positionHook, previousPositionHook: context.previousPositionHook! } : {}),
-    ...(context.previousMorph ? { previousMorphWeights: new Float32Array(context.previousMorph) } : {}),
-    ...(context.previousInstances ? { previousInstanceTransforms: retained(context.previousInstances), instancesUnchanged: context.instancesUnchanged === true } : {}),
-    ...(context.previousJoints ? { previousJointMatrices: new Float32Array(context.previousJoints) } : {})
+    ...(context.previousMorphWeights ? { previousMorphWeights: new Float32Array(context.previousMorphWeights) } : {}),
+    ...(context.previousInstanceTransforms ? { previousInstanceTransforms: retained(context.previousInstanceTransforms), instancesUnchanged: context.instancesUnchanged === true } : {}),
+    ...(context.previousJointMatrices ? { previousJointMatrices: new Float32Array(context.previousJointMatrices) } : {})
   };
 }
 /**
@@ -478,17 +525,7 @@ export function velocityMotionInputs(item: RenderItem): VelocityMotionInputs | u
  * @internal
  */
 export function sharedVelocityMotionInputs(item: RenderItem): VelocityMotionInputs | undefined {
-  const context = currentVelocityContext(item);
-  if (!context) return undefined;
-  const { positionHook, previousMorph, previousInstances, previousJoints } = context;
-  return {
-    objectKey: context.objectKey, matrices: context.matrices, model: context.model, previousModel: context.previousModel,
-    poseUnavailable: context.poseUnavailable,
-    ...(positionHook ? { positionHook, previousPositionHook: context.previousPositionHook! } : {}),
-    ...(previousMorph ? { previousMorphWeights: previousMorph } : {}),
-    ...(previousInstances ? { previousInstanceTransforms: previousInstances, instancesUnchanged: context.instancesUnchanged === true } : {}),
-    ...(previousJoints ? { previousJointMatrices: previousJoints } : {})
-  };
+  return currentVelocityContext(item);
 }
 export function velocityFramePrepared(item?: RenderItem): boolean {
   return Boolean(currentVelocityContext(item)?.mrtWritable);

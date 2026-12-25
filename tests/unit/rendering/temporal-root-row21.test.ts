@@ -27,8 +27,8 @@ import { ShaderLibrary } from "../../../packages/rendering/src/ShaderLibraryCore
 import { blurAloneReadsVelocity, motionBlurShutter, postReadsReactive } from "../../../packages/rendering/src/renderer/PostprocessExecution";
 import { TemporalHistory } from "../../../packages/rendering/src/TemporalHistory";
 import { setRendererQrFlags } from "../../../packages/rendering/src/renderer/FrameGraph";
-import { VelocityHistory } from "../../../packages/rendering/src/forward/Velocity";
-import { ObjectMotionPalettes, OBJECT_MOTION_SHADER, objectMotionPointQuads, objectMotionRigidShader, objectMotionShader, renderObjectMotion, rigidMotionCull, settledForBlur, type ObjectMotionFeatures } from "../../../packages/rendering/src/renderer/ObjectMotionPass";
+import { VelocityHistory, sharedVelocityMotionInputs, withMotionCopies } from "../../../packages/rendering/src/forward/Velocity";
+import { ObjectMotionPalettes, OBJECT_MOTION_SHADER, objectMotionPointQuads, objectMotionRigidShader, objectMotionShader, renderObjectMotion, rigidMotionCull, settledForBlur, settledGroupForBlur, type ObjectMotionFeatures } from "../../../packages/rendering/src/renderer/ObjectMotionPass";
 import { WebGPUDevice, type WebGPUDeviceLike } from "../../../packages/rendering/src/WebGPUDevice";
 import { TAA_RESOLVE_GLSL } from "../../../packages/rendering/src/post/shaders/taa.glsl";
 import { MB_TILE_MAX_GLSL, MB_NEIGHBOR_GLSL, MB_RECONSTRUCT_GLSL } from "../../../packages/rendering/src/post/shaders/motionBlur.glsl";
@@ -261,6 +261,44 @@ describe("row 21: per-object velocity for every geometry kind", () => {
     geometry.dispose();
   });
 
+  it("a group skips its velocity draw for motion blur only when the exact test skips each of its instances", () => {
+    let state = 7;
+    const random = (from: number, to: number) => { state = (state * 48271) % 2147483647; return from + (to - from) * state / 2147483647; };
+    const turn = (angle: number, size: number) => { const c = Math.cos(angle) * size, s = Math.sin(angle) * size; return Float32Array.of(c, 0, -s, 0, 0, size, 0, 0, s, 0, c, 0, 0, 0, 0, 1); };
+    const geometry = topologyGeometry("points");
+    const projection = Float32Array.from(perspectiveMat4(1, 16 / 9, 0.25, 400));
+    let skipped = 0, drawn = 0;
+    for (let round = 0; round < 4000; round += 1) {
+      const model = mul(translate(random(-3, 3), random(-3, 3), random(-3, 3)), turn(random(0, 6), random(0.5, 2)));
+      const geometryMatrix = mul(translate(random(-1, 1), random(-1, 1), 0), turn(random(0, 6), random(0.2, 2)));
+      const camera = { unjittered: mul(projection, mul(turn(random(-0.02, 0.02), 1), translate(random(-0.2, 0.2), 0, -random(2, 60)))),
+        previous: mul(projection, translate(0, 0, -random(2, 60))) } as never;
+      const speed = 10 ** random(-4, 0), count = 1 + Math.floor(random(0, 3)), spread = round % 2 ? 6 : 80;
+      const now = new Float32Array(count * 16), before = new Float32Array(count * 16);
+      for (let i = 0; i < count; i += 1) {
+        const place = translate(random(-spread, spread), random(-spread / 2, spread / 2), random(-20, 20)), angle = random(0, 6), size = random(0.2, 3);
+        now.set(mul(place, turn(angle, size)), i * 16);
+        before.set(mul(mul(translate(random(-speed, speed), random(-speed, speed), random(-speed, speed)), place), turn(angle + random(-speed, speed), size)), i * 16);
+      }
+      const shutter = random(0.05, 1);
+      if (!settledGroupForBlur({ geometry, geometryMatrix, instanceTransforms: now } as never, { model, previousModel: model, previousInstanceTransforms: before }, camera, 1280, 720, shutter)) { drawn += 1; continue; }
+      skipped += 1;
+      for (let i = 0; i < count; i += 1) {
+        const part = (all: Float32Array) => mul(model, all.subarray(i * 16, i * 16 + 16));
+        expect(settledForBlur({ geometry, geometryMatrix } as never, { model: part(now), previousModel: part(before) }, camera, 1280, 720, shutter)).toBe(true);
+      }
+    }
+    expect(skipped).toBeGreaterThan(500);
+    expect(drawn).toBeGreaterThan(500);
+    const still = translate(0, 0, -5), group = { geometry, instanceTransforms: still } as never, view = { unjittered: projection, previous: projection } as never;
+    expect(settledGroupForBlur(group, { model: id(), previousModel: id(), previousInstanceTransforms: still }, view, 1280, 720)).toBe(true);
+    // No previous instances, another count or a base that moved: drawn.
+    expect(settledGroupForBlur(group, { model: id(), previousModel: id() }, view, 1280, 720)).toBe(false);
+    expect(settledGroupForBlur(group, { model: id(), previousModel: id(), previousInstanceTransforms: new Float32Array(32) }, view, 1280, 720)).toBe(false);
+    expect(settledGroupForBlur(group, { model: id(), previousModel: translate(0.1), previousInstanceTransforms: still }, view, 1280, 720)).toBe(false);
+    geometry.dispose();
+  });
+
   it("draws the faces the scene draws: mirrored models swap them, instances draw both", () => {
     const item = (cullMode: "none" | "front" | "back", scale = 1, extra: object = {}) =>
       rigidMotionCull({ material: new Material({ shaderKey: "x", renderState: { cullMode } }), modelMatrix: [scale, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], ...extra } as never);
@@ -412,6 +450,67 @@ describe("row 21: per-object velocity for every geometry kind", () => {
       expect(Array.from(command.uniforms!.get("u_a3dMotionJitter") as Float32Array)).toEqual([0.25, -0.5]);
       for (const material of result.materials) material.dispose();
     } finally { for (const target of targets) target.dispose(); device.dispose(); }
+  });
+
+  it("motion blur over the drawn scene leaves out instances whose number changed; the reactive mask still needs them", () => {
+    const device = new MockRenderDevice();
+    device.beginFrame(8, 8);
+    const history = new VelocityHistory(), library = new ShaderLibrary(), key = {}, geometry = Geometry.triangle();
+    library.register(OBJECT_MOTION_SHADER);
+    const item = (count: number, at: number): RenderItem => ({ geometry, label: "pool", temporalObjectKey: key, modelMatrix: id(),
+      instanceTransforms: Float32Array.from(Array.from({ length: count }, (_, i) => Array.from(translate((i + at) * 0.2))).flat()) } as RenderItem);
+    const targets = [device.createRenderTarget({ width: 8, height: 8, format: "rgba32f", depth: "texture" }), device.createRenderTarget({ width: 8, height: 8, format: "rgba8", depth: "texture" })];
+    const scene = device.createRenderTarget({ width: 8, height: 8, format: "rgba8", depth: "texture" }), depth = { texture: scene.depthTexture! };
+    const pass = (frame: number, count: number, at: number, reactiveRead: boolean, sceneDepth: typeof depth | null = depth) => {
+      const matrices = history.prepare(id(), [0, 0], frame, id());
+      const result = renderObjectMotion(device, library, targets[0]!, targets[1]!, [history.prepareItem(item(count, at))], { matrices, jitterClip: [0, 0] }, 1000, 1000, undefined, sceneDepth ?? undefined, reactiveRead);
+      for (const material of result.materials) material.dispose();
+      history.commit(frame);
+      return result.velocityDraws;
+    };
+    try {
+      pass(1, 2, 0, false);
+      expect(pass(2, 3, 0, false)).toBe(0); // one more: nothing to compare with
+      expect(pass(3, 3, 1, false)).toBe(1); // the same number, moved
+      expect(pass(4, 2, 0, true)).toBe(1);
+      expect(pass(5, 3, 0, false, null)).toBe(1); // without the scene's depth every surface draws
+    } finally { for (const target of [...targets, scene]) target.dispose(); geometry.dispose(); device.dispose(); }
+  });
+
+  it("a blur-only history reuses its instance copies without letting go of the previous frame", () => {
+    const history = new VelocityHistory(), key = {}, geometry = Geometry.triangle();
+    const at = (x: number) => Float32Array.from([...translate(x), ...translate(x + 1)]);
+    const item = (value: Float32Array): RenderItem => ({ geometry, temporalObjectKey: key, modelMatrix: id(), instanceTransforms: value } as RenderItem);
+    const seen = new Set<unknown>();
+    let last: number | undefined;
+    const step = (frame: number, x: number) => {
+      history.prepare(id(), [0, 0], frame, id());
+      const inputs = sharedVelocityMotionInputs(withMotionCopies(history, () => history.prepareItem(item(at(x)))))!;
+      expect(Array.from(inputs.previousInstanceTransforms!)).toEqual(Array.from(at(last ?? x)));
+      expect(inputs.instancesUnchanged).toBe(last === undefined || last === x);
+      seen.add(inputs.previousInstanceTransforms);
+      // The same key again within the frame is compared with what the first pass stored.
+      expect(() => withMotionCopies(history, () => history.prepareItem(item(at(x + 9))))).toThrow(/conflicting deformation or instance/);
+      expect(() => withMotionCopies(history, () => history.prepareItem(item(at(x))))).not.toThrow();
+      history.commit(frame);
+      last = x;
+    };
+    for (const [frame, x] of [0, 1, 2, 2, 2, 3, 4, 5, 5, 6].entries()) step(frame + 1, x);
+    expect(seen.size).toBeLessThanOrEqual(3);
+    // A frame drawn again compares with the same frame before it.
+    history.prepare(id(), [0, 0], 20, id());
+    withMotionCopies(history, () => history.prepareItem(item(at(7))));
+    history.commit(20);
+    expect(history.rewind()).toBe(true);
+    step(21, 7);
+    // A cancelled frame leaves the committed one as it was.
+    history.prepare(id(), [0, 0], 22, id());
+    withMotionCopies(history, () => history.prepareItem(item(at(50))));
+    history.cancel(22);
+    step(23, 8);
+    history.prepare(id(), [0, 0], 24, id());
+    expect(() => withMotionCopies(history, () => history.prepareItem(item(Float32Array.from([...translate(1), ...translate(NaN)]))))).toThrow(/finite/);
+    geometry.dispose();
   });
 
   it("expands WebGPU points into six-vertex quads that honour the index buffer and draw range", () => {
