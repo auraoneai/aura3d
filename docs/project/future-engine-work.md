@@ -10,16 +10,20 @@ All numbers: one Apple M6 Mac, uncapped frame time, medians of alternating runs.
 
 ## Speed
 
-Nothing is open here (2026-12-24).
+Nothing is open here (2026-12-25).
 
-- **Motion blur: closed.** It adds about 3% per drawn frame in Heatsink and its port on WebGPU, under the 5% goal, and 4 to 7% in Roadster Rush,
-  where the page's main thread is the limit. On WebGL2 it added about 18% there in the last standard run. It stays off in the games.
-- **Iron Crown: closed, the engine did not get slower.** In normal play 6.6.1 drew 48.6 frames a second and 6.6.0 49.5 (0.98, WebGPU, ten
-  alternating rounds; an earlier run gave 0.96). The game draws only when a 1/60 s step is due, so in the uncapped test browser a frame that ends
-  early waits for the next step. With a test switch that draws on every turn, 6.6.1 reached 94.8 a second and 6.6.0 69.3 (1.37, six rounds).
-  A change that leaves the reflection-guide attachments out of draws that do not write them did not help in normal play (48.4), so it is not
-  merged; it is on the branch `webgpu-guide-omit`. In the earlier 6.6.1 against 6.6.0 test Slingshot Siege and Ramayan drew 4% more, Heatsink 11%
-  and Drift and Deliver 20%.
+- **Motion blur: free at 60 Hz on WebGPU, on `main` after 6.6.1.** In a visible window at the display's 60 Hz, turning it on and off inside a running
+  game changed the frame rate by 0.04% in Roadster Rush (72 pairs) and not measurably in Heatsink (48 pairs). In the uncapped test browser it adds
+  5.3% per drawn frame in Roadster Rush (52 pages; 6.5% in 6.6.1, 72 pages), so the 5% goal is missed there by 0.3. The rest is about 0.5 ms of
+  script in small parts. The pass no longer draws groups that are out of view, too slow to show or without a previous frame, and reuses its records.
+  On WebGL2, which no showcase game uses by default, it adds about 8%, also in a window, and these changes made no clear difference. It stays off
+  in the games, as a choice of look.
+- **Iron Crown: closed, 6.6.1 is not slower.** In a visible window at the display's 60 Hz it drew 1.012 and 1.015 times the frames of 6.6.0 (two
+  runs of ten alternating rounds, WebGPU) with a third less script work a frame. The 2 to 4% loss reported before appears only in the uncapped
+  test browser: the game draws when a 1/60 s step is due, and without a display to pace it a frame that ends early waits for the next step.
+  With a test switch that draws on every turn, 6.6.1 reached 94.8 frames a second there and 6.6.0 69.3. Two changes were tried and dropped, since
+  neither helped in the window: leaving the reflection-guide attachments out of draws that do not write them (branch `webgpu-guide-omit`), and
+  sending recorded draws to the GPU earlier, which cost Roadster Rush 0.3 ms a frame.
 - **Worker rendering: finished, opt-in, on `main` after 6.6.1 and in the next npm release.** The worker starts a late frame at once and is no longer
   sent transforms that did not change. Frames shown against the page (WebGPU, visible window, five rounds; Cross Hop twenty): Lamplight Line 0.965,
   Bellkeeper's Walk 0.976, Ramayan 0.977, Bunker Zero 0.98, Aura Diamond 0.993, Slingshot Siege 1.04, Iron Crown 1.08, Cross Hop 1.14, Tidebound
