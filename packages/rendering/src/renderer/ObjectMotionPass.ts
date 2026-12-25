@@ -355,17 +355,23 @@ export interface ObjectMotionResult {
 /**
  * Expand engine batch carriers into their logical members so each member
  * reprojects with its own previous model. `prepare` registers a member in the
- * owning view's history and returns its prepared item.
+ * owning view's history and returns its prepared item. A source that was not prepared (`undefined`) and its members stay out.
  */
-export function objectMotionDrawList(sources: readonly RenderItem[], prepared: readonly RenderItem[],
+export function objectMotionDrawList(sources: readonly RenderItem[], prepared: readonly (RenderItem | undefined)[],
   prepare: (member: RenderItem) => RenderItem): RenderItem[] {
   const list: RenderItem[] = [];
   sources.forEach((source, index) => {
+    if (!prepared[index]) return;
     const members = batchMembersFor(source);
     if (members?.length) for (const member of members) list.push(prepare(member));
     else list.push(prepared[index]!);
   });
   return list;
+}
+
+/** Transparent and particle coverage, lines and points: no surface to reproject, so the pass only marks them reactive. */
+export function onlyMarksReactive(item: RenderItem): boolean {
+  return blended(item) || Boolean(item.writesReactive) || item.geometry.topology !== "triangles";
 }
 
 function blended(item: RenderItem): boolean {
@@ -1064,8 +1070,7 @@ export function renderObjectMotion(device: RenderDevice, library: ShaderLibrary,
       const inputs = sharedVelocityMotionInputs(item);
       if (!inputs) { unsupported.add("motion-context"); continue; }
       if ((item as RenderItem & { readonly multiDraw?: unknown }).multiDraw !== undefined) { unsupported.add("batch-motion"); continue; }
-      // Lines and points carry no surface correspondence: reactive coverage only.
-      const transparent = blended(item) || Boolean(item.writesReactive) || item.geometry.topology !== "triangles";
+      const transparent = onlyMarksReactive(item);
       if (transparent ? !reactiveRead : sceneDepth && unmoved(item, inputs)) continue;
       if (!reactiveRead && sceneDepth && unmatchedInstances(item, inputs)) continue;
       if (!transparent && rigidMotion(item, inputs)) {

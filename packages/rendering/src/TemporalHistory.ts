@@ -15,7 +15,7 @@ import type { TemporalFrameId, TemporalIdentity, TemporalResetReason } from "./c
 import { temporalJitter } from "./TemporalMath";
 import { isTrustedQrFlags } from "./contracts/core";
 import { transferPackedLoopMember } from "./batching/BatchMembers";
-import { OBJECT_MOTION_SHADER, type ObjectMotionSceneDepth, ObjectMotionPalettes, objectMotionDrawList, renderObjectMotion } from "./renderer/ObjectMotionPass";
+import { OBJECT_MOTION_SHADER, type ObjectMotionSceneDepth, ObjectMotionPalettes, objectMotionDrawList, onlyMarksReactive, renderObjectMotion } from "./renderer/ObjectMotionPass";
 import { getRenderTargetTextureOwner, type Texture } from "./Texture";
 import { blurShutter, keepsBlurVelocity, readsReactiveMotion } from "./renderer/callOptions";
 
@@ -1853,7 +1853,9 @@ export class TemporalHistory {
     // Without jitter the view's own motion pass is the only reader of the prepared copies: the scene keeps drawing the
     // caller's items, which the renderer recognizes from the frame before, and the copies need no projected matrix.
     const motionOnly = ownedMotion && jitter[0] === 0 && jitter[1] === 0 && options.velocityMrtWritable !== true;
-    const prepare = (): RenderItem[] => items.map(item => {
+    // Motion blur alone never reads what the motion pass writes for these: they need no history either.
+    const blurOnly = motionOnly && keepsBlurVelocity(this);
+    const prepareOne = (item: RenderItem): RenderItem => {
       const base = item.material instanceof MaterialInstance ? item.material.baseMaterial : item.material;
       // Camera-only velocity cannot represent deformation. The built-in MRT
       // feature reprojects the previous pose (previous bone palette, morph
@@ -1885,9 +1887,10 @@ export class TemporalHistory {
       const result = { ...own, modelViewProjectionMatrix: mvp };
       transferPackedLoopMember(item, result);
       return result;
-    });
-    const prepared = motionOnly ? withMotionCopies(state.velocity, prepare) : prepare();
-    state.renderItems = motionOnly ? items : prepared;
+    };
+    const copies = motionOnly ? withMotionCopies(state.velocity, () => items.map(item => blurOnly && onlyMarksReactive(item) ? undefined : prepareOne(item))) : undefined;
+    const prepared: readonly (RenderItem | undefined)[] = copies ?? items.map(prepareOne);
+    state.renderItems = copies ? items : prepared as readonly RenderItem[];
     let motionTargets: [RenderTarget, RenderTarget] | undefined;
     const unsupportedMotion: string[] = [];
     state.pendingMotion = undefined;
