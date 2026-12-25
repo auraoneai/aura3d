@@ -10,7 +10,7 @@ All numbers: one Apple M6 Mac, uncapped frame time, medians of alternating runs.
 
 ## Speed
 
-Motion blur, Iron Crown and worker rendering are closed at their measured limits (2026-12-24); reopen one only with a new idea.
+Nothing is open here (2026-12-24).
 
 - **Motion blur: closed.** It adds about 3% per drawn frame in Heatsink and its port on WebGPU, under the 5% goal, and 4 to 7% in Roadster Rush,
   where the page's main thread is the limit. On WebGL2 it added about 18% there in the last standard run. It stays off in the games.
@@ -20,10 +20,11 @@ Motion blur, Iron Crown and worker rendering are closed at their measured limits
   A change that leaves the reflection-guide attachments out of draws that do not write them did not help in normal play (48.4), so it is not
   merged; it is on the branch `webgpu-guide-omit`. In the earlier 6.6.1 against 6.6.0 test Slingshot Siege and Ramayan drew 4% more, Heatsink 11%
   and Drift and Deliver 20%.
-- **Worker rendering: closed as opt-in.** In 6.6.1 it is the 6.6.0 worker. A finished change that starts the next frame at once is on the branch
-  `worker-pacing` (first commit d5da7276c2; the last commit there is unverified): Aura Diamond 0.975, Bellkeeper's Walk 0.98 and Ramayan 0.976 of the page's frames, four rounds each. Before it is
-  merged, compare page and worker pictures in the eight games not yet compared. Two games stay below 0.97: Lamplight Line 0.95, whose worker thread
-  is about 99% busy, and Bunker Zero 0.93, whose blurred HUD panels are drawn again on every page repaint (1.01 with the HUD hidden).
+- **Worker rendering: finished, opt-in, on `main` after 6.6.1 and in the next npm release.** The worker starts a late frame at once and is no longer
+  sent transforms that did not change. Frames shown against the page (WebGPU, visible window, five rounds; Cross Hop twenty): Lamplight Line 0.965,
+  Bellkeeper's Walk 0.976, Ramayan 0.977, Bunker Zero 0.98, Aura Diamond 0.993, Slingshot Siege 1.04, Iron Crown 1.08, Cross Hop 1.14, Tidebound
+  1.17, Vault Breakers 1.19. Page and worker pictures were compared by eye in all ten games on both backends and match. It stays opt-in because
+  not every `createAuraApp` feature works in a worker ([worker renderer](../api/worker-renderer.md)).
 
 ## WebGPU
 

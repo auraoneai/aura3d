@@ -4,6 +4,11 @@ Version: 6.6.1
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
 
+## Unreleased
+
+- **Worker rendering (opt-in):** a frame that ends just past its refresh no longer costs the next one, and transforms that did not change are not sent to the worker again. In ten showcase games it now shows 0.965 to 1.19 times the page's frames.
+- **Bunker Zero:** the panels on screen during play no longer blur the picture behind them, which cost about 3 ms of GPU time a refresh with worker rendering.
+
 ## 6.6.1 (2026-12-24)
 
 A speed patch: every showcase game now runs on WebGPU at 0.92 or more of its WebGL2 frame rate. No API changes. Upgrade notes: [Upgrading to 6.6.1](docs/migration/6.1.md#upgrading-to-661).

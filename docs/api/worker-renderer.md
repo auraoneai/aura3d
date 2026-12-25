@@ -23,9 +23,9 @@ With `fallback: "main-thread"` an app that cannot use a worker runs on the page 
 
 The worker takes scene compilation and draw submission off the page, so the page has time for heavy game logic or a busy
 UI. It does not make drawing faster. In ten showcase games on an Apple silicon Mac (1280x720 page in a visible window,
-medians of four alternating rounds, counting frames that reached the screen) seven games showed at least 0.97 times as many
-frames as on the page (up to 1.18 times), and three showed fewer (0.93 to 0.96 times). The slowest input responses (95th
-percentile) were clearly faster in three games, about the same in six and 2 ms slower in one. A game loses frames when
+medians of five alternating rounds, twenty for Cross Hop, counting frames that reached the screen) five games showed more
+frames than on the page (1.04 to 1.19 times) and five showed 0.965 to 0.99 times as many. The slowest input responses (95th
+percentile) were 3 to 5 ms faster in two games, 2 ms slower in two and about the same in the rest. A game loses frames when
 drawing takes the worker's whole time, or when the GPU is the limit and the page has blurred panels (`backdrop-filter`) over
 the canvas: the page then repaints more often than the canvas changes, and the GPU blurs the picture behind them each time.
 Measure your own scene with and without the option.
