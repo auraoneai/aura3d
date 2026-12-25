@@ -22,7 +22,7 @@ Nothing is open here (2026-12-25).
   runs of ten alternating rounds, WebGPU) with a third less script work a frame. The 2 to 4% loss reported before appears only in the uncapped
   test browser: the game draws when a 1/60 s step is due, and without a display to pace it a frame that ends early waits for the next step.
   With a test switch that draws on every turn, 6.6.1 reached 94.8 frames a second there and 6.6.0 69.3. Two changes were tried and dropped, since
-  neither helped in the window: leaving the reflection-guide attachments out of draws that do not write them (branch `webgpu-guide-omit`), and
+  neither won back the uncapped loss: leaving the reflection-guide attachments out of draws that do not write them (branch `webgpu-guide-omit`), and
   sending recorded draws to the GPU earlier, which cost Roadster Rush 0.3 ms a frame.
 - **Worker rendering: finished, opt-in, on `main` after 6.6.1 and in the next npm release.** The worker starts a late frame at once and is no longer
   sent transforms that did not change. Frames shown against the page (WebGPU, visible window, five rounds; Cross Hop twenty): Lamplight Line 0.965,

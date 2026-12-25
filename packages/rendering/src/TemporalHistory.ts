@@ -1699,7 +1699,7 @@ export class TemporalHistory {
   private prepareRepeated(state: ViewState, device: RenderDevice, width: number, height: number,
     items: readonly RenderItem[], viewProjection: Float32Array | readonly number[],
     options: TemporalFrameOptions, frameId: TemporalFrameId, mode: "spatial" | "temporal",
-    frameItems: readonly TemporalItemSnapshot[], expectedDepth?: ExpectedDepthSnapshot): TemporalGpuBindings {
+    frameItems: TemporalItemSnapshot[], expectedDepth?: ExpectedDepthSnapshot): TemporalGpuBindings {
     const cached = state.cached!;
     const union = unionFrameObjects(state.frameObjects ?? byKey(state.frameItems ?? []), frameItems);
     const previousInput = expectedDepthBindings.get(cached)?.input;
