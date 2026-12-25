@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { camera, createAuraApp, primitives, scene } from "../../../packages/engine/src/index.js";
+import { camera, createAuraApp, lights, material, primitives, scene } from "../../../packages/engine/src/index.js";
 import { installWorkerRenderer, workerPatchHolds } from "../../../packages/engine/src/agent-api/app/workerRuntime.js";
 import { applyWorkerNodePatch, createWorkerNodeMirror } from "../../../packages/engine/src/agent-api/app/workerNodes.js";
 import { collectWorkerPatchTransferables, packWorkerInstances, unpackWorkerInstances } from "../../../packages/engine/src/agent-api/app/workerPatch.js";
@@ -242,6 +242,55 @@ describe("worker node mirror (K1)", () => {
     expect((registry.require("mover") as unknown as { __parityL2AttributeUpdates?: unknown[] }).__parityL2AttributeUpdates).toHaveLength(1);
   });
 
+  it("sends a transform or visibility only when it differs from what the worker has", () => {
+    const mirror = createWorkerNodeMirror(normalizeSceneSnapshot(boxScene()));
+    const node = mirror.nodes.require("mover");
+    const calls = (): string[] => mirror.drain().map((op) => (op as { call?: string; set?: string }).call ?? "other");
+    const frame = (x: number): void => { node.setVisible(true); node.setPosition(x, 0, 0); node.setRotation(0, 0.5, 0); node.setScale(2); };
+    frame(1);
+    expect(calls()).toEqual(["setVisible", "setPosition", "setRotation", "setScale"]);
+    frame(1);
+    expect(mirror.pending).toBe(0);
+    frame(2);
+    expect(calls()).toEqual(["setPosition"]);
+    expect(node.position).toEqual([2, 0, 0]);
+    // Within one frame the last value counts, also when it returns to the one sent before.
+    node.setPosition(3, 0, 0);
+    node.setPosition(2, 0, 0);
+    expect(mirror.drain()).toEqual([{ id: "mover", call: "setPosition", args: [2, 0, 0] }]);
+    // A call that can move or show the node, a changed node list and a worker that lost its state start afresh.
+    node.translate(1, 0, 0);
+    frame(2);
+    expect(calls()).toEqual(["translate", "setVisible", "setPosition", "setRotation", "setScale"]);
+    mirror.nodes.remove!("other");
+    frame(2);
+    expect(calls()).toHaveLength(5);
+    mirror.forgetSent();
+    frame(2);
+    expect(calls()).toHaveLength(4);
+    // Changes of its look do not.
+    node.setMaterial!(material.pbr({ color: "#ff0000" }));
+    frame(2);
+    expect(calls()).toEqual(["setMaterial"]);
+  });
+
+  it("repeats the transforms of nodes the worker moves itself", () => {
+    const authored = scene().add(primitives.box({ name: "sword" }).runtime({ id: "sword" }))
+      .add(lights.point({ name: "lamp" }).runtime({ id: "lamp" }));
+    const mirror = createWorkerNodeMirror(normalizeSceneSnapshot(authored));
+    const twice = (id: string): number => {
+      for (let i = 0; i < 2; i += 1) mirror.nodes.require(id).setPosition(1, 2, 3);
+      const first = mirror.drain().length;
+      mirror.nodes.require(id).setPosition(1, 2, 3);
+      return first + mirror.drain().length;
+    };
+    expect(twice("lamp")).toBe(2); // a running light blend
+    expect(twice("sword")).toBe(1);
+    (mirror.models.member("hero", "animation") as { attach(spec: object): unknown }).attach({ bone: "hand", target: "sword" });
+    mirror.drain();
+    expect(twice("sword")).toBe(2);
+  });
+
   it("picks on the host against the mirror", () => {
     const mirror = createWorkerNodeMirror(normalizeSceneSnapshot(boxScene()));
     expect(mirror.pick(100, 50, { width: 200, height: 100 })).toMatchObject({ nodeId: "mover" });
@@ -444,7 +493,7 @@ describe("worker app node patches, host frames and picking (K1-K3)", () => {
     await app.readyStrict();
     app.resume(); // a running worker presents on its own clock; step() only patches
     await flush();
-    app.onFrame(() => { app.nodes.require("mover").translate(1, 0, 0); app.nodes.require("other").setPosition(9, 9, 9); });
+    app.onFrame(({ frame }) => { app.nodes.require("mover").translate(1, 0, 0); app.nodes.require("other").setPosition(frame, 9, 9); });
     for (let i = 0; i < 5; i += 1) app.step(1 / 60);
     expect(f.host.sent.filter((message) => message.type === "patch")).toHaveLength(1);
     // No further frame runs: the coalesced ops still go out once the in-flight patch returns.
@@ -456,7 +505,7 @@ describe("worker app node patches, host frames and picking (K1-K3)", () => {
     expect(patches[1]!.ops.filter((op) => (op as { call?: string }).call === "translate")).toHaveLength(4);
     expect(patches[1]!.ops.filter((op) => (op as { call?: string }).call === "setPosition")).toHaveLength(1);
     expect(f.mounted.nodes!.require("mover").position).toEqual([5, 0, 0]);
-    expect(f.mounted.nodes!.require("other").position).toEqual([9, 9, 9]);
+    expect(f.mounted.nodes!.require("other").position).toEqual([5, 9, 9]);
     await app.disposeAsync();
     await f.stop();
   });

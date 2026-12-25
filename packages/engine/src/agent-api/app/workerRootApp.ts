@@ -420,6 +420,7 @@ export function createWorkerRootApp(
       return;
     }
     if (!lost) return;
+    mirror.forgetSent();
     restoredAfterRecoveryFailure = false;
     lost = false;
     failure = undefined;
@@ -444,6 +445,8 @@ export function createWorkerRootApp(
     if (disposed) return;
     const actual = backendOf(value);
     if (!actual || actual === backendOf(backend)) return;
+    // Another renderer, mounted from the scene without the page's later changes. (The first one reports before the mirror.)
+    if (backendOf(backend)) mirror.forgetSent();
     backend = actual;
     diagnostics.backend = actual;
     if (!deviceLost && !mounting && !lost && !failure && !restoredAfterRecoveryFailure) {
@@ -486,6 +489,7 @@ export function createWorkerRootApp(
           mountedSceneRevision = sceneVersion;
           mountedScene = nextScene;
           mountedDiagnostics = nextDiagnostics;
+          mirror.forgetSent();
           backend = actual;
           mountedDiagnostics.backend = actual;
           diagnostics.backend = actual;
@@ -730,6 +734,7 @@ export function createWorkerRootApp(
     void sent.catch((error: unknown) => {
       if (disposed) return;
       if ((error as AuraWorkerError)?.code === "disposed" || (error as AuraWorkerError)?.code === "cancelled") return;
+      mirror.forgetSent();
       appendError(errorDetails(error).message);
     });
     return sent;

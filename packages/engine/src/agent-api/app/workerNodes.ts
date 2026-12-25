@@ -126,6 +126,47 @@ function removeMirrorSceneNode(nodes: readonly AuraSceneNode[], targetId: string
   return out;
 }
 
+/** Setters games call every frame, mostly with the value they set the frame before. */
+const TRANSFORM_SETTERS = new Set(["setPosition", "setRotation", "setScale"]);
+/** Calls that leave a node's transform and visibility alone; after any other one the next write is sent whatever it holds. */
+const KEEPS_TRANSFORM = new Set([
+  "setAnimationPose", "setColor", "setEmissive", "setInstanceMatrices", "setInstances", "setMaterial", "setOpacity", "setText", "setUniform", "updateAttribute"
+]);
+
+/**
+ * Tells writes that repeat the value the worker already has. The worker moves some nodes itself: models by root motion,
+ * lights by a running blend, and nodes attached to a bone. A repeated transform of those puts them back, so it counts.
+ */
+function createRepeatFilter() {
+  let sent = new Map<string, Map<string, readonly unknown[]>>();
+  let attached = false;
+  const forget = (): void => { sent = new Map(); };
+  return {
+    forget,
+    /** A model call was recorded. */
+    model(call: string): void {
+      if (call !== "animation.attach") return;
+      attached = true;
+      forget();
+    },
+    repeats(handle: AuraRuntimeNodeHandle, call: string, args: readonly unknown[]): boolean {
+      const transform = TRANSFORM_SETTERS.has(call);
+      if (!transform && call !== "setVisible") {
+        if (!KEEPS_TRANSFORM.has(call)) sent.delete(handle.id);
+        return false;
+      }
+      if (transform && (attached || handle.kind === "model" || handle.kind === "light")) return false;
+      if (args.some((value) => typeof value !== "number" && typeof value !== "boolean")) { sent.delete(handle.id); return false; }
+      let calls = sent.get(handle.id);
+      if (!calls) sent.set(handle.id, calls = new Map());
+      const last = calls.get(call);
+      if (last && last.length === args.length && last.every((value, index) => Object.is(value, args[index]))) return true;
+      calls.set(call, [...args]);
+      return false;
+    }
+  };
+}
+
 export interface AuraWorkerNodeMirror {
   readonly nodes: AuraApp["nodes"];
   /** The registry the proxies write through (host-side reads, picking). */
@@ -137,6 +178,8 @@ export interface AuraWorkerNodeMirror {
   readonly pending: number;
   /** Record a full camera spec replacement. */
   setCamera(camera: AuraSceneSnapshot["camera"]): void;
+  /** The worker may no longer hold what was sent: send the next write of every node, also a repeated one. */
+  forgetSent(): void;
   /** Take the queued ops (in order) and clear the queue. */
   drain(): WorkerNodePatchOp[];
   /** Nearest host-side hit for a point in canvas CSS pixels. */
@@ -327,7 +370,8 @@ export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags
     ops.push(op);
     live += 1;
   };
-  const models = createWorkerModelHandles((op) => record({ ...op, args: sendable(op.args, `node.${op.call}()`) }));
+  const repeats = createRepeatFilter();
+  const models = createWorkerModelHandles((op) => { repeats.model(op.call); record({ ...op, args: sendable(op.args, `node.${op.call}()`) }); });
   const proxyOf = (handle: AuraRuntimeNodeHandle | undefined): AuraRuntimeNodeHandle | undefined => {
     if (!handle) return undefined;
     const existing = proxies.get(handle);
@@ -348,6 +392,11 @@ export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags
           const wrapped = (...args: unknown[]) => {
             // morphInfluence(name) is a read.
             if (key === "morphInfluence" && args.length < 2) return method.apply(target, args);
+            if (active && repeats.repeats(target, key, args)) {
+              const result = method.apply(target, args);
+              onWrite?.(id, key, args);
+              return result === target ? proxy : result;
+            }
             const sent = (key === "setInstances" ? packWorkerInstances(args) : undefined) ?? sendable(args, `node.${key}()`);
             const result = method.apply(target, args);
             // The host mirror never renders, so nothing drains the attribute
@@ -389,6 +438,7 @@ export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags
         if (typeof key === "string" && PROPERTIES.has(key)) {
           const sent = sendable(value, `node.${key}`);
           Reflect.set(target, key, value, target);
+          repeats.repeats(target, `set ${key}`, [value]);
           onWrite?.(id, key, [value]);
           record({ id, set: key as AuraWorkerPatchProperty, value: sent });
           return true;
@@ -413,6 +463,7 @@ export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags
       const body = raw !== authored;
       if (body && !bodies) throw new AuraWorkerError("A node with physics needs createAuraApp({ worker }).", "worker-unsupported");
       const added = registry.add!(raw, options);
+      repeats.forget();
       const rawRuntime = (raw as { readonly runtime?: Record<string, unknown> }).runtime;
       const nodeWithId: AuraSceneNode = rawRuntime?.id === added.id
         ? raw
@@ -435,6 +486,7 @@ export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags
       const id = typeof idOrHandle === "string" ? idOrHandle : idOrHandle.id;
       const removed = registry.remove!(id);
       if (removed) {
+        repeats.forget();
         (scene as unknown as { nodes: AuraSceneNode[] }).nodes = removeMirrorSceneNode(scene.nodes, id);
         bodies?.remove(id);
         record({ structural: "remove", id });
@@ -443,6 +495,7 @@ export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags
     },
     clear() {
       for (const id of [...registry.ids()]) registry.remove!(id);
+      repeats.forget();
       (scene as unknown as { nodes: AuraSceneNode[] }).nodes = [];
       bodies?.clear();
       record({ structural: "clear" });
@@ -454,6 +507,7 @@ export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags
     registry,
     scene,
     models,
+    forgetSent: repeats.forget,
     // Uniform sets are compared in drain(), which returns nothing when none changed.
     get pending() { return live + dirtyTextures().length + dirtyBatched().length + (active && uniformSets.size > 0 ? 1 : 0); },
     setCamera(camera) {
