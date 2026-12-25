@@ -687,8 +687,15 @@ function rigidMotion(item: RenderItem, inputs: VelocityMotionInputs): boolean {
 const folding = new Float64Array(16), foldedModel = new Float64Array(16);
 /** `view * model * geometry` in double precision, into a buffer the next call reuses. */
 function folded(view: ArrayLike<number>, model: ArrayLike<number>, geometry: ArrayLike<number> | undefined, out = folding): Float64Array {
-  if (geometry) model = multiplyInto(foldedModel, model, geometry);
-  return multiplyInto(out, view, model);
+  // Groups place their instances themselves: most have no matrix of their own.
+  if (geometry && !changesNothing(geometry)) model = changesNothing(model) ? geometry : multiplyInto(foldedModel, model, geometry);
+  if (!changesNothing(model)) return multiplyInto(out, view, model);
+  out.set(view);
+  return out;
+}
+function changesNothing(m: ArrayLike<number>): boolean {
+  return m[0] === 1 && m[5] === 1 && m[10] === 1 && m[15] === 1 && m[12] === 0 && m[13] === 0 && m[14] === 0 && m[1] === 0 && m[2] === 0 && m[3] === 0
+    && m[4] === 0 && m[6] === 0 && m[7] === 0 && m[8] === 0 && m[9] === 0 && m[11] === 0;
 }
 function multiplyInto(out: Float64Array, a: ArrayLike<number>, b: ArrayLike<number>): Float64Array {
   for (let col = 0; col < 16; col += 4) {

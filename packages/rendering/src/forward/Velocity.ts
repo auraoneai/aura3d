@@ -107,14 +107,9 @@ function recycledInstances(value: Float32Array | readonly number[], prior: PoseS
   const before = prior?.instances, spare = prior?.spareInstances;
   if ((value as { readonly [STATIC_INSTANCE_TRANSFORMS]?: boolean })[STATIC_INSTANCE_TRANSFORMS] === true) return { instances: instanceArray(value, before) };
   const count = value.length, copy = spare?.length === count ? spare : new Float32Array(count);
-  let same = before?.length === count, sum = 0;
-  for (let i = 0; i < count; i += 1) {
-    const number = value[i]!;
-    copy[i] = number;
-    sum += copy[i]! * 0;
-    if (same && before![i] !== number) same = false;
-  }
-  if (sum !== 0) throw new RangeError("Temporal instance transforms must be finite");
+  copy.set(value);
+  if (!allFinite(copy)) throw new RangeError("Temporal instance transforms must be finite");
+  const same = before?.length === count && sameValues(before, copy);
   // Shared arrays (marked static, or from a frame other passes read) are never written.
   const reusable = before && !finiteStaticInstances.has(before) ? before : undefined;
   return same ? { instances: before!, spareInstances: copy } : { instances: copy, ...(reusable ? { spareInstances: reusable } : {}) };
