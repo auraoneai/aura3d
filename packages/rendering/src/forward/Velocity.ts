@@ -80,7 +80,7 @@ interface PoseState {
   readonly morph?: Float32Array;
   readonly instances?: Float32Array;
   /** The instance copy of the frame before, which nothing reads any more once the next frame is prepared. */
-  readonly spareInstances?: Float32Array;
+  readonly spareInstances?: Float32Array | undefined;
   /** Skinning joint palette (column-major mat4 per joint). */
   readonly joints?: Float32Array;
 }
@@ -105,14 +105,14 @@ const finiteStaticInstances = new WeakSet<Float32Array>();
  */
 function recycledInstances(value: Float32Array | readonly number[], prior: PoseState | undefined): Pick<PoseState, "instances" | "spareInstances"> {
   const before = prior?.instances, spare = prior?.spareInstances;
-  if ((value as { readonly [STATIC_INSTANCE_TRANSFORMS]?: boolean })[STATIC_INSTANCE_TRANSFORMS] === true) return { instances: instanceArray(value, before) };
+  if ((value as { readonly [STATIC_INSTANCE_TRANSFORMS]?: boolean })[STATIC_INSTANCE_TRANSFORMS] === true) return { instances: instanceArray(value, before), spareInstances: undefined };
   const count = value.length, copy = spare?.length === count ? spare : new Float32Array(count);
   copy.set(value);
   if (!allFinite(copy)) throw new RangeError("Temporal instance transforms must be finite");
   const same = before?.length === count && sameValues(before, copy);
   // Shared arrays (marked static, or from a frame other passes read) are never written.
   const reusable = before && !finiteStaticInstances.has(before) ? before : undefined;
-  return same ? { instances: before!, spareInstances: copy } : { instances: copy, ...(reusable ? { spareInstances: reusable } : {}) };
+  return same ? { instances: before!, spareInstances: copy } : { instances: copy, spareInstances: reusable };
 }
 function instanceArray(value: Float32Array | readonly number[], prior?: Float32Array): Float32Array {
   if (!(value instanceof Float32Array) || (value as Float32Array & { readonly [STATIC_INSTANCE_TRANSFORMS]?: boolean })[STATIC_INSTANCE_TRANSFORMS] !== true) {
@@ -123,7 +123,10 @@ function instanceArray(value: Float32Array | readonly number[], prior?: Float32A
     finiteStaticInstances.add(copy);
     return copy;
   }
-  if (!finiteStaticInstances.has(value)) { finiteArray(value, "instance transforms"); finiteStaticInstances.add(value); }
+  if (!finiteStaticInstances.has(value)) {
+    if (!allFinite(value)) throw new RangeError("Temporal instance transforms must be finite");
+    finiteStaticInstances.add(value);
+  }
   return value;
 }
 /** Retained arrays are private copies; marked static ones are shared. */
@@ -163,6 +166,7 @@ function matrix(value: Float32Array | readonly number[]): Float32Array {
 
 /** The pose of a draw without morphs, instances, joints or a position hook. */
 const RIGID_POSE: PoseState = Object.freeze({});
+const NO_MODEL = new Float32Array(16);
 const motionCopies = new WeakSet<VelocityHistory>();
 /**
  * `VelocityHistory.prepareItem` in `run` returns only what the object-motion pass reads of an item. A full copy of every
@@ -184,6 +188,18 @@ function emptyMotionCopy(owner: VelocityHistory): MotionCopy {
   } as unknown as MotionCopy;
 }
 
+interface ObjectFrame {
+  frame: number;
+  model: Float32Array;
+  /** Morph weights, instances and joints, committed exactly like the model matrix (once per authored frame). */
+  pose: PoseState;
+  /** Kept apart from the fallback to `model`: having a history counts even when an explicit previous transform equals it. */
+  previousModel: Float32Array | undefined;
+}
+type ObjectHistory = readonly [ObjectFrame, ObjectFrame];
+/** After so many frames, objects that no longer draw are forgotten. */
+const FORGET_AFTER_FRAMES = 64;
+
 /**
  * A history is owned by one renderer/device/view. Explicit frame IDs retain the
  * previous state until commit(), and repeated prepare calls do not advance it.
@@ -196,15 +212,16 @@ export class VelocityHistory implements TemporalHistoryLike {
   // recover previous view-space depth exactly (any depth convention).
   private previousProjection?: Float32Array;
   private preparedProjection?: Float32Array;
-  private previousModels = new Map<TemporalIdentity, Float32Array>();
-  private framePreviousModels = new Map<TemporalIdentity, Float32Array>();
-  private pendingModels = new Map<TemporalIdentity, Float32Array>();
-  // Previous morph weights and instance transforms, keyed and committed
-  // exactly like model transforms (once per authored frame).
-  private previousPoses = new Map<TemporalIdentity, PoseState>();
-  private framePreviousPoses = new Map<TemporalIdentity, PoseState>();
-  private pendingPoses = new Map<TemporalIdentity, PoseState>();
-  private pendingPreviousModels = new Map<TemporalIdentity, Float32Array | undefined>();
+  /**
+   * Per object, its state in two frames, each marked with the frame's number: the committed frame the active one compares
+   * with, and the active one. Committing, undoing and cancelling only change which number counts, so a frame looks each
+   * object up once and builds no maps.
+   */
+  private readonly objects = new Map<TemporalIdentity, ObjectHistory>();
+  private frameNumber = 0;
+  /** The frame whose state is the next frame's previous one, and the frame the active one compares with; 0 is none. */
+  private committedNumber = 0;
+  private previousNumber = 0;
   private activeFrame?: TemporalFrameId;
   private prepared?: TemporalCameraMatrices;
   private frame = 0;
@@ -244,13 +261,12 @@ export class VelocityHistory implements TemporalHistoryLike {
     if (this.implicit && this.activeFrame !== undefined) this.commit(this.activeFrame);
     this.implicit = implicit;
     this.activeFrame = nextFrame;
-    // Commit replaces previousModels, so retain the frame-start map for every
-    // pass of this frame, including passes prepared after commit.
-    this.framePreviousModels = this.previousModels;
-    this.framePreviousPoses = this.previousPoses;
-    this.pendingModels = new Map();
-    this.pendingPoses = new Map();
-    this.pendingPreviousModels = new Map();
+    // Every pass of this frame compares with the frame committed before it, also passes prepared after its commit.
+    this.previousNumber = this.committedNumber;
+    this.frameNumber += 1;
+    if (this.frameNumber % FORGET_AFTER_FRAMES === 0) {
+      for (const [key, [a, b]] of this.objects) if (a.frame !== this.previousNumber && b.frame !== this.previousNumber) this.objects.delete(key);
+    }
     this.currentCoverage = emptyCoverage();
     // A scene that shrank lets go of what the unused copies still point at.
     this.copies.length = Math.min(this.copies.length, this.copied);
@@ -279,66 +295,70 @@ export class VelocityHistory implements TemporalHistoryLike {
     const typed = item as ContextItem;
     const key = typed.temporalObjectKey ?? item;
     if (typeof key === "number" && !Number.isFinite(key)) throw new RangeError("Temporal object ID must be finite");
-    const last = this.framePreviousModels.get(key);
+    let object = this.objects.get(key);
+    if (!object) {
+      const never = (): ObjectFrame => ({ frame: -1, model: NO_MODEL, pose: RIGID_POSE, previousModel: undefined });
+      this.objects.set(key, object = [never(), never()]);
+    }
+    const [first, second] = object;
+    const prior = this.previousNumber === 0 ? undefined : first.frame === this.previousNumber ? first : second.frame === this.previousNumber ? second : undefined;
+    const pending = first.frame === this.frameNumber ? first : second.frame === this.frameNumber ? second : undefined;
+    const last = prior?.model;
     // An object that stands still keeps last frame's private copy instead of a new one.
     const model = item.modelMatrix ? last && item.modelMatrix.length === 16 && sameValues(last, item.modelMatrix) ? last : matrix(item.modelMatrix) : identity();
     const baseline = item.previousModelMatrix ? matrix(item.previousModelMatrix) : last;
-    const priorPending = this.pendingModels.get(key);
-    if (priorPending && !sameMatrix(priorPending, model)) throw new RangeError("A temporal object key has conflicting transforms within one frame");
-    if (!mrtWritable && !priorPending && motionCopies.has(this) && !item.morphTargets?.length && !item.instanceTransforms?.length
-      && !item.skinning && !snapshotPositionHook(item)) {
-      // A plain rigid draw has no history but its model matrix. A key without a pending pose is one of these.
-      this.pendingModels.set(key, model);
-      if (item.previousModelMatrix) this.pendingPreviousModels.set(key, baseline);
-      this.countItem(model, baseline);
-      return this.motionCopy(item, key, model, baseline ?? model, item.writesReactive ? 1 : 0, false);
+    if (pending && !sameMatrix(pending.model, model)) throw new RangeError("A temporal object key has conflicting transforms within one frame");
+    if (!mrtWritable && !pending && motionCopies.has(this) && !item.morphTargets?.length && !item.skinning && !snapshotPositionHook(item)) {
+      const entry = prior === first ? second : first;
+      if (!item.instanceTransforms?.length) {
+        // A plain rigid draw has no history but its model matrix.
+        this.store(entry, model, RIGID_POSE, baseline);
+        return this.motionCopy(item, key, model, baseline ?? model, item.writesReactive ? 1 : 0, false);
+      }
+      if (!item.previousInstanceTransforms) {
+        const pose = recycledInstances(item.instanceTransforms, prior?.pose), before = prior?.pose.instances;
+        this.store(entry, model, pose, baseline);
+        // A changed instance count has no per-instance correspondence.
+        const known = before?.length === pose.instances!.length;
+        const copy = this.motionCopy(item, key, model, baseline ?? model, 1, !known && baseline !== undefined), context = copy[velocityContext];
+        context.previousInstanceTransforms = known ? before : pose.instances;
+        context.instancesUnchanged = !known || before === pose.instances;
+        return copy;
+      }
     }
     const positionHook = snapshotPositionHook(item);
     const pose: PoseState = {
       ...(positionHook ? { positionHook } : {}),
       ...(item.morphTargets?.length && item.morphWeights ? { morph: finiteArray(item.morphWeights, "morph weights") } : {}),
-      ...(item.instanceTransforms?.length ? !mrtWritable && !priorPending && motionCopies.has(this)
-        ? recycledInstances(item.instanceTransforms, this.framePreviousPoses.get(key))
-        : { instances: instanceArray(item.instanceTransforms, this.framePreviousPoses.get(key)?.instances) } : {}),
+      ...(item.instanceTransforms?.length ? !mrtWritable && !pending && motionCopies.has(this)
+        ? recycledInstances(item.instanceTransforms, prior?.pose)
+        : { instances: instanceArray(item.instanceTransforms, prior?.pose.instances) } : {}),
       ...(item.skinning?.matrices.length ? { joints: finiteArray(item.skinning.matrices, "joint matrices") } : {})
     };
-    const priorPose = this.pendingPoses.get(key) ?? (priorPending ? RIGID_POSE : undefined);
-    if (priorPose && (!sameOptional(priorPose.morph, pose.morph) || !sameOptional(priorPose.instances, pose.instances)
-      || !sameOptional(priorPose.joints, pose.joints))) {
-      throw new RangeError("A temporal object key has conflicting deformation or instance state within one frame");
-    }
-    if (priorPending) {
-      const priorBaseline = this.pendingPreviousModels.has(key) ? this.pendingPreviousModels.get(key) : last;
-      if ((priorBaseline === undefined) !== (baseline === undefined)
-        || (priorBaseline !== undefined && baseline !== undefined && !sameMatrix(priorBaseline, baseline))) {
-        throw new RangeError("A temporal object key has conflicting previous transforms within one frame");
+    if (pending) {
+      if (!sameOptional(pending.pose.morph, pose.morph) || !sameOptional(pending.pose.instances, pose.instances) || !sameOptional(pending.pose.joints, pose.joints)) {
+        throw new RangeError("A temporal object key has conflicting deformation or instance state within one frame");
       }
-    } else {
-      this.pendingModels.set(key, model);
-      this.pendingPoses.set(key, pose);
-      // Preserve history availability separately from the model fallback: it
-      // affects coverage even when an explicit previous transform equals it.
-      this.pendingPreviousModels.set(key, baseline);
-      this.countItem(model, baseline);
-    }
+      if (!sameOptional(pending.previousModel, baseline)) throw new RangeError("A temporal object key has conflicting previous transforms within one frame");
+    } else this.store(prior === first ? second : first, model, pose, baseline);
     // The MRT program reprojects the previous pose: previous bone palette
     // (palette cache), previous morph weights and previous instance matrices
     // (this history). Without an MRT the separate camera-velocity path cannot
     // represent deformation, so those pixels stay reactive.
-    const prior = this.framePreviousPoses.get(key);
+    const previousPose = prior?.pose;
     let previousMorph: Float32Array | undefined;
     let previousInstances: Float32Array | undefined;
     let poseUnavailable = false;
     if (pose.morph) {
       const supplied = item.previousMorphWeights ? finiteArray(item.previousMorphWeights, "previous morph weights") : undefined;
-      const history = prior?.morph?.length === pose.morph.length ? prior.morph : undefined;
+      const history = previousPose?.morph?.length === pose.morph.length ? previousPose.morph : undefined;
       previousMorph = supplied ?? history ?? pose.morph;
       poseUnavailable ||= supplied === undefined && history === undefined && baseline !== undefined;
     }
     if (pose.instances) {
       const supplied = item.previousInstanceTransforms?.length === pose.instances.length
         ? finiteArray(item.previousInstanceTransforms, "previous instance transforms") : undefined;
-      const history = prior?.instances?.length === pose.instances.length ? prior.instances : undefined;
+      const history = previousPose?.instances?.length === pose.instances.length ? previousPose.instances : undefined;
       previousInstances = supplied ?? history ?? pose.instances;
       // A changed instance count has no per-instance correspondence.
       poseUnavailable ||= supplied === undefined && history === undefined && baseline !== undefined;
@@ -347,7 +367,7 @@ export class VelocityHistory implements TemporalHistoryLike {
     // their own program (the MRT program reads the previous palette texture).
     let previousJoints: Float32Array | undefined;
     if (pose.joints) {
-      const history = prior?.joints?.length === pose.joints.length ? prior.joints : undefined;
+      const history = previousPose?.joints?.length === pose.joints.length ? previousPose.joints : undefined;
       previousJoints = history ?? pose.joints;
       poseUnavailable ||= history === undefined && item.previousJointTexture === undefined && baseline !== undefined;
     }
@@ -358,7 +378,7 @@ export class VelocityHistory implements TemporalHistoryLike {
     if (!mrtWritable && motionCopies.has(this)) {
       const copy = this.motionCopy(item, key, model, baseline ?? model, reactive, poseUnavailable), context = copy[velocityContext];
       context.positionHook = positionHook;
-      context.previousPositionHook = positionHook && (prior?.positionHook ?? positionHook);
+      context.previousPositionHook = positionHook && (previousPose?.positionHook ?? positionHook);
       context.previousMorphWeights = previousMorph;
       context.previousInstanceTransforms = previousInstances;
       context.instancesUnchanged = previousInstances !== undefined && previousInstances === pose.instances;
@@ -379,7 +399,7 @@ export class VelocityHistory implements TemporalHistoryLike {
       [velocityContext]: {
         matrices: this.prepared, objectKey: key, model, previousModel: baseline ?? model, reactive, owner: this, mrtWritable,
         poseUnavailable,
-        ...(positionHook ? { positionHook, previousPositionHook: prior?.positionHook ?? positionHook } : {}),
+        ...(positionHook ? { positionHook, previousPositionHook: previousPose?.positionHook ?? positionHook } : {}),
         ...(previousMorph ? { previousMorphWeights: previousMorph } : {}),
         ...(previousInstances ? { previousInstanceTransforms: previousInstances, instancesUnchanged: previousInstances === pose.instances } : {}),
         ...(previousJoints ? { previousJointMatrices: previousJoints } : {})
@@ -401,7 +421,11 @@ export class VelocityHistory implements TemporalHistoryLike {
     return copy;
   }
 
-  private countItem(model: Float32Array, baseline: Float32Array | undefined): void {
+  private store(entry: ObjectFrame, model: Float32Array, pose: PoseState, baseline: Float32Array | undefined): void {
+    entry.frame = this.frameNumber;
+    entry.model = model;
+    entry.pose = pose;
+    entry.previousModel = baseline;
     const moving = !baseline || !sameMatrix(baseline, model);
     const counts = this.currentCoverage;
     counts.items += 1;
@@ -420,10 +444,8 @@ export class VelocityHistory implements TemporalHistoryLike {
     this.beforeCommit = { viewProjection: this.previousViewProjection, projection: this.previousProjection, committedFrame: this.committedFrame };
     this.previousViewProjection = new Float32Array(this.prepared.unjittered);
     this.previousProjection = this.preparedProjection ? new Float32Array(this.preparedProjection) : undefined;
-    // The same maps, not copies: passes of this frame prepared after the commit still count for the next one, and the next
-    // `prepare` starts new ones.
-    this.previousModels = this.pendingModels;
-    this.previousPoses = this.pendingPoses;
+    // Passes of this frame prepared after the commit still count for the next one: they carry the same number.
+    this.committedNumber = this.frameNumber;
     this.committedFrame = frameId;
     this.frame += 1;
   }
@@ -437,9 +459,7 @@ export class VelocityHistory implements TemporalHistoryLike {
     if (!before || this.committedFrame === undefined || this.committedFrame !== this.activeFrame) return false;
     this.previousViewProjection = before.viewProjection;
     this.previousProjection = before.projection;
-    // `prepare` kept the maps that were current before the commit replaced them.
-    this.previousModels = this.framePreviousModels;
-    this.previousPoses = this.framePreviousPoses;
+    this.committedNumber = this.previousNumber;
     this.committedFrame = before.committedFrame;
     this.activeFrame = undefined;
     this.prepared = undefined;
@@ -450,11 +470,6 @@ export class VelocityHistory implements TemporalHistoryLike {
   }
   cancel(frameId: TemporalFrameId | undefined = this.activeFrame): boolean {
     if (frameId === undefined || frameId !== this.activeFrame || frameId === this.committedFrame) return false;
-    this.framePreviousModels = new Map();
-    this.framePreviousPoses = new Map();
-    this.pendingModels.clear();
-    this.pendingPoses.clear();
-    this.pendingPreviousModels.clear();
     this.activeFrame = undefined;
     this.prepared = undefined;
     this.preparedProjection = undefined;
@@ -467,13 +482,8 @@ export class VelocityHistory implements TemporalHistoryLike {
     this.previousViewProjection = undefined;
     this.previousProjection = undefined;
     this.preparedProjection = undefined;
-    this.previousModels.clear();
-    this.framePreviousModels.clear();
-    this.pendingModels.clear();
-    this.previousPoses.clear();
-    this.framePreviousPoses.clear();
-    this.pendingPoses.clear();
-    this.pendingPreviousModels.clear();
+    this.objects.clear();
+    this.committedNumber = this.previousNumber = 0;
     this.activeFrame = undefined;
     this.committedFrame = undefined;
     this.prepared = undefined;

@@ -192,8 +192,8 @@ interface TemporalItemSnapshot {
   key: TemporalIdentity;
   geometry: RenderItem["geometry"];
   material: RenderItem["material"];
-  /** Copies of the item's own matrices and weight lists, each behind its length (-1: none): `numbers[start..end)`. */
-  numbers: Float64Array;
+  /** Copies of the item's matrices and weight lists as the GPU reads them, each behind its length (-1: none): `numbers[start..end)`. */
+  numbers: Float32Array;
   start: number;
   end: number;
   /** Static instance matrices, by array. */
@@ -220,7 +220,7 @@ function snapshotItems(items: readonly RenderItem[], spare?: TemporalItemSnapsho
     size += 9 + loose(item.instanceTransforms) + loose(item.previousInstanceTransforms) + (item.skinning?.matrices.length ?? 0) + (item.modelMatrix?.length ?? 0) + (item.geometryMatrix?.length ?? 0) + (item.modelViewProjectionMatrix?.length ?? 0)
       + (item.previousModelMatrix?.length ?? 0) + (item.morphWeights?.length ?? 0) + (item.previousMorphWeights?.length ?? 0);
   }
-  const used = spare?.[0]?.numbers, numbers = used && used.length >= size ? used : new Float64Array(Math.ceil(size * 1.25));
+  const used = spare?.[0]?.numbers, numbers = used && used.length >= size ? used : new Float32Array(Math.ceil(size * 1.25));
   const snapshots = spare ?? [];
   snapshots.length = Math.min(snapshots.length, items.length);
   let end = 0;

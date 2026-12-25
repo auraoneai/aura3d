@@ -221,7 +221,8 @@ export function resolveWebGPUMotionBlur(
   const decode = resolveWebGPUDepthDecode(camera);
   const inverse = invertColumnMajor4(temporal.unjittered);
   if (!inverse) throw new RenderDeviceError("Motion blur needs an invertible view-projection", "TEMPORAL_INVALID_MATRIX");
-  const reprojection = multiply(Array.from({ length: 16 }, (_, i) => temporal.previous[i]!), inverse);
+  // Read once: a history's matrices are copied at every access.
+  const reprojection = multiply(Array.from(temporal.previous), inverse);
   if (!reprojection.every(Number.isFinite)) throw new RenderDeviceError("Motion blur reprojection is not finite", "TEMPORAL_INVALID_MATRIX");
   const samples = Math.round(clamp(finiteOr(mb.samples, 12), 1, 16));
   const tileSize = Math.round(clamp(finiteOr(mb.tileSize, 16), 4, 32));
