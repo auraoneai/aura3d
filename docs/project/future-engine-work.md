@@ -10,14 +10,18 @@ All numbers: one Apple M6 Mac, uncapped frame time, medians of alternating runs.
 
 ## Speed
 
-Motion blur and worker rendering are closed at their measured limits (2026-12-24); reopen one only with a new idea.
+Motion blur, Iron Crown and worker rendering are closed at their measured limits (2026-12-24); reopen one only with a new idea.
 
 - **Motion blur: closed.** It adds about 3% per drawn frame in Heatsink and its port on WebGPU, under the 5% goal, and 4 to 7% in Roadster Rush,
   where the page's main thread is the limit. On WebGL2 it added about 18% there in the last standard run. It stays off in the games.
-- **Iron Crown draws about 4% fewer frames on 6.6.1 than on 6.6.0** (46.8 against 48.7 a second on WebGPU, ten alternating pairs). The cause is
-  not known. In the same test Slingshot Siege and Ramayan drew 4% more, Heatsink 11% and Drift and Deliver 20%.
+- **Iron Crown: closed, the engine did not get slower.** In normal play 6.6.1 drew 48.6 frames a second and 6.6.0 49.5 (0.98, WebGPU, ten
+  alternating rounds; an earlier run gave 0.96). The game draws only when a 1/60 s step is due, so in the uncapped test browser a frame that ends
+  early waits for the next step. With a test switch that draws on every turn, 6.6.1 reached 94.8 a second and 6.6.0 69.3 (1.37, six rounds).
+  A change that leaves the reflection-guide attachments out of draws that do not write them did not help in normal play (48.4), so it is not
+  merged; it is on the branch `webgpu-guide-omit`. In the earlier 6.6.1 against 6.6.0 test Slingshot Siege and Ramayan drew 4% more, Heatsink 11%
+  and Drift and Deliver 20%.
 - **Worker rendering: closed as opt-in.** In 6.6.1 it is the 6.6.0 worker. A finished change that starts the next frame at once is on the branch
-  `worker-pacing` (d5da7276c2): Aura Diamond 0.975, Bellkeeper's Walk 0.98 and Ramayan 0.976 of the page's frames, four rounds each. Before it is
+  `worker-pacing` (first commit d5da7276c2; the last commit there is unverified): Aura Diamond 0.975, Bellkeeper's Walk 0.98 and Ramayan 0.976 of the page's frames, four rounds each. Before it is
   merged, compare page and worker pictures in the eight games not yet compared. Two games stay below 0.97: Lamplight Line 0.95, whose worker thread
   is about 99% busy, and Bunker Zero 0.93, whose blurred HUD panels are drawn again on every page repaint (1.01 with the HUD hidden).
 
