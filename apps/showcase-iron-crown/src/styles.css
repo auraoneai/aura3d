@@ -14,8 +14,7 @@
   --fh-green: #5cff9d;
   --fh-ink: var(--a3g-fg, #fff6e8);
   --fh-dim: var(--a3g-fg-dim, #d9c9a8);
-  /* The theme's 0.78 plate as it looked over the blurred hall, but dense enough to need no blur. */
-  --fh-plate-bg: rgba(27, 14, 10, 0.92);
+  --fh-plate-bg: var(--a3g-bg, rgba(20, 8, 4, 0.78));
   --fh-plate-edge: var(--a3g-edge, rgba(217, 164, 65, 0.58));
   --fh-radius: var(--a3g-radius, 4px);
 }
@@ -34,12 +33,10 @@
   max-width: 1380px;
   margin: 0 auto;
 }
-/* The bar, plates, clock and footer stay on screen during play and have no backdrop-filter: the GPU would blur the picture
-   behind each panel again on every refresh. */
-.aura3d-top-bar { backdrop-filter: none; }
 .fh-plate {
   min-width: 0;
   padding: 8px 12px 9px;
+  backdrop-filter: blur(8px);
 }
 .fh-plate-p2 { text-align: right; }
 
@@ -213,6 +210,7 @@
   border: 1px solid var(--fh-plate-edge);
   background: radial-gradient(120% 130% at 50% 0%, rgba(44, 26, 18, 0.92), var(--fh-plate-bg));
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(8px);
 }
 .fh-timer {
   font-family: var(--font-metric, "DIN Pro", "DIN Pro Fallback", sans-serif);
@@ -338,8 +336,9 @@
   gap: 12px;
   padding: 6px 14px;
   border-radius: 10px;
-  background: rgba(8, 10, 16, 0.85);
+  background: rgba(8, 10, 16, 0.82);
   border: 1px solid rgba(255, 215, 106, 0.24);
+  backdrop-filter: blur(8px);
   font-size: 12px;
   line-height: 1.35;
   color: #c5cee6;
