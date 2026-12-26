@@ -1,5 +1,6 @@
-import { camera, createAuraApp, game, group, instances, looks, material, primitives, scene, sky, type AuraTransformSpec } from "@aura3d/engine";
+import { camera, createAuraApp, game, group, instances, looks, material, model, scene, sky, type AuraTransformSpec } from "@aura3d/engine";
 import { cloudSea, courier, danger, hoop, ice, island, lemon, millSites, orb, sentinel } from "./art";
+import { assets } from "./aura-assets";
 import type { State } from "./sim";
 
 const skies = [
@@ -20,7 +21,7 @@ function rain(x: number, t: number): AuraTransformSpec[] {
 const maxShots = 6;
 export function buildWorld(initial: State) {
   const world = scene()
-    .add(looks.preset("outdoor-day", { exposureEv: -0.55 }))
+    .add(looks.preset("outdoor-day", { exposureEv: -0.55, hdri: assets.autumnFieldPuresky1k }))
     .add(sky.gradient({ ...skies[0]!, ...skyProfile, captureEnvironment: false }))
     .camera(camera.perspective({ position: [2.65, 5.2, 9.6], target: [2.65, 1.2, 0], fov: 50 }))
     .add(courier())
@@ -38,7 +39,7 @@ export function buildWorld(initial: State) {
   initial.shards.forEach((_, i) => {
     const id = "spark-" + i;
     world.add(group(id, [
-      primitives.box({ size: [0.375, 0.375, 0.375], material: lemon, rotation: [0.61, 0, Math.PI / 4] }),
+      model(assets.kitewakeShard, { targetMaxDimension: 0.64 }),
       hoop([0, 0, 0], 0.386, 0.024, lemon).rotate(0.34, 0, 0)
     ]).runtime(game.runtimeNode(id)));
   });

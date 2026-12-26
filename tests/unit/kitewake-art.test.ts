@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import type { AuraApp } from "@aura3d/engine";
 import { assetManifestLike, auditArtDirection, snapshotForAudit } from "@aura3d/engine/game/art";
@@ -8,7 +9,7 @@ import { writeArtDirectionAudit } from "../../tools/game-checks/lib/art-directio
 
 it("audits the procedural sky route with the mounted lighting preset", () => {
   const scene = buildWorld(createState()).toJSON();
-  const snapshot = snapshotForAudit({ scene } as unknown as AuraApp, assetManifestLike({ assets: [] }));
+  const snapshot = snapshotForAudit({ scene } as unknown as AuraApp, assetManifestLike(JSON.parse(readFileSync("apps/showcase-kitewake/aura.assets.json", "utf8"))));
   const violations = auditArtDirection(direction, snapshot);
   writeArtDirectionAudit("apps/showcase-kitewake/art/direction.ts", { direction, snapshot, violations });
   expect(violations).toEqual([]);

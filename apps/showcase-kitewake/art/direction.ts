@@ -17,7 +17,7 @@ export default defineArtDirection({
     practicals: 0, environment: { preset: "outdoor-day", background: "sky" }, exposureEV: -0.55
   },
   framing: { rig: "follow2d", subjectHeightFraction: [0.035, 0.22], fovDeg: [50, 50], mobile: "both" },
-  assets: [],
+  assets: [{ role: "prop", assetKey: "kitewakeShard", maxTriangles: 12, textureSet: "BC", maxTextureSize: 512 }],
   vfx: [
     { event: "storm", kind: "slanted rain" }, { event: "flare", kind: "gold projectile" },
     { event: "unlock", kind: "mint lantern" }, { event: "expose", kind: "mint core" },

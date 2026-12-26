@@ -1,7 +1,7 @@
 {
   "schema": "aura3d.art-direction-audit/1",
   "source": "apps/showcase-kitewake/art/direction.ts",
-  "sourceSha256": "14236ceb5fa584b36ed025a140fb7663d0444c5df45a3d42464b22433f73a6a6",
+  "sourceSha256": "7fbaffd4e9549d4cd32a9558f2ded3cafd432897504e2a862ba5c095e9b14e1f",
   "id": "kitewake",
   "genre": "platformer",
   "signatureEffect": "Windmill sails spin faster in the squall as a folded storm bird exposes its mint core between volleys.",
@@ -32,7 +32,71 @@
       "kind": "hdri",
       "background": true
     },
-    "models": [],
+    "models": [
+      {
+        "assetKey": "kitewakeShard",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "kitewakeShard",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "kitewakeShard",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "kitewakeShard",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "kitewakeShard",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "kitewakeShard",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "kitewakeShard",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "kitewakeShard",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "kitewakeShard",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      }
+    ],
     "materials": [
       {
         "practical": false
@@ -790,42 +854,6 @@
       {
         "emissiveIntensity": 1.3,
         "practical": true
-      },
-      {
-        "emissiveIntensity": 1.3,
-        "practical": true
-      },
-      {
-        "emissiveIntensity": 1.3,
-        "practical": true
-      },
-      {
-        "emissiveIntensity": 1.3,
-        "practical": true
-      },
-      {
-        "emissiveIntensity": 1.3,
-        "practical": true
-      },
-      {
-        "emissiveIntensity": 1.3,
-        "practical": true
-      },
-      {
-        "emissiveIntensity": 1.3,
-        "practical": true
-      },
-      {
-        "emissiveIntensity": 1.3,
-        "practical": true
-      },
-      {
-        "emissiveIntensity": 1.3,
-        "practical": true
-      },
-      {
-        "emissiveIntensity": 1.3,
-        "practical": true
       }
     ],
     "drawCalls": 0
@@ -891,7 +919,15 @@
       ],
       "mobile": "both"
     },
-    "assets": [],
+    "assets": [
+      {
+        "role": "prop",
+        "assetKey": "kitewakeShard",
+        "maxTriangles": 12,
+        "textureSet": "BC",
+        "maxTextureSize": 512
+      }
+    ],
     "vfx": [
       {
         "event": "storm",
