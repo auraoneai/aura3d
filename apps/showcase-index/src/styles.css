@@ -1,1 +1,27 @@
 @import "../../../public/games/editorial.css";
+
+/* Paired features keep the whole play surface clear of text at every width. */
+.featured-games { display: grid; gap: 40px; }
+.featured-games .hero { min-width: 0; gap: 20px; background: none; overflow: visible; }
+.featured-games .hero::after { content: none; }
+.featured-games .hero-frame { grid-area: auto; order: -1; border-radius: var(--radius-lg); }
+.featured-games .hero-frame img { min-height: 0; height: auto; aspect-ratio: 16 / 9; }
+.featured-games .hero-copy {
+  grid-area: auto;
+  padding: 0;
+  gap: 10px;
+  pointer-events: auto;
+  align-self: stretch;
+  grid-template-rows: auto auto 1fr auto;
+}
+.featured-games .lede { color: var(--ink-2); font-size: var(--type-body); }
+.feature-credit { font-size: var(--type-small); color: var(--ink-2); }
+.feature-credit a { color: var(--ink); }
+@media (min-width: 800px) {
+  .featured-games { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+  .featured-games .hero { grid-template-rows: auto 1fr; }
+  .featured-games h2 { font-size: clamp(2rem, 3.2vw, 2.75rem); }
+}
+@media (max-width: 519.98px) {
+  .featured-games .actions { justify-content: center; }
+}

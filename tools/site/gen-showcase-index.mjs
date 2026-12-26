@@ -32,6 +32,7 @@ const playIcon = '<svg class="icon-play" viewBox="0 0 12 12" width="12" height="
 // One capture ships as 720w and 1440w. "sizes" names the slot the layout gives the image (see editorial.css).
 const SIZES = {
   hero: "(min-width: 1360px) 1280px, 100vw",
+  feature: "(min-width: 800px) min(48vw, 628px), 100vw",
   lead: "(min-width: 1000px) min(66vw, 848px), 100vw",
   half: "(min-width: 1000px) min(48vw, 632px), (min-width: 700px) 48vw, 100vw",
   third: "(min-width: 1000px) min(32vw, 416px), (min-width: 700px) 48vw, 100vw",
@@ -178,12 +179,20 @@ const sections = genres.map(({ key, label, games: list }) => {
 </section>`;
 }).join("\n");
 const featured = games.find((g) => g.previewSlug === "top-tennis");
+// The guest feature has its own credits and is outside the source-backed game library.
+const guest = "/apps/showcase-super-dario/";
 const body = `<body>${nav}<main id="main">
-<header class="gallery-intro wrap"><h1>The games</h1><p class="lede">Pick a world, play a round, then open the code that makes it work. All ${games.length} run in your browser.</p></header>
-<section class="hero hero--feature wrap" aria-labelledby="feature-title"><div class="hero-copy">
-  <p class="hero-kicker">Featured game</p><h2 id="feature-title">${esc(featured.title)}</h2><p class="lede">${esc(featured.guide.summary)}</p>
+<header class="gallery-intro wrap"><h1>The games</h1><p class="lede">Play a featured game or explore the library by genre. Every game runs in your browser.</p></header>
+<div class="featured-games wrap">
+<section class="hero hero--feature" aria-labelledby="feature-super-dario"><div class="hero-copy">
+  <p class="hero-kicker">Featured game · Platformer</p><h2 id="feature-super-dario">Super Dario</h2><p class="lede">Cross the aqueduct, recover three stolen cores and bring down Krag Ironjaw’s bridge.</p>
+  <div class="actions"><a class="primary" href="${guest}" data-cta="gallery-play-super-dario">${playIcon}Play Super Dario</a><span class="feature-credit">Fan game by <a href="https://github.com/ChetasLua/super-mario-realism">ChetasLua</a></span></div>
+</div><a class="hero-frame" href="${guest}" tabindex="-1" aria-label="Play Super Dario"><img src="${guest}poster.jpg" alt="Dario at the Sunlit Aqueduct" width="1440" height="810" fetchpriority="high" decoding="async"></a></section>
+<section class="hero hero--feature" aria-labelledby="feature-title"><div class="hero-copy">
+  <p class="hero-kicker">Featured game · Tennis</p><h2 id="feature-title">${esc(featured.title)}</h2><p class="lede">${esc(featured.guide.summary)}</p>
   <div class="actions"><a class="primary" href="${featured.url}" data-cta="gallery-play-featured">${playIcon}Play ${esc(featured.title)}</a><a class="secondary" href="${gameGuidePath(featured)}">Inside the game</a></div>
-</div><a class="hero-frame" href="${featured.url}" tabindex="-1" aria-label="Play ${esc(featured.title)}">${image(featured, "hero", { priority: true })}</a></section>
+</div><a class="hero-frame" href="${featured.url}" tabindex="-1" aria-label="Play ${esc(featured.title)}">${image(featured, "feature", { priority: true })}</a></section>
+</div>
 <div class="library" id="games">
 <nav class="genre-filter" aria-label="Game genres" data-genre-filter><div class="genre-filter-row">${chip("#games", "all", "All", games.length)}${genres.map(({ key, label, games: list }) => chip(`#genre-${key}`, key, label, list.length)).join("")}</div></nav>
 <p class="sr-only" role="status" data-genre-status></p>
