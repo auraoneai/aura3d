@@ -591,6 +591,23 @@
      "detail": "The boat must settle before a cast starts. The fish approaches on its own route, the nibble buffers a held hook, and the reel advances only after a short settle while one jump interrupts the landing.",
      "source": "apps/showcase-tidebound/src/game/sim.ts"
     }
+   },
+  {
+   "appFolder": "showcase-kitewake",
+   "previewSlug": "kitewake",
+   "url": "/apps/showcase-kitewake/",
+   "title": "Kitewake",
+   "seoTitle": "Kitewake — A sky island platformer",
+   "genre": "platformer",
+   "verification": "playable",
+   "evidenceFolder": "kitewake",
+   "text": "Guide a mechanical fox across three chains of floating islands. Catch light shards, fire flares to raise bridges and dodge the storm sentinel.",
+   "guide": {
+    "summary": "Follow the shards to a lantern, then fire a flare to raise the bridge.",
+    "heading": "How do you land on a moving island?",
+    "detail": "Watch the shadow below the fox. Use W and S to line up the landing, then hold Space for a higher jump. The lift carries the fox sideways until takeoff. On wet decks, release the movement keys early to leave room to slide.",
+    "source": "apps/showcase-kitewake/src/sim.ts"
    }
+  }
  ]
 }

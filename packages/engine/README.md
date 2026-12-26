@@ -9,7 +9,7 @@
 
 three.js is a rendering library. Aura3D is the whole engine around the renderer. `@aura3d/engine` ships its own WebGPU and WebGL2 renderer (no `three` dependency) together with a typed, declarative scene API, looks, physics, character animation, game kits and a production video pipeline. `@aura3d/cli` adds typed, licence-checked assets, AI model and motion generation, and a deploy gate. It is built for agent-written browser 3D: Claude Code, Codex and Cursor get `llms.txt`, skills and an MCP server in every new project. Engineers writing it by hand use the same typed API.
 
-[Website](https://auraone.ai/aura3d/) · [Docs](https://github.com/auraoneai/aura3d/blob/main/docs/index.md) · [Play the 36 games](https://auraone.ai/aura3d/apps/showcase-index/) · [Aura3D vs three.js](https://github.com/auraoneai/aura3d/blob/main/docs/aura3d-vs-threejs.md) · [llms.txt](https://github.com/auraoneai/aura3d/blob/main/llms.txt) · [npm](https://www.npmjs.com/package/@aura3d/engine)
+[Website](https://auraone.ai/aura3d/) · [Docs](https://github.com/auraoneai/aura3d/blob/main/docs/index.md) · [Play the games](https://auraone.ai/aura3d/apps/showcase-index/) · [Aura3D vs three.js](https://github.com/auraoneai/aura3d/blob/main/docs/aura3d-vs-threejs.md) · [llms.txt](https://github.com/auraoneai/aura3d/blob/main/llms.txt) · [npm](https://www.npmjs.com/package/@aura3d/engine)
 
 [![three.js r187 bare default (left) and Aura3D WebGPU default (right): same scene, camera, lights, HDRI and GLB](https://auraone.ai/aura3d/previews/hero-split-50-50.webp)](https://auraone.ai/aura3d/)
 

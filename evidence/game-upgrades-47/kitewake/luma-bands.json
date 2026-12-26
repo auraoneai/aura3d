@@ -1,0 +1,5 @@
+{
+  "schema": "aura3d.luma-bands/1",
+  "slug": "kitewake",
+  "default": { "darkFrac": [null, 0.6], "clipFrac": [null, 0.05], "std": [20, null] }
+}

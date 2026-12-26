@@ -1,10 +1,10 @@
 # Game names
 
-The site shows every game marked `live` in the catalog (36 today). The source of truth is `tools/site/games.catalog.json`; `node tools/site/gen-game-inventory.mjs` writes [`game-inventory.json`](game-inventory.json) (`--check` fails when it is stale), and no page may type a game count by hand. Every game supports `?autoplay=1` (the computer plays, shows the results and loops). Final screenshots live in `evidence/<evidenceFolder>/screens/final/`.
+The site shows every game marked `live` in the catalog. The source of truth is `tools/site/games.catalog.json`; `node tools/site/gen-game-inventory.mjs` writes [`game-inventory.json`](game-inventory.json) (`--check` fails when it is stale), and no page may type a game count by hand. Every game supports `?autoplay=1` (the computer plays, shows the results and loops). Final screenshots live in `evidence/<evidenceFolder>/screens/final/`.
 
 No title, page title, meta description, Open Graph or Twitter tag, HUD text, loading screen or index card uses "Aura3D port", "port", "reconstruction" or another game's name. The renamed ports are mapped in `tools/showcase-port-pages/names.json`; `node tools/showcase-port-pages/rename.mjs` applies it (idempotent) and `node tools/showcase-port-pages/sync.mjs` recomposes the app pages. New games add a row to the catalog and to this table.
 
-## The 36 live games
+## Live games
 
 | Public name | App folder | Play URL | Guide page | Genre | Final screens | One-line pitch |
 |---|---|---|---|---|---|---|
@@ -14,6 +14,7 @@ No title, page title, meta description, Open Graph or Twitter tag, HUD text, loa
 | Grid Dispatch | `apps/showcase-teleoperator` | `/apps/showcase-teleoperator/` | `/games/teleoperator/` | Racing | `evidence/teleoperator/screens/final/` | Take the wheel of a San Francisco robotaxi and bring each fare to the right curb. |
 | Iron Crown | `apps/showcase-iron-crown` | `/apps/showcase-iron-crown/` | `/games/iron-crown/` | Action | `evidence/iron-crown/screens/final/` | Step into a best-of-three arena fight. Read the guard, close the gap and spend your meter at the right moment. |
 | Pip's Big Leap | `apps/showcase-pips-big-leap` | `/apps/showcase-pips-big-leap/` | `/games/pips-big-leap/` | Platformer | `evidence/pips-big-leap/screens/final/` | Double-jump, dive and glide across six worlds in search of sun-seeds. |
+| Kitewake | `apps/showcase-kitewake` | `/apps/showcase-kitewake/` | `/games/kitewake/` | Platformer | `evidence/kitewake/screens/final/` | Follow the shards to a lantern, then fire a flare to raise the bridge. |
 | Aura Hoops 3D | `apps/showcase-aura-hoops-3d` | `/apps/showcase-aura-hoops-3d/` | `/games/aura-hoops-3d/` | Sports | `evidence/aura-hoops-3d/screens/final/` | Call for the ball, cross over a defender and release your shot on a street court. |
 | Aura Diamond 3D | `apps/showcase-aura-diamond-3d` | `/apps/showcase-aura-diamond-3d/` | `/games/aura-diamond-3d/` | Sports | `evidence/aura-diamond-3d/screens/final/` | Read the pitch and find the sweet spot. Take a three-inning game from a sandlot to a lunar ballpark. |
 | Aura FC 3D | `apps/showcase-aura-fc-3d` | `/apps/showcase-aura-fc-3d/` | `/games/aura-fc-3d/` | Sports | `evidence/aura-fc-3d/screens/final/` | Play five-a-side from a neighborhood cage to an ice-lit arena. Curl a finisher past the keeper. |

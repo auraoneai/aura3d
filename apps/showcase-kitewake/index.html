@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#102e40" />
+    <link rel="icon" href="data:," />
+    <title>Kitewake — A sky island platformer</title>
+    <meta name="description" content="Guide a mechanical fox across moving islands. Catch light shards, fire flares to raise bridges and dodge the storm sentinel." />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <link rel="canonical" href="https://auraone.ai/aura3d/apps/showcase-kitewake/" />
+    <meta property="og:site_name" content="Aura3D" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Kitewake — A sky island platformer" />
+    <meta property="og:description" content="Guide a mechanical fox across moving islands. Catch light shards, fire flares to raise bridges and dodge the storm sentinel." />
+    <meta property="og:url" content="https://auraone.ai/aura3d/apps/showcase-kitewake/" />
+
+    <meta property="og:image" content="https://auraone.ai/aura3d/previews/social/play/kitewake.jpg?v=d5d200ff2f5d" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta property="og:image:type" content="image/jpeg" /><meta property="og:image:alt" content="Kitewake gameplay captured in Aura3D. Follow the shards to a lantern, then fire a flare to raise the bridge." /><meta name="twitter:image" content="https://auraone.ai/aura3d/previews/social/play/kitewake.jpg?v=d5d200ff2f5d" /><meta name="twitter:image:alt" content="Kitewake gameplay captured in Aura3D. Follow the shards to a lantern, then fire a flare to raise the bridge." /><meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Kitewake — A sky island platformer" />
+    <meta name="twitter:description" content="Guide a mechanical fox across moving islands. Catch light shards, fire flares to raise bridges and dodge the storm sentinel." />
+
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","@id":"https://auraone.ai/aura3d/apps/showcase-kitewake/#game","name":"Kitewake","url":"https://auraone.ai/aura3d/apps/showcase-kitewake/","description":"Guide a mechanical fox across three chains of floating islands. Catch light shards, fire flares to raise bridges and dodge the storm sentinel.","genre":"Platformers and runners","gamePlatform":["Web Browser"],"applicationCategory":"Game","inLanguage":"en","isAccessibleForFree":true,"image":"https://auraone.ai/aura3d/previews/social/play/kitewake.jpg?v=d5d200ff2f5d","publisher":{"@type":"Organization","@id":"https://auraone.ai/aura3d/#organization","name":"Aura3D","url":"https://auraone.ai/aura3d/","parentOrganization":{"@type":"Organization","@id":"https://auraone.ai/#organization","name":"AuraOne, Inc.","url":"https://auraone.ai","sameAs":["https://auraone.ai","https://www.wikidata.org/wiki/Q140935081"]},"sameAs":["https://github.com/auraoneai/aura3d","https://www.npmjs.com/package/@aura3d/engine"]},"softwareVersion":"6.6.2"}</script>
+
+  </head>
+  <body>
+    <main id="app" aria-label="Kitewake game"></main>
+    <nav class="aura3d-top-bar" aria-label="Game controls">
+      <h1>Kitewake</h1>
+      <button id="pause">Pause</button>
+      <button id="auto" aria-pressed="false">Auto</button>
+      <button id="wide" aria-pressed="false">Wide</button>
+      <button id="mute">Mute</button>
+      <button id="restart">Restart</button>
+      <a href="https://aura3d.auraone.ai/">Built with Aura3D</a>
+    </nav>
+    <section id="flight" aria-label="Crossing progress">
+      <svg aria-hidden="true" viewBox="0 0 40 48" width="38" height="46">
+        <path fill="#ff8d50" d="M20 1 39 14 20 36 1 14Z"/><path fill="#ffdb85" d="M20 1v35L1 14Z"/>
+        <path stroke="#fff4d9" stroke-width="2" fill="none" d="M1 14h38M20 36q-1 5-8 5t-8 5"/>
+      </svg>
+      <div><b id="stage"></b><span id="goal" role="status"></span><progress id="progress" aria-label="Island" max="11"></progress></div>
+      <strong id="score" aria-label="Shards"></strong>
+    </section>
+    <aside id="keys">A / D &nbsp; Move &emsp; W / S &nbsp; Far / Near &emsp; Shift &nbsp; Run &emsp; Space &nbsp; Jump &emsp; ↓ &nbsp; Dive &emsp; F &nbsp; Flare</aside>
+    <section id="overlay" hidden>
+      <div>
+        <h2 id="heading"></h2><p id="summary"></p>
+        <button id="resume">Resume</button>
+      </div>
+    </section>
+    <div id="boot-gate" role="status">Kitewake · Catching the wind…</div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

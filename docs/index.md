@@ -42,7 +42,7 @@ Each section below links an area's own index first, then its main pages. Histori
 
 ### Games
 - [Build a browser game](guides/build-a-browser-game.md), [genre kits](agents/genre-kits.md), [game kit](api/game-kit.md), [game feel](api/game-feel.md), [game autoplay](api/game-autoplay.md), [game VFX sheets](api/game-vfx-sheets.md).
-- [Game conversion playbook](workflows/game-conversion-playbook.md), [game portfolio](workflows/game-portfolio-consolidation.md), [the 36 live games](workflows/game-names.md), [lessons learned](agents/lessons-learned.md).
+- [Game conversion playbook](workflows/game-conversion-playbook.md), [game portfolio](workflows/game-portfolio-consolidation.md), [the live games](workflows/game-names.md), [lessons learned](agents/lessons-learned.md).
 
 ### Physics, controls and input
 - [Physics concepts](concepts/physics.md), [physics runtime](physics/runtime.md), [interaction and picking](controls/interaction-and-picking.md), [WebXR device gap checklist](controls/webxr-real-device-gap-checklist.md).

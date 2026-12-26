@@ -1,6 +1,6 @@
 # Why Aura3D
 
-Aura3D is a complete engine for browser games and interactive 3D apps. three.js is a rendering library. A three.js project starts with a renderer and then assembles the rest from addons, third-party libraries and custom code: loaders, environment lighting, shadows, post-processing, controls, physics, the game loop, the HUD, audio, asset handling, licensing and deploy checks. Aura3D ships all of it as one engine and one toolchain, with its own renderer (WebGPU and WebGL2 from the same code, optionally in a worker), a typed declarative scene, an asset pipeline with AI generation built in, and docs and tooling designed for AI coding agents. Thirty-six live games on [aura3d.auraone.ai](https://aura3d.auraone.ai/apps/showcase-index/) are built on it.
+Aura3D is a complete engine for browser games and interactive 3D apps. three.js is a rendering library. A three.js project starts with a renderer and then assembles the rest from addons, third-party libraries and custom code: loaders, environment lighting, shadows, post-processing, controls, physics, the game loop, the HUD, audio, asset handling, licensing and deploy checks. Aura3D ships all of it as one engine and one toolchain, with its own renderer (WebGPU and WebGL2 from the same code, optionally in a worker), a typed declarative scene, an asset pipeline with AI generation built in, and docs and tooling designed for AI coding agents. The live games on [aura3d.auraone.ai](https://aura3d.auraone.ai/apps/showcase-index/) are built on it.
 
 `@aura3d/engine` is a standalone engine: it has no `three` dependency and renders through its own `@aura3d/rendering` package. Every row below names its source. Per-capability status with code paths: [`comparisons/aura3d-capability-audit.md`](comparisons/aura3d-capability-audit.md).
 
@@ -64,7 +64,7 @@ It loads a GLB, lights it with an HDRI studio look, casts a shadow, frames the c
 | Deploy gate | `check-deploy --dist dist` fails on missing hashed assets, stray files and asset errors; `--browser` loads every route in headless Chromium and fails on failed requests and console errors; `--release` adds licence and quality gates | Not included | `packages/aura3d-cli/src/index.ts` (check-deploy) |
 | Starting a project | 26 `create-aura3d` templates, each with route-health and screenshot tests | Generic Vite templates | `packages/create-aura3d/templates/` |
 | Animation and video | `AnimationController`, motion matching, the `animation-studio` template and `aura3d animation scene`: prompt to validated episode, real-GPU 16:9 and 9:16 renders, editorial compositing, audio mix, QC and thumbnails | Not included | [`animation-studio/README.md`](animation-studio/README.md) |
-| Proof it ships | 36 live games, real-GPU QA'd | n/a | [`workflows/game-names.md`](workflows/game-names.md) |
+| Proof it ships | Live games with GPU checks | n/a | [`workflows/game-names.md`](workflows/game-names.md) |
 
 ## Measured: less code, fewer APIs
 

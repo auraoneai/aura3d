@@ -177,7 +177,9 @@ function normalizeHead(html, route) {
   if (title !== pageTitle) html = html.replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`);
   const canonical = `${ORIGIN}${route.url}`;
   const existingDesc = html.match(/<meta\s+name=["']description["']\s+content=["']([^"']*)["']/i)?.[1];
-  const description = fullDescription(existingDesc ? existingDesc : (route.fallbackDescription ?? route.ld.description ?? title), route);
+  // The gallery count comes from the catalog, even when an older description exists.
+  const description = route.ldType === "CollectionPage" ? route.ld.description
+    : fullDescription(existingDesc || route.fallbackDescription || route.ld.description || title, route);
   let ld = { ...route.ld };
   if (!ld.description) ld.description = description;
   if (!ld.image) ld.image = route.image;

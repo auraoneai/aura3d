@@ -90,7 +90,8 @@ const showcaseRoutes = [
   "showcase-bank-shot",
   "showcase-patrol-wing",
   "showcase-blockfall-reactor",
-  "showcase-tidebound"
+  "showcase-tidebound",
+  "showcase-kitewake"
 ];
 
 const retiredPrototypeRoutes = [

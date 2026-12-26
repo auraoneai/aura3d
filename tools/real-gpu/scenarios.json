@@ -1,4 +1,6 @@
 {
+  "kitewake": { "path": "/apps/showcase-kitewake/", "query": "?autoplay=1", "settleMs": 5000, "steps": [
+    { "shot": "sunbreak" }, { "burst": { "count": 25, "everyMs": 3000, "label": "crossings" } } ] },
   "tidebound": { "path": "/apps/showcase-tidebound/", "query": "?seed=42&autoplay=1", "settleMs": 8000, "steps": [
     { "shot": "harbor" }, { "burst": { "count": 8, "everyMs": 500, "label": "autoplay" } } ] },
   "top-tennis": { "path": "/apps/showcase-top-tennis/", "settleMs": 8000, "steps": [

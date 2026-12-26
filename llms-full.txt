@@ -14,10 +14,10 @@ Aura3D is a TypeScript 3D engine for browser games and apps: lighting, physics, 
 - Website: https://auraone.ai/aura3d
 - Current release: Aura3D 6.6.2 (from the repo manifest; release history in CHANGELOG.md)
 - Docs: https://auraone.ai/aura3d/docs/api
-- Showcase gallery: https://auraone.ai/aura3d/apps/showcase-index/ (36 playable games; add `?autoplay=1` to any game URL and the computer plays it)
+- Showcase gallery: https://auraone.ai/aura3d/apps/showcase-index/ (37 playable games; add `?autoplay=1` to any game URL and the computer plays it)
 - Sitemap: https://auraone.ai/aura3d/sitemap.xml
 - Crawl policy: https://auraone.ai/aura3d/robots.txt (public content allow-all; build internals and source maps disallowed)
-- Last updated: 2026-12-23
+- Last updated: 2026-12-26
 
 ## Pages
 
@@ -105,10 +105,11 @@ Aura3D is a TypeScript 3D engine for browser games and apps: lighting, physics, 
 - [Patrol Wing | Making the Aura3D game](https://auraone.ai/aura3d/games/patrol-wing/): Hold the ring line, then flare onto the pad. A free racing and driving browser game built with Aura3D: play it, then read how it works.
 - [Blockfall Reactor | Making the Aura3D game](https://auraone.ai/aura3d/games/blockfall-reactor/): Clear four rows at once to discharge the core. A free arcade and exploration browser game built with Aura3D: play it, then read how it works.
 - [Tidebound: Echo Lagoon | Making the Aura3D game](https://auraone.ai/aura3d/games/tidebound/): Board the skiff, find the lagoon, and hold through the nibble to land your first echo. A free arcade and exploration browser game built with Aura3D.
+- [Kitewake | Making the Aura3D game](https://auraone.ai/aura3d/games/kitewake/): Follow the shards to a lantern, then fire a flare to raise the bridge. A platformers and runners game built with Aura3D: play free and read how it works.
 
 ### Playable games and interactive examples
 
-- [Browser games built with Aura3D](https://auraone.ai/aura3d/apps/showcase-index/): Play 36 browser games built with Aura3D. Explore five genres, inspect the source behind each game, and build your own with a TypeScript starter.
+- [Browser games built with Aura3D](https://auraone.ai/aura3d/apps/showcase-index/): Play 37 browser games built with Aura3D. Explore five genres, inspect the source behind each game, and build your own with a TypeScript starter.
 - [Directing Stage — Aura3D 6.6.2 Live WebGPU World](https://auraone.ai/aura3d/apps/directing-stage/): Direct a live 60 FPS WebGPU highland gorge in real time — toggle Low Sun and Lantern twilight, Clear and Rain puddles, Still and Gust wind, cinematic…
 - [Ember Courier — Play the Relay Run | Aura3D](https://auraone.ai/aura3d/apps/ember-courier/): Pilot an armored courier across a floodlit industrial relay deck. Dash through three signal gates in this playable third-person Aura3D game.
 - [Vesper GT — Aura3D Automotive Studio](https://auraone.ai/aura3d/apps/vesper-gt/): Orbit the Vesper GT, an original grand touring coupe in gloss oxblood. Inspect its front wheel, change the studio light and download the model or explore…
@@ -149,6 +150,7 @@ Aura3D is a TypeScript 3D engine for browser games and apps: lighting, physics, 
 - [Patrol Wing — Dieselpunk Patrol Flights | Aura3D](https://auraone.ai/aura3d/apps/showcase-patrol-wing/): Aura3D Patrol Wing showcase: authored arcade flight over an island arena, ordered ring gates, drone dogfights, and a non-scoring ghost replay.
 - [Blockfall Reactor — Falling-Block Puzzle | Aura3D](https://auraone.ai/aura3d/apps/showcase-blockfall-reactor/): Aura3D Blockfall Reactor showcase, a deterministic falling-block puzzle game with hold, line clears, and runtime-node visuals.
 - [Tidebound: Echo Lagoon — Aura3D Fishing Game](https://auraone.ai/aura3d/apps/showcase-tidebound/): Pilot a survey skiff through a mangrove channel, cast into the echo lagoon, land luminous specimens, and upgrade your tackle.
+- [Kitewake — A sky island platformer](https://auraone.ai/aura3d/apps/showcase-kitewake/): Guide a mechanical fox across moving islands. Catch light shards, fire flares to raise bridges and dodge the storm sentinel.
 
 <!-- agent-guide: everything below this marker is the long-form agent guide; gen-seo.mjs preserves it verbatim -->
 # Aura3D reference for agents
