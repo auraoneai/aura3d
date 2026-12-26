@@ -131,6 +131,8 @@ function injectDrawer(filePath, drawerHtml) {
 
 let enriched = 0;
 for (const g of catalog.games) {
+  // The guest build credits the original author and has its own controls and guide.
+  if (g.appFolder === "showcase-super-dario") continue;
   const rel = g.url.replace(/^\//, "");
   const distFile = join(distDir, rel, "index.html");
   if (injectDrawer(distFile, buildGameDrawer(g))) enriched += 1;

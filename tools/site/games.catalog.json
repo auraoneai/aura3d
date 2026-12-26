@@ -9,6 +9,23 @@
  },
  "games": [
   {
+   "appFolder": "showcase-super-dario",
+   "previewSlug": "super-dario",
+   "url": "/apps/showcase-super-dario/",
+   "title": "Super Dario",
+   "seoTitle": "Super Dario — The Crown Conduit",
+   "genre": "platformer",
+   "verification": "playable",
+   "evidenceFolder": "super-dario",
+   "text": "Explore a sunlit aqueduct, a rain-soaked viaduct and an obsidian foundry in this unofficial fan game by ChetasLua, adapted for Aura3D.",
+   "guide": {
+    "summary": "Cross the aqueduct, recover three stolen cores and bring down Krag Ironjaw’s bridge.",
+    "heading": "How do you cross the viaduct?",
+    "detail": "Move into the scene with W to reach the freight lift. Wet stone takes longer to stop on, so release the movement key early. Ride the lift up, jump and hold S to land back on the main path.",
+    "source": "marketing/scripts/stage-featured-game.mjs"
+   }
+  },
+  {
    "appFolder": "showcase-top-tennis",
    "previewSlug": "top-tennis",
    "url": "/apps/showcase-top-tennis/",
@@ -591,23 +608,6 @@
      "detail": "The boat must settle before a cast starts. The fish approaches on its own route, the nibble buffers a held hook, and the reel advances only after a short settle while one jump interrupts the landing.",
      "source": "apps/showcase-tidebound/src/game/sim.ts"
     }
-   },
-  {
-   "appFolder": "showcase-kitewake",
-   "previewSlug": "kitewake",
-   "url": "/apps/showcase-kitewake/",
-   "title": "Kitewake",
-   "seoTitle": "Kitewake — A sky island platformer",
-   "genre": "platformer",
-   "verification": "playable",
-   "evidenceFolder": "kitewake",
-   "text": "Guide a mechanical fox across three chains of floating islands. Catch light shards, fire flares to raise bridges and dodge the storm sentinel.",
-   "guide": {
-    "summary": "Follow the shards to a lantern, then fire a flare to raise the bridge.",
-    "heading": "How do you land on a moving island?",
-    "detail": "Watch the shadow below the fox. Use W and S to line up the landing, then hold Space for a higher jump. The lift carries the fox sideways until takeoff. On wet decks, release the movement keys early to leave room to slide.",
-    "source": "apps/showcase-kitewake/src/sim.ts"
    }
-  }
  ]
 }

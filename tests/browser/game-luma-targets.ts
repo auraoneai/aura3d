@@ -110,7 +110,7 @@ export const EXTRA_VARIANT_PARAMS: Readonly<Record<string, readonly string[]>> =
   "bank-shot": ["autoplay"],
   "patrol-wing": ["autoplay"],
   "blockfall-reactor": ["autoplay"],
-  kitewake: ["autoplay"],
+  "super-dario": [],
   tidebound: ["autoplay"]
 };
 
@@ -246,7 +246,7 @@ const GU47_DRAFTS: readonly Draft[] = [
   t("patrol-wing", "default", "/apps/showcase-patrol-wing/?autoplay=1"),
   t("blockfall-reactor", "default", "/apps/showcase-blockfall-reactor/?autoplay=1"),
   t("tidebound", "default", "/apps/showcase-tidebound/?autoplay=1&seed=441958622"),
-  t("kitewake", "default", "/apps/showcase-kitewake/?autoplay=1")
+  t("super-dario", "default", "/apps/showcase-super-dario/")
 ];
 
 /** First run group of the GU47 rows: the pre-GU47 targets keep `@g1`..`@g8` exactly as on 4.6.0. */

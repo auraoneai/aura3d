@@ -18,6 +18,23 @@
   },
   "games": [
     {
+      "slug": "super-dario",
+      "appFolder": "showcase-super-dario",
+      "title": "Super Dario",
+      "url": "/apps/showcase-super-dario/",
+      "kind": "game",
+      "genre": "platformer",
+      "status": "live",
+      "verification": "playable",
+      "evidenceFolder": "evidence/super-dario",
+      "screens": {
+        "set": "final",
+        "dir": "evidence/super-dario/screens/final",
+        "card": "card@2x.jpg",
+        "frameCount": 2
+      }
+    },
+    {
       "slug": "top-tennis",
       "appFolder": "showcase-top-tennis",
       "title": "Aura Slam 3D",
@@ -627,23 +644,6 @@
         "dir": "evidence/tidebound/screens/final",
         "card": "card-tidebound.png",
         "frameCount": 20
-      }
-    },
-    {
-      "slug": "kitewake",
-      "appFolder": "showcase-kitewake",
-      "title": "Kitewake",
-      "url": "/apps/showcase-kitewake/",
-      "kind": "game",
-      "genre": "platformer",
-      "status": "live",
-      "verification": "playable",
-      "evidenceFolder": "evidence/kitewake",
-      "screens": {
-        "set": "final",
-        "dir": "evidence/kitewake/screens/final",
-        "card": "card@2x.png",
-        "frameCount": 7
       }
     }
   ]

@@ -170,7 +170,7 @@
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/showcase-index/</loc>
-    <lastmod>2026-12-25</lastmod>
+    <lastmod>2026-12-26</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/directing-stage/</loc>
@@ -187,6 +187,14 @@
   <url>
     <loc>https://auraone.ai/aura3d/apps/relay-workcell/</loc>
     <lastmod>2026-12-25</lastmod>
+  </url>
+  <url>
+    <loc>https://auraone.ai/aura3d/apps/showcase-super-dario/</loc>
+    <lastmod>2026-12-26</lastmod>
+  </url>
+  <url>
+    <loc>https://auraone.ai/aura3d/games/super-dario/</loc>
+    <lastmod>2026-12-26</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/showcase-top-tennis/</loc>
@@ -475,13 +483,5 @@
   <url>
     <loc>https://auraone.ai/aura3d/games/tidebound/</loc>
     <lastmod>2026-12-25</lastmod>
-  </url>
-  <url>
-    <loc>https://auraone.ai/aura3d/apps/showcase-kitewake/</loc>
-    <lastmod>2026-12-26</lastmod>
-  </url>
-  <url>
-    <loc>https://auraone.ai/aura3d/games/kitewake/</loc>
-    <lastmod>2026-12-26</lastmod>
   </url>
 </urlset>

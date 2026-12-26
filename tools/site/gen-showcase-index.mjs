@@ -26,7 +26,11 @@ const capture = (g) => `/previews/showcase-index/${g.previewSlug}`;
 const THEME = "#070a0c"; // --bg on the stage surface (marketing/public/site-chrome.css)
 const nav = siteNav({ surface: "stage", current: "games", main: "#main" });
 const footer = siteFooter({ surface: "stage" });
-const sourceUrl = (g) => `https://github.com/auraoneai/aura3d/blob/main/${g.guide.source}`;
+const guest = games.find((g) => g.appFolder === "showcase-super-dario");
+if (!guest) throw new Error("Missing Super Dario in the live gallery inventory");
+const sourceUrl = (g) => g === guest
+  ? "https://github.com/ChetasLua/super-mario-realism"
+  : `https://github.com/auraoneai/aura3d/blob/main/${g.guide.source}`;
 const playIcon = '<svg class="icon-play" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><path d="M2.5 1.2v9.6L10.6 6z" fill="currentColor"/></svg>';
 
 // One capture ships as 720w and 1440w. "sizes" names the slot the layout gives the image (see editorial.css).
@@ -69,6 +73,13 @@ function guideDescription(g) {
 }
 
 function guideFaq(g, tech, genre) {
+  if (g === guest) return [
+    ["How do I start a shift?", "Open Super Dario in a browser with WebGL 2. Select Start shift to begin at the aqueduct, or choose a worksite on the title screen to start there."],
+    ["How do I reach the cargo hoist?", "Press F to fire at the amber winch. Then press W to walk onto the deck behind the main path. Press S to return to the foreground."],
+    ["How can I play on a phone?", "Turn your phone sideways. Use Far and Near to move between paths. Slide up on Run to jump and tap a target to aim."],
+    ["How do I fight Krag Ironjaw?", "Watch the dragon’s mouth for the next breath of fire. Aim at a blue valve and fire as Krag passes underneath."],
+    ["Who made Super Dario?", "ChetasLua created Super Dario — The Crown Conduit as an unofficial fan game. This guest edition uses Aura3D for rendering."],
+  ];
   const topCapNames = tech.capabilities.slice(0, 3).map((c) => c.name.toLowerCase()).join(", ");
   const otherMod = tech.keyModules.find((m) => m.path !== g.guide.source)?.path;
   const sourceMention = otherMod ? `${g.guide.source} and ${otherMod}` : g.guide.source;
@@ -95,7 +106,9 @@ function guide(g) {
   const url = origin + gameGuidePath(g);
   const description = guideDescription(g);
   const genre = catalog.genres[g.genre];
-  const tech = inspectAppTechContext(root, { appFolder: g.appFolder, title: g.title, genre: g.genre, featuredSource: source });
+  const tech = g === guest ? {
+    controlsSummary: "Use A and D to move, W and S to change depth, Shift to run and Space to jump. Press F to fire, P to pause and F2 to open the Workshop.",
+  } : inspectAppTechContext(root, { appFolder: g.appFolder, title: g.title, genre: g.genre, featuredSource: source });
   const faq = guideFaq(g, tech, genre);
   const related = games.filter((o) => o.genre === g.genre && o !== g).slice(0, 3);
   const record = { "@context": "https://schema.org", "@type": "WebPage", "@id": `${url}#webpage`, name: title, url, description,
@@ -130,17 +143,23 @@ ${siteHead()}
     <div class="actions"><a class="primary" href="${g.url}" data-cta="guide-play-hero">${playIcon}Play ${esc(g.title)}</a><a class="secondary" href="#behind">How it works</a></div>
   </div><a class="hero-frame" href="${g.url}" tabindex="-1" aria-label="Play ${esc(g.title)}">${image(g, "hero", { priority: true })}</a></header>
   <section class="guide-section guide-about wrap" aria-labelledby="about-title"><div><h2 id="about-title">What is ${esc(g.title)}?</h2><p class="answer">${esc(unescapeHtml(g.text))}</p></div>
-    <dl class="guide-facts"><div><dt>Genre</dt><dd><a href="${gallery}#genre-${g.genre}">${esc(genre)}</a></dd></div><div><dt>Platform</dt><dd>Web browser, desktop and mobile</dd></div><div><dt>Price</dt><dd>Free to play</dd></div><div><dt>Engine</dt><dd><a href="/docs/">Aura3D ${esc(scaffoldVersion)}</a></dd></div><div><dt>Hands-free demo</dt><dd><a href="${g.url}?autoplay=1" rel="nofollow">${esc(g.url)}?autoplay=1</a></dd></div></dl></section>
+    <dl class="guide-facts"><div><dt>Genre</dt><dd><a href="${gallery}#genre-${g.genre}">${esc(genre)}</a></dd></div><div><dt>Platform</dt><dd>Web browser, desktop and mobile</dd></div><div><dt>Price</dt><dd>Free to play</dd></div><div><dt>Engine</dt><dd><a href="/docs/">Aura3D ${g === guest ? "· WebGL 2" : esc(scaffoldVersion)}</a></dd></div>${g === guest ? `<div><dt>Original fan game</dt><dd><a href="${sourceUrl(g)}">ChetasLua</a></dd></div>` : `<div><dt>Hands-free demo</dt><dd><a href="${g.url}?autoplay=1" rel="nofollow">${esc(g.url)}?autoplay=1</a></dd></div>`}</dl></section>
   <section class="guide-section guide-how wrap" id="behind" aria-labelledby="how-title"><div class="guide-how-copy"><h2 id="how-title">${esc(heading)}</h2><p>${esc(detail)}</p>
-    <p class="guide-controls"><strong>Controls &amp; modes:</strong> ${esc(tech.controlsSummary)}</p>
-    <p class="source"><a class="source-link" href="${sourceUrl(g)}">Read the implementation <span aria-hidden="true">↗</span></a><code class="source-path">${esc(source)}</code></p></div>${loopDiagram(g)}</section>
-  <section class="guide-section guide-tech wrap" id="architecture" aria-labelledby="tech-title">
+    <p class="guide-controls">${g === guest ? "" : "<strong>Controls &amp; modes:</strong> "}${esc(tech.controlsSummary)}</p>
+    <p class="source">${g === guest ? `<a class="source-link" href="${sourceUrl(g)}">Original game by ChetasLua ↗</a><a class="text-link" href="${g.url}LEGAL.md">Rights and credits</a>` : `<a class="source-link" href="${sourceUrl(g)}">Read the implementation <span aria-hidden="true">↗</span></a><code class="source-path">${esc(source)}</code>`}</p></div>${loopDiagram(g)}</section>
+  ${g === guest ? `<section class="guide-section guide-tech wrap" id="architecture" aria-labelledby="tech-title">
+    <div class="guide-tech-head"><h2 id="tech-title">Inside the Aura3D edition</h2><p>The original game controls Dario’s movement, collisions and enemies. Aura3D draws the scene from the game’s camera.</p></div>
+    <div class="guide-tech-grid">
+      <div><h3>Across the aqueduct</h3><p>Aura3D draws repeated meshes in groups. Each clump of grass can have its own position, scale and color while sharing the same geometry.</p></div>
+      <div><h3>From the viaduct to the foundry</h3><p>Roughness maps control how the wet paving catches torchlight. In the foundry, glowing surfaces and bloom give the furnaces a bright edge.</p></div>
+    </div>
+  </section>` : `<section class="guide-section guide-tech wrap" id="architecture" aria-labelledby="tech-title">
     <div class="guide-tech-head"><h2 id="tech-title">Inside the ${tech.moduleCount}-file build</h2><p>Engine systems and source files behind ${esc(g.title)} on Aura3D ${esc(scaffoldVersion)}.</p></div>
     <div class="guide-tech-grid">
       <div class="guide-subsystems"><h3>Aura3D systems used</h3><ul>${tech.capabilities.slice(0, 4).map((c) => `<li><a class="text-link" href="${esc(c.docHref)}"><strong>${esc(c.name)}</strong></a><p>${esc(c.description)}</p></li>`).join("")}</ul></div>
       <div class="guide-modules"><h3>Source modules</h3><ul>${tech.keyModules.slice(0, 4).map((m) => `<li><a href="https://github.com/auraoneai/aura3d/blob/main/${esc(m.path)}" target="_blank" rel="noopener"><code>${esc(m.path)}</code></a><span>${esc(m.role)}</span></li>`).join("")}</ul></div>
     </div>
-  </section>
+  </section>`}
   <section class="guide-build" aria-labelledby="build-title"><div class="wrap guide-build-inner"><div><h2 id="build-title">Build your own game</h2><p>${starterIntro} Run these commands, then open the address printed in your terminal.</p>
     <div class="actions"><a class="primary" href="/docs/agent-quickstart" data-cta="guide-quickstart">Open the quickstart</a><a class="text-link" href="/docs/templates">Explore the starter templates</a></div></div>
     <!--email_off--><pre tabindex="0" aria-label="Terminal commands"><code>${code}</code></pre><!--/email_off--></div></section>
@@ -166,7 +185,7 @@ function card(g, slot) {
   const title = esc(g.title);
   return `<article class="game game--${slot}"><div class="game-shot"><a class="showcase-card is-game" href="${g.url}" data-preview="${g.previewSlug}" aria-label="Play ${title}"><figure class="showcase-card__media">${image(g, slot)}</figure><span class="play-chip" aria-hidden="true">${playIcon}Play</span></a><h3>${title}</h3></div>
   <p class="game-summary">${esc(g.guide.summary)}</p>
-  <div class="card-actions"><a href="${gameGuidePath(g)}" aria-label="How ${title} was built">How it was built</a><a href="${sourceUrl(g)}" aria-label="Source code for ${title}">Source</a></div></article>`;
+  <div class="card-actions"><a href="${gameGuidePath(g)}" aria-label="How ${title} was built">How it was built</a>${g === guest ? `<a href="${sourceUrl(g)}">Original by ChetasLua</a>` : `<a href="${sourceUrl(g)}" aria-label="Source code for ${title}">Source</a>`}</div></article>`;
 }
 
 const genres = Object.entries(catalog.genres).map(([key, label]) => ({ key, label, games: games.filter((g) => g.genre === key) }));
@@ -179,15 +198,13 @@ const sections = genres.map(({ key, label, games: list }) => {
 </section>`;
 }).join("\n");
 const featured = games.find((g) => g.previewSlug === "top-tennis");
-// The guest feature has its own credits and is outside the source-backed game library.
-const guest = "/apps/showcase-super-dario/";
 const body = `<body>${nav}<main id="main">
 <header class="gallery-intro wrap"><h1>The games</h1><p class="lede">Play a featured game or explore the library by genre. Every game runs in your browser.</p></header>
 <div class="featured-games wrap">
 <section class="hero hero--feature" aria-labelledby="feature-super-dario"><div class="hero-copy">
-  <p class="hero-kicker">Featured game · Platformer</p><h2 id="feature-super-dario">Super Dario</h2><p class="lede">Cross the aqueduct, recover three stolen cores and bring down Krag Ironjaw’s bridge.</p>
-  <div class="actions"><a class="primary" href="${guest}" data-cta="gallery-play-super-dario">${playIcon}Play Super Dario</a><span class="feature-credit">Fan game by <a href="https://github.com/ChetasLua/super-mario-realism">ChetasLua</a></span></div>
-</div><a class="hero-frame" href="${guest}" tabindex="-1" aria-label="Play Super Dario"><img src="${guest}poster.jpg" alt="Dario at the Sunlit Aqueduct" width="1440" height="810" fetchpriority="high" decoding="async"></a></section>
+  <p class="hero-kicker">Featured game · Platformer</p><h2 id="feature-super-dario">${esc(guest.title)}</h2><p class="lede">${esc(guest.guide.summary)}</p>
+  <div class="actions"><a class="primary" href="${guest.url}" data-cta="gallery-play-super-dario">${playIcon}Play ${esc(guest.title)}</a><span class="feature-credit">Fan game by <a href="${sourceUrl(guest)}">ChetasLua</a></span></div>
+</div><a class="hero-frame" href="${guest.url}" tabindex="-1" aria-label="Play ${esc(guest.title)}"><img src="${guest.url}poster.jpg" alt="Dario at the Sunlit Aqueduct" width="1440" height="810" fetchpriority="high" decoding="async"></a></section>
 <section class="hero hero--feature" aria-labelledby="feature-title"><div class="hero-copy">
   <p class="hero-kicker">Featured game · Tennis</p><h2 id="feature-title">${esc(featured.title)}</h2><p class="lede">${esc(featured.guide.summary)}</p>
   <div class="actions"><a class="primary" href="${featured.url}" data-cta="gallery-play-featured">${playIcon}Play ${esc(featured.title)}</a><a class="secondary" href="${gameGuidePath(featured)}">Inside the game</a></div>

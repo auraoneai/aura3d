@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<!--
+Super Dario — The Crown Conduit | independent, noncommercial fan project by ChetasLua.
+Not an official release. No affiliation, sponsorship, authorization or endorsement
+by the owners of the depicted characters or brands is claimed. Their rights are
+reserved. Public access is not an open-source license or a grant of third-party rights.
+See LEGAL.md in the project repository for rights, reporting and privacy information.
+-->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Super Dario — The Crown Conduit</title>
+    <meta name="description" content="Play Super Dario, an unofficial fan platformer by ChetasLua. Recover the three cores and face Krag Ironjaw in the Obsidian Foundry." />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <link rel="canonical" href="https://auraone.ai/aura3d/apps/showcase-super-dario/" />
+    <meta property="og:site_name" content="Aura3D" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Super Dario — The Crown Conduit" />
+    <meta property="og:description" content="Play Super Dario, an unofficial fan platformer by ChetasLua. Recover the three cores and face Krag Ironjaw in the Obsidian Foundry." />
+    <meta property="og:url" content="https://auraone.ai/aura3d/apps/showcase-super-dario/" />
+
+    <meta property="og:image" content="https://auraone.ai/aura3d/previews/social/play/super-dario.jpg?v=e7be198214c1" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta property="og:image:type" content="image/jpeg" /><meta property="og:image:alt" content="Super Dario gameplay captured in Aura3D. Cross the aqueduct, recover three stolen cores and bring down Krag Ironjaw’s bridge." /><meta name="twitter:image" content="https://auraone.ai/aura3d/previews/social/play/super-dario.jpg?v=e7be198214c1" /><meta name="twitter:image:alt" content="Super Dario gameplay captured in Aura3D. Cross the aqueduct, recover three stolen cores and bring down Krag Ironjaw’s bridge." /><meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Super Dario — The Crown Conduit" />
+    <meta name="twitter:description" content="Play Super Dario, an unofficial fan platformer by ChetasLua. Recover the three cores and face Krag Ironjaw in the Obsidian Foundry." />
+
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","@id":"https://auraone.ai/aura3d/apps/showcase-super-dario/#game","name":"Super Dario","url":"https://auraone.ai/aura3d/apps/showcase-super-dario/","description":"Explore a sunlit aqueduct, a rain-soaked viaduct and an obsidian foundry in this unofficial fan game by ChetasLua, adapted for Aura3D.","genre":"Platformers and runners","gamePlatform":["Web Browser"],"applicationCategory":"Game","inLanguage":"en","isAccessibleForFree":true,"image":"https://auraone.ai/aura3d/previews/social/play/super-dario.jpg?v=e7be198214c1","publisher":{"@type":"Organization","@id":"https://auraone.ai/aura3d/#organization","name":"Aura3D","url":"https://auraone.ai/aura3d/","parentOrganization":{"@type":"Organization","@id":"https://auraone.ai/#organization","name":"AuraOne, Inc.","url":"https://auraone.ai","sameAs":["https://auraone.ai","https://www.wikidata.org/wiki/Q140935081"]},"sameAs":["https://github.com/auraoneai/aura3d","https://www.npmjs.com/package/@aura3d/engine"]},"softwareVersion":"6.6.2"}</script>
+
+<meta name="author" content="ChetasLua">
+<meta name="theme-color" content="#0a4145">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2260%22%20height%3D%2260%22%20x%3D%222%22%20y%3D%222%22%20rx%3D%2214%22%20fill%3D%22%23093d43%22%20stroke%3D%22%23ffc052%22%20stroke-width%3D%224%22%2F%3E%3Cpath%20fill%3D%22%23ed8727%22%20d%3D%22M17%2017h21l11%2010v16L38%2054H14z%22%2F%3E%3Cpath%20fill%3D%22%23fff3c7%22%20fill-rule%3D%22evenodd%22%20d%3D%22M17%2012h22l12%2010-2%2017-12%2011H14zM28%2022l-2%2018h7l5-5%201-9-5-4z%22%2F%3E%3C%2Fsvg%3E">
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #070b12;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+    color: #f3f6fb;
+    touch-action: none;
+  }
+  #game-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    display: block;
+    background: #070b12;
+  }
+  #sdr-boot-overlay {
+    position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    flex-direction:column;gap:19px;z-index:100;pointer-events:auto;text-align:center;
+    background:radial-gradient(ellipse at 50% 41%,#252930 0%,#141a20 40%,#060b10 100%);
+    transition:opacity .39s ease;color:#fff2ce;
+  }
+  #sdr-boot-overlay[hidden]{display:none}
+  .sdr-boot-seal{width:clamp(54px,8vmin,94px);display:block;filter:drop-shadow(0 3px 0 #603504) drop-shadow(0 0 24px #ffa0274a)}
+  .sdr-boot-title{font-size:clamp(13px,1.88vmin,21px);font-weight:790;letter-spacing:.235em;padding-left:.235em;text-transform:uppercase}
+  .sdr-boot-bar{width:clamp(218px,29vmin,380px);height:3px;border-radius:5px;overflow:hidden;background:#fff4d41c}
+  .sdr-boot-bar::after{content:"";display:block;height:100%;width:63%;border-radius:inherit;background:linear-gradient(90deg,#cc6c08,#ffe5a1,#ffb131);animation:sdrLight .95s cubic-bezier(.45,.02,.51,.96) infinite alternate}
+  @keyframes sdrLight{from{transform:translateX(-83%)}to{transform:translateX(142%)}}
+  #sdr-boot-status{color:#c3c9cd;font-size:clamp(13px,1.51vmin,16px);max-width:min(32ch,85vw);line-height:1.5;letter-spacing:.006em}
+  #sdr-boot-retry{cursor:pointer;font-size:15px;font-family:inherit;padding:12px 30px;font-weight:720;letter-spacing:.01em;border-radius:11px;border:0;background:#ffca59;color:#37200c}
+</style>
+<link rel="license" href="./LEGAL.md">
+<link rel="help" href="/games/super-dario/">
+</head>
+<body>
+    <h1 style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0">Super Dario — an Aura3D browser game</h1>
+<canvas id="game-canvas" aria-label="Super Dario. Move with A and D or the arrow keys. Space to jump, Shift to run, P to pause."></canvas>
+<div id="sdr-boot-overlay" role="status" aria-live="polite">
+  <svg viewBox="0 0 70 56" class="sdr-boot-seal" aria-hidden="true">
+    <defs><linearGradient id="cc-crown-lit" x1="0" y1="0" x2=".27" y2="1"><stop stop-color="#ffffed"/><stop offset=".37" stop-color="#ffe4a2"/><stop offset="1" stop-color="#f5a32b"/></linearGradient></defs>
+    <g fill="url(#cc-crown-lit)"><path fill-rule="evenodd" d="M8 15l16 11L35 8l11 18 16-11-7 27H15zm27 7-6 8 6 8 6-8z"/><path d="M15 46h40v6H15z"/><circle cx="7" cy="12" r="3.4"/><circle cx="63" cy="12" r="3.4"/><circle cx="35" cy="6" r="3.4"/></g>
+  </svg>
+  <div class="sdr-boot-title">Super Dario</div>
+  <div class="sdr-boot-bar"></div>
+  <div id="sdr-boot-status">Opening the workshop…</div>
+  <button hidden id="sdr-boot-retry" type="button">Reload game</button>
+</div>
+<script type="module" src="./src/main.ts"></script>
+</body>
+</html>

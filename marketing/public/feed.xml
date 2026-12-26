@@ -11,11 +11,11 @@
     <uri>https://auraone.ai</uri>
   </author>
   <entry>
-    <title>Kitewake | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/kitewake/</id>
-    <link href="https://auraone.ai/aura3d/games/kitewake/" rel="alternate" type="text/html" />
+    <title>Super Dario | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/super-dario/</id>
+    <link href="https://auraone.ai/aura3d/games/super-dario/" rel="alternate" type="text/html" />
     <updated>2026-12-26T00:00:00Z</updated>
-    <summary>Follow the shards to a lantern, then fire a flare to raise the bridge. A platformers and runners game built with Aura3D: play free and read how it works.</summary>
+    <summary>Cross the aqueduct, recover three stolen cores and bring down Krag Ironjaw’s bridge. A free platformers and runners browser game built with Aura3D.</summary>
   </entry>
   <entry>
     <title>Browser 3D Performance: Workers &amp; 120 Hz Motion</title>

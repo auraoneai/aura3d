@@ -69,6 +69,7 @@ Aura3D is a TypeScript 3D engine for browser games and apps: lighting, physics, 
 
 ### How the games are built
 
+- [Super Dario | Making the Aura3D game](https://auraone.ai/aura3d/games/super-dario/): Cross the aqueduct, recover three stolen cores and bring down Krag Ironjaw’s bridge. A free platformers and runners browser game built with Aura3D.
 - [Aura Slam 3D | Making the Aura3D game](https://auraone.ai/aura3d/games/top-tennis/): Serve on grass, rally on clay, then take your game to the Moon. A free sports browser game built with Aura3D: play it, then read how it works.
 - [Apex Overdrive | Making the Aura3D game](https://auraone.ai/aura3d/games/roadster-rush/): Thread sunset traffic, hit a ramp and take the race above the freeway. A racing and driving game built with Aura3D: play free and read how it works.
 - [Thermal Drift | Making the Aura3D game](https://auraone.ai/aura3d/games/heatsink/): Push an anti-gravity drone through a rain-lit city. Stay on the throttle and watch the heat rise. A free racing and driving browser game built with Aura3D.
@@ -105,7 +106,6 @@ Aura3D is a TypeScript 3D engine for browser games and apps: lighting, physics, 
 - [Patrol Wing | Making the Aura3D game](https://auraone.ai/aura3d/games/patrol-wing/): Hold the ring line, then flare onto the pad. A free racing and driving browser game built with Aura3D: play it, then read how it works.
 - [Blockfall Reactor | Making the Aura3D game](https://auraone.ai/aura3d/games/blockfall-reactor/): Clear four rows at once to discharge the core. A free arcade and exploration browser game built with Aura3D: play it, then read how it works.
 - [Tidebound: Echo Lagoon | Making the Aura3D game](https://auraone.ai/aura3d/games/tidebound/): Board the skiff, find the lagoon, and hold through the nibble to land your first echo. A free arcade and exploration browser game built with Aura3D.
-- [Kitewake | Making the Aura3D game](https://auraone.ai/aura3d/games/kitewake/): Follow the shards to a lantern, then fire a flare to raise the bridge. A platformers and runners game built with Aura3D: play free and read how it works.
 
 ### Playable games and interactive examples
 
@@ -114,6 +114,7 @@ Aura3D is a TypeScript 3D engine for browser games and apps: lighting, physics, 
 - [Ember Courier — Play the Relay Run | Aura3D](https://auraone.ai/aura3d/apps/ember-courier/): Pilot an armored courier across a floodlit industrial relay deck. Dash through three signal gates in this playable third-person Aura3D game.
 - [Vesper GT — Aura3D Automotive Studio](https://auraone.ai/aura3d/apps/vesper-gt/): Orbit the Vesper GT, an original grand touring coupe in gloss oxblood. Inspect its front wheel, change the studio light and download the model or explore…
 - [Relay Workcell — Interactive Robotics Simulation | Aura3D](https://auraone.ai/aura3d/apps/relay-workcell/): Program a pick-and-place cycle for an articulated six-axis robot. Move the workstations and inspect tool position, joint angles and cycle timing in a…
+- [Super Dario — The Crown Conduit](https://auraone.ai/aura3d/apps/showcase-super-dario/): Play Super Dario, an unofficial fan platformer by ChetasLua. Recover the three cores and face Krag Ironjaw in the Obsidian Foundry.
 - [Aura Slam 3D — Championship 3D Tennis on Aura3D](https://auraone.ai/aura3d/apps/showcase-top-tennis/): Championship 3D tennis on a native Aura3D simulation, with 2-bone IK athletes, 6 courts (NY, London, Paris, Dubai, Beach, Moon), Quick Match and Smash…
 - [Apex Overdrive — 3D Sky-Lane Highway Racer on Aura3D](https://auraone.ai/aura3d/apps/showcase-roadster-rush/): High-speed sunset freeway & sky-lane combat racer — fly the Apex Interceptor over gridlocked traffic with cold-gas thrusters, barrel rolls, carrier ramps,…
 - [Thermal Drift — Combat Drone Racer | Aura3D](https://auraone.ai/aura3d/apps/showcase-heatsink/): Cyberpunk anti-gravity combat drone racing through a rain-soaked megacity with 7 playable drones, twin laser cannons, thermal overdrive management, and 3…
@@ -150,7 +151,6 @@ Aura3D is a TypeScript 3D engine for browser games and apps: lighting, physics, 
 - [Patrol Wing — Dieselpunk Patrol Flights | Aura3D](https://auraone.ai/aura3d/apps/showcase-patrol-wing/): Aura3D Patrol Wing showcase: authored arcade flight over an island arena, ordered ring gates, drone dogfights, and a non-scoring ghost replay.
 - [Blockfall Reactor — Falling-Block Puzzle | Aura3D](https://auraone.ai/aura3d/apps/showcase-blockfall-reactor/): Aura3D Blockfall Reactor showcase, a deterministic falling-block puzzle game with hold, line clears, and runtime-node visuals.
 - [Tidebound: Echo Lagoon — Aura3D Fishing Game](https://auraone.ai/aura3d/apps/showcase-tidebound/): Pilot a survey skiff through a mangrove channel, cast into the echo lagoon, land luminous specimens, and upgrade your tackle.
-- [Kitewake — A sky island platformer](https://auraone.ai/aura3d/apps/showcase-kitewake/): Guide a mechanical fox across moving islands. Catch light shards, fire flares to raise bridges and dodge the storm sentinel.
 
 <!-- agent-guide: everything below this marker is the long-form agent guide; gen-seo.mjs preserves it verbatim -->
 # Aura3D reference for agents

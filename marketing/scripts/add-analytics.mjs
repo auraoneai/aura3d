@@ -55,6 +55,8 @@ function htmlFiles(dir) {
 
 let tagged = 0;
 for (const file of htmlFiles(dist)) {
+  // Preserve the guest game’s existing analytics-free runtime.
+  if (file === join(dist, "apps/showcase-super-dario/index.html")) continue;
   const html = readFileSync(file, "utf8");
   const cleaned = html.replace(new RegExp(`<!-- ${MARK} -->[\\s\\S]*?<!-- /${MARK} -->`), "");
   if (!block) { if (cleaned !== html) writeFileSync(file, cleaned, "utf8"); continue; }

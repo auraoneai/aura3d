@@ -13,7 +13,7 @@ const input=process.env.AURA3D_SUPER_DARIO_DIR;
 const files=JSON.parse(await readFile(join(marketing,"featured/super-dario.json"),"utf8"));
 const sha256=b=>createHash("sha256").update(b).digest("hex");
 async function published(file){
-  const url=base+(file==="index.html"?"":file);
+  const url=base+file;
   for(let attempt=1;attempt<=3;attempt++){
     try{
       const res=await fetch(url,{signal:AbortSignal.timeout(90000),redirect:"error"});
