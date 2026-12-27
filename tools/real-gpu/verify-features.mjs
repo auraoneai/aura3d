@@ -441,7 +441,8 @@ async function main() {
   writeFileSync(join(outDir, "summary.json"), JSON.stringify(summary, null, 2) + "\n");
   console.log(`done: ${summary.total.passed} of ${summary.total.cases} passed; ${join(outDir, "summary.json")}`);
   cdp.close();
-  process.exitCode = summary.total.passed === summary.total.cases ? 0 : 1;
+  // The browser and the local servers keep the event loop alive, and both are only stopped on exit.
+  process.exit(summary.total.passed === summary.total.cases ? 0 : 1);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
