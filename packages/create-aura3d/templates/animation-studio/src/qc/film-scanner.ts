@@ -67,7 +67,7 @@ export interface FilmQaReport {
   readonly blackTailFrames: number;
   readonly darkSpans: readonly FilmFrameSpan[];
   readonly frozenSpans: readonly FilmFrameSpan[];
-  /** One entry per popping frame (first 64): its worst ratio and the box around every flagged patch. */
+  /** One entry per popping frame (first 64): its worst ratio (difference from both neighbours over local activity) and the box around it. */
   readonly pops: readonly { readonly frame: number; readonly ratio: number; readonly box: FilmQaBox }[];
   /** Number of popping frames, including those past the first 64. */
   readonly popCount: number;
@@ -96,11 +96,20 @@ const DARK_FRAMES = 10;
 const FROZEN_DIFFERENCE = 0.0005;
 const FROZEN_FRAMES = 30;
 
-const POP_COLUMNS = 32;
-const POP_ROWS = 18;
-const POP_MIN_DIFFERENCE = 0.04;
-const POP_MIN_RATIO = 3;
-const POP_DRIFT_FLOOR = 0.01;
+/** Most cells on the longer side of the pop grid. Cells are squares of whole pixels, so moving detail keeps its shape. */
+const POP_CELLS = 128;
+/** Side of the overlapping pop blocks and the distance between them, in cells. */
+const POP_BLOCK = 8;
+const POP_BLOCK_STEP = 4;
+/** Motion searched between two frames, in cells: at least 9% of the longer side per frame each way. */
+const POP_SEARCH = 12;
+/** Mean sRGB difference (0-1) that is left after motion search when a block has no counterpart. */
+const POP_MIN_DIFFERENCE = 0.05;
+/** How far that difference must exceed the one between the two neighbours, which measures local activity. */
+const POP_MIN_RATIO = 2.5;
+const POP_ACTIVITY_FLOOR = 0.015;
+/** Share of all blocks that must pop together, as one connected region. */
+const POP_MIN_AREA = 0.01;
 const MAX_REPORTED_POPS = 64;
 
 const SEAM_MAX_RATIO = 2;
@@ -264,8 +273,15 @@ export class FilmScanner {
   private readonly popColumnOf: Uint16Array;
   private readonly popRowOf: Uint16Array;
   private readonly popPixels: Uint32Array;
-  /** Mean sRGB (0-1) per patch for the last three frames, indexed by frame % 3. */
+  /** Mean sRGB (0-1) per pop cell for the last three frames, indexed by frame % 3. */
   private readonly patches: readonly [Float64Array, Float64Array, Float64Array];
+  private readonly popBlockWidth: number;
+  private readonly popBlockHeight: number;
+  /** First cell of every block along each axis; the last block ends at the frame edge. */
+  private readonly popBlockX: readonly number[];
+  private readonly popBlockY: readonly number[];
+  /** Pop strength per block of the frame being checked; 0 where it does not pop. */
+  private readonly popStrength: Float64Array;
   private readonly pops: { readonly frame: number; readonly ratio: number; readonly box: FilmQaBox }[] = [];
   private popCount = 0;
 
@@ -329,13 +345,19 @@ export class FilmScanner {
     this.violating = new Uint8Array(cells);
     this.areaTable = new Uint32Array((this.columns + 1) * (this.rows + 1));
 
-    this.popColumns = Math.min(width, POP_COLUMNS);
-    this.popRows = Math.min(height, POP_ROWS);
+    const popCell = Math.ceil(Math.max(width, height) / POP_CELLS);
+    this.popColumns = Math.max(1, Math.round(width / popCell));
+    this.popRows = Math.max(1, Math.round(height / popCell));
     const patchCount = this.popColumns * this.popRows;
     this.popColumnOf = cellOfPixel(width, this.popColumns);
     this.popRowOf = cellOfPixel(height, this.popRows);
     this.popPixels = this.countPixels(this.popColumnOf, this.popRowOf, this.popColumns, patchCount);
     this.patches = [new Float64Array(patchCount * 3), new Float64Array(patchCount * 3), new Float64Array(patchCount * 3)];
+    this.popBlockWidth = Math.min(POP_BLOCK, this.popColumns);
+    this.popBlockHeight = Math.min(POP_BLOCK, this.popRows);
+    this.popBlockX = blockStarts(this.popColumns, this.popBlockWidth);
+    this.popBlockY = blockStarts(this.popRows, this.popBlockHeight);
+    this.popStrength = new Float64Array(this.popBlockX.length * this.popBlockY.length);
 
     const bytes = width * height * 3;
     this.seamFrames = options.loop
@@ -598,26 +620,33 @@ export class FilmScanner {
     return this.holds.some((hold) => frame >= hold.startSeconds * this.fps - 1e-6 && frame < hold.endSeconds * this.fps - 1e-6);
   }
 
-  /** Flags patches of `frame` that jump away from both neighbours; a clean cut only leaves one of them. */
+  /**
+   * Flags `frame` when a connected region of it belongs to neither neighbour while the neighbours agree there.
+   * A cut, or a flash of two frames or more, matches one neighbour; moving content is found again a few cells away.
+   */
   private checkPop(frame: number): void {
-    const previous = this.patches[(frame - 1) % 3]!;
-    const current = this.patches[frame % 3]!;
-    const next = this.patches[(frame + 1) % 3]!;
+    const { popStrength, popBlockX, popBlockY, popBlockWidth, popBlockHeight } = this;
+    const across = popBlockX.length;
+    let candidates = 0;
+    for (let block = 0; block < popStrength.length; block++) {
+      popStrength[block] = this.blockPop(frame, popBlockX[block % across]!, popBlockY[Math.floor(block / across)]!);
+      if (popStrength[block]! > 0) candidates++;
+    }
+    const minBlocks = Math.ceil(popStrength.length * POP_MIN_AREA);
+    if (candidates < minBlocks) return;
+
     const bounds = new CellBounds();
     let worst = 0;
-    for (let y = 0; y < this.popRows; y++) {
-      for (let x = 0; x < this.popColumns; x++) {
-        const at = (y * this.popColumns + x) * 3;
-        const difference = signalSize(
-          current[at]! - 0.5 * (previous[at]! + next[at]!),
-          current[at + 1]! - 0.5 * (previous[at + 1]! + next[at + 1]!),
-          current[at + 2]! - 0.5 * (previous[at + 2]! + next[at + 2]!)
-        );
-        const drift = signalSize(next[at]! - previous[at]!, next[at + 1]! - previous[at + 1]!, next[at + 2]! - previous[at + 2]!);
-        const ratio = difference / (0.5 * drift + POP_DRIFT_FLOOR);
-        if (difference < POP_MIN_DIFFERENCE || ratio < POP_MIN_RATIO) continue;
+    for (let seed = 0; seed < popStrength.length; seed++) {
+      if (popStrength[seed] === 0) continue;
+      const { blocks, strength } = this.takePopRegion(seed);
+      if (blocks.length < minBlocks) continue;
+      worst = Math.max(worst, strength);
+      for (const block of blocks) {
+        const x = popBlockX[block % across]!;
+        const y = popBlockY[Math.floor(block / across)]!;
         bounds.add(x, y);
-        worst = Math.max(worst, ratio);
+        bounds.add(x + popBlockWidth - 1, y + popBlockHeight - 1);
       }
     }
     if (worst === 0) return;
@@ -625,6 +654,145 @@ export class FilmScanner {
     if (this.pops.length < MAX_REPORTED_POPS) {
       this.pops.push({ frame, ratio: round(worst, 2), box: bounds.toBox(this.popColumns, this.popRows, this.sourceWidth, this.sourceHeight) });
     }
+  }
+
+  /**
+   * How many times more the block at cell (x, y) differs from both neighbours than they differ from each other,
+   * or 0 when it does not pop. Motion is searched both ways: content of this frame that neither neighbour has
+   * (a flash, a corrupt region), and content of both neighbours that this frame lacks (a blank region).
+   */
+  private blockPop(frame: number, x: number, y: number): number {
+    const previous = this.patches[(frame - 1) % 3]!;
+    const current = this.patches[frame % 3]!;
+    const next = this.patches[(frame + 1) % 3]!;
+    // Most blocks end here: the picture is still, or already equals a neighbour in place.
+    if (this.blockDifference(current, previous, x, y, 0, 0, POP_MIN_DIFFERENCE) < POP_MIN_DIFFERENCE) return 0;
+    if (this.blockDifference(current, next, x, y, 0, 0, POP_MIN_DIFFERENCE) < POP_MIN_DIFFERENCE) return 0;
+
+    const added = this.unmatched(current, previous, current, next, x, y);
+    const missing = this.unmatched(previous, current, next, current, x, y);
+    const difference = Math.max(added, missing);
+    if (difference === 0) return 0;
+    const activity = this.matchBlock(previous, next, x, y, 0) + POP_ACTIVITY_FLOOR;
+    return difference >= POP_MIN_RATIO * activity ? difference / activity : 0;
+  }
+
+  /** The smaller of two block match errors, or 0 when either search finds a match. */
+  private unmatched(fromA: Float64Array, toA: Float64Array, fromB: Float64Array, toB: Float64Array, x: number, y: number): number {
+    const a = this.matchBlock(fromA, toA, x, y, POP_MIN_DIFFERENCE);
+    if (a < POP_MIN_DIFFERENCE) return 0;
+    const b = this.matchBlock(fromB, toB, x, y, POP_MIN_DIFFERENCE);
+    return b < POP_MIN_DIFFERENCE ? 0 : Math.min(a, b);
+  }
+
+  /**
+   * Smallest difference between a block of `from` and `to` within the search range, to half a cell; stops early below
+   * `enough`. Up to half of the block may lie outside `to` on each axis and is then ignored: a moving camera brings
+   * picture into view at the frame edge that the other frame cannot have.
+   */
+  private matchBlock(from: Float64Array, to: Float64Array, x: number, y: number, enough: number): number {
+    const firstX = -(this.popBlockWidth >> 1);
+    const firstY = -(this.popBlockHeight >> 1);
+    const lastX = this.popColumns - this.popBlockWidth - firstX;
+    const lastY = this.popRows - this.popBlockHeight - firstY;
+    let best = this.blockDifference(from, to, x, y, 0, 0, Infinity);
+    let bestX = 0;
+    let bestY = 0;
+    // Rings outwards, because most motion is small.
+    for (let ring = 1; ring <= POP_SEARCH && best >= enough; ring++) {
+      for (let dy = -ring; dy <= ring; dy++) {
+        if (y + dy < firstY || y + dy > lastY) continue;
+        const step = Math.abs(dy) === ring ? 1 : 2 * ring;
+        for (let dx = -ring; dx <= ring; dx += step) {
+          if (x + dx < firstX || x + dx > lastX) continue;
+          const difference = this.blockDifference(from, to, x, y, dx, dy, best);
+          if (difference >= best) continue;
+          best = difference;
+          bestX = dx;
+          bestY = dy;
+        }
+      }
+    }
+    // Fine detail that moved by a fraction of a cell matches no whole-cell shift.
+    const whole = best;
+    for (let sy = -1; sy <= 1 && best >= enough; sy++) {
+      if (y + bestY + sy < firstY || y + bestY + sy > lastY) continue;
+      for (let sx = -1; sx <= 1; sx++) {
+        if ((sx === 0 && sy === 0) || x + bestX + sx < firstX || x + bestX + sx > lastX) continue;
+        best = Math.min(best, this.halfCellDifference(from, to, x, y, bestX, bestY, sx, sy, whole));
+      }
+    }
+    return best;
+  }
+
+  /** `blockDifference` with `to` moved half a cell further along (sx, sy), each -1, 0 or 1. */
+  private halfCellDifference(
+    from: Float64Array, to: Float64Array, x: number, y: number, dx: number, dy: number, sx: number, sy: number, limit: number
+  ): number {
+    const { popColumns, popRows, popBlockWidth, popBlockHeight } = this;
+    const left = Math.max(x, -dx, -dx - sx);
+    const right = Math.min(x + popBlockWidth, popColumns - dx, popColumns - dx - sx);
+    const top = Math.max(y, -dy, -dy - sy);
+    const bottom = Math.min(y + popBlockHeight, popRows - dy, popRows - dy - sy);
+    const size = (right - left) * (bottom - top) * 3;
+    const most = limit * size;
+    const shift = (dy * popColumns + dx) * 3;
+    const alongX = shift + sx * 3;
+    const alongY = shift + sy * popColumns * 3;
+    const alongBoth = alongY + sx * 3;
+    let sum = 0;
+    for (let row = top; row < bottom && sum < most; row++) {
+      const end = (row * popColumns + right) * 3;
+      for (let i = (row * popColumns + left) * 3; i < end; i++) {
+        sum += Math.abs(from[i]! - 0.25 * (to[i + shift]! + to[i + alongX]! + to[i + alongY]! + to[i + alongBoth]!));
+      }
+    }
+    return sum / size;
+  }
+
+  /**
+   * Mean absolute difference of the block at (x, y) in `from` and the one moved by (dx, dy) in `to`, over the cells that
+   * lie inside `to`; may stop at `limit`.
+   */
+  private blockDifference(from: Float64Array, to: Float64Array, x: number, y: number, dx: number, dy: number, limit: number): number {
+    const { popColumns, popRows, popBlockWidth, popBlockHeight } = this;
+    const left = Math.max(x, -dx);
+    const right = Math.min(x + popBlockWidth, popColumns - dx);
+    const top = Math.max(y, -dy);
+    const bottom = Math.min(y + popBlockHeight, popRows - dy);
+    const size = (right - left) * (bottom - top) * 3;
+    const most = limit * size;
+    const shift = (dy * popColumns + dx) * 3;
+    let sum = 0;
+    for (let row = top; row < bottom && sum < most; row++) {
+      const end = (row * popColumns + right) * 3;
+      for (let i = (row * popColumns + left) * 3; i < end; i++) sum += Math.abs(from[i]! - to[i + shift]!);
+    }
+    return sum / size;
+  }
+
+  /** Removes the popping blocks connected to `seed`, diagonals included, and returns them with the worst strength. */
+  private takePopRegion(seed: number): { readonly blocks: readonly number[]; readonly strength: number } {
+    const { popStrength } = this;
+    const across = this.popBlockX.length;
+    const down = this.popBlockY.length;
+    const blocks = [seed];
+    let strength = popStrength[seed]!;
+    popStrength[seed] = 0;
+    for (let i = 0; i < blocks.length; i++) {
+      const x = blocks[i]! % across;
+      const y = Math.floor(blocks[i]! / across);
+      for (let ny = Math.max(0, y - 1); ny <= Math.min(down - 1, y + 1); ny++) {
+        for (let nx = Math.max(0, x - 1); nx <= Math.min(across - 1, x + 1); nx++) {
+          const block = ny * across + nx;
+          if (popStrength[block] === 0) continue;
+          strength = Math.max(strength, popStrength[block]!);
+          popStrength[block] = 0;
+          blocks.push(block);
+        }
+      }
+    }
+    return { blocks, strength };
   }
 
   private keepSeamFrame(rgb: Uint8Array, frame: number): void {
@@ -678,9 +846,10 @@ export class FilmScanner {
   }
 }
 
-/** Size of an RGB difference: luminance or the channel mean, whichever is larger, so pure hue changes count. */
-function signalSize(r: number, g: number, b: number): number {
-  return Math.max(Math.abs(luminance(r, g, b)), (Math.abs(r) + Math.abs(g) + Math.abs(b)) / 3);
+/** First cell of each block along one axis; blocks overlap and the last one ends at the edge. */
+function blockStarts(cells: number, block: number): readonly number[] {
+  const last = cells - block;
+  return Array.from({ length: Math.ceil(last / POP_BLOCK_STEP) + 1 }, (_, i) => Math.min(i * POP_BLOCK_STEP, last));
 }
 
 /** Mean absolute sRGB difference (0-1) of two frames of the same size. */

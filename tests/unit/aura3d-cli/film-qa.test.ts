@@ -108,6 +108,94 @@ describe("FilmScanner flash detection", () => {
   });
 });
 
+const PAN = 3;
+const SCENE_FRAMES = 16;
+const GLITCH = 8;
+
+/** Smooth, non-repeating pattern (0-255) that stands in for a detailed background. */
+function texture(x: number, y: number, channel: number): number {
+  const lattice = (ix: number, iy: number): number => (Math.imul(Math.imul(ix, 73856093) ^ Math.imul(iy, 19349663) ^ (channel + 1), 2654435761) >>> 24);
+  const gx = x / 9, gy = y / 9;
+  const x0 = Math.floor(gx), y0 = Math.floor(gy);
+  const tx = gx - x0, ty = gy - y0;
+  const top = lattice(x0, y0) * (1 - tx) + lattice(x0 + 1, y0) * tx;
+  const bottom = lattice(x0, y0 + 1) * (1 - tx) + lattice(x0 + 1, y0 + 1) * tx;
+  return 30 + 0.6 * (top * (1 - ty) + bottom * ty);
+}
+
+/** The textured background seen by a camera at (cameraX, cameraY). */
+function view(cameraX: number, cameraY = 0): Uint8Array {
+  const rgb = new Uint8Array(WIDTH * HEIGHT * 3);
+  for (let at = 0; at < rgb.length; at++) {
+    const pixel = Math.floor(at / 3);
+    rgb[at] = texture((pixel % WIDTH) + cameraX, Math.floor(pixel / WIDTH) + cameraY, at % 3);
+  }
+  return rgb;
+}
+
+function paint(rgb: Uint8Array, area: Omit<Rect, "color">, color: (value: number, x: number, y: number, channel: number) => number): Uint8Array {
+  const painted = Uint8Array.from(rgb);
+  for (let y = area.y; y < area.y + area.h; y++) for (let x = area.x; x < area.x + area.w; x++) for (let c = 0; c < 3; c++) {
+    const at = (y * WIDTH + x) * 3 + c;
+    painted[at] = Math.max(0, Math.min(255, color(rgb[at]!, x, y, c)));
+  }
+  return painted;
+}
+
+const WHOLE = { x: 0, y: 0, w: WIDTH, h: HEIGHT };
+/** 36 x 20 pixels: 5% of the frame. */
+const REGION = { x: 60, y: 30, w: 36, h: 20 };
+
+/** A panning camera with a bright object that crosses the view at 9 pixels per frame. */
+const movingScene = (): Uint8Array[] => Array.from({ length: SCENE_FRAMES }, (_, i) =>
+  paint(view(i * PAN), { x: 4 + i * 9, y: 50, w: 16, h: 24 }, (_value, x, y, c) => 120 + 0.5 * texture(x - i * 9 + 500, y, c)));
+
+describe("FilmScanner one-frame pops in moving scenes", () => {
+  const glitches: readonly (readonly [string, Omit<Rect, "color">, (value: number, x: number, y: number, channel: number) => number])[] = [
+    ["a full-frame flash", WHOLE, (value) => value + 90],
+    ["a white frame", WHOLE, () => 255],
+    ["a black frame", WHOLE, () => 0],
+    ["a black region", REGION, () => 0],
+    ["a flat gray region", REGION, () => 128],
+    ["an inverted region", REGION, (value) => 255 - value],
+    ["a region of block noise", REGION, (_value, x, y, c) => Math.imul(Math.imul(x >> 2, 73856093) ^ Math.imul(y >> 2, 19349663) ^ (c + 7), 2654435761) >>> 24]
+  ];
+  it.each(glitches)("finds %s and only that frame", (_name, area, color) => {
+    const frames = movingScene();
+    frames[GLITCH] = paint(frames[GLITCH]!, area, color);
+    const report = scan(frames);
+    expect(report.pops.map((pop) => pop.frame)).toEqual([GLITCH]);
+    // The box covers the glitch to within one 8-cell block (16 pixels here).
+    const { box } = report.pops[0]!;
+    expect(box.x).toBeLessThanOrEqual(area.x + 16);
+    expect(box.y).toBeLessThanOrEqual(area.y + 16);
+    expect(box.x + box.w).toBeGreaterThanOrEqual(area.x + area.w - 16);
+    expect(box.y + box.h).toBeGreaterThanOrEqual(area.y + area.h - 16);
+    expect(box.w * box.h).toBeLessThanOrEqual((area.w + 32) * (area.h + 32));
+  });
+
+  it("finds a blank region in a still scene", () => {
+    const still = view(0);
+    expect(scan(Array.from({ length: 6 }, (_, i) => (i === 3 ? paint(still, REGION, () => 0) : still))).pops.map((pop) => pop.frame)).toEqual([3]);
+  });
+
+  it("does not flag motion, camera shake, cuts, particles or longer flashes", () => {
+    const replace = (change: (rgb: Uint8Array, i: number) => Uint8Array): Uint8Array[] => movingScene().map(change);
+    const spark = (i: number, k: number): Omit<Rect, "color"> => ({ x: (k * 37 + i * 11) % (WIDTH - 3), y: (k * 23 + i * 7) % (HEIGHT - 3), w: 3, h: 3 });
+    const scenes: Readonly<Record<string, readonly Uint8Array[]>> = {
+      motion: movingScene(),
+      "whip pan faster than the search range": Array.from({ length: SCENE_FRAMES }, (_, i) => view(i * 40)),
+      "one-frame camera kick": Array.from({ length: SCENE_FRAMES }, (_, i) => view(i * PAN + (i === GLITCH ? 6 : 0), i === GLITCH ? -5 : 0)),
+      "camera shake": Array.from({ length: SCENE_FRAMES }, (_, i) => view(i * PAN + (i % 2) * 5, (i % 3) * 4)),
+      cut: replace((rgb, i) => (i < GLITCH ? rgb : view(900 + i * PAN, 400))),
+      particles: replace((rgb, i) => Array.from({ length: 12 }, (_, k) => k).reduce((image, k) => paint(image, spark(i, k), () => 250), rgb)),
+      "two-frame hit flash": replace((rgb, i) => (i === GLITCH || i === GLITCH + 1 ? paint(rgb, REGION, () => 255) : rgb)),
+      "two-frame full flash": replace((rgb, i) => (i === GLITCH || i === GLITCH + 1 ? paint(rgb, WHOLE, (value) => value + 90) : rgb))
+    };
+    for (const [name, frames] of Object.entries(scenes)) expect(scan(frames).pops, name).toEqual([]);
+  });
+});
+
 describe("FilmScanner picture health", () => {
   it("treats a cut as clean and a one-frame flash as a pop", () => {
     const cut = [...Array.from({ length: 10 }, () => frame(gray(40))), ...Array.from({ length: 10 }, () => frame(gray(200)))];

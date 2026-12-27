@@ -16,6 +16,27 @@ function frame(lit: boolean, w: number, h: number): Uint8Array {
 /** Two seconds with five flashes in each. */
 const strobe = (w: number, h: number): Uint8Array[] => Array.from({ length: FPS * 2 }, (_, i) => frame(i % 6 >= 3, w, h));
 
+describe("one-frame pops", () => {
+  /** Diagonal gradient bars moving three pixels per frame. */
+  const moving = (i: number): Uint8Array =>
+    Uint8Array.from({ length: WIDTH * HEIGHT * 3 }, (_, at) => {
+      const pixel = Math.floor(at / 3);
+      return 110 + 70 * Math.sin(((pixel % WIDTH) - i * 3) / 11 + Math.floor(pixel / WIDTH) / 7);
+    });
+  const popsOf = (frames: readonly Uint8Array[]): number[] => {
+    const scanner = new FilmScanner(WIDTH, HEIGHT, FPS);
+    for (const rgb of frames) scanner.push(rgb);
+    return scanner.finish("moving").pops.map((pop) => pop.frame);
+  };
+
+  it("finds a corrupt region over 5% of a moving picture and leaves the motion alone", () => {
+    const frames = Array.from({ length: 12 }, (_, i) => moving(i));
+    expect(popsOf(frames)).toEqual([]);
+    for (let y = 30; y < 50; y++) frames[6]!.fill(0, (y * WIDTH + 50) * 3, (y * WIDTH + 86) * 3);
+    expect(popsOf(frames)).toEqual([6]);
+  });
+});
+
 describe("broadcast gate 6 (flashSafetyWcag)", () => {
   it("fails a local flash over 5% of the frame that the whole-frame tracker passes", () => {
     const frames = strobe(36, 20);
