@@ -132,9 +132,74 @@ describe("ParticleSurfaceField", () => {
     expect(() => new ParticleSurfaceField(BOUNDS, { smoothingRadius: 0.2, centerSmoothing: 2 })).toThrow(RangeError);
     expect(() => new ParticleSurfaceField(BOUNDS, { smoothingRadius: 0.2, maxStretch: 0.5 })).toThrow(RangeError);
   });
+
+  it("evaluates the kernels to the stored grid values, with a matching gradient", () => {
+    const field = new ParticleSurfaceField(BOUNDS, { smoothingRadius: 0.3, resolution: 24 });
+    const block: number[] = [];
+    for (let i = 0; i < 125; i++) block.push((i % 5) * 0.12 - 0.3, (Math.floor(i / 5) % 5) * 0.12 - 0.3, Math.floor(i / 25) * 0.12 - 0.3);
+    // A lone particle as well, so both kinds of kernel are covered.
+    field.update(new Float32Array([...block, 0.8, 0.8, 0.8]), 126);
+    expect(field.anisotropicCount).toBeGreaterThan(0);
+    expect(field.isotropicCount).toBeGreaterThan(0);
+    const { min, max } = field.bounds, cell = (max[0] - min[0]) / 24;
+    let worst = 0;
+    for (let z = 1; z < 24; z++) for (let y = 1; y < 24; y++) for (let x = 1; x < 24; x++) {
+      const stored = field.values[(z * 25 + y) * 25 + x]!;
+      worst = Math.max(worst, Math.abs(field.evaluate(min[0] + x * cell, min[1] + y * cell, min[2] + z * cell) - stored));
+    }
+    expect(worst).toBeLessThan(1e-4);
+    for (const [x, y, z] of [[0.27, 0.1, -0.05], [-0.31, -0.2, 0.12], [0.85, 0.83, 0.78]] as const) {
+      field.evaluate(x, y, z);
+      const gradient = [...field.gradient], step = 1e-5;
+      const slope = [[step, 0, 0], [0, step, 0], [0, 0, step]].map(([dx, dy, dz]) =>
+        (field.evaluate(x + dx!, y + dy!, z + dz!) - field.evaluate(x - dx!, y - dy!, z - dz!)) / (2 * step));
+      expect(Math.hypot(...gradient)).toBeGreaterThan(0.1);
+      for (let a = 0; a < 3; a++) expect(gradient[a]!).toBeCloseTo(slope[a]!, 3);
+    }
+  });
 });
 
 describe("physics.fluidSurface", () => {
+  it("draws a lone particle as a round drop at the default resolution, wherever it sits in a cell", () => {
+    const water = physics.fluidSurface({ maxParticles: 8 });
+    for (let k = 0; k < 24; k++) {
+      water.solver.clear();
+      water.solver.addParticle(-0.4 + k * 0.0317, 0.7 + k * 0.0231, -0.3 + k * 0.0273);
+      const center = water.solver.positions.slice(0, 3);
+      const { positions, normals, indices } = water.driver.remesh();
+      expect(isClosed({ positions, normals, indices }), `drop ${k}`).toBe(true);
+      const local = (vertex: number): number[] => [0, 1, 2].map((a) => positions[vertex * 3 + a]! - center[a]!);
+      let near = Infinity, far = 0, normalError = 0;
+      for (let t = 0; t < indices.length; t += 3) {
+        const corners = [0, 1, 2].map((q) => local(indices[t + q]!));
+        // The middle of a flat facet is the closest it gets to the centre: this bounds the silhouette from any direction.
+        const middle = [0, 1, 2].map((a) => (corners[0]![a]! + corners[1]![a]! + corners[2]![a]!) / 3);
+        const shaded = [0, 1, 2].map((a) => normals[indices[t]! * 3 + a]! + normals[indices[t + 1]! * 3 + a]! + normals[indices[t + 2]! * 3 + a]!);
+        const radius = Math.hypot(...middle);
+        near = Math.min(near, radius);
+        for (const corner of corners) far = Math.max(far, Math.hypot(...corner));
+        const cosine = (middle[0]! * shaded[0]! + middle[1]! * shaded[1]! + middle[2]! * shaded[2]!) / (radius * Math.hypot(...shaded));
+        normalError = Math.max(normalError, (Math.acos(Math.min(1, cosine)) * 180) / Math.PI);
+      }
+      expect(far / near, `drop ${k} roundness`).toBeLessThan(1.1);
+      expect(normalError, `drop ${k} normal error in degrees`).toBeLessThan(5);
+    }
+  });
+
+  it("rounds a separate drop without touching the body of liquid, and keeps both closed", () => {
+    const water = physics.fluidSurface({ ...POOL, surface: { resolution: 40 } });
+    water.emitBlock([0, 0.4, 0], [8, 6, 8]);
+    const body = water.driver.remesh();
+    const bodyVertices = body.positions.length / 3;
+    water.solver.addParticle(0.03, 1.4, 0.02);
+    const both = water.driver.remesh();
+    expect(isClosed(both)).toBe(true);
+    let drop = 0;
+    for (let o = 1; o < both.positions.length; o += 3) if (both.positions[o]! > 1.1) drop++;
+    expect(drop).toBeGreaterThan(100);
+    expect(both.positions.length / 3 - drop).toBe(bodyVertices);
+  });
+
   it("builds one closed mesh inside the grid that matches a whole-grid extraction", () => {
     const water = physics.fluidSurface({ ...POOL, surface: { resolution: 40 } });
     expect(water.emitBlock([0, 0.8, 0], [8, 8, 8])).toBe(512);

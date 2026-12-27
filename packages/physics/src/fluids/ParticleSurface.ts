@@ -7,7 +7,8 @@
  *
  * Each particle centre is smoothed toward its weighted neighbourhood mean, its neighbourhood covariance gives an
  * ellipsoid (flat along a free surface, round inside the bulk), and the ellipsoids are splatted into a dense
- * `(resolution + 1)^3` grid. `sample` reads that grid; values are `isoLevel - density`, so the liquid is `< 0`.
+ * `(resolution + 1)^3` grid. `sample` reads that grid; values fall from `isoLevel` in empty
+ * space through `0` at the surface, so the liquid is `< 0`.
  * The grid order and bounds match `extractMarchingCubesMesh` in `@aura3d/rendering`, which this package does not import.
  */
 
@@ -31,10 +32,14 @@ const MIN_RESOLUTION = 16;
 const MAX_RESOLUTION = 96;
 /** Neighbours (excluding the particle) needed before the covariance is trusted. */
 const ANISOTROPY_MIN_NEIGHBORS = 12;
-/** Radius of the fallback sphere for sparse particles, in units of `h`. */
+/** Kernel radius that sets the size of the fallback sphere for sparse particles, in units of `h`. */
 const ISOLATED_RADIUS = 0.5;
 /** Smallest fallback radius in grid cells: below it a lone droplet can fall between grid points and flicker as it moves. */
 const ISOLATED_MIN_CELLS = 1.15;
+/** Stored numbers per kernel: center xyz, G (6), weight, reach xyz. */
+const KERNEL_STRIDE = 13;
+/** Edge length in grid cells of the buckets that index the kernels for `evaluate`. */
+const BUCKET_CELLS = 4;
 
 function nextPowerOfTwo(n: number): number {
   let p = 64;
@@ -158,7 +163,10 @@ export class ParticleSurfaceField {
   readonly isoLevel: number;
   readonly centerSmoothing: number;
   readonly maxStretch: number;
-  /** Grid values, x fastest then y then z: `isoLevel - density`. */
+  /**
+   * Grid values, x fastest then y then z: `isoLevel * (1 - cbrt(density / isoLevel))`. Density falls off as the cube of a
+   * kernel's `1 - q^2`, so its cube root is close to linear in distance and interpolation finds the surface accurately.
+   */
   readonly values: Float32Array;
   /** Trilinear field value at a world point; `< 0` inside the liquid, `isoLevel` outside the grid. */
   readonly sample: (x: number, y: number, z: number) => number;
@@ -169,6 +177,17 @@ export class ParticleSurfaceField {
   /** Particles splatted as fallback spheres (fewer than 12 neighbours) in the latest update. */
   isotropicCount = 0;
 
+  /** World-space gradient of the field at the last {@link ParticleSurfaceField.evaluate}; points out of the liquid. */
+  readonly gradient = new Float64Array(3);
+
+  private kernels = new Float64Array(0);
+  private kernelCount = 0;
+  /** Chained lists of kernel offsets per bucket, built on the first `evaluate` after an update. */
+  private readonly bucketHead: Int32Array;
+  private bucketNext = new Int32Array(0);
+  private bucketKernel = new Int32Array(0);
+  private bucketsReady = false;
+  private readonly bucketStride: number;
   private readonly cell: number;
   private readonly invCell: number;
   private readonly minX: number;
@@ -223,6 +242,8 @@ export class ParticleSurfaceField {
     this.minX = cx - half;
     this.minY = cy - half;
     this.minZ = cz - half;
+    this.bucketStride = Math.ceil(resolution / BUCKET_CELLS);
+    this.bucketHead = new Int32Array(this.bucketStride ** 3);
     const stride = resolution + 1;
     this.values = new Float32Array(stride * stride * stride).fill(isoLevel);
 
@@ -258,10 +279,20 @@ export class ParticleSurfaceField {
   update(positions: Float32Array, count: number): void {
     if (!Number.isInteger(count) || count < 0) throw new RangeError("ParticleSurfaceField.update: count must be a non-negative integer.");
     const n = Math.min(count, Math.floor(positions.length / 3));
-    this.values.fill(this.isoLevel);
+    const values = this.values, isoLevel = this.isoLevel;
     this.anisotropicCount = 0;
     this.isotropicCount = 0;
-    if (n === 0) return;
+    this.kernelCount = 0;
+    this.bucketsReady = false;
+    if (n === 0) { values.fill(isoLevel); return; }
+    values.fill(0);
+    if (this.kernels.length < n * KERNEL_STRIDE) this.kernels = new Float64Array(n * KERNEL_STRIDE);
+    // The surface radius of a lone particle under the paper's fallback kernel (radius r, weight 8). The kernel used here has
+    // the same surface but reaches one cell past it, so every grid edge that crosses the surface has both ends inside the
+    // kernel. With a shorter reach the outer end reads "empty" at any distance and the vertex lands off the sphere.
+    const loneRadius = Math.max(ISOLATED_RADIUS * this.smoothingRadius, ISOLATED_MIN_CELLS * this.cell) * Math.sqrt(1 - Math.cbrt(isoLevel * ISOLATED_RADIUS ** 3));
+    const loneReach = loneRadius + 1.05 * this.cell;
+    const loneWeight = isoLevel / (1 - (loneRadius / loneReach) ** 2) ** 3;
     const h = this.smoothingRadius, invH = 1 / h, h2 = h * h;
     const hash = this.hash;
     hash.build(positions, n);
@@ -345,19 +376,92 @@ export class ParticleSurfaceField {
         }
       }
       if (!anisotropic) {
-        const r = Math.max(ISOLATED_RADIUS * h, ISOLATED_MIN_CELLS * this.cell);
-        g00 = 1 / r; g11 = g00; g22 = g00;
-        ex = r; ey = r; ez = r;
-        // The paper's det(G) factor: a smaller kernel is proportionally denser, so sparse particles do not vanish.
-        weight = volume / (ISOLATED_RADIUS * ISOLATED_RADIUS * ISOLATED_RADIUS);
+        g00 = 1 / loneReach; g11 = g00; g22 = g00;
+        ex = loneReach; ey = loneReach; ez = loneReach;
+        weight = volume * loneWeight;
         this.isotropicCount++;
       } else {
         this.anisotropicCount++;
       }
+      const kernels = this.kernels, k = this.kernelCount++ * KERNEL_STRIDE;
+      kernels[k] = centerX; kernels[k + 1] = centerY; kernels[k + 2] = centerZ;
+      kernels[k + 3] = g00; kernels[k + 4] = g01; kernels[k + 5] = g02; kernels[k + 6] = g11; kernels[k + 7] = g12; kernels[k + 8] = g22;
+      kernels[k + 9] = weight; kernels[k + 10] = ex; kernels[k + 11] = ey; kernels[k + 12] = ez;
       this.splat(centerX, centerY, centerZ, g00, g01, g02, g11, g12, g22, ex, ey, ez, weight);
+    }
+    const invIso = 1 / isoLevel;
+    for (let i = 0; i < values.length; i++) {
+      const density = values[i]!;
+      values[i] = density === 0 ? isoLevel : isoLevel * (1 - Math.cbrt(density * invIso));
     }
   }
 
+  /**
+   * The field at a world point from the kernels themselves, with no grid in between; also sets {@link gradient}, which is
+   * zero where no kernel reaches. Slower than `sample`, for drops the grid is too coarse to shape.
+   */
+  evaluate(x: number, y: number, z: number): number {
+    if (!this.bucketsReady) this.buildBuckets();
+    const { kernels, gradient, isoLevel } = this;
+    let density = 0, gx = 0, gy = 0, gz = 0;
+    for (let entry = this.bucketHead[this.bucketAt(x, y, z)]!; entry !== -1; entry = this.bucketNext[entry]!) {
+      const k = this.bucketKernel[entry]!;
+      const rx = x - kernels[k]!, ry = y - kernels[k + 1]!, rz = z - kernels[k + 2]!;
+      const g00 = kernels[k + 3]!, g01 = kernels[k + 4]!, g02 = kernels[k + 5]!, g11 = kernels[k + 6]!, g12 = kernels[k + 7]!, g22 = kernels[k + 8]!;
+      const qx = g00 * rx + g01 * ry + g02 * rz, qy = g01 * rx + g11 * ry + g12 * rz, qz = g02 * rx + g12 * ry + g22 * rz;
+      const q2 = qx * qx + qy * qy + qz * qz;
+      if (q2 >= 1) continue;
+      const u = 1 - q2, wu2 = kernels[k + 9]! * u * u;
+      density += wu2 * u;
+      gx += wu2 * (g00 * qx + g01 * qy + g02 * qz);
+      gy += wu2 * (g01 * qx + g11 * qy + g12 * qz);
+      gz += wu2 * (g02 * qx + g12 * qy + g22 * qz);
+    }
+    const root = Math.cbrt(density / isoLevel);
+    // The density's gradient is -6 times the sums above, and the cube root contributes 1 / (3 root^2).
+    const scale = density > 0 ? 2 / (root * root) : 0;
+    gradient[0] = gx * scale; gradient[1] = gy * scale; gradient[2] = gz * scale;
+    return isoLevel * (1 - root);
+  }
+
+  private bucketCoordinate(offset: number): number {
+    return Math.min(this.bucketStride - 1, Math.max(0, Math.floor((offset * this.invCell) / BUCKET_CELLS)));
+  }
+
+  private bucketAt(x: number, y: number, z: number): number {
+    return (this.bucketCoordinate(z - this.minZ) * this.bucketStride + this.bucketCoordinate(y - this.minY)) * this.bucketStride + this.bucketCoordinate(x - this.minX);
+  }
+
+  /** List every kernel in each bucket its bounding box touches. */
+  private buildBuckets(): void {
+    const { kernels, bucketHead: head, bucketStride: stride } = this;
+    head.fill(-1);
+    let entries = 0;
+    for (let k = 0; k < this.kernelCount * KERNEL_STRIDE; k += KERNEL_STRIDE) {
+      const cx = kernels[k]! - this.minX, cy = kernels[k + 1]! - this.minY, cz = kernels[k + 2]! - this.minZ;
+      const ex = kernels[k + 10]!, ey = kernels[k + 11]!, ez = kernels[k + 12]!;
+      const x0 = this.bucketCoordinate(cx - ex), x1 = this.bucketCoordinate(cx + ex);
+      const y0 = this.bucketCoordinate(cy - ey), y1 = this.bucketCoordinate(cy + ey);
+      const z0 = this.bucketCoordinate(cz - ez), z1 = this.bucketCoordinate(cz + ez);
+      const needed = entries + (x1 - x0 + 1) * (y1 - y0 + 1) * (z1 - z0 + 1);
+      if (needed > this.bucketNext.length) {
+        const next = new Int32Array(Math.max(needed, this.bucketNext.length * 2, 1024)), offsets = new Int32Array(next.length);
+        next.set(this.bucketNext);
+        offsets.set(this.bucketKernel);
+        this.bucketNext = next;
+        this.bucketKernel = offsets;
+      }
+      for (let bz = z0; bz <= z1; bz++) for (let by = y0; by <= y1; by++) for (let bx = x0; bx <= x1; bx++) {
+        const bucket = (bz * stride + by) * stride + bx;
+        this.bucketKernel[entries] = k;
+        this.bucketNext[entries] = head[bucket]!;
+        head[bucket] = entries++;
+      }
+    }
+    this.bucketsReady = true;
+  }
+
+  /** Add one kernel's density to the grid. */
   private splat(
     cx: number, cy: number, cz: number,
     g00: number, g01: number, g02: number, g11: number, g12: number, g22: number,
@@ -382,7 +486,7 @@ export class ParticleSurfaceField {
           const q2 = qx * qx + qy * qy + qz * qz;
           if (q2 >= 1) continue;
           const u = 1 - q2;
-          values[row + x] = values[row + x]! - weight * u * u * u;
+          values[row + x] = values[row + x]! + weight * u * u * u;
         }
       }
     }

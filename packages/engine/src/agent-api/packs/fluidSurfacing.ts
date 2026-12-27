@@ -183,6 +183,102 @@ function extractFluidMesh(field: ParticleSurfaceField): SurfaceMesh | undefined 
   return written === 0 ? undefined : { positions, normals, uvs, indices: written === indexCount ? indices : indices.slice(0, written) };
 }
 
+/** A separate piece of liquid with at most this many triangles is a drop or a few: too coarse on the grid to look round. */
+const DROPLET_MAX_TRIANGLES = 260;
+/** Times a small piece may be split; a drop one grid cell in radius (about 30 triangles) needs both. */
+const DROPLET_SPLITS = 2;
+const EDGE_KEY = 2 ** 26;
+
+/**
+ * Rounds the small separate pieces of the mesh: every triangle of such a piece is split into four and its vertices are moved
+ * onto the field evaluated from the kernels. Whole pieces are split, so the mesh stays closed, and the choice depends only on
+ * a piece's triangles, so a drop that moves without crossing a grid point keeps its topology. A larger body is not changed.
+ */
+function roundDroplets(mesh: SurfaceMesh, field: ParticleSurfaceField, splits = DROPLET_SPLITS): SurfaceMesh {
+  if (splits === 0) return mesh;
+  const { indices } = mesh;
+  const vertexCount = mesh.positions.length / 3;
+  // Pieces: union-find over the triangles' vertices.
+  const parent = new Uint32Array(vertexCount);
+  for (let i = 0; i < vertexCount; i++) parent[i] = i;
+  const find = (vertex: number): number => {
+    let root = vertex;
+    while (parent[root]! !== root) { parent[root] = parent[parent[root]!]!; root = parent[root]!; }
+    return root;
+  };
+  for (let t = 0; t < indices.length; t += 3) {
+    const a = find(indices[t]!);
+    parent[find(indices[t + 1]!)] = a;
+    parent[find(indices[t + 2]!)] = a;
+  }
+  const triangles = new Uint32Array(vertexCount);
+  for (let t = 0; t < indices.length; t += 3) { const root = find(indices[t]!); triangles[root] = triangles[root]! + 1; }
+  let split = 0;
+  for (let i = 0; i < vertexCount; i++) if (triangles[i]! <= DROPLET_MAX_TRIANGLES) split += triangles[i]!;
+  if (split === 0) return mesh;
+
+  // Each edge of a split triangle gains one vertex; shared edges leave the arrays part empty until the final slice.
+  const capacity = vertexCount + 3 * split;
+  const positions = new Float32Array(capacity * 3), normals = new Float32Array(capacity * 3), uvs = new Float32Array(capacity * 2);
+  positions.set(mesh.positions);
+  normals.set(mesh.normals);
+  uvs.set(mesh.uvs);
+  const { bounds, gradient } = field;
+  const maxMove = (0.5 * (bounds.max[0] - bounds.min[0])) / field.resolution;
+
+  /** Move a vertex onto the surface with a few bounded Newton steps and take its normal there. */
+  const project = (vertex: number): void => {
+    const o = vertex * 3;
+    for (let step = 0; step < 4; step++) {
+      const value = field.evaluate(positions[o]!, positions[o + 1]!, positions[o + 2]!);
+      const slope = Math.hypot(gradient[0]!, gradient[1]!, gradient[2]!);
+      // Halfway between two joined drops the field can be flat: keep what the grid gave.
+      if (slope * maxMove < 1e-3) break;
+      for (let a = 0; a < 3; a++) normals[o + a] = gradient[a]! / slope;
+      if (Math.abs(value) < 1e-4) break;
+      const move = Math.min(maxMove, Math.max(-maxMove, -value / slope)) / slope;
+      for (let a = 0; a < 3; a++) positions[o + a] = Math.min(bounds.max[a]!, Math.max(bounds.min[a]!, positions[o + a]! + gradient[a]! * move));
+    }
+    // The polygonizer's mapping: longitude and latitude of the normal.
+    uvs[vertex * 2] = Math.atan2(normals[o + 2]!, normals[o]!) / (2 * Math.PI) + 0.5;
+    uvs[vertex * 2 + 1] = Math.acos(Math.max(-1, Math.min(1, normals[o + 1]!))) / Math.PI;
+  };
+
+  for (let i = 0; i < vertexCount; i++) if (triangles[find(i)]! <= DROPLET_MAX_TRIANGLES) project(i);
+  let count = vertexCount;
+  const midpoints = new Map<number, number>();
+  const middle = (a: number, b: number): number => {
+    const key = a < b ? a * EDGE_KEY + b : b * EDGE_KEY + a;
+    const known = midpoints.get(key);
+    if (known !== undefined) return known;
+    const vertex = count++;
+    let length = 0;
+    for (let k = 0; k < 3; k++) {
+      positions[vertex * 3 + k] = (positions[a * 3 + k]! + positions[b * 3 + k]!) * 0.5;
+      normals[vertex * 3 + k] = normals[a * 3 + k]! + normals[b * 3 + k]!;
+      length += normals[vertex * 3 + k]! ** 2;
+    }
+    length = Math.sqrt(length);
+    for (let k = 0; k < 3; k++) normals[vertex * 3 + k] = length > 1e-6 ? normals[vertex * 3 + k]! / length : normals[a * 3 + k]!;
+    project(vertex);
+    midpoints.set(key, vertex);
+    return vertex;
+  };
+  const out = new Uint32Array(indices.length + split * 9);
+  let written = 0;
+  for (let t = 0; t < indices.length; t += 3) {
+    const a = indices[t]!, b = indices[t + 1]!, c = indices[t + 2]!;
+    if (triangles[find(a)]! > DROPLET_MAX_TRIANGLES) {
+      out[written++] = a; out[written++] = b; out[written++] = c;
+      continue;
+    }
+    const ab = middle(a, b), bc = middle(b, c), ca = middle(c, a);
+    out.set([a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca], written);
+    written += 12;
+  }
+  return roundDroplets({ positions: positions.slice(0, count * 3), normals: normals.slice(0, count * 3), uvs: uvs.slice(0, count * 2), indices: out }, field, splits - 1);
+}
+
 function sameIndices(a: Uint32Array, b: Uint32Array): boolean {
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
@@ -279,7 +375,8 @@ class FluidSurfaceDriver extends MeshSimDriver<PbfStepMetrics> {
     this.meshedPositions.set(solver.positions.subarray(0, count * 3));
     this.meshedCount = count;
     this.remeshes += 1;
-    const next = extractFluidMesh(field);
+    const extracted = extractFluidMesh(field);
+    const next = extracted && roundDroplets(extracted, field);
     if (!next) this.mesh = this.emptyMesh;
     // Keeping the index array tells the base driver that only vertices changed.
     else if (sameIndices(next.indices, this.mesh.indices)) this.mesh = { ...next, indices: this.mesh.indices };
