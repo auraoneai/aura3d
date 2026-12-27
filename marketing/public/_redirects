@@ -10,10 +10,10 @@
 # ============================================================================
 
 # Bookmarks for the removed platformer lead back to the games gallery.
-/apps/showcase-kitewake https://auraone.ai/aura3d/apps/showcase-index/ 301
-/apps/showcase-kitewake/ https://auraone.ai/aura3d/apps/showcase-index/ 301
-/games/kitewake https://auraone.ai/aura3d/apps/showcase-index/ 301
-/games/kitewake/ https://auraone.ai/aura3d/apps/showcase-index/ 301
+/apps/showcase-kitewake /apps/showcase-index/ 301
+/apps/showcase-kitewake/ /apps/showcase-index/ 301
+/games/kitewake /apps/showcase-index/ 301
+/games/kitewake/ /apps/showcase-index/ 301
 
 # Retired public scenes lead to their current example or the examples hub.
 /apps/wow-concept-car-cinema /apps/vesper-gt/ 301

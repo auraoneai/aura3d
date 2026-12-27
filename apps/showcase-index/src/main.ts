@@ -432,6 +432,17 @@ const apps = [
     notes: "Falling-block reactor well on the game.fallingBlocks kit: clear four rows at once to discharge the core. Typed cabinet and arena backdrop around instanced gameplay cells; see apps/showcase-blockfall-reactor/README.md."
   },
   {
+    id: "showcase-super-dario",
+    route: "/apps/showcase-super-dario/",
+    routeHealth: "/apps/showcase-super-dario/route-health.json",
+    classification: "prototype",
+    publicShowcase: true,
+    primaryAssetStatus: "guest-release",
+    primitiveStatus: "within-stated-role",
+    claimStatus: "bounded",
+    notes: "Unofficial fan platformer by ChetasLua, adapted for Aura3D: three stages and a boss. The game module is a separately published guest release that the site build verifies by hash; it is not built from this repository."
+  },
+  {
     id: "showcase-tidebound",
     route: "/apps/showcase-tidebound/",
     routeHealth: "/apps/showcase-tidebound/route-health.json",

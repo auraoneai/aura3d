@@ -288,6 +288,15 @@ export function discoverExampleCatalog(root: string): { entries: ExampleCatalogE
     // `development showcase` makes no release claim, but a game the site catalog publishes
     // (apps-classification.md "Published Games Without Release Gates") stays a documented example.
     const documentedShowcase = Boolean(label && /^development showcase/i.test(label) && liveCatalogGames.has(path));
+    // A guest game's module is staged from its own published release (marketing/scripts/stage-featured-game.mjs), so
+    // the page here has no game source to build. Only a page that imports its pinned release manifest counts.
+    const guestManifest = `marketing/featured/${name.replace(/^showcase-/, "")}.json`;
+    const guestEntry = resolve(root, path, "src/main.ts");
+    if (directory === "apps" && existsSync(resolve(root, guestManifest)) && existsSync(guestEntry) &&
+        readFileSync(guestEntry, "utf8").includes(`/${guestManifest}"`)) {
+      exemptions.push({ sourcePath: path, reason: `guest release staged from ${guestManifest}, not built from source` });
+      continue;
+    }
     const nonPublic = gate && !/^release-ready candidate$/i.test(gate) ? gate : (label && nonPublicLabel.test(label) && !documentedShowcase ? label : undefined);
     if (nonPublic) {
       exemptions.push({ sourcePath: path, reason: `non-public classification: ${nonPublic}` });

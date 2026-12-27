@@ -359,7 +359,8 @@ const expectedGameIds = [
   "showcase-where-the-wind-wanders-port", "showcase-silt-and-signal-port", "showcase-cloud-runner-port",
   "showcase-shape-shift-sprint", "showcase-number-surge", "showcase-splat-turf", "showcase-polarity-orbs",
   "showcase-beat-hopper", "showcase-ramayan", "showcase-vault-breakers", "showcase-bank-shot",
-  "showcase-patrol-wing", "showcase-blockfall-reactor", "showcase-tidebound"
+  "showcase-patrol-wing", "showcase-blockfall-reactor", "showcase-tidebound",
+  "showcase-super-dario"
 ];
 const redirectedAliases: Readonly<Record<string, string>> = {
   "showcase-strange-orbit-port": "/apps/craterline-gp/",
@@ -376,7 +377,7 @@ const redirectedAliases: Readonly<Record<string, string>> = {
 };
 
 describe("live game inventory classification", () => {
-  it("covers exactly the 36 generated live game identities", () => {
+  it("covers exactly the 37 generated live game identities", () => {
     expect([...realGames.keys()].sort()).toEqual([...expectedGameIds].sort());
     expect([...realGames.values()].every((game) => game.kind === "game" && game.status === "live")).toBe(true);
     expect(realPlan.aliases.size).toBe(11);

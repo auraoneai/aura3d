@@ -1,0 +1,33 @@
+{
+  "schema": "aura3d-route-health/1.0",
+  "generatedAt": "2026-12-27T20:22:10.742Z",
+  "appId": "showcase-super-dario",
+  "route": "/apps/showcase-super-dario/",
+  "classification": "playable",
+  "publicShowcase": true,
+  "promotionStatus": "live",
+  "renderer": {
+    "path": "guest release bundle loaded by apps/showcase-super-dario/src/main.ts",
+    "productionRuntime": true
+  },
+  "primaryAssets": [],
+  "claimStatus": {
+    "status": "bounded",
+    "label": "playable",
+    "allowed": [
+      "unofficial fan game by ChetasLua, adapted for Aura3D",
+      "guest files verified by SHA-256 before the site build stages them"
+    ],
+    "notAllowed": [
+      "official or endorsed release",
+      "built from this repository's source",
+      "performance claim"
+    ]
+  },
+  "blockers": [],
+  "evidence": {
+    "releaseManifest": "marketing/featured/super-dario.json",
+    "staging": "marketing/scripts/stage-featured-game.mjs",
+    "screens": "evidence/super-dario/screens/final/"
+  }
+}

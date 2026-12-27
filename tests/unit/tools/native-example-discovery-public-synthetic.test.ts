@@ -155,6 +155,26 @@ describe("supported example discovery from synthetic roots", () => {
     });
   });
 
+  it("exempts a guest game only while its page loads the pinned release manifest", () => {
+    const guest = (main: string, manifest = true) => {
+      const root = fixture("| `showcase-guest` | development showcase | live |\n");
+      write(root, "tools/site/games.catalog.json", JSON.stringify({ games: [{ appFolder: "showcase-guest", url: "/apps/showcase-guest/" }] }));
+      write(root, "docs/games.md", "Play apps/showcase-guest.\n");
+      write(root, "apps/showcase-guest/index.html", "<canvas></canvas>");
+      write(root, "apps/showcase-guest/src/main.ts", main);
+      if (manifest) write(root, "marketing/featured/guest.json", "{}");
+      return discoverExampleCatalog(root);
+    };
+    const loader = 'import release from "../../../marketing/featured/guest.json";\n';
+    expect(guest(loader).entries).toEqual([]);
+    expect(guest(loader).exemptions).toContainEqual({
+      sourcePath: "apps/showcase-guest", reason: "guest release staged from marketing/featured/guest.json, not built from source"
+    });
+    for (const catalog of [guest(loader, false), guest("export const game = 1;\n")]) {
+      expect(catalog.entries.map(({ id }) => id)).toEqual(["documented-example:apps/showcase-guest"]);
+    }
+  });
+
   it("exempts an app that holds only simulation modules, and lists it once anything makes it a route", () => {
     const simOnly = (extra: (root: string) => void = () => undefined, classification = "", routes: readonly object[] = []) => {
       const root = fixture(classification, routes);
