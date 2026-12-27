@@ -535,12 +535,16 @@ export function physicsMpm(options: PhysicsMpmOptions = {}): AuraMpmNodeBuilder 
   const size = options.particleSize ?? solver.dx * 0.9;
   if (!Number.isFinite(size) || size <= 0) throw new RangeError("physicsMpm: particleSize must be positive and finite.");
   const capacity = Math.max(solver.requestedParticles, solver.maxParticles);
-  const fast: [number, number, number] = [Math.min(1, base[0] * 0.6 + 0.4), Math.min(1, base[1] * 0.6 + 0.4), Math.min(1, base[2] * 0.6 + 0.4)];
-  const driver = new MpmSimDriver(solver, solver.dx * 0.3, {
-    base, fast, foamSpeed: 4, alpha: material === "ink" ? 0.6 : 1
-  }, capacity, options);
+  const lighten = (c: readonly [number, number, number]): [number, number, number] => [Math.min(1, c[0] * 0.6 + 0.4), Math.min(1, c[1] * 0.6 + 0.4), Math.min(1, c[2] * 0.6 + 0.4)];
+  // `color` paints the node's own material; other materials emitted into it keep their own colour.
+  const palette = MLS_MPM_MATERIAL_NAMES.map((name) => {
+    const own = name === material ? base : hexToLinear(MLS_MPM_MATERIALS[name].defaultColor);
+    return { base: own, fast: lighten(own) };
+  });
+  const look = { base, fast: lighten(base), foamSpeed: 4, alpha: material === "ink" ? 0.6 : 1, palette };
+  const driver = new MpmSimDriver(solver, solver.dx * 0.3, look, capacity, options);
   // Same-frame display on WebGPU: one unit sphere per particle, `size` across, coloured by the same speed ramp.
-  solver.enableGpuDisplay({ diameter: size, foamSpeed: 4, alpha: material === "ink" ? 0.6 : 1, base, fast });
+  solver.enableGpuDisplay({ diameter: size, ...look });
 
   const node = attachSimDriver(pointStream({
     name: options.name ?? `mpm-${material}`,

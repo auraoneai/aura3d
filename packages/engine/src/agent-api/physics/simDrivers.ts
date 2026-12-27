@@ -669,6 +669,8 @@ export interface ParticleSolverLike<TStats> {
   readonly positions: Float32Array;
   readonly velocities: Float32Array;
   readonly count: number;
+  /** Material id per particle, for a solver that mixes materials. */
+  readonly materialIds?: Uint8Array;
   step(dt: number): TStats;
   /** WebGPU solvers with same-frame display (MLS-MPM): per-particle instance matrices and colours of the latest step. */
   gpuDisplayBuffers?(): { readonly matrices: AuraSimGpuBuffer; readonly colors: AuraSimGpuBuffer; readonly count: number } | undefined;
@@ -681,6 +683,8 @@ export interface ParticleLook {
   readonly fast: readonly [number, number, number];
   readonly foamSpeed: number;
   readonly alpha: number;
+  /** Colour ramp per material id; ids without an entry use `base` and `fast`. */
+  readonly palette?: readonly { readonly base: readonly [number, number, number]; readonly fast: readonly [number, number, number] }[];
 }
 
 /** Steps a particle solver and streams its live particles into a `points.stream` node, coloured by speed. */
@@ -715,15 +719,17 @@ export class ParticleSimDriver<TStats> extends SimDriverBase<TStats> {
     const count = Math.min(this.solver.count, stream.capacity);
     if (count === 0) { stream.setDrawCount(0); return; }
     const v = this.solver.velocities, c = this.colors, look = this.look;
+    const ids = look.palette && this.solver.materialIds;
     for (let i = 0; i < count; i++) {
       const o = i * 3;
+      const { base, fast } = (ids && look.palette?.[ids[i]!]) || look;
       const speed = Math.hypot(v[o]!, v[o + 1]!, v[o + 2]!);
       const t = Math.min(1, speed / look.foamSpeed);
       const k = t * t * (3 - 2 * t);
       const ci = i * 4;
-      c[ci] = look.base[0] + (look.fast[0] - look.base[0]) * k;
-      c[ci + 1] = look.base[1] + (look.fast[1] - look.base[1]) * k;
-      c[ci + 2] = look.base[2] + (look.fast[2] - look.base[2]) * k;
+      c[ci] = base[0] + (fast[0] - base[0]) * k;
+      c[ci + 1] = base[1] + (fast[1] - base[1]) * k;
+      c[ci + 2] = base[2] + (fast[2] - base[2]) * k;
       c[ci + 3] = look.alpha;
     }
     stream.write(this.solver.positions, { count, colors: c.subarray(0, count * 4) });

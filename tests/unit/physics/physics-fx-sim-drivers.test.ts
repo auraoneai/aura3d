@@ -125,6 +125,20 @@ describe("drivers publish solver state to the node", () => {
     expect(options.colors[3]).toBe(1);
   });
 
+  it("mpm: mixed materials keep their own colours in one node", () => {
+    const bed = physics.mpm({ material: "snow", color: "#ff0000", particles: 64, cpuParticleCap: 64, gridResolution: 16, gravity: [0, 0, 0] });
+    bed.emitBlock([-0.5, 1, 0], [2, 2, 2]);
+    bed.emitBlock([0.5, 1, 0], [2, 2, 2], undefined, undefined, "mud");
+    const handle = recordingHandle();
+    simDriverOf(toSceneNode(bed))!.frame(frame(handle));
+    const [, { colors }] = handle.calls.filter((c) => c.name === "write").at(-1)!.args as [Float32Array, { colors: Float32Array }];
+    const [snow, mud] = [Array.from(colors.subarray(0, 3)), Array.from(colors.subarray(8 * 4, 8 * 4 + 3))];
+    expect(snow[0]).toBeCloseTo(1, 2);
+    expect(snow[1]).toBeLessThan(0.05);
+    expect(mud[0]).toBeLessThan(0.3);
+    expect(mud[1]).toBeGreaterThan(0.02);
+  });
+
   it("a manual step during the frame replaces the automatic one (no double stepping)", () => {
     const water = physics.particleFluids({ maxParticles: 8 });
     water.emitBlock([0, 2, 0], [2, 1, 1]);

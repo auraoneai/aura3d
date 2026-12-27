@@ -166,8 +166,22 @@ describe("solvers pack same-frame display buffers into their step submit", () =>
     expect((outputs[0]!.native as { destroyed: boolean }).destroyed).toBe(true);
   });
 
+  it("physics.mpm: gives the GPU display one colour ramp per material", () => {
+    const { native, buffers } = sharedNativeDevice();
+    const node = physics.mpm({ material: "snow", color: "#ff0000", particles: 64, cpuParticleCap: 64, gridResolution: 16 });
+    node.emitBlock([0, 1, 0], [2, 2, 2]);
+    node.emitBlock([0.5, 1, 0], [2, 2, 2], undefined, undefined, "mud");
+    expect(node.attachWebGpuDevice(native as never)).toBe(true);
+    node.solver.step(1 / 60);
+    const params = new Float32Array(buffers.find((b) => b.label === "aura3d-mpm-display-params")!.data.buffer);
+    const base = (id: number): number[] => Array.from(params.subarray(8 + id * 8, 11 + id * 8));
+    expect(base(0)).toEqual([1, 0, 0]); // `color` paints the node's own material
+    expect(base(4)[0]).toBeGreaterThan(base(4)[2]!); // mud keeps its own brown
+    expect(base(4)[0]).toBeLessThan(0.3);
+  });
+
   it("MlsMpmSolver: packs every live particle's matrix and colour in the step submit", () => {
-    const { native, events } = sharedNativeDevice();
+    const { native, events, buffers } = sharedNativeDevice();
     const solver = new MlsMpmSolver({ material: "snow", particles: 512, cpuParticleCap: 512, gridResolution: 16 });
     solver.emitBlock([0, 1, 0], [6, 6, 6]);
     solver.enableGpuDisplay({ diameter: 0.05, foamSpeed: 4, alpha: 1, base: [0.9, 0.9, 1], fast: [1, 1, 1] });
@@ -180,6 +194,9 @@ describe("solvers pack same-frame display buffers into their step submit", () =>
     expect(display.matrices.byteLength).toBeGreaterThanOrEqual(216 * 64);
     expect(display.colors.byteLength).toBeGreaterThanOrEqual(216 * 16);
     expect(solver.gpuDisplayStep).toBe(1);
+    // Without a palette every material id gets the one ramp.
+    const params = new Float32Array(buffers.find((b) => b.label === "aura3d-mpm-display-params")!.data.buffer);
+    for (let id = 0; id < 6; id++) expect(Array.from(params.subarray(8 + id * 8, 16 + id * 8)), String(id)).toEqual([0.9, 0.9, 1, 0, 1, 1, 1, 0].map(Math.fround));
   });
 
   it("NeuralDeformableSolver: packs position/normal/uv records matching the node's custom-geometry layout", () => {

@@ -189,14 +189,17 @@ export class GpuAvbdDisplay {
 
 /**
  * `mpm_pack_instances`: one `T * S(diameter)` matrix per live particle (an instanced unit sphere draws it) and a linear
- * RGBA colour blended from `base` to `fast` by smoothstep(speed / foamSpeed), the CPU `ParticleSimDriver` look.
+ * RGBA colour blended from `base` to `fast` by smoothstep(speed / foamSpeed), the CPU `ParticleSimDriver` look. The
+ * pair comes from the particle's material id (the `w` of its first `deformRows` entry).
  */
+const GPU_MPM_PALETTE_SIZE = 6;
+const GPU_MPM_PARAM_BYTES = 32 + GPU_MPM_PALETTE_SIZE * 32;
+
 export const GPU_MPM_DISPLAY_WGSL = /* wgsl */ `
 struct PackParams {
   counts: vec4<u32>,     // x = live particle count
   shape: vec4<f32>,      // x = diameter, y = foamSpeed, z = alpha
-  base: vec4<f32>,
-  fast: vec4<f32>,
+  palette: array<vec4<f32>, ${GPU_MPM_PALETTE_SIZE * 2}>, // base, fast per material id
 };
 
 @group(0) @binding(0) var<uniform> pack: PackParams;
@@ -204,6 +207,7 @@ struct PackParams {
 @group(0) @binding(2) var<storage, read> velJp: array<vec4<f32>>;
 @group(0) @binding(3) var<storage, read_write> outMatrices: array<mat4x4<f32>>;
 @group(0) @binding(4) var<storage, read_write> outColors: array<vec4<f32>>;
+@group(0) @binding(5) var<storage, read> deformRows: array<vec4<f32>>;
 
 @compute @workgroup_size(64)
 fn mpm_pack_instances(@builtin(global_invocation_id) id: vec3<u32>) {
@@ -218,7 +222,8 @@ fn mpm_pack_instances(@builtin(global_invocation_id) id: vec3<u32>) {
   );
   let t = clamp(length(velJp[i].xyz) / max(pack.shape.y, 1e-6), 0.0, 1.0);
   let k = t * t * (3.0 - 2.0 * t);
-  outColors[i] = vec4<f32>(mix(pack.base.xyz, pack.fast.xyz, k), pack.shape.z);
+  let m = min(u32(deformRows[i * 3u].w + 0.5), ${GPU_MPM_PALETTE_SIZE - 1}u) * 2u;
+  outColors[i] = vec4<f32>(mix(pack.palette[m].xyz, pack.palette[m + 1u].xyz, k), pack.shape.z);
 }
 `;
 
@@ -229,6 +234,8 @@ export interface GpuMpmDisplayLook {
   readonly alpha: number;
   readonly base: readonly [number, number, number];
   readonly fast: readonly [number, number, number];
+  /** Colour ramp per material id, for a solver that mixes materials. Ids without an entry use `base` and `fast`. */
+  readonly palette?: readonly { readonly base: readonly [number, number, number]; readonly fast: readonly [number, number, number] }[];
 }
 
 /** Instance matrices and colours for every particle slot of an MPM solver. */
@@ -238,19 +245,19 @@ export class GpuMpmDisplay {
   private readonly pipeline: PackPipeline;
   private readonly group: unknown;
   private readonly params: WebGpuComputeBufferLike;
-  private readonly paramBytes = new ArrayBuffer(64);
+  private readonly paramBytes = new ArrayBuffer(GPU_MPM_PARAM_BYTES);
   private readonly owned: WebGpuComputeBufferLike[] = [];
   private destroyed = false;
 
-  constructor(private readonly device: WebGpuComputeDeviceLike, posMass: WebGpuComputeBufferLike, velJp: WebGpuComputeBufferLike, capacity: number, private readonly look: GpuMpmDisplayLook) {
-    this.pipeline = createPackPipeline(device, "aura3d-mpm-display", GPU_MPM_DISPLAY_WGSL, "mpm_pack_instances", ["uniform", "read", "read", "write", "write"]);
-    this.params = this.make("aura3d-mpm-display-params", 64, GPU_BUFFER_USAGE_UNIFORM | GPU_BUFFER_USAGE_COPY_DST);
+  constructor(private readonly device: WebGpuComputeDeviceLike, posMass: WebGpuComputeBufferLike, velJp: WebGpuComputeBufferLike, deformRows: WebGpuComputeBufferLike, capacity: number, private readonly look: GpuMpmDisplayLook) {
+    this.pipeline = createPackPipeline(device, "aura3d-mpm-display", GPU_MPM_DISPLAY_WGSL, "mpm_pack_instances", ["uniform", "read", "read", "write", "write", "read"]);
+    this.params = this.make("aura3d-mpm-display-params", GPU_MPM_PARAM_BYTES, GPU_BUFFER_USAGE_UNIFORM | GPU_BUFFER_USAGE_COPY_DST);
     const slots = Math.max(1, capacity);
     const matrices = this.make("aura3d-mpm-display-matrices", slots * 64, GPU_DISPLAY_BUFFER_USAGE);
     const colors = this.make("aura3d-mpm-display-colors", slots * 16, GPU_DISPLAY_BUFFER_USAGE);
     this.matrices = { native: matrices, byteLength: slots * 64, producer: device };
     this.colors = { native: colors, byteLength: slots * 16, producer: device };
-    this.group = bindGroup(device, "aura3d-mpm-display", this.pipeline.layout, [{ buffer: this.params, size: 64 }, { buffer: posMass }, { buffer: velJp }, { buffer: matrices }, { buffer: colors }]);
+    this.group = bindGroup(device, "aura3d-mpm-display", this.pipeline.layout, [{ buffer: this.params, size: GPU_MPM_PARAM_BYTES }, { buffer: posMass }, { buffer: velJp }, { buffer: matrices }, { buffer: colors }, { buffer: deformRows }]);
   }
 
   private make(label: string, size: number, usage: number): WebGpuComputeBufferLike {
@@ -265,8 +272,11 @@ export class GpuMpmDisplay {
     const u = new Uint32Array(this.paramBytes), f = new Float32Array(this.paramBytes), look = this.look;
     u[0] = count;
     f[4] = look.diameter; f[5] = look.foamSpeed; f[6] = look.alpha;
-    f[8] = look.base[0]; f[9] = look.base[1]; f[10] = look.base[2]; f[11] = 1;
-    f[12] = look.fast[0]; f[13] = look.fast[1]; f[14] = look.fast[2]; f[15] = 1;
+    for (let m = 0; m < GPU_MPM_PALETTE_SIZE; m++) {
+      const { base, fast } = look.palette?.[m] ?? look;
+      f.set(base, 8 + m * 8);
+      f.set(fast, 12 + m * 8);
+    }
     this.device.queue.writeBuffer(this.params, 0, this.paramBytes);
     const pass = encoder.beginComputePass({ label: "aura3d-mpm-display-pack" });
     pass.setPipeline(this.pipeline.pipeline);

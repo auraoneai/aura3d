@@ -2141,7 +2141,7 @@ export class MlsMpmSolver {
     if (this.displayLook) {
       if (!this.display || this.display.res !== res) {
         this.destroyDisplay();
-        this.display = { res, pack: new GpuMpmDisplay(device, res.posMassBuf, res.velJpBuf, res.capacity, this.displayLook) };
+        this.display = { res, pack: new GpuMpmDisplay(device, res.posMassBuf, res.velJpBuf, res.deformBuf, res.capacity, this.displayLook) };
       }
       this.display.pack.encode(encoder, n);
       this._gpuDisplayStep = this.stepCount + 1;
