@@ -12,15 +12,31 @@ export const materialColors: Readonly<Record<BedMaterial, Rgb>> = {
 
 /** The surface meets the timber edging here and rises from it no steeper than loose material can stand. */
 const EDGE_HEIGHT = 0.012;
-const REPOSE = 0.85;
+const REPOSE = 0.7;
+/** Top of the timber edging, its width, and how far past it spilled grains lie. */
+const TIMBER = { top: 0.02, width: 0.12, spill: 0.16 } as const;
+/** Grains faster than this are in the air; slower ones lie on something. */
+const FLYING_SPEED = 0.45;
 
 const smoothstep = (a: number, b: number, v: number): number => {
   const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
 
+/** Share of the particles on top of a bed that are drawn as separate grains. */
+const RESTING_SHARE = 0.06;
+
+/** Fixed random number in [0, 1) for a particle. Particles are numbered row by row, so the bits need thorough mixing. */
+export function grainDice(particle: number): number {
+  let h = Math.imul(particle + 1, 0x9e3779b1);
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
 export interface SkinParticles {
   readonly positions: Float32Array;
+  readonly velocities: Float32Array;
   readonly materialIds: Uint8Array;
   readonly count: number;
 }
@@ -104,19 +120,32 @@ export class BedSkin {
   }
 
   /**
-   * Individual grains as instance matrices and linear colours: every particle thrown clear of the surface, and one in
-   * eight of those lying on it. Returns how many were written (at most `capacity`).
+   * Individual grains as instance matrices and linear colours: those thrown up by the dozer while `moving`, and a few
+   * of those on top. None hangs in the air: a slow grain lies on the drawn surface, and material the simulation
+   * box holds up against its invisible walls lies on the timber or the ground beside it. Returns how many were written.
    */
-  writeGrains(particles: SkinParticles, matrices: Float32Array, rgba: Float32Array, capacity: number): number {
+  writeGrains(particles: SkinParticles, matrices: Float32Array, rgba: Float32Array, capacity: number, moving: boolean): number {
     const { spacing, colorOf } = this.options;
     let written = 0;
     for (let p = 0; p < particles.count && written < capacity; p++) {
-      const x = particles.positions[p * 3]!, y = particles.positions[p * 3 + 1]!, z = particles.positions[p * 3 + 2]!;
-      const above = y - this.surfaceAt(x, z), dice = (Math.imul(p + 1, 0x9e3779b1) >>> 0) / 4294967296;
-      if (above < -0.55 * spacing || (above < 0.7 * spacing && dice > 0.12)) continue;
-      // Material pressed up the invisible walls of the simulation box would hang in the air over the timber.
-      if (y > this.limitAt(x, z) + 0.5 * spacing && this.limitAt(x, z) < 0.12) continue;
-      const size = spacing * (0.34 + 0.5 * ((dice * 37) % 1)), turn = dice * 97, c = Math.cos(turn) * size, s = Math.sin(turn) * size;
+      let x = particles.positions[p * 3]!, y = particles.positions[p * 3 + 1]!, z = particles.positions[p * 3 + 2]!;
+      const surface = this.surfaceAt(x, z), above = y - surface, dice = grainDice(p);
+      if (above < -0.55 * spacing) continue;
+      const size = spacing * (0.34 + 0.5 * ((dice * 37) % 1)), rest = size * 0.3;
+      const toX = BED_SIZE.x / 2 - Math.abs(x - this.options.x), toZ = BED_SIZE.z / 2 - Math.abs(z - this.options.z), inside = Math.min(toX, toZ);
+      const flying = moving && inside > 0.3 && above > 0.7 * spacing
+        && Math.hypot(particles.velocities[p * 3]!, particles.velocities[p * 3 + 1]!, particles.velocities[p * 3 + 2]!) > FLYING_SPEED;
+      if (!flying) {
+        if (dice > RESTING_SHARE) continue;
+        if (inside < 0.2 && above > 2 * spacing) {
+          // Over the edge: on the timber, or a little way past it.
+          const out = TIMBER.width * 0.15 + ((dice * 83) % 1) * (TIMBER.width + TIMBER.spill);
+          if (toX < toZ) x = this.options.x + Math.sign(x - this.options.x) * (BED_SIZE.x / 2 + out);
+          else z = this.options.z + Math.sign(z - this.options.z) * (BED_SIZE.z / 2 + out);
+          y = (out < TIMBER.width ? TIMBER.top : 0) + rest;
+        } else y = surface + rest;
+      }
+      const turn = dice * 97, c = Math.cos(turn) * size, s = Math.sin(turn) * size;
       matrices.set([c, 0, -s, 0, 0, size * 0.8, 0, 0, s, 0, c, 0, x, y, z, 1], written * 16);
       const color = colorOf(particles.materialIds[p]!), shade = 0.82 + 0.36 * ((dice * 11) % 1);
       rgba[written * 4] = color[0] * shade;

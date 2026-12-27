@@ -5,7 +5,7 @@ import { basin, type Point } from "./layout";
 export interface CameraPose { readonly position: Point; readonly target: Point; readonly fov: number }
 
 /** Opening shot: three-quarter view with the sun raking across the beds from the left. */
-export const CAMERA = { eye: [-1.2, 4.4, 9] as Point, target: [1, 0, -0.1] as Point, fov: 40 } as const;
+export const CAMERA = { eye: [-1.43, 4.3, 7.75] as Point, target: [0.41, 0, 0.54] as Point, fov: 41 } as const;
 
 /** What the camera leans towards: the dozer, or the space between it and the tank while it pours there. */
 export function cameraFocus(dozer: { readonly x: number; readonly z: number }, pouring: boolean): { readonly x: number; readonly z: number } {
@@ -16,8 +16,8 @@ export function cameraFocus(dozer: { readonly x: number; readonly z: number }, p
 /** Landscape frames the whole yard and leans towards the dozer; a tall phone screen follows the dozer closely. */
 export function framePose(aspect: number, focus: { readonly x: number; readonly z: number }, still: boolean): CameraPose {
   const tall = Math.min(1, Math.max(0, (1.35 - aspect) / 0.75));
-  const lean = still ? tall * 0.85 : 0.22 + tall * 0.63;
-  const reach = 1 + tall * 0.24;
+  const lean = still ? tall * 0.85 : 0.12 + tall * 0.73;
+  const reach = 1 + tall * 0.46;
   const x = CAMERA.target[0] + (focus.x - CAMERA.target[0]) * lean, z = CAMERA.target[2] + (focus.z - CAMERA.target[2]) * lean * 0.7;
   return {
     position: [x + (CAMERA.eye[0] - CAMERA.target[0]) * reach, CAMERA.eye[1] * reach, z + (CAMERA.eye[2] - CAMERA.target[2]) * reach],

@@ -8,14 +8,19 @@ export interface YardBudget {
   /** MPM grid cells along the bed's long side, including the solver's four-cell halo. */
   readonly gridResolution: number;
   /**
-   * Ceiling of the solver's automatic substeps. A solver whose first frame has no GPU device yet is capped at 2 by
-   * the engine and stays there after it attaches; at 2 the material gains energy, swells out of its bed and never rests, so the runtime sets this instead.
+   * Ceiling of the solver's automatic substeps, whose own is 32. Below about 5 on the GPU grids the material gains energy
+   * and swells out of its bed; above 6 a frame costs more without looking better.
    */
   readonly substeps: number;
   /** Beds stepped in one frame. The dozer is in at most two at once; the rest are asleep or settling. */
   readonly bedsPerFrame: number;
   /** Vertices of the drawn bed surface along x and z. */
   readonly skin: readonly [number, number];
+  /** Soft-edged sun shadows (48 taps a pixel against 9) and the size of the shadow map. */
+  readonly softShadows: boolean;
+  readonly shadowMap: 1024 | 2048;
+  /** Most foam patches drawn on the tank. */
+  readonly foam: number;
   /** Most separate grains drawn per bed. */
   readonly grains: number;
   readonly water: { readonly particles: number; readonly smoothingRadius: number; readonly surfaceRadius: number; readonly resolution: number; readonly updatesPerSecond: number };
@@ -24,9 +29,9 @@ export interface YardBudget {
 }
 
 const tiers: Readonly<Record<TierId, YardBudget>> = {
-  full: { id: "full", gridResolution: 34, substeps: 6, bedsPerFrame: 2, skin: [71, 51], grains: 1800, water: { particles: 460, smoothingRadius: 0.21, surfaceRadius: 0.18, resolution: 36, updatesPerSecond: 24 }, spray: 2400, pixelRatio: 1.75 },
-  mobile: { id: "mobile", gridResolution: 30, substeps: 6, bedsPerFrame: 2, skin: [57, 41], grains: 1100, water: { particles: 360, smoothingRadius: 0.22, surfaceRadius: 0.19, resolution: 32, updatesPerSecond: 20 }, spray: 1200, pixelRatio: 1.5 },
-  fallback: { id: "fallback", gridResolution: 19, substeps: 3, bedsPerFrame: 1, skin: [57, 41], grains: 400, water: { particles: 300, smoothingRadius: 0.23, surfaceRadius: 0.2, resolution: 30, updatesPerSecond: 15 }, spray: 500, pixelRatio: 1.25 }
+  full: { id: "full", gridResolution: 34, substeps: 6, bedsPerFrame: 2, skin: [71, 51], softShadows: true, shadowMap: 2048, foam: 200, grains: 1500, water: { particles: 460, smoothingRadius: 0.21, surfaceRadius: 0.18, resolution: 36, updatesPerSecond: 24 }, spray: 2400, pixelRatio: 1.75 },
+  mobile: { id: "mobile", gridResolution: 26, substeps: 6, bedsPerFrame: 2, skin: [57, 41], softShadows: false, shadowMap: 1024, foam: 120, grains: 600, water: { particles: 340, smoothingRadius: 0.22, surfaceRadius: 0.19, resolution: 28, updatesPerSecond: 15 }, spray: 1200, pixelRatio: 1.5 },
+  fallback: { id: "fallback", gridResolution: 19, substeps: 3, bedsPerFrame: 1, skin: [57, 41], softShadows: false, shadowMap: 2048, foam: 90, grains: 400, water: { particles: 300, smoothingRadius: 0.23, surfaceRadius: 0.2, resolution: 30, updatesPerSecond: 15 }, spray: 500, pixelRatio: 1.25 }
 };
 
 export function chooseBudget(options: { readonly webgpu: boolean; readonly smallScreen: boolean }): YardBudget {

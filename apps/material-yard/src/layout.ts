@@ -48,9 +48,9 @@ export function distanceToBed(bed: Bed, x: number, z: number): number {
 /** Water basin: `origin` is the node position, `bounds` the container in its local space. */
 export const basin = {
   origin: [4.75, 0.1, 0] as Point,
-  bounds: { min: [-0.8, 0, -0.62] as Point, max: [0.8, 1.15, 0.62] as Point },
+  bounds: { min: [-0.8, 0, -0.62] as Point, max: [0.8, 0.95, 0.62] as Point },
   rim: 0.5,
-  spout: [-0.45, 0.98, 0] as Point
+  spout: [-0.45, 1.04, 0] as Point
 } as const;
 
 /** Where the dozer may go, and the round obstacles inside that area. */

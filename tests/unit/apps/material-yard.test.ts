@@ -5,9 +5,10 @@ import { PbfFluidSolver } from "@aura3d/physics/solverless";
 import { bedFill, bedParticles, bladeThickness, cellSize, chooseBudget, solidThickness } from "../../../apps/material-yard/src/budgets";
 import { DOZER, bedsToStep, createDemo, createDozer, demoRoute, idleInput, keyAction, keyboardInput, steerTowards, stepDozer } from "../../../apps/material-yard/src/drive";
 import { BED_DEPTH, BED_SIZE, basin, bedAt, bedBounds, beds, distanceToBed, driveArea, obstacles, start, type BedMaterial } from "../../../apps/material-yard/src/layout";
-import { createPump, createYardRuntime } from "../../../apps/material-yard/src/runtime";
+import { createYardRuntime } from "../../../apps/material-yard/src/runtime";
+import { PourStream, writeFoam } from "../../../apps/material-yard/src/stream";
 import { beveledBox, groundHeight, yardGround } from "../../../apps/material-yard/src/shapes";
-import { BedSkin, materialColors } from "../../../apps/material-yard/src/skin";
+import { BedSkin, grainDice, materialColors } from "../../../apps/material-yard/src/skin";
 import { buildYard } from "../../../apps/material-yard/src/stage";
 import { TRACK, beltPoint, bladeEdge, colliderPoses, writeLinkMatrices } from "../../../apps/material-yard/src/tracks";
 import { cameraFocus, framePose, groundUnderPointer } from "../../../apps/material-yard/src/view";
@@ -50,6 +51,8 @@ describe("budgets", () => {
     expect(totals[0]! * beds.length).toBeLessThanOrEqual(100_000);
     // A CPU step of one bed has to fit a frame: about 10 ms was measured for 2,200 particles.
     expect(totals[2]).toBeLessThan(2600);
+    expect(mobile.gridResolution).toBeLessThan(full.gridResolution);
+    expect(mobile.substeps).toBe(full.substeps);
     expect(fallback.bedsPerFrame).toBe(1);
   });
 
@@ -192,7 +195,7 @@ describe("bed surface", () => {
   const lattice = (omit: (x: number, y: number, z: number) => boolean = () => false) => {
     const positions: number[] = [];
     for (let x = -1.375; x < 1.4; x += spacing) for (let z = -0.975; z < 1; z += spacing) for (let y = -0.215; y < 0; y += spacing) if (!omit(x, y, z)) positions.push(x, y, z);
-    return { positions: Float32Array.from(positions), materialIds: new Uint8Array(positions.length / 3).fill(1), count: positions.length / 3 };
+    return { positions: Float32Array.from(positions), velocities: new Float32Array(positions.length), materialIds: new Uint8Array(positions.length / 3).fill(1), count: positions.length / 3 };
   };
   const make = () => new BedSkin({ x: 0, z: 0, size: [57, 41], spacing, colorOf: () => materialColors.sand, baseId: 1, otherId: 1 });
 
@@ -202,7 +205,7 @@ describe("bed surface", () => {
     for (let j = 2; j < 39; j++) for (let i = 2; i < 55; i++) expect(Math.abs(skin.heightAt(i, j) - skin.heightAt(28, 20))).toBeLessThan(1e-3);
     expect(Math.abs(skin.heightAt(28, 20))).toBeLessThan(0.03);
     expect(skin.normals[(20 * 57 + 28) * 3 + 1]).toBeCloseTo(1, 4);
-    const full = lattice(), stray = { positions: Float32Array.from([...full.positions, 0, 0.4, 0]), materialIds: new Uint8Array(full.count + 1).fill(1), count: full.count + 1 };
+    const full = lattice(), stray = { positions: Float32Array.from([...full.positions, 0, 0.4, 0]), velocities: new Float32Array(full.count * 3 + 3), materialIds: new Uint8Array(full.count + 1).fill(1), count: full.count + 1 };
     skin.update(stray);
     expect(skin.heightAt(28, 20)).toBeLessThan(0.03);
     skin.update(lattice((x, y) => Math.abs(x) < 0.2 && y > -0.12));
@@ -228,7 +231,7 @@ describe("bed surface", () => {
       positions.push(-1.4 + (i + 0.5) * s + wobble(1), -0.24 + (j + 0.5) * s + wobble(2) * 0.4, -1 + (k + 0.5) * s + wobble(3));
     }
     const skin = new BedSkin({ x: 0, z: 0, size: fallback.skin, spacing: s, colorOf: () => materialColors.sand, baseId: 1, otherId: 1 });
-    const particles = { positions: Float32Array.from(positions), materialIds: new Uint8Array(positions.length / 3).fill(1), count: positions.length / 3 };
+    const particles = { positions: Float32Array.from(positions), velocities: new Float32Array(positions.length), materialIds: new Uint8Array(positions.length / 3).fill(1), count: positions.length / 3 };
     for (let n = 0; n < 3; n++) skin.update(particles);
     let step = 0;
     for (let j = 6; j < 35; j++) for (let i = 6; i < 50; i++) step = Math.max(step, Math.abs(skin.heightAt(i, j) - skin.heightAt(i + 1, j)));
@@ -236,29 +239,77 @@ describe("bed surface", () => {
     expect(step).toBeLessThan(0.012);
   });
 
-  it("draws thrown grains first and never exceeds the buffer", () => {
+  it("draws a grain in the air only while it flies, and lays the rest on the surface, the timber or the ground", () => {
     const skin = make(), bed = lattice();
     skin.update(bed);
-    const thrown = { positions: new Float32Array([0, 0.3, 0]), materialIds: new Uint8Array([1]), count: 1 };
     const matrices = new Float32Array(16 * 8), colors = new Float32Array(4 * 8);
-    expect(skin.writeGrains(thrown, matrices, colors, 8)).toBe(1);
-    expect([...matrices.slice(12, 15)].map((v) => Number(v.toFixed(3)))).toEqual([0, 0.3, 0]);
-    expect(skin.writeGrains(bed, matrices, colors, 8)).toBe(8);
+    const one = (x: number, y: number, z: number, speed: number, moving = true) => {
+      // The last particle is the first one that the sampling keeps at rest; those before it are buried.
+      let kept = 0;
+      while (grainDice(kept) > 0.06) kept += 1;
+      const positions = new Float32Array(kept * 3 + 3).fill(-1), velocities = new Float32Array(kept * 3 + 3);
+      positions.set([x, y, z], kept * 3);
+      velocities[kept * 3] = speed;
+      expect(skin.writeGrains({ positions, velocities, materialIds: new Uint8Array(kept + 1).fill(1), count: kept + 1 }, matrices, colors, 8, moving)).toBe(1);
+      return [...matrices.slice(12, 15)];
+    };
+    expect(one(0, 0.3, 0, 2)[1]).toBeCloseTo(0.3, 5);
+    for (const grain of [one(0, 0.3, 0, 2, false), one(0, 0.3, 0, 0.1)]) expect(grain[1]).toBeLessThan(skin.surfaceAt(0, 0) + 0.03);
+    // Held up against the far wall of the simulation box: it comes down onto the timber or the ground beyond it.
+    const wall = one(0.2, 0.35, 0.99, 0.1);
+    expect(wall[2]).toBeGreaterThan(1);
+    expect(wall[1]).toBeLessThan(0.04);
+    expect(skin.writeGrains(bed, matrices, colors, 8, false)).toBe(8);
   });
 });
 
-describe("pump", () => {
-  it("recirculates from the far end to the spout and keeps the volume", () => {
+describe("pour", () => {
+  const tank = () => {
     const solver = new PbfFluidSolver({ mode: "liquid", maxParticles: 300, smoothingRadius: 0.23, bounds: basin.bounds });
     solver.emitBlock([0, 0.2, 0], [11, 3, 8]);
-    const count = solver.count, pump = createPump(solver);
-    let moved = 0;
-    for (let i = 0; i < 30; i++) { moved += pump(1 / 60); solver.step(1 / 60); }
-    expect(moved).toBe(15);
+    return solver;
+  };
+
+  it("draws one column from the spout to the water, thinner as it falls, and breaks the bottom into drops", () => {
+    const solver = tank(), stream = new PourStream(solver);
+    expect(stream.advance(1 / 60, false)).toBe(false);
+    let pinched = 0;
+    for (let f = 0; f < 120; f++) {
+      stream.advance(1 / 60, true);
+      const radius = (ring: number) => Math.hypot(stream.positions[ring * 33]! - stream.positions[ring * 33 + 15]!, stream.positions[ring * 33 + 2]! - stream.positions[ring * 33 + 17]!) / 2;
+      expect(radius(4)).toBeLessThan(radius(0));
+      expect(stream.positions[1]).toBeCloseTo(basin.spout[1], 6);
+      // A ring with no width splits the column: the drops below it are separate.
+      for (let r = 40; r < 56; r++) if (radius(r) < 1e-4) pinched += 1;
+    }
+    expect(pinched).toBeGreaterThan(30);
+    const bottom = stream.positions[55 * 33 + 1]!;
+    expect(bottom).toBeLessThan(stream.level + 0.05);
+    expect(bottom).toBeGreaterThan(stream.level - 0.15);
+    // Stopping empties the column from the top down, and the mesh stops changing once the water is in the tank.
+    for (let f = 0; f < 60; f++) stream.advance(1 / 60, false);
+    expect(stream.advance(1 / 60, false)).toBe(false);
+  });
+
+  it("lands its water back in the tank, keeps the volume, and throws up a splash", () => {
+    const solver = tank(), count = solver.count, stream = new PourStream(solver);
+    for (let i = 0; i < 30; i++) solver.step(1 / 30);
+    let arrived = 0, highest = 0;
+    for (let f = 0; f < 60; f++) {
+      stream.advance(1 / 30, true);
+      arrived += stream.land(1 / 30);
+      solver.step(1 / 30);
+      for (let i = 0; i < solver.count; i++) highest = Math.max(highest, solver.positions[i * 3 + 1]!);
+    }
     expect(solver.count).toBe(count);
-    let high = 0;
-    for (let i = 0; i < count; i++) if (solver.positions[i * 3 + 1]! > 0.55) high += 1;
-    expect(high).toBeGreaterThan(2);
+    expect(arrived).toBeGreaterThan(40);
+    expect(highest).toBeGreaterThan(stream.level + 0.08);
+    const ww = { count: 1, positions: new Float32Array([0.3, 0.02, 0.2]), kinds: new Uint8Array([1]), lifetimes: new Float32Array([1]), initialLifetimes: new Float32Array([2]) };
+    const out = new Float32Array(16);
+    expect(writeFoam(ww, solver, out, 1)).toBe(1);
+    // Foam deep in the water is drawn where it would come up.
+    expect(Math.abs(out[13]! - stream.level)).toBeLessThan(0.1);
+    expect(writeFoam({ ...ww, kinds: new Uint8Array([0]) }, solver, out, 1)).toBe(0);
   });
 });
 
@@ -275,6 +326,7 @@ describe("scene", () => {
       const runtime = createYardRuntime(app, yard);
       runtime.reset();
       for (const { sim } of yard.beds) expect(sim.solver.count).toBeGreaterThan(1500);
+      expect(yard.stream.falling).toBe(false);
       const sand = yard.beds[0]!;
       const demo = createDemo();
       let input = () => demo.input(runtime.dozer, 1 / 60);
@@ -296,8 +348,19 @@ describe("scene", () => {
         foam = Math.max(foam, yard.spray.solver.count);
       }
       expect(foam).toBeGreaterThan(20);
+      expect(yard.stream.falling).toBe(true);
+      expect(app.nodes.require("foam").visible).toBe(true);
+      // At rest, no grain is drawn in the air outside its bed.
+      for (const { bed, skin, sim } of yard.beds) {
+        const m = new Float32Array(fallback.grains * 16), c = new Float32Array(fallback.grains * 4);
+        const n = skin.writeGrains(sim.solver, m, c, fallback.grains, false);
+        for (let i = 0; i < n; i++) {
+          const x = m[i * 16 + 12]!, z = m[i * 16 + 14]!;
+          if (Math.abs(x - bed.x) > BED_SIZE.x / 2 || Math.abs(z - bed.z) > BED_SIZE.z / 2) expect(m[i * 16 + 13]).toBeLessThan(0.08);
+        }
+      }
       expect(app.diagnostics().errors).toEqual([]);
-      expect(app.diagnostics().warnings.filter((warning) => warning.includes("use an effect node"))).toEqual([]);
+      expect(app.diagnostics().warnings.filter((warning) => /use an effect node|primary colours/.test(warning))).toEqual([]);
       expect(yard.beds.every(({ sim }) => sim.solver.solverBudget.substeps === fallback.substeps)).toBe(true);
     } finally { app.dispose(); }
   }, 60_000);

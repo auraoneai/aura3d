@@ -8,6 +8,7 @@ import {
 import { seededRandom, sweepGeometry, type ComposePart } from "@aura3d/engine/procedural";
 import { HEAPS, bedFill, bedParticles, bladeThickness, solidThickness, type YardBudget } from "./budgets";
 import { BED_DEPTH, BED_SIZE, basin, bedBounds, beds, type Bed, type BedMaterial } from "./layout";
+import { PourStream } from "./stream";
 import { SIDEWAYS, beveledBox, beveledLathe, beveledPrism, compose, conifer, groundHeight, stockpile, yardGround } from "./shapes";
 import { BedSkin, materialColors, type Rgb } from "./skin";
 import { BLADE, TRACK, colliderPoses, writeLinkMatrices } from "./tracks";
@@ -20,7 +21,8 @@ const materialId = (kind: BedMaterial): number => MATERIAL_IDS.indexOf(kind);
 const colorOf = (id: number): Rgb => materialColors[MATERIAL_IDS[id] ?? "sand"];
 
 const textures = material.proceduralTextures;
-const paint = material.powderCoat({ color: "#e2a012", roughness: 0.4, metalness: 0.05, clearcoat: 0.6, clearcoatRoughness: 0.18 });
+/** Smooth machine enamel. Fine scratches only change its gloss: a bump map on parts this small looks like crumpled foil. */
+const paint = material.pbr({ color: "#d79f30", roughness: 0.42, metalness: 0, clearcoat: 0.45, clearcoatRoughness: 0.24, roughnessMap: textures.plastic({ scale: 5, strength: 0.3 }) });
 const darkSteel = material.pbr({ color: "#2b2d2e", roughness: 0.55, metalness: 0.7 });
 const wornSteel = material.brushedMetal({ color: "#8d8c86", roughness: 0.42, metalness: 0.85 });
 const trackSteel = material.pbr({ color: "#4a4540", roughness: 0.62, metalness: 0.65 });
@@ -42,7 +44,7 @@ const waterMaterial: AuraMaterialSpec = {
 
 /** Surface finish per bed: dry sand scatters, mud and wet sand carry a sheen of the sky. */
 const bedFinish: Readonly<Record<BedMaterial, AuraMaterialSpec>> = {
-  sand: material.pbr({ color: "#ffffff", vertexColors: "on", roughness: 0.96, normal: textures.sand({ scale: 5, strength: 0.4 }) }),
+  sand: material.pbr({ color: "#ffffff", vertexColors: "on", roughness: 0.96, normal: textures.soil({ scale: 9, strength: 0.28 }) }),
   "wet-sand": material.pbr({ color: "#ffffff", vertexColors: "on", roughness: 0.66, normal: textures.soil({ scale: 5, strength: 0.4 }) }),
   snow: material.pbr({ color: "#ffffff", vertexColors: "on", roughness: 0.74, normal: textures.soil({ scale: 4, strength: 0.22 }) }),
   mud: material.pbr({ color: "#ffffff", vertexColors: "on", roughness: 0.34, normal: textures.soil({ scale: 4, strength: 0.6 }) })
@@ -93,6 +95,8 @@ function dozerBlade() {
   return group("Blade", [
     solid("Mouldboard", compose([...plates, ...ends]), paint, [0, 0, forward]),
     solid("Cutting edge", beveledBox([width + 0.02, 0.05, 0.03], 0.006, 1), wornSteel, [0, 0.025, forward + 0.02]),
+    // Bare metal where material slides over the top of the blade.
+    solid("Worn blade lip", beveledBox([width * 0.92, 0.014, 0.034], 0.004, 1), wornSteel, [0, height + 0.012, forward + 0.012]),
     solid("Push arms", compose([-1, 1].flatMap((x): ComposePart[] => [
       { geometry: arm, position: [x * 0.13, 0.12, forward - 0.27] },
       { geometry: ram, position: [x * 0.09, 0.2, forward - 0.02], rotation: [-1.15, 0, 0] }
@@ -277,7 +281,6 @@ function yardDressing() {
 }
 
 export function buildYard(budget: YardBudget, options: { readonly reducedMotion: boolean }) {
-  const high = budget.id !== "fallback";
   const world = scene()
     .camera(camera.perspective({ position: CAMERA.eye, target: CAMERA.target, fov: CAMERA.fov, near: 0.1, far: 160 }))
     .add(looks.preset("golden-hour", {
@@ -285,7 +288,7 @@ export function buildYard(budget: YardBudget, options: { readonly reducedMotion:
       environmentIntensity: 0.52,
       key: {
         color: "#ffd2a1", intensity: 5.4,
-        shadow: { mapSize: 2048, filter: high ? "pcss" : "pcf", lightSize: 0.022, softness: 1, fit: { center: [0.8, 0.3, -0.6], extent: [9, 7] } }
+        shadow: { mapSize: budget.shadowMap, filter: budget.softShadows ? "pcss" : "pcf", lightSize: 0.022, softness: 1, fit: { center: [0.8, 0.3, -0.6], extent: [9, 7] } }
       },
       rim: { color: "#b9d4ff", intensity: 0.4, azimuthDeg: 130 },
       fog: { color: "#b9a596", near: 28, far: 190 },
@@ -310,7 +313,8 @@ export function buildYard(budget: YardBudget, options: { readonly reducedMotion:
   }).runtime({ id: "links", mutable: true }));
   world.addMany(colliders(budget));
 
-  const grain = beveledBox([1, 1, 1], 0.16, 1);
+  // A lopsided lump of 12 triangles: thousands are drawn, a few pixels each.
+  const grain = geometry.convex([[-0.5, -0.4, -0.35], [0.45, -0.5, -0.45], [0.5, -0.4, 0.4], [-0.4, -0.5, 0.5], [-0.35, 0.45, -0.4], [0.35, 0.4, -0.3], [0.4, 0.5, 0.35], [-0.45, 0.35, 0.3]]);
   const simulations = beds.map((bed) => {
     const { mpm, spacing } = buildBed(bed, budget);
     const skin = new BedSkin({ x: bed.x, z: bed.z, size: budget.skin, spacing, colorOf, baseId: materialId(bed.id), otherId: materialId(bed.layer?.material ?? bed.id) });
@@ -320,7 +324,7 @@ export function buildYard(budget: YardBudget, options: { readonly reducedMotion:
       name: `${nodeNames[bed.id]} surface`, material: bedFinish[bed.id], castShadow: true, receiveShadow: true, frustumCulled: false
     }).runtime({ id: `skin-${bed.id}`, mutable: true }));
     world.add(instances.custom(grain, {
-      name: `${nodeNames[bed.id]} crumbs`, material: material.pbr({ color: "#ffffff", roughness: bed.id === "mud" ? 0.4 : 0.9 }), castShadow: true, receiveShadow: true, frustumCulled: false,
+      name: `${nodeNames[bed.id]} crumbs`, material: material.pbr({ color: "#ffffff", roughness: bed.id === "mud" ? 0.4 : 0.9 }), castShadow: budget.softShadows, receiveShadow: true, frustumCulled: false,
       transforms: Array.from({ length: budget.grains }, () => ({ scale: 0.0001 }))
     }).runtime({ id: `grains-${bed.id}`, mutable: true }));
     return { bed, sim: mpm, skin, spacing };
@@ -335,7 +339,16 @@ export function buildYard(budget: YardBudget, options: { readonly reducedMotion:
     name: "Spray and foam", source: water, position: basin.origin, maxParticles: budget.spray, kineticEnergy: [0.6, 9], trappedAir: [3, 14],
     emission: options.reducedMotion ? 0.8 : 2.5, lifetimeSeconds: 2.4, particleSize: 0.026, seed: 7, coupling: { collide: false }
   });
+  const stream = new PourStream(water.solver);
+  world.add(geometry.custom(geometry.dynamic({ positions: stream.positions, normals: stream.normals, uvs: stream.uvs, indices: stream.indices }), {
+    name: "Pour", material: { ...waterMaterial, transmission: 0.6, roughness: 0.16, thickness: 0.05 }, position: basin.origin, castShadow: true, receiveShadow: true, frustumCulled: false
+  }).runtime({ id: "stream", mutable: true }));
+  const patch = beveledLathe([[0, 0], [0.5, 0], [0.34, 0.3], [0, 0.42]], 0.05, 9);
+  world.add(instances.custom(patch, {
+    name: "Foam patches", material: material.pbr({ color: "#f4f9fa", roughness: 0.7 }), position: basin.origin, castShadow: false, receiveShadow: true, frustumCulled: false,
+    transforms: Array.from({ length: budget.foam }, () => ({ scale: 0.0001 }))
+  }).runtime({ id: "foam", mutable: true }));
   world.add(water).add(spray).add(effects.vignette({ intensity: 0.16, smoothness: 1.8 }));
-  return { world, budget, beds: simulations, water, spray };
+  return { world, budget, beds: simulations, water, spray, stream };
 }
 export type Yard = ReturnType<typeof buildYard>;

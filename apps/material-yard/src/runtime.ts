@@ -4,6 +4,7 @@ import { bladeThickness } from "./budgets";
 import { SETTLE_SECONDS, bedsToStep, createDozer, stepDozer, type DozerState, type DriveInput } from "./drive";
 import { basin, beds, type BedMaterial } from "./layout";
 import { fillBed, type Yard } from "./stage";
+import { writeFoam } from "./stream";
 import { TRACK, bladeEdge, colliderPoses, writeLinkMatrices } from "./tracks";
 
 /** Seconds the water keeps moving after the pump stops; then it holds its last surface and costs nothing. */
@@ -11,47 +12,17 @@ const WATER_SETTLE = 5;
 
 /** The water runs at a fixed 30 Hz, whatever the display does; its surface is rebuilt less often than that. */
 const WATER_STEP = 1 / 30;
-/** Particles a second and their speed at the spout: close enough together to stay one stream, which thins into drops. */
-const POUR = { rate: 30, down: 2.2, along: 0.25 } as const;
-
-/**
- * Recirculating pump: takes the deepest particles from the far end of the tank and sends them out of the spout in single
- * file, so the water level stays put however long the visitor pours. The solver's arrays are public.
- */
-export function createPump(solver: Yard["water"]["solver"]) {
-  let due = 0;
-  return (dt: number): number => {
-    due = Math.min(due + POUR.rate * dt, 4);
-    let moved = 0;
-    while (due >= 1) {
-      due -= 1;
-      const { positions, velocities, count } = solver;
-      let intake = -1;
-      for (let i = 0; i < count; i++) if (positions[i * 3]! > 0.05 && (intake < 0 || positions[i * 3 + 1]! < positions[intake * 3 + 1]!)) intake = i;
-      if (intake < 0) break;
-      // A particle that was due part-way through the step has already left the spout, which keeps the spacing even.
-      const o = intake * 3, age = due / POUR.rate;
-      positions[o] = basin.spout[0] + POUR.along * age;
-      positions[o + 1] = basin.spout[1] - POUR.down * age;
-      positions[o + 2] = basin.spout[2];
-      velocities[o] = POUR.along;
-      velocities[o + 1] = -POUR.down;
-      velocities[o + 2] = 0;
-      moved += 1;
-    }
-    return moved;
-  };
-}
 
 export function createYardRuntime(app: AuraApp, yard: Yard) {
-  const { budget, water, spray } = yard;
+  const { budget, water, spray, stream } = yard;
   const depth = bladeThickness(budget);
   const links = new Float32Array(TRACK.links * 2 * 16);
   const grains = { matrices: new Float32Array(budget.grains * 16), colors: new Float32Array(budget.grains * 4) };
+  const foam = new Float32Array(budget.foam * 16);
   const awake = new Map<BedMaterial, number>();
   const landed = new Map<BedMaterial, number>();
   const stats = yard.beds.map(({ bed }) => ({ id: bed.id, substeps: 0, steps: 0 }));
-  let dozer = createDozer(), pump = createPump(water.solver), waterAwake = 0, waterClock = 0, filled = false;
+  let dozer = createDozer(), waterAwake = 0, waterClock = 0, filled = false;
   /** Beds whose particles changed since their surface was drawn, longest waiting first. */
   const stale: Yard["beds"][number][] = [];
   let drawSkipped = false;
@@ -66,7 +37,7 @@ export function createYardRuntime(app: AuraApp, yard: Yard) {
     surface.updateAttribute?.("position", { array: skin.positions, skipBoundsRefresh: true });
     surface.updateAttribute?.("normal", { array: skin.normals, skipBoundsRefresh: true });
     surface.updateAttribute?.("color", { array: skin.colors, skipBoundsRefresh: true });
-    const count = skin.writeGrains(sim.solver, grains.matrices, grains.colors, budget.grains);
+    const count = skin.writeGrains(sim.solver, grains.matrices, grains.colors, budget.grains, (awake.get(bed.id) ?? 0) > 0);
     if (count > 0) app.nodes.require(`grains-${bed.id}`).setInstanceMatrices(grains.matrices, count, grains.colors);
   }
 
@@ -88,10 +59,9 @@ export function createYardRuntime(app: AuraApp, yard: Yard) {
 
   function reset(): void {
     dozer = createDozer();
-    pump = createPump(water.solver);
     yard.beds.forEach((entry, i) => {
       entry.sim.solver.clear();
-      // A bed that lost the GPU runs on the CPU, which cannot afford the GPU's step count.
+      // Cap the solver's own 1 to 32 substeps for the frame budget. A bed that lost the GPU can afford fewer still.
       entry.sim.solver.setSolverBudget({ substeps: entry.sim.solver.backend === "webgpu" ? budget.substeps : Math.min(3, budget.substeps) });
       fillBed(entry.bed, entry.sim, budget);
       awake.set(entry.bed.id, SETTLE_SECONDS);
@@ -133,10 +103,18 @@ export function createYardRuntime(app: AuraApp, yard: Yard) {
     waterAwake = input.pour ? WATER_SETTLE : Math.max(0, waterAwake - dt);
     waterClock = waterAwake > 0 ? Math.min(waterClock + dt, 2 * WATER_STEP) : 0;
     const waterDue = waterClock >= WATER_STEP - 1e-6;
+    if (stream.advance(dt, input.pour)) {
+      const jet = app.nodes.require("stream");
+      jet.updateAttribute?.("position", { array: stream.positions, skipBoundsRefresh: true });
+      jet.updateAttribute?.("normal", { array: stream.normals, skipBoundsRefresh: true });
+    }
     if (waterDue) {
       waterClock -= WATER_STEP;
-      if (input.pour) pump(WATER_STEP);
+      stream.land(WATER_STEP);
       water.step(WATER_STEP);
+      const patches = writeFoam(spray.solver, water.solver, foam, budget.foam), node = app.nodes.require("foam");
+      node.setVisible(patches > 0);
+      if (patches > 0) node.setInstanceMatrices(foam, patches);
     }
     // One bed surface a frame, and none in a frame that also moved the water unless the last one was skipped too.
     drawSkipped = waterDue && !drawSkipped;
