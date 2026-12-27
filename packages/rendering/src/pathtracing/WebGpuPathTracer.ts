@@ -28,7 +28,7 @@ export interface PathTracerOptions {
   readonly radianceClamp?: number;
   /**
    * Sample sequence of the scene path tracer (`renderer.pathTrace`): `"random"` (a hash sequence, default) or
-   * `"sobol"` (prototype: Owen-scrambled Sobol points, meant to converge in fewer samples). The standalone
+   * `"sobol"` (Owen-scrambled Sobol points, for less noise at the same sample count). The standalone
    * `pathTraceWgsl` kernel always uses its own hash sequence.
    */
   readonly sampler?: PathTraceSampler;
