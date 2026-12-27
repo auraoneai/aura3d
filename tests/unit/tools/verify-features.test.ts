@@ -1,7 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-// @ts-expect-error - untyped .mjs tool module
 import { caseSettled, DEFAULT_ROUTES, buildSummary, checkExpectations, comparePixels, gpuFlags, parseArgs, rmsError, samplerVerdict, selectCases, softwareRendererReason } from "../../../tools/real-gpu/verify-features.mjs";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
