@@ -336,6 +336,116 @@ export function analyticColliders(world: AuraSimColliderWorld | undefined, trans
   return out;
 }
 
+/** World-space velocities of a body: linear in units per second, angular in rad/s. */
+export interface AuraSimBodyVelocity { readonly linear: AuraVec3; readonly angular: AuraVec3 }
+
+/** An analytic collider with its surface motion and Coulomb friction, in the solver's local space. */
+export interface AuraSimMovingCollider extends AuraSimAnalyticCollider {
+  readonly linearVelocity: AuraVec3;
+  readonly angularVelocity: AuraVec3;
+  readonly friction: number;
+}
+
+const ZERO3: AuraVec3 = [0, 0, 0];
+const AT_REST: AuraSimBodyVelocity = { linear: ZERO3, angular: ZERO3 };
+
+/**
+ * The app's solid colliders that reach `domain` (the solver's bounds, in the space of `transform`), split into the ones
+ * a solver resolves itself and the rest. `analytic` holds at most `limit` spheres, boxes and capsules; `complete` is
+ * `false` when a collider in the domain has no closed form or did not fit, so the particle pass is still needed.
+ * Sensors and colliders whose bounds miss the domain are ignored. Dynamic bodies move at their own velocity, static ones
+ * are at rest, and `kinematicVelocity` supplies the motion of kinematic ones (at rest without it).
+ */
+export function splitAnalyticColliders(
+  world: AuraSimColliderWorld | undefined,
+  transform: SimTransform,
+  limit: number,
+  domain: { readonly min: AuraVec3; readonly max: AuraVec3 },
+  kinematicVelocity?: (body: RigidBody) => AuraSimBodyVelocity
+): { readonly analytic: AuraSimMovingCollider[]; readonly complete: boolean } {
+  const analytic: AuraSimMovingCollider[] = [];
+  if (!world) return { analytic, complete: true };
+  const { p, q, s } = transform, k = 1 / (s || 1);
+  const inv: readonly [number, number, number, number] = [-q[0], -q[1], -q[2], q[3]];
+  // World AABB of the domain box: centre and the summed absolute extents of its rotated axes.
+  const half = [0, 1, 2].map((a) => (domain.max[a]! - domain.min[a]!) * 0.5 * s);
+  const centre = [0, 0, 0], axis = [0, 0, 0], reach = [0, 0, 0];
+  rotate(q, (domain.min[0] + domain.max[0]) * 0.5 * s, (domain.min[1] + domain.max[1]) * 0.5 * s, (domain.min[2] + domain.max[2]) * 0.5 * s, centre);
+  for (let a = 0; a < 3; a++) {
+    rotate(q, a === 0 ? half[0]! : 0, a === 1 ? half[1]! : 0, a === 2 ? half[2]! : 0, axis);
+    for (let c = 0; c < 3; c++) reach[c] = reach[c]! + Math.abs(axis[c]!);
+  }
+  const misses = (bounds: { readonly min: AuraVec3; readonly max: AuraVec3 }): boolean =>
+    p.some((origin, c) => bounds.min[c]! > origin + centre[c]! + reach[c]! || bounds.max[c]! < origin + centre[c]! - reach[c]!);
+
+  let complete = true;
+  for (const collider of world.colliders()) {
+    if (collider.sensor) continue;
+    const body = world.getBody(collider.bodyId);
+    if (!body || misses(collider.bounds(body.position, body.rotation))) continue;
+    const shape = analytic.length < limit ? analyticColliders({ colliders: () => [collider], getBody: () => body }, transform, 1)?.[0] : undefined;
+    if (!shape) { complete = false; continue; }
+    const velocity: AuraSimBodyVelocity = body.type === "dynamic" ? { linear: body.velocity, angular: body.angularVelocity }
+      : body.type === "kinematic" ? kinematicVelocity?.(body) ?? AT_REST : AT_REST;
+    rotate(inv, velocity.linear[0] * k, velocity.linear[1] * k, velocity.linear[2] * k, tmpA);
+    rotate(inv, velocity.angular[0], velocity.angular[1], velocity.angular[2], tmpB);
+    analytic.push({
+      ...shape,
+      linearVelocity: [tmpA[0]!, tmpA[1]!, tmpA[2]!],
+      angularVelocity: [tmpB[0]!, tmpB[1]!, tmpB[2]!],
+      friction: collider.material.friction
+    });
+  }
+  return { analytic, complete };
+}
+
+interface KinematicPose { readonly position: AuraVec3; readonly rotation: readonly [number, number, number, number]; readonly velocity: AuraSimBodyVelocity }
+
+/**
+ * World-space velocities of kinematic bodies from their pose change between app frames: games place such bodies directly,
+ * so their own `velocity` is not reliable. A body seen for the first time, or one that jumped, is at rest.
+ */
+export class KinematicVelocityTracker {
+  private poses = new Map<number, KinematicPose>();
+
+  /** Record this frame's poses. Moves longer than `maxMove` (world units) count as teleports. */
+  sample(world: AuraSimColliderWorld | undefined, dt: number, maxMove: number): void {
+    const next = new Map<number, KinematicPose>();
+    for (const collider of world?.colliders() ?? []) {
+      const body = world?.getBody(collider.bodyId);
+      if (!body || body.type !== "kinematic" || next.has(body.id)) continue;
+      const position: AuraVec3 = [body.position[0], body.position[1], body.position[2]];
+      const rotation = [body.rotation[0], body.rotation[1], body.rotation[2], body.rotation[3]] as const;
+      const last = this.poses.get(body.id);
+      let velocity = AT_REST;
+      if (last && dt > 0) {
+        const move: AuraVec3 = [position[0] - last.position[0], position[1] - last.position[1], position[2] - last.position[2]];
+        if (Math.hypot(move[0], move[1], move[2]) <= maxMove) {
+          velocity = { linear: [move[0] / dt, move[1] / dt, move[2] / dt], angular: angularVelocityBetween(last.rotation, rotation, dt) };
+        }
+      }
+      next.set(body.id, { position, rotation, velocity });
+    }
+    this.poses = next;
+  }
+
+  /** Velocity of a body over the latest sampled frame. */
+  velocityOf(body: RigidBody): AuraSimBodyVelocity { return this.poses.get(body.id)?.velocity ?? AT_REST; }
+}
+
+/** Angular velocity (rad/s) that turns unit quaternion `a` into `b` in `dt` along the shorter arc. */
+function angularVelocityBetween(a: readonly [number, number, number, number], b: readonly [number, number, number, number], dt: number): AuraVec3 {
+  // b * conjugate(a)
+  const x = -b[3] * a[0] + b[0] * a[3] - b[1] * a[2] + b[2] * a[1];
+  const y = -b[3] * a[1] + b[0] * a[2] + b[1] * a[3] - b[2] * a[0];
+  const z = -b[3] * a[2] - b[0] * a[1] + b[1] * a[0] + b[2] * a[3];
+  const w = b[3] * a[3] + b[0] * a[0] + b[1] * a[1] + b[2] * a[2];
+  const sin = Math.hypot(x, y, z);
+  if (sin < 1e-9) return ZERO3;
+  const k = (2 * Math.atan2(sin, Math.abs(w)) * (w < 0 ? -1 : 1)) / (sin * dt);
+  return [x * k, y * k, z * k];
+}
+
 /* ------------------------------------------------------------------------- */
 /* GPU solver binding (WebGPU compute with a CPU fallback)                   */
 /* ------------------------------------------------------------------------- */

@@ -3,7 +3,7 @@
  *
  * Pure, tree-shakeable scene builders for:
  *  - `physicsDeformable`: 26.8 KB FP16 WebGPU 3-level multigrid deformable mesh (`softbody`, `hairRods`, `tearingCloth`)
- *  - `physicsMpm`: 100k-particle WebGPU MLS-MPM continuum (`snow`, `sand`, `jelly`, `ink`, `mud`)
+ *  - `physicsMpm`: 100k-particle WebGPU MLS-MPM continuum (`snow`, `sand`, `jelly`, `ink`, `mud`, `wet-sand`)
  *  - `physicsGpuAvbd`: parallel graph-colored GPU AVBD structural destruction (`solver: "auto" | "gpu-avbd" | "cpu-avbd"`)
  *
  * Zero top-level side effects (`0 B` minimal cube boot impact).
@@ -18,6 +18,7 @@ import {
   GpuAvbdSolver,
   MLS_MPM_MATERIALS,
   MLS_MPM_MATERIAL_NAMES,
+  MLS_MPM_MAX_COLLIDERS,
   MLS_MPM_WGSL,
   MlsMpmSolver,
   NEURAL_DEFORMABLE_WGSL,
@@ -35,6 +36,7 @@ import {
   type GpuAvbdStepStats,
   type MlsMpmBoundaryMode,
   type MlsMpmBounds,
+  type MlsMpmCollider,
   type MlsMpmMaterialPreset,
   type MlsMpmStepMetrics,
   type NeuralDeformableStepStats,
@@ -55,6 +57,7 @@ import { withDrawnNode } from "./sceneNodeLowering.js";
 import { AvbdFragmentDriver, buildFragmentGroup } from "./avbdFragments.js";
 import {
   GpuSolverBinding,
+  KinematicVelocityTracker,
   MeshSimDriver,
   ParticleSimDriver,
   analyticColliders,
@@ -63,12 +66,16 @@ import {
   defaultSimRuntimeId,
   hexToLinear,
   recomputeVertexNormals,
+  splitAnalyticColliders,
   type AuraSimColliderWorld,
   type AuraSimCollisionStats,
   type AuraSimDriveOptions,
+  type AuraSimFrameContext,
   type AuraSimGpuBuffer,
+  type AuraSimMovingCollider,
   type GpuSolverLike,
   type MeshFrame,
+  type ParticleLook,
   type SimTransform
 } from "../physics/simDrivers.js";
 import type {
@@ -385,7 +392,11 @@ export interface PhysicsMpmOptions extends AuraSimDriveOptions {
   readonly gridResolution?: number;
   readonly bounds?: MlsMpmBounds;
   readonly gravity?: AuraVec3;
-  readonly substeps?: number;
+  /**
+   * Substeps per step (default `4`), or `"auto"` to choose 1 to 32 from the cell size, the material stiffness and the
+   * fastest particle or collider. The CPU fallback runs at most 2.
+   */
+  readonly substeps?: number | "auto";
   readonly boundaryMode?: MlsMpmBoundaryMode;
   readonly color?: AuraColor;
   /** Rendered particle diameter in world units. Default: 0.9 grid cells. */
@@ -396,6 +407,53 @@ export interface PhysicsMpmOptions extends AuraSimDriveOptions {
 
 /** CPU budget when MLS-MPM cannot run on WebGPU. */
 const MPM_CPU_BUDGET = { substeps: 2 } as const;
+
+/**
+ * Drives an `MlsMpmSolver`. Spheres, boxes and capsules near the continuum are handed to the solver, which resolves them
+ * with friction inside the step on both backends. The particle pass of {@link ParticleSimDriver} runs only when another
+ * shape is in reach, when there are more than `MLS_MPM_MAX_COLLIDERS`, or for two-way coupling (it applies the impulses).
+ */
+class MpmSimDriver extends ParticleSimDriver<MlsMpmStepMetrics> {
+  private readonly kinematics = new KinematicVelocityTracker();
+  /** The latest step kept the particles out of every collider by itself. */
+  private solverCollides = false;
+  private solverColliders = 0;
+
+  constructor(private readonly mpm: MlsMpmSolver, private readonly clearance: number, look: ParticleLook, capacity: number, options: AuraSimDriveOptions | undefined) {
+    super("physics.mpm", mpm, clearance, look, capacity, options, 0.01);
+    this.gpu = new GpuSolverBinding(mpm as unknown as GpuSolverLike, "physics.mpm", MPM_CPU_BUDGET,
+      () => `${mpm.maxParticles} of ${mpm.requestedParticles} particles, ${MPM_CPU_BUDGET.substeps} substeps`);
+  }
+  protected override prepare(context: AuraSimFrameContext): void {
+    super.prepare(context);
+    const { min, max } = this.mpm.bounds;
+    this.kinematics.sample(context.world, context.dt, Math.max(max[0] - min[0], max[1] - min[1], max[2] - min[2]) * this.lastTransform.s);
+  }
+  protected override advance(dt: number): MlsMpmStepMetrics {
+    if (this.coupling.collide && !this.coupling.twoWay) {
+      const { min, max } = this.mpm.bounds, c = this.clearance;
+      const { analytic, complete } = splitAnalyticColliders(this.lastWorld, this.lastTransform, MLS_MPM_MAX_COLLIDERS,
+        { min: [min[0] - c, min[1] - c, min[2] - c], max: [max[0] + c, max[1] + c, max[2] + c] }, (body) => this.kinematics.velocityOf(body));
+      this.mpm.setColliders(analytic.map((collider) => growCollider(collider, c)));
+      this.solverCollides = complete;
+      this.solverColliders = analytic.length;
+    } else {
+      this.mpm.setColliders([]);
+      this.solverCollides = false;
+    }
+    return super.advance(dt);
+  }
+  protected override gpuCollides(): boolean { return this.solverCollides; }
+  protected override collide(world: AuraSimColliderWorld | undefined, transform: SimTransform, dt: number): AuraSimCollisionStats {
+    return this.solverCollides ? { colliders: this.solverColliders, contacts: 0 } : super.collide(world, transform, dt);
+  }
+}
+
+/** The solver treats particles as points: grow a collider by the clearance the particle pass keeps to its surface. */
+function growCollider(collider: AuraSimMovingCollider, by: number): MlsMpmCollider {
+  const d = collider.dimensions;
+  return { ...collider, dimensions: collider.shape === "box" ? [d[0] + by, d[1] + by, d[2] + by] : [d[0] + by, d[1], d[2]] };
+}
 
 export class AuraMpmNodeBuilder extends AuraNodeBuilder<AuraEffectNode> {
   readonly solver: MlsMpmSolver;
@@ -415,19 +473,22 @@ export class AuraMpmNodeBuilder extends AuraNodeBuilder<AuraEffectNode> {
     return this.driver.manualStep(dt);
   }
 
+  /** Add a lattice block of particles; `material` defaults to the node's own, so one node can mix materials. */
   emitBlock(
     center: AuraVec3,
     counts: readonly [number, number, number],
     spacing?: number,
-    velocity?: AuraVec3
+    velocity?: AuraVec3,
+    material?: MlsMpmMaterialPreset
   ): number {
-    const added = this.solver.emitBlock(center, counts, spacing, velocity);
+    const added = this.solver.emitBlock(center, counts, spacing, velocity, material);
     this.driver.markDirty();
     return added;
   }
 
-  emitSphere(center: AuraVec3, radius: number, spacing?: number, velocity?: AuraVec3): number {
-    const added = this.solver.emitSphere(center, radius, spacing, velocity);
+  /** Add a sphere of particles; see `emitBlock` for `material`. */
+  emitSphere(center: AuraVec3, radius: number, spacing?: number, velocity?: AuraVec3, material?: MlsMpmMaterialPreset): number {
+    const added = this.solver.emitSphere(center, radius, spacing, velocity, material);
     this.driver.markDirty();
     return added;
   }
@@ -439,12 +500,15 @@ export class AuraMpmNodeBuilder extends AuraNodeBuilder<AuraEffectNode> {
 }
 
 /**
- * 1-line WebGPU 100k-particle MLS-MPM continuum solver node (`"snow" | "sand" | "jelly" | "ink" | "mud"`).
+ * 1-line WebGPU 100k-particle MLS-MPM continuum solver node (`"snow" | "sand" | "jelly" | "ink" | "mud" | "wet-sand"`).
  *
  * The node draws as a `points.stream` of round, size-attenuated particles (capacity `particles`). Mounted in `createAuraApp`
  * the solver steps every frame (`autoStep`): on WebGPU on the app's device with up to `particles` particles (drawn the same frame as instanced unit spheres
  * from GPU-packed buffers; results are read back asynchronously for queries and collision only), otherwise on the CPU with up to `cpuParticleCap` particles and 2 substeps, with a
- * `PHYSICS_FX_CPU_FALLBACK` diagnostic. Particles collide with the app's Rapier colliders (`coupling`).
+ * `PHYSICS_FX_CPU_FALLBACK` diagnostic. Particles collide with the app's Rapier colliders (`coupling`): up to 16 spheres,
+ * boxes and capsules within `bounds` push and drag the material inside the solver, with each collider's friction; other
+ * shapes, more colliders and `coupling.twoWay` correct the particles after the step. A collider thinner than about 1.5
+ * grid cells can leak material; raise `gridResolution` for thin blades.
  */
 export function physicsMpm(options: PhysicsMpmOptions = {}): AuraMpmNodeBuilder {
   const material: MlsMpmMaterialPreset = options.material ?? "snow";
@@ -472,11 +536,9 @@ export function physicsMpm(options: PhysicsMpmOptions = {}): AuraMpmNodeBuilder 
   if (!Number.isFinite(size) || size <= 0) throw new RangeError("physicsMpm: particleSize must be positive and finite.");
   const capacity = Math.max(solver.requestedParticles, solver.maxParticles);
   const fast: [number, number, number] = [Math.min(1, base[0] * 0.6 + 0.4), Math.min(1, base[1] * 0.6 + 0.4), Math.min(1, base[2] * 0.6 + 0.4)];
-  const driver = new ParticleSimDriver("physics.mpm", solver, solver.dx * 0.3, {
+  const driver = new MpmSimDriver(solver, solver.dx * 0.3, {
     base, fast, foamSpeed: 4, alpha: material === "ink" ? 0.6 : 1
-  }, capacity, options, 0.01);
-  (driver as unknown as { gpu: GpuSolverBinding }).gpu = new GpuSolverBinding(solver as unknown as GpuSolverLike, "physics.mpm", MPM_CPU_BUDGET,
-    () => `${solver.maxParticles} of ${solver.requestedParticles} particles, ${MPM_CPU_BUDGET.substeps} substeps`);
+  }, capacity, options);
   // Same-frame display on WebGPU: one unit sphere per particle, `size` across, coloured by the same speed ramp.
   solver.enableGpuDisplay({ diameter: size, foamSpeed: 4, alpha: material === "ink" ? 0.6 : 1, base, fast });
 

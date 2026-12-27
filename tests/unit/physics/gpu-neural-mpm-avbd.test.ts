@@ -419,7 +419,7 @@ describe("WP-13 — MlsMpmSolver (100k WebGPU / CPU Continuum: snow, sand, jelly
   const bounds = { min: [-2, 0, -2] as const, max: [2, 4, 2] as const };
 
   it("conserves linear momentum to machine/float precision in interior zero-gravity flight across all 5 materials", () => {
-    expect(MLS_MPM_MATERIAL_NAMES).toEqual(["snow", "sand", "jelly", "ink", "mud"]);
+    expect(MLS_MPM_MATERIAL_NAMES).toEqual(["snow", "sand", "jelly", "ink", "mud", "wet-sand"]);
 
     for (const material of MLS_MPM_MATERIAL_NAMES) {
       const mpm = new MlsMpmSolver({

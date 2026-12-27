@@ -6,12 +6,19 @@
  *    supporting up to 100,000 particles on WebGPU.
  *  - Deterministic zero-allocation CPU reference step (scaled particle cap for WebGL2/CPU fallback)
  *    with exact quadratic B-spline partition-of-unity weights, APIC affine momentum transfer, and
- *    3x3 Jacobi SVD / polar decomposition supporting all 5 continuum material models:
+ *    3x3 Jacobi SVD / polar decomposition supporting all 6 continuum material models:
  *      * `"snow"`: Cam-Clay / singular-value plasticity + exponential hardening
  *      * `"sand"`: Drucker-Prager yield cone return mapping in principal Hencky log-strain space
  *      * `"jelly"`: Neo-Hookean / Fixed-Corotated hyperelastic soft continuum
  *      * `"ink"`: Low-yield weakly compressible shear-thinning Herschel-Bulkley fluid
  *      * `"mud"`: High-yield viscoplastic Herschel-Bulkley paste
+ *      * `"wet-sand"`: `"sand"` with the yield cone's apex shifted into tension by cohesion (Klar et al. 2016,
+ *        "Drucker-Prager Elastoplasticity for Sand Animation")
+ *  - Moving sphere / box / capsule colliders with Coulomb friction resolved on the grid nodes and again on the
+ *    particles (Stomakhin et al. 2013, "A Material Point Method for Snow Simulation")
+ *  - Several materials in one solver (a material id per particle) and CFL-based automatic substeps
+ *
+ * The colliders, cohesion and automatic substeps were written after anomalyco/bloodshot (MIT).
  */
 
 import type {
@@ -21,19 +28,23 @@ import type {
 import { GpuMpmDisplay, type GpuDisplayBuffer, type GpuMpmDisplayLook } from "./GpuDisplay.js";
 
 export type MpmVec3 = readonly [number, number, number];
-export type MlsMpmMaterialPreset = "snow" | "sand" | "jelly" | "ink" | "mud";
+export type MlsMpmMaterialPreset = "snow" | "sand" | "jelly" | "ink" | "mud" | "wet-sand";
 export type MlsMpmBoundaryMode = "sticky" | "slip" | "separate";
 
+/** Material presets in `materialId` order. */
 export const MLS_MPM_MATERIAL_NAMES: readonly MlsMpmMaterialPreset[] = [
   "snow",
   "sand",
   "jelly",
   "ink",
-  "mud"
+  "mud",
+  "wet-sand"
 ] as const;
 
 export const MLS_MPM_MAX_GPU_PARTICLES = 100_000;
 export const MLS_MPM_CPU_FALLBACK_PARTICLE_CAP = 8_192;
+/** Most colliders `MlsMpmSolver.setColliders` accepts. */
+export const MLS_MPM_MAX_COLLIDERS = 16;
 
 export interface MlsMpmMaterialProperties {
   readonly materialId: number;
@@ -48,6 +59,8 @@ export interface MlsMpmMaterialProperties {
   readonly consistency: number;
   readonly flowIndex: number;
   readonly bulkModulus: number;
+  /** Cohesion of sand-type materials (same stress unit as `youngsModulus`); `0` is dry. */
+  readonly cohesion: number;
   readonly defaultColor: string;
 }
 
@@ -71,6 +84,7 @@ export const MLS_MPM_MATERIALS: Readonly<Record<MlsMpmMaterialPreset, MlsMpmMate
     consistency: 0.05,
     flowIndex: 1.0,
     bulkModulus: 110,
+    cohesion: 0,
     defaultColor: "#f1f6fb"
   }),
   sand: Object.freeze({
@@ -86,6 +100,7 @@ export const MLS_MPM_MATERIALS: Readonly<Record<MlsMpmMaterialPreset, MlsMpmMate
     consistency: 0.04,
     flowIndex: 1.0,
     bulkModulus: 160,
+    cohesion: 0,
     defaultColor: "#d9b37c"
   }),
   jelly: Object.freeze({
@@ -101,6 +116,7 @@ export const MLS_MPM_MATERIALS: Readonly<Record<MlsMpmMaterialPreset, MlsMpmMate
     consistency: 0.02,
     flowIndex: 1.0,
     bulkModulus: 240,
+    cohesion: 0,
     defaultColor: "#ff4f9a"
   }),
   ink: Object.freeze({
@@ -116,6 +132,7 @@ export const MLS_MPM_MATERIALS: Readonly<Record<MlsMpmMaterialPreset, MlsMpmMate
     consistency: 0.04,
     flowIndex: 0.88,
     bulkModulus: 115,
+    cohesion: 0,
     defaultColor: "#1b2845"
   }),
   mud: Object.freeze({
@@ -131,13 +148,72 @@ export const MLS_MPM_MATERIALS: Readonly<Record<MlsMpmMaterialPreset, MlsMpmMate
     consistency: 2.9,
     flowIndex: 0.55,
     bulkModulus: 150,
+    cohesion: 0,
     defaultColor: "#5c4330"
+  }),
+  "wet-sand": Object.freeze({
+    materialId: 5,
+    density: 1.9,
+    youngsModulus: 240,
+    poissonsRatio: 0.28,
+    hardening: 0,
+    criticalCompression: 0,
+    criticalStretch: 0,
+    frictionAngleDeg: 37,
+    yieldStress: 0,
+    consistency: 0.04,
+    flowIndex: 1.0,
+    bulkModulus: 160,
+    cohesion: 2.0,
+    defaultColor: "#a5834f"
   })
 });
+
+/** A preset with the derived parameters both backends evaluate. */
+interface MlsMpmConstitutive extends MlsMpmMaterialProperties {
+  readonly mu: number;
+  readonly lambda: number;
+  /** Drucker-Prager cone slope. */
+  readonly alphaDp: number;
+  /** Volumetric Hencky strain the cone's apex is shifted by (Klar et al. 2016); `0` without cohesion. */
+  readonly cohesionStrain: number;
+  /** Compression wave speed at rest, for the automatic substep count. */
+  readonly waveSpeed: number;
+}
+
+function deriveConstitutive(props: MlsMpmMaterialProperties): MlsMpmConstitutive {
+  const E = props.youngsModulus;
+  const nu = props.poissonsRatio;
+  const mu = E / (2 * (1 + nu));
+  const lambda = (E * nu) / ((1 + nu) * (1 - 2 * nu));
+  const phiRad = (props.frictionAngleDeg * Math.PI) / 180;
+  const sinPhi = Math.sin(phiRad);
+  const alphaDp = Math.sqrt(2 / 3) * (2 * sinPhi) / (3 - sinPhi);
+  const cohesionStrain = props.cohesion > 0 && sinPhi > 0
+    ? Math.min(Math.max((3 * props.cohesion * Math.cos(phiRad)) / ((3 * lambda + 2 * mu) * sinPhi), 0), 0.2)
+    : 0;
+  return { ...props, mu, lambda, alphaDp, cohesionStrain, waveSpeed: Math.sqrt((lambda + 2 * mu) / props.density) };
+}
 
 export interface MlsMpmBounds {
   readonly min: MpmVec3;
   readonly max: MpmVec3;
+}
+
+/** A moving sphere, box or capsule (local Y axis) in the solver's space; see `MlsMpmSolver.setColliders`. */
+export interface MlsMpmCollider {
+  readonly shape: "sphere" | "box" | "capsule";
+  readonly position: MpmVec3;
+  /** Quaternion xyzw (normalised by the solver). */
+  readonly rotation: readonly [number, number, number, number];
+  /** sphere: radius; box: half extents; capsule: radius, half height. */
+  readonly dimensions: MpmVec3;
+  /** Velocity of `position`. Default 0. */
+  readonly linearVelocity?: MpmVec3;
+  /** Angular velocity about `position` in rad/s. Default 0. */
+  readonly angularVelocity?: MpmVec3;
+  /** Coulomb friction coefficient, `>= 0`. Default 0.5; `0` slips freely. */
+  readonly friction?: number;
 }
 
 export interface MlsMpmOptions {
@@ -150,7 +226,11 @@ export interface MlsMpmOptions {
   readonly gridResolution?: number;
   readonly bounds?: MlsMpmBounds;
   readonly gravity?: MpmVec3;
-  readonly substeps?: number;
+  /**
+   * Substeps per `step()`: an integer in [1, 64] (default `4`), or `"auto"` to choose 1 to 32 each step from the
+   * cell size, the stiffness of the live materials and the fastest particle or collider.
+   */
+  readonly substeps?: number | "auto";
   readonly boundaryMode?: MlsMpmBoundaryMode;
 }
 
@@ -167,7 +247,12 @@ export interface MlsMpmStepMetrics {
   readonly maxSpeed: number;
   readonly meanJp: number;
   readonly centerOfMass: [number, number, number];
+  /** Substeps this step ran (`0` when nothing was stepped). */
+  readonly substeps: number;
 }
+
+/** Metrics derived from the particle arrays alone. */
+type MlsMpmStateMetrics = Omit<MlsMpmStepMetrics, "step" | "time" | "backend" | "requestedParticles" | "substeps">;
 
 const DEFAULT_MPM_BOUNDS: MlsMpmBounds = Object.freeze({
   min: [-2, 0, -2] as const,
@@ -182,8 +267,23 @@ const GPU_BUFFER_USAGE_COPY_SRC = 0x0004;
 const GPU_MAP_MODE_READ = 0x0001;
 const GPU_SHADER_STAGE_COMPUTE = 0x4;
 
-/** Byte size of the `MpmUniforms` block in `MLS_MPM_WGSL` (9 x vec4). */
-export const MLS_MPM_UNIFORM_BYTES = 144;
+/** Material presets in the uniform material table, and vec4s per preset. */
+const MLS_MPM_MATERIAL_COUNT = 6;
+const MLS_MPM_MATERIAL_VEC4S = 3;
+/** vec4s per collider: position + shape, rotation, dimensions + friction, linear velocity, angular velocity. */
+const MLS_MPM_COLLIDER_VEC4S = 5;
+const MLS_MPM_COLLIDER_FLOATS = MLS_MPM_COLLIDER_VEC4S * 4;
+const MLS_MPM_COLLIDER_SHAPES = ["sphere", "box", "capsule"] as const;
+/** Float offsets of the material table and the colliders in the `MpmUniforms` block. */
+const MLS_MPM_UNIFORM_MATERIALS_AT = 36;
+const MLS_MPM_UNIFORM_COLLIDERS_AT = MLS_MPM_UNIFORM_MATERIALS_AT + MLS_MPM_MATERIAL_COUNT * MLS_MPM_MATERIAL_VEC4S * 4;
+/** Byte size of the `MpmUniforms` block in `MLS_MPM_WGSL`: 9 x vec4, the material table, then the colliders. */
+export const MLS_MPM_UNIFORM_BYTES = 1712;
+/** Share of a cell that the fastest signal may cross per automatic substep. */
+const MLS_MPM_AUTO_CFL = 0.35;
+const MLS_MPM_AUTO_MAX_SUBSTEPS = 32;
+/** Extra automatic substeps on WebGPU, where particle speed is known only from the last landed readback. */
+const MLS_MPM_AUTO_GPU_MARGIN = 1.25;
 /** Compute entry points in `MLS_MPM_WGSL`, dispatched in this order once per substep. */
 export const MLS_MPM_ENTRY_POINTS = ["clear_grid", "p2g_scatter", "grid_update", "g2p_gather"] as const;
 /** Bytes read back per particle: `posMass` (vec4) + `velJp` (vec4). */
@@ -196,7 +296,7 @@ const MLS_MPM_FIXED_POINT_HEADROOM = 20_000;
 
 /** Budget accepted by `MlsMpmSolver.setSolverBudget`. */
 export interface MlsMpmSolverBudget {
-  /** Substeps per `step()` on either backend, integer in [1, 64]. */
+  /** Substeps per `step()` on either backend, integer in [1, 64]. With `substeps: "auto"` it is the ceiling (at most 32). */
   readonly substeps?: number;
   /** CPU-path particle cap, integer in [1, `maxParticles`]. Ignored on the WebGPU path. */
   readonly particleCap?: number;
@@ -269,15 +369,17 @@ function describeMpmError(error: unknown): string {
  * constitutive models, clamps, stress cap, boundary rules and position containment), in f32 with
  * fixed-point i32 atomics for the scatter. Four entry points run once per substep, in order:
  *  - `clear_grid`: zeroes the fixed-point atomic grid (momentum xyz + mass per cell) and grid velocities
- *  - `p2g_scatter`: updates `F` / `Jp` and evaluates the material's Kirchhoff stress (Cam-Clay snow,
- *    Drucker-Prager sand, Neo-Hookean jelly, Tait + Herschel-Bulkley ink/mud), caps it, then scatters
- *    APIC momentum and mass with `atomicAdd`
- *  - `grid_update`: momentum / mass -> velocity, gravity, wall handling per `boundaryMode`
- *    (0 = sticky, 1 = slip, 2 = separate) with ground friction for snow, sand and mud
- *  - `g2p_gather`: gathers velocity and the APIC affine matrix `C`, advects and contains positions
+ *  - `p2g_scatter`: updates `F` / `Jp` and evaluates each particle's Kirchhoff stress for its own material
+ *    (Cam-Clay snow, Drucker-Prager sand with optional cohesion, Neo-Hookean jelly, Tait + Herschel-Bulkley
+ *    ink/mud), caps it, then scatters APIC momentum and mass with `atomicAdd`
+ *  - `grid_update`: momentum / mass -> velocity, gravity, collider contact with Coulomb friction, wall handling
+ *    per `boundaryMode` (0 = sticky, 1 = slip, 2 = separate) with ground friction for snow, sand and mud
+ *  - `g2p_gather`: gathers velocity and the APIC affine matrix `C`, advects, pushes positions out of
+ *    colliders and contains them
  *
- * Bindings (group 0): 0 uniform `MpmUniforms` (144 bytes), 1 `posMass` (xyz, mass), 2 `velJp`
- * (xyz, Jp), 3 `affineRows` (3 row vec4s of `C` per particle), 4 `deformRows` (3 row vec4s of `F`),
+ * Bindings (group 0): 0 uniform `MpmUniforms` (1712 bytes), 1 `posMass` (xyz, mass), 2 `velJp`
+ * (xyz, Jp), 3 `affineRows` (3 row vec4s of `C` per particle), 4 `deformRows` (3 row vec4s of `F`; the
+ * first row's w is the particle's material id),
  * 5 `gridAtomic` (4 i32 per cell), 6 `gridVel` (xyz velocity, w mass). Every storage binding is
  * `read_write`. `posMass` and `velJp` are the only buffers read back to the CPU.
  */
@@ -287,11 +389,19 @@ struct MpmUniforms {
   boundsMax: vec4<f32>,  // xyz = domain max, w = invDx
   gravity: vec4<f32>,    // xyz = gravity, w = substep dt
   gridDims: vec4<u32>,   // x = nx, y = ny, z = nz, w = active particle count
+  // material0, material1, material2.xy and step0.y hold the primary material; the kernels read the table below instead.
   material0: vec4<f32>,  // x = mu0, y = lambda0, z = hardening, w = bulkModulus
   material1: vec4<f32>,  // x = criticalCompression, y = criticalStretch, z = yieldStress, w = consistency
   material2: vec4<f32>,  // x = flowIndex, y = alphaDp, z = fixedPointScale, w = restVol
   step0: vec4<f32>,      // x = forceCoeff, y = max Herschel-Bulkley viscosity, z = wallMargin, w = posEps
-  flags: vec4<u32>,      // x = materialId (0 snow, 1 sand, 2 jelly, 3 ink, 4 mud), y = boundaryMode
+  flags: vec4<u32>,      // x = primary materialId (floor friction), y = boundaryMode, z = collider count
+  // Per material id (0 snow, 1 sand, 2 jelly, 3 ink, 4 mud, 5 wet sand):
+  // [mu, lambda, hardening, bulk], [critCompression, critStretch, yieldStress, consistency],
+  // [flowIndex, alphaDp, cohesionStrain, viscosityCap]
+  materials: array<vec4<f32>, ${MLS_MPM_MATERIAL_COUNT * MLS_MPM_MATERIAL_VEC4S}>,
+  // Per collider: [position, shape (0 sphere, 1 box, 2 capsule)], [rotation xyzw], [dimensions, friction],
+  // [linearVelocity, 0], [angularVelocity, 0]
+  colliders: array<vec4<f32>, ${MLS_MPM_MAX_COLLIDERS * MLS_MPM_COLLIDER_VEC4S}>,
 };
 
 struct Svd3 {
@@ -491,6 +601,62 @@ fn cell_index(ix: u32, iy: u32, iz: u32) -> u32 {
   return ix + iy * u.gridDims.x + iz * u.gridDims.x * u.gridDims.y;
 }
 
+fn rotate_by(q: vec4<f32>, v: vec3<f32>) -> vec3<f32> {
+  let t = 2.0 * cross(q.xyz, v);
+  return v + q.w * t + cross(q.xyz, t);
+}
+
+// Outward normal (xyz, solver space) and signed distance (w, negative inside) of p to collider c.
+// Outside a box the distance is only a positive lower bound: contact needs the inside alone.
+fn collider_distance(c: u32, p: vec3<f32>) -> vec4<f32> {
+  let centre = u.colliders[c * ${MLS_MPM_COLLIDER_VEC4S}u];
+  let q = u.colliders[c * ${MLS_MPM_COLLIDER_VEC4S}u + 1u];
+  let dims = u.colliders[c * ${MLS_MPM_COLLIDER_VEC4S}u + 2u].xyz;
+  let l = rotate_by(vec4<f32>(-q.xyz, q.w), p - centre.xyz);
+  let shape = u32(centre.w + 0.5);
+  if (shape == 1u) {
+    let e = abs(l) - dims;
+    let s = select(vec3<f32>(-1.0), vec3<f32>(1.0), l >= vec3<f32>(0.0));
+    if (e.x >= e.y && e.x >= e.z) {
+      return vec4<f32>(rotate_by(q, vec3<f32>(s.x, 0.0, 0.0)), e.x);
+    }
+    if (e.y >= e.z) {
+      return vec4<f32>(rotate_by(q, vec3<f32>(0.0, s.y, 0.0)), e.y);
+    }
+    return vec4<f32>(rotate_by(q, vec3<f32>(0.0, 0.0, s.z)), e.z);
+  }
+  var r = l;
+  if (shape == 2u) {
+    r.y = l.y - clamp(l.y, -dims.y, dims.y);
+  }
+  let len = length(r);
+  var n = vec3<f32>(0.0, 1.0, 0.0);
+  if (len > 1e-7) {
+    n = r / len;
+  }
+  return vec4<f32>(rotate_by(q, n), len - dims.x);
+}
+
+// Coulomb contact: velocity v at point p after touching collider c with outward normal n.
+fn collider_contact(c: u32, p: vec3<f32>, n: vec3<f32>, v: vec3<f32>) -> vec3<f32> {
+  let friction = u.colliders[c * ${MLS_MPM_COLLIDER_VEC4S}u + 2u].w;
+  let linear = u.colliders[c * ${MLS_MPM_COLLIDER_VEC4S}u + 3u].xyz;
+  let angular = u.colliders[c * ${MLS_MPM_COLLIDER_VEC4S}u + 4u].xyz;
+  let vc = linear + cross(angular, p - u.colliders[c * ${MLS_MPM_COLLIDER_VEC4S}u].xyz);
+  let vr = v - vc;
+  let vn = dot(vr, n);
+  if (vn >= 0.0) {
+    return v;
+  }
+  let vt = vr - vn * n;
+  let slide = length(vt);
+  let grip = -friction * vn;
+  if (slide <= grip) {
+    return vc;
+  }
+  return vc + vt * (1.0 - grip / slide);
+}
+
 @compute @workgroup_size(64)
 fn clear_grid(@builtin(global_invocation_id) gid: vec3<u32>) {
   let total = u.gridDims.x * u.gridDims.y * u.gridDims.z;
@@ -520,9 +686,13 @@ fn p2g_scatter(@builtin(global_invocation_id) gid: vec3<u32>) {
   let dx = u.boundsMin.w;
   let invDx = u.boundsMax.w;
   let subDt = u.gravity.w;
-  let mu0 = u.material0.x;
-  let lam0 = u.material0.y;
-  let matId = u.flags.x;
+  let matRow = deformRows[i * 3u].w;
+  let matId = min(u32(matRow + 0.5), ${MLS_MPM_MATERIAL_COUNT - 1}u);
+  let mat0 = u.materials[matId * ${MLS_MPM_MATERIAL_VEC4S}u];
+  let mat1 = u.materials[matId * ${MLS_MPM_MATERIAL_VEC4S}u + 1u];
+  let mat2 = u.materials[matId * ${MLS_MPM_MATERIAL_VEC4S}u + 2u];
+  let mu0 = mat0.x;
+  let lam0 = mat0.y;
 
   let cr0 = affineRows[i * 3u].xyz;
   let cr1 = affineRows[i * 3u + 1u].xyz;
@@ -536,7 +706,7 @@ fn p2g_scatter(@builtin(global_invocation_id) gid: vec3<u32>) {
     let J = clamp(jp * (1.0 + subDt * divV), 0.55, 1.8);
     jp = J;
     let invJ = 1.0 / J;
-    let pressure = u.material0.w * (invJ * invJ * invJ - 1.0);
+    let pressure = mat0.w * (invJ * invJ * invJ - 1.0);
     let d01 = 0.5 * (C[1] + C[3]);
     let d02 = 0.5 * (C[2] + C[6]);
     let d12 = 0.5 * (C[5] + C[7]);
@@ -546,7 +716,7 @@ fn p2g_scatter(@builtin(global_invocation_id) gid: vec3<u32>) {
     let dev22 = C[8] - trD3;
     let frobSq = dev00 * dev00 + dev11 * dev11 + dev22 * dev22 + 2.0 * (d01 * d01 + d02 * d02 + d12 * d12);
     let gammaDot = sqrt(max(1e-6, 2.0 * frobSq));
-    let muEff = min(u.material1.z / gammaDot + u.material1.w * pow(gammaDot, u.material2.x - 1.0), u.step0.y);
+    let muEff = min(mat1.z / gammaDot + mat1.w * pow(gammaDot, mat2.x - 1.0), mat2.w);
     let twoMu = 2.0 * muEff;
     stress = array<f32, 9>(
       -pressure + twoMu * dev00, twoMu * d01, twoMu * d02,
@@ -577,26 +747,27 @@ fn p2g_scatter(@builtin(global_invocation_id) gid: vec3<u32>) {
     var s = svd.s;
     var d: vec3<f32>;
     if (matId == 0u) {
-      let lo = 1.0 - u.material1.x;
-      let hi = 1.0 + u.material1.y;
+      let lo = 1.0 - mat1.x;
+      let hi = 1.0 + mat1.y;
       let old = max(s, vec3<f32>(0.1));
       s = clamp(old, vec3<f32>(lo), vec3<f32>(hi));
       let jpRatio = (old.x * old.y * old.z) / (s.x * s.y * s.z);
       jp = clamp(jp * jpRatio, 0.2, 5.0);
-      let harden = clamp(exp(u.material0.z * (1.0 - jp)), 0.15, 14.0);
+      let harden = clamp(exp(mat0.z * (1.0 - jp)), 0.15, 14.0);
       let mu = mu0 * harden;
       let lam = lam0 * harden;
       let J = s.x * s.y * s.z;
       d = 2.0 * mu * (s - vec3<f32>(1.0)) * s + vec3<f32>(lam * (J - 1.0) * J);
-    } else if (matId == 1u) {
+    } else if (matId == 1u || matId == 5u) {
       var e = log(clamp(s, vec3<f32>(0.15), vec3<f32>(3.0)));
       let tr = e.x + e.y + e.z;
-      if (tr > 0.0) {
+      let trShifted = tr - mat2.z;
+      if (trShifted > 0.0) {
         e = vec3<f32>(0.0);
       } else {
         let h = e - vec3<f32>(tr / 3.0);
         let hNorm = length(h);
-        let deltaGamma = hNorm + ((3.0 * lam0 + 2.0 * mu0) / (2.0 * mu0)) * tr * u.material2.y;
+        let deltaGamma = hNorm + ((3.0 * lam0 + 2.0 * mu0) / (2.0 * mu0)) * trShifted * mat2.y;
         if (deltaGamma > 0.0 && hNorm > 1e-8) {
           e = e - h * (deltaGamma / hNorm);
         }
@@ -614,7 +785,7 @@ fn p2g_scatter(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
     F = svd_reconstruct(svd.U, s, svd.V);
     stress = rotate_diag(svd.U, d);
-    deformRows[i * 3u] = vec4<f32>(F[0], F[1], F[2], 0.0);
+    deformRows[i * 3u] = vec4<f32>(F[0], F[1], F[2], matRow);
     deformRows[i * 3u + 1u] = vec4<f32>(F[3], F[4], F[5], 0.0);
     deformRows[i * 3u + 2u] = vec4<f32>(F[6], F[7], F[8], 0.0);
   }
@@ -710,6 +881,12 @@ fn grid_update(@builtin(global_invocation_id) gid: vec3<u32>) {
   let ix = rem - iy * nx;
   let dx = u.boundsMin.w;
   let cell = u.boundsMin.xyz + (vec3<f32>(f32(ix), f32(iy), f32(iz)) - vec3<f32>(1.5)) * dx;
+  for (var c = 0u; c < u.flags.z; c = c + 1u) {
+    let hit = collider_distance(c, cell);
+    if (hit.w < 0.0) {
+      v = collider_contact(c, cell, hit.xyz, v);
+    }
+  }
   let margin = u.step0.z;
   let lo = u.boundsMin.xyz + vec3<f32>(margin);
   let hi = u.boundsMax.xyz - vec3<f32>(margin);
@@ -728,11 +905,11 @@ fn grid_update(@builtin(global_invocation_id) gid: vec3<u32>) {
     if (hitY) {
       v.y = 0.0;
       let matId = u.flags.x;
-      if (matId == 0u || matId == 1u || matId == 4u) {
+      if (matId == 0u || matId == 1u || matId == 4u || matId == 5u) {
         var tangScale = 0.78;
         if (matId == 4u) {
           tangScale = 0.55;
-        } else if (matId == 1u) {
+        } else if (matId == 1u || matId == 5u) {
           tangScale = 0.72;
         }
         v.x = v.x * tangScale;
@@ -802,9 +979,17 @@ fn g2p_gather(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
   }
 
+  var np = pos + nv * subDt;
+  for (var c = 0u; c < u.flags.z; c = c + 1u) {
+    let hit = collider_distance(c, np);
+    if (hit.w < 0.0) {
+      np = np - hit.xyz * hit.w;
+      nv = collider_contact(c, np, hit.xyz, nv);
+    }
+  }
+
   // Hard domain containment: clamp and zero the velocity component pushing into the wall
   let eps = u.step0.w;
-  var np = pos + nv * subDt;
   let lo = u.boundsMin.xyz + vec3<f32>(eps);
   let hi = u.boundsMax.xyz - vec3<f32>(eps);
   if (np.x < lo.x) { np.x = lo.x; if (nv.x < 0.0) { nv.x = 0.0; } } else if (np.x > hi.x) { np.x = hi.x; if (nv.x > 0.0) { nv.x = 0.0; } }
@@ -978,6 +1163,35 @@ function assertFiniteMpmVec3(v: MpmVec3, label: string): [number, number, number
   return [v[0], v[1], v[2]];
 }
 
+function assertMpmMaterial(material: MlsMpmMaterialPreset, label: string): MlsMpmMaterialProperties {
+  const props = MLS_MPM_MATERIAL_NAMES.includes(material) ? MLS_MPM_MATERIALS[material] : undefined;
+  if (!props) {
+    throw new RangeError(`${label}: unsupported material "${String(material)}"; expected one of ${MLS_MPM_MATERIAL_NAMES.join(", ")}.`);
+  }
+  return props;
+}
+
+function assertMpmCollider(collider: MlsMpmCollider): void {
+  const where = "MlsMpmSolver.setColliders";
+  const { shape, rotation: q, dimensions: d, friction = 0.5 } = collider;
+  if (!MLS_MPM_COLLIDER_SHAPES.includes(shape)) {
+    throw new RangeError(`${where}: shape must be one of ${MLS_MPM_COLLIDER_SHAPES.join(", ")}, received "${String(shape)}".`);
+  }
+  assertFiniteMpmVec3(collider.position, `${where}: position`);
+  assertFiniteMpmVec3(d, `${where}: dimensions`);
+  if (collider.linearVelocity) assertFiniteMpmVec3(collider.linearVelocity, `${where}: linearVelocity`);
+  if (collider.angularVelocity) assertFiniteMpmVec3(collider.angularVelocity, `${where}: angularVelocity`);
+  if (!Array.isArray(q) || q.length !== 4 || !q.every(Number.isFinite) || !(Math.hypot(q[0], q[1], q[2], q[3]) > 1e-8)) {
+    throw new RangeError(`${where}: rotation must be a finite, non-zero quaternion.`);
+  }
+  if (!(d[0] > 0) || (shape !== "sphere" && !(d[1] > 0)) || (shape === "box" && !(d[2] > 0))) {
+    throw new RangeError(`${where}: ${shape} dimensions must be positive.`);
+  }
+  if (!Number.isFinite(friction) || friction < 0) {
+    throw new RangeError(`${where}: friction must be finite and non-negative, received ${String(friction)}.`);
+  }
+}
+
 /**
  * WebGPU 100k-particle / CPU-fallback Moving Least Squares Material Point Method solver.
  *
@@ -1007,15 +1221,22 @@ export class MlsMpmSolver {
   private _jp: Float32Array;
   private _affineC: Float32Array; // 9 floats/particle (row-major 3x3)
   private _deformF: Float32Array; // 9 floats/particle (row-major 3x3)
+  private _materialIds: Uint8Array;
 
   private readonly gravity: [number, number, number];
+  /** Substeps per step, or their ceiling when `autoSubsteps` is on. */
   private substeps: number;
+  private readonly autoSubsteps: boolean;
   private cpuParticleCapCurrent: number;
   private readonly invDx: number;
   private readonly restVol: number;
-  private readonly mu0: number;
-  private readonly lambda0: number;
-  private readonly alphaDp: number;
+  /** Every preset's parameters, indexed by material id. */
+  private readonly constitutive: readonly MlsMpmConstitutive[];
+
+  /** Colliders in the uniform block's layout (`MLS_MPM_COLLIDER_FLOATS` each). */
+  private readonly colliderData = new Float64Array(MLS_MPM_MAX_COLLIDERS * MLS_MPM_COLLIDER_FLOATS);
+  private colliderCount = 0;
+  private colliderMaxSpeed = 0;
 
   // Grid arrays (Float64 for exact momentum conservation without catastrophic cancellation)
   private readonly gridMass: Float64Array;
@@ -1038,6 +1259,8 @@ export class MlsMpmSolver {
   private readonly scratchWx = new Float64Array(3);
   private readonly scratchWy = new Float64Array(3);
   private readonly scratchWz = new Float64Array(3);
+  private readonly scratchNormal = new Float64Array(3);
+  private readonly scratchVelocity = new Float64Array(3);
 
   private activeCount = 0;
   private stepCount = 0;
@@ -1063,7 +1286,7 @@ export class MlsMpmSolver {
   private gpuReadback: { readonly generation: number; readonly count: number; readonly done: Promise<void> } | null = null;
   /** True once the GPU advanced state the CPU-only fields (`affineC`, `deformF`) do not reflect. */
   private gpuAdvancedSinceUpload = false;
-  private landedMetrics: Omit<MlsMpmStepMetrics, "step" | "time" | "backend" | "requestedParticles"> | null = null;
+  private landedMetrics: MlsMpmStateMetrics | null = null;
 
   constructor(options: MlsMpmOptions = {}) {
     const material: MlsMpmMaterialPreset = options.material ?? "snow";
@@ -1106,10 +1329,11 @@ export class MlsMpmSolver {
     }
 
     const substeps = options.substeps ?? 4;
-    if (!Number.isInteger(substeps) || substeps < 1 || substeps > 64) {
-      throw new RangeError("MlsMpmSolver: substeps must be an integer in [1, 64].");
+    if (substeps !== "auto" && (!Number.isInteger(substeps) || substeps < 1 || substeps > 64)) {
+      throw new RangeError("MlsMpmSolver: substeps must be an integer in [1, 64] or \"auto\".");
     }
-    this.substeps = substeps;
+    this.autoSubsteps = substeps === "auto";
+    this.substeps = substeps === "auto" ? MLS_MPM_AUTO_MAX_SUBSTEPS : substeps;
 
     const boundaryMode: MlsMpmBoundaryMode = options.boundaryMode ?? "separate";
     if (boundaryMode !== "sticky" && boundaryMode !== "slip" && boundaryMode !== "separate") {
@@ -1141,13 +1365,7 @@ export class MlsMpmSolver {
     this.activeGridCells = new Int32Array(totalCells);
 
     // Constitutive Lamé & Drucker-Prager parameters
-    const E = props.youngsModulus;
-    const nu = props.poissonsRatio;
-    this.mu0 = E / (2 * (1 + nu));
-    this.lambda0 = (E * nu) / ((1 + nu) * (1 - 2 * nu));
-    const phiRad = (props.frictionAngleDeg * Math.PI) / 180;
-    const sinPhi = Math.sin(phiRad);
-    this.alphaDp = Math.sqrt(2 / 3) * (2 * sinPhi) / (3 - sinPhi);
+    this.constitutive = MLS_MPM_MATERIAL_NAMES.map((name) => deriveConstitutive(MLS_MPM_MATERIALS[name]));
 
     // Reference particle volume calibrated to cubic grid cell spacing
     this.restVol = (this.dx * this.dx * this.dx) * 0.125;
@@ -1161,6 +1379,7 @@ export class MlsMpmSolver {
     this._jp = new Float32Array(this.maxParticles);
     this._affineC = new Float32Array(this.maxParticles * 9);
     this._deformF = new Float32Array(this.maxParticles * 9);
+    this._materialIds = new Uint8Array(this.maxParticles);
   }
 
   /**
@@ -1182,6 +1401,14 @@ export class MlsMpmSolver {
   /** Particle masses, 1 float per particle (CPU-owned; the GPU never changes them). */
   get masses(): Float32Array {
     return this._masses;
+  }
+
+  /**
+   * Material id per particle (index into `MLS_MPM_MATERIAL_NAMES`), set when it is emitted. Same sizing as
+   * `positions`. Read-only: the solver does not watch it for edits.
+   */
+  get materialIds(): Uint8Array {
+    return this._materialIds;
   }
 
   /** Plastic volume ratio `Jp` (or volume `J` for ink / mud / jelly) per particle; read back with velocities. */
@@ -1255,14 +1482,17 @@ export class MlsMpmSolver {
     return this._gpuFallbackReason;
   }
 
-  /** Current solver budget (`substeps` per `step()`, CPU-path `particleCap`); see `setSolverBudget`. */
+  /**
+   * Current solver budget (`substeps` per `step()`, or their ceiling with `substeps: "auto"`; CPU-path
+   * `particleCap`); see `setSolverBudget`.
+   */
   get solverBudget(): { readonly substeps: number; readonly particleCap: number } {
     return { substeps: this.substeps, particleCap: this.cpuParticleCapCurrent };
   }
 
   /**
    * Change the budget used by subsequent `step()` calls. `substeps` (integer in [1, 64]) applies to both
-   * backends. `particleCap` (integer in [1, `maxParticles`]) caps the CPU path only, intended for a cheaper
+   * backends; with `substeps: "auto"` it sets the ceiling of the automatic count, which never exceeds 32. `particleCap` (integer in [1, `maxParticles`]) caps the CPU path only, intended for a cheaper
    * CPU fallback on WebGL2: if more particles are live on the CPU path, the highest-index ones are dropped
    * (deterministic, lowest indices kept). On the WebGPU path the cap is stored and applied when the solver
    * falls back to the CPU. Omitted fields keep their current value. Throws `RangeError` on invalid values.
@@ -1277,11 +1507,47 @@ export class MlsMpmSolver {
         `MlsMpmSolver.setSolverBudget: particleCap must be an integer in [1, ${this.maxParticles}], received ${String(particleCap)}.`
       );
     }
-    if (substeps !== undefined) this.substeps = substeps;
+    if (substeps !== undefined) this.substeps = this.autoSubsteps ? Math.min(substeps, MLS_MPM_AUTO_MAX_SUBSTEPS) : substeps;
     if (particleCap !== undefined) {
       this.cpuParticleCapCurrent = particleCap;
       if (!this.gpu && this.activeCount > particleCap) this.activeCount = particleCap;
     }
+  }
+
+  /**
+   * Set the moving solids the continuum collides with, in the solver's space. They replace the previous list and
+   * stay until the next call (also across `clear()` and WebGPU attach / detach); pass `[]` to remove them.
+   *
+   * Grid nodes inside a collider lose the velocity into its surface and are dragged along it by Coulomb friction, on
+   * either backend; particles that still end up inside are moved to the surface. The solver does not advance the
+   * poses: call this before each `step()` for a moving collider, with its velocities. A collider thinner than about
+   * 1.5 grid cells (`dx`) can leak material between nodes; raise `gridResolution` for thin blades.
+   *
+   * Throws `RangeError`, leaving the previous list in place, for more than `MLS_MPM_MAX_COLLIDERS` colliders, an
+   * unknown shape, non-finite values, a zero rotation, non-positive dimensions or negative friction.
+   */
+  setColliders(colliders: readonly MlsMpmCollider[]): void {
+    if (colliders.length > MLS_MPM_MAX_COLLIDERS) {
+      throw new RangeError(`MlsMpmSolver.setColliders takes at most ${MLS_MPM_MAX_COLLIDERS} colliders, received ${colliders.length}.`);
+    }
+    for (const collider of colliders) assertMpmCollider(collider);
+    const data = this.colliderData;
+    let maxSpeed = 0;
+    colliders.forEach((collider, c) => {
+      const { shape, position: p, rotation: q, dimensions: d, linearVelocity: v, angularVelocity: w } = collider;
+      const o = c * MLS_MPM_COLLIDER_FLOATS;
+      const qn = 1 / Math.hypot(q[0], q[1], q[2], q[3]);
+      data[o] = p[0]; data[o + 1] = p[1]; data[o + 2] = p[2]; data[o + 3] = MLS_MPM_COLLIDER_SHAPES.indexOf(shape);
+      data[o + 4] = q[0] * qn; data[o + 5] = q[1] * qn; data[o + 6] = q[2] * qn; data[o + 7] = q[3] * qn;
+      data[o + 8] = d[0]; data[o + 9] = d[1]; data[o + 10] = d[2]; data[o + 11] = collider.friction ?? 0.5;
+      data[o + 12] = v?.[0] ?? 0; data[o + 13] = v?.[1] ?? 0; data[o + 14] = v?.[2] ?? 0;
+      data[o + 16] = w?.[0] ?? 0; data[o + 17] = w?.[1] ?? 0; data[o + 18] = w?.[2] ?? 0;
+      const reach = shape === "sphere" ? d[0] : shape === "box" ? Math.hypot(d[0], d[1], d[2]) : d[0] + d[1];
+      const speed = Math.hypot(data[o + 12]!, data[o + 13]!, data[o + 14]!) + Math.hypot(data[o + 16]!, data[o + 17]!, data[o + 18]!) * reach;
+      if (speed > maxSpeed) maxSpeed = speed;
+    });
+    this.colliderCount = colliders.length;
+    this.colliderMaxSpeed = maxSpeed;
   }
 
   /**
@@ -1351,23 +1617,25 @@ export class MlsMpmSolver {
 
   /**
    * Append one particle (position clamped 1 mm inside the bounds, `F = I`, `C = 0`, `Jp = 1`) and return its
-   * index, or `-1` when the active backend's capacity (`particleCapacity`) is full. On the WebGPU path the
+   * index, or `-1` when the active backend's capacity (`particleCapacity`) is full. `material` defaults to the
+   * solver's own, and `mass` to that material's density times the rest volume. On the WebGPU path the
    * particle is uploaded (all fields) before the next dispatch. A readback in flight is kept, because it only
    * covers particles that existed when it was scheduled and cannot overwrite the new one; this keeps
    * readbacks landing while an emitter spawns every frame.
    */
-  addParticle(x: number, y: number, z: number, vx = 0, vy = 0, vz = 0, mass?: number): number {
-    const i = this.writeParticle(x, y, z, vx, vy, vz, mass);
+  addParticle(x: number, y: number, z: number, vx = 0, vy = 0, vz = 0, mass?: number, material: MlsMpmMaterialPreset = this.material): number {
+    const i = this.writeParticle(x, y, z, vx, vy, vz, mass, material);
     if (i >= 0) this.markParticleRangeDirty(i, i + 1, true);
     return i;
   }
 
-  private writeParticle(x: number, y: number, z: number, vx: number, vy: number, vz: number, mass: number | undefined): number {
+  private writeParticle(x: number, y: number, z: number, vx: number, vy: number, vz: number, mass: number | undefined, material: MlsMpmMaterialPreset): number {
+    const props = assertMpmMaterial(material, "MlsMpmSolver.addParticle");
     if (this.activeCount >= this.particleCapacity) return -1;
     if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
       throw new RangeError("MlsMpmSolver.addParticle: position coordinates must be finite.");
     }
-    const pMassChecked = mass !== undefined ? mass : this.materialProps.density * this.restVol;
+    const pMassChecked = mass !== undefined ? mass : props.density * this.restVol;
     if (!Number.isFinite(pMassChecked) || pMassChecked <= 0) {
       throw new RangeError("MlsMpmSolver.addParticle: particle mass must be positive and finite.");
     }
@@ -1386,6 +1654,7 @@ export class MlsMpmSolver {
     this._masses[i] = pMassChecked;
     if (pMassChecked > this.maxParticleMass) this.maxParticleMass = pMassChecked;
     this._jp[i] = 1.0;
+    this._materialIds[i] = props.materialId;
 
     this._affineC.fill(0, o9, o9 + 9);
     // Identity deformation gradient F = I
@@ -1397,17 +1666,20 @@ export class MlsMpmSolver {
 
   /**
    * Spawn a 3D lattice block of particles centered at `center` with optional initial velocity; returns the
-   * number added (stops early when `particleCapacity` is full). On the WebGPU path the new index range is
-   * uploaded before the next dispatch (see `addParticle` for how an in-flight readback is treated).
+   * number added (stops early when `particleCapacity` is full). `material` (default: the solver's) lets one solver
+   * hold several materials. On the WebGPU path the new index range is uploaded before the next dispatch (see
+   * `addParticle` for how an in-flight readback is treated).
    */
   emitBlock(
     center: MpmVec3,
     counts: readonly [number, number, number],
     spacing?: number,
-    velocity: MpmVec3 = [0, 0, 0]
+    velocity: MpmVec3 = [0, 0, 0],
+    material: MlsMpmMaterialPreset = this.material
   ): number {
     assertFiniteMpmVec3(center, "MlsMpmSolver.emitBlock.center");
     assertFiniteMpmVec3(velocity, "MlsMpmSolver.emitBlock.velocity");
+    assertMpmMaterial(material, "MlsMpmSolver.emitBlock");
     const step = spacing ?? this.dx * 0.5;
     if (!Number.isFinite(step) || step <= 0) {
       throw new RangeError("MlsMpmSolver.emitBlock: spacing must be positive and finite.");
@@ -1420,7 +1692,7 @@ export class MlsMpmSolver {
           const px = center[0] + (ix - (nx - 1) * 0.5) * step;
           const py = center[1] + (iy - (ny - 1) * 0.5) * step;
           const pz = center[2] + (iz - (nz - 1) * 0.5) * step;
-          if (this.addParticle(px, py, pz, velocity[0], velocity[1], velocity[2]) === -1) {
+          if (this.addParticle(px, py, pz, velocity[0], velocity[1], velocity[2], undefined, material) === -1) {
             return this.activeCount - start;
           }
         }
@@ -1431,11 +1703,12 @@ export class MlsMpmSolver {
 
   /**
    * Spawn a deterministic sphere of particles centered at `center` with given `radius`; returns the number
-   * added. Same capacity and WebGPU upload behaviour as `emitBlock`.
+   * added. Same `material`, capacity and WebGPU upload behaviour as `emitBlock`.
    */
-  emitSphere(center: MpmVec3, radius: number, spacing?: number, velocity: MpmVec3 = [0, 0, 0]): number {
+  emitSphere(center: MpmVec3, radius: number, spacing?: number, velocity: MpmVec3 = [0, 0, 0], material: MlsMpmMaterialPreset = this.material): number {
     assertFiniteMpmVec3(center, "MlsMpmSolver.emitSphere.center");
     assertFiniteMpmVec3(velocity, "MlsMpmSolver.emitSphere.velocity");
+    assertMpmMaterial(material, "MlsMpmSolver.emitSphere");
     if (!Number.isFinite(radius) || radius <= 0) {
       throw new RangeError("MlsMpmSolver.emitSphere: radius must be positive and finite.");
     }
@@ -1448,7 +1721,7 @@ export class MlsMpmSolver {
         for (let iz = -halfN; iz <= halfN; iz++) {
           const ox = ix * step, oy = iy * step, oz = iz * step;
           if (ox * ox + oy * oy + oz * oz > r2) continue;
-          if (this.addParticle(center[0] + ox, center[1] + oy, center[2] + oz, velocity[0], velocity[1], velocity[2]) === -1) {
+          if (this.addParticle(center[0] + ox, center[1] + oy, center[2] + oz, velocity[0], velocity[1], velocity[2], undefined, material) === -1) {
             return this.activeCount - start;
           }
         }
@@ -1726,6 +1999,9 @@ export class MlsMpmSolver {
     this._jp = grow(this._jp, 1);
     this._affineC = grow(this._affineC, 9);
     this._deformF = grow(this._deformF, 9);
+    const materialIds = new Uint8Array(capacity);
+    materialIds.set(this._materialIds);
+    this._materialIds = materialIds;
   }
 
   private fallBackToCpu(reason: string): void {
@@ -1774,18 +2050,19 @@ export class MlsMpmSolver {
     const flo = Math.min(this.gpuFullLo, n);
     const fhi = Math.min(this.gpuFullHi, n);
     if (fhi > flo) {
-      const packRows = (src: Float32Array) => {
+      const materialIds = this._materialIds;
+      const packRows = (src: Float32Array, firstRowW: Uint8Array | null) => {
         for (let i = flo; i < fhi; i++) {
           const o = (i - flo) * 12;
           const s9 = i * 9;
-          scratch[o] = src[s9]!; scratch[o + 1] = src[s9 + 1]!; scratch[o + 2] = src[s9 + 2]!; scratch[o + 3] = 0;
+          scratch[o] = src[s9]!; scratch[o + 1] = src[s9 + 1]!; scratch[o + 2] = src[s9 + 2]!; scratch[o + 3] = firstRowW ? firstRowW[i]! : 0;
           scratch[o + 4] = src[s9 + 3]!; scratch[o + 5] = src[s9 + 4]!; scratch[o + 6] = src[s9 + 5]!; scratch[o + 7] = 0;
           scratch[o + 8] = src[s9 + 6]!; scratch[o + 9] = src[s9 + 7]!; scratch[o + 10] = src[s9 + 8]!; scratch[o + 11] = 0;
         }
       };
-      packRows(this._affineC);
+      packRows(this._affineC, null);
       queue.writeBuffer(res.affineBuf, flo * 48, scratch, 0, (fhi - flo) * 12);
-      packRows(this._deformF);
+      packRows(this._deformF, materialIds);
       queue.writeBuffer(res.deformBuf, flo * 48, scratch, 0, (fhi - flo) * 12);
     }
     this.gpuDirtyLo = 0;
@@ -1798,28 +2075,36 @@ export class MlsMpmSolver {
   private writeGpuUniforms(res: MlsMpmGpuResources, subDt: number): void {
     const f = res.uniformF32;
     const u = res.uniformU32;
-    const props = this.materialProps;
+    const props = this.constitutive[this.materialProps.materialId]!;
     const [nx, ny, nz] = this.gridDims;
     const fixedPointScale = 2_147_483_648 / (Math.max(this.maxParticleMass, 1e-12) * MLS_MPM_FIXED_POINT_HEADROOM);
     f[0] = this.bounds.min[0]; f[1] = this.bounds.min[1]; f[2] = this.bounds.min[2]; f[3] = this.dx;
     f[4] = this.bounds.max[0]; f[5] = this.bounds.max[1]; f[6] = this.bounds.max[2]; f[7] = this.invDx;
     f[8] = this.gravity[0]; f[9] = this.gravity[1]; f[10] = this.gravity[2]; f[11] = subDt;
     u[12] = nx; u[13] = ny; u[14] = nz; u[15] = this.activeCount;
-    f[16] = this.mu0; f[17] = this.lambda0; f[18] = props.hardening; f[19] = props.bulkModulus;
+    f[16] = props.mu; f[17] = props.lambda; f[18] = props.hardening; f[19] = props.bulkModulus;
     f[20] = props.criticalCompression; f[21] = props.criticalStretch; f[22] = props.yieldStress; f[23] = props.consistency;
-    f[24] = props.flowIndex; f[25] = this.alphaDp; f[26] = fixedPointScale; f[27] = this.restVol;
+    f[24] = props.flowIndex; f[25] = props.alphaDp; f[26] = fixedPointScale; f[27] = this.restVol;
     f[28] = -subDt * this.restVol * 4 * this.invDx * this.invDx; // forceCoeff
-    f[29] = (0.35 * props.density * this.dx * this.dx) / Math.max(subDt, 1e-4); // Herschel-Bulkley viscosity cap
+    const viscosityCap = (0.35 * this.dx * this.dx) / Math.max(subDt, 1e-4); // times density
+    f[29] = viscosityCap * props.density;
     f[30] = this.dx * 0.2; // wall margin
     f[31] = 1e-3; // position containment epsilon
     u[32] = props.materialId;
     u[33] = this.boundaryMode === "sticky" ? 0 : this.boundaryMode === "slip" ? 1 : 2;
-    u[34] = 0;
+    u[34] = this.colliderCount;
     u[35] = 0;
+    for (const m of this.constitutive) {
+      const o = MLS_MPM_UNIFORM_MATERIALS_AT + m.materialId * MLS_MPM_MATERIAL_VEC4S * 4;
+      f[o] = m.mu; f[o + 1] = m.lambda; f[o + 2] = m.hardening; f[o + 3] = m.bulkModulus;
+      f[o + 4] = m.criticalCompression; f[o + 5] = m.criticalStretch; f[o + 6] = m.yieldStress; f[o + 7] = m.consistency;
+      f[o + 8] = m.flowIndex; f[o + 9] = m.alphaDp; f[o + 10] = m.cohesionStrain; f[o + 11] = viscosityCap * m.density;
+    }
+    f.set(this.colliderData, MLS_MPM_UNIFORM_COLLIDERS_AT);
     res.device.queue.writeBuffer(res.uniformBuf, 0, res.uniformBytes, 0, MLS_MPM_UNIFORM_BYTES);
   }
 
-  private encodeGpuStep(res: MlsMpmGpuResources, subDt: number): void {
+  private encodeGpuStep(res: MlsMpmGpuResources, subDt: number, substeps: number): void {
     const device = res.device;
     const watch = res.validateNextSubmit && typeof device.pushErrorScope === "function" && typeof device.popErrorScope === "function";
     if (watch) {
@@ -1827,14 +2112,14 @@ export class MlsMpmSolver {
       device.pushErrorScope!("validation");
     }
     try {
-      this.encodeGpuStepInScope(res, subDt, watch);
+      this.encodeGpuStepInScope(res, subDt, substeps, watch);
     } catch (error) {
       if (watch) discardMpmErrorScope(device);
       throw error;
     }
   }
 
-  private encodeGpuStepInScope(res: MlsMpmGpuResources, subDt: number, watch: boolean): void {
+  private encodeGpuStepInScope(res: MlsMpmGpuResources, subDt: number, substeps: number, watch: boolean): void {
     const device = res.device;
     const n = this.activeCount;
     this.uploadDirtyParticles(res);
@@ -1846,7 +2131,7 @@ export class MlsMpmSolver {
     const [pClear, pP2g, pGrid, pG2p] = res.pipelines;
     const encoder = device.createCommandEncoder({ label: "aura3d-mls-mpm-step" });
     const pass = encoder.beginComputePass({ label: "aura3d-mls-mpm-substeps" });
-    for (let sub = 0; sub < this.substeps; sub++) {
+    for (let sub = 0; sub < substeps; sub++) {
       pass.setPipeline(pClear); pass.setBindGroup(0, res.bindGroup); pass.dispatchWorkgroups(wgGrid);
       pass.setPipeline(pP2g); pass.setBindGroup(0, res.bindGroup); pass.dispatchWorkgroups(wgParticles);
       pass.setPipeline(pGrid); pass.setBindGroup(0, res.bindGroup); pass.dispatchWorkgroups(wgGrid);
@@ -1972,7 +2257,7 @@ export class MlsMpmSolver {
     this.landedMetrics = this.computeMetricsFromCpuArrays(this.activeCount);
   }
 
-  private computeMetricsFromCpuArrays(n: number): Omit<MlsMpmStepMetrics, "step" | "time" | "backend" | "requestedParticles"> {
+  private computeMetricsFromCpuArrays(n: number): MlsMpmStateMetrics {
     const pos = this._positions, vel = this._velocities, massArr = this._masses, jp = this._jp;
     let totalMass = 0;
     let momX = 0, momY = 0, momZ = 0;
@@ -2007,22 +2292,23 @@ export class MlsMpmSolver {
   }
 
   /**
-   * Evaluate material-specific Cauchy/Kirchhoff stress tensor `tau` (`scratchStress`, 3x3 row-major)
-   * and update deformation gradient `F` / plastic hardening `Jp` for particle `i`.
+   * Evaluate the Cauchy/Kirchhoff stress tensor `tau` (`scratchStress`, 3x3 row-major) of particle `i`'s material
+   * and update its deformation gradient `F` / plastic hardening `Jp`.
    */
   private evaluateConstitutiveStress(i: number, subDt: number): void {
     const o9 = i * 9;
     const C = this._affineC;
     const FArr = this._deformF;
     const stress = this.scratchStress;
-    const props = this.materialProps;
+    const props = this.constitutive[this._materialIds[i]!]!;
+    const { materialId, mu: mu0, lambda: lambda0 } = props;
 
     const c00 = C[o9]!, c01 = C[o9 + 1]!, c02 = C[o9 + 2]!;
     const c10 = C[o9 + 3]!, c11 = C[o9 + 4]!, c12 = C[o9 + 5]!;
     const c20 = C[o9 + 6]!, c21 = C[o9 + 7]!, c22 = C[o9 + 8]!;
 
-    if (this.material === "ink" || this.material === "mud") {
-      // Weakly compressible Tait equation of state + Herschel-Bulkley viscoplastic stress
+    if (materialId === 3 || materialId === 4) {
+      // Ink & mud: weakly compressible Tait equation of state + Herschel-Bulkley viscoplastic stress
       const divV = c00 + c11 + c22;
       let J = this._jp[i]! * (1 + subDt * divV);
       if (J < 0.55) J = 0.55;
@@ -2090,8 +2376,8 @@ export class MlsMpmSolver {
 
     let s0 = sig[0]!, s1 = sig[1]!, s2 = sig[2]!;
 
-    if (this.material === "snow") {
-      // Stomakhin Cam-Clay / singular-value plasticity clamping & exponential hardening
+    if (materialId === 0) {
+      // Snow: Stomakhin Cam-Clay / singular-value plasticity clamping & exponential hardening
       const lo = 1 - props.criticalCompression;
       const hi = 1 + props.criticalStretch;
       const old0 = Math.max(0.1, s0), old1 = Math.max(0.1, s1), old2 = Math.max(0.1, s2);
@@ -2113,8 +2399,8 @@ export class MlsMpmSolver {
       }
 
       const harden = Math.min(Math.max(Math.exp(props.hardening * (1 - nextJp)), 0.15), 14.0);
-      const mu = this.mu0 * harden;
-      const lam = this.lambda0 * harden;
+      const mu = mu0 * harden;
+      const lam = lambda0 * harden;
       const J = s0 * s1 * s2;
 
       // Fixed-Corotated Kirchhoff stress tau = U * diag(2*mu*(s_k - 1)*s_k + lam*(J - 1)*J) * U^T
@@ -2131,21 +2417,23 @@ export class MlsMpmSolver {
             U[r3 + 2]! * d2 * U[c3 + 2]!;
         }
       }
-    } else if (this.material === "sand") {
-      // Klár et al. Drucker-Prager return mapping in principal Hencky log-strain space
+    } else if (materialId === 1 || materialId === 5) {
+      // Sand & wet sand: Klár et al. Drucker-Prager return mapping in principal Hencky log-strain space
       let e0 = Math.log(Math.max(0.15, Math.min(3.0, s0)));
       let e1 = Math.log(Math.max(0.15, Math.min(3.0, s1)));
       let e2 = Math.log(Math.max(0.15, Math.min(3.0, s2)));
       const tr = e0 + e1 + e2;
+      // Cohesion moves the cone's apex to a positive (tensile) volumetric strain; 0 when dry
+      const trShifted = tr - props.cohesionStrain;
 
-      if (tr > 0) {
-        // Tension / expansion -> project to apex of Drucker-Prager cone
+      if (trShifted > 0) {
+        // Tension past the apex -> break into stress-free grains
         e0 = 0; e1 = 0; e2 = 0;
       } else {
         const tr3 = tr / 3;
         const h0 = e0 - tr3, h1 = e1 - tr3, h2 = e2 - tr3;
         const hNorm = Math.hypot(h0, h1, h2);
-        const deltaGamma = hNorm + ((3 * this.lambda0 + 2 * this.mu0) / (2 * this.mu0)) * tr * this.alphaDp;
+        const deltaGamma = hNorm + ((3 * lambda0 + 2 * mu0) / (2 * mu0)) * trShifted * props.alphaDp;
         if (deltaGamma > 0 && hNorm > 1e-8) {
           const scale = deltaGamma / hNorm;
           e0 -= h0 * scale;
@@ -2169,9 +2457,9 @@ export class MlsMpmSolver {
 
       // Kirchhoff stress tau = U * diag(2*mu*e_k + lam*tr(e)) * U^T
       const trProj = e0 + e1 + e2;
-      const d0 = 2 * this.mu0 * e0 + this.lambda0 * trProj;
-      const d1 = 2 * this.mu0 * e1 + this.lambda0 * trProj;
-      const d2 = 2 * this.mu0 * e2 + this.lambda0 * trProj;
+      const d0 = 2 * mu0 * e0 + lambda0 * trProj;
+      const d1 = 2 * mu0 * e1 + lambda0 * trProj;
+      const d2 = 2 * mu0 * e2 + lambda0 * trProj;
       for (let r = 0; r < 3; r++) {
         const r3 = r * 3;
         for (let c = 0; c < 3; c++) {
@@ -2200,9 +2488,9 @@ export class MlsMpmSolver {
 
       // Neo-Hookean Kirchhoff stress tau = U * diag(mu * (s_k^2 - 1) + lambda * ln(J)) * U^T
       const logJ = Math.log(Math.max(1e-4, J));
-      const d0 = this.mu0 * (s0 * s0 - 1) + this.lambda0 * logJ;
-      const d1 = this.mu0 * (s1 * s1 - 1) + this.lambda0 * logJ;
-      const d2 = this.mu0 * (s2 * s2 - 1) + this.lambda0 * logJ;
+      const d0 = mu0 * (s0 * s0 - 1) + lambda0 * logJ;
+      const d1 = mu0 * (s1 * s1 - 1) + lambda0 * logJ;
+      const d2 = mu0 * (s2 * s2 - 1) + lambda0 * logJ;
       for (let r = 0; r < 3; r++) {
         const r3 = r * 3;
         for (let c = 0; c < 3; c++) {
@@ -2220,8 +2508,100 @@ export class MlsMpmSolver {
   }
 
   /**
+   * Signed distance (negative inside) of a point to collider `c`; writes the outward normal in solver space into
+   * `scratchNormal`. Outside a box the distance is only a positive lower bound: contact needs the inside alone.
+   */
+  private colliderDistance(c: number, x: number, y: number, z: number): number {
+    const d = this.colliderData;
+    const n = this.scratchNormal;
+    const o = c * MLS_MPM_COLLIDER_FLOATS;
+    const shape = d[o + 3]!;
+    const qx = d[o + 4]!, qy = d[o + 5]!, qz = d[o + 6]!, qw = d[o + 7]!;
+    const dimX = d[o + 8]!, dimY = d[o + 9]!, dimZ = d[o + 10]!;
+    // Into the collider's frame: rotate by the conjugate quaternion
+    const rx = x - d[o]!, ry = y - d[o + 1]!, rz = z - d[o + 2]!;
+    let tx = 2 * (qz * ry - qy * rz), ty = 2 * (qx * rz - qz * rx), tz = 2 * (qy * rx - qx * ry);
+    const lx = rx + qw * tx + (qz * ty - qy * tz);
+    let ly = ry + qw * ty + (qx * tz - qz * tx);
+    const lz = rz + qw * tz + (qy * tx - qx * ty);
+
+    let nx = 0, ny = 0, nz = 0, distance: number;
+    if (shape === 1) {
+      const ex = Math.abs(lx) - dimX, ey = Math.abs(ly) - dimY, ez = Math.abs(lz) - dimZ;
+      if (ex >= ey && ex >= ez) { nx = lx >= 0 ? 1 : -1; distance = ex; }
+      else if (ey >= ez) { ny = ly >= 0 ? 1 : -1; distance = ey; }
+      else { nz = lz >= 0 ? 1 : -1; distance = ez; }
+    } else {
+      if (shape === 2) ly -= Math.min(Math.max(ly, -dimY), dimY);
+      const len = Math.sqrt(lx * lx + ly * ly + lz * lz);
+      if (len > 1e-7) { nx = lx / len; ny = ly / len; nz = lz / len; } else ny = 1;
+      distance = len - dimX;
+    }
+    tx = 2 * (qy * nz - qz * ny); ty = 2 * (qz * nx - qx * nz); tz = 2 * (qx * ny - qy * nx);
+    n[0] = nx + qw * tx + (qy * tz - qz * ty);
+    n[1] = ny + qw * ty + (qz * tx - qx * tz);
+    n[2] = nz + qw * tz + (qx * ty - qy * tx);
+    return distance;
+  }
+
+  /**
+   * Coulomb contact (Stomakhin et al. 2013) of `scratchVelocity` at a point touching collider `c` with the outward
+   * normal in `scratchNormal`: sticks to the surface velocity within the friction cone, slides against it outside.
+   */
+  private colliderContact(c: number, x: number, y: number, z: number): void {
+    const d = this.colliderData;
+    const v = this.scratchVelocity;
+    const n = this.scratchNormal;
+    const o = c * MLS_MPM_COLLIDER_FLOATS;
+    const friction = d[o + 11]!;
+    const wx = d[o + 16]!, wy = d[o + 17]!, wz = d[o + 18]!;
+    const rx = x - d[o]!, ry = y - d[o + 1]!, rz = z - d[o + 2]!;
+    const vcx = d[o + 12]! + (wy * rz - wz * ry);
+    const vcy = d[o + 13]! + (wz * rx - wx * rz);
+    const vcz = d[o + 14]! + (wx * ry - wy * rx);
+    const vrx = v[0]! - vcx, vry = v[1]! - vcy, vrz = v[2]! - vcz;
+    const vn = vrx * n[0]! + vry * n[1]! + vrz * n[2]!;
+    if (vn >= 0) return;
+    const vtx = vrx - vn * n[0]!, vty = vry - vn * n[1]!, vtz = vrz - vn * n[2]!;
+    const slide = Math.sqrt(vtx * vtx + vty * vty + vtz * vtz);
+    const grip = -friction * vn;
+    const keep = slide <= grip ? 0 : 1 - grip / slide;
+    v[0] = vcx + vtx * keep;
+    v[1] = vcy + vty * keep;
+    v[2] = vcz + vtz * keep;
+  }
+
+  /**
+   * Substeps for a step of `dt` seconds: the fixed count, or with `substeps: "auto"` enough that neither the
+   * stiffest live material's wave nor the fastest particle or collider crosses more than `MLS_MPM_AUTO_CFL` cells
+   * per substep. On WebGPU `vmax` is as old as the last landed readback, hence the margin.
+   */
+  private resolveSubsteps(dt: number, vmax: number): number {
+    if (!this.autoSubsteps) return this.substeps;
+    const ids = this._materialIds;
+    let live = 0;
+    for (let i = 0; i < this.activeCount; i++) live |= 1 << ids[i]!;
+    let wave = 0;
+    for (const m of this.constitutive) if (live & (1 << m.materialId)) wave = Math.max(wave, m.waveSpeed);
+    const [gx, gy, gz] = this.gravity;
+    const speed = wave + Math.max(vmax, this.colliderMaxSpeed) + Math.hypot(gx, gy, gz) * dt;
+    const count = Math.ceil((dt * speed) / (MLS_MPM_AUTO_CFL * this.dx));
+    return Math.min(Math.max(this.gpu ? Math.ceil(count * MLS_MPM_AUTO_GPU_MARGIN) : count, 1), this.substeps);
+  }
+
+  private maxParticleSpeed(): number {
+    const vel = this._velocities;
+    let max2 = 0;
+    for (let o = 0; o < this.activeCount * 3; o += 3) {
+      const s2 = vel[o]! * vel[o]! + vel[o + 1]! * vel[o + 1]! + vel[o + 2]! * vel[o + 2]!;
+      if (s2 > max2) max2 = s2;
+    }
+    return Math.sqrt(max2);
+  }
+
+  /**
    * Advance the MLS-MPM continuum solver by `dt` seconds (clamped to 0.04 s, split into `substeps`
-   * substeps). Throws `RangeError` for a negative or non-finite `dt`; `dt === 0` or no particles is a no-op.
+   * substeps, or as many as the CFL rule asks for with `substeps: "auto"`). Throws `RangeError` for a negative or non-finite `dt`; `dt === 0` or no particles is a no-op.
    *
    * CPU path (no device, WebGL2, or after a GPU fallback): runs the deterministic CPU reference for up to the
    * CPU cap; `positions` / `velocities` and the returned metrics are current when this returns.
@@ -2254,23 +2634,26 @@ export class MlsMpmSolver {
         kineticEnergy: this.computeKineticEnergy(),
         maxSpeed: 0,
         meanJp: 1,
-        centerOfMass: [0, 0, 0]
+        centerOfMass: [0, 0, 0],
+        substeps: 0
       };
     }
 
     const clampedDt = Math.min(dt, 0.04);
     const res = this.gpu;
     if (res) {
-      const subDt = clampedDt / this.substeps;
+      if (this.autoSubsteps && !this.landedMetrics) this.landedMetrics = this.computeMetricsFromCpuArrays(n);
+      const substeps = this.resolveSubsteps(clampedDt, this.landedMetrics?.maxSpeed ?? 0);
+      const subDt = clampedDt / substeps;
       let ok = false;
       try {
-        this.encodeGpuStep(res, subDt);
+        this.encodeGpuStep(res, subDt, substeps);
         ok = true;
       } catch (error) {
         this.fallBackToCpu(`WebGPU MLS-MPM step failed: ${describeMpmError(error)}`);
       }
       if (ok) {
-        for (let sub = 0; sub < this.substeps; sub++) this.elapsed += subDt;
+        for (let sub = 0; sub < substeps; sub++) this.elapsed += subDt;
         this.stepCount++;
         if (!this.landedMetrics) this.landedMetrics = this.computeMetricsFromCpuArrays(n);
         return {
@@ -2278,7 +2661,8 @@ export class MlsMpmSolver {
           step: this.stepCount,
           time: this.elapsed,
           backend: "webgpu",
-          requestedParticles: this.requestedParticles
+          requestedParticles: this.requestedParticles,
+          substeps
         };
       }
     }
@@ -2289,9 +2673,10 @@ export class MlsMpmSolver {
     const n = this.activeCount;
     if (n === 0) {
       this.stepCount++;
-      return { ...this.computeMetricsFromCpuArrays(0), step: this.stepCount, time: this.elapsed, backend: "cpu", requestedParticles: this.requestedParticles };
+      return { ...this.computeMetricsFromCpuArrays(0), step: this.stepCount, time: this.elapsed, backend: "cpu", requestedParticles: this.requestedParticles, substeps: 0 };
     }
-    const subDt = clampedDt / this.substeps;
+    const substeps = this.resolveSubsteps(clampedDt, this.autoSubsteps ? this.maxParticleSpeed() : 0);
+    const subDt = clampedDt / substeps;
     const dx = this.dx;
     const invDx = this.invDx;
     const cScale = 4 * invDx * invDx;
@@ -2322,8 +2707,11 @@ export class MlsMpmSolver {
     const wy = this.scratchWy;
     const wz = this.scratchWz;
     const stress = this.scratchStress;
+    const colliderCount = this.colliderCount;
+    const normal = this.scratchNormal;
+    const contactV = this.scratchVelocity;
 
-    for (let sub = 0; sub < this.substeps; sub++) {
+    for (let sub = 0; sub < substeps; sub++) {
       this.elapsed += subDt;
       let activeCellCount = 0;
 
@@ -2413,7 +2801,7 @@ export class MlsMpmSolver {
         }
       }
 
-      // 2. Grid Velocity Update, Gravity Integration & Domain Boundary Enforcement
+      // 2. Grid Velocity Update, Gravity Integration, Collider Contact & Domain Boundary Enforcement
       for (let k = 0; k < activeCellCount; k++) {
         const cellIdx = activeCells[k]!;
         const m = gMass[cellIdx]!;
@@ -2437,6 +2825,14 @@ export class MlsMpmSolver {
         const cy = bMinY + (iy - 1.5) * dx;
         const cz = bMinZ + (iz - 1.5) * dx;
 
+        if (colliderCount > 0) {
+          contactV[0] = vx; contactV[1] = vy; contactV[2] = vz;
+          for (let c = 0; c < colliderCount; c++) {
+            if (this.colliderDistance(c, cx, cy, cz) < 0) this.colliderContact(c, cx, cy, cz);
+          }
+          vx = contactV[0]!; vy = contactV[1]!; vz = contactV[2]!;
+        }
+
         const hitX = (cx <= bMinX + wallMargin && vx < 0) || (cx >= bMaxX - wallMargin && vx > 0);
         const hitY = (cy <= bMinY + wallMargin && vy < 0) || (cy >= bMaxY - wallMargin && vy > 0);
         const hitZ = (cz <= bMinZ + wallMargin && vz < 0) || (cz >= bMaxZ - wallMargin && vz > 0);
@@ -2450,8 +2846,8 @@ export class MlsMpmSolver {
           if (hitY) {
             vy = 0;
             // Ground tangential friction for granular/viscoplastic materials
-            if (this.material === "sand" || this.material === "mud" || this.material === "snow") {
-              const tangScale = this.material === "mud" ? 0.55 : this.material === "sand" ? 0.72 : 0.78;
+            if (this.material === "sand" || this.material === "wet-sand" || this.material === "mud" || this.material === "snow") {
+              const tangScale = this.material === "mud" ? 0.55 : this.material === "snow" ? 0.78 : 0.72;
               vx *= tangScale;
               vz *= tangScale;
             }
@@ -2464,7 +2860,7 @@ export class MlsMpmSolver {
         gVelZ[cellIdx] = vz;
       }
 
-      // 3. G2P Gather (velocity + APIC affine C matrix + position advection)
+      // 3. G2P Gather (velocity + APIC affine C matrix + position advection + collider push-out)
       for (let i = 0; i < n; i++) {
         const o3 = i * 3;
         const o9 = i * 9;
@@ -2537,6 +2933,19 @@ export class MlsMpmSolver {
         let npy = py + nvy * subDt;
         let npz = pz + nvz * subDt;
 
+        if (colliderCount > 0) {
+          contactV[0] = nvx; contactV[1] = nvy; contactV[2] = nvz;
+          for (let c = 0; c < colliderCount; c++) {
+            const distance = this.colliderDistance(c, npx, npy, npz);
+            if (distance >= 0) continue;
+            npx -= normal[0]! * distance;
+            npy -= normal[1]! * distance;
+            npz -= normal[2]! * distance;
+            this.colliderContact(c, npx, npy, npz);
+          }
+          nvx = contactV[0]!; nvy = contactV[1]!; nvz = contactV[2]!;
+        }
+
         // Hard domain containment & bounce-free wall clamping
         if (npx < bMinX + posEps) { npx = bMinX + posEps; if (nvx < 0) nvx = 0; }
         else if (npx > bMaxX - posEps) { npx = bMaxX - posEps; if (nvx > 0) nvx = 0; }
@@ -2585,7 +2994,8 @@ export class MlsMpmSolver {
       step: this.stepCount,
       time: this.elapsed,
       backend: "cpu",
-      requestedParticles: this.requestedParticles
+      requestedParticles: this.requestedParticles,
+      substeps
     };
   }
 }
