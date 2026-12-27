@@ -103,6 +103,23 @@ Projects:
   - Copyright (c) 2021 Dechode
   - Copyright (c) 2024 Baron Wittman
 
+## Film checks, continuum physics, sampling and mesh tools
+
+### Bloodshot
+
+Finished-film checks (flash, frozen and black spans, pops, loop seams), grid colliders, cohesion and substep sizing for the MPM solver, the Owen-scrambled Sobol path-trace sampler, anisotropic fluid surfacing, whitewater and mesh beveling. Written in TypeScript, WGSL and GLSL after the upstream Blood, Metal and C sources; no upstream files, fonts, images or lookup tables are included.
+
+Files:
+
+- `packages/physics/src/gpu/MlsMpmContinuum.ts`
+- `packages/physics/src/fluids/ParticleSurface.ts`
+- `packages/physics/src/fluids/Whitewater.ts`
+
+Projects:
+
+- **anomalyco/bloodshot** (https://github.com/anomalyco/bloodshot), MIT
+  - Copyright (c) 2026 Anomaly
+
 ## Licence texts
 
 ### MIT License

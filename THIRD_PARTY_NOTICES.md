@@ -1095,6 +1095,27 @@ Projects:
 - **mrdoob/three.js** (https://github.com/mrdoob/three.js), MIT
   - Copyright © 2010-2026 three.js authors
 
+## Film checks, continuum physics, sampling and mesh tools
+
+### Bloodshot
+
+Finished-film checks (flash, frozen and black spans, pops, loop seams), grid colliders, cohesion and substep sizing for the MPM solver, the Owen-scrambled Sobol path-trace sampler, anisotropic fluid surfacing, whitewater and mesh beveling. Written in TypeScript, WGSL and GLSL after the upstream Blood, Metal and C sources; no upstream files, fonts, images or lookup tables are included.
+
+Files:
+
+- `packages/aura3d-cli/src/film-qa/scanner.ts`
+- `packages/create-aura3d/templates/animation-studio/src/qc/film-scanner.ts`
+- `packages/physics/src/gpu/MlsMpmContinuum.ts`
+- `packages/physics/src/fluids/ParticleSurface.ts`
+- `packages/physics/src/fluids/Whitewater.ts`
+- `packages/rendering/src/pathtracing/sobolSampler.ts`
+- `packages/engine/src/agent-api/geometry/MeshBevel.ts`
+
+Projects:
+
+- **anomalyco/bloodshot** (https://github.com/anomalyco/bloodshot), MIT
+  - Copyright (c) 2026 Anomaly
+
 ## Animation Studio template
 
 ### explainer-video

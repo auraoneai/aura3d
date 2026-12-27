@@ -27,6 +27,7 @@ Capability label: CLI asset pipeline. Commands marked **monorepo** need files fr
 | [`aura3d codemod`](#aura3d-codemod) | Run a registered codemod over a file glob (renderer-imports, …). | yes for pin-emissive-defaults, animation-3.1: needs tools/codemods/pin-emissive-defaults.mjs, tools/codemods/animation-3.1.mjs from an Aura3D repository checkout |
 | [`aura3d doctor`](#aura3d-doctor) | Check the project's Aura3D setup and asset manifest; --look runs the look lint (aura3d look lint). |  |
 | [`aura3d examples`](#aura3d-examples) | Find a working recipe or template for a task (offline) and print its source. |  |
+| [`aura3d film qa`](#aura3d-film-qa) | Check a finished film for unsafe flashing (WCAG 2.3.1), black, dark or frozen spans, one-frame pops and bad loop seams. |  |
 | [`aura3d help`](#aura3d-help) | Print help for every command, one command (aura3d help <command>) or the full catalog as JSON. |  |
 | [`aura3d import-three`](#aura3d-import-three) | Bridge a three.js scene factory into a typed GLB asset, Aura3D scene source and a compatibility report. |  |
 | [`aura3d info`](#aura3d-info) | Installed Aura3D versions and the @aura3d/engine API surface (namespaces and members) read from the installed types; --name <export> for signatures. |  |
@@ -38,7 +39,7 @@ Capability label: CLI asset pipeline. Commands marked **monorepo** need files fr
 | [`aura3d materials preview`](#aura3d-materials-preview) | Render a material preset, custom PBR JSON, or live route under the Three Lights Check (afternoon-sun, backlight, dusk) with luminance and clipping metrics. |  |
 | [`aura3d mcp`](#aura3d-mcp) | Start the @aura3d/mcp closed-loop stdio MCP server for coding agents. |  |
 | [`aura3d render`](#aura3d-render) | Build, serve and screenshot the app in headless Chrome; diagnostics JSON with errors, codes, luma/saturation and subject fill. |  |
-| [`aura3d render take`](#aura3d-render-take) | Render a deterministic offline camera take with linear-light shutter accumulation, optional procedural soundscape WAV, and FFmpeg MP4/ProRes encoding. |  |
+| [`aura3d render take`](#aura3d-render-take) | Render a deterministic offline camera take with linear-light shutter accumulation, optional procedural soundscape WAV, and FFmpeg MP4/ProRes encoding, then check the film for unsafe flashing. |  |
 | [`aura3d skills bundle`](#aura3d-skills-bundle) | Copy the Aura3D agent skills into <dir>/skills and write a plugin.json marketplace manifest (version, license, per-file sha256, pinned @aura3d/mcp server, git SHA). |  |
 | [`aura3d skills details`](#aura3d-skills-details) | Print every bundled Aura3D agent skill with its tier, when-to-use, compatibility, related skills and files; exits 1 on invalid skill metadata. |  |
 | [`aura3d studio`](#aura3d-studio) | Launch or dry-run the Aura3D Viewport Studio bridge server, AST source provenance stamper, and ScenePatch TypeScript write-back tool. |  |
@@ -172,6 +173,23 @@ aura3d examples --id <id> [--write src/main.ts] [--force]   one example by id; -
 ```
 
 Flags: `--force`, `--id`, `--json`, `--limit`, `--list`, `--no-source`, `--write`.
+
+<a id="aura3d-film-qa"></a>
+
+### `aura3d film qa`
+
+Check a finished film for unsafe flashing (WCAG 2.3.1), black, dark or frozen spans, one-frame pops and bad loop seams.
+
+```text
+aura3d film qa <video|frames-dir> [--fps 60] [--max-flashes 3] [--loop] [--strict] [--hold 2..3.5]... [--json]
+  Checks a finished film for unsafe flashing (WCAG 2.3.1), black, dark or frozen spans and one-frame pops.
+  --fps is required for a directory of .png frames and rejected for a video. --loop also checks the step from the last
+  frame to the first. --hold marks an intentional still range in seconds. --strict fails on picture findings too.
+  Needs ffmpeg and ffprobe in PATH for video. A pass is evidence, not a safety certification.
+  Exit 0 passed (warnings possible), 1 flash violation or a finding with --strict, 2 bad arguments, input or decode error.
+```
+
+Flags: `--fps`, `--hold`, `--json`, `--loop`, `--max-flashes`, `--strict`.
 
 <a id="aura3d-help"></a>
 
@@ -334,13 +352,13 @@ Flags: `--chrome`, `--dist`, `--full`, `--height`, `--image`, `--json`, `--no-bu
 
 ### `aura3d render take`
 
-Render a deterministic offline camera take with linear-light shutter accumulation, optional procedural soundscape WAV, and FFmpeg MP4/ProRes encoding.
+Render a deterministic offline camera take with linear-light shutter accumulation, optional procedural soundscape WAV, and FFmpeg MP4/ProRes encoding, then check the film for unsafe flashing.
 
 ```text
-aura3d render take <route-or-scene> --take <name> --mp4 <out.mp4> --fps 60 --res 1920x1080 [--shutter-samples 8 --shutter-angle 170 --audio --path-trace --hush --duration 4 --codec h264|prores --dry-run --json]
+aura3d render take <route-or-scene> --take <name> --mp4 <out.mp4> --fps 60 --res 1920x1080 [--shutter-samples 8 --shutter-angle 170 --audio --path-trace --hush --duration 4 --codec h264|prores --no-qa --qa-loop --dry-run --json]
 ```
 
-Flags: `--audio`, `--codec`, `--dry-run`, `--duration`, `--fps`, `--hush`, `--json`, `--mp4`, `--path-trace`, `--res`, `--shutter-angle`, `--shutter-samples`, `--take`.
+Flags: `--audio`, `--codec`, `--dry-run`, `--duration`, `--fps`, `--hush`, `--json`, `--mp4`, `--no-qa`, `--path-trace`, `--qa-loop`, `--res`, `--shutter-angle`, `--shutter-samples`, `--take`.
 
 <a id="aura3d-skills-bundle"></a>
 

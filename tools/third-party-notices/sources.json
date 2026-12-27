@@ -623,6 +623,15 @@
         "Copyright (c) 2019, The University of New South Wales, Sydney, Australia"
       ]
     },
+    "anomalyco/bloodshot": {
+      "url": "https://github.com/anomalyco/bloodshot",
+      "spdx": "MIT",
+      "licenseReadAt": "baa2af82c298f7a27392a685859ac8e31ad136bf",
+      "licenseText": "MIT.txt",
+      "copyright": [
+        "Copyright (c) 2026 Anomaly"
+      ]
+    },
     "apekshik/three-nanite": {
       "url": "https://github.com/apekshik/three-nanite",
       "spdx": "MIT",
@@ -2992,6 +3001,23 @@
       ],
       "projects": [
         "mrdoob/three.js"
+      ]
+    },
+    {
+      "section": "Film checks, continuum physics, sampling and mesh tools",
+      "title": "Bloodshot",
+      "description": "Finished-film checks (flash, frozen and black spans, pops, loop seams), grid colliders, cohesion and substep sizing for the MPM solver, the Owen-scrambled Sobol path-trace sampler, anisotropic fluid surfacing, whitewater and mesh beveling. Written in TypeScript, WGSL and GLSL after the upstream Blood, Metal and C sources; no upstream files, fonts, images or lookup tables are included.",
+      "files": [
+        "packages/aura3d-cli/src/film-qa/scanner.ts",
+        "packages/create-aura3d/templates/animation-studio/src/qc/film-scanner.ts",
+        "packages/physics/src/gpu/MlsMpmContinuum.ts",
+        "packages/physics/src/fluids/ParticleSurface.ts",
+        "packages/physics/src/fluids/Whitewater.ts",
+        "packages/rendering/src/pathtracing/sobolSampler.ts",
+        "packages/engine/src/agent-api/geometry/MeshBevel.ts"
+      ],
+      "projects": [
+        "anomalyco/bloodshot"
       ]
     },
     {

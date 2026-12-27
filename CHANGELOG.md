@@ -4,6 +4,14 @@ Version: 6.6.2
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
 
+## Unreleased
+
+- **Film checks:** `aura3d film qa <video|frames>` finds unsafe flashing, black, dark and frozen spans, one-frame pops and bad loop points. `aura3d render take` now runs it on the film it encodes and reports failure on unsafe flashing (the file is kept). The check needs `ffprobe` beside `ffmpeg`, and the command also reports failure when it cannot run; `--no-qa` skips it. The Animation Studio flash gate also catches flashing in part of the frame, so a video that passed before can fail.
+- **Sand, snow and mud:** `physics.mpm` resolves sphere, box and capsule colliders inside the solver with friction, so material reacts differently to them than before. New `"wet-sand"` material, several materials in one simulation, and `substeps: "auto"`.
+- **Path tracing (prototype):** `renderer.pathTrace({ sampler: "sobol" })`. The default stays `"random"`.
+- **Fluids (prototype):** `physics.fluidSurface` draws a particle fluid as a liquid mesh; `physics.whitewater` adds spray, foam and bubbles.
+- **Geometry:** `bevelAuraMesh` in `@aura3d/engine/geometry-tools` bevels the sharp edges of any closed mesh.
+
 ## 6.6.2 (2026-12-25)
 
 A small speed patch for rendering in a worker and for motion blur, both off by default in the showcase games. No API changes. Upgrade notes: [Upgrading to 6.6.2](docs/migration/6.1.md#upgrading-to-662).

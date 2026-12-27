@@ -6,6 +6,21 @@
 the project, its licence and its copyright notice. The licence texts are at the end. Only code covered by the named licence is used;
 no models, textures or audio from these projects are included. File paths are those of the Aura3D repository.
 
+## Film checks, continuum physics, sampling and mesh tools
+
+### Bloodshot
+
+Finished-film checks (flash, frozen and black spans, pops, loop seams), grid colliders, cohesion and substep sizing for the MPM solver, the Owen-scrambled Sobol path-trace sampler, anisotropic fluid surfacing, whitewater and mesh beveling. Written in TypeScript, WGSL and GLSL after the upstream Blood, Metal and C sources; no upstream files, fonts, images or lookup tables are included.
+
+Files:
+
+- `packages/create-aura3d/templates/animation-studio/src/qc/film-scanner.ts`
+
+Projects:
+
+- **anomalyco/bloodshot** (https://github.com/anomalyco/bloodshot), MIT
+  - Copyright (c) 2026 Anomaly
+
 ## Animation Studio template
 
 ### explainer-video

@@ -109,6 +109,30 @@ paint.splat([0, 0.5, 0.5], [0, 0, 1], { kind: "paint", radius: 0.2, color: "#ff3
 - `effects.underwater`, `effects.ffxDenoise` and `renderer.upscaler` mount their own post pass while the node is in the scene. Do not also call `app.post.addPostPass(...)` for them.
 - An effect node that no pass can draw raises `EFFECT_NO_CONSUMER` instead of failing silently.
 
+### Sand, snow, mud and liquid
+
+```ts
+import { createAuraApp, lights, physics, scene } from "@aura3d/engine";
+
+const sand = physics.mpm({ material: "wet-sand", particles: 20000, substeps: "auto" });
+sand.emitBlock([0, 1, 0], [16, 16, 16]);
+sand.emitBlock([0, 2.5, 0], [8, 8, 8], undefined, undefined, "snow");
+
+const water = physics.fluidSurface({ bounds: { min: [-1, 0, -1], max: [1, 2, 1] }, smoothingRadius: 0.2, position: [5, 0, 0] });
+water.emitBlock([-0.5, 0.8, 0], [8, 12, 10]);
+const spray = physics.whitewater({ source: water, position: [5, 0, 0] });
+
+export const app = createAuraApp("#stage", {
+  scene: scene().add(lights.sun({ elevationDeg: 40, intensity: 3 })).add(sand).add(water).add(spray)
+});
+```
+
+- `physics.mpm` resolves spheres, boxes and capsules from the app's physics world inside the solver, with friction and the body's own motion, on WebGPU and on the CPU. It takes the first 16 that reach its bounds. Mesh, hull and other shapes, any colliders past 16, and `coupling.twoWay` use a pass after the step, which on WebGPU follows the latest readback.
+- A collider thinner than about 1.5 grid cells can let material through. Raise `gridResolution` or thicken the collider.
+- `"wet-sand"` holds a shape that dry `"sand"` does not. Pass a material as the last argument of `emitBlock` or `emitSphere` to mix materials in one simulation. `substeps: "auto"` takes more steps when things move fast; the default is a fixed 4.
+- `physics.fluidSurface` (`prototype`) draws a particle fluid as one liquid mesh. It runs on the CPU and is meant for small scenes. Keep `bounds` close to the liquid: 1,024 particles spread over the default 8×6×8 container are too sparse for a smooth surface. `physics.whitewater` (`prototype`) adds spray, foam and bubbles to it; it reads the source and never steps it.
+- `renderer.pathTrace({ sampler: "sobol" })` (`prototype`) spreads samples more evenly than the default `"random"`.
+
 ## Scene kits
 
 A scene kit is a ready scene plus its own diagnostics. Mount one with `createAuraApp(selector, kit.toAppOptions())`. A kit built on its defaults must report no problems (`tests/unit/agent-api/scenekit-default-diagnostics.test.ts`), and each receipt shows two frames, one at start and one 90 frames later, so animated kits are proven to move. The kits supply scene content; the art direction, game rules and assets of your own product are still yours.

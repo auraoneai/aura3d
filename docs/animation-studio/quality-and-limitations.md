@@ -116,6 +116,14 @@ AND of eleven gates: `ffprobeStream`, `realGpuProvenance`, `dHashMotionDelta`,
 **`textSafety`**, `slopLint` (floor rules of `pnpm scene slop`) and `slideshowRisk` (reported
 but not blocking in preview). A non-gating `cost` section summarizes the cost ledger.
 
+`flashSafetyWcag` checks the finished video against the WCAG 2.3.1 limit of three flashes in any
+second, for general and saturated-red flashes. It fails when the flashing covers a quarter of the
+whole frame, or a quarter of a window the size WCAG describes (341×256 on a 1024×768 display).
+Flashing in a smaller patch is listed in the report but does not fail the gate. A pass is evidence,
+not a safety certification: the scan works on a reduced picture and can miss fine patterns.
+`aura3d film qa <video>` runs the same scan on any film, and also reports black, dark and frozen
+spans, one-frame pops and, with `--loop`, a jump at the loop point.
+
 `textSafety` passes only when `dist/episodes/qc/readcheck.json` exists, was produced in
 `exact` mode, reports no issues, covers the aspect of the video under QC, and matches the
 current document's episode id and text fingerprint, and was probed on the composition the

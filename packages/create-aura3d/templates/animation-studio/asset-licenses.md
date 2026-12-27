@@ -54,6 +54,12 @@ lilies, broom) — procedural primitives/emissive materials, no third-party art.
 - Style packs (`style-packs/*.json`) are original Aura3D works with descriptive names. They do
   not use or imitate any channel's name or branding.
 
+## Film scanner: ported algorithms (MIT)
+
+- The flash, frozen-frame, black-frame, pop and loop-seam checks in `src/qc/film-scanner.ts` were
+  written in TypeScript after [`anomalyco/bloodshot`](https://github.com/anomalyco/bloodshot)
+  (MIT, Copyright (c) 2026 Anomaly). No source files, fonts or images were copied.
+
 ## Look recipes, review, slop lint and runbook: credited ideas
 
 - Look recipes, matched control takes, the proof beat, the cold/informed review passes, the rig

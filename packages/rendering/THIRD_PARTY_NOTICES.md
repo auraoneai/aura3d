@@ -846,6 +846,21 @@ Projects:
   - Copyright 2016 Google, Inc.
 - **khoin/DattorroReverbNode** (https://github.com/khoin/DattorroReverbNode), LicenseRef-public-domain
 
+## Film checks, continuum physics, sampling and mesh tools
+
+### Bloodshot
+
+Finished-film checks (flash, frozen and black spans, pops, loop seams), grid colliders, cohesion and substep sizing for the MPM solver, the Owen-scrambled Sobol path-trace sampler, anisotropic fluid surfacing, whitewater and mesh beveling. Written in TypeScript, WGSL and GLSL after the upstream Blood, Metal and C sources; no upstream files, fonts, images or lookup tables are included.
+
+Files:
+
+- `packages/rendering/src/pathtracing/sobolSampler.ts`
+
+Projects:
+
+- **anomalyco/bloodshot** (https://github.com/anomalyco/bloodshot), MIT
+  - Copyright (c) 2026 Anomaly
+
 ## Notices kept beside the files they cover
 
 ### Unicode bidirectional class data
