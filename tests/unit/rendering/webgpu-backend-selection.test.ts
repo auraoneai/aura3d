@@ -17,6 +17,23 @@ describe("WebGPU backend selection", () => {
     });
   });
 
+  it("asks once more when the first adapter request answers null while the GPU process starts", async () => {
+    const ready = createSelectionWebGPU();
+    let requests = 0;
+    const starting: WebGPULike = { requestAdapter: async () => (++requests === 1 ? null : ready.requestAdapter()) };
+    const device = await createRenderDevice({ backend: "webgpu", webgpu: starting });
+    expect(device.kind).toBe("webgpu");
+    expect(requests).toBe(2);
+    device.dispose();
+  });
+
+  it("stops after the second null", async () => {
+    let requests = 0;
+    const absent: WebGPULike = { requestAdapter: async () => { requests++; return null; } };
+    await expect(createRenderDevice({ backend: "webgpu", webgpu: absent })).rejects.toMatchObject({ code: "WEBGPU_ADAPTER_MISSING" });
+    expect(requests).toBe(2);
+  });
+
   it("keeps explicit WebGL2 separate from WebGPU runtime probing", async () => {
     await expect(createRenderDevice({ backend: "webgl2" })).rejects.toMatchObject({
       code: "MISSING_CANVAS"

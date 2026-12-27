@@ -14649,7 +14649,9 @@ async function requestAdapter(gpu: WebGPULike | undefined): Promise<WebGPUAdapte
       if (adapter) return adapter;
     } catch { /* Keep flat rendering on browsers without a compatible adapter. */ }
   }
-  return gpu.requestAdapter();
+  // Chrome can answer the first request with null while its GPU process is still starting and the next one with an
+  // adapter (seen on Linux with an NVIDIA L40S), so one null is not yet a missing adapter.
+  return (await gpu.requestAdapter()) ?? gpu.requestAdapter();
 }
 
 async function requestDevice(adapter: WebGPUAdapterLike, injectedDevice?: WebGPUDeviceLike, requiredFeatures: readonly string[] = [], requiredLimits: Readonly<Record<string, number>> = {}): Promise<WebGPUDeviceLike> {
