@@ -3,6 +3,7 @@
  * `createReflectionSurface` / `surfaces.reflection` kinds (row 37).
  *   ?case=<id>&backend=webgl2|webgpu   (default webgl2; no fallback)
  * Case ids: see cases/instances.ts, cases/pathtrace.ts and cases/reflection.ts (an unknown id lists them in __v).
+ * The scripted pt-sampler-* cases (Sobol against random, with `window.__ptPixels()`) are in cases/sampler.ts.
  * Sets `data-aura3d-ready="true"` on <body> on the first frame after `app.ready()`, exposes `window.__diag()`
  * (backend, errors, warnings, draw calls, fps, frame-time stats, per-batch instance stats, path tracer stats).
  */
@@ -10,6 +11,7 @@ import { createAuraApp, looks } from "@aura3d/engine";
 import { instanceCases, instanceFrameHooks } from "./cases/instances";
 import * as pathTrace from "./cases/pathtrace";
 import * as reflection from "./cases/reflection";
+import { runSamplerCase, samplerCaseIds } from "./cases/sampler";
 import { instancedModelBatchStats } from "../../packages/engine/src/instances-model/InstancedModelBatching";
 
 type Hook = (app: unknown, t: number) => void;
@@ -37,8 +39,15 @@ w.__v = { status: "boot", case: which, backend };
 
 const owner = modules.find((module) => module.cases && which in module.cases);
 const t0 = performance.now();
-if (!owner) {
-  w.__v = { status: "unknown-case", case: which, cases: modules.flatMap((module) => Object.keys(module.cases ?? {})) };
+if (samplerCaseIds.includes(which)) {
+  try {
+    runSamplerCase(which, backend, q);
+  } catch (e) {
+    w.__v = { status: "throw", error: String((e as Error)?.stack ?? e) };
+    document.body.setAttribute("data-aura3d-ready", "error");
+  }
+} else if (!owner) {
+  w.__v = { status: "unknown-case", case: which, cases: [...modules.flatMap((module) => Object.keys(module.cases ?? {})), ...samplerCaseIds] };
   document.body.setAttribute("data-aura3d-ready", "error");
 } else {
   try {

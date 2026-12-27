@@ -1,0 +1,202 @@
+{
+ "lane": "physics-features",
+ "cases": [
+  {
+   "name": "mpm-wheel",
+   "query": "?case=mpm-wheel",
+   "timeoutMs": 900000,
+   "expect": {
+    "measurement.inside.worst": {
+     "eq": 0
+    },
+    "measurement.everyCheckReadItsOwnStep": {
+     "eq": true
+    },
+    "measurement.checks": {
+     "min": 20
+    }
+   },
+   "expectOn": {
+    "webgpu": {
+     "measurement.acceptanceCase": {
+      "eq": true
+     },
+     "sim.backend": {
+      "eq": "webgpu"
+     },
+     "measurement.particlesNow": {
+      "eq": 50000
+     }
+    }
+   },
+   "mustShow": [
+    "an orange lugged wheel on a dark hub, partly sunk in a sand bed with a visible rut and sand pushed up at its sides",
+    "no sand visible inside or through the wheel",
+    "WebGL2 runs the CPU solver at a lower budget: fewer or coarser particles are expected"
+   ]
+  },
+  {
+   "name": "mpm-wheel-off",
+   "query": "?case=mpm-wheel-off",
+   "timeoutMs": 900000,
+   "expectOn": {
+    "webgpu": {
+     "sim.backend": {
+      "eq": "webgpu"
+     },
+     "measurement.particlesNow": {
+      "eq": 50000
+     }
+    }
+   },
+   "mustShow": [
+    "the same scene with colliders disabled: a flat, undisturbed sand bed with sand visible inside the wheel (the control for mpm-wheel)"
+   ]
+  },
+  {
+   "name": "mpm-wet-sand",
+   "query": "?case=mpm-wet-sand",
+   "expect": {
+    "measurement.wetStandsHigher": {
+     "eq": true
+    },
+    "measurement.readbackOfMeasuredStep": {
+     "eq": true
+    }
+   },
+   "mustShow": [
+    "left: a dry sand column collapsed into a low heap",
+    "right: a darker wet-sand column that still stands clearly higher"
+   ]
+  },
+  {
+   "name": "mpm-mixed",
+   "query": "?case=mpm-mixed",
+   "expect": {
+    "measurement.allFinite": {
+     "eq": true
+    },
+    "measurement.readbackOfMeasuredStep": {
+     "eq": true
+    },
+    "measurement.perMaterial.snow.particles": {
+     "eq": 1344
+    },
+    "measurement.perMaterial.sand.particles": {
+     "eq": 1344
+    },
+    "measurement.perMaterial.mud.particles": {
+     "eq": 1344
+    }
+   },
+   "mustShow": [
+    "left: one simulation in a single colour",
+    "right: the same particles in white (snow), orange (sand) and dark brown (mud); no magenta",
+    "the three materials rest against each other and have different slopes"
+   ]
+  },
+  {
+   "name": "mpm-auto-substeps",
+   "query": "?case=mpm-auto-substeps",
+   "expect": {
+    "measurement.substepsAtRest.min": {
+     "min": 1
+    }
+   },
+   "expectOn": {
+    "webgpu": {
+     "measurement.risesWithSpeed": {
+      "eq": true
+     },
+     "sim.backend": {
+      "eq": "webgpu"
+     }
+    }
+   },
+   "mustShow": [
+    "an orange ball in a sand bed it has thrown about; no particles flung to the domain walls in a sheet"
+   ]
+  },
+  {
+   "name": "fluid-dam-break",
+   "query": "?case=fluid-dam-break",
+   "timeoutMs": 300000,
+   "sequence": [
+    0.2,
+    0.4,
+    0.5,
+    0.52,
+    0.54,
+    0.6,
+    0.8,
+    1.2,
+    2,
+    3
+   ],
+   "expect": {
+    "sim.finite": {
+     "eq": true
+    },
+    "sim.remeshes": {
+     "min": 10
+    }
+   },
+   "mustShow": [
+    "a block of clear water falls and runs right, splitting around the orange post",
+    "one closed, smooth surface: no holes, no open edges at the walls, no beads the size of single particles in the bulk",
+    "white spray and foam only where the water is fast",
+    "0.50, 0.52 and 0.54 s: the surface moves smoothly, with no popping or shimmer",
+    "the checker behind the water is refracted, not hidden or black"
+   ]
+  },
+  {
+   "name": "fluid-splash",
+   "query": "?case=fluid-splash",
+   "timeoutMs": 300000,
+   "sequence": [
+    0.2,
+    0.3,
+    0.4,
+    0.42,
+    0.44,
+    0.5,
+    0.7,
+    1,
+    2,
+    3
+   ],
+   "expect": {
+    "sim.finite": {
+     "eq": true
+    },
+    "sim.remeshes": {
+     "min": 10
+    }
+   },
+   "mustShow": [
+    "a cube of water drops into a shallow pool, raising a crown or column that falls back",
+    "one closed, smooth surface with no holes; thin sheets may break up at about one grid cell",
+    "foam and spray at the impact that fade as the water calms",
+    "0.40, 0.42 and 0.44 s: no popping or shimmer"
+   ]
+  },
+  {
+   "name": "mesh-bevel",
+   "query": "?case=mesh-bevel",
+   "expect": {
+    "measurement.closed": {
+     "eq": true
+    },
+    "sim.source.openEdges": {
+     "eq": 0
+    }
+   },
+   "mustShow": [
+    "left: an L-shaped block with razor-sharp edges",
+    "middle: the same block with a flat chamfer that catches the grazing light",
+    "right: the same block with rounded edges and a smooth highlight",
+    "the inside corner of the L is filled cleanly; no black notches, cracks or flipped faces"
+   ]
+  }
+ ]
+}

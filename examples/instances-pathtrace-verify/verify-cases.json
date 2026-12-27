@@ -1,0 +1,611 @@
+{
+ "lane": "pathtrace-sampler",
+ "cases": [
+  {
+   "name": "pt-sampler-diffuse-room-reference",
+   "query": "?case=pt-sampler-diffuse-room&reference=1",
+   "size": [
+    640,
+    360
+   ],
+   "timeoutMs": 3600000,
+   "pixels": "reference",
+   "expect": {
+    "pathTrace.samples": {
+     "eq": 16384
+    },
+    "pathTrace.status": {
+     "eq": "converged"
+    }
+   },
+   "mustShow": [
+    "a diffuse room with red and green walls, a ceiling lamp and two white boxes, with soft colour bleeding",
+    "no visible noise"
+   ]
+  },
+  {
+   "name": "pt-sampler-diffuse-room-random-16",
+   "query": "?case=pt-sampler-diffuse-room&sampler=random&spp=16&seeds=4",
+   "size": [
+    640,
+    360
+   ],
+   "timeoutMs": 900000,
+   "pixels": {
+    "compareTo": "pt-sampler-diffuse-room-reference"
+   },
+   "expect": {
+    "pathTrace.samples": {
+     "eq": 16
+    },
+    "sampler": {
+     "eq": "random"
+    },
+    "runs.0.imageStableAfterStop": {
+     "eq": true
+    },
+    "runs.3.samples": {
+     "eq": 16
+    }
+   },
+   "mustShow": [
+    "a diffuse room with red and green walls, a ceiling lamp and two white boxes, with soft colour bleeding",
+    "noise is expected; no fixed pattern, banding or bright grid"
+   ]
+  },
+  {
+   "name": "pt-sampler-diffuse-room-sobol-16",
+   "query": "?case=pt-sampler-diffuse-room&sampler=sobol&spp=16&seeds=4",
+   "size": [
+    640,
+    360
+   ],
+   "timeoutMs": 900000,
+   "pixels": {
+    "compareTo": "pt-sampler-diffuse-room-reference"
+   },
+   "expect": {
+    "pathTrace.samples": {
+     "eq": 16
+    },
+    "sampler": {
+     "eq": "sobol"
+    },
+    "runs.0.imageStableAfterStop": {
+     "eq": true
+    },
+    "runs.3.samples": {
+     "eq": 16
+    }
+   },
+   "mustShow": [
+    "a diffuse room with red and green walls, a ceiling lamp and two white boxes, with soft colour bleeding",
+    "noise is expected; no fixed pattern, banding or bright grid"
+   ]
+  },
+  {
+   "name": "pt-sampler-diffuse-room-random-64",
+   "query": "?case=pt-sampler-diffuse-room&sampler=random&spp=64&seeds=4",
+   "size": [
+    640,
+    360
+   ],
+   "timeoutMs": 900000,
+   "pixels": {
+    "compareTo": "pt-sampler-diffuse-room-reference"
+   },
+   "expect": {
+    "pathTrace.samples": {
+     "eq": 64
+    },
+    "sampler": {
+     "eq": "random"
+    },
+    "runs.0.imageStableAfterStop": {
+     "eq": true
+    },
+    "runs.3.samples": {
+     "eq": 64
+    }
+   },
+   "mustShow": [
+    "a diffuse room with red and green walls, a ceiling lamp and two white boxes, with soft colour bleeding",
+    "noise is expected; no fixed pattern, banding or bright grid"
+   ]
+  },
+  {
+   "name": "pt-sampler-diffuse-room-sobol-64",
+   "query": "?case=pt-sampler-diffuse-room&sampler=sobol&spp=64&seeds=4",
+   "size": [
+    640,
+    360
+   ],
+   "timeoutMs": 900000,
+   "pixels": {
+    "compareTo": "pt-sampler-diffuse-room-reference"
+   },
+   "expect": {
+    "pathTrace.samples": {
+     "eq": 64
+    },
+    "sampler": {
+     "eq": "sobol"
+    },
+    "runs.0.imageStableAfterStop": {
+     "eq": true
+    },
+    "runs.3.samples": {
+     "eq": 64
+    }
+   },
+   "mustShow": [
+    "a diffuse room with red and green walls, a ceiling lamp and two white boxes, with soft colour bleeding",
+    "noise is expected; no fixed pattern, banding or bright grid"
+   ]
+  },
+  {
+   "name": "pt-sampler-diffuse-room-random-256",
+   "query": "?case=pt-sampler-diffuse-room&sampler=random&spp=256&seeds=4",
+   "size": [
+    640,
+    360
+   ],
+   "timeoutMs": 900000,
+   "pixels": {
+    "compareTo": "pt-sampler-diffuse-room-reference"
+   },
+   "expect": {
+    "pathTrace.samples": {
+     "eq": 256
+    },
+    "sampler": {
+     "eq": "random"
+    },
+    "runs.0.imageStableAfterStop": {
+     "eq": true
+    },
+    "runs.3.samples": {
+     "eq": 256
+    }
+   },
+   "mustShow": [
+    "a diffuse room with red and green walls, a ceiling lamp and two white boxes, with soft colour bleeding",
+    "noise is expected; no fixed pattern, banding or bright grid"
+   ]
+  },
+  {
+   "name": "pt-sampler-diffuse-room-sobol-256",
+   "query": "?case=pt-sampler-diffuse-room&sampler=sobol&spp=256&seeds=4",
+   "size": [
+    640,
+    360
+   ],
+   "timeoutMs": 900000,
+   "pixels": {
+    "compareTo": "pt-sampler-diffuse-room-reference"
+   },
+   "expect": {
+    "pathTrace.samples": {
+     "eq": 256
+    },
+    "sampler": {
+     "eq": "sobol"
+    },
+    "runs.0.imageStableAfterStop": {
+     "eq": true
+    },
+    "runs.3.samples": {
+     "eq": 256
+    }
+   },
+   "mustShow": [
+    "a diffuse room with red and green walls, a ceiling lamp and two white boxes, with soft colour bleeding",
+    "noise is expected; no fixed pattern, banding or bright grid"
+   ]
+  },
+  {
+   "name": "pt-sampler-glossy-product-reference",
+   "query": "?case=pt-sampler-glossy-product&reference=1",
+   "size": [
+    640,
+    360
+   ],
+   "timeoutMs": 3600000,
+   "pixels": "reference",
+   "expect": {
+    "pathTrace.samples": {
+     "eq": 16384
+    },
+    "pathTrace.status": {
+     "eq": "converged"
+    }
+   },
+   "mustShow": [
+    "a brushed gold sphere and a glossy blue torus knot on a grey sweep, reflecting a studio",
+    "no visible noise"
+   ]
+  },
+  {
+   "name": "pt-sampler-glossy-product-random-16",
+   "query": "?case=pt-sampler-glossy-product&sampler=random&spp=16&seeds=4",
+   "size": [
+    640,
+    360
+   ],
+   "timeoutMs": 900000,
+   "pixels": {
+    "compareTo": "pt-sampler-glossy-product-reference"
+   },
+   "expect": {
+    "pathTrace.samples": {
+     "eq": 16
+    },
+    "sampler": {
+     "eq": "random"
+    },
+    "runs.0.imageStableAfterStop": {
+     "eq": true
+    },
+    "runs.3.samples": {
+     "eq": 16
+    }
+   },
+   "mustShow": [
+    "a brushed gold sphere and a glossy blue torus knot on a grey sweep, reflecting a studio",
+    "noise is expected; no fixed pattern, banding or bright grid"
+   ]
+  },
+  {
+   "name": "pt-sampler-glossy-product-sobol-16",
+   "query": "?case=pt-sampler-glossy-product&sampler=sobol&spp=16&seeds=4",
+   "size": [
+    640,
+    360
+   ],
+   "timeoutMs": 900000,
+   "pixels": {
+    "compareTo": "pt-sampler-glossy-product-reference"
+   },
+   "expect": {
+    "pathTrace.samples": {
+     "eq": 16
+    },
+    "sampler": {
+     "eq": "sobol"
+    },
+    "runs.0.imageStableAfterStop": {
+     "eq": true
+    },
+    "runs.3.samples": {
+     "eq": 16
+    }
+   },
+   "mustShow": [
+    "a brushed gold sphere and a glossy blue torus knot on a grey sweep, reflecting a studio",
+    "noise is expected; no fixed pattern, banding or bright grid"
+   ]
+  },
+  {
+   "name": "pt-sampler-glossy-product-random-64",
+   "query": "?case=pt-sampler-glossy-product&sampler=random&spp=64&seeds=4",
+   "size": [
+    640,
+    360
+   ],
+   "timeoutMs": 900000,
+   "pixels": {
+    "compareTo": "pt-sampler-glossy-product-reference"
+   },
+   "expect": {
+    "pathTrace.samples": {
+     "eq": 64
+    },
+    "sampler": {
+     "eq": "random"
+    },
+    "runs.0.imageStableAfterStop": {
+     "eq": true
+    },
+    "runs.3.samples": {
+     "eq": 64
+    }
+   },
+   "mustShow": [
+    "a brushed gold sphere and a glossy blue torus knot on a grey sweep, reflecting a studio",
+    "noise is expected; no fixed pattern, banding or bright grid"
+   ]
+  },
+  {
+   "name": "pt-sampler-glossy-product-sobol-64",
+   "query": "?case=pt-sampler-glossy-product&sampler=sobol&spp=64&seeds=4",
+   "size": [
+    640,
+    360
+   ],
+   "timeoutMs": 900000,
+   "pixels": {
+    "compareTo": "pt-sampler-glossy-product-reference"
+   },
+   "expect": {
+    "pathTrace.samples": {
+     "eq": 64
+    },
+    "sampler": {
+     "eq": "sobol"
+    },
+    "runs.0.imageStableAfterStop": {
+     "eq": true
+    },
+    "runs.3.samples": {
+     "eq": 64
+    }
+   },
+   "mustShow": [
+    "a brushed gold sphere and a glossy blue torus knot on a grey sweep, reflecting a studio",
+    "noise is expected; no fixed pattern, banding or bright grid"
+   ]
+  },
+  {
+   "name": "pt-sampler-glossy-product-random-256",
+   "query": "?case=pt-sampler-glossy-product&sampler=random&spp=256&seeds=4",
+   "size": [
+    640,
+    360
+   ],
+   "timeoutMs": 900000,
+   "pixels": {
+    "compareTo": "pt-sampler-glossy-product-reference"
+   },
+   "expect": {
+    "pathTrace.samples": {
+     "eq": 256
+    },
+    "sampler": {
+     "eq": "random"
+    },
+    "runs.0.imageStableAfterStop": {
+     "eq": true
+    },
+    "runs.3.samples": {
+     "eq": 256
+    }
+   },
+   "mustShow": [
+    "a brushed gold sphere and a glossy blue torus knot on a grey sweep, reflecting a studio",
+    "noise is expected; no fixed pattern, banding or bright grid"
+   ]
+  },
+  {
+   "name": "pt-sampler-glossy-product-sobol-256",
+   "query": "?case=pt-sampler-glossy-product&sampler=sobol&spp=256&seeds=4",
+   "size": [
+    640,
+    360
+   ],
+   "timeoutMs": 900000,
+   "pixels": {
+    "compareTo": "pt-sampler-glossy-product-reference"
+   },
+   "expect": {
+    "pathTrace.samples": {
+     "eq": 256
+    },
+    "sampler": {
+     "eq": "sobol"
+    },
+    "runs.0.imageStableAfterStop": {
+     "eq": true
+    },
+    "runs.3.samples": {
+     "eq": 256
+    }
+   },
+   "mustShow": [
+    "a brushed gold sphere and a glossy blue torus knot on a grey sweep, reflecting a studio",
+    "noise is expected; no fixed pattern, banding or bright grid"
+   ]
+  },
+  {
+   "name": "pt-sampler-area-lit-reference",
+   "query": "?case=pt-sampler-area-lit&reference=1",
+   "size": [
+    640,
+    360
+   ],
+   "timeoutMs": 3600000,
+   "pixels": "reference",
+   "expect": {
+    "pathTrace.samples": {
+     "eq": 16384
+    },
+    "pathTrace.status": {
+     "eq": "converged"
+    }
+   },
+   "mustShow": [
+    "a white ball and a tan block on a grey floor in front of a wall, with soft shadows from one rect light",
+    "no visible noise"
+   ]
+  },
+  {
+   "name": "pt-sampler-area-lit-random-16",
+   "query": "?case=pt-sampler-area-lit&sampler=random&spp=16&seeds=4",
+   "size": [
+    640,
+    360
+   ],
+   "timeoutMs": 900000,
+   "pixels": {
+    "compareTo": "pt-sampler-area-lit-reference"
+   },
+   "expect": {
+    "pathTrace.samples": {
+     "eq": 16
+    },
+    "sampler": {
+     "eq": "random"
+    },
+    "runs.0.imageStableAfterStop": {
+     "eq": true
+    },
+    "runs.3.samples": {
+     "eq": 16
+    }
+   },
+   "mustShow": [
+    "a white ball and a tan block on a grey floor in front of a wall, with soft shadows from one rect light",
+    "noise is expected; no fixed pattern, banding or bright grid"
+   ]
+  },
+  {
+   "name": "pt-sampler-area-lit-sobol-16",
+   "query": "?case=pt-sampler-area-lit&sampler=sobol&spp=16&seeds=4",
+   "size": [
+    640,
+    360
+   ],
+   "timeoutMs": 900000,
+   "pixels": {
+    "compareTo": "pt-sampler-area-lit-reference"
+   },
+   "expect": {
+    "pathTrace.samples": {
+     "eq": 16
+    },
+    "sampler": {
+     "eq": "sobol"
+    },
+    "runs.0.imageStableAfterStop": {
+     "eq": true
+    },
+    "runs.3.samples": {
+     "eq": 16
+    }
+   },
+   "mustShow": [
+    "a white ball and a tan block on a grey floor in front of a wall, with soft shadows from one rect light",
+    "noise is expected; no fixed pattern, banding or bright grid"
+   ]
+  },
+  {
+   "name": "pt-sampler-area-lit-random-64",
+   "query": "?case=pt-sampler-area-lit&sampler=random&spp=64&seeds=4",
+   "size": [
+    640,
+    360
+   ],
+   "timeoutMs": 900000,
+   "pixels": {
+    "compareTo": "pt-sampler-area-lit-reference"
+   },
+   "expect": {
+    "pathTrace.samples": {
+     "eq": 64
+    },
+    "sampler": {
+     "eq": "random"
+    },
+    "runs.0.imageStableAfterStop": {
+     "eq": true
+    },
+    "runs.3.samples": {
+     "eq": 64
+    }
+   },
+   "mustShow": [
+    "a white ball and a tan block on a grey floor in front of a wall, with soft shadows from one rect light",
+    "noise is expected; no fixed pattern, banding or bright grid"
+   ]
+  },
+  {
+   "name": "pt-sampler-area-lit-sobol-64",
+   "query": "?case=pt-sampler-area-lit&sampler=sobol&spp=64&seeds=4",
+   "size": [
+    640,
+    360
+   ],
+   "timeoutMs": 900000,
+   "pixels": {
+    "compareTo": "pt-sampler-area-lit-reference"
+   },
+   "expect": {
+    "pathTrace.samples": {
+     "eq": 64
+    },
+    "sampler": {
+     "eq": "sobol"
+    },
+    "runs.0.imageStableAfterStop": {
+     "eq": true
+    },
+    "runs.3.samples": {
+     "eq": 64
+    }
+   },
+   "mustShow": [
+    "a white ball and a tan block on a grey floor in front of a wall, with soft shadows from one rect light",
+    "noise is expected; no fixed pattern, banding or bright grid"
+   ]
+  },
+  {
+   "name": "pt-sampler-area-lit-random-256",
+   "query": "?case=pt-sampler-area-lit&sampler=random&spp=256&seeds=4",
+   "size": [
+    640,
+    360
+   ],
+   "timeoutMs": 900000,
+   "pixels": {
+    "compareTo": "pt-sampler-area-lit-reference"
+   },
+   "expect": {
+    "pathTrace.samples": {
+     "eq": 256
+    },
+    "sampler": {
+     "eq": "random"
+    },
+    "runs.0.imageStableAfterStop": {
+     "eq": true
+    },
+    "runs.3.samples": {
+     "eq": 256
+    }
+   },
+   "mustShow": [
+    "a white ball and a tan block on a grey floor in front of a wall, with soft shadows from one rect light",
+    "noise is expected; no fixed pattern, banding or bright grid"
+   ]
+  },
+  {
+   "name": "pt-sampler-area-lit-sobol-256",
+   "query": "?case=pt-sampler-area-lit&sampler=sobol&spp=256&seeds=4",
+   "size": [
+    640,
+    360
+   ],
+   "timeoutMs": 900000,
+   "pixels": {
+    "compareTo": "pt-sampler-area-lit-reference"
+   },
+   "expect": {
+    "pathTrace.samples": {
+     "eq": 256
+    },
+    "sampler": {
+     "eq": "sobol"
+    },
+    "runs.0.imageStableAfterStop": {
+     "eq": true
+    },
+    "runs.3.samples": {
+     "eq": 256
+    }
+   },
+   "mustShow": [
+    "a white ball and a tan block on a grey floor in front of a wall, with soft shadows from one rect light",
+    "noise is expected; no fixed pattern, banding or bright grid"
+   ]
+  }
+ ]
+}

@@ -467,7 +467,7 @@ export function runFeatureCase(which: string, backend: Backend): void {
   };
   const diag = () => {
     const d = app.diagnostics();
-    return { case: which, backend: d.backend, done, error: failure, errors: d.errors, warnings: d.warnings, drawCalls: d.drawCalls, frames, simulatedSeconds: round(frames * DT, 4), sim: current.probe(), measurement };
+    return { case: which, backend: d.backend, backendSelection: d.renderer?.backendSelection ?? null, done, error: failure, errors: d.errors, warnings: d.warnings, drawCalls: d.drawCalls, frames, simulatedSeconds: round(frames * DT, 4), sim: current.probe(), measurement };
   };
   w.__diag = diag;
   const finished = app.ready().then(async () => {
