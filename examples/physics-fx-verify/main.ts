@@ -3,11 +3,13 @@
  * node from the app loop alone (no `onFrame` stepping in this file) and collide with static Rapier colliders.
  *   ?case=fluid | mpm | rope | destructible | gpu-avbd | deformable | cloth | coupling
  *   &backend=webgl2|webgpu (default webgl2; no fallback)
+ * The scripted mpm-*, fluid-dam-break, fluid-splash and mesh-bevel cases are in features.ts.
  * Sets `data-aura3d-ready="true"` on <body> on the first frame after `app.ready()` and exposes `window.__diag()`
  * (diagnostics plus per-case sim probes: solver time, a probe position, published frame count, GPU/CPU mode).
  */
 import { camera, createAuraApp, effects, lights, material, physics, primitives, scene } from "@aura3d/engine";
 import { buildBrickWallSpec } from "@aura3d/engine/physics";
+import { featureCases, runFeatureCase } from "./features";
 
 type Vec3 = [number, number, number];
 const q = new URLSearchParams(location.search);
@@ -118,8 +120,15 @@ const cases: Record<string, () => ReturnType<typeof scene>> = {
 
 const build = cases[which];
 const t0 = performance.now();
-if (!build) {
-  w.__v = { status: "unknown-case", case: which, cases: Object.keys(cases) };
+if (Object.hasOwn(featureCases, which)) {
+  try {
+    runFeatureCase(which, backend);
+  } catch (e) {
+    w.__v = { status: "throw", error: String((e as Error)?.stack ?? e) };
+    document.body.setAttribute("data-aura3d-ready", "error");
+  }
+} else if (!build) {
+  w.__v = { status: "unknown-case", case: which, cases: [...Object.keys(cases), ...Object.keys(featureCases)] };
   document.body.setAttribute("data-aura3d-ready", "error");
 } else {
   try {
