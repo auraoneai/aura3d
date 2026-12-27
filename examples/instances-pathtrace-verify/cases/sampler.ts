@@ -172,7 +172,8 @@ export function runSamplerCase(which: string, backend: Backend, q: URLSearchPara
         if (reference) await new Promise((resolve) => requestAnimationFrame(resolve));
         await step();
         cpuMs.push(tracer.stats().lastFrameMs);
-        if (cpuMs.length > spp / perFrame) throw new Error("the tracer did not stop at maxSamples");
+        // The untimed reference may lose a frame that did not trace; a timed run may not, or its time per frame is wrong.
+        if (cpuMs.length > spp / perFrame + (reference ? 64 : 0)) throw new Error("the tracer did not stop at maxSamples");
       } while (tracer.stats().status !== "converged");
       const shot = await capture();
       const totalMs = performance.now() - began;

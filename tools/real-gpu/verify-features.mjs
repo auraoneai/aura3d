@@ -400,7 +400,7 @@ async function main() {
       process.stdout.write(`== ${c.name} ${backend} ... `);
       const started = Date.now();
       const record = await runCase(cdp, server.origin, route, c, backend, outDir);
-      if (c.pixels === "reference" && record.pixels?.length) references.set(`${c.name}|${backend}`, record.pixels[0]);
+      if (c.pixels === "reference" && record.pixels?.length) references.set(`${c.name}|${backend}`, { ...record.pixels[0] }); // a copy: the record drops its bytes below
       if (c.pixels?.compareTo && record.passed) {
         const reference = references.get(`${c.pixels.compareTo}|${backend}`);
         if (!reference) { record.passed = false; record.reasons.push(`no reference pixels from ${c.pixels.compareTo} on ${backend}`); }
