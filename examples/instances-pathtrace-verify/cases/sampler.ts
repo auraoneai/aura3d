@@ -179,7 +179,8 @@ export function runSamplerCase(which: string, backend: Backend, q: URLSearchPara
       const totalMs = performance.now() - began;
       const again = await capture();
       const stats = tracer.stats();
-      if (stats.samples !== spp || stats.resets !== target) throw new Error(`the capture holds ${stats.samples} samples after ${stats.resets} resets, expected ${spp} after ${target}`);
+      // A late reset only gives the reference another seed no run uses; a timed run must hold exactly the seed it names.
+      if (stats.samples !== spp || (reference ? stats.resets < target : stats.resets !== target)) throw new Error(`the capture holds ${stats.samples} samples after ${stats.resets} resets, expected ${spp} after ${target}`);
       captures.push({ seedIndex, resets: stats.resets, samples: stats.samples, ...await pngPixels(shot.dataUrl) });
       runs.push({
         seedIndex, resets: stats.resets, samples: stats.samples, frames: cpuMs.length, samplesPerFrame: perFrame, width: stats.width, height: stats.height,
