@@ -28,6 +28,7 @@ import "./asset-post/index.js";
 import "./convert/index.js";
 import "./materials/index.js";
 import "./v64.js";
+import "./film/index.js";
 import "./skills/index.js";
 
 // prd07 registers through a function (its tests call it too; duplicates are tolerated):

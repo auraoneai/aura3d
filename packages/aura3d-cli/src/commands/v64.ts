@@ -8,6 +8,7 @@
  */
 
 import { registerCliCommand } from "../contracts/commands.js";
+import { formatFilmQaReport } from "../film-qa/command.js";
 import { COMPRESS_AFNTC_USAGE, runCompressAfntcCommand } from "./compressAfntc.js";
 import { ASSETS_TERRAIN_USAGE, runAssetsTerrainCommand } from "./assetsTerrain.js";
 import { RENDER_TAKE_USAGE, runRenderTakeCommand } from "./renderTake.js";
@@ -55,7 +56,7 @@ registerCliCommand({
 registerCliCommand({
   name: "render take",
   owner: "v64",
-  summary: "Render a deterministic offline camera take with linear-light shutter accumulation, optional procedural soundscape WAV, and FFmpeg MP4/ProRes encoding.",
+  summary: "Render a deterministic offline camera take with linear-light shutter accumulation, optional procedural soundscape WAV, and FFmpeg MP4/ProRes encoding, then check the film for unsafe flashing.",
   usage: RENDER_TAKE_USAGE,
   run: async (argv, io) => {
     const report = await runRenderTakeCommand(withDefaultCwd(argv, io.cwd));
@@ -66,6 +67,9 @@ registerCliCommand({
         `render take "${report.take}" (${report.width}x${report.height} @ ${report.fps}fps, ` +
           `${report.totalFrames} frames / ${report.totalSubframes} subframes, ${report.codec}) -> ${report.mp4Out}`
       );
+      if (report.qa) io.stdout(formatFilmQaReport(report.qa));
+      if (report.qaSkippedReason) io.stderr(`film qa did not run: ${report.qaSkippedReason}`);
+      if (report.error) io.stderr(report.error);
     }
     return report.ok ? 0 : 1;
   }

@@ -1,7 +1,7 @@
 /**
  * Aura3D 6.4.2 (WP-20) — Zero-Credit Deterministic Offline 4K/60fps Film Exporter:
  * `aura3d render take <route-or-scene> --take <name> --mp4 <out.mp4> --fps 60 --res 1920x1080
- *   [--shutter-samples 8 --shutter-angle 170 --audio --path-trace --hush]`
+ *   [--shutter-samples 8 --shutter-angle 170 --audio --path-trace --hush --no-qa --qa-loop]`
  *
  * Implements:
  *  - Deterministic rotary physical-shutter linear-light subframe weight curve (`computeShutterWeights`)
@@ -10,6 +10,7 @@
  *    via `ProceduralSoundscape` (`--audio`).
  *  - Cross-platform (macOS / Windows / Linux) `ffmpeg` H.264 & ProRes muxing argument builder
  *    plus dry-run and live execution support.
+ *  - Flash-safety and picture checks on the encoded film (`scanFilm`, skipped with `--no-qa`).
  */
 
 import { spawnSync } from "node:child_process";
@@ -19,6 +20,9 @@ import {
   ProceduralSoundscape,
   type SoundscapeEvent
 } from "@aura3d/rendering/procedural-soundscape";
+import { describeFlashSpan } from "../film-qa/command.js";
+import { scanFilm } from "../film-qa/decode.js";
+import type { FilmQaReport } from "../film-qa/scanner.js";
 
 export type RenderTakeCodec = "h264" | "prores";
 
@@ -51,11 +55,16 @@ export interface RenderTakeOptions {
   readonly framePattern?: string;
   readonly dryRun?: boolean;
   readonly executeFfmpeg?: boolean;
+  /** Scan the encoded film for unsafe flashing and picture faults. Default true. */
+  readonly qa?: boolean;
+  /** Also check the step from the last frame to the first, for a take that loops. */
+  readonly qaLoop?: boolean;
   readonly json?: boolean;
   readonly cwd?: string;
 }
 
 export interface RenderTakeReport {
+  /** Encoded, and passed the film check unless it was turned off with `--no-qa`. */
   readonly ok: boolean;
   readonly dryRun: boolean;
   readonly executedFfmpeg: boolean;
@@ -82,12 +91,17 @@ export interface RenderTakeReport {
   };
   readonly ffmpegBinary: string;
   readonly ffmpegArgs: readonly string[];
+  /** ffmpeg's exit code; the film check does not change it. */
   readonly exitCode: number;
   readonly error?: string;
+  /** Film check of the encoded output. */
+  readonly qa?: FilmQaReport;
+  /** Why the film check could not run; `ok` is false then. */
+  readonly qaSkippedReason?: string;
 }
 
 export const RENDER_TAKE_USAGE =
-  "aura3d render take <route-or-scene> --take <name> --mp4 <out.mp4> --fps 60 --res 1920x1080 [--shutter-samples 8 --shutter-angle 170 --audio --path-trace --hush --duration 4 --codec h264|prores --dry-run --json]";
+  "aura3d render take <route-or-scene> --take <name> --mp4 <out.mp4> --fps 60 --res 1920x1080 [--shutter-samples 8 --shutter-angle 170 --audio --path-trace --hush --duration 4 --codec h264|prores --no-qa --qa-loop --dry-run --json]";
 
 export function srgbToLinear(c: number): number {
   return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
@@ -320,6 +334,8 @@ export function parseRenderTakeArgs(argv: readonly string[]): RenderTakeOptions 
     codec: codecRaw,
     framePattern: readOpt("--frame-pattern"),
     dryRun: argv.includes("--dry-run"),
+    qa: !argv.includes("--no-qa"),
+    qaLoop: argv.includes("--qa-loop"),
     json: argv.includes("--json"),
     cwd: readOpt("--cwd")
   };
@@ -506,8 +522,21 @@ export async function runRenderTakeCommand(args: readonly string[] | RenderTakeO
   mkdirSync(dirname(mp4Out), { recursive: true });
   const runResult = spawnSync(ffmpegBinary, [...ffmpegArgs], { encoding: "utf8" });
   const exitCode = runResult.status ?? 1;
+  let qa: FilmQaReport | undefined;
+  let qaSkippedReason: string | undefined;
+  if (exitCode === 0 && opts.qa !== false) {
+    try {
+      qa = await scanFilm(mp4Out, { loop: opts.qaLoop === true });
+    } catch (error) {
+      qaSkippedReason = (error as Error).message;
+    }
+  }
+  const flash = qa?.flash.spans.find((span) => span.violation);
+  let error: string | undefined;
+  if (exitCode !== 0) error = runResult.stderr || runResult.error?.message || "ffmpeg failed";
+  else if (qa && flash) error = `Unsafe flashing at ${describeFlashSpan(flash, qa.fps)}. The film was kept for inspection: ${mp4Out}`;
   return {
-    ok: exitCode === 0,
+    ok: exitCode === 0 && qaSkippedReason === undefined && qa?.passed !== false,
     dryRun: false,
     executedFfmpeg: true,
     target: opts.target,
@@ -534,6 +563,8 @@ export async function runRenderTakeCommand(args: readonly string[] | RenderTakeO
     ffmpegBinary,
     ffmpegArgs,
     exitCode,
-    error: exitCode === 0 ? undefined : (runResult.stderr || runResult.error?.message || "ffmpeg failed")
+    error,
+    ...(qa ? { qa } : {}),
+    ...(qaSkippedReason !== undefined ? { qaSkippedReason } : {})
   };
 }

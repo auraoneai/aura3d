@@ -9,6 +9,7 @@
  *   4. `audioLoudness`       — -14 LUFS +/- 1.5 LU and true peak <= -1.0 dBTP (bypassed with `--allow-silent`)
  *   5. `avSync`              — |videoDuration - audioDuration| <= max(0.033s, 1/fps) (bypassed with `--allow-silent`)
  *   6. `flashSafetyWcag`     — WCAG 2.3.1 sRGB-to-linear luminance + saturated-red flash tracker (<= 3 flashes/sec rolling window)
+ *                              over 25% of the frame, plus `src/qc/film-scanner.ts` for 25% of a 341x256-equivalent window
  *   7. `paidTierRights`      — `beat-sheet.json` `provenance.paidTierVerified === true`; a `procedural`
  *                              music bed is rights-clean by construction (bypassed with `--allow-silent`)
  *   8. `captionsAndVariety`  — non-empty `.srt`/`.vtt` + shot variety & non-boilerplate hook title check
@@ -36,6 +37,7 @@
 
 import { readEpisodeLog, recordEpisode, type EpisodeLogEntry } from "../src/anti-repeat.js";
 import type { EpisodeDocument } from "../src/episode-document.js";
+import { FilmScanner, type FilmFlashSpan } from "../src/qc/film-scanner.js";
 import { runSlopLint, type SlopFinding, type SlopReport } from "../src/qc/slop-lint.js";
 import { textFingerprint, type ReadcheckReport } from "../src/readcheck/core.js";
 import { analyzeSlideshowRiskAllAspects, type SlideshowShotRisk } from "../src/runbook.js";
@@ -119,6 +121,8 @@ export interface WcagFlashResult {
   readonly redTransitionsTotal: number;
   readonly worstGeneralAtSec: number;
   readonly worstRedAtSec: number;
+  /** Flash spans found by `FilmScanner`, including flashes too small for the whole-frame limit. `small-patch` spans only warn. */
+  readonly spans?: readonly FilmFlashSpan[];
 }
 
 export interface ShotVarietyResult {
@@ -831,16 +835,59 @@ export class WcagFlashTracker {
   }
 }
 
-/** Pure helper running `WcagFlashTracker` over an iterable of RGB24 frame buffers. */
+/**
+ * Gate 6: `WcagFlashTracker` (25% of the frame) and `FilmScanner` (also 25% of a local window) on the same
+ * frames. Passes only when both do.
+ */
+export class FlashSafetyAnalyzer {
+  private readonly tracker: WcagFlashTracker;
+  private readonly scanner: FilmScanner;
+
+  constructor(width: number, height: number, fps = 30, sourceSize?: { readonly width: number; readonly height: number }) {
+    this.tracker = new WcagFlashTracker(width, height, fps);
+    this.scanner = new FilmScanner(this.tracker.width, this.tracker.height, this.tracker.fps, {}, sourceSize);
+  }
+
+  pushRgb24Frame(rgbBuf: Uint8Array | Buffer): void {
+    this.tracker.pushRgb24Frame(rgbBuf);
+    this.scanner.push(rgbBuf.subarray(0, this.tracker.numPixels * 3));
+  }
+
+  finish(): WcagFlashResult {
+    const wholeFrame = this.tracker.finish();
+    const { spans } = this.scanner.finish("").flash;
+    const worst = (kind: FilmFlashSpan["kind"], flashes: number, atSec: number): readonly [number, number] => {
+      for (const span of spans) {
+        if (!span.violation || span.kind !== kind || span.peakFlashesPerSecond <= flashes) continue;
+        flashes = span.peakFlashesPerSecond;
+        atSec = Number((span.startFrame / this.tracker.fps).toFixed(2));
+      }
+      return [flashes, atSec];
+    };
+    const [maxGeneralFlashesPerSec, worstGeneralAtSec] = worst("general", wholeFrame.maxGeneralFlashesPerSec, wholeFrame.worstGeneralAtSec);
+    const [maxRedFlashesPerSec, worstRedAtSec] = worst("saturated-red", wholeFrame.maxRedFlashesPerSec, wholeFrame.worstRedAtSec);
+    return {
+      ...wholeFrame,
+      passed: wholeFrame.passed && !spans.some((span) => span.violation),
+      maxGeneralFlashesPerSec,
+      maxRedFlashesPerSec,
+      worstGeneralAtSec,
+      worstRedAtSec,
+      ...(spans.length > 0 ? { spans } : {})
+    };
+  }
+}
+
+/** Pure helper running the gate-6 `FlashSafetyAnalyzer` over an iterable of RGB24 frame buffers. */
 export function analyzeFlashSequence(
   frames: Iterable<Uint8Array | Buffer>,
   options: { readonly width?: number; readonly height?: number; readonly fps?: number } = {}
 ): WcagFlashResult {
-  const tracker = new WcagFlashTracker(options.width ?? 160, options.height ?? 90, options.fps ?? 30);
+  const analyzer = new FlashSafetyAnalyzer(options.width ?? 160, options.height ?? 90, options.fps ?? 30);
   for (const frame of frames) {
-    tracker.pushRgb24Frame(frame);
+    analyzer.pushRgb24Frame(frame);
   }
-  return tracker.finish();
+  return analyzer.finish();
 }
 
 /**
@@ -1088,7 +1135,7 @@ async function analyzeVideoFlashSafety(
   const w = isPortrait ? 90 : 160;
   const h = isPortrait ? 160 : 90;
   const frameBytes = w * h * 3;
-  const tracker = new WcagFlashTracker(w, h, Math.max(1, Math.round(fps || 30)));
+  const analyzer = new FlashSafetyAnalyzer(w, h, Math.max(1, Math.round(fps || 30)), { width, height });
 
   await new Promise<void>((resolveStream, rejectStream) => {
     const proc = spawn(
@@ -1116,7 +1163,7 @@ async function analyzeVideoFlashSafety(
       const combined = carry.length > 0 ? Buffer.concat([carry, chunk]) : chunk;
       let offset = 0;
       while (offset + frameBytes <= combined.length) {
-        tracker.pushRgb24Frame(combined.subarray(offset, offset + frameBytes));
+        analyzer.pushRgb24Frame(combined.subarray(offset, offset + frameBytes));
         offset += frameBytes;
       }
       carry = combined.subarray(offset);
@@ -1130,7 +1177,7 @@ async function analyzeVideoFlashSafety(
     });
   });
 
-  return tracker.finish();
+  return analyzer.finish();
 }
 
 function findFirstExisting(candidates: readonly (string | undefined)[]): string | null {
