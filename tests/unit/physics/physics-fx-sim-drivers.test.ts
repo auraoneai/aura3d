@@ -387,6 +387,40 @@ describe("GPU solver binding", () => {
     expect(solver.budgets).toHaveLength(1);
   });
 
+  it("gives a solver its own budget back when the device arrives after a CPU frame", () => {
+    const solver = { ...fakeSolver(true), solverBudget: { substeps: 32, particleCap: 4096 } as Record<string, number> };
+    Object.defineProperty(solver, "backend", { get: () => solver.backendValue });
+    solver.attachWebGpuDevice = () => { solver.backendValue = "webgpu"; return true; };
+    solver.setSolverBudget = (budget: never) => { solver.solverBudget = { ...solver.solverBudget, ...(budget as Record<string, number>) }; };
+    const binding = new GpuSolverBinding(solver, "physics.test", { substeps: 2 }, () => "cpu");
+    const early = frame(recordingHandle(), { backend: "webgpu" });
+    binding.prepare(early, () => undefined);
+    expect(solver.solverBudget).toEqual({ substeps: 2, particleCap: 4096 });
+    binding.prepare(frame(recordingHandle(), { backend: "webgpu", gpuDevice: {} }), () => undefined);
+    expect(solver.solverBudget).toEqual({ substeps: 32, particleCap: 4096 });
+
+    // A budget the app set while waiting is the app's choice.
+    solver.backendValue = "cpu";
+    const waiting = new GpuSolverBinding(solver, "physics.test", { substeps: 2 }, () => "cpu");
+    waiting.prepare(early, () => undefined);
+    solver.setSolverBudget({ substeps: 6 } as never);
+    waiting.prepare(frame(recordingHandle(), { backend: "webgpu", gpuDevice: {} }), () => undefined);
+    expect(solver.solverBudget.substeps).toBe(6);
+  });
+
+  it("physics.mpm keeps its automatic substep ceiling when the device is late", () => {
+    const bed = physics.mpm({ particles: 64, cpuParticleCap: 64, gridResolution: 16, substeps: "auto" });
+    const driver = simDriverOf(toSceneNode(bed))!;
+    expect(bed.solver.solverBudget.substeps).toBe(32);
+    driver.frame(frame(recordingHandle(), { backend: "webgpu" }));
+    expect(bed.solver.solverBudget.substeps).toBe(2);
+    let attached = false;
+    Object.defineProperty(bed.solver, "backend", { get: () => (attached ? "webgpu" : "cpu") });
+    bed.solver.attachWebGpuDevice = () => { attached = true; return true; };
+    driver.frame(frame(recordingHandle(), { backend: "webgpu", gpuDevice: {} }));
+    expect(bed.solver.solverBudget.substeps).toBe(32);
+  });
+
   it("real gpuAvbd / mpm / deformable drivers report the CPU fallback on WebGL2", () => {
     for (const builder of [physics.gpuAvbd({ blocks: buildBrickWallSpec(2, 1) }), physics.mpm({ particles: 32, cpuParticleCap: 32 }), physics.deformable(null, { mode: "softbody" })]) {
       const json = toSceneNode(builder) as { runtime: { id: string }; children?: { runtime: { id: string } }[] };

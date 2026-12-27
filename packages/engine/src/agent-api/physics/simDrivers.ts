@@ -459,6 +459,8 @@ export interface GpuSolverLike {
   detachWebGpuDevice?(): void;
   markCpuStateDirty?(): void;
   setSolverBudget?(budget: never): void;
+  /** Budget `setSolverBudget` changes, read back. */
+  readonly solverBudget?: Readonly<Record<string, number>>;
   /** Step whose result the solver's GPU display buffers hold (`-1` when none). */
   readonly gpuDisplayStep?: number;
 }
@@ -473,6 +475,8 @@ export class GpuSolverBinding {
   private attachedDevice: unknown;
   private readonly failedDevices = new WeakSet<object>();
   private cpuBudgetApplied = false;
+  /** The solver's own budget from before `cpuBudget` replaced it. */
+  private ownBudget: Record<string, number> | undefined;
   private lastLanded = -1;
   /** "webgpu" while the solver runs on the GPU, otherwise "cpu". */
   get mode(): "webgpu" | "cpu" { return this.solver.backend; }
@@ -502,6 +506,7 @@ export class GpuSolverBinding {
       if (attached && this.solver.backend === "webgpu") {
         this.attachedDevice = device;
         this.lastLanded = this.solver.gpuReadbacksLanded ?? 0;
+        this.restoreBudget();
         return;
       }
       this.failedDevices.add(device);
@@ -515,11 +520,28 @@ export class GpuSolverBinding {
     }
     if (this.solver.backend !== "webgpu" && !this.cpuBudgetApplied) {
       this.cpuBudgetApplied = true;
-      if (this.cpuBudget && typeof this.solver.setSolverBudget === "function") this.solver.setSolverBudget(this.cpuBudget as never);
+      if (this.cpuBudget && typeof this.solver.setSolverBudget === "function") {
+        const own = this.solver.solverBudget;
+        this.ownBudget = own && Object.fromEntries(Object.keys(this.cpuBudget).filter((key) => own[key] !== undefined).map((key) => [key, own[key]!]));
+        this.solver.setSolverBudget(this.cpuBudget as never);
+      }
       if (context.backend !== "webgpu" && this.allowGpu) {
         warnOnce("PHYSICS_FX_CPU_FALLBACK", `${this.kind} uses WebGPU compute; on ${context.backend} it runs the same model on the CPU at a lower budget: ${this.describeCpu()}.`);
       }
     }
+  }
+
+  /**
+   * The device can arrive after a frame already ran on the CPU (or come back after a loss), so the lower CPU budget must
+   * not stay on the GPU. A budget the app set in the meantime is kept.
+   */
+  private restoreBudget(): void {
+    const own = this.ownBudget, now = this.solver.solverBudget, cpu = this.cpuBudget;
+    this.cpuBudgetApplied = false;
+    this.ownBudget = undefined;
+    if (!own || !now || !cpu) return;
+    const untouched = Object.fromEntries(Object.entries(own).filter(([key]) => now[key] === cpu[key]));
+    if (Object.keys(untouched).length > 0) this.solver.setSolverBudget?.(untouched as never);
   }
 
   /** Whether CPU-side edits (collision projection) may touch the solver state this frame. */
