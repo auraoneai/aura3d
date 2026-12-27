@@ -118,6 +118,10 @@ export type {
 } from "./destruction/AvbdDestruction.js";
 export { PBF_FLUID_MODES, PbfFluidSolver } from "./fluids/PbfParticleFluids.js";
 export type { PbfBounds, PbfFluidMode, PbfFluidOptions, PbfSphereObstacle, PbfStepMetrics } from "./fluids/PbfParticleFluids.js";
+export { ParticleSurfaceField } from "./fluids/ParticleSurface.js";
+export type { ParticleSurfaceOptions } from "./fluids/ParticleSurface.js";
+export { WHITEWATER_BUBBLE, WHITEWATER_FOAM, WHITEWATER_SPRAY, WhitewaterSolver } from "./fluids/Whitewater.js";
+export type { WhitewaterOptions, WhitewaterSource, WhitewaterStepMetrics } from "./fluids/Whitewater.js";
 
 // Aura3D 6.4.2 — Backend-neutral GPU Deformables, MLS-MPM Continuum, Graph-Colored GPU AVBD, Voxel Destruction, Voronoi Shatter, XPBD Ropes & Pacejka Vehicle Kit
 export * from "./gpu/NeuralDeformables.js";
