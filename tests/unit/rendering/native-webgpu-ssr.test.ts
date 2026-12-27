@@ -1,3 +1,7 @@
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { resolveQrFlags } from "@aura3d/engine-runtime/contracts";
 import { setRendererQrFlags } from "../../../packages/rendering/src/renderer/FrameGraph";
@@ -14,6 +18,7 @@ import {
   ssrEnvironmentTrace,
   ssrHistoryTrace
 } from "../../../packages/rendering/src/post/shaders/ssr.wgsl";
+import { SSR_COMPOSITE_GLSL, SSR_TRACE_GLSL } from "../../../packages/rendering/src/post/shaders/ssr.glsl";
 import { hasSsrGuides, registerSsrTarget, submitSsrDraw } from "../../../packages/rendering/src/post/SsrMaterialGuides";
 import { postSkippedReasons } from "../../../packages/rendering/src/renderer/PostprocessExecution";
 import {
@@ -381,5 +386,86 @@ describe("W3 review: A3D_QR_TIERS guard keeps WebGPU SSR on a 4x source", () => 
     expect(guardRendererPostprocessPlan(webgpu, {}, msaa, plan("ssr", "ssao", "tone-mapping")).map(p => p.name)).toEqual(["tone-mapping"]);
     const webgl2 = { kind: "webgl2", presentLdrPostprocess: () => undefined } as never;
     expect(guardRendererPostprocessPlan(webgl2, {}, msaa, plan("ssr", "tone-mapping")).map(p => p.name)).toEqual(["tone-mapping"]);
+  });
+});
+
+describe("SSR on curved receivers", () => {
+  const flags = [false, true];
+  const traces = flags.flatMap((guided) => flags.flatMap((msaa) => [
+    [`trace guided=${guided} msaa=${msaa}`, guided ? (msaa ? SSR_GUIDED_TRACE_MSAA_WGSL : SSR_GUIDED_TRACE_WGSL) : msaa ? SSR_TRACE_MSAA_WGSL : SSR_TRACE_WGSL],
+    [`history guided=${guided} msaa=${msaa}`, ssrHistoryTrace(guided, msaa)],
+    [`env guided=${guided} msaa=${msaa}`, ssrEnvironmentTrace(guided, msaa, false)],
+    [`env history guided=${guided} msaa=${msaa}`, ssrEnvironmentTrace(guided, msaa, true)]
+  ] as const));
+
+  it.runIf(spawnSync("naga", ["--version"]).status === 0)("every WGSL variant validates with naga", () => {
+    const dir = mkdtempSync(join(tmpdir(), "ssr-wgsl-"));
+    try {
+      for (const [name, code] of [...traces, ["composite", SSR_COMPOSITE_WGSL] as const]) {
+        const file = join(dir, "ssr.wgsl");
+        writeFileSync(file, code);
+        expect(() => execFileSync("naga", [file], { stdio: "pipe" }), name).not.toThrow();
+      }
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  /** CPU mirror of `receiverBend` along one axis, over 24-bit depth of a camera with near 0.1 and far 1000. */
+  function bend(viewZ: (pixel: number) => number): number {
+    const near = 0.1, far = 1000, clipScale = (far + near) / (near - far), clipOffset = (2 * far * near) / (near - far);
+    const stored = (pixel: number) => {
+      const z = viewZ(pixel);
+      const depth = Math.round((((-clipScale * z + clipOffset) / z) * 0.5 + 0.5) * 0xffffff) / 0xffffff;
+      return -clipOffset / (depth * 2 - 1 + clipScale);
+    };
+    const here = 1 / stored(0), reach = 6;
+    const side = Math.abs(stored(1) - stored(0)) <= Math.abs(stored(-1) - stored(0)) ? 1 : -1;
+    const slope = (1 / stored(side) - here) * side * reach;
+    const off = Math.min(Math.abs(1 / stored(reach) - here - slope), Math.abs(1 / stored(-reach) - here + slope));
+    const t = Math.min(1, Math.max(0, off / (0.0000034 / Math.abs(clipOffset)) - 1));
+    return t * t * (3 - 2 * t);
+  }
+  const pixelAngle = 1 / 869; // 720 rows, 45 degree field of view
+
+  it("the bend test reads a plane as flat through 24-bit depth and a wave as curved", () => {
+    // The formula mirrored above, in both shaders.
+    for (const [shader, ortho, plain] of [[SSR_TRACE_GLSL, "ortho ? wide : 1.0 / wide", "u_projection[3][2]"], [SSR_TRACE_WGSL, "select(1.0 / wide, wide, ortho)", "u_ssr.projection[3][2]"]] as const) {
+      expect(shader).toContain(ortho);
+      expect(shader).toContain(plain);
+      expect(shader).toContain("0.0000034 / max(abs(");
+      expect(shader).toMatch(/BEND_REACH = 6\.0;/);
+    }
+    // Floors 0.5 to 3 m below the eye, from steep to 60 m away, at 40 sub-pixel offsets each.
+    for (const height of [0.5, 0.85, 1.5, 3]) for (const distance of [1, 2, 5, 12, 30, 60]) for (let k = 0; k < 40; k++) {
+      const down = height / distance;
+      expect(bend((pixel) => height / (down - (pixel + k / 40) * pixelAngle * 0.5)), `floor ${height} m below, ${distance} m away`).toBe(0);
+    }
+    // A ball 0.3 m in radius, 3 m away, away from its silhouette.
+    for (const offset of [0, 20, 40]) expect(bend((pixel) => 3 - Math.sqrt(0.09 - ((pixel + offset) * pixelAngle * 3) ** 2))).toBeGreaterThan(0.5);
+  });
+
+  it("filters, fades and marks a squeezed reflection the same way in GLSL and WGSL", () => {
+    const wgsl = [SSR_TRACE_WGSL, SSR_GUIDED_TRACE_WGSL];
+    for (const shader of [SSR_TRACE_GLSL, ...wgsl]) {
+      expect(shader).toContain("smoothstep(0.5, 1.5, max(length(spread.xy), length(spread.zw)))");
+      expect(shader).toContain("spread *= min(1.0, 96.0 / max(length(spread.xy), length(spread.zw)));");
+      expect(shader).toContain("mix(rawRadiance, sum / 16.0, squeezed)");
+      expect(shader).toContain("1.0 - squeezed * smoothstep(0.5, 1.0, behindHit)");
+      // The unfiltered sample stays the result where nothing is squeezed.
+      expect(shader).toContain("if (squeezed > 0.0) {");
+    }
+    // A guide that misses the depth by more than the fixed tolerance is accepted only on a surface that bends.
+    for (const shader of [SSR_TRACE_GLSL, SSR_GUIDED_TRACE_WGSL]) {
+      expect(shader).toContain("abs(surface.w - z) - max(z * 0.002, 0.001)");
+      expect(shader).toContain("guideGap > stepX + stepY");
+      expect(shader).toContain("length(turnX) + length(turnY) < 0.001 || !bends(uv, z, near, side");
+    }
+  });
+
+  it("the composite softens only pixels the trace marked, so flat mirrors and floors stay sharp", () => {
+    expect(SSR_COMPOSITE_WGSL).toContain("if (reflection.a < 1.5) { return vec4f(src.rgb + max(reflection.rgb, vec3f(0.0)) * reflection.a * u_composite.intensity, src.a); }");
+    expect(SSR_COMPOSITE_GLSL).toMatch(/if \(refl\.a < 1\.5\) \{\s+o_color = vec4\(src\.rgb \+ max\(refl\.rgb, vec3\(0\.0\)\) \* refl\.a \* u_intensity, src\.a\);\s+return;/);
+    // The mark never reaches the image as confidence.
+    expect(SSR_COMPOSITE_WGSL).toContain("select(t.a, t.a - 2.0, t.a > 1.5)");
+    expect(SSR_COMPOSITE_GLSL).toContain("(t.a > 1.5 ? t.a - 2.0 : t.a)");
   });
 });
