@@ -40,6 +40,7 @@ export function resolvePathTraceSettings(spec: AuraPathTraceNodeSpec, tier: Tier
     progressive: spec.progressive,
     russianRouletteBounce: Math.min(spec.russianRouletteBounce, maxBounces),
     radianceClamp: spec.radianceClamp,
+    sampler: spec.sampler,
     resolutionScale: spec.resolutionScale ?? tierScale,
     maxSamples: spec.maxSamples,
     maxTriangles: spec.maxTriangles,

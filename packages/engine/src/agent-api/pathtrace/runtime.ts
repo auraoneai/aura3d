@@ -35,6 +35,7 @@ import {
   type ComputePipeline,
   type ComputeSampler,
   type EnvironmentLightingOptions,
+  type PathTraceSampler,
   type RenderDevice,
   type RenderItem,
   type RenderShaderProgram,
@@ -55,6 +56,7 @@ export interface ScenePathTracerSettings {
   readonly progressive: boolean;
   readonly russianRouletteBounce: number;
   readonly radianceClamp: number;
+  readonly sampler: PathTraceSampler;
   /** Trace resolution as a fraction of the canvas, (0, 1]. */
   readonly resolutionScale: number;
   /** Stop tracing once this many samples per pixel have accumulated (the image is kept). */
@@ -572,7 +574,7 @@ class WebGL2PathTraceBackend implements Backend {
       ["u_ptConfig", [u.width, u.height, u.settings.radianceClamp, scene.lightCount]],
       ["u_ptEnv", vectors.env!], ["u_ptAmbient", vectors.ambient!], ["u_ptHemiSky", vectors.hemiSky!], ["u_ptHemiGround", vectors.hemiGround!],
       ["u_ptHemiUp", vectors.hemiUp!], ["u_ptGradSky", vectors.gradSky!], ["u_ptGradHorizon", vectors.gradHorizon!], ["u_ptGradGround", vectors.gradGround!],
-      ["u_ptCounts", [scene.instanceCount, u.seed, 0, 0]]
+      ["u_ptCounts", [scene.instanceCount, u.seed, u.settings.sampler === "sobol" ? 1 : 0, 0]]
     ]);
     this.draw(write, this.traceProgram, uniforms, u.width, u.height, "path-trace");
     this.current = 1 - this.current;
@@ -796,7 +798,7 @@ class WebGPUPathTraceBackend implements Backend {
     params.set([u.width, u.height, u.settings.radianceClamp, scene.lightCount], 28);
     const order = ["env", "ambient", "hemiSky", "hemiGround", "hemiUp", "gradSky", "gradHorizon", "gradGround"];
     order.forEach((name, i) => params.set(vectors[name]!, 32 + i * 4));
-    params.set([scene.instanceCount, u.seed, 0, 0], 64);
+    params.set([scene.instanceCount, u.seed, u.settings.sampler === "sobol" ? 1 : 0, 0], 64);
     this.params.write(params);
     this.ctx.dispatch({
       pipeline: this.tracePipeline(envFilterable),

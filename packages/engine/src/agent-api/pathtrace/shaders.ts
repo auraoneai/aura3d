@@ -12,11 +12,12 @@
  * hits, metallic-roughness GGX + Lambert BRDF (the raster `a3dPbrDirectLight` model), normal maps, emissive and unlit
  * surfaces, custom shader materials (camera rays keep their raster shading), dielectric transmission, next-event estimation of directional / point / spot / rect lights with shadow
  * rays, environment radiance (map, hemisphere, gradient or ambient) on escaped paths, Russian roulette and an
- * indirect radiance clamp. Primary rays jitter inside the pixel, so accumulation anti-aliases.
+ * indirect radiance clamp. Primary rays jitter inside the pixel, so accumulation anti-aliases. Random numbers come from
+ * a hash sequence or, with `sampler: "sobol"`, from Owen-scrambled Sobol pairs with one fixed pair per decision.
  */
 
 import { PT_TEXTURE_WIDTH, MATERIAL_VEC4, LIGHT_VEC4, INSTANCE_VEC4 } from "./layout.js";
-import { PT_FULLSCREEN_VERTEX_GLSL_TEMPLATE, PT_TRACE_FRAGMENT_GLSL_TEMPLATE } from "@aura3d/rendering/engine-shaders";
+import { PT_FULLSCREEN_VERTEX_GLSL_TEMPLATE, PT_SOBOL_WGSL, PT_TRACE_FRAGMENT_GLSL_TEMPLATE } from "@aura3d/rendering/engine-shaders";
 
 export const PT_MARKER = "a3d-pathtrace";
 
@@ -60,7 +61,7 @@ struct PtParams {
   gradSky: vec4<f32>,
   gradHorizon: vec4<f32>,
   gradGround: vec4<f32>,
-  counts: vec4<f32>,
+  counts: vec4<f32>, // x instances, y seed, z sampler (0 random, 1 sobol)
 };
 
 @group(0) @binding(0) var<uniform> u_pt: PtParams;
@@ -91,6 +92,24 @@ fn ptHash(v: u32) -> u32 {
   return x;
 }
 fn ptRand(s: ptr<function, u32>) -> f32 { *s = ptHash(*s + 0x9e3779b9u); return f32(*s >> 8u) * (1.0 / 16777216.0); }
+
+${PT_SOBOL_WGSL}
+
+// Sobol dimensions: pair 0 is the pixel jitter and bounce b owns the 12 pairs from 1 + 12 b:
+//   +0 lobe, roulette   +1 BSDF or rough-glass direction   +2 transmission, Fresnel   +3 light choice, unused
+//   +4..11 position on light 0..7
+// The random sampler takes the same numbers from ptRand in call order. Stochastic alpha always uses ptRand, because
+// its draw count depends on the traversal.
+fn ptDraw(sobol: bool, u: f32, seed: ptr<function, u32>) -> f32 {
+  if (sobol) { return u; }
+  return ptRand(seed);
+}
+fn ptDraw2(sobol: bool, sampleIndex: u32, pair: u32, pixelSeed: u32, seed: ptr<function, u32>) -> vec2<f32> {
+  if (sobol) { return ptSobolPair(sampleIndex, pair, pixelSeed); }
+  let u1 = ptRand(seed);
+  let u2 = ptRand(seed);
+  return vec2<f32>(u1, u2);
+}
 
 fn ptBox(ro: vec3<f32>, inv: vec3<f32>, bmin: vec3<f32>, bmax: vec3<f32>, tMax: f32) -> f32 {
   let t0 = (bmin - ro) * inv;
@@ -329,7 +348,8 @@ fn ptBrdf(n: vec3<f32>, v: vec3<f32>, l: vec3<f32>, base: vec3<f32>, metal: f32,
 
 struct PtLightSample { radiance: vec3<f32>, l: vec3<f32>, dist: f32, shadowed: bool };
 
-fn ptLight(j: i32, p: vec3<f32>, seed: ptr<function, u32>) -> PtLightSample {
+// u picks the point on an area light; the other kinds ignore it.
+fn ptLight(j: i32, p: vec3<f32>, u: vec2<f32>) -> PtLightSample {
   let a = u_lights[j * ${L}];
   let b = u_lights[j * ${L} + 1];
   let c = u_lights[j * ${L} + 2];
@@ -346,7 +366,7 @@ fn ptLight(j: i32, p: vec3<f32>, seed: ptr<function, u32>) -> PtLightSample {
     return res;
   }
   if (kind > 2.5) {
-    let s = a.xyz + e.xyz * (ptRand(seed) - 0.5) * d.z + f.xyz * (ptRand(seed) - 0.5) * d.w;
+    let s = a.xyz + e.xyz * (u.x - 0.5) * d.z + f.xyz * (u.y - 0.5) * d.w;
     let toS = s - p;
     let ds = length(toS);
     res.l = toS / max(ds, 1e-6);
@@ -379,6 +399,8 @@ fn cs_trace(@builtin(global_invocation_id) gid: vec3<u32>) {
   let height = u32(u_pt.config.y);
   if (gid.x >= width || gid.y >= height) { return; }
   var seed = ptHash(gid.x * 1973u + gid.y * 9277u + u32(u_pt.frame.x) * 26699u + u32(u_pt.counts.y));
+  let sobol = u_pt.counts.z > 0.5;
+  let pixelSeed = ptHash(gid.x * 1973u + gid.y * 9277u + u32(u_pt.counts.y));
   let spp = i32(max(u_pt.frame.y, 1.0));
   let maxBounces = i32(max(u_pt.frame.z, 1.0));
   let rrBounce = i32(max(u_pt.frame.w, 1.0));
@@ -387,7 +409,8 @@ fn cs_trace(@builtin(global_invocation_id) gid: vec3<u32>) {
   var sumGuide = vec4<f32>(0.0);
   var sumAlbedo = vec3<f32>(0.0);
   for (var sIndex = 0; sIndex < spp; sIndex = sIndex + 1) {
-    let jitter = vec2<f32>(ptRand(&seed), ptRand(&seed));
+    let sampleIndex = u32(u_pt.frame.x) * u32(spp) + u32(sIndex);
+    let jitter = ptDraw2(sobol, sampleIndex, 0u, pixelSeed, &seed);
     let ndc = (vec2<f32>(f32(gid.x), f32(gid.y)) + jitter) / u_pt.config.xy * 2.0 - 1.0;
     let nearH = u_pt.invViewProj * vec4<f32>(ndc, u_pt.ray.w, 1.0);
     var ro = nearH.xyz / nearH.w;
@@ -477,10 +500,18 @@ fn cs_trace(@builtin(global_invocation_id) gid: vec3<u32>) {
       let emLum = ptLum(em);
       radiance = radiance + select(em, em * (u_pt.config.z / emLum), bounce > 0 && emLum > u_pt.config.z);
       let v = -rd;
-      if (m2.y > 0.0 && ptRand(&seed) < m2.y * (1.0 - metal)) {
+      let pair = 1u + 12u * u32(bounce);
+      var choice = vec2<f32>(0.0);
+      if (sobol) { choice = ptSobolPair(sampleIndex, pair, pixelSeed); }
+      var glass = vec2<f32>(0.0);
+      if (sobol && m2.y > 0.0) { glass = ptSobolPair(sampleIndex, pair + 2u, pixelSeed); }
+      if (m2.y > 0.0 && ptDraw(sobol, glass.x, &seed) < m2.y * (1.0 - metal)) {
         let eta = select(m2.z, 1.0 / m2.z, entering);
         var mn = ns;
-        if (rough > 0.05) { mn = ptGgxHalf(ns, rough * rough, ptRand(&seed), ptRand(&seed)); }
+        if (rough > 0.05) {
+          let u = ptDraw2(sobol, sampleIndex, pair + 1u, pixelSeed, &seed);
+          mn = ptGgxHalf(ns, rough * rough, u.x, u.y);
+        }
         let ci = clamp(dot(v, mn), 0.0, 1.0);
         let sin2 = eta * eta * (1.0 - ci * ci);
         var fr = 1.0;
@@ -490,7 +521,7 @@ fn cs_trace(@builtin(global_invocation_id) gid: vec3<u32>) {
           let rp = (ci - eta * ct) / (ci + eta * ct);
           fr = 0.5 * (rs * rs + rp * rp);
         }
-        if (ptRand(&seed) < fr) {
+        if (ptDraw(sobol, glass.y, &seed) < fr) {
           rd = reflect(-v, mn);
           ro = hitP + ng * 1e-3 * max(1.0, t * 0.001);
         } else {
@@ -505,8 +536,16 @@ fn cs_trace(@builtin(global_invocation_id) gid: vec3<u32>) {
         if (lightCount <= 8) { lightSamples = lightCount; lightWeight = 1.0; }
         for (var li = 0; li < lightSamples; li = li + 1) {
           var j = li;
-          if (lightCount > 8) { j = min(i32(ptRand(&seed) * f32(lightCount)), lightCount - 1); }
-          let ls = ptLight(j, offsetP, &seed);
+          if (lightCount > 8) {
+            var pick = 0.0;
+            if (sobol) { pick = ptSobolPair(sampleIndex, pair + 3u, pixelSeed).x; }
+            pick = ptDraw(sobol, pick, &seed);
+            j = min(i32(pick * f32(lightCount)), lightCount - 1);
+          }
+          // Only area lights take a position, so the other kinds draw nothing.
+          var lightU = vec2<f32>(0.5);
+          if (u_lights[j * ${L}].w > 2.5) { lightU = ptDraw2(sobol, sampleIndex, pair + 4u + u32(li), pixelSeed, &seed); }
+          let ls = ptLight(j, offsetP, lightU);
           if (dot(ls.radiance, ls.radiance) <= 0.0 || dot(ns, ls.l) <= 0.0 || dot(ng, ls.l) <= 0.0) { continue; }
           if (ls.shadowed) {
             var tMaxS = PT_INF;
@@ -525,8 +564,10 @@ fn cs_trace(@builtin(global_invocation_id) gid: vec3<u32>) {
         let diffW = ptLum(base) * (1.0 - metal) * (1.0 - specW);
         let pSpec = clamp(specW / max(specW + diffW, 1e-4), 0.1, 0.9);
         let a = rough * rough;
-        if (ptRand(&seed) < pSpec) {
-          let h = ptGgxHalf(ns, a, ptRand(&seed), ptRand(&seed));
+        let specular = ptDraw(sobol, choice.x, &seed) < pSpec;
+        let u = ptDraw2(sobol, sampleIndex, pair + 1u, pixelSeed, &seed);
+        if (specular) {
+          let h = ptGgxHalf(ns, a, u.x, u.y);
           let l = reflect(-v, h);
           let nl = dot(ns, l);
           if (nl <= 0.0 || dot(ng, l) <= 0.0) { break; }
@@ -535,7 +576,7 @@ fn cs_trace(@builtin(global_invocation_id) gid: vec3<u32>) {
           throughput = throughput * ptF(f0, vh) * ptG1(nv, a) * ptG1(nl, a) * vh / (nv * nh) / pSpec;
           rd = l;
         } else {
-          let l = ptCosine(ns, ptRand(&seed), ptRand(&seed));
+          let l = ptCosine(ns, u.x, u.y);
           if (dot(ng, l) <= 0.0) { break; }
           throughput = throughput * (vec3<f32>(1.0) - Fv) * (1.0 - metal) * base / (1.0 - pSpec);
           rd = l;
@@ -544,7 +585,7 @@ fn cs_trace(@builtin(global_invocation_id) gid: vec3<u32>) {
       }
       if (bounce + 1 >= rrBounce) {
         let survive = clamp(max(throughput.r, max(throughput.g, throughput.b)), 0.05, 0.95);
-        if (ptRand(&seed) > survive) { break; }
+        if (ptDraw(sobol, choice.y, &seed) > survive) { break; }
         throughput = throughput / survive;
       }
     }

@@ -10,6 +10,9 @@ import { HUSH_DENOISER_GLSL_TEMPLATE } from "./shaders/WebGpuPathTracer.glsl";
 
 export type PathTraceDenoiserMode = "hush" | "oidn" | "none";
 
+/** Where the scene path tracer takes its random numbers from; see {@link PathTracerOptions.sampler}. */
+export type PathTraceSampler = "random" | "sobol";
+
 export interface PathTracerOptions {
   /** Denoiser backend: `"hush"` (1-spp temporal motion-vector WGSL, default), `"oidn"`, or `"none"`. */
   readonly denoise?: PathTraceDenoiserMode;
@@ -23,6 +26,12 @@ export interface PathTracerOptions {
   readonly russianRouletteBounce?: number;
   /** Maximum clamped path radiance to suppress single-sample fireflies (default 12). */
   readonly radianceClamp?: number;
+  /**
+   * Sample sequence of the scene path tracer (`renderer.pathTrace`): `"random"` (a hash sequence, default) or
+   * `"sobol"` (prototype: Owen-scrambled Sobol points, meant to converge in fewer samples). The standalone
+   * `pathTraceWgsl` kernel always uses its own hash sequence.
+   */
+  readonly sampler?: PathTraceSampler;
 }
 
 export interface PathTraceTriangleMesh {
@@ -103,6 +112,7 @@ export interface PathTracerDescriptor {
   readonly progressive: boolean;
   readonly russianRouletteBounce: number;
   readonly radianceClamp: number;
+  readonly sampler: PathTraceSampler;
   readonly pathTraceWgsl: string;
   readonly hushDenoiserWgsl: string;
   readonly fallbackPass: PathTracerFallbackPassDescriptor;
@@ -1079,6 +1089,10 @@ export function createPathTracerConfig(options: PathTracerOptions = {}): PathTra
   if (denoise !== "hush" && denoise !== "oidn" && denoise !== "none") {
     throw new RangeError(`createPathTracerConfig: unknown denoise "${String(denoise)}". Expected hush | oidn | none.`);
   }
+  const sampler: PathTraceSampler = options.sampler ?? "random";
+  if (sampler !== "random" && sampler !== "sobol") {
+    throw new RangeError(`createPathTracerConfig: unknown sampler "${String(sampler)}". Expected random | sobol.`);
+  }
   const maxBounces = options.maxBounces ?? 6;
   const samplesPerFrame = options.samplesPerFrame ?? 1;
   const progressive = options.progressive ?? true;
@@ -1105,6 +1119,7 @@ export function createPathTracerConfig(options: PathTracerOptions = {}): PathTra
     progressive,
     russianRouletteBounce,
     radianceClamp,
+    sampler,
     pathTraceWgsl: WEBGPU_PATHTRACE_WGSL,
     hushDenoiserWgsl: HUSH_DENOISER_WGSL,
     fallbackPass: createPathTracerFallbackPass(1),

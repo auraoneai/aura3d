@@ -110,6 +110,7 @@ import {
   type PathTraceDenoiserMode,
   type PathTraceMaterial,
   type PathTraceRayHit,
+  type PathTraceSampler,
   type PathTraceTriangleMesh,
   type PathTracerDescriptor,
   type PathTracerOptions
@@ -306,6 +307,7 @@ export type {
   PathTraceDenoiserMode,
   PathTraceMaterial,
   PathTraceRayHit,
+  PathTraceSampler,
   PathTraceTriangleMesh,
   PathTracerDescriptor,
   PathTracerOptions,
@@ -769,7 +771,9 @@ export class AuraPathTraceBuilder extends AuraNodeBuilder<AuraGroupNode> impleme
  * (`scene().add(renderer.pathTrace({ maxBounces: 6 }))`); see {@link AuraPathTraceBuilder} for what is traced.
  * `denoise` picks the denoiser applied to the running mean: `"hush"` (default, edge-stopping a-trous on depth and
  * normal), `"oidn"` (the FFX / OIDN progressive beauty denoiser: fp16 compute on WebGPU with `shader-f16`, its
- * joint-bilateral fallback on WebGL2) or `"none"`. `descriptor`, `fallbackPostPass` and `buildBvh` remain available
+ * joint-bilateral fallback on WebGL2) or `"none"`. `sampler: "sobol"` (prototype) replaces the default `"random"` hash
+ * sequence with Owen-scrambled Sobol points, meant to reach a clean image in fewer samples; changing it restarts the
+ * accumulation. `descriptor`, `fallbackPostPass` and `buildBvh` remain available
  * for apps that drive the kernels themselves.
  *
  * @example
@@ -818,6 +822,7 @@ export function rendererPathTrace(options: AuraPathTraceBuilderOptions = {}): Au
     progressive: descriptor.progressive,
     russianRouletteBounce: descriptor.russianRouletteBounce,
     radianceClamp: descriptor.radianceClamp,
+    sampler: descriptor.sampler,
     ...(resolutionScale !== undefined ? { resolutionScale } : {}),
     maxSamples: Math.ceil(maxSamples),
     maxTriangles: Math.ceil(maxTriangles),

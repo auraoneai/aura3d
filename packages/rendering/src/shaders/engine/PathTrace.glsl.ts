@@ -1,6 +1,8 @@
 // GLSL ES sources for the engine path tracer (`packages/engine/src/agent-api/pathtrace/shaders.ts` and `runtime.ts`), kept
 // under a rendering `shaders/` directory (arch-gates glsl-location) and exposed through `@aura3d/rendering/engine-shaders`.
 
+import { PT_SOBOL_GLSL } from "../../pathtracing/sobolSampler";
+
 /** Builds the GLSL source; each argument is interpolated exactly as the caller's template did. */
 export const PT_FULLSCREEN_VERTEX_GLSL_TEMPLATE = (ptMarker: unknown): string => /* glsl */ `#version 300 es
 // ${ptMarker}
@@ -46,7 +48,7 @@ uniform vec4 u_ptHemiUp;
 uniform vec4 u_ptGradSky;
 uniform vec4 u_ptGradHorizon;
 uniform vec4 u_ptGradGround;
-uniform vec4 u_ptCounts;      // x instances, y seed
+uniform vec4 u_ptCounts;      // x instances, y seed, z sampler (0 random, 1 sobol)
 layout(location = 0) out vec4 outColor;
 layout(location = 1) out vec4 outGuide;
 layout(location = 2) out vec4 outAlbedo;
@@ -61,6 +63,21 @@ uint ptHash(uint x) {
   return x;
 }
 float ptRand(inout uint s) { s = ptHash(s + 0x9e3779b9u); return float(s >> 8u) * (1.0 / 16777216.0); }
+
+${PT_SOBOL_GLSL}
+
+// Sobol dimensions: pair 0 is the pixel jitter and bounce b owns the 12 pairs from 1 + 12 b:
+//   +0 lobe, roulette   +1 BSDF or rough-glass direction   +2 transmission, Fresnel   +3 light choice, unused
+//   +4..11 position on light 0..7
+// The random sampler takes the same numbers from ptRand in call order. Stochastic alpha always uses ptRand, because
+// its draw count depends on the traversal.
+float ptDraw(bool sobol, float u, inout uint seed) { return sobol ? u : ptRand(seed); }
+vec2 ptDraw2(bool sobol, uint sampleIndex, uint pair, uint pixelSeed, inout uint seed) {
+  if (sobol) return ptSobolPair(sampleIndex, pair, pixelSeed);
+  float u1 = ptRand(seed);
+  float u2 = ptRand(seed);
+  return vec2(u1, u2);
+}
 
 float ptBox(vec3 ro, vec3 inv, vec3 bmin, vec3 bmax, float tMax) {
   vec3 t0 = (bmin - ro) * inv;
@@ -277,8 +294,8 @@ vec3 ptBrdf(vec3 n, vec3 v, vec3 l, vec3 base, float metal, float rough) {
   return diff + spec;
 }
 
-// Radiance arriving at p from light j along l (unoccluded), and the shadow-ray length.
-vec3 ptLight(int j, vec3 p, out vec3 l, out float dist, out bool shadowed, inout uint seed) {
+// Radiance arriving at p from light j along l (unoccluded), and the shadow-ray length. u picks the point on an area light.
+vec3 ptLight(int j, vec3 p, vec2 u, out vec3 l, out float dist, out bool shadowed) {
   vec4 a = ptFetch(u_ptLights, j * ${lightVec4});
   vec4 b = ptFetch(u_ptLights, j * ${lightVec4} + 1);
   vec4 c = ptFetch(u_ptLights, j * ${lightVec4} + 2);
@@ -289,7 +306,7 @@ vec3 ptLight(int j, vec3 p, out vec3 l, out float dist, out bool shadowed, inout
   float kind = a.w;
   if (kind < 0.5) { l = -normalize(b.xyz); dist = PT_INF; return c.rgb; }
   if (kind > 2.5) {
-    vec3 s = a.xyz + e.xyz * (ptRand(seed) - 0.5) * d.z + f.xyz * (ptRand(seed) - 0.5) * d.w;
+    vec3 s = a.xyz + e.xyz * (u.x - 0.5) * d.z + f.xyz * (u.y - 0.5) * d.w;
     vec3 toS = s - p;
     float ds = length(toS);
     l = toS / max(ds, 1e-6);
@@ -313,6 +330,8 @@ vec3 ptLight(int j, vec3 p, out vec3 l, out float dist, out bool shadowed, inout
 void main() {
   ivec2 pixel = ivec2(gl_FragCoord.xy);
   uint seed = ptHash(uint(pixel.x) * 1973u + uint(pixel.y) * 9277u + uint(u_ptFrame.x) * 26699u + uint(u_ptCounts.y));
+  bool sobol = u_ptCounts.z > 0.5;
+  uint pixelSeed = ptHash(uint(pixel.x) * 1973u + uint(pixel.y) * 9277u + uint(u_ptCounts.y));
   int spp = int(max(u_ptFrame.y, 1.0));
   int maxBounces = int(max(u_ptFrame.z, 1.0));
   int rrBounce = int(max(u_ptFrame.w, 1.0));
@@ -322,7 +341,8 @@ void main() {
   vec3 sumAlbedo = vec3(0.0);
   for (int sIndex = 0; sIndex < 64; sIndex++) {
     if (sIndex >= spp) break;
-    vec2 jitter = vec2(ptRand(seed), ptRand(seed));
+    uint sampleIndex = uint(u_ptFrame.x) * uint(spp) + uint(sIndex);
+    vec2 jitter = ptDraw2(sobol, sampleIndex, 0u, pixelSeed, seed);
     vec2 ndc = (gl_FragCoord.xy - 0.5 + jitter) / u_ptConfig.xy * 2.0 - 1.0;
     vec4 nearH = u_ptInvViewProj * vec4(ndc, u_ptRay.w, 1.0);
     vec3 ro = nearH.xyz / nearH.w;
@@ -409,10 +429,17 @@ void main() {
       float emLum = ptLum(em);
       radiance += bounce > 0 && emLum > u_ptConfig.z ? em * (u_ptConfig.z / emLum) : em;
       vec3 v = -rd;
+      uint pair = 1u + 12u * uint(bounce);
+      vec2 choice = sobol ? ptSobolPair(sampleIndex, pair, pixelSeed) : vec2(0.0);
+      vec2 glass = sobol && m2.y > 0.0 ? ptSobolPair(sampleIndex, pair + 2u, pixelSeed) : vec2(0.0);
       // Dielectric transmission: Fresnel-weighted reflection or refraction through a GGX microfacet.
-      if (m2.y > 0.0 && ptRand(seed) < m2.y * (1.0 - metal)) {
+      if (m2.y > 0.0 && ptDraw(sobol, glass.x, seed) < m2.y * (1.0 - metal)) {
         float eta = entering ? 1.0 / m2.z : m2.z;
-        vec3 mn = rough > 0.05 ? ptGgxHalf(ns, rough * rough, ptRand(seed), ptRand(seed)) : ns;
+        vec3 mn = ns;
+        if (rough > 0.05) {
+          vec2 u = ptDraw2(sobol, sampleIndex, pair + 1u, pixelSeed, seed);
+          mn = ptGgxHalf(ns, rough * rough, u.x, u.y);
+        }
         float ci = clamp(dot(v, mn), 0.0, 1.0);
         float sin2 = eta * eta * (1.0 - ci * ci);
         float fr = 1.0;
@@ -422,7 +449,7 @@ void main() {
           float rp = (ci - eta * ct) / (ci + eta * ct);
           fr = 0.5 * (rs * rs + rp * rp);
         }
-        if (ptRand(seed) < fr) {
+        if (ptDraw(sobol, glass.y, seed) < fr) {
           rd = reflect(-v, mn);
           ro = hitP + ng * 1e-3 * max(1.0, t * 0.001);
         } else {
@@ -437,9 +464,17 @@ void main() {
         float lightWeight = lightCount <= 8 ? 1.0 : float(lightCount);
         for (int li = 0; li < 8; li++) {
           if (li >= lightSamples) break;
-          int j = lightCount <= 8 ? li : min(int(ptRand(seed) * float(lightCount)), lightCount - 1);
+          int j = li;
+          if (lightCount > 8) {
+            float pick = sobol ? ptSobolPair(sampleIndex, pair + 3u, pixelSeed).x : 0.0;
+            pick = ptDraw(sobol, pick, seed);
+            j = min(int(pick * float(lightCount)), lightCount - 1);
+          }
+          // Only area lights take a position, so the other kinds draw nothing.
+          vec2 lightU = vec2(0.5);
+          if (ptFetch(u_ptLights, j * ${lightVec4}).w > 2.5) lightU = ptDraw2(sobol, sampleIndex, pair + 4u + uint(li), pixelSeed, seed);
           vec3 l; float dist; bool shadowed;
-          vec3 incoming = ptLight(j, offsetP, l, dist, shadowed, seed);
+          vec3 incoming = ptLight(j, offsetP, lightU, l, dist, shadowed);
           if (dot(incoming, incoming) <= 0.0 || dot(ns, l) <= 0.0 || dot(ng, l) <= 0.0) continue;
           if (shadowed) {
             int si; int st; vec2 sb;
@@ -457,8 +492,10 @@ void main() {
         float diffW = ptLum(base) * (1.0 - metal) * (1.0 - specW);
         float pSpec = clamp(specW / max(specW + diffW, 1e-4), 0.1, 0.9);
         float a = rough * rough;
-        if (ptRand(seed) < pSpec) {
-          vec3 h = ptGgxHalf(ns, a, ptRand(seed), ptRand(seed));
+        bool specular = ptDraw(sobol, choice.x, seed) < pSpec;
+        vec2 u = ptDraw2(sobol, sampleIndex, pair + 1u, pixelSeed, seed);
+        if (specular) {
+          vec3 h = ptGgxHalf(ns, a, u.x, u.y);
           vec3 l = reflect(-v, h);
           float nl = dot(ns, l);
           if (nl <= 0.0 || dot(ng, l) <= 0.0) break;
@@ -467,7 +504,7 @@ void main() {
           throughput *= ptF(f0, vh) * ptG1(nv, a) * ptG1(nl, a) * vh / (nv * nh) / pSpec;
           rd = l;
         } else {
-          vec3 l = ptCosine(ns, ptRand(seed), ptRand(seed));
+          vec3 l = ptCosine(ns, u.x, u.y);
           if (dot(ng, l) <= 0.0) break;
           throughput *= (1.0 - Fv) * (1.0 - metal) * base / (1.0 - pSpec);
           rd = l;
@@ -476,7 +513,7 @@ void main() {
       }
       if (bounce + 1 >= rrBounce) {
         float survive = clamp(max(throughput.r, max(throughput.g, throughput.b)), 0.05, 0.95);
-        if (ptRand(seed) > survive) break;
+        if (ptDraw(sobol, choice.y, seed) > survive) break;
         throughput /= survive;
       }
     }

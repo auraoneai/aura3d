@@ -3,6 +3,7 @@
  * and `renderer.pathTrace(...).stats()` reads it, so a handle created before the app still sees the running tracer.
  * Kept tiny and dependency-free: the builder lives on the public surface, the tracer loads on demand.
  */
+import type { PathTraceSampler } from "@aura3d/rendering";
 import type { ScenePathTraceStats } from "./runtime.js";
 
 export type { ScenePathTraceStats } from "./runtime.js";
@@ -38,6 +39,7 @@ export interface AuraPathTraceNodeSpec {
   readonly progressive: boolean;
   readonly russianRouletteBounce: number;
   readonly radianceClamp: number;
+  readonly sampler: PathTraceSampler;
   /** Explicit trace resolution scale; absent = the quality tier's default. */
   readonly resolutionScale?: number;
   readonly maxSamples: number;

@@ -10,3 +10,5 @@ export {
   PT_TRACE_FRAGMENT_GLSL_TEMPLATE,
   ptDenoiseMarkerGlsl
 } from "./PathTrace.glsl";
+/** WGSL Sobol sampler of the engine's WebGPU trace kernel (the GLSL one is already inside the WebGL2 template). */
+export { PT_SOBOL_WGSL } from "../../pathtracing/sobolSampler";
