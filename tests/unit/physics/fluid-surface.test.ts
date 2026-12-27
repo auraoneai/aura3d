@@ -255,6 +255,29 @@ describe("physics.fluidSurface", () => {
     }
   });
 
+  it("settles 1,024 particles into a smooth body with default options", () => {
+    for (const [center, counts] of [[[-0.4, 1, 0], [8, 16, 8]], [[0, 1, 0], [16, 8, 8]]] as const) {
+      const water = physics.fluidSurface();
+      expect(water.emitBlock(center, counts)).toBe(1024);
+      for (let i = 0; i < 150; i++) water.step(1 / 60);
+      const { solver, driver: { field } } = water;
+      // Half a second of the settled liquid, so a lucky frame cannot pass.
+      for (let i = 0; i < 3; i++) {
+        for (let k = 0; k < 10; k++) water.step(1 / 60);
+        water.driver.remesh();
+        expect(field.anisotropicCount + field.isotropicCount).toBe(1024);
+        expect(field.anisotropicCount / 1024, `block ${counts.join("x")}, sample ${i}`).toBeGreaterThan(0.93);
+      }
+      let top = 0;
+      for (let i = 0; i < solver.count; i++) top += solver.positions[i * 3 + 1]! / solver.count;
+      // Mean particle height is half the depth: the body is deeper than one kernel radius.
+      expect(2 * (top - solver.bounds.min[1])).toBeGreaterThan(solver.smoothingRadius);
+    }
+    // The point renderer keeps the solver's own, larger container.
+    const points = physics.particleFluids().solver;
+    expect([points.bounds, points.smoothingRadius]).toEqual([{ min: [-4, 0, -4], max: [4, 6, 4] }, 0.36]);
+  }, 120_000);
+
   it("rejects a bad update rate", () => {
     expect(() => physics.fluidSurface({ maxUpdatesPerSecond: 0 })).toThrow(RangeError);
   });

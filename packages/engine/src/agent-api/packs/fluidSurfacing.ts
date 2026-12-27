@@ -56,14 +56,21 @@ import type {
 /** Options for `physics.fluidSurface`. */
 export interface PhysicsFluidSurfaceOptions extends AuraSimDriveOptions {
   readonly maxParticles?: number;
-  /** Container walls in the node's local space. The surface grid is fixed to them, so tight bounds give finer detail. */
+  /**
+   * Container walls in the node's local space (default 2 x 2 x 2 units, from `[-1, 0, -1]` to `[1, 2, 1]`). The surface grid
+   * is fixed to them, so tight bounds give finer detail.
+   */
   readonly bounds?: PbfBounds;
   readonly viscosity?: number;
-  /** Interaction radius of the solver. The surface has its own (`surface.smoothingRadius`). */
+  /**
+   * Interaction radius of the solver (default `0.22`, sized for 1,024 particles in the default bounds). `emitBlock` spaces
+   * particles 0.55 times this apart. Scale it with `bounds`: a settled layer thinner than the radius has too few neighbours
+   * per particle for a smooth surface. The surface has its own radius (`surface.smoothingRadius`).
+   */
   readonly smoothingRadius?: number;
   readonly restDensity?: number;
   readonly gravity?: AuraVec3;
-  /** Surface reconstruction settings. `smoothingRadius` defaults to twice the default `emitBlock` spacing. */
+  /** Surface reconstruction settings. `smoothingRadius` defaults to twice the default `emitBlock` spacing, `resolution` to `32`. */
   readonly surface?: ParticleSurfaceOptions;
   /** Most mesh rebuilds per second of app time (default `30`). The solver still steps every frame. */
   readonly maxUpdatesPerSecond?: number;
@@ -76,6 +83,13 @@ export interface PhysicsFluidSurfaceOptions extends AuraSimDriveOptions {
   readonly position?: AuraVec3;
 }
 
+/**
+ * Default container, solver radius and grid. The solver's own defaults (8 x 6 x 8 units, radius 0.36) suit loose points: there
+ * 1,024 particles settle into a layer one particle deep, which has no smooth surface. Here they settle about 0.3 units deep.
+ */
+const DEFAULT_BOUNDS: PbfBounds = { min: [-1, 0, -1], max: [1, 2, 1] };
+const DEFAULT_SMOOTHING_RADIUS = 0.22;
+const DEFAULT_RESOLUTION = 32;
 /** `PbfFluidSolver.emitBlock` spacing in units of its smoothing radius. */
 const PBF_SPACING = 0.55;
 /** A surface is rebuilt only when a particle moved this far, in grid cells, since the last rebuild. */
@@ -306,13 +320,14 @@ export class AuraFluidSurfaceNodeBuilder extends AuraNodeBuilder<AuraPrimitiveNo
  * Mounted in `createAuraApp`, the solver steps every frame (`autoStep`) and the mesh is rebuilt at most
  * `maxUpdatesPerSecond` times a second. Particles collide with every non-sensor collider of the app's physics world
  * (`coupling`). Simulation and meshing run on the CPU on both backends, so this is for small scenes: the default is 1,024
- * particles on a 48-cell grid. Features thinner than about one grid cell (longest side of `bounds` / `resolution`) are lost;
+ * particles in a 2 x 2 x 2 container on a 32-cell grid. Give a larger container more particles or a larger
+ * `smoothingRadius`, or the liquid settles too thin to be smooth. Features thinner than about one grid cell (longest side of `bounds` / `resolution`) are lost;
  * shrink `bounds` or raise `surface.resolution` (at cubic cost) for finer detail.
  *
  * @example
  * ```ts
- * const water = physics.fluidSurface({ bounds: { min: [-1, 0, -1], max: [1, 2, 1] }, smoothingRadius: 0.2 });
- * water.emitBlock([-0.5, 0.8, 0], [8, 12, 10]);
+ * const water = physics.fluidSurface();
+ * water.emitBlock([-0.4, 1, 0], [8, 16, 8]);
  * const world = scene().add(water).add(physics.whitewater({ source: water }));
  * ```
  */
@@ -322,14 +337,15 @@ export function physicsFluidSurface(options: PhysicsFluidSurfaceOptions = {}): A
   const solver = new PbfFluidSolver({
     mode: "liquid",
     maxParticles: options.maxParticles,
-    bounds: options.bounds,
+    bounds: options.bounds ?? DEFAULT_BOUNDS,
     viscosity: options.viscosity,
-    smoothingRadius: options.smoothingRadius,
+    smoothingRadius: options.smoothingRadius ?? DEFAULT_SMOOTHING_RADIUS,
     restDensity: options.restDensity,
     gravity: options.gravity
   });
   const field = new ParticleSurfaceField(solver.bounds, {
     ...options.surface,
+    resolution: options.surface?.resolution ?? DEFAULT_RESOLUTION,
     smoothingRadius: options.surface?.smoothingRadius ?? 2 * PBF_SPACING * solver.smoothingRadius
   });
   const driver = new FluidSurfaceDriver(solver, field, 1 / updates, options);
