@@ -2,10 +2,21 @@ import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error - untyped .mjs tool module
-import { DEFAULT_ROUTES, buildSummary, checkExpectations, comparePixels, gpuFlags, parseArgs, rmsError, samplerVerdict, selectCases, softwareRendererReason } from "../../../tools/real-gpu/verify-features.mjs";
+import { caseSettled, DEFAULT_ROUTES, buildSummary, checkExpectations, comparePixels, gpuFlags, parseArgs, rmsError, samplerVerdict, selectCases, softwareRendererReason } from "../../../tools/real-gpu/verify-features.mjs";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const METAL = "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)";
+
+describe("caseSettled", () => {
+  it("waits for a scripted case to finish, not only for the engine's first frame", () => {
+    expect(caseSettled({ ready: "true", done: false })).toBeNull();
+    expect(caseSettled({ ready: "true", done: true })).toBe("true");
+    expect(caseSettled({ ready: "true", done: null })).toBe("true"); // a live case without a script
+    expect(caseSettled({ ready: "error", done: false })).toBe("error");
+    expect(caseSettled({ ready: null, done: null })).toBeNull();
+    expect(caseSettled(null)).toBeNull();
+  });
+});
 
 describe("verify-features arguments", () => {
   it("reads every option, repeats --chrome-flag and takes Chrome from the environment", () => {

@@ -229,11 +229,20 @@ async function evaluate(tab, expression, awaitPromise = false, timeoutMs = 60_00
   finally { clearTimeout(timer); }
 }
 
+/**
+ * Whether a page can be read. The engine marks the page ready at its first complete frame, long before a scripted case
+ * ends, so a case whose `__diag()` has a `done` field is finished only when that is true.
+ */
+export function caseSettled(state) {
+  if (state?.ready === "error") return "error";
+  return state?.ready === "true" && state.done !== false ? "true" : null;
+}
+
 async function waitForReady(tab, timeoutMs) {
   const until = Date.now() + timeoutMs;
   for (;;) {
-    const state = await evaluate(tab, "document.body?.dataset?.aura3dReady ?? null").catch(() => null);
-    if (state === "true" || state === "error") return state;
+    const state = caseSettled(await evaluate(tab, "({ ready: document.body?.dataset?.aura3dReady ?? null, done: window.__diag?.()?.done ?? null })").catch(() => null));
+    if (state) return state;
     if (Date.now() > until) return "timeout";
     await sleep(500);
   }
