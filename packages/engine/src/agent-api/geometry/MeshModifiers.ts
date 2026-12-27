@@ -10,7 +10,7 @@ export interface AuraMeshModifierDiagnostic {
    * What happened. `"target-unreachable"` and `"operation-limit"` mean the modifier stopped before reaching
    * what was asked for; the other codes record a change made to the data.
    */
-  readonly code: "attributes-interpolated" | "attributes-packed" | "normals-recomputed" | "normals-approximated" | "indices-rebuilt" | "bounds-recomputed" | "topology-reduced" | "topology-subdivided" | "vertices-split" | "shape-deformed" | "target-unreachable" | "operation-limit";
+  readonly code: "attributes-interpolated" | "attributes-packed" | "normals-recomputed" | "normals-approximated" | "indices-rebuilt" | "bounds-recomputed" | "topology-reduced" | "topology-subdivided" | "vertices-split" | "shape-deformed" | "edges-beveled" | "target-unreachable" | "operation-limit";
   /** A sentence describing the change, for logs. */
   readonly message: string;
 }

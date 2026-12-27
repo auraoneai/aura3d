@@ -38,6 +38,8 @@ export type {
   AuraMeshSimplifyOptions,
   AuraMeshTessellateOptions
 } from "../agent-api/geometry/MeshModifiers.js";
+export { bevelAuraMesh } from "../agent-api/geometry/MeshBevel.js";
+export type { AuraMeshBevelOptions } from "../agent-api/geometry/MeshBevel.js";
 export { buildUVAtlas } from "../agent-api/geometry/UVAtlas.js";
 export type {
   UVAtlasChart,
