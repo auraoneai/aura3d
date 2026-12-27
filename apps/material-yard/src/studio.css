@@ -1,0 +1,52 @@
+:root{color-scheme:dark;--surface:#11171a;--raised:#172024;--line:#2a363a;--ink:#f6f8f4;--ink-2:#c3ced1;--accent:#e6b85a;--accent-ink:#241a05;font-family:"Aeonik Pro",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);background:var(--surface);font-synthesis:none}
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;display:grid;grid-template-rows:auto 1fr}
+a{color:inherit}
+header{height:60px;padding:0 clamp(16px,3.5vw,64px);display:flex;align-items:center;justify-content:space-between;background:var(--surface);border-bottom:1px solid var(--line)}
+header a{text-decoration:none;font-size:14px}
+header nav{display:flex;align-items:center;gap:12px;color:var(--ink-2)}
+.brand{display:flex}
+main{display:grid;min-height:0}
+.view{position:relative;overflow:hidden;min-height:480px;background:#8d7a68}
+#viewport,.poster{position:absolute;inset:0;display:block;width:100%;height:100%}
+#viewport{touch-action:none;cursor:crosshair;-webkit-user-select:none;user-select:none}
+.poster{object-fit:cover;pointer-events:none}
+body[data-scene-ready] .poster{display:none}
+.title{position:absolute;top:clamp(16px,3vw,36px);left:clamp(16px,3vw,44px);max-width:min(420px,52vw);pointer-events:none;text-shadow:0 1px 14px #1a120a99}
+h1{margin:0;font-size:clamp(28px,3.6vw,48px);line-height:1.05;font-weight:700;letter-spacing:-.02em}
+.title p{margin:8px 0 0;font-size:15px;line-height:1.45}
+aside{position:absolute;right:clamp(12px,2.4vw,32px);bottom:clamp(12px,2.4vw,32px);width:640px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;padding:14px 16px;background:#11171ae6;border:1px solid var(--line);border-radius:8px}
+h2{margin:0;font-size:18px;line-height:1.2;font-weight:500}
+.where{grid-row:span 2}
+.where p,#status{margin:4px 0 0;font-size:13px;line-height:1.4;color:var(--ink-2)}
+.where p{min-height:4.2em}
+#status{margin:0;min-height:1.4em}
+.actions{display:grid;grid-template-columns:repeat(4,auto);gap:8px}
+button{min-height:44px;padding:0 10px;font:500 14px/1.2 "Aeonik Pro",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);background:var(--raised);border:1px solid var(--line);border-radius:6px;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none;transition:border-color .12s ease-out}
+button:hover:not(:disabled){border-color:var(--accent)}
+button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+#pour{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+#pour[aria-pressed=true]{background:#f4d28a;color:var(--accent-ink)}
+button:disabled{opacity:.55;cursor:default}
+button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#hint{position:absolute;left:clamp(12px,3vw,44px);bottom:clamp(12px,2.4vw,32px);display:flex;flex-wrap:wrap;gap:6px 16px;max-width:calc(100% - 640px - 9vw);margin:0;padding:10px 14px;font-size:13px;line-height:1.5;background:#11171ae6;border:1px solid var(--line);border-radius:8px;pointer-events:none}
+kbd{display:inline-block;min-width:22px;margin-right:3px;padding:1px 5px;text-align:center;font:400 12px/1.5 "TT Commons Pro Mono","SF Mono",Menlo,ui-monospace,monospace;border:1px solid #4a585d;border-radius:4px;background:var(--raised)}
+html[data-chrome=hidden] :is(header,aside,.title,#hint){display:none}
+html[data-chrome=hidden] body{grid-template-rows:1fr}
+@media (hover:none) and (pointer:coarse){.keys{display:none}}
+@media (max-width:1180px){#hint{left:auto;right:clamp(12px,2.4vw,32px);top:clamp(16px,3vw,36px);bottom:auto;max-width:40vw}}
+@media (max-width:860px){
+  header{height:48px}
+  .title{max-width:calc(100% - 32px)}
+  .title p{font-size:14px}
+  aside{left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));width:auto;grid-template-columns:minmax(0,1fr);gap:8px;padding:12px}
+  .where{grid-row:auto;display:flex;align-items:baseline;gap:10px}
+  .where p{margin:0;min-height:0;font-size:13px}
+  h2{font-size:16px;white-space:nowrap}
+  #status{display:none}
+  .actions{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  button{padding:0 4px;font-size:13px}
+  #hint{bottom:auto;top:112px;right:auto;max-width:calc(100% - 32px);left:16px;padding:6px 10px}
+}
+@media (max-width:460px){.actions{grid-template-columns:1fr 1fr}}
+@media (prefers-reduced-motion:reduce){button{transition:none}}

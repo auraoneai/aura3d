@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#11171a">
+<title>Material Yard: Sand, Snow, Mud and Water | Aura3D</title>
+    <meta name="description" content="Drive a small dozer through beds of dry sand, wet sand, snow and mud, then pour water into a tank with spray and foam, all simulated live in your browser." />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <link rel="canonical" href="https://auraone.ai/aura3d/apps/material-yard/" />
+    <meta property="og:site_name" content="Aura3D" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Material Yard: Sand, Snow, Mud and Water | Aura3D" />
+    <meta property="og:description" content="Drive a small dozer through beds of dry sand, wet sand, snow and mud, then pour water into a tank with spray and foam, all simulated live in your browser." />
+    <meta property="og:url" content="https://auraone.ai/aura3d/apps/material-yard/" />
+
+    <meta property="og:image" content="https://auraone.ai/aura3d/previews/social/examples/material-yard.jpg" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta property="og:image:type" content="image/jpeg" /><meta property="og:image:alt" content="Material Yard in Aura3D, showing a yellow dozer cutting tracks through beds of sand, snow and mud beside a water tank." /><meta name="twitter:image" content="https://auraone.ai/aura3d/previews/social/examples/material-yard.jpg" /><meta name="twitter:image:alt" content="Material Yard in Aura3D, showing a yellow dozer cutting tracks through beds of sand, snow and mud beside a water tank." /><meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Material Yard: Sand, Snow, Mud and Water | Aura3D" />
+    <meta name="twitter:description" content="Drive a small dozer through beds of dry sand, wet sand, snow and mud, then pour water into a tank with spray and foam, all simulated live in your browser." />
+
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","@id":"https://auraone.ai/aura3d/apps/material-yard/#app","name":"Material Yard","url":"https://auraone.ai/aura3d/apps/material-yard/","applicationCategory":"MultimediaApplication","operatingSystem":"Web","inLanguage":"en","isAccessibleForFree":true,"publisher":{"@type":"Organization","@id":"https://auraone.ai/aura3d/#organization","name":"Aura3D","url":"https://auraone.ai/aura3d/","parentOrganization":{"@type":"Organization","@id":"https://auraone.ai/#organization","name":"AuraOne, Inc.","url":"https://auraone.ai","sameAs":["https://auraone.ai","https://www.wikidata.org/wiki/Q140935081"]},"sameAs":["https://github.com/auraoneai/aura3d","https://www.npmjs.com/package/@aura3d/engine"]},"description":"Drive a small dozer through beds of dry sand, wet sand, snow and mud, then pour water into a tank with spray and foam, all simulated live in your browser.","image":"https://auraone.ai/aura3d/previews/social/examples/material-yard.jpg","softwareVersion":"6.6.2"}</script>
+
+<link rel="icon" href="/favicon.svg?v=2e3f768c44d3"><link rel="stylesheet" href="/fonts/local.css?v=678426714795">
+  <link rel="stylesheet" href="./src/studio.css">
+</head><body>
+<header><nav aria-label="Main navigation"><a class="brand" href="/"><img src="/store-assets/brand/aura3d-logo-light.svg?v=cf63f4f94782" alt="Aura3D" width="96" height="24"></a><span>/</span><a href="/docs/#examples">Examples</a></nav><a href="./stage.ts.txt">Scene source ↗</a></header>
+<main>
+<section class="view" aria-label="Interactive material yard">
+<canvas id="viewport" aria-label="A yard with beds of sand, wet sand, snow and mud, a small dozer and a water tank" aria-describedby="hint"></canvas>
+<img class="poster" src="/previews/showcase-index/material-yard.webp" width="1280" height="800" alt="A yellow dozer in a yard with beds of sand, snow and mud" fetchpriority="high" decoding="async">
+<div class="title"><h1>Material Yard</h1><p>Drive the dozer through sand, snow and mud. Pour water into the tank.</p></div>
+<p id="hint"><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows to drive</span><span class="point">Hold on the yard to drive there</span><span class="keys"><kbd>E</kbd> blade</span><span class="keys"><kbd>Space</kbd> pour</span><span class="keys"><kbd>R</kbd> reset</span></p>
+<aside aria-label="Yard controls">
+<div class="where"><h2 id="place">Yard</h2><p id="note">Drive into a bed with the blade down.</p></div>
+<div class="actions"><button id="pour" type="button" aria-pressed="false" disabled>Hold to pour</button><button id="blade" type="button" aria-pressed="false" disabled><span>Raise blade</span></button><button id="demo" type="button" aria-pressed="false" disabled>Watch demo</button><button id="reset" type="button" disabled>Reset yard</button></div>
+<p id="status" role="status">Filling the beds…</p>
+</aside>
+</section>
+</main><script type="module" src="./src/main.ts"></script></body></html>
