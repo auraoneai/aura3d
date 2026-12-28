@@ -81,7 +81,7 @@ export interface VenueRuntimeApp {
   readonly lighting?: { setEnvironment?(texture: AuraAssetRef<"texture">, opts?: { intensity?: number; background?: boolean; rotationDeg?: number; crossfadeSeconds?: number }): void };
   readonly atmosphere?: {
     setFog?(spec: Record<string, unknown> | null, opts?: { transitionSeconds?: number; overrideSceneFog?: boolean }): void;
-    setSky?(spec: Record<string, unknown>, opts?: { transitionSeconds?: number; captureEnvironment?: boolean }): void;
+    setSky?(spec: Record<string, unknown> | null, opts?: { transitionSeconds?: number; captureEnvironment?: boolean }): void;
   };
   readonly post?: { setEffect?(name: string, patch: Record<string, number | string | boolean | number[]>): void; setEffectEnabled?(name: string, enabled: boolean): void };
   setOutput?(output: Record<string, unknown>): void;
@@ -139,7 +139,9 @@ export function applyVenueRuntime(app: VenueRuntimeApp, plan: VenueRuntimePlan, 
     if (plan.skyGradient) {
       call(() => app.atmosphere?.setSky?.({ model: "gradient", style: "stylized", ...plan.skyGradient }, { transitionSeconds: 0.35, captureEnvironment: false }));
     } else {
-      call(() => app.atmosphere?.setSky?.({ model: "hdri", texture, intensity: plan.environment.intensity }, { transitionSeconds: 0.35, captureEnvironment: false }));
+      // The environment above already draws this venue's HDRI as the background. An "hdri" sky set on a running app is not
+      // supported: the engine revokes the renderer and the court freezes.
+      call(() => app.atmosphere?.setSky?.(null));
     }
     call(() => app.atmosphere?.setFog?.(plan.fog ? { color: plan.fog.color, density: plan.fog.density, near: plan.fog.near, far: plan.fog.far } : null, { overrideSceneFog: true }));
   }

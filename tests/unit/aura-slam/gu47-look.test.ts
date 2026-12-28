@@ -225,6 +225,16 @@ describe("GU47 TT-E2 / TT-P1: the runtime venue plan", () => {
     expect(log.filter((l) => l.startsWith("post ")).length).toBeGreaterThanOrEqual(3);
   });
 
+  it("a venue change only sets skies the engine can swap on a running app", () => {
+    // Any other model (an "hdri" sky) makes the engine revoke the renderer: the score ran on while the court stayed frozen.
+    for (const venue of VENUE_LOOK_ORDER) {
+      const skies: (Record<string, unknown> | null)[] = [];
+      applyVenueRuntime({ nodes: {}, atmosphere: { setSky: (spec) => { skies.push(spec); } } }, venueRuntimePlan(VENUE_LOOKS[venue]));
+      expect(skies, venue).toHaveLength(1);
+      expect([undefined, "gradient"], venue).toContain(skies[0]?.model);
+    }
+  });
+
   it("a build without the runtime surfaces degrades to no-ops (no throw)", () => {
     expect(() => applyVenueRuntime({ nodes: {} }, venueRuntimePlan(VENUE_LOOKS.beach))).not.toThrow();
   });
