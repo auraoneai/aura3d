@@ -495,7 +495,11 @@ function mountWave2LastTrainFeatures(app: AuraApp): () => void {
   let acousticsClock = 0;
   let snowClock = 0;
 
+  // Day and night replace the scene in place, and the watcher below notices up to 500 ms later. Until then the handles
+  // above belong to retired nodes and throw.
+  const mountedScene = app.scene;
   const stopFrame = app.onFrame(({ dt }) => {
+    if (app.scene !== mountedScene) return;
     const safeDt = Math.min(Math.max(dt, 0), 0.05);
     const tram = app.nodes.get("tram-body") ?? app.nodes.get("tram-livery");
     const ax = tram ? tram.position[0] : (stationList[0]?.position?.[0] ?? 0);

@@ -722,7 +722,11 @@ function mountWave2SaltwindUpgrades(app: AuraApp): () => void {
   let lastTrailRevision = -1;
   let acousticsClock = 0;
 
+  // The next route replaces the scene in place, and the watcher below notices up to 500 ms later. Until then the handles
+  // above belong to retired nodes and throw.
+  const mountedScene = app.scene;
   const stopFrame = app.onFrame(({ dt }) => {
+    if (app.scene !== mountedScene) return;
     const safeDt = Math.min(Math.max(dt, 0), 0.05);
     const carBody = app.nodes.get("car-body");
     for (const id of LEGACY_CAR_IDS) {
