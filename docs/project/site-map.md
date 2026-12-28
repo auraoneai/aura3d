@@ -1,8 +1,8 @@
 # Site Map
 
-Version: 6.6.2
+Version: 6.7.0
 
-Current release: Aura3D 6.6.2.
+Current release: Aura3D 6.7.0.
 
 Date: 2026-10-15
 Status: Aura3D 6.0.0 site map

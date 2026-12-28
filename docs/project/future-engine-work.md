@@ -1,6 +1,6 @@
 # Future engine work
 
-What is still open in the engine after 6.6.2 (2026-12-25), with the results measured for 6.7.0. Finished items and their history are in
+What is still open in the engine after 6.7.0 (2026-12-28). Finished items and their history are in
 [`docs/archive/project/engine-work-5.2-to-6.5.1.md`](../archive/project/engine-work-5.2-to-6.5.1.md).
 
 Rule for turning a feature on in a game: it draws without errors on a real GPU, the look matches, and the frame rate is at

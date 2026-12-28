@@ -1,10 +1,12 @@
 # Changelog
 
-Version: 6.6.2
+Version: 6.7.0
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
 
-## Unreleased
+## 6.7.0 (2026-12-28)
+
+A feature release: material simulation that meets moving objects, liquid surfaces, a safety check for finished films, and a lower-noise path-tracing option. Some defaults behave differently. Upgrade notes: [Upgrading to 6.7.0](docs/migration/6.1.md#upgrading-to-670).
 
 - **Film checks:** `aura3d film qa <video|frames>` finds unsafe flashing, black, dark and frozen spans, one-frame pops and bad loop points. `aura3d render take` now runs it on the film it encodes and reports failure on unsafe flashing (the file is kept). The check needs `ffprobe` beside `ffmpeg`, and the command also reports failure when it cannot run; `--no-qa` skips it. The Animation Studio flash gate also catches flashing in part of the frame, so a video that passed before can fail.
 - **Sand, snow and mud:** `physics.mpm` resolves sphere, box and capsule colliders inside the solver with friction, so material reacts differently to them than before. New `"wet-sand"` material, several materials in one simulation, and `substeps: "auto"`, which runs in slow motion instead of becoming unstable when a budget caps it.
