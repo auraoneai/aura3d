@@ -1,0 +1,2054 @@
+{
+  "schema": "aura3d.gpu-verify-summary/1",
+  "statusDate": "2026-12-27",
+  "capturedOn": {
+    "m4": {
+      "machine": "Apple M4, 10 cores, 22 GB (virtualised Mac)",
+      "browser": "Google Chrome 159.0.8154.113, headless, ANGLE Metal",
+      "webglRenderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple Paravirtual device, Unspecified Version)",
+      "backends": [
+        "webgl2",
+        "webgpu"
+      ]
+    },
+    "l40s": {
+      "machine": "NVIDIA L40S, Xeon Platinum 8452Y, Linux 6.8",
+      "browser": "Chromium 150.0.7871.181, headless, ANGLE Vulkan",
+      "webglRenderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L40S (0x000026B9)), NVIDIA)",
+      "backends": [
+        "webgl2",
+        "webgpu"
+      ]
+    }
+  },
+  "passedMeans": "automatic checks passed: ready, requested backend active, no errors, every rule of the case held",
+  "note": "Captured from source builds before the 6.7.0 release, not from the published package. The M4 feature and regression lanes ran at bef1cceca8. The L40S lanes and the M4 sampler lane ran earlier the same day, before the reflection filter (de0f2d1b51) and the substep time bound (bef1cceca8). No Windows, phone or headset runs.",
+  "imageReview": "M4 images were opened and reviewed. On the L40S, headless Chromium screenshots of any WebGPU canvas were black, also for a plain WebGPU clear without Aura3D, so its WebGPU results rest on measurements and on engine readback in 4 cases.",
+  "lanes": {
+    "m4/physics-features": {
+      "cases": 16,
+      "passed": 16
+    },
+    "m4/pathtrace-sampler": {
+      "cases": 42,
+      "passed": 42,
+      "note": "In the first run 7 glossy-product WebGL2 cases failed because the capture script rejected a late reset. All 14 glossy cases were rerun and passed after the script was fixed."
+    },
+    "m4/existing-cases": {
+      "cases": 101,
+      "passed": 101,
+      "note": "physics-fx, instances-pathtrace and reflection cases, as a regression check"
+    },
+    "l40s/physics-features": {
+      "cases": 16,
+      "passed": 16
+    },
+    "l40s/pathtrace-sampler": {
+      "cases": 42,
+      "passed": 42
+    }
+  },
+  "total": {
+    "cases": 217,
+    "passed": 217
+  },
+  "notPassed": {
+    "failed": [],
+    "awaitingRecapture": []
+  },
+  "measurements": [
+    {
+      "case": "mpm-wheel_webgl2",
+      "machine": "m4",
+      "colliders": "on",
+      "requestedParticles": 6000,
+      "emittedParticles": 6000,
+      "particlesNow": 6000,
+      "acceptanceCase": false,
+      "note": "WebGL2 runs the CPU solver, capped at 8,192 particles; this is not the 50,000 particle acceptance run.",
+      "drivenSeconds": 10,
+      "insideToleranceMetres": 0.005,
+      "checks": 20,
+      "everyCheckReadItsOwnStep": true,
+      "inside": {
+        "last": {
+          "beyondTolerance": 0,
+          "beyondSurface": 0,
+          "deepestMetres": 0
+        },
+        "worst": 0,
+        "perCheck": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "deepestMetres": 0
+      },
+      "substeps": {
+        "min": 2,
+        "max": 2
+      },
+      "frameTime": {
+        "frameIntervalMs": {
+          "median": 16.7,
+          "p95": 33.3,
+          "samples": 560
+        },
+        "stepAndSubmitMs": {
+          "median": 11.6,
+          "p95": 13.2,
+          "samples": 600
+        },
+        "note": "frameIntervalMs is capped by the display rate unless Chrome runs with --disable-frame-rate-limit"
+      },
+      "stepToReadbackMs": {
+        "median": 11.8,
+        "p95": 12.9,
+        "samples": 60
+      }
+    },
+    {
+      "case": "mpm-wheel_webgpu",
+      "machine": "m4",
+      "colliders": "on",
+      "requestedParticles": 50000,
+      "emittedParticles": 50000,
+      "particlesNow": 50000,
+      "acceptanceCase": true,
+      "drivenSeconds": 10,
+      "insideToleranceMetres": 0.005,
+      "checks": 20,
+      "everyCheckReadItsOwnStep": true,
+      "inside": {
+        "last": {
+          "beyondTolerance": 0,
+          "beyondSurface": 0,
+          "deepestMetres": 0
+        },
+        "worst": 0,
+        "perCheck": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "deepestMetres": 0
+      },
+      "substeps": {
+        "min": 14,
+        "max": 17
+      },
+      "frameTime": {
+        "frameIntervalMs": {
+          "median": 16.7,
+          "p95": 16.7,
+          "samples": 560
+        },
+        "stepAndSubmitMs": {
+          "median": 9.1,
+          "p95": 10,
+          "samples": 600
+        },
+        "note": "frameIntervalMs is capped by the display rate unless Chrome runs with --disable-frame-rate-limit"
+      },
+      "stepToReadbackMs": {
+        "median": 14.1,
+        "p95": 14.3,
+        "samples": 60
+      }
+    },
+    {
+      "case": "mpm-wheel-off_webgl2",
+      "machine": "m4",
+      "colliders": "off",
+      "requestedParticles": 6000,
+      "emittedParticles": 6000,
+      "particlesNow": 6000,
+      "acceptanceCase": false,
+      "note": "WebGL2 runs the CPU solver, capped at 8,192 particles; this is not the 50,000 particle acceptance run.",
+      "drivenSeconds": 10,
+      "insideToleranceMetres": 0.005,
+      "checks": 20,
+      "everyCheckReadItsOwnStep": true,
+      "inside": {
+        "last": {
+          "beyondTolerance": 67,
+          "beyondSurface": 78,
+          "deepestMetres": 0.04719
+        },
+        "worst": 89,
+        "perCheck": [
+          72,
+          87,
+          76,
+          88,
+          84,
+          77,
+          71,
+          80,
+          89,
+          75,
+          88,
+          80,
+          72,
+          77,
+          84,
+          88,
+          76,
+          87,
+          72,
+          67
+        ],
+        "deepestMetres": 0.06785
+      },
+      "substeps": {
+        "min": 2,
+        "max": 2
+      },
+      "frameTime": {
+        "frameIntervalMs": {
+          "median": 16.7,
+          "p95": 16.8,
+          "samples": 560
+        },
+        "stepAndSubmitMs": {
+          "median": 8.3,
+          "p95": 9.6,
+          "samples": 600
+        },
+        "note": "frameIntervalMs is capped by the display rate unless Chrome runs with --disable-frame-rate-limit"
+      },
+      "stepToReadbackMs": {
+        "median": 8.9,
+        "p95": 9.9,
+        "samples": 60
+      }
+    },
+    {
+      "case": "mpm-wheel-off_webgpu",
+      "machine": "m4",
+      "colliders": "off",
+      "requestedParticles": 50000,
+      "emittedParticles": 50000,
+      "particlesNow": 50000,
+      "acceptanceCase": true,
+      "drivenSeconds": 10,
+      "insideToleranceMetres": 0.005,
+      "checks": 20,
+      "everyCheckReadItsOwnStep": true,
+      "inside": {
+        "last": {
+          "beyondTolerance": 475,
+          "beyondSurface": 550,
+          "deepestMetres": 0.06145
+        },
+        "worst": 774,
+        "perCheck": [
+          560,
+          730,
+          724,
+          770,
+          681,
+          530,
+          491,
+          629,
+          733,
+          686,
+          750,
+          633,
+          488,
+          523,
+          677,
+          774,
+          726,
+          717,
+          567,
+          475
+        ],
+        "deepestMetres": 0.0698
+      },
+      "substeps": {
+        "min": 14,
+        "max": 14
+      },
+      "frameTime": {
+        "frameIntervalMs": {
+          "median": 16.7,
+          "p95": 16.7,
+          "samples": 560
+        },
+        "stepAndSubmitMs": {
+          "median": 9.4,
+          "p95": 10.7,
+          "samples": 600
+        },
+        "note": "frameIntervalMs is capped by the display rate unless Chrome runs with --disable-frame-rate-limit"
+      },
+      "stepToReadbackMs": {
+        "median": 13.9,
+        "p95": 14.1,
+        "samples": 60
+      }
+    },
+    {
+      "case": "mpm-wet-sand_webgl2",
+      "machine": "m4",
+      "readbackOfMeasuredStep": true,
+      "startHeightMetres": {
+        "dry": 0.975,
+        "wet": 0.975
+      },
+      "heightMetres": {
+        "dry": 0.1285,
+        "wet": 0.5975
+      },
+      "wetStandsHigher": true,
+      "layout": "dry on the left, wet on the right"
+    },
+    {
+      "case": "mpm-wet-sand_webgpu",
+      "machine": "m4",
+      "readbackOfMeasuredStep": true,
+      "startHeightMetres": {
+        "dry": 0.975,
+        "wet": 0.975
+      },
+      "heightMetres": {
+        "dry": 0.144,
+        "wet": 0.6324
+      },
+      "wetStandsHigher": true,
+      "layout": "dry on the left, wet on the right"
+    },
+    {
+      "case": "mpm-mixed_webgl2",
+      "machine": "m4",
+      "readbackOfMeasuredStep": true,
+      "perMaterial": {
+        "snow": {
+          "particles": 1344,
+          "expected": 1344,
+          "meanX": -0.5997,
+          "meanY": 0.3047
+        },
+        "sand": {
+          "particles": 1344,
+          "expected": 1344,
+          "meanX": -0.1161,
+          "meanY": 0.2294
+        },
+        "mud": {
+          "particles": 1344,
+          "expected": 1344,
+          "meanX": 0.3889,
+          "meanY": 0.2611
+        }
+      },
+      "allFinite": true,
+      "layout": "left: the simulation (one colour per node); right: the same particles coloured by material id, one frame behind"
+    },
+    {
+      "case": "mpm-mixed_webgpu",
+      "machine": "m4",
+      "readbackOfMeasuredStep": true,
+      "perMaterial": {
+        "snow": {
+          "particles": 1344,
+          "expected": 1344,
+          "meanX": -0.6435,
+          "meanY": 0.3045
+        },
+        "sand": {
+          "particles": 1344,
+          "expected": 1344,
+          "meanX": -0.1504,
+          "meanY": 0.1662
+        },
+        "mud": {
+          "particles": 1344,
+          "expected": 1344,
+          "meanX": 0.463,
+          "meanY": 0.1703
+        }
+      },
+      "allFinite": true,
+      "layout": "left: the simulation (one colour per node); right: the same particles coloured by material id, one frame behind"
+    },
+    {
+      "case": "mpm-auto-substeps_webgl2",
+      "machine": "m4",
+      "substepsAtRest": {
+        "min": 2,
+        "max": 2,
+        "last": 2
+      },
+      "substepsWithFastCollider": {
+        "min": 2,
+        "max": 2,
+        "last": 2
+      },
+      "colliderPeakSpeed": 14,
+      "ceiling": 2,
+      "risesWithSpeed": false,
+      "note": "The CPU fallback caps automatic substeps at 2, so no rise is expected here."
+    },
+    {
+      "case": "mpm-auto-substeps_webgpu",
+      "machine": "m4",
+      "substepsAtRest": {
+        "min": 9,
+        "max": 9,
+        "last": 9
+      },
+      "substepsWithFastCollider": {
+        "min": 9,
+        "max": 18,
+        "last": 14
+      },
+      "colliderPeakSpeed": 14,
+      "ceiling": 32,
+      "risesWithSpeed": true
+    },
+    {
+      "case": "fluid-dam-break_webgl2",
+      "machine": "m4",
+      "solver": "cpu (both backends)",
+      "particles": 2352,
+      "whitewater": 0,
+      "remeshes": 1,
+      "finite": true,
+      "sequence": "call await __stepTo(seconds) for each time, then capture"
+    },
+    {
+      "case": "fluid-dam-break_webgpu",
+      "machine": "m4",
+      "solver": "cpu (both backends)",
+      "particles": 2352,
+      "whitewater": 0,
+      "remeshes": 1,
+      "finite": true,
+      "sequence": "call await __stepTo(seconds) for each time, then capture"
+    },
+    {
+      "case": "fluid-splash_webgl2",
+      "machine": "m4",
+      "solver": "cpu (both backends)",
+      "particles": 2192,
+      "whitewater": 0,
+      "remeshes": 1,
+      "finite": true,
+      "sequence": "call await __stepTo(seconds) for each time, then capture"
+    },
+    {
+      "case": "fluid-splash_webgpu",
+      "machine": "m4",
+      "solver": "cpu (both backends)",
+      "particles": 2192,
+      "whitewater": 0,
+      "remeshes": 1,
+      "finite": true,
+      "sequence": "call await __stepTo(seconds) for each time, then capture"
+    },
+    {
+      "case": "mesh-bevel_webgl2",
+      "machine": "m4",
+      "source": {
+        "triangles": 20,
+        "volume": 0.525,
+        "openEdges": 0
+      },
+      "chamfer": {
+        "triangles": 68,
+        "volume": 0.50671,
+        "openEdges": 0
+      },
+      "rounded": {
+        "triangles": 740,
+        "volume": 0.51642,
+        "openEdges": 0
+      },
+      "closed": true,
+      "diagnostics": {
+        "chamfer": [
+          {
+            "code": "edges-beveled",
+            "message": "Beveled 18 edges with width 0.06."
+          },
+          {
+            "code": "normals-recomputed",
+            "message": "Vertex normals were regenerated from the faces."
+          }
+        ],
+        "rounded": [
+          {
+            "code": "edges-beveled",
+            "message": "Beveled 18 edges with width 0.06."
+          },
+          {
+            "code": "normals-recomputed",
+            "message": "Vertex normals were regenerated from the faces."
+          }
+        ]
+      },
+      "layout": "left: hard-edged source; middle: chamfer (1 segment); right: rounded (5 segments)"
+    },
+    {
+      "case": "mesh-bevel_webgpu",
+      "machine": "m4",
+      "source": {
+        "triangles": 20,
+        "volume": 0.525,
+        "openEdges": 0
+      },
+      "chamfer": {
+        "triangles": 68,
+        "volume": 0.50671,
+        "openEdges": 0
+      },
+      "rounded": {
+        "triangles": 740,
+        "volume": 0.51642,
+        "openEdges": 0
+      },
+      "closed": true,
+      "diagnostics": {
+        "chamfer": [
+          {
+            "code": "edges-beveled",
+            "message": "Beveled 18 edges with width 0.06."
+          },
+          {
+            "code": "normals-recomputed",
+            "message": "Vertex normals were regenerated from the faces."
+          }
+        ],
+        "rounded": [
+          {
+            "code": "edges-beveled",
+            "message": "Beveled 18 edges with width 0.06."
+          },
+          {
+            "code": "normals-recomputed",
+            "message": "Vertex normals were regenerated from the faces."
+          }
+        ]
+      },
+      "layout": "left: hard-edged source; middle: chamfer (1 segment); right: rounded (5 segments)"
+    },
+    {
+      "case": "mpm-wheel-collider-cost_webgl2",
+      "machine": "m4",
+      "stepToReadbackMsMedian": {
+        "collidersOn": 11.8,
+        "collidersOff": 8.9
+      },
+      "frameIntervalMsMedian": {
+        "collidersOn": 16.7,
+        "collidersOff": 16.7
+      }
+    },
+    {
+      "case": "mpm-wheel-collider-cost_webgpu",
+      "machine": "m4",
+      "stepToReadbackMsMedian": {
+        "collidersOn": 14.1,
+        "collidersOff": 13.9
+      },
+      "frameIntervalMsMedian": {
+        "collidersOn": 16.7,
+        "collidersOff": 16.7
+      }
+    },
+    {
+      "case": "mpm-wheel_webgl2",
+      "machine": "l40s",
+      "colliders": "on",
+      "requestedParticles": 6000,
+      "emittedParticles": 6000,
+      "particlesNow": 6000,
+      "acceptanceCase": false,
+      "note": "WebGL2 runs the CPU solver, capped at 8,192 particles; this is not the 50,000 particle acceptance run.",
+      "drivenSeconds": 10,
+      "insideToleranceMetres": 0.005,
+      "checks": 20,
+      "everyCheckReadItsOwnStep": true,
+      "inside": {
+        "last": {
+          "beyondTolerance": 0,
+          "beyondSurface": 0,
+          "deepestMetres": 0
+        },
+        "worst": 0,
+        "perCheck": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "deepestMetres": 0
+      },
+      "substeps": {
+        "min": 2,
+        "max": 2
+      },
+      "frameTime": {
+        "frameIntervalMs": {
+          "median": 50,
+          "p95": 66.6,
+          "samples": 560
+        },
+        "stepAndSubmitMs": {
+          "median": 44.5,
+          "p95": 50.3,
+          "samples": 600
+        },
+        "note": "frameIntervalMs is capped by the display rate unless Chrome runs with --disable-frame-rate-limit"
+      },
+      "stepToReadbackMs": {
+        "median": 44.4,
+        "p95": 48.9,
+        "samples": 60
+      }
+    },
+    {
+      "case": "mpm-wheel_webgpu",
+      "machine": "l40s",
+      "colliders": "on",
+      "requestedParticles": 50000,
+      "emittedParticles": 50000,
+      "particlesNow": 50000,
+      "acceptanceCase": true,
+      "drivenSeconds": 10,
+      "insideToleranceMetres": 0.005,
+      "checks": 20,
+      "everyCheckReadItsOwnStep": true,
+      "inside": {
+        "last": {
+          "beyondTolerance": 0,
+          "beyondSurface": 0,
+          "deepestMetres": 0
+        },
+        "worst": 0,
+        "perCheck": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "deepestMetres": 0
+      },
+      "substeps": {
+        "min": 14,
+        "max": 17
+      },
+      "frameTime": {
+        "frameIntervalMs": {
+          "median": 16.7,
+          "p95": 33.4,
+          "samples": 560
+        },
+        "stepAndSubmitMs": {
+          "median": 17.1,
+          "p95": 19.6,
+          "samples": 600
+        },
+        "note": "frameIntervalMs is capped by the display rate unless Chrome runs with --disable-frame-rate-limit"
+      },
+      "stepToReadbackMs": {
+        "median": 19,
+        "p95": 24.8,
+        "samples": 60
+      }
+    },
+    {
+      "case": "mpm-wheel-off_webgl2",
+      "machine": "l40s",
+      "colliders": "off",
+      "requestedParticles": 6000,
+      "emittedParticles": 6000,
+      "particlesNow": 6000,
+      "acceptanceCase": false,
+      "note": "WebGL2 runs the CPU solver, capped at 8,192 particles; this is not the 50,000 particle acceptance run.",
+      "drivenSeconds": 10,
+      "insideToleranceMetres": 0.005,
+      "checks": 20,
+      "everyCheckReadItsOwnStep": true,
+      "inside": {
+        "last": {
+          "beyondTolerance": 67,
+          "beyondSurface": 78,
+          "deepestMetres": 0.04719
+        },
+        "worst": 89,
+        "perCheck": [
+          72,
+          87,
+          76,
+          88,
+          84,
+          77,
+          71,
+          80,
+          89,
+          75,
+          88,
+          80,
+          72,
+          77,
+          84,
+          88,
+          76,
+          87,
+          72,
+          67
+        ],
+        "deepestMetres": 0.06785
+      },
+      "substeps": {
+        "min": 2,
+        "max": 2
+      },
+      "frameTime": {
+        "frameIntervalMs": {
+          "median": 50,
+          "p95": 50.1,
+          "samples": 560
+        },
+        "stepAndSubmitMs": {
+          "median": 37.1,
+          "p95": 41.3,
+          "samples": 600
+        },
+        "note": "frameIntervalMs is capped by the display rate unless Chrome runs with --disable-frame-rate-limit"
+      },
+      "stepToReadbackMs": {
+        "median": 36.4,
+        "p95": 39.1,
+        "samples": 60
+      }
+    },
+    {
+      "case": "mpm-wheel-off_webgpu",
+      "machine": "l40s",
+      "colliders": "off",
+      "requestedParticles": 50000,
+      "emittedParticles": 50000,
+      "particlesNow": 50000,
+      "acceptanceCase": true,
+      "drivenSeconds": 10,
+      "insideToleranceMetres": 0.005,
+      "checks": 20,
+      "everyCheckReadItsOwnStep": true,
+      "inside": {
+        "last": {
+          "beyondTolerance": 485,
+          "beyondSurface": 555,
+          "deepestMetres": 0.06162
+        },
+        "worst": 778,
+        "perCheck": [
+          559,
+          734,
+          722,
+          776,
+          685,
+          533,
+          497,
+          632,
+          747,
+          692,
+          758,
+          644,
+          490,
+          529,
+          683,
+          778,
+          731,
+          741,
+          574,
+          485
+        ],
+        "deepestMetres": 0.06966
+      },
+      "substeps": {
+        "min": 14,
+        "max": 14
+      },
+      "frameTime": {
+        "frameIntervalMs": {
+          "median": 16.7,
+          "p95": 33.4,
+          "samples": 560
+        },
+        "stepAndSubmitMs": {
+          "median": 17.1,
+          "p95": 19.3,
+          "samples": 600
+        },
+        "note": "frameIntervalMs is capped by the display rate unless Chrome runs with --disable-frame-rate-limit"
+      },
+      "stepToReadbackMs": {
+        "median": 18.5,
+        "p95": 21.8,
+        "samples": 60
+      }
+    },
+    {
+      "case": "mpm-wet-sand_webgl2",
+      "machine": "l40s",
+      "readbackOfMeasuredStep": true,
+      "startHeightMetres": {
+        "dry": 0.975,
+        "wet": 0.975
+      },
+      "heightMetres": {
+        "dry": 0.1285,
+        "wet": 0.5975
+      },
+      "wetStandsHigher": true,
+      "layout": "dry on the left, wet on the right"
+    },
+    {
+      "case": "mpm-wet-sand_webgpu",
+      "machine": "l40s",
+      "readbackOfMeasuredStep": true,
+      "startHeightMetres": {
+        "dry": 0.975,
+        "wet": 0.975
+      },
+      "heightMetres": {
+        "dry": 0.1441,
+        "wet": 0.6324
+      },
+      "wetStandsHigher": true,
+      "layout": "dry on the left, wet on the right"
+    },
+    {
+      "case": "mpm-mixed_webgl2",
+      "machine": "l40s",
+      "readbackOfMeasuredStep": true,
+      "perMaterial": {
+        "snow": {
+          "particles": 1344,
+          "expected": 1344,
+          "meanX": -0.8338,
+          "meanY": 0.1277
+        },
+        "sand": {
+          "particles": 1344,
+          "expected": 1344,
+          "meanX": -0.2116,
+          "meanY": 0.1325
+        },
+        "mud": {
+          "particles": 1344,
+          "expected": 1344,
+          "meanX": 0.5693,
+          "meanY": 0.0638
+        }
+      },
+      "allFinite": true,
+      "layout": "left: the simulation (one colour per node); right: the same particles coloured by material id, one frame behind"
+    },
+    {
+      "case": "mpm-mixed_webgpu",
+      "machine": "l40s",
+      "readbackOfMeasuredStep": true,
+      "perMaterial": {
+        "snow": {
+          "particles": 1344,
+          "expected": 1344,
+          "meanX": -0.6436,
+          "meanY": 0.3046
+        },
+        "sand": {
+          "particles": 1344,
+          "expected": 1344,
+          "meanX": -0.1503,
+          "meanY": 0.1663
+        },
+        "mud": {
+          "particles": 1344,
+          "expected": 1344,
+          "meanX": 0.4631,
+          "meanY": 0.1703
+        }
+      },
+      "allFinite": true,
+      "layout": "left: the simulation (one colour per node); right: the same particles coloured by material id, one frame behind"
+    },
+    {
+      "case": "mpm-auto-substeps_webgl2",
+      "machine": "l40s",
+      "substepsAtRest": {
+        "min": 2,
+        "max": 2,
+        "last": 2
+      },
+      "substepsWithFastCollider": {
+        "min": 2,
+        "max": 2,
+        "last": 2
+      },
+      "colliderPeakSpeed": 14,
+      "ceiling": 2,
+      "risesWithSpeed": false,
+      "note": "The CPU fallback caps automatic substeps at 2, so no rise is expected here."
+    },
+    {
+      "case": "mpm-auto-substeps_webgpu",
+      "machine": "l40s",
+      "substepsAtRest": {
+        "min": 9,
+        "max": 9,
+        "last": 9
+      },
+      "substepsWithFastCollider": {
+        "min": 9,
+        "max": 18,
+        "last": 14
+      },
+      "colliderPeakSpeed": 14,
+      "ceiling": 32,
+      "risesWithSpeed": true
+    },
+    {
+      "case": "fluid-dam-break_webgl2",
+      "machine": "l40s",
+      "solver": "cpu (both backends)",
+      "particles": 2352,
+      "whitewater": 0,
+      "remeshes": 1,
+      "finite": true,
+      "sequence": "call await __stepTo(seconds) for each time, then capture"
+    },
+    {
+      "case": "fluid-dam-break_webgpu",
+      "machine": "l40s",
+      "solver": "cpu (both backends)",
+      "particles": 2352,
+      "whitewater": 0,
+      "remeshes": 1,
+      "finite": true,
+      "sequence": "call await __stepTo(seconds) for each time, then capture"
+    },
+    {
+      "case": "fluid-splash_webgl2",
+      "machine": "l40s",
+      "solver": "cpu (both backends)",
+      "particles": 2192,
+      "whitewater": 0,
+      "remeshes": 1,
+      "finite": true,
+      "sequence": "call await __stepTo(seconds) for each time, then capture"
+    },
+    {
+      "case": "fluid-splash_webgpu",
+      "machine": "l40s",
+      "solver": "cpu (both backends)",
+      "particles": 2192,
+      "whitewater": 0,
+      "remeshes": 1,
+      "finite": true,
+      "sequence": "call await __stepTo(seconds) for each time, then capture"
+    },
+    {
+      "case": "mesh-bevel_webgl2",
+      "machine": "l40s",
+      "source": {
+        "triangles": 20,
+        "volume": 0.525,
+        "openEdges": 0
+      },
+      "chamfer": {
+        "triangles": 68,
+        "volume": 0.50671,
+        "openEdges": 0
+      },
+      "rounded": {
+        "triangles": 740,
+        "volume": 0.51642,
+        "openEdges": 0
+      },
+      "closed": true,
+      "diagnostics": {
+        "chamfer": [
+          {
+            "code": "edges-beveled",
+            "message": "Beveled 18 edges with width 0.06."
+          },
+          {
+            "code": "normals-recomputed",
+            "message": "Vertex normals were regenerated from the faces."
+          }
+        ],
+        "rounded": [
+          {
+            "code": "edges-beveled",
+            "message": "Beveled 18 edges with width 0.06."
+          },
+          {
+            "code": "normals-recomputed",
+            "message": "Vertex normals were regenerated from the faces."
+          }
+        ]
+      },
+      "layout": "left: hard-edged source; middle: chamfer (1 segment); right: rounded (5 segments)"
+    },
+    {
+      "case": "mesh-bevel_webgpu",
+      "machine": "l40s",
+      "source": {
+        "triangles": 20,
+        "volume": 0.525,
+        "openEdges": 0
+      },
+      "chamfer": {
+        "triangles": 68,
+        "volume": 0.50671,
+        "openEdges": 0
+      },
+      "rounded": {
+        "triangles": 740,
+        "volume": 0.51642,
+        "openEdges": 0
+      },
+      "closed": true,
+      "diagnostics": {
+        "chamfer": [
+          {
+            "code": "edges-beveled",
+            "message": "Beveled 18 edges with width 0.06."
+          },
+          {
+            "code": "normals-recomputed",
+            "message": "Vertex normals were regenerated from the faces."
+          }
+        ],
+        "rounded": [
+          {
+            "code": "edges-beveled",
+            "message": "Beveled 18 edges with width 0.06."
+          },
+          {
+            "code": "normals-recomputed",
+            "message": "Vertex normals were regenerated from the faces."
+          }
+        ]
+      },
+      "layout": "left: hard-edged source; middle: chamfer (1 segment); right: rounded (5 segments)"
+    },
+    {
+      "case": "mpm-wheel-collider-cost_webgl2",
+      "machine": "l40s",
+      "stepToReadbackMsMedian": {
+        "collidersOn": 44.4,
+        "collidersOff": 36.4
+      },
+      "frameIntervalMsMedian": {
+        "collidersOn": 50,
+        "collidersOff": 50
+      }
+    },
+    {
+      "case": "mpm-wheel-collider-cost_webgpu",
+      "machine": "l40s",
+      "stepToReadbackMsMedian": {
+        "collidersOn": 19,
+        "collidersOff": 18.5
+      },
+      "frameIntervalMsMedian": {
+        "collidersOn": 16.7,
+        "collidersOff": 16.7
+      }
+    },
+    {
+      "case": "pathtrace-sampler-comparison",
+      "machine": "m4",
+      "reference": "16384-sample random reference of the same scene and backend, denoise none",
+      "comparisons": [
+        {
+          "scene": "pt-sampler-area-lit",
+          "backend": "webgl2",
+          "spp": 16,
+          "rmsLinear": {
+            "random": 0.01263,
+            "sobol": 0.0058
+          },
+          "msPerFrame": {
+            "random": 8.98125,
+            "sobol": 9.28125
+          },
+          "errorRatio": 0.4589,
+          "timeRatio": 1.0334,
+          "sobolNoWorse": true,
+          "timeWithin5Percent": true
+        },
+        {
+          "scene": "pt-sampler-area-lit",
+          "backend": "webgl2",
+          "spp": 64,
+          "rmsLinear": {
+            "random": 0.00639,
+            "sobol": 0.00278
+          },
+          "msPerFrame": {
+            "random": 8.76375,
+            "sobol": 9.09525
+          },
+          "errorRatio": 0.43591,
+          "timeRatio": 1.03783,
+          "sobolNoWorse": true,
+          "timeWithin5Percent": true
+        },
+        {
+          "scene": "pt-sampler-area-lit",
+          "backend": "webgl2",
+          "spp": 256,
+          "rmsLinear": {
+            "random": 0.00333,
+            "sobol": 0.00158
+          },
+          "msPerFrame": {
+            "random": 8.9105,
+            "sobol": 9.13375
+          },
+          "errorRatio": 0.47596,
+          "timeRatio": 1.02505,
+          "sobolNoWorse": true,
+          "timeWithin5Percent": true
+        },
+        {
+          "scene": "pt-sampler-area-lit",
+          "backend": "webgpu",
+          "spp": 16,
+          "rmsLinear": {
+            "random": 0.01263,
+            "sobol": 0.0058
+          },
+          "msPerFrame": {
+            "random": 5.45,
+            "sobol": 5.625
+          },
+          "errorRatio": 0.4589,
+          "timeRatio": 1.03211,
+          "sobolNoWorse": true,
+          "timeWithin5Percent": true
+        },
+        {
+          "scene": "pt-sampler-area-lit",
+          "backend": "webgpu",
+          "spp": 64,
+          "rmsLinear": {
+            "random": 0.00639,
+            "sobol": 0.00278
+          },
+          "msPerFrame": {
+            "random": 5.394,
+            "sobol": 5.669
+          },
+          "errorRatio": 0.43591,
+          "timeRatio": 1.05098,
+          "sobolNoWorse": true,
+          "timeWithin5Percent": false
+        },
+        {
+          "scene": "pt-sampler-area-lit",
+          "backend": "webgpu",
+          "spp": 256,
+          "rmsLinear": {
+            "random": 0.00333,
+            "sobol": 0.00158
+          },
+          "msPerFrame": {
+            "random": 5.4635,
+            "sobol": 5.71775
+          },
+          "errorRatio": 0.47596,
+          "timeRatio": 1.04654,
+          "sobolNoWorse": true,
+          "timeWithin5Percent": true
+        },
+        {
+          "scene": "pt-sampler-diffuse-room",
+          "backend": "webgl2",
+          "spp": 16,
+          "rmsLinear": {
+            "random": 0.14016,
+            "sobol": 0.13972
+          },
+          "msPerFrame": {
+            "random": 18.68125,
+            "sobol": 18.8125
+          },
+          "errorRatio": 0.99686,
+          "timeRatio": 1.00703,
+          "sobolNoWorse": true,
+          "timeWithin5Percent": true
+        },
+        {
+          "scene": "pt-sampler-diffuse-room",
+          "backend": "webgl2",
+          "spp": 64,
+          "rmsLinear": {
+            "random": 0.08774,
+            "sobol": 0.0794
+          },
+          "msPerFrame": {
+            "random": 18.69675,
+            "sobol": 18.96575
+          },
+          "errorRatio": 0.90503,
+          "timeRatio": 1.01439,
+          "sobolNoWorse": true,
+          "timeWithin5Percent": true
+        },
+        {
+          "scene": "pt-sampler-diffuse-room",
+          "backend": "webgl2",
+          "spp": 256,
+          "rmsLinear": {
+            "random": 0.04832,
+            "sobol": 0.03894
+          },
+          "msPerFrame": {
+            "random": 18.4335,
+            "sobol": 18.735
+          },
+          "errorRatio": 0.80597,
+          "timeRatio": 1.01636,
+          "sobolNoWorse": true,
+          "timeWithin5Percent": true
+        },
+        {
+          "scene": "pt-sampler-diffuse-room",
+          "backend": "webgpu",
+          "spp": 16,
+          "rmsLinear": {
+            "random": 0.14016,
+            "sobol": 0.13972
+          },
+          "msPerFrame": {
+            "random": 9.50625,
+            "sobol": 9.7625
+          },
+          "errorRatio": 0.99686,
+          "timeRatio": 1.02696,
+          "sobolNoWorse": true,
+          "timeWithin5Percent": true
+        },
+        {
+          "scene": "pt-sampler-diffuse-room",
+          "backend": "webgpu",
+          "spp": 64,
+          "rmsLinear": {
+            "random": 0.08774,
+            "sobol": 0.0794
+          },
+          "msPerFrame": {
+            "random": 9.68275,
+            "sobol": 9.93925
+          },
+          "errorRatio": 0.90503,
+          "timeRatio": 1.02649,
+          "sobolNoWorse": true,
+          "timeWithin5Percent": true
+        },
+        {
+          "scene": "pt-sampler-diffuse-room",
+          "backend": "webgpu",
+          "spp": 256,
+          "rmsLinear": {
+            "random": 0.04832,
+            "sobol": 0.03894
+          },
+          "msPerFrame": {
+            "random": 9.78875,
+            "sobol": 9.956
+          },
+          "errorRatio": 0.80597,
+          "timeRatio": 1.01709,
+          "sobolNoWorse": true,
+          "timeWithin5Percent": true
+        },
+        {
+          "scene": "pt-sampler-glossy-product",
+          "backend": "webgl2",
+          "spp": 16,
+          "rmsLinear": {
+            "random": 0.11376,
+            "sobol": 0.08917
+          },
+          "msPerFrame": {
+            "random": 21.54375,
+            "sobol": 22.06875
+          },
+          "errorRatio": 0.78382,
+          "timeRatio": 1.02437,
+          "sobolNoWorse": true,
+          "timeWithin5Percent": true
+        },
+        {
+          "scene": "pt-sampler-glossy-product",
+          "backend": "webgl2",
+          "spp": 64,
+          "rmsLinear": {
+            "random": 0.05587,
+            "sobol": 0.04033
+          },
+          "msPerFrame": {
+            "random": 21.59375,
+            "sobol": 21.83925
+          },
+          "errorRatio": 0.72198,
+          "timeRatio": 1.01137,
+          "sobolNoWorse": true,
+          "timeWithin5Percent": true
+        },
+        {
+          "scene": "pt-sampler-glossy-product",
+          "backend": "webgl2",
+          "spp": 256,
+          "rmsLinear": {
+            "random": 0.02788,
+            "sobol": 0.01932
+          },
+          "msPerFrame": {
+            "random": 21.18625,
+            "sobol": 21.30575
+          },
+          "errorRatio": 0.6929,
+          "timeRatio": 1.00564,
+          "sobolNoWorse": true,
+          "timeWithin5Percent": true
+        },
+        {
+          "scene": "pt-sampler-glossy-product",
+          "backend": "webgpu",
+          "spp": 16,
+          "rmsLinear": {
+            "random": 0.11376,
+            "sobol": 0.08917
+          },
+          "msPerFrame": {
+            "random": 11.88125,
+            "sobol": 12.23125
+          },
+          "errorRatio": 0.78384,
+          "timeRatio": 1.02946,
+          "sobolNoWorse": true,
+          "timeWithin5Percent": true
+        },
+        {
+          "scene": "pt-sampler-glossy-product",
+          "backend": "webgpu",
+          "spp": 64,
+          "rmsLinear": {
+            "random": 0.05587,
+            "sobol": 0.04032
+          },
+          "msPerFrame": {
+            "random": 12.1985,
+            "sobol": 12.37975
+          },
+          "errorRatio": 0.72177,
+          "timeRatio": 1.01486,
+          "sobolNoWorse": true,
+          "timeWithin5Percent": true
+        },
+        {
+          "scene": "pt-sampler-glossy-product",
+          "backend": "webgpu",
+          "spp": 256,
+          "rmsLinear": {
+            "random": 0.02788,
+            "sobol": 0.01932
+          },
+          "msPerFrame": {
+            "random": 12.17425,
+            "sobol": 12.2915
+          },
+          "errorRatio": 0.69294,
+          "timeRatio": 1.00963,
+          "sobolNoWorse": true,
+          "timeWithin5Percent": true
+        }
+      ]
+    },
+    {
+      "case": "pathtrace-sampler-comparison",
+      "machine": "l40s",
+      "reference": "16384-sample random reference of the same scene and backend, denoise none",
+      "comparisons": [
+        {
+          "scene": "pt-sampler-area-lit",
+          "backend": "webgl2",
+          "spp": 16,
+          "rmsLinear": {
+            "random": 0.01263,
+            "sobol": 0.0058
+          },
+          "msPerFrame": {
+            "random": 6.44375,
+            "sobol": 6.38125
+          },
+          "errorRatio": 0.45893,
+          "timeRatio": 0.9903,
+          "sobolNoWorse": true,
+          "timeWithin5Percent": true
+        },
+        {
+          "scene": "pt-sampler-area-lit",
+          "backend": "webgl2",
+          "spp": 64,
+          "rmsLinear": {
+            "random": 0.00639,
+            "sobol": 0.00278
+          },
+          "msPerFrame": {
+            "random": 5.2045,
+            "sobol": 5.133
+          },
+          "errorRatio": 0.43574,
+          "timeRatio": 0.98626,
+          "sobolNoWorse": true,
+          "timeWithin5Percent": true
+        },
+        {
+          "scene": "pt-sampler-area-lit",
+          "backend": "webgl2",
+          "spp": 256,
+          "rmsLinear": {
+            "random": 0.00333,
+            "sobol": 0.00158
+          },
+          "msPerFrame": {
+            "random": 4.5375,
+            "sobol": 4.46125
+          },
+          "errorRatio": 0.4759,
+          "timeRatio": 0.9832,
+          "sobolNoWorse": true,
+          "timeWithin5Percent": true
+        },
+        {
+          "scene": "pt-sampler-area-lit",
+          "backend": "webgpu",
+          "spp": 16,
+          "rmsLinear": {
+            "random": 0.01263,
+            "sobol": 0.0058
+          },
+          "msPerFrame": {
+            "random": 3.33125,
+            "sobol": 3.2375
+          },
+          "errorRatio": 0.45893,
+          "timeRatio": 0.97186,
+          "sobolNoWorse": true,
+          "timeWithin5Percent": true
+        },
+        {
+          "scene": "pt-sampler-area-lit",
+          "backend": "webgpu",
+          "spp": 64,
+          "rmsLinear": {
+            "random": 0.00639,
+            "sobol": 0.00278
+          },
+          "msPerFrame": {
+            "random": 2.62375,
+            "sobol": 2.389
+          },
+          "errorRatio": 0.43574,
+          "timeRatio": 0.91053,
+          "sobolNoWorse": true,
+          "timeWithin5Percent": true
+        },
+        {
+          "scene": "pt-sampler-area-lit",
+          "backend": "webgpu",
+          "spp": 256,
+          "rmsLinear": {
+            "random": 0.00333,
+            "sobol": 0.00158
+          },
+          "msPerFrame": {
+            "random": 2.02575,
+            "sobol": 2.08625
+          },
+          "errorRatio": 0.4759,
+          "timeRatio": 1.02987,
+          "sobolNoWorse": true,
+          "timeWithin5Percent": true
+        },
+        {
+          "scene": "pt-sampler-diffuse-room",
+          "backend": "webgl2",
+          "spp": 16,
+          "rmsLinear": {
+            "random": 0.14012,
+            "sobol": 0.13968
+          },
+          "msPerFrame": {
+            "random": 6.5125,
+            "sobol": 6.4875
+          },
+          "errorRatio": 0.99686,
+          "timeRatio": 0.99616,
+          "sobolNoWorse": true,
+          "timeWithin5Percent": true
+        },
+        {
+          "scene": "pt-sampler-diffuse-room",
+          "backend": "webgl2",
+          "spp": 64,
+          "rmsLinear": {
+            "random": 0.08771,
+            "sobol": 0.07938
+          },
+          "msPerFrame": {
+            "random": 6.289,
+            "sobol": 5.80175
+          },
+          "errorRatio": 0.90499,
+          "timeRatio": 0.92252,
+          "sobolNoWorse": true,
+          "timeWithin5Percent": true
+        },
+        {
+          "scene": "pt-sampler-diffuse-room",
+          "backend": "webgl2",
+          "spp": 256,
+          "rmsLinear": {
+            "random": 0.0483,
+            "sobol": 0.03893
+          },
+          "msPerFrame": {
+            "random": 5.7005,
+            "sobol": 5.2165
+          },
+          "errorRatio": 0.80589,
+          "timeRatio": 0.9151,
+          "sobolNoWorse": true,
+          "timeWithin5Percent": true
+        },
+        {
+          "scene": "pt-sampler-diffuse-room",
+          "backend": "webgpu",
+          "spp": 16,
+          "rmsLinear": {
+            "random": 0.14012,
+            "sobol": 0.13967
+          },
+          "msPerFrame": {
+            "random": 3.25,
+            "sobol": 2.85
+          },
+          "errorRatio": 0.99686,
+          "timeRatio": 0.87692,
+          "sobolNoWorse": true,
+          "timeWithin5Percent": true
+        },
+        {
+          "scene": "pt-sampler-diffuse-room",
+          "backend": "webgpu",
+          "spp": 64,
+          "rmsLinear": {
+            "random": 0.08771,
+            "sobol": 0.07938
+          },
+          "msPerFrame": {
+            "random": 2.597,
+            "sobol": 2.53275
+          },
+          "errorRatio": 0.90499,
+          "timeRatio": 0.97526,
+          "sobolNoWorse": true,
+          "timeWithin5Percent": true
+        },
+        {
+          "scene": "pt-sampler-diffuse-room",
+          "backend": "webgpu",
+          "spp": 256,
+          "rmsLinear": {
+            "random": 0.0483,
+            "sobol": 0.03893
+          },
+          "msPerFrame": {
+            "random": 2.046,
+            "sobol": 1.97975
+          },
+          "errorRatio": 0.80589,
+          "timeRatio": 0.96762,
+          "sobolNoWorse": true,
+          "timeWithin5Percent": true
+        },
+        {
+          "scene": "pt-sampler-glossy-product",
+          "backend": "webgl2",
+          "spp": 16,
+          "rmsLinear": {
+            "random": 0.11373,
+            "sobol": 0.08915
+          },
+          "msPerFrame": {
+            "random": 9.6125,
+            "sobol": 9.38125
+          },
+          "errorRatio": 0.78387,
+          "timeRatio": 0.97594,
+          "sobolNoWorse": true,
+          "timeWithin5Percent": true
+        },
+        {
+          "scene": "pt-sampler-glossy-product",
+          "backend": "webgl2",
+          "spp": 64,
+          "rmsLinear": {
+            "random": 0.05585,
+            "sobol": 0.04031
+          },
+          "msPerFrame": {
+            "random": 7.64675,
+            "sobol": 7.997
+          },
+          "errorRatio": 0.72174,
+          "timeRatio": 1.0458,
+          "sobolNoWorse": true,
+          "timeWithin5Percent": true
+        },
+        {
+          "scene": "pt-sampler-glossy-product",
+          "backend": "webgl2",
+          "spp": 256,
+          "rmsLinear": {
+            "random": 0.02787,
+            "sobol": 0.01931
+          },
+          "msPerFrame": {
+            "random": 6.74075,
+            "sobol": 6.89425
+          },
+          "errorRatio": 0.69295,
+          "timeRatio": 1.02277,
+          "sobolNoWorse": true,
+          "timeWithin5Percent": true
+        },
+        {
+          "scene": "pt-sampler-glossy-product",
+          "backend": "webgpu",
+          "spp": 16,
+          "rmsLinear": {
+            "random": 0.11373,
+            "sobol": 0.08915
+          },
+          "msPerFrame": {
+            "random": 2.95625,
+            "sobol": 3.15625
+          },
+          "errorRatio": 0.78387,
+          "timeRatio": 1.06765,
+          "sobolNoWorse": true,
+          "timeWithin5Percent": false
+        },
+        {
+          "scene": "pt-sampler-glossy-product",
+          "backend": "webgpu",
+          "spp": 64,
+          "rmsLinear": {
+            "random": 0.05585,
+            "sobol": 0.04031
+          },
+          "msPerFrame": {
+            "random": 2.28,
+            "sobol": 2.27
+          },
+          "errorRatio": 0.72174,
+          "timeRatio": 0.99561,
+          "sobolNoWorse": true,
+          "timeWithin5Percent": true
+        },
+        {
+          "scene": "pt-sampler-glossy-product",
+          "backend": "webgpu",
+          "spp": 256,
+          "rmsLinear": {
+            "random": 0.02787,
+            "sobol": 0.01931
+          },
+          "msPerFrame": {
+            "random": 2.15575,
+            "sobol": 2.311
+          },
+          "errorRatio": 0.69295,
+          "timeRatio": 1.07202,
+          "sobolNoWorse": true,
+          "timeWithin5Percent": false
+        }
+      ]
+    },
+    {
+      "case": "pathtrace-sampler-default",
+      "flipDefault": false,
+      "rule": "sobol becomes the default only if its error is no higher than random at 16, 64 and 256 samples in all three scenes on both backends, with frame time within 5% at 256 samples",
+      "reason": "glossy-product on WebGPU on the L40S took 1.072 times as long at 256 samples"
+    },
+    {
+      "case": "material-yard",
+      "machine": "m4",
+      "build": "bef1cceca8",
+      "frameIntervalMs": {
+        "webgpu": {
+          "median": 16.9,
+          "p95": 22.8
+        },
+        "webgl2": {
+          "median": 16.6,
+          "p95": 21.8
+        },
+        "webgpu-phone-size": {
+          "median": 21.5,
+          "p95": 34
+        }
+      },
+      "note": "Live run, last 240 frames. Phone size is a 390 x 844 viewport on the same Mac, not a phone."
+    }
+  ],
+  "games": {
+    "machine": "m4",
+    "method": "every live game with ?autoplay=1 for about 150 s on WebGPU and on WebGL2, two browsers at a time",
+    "build": "de0f2d1b51",
+    "games": 37,
+    "runs": 74,
+    "cleanInSweep": 57,
+    "flaggedInSweep": [
+      {
+        "game": "aura-links-3d",
+        "backend": "webgpu"
+      },
+      {
+        "game": "bank-shot",
+        "backend": "webgpu"
+      },
+      {
+        "game": "cloud-runner-port",
+        "backend": "webgl2"
+      },
+      {
+        "game": "dot-dash-3d",
+        "backend": "webgpu"
+      },
+      {
+        "game": "heatsink",
+        "backend": "webgl2"
+      },
+      {
+        "game": "number-surge",
+        "backend": "webgl2"
+      },
+      {
+        "game": "roadster-rush",
+        "backend": "webgl2"
+      },
+      {
+        "game": "silt-and-signal-port",
+        "backend": "webgl2"
+      },
+      {
+        "game": "silt-and-signal-port",
+        "backend": "webgpu"
+      },
+      {
+        "game": "strange-orbit-port",
+        "backend": "webgl2"
+      },
+      {
+        "game": "strange-orbit-port",
+        "backend": "webgpu"
+      },
+      {
+        "game": "teleoperator",
+        "backend": "webgl2"
+      },
+      {
+        "game": "tidebound",
+        "backend": "webgl2"
+      },
+      {
+        "game": "tidebound",
+        "backend": "webgpu"
+      },
+      {
+        "game": "top-tennis",
+        "backend": "webgl2"
+      },
+      {
+        "game": "vault-breakers",
+        "backend": "webgl2"
+      },
+      {
+        "game": "where-the-wind-wanders-port",
+        "backend": "webgl2"
+      }
+    ],
+    "replays": [
+      {
+        "game": "aura-links-3d",
+        "backend": "webgl2",
+        "build": "de0f2d1b51",
+        "readyAtEnd": true,
+        "consoleErrors": 0,
+        "fatal": false,
+        "fpsAtEnd": 25,
+        "seconds": 155
+      },
+      {
+        "game": "aura-links-3d",
+        "backend": "webgpu",
+        "build": "bef1cceca8",
+        "readyAtEnd": false,
+        "consoleErrors": 0,
+        "fatal": false,
+        "fpsAtEnd": 1,
+        "seconds": 137
+      },
+      {
+        "game": "bank-shot",
+        "backend": "webgpu",
+        "build": "de0f2d1b51",
+        "readyAtEnd": true,
+        "consoleErrors": 0,
+        "fatal": false,
+        "fpsAtEnd": 28,
+        "seconds": 155
+      },
+      {
+        "game": "cloud-runner-port",
+        "backend": "webgl2",
+        "build": "de0f2d1b51",
+        "readyAtEnd": true,
+        "consoleErrors": 0,
+        "fatal": false,
+        "fpsAtEnd": 21,
+        "seconds": 155
+      },
+      {
+        "game": "dot-dash-3d",
+        "backend": "webgpu",
+        "build": "bef1cceca8",
+        "readyAtEnd": true,
+        "consoleErrors": 0,
+        "fatal": false,
+        "fpsAtEnd": 60,
+        "seconds": 123
+      },
+      {
+        "game": "heatsink",
+        "backend": "webgl2",
+        "build": "bef1cceca8",
+        "readyAtEnd": true,
+        "consoleErrors": 0,
+        "fatal": false,
+        "fpsAtEnd": 16,
+        "seconds": 125
+      },
+      {
+        "game": "number-surge",
+        "backend": "webgl2",
+        "build": "bef1cceca8",
+        "readyAtEnd": true,
+        "consoleErrors": 0,
+        "fatal": false,
+        "fpsAtEnd": 36,
+        "seconds": 124
+      },
+      {
+        "game": "ramayan",
+        "backend": "webgpu",
+        "build": "de0f2d1b51",
+        "readyAtEnd": true,
+        "consoleErrors": 0,
+        "fatal": false,
+        "fpsAtEnd": 61,
+        "seconds": 154
+      },
+      {
+        "game": "roadster-rush",
+        "backend": "webgl2",
+        "build": "de0f2d1b51",
+        "readyAtEnd": true,
+        "consoleErrors": 0,
+        "fatal": false,
+        "fpsAtEnd": 29,
+        "seconds": 154
+      },
+      {
+        "game": "silt-and-signal-port",
+        "backend": "webgl2",
+        "build": "bef1cceca8",
+        "readyAtEnd": true,
+        "consoleErrors": 0,
+        "fatal": false,
+        "fpsAtEnd": 41,
+        "seconds": 124
+      },
+      {
+        "game": "silt-and-signal-port",
+        "backend": "webgpu",
+        "build": "bef1cceca8",
+        "readyAtEnd": true,
+        "consoleErrors": 0,
+        "fatal": false,
+        "fpsAtEnd": 59,
+        "seconds": 124
+      },
+      {
+        "game": "strange-orbit-port",
+        "backend": "webgl2",
+        "build": "bef1cceca8",
+        "readyAtEnd": true,
+        "consoleErrors": 0,
+        "fatal": false,
+        "fpsAtEnd": 33,
+        "seconds": 126
+      },
+      {
+        "game": "strange-orbit-port",
+        "backend": "webgpu",
+        "build": "bef1cceca8",
+        "readyAtEnd": true,
+        "consoleErrors": 0,
+        "fatal": false,
+        "fpsAtEnd": 58,
+        "seconds": 124
+      },
+      {
+        "game": "teleoperator",
+        "backend": "webgl2",
+        "build": "bef1cceca8",
+        "readyAtEnd": true,
+        "consoleErrors": 0,
+        "fatal": false,
+        "fpsAtEnd": 27,
+        "seconds": 125
+      },
+      {
+        "game": "tidebound",
+        "backend": "webgl2",
+        "build": "de0f2d1b51",
+        "readyAtEnd": true,
+        "consoleErrors": 0,
+        "fatal": false,
+        "fpsAtEnd": 74,
+        "seconds": 154
+      },
+      {
+        "game": "tidebound",
+        "backend": "webgpu",
+        "build": "de0f2d1b51",
+        "readyAtEnd": true,
+        "consoleErrors": 0,
+        "fatal": false,
+        "fpsAtEnd": 151,
+        "seconds": 154
+      },
+      {
+        "game": "top-tennis",
+        "backend": "webgl2",
+        "build": "de0f2d1b51",
+        "readyAtEnd": true,
+        "consoleErrors": 0,
+        "fatal": false,
+        "fpsAtEnd": 81,
+        "seconds": 154
+      },
+      {
+        "game": "vault-breakers",
+        "backend": "webgl2",
+        "build": "de0f2d1b51",
+        "readyAtEnd": true,
+        "consoleErrors": 0,
+        "fatal": false,
+        "fpsAtEnd": 36,
+        "seconds": 155
+      },
+      {
+        "game": "where-the-wind-wanders-port",
+        "backend": "webgl2",
+        "build": "de0f2d1b51",
+        "readyAtEnd": true,
+        "consoleErrors": 0,
+        "fatal": false,
+        "fpsAtEnd": 20,
+        "seconds": 155
+      }
+    ],
+    "note": "Flagged means a logged console error, or not ready at the end. Each flagged run was replayed with one browser at a time for 90 to 155 s: 0 console errors. The runs are time-boxed; most games did not finish a complete playthrough in that time. aura-links-3d on WebGPU reads not ready at the end of its replay because the game reloads its page between holes; the site built from 0df03a4d3a, before this work, does the same at similar frame rates."
+  }
+}
