@@ -52,8 +52,8 @@ const WAVE2_SALTWIND_ASSETS = defineAuraAssets({
   saltwindSpyderWheelR: {
     type: "model",
     format: "glb",
-    url: "/models/wave2/saltwind-spyder-wheel-r.glb?v=7a3ed523dc24",
-    hash: "sha256-7a3ed523dc24fd6fff434a308822b44c810a056deaf042a324f3cd0be43f812",
+    url: "/models/wave2/saltwind-spyder-wheel-r.glb?v=7a3ed4523dc2",
+    hash: "sha256-7a3ed4523dc24fd6fff434a308822b44c810a056deaf042a324f3cd0be43f812",
     bounds: [0.2964, 0.2916, 0.1342],
     sizeBytes: 703236
   }

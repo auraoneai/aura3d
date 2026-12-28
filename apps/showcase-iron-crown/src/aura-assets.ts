@@ -38,8 +38,8 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
     type: "lut",
     format: "cube",
     url: "/aura-assets/ironcrownLutColosseumOchre.cf791107.cube",
-    hash: "sha256-cf791107c06f2d743c8676ecfca1c73ab6643b9e61f9883f35abd11e602aa6e",
-    sizeBytes: 103315,
+    hash: "sha256-cf791107c06f2d743c8676ecfca1c73ab6643b9e61f9883f335abd11e602aa6e",
+    sizeBytes: 103306,
     metadata: {
       "thumbnailUrl": "/aura-assets/ironcrownLutColosseumOchre.thumb.svg",
       "quality": "ungraded",
