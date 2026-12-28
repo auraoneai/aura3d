@@ -249,10 +249,15 @@ export interface MlsMpmStepMetrics {
   readonly centerOfMass: [number, number, number];
   /** Substeps this step ran (`0` when nothing was stepped). */
   readonly substeps: number;
+  /**
+   * Simulated seconds this step covered. Less than `dt` when `dt` was over 0.04 s, or when a budget caps
+   * `substeps: "auto"` below what the live materials need: the solver then runs slower than real time instead of becoming unstable.
+   */
+  readonly advancedSeconds: number;
 }
 
 /** Metrics derived from the particle arrays alone. */
-type MlsMpmStateMetrics = Omit<MlsMpmStepMetrics, "step" | "time" | "backend" | "requestedParticles" | "substeps">;
+type MlsMpmStateMetrics = Omit<MlsMpmStepMetrics, "step" | "time" | "backend" | "requestedParticles" | "substeps" | "advancedSeconds">;
 
 const DEFAULT_MPM_BOUNDS: MlsMpmBounds = Object.freeze({
   min: [-2, 0, -2] as const,
@@ -284,6 +289,11 @@ const MLS_MPM_AUTO_CFL = 0.35;
 const MLS_MPM_AUTO_MAX_SUBSTEPS = 32;
 /** Extra automatic substeps on WebGPU, where particle speed is known only from the last landed readback. */
 const MLS_MPM_AUTO_GPU_MARGIN = 1.25;
+/**
+ * Share of the automatic substep count each material needs to stay calm, by material id. Measured by dragging a box
+ * through a bed for 5 s on 20 and 32 cell grids: with fewer substeps the bed keeps moving and swells.
+ */
+const MLS_MPM_STABLE_SHARE = [0.6, 0.35, 0.6, 0.8, 0.85, 0.45] as const;
 /** Compute entry points in `MLS_MPM_WGSL`, dispatched in this order once per substep. */
 export const MLS_MPM_ENTRY_POINTS = ["clear_grid", "p2g_scatter", "grid_update", "g2p_gather"] as const;
 /** Bytes read back per particle: `posMass` (vec4) + `velJp` (vec4). */
@@ -2572,21 +2582,29 @@ export class MlsMpmSolver {
   }
 
   /**
-   * Substeps for a step of `dt` seconds: the fixed count, or with `substeps: "auto"` enough that neither the
-   * stiffest live material's wave nor the fastest particle or collider crosses more than `MLS_MPM_AUTO_CFL` cells
-   * per substep. On WebGPU `vmax` is as old as the last landed readback, hence the margin.
+   * Substeps for a step of `dt` seconds, and the seconds they may cover. The count is the fixed one, or with
+   * `substeps: "auto"` enough that neither the stiffest live material's wave nor the fastest particle or collider crosses
+   * more than `MLS_MPM_AUTO_CFL` cells per substep. On WebGPU `vmax` is as old as the last landed readback, hence the
+   * margin. When the budget caps the automatic count below what the live materials need, the step covers less time.
    */
-  private resolveSubsteps(dt: number, vmax: number): number {
-    if (!this.autoSubsteps) return this.substeps;
+  private planStep(dt: number, vmax: number): { readonly substeps: number; readonly seconds: number } {
+    if (!this.autoSubsteps) return { substeps: this.substeps, seconds: dt };
     const ids = this._materialIds;
     let live = 0;
     for (let i = 0; i < this.activeCount; i++) live |= 1 << ids[i]!;
-    let wave = 0;
-    for (const m of this.constitutive) if (live & (1 << m.materialId)) wave = Math.max(wave, m.waveSpeed);
+    let wave = 0, share = 0;
+    for (const m of this.constitutive) {
+      if (!(live & (1 << m.materialId))) continue;
+      wave = Math.max(wave, m.waveSpeed);
+      share = Math.max(share, MLS_MPM_STABLE_SHARE[m.materialId]!);
+    }
     const [gx, gy, gz] = this.gravity;
     const speed = wave + Math.max(vmax, this.colliderMaxSpeed) + Math.hypot(gx, gy, gz) * dt;
-    const count = Math.ceil((dt * speed) / (MLS_MPM_AUTO_CFL * this.dx));
-    return Math.min(Math.max(this.gpu ? Math.ceil(count * MLS_MPM_AUTO_GPU_MARGIN) : count, 1), this.substeps);
+    const wanted = (dt * speed) / (MLS_MPM_AUTO_CFL * this.dx);
+    const count = Math.ceil(wanted);
+    const substeps = Math.min(Math.max(this.gpu ? Math.ceil(count * MLS_MPM_AUTO_GPU_MARGIN) : count, 1), this.substeps);
+    const least = wanted * share;
+    return { substeps, seconds: least > substeps ? (dt * substeps) / least : dt };
   }
 
   private maxParticleSpeed(): number {
@@ -2635,7 +2653,8 @@ export class MlsMpmSolver {
         maxSpeed: 0,
         meanJp: 1,
         centerOfMass: [0, 0, 0],
-        substeps: 0
+        substeps: 0,
+        advancedSeconds: 0
       };
     }
 
@@ -2643,8 +2662,8 @@ export class MlsMpmSolver {
     const res = this.gpu;
     if (res) {
       if (this.autoSubsteps && !this.landedMetrics) this.landedMetrics = this.computeMetricsFromCpuArrays(n);
-      const substeps = this.resolveSubsteps(clampedDt, this.landedMetrics?.maxSpeed ?? 0);
-      const subDt = clampedDt / substeps;
+      const { substeps, seconds } = this.planStep(clampedDt, this.landedMetrics?.maxSpeed ?? 0);
+      const subDt = seconds / substeps;
       let ok = false;
       try {
         this.encodeGpuStep(res, subDt, substeps);
@@ -2662,7 +2681,8 @@ export class MlsMpmSolver {
           time: this.elapsed,
           backend: "webgpu",
           requestedParticles: this.requestedParticles,
-          substeps
+          substeps,
+          advancedSeconds: seconds
         };
       }
     }
@@ -2673,10 +2693,10 @@ export class MlsMpmSolver {
     const n = this.activeCount;
     if (n === 0) {
       this.stepCount++;
-      return { ...this.computeMetricsFromCpuArrays(0), step: this.stepCount, time: this.elapsed, backend: "cpu", requestedParticles: this.requestedParticles, substeps: 0 };
+      return { ...this.computeMetricsFromCpuArrays(0), step: this.stepCount, time: this.elapsed, backend: "cpu", requestedParticles: this.requestedParticles, substeps: 0, advancedSeconds: 0 };
     }
-    const substeps = this.resolveSubsteps(clampedDt, this.autoSubsteps ? this.maxParticleSpeed() : 0);
-    const subDt = clampedDt / substeps;
+    const { substeps, seconds } = this.planStep(clampedDt, this.autoSubsteps ? this.maxParticleSpeed() : 0);
+    const subDt = seconds / substeps;
     const dx = this.dx;
     const invDx = this.invDx;
     const cScale = 4 * invDx * invDx;
@@ -2995,7 +3015,8 @@ export class MlsMpmSolver {
       time: this.elapsed,
       backend: "cpu",
       requestedParticles: this.requestedParticles,
-      substeps
+      substeps,
+      advancedSeconds: seconds
     };
   }
 }

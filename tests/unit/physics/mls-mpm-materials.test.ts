@@ -200,6 +200,40 @@ describe("automatic substeps", () => {
     expect(() => new MlsMpmSolver({ substeps: "fast" as "auto" })).toThrow(RangeError);
   });
 
+  it("cover less time instead of longer substeps when the budget is too small", () => {
+    const roomy = solverAt(0, "auto", "mud"), tight = solverAt(0, "auto", "mud");
+    tight.setSolverBudget({ substeps: 2 });
+    const free = roomy.step(dt), capped = tight.step(dt);
+    expect(free.advancedSeconds).toBe(dt);
+    expect(capped.substeps).toBe(2);
+    expect(capped.advancedSeconds).toBeLessThan(dt);
+    expect(tight.time).toBeCloseTo(capped.advancedSeconds, 12);
+    // Longer frames do not lengthen the substeps much further: only gravity's share of the speed grows with dt.
+    expect(tight.step(0.04).advancedSeconds / capped.advancedSeconds).toBeCloseTo(1, 1);
+  });
+
+  it("leave a fixed count covering the whole step, also under a lower budget", () => {
+    const fixed = solverAt(20, 4, "mud");
+    expect(fixed.step(dt).advancedSeconds).toBe(dt);
+    fixed.setSolverBudget({ substeps: 2 });
+    expect(fixed.step(dt)).toMatchObject({ substeps: 2, advancedSeconds: dt });
+  });
+
+  it("leaves a mud bed at rest after a box is dragged through it on the CPU budget of 2 substeps", () => {
+    const bed = new MlsMpmSolver({ material: "mud", particles: 2200, cpuParticleCap: 2200, gridResolution: 20, bounds: { min: [-1, 0, -0.6], max: [1, 1, 0.6] }, substeps: "auto" });
+    bed.setSolverBudget({ substeps: 2 });
+    const spacing = bed.dx * 0.5;
+    bed.emitBlock([0, spacing * 3.2, 0], [26, 6, 14], spacing);
+    for (let time = 0; time < 5; time = bed.time) {
+      const moving = time < 3;
+      bed.setColliders([{ shape: "box", position: [moving ? Math.sin(time * 1.6) * 0.7 : 5, 0.12, 0], rotation: [0, 0, 0, 1], dimensions: [0.06, 0.12, 0.3], linearVelocity: [moving ? Math.cos(time * 1.6) * 1.12 : 0, 0, 0] }]);
+      bed.step(dt);
+    }
+    let energy = 0;
+    for (const v of bed.velocities.subarray(0, bed.count * 3)) energy += v * v;
+    expect(Math.sqrt(energy / bed.count)).toBeLessThan(0.05); // 0.134 when the capped substeps covered the whole frame
+  }, 60_000);
+
   it("add a 25% margin on WebGPU and dispatch that many substeps", () => {
     const gpu = storingDevice();
     const solver = solverAt(8);
