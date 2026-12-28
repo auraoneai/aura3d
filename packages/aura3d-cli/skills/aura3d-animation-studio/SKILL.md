@@ -136,7 +136,7 @@ consistent across cuts so intercut `16:9` and `9:16` shots share one world.
    look-ahead speech ducking (`<= 33 ms` sync). `qc` checks 11 gates (`ffprobeStream`,
    `realGpuProvenance`, non-duplicate `dHashMotionDelta`, `audioLoudness`, `avSync`,
    `flashSafetyWcag`, `paidTierRights`, `captionsAndVariety`, `textSafety`, `slopLint`,
-   `slideshowRisk`). `scene proof` gates the final render; `scene review` gates public upload.
+   `slideshowRisk`). `flashSafetyWcag` also fails on flashing in part of the frame; `aura3d film qa <video>` checks any other film. `scene proof` gates the final render; `scene review` gates public upload.
    Characters: `pnpm scene:determinism` + `tools/animation-studio-gate-suite/index.ts`, then evidence-review.
 
 ## Stop and report

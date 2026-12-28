@@ -553,7 +553,7 @@ and chains to `app.post.addChain(...)`. Reference: [postprocess options and evid
 | `effects.visibilityBitmaskAO` | node | Visibility-bitmask ambient occlusion (`gtvbao`, `n8ao`, `gtao`). |
 | `effects.indirectLight` | node | Screen-space indirect light (diffuse bounce). |
 | `effects.globalIllumination` | node | Diffuse bounce light. `model: "auto"` (default) and `"ddgi"` use ray-traced probes on both backends; `"ssgi"` is the screen-space pass. See [global illumination](#global-illumination-and-reflections). |
-| `effects.screenSpaceReflections` | node | Screen-space reflections against renderer depth. |
+| `effects.screenSpaceReflections` | node | Screen-space reflections against renderer depth. Reflections on curved glossy surfaces are filtered; flat floors and mirrors stay sharp. |
 | `effects.voxelReflections` | node | Voxel-traced reflections for what is off screen; screen-space reflections draw over them where they have a hit. |
 | `effects.contactShadows` | node | Screen-space contact shadows for every shadow-casting light: sun, spot and point. `lights: "sun"` limits them to the directional light. |
 | `effects.ffxDenoise` | node | Temporal denoiser for shadows and reflections, plus a progressive beauty-shot denoiser. Mounts its own post pass. |
@@ -946,7 +946,7 @@ Guides: [instancing, LOD, culling and text](geometry-instancing-lod-text.md), [w
 | `@aura3d/engine/procedural` | Seeded noise (`createSimplexNoise2D/3D/4D`, `createFbm2D`), 2D paths (`path2d`), curves (`catmullRomCurve`, `hilbertCurve3D`), `latheGeometry`, `sweepGeometry`, `parametricSurface`, `heightfieldGeometry`, `composeGeometry`, colour maps | [procedural helpers](../agents/procedural-helpers.md) |
 | `@aura3d/engine/sculpt` | Mesh sculpting kernel: lathe, loft, tube sweeps, bevels, implicit-SDF sculpting (`sculptOrganicSdfMesh`), SDF limb chains, hair and garments, vertex painting, smoothing, `memoizeGeometry` | [sculpt](../api/sculpt.md) |
 | `@aura3d/engine/scatter` | Deterministic placement: `scatterInArea`, `scatterAlongPath`, `splitScatterByDistance`, `scatterTransforms`, `createScatterRandom` | [scatter and merge](../api/scatter-merge.md) |
-| `@aura3d/engine/geometry-tools` | Mesh operations: `simplifyAuraMesh`, `tessellateAuraMesh`, `weldAuraGeometry`, `quantizeAuraGeometry`, MikkTSpace tangents, UV atlas, surface sampler, curve deform, extruded text (`createAuraTextGeometry`, `loadTypeface`), procedural car/skyscraper/coaster geometry | [helpers and addon geometry](../api/parity-geometry-addons-helpers.md) |
+| `@aura3d/engine/geometry-tools` | Mesh operations: `bevelAuraMesh` ([bevel any closed mesh](../agents/procedural-helpers.md#bevel-a-closed-mesh)), `simplifyAuraMesh`, `tessellateAuraMesh`, `weldAuraGeometry`, `quantizeAuraGeometry`, MikkTSpace tangents, UV atlas, surface sampler, curve deform, extruded text (`createAuraTextGeometry`, `loadTypeface`), procedural car/skyscraper/coaster geometry | [helpers and addon geometry](../api/parity-geometry-addons-helpers.md) |
 
 ## Renderer, workers and diagnostics
 
@@ -999,11 +999,38 @@ for stills, product shots and reference frames.
 - It traces PBR materials with their textures, transmission, directional, point, spot and rect lights and the environment.
   Sky, particles and other pixels that hit no mesh keep the raster image.
 - `denoise` is `"hush"` (default), `"oidn"` or `"none"`; `maxSamples` defaults to 4096; `resolutionScale` follows the tier.
+- `sampler` is `"random"` (default) or `"sobol"`. `"sobol"` uses Owen-scrambled Sobol points, which spread the samples of each
+  pixel more evenly, so the same number of samples usually leaves less noise ([measured below](#sobol-against-random)). It works
+  on both backends, and changing it restarts the accumulation. Alpha cut-outs always use random numbers.
 - `material.custom` surfaces keep their raster shading, and bounced light uses their declared colour uniforms. A custom
   material that declares none bounces neutral grey (`PATH_TRACE_CUSTOM_MATERIAL_UNDECLARED`).
 - `pathTrace.stats()` returns the backend, sample count, timings and warnings.
 
-Captured on a real Apple GPU on both backends.
+The path tracer was captured on a real Apple GPU on both backends.
+
+```ts
+import { renderer, scene } from "@aura3d/engine";
+
+const pathTrace = renderer.pathTrace({ sampler: "sobol", maxSamples: 1024 });
+export const still = scene().add(pathTrace);
+```
+
+#### Sobol against random
+
+RMS error of `"sobol"` divided by that of `"random"`. Below 1 means less error.
+
+| Scene | 16 samples | 64 samples | 256 samples |
+| --- | ---: | ---: | ---: |
+| Lit by area lights | 0.46 | 0.44 | 0.48 |
+| Glossy product | 0.78 | 0.72 | 0.69 |
+| Diffuse room | 1.00 | 0.91 | 0.81 |
+
+Measured for 6.7 at 640x360 with 4 seeds and no denoiser, on the displayed frame decoded to linear, against a 16,384-sample
+random reference ([evidence](../../evidence/gpu-verify/6.7.0/summary.json)). The ratios were the same to three decimals on WebGL2
+and WebGPU, on a virtualised Apple M4 Mac (headless Chrome 159, Metal) and an NVIDIA L40S (headless Chromium 150, Linux, Vulkan).
+
+Time per frame at 256 samples was within 5% of random in every case on the M4. On the L40S the glossy product took 7.2% longer on
+WebGPU. `"random"` stays the default because of that case. Choose `"sobol"` for stills, above all with area lights.
 
 ### Screenshots and frame capture
 
@@ -1036,5 +1063,5 @@ Skinning and morph rendering: [skinning and morphs](skinning-and-morphs.md). Con
 ## Claims
 
 The feature captures mentioned on this page ran on one Apple M6 Mac; [the summary](../../evidence/gpu-verify/6.5.0/summary.json) lists them per area, with what is
-still open. Rendering claims need pixel evidence: read [rendering proof required](../agents/rendering-proof-required.md) and
+still open. The sampler comparison is newer and ran on the two machines it names. Rendering claims need pixel evidence: read [rendering proof required](../agents/rendering-proof-required.md) and
 [claims and boundaries](../agents/claims-and-boundaries.md) before writing README, showcase or release text.

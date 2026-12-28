@@ -166,10 +166,40 @@ elsewhere).
 | --- | --- |
 | `validate` | Static checks of scene source: colours, unknown options, members and exports, invented assets, framing, lighting. |
 | `render` | Build, serve and screenshot the app in headless Chrome; JSON diagnostics with errors, codes, luma, saturation and subject fill. |
-| `render take` | Render a deterministic offline camera take with shutter accumulation, optional soundscape WAV, and FFmpeg MP4/ProRes encoding. |
+| `render take` | Render a deterministic offline camera take with shutter accumulation, optional soundscape WAV, and FFmpeg MP4/ProRes encoding, then check the film for unsafe flashing (`--no-qa` skips the check). |
+| `film qa` | Check any finished video or PNG frame folder for unsafe flashing, black, dark or frozen spans, one-frame pops and bad loop seams. |
 | `verify` | Typecheck, asset check, lint, build, serve, render in Chrome and inspect a project; one JSON report. |
 | `check-deploy` | Check the build output against `aura.assets.json`; `--release` adds licence and quality gates, `--browser` loads routes in headless Chromium. |
 | `build` | Bundle a built app into one self-contained offline HTML file (`--standalone`). |
+
+### Checking a film
+
+```bash
+npx @aura3d/cli@latest film qa out.mp4
+npx @aura3d/cli@latest film qa loop.mp4 --loop --strict --hold 2..3.5
+npx @aura3d/cli@latest film qa ./frames --fps 60 --json
+```
+
+- **Unsafe flashing fails the check.** The limit is WCAG 2.3.1: more than three
+  flashes in any second, general or saturated red, over a quarter of the frame
+  or a quarter of a 341x256 window on a 1024x768 display. `--max-flashes`
+  changes the limit of three. Flashing in a smaller patch is only a warning.
+- **Picture findings warn.** Black starts and ends, nearly black spans, frozen
+  spans and one-frame pops can be deliberate, so they fail only with
+  `--strict`. `--hold 2..3.5` marks a still range in seconds as intended.
+  `--loop` also compares the last frame with the first. A pop is a single frame
+  where part of the picture matches neither the frame before nor the one after;
+  a cut is not a pop.
+- **Input.** Video needs `ffmpeg` and `ffprobe` in `PATH`. A folder of `.png`
+  frames needs `--fps`, which a video does not accept.
+- **Exit codes:** 0 passed (warnings are possible), 1 unsafe flashing or a
+  finding with `--strict`, 2 bad arguments, a missing tool or a decode error.
+
+`render take` runs the same check on the film it encodes. It exits 1 when the film
+flashes unsafely, and also when the check cannot run, for example without
+`ffprobe`. The film is kept either way, and `--json` reports `qa` or
+`qaSkippedReason`. `--qa-loop` checks the loop point and `--no-qa` turns the check
+off. A pass is evidence, not a safety certification.
 
 ### Migration
 

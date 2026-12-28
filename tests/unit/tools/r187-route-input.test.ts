@@ -78,6 +78,7 @@ describe("F8 Cross Hop input", () => {
 describe("F8 showcase controls", () => {
   it.each([
     { appId: "relay-workcell", button: "#run", initial: { cycleState: "running", cycleTime: 0, phase: "Approach" }, next: { cycleTime: 0.6 } },
+    { appId: "material-yard", button: "#demo", initial: { mode: "demo", demoStop: 0 }, next: { demoStop: 1 } },
     { appId: "ember-courier", button: "#launch", initial: { gameState: "running", elapsed: 0 }, next: { elapsed: 0.1 } },
     { appId: "vesper-gt", button: '[data-view="wheel"]', initial: { camera: { view: "body" } }, next: { camera: { view: "wheel" } } }
   ])("checks the actual state after activating $appId", async ({ appId, button, initial, next }) => {

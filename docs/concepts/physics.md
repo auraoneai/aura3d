@@ -5,7 +5,7 @@ Aura3D ships physics in four layers. Pick the highest one that does the job:
 | Layer | Import | What it is for |
 | --- | --- | --- |
 | `app.physics` | `@aura3d/engine` (on every `createAuraApp` app) | Gameplay physics on a mounted scene: bodies declared with `.physics({...})`, runtime bodies, impulses, joints, sensors, raycasts, collision layers, events, debug lines. |
-| `physics` namespace | `@aura3d/engine` | Standalone worlds without an app (`physics.world`, `physics.worldAsync`, `physics.worldFromScene`), shape helpers, and scene-node builders for particle fluids, destructible walls, deformables, MLS-MPM, GPU AVBD, Voronoi shatter, XPBD ropes and Pacejka vehicles. |
+| `physics` namespace | `@aura3d/engine` | Standalone worlds without an app (`physics.world`, `physics.worldAsync`, `physics.worldFromScene`), shape helpers, and scene-node builders for particle fluids, liquid surfaces, destructible walls, deformables, MLS-MPM (sand, snow, mud), GPU AVBD, Voronoi shatter, XPBD ropes and Pacejka vehicles. |
 | Solver package | `@aura3d/engine/physics` (also published as `@aura3d/physics`) | The classes underneath: `PhysicsWorld`, `RigidBody`, `Collider`, `Shape`, `Constraint`, `PhysicsStepper`, kinematic and hitbox worlds, mesh BVH and surface queries, and the advanced solver classes. See [the solver package reference](../physics/runtime.md). |
 | Rapier adapter | `@aura3d/physics-rapier` | A direct, Aura3D-typed adapter over Rapier (`createRapierPhysics`) for projects that want Rapier's own body, joint, character and vehicle model. |
 
@@ -195,11 +195,11 @@ async function simulate(): Promise<void> {
 Each builder returns a scene node. Add it to the scene and the app steps it every frame, draws it, and collides it with the app's physics world.
 
 - **Stepping.** You do not call `step`. If you call the builder's `step(dt)` inside `app.onFrame`, that replaces the automatic step for the frame, so older code is not stepped twice. `autoStep: false` turns the automatic step off. `physics.vehicle` is the exception: it needs driver input, so call its `step(dt, controls)` yourself.
-- **Collision.** Particles, rope nodes, cloth and deformable vertices and fragments are pushed out of every non-sensor collider in `app.physics`. `coupling: { twoWay: true }` also pushes dynamic bodies back, with `particleMass` setting how hard. `coupling: { collide: false }` turns collision off. The solvers do not collide with each other.
-- **What is drawn.** Fluids and MPM are round particles (`points.stream`), so their node kind is `points`. `destructible` and `gpuAvbd` are groups of instanced blocks, one batch per material. Rope, cloth and deformables update their mesh in place, and a tear or snap swaps the topology. Nodes get a runtime id such as `aura-sim-cloth-1` unless you set one with `.runtime({ id })`.
-- **GPU and CPU.** `gpuAvbd`, `mpm` and `deformable` run in WebGPU compute shaders and draw the frame they solve. Positions you read in JavaScript come from an asynchronous readback, so they lag by about a frame. On WebGL2 the same model runs on the CPU with a smaller budget (`PHYSICS_FX_CPU_FALLBACK`); if a WebGPU device fails, `PHYSICS_FX_GPU_FALLBACK` gives the reason. Fluids, `destructible`, rope and cloth always solve on the CPU.
+- **Collision.** Particles, rope nodes, cloth and deformable vertices and fragments are pushed out of every non-sensor collider in `app.physics`. `coupling: { twoWay: true }` also pushes dynamic bodies back, with `particleMass` setting how hard. `coupling: { collide: false }` turns collision off. The solvers do not collide with each other. `physics.mpm` meets spheres, boxes and capsules inside its own step instead; see [below](#sand-snow-mud-and-wet-sand).
+- **What is drawn.** `particleFluids`, `whitewater` and MPM are round particles (`points.stream`), so their node kind is `points`. `fluidSurface` is one mesh. `destructible` and `gpuAvbd` are groups of instanced blocks, one batch per material. Rope, cloth and deformables update their mesh in place, and a tear or snap swaps the topology. Nodes get a runtime id such as `aura-sim-cloth-1` unless you set one with `.runtime({ id })`.
+- **GPU and CPU.** `gpuAvbd`, `mpm` and `deformable` run in WebGPU compute shaders and draw the frame they solve. Positions you read in JavaScript come from an asynchronous readback, so they lag by about a frame. On WebGL2 the same model runs on the CPU with a smaller budget (`PHYSICS_FX_CPU_FALLBACK`); if a WebGPU device fails, `PHYSICS_FX_GPU_FALLBACK` gives the reason. `particleFluids`, `fluidSurface`, `whitewater`, `destructible`, rope and cloth always solve on the CPU.
 
-Fluid, MPM, rope, destructible, GPU AVBD, deformable, cloth and two-way coupling were captured on a real Apple GPU on WebGL2 and WebGPU (`examples/physics-fx-verify/`). `physics.shatter` and `physics.vehicle` are unit-tested only, so capture your own route before claiming how they look.
+Particle fluid, rope, destructible, GPU AVBD, deformable, cloth and two-way coupling were captured on an Apple M6 Mac on WebGL2 and WebGPU for 6.5. For 6.7, MPM colliders, wet sand, mixed materials, automatic substeps, `fluidSurface` and `whitewater` were captured on an Apple M4 Mac on both backends ([evidence](../../evidence/gpu-verify/6.7.0/summary.json), cases in `examples/physics-fx-verify/`). `physics.shatter` and `physics.vehicle` have unit tests only, so capture your own route before claiming how they look. `physics.fluidSurface` and `physics.whitewater` stay `prototype`.
 
 | Builder | Solver | Options and presets |
 | --- | --- | --- |
@@ -207,7 +207,9 @@ Fluid, MPM, rope, destructible, GPU AVBD, deformable, cloth and two-way coupling
 | `physics.destructible(options)` | `AvbdStructureSolver`: rigid blocks joined by breakable welds | `material`: `timber`, `brick`, `concrete`, `glass` (`AVBD_MATERIAL_NAMES`); `blocks` (for example from `buildBrickWallSpec(cols, rows)`), `welds`, `breakThreshold`. Builder: `step(dt)`, `applyImpulse`, `applyExplosion(center, radius, strength)`. |
 | `physics.gpuAvbd(options)` | `GpuAvbdSolver`: the same structure solver with graph-colored WebGPU compute, CPU fallback | `solver`: `auto`, `gpu-avbd`, `cpu-avbd`; `material`, `blocks`, `welds`, `iterations`, `substeps`. |
 | `physics.deformable(mesh, options)` | `NeuralDeformableSolver`: multigrid deformable mesh with SDF colliders | `mode`: `softbody`, `hairRods`, `tearingCloth` (`DEFORMABLE_MODES`); `weave`: `silk`, `linen`, `denim` (`CLOTH_WEAVE_PRESETS`); `tearThreshold`, `sdfColliders`, `resolution` (32 or 64), `pinnedIndices`. |
-| `physics.mpm(options)` | `MlsMpmSolver`: MLS-MPM continuum on WebGPU or CPU | `material`: `snow`, `sand`, `jelly`, `ink`, `mud` (`MLS_MPM_MATERIAL_NAMES`); `particles`, `cpuParticleCap` (WebGL2 limit), `particleSize`, `gridResolution`, `boundaryMode`. Builder exposes `solver`. |
+| `physics.fluidSurface(options)` (`prototype`) | `PbfFluidSolver` in `liquid` mode, drawn as a mesh through `ParticleSurfaceField` | `maxParticles`, `bounds`, `smoothingRadius`, `viscosity`, `restDensity`, `gravity`; `surface`, `maxUpdatesPerSecond`, `material`. Builder: `step(dt)`, `emitBlock(center, counts, spacing?)`, `solver`. |
+| `physics.whitewater({ source })` (`prototype`) | `WhitewaterSolver`: spray, foam and bubbles for a particle fluid | `source` (required): a `fluidSurface` or `particleFluids` builder; `maxParticles`, `emission`, `lifetimeSeconds`, `trappedAir`, `waveCrest`, `kineticEnergy`, `seed`, `color`, `particleSize`. Builder: `step(dt)`, `solver`. |
+| `physics.mpm(options)` | `MlsMpmSolver`: MLS-MPM continuum on WebGPU or CPU | `material`: `snow` (default), `sand`, `jelly`, `ink`, `mud`, `wet-sand` (`MLS_MPM_MATERIAL_NAMES`); `particles`, `cpuParticleCap`, `particleSize`, `gridResolution`, `bounds`, `substeps`, `boundaryMode`. Builder: `step(dt)`, `emitBlock`, `emitSphere`, `solver`. |
 | `physics.shatter(mesh, options)` | `shatterMeshVoronoi`: Voronoi fracture into shard meshes | `impactPoint`, `shards`, `mode` (`voronoi-3d`, `voronoi-2.5d`), `impulse`, `seed`, `innerMaterial`, `outerMaterial`. Builder exposes `shards`. |
 | `physics.rope(options)` | `XpbdRopeSystem`: XPBD rope with Bishop-frame tube skinning | `from`, `to`, `segments`, `style` (`XPBD_ROPE_STYLES`: `cable`, `chain`, `hose`, `vine`), `compliance`, `breakForce`, `pinStart`, `pinEnd`. Builder: `step(dt)`, `setPinPosition`, `breakEvents`, `currentTubeGeometry`. |
 | `physics.vehicle(options)` | `PacejkaVehicleController`: 4-wheel raycast suspension with Pacejka tire forces | `pacejkaPreset`: `street`, `sport`, `rally`, `drift`; `surfaces`: `tarmac`, `gravel`, `grass`, `wet`; `chassis`, `suspensionTravel`. Builder: `step(dt, { throttle, brake, steer, handbrake?, reverse? }, groundRaycast?)`, `reset()`, `controller`. |
@@ -228,6 +230,80 @@ app.onFrame(({ dt }) => {
 });
 wall.applyExplosion([4, 1, 0], 1.5, 12);
 ```
+
+#### Sand, snow, mud and wet sand
+
+`physics.mpm` simulates material that piles up, packs and flows. This example rolls a ball through a block of wet sand with snow on top:
+
+```ts
+import { createAuraApp, lights, physics, primitives, scene } from "@aura3d/engine";
+
+const bed = physics.mpm({ material: "wet-sand", particles: 4608, cpuParticleCap: 4608, substeps: "auto" });
+bed.emitBlock([0, 1, 0], [16, 16, 16]);
+bed.emitBlock([0, 2.5, 0], [8, 8, 8], undefined, undefined, "snow"); // spacing and velocity keep their defaults
+
+const app = createAuraApp("#stage", {
+  scene: scene()
+    .add(lights.sun({ elevationDeg: 40, intensity: 3 }))
+    .add(bed)
+    .add(primitives.sphere({ name: "roller", size: [0.8, 0.8, 0.8] }).position(-1.6, 0.5, 0).runtime({ id: "roller" })
+      .physics({ type: "kinematic", shape: "sphere", radius: 0.4, friction: 0.8 }))
+});
+
+async function start(): Promise<void> {
+  await app.ready();
+  const body = app.physics.bodies.require("roller");
+  const node = app.nodes.require("roller");
+  let x = -1.6;
+  app.onFrame(({ dt }) => {
+    x = Math.min(1.6, x + dt * 0.8);
+    body.setPosition([x, 0.5, 0]);
+    node.setPosition(x, 0.5, 0);
+  });
+}
+void start();
+```
+
+- **Colliders.** Spheres, boxes and capsules that reach `bounds` push and drag the material inside the solver, on WebGPU and on the CPU. Each uses its own `friction` (default 0.5) and the motion of its body. A kinematic body's speed comes from how far it moved since the last frame; a jump longer than the longest side of `bounds` counts as no motion, so a teleport does not throw material.
+- **What still runs after the step.** The solver takes the first 16 colliders. Planes, hulls, meshes and heightfields in reach, or more than 16 colliders, also need a pass that corrects the particles after the step. `coupling: { twoWay: true }` uses only that pass, because it applies the push on the bodies. On WebGPU the pass works from the latest readback, so it lags. The bottom of `bounds` is already a floor; if you add your own, use a box rather than a plane to stay inside the solver.
+- **Thin colliders can leak.** A collider thinner than about 1.5 grid cells can let material through. With the default 4-unit `bounds` and `gridResolution` 20 a cell is 0.25 units (`solver.dx`), so the limit is about 0.4. Raise `gridResolution` (8 to 128), shrink `bounds` or thicken the collider.
+- **Materials.** `"wet-sand"` has cohesion, so a column of it keeps more of its height than dry `"sand"`. The last argument of `emitBlock` and `emitSphere` picks a material for those particles, so one simulation can hold several. Each material draws in its own colour. `color` paints only the node's own material; the others keep their default colour. Separate nodes do not touch each other, so put materials that should meet in one node.
+- **Particle count.** Until a WebGPU device is attached, which happens after the app mounts, the solver holds at most `cpuParticleCap` particles (default 4096, at most 8192). `emitBlock` and `emitSphere` return how many particles they added; a smaller number than you asked for means it was full. To fill a larger WebGPU simulation, emit after the first frame.
+- **Substeps.** The default is a fixed 4 per step. `substeps: "auto"` picks 1 to 32 from the cell size, the stiffness of the materials and the fastest particle or collider. The CPU fallback runs at most 2 either way; when a WebGPU device arrives later, the solver goes back to your setting. The builder's `step(dt)` and `solver.step(dt)` return the number used as `substeps`.
+- **Slow motion instead of blowing up.** With `"auto"`, when the CPU fallback or `setSolverBudget` allows fewer substeps than the materials need, the step covers less time. The simulation then runs in slow motion but stays stable. `advancedSeconds` in the step result is the time covered. A fixed count always covers the whole step (up to 0.04 seconds), so on WebGL2, where it drops to 2, mud can stay restless. Use `substeps: "auto"` for mud there.
+
+Measured for 6.7 ([evidence](../../evidence/gpu-verify/6.7.0/summary.json)) on two machines: a virtualised Apple M4 Mac (headless Chrome 159, Metal) and an NVIDIA L40S (headless Chromium 150, Linux, Vulkan).
+
+| Case | Result |
+| --- | --- |
+| A kinematic wheel of 13 capsules driven for 10 simulated seconds through 50,000 sand particles, WebGPU, both machines | No particle was more than 5 mm inside the wheel in any of 20 checks. With colliders off, 475 to 778 particles were inside. |
+| Median time to step and submit a frame of that case, WebGPU, M4 | 9.1 ms with colliders, 9.4 ms without, so no measurable cost |
+| Sand columns 0.975 m tall, 1.5 simulated seconds after release, WebGPU, M4 | Wet sand stood 0.63 m tall, dry sand 0.14 m |
+| `substeps: "auto"`, WebGPU, both machines | 9 at rest, up to 18 with a fast collider |
+
+These numbers belong to these scenes and machines. On WebGL2 the solver runs on the CPU with fewer particles and at most 2 substeps. In a unit test on the CPU, a box was dragged through about 2,200 mud particles on a 20-cell grid with `"auto"` capped at 2 substeps. The mud ran at about 46% of real speed and settled: about 0.02 to 0.03 m/s of motion was left after 5 simulated seconds, against 0.134 m/s when the capped substeps still covered the whole frame.
+
+#### Liquid surface and whitewater (prototype)
+
+`physics.fluidSurface` runs the liquid solver of `particleFluids` and draws it as one mesh. `physics.whitewater` adds spray, foam and bubbles where fast liquid traps air or forms a crest.
+
+```ts
+import { createAuraApp, lights, physics, scene } from "@aura3d/engine";
+
+const water = physics.fluidSurface({ position: [0, 0.2, 0] });
+water.emitBlock([-0.4, 1, 0], [8, 16, 8]);
+const spray = physics.whitewater({ source: water, position: [0, 0.2, 0] });
+
+createAuraApp("#stage", {
+  scene: scene().add(lights.sun({ elevationDeg: 40, intensity: 3 })).add(water).add(spray)
+});
+```
+
+- **For small scenes.** Both the simulation and the meshing run on the CPU, on WebGPU and WebGL2 alike. The default is 1,024 particles in a 2 x 2 x 2 container with a `smoothingRadius` of 0.22. A larger container needs more particles or a larger `smoothingRadius`, or the liquid settles too thin to look smooth.
+- **Detail.** `surface.resolution` is the number of grid cells on the longest side (16 to 96, default 32). Sheets and strands thinner than about one cell are lost. Small separate drops are rounded, so they do not look faceted. Tighter `bounds` give finer detail. The grid grows with the cube of `resolution`.
+- **Updates.** The solver steps every frame. The mesh is rebuilt at most `maxUpdatesPerSecond` times a second (default 30), and not at all while the liquid rests.
+- **Look.** The default material is clear water with transmission. In a scene without an environment it also brings the studio softbox environment, because clear water needs something to reflect. Pass `material` to replace it. Faint noise can remain in the reflections on curved water.
+- **Whitewater** reads the `source` and never steps or changes it. Add it to the scene after the liquid and give both the same `position`. Calm water emits nothing. The thresholds suit liquid moving at 1 to 5 units per second; for slower scenes lower `kineticEnergy` and `trappedAir`. `maxParticles` defaults to 4096 (at most 65,536), and the same `seed` and steps give the same particles.
 
 ## Geometry queries without a world
 
@@ -296,7 +372,8 @@ void route();
 - CCD is opt-in (`continuousCollision`) and uses adaptive substeps; `timeOfImpact` sweeps world AABBs and ignores rotation. The substep count follows the fastest awake body and the smallest collider in the world (`motionThreshold` times that size per substep), so one fast or endlessly falling body makes every step expensive: set `maxSubSteps` with `onSubstepLimit: "clamp"` for a frame-time bound, and read `lastRequiredSubSteps` in the backend diagnostics.
 - To take a body out of play without removing it, move it away and call `sleep()`: it stays where you put it until something moving touches it or you call `wake()`. Space parked bodies so they do not overlap.
 - `game.racing` and the other genre kits are authored-unit arcade motion, not rigid-body vehicles. For physical vehicles use `world.createVehicleController` (Rapier) or `physics.vehicle` (Pacejka).
-- The advanced solver builders collide with Rapier colliders but not with each other. Two-way pushing is approximate: it applies impulses at contact points and is off by default.
+- The advanced solver builders collide with Rapier colliders but not with each other. Two-way pushing is approximate: it applies impulses at contact points after the solver's step and is off by default.
+- `physics.mpm` can leak through a collider thinner than about 1.5 grid cells. `physics.fluidSurface` simulates and meshes on the CPU and is for small scenes.
 - No claim of solver parity with another engine is made.
 
 ## Related

@@ -136,6 +136,7 @@ gate, visual approval or launch claim.
 | `ember-courier` | development showcase | Featured interactive example on the site; no `route-gates.json` entry. Not release-ready. |
 | `vesper-gt` | development showcase | Featured interactive example on the site; no `route-gates.json` entry. Not release-ready. |
 | `relay-workcell` | development showcase | Featured interactive example on the site; no `route-gates.json` entry. Not release-ready. |
+| `material-yard` | development showcase | Interactive example (sand, wet sand, snow, mud and water simulation), listed in `tools/site/interactive-examples.mjs`; no `route-gates.json` entry. Not release-ready. |
 | `directing-stage` | development showcase | Featured interactive example on the site (added in 6.4.0, listed first in `tools/site/interactive-examples.mjs`); no `route-gates.json` entry. Not release-ready. |
 
 ## Example Diagnostics

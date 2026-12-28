@@ -61,6 +61,7 @@ look renders flat on a void.
    | Prompt family | Start from | Screenshot must show |
    | --- | --- | --- |
    | Physics playground | `sceneKits.physicsPlayground` | falling cubes, settled pile, ramp, contact cues, reset |
+   | Sand, snow, mud or water | `physics.mpm`, `physics.fluidSurface` (`prototype`); limits in [pitfalls](../aura3d-core/references/pitfalls.md) | material piling up and reacting to a moving body |
    | Particle fountain | `sceneKits.particleFountain` | dense upward flow, nozzle, splash, a real emission-rate control |
    | Solar system | `sceneKits.solarSystem` | sun glow, six attached planet labels, orbit paths, stars |
    | Neon tunnel | `sceneKits.neonTunnel` | inside-tube view, receding rings, rails, controlled bloom |

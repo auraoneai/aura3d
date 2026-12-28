@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en" data-surface="paper">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Simulate Sand, Snow, Mud and Water in the Browser</title>
+<meta name="description" content="Simulate sand, wet sand, snow, mud and pouring water in TypeScript. Push the material with moving colliders on WebGPU, with a CPU fallback on WebGL2." />
+<meta name="robots" content="index, follow, max-image-preview:large" />
+<link rel="canonical" href="https://auraone.ai/aura3d/docs/browser-sand-snow-mud-water-simulation" />
+<meta property="og:site_name" content="Aura3D" />
+<meta property="og:type" content="article" />
+<meta property="og:title" content="Simulate Sand, Snow, Mud and Water in the Browser" />
+<meta property="og:description" content="Simulate sand, wet sand, snow, mud and pouring water in TypeScript. Push the material with moving colliders on WebGPU, with a CPU fallback on WebGL2." />
+<meta property="og:url" content="https://auraone.ai/aura3d/docs/browser-sand-snow-mud-water-simulation" />
+<meta property="article:published_time" content="2026-12-27" />
+<meta property="article:modified_time" content="2026-12-27" />
+
+<meta property="og:image" content="https://auraone.ai/aura3d/previews/docs/browser-sand-snow-mud-water-simulation.jpg?v=48121bcdde8e" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta property="og:image:type" content="image/jpeg" /><meta property="og:image:alt" content="Sand, snow, mud and water in the browser — Aura3D documentation featuring a yellow dozer cutting tracks through beds of sand, snow and mud beside a water tank." /><meta name="twitter:image" content="https://auraone.ai/aura3d/previews/docs/browser-sand-snow-mud-water-simulation.jpg?v=48121bcdde8e" /><meta name="twitter:image:alt" content="Sand, snow, mud and water in the browser — Aura3D documentation featuring a yellow dozer cutting tracks through beds of sand, snow and mud beside a water tank." /><meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Simulate Sand, Snow, Mud and Water in the Browser" />
+<meta name="twitter:description" content="Simulate sand, wet sand, snow, mud and pouring water in TypeScript. Push the material with moving colliders on WebGPU, with a CPU fallback on WebGL2." />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2e3f768c44d3" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=16311e0d7246" />
+<link rel="manifest" href="/site.webmanifest" />
+<link rel="preload" href="/fonts/aeonik-pro/AeonikPro-Regular.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="/fonts/aeonik-pro/AeonikPro-Medium.woff2" as="font" type="font/woff2" crossorigin />
+<meta name="theme-color" content="#fbfbf8" />
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","@id":"https://auraone.ai/aura3d/docs/browser-sand-snow-mud-water-simulation#article","headline":"Simulate Sand, Snow, Mud and Water in the Browser","description":"Simulate sand, wet sand, snow, mud and pouring water in TypeScript. Push the material with moving colliders on WebGPU, with a CPU fallback on WebGL2.","url":"https://auraone.ai/aura3d/docs/browser-sand-snow-mud-water-simulation","mainEntityOfPage":{"@type":"WebPage","@id":"https://auraone.ai/aura3d/docs/browser-sand-snow-mud-water-simulation#webpage","url":"https://auraone.ai/aura3d/docs/browser-sand-snow-mud-water-simulation","isPartOf":{"@id":"https://auraone.ai/aura3d/#website"}},"datePublished":"2026-12-27","dateModified":"2026-12-27","inLanguage":"en","author":{"@id":"https://auraone.ai/aura3d/#organization"},"publisher":{"@id":"https://auraone.ai/aura3d/#organization"},"about":{"@type":"SoftwareApplication","@id":"https://auraone.ai/aura3d/#software","name":"Aura3D","applicationCategory":"DeveloperApplication","operatingSystem":"Web","softwareVersion":"6.6.2"},"keywords":"sand simulation browser, snow simulation WebGPU, mud physics JavaScript, MLS-MPM TypeScript, wet sand simulation, particle fluid WebGL, water simulation TypeScript","citation":["https://github.com/auraoneai/aura3d/blob/main/docs/agents/effects-and-scene-kits.md","https://github.com/auraoneai/aura3d/blob/main/packages/engine/src/agent-api/nodes/gpuPhysicsPack.ts","https://doi.org/10.1145/2461912.2461948","https://doi.org/10.1145/2897824.2925906","https://doi.org/10.1145/2421636.2421641","https://doi.org/10.1007/s00371-012-0697-9"],"image":"https://auraone.ai/aura3d/previews/docs/browser-sand-snow-mud-water-simulation.jpg?v=48121bcdde8e"}</script>
+<script type="application/ld+json" id="doc-faq-ld">{"@context":"https://schema.org","@type":"FAQPage","@id":"https://auraone.ai/aura3d/docs/browser-sand-snow-mud-water-simulation#faq","mainEntity":[{"@type":"Question","name":"Can I simulate sand in the browser without WebGPU?","acceptedAnswer":{"@type":"Answer","text":"Yes. On WebGL2, physics.mpm runs on the CPU with room for 4,096 particles by default and 8,192 at most, and it takes at most 2 substeps per step."}},{"@type":"Question","name":"What is the difference between sand and wet sand?","acceptedAnswer":{"@type":"Answer","text":"Wet sand has cohesion, so a pile or a cut edge keeps a shape that dry sand does not. Choose it with material: \"wet-sand\"."}},{"@type":"Question","name":"Why does sand leak through my blade or wheel?","acceptedAnswer":{"@type":"Answer","text":"The collider is probably thinner than about 1.5 grid cells. Make it thicker, raise gridResolution, or make bounds smaller so that each cell is smaller."}},{"@type":"Question","name":"Can sand push a rigid body?","acceptedAnswer":{"@type":"Answer","text":"Yes, with coupling: { twoWay: true }. Collisions then use a pass after each step, which on WebGPU follows the latest readback."}},{"@type":"Question","name":"Is the water ready for production?","acceptedAnswer":{"@type":"Answer","text":"No. physics.fluidSurface and physics.whitewater are prototypes. They run on the CPU and suit small scenes. For lakes and oceans use world.water."}}]}</script>
+<link rel="stylesheet" href="/marketing/src/styles.css" />
+<link rel="stylesheet" href="/marketing/src/docs.css" />
+<script src="/site-chrome.js?v=9e6082219ea9" defer></script>
+</head>
+<body class="guide-page">
+<!-- site-nav surface="paper" current="docs" main="#guide-content" -->
+<a class="site-skip" href="#guide-content">Skip to content</a>
+<header class="site-header">
+  <nav class="site-nav" aria-label="Primary">
+    <a class="site-brand" href="/" aria-label="Aura3D home"><img src="/store-assets/brand/aura3d-logo.svg?v=fe402fc575de" alt="Aura3D" width="104" height="26" decoding="async"></a>
+    <div class="site-nav-links" id="site-nav-menu">
+      <a href="/apps/showcase-index/">Games</a>
+      <a href="/docs/#examples">Examples</a>
+      <a href="/docs/aura3d-vs-threejs">vs Three.js</a>
+      <a href="/docs/" aria-current="page">Docs</a>
+      <div class="site-nav-icons"><a class="site-nav-icon" href="https://github.com/auraoneai/aura3d" target="_blank" rel="noopener" aria-label="Aura3D on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2C6.48 2 2 6.58 2 12.26c0 4.53 2.87 8.37 6.84 9.73.5.09.68-.22.68-.49 0-.24-.01-1.04-.01-1.89-2.78.62-3.37-1.22-3.37-1.22-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.9 1.57 2.35 1.12 2.92.86.09-.67.35-1.12.63-1.38-2.22-.26-4.55-1.14-4.55-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.2-2.71 0 0 .84-.28 2.75 1.05A9.27 9.27 0 0 1 12 6.98c.85 0 1.7.12 2.5.34 1.9-1.33 2.74-1.05 2.74-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.81-4.57 5.06.36.32.68.95.68 1.92 0 1.38-.01 2.49-.01 2.83 0 .27.18.59.69.49A10.05 10.05 0 0 0 22 12.26C22 6.58 17.52 2 12 2Z"/></svg></a><a class="site-nav-icon" href="https://www.npmjs.com/package/@aura3d/engine" target="_blank" rel="noopener" aria-label="@aura3d/engine on npm"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M2 2h20v20H2z M5.5 5.5h13v13h-3.25V8.75H12v9.75H5.5z"/></svg></a></div>
+    </div>
+    <a class="site-start" href="/docs/agent-quickstart" data-cta="nav-start" data-product="engine-sdk" data-intent="evaluate-sdk">Start building</a>
+    <button class="site-menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav-menu" aria-label="Open menu"><span></span><span></span><span></span></button>
+  </nav>
+</header>
+<!-- /site-nav -->
+<main id="guide-content">
+<header class="doc-hero">
+  <div class="wrap doc-hero-grid">
+    <div>
+      <a class="guide-breadcrumb" href="/docs/">Aura3D documentation</a>
+      <h1>Sand, snow, mud and water in the browser</h1>
+      <p class="hero-lede">Fill a box with sand, snow or mud and push it with a wheel, a foot or a blade. Pour water that draws as one surface. Each is a scene node that the app steps for you.</p>
+      <div class="hero-cta"><a class="btn btn-primary" href="/docs/agent-quickstart?source=docs&amp;from=docs%3Abrowser-sand-snow-mud-water-simulation&amp;originRoute=%2Fdocs%2Fbrowser-sand-snow-mud-water-simulation&amp;originCta=hero-primary&amp;product=engine-sdk&amp;intent=evaluate-sdk" rel="nofollow" data-cta="browser-sand-snow-mud-water-simulation-hero-primary" data-product="engine-sdk" data-intent="evaluate-sdk" data-from="docs:browser-sand-snow-mud-water-simulation">Open the quickstart</a><a class="btn btn-ghost" href="/apps/showcase-index/" data-cta="browser-sand-snow-mud-water-simulation-hero-games" data-product="engine-sdk" data-intent="evaluate-sdk" data-from="docs:browser-sand-snow-mud-water-simulation">Play the games</a></div>
+      <p class="doc-updated">Published <time datetime="2026-12-27">December 27, 2026</time> · Updated <time datetime="2026-12-27">December 27, 2026</time> · Aura3D 6.6.2</p>
+    </div>
+    <aside class="doc-hero-panel">
+      <div class="guide-code-head"><span>Terminal</span><button type="button" data-copy-target="#guide-sample"><span data-copy-label aria-live="polite">Copy</span></button></div>
+      <pre class="code doc-code" id="guide-sample"><!--email_off--><code>npx create-aura3d@6.6.2 sand-yard --template starter-outdoor
+cd sand-yard
+npm install
+npm install @dimforge/rapier3d-compat@0.20.0
+npm run dev</code><!--/email_off--></pre>
+    </aside>
+  </div>
+</header>
+<nav class="guide-topics" aria-label="Documentation topics"><div class="wrap"><a href="/docs/">Guides</a><a href="/docs/agent-quickstart">Quickstart</a><a href="/docs/templates">Templates</a><a href="/docs/api">API</a><a href="/docs/assets">Assets</a><a href="/docs/deployment">Deployment</a><a href="/docs/aura3d-vs-threejs">vs. Three.js</a><a href="/docs/migrate-from-threejs">Migrate</a><a href="/docs/agent-rules">Agent setup</a><a href="/docs/evidence">Evidence</a><a href="/docs/claims">Capabilities</a></div></nav>
+<section class="section-tight"><div class="wrap">
+  <p class="doc-answer"><strong>Short answer:</strong> Use <code>physics.mpm</code> for sand, wet sand, snow and mud, and <code>physics.fluidSurface</code> for water that pours. Both are scene nodes from <code>@aura3d/engine</code>. Spheres, boxes and capsules in the app's physics world push sand and snow with friction. <code>physics.mpm</code> runs on WebGPU and falls back to the CPU on WebGL2. <code>physics.fluidSurface</code> is a prototype that always runs on the CPU, so keep its scenes small.</p>
+  <aside class="doc-takeaways" aria-labelledby="takeaways-title"><h2 id="takeaways-title">Key takeaways</h2><ul><li><code>physics.mpm</code> has six materials: <code>snow</code> (the default), <code>sand</code>, <code>wet-sand</code>, <code>mud</code>, <code>jelly</code> and <code>ink</code>. One simulation can hold several.</li><li>The solver takes the first 16 spheres, boxes and capsules that reach its bounds. A collider thinner than about 1.5 grid cells can leak material.</li><li><code>substeps: "auto"</code> picks 1 to 32 substeps for each step. The default is a fixed 4.</li><li><code>physics.fluidSurface</code> and <code>physics.whitewater</code> are prototypes for small scenes.</li></ul></aside>
+  <div class="doc-article">
+    <article class="doc-body">
+      <h2 id="which-call">Which call simulates which material?</h2>
+      <p>Loose and soft materials use a material point method (MPM) solver: particles carry the material, and a grid works out how they push on each other. Water uses a particle fluid. For a lake or an ocean you do not need either: <code>world.water</code> draws a wave surface and is covered in the <a href="/docs/webgpu-water-sky-fire-typescript">water, sky and fire guide</a>.</p>
+      <div class="doc-table-wrap" role="region" aria-label="Which call to use for each material" tabindex="0"><table class="doc-table"><thead><tr><th scope="col">You want</th><th scope="col">Call</th><th scope="col">Runs on</th><th scope="col">Status</th></tr></thead><tbody><tr><th scope="row">Dry sand</th><td><code>physics.mpm({ material: "sand" })</code></td><td>WebGPU, or the CPU</td><td>Available</td></tr><tr><th scope="row">Sand that holds a shape</th><td><code>physics.mpm({ material: "wet-sand" })</code></td><td>WebGPU, or the CPU</td><td>Available</td></tr><tr><th scope="row">Snow</th><td><code>physics.mpm({ material: "snow" })</code></td><td>WebGPU, or the CPU</td><td>Available</td></tr><tr><th scope="row">Mud</th><td><code>physics.mpm({ material: "mud" })</code></td><td>WebGPU, or the CPU</td><td>Available</td></tr><tr><th scope="row">Water that pours and splashes</th><td><code>physics.fluidSurface()</code></td><td>The CPU, on both backends</td><td>Prototype</td></tr><tr><th scope="row">Spray, foam and bubbles</th><td><code>physics.whitewater({ source })</code></td><td>The CPU, on both backends</td><td>Prototype</td></tr><tr><th scope="row">A lake, river or ocean</th><td><code>world.water()</code></td><td>WebGPU and WebGL2</td><td>Available</td></tr></tbody></table></div>
+      <div class="doc-mid-cta"><p>Drive a dozer through sand, wet sand, snow and mud, then pour water into a tank.</p><a href="/apps/material-yard/" data-cta="materials-mid-yard">Open Material Yard</a></div>
+      <h2 id="push-sand">How do you push sand with a moving object?</h2>
+      <p>Give the object a physics body. The sand finds it in the app's physics world, so there is nothing to connect. This ball slides back and forth and cuts a rut in a bed of wet sand:</p>
+      <div class="doc-code-block"><div class="guide-code-head"><span>TypeScript</span><button type="button" data-copy-target="#guide-code-1"><span data-copy-label aria-live="polite">Copy</span></button></div><pre class="code" id="guide-code-1" tabindex="0"><code>import { camera, createAuraApp, lights, material, physics, primitives, scene } from &quot;@aura3d/engine&quot;;
+
+const sand = physics.mpm({
+  material: &quot;wet-sand&quot;,
+  particles: 6000,
+  cpuParticleCap: 6000,
+  gridResolution: 28,
+  substeps: &quot;auto&quot;,
+  bounds: { min: [-1.5, 0, -0.75], max: [1.5, 1.5, 0.75] }
+});
+sand.emitBlock([0, 0.16, 0], [48, 5, 24]);
+
+const app = createAuraApp(&quot;#app&quot;, {
+  scene: scene()
+    .add(lights.sun({ elevationDeg: 40, intensity: 3 }))
+    .add(primitives.box({ name: &quot;floor&quot;, size: [6, 0.2, 6], position: [0, -0.1, 0] }))
+    .add(primitives.sphere({ name: &quot;ball&quot;, size: [0.6, 0.6, 0.6], position: [-1.1, 0.42, 0], material: material.pbr({ color: &quot;#d8572a&quot; }) })
+      .runtime({ id: &quot;ball&quot; })
+      .physics({ type: &quot;kinematic&quot;, shape: &quot;sphere&quot;, radius: 0.3, friction: 0.8 }))
+    .add(sand)
+    .camera(camera.perspective({ position: [1.8, 1.8, 3], target: [0, 0.2, 0] }))
+});
+
+void app.ready().then(() =&gt; {
+  let time = 0;
+  app.onFrame(({ dt }) =&gt; {
+    time += dt;
+    const x = -1.1 * Math.cos(time * 0.8);
+    app.physics.bodies.require(&quot;ball&quot;).setPosition([x, 0.42, 0]);
+    app.nodes.require(&quot;ball&quot;).setPosition(x, 0.42, 0);
+  });
+});</code></pre></div>
+      <p>The ball is kinematic, which means your code sets its position. The solver works out its speed from the change in position, so the ball drags sand along. A jump longer than the longest side of the box counts as a teleport and throws nothing. The block fills the box from wall to wall. If you leave a gap, the ball can push the whole bed sideways. Colliders need the Rapier package, <code>@dimforge/rapier3d-compat</code>.</p>
+      <ul><li><strong>Shapes:</strong> spheres, boxes and capsules are resolved inside the solver, with each collider's friction.</li><li><strong>Other shapes:</strong> meshes, hulls and any collider past the first 16 are handled after the step. On WebGPU that pass follows the latest readback, so it can lag.</li><li><strong>Pushing back:</strong> sand does not move a dynamic body by default. <code>coupling: { twoWay: true }</code> turns that on and uses the pass after the step.</li><li><strong>Thin blades:</strong> one grid cell is the longest side of <code>bounds</code> divided by <code>gridResolution - 4</code>. A collider thinner than about 1.5 cells can leak. Make it thicker or raise <code>gridResolution</code>.</li></ul>
+      <h2 id="mpm-options">Which options set the size and cost?</h2>
+      <div class="doc-table-wrap" role="region" aria-label="Main options of physics.mpm" tabindex="0"><table class="doc-table"><thead><tr><th scope="col">Option</th><th scope="col">Default</th><th scope="col">Range and effect</th></tr></thead><tbody><tr><th scope="row"><code>particles</code></th><td><code>100000</code></td><td>Room for particles on WebGPU</td></tr><tr><th scope="row"><code>cpuParticleCap</code></th><td><code>4096</code></td><td>1 to 8,192. Room for particles on the CPU, and before the GPU is attached</td></tr><tr><th scope="row"><code>gridResolution</code></th><td><code>20</code></td><td>8 to 128 cells on the longest side. More cells give finer detail and cost more</td></tr><tr><th scope="row"><code>bounds</code></th><td>4 x 4 x 4 units</td><td>The box the material stays in. Keep it close to the material</td></tr><tr><th scope="row"><code>substeps</code></th><td><code>4</code></td><td>1 to 64, or <code>"auto"</code> for 1 to 32. The CPU fallback runs at most 2</td></tr><tr><th scope="row"><code>coupling</code></th><td><code>{ collide: true }</code></td><td>Turn collisions off, or turn on <code>twoWay</code></td></tr></tbody></table></div>
+      <p><code>substeps: "auto"</code> looks at the cell size, the stiffness of the material and the fastest particle or collider. It takes more substeps when things move fast. If WebGPU becomes ready only after the first frames ran on the CPU, the simulation goes back to the substeps you set.</p>
+      <p><code>emitBlock</code> returns how many particles it added. Check it. Before the first frame a simulation has room for <code>cpuParticleCap</code> particles, so a larger bed must be emitted after the app has started on WebGPU.</p>
+      <h2 id="mix-materials">How do you mix snow and mud in one simulation?</h2>
+      <p>Pass a material as the last argument of <code>emitBlock</code> or <code>emitSphere</code>. Without it the particles use the node's own material. Here snow falls on mud:</p>
+      <div class="doc-code-block"><div class="guide-code-head"><span>TypeScript</span><button type="button" data-copy-target="#guide-code-2"><span data-copy-label aria-live="polite">Copy</span></button></div><pre class="code" id="guide-code-2" tabindex="0"><code>import { physics } from &quot;@aura3d/engine&quot;;
+
+const slush = physics.mpm({ material: &quot;snow&quot;, particles: 4000, substeps: &quot;auto&quot; });
+slush.emitBlock([0, 0.4, 0], [16, 6, 16], undefined, undefined, &quot;mud&quot;);
+slush.emitBlock([0, 1.4, 0], [16, 6, 16]);</code></pre></div>
+      <p>Each material is drawn as round grains in its own colour. The <code>color</code> option changes only the node's own material, which is snow here. To draw your own surface instead, read <code>solver.positions</code> and <code>solver.materialIds</code>, as Material Yard does. On WebGPU the positions come from the latest readback.</p>
+      <h2 id="pour-water">How do you pour water?</h2>
+      <p><code>physics.fluidSurface</code> is a prototype. It simulates particles and draws them as one liquid mesh. <code>physics.whitewater</code>, also a prototype, reads that fluid and adds spray, foam and bubbles where it moves fast. It never changes the fluid.</p>
+      <div class="doc-code-block"><div class="guide-code-head"><span>TypeScript</span><button type="button" data-copy-target="#guide-code-3"><span data-copy-label aria-live="polite">Copy</span></button></div><pre class="code" id="guide-code-3" tabindex="0"><code>import { createAuraApp, lights, physics, primitives, scene } from &quot;@aura3d/engine&quot;;
+
+const water = physics.fluidSurface({
+  maxParticles: 1024,
+  bounds: { min: [-1, 0, -1], max: [1, 2, 1] }
+});
+water.emitBlock([-0.4, 1, 0], [8, 16, 8]);
+
+const spray = physics.whitewater({ source: water, maxParticles: 2000 });
+
+createAuraApp(&quot;#app&quot;, {
+  scene: scene()
+    .add(lights.sun({ elevationDeg: 40, intensity: 3 }))
+    .add(primitives.box({ name: &quot;floor&quot;, size: [4, 0.2, 4], position: [0, -0.1, 0] }))
+    .add(water)
+    .add(spray)
+});</code></pre></div>
+      <div class="doc-table-wrap" role="region" aria-label="Main options of physics.fluidSurface and physics.whitewater" tabindex="0"><table class="doc-table"><thead><tr><th scope="col">Option</th><th scope="col">Default</th><th scope="col">Effect</th></tr></thead><tbody><tr><th scope="row"><code>fluidSurface</code>: <code>maxParticles</code></th><td><code>1024</code></td><td>Room for liquid</td></tr><tr><th scope="row"><code>fluidSurface</code>: <code>bounds</code></th><td>2 x 2 x 2 units</td><td>The container. Tight bounds give finer detail</td></tr><tr><th scope="row"><code>fluidSurface</code>: <code>smoothingRadius</code></th><td><code>0.22</code></td><td>How far particles act on each other. Scale it with the container</td></tr><tr><th scope="row"><code>fluidSurface</code>: <code>surface.resolution</code></th><td><code>32</code></td><td>16 to 96 cells on the longest side. Cost grows with the cube</td></tr><tr><th scope="row"><code>fluidSurface</code>: <code>maxUpdatesPerSecond</code></th><td><code>30</code></td><td>Most mesh rebuilds per second. The fluid still steps every frame</td></tr><tr><th scope="row"><code>whitewater</code>: <code>maxParticles</code></th><td><code>4096</code></td><td>1 to 65,536. New particles replace the oldest</td></tr><tr><th scope="row"><code>whitewater</code>: <code>lifetimeSeconds</code></th><td><code>3</code></td><td>Longest life of foam</td></tr></tbody></table></div>
+      <p>If you move the water with <code>position</code>, give the whitewater node the same position.</p>
+      <h2 id="what-was-measured">What was measured on real GPUs?</h2>
+      <p>The checks ran on two cloud machines: a virtual Mac with an Apple M4 and 10 cores, and a Linux server with an NVIDIA L40S. In the wheel test, 13 capsules form a wheel that drives through 50,000 grains of sand for 10 simulated seconds.</p>
+      <div class="doc-table-wrap" role="region" aria-label="Results for physics.mpm on WebGPU" tabindex="0"><table class="doc-table"><thead><tr><th scope="col">Test</th><th scope="col">Result</th><th scope="col">Machine and browser</th></tr></thead><tbody><tr><th scope="row">Wheel, colliders on</th><td>20 checks. No grain was more than 5 mm inside the wheel</td><td>Apple M4, headless Chrome 159, WebGPU on Metal; NVIDIA L40S, headless Chromium 150 on Linux, WebGPU on Vulkan</td></tr><tr><th scope="row">Wheel, colliders off</th><td>475 to 778 grains were inside the wheel</td><td>Apple M4, headless Chrome 159, WebGPU on Metal; NVIDIA L40S, headless Chromium 150 on Linux, WebGPU on Vulkan</td></tr><tr><th scope="row">Time to step and submit, median</th><td>9.1 ms with colliders, 9.4 ms without, so no measurable cost</td><td>Apple M4, headless Chrome 159, WebGPU on Metal</td></tr><tr><th scope="row">Sand columns 0.975 m tall, after 1.5 simulated seconds</th><td>Wet sand stood 0.63 m high, dry sand 0.14 m</td><td>Apple M4, headless Chrome 159, WebGPU on Metal</td></tr><tr><th scope="row"><code>substeps: "auto"</code></th><td>9 substeps at rest, up to 18 with a fast collider</td><td>Apple M4, headless Chrome 159, WebGPU on Metal; NVIDIA L40S, headless Chromium 150 on Linux, WebGPU on Vulkan</td></tr></tbody></table></div>
+      <p>Mixed materials and automatic substeps also ran on WebGL2 on both machines, where the solver uses the CPU and a smaller budget. <code>physics.fluidSurface</code> and <code>physics.whitewater</code> were captured on WebGPU and WebGL2 on the Apple M4, and the pictures were reviewed.</p>
+      <p>These results cover two machines. They do not show how other NVIDIA cards, Windows or phones behave. On the Linux server the on-screen WebGPU canvas stays black even without Aura3D, so pictures there were checked through the engine's own frame readback in four cases.</p>
+      <h2 id="limits">What are the limits?</h2>
+      <ul><li><strong>WebGL2:</strong> <code>physics.mpm</code> runs the same model on the CPU with fewer particles and at most 2 substeps. The app reports <code>PHYSICS_FX_CPU_FALLBACK</code> in <code>app.diagnostics().warnings</code>.</li><li><strong>Water:</strong> simulation and meshing both run on the CPU, on WebGPU too. Plan for a tank or a bucket, not a river.</li><li><strong>Thin water:</strong> sheets and threads thinner than about one surface cell are lost, and a layer thinner than <code>smoothingRadius</code> does not look smooth. Separate drops are drawn round. Faint noise can remain in reflections on curved water.</li><li><strong>Drawing:</strong> <code>physics.mpm</code> draws grains, not a closed surface. Separate <code>physics.mpm</code> nodes do not touch each other.</li><li><strong>Materials:</strong> the presets are tuned for real-time use. Their stiffness is not in measured units, so do not use them for engineering results.</li></ul>
+      <section class="doc-faq" aria-labelledby="faq-title"><h2 id="faq-title">Frequently asked questions</h2>
+        <div class="faq-list"><div class="faq-item"><h3>Can I simulate sand in the browser without WebGPU?</h3><p>Yes. On WebGL2, physics.mpm runs on the CPU with room for 4,096 particles by default and 8,192 at most, and it takes at most 2 substeps per step.</p></div><div class="faq-item"><h3>What is the difference between sand and wet sand?</h3><p>Wet sand has cohesion, so a pile or a cut edge keeps a shape that dry sand does not. Choose it with material: "wet-sand".</p></div><div class="faq-item"><h3>Why does sand leak through my blade or wheel?</h3><p>The collider is probably thinner than about 1.5 grid cells. Make it thicker, raise gridResolution, or make bounds smaller so that each cell is smaller.</p></div><div class="faq-item"><h3>Can sand push a rigid body?</h3><p>Yes, with coupling: { twoWay: true }. Collisions then use a pass after each step, which on WebGPU follows the latest readback.</p></div><div class="faq-item"><h3>Is the water ready for production?</h3><p>No. physics.fluidSurface and physics.whitewater are prototypes. They run on the CPU and suit small scenes. For lakes and oceans use world.water.</p></div></div>
+      </section>
+      <div class="doc-cta-band"><div><h2>Start a typed WebGPU scene in one command.</h2><p>MIT licensed and free. Scaffold a Vite TypeScript project with studio lighting, a typed model, llms.txt and agent skills.</p></div><div class="hero-cta"><a class="btn" href="/docs/agent-quickstart?source=docs&amp;from=docs%3Abrowser-sand-snow-mud-water-simulation&amp;originRoute=%2Fdocs%2Fbrowser-sand-snow-mud-water-simulation&amp;originCta=after-faq-primary&amp;product=engine-sdk&amp;intent=evaluate-sdk" rel="nofollow" data-cta="browser-sand-snow-mud-water-simulation-after-faq-primary" data-product="engine-sdk" data-intent="evaluate-sdk" data-from="docs:browser-sand-snow-mud-water-simulation">Open the quickstart</a><a class="btn btn-ghost" href="/docs/templates?source=docs&amp;from=docs%3Abrowser-sand-snow-mud-water-simulation&amp;originRoute=%2Fdocs%2Fbrowser-sand-snow-mud-water-simulation&amp;originCta=after-faq-secondary&amp;product=engine-sdk&amp;intent=evaluate-sdk" rel="nofollow" data-cta="browser-sand-snow-mud-water-simulation-after-faq-secondary" data-product="engine-sdk" data-intent="evaluate-sdk" data-from="docs:browser-sand-snow-mud-water-simulation">Explore 26 templates</a></div></div>
+      <div class="doc-toolkit-strip"><span>Developer toolkit and team support:</span><div class="toolkit-links"><a href="/llms.txt" data-cta="browser-sand-snow-mud-water-simulation-toolkit" data-product="engine-sdk" data-intent="evaluate-sdk" data-from="docs:browser-sand-snow-mud-water-simulation">Copy llms.txt agent context</a><a href="https://github.com/auraoneai/aura3d?source=docs&amp;from=docs%3Abrowser-sand-snow-mud-water-simulation&amp;originRoute=%2Fdocs%2Fbrowser-sand-snow-mud-water-simulation&amp;originCta=github-star&amp;product=engine-sdk&amp;intent=evaluate-sdk" target="_blank" rel="noopener" data-cta="browser-sand-snow-mud-water-simulation-github" data-product="engine-sdk" data-intent="evaluate-sdk" data-from="docs:browser-sand-snow-mud-water-simulation">Star or ask on GitHub</a><a href="mailto:support@auraone.ai?subject=Aura3D%20enterprise%20support%20(engine-sdk%2C%20from%20%2Fdocs%2Fbrowser-sand-snow-mud-water-simulation)" data-cta="browser-sand-snow-mud-water-simulation-enterprise" data-product="engine-sdk" data-intent="evaluate-sdk" data-from="docs:browser-sand-snow-mud-water-simulation">Enterprise &amp; custom support</a></div></div>
+      <section class="doc-sources" aria-labelledby="sources-title"><h2 id="sources-title">Sources</h2><ul><li><a href="https://github.com/auraoneai/aura3d/blob/main/docs/agents/effects-and-scene-kits.md">Aura3D: sand, snow, mud and liquid</a></li><li><a href="https://github.com/auraoneai/aura3d/blob/main/packages/engine/src/agent-api/nodes/gpuPhysicsPack.ts">Aura3D: physics.mpm options (source)</a></li><li><a href="https://doi.org/10.1145/2461912.2461948">Stomakhin et al.: A material point method for snow simulation (2013)</a></li><li><a href="https://doi.org/10.1145/2897824.2925906">Klar et al.: Drucker-Prager elastoplasticity for sand animation (2016)</a></li><li><a href="https://doi.org/10.1145/2421636.2421641">Yu and Turk: Reconstructing surfaces of particle-based fluids using anisotropic kernels (2013)</a></li><li><a href="https://doi.org/10.1007/s00371-012-0697-9">Ihmsen et al.: Unified spray, foam and air bubbles for particle-based fluids (2012)</a></li></ul></section>
+      <aside class="doc-publisher-bio" aria-label="Author and publisher"><h2>About the author and publisher</h2><p>Written and technically verified by the <a href="/docs/#editorial-transparency">Aura3D Engineering Team</a> at <strong>AuraOne, Inc.</strong> (<a href="https://www.wikidata.org/wiki/Q140935081" target="_blank" rel="noopener">Wikidata Q140935081</a>, San Francisco, CA), founded by Gurbaksh Chahal. Code samples, CLI commands, and capability statements are tested against the public <a href="https://github.com/auraoneai/aura3d" target="_blank" rel="noopener">Aura3D repository</a> and automated release checks. Spot an error or outdated example? Email <a href="mailto:support@auraone.ai">support@auraone.ai</a> or review our <a href="/docs/#editorial-transparency">editorial &amp; corrections standards</a>.</p></aside>
+      <div class="guide-related"><a href="/docs/browser-3d-physics-rapier">Browser 3D physics with Rapier</a><a href="/docs/webgpu-water-sky-fire-typescript">Water, sky and fire</a><a href="/docs/api">TypeScript scene API</a><a href="/docs/webgpu-vs-webgl2">WebGPU vs WebGL2</a><a href="/docs/browser-3d-game-architecture">Browser 3D game architecture</a></div>
+    </article>
+    <aside class="doc-aside" aria-label="Get started">
+      <h2>Try Aura3D</h2>
+      <p>Start from the outdoor template, then add a bed of sand.</p>
+      <pre><code>npx create-aura3d@6.6.2 sand-yard --template starter-outdoor
+cd sand-yard
+npm install
+npm install @dimforge/rapier3d-compat@0.20.0
+npm run dev</code></pre>
+      <a class="btn btn-primary" href="/docs/agent-quickstart?source=docs&amp;from=docs%3Abrowser-sand-snow-mud-water-simulation&amp;originRoute=%2Fdocs%2Fbrowser-sand-snow-mud-water-simulation&amp;originCta=sidebar-primary&amp;product=engine-sdk&amp;intent=evaluate-sdk" rel="nofollow" data-cta="browser-sand-snow-mud-water-simulation-sidebar-primary" data-product="engine-sdk" data-intent="evaluate-sdk" data-from="docs:browser-sand-snow-mud-water-simulation">Open the quickstart</a>
+      <a class="btn btn-ghost" href="/llms.txt" data-cta="browser-sand-snow-mud-water-simulation-sidebar-toolkit" data-product="engine-sdk" data-intent="evaluate-sdk" data-from="docs:browser-sand-snow-mud-water-simulation">Copy llms.txt agent context</a>
+    </aside>
+  </div>
+</div></section>
+</main>
+<!-- site-footer surface="paper" -->
+<footer class="site-footer">
+  <div class="site-footer-inner">
+    <div class="site-footer-brand">
+      <a class="site-brand" href="/" aria-label="Aura3D home"><img src="/store-assets/brand/aura3d-logo.svg?v=fe402fc575de" alt="Aura3D" width="104" height="26" loading="lazy" decoding="async"></a>
+      <p>The TypeScript 3D engine for browser games and interactive apps. MIT licensed.</p>
+    </div>
+    <nav class="site-footer-nav" aria-label="Footer">
+      <div><p class="site-footer-title">Explore</p><ul><li><a href="/apps/showcase-index/">Games</a></li><li><a href="/docs/#examples">Examples</a></li><li><a href="/docs/aura3d-vs-threejs">vs Three.js</a></li><li><a href="/docs/showdown">Engine showdown</a></li><li><a href="/docs/templates">Templates</a></li></ul></div>
+      <div><p class="site-footer-title">Build</p><ul><li><a href="/docs/">Documentation</a></li><li><a href="/docs/agent-quickstart">Quickstart</a></li><li><a href="/docs/deployment">Deployment</a></li><li><a href="/docs/#editorial-transparency">Editorial standards</a></li><li><a href="/llms.txt">llms.txt</a></li><li><a href="https://github.com/auraoneai/aura3d" target="_blank" rel="noopener">GitHub</a></li><li><a href="https://www.npmjs.com/package/@aura3d/engine" target="_blank" rel="noopener">npm</a></li></ul></div>
+    </nav>
+    <p class="site-footer-meta">Published by <a href="https://auraone.ai" target="_blank" rel="noopener">AuraOne, Inc.</a> (<a href="https://www.wikidata.org/wiki/Q140935081" target="_blank" rel="noopener">Wikidata Q140935081</a>) · San Francisco, CA · <a href="mailto:support@auraone.ai">support@auraone.ai</a></p>
+  </div>
+</footer>
+<!-- /site-footer -->
+<script type="module" src="/marketing/src/main.ts"></script>
+</body>
+</html>

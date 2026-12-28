@@ -5,11 +5,116 @@
   <id>https://auraone.ai/aura3d/feed.xml</id>
   <link href="https://auraone.ai/aura3d/feed.xml" rel="self" type="application/atom+xml" />
   <link href="https://auraone.ai/aura3d/" rel="alternate" type="text/html" />
-  <updated>2026-12-26T00:00:00Z</updated>
+  <updated>2026-12-27T00:00:00Z</updated>
   <author>
     <name>Aura3D by AuraOne, Inc.</name>
     <uri>https://auraone.ai</uri>
   </author>
+  <entry>
+    <title>Animation Studio: prompt to YouTube video in Aura3D</title>
+    <id>https://auraone.ai/aura3d/docs/animation-studio</id>
+    <link href="https://auraone.ai/aura3d/docs/animation-studio" rel="alternate" type="text/html" />
+    <updated>2026-12-27T00:00:00Z</updated>
+    <summary>Turn a prompt into a 3D episode: real-GPU 16:9 and 9:16 renders, Remotion editorial, a -14 LUFS mix, 11-gate QC, thumbnails and an unlisted YouTube upload.</summary>
+  </entry>
+  <entry>
+    <title>Aura3D TypeScript scene API</title>
+    <id>https://auraone.ai/aura3d/docs/api</id>
+    <link href="https://auraone.ai/aura3d/docs/api" rel="alternate" type="text/html" />
+    <updated>2026-12-27T00:00:00Z</updated>
+    <summary>The @aura3d/engine API by job: scenes, looks, world, cameras, motion, physics, game kits and GPU code from one import; the engine owns the frame loop.</summary>
+  </entry>
+  <entry>
+    <title>Browser 3D Physics with Rapier &amp; TypeScript</title>
+    <id>https://auraone.ai/aura3d/docs/browser-3d-physics-rapier</id>
+    <link href="https://auraone.ai/aura3d/docs/browser-3d-physics-rapier" rel="alternate" type="text/html" />
+    <updated>2026-12-27T00:00:00Z</updated>
+    <summary>Use Rapier 3D physics in TypeScript browser games with Aura3D: declare bodies on nodes, query triggers and raycasts, and strip Rapier WASM when unused.</summary>
+  </entry>
+  <entry>
+    <title>Simulate Sand, Snow, Mud and Water in the Browser</title>
+    <id>https://auraone.ai/aura3d/docs/browser-sand-snow-mud-water-simulation</id>
+    <link href="https://auraone.ai/aura3d/docs/browser-sand-snow-mud-water-simulation" rel="alternate" type="text/html" />
+    <updated>2026-12-27T00:00:00Z</updated>
+    <summary>Simulate sand, wet sand, snow, mud and pouring water in TypeScript. Push the material with moving colliders on WebGPU, with a CPU fallback on WebGL2.</summary>
+  </entry>
+  <entry>
+    <title>Aura3D CLI reference: every aura3d command group</title>
+    <id>https://auraone.ai/aura3d/docs/cli</id>
+    <link href="https://auraone.ai/aura3d/docs/cli" rel="alternate" type="text/html" />
+    <updated>2026-12-27T00:00:00Z</updated>
+    <summary>Every @aura3d/cli command group in one page: setup, typed assets, conversion, paid fal.ai generation, animation, look-dev, checks, migration and deploy.</summary>
+  </entry>
+  <entry>
+    <title>Procedural 3D Modeling &amp; SDF Sculpting in TS</title>
+    <id>https://auraone.ai/aura3d/docs/procedural-3d-modeling-typescript</id>
+    <link href="https://auraone.ai/aura3d/docs/procedural-3d-modeling-typescript" rel="alternate" type="text/html" />
+    <updated>2026-12-27T00:00:00Z</updated>
+    <summary>Build multi-material procedural 3D models and watertight organic SDF meshes in TypeScript with @aura3d/engine/sculpt: lathes, sweeps, hair and cavity AO.</summary>
+  </entry>
+  <entry>
+    <title>Water, sky and fire for WebGPU and WebGL2 scenes</title>
+    <id>https://auraone.ai/aura3d/docs/webgpu-water-sky-fire-typescript</id>
+    <link href="https://auraone.ai/aura3d/docs/webgpu-water-sky-fire-typescript" rel="alternate" type="text/html" />
+    <updated>2026-12-27T00:00:00Z</updated>
+    <summary>Add physical water, a multi-scattering physical sky and raymarched fire to a TypeScript 3D scene with one call each, on WebGPU and WebGL2.</summary>
+  </entry>
+  <entry>
+    <title>Beat Hopper | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/beat-hopper/</id>
+    <link href="https://auraone.ai/aura3d/games/beat-hopper/" rel="alternate" type="text/html" />
+    <updated>2026-12-26T00:00:00Z</updated>
+    <summary>Jump, duck and change lanes to a 132 BPM pulse. Clear the next crate on the beat. A free platformers and runners browser game built with Aura3D.</summary>
+  </entry>
+  <entry>
+    <title>Splat | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/chroma-roll/</id>
+    <link href="https://auraone.ai/aura3d/games/chroma-roll/" rel="alternate" type="text/html" />
+    <updated>2026-12-26T00:00:00Z</updated>
+    <summary>Guide a rolling ball through matching color gates and leave a splash on the course. A free platformers and runners browser game built with Aura3D.</summary>
+  </entry>
+  <entry>
+    <title>Cross Hop | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/cross-hop/</id>
+    <link href="https://auraone.ai/aura3d/games/cross-hop/" rel="alternate" type="text/html" />
+    <updated>2026-12-26T00:00:00Z</updated>
+    <summary>Time a hop between cars, balance on a river log and keep moving before the hawk arrives. A free platformers and runners browser game built with Aura3D.</summary>
+  </entry>
+  <entry>
+    <title>Cumulus Dash | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/cumulus-dash/</id>
+    <link href="https://auraone.ai/aura3d/games/cumulus-dash/" rel="alternate" type="text/html" />
+    <updated>2026-12-26T00:00:00Z</updated>
+    <summary>Ride a cloud through a sky course of creatures and boulders, then face the duel ahead. A free platformers and runners browser game built with Aura3D.</summary>
+  </entry>
+  <entry>
+    <title>Number Surge | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/number-surge/</id>
+    <link href="https://auraone.ai/aura3d/games/number-surge/" rel="alternate" type="text/html" />
+    <updated>2026-12-26T00:00:00Z</updated>
+    <summary>Take the better arithmetic gate, build your number and break through the boss wall. A free platformers and runners browser game built with Aura3D.</summary>
+  </entry>
+  <entry>
+    <title>Pip's Big Leap | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/pips-big-leap/</id>
+    <link href="https://auraone.ai/aura3d/games/pips-big-leap/" rel="alternate" type="text/html" />
+    <updated>2026-12-26T00:00:00Z</updated>
+    <summary>Double-jump, dive and glide across six worlds in search of sun-seeds. A platformers and runners game built with Aura3D: play free and read how it works.</summary>
+  </entry>
+  <entry>
+    <title>Serpentine Sky Run | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/serpentine-sky-run/</id>
+    <link href="https://auraone.ai/aura3d/games/serpentine-sky-run/" rel="alternate" type="text/html" />
+    <updated>2026-12-26T00:00:00Z</updated>
+    <summary>Follow a twisting road through the sky. Boost through the straights and keep your footing as the track rolls. A free browser game built with Aura3D.</summary>
+  </entry>
+  <entry>
+    <title>Shape Shift Sprint | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/shape-shift-sprint/</id>
+    <link href="https://auraone.ai/aura3d/games/shape-shift-sprint/" rel="alternate" type="text/html" />
+    <updated>2026-12-26T00:00:00Z</updated>
+    <summary>Thread a sphere, cube or cone through its matching cutout. A morph pickup changes the next decision. A free browser game built with Aura3D.</summary>
+  </entry>
   <entry>
     <title>Super Dario | Making the Aura3D game</title>
     <id>https://auraone.ai/aura3d/games/super-dario/</id>
@@ -67,13 +172,6 @@
     <summary>Aim, draw back, and strike with the right power. A free sports browser game built with Aura3D: play it, then read how it works.</summary>
   </entry>
   <entry>
-    <title>Beat Hopper | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/beat-hopper/</id>
-    <link href="https://auraone.ai/aura3d/games/beat-hopper/" rel="alternate" type="text/html" />
-    <updated>2026-12-25T00:00:00Z</updated>
-    <summary>Jump, duck and change lanes to a 132 BPM pulse. Clear the next crate on the beat. A free platformers and runners browser game built with Aura3D.</summary>
-  </entry>
-  <entry>
     <title>Blockfall Reactor | Making the Aura3D game</title>
     <id>https://auraone.ai/aura3d/games/blockfall-reactor/</id>
     <link href="https://auraone.ai/aura3d/games/blockfall-reactor/" rel="alternate" type="text/html" />
@@ -88,32 +186,11 @@
     <summary>Find the key, spot the false wall and fight your way through six floors of a retro bunker. A free action and combat browser game built with Aura3D.</summary>
   </entry>
   <entry>
-    <title>Splat | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/chroma-roll/</id>
-    <link href="https://auraone.ai/aura3d/games/chroma-roll/" rel="alternate" type="text/html" />
-    <updated>2026-12-25T00:00:00Z</updated>
-    <summary>Guide a rolling ball through matching color gates and leave a splash on the course. A free platformers and runners browser game built with Aura3D.</summary>
-  </entry>
-  <entry>
     <title>Craterline GP | Making the Aura3D game</title>
     <id>https://auraone.ai/aura3d/games/craterline-gp/</id>
     <link href="https://auraone.ai/aura3d/games/craterline-gp/" rel="alternate" type="text/html" />
     <updated>2026-12-25T00:00:00Z</updated>
     <summary>Race a bike around a lunar rim. Split off the main line and find your way back to the surface. A free racing and driving browser game built with Aura3D.</summary>
-  </entry>
-  <entry>
-    <title>Cross Hop | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/cross-hop/</id>
-    <link href="https://auraone.ai/aura3d/games/cross-hop/" rel="alternate" type="text/html" />
-    <updated>2026-12-25T00:00:00Z</updated>
-    <summary>Time a hop between cars, balance on a river log and keep moving before the hawk arrives. A free platformers and runners browser game built with Aura3D.</summary>
-  </entry>
-  <entry>
-    <title>Cumulus Dash | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/cumulus-dash/</id>
-    <link href="https://auraone.ai/aura3d/games/cumulus-dash/" rel="alternate" type="text/html" />
-    <updated>2026-12-25T00:00:00Z</updated>
-    <summary>Ride a cloud through a sky course of creatures and boulders, then face the duel ahead. A free platformers and runners browser game built with Aura3D.</summary>
   </entry>
   <entry>
     <title>Glint Courier | Making the Aura3D game</title>
@@ -165,25 +242,11 @@
     <summary>Drive a tram through a changing day, picking up passengers and bringing them home. A free racing and driving browser game built with Aura3D.</summary>
   </entry>
   <entry>
-    <title>Number Surge | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/number-surge/</id>
-    <link href="https://auraone.ai/aura3d/games/number-surge/" rel="alternate" type="text/html" />
-    <updated>2026-12-25T00:00:00Z</updated>
-    <summary>Take the better arithmetic gate, build your number and break through the boss wall. A free platformers and runners browser game built with Aura3D.</summary>
-  </entry>
-  <entry>
     <title>Patrol Wing | Making the Aura3D game</title>
     <id>https://auraone.ai/aura3d/games/patrol-wing/</id>
     <link href="https://auraone.ai/aura3d/games/patrol-wing/" rel="alternate" type="text/html" />
     <updated>2026-12-25T00:00:00Z</updated>
     <summary>Hold the ring line, then flare onto the pad. A free racing and driving browser game built with Aura3D: play it, then read how it works.</summary>
-  </entry>
-  <entry>
-    <title>Pip's Big Leap | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/pips-big-leap/</id>
-    <link href="https://auraone.ai/aura3d/games/pips-big-leap/" rel="alternate" type="text/html" />
-    <updated>2026-12-25T00:00:00Z</updated>
-    <summary>Double-jump, dive and glide across six worlds in search of sun-seeds. A platformers and runners game built with Aura3D: play free and read how it works.</summary>
   </entry>
   <entry>
     <title>Polarity Orbs | Making the Aura3D game</title>
@@ -214,25 +277,11 @@
     <summary>Follow a coastal highway over jumps, around traffic and through relay gates. A racing and driving game built with Aura3D: play free and read how it works.</summary>
   </entry>
   <entry>
-    <title>Serpentine Sky Run | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/serpentine-sky-run/</id>
-    <link href="https://auraone.ai/aura3d/games/serpentine-sky-run/" rel="alternate" type="text/html" />
-    <updated>2026-12-25T00:00:00Z</updated>
-    <summary>Follow a twisting road through the sky. Boost through the straights and keep your footing as the track rolls. A free browser game built with Aura3D.</summary>
-  </entry>
-  <entry>
     <title>Shadowstep Gauntlet | Making the Aura3D game</title>
     <id>https://auraone.ai/aura3d/games/shadowstep-gauntlet/</id>
     <link href="https://auraone.ai/aura3d/games/shadowstep-gauntlet/" rel="alternate" type="text/html" />
     <updated>2026-12-25T00:00:00Z</updated>
     <summary>Dodge rooftop hazards and gather a line of clones for the fight at the end of the course. A free action and combat browser game built with Aura3D.</summary>
-  </entry>
-  <entry>
-    <title>Shape Shift Sprint | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/shape-shift-sprint/</id>
-    <link href="https://auraone.ai/aura3d/games/shape-shift-sprint/" rel="alternate" type="text/html" />
-    <updated>2026-12-25T00:00:00Z</updated>
-    <summary>Thread a sphere, cube or cone through its matching cutout. A morph pickup changes the next decision. A free browser game built with Aura3D.</summary>
   </entry>
   <entry>
     <title>Slingshot Siege | Making the Aura3D game</title>
@@ -291,20 +340,6 @@
     <summary>Generate rigged GLB models and text-to-motion clips with @aura3d/cli on fal.ai, preview cost via --dry-run, validate skins and track SHA-256 provenance.</summary>
   </entry>
   <entry>
-    <title>Animation Studio: prompt to YouTube video in Aura3D</title>
-    <id>https://auraone.ai/aura3d/docs/animation-studio</id>
-    <link href="https://auraone.ai/aura3d/docs/animation-studio" rel="alternate" type="text/html" />
-    <updated>2026-12-21T00:00:00Z</updated>
-    <summary>Turn a prompt into a 3D episode: real-GPU 16:9 and 9:16 renders, Remotion editorial, a -14 LUFS mix, 9-gate QC, thumbnails and an unlisted YouTube upload.</summary>
-  </entry>
-  <entry>
-    <title>Aura3D TypeScript scene API</title>
-    <id>https://auraone.ai/aura3d/docs/api</id>
-    <link href="https://auraone.ai/aura3d/docs/api" rel="alternate" type="text/html" />
-    <updated>2026-12-21T00:00:00Z</updated>
-    <summary>The @aura3d/engine API by job: scenes, looks, world, cameras, motion, physics, game kits and GPU code from one import; the engine owns the frame loop.</summary>
-  </entry>
-  <entry>
     <title>Aura3D 6.6.2 vs Three.js r187: Parity, Speed &amp; Visuals</title>
     <id>https://auraone.ai/aura3d/docs/aura3d-vs-threejs</id>
     <link href="https://auraone.ai/aura3d/docs/aura3d-vs-threejs" rel="alternate" type="text/html" />
@@ -338,13 +373,6 @@
     <link href="https://auraone.ai/aura3d/docs/claude" rel="alternate" type="text/html" />
     <updated>2026-12-21T00:00:00Z</updated>
     <summary>Build and verify 3D apps in Claude Code with @aura3d/mcp (25 tools): scene_check, 3-light material_preview, headless playtest &amp; deploy gates.</summary>
-  </entry>
-  <entry>
-    <title>Aura3D CLI reference: every aura3d command group</title>
-    <id>https://auraone.ai/aura3d/docs/cli</id>
-    <link href="https://auraone.ai/aura3d/docs/cli" rel="alternate" type="text/html" />
-    <updated>2026-12-21T00:00:00Z</updated>
-    <summary>Every @aura3d/cli command group in one page: setup, typed assets, conversion, paid fal.ai generation, animation, look-dev, checks, migration and deploy.</summary>
   </entry>
   <entry>
     <title>Use Cursor &amp; @aura3d/mcp with an Aura3D project</title>
@@ -473,13 +501,6 @@
     <summary>WebGPU vs WebGL2 in Aura3D: 35/35 Metal-3 WebGPU PASS, instancing-safe TAA, -42% to -80% WebGL2 CPU speedups, TSL compute &amp; automatic fallback.</summary>
   </entry>
   <entry>
-    <title>Water, sky and fire for WebGPU and WebGL2 scenes</title>
-    <id>https://auraone.ai/aura3d/docs/webgpu-water-sky-fire-typescript</id>
-    <link href="https://auraone.ai/aura3d/docs/webgpu-water-sky-fire-typescript" rel="alternate" type="text/html" />
-    <updated>2026-12-17T00:00:00Z</updated>
-    <summary>Add physical water, a multi-scattering physical sky and raymarched fire to a TypeScript 3D scene with one call each, on WebGPU and WebGL2.</summary>
-  </entry>
-  <entry>
     <title>Build a 3D Product Viewer for E-Commerce</title>
     <id>https://auraone.ai/aura3d/docs/3d-product-viewer-ecommerce</id>
     <link href="https://auraone.ai/aura3d/docs/3d-product-viewer-ecommerce" rel="alternate" type="text/html" />
@@ -508,13 +529,6 @@
     <summary>Architect browser 3D games in TypeScript with Aura3D: createGame shell, fixed-step loops, seeded RNG, procedural audio, genre kits and ?autoplay=1 QA.</summary>
   </entry>
   <entry>
-    <title>Browser 3D Physics with Rapier &amp; TypeScript</title>
-    <id>https://auraone.ai/aura3d/docs/browser-3d-physics-rapier</id>
-    <link href="https://auraone.ai/aura3d/docs/browser-3d-physics-rapier" rel="alternate" type="text/html" />
-    <updated>2026-12-09T00:00:00Z</updated>
-    <summary>Use Rapier 3D physics in TypeScript browser games with Aura3D: declare bodies on nodes, query triggers and raycasts, and strip Rapier WASM when unused.</summary>
-  </entry>
-  <entry>
     <title>How to build a browser 3D game with an AI coding agent</title>
     <id>https://auraone.ai/aura3d/docs/build-a-browser-game-with-ai</id>
     <link href="https://auraone.ai/aura3d/docs/build-a-browser-game-with-ai" rel="alternate" type="text/html" />
@@ -541,13 +555,6 @@
     <link href="https://auraone.ai/aura3d/docs/migration/4-to-5" rel="alternate" type="text/html" />
     <updated>2026-12-09T00:00:00Z</updated>
     <summary>Upgrade from Aura3D 4.x to 5: who is affected, upgrade steps, breaking and behaviour changes, new opt-in features and removed deprecated APIs.</summary>
-  </entry>
-  <entry>
-    <title>Procedural 3D Modeling &amp; SDF Sculpting in TS</title>
-    <id>https://auraone.ai/aura3d/docs/procedural-3d-modeling-typescript</id>
-    <link href="https://auraone.ai/aura3d/docs/procedural-3d-modeling-typescript" rel="alternate" type="text/html" />
-    <updated>2026-12-09T00:00:00Z</updated>
-    <summary>Build multi-material procedural 3D models and watertight organic SDF meshes in TypeScript with @aura3d/engine/sculpt: lathes, sweeps, hair and cavity AO.</summary>
   </entry>
   <entry>
     <title>Write prompts for Aura3D scenes</title>

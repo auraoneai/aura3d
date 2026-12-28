@@ -87,7 +87,8 @@ Every template has `npm run dev`, `npm run build` (typecheck, then
 `vite build`) and `npm run preview`. In most templates `npm run test` prints a
 note that browser specs run on a remote runner and then typechecks;
 `npm run test:browser` runs the Playwright route-health and screenshot specs.
-`animation-studio` has its own pipeline scripts instead; see its README.
+`animation-studio` has its own pipeline scripts instead, including a QC step that
+checks the finished video for unsafe flashing; see its README.
 
 ## Add a real model
 

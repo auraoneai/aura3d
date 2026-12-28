@@ -121,8 +121,12 @@ second, for general and saturated-red flashes. It fails when the flashing covers
 whole frame, or a quarter of a window the size WCAG describes (341×256 on a 1024×768 display).
 Flashing in a smaller patch is listed in the report but does not fail the gate. A pass is evidence,
 not a safety certification: the scan works on a reduced picture and can miss fine patterns.
-`aura3d film qa <video>` runs the same scan on any film, and also reports black, dark and frozen
-spans, one-frame pops and, with `--loop`, a jump at the loop point.
+`qc.json` lists every flash it found under `spans`, with its frames, size and box.
+
+`aura3d film qa <video>` runs the same flash scan on any film. It also warns about black, dark and
+frozen spans, one-frame pops and, with `--loop`, a jump at the loop point; `--strict` turns these
+warnings into failures. It needs `ffmpeg` and `ffprobe`. `aura3d render take` runs it on every film it
+encodes. The options and exit codes are in the [CLI README](../../packages/aura3d-cli/README.md#checking-a-film).
 
 `textSafety` passes only when `dist/episodes/qc/readcheck.json` exists, was produced in
 `exact` mode, reports no issues, covers the aspect of the video under QC, and matches the

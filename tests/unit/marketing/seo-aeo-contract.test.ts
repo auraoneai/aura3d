@@ -97,13 +97,15 @@ describe("Aura3D Marketing SEO + AEO + Content-Engine Contracts", () => {
       "procedural-pbr-materials-no-textures",
       "webgpu-water-sky-fire-typescript",
     ];
-    expect(guideData.pages.length).toBe(3 + expectedFlagships.length + secondRound.length);
+    // Guides added with a feature release.
+    const featureGuides = ["browser-sand-snow-mud-water-simulation"];
+    expect(guideData.pages.length).toBe(3 + expectedFlagships.length + secondRound.length + featureGuides.length);
     expect(new Set(guideData.pages.map((p) => p.slug)).size, "guide slugs are unique").toBe(guideData.pages.length);
     expect(new Set(guideData.pages.map((p) => p.title)).size, "guide titles are unique").toBe(guideData.pages.length);
     expect(new Set(guideData.pages.map((p) => p.description)).size, "guide descriptions are unique").toBe(guideData.pages.length);
 
     const slugs = new Set(guideData.pages.map((p) => p.slug));
-    for (const slug of [...expectedFlagships, ...secondRound]) {
+    for (const slug of [...expectedFlagships, ...secondRound, ...featureGuides]) {
       expect(slugs.has(slug), `missing flagship guide ${slug}`).toBe(true);
       expect(existsSync(join(DOCS_DIR, `${slug}.html`)), `missing HTML for ${slug}`).toBe(true);
       expect(existsSync(join(PUBLIC_DIR, "previews/docs", `${slug}.jpg`)), `missing social card for ${slug}`).toBe(true);
@@ -317,7 +319,7 @@ describe("Aura3D Marketing SEO + AEO + Content-Engine Contracts", () => {
 
   it("stamps the current release on every game and example route and keeps the gallery's software reference", () => {
     const catalog = JSON.parse(readFileSync(join(REPO_ROOT, "tools/site/games.catalog.json"), "utf8")) as { games: Array<{ appFolder: string }> };
-    const folders = [...catalog.games.map((g) => g.appFolder), "showcase-index", "vesper-gt", "ember-courier", "relay-workcell"];
+    const folders = [...catalog.games.map((g) => g.appFolder), "showcase-index", "vesper-gt", "ember-courier", "relay-workcell", "material-yard"];
     let stamped = 0;
     for (const folder of folders) {
       const html = readFileSync(join(REPO_ROOT, "apps", folder, "index.html"), "utf8");
@@ -393,6 +395,9 @@ describe("Aura3D Marketing SEO + AEO + Content-Engine Contracts", () => {
       "docs/3d-product-viewer-ecommerce.html": ["/docs/procedural-pbr-materials-no-textures"],
     };
     for (const [file, targets] of Object.entries(secondRoundHubs)) hubExpectations[file] = [...(hubExpectations[file] ?? []), ...targets];
+    for (const file of ["docs/index.html", "docs/api.html", "docs/browser-3d-physics-rapier.html", "docs/webgpu-water-sky-fire-typescript.html"]) {
+      hubExpectations[file] = [...(hubExpectations[file] ?? []), "/docs/browser-sand-snow-mud-water-simulation"];
+    }
 
     // Every guide is reachable from at least two other docs pages, and the hub's ItemList names every docs page.
     const guidePages = (JSON.parse(readFileSync(join(REPO_ROOT, "tools/site/guide-pages.json"), "utf8")) as { pages: Array<{ slug: string }> }).pages;

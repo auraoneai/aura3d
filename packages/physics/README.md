@@ -6,7 +6,7 @@ The physics solver package behind Aura3D: Rapier-backed rigid bodies, colliders,
 
 Most projects never import this package by name:
 
-- **`app.physics`** on any `createAuraApp` app, and the root **`physics`** namespace (`physics.worldAsync`, `physics.particleFluids`, `physics.rope`, ...), both from `@aura3d/engine`, cover gameplay physics.
+- **`app.physics`** on any `createAuraApp` app, and the root **`physics`** namespace (`physics.worldAsync`, `physics.particleFluids`, `physics.mpm`, `physics.rope`, ...), both from `@aura3d/engine`, cover gameplay physics.
 - **`@aura3d/engine/physics`** re-exports this package in full, with `@aura3d/engine/physics/solverless` (no solver load) and `@aura3d/engine/physics/world` (`PhysicsWorld`, `ensurePhysics`) as narrower entries.
 
 Import `@aura3d/physics` directly only when you use the solver without the engine. It has the same three entries: `@aura3d/physics`, `@aura3d/physics/solverless`, `@aura3d/physics/world`.
@@ -36,7 +36,8 @@ void run();
 - **Physical controllers:** `PhysicsCharacterController`, `PhysicsVehicleController` (created from a `PhysicsWorld`).
 - **Authored-unit game motion:** `KinematicWorld`, `KinematicBody`, `HitboxWorld`, hitbox, hurtbox, pushbox and guardbox volumes, `FightingCharacterController`, `ArcadeCharacterController`, arcade vehicle telemetry samplers.
 - **Geometry:** `MeshBVH`, `createMeshSurfaceQuery`, SDF baking and sampling, `sliceMeshByPlane`, `shatterMeshVoronoi`, voxel meshing.
-- **Standalone solvers** (the engine's `physics.*` builders step, draw and collide these for you): `PbfFluidSolver`, `AvbdStructureSolver`, `GpuAvbdSolver`, `NeuralDeformableSolver`, `MlsMpmSolver`, `XpbdRopeSystem`, `PacejkaVehicleController`.
+- **Standalone solvers** (the engine's `physics.*` builders step, draw and collide these for you): `PbfFluidSolver`, `ParticleSurfaceField` and `WhitewaterSolver` (both `prototype`), `AvbdStructureSolver`, `GpuAvbdSolver`, `NeuralDeformableSolver`, `MlsMpmSolver`, `XpbdRopeSystem`, `PacejkaVehicleController`.
+- **Sand, snow, mud and wet sand** (`MlsMpmSolver`): moving spheres, boxes and capsules with friction (`setColliders`, up to 16), several materials in one solver, and `substeps: "auto"`. When a budget caps `"auto"` too low, the step covers less time (`advancedSeconds`) instead of becoming unstable. A collider thinner than about 1.5 grid cells can leak material. In a WebGPU test no particle was more than 5 mm inside a wheel of 13 capsules driven through 50,000 sand particles, on an Apple M4 Mac (headless Chrome 159) and an NVIDIA L40S (headless Chromium 150, Linux) ([evidence](../../evidence/gpu-verify/6.7.0/summary.json)).
 - **Bridges:** `ScenePhysicsBridge`, `ECSPhysicsBridge`, `PhysicsDebugDraw`.
 
 The full module map is in [docs/physics/runtime.md](../../docs/physics/runtime.md).

@@ -85,6 +85,8 @@ Related: [`docs/workflows/animation-episode-production.md`](../workflows/animati
 - Speech-duration-based caption timing (≈165 wpm + punctuation pauses) — no fixed-window subtitles.
 - A 10-gate quality suite that fails on stiff/lip-only motion, lingering captions, moon fallback, mock
   UI, and hard-coded proof; plus a determinism gate and a clean-room packaging check.
+- A flash check on the finished video (WCAG 2.3.1) in `pnpm scene qc`, and `aura3d film qa` for any other film.
+  A pass is evidence, not a safety certification.
 - A working web studio whose Director Console runs real validated Scene-Tool commands and real renders.
 
 **Scope & fidelity:**

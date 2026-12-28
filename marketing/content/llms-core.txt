@@ -46,15 +46,15 @@ Do not invent asset paths, URLs or ids; every model is a generated `assets.<key>
 - World: `world.*` (terrain, water, clouds, grass, interactiveGrass, tree, forest, waterfall, city, roadSpline, planet, groundTrail, biome, timeOfDay, wind, pcg; all scene nodes, on by default), `sky.*` (hillaire, stylised, preetham, gradient, aurora, dayNight), `weather.*`, `decals.*`, `splats.*`.
 - Cameras and input: `camera.*` (auto, frameAsset, orbit, follow, rigs, director, shake), `cameras.*`, `interactions.*`, `raycast`, `xr.*`.
 - Motion: `AnimationController`, `createAnimationController`, `animation.*` (motionMatching, ik, footLock, springBones, proceduralGait, storyboard, visemeTrack), `character.*`, `characterAssembly`, `timeline`.
-- Physics and AI: `physics.*` (world, worldAsync, body, collider, raycast, vehicle, rope, destructible, particleFluids; sims step themselves), `preloadPhysics`, `ai.*`, `navigation.*`, `net.*`.
+- Physics and AI: `physics.*` (world, worldAsync, body, collider, raycast, vehicle, rope, destructible, particleFluids, mpm (snow, sand, wet-sand, mud), fluidSurface and whitewater (`prototype`); sims step themselves), `preloadPhysics`, `ai.*`, `navigation.*`, `net.*`.
 - Games: `game.*` genre kits (platformer, racing, arcadeKart, carSoccer, fallingBlocks, fighting, racketSports, evidence), `games.*`, `createFixedStepLoop`, `createCountedRng`, `installQaHooks`.
 - Prompt to scene: `sceneKits.*`, `prefabs.*`, `definePromptPlan`, `promptPlanToScene`; data scenes `charts`, `city`, `product`, `solar`.
-- GPU: `tsl.*`, `compute.*` (WebGPU), `material.custom` (`sceneDepth`), `effects.shaderPass`, `renderer.pathTrace`. Editing: `editor`, `studio`, `helpers`.
+- GPU: `tsl.*`, `compute.*` (WebGPU), `material.custom` (`sceneDepth`), `effects.shaderPass`, `renderer.pathTrace` (`sampler: "sobol"`, opt-in, for less noise). Editing: `editor`, `studio`, `helpers`.
 - Full lists: `docs/agents/api-surface.md`, `docs/api/root-exports.md`, `docs/agents/api-signatures.md`.
 
 ## Subpaths (`@aura3d/engine/<x>`)
 
-`game` (createGame, HUD, touch, record/replay, autoplay, juice; plus `game/styles.css`, `game/capture`, `game/art`, `game/util`), `animation`, `audio`, `physics` (+ `physics/solverless`, `physics/world`), `assets`, `scene` (+ `scene/math`), `math`, `ecs`, `controls`, `input`, `scripting`, `workflows`, `editor-runtime`, `renderer`, `devtools`, `worker`, `lighting`, `scatter`, `procedural`, `sculpt`, `geometry-tools`, `shader-graph-runtime`, `media-node` (Node only); `v5*` are staged. Map: `docs/api/subpath-exports.md`.
+`game` (createGame, HUD, touch, record/replay, autoplay, juice; plus `game/styles.css`, `game/capture`, `game/art`, `game/util`), `animation`, `audio`, `physics` (+ `physics/solverless`, `physics/world`), `assets`, `scene` (+ `scene/math`), `math`, `ecs`, `controls`, `input`, `scripting`, `workflows`, `editor-runtime`, `renderer`, `devtools`, `worker`, `lighting`, `scatter`, `procedural`, `sculpt`, `geometry-tools` (`bevelAuraMesh`, simplify, weld), `shader-graph-runtime`, `media-node` (Node only); `v5*` are staged. Map: `docs/api/subpath-exports.md`.
 
 ## Packages
 
@@ -66,7 +66,7 @@ Do not invent asset paths, URLs or ids; every model is a generated `assets.<key>
 
 ## CLI groups (`aura3d` from `@aura3d/cli`)
 
-`init`, `doctor`, `info`, `examples`, `validate`, `verify`, `render`, `build`, `check-deploy`, `mcp`; `assets *`; `animation *` (generate, import, scene, render, verify); `look capture|lint|judge|rubric`; `materials preview`; `migrate three|lighting`, `import-three`, `codemod`; `perf gate`, `perf-report`; `evidence judge`; `sfx admit`; `vfx validate-atlas`. Reference: `docs/api/cli-reference.md`.
+`init`, `doctor`, `info`, `examples`, `validate`, `verify`, `render`, `render take`, `film qa` (flash-safety check of a video), `build`, `check-deploy`, `mcp`; `assets *`; `animation *` (generate, import, scene, render, verify); `look capture|lint|judge|rubric`; `materials preview`; `migrate three|lighting`, `import-three`, `codemod`; `perf gate`, `perf-report`; `evidence judge`; `sfx admit`; `vfx validate-atlas`. Reference: `docs/api/cli-reference.md`.
 
 ## MCP (`@aura3d/mcp`, 25 tools)
 
@@ -84,8 +84,8 @@ aura3d-core, aura3d-scene-authoring, aura3d-art-direction, aura3d-assets, aura3d
 
 - From three.js: `docs/agents/threejs-to-aura3d.md`, `docs/migration/from-threejs.md` (`aura3d migrate three`), `docs/aura3d-vs-threejs.md`.
 - Games: `docs/guides/build-a-browser-game.md`, `docs/agents/genre-kits.md`, `docs/agents/new-game-checklist.md`; {{GAME_COUNT}} live games at {{ORIGIN}}/apps/showcase-index/ (`?autoplay=1` plays any of them).
-- Rendering: `docs/rendering/README.md`; physics: `docs/physics/runtime.md`; recipes: `docs/agents/recipes.md`; agents: `docs/agents/README.md`.
+- Rendering: `docs/rendering/README.md`; physics: `docs/concepts/physics.md`, `docs/physics/runtime.md`; recipes: `docs/agents/recipes.md`; agents: `docs/agents/README.md`.
 - Site reference: {{ORIGIN}}/docs/ · {{ORIGIN}}/docs/api · {{ORIGIN}}/docs/packages · {{ORIGIN}}/docs/cli · {{ORIGIN}}/docs/templates · {{ORIGIN}}/docs/assets · {{ORIGIN}}/docs/animation-studio · {{ORIGIN}}/docs/deployment · {{ORIGIN}}/docs/claims · {{ORIGIN}}/docs/evidence · {{ORIGIN}}/docs/agent-quickstart · {{ORIGIN}}/docs/agent-rules · {{ORIGIN}}/docs/claude · {{ORIGIN}}/docs/cursor · {{ORIGIN}}/docs/prompt-recipes
 - Compare & migrate: {{ORIGIN}}/docs/aura3d-vs-threejs · {{ORIGIN}}/docs/showdown · {{ORIGIN}}/docs/migrate-from-threejs · {{ORIGIN}}/docs/webgpu-vs-webgl2 · {{ORIGIN}}/docs/choose-a-browser-game-engine · {{ORIGIN}}/docs/migration/4-to-5
-- Guides: {{ORIGIN}}/docs/build-a-browser-game-with-ai · {{ORIGIN}}/docs/browser-3d-game-architecture · {{ORIGIN}}/docs/game-feel-hit-stop-screen-shake · {{ORIGIN}}/docs/browser-3d-physics-rapier · {{ORIGIN}}/docs/browser-3d-character-animation · {{ORIGIN}}/docs/react-3d-without-threejs · {{ORIGIN}}/docs/3d-product-viewer-ecommerce · {{ORIGIN}}/docs/gltf-glb-asset-pipeline · {{ORIGIN}}/docs/ai-3d-model-generation-workflow · {{ORIGIN}}/docs/procedural-3d-modeling-typescript · {{ORIGIN}}/docs/procedural-pbr-materials-no-textures · {{ORIGIN}}/docs/tsl-node-materials-webgpu-webgl2 · {{ORIGIN}}/docs/webgpu-water-sky-fire-typescript · {{ORIGIN}}/docs/browser-3d-post-processing-effects · {{ORIGIN}}/docs/instancing-lod-large-3d-scenes · {{ORIGIN}}/docs/webgpu-worker-performance · {{ORIGIN}}/docs/procedural-game-audio-web-audio · {{ORIGIN}}/docs/mcp-server-for-3d-coding-agents · {{ORIGIN}}/docs/test-3d-scenes-in-ci · {{ORIGIN}}/docs/fix-black-webgl-canvas
+- Guides: {{ORIGIN}}/docs/build-a-browser-game-with-ai · {{ORIGIN}}/docs/browser-3d-game-architecture · {{ORIGIN}}/docs/game-feel-hit-stop-screen-shake · {{ORIGIN}}/docs/browser-3d-physics-rapier · {{ORIGIN}}/docs/browser-sand-snow-mud-water-simulation · {{ORIGIN}}/docs/browser-3d-character-animation · {{ORIGIN}}/docs/react-3d-without-threejs · {{ORIGIN}}/docs/3d-product-viewer-ecommerce · {{ORIGIN}}/docs/gltf-glb-asset-pipeline · {{ORIGIN}}/docs/ai-3d-model-generation-workflow · {{ORIGIN}}/docs/procedural-3d-modeling-typescript · {{ORIGIN}}/docs/procedural-pbr-materials-no-textures · {{ORIGIN}}/docs/tsl-node-materials-webgpu-webgl2 · {{ORIGIN}}/docs/webgpu-water-sky-fire-typescript · {{ORIGIN}}/docs/browser-3d-post-processing-effects · {{ORIGIN}}/docs/instancing-lod-large-3d-scenes · {{ORIGIN}}/docs/webgpu-worker-performance · {{ORIGIN}}/docs/procedural-game-audio-web-audio · {{ORIGIN}}/docs/mcp-server-for-3d-coding-agents · {{ORIGIN}}/docs/test-3d-scenes-in-ci · {{ORIGIN}}/docs/fix-black-webgl-canvas
 - Last updated: {{LASTMOD}}

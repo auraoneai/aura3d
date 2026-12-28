@@ -18,3 +18,5 @@ Judge each in a real-GPU capture, not from the declaration.
 - `effects.volumetricBeam({ position, direction, length, endRadius, color, intensity, falloff, edgeSoftness, noise })`: an open
   additive cone mesh (a primitive node) with a soft silhouette and drifting dust noise; two beams make a lighthouse.
   `material.lightBeam(options)` is the same shader for your own cone.
+- `renderer.pathTrace({ sampler: "sobol" })`: a path-traced still. `"sobol"` is opt-in and usually leaves less noise than the default
+  `"random"` at the same sample count, most of all with area lights. The [rendering guide](https://github.com/auraoneai/aura3d/blob/main/docs/rendering/README.md) has the measurements.

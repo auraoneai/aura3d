@@ -7,10 +7,12 @@ Public claims and release wording are governed by `docs/project/product-studio-c
 ## Unreleased
 
 - **Film checks:** `aura3d film qa <video|frames>` finds unsafe flashing, black, dark and frozen spans, one-frame pops and bad loop points. `aura3d render take` now runs it on the film it encodes and reports failure on unsafe flashing (the file is kept). The check needs `ffprobe` beside `ffmpeg`, and the command also reports failure when it cannot run; `--no-qa` skips it. The Animation Studio flash gate also catches flashing in part of the frame, so a video that passed before can fail.
-- **Sand, snow and mud:** `physics.mpm` resolves sphere, box and capsule colliders inside the solver with friction, so material reacts differently to them than before. New `"wet-sand"` material, several materials in one simulation, and `substeps: "auto"`.
-- **Path tracing (prototype):** `renderer.pathTrace({ sampler: "sobol" })`. The default stays `"random"`.
+- **Sand, snow and mud:** `physics.mpm` resolves sphere, box and capsule colliders inside the solver with friction, so material reacts differently to them than before. New `"wet-sand"` material, several materials in one simulation, and `substeps: "auto"`, which runs in slow motion instead of becoming unstable when a budget caps it.
+- **Path tracing:** `renderer.pathTrace({ sampler: "sobol" })`, opt-in. In three test scenes on an Apple M4 and an NVIDIA L40S its error was 0.46 to 1.00 times that of `"random"` at the same sample count. The default stays `"random"`, because one case took 7% longer per frame on the L40S.
 - **Fluids (prototype):** `physics.fluidSurface` draws a particle fluid as a liquid mesh; `physics.whitewater` adds spray, foam and bubbles.
 - **Geometry:** `bevelAuraMesh` in `@aura3d/engine/geometry-tools` bevels the sharp edges of any closed mesh.
+- **Reflections:** screen-space reflections on curved glossy surfaces are filtered, so they show fewer dots and bands. Flat floors are unchanged.
+- **WebGPU start-up:** the renderer asks for an adapter a second time when the browser first answers with none, which Chrome can do while its GPU process starts. A simulation whose device arrives late keeps its own substep budget.
 
 ## 6.6.2 (2026-12-25)
 

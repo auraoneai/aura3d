@@ -570,8 +570,8 @@
       "keywords": "browser 3D physics TypeScript, Rapier3D web game, strip Rapier WASM Vite, JavaScript 3D collision detection, Aura3D physics",
       "lede": "Declare rigid bodies directly on scene nodes, apply impulses and query contacts through app.physics, and let the Vite plugin strip or lazy-load Rapier automatically.",
       "published": "2026-12-09",
-      "updated": "2026-12-09",
-      "updatedLabel": "December 9, 2026",
+      "updated": "2026-12-27",
+      "updatedLabel": "December 27, 2026",
       "command": "npm install @dimforge/rapier3d-compat@0.20.0",
       "answer": "Aura3D exposes Rapier 3D physics directly on live apps through <code>app.physics</code> with no deep solver imports. Declare static or dynamic bodies on scene nodes, read collisions and trigger sensors in TypeScript, and use the <code>@aura3d/assets/vite</code> plugin to strip the 1.08 MB gzip Rapier chunk from non-physics builds or lazy-load it on demand.",
       "takeaways": [
@@ -587,7 +587,7 @@
           "heading": "How do you add Rapier rigid bodies to a TypeScript 3D scene?",
           "blocks": [
             { "html": "Unlike a standalone rendering library where you manually synchronize transform matrices between physics bodies and meshes each frame, Aura3D binds physics bodies directly onto declarative scene nodes and exposes runtime forces, raycasts, triggers and joints through <code>app.physics</code>." },
-            { "type": "code", "code": "import { createAuraApp, lights, material, primitives, scene } from \"@aura3d/engine\";\n\nconst app = createAuraApp(\"#app\", {\n  scene: scene()\n    .add(lights.key())\n    .add(primitives.box({ name: \"floor\", size: [12, 0.5, 12], position: [0, -0.25, 0] }).physics({ type: \"static\" }))\n    .add(primitives.box({ name: \"crate\", size: [1, 1, 1], position: [0, 3, 0], material: material.pbr({ color: \"#d97706\" }) }).physics({ type: \"dynamic\", mass: 2 }))\n});\n\nvoid app.ready().then(() => {\n  app.physics.onCollision(\"crate\", (hit) => console.log(\"hit\", hit.otherId));\n});" },
+            { "type": "code", "code": "import { createAuraApp, lights, material, primitives, scene } from \"@aura3d/engine\";\n\nconst app = createAuraApp(\"#app\", {\n  scene: scene()\n    .add(lights.key())\n    .add(primitives.box({ name: \"floor\", size: [12, 0.5, 12], position: [0, -0.25, 0] }).physics({ type: \"static\" }))\n    .add(primitives.box({ name: \"crate\", size: [1, 1, 1], position: [0, 3, 0], material: material.pbr({ color: \"#d97706\" }) }).physics({ type: \"dynamic\", mass: 2 }))\n});\n\nvoid app.ready().then(() => {\n  app.physics.onCollisionWith(\"crate\", (event) => console.log(\"hit\", event.nodeA, event.nodeB, event.relativeSpeed));\n});" },
             { "html": "Always use the public <code>app.physics</code> runtime or root <code>physics</code> namespace from <code>@aura3d/engine</code> for gameplay code rather than reaching into internal solver classes." }
           ]
         },
@@ -625,6 +625,39 @@
             { "type": "flow", "caption": "Fail-loud physics diagnostics instead of silent frozen bodies.", "steps": [["Scene declares body", ".physics(...)"], ["Backend check", "Rapier resolved?"], ["Missing / stripped", "PHYSICS_BACKEND_MISSING"], ["App stays alive", "diagnostics().errors"]] },
             { "html": "<code>createAuraApp</code> keeps the canvas alive, logs <code>PHYSICS_BACKEND_MISSING</code> into <code>app.diagnostics().errors</code> and prints the exact <code>npm install</code> or <code>aura3d({ physics: true })</code> fix. Running <code>aura3d doctor</code> catches missing physics peers before CI or deploy." }
           ]
+        },
+        {
+          "id": "sand-snow-mud-and-water",
+          "heading": "How do rigid bodies push sand, snow, mud and water?",
+          "blocks": [
+            {
+              "html": "Add a <code>physics.mpm</code> or <code>physics.fluidSurface</code> node to the scene. It finds the bodies in the app's physics world, so a wheel, a foot or a shovel pushes the material without extra code."
+            },
+            {
+              "type": "table",
+              "caption": "How each simulation meets the bodies in a scene",
+              "head": [
+                "Node",
+                "Colliders",
+                "Limits"
+              ],
+              "rows": [
+                [
+                  "<code>physics.mpm</code>: sand, wet sand, snow, mud",
+                  "The first 16 spheres, boxes and capsules in its bounds, inside the solver, with friction",
+                  "Other shapes are handled after the step. A collider thinner than about 1.5 grid cells can leak"
+                ],
+                [
+                  "<code>physics.fluidSurface</code> (prototype): water",
+                  "Every collider that is not a sensor, after each step",
+                  "Runs on the CPU. Meant for small scenes"
+                ]
+              ]
+            },
+            {
+              "html": "Bodies are not pushed back by default. Pass <code>coupling: { twoWay: true }</code> to let the material move dynamic bodies. The <a href=\"/docs/browser-sand-snow-mud-water-simulation\">sand, snow, mud and water guide</a> has the code and the <a href=\"/docs/browser-sand-snow-mud-water-simulation#what-was-measured\">test results</a>."
+            }
+          ]
         }
       ],
       "faq": [
@@ -632,7 +665,8 @@
         ["How much bundle size does aura3d() save on a non-physics app?", "In the repository's Vite consumer measurement (evidence/physics-519/), stripping unused Rapier removed 2.85 MB raw (1.08 MB gzip) from the emitted JS."],
         ["When should I use physics: \"lazy\" instead of \"auto\"?", "Use lazy when an app starts with a lightweight menu or product scene and loads a physics-driven level later; await app.physics.ready?.() or app.ready() before calling imperative body creation APIs."],
         ["Does Aura3D support trigger zones and raycasts?", "Yes. app.physics supports collision callbacks (onCollision, onCollisionWith), trigger sensors (onTriggerEnter, onTriggerExit), collision layers, impulses and raycast queries."],
-        ["Can I use mesh or heightfield colliders on the root API?", "Mesh and heightfield contacts exist at the @aura3d/physics package layer; root createAuraApp collision receipts currently verify box, sphere and capsule colliders against static and dynamic bodies."]
+        ["Can I use mesh or heightfield colliders on the root API?", "Mesh and heightfield contacts exist at the @aura3d/physics package layer; root createAuraApp collision receipts currently verify box, sphere and capsule colliders against static and dynamic bodies."],
+        ["Can rigid bodies push sand, snow or water?","Yes. physics.mpm simulates sand, wet sand, snow and mud and collides with spheres, boxes and capsules inside its solver. physics.fluidSurface, a prototype, does the same for a small body of water after each step."]
       ],
       "sources": [
         ["Aura3D: Physics concepts & Vite plugin measurements", "https://github.com/auraoneai/aura3d/blob/main/docs/concepts/physics.md"],
@@ -644,7 +678,8 @@
         ["/docs/webgpu-worker-performance", "Worker rendering & 120 Hz performance"],
         ["/docs/api", "Aura3D TypeScript scene API"],
         ["/docs/templates", "Starter templates"],
-        ["/docs/game-feel-hit-stop-screen-shake", "Game feel: hit-stop and shake"]
+        ["/docs/game-feel-hit-stop-screen-shake", "Game feel: hit-stop and shake"],
+        ["/docs/browser-sand-snow-mud-water-simulation","Sand, snow, mud and water"]
       ]
     },
     {
@@ -1070,8 +1105,8 @@
       "keywords": "procedural 3D modeling TypeScript, SDF sculpting JavaScript 3D, multi-material procedural mesh WebGPU, @aura3d/engine/sculpt, procedural game assets",
       "lede": "Author beveled props, vehicles, foliage and watertight organic SDF characters directly in TypeScript with zero external modeling software and zero per-frame mesh overhead.",
       "published": "2026-12-09",
-      "updated": "2026-12-09",
-      "updatedLabel": "December 9, 2026",
+      "updated": "2026-12-27",
+      "updatedLabel": "December 27, 2026",
       "command": "npx create-aura3d@{{VERSION}} sculpt-lab --template procedural-scene\ncd sculpt-lab && npm install && npm run dev",
       "answer": "<code>@aura3d/engine/sculpt</code> is Aura3D's procedural geometry kernel for TypeScript. Build beveled extrusions, Bezier lathes, Catmull-Rom tube sweeps, compound wheels/foliage and watertight implicit-SDF organic meshes (<code>sculptOrganicSdfMesh</code>, <code>sculptHairMassMesh</code>), bake vertex cavity AO, assign 3 to 8 physical materials via <code>geometry.multiMaterial</code> and cache once at load.",
       "takeaways": [
@@ -1108,7 +1143,7 @@
           "heading": "How do you sculpt an organic SDF mesh and bake cavity AO in TypeScript?",
           "blocks": [
             { "html": "Define a signed-distance function (negative inside the solid, positive outside), blend primitives with smooth cubic unions (<code>sminCubic</code>), extract a watertight mesh with <code>sculptOrganicSdfMesh</code>, and bake vertex ambient occlusion before passing the result to <code>geometry.define</code>:" },
-            { "type": "code", "code": "import { bakeMeshCavityAO, sdfEllipsoid, sdfTaperedCapsule, sculptOrganicSdfMesh, sminCubic } from \"@aura3d/engine/sculpt\";\n\nconst raw = sculptOrganicSdfMesh({\n  boundsMin: [-1, -0.2, -1],\n  boundsMax: [1, 2.0, 1],\n  cell: 0.06,\n  evaluate(x, y, z) {\n    const p = [x, y, z] as const;\n    const torso = sdfEllipsoid(p, [0, 0.9, 0], [0.42, 0.55, 0.34]);\n    const neck = sdfTaperedCapsule(p, [0, 1.35, 0], [0, 1.65, 0], 0.16, 0.13);\n    return sminCubic(torso, neck, 0.12);\n  }\n});\n\nconst shaded = bakeMeshCavityAO(raw, 0.45);" },
+            { "type": "code", "code": "import { bakeMeshCavityAO, sdfEllipsoid, sdfTaperedCapsule, sculptOrganicSdfMesh, sminCubic } from \"@aura3d/engine/sculpt\";\n\nconst raw = sculptOrganicSdfMesh({\n  boundsMin: [-1, -0.2, -1],\n  boundsMax: [1, 2.0, 1],\n  resolution: 34,\n  evaluate(x, y, z) {\n    const p = [x, y, z] as const;\n    const torso = sdfEllipsoid(p, [0, 0.9, 0], [0.42, 0.55, 0.34]);\n    const neck = sdfTaperedCapsule(p, [0, 1.35, 0], [0, 1.65, 0], 0.16, 0.13);\n    return sminCubic(torso, neck, 0.12);\n  }\n});\n\nconst shaded = bakeMeshCavityAO(raw, 0.45);" },
             { "html": "Pair sculpted meshes with <code>material.pbr</code>, <code>material.ceramic</code>, <code>material.fabric</code> or <code>material.carPaint</code> under a <code>looks.preset(...)</code> so bevels and organic contours catch HDRI reflections." }
           ]
         },
@@ -1123,6 +1158,48 @@
               "<strong>Respect the quality floor:</strong> combine beveled multi-part meshes and multiple materials — never ship single-primitive cubes as hero subjects."
             ] }
           ]
+        },
+        {
+          "id": "round-sharp-edges",
+          "heading": "How do you round the sharp edges of a finished mesh?",
+          "blocks": [
+            {
+              "html": "<code>bevelAuraMesh</code> from <code>@aura3d/engine/geometry-tools</code> cuts back the sharp edges of a closed triangle mesh and fills the gap with a chamfer or a fillet. Run it once at load, like the other builders."
+            },
+            {
+              "type": "code",
+              "code": "import { geometry, material } from \"@aura3d/engine\";\nimport { bevelAuraMesh } from \"@aura3d/engine/geometry-tools\";\nimport { latheGeometry } from \"@aura3d/engine/procedural\";\n\nconst puck = latheGeometry({ profile: [[0, 0], [1, 0], [1, 0.3], [0, 0.3]], segments: 32 });\nconst { geometry: rounded, diagnostics } = bevelAuraMesh(puck, { width: 0.05, segments: 3 });\nfor (const note of diagnostics) console.log(note.code, note.message);\n\nconst node = geometry.custom(rounded, { name: \"puck\", material: material.pbr({ color: \"#b87333\", roughness: 0.35, metallic: 1 }) });"
+            },
+            {
+              "type": "table",
+              "caption": "Options of bevelAuraMesh",
+              "head": [
+                "Option",
+                "Default",
+                "Effect"
+              ],
+              "rows": [
+                [
+                  "<code>width</code>",
+                  "Required",
+                  "How far the bevel reaches into each face. It is reduced to 45% of the shortest sharp edge, and further where a face is too thin"
+                ],
+                [
+                  "<code>segments</code>",
+                  "<code>1</code>",
+                  "1 is a flat chamfer. Up to 16 gives a rounder fillet"
+                ],
+                [
+                  "<code>creaseAngle</code>",
+                  "<code>Math.PI / 6</code>",
+                  "Edges sharper than this angle, in radians, are beveled"
+                ]
+              ]
+            },
+            {
+              "html": "An open or non-manifold mesh comes back unchanged with a <code>target-unreachable</code> diagnostic. Morph targets and several material groups throw a <code>RangeError</code>, so bevel each part before you join them. Beveled meshes were captured on WebGPU and WebGL2 on an Apple M4 with headless Chrome 159, and the pictures were reviewed."
+            }
+          ]
         }
       ],
       "faq": [
@@ -1130,7 +1207,8 @@
         ["Can procedural meshes use multiple PBR materials on one object?", "Yes. Assemble MultiMatSlot[] parts (such as wheelAssemblySlots) and pass them to geometry.multiMaterial so rubber, chrome, paint and fabric shade independently."],
         ["Will SDF sculpting slow down my game's frame rate?", "No, provided you follow the load-time rule: extract and fair SDF meshes once at startup and cache them with memoizeGeometry, never inside app.onFrame."],
         ["Can I mix procedural @aura3d/engine/sculpt assets with GLB models in the same scene?", "Yes. Combine typed model(assets.hero) GLBs with procedural terrain, foliage, props or VFX in one declarative scene()."],
-        ["Where can I find full runnable procedural scene recipes?", "Check docs/agents/recipes.md (recipes 8 through 15) in the Aura3D repository and scaffold the procedural-scene template."]
+        ["Where can I find full runnable procedural scene recipes?", "Check docs/agents/recipes.md (recipes 8 through 15) in the Aura3D repository and scaffold the procedural-scene template."],
+        ["Can I bevel a mesh that I did not build with these tools?","Yes, if it is one closed triangle mesh. bevelAuraMesh from @aura3d/engine/geometry-tools rounds its sharp edges and leaves smooth areas alone. An open mesh comes back unchanged with a diagnostic."]
       ],
       "sources": [
         ["Aura3D: Procedural sculpting kernel (@aura3d/engine/sculpt)", "https://github.com/auraoneai/aura3d/blob/main/docs/api/sculpt.md"],
@@ -3265,8 +3343,8 @@
       "keywords": "WebGPU water shader, WebGL ocean TypeScript, physical sky atmosphere browser, Hillaire atmosphere WebGPU, raymarched fire WebGL, buoyancy water JavaScript",
       "lede": "Water, an atmosphere and fire are three of the hardest things to make convincing. In Aura3D each is one call, and the water also tells your game where its surface is.",
       "published": "2026-12-16",
-      "updated": "2026-12-17",
-      "updatedLabel": "December 17, 2026",
+      "updated": "2026-12-27",
+      "updatedLabel": "December 27, 2026",
       "command": "npx create-aura3d@{{VERSION}} coast --template starter-outdoor\ncd coast\nnpm install\nnpm run dev",
       "answer": "Aura3D builds water, sky and fire into the engine as single calls: <code>world.water</code> for a wave surface with physical optics, <code>sky.hillaire</code> for a multi-scattering atmosphere on earth, mars or titan, <code>world.clouds</code> for volumetric clouds, and <code>effects.fire</code> for a raymarched flame with its own light. Each runs on WebGPU and WebGL2, and the water surface also answers gameplay queries such as height and buoyancy.",
       "takeaways": [
@@ -3481,6 +3559,392 @@
         [
           "/docs/instancing-lod-large-3d-scenes",
           "Instancing, LOD and culling"
+        ],
+        ["/docs/browser-sand-snow-mud-water-simulation","Sand, snow, mud and water"]
+      ]
+    },
+    {
+      "slug": "browser-sand-snow-mud-water-simulation",
+      "title": "Simulate Sand, Snow, Mud and Water in the Browser",
+      "h1": "Sand, snow, mud and water in the browser",
+      "description": "Simulate sand, wet sand, snow, mud and pouring water in TypeScript. Push the material with moving colliders on WebGPU, with a CPU fallback on WebGL2.",
+      "keywords": "sand simulation browser, snow simulation WebGPU, mud physics JavaScript, MLS-MPM TypeScript, wet sand simulation, particle fluid WebGL, water simulation TypeScript",
+      "lede": "Fill a box with sand, snow or mud and push it with a wheel, a foot or a blade. Pour water that draws as one surface. Each is a scene node that the app steps for you.",
+      "published": "2026-12-27",
+      "updated": "2026-12-27",
+      "updatedLabel": "December 27, 2026",
+      "command": "npx create-aura3d@{{VERSION}} sand-yard --template starter-outdoor\ncd sand-yard\nnpm install\nnpm install @dimforge/rapier3d-compat@0.20.0\nnpm run dev",
+      "answer": "Use <code>physics.mpm</code> for sand, wet sand, snow and mud, and <code>physics.fluidSurface</code> for water that pours. Both are scene nodes from <code>@aura3d/engine</code>. Spheres, boxes and capsules in the app's physics world push sand and snow with friction. <code>physics.mpm</code> runs on WebGPU and falls back to the CPU on WebGL2. <code>physics.fluidSurface</code> is a prototype that always runs on the CPU, so keep its scenes small.",
+      "takeaways": [
+        "<code>physics.mpm</code> has six materials: <code>snow</code> (the default), <code>sand</code>, <code>wet-sand</code>, <code>mud</code>, <code>jelly</code> and <code>ink</code>. One simulation can hold several.",
+        "The solver takes the first 16 spheres, boxes and capsules that reach its bounds. A collider thinner than about 1.5 grid cells can leak material.",
+        "<code>substeps: \"auto\"</code> picks 1 to 32 substeps for each step. The default is a fixed 4.",
+        "<code>physics.fluidSurface</code> and <code>physics.whitewater</code> are prototypes for small scenes."
+      ],
+      "asideText": "Start from the outdoor template, then add a bed of sand.",
+      "sections": [
+        {
+          "id": "which-call",
+          "heading": "Which call simulates which material?",
+          "blocks": [
+            {
+              "html": "Loose and soft materials use a material point method (MPM) solver: particles carry the material, and a grid works out how they push on each other. Water uses a particle fluid. For a lake or an ocean you do not need either: <code>world.water</code> draws a wave surface and is covered in the <a href=\"/docs/webgpu-water-sky-fire-typescript\">water, sky and fire guide</a>."
+            },
+            {
+              "type": "table",
+              "caption": "Which call to use for each material",
+              "head": [
+                "You want",
+                "Call",
+                "Runs on",
+                "Status"
+              ],
+              "rows": [
+                [
+                  "Dry sand",
+                  "<code>physics.mpm({ material: \"sand\" })</code>",
+                  "WebGPU, or the CPU",
+                  "Available"
+                ],
+                [
+                  "Sand that holds a shape",
+                  "<code>physics.mpm({ material: \"wet-sand\" })</code>",
+                  "WebGPU, or the CPU",
+                  "Available"
+                ],
+                [
+                  "Snow",
+                  "<code>physics.mpm({ material: \"snow\" })</code>",
+                  "WebGPU, or the CPU",
+                  "Available"
+                ],
+                [
+                  "Mud",
+                  "<code>physics.mpm({ material: \"mud\" })</code>",
+                  "WebGPU, or the CPU",
+                  "Available"
+                ],
+                [
+                  "Water that pours and splashes",
+                  "<code>physics.fluidSurface()</code>",
+                  "The CPU, on both backends",
+                  "Prototype"
+                ],
+                [
+                  "Spray, foam and bubbles",
+                  "<code>physics.whitewater({ source })</code>",
+                  "The CPU, on both backends",
+                  "Prototype"
+                ],
+                [
+                  "A lake, river or ocean",
+                  "<code>world.water()</code>",
+                  "WebGPU and WebGL2",
+                  "Available"
+                ]
+              ]
+            },
+            {
+              "type": "cta",
+              "text": "Drive a dozer through sand, wet sand, snow and mud, then pour water into a tank.",
+              "href": "/apps/material-yard/",
+              "cta": "materials-mid-yard",
+              "label": "Open Material Yard"
+            }
+          ]
+        },
+        {
+          "id": "push-sand",
+          "heading": "How do you push sand with a moving object?",
+          "blocks": [
+            {
+              "html": "Give the object a physics body. The sand finds it in the app's physics world, so there is nothing to connect. This ball slides back and forth and cuts a rut in a bed of wet sand:"
+            },
+            {
+              "type": "code",
+              "code": "import { camera, createAuraApp, lights, material, physics, primitives, scene } from \"@aura3d/engine\";\n\nconst sand = physics.mpm({\n  material: \"wet-sand\",\n  particles: 6000,\n  cpuParticleCap: 6000,\n  gridResolution: 28,\n  substeps: \"auto\",\n  bounds: { min: [-1.5, 0, -0.75], max: [1.5, 1.5, 0.75] }\n});\nsand.emitBlock([0, 0.16, 0], [48, 5, 24]);\n\nconst app = createAuraApp(\"#app\", {\n  scene: scene()\n    .add(lights.sun({ elevationDeg: 40, intensity: 3 }))\n    .add(primitives.box({ name: \"floor\", size: [6, 0.2, 6], position: [0, -0.1, 0] }))\n    .add(primitives.sphere({ name: \"ball\", size: [0.6, 0.6, 0.6], position: [-1.1, 0.42, 0], material: material.pbr({ color: \"#d8572a\" }) })\n      .runtime({ id: \"ball\" })\n      .physics({ type: \"kinematic\", shape: \"sphere\", radius: 0.3, friction: 0.8 }))\n    .add(sand)\n    .camera(camera.perspective({ position: [1.8, 1.8, 3], target: [0, 0.2, 0] }))\n});\n\nvoid app.ready().then(() => {\n  let time = 0;\n  app.onFrame(({ dt }) => {\n    time += dt;\n    const x = -1.1 * Math.cos(time * 0.8);\n    app.physics.bodies.require(\"ball\").setPosition([x, 0.42, 0]);\n    app.nodes.require(\"ball\").setPosition(x, 0.42, 0);\n  });\n});"
+            },
+            {
+              "html": "The ball is kinematic, which means your code sets its position. The solver works out its speed from the change in position, so the ball drags sand along. A jump longer than the longest side of the box counts as a teleport and throws nothing. The block fills the box from wall to wall. If you leave a gap, the ball can push the whole bed sideways. Colliders need the Rapier package, <code>@dimforge/rapier3d-compat</code>."
+            },
+            {
+              "type": "list",
+              "items": [
+                "<strong>Shapes:</strong> spheres, boxes and capsules are resolved inside the solver, with each collider's friction.",
+                "<strong>Other shapes:</strong> meshes, hulls and any collider past the first 16 are handled after the step. On WebGPU that pass follows the latest readback, so it can lag.",
+                "<strong>Pushing back:</strong> sand does not move a dynamic body by default. <code>coupling: { twoWay: true }</code> turns that on and uses the pass after the step.",
+                "<strong>Thin blades:</strong> one grid cell is the longest side of <code>bounds</code> divided by <code>gridResolution - 4</code>. A collider thinner than about 1.5 cells can leak. Make it thicker or raise <code>gridResolution</code>."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "mpm-options",
+          "heading": "Which options set the size and cost?",
+          "blocks": [
+            {
+              "type": "table",
+              "caption": "Main options of physics.mpm",
+              "head": [
+                "Option",
+                "Default",
+                "Range and effect"
+              ],
+              "rows": [
+                [
+                  "<code>particles</code>",
+                  "<code>100000</code>",
+                  "Room for particles on WebGPU"
+                ],
+                [
+                  "<code>cpuParticleCap</code>",
+                  "<code>4096</code>",
+                  "1 to 8,192. Room for particles on the CPU, and before the GPU is attached"
+                ],
+                [
+                  "<code>gridResolution</code>",
+                  "<code>20</code>",
+                  "8 to 128 cells on the longest side. More cells give finer detail and cost more"
+                ],
+                [
+                  "<code>bounds</code>",
+                  "4 x 4 x 4 units",
+                  "The box the material stays in. Keep it close to the material"
+                ],
+                [
+                  "<code>substeps</code>",
+                  "<code>4</code>",
+                  "1 to 64, or <code>\"auto\"</code> for 1 to 32. The CPU fallback runs at most 2"
+                ],
+                [
+                  "<code>coupling</code>",
+                  "<code>{ collide: true }</code>",
+                  "Turn collisions off, or turn on <code>twoWay</code>"
+                ]
+              ]
+            },
+            {
+              "html": "<code>substeps: \"auto\"</code> looks at the cell size, the stiffness of the material and the fastest particle or collider. It takes more substeps when things move fast. If WebGPU becomes ready only after the first frames ran on the CPU, the simulation goes back to the substeps you set."
+            },
+            {
+              "html": "<code>emitBlock</code> returns how many particles it added. Check it. Before the first frame a simulation has room for <code>cpuParticleCap</code> particles, so a larger bed must be emitted after the app has started on WebGPU."
+            }
+          ]
+        },
+        {
+          "id": "mix-materials",
+          "heading": "How do you mix snow and mud in one simulation?",
+          "blocks": [
+            {
+              "html": "Pass a material as the last argument of <code>emitBlock</code> or <code>emitSphere</code>. Without it the particles use the node's own material. Here snow falls on mud:"
+            },
+            {
+              "type": "code",
+              "code": "import { physics } from \"@aura3d/engine\";\n\nconst slush = physics.mpm({ material: \"snow\", particles: 4000, substeps: \"auto\" });\nslush.emitBlock([0, 0.4, 0], [16, 6, 16], undefined, undefined, \"mud\");\nslush.emitBlock([0, 1.4, 0], [16, 6, 16]);"
+            },
+            {
+              "html": "Each material is drawn as round grains in its own colour. The <code>color</code> option changes only the node's own material, which is snow here. To draw your own surface instead, read <code>solver.positions</code> and <code>solver.materialIds</code>, as Material Yard does. On WebGPU the positions come from the latest readback."
+            }
+          ]
+        },
+        {
+          "id": "pour-water",
+          "heading": "How do you pour water?",
+          "blocks": [
+            {
+              "html": "<code>physics.fluidSurface</code> is a prototype. It simulates particles and draws them as one liquid mesh. <code>physics.whitewater</code>, also a prototype, reads that fluid and adds spray, foam and bubbles where it moves fast. It never changes the fluid."
+            },
+            {
+              "type": "code",
+              "code": "import { createAuraApp, lights, physics, primitives, scene } from \"@aura3d/engine\";\n\nconst water = physics.fluidSurface({\n  maxParticles: 1024,\n  bounds: { min: [-1, 0, -1], max: [1, 2, 1] }\n});\nwater.emitBlock([-0.4, 1, 0], [8, 16, 8]);\n\nconst spray = physics.whitewater({ source: water, maxParticles: 2000 });\n\ncreateAuraApp(\"#app\", {\n  scene: scene()\n    .add(lights.sun({ elevationDeg: 40, intensity: 3 }))\n    .add(primitives.box({ name: \"floor\", size: [4, 0.2, 4], position: [0, -0.1, 0] }))\n    .add(water)\n    .add(spray)\n});"
+            },
+            {
+              "type": "table",
+              "caption": "Main options of physics.fluidSurface and physics.whitewater",
+              "head": [
+                "Option",
+                "Default",
+                "Effect"
+              ],
+              "rows": [
+                [
+                  "<code>fluidSurface</code>: <code>maxParticles</code>",
+                  "<code>1024</code>",
+                  "Room for liquid"
+                ],
+                [
+                  "<code>fluidSurface</code>: <code>bounds</code>",
+                  "2 x 2 x 2 units",
+                  "The container. Tight bounds give finer detail"
+                ],
+                [
+                  "<code>fluidSurface</code>: <code>smoothingRadius</code>",
+                  "<code>0.22</code>",
+                  "How far particles act on each other. Scale it with the container"
+                ],
+                [
+                  "<code>fluidSurface</code>: <code>surface.resolution</code>",
+                  "<code>32</code>",
+                  "16 to 96 cells on the longest side. Cost grows with the cube"
+                ],
+                [
+                  "<code>fluidSurface</code>: <code>maxUpdatesPerSecond</code>",
+                  "<code>30</code>",
+                  "Most mesh rebuilds per second. The fluid still steps every frame"
+                ],
+                [
+                  "<code>whitewater</code>: <code>maxParticles</code>",
+                  "<code>4096</code>",
+                  "1 to 65,536. New particles replace the oldest"
+                ],
+                [
+                  "<code>whitewater</code>: <code>lifetimeSeconds</code>",
+                  "<code>3</code>",
+                  "Longest life of foam"
+                ]
+              ]
+            },
+            {
+              "html": "If you move the water with <code>position</code>, give the whitewater node the same position."
+            }
+          ]
+        },
+        {
+          "id": "what-was-measured",
+          "heading": "What was measured on real GPUs?",
+          "blocks": [
+            {
+              "html": "The checks ran on two cloud machines: a virtual Mac with an Apple M4 and 10 cores, and a Linux server with an NVIDIA L40S. In the wheel test, 13 capsules form a wheel that drives through 50,000 grains of sand for 10 simulated seconds."
+            },
+            {
+              "type": "table",
+              "caption": "Results for physics.mpm on WebGPU",
+              "head": [
+                "Test",
+                "Result",
+                "Machine and browser"
+              ],
+              "rows": [
+                [
+                  "Wheel, colliders on",
+                  "20 checks. No grain was more than 5 mm inside the wheel",
+                  "Apple M4, headless Chrome 159, WebGPU on Metal; NVIDIA L40S, headless Chromium 150 on Linux, WebGPU on Vulkan"
+                ],
+                [
+                  "Wheel, colliders off",
+                  "475 to 778 grains were inside the wheel",
+                  "Apple M4, headless Chrome 159, WebGPU on Metal; NVIDIA L40S, headless Chromium 150 on Linux, WebGPU on Vulkan"
+                ],
+                [
+                  "Time to step and submit, median",
+                  "9.1 ms with colliders, 9.4 ms without, so no measurable cost",
+                  "Apple M4, headless Chrome 159, WebGPU on Metal"
+                ],
+                [
+                  "Sand columns 0.975 m tall, after 1.5 simulated seconds",
+                  "Wet sand stood 0.63 m high, dry sand 0.14 m",
+                  "Apple M4, headless Chrome 159, WebGPU on Metal"
+                ],
+                [
+                  "<code>substeps: \"auto\"</code>",
+                  "9 substeps at rest, up to 18 with a fast collider",
+                  "Apple M4, headless Chrome 159, WebGPU on Metal; NVIDIA L40S, headless Chromium 150 on Linux, WebGPU on Vulkan"
+                ]
+              ]
+            },
+            {
+              "html": "Mixed materials and automatic substeps also ran on WebGL2 on both machines, where the solver uses the CPU and a smaller budget. <code>physics.fluidSurface</code> and <code>physics.whitewater</code> were captured on WebGPU and WebGL2 on the Apple M4, and the pictures were reviewed."
+            },
+            {
+              "html": "These results cover two machines. They do not show how other NVIDIA cards, Windows or phones behave. On the Linux server the on-screen WebGPU canvas stays black even without Aura3D, so pictures there were checked through the engine's own frame readback in four cases."
+            }
+          ]
+        },
+        {
+          "id": "limits",
+          "heading": "What are the limits?",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "<strong>WebGL2:</strong> <code>physics.mpm</code> runs the same model on the CPU with fewer particles and at most 2 substeps. The app reports <code>PHYSICS_FX_CPU_FALLBACK</code> in <code>app.diagnostics().warnings</code>.",
+                "<strong>Water:</strong> simulation and meshing both run on the CPU, on WebGPU too. Plan for a tank or a bucket, not a river.",
+                "<strong>Thin water:</strong> sheets and threads thinner than about one surface cell are lost, and a layer thinner than <code>smoothingRadius</code> does not look smooth. Separate drops are drawn round. Faint noise can remain in reflections on curved water.",
+                "<strong>Drawing:</strong> <code>physics.mpm</code> draws grains, not a closed surface. Separate <code>physics.mpm</code> nodes do not touch each other.",
+                "<strong>Materials:</strong> the presets are tuned for real-time use. Their stiffness is not in measured units, so do not use them for engineering results."
+              ]
+            }
+          ]
+        }
+      ],
+      "faq": [
+        [
+          "Can I simulate sand in the browser without WebGPU?",
+          "Yes. On WebGL2, physics.mpm runs on the CPU with room for 4,096 particles by default and 8,192 at most, and it takes at most 2 substeps per step."
+        ],
+        [
+          "What is the difference between sand and wet sand?",
+          "Wet sand has cohesion, so a pile or a cut edge keeps a shape that dry sand does not. Choose it with material: \"wet-sand\"."
+        ],
+        [
+          "Why does sand leak through my blade or wheel?",
+          "The collider is probably thinner than about 1.5 grid cells. Make it thicker, raise gridResolution, or make bounds smaller so that each cell is smaller."
+        ],
+        [
+          "Can sand push a rigid body?",
+          "Yes, with coupling: { twoWay: true }. Collisions then use a pass after each step, which on WebGPU follows the latest readback."
+        ],
+        [
+          "Is the water ready for production?",
+          "No. physics.fluidSurface and physics.whitewater are prototypes. They run on the CPU and suit small scenes. For lakes and oceans use world.water."
+        ]
+      ],
+      "sources": [
+        [
+          "Aura3D: sand, snow, mud and liquid",
+          "https://github.com/auraoneai/aura3d/blob/main/docs/agents/effects-and-scene-kits.md"
+        ],
+        [
+          "Aura3D: physics.mpm options (source)",
+          "https://github.com/auraoneai/aura3d/blob/main/packages/engine/src/agent-api/nodes/gpuPhysicsPack.ts"
+        ],
+        [
+          "Stomakhin et al.: A material point method for snow simulation (2013)",
+          "https://doi.org/10.1145/2461912.2461948"
+        ],
+        [
+          "Klar et al.: Drucker-Prager elastoplasticity for sand animation (2016)",
+          "https://doi.org/10.1145/2897824.2925906"
+        ],
+        [
+          "Yu and Turk: Reconstructing surfaces of particle-based fluids using anisotropic kernels (2013)",
+          "https://doi.org/10.1145/2421636.2421641"
+        ],
+        [
+          "Ihmsen et al.: Unified spray, foam and air bubbles for particle-based fluids (2012)",
+          "https://doi.org/10.1007/s00371-012-0697-9"
+        ]
+      ],
+      "related": [
+        [
+          "/docs/browser-3d-physics-rapier",
+          "Browser 3D physics with Rapier"
+        ],
+        [
+          "/docs/webgpu-water-sky-fire-typescript",
+          "Water, sky and fire"
+        ],
+        [
+          "/docs/api",
+          "TypeScript scene API"
+        ],
+        [
+          "/docs/webgpu-vs-webgl2",
+          "WebGPU vs WebGL2"
+        ],
+        [
+          "/docs/browser-3d-game-architecture",
+          "Browser 3D game architecture"
         ]
       ]
     }

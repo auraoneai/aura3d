@@ -20,7 +20,7 @@ const nestedDocsPages = nestedDocsDirs.flatMap((dir) =>
     ? readdirSync(resolve(docsDir, dir)).filter((file) => file.endsWith(".html")).map((file) => `${dir}/${file}`)
     : []
 );
-// Interactive examples (`vesper-gt`, `ember-courier`, `relay-workcell`) are built
+// Interactive examples (`vesper-gt`, `ember-courier`, `relay-workcell`, `material-yard`) are built
 // alongside the showcase routes in `scripts/build-showcase-routes.mjs` so all 39
 // `@aura3d/engine` routes share one Vite/Rollup graph with zero duplicate chunks.
 const htmlInputs = Object.fromEntries([

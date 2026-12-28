@@ -134,8 +134,9 @@ See [foley-and-score.md](../../packages/aura3d-cli/skills/aura3d-animation-studi
 Set `editorial.captionPreset` (`word-highlight`, `cinema-yellow`, `bold-box`,
 `karaoke-pop`, `editorial-serif`, `typewriter`, `outline-impact`, `lower-ticker`),
 `editorial.transitionStyle` (adds `flash`, `whip-pan`, `paper-tear`, `ink-wipe`, `glitch`,
-`iris`, `push-slide`) and `editorial.beatPunch`. A style pack sets all three. Flash-style
-transitions stay inside the WCAG 2.3.1 limits checked by `flashSafetyWcag`.
+`iris`, `push-slide`) and `editorial.beatPunch`. A style pack sets all three. `flashSafetyWcag`
+checks the finished video against the WCAG 2.3.1 flash limits, including flashes in part of the frame, so run
+`pnpm scene qc` after you add flash-style transitions.
 
 ## Text safety (`readcheck`)
 

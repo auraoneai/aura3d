@@ -43,6 +43,33 @@ Most features that earlier versions listed here as missing now draw on WebGL2 an
 - **FBX custom plug-in constraints** cannot be converted, because the file holds no solver for them.
 - **`physics.shatter` and `physics.vehicle`** have unit tests but no GPU capture.
 
+## 6.7 limits
+
+- **Thin colliders leak in `physics.mpm`.** Material can pass through a collider thinner than about 1.5 grid cells. Raise
+  `gridResolution`, shrink `bounds` or thicken the collider.
+- **`physics.mpm` resolves 16 spheres, boxes and capsules inside the solver.** Planes, hulls, meshes, heightfields, further
+  colliders and `coupling: { twoWay: true }` use a pass after the step. On WebGPU that pass works from the latest readback, so it lags.
+- **`physics.mpm` runs on the CPU on WebGL2**, with at most 8,192 particles and 2 substeps. With `substeps: "auto"` it runs in
+  slow motion when 2 are too few (`advancedSeconds` reports the time covered). With a fixed count it keeps real speed, but mud can
+  stay restless, so use `"auto"` for mud there. Separate `physics.mpm` nodes do not touch
+  each other; materials that should meet belong in one node.
+- **`physics.fluidSurface` and `physics.whitewater` are `prototype`.** They run on the CPU on both backends and are for small
+  scenes. Sheets and strands thinner than about one cell of the surface grid are lost, and faint noise can remain in the reflections
+  on curved water. Sand, snow and mud cannot be drawn as a surface.
+- **`renderer.pathTrace({ sampler: "sobol" })` is opt-in.** Its error was no higher than random's in the three scenes measured, but one
+  case took 7.2% longer per frame (glossy product, 256 samples, WebGPU, NVIDIA L40S, headless Chromium 150), over the 5% allowed for a
+  default ([numbers](../../rendering/README.md#sobol-against-random)).
+- **`bevelAuraMesh` needs a closed mesh** with two faces on every edge, one material and no morph targets. One short sharp edge
+  limits the width of the whole bevel.
+- **`aura3d film qa` is evidence, not a safety certification.** It scans a reduced picture (at most 512 pixels wide for video,
+  and flashes are measured on a grid of at most 64×48 cells) and can miss fine patterns. Flash rates are approximate for a film with a variable frame rate.
+  The Animation Studio gate scans a smaller picture, 160×90. Black, dark, frozen, pop and loop findings only warn unless you pass `--strict`.
+- **GPU coverage is two machines** ([summary](../../../evidence/gpu-verify/6.7.0/summary.json)): a virtualised Apple M4 Mac (headless Chrome
+  159, Metal) and an NVIDIA L40S (headless Chromium 150, Linux, Vulkan). The cases ran and passed on WebGL2 and WebGPU on both. In that
+  Linux setup the on-screen WebGPU canvas is black even for a plain WebGPU clear without Aura3D, so WebGPU pictures there were checked
+  through the engine's own frame readback, for four cases. This does not show general NVIDIA support. Windows GPUs, phones and headsets
+  were not measured.
+
 ## 6.0 visual defaults limits
 
 The 6.0 opt-out defaults (ambient occlusion, screen-space reflections,

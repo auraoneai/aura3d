@@ -39,13 +39,15 @@ const docFrames = {
   "animation-studio": "directing-stage",
   cli: "relay-workcell",
   packages: "ember-courier",
+  "browser-sand-snow-mud-water-simulation": "material-yard",
 };
-const sceneLabels = { "directing-stage": "Live WebGPU stage", "ember-courier": "Character game", "vesper-gt": "Automotive studio", "relay-workcell": "Robotics simulation" };
+const sceneLabels = { "directing-stage": "Live WebGPU stage", "ember-courier": "Character game", "vesper-gt": "Automotive studio", "relay-workcell": "Robotics simulation", "material-yard": "Material simulation" };
 const sceneSubjects = {
   "directing-stage": "a sunlit highland gorge with stone viaduct arches, cascading waterfall, botanical trees, mossy granite boulders and a drivable emerald grand tourer",
   "ember-courier": "an armored courier in a rain-slicked night-shift port with parallax harbor towers",
   "vesper-gt": "a gloss oxblood grand touring coupe in a photography studio",
   "relay-workcell": "an industrial robot transferring a part in a parallax cleanroom workcell",
+  "material-yard": "a yellow dozer cutting tracks through beds of sand, snow and mud beside a water tank",
 };
 const frame = (slug) => join(sitePublic, "previews/showcase-index", slug + ".webp");
 const sceneImage = (slug) => join(sitePublic, "previews/showcase", slug + ".png");

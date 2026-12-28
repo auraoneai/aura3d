@@ -580,6 +580,18 @@ Outputs land in the output dir: the 4 named fidelity stills
 pair (`mouth-open.png` / `mouth-closed.png`), per-character skeleton-overlay strips, the
 `episode-3d.webm` video, and `render-live-summary.json`.
 
+### Check the finished film
+
+`pnpm scene qc` checks a broadcast master for unsafe flashing (`flashSafetyWcag`). For any other video,
+such as a preview or a clip you cut yourself, use the CLI:
+
+```sh
+npx @aura3d/cli@latest film qa dist/episodes/scene/episode-3d.webm
+```
+
+It fails on unsafe flashing and warns about black, dark or frozen spans and one-frame pops. It needs
+`ffmpeg` and `ffprobe`. See [quality gates](./quality-and-limitations.md#broadcast-qc-pnpm-scene-qc--11-gates).
+
 ### Determinism
 
 The same document renders to **byte-identical frames** every time: all document sampling

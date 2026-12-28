@@ -54,7 +54,7 @@ describe("discovery routes", () => {
 describe("long-form docs guides", () => {
   const sitemap = read("marketing/sitemap.xml");
   const catalogGames = (JSON.parse(read("tools/site/games.catalog.json")) as { games: Array<{ url: string }> }).games;
-  const appRoutes = new Set([...catalogGames.map((g) => g.url), "/apps/showcase-index/", "/apps/vesper-gt/", "/apps/ember-courier/", "/apps/relay-workcell/"]);
+  const appRoutes = new Set([...catalogGames.map((g) => g.url), "/apps/showcase-index/", "/apps/vesper-gt/", "/apps/ember-courier/", "/apps/relay-workcell/", "/apps/material-yard/"]);
 
   it("are fresh against their source", () => {
     const result = spawnSync(process.execPath, [resolve(root, "tools/site/gen-guide-pages.mjs"), "--check"], { encoding: "utf8" });

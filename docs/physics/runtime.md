@@ -81,19 +81,52 @@ arena.step(1 / 60);
 
 ## Advanced solvers
 
-The root `physics` namespace wraps these as scene-node builders (`physics.particleFluids`, `physics.destructible`, `physics.gpuAvbd`, `physics.deformable`, `physics.mpm`, `physics.rope`, `physics.vehicle`); see [Physics](../concepts/physics.md#advanced-solver-builders). The builders step, draw and collide the solvers for you. Use the classes directly when you drive rendering yourself.
+The root `physics` namespace wraps these as scene-node builders (`physics.particleFluids`, `physics.fluidSurface`, `physics.whitewater`, `physics.destructible`, `physics.gpuAvbd`, `physics.deformable`, `physics.mpm`, `physics.rope`, `physics.vehicle`); see [Physics](../concepts/physics.md#advanced-solver-builders). The builders step, draw and collide the solvers for you. Use the classes directly when you drive rendering yourself.
 
 | Class | Model | Presets |
 | --- | --- | --- |
 | `PbfFluidSolver` | Position-based fluids (liquid, jelly, smoke) | `PBF_FLUID_MODES` |
+| `ParticleSurfaceField` (`prototype`) | Turns particles into a grid of values that are negative inside the liquid, ready for marching cubes. `sample` reads the grid and `evaluate` reads the exact field at a point. CPU only | none |
+| `WhitewaterSolver` (`prototype`) | Spray, foam and bubbles that follow a `PbfFluidSolver` without changing it. CPU only | `WHITEWATER_SPRAY`, `WHITEWATER_FOAM`, `WHITEWATER_BUBBLE` |
 | `AvbdStructureSolver`, `buildBrickWallSpec` | Rigid blocks with breakable welds | `AVBD_MATERIALS`, `AVBD_MATERIAL_NAMES` |
 | `GpuAvbdSolver`, `colorBodyGraph`, `colorConstraintGraph`, `GPU_AVBD_WGSL` | Graph-colored AVBD on WebGPU compute | as above |
 | `NeuralDeformableSolver`, `createNeuralMultigridWeights`, `NEURAL_DEFORMABLE_WGSL` | Multigrid soft body, hair rods, tearing cloth | `DEFORMABLE_MODES`, `CLOTH_WEAVE_PRESETS`, `CLOTH_WEAVE_MATERIALS` |
-| `MlsMpmSolver`, `MLS_MPM_WGSL` | MLS-MPM continuum (snow, sand, jelly, ink, mud); `attachWebGpuDevice` or CPU fallback | `MLS_MPM_MATERIALS`, `MLS_MPM_MATERIAL_NAMES` |
+| `MlsMpmSolver`, `MLS_MPM_WGSL` | MLS-MPM continuum (snow, sand, jelly, ink, mud, wet sand) with moving colliders; `attachWebGpuDevice` or CPU fallback | `MLS_MPM_MATERIALS`, `MLS_MPM_MATERIAL_NAMES`, `MLS_MPM_MAX_COLLIDERS` |
 | `XpbdRopeSystem` | XPBD rope, cable, chain, hose, vine with breakable segments | `XPBD_ROPE_STYLES`, `XPBD_ROPE_STYLE_PRESETS` |
 | `PacejkaVehicleController` | 4-wheel raycast suspension with Pacejka tire forces, drivetrain and surfaces | `PACEJKA_VEHICLE_PRESETS`, `VEHICLE_SURFACE_PROFILES` |
 
 The classes know nothing about Rapier; the builders add that collision through `nativeProjectPointOutOfCollider(point, radius, collider, body)`, exported from `/solverless`.
+
+### Colliders, materials and substeps in `MlsMpmSolver`
+
+`physics.mpm` fills in the colliders from the app's physics world. When you drive the solver yourself, pass them before each step:
+
+```ts
+import { MlsMpmSolver } from "@aura3d/engine/physics/solverless";
+
+const solver = new MlsMpmSolver({ material: "sand", particles: 4096, substeps: "auto" });
+solver.emitBlock([0, 0.8, 0], [12, 12, 12]);
+solver.emitSphere([0, 2, 0], 0.4, undefined, undefined, "mud");
+
+let x = -1.2;
+for (let frame = 0; frame < 60; frame += 1) {
+  x += 1 / 60;
+  solver.setColliders([
+    { shape: "sphere", position: [x, 0.4, 0], rotation: [0, 0, 0, 1], dimensions: [0.4, 0, 0], linearVelocity: [1, 0, 0], friction: 0.8 }
+  ]);
+  const { substeps, maxSpeed } = solver.step(1 / 60);
+  console.log(substeps, maxSpeed);
+}
+```
+
+- `setColliders` takes up to 16 (`MLS_MPM_MAX_COLLIDERS`) spheres, boxes and capsules in the solver's space. `dimensions` is the radius for a sphere, the half extents for a box, and radius then half height for a capsule along its local Y axis. `linearVelocity` and `angularVelocity` (rad/s) default to 0 and `friction` to 0.5. Bad input throws `RangeError`.
+- The list stays until you replace it, and the solver does not move the colliders. Pass `[]` to remove them.
+- `materialIds` holds one index into `MLS_MPM_MATERIAL_NAMES` per particle. `physics.mpm` draws each material in its own colour; if you draw the particles yourself, use the ids to do the same.
+- `substeps` is an integer from 1 to 64 (default 4) or `"auto"`, which picks 1 to 32 each step. With `"auto"`, `setSolverBudget({ substeps })` sets the ceiling.
+- When that ceiling is below what the live materials need, an `"auto"` step covers less time than `dt`, so the simulation runs in slow motion instead of becoming unstable. `advancedSeconds` in the step result is the time covered, and `solver.time` adds it up. A fixed count always covers the whole step. Either way a step covers at most 0.04 seconds.
+- A collider thinner than about 1.5 grid cells (`dx`) can leak material.
+
+### Shared device API
 
 `GpuAvbdSolver`, `MlsMpmSolver` and `NeuralDeformableSolver` share this device API:
 
@@ -106,7 +139,7 @@ The classes know nothing about Rapier; the builders add that collision through `
 | `markCpuStateDirty()` | Call after editing positions in JavaScript, so the edit is uploaded. Edit only on frames where a readback landed. |
 | `enableGpuDisplay(...)`, `gpuDisplayBuffers()`, `gpuDisplayStep` | GPU buffers a renderer on the same device can draw in the frame they are solved. The renderer binds them through `RenderItem.gpuStreams`. |
 
-They are covered by unit tests (`tests/unit/physics/gpu-neural-mpm-avbd.test.ts`, `tests/unit/physics/voxel-voronoi-marching-rope.test.ts`, `tests/unit/rendering/cloth-destruction-fx.test.ts`, `tests/unit/rendering/space-frontier-systems.test.ts`). Real-GPU captures of the builders come from `examples/physics-fx-verify/`.
+They are covered by unit tests (`tests/unit/physics/gpu-neural-mpm-avbd.test.ts`, `tests/unit/physics/mls-mpm-colliders.test.ts`, `tests/unit/physics/mls-mpm-materials.test.ts`, `tests/unit/physics/fluid-surface.test.ts`, `tests/unit/physics/whitewater.test.ts`, `tests/unit/physics/voxel-voronoi-marching-rope.test.ts`, `tests/unit/rendering/cloth-destruction-fx.test.ts`, `tests/unit/rendering/space-frontier-systems.test.ts`). Real-GPU captures of the builders come from `examples/physics-fx-verify/`; [Physics](../concepts/physics.md#advanced-solver-builders) says which features they cover and gives the 6.7 measurements.
 
 ## Verification
 

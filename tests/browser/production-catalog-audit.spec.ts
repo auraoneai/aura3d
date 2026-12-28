@@ -13,7 +13,8 @@ const SCRATCH_DIR = join(SCRATCH_ROOT, "production-catalog");
 const ROUTES = [
   { id: "ember-courier", path: "/apps/ember-courier/" },
   { id: "vesper-gt", path: "/apps/vesper-gt/" },
-  { id: "34-relay-workcell", path: "/apps/relay-workcell/" }
+  { id: "34-relay-workcell", path: "/apps/relay-workcell/" },
+  { id: "material-yard", path: "/apps/material-yard/" }
 ] as const;
 
 interface RouteAudit {

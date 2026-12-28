@@ -19,6 +19,7 @@ async function activate(page: Page, button: string) {
 
 const demos = new Map([
   ["/apps/relay-workcell/", { button: "#run", action: "run cycle" }],
+  ["/apps/material-yard/", { button: "#demo", action: "watch demo" }],
   ["/apps/ember-courier/", { button: "#launch", action: "start run" }],
   ["/apps/vesper-gt/", { button: '[data-view="wheel"]', action: "inspect front wheel" }]
 ]);
@@ -51,6 +52,7 @@ export async function selectRouteMode(page: Page, source: string): Promise<strin
     const ready = await page.waitForFunction(route => {
       const host = window as Window & { __auraShowcase?:
         | { appId: "relay-workcell"; cycleState: string; phase: string; cycleTime: number }
+        | { appId: "material-yard"; mode: string; demoStop: number }
         | { appId: "ember-courier"; gameState: string; elapsed: number }
         | { appId: "vesper-gt"; camera: { view: string } }
       };
@@ -60,6 +62,9 @@ export async function selectRouteMode(page: Page, source: string): Promise<strin
         case "relay-workcell":
           // The click changes the label immediately. Require a sampled pose.
           return state.cycleState === "running" && state.cycleTime >= 0.5 && !!state.phase && state.phase !== "Ready";
+        case "material-yard":
+          // The first stop is reached only by driving into the sand.
+          return state.mode === "demo" && state.demoStop > 0;
         case "ember-courier": return state.gameState === "running" && state.elapsed > 0;
         case "vesper-gt": return state.camera.view === "wheel";
       }

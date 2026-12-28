@@ -8,6 +8,7 @@ test.afterAll(async () => { await server?.close(); });
 for (const [route, start, stale] of [
   ["ember-courier", "#launch", "#restart"],
   ["relay-workcell", "#run", "#reset"],
+  ["material-yard", "#demo", "#reset"],
   ["vesper-gt", "[data-light=tungsten]", "[data-light=daylight]"]
 ] as const) {
   test(`${route} releases controls and animation on host disposal`, async ({ page }) => {

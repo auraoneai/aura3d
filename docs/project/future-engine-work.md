@@ -1,12 +1,12 @@
 # Future engine work
 
-What is still open in the engine after 6.6.2 (2026-12-25). Finished items and their history are in
+What is still open in the engine after 6.6.2 (2026-12-25), with the results measured for 6.7.0. Finished items and their history are in
 [`docs/archive/project/engine-work-5.2-to-6.5.1.md`](../archive/project/engine-work-5.2-to-6.5.1.md).
 
 Rule for turning a feature on in a game: it draws without errors on a real GPU, the look matches, and the frame rate is at
 least 0.92 times what it was. Until then it stays behind a flag (`?backend=`, `?worker=1`, `?gamut=p3`, `?vsm=1`).
 
-All numbers: one Apple M6 Mac, uncapped frame time, medians of alternating runs. No Windows, phone or headset GPU was tested.
+All numbers, unless an entry names another machine: one Apple M6 Mac, uncapped frame time, medians of alternating runs. No Windows, phone or headset GPU was tested.
 
 ## Speed
 
@@ -36,6 +36,20 @@ Nothing is open here (2026-12-25).
 - **Speed goal met in 6.6.1:** every showcase game draws at least 0.92 of its WebGL2 frames and defaults to WebGPU.
 - **Aura Hoops drew an all-white WebGPU canvas once** on 6.5.1. 106 cold starts under stress were clean and two suspected causes are ruled
   out. Closed unless it is seen again.
+
+## Physics and path tracing
+
+- **Sobol sampler: measured, stays opt-in.** The rule for making `"sobol"` the default was an error no higher than random's at 16, 64 and
+  256 samples in three scenes on both backends, and a frame time within 5%. The error passed: 0.46, 0.44 and 0.48 of random's with
+  area lights, 0.78, 0.72 and 0.69 on a glossy product, 1.00, 0.91 and 0.81 in a diffuse room, the same on WebGL2 and WebGPU on an Apple
+  M4 Mac (virtualised, headless Chrome 159) and an NVIDIA L40S (headless Chromium 150, Linux). The time passed in every case on the M4, but on the
+  L40S the glossy product took 7.2% longer on WebGPU at 256 samples. So `"random"` stays the default. Finding what costs the time in that case is
+  the open step ([evidence](../../evidence/gpu-verify/6.7.0/summary.json)).
+- **`physics.fluidSurface` and `physics.whitewater` stay `prototype`.** Both were captured on WebGL2 and WebGPU on the M4 and the pictures
+  reviewed. They run on the CPU, suit small scenes only, and faint reflection noise can remain on curved water.
+- **`physics.mpm`: not done.** Two-way pushing inside the solver, mesh and distance-field colliders on the grid, and drawing sand,
+  snow or mud as a surface. The last one needs meshing on the GPU.
+- **Fluid surfaces: not done.** Meshing on the GPU for larger scenes, foam webbing and wet surfaces.
 
 ## Agent efficiency
 

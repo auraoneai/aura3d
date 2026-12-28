@@ -111,15 +111,17 @@ paint.splat([0, 0.5, 0.5], [0, 0, 1], { kind: "paint", radius: 0.2, color: "#ff3
 
 ### Sand, snow, mud and liquid
 
+Every option and limit is in [Physics](../concepts/physics.md#sand-snow-mud-and-wet-sand).
+
 ```ts
 import { createAuraApp, lights, physics, scene } from "@aura3d/engine";
 
-const sand = physics.mpm({ material: "wet-sand", particles: 20000, substeps: "auto" });
+const sand = physics.mpm({ material: "wet-sand", particles: 4608, cpuParticleCap: 4608, substeps: "auto" });
 sand.emitBlock([0, 1, 0], [16, 16, 16]);
 sand.emitBlock([0, 2.5, 0], [8, 8, 8], undefined, undefined, "snow");
 
-const water = physics.fluidSurface({ bounds: { min: [-1, 0, -1], max: [1, 2, 1] }, smoothingRadius: 0.2, position: [5, 0, 0] });
-water.emitBlock([-0.5, 0.8, 0], [8, 12, 10]);
+const water = physics.fluidSurface({ position: [5, 0, 0] });
+water.emitBlock([-0.4, 1, 0], [8, 16, 8]);
 const spray = physics.whitewater({ source: water, position: [5, 0, 0] });
 
 export const app = createAuraApp("#stage", {
@@ -127,11 +129,14 @@ export const app = createAuraApp("#stage", {
 });
 ```
 
-- `physics.mpm` resolves spheres, boxes and capsules from the app's physics world inside the solver, with friction and the body's own motion, on WebGPU and on the CPU. It takes the first 16 that reach its bounds. Mesh, hull and other shapes, any colliders past 16, and `coupling.twoWay` use a pass after the step, which on WebGPU follows the latest readback.
+- `physics.mpm` resolves spheres, boxes and capsules from the app's physics world inside the solver, with friction and the body's own motion, on WebGPU and on the CPU. It takes the first 16 that reach its bounds. Planes, hulls, meshes and heightfields, colliders past 16, and `coupling.twoWay` use a pass after the step, which on WebGPU follows the latest readback.
 - A collider thinner than about 1.5 grid cells can let material through. Raise `gridResolution` or thicken the collider.
-- `"wet-sand"` holds a shape that dry `"sand"` does not. Pass a material as the last argument of `emitBlock` or `emitSphere` to mix materials in one simulation. `substeps: "auto"` takes more steps when things move fast; the default is a fixed 4.
-- `physics.fluidSurface` (`prototype`) draws a particle fluid as one liquid mesh. It runs on the CPU and is meant for small scenes. Keep `bounds` close to the liquid: 1,024 particles spread over the default 8×6×8 container are too sparse for a smooth surface. `physics.whitewater` (`prototype`) adds spray, foam and bubbles to it; it reads the source and never steps it.
-- `renderer.pathTrace({ sampler: "sobol" })` (`prototype`) spreads samples more evenly than the default `"random"`.
+- `"wet-sand"` holds a shape that dry `"sand"` does not. Pass a material as the last argument of `emitBlock` or `emitSphere` to mix materials in one simulation. Each material draws in its own colour, and `color` paints only the node's own material. In a WebGPU test on an Apple M4 Mac (headless Chrome 159), 0.975 m columns stood 0.63 m (wet) and 0.14 m (dry) tall after 1.5 simulated seconds.
+- Until a WebGPU device is attached, which happens after the app mounts, `physics.mpm` holds at most `cpuParticleCap` particles (default 4096, at most 8192). Check the number `emitBlock` returns, and emit after the first frame to fill a larger simulation.
+- `substeps: "auto"` picks 1 to 32 from the cell size, the material stiffness and the fastest motion; the default is a fixed 4. The CPU fallback, which WebGL2 always uses, runs at most 2. With `"auto"` the simulation then runs in slow motion when 2 are too few; with a fixed count it keeps real speed, but mud can stay restless. Use `"auto"` for mud on WebGL2.
+- `physics.fluidSurface` (`prototype`) draws a particle fluid as one liquid mesh. It runs on the CPU and is meant for small scenes. The default is 1,024 particles in a 2×2×2 container; give a larger container more particles or a larger `smoothingRadius`, or the liquid settles too thin to look smooth. `physics.whitewater` (`prototype`) adds spray, foam and bubbles to it; it reads the source and never steps it, so add it after the liquid at the same `position`.
+- `renderer.pathTrace({ sampler: "sobol" })` is opt-in and leaves less noise than the default `"random"` in most cases. The [measurements](../rendering/README.md#sobol-against-random) name the scenes, machines and backends.
+- The MPM, liquid surface and whitewater cases were captured on an Apple M4 Mac on both backends ([evidence](../../evidence/gpu-verify/6.7.0/summary.json)). Faint noise can remain in the reflections on curved water.
 
 ## Scene kits
 

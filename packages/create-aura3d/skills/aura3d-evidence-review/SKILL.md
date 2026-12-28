@@ -109,6 +109,8 @@ benchmark exception are in [boundaries](../aura3d-core/references/boundaries.md)
 10. Choose the label and write the claim at exactly that strength. Record
     the prompt, typed asset keys, screenshot paths, route-health report,
     verdicts, label, and next action.
+11. A video you ship: run `npx @aura3d/cli@latest film qa out.mp4` (needs `ffmpeg` and `ffprobe`) and keep the
+    `--json` report. It fails on unsafe flashing; a pass is evidence, not a safety certification.
 
 ## What does not count
 

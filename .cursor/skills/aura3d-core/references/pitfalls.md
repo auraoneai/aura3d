@@ -105,10 +105,20 @@ export async function checkTiming(canvas: HTMLCanvasElement) {
   4x MSAA targets on both backends (`POST_SSR_MATERIAL_INPUTS_UNAVAILABLE` when
   absent). TAA is opt-in (`effects: { antiAlias: "taa" }`; default only on `ultra`)
   and draws every moving object twice. Call `app.camera.cut()` on hard cuts so frames do not smear.
-- **Physics-FX nodes step themselves:** `physics.particleFluids`, `physics.mpm`,
+- **Physics-FX nodes step themselves:** `physics.particleFluids`, `physics.fluidSurface`, `physics.whitewater`, `physics.mpm`,
   `physics.rope`, `physics.destructible`, `effects.cloth` and similar advance with
   the app and collide with `app.physics`. Do not step them in `onFrame`;
   `physics.vehicle` is the exception, because it needs driver input.
+- **`physics.mpm` (sand, snow, mud, wet sand):** until a WebGPU device is attached
+  it holds at most `cpuParticleCap` particles (default 4096, at most 8192), so a
+  large `emitBlock` before the first frame is cut short. Check the count it returns,
+  or emit after the first frame. WebGL2 runs it on the CPU, 2 substeps at most. Colliders thinner than about 1.5 grid cells leak:
+  raise `gridResolution` or thicken them. Use a box floor, not a plane. Each
+  material in a node draws in its own colour; `color` paints the node's own one.
+- **`physics.fluidSurface` and `physics.whitewater` (`prototype`)** run on the CPU on
+  both backends: small scenes only, with faint reflection noise on curved water. Keep `bounds` close to the liquid, and add the
+  whitewater after the liquid at the same position. Limits and samples:
+  https://github.com/auraoneai/aura3d/blob/main/docs/concepts/physics.md
 - **120-frame p95 quality governor:** opt in with
   `renderer: { quality: "auto", runtimeQualityPolicy: "p95-120" }` to step
   individual cost centers (`probeCadence`, `particleResolution`, `shadowTaps`,
@@ -152,6 +162,10 @@ https://github.com/auraoneai/aura3d/blob/main/docs/migration/5-to-6.md
 
 Before and after code for each item:
 https://github.com/auraoneai/aura3d/blob/main/docs/migration/games-update-threejs-parity.md
+
+- **Razor-sharp edges look fake.** `bevelAuraMesh(mesh, { width, segments })` from
+  `@aura3d/engine/geometry-tools` rounds the sharp edges of any closed mesh. An open
+  mesh comes back unchanged, so check `diagnostics` for `target-unreachable`.
 
 - **Cones have base radius 0.5.** `primitives.cone`, `instances.cone`, and the
   `"cone"` forms of `batched.mesh().addGeometry` and `instances.mesh` match
