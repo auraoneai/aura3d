@@ -50,6 +50,14 @@ describe("game-checks autoplay", () => {
     expect(check({ "src/main.ts": `import { readAutoplayFlag } from "@aura3d/engine/game";\nconst config = readQaParams({ autoplay: { type: "flag" } });\nconst on = readAutoplayFlag(location.search);\n` })).toEqual([]);
   });
 
+  it("exempts a guest game only while its page loads the pinned release manifest", () => {
+    const loader = 'import release from "../../../marketing/featured/demo.json";\n';
+    const manifest = { "../../marketing/featured/demo.json": "{}" };
+    expect(check({ "src/main.ts": loader, ...manifest })).toEqual([]);
+    expect(check({ "src/main.ts": loader })).toHaveLength(1);
+    expect(check({ "src/main.ts": "export const game = 1;\n", ...manifest })).toHaveLength(1);
+  });
+
   it("ignores comments", () => {
     expect(check({ "src/main.ts": `import { readAutoplayFlag } from "@aura3d/engine/game";\n// old: params.get("autoplay") === "1"\nreadAutoplayFlag();\n` })).toEqual([]);
   });
@@ -63,7 +71,7 @@ describe("game-checks autoplay", () => {
 
   it("the allow-list names only live games, each with a reason, and the real tree has no autoplay findings", () => {
     const live = new Set(loadInventory(process.cwd()).games.filter((g: { kind: string; status: string }) => g.kind === "game" && g.status === "live").map((g: { slug: string }) => g.slug));
-    expect(live.size).toBe(36);
+    expect(live.size).toBe(37);
     expect(live.has("tidebound")).toBe(true);
     for (const [slug, reason] of Object.entries(AUTOPLAY_INLINE_ALLOWLIST)) {
       expect(live.has(slug), slug).toBe(true);

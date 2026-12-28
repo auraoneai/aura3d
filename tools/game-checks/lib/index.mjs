@@ -1112,9 +1112,13 @@ function inlineAutoplayLine(f) {
  * `?autoplay` inline without being on AUTOPLAY_INLINE_ALLOWLIST, or has no autoplay reader at all; warns on a stale
  * allow-list entry.
  */
-function checkAutoplay({ game, src }) {
+function checkAutoplay({ game, src, root }) {
   const out = [];
   const code = src.files.filter((f) => CODE_KIND.test(f.kind));
+  // A guest game's module comes from its own pinned release (marketing/scripts/stage-featured-game.mjs), so its source
+  // is not here to read the flag. The exemption holds only while the page loads that manifest.
+  const guestManifest = `marketing/featured/${game.slug}.json`;
+  if (existsSync(join(root, guestManifest)) && code.some((f) => f.raw.includes(`/${guestManifest}"`))) return out;
   const allowed = Object.prototype.hasOwnProperty.call(AUTOPLAY_INLINE_ALLOWLIST, game.slug);
   const reader = code.some((f) => AUTOPLAY_READER_RE.test(f.text));
   const inline = [];
