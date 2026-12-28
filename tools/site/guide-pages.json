@@ -3837,7 +3837,7 @@
                 ],
                 [
                   "Time to step and submit, median",
-                  "9.1 ms with colliders, 9.4 ms without, so no measurable cost",
+                  "9.3 ms with colliders, 9.1 ms without",
                   "Apple M4, headless Chrome 159, WebGPU on Metal"
                 ],
                 [

@@ -277,7 +277,7 @@ Measured for 6.7 ([evidence](../../evidence/gpu-verify/6.7.0/summary.json)) on t
 | Case | Result |
 | --- | --- |
 | A kinematic wheel of 13 capsules driven for 10 simulated seconds through 50,000 sand particles, WebGPU, both machines | No particle was more than 5 mm inside the wheel in any of 20 checks. With colliders off, 475 to 778 particles were inside. |
-| Median time to step and submit a frame of that case, WebGPU, M4 | 9.1 ms with colliders, 9.4 ms without, so no measurable cost |
+| Median time to step and submit a frame of that case, WebGPU, M4 | 9.3 ms with colliders, 9.1 ms without |
 | Sand columns 0.975 m tall, 1.5 simulated seconds after release, WebGPU, M4 | Wet sand stood 0.63 m tall, dry sand 0.14 m |
 | `substeps: "auto"`, WebGPU, both machines | 9 at rest, up to 18 with a fast collider |
 
