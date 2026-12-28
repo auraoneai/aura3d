@@ -70,10 +70,13 @@ Most features that earlier versions listed here as missing now draw on WebGL2 an
   through the engine's own frame readback, for four cases. This does not show general NVIDIA support. Windows GPUs, phones and headsets
   were not measured.
 
-- **A game can stay on "Recovering graphics" after the browser's GPU process restarts.** On an Apple M4 Mac (virtualised, headless
-  Chrome 159, WebGPU), Iron Crown did so in every deliberate GPU-process crash, on the site from before 6.7.0 and on 6.7.0. The screen
-  offers Reload. Apex Overdrive, which does not use the `createGame` shell, came back by itself each time. Rarely, Chrome gives no
-  new adapter after a loss; then the engine reports `RENDERER_MOUNT_FAILED` and the page needs a reload.
+- **In 6.7.0 and earlier, a `createGame` game can stay on "Recovering graphics" after the browser's GPU process restarts.** The player has
+  to press Reload. Seen in Iron Crown on WebGPU (virtualised Apple M4 Mac, headless Chrome 159). Fixed after 6.7.0: the picture comes back
+  and the screen offers Resume. Rarely, Chrome gives no new adapter after a loss; then the engine reports `RENDERER_MOUNT_FAILED` and the
+  page needs a reload.
+- **`app.atmosphere.setSky` on a running app takes the `gradient`, `preetham`, `hillaire`, `color` and `none` models, or `null`.** An
+  `hdri` or `cubemap` sky set this way stops the renderer: the page stays on its last picture. Use `app.lighting.setEnvironment` with
+  `background: true` instead.
 
 ## 6.0 visual defaults limits
 

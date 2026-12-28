@@ -4,6 +4,13 @@ Version: 6.7.0
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
 
+## Unreleased
+
+- **Lost graphics device:** a `createGame` game draws again after the browser's GPU process restarts, and the recovery screen offers
+  Resume. It used to stay on "Recovering graphics". `createContextLostScreen` and `wireContextLoss` accept `onResume`.
+- **Games:** Top Tennis no longer freezes its court when the venue changes. Roadster Hours and Last Train no longer log an error when the
+  route or the time of day changes.
+
 ## 6.7.0 (2026-12-28)
 
 A feature release: material simulation that meets moving objects, liquid surfaces, a safety check for finished films, and a lower-noise path-tracing option. Some defaults behave differently. Upgrade notes: [Upgrading to 6.7.0](docs/migration/6.1.md#upgrading-to-670).
