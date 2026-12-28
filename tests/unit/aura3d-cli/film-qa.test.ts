@@ -270,6 +270,7 @@ describe("FilmScanner picture health", () => {
   });
 
   it("is the same file in the CLI and in the animation-studio template", () => {
+    // invariant: a scaffolded studio project cannot import the CLI, so it ships its own copy of the scanner, and both must judge a film alike.
     const read = (path: string): string => readFileSync(new URL(`../../../packages/${path}`, import.meta.url), "utf8");
     expect(read("create-aura3d/templates/animation-studio/src/qc/film-scanner.ts")).toBe(read("aura3d-cli/src/film-qa/scanner.ts"));
   });
