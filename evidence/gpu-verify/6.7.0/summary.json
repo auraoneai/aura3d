@@ -2049,6 +2049,853 @@
         "seconds": 155
       }
     ],
-    "note": "Flagged means a logged console error, or not ready at the end. Each flagged run was replayed with one browser at a time for 90 to 155 s: 0 console errors. The runs are time-boxed; most games did not finish a complete playthrough in that time. super-dario is a guest release without autoplay support, so its runs show only that it loads and draws without errors. aura-links-3d on WebGPU reads not ready at the end of its replay because the game reloads its page between holes; the site built from 0df03a4d3a, before this work, does the same at similar frame rates."
+    "note": "Flagged means a logged console error, or not ready at the end. Each flagged run was replayed with one browser at a time for 90 to 155 s: 0 console errors. The runs are time-boxed; most games did not finish a complete playthrough in that time. super-dario is a guest release without autoplay support, so its runs show only that it loads and draws without errors. aura-links-3d on WebGPU reads not ready at the end of its replay because the game reloads its page between holes; the site built from 0df03a4d3a, before this work, does the same at similar frame rates.",
+    "longRuns": {
+      "machine": "m4",
+      "site": "live site built from d140f98e5f",
+      "method": "every live game with ?autoplay=1 until its run ended, or 7 to 8 minutes, two browsers at a time",
+      "runs": [
+        {
+          "game": "aura-diamond-3d",
+          "backend": "webgl2",
+          "seconds": 421,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "aura-diamond-3d",
+          "backend": "webgpu",
+          "seconds": 421,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "aura-fc-3d",
+          "backend": "webgl2",
+          "seconds": 421,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "aura-fc-3d",
+          "backend": "webgpu",
+          "seconds": 422,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "aura-hoops-3d",
+          "backend": "webgl2",
+          "seconds": 422,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "aura-hoops-3d",
+          "backend": "webgpu",
+          "seconds": 314,
+          "reachedAnEnd": true,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "aura-links-3d",
+          "backend": "webgl2",
+          "seconds": 424,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "aura-links-3d",
+          "backend": "webgpu",
+          "seconds": 434,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "bank-shot",
+          "backend": "webgl2",
+          "seconds": 427,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "bank-shot",
+          "backend": "webgpu",
+          "seconds": 423,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "beat-hopper",
+          "backend": "webgl2",
+          "seconds": 435,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "beat-hopper",
+          "backend": "webgpu",
+          "seconds": 425,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "blockfall-reactor",
+          "backend": "webgl2",
+          "seconds": 176,
+          "reachedAnEnd": true,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "blockfall-reactor",
+          "backend": "webgpu",
+          "seconds": 132,
+          "reachedAnEnd": true,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "bunker-zero",
+          "backend": "webgl2",
+          "seconds": 423,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "bunker-zero",
+          "backend": "webgpu",
+          "seconds": 423,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "cloud-runner-port",
+          "backend": "webgl2",
+          "seconds": 202,
+          "reachedAnEnd": true,
+          "readyAtEnd": false,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "cloud-runner-port",
+          "backend": "webgpu",
+          "seconds": 304,
+          "reachedAnEnd": true,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "cross-hop",
+          "backend": "webgl2",
+          "seconds": 422,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "cross-hop",
+          "backend": "webgpu",
+          "seconds": 422,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "dot-dash-3d",
+          "backend": "webgl2",
+          "seconds": 422,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "dot-dash-3d",
+          "backend": "webgpu",
+          "seconds": 422,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "drift-and-deliver-port",
+          "backend": "webgl2",
+          "seconds": 369,
+          "reachedAnEnd": true,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "drift-and-deliver-port",
+          "backend": "webgpu",
+          "seconds": 270,
+          "reachedAnEnd": true,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "heatsink",
+          "backend": "webgl2",
+          "seconds": 312,
+          "reachedAnEnd": true,
+          "readyAtEnd": true,
+          "errors": [
+            "[aura3d] AURA_READY_STALLED (hint, not a failure): app.ready() has been pending for 15 s on a visible page with no asset progress. If the page is still black, a"
+          ],
+          "fatal": null
+        },
+        {
+          "game": "heatsink",
+          "backend": "webgpu",
+          "seconds": 139,
+          "reachedAnEnd": true,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "heatsink-port",
+          "backend": "webgl2",
+          "seconds": 421,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "heatsink-port",
+          "backend": "webgpu",
+          "seconds": 421,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "iron-crown",
+          "backend": "webgl2",
+          "seconds": 423,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "iron-crown",
+          "backend": "webgpu",
+          "seconds": 421,
+          "reachedAnEnd": false,
+          "readyAtEnd": false,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "last-train-port",
+          "backend": "webgl2",
+          "seconds": 420,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [
+            "[aura3d] onFrame callback threw: RUNTIME_NODE_RETIRED: runtime node \"wave2-twilight-fireflies\" is no longer mounted."
+          ],
+          "fatal": null
+        },
+        {
+          "game": "last-train-port",
+          "backend": "webgpu",
+          "seconds": 435,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [
+            "[aura3d] onFrame callback threw: RUNTIME_NODE_RETIRED: runtime node \"wave2-twilight-fireflies\" is no longer mounted."
+          ],
+          "fatal": null
+        },
+        {
+          "game": "ninja-runner-port",
+          "backend": "webgl2",
+          "seconds": 423,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "ninja-runner-port",
+          "backend": "webgpu",
+          "seconds": 423,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "number-surge",
+          "backend": "webgl2",
+          "seconds": 206,
+          "reachedAnEnd": true,
+          "readyAtEnd": false,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "number-surge",
+          "backend": "webgpu",
+          "seconds": 172,
+          "reachedAnEnd": true,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "patrol-wing",
+          "backend": "webgl2",
+          "seconds": 427,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "patrol-wing",
+          "backend": "webgpu",
+          "seconds": 422,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "pips-big-leap",
+          "backend": "webgl2",
+          "seconds": 423,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "pips-big-leap",
+          "backend": "webgpu",
+          "seconds": 422,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "polarity-orbs",
+          "backend": "webgl2",
+          "seconds": 421,
+          "reachedAnEnd": false,
+          "readyAtEnd": false,
+          "errors": [
+            "EFFECT_ZERO_PIXELS: effect node \"plasma-flipbook\" (flipbook-sprite) produced no pixels for 30 consecutive frames"
+          ],
+          "fatal": null
+        },
+        {
+          "game": "polarity-orbs",
+          "backend": "webgpu",
+          "seconds": 422,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "ramayan",
+          "backend": "webgl2",
+          "seconds": 161,
+          "reachedAnEnd": true,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "ramayan",
+          "backend": "webgpu",
+          "seconds": 220,
+          "reachedAnEnd": true,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "roadster-hours-port",
+          "backend": "webgl2",
+          "seconds": 155,
+          "reachedAnEnd": true,
+          "readyAtEnd": false,
+          "errors": [
+            "[aura3d] RENDERER_MOUNT_FAILED: AuraRuntimeError: Aura3D production renderer failed to mount: Error: Invalid asset SHA-256 digest Nothing will draw. The same te",
+            "[aura3d] onFrame callback threw: RUNTIME_NODE_RETIRED: runtime node \"wave2-saltwind-spyder\" is no longer mounted."
+          ],
+          "fatal": null
+        },
+        {
+          "game": "roadster-hours-port",
+          "backend": "webgpu",
+          "seconds": 105,
+          "reachedAnEnd": true,
+          "readyAtEnd": false,
+          "errors": [
+            "[aura3d] onFrame callback threw: RUNTIME_NODE_RETIRED: runtime node \"wave2-saltwind-spyder\" is no longer mounted."
+          ],
+          "fatal": null
+        },
+        {
+          "game": "roadster-rush",
+          "backend": "webgl2",
+          "seconds": 423,
+          "reachedAnEnd": false,
+          "readyAtEnd": false,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "roadster-rush",
+          "backend": "webgpu",
+          "seconds": 293,
+          "reachedAnEnd": true,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "serpentine-sky-run-port",
+          "backend": "webgl2",
+          "seconds": 421,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "serpentine-sky-run-port",
+          "backend": "webgpu",
+          "seconds": 422,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "shape-shift-sprint",
+          "backend": "webgl2",
+          "seconds": 421,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "shape-shift-sprint",
+          "backend": "webgpu",
+          "seconds": 421,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "silt-and-signal-port",
+          "backend": "webgl2",
+          "seconds": 421,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [
+            "EFFECT_ZERO_PIXELS: effect node \"wake-plume\" (flipbook-sprite) produced no pixels for 30 consecutive frames"
+          ],
+          "fatal": null
+        },
+        {
+          "game": "silt-and-signal-port",
+          "backend": "webgpu",
+          "seconds": 421,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "slingshot-siege",
+          "backend": "webgl2",
+          "seconds": 80,
+          "reachedAnEnd": true,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "slingshot-siege",
+          "backend": "webgpu",
+          "seconds": 90,
+          "reachedAnEnd": true,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "splat-rush-port",
+          "backend": "webgl2",
+          "seconds": 421,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [
+            "[aura3d] AURA_READY_STALLED (hint, not a failure): app.ready() has been pending for 15 s on a visible page with no asset progress. If the page is still black, a"
+          ],
+          "fatal": null
+        },
+        {
+          "game": "splat-rush-port",
+          "backend": "webgpu",
+          "seconds": 422,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "splat-turf",
+          "backend": "webgl2",
+          "seconds": 420,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "splat-turf",
+          "backend": "webgpu",
+          "seconds": 422,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "strange-orbit-port",
+          "backend": "webgl2",
+          "seconds": 392,
+          "reachedAnEnd": true,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "strange-orbit-port",
+          "backend": "webgpu",
+          "seconds": 285,
+          "reachedAnEnd": true,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "super-dario",
+          "backend": "webgl2",
+          "seconds": 422,
+          "reachedAnEnd": false,
+          "readyAtEnd": false,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "super-dario",
+          "backend": "webgpu",
+          "seconds": 421,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "teleoperator",
+          "backend": "webgl2",
+          "seconds": 212,
+          "reachedAnEnd": true,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "teleoperator",
+          "backend": "webgpu",
+          "seconds": 211,
+          "reachedAnEnd": true,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "tidebound",
+          "backend": "webgl2",
+          "seconds": 140,
+          "reachedAnEnd": true,
+          "readyAtEnd": false,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "tidebound",
+          "backend": "webgpu",
+          "seconds": 87,
+          "reachedAnEnd": true,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "top-tennis",
+          "backend": "webgl2",
+          "seconds": 425,
+          "reachedAnEnd": true,
+          "readyAtEnd": false,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "top-tennis",
+          "backend": "webgpu",
+          "seconds": 255,
+          "reachedAnEnd": true,
+          "readyAtEnd": false,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "vault-breakers",
+          "backend": "webgl2",
+          "seconds": 129,
+          "reachedAnEnd": true,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "vault-breakers",
+          "backend": "webgpu",
+          "seconds": 322,
+          "reachedAnEnd": true,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "where-the-wind-wanders-port",
+          "backend": "webgl2",
+          "seconds": 423,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        },
+        {
+          "game": "where-the-wind-wanders-port",
+          "backend": "webgpu",
+          "seconds": 424,
+          "reachedAnEnd": false,
+          "readyAtEnd": true,
+          "errors": [],
+          "fatal": null
+        }
+      ],
+      "replaysAfterFixes": {
+        "build": "b61b5012d7",
+        "method": "every run that logged an error or was not ready at the end; one browser at a time on the live site for 42 to 420 s, except Roadster Hours and Last Train, which ran two at a time on the preview of the same files",
+        "runs": [
+          {
+            "game": "cloud-runner-port",
+            "backend": "webgl2",
+            "seconds": 150,
+            "reachedAnEnd": false,
+            "readyAtEnd": true,
+            "errors": [],
+            "fatal": null
+          },
+          {
+            "game": "heatsink",
+            "backend": "webgl2",
+            "seconds": 172,
+            "reachedAnEnd": true,
+            "readyAtEnd": true,
+            "errors": [],
+            "fatal": null
+          },
+          {
+            "game": "iron-crown",
+            "backend": "webgpu",
+            "seconds": 420,
+            "reachedAnEnd": false,
+            "readyAtEnd": true,
+            "errors": [],
+            "fatal": null
+          },
+          {
+            "game": "last-train-port",
+            "backend": "webgl2",
+            "seconds": 303,
+            "reachedAnEnd": false,
+            "readyAtEnd": true,
+            "errors": [],
+            "fatal": null
+          },
+          {
+            "game": "last-train-port",
+            "backend": "webgpu",
+            "seconds": 311,
+            "reachedAnEnd": false,
+            "readyAtEnd": true,
+            "errors": [],
+            "fatal": null
+          },
+          {
+            "game": "number-surge",
+            "backend": "webgl2",
+            "seconds": 142,
+            "reachedAnEnd": true,
+            "readyAtEnd": true,
+            "errors": [],
+            "fatal": null
+          },
+          {
+            "game": "polarity-orbs",
+            "backend": "webgl2",
+            "seconds": 150,
+            "reachedAnEnd": false,
+            "readyAtEnd": true,
+            "errors": [],
+            "fatal": null
+          },
+          {
+            "game": "roadster-hours-port",
+            "backend": "webgl2",
+            "seconds": 190,
+            "reachedAnEnd": true,
+            "readyAtEnd": false,
+            "errors": [],
+            "fatal": null
+          },
+          {
+            "game": "roadster-hours-port",
+            "backend": "webgpu",
+            "seconds": 229,
+            "reachedAnEnd": true,
+            "readyAtEnd": true,
+            "errors": [],
+            "fatal": null
+          },
+          {
+            "game": "roadster-rush",
+            "backend": "webgl2",
+            "seconds": 150,
+            "reachedAnEnd": false,
+            "readyAtEnd": true,
+            "errors": [],
+            "fatal": null
+          },
+          {
+            "game": "silt-and-signal-port",
+            "backend": "webgl2",
+            "seconds": 150,
+            "reachedAnEnd": false,
+            "readyAtEnd": false,
+            "errors": [],
+            "fatal": null
+          },
+          {
+            "game": "splat-rush-port",
+            "backend": "webgl2",
+            "seconds": 151,
+            "reachedAnEnd": false,
+            "readyAtEnd": true,
+            "errors": [],
+            "fatal": null
+          },
+          {
+            "game": "super-dario",
+            "backend": "webgl2",
+            "seconds": 150,
+            "reachedAnEnd": false,
+            "readyAtEnd": true,
+            "errors": [],
+            "fatal": null
+          },
+          {
+            "game": "tidebound",
+            "backend": "webgl2",
+            "seconds": 42,
+            "reachedAnEnd": true,
+            "readyAtEnd": true,
+            "errors": [],
+            "fatal": null
+          },
+          {
+            "game": "top-tennis",
+            "backend": "webgl2",
+            "seconds": 151,
+            "reachedAnEnd": false,
+            "readyAtEnd": true,
+            "errors": [],
+            "fatal": null
+          },
+          {
+            "game": "top-tennis",
+            "backend": "webgpu",
+            "seconds": 227,
+            "reachedAnEnd": true,
+            "readyAtEnd": true,
+            "errors": [],
+            "fatal": null
+          }
+        ]
+      },
+      "fixed": [
+        "Iron Crown stayed on the recovery screen after the GPU process restarted, and had no way to resume",
+        "Top Tennis froze its court after a venue change",
+        "Roadster Hours and Last Train logged RUNTIME_NODE_RETIRED after a scene change",
+        "Roadster Hours and Iron Crown each declared one malformed asset hash"
+      ],
+      "note": "All four were also in the site from before 6.7.0 or in code 6.7.0 did not change. The fixes are on main and the live site, not in the npm 6.7.0 packages. Many games are endless or longer than the time box, so not every run reached an end. Two effect nodes logged EFFECT_ZERO_PIXELS once on WebGL2 (Silt and Signal, Polarity Orbs) under load; it did not recur in a 150 s replay and its cause was not found."
+    }
   }
 }
