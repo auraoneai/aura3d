@@ -43,6 +43,17 @@ export function cellSize(budget: YardBudget): number {
   return BED_SIZE.x / (budget.gridResolution - 4);
 }
 
+/**
+ * Longest substep per metre of grid cell, 10% under what mud, the first material to fail, was measured to hold. Driven over
+ * for 24 s on the CPU solver it holds at 0.0357 s/m, starts to gain energy at 0.0393 s/m and stands up in spikes at 0.05 s/m.
+ */
+const SUBSTEP_PER_METRE = 0.032;
+
+/** Most time the beds may advance in one frame with `substeps` substeps. A slower display runs the yard in slow motion. */
+export function longestStep(budget: YardBudget, substeps: number): number {
+  return substeps * cellSize(budget) * SUBSTEP_PER_METRE;
+}
+
 export interface BedFill { readonly counts: readonly [number, number, number]; readonly spacing: number; readonly total: number }
 
 /** Lattice that fills a bed to the yard surface at the solver's rest density (eight particles per cell). */

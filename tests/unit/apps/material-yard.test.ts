@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { createAuraApp } from "@aura3d/engine";
 import { PbfFluidSolver } from "@aura3d/physics/solverless";
-import { bedFill, bedParticles, bladeThickness, cellSize, chooseBudget, solidThickness } from "../../../apps/material-yard/src/budgets";
+import { bedFill, bedParticles, bladeThickness, cellSize, chooseBudget, longestStep, solidThickness } from "../../../apps/material-yard/src/budgets";
 import { DOZER, bedsToStep, createDemo, createDozer, demoRoute, idleInput, keyAction, keyboardInput, steerTowards, stepDozer } from "../../../apps/material-yard/src/drive";
 import { BED_DEPTH, BED_SIZE, basin, bedAt, bedBounds, beds, distanceToBed, driveArea, obstacles, start, type BedMaterial } from "../../../apps/material-yard/src/layout";
 import { createYardRuntime } from "../../../apps/material-yard/src/runtime";
@@ -65,6 +65,46 @@ describe("budgets", () => {
     // The two track boxes still leave a gap between them.
     expect(solidThickness(budget, TRACK.width)).toBeLessThan(DOZER.gauge);
   });
+});
+
+describe("time step", () => {
+  it("leaves 60 frames a second alone and slows down for longer frames", () => {
+    for (const budget of [full, mobile, fallback]) {
+      expect(longestStep(budget, budget.substeps)).toBeGreaterThan(1 / 60);
+      expect(longestStep(budget, budget.substeps)).toBeLessThan(1 / 30);
+      // Fewer substeps, as after losing the GPU, means less time per frame and not longer substeps.
+      expect(longestStep(budget, 3) / 3).toBeCloseTo(longestStep(budget, budget.substeps) / budget.substeps, 12);
+    }
+  });
+
+  it("keeps driven mud from blowing up on slow and uneven frames", async () => {
+    const yard = buildYard(fallback, { reducedMotion: true });
+    const app = createAuraApp(undefined as never, { scene: yard.world, physics: { bindNodes: true } });
+    try {
+      await app.ready();
+      const runtime = createYardRuntime(app, yard), mud = beds.find((bed) => bed.id === "mud")!;
+      runtime.reset();
+      Object.assign(runtime.dozer, { x: mud.x - 0.8, z: mud.z });
+      const ends = [{ x: mud.x + 0.8, z: mud.z + 0.3 }, { x: mud.x - 0.8, z: mud.z - 0.3 }];
+      let end = 0, driving = true;
+      app.onFrame(({ dt }) => {
+        const move = steerTowards(runtime.dozer, ends[end]!);
+        if (move.throttle === 0 && move.steer === 0) end = 1 - end;
+        // What the page passes on: at most 1/30 s, however long the frame was.
+        runtime.step({ ...idleInput, ...(driving ? move : {}) }, Math.min(dt, 1 / 30));
+      });
+      for (let i = 0; i < 600; i++) app.step(i % 30 === 29 ? 0.105 : i % 2 ? 0.024 : 0.04);
+      driving = false;
+      for (let i = 0; i < 90; i++) app.step(0.04);
+      const { positions, velocities, count } = yard.beds.find(({ bed }) => bed.id === "mud")!.sim.solver;
+      let energy = 0;
+      for (let i = 0; i < count * 3; i++) energy += velocities[i]! ** 2;
+      const heights = Array.from({ length: count }, (_, i) => positions[i * 3 + 1]!).sort((a, b) => a - b);
+      // Blown up, the parked mud keeps moving at about 0.1 m/s and stands 0.4 m high.
+      expect(Math.sqrt(energy / count)).toBeLessThan(0.03);
+      expect(heights[Math.floor(count * 0.99)]).toBeLessThan(0.2);
+    } finally { app.dispose(); }
+  }, 60_000);
 });
 
 describe("controls", () => {

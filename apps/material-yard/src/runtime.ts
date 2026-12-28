@@ -1,6 +1,6 @@
 // Moves the yard each frame: dozer, colliders, beds, pump. No DOM, so the same code runs headless in the unit tests.
 import type { AuraApp } from "@aura3d/engine";
-import { bladeThickness } from "./budgets";
+import { bladeThickness, longestStep } from "./budgets";
 import { SETTLE_SECONDS, bedsToStep, createDozer, stepDozer, type DozerState, type DriveInput } from "./drive";
 import { basin, beds, type BedMaterial } from "./layout";
 import { fillBed, type Yard } from "./stage";
@@ -82,8 +82,17 @@ export function createYardRuntime(app: AuraApp, yard: Yard) {
     pose(0);
   }
 
-  function step(input: DriveInput, dt: number): void {
-    if (!filled || dt <= 0) return;
+  /**
+   * Time the yard advances for a display frame of `dt` seconds. Everything slows down together when a frame is longer than
+   * the beds can take, so the blade never outruns the material. Read live: a solver that loses the GPU gets fewer substeps.
+   */
+  function yardStep(dt: number): number {
+    return Math.min(dt, longestStep(budget, Math.min(...yard.beds.map(({ sim }) => sim.solver.solverBudget.substeps))));
+  }
+
+  function step(input: DriveInput, frame: number): void {
+    if (!filled || frame <= 0) return;
+    const dt = yardStep(frame);
     stepDozer(dozer, input, dt);
     pose(dt);
     const chosen = bedsToStep(dozer, awake, dt, budget.bedsPerFrame);
@@ -116,6 +125,7 @@ export function createYardRuntime(app: AuraApp, yard: Yard) {
       node.setVisible(patches > 0);
       if (patches > 0) node.setInstanceMatrices(foam, patches);
     }
+    spray.step(dt);
     // One bed surface a frame, and none in a frame that also moved the water unless the last one was skipped too.
     drawSkipped = waterDue && !drawSkipped;
     const next = drawSkipped ? undefined : stale.shift();
@@ -128,9 +138,11 @@ export function createYardRuntime(app: AuraApp, yard: Yard) {
     /** True once every bed has come to rest after a fill, or is only moving because of the dozer. */
     get settled(): boolean { return filled && beds.every((bed) => (awake.get(bed.id) ?? 0) <= 0 || stats.find((s) => s.id === bed.id)!.steps > 60); },
     reset,
+    yardStep,
     step,
     report() {
       return {
+        longestStepMs: yardStep(1) * 1000,
         beds: yard.beds.map(({ bed, sim: { solver } }, i) => ({
           id: bed.id, particles: solver.count, capacity: solver.particleCapacity, solverBackend: solver.backend,
           substeps: stats[i]!.substeps, steps: stats[i]!.steps, awake: (awake.get(bed.id) ?? 0) > 0,

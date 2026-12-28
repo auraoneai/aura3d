@@ -208,11 +208,11 @@ async function start(): Promise<void> {
       if (!backendDecided()) return;
       runtime.reset();
     }
-    // A slow device runs in slow motion instead of taking unstable steps; captures always advance 1/60 s per frame.
-    const step = capture ? 1 / 60 : Math.min(dt, 1 / 30);
+    // A slow device runs the yard in slow motion instead of taking unstable steps; captures always advance 1/60 s per frame.
+    const elapsed = capture ? 1 / 60 : Math.min(dt, 1 / 30), step = runtime.yardStep(elapsed);
     input = readInput(step);
     runtime.step(input, step);
-    const aim = cameraFocus(runtime.dozer, input.pour), ease = 1 - Math.exp(-step * 1.8);
+    const aim = cameraFocus(runtime.dozer, input.pour), ease = 1 - Math.exp(-elapsed * 1.8);
     focus = { x: focus.x + (aim.x - focus.x) * ease, z: focus.z + (aim.z - focus.z) * ease };
     cameraPose = framePose(aspect, focus, reducedMotion.matches);
     app.camera?.setPose({ position: cameraPose.position, target: cameraPose.target, fov: cameraPose.fov });
