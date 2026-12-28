@@ -2049,6 +2049,6 @@
         "seconds": 155
       }
     ],
-    "note": "Flagged means a logged console error, or not ready at the end. Each flagged run was replayed with one browser at a time for 90 to 155 s: 0 console errors. The runs are time-boxed; most games did not finish a complete playthrough in that time. aura-links-3d on WebGPU reads not ready at the end of its replay because the game reloads its page between holes; the site built from 0df03a4d3a, before this work, does the same at similar frame rates."
+    "note": "Flagged means a logged console error, or not ready at the end. Each flagged run was replayed with one browser at a time for 90 to 155 s: 0 console errors. The runs are time-boxed; most games did not finish a complete playthrough in that time. super-dario is a guest release without autoplay support, so its runs show only that it loads and draws without errors. aura-links-3d on WebGPU reads not ready at the end of its replay because the game reloads its page between holes; the site built from 0df03a4d3a, before this work, does the same at similar frame rates."
   }
 }
