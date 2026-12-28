@@ -790,7 +790,8 @@ export function createGameImplWithGameApp<TCue extends string, TEvent extends st
       hideHud: () => hud.setVisible(false),
       showHud: () => hud.setVisible(true),
       mount: (el) => { (targetEl ?? document.body).appendChild(el as Node); },
-      onReload: () => location.reload()
+      onReload: () => location.reload(),
+      onResume: () => session.releasePause("context-lost")
     })
     : null;
 

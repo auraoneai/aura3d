@@ -131,6 +131,46 @@ describe("a frame with draws waiting on programs is not the first presented fram
     expect(app.diagnostics().drawCalls).toBe(41);
   });
 
+  it.each([["the engine drives frames", undefined], ["the app drives its own frames", false]])("finishes the replacement mount's first frame after a WebGPU loss although the game paused itself (%s)", async (_name, autoStart) => {
+    // Real GPU: Iron Crown pauses on loss, its replacement mount held draws for compiling programs, and no later frame
+    // was scheduled, so the game stayed on "Recovering graphics" until the 15 s limit.
+    const queue: ((time: number) => void)[] = [];
+    vi.stubGlobal("requestAnimationFrame", (callback: (time: number) => void) => queue.push(callback));
+    let clock = 0;
+    const frame = async (): Promise<void> => { for (const callback of queue.splice(0)) callback((clock += 16)); await ticks(); };
+    const webgpu = () => Object.assign(incompleteRenderer(), { backend: "webgpu" as unknown as "webgl2", frames: Array.from({ length: 40 }, () => () => 12) });
+    const first = webgpu(), replacement = webgpu();
+    replacement.incomplete = true;
+    mocks.renderers.push(first, replacement);
+    const app = createAuraApp(new FakeCanvas() as unknown as HTMLCanvasElement, {
+      scene: scene().add(primitives.box({ name: "box" })), renderer: { backend: "webgpu" }, resize: false, diagnostics: false,
+      ...(autoStart === undefined ? {} : { autoStart })
+    });
+    apps.push(app);
+    let simulated = 0, restored = 0;
+    app.onFrame(() => { simulated += 1; });
+    app.onDeviceLost(() => app.pause());
+    app.onDeviceRestored(() => { restored += 1; });
+    await app.ready();
+    await frame();
+
+    first.deviceLost = () => true;
+    if (autoStart === false) app.step(1 / 60);
+    for (let index = 0; index < 4; index += 1) await frame();
+    expect(mocks.renderers).toHaveLength(0);
+    expect(restored).toBe(0);
+    const simulatedAtLoss = simulated;
+
+    replacement.incomplete = false;
+    await frame();
+    expect(restored).toBe(1);
+    // Still paused: nothing was simulated meanwhile, and no further frame is drawn.
+    const drawn = replacement.frames.length;
+    for (let index = 0; index < 4; index += 1) await frame();
+    expect(simulated).toBe(simulatedAtLoss);
+    expect(replacement.frames).toHaveLength(drawn);
+  });
+
   it("fails a stalled first presentation even when no more frames arrive", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {

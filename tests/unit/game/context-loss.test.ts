@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { wireContextLoss } from "../../../packages/game/src/shell/contextLoss.js";
+import { GameSessionImpl } from "../../../packages/game/src/session/GameSessionCore.js";
 import type { HudDocument, HudElement, HudRect } from "../../../packages/game/src/hud/dom.js";
 
 class FakeEl implements HudElement {
@@ -95,6 +96,35 @@ describe("context-loss wiring (PRD-09 1763)", () => {
     expect(ctl.lost).toBe(false);
     expect(calls).toContain("showHud");
     ctl.dispose();
+  });
+
+  it("offers Resume after a restore, and releases the pause only when it is pressed", () => {
+    const doc = new FakeDoc();
+    const mount = doc.createElement("div") as FakeEl;
+    const session = new GameSessionImpl({ seed: 7 });
+    session.transition("loading");
+    session.transition("playing");
+    const { app, fireLost, fireRestored } = makeApp();
+    wireContextLoss(app, doc, {
+      mount: (el) => mount.appendChild(el as HudElement),
+      pause: (r) => session.pause(r), hideHud: () => {}, showHud: () => {},
+      onResume: () => session.releasePause("context-lost"),
+      setTimer: () => ({ cancel: () => {} })
+    });
+    const layer = mount.children[0]!, resume = mount.find((e) => e.textContent === "Resume")!;
+    for (let loss = 0; loss < 2; loss += 1) {
+      fireLost();
+      expect(resume.style.display).toBe("none");
+      fireRestored();
+      expect(session.paused).toBe(true);
+      // The pause key alone never released this pause.
+      session.releasePause("user");
+      expect(session.paused).toBe(true);
+      expect([layer.style.display, resume.style.display]).toEqual(["flex", ""]);
+      resume.emit("click");
+      expect(session.state).toBe("playing");
+      expect(layer.classList.contains("a3g-hidden") || layer.style.display === "none").toBe(true);
+    }
   });
 
   it("stays paused after restore until the player resumes (no auto-resume)", () => {

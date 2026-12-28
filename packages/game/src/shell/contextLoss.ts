@@ -60,12 +60,15 @@ export function wireContextLoss(
   deps: ContextLossSink & {
     mount(el: unknown): void;
     onReload?(): void;
+    /** With it, the screen stays after a restore and offers a Resume button that calls this. */
+    onResume?(): void;
     now?(): number;
     setTimer?(cb: () => void, ms: number): { cancel(): void };
   }
 ): ContextLossController {
   const screen = createContextLostScreen(doc, {
     onReload: deps.onReload,
+    onResume: deps.onResume,
     now: deps.now,
     setTimer: deps.setTimer
   });
@@ -79,7 +82,8 @@ export function wireContextLoss(
   });
   const offRestored = app.onDeviceRestored(() => {
     lost = false;
-    screen.hide();
+    if (deps.onResume) screen.showRestored();
+    else screen.hide();
     // Stay paused until the player resumes (§6.2) — the HUD comes back but
     // the session keeps the `context-lost` pause until `resume("user")`.
     deps.showHud();

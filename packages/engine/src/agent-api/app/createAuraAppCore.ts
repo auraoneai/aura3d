@@ -2429,6 +2429,10 @@ export function createAuraAppWithPhysicsWorldAccess(
       const startMount = (): Promise<WebGLRenderController | undefined> => {
         if (waitForPriorRenderer && teardownFailures.size) return Promise.reject(teardownFailures.values().next().value);
         if (disposed || revision !== mountRevision) { settleMount(); return Promise.resolve(undefined); }
+        // A game pauses itself when the device is lost. The replacement mount still has to finish its first complete frame:
+        // draws held for compiling programs come with a later frame, and a paused loop never schedules one.
+        const finishingRecovery = (): boolean => recoveryAttempt !== undefined && pendingWebGPURecovery === recoveryAttempt
+          && revision === mountRevision && reportedFailureRevision !== revision;
         return startProductionRender(
         canvas,
         mountingSnapshot,
@@ -2436,10 +2440,14 @@ export function createAuraAppWithPhysicsWorldAccess(
         { ...options, assets: assetOptions, formatRegistry,
           // A lost WebGPU device is recreated as WebGPU. Never silently switch
           // the app to a different backend during recovery.
-          ...(recoveryAttempt ? { renderer: { ...options.renderer, backend: "webgpu", allowFallback: false } } : {}) },
+          // An app that drives its own frames (`autoStart: false`, every `createGameApp` game) stops driving them while it is
+          // paused, so this mount runs the engine loop until its first complete frame; the pause check below holds it after that.
+          ...(recoveryAttempt ? { autoStart: true, renderer: { ...options.renderer, backend: "webgpu", allowFallback: false } } : {}) },
         overlay,
-        runRuntimeFrame,
-        () => runtimePaused || xrOwnsFrames || pendingPrecompiles > 0,
+        // Those frames draw only: a paused game does not simulate, and one that drives its own frames simulates in them.
+        (dt, source) => { if (!((runtimePaused || options.autoStart === false) && finishingRecovery())) runRuntimeFrame(dt, source); },
+        () => ((runtimePaused || (recoveryAttempt !== undefined && options.autoStart === false)) && !finishingRecovery())
+          || xrOwnsFrames || pendingPrecompiles > 0,
         runtimeNodes,
         // A route that registered a frame callback, or that has bodies to simulate, needs
         // frames regardless of what the scene declares.
