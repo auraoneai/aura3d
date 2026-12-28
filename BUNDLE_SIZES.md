@@ -5,8 +5,8 @@ Generated reproducibly by `pnpm check:bundle-size` from the current source and `
 Measurement method: esbuild ESM splitting, minify, statically reachable critical-path
 chunks, conservative per-chunk gzip sum, and `size-limit` against the concatenated gzip members.
 
-Candidate: `tests/reports/native-capabilities/local-670d/candidate-plan.json` (SHA-256 `e4c3c318f4a8711389bf05e92652473899aee9f7ec164d3e089b44d19a17f0cc`), version `6.7.0`.
-Source revision: `2f99abccb6ead9148a282d87e1626b494bec3ace`; source fingerprint: `74ee84be1bddfbb754b36b198ec37eec1e376da0f432fd31595770ebf6455be6`; lock SHA-256: `537c18ac19c784cc57ec80cfeac9d21752f66bcda6d341ae53d03b22906e788d`.
+Candidate: `tests/reports/native-capabilities/local-670e/candidate-plan.json` (SHA-256 `e9bd9280fd39f7e5a4d19661523370861a2e48426db1d1e6c0c41505ddd09a7a`), version `6.7.0`.
+Source revision: `cfc14cbdb4e2a757340c1f523e74be013e486d69`; source fingerprint: `788865ac430c17460eb94efee73aa3f3c64e97c2029b0252b161c8d08b521ccb`; lock SHA-256: `537c18ac19c784cc57ec80cfeac9d21752f66bcda6d341ae53d03b22906e788d`.
 
 The enforced core row bundles the public barrel with every export as an entry point;
 the informational one-cube row instead measures a consumer importing only its used API.
@@ -25,7 +25,7 @@ the informational one-cube row instead measures a consumer importing only its us
 | `optional @aura3d/navigation-recast slice excluding recast-navigation` | 5,578 | 2,009 | 1 | informational |
 | `product-viewer starter app before user assets` | 6,403,585 | 1,882,381 | 1,909,000 | pass |
 | `cinematic-scene starter app before user assets` | 7,122,835 | 2,118,307 | 2,160,000 | pass |
-| `mini-game starter app before user assets` | 8,188,844 | 2,478,599 | 2,518,000 | pass |
+| `mini-game starter app before user assets` | 8,188,844 | 2,478,601 | 2,518,000 | pass |
 
 The authoritative machine-readable report is
 `tests/reports/bundle-size.json`.
