@@ -249,15 +249,17 @@ export class GpuMpmDisplay {
   private readonly owned: WebGpuComputeBufferLike[] = [];
   private destroyed = false;
 
-  constructor(private readonly device: WebGpuComputeDeviceLike, posMass: WebGpuComputeBufferLike, velJp: WebGpuComputeBufferLike, deformRows: WebGpuComputeBufferLike, capacity: number, private readonly look: GpuMpmDisplayLook) {
+  constructor(private readonly device: WebGpuComputeDeviceLike, posMass: WebGpuComputeBufferLike, velJp: WebGpuComputeBufferLike, capacity: number, private readonly look: GpuMpmDisplayLook, deformRows?: WebGpuComputeBufferLike) {
     this.pipeline = createPackPipeline(device, "aura3d-mpm-display", GPU_MPM_DISPLAY_WGSL, "mpm_pack_instances", ["uniform", "read", "read", "write", "write", "read"]);
     this.params = this.make("aura3d-mpm-display-params", GPU_MPM_PARAM_BYTES, GPU_BUFFER_USAGE_UNIFORM | GPU_BUFFER_USAGE_COPY_DST);
     const slots = Math.max(1, capacity);
     const matrices = this.make("aura3d-mpm-display-matrices", slots * 64, GPU_DISPLAY_BUFFER_USAGE);
     const colors = this.make("aura3d-mpm-display-colors", slots * 16, GPU_DISPLAY_BUFFER_USAGE);
+    // Without the solver's rows every particle reads material id 0 from a zeroed buffer.
+    const rows = deformRows ?? this.make("aura3d-mpm-display-rows", slots * 48, GPU_BUFFER_USAGE_STORAGE);
     this.matrices = { native: matrices, byteLength: slots * 64, producer: device };
     this.colors = { native: colors, byteLength: slots * 16, producer: device };
-    this.group = bindGroup(device, "aura3d-mpm-display", this.pipeline.layout, [{ buffer: this.params, size: GPU_MPM_PARAM_BYTES }, { buffer: posMass }, { buffer: velJp }, { buffer: matrices }, { buffer: colors }, { buffer: deformRows }]);
+    this.group = bindGroup(device, "aura3d-mpm-display", this.pipeline.layout, [{ buffer: this.params, size: GPU_MPM_PARAM_BYTES }, { buffer: posMass }, { buffer: velJp }, { buffer: matrices }, { buffer: colors }, { buffer: rows }]);
   }
 
   private make(label: string, size: number, usage: number): WebGpuComputeBufferLike {
