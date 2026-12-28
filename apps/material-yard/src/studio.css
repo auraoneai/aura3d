@@ -15,7 +15,7 @@ body[data-scene-ready] .poster{display:none}
 .title{position:absolute;top:clamp(16px,3vw,36px);left:clamp(16px,3vw,44px);max-width:min(420px,52vw);pointer-events:none;text-shadow:0 1px 14px #1a120a99}
 h1{margin:0;font-size:clamp(28px,3.6vw,48px);line-height:1.05;font-weight:700;letter-spacing:-.02em}
 .title p{margin:8px 0 0;font-size:15px;line-height:1.45}
-aside{position:absolute;right:clamp(12px,2.4vw,32px);bottom:clamp(12px,2.4vw,32px);width:640px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;padding:14px 16px;background:#11171ae6;border:1px solid var(--line);border-radius:8px}
+.yard-panel{position:absolute;right:clamp(12px,2.4vw,32px);bottom:max(44px,2.4vw);width:640px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;padding:14px 16px;background:#11171ae6;border:1px solid var(--line);border-radius:8px}
 h2{margin:0;font-size:18px;line-height:1.2;font-weight:500}
 .where{grid-row:span 2}
 .where p,#status{margin:4px 0 0;font-size:13px;line-height:1.4;color:var(--ink-2)}
@@ -31,7 +31,7 @@ button:disabled{opacity:.55;cursor:default}
 button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 #hint{position:absolute;left:clamp(12px,3vw,44px);bottom:clamp(12px,2.4vw,32px);display:flex;flex-wrap:wrap;gap:6px 16px;max-width:calc(100% - 640px - 9vw);margin:0;padding:10px 14px;font-size:13px;line-height:1.5;background:#11171ae6;border:1px solid var(--line);border-radius:8px;pointer-events:none}
 kbd{display:inline-block;min-width:22px;margin-right:3px;padding:1px 5px;text-align:center;font:400 12px/1.5 "TT Commons Pro Mono","SF Mono",Menlo,ui-monospace,monospace;border:1px solid #4a585d;border-radius:4px;background:var(--raised)}
-html[data-chrome=hidden] :is(header,aside,.title,#hint){display:none}
+html[data-chrome=hidden] :is(header,.yard-panel,.title,#hint){display:none}
 html[data-chrome=hidden] body{grid-template-rows:1fr}
 @media (hover:none) and (pointer:coarse){.keys{display:none}}
 @media (max-width:1180px){#hint{left:auto;right:clamp(12px,2.4vw,32px);top:clamp(16px,3vw,36px);bottom:auto;max-width:40vw}}
@@ -39,7 +39,7 @@ html[data-chrome=hidden] body{grid-template-rows:1fr}
   header{height:48px}
   .title{max-width:calc(100% - 32px)}
   .title p{font-size:14px}
-  aside{left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));width:auto;grid-template-columns:minmax(0,1fr);gap:8px;padding:12px}
+  .yard-panel{left:12px;right:12px;bottom:calc(44px + env(safe-area-inset-bottom));width:auto;grid-template-columns:minmax(0,1fr);gap:8px;padding:12px}
   .where{grid-row:auto;display:flex;align-items:baseline;gap:10px}
   .where p{margin:0;min-height:0;font-size:13px}
   h2{font-size:16px;white-space:nowrap}
