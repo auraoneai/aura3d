@@ -60,7 +60,7 @@ export interface MlsMpmMaterialProperties {
   readonly flowIndex: number;
   readonly bulkModulus: number;
   /** Cohesion of sand-type materials (same stress unit as `youngsModulus`); `0` is dry. */
-  readonly cohesion: number;
+  readonly cohesion?: number;
   readonly defaultColor: string;
 }
 
@@ -189,8 +189,9 @@ function deriveConstitutive(props: MlsMpmMaterialProperties): MlsMpmConstitutive
   const phiRad = (props.frictionAngleDeg * Math.PI) / 180;
   const sinPhi = Math.sin(phiRad);
   const alphaDp = Math.sqrt(2 / 3) * (2 * sinPhi) / (3 - sinPhi);
-  const cohesionStrain = props.cohesion > 0 && sinPhi > 0
-    ? Math.min(Math.max((3 * props.cohesion * Math.cos(phiRad)) / ((3 * lambda + 2 * mu) * sinPhi), 0), 0.2)
+  const cohesion = props.cohesion ?? 0;
+  const cohesionStrain = cohesion > 0 && sinPhi > 0
+    ? Math.min(Math.max((3 * cohesion * Math.cos(phiRad)) / ((3 * lambda + 2 * mu) * sinPhi), 0), 0.2)
     : 0;
   return { ...props, mu, lambda, alphaDp, cohesionStrain, waveSpeed: Math.sqrt((lambda + 2 * mu) / props.density) };
 }
@@ -248,12 +249,12 @@ export interface MlsMpmStepMetrics {
   readonly meanJp: number;
   readonly centerOfMass: [number, number, number];
   /** Substeps this step ran (`0` when nothing was stepped). */
-  readonly substeps: number;
+  readonly substeps?: number;
   /**
    * Simulated seconds this step covered. Less than `dt` when `dt` was over 0.04 s, or when a budget caps
    * `substeps: "auto"` below what the live materials need: the solver then runs slower than real time instead of becoming unstable.
    */
-  readonly advancedSeconds: number;
+  readonly advancedSeconds?: number;
 }
 
 /** Metrics derived from the particle arrays alone. */
@@ -279,11 +280,11 @@ const MLS_MPM_MATERIAL_VEC4S = 3;
 const MLS_MPM_COLLIDER_VEC4S = 5;
 const MLS_MPM_COLLIDER_FLOATS = MLS_MPM_COLLIDER_VEC4S * 4;
 const MLS_MPM_COLLIDER_SHAPES = ["sphere", "box", "capsule"] as const;
-/** Float offsets of the material table and the colliders in the `MpmUniforms` block. */
-const MLS_MPM_UNIFORM_MATERIALS_AT = 36;
-const MLS_MPM_UNIFORM_COLLIDERS_AT = MLS_MPM_UNIFORM_MATERIALS_AT + MLS_MPM_MATERIAL_COUNT * MLS_MPM_MATERIAL_VEC4S * 4;
-/** Byte size of the `MpmUniforms` block in `MLS_MPM_WGSL`: 9 x vec4, the material table, then the colliders. */
-export const MLS_MPM_UNIFORM_BYTES = 1712;
+/** Byte size of the `MpmUniforms` block in `MLS_MPM_WGSL`: 9 x vec4. */
+export const MLS_MPM_UNIFORM_BYTES = 144;
+/** Float offset of the colliders in the `MpmTables` block, after the material table, and the block's byte size. */
+const MLS_MPM_TABLE_COLLIDERS_AT = MLS_MPM_MATERIAL_COUNT * MLS_MPM_MATERIAL_VEC4S * 4;
+const MLS_MPM_TABLE_BYTES = (MLS_MPM_TABLE_COLLIDERS_AT + MLS_MPM_MAX_COLLIDERS * MLS_MPM_COLLIDER_FLOATS) * 4;
 /** Share of a cell that the fastest signal may cross per automatic substep. */
 const MLS_MPM_AUTO_CFL = 0.35;
 const MLS_MPM_AUTO_MAX_SUBSTEPS = 32;
@@ -318,6 +319,7 @@ interface MlsMpmGpuResources {
   readonly pipelines: readonly unknown[];
   readonly bindGroup: unknown;
   readonly uniformBuf: WebGpuComputeBufferLike;
+  readonly tableBuf: WebGpuComputeBufferLike;
   readonly posMassBuf: WebGpuComputeBufferLike;
   readonly velJpBuf: WebGpuComputeBufferLike;
   readonly affineBuf: WebGpuComputeBufferLike;
@@ -328,6 +330,7 @@ interface MlsMpmGpuResources {
   readonly uniformBytes: ArrayBuffer;
   readonly uniformF32: Float32Array;
   readonly uniformU32: Uint32Array;
+  readonly tableF32: Float32Array;
   /** Reused upload scratch (12 floats per particle, the widest per-particle record). */
   readonly uploadScratch: Float32Array;
   validateNextSubmit: boolean;
@@ -387,10 +390,11 @@ function describeMpmError(error: unknown): string {
  *  - `g2p_gather`: gathers velocity and the APIC affine matrix `C`, advects, pushes positions out of
  *    colliders and contains them
  *
- * Bindings (group 0): 0 uniform `MpmUniforms` (1712 bytes), 1 `posMass` (xyz, mass), 2 `velJp`
+ * Bindings (group 0): 0 uniform `MpmUniforms` (144 bytes), 1 `posMass` (xyz, mass), 2 `velJp`
  * (xyz, Jp), 3 `affineRows` (3 row vec4s of `C` per particle), 4 `deformRows` (3 row vec4s of `F`; the
  * first row's w is the particle's material id),
- * 5 `gridAtomic` (4 i32 per cell), 6 `gridVel` (xyz velocity, w mass). Every storage binding is
+ * 5 `gridAtomic` (4 i32 per cell), 6 `gridVel` (xyz velocity, w mass), 7 uniform
+ * `MpmTables` (materials and colliders). Every storage binding is
  * `read_write`. `posMass` and `velJp` are the only buffers read back to the CPU.
  */
 export const MLS_MPM_WGSL = /* wgsl */ `
@@ -405,6 +409,9 @@ struct MpmUniforms {
   material2: vec4<f32>,  // x = flowIndex, y = alphaDp, z = fixedPointScale, w = restVol
   step0: vec4<f32>,      // x = forceCoeff, y = max Herschel-Bulkley viscosity, z = wallMargin, w = posEps
   flags: vec4<u32>,      // x = primary materialId (floor friction), y = boundaryMode, z = collider count
+};
+
+struct MpmTables {
   // Per material id (0 snow, 1 sand, 2 jelly, 3 ink, 4 mud, 5 wet sand):
   // [mu, lambda, hardening, bulk], [critCompression, critStretch, yieldStress, consistency],
   // [flowIndex, alphaDp, cohesionStrain, viscosityCap]
@@ -427,6 +434,7 @@ struct Svd3 {
 @group(0) @binding(4) var<storage, read_write> deformRows: array<vec4<f32>>;
 @group(0) @binding(5) var<storage, read_write> gridAtomic: array<atomic<i32>>;
 @group(0) @binding(6) var<storage, read_write> gridVel: array<vec4<f32>>;
+@group(0) @binding(7) var<uniform> tables: MpmTables;
 
 fn bspline_weights(f: f32) -> vec3<f32> {
   return vec3<f32>(0.5 * (1.5 - f) * (1.5 - f), 0.75 - (f - 1.0) * (f - 1.0), 0.5 * (f - 0.5) * (f - 0.5));
@@ -619,9 +627,9 @@ fn rotate_by(q: vec4<f32>, v: vec3<f32>) -> vec3<f32> {
 // Outward normal (xyz, solver space) and signed distance (w, negative inside) of p to collider c.
 // Outside a box the distance is only a positive lower bound: contact needs the inside alone.
 fn collider_distance(c: u32, p: vec3<f32>) -> vec4<f32> {
-  let centre = u.colliders[c * ${MLS_MPM_COLLIDER_VEC4S}u];
-  let q = u.colliders[c * ${MLS_MPM_COLLIDER_VEC4S}u + 1u];
-  let dims = u.colliders[c * ${MLS_MPM_COLLIDER_VEC4S}u + 2u].xyz;
+  let centre = tables.colliders[c * ${MLS_MPM_COLLIDER_VEC4S}u];
+  let q = tables.colliders[c * ${MLS_MPM_COLLIDER_VEC4S}u + 1u];
+  let dims = tables.colliders[c * ${MLS_MPM_COLLIDER_VEC4S}u + 2u].xyz;
   let l = rotate_by(vec4<f32>(-q.xyz, q.w), p - centre.xyz);
   let shape = u32(centre.w + 0.5);
   if (shape == 1u) {
@@ -649,10 +657,10 @@ fn collider_distance(c: u32, p: vec3<f32>) -> vec4<f32> {
 
 // Coulomb contact: velocity v at point p after touching collider c with outward normal n.
 fn collider_contact(c: u32, p: vec3<f32>, n: vec3<f32>, v: vec3<f32>) -> vec3<f32> {
-  let friction = u.colliders[c * ${MLS_MPM_COLLIDER_VEC4S}u + 2u].w;
-  let linear = u.colliders[c * ${MLS_MPM_COLLIDER_VEC4S}u + 3u].xyz;
-  let angular = u.colliders[c * ${MLS_MPM_COLLIDER_VEC4S}u + 4u].xyz;
-  let vc = linear + cross(angular, p - u.colliders[c * ${MLS_MPM_COLLIDER_VEC4S}u].xyz);
+  let friction = tables.colliders[c * ${MLS_MPM_COLLIDER_VEC4S}u + 2u].w;
+  let linear = tables.colliders[c * ${MLS_MPM_COLLIDER_VEC4S}u + 3u].xyz;
+  let angular = tables.colliders[c * ${MLS_MPM_COLLIDER_VEC4S}u + 4u].xyz;
+  let vc = linear + cross(angular, p - tables.colliders[c * ${MLS_MPM_COLLIDER_VEC4S}u].xyz);
   let vr = v - vc;
   let vn = dot(vr, n);
   if (vn >= 0.0) {
@@ -698,9 +706,9 @@ fn p2g_scatter(@builtin(global_invocation_id) gid: vec3<u32>) {
   let subDt = u.gravity.w;
   let matRow = deformRows[i * 3u].w;
   let matId = min(u32(matRow + 0.5), ${MLS_MPM_MATERIAL_COUNT - 1}u);
-  let mat0 = u.materials[matId * ${MLS_MPM_MATERIAL_VEC4S}u];
-  let mat1 = u.materials[matId * ${MLS_MPM_MATERIAL_VEC4S}u + 1u];
-  let mat2 = u.materials[matId * ${MLS_MPM_MATERIAL_VEC4S}u + 2u];
+  let mat0 = tables.materials[matId * ${MLS_MPM_MATERIAL_VEC4S}u];
+  let mat1 = tables.materials[matId * ${MLS_MPM_MATERIAL_VEC4S}u + 1u];
+  let mat2 = tables.materials[matId * ${MLS_MPM_MATERIAL_VEC4S}u + 2u];
   let mu0 = mat0.x;
   let lam0 = mat0.y;
 
@@ -1240,6 +1248,10 @@ export class MlsMpmSolver {
   private cpuParticleCapCurrent: number;
   private readonly invDx: number;
   private readonly restVol: number;
+  /** Derived parameters of the primary material, for the uniform header. */
+  private readonly mu0: number;
+  private readonly lambda0: number;
+  private readonly alphaDp: number;
   /** Every preset's parameters, indexed by material id. */
   private readonly constitutive: readonly MlsMpmConstitutive[];
 
@@ -1376,6 +1388,10 @@ export class MlsMpmSolver {
 
     // Constitutive Lamé & Drucker-Prager parameters
     this.constitutive = MLS_MPM_MATERIAL_NAMES.map((name) => deriveConstitutive(MLS_MPM_MATERIALS[name]));
+    const primary = this.constitutive[props.materialId]!;
+    this.mu0 = primary.mu;
+    this.lambda0 = primary.lambda;
+    this.alphaDp = primary.alphaDp;
 
     // Reference particle volume calibrated to cubic grid cell spacing
     this.restVol = (this.dx * this.dx * this.dx) * 0.125;
@@ -1845,7 +1861,8 @@ export class MlsMpmSolver {
           storageEntry(3),
           storageEntry(4),
           storageEntry(5),
-          storageEntry(6)
+          storageEntry(6),
+          { binding: 7, visibility: GPU_SHADER_STAGE_COMPUTE, buffer: { type: "uniform", minBindingSize: MLS_MPM_TABLE_BYTES } }
         ]
       });
       const pipelineLayout = device.createPipelineLayout!({
@@ -1866,6 +1883,7 @@ export class MlsMpmSolver {
       };
       const storageUsage = GPU_BUFFER_USAGE_STORAGE | GPU_BUFFER_USAGE_COPY_DST;
       const uniformBuf = make("aura3d-mpm-uniforms", MLS_MPM_UNIFORM_BYTES, GPU_BUFFER_USAGE_UNIFORM | GPU_BUFFER_USAGE_COPY_DST);
+      const tableBuf = make("aura3d-mpm-tables", MLS_MPM_TABLE_BYTES, GPU_BUFFER_USAGE_UNIFORM | GPU_BUFFER_USAGE_COPY_DST);
       const posMassBuf = make("aura3d-mpm-pos-mass", capacity * 16, storageUsage | GPU_BUFFER_USAGE_COPY_SRC);
       const velJpBuf = make("aura3d-mpm-vel-jp", capacity * 16, storageUsage | GPU_BUFFER_USAGE_COPY_SRC);
       const affineBuf = make("aura3d-mpm-affine-c", capacity * 48, storageUsage);
@@ -1894,7 +1912,8 @@ export class MlsMpmSolver {
           { binding: 3, resource: { buffer: affineBuf } },
           { binding: 4, resource: { buffer: deformBuf } },
           { binding: 5, resource: { buffer: gridAtomicBuf } },
-          { binding: 6, resource: { buffer: gridVelBuf } }
+          { binding: 6, resource: { buffer: gridVelBuf } },
+          { binding: 7, resource: { buffer: tableBuf, offset: 0, size: MLS_MPM_TABLE_BYTES } }
         ]
       });
       const uniformBytes = new ArrayBuffer(MLS_MPM_UNIFORM_BYTES);
@@ -1904,6 +1923,7 @@ export class MlsMpmSolver {
         pipelines,
         bindGroup,
         uniformBuf,
+        tableBuf,
         posMassBuf,
         velJpBuf,
         affineBuf,
@@ -1914,6 +1934,7 @@ export class MlsMpmSolver {
         uniformBytes,
         uniformF32: new Float32Array(uniformBytes),
         uniformU32: new Uint32Array(uniformBytes),
+        tableF32: new Float32Array(MLS_MPM_TABLE_BYTES / 4),
         uploadScratch: new Float32Array(capacity * 12),
         validateNextSubmit: true
       };
@@ -1967,6 +1988,7 @@ export class MlsMpmSolver {
     this.gpuReadback = null;
     if (res) {
       res.uniformBuf.destroy?.();
+      res.tableBuf.destroy?.();
       res.posMassBuf.destroy?.();
       res.velJpBuf.destroy?.();
       res.affineBuf.destroy?.();
@@ -2092,9 +2114,9 @@ export class MlsMpmSolver {
     f[4] = this.bounds.max[0]; f[5] = this.bounds.max[1]; f[6] = this.bounds.max[2]; f[7] = this.invDx;
     f[8] = this.gravity[0]; f[9] = this.gravity[1]; f[10] = this.gravity[2]; f[11] = subDt;
     u[12] = nx; u[13] = ny; u[14] = nz; u[15] = this.activeCount;
-    f[16] = props.mu; f[17] = props.lambda; f[18] = props.hardening; f[19] = props.bulkModulus;
+    f[16] = this.mu0; f[17] = this.lambda0; f[18] = props.hardening; f[19] = props.bulkModulus;
     f[20] = props.criticalCompression; f[21] = props.criticalStretch; f[22] = props.yieldStress; f[23] = props.consistency;
-    f[24] = props.flowIndex; f[25] = props.alphaDp; f[26] = fixedPointScale; f[27] = this.restVol;
+    f[24] = props.flowIndex; f[25] = this.alphaDp; f[26] = fixedPointScale; f[27] = this.restVol;
     f[28] = -subDt * this.restVol * 4 * this.invDx * this.invDx; // forceCoeff
     const viscosityCap = (0.35 * this.dx * this.dx) / Math.max(subDt, 1e-4); // times density
     f[29] = viscosityCap * props.density;
@@ -2104,14 +2126,16 @@ export class MlsMpmSolver {
     u[33] = this.boundaryMode === "sticky" ? 0 : this.boundaryMode === "slip" ? 1 : 2;
     u[34] = this.colliderCount;
     u[35] = 0;
+    const t = res.tableF32;
     for (const m of this.constitutive) {
-      const o = MLS_MPM_UNIFORM_MATERIALS_AT + m.materialId * MLS_MPM_MATERIAL_VEC4S * 4;
-      f[o] = m.mu; f[o + 1] = m.lambda; f[o + 2] = m.hardening; f[o + 3] = m.bulkModulus;
-      f[o + 4] = m.criticalCompression; f[o + 5] = m.criticalStretch; f[o + 6] = m.yieldStress; f[o + 7] = m.consistency;
-      f[o + 8] = m.flowIndex; f[o + 9] = m.alphaDp; f[o + 10] = m.cohesionStrain; f[o + 11] = viscosityCap * m.density;
+      const o = m.materialId * MLS_MPM_MATERIAL_VEC4S * 4;
+      t[o] = m.mu; t[o + 1] = m.lambda; t[o + 2] = m.hardening; t[o + 3] = m.bulkModulus;
+      t[o + 4] = m.criticalCompression; t[o + 5] = m.criticalStretch; t[o + 6] = m.yieldStress; t[o + 7] = m.consistency;
+      t[o + 8] = m.flowIndex; t[o + 9] = m.alphaDp; t[o + 10] = m.cohesionStrain; t[o + 11] = viscosityCap * m.density;
     }
-    f.set(this.colliderData, MLS_MPM_UNIFORM_COLLIDERS_AT);
+    t.set(this.colliderData, MLS_MPM_TABLE_COLLIDERS_AT);
     res.device.queue.writeBuffer(res.uniformBuf, 0, res.uniformBytes, 0, MLS_MPM_UNIFORM_BYTES);
+    res.device.queue.writeBuffer(res.tableBuf, 0, t);
   }
 
   private encodeGpuStep(res: MlsMpmGpuResources, subDt: number, substeps: number): void {
@@ -2151,7 +2175,7 @@ export class MlsMpmSolver {
     if (this.displayLook) {
       if (!this.display || this.display.res !== res) {
         this.destroyDisplay();
-        this.display = { res, pack: new GpuMpmDisplay(device, res.posMassBuf, res.velJpBuf, res.deformBuf, res.capacity, this.displayLook) };
+        this.display = { res, pack: new GpuMpmDisplay(device, res.posMassBuf, res.velJpBuf, res.capacity, this.displayLook, res.deformBuf) };
       }
       this.display.pack.encode(encoder, n);
       this._gpuDisplayStep = this.stepCount + 1;

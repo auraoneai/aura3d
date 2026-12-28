@@ -101,7 +101,7 @@ export function createYardRuntime(app: AuraApp, yard: Yard) {
       const stepping = chosen.includes(bed);
       if (stepping) {
         const metrics = sim.step(dt);
-        stats[i] = { id: bed.id, substeps: metrics.substeps, steps: metrics.step };
+        stats[i] = { id: bed.id, substeps: metrics.substeps ?? 0, steps: metrics.step };
       }
       // On the GPU the particles come back a frame or two later, also after a bed's last step.
       const fresh = solver.backend === "webgpu" ? solver.gpuReadbacksLanded !== landed.get(bed.id) : stepping;

@@ -115,7 +115,7 @@ describe("mixed materials", () => {
 });
 
 describe("uniform block", () => {
-  it("appends the material table and the colliders after the original 144 bytes", () => {
+  it("keeps the original 144 bytes and puts the material table and the colliders in their own block", () => {
     const gpu = storingDevice();
     const solver = new MlsMpmSolver({ material: "mud", particles: 64, gridResolution: 12, bounds: BOUNDS });
     solver.emitBlock([0, 1, 0], [2, 2, 2], 0.1);
@@ -126,21 +126,24 @@ describe("uniform block", () => {
     expect(solver.attachWebGpuDevice(gpu.device)).toBe(true);
     solver.step(1 / 60);
     const f = gpu.floats("aura3d-mpm-uniforms"), u = gpu.words("aura3d-mpm-uniforms");
-    expect(MLS_MPM_UNIFORM_BYTES).toBe(1712);
-    expect(f.byteLength).toBe(1712);
+    const t = gpu.floats("aura3d-mpm-tables");
+    expect(MLS_MPM_UNIFORM_BYTES).toBe(144);
+    expect(f.byteLength).toBe(144);
+    expect(t.byteLength).toBe(1568);
     expect(u[32]).toBe(4);
     expect(u[34]).toBe(2);
-    const row = (at: number) => Array.from(f.subarray(at, at + 4));
-    const mud = 36 + 4 * 12;
-    expect(row(mud)).toEqual(row(16)); // the primary material's scalars stay where they were
-    expect(row(mud + 4)).toEqual(row(20));
-    expect(f[mud + 8]).toBe(f[24]);
-    expect(f[mud + 11]).toBe(f[29]);
-    expect(f[36 + 1 * 12 + 10]).toBe(0);
-    const { cohesion } = MLS_MPM_MATERIALS["wet-sand"], phi = (37 * Math.PI) / 180, wet = 36 + 5 * 12;
-    expect(f[wet + 10]).toBeCloseTo((3 * cohesion * Math.cos(phi)) / ((3 * f[wet + 1]! + 2 * f[wet]!) * Math.sin(phi)), 7);
-    expect([108, 112, 116, 120, 124].map(row)).toEqual([[1, 2, 3, 0], [0, 0, 0, 1], [0.5, 0, 0, 0.5], [0, 0, 0, 0], [0, 0, 0, 0]]);
-    expect([128, 132, 136, 140, 144].map(row)).toEqual([[0, 1, 0, 2], [0, 0, 0, 1], [0.25, 0.75, 0, 0.125], [4, 5, 6, 0], [7, 8, 9, 0]]);
+    const row = (at: number, from = t) => Array.from(from.subarray(at, at + 4));
+    const mud = 4 * 12;
+    expect(row(mud)).toEqual(row(16, f)); // the primary material's scalars stay where they were
+    expect(row(mud + 4)).toEqual(row(20, f));
+    expect(t[mud + 8]).toBe(f[24]);
+    expect(t[mud + 9]).toBe(f[25]);
+    expect(t[mud + 11]).toBe(f[29]);
+    expect(t[1 * 12 + 10]).toBe(0);
+    const { cohesion } = MLS_MPM_MATERIALS["wet-sand"], phi = (37 * Math.PI) / 180, wet = 5 * 12;
+    expect(t[wet + 10]).toBeCloseTo((3 * cohesion! * Math.cos(phi)) / ((3 * t[wet + 1]! + 2 * t[wet]!) * Math.sin(phi)), 7);
+    expect([72, 76, 80, 84, 88].map((at) => row(at))).toEqual([[1, 2, 3, 0], [0, 0, 0, 1], [0.5, 0, 0, 0.5], [0, 0, 0, 0], [0, 0, 0, 0]]);
+    expect([92, 96, 100, 104, 108].map((at) => row(at))).toEqual([[0, 1, 0, 2], [0, 0, 0, 1], [0.25, 0.75, 0, 0.125], [4, 5, 6, 0], [7, 8, 9, 0]]);
   });
 
   it("MLS_MPM_WGSL validates under naga when installed", (context) => {
@@ -177,7 +180,7 @@ describe("automatic substeps", () => {
     const slowCount = slow.step(dt).substeps, fastCount = fast.step(dt).substeps;
     expect(slowCount).toBe(rule(slow, waveSpeed("ink"), 0));
     expect(fastCount).toBe(rule(fast, waveSpeed("ink"), 20));
-    expect(fastCount).toBeGreaterThan(slowCount);
+    expect(fastCount).toBeGreaterThan(slowCount!);
     const pushed = solverAt(0);
     // Far away, so only its speed matters: 5 m/s plus 10 rad/s at 0.5 m.
     pushed.setColliders([{ shape: "sphere", position: [50, 0, 0], rotation: [0, 0, 0, 1], dimensions: [0.5, 0, 0], linearVelocity: [5, 0, 0], angularVelocity: [0, 10, 0] }]);
@@ -207,9 +210,9 @@ describe("automatic substeps", () => {
     expect(free.advancedSeconds).toBe(dt);
     expect(capped.substeps).toBe(2);
     expect(capped.advancedSeconds).toBeLessThan(dt);
-    expect(tight.time).toBeCloseTo(capped.advancedSeconds, 12);
+    expect(tight.time).toBeCloseTo(capped.advancedSeconds!, 12);
     // Longer frames do not lengthen the substeps much further: only gravity's share of the speed grows with dt.
-    expect(tight.step(0.04).advancedSeconds / capped.advancedSeconds).toBeCloseTo(1, 1);
+    expect(tight.step(0.04).advancedSeconds! / capped.advancedSeconds!).toBeCloseTo(1, 1);
   });
 
   it("leave a fixed count covering the whole step, also under a lower budget", () => {
@@ -242,7 +245,7 @@ describe("automatic substeps", () => {
     const { substeps, backend } = solver.step(dt);
     expect(backend).toBe("webgpu");
     expect(substeps).toBe(Math.ceil(cpuCount * 1.25));
-    expect(gpu.counts.dispatches).toBe(substeps * 4);
-    expect(gpu.floats("aura3d-mpm-uniforms")[11]).toBeCloseTo(dt / substeps, 7);
+    expect(gpu.counts.dispatches).toBe(substeps! * 4);
+    expect(gpu.floats("aura3d-mpm-uniforms")[11]).toBeCloseTo(dt / substeps!, 7);
   });
 });

@@ -282,7 +282,8 @@ describe("MlsMpmSolver — WebGPU path", () => {
       [3, "storage"],
       [4, "storage"],
       [5, "storage"],
-      [6, "storage"]
+      [6, "storage"],
+      [7, "uniform"]
     ]);
     expect(entries[0]!.buffer?.minBindingSize).toBe(MLS_MPM_UNIFORM_BYTES);
     for (const [binding, name] of [[1, "posMass"], [2, "velJp"], [3, "affineRows"], [4, "deformRows"], [5, "gridAtomic"], [6, "gridVel"]] as const) {
@@ -324,7 +325,7 @@ describe("MlsMpmSolver — WebGPU path", () => {
     for (const d of dispatches) {
       expect(d.pipeline).not.toBeNull();
       expect(d.bindGroup).toBe(mock.bindGroups[0]);
-      expect(d.bindGroup!.entries.map((e) => e.binding)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+      expect(d.bindGroup!.entries.map((e) => e.binding)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
       expect(d.bindGroup!.entries[0]!.resource.size).toBe(MLS_MPM_UNIFORM_BYTES);
     }
 
