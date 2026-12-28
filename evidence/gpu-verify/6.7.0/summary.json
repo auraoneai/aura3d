@@ -22,7 +22,7 @@
     }
   },
   "passedMeans": "automatic checks passed: ready, requested backend active, no errors, every rule of the case held",
-  "note": "Captured from source builds before the 6.7.0 release, not from the published package. The M4 feature and regression lanes ran at bef1cceca8. The L40S lanes and the M4 sampler lane ran earlier the same day, before the reflection filter (de0f2d1b51) and the substep time bound (bef1cceca8). No Windows, phone or headset runs.",
+  "note": "Captured from source builds before the 6.7.0 release, not from the published package. The M4 feature lane ran at 70042da248. The M4 regression lane ran at bef1cceca8, and its 16 physics-fx cases again at 70042da248. The L40S lanes and the M4 sampler lane ran earlier the same day, before the reflection filter (de0f2d1b51), the substep time bound (bef1cceca8) and the move of the MPM tables to their own uniform buffer (70042da248). No Windows, phone or headset runs.",
   "imageReview": "M4 images were opened and reviewed. On the L40S, headless Chromium screenshots of any WebGPU canvas were black, also for a plain WebGPU clear without Aura3D, so its WebGPU results rest on measurements and on engine readback in 4 cases.",
   "lanes": {
     "m4/physics-features": {
@@ -108,19 +108,19 @@
       "frameTime": {
         "frameIntervalMs": {
           "median": 16.7,
-          "p95": 33.3,
+          "p95": 16.8,
           "samples": 560
         },
         "stepAndSubmitMs": {
-          "median": 11.6,
-          "p95": 13.2,
+          "median": 11.5,
+          "p95": 13.5,
           "samples": 600
         },
         "note": "frameIntervalMs is capped by the display rate unless Chrome runs with --disable-frame-rate-limit"
       },
       "stepToReadbackMs": {
-        "median": 11.8,
-        "p95": 12.9,
+        "median": 12,
+        "p95": 13.9,
         "samples": 60
       }
     },
@@ -174,19 +174,19 @@
       "frameTime": {
         "frameIntervalMs": {
           "median": 16.7,
-          "p95": 16.7,
+          "p95": 16.8,
           "samples": 560
         },
         "stepAndSubmitMs": {
-          "median": 9.1,
-          "p95": 10,
+          "median": 9.3,
+          "p95": 12.1,
           "samples": 600
         },
         "note": "frameIntervalMs is capped by the display rate unless Chrome runs with --disable-frame-rate-limit"
       },
       "stepToReadbackMs": {
-        "median": 14.1,
-        "p95": 14.3,
+        "median": 14.2,
+        "p95": 14.9,
         "samples": 60
       }
     },
@@ -241,19 +241,19 @@
       "frameTime": {
         "frameIntervalMs": {
           "median": 16.7,
-          "p95": 16.8,
+          "p95": 16.7,
           "samples": 560
         },
         "stepAndSubmitMs": {
-          "median": 8.3,
+          "median": 8.2,
           "p95": 9.6,
           "samples": 600
         },
         "note": "frameIntervalMs is capped by the display rate unless Chrome runs with --disable-frame-rate-limit"
       },
       "stepToReadbackMs": {
-        "median": 8.9,
-        "p95": 9.9,
+        "median": 9,
+        "p95": 10.1,
         "samples": 60
       }
     },
@@ -273,12 +273,12 @@
         "last": {
           "beyondTolerance": 475,
           "beyondSurface": 550,
-          "deepestMetres": 0.06145
+          "deepestMetres": 0.06152
         },
         "worst": 774,
         "perCheck": [
-          560,
-          730,
+          558,
+          729,
           724,
           770,
           681,
@@ -286,19 +286,19 @@
           491,
           629,
           733,
-          686,
-          750,
+          682,
+          749,
           633,
           488,
           523,
           677,
           774,
           726,
-          717,
+          719,
           567,
           475
         ],
-        "deepestMetres": 0.0698
+        "deepestMetres": 0.06985
       },
       "substeps": {
         "min": 14,
@@ -311,15 +311,15 @@
           "samples": 560
         },
         "stepAndSubmitMs": {
-          "median": 9.4,
-          "p95": 10.7,
+          "median": 9.1,
+          "p95": 10.1,
           "samples": 600
         },
         "note": "frameIntervalMs is capped by the display rate unless Chrome runs with --disable-frame-rate-limit"
       },
       "stepToReadbackMs": {
-        "median": 13.9,
-        "p95": 14.1,
+        "median": 14,
+        "p95": 14.3,
         "samples": 60
       }
     },
@@ -572,8 +572,8 @@
       "case": "mpm-wheel-collider-cost_webgl2",
       "machine": "m4",
       "stepToReadbackMsMedian": {
-        "collidersOn": 11.8,
-        "collidersOff": 8.9
+        "collidersOn": 12,
+        "collidersOff": 9
       },
       "frameIntervalMsMedian": {
         "collidersOn": 16.7,
@@ -584,8 +584,8 @@
       "case": "mpm-wheel-collider-cost_webgpu",
       "machine": "m4",
       "stepToReadbackMsMedian": {
-        "collidersOn": 14.1,
-        "collidersOff": 13.9
+        "collidersOn": 14.2,
+        "collidersOff": 14
       },
       "frameIntervalMsMedian": {
         "collidersOn": 16.7,
@@ -1762,19 +1762,19 @@
     {
       "case": "material-yard",
       "machine": "m4",
-      "build": "bef1cceca8",
+      "build": "70042da248",
       "frameIntervalMs": {
         "webgpu": {
-          "median": 16.9,
-          "p95": 22.8
+          "median": 16.6,
+          "p95": 21.4
         },
         "webgl2": {
-          "median": 16.6,
-          "p95": 21.8
+          "median": 16.2,
+          "p95": 21.7
         },
         "webgpu-phone-size": {
-          "median": 21.5,
-          "p95": 34
+          "median": 21.7,
+          "p95": 33.2
         }
       },
       "note": "Live run, last 240 frames. Phone size is a 390 x 844 viewport on the same Mac, not a phone."

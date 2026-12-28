@@ -11,6 +11,13 @@
     <uri>https://auraone.ai</uri>
   </author>
   <entry>
+    <title>Aura3D developer documentation and guides</title>
+    <id>https://auraone.ai/aura3d/docs/</id>
+    <link href="https://auraone.ai/aura3d/docs/" rel="alternate" type="text/html" />
+    <updated>2026-12-27T00:00:00Z</updated>
+    <summary>Aura3D 6.6.2 docs: built-in WebGPU/WebGL2 visual systems, 4-way showdown, @aura3d/mcp 25-tool loop, three.js migration &amp; deploy checks.</summary>
+  </entry>
+  <entry>
     <title>Animation Studio: prompt to YouTube video in Aura3D</title>
     <id>https://auraone.ai/aura3d/docs/animation-studio</id>
     <link href="https://auraone.ai/aura3d/docs/animation-studio" rel="alternate" type="text/html" />
@@ -128,13 +135,6 @@
     <link href="https://auraone.ai/aura3d/docs/webgpu-worker-performance" rel="alternate" type="text/html" />
     <updated>2026-12-26T00:00:00Z</updated>
     <summary>Keep browser 3D smooth on 120 Hz and mobile GPUs: OffscreenCanvas worker rendering, RuntimeQualityGovernor, 120 Hz interpolation and black-frame recovery.</summary>
-  </entry>
-  <entry>
-    <title>Aura3D developer documentation and guides</title>
-    <id>https://auraone.ai/aura3d/docs/</id>
-    <link href="https://auraone.ai/aura3d/docs/" rel="alternate" type="text/html" />
-    <updated>2026-12-25T00:00:00Z</updated>
-    <summary>Aura3D 6.6.2 docs: built-in WebGPU/WebGL2 visual systems, 4-way showdown, @aura3d/mcp 25-tool loop, three.js migration &amp; deploy checks.</summary>
   </entry>
   <entry>
     <title>Aura Diamond 3D | Making the Aura3D game</title>
