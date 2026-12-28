@@ -34,6 +34,10 @@ Nothing is open here (2026-12-25).
 ## WebGPU
 
 - **Speed goal met in 6.6.1:** every showcase game draws at least 0.92 of its WebGL2 frames and defaults to WebGPU.
+- **Recovery after a lost GPU: open.** Games built with `createGame` pause when the device is lost. In Iron Crown the replacement
+  renderer then held its first frame for 78 draws whose programs were compiling, no later frame was drawn, and the mount failed after 15 seconds.
+  The older site does the same. Letting the engine's own frame loop finish that first frame passed a unit test but did not help on a real GPU. The
+  likely reason, not yet proven, is that `createGameApp` mounts with `autoStart: false` and its paused runtime is what draws frames.
 - **Aura Hoops drew an all-white WebGPU canvas once** on 6.5.1. 106 cold starts under stress were clean and two suspected causes are ruled
   out. Closed unless it is seen again.
 
