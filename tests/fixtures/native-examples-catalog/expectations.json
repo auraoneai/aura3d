@@ -1452,7 +1452,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/app/createAuraAppCore.ts",
-          "sha256": "eb95e335a83fc4bad5e9139e892dd9fb1afdd413b1fd3a74266f8485fdcbe3d5"
+          "sha256": "91c0a1e3f559c4af27cbe4d122438792aa9f1b3cb3ce1f115d6cbda9b9c4859c"
         },
         {
           "path": "packages/engine/src/agent-api/app/runtimeNodes.ts",
@@ -1524,7 +1524,7 @@
         },
         {
           "path": "packages/game/src/createGameCore.ts",
-          "sha256": "a2030444b225ae3216695fea3fa73551db9b7cda4584eb806df31471a3a70b02"
+          "sha256": "e8ee207cc8f92bf68b2a7bf0c96d7c93db8ebf56b2adb1549f28f1b49991a416"
         },
         {
           "path": "packages/game/src/touch/TouchControls.ts",
