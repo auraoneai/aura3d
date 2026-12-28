@@ -5,27 +5,27 @@ Generated reproducibly by `pnpm check:bundle-size` from the current source and `
 Measurement method: esbuild ESM splitting, minify, statically reachable critical-path
 chunks, conservative per-chunk gzip sum, and `size-limit` against the concatenated gzip members.
 
-Candidate: `tests/reports/native-capabilities/r662b/candidate-plan.json` (SHA-256 `3d2a7f2bae98bab3c8d7e38d3ebbe44194c83266ab371c6be36099ab6e5fc39f`), version `6.6.2`.
-Source revision: `12a0d41f0de6d8adada3d9d596923196ae9802ba`; source fingerprint: `289279101404e4873e582a315e11989c6b76c06b95bcd2dd1796629449aa66d7`; lock SHA-256: `8fa60698449a3bb6bd8ea9ad3201f4d1101b0135598a7d606f69b00e15da3a0e`.
+Candidate: `tests/reports/native-capabilities/local-670d/candidate-plan.json` (SHA-256 `e4c3c318f4a8711389bf05e92652473899aee9f7ec164d3e089b44d19a17f0cc`), version `6.7.0`.
+Source revision: `2f99abccb6ead9148a282d87e1626b494bec3ace`; source fingerprint: `74ee84be1bddfbb754b36b198ec37eec1e376da0f432fd31595770ebf6455be6`; lock SHA-256: `537c18ac19c784cc57ec80cfeac9d21752f66bcda6d341ae53d03b22906e788d`.
 
 The enforced core row bundles the public barrel with every export as an entry point;
 the informational one-cube row instead measures a consumer importing only its used API.
 
 | Target | JavaScript Bytes | Gzip Bytes | Budget | Result |
 |---|---:|---:|---:|---:|
-| `@aura3d/engine "." core primitive critical path` | 10,598,241 | 3,216,300 | 3,263,000 | pass |
-| `@aura3d/engine compatibility root (informational, not the new-app entry)` | 10,991,385 | 3,366,985 | 80,000 | informational |
-| `one-cube consumer using @aura3d/engine imports` | 90,829 | 39,554 | 1 | informational |
-| `@aura3d/react adapter excluding React and core` | 21,070 | 8,351 | 15,000 | pass |
-| `opt-in devtools exports` | 1,297 | 710 | 20,000 | pass |
-| `cinematic presets/effects helpers` | 171,572 | 47,965 | 55,000 | pass |
-| `@aura3d/input barrel (incl. PointerLeases) excluding math/scene` | 55,318 | 17,708 | 17,920 | pass |
-| `opt-in @aura3d/engine/game slice excluding engine` | 7,003,498 | 2,127,008 | 1 | informational |
-| `optional @aura3d/physics/solverless slice` | 350,541 | 114,492 | 1 | informational |
-| `optional @aura3d/navigation-recast slice excluding recast-navigation` | 5,578 | 2,002 | 1 | informational |
-| `product-viewer starter app before user assets` | 6,399,792 | 1,888,103 | 1,909,000 | pass |
-| `cinematic-scene starter app before user assets` | 7,119,042 | 2,125,247 | 2,160,000 | pass |
-| `mini-game starter app before user assets` | 8,185,051 | 2,486,597 | 2,518,000 | pass |
+| `@aura3d/engine "." core primitive critical path` | 10,640,463 | 3,217,946 | 3,263,000 | pass |
+| `@aura3d/engine compatibility root (informational, not the new-app entry)` | 11,039,455 | 3,371,309 | 80,000 | informational |
+| `one-cube consumer using @aura3d/engine imports` | 90,829 | 39,449 | 1 | informational |
+| `@aura3d/react adapter excluding React and core` | 21,070 | 8,352 | 15,000 | pass |
+| `opt-in devtools exports` | 1,297 | 705 | 20,000 | pass |
+| `cinematic presets/effects helpers` | 171,572 | 47,702 | 55,000 | pass |
+| `@aura3d/input barrel (incl. PointerLeases) excluding math/scene` | 55,318 | 17,659 | 17,920 | pass |
+| `opt-in @aura3d/engine/game slice excluding engine` | 7,003,498 | 2,118,590 | 1 | informational |
+| `optional @aura3d/physics/solverless slice` | 377,015 | 123,455 | 1 | informational |
+| `optional @aura3d/navigation-recast slice excluding recast-navigation` | 5,578 | 2,009 | 1 | informational |
+| `product-viewer starter app before user assets` | 6,403,585 | 1,882,381 | 1,909,000 | pass |
+| `cinematic-scene starter app before user assets` | 7,122,835 | 2,118,307 | 2,160,000 | pass |
+| `mini-game starter app before user assets` | 8,188,844 | 2,478,599 | 2,518,000 | pass |
 
 The authoritative machine-readable report is
 `tests/reports/bundle-size.json`.
