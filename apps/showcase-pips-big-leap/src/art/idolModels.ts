@@ -302,5 +302,7 @@ export function buildIdolDecorNodes(
       moving: { name, kind: d.kind, yaw, base: position, scale: s }
     };
   }
-  return { nodes: [node as unknown as AuraNodeBuilder<AuraSceneNode>] };
+  // Trees and toadstools get a runtime id, so a portrait frame can leave them out while the lens is inside them (lensProps.ts).
+  const drawn = d.kind === "tree" || d.kind === "mushroom" ? node.runtime({ id: name, tags: ["decor"] }) : node;
+  return { nodes: [drawn as unknown as AuraNodeBuilder<AuraSceneNode>] };
 }

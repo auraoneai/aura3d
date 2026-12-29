@@ -31,6 +31,7 @@ import {
   meadowMossGroundMaterial,
   type PblInteractiveGrassRuntime
 } from "./wave3Meadow.js";
+import { lensPropFor, type LensProp } from "./lensProps.js";
 import { createPblLivingMeadow, type PblLivingMeadowRuntime } from "./livingMeadow.js";
 import { createPblV64Enhancements, type PblV64Runtime } from "./pblV64.js";
 import { legacySlabGeometry, type SlabTransform as SlabTransformSpec } from "./legacySlab.js";
@@ -511,6 +512,8 @@ export interface WorldPresentation {
   readonly instancedPlatforms: number;
   /** PBL-AN1: decor the presentation sways (banners) or spins (updraft fans), one runtime node each. */
   readonly animatedDecor: readonly AnimatedDecor[];
+  /** Trees and toadstools the portrait lens can pass through (lensProps.ts). */
+  readonly lensProps: readonly LensProp[];
   /** PBL-AN1: instanced leaf-pad draws that bob a few centimetres (visual only; colliders stay). */
   readonly bobNodes: readonly string[];
   /** Wave-3 interactive GPU meadow grass stamped live by Pip's footsteps. */
@@ -787,6 +790,7 @@ export function buildWorld(spec: WorldSpec, options: BuildWorldOptions = {}): Bu
   const timed: SolidBox[] = [];
   const bobNodes: string[] = [];
   const animatedDecor: AnimatedDecor[] = [];
+  const lensProps: LensProp[] = [];
   const instancedPlatforms = diorama ? addDioramaPlatforms(builder, spec, bobNodes) : 0;
   for (const p of spec.platforms) {
     if (!diorama) {
@@ -954,11 +958,14 @@ export function buildWorld(spec: WorldSpec, options: BuildWorldOptions = {}): Bu
     const proceduralDecor: StaticDecorPlacement[] = [];
     staticDecorPlacements.forEach((d0, i) => {
       const d = groundIdolDecor(d0, solids, spec.gate);
-      const idol = idolKinds.has(d.kind) ? buildIdolDecorNodes(`pbl-decor:${d.kind}:${i}`, d) : null;
+      const name = `pbl-decor:${d.kind}:${i}`;
+      const idol = idolKinds.has(d.kind) ? buildIdolDecorNodes(name, d) : null;
       if (!idol) {
         proceduralDecor.push(d);
         return;
       }
+      const lensProp = lensPropFor(name, d);
+      if (lensProp) lensProps.push(lensProp);
       for (const node of idol.nodes) builder.add(node);
       // Moving parts (MOVING-PARTS pass): windmill sails spin, hawks circle, clouds drift — driven by presentation.ts.
       if (idol.moving) {
@@ -1126,6 +1133,7 @@ export function buildWorld(spec: WorldSpec, options: BuildWorldOptions = {}): Bu
       floraCount,
       instancedPlatforms,
       animatedDecor,
+      lensProps,
       bobNodes,
       interactiveGrass,
       livingMeadow,

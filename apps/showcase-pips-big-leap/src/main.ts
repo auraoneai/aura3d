@@ -50,6 +50,7 @@ import { createHud } from "./game/hud.js";
 import { createSaveStore, recordSeeds, totalSeeds, type PipSave } from "./game/save.js";
 import { gateState } from "./game/gate.js";
 import { CAM_MIN_CLEARANCE, computeFollowCameraPose, followCameraClearance, framingFor } from "./game/framing.js";
+import { lensPropVisible } from "./game/lensProps.js";
 import { createInputLatch } from "./game/simInput.js";
 import { deriveWorldMotion } from "./game/motion.js";
 import { worldSpec } from "./game/worlds.js";
@@ -1164,23 +1165,36 @@ function driveAnimation(p: PlayerState, dt: number): void {
     cameraRig.clearance += (targetClearance - cameraRig.clearance) * (1 - Math.exp(-rate * dt));
   }
   // PBL-C1: a playing camera sequence (world fly-over, gate cut) owns the lens.
-  if (presentation.cameraBusy()) return;
+  if (presentation.cameraBusy()) {
+    showLensProps(built, [Infinity, Infinity, Infinity], aspect);
+    return;
+  }
   const targetLift = worldDiorama && aspect < 1 ? 0.72 : 0.55;
-  app.camera?.setPose(
-    computeFollowCameraPose({
-      x: p.x,
-      y: p.y,
-      z: p.z,
-      camYaw: p.camYaw,
-      baseBoom: framing.boom,
-      baseLift,
-      targetLift,
-      fov: framing.fov,
-      clearance: cameraRig.clearance,
-      shakeOffset: impactFrame.shakeOffset,
-      fovDeltaDeg: impactFrame.fovDeltaDeg
-    })
-  );
+  const pose = computeFollowCameraPose({
+    x: p.x,
+    y: p.y,
+    z: p.z,
+    camYaw: p.camYaw,
+    baseBoom: framing.boom,
+    baseLift,
+    targetLift,
+    fov: framing.fov,
+    clearance: cameraRig.clearance,
+    shakeOffset: impactFrame.shakeOffset,
+    fovDeltaDeg: impactFrame.fovDeltaDeg
+  });
+  app.camera?.setPose(pose);
+  showLensProps(built, pose.position, aspect);
+}
+
+/** Portrait frames leave out a tree or toadstool while the lens is inside it (game/lensProps.ts). */
+function showLensProps(built: BuiltWorld, lens: readonly [number, number, number], aspect: number): void {
+  for (const prop of built.presentation.lensProps) {
+    const h = node(prop.name);
+    if (!h) continue;
+    const vis = lensPropVisible(prop, lens, aspect, h.visible);
+    if (h.visible !== vis) h.setVisible(vis);
+  }
 }
 
 function viewAspect(): number {
