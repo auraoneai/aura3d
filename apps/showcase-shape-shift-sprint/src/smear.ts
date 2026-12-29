@@ -5,6 +5,7 @@
  * with every swing, up to 10 changes a second at one spot, and the islands, clouds and pillars flickered between sharp and
  * soft. Here it never falls below about three quarters, so a swing hardly changes it. The length of the smear is the shared one.
  */
+import { WALL_DIMS } from "./meshes";
 import { LONG_SMEAR, NARROW_SMEAR, type ComfortStrength, type ComfortSubject } from "../../../examples/shared/motion-comfort";
 
 export const SPRINT_SMEAR: ComfortStrength = {
@@ -21,4 +22,25 @@ export const SPRINT_SMEAR: ComfortStrength = {
 export function sharpSubject(hero: { readonly x: number; readonly z: number; readonly scale: number }, title: boolean): ComfortSubject {
   const reach = title ? 1000 : 0.6 + 0.6 * hero.scale;
   return { x: hero.x, y: 0.6 * hero.scale, z: hero.z, halfWidth: reach, halfHeight: reach, halfDepth: reach };
+}
+
+/**
+ * Metres from the runner to the wall in front of him between which its outlines stay sharp: opening from the first to the second
+ * value, closing from the third to the fourth, when it is too late to change lanes.
+ */
+export const WALL_SHARP = [-11, -8, -4.5, -2.5] as const;
+const ramp = (a: number, b: number, v: number): number => Math.max(0, Math.min(1, (v - a) / (b - a)));
+
+/**
+ * The outlines the player has to read: the three shapes of the next wall. The smear and its brightness limit washed them out. The
+ * area is a thin slice at the depth of the wall, and ends before the pillars, so everything round it stays smeared.
+ */
+export function wallSubject(rows: readonly { readonly z: number; readonly resolved: boolean }[], runnerZ: number): ComfortSubject | null {
+  let z = -Infinity;
+  for (const row of rows) if (!row.resolved && row.z - runnerZ < WALL_SHARP[3]) z = Math.max(z, row.z - runnerZ);
+  const open = ramp(WALL_SHARP[0], WALL_SHARP[1], z) * (1 - ramp(WALL_SHARP[2], WALL_SHARP[3], z));
+  if (open <= 0) return null;
+  // Fully sharp up to 0.75 of the ellipse and 0.7 of the depth: all three shapes, corner to corner. Pushed back in depth, it fades evenly.
+  const halfDepth = 1.6;
+  return { x: 0, y: WALL_DIMS.openingCenterY, z: runnerZ + z + WALL_DIMS.thickness / 2 - (1 - open) * halfDepth, halfWidth: 4.6, halfHeight: 3, halfDepth };
 }

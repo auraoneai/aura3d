@@ -69,7 +69,7 @@ describe("shape shift sprint motion smear", () => {
 
   const has = (tool: string): boolean => spawnSync(tool, ["--version"]).status === 0;
   it.skipIf(!has("glslangValidator") || !has("naga"))("compiles as GLSL and as WGSL with a start below zero", () => {
-    const uniforms: ComfortUniforms = { move: [0, 0, 0], turn: [0, 0], lens: [1, 1], subject: [0.5, 0.5, 0, 0], subjectReach: [4, 1] }, passes = comfortPasses(uniforms, SPRINT_SMEAR), dir = mkdtempSync(join(tmpdir(), "sprint-smear-"));
+    const uniforms: ComfortUniforms = { move: [0, 0, 0], turn: [0, 0], lens: [1, 1], subject: [0.5, 0.5, 0, 0], subjectReach: [4, 1], second: [0.5, 0.5, 0, 0], secondReach: [4, 1] }, passes = comfortPasses(uniforms, SPRINT_SMEAR), dir = mkdtempSync(join(tmpdir(), "sprint-smear-"));
     try {
       expect(passes).toHaveLength(4);
       const { glsl, wgsl } = passes[3]!.fragment, frag = join(dir, "mix.frag"), twin = join(dir, "mix.wgsl");

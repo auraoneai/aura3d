@@ -34,12 +34,16 @@ export const PAINTS: readonly (readonly [string, Paint])[] = [
 ];
 
 /** `oldBlocks` throws the first version of the break effect as well: the known bad case. */
-export function sprintFilm(options: { readonly oldBlocks?: boolean; readonly seconds: number; readonly seed?: number; readonly without?: readonly string[]; /** Everything drawn this much brighter. */ readonly bright?: number; readonly kick?: boolean; /** The hands-free run at its own speed from its first frame, instead of 10 s in at top speed. */ readonly ownPace?: boolean; readonly paints?: typeof PAINTS; readonly each?: (film: GameFilm, frame: number, sim: ShapeShiftSim) => void }) {
+/** A phone held upright, 390 x 844, in about as many pixels as the 16:9 film. */
+export const PORTRAIT = [180, 390] as const;
+
+export function sprintFilm(options: { readonly size?: readonly [number, number]; readonly oldBlocks?: boolean; readonly seconds: number; readonly seed?: number; readonly without?: readonly string[]; /** Everything drawn this much brighter. */ readonly bright?: number; readonly kick?: boolean; /** The hands-free run at its own speed from its first frame, instead of 10 s in at top speed. */ readonly ownPace?: boolean; readonly paints?: typeof PAINTS; readonly each?: (film: GameFilm, frame: number, sim: ShapeShiftSim) => void }) {
   const sim = new ShapeShiftSim(options.seed ?? 7), pilot = new Autopilot(AUTOPLAY_PILOT), rig = new ChaseCamera(), impact = createImpactRig({ reducedMotion: false });
-  const world = buildWorld({ sim, aspect: 16 / 9 } as never);
-  const film = new GameFilm(world.scene.toJSON() as never, { paints: (options.paints ?? PAINTS).map(([id, paint]) => [id, (at) => { const c = paint(at), k = options.bright ?? 1; return c && [c[0] * k, c[1] * k, c[2] * k, c[3]]; }] as const), background: () => [0.46, 0.58, 0.72], without: options.without, blockShadow: ["wall-breaks", -0.45, -0.68, 0.22] });
+  const [width, height] = options.size ?? [320, 180], aspect = width / height;
+  const world = buildWorld({ sim, aspect } as never);
+  const film = new GameFilm(world.scene.toJSON() as never, { paints: (options.paints ?? PAINTS).map(([id, paint]) => [id, (at) => { const c = paint(at), k = options.bright ?? 1; return c && [c[0] * k, c[1] * k, c[2] * k, c[3]]; }] as const), background: () => [0.46, 0.58, 0.72], without: options.without, size: [width, height], blockShadow: ["wall-breaks", -0.45, -0.68, 0.22] });
   const runtime = world.bind(film.app);
-  runtime.update(sim, 16 / 9);
+  runtime.update(sim, aspect);
   runtime.warm(false);
   let perfects = 0, matches = 0, shape = 0, oldMatches = 0, speed = Infinity, spacing = Infinity;
   const old = options.oldBlocks ? new RoadDebris({ tier: "full", resolve: () => film.app.nodes.get(BREAKS_NODE), halfRoad: ROAD_DIMS.width / 2, seed: 9, reducedMotion: () => false }) : null;
@@ -57,7 +61,7 @@ export function sprintFilm(options: { readonly oldBlocks?: boolean; readonly sec
     }
     perfects = o.perfects; matches = o.matches; shape = o.shapeIndex;
     const kick = impact.step(1 / 60), shown = shownOf(sim, rig.cur);
-    runtime.update(viewOf(sim, shown), 16 / 9, { shown, impactShake: kick.shakeOffset, impactRoll: kick.shakeRoll, impactFovDeg: kick.fovDeltaDeg, burstTrigger: trigger } as never);
+    runtime.update(viewOf(sim, shown), aspect, { shown, impactShake: kick.shakeOffset, impactRoll: kick.shakeRoll, impactFovDeg: kick.fovDeltaDeg, burstTrigger: trigger } as never);
     if (old) {
       if (o.matches > oldMatches) old.breakPanel({ at: [p.x, WALL_DIMS.openingCenterY + 0.35, -0.3], width: WALL_DIMS.cellWidth, height: WALL_DIMS.cellHeight, count: 42, speed: o.speed, size: [0.3, 0.56], color: [0.7, 0.66, 0.6], accent: [0.03, 0.13, 0.6], hole: WALL_HOLE_RADIUS * 0.8 });
       oldMatches = o.matches;

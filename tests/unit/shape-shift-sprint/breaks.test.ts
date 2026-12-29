@@ -62,9 +62,9 @@ describe("shape shift sprint breaking walls", () => {
   });
 
   it("every shape keeps its outline until it is too late to change lanes, not only the runner's own", () => {
-    // 5.5 m is under 0.2 s at top speed
-    for (const z of [-20, -13, -9, -5.5]) expect(rimPassing(z)).toBe(0);
-    expect(rimPassing(-3.5)).toBe(1);
+    // 4.5 m is under 0.2 s at top speed
+    for (const z of [-20, -13, -9, -5.5, -4.5]) expect(rimPassing(z)).toBe(0);
+    expect(rimPassing(-2.5)).toBe(1);
     const light = (c: readonly number[]): number => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!, blue = (c: readonly number[]): number => c[2]! / (c[0]! + c[1]! + c[2]!);
     // the triangle that vanished: a third darker than it was, and plainly blue
     expect(light(RIM_NEAR[2]!)).toBeLessThan(light(RIM_NEAR_PASS[2]!) * 0.7);

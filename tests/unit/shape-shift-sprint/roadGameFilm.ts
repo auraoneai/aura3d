@@ -55,6 +55,8 @@ class Handle {
 }
 
 export interface FilmOptions {
+  /** Pixels of a frame, 320 x 180 unless given. */
+  readonly size?: readonly [number, number];
   /** Colour by node id; the first matching prefix wins. Nodes without one are left out. */
   readonly paints: readonly (readonly [string, Paint])[];
   readonly background: (v: number) => Rgb;
@@ -65,20 +67,23 @@ export interface FilmOptions {
 }
 
 export class GameFilm {
-  readonly width = 320;
-  readonly height = 180;
+  readonly width: number;
+  readonly height: number;
   readonly nodes = new Map<string, Handle>();
   readonly app: any;
   private readonly items: Item[] = [];
-  private readonly rgb = new Float32Array(this.width * this.height * 3);
-  private readonly depth = new Float32Array(this.width * this.height);
-  private readonly bytes = new Uint8Array(this.width * this.height * 3);
-  private readonly scanner = new FilmScanner(this.width, this.height, 60);
+  private readonly rgb: Float32Array;
+  private readonly depth: Float32Array;
+  private readonly bytes: Uint8Array;
+  private readonly scanner: FilmScanner;
   private pose = { position: [0, 5, 9], target: [0, 0, -10], up: [0, 1, 0], fov: 55 };
   private screen = new Float32Array(0);
   private readonly codes = new Uint8Array(4097);
 
   constructor(scene: { readonly nodes: readonly unknown[] }, private readonly options: FilmOptions) {
+    [this.width, this.height] = options.size ?? [320, 180];
+    this.rgb = new Float32Array(this.width * this.height * 3); this.depth = new Float32Array(this.width * this.height); this.bytes = new Uint8Array(this.width * this.height * 3);
+    this.scanner = new FilmScanner(this.width, this.height, 60);
     for (let i = 0; i <= 4096; i++) { const v = i / 4096; this.codes[i] = Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)); }
     for (const node of scene.nodes) this.add(node as Record<string, any>, []);
     const missing = (): any => new Proxy(function () {}, { get: (_t, k) => (k === Symbol.toPrimitive ? () => 0 : k === "then" ? undefined : missing()), apply: () => missing() });

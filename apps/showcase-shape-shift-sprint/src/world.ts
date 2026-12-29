@@ -43,6 +43,7 @@ import {
   BACKDROP_PIECES,
   PILLAR_COUNT,
   PILLAR_SPACING,
+  PILLAR_STEP,
   SCENERY,
   SKIRT_DIMS,
   bubbleShieldSpec,
@@ -274,16 +275,16 @@ export const rimNear = (z: number): number => Math.round(16 * Math.min(1, Math.m
  * Relative luminance of the red, gold and blue outline up to the choice: far enough from the pale wall that all three shapes read,
  * not only the runner's own. At one luminance for all, the blue triangle was almost the colour of the wall.
  */
-export const RIM_BRIGHT = [0.9, 1.05, 0.7] as const;
+export const RIM_BRIGHT = [0.9, 1.05, 0.55] as const;
 export const RIM_NEAR = SHAPE_LINEAR.map((c, i) => roadBright(c as Rgb, RIM_BRIGHT[i]));
 /** The rim of the runner's own shape, the one to aim for, keeps a stronger colour: one of three, so it stays under the flash limit. */
-export const RIM_STRONG = [0.62, 0.75, 0.44] as const;
+export const RIM_STRONG = [0.62, 0.75, 0.28] as const;
 export const RIM_OWN = SHAPE_LINEAR.map((c, i) => roadBright(c as Rgb, RIM_STRONG[i]));
 /**
  * Up to the choice every shape keeps the outline above. In the last metres, when it is too late to change lanes and the rims sweep
  * past the camera, they turn to these paler tones: that sweep is what flashes (WCAG 2.3.1). In 16 steps, 0 to 1.
  */
-export const RIM_PASS = { from: -5.5, full: -3.5 } as const;
+export const RIM_PASS = { from: -4.5, full: -2.5 } as const;
 export const rimPassing = (z: number): number => Math.round(16 * Math.min(1, Math.max(0, (z - RIM_PASS.from) / (RIM_PASS.full - RIM_PASS.from)))) / 16;
 export const RIM_NEAR_PASS = SHAPE_LINEAR.map((c) => roadBright(c as Rgb, 1.05));
 export const RIM_OWN_PASS = SHAPE_LINEAR.map((c) => roadBright(c as Rgb, 0.75));
@@ -892,11 +893,11 @@ export function buildWorld(options: WorldOptions): World {
         cloudsPlaced = true;
       }
 
-      function updateScenery(scrollNow: number, elapsedNow: number, reducedNow: boolean): void {
-        const pillarSpan = PILLAR_SPACING * PILLAR_COUNT;
+      function updateScenery(scrollNow: number, elapsedNow: number, reducedNow: boolean, aspect: number): void {
+        const step = aspect < 1 ? PILLAR_STEP.portrait : 1, pillarSpan = PILLAR_SPACING * PILLAR_COUNT;
         for (let i = 0; i < PILLAR_COUNT; i++) {
           const z = ((((i * PILLAR_SPACING + scrollNow) % pillarSpan) + pillarSpan) % pillarSpan) - pillarSpan + 30;
-          const visible = z > -128 && z < 16;
+          const visible = i % step === 0 && z > -128 && z < 16;
           const h = node(`pillar-${i}`).setVisible(visible);
           if (visible) h.setPosition(0, 0, z);
         }
@@ -1363,7 +1364,7 @@ export function buildWorld(options: WorldOptions): World {
         particles.flush(node("particles"));
 
         if (!cloudsPlaced) placeClouds();
-        updateScenery(scroll, elapsed, reduced);
+        updateScenery(scroll, elapsed, reduced, aspect);
 
         /* camera + real-time ImpactRig trauma & boost FOV kick */
         const pose = view.camera ?? view.shown?.camera ?? { x: 0.5 * p.x, y: p.y + 5, z: p.z + 9, lookX: p.x, lookY: p.y, lookZ: p.z - 10 };
