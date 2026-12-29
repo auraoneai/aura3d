@@ -26,6 +26,7 @@ import { warmValleyActors } from "./valleyWarmup";
 import { EmberbowSound } from "./audio";
 import { AUTOPLAY_RESULTS_SECONDS, EmberbowAutopilot, autoplayRequested } from "./autopilot";
 import { createHudController } from "./hud";
+import { ActVeil } from "./actVeil";
 import { ChaseComfort, ScreenFlashLimiter } from "./motionComfort";
 import { EmberbowCameraRig, createEmberbowPresenter, shownOf } from "./presentation";
 import { EmberbowSim, FIXED_DT, IDLE_INPUT, type ArrowKind, type GameInput, type SimEvent } from "./sim";
@@ -71,6 +72,7 @@ const presenter = createEmberbowPresenter(() => shownOf(sim, camRig.cur));
 const pilot = new EmberbowAutopilot();
 const sound = new EmberbowSound();
 const screenFx = new ScreenFx();
+const actVeil = new ActVeil();
 const flashes = new ScreenFlashLimiter((color, strength) => screenFx.flash(color, strength));
 const flash = (color: string, strength: number): void => { flashes.flash(color, flashStrength(strength, reducedMotion), performance.now() / 1000); };
 const reducedMotion = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -201,6 +203,7 @@ function syncMountedAct(): void {
   const built = buildActScene(sim);
   worldMeta = built.meta;
   mountedAct = sim.act;
+  actVeil.cover(app);
   app.setScene(built.scene);
   sound.setAct(sim.act);
   camRig.snap(sim);
@@ -700,6 +703,7 @@ app.onRenderTermination?.(({ state }) => {
   beacon.dispose();
   safetyNet.dispose();
   comfort.dispose();
+  actVeil.dispose();
   sound.dispose();
 });
 

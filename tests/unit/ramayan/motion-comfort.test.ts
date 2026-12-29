@@ -5,8 +5,8 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { customPassFragmentSource } from "../../../packages/rendering/src/post/v2Stages";
 import { EmberbowAutopilot } from "../../../apps/showcase-ramayan/src/autopilot";
-import { CHASE_SMEAR, ChaseComfort, ScreenFlashLimiter } from "../../../apps/showcase-ramayan/src/motionComfort";
-import { contrastKept as keptAt, screenSpeed } from "../../../examples/shared/motion-comfort";
+import { CHASE_SMEAR, ChaseComfort, ScreenFlashLimiter, steadyMixPass, steadySpeed } from "../../../apps/showcase-ramayan/src/motionComfort";
+import { comfortPasses, contrastKept as keptAt } from "../../../examples/shared/motion-comfort";
 import { EmberbowCameraRig, shownOf } from "../../../apps/showcase-ramayan/src/presentation";
 import { EmberbowSim, FIXED_DT, IDLE_INPUT } from "../../../apps/showcase-ramayan/src/sim";
 import type { AuraCustomPostPass } from "@aura3d/engine";
@@ -32,20 +32,19 @@ describe("scenery smears with its speed across the screen", () => {
   it("leaves a standing view alone and fades near scenery on the run, but not the far view ahead", () => {
     const { sim, comfort, step } = game();
     for (let i = 0; i < 30; i++) step(false);
-    expect(contrastKept(screenSpeed(comfort.uniforms, 0.95, 0.5, 6))).toBeGreaterThan(0.99);
+    expect(contrastKept(steadySpeed(comfort.bound, comfort.uniforms.lens, 0.95, 0.5, 6))).toBeGreaterThan(0.99);
 
     let nearest = 1, ran = false;
     for (let i = 0; i < 60 * 14; i++) {
       step(true);
       if (sim.act !== "valley" || sim.player.speedPlanar < 8) continue;
       ran = true;
-      nearest = Math.min(nearest, contrastKept(screenSpeed(comfort.uniforms, 0.9, 0.15, 5)));
+      nearest = Math.min(nearest, contrastKept(steadySpeed(comfort.bound, comfort.uniforms.lens, 0.9, 0.15, 5)));
     }
     expect(ran).toBe(true);
     expect(nearest).toBeCloseTo(0.3, 2);
-    comfort.uniforms.move.splice(0, 3, 0, 0, 9);
-    comfort.uniforms.turn.fill(0);
-    expect(contrastKept(screenSpeed(comfort.uniforms, 0.55, 0.55, 60))).toBe(1);
+    comfort.bound.splice(0, 3, 9, 0, 0);
+    expect(contrastKept(steadySpeed(comfort.bound, comfort.uniforms.lens, 0.55, 0.55, 60))).toBe(1);
   });
 
   it("counts the focus zoom of the bow as motion", () => {
@@ -54,7 +53,7 @@ describe("scenery smears with its speed across the screen", () => {
     const shown = shownOf(sim, rig.cur);
     comfort.update(shown, STILL, 0, ASPECT, FIXED_DT);
     for (let i = 1; i <= 10; i++) comfort.update(shown, STILL, -i, ASPECT, FIXED_DT);
-    expect(screenSpeed(comfort.uniforms, 0.95, 0.5, 60)).toBeGreaterThan(CHASE_SMEAR.full);
+    expect(contrastKept(steadySpeed(comfort.bound, comfort.uniforms.lens, 0.95, 0.5, 60))).toBeLessThan(0.4);
   });
 
   it("does not switch on and off while blasts shake and kick the camera at the thorn gate", () => {
@@ -69,7 +68,7 @@ describe("scenery smears with its speed across the screen", () => {
       for (const { kind } of events) if (kind === "fireBlast" || kind === "thornBurn") { impact.trigger({ freezeSeconds: 0.04, trauma: 0.45, fovKickDeg: 3.5 }); blasts++; }
       const { shakeOffset, fovDeltaDeg } = impact.step(FIXED_DT);
       comfort.update(shownOf(sim, rig.cur), shakeOffset, fovDeltaDeg, ASPECT, FIXED_DT);
-      if (blasts > 0) [[0.47, 0.6, 14], [0.7, 0.55, 20], [0.3, 0.3, 8]].forEach(([u, v, z], k) => kept[k]!.push(contrastKept(screenSpeed(comfort.uniforms, u!, v!, z!))));
+      if (blasts > 0) [[0.47, 0.6, 14], [0.7, 0.55, 20], [0.3, 0.3, 8]].forEach(([u, v, z], k) => kept[k]!.push(contrastKept(steadySpeed(comfort.bound, comfort.uniforms.lens, u!, v!, z!))));
     }
     expect(blasts).toBeGreaterThanOrEqual(3);
     for (const series of kept) {
@@ -84,15 +83,40 @@ describe("scenery smears with its speed across the screen", () => {
     }
   });
 
-  it("keeps the fade through a shake to and fro and lets it go within two seconds", () => {
+  it("keeps the fade through a shake to and fro and lets it go within four seconds", () => {
     const { sim, comfort } = game(), rig = new EmberbowCameraRig();
     rig.snap(sim);
     const shown = shownOf(sim, rig.cur);
     comfort.update(shown, STILL, 0, ASPECT, FIXED_DT);
     for (let i = 0; i < 20; i++) comfort.update(shown, [i % 2 ? 0.12 : -0.12, 0, 0], 0, ASPECT, FIXED_DT);
-    expect(contrastKept(screenSpeed(comfort.uniforms, 0.5, 0.2, 4))).toBeLessThan(0.45);
-    for (let i = 0; i < 120; i++) comfort.update(shown, STILL, 0, ASPECT, FIXED_DT);
-    expect(contrastKept(screenSpeed(comfort.uniforms, 0.5, 0.2, 4))).toBeGreaterThan(0.9);
+    expect(contrastKept(steadySpeed(comfort.bound, comfort.uniforms.lens, 0.5, 0.2, 4))).toBeLessThan(0.45);
+    for (let i = 0; i < 240; i++) comfort.update(shown, STILL, 0, ASPECT, FIXED_DT);
+    expect(contrastKept(steadySpeed(comfort.bound, comfort.uniforms.lens, 0.5, 0.2, 4))).toBeGreaterThan(0.9);
+  });
+
+  it("never flips a place between sharp and smeared three times a second, on an uneven frame clock, in any act on foot", () => {
+    const sim = new EmberbowSim(7), rig = new EmberbowCameraRig(), pilot = new EmberbowAutopilot(), { comfort } = game();
+    rig.snap(sim);
+    const places = [0.1, 0.3, 0.7, 0.9].flatMap((u) => [[u, 0.12, 5], [u, 0.35, 9], [u, 0.6, 14], [u, 0.8, 20]] as const), last = places.map(() => ({ way: 0, low: 1, high: 1, turns: [] as number[] }));
+    let act = sim.act, worst = 0;
+    for (let n = 0, t = 0, owed = 0; sim.act !== "flight" && t < 60; n++) {
+      const dt = [1, 2, 2, 1, 3][n % 5]! / 60;
+      t += dt;
+      for (owed += dt; owed >= FIXED_DT - 1e-9; owed -= FIXED_DT) { sim.step(pilot.next(sim)); rig.step(sim, FIXED_DT); }
+      if (sim.act !== act) { act = sim.act; rig.snap(sim); }
+      comfort.update(shownOf(sim, rig.cur), STILL, 0, ASPECT, dt);
+      places.forEach(([u, v, z], k) => {
+        const kept = contrastKept(steadySpeed(comfort.bound, comfort.uniforms.lens, u, v, z)), s = last[k]!;
+        s.low = Math.min(s.low, kept); s.high = Math.max(s.high, kept);
+        const up = s.way <= 0 && kept - s.low > 0.25, down = s.way >= 0 && s.high - kept > 0.25;
+        if (!up && !down) return;
+        s.way = up ? 1 : -1; s.low = s.high = kept;
+        s.turns = [...s.turns.filter((at) => at > t - 1), t];
+        worst = Math.max(worst, s.turns.length);
+      });
+    }
+    // Two turns are one flash.
+    expect(worst).toBeLessThanOrEqual(4);
   });
 
   it("follows the hero and treats another act as a cut", () => {
@@ -105,7 +129,7 @@ describe("scenery smears with its speed across the screen", () => {
     const rig = new EmberbowCameraRig();
     rig.snap(sim);
     comfort.update(shownOf(sim, rig.cur), STILL, 0, ASPECT, FIXED_DT);
-    expect(Math.hypot(...comfort.uniforms.move, ...comfort.uniforms.turn)).toBe(0);
+    expect(Math.hypot(...comfort.bound)).toBe(0);
   });
 
   it("registers its passes once and releases them", () => {
@@ -123,6 +147,15 @@ describe("scenery smears with its speed across the screen", () => {
 });
 
 describe("comfort shaders", () => {
+  it("still find their places in the shared pass, and bind what they declare", () => {
+    const mix = game().passes.at(-1)!, { glsl, wgsl } = mix.fragment;
+    for (const source of [glsl, wgsl!]) { expect(source).toMatch(/smoothstep\([^,]+, [^,]+, steady\)/); expect(source).toContain("max(speed, 0.001)"); }
+    expect(Object.keys(mix.uniforms!)).toEqual(["u_move", "u_turn", "u_lens", "u_subject", "u_subjectReach", "u_bound"]);
+    expect(/struct Comfort \{([^}]+)\}/.exec(wgsl!)![1]!.match(/\w+(?=:)/g)).toEqual(["header", "travel", "turn", "lens", "subject", "reach", "bound"]);
+    const other = { ...comfortPasses(game().comfort.uniforms).at(-1)!, fragment: { glsl: "void main() {}", wgsl: "x" } };
+    expect(steadyMixPass(other)).toBe(other);
+  });
+
   it.skipIf(spawnSync("glslangValidator", ["--version"]).status !== 0)("compile as GLSL ES 3.00 at this game's strength, with a WGSL twin each", () => {
     const { passes } = game(), dir = mkdtempSync(join(tmpdir(), "ramayan-comfort-"));
     try {

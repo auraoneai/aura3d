@@ -3,76 +3,98 @@
  * game. Sunlit leaves over dark ones, bark, grass and river stones cross each part of the screen 6 to 8 times a second when
  * the camera runs or turns; the smear draws them out along their own path and keeps their colour.
  *
- * Two things differ from handing the shared pass the app:
- * - It sees the steady camera. The shake and zoom kick of a blast cancelled the run for single frames, and the pass then
- *   switched the picture between sharp and soft. They count as speed of their own, which only adds.
- * - It lets go slowly, so it does not switch between two quick turns.
+ * One thing differs from the shared pass. It decides from a pixel's own speed how strongly to act, and here the run and the
+ * turn cancel each other in changing places: a tree trunk went from smeared to sharp and back up to 9 times a second, which
+ * is a flash of its own. So the strength follows a steady bound, the speed a pixel would have if nothing cancelled, held for
+ * about a second. Only the length and direction of the smear follow the real motion. The number of passes is the same.
  */
+import { effects, type AuraCustomPostPass } from "@aura3d/engine";
 import { MotionComfort, SHORT_SMEAR, type ComfortHost, type ComfortStrength, type ComfortSubject, type ComfortUniforms } from "../../../examples/shared/motion-comfort";
 import type { PresentedState } from "./presentation";
 
-/** Between the shared short and long smear: leaves are finer and pass closer here than in the games those were made for. */
-export const CHASE_SMEAR: ComfortStrength = { ...SHORT_SMEAR, from: 0.15, full: 0.35, smear: { seconds: 0.08, longest: 0.1, spacing: 8, taps: 10, behind: 0.15 } };
-export const RISE_SECONDS = 0.06, RELEASE_SECONDS = 0.5;
+/** `from` and `full` are read against the steady bound. */
+export const CHASE_SMEAR: ComfortStrength = {
+  ...SHORT_SMEAR, from: 0.15, full: 0.6, smear: { seconds: 0.08, longest: 0.1, spacing: 8, taps: 10, behind: 0.15 }, limit: { knee: 0.02, bright: 0.045, dark: 0.07 }
+};
+export const HOLD_SECONDS = 1;
 /** A camera jump of more metres than this in a frame is a cut: a restart, another place. */
 const CUT_METRES = 4;
 /** The shake is counted as if everything were this near, metres. */
 const SHAKE_DEPTH = 4;
+const MIX_PASS = "motion-comfort";
 
-/** A motion vector that follows at once when it grows and shrinks slowly. At rest it keeps its last direction. */
-class SlowRelease {
-  private readonly heading: number[];
-  private size = 0;
+/** Speed along the view, across it (metres a second), and turning with shake and zoom (radians a second). */
+export type SteadyBound = [number, number, number];
 
-  constructor(readonly out: number[]) { this.heading = out.map((_, i) => (i === 0 ? 1 : 0)); }
+/** The bound for one place on the screen, in frame widths a second. The shaders hold the same formula. */
+export function steadySpeed(bound: SteadyBound, lens: readonly [number, number], u: number, v: number, depth: number): number {
+  const r = Math.hypot((u * 2 - 1) * lens[0], (v * 2 - 1) * lens[1]);
+  return ((r * bound[0] + bound[1]) / depth + bound[2] * (1 + r * r)) / (2 * lens[0]);
+}
 
-  /** `extra` is speed without a direction of its own. */
-  follow(now: readonly number[], dt: number, extra: number): void {
-    let size = 0;
-    for (const v of now) size += v * v;
-    size = Math.sqrt(size);
-    if (size > 1e-3) for (let i = 0; i < now.length; i++) this.heading[i] = now[i]! / size;
-    this.size = Math.max(size, this.size * Math.exp(-dt / RELEASE_SECONDS));
-    for (let i = 0; i < this.out.length; i++) this.out[i] = this.heading[i]! * (this.size + extra);
-  }
-
-  reset(): void { this.size = 0; this.out.fill(0); }
+/** The shared mixing pass, acting on the steady bound. If its source no longer fits, the shared pass runs as it is. */
+export function steadyMixPass(shared: AuraCustomPostPass): AuraCustomPostPass {
+  const { glsl, wgsl } = shared.fragment;
+  if (!wgsl) return shared;
+  const change = (source: string, steps: readonly (readonly [RegExp, string])[]): string | undefined => {
+    for (const [find, put] of steps) {
+      if (!find.test(source)) return undefined;
+      source = source.replace(find, put);
+    }
+    return source;
+  };
+  const newGlsl = change(glsl, [
+    [/uniform vec2 u_subjectReach;/, "uniform vec2 u_subjectReach;\nuniform vec3 u_bound;"],
+    [/float fade = smoothstep\(([^,]+), ([^,]+), speed\)/, "float steady = ((length(s) * u_bound.x + u_bound.y) / z + u_bound.z * (1.0 + dot(s, s))) / (2.0 * u_lens.x);\n  float fade = smoothstep($1, $2, steady)"],
+    [/ \/ speed\);/, " / max(speed, 0.001));"]
+  ]);
+  const newWgsl = change(wgsl, [
+    [/ reach: vec4<f32>,/, " reach: vec4<f32>, bound: vec4<f32>,"],
+    [/let fade = smoothstep\(([^,]+), ([^,]+), speed\)/, "let steady = ((length(s) * u_comfort.bound.x + u_comfort.bound.y) / z + u_comfort.bound.z * (1.0 + dot(s, s))) / (2.0 * lens.x);\n  let fade = smoothstep($1, $2, steady)"],
+    [/ \/ speed\);/, " / max(speed, 0.001));"]
+  ]);
+  if (!newGlsl || !newWgsl) return shared;
+  return effects.shaderPass({
+    name: MIX_PASS, insertAt: "before-tonemap", inputs: ["color", "depth"], glsl: newGlsl, wgsl: newWgsl,
+    ...(shared.reads ? { reads: shared.reads } : {}),
+    // The WGSL twin reads these by position.
+    uniforms: { ...shared.uniforms, u_bound: [0, 0, 0] }
+  });
 }
 
 export class ChaseComfort {
-  /** What the pass is drawn with. */
-  readonly uniforms: ComfortUniforms;
+  readonly bound: SteadyBound = [0, 0, 0];
   private readonly smear: MotionComfort;
-  private readonly moved: SlowRelease;
-  private readonly turned: SlowRelease;
   private readonly pose = { position: [0, 0, 0], target: [0, 0, 1], fov: 52 };
   private readonly subject = { x: 0, y: 0, z: 0, halfWidth: 0, halfHeight: 0, halfDepth: 0 };
   private readonly offset: [number, number, number] = [0, 0, 0];
   private act: string | undefined;
-  private cut = true;
+  private yaw = 0;
+  private pitch = 0;
   private lens = 0;
-  private jolt = 0;
-  private dt = 0;
 
-  constructor(host: ComfortHost) {
-    const post = host.post, move: [number, number, number] = [0, 0, 0], turn: [number, number] = [0, 0];
-    this.moved = new SlowRelease(move);
-    this.turned = new SlowRelease(turn);
+  constructor(private readonly host: ComfortHost) {
+    const post = host.post;
     this.smear = new MotionComfort({
+      // The steady camera: shake and zoom kicks count in the bound.
       camera: { presented: () => this.pose },
       diagnostics: () => host.diagnostics?.(),
       ...(post ? { post: {
-        addPostPass: (pass) => post.addPostPass?.(pass) ?? (() => undefined),
-        setPassUniform: (pass, key, value) => post.setPassUniform?.(pass, key, key === "u_move" ? this.release(move) : key === "u_turn" ? turn : value)
+        addPostPass: (pass) => post.addPostPass?.(pass.name === MIX_PASS ? steadyMixPass(pass) : pass) ?? (() => undefined),
+        setPassUniform: (pass, key, value) => post.setPassUniform?.(pass, key, value)
       } } : {})
     }, { strength: CHASE_SMEAR });
-    this.uniforms = { ...this.smear.uniforms, move, turn };
   }
+
+  get uniforms(): ComfortUniforms { return this.smear.uniforms; }
 
   /** `offset` and `fovDelta` are the impact shake, as `syncWorldHandles` adds them to the camera. */
   update(shown: PresentedState, offset: readonly [number, number, number], fovDelta: number, aspect: number, dt: number): void {
-    const { camera } = shown, { pose, subject } = this, flying = shown.act === "flight";
-    this.cut = this.act !== shown.act || Math.hypot(camera.posX - pose.position[0]!, camera.posY - pose.position[1]!, camera.posZ - pose.position[2]!) > CUT_METRES;
+    const { camera } = shown, { pose, subject, bound } = this, flying = shown.act === "flight";
+    const mx = camera.posX - pose.position[0]!, my = camera.posY - pose.position[1]!, mz = camera.posZ - pose.position[2]!;
+    const dx = camera.lookX - camera.posX, dz = camera.lookZ - camera.posZ, flat = Math.hypot(dx, dz) || 1e-6;
+    const yaw = Math.atan2(dx, dz), pitch = Math.atan2(camera.lookY - camera.posY, flat);
+    const cut = this.act !== shown.act || Math.hypot(mx, my, mz) > CUT_METRES;
     this.act = shown.act;
     pose.position[0] = camera.posX; pose.position[1] = camera.posY; pose.position[2] = camera.posZ;
     pose.target[0] = camera.lookX; pose.target[1] = camera.lookY; pose.target[2] = camera.lookZ;
@@ -80,13 +102,18 @@ export class ChaseComfort {
 
     const lens = Math.tan((pose.fov * Math.PI) / 360), shaken = Math.hypot(offset[0] - this.offset[0], offset[1] - this.offset[1], offset[2] - this.offset[2]);
     for (let i = 0; i < 3; i++) this.offset[i] = offset[i]!;
-    if (dt > 0) {
-      // Frame widths a second: the shake, and a zoom as it looks half way out from the middle.
-      const zoom = this.lens > 0 ? Math.abs(Math.log(lens / this.lens)) / 4 : 0, now = (shaken / SHAKE_DEPTH / (2 * lens * aspect) + zoom) / dt;
-      this.jolt += (now - this.jolt) * (1 - Math.exp(-dt / (now > this.jolt ? RISE_SECONDS : RELEASE_SECONDS)));
+    if (cut) bound.fill(0);
+    else if (dt > 0) {
+      const keep = Math.exp(-dt / HOLD_SECONDS), turned = Math.hypot(Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)), pitch - this.pitch);
+      // A zoom is counted as it looks half way out from the middle.
+      const zoomed = (Math.abs(Math.log(lens / this.lens)) * lens * aspect) / 2;
+      bound[0] = Math.max(Math.abs(mx * dx + mz * dz) / flat / dt, bound[0] * keep);
+      bound[1] = Math.max(Math.hypot((mz * dx - mx * dz) / flat, my) / dt, bound[1] * keep);
+      bound[2] = Math.max((turned + shaken / SHAKE_DEPTH + zoomed) / dt, bound[2] * keep);
     }
+    this.yaw = yaw;
+    this.pitch = pitch;
     this.lens = lens;
-    this.dt = dt;
 
     // The hero (with the eagle in flight) stays sharp.
     subject.x = flying ? shown.flightX : shown.playerX;
@@ -94,22 +121,11 @@ export class ChaseComfort {
     subject.z = flying ? shown.flightZ : shown.playerZ;
     subject.halfWidth = flying ? 5 : 0.75; subject.halfHeight = flying ? 3 : 1.15; subject.halfDepth = flying ? 4 : 0.7;
     this.smear.update(dt, aspect, subject satisfies ComfortSubject);
+    if (!this.disposed) this.host.post?.setPassUniform?.(MIX_PASS, "u_bound", bound);
   }
 
-  dispose(): void { this.smear.dispose(); }
-
-  /** Runs once a frame, when the shared pass hands over its motion. */
-  private release(move: readonly number[]): readonly number[] {
-    const { move: nowMove, turn: nowTurn, lens } = this.smear.uniforms;
-    if (this.cut) {
-      this.moved.reset(); this.turned.reset();
-      this.jolt = 0;
-    } else {
-      this.moved.follow(nowMove, this.dt, 0);
-      this.turned.follow(nowTurn, this.dt, this.jolt * 2 * lens[0]);
-    }
-    return move;
-  }
+  private disposed = false;
+  dispose(): void { this.disposed = true; this.smear.dispose(); }
 }
 
 /** Full-screen colour flashes: faint, and at most two a second whatever happens in a fight. */

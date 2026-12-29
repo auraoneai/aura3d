@@ -60,6 +60,7 @@ import {
   type ValleyInteractiveGrassRuntime,
   type ValleyLivingWorldsRuntime
 } from "./art/wave3Nature";
+import { arrowSize, bannerShown } from "./lensClear";
 import { COVER_LIFT, FOREST_COVER_ID, FOREST_FLOOR, GroundCover, MOSS_AVERAGE } from "./art/groundCover";
 import { createGroundFx, type GroundFx } from "./art/groundFx";
 import { createRamayanV64Enhancements, type RamayanV64Runtime } from "./art/ramayanV64";
@@ -137,6 +138,16 @@ export interface ActWorldMeta {
   readonly v64?: RamayanV64Runtime;
   readonly groundFx?: GroundFx;
   readonly groundCover?: GroundCover;
+  readonly banners: BannerSpot[];
+}
+
+/** A banner torch and whether it is drawn (lensClear.ts). */
+interface BannerSpot { readonly id: string; readonly x: number; readonly z: number; shown: boolean }
+function bannerSpots(act: ActId, sim: EmberbowSim): BannerSpot[] {
+  const at = (id: string, x: number, z: number): BannerSpot => ({ id, x, z, shown: true });
+  if (act === "forest") return FOREST_TORCH_SPOTS.map(([x, z], i) => at(`forest-torch-${i}`, x, z));
+  if (act === "crag") return [at("crag-flag-l", -6.5, 11), at("crag-flag-r", 6.5, 11)];
+  return sim.camps.flatMap((camp) => [at(`camp-flag-${camp.id}-a`, camp.x - 3.6, camp.z - 2.4), at(`camp-flag-${camp.id}-b`, camp.x + 3.6, camp.z + 2.2)]);
 }
 
 function hashDet(n: number): number {
@@ -704,6 +715,7 @@ export function buildActScene(sim: EmberbowSim): { scene: AuraSceneBuilder; meta
       ...(interactiveGrass ? { interactiveGrass } : {}),
       ...(livingWorlds ? { livingWorlds } : {}),
       v64,
+      banners: bannerSpots(act, sim),
       ...(groundFx ? { groundFx } : {}),
       ...(act === "forest" ? { groundCover: new GroundCover() } : {})
     }
@@ -1836,6 +1848,12 @@ export function syncWorldHandles(
     }
   }
 
+  const eye = { x: shown.camera.posX, y: shown.camera.posY, z: shown.camera.posZ };
+  for (const banner of meta.banners) {
+    const draw = bannerShown(banner.shown, eye.x, eye.z, banner.x, banner.z);
+    if (draw !== banner.shown) app.nodes.get(banner.id)?.setVisible(banner.shown = draw);
+  }
+
   // 8. Pooled projectiles
   const activeProj = sim.projectiles.filter((pr) => pr.active);
   let arrowIdx = 0;
@@ -1858,10 +1876,10 @@ export function syncWorldHandles(
     pn.setRotation(pitch, yaw, pr.kind === "boulder" ? t * 4 : 0);
     if (pr.kind === "boulder") {
       pn.setScale([1.35, 1.35, 1.35]);
-    } else if (pr.kind === "fire") {
-      pn.setScale([2.2, 2.2, 3.0]);
     } else {
-      pn.setScale([1.6, 1.6, 2.6]);
+      const size = arrowSize(eye, pr);
+      if (pr.kind === "fire") pn.setScale([2.2 * size, 2.2 * size, 3.0 * size]);
+      else pn.setScale([1.6 * size, 1.6 * size, 2.6 * size]);
     }
   }
   for (let i = 0; i < POOL_PROJECTILES; i++) {
