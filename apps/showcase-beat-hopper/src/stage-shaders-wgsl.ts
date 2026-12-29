@@ -308,7 +308,7 @@ export const DECK_FRAGMENT_WGSL = wgslStage([SSR, WGSL_POW, HAZE, CYBER_LUT_WGSL
   c = c + railCol * railReflect * (0.30 + 0.38 * deckPulse);
   c = c + vec3<f32>(0.18, 0.44, 0.78) * centerSheen * 0.24;
   c = c + vec3<f32>(0.26, 0.66, 1.15) * fres * 0.44;
-  c = c + hitCol * (hitLine * (1.15 + 1.10 * aura.u_uPulse) + hitHalo * (0.20 + 0.32 * deckPulse));
+  c = c + hitCol * (hitLine * (0.72 + 0.22 * aura.u_uPulse) + hitHalo * (0.20 + 0.32 * deckPulse));
   c = c + aura.u_emissive;
   c = gradeCyber(c, 0.18);
   a3dWriteSsrMaterial(N, vWorld, mix(0.08, 0.24, seam));

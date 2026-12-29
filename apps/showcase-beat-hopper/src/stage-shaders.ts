@@ -323,7 +323,7 @@ void main() {
   c += railCol * railReflect * (0.30 + 0.38 * deckPulse);
   c += vec3(0.18, 0.44, 0.78) * centerSheen * 0.24;
   c += vec3(0.26, 0.66, 1.15) * fres * 0.44;
-  c += hitCol * (hitLine * (1.15 + 1.10 * uPulse) + hitHalo * (0.20 + 0.32 * deckPulse));
+  c += hitCol * (hitLine * (0.72 + 0.22 * uPulse) + hitHalo * (0.20 + 0.32 * deckPulse));
   c += emissive + vLocal * 0.0 + vec3(vUv, 0.0) * 0.0 + vTone * 0.0;
   c = gradeCyber(c, 0.18);
   a3dWriteSsrMaterial(N, vWorld, mix(0.08, 0.24, seam));

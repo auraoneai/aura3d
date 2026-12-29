@@ -64,6 +64,17 @@ const SKY_RADIUS = 360;
 /** Beat stripes light the way to the judgement line and ease to the near deck's glow behind it (m past the line, tone). */
 export const STRIPE_PASS = { from: 0.1, to: 1.2, tone: 0.2 } as const;
 const SHOCK_TINT = 0.5;
+/**
+ * Passed crates, bars and towers close sideways to nothing just behind the judgement line (m past it). Left standing, their
+ * dark faces, lit shelves and caps swept down over the bright runway in front of the camera, a row a beat (WCAG 2.3.1).
+ * Sideways, because folding down would drag the same shelves past the same spot. A few fixed steps keep vertex writes rare.
+ */
+export const PASS_FOLD = { from: 0.55, to: 2.1, steps: 4 } as const;
+/** How far a piece `passed` metres behind the line has closed: 0 (standing) to `PASS_FOLD.steps` (gone). */
+export function passFoldStep(passed: number): number {
+  const t = (passed - PASS_FOLD.from) / (PASS_FOLD.to - PASS_FOLD.from);
+  return t <= 0 ? 0 : Math.min(PASS_FOLD.steps, Math.ceil(t * PASS_FOLD.steps));
+}
 const POOL_RIPPLES = 10;
 const POOL_SPARK_CARDS = 16;
 
@@ -587,7 +598,7 @@ export function buildWorld(_options: WorldOptions): World {
   // Aura3D 6.4.2 `material.slimeGel` — bouncy translucent gel rhythm landing pads across all three judgement lanes
   const gelPadMat = material.slimeGel({
     wobble: 0.55,
-    color: "#3ef2ff",
+    color: "#1f8a94",
     transmission: 0.78,
     ior: 1.38
   });
@@ -611,14 +622,15 @@ export function buildWorld(_options: WorldOptions): World {
   const lanesCoords = [laneX(-1), laneX(0), laneX(1)] as const;
   addPbrMesh("beat-pad-glass", sculptBeatPadGlassMesh(lanesCoords), material.studioGlass({
     name: "beat-pad-studio-glass",
-    tint: "#9ef8ff",
-    color: "#ffffff",
+    // Half-bright: the pads show between passing rows, so bright ones blink against every crate.
+    tint: "#5a9ba3",
+    color: "#a8b0b4",
     roughness: 0.03,
     ior: 1.52,
     thickness: 0.65,
     clearcoat: 0.9,
     clearcoatRoughness: 0.04,
-    envMapIntensity: 1.75
+    envMapIntensity: 1.0
   }), false);
 
   addPbrMesh("beat-pad-lacquer", sculptBeatPadFrameMesh(lanesCoords), material.lacquer({
@@ -914,7 +926,7 @@ export function buildWorld(_options: WorldOptions): World {
 
   /* Concentric beat rings + `createFlipbookAtlas("ripple")` & `createFlipbookAtlas("sparks")` sprite-sheet bursts + 3D sparks */
   const rings = new Batch(ringMesh(0.76, 1.04, 36), CONFIG.POOL_RINGS, linear(LOOK.perfect), CORRIDOR_BOUNDS);
-  addBatchCustom("rings", rings, ringShockwaveSpec([0.95, 0.95, 0.95]));
+  addBatchCustom("rings", rings, ringShockwaveSpec([0.62, 0.62, 0.62]));
 
   const rippleCards = new Batch(flatQuadXZMesh(1), POOL_RIPPLES, [0, 0, 0], CORRIDOR_BOUNDS);
   addBatchCustom("vfx-ripples", rippleCards, flipbookBurstSpec(rippleAtlas(), 0.9));
@@ -1430,10 +1442,12 @@ export function buildWorld(_options: WorldOptions): World {
         }
         for (let i = 0; i < CONFIG.POOL_OBSTACLES; i++) {
           const slot = o.obstacles[i];
-          const sig = slot && slot.active ? `${slot.beat}:${slot.type}:${slot.lanes}:${slot.crossTime}` : "";
+          const fold = slot && slot.active ? passFoldStep((o.t - slot.crossTime) * o.speed) : 0;
+          const sig = slot && slot.active ? `${slot.beat}:${slot.type}:${slot.lanes}:${slot.crossTime}:${fold}` : "";
           if (sig === obsSlotSig[i]) continue;
           obsSlotSig[i] = sig;
           const localOz = slot && slot.active ? -(slot.crossTime - obsEpochT) * o.speed : 0;
+          const standing = Boolean(slot && slot.active && fold < PASS_FOLD.steps), wide = 1 - fold / PASS_FOLD.steps;
           for (const lane of LANES) {
             const piece = i * 3 + lane + 1;
             const lx = laneX(lane);
@@ -1447,12 +1461,12 @@ export function buildWorld(_options: WorldOptions): World {
               obstacleShown.gap[piece] = false;
             }
 
-            const showBlock = Boolean(slot && slot.active && slot.type === "block" && (slot.lanes & laneBit(lane)) !== 0);
+            const showBlock = Boolean(slot && standing && slot.type === "block" && (slot.lanes & laneBit(lane)) !== 0);
             if (showBlock) {
-              blocks.place(piece, lx, 0, localOz, 0, 1, 1, 1);
-              blockChrome.place(piece, lx, 0, localOz, 0, 1, 1, 1);
-              blockGlow.place(piece, lx, 0, localOz, 0, 1, 1, 1);
-              jumpRims.place(piece, lx, 0, localOz, 0, 1, 1, 1);
+              blocks.place(piece, lx, 0, localOz, 0, wide, 1, 1);
+              blockChrome.place(piece, lx, 0, localOz, 0, wide, 1, 1);
+              blockGlow.place(piece, lx, 0, localOz, 0, wide, 1, 1);
+              jumpRims.place(piece, lx, 0, localOz, 0, wide, 1, 1);
               obstacleShown.block[piece] = true;
             } else if (obstacleShown.block[piece]) {
               blocks.collapse(piece);
@@ -1462,11 +1476,11 @@ export function buildWorld(_options: WorldOptions): World {
               obstacleShown.block[piece] = false;
             }
 
-            const showBar = Boolean(slot && slot.active && slot.type === "bar" && (slot.lanes & laneBit(lane)) !== 0);
+            const showBar = Boolean(slot && standing && slot.type === "bar" && (slot.lanes & laneBit(lane)) !== 0);
             if (showBar) {
-              barPosts.place(piece, lx, 0, localOz, 0, 1, 1, 1);
-              bars.place(piece, lx, 0, localOz, 0, 1, 1, 1);
-              duckChevrons.place(piece, lx, 0, localOz, 0, 1, 1, 1);
+              barPosts.place(piece, lx, 0, localOz, 0, wide, 1, 1);
+              bars.place(piece, lx, 0, localOz, 0, wide, 1, 1);
+              duckChevrons.place(piece, lx, 0, localOz, 0, wide, 1, 1);
               obstacleShown.bar[piece] = true;
             } else if (obstacleShown.bar[piece]) {
               barPosts.collapse(piece);
@@ -1475,11 +1489,11 @@ export function buildWorld(_options: WorldOptions): World {
               obstacleShown.bar[piece] = false;
             }
 
-            const showWall = Boolean(slot && slot.active && slot.type === "wall" && (slot.lanes & laneBit(lane)) !== 0);
+            const showWall = Boolean(slot && standing && slot.type === "wall" && (slot.lanes & laneBit(lane)) !== 0);
             if (showWall) {
-              walls.place(piece, lx, 0, localOz, 0, 1, 1, 1);
-              wallTruss.place(piece, lx, 0, localOz, 0, 1, 1, 1);
-              wallGlow.place(piece, lx, 0, localOz, 0, 1, 1, 1);
+              walls.place(piece, lx, 0, localOz, 0, wide, 1, 1);
+              wallTruss.place(piece, lx, 0, localOz, 0, wide, 1, 1);
+              wallGlow.place(piece, lx, 0, localOz, 0, wide, 1, 1);
               obstacleShown.wall[piece] = true;
             } else if (obstacleShown.wall[piece]) {
               walls.collapse(piece);
