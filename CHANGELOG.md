@@ -10,6 +10,11 @@ Public claims and release wording are governed by `docs/project/product-studio-c
   Resume. It used to stay on "Recovering graphics". `createContextLostScreen` and `wireContextLoss` accept `onResume`.
 - **Games:** Top Tennis no longer freezes its court when the venue changes. Roadster Hours and Last Train no longer log an error when the
   route or the time of day changes.
+- **Less flashing in the games:** passing scenery, lane marks, gates, hit effects and full-screen colour flashes are calmer, and fast camera
+  moves smear or soften what rushes past. This is always on. `tools/real-gpu/flash-check.mjs` records a game with its full-screen HTML
+  layers and runs `aura3d film qa` on it. A pass is evidence, not a safety certification.
+- **New effects in 23 games:** for example wheel ruts, puddles and tyre spray, turf scars, chalk marks, paint blobs, stream foam, wreckage and
+  blocks that break. They are height fields and thrown pieces, not physics simulations.
 
 ## 6.7.0 (2026-12-28)
 
