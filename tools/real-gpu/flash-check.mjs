@@ -28,12 +28,20 @@ const START = "(async()=>{const c=[...document.querySelectorAll('canvas')].filte
 const CHUNK = 3 * 1024 * 1024;
 const part = (o) => "(()=>{const s=window.__clip.subarray(" + o + "," + (o + CHUNK) + ");let t='';for(let i=0;i<s.length;i+=32768)t+=String.fromCharCode.apply(null,s.subarray(i,i+32768));return btoa(t)})()";
 
-/** Decodes a clip, draws the logged layers over every frame and scans the result. */
-async function scan(video, log, dir) {
-  const width = 640, probe = spawnSync(ffmpeg, ["-hide_banner", "-i", video, "-map", "0:v:0", "-vf", "scale=" + width + ":-2,showinfo", "-fps_mode", "passthrough", "-f", "null", "-"], { encoding: "utf8", maxBuffer: 1 << 28 });
+const width = 640;
+
+/** Frame times, size and real frame rate of a clip. */
+function probeClip(video) {
+  const probe = spawnSync(ffmpeg, ["-hide_banner", "-i", video, "-map", "0:v:0", "-vf", "scale=" + width + ":-2,showinfo", "-fps_mode", "passthrough", "-f", "null", "-"], { encoding: "utf8", maxBuffer: 1 << 28 });
   const times = [...probe.stderr.matchAll(/pts_time:\s*([\d.]+)/g)].map((m) => Number(m[1])), size = /\bs:(\d+)x(\d+)/.exec(probe.stderr);
-  if (times.length < 2 || !size) return { measured: false, reason: "no frames decoded", frames: times.length };
-  const duration = times.at(-1) - times[0], fps = +((times.length - 1) / duration).toFixed(2), height = Number(size[2]), bytes = width * height * 3;
+  if (times.length < 2 || !size) return { times, fps: 0 };
+  return { times, height: Number(size[2]), fps: +((times.length - 1) / (times.at(-1) - times[0])).toFixed(2) };
+}
+
+/** Decodes a clip, draws the logged layers over every frame and scans the result. */
+async function scan({ log, dir, video, probe: { times, height, fps } }) {
+  if (!height) return { measured: false, reason: "no frames decoded", frames: times.length };
+  const duration = times.at(-1) - times[0], bytes = width * height * 3;
   const longestGap = +Math.max(...times.slice(1).map((t, i) => t - times[i])).toFixed(3);
   const frames = mkdtempSync(join(tmpdir(), "flash-frames-")), unmodelled = new Set();
   try {
@@ -51,7 +59,11 @@ async function scan(video, log, dir) {
       }
     }
     encode.stdin.end(); await new Promise((r) => encode.once("close", r));
-    const qa = spawnSync(aura3d, ["film", "qa", frames, "--fps", String(fps), "--json"], { encoding: "utf8", maxBuffer: 1 << 26 });
+    const qa = await new Promise((done) => {
+      const child = spawn(aura3d, ["film", "qa", frames, "--fps", String(fps), "--json"]), text = { stdout: "", stderr: "" };
+      for (const k of ["stdout", "stderr"]) child[k].on("data", (d) => { text[k] += d; });
+      child.on("error", (error) => { text.stderr += error.message; done(text); }); child.on("close", () => done(text));
+    });
     let report; try { report = JSON.parse(qa.stdout); } catch { return { measured: false, reason: "film qa gave no report: " + qa.stderr.slice(0, 200), fps }; }
     writeFileSync(join(dir, "qa.json"), qa.stdout);
     const violations = report.flash.spans.filter((s) => s.violation);
@@ -69,10 +81,10 @@ async function scan(video, log, dir) {
   } finally { rmSync(frames, { recursive: true, force: true }); }
 }
 
-async function run(game, backend, [width, height]) {
-  const row = { game: game.slug, backend, size: width + "x" + height, clips: [] }, chrome = await launchHeadlessChrome({ chrome: opt("chrome", DEFAULT_CHROME), width, height, gpuFlags: "angle", extraArgs: ["--enable-unsafe-webgpu", "--mute-audio"] });
+async function record(game, backend, [w, h]) {
+  const row = { game: game.slug, backend, size: w + "x" + h, clips: [] }, chrome = await launchHeadlessChrome({ chrome: opt("chrome", DEFAULT_CHROME), width: w, height: h, gpuFlags: "angle", extraArgs: ["--enable-unsafe-webgpu", "--mute-audio"] });
   try {
-    const cdp = await connectCdp(chrome.wsUrl), tab = await openPage(cdp, { width, height });
+    const cdp = await connectCdp(chrome.wsUrl), tab = await openPage(cdp, { width: w, height: h });
     row.renderer = await tab.evalJs(RENDERER_PROBE);
     if (!row.renderer || /swiftshader|llvmpipe|software|basic render/i.test(row.renderer)) throw new Error("software renderer: " + row.renderer);
     if (backend === "webgl2") await tab.cmd("Page.addScriptToEvaluateOnNewDocument", { source: "try{Object.defineProperty(Navigator.prototype,'gpu',{get:()=>undefined,configurable:true});}catch{}" });
@@ -84,18 +96,27 @@ async function run(game, backend, [width, height]) {
       for (let o = 0; o < info.bytes; o += CHUNK) parts.push(Buffer.from(await tab.evalJs(part(o)), "base64"));
       const video = join(dir, "clip" + (info.type.includes("mp4") ? ".mp4" : ".webm")); writeFileSync(video, Buffer.concat(parts)); writeFileSync(join(dir, "overlays.json"), JSON.stringify(info.log));
       row.clips.push({ video, log: info.log, dir });
+      if (h > sizes.at(-1)[1] && (row.clips.at(-1).probe = probeClip(video)).fps < minFps) break; // too slow at this size
     }
     row.errors = pageDiagnostics(cdp, tab.sessionId).consoleAll.filter((m) => m.type === "error").map((m) => m.text.slice(0, 180)).slice(0, 4);
   } catch (error) { row.fatal = String(error.message).slice(0, 220); } finally { chrome.kill(); }
-  // Scanned with the browser closed, so the scan does not slow the recording.
-  const scanned = []; for (const clip of row.clips) scanned.push(await scan(clip.video, clip.log, clip.dir));
+  for (const clip of row.clips) clip.probe ??= probeClip(clip.video);
+  row.fast = row.clips.length === clips && row.clips.every((c) => c.probe.fps >= minFps);
+  return row;
+}
+
+/** Scans a run's clips, with the browser closed so that the scan does not slow the recording. */
+async function judge({ fast, ...row }) {
+  const scanned = await Promise.all(row.clips.map(scan));
   return { ...row, clips: scanned, measured: scanned.length === clips && scanned.every((c) => c.measured), passed: scanned.length === clips && scanned.every((c) => c.measured && c.passed) };
 }
 
 mkdirSync(out, { recursive: true });
 const rows = [];
 for (const game of games) for (const backend of list("backends", "webgpu,webgl2")) {
-  let row; for (const size of sizes) { row = await run(game, backend, size); if (row.measured || row.fatal?.startsWith("software")) break; }
+  let taken; const slower = [];
+  for (const size of sizes) { taken = await record(game, backend, size); if (taken.fast || taken.fatal?.startsWith("software")) break; slower.push({ size: taken.size, fps: taken.clips.map((c) => c.probe.fps), fatal: taken.fatal }); }
+  const row = { ...await judge(taken), ...(slower.length ? { slower } : {}) };
   rows.push(row); writeFileSync(join(out, "summary.json"), JSON.stringify({ base, generatedAt: new Date().toISOString(), rows }, null, 1));
   console.log([row.game, row.backend, row.size, row.passed ? "PASS" : row.measured ? "FLASHES" : "NOT_MEASURED", "fps " + row.clips.map((c) => c.fps ?? "-").join("/"), "violations " + row.clips.map((c) => c.violations ?? "-").join("/"), "flagged s " + row.clips.map((c) => c.flaggedSeconds ?? "-").join("/"), row.fatal ?? "", row.errors?.length ? "errors " + row.errors.length : ""].join(" | "));
 }
