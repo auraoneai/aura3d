@@ -827,11 +827,14 @@ interface StrikeShockwaveEntry {
 const strikeShockwaveEntries: StrikeShockwaveEntry[] = [];
 let strikeShockwaveCursor = 0;
 
+/** Strikes land up to six times a second: the ring keeps its hue but stays too dim and small to flash the floor (WCAG 2.3.1). */
+export const STRIKE_RING = { hit: { radius: 2, tint: "#a8762c" }, ko: { radius: 3.4, tint: "#b05a20" } } as const;
+
 /** Builds a 2-slot Aura3D 6.4.2 `effects.shockwave` ring pool for heavy strikes & KO impacts. */
 export function arenaStrikeShockwaveNodes(): AuraSceneNode[] {
   strikeShockwaveEntries.length = 0;
   return STRIKE_SHOCKWAVE_IDS.map((id, i) => {
-    const maxRadius = i === 0 ? 3.2 : 5.0;
+    const { radius: maxRadius, tint } = i === 0 ? STRIKE_RING.hit : STRIKE_RING.ko;
     const sw = effects.shockwave({
       name: `iron crown impact shockwave ${i}`,
       origin: [0, -40, 0],
@@ -840,7 +843,7 @@ export function arenaStrikeShockwaveNodes(): AuraSceneNode[] {
       ringWidth: i === 0 ? 0.20 : 0.24,
       distortion: i === 0 ? 0.34 : 0.52,
       chromaticSplit: 0.20,
-      tint: i === 0 ? "#ffbe55" : "#ff8636"
+      tint
     });
     sw.update(sw.shockwave.duration + 0.05);
     strikeShockwaveEntries.push({ id, builder: sw, maxRadius, active: false });

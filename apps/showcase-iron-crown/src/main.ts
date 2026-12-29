@@ -29,6 +29,7 @@ function hitVariant<T extends keyof typeof CUE_VARIANTS>(cue: T): T | `${T}-${2 
   return k === 1 ? cue : `${cue}-${k as 2 | 3}`;
 }
 import { warmCombat } from "./game/combatWarmup";
+import { MotionComfort } from "../../../examples/shared/motion-comfort";
 import { createFreezeFrame, leaseSafeWarmApp, swapVenue } from "./game/venueSwap";
 import { applyIronCrownFeel } from "./game/feelTuning";
 import { publishBackendReport } from "../../showcase-port-shared/backend-report";
@@ -723,7 +724,7 @@ function updateCombatVisualOverlays(realDt: number, hideSpawnRings: boolean): vo
     const rimId = id === "player" ? RIM_IDS.p1 : RIM_IDS.p2;
     const rimHandle = app.nodes.get(rimId) as AuraRuntimeNodeHandle | undefined;
     const baseRim = state ? stageLook(state.config.stage.id).backRim.intensity : 16;
-    rimHandle?.setLight?.({ intensity: baseRim + rimIntensity * 22 });
+    rimHandle?.setLight?.({ intensity: baseRim * (1 + 0.25 * rimIntensity) });
     const bodyHandle = app.nodes.get(idolBodyId(id)) as (AuraRuntimeNodeHandle & { materials?: { setEmissive(target: string, color: string, intensity: number): void } }) | undefined;
     bodyHandle?.materials?.setEmissive?.("*", flash.color, rimIntensity * 0.26);
   }
@@ -2766,9 +2767,24 @@ hud.setStageButtons(currentStageId);
 hud.setFighterButtons(initialConfig.p1.id);
 hud.setAutopilotButton(autoDemo);
 
+/** Softens the ring lines and trophy cases that shake and sweep across the screen with every hit (flash safety, WCAG 2.3.1). */
+const comfort = new MotionComfort(app);
+let comfortAt = -1;
+app.onFrame(() => {
+  if (!appReady || !P1 || !CPU || isDocumentHidden()) return;
+  const now = performance.now(), dt = comfortAt < 0 ? 0 : (now - comfortAt) / 1000;
+  comfortAt = now;
+  const a = P1.body.position, b = CPU.body.position;
+  comfort.update(dt, window.innerWidth / Math.max(1, window.innerHeight), {
+    x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 + 0.95, z: (a[2] + b[2]) / 2,
+    halfWidth: Math.abs(a[0] - b[0]) / 2 + 0.9, halfHeight: 1.35, halfDepth: 1.2
+  });
+});
+
 app.onRenderTermination?.(({ state }) => {
   if (state !== "disposed") return;
   routeLifetime.abort();
+  comfort.dispose();
   ironCrownV64.dispose();
   appReady = false;
   window.cancelAnimationFrame(padPollFrame);
