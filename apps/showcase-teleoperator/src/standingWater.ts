@@ -15,6 +15,15 @@ export const WATER_Y = 0.036;
 const LENGTH = 130, MIDDLE_Z = -55;
 const LAMP = { x: 10.8, y: 6.25, stride: 38 } as const;
 
+/**
+ * Flash safety (WCAG 2.3.1): in the oncoming lanes, left of the centre line, one vehicle after another crosses the same puddle in
+ * front of the camera. Bright water, dark body, bright water: at dusk a tram and two cars did that six times a second. So there
+ * the water keeps only `keep` of its reflection within `near` metres of the eye and all of it from `far` on. The player's own
+ * side, where nothing drives through the picture, keeps the full reflection.
+ */
+export const ONCOMING_WATER = { keep: 0.3, near: 14, far: 26 } as const;
+const calm = Object.fromEntries(Object.entries(ONCOMING_WATER).map(([k, v]) => [k, v.toFixed(2)])) as Record<keyof typeof ONCOMING_WATER, string>;
+
 type Rgb = [number, number, number];
 const linear = (hex: string): Rgb => [1, 3, 5].map((i) => { const c = parseInt(hex.slice(i, i + 2), 16) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }) as Rgb;
 
@@ -83,6 +92,7 @@ void main() {
   }
   float fresnel = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 5.0);
   vec3 mirror = seen * (0.6 + 0.35 * fresnel) + u_lamp * min(glow, 1.0) * 0.9 + vec3(0.006, 0.008, 0.01);
+  mirror *= mix(1.0, mix(${calm.keep}, 1.0, smoothstep(${calm.near}, ${calm.far}, away)), step(p.x, 0.0));
   outColor = vec4(mix(vec3(0.012, 0.014, 0.018), a3dFinite(mirror), water), mix(0.5 * damp, 0.95 * shown, water));
 }`;
 
@@ -137,7 +147,8 @@ const FRAGMENT_WGSL = wgslStage([WGSL_MATH, WGSL_NOISE, PUDDLE_WGSL], /* wgsl */
     }
   }
   let fresnel = a3dPow(1.0 - clamp(dot(N, V), 0.0, 1.0), 5.0);
-  let mirror = seen * (0.6 + 0.35 * fresnel) + aura.u_lamp * min(glow, 1.0) * 0.9 + vec3<f32>(0.006, 0.008, 0.01);
+  var mirror = seen * (0.6 + 0.35 * fresnel) + aura.u_lamp * min(glow, 1.0) * 0.9 + vec3<f32>(0.006, 0.008, 0.01);
+  mirror = mirror * mix(1.0, mix(${calm.keep}, 1.0, smoothstep(${calm.near}, ${calm.far}, away)), step(p.x, 0.0));
   return vec4<f32>(mix(vec3<f32>(0.012, 0.014, 0.018), a3dFinite3(mirror), vec3<f32>(water)), mix(0.5 * damp, 0.95 * shown, water));
 }`);
 

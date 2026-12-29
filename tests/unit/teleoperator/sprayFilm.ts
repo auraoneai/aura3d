@@ -7,16 +7,32 @@ import { FilmScanner } from "../../../packages/aura3d-cli/src/film-qa/scanner";
 import { inPuddle } from "../../../apps/showcase-teleoperator/src/puddles";
 import { createRoadSpray, type RoadSprayOptions } from "../../../apps/showcase-teleoperator/src/roadSpray";
 import { CAR_DRAW_Z, INTERSECTION_STRIDE_Z, SCENE_CAM_FOV_DEG, SCENE_CAM_POS, SCENE_CAM_TARGET, viewX } from "../../../apps/showcase-teleoperator/src/rules";
-import { waterAt, type Spot } from "./waterFilm";
+import { FAN, fanTint } from "../../../apps/showcase-teleoperator/src/waterFan";
+import { hash, noise, waterAt, type Spot } from "./waterFilm";
 
-export const W = 160, H = 90;
+/** SPRAY_WIDTH=640 draws the size the flash check records, for looking at frames. */
+export const W = Number(process.env.SPRAY_WIDTH ?? 160), H = (W * 9) / 16;
 const tan = Math.tan((SCENE_CAM_FOV_DEG * Math.PI) / 360), dy = SCENE_CAM_TARGET[1] - SCENE_CAM_POS[1], dz = SCENE_CAM_TARGET[2] - SCENE_CAM_POS[2], len = Math.hypot(dy, dz), fy = dy / len, fz = dz / len;
 const encode = (v: number): number => Math.round(255 * Math.min(1, v <= 0.0031308 ? Math.max(0, v) * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055));
 const fract = (v: number): number => v - Math.floor(v), clamp = (v: number): number => Math.min(1, Math.max(0, v));
-interface Written { matrices?: Float32Array; colors?: Float32Array; position?: Float32Array; normal?: Float32Array; color?: Float32Array; at?: readonly number[] }
+interface Written { matrices?: Float32Array; colors?: Float32Array; position?: Float32Array; normal?: Float32Array; color?: Float32Array; at?: readonly number[]; fade?: number }
 
 /** What reaches the screen of a water colour: the lit, tone-mapped fans and drops of the clip against their style colour. */
 const LIT = 0.42;
+/** Unlit colours reach the screen at this share (measured on the mist). */
+const UNLIT = 0.78;
+const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, mix = (a: number, b: number, t: number): number => a + (b - a) * t;
+/** The fragment shader of waterFan.ts: brightness and cover at (x, y) in -1..1 of a streak. */
+export function streakAt(seed: number, row: number, rows: number, x: number, y: number, height: number, fade: number): readonly [number, number] {
+  const high = 1 - row / (rows - 1), torn = noise(x * 2.6 + seed * 7.3, y * 1.1 + row * 3.7);
+  const film = (1 - smooth(0.1, 1, Math.hypot(x, y))) * smooth(0.1, 0.8, torn) * mix(FAN.foot, FAN.rim, high);
+  let drops = 0;
+  for (let i = 0; i < 3; i++) {
+    const kx = seed + i * 17.3, ky = row + i * 5.1, size = mix(0.07, 0.2, hash(kx + 11.9, ky + 11.9));
+    drops = Math.max(drops, 1 - smooth(size * 0.4, size, Math.hypot(x - (hash(kx, ky) * 1.4 - 0.7), (y - (hash(kx + 31.7, ky + 31.7) * 1.4 - 0.7)) * 1.4)));
+  }
+  return [0.86 + 0.14 * torn, Math.max(film, drops * FAN.drops * smooth(0.1, 0.7, high)) * smooth(0, 0.2, height) * fade];
+}
 export type SprayLook = Omit<RoadSprayOptions, "id" | "tier" | "vehicles" | "inPuddle" | "mist">;
 export interface SprayFilm { readonly violations: readonly string[]; readonly area: number; readonly splashes: readonly number[]; /** Mean share of the frame that a splash changes clearly, over its first 0.5 s. */ readonly seen: number }
 
@@ -24,9 +40,9 @@ export interface SprayFilm { readonly violations: readonly string[]; readonly ar
 /** Road users for the traffic's own spray, one list per frame (the sim's `users`). */
 export type Traffic = readonly (readonly { readonly laneX: number; readonly z: number; readonly direction: number; readonly speed: number; readonly width: number; readonly length: number }[])[];
 
-export async function sprayFilm(spots: readonly Spot[], look: SprayLook, o: { readonly bright?: number; readonly from?: number; readonly splash?: boolean; readonly traffic?: Traffic; readonly each?: (bytes: Uint8Array, t: number) => void } = {}): Promise<SprayFilm> {
+export async function sprayFilm(spots: readonly Spot[], look: SprayLook, o: { readonly bright?: number; readonly from?: number; readonly splash?: boolean; /** Leaves out drops and foam. */ readonly fansOnly?: boolean; readonly traffic?: Traffic; readonly each?: (bytes: Uint8Array, t: number) => void } = {}): Promise<SprayFilm> {
   const spray = createRoadSpray({ id: "film", tier: "full", vehicles: 1 + (o.traffic?.[0]?.length ?? 0), inPuddle, mist: [0.46, 0.45, 0.47], ...look }), written = new Map<string, Written>(), slot = (id: string): Written => { let w = written.get(id); if (!w) written.set(id, w = {}); return w; };
-  const nodes = { get: (id: string) => ({ setVisible() {}, setPosition: (...at: number[]) => { slot(id).at = at; }, setInstanceMatrices: (m: Float32Array, _n: number, c?: Float32Array) => { const w = slot(id); w.matrices = m; w.colors = c; }, updateAttribute: (name: "position" | "normal" | "color", u: { array: Float32Array }) => { slot(id)[name] = u.array; } }) } as never;
+  const nodes = { get: (id: string) => ({ setVisible() {}, setUniform: (name: string, value: number) => { if (name === "fanFade") slot(id).fade = value; }, setPosition: (...at: number[]) => { slot(id).at = at; }, setInstanceMatrices: (m: Float32Array, _n: number, c?: Float32Array) => { const w = slot(id); w.matrices = m; w.colors = c; }, updateAttribute: (name: "position" | "normal" | "color", u: { array: Float32Array }) => { slot(id)[name] = u.array; } }) } as never;
   const scanner = new FilmScanner(W, H, 60), bytes = new Uint8Array(W * H * 3), picture = new Float32Array(W * H * 3), times: number[] = [];
   let changed = 0, counted = 0;
   for (const [n, s] of spots.entries()) {
@@ -66,7 +82,25 @@ export async function sprayFilm(spots: readonly Spot[], look: SprayLook, o: { re
     };
     const bare = picture.slice(), mist = written.get("film-mist");
     if (o.splash !== false) for (const [id, w] of written) {
-      if (id === "film-mist" || id.endsWith("rings")) continue;
+      if (id === "film-mist" || id.endsWith("rings") || (o.fansOnly && !id.includes("sheet"))) continue;
+      if (id.includes("sheet") && w.fade !== undefined && w.position && w.normal) {
+        if (!w.at || w.at[1]! < -100 || w.fade < 0.01) continue;
+        const [ax, ay, az] = w.at as [number, number, number], P = w.position, N = w.normal, rows = 6, index = Number(id.slice(id.lastIndexOf("-") + 1)), tint = fanTint([0.46 * UNLIT, 0.45 * UNLIT, 0.47 * UNLIT]);
+        for (let i = 0; i * 12 < P.length; i++) {
+          const o = i * 12, y = P[o + 1]!, [u, v, d] = project(P[o]! + ax, y + ay, P[o + 2]! + az);
+          if (d < 1.2) continue;
+          // the axis on screen, in metres; the quad's other axis stands square to it
+          const [u2, v2] = project(P[o]! + ax + N[o]! * 0.2, y + ay + N[o + 1]! * 0.2, P[o + 2]! + az + N[o + 2]! * 0.2), metre = H / 2 / d / tan, sx = (u2 - u) / metre / 0.2, sy = (v2 - v) / metre / 0.2, sl = Math.hypot(sx, sy) || 1, ux = sx / sl, uy = sy / sl, long = Math.max(sl, FAN.width), reach = Math.hypot(long, FAN.width) * metre;
+          const near = smooth(1.2, 3, d);
+          for (let q = Math.max(0, Math.floor(v - reach)); q < Math.min(H, v + reach); q++) for (let p = Math.max(0, Math.floor(u - reach)); p < Math.min(W, u + reach); p++) {
+            const mx = (p + 0.5 - u) / metre, my = (q + 0.5 - v) / metre, y1 = (mx * ux + my * uy) / long, x1 = (mx * uy - my * ux) / FAN.width;
+            if (Math.abs(x1) > 1 || Math.abs(y1) > 1) continue;
+            const [tone, cover] = streakAt(Math.floor(i / rows) + index * 40, i % rows, rows, x1, y1, y - my, w.fade * near);
+            if (cover > 0.004) blend(q * W + p, tint.map((k) => k * tone), cover);
+          }
+        }
+        continue;
+      }
       if (w.position && w.color && w.at && w.at[1]! > -100) {
         const rows = 6, P = w.position, C = w.color, columns = P.length / 3 / rows - 1, [ax, ay, az] = w.at as [number, number, number];
         for (let c = 0; c < columns; c++) for (let r = 0; r + 1 < rows; r++) {
@@ -100,7 +134,7 @@ export async function sprayFilm(spots: readonly Spot[], look: SprayLook, o: { re
   }
   const from = o.from ?? 0, spans = scanner.finish("spray").flash.spans;
   return {
-    violations: spans.filter((v) => v.violation).map((v) => `${(from + v.startFrame / 60).toFixed(1)}-${(from + v.endFrame / 60).toFixed(1)} s, ${v.peakFlashesPerSecond}/s, area ${v.peakAreaFraction.toFixed(2)}, box ${Object.values(v.box).map((q) => q * 4).join(",")}`),
+    violations: spans.filter((v) => v.violation).map((v) => `${(from + v.startFrame / 60).toFixed(1)}-${(from + v.endFrame / 60).toFixed(1)} s, ${v.peakFlashesPerSecond}/s, area ${v.peakAreaFraction.toFixed(2)}, box ${Object.values(v.box).map((q) => (q * 640) / W).join(",")}`),
     area: Math.max(0, ...spans.map((v) => v.peakAreaFraction)), splashes: times, seen: counted ? changed / counted / (W * H) : 0
   };
 }

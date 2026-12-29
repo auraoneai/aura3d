@@ -9,14 +9,14 @@ import { SKY_LOOKS } from "../../../apps/showcase-teleoperator/src/look";
 import { puddleDistance } from "../../../apps/showcase-teleoperator/src/puddles";
 import { INTERSECTION_STRIDE_Z, SCENE_CAM_FOV_DEG, SCENE_CAM_POS, SCENE_CAM_TARGET, viewX } from "../../../apps/showcase-teleoperator/src/rules";
 import { NO_INPUT, ROAD_USER_COUNT, createSim, roadUserFootprints } from "../../../apps/showcase-teleoperator/src/sim";
-import { mirroredStreet } from "../../../apps/showcase-teleoperator/src/standingWater";
+import { ONCOMING_WATER, mirroredStreet } from "../../../apps/showcase-teleoperator/src/standingWater";
 
 type Rgb = [number, number, number];
 const fract = (v: number): number => v - Math.floor(v), mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 const smooth = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const encode = (v: number): number => Math.round(255 * Math.min(1, v <= 0.0031308 ? Math.max(0, v) * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055));
-const hash = (x: number, y: number): number => { let a = fract(x * 0.1031), b = fract(y * 0.1031), c = a; const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33); a += d; b += d; c += d; return fract((a + b) * c); };
-const noise = (x: number, y: number): number => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return mix(mix(hash(i, j), hash(i + 1, j), u), mix(hash(i, j + 1), hash(i + 1, j + 1), u), v); };
+export const hash = (x: number, y: number): number => { let a = fract(x * 0.1031), b = fract(y * 0.1031), c = a; const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33); a += d; b += d; c += d; return fract((a + b) * c); };
+export const noise = (x: number, y: number): number => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return mix(mix(hash(i, j), hash(i + 1, j), u), mix(hash(i, j + 1), hash(i + 1, j + 1), u), v); };
 
 export interface Spot { readonly t: number; readonly x: number; readonly z: number; readonly speed: number }
 export function drive(seconds: number, traffic?: { laneX: number; z: number; direction: number; speed: number; width: number; length: number }[][]): readonly Spot[] {
@@ -45,10 +45,11 @@ export function waterAt(sky: "golden" | "night", px: number, pz: number, view: R
     const across = Math.hypot(tx - rx * along, tz - rz * along) / (0.3 + 0.022 * along), high = (6.25 - ry * along) / (2 + 0.14 * along);
     if (along > 0.1) glow += Math.exp(-across * across - high * high);
   }
+  const kept = px <= 0 ? mix(ONCOMING_WATER.keep, 1, smooth(ONCOMING_WATER.near, ONCOMING_WATER.far, away)) : 1;
   const fresnel = (1 - Math.min(1, Math.max(0, nv))) ** 5;
   const c = [0, 1, 2].map((k) => {
     const seen = mix(mix(mix(m.horizon[k]!, m.middle[k]!, smooth(0.06, 0.42, up)), m.top[k]!, smooth(0.38, 0.9, up)), m.front[k]! * front, house);
-    return mix([0.012, 0.014, 0.018][k]!, seen * (0.6 + 0.35 * fresnel) + m.lamp[k]! * Math.min(glow, 1) * 0.9 + [0.006, 0.008, 0.01][k]!, water);
+    return mix([0.012, 0.014, 0.018][k]!, kept * (seen * (0.6 + 0.35 * fresnel) + m.lamp[k]! * Math.min(glow, 1) * 0.9 + [0.006, 0.008, 0.01][k]!), water);
   }) as Rgb;
   return [...c, mix(0.5 * damp, 0.95 * shown, water)];
 }

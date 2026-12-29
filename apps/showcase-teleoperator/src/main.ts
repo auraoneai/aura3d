@@ -779,7 +779,7 @@ async function bootGridDispatch(): Promise<void> {
     activeTier1 = nextTier1;
     auraApp.setScene(buildGridDispatchScene(next, { motionOk: motionOk(), activeCar: S.car, deferTier1Out: nextTier1 }).addMany([...roadSpray.nodes]));
     roadSpray.clear();
-    auraApp.nodes.get("grid-spray-mist")?.setUniform?.("puffTint", [...mistFor(next)]);
+    roadSpray.setMist(auraApp.nodes, mistFor(next));
     syncSodiumFlare(next);
     applySkyOutput();
     N = bindNodes(auraApp, next);

@@ -40,7 +40,7 @@ export const inPuddle = (x: number, z: number): boolean => puddleDistance(x, z) 
  * dark road past the camera in under a second, which flashed on WebGPU (WCAG 2.3.1; sprayFilm.ts rebuilds that clip). The mist
  * follows the car a little as well (`drag`), for the same reason.
  */
-export const GRID_SPRAY = { mistSize: 1.5, mistDensity: 1.3, drag: 0.25, splashSize: 1.7, puddleMist: 2.5, rearm: 0.5, splashCarry: 0.95, style: { sheetAlpha: 0.8, dropSize: [0.05, 0.14] } } as const;
+export const GRID_SPRAY = { mistSize: 1.5, mistDensity: 1.3, drag: 0.25, splashSize: 1.7, puddleMist: 2.5, rearm: 0.5, splashCarry: 0.95, thinFan: true, style: { sheetAlpha: 0.8, dropSize: [0.05, 0.14] } } as const;
 
 export const PUDDLE_GLSL = /* glsl */ `
 float sfPuddleDistance(vec2 p) {

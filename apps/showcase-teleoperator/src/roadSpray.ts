@@ -9,6 +9,7 @@
 import { geometry, material, type AuraApp, type AuraNodeBuilder, type AuraSceneNode } from "@aura3d/engine";
 import { seededRandom } from "@aura3d/engine/procedural";
 import { PuffPool, puffGeometry, puffSpec } from "../../../examples/shared/ground-fx";
+import { createWaterFan, fanTint, type WaterFan } from "./waterFan";
 import { createSplashRuntime, WATER_STYLE, type SplashBudget, type SplashStyle, type SplashTier } from "../../../examples/shared/liquid-splash";
 
 type Nodes = Pick<AuraApp["nodes"], "get">;
@@ -52,6 +53,8 @@ export interface RoadSprayOptions {
   readonly puddleMist?: number;
   /** Share of the vehicle's speed a splash keeps. Default 0.3. More keeps it beside the car instead of sweeping past the camera. */
   readonly splashCarry?: number;
+  /** Draws the water fan as soft, see-through streaks and drops (waterFan.ts) instead of the splash system's lit sheet. Default false. */
+  readonly thinFan?: boolean;
   readonly style?: Partial<SplashStyle>;
   readonly seed?: number;
 }
@@ -68,15 +71,20 @@ export interface RoadSpray {
   vehicle(slot: number, dt: number, x: number, z: number, fx: number, fz: number, speed: number, width: number, length: number, amount?: number): void;
   /** Moves everything on and writes it. The offset maps world metres to the drawn scene (a game that scrolls the street). */
   frame(nodes: Nodes, dt: number, offsetX?: number, offsetY?: number, offsetZ?: number): void;
+  /** Another light: the colour of the mist, and of a thin fan with it. */
+  setMist(nodes: Nodes, mist: readonly [number, number, number]): void;
   clear(): void;
 }
 
 export function createRoadSpray(options: RoadSprayOptions): RoadSpray {
-  const { id, tier, vehicles, inPuddle, mistSize = 1, mistDensity = 1, splashSize = 1, puddleMist = 1, splashCarry = SPLASH_CARRY } = options, budget = SPRAY_BUDGETS[tier];
+  const { id, tier, vehicles, inPuddle, mistSize = 1, mistDensity = 1, splashSize = 1, puddleMist = 1, splashCarry = SPLASH_CARRY, thinFan = false } = options, budget = SPRAY_BUDGETS[tier];
   const splash = createSplashRuntime({ id: `${id}-splash`, tier, budget: budget.splash, style: { ...WATER_STYLE, sheetAlpha: 0.6, dropSize: [0.03, 0.085], ...options.style } });
   const puffs = new PuffPool(budget.puffs, 1.4, 2.1);
   const puffId = `${id}-mist`;
-  const nodes = [...splash.nodes];
+  const { columns, rows, sheets: fanCount } = splash.field.budget, sheetAlpha = splash.field.style.sheetAlpha;
+  const fans = new Map<string, WaterFan>();
+  if (thinFan) for (let k = 0; k < fanCount; k++) fans.set(`${id}-splash-sheet-${k}`, createWaterFan(`${id}-splash-sheet-${k}`, k, columns, rows, options.mist));
+  const nodes = splash.nodes.map((node, i) => fans.get(splash.ids[i]!)?.node ?? node);
   if (budget.puffs > 0) nodes.push(geometry.custom(puffGeometry(puffs), { name: puffId, material: material.custom(puffSpec(options.mist)), castShadow: false, receiveShadow: false, frustumCulled: false }).runtime({ id: puffId, mutable: true }));
 
   let random = seededRandom(options.seed ?? 20261229);
@@ -106,7 +114,20 @@ export function createRoadSpray(options: RoadSprayOptions): RoadSpray {
             for (let o = 12; o < scratch.length; o += 16) for (let a = 0; a < 3; a++) scratch[o + a] = scratch[o + a]! + offset[a]!;
             return handle.setInstanceMatrices(scratch, count, colors);
           },
-          updateAttribute: (name: string, update: never) => handle.updateAttribute?.(name, update)
+          updateAttribute: (name: string, update: { readonly array: Float32Array }) => {
+            const fan = fans.get(nodeId);
+            if (!fan) return handle.updateAttribute?.(name, update as never);
+            if (name === "position") {
+              fan.follow(update.array);
+              handle.updateAttribute?.("position", { array: fan.centres, skipBoundsRefresh: true });
+              return handle.updateAttribute?.("normal", { array: fan.axes, skipBoundsRefresh: true });
+            }
+            if (name !== "color") return undefined;
+            // Only the fade of the whole sheet: row by row it also switches off what has landed, which the shader does softly.
+            let fade = 0;
+            for (let v = 0; v * 4 < update.array.length; v++) { const up = 1 - (v % rows) / (rows - 1); fade = Math.max(fade, update.array[v * 4 + 3]! / (sheetAlpha * (0.5 + 0.5 * up * up))); }
+            return handle.setUniform?.("fanFade", Math.min(1, fade));
+          }
         } as unknown as Handle;
         views.set(handle, view);
       }
@@ -188,6 +209,10 @@ export function createRoadSpray(options: RoadSprayOptions): RoadSpray {
         node.updateAttribute?.("normal", { array: puffs.normals, skipBoundsRefresh: true });
       }
       if (puffs.active !== mistVisible) node.setVisible(mistVisible = puffs.active);
+    },
+    setMist(target, mist) {
+      target.get(puffId)?.setUniform?.("puffTint", [...mist]);
+      for (const fan of fans.keys()) target.get(fan)?.setUniform?.("fanColor", fanTint(mist));
     },
     clear() {
       splash.field.clear();

@@ -7,7 +7,7 @@ import { sprayFilm, type SprayLook } from "./sprayFilm";
 /** sprayFilm.ts rebuilds the WebGPU clip in which a splash flashed: area 0.25, the limit, at 11.0 s of clip 0. */
 describe("Grid Dispatch tyre spray at dusk (WCAG 2.3.1)", () => {
   const traffic: Parameters<typeof drive>[1] = [], spots = drive(32, traffic);
-  const before = { ...GRID_SPRAY, splashCarry: 0.3, drag: 0, mistDensity: 1.6 } as SprayLook;
+  const before = { ...GRID_SPRAY, splashCarry: 0.3, drag: 0, mistDensity: 1.6, thinFan: false } as SprayLook;
 
   it("the splashes left behind flashed; riding with the car they pass with a clear margin, traffic included", async () => {
     const old = await sprayFilm(spots, before);
@@ -37,7 +37,7 @@ describe("Grid Dispatch tyre spray at dusk (WCAG 2.3.1)", () => {
       }
       return { long, behind };
     };
-    const old = reach(before), now = reach(GRID_SPRAY as SprayLook);
+    const old = reach(before), now = reach({ ...GRID_SPRAY, thinFan: false } as SprayLook); // the same moving sheet carries the streaks
     expect(old.long).toBeGreaterThan(0.5);
     expect(now.long).toBeLessThan(old.long * 1.05);
     expect(now.behind).toBeLessThan(old.behind - 2);
