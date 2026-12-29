@@ -133,7 +133,7 @@ describe("Ion Circuit gantry frames", () => {
     }
     if (process.env.WRECK_TRACE) console.log("lowest steel over a road", lowest.toFixed(2), "highest flight", FLIGHT_BAND.high);
     expect(lowest).toBeGreaterThan(FLIGHT_BAND.high + 2);
-    const ix = frames.indices!, n = frames.normals!;
+    const ix = frames.indices!, n = frames.normals! as readonly number[];
     for (let t = 0; t < ix.length; t += 3) {
       const [a, b, c] = [ix[t]! * 3, ix[t + 1]! * 3, ix[t + 2]! * 3];
       const u = [0, 1, 2].map((k) => p[b + k]! - p[a + k]!), v = [0, 1, 2].map((k) => p[c + k]! - p[a + k]!);
