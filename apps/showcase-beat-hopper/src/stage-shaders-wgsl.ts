@@ -268,7 +268,10 @@ export const DECK_FRAGMENT_WGSL = wgslStage([SSR, WGSL_POW, HAZE, CYBER_LUT_WGSL
   let laneLocalX = abs(vWorld.x - laneIdx * 2.0);
   let inLaneWell = (1.0 - smoothstep(0.72, 0.84, laneLocalX)) * step(abs(vWorld.x), 3.05) * topMask;
   let eqSeg = fract(scrollZ * 1.25);
-  let eqCell = smoothstep(0.12, 0.20, eqSeg) * (1.0 - smoothstep(0.82, 0.90, eqSeg));
+  let eqBars = smoothstep(0.12, 0.20, eqSeg) * (1.0 - smoothstep(0.82, 0.90, eqSeg));
+  /* The bars pass the player 20 to 30 times a second, so near the camera they fade towards their average brightness: at
+     full contrast they are a flashing hazard (WCAG 2.3.1). Far bars keep their contrast. */
+  let eqCell = mix(eqBars, 0.70, 0.85 * smoothstep(-36.0, -12.0, vWorld.z));
   let laneBand = select(select(aura.u_uFftBands.y, aura.u_uFftBands.z, laneIdx > 0.5), aura.u_uFftBands.x, laneIdx < -0.5);
   let eqWave = 0.5 + 0.5 * sin(scrollZ * 0.26 + aura.u_uBeatPhase * 3.14159265 + laneIdx * 1.65);
   let eqAmp = clamp(0.26 + 0.36 * eqWave + 0.56 * laneBand + 0.28 * aura.u_uPulse, 0.0, 1.32);

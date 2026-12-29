@@ -284,6 +284,9 @@ void main() {
   float inLaneWell = (1.0 - smoothstep(0.72, 0.84, laneLocalX)) * step(abs(vWorld.x), 3.05) * topMask;
   float eqSeg = fract(scrollZ * 1.25);
   float eqCell = smoothstep(0.12, 0.20, eqSeg) * (1.0 - smoothstep(0.82, 0.90, eqSeg));
+  /* The bars pass the player 20 to 30 times a second, so near the camera they fade towards their average brightness: at
+     full contrast they are a flashing hazard (WCAG 2.3.1). Far bars keep their contrast. */
+  eqCell = mix(eqCell, 0.70, 0.85 * smoothstep(-36.0, -12.0, vWorld.z));
   float laneBand = laneIdx < -0.5 ? uFftBands.x : (laneIdx > 0.5 ? uFftBands.z : uFftBands.y);
   float eqWave = 0.5 + 0.5 * sin(scrollZ * 0.26 + uBeatPhase * 3.14159265 + laneIdx * 1.65);
   float eqAmp = clamp(0.26 + 0.36 * eqWave + 0.56 * laneBand + 0.28 * uPulse, 0.0, 1.32);
