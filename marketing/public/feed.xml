@@ -11,6 +11,27 @@
     <uri>https://auraone.ai</uri>
   </author>
   <entry>
+    <title>Lamplight Line | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/lamplight-line/</id>
+    <link href="https://auraone.ai/aura3d/games/lamplight-line/" rel="alternate" type="text/html" />
+    <updated>2026-12-28T00:00:00Z</updated>
+    <summary>Drive a tram through a changing day, picking up passengers and bringing them home. A free racing and driving browser game built with Aura3D.</summary>
+  </entry>
+  <entry>
+    <title>Saltwind Highway | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/saltwind-highway/</id>
+    <link href="https://auraone.ai/aura3d/games/saltwind-highway/" rel="alternate" type="text/html" />
+    <updated>2026-12-28T00:00:00Z</updated>
+    <summary>Follow a coastal highway over jumps, around traffic and through relay gates. A racing and driving game built with Aura3D: play free and read how it works.</summary>
+  </entry>
+  <entry>
+    <title>Aura Slam 3D | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/top-tennis/</id>
+    <link href="https://auraone.ai/aura3d/games/top-tennis/" rel="alternate" type="text/html" />
+    <updated>2026-12-28T00:00:00Z</updated>
+    <summary>Serve on grass, rally on clay, then take your game to the Moon. A free sports browser game built with Aura3D: play it, then read how it works.</summary>
+  </entry>
+  <entry>
     <title>Aura3D developer documentation and guides</title>
     <id>https://auraone.ai/aura3d/docs/</id>
     <link href="https://auraone.ai/aura3d/docs/" rel="alternate" type="text/html" />
@@ -144,13 +165,6 @@
     <summary>Step into a best-of-three arena fight. Read the guard, close the gap and spend your meter at the right moment. A free browser game built with Aura3D.</summary>
   </entry>
   <entry>
-    <title>Lamplight Line | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/lamplight-line/</id>
-    <link href="https://auraone.ai/aura3d/games/lamplight-line/" rel="alternate" type="text/html" />
-    <updated>2026-12-27T00:00:00Z</updated>
-    <summary>Drive a tram through a changing day, picking up passengers and bringing them home. A free racing and driving browser game built with Aura3D.</summary>
-  </entry>
-  <entry>
     <title>Number Surge | Making the Aura3D game</title>
     <id>https://auraone.ai/aura3d/games/number-surge/</id>
     <link href="https://auraone.ai/aura3d/games/number-surge/" rel="alternate" type="text/html" />
@@ -191,13 +205,6 @@
     <link href="https://auraone.ai/aura3d/games/roadster-rush/" rel="alternate" type="text/html" />
     <updated>2026-12-27T00:00:00Z</updated>
     <summary>Thread sunset traffic, hit a ramp and take the race above the freeway. A racing and driving game built with Aura3D: play free and read how it works.</summary>
-  </entry>
-  <entry>
-    <title>Saltwind Highway | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/saltwind-highway/</id>
-    <link href="https://auraone.ai/aura3d/games/saltwind-highway/" rel="alternate" type="text/html" />
-    <updated>2026-12-27T00:00:00Z</updated>
-    <summary>Follow a coastal highway over jumps, around traffic and through relay gates. A racing and driving game built with Aura3D: play free and read how it works.</summary>
   </entry>
   <entry>
     <title>Serpentine Sky Run | Making the Aura3D game</title>
@@ -261,13 +268,6 @@
     <link href="https://auraone.ai/aura3d/games/tidebound/" rel="alternate" type="text/html" />
     <updated>2026-12-27T00:00:00Z</updated>
     <summary>Board the skiff, find the lagoon, and hold through the nibble to land your first echo. A free arcade and exploration browser game built with Aura3D.</summary>
-  </entry>
-  <entry>
-    <title>Aura Slam 3D | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/top-tennis/</id>
-    <link href="https://auraone.ai/aura3d/games/top-tennis/" rel="alternate" type="text/html" />
-    <updated>2026-12-27T00:00:00Z</updated>
-    <summary>Serve on grass, rally on clay, then take your game to the Moon. A free sports browser game built with Aura3D: play it, then read how it works.</summary>
   </entry>
   <entry>
     <title>Vault Breakers | Making the Aura3D game</title>

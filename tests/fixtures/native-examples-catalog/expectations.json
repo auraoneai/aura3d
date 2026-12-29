@@ -2703,7 +2703,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-cross-hop/src/game/core.ts",
-          "sha256": "192943da4288d02a3d99b376d2a3c2adc390d52e52731c8936192743ad7c41dd"
+          "sha256": "31162e6bffa34ce61459f55a62171f6edde5e9103f4d4cedec6a4c7069323631"
         },
         {
           "path": "apps/showcase-cross-hop/src/game/world.ts",
@@ -2821,7 +2821,7 @@
         },
         {
           "path": "apps/showcase-pips-big-leap/src/game/world.ts",
-          "sha256": "bca722b142825d59c581c2e416fcab6e9d6e587bed709f8cafaeee85acee6bdd"
+          "sha256": "04701e875a7cec9b04a05d491aa68c72c4ed1364bae2455343d67768f0abf40b"
         },
         {
           "path": "apps/showcase-pips-big-leap/src/game/diorama.ts",
@@ -2899,7 +2899,7 @@
       },
       "source": {
         "path": "apps/showcase-slingshot-siege/src/main.ts",
-        "sha256": "b983d545939661e12c3eb2e4d4795c415b675b909bff99921de47092f90ecc94"
+        "sha256": "3900166aa07cc9cd813e05217e854f9381505403b99e7ca5535a1fbe4cef75b3"
       },
       "sourceDependencies": [
         {
@@ -2920,7 +2920,7 @@
         },
         {
           "path": "apps/showcase-slingshot-siege/src/game/stage.ts",
-          "sha256": "71349f1ff678eae67202058da3e52af604391d300bb2c7b20909530de75cdbbb"
+          "sha256": "1df1789999d831853342126c463779be89557ce9aaebfee389ac76772ad5f02d"
         },
         {
           "path": "apps/showcase-slingshot-siege/src/game/look.ts",
@@ -3089,7 +3089,7 @@
       },
       "source": {
         "path": "apps/showcase-bunker-zero/src/main.ts",
-        "sha256": "2f283f37c9062cd499c08d9efbb155e38141938f948604a748493914c2b6c6f4"
+        "sha256": "1307565a7e3464573a759ba4a28324c4c35fa8e4897911e93f387225576bdc5a"
       },
       "sourceDependencies": [
         {
@@ -3189,7 +3189,7 @@
       },
       "source": {
         "path": "apps/showcase-aura-links-3d/src/main.ts",
-        "sha256": "81521fbac4b4a9a65d6fbf2f851e8193f57b0ab1f4d33b381040af99101142b4"
+        "sha256": "810498c54f0554a0e93683e602c7a81b8be2d40341010d4f9c876fb4531c45af"
       },
       "sourceDependencies": [
         {
@@ -3436,7 +3436,7 @@
         },
         {
           "path": "apps/showcase-iron-crown/src/game/stages.ts",
-          "sha256": "0627b9aef65db870ec7dd858bb66def47c40e2dc1e6e9f6f5460e1d64c31979f"
+          "sha256": "802b75bc03df68e4cd71db4be5fb4d647f28b07f8470d6049943bab02411ae26"
         },
         {
           "path": "apps/showcase-iron-crown/src/game/look.ts",
@@ -4084,7 +4084,7 @@
         },
         {
           "path": "examples/last-train-port/world.ts",
-          "sha256": "9abaefd557d87ce2991797ded59567486d3c46e22c5a2f1d1bccf7d082589c1d"
+          "sha256": "e47417753dc66920f38e46998156d53f0ceed908555dca101e200454c8dc928b"
         },
         {
           "path": "examples/last-train-port/sim.ts",
@@ -4184,7 +4184,7 @@
         },
         {
           "path": "examples/last-train-port/world.ts",
-          "sha256": "9abaefd557d87ce2991797ded59567486d3c46e22c5a2f1d1bccf7d082589c1d"
+          "sha256": "e47417753dc66920f38e46998156d53f0ceed908555dca101e200454c8dc928b"
         },
         {
           "path": "examples/last-train-port/sim.ts",
@@ -4749,7 +4749,7 @@
       "sourceDependencies": [
         {
           "path": "examples/roadster-hours-port/world.ts",
-          "sha256": "d8ea00850318e31b4a44ef6c624cb6cf3b84e593517cdbea85c38a610200eac7"
+          "sha256": "9b19b8e5d12dc3541801315272ca0bd4146d5b1a5139170a9da95e3320d11be5"
         },
         {
           "path": "examples/roadster-hours-port/camera.ts",
@@ -4873,7 +4873,7 @@
         },
         {
           "path": "examples/roadster-hours-port/world.ts",
-          "sha256": "d8ea00850318e31b4a44ef6c624cb6cf3b84e593517cdbea85c38a610200eac7"
+          "sha256": "9b19b8e5d12dc3541801315272ca0bd4146d5b1a5139170a9da95e3320d11be5"
         },
         {
           "path": "examples/roadster-hours-port/camera.ts",
@@ -4985,7 +4985,7 @@
       "sourceDependencies": [
         {
           "path": "examples/silt-and-signal-port/world.ts",
-          "sha256": "bb7f8a6f0e23e3cb54eea717cf9d124eb66343c3cc7a830769a759de454a80e1"
+          "sha256": "07f65b61b60260a5465ccd805fa4d2016c6a8dfbe915579262367e569f8b47dc"
         },
         {
           "path": "examples/silt-and-signal-port/camera.ts",
@@ -5084,7 +5084,7 @@
         },
         {
           "path": "examples/silt-and-signal-port/world.ts",
-          "sha256": "bb7f8a6f0e23e3cb54eea717cf9d124eb66343c3cc7a830769a759de454a80e1"
+          "sha256": "07f65b61b60260a5465ccd805fa4d2016c6a8dfbe915579262367e569f8b47dc"
         },
         {
           "path": "examples/silt-and-signal-port/camera.ts",
@@ -6134,7 +6134,7 @@
       },
       "source": {
         "path": "apps/showcase-aura-diamond-3d/src/main.ts",
-        "sha256": "ac62a5c91bb60c87209cc8480c0767b7fffe2de4aa9df1c5707760a34825a233"
+        "sha256": "2e689a60ae4827522852c9d1529a11e52542e260a535e4c77db814da36dae5a9"
       },
       "sourceDependencies": [
         {
@@ -7098,7 +7098,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-tidebound/src/game/art.ts",
-          "sha256": "df4dfc343d1b922f628952462d8e846b59d7a4d3b17f88842688339fffbe62f3"
+          "sha256": "61c50d0204f76e75e88e5fe15014b2a0a0a5aea725196386c81df38cf010d71c"
         },
         {
           "path": "apps/showcase-tidebound/src/game/contract.ts",
