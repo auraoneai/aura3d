@@ -213,7 +213,7 @@
       },
       {
         "node": "td skyline 0 seams",
-        "emissiveIntensity": 3.2,
+        "emissiveIntensity": 1.5,
         "practical": true
       },
       {
@@ -226,7 +226,7 @@
       },
       {
         "node": "td skyline 1 seams",
-        "emissiveIntensity": 2.6,
+        "emissiveIntensity": 1.25,
         "practical": true
       },
       {
@@ -239,7 +239,7 @@
       },
       {
         "node": "td skyline 2 seams",
-        "emissiveIntensity": 2,
+        "emissiveIntensity": 1,
         "practical": true
       },
       {
@@ -352,7 +352,7 @@
       {
         "name": "td batched holo frame",
         "node": "batch-heatsinkHoloBillboard",
-        "emissiveIntensity": 3.19,
+        "emissiveIntensity": 1.3,
         "practical": true
       },
       {
@@ -485,9 +485,9 @@
         "practical": false
       },
       {
-        "name": "td cryo coolant core",
+        "name": "td shock ring",
         "node": "player-shockwave-ring",
-        "emissiveIntensity": 3.74,
+        "emissiveIntensity": 1.1,
         "practical": true
       },
       {

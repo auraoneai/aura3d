@@ -293,6 +293,8 @@ export const LAVA_POOL_SCALE: readonly [number, number, number] = [
   LAVA_POOL.size[1] / GUTTER.size[1],
   LAVA_POOL.size[2] / GUTTER.size[2]
 ];
+/** Largest scale of the shockwave ring (base radius 1.1 m): it stays well ahead of the camera, 8.2 m behind the drone. */
+export const SHOCK_RING_SCALE = 4.4;
 /** Wall chevron emissive intensity, before the HS-15 heat gain. */
 export const CHEVRON_INTENSITY = 1.75;
 
@@ -397,6 +399,9 @@ export function circuitSkyDome(look: CircuitLook): AuraNodeBuilder<AuraSceneNode
 /** Texture repeats across one road tile (22.4 x 13.1 m): about 5.6 m of asphalt per repeat. */
 export const ROAD_TEXTURE_REPEAT: readonly [number, number] = [4, 2.4];
 
+/** Share of the wet deck's highlight that is drawn: the low key light ahead makes one large bright sheen on it. */
+export const ROAD_SPECULAR = 0.45;
+
 /** HS-07 road deck: the asphalt set at the circuit's effective roughness (the factor scales the map's 0.745 mean). */
 export function roadMaterial(look: CircuitLook, tint: string): AuraMaterialSpec {
   const repeat = { scale: ROAD_TEXTURE_REPEAT };
@@ -409,6 +414,7 @@ export function roadMaterial(look: CircuitLook, tint: string): AuraMaterialSpec 
     normalScale: 0.85,
     roughnessMap: textures.heatsinkAsphaltRoughness,
     envMapIntensity: 1.35,
+    specularIntensity: ROAD_SPECULAR,
     texTransforms: { baseColor: repeat, normal: repeat, metallicRoughness: repeat }
   });
 }
@@ -585,10 +591,13 @@ export function buildThermalDriftScene(options: SceneOptions) {
 
   // Road, lanes, brushed-metal barriers, anodized heatsink fins, thermal vents, chevrons, molten gutters, drone plumes & rotors.
   const unshadowed = { castShadow: false, frustumCulled: false } as const;
+  // The arches, tunnels and gantry pass 4 to 7 times a second, and their shadows switched the bright sheen of the wet deck off
+  // and on (WCAG 2.3.1). The deck takes no sun shadow; the drones stand on their contact discs.
+  const steady = { ...unshadowed, receiveShadow: false } as const;
   s.addMany([
-    instances.box({ name: IDS.deckEven, size: [22.4, 0.36, ROAD_TILE_LENGTH], material: roadMaterial(look, look.road.color), transforms: along(INSTANCE_COUNTS.deckEven, 0, -0.18, ROAD_TILE_SPACING * 2), ...unshadowed })
+    instances.box({ name: IDS.deckEven, size: [22.4, 0.36, ROAD_TILE_LENGTH], material: roadMaterial(look, look.road.color), transforms: along(INSTANCE_COUNTS.deckEven, 0, -0.18, ROAD_TILE_SPACING * 2), ...steady })
       .runtime(game.runtimeNode(IDS.deckEven)),
-    instances.box({ name: IDS.deckOdd, size: [22.4, 0.36, ROAD_TILE_LENGTH], material: roadMaterial(look, look.road.colorAlt), transforms: along(INSTANCE_COUNTS.deckOdd, 0, -0.186, ROAD_TILE_SPACING * 2), ...unshadowed })
+    instances.box({ name: IDS.deckOdd, size: [22.4, 0.36, ROAD_TILE_LENGTH], material: roadMaterial(look, look.road.colorAlt), transforms: along(INSTANCE_COUNTS.deckOdd, 0, -0.186, ROAD_TILE_SPACING * 2), ...steady })
       .runtime(game.runtimeNode(IDS.deckOdd)),
     instances.box({ name: IDS.spineA, size: [0.42, 0.05, ROAD_TILE_SPACING * 0.58], material: chevronHeatMaterial(look.accents.secondary, 1.65, true, dashNear), transforms: along(INSTANCE_COUNTS.spineA, 0, 0.03, ROAD_TILE_SPACING * 3), ...unshadowed })
       .runtime(game.runtimeNode(IDS.spineA)),
@@ -608,9 +617,9 @@ export function buildThermalDriftScene(options: SceneOptions) {
       .runtime(game.runtimeNode(IDS.chevB)),
     instances.box({ name: IDS.gutters, size: GUTTER.size, material: moltenMaterial({ ...look.molten, reducedMotion }), transforms: along(INSTANCE_COUNTS.gutters, GUTTER.lateral, GUTTER.y, WALL_SPACING / 2), ...unshadowed })
       .runtime(game.runtimeNode(IDS.gutters)),
-    instances.box({ name: IDS.carbonApron, size: [1.85, 0.12, ROAD_TILE_LENGTH], material: carbonApronMat, transforms: along(INSTANCE_COUNTS.carbonApron, 9.7, -0.04, ROAD_TILE_SPACING / 2), ...unshadowed })
+    instances.box({ name: IDS.carbonApron, size: [1.85, 0.12, ROAD_TILE_LENGTH], material: carbonApronMat, transforms: along(INSTANCE_COUNTS.carbonApron, 9.7, -0.04, ROAD_TILE_SPACING / 2), ...steady })
       .runtime(game.runtimeNode(IDS.carbonApron)),
-    instances.box({ name: IDS.apexWearCurbs, size: [0.68, 0.08, ROAD_TILE_SPACING * 0.78], material: apexWearCurbMat, transforms: along(INSTANCE_COUNTS.apexWearCurbs, 8.65, 0.02, ROAD_TILE_SPACING / 2), ...unshadowed })
+    instances.box({ name: IDS.apexWearCurbs, size: [0.68, 0.08, ROAD_TILE_SPACING * 0.78], material: apexWearCurbMat, transforms: along(INSTANCE_COUNTS.apexWearCurbs, 8.65, 0.02, ROAD_TILE_SPACING / 2), ...steady })
       .runtime(game.runtimeNode(IDS.apexWearCurbs)),
     instances.box({ name: IDS.thermalCrustStrips, size: [0.46, 0.075, WALL_SPACING - 0.1], material: moltenMaterial({ ...look.molten, reducedMotion }), transforms: along(INSTANCE_COUNTS.thermalCrustStrips, 9.55, 0.04, WALL_SPACING / 2), ...unshadowed })
       .runtime(game.runtimeNode(IDS.thermalCrustStrips)),
@@ -724,7 +733,7 @@ export function buildThermalDriftScene(options: SceneOptions) {
           scanlines: 0.36,
           pixelPitch: 6.0,
           glitch: 0.16,
-          emissiveIntensity: 1.7,
+          emissiveIntensity: 0.8,
           accentColor: "#ff7a24",
           seed: 511
         }),
@@ -741,7 +750,7 @@ export function buildThermalDriftScene(options: SceneOptions) {
           scanlines: 0.36,
           pixelPitch: 6.0,
           glitch: 0.16,
-          emissiveIntensity: 1.7,
+          emissiveIntensity: 0.8,
           accentColor: "#38d9ff",
           seed: 523
         }),

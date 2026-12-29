@@ -28,6 +28,12 @@ export const NEAR_GLOW: readonly [number, number] = [14, 46];
 /** Slag near the camera: this much of the hot colour, evenly, and this share of the bright veins. */
 export const MOLTEN_NEAR = { even: 0.12, veins: 0.03 } as const;
 const nearGlow = (camera: string): string => `(1.0 - smoothstep(${NEAR_GLOW[0].toFixed(1)}, ${NEAR_GLOW[1].toFixed(1)}, length(${camera} - vTdWorld)))`;
+/**
+ * The towers beside the road blinked through the arches and pillars that pass in front of them. Off the road's axis (tangent of
+ * the angle, `from` to `to`) lit windows and neon keep only this share of their light; the city ahead stays bright.
+ */
+export const FACADE_SIDE = { from: 0.14, to: 0.36, windows: 0.3, neon: 0.16 } as const;
+const facadeSide = (camera: string): string => `smoothstep(${FACADE_SIDE.from.toFixed(2)}, ${FACADE_SIDE.to.toFixed(2)}, abs(vTdWorld.x - ${camera}.x) / max(${camera}.z - vTdWorld.z, 1.0))`;
 /** Molten flow speed (pattern units per second) and its reduced-motion share. */
 export const MOLTEN_FLOW = 0.8;
 export const REDUCED_MOTION_FLOW_SHARE = 0.3;
@@ -276,6 +282,7 @@ void main() {
   vec3 glassSheen = u_skySheen * fresnel * (0.30 + 0.85 * hNorm);
   vec3 color = body + glassSheen + u_foot * exp(-v / 16.0);
   float ssrRough = 0.72;
+  float aside = ${facadeSide("cameraPosition")};
   if (abs(n.y) < 0.5) {
     float u = abs(vTdLocalN.z) > 0.5 ? vTdBox.x : vTdBox.z;
     vec2 cell = vec2(u / u_cell.x, (v - 2.0) / u_cell.y);
@@ -330,7 +337,7 @@ void main() {
     float blindSlats = 0.68 + 0.32 * sin(f.y * 58.0);
 
     vec3 darkRoom = body * (0.36 + 0.24 * (1.0 - depth01)) + glassSheen * 0.65;
-    vec3 litRoom = roomHue * (min(u_glow, 2.2) * 0.44) * roomShade * depthAo * (0.62 + 0.38 * fract(pick * 13.0));
+    vec3 litRoom = roomHue * (min(u_glow, 2.2) * 0.44) * roomShade * depthAo * (0.62 + 0.38 * fract(pick * 13.0)) * mix(1.0, ${FACADE_SIDE.windows.toFixed(2)}, aside);
     vec3 bayColor = mix(darkRoom, litRoom + glassSheen * 0.32, lit);
     bayColor = mix(bayColor, bayColor * 0.30 * blindSlats + roomHue * lit * 0.10, blindMask);
 
@@ -342,7 +349,7 @@ void main() {
     float neonVert = step(0.42, towerHash) * (1.0 - smoothstep(0.0, 0.38, abs(fract(u / 16.0) - 0.08))) * smoothstep(12.0, 22.0, v) * (1.0 - smoothstep(56.0, 74.0, v));
     float neonHoriz = step(0.32, fract(towerHash * 7.3)) * (1.0 - smoothstep(0.0, 0.26, abs(v - (16.0 + floor(towerHash * 5.0) * 8.0)))) * step(0.18, fract(u / 14.0)) * step(fract(u / 14.0), 0.82);
     vec3 neonTint = mix(vec3(0.08, 0.92, 1.35), mix(vec3(1.35, 0.18, 0.62), vec3(1.45, 0.56, 0.10), step(0.66, fract(towerHash * 3.7))), step(0.38, fract(towerHash * 5.1)));
-    color += neonTint * clamp(neonVert * 0.85 + neonHoriz * 1.15, 0.0, 1.4);
+    color += neonTint * clamp(neonVert * 0.85 + neonHoriz * 1.15, 0.0, 1.4) * mix(1.0, ${FACADE_SIDE.neon.toFixed(2)}, aside);
 
     // Rooftop aviation & penthouse accent line
     float crown = smoothstep(52.0, 96.0, v) * step(0.92, fract(v / 32.0)) * step(0.82, abs(fract(u / 18.0) - 0.5) * 2.0);
@@ -397,6 +404,7 @@ fn tdCellHash(p: vec2<f32>) -> f32 { return fract(sin(dot(p, vec2<f32>(12.9898, 
   let glassSheen = aura.u_skySheen * fresnel * (0.30 + 0.85 * hNorm);
   var color = body + glassSheen + aura.u_foot * exp(-v / 16.0);
   var ssrRough = 0.72;
+  let aside = ${facadeSide("aura.u_cameraPosition")};
   if (abs(n.y) < 0.5) {
     let u = select(vTdBox.z, vTdBox.x, abs(vTdLocalN.z) > 0.5);
     let cell = vec2<f32>(u / aura.u_cell.x, (v - 2.0) / aura.u_cell.y);
@@ -446,7 +454,7 @@ fn tdCellHash(p: vec2<f32>) -> f32 { return fract(sin(dot(p, vec2<f32>(12.9898, 
     let blindSlats = 0.68 + 0.32 * sin(f.y * 58.0);
 
     let darkRoom = body * (0.36 + 0.24 * (1.0 - depth01)) + glassSheen * 0.65;
-    let litRoom = roomHue * (min(aura.u_glow, 2.2) * 0.44) * roomShade * depthAo * (0.62 + 0.38 * fract(pick * 13.0));
+    let litRoom = roomHue * (min(aura.u_glow, 2.2) * 0.44) * roomShade * depthAo * (0.62 + 0.38 * fract(pick * 13.0)) * mix(1.0, ${FACADE_SIDE.windows.toFixed(2)}, aside);
     var bayColor = mix(darkRoom, litRoom + glassSheen * 0.32, vec3<f32>(lit));
     bayColor = mix(bayColor, bayColor * 0.30 * blindSlats + roomHue * lit * 0.10, vec3<f32>(blindMask));
 
@@ -457,7 +465,7 @@ fn tdCellHash(p: vec2<f32>) -> f32 { return fract(sin(dot(p, vec2<f32>(12.9898, 
     let neonVert = step(0.42, towerHash) * (1.0 - smoothstep(0.0, 0.38, abs(fract(u / 16.0) - 0.08))) * smoothstep(12.0, 22.0, v) * (1.0 - smoothstep(56.0, 74.0, v));
     let neonHoriz = step(0.32, fract(towerHash * 7.3)) * (1.0 - smoothstep(0.0, 0.26, abs(v - (16.0 + floor(towerHash * 5.0) * 8.0)))) * step(0.18, fract(u / 14.0)) * step(fract(u / 14.0), 0.82);
     let neonTint = mix(vec3<f32>(0.08, 0.92, 1.35), mix(vec3<f32>(1.35, 0.18, 0.62), vec3<f32>(1.45, 0.56, 0.10), vec3<f32>(step(0.66, fract(towerHash * 3.7)))), vec3<f32>(step(0.38, fract(towerHash * 5.1))));
-    color = color + neonTint * clamp(neonVert * 0.85 + neonHoriz * 1.15, 0.0, 1.4);
+    color = color + neonTint * clamp(neonVert * 0.85 + neonHoriz * 1.15, 0.0, 1.4) * mix(1.0, ${FACADE_SIDE.neon.toFixed(2)}, aside);
 
     let crown = smoothstep(52.0, 96.0, v) * step(0.92, fract(v / 32.0)) * step(0.82, abs(fract(u / 18.0) - 0.5) * 2.0);
     color = color + vec3<f32>(2.2, 0.28, 0.14) * crown;

@@ -60,6 +60,7 @@ import {
   snapThermalVsm,
   THERMAL_TIRE_TRAILS,
   THERMAL_VENT,
+  SHOCK_RING_SCALE,
   THRUSTER_PLUME,
   WALL_SEGMENT_COUNT,
   WALL_SPACING
@@ -739,6 +740,8 @@ async function boot(): Promise<void> {
   let lastHudAt = performance.now();
   let resultsSeconds = 0;
   let boostPitch = 0;
+  /** Holo billboards drop out only this far ahead (m), while they are small on screen. */
+  const HOLO_FLICKER_FROM = 90;
   function draw(frameSeconds: number): void {
     const now = performance.now();
     const hudSeconds = Math.min(1, Math.max(0, (now - lastHudAt) / 1000));
@@ -996,7 +999,7 @@ async function boot(): Promise<void> {
       track.place(d, anchor.lateralX, anchor.baseY, pose2);
       anchorDistance[anchor.id] = d;
       const collected = anchor.kind !== "decor" && collectedPass(race, anchor.id) === k;
-      const flickerOff = anchor.assetKey === "heatsinkHoloBillboard" && !holoVisible(now / 1000, anchor.s, reduced);
+      const flickerOff = anchor.assetKey === "heatsinkHoloBillboard" && d > HOLO_FLICKER_FROM && !holoVisible(now / 1000, anchor.s, reduced);
       handle.setPosition(pose2.x, pose2.y, pose2.z);
       setNodeVisible(handle, !collected && !flickerOff);
       if (anchor.kind === "lava" && d > 0) {
@@ -1020,7 +1023,7 @@ async function boot(): Promise<void> {
         track.place(d, anchor.lateralX, anchor.baseY, pose2);
         anchorDistance[anchor.id] = d;
         const collected = anchor.kind !== "decor" && collectedPass(race, anchor.id) === k;
-        const flickerOff = anchor.assetKey === "heatsinkHoloBillboard" && !holoVisible(now / 1000, anchor.s, reduced);
+        const flickerOff = anchor.assetKey === "heatsinkHoloBillboard" && d > HOLO_FLICKER_FROM && !holoVisible(now / 1000, anchor.s, reduced);
         if (!collected && !flickerOff) {
           const uniformScale = Math.max(0.01, anchor.maxDim / batch.baseMaxDim);
           writer.push(pose2.x, pose2.y, pose2.z, -pose2.heading + anchor.yaw, uniformScale);
@@ -1109,7 +1112,7 @@ async function boot(): Promise<void> {
 
     // Shockwave ring
     if (p.shockActive > 0) {
-      const s = 1 + (1 - p.shockActive / 0.65) * 8.5;
+      const s = 1 + (1 - p.shockActive / 0.65) * (SHOCK_RING_SCALE - 1);
       ringHandle.setPosition(dronePos[0], dronePos[1], dronePos[2]).setScale([s, s, 1]);
       setNodeVisible(ringHandle, true);
     } else setNodeVisible(ringHandle, false);

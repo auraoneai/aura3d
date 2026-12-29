@@ -311,6 +311,18 @@ export const MAT_FURNACE_MOLTEN: AuraMaterialSpec = material.emissive({
   practical: true
 });
 
+/** The shockwave ring spreads over a good part of the road, so it is dimmer than the small coolant cores. */
+export const MAT_SHOCK_RING: AuraMaterialSpec = material.emissive({
+  name: "td shock ring",
+  color: "#1a8fb0",
+  emissive: "#16bef5",
+  emissiveIntensity: 1.1,
+  roughness: 0.3,
+  clearcoat: 0,
+  sheen: 0,
+  practical: true
+});
+
 export const MAT_CRYO_CORE: AuraMaterialSpec = material.emissive({
   name: "td cryo coolant core",
   color: "#22ccff",
@@ -518,7 +530,7 @@ export const MAT_BATCH_HOLO_FRAME: AuraMaterialSpec = (() => {
     texture: telemetry,
     emissive: "#8ae0ff",
     emissiveMap: telemetry,
-    emissiveIntensity: 3.19,
+    emissiveIntensity: 1.3,
     roughness: 0.24,
     metalness: 0.18,
     clearcoat: 0,
@@ -1956,13 +1968,13 @@ function buildThermalArchBatchSpec(baseMaxDim: number): AuraCustomGeometrySpec {
   const parts: ColoredRawMesh[] = voussoirs.map((v) =>
     tintRawMesh(
       transformMesh(v.mesh, { pos: [0, 2.2, 0] }),
-      v.materialIndex === 2 ? "#d8641e" : v.materialIndex === 1 ? "#242a3a" : "#151924"
+      v.materialIndex === 2 ? "#8a4a26" : v.materialIndex === 1 ? "#242a3a" : "#151924"
     )
   );
   for (const side of [-1, 1] as const) {
     parts.push(
       tintRawMesh(transformMesh(bevelBoxMesh(4.4, 3.2, 4.8, 0.2), { pos: [side * 16.4, 1.6, 0] }), "#121620"),
-      tintRawMesh(transformMesh(bevelBoxMesh(0.8, 2.4, 4.2, 0.08), { pos: [side * 14.3, 2.0, 0] }), "#c95e20")
+      tintRawMesh(transformMesh(bevelBoxMesh(0.8, 2.4, 4.2, 0.08), { pos: [side * 14.3, 2.0, 0] }), "#57402f")
     );
   }
   return fitGroundedColoredSpec(parts, baseMaxDim);
@@ -1985,7 +1997,7 @@ function buildTunnelFrameBatchSpec(baseMaxDim: number): AuraCustomGeometrySpec {
   }
   parts.push(
     tintRawMesh(transformMesh(bevelBoxMesh(23.0, 1.1, 14.2, 0.14), { pos: [0, 14.8, 0] }), "#1f2638"),
-    tintRawMesh(transformMesh(bevelBoxMesh(3.2, 0.42, 13.6, 0.06), { pos: [0, 13.55, 0] }), "#e09448"),
+    tintRawMesh(transformMesh(bevelBoxMesh(3.2, 0.42, 13.6, 0.06), { pos: [0, 13.55, 0] }), "#6e5038"),
     tintRawMesh(transformMesh(bevelBoxMesh(3.4, 10.2, 14.0, 0.16), { pos: [-15.8, 5.1, 0] }), "#121622"),
     tintRawMesh(transformMesh(bevelBoxMesh(3.4, 10.2, 14.0, 0.16), { pos: [15.8, 5.1, 0] }), "#121622")
   );
@@ -2417,14 +2429,14 @@ export function buildShockwaveRingNode(id: string): AuraNodeBuilder<AuraSceneNod
   const ringSpec = memoizeGeometry("td:shockwave-ring", () => {
     const spine: V4[] = Array.from({ length: 29 }, (_, i) => {
       const a = (i / 28) * Math.PI * 2;
-      return [Math.cos(a) * 1.1, Math.sin(a) * 1.1, 0, 0.075];
+      return [Math.cos(a) * 1.1, Math.sin(a) * 1.1, 0, 0.032];
     });
     return mergeRawMeshes([tubeSweepMesh(spine, 10)]);
   });
   return geometry
     .custom(ringSpec, {
       name: id,
-      material: MAT_CRYO_CORE,
+      material: MAT_SHOCK_RING,
       castShadow: false,
       receiveShadow: false
     })

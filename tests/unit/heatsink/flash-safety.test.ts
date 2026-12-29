@@ -9,14 +9,17 @@ import { globalShaderSource } from "../../../packages/rendering/src";
 import { injectPortableBindings } from "../../../packages/rendering/src/WebGPUDevice";
 import { CIRCUITS } from "../../../apps/showcase-heatsink/src/data";
 import { CIRCUIT_LOOKS } from "../../../apps/showcase-heatsink/src/look";
-import { WALL_SPACING, buildThermalDriftScene } from "../../../apps/showcase-heatsink/src/scene";
-import { MOLTEN_NEAR, NEAR_GLOW, chevronHeatMaterial, linearRgb, moltenMaterial, nearColour } from "../../../apps/showcase-heatsink/src/shaders";
+import { ROAD_SPECULAR, SHOCK_RING_SCALE, WALL_SPACING, buildThermalDriftScene } from "../../../apps/showcase-heatsink/src/scene";
+import { FACADE_SIDE, MOLTEN_NEAR, NEAR_GLOW, chevronHeatMaterial, linearRgb, moltenMaterial, nearColour } from "../../../apps/showcase-heatsink/src/shaders";
 
 type Rgb = readonly number[];
-type Node = { name?: string; size?: readonly number[]; material?: { custom?: { uniforms: Record<string, { value: unknown }> } }; children?: Node[] };
+type Node = { name?: string; receiveShadow?: boolean; size?: readonly number[]; material?: { custom?: { uniforms: Record<string, { value: unknown }> } }; children?: Node[] };
 const flatten = (nodes: readonly Node[]): Node[] => nodes.flatMap((n) => [n, ...flatten(n.children ?? [])]);
 const has = (tool: string): boolean => spawnSync(tool, ["--version"]).status === 0;
 const encode = (v: number): number => Math.round(255 * Math.min(1, v <= 0.0031308 ? v * 12.92 : 1.055 * Math.min(1, v) ** (1 / 2.4) - 0.055));
+
+/** The first tower material of the default circuit. */
+const facade = (): unknown => flatten((buildThermalDriftScene({ circuit: CIRCUITS.grand }).toJSON() as unknown as { nodes: Node[] }).nodes).find((n) => n.name?.startsWith("td skyline") && n.material?.custom)!.material;
 
 /** Two colours taking turns at every spot `perSecond` times a second, through the real scanner. */
 function passes(a: Rgb, b: Rgb, perSecond = 8): boolean {
@@ -54,8 +57,33 @@ describe("Thermal Drift flash safety", () => {
     }
   });
 
+  it("lets no arch or tunnel shadow switch the wet deck's sheen off and on", () => {
+    // brightness of the sheen and of the shadow in it, read from the real-GPU frames that failed
+    expect(passes([0.45, 0.45, 0.45], [0.08, 0.08, 0.08], 6)).toBe(false);
+    for (const circuit of Object.values(CIRCUITS)) {
+      const nodes = flatten((buildThermalDriftScene({ circuit }).toJSON() as unknown as { nodes: Node[] }).nodes);
+      const deck = nodes.filter((n) => /^(road-deck|carbon|apex)/.test(n.name ?? ""));
+      expect(deck.length, circuit.id).toBeGreaterThanOrEqual(2);
+      for (const n of deck) expect(n.receiveShadow, n.name).toBe(false);
+    }
+    expect(ROAD_SPECULAR).toBeLessThanOrEqual(0.5);
+  });
+
+  it("dims the towers beside the road enough to pass behind the arches", () => {
+    // a lit neon strip and lit windows at the left edge against the dark pillar in front of them, from the same frames
+    const grey = (v: number): Rgb => [v, v, v], pillar = 0.05;
+    expect(passes(grey(0.45), grey(pillar))).toBe(false);
+    expect(passes(grey(0.45 * FACADE_SIDE.neon), grey(pillar))).toBe(true);
+    expect(passes(grey(0.39 * FACADE_SIDE.windows), grey(pillar))).toBe(true);
+    expect(FACADE_SIDE.from).toBeGreaterThan(0.1);
+  });
+
+  it("keeps the shockwave ring well ahead of the camera", () => {
+    expect(SHOCK_RING_SCALE * (1.1 + 0.032)).toBeLessThan(8.2 - 3);
+  });
+
   it.skipIf(!has("glslangValidator") || !has("naga"))("the changed programs compile as GLSL and as WGSL", () => {
-    const specs = { strip: chevronHeatMaterial("#ff8a1f", 1.65), molten: moltenMaterial({ hot: "#ff8a1f", crust: "#241812", glow: 6 }) };
+    const specs = { strip: chevronHeatMaterial("#ff8a1f", 1.65), molten: moltenMaterial({ hot: "#ff8a1f", crust: "#241812", glow: 6 }), facade: facade() };
     for (const [name, spec] of Object.entries(specs)) {
       const mat = createCustomShaderMaterial((spec as unknown as { custom: Parameters<typeof createCustomShaderMaterial>[0] }).custom, "td-flash-" + name), dir = mkdtempSync(join(tmpdir(), "td-flash-"));
       try {

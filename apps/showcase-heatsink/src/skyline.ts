@@ -132,7 +132,7 @@ export function skylineNodes(circuit: CircuitSpec, look: CircuitLook): AuraNodeB
           material: material.emissive({
             color: look.skyline.glow,
             emissive: look.skyline.glow,
-            emissiveIntensity: 3.2 - index * 0.6, // 6.0 uplift: seam strips 1.3 -> 3.2 so they bloom
+            emissiveIntensity: 1.5 - index * 0.25, // brighter seams blinked through the passing arches
             practical: true
           }),
           transforms: seams,
