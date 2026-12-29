@@ -264,19 +264,19 @@ export const MAT_CRYSTAL_PRISM_COOL: AuraMaterialSpec = material.physical({
 /** Dedicated `clearcoat: 0, sheen: 0` microstructure materials for `> 16` corridor `instances.custom` batches. */
 export const MAT_INST_BEZEL_ALLOY: AuraMaterialSpec = material.terrazzo({
   name: "po instanced steel bezel pedestal",
-  color: "#606e82",
-  roughness: 0.3,
+  color: "#3c475c",
+  roughness: 0.42,
   metallic: 0.32,
-  envMapIntensity: 1.45,
+  envMapIntensity: 0.8,
   clearcoat: 0,
   sheen: 0
 });
 
 export const MAT_INST_COPPER_BUS: AuraMaterialSpec = material.turnedMetal({
   name: "po instanced copper winding busbar",
-  color: "#dc7c3e",
-  roughness: 0.26,
-  envMapIntensity: 1.82,
+  color: "#a85f34",
+  roughness: 0.4,
+  envMapIntensity: 0.95,
   emissive: "#c86228",
   emissiveIntensity: 0.08,
   clearcoat: 0,
@@ -1516,11 +1516,13 @@ function buildCorridorLabInstancedChildren(
   const insulatorColors: string[] = [];
   const copperA = "#de834b";
   const copperB = "#cf723c";
-  const ceramicPrimary = side < 0 ? "#eef6ff" : "#bceeff";
-  const ceramicAlt = side < 0 ? "#dceeff" : "#d0f4ff";
+  const ceramicPrimary = side < 0 ? "#8c93a8" : "#6f93a8";
+  const ceramicAlt = side < 0 ? "#848ea6" : "#7a97a8";
 
-  for (let i = 0; i < 24; i += 1) {
-    const z = -6 - i * 15;
+  // One set every 30 m and in tones near the dark sea behind them: pale posts, coils and rails every 15 m crossed the
+  // same part of the screen up to 7 times a second, a flashing hazard (WCAG 2.3.1).
+  for (let i = 0; i < 12; i += 1) {
+    const z = -6 - i * 30;
     bezelTransforms.push({ position: [side * CORRIDOR_HARDWARE.bezel.x, 0.34, z] });
     busTransforms.push({ position: [side * CORRIDOR_HARDWARE.bus.x, 0.42, z] });
     insulatorTransforms.push({ position: [side * CORRIDOR_HARDWARE.bus.x, 0.26, z] });

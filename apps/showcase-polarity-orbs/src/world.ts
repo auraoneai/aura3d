@@ -946,7 +946,8 @@ export function buildWorld(_options: WorldOptions): World {
             segPool.set(i, seg);
           }
           live.push(seg);
-          if (((i % 4) + 4) % 4 === 0) liveDashes.push(seg);
+          // One dash every 16 m: at 8 m the pale dashes passed the camera more than 3 times a second (WCAG 2.3.1).
+          if (((i % 8) + 8) % 8 === 0) liveDashes.push(seg);
         }
         staleSegKeys.length = 0;
         for (const key of segPool.keys()) {

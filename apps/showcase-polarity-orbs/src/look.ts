@@ -46,7 +46,7 @@ export const LOOK: PolarityLook = {
   deckCoolDim: "#152038",
   railWarm: "#e85d75",
   railCool: "#48b6f6",
-  dash: "#eef4ff",
+  dash: "#8d9ccb",
   skyWarm: [
     { t: 0, hex: "#06081a" },
     { t: 0.28, hex: "#131234" },
