@@ -7,6 +7,7 @@ import type { AuraCustomPostPass } from "@aura3d/engine";
 import { customPassFragmentSource } from "../../../packages/rendering/src/post/v2Stages";
 import { groundFrame } from "../../../examples/ninja-runner-port/course";
 import { RUN_SMEAR, RunFade } from "../../../examples/ninja-runner-port/runFade";
+import { PUDDLES, puddleInView } from "../../../examples/ninja-runner-port/streetFx";
 import { cameraEye } from "../../../examples/ninja-runner-port/scenery";
 import { screenSpeed, type ComfortPose } from "../../../examples/shared/motion-comfort";
 
@@ -80,6 +81,33 @@ describe("shadowstep motion fade", () => {
     expect(fade.clones.map((c) => c[2])).toEqual([0, 0, 0]);
   });
 
+  it("covers the nearest puddle and no dry street, and keeps it until it has left the view", () => {
+    const p = PUDDLES[5]!, pass = vi.fn();
+    let pose: ComfortPose = { position: [0, 0, 0], target: [0, 0, -1], fov: 57 };
+    const fade = new RunFade({ camera: { presented: () => pose }, post: { addPostPass: () => () => undefined, setPassUniform: pass } });
+    // Further back than this the puddle before it is still on the screen.
+    for (const back of [8, 5, 1, -1]) {
+      const s = p.s - back, eye = cameraEye(s, 0), look = groundFrame(s + 12, 0, 1.6), body = groundFrame(s, 0, 0.95), spot = puddleInView(s, eye)!;
+      pose = { position: [eye.x, eye.y, eye.z], target: [look.x, look.y, look.z], fov: 57 };
+      fade.update(STEP, 16 / 9, { x: body.x, y: body.y, z: body.z, halfWidth: 0.65, halfHeight: 1.15, halfDepth: 0.6 }, [null, null, null], spot);
+      expect(Math.hypot(spot.x - groundFrame(p.s, p.lat).x, spot.z - groundFrame(p.s, p.lat).z)).toBeLessThan(1e-6);
+      // The shader's own test, on street points put into camera space the long way round.
+      const f = [look.x - eye.x, look.y - eye.y, look.z - eye.z], n = Math.hypot(...f), [fx, fy, fz] = f.map((v) => v / n) as [number, number, number], flat = Math.hypot(fx, fz);
+      const [middle, along, across] = fade.puddle, dot = (a: readonly number[], b: readonly number[]): number => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
+      const reach = (ds: number, dl: number): number => {
+        const at = groundFrame(p.s + ds * p.along, p.lat + dl * p.across), d = [at.x - eye.x, at.y - eye.y, at.z - eye.z];
+        const seen = [(d[0]! * -fz + d[2]! * fx) / flat, (-d[0]! * fy * fx - d[2]! * fy * fz) / flat + d[1]! * flat, dot(d, [fx, fy, fz])].map((v, k) => v - middle[k]!);
+        return Math.hypot(dot(seen, along), dot(seen, across));
+      };
+      expect(middle[2]).toBeGreaterThan(0);
+      for (const [a, b] of [[0, 0], [1.1, 0], [-1.1, 0], [0, 1.1], [0, -1.1]] as const) expect(reach(a, b)).toBeLessThan(0.9);
+      for (const [a, b] of [[1.45, 0], [-1.45, 0], [0, 1.45], [0, -1.45]] as const) expect(reach(a, b)).toBeGreaterThan(1);
+    }
+    expect(pass).toHaveBeenCalledWith("motion-comfort", "u_puddle", fade.puddle[0]);
+    fade.update(STEP, 16 / 9, { x: 0, y: 0, z: -5, halfWidth: 0.65, halfHeight: 1.15, halfDepth: 0.6 }, [null, null, null]);
+    expect(fade.puddle[0][2]).toBe(0);
+  });
+
   it("adds its passes once and releases them", () => {
     const { fade, passes, releases } = run(25);
     expect(passes).toHaveLength(4);
@@ -95,8 +123,8 @@ describe("shadowstep motion fade", () => {
       for (const name of bindings) expect(wgsl.match(new RegExp(`\\b${name}\\b`, "g"))!.length, `${pass.name} ${name}`).toBeGreaterThan(1);
     }
     const mix = run(25).passes.at(-1)!, fields = /struct RunFade \{([^}]+)\}/.exec(mix.fragment.wgsl!)![1]!.split(",").map((f) => f.split(":")[0]!.trim()).filter(Boolean);
-    expect(fields).toEqual(["header", "travel", "turn", "lens", "subject", "reach", "clone0", "clone1", "clone2"]);
-    expect(Object.keys(mix.uniforms!)).toEqual(["u_move", "u_turn", "u_lens", "u_subject", "u_subjectReach", "u_clone0", "u_clone1", "u_clone2"]);
+    expect(fields).toEqual(["header", "travel", "turn", "lens", "subject", "reach", "clone0", "clone1", "clone2", "puddle", "along", "across"]);
+    expect(Object.keys(mix.uniforms!)).toEqual(["u_move", "u_turn", "u_lens", "u_subject", "u_subjectReach", "u_clone0", "u_clone1", "u_clone2", "u_puddle", "u_puddleAlong", "u_puddleAcross"]);
     expect(Object.keys(mix.reads!)).toEqual(["u_average"]);
   });
 

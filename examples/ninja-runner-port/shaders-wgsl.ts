@@ -502,7 +502,7 @@ export const PUDDLE_FRAGMENT_WGSL = stage([POW, NOISE], /* wgsl */ `
   let facing = clamp(dot(N, V), 0.0, 1.0);
   let d = reflect(-V, N);
   let up = clamp(d.y, 0.0, 1.0);
-  var sky = mix(aura.u_puddleHorizon, aura.u_puddleZenith * 2.4, smoothstep(0.02, 0.4, up));
+  var sky = mix(aura.u_puddleHorizon, aura.u_puddleZenith, a3dPow(min(up, 0.42), 0.52));
   let k = d.xz / max(0.08, d.y) * 1.2;
   let cl = vnoise(k * 0.6) + vnoise(k * 1.3) * 0.7;
   sky = mix(sky, aura.u_puddleCloud, smoothstep(0.85, 1.2, cl) * 0.35);
@@ -511,12 +511,15 @@ export const PUDDLE_FRAGMENT_WGSL = stage([POW, NOISE], /* wgsl */ `
   let inward = abs(vSide) + slope.x * 0.35 + slope.y * 0.2;
   let houses = smoothstep(-0.03, 0.05, inward - (0.42 + 0.22 * gable));
   sky = mix(sky, vec3<f32>(0.15, 0.1, 0.09), houses * 0.9);
-  var water = vec3<f32>(0.012, 0.011, 0.015) + sky * (0.7 + 0.2 * a3dPow(1.0 - facing, 4.0));
+  sky = mix(vec3<f32>(dot(sky, vec3<f32>(0.2126, 0.7152, 0.0722))), sky, 0.75);
+  let mirror = a3dPow(1.0 - facing, 2.0);
+  var water = vec3<f32>(0.01) + sky * (0.16 + 0.3 * mirror);
   water = water * min(1.0, 0.26 / max(dot(water, vec3<f32>(0.2126, 0.7152, 0.0722)), 1e-4));
-  let shore = vDepth + (fbm(p * 1.7) - 0.45) * 0.35;
-  let edge = smoothstep(0.22, 0.62, shore);
-  let wet = smoothstep(0.0, 0.34, shore) * 0.34;
-  let alpha = max(edge * 0.95, wet);
+  let shore = vDepth + (fbm(p * 1.7) - 0.45) * 0.35 + (vnoise(p * 7.0) - 0.5) * 0.12;
+  let soft = clamp(fwidth(shore), 0.02, 0.2);
+  let edge = smoothstep(0.38 - soft, 0.38 + soft, shore);
+  let wet = smoothstep(0.12, 0.36, shore) * 0.4;
+  let alpha = mix(wet, mix(0.54, 0.85, mirror), edge);
   if (alpha < 0.01) { discard; }
   return vec4<f32>(mix(vec3<f32>(0.03, 0.024, 0.022), water, edge), alpha);
 }`);

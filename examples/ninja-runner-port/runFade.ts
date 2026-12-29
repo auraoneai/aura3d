@@ -7,9 +7,11 @@
  * that is left is limited. Two differences from the shared pass:
  * - The shadow clones stay sharp like the runner. They stand still on the screen while the ground races under them.
  * - Saturated red is calmed a little, because it counts as a flash of its own.
+ * - The nearest puddle is not drawn out, so its edge stays crisp. Its brightness is limited like everything else.
  */
 import { effects, type AuraCustomPostPass } from "@aura3d/engine";
 import { MotionComfort, type ComfortHost, type ComfortPose, type ComfortStrength, type ComfortSubject } from "../shared/motion-comfort";
+import type { PuddleSpot } from "./streetFx";
 
 /**
  * The fields are the shared pass's. `red` is the share of its colour a saturated red loses at full speed. The smear is short
@@ -39,6 +41,9 @@ uniform vec2 u_subjectReach;
 uniform vec4 u_clone0;
 uniform vec4 u_clone1;
 uniform vec4 u_clone2;
+uniform vec3 u_puddle;
+uniform vec3 u_puddleAlong;
+uniform vec3 u_puddleAcross;
 
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 vec3 pack(vec3 c) { c = max(c, vec3(0.0)); return c / (1.0 + max(c.r, max(c.g, c.b))); }
@@ -57,6 +62,13 @@ float sharpAt(vec2 uv, float z) {
   float clones = max(cloneAt(u_clone0, uv, z), max(cloneAt(u_clone1, uv, z), cloneAt(u_clone2, uv, z)));
   return max(inside(u_subject.xy, u_subject.zw, u_subjectReach, uv, z), clones);
 }
+/** 1 on the nearest puddle: the point seen, in the puddle's own axes, and no higher above it than a splash of water. */
+float puddleOn(vec2 uv, float z) {
+  if (u_puddle.z <= 0.0) return 0.0;
+  vec3 d = vec3((uv * 2.0 - 1.0) * u_lens * z, z) - u_puddle;
+  float above = abs(dot(d, normalize(cross(u_puddleAlong, u_puddleAcross))));
+  return (1.0 - smoothstep(0.9, 1.0, length(vec2(dot(d, u_puddleAlong), dot(d, u_puddleAcross))))) * (1.0 - smoothstep(0.15, 0.3, above));
+}
 
 void main() {
   vec4 source = textureLod(u_color, v_uv, 0.0);
@@ -68,7 +80,7 @@ void main() {
   float fade = smoothstep(${f(from)}, ${f(full)}, speed) * (1.0 - sharpAt(v_uv, z));
   if (fade <= 0.001) return;
   float beside = u_subject.z > 0.0 ? 1.0 - smoothstep(${f(BESIDE.near)}, ${f(BESIDE.far)}, length((v_uv - u_subject.xy) * vec2(1.0, u_lens.y / u_lens.x))) : 0.0;
-  vec2 path = v / (2.0 * u_lens) * min(${f(smear.seconds)} * fade, ${f(smear.longest)} / speed) * (1.0 - ${f(1 - BESIDE.share)} * beside);
+  vec2 path = v / (2.0 * u_lens) * min(${f(smear.seconds)} * fade, ${f(smear.longest)} / speed) * (1.0 - ${f(1 - BESIDE.share)} * beside) * (1.0 - puddleOn(v_uv, z));
   float taps = clamp(ceil(length(path / u_texelSize) / ${f(smear.spacing)}), 3.0, ${f(smear.taps)});
   float jitter = fract(52.9829189 * fract(dot(floor(v_uv / u_texelSize), vec2(0.06711056, 0.00583715))));
   vec3 sum = pack(source.rgb);
@@ -78,7 +90,7 @@ void main() {
     vec2 tap = v_uv + path * ((float(i) + jitter) / taps - 0.5);
     if (tap.x < 0.0 || tap.y < 0.0 || tap.x > 1.0 || tap.y > 1.0) continue;
     float far = depthAt(tap);
-    float w = mix(1.0, ${f(smear.behind)}, smoothstep(1.3, 2.5, far / z)) * (1.0 - sharpAt(tap, far));
+    float w = mix(1.0, ${f(smear.behind)}, smoothstep(1.3, 2.5, far / z)) * (1.0 - max(sharpAt(tap, far), puddleOn(tap, far)));
     sum += pack(textureLod(u_color, tap, 0.0).rgb) * w;
     total += w;
   }
@@ -98,7 +110,7 @@ void main() {
 // WebGPU twin. Its uv runs top-down. Bindings: uniforms (a header, then one vec4 per uniform), sampler, colour, depth, average.
 // Every declared binding must be used, or WebGPU rejects the draw while the pass still counts as run.
 const MIX_WGSL = /* wgsl */ `
-struct RunFade { header: vec4<f32>, travel: vec4<f32>, turn: vec4<f32>, lens: vec4<f32>, subject: vec4<f32>, reach: vec4<f32>, clone0: vec4<f32>, clone1: vec4<f32>, clone2: vec4<f32>, };
+struct RunFade { header: vec4<f32>, travel: vec4<f32>, turn: vec4<f32>, lens: vec4<f32>, subject: vec4<f32>, reach: vec4<f32>, clone0: vec4<f32>, clone1: vec4<f32>, clone2: vec4<f32>, puddle: vec4<f32>, along: vec4<f32>, across: vec4<f32>, };
 @group(0) @binding(0) var<uniform> u_fade: RunFade;
 @group(0) @binding(1) var u_sampler: sampler;
 @group(0) @binding(2) var u_color: texture_2d<f32>;
@@ -125,6 +137,12 @@ fn sharpAt(at: vec2<f32>, z: f32) -> f32 {
   let clones = max(cloneAt(u_fade.clone0, at, z), max(cloneAt(u_fade.clone1, at, z), cloneAt(u_fade.clone2, at, z)));
   return max(inside(u_fade.subject.xy, u_fade.subject.zw, u_fade.reach.xy, at, z), clones);
 }
+fn puddleOn(at: vec2<f32>, z: f32) -> f32 {
+  if (u_fade.puddle.z <= 0.0) { return 0.0; }
+  let d = vec3<f32>((at * 2.0 - vec2<f32>(1.0)) * u_fade.lens.xy * z, z) - u_fade.puddle.xyz;
+  let above = abs(dot(d, normalize(cross(u_fade.along.xyz, u_fade.across.xyz))));
+  return (1.0 - smoothstep(0.9, 1.0, length(vec2<f32>(dot(d, u_fade.along.xyz), dot(d, u_fade.across.xyz))))) * (1.0 - smoothstep(0.15, 0.3, above));
+}
 
 @fragment fn fs_main(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
   let source = textureSampleLevel(u_color, u_sampler, uv, 0.0);
@@ -138,7 +156,7 @@ fn sharpAt(at: vec2<f32>, z: f32) -> f32 {
   let fade = smoothstep(${f(from)}, ${f(full)}, speed) * (1.0 - sharpAt(here, z));
   if (fade <= 0.001) { return source; }
   let beside = select(0.0, 1.0 - smoothstep(${f(BESIDE.near)}, ${f(BESIDE.far)}, length((here - u_fade.subject.xy) * vec2<f32>(1.0, lens.y / lens.x))), u_fade.subject.z > 0.0);
-  let path = v / (2.0 * lens) * min(${f(smear.seconds)} * fade, ${f(smear.longest)} / speed) * (1.0 - ${f(1 - BESIDE.share)} * beside);
+  let path = v / (2.0 * lens) * min(${f(smear.seconds)} * fade, ${f(smear.longest)} / speed) * (1.0 - ${f(1 - BESIDE.share)} * beside) * (1.0 - puddleOn(here, z));
   let texel = u_fade.header.xy;
   let taps = clamp(ceil(length(path / texel) / ${f(smear.spacing)}), 3.0, ${f(smear.taps)});
   let jitter = fract(52.9829189 * fract(dot(floor(here / texel), vec2<f32>(0.06711056, 0.00583715))));
@@ -149,7 +167,7 @@ fn sharpAt(at: vec2<f32>, z: f32) -> f32 {
     let tap = here + path * ((f32(i) + jitter) / taps - 0.5);
     if (tap.x < 0.0 || tap.y < 0.0 || tap.x > 1.0 || tap.y > 1.0) { continue; }
     let far = depthAt(tap);
-    let w = mix(1.0, ${f(smear.behind)}, smoothstep(1.3, 2.5, far / z)) * (1.0 - sharpAt(tap, far));
+    let w = mix(1.0, ${f(smear.behind)}, smoothstep(1.3, 2.5, far / z)) * (1.0 - max(sharpAt(tap, far), puddleOn(tap, far)));
     sum = sum + packed(textureSampleLevel(u_color, u_sampler, down(tap), 0.0).rgb) * w;
     total = total + w;
   }
@@ -173,18 +191,24 @@ function runMixPass(shared: AuraCustomPostPass): AuraCustomPostPass {
   return effects.shaderPass({
     name: MIX_PASS, insertAt: "before-tonemap", inputs: ["color", "depth"], glsl: MIX_GLSL, wgsl: MIX_WGSL,
     ...(shared.reads ? { reads: shared.reads } : {}),
-    // The WGSL twin reads these by position: the shared five, then the clones.
-    uniforms: { ...shared.uniforms, u_clone0: [0, 0, 0, 0], u_clone1: [0, 0, 0, 0], u_clone2: [0, 0, 0, 0] }
+    // The WGSL twin reads these by position: the shared five, the clones, then the puddle.
+    uniforms: { ...shared.uniforms, u_clone0: [0, 0, 0, 0], u_clone1: [0, 0, 0, 0], u_clone2: [0, 0, 0, 0], u_puddle: [0, 0, 0], u_puddleAlong: [0, 0, 0], u_puddleAcross: [0, 0, 0] }
   });
 }
 
 type Point = { readonly x: number; readonly y: number; readonly z: number };
 type Slot = [number, number, number, number];
+type Axis = [number, number, number];
+/** The ragged rim of a puddle reaches this far past its half axes. */
+const RIM = 1.3;
 
 export class RunFade {
   private readonly fade: MotionComfort;
   /** Screen place of each clone: centre in uv (origin bottom left), half width in uv, depth. A half width of 0 is no clone. */
   readonly clones: readonly Slot[] = Array.from({ length: CLONES }, (): Slot => [0, 0, 0, 0]);
+
+  /** The nearest puddle in camera space (right, up, ahead; ahead 0 is none) and its two axes over their squared lengths. */
+  readonly puddle: readonly [Axis, Axis, Axis] = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
 
   constructor(private readonly host: ComfortHost) {
     const post = host.post;
@@ -201,7 +225,7 @@ export class RunFade {
   get uniforms(): MotionComfort["uniforms"] { return this.fade.uniforms; }
 
   /** Once per drawn frame, after the camera is set. `clones` holds a point at each clone's middle, or null. */
-  update(dt: number, aspect: number, runner: ComfortSubject, clones: readonly (Point | null)[]): void {
+  update(dt: number, aspect: number, runner: ComfortSubject, clones: readonly (Point | null)[], puddle: PuddleSpot | null = null): void {
     this.fade.update(dt, aspect, runner);
     const pose = this.host.camera?.presented(), post = this.host.post;
     if (!pose || !post?.setPassUniform) return;
@@ -209,22 +233,44 @@ export class RunFade {
       place(this.clones[k]!, pose, this.fade.uniforms.lens, clones[k] ?? null);
       post.setPassUniform(MIX_PASS, `u_clone${k}`, this.clones[k]!);
     }
+    lay(this.puddle, pose, puddle);
+    post.setPassUniform(MIX_PASS, "u_puddle", this.puddle[0]);
+    post.setPassUniform(MIX_PASS, "u_puddleAlong", this.puddle[1]);
+    post.setPassUniform(MIX_PASS, "u_puddleAcross", this.puddle[2]);
   }
 
   dispose(): void { this.fade.dispose(); }
 }
 
-function place(out: Slot, { position, target }: ComfortPose, lens: readonly [number, number], at: Point | null): void {
-  out[2] = 0;
-  if (!at) return;
+/** A world direction in camera space: right, up, ahead. */
+function toCamera(out: number[], { position, target }: ComfortPose, x: number, y: number, z: number): void {
   let fx = target[0]! - position[0]!, fy = target[1]! - position[1]!, fz = target[2]! - position[2]!;
   const length = Math.hypot(fx, fy, fz) || 1;
   fx /= length; fy /= length; fz /= length;
   const flat = Math.hypot(fx, fz) || 1e-6, rx = -fz / flat, rz = fx / flat;
-  const x = at.x - position[0]!, y = at.y - position[1]!, z = at.z - position[2]!, depth = x * fx + y * fy + z * fz;
+  out[0] = x * rx + z * rz;
+  out[1] = x * -fy * rz + y * flat + z * fy * rx;
+  out[2] = x * fx + y * fy + z * fz;
+}
+
+function lay([middle, along, across]: readonly [Axis, Axis, Axis], pose: ComfortPose, at: PuddleSpot | null): void {
+  middle[2] = 0;
+  if (!at) return;
+  const [px, py, pz] = pose.position, a = 1 / (at.along * RIM), b = 1 / (at.across * RIM);
+  toCamera(middle, pose, at.x - px!, at.y - py!, at.z - pz!);
+  toCamera(along, pose, at.dx * a, 0, at.dz * a);
+  toCamera(across, pose, -at.dz * b, 0, at.dx * b);
+}
+
+const seen: Axis = [0, 0, 0];
+function place(out: Slot, pose: ComfortPose, lens: readonly [number, number], at: Point | null): void {
+  out[2] = 0;
+  if (!at) return;
+  toCamera(seen, pose, at.x - pose.position[0]!, at.y - pose.position[1]!, at.z - pose.position[2]!);
+  const depth = seen[2];
   if (depth < 0.5) return;
-  out[0] = 0.5 + (x * rx + z * rz) / depth / lens[0] / 2;
-  out[1] = 0.5 + (x * -fy * rz + y * flat + z * fy * rx) / depth / lens[1] / 2;
+  out[0] = 0.5 + seen[0] / depth / lens[0] / 2;
+  out[1] = 0.5 + seen[1] / depth / lens[1] / 2;
   out[2] = CLONE.width / depth / lens[0] / 2;
   out[3] = depth;
 }

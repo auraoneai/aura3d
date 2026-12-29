@@ -9,7 +9,7 @@
 import { geometry, instances, material, type AuraApp, type AuraNodeBuilder, type AuraSceneNode } from "@aura3d/engine";
 import { PuffPool, puffGeometry, puffSpec } from "../shared/ground-fx";
 import { SPLASH_BUDGETS, WATER_STYLE, createSplashRuntime, detectSplashTier, type SplashBudget, type SplashRuntime, type SplashTier } from "../shared/liquid-splash";
-import { COURSE_LENGTH, biomeAt, crossSection, gapAt, groundHeight, pathWidth, routeFrame } from "./course";
+import { COURSE_LENGTH, biomeAt, crossSection, gapAt, groundFrame, groundHeight, pathWidth, routeFrame } from "./course";
 import { puddleSpec } from "./materials";
 import { hexLinear, type Rgb } from "./palette";
 import type { SimEvent, SimState } from "./sim";
@@ -79,6 +79,20 @@ export function puddleAt(s: number, lat: number): number {
   while (lo < hi) { const mid = (lo + hi) >> 1; if (PUDDLES[mid]!.s + 4 < s) lo = mid + 1; else hi = mid; }
   const p = PUDDLES[lo];
   return p && Math.hypot((s - p.s) / p.along, (lat - p.lat) / p.across) < 0.85 ? lo : -1;
+}
+
+/** A puddle on the street: its middle, and the street's direction there. */
+export interface PuddleSpot { readonly x: number; readonly y: number; readonly z: number; readonly dx: number; readonly dz: number; readonly along: number; readonly across: number }
+
+/** The nearest puddle still in the chase camera's view, whose lower edge meets the street about 5 m ahead of `eye`. */
+export function puddleInView(s: number, eye: { readonly x: number; readonly z: number }): PuddleSpot | null {
+  for (const p of PUDDLES) {
+    if (p.s < s - 12) continue;
+    if (p.s > s + 24) return null;
+    const { x, y, z, dx, dz } = groundFrame(p.s, p.lat, 0.025);
+    if ((x - eye.x) * dx + (z - eye.z) * dz + p.along * 1.25 > 4.6) return { x, y, z, dx, dz, along: p.along, across: p.across };
+  }
+  return null;
 }
 
 function puddleGeometry() {

@@ -44,7 +44,7 @@ import { ENVIRONMENT_GAIN, EVENING_FILL, EVENING_FOG_FAR, EVENING_FOG_NEAR, KEY_
 import { lanternPoolSize, lightRig, shadowTuneFromSearch } from "./lighting";
 import { warmRunnerPools } from "./warmPools";
 import { CLONES, RunFade } from "./runFade";
-import { createStreetFx, type StreetFx } from "./streetFx";
+import { createStreetFx, puddleInView, type StreetFx } from "./streetFx";
 import { SCARF, registerNinjaVfx, type NinjaVfx, type NinjaVfxEvent } from "./vfx";
 import { DASH_KICK_DEG, DASH_KICK_HALFLIFE, ROLL_HALFLIFE, blendIntro, cinematicsOn, gateConeLanterns, laneRoll, winPose, type ShotPose } from "./cinematics";
 import { labCameraOptions, readLabFlags } from "../shared/lab-flags";
@@ -1823,8 +1823,9 @@ function bindRuntime(
       // NR-10: the dash kicks the FOV through the controller's fovKick layer (only while dashing; never with reduced motion).
       const kick = cinematic && state.phase === "running" && state.dash > 0;
       if (kick !== kicking) { kicking = kick; cameraController.fovKick.set("dash", kick ? DASH_KICK_DEG : 0, DASH_KICK_HALFLIFE); }
-      const body = groundFrame(s, state.x, state.y + 0.95), { clientWidth, clientHeight } = options.canvas;
-      runFade.update(dt, clientWidth / Math.max(1, clientHeight), { x: body.x, y: body.y, z: body.z, halfWidth: 0.65, halfHeight: 1.15, halfDepth: 0.6 }, cloneAt);
+      const body = groundFrame(s, state.x, state.y + 0.95), { clientWidth, clientHeight } = options.canvas, eye = app.camera?.presented().position;
+      runFade.update(dt, clientWidth / Math.max(1, clientHeight), { x: body.x, y: body.y, z: body.z, halfWidth: 0.65, halfHeight: 1.15, halfDepth: 0.6 }, cloneAt,
+        street && eye ? puddleInView(s, { x: eye[0]!, z: eye[2]! }) : null);
     },
     setIntro(k) { introBlend = k === null ? null : Math.max(0, Math.min(1, k)); },
     resetCamera() { chase.reset(); },
