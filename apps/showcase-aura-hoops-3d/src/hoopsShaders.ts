@@ -391,7 +391,7 @@ void main() {
   vec3 V = normalize(cameraPosition - vWorld);
   float grazing = pow(1.0 - abs(dot(N, V)), 2.2);
   float knot = exp(-d * 18.0) * 0.22;
-  vec3 col = cordColor * (0.76 + 0.24 * vUv.y + knot) + vec3(0.95, 0.97, 1.0) * (grazing * 0.32 + swishState.x * 0.22);
+  vec3 col = cordColor * (0.76 + 0.24 * vUv.y + knot) + vec3(0.95, 0.97, 1.0) * (grazing * 0.1 + swishState.x * 0.04);
   outColor = vec4(col, alpha);
 }`;
 
@@ -416,7 +416,7 @@ void main() {
   let V = a3dSafeNormalize3(aura.u_cameraPosition - vWorld, vec3<f32>(0.0, 1.0, 0.0));
   let grazing = a3dPow(1.0 - abs(dot(N, V)), 2.2);
   let knot = exp(-d * 18.0) * 0.22;
-  let col = aura.u_cordColor * (0.76 + 0.24 * vUv.y + knot) + vec3<f32>(0.95, 0.97, 1.0) * (grazing * 0.32 + aura.u_swishState.x * 0.22);
+  let col = aura.u_cordColor * (0.76 + 0.24 * vUv.y + knot) + vec3<f32>(0.95, 0.97, 1.0) * (grazing * 0.1 + aura.u_swishState.x * 0.04);
   return vec4<f32>(col, alpha);
 }`);
 
@@ -424,7 +424,7 @@ void main() {
     glsl: { vertex: vertexGlsl, fragment: fragmentGlsl },
     wgsl: { vertex: vertexWgsl, fragment: fragmentWgsl },
     uniforms: {
-      cordColor: { type: "color3", value: chainTone ? [0.68, 0.72, 0.77] : [0.91, 0.9, 0.86] },
+      cordColor: { type: "color3", value: chainTone ? [0.22, 0.235, 0.255] : [0.91, 0.9, 0.86] },
       swishState: { type: "vec2", value: [0, 0] }
     },
     transparent: true,
@@ -524,7 +524,7 @@ void main() {
   vec4 tex = texture(sheet, cellUv);
   float a = tex.a * clamp(burstState.y, 0.0, 1.0);
   if (a < 0.005) discard;
-  vec3 rgb = srgbToLin(tex.rgb) * max(burstState.z, 0.5);
+  vec3 rgb = srgbToLin(tex.rgb) * max(burstState.z, 0.2);
   outColor = vec4(rgb, a);
 }`;
 
@@ -543,7 +543,7 @@ void main() {
   let tex = textureSample(u_sheetTexture, u_sheetSampler, cellUv);
   let a = tex.a * clamp(aura.u_burstState.y, 0.0, 1.0);
   if (a < 0.005) { discard; }
-  let rgb = a3dSrgbToLinear(tex.rgb) * max(aura.u_burstState.z, 0.5);
+  let rgb = a3dSrgbToLinear(tex.rgb) * max(aura.u_burstState.z, 0.2);
   return vec4<f32>(rgb, a);
 }`);
 

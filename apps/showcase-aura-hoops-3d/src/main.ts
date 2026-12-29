@@ -138,7 +138,7 @@ import {
   type RuntimePoseNodeLike
 } from "./art/proceduralModels";
 import { headLookAngles, headLookQuat, stepHeadLook, worldToActor, type HeadLookAngles } from "./headLook";
-import { SCOREBOARD_NODE_ID, courtNameNode, scoreboardNode, scoreboardText } from "./diegetic";
+import { BOARD_GLOW, RIM_SPARK_GLOW, SCOREBOARD_NODE_ID, courtNameNode, scoreboardNode, scoreboardText } from "./diegetic";
 import { projectCrops, type QaCropSubject } from "./qaCrops";
 import { MarkerPool, parkedTransforms, type MarkerSlot } from "./markerPools";
 import { LIVE_CAM, MAKE_FOV_KICK, ReplayRing, createBroadcast, createLetterbox, frameCameraForAspect, railPose, replayPose, replaySourceTime, type V3 as BroadcastV3 } from "./broadcast";
@@ -595,6 +595,8 @@ const initialParams = typeof window !== "undefined" ? new URLSearchParams(window
 const QA_DT = initialParams.get("diag") === "1" ? Number(initialParams.get("qaDt")) || 0 : 0;
 /** ?diag=1&qaCam=front is a close front-left view for filmstrips; ?diag=1&qaLean=1.2 scales the running-dribble waist bend and &qaLead=2 the palm look-ahead (measurement only). */
 const QA_LEAN = initialParams.get("diag") === "1" ? Number(initialParams.get("qaLean")) || 1 : 1;
+/** `?diag=1&qaMarks=0` leaves the court marks out, to compare frame rates. */
+const QA_MARKS = !(initialParams.get("diag") === "1" && initialParams.get("qaMarks") === "0");
 const QA_SERVE = initialParams.get("diag") === "1" && initialParams.get("qaServe") === "away";
 const QA_STAND = initialParams.get("diag") === "1" && initialParams.get("qaStand") === "1";
 const QA_CAM_FRONT = initialParams.get("diag") === "1" && initialParams.get("qaCam") === "front";
@@ -896,7 +898,8 @@ function buildHoopNodes(): any[] {
     segmentsY: 6,
     pinMode: "ring",
     wind: [0.35, 0, 0.2],
-    color: "#f6f5ef",
+    // Rucker's net hangs in front of the night sky: a darker cord there (flash safety, see BOARD_GLOW).
+    color: venue.id === "rucker" ? "#868b92" : "#f6f5ef",
     position: [RIM[0], RIM[1] - 0.24, RIM[2]]
   });
   return [
@@ -1160,7 +1163,7 @@ function buildVenueDressing(v: VenueSpec): any[] {
     }
     nodes.push(
       buildScoreboardGantryNode(),
-      primitives.box({ name: "scoreboard-glow", size: [6.4, 2.2, 0.24], castShadow: false, material: material.emissive({ color: "#1a0f04", emissive: "#ff8c24", emissiveIntensity: LOOK_ORIGINAL ? 0.5 : 2.1, practical: true }) } as any).position(0, 5.4, -12.3).runtime(game.runtimeNode("scoreboard-glow")),
+      primitives.box({ name: "scoreboard-glow", size: [6.4, 2.2, 0.24], castShadow: false, material: material.emissive({ color: "#1a0f04", emissive: BOARD_GLOW.color, emissiveIntensity: BOARD_GLOW.intensity, practical: true }) } as any).position(0, 5.4, -12.3).runtime(game.runtimeNode("scoreboard-glow")),
       // Courtside broadcast LED scorer's table ribbon (sleek dark housing + crisp segmented amber/crimson broadcast LED bars)
       ...(!LOOK_ORIGINAL ? [
         primitives.box({ name: "courtside-led-cabinet", size: [4.6, 0.54, 0.18], castShadow: false, receiveShadow: true, material: material.studioMetal({ color: "#0f141e", roughness: 0.22, envMapIntensity: 0.9 }) } as any).position(0, 0.32, COURT_Z0 - 1.12),
@@ -1302,7 +1305,7 @@ function buildScene(v: VenueSpec): any {
     .addMany(buildAthlete("a2", "away"))
     .addMany(buildAthlete("a3", "away"))
     .addMany(buildAthlete("a4", "away"));
-  if (LOOK_ORIGINAL) courtMarks.unmount();
+  if (LOOK_ORIGINAL || !QA_MARKS) courtMarks.unmount();
   else s.addMany(courtMarks.mount({ wet: COURT_RIGS[v.id].weather.wetGround, floor: COURT_RIGS[v.id].surface.floor }));
   return s;
 }
@@ -4376,7 +4379,7 @@ function frame(dtRaw: number): void {
       const yawToCam = Math.atan2(cam.eye[0] - RIM[0], cam.eye[2] - RIM[2]);
       const s = (0.95 + progress * 0.45) * rimSparksStrength;
       rimSparksCard.setPosition(RIM[0], RIM[1] - 0.12, RIM[2]).setRotation(Math.PI / 2, yawToCam, 0).setScale([s, 1, s]).setVisible(true);
-      try { (rimSparksCard as any).setUniform?.("burstState", [frameIdx, fade, 1.55 * rimSparksStrength, 0]); } catch { /* custom uniform best-effort */ }
+      try { (rimSparksCard as any).setUniform?.("burstState", [frameIdx, fade, RIM_SPARK_GLOW * rimSparksStrength, 0]); } catch { /* custom uniform best-effort */ }
     } else {
       rimSparksCard.setScale(HIDDEN).setVisible(false);
     }

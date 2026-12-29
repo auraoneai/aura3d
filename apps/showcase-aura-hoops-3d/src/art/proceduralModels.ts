@@ -1208,7 +1208,7 @@ export function buildScoreboardGantryNode(): AuraNodeBuilder<AuraSceneNode> {
   const trussMat = material.brushedMetal({ color: "#8c96a2", roughness: 0.26, envMapIntensity: 1.45 });
   const cabinetMat = material.studioMetal({ color: "#141820", roughness: 0.24 });
   const accentTrimMat = material.clearcoatPaint({ color: "#ff7a1a", roughness: 0.18, clearcoat: 0.92 });
-  const shotClockLed = material.emissive({ color: "#380906", emissive: "#ff3a1f", emissiveIntensity: 3.6, practical: true });
+  const shotClockLed = material.emissive({ color: "#380906", emissive: "#ff3a1f", emissiveIntensity: 0.6, practical: true });
 
   const gantryTruss = combineRaw([
     place(latticeTrussMesh({ span: [0.46, 6.2, 0.46], bays: 8, chordRadius: 0.024 }), [-3.65, 3.1, -0.35]),

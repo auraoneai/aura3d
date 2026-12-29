@@ -9,6 +9,16 @@ import { material, text3D, type AuraNodeBuilder, type AuraSceneNode } from "@aur
 export const SCOREBOARD_NODE_ID = "court-score-sdf";
 export const COURT_NAME_NODE_ID = "court-name-paint";
 
+/**
+ * Glow of the big board behind the Rucker basket and of what hangs in front of it. The camera rises and drops after a shot, so
+ * every edge here swings over the night sky several times a second: the board stays close to the sky's brightness (under the 0.1
+ * luminance step that counts as a flash, WCAG 2.3.1) and only the small score digits stand out.
+ */
+export const BOARD_GLOW = { color: "#ff8c24", intensity: 0.15 } as const;
+export const SCORE_GLOW = { color: "#ffd257", intensity: 0.6 } as const;
+/** Brightness of the rim spark card at strength 1. */
+export const RIM_SPARK_GLOW = 0.4;
+
 export function scoreboardText(home: number, away: number, lab: boolean): string {
   return `${home}  ${lab ? "-" : away}`;
 }
@@ -20,7 +30,7 @@ export function scoreboardNode(text: string): AuraNodeBuilder<AuraSceneNode> {
     depth: 0.018,
     letterSpacing: 0.06,
     backend: "sdf",
-    material: material.emissive({ color: "#2c1705", emissive: "#ffd257", emissiveIntensity: 2.5, practical: true })
+    material: material.emissive({ color: "#2c1705", emissive: SCORE_GLOW.color, emissiveIntensity: SCORE_GLOW.intensity, practical: true })
   })
     .position(0, 5.4, -12.12)
     // A stable runtime id is what `app.nodes.remove(SCOREBOARD_NODE_ID)` keys on. Without it each rebuilt score was added under
