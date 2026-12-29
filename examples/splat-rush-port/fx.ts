@@ -43,7 +43,28 @@ export function vignetteOpacity(multiplier: number, rainbow: boolean, seconds: n
   return Math.min(0.5, 0.14 * (level - 2) + 0.1 + 0.05 * Math.sin(seconds * 7));
 }
 
+/** Shortest time between two screen flashes. */
+export const FLASH_GAP_SECONDS = 0.55;
+
+/**
+ * What a flash may really show. Perfect gates come up to 2.2 times a second and each one changes the whole screen, so the
+ * routine flashes stay near 0.1, the rare ones at 0.2, and none follows another within `FLASH_GAP_SECONDS` unless it is
+ * stronger (WCAG 2.3.1). Returns 0 for a flash that must be left out.
+ */
+export class FlashLimiter {
+  private at = -Infinity;
+  private last = 0;
+  next(strength: number, seconds: number): number {
+    const shown = strength <= 0.18 ? strength * 0.55 : 0.2;
+    if (seconds - this.at < FLASH_GAP_SECONDS && shown <= this.last) return 0;
+    this.at = seconds;
+    this.last = shown;
+    return shown;
+  }
+}
+
 export class ScreenFx {
+  private readonly limiter = new FlashLimiter();
   private readonly flashEl: HTMLDivElement;
   private readonly vignetteEl: HTMLDivElement;
   private readonly revealEl: HTMLDivElement;
@@ -61,9 +82,11 @@ export class ScreenFx {
   }
 
   flash(color: string, strength: number): void {
+    const shown = this.limiter.next(strength, performance.now() / 1000);
+    if (shown === 0) return;
     this.flashEl.style.transition = "none";
     this.flashEl.style.background = color;
-    this.flashEl.style.opacity = String(strength);
+    this.flashEl.style.opacity = String(shown);
     requestAnimationFrame(() => {
       this.flashEl.style.transition = "opacity 0.35s ease-out";
       this.flashEl.style.opacity = "0";

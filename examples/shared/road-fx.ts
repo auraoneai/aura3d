@@ -10,8 +10,9 @@
  * ballistic arc, then flattens into a dome. Both read the game's state, draw from their own seed and allocate their pools
  * once.
  *
- * Flash safety: most blobs land on the player's own trail, nothing glows, and blobs and pieces shrink away before the last metres in
- * front of the camera, where contrasting spots would pass several times a second (WCAG 2.3.1).
+ * Flash safety (WCAG 2.3.1): contrasting spots that stream past the camera flash. So what is thrown flies at about the player's
+ * speed and stands still on screen, blobs land on the player's own trail, pieces are few and close to the road's
+ * brightness, and both shrink away before the last metres in front of the camera. `road-flicker.test.ts` measures this.
  */
 import { instances, material, type AuraApp, type AuraNodeBuilder, type AuraSceneNode } from "@aura3d/engine";
 import { seededRandom } from "@aura3d/engine/procedural";
@@ -68,22 +69,23 @@ export class PaintBlobs {
   }
 
   /** `still` (reduced motion, low quality) puts the blobs straight on the road. */
-  hit(hit: PaintHit, count: number, still: boolean): void {
+  hit(hit: PaintHit, count: number, still: boolean, reachOut = true): void {
     const { s, random } = this, strength = hit.strength ?? 1;
     for (let k = 0; k < Math.min(count, this.capacity); k++) {
       const i = this.next, o = i * 9;
       this.next = (i + 1) % this.capacity;
       if (s[o + 7]! >= LIFE) this.alive++;
-      // Two in three stay within the trail's width; the rest reach out over the road.
-      const side = random() * 2 - 1, wide = k % 3 === 2, reach = side * (wide ? 2.5 : 0.9);
+      // Most stay within the trail's width; every fourth may reach out over the road.
+      const side = random() * 2 - 1, wide = reachOut && k % 4 === 3, reach = side * (wide ? 2.5 : 0.7);
       const lift = (3.2 + 3.4 * random()) * Math.sqrt(strength), air = (2 * lift) / GRAVITY;
       s[o] = hit.x + side * 0.4;
       s[o + 1] = still ? this.floor : hit.y + 0.2 * random();
       s[o + 2] = hit.road - 0.4 - 0.8 * random() - (still ? 1.5 + 5 * random() : 0);
       s[o + 3] = still ? 0 : (reach - side * 0.4) / air;
       s[o + 4] = still ? 0 : lift;
-      s[o + 5] = still ? 0 : -hit.speed * (1.05 + 0.5 * random());
-      s[o + 6] = (wide ? 0.22 + 0.2 * random() : 0.34 + 0.4 * random() ** 2) * (0.7 + 0.3 * strength);
+      // About the player's speed: in the air a drop stands still on screen, and it lands on the player's own trail.
+      s[o + 5] = still ? 0 : -hit.speed * (0.95 + 0.1 * random());
+      s[o + 6] = (wide ? 0.22 + 0.2 * random() : 0.3 + 0.26 * random()) * (0.7 + 0.3 * strength);
       s[o + 7] = 0;
       s[o + 8] = still ? 0 : -1;
       const shade = 0.88 + 0.2 * random();
@@ -130,8 +132,8 @@ export class PaintBlobs {
   }
 }
 
-/** Shortest time between two crowns. With the gate that caused it, one crown per hit could pass 3 flashes a second. */
-export const CROWN_SECONDS = 1.2;
+/** Shortest time between two crowns, and between two hits that throw paint beside the trail. */
+export const CROWN_SECONDS = 1.5;
 
 export interface RoadPaint {
   readonly nodes: readonly AuraNodeBuilder<AuraSceneNode>[];
@@ -163,8 +165,9 @@ export function createRoadPaint(options: { readonly id: string; readonly tier: S
   return {
     nodes: [node, ...crown.nodes], blobs, crown: crown.field,
     hit(at, still) {
-      blobs.hit(at, budget.perHit, still || tier === "minimal");
-      if (still || sinceCrown < CROWN_SECONDS) return;
+      const rested = sinceCrown >= CROWN_SECONDS;
+      blobs.hit(at, budget.perHit, still || tier === "minimal", rested);
+      if (still || !rested) return;
       sinceCrown = 0;
       for (let c = 0; c < 3; c++) { sheet[c] = at.rgb[c]!; rim[c] = Math.min(1, at.rgb[c]! * 1.12 + 0.05); }
       // Wide enough to stand round the player instead of over it.
@@ -264,7 +267,7 @@ export class RoadDebris {
       if (panel.hole !== undefined && Math.hypot(x, y) < panel.hole) continue;
       thrown += this.burst({
         at: [panel.at[0] + x, panel.at[1] + y, panel.at[2]], count: 1, direction: [u * 0.3, 0.16 + 0.12 * v, -1], spread: 0.09,
-        speed: [panel.speed * 1.05, panel.speed * 1.7], size: panel.size, shape: [1, 0.7, 0.8], color: panel.accent && i % 3 === 0 ? panel.accent : panel.color, seconds: 3.5
+        speed: [panel.speed * 1.0, panel.speed * 1.2], size: panel.size, shape: [1, 0.7, 0.8], color: panel.accent && i % 3 === 0 ? panel.accent : panel.color, seconds: 3.5
       });
     }
     return thrown;

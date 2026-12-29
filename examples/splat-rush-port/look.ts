@@ -234,7 +234,8 @@ export const LOOKS: Readonly<Record<LookId, SplatLook>> = {
     bunting: { spacing: 26 },
     sway: { balloonDeg: 5, islandDeg: 2.5 },
     spires: { count: 54, radius: 96, baseY: -24, minHeight: 12, maxHeight: 30, colors: ["#4a3f72", "#5a4a80", "#6a5a85"] },
-    gateShadow: { length: 1.35, alpha: 0.26 },
+    /* faint: bar and shadow both cross the pale deck, so a darker shadow doubles every gate's flash (WCAG 2.3.1) */
+    gateShadow: { length: 1.35, alpha: 0.12 },
     gates: { drips: true, wobble: 0.045, wobbleHz: 0.9, squashSeconds: 0.25 }
   }
 };

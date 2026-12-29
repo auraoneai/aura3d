@@ -353,7 +353,7 @@ ${mirror ? MIRROR_APPLY : ""}
   c = c * (1.0 - aura.u_crContact.y * (1.0 - splatMask) * (1.0 - smoothstep(0.0, aura.u_crContact.x, vWorld.y)));
   let inkMask = step(0.001, aura.u_crInk.w) * (1.0 - splatMask) * (1.0 - smoothstep(aura.u_crInk.w - inkFw, aura.u_crInk.w + inkFw, ndv));
   c = mix(c, aura.u_crInk.rgb, inkMask * 0.88);
-  c = mix(c, aura.u_crNear.rgb, aura.u_crNear.w * (1.0 - smoothstep(11.0, 28.0, length(vWorld - aura.u_cameraPosition))));
+  c = mix(c, aura.u_crNear.rgb, aura.u_crNear.w * (1.0 - smoothstep(16.0, 40.0, length(vWorld - aura.u_cameraPosition))));
   return vec4<f32>(haze(shoulder(c), vWorld) + aura.u_emissive, aura.u_alpha);
 }`);
 }
@@ -362,7 +362,8 @@ export const CARNIVAL_CLOUD_FRAGMENT_WGSL = stage([SHOULDER, BAND, HAZE], /* wgs
 @fragment fn fs_main(@location(0) vNormal: vec3<f32>, @location(1) vWorld: vec3<f32>, @location(4) vTone: vec3<f32>) -> @location(0) vec4<f32> {
   let N = normalize(vNormal);
   let d = dot(N, aura.u_crSunDir) * 0.7 + N.y * 0.3;
-  let c = mix(aura.u_crCloudShadow, aura.u_crCloudTop, band(d, 0.08) * 0.75 + band(d, 0.55) * 0.25) * vTone;
+  let top = mix(band(d, 0.08) * 0.75 + band(d, 0.55) * 0.25, 0.25, 0.8 * (1.0 - smoothstep(40.0, 95.0, length(vWorld - aura.u_cameraPosition))));
+  let c = mix(aura.u_crCloudShadow, aura.u_crCloudTop, top) * vTone;
   return vec4<f32>(haze(shoulder(c), vWorld), aura.u_alpha);
 }`);
 

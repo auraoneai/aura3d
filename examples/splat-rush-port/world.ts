@@ -732,6 +732,12 @@ export function buntingMesh(): { mesh: MeshData; tones: number[] } {
 }
 
 /**
+ * Glow of the horizon spires, halfway between the sea and the sky behind them: near-black shafts swept over the pale sea with
+ * every turn of the camera, a flashing hazard over a third of the screen (WCAG 2.3.1).
+ */
+export const spireHaze = (tod: TimeOfDay): Rgb => [0, 1, 2].map((c) => 0.9 * (0.65 * tod.sea[c]! + 0.35 * tod.rose[c]!)) as unknown as Rgb;
+
+/**
  * CR-W2 sculpted lacquer spires and studio domes on a ring around the road (static: the world scrolls past the ball,
  * the horizon does not). Positions come from a fixed integer hash, never from the sim's random stream. Each piece is a
  * smooth 28-sided shaft with a stepped plinth plus a tapered spire or observatory dome, toned with the violet haze colours.
@@ -914,6 +920,8 @@ export function rolledUp(position: readonly number[], target: readonly number[],
   return [ux * ca + rx * sa, uy * ca, uz * ca + rz * sa];
 }
 
+const PAINT_LINEAR: readonly Rgb[] = COLORS.map(hexLinear);
+
 /** Plan scale of a carnival splatter: its outermost drop then lies inside the paint ribbon's narrowest place. */
 export const SPLATTER_ON_RIBBON = 0.56;
 
@@ -980,7 +988,7 @@ export function buildWorld(options: WorldOptions): World {
     builder.add(geometry.custom(geometry.dynamic({
       positions: f32(ring.mesh.positions), normals: f32(ring.mesh.normals), uvs: f32(ring.mesh.uvs), indices: Uint32Array.from(ring.mesh.indices), bounds: OPEN_BOUNDS,
       attributes: { tone: { itemSize: 3, data: f32(ring.tones) } }
-    }), { name: "spires", material: material.custom(toon([1, 1, 1], { tone: true })) }).runtime({ id: "spires" }));
+    }), { name: "spires", material: material.custom(toon([1, 1, 1], { tone: true, emissive: spireHaze(timeOfDay(look, 0) as TimeOfDay) })) }).runtime({ id: "spires" }));
   }
   addBackdrop(builder, look, sim.player.z);
 
@@ -1033,7 +1041,7 @@ export function buildWorld(options: WorldOptions): World {
   const rails = new Batch(carnival ? curbRailMesh(20) : sphereMesh(1, 8, 6), MAX_SEG * 2);
   const dashes = new Batch(carnival ? trackChevronMesh() : boxMesh(0.15, 0.02, 1.2), DASH_MAX);
   addBatch("deck", deck, toon([1, 1, 1], { map: rampTex, ...(look.toon ? { canvas: [look.toon.canvas.weave, look.toon.canvas.streak] as const, mirror: true } : {}) }));
-  addBatch("rails", rails, toon(hexLinear(carnival ? RAIL_PLUM : "#c3b1f0"), { gloss: carnival ? 0.52 : 0, contact: true, env: look.toon?.env.rails ?? 0, ink: 0.2 }));
+  addBatch("rails", rails, toon(hexLinear(carnival ? RAIL_PLUM : "#c3b1f0"), { gloss: carnival ? 0.52 : 0, contact: true, env: look.toon?.env.rails ?? 0, ink: 0.2, near: [hexLinear("#c4a0a8"), 0.6] }));
   addBatch("dashes", dashes, toon(carnival ? hexLinear("#fff1dc") : [1, 1, 1], { gloss: carnival ? 0.36 : 0 }));
 
   /* gates: one gantry per row (gateGantry.ts, pass-through QA): each gate draws its lane's bar segment (+ CR-M3 high-segment
@@ -1292,6 +1300,7 @@ export function buildWorld(options: WorldOptions): World {
         for (const id of TOON_NODE_IDS) {
           writeUniforms(node(id), lightUniforms);
         }
+        if (look.spires) node("spires").setUniform?.("emissive", [...spireHaze(tod)]);
         const clouds = node("clouds");
         clouds.setUniform?.("crSunDir", [...tod.sunDirection]);
         clouds.setUniform?.("crCloudTop", [...tod.cloudTop]);
@@ -1462,7 +1471,7 @@ export function buildWorld(options: WorldOptions): World {
               if (o.phase === "playing") {
                 roadPaint?.hit({
                   x: p.x, y: p.y, road: p.z - (scroll - back), speed: o.speed,
-                  rgb: o.isRainbowActive ? rainbow(elapsed) : hexLinear(COLORS[g.colorIndex] as string)
+                  rgb: PAINT_LINEAR[o.playerColorIndex] ?? PAINT_LINEAR[0]!
                 }, view.reducedMotion === true);
               }
               if (carnival && !view.reducedMotion) {
@@ -1568,7 +1577,8 @@ export function buildWorld(options: WorldOptions): World {
 
         if (trail) {
           const road = scroll - back - p.z;
-          if (o.phase === "playing") trail.step(road, p.x, rgb);
+          /* the player's own colour, also in rainbow mode: a ribbon that cycles through bright and dark hues would pulse */
+          if (o.phase === "playing") trail.step(road, p.x, PAINT_LINEAR[o.playerColorIndex] ?? PAINT_LINEAR[0]!);
           else if (o.phase === "splash") trail.clear();
           const h = node("paint-trail");
           if (trail.active !== trailShown) h.setVisible(trailShown = trail.active);

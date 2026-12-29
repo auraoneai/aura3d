@@ -378,7 +378,7 @@ ${mirror ? MIRROR_APPLY : ""}
   c *= 1.0 - crContact.y * (1.0 - splatMask) * (1.0 - smoothstep(0.0, crContact.x, vWorld.y));
   float inkMask = step(0.001, crInk.w) * (1.0 - splatMask) * (1.0 - smoothstep(crInk.w - inkFw, crInk.w + inkFw, ndv));
   c = mix(c, crInk.rgb, inkMask * 0.88);
-  c = mix(c, crNear.rgb, crNear.w * (1.0 - smoothstep(11.0, 28.0, length(vWorld - cameraPosition))));
+  c = mix(c, crNear.rgb, crNear.w * (1.0 - smoothstep(16.0, 40.0, length(vWorld - cameraPosition))));
   outColor = vec4(haze(shoulder(c), vWorld) + emissive, alpha);
 }`;
 
@@ -396,7 +396,9 @@ ${HAZE}
 void main() {
   vec3 N = normalize(vNormal);
   float d = dot(N, crSunDir) * 0.7 + N.y * 0.3;
-  vec3 c = mix(crCloudShadow, crCloudTop, band(d, 0.08) * 0.75 + band(d, 0.55) * 0.25) * vTone;
+  // The bright tops lose their contrast close to the camera, where they sweep over the sea several times a second.
+  float top = mix(band(d, 0.08) * 0.75 + band(d, 0.55) * 0.25, 0.25, 0.8 * (1.0 - smoothstep(40.0, 95.0, length(vWorld - cameraPosition))));
+  vec3 c = mix(crCloudShadow, crCloudTop, top) * vTone;
   outColor = vec4(haze(shoulder(c), vWorld), alpha);
 }`;
 
