@@ -97,14 +97,17 @@ export function apexCanopyGlassMaterial(): AuraMaterialSpec {
   });
 }
 
-/** Sculpted carrier launch ramp deck: brushed anodized tangerine steel with subtle warm guide glow. */
+/**
+ * Sculpted carrier launch ramp deck: brushed anodized tangerine steel with subtle warm guide glow. Burnt orange, about 60% of the
+ * light it had: the ramps pass close beside the car, between dark gaps (WCAG 2.3.1).
+ */
 export function apexRampDeckMaterial(): AuraMaterialSpec {
   return material.brushedMetal({
-    color: "#e0782f",
+    color: "#b25f23",
     roughness: 0.28,
     anisotropy: 0.82,
     emissive: APEX_PALETTE.tangerine,
-    emissiveIntensity: 0.14
+    emissiveIntensity: 0.08
   });
 }
 

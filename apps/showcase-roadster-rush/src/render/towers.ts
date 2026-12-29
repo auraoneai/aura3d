@@ -77,6 +77,14 @@ export function towerLayout(pz: number): TowerInstance[] {
   return out;
 }
 
+/**
+ * Light left in the near towers at road speed. Their pale lit faces stand behind the left and right lanes, so every carrier, ramp
+ * and dark gap between two trucks switched them off and on, up to seven times a second (WCAG 2.3.1). `near`: metres from the
+ * camera up to where that is all that is left, and where a tower keeps its full light. At rest every tower does.
+ */
+export const TOWER_RUSH_LIGHT = { left: 0.52, near: [130, 260] } as const;
+const RUSH_DIM = `${(1 - TOWER_RUSH_LIGHT.left).toFixed(2)} * RUSH * (1.0 - smoothstep(${TOWER_RUSH_LIGHT.near[0].toFixed(1)}, ${TOWER_RUSH_LIGHT.near[1].toFixed(1)}, length(CAMERA - vW)))`;
+
 const VERTEX = /* glsl */ `
 out vec3 vW;
 out vec3 vN;
@@ -204,6 +212,7 @@ void main() {
   float penthouseGlow = (1.0 - roof) * (1.0 - smoothstep(2.2, 5.6, vTop)) * step(1.9, vTop) * (1.0 - frame) * 0.30;
   float crown = crownUpper + crownLower + penthouseGlow;
   col += a3dSrgbToLinear(crownColor) * crown * crownGain;
+  col *= 1.0 - ${RUSH_DIM.replace("RUSH", "rush").replace("CAMERA", "cameraPosition")};
 
   // Grounded tower bases blend smoothly into the misty city deck below the freeway
   vec3 haze = a3dSrgbToLinear(hazeColor);
@@ -347,6 +356,7 @@ const WGSL_FRAGMENT = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_COLOR, WGSL_SSR], /
   let penthouseGlow = (1.0 - roof) * (1.0 - smoothstep(2.2, 5.6, vTop)) * step(1.9, vTop) * (1.0 - frameMask) * 0.30;
   let crown = crownUpper + crownLower + penthouseGlow;
   col = col + a3dSrgbToLinear(aura.u_crownColor) * crown * aura.u_crownGain;
+  col = col * (1.0 - ${RUSH_DIM.replace("RUSH", "aura.u_rush").replace("CAMERA", "aura.u_cameraPosition")});
 
   let haze = a3dSrgbToLinear(aura.u_hazeColor);
   let deckMist = mix(haze, a3dSrgbToLinear(aura.u_glassSky) * 0.52, 0.38);

@@ -15,10 +15,10 @@ import { SPARK_GLOW } from "../../../apps/showcase-roadster-rush/src/render/land
 import { bodyMatrixFromYXZ, rotateOffsetByMat3 } from "../../../apps/showcase-roadster-rush/src/native/presentation";
 import { CAR_BOX, FLAME_BOX, RoadComfort, TRAFFIC_COMFORT } from "../../../apps/showcase-roadster-rush/src/render/roadComfort";
 import { contrastKept, screenSpeed } from "../../../examples/shared/motion-comfort";
-import { apexRampRailMaterial } from "../../../apps/showcase-roadster-rush/src/art/paint";
+import { apexRampDeckMaterial, apexRampRailMaterial } from "../../../apps/showcase-roadster-rush/src/art/paint";
 import { APEX_PROCEDURAL_MATERIALS } from "../../../apps/showcase-roadster-rush/src/art/proceduralModels";
 import { heroFilm } from "./heroFilm";
-import { rushFor, towerGlassSpec } from "../../../apps/showcase-roadster-rush/src/render/towers";
+import { rushFor, TOWER_RUSH_LIGHT, towerGlassSpec } from "../../../apps/showcase-roadster-rush/src/render/towers";
 import { APEX_PLAYER_WAKE, HERO_WAKE, PLAYER_WAKE_COLOR, TAIL_RIBBON_COLOR, WakeTrail, heroWakeIntensity, packEnds, wakeIntensity, wakeSpec, type WakeSegment } from "../../../apps/showcase-roadster-rush/src/render/wakes";
 
 const has = (tool: string): boolean => spawnSync(tool, ["--version"]).status === 0;
@@ -194,6 +194,19 @@ describe("Apex Overdrive flash safety (WCAG 2.3.1)", () => {
     expect(rushFor(0)).toBe(0);
     expect(rushFor(18)).toBe(1);
     for (const source of [groundSpec(), towerGlassSpec("slab")]) for (const code of [source.glsl.fragment, source.wgsl!.fragment]) expect(code).toMatch(/blurNear = .*rush/);
+  });
+
+  it("near towers lose about half their light at road speed only, in both shader languages, and the ramps are burnt orange", () => {
+    const { left, near } = TOWER_RUSH_LIGHT, dim = (rush: string, camera: string) => `${(1 - left).toFixed(2)} * ${rush} * (1.0 - smoothstep(${near[0].toFixed(1)}, ${near[1].toFixed(1)}, length(${camera} - vW)))`;
+    expect(left).toBeLessThanOrEqual(0.55);
+    for (const variant of ["slab", "stepped", "blade"] as const) {
+      const spec = towerGlassSpec(variant);
+      expect(spec.glsl.fragment).toContain(dim("rush", "cameraPosition"));
+      expect(spec.wgsl!.fragment).toContain(dim("aura.u_rush", "aura.u_cameraPosition"));
+    }
+    const ramp = apexRampDeckMaterial() as { color?: string; emissiveIntensity?: number }, [r, g, b] = linear(ramp.color!) as [number, number, number];
+    expect(0.2126 * r + 0.7152 * g + 0.0722 * b).toBeLessThan(0.19);
+    expect(ramp.emissiveIntensity).toBeLessThan(0.1);
   });
 
   it.skipIf(!has("glslangValidator") || !has("naga"))("the changed programs compile as GLSL and WGSL", () => {
