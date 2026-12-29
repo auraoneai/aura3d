@@ -256,9 +256,10 @@ export const WALL_RETRACT_PER_M = 2;
 
 /**
  * View z over which a gate's pedestals, ice pylons and floor stencils flatten to the road, before the runner reaches them.
- * Dark against the pale clouds, they swept past the camera at every gate and flashed the near view (WCAG 2.3.1).
+ * Dark against the pale clouds, they swept past the camera at every gate and flashed the near view (WCAG 2.3.1). They are flat
+ * before the wall's outlines turn sharp (`WALL_SHARP`), so the two never add up.
  */
-export const PORTAL_FOLD = { from: -13, gone: -7 } as const;
+export const PORTAL_FOLD = { from: -26, gone: -18 } as const;
 /** Height left, 1 to nearly 0. */
 export function portalHeight(z: number): number {
   const t = Math.min(1, Math.max(0, (z - PORTAL_FOLD.from) / (PORTAL_FOLD.gone - PORTAL_FOLD.from)));
@@ -893,11 +894,11 @@ export function buildWorld(options: WorldOptions): World {
         cloudsPlaced = true;
       }
 
-      function updateScenery(scrollNow: number, elapsedNow: number, reducedNow: boolean, aspect: number): void {
-        const step = aspect < 1 ? PILLAR_STEP.portrait : 1, pillarSpan = PILLAR_SPACING * PILLAR_COUNT;
+      function updateScenery(scrollNow: number, elapsedNow: number, reducedNow: boolean): void {
+        const pillarSpan = PILLAR_SPACING * PILLAR_COUNT;
         for (let i = 0; i < PILLAR_COUNT; i++) {
           const z = ((((i * PILLAR_SPACING + scrollNow) % pillarSpan) + pillarSpan) % pillarSpan) - pillarSpan + 30;
-          const visible = i % step === 0 && z > -128 && z < 16;
+          const visible = i % PILLAR_STEP === 0 && z > -128 && z < 16;
           const h = node(`pillar-${i}`).setVisible(visible);
           if (visible) h.setPosition(0, 0, z);
         }
@@ -1364,7 +1365,7 @@ export function buildWorld(options: WorldOptions): World {
         particles.flush(node("particles"));
 
         if (!cloudsPlaced) placeClouds();
-        updateScenery(scroll, elapsed, reduced, aspect);
+        updateScenery(scroll, elapsed, reduced);
 
         /* camera + real-time ImpactRig trauma & boost FOV kick */
         const pose = view.camera ?? view.shown?.camera ?? { x: 0.5 * p.x, y: p.y + 5, z: p.z + 9, lookX: p.x, lookY: p.y, lookZ: p.z - 10 };

@@ -32,7 +32,7 @@ describe("shape shift sprint with the motion smear", () => {
     const { film, shapes } = contrast(size, seed);
     console.log("SMEARED", name, "seed", seed, "area", film.area.toFixed(3), "circle, square, triangle", shapes.map((s) => `${s.ratio.toFixed(2)}/${s.apart.toFixed(0)}`).join(" "));
     expect(film.seconds).toBe(0);
-    expect(film.area).toBeLessThan(0.13);
+    expect(film.area).toBeLessThan(0.11);
     const [circle, square, triangle] = shapes as [typeof shapes[0], typeof shapes[0], typeof shapes[0]];
     for (const s of [circle, triangle]) { expect(s.apart).toBeGreaterThan(30); expect(s.ratio).toBeGreaterThan(1.35); }
     // gold is about as bright as the wall: it reads by its hue, 9 to 38 apart when it was washed out

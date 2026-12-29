@@ -1097,10 +1097,10 @@ export function mergedCloudSeaGeometry() {
 export const PILLAR_SPACING = 52;
 export const PILLAR_COUNT = 9;
 /**
- * A portrait frame shows every third pair of pillars, evenly spaced. There they pass right beside the walls, and were the largest
- * part of what still flickered (WCAG 2.3.1); the outlines on the walls need that margin.
+ * Every third pair of pillars is shown, evenly spaced. They pass right beside the walls and flickered (WCAG 2.3.1); the outlines
+ * on the walls need that margin.
  */
-export const PILLAR_STEP = { portrait: 3 } as const;
+export const PILLAR_STEP = 3;
 export const SEA_TILE = { w: 360, d: 120, count: 3, y: -21 } as const;
 
 /** Every scenery program (for the GLSL compile and WGSL twin tests). */

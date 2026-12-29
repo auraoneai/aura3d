@@ -75,7 +75,7 @@ describe("shape shift sprint breaking walls", () => {
   it("rims are dark while the runner picks a lane and pale before they sweep by; pedestals are flat by then", () => {
     expect(rimNear(-14)).toBe(0);
     expect(rimNear(-6)).toBe(1);
-    expect(portalHeight(-13)).toBe(1);
-    expect(portalHeight(-7)).toBeLessThan(0.01);
+    expect(portalHeight(-26)).toBe(1);
+    expect(portalHeight(-18)).toBeLessThan(0.01);
   });
 });
