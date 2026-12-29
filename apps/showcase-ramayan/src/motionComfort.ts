@@ -16,13 +16,13 @@ import { effects, type AuraCustomPostPass } from "@aura3d/engine";
 import { MotionComfort, SHORT_SMEAR, type ComfortHost, type ComfortStrength, type ComfortSubject, type ComfortUniforms } from "../../../examples/shared/motion-comfort";
 import type { PresentedState } from "./presentation";
 
-/** `from` and `full` are read against the steady bound. */
+/** `from` and `full` are read against the steady bound. The smear is short, so the player can see where he turns; the limit does the work. */
 export const CHASE_SMEAR: ComfortStrength = {
-  ...SHORT_SMEAR, from: 0.15, full: 0.6, smear: { seconds: 0.08, longest: 0.1, spacing: 8, taps: 10, behind: 0.15 }, limit: { knee: 0.02, bright: 0.045, dark: 0.07 }
+  ...SHORT_SMEAR, from: 0.15, full: 0.6, smear: { seconds: 0.03, longest: 0.035, spacing: 8, taps: 6, behind: 0.15 }
 };
 export const HOLD_SECONDS = 1;
 /** Pan speed (frame widths a second) where the row limit starts and where it is complete, its cap, and how slowly it lets go. */
-export const PAN_LIMIT = { from: 1, full: 2.2, most: 0.04, gain: 8, releaseSeconds: 0.3 } as const;
+export const PAN_LIMIT = { from: 1, full: 2.2, most: 0.03, gain: 8, releaseSeconds: 0.3 } as const;
 /** A camera jump of more metres than this in a frame is a cut: a restart, another place. */
 const CUT_METRES = 4;
 /** The shake is counted as if everything were this near, metres. */
