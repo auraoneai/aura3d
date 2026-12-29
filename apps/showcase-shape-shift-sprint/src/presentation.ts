@@ -87,18 +87,33 @@ export function blendShown(a: Shown, b: Shown, t: number): Shown {
   };
 }
 
+/**
+ * One stepped-back copy per entity, kept for the entity's life. The world gives each object it sees a pool slot, so a new
+ * copy every frame dealt the slots out again every frame: red and blue gate posts swapped places up to 60 times a second
+ * and a wall cell that had been hit came back.
+ */
+const steppedBack = new WeakMap<object, { z: number }>();
+function stepBack<T extends { z: number }>(list: readonly T[], back: number): T[] {
+  return list.map((entity) => {
+    let copy = steppedBack.get(entity) as T | undefined;
+    if (!copy) steppedBack.set(entity, copy = { ...entity });
+    Object.assign(copy, entity);
+    copy.z = entity.z - back;
+    return copy;
+  });
+}
+
 /** The sim the world reads: presented player/camera, scrolling entities stepped back (the real sim is untouched). */
 export function viewOf(sim: ShapeShiftSim, shown: Shown): ShapeShiftSim {
   const back = shown.back;
-  const shift = <T extends { z: number }>(list: readonly T[]): T[] => (back === 0 ? (list as T[]) : list.map((e) => ({ ...e, z: e.z - back })));
   return Object.create(sim, {
     o: { value: { ...sim.o, distance: sim.o.distance - back } },
     elapsed: { value: shown.elapsed },
     scroll: { value: sim.scroll - back },
     player: { value: { ...sim.player, ...shown.player } },
-    rows: { value: shift(sim.rows) },
-    tokens: { value: shift(sim.tokens) },
-    segments: { value: shift(sim.segments) }
+    rows: { value: stepBack(sim.rows, back) },
+    tokens: { value: stepBack(sim.tokens, back) },
+    segments: { value: stepBack(sim.segments, back) }
   }) as ShapeShiftSim;
 }
 

@@ -61,7 +61,8 @@ fn ramp(d: f32) -> f32 {
 ${relief ? RELIEF_WGSL : ""}
   let uvGrain = 1.0 + (sin(vUv.x * 37.699) * cos(vUv.y * 25.132)) * 0.014 * aura.u_clearcoat;
   var base = aura.u_baseColor${tone ? " * vTone" : ""} * uvGrain;
-${stripes ? "  base = mix(aura.u_stripeA, aura.u_stripeB, step(0.5, fract(vWorld.z / aura.u_stripePeriod)));" : ""}
+${stripes ? `  let stripeNear = 1.0 - smoothstep(16.0, 44.0, length(toCam));
+  base = mix(aura.u_stripeA, aura.u_stripeB, mix(step(0.5, fract(vWorld.z / aura.u_stripePeriod)), 0.5, 0.92 * stripeNear));` : ""}
   let skyC = vec3<f32>(0.88, 0.94, 1.0);
   let groundC = vec3<f32>(0.38, 0.32, 0.48);
   let hemi = mix(groundC, skyC, 0.5 * N.y + 0.5) * 0.32;
@@ -125,6 +126,7 @@ export const DICHROIC_GATE_FRAGMENT_WGSL = wgslStage([WGSL_POW, WGSL_SHOULDER, W
   c = c + mix(vec3<f32>(1.0), dichroic, 0.5) * (1.0 - edgeV) * 0.22;
 
   let d = length(toCam);
+  c = mix(c, min(c * 1.32, vec3<f32>(1.0)), 1.0 - smoothstep(24.0, 60.0, d));
   let f = clamp(1.0 - exp(-max(d - aura.u_fogStart, 0.0) * aura.u_fogDensity), 0.0, 1.0);
   let fc = mix(aura.u_fogColor, aura.u_fogLow, clamp((-vWorld.y - 6.0) / 26.0, 0.0, 1.0));
   a3dWriteSsrMaterial(N, vWorld, 0.08);

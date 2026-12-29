@@ -678,11 +678,12 @@ export function roadSegmentMesh(): MeshData {
   return m;
 }
 
-/** Per-vertex tone for the road template: strip white, dashes darker cream (multiplies the base colour). */
+/** Per-vertex tone for the road template: strip white, dashes a shade darker. They pass 8 to 14 times a second, so they stay
+ * within a tenth of the road's brightness (WCAG 2.3.1). */
 export function roadTones(): number[] {
   const tones: number[] = [];
   for (let v = 0; v < 4; v++) tones.push(1, 1, 1);
-  for (let v = 0; v < 8; v++) tones.push(0.82, 0.74, 0.62);
+  for (let v = 0; v < 8; v++) tones.push(0.93, 0.9, 0.84);
   return tones;
 }
 

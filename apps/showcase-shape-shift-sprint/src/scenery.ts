@@ -111,7 +111,9 @@ void main() {
 ${relief ? RELIEF_GLSL : ""}
   float uvGrain = 1.0 + (sin(vUv.x * 37.699) * cos(vUv.y * 25.132)) * 0.014 * clearcoat;
   vec3 base = baseColor${tone ? " * vTone" : ""} * uvGrain;
-${stripes ? "  base = mix(stripeA, stripeB, step(0.5, fract(vWorld.z / stripePeriod)));" : ""}
+${stripes ? `  /* The curb stripes pass the camera up to 7 times a second, so they fade to their average close to it (WCAG 2.3.1). */
+  float stripeNear = 1.0 - smoothstep(16.0, 44.0, length(toCam));
+  base = mix(stripeA, stripeB, mix(step(0.5, fract(vWorld.z / stripePeriod)), 0.5, 0.92 * stripeNear));` : ""}
   vec3 skyC = vec3(0.88, 0.94, 1.0);
   vec3 groundC = vec3(0.38, 0.32, 0.48);
   vec3 hemi = mix(groundC, skyC, 0.5 * N.y + 0.5) * 0.32;
@@ -243,6 +245,8 @@ void main() {
   c += mix(vec3(1.0), dichroic, 0.5) * (1.0 - edgeV) * 0.22;
 
   float d = length(toCam);
+  // A wall crosses the pale road twice a second: close to the camera it lifts towards the road's brightness (WCAG 2.3.1).
+  c = mix(c, min(c * 1.32, vec3(1.0)), 1.0 - smoothstep(24.0, 60.0, d));
   float f = clamp(1.0 - exp(-max(d - fogStart, 0.0) * fogDensity), 0.0, 1.0);
   vec3 fc = mix(fogColor, fogLow, clamp((-vWorld.y - 6.0) / 26.0, 0.0, 1.0));
   a3dWriteSsrMaterial(N, vWorld, 0.08);
