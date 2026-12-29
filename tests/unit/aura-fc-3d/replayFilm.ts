@@ -1,8 +1,8 @@
 import { FilmScanner } from "../../../packages/aura3d-cli/src/film-qa/scanner";
-import { LONG_SMEAR, contrastKept, screenSpeed, type ComfortUniforms } from "../../../examples/shared/motion-comfort";
+import { contrastKept, screenSpeed, type ComfortUniforms } from "../../../examples/shared/motion-comfort";
 import { fitCameraToAspect, replayPose } from "../../../apps/showcase-aura-fc-3d/src/game/camera";
 import { BOX_DEPTH, BOX_HALF_W, GOAL_DEPTH, GOAL_H, GOAL_HALF_W, PITCH_HX, PITCH_HZ } from "../../../apps/showcase-aura-fc-3d/src/game/dims";
-import { createPanCalm, createPitchComfort } from "../../../apps/showcase-aura-fc-3d/src/game/panCalm";
+import { PITCH_SMEAR, createPanCalm, createPitchComfort } from "../../../apps/showcase-aura-fc-3d/src/game/panCalm";
 import { createReplayBuffer } from "../../../apps/showcase-aura-fc-3d/src/game/replay";
 import { createSim } from "../../../apps/showcase-aura-fc-3d/src/game/sim";
 import { smear } from "../bunker-zero/turnFilm";
@@ -87,7 +87,7 @@ export function replayFilm(seed: number, seconds: number, fixed: boolean): Repla
       let kept = 0;
       for (let k = 0; k < 40; k++) { const u = ((k % 8) + 0.5) / 8, v = (Math.floor(k / 8) + 0.5) / 5; kept += contrastKept(screenSpeed(uniforms, u, v, depth[Math.floor((1 - v) * H) * W + Math.floor(u * W)]!)) / 40; }
       keptSum += kept; frames++; least = Math.min(least, kept);
-      smear(light, depth, a, b, c, uniforms, LONG_SMEAR);
+      smear(light, depth, a, b, c, uniforms, PITCH_SMEAR);
       for (let k = 0; k < W * H; k++) rgb[k * 3] = rgb[k * 3 + 1] = rgb[k * 3 + 2] = code(light[k]!);
       scanner.push(rgb);
     }

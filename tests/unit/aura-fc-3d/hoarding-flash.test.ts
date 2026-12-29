@@ -25,6 +25,15 @@ describe("the crowd softens while the camera pans", () => {
     for (let i = 0; i < 600; i++) { if (i % 20 < 10) a += (30 / 60) * (Math.PI / 180); const v = calm.step([0, 14, 24], [Math.sin(a) * 30, 0, 24 - Math.cos(a) * 30], 1 / 60, false); if (i > 120) { low = Math.min(low, v); high = Math.max(high, v); } }
     expect(high - low).toBeLessThan(0.15);
   });
+  it("keeps the supporters' own hues when they soften, in both shader languages", () => {
+    const { glsl, wgsl } = stadiumCrowdShaderSpec();
+    for (const code of [glsl.fragment, wgsl!.fragment]) expect(code).toMatch(/hue = \(min\(lit \/ light, vec3(?:<f32>)?\(3\.5\)\) - (?:1\.0|vec3<f32>\(1\.0\))\) \* 0\.052;/);
+    const shown = (lit: readonly number[]) => { const light = 0.2126 * lit[0]! + 0.7152 * lit[1]! + 0.0722 * lit[2]!; return [0.1, 0.115, 0.15].map((v, i) => v + (Math.min(lit[i]! / light, 3.5) - 1) * 0.052); };
+    const luma = (c: readonly number[]) => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
+    const [red, white] = [shown([0.6, 0.05, 0.04]), shown([0.8, 0.8, 0.8])];
+    expect(red[0]! / red[1]!).toBeGreaterThan(2);
+    expect(Math.abs(luma(red) - luma(white))).toBeLessThan(0.03);
+  });
   it("feeds the same uniform to both shader languages", () => {
     const spec = stadiumCrowdShaderSpec();
     expect(spec.uniforms!.panCalm).toEqual({ type: "f32", value: 0 });

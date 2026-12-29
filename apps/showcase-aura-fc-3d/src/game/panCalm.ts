@@ -1,12 +1,21 @@
 // Aura FC 3D — the crowd softens while the camera pans. Rows of bright supporters on dark stands cross each point of the
 // view several times a second during a pan, which is a flashing hazard (WCAG 2.3.1). A still camera keeps full contrast.
 
-import { MotionComfort, type ComfortHost } from "../../../../examples/shared/motion-comfort";
+import { MotionComfort, type ComfortHost, type ComfortStrength } from "../../../../examples/shared/motion-comfort";
 
 type Vec3 = readonly [number, number, number];
 
 /** What the smear is given during a goal replay: a camera that never moves, far from the pitch so that both ends count as cuts. */
 const STILL = { position: [0, 1000, 0], target: [0, 999, -1], fov: 34 } as const;
+
+/**
+ * Open play must stay readable in a pan, so players and lines are hardly smeared: at most 1.6% of the width. The brightness limit
+ * and the softened crowd (`PAN_SOFTEN`) carry the flash safety instead.
+ */
+export const PITCH_SMEAR: ComfortStrength = {
+  from: 0.12, full: 0.35, smear: { seconds: 0.012, longest: 0.016, spacing: 5, taps: 5, behind: 0.15 },
+  limit: { knee: 0.02, bright: 0.08, dark: 0.1 }, gain: [0.4, 1.8], centre: 1
+};
 
 /**
  * The shared motion smear over the whole picture: after a long ball the camera swings across bright players, white lines and
@@ -16,7 +25,7 @@ const STILL = { position: [0, 1000, 0], target: [0, 999, -1], fov: 34 } as const
 export function createPitchComfort(host: ComfortHost): { update(dt: number, aspect: number, ballX: number, ballZ: number, replay: boolean): void } {
   let still = false;
   const ball = { x: 0, y: 0.9, z: 0, halfWidth: 1.2, halfHeight: 1.3, halfDepth: 2 };
-  const pass = new MotionComfort({ post: host.post, diagnostics: () => host.diagnostics?.(), camera: { presented: () => (still ? STILL : host.camera!.presented()) } });
+  const pass = new MotionComfort({ post: host.post, diagnostics: () => host.diagnostics?.(), camera: { presented: () => (still ? STILL : host.camera!.presented()) } }, { strength: PITCH_SMEAR });
   return { update(dt, aspect, ballX, ballZ, replay) { ball.x = ballX; ball.z = ballZ; still = replay || !host.camera; pass.update(dt, aspect, ball); } };
 }
 
@@ -24,13 +33,13 @@ export function createPitchComfort(host: ComfortHost): { update(dt: number, aspe
  * Pan speed (degrees a second) at which the softening starts, and at which it is complete. Following the ball takes 8 at
  * the median and 21 for the fastest tenth of a match; the measured flashing came at about 30.
  */
-export const PAN_RANGE = [9, 20] as const;
+export const PAN_RANGE = [8.5, 12] as const;
 /** Most of the crowd's contrast that is taken away. */
-export const PAN_SOFTEN = 0.65;
+export const PAN_SOFTEN = 0.85;
 /** The same during a goal replay, from its first frame: its low camera sees the stands close by, and nothing else is softened. */
 export const REPLAY_SOFTEN = 0.97;
 /** Quick to soften, slow to come back, so the softening itself never pulses. */
-const RISE_SECONDS = 0.12, FALL_SECONDS = 1.2;
+const RISE_SECONDS = 0.04, FALL_SECONDS = 4;
 
 export interface PanCalm {
   /** Softening 0..1 for this frame's camera; `cut` marks a change of shot, `replay` a goal replay. */

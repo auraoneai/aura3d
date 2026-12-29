@@ -1080,7 +1080,10 @@ void main() {
   vec3 lit = albedo * (hemi * 0.62 + vec3(0.95, 0.97, 1.0) * (0.72 * ndotl + 0.34 * ndotl2)) * ao
            + vec3(0.88, 0.94, 1.0) * (spec + rim * 0.65);
   // While the camera pans the rows melt towards the stands behind them (panCalm.ts).
-  outColor = vec4(mix(lit, vec3(0.10, 0.115, 0.15), panCalm), 1.0);
+  // Their own hue stays, at that same brightness: only steps of brightness flash.
+  float light = max(dot(lit, vec3(0.2126, 0.7152, 0.0722)), 0.02);
+  vec3 hue = (min(lit / light, vec3(3.5)) - 1.0) * 0.052;
+  outColor = vec4(max(mix(lit, vec3(0.10, 0.115, 0.15), panCalm) + hue * panCalm, vec3(0.0)), 1.0);
 }`;
 
   const fragmentWgsl = wgslStage([WGSL_MATH, WGSL_ENVIRONMENT_FOG], /* wgsl */ `
@@ -1118,7 +1121,10 @@ void main() {
           + vec3<f32>(0.88, 0.94, 1.0) * (spec + rim * 0.65);
   // While the camera pans the rows melt towards the stands behind them (panCalm.ts).
   let calm = mix(lit, vec3<f32>(0.10, 0.115, 0.15), aura.u_panCalm);
-  let fogged = a3dApplyEnvironmentFog(calm, vWorld, fragCoord.xy);
+  // Their own hue stays, at that same brightness: only steps of brightness flash.
+  let light = max(dot(lit, vec3<f32>(0.2126, 0.7152, 0.0722)), 0.02);
+  let hue = (min(lit / light, vec3<f32>(3.5)) - vec3<f32>(1.0)) * 0.052;
+  let fogged = a3dApplyEnvironmentFog(max(calm + hue * aura.u_panCalm, vec3<f32>(0.0)), vWorld, fragCoord.xy);
   return vec4<f32>(fogged, 1.0);
 }`);
 
