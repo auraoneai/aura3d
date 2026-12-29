@@ -165,8 +165,8 @@ void main() {
   vec3 N = normalize(vNormal);
   vec3 V = normalize(cameraPosition - vWorld);
   float fresnel = pow(1.0 - abs(dot(N, V)), 1.8);
-  float streak = 0.72 + 0.28 * sin(ang * 14.0 - uTime * 18.0);
-  vec3 col = mix(coreColor, rimColor, clamp(hotEdge * 0.8 + fresnel * 0.45, 0.0, 1.0)) * (1.25 + hotEdge * 0.9);
+  float streak = 0.72 + 0.28 * sin(ang * 14.0 - uTime * 5.0);
+  vec3 col = mix(coreColor, rimColor, clamp(hotEdge * 0.8 + fresnel * 0.45, 0.0, 1.0)) * (0.6 + hotEdge * 0.4);
   float alpha = clamp(arcMask * blade * streak * opacity, 0.0, 0.95);
   outColor = vec4(col, alpha);
 }`;
@@ -186,8 +186,8 @@ void main() {
   let N = normalize(vNormal);
   let V = a3dSafeNormalize3(aura.u_cameraPosition - vWorld, vec3<f32>(0.0, 1.0, 0.0));
   let fresnel = a3dPow(1.0 - abs(dot(N, V)), 1.8);
-  let streak = 0.72 + 0.28 * sin(ang * 14.0 - aura.u_time * 18.0);
-  let col = mix(aura.u_coreColor, aura.u_rimColor, clamp(hotEdge * 0.8 + fresnel * 0.45, 0.0, 1.0)) * (1.25 + hotEdge * 0.9);
+  let streak = 0.72 + 0.28 * sin(ang * 14.0 - aura.u_time * 5.0);
+  let col = mix(aura.u_coreColor, aura.u_rimColor, clamp(hotEdge * 0.8 + fresnel * 0.45, 0.0, 1.0)) * (0.6 + hotEdge * 0.4);
   let alpha = clamp(arcMask * blade * streak * aura.u_opacity, 0.0, 0.95);
   return vec4<f32>(col, alpha);
 }`);

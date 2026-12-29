@@ -76,7 +76,8 @@ export function koScorchNode(): AuraSceneNode {
     .project({
       name: "ko scorch",
       texture: assets.ironcrownKoScorch,
-      color: "#ffffff",
+      // Char, not white: whatever shows of the decal must stay darker than the pale square it left on the dark deck.
+      color: "#2a211b",
       size: SCORCH.size,
       opacity: SCORCH.opacity,
       position: SCORCH_PARKED,

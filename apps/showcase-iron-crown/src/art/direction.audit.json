@@ -147,22 +147,22 @@
       },
       {
         "node": "crown-arena-gold-trim-combat",
-        "emissiveIntensity": 1.55,
+        "emissiveIntensity": 0.12,
         "practical": true
       },
       {
         "node": "crown-arena-gold-trim-courses",
-        "emissiveIntensity": 0.85,
+        "emissiveIntensity": 0.12,
         "practical": true
       },
       {
         "node": "crown-arena-stage-ring",
-        "emissiveIntensity": 1.75,
+        "emissiveIntensity": 0.12,
         "practical": true
       },
       {
         "node": "crown-arena-stage-ring-inner",
-        "emissiveIntensity": 1.2,
+        "emissiveIntensity": 0.12,
         "practical": true
       },
       {
@@ -171,12 +171,12 @@
       },
       {
         "node": "crown-arena-stage-medallion-hub",
-        "emissiveIntensity": 1.25,
+        "emissiveIntensity": 0.12,
         "practical": true
       },
       {
         "node": "crown-arena-stage-star",
-        "emissiveIntensity": 0.95,
+        "emissiveIntensity": 0.12,
         "practical": true
       },
       {
@@ -189,12 +189,12 @@
       },
       {
         "node": "crown-arena-ring-lip-glow",
-        "emissiveIntensity": 0.3,
+        "emissiveIntensity": 0.12,
         "practical": true
       },
       {
         "node": "crown-arena-approach-rails-orig",
-        "emissiveIntensity": 0.2,
+        "emissiveIntensity": 0.12,
         "practical": true
       },
       {
@@ -404,109 +404,109 @@
       {
         "name": "steel blade clash spark",
         "node": "ic-clash-spark-0",
-        "emissiveIntensity": 3.2,
+        "emissiveIntensity": 0.9,
         "practical": true
       },
       {
         "name": "steel blade clash spark",
         "node": "ic-clash-spark-1",
-        "emissiveIntensity": 3.2,
+        "emissiveIntensity": 0.9,
         "practical": true
       },
       {
         "name": "steel blade clash spark",
         "node": "ic-clash-spark-2",
-        "emissiveIntensity": 3.2,
+        "emissiveIntensity": 0.9,
         "practical": true
       },
       {
         "name": "steel blade clash spark",
         "node": "ic-clash-spark-3",
-        "emissiveIntensity": 3.2,
+        "emissiveIntensity": 0.9,
         "practical": true
       },
       {
         "name": "steel blade clash spark",
         "node": "ic-clash-spark-4",
-        "emissiveIntensity": 3.2,
+        "emissiveIntensity": 0.9,
         "practical": true
       },
       {
         "name": "steel blade clash spark",
         "node": "ic-clash-spark-5",
-        "emissiveIntensity": 3.2,
+        "emissiveIntensity": 0.9,
         "practical": true
       },
       {
         "name": "steel blade clash spark",
         "node": "ic-clash-spark-6",
-        "emissiveIntensity": 3.2,
+        "emissiveIntensity": 0.9,
         "practical": true
       },
       {
         "name": "steel blade clash spark",
         "node": "ic-clash-spark-7",
-        "emissiveIntensity": 3.2,
+        "emissiveIntensity": 0.9,
         "practical": true
       },
       {
         "name": "steel blade clash spark",
         "node": "ic-clash-spark-8",
-        "emissiveIntensity": 3.2,
+        "emissiveIntensity": 0.9,
         "practical": true
       },
       {
         "name": "steel blade clash spark",
         "node": "ic-clash-spark-9",
-        "emissiveIntensity": 3.2,
+        "emissiveIntensity": 0.9,
         "practical": true
       },
       {
         "name": "steel blade clash spark",
         "node": "ic-clash-spark-10",
-        "emissiveIntensity": 3.2,
+        "emissiveIntensity": 0.9,
         "practical": true
       },
       {
         "name": "steel blade clash spark",
         "node": "ic-clash-spark-11",
-        "emissiveIntensity": 3.2,
+        "emissiveIntensity": 0.9,
         "practical": true
       },
       {
         "name": "steel blade clash spark",
         "node": "ic-clash-spark-12",
-        "emissiveIntensity": 3.2,
+        "emissiveIntensity": 0.9,
         "practical": true
       },
       {
         "name": "steel blade clash spark",
         "node": "ic-clash-spark-13",
-        "emissiveIntensity": 3.2,
+        "emissiveIntensity": 0.9,
         "practical": true
       },
       {
         "name": "steel blade clash spark",
         "node": "ic-clash-spark-14",
-        "emissiveIntensity": 3.2,
+        "emissiveIntensity": 0.9,
         "practical": true
       },
       {
         "name": "steel blade clash spark",
         "node": "ic-clash-spark-15",
-        "emissiveIntensity": 3.2,
+        "emissiveIntensity": 0.9,
         "practical": true
       },
       {
         "name": "steel blade clash spark",
         "node": "ic-clash-spark-16",
-        "emissiveIntensity": 3.2,
+        "emissiveIntensity": 0.9,
         "practical": true
       },
       {
         "name": "steel blade clash spark",
         "node": "ic-clash-spark-17",
-        "emissiveIntensity": 3.2,
+        "emissiveIntensity": 0.9,
         "practical": true
       },
       {

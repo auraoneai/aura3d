@@ -39,6 +39,7 @@ import { backRimPose, FOLLOW_SPOT_ID, followSpotPose, NEUTRAL_BLOOM_TINT, RIM_ID
 import { ORIGINAL_LOOKS, ORIGINAL_VIGNETTE, type VenueLookMode } from "./originalLook";
 import { groundDressing, markDeckPracticals, refinedLook, refinedLookOverrides, type RefinedVenueLook } from "./refinedLook";
 import type { IronStage } from "./stages";
+import { calmInlays } from "./flashSafety";
 
 export type Vec3 = readonly [number, number, number];
 
@@ -280,11 +281,11 @@ function combatOverlayNodes(liveFlipbooks: boolean): AuraSceneNode[] {
     name: BLADE_SLASH_IDS.p1,
     arcDeg: 145,
     color: "#ff9b38",
-    coreColor: "#fff4cf",
+    coreColor: "#ffcf8a",
     radius: 1.32,
     width: 0.38,
     duration: 0.28,
-    intensity: 2.35,
+    intensity: 0.9,
     progress: 1.0,
     position: [0, -40, 0]
   });
@@ -292,11 +293,11 @@ function combatOverlayNodes(liveFlipbooks: boolean): AuraSceneNode[] {
     name: BLADE_SLASH_IDS.p2,
     arcDeg: 145,
     color: "#ff9b38",
-    coreColor: "#fff4cf",
+    coreColor: "#ffcf8a",
     radius: 1.32,
     width: 0.38,
     duration: 0.28,
-    intensity: 2.35,
+    intensity: 0.9,
     progress: 1.0,
     position: [0, -40, 0]
   });
@@ -308,7 +309,7 @@ function combatOverlayNodes(liveFlipbooks: boolean): AuraSceneNode[] {
     primitives
       .plane({
         name: "iron crown rune ward",
-        material: material.custom(crownRuneWardMaterialSpec({ opacity: 0.78 })),
+        material: material.custom(crownRuneWardMaterialSpec({ opacity: 0.2 })),
         castShadow: false,
         receiveShadow: false
       })
@@ -320,7 +321,7 @@ function combatOverlayNodes(liveFlipbooks: boolean): AuraSceneNode[] {
     primitives
       .plane({
         name: "p1 cleave slash arc",
-        material: material.custom(parrySlashArcMaterialSpec({ coreColor: [1.0, 0.74, 0.28], rimColor: [1.0, 0.96, 0.84], opacity: 0.88 })),
+        material: material.custom(parrySlashArcMaterialSpec({ coreColor: [1.0, 0.74, 0.28], rimColor: [1.0, 0.96, 0.84], opacity: 0.55 })),
         castShadow: false,
         receiveShadow: false
       })
@@ -331,7 +332,7 @@ function combatOverlayNodes(liveFlipbooks: boolean): AuraSceneNode[] {
     primitives
       .plane({
         name: "p2 cleave slash arc",
-        material: material.custom(parrySlashArcMaterialSpec({ coreColor: [0.98, 0.36, 0.24], rimColor: [1.0, 0.88, 0.68], opacity: 0.88 })),
+        material: material.custom(parrySlashArcMaterialSpec({ coreColor: [0.98, 0.36, 0.24], rimColor: [1.0, 0.88, 0.68], opacity: 0.55 })),
         castShadow: false,
         receiveShadow: false
       })
@@ -342,7 +343,7 @@ function combatOverlayNodes(liveFlipbooks: boolean): AuraSceneNode[] {
     primitives
       .plane({
         name: "guard parry shock arc",
-        material: material.custom(parrySlashArcMaterialSpec({ coreColor: [0.38, 0.86, 1.0], rimColor: [0.92, 0.99, 1.0], opacity: 0.92 })),
+        material: material.custom(parrySlashArcMaterialSpec({ coreColor: [0.38, 0.86, 1.0], rimColor: [0.92, 0.99, 1.0], opacity: 0.55 })),
         castShadow: false,
         receiveShadow: false
       })
@@ -361,7 +362,7 @@ function combatOverlayNodes(liveFlipbooks: boolean): AuraSceneNode[] {
       primitives
         .plane({
           name: "steel clash sparks flipbook",
-          material: material.custom(dualFlipbookAtlasBurstSpec(atlases.sparks, { tint: [1.0, 0.86, 0.52], emissiveGain: 1.05, additive: true })),
+          material: material.custom(dualFlipbookAtlasBurstSpec(atlases.sparks, { tint: [1.0, 0.86, 0.52], emissiveGain: 0.5, additive: true })),
           castShadow: false,
           receiveShadow: false
         })
@@ -383,7 +384,7 @@ function combatOverlayNodes(liveFlipbooks: boolean): AuraSceneNode[] {
       primitives
         .plane({
           name: "hex guard ripple flipbook",
-          material: material.custom(dualFlipbookAtlasBurstSpec(atlases.ripple, { tint: [0.42, 0.86, 1.0], emissiveGain: 1.05, additive: true })),
+          material: material.custom(dualFlipbookAtlasBurstSpec(atlases.ripple, { tint: [0.42, 0.86, 1.0], emissiveGain: 0.5, additive: true })),
           castShadow: false,
           receiveShadow: false
         })
@@ -570,7 +571,7 @@ export function buildRefinedArenaScene(o: ArenaOptions, look: RefinedVenueLook) 
   return scene()
     .add(refinedLookNode(look, row.key.kind === "follow-spot" && look.followSpot !== undefined))
     .addMany(arenaFloorNodes(s, o.playerStart[0], o.rivalStart[0], look.spawnDisc))
-    .addMany(markDeckPracticals(groundDressing(s.originalDressing)))
+    .addMany(calmInlays(markDeckPracticals(groundDressing(s.originalDressing))))
     .addMany(combatOverlayNodes(o.liveFlipbooks === true))
     .add(createFighterNode("player", o.p1, `${o.p1.name} (P1)`, o.playerStart, 1, o.typedFighterAssets, o.p1Tint, true))
     .add(createFighterNode("rival", o.cpu, `${o.cpu.name} (CPU)`, o.rivalStart, -1, o.typedFighterAssets, o.cpuTint, true))
@@ -624,7 +625,7 @@ export function buildArenaScene(o: ArenaOptions) {
   return scene()
     .add(stageLookNode(row))
     .addMany(arenaFloorNodes(s, o.playerStart[0], o.rivalStart[0]))
-    .addMany(s.dressing)
+    .addMany(calmInlays(s.dressing))
     .addMany(combatOverlayNodes(o.liveFlipbooks === true))
     .add(createFighterNode("player", o.p1, `${o.p1.name} (P1)`, o.playerStart, 1, o.typedFighterAssets, o.p1Tint))
     .add(createFighterNode("rival", o.cpu, `${o.cpu.name} (CPU)`, o.rivalStart, -1, o.typedFighterAssets, o.cpuTint))

@@ -177,7 +177,7 @@ export interface CinematicPost {
 }
 
 /** Seconds a special or K.O. pulse lasts, and its peaks. */
-export const POST_PULSE = { seconds: 0.4, chromaticAberration: 0.6, vignette: 0.18 } as const;
+export const POST_PULSE = { seconds: 0.4, chromaticAberration: 0.15, vignette: 0.08 } as const;
 
 /**
  * The post cue: DOF focused on the subject while a shot plays (f/2.0 close-ups, f/4 elsewhere), and a chromatic

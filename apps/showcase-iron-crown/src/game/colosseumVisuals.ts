@@ -85,8 +85,8 @@ void main() {
   vec2 xz = vWorld.xz;
 
   // Dual-frequency organic brazier flame flicker (left & right bowls slightly out of phase)
-  float flkL = 0.82 + 0.12 * sin(t * 7.8 + 0.4) + 0.06 * sin(t * 17.3 + 1.9);
-  float flkR = 0.82 + 0.12 * sin(t * 7.4 + 2.7) + 0.06 * sin(t * 16.1 + 4.2);
+  float flkL = 0.82 + 0.08 * sin(t * 3.1 + 0.4) + 0.04 * sin(t * 6.9 + 1.9);
+  float flkR = 0.82 + 0.08 * sin(t * 2.9 + 2.7) + 0.04 * sin(t * 6.4 + 4.2);
 
   vec2 bL = brazierLeft.xy;
   vec2 bR = brazierRight.xy;
@@ -161,8 +161,8 @@ fn icFbm(pIn: vec2<f32>) -> f32 {
   let t = aura.u_time;
   let xz = vWorld.xz;
 
-  let flkL = 0.82 + 0.12 * sin(t * 7.8 + 0.4) + 0.06 * sin(t * 17.3 + 1.9);
-  let flkR = 0.82 + 0.12 * sin(t * 7.4 + 2.7) + 0.06 * sin(t * 16.1 + 4.2);
+  let flkL = 0.82 + 0.08 * sin(t * 3.1 + 0.4) + 0.04 * sin(t * 6.9 + 1.9);
+  let flkR = 0.82 + 0.08 * sin(t * 2.9 + 2.7) + 0.04 * sin(t * 6.4 + 4.2);
 
   let bL = aura.u_brazierLeft.xy;
   let bR = aura.u_brazierRight.xy;
@@ -203,6 +203,9 @@ const STAGE_BRAZIER_XZ: Readonly<Partial<Record<IronStage["id"], readonly [[numb
   "himalayan-monastery": [[-3.3, -1.5], [3.3, -1.5]]
 };
 
+/** Low: at 0.56 the pools were a bright band behind the fighters that swung with every hit (WCAG 2.3.1). */
+export const BOUNCE_INTENSITY = 0.14;
+
 export function brazierFloorBounceNode(stageId: IronStage["id"]): AuraSceneNode[] {
   const pair = STAGE_BRAZIER_XZ[stageId];
   if (!pair) return [];
@@ -212,7 +215,7 @@ export function brazierFloorBounceNode(stageId: IronStage["id"]): AuraSceneNode[
     uniforms: {
       brazierLeft: { type: "vec3", value: [pair[0][0], pair[0][1], 0] },
       brazierRight: { type: "vec3", value: [pair[1][0], pair[1][1], 0] },
-      bounceIntensity: { type: "f32", value: stageId === "crown-arena" ? 0.56 : 0.42 }
+      bounceIntensity: { type: "f32", value: BOUNCE_INTENSITY }
     },
     transparent: true,
     depthWrite: false,
@@ -458,7 +461,7 @@ void main() {
   float echoRing = smoothstep(0.045, 0.0, abs(r - innerRad)) * 0.65;
   float rays = pow(max(abs(sin(ang * 10.0 + prog * 3.0)), 0.0001), 6.0) * smoothstep(0.08, outerRad, r) * (1.0 - smoothstep(outerRad, outerRad + 0.16, r));
   float fade = (1.0 - smoothstep(0.55, 1.0, prog)) * (1.0 - smoothstep(0.88, 1.0, r));
-  vec3 col = mix(shockColor, vec3(1.0, 0.99, 0.95), clamp(mainRing * 0.8 + rays * 0.5, 0.0, 1.0)) * (1.75 + mainRing * 1.1);
+  vec3 col = mix(shockColor, vec3(1.0, 0.99, 0.95), clamp(mainRing * 0.8 + rays * 0.5, 0.0, 1.0)) * (0.6 + mainRing * 0.4);
   float alpha = clamp((mainRing + echoRing + rays * 0.75) * fade, 0.0, 0.96);
   if (alpha < 0.01) discard;
   outColor = vec4(col, alpha);
@@ -493,7 +496,7 @@ const SHOCKWAVE_FRAGMENT_WGSL = wgslStage([WGSL_MATH], /* wgsl */ `
   let echoRing = (1.0 - smoothstep(0.0, 0.045, abs(r - innerRad))) * 0.65;
   let rays = a3dPow(max(abs(sin(ang * 10.0 + prog * 3.0)), 0.0001), 6.0) * smoothstep(0.08, max(0.09, outerRad), r) * (1.0 - smoothstep(outerRad, outerRad + 0.16, r));
   let fade = (1.0 - smoothstep(0.55, 1.0, prog)) * (1.0 - smoothstep(0.88, 1.0, r));
-  let col = mix(aura.u_shockColor, vec3<f32>(1.0, 0.99, 0.95), clamp(mainRing * 0.8 + rays * 0.5, 0.0, 1.0)) * (1.75 + mainRing * 1.1);
+  let col = mix(aura.u_shockColor, vec3<f32>(1.0, 0.99, 0.95), clamp(mainRing * 0.8 + rays * 0.5, 0.0, 1.0)) * (0.6 + mainRing * 0.4);
   let alpha = clamp((mainRing + echoRing + rays * 0.75) * fade, 0.0, 0.96);
   if (alpha < 0.01) { discard; }
   return vec4<f32>(col, alpha);
@@ -526,9 +529,9 @@ export function steelParryShockwaveNode(): AuraSceneNode {
 
 const CLASH_SPARK_MAT = material.emissive({
   name: "steel blade clash spark",
-  color: "#fff5d6",
+  color: "#c9a05a",
   emissive: "#ffbe4f",
-  emissiveIntensity: 3.2
+  emissiveIntensity: 0.9
 });
 
 export function bladeClashSparkNodes(): AuraSceneNode[] {
@@ -632,7 +635,7 @@ export class BladeClashSparkPool {
       const yaw = -Math.atan2(s.vz, s.vx);
       const pitch = Math.atan2(s.vy, Math.hypot(s.vx, s.vz) || 0.01);
       const fade = 1 - s.age / s.life;
-      const stretch = s.len * (0.55 + Math.min(1.2, speed * 0.16)) * fade;
+      const stretch = s.len * (0.55 + Math.min(0.5, speed * 0.16)) * fade;
       h?.setPosition(s.x, s.y, s.z)
         .setRotation(0, yaw, pitch)
         .setScale([Math.max(0.03, stretch), 0.018 * (0.4 + 0.6 * fade), 0.018 * (0.4 + 0.6 * fade)]);
@@ -825,10 +828,9 @@ interface StrikeShockwaveEntry {
 }
 
 const strikeShockwaveEntries: StrikeShockwaveEntry[] = [];
-let strikeShockwaveCursor = 0;
 
 /** Strikes land up to six times a second: the ring keeps its hue but stays too dim and small to flash the floor (WCAG 2.3.1). */
-export const STRIKE_RING = { hit: { radius: 2, tint: "#a8762c" }, ko: { radius: 3.4, tint: "#b05a20" } } as const;
+export const STRIKE_RING = { hit: { radius: 1.8, tint: "#6b4a1a" }, ko: { radius: 3.4, tint: "#7a3a14" } } as const;
 
 /** Builds a 2-slot Aura3D 6.4.2 `effects.shockwave` ring pool for heavy strikes & KO impacts. */
 export function arenaStrikeShockwaveNodes(): AuraSceneNode[] {
@@ -866,9 +868,8 @@ export function triggerArenaStrikeShockwave(
   isKo = false
 ): void {
   if (strikeShockwaveEntries.length === 0) return;
-  const entry = isKo
-    ? strikeShockwaveEntries[1] ?? strikeShockwaveEntries[0]!
-    : strikeShockwaveEntries[strikeShockwaveCursor++ % strikeShockwaveEntries.length]!;
+  // The big ring is the K.O.'s own: hits used to take it every other time.
+  const entry = (isKo ? strikeShockwaveEntries[1] : undefined) ?? strikeShockwaveEntries[0]!;
   const x = at[0] ?? 0;
   const y = 0.08;
   const z = at[2] ?? 0;

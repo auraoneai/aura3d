@@ -18,7 +18,7 @@
  *
  * 6.0 uplift: inside those bounds, every refined venue takes the strongest grade (contrast 1.28-1.32, saturation
  * 1.14-1.16), the strongest neutral bloom (0.2-0.22 at threshold 1.4) and a deeper vignette; the Crown's obsidian deck is
- * polished under a full clearcoat and mirrored at 0.7 SSR.
+ * polished under a clearcoat with a faint SSR mirror.
  */
 import type { AuraColor, AuraHdriId, AuraLookOverrides, AuraSceneNode } from "@aura3d/engine";
 import { FIGHT_LANE_SHADOW_FIT, NEUTRAL_BLOOM_TINT } from "./look";
@@ -113,7 +113,8 @@ export const REFINED_LOOKS: Readonly<Partial<Record<StageId, RefinedVenueLook>>>
     vignette: 0.36,
     bloom: { intensity: 0.22, threshold: 1.4 },
     followSpot: { color: "#f6f6f4", intensity: 28 },
-    mirror: 0.85,
+    // Low: the mirrored columns and gilding were bright strips that shook with every hit (WCAG 2.3.1).
+    mirror: 0.3,
     spawnDisc: "#4a434f",
     contact: { intensity: 1, length: 0.45 }
   },

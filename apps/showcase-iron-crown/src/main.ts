@@ -30,6 +30,7 @@ function hitVariant<T extends keyof typeof CUE_VARIANTS>(cue: T): T | `${T}-${2 
 }
 import { warmCombat } from "./game/combatWarmup";
 import { MotionComfort } from "../../../examples/shared/motion-comfort";
+import { GlowPacer } from "./game/flashSafety";
 import { createFreezeFrame, leaseSafeWarmApp, swapVenue } from "./game/venueSwap";
 import { applyIronCrownFeel } from "./game/feelTuning";
 import { publishBackendReport } from "../../showcase-port-shared/backend-report";
@@ -437,9 +438,9 @@ const fightingGame = createGame({
   juice: {
     hit: { hitStop: 0.05, shake: 0.3, punch: { fovDeg: 1.8, ms: 160 }, rumble: { strong: 0.5, ms: 140 } },
     blocked: { shake: 0.12, rumble: { weak: 0.4, ms: 90 } },
-    special: { hitStop: 0.07, punch: { fovDeg: 2.6, ms: 260 }, flash: { color: "#ffd76a", peak: 0.22, ms: 240 }, rumble: { strong: 0.75, ms: 260 } },
+    special: { hitStop: 0.07, punch: { fovDeg: 2.6, ms: 260 }, flash: { color: "#ffd76a", peak: 0.06, ms: 240 }, rumble: { strong: 0.75, ms: 260 } },
     dash: { punch: { fovDeg: 1.1, ms: 120 } },
-    ko: { hitStop: 0.12, shake: 0.65, punch: { fovDeg: 3.2, ms: 500 }, flash: { color: "#ff4f46", peak: 0.3, ms: 420 }, rumble: { strong: 1, ms: 600 } }
+    ko: { hitStop: 0.12, shake: 0.65, punch: { fovDeg: 3.2, ms: 500 }, flash: { color: "#ff4f46", peak: 0.08, ms: 420 }, rumble: { strong: 1, ms: 600 } }
   },
   qualityRebuild: { flags: ["game"] },
   evidence: {
@@ -556,6 +557,10 @@ const activeParryShockwave = {
   color: [0.68, 0.92, 1.0] as [number, number, number]
 };
 const clashSparks = new BladeClashSparkPool((id) => app.nodes.get(id) as AuraRuntimeNodeHandle | undefined, reducedMotion);
+
+/** Paces the big glows of hits, blocks and swings (flash safety); the small sparks answer every one. */
+const glowPacer = new GlowPacer();
+const mayGlow = (always = false): boolean => glowPacer.allow(performance.now() / 1000, always);
 
 function triggerParryShockwave(
   at: readonly number[],
@@ -726,7 +731,7 @@ function updateCombatVisualOverlays(realDt: number, hideSpawnRings: boolean): vo
     const baseRim = state ? stageLook(state.config.stage.id).backRim.intensity : 16;
     rimHandle?.setLight?.({ intensity: baseRim * (1 + 0.25 * rimIntensity) });
     const bodyHandle = app.nodes.get(idolBodyId(id)) as (AuraRuntimeNodeHandle & { materials?: { setEmissive(target: string, color: string, intensity: number): void } }) | undefined;
-    bodyHandle?.materials?.setEmissive?.("*", flash.color, rimIntensity * 0.26);
+    bodyHandle?.materials?.setEmissive?.("*", flash.color, rimIntensity * 0.12);
   }
 }
 
@@ -1490,7 +1495,7 @@ function tryAttack(f: FighterRuntime, foe: FighterRuntime, kind: AttackKind): vo
   // Damage is scaled by the target's defense before the engine applies it (audit IC-03).
   combat.beginAttack(f.nodeId, moveAgainst(kind, f.def, foe.def));
   startAttackLayer(f, kind);
-  if (kind === "heavy" || kind === "special") {
+  if ((kind === "heavy" || kind === "special") && mayGlow()) {
     const face = facingTo(f, foe);
     const slot = f.side === "p1" ? "p1" : "p2";
     const slashAt: [number, number, number] = [f.body.position[0], f.body.position[1] + 1.05, 0];
@@ -1675,18 +1680,19 @@ function handleEvents(): void {
       runtimeEffects.hitSpark(ev.position, { ownerId: ev.attackerId, intensity: 1.05 });
       fxBurst("ic-forge-spark", [ev.position[0] + hitDir * 0.16, ev.position[1], ev.position[2]]);
       clashSparks.spawn(ev.position, hitDir, isSpecialHit ? 14 : isHeavyHit ? 10 : 6, isSpecialHit ? 1.3 : 1.0);
-      triggerFlipbook("sparks", ev.position, isSpecialHit ? 0.28 : 0.2, hitDir);
-      triggerSlashArc(attacker.side === "p1" ? "p1" : "p2", ev.position, hitDir, isSpecialHit ? 1.7 : isHeavyHit ? 1.38 : 1.05, isHeavyHit ? -0.32 : 0.18, isSpecialHit ? 0.22 : 0.15);
+      const glow = mayGlow();
+      if (glow) triggerFlipbook("sparks", ev.position, isSpecialHit ? 0.28 : 0.2, hitDir);
+      if (glow) triggerSlashArc(attacker.side === "p1" ? "p1" : "p2", ev.position, hitDir, isSpecialHit ? 1.7 : isHeavyHit ? 1.38 : 1.05, isHeavyHit ? -0.32 : 0.18, isSpecialHit ? 0.22 : 0.15);
       if (isHeavyHit || isSpecialHit) {
-        triggerHeavyBladeSlash(attacker.side === "p1" ? "p1" : "p2", ev.position, hitDir, isSpecialHit ? 1.26 : 1.05, isHeavyHit ? -0.28 : 0.16);
-        triggerArenaStrikeShockwave(
+        if (glow) triggerHeavyBladeSlash(attacker.side === "p1" ? "p1" : "p2", ev.position, hitDir, isSpecialHit ? 1.26 : 1.05, isHeavyHit ? -0.28 : 0.16);
+        if (glow) triggerArenaStrikeShockwave(
           (id) => app.nodes.get(id) as (AuraRuntimeNodeHandle & { setUniform?(name: string, value: number | readonly number[]): void }) | undefined,
           ev.position,
           false
         );
         exciteArenaSpectatorCrowd(isSpecialHit ? 0.92 : 0.78, isSpecialHit);
       }
-      triggerFighterFlash(target.nodeId, isSpecialHit ? "#ffe08a" : "#ffb36b", isSpecialHit ? 0.95 : isHeavyHit ? 0.78 : 0.58, 0.036);
+      if (glow) triggerFighterFlash(target.nodeId, isSpecialHit ? "#ffe08a" : "#ffb36b", isSpecialHit ? 0.95 : isHeavyHit ? 0.78 : 0.58, 0.036);
       if (state.phase === "fight" && attacker.side === "p1") {
         if (wasCounter) hud.announce("COUNTER!", isHeavyHit ? "heavy interrupt" : "startup beat", "pop");
         else if (wasPunish) hud.announce("PUNISH!", "recovery caught", "pop");
@@ -1722,10 +1728,12 @@ function handleEvents(): void {
       runtimeEffects.blockSpark(ev.position, { ownerId: ev.attackerId, intensity: 0.7 });
       fxBurst("ic-guard-ember", ev.position);
       clashSparks.spawn(ev.position, -blockDir, 10, 1.05);
-      triggerParryShockwave(ev.position, [0.58, 0.92, 1.0], 1.75, 0.26);
-      triggerFlipbook("ripple", ev.position, 0.22, -blockDir);
-      triggerSlashArc("parry", ev.position, blockDir, 1.32, 0.05, 0.18);
-      triggerFighterFlash(target.nodeId, "#6ee7ff", 0.65, 0.034);
+      if (mayGlow()) {
+        triggerParryShockwave(ev.position, [0.58, 0.92, 1.0], 1.75, 0.26);
+        triggerFlipbook("ripple", ev.position, 0.22, -blockDir);
+        triggerSlashArc("parry", ev.position, blockDir, 1.32, 0.05, 0.18);
+        triggerFighterFlash(target.nodeId, "#6ee7ff", 0.65, 0.034);
+      }
       const tGuardSnap = actorSnap(target.nodeId);
       if (tGuardSnap && (tGuardSnap.guard ?? 100) <= 12 && state.phase === "fight") {
         hud.announce("GUARD BREAK", "stagger open!", "pop");
@@ -1768,6 +1776,7 @@ function onKnockout(winner: "p1" | "cpu"): void {
   director.impact(0.7, 0.5);
   runtimeEffects.impactFlash([0, 1.2, -0.4], { intensity: 1.1, color: "#ffd76a" });
   const loser = winner === "p1" ? CPU : P1;
+  mayGlow(true);
   triggerFlipbook("sparks", [loser.body.position[0], loser.body.position[1] + 1.0, 0], 0.34);
   triggerFlipbook("dust", [loser.body.position[0], 0.28, 0], 0.36);
   triggerFighterFlash(loser.nodeId, "#ff6b4a", 1.25, 0.2);
@@ -2768,17 +2777,18 @@ hud.setFighterButtons(initialConfig.p1.id);
 hud.setAutopilotButton(autoDemo);
 
 /** Softens the ring lines and trophy cases that shake and sweep across the screen with every hit (flash safety, WCAG 2.3.1). */
-const comfort = new MotionComfort(app);
+const comfort = new MotionComfort(app, { subjects: 2 });
+const comfortFighters = [0, 1].map(() => ({ x: 0, y: 0, z: 0, halfWidth: 1.1, halfHeight: 1.35, halfDepth: 0.9 }));
 let comfortAt = -1;
 app.onFrame(() => {
   if (!appReady || !P1 || !CPU || isDocumentHidden()) return;
   const now = performance.now(), dt = comfortAt < 0 ? 0 : (now - comfortAt) / 1000;
   comfortAt = now;
-  const a = P1.body.position, b = CPU.body.position;
-  comfort.update(dt, window.innerWidth / Math.max(1, window.innerHeight), {
-    x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 + 0.95, z: (a[2] + b[2]) / 2,
-    halfWidth: Math.abs(a[0] - b[0]) / 2 + 0.9, halfHeight: 1.35, halfDepth: 1.2
-  });
+  for (const [i, { body }] of [P1, CPU].entries()) {
+    const at = comfortFighters[i]!;
+    at.x = body.position[0]; at.y = body.position[1] + 0.95; at.z = body.position[2];
+  }
+  comfort.update(dt, viewAspect(), comfortFighters);
 });
 
 app.onRenderTermination?.(({ state }) => {

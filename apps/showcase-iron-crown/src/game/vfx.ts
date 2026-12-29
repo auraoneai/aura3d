@@ -43,33 +43,34 @@ const FULL_PRESETS: Readonly<Record<IronCrownVfxKind, AuraVfxEffectSpec>> = {
   "ic-forge-spark": {
     name: "ic-forge-spark",
     layers: [
-      { type: "emitter", preset: "spark-fire", count: 26, speed: [3.2, 7.5], life: [0.18, 0.5], gravity: -9.8, color: FORGE_AMBER, intensity: 3.6, size: [0.025, 0.06], spread: 0.95, additive: true, drag: 1.4, maxScreen: 0.02 },
-      { type: "emitter", preset: "impact-flash", count: 2, life: [0.06, 0.1], color: "#fff1c8", intensity: 2.4, size: [0.22, 0.34], spread: 0.15, additive: true, maxScreen: 0.05 },
-      { type: "light", intensity: 5, range: 4.5, duration: 0.12, color: FORGE_AMBER }
+      { type: "emitter", preset: "spark-fire", count: 26, speed: [3.2, 7.5], life: [0.18, 0.5], gravity: -9.8, color: FORGE_AMBER, intensity: 1.8, size: [0.025, 0.06], spread: 0.95, additive: true, drag: 1.4, maxScreen: 0.02 },
+      { type: "emitter", preset: "impact-flash", count: 2, life: [0.06, 0.1], color: "#fff1c8", intensity: 0.8, size: [0.22, 0.34], spread: 0.15, additive: true, maxScreen: 0.05 },
+      // Hits land up to six times a second: the light only warms the pair, it must not flash the floor (WCAG 2.3.1).
+      { type: "light", intensity: 0.6, range: 3, duration: 0.12, color: FORGE_AMBER }
     ]
   },
   "ic-guard-ember": {
     name: "ic-guard-ember",
     layers: [
-      { type: "emitter", preset: "spark-ice", count: 16, speed: [1.6, 4], life: [0.2, 0.45], gravity: -6, color: GUARD_EMBER, intensity: 2.6, size: [0.02, 0.05], spread: 0.7, additive: true, drag: 2, maxScreen: 0.02 },
-      { type: "emitter", preset: "ring", count: 14, speed: [2.2, 2.8], life: [0.16, 0.26], gravity: 0, color: GUARD_EMBER, intensity: 1.8, size: [0.03, 0.05], spread: 1, additive: true, sprite: "ring-thin" }
+      { type: "emitter", preset: "spark-ice", count: 16, speed: [1.6, 4], life: [0.2, 0.45], gravity: -6, color: GUARD_EMBER, intensity: 1.6, size: [0.02, 0.05], spread: 0.7, additive: true, drag: 2, maxScreen: 0.02 },
+      { type: "emitter", preset: "ring", count: 14, speed: [2.2, 2.8], life: [0.16, 0.26], gravity: 0, color: GUARD_EMBER, intensity: 1, size: [0.03, 0.05], spread: 1, additive: true, sprite: "ring-thin" }
     ]
   },
   "ic-special-burst": {
     name: "ic-special-burst",
     layers: [
-      // 6.0: HDR-hot (well over the venue bloom threshold of 1.4) so a special reads as a blooming burst, not flat sparks.
-      { type: "emitter", preset: "aura-burst", count: 36, speed: [2.4, 5.4], life: [0.3, 0.75], gravity: -1.5, color: MOLTEN_GOLD, intensity: 6, size: [0.04, 0.1], spread: 1, additive: true, maxScreen: 0.03 },
-      { type: "emitter", preset: "ring", count: 24, speed: [3.4, 4.2], life: [0.25, 0.4], gravity: 0, color: MOLTEN_GOLD, intensity: 4.5, size: [0.04, 0.07], spread: 1, additive: true, direction: [0, 0.05, 0], sprite: "ring" },
-      { type: "light", intensity: 12, range: 6, duration: 0.3, color: MOLTEN_GOLD }
+      // Only the burst's core passes the venue bloom threshold of 1.4: at 6 it bloomed over a quarter of the frame.
+      { type: "emitter", preset: "aura-burst", count: 36, speed: [2.4, 5.4], life: [0.3, 0.75], gravity: -1.5, color: MOLTEN_GOLD, intensity: 2.4, size: [0.04, 0.1], spread: 1, additive: true, maxScreen: 0.03 },
+      { type: "emitter", preset: "ring", count: 24, speed: [3.4, 4.2], life: [0.25, 0.4], gravity: 0, color: MOLTEN_GOLD, intensity: 1.6, size: [0.04, 0.07], spread: 1, additive: true, direction: [0, 0.05, 0], sprite: "ring" },
+      { type: "light", intensity: 1.5, range: 4, duration: 0.3, color: MOLTEN_GOLD }
     ]
   },
   "ic-ko-shower": {
     name: "ic-ko-shower",
     layers: [
-      { type: "emitter", preset: "spark-gold", count: 60, speed: [3.5, 8.5], life: [0.4, 1.1], gravity: -9.8, color: KO_GOLD, intensity: 3.4, size: [0.03, 0.07], spread: 1, additive: true, drag: 0.8, direction: [0, 1, 0], maxScreen: 0.02 },
+      { type: "emitter", preset: "spark-gold", count: 60, speed: [3.5, 8.5], life: [0.4, 1.1], gravity: -9.8, color: KO_GOLD, intensity: 2.2, size: [0.03, 0.07], spread: 1, additive: true, drag: 0.8, direction: [0, 1, 0], maxScreen: 0.02 },
       { type: "emitter", preset: "spark-fire", count: 24, speed: [0.6, 1.8], life: [0.6, 1.2], gravity: -2.5, color: "#ff6a2a", intensity: 2.2, size: [0.03, 0.06], spread: 0.9, additive: true, sprite: "glow" },
-      { type: "light", intensity: 9, range: 7, duration: 0.45, color: KO_GOLD }
+      { type: "light", intensity: 2, range: 5, duration: 0.45, color: KO_GOLD }
     ]
   },
   // Ambient (owner neutral-grade pass): fewer, smaller, dimmer motes that stay behind the fight lane. The bright additive
