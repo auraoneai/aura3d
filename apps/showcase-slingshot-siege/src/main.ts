@@ -18,6 +18,7 @@ import {
   type AuraVec3
 } from "@aura3d/engine";
 import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
+import { MotionComfort } from "../../../examples/shared/motion-comfort";
 import { createLoadingProgress } from "../../showcase-port-shared/loading-progress";
 import { AMMO, type AmmoId } from "./game/ammo";
 import { siegeAudio } from "./game/audio";
@@ -193,11 +194,14 @@ function syncDocumentVisibility(): void {
   }
 }
 const routeLifetime = new AbortController();
+/** Softens the flags, crates and grass the follow camera sweeps past behind a shot (flash safety, WCAG 2.3.1). */
+const comfort = new MotionComfort(app);
 const routeListeners = { signal: routeLifetime.signal };
 app.onRenderTermination?.((event) => {
   if (event.state !== "disposed") return;
   routeLifetime.abort();
   groundDebris.dispose();
+  comfort.dispose();
   window.clearInterval(loadingCreep);
 });
 document.addEventListener("visibilitychange", syncDocumentVisibility, routeListeners);
@@ -2060,6 +2064,10 @@ gameApp.onFrame(({ dt }) => {
       node(WINDMILL_SAILS_ID)?.setPosition(sails.position[0], sails.position[1], sails.position[2]).setRotation(sails.rotation[0], sails.rotation[1], sails.rotation[2]);
     }
     updateCamera(dt, elapsed);
+    const shot = camState === "follow" ? sim.activeProjectile() : undefined;
+    comfort.update(dt, (stageEl.clientWidth || 1) / (stageEl.clientHeight || 1), shot
+      ? { x: shot.body.position[0], y: shot.body.position[1], z: shot.body.position[2], halfWidth: 0.7, halfHeight: 0.7, halfDepth: 0.8 }
+      : null);
     getSiegeV64Runtime()?.step(dt, elapsed, camPos, node);
     refreshVp();
     if (frames % 2 === 0) updateMiniatureFocus();
