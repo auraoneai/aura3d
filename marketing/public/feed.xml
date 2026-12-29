@@ -5,7 +5,7 @@
   <id>https://auraone.ai/aura3d/feed.xml</id>
   <link href="https://auraone.ai/aura3d/feed.xml" rel="self" type="application/atom+xml" />
   <link href="https://auraone.ai/aura3d/" rel="alternate" type="text/html" />
-  <updated>2026-12-28T00:00:00Z</updated>
+  <updated>2026-12-29T00:00:00Z</updated>
   <author>
     <name>Aura3D by AuraOne, Inc.</name>
     <uri>https://auraone.ai</uri>
@@ -30,13 +30,6 @@
     <link href="https://auraone.ai/aura3d/games/beat-hopper/" rel="alternate" type="text/html" />
     <updated>2026-12-28T00:00:00Z</updated>
     <summary>Jump, duck and change lanes to a 132 BPM pulse. Clear the next crate on the beat. A free platformers and runners browser game built with Aura3D.</summary>
-  </entry>
-  <entry>
-    <title>Bunker Zero | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/bunker-zero/</id>
-    <link href="https://auraone.ai/aura3d/games/bunker-zero/" rel="alternate" type="text/html" />
-    <updated>2026-12-28T00:00:00Z</updated>
-    <summary>Find the key, spot the false wall and fight your way through six floors of a retro bunker. A free action and combat browser game built with Aura3D.</summary>
   </entry>
   <entry>
     <title>Splat | Making the Aura3D game</title>
@@ -116,13 +109,6 @@
     <summary>Hold the ring line, then flare onto the pad. A free racing and driving browser game built with Aura3D: play it, then read how it works.</summary>
   </entry>
   <entry>
-    <title>Pip's Big Leap | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/pips-big-leap/</id>
-    <link href="https://auraone.ai/aura3d/games/pips-big-leap/" rel="alternate" type="text/html" />
-    <updated>2026-12-28T00:00:00Z</updated>
-    <summary>Double-jump, dive and glide across six worlds in search of sun-seeds. A platformers and runners game built with Aura3D: play free and read how it works.</summary>
-  </entry>
-  <entry>
     <title>Polarity Orbs | Making the Aura3D game</title>
     <id>https://auraone.ai/aura3d/games/polarity-orbs/</id>
     <link href="https://auraone.ai/aura3d/games/polarity-orbs/" rel="alternate" type="text/html" />
@@ -165,13 +151,6 @@
     <summary>Thread a sphere, cube or cone through its matching cutout. A morph pickup changes the next decision. A free browser game built with Aura3D.</summary>
   </entry>
   <entry>
-    <title>Slingshot Siege | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/slingshot-siege/</id>
-    <link href="https://auraone.ai/aura3d/games/slingshot-siege/" rel="alternate" type="text/html" />
-    <updated>2026-12-28T00:00:00Z</updated>
-    <summary>Pull back, let go and watch the tower come apart. Choose your ammunition across 30 stages. A free action and combat browser game built with Aura3D.</summary>
-  </entry>
-  <entry>
     <title>Splat Turf | Making the Aura3D game</title>
     <id>https://auraone.ai/aura3d/games/splat-turf/</id>
     <link href="https://auraone.ai/aura3d/games/splat-turf/" rel="alternate" type="text/html" />
@@ -198,6 +177,27 @@
     <link href="https://auraone.ai/aura3d/games/top-tennis/" rel="alternate" type="text/html" />
     <updated>2026-12-28T00:00:00Z</updated>
     <summary>Serve on grass, rally on clay, then take your game to the Moon. A free sports browser game built with Aura3D: play it, then read how it works.</summary>
+  </entry>
+  <entry>
+    <title>Bunker Zero | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/bunker-zero/</id>
+    <link href="https://auraone.ai/aura3d/games/bunker-zero/" rel="alternate" type="text/html" />
+    <updated>2026-12-28T00:00:00Z</updated>
+    <summary>Find the key, spot the false wall and fight your way through six floors of a retro bunker. A free action and combat browser game built with Aura3D.</summary>
+  </entry>
+  <entry>
+    <title>Pip's Big Leap | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/pips-big-leap/</id>
+    <link href="https://auraone.ai/aura3d/games/pips-big-leap/" rel="alternate" type="text/html" />
+    <updated>2026-12-28T00:00:00Z</updated>
+    <summary>Double-jump, dive and glide across six worlds in search of sun-seeds. A platformers and runners game built with Aura3D: play free and read how it works.</summary>
+  </entry>
+  <entry>
+    <title>Slingshot Siege | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/slingshot-siege/</id>
+    <link href="https://auraone.ai/aura3d/games/slingshot-siege/" rel="alternate" type="text/html" />
+    <updated>2026-12-28T00:00:00Z</updated>
+    <summary>Pull back, let go and watch the tower come apart. Choose your ammunition across 30 stages. A free action and combat browser game built with Aura3D.</summary>
   </entry>
   <entry>
     <title>Vault Breakers | Making the Aura3D game</title>
