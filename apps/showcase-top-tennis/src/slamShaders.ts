@@ -18,7 +18,7 @@ import {
 
 export type CustomMaterialSpec = Parameters<typeof material.custom>[0];
 
-function hexToLinearRgb(hex: string): [number, number, number] {
+export function hexToLinearRgb(hex: string): [number, number, number] {
   const clean = hex.replace("#", "");
   const full = clean.length === 3
     ? `${clean[0]}${clean[0]}${clean[1]}${clean[1]}${clean[2]}${clean[2]}`

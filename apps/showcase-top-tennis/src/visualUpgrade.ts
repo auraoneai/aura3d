@@ -41,6 +41,8 @@ import {
   slamSpectatorCrowdShaderSpec
 } from "./slamShaders";
 import { mountVsm } from "../../../examples/shared/vsm-node";
+import { pageGroundFxTier } from "../../../examples/shared/ground-fx";
+import { CourtMarks, type MarkLight, type MarkState } from "./courtMarks";
 
 const MOON_NEBULA_ID = "slam-moon-nebula-sky";
 const LUNAR_PLANET_ID = "slam-lunar-planet";
@@ -178,6 +180,8 @@ function sunHexForVenue(key: string): string {
   return String((look.sun ?? look.nightKey)?.color ?? "#fff4e0");
 }
 
+const marksLight = (key: string): MarkLight => ({ sunDir: sunDirForVenue(key), sunHex: sunHexForVenue(key), isNight: key === "hard" || key === "moon" });
+
 function velvetPaletteForVenue(key: string): { readonly color: string; readonly sheen: string } {
   if (key === "grass") return { color: "#13422e", sheen: "#74db9f" };
   if (key === "clay") return { color: "#5e1f1b", sheen: "#e09074" };
@@ -206,6 +210,8 @@ export function createUpgradedSlamRenderer(
   let netTick = 0;
   let lastBannerText = "";
   let releaseVsmPass: (() => void) | undefined;
+  let courtMarks: CourtMarks | null = null;
+  const calmQuery = typeof window !== "undefined" ? window.matchMedia?.("(prefers-reduced-motion: reduce)") : undefined;
 
   // 1. Aura3D 6.4.2 animation.faceRig — ARKit-52 expressive athlete rally & point-won morph controllers
   const playerFaceRig = animation.faceRig("slam-player-athlete", { minCutoff: 1.6, beta: 0.06 });
@@ -610,6 +616,12 @@ export function createUpgradedSlamRenderer(
         }
       }
 
+      if (!courtMarks) {
+        const marks = new CourtMarks(pageGroundFxTier(app.backend), () => calmQuery?.matches ?? false);
+        marks.mount(app, key, marksLight(key));
+        courtMarks = marks;
+      }
+
       tier1ExtrasMounted = true;
       applyVenueVisibilityAndMaterials(app, key);
     } catch {
@@ -695,6 +707,8 @@ export function createUpgradedSlamRenderer(
         )
       );
     }
+
+    courtMarks?.relight(app, key, marksLight(key));
 
     for (const id of ["grass-stripes", "grass-stripes-alt"] as const) {
       const st = app.nodes.get(id);
@@ -802,6 +816,7 @@ export function createUpgradedSlamRenderer(
       applyCourtAndSky(venue);
     },
     dispose() {
+      courtMarks = null;
       releaseVsmPass?.();
       releaseVsmPass = undefined;
       unsubRallyDatagram();
@@ -835,6 +850,8 @@ export function createUpgradedSlamRenderer(
           scheduleTier1Mount();
         }
       }
+
+      courtMarks?.update(app, state as unknown as MarkState, dt);
 
       const cheering = s.phase === "pointOver" || s.phase === "gameOver" || s.phase === "matchOver" || s.phase === "celebration";
       const rallyHits = s.rallyHits ?? 0;
