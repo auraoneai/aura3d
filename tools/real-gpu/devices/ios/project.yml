@@ -1,0 +1,33 @@
+# XcodeGen input; the generated .xcodeproj is not kept in the repo.
+name: A3DDevices
+options:
+  bundleIdPrefix: dev.aura3d
+  deploymentTarget: { iOS: "16.4" }
+settings:
+  SWIFT_VERSION: "5.0"
+  TARGETED_DEVICE_FAMILY: "1,2"
+  MARKETING_VERSION: "1.0"
+  CURRENT_PROJECT_VERSION: "1"
+targets:
+  A3DDevices:
+    type: application
+    platform: iOS
+    sources: [App.swift, { path: ../probe.js, buildPhase: resources }, { path: ../memory.js, buildPhase: resources }]
+    info:
+      path: build/App-Info.plist
+      properties:
+        UILaunchScreen: {}
+        UIFileSharingEnabled: true
+        UIRequiresFullScreen: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+    settings: { PRODUCT_BUNDLE_IDENTIFIER: dev.aura3d.devices }
+  A3DDevicesUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests.swift]
+    dependencies: [{ target: A3DDevices }]
+    settings: { PRODUCT_BUNDLE_IDENTIFIER: dev.aura3d.devices.uitests, GENERATE_INFOPLIST_FILE: YES }
+schemes:
+  A3DDevices:
+    build: { targets: { A3DDevices: all, A3DDevicesUITests: [test] } }
+    test: { targets: [A3DDevicesUITests] }
