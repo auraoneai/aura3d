@@ -735,7 +735,9 @@ export const RAMP_FRAGMENT_WGSL = stage([MATH, SHADOW, ATMOS], /* wgsl */ `
   if (dot(N, V) < 0.0) { N = -N; }
   let aa = fwidth(vUv.y) * 0.6 + 1e-4;
   let phase = vUv.y / 2.4 + abs(vUv.x) * 1.15;
-  let band = smoothstep(0.46 - aa, 0.46 + aa, fract(phase)) - smoothstep(0.96 - aa, 0.96 + aa, fract(phase));
+  let stripes = smoothstep(0.46 - aa, 0.46 + aa, fract(phase)) - smoothstep(0.96 - aa, 0.96 + aa, fract(phase));
+  // near the camera the chevrons pass several times a second even at low speed, so they fade to their average (WCAG 2.3.1)
+  let band = mix(stripes, 0.5, 0.8 * (1.0 - smoothstep(12.0, 34.0, length(aura.u_cameraPosition - vWorld))));
   let fadeBand = 1.0 - smoothstep(0.4, 1.6, length(fwidth(vWorld.xz)));
   let steel = vec3<f32>(0.07, 0.075, 0.085) * (0.9 + 0.2 * rhNoise(vWorld.xz * 6.0));
   let yellow = vec3<f32>(0.85, 0.55, 0.06);

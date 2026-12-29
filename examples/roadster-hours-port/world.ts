@@ -42,6 +42,7 @@ import { quatMul as rigQuatMul, quatRotateVec, quaternionFromEulerZYX, quaternio
 import { SIGN_DEPTH, SIGN_DROP, SIGN_LETTER_SPACING, SIGN_SIZE, signOrigin, signSpan, signText } from "./art/signs";
 import { SALTWIND_LUT_INTENSITY } from "./art/lut";
 import { createShotDirector, orbitEye, type ShotFrame } from "./art/shots";
+import { createGroundRushFrame, groundRushFrame, type GroundRushFrame } from "./art/groundRush";
 import { NITRO_TRAIL, SKID_INTERVAL, fxForEvents, registerSaltwindFx, type SaltwindFxKind } from "./art/fx";
 import { levelLayout, roadProfile as courseProfile, trafficPiece, pieceSpec, type Level, type RoadSample } from "./course";
 
@@ -710,6 +711,8 @@ export interface WorldRuntime {
   shot(): ShotFrame | null;
   /** Real-time visual hit-stop time scale (`1` normal, `< 1` during micro-freeze on close-pass/impact; never touches deterministic replay). */
   hitStopScale?(): number;
+  /** Inputs of the ground-rush pass for the last frame (`art/groundRush.ts`); strength 0 while a shot owns the camera. */
+  groundRush?(): GroundRushFrame;
 }
 
 /**
@@ -2135,6 +2138,7 @@ export function buildWorld(
       const TIRE_SCUFF_TRAIL: AuraTrailOptions = { width: 0.24, life: 0.38, color: "#191c22" };
       const shots = row ? createShotDirector({ seaSide: look.seaSide }) : null;
       let lastShot: ShotFrame | null = null;
+      const rushFrame = createGroundRushFrame();
       let reducedMotionOn = false;
       const lean = row ? createBodyLean() : null;
       const impactRig = row ? createImpactRig() : null;
@@ -2293,6 +2297,7 @@ export function buildWorld(
         skipIntro: () => shots?.skipIntro(),
         startFinish: () => shots?.startFinish(),
         shot: () => lastShot,
+        groundRush: () => rushFrame,
         fx: () => ({ kinds: fxKinds, fired: fxFired, last: fxLast }),
         setReducedMotion: (on: boolean) => {
           reducedMotionOn = on;
@@ -2585,6 +2590,7 @@ export function buildWorld(
           lastShot = shot;
           if (shot && (shot.eye || shot.orbit) && shot.look) {
             // RH47-16: a shot owns the camera (intro rail, finish trackside or orbit); the chase rig resumes with a cut
+            rushFrame.strength = 0;
             const target = roadPoint(level, shot.look.s, shot.look.l, shot.look.h);
             const at = shot.orbit ? orbitEye(carP, shot.orbit) : roadPoint(level, shot.eye!.s, shot.eye!.l, shot.eye!.h);
             sky.setPosition(at[0], at[1], at[2]);
@@ -2594,6 +2600,8 @@ export function buildWorld(
             return;
           }
           const pose = chase.step({ wantEye: [eye[0], eye[1], eye[2]], wantLook: [look2[0], look2[1], look2[2]], fovTarget: (aspect < 1 ? PORTRAIT_FOV : 58) + cam.fovKick + rigFov + (shot?.fovPush ?? 0), cut: cam.cut || (shot?.cut ?? false), shakeOffset: shake }, dt);
+          const travelH = -prof.heading;
+          groundRushFrame(rushFrame, { eye: pose.eye, look: pose.look, up: camUp, fov: pose.fov, aspect }, [-Math.sin(travelH), 0, -Math.cos(travelH)], carP, cam.eyeH, run.v);
           sky.setPosition(pose.eye[0], pose.eye[1], pose.eye[2]);
           lodStep(pose.eye); lodVehicles(pose.eye);
           camCtl.setPose({ position: pose.eye, target: pose.look, up: camUp, fov: pose.fov }, { cut: pose.cut });

@@ -19,6 +19,7 @@ import { createRoadsterPresenter, viewOf } from "./presentation";
 import { buildWorld, warmOpening, type World, type WorldRuntime } from "./world";
 import { lookModeFrom } from "./art/look";
 import { outputFor } from "./art/output";
+import { GROUND_RUSH_PASS_NAME, groundRushPass } from "./art/groundRush";
 import { ROAD_PASS_NAME, autoExposureFor, roadPass, streakFor } from "./art/post";
 
 const params = new URLSearchParams(location.search);
@@ -411,6 +412,13 @@ function render(dt: number, time: number, live = false): void {
     app.post?.setPassUniform?.(ROAD_PASS_NAME, "u_streak", live ? streakFor(shown.v, run.boosting || run.nitro > 0, reducedMotion) : 0);
     if (!reducedMotion) app.post?.setPassUniform?.(ROAD_PASS_NAME, "u_heatTime", time);
   }
+  const rush = runtime.groundRush?.();
+  if (removeRushPass && rush) {
+    app.post?.setPassUniform?.(GROUND_RUSH_PASS_NAME, "u_rush", live ? rush.strength : 0);
+    app.post?.setPassUniform?.(GROUND_RUSH_PASS_NAME, "u_vanish", rush.vanish);
+    app.post?.setPassUniform?.(GROUND_RUSH_PASS_NAME, "u_ground", rush.ground);
+    app.post?.setPassUniform?.(GROUND_RUSH_PASS_NAME, "u_car", rush.car);
+  }
   // The renderer owns particle and light lifetimes, including relay flashes.
   app.step(paused || config.manual ? 0 : dt);
   updateHud();
@@ -449,14 +457,18 @@ if (lookMode !== "original" && new URLSearchParams(location.search).get("shadow"
 
 /** RH47-07/08: the route's one custom post pass and Halo's auto-exposure, re-applied on every in-place route change. */
 let removeRoadPass: (() => void) | undefined;
+let removeRushPass: (() => void) | undefined;
 function applyRoutePost(): void {
   removeRoadPass?.();
   removeRoadPass = undefined;
+  removeRushPass?.();
+  removeRushPass = undefined;
   const row = world?.look.row ?? null;
   if (!app || !row || params.get("post") === "0") return;
   const activeBackend = (app.diagnostics() as { backend?: string }).backend;
   const inputs = activeBackend === "webgpu" ? (["color"] as const) : (["color", "depth"] as const);
   removeRoadPass = app.post?.addPostPass(roadPass(row, inputs));
+  removeRushPass = app.post?.addPostPass(groundRushPass());
   app.setOutput?.({ autoExposure: autoExposureFor(row) });
 }
 
