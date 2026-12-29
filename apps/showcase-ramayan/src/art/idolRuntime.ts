@@ -24,6 +24,7 @@ import {
 import { assets } from "../aura-assets";
 import { MOTION_CLIPS, type MotionClipName } from "./motion.generated";
 import type { BossState, EnemyState, PlayerState, WildlifeState } from "../sim";
+import { terrainHeight, type ActId } from "../terrain";
 
 export type RamayanHumanoidKey =
   | "rmHeroPrince"
@@ -166,6 +167,7 @@ interface ActorAnimSlot {
   lastX: number;
   lastZ: number;
   aimBlend: number;
+  airborne: boolean;
   seeded: boolean;
 }
 
@@ -182,6 +184,7 @@ function getSlot(id: string, x: number, z: number, t: number): ActorAnimSlot {
       lastX: x,
       lastZ: z,
       aimBlend: 0,
+      airborne: false,
       seeded: true
     };
     actorSlots.set(id, slot);
@@ -196,6 +199,16 @@ function getSlot(id: string, x: number, z: number, t: number): ActorAnimSlot {
 
 export function resetRamayanAnimators(): void {
   actorSlots.clear();
+}
+
+/**
+ * Whether the hero is drawn in the air. Running downhill the simulation leaves and meets the ground up to 40 times a
+ * second, a few centimetres each time; taking each of those for a jump made his body flicker between two places. He
+ * leaves the ground on a jump or once he is clearly above it, and is back on it when he lands.
+ */
+export function drawnAirborne(before: boolean, p: Pick<PlayerState, "grounded" | "vy" | "x" | "y" | "z">, act: string): boolean {
+  if (p.grounded) return false;
+  return before || p.vy > 2 || p.y - terrainHeight(act as ActId, p.x, p.z) > 0.35;
 }
 
 export interface HeroDriveResult {
@@ -308,6 +321,7 @@ export function driveHeroIdol(
   const slot = getSlot("hero", at[0], at[2], t);
   const dt = Math.max(0, Math.min(0.1, t - slot.lastT));
   slot.lastT = t;
+  slot.airborne = act !== "flight" && drawnAirborne(slot.airborne, p, act);
   const hipH = Math.max(0.45, driver.map.hipHeight * s);
 
   let req: HumanoidMotionRequest<MotionClipName>;
@@ -324,10 +338,10 @@ export function driveHeroIdol(
   } else if (p.dodgeTimer > 0) {
     const frac = Math.max(0, Math.min(1, (0.46 - p.dodgeTimer) / 0.46));
     req = { clip: "ArcherRoll", time: frac * MOTION_CLIPS.ArcherRoll.duration, loop: false, fade: 0.08 };
-  } else if (!p.grounded) {
+  } else if (slot.airborne) {
+    // The clip carries the body up to 2.3 m up by itself. The simulation already moves him, so that travel is dropped.
     req = { clip: "ArcherJump", rate: 1.0, loop: false, fade: 0.1 };
     layerAim = p.drawing || p.aiming;
-    allowAir = true;
   } else if (p.speedPlanar > 5.4) {
     req = {
       clip: "ArcherRun",

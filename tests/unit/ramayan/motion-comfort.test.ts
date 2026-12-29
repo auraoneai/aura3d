@@ -36,7 +36,7 @@ function project(eye: readonly number[], yaw: number, pitch: number, lens: reado
 describe("contrast fades with speed across the screen", () => {
   it("the speed formula matches a projected point under camera travel and turning", () => {
     const lens: [number, number] = [0.87, 0.49], dt = 1e-4, move = [1.5, -0.8, 9], turn = [1.2, -0.4];
-    const uniforms = { move, turn, lens, subject: [0, 0, 0, 0], subjectReach: [1, 1] } as never;
+    const uniforms = { move, turn, lens, zoom: [0], subject: [0, 0, 0, 0], subjectReach: [1, 1] } as never;
     for (const point of [[-3, 0.4, 6], [2, -1.2, 5], [5, 3, 20]]) {
       const [u0, v0, z0] = project([0, 0, 0], 0, 0, lens, point);
       // Facing +Z, right is -X and a turn to the right lowers the yaw.
@@ -59,10 +59,31 @@ describe("contrast fades with speed across the screen", () => {
       nearest = Math.min(nearest, contrastKept(screenSpeed(comfort.uniforms, 0.9, 0.15, 5)));
     }
     expect(ran).toBe(true);
-    expect(nearest).toBeCloseTo(COMFORT.keep, 2);
+    expect(nearest).toBeCloseTo(COMFORT.limit / 0.25, 2);
     comfort.uniforms.move.splice(0, 3, 0, 0, 9);
     comfort.uniforms.turn.fill(0);
     expect(contrastKept(screenSpeed(comfort.uniforms, 0.55, 0.55, 60))).toBe(1);
+  });
+
+  it("leaves less than a flash of the strongest contrast, and faint texture whole", () => {
+    // Compressed value to display luminance, as the filmic curve shows it.
+    const shown = (v: number): number => { const x = v / (1 - v); return Math.min(1, (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14)); };
+    for (const [bright, dark] of [[0.62, 0.04], [0.45, 0.04], [0.33, 0.03]] as const) {
+      const middle = (bright + dark) / 2, half = (bright - dark) / 2, left = half * contrastKept(COMFORT.full, half);
+      expect(shown(bright) - shown(dark)).toBeGreaterThan(0.4);
+      expect(shown(middle + left) - shown(middle - left)).toBeLessThan(0.1);
+    }
+    expect(contrastKept(COMFORT.full, 0.02)).toBe(1);
+  });
+
+  it("counts the focus zoom of the bow as motion", () => {
+    const { sim, comfort } = game(), rig = new EmberbowCameraRig();
+    rig.snap(sim);
+    const shown = shownOf(sim, rig.cur);
+    comfort.update(shown, STILL, 0, ASPECT, FIXED_DT);
+    for (let i = 1; i <= 10; i++) comfort.update(shown, STILL, -i, ASPECT, FIXED_DT);
+    expect(screenSpeed(comfort.uniforms, 0.95, 0.5, 60)).toBeGreaterThan(COMFORT.full);
+    expect(screenSpeed(comfort.uniforms, 0.5, 0.5, 60)).toBeLessThan(COMFORT.from);
   });
 
   it("keeps the fade through a shake to and fro and lets it go within two seconds", () => {
