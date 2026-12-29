@@ -27,6 +27,7 @@ import {
   STANCHION_FRAGMENT_WGSL, STRIP_FRAGMENT_WGSL, DASH_FRAGMENT_WGSL, DASH_VERTEX_WGSL, TOWER_FRAGMENT_WGSL, UV_VERTEX_WGSL,
   WORLD_VERTEX_WGSL, litVertexWgsl
 } from "./scenery-wgsl";
+import { LOOK } from "./look";
 
 type Scene = ReturnType<typeof scene>;
 type NodeHandle = ReturnType<AuraApp["nodes"]["require"]>;
@@ -570,6 +571,16 @@ const moteSpec = (): CustomSpec => ({
 
 /* ------------------------------------------------------------ holographic gate, chrome stanchions, crystal walls, hex shield & sparks */
 
+/** Metres from the camera over which a gate fades: at full strength two bright panels covered and uncovered the lower half
+ * of the screen at every row (WCAG 2.3.1). `floor` is what is left as the ball goes through, 9 m from the camera. */
+export const GATE_FADE = { from: 10, full: 20, floor: 0.18 } as const;
+/** Gate strength at view z `z`, for the parts drawn without the gate shaders (labels, caps, rings). */
+export const gateFade = (z: number): number => {
+  const t = Math.min(1, Math.max(0, (Math.hypot(LOOK.camera.back - z, LOOK.camera.height - 1.5) - GATE_FADE.from) / (GATE_FADE.full - GATE_FADE.from)));
+  return GATE_FADE.floor + (1 - GATE_FADE.floor) * t * t * (3 - 2 * t);
+};
+const GATE_FADE_GLSL = `mix(${GATE_FADE.floor.toFixed(2)}, 1.0, smoothstep(${GATE_FADE.from.toFixed(1)}, ${GATE_FADE.full.toFixed(1)}, length(vWorld - cameraPosition)))`;
+
 const FROSTED_GATE_FRAGMENT = /* glsl */ `
 in vec3 vTone;
 in vec3 vNormal;
@@ -600,7 +611,7 @@ void main() {
   vec3 rimCol = mix(vTone, vec3(1.0), 0.28);
   vec3 col = core + rimCol * (fres * 1.45 + border * 1.65 + innerFrame * 0.85 + scanBand * 0.10 + grid * 0.12);
   col = nsFogMix(col, vWorld, nsDensity * 0.8);
-  float alpha = clamp(0.68 + fres * 0.28 + border * 0.32 + grid * 0.06, 0.62, 0.96);
+  float alpha = clamp(0.68 + fres * 0.28 + border * 0.32 + grid * 0.06, 0.62, 0.96) * ${GATE_FADE_GLSL};
   outColor = vec4(col, alpha);
 }`;
 
@@ -635,7 +646,7 @@ void main() {
   float bevel = 1.0 - smoothstep(0.02, 0.09, edgeDist);
   vec3 chrome = vec3(0.11, 0.09, 0.26) * (0.42 + 0.68 * ndotl);
   vec3 col = chrome + vec3(0.78, 0.86, 1.0) * (spec * 0.72) + vTone * (bevel * 1.25 + fres * 0.65);
-  col = nsFogMix(col, vWorld, nsDensity);
+  col = nsFogMix(col, vWorld, nsDensity) * ${GATE_FADE_GLSL};
   a3dWriteSsrMaterial(N, vWorld, mix(0.18, 0.26, bevel), 0.85, vec3(0.76, 0.80, 0.90));
   outColor = vec4(col, 1.0);
 }`;

@@ -89,6 +89,7 @@ import {
   sparksFlipbookSpec,
   stanchionSpec,
   dashSpec,
+  gateFade,
   stripSpec,
   synthSkySpec
 } from "./scenery";
@@ -462,13 +463,14 @@ export function buildWorld(options: WorldOptions): World {
   const wetStripMat = material.clearcoatPaint({
     name: "ns-wet-lane-specular",
     color: "#151238",
-    roughness: 0.12,
-    metallic: 0.1,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.06,
-    envMapIntensity: 1.55,
+    // Satin: as a mirror the right lane shone white, and every gate that passed over it flashed (WCAG 2.3.1).
+    roughness: 0.5,
+    metallic: 0,
+    clearcoat: 0.15,
+    clearcoatRoughness: 0.5,
+    envMapIntensity: 0.35,
     alphaMode: "blend",
-    opacity: 0.34,
+    opacity: 0.2,
     depthWrite: false
   });
   for (const laneX of CONFIG.GATE_LANES) {
@@ -885,7 +887,8 @@ export function buildWorld(options: WorldOptions): World {
   const mergeShockwave = effects.shockwave({
     name: "ns-merge-shockwave",
     origin: [0, -500, 0],
-    maxRadius: 5.8,
+    // Ball sized: at 5.8 m it lit most of the near road at every good gate (WCAG 2.3.1).
+    maxRadius: 1.5,
     distortion: 0.4,
     duration: 0.52,
     ringWidth: 0.15,
@@ -1125,7 +1128,8 @@ export function buildWorld(options: WorldOptions): World {
             node(`mult-gate-ring-${multRingIdx}`)
               .setVisible(true)
               .setPosition(gate.x, 1.5, worldGateZ + 0.04)
-              .setRotation(Math.PI / 2, 0, ringSpin);
+              .setRotation(Math.PI / 2, 0, ringSpin)
+              .setScale(gateFade(worldGateZ));
             multRingIdx += 1;
           }
           if (negative) {
@@ -1133,15 +1137,15 @@ export function buildWorld(options: WorldOptions): World {
             const bhA = badHazardScratch[slot * 2]!;
             const bhB = badHazardScratch[slot * 2 + 1]!;
             bhA.position[0] = gate.x; bhA.position[1] = 2.86; bhA.position[2] = worldGateZ + 0.08;
-            bhA.rotation[0] = 0; bhA.rotation[1] = 0; bhA.rotation[2] = 0.14; bhA.scale = 1;
+            bhA.rotation[0] = 0; bhA.rotation[1] = 0; bhA.rotation[2] = 0.14; bhA.scale = gateFade(worldGateZ);
             bhB.position[0] = gate.x; bhB.position[1] = 2.86; bhB.position[2] = worldGateZ + 0.08;
-            bhB.rotation[0] = 0; bhB.rotation[1] = 0; bhB.rotation[2] = -0.14; bhB.scale = 1;
+            bhB.rotation[0] = 0; bhB.rotation[1] = 0; bhB.rotation[2] = -0.14; bhB.scale = gateFade(worldGateZ);
           } else {
             // Upward bright cyan chevron cap above `+` / `×` gates.
             const gc = goodCapScratch[slot]!;
             const lift = view.reducedMotion ? 0 : 0.07 * Math.sin(time * 5.2 + slot);
             gc.position[0] = gate.x; gc.position[1] = 2.98 + lift; gc.position[2] = worldGateZ + 0.08;
-            gc.rotation[0] = 0; gc.rotation[1] = 0; gc.rotation[2] = 0; gc.scale = 1;
+            gc.rotation[0] = 0; gc.rotation[1] = 0; gc.rotation[2] = 0; gc.scale = gateFade(worldGateZ);
           }
           const text = opLabel(gate.kind, gate.n);
           if (gateText[slot] !== text) {
@@ -1149,7 +1153,7 @@ export function buildWorld(options: WorldOptions): World {
             paintOpLabel(opCanvases[slot]!.g, text);
             opTextures[slot]!.needsUpdate = true;
           }
-          node(`op-label-${slot}`).setVisible(true).setPosition(gate.x, 0, worldGateZ);
+          node(`op-label-${slot}`).setVisible(true).setPosition(gate.x, 0, worldGateZ).setUniform?.("alpha", gateFade(worldGateZ));
         }
         for (let i = multRingIdx; i < MULT_GATE_RING_SLOTS; i += 1) {
           node(`mult-gate-ring-${i}`).setVisible(false);
@@ -1341,7 +1345,7 @@ export function buildWorld(options: WorldOptions): World {
               const swNode = app.nodes.get("ns-merge-shockwave");
               const sw = mergeShockwave.shockwave;
               swNode?.setPosition(burstX, 0.22, -0.35);
-              swNode?.setUniform?.("u_shockTint", isSmash ? [1.0, 0.85, 0.28] : [0.24, 0.95, 1.0]);
+              swNode?.setUniform?.("u_shockTint", isSmash ? [0.35, 0.3, 0.1] : [0.08, 0.3, 0.32]);
               swNode?.setUniform?.("u_shockOrigin", [burstX, 0.22, -0.35]);
               swNode?.setUniform?.("u_shockParams", [Math.max(0.15, sw.getCurrentRadius()), sw.getProgress(), sw.getCurrentDistortion(), sw.ringWidth]);
             }
@@ -1370,14 +1374,14 @@ export function buildWorld(options: WorldOptions): World {
         const smashActive = burstAge >= 0 && burstAge < 0.48 && !view.reducedMotion && burstTint[0] > 1.2;
         if (burstAge >= 0 && burstAge < 0.42 && !view.reducedMotion) {
           const frame = Math.min(sparksAtlas.frameCount - 1, Math.floor((burstAge / 0.42) * sparksAtlas.frameCount));
-          const scale = 0.85 + burstAge * 1.35;
+          const scale = 0.5 + burstAge * 0.8;
           sparksHandle
             .setVisible(true)
             .setPosition(burstX, 1.35, -0.35)
             .setScale(scale);
           sparksHandle.setUniform?.("nsFrame", frame);
           sparksHandle.setUniform?.("nsTint", burstTint);
-          sparksHandle.setUniform?.("alpha", Math.max(0, 1 - burstAge / 0.42));
+          sparksHandle.setUniform?.("alpha", 0.45 * Math.max(0, 1 - burstAge / 0.42));
         } else {
           sparksHandle.setVisible(false);
         }

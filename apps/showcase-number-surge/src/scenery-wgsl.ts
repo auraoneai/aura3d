@@ -360,7 +360,7 @@ export const FROSTED_GATE_FRAGMENT_WGSL = wgslStage([WGSL_POW, FOG], /* wgsl */ 
   let rimCol = mix(vTone, vec3<f32>(1.0), 0.28);
   var col = core + rimCol * (fres * 1.45 + border * 1.65 + innerFrame * 0.85 + scanBand * 0.10 + grid * 0.12);
   col = nsFogMix(col, vWorld, aura.u_nsDensity * 0.8);
-  let alpha = clamp(0.68 + fres * 0.28 + border * 0.32 + grid * 0.06, 0.62, 0.96);
+  let alpha = clamp(0.68 + fres * 0.28 + border * 0.32 + grid * 0.06, 0.62, 0.96) * mix(0.18, 1.0, smoothstep(10.0, 20.0, length(vWorld - aura.u_cameraPosition)));
   return vec4<f32>(col, alpha);
 }`);
 
@@ -378,7 +378,7 @@ export const STANCHION_FRAGMENT_WGSL = wgslStage([WGSL_POW, FOG, "#include <a3d_
   let bevel = 1.0 - smoothstep(0.02, 0.09, edgeDist);
   let chrome = vec3<f32>(0.11, 0.09, 0.26) * (0.42 + 0.68 * ndotl);
   var col = chrome + vec3<f32>(0.78, 0.86, 1.0) * (spec * 0.72) + vTone * (bevel * 1.25 + fres * 0.65);
-  col = nsFogMix(col, vWorld, aura.u_nsDensity);
+  col = nsFogMix(col, vWorld, aura.u_nsDensity) * mix(0.18, 1.0, smoothstep(10.0, 20.0, length(vWorld - aura.u_cameraPosition)));
   a3dWriteSsrMaterialPbr(N, vWorld, mix(0.18, 0.26, bevel), 0.85, vec3<f32>(0.76, 0.80, 0.90));
   return vec4<f32>(col, 1.0);
 }`);
