@@ -209,10 +209,6 @@ const HIGH_PUFFS = 12;
 
 export interface SceneryPrograms {
   readonly toonTone: CustomSpec;
-  /** `toonTone` that loses its contrast close to the camera: 12 to 18 pennants a second pass there on each side. */
-  readonly pennant: CustomSpec;
-  /** `toonTone` that fades towards the clouds close to the camera, for the islands under the paint cans. */
-  readonly islet: CustomSpec;
   readonly cloud: CustomSpec;
   readonly far: CustomSpec;
   readonly keel: CustomSpec;
@@ -225,6 +221,19 @@ export interface Scenery {
   update(node: (id: string) => NodeHandle, roadZ: number, distance: number, elapsed: number, reduced: boolean): void;
   readonly batches: readonly Batch[];
 }
+
+/**
+ * View z over which roadside things fold into the ground on their way to the camera. Nearer than this they cross the view at
+ * full contrast two to eighteen times a second, a flashing hazard (WCAG 2.3.1), and the motion smear (comfort.ts) turns them
+ * into grey ghosts. Folded away in time, they keep their colours for as long as they are drawn.
+ */
+export const LAMP_FOLD = [-10, -4] as const;
+/** The pennants are the many: they go first. */
+export const PENNANT_FOLD = [-13, -6] as const;
+/** The can islands stand further out, where things cross the screen sooner. */
+export const ISLET_FOLD = [-13, -6] as const;
+/** 1 full size, 0 gone. */
+export const standing = (fold: readonly [number, number], z: number): number => 1 - smooth((z - fold[0]) / (fold[1] - fold[0]));
 
 export const SCENERY_BATCH_IDS = ["keel", "drips", "posts", "bulbs", "pennants", "islets"] as const;
 
@@ -273,8 +282,8 @@ export function addScenery(
     addBatch("posts", posts, programs.toonTone);
   }
   addBatch("bulbs", bulbs, programs.glow);
-  addBatch("pennants", pennants, programs.pennant);
-  addBatch("islets", islets, programs.islet);
+  addBatch("pennants", pennants, programs.toonTone);
+  addBatch("islets", islets, programs.toonTone);
 
   // Idol street-sport arena sideline set pieces: one static instanced GLB node per kind spanning two 96 m belt tiles.
   const arenaBelts = createArenaBeltNodes();
@@ -322,6 +331,48 @@ export function addScenery(
   floor.setTone(0, hexToLinear("#bfe3ff"));
 
   let staticFlushed = false;
+  /** Drawn size of each lamp, pennant and islet, so only the few that are folding are written again. */
+  const lampSize = new Float32Array(lampPool.rows.length), pennantSize = new Float32Array(lampPool.rows.length * PENNANTS_PER_SPAN), isletSize = new Float32Array(isletPool.rows.length);
+  const isletAt = new Float32Array(isletPool.rows.length * 2);
+
+  function drawLamp(lamp: number, size: number): void {
+    if (lampSize[lamp] === Math.fround(size)) return;
+    lampSize[lamp] = size;
+    if (size <= 0.01) { posts.collapse(lamp); bulbs.collapse(lamp); return; }
+    const sx = lamp < lampPool.perSide ? -1 : 1, z = -lampPool.rows[lamp]! - 0.5, yaw = sx < 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+    posts.place(lamp, sx * (edgeX + 0.05), 0.06, z, yaw, size, size, size);
+    bulbs.place(lamp, sx * (edgeX + 0.05), 0.06, z, yaw, size, size, size);
+  }
+
+  function pennantZ(lamp: number, k: number): number { return -lampPool.rows[lamp]! - 0.5 - ((k + 0.5) / PENNANTS_PER_SPAN) * LAMP_SPACING; }
+
+  function drawPennant(lamp: number, k: number, size: number): void {
+    const i = lamp * PENNANTS_PER_SPAN + k;
+    if (pennantSize[i] === Math.fround(size)) return;
+    pennantSize[i] = size;
+    if (size <= 0.01) { pennants.collapse(i); return; }
+    const t = (k + 0.5) / PENNANTS_PER_SPAN, sag = 0.7 * 4 * t * (1 - t);
+    // The string comes down with the posts that carry it.
+    pennants.place(i, (lamp < lampPool.perSide ? -1 : 1) * (edgeX + 0.05), 0.06 + (2.39 - sag) * size, pennantZ(lamp, k), Math.PI / 2, 1, size, 1);
+  }
+
+  function drawIslet(slot: number, size: number): void {
+    if (isletSize[slot] === Math.fround(size)) return;
+    isletSize[slot] = size;
+    if (size <= 0.01) { islets.collapse(slot); return; }
+    const sc = isletAt[slot * 2 + 1]! * size;
+    islets.place(slot, isletAt[slot * 2]!, -0.35, -isletPool.rows[slot]! - 0.5, isletAt[slot * 2 + 1]! * 2.1, sc * ISLET_SPREAD, sc * 1.1, sc * ISLET_SPREAD);
+  }
+
+  function fold(roadZ: number): void {
+    for (let s = 0; s < lampPool.rows.length; s++) {
+      const row = lampPool.rows[s]!;
+      if (Number.isNaN(row)) continue;
+      drawLamp(s, standing(LAMP_FOLD, roadZ - row - 0.5));
+      for (let k = 0; k < PENNANTS_PER_SPAN; k++) drawPennant(s, k, standing(PENNANT_FOLD, roadZ + pennantZ(s, k)));
+    }
+    for (let s = 0; s < isletPool.rows.length; s++) if (!Number.isNaN(isletPool.rows[s]!)) drawIslet(s, standing(ISLET_FOLD, roadZ - isletPool.rows[s]! - 0.5));
+  }
 
   function placeSegment(i: number, row: number): void {
     const z = -row - 0.5;
@@ -341,18 +392,15 @@ export function addScenery(
       }
       if (row % LAMP_SPACING === 0) {
         const lamp = lampPool.slot(row, side);
-        const lampYaw = sx < 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
         lampPool.rows[lamp] = row;
-        posts.place(lamp, sx * (edgeX + 0.05), 0.06, z, lampYaw, 1, 1, 1);
+        lampSize[lamp] = 0;
+        drawLamp(lamp, 1);
         posts.setTone(lamp, hexToLinear(LOOK.roadEdge));
-        bulbs.place(lamp, sx * (edgeX + 0.05), 0.06, z, lampYaw, 1, 1, 1);
         bulbs.setTone(lamp, hexToLinear(LOOK.paintColors[(row / LAMP_SPACING + side) % LOOK.paintColors.length] as string));
         for (let k = 0; k < PENNANTS_PER_SPAN; k++) {
-          const t = (k + 0.5) / PENNANTS_PER_SPAN;
-          const sag = 0.7 * 4 * t * (1 - t);
-          const pz = z - t * LAMP_SPACING;
           const pi = lamp * PENNANTS_PER_SPAN + k;
-          pennants.place(pi, sx * (edgeX + 0.05), 2.45 - sag, pz, Math.PI / 2, 1, 1, 1);
+          pennantSize[pi] = 0;
+          drawPennant(lamp, k, 1);
           pennants.setTone(pi, hexToLinear(LOOK.paintColors[(k + row / LAMP_SPACING) % LOOK.paintColors.length] as string));
         }
       }
@@ -362,7 +410,10 @@ export function addScenery(
   function placeIslet(row: number, side: number, x: number, sc: number): void {
     const slot = isletPool.slot(row, side);
     isletPool.rows[slot] = row;
-    islets.place(slot, x, -0.35, -row - 0.5, sc * 2.1, sc * ISLET_SPREAD, sc * 1.1, sc * ISLET_SPREAD);
+    isletAt[slot * 2] = x;
+    isletAt[slot * 2 + 1] = sc;
+    isletSize[slot] = 0;
+    drawIslet(slot, 1);
   }
 
   function retire(distance: number): void {
@@ -390,6 +441,7 @@ export function addScenery(
 
   function update(node: (id: string) => NodeHandle, roadZ: number, distance: number, elapsed: number, reduced: boolean): void {
     retire(distance);
+    fold(roadZ);
     for (const id of SCENERY_BATCH_IDS) node(id).setPosition(0, 0, roadZ);
     node("clouds").setPosition(0, 0, ((roadZ % CLOUD_TILE) + CLOUD_TILE) % CLOUD_TILE);
     const arenaBaseZ = (((roadZ - 24) % ARENA_BELT_SPAN) + ARENA_BELT_SPAN) % ARENA_BELT_SPAN + 24;

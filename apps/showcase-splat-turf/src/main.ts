@@ -231,7 +231,7 @@ function render(live = false, frameSeconds = 0): void {
       impactRoll: impactFrame.shakeRoll,
       impactFov: impactFrame.fovDeltaDeg
     });
-    comfort?.update(frameSeconds, canvas.clientWidth / Math.max(1, canvas.clientHeight), shown ? shown.distance - shown.back : sim.o.distance, shown?.laneOffset ?? sim.o.laneOffset);
+    comfort?.update(frameSeconds, canvas.clientWidth / Math.max(1, canvas.clientHeight), shown ? shown.distance - shown.back : sim.o.distance, shown?.laneOffset ?? sim.o.laneOffset, runtime.thrown);
     app.step(0);
   } catch (error) {
     renderFailed = true;

@@ -137,42 +137,6 @@ export function hazed(spec: CustomSpec, haze: Haze): CustomSpec {
   };
 }
 
-/** Close to the camera a surface fades towards `color`: fully at `full` metres, not at all from `none` metres on. */
-export interface NearFade {
-  readonly color: Rgb;
-  readonly full: number;
-  readonly none: number;
-  readonly max: number;
-}
-
-/**
- * Adds a `NearFade` to a `hazed` program. For small, contrasting things in a row beside the road: they cross the same
- * screen area many times a second, which is a flashing hazard at full contrast (WCAG 2.3.1).
- */
-export function fadedNear(spec: CustomSpec, fade: NearFade): CustomSpec {
-  const glsl = spec.glsl as { vertex: string; fragment: string }, wgsl = spec.wgsl;
-  const out = "mix(col, hazeColor, hz)", outWgsl = "mix(col, aura.u_hazeColor, hz)";
-  if (!glsl.fragment.includes(out) || !wgsl?.vertex || !wgsl.fragment?.includes(outWgsl)) throw new Error("splat-turf near fade: hazed toon program changed");
-  return {
-    ...spec,
-    glsl: {
-      vertex: glsl.vertex,
-      fragment: glsl.fragment.replace(out, "mix(mix(col, nearColor, nearMax * (1.0 - smoothstep(nearFull, nearNone, length(vWorld - cameraPosition)))), hazeColor, hz)")
-    },
-    wgsl: {
-      vertex: wgsl.vertex,
-      fragment: wgsl.fragment.replace(outWgsl, "mix(mix(col, aura.u_nearColor, aura.u_nearMax * (1.0 - smoothstep(aura.u_nearFull, aura.u_nearNone, length(vWorld - aura.u_cameraPosition)))), aura.u_hazeColor, hz)")
-    },
-    uniforms: {
-      ...spec.uniforms,
-      nearColor: { type: "color3", value: [...fade.color] },
-      nearFull: { type: "f32", value: fade.full },
-      nearNone: { type: "f32", value: fade.none },
-      nearMax: { type: "f32", value: fade.max }
-    }
-  };
-}
-
 /**
  * The kit gradient plus a low sun: crisp disc (HDR, blooms) and a wide warm halo along the horizon, on the engine's
  * `sky.gradient` (5.7.0 stylised profile). Same colours as the 5.6 custom dome within 1/255

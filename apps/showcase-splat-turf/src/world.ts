@@ -72,8 +72,9 @@ import {
   idolInstancedNode
 } from "./art/idol";
 import type { CameraPose, Shown } from "./presentation";
-import { fadedNear, glowSpec, hazed, sunShadowedDeck, sunsetSkyOptions, type Haze } from "./art/haze";
-import { RUN_FRAME_BOUNDS, addScenery } from "./scenery";
+import { glowSpec, hazed, sunShadowedDeck, sunsetSkyOptions, type Haze } from "./art/haze";
+import { ISLET_FOLD, RUN_FRAME_BOUNDS, addScenery, standing } from "./scenery";
+import { thrownPaint, type PaintBox } from "./comfort";
 import { createRoadPaint } from "../../../examples/shared/road-fx";
 import { detectSplashTier } from "../../../examples/shared/liquid-splash";
 import { ballSquash, contactShadowSpec, glossyBallSpec } from "./art/ball";
@@ -238,6 +239,8 @@ export interface WorldRuntime {
   update(sim: SplatTurfSim, aspect: number, view?: WorldView): void;
   warm(on: boolean): void;
   spawnInkBurst(kind: InkBurstKind): void;
+  /** The box round the paint in the air on the last drawn frame, or null (kept sharp by comfort.ts). */
+  readonly thrown: Readonly<PaintBox> | null;
   readonly nodeCount: number;
   readonly uploadedVertices: number;
 }
@@ -256,10 +259,6 @@ const FAR_HAZE: Haze = { color: linear(LOOK.haze), near: 120, far: 380, max: 0.4
 const PROGRAMS = {
   toon: (hex: string) => hazed(toonSpec(linear(hex)), NEAR_HAZE),
   toonTone: () => hazed(toonSpec([1, 1, 1], undefined, [0, 0, 0], true), NEAR_HAZE),
-  /** Towards the sunlit cloud behind them, from 32 m in. */
-  pennant: () => fadedNear(PROGRAMS.toonTone(), { color: linear("#eef2f6"), full: 15, none: 32, max: 0.85 }),
-  /** The can islands: two or three a second pass on each side, and their dark undersides flashed against the clouds. */
-  islet: () => fadedNear(PROGRAMS.toonTone(), { color: linear("#eef2f6"), full: 14, none: 34, max: 0.72 }),
   cloud: () => hazed(toonSpec([1, 1, 1], undefined, linear("#7ba6cc"), true), CLOUD_HAZE),
   far: () => hazed(toonSpec([1, 1, 1], undefined, linear("#8bb4d8"), true), FAR_HAZE),
   glow: () => glowSpec(2.1),
@@ -273,8 +272,6 @@ export function allProgramSpecs(): readonly { readonly name: string; readonly sp
   return [
     { name: "toon", spec: PROGRAMS.toon(LOOK.road) },
     { name: "toon-tone", spec: PROGRAMS.toonTone() },
-    { name: "pennant", spec: PROGRAMS.pennant() },
-    { name: "islet", spec: PROGRAMS.islet() },
     {
       name: "wet-ink-ribbon",
       spec: wetInkRibbonSpec({
@@ -493,6 +490,10 @@ export function buildWorld(options: WorldOptions): World {
   // Idol GLB pools: roadside paint buckets (one pool per paint colour), aerosol can pickups, rival eraser karts.
   const propPools = PAINT_BUCKET_KEYS.map(() => new IdolPool(PROP_POOL_CAPACITY));
   const propVariant = new Int8Array(CONFIG.POOL_SEGMENTS * 2).fill(-1);
+  /** Drawn size of each bucket (1 full), so only the few that are folding are written again. */
+  const propSize = new Float32Array(CONFIG.POOL_SEGMENTS * 2);
+  const paintBox: PaintBox = { x: 0, y: 0, z: 0, halfWidth: 0, halfHeight: 0, halfDepth: 0 };
+  let paintUp = false;
   const cans = new IdolPool(CONFIG.POOL_CANS);
   // Pickup readability at chase distance: a glowing hot-magenta ring under each can and a tall glowing light beacon
   // above it (unlit, over the bloom threshold), on top of a 1.7x can that spins and bobs.
@@ -519,8 +520,6 @@ export function buildWorld(options: WorldOptions): World {
     (id, batch, spec) => addBatch(id, batch, spec),
     {
       toonTone: PROGRAMS.toonTone(),
-      pennant: PROGRAMS.pennant(),
-      islet: PROGRAMS.islet(),
       cloud: PROGRAMS.cloud(),
       far: PROGRAMS.far(),
       keel: PROGRAMS.toon(LOOK.keel),
@@ -1070,14 +1069,26 @@ export function buildWorld(options: WorldOptions): World {
             if (!prop) continue;
             propPools[prop.variant]!.place(propSlot(slot), prop.x, -0.35, -seg.row - 0.5, prop.yaw, prop.sc, 0, 0, prop.sy);
             propVariant[slot] = prop.variant;
+            propSize[slot] = 1;
             scenery.placeIslet(seg.row, side, prop.x, prop.sc);
           }
+        }
+        // The buckets fold away with the islands they stand on.
+        for (let slot = 0; slot < propVariant.length; slot++) {
+          if (propVariant[slot]! < 0) continue;
+          const row = segRow[slot >> 1]!, size = Math.fround(standing(ISLET_FOLD, roadZ - row - 0.5)), pool = propPools[propVariant[slot]!]!;
+          if (propSize[slot] === size) continue;
+          propSize[slot] = size;
+          if (size <= 0.01) { pool.collapse(propSlot(slot)); continue; }
+          const prop = roadsidePropPose(row, slot & 1)!;
+          pool.place(propSlot(slot), prop.x, -0.35, -row - 0.5, prop.yaw, prop.sc * size, 0, 0, prop.sy * size);
         }
 
         const paintDt = time >= lastTime && time - lastTime < 0.25 ? time - lastTime : 0;
         if (roadZ < lastRoadZ - 5 || o.phase === "splash") roadPaint.clear();
         lastRoadZ = roadZ; lastSpeed = o.speed;
         roadPaint.frame(paintNodes, paintDt, roadZ);
+        paintUp = thrownPaint(roadPaint.blobs.matrices, roadPaint.blobs.live > 0 ? roadPaint.blobs.capacity : 0, roadPaint.crown.active ? roadPaint.crown.sheets : null, paintBox);
         updatePaint(sim, distance, laneOffset, time, paintDt, reduced);
 
         // Solvent strips and pressurized aerosol cans: written when they spawn / recycle.
@@ -1398,6 +1409,7 @@ export function buildWorld(options: WorldOptions): World {
         update,
         warm,
         spawnInkBurst,
+        get thrown() { return paintUp ? paintBox : null; },
         get nodeCount() {
           return handles.size;
         },

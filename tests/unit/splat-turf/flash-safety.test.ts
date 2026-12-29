@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { contrastKept, screenSpeed } from "../../../examples/shared/motion-comfort";
-import { TurfComfort } from "../../../apps/showcase-splat-turf/src/comfort";
+import { PAINT_BUDGETS, PaintBlobs } from "../../../examples/shared/road-fx";
+import { TurfComfort, thrownPaint, type PaintBox } from "../../../apps/showcase-splat-turf/src/comfort";
 import { diffSounds, type FrameState, type TurfCue } from "../../../apps/showcase-splat-turf/src/audio";
 import { AutoplayDriver } from "../../../apps/showcase-splat-turf/src/autopilot";
 import { flashFor } from "../../../apps/showcase-splat-turf/src/fx";
 import { CONFIG, SplatTurfSim } from "../../../apps/showcase-splat-turf/src/sim";
-import { allProgramSpecs } from "../../../apps/showcase-splat-turf/src/world";
+import { ISLET_FOLD, LAMP_FOLD, PENNANT_FOLD, standing } from "../../../apps/showcase-splat-turf/src/scenery";
+import { roadsideFilm } from "./roadsideFilm";
 
 const DT = 1 / 60, ASPECT = 16 / 9;
 /** The chase camera at rest (presentation.ts): it stays put while the world scrolls. */
@@ -18,11 +20,11 @@ function run(speed: number, seconds = 1) {
   return { comfort, release, setPassUniform };
 }
 /** Contrast left for a still thing at world (x, y, z), and where it is on screen. */
-function kept(comfort: TurfComfort, x: number, y: number, z: number): { u: number; v: number; kept: number } {
+function kept(comfort: TurfComfort, x: number, y: number, z: number): { u: number; v: number; depth: number; kept: number } {
   const { lens } = comfort.uniforms, pitch = Math.atan2(4.5, 19), dy = y - 5, dz = 9 - z;
   const depth = dz * Math.cos(pitch) - dy * Math.sin(pitch), up = dy * Math.cos(pitch) + dz * Math.sin(pitch);
   const u = 0.5 + x / depth / lens[0] / 2, v = 0.5 + up / depth / lens[1] / 2;
-  return { u, v, kept: contrastKept(screenSpeed(comfort.uniforms, u, v, depth)) };
+  return { u, v, depth, kept: contrastKept(screenSpeed(comfort.uniforms, u, v, depth)) };
 }
 
 describe("Splat Turf flash safety", () => {
@@ -40,14 +42,39 @@ describe("Splat Turf flash safety", () => {
     }
   });
 
-  it("keeps the kart sharp in every lane", () => {
+  /** 0 at the middle of a sharp area; up to 0.75 of its reach (0.7 in depth) it is fully sharp. */
+  const reach = (comfort: TurfComfort, at: { u: number; v: number; depth: number }, area: readonly number[], depth: readonly number[]): number =>
+    Math.max(Math.hypot((at.u - area[0]!) / area[2]!, (at.v - area[1]!) / area[3]!) / 0.75, Math.abs(at.depth - depth[0]!) / depth[1]! / 0.7);
+
+  it("keeps the whole kart and the first metre of its trail sharp in every lane", () => {
     const { comfort } = run(20);
     for (const lane of [-CONFIG.LANE_LIMIT, 0, CONFIG.LANE_LIMIT]) {
       comfort.update(DT, ASPECT, 2000, lane);
-      const at = kept(comfort, lane, 0.75, 0), [u, v, w, h] = comfort.uniforms.subject;
-      expect(Math.hypot((at.u - u) / w, (at.v - v) / h)).toBeLessThan(0.1);
-      expect(w).toBeGreaterThan(0.03);
+      for (const [name, x, y, z] of [["roller", 0, 1, -0.4], ["driver", 0, 0.9, 1], ["left wheel", -0.6, 0.15, 1.5], ["right wheel", 0.6, 0.15, 1.5], ["bumper", 0, 0.1, 1.75], ["trail", 0, 0, 2.8]] as const) {
+        expect(reach(comfort, kept(comfort, lane + x, y, z), comfort.uniforms.subject, comfort.uniforms.subjectReach), `${name} in lane ${lane}`).toBeLessThan(1.05);
+      }
     }
+  });
+
+  it("keeps the thrown paint sharp from the hit until it lands, then lets go", () => {
+    const { comfort } = run(20), blobs = new PaintBlobs(PAINT_BUDGETS.full.blobs, 3.2, 0.05), box: PaintBox = { x: 0, y: 0, z: 0, halfWidth: 0, halfHeight: 0, halfDepth: 0 };
+    blobs.hit({ x: 0.5, y: 0.4, road: -400, rgb: [1, 0.4, 0], speed: 20 }, PAINT_BUDGETS.full.perHit, false);
+    let sharp = 0, all = 0;
+    for (let f = 1; f <= 90; f++) {
+      const road = 400 + (f * 20) / 60, m = blobs.matrices;
+      blobs.step(DT, road);
+      const up = thrownPaint(m, blobs.live > 0 ? blobs.capacity : 0, null, box);
+      comfort.update(DT, ASPECT, road, 0, up ? box : null);
+      if (f > 24) continue;
+      for (let i = 0; i < blobs.capacity; i++) {
+        if (m[i * 16 + 13]! < -1) continue;
+        all++;
+        if (reach(comfort, kept(comfort, m[i * 16 + 12]!, m[i * 16 + 13]!, m[i * 16 + 14]!), comfort.uniforms.second!, comfort.uniforms.secondReach!) < 1.1) sharp++;
+      }
+    }
+    expect(all).toBeGreaterThan(300);
+    expect(sharp / all).toBeGreaterThan(0.9);
+    expect(comfort.uniforms.second![2]).toBeLessThan(0.01);
   });
 
   it("fades nothing while the road stands still, and a restart is not a scroll", () => {
@@ -83,10 +110,19 @@ describe("Splat Turf flash safety", () => {
     expect(cues.has("milestone")).toBe(true);
   });
 
-  it("fades the can islands towards the clouds in both shader languages", () => {
-    const { spec } = allProgramSpecs().find((p) => p.name === "islet")!;
-    expect((spec.uniforms!.nearMax as { value: number }).value).toBeGreaterThanOrEqual(0.7);
-    expect(spec.glsl.fragment).toContain("nearMax");
-    expect(spec.wgsl!.fragment).toContain("aura.u_nearMax");
+  it("folds lamps, pennants and can islands into the ground before they reach the camera", () => {
+    for (const fold of [LAMP_FOLD, PENNANT_FOLD, ISLET_FOLD]) {
+      expect(standing(fold, fold[0])).toBe(1);
+      expect(standing(fold, fold[1])).toBe(0);
+      expect(standing(fold, 5)).toBe(0);
+    }
   });
+
+  it.each([17, 24])("keeps the roadside at %i m/s well under the flash limit with its full colours", (speed) => {
+    // The same film with nothing folding gives 0.38 to 0.48 of the window and is over the limit of 0.25 most of the time.
+    const film = roadsideFilm(speed, 3);
+    expect(film.seconds).toBe(0);
+    expect(film.area).toBeLessThan(0.18);
+    console.log("ROADSIDE", speed, film.area.toFixed(3));
+  }, 60_000);
 });
