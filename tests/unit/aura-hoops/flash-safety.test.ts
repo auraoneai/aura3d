@@ -23,7 +23,7 @@ describe("Aura Hoops flash safety behind the Rucker basket", () => {
   it("does not light the net up on a swish", () => {
     const spec = dualSwishNetSpec(true);
     for (const source of [spec.glsl!.fragment, spec.wgsl!.fragment]) {
-      expect(Number(source.match(/swishState\.x \* ([\d.]+)\);/)![1])).toBeLessThanOrEqual(0.05);
+      expect(Number(source!.match(/swishState\.x \* ([\d.]+)\);/)![1])).toBeLessThanOrEqual(0.05);
     }
     expect(RIM_SPARK_GLOW).toBeLessThanOrEqual(0.5);
   });
