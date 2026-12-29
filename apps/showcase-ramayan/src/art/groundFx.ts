@@ -22,8 +22,8 @@ export interface GroundFxBudget {
 }
 
 export const GROUND_FX_BUDGETS: Readonly<Record<SplashTier, GroundFxBudget>> = {
-  full: { splash: { ...SPLASH_BUDGETS.full, sheets: 4, drops: 160, foam: 140 }, clods: 120, puffs: 30 },
-  small: { splash: { ...SPLASH_BUDGETS.small, sheets: 2, foam: 56 }, clods: 48, puffs: 12 },
+  full: { splash: { ...SPLASH_BUDGETS.full, sheets: 4, drops: 160, foam: 200 }, clods: 180, puffs: 40 },
+  small: { splash: { ...SPLASH_BUDGETS.small, sheets: 2, foam: 80 }, clods: 72, puffs: 16 },
   minimal: { splash: SPLASH_BUDGETS.minimal, clods: 0, puffs: 0 }
 };
 
@@ -117,12 +117,12 @@ export function createGroundFx(act: ActId, tier: SplashTier = detectSplashTier(t
   /** `power` 1 is an arrow, 3 the fiend's club. */
   const hitEarth = (x: number, z: number, power: number, dirX: number, dirZ: number): void => {
     if (budget.clods === 0) return;
-    const y = groundAt(x, z) + 0.06, big = power > 1.5, count = Math.round((big ? 15 : 13) * power);
-    debris.burst({ at: [x, y, z], count, direction: [dirX * 0.35, 1, dirZ * 0.35], speed: [2.2 + power * 0.7, 3.6 + power * 1.3], spread: big ? 1 : 0.62, size: [0.07 + power * 0.02, 0.15 + power * 0.05], shape: [1, 0.62, 0.8], color: soil.clod, seconds: 7 });
-    if (wet) debris.burst({ at: [x, y, z], count: 4, direction: [dirX * 0.3, 1, dirZ * 0.3], speed: [2, 3.6], spread: 0.7, size: [0.1, 0.2], shape: [1, 0.3, 0.7], color: TURF, seconds: 7 });
-    for (let i = 0, n = Math.round(2 + power * 2); i < n; i++) {
+    const y = groundAt(x, z) + 0.06, big = power > 1.5, count = Math.round((big ? 22 : 20) * power);
+    debris.burst({ at: [x, y, z], count, direction: [dirX * 0.35, 1, dirZ * 0.35], speed: [2.2 + power * 0.7, 3.6 + power * 1.3], spread: big ? 1 : 0.62, size: [0.12 + power * 0.03, 0.24 + power * 0.07], shape: [1, 0.62, 0.8], color: soil.clod, seconds: 7 });
+    if (wet) debris.burst({ at: [x, y, z], count: 6, direction: [dirX * 0.3, 1, dirZ * 0.3], speed: [2, 3.6], spread: 0.7, size: [0.16, 0.3], shape: [1, 0.3, 0.7], color: TURF, seconds: 7 });
+    for (let i = 0, n = Math.round(3 + power * 3); i < n; i++) {
       const angle = (i / n) * Math.PI * 2 + random(), out = (0.5 + random()) * power * 0.8;
-      dust.emit(x + Math.cos(angle) * 0.15 * power, y + 0.15, z + Math.sin(angle) * 0.15 * power, Math.cos(angle) * out, 0.9 + random() * 0.7, Math.sin(angle) * out, 0.35 * power, 1.1 + power * 0.55, 0.9 + random() * 0.5, 0.5);
+      dust.emit(x + Math.cos(angle) * 0.15 * power, y + 0.15, z + Math.sin(angle) * 0.15 * power, Math.cos(angle) * out, 0.9 + random() * 0.7, Math.sin(angle) * out, 0.55 * power, 1.3 + power * 0.6, 0.9 + random() * 0.5, 0.5);
     }
   };
   const hitWater = (x: number, z: number, strength: number, pushX = 0, pushZ = 0): void =>
@@ -153,7 +153,7 @@ export function createGroundFx(act: ActId, tier: SplashTier = detectSplashTier(t
     const p = sim.player, speed = p.speedPlanar, depth = wet ? riverDepth(p.x, p.z) : -1;
     const landed = p.grounded && !grounded && fall < -5;
     if (landed) {
-      if (depth > 0) hitWater(p.x, p.z, 1.2, p.vx * 0.2, p.vz * 0.2);
+      if (depth > 0) hitWater(p.x, p.z, 1.6, p.vx * 0.2, p.vz * 0.2);
       else hitEarth(p.x + Math.sin(p.yaw) * 0.5, p.z + Math.cos(p.yaw) * 0.5, 0.7, 0, 0);
     }
     grounded = p.grounded;
@@ -168,14 +168,14 @@ export function createGroundFx(act: ActId, tier: SplashTier = detectSplashTier(t
         side = -side;
         // Ahead of the leading foot, where the chase camera sees it past the hero.
         river.field.throwUp({
-          x: p.x + dx * 0.55 - dz * side * 0.3, y: SURFACE_Y, z: p.z + dz * 0.55 + dx * side * 0.3, strength: 0.4 + 0.45 * pace, radius: 0.18,
+          x: p.x + dx * 0.55 - dz * side * 0.3, y: SURFACE_Y, z: p.z + dz * 0.55 + dx * side * 0.3, strength: 0.75 + 0.5 * pace, radius: 0.28,
           pushX: p.vx * 0.3 - dz * side * 0.9, pushZ: p.vz * 0.3 + dx * side * 0.9, arc: 3.6, flowZ: FLOW_Z
         });
       }
       wake += speed * dt;
       if (wake >= WAKE_SPACING) {
         wake %= WAKE_SPACING;
-        for (let s = -1; s <= 1; s += 2) river.field.addFoam(p.x - dz * s * 0.35, SURFACE_Y, p.z + dx * s * 0.35, -dz * s * 1.1, dx * s * 1.1, 0.24 + 0.16 * random(), 2.6 + random(), 0, FLOW_Z);
+        for (let s = -1; s <= 1; s += 2) river.field.addFoam(p.x - dz * s * 0.35, SURFACE_Y, p.z + dx * s * 0.35, -dz * s * 1.1, dx * s * 1.1, 0.42 + 0.24 * random(), 3.2 + random(), 0, FLOW_Z);
       }
     } else if (stepped && speed > 6 && budget.puffs > 0) {
       dust.emit(p.x, groundAt(p.x, p.z) + 0.1, p.z, dx * 1.2 + random() - 0.5, 0.5, dz * 1.2 + random() - 0.5, 0.25, 0.95, 0.75, 0.3);
