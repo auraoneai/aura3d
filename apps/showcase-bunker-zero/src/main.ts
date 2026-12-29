@@ -99,6 +99,7 @@ import { BZ_FLOOR_TEXTURES, bunkerTexture, compensatedBase } from "./art/texture
 import { createFloorSurfaceLoader, nextSlotOf, placeholderId, withoutMaps } from "./art/floorLoad";
 import { cornerGuards } from "./art/cornerGuards";
 import { BZ_DEBRIS, BZ_DEBRIS_CAPACITY, bunkerDebrisGround, bunkerDebrisLimit } from "./art/debris";
+import { TurnComfort } from "./turnComfort";
 import { damageArcDeg, deathFade, deathRoll, descentSeconds, doorOffset, reloadDip, viewmodelSway } from "./art/motion";
 import { BZ_VFX_EVENTS, atmosphereEmitters, registerBunkerVfx, type BunkerVfxKind } from "./art/vfx";
 import {
@@ -1495,7 +1496,9 @@ const debris = new SettlingDebris({
   reducedMotion: () => reducedMotion(),
   seed: 0xb2e1
 });
-app.onRenderTermination?.((event) => { if (event.state === "disposed") debris.dispose(); });
+/** Flash safety in fast turns (turnComfort.ts); mounted with the boot floor, before the programs are warmed. */
+let turnComfort: TurnComfort | undefined;
+app.onRenderTermination?.((event) => { if (event.state === "disposed") { debris.dispose(); turnComfort?.dispose(); } });
 /** A rocket stops inside the wall it hits: its rubble starts at the wall's face instead. */
 function blastDebris(x: number, z: number) {
   const st = sim.state, wall = isSolid(cellAt(x + st.ox, z)) ? bulletHolePose(st.grid, st.w, st.h, x, z) : null;
@@ -2098,6 +2101,25 @@ const autoplayHarness = createAutoplayHarness({
   }
 });
 
+/** The camera pose syncScenePose set last. */
+let shownPose: { position: [number, number, number]; target: [number, number, number]; fov: number } | null = null;
+/** Keeps the weapon and the nearest enemy in sight sharp while a turn smears the rest. */
+function updateTurnComfort(dt: number) {
+  if (!turnComfort || !shownPose) return;
+  const p = sim.state.player, aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  let enemy: Enemy | null = null, best = 24;
+  for (const e of sim.state.enemies) {
+    if (e.state === "dead") continue;
+    const d = Math.hypot(e.x - p.x, e.z - p.z);
+    if (d < best && sim.hasLOS(p.x, p.z, e.x, e.z)) { best = d; enemy = e; }
+  }
+  turnComfort.update(dt, aspect, {
+    pose: shownPose,
+    weapon: p.alive ? viewmodelFraming(aspect, BZ_FOV) : null,
+    enemy: enemy ? { at: [enemy.x + sim.state.ox, 0, enemy.z], big: enemy.kind === "boss" } : null
+  });
+}
+
 // the camera, viewmodel, enemies and props follow the sim
 function syncScenePose(inp: SimInput, renderAlpha = 1) {
   const p = sim.state.player;
@@ -2136,6 +2158,7 @@ function syncScenePose(inp: SimInput, renderAlpha = 1) {
     roll: deathRoll(sinceDeath, reducedMotion()) + impactFrame.shakeRoll * feelScale,
     fov: framing.fov + impactFrame.fovDeltaDeg * feelScale
   });
+  shownPose = { position: camPos, target: [camPos[0] + fx, eyeY + Math.tan(drawPitch) + impY, camPos[2] + fz], fov: framing.fov + impactFrame.fovDeltaDeg * feelScale };
   snapBunkerVsm(camPos);
   // 6.4.2 concrete corridor acoustics + reverb zones + tactical wireframe rotation + dynamic dissolve progress
   const activeFloorSlot = activeSlot();
@@ -2666,6 +2689,7 @@ app.onFrame(({ dt }) => {
   autoplayHarness.enabled = autoPilot || DEMO;
   autoplayHarness.tick(wallDt);
   try { syncScenePose(inp, Math.min(1, dt * 60)); } catch (e) { frameErrors++; lastFrameError = e instanceof Error ? e.message : String(e); }
+  updateTurnComfort(wallDt);
   if (!paused) { checkOutcome(); tickPending(wallDt); }
   renderHud();
   pruneFeed(now);
@@ -3291,6 +3315,7 @@ function placeAtReference() {
   syncScenePose(NO_INPUT);
 }
 async function prepareBootFloor(signal: AbortSignal) {
+  turnComfort ??= new TurnComfort(app);
   // 6.3.0: opt-in URL camera/post passes (`?camera=bodycam` and `?retro=1`) registered before program warmup.
   if (CAMERA_BODYCAM) {
     try {
