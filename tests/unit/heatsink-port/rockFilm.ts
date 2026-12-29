@@ -1,5 +1,5 @@
 import { FilmScanner } from "../../../packages/aura3d-cli/src/film-qa/scanner";
-import { ROCK_CALM } from "../../../apps/showcase-heatsink-port/src/shaders";
+import { ROCK_CALM, ROCK_LAYERS } from "../../../apps/showcase-heatsink-port/src/shaders";
 import { LOOKS } from "../../../apps/showcase-heatsink-port/src/art/look";
 import { GROUND_AMBIENT, SKY_AMBIENT, SUN_COLOR, SUN_DIR } from "../../../apps/showcase-heatsink-port/src/materials";
 
@@ -8,7 +8,7 @@ import { GROUND_AMBIENT, SKY_AMBIENT, SUN_COLOR, SUN_DIR } from "../../../apps/s
  * "aura3d film qa". Fog, cast shadows, glow pools, reflections and the post stack are left out; `gain` stands for exposure.
  * It measures the rock's own strata, bumps and crevices, not the finished picture.
  */
-export type Calm = { readonly near: number; readonly far: number; readonly noise: number; readonly macro: number; readonly fine: number; readonly bump: number };
+export type Calm = { readonly near: number; readonly far: number; readonly noise: number; readonly macro: number; readonly fine: number; readonly bump: number; /** brightness step of the painted layers */ readonly layers: number };
 type V3 = readonly [number, number, number];
 
 const W = 128, H = 72, FPS = 60;
@@ -38,15 +38,16 @@ function hexRock(x: number, y: number): number {
   return mix(turned(h, 0.095, 19.3, 7.7), turned(h2, 0.145, 11.1, 23.9), w * 0.55);
 }
 
-interface Rock { h0: number; macro: number; shelf: number; fine: number; relief: number }
+interface Rock { layer: number; h0: number; macro: number; shelf: number; fine: number; relief: number }
 function rockAt(p: V3, n: V3, near: number, calm: Calm): Rock {
   const b = n.map((v) => v ** 4), sum = b[0]! + b[1]! + b[2]! + 1e-5;
   let h0 = ((b[0]! > 0.001 ? b[0]! * hexRock(p[2], p[1] * 1.35) : 0) + (b[1]! > 0.001 ? b[1]! * hexRock(p[0], p[2]) : 0) + (b[2]! > 0.001 ? b[2]! * hexRock(p[0], p[1] * 1.35) : 0)) / sum;
+  const raw = h0, y = p[1] + fbm3(p[0] * 0.014, p[1] * 0.014, p[2] * 0.014) * 16;
+  const layer = Math.max(-1, Math.min(1, 0.5 * Math.sin(y * 0.92 + raw * 2.4) + 0.32 * Math.sin(y * 2.75 + raw * 4.2) + 1.1 * (raw - 0.55)));
   h0 = mix(h0, 0.55, calm.noise * near);
-  const y = p[1] + fbm3(p[0] * 0.014, p[1] * 0.014, p[2] * 0.014) * 16;
   const macro = mix(0.5 + 0.5 * Math.sin(y * 0.28 + Math.sin(y * 0.11) * 1.8), 0.5, calm.macro * near);
   const shelf = mix(0.5 + 0.5 * Math.sin(y * 0.92 + h0 * 2.4), 0.5, calm.fine * near), fine = mix(0.5 + 0.5 * Math.sin(y * 2.75 + h0 * 4.2), 0.5, calm.fine * near);
-  return { h0, macro, shelf, fine, relief: h0 * 0.58 + shelf * 0.28 + fine * 0.14 };
+  return { layer, h0, macro, shelf, fine, relief: h0 * 0.58 + shelf * 0.28 + fine * 0.14 };
 }
 
 const look = LOOKS.twilight, sun = unit(SUN_DIR as V3), flatSun = unit([sun[0], 0, sun[2]]);
@@ -72,12 +73,12 @@ function shade(p: V3, eye: V3, n: V3, tu: V3, tv: V3, foot: number, calm: Calm):
     const lit = albedo * (mix(GROUND_AMBIENT[i]!, SKY_AMBIENT[i]!, up) * look.shade.ambientGain + SUN_COLOR[i]! * warm * look.shade.sunGain + look.lit.bounce[i]! * bounce + look.lit.topFill[i]! * top) * look.lit.scale;
     light += weights[i]! * (lit * 1.32 * (0.68 + 0.44 * cavity) + [0.98, 0.44, 0.14][i]! * warm * (0.28 + rim * 0.72) * (0.35 + 0.65 * slope) + [0.1, 0.22, 0.36][i]! * rim * slope * (1 - warm) * 0.45 + [0.62, 0.24, 0.09][i]! * haze);
   }
-  return light;
+  return light * (1 + calm.layers * rock.layer * near);
 }
 
-export const CALM: Calm = ROCK_CALM;
+export const CALM: Calm = { ...ROCK_CALM, layers: ROCK_LAYERS.light };
 /** The shader before this change (build 5eebf38f82). */
-export const BEFORE: Calm = { near: 70, far: 230, noise: 0, macro: 0, fine: 0.75, bump: 0 };
+export const BEFORE: Calm = { near: 70, far: 230, noise: 0, macro: 0, fine: 0.75, bump: 0, layers: 0 };
 
 export interface Pass { readonly surface: "wall" | "ground"; readonly side: 1 | -1; readonly speed: number; readonly seconds: number; readonly gain: number; readonly start: number }
 

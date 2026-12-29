@@ -12,6 +12,30 @@ import type { Track } from "../../../../examples/heatsink-port/track";
 /** Distance between two clamps on the beam, metres. */
 const CLAMP_PITCH = 11;
 
+/**
+ * The gantries' painted parts, one mesh and one draw: hazard-orange sleeves on the pillars and plinths and plates on the
+ * beam's face towards the player. On bare dark steel the frames were lost against the canyon. Everything stands outside the
+ * road or above the beam's underside, like the steel it covers.
+ */
+export function buildGantryPaint(track: Track): AuraCustomGeometrySpec {
+  const boxes: BevelledBox[] = [];
+  for (const s of archSlots(track)) {
+    const fr = track.frame(s), span = fr.hw + 2.4, base = fr.y - 2;
+    const rotation = matrixToEulerZYX(basisMatrix([fr.tx, 0, fr.tz], [0, 1, 0], [fr.rx, 0, fr.rz]));
+    const add = (along: number, across: number, up: number, size: readonly [number, number, number]): void => {
+      boxes.push({ size, position: [fr.x + fr.rx * across + fr.tx * along, base + up, fr.z + fr.rz * across + fr.tz * along], rotation, bevel: 0.12 });
+    };
+    for (const side of [-1, 1]) {
+      add(0, side * span, 5.2, [3.7, 1.5, 3.3]);
+      add(0, side * span, 8.4, [3.7, 1.5, 3.3]);
+      add(0, side * (span + 0.7), 2.9, [5.8, 0.5, 4.4]);
+    }
+    const plates = Math.max(2, Math.round((2 * span) / 22));
+    for (let i = 0; i < plates; i++) add(-1.98, -span + ((i + 0.5) * 2 * span) / plates, 13.3, [0.3, 1.5, 5.5]);
+  }
+  return bakeBevelledBoxes(boxes, { width: 0.12 });
+}
+
 export function buildGantryFrames(track: Track): AuraCustomGeometrySpec {
   const boxes: BevelledBox[] = [];
   for (const s of archSlots(track)) {

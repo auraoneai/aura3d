@@ -28,7 +28,7 @@ import { Track, type Frame } from "../../../examples/heatsink-port/track";
 import type { CameraPoseInput, HudValues } from "../../../examples/heatsink-port/hud";
 import { lookFromSearch, lowTier, SHADER_SUN_DIR, type HeatsinkLookRow } from "./art/look";
 import { createHeatsinkV64Pack, type HeatsinkV64Pack } from "./v640-world";
-import { buildGantryFrames } from "./art/gantryFrames";
+import { buildGantryFrames, buildGantryPaint } from "./art/gantryFrames";
 import { createWreckage, type Wreckage } from "./art/wreckage";
 import { detectSplashTier } from "../../../examples/shared/liquid-splash";
 
@@ -252,7 +252,8 @@ export function buildWorld(track: Track, quality: "high" | "low" = "high", lookI
   b.add(geometry.custom(dynamicFrom(rails.rails), { name: "rails", material: material.custom(railSpec) }).runtime({ id: fogTracked("rails", "rails") }));
   b.add(geometry.custom(dynamicFrom(rails.posts), { name: "rail-posts", material: material.custom(solidSpec(hexLinear("#142836"), hexLinear("#38f0ff"), 4.2, { nearFade: NEAR_GLOW.posts })) }).runtime({ id: fogTracked("rail-posts", "rail-posts") }));
   const arches = buildArches(track);
-  b.add(geometry.custom(look.wake.enabled && high ? buildGantryFrames(track) : dynamicFrom(arches.body), { name: "arches", material: material.custom(look.wake.enabled ? solidSpec(hexLinear("#242f42"), hexLinear("#1e3652"), 0.28) : solidSpec(hexLinear("#2a2a33"), hexLinear("#10141c"), 0.06)) }).runtime({ id: fogTracked("arches", "arches") }));
+  b.add(geometry.custom(look.wake.enabled && high ? buildGantryFrames(track) : dynamicFrom(arches.body), { name: "arches", material: material.custom(look.wake.enabled ? solidSpec(hexLinear("#56637a"), hexLinear("#1e3652"), 0.28) : solidSpec(hexLinear("#2a2a33"), hexLinear("#10141c"), 0.06)) }).runtime({ id: fogTracked("arches", "arches") }));
+  if (look.wake.enabled && high) b.add(geometry.custom(buildGantryPaint(track), { name: "gantry-paint", material: material.custom(solidSpec(hexLinear("#ff8a1f"), hexLinear("#ff6a10"), 0.22)) }).runtime({ id: fogTracked("gantry-paint", "gantry-paint") }));
   b.add(geometry.custom(dynamicFrom(arches.neon), { name: "arch-neon", material: material.custom(solidSpec(hexLinear("#c8fbff"), hexLinear("#36f0ff"), look.wake.enabled ? 4.2 : 2.2, { nearFade: NEAR_GLOW.gantry })) }).runtime({ id: fogTracked("arch-neon", "arch-neon") }));
   if (look.wake.enabled) {
     b.add(geometry.custom(dynamicFrom(buildArchEdgeStrips(track)), { name: "arch-edge-strips", material: material.custom(solidSpec(hexLinear("#ffd8a6"), hexLinear("#ff7820"), 3.8, { nearFade: NEAR_GLOW.gantry })), castShadow: false }).runtime({ id: "arch-edge-strips" }));

@@ -764,7 +764,8 @@ async function boot(): Promise<void> {
   if (disposed) return;
   loadingProgress.set(0.92);
   runtime = world.bind(app);
-  comfort = new RaceComfort(app);
+  const { cameraPose } = runtime;
+  comfort = new RaceComfort(app, cameraPose);
   applyMotion();
   /* Idol wow pass: settle every program before the menu goes live. The Idol craft, targets and canyon pools stream in
      after the mount; their texture upgrades (and the twilight HDRI) switch materials to new program variants, and draws

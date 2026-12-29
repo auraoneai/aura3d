@@ -9,7 +9,7 @@
  * attributes in name order from the custom pool (3, 5, 6, ...): roadColor 3 / roadUv 5, beaconColor 3, wakeAlpha 3 /
  * wakeColor 5. The point sprites (gl_PointSize) have no WebGPU form; `point-quads.ts` draws them as quads instead.
  */
-import { BEACON_NEAR, OVERPASS_CALM, ROCK_CALM, VEIL_CLEAR, f1 } from "./shaders";
+import { BEACON_NEAR, OVERPASS_CALM, ROCK_CALM, ROCK_LAYERS, VEIL_CLEAR, f1 } from "./shaders";
 
 const HEADER = /* wgsl */ `/* @aura3d-bindings */`;
 
@@ -408,7 +408,8 @@ fn hexRock(p: vec2<f32>) -> f32 {
   let triY = hexRock(vWorld.xz);
   let triZ = hexRock(vec2<f32>(vWorld.x, vWorld.y * 1.35));
   let calmRock = 1.0 - smoothstep(${f1(ROCK_CALM.near)}, ${f1(ROCK_CALM.far)}, length(vWorld - aura.u_cameraPosition));
-  let h0 = mix(bw.x * triX + bw.y * triY + bw.z * triZ, 0.55, ${ROCK_CALM.noise} * calmRock);
+  let rawRock = bw.x * triX + bw.y * triY + bw.z * triZ;
+  let h0 = mix(rawRock, 0.55, ${ROCK_CALM.noise} * calmRock);
   let geoWarp = fbm3(vWorld * 0.014) * 16.0;
   let yStrata = vWorld.y + geoWarp;
   let bandMacro = mix(0.5 + 0.5 * sin(yStrata * 0.28 + sin(yStrata * 0.11) * 1.8), 0.5, ${ROCK_CALM.macro} * calmRock);
@@ -453,6 +454,11 @@ fn hexRock(p: vec2<f32>) -> f32 {
   color = color + mix(vec3<f32>(1.0, 0.46, 0.12), vec3<f32>(0.12, 0.78, 0.96), step(0.55, macroVar)) * thermalFissure * 0.52;
   let floorHaze = (1.0 - smoothstep(0.0, 48.0, max(vWorld.y + 12.0, 0.0))) * 0.18;
   color = color + vec3<f32>(0.62, 0.24, 0.09) * floorHaze;
+  let layer = clamp(0.5 * sin(yStrata * 0.92 + rawRock * 2.4) + 0.32 * sin(yStrata * 2.75 + rawRock * 4.2) + 1.1 * (rawRock - 0.55), -1.0, 1.0);
+  let tinted = color * mix(vec3<f32>(${ROCK_LAYERS.plum.map(f1).join(", ")}), vec3<f32>(${ROCK_LAYERS.warm.map(f1).join(", ")}), 0.5 + 0.5 * layer);
+  let luma = vec3<f32>(0.2126, 0.7152, 0.0722);
+  let layered = tinted * (dot(color, luma) / max(dot(tinted, luma), 1e-4) * (1.0 + ${ROCK_LAYERS.light} * layer));
+  color = mix(color, layered, calmRock);
   return vec4<f32>(applyFog(color, vWorld), 1.0);
 }`);
 

@@ -18,6 +18,11 @@
  * by these shares; from `far` metres on it is untouched, so the canyon ahead keeps its layered look.
  */
 export const ROCK_CALM = { near: 120, far: 320, noise: 0.8, macro: 0.75, fine: 0.94, bump: 0.88 } as const;
+/**
+ * What the calmed rock keeps: its strata as warm and plum layers of the same brightness, and a small step in brightness. Up to
+ * `light` either way stays below the 0.1 change that counts as a flash, however fast the layers pass.
+ */
+export const ROCK_LAYERS = { light: 0.085, warm: [0.9, 1.17, 0.82], plum: [1.12, 0.76, 1.3] } as const;
 /** Metres from the camera at which a checkpoint veil is gone, and from which it shows in full: it no longer sweeps over the lens. */
 export const VEIL_CLEAR = [35, 120] as const;
 /** Glow left on a deck that crosses overhead, by metres above the camera and metres away. */
@@ -25,6 +30,7 @@ export const OVERPASS_CALM = { above: [4, 10], near: 70, far: 170, keep: 0.12 } 
 /** Lane beacons dim close to the camera: `[dimmed at, full at, share left]`. */
 export const BEACON_NEAR = [16, 70, 0.12] as const;
 export const f1 = (v: number): string => (Number.isInteger(v) ? v.toFixed(1) : String(v));
+const v3 = (v: readonly number[]): string => `vec3(${v.map((n) => f1(n)).join(", ")})`;
 
 const COMMON = /* glsl */ `
 #include <a3d_fog>
@@ -392,6 +398,7 @@ void main() {
   float h0 = bw.x * triX + bw.y * triY + bw.z * triZ;
   // Flash safety: see ROCK_CALM
   float calmRock = 1.0 - smoothstep(${f1(ROCK_CALM.near)}, ${f1(ROCK_CALM.far)}, length(vWorld - cameraPosition));
+  float rawRock = h0;
   h0 = mix(h0, 0.55, ${ROCK_CALM.noise} * calmRock);
   // Geological 3D warp for non-repeating horizontal sedimentary red Vesper canyon strata.
   float geoWarp = fbm3(vWorld * 0.014) * 16.0;
@@ -442,6 +449,12 @@ void main() {
   // Subtle warm canyon floor atmospheric bounce glow rising up canyon bases.
   float floorHaze = (1.0 - smoothstep(0.0, 48.0, max(vWorld.y + 12.0, 0.0))) * 0.18;
   color += vec3(0.62, 0.24, 0.09) * floorHaze;
+  // see ROCK_LAYERS
+  float layer = clamp(0.5 * sin(yStrata * 0.92 + rawRock * 2.4) + 0.32 * sin(yStrata * 2.75 + rawRock * 4.2) + 1.1 * (rawRock - 0.55), -1.0, 1.0);
+  vec3 layered = color * mix(${v3(ROCK_LAYERS.plum)}, ${v3(ROCK_LAYERS.warm)}, 0.5 + 0.5 * layer);
+  vec3 luma = vec3(0.2126, 0.7152, 0.0722);
+  layered *= dot(color, luma) / max(dot(layered, luma), 1e-4) * (1.0 + ${ROCK_LAYERS.light} * layer);
+  color = mix(color, layered, calmRock);
   outColor = vec4(applyFog(color, vWorld), 1.0);
 }`;
 

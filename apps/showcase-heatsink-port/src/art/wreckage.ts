@@ -16,7 +16,13 @@ export const WRECK_BUDGETS: Readonly<Record<SplashTier, { readonly pieces: numbe
 /** Pieces per wreck at the full tier, and the seconds before the next wreck may glow again (three-flash limit). */
 const PER_WRECK = { sentry: 16, heavy: 26, barrel: 12 } as const;
 export const WRECK_REARM = 0.5;
-const HULL = [0.16, 0.17, 0.2] as const, PAINT = { sentry: [0.42, 0.1, 0.06], heavy: [0.4, 0.2, 0.07], barrel: [0.44, 0.15, 0.05] } as const;
+/**
+ * The wreck stands out on the blue deck by its size and its orange paint, not by brightness: pale pieces flashed 9 times a
+ * second where three barrels go up together (WCAG 2.3.1), and the first small dark ones were lost.
+ */
+const HULL = [0.2, 0.21, 0.25] as const, PAINT = { sentry: [0.5, 0.15, 0.03], heavy: [0.5, 0.21, 0.03], barrel: [0.5, 0.17, 0.03] } as const;
+/** Longest side of the few big hull chunks and of the panels around them, metres. A chunk lies well under the craft's 4.3 m hover. */
+export const WRECK_SIZE = { sentry: { chunk: [2.2, 3.2], panel: [0.9, 1.9] }, heavy: { chunk: [2.6, 3.7], panel: [1.1, 2.3] }, barrel: { chunk: [1.4, 2.1], panel: [0.7, 1.4] } } as const;
 const PIECES_ID = "wreck-pieces", SPLINTERS_ID = "wreck-splinters";
 
 export type WreckKind = keyof typeof PER_WRECK;
@@ -73,13 +79,15 @@ export function createWreckage(track: Track, tier: SplashTier, nodesOf: () => Pi
       const anchor = anchors[nextAnchor]!;
       nextAnchor = (nextAnchor + 1) % anchors.length;
       anchor.x = at.x; anchor.z = at.z; anchor.s = s;
-      const count = Math.max(4, Math.round(PER_WRECK[kind] * share)), carry = Math.max(14, speed);
+      // Barrels go up in threes: a wreck right after another throws a third, or the pile flashes as the craft passes over it.
+      const count = Math.max(4, Math.round(PER_WRECK[kind] * share * (rest > 0 ? 1 / 3 : 1))), carry = Math.max(14, speed);
       const point = [at.x, at.y, at.z] as const, direction = [fx, 0.02, fz] as const;
       // Thrown on at most of the craft's own speed: left behind, a wreck would pass the camera while still in the air.
       const fan = (metresPerSecond: number): number => Math.min(0.6, metresPerSecond / carry);
-      const size = kind === "heavy" ? [0.6, 2.1] as const : [0.45, 1.5] as const;
-      pieces.burst({ at: point, count: Math.ceil(count * 0.6), direction, speed: [carry * 0.72, carry * 1.02], spread: fan(8), size, shape: [1, 0.3, 0.7], color: HULL, seconds: 6 });
-      pieces.burst({ at: point, count: Math.floor(count * 0.4), direction, speed: [carry * 0.68, carry * 0.98], spread: fan(10), size: [size[0], size[1] * 0.8], shape: [1, 0.24, 0.55], color: PAINT[kind], seconds: 6 });
+      const { chunk, panel } = WRECK_SIZE[kind], chunks = Math.max(1, Math.round(count * 0.25)), plain = Math.round(count * 0.5);
+      pieces.burst({ at: point, count: chunks, direction, speed: [carry * 0.84, carry * 0.96], spread: fan(4), size: chunk, shape: [1, 0.44, 0.62], color: PAINT[kind], seconds: 6 });
+      pieces.burst({ at: point, count: plain, direction, speed: [carry * 0.76, carry * 1.0], spread: fan(7), size: panel, shape: [1, 0.3, 0.62], color: HULL, seconds: 6 });
+      pieces.burst({ at: point, count: count - chunks - plain, direction, speed: [carry * 0.72, carry * 1.02], spread: fan(8), size: panel, shape: [1, 0.3, 0.7], color: PAINT[kind], seconds: 6 });
       if (rest > 0) return;
       rest = WRECK_REARM;
       splinters.burst({ at: point, count: Math.round(count * 1.2), direction, speed: [carry * 0.7, carry * 1.1], spread: fan(14), size: [0.25, 0.6], shape: [1, 0.16, 0.16], color: [1, 0.8, 0.55], seconds: 1.5 });
