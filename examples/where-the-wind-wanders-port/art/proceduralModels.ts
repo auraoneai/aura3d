@@ -1238,6 +1238,21 @@ function getFloraSpecs(): FloraSpecs {
   return built;
 }
 
+/**
+ * Leaf tint (linear) of the autumn trees beside the path. Their crowns fill a third of the view when the camera walks past,
+ * and at full gold they flash against the dark mill and the water behind them (WCAG 2.3.1). A deeper amber stays autumn; the
+ * golden stands across the lake keep their colour.
+ */
+export const NEAR_AUTUMN_TINT = [0.74, 0.66, 0.7] as const;
+
+/** The same leaves with every vertex colour multiplied by `tint`; the cached template is not changed. */
+export function tintedLeaves(leaves: AuraCustomGeometrySpec, tint: readonly [number, number, number]): AuraCustomGeometrySpec {
+  const source = leaves.colors;
+  if (!source) return leaves;
+  const stride = Math.round(source.length / (leaves.positions.length / 3));
+  return { ...leaves, colors: Float32Array.from(source as ArrayLike<number>, (v, i) => (i % stride < 3 ? v * tint[i % stride]! : v)) };
+}
+
 export function addProceduralFloraBatches(
   builder: SceneBuilder,
   sc: Scenery,
@@ -1320,7 +1335,7 @@ export function addProceduralFloraBatches(
     if (autumnMaples.length > 0) {
       const autumnTpl = cachedBotanicalTree("aspen", "autumn", 433, { castShadow });
       const xfs = autumnMaples.map((p) => toXf(p.x, p.y - 0.08, p.z, p.yaw, (p.h ?? 6) / autumnTpl.height));
-      mountBotanical("flora-botanical-maples", autumnTpl, xfs, castShadow);
+      mountBotanical("flora-botanical-maples", { ...autumnTpl, leaves: tintedLeaves(autumnTpl.leaves, NEAR_AUTUMN_TINT) }, xfs, castShadow);
     }
   }
   if (sc.placements.shrubs.length > 0) {

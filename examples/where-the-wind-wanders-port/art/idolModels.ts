@@ -140,6 +140,11 @@ export function idolWindmillNode(name: string, position: P3, castShadow: boolean
  * cap) and centred on the `sails` node, which the world spins about its local Z at the hub.
  */
 const SAILS_FRAME = { centre: [-0.005, 9.996, 0.036] as V3, normal: [0.0006, 0.7497, 0.6617] as V3 };
+/**
+ * Weathered linen. The sails sweep right past the walking camera, and their near-white cloth between dark spars changed a
+ * quarter of the view six times a second (WCAG 2.3.1).
+ */
+export const SAIL_TINT = "#d2ccc0";
 export function idolSailsNode(id: string, hub: P3, castShadow: boolean, receiveShadow: boolean): AuraNodeBuilder<AuraSceneNode> | null {
   const ref = idolAsset("bkWindmillSails");
   if (!ref) return null;
@@ -148,7 +153,7 @@ export function idolSailsNode(id: string, hub: P3, castShadow: boolean, receiveS
   const q = qFromTo(SAILS_FRAME.normal, [0, 0, 1]);
   const c = qRot(q, SAILS_FRAME.centre);
   return asNode(group(id, [
-    model(ref, { name: `${id}-idol`, scaleMode: "world", castShadow, receiveShadow, position: [-c[0] * k, -c[1] * k, 0.35 - c[2] * k], rotation: qToEngineEuler(q), scale: [k, k, k] })
+    model(ref, { name: `${id}-idol`, scaleMode: "world", castShadow, receiveShadow, position: [-c[0] * k, -c[1] * k, 0.35 - c[2] * k], rotation: qToEngineEuler(q), scale: [k, k, k], materialOverrides: [{ color: SAIL_TINT, colorMode: "multiply" }] })
   ], { position: [hub[0], hub[1], hub[2]] }).runtime({ id }));
 }
 
