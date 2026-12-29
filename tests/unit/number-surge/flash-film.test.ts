@@ -27,6 +27,10 @@ describe("number surge through the film check", () => {
     }
   }, 120_000);
 
+  it("replays the m12 moment (seed 7 from 47.3 s, gates +29 / -33) that flashed on a GPU, and finds no flashing", () => {
+    expect(verdict(surgeFilm({ seconds: 5, seed: 7, fromStep: 2840 })).spans).toEqual([]);
+  }, 120_000);
+
   it("the check catches the first version of the blocks", () => {
     expect(verdict(surgeFilm({ seconds: 4, oldBlocks: true })).spans.length).toBeGreaterThan(0);
   }, 120_000);

@@ -359,7 +359,7 @@ export const FROSTED_GATE_FRAGMENT_WGSL = wgslStage([WGSL_POW, FOG], /* wgsl */ 
   let core = mix(vTone * (0.34 + 0.18 * vUv.y), smokedBack + vTone * 0.12, centerMask * 0.78);
   let rimCol = mix(vTone, vec3<f32>(1.0), 0.28);
   var col = core + rimCol * (fres * 1.45 + border * 1.65 + innerFrame * 0.85 + scanBand * 0.10 + grid * 0.12);
-  col = nsFogMix(col, vWorld, aura.u_nsDensity * 0.8);
+  col = nsFogMix(col, vWorld, aura.u_nsDensity * 0.8) * 0.34;
   let alpha = clamp(0.68 + fres * 0.28 + border * 0.32 + grid * 0.06, 0.62, 0.96) * mix(0.18, 1.0, smoothstep(10.0, 20.0, length(vWorld - aura.u_cameraPosition)))
     * smoothstep(4.5, 7.5, length(vWorld - aura.u_cameraPosition));
   return vec4<f32>(col, alpha);

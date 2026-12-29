@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { BLOCK_COLORS, BLOCK_LUMINANCE, BLOCKS_PER_GATE, SurgeBreaks } from "../../../apps/showcase-number-surge/src/breaks";
+import { BLOCK_COLORS, BLOCK_LUMINANCE, BLOCK_SECONDS, BLOCKS_PER_GATE, SurgeBreaks } from "../../../apps/showcase-number-surge/src/breaks";
 import { LOOK } from "../../../apps/showcase-number-surge/src/look";
 import { DIMS } from "../../../apps/showcase-number-surge/src/meshes";
-import { GATE_FADE, GATE_GONE, GATE_NUMBER, frostedGateSpec, gateFade, gateNumberAlpha, gateNumberScale, stanchionSpec } from "../../../apps/showcase-number-surge/src/scenery";
+import { GATE_FADE, GATE_GONE, GATE_PANEL_LIGHT, GATE_NUMBER, frostedGateSpec, gateFade, gateNumberAlpha, gateNumberScale, stanchionSpec } from "../../../apps/showcase-number-surge/src/scenery";
 import { BREAK_SHARP, sharpAreas } from "../../../apps/showcase-number-surge/src/sharpAreas";
 import { CONFIG, NumberSurgeSim } from "../../../apps/showcase-number-surge/src/sim";
 
@@ -62,6 +62,13 @@ describe("number surge flash safety", () => {
       last = ball.halfWidth;
     }
     expect(last).toBeCloseTo(1.4, 6);
+  });
+
+  it("keeps the gate glass dim and lets at most two breaks overlap in the lane at top speed", () => {
+    expect(GATE_PANEL_LIGHT).toBeLessThanOrEqual(0.35);
+    for (const source of [(frostedGateSpec().glsl as { fragment: string }).fragment, frostedGateSpec().wgsl!.fragment]) expect(source).toContain(`* ${GATE_PANEL_LIGHT.toFixed(2)};`);
+    // Blocks live (with a fifth of a second either way) at most until the row after next.
+    expect(BLOCK_SECONDS * 1.2).toBeLessThan((2 * CONFIG.ROW_SPACING) / CONFIG.MAX_SPEED);
   });
 
   it("panels and frames fade over the same distance on both backends", () => {

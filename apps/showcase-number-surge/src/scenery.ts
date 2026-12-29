@@ -574,6 +574,11 @@ const moteSpec = (): CustomSpec => ({
 /** Metres from the camera over which a gate fades: at full strength two bright panels covered and uncovered the lower half
  * of the screen at every row (WCAG 2.3.1). `floor` is what is left as the ball goes through, 9 m from the camera. */
 export const GATE_FADE = { from: 10, full: 20, floor: 0.18 } as const;
+/**
+ * Light of a gate panel, of what it had. The bright glass, the dark number plate on it and the blocks it breaks into cross the
+ * same lane within a fifth of a second, row after row: at full light they flashed up to 8 times a second (WCAG 2.3.1).
+ */
+export const GATE_PANEL_LIGHT = 0.34;
 /** Behind the ball plane the gate that was not chosen fades out over these metres from the camera instead of going out at once. */
 export const GATE_GONE = { from: 4.5, full: 7.5 } as const;
 const band = (a: number, b: number, v: number): number => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -623,7 +628,7 @@ void main() {
   vec3 core = mix(vTone * (0.34 + 0.18 * vUv.y), smokedBack + vTone * 0.12, centerMask * 0.78);
   vec3 rimCol = mix(vTone, vec3(1.0), 0.28);
   vec3 col = core + rimCol * (fres * 1.45 + border * 1.65 + innerFrame * 0.85 + scanBand * 0.10 + grid * 0.12);
-  col = nsFogMix(col, vWorld, nsDensity * 0.8);
+  col = nsFogMix(col, vWorld, nsDensity * 0.8) * ${GATE_PANEL_LIGHT.toFixed(2)};
   float alpha = clamp(0.68 + fres * 0.28 + border * 0.32 + grid * 0.06, 0.62, 0.96) * ${GATE_FADE_GLSL}
     * smoothstep(${GATE_GONE.from.toFixed(1)}, ${GATE_GONE.full.toFixed(1)}, length(vWorld - cameraPosition));
   outColor = vec4(col, alpha);

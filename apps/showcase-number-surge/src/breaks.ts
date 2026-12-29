@@ -18,8 +18,13 @@ export const BREAKS_NODE = "gate-breaks";
 export const GATE_GRID = [5, 4] as const, WALL_GRID = [9, 4] as const;
 export const BLOCKS_PER_GATE = GATE_GRID[0] * GATE_GRID[1];
 export const BLOCKS_PER_WALL = WALL_GRID[0] * WALL_GRID[1];
-/** Relative luminance of every block: a little above the lit deck, so a break shows, and far from white. */
-export const BLOCK_LUMINANCE = 0.15;
+/** Relative luminance of every block: about the lit deck's left lane, in a full hue, so a break shows by its colour. */
+export const BLOCK_LUMINANCE = 0.13;
+/**
+ * Seconds a block lasts before it shrinks into the road. At top speed a row comes every 0.62 s, so blocks of three gates lay in
+ * the lane at once, and with the gate's glass and number plate over them they flashed (WCAG 2.3.1). Now at most two breaks overlap.
+ */
+export const BLOCK_SECONDS = 0.8;
 /** Seconds between two breaks; the rows come 0.62 s apart at top speed. */
 const REARM = 0.5;
 type Rgb = readonly [number, number, number];
@@ -81,7 +86,7 @@ export class SurgeBreaks {
       const edge = DIMS.ROAD_WIDTH / 2 - 0.55 - 1.1 * a, vx = (side * edge - from) / 0.45, up = 1 + 1.9 * c, vz = -(speed + 0.5 + 5 * c), pace = Math.hypot(vx, up, vz);
       this.pieces.burst({
         at: [from, 0.15 + v * (height - 0.3), -0.3], count: 1, direction: [vx, up, vz], spread: 0.01, speed: [pace * 0.99, pace * 1.01],
-        size, shape: [1, 0.78, 0.6], color: i % 3 === 0 ? accent : color, seconds: 2.2
+        size, shape: [1, 0.78, 0.6], color: i % 3 === 0 ? accent : color, seconds: BLOCK_SECONDS
       });
     }
   }
