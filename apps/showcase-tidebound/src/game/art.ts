@@ -55,12 +55,16 @@ import {
   updateTropicalSeabirdFlock
 } from "./lagoonVisuals.js";
 import { createTideboundV64Enhancements, type TideboundV64Runtime } from "./tideboundV64.js";
+import { detectSplashTier, type SplashRuntime } from "../../../showcase-cross-hop/src/game/liquidSplash.js";
+import { LAGOON_SPLASH_ID, LagoonWake, createLagoonSplash, eventStrength, wetSurface } from "./lagoonSplash.js";
 
 let sceneTideboundV64: TideboundV64Runtime | undefined;
+let sceneSplash: SplashRuntime | undefined;
+/** Water time the splashes read the swell at; the rig moves it with the run. */
+let splashTime = 0;
 
 const WATER_ID = "tidebound-water";
 const LINE_SEGMENTS = 12;
-const SPLASH_SLOTS = 6;
 const MATERIAL_COUNT = 12;
 
 const RUNTIME_IDS = [
@@ -83,7 +87,8 @@ const RUNTIME_IDS = [
   "bobber",
   "bobber-ripple",
   "line",
-  ...Array.from({ length: SPLASH_SLOTS }, (_, index) => `vfx-splash-${index}`)
+  `${LAGOON_SPLASH_ID}-rings`,
+  `${LAGOON_SPLASH_ID}-lace`
 ] as const;
 
 const SWELL_SPECS = [
@@ -229,17 +234,6 @@ interface LoftStation {
   readonly cy: number;
   readonly ry: number;
   readonly rz: number;
-}
-
-interface SplashSlot {
-  handle: AuraRuntimeNodeHandle | undefined;
-  active: boolean;
-  age: number;
-  duration: number;
-  x: number;
-  y: number;
-  z: number;
-  strength: number;
 }
 
 export interface TideboundArtEvidence {
@@ -1402,37 +1396,6 @@ function buildLine() {
   }).runtime({ id: "line" });
 }
 
-function buildSplashVfx(index: number) {
-  const droplets: AuraVec3[] = [
-    [-0.32, 0.22, 0.05],
-    [0.28, 0.3, -0.12],
-    [0.05, 0.42, 0.3],
-    [-0.12, 0.26, -0.32],
-    [0.36, 0.16, 0.2],
-    [-0.25, 0.36, 0.27]
-  ];
-  return group(`splash vfx ${index}`, [
-    primitives.torus({
-      name: `splash ring ${index}`,
-      size: [1, 1, 0.05],
-      rotation: [Math.PI * 0.5, 0, 0],
-      material: MAT.foam,
-      params: { tube: 0.028, radialSegments: 6, tubularSegments: 24 },
-      castShadow: false,
-      receiveShadow: false
-    }),
-    ...droplets.map((position, droplet) => primitives.sphere({
-      name: `splash droplet ${index}-${droplet}`,
-      size: [0.11, 0.16, 0.11],
-      position,
-      material: MAT.foam,
-      params: { widthSegments: 6, heightSegments: 4 },
-      castShadow: false,
-      receiveShadow: false
-    }))
-  ], { position: [0, -999, 0] }).runtime({ id: `vfx-splash-${index}` });
-}
-
 /**
  * 6.0 post content: GTAO sized for the 80 m diorama camera so rock crevices, palm bases and the dock pilings darken, and an
  * edge vignette. Not mounted, from the 6.0 real-GPU pass: a `probes.reflection` capture at the skiff (it fails on this
@@ -1504,6 +1467,9 @@ export function buildScene(): AuraSceneSnapshot {
   const water = world.water(waterOptions);
   sceneWaterHandle = water.handle;
   sceneWaterHeight = water.handle.heightAt;
+  const swellAt = sceneWaterHeight;
+  const reducedMotion = typeof window !== "undefined" && (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false);
+  sceneSplash = createLagoonSplash(detectSplashTier(reducedMotion), wetSurface((x, z) => swellAt(x, z, splashTime)));
   const waterNode = water.toJSON() as unknown as AuraSceneNode;
   const submerged = buildSubmergedNodes();
   const home = islandNode("home island", WORLD.home, WORLD.groundY, DEFAULT_SEED, "lagoon-home-island");
@@ -1593,7 +1559,7 @@ export function buildScene(): AuraSceneSnapshot {
     .add(buildBobber())
     .add(buildBobberRipple())
     .add(buildLine())
-    .addMany(Array.from({ length: SPLASH_SLOTS }, (_, index) => buildSplashVfx(index)))
+    .addMany(sceneSplash.nodes)
     .toJSON();
 }
 
@@ -1649,16 +1615,8 @@ export function createArtRig(app: AuraApp): TideboundArtRig {
   const handles = new Map<string, AuraRuntimeNodeHandle>();
   const sampleWater = sceneWaterHeight ?? fallbackWaterHeight;
   const linePositions = new Float32Array(LINE_SEGMENTS * 3);
-  const splashSlots: SplashSlot[] = Array.from({ length: SPLASH_SLOTS }, () => ({
-    handle: undefined,
-    active: false,
-    age: 0,
-    duration: 0.75,
-    x: 0,
-    y: 0,
-    z: 0,
-    strength: 1
-  }));
+  const splash = sceneSplash;
+  const wake = splash ? new LagoonWake(splash.field, wetSurface((x, z) => sampleWater(x, z, splashTime))) : undefined;
   const recentEvents: { event: SimEvent; time: number }[] = [];
   let frames = 0;
   let rodPitch = 0.38;
@@ -1688,18 +1646,7 @@ export function createArtRig(app: AuraApp): TideboundArtRig {
   let simTime = 0;
 
   const spawnSplash = (x: number, z: number, strength = 1): void => {
-    const slot = splashSlots.find((candidate) => !candidate.active) ?? splashSlots[0];
-    if (!slot) return;
-    slot.active = true;
-    slot.age = 0;
-    slot.duration = 0.68 + strength * 0.14;
-    slot.x = x;
-    slot.z = z;
-    slot.y = sampleWater(x, z, simTime) + 0.025;
-    slot.strength = strength;
-    const handle = get(`vfx-splash-${splashSlots.indexOf(slot)}`);
-    slot.handle = handle;
-    handle?.setPosition(slot.x, slot.y, slot.z).setRotation(0, 0, 0).setScale(0.18).setVisible(true);
+    splash?.field.throwUp({ x, y: sampleWater(x, z, simTime), z, strength, radius: 0.2 + 0.16 * strength });
     resolveWaterHandle()?.ripple?.(
       x,
       z,
@@ -1708,33 +1655,9 @@ export function createArtRig(app: AuraApp): TideboundArtRig {
     );
   };
 
-  const updateSplashes = (dt: number): void => {
-    for (let index = 0; index < splashSlots.length; index += 1) {
-      const slot = splashSlots[index]!;
-      if (!slot.active) continue;
-      slot.age += dt;
-      const progress = clamp(slot.age / Math.max(0.05, slot.duration), 0, 1);
-      const handle = slot.handle ?? get(`vfx-splash-${index}`);
-      slot.handle = handle;
-      if (progress >= 1) {
-        slot.active = false;
-        handle?.setVisible(false).setPosition(0, -999, 0);
-        continue;
-      }
-      const scale = (0.18 + progress * 1.45) * slot.strength;
-      const y = slot.y + Math.sin(progress * Math.PI) * 0.2 * slot.strength;
-      handle?.setPosition(slot.x, y, slot.z).setRotation(0, progress * 1.7, 0).setScale(scale);
-    }
-  };
-
   const clearSplashes = (): void => {
-    for (let index = 0; index < splashSlots.length; index += 1) {
-      const slot = splashSlots[index]!;
-      slot.active = false;
-      slot.age = 0;
-      slot.handle = get(`vfx-splash-${index}`);
-      slot.handle?.setVisible(false).setPosition(0, -999, 0);
-    }
+    splash?.field.clear();
+    wake?.reset();
   };
 
   const rotate = (id: string, x: number, y: number, z: number): void => {
@@ -1895,7 +1818,7 @@ export function createArtRig(app: AuraApp): TideboundArtRig {
   return {
     update(state: SimState, dt: number, events: readonly SimEvent[] = []): void {
       const step = clamp(Number.isFinite(dt) ? dt : 0, 0, 0.1);
-      simTime = state.time;
+      simTime = splashTime = state.time;
       frames += 1;
 
       const boatHeading = state.boat.heading;
@@ -2047,20 +1970,19 @@ export function createArtRig(app: AuraApp): TideboundArtRig {
       for (const event of events) {
         recentEvents.push({ event, time: state.time });
         if (recentEvents.length > 12) recentEvents.shift();
-        if (event === "cast" || event === "splash" || event === "dip" || event === "hook" || event === "tap" || event === "miss") {
-          spawnSplash(state.bobber.x, state.bobber.z, event === "splash" || event === "hook" ? 1.15 : 0.72);
-        } else if (event === "jump") {
-          spawnSplash(state.fish.x, state.fish.z, 0.95);
-        } else if (event === "jump-land" || event === "catch") {
-          spawnSplash(state.fish.x, state.fish.z, event === "catch" ? 1.35 : 1.08);
-        } else if (event === "bump" || event === "board" || event === "disembark") {
-          spawnSplash(state.boat.x, state.boat.z, event === "bump" ? 1.2 : 0.82);
-        } else if (event === "restart") {
+        const strength = eventStrength(event);
+        if (event === "restart") {
           clearSplashes();
           rodPitch = 0.38;
+        } else if (strength > 0) {
+          const at = event === "jump" || event === "jump-land" || event === "catch" ? state.fish
+            : event === "bump" || event === "board" || event === "disembark" ? state.boat
+            : state.bobber;
+          spawnSplash(at.x, at.z, strength);
         }
       }
-      updateSplashes(step);
+      wake?.update(state, step);
+      splash?.frame(app.nodes, step);
 
       last = {
         mode: state.mode,
@@ -2092,7 +2014,7 @@ export function createArtRig(app: AuraApp): TideboundArtRig {
         missingRuntimeIds: RUNTIME_IDS.filter((id) => !app.nodes.has(id)),
         frames,
         linePoints: LINE_SEGMENTS,
-        activeVfx: splashSlots.filter((slot) => slot.active).length,
+        activeVfx: splash ? splash.field.liveSheets + splash.field.liveRings : 0,
         drawCalls: diagnostics.drawCalls,
         triangles: diagnostics.triangles ?? 0,
         errors: [...diagnostics.errors],

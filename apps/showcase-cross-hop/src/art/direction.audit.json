@@ -209,6 +209,22 @@
         "practical": true
       },
       {
+        "node": "river-throw rings",
+        "practical": false
+      },
+      {
+        "node": "river-throw lace",
+        "practical": false
+      },
+      {
+        "node": "river-throw sheet 1",
+        "practical": false
+      },
+      {
+        "node": "river-throw beads",
+        "practical": false
+      },
+      {
         "node": "ch-living-flock",
         "practical": false
       },

@@ -35,9 +35,11 @@ import {
 import { critterPartAngles, critterPartPose, type CritterMotionState } from "./critterRig";
 import { createCrossHopLiving, type CrossHopLivingRuntime } from "./livingCrossHop";
 import { createCrossHopV64Enhancements, type CrossHopV64Runtime } from "./crossHopV64";
+import { createSplashRuntime, detectSplashTier, type SplashRuntime } from "./liquidSplash";
 
 let activeCrossHopLiving: CrossHopLivingRuntime | null = null;
 let activeCrossHopV64: CrossHopV64Runtime | null = null;
+let riverSplash: SplashRuntime | null = null;
 
 export function triggerCrossHopAudioGraph(kind: "hop" | "splash"): void {
   activeCrossHopV64?.triggerAudioGraph(kind);
@@ -545,6 +547,7 @@ export function startRun(kind: RunKind, drill: DrillDef | null, seed?: number, f
   lastHopOriginRow = -1;
   lastHopOriginTime = -1;
   st.runId++;
+  riverSplash?.field.clear();
   st.critter = CRITTERS.find(c => c.id === st.profile.selected) ?? CRITTERS[0];
   st.dressKey = "";
   // The look on screen may belong to the theme the last run ended in (CH-6): put the starting theme's look back.
@@ -772,16 +775,10 @@ export function buildScene(): unknown {
   return lookMode === "original" ? buildOriginalScene() : buildDioramaScene();
 }
 
-/** 6.3.0: depth-soft non-clipping billboard river splash puffs for frog water/log landings. */
-function buildSoftSplashNode() {
-  return effects.softParticles({
-    name: "vfx-soft-splash",
-    count: 32,
-    color: "#d8f6ff",
-    size: 0.28,
-    softFadeDistance: 0.6,
-    position: [0, -999, 0]
-  }).runtime(game.runtimeNode("vfx-soft-splash"));
+/** The river's thrown water, rings and foam (liquidSplash.ts); one set of buffers, rebuilt only with the scene. */
+function buildRiverSplashNodes(): never[] {
+  riverSplash = createSplashRuntime({ id: "river-throw", tier: detectSplashTier(reducedMotion) });
+  return riverSplash.nodes as never[];
 }
 
 /** The 4.6 scene (`?look=original`), with hemisphere fill (zero `lights.ambient`). */
@@ -846,7 +843,7 @@ function buildOriginalScene(): unknown {
       receiveShadow: false
     }).position(-17, 6.4, -46).runtime(game.runtimeNode("sun"))
   ]);
-  s.add(buildSoftSplashNode());
+  s.addMany(buildRiverSplashNodes());
   s.addMany(poolNodes(false) as never[]);
   return s.toJSON();
 }
@@ -1046,7 +1043,7 @@ function buildVividScene(): unknown {
       blend: "alpha"
     }).position(0, -999, 0).runtime(game.runtimeNode("vfx-fb-dust"))
   );
-  s.add(buildSoftSplashNode());
+  s.addMany(buildRiverSplashNodes());
   activeCrossHopLiving = createCrossHopLiving();
   s.addMany(activeCrossHopLiving.nodes as never[]);
   activeCrossHopV64?.dispose();
@@ -1111,7 +1108,7 @@ function buildDioramaScene(): unknown {
     s.add(primitives.plane({ name: `cross-hop backdrop ${i}`, size: [1, 1, 1], material: backdropMaterial(c), castShadow: false, receiveShadow: false })
       .position(flat.x, b.y, flat.z).rotate(Math.PI / 2, 0, 0).scale([BACKDROP_WIDTH, 1, b.height]).runtime(game.runtimeNode(`backdrop-${i}`)));
   });
-  s.add(buildSoftSplashNode());
+  s.addMany(buildRiverSplashNodes());
   activeCrossHopLiving = createCrossHopLiving();
   s.addMany(activeCrossHopLiving.nodes as never[]);
   activeCrossHopV64?.dispose();
@@ -1369,7 +1366,6 @@ export function bindApp(a: AuraApp): void {
   if (lookMode !== "original") {
     try { registerCrossHopVfx(a.effects as never, reducedMotion); } catch { /* vfx lane off */ }
   }
-  try { a.nodes?.get?.("vfx-soft-splash")?.setVisible?.(false); } catch { /* not mounted */ }
 }
 
 const CAR_POOLS: readonly IdolPoolKey[] = ["car", "hatch", "suv", "taxi", "van", "pickup"];
@@ -1582,15 +1578,29 @@ function cachedFlipbookMaterial(kind: "ripple" | "dust", tint: readonly [number,
 }
 
 let fbPulseTimer: Record<"sparks" | "ripple" | "dust", number> = { sparks: 0, ripple: 0, dust: 0 };
-let softSplashTimer = 0;
 
-function triggerSoftSplash(x: number, y: number, z: number): void {
-  if (reducedMotion || !app?.nodes) return;
-  const h = app.nodes.get("vfx-soft-splash");
-  if (!h) return;
-  h.setVisible?.(true);
-  h.setPosition(x, y, z);
-  softSplashTimer = 0.55;
+/** Top of the river water boxes. */
+const RIVER_Y = 0;
+/** Rings and foam run with the lane's logs, a little slower than they do. */
+const CURRENT_SHARE = 0.6;
+/** Half the drawn depth of a raft: a landing squeezes the water out along both of its long sides. */
+const RAFT_SIDE = 0.4;
+
+/** How far a drowned critter has gone under. The river is opaque, so it is out of sight once it is down. */
+export function sinkDepth(kind: Death["kind"] | undefined, since: number): number {
+  if (kind !== "drowned") return 0;
+  const t = Math.max(0, Math.min(1, since / 0.42));
+  return 1.5 * t * t;
+}
+
+/** The critter goes under ("plunge"), or a platform dips below it and pushes water aside. */
+function throwRiverWater(l: Lane, x: number, z: number, plunge: boolean): void {
+  if (!riverSplash) return;
+  const flowX = l.dir * l.speed * CURRENT_SHARE, { field } = riverSplash;
+  if (plunge) field.throwUp({ x, y: RIVER_Y, z, strength: 1.35, radius: 0.34, pushZ: -0.25, flowX });
+  else if (l.moverKind === "log") {
+    for (const side of [-1, 1]) field.throwUp({ x, y: RIVER_Y, z: z + side * RAFT_SIDE, strength: 0.42, radius: 0.2, pushZ: side * 0.5, arc: Math.PI * 0.95, flowX });
+  } else field.throwUp({ x, y: RIVER_Y, z, strength: 0.5, radius: MOVER_LENGTH.pad / 2, flowX });
 }
 
 function triggerLiveFlipbook(kind: "sparks" | "ripple" | "dust", x: number, y: number, z: number, scale = 1): void {
@@ -1604,14 +1614,6 @@ function triggerLiveFlipbook(kind: "sparks" | "ripple" | "dust", x: number, y: n
 }
 
 function syncFlipbooks(dt: number): void {
-  if (softSplashTimer > 0 && app?.nodes) {
-    softSplashTimer -= dt;
-    if (softSplashTimer <= 0) {
-      const sh = app.nodes.get("vfx-soft-splash");
-      sh?.setPosition(0, -999, 0);
-      sh?.setVisible?.(false);
-    }
-  }
   if (lookMode !== "vivid" || !app?.nodes) return;
   for (const kind of ["sparks", "ripple", "dust"] as const) {
     if (fbPulseTimer[kind] > 0) {
@@ -1741,7 +1743,7 @@ function landHop(): void {
 
 /** CH47-13 / WP-14: theme-coloured landing dust, log splash + ripple flipbook, lily-pad ring, lava sparks. */
 function landingEffect(l: Lane, x: number, z: number): void {
-  if (l.type === "river") triggerSoftSplash(x, 0.14, z);
+  if (l.type === "river") throwRiverWater(l, x, z, false);
   if (lookMode === "original") return;
   if (l.type === "river") {
     spawnFlipbook("ripple", x, 0.018, z, 0.52, 0.48, 1.65, RIPPLE_TINTS[1]);
@@ -1813,7 +1815,7 @@ export const RAIL_ARM_REACH = 0.28 + 3 * 0.48 + 0.24;
 
 /** The death effect for a death kind (CH47-13), fired by main.ts. */
 export function deathEffect(kind: Death["kind"], at: [number, number, number]): void {
-  if (kind === "drowned") triggerSoftSplash(at[0], 0.14, at[2]);
+  if (kind === "drowned") throwRiverWater(lane(st.playerRow), at[0], at[2], true);
   if (!app?.effects) return;
   if (lookMode !== "original") app.effects.burst(DEATH_VFX[kind], at, { color: DEATH_COLORS[kind] });
   else app.effects.burst("debris", at, { count: 26, speed: 4, scale: 0.7 });
@@ -2271,7 +2273,7 @@ export function syncVisuals(alpha = 1): void {
   const squash = st.dead && (st.dead.kind === "squashed" || st.dead.kind === "flattened") ? 0.18 : 1;
   try {
     const h = nodes.require("player");
-    h.setPosition(px, pose.y, pz);
+    h.setPosition(px, pose.y - sinkDepth(st.dead?.kind, tr - st.deadAt), pz);
     if (pose.hopping && !wasHopping) landedAt = -1;
     if (!pose.hopping && wasHopping) landedAt = tr;
     wasHopping = pose.hopping;
@@ -2449,6 +2451,7 @@ export function syncVisuals(alpha = 1): void {
   // camera — tighter, lower chase rig: the critter reads larger, lane edges
   // frame the shot, and the horizon replaces the empty foreground.
   syncFlipbooks(frameDt);
+  riverSplash?.frame(nodes, frameDt);
   activeCrossHopLiving?.step(frameDt, tr, px, pz, st.themeIdx, nodes, reducedMotion);
   activeCrossHopV64?.step(frameDt, tr, px, pz, st.playerRow, lo, hi, lane, surfaceTopY, nodes, reducedMotion);
   if (lookMode === "diorama") {

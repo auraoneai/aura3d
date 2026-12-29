@@ -111,6 +111,8 @@ import { commitStroke } from "./game/strokeCommit";
 import { COURSE_LOOKS, contactShadowIntensity, courseFill, flagFlutterAmplitude, hasBlackSky, type LinksTier } from "./game/lighting";
 import { buildCourseRig, courseLutPreset, renderSunElevationDeg } from "./game/lookRig";
 import { landingVfxFor, registerLinksVfx, type LinksVfxId } from "./game/vfx";
+import { BunkerSand, ballDish, ballFurrow, clubScoop, landingCrater, sandBudget, sandStyle, writeSand, type SandMark } from "./game/bunkerSand";
+import { createSplashRuntime, detectSplashTier, type SplashRuntime } from "../../showcase-cross-hop/src/game/liquidSplash";
 import { IMPACT_FOV_KICK_DEG, cupCamPose, flyoverAllowed, flyoverShots, holeOverview, tracerCamPose, wantsCupCam, wantsTracerCam } from "./game/broadcast";
 import { warmGreen } from "./game/greenWarm";
 import { applyBroadcastLens } from "./game/broadcastLens";
@@ -863,8 +865,8 @@ function buildHoleScene(course: CourseSpec, hole: HoleSpec, terrain: HoleTerrain
   if (turfOn) {
     nodes.push(geometry.custom(flatPad(terrain.tee[0], terrain.tee[1] + 0.032, terrain.tee[2], 8.3, 6.3), { name: "tee-deck", material: surfaceMaterial(course, "firstCut", pal.teeBox, 0.82), castShadow: false }));
 
-    // LINKS-10: subtle static divots/footprints and bunker rake lines in one
-    // non-shadowing batch. They are presentation-only and never enter terrain.
+    // LINKS-10: subtle static divots/footprints in one non-shadowing batch. They are presentation-only and never enter
+    // terrain. Bunkers have none: painted lines would hang in the air over a crater (game/bunkerSand.ts).
     const marks: { position: Vec3; rotation: Vec3; scale: Vec3 }[] = [];
     const markColors: string[] = [];
     const addMark = (mx: number, mz: number, width: number, length: number, heightOffset: number, color: string) => {
@@ -878,12 +880,6 @@ function buildHoleScene(course: CourseSpec, hole: HoleSpec, terrain: HoleTerrain
     };
     for (let i = 0; i < 3; i++) {
       addMark(terrain.tee[0] + 1.2 + i * 0.22, terrain.tee[2] + 1.1 + i * 0.12, 0.08, 0.22, 0.04, shade(pal.teeBox, 0.7));
-    }
-    const bunker = lay.bunkers[0];
-    if (bunker) {
-      for (let i = -2; i <= 2; i++) {
-        addMark(bunker.center[0] + i * 0.17, bunker.center[1], 0.035, Math.min(1.1, bunker.radius * 0.4), 0.1, shade(pal.sand, 0.72));
-      }
     }
     const markTexture = surfaceMarkTexture();
     if (markTexture) {
@@ -929,7 +925,7 @@ function buildHoleScene(course: CourseSpec, hole: HoleSpec, terrain: HoleTerrain
   const bunkerBowlSpecs: ReturnType<typeof discOnTerrain>[] = [];
   const bunkerLipSpecs: ReturnType<typeof discOnTerrain>[] = [];
   lay.bunkers.forEach((b, i) => {
-    bunkerBowlSpecs.push(buildSculptedBunkerBowlSpec(b.center[0], b.center[1], b.radius, 0.105, 36));
+    if (!turfOn) bunkerBowlSpecs.push(buildSculptedBunkerBowlSpec(b.center[0], b.center[1], b.radius, 0.105, 36));
     bunkerLipSpecs.push(discOnTerrain(terrain, b.center[0], b.center[1], b.radius + 1.15, 0.088, 36, b.radius * 0.94));
     if (turfOn && course.dressing.theme === "dunes" && presentationTier === "high" && i < 6) {
       for (let k = 0; k < 5; k++) {
@@ -945,18 +941,32 @@ function buildHoleScene(course: CourseSpec, hole: HoleSpec, terrain: HoleTerrain
       }
     }
   });
+  bunkerSand = null;
+  sandThrow = null;
+  pondThrow = null;
+  const throwTier = presentationTier === "low" ? "minimal" : detectSplashTier(state.reducedMotion);
   if (bunkerLipSpecs.length > 0) {
+    if (turfOn) {
+      bunkerSand = new BunkerSand(terrain, lay.bunkers, throwTier);
+      sandThrow = createSplashRuntime({
+        id: "bunker-throw", tier: throwTier, budget: sandBudget(throwTier), style: sandStyle(hexLinearRgb(shade(pal.sand, 1.08)), course.gravity),
+        heightAt: (x, z) => bunkerSand?.surfaceAt(x, z) ?? terrain.height(x, z)
+      });
+      nodes.push(...sandThrow.nodes);
+    }
     nodes.push(
       geometry.custom(mergeTerrainDiscSpecs(bunkerLipSpecs), {
         name: "bunker-lips",
         material: material.physical({ color: shade(pal.sand, 0.56), roughness: 0.95, envMapIntensity: 0.6 }),
         ...overlayShadow
       }),
-      geometry.custom(mergeTerrainDiscSpecs(bunkerBowlSpecs), {
+      geometry.custom(bunkerSand
+        ? geometry.dynamic({ positions: bunkerSand.positions, normals: bunkerSand.normals, uvs: bunkerSand.uvs, colors: bunkerSand.colors, indices: bunkerSand.indices })
+        : mergeTerrainDiscSpecs(bunkerBowlSpecs), {
         name: "bunkers-sand",
-        material: surfaceMaterial(course, "bunker", shade(pal.sand, 1.04), 0.88),
+        material: { ...surfaceMaterial(course, "bunker", shade(pal.sand, 1.04), 0.88), ...(bunkerSand ? { vertexColors: "on" as const } : {}) },
         ...overlayShadow
-      })
+      }).runtime(game.runtimeNode("bunkers-sand"))
     );
   }
   if (bunkerEyebrowTransforms.length > 0) {
@@ -1005,6 +1015,11 @@ function buildHoleScene(course: CourseSpec, hole: HoleSpec, terrain: HoleTerrain
       geometry.custom(waterDisc, { name: `pond-${i}`, material: coastalPondMat!, castShadow: false, receiveShadow: true }).position(w.center[0], y + 0.03, w.center[1])
     );
   });
+
+  if (turfOn && !lava && lay.water.length > 0) {
+    pondThrow = createSplashRuntime({ id: "pond-throw", tier: throwTier });
+    nodes.push(...pondThrow.nodes);
+  }
 
   // --- Flag + cup (procedural tournament pin flagstick has minY = 0 grounded origin) ---
   nodes.push(
@@ -1183,6 +1198,12 @@ let flagRotation: [number, number, number] = [0, 0, 0];
 let flagstickHandle: any = null;
 let sandPuffHandle: any = null;
 let sandPuffUntil = 0;
+/** The mounted hole's bunkers with the marks of this visit, and what flies out of its bunkers and ponds (none on `?look=original`). */
+let bunkerSand: BunkerSand | null = null;
+let sandThrow: SplashRuntime | null = null;
+let pondThrow: SplashRuntime | null = null;
+/** Where the shot in the air first touched sand; its track to the lie starts there. */
+let sandEntry: readonly [number, number] | null = null;
 let trailHandles: any[] = [];
 let readArrowHandles: any[] = [];
 let rangeRingHandles: any[] = [];
@@ -1252,6 +1273,32 @@ const ballPresenter = createSnapshotInterpolator<{ pos: [number, number, number]
   },
   snap: { distance: 8, position: (s) => s.pos }
 });
+function markSand(...marks: [SandMark, ...SandMark[]]): void {
+  if (bunkerSand) writeSand(bunkerSand, tryReq("bunkers-sand"), bunkerSand.mark(...marks));
+}
+
+/** A ball comes down in a bunker: a crater, and sand thrown on along its line. */
+function landInSand(pos: Vec3): void {
+  if (!bunkerSand) return;
+  const v = state.ball?.vel ?? [0, 0, 0], speed = Math.hypot(v[0], v[2]) || 1, first = sandEntry === null;
+  sandEntry ??= [pos[0], pos[2]];
+  sandThrow?.field.throwUp({ x: pos[0], y: bunkerSand.surfaceAt(pos[0], pos[2]), z: pos[2], strength: first ? 0.95 : 0.3, radius: first ? 0.3 : 0.14, pushX: (v[0] / speed) * 0.9, pushZ: (v[2] / speed) * 0.9, surface: false });
+  markSand(landingCrater(pos[0], pos[2], first));
+}
+
+/** The club goes in behind the ball and sends a fan of sand out along the shot. */
+function blastFromSand(pos: Vec3, yaw: number): void {
+  if (!bunkerSand) return;
+  sandThrow?.field.throwUp({ x: pos[0], y: bunkerSand.surfaceAt(pos[0], pos[2]), z: pos[2], strength: 1.25, radius: 0.26, pushX: Math.sin(yaw) * 2.6, pushZ: Math.cos(yaw) * 2.6, arc: 2.1, surface: false });
+  markSand(clubScoop(pos[0], pos[2], yaw));
+}
+
+/** A ball drops into a pond. Big enough to be read from the tee. */
+function landInPond(pos: Vec3): void {
+  const t = state.terrain, pond = state.hole.layout.water.find((w) => Math.hypot(pos[0] - w.center[0], pos[2] - w.center[1]) <= w.radius);
+  if (t && pond) pondThrow?.field.throwUp({ x: pos[0], y: pondGeometry(t, pond).surfaceY + 0.04, z: pos[2], strength: 2, radius: 0.4 });
+}
+
 const isCoarseViewport = (): boolean =>
   (window.matchMedia?.("(pointer: coarse)")?.matches ?? false) || (window.innerWidth > 0 && window.innerWidth <= 760);
 
@@ -2091,9 +2138,11 @@ function fireImpact(): void {
       trauma: qual === 0 ? 0.32 : 0.16,
       fovKickDeg: IMPACT_FOV_KICK_DEG
     });
-    triggerDustFlipbook(r.ballPos);
+    if (lie === "sand" && bunkerSand) blastFromSand(r.ballPos, commit.aimYaw);
+    else triggerDustFlipbook(r.ballPos);
   }
   shotLanded = false;
+  sandEntry = null;
   if (lookMode !== "original") {
     if (!commit.club.putter) linksBurst(state.courseId === "mareCourse" ? "links-lowg-dust" : "links-strike", r.ballPos);
     startTracer();
@@ -2154,14 +2203,19 @@ function onBallEvents(events: BallEvent[]): void {
       if (lookMode === "original") spawnTurfPuff(ev.pos, zone);
       else if (!shotLanded || zone === "sand") {
         linksBurst(landingVfxFor(state.courseId, zone), ev.pos);
-        if (zone === "sand" || zone === "fairway" || zone === "rough") triggerDustFlipbook(ev.pos);
+        if (zone === "sand") landInSand(ev.pos);
+        else if (zone === "fairway" || zone === "rough") triggerDustFlipbook(ev.pos);
       }
       shotLanded = true;
+    } else if (ev.kind === "rollout") {
+      // a slow ball drops into the sand without a bounce
+      if (ev.zone === "sand" && !shotLanded) landInSand(ev.pos);
     } else if (ev.kind === "holed") {
       onHoled();
     } else if (ev.kind === "water") {
       pushEvent("penalty", "water hazard — +1 stroke", "warning");
       triggerPondRipple(ev.pos[0], ev.pos[2], 0.9, 1.8);
+      landInPond(ev.pos);
       juiceFire("splash", { position: ev.pos });
       if (lookMode !== "original") linksBurst(landingVfxFor(state.courseId, "water"), ev.pos);
       void audio?.cue("splash");
@@ -2182,6 +2236,11 @@ function onBallRest(pos: Vec3, zone: LieKind): void {
   const r = state.round!;
   r.ballPos = [pos[0], pos[1], pos[2]];
   r.lie = zone;
+  if (zone === "sand") {
+    const dish = ballDish(pos[0], pos[2]);
+    if (sandEntry) markSand(ballFurrow(sandEntry, [pos[0], pos[2]]), dish);
+    else markSand(dish);
+  }
   if (state.mode === "rangelab") {
     scoreRangeShot(pos);
     reteeAfter(1400);
@@ -2397,7 +2456,11 @@ function startHole(idx: number): void {
       (auraApp as any)?.setScene(next);
       rewarmIdolModels();
     }
+  } else if (bunkerSand?.marked) {
+    bunkerSand.rake();
+    writeSand(bunkerSand, tryReq("bunkers-sand"));
   }
+  sandEntry = null;
   resolveHoleHandles();
   cam.t = 0;
   cam.zoom = 1;
@@ -2813,6 +2876,11 @@ function frame(realDt: number): void {
   simTime += dt;
   if (framesRendered === 1) diagLog("[links] first frame tick", realDt);
   const now = nowMs();
+  const mountedNodes = (auraApp as any)?.nodes;
+  if (mountedNodes) {
+    sandThrow?.frame(mountedNodes, dt);
+    pondThrow?.frame(mountedNodes, dt);
+  }
   if (sandPuffUntil > 0 && now >= sandPuffUntil) {
     sandPuffUntil = 0;
     sandPuffHandle?.setVisible?.(false);
@@ -3592,6 +3660,37 @@ function installQaHook(): void {
         out[n] = h ? { position: h.position ?? null, visible: h.visible ?? null } : null;
       }
       return out;
+    },
+    /** drop a ball into bunker or pond i of the current hole, 6 m from its middle (splash and crater captures) */
+    dropBall(into: "bunker" | "pond", i = 0) {
+      const t = state.terrain, r = state.round, spot = into === "pond" ? state.hole.layout.water[i] : state.hole.layout.bunkers[i];
+      if (!t || !r || !spot) return null;
+      skipFlyover();
+      broadcastCam = null;
+      const [x, z] = spot.center, dx = Math.sin(t.lineYaw), dz = Math.cos(t.lineYaw);
+      state.commit = { club: CLUBS[CLUB_ORDER[r.clubIdx]!]!, power: 0.6, accuracy: 0, spin: 0, aimYaw: t.lineYaw };
+      const env = { terrain: t, gravity: state.course.gravity, airDensity: state.course.airDensity, wind: state.wind, lie: "fairway" as LieKind, liePenalty: 1 };
+      state.ball = { ...launchBall(state.commit, env), pos: [x - dx * 6, t.height(x, z) + 10, z - dz * 6], vel: [dx * 8, -8, dz * 8] };
+      shotHits = { obstacles: [] };
+      shotLanded = false;
+      sandEntry = null;
+      ballStepAccum = 0;
+      ballPresenter.reset();
+      state.phase = "flight";
+      return { target: spot.center };
+    },
+    /** stage the next shot from the middle of bunker i; Space swings as usual */
+    stageInBunker(i = 0) {
+      const t = state.terrain, r = state.round, bunker = state.hole.layout.bunkers[i];
+      if (!t || !r || !bunker) return null;
+      skipFlyover();
+      const [x, z] = bunker.center;
+      r.strokes = Math.max(1, r.strokes);
+      r.ballPos = [x, t.height(x, z) + BALL_R, z];
+      r.prevPos = [...r.ballPos] as Vec3;
+      markSand(ballDish(x, z));
+      beginAddress();
+      return { lie: r.lie, club: CLUB_ORDER[r.clubIdx] };
     },
     /** park the camera above pond i of the current hole (C6 check); returns the hazard and drawn sizes */
     framePond(i: number) {
