@@ -23,6 +23,7 @@ import {
 } from "./gameplay/table";
 import { ballEulerFromBody } from "./gameplay/ball-visuals";
 import { CUE_BASE_ELEVATION, cueElevationFor, type CueClearanceTable } from "./gameplay/cue-clearance";
+import { createLampGate } from "./steady";
 import { strikeAudioMap, type StrikeAudioParams } from "./audio-map";
 
 /** ElevenLabs sample pack for this table; `{format}` is resolved by the sound engine's format probe. */
@@ -529,6 +530,7 @@ const viewAspect = (): number => (typeof window === "undefined" ? 16 / 9 : Math.
 const bankCamera = createBankCamera({ aimAngle: cueController.aimAngle, aspect: viewAspect() });
 let cameraMode = "aim";
 let lampHidden = false;
+const lampGate = createLampGate();
 let qaCameraFreeze = false;
 const cameraInputs: { -readonly [K in keyof CameraInputs]: CameraInputs[K] } = { aimAngle: 0, phase: "aim", focusX: 0, focusZ: 0, shotX: 0, shotZ: 0, aspect: 16 / 9 };
 function cameraPhase(): CameraPhase {
@@ -565,7 +567,7 @@ function syncCamera(dt: number): void {
   cameraMode = phase === "aim" ? (bankCamera.looking ? "look" : "aim") : phase;
   if (qaCameraFreeze) return;
   const pose = bankCamera.update(dt, cameraInputs);
-  setLampVisible(!bankCamera.lampOccluding);
+  setLampVisible(lampGate(bankCamera.lampOccluding, dt));
   app.camera?.setPose(pose);
 }
 

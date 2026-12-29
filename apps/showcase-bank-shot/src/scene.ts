@@ -25,6 +25,7 @@ import {
 } from "@aura3d/engine";
 import { assets } from "./aura-assets.route";
 import { BALL_RADIUS, PLAY_HALF_X, PLAY_HALF_Z, POCKET_CENTERS } from "./gameplay/table";
+import { createEasedLevel } from "./steady";
 import { ballMap, baizeMaps, brickMap, diffuserMap, floorBoardMap, leatherMap, reededGlassMap, rugMap, walnutMap } from "./art/textures";
 import { vintageMahoganyWainscotShaderSpec } from "./art/hallShaders";
 
@@ -584,6 +585,7 @@ export function buildBankScene(hdriUrl: string) {
   nodes.push(hallVsm.toJSON());
   const hallVsmController = hallVsm.createController();
 
+  const neonLevel = createEasedLevel();
   activeBankAtmosphere = {
     step(dt: number, timeSec: number, neonHandle: any, motesHandle: any, cameraPosition?: readonly [number, number, number]): void {
       if (cameraPosition) {
@@ -594,7 +596,7 @@ export function buildBankScene(hdriUrl: string) {
       const clampedDt = Math.min(dt, 0.05);
       if (neonHandle) {
         const flick = loungeNeon.handle.sampleFlicker(timeSec);
-        neonHandle.setEmissive?.(neonColor, flick.effectiveEmissive);
+        neonHandle.setEmissive?.(neonColor, neonLevel(flick.effectiveEmissive, clampedDt));
       }
       if (motesHandle) {
         chalkMotes.step(clampedDt);
