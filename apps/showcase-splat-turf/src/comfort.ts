@@ -4,7 +4,7 @@
  * sharp: the kart with the first metres of its trail, and the paint it throws, which flies at the kart's own speed and so
  * stands still on screen. Lamp posts, pennants and can islands fold away before the smear reaches them (scenery.ts).
  */
-import { MotionComfort, type ComfortHost, type ComfortStatus } from "../../../examples/shared/motion-comfort";
+import { MotionComfort, narrowShare, type ComfortHost, type ComfortStatus } from "../../../examples/shared/motion-comfort";
 
 /** Faster than the game ever runs (24 m/s): anything above is a restart or a hitch, not scrolling. */
 const MOST_SPEED = 40;
@@ -12,6 +12,14 @@ const MOST_SPEED = 40;
 const PAINT_SHARP_Z = 1.6;
 /** The pass blends out over the outer quarter of a subject, so a box is widened by this to stay sharp to its edge. */
 const RIM = 1.35;
+
+/** What stays sharp round the kart, metres: from the front of the roller (z -0.5) over the bumper (1.75) to the first trail. */
+const KART_SHARP = { z: 1.7, halfWidth: 1.35, halfHeight: 2.1, halfDepth: 3 };
+/**
+ * The same in a portrait frame, where the kart is over twice as large a share of the width: landed blobs and the trail that slid
+ * through the sharp area behind the bumper flashed there (portrait-film.test.ts). So on a phone it ends just behind the kart.
+ */
+const KART_SHARP_NARROW = { z: 0.8, halfWidth: 1.25, halfHeight: 1.35, halfDepth: 2.2 };
 
 export interface PaintBox { x: number; y: number; z: number; halfWidth: number; halfHeight: number; halfDepth: number }
 
@@ -45,7 +53,7 @@ export class TurfComfort {
   private readonly pass: MotionComfort;
   private readonly travel: [number, number, number] = [0, 0, 0];
   /** From the front of the roller (z -0.5) over the bumper (1.75) to the first metre of trail behind it. */
-  private readonly kart = { x: 0, y: 0.45, z: 1.7, halfWidth: 1.35, halfHeight: 2.1, halfDepth: 3 };
+  private readonly kart = { x: 0, y: 0.45, ...KART_SHARP };
   private readonly paint: PaintBox = { x: 0, y: 0, z: 0, halfWidth: 0, halfHeight: 0, halfDepth: 1 };
   private readonly subjects = [this.kart, this.paint] as const;
   private roadZ = Number.NaN;
@@ -63,6 +71,8 @@ export class TurfComfort {
     if (dt > 1e-4) this.travel[2] = Number.isNaN(this.roadZ) ? 0 : -Math.min(MOST_SPEED, Math.max(0, (roadZ - this.roadZ) / dt));
     this.roadZ = roadZ;
     this.kart.x = lane;
+    const narrow = narrowShare([aspect, 1]);
+    for (const key of ["z", "halfWidth", "halfHeight", "halfDepth"] as const) this.kart[key] = KART_SHARP[key] + (KART_SHARP_NARROW[key] - KART_SHARP[key]) * narrow;
     this.follow(dt, thrown);
     this.pass.update(dt, aspect, this.subjects, this.travel);
   }
