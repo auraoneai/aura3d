@@ -14,6 +14,7 @@ import {
   SPARK_CARD_FRAGMENT_WGSL, SPARK_CARD_VERTEX_WGSL, TOWN_FACADE_FRAGMENT_WGSL, TOWN_FACADE_VERTEX_WGSL
 } from "./shaders-wgsl";
 import { POINT_QUAD_SHADERS } from "./point-quads";
+import { puffSpec } from "../shared/ground-fx";
 import { createFlipbookAtlas, type FlipbookAtlasSpec } from "@aura3d/engine/game";
 
 export const FLANGE_SPARKS_ATLAS: FlipbookAtlasSpec = createFlipbookAtlas("sparks", [255, 208, 118]);
@@ -169,7 +170,8 @@ export const allProgramSpecs = (): readonly { readonly name: string; readonly sp
   { name: "flange-sparks", spec: flangeSparkSpec() },
   { name: "town-facade", spec: townFacadeSpec([0.96, 0.89, 0.84], 1.8, 0.45) },
   { name: "lamp-halo", spec: lampHaloSpec(0.95) },
-  { name: "harbor-mist", spec: harborMistSpec(0.45) }
+  { name: "harbor-mist", spec: harborMistSpec(0.45) },
+  { name: "ground-puff", spec: puffSpec([0.8, 0.84, 0.9]) }
 ];
 
 /**

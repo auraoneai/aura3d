@@ -12,6 +12,8 @@ import { createFlipbookAtlas, createImpactRig } from "@aura3d/engine/game";
 import { labCameraOptions, readLabFlags } from "../shared/lab-flags";
 import { SALTWIND_LOOK, SALTWIND_PALETTE, directionFromAngles, lookModeFrom, type SaltwindLookRow } from "./art/look";
 import { SPRAY_POINTS, sprayAmount, sprayWind } from "./art/spray";
+import { Roadside, type WaveSite } from "./roadside";
+import { pageGroundFxTier } from "../shared/ground-fx";
 import { ROTOR_BLADES, landmarkPlacements, rotorAngle, type LandmarkKind, type LandmarkPlacement } from "./art/landmarks";
 import {
   PROCEDURAL_TRAFFIC_KEYS,
@@ -387,6 +389,26 @@ function flank(level: Level, look: Look, sign: -1 | 1, kind: "sea" | "cliff" | "
     }
   }
   return { positions, normals: gridNormals(positions, rows, cols), uvs, indices: gridIndices(rows, cols, () => true) };
+}
+
+/** Rocks on the sea side that waves burst against: the sea stacks, the lighthouse rock, and the foot of the cliff every ~120 m. */
+export function waveSites(level: Level, look: Look): WaveSite[] {
+  if (look.style !== "coast" || !look.row) return [];
+  const site = (s: number, l: number, radius: number, height: number, cliff: boolean): WaveSite => {
+    const [x, , z] = roadPoint(level, s, l, 0), road = roadPoint(level, s, 0, 0), d = Math.hypot(road[0] - x, road[2] - z) || 1;
+    return { s, x, z, radius, height, inland: [(road[0] - x) / d, (road[2] - z) / d], cliff };
+  };
+  const out = landmarkPlacements("sea-stack", level.length, level.width, look.seaSide, level.seed).map((p, i) => site(p.s, p.l, p.size[0] * 0.6, 15 + ((i * 7) % 4) * 2, false));
+  out.push(site(Math.min(level.length - 260, 2520), look.seaSide * (level.width + 95), 20, 19, false));
+  for (let s = 95, i = 0; s < level.length; s += 105 + ((i * 53) % 40), i++) {
+    // On the suction banks the road's own edge hides the foot of the cliff.
+    if (Math.abs(roadProfile(level, s).bank) > 0.2) continue;
+    let d = 2;
+    while (d < 60 && flankY(level, look, look.seaSide, "sea", level.seed, s, d) > 0) d += 0.5;
+    // Seen from the road only above the guardrail, so these climb a little past it.
+    out.push(site(s, look.seaSide * (level.width + d), 5 + (i % 3), roadProfile(level, s).y + 2 + ((i * 5) % 4), true));
+  }
+  return out;
 }
 
 /* ------------------------------------------------------------------ guardrails, towers */
@@ -2088,6 +2110,8 @@ export function buildWorld(
       const blob = row ? node("car-blob") : null;
       const tireTrailsNode = node("car-tire-trails");
       tireTrailsNode.setVisible(false);
+      // Sand drifts, ruts, thrown sand and wave bursts (roadside.ts): built on the first frame, on the coast and canyon routes.
+      let roadside: Roadside | null | undefined;
       let lastTireTrailRev = -1;
       const syncTireTrailsNode = (): void => {
         const buf = tireTrails.handle.geometryBuffers();
@@ -2260,6 +2284,7 @@ export function buildWorld(
           if (tireTrailR) { tireTrailR.stop({ immediate: true }); tireTrailR = null; }
           tireTrails.handle.clear();
           syncTireTrailsNode();
+          roadside?.reset();
           signGate = 0;
           lastCellsMask = -1;
           gateSigns.forEach((sign, k) => sign.setVisible(k === 0));
@@ -2280,6 +2305,7 @@ export function buildWorld(
           if (row && surfAmount(look) > 0) node("flank-sea").setUniform?.("surfSpeed", surfSpeedFor(on));
           if (sprayNode && row) { sprayNode.setUniform?.("spAmount", sprayAmount(row.spray, { reducedMotion: on })); sprayNode.setUniform?.("spWind", sprayWind(row.spray, on)); }
           if (gullsNode) gullsNode.setUniform?.("flapSpeed", on ? 1.4 : 5.4);
+          if (roadside) roadside.reducedMotion = on;
         },
         probeBatchedDraws() {
           const draws = (): number => { app.step(0); return app.diagnostics().drawCalls ?? 0; };
@@ -2418,6 +2444,13 @@ export function buildWorld(
             sprayNode.setUniform?.("spAlong", [ax / al, 0, az / al]);
             sprayNode.setUniform?.("spAcross", [right[0] - o[0], right[1] - o[1], right[2] - o[2]]);
           }
+          if (roadside === undefined) {
+            const tier = row && look.style !== "skyway" && enabled("roadside") && typeof app.nodes.add === "function" ? pageGroundFxTier((app.diagnostics() as { backend?: string } | undefined)?.backend) : "off";
+            const k = 1.25;
+            roadside = tier === "off" ? null : new Roadside(app.nodes, level, tier, { sand: [look.sand[0] * k, look.sand[1] * k, look.sand[2] * k], sites: waveSites(level, look) });
+            if (roadside) roadside.reducedMotion = reducedMotionOn;
+          }
+          roadside?.update(run, time);
           if (gullsNode) {
             writeGullFlock(run.s, time * (reducedMotionOn ? 0.25 : 1));
             gullsNode.updateAttribute?.("position", { array: gullFlockPos, skipBoundsRefresh: true });

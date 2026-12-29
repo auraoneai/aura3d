@@ -173,6 +173,8 @@ import { cheerHop, earthYaw } from "../art/ambient";
 import { boardTexture } from "./boardTexture";
 import { getActiveDiamondLiving } from "./livingDiamond";
 import { DiamondV64Runtime, snapDiamondVsm } from "./diamondV64";
+import { InfieldDirt } from "./infieldDirt";
+import { pageGroundFxTier } from "../../../examples/shared/ground-fx";
 import { isDiamondVfxKind, juiceFxKind, landingFxKind, registerDiamondVfx, type DiamondVfxKind } from "../art/vfx";
 import { CameraDirector, halfInningShot, homeRunShot, introShot, walkupShot, type Shot } from "../art/cameraDirector";
 import { diamondCrops } from "../art/qaCrops";
@@ -926,6 +928,41 @@ function boot(): void {
       /* fx best-effort */
     }
   }
+  /** Infield dirt that reacts to the ball and the players (infieldDirt.ts), rebuilt for each park; GU47 look only. */
+  const dirt = new InfieldDirt(app as any);
+  let dirtHalf: string | null = null;
+  let dirtGame = -1;
+  function mountDirt(): void {
+    try {
+      const { turf } = PARK_LOOKS[G.park];
+      const tier = pageGroundFxTier((app as any).diagnostics?.()?.backend);
+      const low = sceneCtx.tier === "low" && tier !== "off" ? "minimal" : tier;
+      dirt.mount({ clay: turf.clay, chalk: turf.chalk, night: park().night, gravity: park().gravity }, gu47Fx ? low : "off", reducedMotion);
+    } catch (err) {
+      console.warn("[diamond] infield dirt unavailable", err);
+    }
+  }
+  /** Reads this frame's drawn positions; the sim never sees the dirt. */
+  function updateDirt(dt: number): void {
+    if (!dirt.mounted) return;
+    if (G.half !== dirtHalf || G.gameNo !== dirtGame) {
+      if (dirtHalf !== null) dirt.rake();
+      dirtHalf = G.half;
+      dirtGame = G.gameNo;
+    }
+    for (const id in athleteState) {
+      const { pos } = athleteState[id]!;
+      dirt.player(id, pos[0], pos[2], kitVisible.get(id) !== false, dt);
+    }
+    const st = athleteState["batter"], mats = actorBoneMats.batter;
+    const ankle = (bone: BaseballBoneName): Vec3 | null => {
+      const m = mats?.[bone];
+      return m && st ? worldFromActor([m[12]!, m[13]!, m[14]!], st.pos, st.yaw) : null;
+    };
+    const left = ankle("LeftFoot"), right = ankle("RightFoot");
+    dirt.batter(left && right && kitVisible.get("batter") !== false ? [left, right] : null, st?.yaw ?? 0, dt);
+    dirt.update(dt);
+  }
   let warmingWalkup = false;
   let warmPose: 0 | 1 | null = null;
   const walkupCameras = walkupShot().keys;
@@ -1669,6 +1706,7 @@ function boot(): void {
         appReady = false;
         void Promise.resolve((app as any).ready?.())
           .then(async () => {
+            mountDirt();
             warmResult = await warmPrograms(app as any, { environmentTimeoutMs: 4500, textureTimeoutMs: 5500, maxFrames: 8 });
             await warmContactVariants();
           })
@@ -3004,6 +3042,7 @@ function boot(): void {
       if (ball.pos[1] <= floorY + 0.005 && !ball.crossedFence) {
         burstVfx(landingFxKind(G.park, ball.landTheta, FOUL_DEG), [ball.pos[0], floorY + 0.005, ball.pos[2]]);
         triggerFlipbookBurst("dust", [ball.pos[0], floorY + 0.095, ball.pos[2]], 0.38);
+        dirt.landing(ball.pos[0], ball.pos[2], ball.vel[0], ball.vel[1], ball.vel[2]);
       }
       ball.dead = true;
       classifyBatted(ball);
@@ -3529,6 +3568,7 @@ function boot(): void {
       const boxPos: Vec3 = [-0.76 + G.batterAimX, 0.08, 0.34 + G.batterAimZ];
       burstVfx("diamond-chalk-puff", boxPos);
       triggerFlipbookBurst("dust", boxPos, 0.28);
+      dirt.swing(boxPos[0], boxPos[2], BATTER_YAW);
     }
     return true;
   }
@@ -4460,6 +4500,7 @@ function boot(): void {
     // now; settle the HDRI, the Idol texture upgrades and their program variants before the sim ticks or the loading screen
     // hides, so the first pitch never lands on a frozen clear-colour frame while programs compile.
     loading.set(0.95, "warming");
+    mountDirt();
     warmResult = await warmPrograms(app as any, { environmentTimeoutMs: 4500, textureTimeoutMs: 5500, maxFrames: 8 });
     await warmContactVariants();
     loading.done("ready");
@@ -4662,6 +4703,7 @@ function boot(): void {
       { crowd: H.livingCrowd, flock: H.livingFlock },
       Boolean(sceneCtx.reducedMotion)
     );
+    updateDirt(dt);
     updateCamera(dt);
     // HUD timers run on wall-clock seconds (capped at 1 s for a stalled tab), not on the clamped sim frame.
     updateHud(clamp(rawDt, 0, 1));

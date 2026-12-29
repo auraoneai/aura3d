@@ -86,6 +86,8 @@ import { FLANGE_SPARKS_ATLAS, catenarySpec, cloudSpec, flangeSparkSpec, harborMi
 import { portableCloudMaterial } from "./portable";
 import { readPortableFlag } from "../shared/portable-flag";
 import { MeshData, boxAt, cylinderX, roofDome, gableRoof, groundDisc, makeTownTextures, stoneArch, wallBox, type TownTextures } from "./townkit";
+import { SnowPlough, type SnowLoad } from "./snowPlough";
+import { pageGroundFxTier } from "../shared/ground-fx";
 import { ShotDirector, type ShotKind } from "./shots";
 import { lamplightCrops, type QaCrop, type QaCameraPose } from "./qaCrops";
 import { sampleRoute, type SimData, type SimState, type Temperament } from "./sim";
@@ -507,6 +509,8 @@ interface CachedRouteTrack {
   readonly mastArmAt: { position: V3; rotation: V3 }[];
   readonly catenary: ReturnType<typeof dyn>;
 }
+/** Roof edges, trees and the arch of the snow town that shed their snow as the tram passes (snowPlough.ts); every look lays the town out the same. */
+const snowLoadCache = new WeakMap<SimData["route"], readonly SnowLoad[]>();
 const routeTrackCache = new WeakMap<SimData["route"], CachedRouteTrack>();
 
 function getCachedRouteTrack(data: SimData): CachedRouteTrack {
@@ -636,6 +640,8 @@ function buildScene(data: SimData, look: SceneLook, tex: TownTextures | null, in
   const harborMistAt: { position: V3; scale: V3 }[] = [];
   const signalAt: Inst[] = [], signalHeadAt: Inst[] = [], signalColors: string[] = [], festoonAt: Inst[] = [];
   const townBatch = createStaticTownBatcher();
+  const snowLoads: SnowLoad[] = [];
+  snowLoadCache.set(data.route, snowLoads);
   /* grounding sweep: every Idol set piece sits on the lowest ground under its footprint, sunk IDOL_SINK (grounding.ts) */
   const ground = (x: number, z: number, hx: number, hz: number, yaw: number): number => groundedBase(data, x, z, hx, hz, yaw);
   const houseIdol = createHouseInstancer(ground), folkIdol = createFolkInstancer();
@@ -719,6 +725,10 @@ function buildScene(data: SimData, look: SceneLook, tex: TownTextures | null, in
         const rise = 3 + rand() * 1.8;
         wallBox(facadeMesh[ti]!, bx, top, bz, w, h, d, yawB, { gables: true, uOffset: rand() }, rise);
         gableRoof(roofOf(i, ri), bx, top + h, bz, w, d, rise, yawB);
+        if (i === SNOW_TOWN && innerLat < 30) {
+          const eave = side * (innerLat - 0.7), [ex, ez] = at(eave, mid);
+          snowLoads.push({ along: mid, lateral: eave, x: ex, y: top + h, z: ez, width: w });
+        }
         if (rand() < 0.5) { const [cxm, czm] = at(lat - side * d * 0.2, mid + w * 0.25); wallBox(stoneMesh, cxm, top + h + rise * 0.3, czm, 1.2, rise + 2.4, 1.2, yawB, { uTile: 3, vTile: 3 }); }
       }
     };
@@ -755,7 +765,12 @@ function buildScene(data: SimData, look: SceneLook, tex: TownTextures | null, in
     {
       const trackY = sampleRoute(data.route, i, 52).y;
       const [ax, az] = at(0, 52);
-      stoneArch(stoneMesh, ax, top, az, yaw, 4.8, 2.0, 3.4, Math.max(5, trackY - top + 5));
+      const archPillar = Math.max(5, trackY - top + 5);
+      stoneArch(stoneMesh, ax, top, az, yaw, 4.8, 2.0, 3.4, archPillar);
+      if (i === SNOW_TOWN) for (const lateral of [-4.4, 4.4]) {
+        const [lx, lz] = at(lateral, 50.2);
+        snowLoads.push({ along: 50.2, lateral, x: lx, y: top + archPillar + 5, z: lz, width: 2.6 });
+      }
     }
     for (let k = 0; k < 11; k++) {
       const along = -50 + k * 9.6 + rand() * 2, side = k % 2 ? 1 : -1;
@@ -826,6 +841,7 @@ function buildScene(data: SimData, look: SceneLook, tex: TownTextures | null, in
         const [tx, tz] = at(lateral, along);
         const sc = 0.8 + rand() * 0.7;
         trunkAt.push({ position: [tx, top + 1.6 * sc, tz], scale: sc });
+        if (i === SNOW_TOWN && Math.abs(lateral) < 28) snowLoads.push({ along, lateral, x: tx, y: top + 6.4 * sc, z: tz, width: 3 * sc });
         if (rand() < 0.5) { canopyAt.push({ position: [tx, top + 5.0 * sc, tz], scale: sc }); canopyColors.push(mixHex("#4f9a46", town.color, 0.18 + rand() * 0.2)); }
         else { pineAt.push({ position: [tx, top + 4.9 * sc, tz], scale: sc }); pineColors.push(mixHex("#2f6e4a", town.color, 0.1 + rand() * 0.15)); }
         break;
@@ -1159,8 +1175,10 @@ function bindRuntime(
   /** With sprite quads, the point arrays written below land on the four corners of each quad (unchanged arrays are not rewritten). */
   const spriteHandle = (h: Handle) => SPRITE_QUADS ? skipUnchangedUpdates(quadUpdater(h, { position: 3, size: 1, fade: 1 })) : h;
   let sky = node("sky"), clouds = node("cloud-sea"), weather = spriteHandle(node("weather")), motes = spriteHandle(node("motes")), rain = node("rain");
+  let plough: SnowPlough | null | undefined;
   const rebindSceneHandles = (): void => {
     handles.clear();
+    plough?.rebind();
     walkerClips.fill(null);
     sky = node("sky");
     clouds = node("cloud-sea");
@@ -1258,6 +1276,12 @@ function bindRuntime(
     const body = node("tram-body");
     body.setPosition(here.x, here.y + 0.2 + bob, here.z);
     body.setRotation(euler[0], euler[1], euler[2]);
+    /* the snow town: ploughed track, bow wave, falling roof snow (band look only); the tier is known once the renderer is up */
+    if (plough === undefined && shownBand !== null && dt > 0) {
+      const tier = FX.has("noplough") ? "off" : pageGroundFxTier((app.diagnostics?.() as { backend?: string } | undefined)?.backend);
+      plough = tier === "off" || typeof app.nodes.add !== "function" ? null : new SnowPlough(app.nodes, data, SNOW_TOWN, tier, snowLoadCache.get(data.route) ?? []);
+    }
+    if (shownBand !== null) plough?.update({ leg: sim.leg, distance: sim.distance, speed: sim.speed, dt, reducedMotion: rm }, shownBand);
     if (idolReady("llTram")) {
       wheelSpin = advanceWheelSpin(wheelSpin, sim.speed, dt);
       const wheels = tramWheelTransforms(rot, [here.x, here.y + 0.2 + bob, here.z], wheelSpin);
