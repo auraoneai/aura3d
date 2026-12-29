@@ -28,6 +28,7 @@ final class RunnerController: UIViewController, WKNavigationDelegate, WKScriptMe
   private var memory: [String: Any]? // the last report from memory.js, kept when iOS ends the page
   private var memoryCurve: [[Any]] = []
   private var results: [[String: Any]] = []
+  private var proxies: [String: (server: BuildProxy, port: UInt16)] = [:]
   private let started = ISO8601DateFormatter().string(from: Date())
 
   override var prefersStatusBarHidden: Bool { true }
@@ -51,6 +52,19 @@ final class RunnerController: UIViewController, WKNavigationDelegate, WKScriptMe
     postDarwin("done")
   }
 
+  /// A Pages build address with /aura3d/ in it is served through BuildProxy; every other address is opened as it is.
+  private func address(_ text: String) async -> URL? {
+    guard var parts = URLComponents(string: text), let host = parts.host, host.hasSuffix(".pages.dev"), parts.path.hasPrefix("/aura3d/") else { return URL(string: text) }
+    if proxies[host] == nil, let server = try? BuildProxy(upstream: "https://" + host), let port = await server.start() { proxies[host] = (server, port) }
+    guard let port = proxies[host]?.port else { return nil }
+    parts.scheme = "http"
+    parts.host = "127.0.0.1"
+    parts.port = Int(port)
+    return parts.url
+  }
+
+  private var thermal: String { ["nominal", "fair", "serious", "critical"][min(ProcessInfo.processInfo.thermalState.rawValue, 3)] }
+
   private func visit(_ page: Page, probe: String) async -> [String: Any] {
     failure = nil
     memory = nil
@@ -70,8 +84,8 @@ final class RunnerController: UIViewController, WKNavigationDelegate, WKScriptMe
     view.addSubview(web)
     defer { web.stopLoading(); web.removeFromSuperview() }
 
-    var out: [String: Any] = ["id": page.id, "url": page.url, "ready": false]
-    web.load(URLRequest(url: URL(string: page.url)!))
+    var out: [String: Any] = ["id": page.id, "url": page.url, "ready": false, "thermalAtStart": thermal]
+    if let url = await address(page.url) { web.load(URLRequest(url: url)) } else { failure = "the build proxy did not start" }
     let deadline = Date().addingTimeInterval(60)
     while Date() < deadline, failure == nil {
       if let ms = await js(web, "return window.__a3dProbe ? window.__a3dProbe.state().readyMs : null") as? Double { out["readySeconds"] = ms / 1000; break }
@@ -80,6 +94,7 @@ final class RunnerController: UIViewController, WKNavigationDelegate, WKScriptMe
     out["ready"] = await js(web, "return document.body.dataset.aura3dReady === 'true'") as? Bool ?? false
     await sleep(3)
     out["fps"] = await js(web, "return await window.__a3dProbe.fps(8000)") ?? NSNull()
+    out["thermalAfterMeasuring"] = thermal
     _ = await js(web, "await window.__a3dProbe.gpu(); return true")
 
     RunnerController.nextRequested = false
@@ -90,7 +105,7 @@ final class RunnerController: UIViewController, WKNavigationDelegate, WKScriptMe
 
     out["state"] = await js(web, "return window.__a3dProbe.state()") ?? NSNull()
     out["tapReachedPage"] = await js(web, "return window.__a3dProbe.state().taps.some((t) => t.trusted)") as? Bool ?? false
-    out["thermalStatus"] = ["nominal", "fair", "serious", "critical"][min(ProcessInfo.processInfo.thermalState.rawValue, 3)]
+    out["thermalStatus"] = thermal
     if let failure { out["failure"] = failure }
     if let memory { out["memory"] = memory; out["memoryCurve"] = memoryCurve }
     config.userContentController.removeAllScriptMessageHandlers()

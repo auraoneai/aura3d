@@ -115,12 +115,18 @@ var head = regexp.MustCompile("(?i)<head[^>]*>")
 
 func (p *proxy) forward(w http.ResponseWriter, r *http.Request) {
 	host := r.Host
+	// Cloudflare Pages serves a build at "/", but the site's scripts ask for /aura3d/..., as in production.
+	pages := strings.HasSuffix(host, ".pages.dev") && strings.HasPrefix(r.URL.Path, "/aura3d/")
 	document := r.Header.Get("Sec-Fetch-Dest") == "document"
 	(&httputil.ReverseProxy{
 		Transport: upstream,
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.SetURL(&url.URL{Scheme: "https", Host: host})
 			pr.Out.Host = host
+			if pages {
+				pr.Out.URL.Path = strings.TrimPrefix(pr.Out.URL.Path, "/aura3d")
+				pr.Out.URL.RawPath = strings.TrimPrefix(pr.Out.URL.RawPath, "/aura3d")
+			}
 			if document {
 				pr.Out.Header.Del("Accept-Encoding") // so the HTML arrives readable
 			}

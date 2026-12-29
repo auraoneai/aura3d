@@ -12,11 +12,12 @@ targets:
   A3DDevices:
     type: application
     platform: iOS
-    sources: [App.swift, { path: ../probe.js, buildPhase: resources }, { path: ../memory.js, buildPhase: resources }]
+    sources: [App.swift, BuildProxy.swift, { path: ../probe.js, buildPhase: resources }, { path: ../memory.js, buildPhase: resources }]
     info:
       path: build/App-Info.plist
       properties:
         UILaunchScreen: {}
+        NSAppTransportSecurity: { NSAllowsArbitraryLoads: true }
         UIFileSharingEnabled: true
         UIRequiresFullScreen: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]

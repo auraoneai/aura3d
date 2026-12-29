@@ -29,6 +29,12 @@ node tools/real-gpu/devices/run.mjs --platform ios --binary tools/real-gpu/devic
 - WKWebView allows 60 frames a second by default, so 60 is the ceiling there.
 - Neither Google service has an iPad (checked 2026-12-28). An iPad Simulator run is labelled "simulated" and says nothing about iPad speed.
 
+## Old build against new build
+
+An address like `https://<build>.aura3d.pages.dev/aura3d/apps/<game>/?autoplay=1` is served through a proxy on the phone (`ios/BuildProxy.swift`, `android/proxy.go`) at the
+production path; opened directly, a Pages build never gets ready. List both builds in one `--extra` file, alternate the order (old, new, new, old) and end both addresses with
+`#a3d-no-webgpu` to compare on WebGL2: a phone slows down as it warms up, and iOS sometimes refuses WebGPU and falls back. `thermalAtStart` and `thermalStatus` are recorded per page.
+
 ## Memory on iOS
 
 iOS ends a page that uses more than about 2 GB, without a breakdown. End an address with `#a3d-memory` and `memory.js` counts the page's big allocations by kind, file and

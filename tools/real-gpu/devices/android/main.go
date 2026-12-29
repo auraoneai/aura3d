@@ -26,20 +26,21 @@ const (
 type page struct{ ID, URL string }
 
 type result struct {
-	ID          string          `json:"id"`
-	URL         string          `json:"url"`
-	Ready       bool            `json:"ready"`
-	ReadySec    *float64        `json:"readySeconds"`
-	FPS         json.RawMessage `json:"fps"`
-	State       json.RawMessage `json:"state"`
-	Tapped      bool            `json:"tapReachedPage"`
-	Requests    []string        `json:"failedRequests"`
-	Thermal     string          `json:"thermalStatus"`
-	BatteryTemp string          `json:"batteryTempC"`
-	Failure     string          `json:"failure,omitempty"`
-	Shots       []string        `json:"screenshots"`
-	PeakMB      map[string]int  `json:"peakMemoryMB,omitempty"`
-	System      []string        `json:"systemLog"`
+	ID           string          `json:"id"`
+	URL          string          `json:"url"`
+	Ready        bool            `json:"ready"`
+	ReadySec     *float64        `json:"readySeconds"`
+	FPS          json.RawMessage `json:"fps"`
+	State        json.RawMessage `json:"state"`
+	Tapped       bool            `json:"tapReachedPage"`
+	Requests     []string        `json:"failedRequests"`
+	Thermal      string          `json:"thermalStatus"`
+	ThermalStart string          `json:"thermalAtStart"`
+	BatteryTemp  string          `json:"batteryTempC"`
+	Failure      string          `json:"failure,omitempty"`
+	Shots        []string        `json:"screenshots"`
+	PeakMB       map[string]int  `json:"peakMemoryMB,omitempty"`
+	System       []string        `json:"systemLog"`
 }
 
 func sh(command string) string {
@@ -150,6 +151,7 @@ func visit(p page, proxy *proxy, out string, plain bool) *result {
 	defer func() {
 		r.System = strings.Split(sh("logcat -d -b main,system,crash -T '"+since+"' | grep -E 'chrome.*has died|Fatal signal|lowmemorykiller.*chrome|OutOfMemory|out of memory' | cut -c1-240 | tail -8; true"), "\n")
 	}()
+	r.ThermalStart = after(sh("dumpsys thermalservice"), "Thermal Status:")
 	proxy.reset()
 	sh("am start -W -a android.intent.action.VIEW --es com.android.browser.application_id a3d -d '" + p.URL + "' " + chrome)
 
