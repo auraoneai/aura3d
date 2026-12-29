@@ -35,7 +35,8 @@ import {
   createMeadowInteractiveGrass,
   syncBotanicalTreeDaylight
 } from "./art/wave3Meadow";
-import { SEA_LEVEL, STREAM_POINTS, blobOcclusion, buildTerrain, lehmer, pathZ, streamInfo, terrainHeight } from "./terrain";
+import { SEA_LEVEL, STREAM_POINTS, blobOcclusion, buildTerrain, lehmer, pathZ, streamInfo, streamRibbon, terrainHeight } from "./terrain";
+import { PRINTS_ID, addStreamStones, createWaterTrail } from "./waterTrail";
 import { createValleyV64Enhancements } from "./valleyV64";
 import { labCameraOptions, readLabFlags } from "../shared/lab-flags";
 
@@ -674,26 +675,21 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
   /* ---- the stream: a ribbon of water laid in the carved bed ---- */
   {
     const pos: number[] = [], uv: number[] = [], idx: number[] = [];
-    let run = 0;
-    const samples: { x: number; z: number; dx: number; dz: number; run: number }[] = [];
-    for (let i = 0; i < STREAM_POINTS.length - 1; i++) {
-      const [ax, az] = STREAM_POINTS[i]!, [bx, bz] = STREAM_POINTS[i + 1]!;
-      const len = Math.hypot(bx - ax, bz - az), n = Math.max(2, Math.round(len / 0.9));
-      for (let k = 0; k < n; k++) samples.push({ x: ax + ((bx - ax) * k) / n, z: az + ((bz - az) * k) / n, dx: (bx - ax) / len, dz: (bz - az) / len, run: run + (len * k) / n });
-      run += len;
-    }
-    const last = STREAM_POINTS[STREAM_POINTS.length - 1]!;
-    const prev = samples[samples.length - 1]!;
-    samples.push({ x: last[0], z: last[1], dx: prev.dx, dz: prev.dz, run });
-    samples.forEach((s, i) => {
-      const halfW = 1.3 + 0.35 * Math.sin(s.run * 0.27);
-      const y = terrainHeight(s.x, s.z) + 0.3;
-      const nx = -s.dz * halfW, nz = s.dx * halfW;
-      pos.push(s.x - nx, y, s.z - nz, s.x + nx, y, s.z + nz);
+    streamRibbon().forEach((s, i) => {
+      const nx = -s.dz * s.halfWidth, nz = s.dx * s.halfWidth;
+      pos.push(s.x - nx, s.y, s.z - nz, s.x + nx, s.y, s.z + nz);
       uv.push(0, s.run, 1, s.run);
       if (i > 0) { const b = (i - 1) * 2; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
     });
     builder.add(geometry.custom(geometry.dynamic({ positions: f32(pos), normals: f32(pos.map((_, i) => (i % 3 === 1 ? 1 : 0))), uvs: f32(uv), indices: new Uint32Array(idx) }), { name: "stream", material: material.custom(streamSpec()) }).runtime({ id: lit("stream") }));
+  }
+
+  /* ---- white water at the stream's stones, splashes and footprints ---- */
+  const trail = original ? null : createWaterTrail(terrain, material.custom(paintSpec(phase4)), { low: options.quality === "low", reducedMotion: options.reducedMotion?.() === true });
+  if (trail) {
+    addStreamStones(sc.props);
+    lit(PRINTS_ID);
+    for (const trailNode of trail.nodes) builder.add(trailNode);
   }
 
   /* ---- merged scenery ---- */
@@ -942,7 +938,7 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
         thread.setUniform?.("threadTip", [kitePos.x, kitePos.y - 0.1, kitePos.z]);
         thread.setUniform?.("threadSag", sag);
       };
-      const allUniformNodes = ["foliage", "sea", "sky", "props", "motes", "stream", "terrain"];
+      const allUniformNodes = ["foliage", "sea", "sky", "props", "motes", "stream", "terrain", ...(trail ? [PRINTS_ID] : [])];
       // WW47-L1: one daylight state for every painted program, eased over 6 s between story keys
       const daylight = createDaylightDriver({ original });
       daylight.snap(options.daylightKey ?? 0);
@@ -957,6 +953,7 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
       let seqComplete = false;
       let vfxFound = 0, vfxComplete = false, vfxHop = "idle", vfxTime = -1, vfxLantern = 1, sailAngle = 0;
       let feelFound = 0, feelComplete = false;
+      let trailHop: WindState["hop"]["phase"] = "idle";
       let shownDaylight: DaylightFrame | null = null;
       // phase 3: dusk-ness of the shown light (post table and storybook framing), and the eased framing amount
       let shownDusk = isDuskKey(options.daylightKey ?? 0);
@@ -1039,6 +1036,7 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
             node("bell-ripple-ground").setVisible(false);
           }
           interactiveGrass?.reset();
+          trail?.reset();
           sequencer.skip(); seqComplete = false;
           vfxFound = 0; vfxComplete = false; vfxHop = "idle"; vfxTime = -1;
           feelFound = 0; feelComplete = false; bellRingAt = -1; wasBellComplete = false;
@@ -1097,6 +1095,7 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
             // a foot plants: a few grass specks at the heel (same footfall cell as the footstep sound)
             const cell = footstepCell(state.stride);
             if (vfx && heroAnim && !original && state.moved && state.hop.phase === "idle" && cell !== footCell && footCell >= 0) vfx.footfall([x, y + 0.05, z], streamInfo(x, z).dist < 1.6 || y < SEA_LEVEL + 0.15);
+            if (trail && state.moved && state.hop.phase === "idle" && cell !== footCell && footCell >= 0) trail.step(x, z, targetYaw);
             footCell = cell;
             if (!original) node("traveller-fill").setPosition(x, y + hop + TRAVELLER_FILL.up, z + TRAVELLER_FILL.toward);
           }
@@ -1161,6 +1160,13 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
             feelComplete = state.complete;
           }
           const impact = !original ? impactRig.step(Math.max(0, Math.min(0.25, dt))) : null;
+          if (trail) {
+            if (state.hop.phase === "landing" && trailHop !== "landing") trail.land(x, z);
+            trailHop = state.hop.phase;
+            node(PRINTS_ID).setUniform?.("playerPos", [x, y, z]);
+            node(PRINTS_ID).setUniform?.("heroShadowAmt", heroShadow);
+            trail.frame(app.nodes, x, z, Math.max(0, Math.min(0.1, dt)));
+          }
           if (vfx) {
             if (state.found.length > vfxFound) { const l = LETTERS[state.found[state.found.length - 1]!]; if (l) vfx.letterFound([l.x, terrainHeight(l.x, l.z) + 1.3, l.z]); }
             if (state.complete && !vfxComplete) vfx.bellRing([sc.bellHang.x, sc.bellHang.y - 0.4, sc.bellHang.z]);

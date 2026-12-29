@@ -75,6 +75,26 @@ export function terrainHeight(x: number, z: number): number {
   return h;
 }
 
+export interface StreamSample { readonly x: number; readonly z: number; readonly dx: number; readonly dz: number; readonly run: number; readonly y: number; readonly halfWidth: number }
+
+/** Centre line of the drawn water ribbon: place, flow direction, length from the lake, surface height and half width. */
+export function streamRibbon(): readonly StreamSample[] {
+  const samples: StreamSample[] = [];
+  const add = (x: number, z: number, dx: number, dz: number, run: number): void => {
+    samples.push({ x, z, dx, dz, run, y: terrainHeight(x, z) + 0.3, halfWidth: 1.3 + 0.35 * Math.sin(run * 0.27) });
+  };
+  let run = 0;
+  for (let i = 0; i < STREAM_POINTS.length - 1; i++) {
+    const [ax, az] = STREAM_POINTS[i]!, [bx, bz] = STREAM_POINTS[i + 1]!;
+    const len = Math.hypot(bx - ax, bz - az), n = Math.max(2, Math.round(len / 0.9));
+    for (let k = 0; k < n; k++) add(ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n, (bx - ax) / len, (bz - az) / len, run + (len * k) / n);
+    run += len;
+  }
+  const last = STREAM_POINTS[STREAM_POINTS.length - 1]!, prev = samples[samples.length - 1]!;
+  add(last[0], last[1], prev.dx, prev.dz, run);
+  return samples;
+}
+
 export interface TerrainMesh {
   positions: Float32Array;
   normals: Float32Array;
