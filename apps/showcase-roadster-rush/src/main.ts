@@ -54,7 +54,7 @@ import { labAppOptions, labCameraOptions, readLabFlags } from "../../showcase-po
 import { SHIELD_SIZE, shieldSpec } from "./art/shield";
 import { HAZE_FLOOR_Y, groundSpec } from "./art/ground";
 import { asphaltMaterial, asphaltRutSpec, concreteMaterial } from "./art/surfaces";
-import { apexCanopyGlassMaterial, apexRampDeckMaterial } from "./art/paint";
+import { apexCanopyGlassMaterial, apexRampDeckMaterial, apexRampRailMaterial } from "./art/paint";
 import {
   APEX_PROCEDURAL_MATERIALS,
   buildBayRidgeMountainSpec,
@@ -149,6 +149,7 @@ import {
   TAIL_RIBBON_COLOR,
   WAKE_WIDTH_RANGE,
   WakeTrail,
+  HERO_TRAILS,
   heroWakeIntensity,
   packEnds,
   playerWakeStrength,
@@ -933,10 +934,10 @@ function buildRoadsterRushScene(
       .custom(buildCarrierRampDeckSpec(), { name: "carrier-ramps", material: apexRampDeckMaterial(), castShadow: false, transforms: parked(POOL_CAPACITY.carrier) })
       .runtime(game.runtimeNode(poolId("carrier-ramps"))),
     instances
-      .custom(buildCarrierRampRailSpec(), { name: "carrier-ramp-rails", material: APEX_PROCEDURAL_MATERIALS.forgedAlloyMetal(), castShadow: false, transforms: parked(POOL_CAPACITY.carrier * 2) })
+      .custom(buildCarrierRampRailSpec(), { name: "carrier-ramp-rails", material: apexRampRailMaterial(), castShadow: false, transforms: parked(POOL_CAPACITY.carrier * 2) })
       .runtime(game.runtimeNode(poolId("carrier-ramp-rails"))),
     instances
-      .custom(buildCarrierRampChevronSpec(), { name: "carrier-ramp-chevrons", material: material.emissive({ color: "#ffd28a", emissive: APEX_PALETTE.tangerine, emissiveIntensity: 2.2, practical: true }), castShadow: false, transforms: parked(POOL_CAPACITY.carrier * 3) })
+      .custom(buildCarrierRampChevronSpec(), { name: "carrier-ramp-chevrons", material: material.emissive({ color: "#ffd28a", emissive: APEX_PALETTE.tangerine, emissiveIntensity: 1.1, practical: true }), castShadow: false, transforms: parked(POOL_CAPACITY.carrier * 3) })
       .runtime(game.runtimeNode(poolId("carrier-ramp-chevrons"))),
     // GU47 phase 3 (rubric shadows: traffic read as floating): soft contact occlusion under the near traffic, the decal
     // shader's contact ellipse on its own instanced plane (+1 draw, <= TRAFFIC_CONTACT_CAPACITY live, fades by 160 m)
@@ -1416,7 +1417,7 @@ async function bootRoadsterRushAura3D(): Promise<void> {
   const RIVAL_WAKE_HANDLE = 1;
   const playerWakeOptions = { life: wakeLife(APEX_PLAYER_WAKE.life, REDUCED_MOTION), headWidth: APEX_PLAYER_WAKE.headWidth, tailWidth: APEX_PLAYER_WAKE.tailWidth };
   const tailRibbonOptions = { life: wakeLife(0.085, REDUCED_MOTION), headWidth: 0.14, tailWidth: 0.04 };
-  const wingtipVortexOptions = { life: wakeLife(0.3, REDUCED_MOTION), headWidth: 0.1, tailWidth: 0.02 };
+  const wingtipVortexOptions = { life: wakeLife(HERO_TRAILS.vortexLife, REDUCED_MOTION), headWidth: 0.1, tailWidth: 0.02 };
   const rivalWakeLife = wakeLife(APEX_RIVAL_WAKE.life, REDUCED_MOTION);
   const wakeTrails = APEX_PLAYER_WAKE.nozzles.map(() => new WakeTrail(playerWakeOptions.life, APEX_PLAYER_WAKE.segments));
   const tailTrails = [[-0.68, 0.72, 2.12] as Vec3, [0.68, 0.72, 2.12] as Vec3].map(() => new WakeTrail(tailRibbonOptions.life, 10));
@@ -2328,7 +2329,7 @@ async function bootRoadsterRushAura3D(): Promise<void> {
     tailRibbonPool.commit();
 
     wingtipVortexPool.begin();
-    const vortexStrength = g.mode === "playing" && py > 1.2 ? clamp((py - 1.2) / 6, 0.15, 0.95) : 0;
+    const vortexStrength = g.mode === "playing" && py > 1.2 ? clamp((py - 1.2) / 6, 0.15, HERO_TRAILS.vortexStrength) : 0;
     const wingNozzles: Vec3[] = [
       [-1.08, 0.56, 1.45],
       [1.08, 0.56, 1.45]

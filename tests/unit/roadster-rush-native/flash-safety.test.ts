@@ -15,6 +15,9 @@ import { SPARK_GLOW } from "../../../apps/showcase-roadster-rush/src/render/land
 import { bodyMatrixFromYXZ, rotateOffsetByMat3 } from "../../../apps/showcase-roadster-rush/src/native/presentation";
 import { CAR_BOX, FLAME_BOX, RoadComfort, TRAFFIC_COMFORT } from "../../../apps/showcase-roadster-rush/src/render/roadComfort";
 import { contrastKept, screenSpeed } from "../../../examples/shared/motion-comfort";
+import { apexRampRailMaterial } from "../../../apps/showcase-roadster-rush/src/art/paint";
+import { APEX_PROCEDURAL_MATERIALS } from "../../../apps/showcase-roadster-rush/src/art/proceduralModels";
+import { heroFilm } from "./heroFilm";
 import { rushFor, towerGlassSpec } from "../../../apps/showcase-roadster-rush/src/render/towers";
 import { APEX_PLAYER_WAKE, HERO_WAKE, PLAYER_WAKE_COLOR, TAIL_RIBBON_COLOR, WakeTrail, heroWakeIntensity, packEnds, wakeIntensity, wakeSpec, type WakeSegment } from "../../../apps/showcase-roadster-rush/src/render/wakes";
 
@@ -157,6 +160,29 @@ describe("Apex Overdrive flash safety (WCAG 2.3.1)", () => {
     expect(rearPlumeGain(1)).toBeCloseTo(1.25, 6);
     expect(rearPlumeGain(1.35)).toBe(rearPlumeGain(1));
     expect(rearPlumeGain(1)).toBeGreaterThan(APEX_PLUMES.rear.intensity * 0.6);
+  });
+
+  it("the hero's ribbons and flames pass the film check in the lane changes where the brighter ribbons failed", async () => {
+    // Seed 7, 26 to 41 s of a real autopilot run. The second look is what a GPU run flagged for 0.8 s.
+    const [now, before] = await heroFilm(7, 15, [{}, { gain: 0.18, core: 0.034, near: [2.3, 4.8], lines: 1 }], 26);
+    expect(before!.seconds).toBeGreaterThan(0.5);
+    expect(now!.seconds).toBe(0);
+    expect(now!.area).toBeLessThan(0.2);
+  }, 240_000);
+
+  it("the painted edge lines pass the film check with the trails in the quickest lane changes, and failed at their old brightness", async () => {
+    const [now, before] = await heroFilm(5, 5, [{}, { lines: 1 }], 38);
+    expect(before!.seconds).toBeGreaterThan(0.2);
+    expect(now!.seconds).toBe(0);
+    expect(now!.area).toBeLessThan(0.2);
+  }, 240_000);
+
+  it("coins glow gold instead of white, and the carrier beside the lens has no mirror rails and a darker deck", () => {
+    const coin = APEX_PROCEDURAL_MATERIALS.boltCrystalHardwarePbr() as { emissive?: string; emissiveIntensity?: number }, [r, g, b] = linear(coin.emissive!) as [number, number, number];
+    expect((0.2126 * r + 0.7152 * g + 0.0722 * b) * coin.emissiveIntensity!).toBeLessThan(0.7);
+    expect((apexRampRailMaterial() as { roughness?: number }).roughness).toBeGreaterThan(0.5);
+    expect(idolTrafficPaint("carrier")[0]!.color).toBe("#d0d0d0");
+    expect(idolTrafficPaint("boxtruck")[0]!.color).toBeUndefined();
   });
 
   it("plumes breathe and scroll under three times a second", () => {

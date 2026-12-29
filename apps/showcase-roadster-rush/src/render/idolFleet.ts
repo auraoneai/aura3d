@@ -169,7 +169,9 @@ const FLAT_TOPPED: ReadonlySet<VehicleType> = new Set<VehicleType>(["van", "boxt
  */
 export function idolTrafficPaint(type: VehicleType): readonly AuraModelMaterialOverride[] {
   const finish = FLAT_TOPPED.has(type) ? { roughness: 0.78, clearcoat: 0.08, clearcoatRoughness: 0.6 } : { roughness: 0.5, clearcoat: 0.4, clearcoatRoughness: 0.36 };
-  return [{ metallic: 0.08, ...finish, envMapIntensity: 0.65, rim: { color: "#ffd8b8", power: 4.4, intensity: 0.12 } }];
+  // The carrier's pale deck fills a quarter of the view beside the lens, with black gaps in it: its paint is a third darker.
+  const tint = type === "carrier" ? { color: "#d0d0d0", colorMode: "multiply" as const } : {};
+  return [{ metallic: 0.08, ...tint, ...finish, envMapIntensity: 0.65, rim: { color: "#ffd8b8", power: 4.4, intensity: 0.12 } }];
 }
 
 /**

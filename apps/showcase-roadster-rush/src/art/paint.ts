@@ -107,3 +107,8 @@ export function apexRampDeckMaterial(): AuraMaterialSpec {
     emissiveIntensity: 0.14
   });
 }
+
+/** Side rails of the launch ramp: satin steel. As mirrors they flashed white when a carrier passed the lens (WCAG 2.3.1). */
+export function apexRampRailMaterial(): AuraMaterialSpec {
+  return material.pbr({ color: "#6d7686", metalness: 0.4, roughness: 0.62, envMapIntensity: 0.5 });
+}

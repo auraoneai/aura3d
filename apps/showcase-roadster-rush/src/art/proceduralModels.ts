@@ -451,7 +451,8 @@ export const APEX_PROCEDURAL_MATERIALS = {
       roughness: 0.18,
       clearcoat: 0,
       emissive: "#ffae00",
-      emissiveIntensity: 2.6,
+      // Gold, not white-hot: a row of coins passes the same spot several times a second (WCAG 2.3.1).
+      emissiveIntensity: 1.1,
       practical: true
     }),
   powerupEmblemMaterial: (color: string): AuraMaterialSpec =>
@@ -3418,6 +3419,19 @@ export function scrollAnchor(centerZ: number, pitch: number, pz: number): number
 }
 
 /**
+ * Brightness of the painted edge lines and barrier guide strips, of what they had. In quick lane changes the bright lines sweep
+ * the same dark road as the car's trails, and together they flashed (WCAG 2.3.1); alone they were right at the limit.
+ */
+export const EDGE_LINE_LEVEL = 0.5;
+const edgePaint = (hex: string, intensity: number): AuraMaterialSpec => {
+  const dim = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255, light = (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4) * EDGE_LINE_LEVEL;
+    return Math.round(255 * (light <= 0.0031308 ? light * 12.92 : 1.055 * light ** (1 / 2.4) - 0.055)).toString(16).padStart(2, "0");
+  });
+  return material.emissive({ color: `#${dim.join("")}`, emissive: hex, emissiveIntensity: intensity * EDGE_LINE_LEVEL, practical: true });
+};
+
+/**
  * Batched bilateral roadside corridor assembly (`freeway-roadside-corridor`), combining both steel parapet rails + stanchions,
  * painted shoulder edge lines, and barrier top LED guide strips into one static `geometry.multiMaterial` node (zero per-frame rebuilds).
  */
@@ -3453,10 +3467,10 @@ export function buildRoadsideCorridorNode(options: {
   }
   const materials: AuraMaterialSpec[] = [
     material.galvanizedZinc({ name: "parapet galvanized rail", color: "#525866", roughness: 0.46, metalness: 0.68, clearcoat: 0 }),
-    material.emissive({ color: "#ffc72c", emissive: "#ffc72c", emissiveIntensity: 0.34, practical: true }),
-    material.emissive({ color: "#e2e8f0", emissive: "#e2e8f0", emissiveIntensity: 0.28, practical: true }),
-    material.emissive({ color: APEX_PALETTE.tangerine, emissive: APEX_PALETTE.tangerine, emissiveIntensity: 0.72, practical: true }),
-    material.emissive({ color: APEX_PALETTE.sodium, emissive: APEX_PALETTE.sodium, emissiveIntensity: 0.72, practical: true })
+    edgePaint("#ffc72c", 0.34),
+    edgePaint("#e2e8f0", 0.28),
+    edgePaint(APEX_PALETTE.tangerine, 0.72),
+    edgePaint(APEX_PALETTE.sodium, 0.72)
   ];
   return assembleMultiMaterialNode("freeway-roadside-corridor", slots, materials, {
     id: "freeway-roadside-corridor",

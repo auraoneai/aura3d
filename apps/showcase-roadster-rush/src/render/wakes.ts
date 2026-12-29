@@ -297,10 +297,14 @@ export function wakeSpec(color: string, taper: number, fade: readonly [number, n
 /**
  * Ribbons from the hero car lie 2.5 to 4.6 m from the lens over dark asphalt, so at the old brightness (near white) every
  * lane change and camera shake swung large parts of the lower screen between white and black. They glow softly instead and
- * are gone by the time they pass under the camera. `near`: distance (m) where they are gone, and where they are full.
+ * are gone by the time they pass under the camera. `near`: distance (m) where they are gone, and where they are full. The nozzles
+ * sit about 4.8 m away, so a ribbon is brightest behind the car and dies out within its own length; full up to 4.8 m it swung
+ * over the road up to ten times a second in a lane change (tests/unit/roadster-rush-native/heroFilm.ts).
  */
-export const HERO_WAKE = { gain: 0.18, core: 0.034, near: [2.3, 4.8] } as const;
+export const HERO_WAKE = { gain: 0.12, core: 0.022, near: [3.4, 5.6] } as const;
 export const heroWakeIntensity = (tailGain: number): number => Math.round(wakeIntensity(1 + (Math.max(0.5, tailGain) - 1) * 0.4) * HERO_WAKE.gain * 1000) / 1000;
+/** The wingtip ribbons in flight: seconds they last and their greatest strength. */
+export const HERO_TRAILS = { vortexLife: 0.3, vortexStrength: 0.5 } as const;
 /** The tail-light ribbons: a warm red below the saturated-red flash limit (red under 80% of the light). */
 export const TAIL_RIBBON_COLOR = "#ff7a56";
 
