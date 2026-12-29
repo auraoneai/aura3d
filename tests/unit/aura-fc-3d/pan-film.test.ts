@@ -37,7 +37,7 @@ function peakFlashArea(seed: number | undefined, from: number, to: number, comfo
     if (i < from * FPS) continue;
     const shot = hybridBroadcastPose(followX, ball.x, ball.z), fit = fitCameraToAspect(shot.eye, shot.target, shot.fov, W / H), eye = fit.eye;
     pose = { position: [...eye], target: [...shot.target], fov: fit.fov };
-    comfort.update(1 / FPS, W / H, ball.x, ball.z);
+    comfort.update(1 / FPS, W / H, ball.x, ball.z, false);
     const uniforms = { move: sent.u_move, turn: sent.u_turn, lens: sent.u_lens, subject: sent.u_subject, subjectReach: sent.u_subjectReach } as unknown as ComfortUniforms;
     const f = shot.target.map((v, k) => v - eye[k]!), l = Math.hypot(...f), [fx, fy, fz] = f.map((v) => v / l) as [number, number, number], flat = Math.hypot(fx, fz), rx = -fz / flat, rz = fx / flat, ux = -fy * fx / flat, uz = -fy * fz / flat, focal = H / 2 / Math.tan((fit.fov * Math.PI) / 360);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -87,7 +87,7 @@ describe("the broadcast camera after a long ball", () => {
   it("feeds the fade every frame, with the ball as the sharp part", () => {
     const setPassUniform = vi.fn(), addPostPass = vi.fn(() => () => undefined);
     const comfort = createPitchComfort({ camera: { presented: () => ({ position: [0, 10.5, 20], target: [0, 2, 0], fov: 34 }) }, post: { addPostPass, setPassUniform } });
-    comfort.update(1 / 60, 16 / 9, 0, 0);
+    comfort.update(1 / 60, 16 / 9, 0, 0, false);
     expect(addPostPass).toHaveBeenCalledTimes(4);
     const [u, v, w, h] = setPassUniform.mock.calls.find((c) => c[1] === "u_subject")![2] as number[];
     expect(Math.abs(u! - 0.5)).toBeLessThan(0.02);

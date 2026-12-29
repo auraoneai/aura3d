@@ -604,9 +604,9 @@ function boot(): void {
       : [fit.eye[0] + impactShakeOffset[0], fit.eye[1] + impactShakeOffset[1], fit.eye[2] + impactShakeOffset[2]];
     const posedFov = qaFrozen ? fit.fov : clamp(fit.fov + impactFovDelta, 24, 78);
     (app as any).camera?.setPose?.({ position: posedEye, target: cam.target, fov: posedFov }, cut ? { cut: true } : undefined);
-    setCrowdCalm(world, panCalm.step(posedEye, cam.target, dt, cut));
+    setCrowdCalm(world, panCalm.step(posedEye, cam.target, dt, cut, cam.mode === "replay"));
     const shownBall = replay?.frame?.ball ?? b;
-    pitchComfort.update(dt, aspect, shownBall.x, shownBall.z);
+    pitchComfort.update(dt, aspect, shownBall.x, shownBall.z, cam.mode === "replay");
     snapFcVsm(posedEye);
   }
   function hasUserInput(): boolean {

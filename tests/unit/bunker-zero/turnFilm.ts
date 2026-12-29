@@ -57,7 +57,8 @@ export function turnFilm(floor: number, from: number, to: number, strength: Comf
   return { area: Math.max(0, ...spans.map((s) => s.peakAreaFraction)), seconds: bad.reduce((sum, s) => sum + (s.endFrame - s.startFrame + 1) / FPS, 0), at: bad.map((s) => (from + s.startFrame / FPS).toFixed(1)) };
 }
 
-function smear(light: Float32Array, depth: Float32Array, near: Float32Array, across: Float32Array, average: Float32Array, uniforms: ComfortUniforms, { from, full, smear: s, limit, gain }: ComfortStrength): void {
+/** The shared pass on display-linear luminance at this film's size, without the GPU's jitter. */
+export function smear(light: Float32Array, depth: Float32Array, near: Float32Array, across: Float32Array, average: Float32Array, uniforms: ComfortUniforms, { from, full, smear: s, limit, gain }: ComfortStrength): void {
   const { move, turn, lens, subject, subjectReach } = uniforms;
   for (let k = 0; k < W * H; k++) near[k] = pack(light[k]!);
   const blur = (src: Float32Array, dst: Float32Array, sx: number, sy: number): void => {
