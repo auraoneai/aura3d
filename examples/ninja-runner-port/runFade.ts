@@ -1,27 +1,27 @@
 /**
- * Flash safety for the run (WCAG 2.3.1), presentation only: the shared motion fade (../shared/motion-comfort.ts) with a
+ * Flash safety for the run (WCAG 2.3.1), presentation only: the shared motion smear (../shared/motion-comfort.ts) with a
  * mixing pass of its own. The street's own materials are calm already (textures.ts, art/idolScenery.ts); this takes care
  * of everything else that crosses the view at 25 m/s.
  *
- * - What is left of a fast detail is limited, not scaled: a share of the step from a bright wall to a dark beam is still
- *   a flash.
- * - Saturated red is calmed as well, because it counts as a flash of its own.
+ * What passes fast is drawn out along its path, as a camera shutter would, and keeps its colour; then the brightness step
+ * that is left is limited. Two differences from the shared pass:
  * - The shadow clones stay sharp like the runner. They stand still on the screen while the ground races under them.
+ * - Saturated red is calmed a little, because it counts as a flash of its own.
  */
 import { effects, type AuraCustomPostPass } from "@aura3d/engine";
-import { MotionComfort, type ComfortHost, type ComfortPose, type ComfortSubject } from "../shared/motion-comfort";
+import { MotionComfort, type ComfortHost, type ComfortPose, type ComfortStrength, type ComfortSubject } from "../shared/motion-comfort";
 
-/**
- * Screen speed in frame widths a second: no fade up to `from`, the full fade from `full` on. `limit` is how far a faded
- * pixel may be from the local average, in the compressed units the passes work in (0 black, 0.5 white).
- */
-export const RUN_FADE = { from: 0.1, full: 0.28, limit: 0.02, red: 0.6 } as const;
+/** The fields are the shared pass's. `red` is the share of its colour a saturated red loses at full speed. */
+export const RUN_SMEAR: Omit<ComfortStrength, "centre"> & { readonly red: number } = {
+  from: 0.12, full: 0.32, smear: { seconds: 0.1, longest: 0.13, spacing: 8, taps: 12, behind: 0.15 },
+  limit: { knee: 0.02, bright: 0.045, dark: 0.07 }, gain: [0.35, 2.4], red: 0.3
+};
 export const CLONES = 3;
 /** Half extents of a clone, metres. */
 const CLONE = { width: 0.5, height: 1.05, depth: 0.5 } as const;
 
-const FROM = RUN_FADE.from.toFixed(2), FULL = RUN_FADE.full.toFixed(2), LIMIT = RUN_FADE.limit.toFixed(3), RED = RUN_FADE.red.toFixed(2);
-const TALL = (CLONE.height / CLONE.width).toFixed(2), DEEP = CLONE.depth.toFixed(2);
+const f = (v: number): string => v.toFixed(3);
+const { from, full, smear, limit, gain, red } = RUN_SMEAR, TALL = f(CLONE.height / CLONE.width), DEEP = f(CLONE.depth);
 
 /** The speed is the shared formula. A frame without depth reads 0 and is treated as 8 m away. */
 const MIX_GLSL = /* glsl */ `
@@ -35,33 +35,58 @@ uniform vec4 u_clone0;
 uniform vec4 u_clone1;
 uniform vec4 u_clone2;
 
+const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+vec3 pack(vec3 c) { c = max(c, vec3(0.0)); return c / (1.0 + max(c.r, max(c.g, c.b))); }
+float depthAt(vec2 uv) {
+  float raw = textureLod(u_depthLinear, uv, 0.0).r;
+  return raw > 0.0 ? clamp(raw, 0.2, 400.0) : 8.0;
+}
+float inside(vec2 centre, vec2 extent, vec2 reach, vec2 uv, float z) {
+  return (1.0 - smoothstep(0.75, 1.0, length((uv - centre) / max(extent, vec2(1e-4)))))
+    * (1.0 - smoothstep(0.7, 1.0, abs(z - reach.x) / max(reach.y, 1e-4)));
+}
 float cloneAt(vec4 clone, vec2 uv, float z) {
-  vec2 extent = vec2(clone.z, clone.z * ${TALL} * u_lens.x / u_lens.y);
-  float inside = 1.0 - smoothstep(0.75, 1.0, length((uv - clone.xy) / max(extent, vec2(1e-4))));
-  return inside * (1.0 - smoothstep(0.7, 1.0, abs(z - clone.w) / ${DEEP}));
+  return inside(clone.xy, vec2(clone.z, clone.z * ${TALL} * u_lens.x / u_lens.y), vec2(clone.w, ${DEEP}), uv, z);
+}
+float sharpAt(vec2 uv, float z) {
+  float clones = max(cloneAt(u_clone0, uv, z), max(cloneAt(u_clone1, uv, z), cloneAt(u_clone2, uv, z)));
+  return max(inside(u_subject.xy, u_subject.zw, u_subjectReach, uv, z), clones);
 }
 
 void main() {
-  vec4 source = texture(u_color, v_uv);
-  float raw = texture(u_depthLinear, v_uv).r;
-  float z = raw > 0.0 ? clamp(raw, 0.2, 400.0) : 8.0;
+  vec4 source = textureLod(u_color, v_uv, 0.0);
+  outColor = source;
+  float z = depthAt(v_uv);
   vec2 s = (v_uv * 2.0 - 1.0) * u_lens;
   vec2 v = (s * u_move.z - u_move.xy) / z - u_turn - s * dot(s, u_turn);
-  float runner = (1.0 - smoothstep(0.75, 1.0, length((v_uv - u_subject.xy) / max(u_subject.zw, vec2(1e-4)))))
-    * (1.0 - smoothstep(0.7, 1.0, abs(z - u_subjectReach.x) / max(u_subjectReach.y, 1e-4)));
-  float clones = max(cloneAt(u_clone0, v_uv, z), max(cloneAt(u_clone1, v_uv, z), cloneAt(u_clone2, v_uv, z)));
-  float fade = smoothstep(${FROM}, ${FULL}, length(v) / (2.0 * u_lens.x)) * (1.0 - max(runner, clones));
-  vec3 c = max(source.rgb, vec3(0.0));
-  vec3 near = c / (1.0 + max(c.r, max(c.g, c.b)));
-  vec3 average = texture(u_average, v_uv).rgb;
-  vec3 detail = near - average;
-  vec3 amount = abs(detail);
-  float kept = ${LIMIT} / max(max(amount.r, max(amount.g, amount.b)), ${LIMIT});
-  vec3 mixed = average + detail * mix(1.0, kept, fade);
+  float speed = length(v) / (2.0 * u_lens.x);
+  float fade = smoothstep(${f(from)}, ${f(full)}, speed) * (1.0 - sharpAt(v_uv, z));
+  if (fade <= 0.001) return;
+  vec2 path = v / (2.0 * u_lens) * min(${f(smear.seconds)} * fade, ${f(smear.longest)} / speed);
+  float taps = clamp(ceil(length(path / u_texelSize) / ${f(smear.spacing)}), 3.0, ${f(smear.taps)});
+  float jitter = fract(52.9829189 * fract(dot(floor(v_uv / u_texelSize), vec2(0.06711056, 0.00583715))));
+  vec3 sum = pack(source.rgb);
+  float total = 1.0;
+  for (int i = 0; i < ${smear.taps}; i++) {
+    if (float(i) >= taps) break;
+    vec2 tap = v_uv + path * ((float(i) + jitter) / taps - 0.5);
+    if (tap.x < 0.0 || tap.y < 0.0 || tap.x > 1.0 || tap.y > 1.0) continue;
+    float far = depthAt(tap);
+    float w = mix(1.0, ${f(smear.behind)}, smoothstep(1.3, 2.5, far / z)) * (1.0 - sharpAt(tap, far));
+    sum += pack(textureLod(u_color, tap, 0.0).rgb) * w;
+    total += w;
+  }
+  vec3 mixed = sum / total;
+  float light = dot(mixed, LUMA);
+  float around = dot(textureLod(u_average, v_uv, 0.0).rgb, LUMA);
+  float room = (light > around ? ${f(limit.bright)} : ${f(limit.dark)}) - ${f(limit.knee)};
+  float over = max(abs(light - around) - ${f(limit.knee)}, 0.0);
+  float wanted = light - sign(light - around) * (over - room * (1.0 - exp(-over / room))) * fade;
+  mixed *= clamp(wanted / max(light, 1e-4), ${f(gain[0])}, ${f(gain[1])});
   float red = smoothstep(0.45, 0.7, mixed.r / max(mixed.r + mixed.g + mixed.b, 1e-4));
-  mixed = mix(mixed, vec3(dot(mixed, vec3(0.2126, 0.7152, 0.0722))), red * fade * ${RED});
-  vec3 open = mixed / max(1.0 - max(mixed.r, max(mixed.g, mixed.b)), 0.004);
-  outColor = vec4(mix(source.rgb, open, step(0.001, fade)), source.a);
+  mixed = mix(mixed, vec3(dot(mixed, LUMA)), red * fade * ${f(red)});
+  mixed *= min(1.0, 0.98 / max(max(mixed.r, max(mixed.g, mixed.b)), 1e-4));
+  outColor = vec4(mixed / (1.0 - max(mixed.r, max(mixed.g, mixed.b))), source.a);
 }`;
 
 // WebGPU twin. Its uv runs top-down. Bindings: uniforms (a header, then one vec4 per uniform), sampler, colour, depth, average.
@@ -74,37 +99,64 @@ struct RunFade { header: vec4<f32>, travel: vec4<f32>, turn: vec4<f32>, lens: ve
 @group(0) @binding(3) var u_depthLinear: texture_2d<f32>;
 @group(0) @binding(4) var u_average: texture_2d<f32>;
 
-fn cloneAt(clone: vec4<f32>, uv: vec2<f32>, z: f32) -> f32 {
-  let extent = vec2<f32>(clone.z, clone.z * ${TALL} * u_fade.lens.x / u_fade.lens.y);
-  let inside = 1.0 - smoothstep(0.75, 1.0, length((uv - clone.xy) / max(extent, vec2<f32>(1e-4))));
-  return inside * (1.0 - smoothstep(0.7, 1.0, abs(z - clone.w) / ${DEEP}));
+const LUMA = vec3<f32>(0.2126, 0.7152, 0.0722);
+fn packed(color: vec3<f32>) -> vec3<f32> { let c = max(color, vec3<f32>(0.0)); return c / (1.0 + max(c.r, max(c.g, c.b))); }
+// "at" runs bottom-up like the uniforms; the textures run top-down.
+fn down(at: vec2<f32>) -> vec2<f32> { return vec2<f32>(at.x, 1.0 - at.y); }
+fn depthAt(at: vec2<f32>) -> f32 {
+  let size = vec2<i32>(textureDimensions(u_depthLinear, 0));
+  let raw = textureLoad(u_depthLinear, clamp(vec2<i32>(down(at) * vec2<f32>(size)), vec2<i32>(0), size - vec2<i32>(1)), 0).r;
+  return select(8.0, clamp(raw, 0.2, 400.0), raw > 0.0);
+}
+fn inside(centre: vec2<f32>, extent: vec2<f32>, reach: vec2<f32>, at: vec2<f32>, z: f32) -> f32 {
+  return (1.0 - smoothstep(0.75, 1.0, length((at - centre) / max(extent, vec2<f32>(1e-4)))))
+    * (1.0 - smoothstep(0.7, 1.0, abs(z - reach.x) / max(reach.y, 1e-4)));
+}
+fn cloneAt(clone: vec4<f32>, at: vec2<f32>, z: f32) -> f32 {
+  return inside(clone.xy, vec2<f32>(clone.z, clone.z * ${TALL} * u_fade.lens.x / u_fade.lens.y), vec2<f32>(clone.w, ${DEEP}), at, z);
+}
+fn sharpAt(at: vec2<f32>, z: f32) -> f32 {
+  let clones = max(cloneAt(u_fade.clone0, at, z), max(cloneAt(u_fade.clone1, at, z), cloneAt(u_fade.clone2, at, z)));
+  return max(inside(u_fade.subject.xy, u_fade.subject.zw, u_fade.reach.xy, at, z), clones);
 }
 
 @fragment fn fs_main(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
   let source = textureSampleLevel(u_color, u_sampler, uv, 0.0);
-  let size = vec2<i32>(textureDimensions(u_depthLinear, 0));
-  let raw = textureLoad(u_depthLinear, clamp(vec2<i32>(uv * vec2<f32>(size)), vec2<i32>(0), size - vec2<i32>(1)), 0).r;
-  let z = select(8.0, clamp(raw, 0.2, 400.0), raw > 0.0);
-  let up_uv = vec2<f32>(uv.x, 1.0 - uv.y);
+  let here = down(uv);
+  let z = depthAt(here);
   let turn = u_fade.turn.xy;
   let lens = u_fade.lens.xy;
-  let s = (up_uv * 2.0 - vec2<f32>(1.0)) * lens;
+  let s = (here * 2.0 - vec2<f32>(1.0)) * lens;
   let v = (s * u_fade.travel.z - u_fade.travel.xy) / z - turn - s * dot(s, turn);
-  let runner = (1.0 - smoothstep(0.75, 1.0, length((up_uv - u_fade.subject.xy) / max(u_fade.subject.zw, vec2<f32>(1e-4)))))
-    * (1.0 - smoothstep(0.7, 1.0, abs(z - u_fade.reach.x) / max(u_fade.reach.y, 1e-4)));
-  let clones = max(cloneAt(u_fade.clone0, up_uv, z), max(cloneAt(u_fade.clone1, up_uv, z), cloneAt(u_fade.clone2, up_uv, z)));
-  let fade = smoothstep(${FROM}, ${FULL}, length(v) / (2.0 * lens.x)) * (1.0 - max(runner, clones));
-  let c = max(source.rgb, vec3<f32>(0.0));
-  let near = c / (1.0 + max(c.r, max(c.g, c.b)));
-  let average = textureSampleLevel(u_average, u_sampler, uv, 0.0).rgb;
-  let detail = near - average;
-  let amount = abs(detail);
-  let kept = ${LIMIT} / max(max(amount.r, max(amount.g, amount.b)), ${LIMIT});
-  var mixed = average + detail * mix(1.0, kept, fade);
+  let speed = length(v) / (2.0 * lens.x);
+  let fade = smoothstep(${f(from)}, ${f(full)}, speed) * (1.0 - sharpAt(here, z));
+  if (fade <= 0.001) { return source; }
+  let path = v / (2.0 * lens) * min(${f(smear.seconds)} * fade, ${f(smear.longest)} / speed);
+  let texel = u_fade.header.xy;
+  let taps = clamp(ceil(length(path / texel) / ${f(smear.spacing)}), 3.0, ${f(smear.taps)});
+  let jitter = fract(52.9829189 * fract(dot(floor(here / texel), vec2<f32>(0.06711056, 0.00583715))));
+  var sum = packed(source.rgb);
+  var total = 1.0;
+  for (var i = 0; i < ${smear.taps}; i = i + 1) {
+    if (f32(i) >= taps) { break; }
+    let tap = here + path * ((f32(i) + jitter) / taps - 0.5);
+    if (tap.x < 0.0 || tap.y < 0.0 || tap.x > 1.0 || tap.y > 1.0) { continue; }
+    let far = depthAt(tap);
+    let w = mix(1.0, ${f(smear.behind)}, smoothstep(1.3, 2.5, far / z)) * (1.0 - sharpAt(tap, far));
+    sum = sum + packed(textureSampleLevel(u_color, u_sampler, down(tap), 0.0).rgb) * w;
+    total = total + w;
+  }
+  var mixed = sum / total;
+  let light = dot(mixed, LUMA);
+  let around = dot(textureSampleLevel(u_average, u_sampler, uv, 0.0).rgb, LUMA);
+  let room = select(${f(limit.dark)}, ${f(limit.bright)}, light > around) - ${f(limit.knee)};
+  let over = max(abs(light - around) - ${f(limit.knee)}, 0.0);
+  let wanted = light - sign(light - around) * (over - room * (1.0 - exp(-over / room))) * fade;
+  mixed = mixed * clamp(wanted / max(light, 1e-4), ${f(gain[0])}, ${f(gain[1])});
   let red = smoothstep(0.45, 0.7, mixed.r / max(mixed.r + mixed.g + mixed.b, 1e-4));
-  mixed = mix(mixed, vec3<f32>(dot(mixed, vec3<f32>(0.2126, 0.7152, 0.0722))), red * fade * ${RED});
-  let open = mixed / max(1.0 - max(mixed.r, max(mixed.g, mixed.b)), 0.004);
-  return vec4<f32>(mix(source.rgb, open, step(0.001, fade)), source.a);
+  mixed = mix(mixed, vec3<f32>(dot(mixed, LUMA)), red * fade * ${f(red)});
+  mixed = mixed * min(1.0, 0.98 / max(max(mixed.r, max(mixed.g, mixed.b)), 1e-4));
+  return vec4<f32>(mixed / (1.0 - max(mixed.r, max(mixed.g, mixed.b))), source.a);
 }`;
 
 const MIX_PASS = "motion-comfort";

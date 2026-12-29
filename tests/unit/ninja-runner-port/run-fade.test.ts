@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { AuraCustomPostPass } from "@aura3d/engine";
 import { customPassFragmentSource } from "../../../packages/rendering/src/post/v2Stages";
 import { groundFrame } from "../../../examples/ninja-runner-port/course";
-import { RUN_FADE, RunFade } from "../../../examples/ninja-runner-port/runFade";
+import { RUN_SMEAR, RunFade } from "../../../examples/ninja-runner-port/runFade";
 import { cameraEye } from "../../../examples/ninja-runner-port/scenery";
 import { screenSpeed, type ComfortPose } from "../../../examples/shared/motion-comfort";
 
@@ -20,34 +20,46 @@ function run(speed: number) {
     camera: { presented: () => pose },
     post: { addPostPass: (pass) => { passes.push(pass); const release = vi.fn(); releases.push(release); return release; }, setPassUniform }
   });
-  const frame = (clones: boolean): void => {
+  const frame = (clones: boolean, shake = 0): void => {
     s += speed * STEP;
     const eye = cameraEye(s, 0), look = groundFrame(s + 12, 0, 1.6), body = groundFrame(s, 0, 0.95);
-    pose = { position: [eye.x, eye.y, eye.z], target: [look.x, look.y, look.z], fov: 57 };
+    pose = { position: [eye.x + shake, eye.y + shake, eye.z], target: [look.x + shake, look.y + shake, look.z], fov: 57 };
     fade.update(STEP, 16 / 9, { x: body.x, y: body.y, z: body.z, halfWidth: 0.65, halfHeight: 1.15, halfDepth: 0.6 }, clones ? [groundFrame(s - 1.05, -2.05, 0.9), groundFrame(s - 1.05, 2.05, 0.9), null] : [null, null, null]);
   };
   for (let i = 0; i < 60; i++) frame(true);
   return { fade, passes, releases, setPassUniform, frame };
 }
 
-/** Compressed value to display brightness: AgX and the game's contrast. */
-function shown(v: number): number {
-  const x = Math.min(1, Math.max(0, (Math.log2(Math.max(v / (1 - v), 1e-10)) + 12.47393) / 16.499999));
-  const y = 15.5 * x ** 6 - 40.14 * x ** 5 + 31.96 * x ** 4 - 6.868 * x ** 3 + 0.4298 * x * x + 0.1191 * x - 0.00232;
-  return Math.min(1, Math.max(0, (Math.max(0, y) - 0.5) * 1.26 + 0.5)) ** 2.2;
-}
-
 describe("shadowstep motion fade", () => {
   it("fades the street under the camera fully and leaves the view ahead and a still view sharp", () => {
     const { uniforms } = run(25).fade;
-    for (const [v, depth] of [[0.03, 5.5], [0.1, 6.3], [0.18, 7.5], [0.26, 9.3]] as const) expect(screenSpeed(uniforms, 0.5, v, depth)).toBeGreaterThan(RUN_FADE.full);
-    expect(screenSpeed(uniforms, 0.95, 0.55, 9)).toBeGreaterThan(RUN_FADE.full);
-    expect(screenSpeed(uniforms, 0.55, 0.56, 70)).toBeLessThan(RUN_FADE.from);
+    for (const [v, depth] of [[0.03, 5.5], [0.1, 6.3], [0.18, 7.5], [0.26, 9.3]] as const) expect(screenSpeed(uniforms, 0.5, v, depth)).toBeGreaterThan(RUN_SMEAR.full);
+    expect(screenSpeed(uniforms, 0.95, 0.55, 9)).toBeGreaterThan(RUN_SMEAR.full);
+    expect(screenSpeed(uniforms, 0.55, 0.56, 70)).toBeLessThan(RUN_SMEAR.from);
     expect(screenSpeed(run(0).fade.uniforms, 0.5, 0.1, 6)).toBeLessThan(0.01);
   });
 
-  it("leaves less than a flash at any brightness", () => {
-    for (let average = 0.04; average < 0.5; average += 0.02) expect(shown(average + RUN_FADE.limit) - shown(average - RUN_FADE.limit)).toBeLessThan(0.1);
+  it("draws out more than a row of cobbles where they pass fastest, and never more than an eighth of the view", () => {
+    const { uniforms } = run(25).fade, { seconds, longest } = RUN_SMEAR.smear;
+    for (const [v, depth] of [[0.03, 5.5], [0.1, 6.3], [0.18, 7.5]] as const) {
+      const speed = screenSpeed(uniforms, 0.5, v, depth), covered = Math.min(seconds, longest / speed);
+      // Metres of street under the smear; a row of stones is 0.57 m.
+      expect(covered * 25).toBeGreaterThan(0.57);
+    }
+    expect(longest).toBeLessThanOrEqual(0.13);
+  });
+
+  it("does not switch on and off while a hit shakes the camera", () => {
+    const { fade, frame } = run(25);
+    let turns = 0, way = 0, low = screenSpeed(fade.uniforms, 0.9, 0.55, 12), high = low;
+    for (let i = 0; i < 90; i++) {
+      frame(true, 0.12 * Math.exp(-i / 25) * Math.sin(i * 2.4));
+      const speed = Math.min(RUN_SMEAR.full, Math.max(RUN_SMEAR.from, screenSpeed(fade.uniforms, 0.9, 0.55, 12)));
+      low = Math.min(low, speed); high = Math.max(high, speed);
+      const step = (RUN_SMEAR.full - RUN_SMEAR.from) * 0.4;
+      if (way <= 0 && speed - low > step) { way = 1; turns++; low = high = speed; } else if (way >= 0 && high - speed > step) { way = -1; turns++; low = high = speed; }
+    }
+    expect(turns).toBeLessThanOrEqual(2);
   });
 
   it("keeps the runner and the shadow clones out of it, and drops a clone that is gone", () => {
