@@ -3,7 +3,7 @@ import { PatrolSortie } from "../../src/gameplay/sortie";
 import { FLIGHT_DT } from "../../src/gameplay/flight";
 import { PAD_CENTER, RING_GATES, worldHeight } from "../../src/gameplay/course-data";
 import { patrolPoseFor, pointInRigFrame } from "../../src/scene";
-import { IMPACT_BUDGETS, IMPACT_NODES, LENS_HIDE, SeaImpacts, WRECK_SECONDS } from "../../src/seaImpacts";
+import { HULL_SPLASH, IMPACT_BUDGETS, IMPACT_NODES, LENS_HIDE, SeaImpacts, WRECK_SECONDS } from "../../src/seaImpacts";
 
 const SEA = (): number => -20, LAND = (): number => 5;
 function fakeNodes() {
@@ -45,6 +45,24 @@ describe("patrol wing sea impacts", () => {
       run(fx, lookup, 1);
       expect(wreck.setInstanceMatrices).toHaveBeenCalledTimes(uploads);
     }
+  });
+
+  it("throws pieces and spray big enough to see from the plane, and keeps the hull smoking below its height", () => {
+    const fx = new SeaImpacts("full", SEA), { lookup } = fakeNodes();
+    fx.wreck([0, 25, 0], [1, 0, 0], 28);
+    const widest = Math.max(...Array.from({ length: 7 }, (_, i) => Math.hypot(fx.matrices[i * 16]!, fx.matrices[i * 16 + 2]!)));
+    // Seen from 60 to 110 m, 4 m is 20 to 40 pixels of a 720-pixel view.
+    expect(widest).toBeGreaterThanOrEqual(4);
+    let top = 0, smokeLate = 0;
+    for (let i = 0; i < 12 * 60; i++) {
+      fx.frame(lookup, 1 / 60);
+      // After the fall (its trail starts at the drone's height): the plume of the hull on the water.
+      if (i > 5 * 60) for (let k = 0; k < fx.smoke.capacity; k++) if (fx.smoke.normals[k * 12 + 2]! > 0.01) top = Math.max(top, fx.smoke.positions[k * 12 + 1]!);
+      if (i > 9 * 60 && fx.smoke.active) smokeLate++;
+    }
+    expect(HULL_SPLASH).toBeGreaterThanOrEqual(14);
+    expect(smokeLate).toBeGreaterThan(60);
+    expect(top).toBeLessThan(14);
   });
 
   it("shrinks a piece away before it can fill the camera", () => {
