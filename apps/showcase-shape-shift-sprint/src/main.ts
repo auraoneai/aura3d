@@ -11,6 +11,7 @@ import { createAuraApp, createAuraRouteHealthSnapshot, createFixedStepLoop, inst
 import { createGradingLut, createImpactRig, createProceduralSfx, warmPrograms } from "@aura3d/engine/game";
 import { createLoadingProgress, followAppLoading } from "../../../examples/shared/loading-progress";
 import { labAppOptions, readLabFlags } from "../../../examples/shared/lab-flags";
+import { MotionComfort } from "../../../examples/shared/motion-comfort";
 import { createWorkerRendererWorker } from "@aura3d/engine/worker";
 import { IDLE, PHASE_CODE, ShapeShiftSim, TRACE_COLUMNS, replay, type Input } from "./sim";
 import { AUTOPLAY_PILOT, Autopilot } from "./autopilot";
@@ -167,7 +168,12 @@ function advance(input: Input): void {
 const isPageHidden = (): boolean =>
   typeof document !== "undefined" && (document.visibilityState === "hidden" || document.hidden);
 
-function render(live = false): void {
+/** Smears what sweeps across the screen (flash safety, WCAG 2.3.1). The road scrolls past a camera that keeps its place, so the
+ * road's speed is passed on as the camera's travel. */
+let comfort: MotionComfort | undefined;
+const comfortTravel: [number, number, number] = [0, 0, 0];
+
+function render(live = false, frameSeconds = 0): void {
   if (!app || !runtime || renderFailed) return;
   if (live && isPageHidden()) return;
   try {
@@ -183,6 +189,11 @@ function render(live = false): void {
       impactFovDeg: impactFrame.fovDeltaDeg,
       burstTrigger
     });
+    const hero = viewSim.player;
+    comfortTravel[2] = sim.o.phase === "playing" ? -sim.o.speed : 0;
+    comfort?.update(frameSeconds, canvas.clientWidth / Math.max(1, canvas.clientHeight), {
+      x: hero.x, y: 0.6 * hero.scale, z: hero.z, halfWidth: 0.6 + 0.6 * hero.scale, halfHeight: 0.6 + 0.6 * hero.scale, halfDepth: 0.6 + 0.6 * hero.scale
+    }, comfortTravel);
     app.step(0);
   } catch (error) {
     renderFailed = true;
@@ -239,7 +250,7 @@ const loop = createFixedStepLoop({
       return;
     }
     if (!config.manual) impactFrame = impactRig.step(frameSeconds);
-    render(!config.manual && sim.o.phase === "playing");
+    render(!config.manual && sim.o.phase === "playing", frameSeconds);
     updateHud();
     sampleQuality(frameSeconds);
   }
@@ -385,6 +396,8 @@ async function boot(): Promise<void> {
     ready = false;
     loop.stop();
     runtime = undefined;
+    comfort?.dispose();
+    comfort = undefined;
     qa.uninstall();
     sound.dispose();
   });
@@ -395,6 +408,7 @@ async function boot(): Promise<void> {
   if (disposed) return;
   loading.set(0.5);
   runtime = world.bind(app);
+  comfort = new MotionComfort(app);
   // Warm before assigning live batch slots: warm(false) collapses the temporary
   // slot zero, and the first update must still write the real road and gates there.
   // Keep the overlapping warm-up models behind the splash until the first real draw.

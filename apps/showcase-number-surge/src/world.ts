@@ -1333,12 +1333,15 @@ export function buildWorld(options: WorldOptions): World {
           lastBurstEvents = totalBursts;
           lastSmashEvents = o.events.smash;
           burstStartTime = time;
-          plumeActiveUntil = time + 0.65;
+          // The smoke is for a smashed wall only: at every gate it lit the top of the screen and then went out at once.
+          if (isSmash) plumeActiveUntil = time + 0.65;
           burstX = laneX;
           burstTint = isSmash ? [1.65, 1.28, 0.42] : [0.55, 1.45, 1.65];
           if (!view.reducedMotion) {
-            celebrationPlume.emitBlock([burstX, 0.85, -0.35], [4, 3, 2], 0.16);
-            if (isSmash) spawnVoronoiShatter(burstX);
+            if (isSmash) {
+              celebrationPlume.emitBlock([burstX, 0.85, -0.35], [4, 3, 2], 0.16);
+              spawnVoronoiShatter(burstX);
+            }
             if (isSmash || o.number >= 16) {
               mergeShockwave.trigger([burstX, 0.22, -0.35]);
               nsShockActive = true;

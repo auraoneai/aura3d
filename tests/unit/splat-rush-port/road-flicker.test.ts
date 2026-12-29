@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SurgeBreaks } from "../../../apps/showcase-number-surge/src/breaks";
 import { OrbBreaks } from "../../../apps/showcase-polarity-orbs/src/breaks";
-import { WallBreaks } from "../../../apps/showcase-shape-shift-sprint/src/breaks";
 import { breakFilm, film, paintFilm } from "./roadFilm";
 
 type Panel = Parameters<typeof breakFilm>[1][number];
@@ -36,26 +34,13 @@ describe("road effects through the film check", () => {
     for (const paint of [[1, 0.027, 0.246], [1, 0.434, 0], [0.004, 0.578, 0.687]] as const) expect(violations(paintFilm([0.82, 0.77, 0.66], paint, 24, 1))).toEqual([]);
   });
 
-  it("the blocks of all three gate games pass at top speed and closest spacing", () => {
-    const wall = new WallBreaks("full", () => node, () => false);
-    const cells = panelsOf(wall, () => { for (const [i, x] of [0, 2.3, -2.3].entries()) wall.cell(x, 0, i, 29, true); });
-    expect(cells).toHaveLength(3);
-    expect(violations(breakFilm([0.62, 0.57, 0.48], cells, 29, 13 / 29))).toEqual([]);
-
+  // Number Surge and Shape Shift Sprint throw their blocks differently: see flash-film.test.ts in their own folders.
+  it("the blocks of Polarity Orbs pass at top speed and closest spacing", () => {
     const orbs = new OrbBreaks("full", () => node, () => false);
     const shells = panelsOf(orbs, () => {
       for (const polarity of [1, -1]) for (const active of [true, false]) orbs.update({ orbs: [{ active, row: 1, x: 0, z: -1, polarity }], o: { speed: 26 } } as never, 0, 0);
     });
     expect(shells).toHaveLength(2);
     expect(violations(breakFilm([0.02, 0.03, 0.06], shells, 26, 12 / 26))).toEqual([]);
-
-    const surge = new SurgeBreaks("full", () => node, () => false);
-    const gates = panelsOf(surge, () => {
-      for (const kind of ["add", "sub", "mul2"]) for (const resolved of [false, true]) {
-        surge.update({ laneOffset: 1.6, speed: 29, rows: [{ active: true, resolved, z: 0 }], gates: [{ x: 1.6, kind }, { x: -1.6, kind }], events: { smash: 0, wallBlock: 0 } } as never, 0, 0);
-      }
-    });
-    expect(gates).toHaveLength(3);
-    expect(violations(breakFilm([0.05, 0.04, 0.12], gates, 29, 18 / 29))).toEqual([]);
   });
 });

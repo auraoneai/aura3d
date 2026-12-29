@@ -80,7 +80,7 @@ import {
   wallHoleExtents
 } from "./meshes";
 import { shakeOffset, type CameraPose, type Shown } from "./presentation";
-import { BREAKS_NODE, WallBreaks, breaksNode } from "./breaks";
+import { BREAKS_NODE, WallBreaks, breaksNode, roadBright } from "./breaks";
 import { detectSplashTier } from "../../../examples/shared/liquid-splash";
 import {
   buildBridgeViaductStationNode,
@@ -252,6 +252,26 @@ export const GATE_DIVE_RAMP = 1.6;
  * the cleared wall filled the lower half of the frame for ~0.4 s after every gate). Presentation only.
  */
 export const WALL_RETRACT_PER_M = 2;
+
+/**
+ * View z over which a gate's pedestals, ice pylons and floor stencils flatten to the road, before the runner reaches them.
+ * Dark against the pale clouds, they swept past the camera at every gate and flashed the near view (WCAG 2.3.1).
+ */
+export const PORTAL_FOLD = { from: -13, gone: -7 } as const;
+/** Height left, 1 to nearly 0. */
+export function portalHeight(z: number): number {
+  const t = Math.min(1, Math.max(0, (z - PORTAL_FOLD.from) / (PORTAL_FOLD.gone - PORTAL_FOLD.from)));
+  return Math.max(0.001, 1 - t * t * (3 - 2 * t));
+}
+
+/**
+ * The dark rims read best far off, where the runner picks a lane. Close by, three of them grow and sweep over the pale road at
+ * every gate, so on the last metres they turn to a tint of the same hue as bright as the wall. In 16 steps, 0 to 1.
+ */
+export const RIM_FADE = { from: -13, full: -6 } as const;
+export const rimNear = (z: number): number => Math.round(16 * Math.min(1, Math.max(0, (z - RIM_FADE.from) / (RIM_FADE.full - RIM_FADE.from)))) / 16;
+const RIM_PALE = SHAPE_LINEAR.map((c) => roadBright(c as Rgb, 0.92));
+const mixRgb = (a: Rgb, b: Rgb, t: number): Rgb => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
 /** Downward offset (m, <= 0) of a wall row whose front face is `behind` metres past the runner (`row.z - player.z`). */
 export function wallRetractY(behind: number): number {
@@ -553,7 +573,7 @@ export function buildWorld(options: WorldOptions): World {
   addBatch("walls", walls, dichroicGateSpec(WALL_LINEAR, GAME_FOG_START), false, true);
 
   const contact = new Batch(wallContactMesh(WALL_DIMS.cellWidth, 1.15), POOL.rows * 3, null, SCROLL_BOUNDS);
-  addBatch("wall-contact", contact, contactSpec(0.16));
+  addBatch("wall-contact", contact, contactSpec(0.08));
 
   const rimMeshes = [rimMesh(0), rimMesh(1), rimMesh(2)] as const;
   const rims = new Batch(rimMeshes[0], POOL.rows * 3, [1, 1, 1], SCROLL_BOUNDS);
@@ -780,6 +800,8 @@ export function buildWorld(options: WorldOptions): World {
       const smashed: boolean[] = Array.from({ length: POOL.rows * 3 }, () => false);
       let calm = false;
       const breaks = new WallBreaks(breaksTier, () => app.nodes.get?.(BREAKS_NODE), () => calm);
+      /** Wall cells whose row has been resolved: each is offered to the break effect once. */
+      const offered: boolean[] = Array.from({ length: POOL.rows * 3 }, () => false);
       const tokenKey: string[] = Array.from({ length: POOL.tokens }, () => "");
       const particleShown: boolean[] = Array.from({ length: POOL.particles + TRAIL_MAX }, () => false);
       const particleColor: string[] = Array.from({ length: POOL.particles + TRAIL_MAX }, () => "");
@@ -959,23 +981,25 @@ export function buildWorld(options: WorldOptions): World {
           }
           const { slot, fresh } = rowSlots.use(row);
           if (slot < 0) continue;
-          const portalVisible = row.z > -72 && row.z < 7;
+          const portalVisible = row.z > -72 && row.z - p.z < PORTAL_FOLD.gone;
           if (portalVisible) {
             activePortalSlots.add(slot);
-            node(`gate-portal-${slot}`).setVisible(true).setPosition(0, 0, row.z);
+            node(`gate-portal-${slot}`).setVisible(true).setPosition(0, 0, row.z).setScale([1, portalHeight(row.z - p.z), 1]);
           } else {
             node(`gate-portal-${slot}`).setVisible(false);
           }
           const z = scrollFrameZ(row.z, scroll);
           row.holes.forEach((hole, i) => {
             const idx = slot * 3 + i;
-            if (fresh) smashed[idx] = false;
+            if (fresh) { smashed[idx] = false; offered[idx] = false; }
             if (smashed[idx]) return;
-            const passed = row.resolved && row.matchedLane === i && breaks.on && !reduced;
-            if (passed || (row.resolved && row.matchedLane < 0 && nearestLaneIndex(row, p.x) === i)) {
+            const struck = row.resolved && row.matchedLane < 0 && nearestLaneIndex(row, p.x) === i;
+            // Offered once, when the row is resolved; a passed cell that throws nothing fades out with the rest of its wall.
+            const broke = row.resolved && !offered[idx] && (struck || row.matchedLane === i) && !reduced && breaks.cell(hole.laneX, row.z, hole.shapeIndex, o.speed) > 0;
+            offered[idx] = row.resolved;
+            if (broke || struck) {
               // Fitted through, or hit (mismatch, or the runner's centre was on solid wall): the cell breaks out of the row.
               smashed[idx] = true;
-              breaks.cell(hole.laneX, row.z, hole.shapeIndex, o.speed, passed);
               walls.collapse(idx);
               contact.collapse(idx);
               rims.collapse(idx);
@@ -1004,9 +1028,10 @@ export function buildWorld(options: WorldOptions): World {
             const proximityBoost = fits && within18m ? 0.42 * (1 - Math.max(0, p.z - row.z) / 18) : 0;
             const pulse = fits && !reduced ? 0.14 * (0.5 + 0.5 * Math.sin(elapsed * 7.5)) : 0;
             const glow = matched ? LOOK.rimGlowMatched : fits ? LOOK.rimGlow + proximityBoost + pulse : 0;
-            const key = hole.shapeIndex * 200 + Math.round(glow * 50);
+            const near = rimNear(row.z - p.z);
+            const key = (hole.shapeIndex * 200 + Math.round(glow * 50)) * 20 + near * 16;
             if (rimKey[idx] !== key) {
-              rims.setTone(idx, scaled(SHAPE_LINEAR[hole.shapeIndex] as Rgb, 1 + glow));
+              rims.setTone(idx, mixRgb(scaled(SHAPE_LINEAR[hole.shapeIndex] as Rgb, 1 + glow), RIM_PALE[hole.shapeIndex]!, near));
               rimKey[idx] = key;
             }
           });
@@ -1037,8 +1062,11 @@ export function buildWorld(options: WorldOptions): World {
           iceLeftNode.setVisible(approachingGate);
           iceRightNode.setVisible(approachingGate);
           if (approachingGate && nearestRow) {
-            iceLeftNode.setPosition(-4.75, 1.75, nearestRow.z + 0.1).setRotation(0, reduced ? 0 : elapsed * 0.9, 0);
-            iceRightNode.setPosition(4.75, 1.75, nearestRow.z + 0.1).setRotation(0, reduced ? 0 : -elapsed * 0.9, 0);
+            const tall = portalHeight(nearestRow.z - p.z);
+            iceLeftNode.setScale([1, tall, 1]);
+            iceRightNode.setScale([1, tall, 1]);
+            iceLeftNode.setPosition(-4.75, 1.75 * tall, nearestRow.z + 0.1).setRotation(0, reduced ? 0 : elapsed * 0.9, 0);
+            iceRightNode.setPosition(4.75, 1.75 * tall, nearestRow.z + 0.1).setRotation(0, reduced ? 0 : -elapsed * 0.9, 0);
           }
         }
         if (gateFieldNode) {

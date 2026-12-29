@@ -14,6 +14,7 @@ import { createImpactRig, HUD_THEMES, warmPrograms } from "@aura3d/engine/game";
 import { drainPopups } from "../../../examples/shared/runner-kit/index";
 import { createLoadingProgress, followAppLoading } from "../../../examples/shared/loading-progress";
 import { labAppOptions, readLabFlags } from "../../../examples/shared/lab-flags";
+import { MotionComfort } from "../../../examples/shared/motion-comfort";
 import { createWorkerRendererWorker } from "@aura3d/engine/worker";
 import { CONFIG, IDLE, NumberSurgeSim, TRACE_COLUMNS, replay, type Input, type Phase } from "./sim";
 import { ChaseCamera, SteadyCamera, createNumberSurgePresenter } from "./presentation";
@@ -263,6 +264,11 @@ let lastRenderMs = -1;
 let breachSlowMoTimer = 0;
 let breachStepBudget = 0;
 
+/** Smears what sweeps across the screen (flash safety, WCAG 2.3.1). The road scrolls past a camera that keeps its place, so the
+ * road's speed is passed on as the camera's travel. */
+let comfort: MotionComfort | undefined;
+const comfortTravel: [number, number, number] = [0, 0, 0];
+
 function render(live = false): void {
   if (!app || !runtime || renderFailed || isPageHidden()) return;
   try {
@@ -280,6 +286,10 @@ function render(live = false): void {
     const nowMs = typeof performance !== "undefined" ? performance.now() : 0;
     const frameDt = lastRenderMs < 0 ? 0 : Math.min(0.1, Math.max(0, (nowMs - lastRenderMs) / 1000));
     lastRenderMs = nowMs;
+    comfortTravel[2] = sim.o.phase === "playing" ? -sim.o.speed : 0;
+    comfort?.update(frameDt, canvas.clientWidth / Math.max(1, canvas.clientHeight), {
+      x: shown?.laneOffset ?? sim.o.laneOffset, y: 0.7, z: 0, halfWidth: 1.4, halfHeight: 1.3, halfDepth: 1.3
+    }, comfortTravel);
     app.step(frameDt);
   } catch (error) {
     renderFailed = true;
@@ -397,6 +407,8 @@ async function boot(): Promise<void> {
     loop.stop();
     if (scoreFrame !== undefined) cancelAnimationFrame(scoreFrame);
     runtime = undefined;
+    comfort?.dispose();
+    comfort = undefined;
     app = undefined;
     dropInput();
     qa.uninstall();
@@ -410,6 +422,7 @@ async function boot(): Promise<void> {
   if (signal.aborted) return;
   loading.set(0.5);
   runtime = world.bind(app);
+  comfort = new MotionComfort(app);
   runtime.update(sim, canvas.clientWidth / Math.max(1, canvas.clientHeight));
   runtime.warm(true);
   loading.set(0.65);
