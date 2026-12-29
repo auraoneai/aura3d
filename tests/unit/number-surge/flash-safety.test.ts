@@ -54,7 +54,7 @@ describe("number surge flash safety", () => {
     expect(numbers.halfWidth * 0.75).toBeGreaterThan(CONFIG.GATE_LANES[1] + DIMS.OP_LABEL_W / 2 - 0.01);
     expect(numbers.z).toBeCloseTo(-CONFIG.ROW_SPACING, 6);
     expect(ball.halfWidth).toBeCloseTo(1.4, 6);
-    let last = BREAK_SHARP.halfWidth;
+    let last: number = BREAK_SHARP.halfWidth;
     for (let s = 0; s <= BREAK_SHARP.seconds + 0.1; s += 1 / 60) {
       areas.update(sim.o, 1.6, 0, s);
       expect(last - ball.halfWidth).toBeGreaterThan(-1e-9);
