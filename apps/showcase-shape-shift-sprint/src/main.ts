@@ -12,7 +12,6 @@ import { createGradingLut, createImpactRig, createProceduralSfx, warmPrograms } 
 import { createLoadingProgress, followAppLoading } from "../../../examples/shared/loading-progress";
 import { labAppOptions, readLabFlags } from "../../../examples/shared/lab-flags";
 import { MotionComfort } from "../../../examples/shared/motion-comfort";
-import { SharpArea } from "./sharpArea";
 import { createWorkerRendererWorker } from "@aura3d/engine/worker";
 import { IDLE, PHASE_CODE, ShapeShiftSim, TRACE_COLUMNS, replay, type Input } from "./sim";
 import { AUTOPLAY_PILOT, Autopilot } from "./autopilot";
@@ -173,7 +172,6 @@ const isPageHidden = (): boolean =>
  * road's speed is passed on as the camera's travel. */
 let comfort: MotionComfort | undefined;
 const comfortTravel: [number, number, number] = [0, 0, 0];
-const sharpArea = new SharpArea();
 
 function render(live = false, frameSeconds = 0): void {
   if (!app || !runtime || renderFailed) return;
@@ -193,8 +191,9 @@ function render(live = false, frameSeconds = 0): void {
     });
     const hero = viewSim.player;
     comfortTravel[2] = sim.o.phase === "playing" ? -sim.o.speed : 0;
-    const reach = 0.6 + 0.6 * hero.scale, runner = { x: hero.x, y: 0.6 * hero.scale, z: hero.z, halfWidth: reach, halfHeight: reach, halfDepth: reach }, camera = app.camera?.presented();
-    comfort?.update(frameSeconds, canvas.clientWidth / Math.max(1, canvas.clientHeight), camera ? sharpArea.update(camera, runner, runtime.blocks) : runner, comfortTravel);
+    comfort?.update(frameSeconds, canvas.clientWidth / Math.max(1, canvas.clientHeight), {
+      x: hero.x, y: 0.6 * hero.scale, z: hero.z, halfWidth: 0.6 + 0.6 * hero.scale, halfHeight: 0.6 + 0.6 * hero.scale, halfDepth: 0.6 + 0.6 * hero.scale
+    }, comfortTravel);
     app.step(0);
   } catch (error) {
     renderFailed = true;

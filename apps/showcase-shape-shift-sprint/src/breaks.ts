@@ -8,10 +8,9 @@
  * every colour has the brightness of the road, so a block shows by its hue and not by light and dark. The hue is kept as strong
  * as that allows (`roadBright`) and the blocks are large enough to read at the camera's distance.
  *
- * They fly close together and well inside the kerbs: the sharp area of the motion smear stretches over them (sharpArea.ts), and a
- * wide throw pulled the candy pillars and the road's edge into it, which then swept past unsmeared.
+ * The motion smear softens them like everything else on the road. Two versions that kept a sharp area over the blocks failed the
+ * flash check on a GPU; the version before them passed.
  */
-import type { DebrisHandle } from "../../showcase-port-shared/settlingDebris";
 import { DEBRIS_LIMIT, RoadDebris, roadDebrisNode, type RoadDebrisOptions } from "../../../examples/shared/road-fx";
 import { detectSplashTier, type SplashTier } from "../../../examples/shared/liquid-splash";
 import { SHAPE_LINEAR } from "./look";
@@ -44,15 +43,9 @@ export const breaksNode = (tier: SplashTier = detectSplashTier(false)) =>
 
 export class WallBreaks {
   readonly pieces: RoadDebris;
-  /** Matrices of the blocks as last drawn, for the sharp area of the motion smear (sharpArea.ts). */
-  drawn: ArrayLike<number> | null = null;
 
   constructor(private readonly tier: SplashTier, resolve: RoadDebrisOptions["resolve"], reducedMotion: () => boolean) {
-    const node: DebrisHandle = {
-      setInstanceMatrices: (matrices, count, rgba) => { this.drawn = matrices; return resolve()?.setInstanceMatrices(matrices, count, rgba); },
-      setVisible: (visible) => resolve()?.setVisible(visible)
-    };
-    this.pieces = new RoadDebris({ tier, resolve: () => (resolve() ? node : null), reducedMotion, halfRoad: ROAD_DIMS.width / 2, seed: 0x5353 });
+    this.pieces = new RoadDebris({ tier, resolve, reducedMotion, halfRoad: ROAD_DIMS.width / 2, seed: 0x5353 });
   }
 
   /** `z` is the row's view position. Throws nothing on the low tier, or while blocks of the last break still fly. */
