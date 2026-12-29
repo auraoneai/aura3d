@@ -22,6 +22,16 @@ describe("flash-check HTML layers", () => {
     expect(vignette[0]).toBeGreaterThan(80);
   });
 
+  it("draws a round vignette with several stops around its own centre", () => {
+    const layer = parseLayer({ ...full, image: "radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0) 0px, rgba(0, 0, 0, 0) 40%, rgba(0, 200, 0, 0.5) 70%, rgb(200, 0, 0) 100%)" }), rgb = grey(0);
+    compositeLayers(rgb, 10, 10, [layer]);
+    expect([rgb[(5 * 10 + 5) * 3], rgb[(5 * 10 + 5) * 3 + 1]]).toEqual([0, 0]);
+    expect(rgb[(5 * 10 + 9) * 3 + 1]).toBeGreaterThan(50);
+    expect(rgb[0]).toBeGreaterThan(100);
+    // Cut off or stacked backgrounds must not be half drawn.
+    expect(parseLayer({ ...full, image: "radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0) 0px, rgba(0, 0" }).unmodelled).toBeDefined();
+  });
+
   it("names a background it cannot draw instead of ignoring it, and picks the layers on screen at a time", () => {
     expect(parseLayer({ ...full, image: "linear-gradient(red, blue)" })).toEqual({ unmodelled: "linear-gradient(red, blue)" });
     const log = [[0, []], [100, ["a"]], [250, []]];

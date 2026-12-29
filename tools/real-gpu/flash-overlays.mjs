@@ -29,7 +29,7 @@ export const OVERLAY_SAMPLER = "(" + (() => {
       const clear = /^rgba\(.*, 0\)$|^transparent$/.test(s.backgroundColor);
       if (opacity < 0.004 || (clear && s.backgroundImage === "none")) continue;
       const r = e.getBoundingClientRect();
-      now.push({ id: e.id || e.className || e.tagName, color: clear ? "" : s.backgroundColor, image: s.backgroundImage === "none" ? "" : s.backgroundImage.slice(0, 300), opacity: +opacity.toFixed(3), blend: s.mixBlendMode, clip: s.clipPath === "none" ? "" : s.clipPath, rect: [r.left / innerWidth, r.top / innerHeight, r.right / innerWidth, r.bottom / innerHeight].map((v) => +v.toFixed(3)) });
+      now.push({ id: e.id || e.className || e.tagName, color: clear ? "" : s.backgroundColor, image: s.backgroundImage === "none" ? "" : s.backgroundImage.slice(0, 1000), opacity: +opacity.toFixed(3), blend: s.mixBlendMode, clip: s.clipPath === "none" ? "" : s.clipPath, rect: [r.left / innerWidth, r.top / innerHeight, r.right / innerWidth, r.bottom / innerHeight].map((v) => +v.toFixed(3)) });
     }
     const key = JSON.stringify(now);
     if (key !== last) { last = key; log.push([+(performance.now() - t0).toFixed(1), now]); }
@@ -42,16 +42,18 @@ export const OVERLAY_SAMPLER = "(" + (() => {
 const rgba = (text) => { const v = (/rgba?\(([^)]+)\)/.exec(text)?.[1] ?? "").split(/[,/\s]+/).filter(Boolean).map(Number); return v.length >= 3 ? [v[0], v[1], v[2], v[3] ?? 1] : null; };
 
 /**
- * One logged layer as something that can be drawn: a flat colour, or a two-stop radial gradient (the kit's vignette), clipped to a
- * box and optionally a circle. Returns { unmodelled } for backgrounds this does not understand, so a report can name them.
+ * One logged layer as something that can be drawn: a flat colour, or one radial gradient (a vignette) with its stops in percent,
+ * clipped to a box and optionally a circle. Returns { unmodelled } for backgrounds this does not understand, so a report can name them.
  */
 export function parseLayer(layer) {
   const circle = /circle\(([\d.]+)% at ([\d.]+)% ([\d.]+)%\)/.exec(layer.clip ?? "");
   const base = { opacity: layer.opacity, blend: layer.blend, rect: layer.rect, circle: circle ? circle.slice(1).map((v) => Number(v) / 100) : null };
   if (layer.image) {
-    const stops = [...layer.image.matchAll(/(rgba?\([^)]+\)|transparent)\s*([\d.]+)%/g)].map((m) => ({ color: rgba(m[1]) ?? [0, 0, 0, 0], at: Number(m[2]) / 100 }));
-    if (/^radial-gradient\(/.test(layer.image) && stops.length === 2) return { ...base, stops };
-    return { unmodelled: layer.image };
+    const gradient = /^radial-gradient\((?:(circle|ellipse)?\s*(?:at (center center|[\d.]+% [\d.]+%))?\s*,)?((?:\s*(?:rgba?\([^)]+\)|transparent) (?:[\d.]+%|0px),?)+)\)$/.exec(layer.image);
+    const stops = [...(gradient?.[3] ?? "").matchAll(/(rgba?\([^)]+\)|transparent) ([\d.]+)/g)].map((m) => ({ color: rgba(m[1]) ?? [0, 0, 0, 0], at: Number(m[2]) / 100 }));
+    if (stops.length < 2) return { unmodelled: layer.image };
+    const center = /^[\d.]/.test(gradient[2] ?? "") ? gradient[2].split(" ").map((v) => parseFloat(v) / 100) : [0.5, 0.5];
+    return { ...base, stops, center, round: gradient[1] === "circle" };
   }
   const color = rgba(layer.color ?? "");
   return color ? { ...base, color } : { unmodelled: layer.color };
@@ -72,9 +74,14 @@ export function compositeLayers(rgb, width, height, layers) {
       }
       let color = layer.color;
       if (layer.stops) {
-        // An ellipse to the farthest corner reaches 100% at the corner: sqrt(2) times the half sizes.
-        const d = Math.hypot((u - 0.5) * 2, (v - 0.5) * 2) / Math.SQRT2, [a, z] = layer.stops, k = Math.max(0, Math.min(1, (d - a.at) / (z.at - a.at)));
-        color = [z.color[0], z.color[1], z.color[2], a.color[3] + (z.color[3] - a.color[3]) * k];
+        // Both shapes reach 100% at the farthest corner; an ellipse is sqrt(2) times the distances to the farthest sides.
+        const [cx, cy] = layer.center, fx = Math.max(cx, 1 - cx), fy = Math.max(cy, 1 - cy);
+        const d = layer.round ? Math.hypot((u - cx) * w, (v - cy) * h) / Math.hypot(fx * w, fy * h) : Math.hypot((u - cx) / fx, (v - cy) / fy) / Math.SQRT2;
+        let i = 1; while (i < layer.stops.length - 1 && d > layer.stops[i].at) i++;
+        const a = layer.stops[i - 1], z = layer.stops[i], k = Math.max(0, Math.min(1, (d - a.at) / Math.max(1e-6, z.at - a.at)));
+        // CSS mixes the stops with their colours already multiplied by alpha.
+        const mixed = a.color[3] * (1 - k) + z.color[3] * k;
+        color = [0, 1, 2].map((c) => mixed > 0 ? (a.color[c] * a.color[3] * (1 - k) + z.color[c] * z.color[3] * k) / mixed : 0); color.push(mixed);
       }
       const alpha = color[3] * layer.opacity, at = (y * width + x) * 3;
       if (alpha <= 0) continue;
