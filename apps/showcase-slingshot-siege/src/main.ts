@@ -19,6 +19,7 @@ import {
 } from "@aura3d/engine";
 import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
 import { MotionComfort } from "../../../examples/shared/motion-comfort";
+import { createSiegeShake } from "./game/cameraShake";
 import { createLoadingProgress } from "../../showcase-port-shared/loading-progress";
 import { AMMO, type AmmoId } from "./game/ammo";
 import { siegeAudio } from "./game/audio";
@@ -683,6 +684,7 @@ let camPos: [number, number, number] = [-2.5, 4.0, 15.5];
 let camTgt: [number, number, number] = [-0.5, 1.5, 0];
 let panToFort = false;
 let trauma = 0;
+const cameraShake = createSiegeShake();
 let orbitT = 0;
 /** SS47-C1: the 3 s opening move (fort wide, cut to the sling); any key or pointer skips it. Camera only. */
 const intro = { t: 0, done: !introEnabled({ reducedMotion: REDUCED, demo: DEMO || autoPlay, param: params.get("intro") }), skipped: false, shot: "aim" as string };
@@ -799,24 +801,16 @@ function updateCamera(dt: number, elapsed: number): void {
   camTgt = [camTgt[0] + (dtg[0] - camTgt[0]) * k, camTgt[1] + (dtg[1] - camTgt[1]) * k, camTgt[2] + (dtg[2] - camTgt[2]) * k];
 
   trauma = Math.max(0, trauma - dt * 1.9);
-  const sh = REDUCED ? 0 : trauma * trauma * 0.35;
-  // deterministic shake — hash of the frame counter, no Math.random (repo rule)
-  const n = (lane: number): number => {
-    let h = Math.imul(frames | 0, 0x27d4eb2d) ^ Math.imul((lane + SEED) | 0, 0x165667b1);
-    h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
-    h ^= h >>> 13;
-    return (h >>> 0) / 4294967296 - 0.5;
-  };
-  // Release punch + ImpactRig real-dt shake & FOV kick.
+  const shake = cameraShake.step(dt, REDUCED ? 0 : trauma);
+  // Release punch + ImpactRig FOV kick. The rig's own 8 to 10 Hz shake is left out: `cameraShake` carries every hit.
   kick = Math.max(0, kick - dt * 2.8);
   const kk = kick * kick;
   const vx = camPos[0] - camTgt[0], vy = camPos[1] - camTgt[1], vz = camPos[2] - camTgt[2];
   const vl = Math.hypot(vx, vy, vz) || 1;
   const pb = (KICK.punch * kk) / vl;
-  const rigShake = lastImpactState.shakeOffset;
-  const px = camPos[0] + n(0) * sh + rigShake[0] + vx * pb;
-  const py = camPos[1] + n(1) * sh + rigShake[1] + vy * pb;
-  const pz = camPos[2] + n(2) * sh + rigShake[2] + vz * pb;
+  const px = camPos[0] + shake[0] + vx * pb;
+  const py = camPos[1] + shake[1] + vy * pb;
+  const pz = camPos[2] + shake[2] + vz * pb;
   const fov = (camState === "follow" ? 50 : 55) + KICK.fovDeg * kk + lastImpactState.fovDeltaDeg;
 
   app.camera?.setPose({ position: [px, py, pz], target: camTgt, fov });
@@ -1668,7 +1662,7 @@ function consumeEvents(): void {
           bossToppleTimer = 1.1;
           bossToppleAt = [ev.at[0], ev.at[1], ev.at[2]];
           if (!REDUCED) collapseSlowMoT = Math.max(collapseSlowMoT, 0.92);
-          impactRig.trigger({ freezeSeconds: 0.068, trauma: 0.56, fovKickDeg: 3.1 });
+          impactRig.trigger({ freezeSeconds: 0.068, fovKickDeg: 3.1 });
           impactChunks.spawnDirectional("wood", ev.at, impactDirectionFor(ev.at), 8);
           impactChunks.spawnDirectional("stone", ev.at, impactDirectionFor(ev.at), 6);
         }
@@ -1724,7 +1718,8 @@ function consumeEvents(): void {
       }
       case "slowmo": {
         if (!REDUCED) collapseSlowMoT = Math.max(collapseSlowMoT, 0.85);
-        impactRig.trigger({ freezeSeconds: 0.062, trauma: 0.46, fovKickDeg: 2.6 });
+        trauma = Math.min(1.6, trauma + 0.46);
+        impactRig.trigger({ freezeSeconds: 0.062, fovKickDeg: 2.6 });
         if (!REDUCED) hud.toast("SLOW-MO COLLAPSE", "gold");
         break;
       }
