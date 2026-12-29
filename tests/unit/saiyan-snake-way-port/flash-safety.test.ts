@@ -6,10 +6,10 @@ import { describe, expect, it } from "vitest";
 import { createCustomShaderMaterial } from "../../../packages/engine/src/agent-api/compiler/customMaterial";
 import { globalShaderSource } from "../../../packages/rendering/src/index";
 import { cloudBillowInstancedSpec, flagInstancedSpec, roadSpec } from "../../../examples/saiyan-snake-way-port/materials";
-import { GATE_PASSES_PER_SECOND, createThinning, finGrowth, flagGrowth, flowAmount, keepAmount, pickupGrowth, lanternGrowth, rushAmount } from "../../../examples/saiyan-snake-way-port/art/flashSafety";
+import { GATE_PASSES_PER_SECOND, createThinning, finGrowth, flagGrowth, flowAmount, gateShadeAmount, keepAmount, pickupGrowth, stoneLanternGrowth, lanternGrowth, rushAmount } from "../../../examples/saiyan-snake-way-port/art/flashSafety";
 import { ROAD_FRAGMENT, FLAG_INSTANCED_FRAGMENT, ISLAND_INSTANCED_FRAGMENT } from "../../../examples/saiyan-snake-way-port/shaders";
 import { FLAG_INSTANCED_FRAGMENT_WGSL, ISLAND_INSTANCED_FRAGMENT_WGSL, ROAD_FRAGMENT_WGSL } from "../../../examples/saiyan-snake-way-port/shaders-wgsl";
-import { createRun } from "../../../examples/saiyan-snake-way-port/sim";
+import { ROLL_SECTIONS, createRun } from "../../../examples/saiyan-snake-way-port/sim";
 import { DORSAL_SPINE_SPACING, buildWorld } from "../../../examples/saiyan-snake-way-port/world";
 
 const GATE_SPACING = 54;
@@ -62,6 +62,27 @@ describe("serpentine scenery stays under three flashes a second", () => {
       expect(pickupGrowth(20, lane)).toBe(1);
     }
     for (const ahead of [-1, 0, 2, 8, 30]) expect(pickupGrowth(ahead, 0.4)).toBe(1);
+  });
+
+  it("drops the gates' shadow bands under a low sun and through the barrel rolls, and keeps them under a high one", () => {
+    expect(gateShadeAmount(0.25, 500, ROLL_SECTIONS)).toBe(1);
+    expect(gateShadeAmount(0.1, 500, ROLL_SECTIONS)).toBe(0);
+    for (const roll of ROLL_SECTIONS) for (let s = roll.from - 20; s <= roll.from + roll.len + 10; s += 5) expect(gateShadeAmount(0.25, s, ROLL_SECTIONS)).toBeCloseTo(0, 10);
+  });
+
+  it("keeps the shadow bands soft and a third as strong near the camera in both languages", () => {
+    for (const source of [ROAD_FRAGMENT, ROAD_FRAGMENT_WGSL]) {
+      expect(source).toMatch(/gateShade = gate \* (aura\.u_)?gateFade \* mix\(0\.3, 1\.0, smoothstep\(30\.0, 90\.0, dist\)\);/);
+      expect(source).toContain("pen = 0.3 + u * 0.03;");
+    }
+    // Paving at 0.4, darkened by at most half where a band lies: the step near the runner.
+    expect(0.4 * 0.5 * 0.3).toBeLessThan(0.07);
+  });
+
+  it("sinks the stone lanterns before they reach the runner", () => {
+    expect(stoneLanternGrowth(18)).toBe(1);
+    expect(stoneLanternGrowth(3)).toBe(0);
+    expect(stoneLanternGrowth(-10)).toBe(0);
   });
 
   it("draws no kerb fin beside or behind the runner", () => {

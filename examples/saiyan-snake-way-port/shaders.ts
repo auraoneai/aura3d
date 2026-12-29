@@ -459,7 +459,7 @@ void main() {
   // GU47 phase 4 (rubric: shadows): the pilgrim gates' sun shadows on the plates and flanks, traced analytically from the
   // gates' boxes (0.8 m posts 9.6 m tall, tie 7.72-8.07 m, lintel 9.15-9.75 m, ridge 9.79-10.01 m) along the ground direction away from
   // the sun. Penumbra widens with distance from the caster, like the PCSS key.
-  if (gateSun.z > 0.005 && gateSun.x < -0.15 && lookMode > 0.5 && top + (1.0 - depth) > 0.2) {
+  if (gateFade > 0.004 && gateSun.z > 0.005 && gateSun.x < -0.15 && lookMode > 0.5 && top + (1.0 - depth) > 0.2) {
     float te = gateSun.z;
     float gate = 0.0;
     float k0 = ceil(s / gateSpacing);
@@ -469,7 +469,7 @@ void main() {
       float u = (s - s0) / gateSun.x;             // ground run from the gate's foot to this fragment (>= 0)
       float h = u * te;                           // caster height whose shadow lands here
       if (h > 16.4) break;
-      float pen = 0.12 + u * 0.012;
+      float pen = 0.3 + u * 0.03;
       float xr = vCross.x - u * gateSun.y;        // this fragment traced back under the gate plane
       float post = (1.0 - smoothstep(0.4, 0.4 + pen, abs(xr - gatePost))) + (1.0 - smoothstep(0.4, 0.4 + pen, abs(xr + gatePost)));
       post *= 1.0 - smoothstep(14.6, 15.0, h);
@@ -478,7 +478,8 @@ void main() {
       float lintel = (smoothstep(14.75 - hb, 14.75, h) - smoothstep(15.95, 15.95 + hb, h)) * (1.0 - smoothstep(gatePost + 2.6, gatePost + 2.9 + pen, abs(xr)));
       gate = max(gate, clamp(max(post, max(tie, lintel)), 0.0, 1.0));
     }
-    gateShade = gate;
+    // The bands slide under the runner several times a second: near the camera their step stays far below a flash (WCAG 2.3.1).
+    gateShade = gate * gateFade * mix(0.3, 1.0, smoothstep(30.0, 90.0, dist));
   }
   vec3 col = toon(albedo, N);
   col += mix(vec3(1.0, 0.82, 0.9), lookSunColor, lookMode) * pow(max(dot(N, SUN_DIR), 0.0), 3.0) * mix(0.07, 0.18, lookMode) * top;

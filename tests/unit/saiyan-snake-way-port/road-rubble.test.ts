@@ -120,6 +120,27 @@ describe("Serpentine road rubble", () => {
     expect(seen.state).toBe(play(false).state);
   });
 
+  it("never lets a thrown stone look large from the chase camera, and drops it before it passes", () => {
+    const { app, rubble } = make(), S = createRun(), pilot = createAutoplay();
+    let drawn = 0;
+    for (let i = 0; i < 60 * 30; i++) {
+      stepRun(S, pilot.next(S), STEP);
+      rubble.update(S, STEP);
+      const m = app.live.get("serpent-stones")!.setInstanceMatrices.mock.calls.at(-1)?.[0] as Float32Array | undefined;
+      if (!m || i % 6 !== 0) continue;
+      const f = frameAt(samples, S.s);
+      for (let o = 0; o < m.length; o += 16) {
+        const size = Math.hypot(m[o]!, m[o + 1]!, m[o + 2]!);
+        if (size < 0.01) continue;
+        drawn++;
+        const ahead = (m[o + 12]! - f.p[0]) * f.F[0] + (m[o + 13]! - f.p[1]) * f.F[1] + (m[o + 14]! - f.p[2]) * f.F[2];
+        expect(ahead).toBeGreaterThan(-4);
+        if (ahead < 30) expect(size / Math.max(1, ahead + 6)).toBeLessThan(0.04);
+      }
+    }
+    expect(drawn).toBeGreaterThan(500);
+  });
+
   it("starts clean on a restart and lets go of a replaced scene", () => {
     const { app, rubble } = make();
     rubble.update(run(700), 1 / 60);

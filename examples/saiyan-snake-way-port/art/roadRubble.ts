@@ -15,7 +15,7 @@ import { seededRandom } from "@aura3d/engine/procedural";
 import { GrainPool, PuffPool, lumpGeometry, puffGeometry, puffSpec, type GroundFxTier } from "../../shared/ground-fx";
 import type { RoadSample } from "../road";
 import { ROAD_LENGTH, SAMPLE_SPACING, type RunState } from "../sim";
-import { createThinning, keepAmount, rushAmount } from "./flashSafety";
+import { createThinning, keepAmount, rushAmount, smooth01 } from "./flashSafety";
 import { surfaceHeight } from "./grounding";
 
 export interface RubbleBudget { readonly perDrift: number; readonly drifts: number; readonly stones: number; readonly puffs: number }
@@ -33,6 +33,9 @@ export const DRIFT_SPACING = 24;
 const DRIFT_LENGTH = 7;
 /** Rubble keeps this far (m) from the road's centre line: the outer lanes run at 2.3 m. */
 export const LANE_CLEAR = 2.85;
+/** The chase camera follows about this far (m) behind the runner, and no loose stone may look wider than this (radians) from it. */
+const CAMERA_BACK = 6;
+const LARGEST_LOOK = 0.035;
 /** Pieces that leave the body fall this far below the road before they are gone. */
 const ABYSS = -60;
 /** Road entities that break into pieces when the runner hits them. */
@@ -222,7 +225,7 @@ export class RoadRubble {
     this.stride += moved;
     if (this.stride < 2.2 || calm <= 0.05) return;
     this.stride %= 2.2;
-    this.burst(run, 5 * calm, 0.55);
+    this.burst(run, 3 * calm, 0.55);
   }
 
   /** Loose stone under the runner's feet: it is knocked along with him, so it stays in view before it falls behind. */
@@ -264,8 +267,11 @@ export class RoadRubble {
       out[o + 15] = 1;
       if (matrices[o + 4] === 0 && matrices[o + 5] === 0) { out.fill(0, o, o + 12); continue; }
       const { p, r, u, f } = probe.at(-matrices[o + 14]!);
+      // A stone flying close to the camera would fill the view: its size there is capped, and behind the runner it shrinks away.
+      const ahead = -matrices[o + 14]! - this.lastS, size = Math.hypot(matrices[o]!, matrices[o + 1]!, matrices[o + 2]!);
+      const near = smooth01(-3.5, -0.5, ahead) * Math.min(1, (LARGEST_LOOK * Math.max(1, ahead + CAMERA_BACK)) / Math.max(1e-4, size));
       for (let c = 0; c < 3; c++) {
-        for (let k = 0; k < 12; k += 4) out[o + k + c] = r[c]! * matrices[o + k]! + u[c]! * matrices[o + k + 1]! - f[c]! * matrices[o + k + 2]!;
+        for (let k = 0; k < 12; k += 4) out[o + k + c] = (r[c]! * matrices[o + k]! + u[c]! * matrices[o + k + 1]! - f[c]! * matrices[o + k + 2]!) * near;
         out[o + 12 + c] = p[c]! + r[c]! * matrices[o + 12]! + u[c]! * matrices[o + 13]!;
       }
     }

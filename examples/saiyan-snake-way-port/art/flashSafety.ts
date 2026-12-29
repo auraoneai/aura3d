@@ -35,6 +35,21 @@ export function pickupGrowth(ahead: number, aside: number): number {
   return 1 + (near - 1) * smooth01(0.9, 1.9, Math.abs(aside));
 }
 
+/** Size of the big stone lantern `ahead` metres in front of the runner: it sinks into the flank before it fills the view's edge. */
+export const stoneLanternGrowth = (ahead: number): number => smooth01(3, 18, ahead);
+
+/**
+ * 0..1 strength of the torii's shadow bands on the road, from the tangent of the sun's height over the road. A low sun
+ * stretches the shadows over 100 m and more, and every bend in the road then sweeps them over the whole view faster than the
+ * runner moves; in a barrel roll the sun turns round the road and they whip across it. They show while the sun stands high
+ * enough for the bands to lie still. Close to the camera the shader keeps only a third of them (`ROAD_FRAGMENT`).
+ */
+export function gateShadeAmount(sunTangent: number, s: number, rolls: readonly { readonly from: number; readonly len: number }[]): number {
+  let still = smooth01(0.12, 0.2, sunTangent);
+  for (const roll of rolls) still *= 1 - smooth01(roll.from - 60, roll.from - 20, s) * (1 - smooth01(roll.from + roll.len + 10, roll.from + roll.len + 50, s));
+  return still;
+}
+
 /** 0..1 running blur: near paving and near cloud banks lose their fine contrast as soon as the runner is under way. */
 export const flowAmount = (speed: number): number => smooth01(6, 20, speed);
 

@@ -62,7 +62,7 @@ import { createCinePostDriver, type CinePostState } from "./art/cinePost";
 import { createShotDirector, type Shot } from "./art/shots";
 import { RoadRubble } from "./art/roadRubble";
 import { pageGroundFxTier } from "../shared/ground-fx";
-import { createThinning, finGrowth, flagGrowth, flowAmount, keepAmount, lanternGrowth, pickupGrowth, rushAmount } from "./art/flashSafety";
+import { createThinning, finGrowth, flagGrowth, flowAmount, gateShadeAmount, keepAmount, lanternGrowth, pickupGrowth, rushAmount, stoneLanternGrowth } from "./art/flashSafety";
 import { BEND_PROBE, auraPulse, createRunnerAnimator, runnerLean, type MixerActorLike, type RunnerAnimator } from "./art/motion";
 import { labCameraOptions, readLabFlags } from "../shared/lab-flags";
 
@@ -1131,6 +1131,7 @@ export function buildWorld(options: WorldOptions = {}): World {
           const te = Math.max(0.01, su) / Math.sqrt(Math.max(1e-4, 1 - su * su));
           const roadNode = node("road") as Partial<ReturnType<typeof node>>;
           roadNode.setUniform?.("gateSun", [gn[0] * frame.F[0] + gn[1] * frame.F[1] + gn[2] * frame.F[2], gn[0] * frame.R[0] + gn[1] * frame.R[1] + gn[2] * frame.R[2], te]);
+          roadNode.setUniform?.("gateFade", gateShadeAmount(te, S.s, ROLL_SECTIONS));
           if (lookSkipAt !== Math.round(S.s / 100)) {
             lookSkipAt = Math.round(S.s / 100);
             const near = STAGE_BOARDS.map((b) => b.s).sort((x, y) => Math.abs(x - S.s) - Math.abs(y - S.s));
@@ -1215,7 +1216,7 @@ export function buildWorld(options: WorldOptions = {}): World {
           // Idol lanterns stand on the serpent's flank outside the parapet (10.4 m out they hung in open air)
           const lp = idol ? groundedBase(lf, side * LANTERN_LATERAL * lf.girth, LANTERN_FOOT) : onRoad(lf, side * 10.4, 0.4);
           const le = matrixEuler(frameBasis(lf, side > 0 ? -Math.PI / 2 : Math.PI / 2));
-          h.setPosition(lp[0], lp[1], lp[2]).setRotation(le[0], le[1], le[2]);
+          h.setPosition(lp[0], lp[1], lp[2]).setRotation(le[0], le[1], le[2]).setScale(title ? 1 : Math.max(0.01, stoneLanternGrowth(rel)));
         }
         for (let i = 0; i < ISLAND_COUNT; i++) {
           const h = show(`island-${i}`, true);

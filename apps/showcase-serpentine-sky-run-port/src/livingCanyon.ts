@@ -363,8 +363,9 @@ export function createSerpentLivingCanyon(): SerpentLivingCanyon {
   const shockwave = effects.shockwave({
     name: SHOCKWAVE_ID,
     origin: [0, 1.5, 0],
-    // It ends short of the chase camera 5.75 m behind: a wider ring swept a bright veil over the whole view at every gate.
-    maxRadius: 4.4,
+    // It travels with the runner and ends short of the chase camera (4.2 m behind at the nearest): left behind at the gate, or
+    // any wider, it swept a bright veil over the whole view at every gate.
+    maxRadius: 3.8,
     distortion: 0.32,
     duration: 0.56,
     ringWidth: 0.16,
@@ -548,9 +549,10 @@ export function createSerpentLivingCanyon(): SerpentLivingCanyon {
           const active = sw.isActive();
           shockwaveHandle.setVisible(active);
           if (active) {
-            shockwaveHandle.setPosition(sw.origin[0], sw.origin[1], sw.origin[2]);
+            const at = runnerWorldPos(state);
+            shockwaveHandle.setPosition(at[0], at[1], at[2]);
             try {
-              shockwaveHandle.setUniform?.("u_shockOrigin", [...sw.origin]);
+              shockwaveHandle.setUniform?.("u_shockOrigin", [at[0], at[1], at[2]]);
               shockwaveHandle.setUniform?.("u_shockParams", [
                 sw.getCurrentRadius(),
                 sw.getProgress(),

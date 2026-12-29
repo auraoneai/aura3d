@@ -177,6 +177,8 @@ export const roadSpec = (): CustomSpec => ({
      */
     gateSun: { type: "vec3", value: [0, 0, 0] },
     gateSpacing: { type: "f32", value: 54 },
+    /** 0..1 strength of the gates' shadow bands (art/flashSafety.ts `gateShadeAmount`). */
+    gateFade: { type: "f32", value: 1 },
     gatePost: { type: "f32", value: 7.4 },
     gateSkip: { type: "vec2", value: [-1e6, -1e6] }
   },

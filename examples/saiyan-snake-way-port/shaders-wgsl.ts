@@ -486,7 +486,7 @@ export const ROAD_FRAGMENT_WGSL = stage([MATH, NOISE, ATMOSPHERE_LIVE, SUN_SHADO
 
   gToonShadow = a3dSunShadowAuto(vWorld, N);
   var gateShade = 0.0;
-  if (aura.u_gateSun.z > 0.005 && aura.u_gateSun.x < -0.15 && aura.u_lookMode > 0.5 && top + (1.0 - depth) > 0.2) {
+  if (aura.u_gateFade > 0.004 && aura.u_gateSun.z > 0.005 && aura.u_gateSun.x < -0.15 && aura.u_lookMode > 0.5 && top + (1.0 - depth) > 0.2) {
     let te = aura.u_gateSun.z;
     var gate = 0.0;
     let k0 = ceil(s / aura.u_gateSpacing);
@@ -496,7 +496,7 @@ export const ROAD_FRAGMENT_WGSL = stage([MATH, NOISE, ATMOSPHERE_LIVE, SUN_SHADO
       let u = (s - s0) / aura.u_gateSun.x;
       let h = u * te;
       if (h > 16.4) { break; }
-      let pen = 0.12 + u * 0.012;
+      let pen = 0.3 + u * 0.03;
       let xr = vCross.x - u * aura.u_gateSun.y;
       var post = (1.0 - smoothstep(0.4, 0.4 + pen, abs(xr - aura.u_gatePost))) + (1.0 - smoothstep(0.4, 0.4 + pen, abs(xr + aura.u_gatePost)));
       post = post * (1.0 - smoothstep(14.6, 15.0, h));
@@ -505,7 +505,8 @@ export const ROAD_FRAGMENT_WGSL = stage([MATH, NOISE, ATMOSPHERE_LIVE, SUN_SHADO
       let lintel = (smoothstep(14.75 - hb, 14.75, h) - smoothstep(15.95, 15.95 + hb, h)) * (1.0 - smoothstep(aura.u_gatePost + 2.6, aura.u_gatePost + 2.9 + pen, abs(xr)));
       gate = max(gate, clamp(max(post, max(tie, lintel)), 0.0, 1.0));
     }
-    gateShade = gate;
+    // The bands slide under the runner several times a second: near the camera their step stays far below a flash (WCAG 2.3.1).
+    gateShade = gate * aura.u_gateFade * mix(0.3, 1.0, smoothstep(30.0, 90.0, dist));
   }
   var col = toon(albedo, N);
   col = col + mix(vec3<f32>(1.0, 0.82, 0.9), aura.u_lookSunColor, aura.u_lookMode) * a3dPow(max(dot(N, SUN_DIR), 0.0), 3.0) * mix(0.07, 0.18, aura.u_lookMode) * top;
