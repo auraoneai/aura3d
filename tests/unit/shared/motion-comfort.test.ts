@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { customPassFragmentSource } from "../../../packages/rendering/src/post/v2Stages";
-import { COMFORT, MotionComfort, comfortPasses, contrastKept, screenSpeed, type ComfortPose } from "../../../examples/shared/motion-comfort";
+import { COMFORT, MotionComfort, SMEAR, STEP_LIMIT, comfortPasses, contrastKept, screenSpeed, type ComfortPose } from "../../../examples/shared/motion-comfort";
 
 /** A camera host the tests drive: a pose, a pass registry and the engine's stage trace. */
 function host() {
@@ -77,7 +77,7 @@ describe("motion comfort", () => {
     expect(new MotionComfort({}).status()).toBe("absent");
   });
 
-  const passes = comfortPasses(new MotionComfort({}).uniforms);
+  const passes = [...comfortPasses(new MotionComfort({}).uniforms), comfortPasses(new MotionComfort({}, { subjects: 2 }).uniforms)[3]!];
   it("keeps the WGSL uniform order in step with the GLSL uniforms", () => {
     const mix = passes[3]!;
     expect(Object.keys(mix.uniforms ?? {})).toEqual(["u_move", "u_turn", "u_lens", "u_subject", "u_subjectReach"]);
@@ -85,12 +85,49 @@ describe("motion comfort", () => {
     for (const pass of passes) expect(pass.fragment.wgsl).toContain("fs_main");
   });
 
+  it("keeps two subjects sharp when asked, and accepts one, several or none", () => {
+    const h = host(), comfort = new MotionComfort(h.app, { subjects: 2 });
+    comfort.update(STEP, 16 / 9, [{ ...HERO, x: -1.5 }, { ...HERO, x: 1.5 }]);
+    expect(comfort.uniforms.subject[0]).toBeLessThan(0.45);
+    expect(comfort.uniforms.second![0]).toBeGreaterThan(0.55);
+    expect(h.setPassUniform).toHaveBeenCalledWith("motion-comfort", "u_second", comfort.uniforms.second);
+    comfort.update(STEP, 16 / 9, HERO);
+    expect(comfort.uniforms.subject[2]).toBeGreaterThan(0);
+    expect(comfort.uniforms.second![2]).toBe(0);
+    comfort.update(STEP, 16 / 9, null);
+    expect([comfort.uniforms.subject[2], comfort.uniforms.second![2]]).toEqual([0, 0]);
+    const plain = host(), one = new MotionComfort(plain.app);
+    one.update(STEP, 16 / 9, [HERO, HERO]);
+    expect(one.uniforms.second).toBeUndefined();
+    expect(plain.setPassUniform.mock.calls.map(([, key]) => key)).toEqual(["u_move", "u_turn", "u_lens", "u_subject", "u_subjectReach"]);
+    const mix = passes[4]!;
+    expect(Object.keys(mix.uniforms ?? {}).slice(5)).toEqual(["u_second", "u_secondReach"]);
+    expect(mix.fragment.wgsl).toMatch(/reach: vec4<f32>, second: vec4<f32>, secondReach: vec4<f32>/);
+  });
+
+  it("smears along the motion and takes only brightness, never colour, from the surroundings", () => {
+    expect(STEP_LIMIT.dark).toBeGreaterThan(STEP_LIMIT.bright);
+    expect(SMEAR.behind).toBeLessThan(0.3);
+    for (const { fragment } of passes.slice(3)) for (const source of [fragment.glsl, fragment.wgsl!]) {
+      const main = source.slice(source.indexOf(source === fragment.glsl ? "void main" : "fn fs_main"));
+      // The wide average reaches the picture through its luminance alone, or everything turns to pale fog.
+      expect(main.match(/u_average/g)).toHaveLength(1);
+      expect(main).toMatch(/around = dot\(texture\w+\(u_average.*LUMA\)/);
+      // A still or slow pixel leaves before anything is read or changed.
+      expect(main.search(/fade <= 0\.001/)).toBeLessThan(main.indexOf("for ("));
+    }
+  });
+
   it("uses every binding it declares, or WebGPU rejects the pass and the average stays black", () => {
     for (const pass of passes) {
       const wgsl = pass.fragment.wgsl!.replace(/\/\/.*/g, "");
       const declared = [...wgsl.matchAll(/@binding\((\d+)\) var(?:<[^>]*>)?\s+(\w+)/g)];
       expect(declared.map(([, slot]) => Number(slot)), pass.name).toEqual(declared.map((_, i) => i));
-      const body = wgsl.slice(wgsl.indexOf("@fragment"));
+      // The code `fs_main` reaches, helpers included: WebGPU only counts what the entry point can run.
+      const functions = new Map([...wgsl.matchAll(/fn (\w+)\([\s\S]*?\n?\}(?=\s*(?:\n\n|\n(?:fn|@fragment|\/\/)|$))/g)].map(([code, name]) => [name!, code]));
+      const reached = new Set(["fs_main"]);
+      for (const name of reached) for (const other of functions.keys()) if (new RegExp(`\\b${other}\\(`).test(functions.get(name)!)) reached.add(other);
+      const body = [...reached].map((name) => functions.get(name)).join("\n");
       for (const [, , name] of declared) expect(body, `${pass.name} never uses ${name}`).toMatch(new RegExp(`\\b${name}\\b`));
     }
   });
