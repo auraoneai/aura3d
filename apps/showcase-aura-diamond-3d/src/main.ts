@@ -166,7 +166,7 @@ import {
   buildParkScene,
   type DiamondSceneContext
 } from "./scene";
-import { PARK_LOOKS, hudAccent, lookPlan, parkLookVariant, resolveDiamondTier, resolveSkyMode } from "../art/look";
+import { PARK_LOOKS, TURF_NORMAL_SCALE, hudAccent, lookPlan, parkLookVariant, resolveDiamondTier, resolveSkyMode } from "../art/look";
 import { FAN_MODEL, fanModelYaw, fanSeats, type FanSeat } from "../art/crowd";
 import { BoardThrottle, boardModel, homeRunPhase } from "../art/board";
 import { cheerHop, earthYaw } from "../art/ambient";
@@ -174,6 +174,7 @@ import { boardTexture } from "./boardTexture";
 import { getActiveDiamondLiving } from "./livingDiamond";
 import { DiamondV64Runtime, snapDiamondVsm } from "./diamondV64";
 import { InfieldDirt } from "./infieldDirt";
+import { turfTextures } from "./turfTextures";
 import { pageGroundFxTier } from "../../../examples/shared/ground-fx";
 import { isDiamondVfxKind, juiceFxKind, landingFxKind, registerDiamondVfx, type DiamondVfxKind } from "../art/vfx";
 import { CameraDirector, halfInningShot, homeRunShot, introShot, walkupShot, type Shot } from "../art/cameraDirector";
@@ -937,7 +938,13 @@ function boot(): void {
       const { turf } = PARK_LOOKS[G.park];
       const tier = pageGroundFxTier((app as any).diagnostics?.()?.backend);
       const low = sceneCtx.tier === "low" && tier !== "off" ? "minimal" : tier;
-      dirt.mount({ clay: turf.clay, chalk: turf.chalk, night: park().night, gravity: park().gravity }, gu47Fx ? low : "off", reducedMotion);
+      const maps = turfTextures(), normalScale = turf.normalScale?.clay ?? TURF_NORMAL_SCALE.clay;
+      const surface = {
+        roughness: turf.clayRoughness ?? 0.88, metallic: 0, clearcoat: G.park === "skyline" ? 0.24 : 0.06, clearcoatRoughness: 0.62,
+        ...(maps ? { texture: maps.clayColor as any } : {}),
+        ...(maps && normalScale > 0 ? { normal: maps.clayNormal as any, normalScale, roughnessMap: maps.clayRoughness as any } : {})
+      };
+      dirt.mount({ clay: turf.clay, chalk: turf.chalk, night: park().night, gravity: park().gravity, surface }, gu47Fx ? low : "off", reducedMotion);
     } catch (err) {
       console.warn("[diamond] infield dirt unavailable", err);
     }

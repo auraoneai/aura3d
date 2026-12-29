@@ -15,6 +15,11 @@ import { createFbm2D, seededRandom } from "@aura3d/engine/procedural";
 import { GrainPool, PuffPool, lumpGeometry, puffGeometry, puffSpec, type GroundFxTier } from "../../../examples/shared/ground-fx";
 import { MOUND_RADIUS, MOUND_Z, moundRise } from "./rules";
 
+/** Corner radius of the plate bed, m. */
+const CORNER = 0.42;
+/** The home circle's clay cylinder (scene.ts): the bed samples the clay maps at the same place, so they run on across its edge. */
+const HOME_CLAY = { z: 0.4, size: 7.4 } as const;
+
 type Rgb = readonly [number, number, number];
 type Point = readonly [number, number, number];
 
@@ -81,6 +86,9 @@ export class PlateBed {
   private readonly second: Float32Array;
   private readonly weight: Float32Array;
   private readonly sum: Float32Array;
+  private readonly order: Float32Array;
+  /** How far the solver's undisturbed surface lies from `rest`: a settled bed is not a dug-up one. */
+  private settled = 0;
 
   constructor(size: readonly [number, number], private readonly clay: Rgb, private readonly chalk: Rgb) {
     const [nx, nz] = size, n = nx * nz, lumps = createFbm2D(17, { octaves: 3, frequency: 6 });
@@ -95,6 +103,7 @@ export class PlateBed {
     this.second = new Float32Array(n);
     this.weight = new Float32Array(n);
     this.sum = new Float32Array(n);
+    this.order = new Float32Array(n);
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       const v = j * nx + i, x = BED.x + (i / (nx - 1) - 0.5) * BED.width, z = BED.z + (j / (nz - 1) - 0.5) * BED.depth;
       this.positions[v * 3] = x;
@@ -108,6 +117,7 @@ export class PlateBed {
   rake(): void {
     this.heights.set(this.rest);
     this.worn.fill(0);
+    this.settled = 0;
     this.finish();
   }
 
@@ -174,6 +184,10 @@ export class PlateBed {
       const v = j * nx + i;
       heights[v] = top[v]! * 0.5 + (top[v - 1]! + top[v + 1]! + top[v - nx]! + top[v + nx]!) * 0.125;
     }
+    // The median ignores the few vertices under and beside the shoes.
+    for (let v = 0; v < nx * nz; v++) this.order[v] = heights[v]! - this.rest[v]!;
+    this.order.sort();
+    this.settled = this.order[(nx * nz) >> 1]!;
     this.finish();
   }
 
@@ -182,16 +196,19 @@ export class PlateBed {
     let at = 0;
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       const v = j * nx + i;
-      uvs[v * 2] = this.positions[v * 3]!;
-      uvs[v * 2 + 1] = this.positions[v * 3 + 2]!;
+      uvs[v * 2] = 0.5 + (this.positions[v * 3 + 2]! - HOME_CLAY.z) / HOME_CLAY.size;
+      uvs[v * 2 + 1] = 0.5 + this.positions[v * 3]! / HOME_CLAY.size;
       if (i + 1 < nx && j + 1 < nz) { indices.set([v, v + nx, v + 1, v + 1, v + nx, v + nx + 1], at); at += 6; }
     }
     return geometry.dynamic({ positions: this.positions, normals: this.normals, uvs, colors: this.colors, indices });
   }
 
-  /** The edge dips under the clay, and rises no steeper than loose dirt stands. */
+  /** The edge dips under the clay along a rounded, uneven outline and rises gently, so the bed does not read as a square mat. */
   private limit(x: number, z: number): number {
-    return BED.rim + 0.62 * Math.max(0, Math.min(BED.width / 2 - Math.abs(x - BED.x), BED.depth / 2 - Math.abs(z - BED.z)));
+    const qx = Math.abs(x - BED.x) - BED.width / 2 + CORNER, qz = Math.abs(z - BED.z) - BED.depth / 2 + CORNER;
+    const inside = CORNER - Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) - Math.min(Math.max(qx, qz), 0);
+    const ragged = 0.018 * (2 + Math.sin(x * 11 + z * 5) + Math.sin(z * 13 - x * 7));
+    return BED.rim + 0.34 * Math.max(0, inside - ragged);
   }
 
   private finish(): void {
@@ -199,12 +216,12 @@ export class PlateBed {
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       const v = j * nx + i, l = Math.max(0, i - 1), r = Math.min(nx - 1, i + 1), b = Math.max(0, j - 1), f = Math.min(nz - 1, j + 1), h = heights[v]!;
       const gx = (heights[j * nx + r]! - heights[j * nx + l]!) / ((r - l) * (BED.width / (nx - 1))), gz = (heights[f * nx + i]! - heights[b * nx + i]!) / ((f - b) * (BED.depth / (nz - 1)));
-      const k = 1 / Math.hypot(gx, 1, gz), change = h - rest[v]!;
+      const k = 1 / Math.hypot(gx, 1, gz), change = h - rest[v]! - this.settled;
       positions[v * 3 + 1] = h;
       normals[v * 3] = -gx * k; normals[v * 3 + 1] = k; normals[v * 3 + 2] = -gz * k;
       worn[v] = Math.max(worn[v]!, smooth(0.007, 0.02, Math.abs(change)));
       // Damp, dark dirt comes up from below; what lies on the rims dries paler.
-      const shade = change < 0 ? mix(1.02, 0.4, smooth(0.002, 0.026, -change)) : mix(1.02, 1.28, smooth(0, 0.04, change));
+      const shade = change < 0 ? mix(1, 0.4, smooth(0.005, 0.028, -change)) : mix(1, 1.28, smooth(0, 0.04, change));
       const line = (1 - smooth(0.03, 0.05, Math.abs(positions[v * 3]! - BED.chalkX))) * (1 - 0.88 * worn[v]!) * 0.92;
       for (let c = 0; c < 3; c++) colors[v * 4 + c] = mix(clay[c]! * shade, chalk[c]!, line);
     }
@@ -301,7 +318,10 @@ type DirtNode = (typeof DIRT_NODE_IDS)[number];
 type DirtApp = { readonly nodes: Pick<AuraApp["nodes"], "has" | "add" | "remove">; readonly scene: unknown };
 type Handle = ReturnType<NonNullable<AuraApp["nodes"]["add"]>>;
 
-export interface DirtPark { readonly clay: string; readonly chalk: string; readonly night: boolean; readonly gravity: number }
+export interface DirtPark { readonly clay: string; readonly chalk: string; readonly night: boolean; readonly gravity: number;
+  /** The infield clay's own surface (scene.ts), drawn on the bed too. */
+  readonly surface?: Omit<NonNullable<Parameters<typeof material.physical>[0]>, "color">;
+}
 
 export class InfieldDirt {
   bed!: PlateBed;
@@ -340,6 +360,7 @@ export class InfieldDirt {
     this.clods = new GrainPool(budget.grains, park.gravity, park.gravity < 3 ? 0 : 0.35);
     this.dust = new PuffPool(budget.puffs, park.gravity * 0.05);
     const surface = material.pbr({ color: "#ffffff", vertexColors: "on", roughness: 0.93, normal: material.proceduralTextures.soil({ scale: 5, strength: 0.5 }) });
+    const bedSurface = park.surface ? material.physical({ ...park.surface, color: "#ffffff", vertexColors: "on" }) : surface;
     const lump = material.pbr({ color: park.clay, roughness: 0.95 });
     const light = park.night ? 0.75 : 1.3, still = (n: number) => Array.from({ length: n }, () => ({ position: [0, -60, 0] as const, scale: 0.0001 }));
     const put = (id: DirtNode, node: { runtime(o: { id: string; mutable?: boolean }): unknown }): Handle => {
@@ -349,7 +370,7 @@ export class InfieldDirt {
       return handle;
     };
     const flat = { castShadow: false, receiveShadow: true, frustumCulled: false } as const;
-    put("diamond-dirt-bed", geometry.custom(this.bed.geometry(), { name: "diamond-dirt-bed", material: surface, ...flat }));
+    put("diamond-dirt-bed", geometry.custom(this.bed.geometry(), { name: "diamond-dirt-bed", material: bedSurface, ...flat }));
     put("diamond-dirt-gouges", geometry.custom(this.gouges.geometry(), { name: "diamond-dirt-gouges", material: surface, ...flat }));
     // Drawn from the start, empty, so the loading screen's warm-up compiles them.
     if (budget.grains > 0) put("diamond-dirt-clods", instances.custom(lumpGeometry(11), { name: "diamond-dirt-clods", material: lump, transforms: still(budget.grains), ...flat }));
