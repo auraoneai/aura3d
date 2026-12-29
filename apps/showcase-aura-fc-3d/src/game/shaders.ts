@@ -1079,7 +1079,8 @@ void main() {
   float rim = pow(1.0 - ndotv, 2.8) * 0.24;
   vec3 lit = albedo * (hemi * 0.62 + vec3(0.95, 0.97, 1.0) * (0.72 * ndotl + 0.34 * ndotl2)) * ao
            + vec3(0.88, 0.94, 1.0) * (spec + rim * 0.65);
-  outColor = vec4(lit, 1.0);
+  // While the camera pans the rows melt towards the stands behind them (panCalm.ts).
+  outColor = vec4(mix(lit, vec3(0.10, 0.115, 0.15), panCalm), 1.0);
 }`;
 
   const fragmentWgsl = wgslStage([WGSL_MATH, WGSL_ENVIRONMENT_FOG], /* wgsl */ `
@@ -1115,7 +1116,9 @@ void main() {
   let rim = a3dPow(1.0 - ndotv, 2.8) * 0.24;
   let lit = albedo * (hemi * 0.62 + vec3<f32>(0.95, 0.97, 1.0) * (0.72 * ndotl + 0.34 * ndotl2)) * ao
           + vec3<f32>(0.88, 0.94, 1.0) * (spec + rim * 0.65);
-  let fogged = a3dApplyEnvironmentFog(lit, vWorld, fragCoord.xy);
+  // While the camera pans the rows melt towards the stands behind them (panCalm.ts).
+  let calm = mix(lit, vec3<f32>(0.10, 0.115, 0.15), aura.u_panCalm);
+  let fogged = a3dApplyEnvironmentFog(calm, vWorld, fragCoord.xy);
   return vec4<f32>(fogged, 1.0);
 }`);
 
@@ -1125,6 +1128,7 @@ void main() {
     uniforms: {
       baseTint: { type: "color3", value: baseTint },
       cheerStrength: { type: "f32", value: 0.32 },
+      panCalm: { type: "f32", value: 0 },
       matParams: { type: "vec3", value: [roughness, specStrength, jerseyBand] }
     },
     fog: true

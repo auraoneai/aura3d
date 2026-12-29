@@ -1875,6 +1875,16 @@ export function impulseGoalClothNet(
 }
 
 /** Per-frame ambient motion: wavers bounce on goals, referee patrols touchline, LED ribbons & hexagonal net ripple. */
+/** Softens the crowd's contrast while the camera pans (panCalm.ts); writes only when the value moved. */
+export function setCrowdCalm(h: WorldHandles, level: number): void {
+  const last = (h as any)._crowdCalm as number | undefined;
+  if (last !== undefined && Math.abs(level - last) < 0.01) return;
+  (h as any)._crowdCalm = level;
+  for (const batch of [h.crowd, h.crowdScarves, h.crowdHeads, h.crowdHair, h.crowdLegs]) {
+    try { batch?.setUniform?.("panCalm", level); } catch { /* PBR fallback on non-hybrid */ }
+  }
+}
+
 export function tickWorld(
   h: WorldHandles,
   t: number,

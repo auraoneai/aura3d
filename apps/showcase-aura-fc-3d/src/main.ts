@@ -25,11 +25,12 @@ import { createLoadingProgress } from "../../showcase-port-shared/loading-progre
 import { publishBackendReport } from "../../showcase-port-shared/backend-report";
 import { assets } from "./aura-assets-v2";
 import { createSim, PITCH_HX, PITCH_HZ, PEN_X, BALL_R, BALL_VIS_R, SIM_DT } from "./game/sim";
-import { buildFcScene, resolveWorld, applyVenue, tickWorld, impulseGoalClothNet, ATHLETE_IDS, VENUE_LOOKS, withoutLookAo, applyPostAccessibility } from "./game/scene";
+import { buildFcScene, resolveWorld, applyVenue, tickWorld, setCrowdCalm, impulseGoalClothNet, ATHLETE_IDS, VENUE_LOOKS, withoutLookAo, applyPostAccessibility } from "./game/scene";
 import { HYBRID_LAYERS, ORIGINAL_LOOKS, fcLookMode, usesOriginalBase } from "./game/look";
 import { mountFcTouch } from "./game/touch";
 import { fireFcVfx, registerFcVfxPack, type FcVfxEvent } from "./game/vfx";
 import { TurfScars } from "./game/turfScars";
+import { createPanCalm } from "./game/panCalm";
 import { pageGroundFxTier } from "../../../examples/shared/ground-fx";
 import { fcQaCrops } from "./game/qaCrops";
 import { halfPitchWarmPose, warmStadiumMotion, type WarmHalf } from "./game/stadiumWarm";
@@ -491,6 +492,7 @@ function boot(): void {
   // mouth, inside the weather and fog (the near-black / blank night captures).
   let introStartMs = 0;
   let shownMode: CamMode = cam.mode;
+  const panCalm = createPanCalm();
   let camCuts = 0;
   const replayBuf = createReplayBuffer();
   let replay: { plan: ReplayPlayback; elapsed: number; side: number; frame: ReplayFrame | null } | null = null;
@@ -601,6 +603,7 @@ function boot(): void {
       : [fit.eye[0] + impactShakeOffset[0], fit.eye[1] + impactShakeOffset[1], fit.eye[2] + impactShakeOffset[2]];
     const posedFov = qaFrozen ? fit.fov : clamp(fit.fov + impactFovDelta, 24, 78);
     (app as any).camera?.setPose?.({ position: posedEye, target: cam.target, fov: posedFov }, cut ? { cut: true } : undefined);
+    setCrowdCalm(world, panCalm.step(posedEye, cam.target, dt, cut));
     snapFcVsm(posedEye);
   }
   function hasUserInput(): boolean {

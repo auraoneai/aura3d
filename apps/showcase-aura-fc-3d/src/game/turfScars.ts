@@ -33,8 +33,8 @@ interface VenueGround {
 }
 
 export const VENUE_GROUND: Readonly<Record<VenueId, VenueGround>> = {
-  munich: { floor: "#2b1c10", rim: "#6b4a2c", torn: "#3f8f45", spray: "#5d6a58", sprayAlpha: 0.3, sprayShare: 0.5, loose: false },
-  kyoto: { floor: "#1d1512", rim: "#54402f", torn: "#33475c", spray: "#4c5468", sprayAlpha: 0.3, sprayShare: 0.5, loose: false },
+  munich: { floor: "#1c1109", rim: "#4a3019", torn: "#256b2c", spray: "#5d6a58", sprayAlpha: 0.3, sprayShare: 0.5, loose: false },
+  kyoto: { floor: "#15100d", rim: "#3b2c20", torn: "#26374a", spray: "#4c5468", sprayAlpha: 0.3, sprayShare: 0.5, loose: false },
   favela: { floor: "#3d2b1b", rim: "#a07c52", torn: "#8a7350", spray: "#8c6f4c", sprayAlpha: 0.5, sprayShare: 1.2, loose: true },
   lagos: { floor: "#9b7a48", rim: "#ecd29c", torn: "#d9bc82", spray: "#e0c48c", sprayAlpha: 0.55, sprayShare: 1.2, loose: true },
   uyuni: { floor: "#7d8493", rim: "#f6f7fa", torn: "#d5d8e0", spray: "#e6e8ee", sprayAlpha: 0.5, sprayShare: 1, loose: true },
@@ -88,8 +88,9 @@ export class ScarField {
       const u = (i / (nu - 1)) * 2 - 1, v = (j / (nv - 1)) * 2 - 1;
       const n = noise(u * length * 0.7 + seed, v * 1.2 - seed);
       // Opens towards the end the ground was thrown to; the noise keeps the outline ragged.
-      const half = 0.42 + 0.1 * (u + 1) + 0.16 * n, d = Math.hypot(u * 0.93, (v / Math.max(0.2, half)) * 0.62) + 0.09 * n;
-      const ridge = Math.exp(-(((d - 0.72) / 0.14) ** 2)) * (0.5 + 0.5 * smooth(-0.9, 0.8, u)) * (1 + 0.7 * n);
+      const half = 0.4 + 0.1 * (u + 1) + 0.3 * n, d = Math.hypot(u * 0.93, (v / Math.max(0.2, half)) * 0.62) + 0.22 * n;
+      // Most of the ground piles up at the far end; along the sides it breaks into lumps, so no even ring forms.
+      const ridge = Math.exp(-(((d - 0.7) / 0.14) ** 2)) * (0.15 + 0.85 * smooth(-0.1, 0.8, u) + 0.6 * Math.max(0, n));
       heights[j * nu + i] = BOTTOM + rimHeight * ridge - 0.16 * smooth(0.8, 1, Math.max(Math.abs(u), Math.abs(v), d - 0.06));
     }
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
@@ -163,10 +164,10 @@ export class TurfScars {
       if (this.app.nodes.has(id)) this.app.nodes.remove?.(id);
       this.handles.set(id, add(node.runtime({ id, mutable: true }) as Parameters<typeof add>[0]));
     };
-    put("fc-scars", geometry.custom(this.field.geometry(), { name: "fc-scars", material: material.pbr({ color: "#ffffff", vertexColors: "on", roughness: 0.94 }), ...flat }));
+    put("fc-scars", geometry.custom(this.field.geometry(), { name: "fc-scars", material: material.pbr({ color: "#ffffff", vertexColors: "on", roughness: 1, specularIntensity: 0.1 }), ...flat }));
     // Drawn from the start, empty, so the venue's warm-up compiles them.
     if (budget.sods > 0) put("fc-sods", instances.custom(lumpGeometry(31, 0.6), {
-      name: "fc-sods", material: material.pbr({ color: "#ffffff", roughness: 0.95 }),
+      name: "fc-sods", material: material.pbr({ color: "#ffffff", roughness: 1, specularIntensity: 0.1 }),
       transforms: Array.from({ length: budget.sods }, () => ({ position: [0, -60, 0] as const, scale: 0.0001 })), colors: Array.from({ length: budget.sods }, () => "#ffffff"), ...flat
     }));
     if (budget.puffs > 0) put("fc-ground-spray", geometry.custom(puffGeometry(this.puffs), { name: "fc-ground-spray", material: material.custom(puffSpec(hexToLinearRgb(ground.spray))), ...flat, receiveShadow: false }));
@@ -199,7 +200,7 @@ export class TurfScars {
     const flat = Math.hypot(vx, vz);
     if (flat < 0.5) return;
     const fx = vx / flat, fz = vz / flat, hard = Math.max(0, Math.min(1, power)), slot = field.open();
-    field.cut(slot, x - fx * 0.1, z - fz * 0.1, fx, fz, 0.7 + 0.8 * hard, 0.42 + 0.34 * hard, 0.05 + 0.05 * hard);
+    field.cut(slot, x - fx * 0.1, z - fz * 0.1, fx, fz, 0.8 + 1.0 * hard, 0.3 + 0.22 * hard, 0.05 + 0.05 * hard);
     this.upload(slot, 1);
     this.throwGround(x, z, fx, fz, 2.4 + 3.4 * hard, 2 + 2.4 * hard, Math.round(12 + 26 * hard), 0.45);
   }
