@@ -91,8 +91,15 @@ async function record(game, backend, [w, h]) {
     const t0 = Date.now(); await tab.cmd("Page.navigate", { url: base + game.url + "?autoplay=1&seed=" + opt("seed", "7") });
     while (Date.now() - t0 < 110000) { await sleep(1000); row.ready = await tab.evalJs("document.body?.dataset?.aura3dReady??null").catch(() => null); if (row.ready === "true" || row.ready === "error") break; }
     row.readySeconds = Math.round((Date.now() - t0) / 1000); await sleep(settle * 1000);
-    for (let k = 0; k < clips; k++) {
-      const info = JSON.parse(await tab.evalJs(START, { awaitPromise: true })), parts = [], dir = join(out, game.slug + "." + backend, "clip" + k); mkdirSync(dir, { recursive: true });
+    for (let k = 0, retries = 0; k < clips; k++) {
+      let info;
+      try { info = JSON.parse(await tab.evalJs(START, { awaitPromise: true })); } catch (error) {
+        // Some games reload the page when a run ends: wait for the new page and take this clip again.
+        if (!/navigated|context was destroyed|Cannot find context/i.test(String(error.message)) || ++retries > 3) throw error;
+        for (let s = 0; s < 60; s++) { await sleep(1000); if (await tab.evalJs("document.body?.dataset?.aura3dReady==='true'").catch(() => false)) break; }
+        await sleep(3000); k--; continue;
+      }
+      const parts = [], dir = join(out, game.slug + "." + backend, "clip" + k); mkdirSync(dir, { recursive: true });
       for (let o = 0; o < info.bytes; o += CHUNK) parts.push(Buffer.from(await tab.evalJs(part(o)), "base64"));
       const video = join(dir, "clip" + (info.type.includes("mp4") ? ".mp4" : ".webm")); writeFileSync(video, Buffer.concat(parts)); writeFileSync(join(dir, "overlays.json"), JSON.stringify(info.log));
       row.clips.push({ video, log: info.log, dir });
