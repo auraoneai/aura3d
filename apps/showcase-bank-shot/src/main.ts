@@ -24,6 +24,8 @@ import {
 import { ballEulerFromBody } from "./gameplay/ball-visuals";
 import { CUE_BASE_ELEVATION, cueElevationFor, type CueClearanceTable } from "./gameplay/cue-clearance";
 import { createLampGate } from "./steady";
+import { ClothMarks } from "./clothMarks";
+import { pageGroundFxTier } from "../../../examples/shared/ground-fx";
 import { strikeAudioMap, type StrikeAudioParams } from "./audio-map";
 
 /** ElevenLabs sample pack for this table; `{format}` is resolved by the sound engine's format probe. */
@@ -125,10 +127,15 @@ const session = await createBankSessionAsync({
     routeEvents.push({ type: "strike", label: "strike", frame });
     objective = say("Shot in flight.");
     strikePose = { x: cuePose()?.position[0] ?? 0, z: cuePose()?.position[2] ?? 0, angle: cueController.aimAngle, at: performance.now() };
+    clothMarks.strike(strikePose.x, strikePose.z, strikePose.angle, command.power);
   },
   onShotFact: (fact) => cueDirection(fact.type === "cue-first-contact" ? "ball-impact" : "cushion"),
   onImpact: (impact) => {
     if (impact.kind === "ball-ball" && impact.speed > 0.6) cueDirection("ball-impact");
+    if (impact.kind !== "ball-felt") {
+      const at = sim.ballInfos().find((b) => b.number === impact.ball);
+      if (at?.live) clothMarks.impact(at.x, at.z, impact.speed);
+    }
   },
   onPot: (pot) => {
     sinkingBalls.set(pot.ball, performance.now());
@@ -257,6 +264,9 @@ const bankShotGame = createGame({
   }
 });
 const app = bankShotGame.app;
+/** Tracks, chalk and dust on the baize (clothMarks.ts); brushed off for every new rack. */
+const clothMarks = new ClothMarks(app);
+let rackOver = false;
 const input = bankShotGame.input;
 if (!input) throw new Error("bank-shot failed to create runtime-owned input.");
 bankShotGame.start();
@@ -398,6 +408,7 @@ function applyOutcome(outcome: ShotOutcome): void {
 
 function resetSession(): void {
   session.reset();
+  clothMarks.brush();
   maxAngularSpeed = 0;
   strikePose = null;
   objective = AIM_OBJECTIVE;
@@ -856,6 +867,10 @@ app.onFrame(({ dt }) => {
     // syncVisuals draws the interpolated poses, so 60/120/144 Hz play at the same speed.
     session.stepFrame(Math.min(Math.max(dt, 0), 0.1));
   }
+  const over = rules.phase === "rack-won" || rules.phase === "rack-lost";
+  if (rackOver && !over) clothMarks.brush();
+  rackOver = over;
+  if (!paused && clothMarks.mounted) clothMarks.update(sim.ballInfos(), dt);
   syncCamera(paused ? 0 : dt);
   syncVisuals();
   getBankLoungeAtmosphere()?.step(
@@ -901,6 +916,12 @@ void bankShotGame.ready().then(async () => {
     const lampVisible = !lampHidden;
     warmingHall = true;
     if (wasRunning) runtime.pause();
+    try {
+      clothMarks.mount(pageGroundFxTier(app.diagnostics().backend), matchMedia("(prefers-reduced-motion: reduce)").matches);
+    } catch (error) {
+      clothMarks.dispose();
+      console.warn("[bank-shot] cloth marks unavailable", error);
+    }
     try {
       const warmDynamicIds = [
         ...Array.from({ length: 16 }, (_, i) => `ball-${String(i).padStart(2, "0")}`),

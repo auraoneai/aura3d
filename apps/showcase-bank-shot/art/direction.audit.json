@@ -19,7 +19,16 @@
     "hdri": "k1-pool-hall",
     "background": "enclosed"
   },
-  "violations": [],
+  "violations": [
+    {
+      "rule": "emissive-fill",
+      "message": "non-practical materials with emissiveIntensity > 0.1: hall-neon-8ball-tubes, hall-chalk-dust-motes",
+      "nodes": [
+        "hall-neon-8ball-tubes",
+        "hall-chalk-dust-motes"
+      ]
+    }
+  ],
   "snapshot": {
     "lights": [
       {
@@ -29,14 +38,14 @@
         "shadowCamera": true
       },
       {
-        "type": "point",
+        "type": "rect",
         "shadow": false,
-        "intensity": 1.9
+        "intensity": 4.8
       },
       {
         "type": "point",
         "shadow": false,
-        "intensity": 2.6
+        "intensity": 3.4
       }
     ],
     "hasAmbient": false,
@@ -81,32 +90,26 @@
         "practical": false
       },
       {
-        "name": "cushion-nose-felt",
         "node": "cushion-north-west",
         "practical": false
       },
       {
-        "name": "cushion-nose-felt",
         "node": "cushion-north-east",
         "practical": false
       },
       {
-        "name": "cushion-nose-felt",
         "node": "cushion-west",
         "practical": false
       },
       {
-        "name": "cushion-nose-felt",
         "node": "cushion-south-west",
         "practical": false
       },
       {
-        "name": "cushion-nose-felt",
         "node": "cushion-south-east",
         "practical": false
       },
       {
-        "name": "cushion-nose-felt",
         "node": "cushion-east",
         "practical": false
       },
@@ -290,18 +293,66 @@
         "practical": false
       },
       {
-        "name": "walnut-wainscot",
         "node": "hall-wainscot-north",
         "practical": false
       },
       {
-        "name": "aged-brass",
+        "name": "lamp-brass",
         "node": "hall-chair-rail-north",
         "practical": false
       },
       {
-        "name": "walnut-shelf",
+        "name": "aged-brass",
+        "node": "hall-picture-rail-north",
+        "practical": false
+      },
+      {
         "node": "hall-skirting-north",
+        "practical": false
+      },
+      {
+        "node": "hall-slate-hearth-plinth",
+        "practical": false
+      },
+      {
+        "node": "hall-trophy-ledge",
+        "practical": false
+      },
+      {
+        "name": "lamp-brass",
+        "node": "hall-trophy-cup-base",
+        "practical": false
+      },
+      {
+        "node": "hall-trophy-gemstone-orb",
+        "practical": false
+      },
+      {
+        "name": "aged-brass",
+        "node": "hall-trophy-side-plinth",
+        "practical": false
+      },
+      {
+        "node": "hall-trophy-ruby-cue-accent",
+        "practical": false
+      },
+      {
+        "name": "hall-brick-east",
+        "node": "hall-wall-west-brick",
+        "practical": false
+      },
+      {
+        "node": "hall-wainscot-west",
+        "practical": false
+      },
+      {
+        "name": "lamp-brass",
+        "node": "hall-chair-rail-west",
+        "practical": false
+      },
+      {
+        "name": "aged-brass",
+        "node": "hall-picture-rail-west",
         "practical": false
       },
       {
@@ -310,7 +361,6 @@
         "practical": false
       },
       {
-        "name": "walnut-wainscot",
         "node": "hall-wainscot-east",
         "practical": false
       },
@@ -330,7 +380,6 @@
         "practical": false
       },
       {
-        "name": "scoreboard-felt",
         "node": "hall-scoreboard-felt",
         "practical": false
       },
@@ -370,7 +419,6 @@
         "practical": false
       },
       {
-        "name": "walnut-wainscot",
         "node": "hall-bar-backboard",
         "practical": false
       },
@@ -387,6 +435,34 @@
         "practical": true
       },
       {
+        "node": "hall-bar-marble-counter",
+        "practical": false
+      },
+      {
+        "node": "hall-bar-slate-apron",
+        "practical": false
+      },
+      {
+        "node": "hall-bar-ruby-decanter-orb",
+        "practical": false
+      },
+      {
+        "name": "lamp-brass",
+        "node": "hall-sconce-plate--2.90",
+        "practical": false
+      },
+      {
+        "name": "sconce-glass",
+        "node": "hall-sconce-shade--2.90",
+        "practical": false
+      },
+      {
+        "name": "sconce-bulb-practical",
+        "node": "hall-sconce-bulb--2.90",
+        "emissiveIntensity": 3.4,
+        "practical": true
+      },
+      {
         "name": "lamp-brass",
         "node": "hall-sconce-plate--1.80",
         "practical": false
@@ -399,7 +475,7 @@
       {
         "name": "sconce-bulb-practical",
         "node": "hall-sconce-bulb--1.80",
-        "emissiveIntensity": 3.2,
+        "emissiveIntensity": 3.4,
         "practical": true
       },
       {
@@ -415,8 +491,54 @@
       {
         "name": "sconce-bulb-practical",
         "node": "hall-sconce-bulb-0.70",
-        "emissiveIntensity": 3.2,
+        "emissiveIntensity": 3.4,
         "practical": true
+      },
+      {
+        "name": "lamp-brass",
+        "node": "hall-west-sconce-plate--1.45",
+        "practical": false
+      },
+      {
+        "name": "sconce-glass",
+        "node": "hall-west-sconce-shade--1.45",
+        "practical": false
+      },
+      {
+        "name": "sconce-bulb-practical",
+        "node": "hall-west-sconce-bulb--1.45",
+        "emissiveIntensity": 3.4,
+        "practical": true
+      },
+      {
+        "name": "lamp-brass",
+        "node": "hall-west-sconce-plate-0.35",
+        "practical": false
+      },
+      {
+        "name": "sconce-glass",
+        "node": "hall-west-sconce-shade-0.35",
+        "practical": false
+      },
+      {
+        "name": "sconce-bulb-practical",
+        "node": "hall-west-sconce-bulb-0.35",
+        "emissiveIntensity": 3.4,
+        "practical": true
+      },
+      {
+        "node": "hall-neon-8ball-backing",
+        "practical": false
+      },
+      {
+        "node": "hall-neon-8ball-tubes",
+        "emissiveIntensity": 3.4,
+        "practical": false
+      },
+      {
+        "node": "hall-chalk-dust-motes",
+        "emissiveIntensity": 1.35,
+        "practical": false
       },
       {
         "name": "lamp-canopy-green-enamel",
