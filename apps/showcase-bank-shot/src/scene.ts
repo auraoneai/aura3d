@@ -519,7 +519,7 @@ export function buildBankScene(hdriUrl: string) {
       geometry.define({ positions: tg.positions, normals: tg.normals, uvs: tg.uvs, indices: tg.indices }),
       {
         name: NEON_LOUNGE_NODE,
-        material: material.pbr({ color: "#ffd39c", emissive: neonColor, emissiveIntensity: 3.4, roughness: 0.16 }),
+        material: material.pbr({ name: "neon-8ball-practical", color: "#ffd39c", emissive: neonColor, emissiveIntensity: 3.4, roughness: 0.16, practical: true }),
         castShadow: false,
         receiveShadow: false
       }
@@ -559,10 +559,9 @@ export function buildBankScene(hdriUrl: string) {
     instances.sphere({
       name: CHALK_MOTES_NODE,
       transforms: moteTransforms,
+      // Dust has no light of its own: it shows where the lamp catches it.
       material: material.pbr({
         color: "#ffedc2",
-        emissive: "#ffd58a",
-        emissiveIntensity: 1.35,
         opacity: 0.48,
         transparent: true,
         depthWrite: false,

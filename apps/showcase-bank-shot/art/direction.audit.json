@@ -19,16 +19,7 @@
     "hdri": "k1-pool-hall",
     "background": "enclosed"
   },
-  "violations": [
-    {
-      "rule": "emissive-fill",
-      "message": "non-practical materials with emissiveIntensity > 0.1: hall-neon-8ball-tubes, hall-chalk-dust-motes",
-      "nodes": [
-        "hall-neon-8ball-tubes",
-        "hall-chalk-dust-motes"
-      ]
-    }
-  ],
+  "violations": [],
   "snapshot": {
     "lights": [
       {
@@ -531,13 +522,13 @@
         "practical": false
       },
       {
+        "name": "neon-8ball-practical",
         "node": "hall-neon-8ball-tubes",
         "emissiveIntensity": 3.4,
-        "practical": false
+        "practical": true
       },
       {
         "node": "hall-chalk-dust-motes",
-        "emissiveIntensity": 1.35,
         "practical": false
       },
       {
