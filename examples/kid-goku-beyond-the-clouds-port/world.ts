@@ -59,6 +59,8 @@ import { buildPuddles } from "./puddles";
 import { buildWaterfall, waterfallLip, waterfallPath } from "./waterfall";
 import { spritePoolGeometry, spritePoolHandle, spriteQuads } from "./sprites";
 import { buildWaymarks } from "./waymarks";
+import { TrackMarks } from "./trackMarks";
+import { pageGroundFxTier } from "../shared/ground-fx";
 import { ROAD_HALF, buildGround, buildScatter, buildValleyForest, groundHeight } from "./terrain";
 
 /**
@@ -329,6 +331,10 @@ const STORM_TOWER_B: readonly { s: number; lat: number; height: number; yaw: num
 /** Share of a tower's height sunk below the valley plane so the cloud column rises directly from the cloud sea. */
 const STORM_TOWER_SINK = 0.34;
 
+const ROAD_SAMPLING = { wrap: "repeat" as const, anisotropy: 8 };
+/** The road deck's surface; the marks on it (trackMarks.ts) are drawn with the same one. */
+const roadSurface = (color: string) => material.pbr({ color, roughness: ACTIVE_LOOK.road.roughness, metallic: 0, specularIntensity: 0.1, texture: ASSETS.pathColor, normal: ASSETS.pathNormal, normalScale: 1.9, sampling: ROAD_SAMPLING });
+
 export function buildWorld(ch: Chapter, rockMap: unknown, grassMap: unknown): World {
   const quads = spriteQuads();
   const b = scene().background(ACTIVE.fogHex).camera(camera.perspective({ ...labCameraOptions(readLabFlags(), "reversed"), position: [0, 74, 8], target: [0, 70, -20], fov: 55, near: 0.2, far: 4200 }));
@@ -353,10 +359,9 @@ export function buildWorld(ch: Chapter, rockMap: unknown, grassMap: unknown): Wo
 
   /* ground: textured PBR track and grass, banded sandstone and foliage-covered banks */
   const ground = buildGround(ch);
-  const sampling = { wrap: "repeat" as const, anisotropy: 8 };
   ground.road.forEach((m, i) => {
     const rid = `road-${i}`;
-    b.add(geometry.custom(plainGeometry(m), { name: rid, castShadow: false, material: material.pbr({ color: ACTIVE_LOOK.road.color, roughness: ACTIVE_LOOK.road.roughness, metallic: 0, specularIntensity: 0.1, texture: ASSETS.pathColor, normal: ASSETS.pathNormal, normalScale: 1.9, sampling }), side: "double" } as never).runtime({ id: rid }));
+    b.add(geometry.custom(plainGeometry(m), { name: rid, castShadow: false, material: roadSurface(ACTIVE_LOOK.road.color), side: "double" } as never).runtime({ id: rid }));
     cullables.push({ id: rid, ...boundsOf(m), range: 580 });
     triangles += m.indices.length / 3; chunks++;
   });
@@ -701,6 +706,18 @@ function bindRuntime(app: AuraApp, ch: Chapter, fx: Fx, stats: WorldStats, culla
   if (cinematic) { try { app.post?.setEffect("ambientOcclusion", CUMULUS_AO); } catch { /* no runtime AO on this chain */ } }
   const cullShown = new Map<string, boolean>();
   let footsteps = 0;
+  /* footprints, the ride log's groove, boulder ruts and landing craters on the track (trackMarks.ts; storm-washed row) */
+  const marks = new TrackMarks(app, ch);
+  const mountMarks = (reducedMotion: boolean): void => {
+    try {
+      const tier = cinematic ? pageGroundFxTier((app.diagnostics() as { backend?: string } | undefined)?.backend) : "off";
+      marks.mount({ surface: roadSurface(ACTIVE_LOOK.road.color), clod: "#b98a63", dust: [0.5, 0.34, 0.21] }, tier, reducedMotion);
+    } catch (error) {
+      marks.dispose();
+      console.warn("cumulus-dash: track marks unavailable", error);
+    }
+  };
+  let marksReady = false, marksS = 0, fallSpeed = 0;
   /* finale camera: the hut and its mound are solid, and the eye stays above the ground around the home frame */
   const finaleClear = createCameraClearance();
   const homeFrame = ch.home ? frameAt(ch.home.s) : null;
@@ -833,6 +850,12 @@ function bindRuntime(app: AuraApp, ch: Chapter, fx: Fx, stats: WorldStats, culla
       if (phase !== lastPhase) { if (phase === "menu") { titleT = 0; titleWall0 = wall; } lastPhase = phase; }
       else if (phase === "menu") titleT = Math.max(titleT + dt, wall - titleWall0);
       if (events.includes("launch") || events.includes("power-launch")) sinceLaunch = 0; else sinceLaunch += dt;
+      if (!marksReady) { marksReady = true; mountMarks(g.reducedMotion); }
+      // a new run, a respawn or a jump along the course starts on clean ground
+      if (marks.mounted && (s.s < marksS - 3 || s.s > marksS + 12)) marks.clear();
+      marksS = s.s;
+      if (phase === "playing" && events.includes("land") && !(ch.log && s.s < ch.log)) marks.land(s.s, s.lane, fallSpeed);
+      fallSpeed = Math.max(0, -s.jumpVelocity);
 
       /* ---- hero pose ---- */
       const composeHeadingEulerZYX = (headingYaw: number, localPitch: number, localRoll: number): V3 => {
@@ -903,6 +926,7 @@ function bindRuntime(app: AuraApp, ch: Chapter, fx: Fx, stats: WorldStats, culla
         const side2 = (side === "left" ? -1 : 1) * 0.28;
         const base = at(s.s, Math.max(-5.1, Math.min(5.1, s.lane + side2)), 0.1);
         fx.dust(base, f.up, 1, "#e5cf9f", 0.55, 0.7);
+        if (onLog < 0.5) marks.step(s.s, Math.max(-5.1, Math.min(5.1, s.lane + side2)), groundSpeed);
       };
       play(clip, rate, phase === "paused" ? 0 : dt, groundSpeed, stepDust);
       const heroPose = computeSkyKidHeroPose({
@@ -933,6 +957,7 @@ function bindRuntime(app: AuraApp, ch: Chapter, fx: Fx, stats: WorldStats, culla
           lg.setPosition(lp[0], lp[1], lp[2]);
           lg.setRotation(-(sLog * 1.0), yawOf(frameAt(sLog).forward), 0);
           view.log = lp;
+          if (phase === "playing") marks.log(sLog, s.s < ch.log ? s.lane : 0);
           // Rolling-log ground dust trail & flipbook telegraph ahead of the spinning trunk
           if (phase === "playing" && !g.reducedMotion && s.s < ch.log + 6) {
             const lf = frameAt(sLog);
@@ -1079,6 +1104,7 @@ function bindRuntime(app: AuraApp, ch: Chapter, fx: Fx, stats: WorldStats, culla
           );
           // drawn the size the encounter layer hits (encounters.ts BOULDER_RADIUS; both boulder models are 1 m radius balls)
           nd.setScale(BOULDER_RADIUS);
+          if (phase === "playing") marks.boulder(i, bd.s, lane);
           nd.setRotation(0, yawOf(fr.forward), roll);
           if (d > -50 && Math.random() < 0.0) fx.dust(at(bd.s, lane, 0.2), fr.up, 1);
         }
@@ -1313,6 +1339,7 @@ function bindRuntime(app: AuraApp, ch: Chapter, fx: Fx, stats: WorldStats, culla
       }
 
       fx.update(dt, app);
+      marks.update(phase === "paused" ? 0 : dt);
     }
   };
 }
