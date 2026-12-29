@@ -20,6 +20,7 @@ import { createSiltAudio, type SiltAudio } from "../../../examples/silt-and-sign
 import { CHAPTER_COPY, ENDING_COPY, OBJECTIVE_TITLES, SCENE_COPY } from "../../../examples/silt-and-signal-port/copy";
 import { STEP, createSim, objectiveOf, stepSim, targetOf, type Input, type Sim, type SimEvent } from "../../../examples/silt-and-signal-port/sim";
 import { buildWorld, type World, type WorldRuntime } from "./v640-world";
+import type { SteadyPose } from "../../../examples/silt-and-signal-port/world";
 import { MotionComfort, SHORT_SMEAR } from "../../../examples/shared/motion-comfort";
 import { chapterLook, inkPassOptions, liveInkPassOptions, siltLookMode } from "../../../examples/silt-and-signal-port/art/look";
 import { FINISH_ORBIT, RAIL_SECONDS, finishOrbitPose, railPose } from "../../../examples/silt-and-signal-port/camera";
@@ -86,6 +87,8 @@ let world: World | undefined;
 let runtime: WorldRuntime | undefined;
 /** Smears what rushes past the camera (flash safety, WCAG 2.3.1); the rider stays sharp. Always on. */
 let comfort: MotionComfort | undefined;
+/** The chase pose without its shake; null while a rail, orbit or title shot owns the camera. */
+let smearPose: SteadyPose | null = null;
 let ready = false;
 let autopilotOn = config.autopilot;
 const autoplayWatchdog = createAutoplayWatchdog();
@@ -445,6 +448,7 @@ function render(dt: number): void {
     pose = { position: [...orbit.position], target: [...orbit.target], up: [0, 1, 0], fov: orbit.fov };
   }
   if (pose) app.camera?.setPose(pose, { cut: true });
+  smearPose = pose ? null : runtime.steadyPose?.() ?? null;
   const rider = sim.state;
   comfort?.update(dt, canvas.clientWidth / Math.max(1, canvas.clientHeight), { x: rider.x, y: rider.y - 0.2, z: rider.z, halfWidth: 1.7, halfHeight: 2, halfDepth: 2.6 });
   app.step(0);
@@ -824,7 +828,8 @@ async function boot(): Promise<void> {
     addEventListener("resize", () => app?.post?.setPassUniform?.("silt-cel", "u_texel", texel()), { signal: lifetime.signal });
   }
   runtime = world.bind(app, { animate: !config.norig, clearCamera: config.camClear, reducedMotion, onThunder: (delay, strength) => audio.thunder(delay, strength) });
-  comfort = new MotionComfort(app, { strength: SHORT_SMEAR });
+  const { camera, post } = app;
+  comfort = new MotionComfort({ ...(camera ? { camera: { presented: () => smearPose ?? camera.presented() } } : {}), ...(post ? { post } : {}), diagnostics: () => app?.diagnostics() }, { strength: SHORT_SMEAR });
   setMode(mode);
   installHooks();
   render(0);

@@ -299,7 +299,15 @@ export const MAX_RINGS = 8;
 
 export interface WorldStats { readonly walls: number; readonly trees: number; readonly rocks: number; readonly houses: number; readonly lamps: number; readonly stone: number; readonly brass: number; readonly terrainTriangles: number }
 
+/** The chase camera without its shake. */
+export interface SteadyPose { readonly position: readonly [number, number, number]; readonly target: readonly [number, number, number]; readonly fov: number }
+
 export interface WorldRuntime {
+  /**
+   * What the motion smear follows (flash safety, WCAG 2.3.1). A shake turns round up to 20 times a second, and at each turn the
+   * speed is zero: read from the shaken pose, the smear went off and on with it and half the picture flickered.
+   */
+  readonly steadyPose?: () => SteadyPose | null;
   /** `cut` snaps the camera to the chase pose instead of easing (QA stepping, restarts and teleports). */
   update(sim: Sim, dt: number, time: number, aspect: number, cut?: boolean): void;
   /** The last chase eye handed to the camera, and whether it is inside scenery or under the terrain (null before the first update). */
@@ -1406,6 +1414,7 @@ export function buildWorld(chapter: number, buildOptions: BuildOptions = {}): Wo
       let lastEye: { eye: readonly [number, number, number]; blocked: boolean } | null = null;
       /** Last pose that passed `guardPose`: a bad frame during a hard turn repeats it instead of showing the clear colour. */
       let lastGoodPose: GuardPose | null = null;
+      let steadyPose: SteadyPose | null = null;
       let lastPoint = -1, lastObjective = -1;
       let ringsKey = "";
       let glowLevel = -1;
@@ -1779,6 +1788,7 @@ export function buildWorld(chapter: number, buildOptions: BuildOptions = {}): Wo
           const baseFov = aspect < 0.85 ? 78 : 62;
           const safe = guardPose({ position: shown, target: [lookX, lookY, lookZ], up, fov: baseFov + kick }, lastGoodPose, { position: [sim.state.x, sim.state.y + 5, sim.state.z + 13], target: [sim.state.x, sim.state.y + 1.5, sim.state.z], up: [0, 1, 0], fov: baseFov });
           lastGoodPose = safe;
+          steadyPose = { position: [safe.position[0] - shown[0] + eye[0], safe.position[1] - shown[1] + eye[1], safe.position[2] - shown[2] + eye[2]], target: [...safe.target], fov: safe.fov };
           applyTreeFade(treeFade.update(safe.position, [sim.state.x, sim.state.y - 0.6, sim.state.z], dt));
           applyPierFade(pierFade.update(safe.position, [sim.state.x, sim.state.y + 0.4, sim.state.z], dt));
           if (safe.target[0] !== lookX || safe.target[1] !== lookY || safe.target[2] !== lookZ) { lookX = safe.target[0]; lookY = safe.target[1]; lookZ = safe.target[2]; }
@@ -1791,6 +1801,7 @@ export function buildWorld(chapter: number, buildOptions: BuildOptions = {}): Wo
         setSequence(on) { sequence = on; },
         sequencePost: () => postShown,
         cameraEye: () => lastEye,
+        steadyPose: () => steadyPose,
         chasePose: () => (lastGoodPose ? { position: [...lastGoodPose.position], target: [...lastGoodPose.target], up: [...lastGoodPose.up], fov: lastGoodPose.fov } : null),
         sceneryColumns: () => scenery,
         riderAnimation: () => animation,
