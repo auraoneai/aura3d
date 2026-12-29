@@ -1037,6 +1037,8 @@ export function buildRadiantBurstMaterial(ringRgb: readonly [number, number, num
 // 5. Complete Valley Storytelling Assembly
 // ---------------------------------------------------------------------------
 
+export const RIVER_BOULDER_TINT = "#a6a69a";
+
 /**
  * Builds all Act 1 Valley environmental storytelling & living atmosphere nodes:
  * - Volumetric backlit headwaters waterfall + mist spray plume
@@ -1128,6 +1130,8 @@ export function buildValleyStorytellingNodes(useIdol: boolean): readonly AuraNod
       instances.model(assets.rmMossBoulder, {
         name: "valley-river-boulders",
         transforms: boulderTransforms,
+        // The moss texture is a pale lime, three times as bright as the grass. The camera crosses the ford right past these.
+        colors: boulderTransforms.map(() => RIVER_BOULDER_TINT),
         scaleMode: "world",
         castShadow: true,
         receiveShadow: true

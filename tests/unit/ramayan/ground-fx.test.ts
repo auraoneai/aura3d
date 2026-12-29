@@ -23,6 +23,31 @@ function play(tier: "full" | "small" | "minimal", seconds: number, each?: (t: nu
 }
 
 describe("ramayan ground effects", () => {
+  it("clears thrown water from the lens and leaves the splashes round the hero whole", () => {
+    const seen = (distance: number) => {
+      const fx = createGroundFx("valley", "full")!, sim = new EmberbowSim(7), alpha: number[] = [], drops: number[] = [];
+      const [x, z] = riverEdge()[20]!, nodes = new Map<string, object>();
+      const node = (id: string) => {
+        if (!nodes.has(id)) nodes.set(id, {
+          setVisible: () => undefined, setPosition: () => undefined,
+          setInstanceMatrices: (m: Float32Array) => { if (id.endsWith("-beads")) for (let o = 0; o < m.length; o += 16) if (m[o + 13]! > -50) drops.push(Math.hypot(m[o]!, m[o + 1]!, m[o + 2]!)); },
+          updateAttribute: (name: string, { array }: { array: Float32Array }) => { if (name === "color") for (let o = 3; o < array.length; o += 4) alpha.push(array[o]!); }
+        });
+        return nodes.get(id);
+      };
+      const app = { nodes: { get: node }, camera: { presented: () => ({ position: [x + distance, -0.3, z] }) } } as unknown as AuraApp;
+      fx.river!.field.throwUp({ x, y: -0.6, z, strength: 1.2 });
+      for (let i = 0; i < 12; i++) fx.frame(app, sim, FIXED_DT);
+      return { alpha: Math.max(...alpha), drop: Math.max(...drops) };
+    };
+    const far = seen(30), hero = seen(5.4), lens = seen(0.4);
+    expect(far.alpha).toBeGreaterThan(0.3);
+    expect(hero.alpha).toBeGreaterThan(far.alpha * 0.95);
+    expect(hero.drop).toBeGreaterThan(far.drop * 0.95);
+    expect(lens.alpha).toBeLessThan(0.05);
+    expect(lens.drop).toBeLessThan(far.drop * 0.2);
+  });
+
   it("draws clods near the camera smaller, in the buffer it passes on", () => {
     const shrink = new LensShrink(3), got = vi.fn(), source = new Float32Array(48);
     for (const [i, z] of [[0, 10], [1, 3], [2, 1]] as const) { source[i * 16] = source[i * 16 + 5] = source[i * 16 + 10] = 0.2; source[i * 16 + 14] = z; source[i * 16 + 15] = 1; }

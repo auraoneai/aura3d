@@ -81,15 +81,16 @@ type DebrisNode = { setInstanceMatrices(matrices: Float32Array, count: number, r
 /** Passes the debris matrices on with the pieces near the camera made smaller. One buffer, filled in place. */
 export class LensShrink implements DebrisNode {
   readonly matrices: Float32Array;
-  private readonly eye: [number, number, number] = [0, 0, 0];
+  readonly eye: [number, number, number] = [0, 0, 0];
   private node: DebrisNode | undefined;
 
-  constructor(capacity: number) { this.matrices = new Float32Array(capacity * 16); }
+  constructor(capacity: number, private readonly range: { readonly clear: number; readonly gone: number } = LENS_CLEAR) { this.matrices = new Float32Array(capacity * 16); }
 
   look(app: { readonly camera?: { presented?(): { readonly position: readonly number[] } } | null }): void {
     const at = app.camera?.presented?.().position;
-    if (at) { this.eye[0] = at[0]!; this.eye[1] = at[1]!; this.eye[2] = at[2]!; }
+    if (at) this.lookFrom(at);
   }
+  lookFrom(at: readonly number[]): void { this.eye[0] = at[0]!; this.eye[1] = at[1]!; this.eye[2] = at[2]!; }
 
   wrap(node: DebrisNode | undefined): DebrisNode | undefined { this.node = node; return node ? this : undefined; }
 
@@ -98,14 +99,54 @@ export class LensShrink implements DebrisNode {
     m.set(source.subarray(0, count * 16));
     for (let i = 0; i < count; i++) {
       const o = i * 16, away = Math.hypot(m[o + 12]! - ex, m[o + 13]! - ey, m[o + 14]! - ez);
-      if (away >= LENS_CLEAR.clear) continue;
-      const k = Math.max(1e-4, (away - LENS_CLEAR.gone) / (LENS_CLEAR.clear - LENS_CLEAR.gone));
+      if (away >= this.range.clear) continue;
+      const k = Math.max(1e-4, (away - this.range.gone) / (this.range.clear - this.range.gone));
       for (const j of [0, 1, 2, 4, 5, 6, 8, 9, 10]) m[o + j] = m[o + j]! * k;
     }
     return this.node?.setInstanceMatrices(m, count, rgba);
   }
 
   setVisible(visible: boolean): unknown { return this.node?.setVisible(visible); }
+}
+
+/**
+ * The same for thrown water: the camera follows the hero through his own splashes. They rise about 5 m ahead of it, at full
+ * size, and are gone before it reaches them.
+ */
+export const WATER_CLEAR = { clear: 5, gone: 3 } as const;
+type WaterNode = DebrisNode & { setPosition(x: number, y: number, z: number): unknown; updateAttribute?(name: string, update: { readonly array: Float32Array; readonly skipBoundsRefresh?: boolean }): unknown };
+
+/** One node of the splash runtime: its instances shrink near the camera, and a sheet turns clear where it comes near. */
+class WaterAtLens implements WaterNode {
+  readonly shrink: LensShrink;
+  private readonly at: [number, number, number] = [0, 0, 0];
+  private points: Float32Array | undefined;
+  private colors: Float32Array | undefined;
+
+  constructor(readonly node: WaterNode, capacity: number, private readonly eye: readonly number[]) {
+    this.shrink = new LensShrink(capacity, WATER_CLEAR);
+    this.shrink.wrap(node);
+  }
+
+  setInstanceMatrices(matrices: Float32Array, count: number, rgba?: Float32Array): unknown {
+    this.shrink.lookFrom(this.eye);
+    return this.shrink.setInstanceMatrices(matrices, count, rgba);
+  }
+  setVisible(visible: boolean): unknown { return this.node.setVisible(visible); }
+  setPosition(x: number, y: number, z: number): unknown { this.at[0] = x; this.at[1] = y; this.at[2] = z; return this.node.setPosition(x, y, z); }
+
+  /** The runtime sends a sheet's place and points before its colours (rgba). */
+  updateAttribute(name: string, update: { readonly array: Float32Array; readonly skipBoundsRefresh?: boolean }): unknown {
+    if (name === "position") this.points = update.array;
+    if (name !== "color" || !this.points) return this.node.updateAttribute?.(name, update);
+    const { points, at, eye } = this, out = this.colors ??= new Float32Array(update.array.length);
+    out.set(update.array);
+    for (let i = 0; i * 4 < out.length; i++) {
+      const away = Math.hypot(at[0] + points[i * 3]! - eye[0]!, at[1] + points[i * 3 + 1]! - eye[1]!, at[2] + points[i * 3 + 2]! - eye[2]!);
+      if (away < WATER_CLEAR.clear) out[i * 4 + 3] = out[i * 4 + 3]! * Math.max(0, (away - WATER_CLEAR.gone) / (WATER_CLEAR.clear - WATER_CLEAR.gone));
+    }
+    return this.node.updateAttribute?.(name, { ...update, array: out });
+  }
 }
 
 export interface GroundFx {
@@ -143,6 +184,17 @@ export function createGroundFx(act: ActId, tier: SplashTier = detectSplashTier(t
   // The drops are opaque and sort themselves.
   for (const node of river?.nodes ?? []) nodes.push(overWater(node, OVER_WATER));
   const edge = river && tier !== "minimal" ? riverEdge() : [];
+  // The splash runtime asks for its nodes here. A wrapper lives as long as its node, so a new scene is still noticed.
+  const wrapped = new Map<string, WaterAtLens>(), most = Math.max(budget.splash.drops, budget.splash.foam, budget.splash.rings);
+  const waterNodes = {
+    get(id: string): WaterAtLens | undefined {
+      const node = mounted?.nodes.get(id) as unknown as WaterNode | undefined, known = wrapped.get(id);
+      if (!node || known?.node === node) return node ? known : undefined;
+      const fresh = new WaterAtLens(node, id.includes("-sheet-") ? 0 : most, lens.eye);
+      wrapped.set(id, fresh);
+      return fresh;
+    }
+  } as unknown as Pick<AuraApp["nodes"], "get">;
 
   let seed = 1;
   const random = (): number => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
@@ -247,7 +299,7 @@ export function createGroundFx(act: ActId, tier: SplashTier = detectSplashTier(t
       lens.look(app);
       if (dt > 0) { feet(sim, dt); riverbank(sim, dt); }
       debris.step(dt);
-      river?.frame(app.nodes, dt);
+      river?.frame(waterNodes, dt);
       if (budget.puffs === 0) return;
       const moved = dust.step(Math.min(dt, 0.05)), node = moved || dustShown !== dust.active ? app.nodes.get(DUST_ID) : undefined;
       if (moved) {
