@@ -425,6 +425,9 @@ export interface PlumeStyle {
   readonly width: number; readonly spread: number; readonly lift: number; readonly trail: number; readonly glow: number; readonly additive: boolean;
 }
 
+/** Sparks of a scrape, an impact and the boost. */
+export const SPARK_PLUME: PlumeStyle = { color: [1, 0.62, 0.22], alpha: 1, life: [0.25, 0.6], size: [0.14, 0.05], width: 0.5, spread: 1.4, lift: 0.7, trail: 0.7, glow: 1, additive: true };
+
 export const plumeSpec = (style: PlumeStyle): CustomSpec => ({
   glsl: { vertex: PLUME_VERTEX, fragment: PLUME_FRAGMENT },
   wgsl: { vertex: PLUME_VERTEX_WGSL, fragment: PLUME_FRAGMENT_WGSL },

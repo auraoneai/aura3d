@@ -826,6 +826,13 @@ void main() {
  * particle's random seed (spread over +-10 km so the geometry is never frustum-culled); the world position is rebuilt from the
  * emitter uniforms: a puff of age `a` sits where the car was `a` seconds ago (along `ptBack`), then spreads and rises.
  */
+/**
+ * View depth (m) over which plume sprites fade in. A spark that drifts back past the chase camera grew into a glowing disc many
+ * times its size, and the ground smear drew each one down the whole road: up to 15 flashes a second (WCAG 2.3.1). Sprites only
+ * have a size on WebGL2 (WebGPU draws points of one pixel), so only there did it show; both backends fade the same.
+ */
+export const PLUME_NEAR = [3.5, 5.5] as const;
+
 export const PLUME_VERTEX = /* glsl */ `
 out float vAlpha;
 out float vHeat;
@@ -848,7 +855,7 @@ void main() {
   gl_Position = clip;
   float size = ptSize.x + (ptSize.y - ptSize.x) * ph;
   gl_PointSize = clamp(size * (0.7 + 0.6 * r.y) * projectionMatrix[1][1] * u_resolution.y * 0.5 / max(clip.w, 0.1), 1.0, 220.0);
-  vAlpha = ptAmount * pow(clamp(1.0 - ph, 0.0, 1.0), 1.4) * smoothstep(0.0, 0.06, ph);
+  vAlpha = ptAmount * pow(clamp(1.0 - ph, 0.0, 1.0), 1.4) * smoothstep(0.0, 0.06, ph) * smoothstep(${PLUME_NEAR[0].toFixed(1)}, ${PLUME_NEAR[1].toFixed(1)}, clip.w);
   vHeat = 1.0 - ph;
 }`;
 

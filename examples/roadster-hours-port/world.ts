@@ -67,7 +67,7 @@ export function roadProfile(level: Level, s: number): RoadSample {
 import { CAR_GROUPS, CAR_FOR_PIECE, carGroup, carNativeSize, type CarGroup, type CarKey } from "./cars";
 import { LEVELS } from "./data";
 import { hexLinear, lookFor, type Look } from "./look";
-import { beamSpec, blobFadeFor, blobSpec, citySpec, coveWaterSpec, plumeSpec, spraySpec, rampSpec, roadSpec, seagullSpec, skySpec, solidSpec, strataSpec, surfAmount, surfSpeedFor, terrainSpec, towerSpec, townSpec, waterSpec, type FogLook } from "./materials";
+import { beamSpec, blobFadeFor, blobSpec, citySpec, coveWaterSpec, SPARK_PLUME, plumeSpec, spraySpec, rampSpec, roadSpec, seagullSpec, skySpec, solidSpec, strataSpec, surfAmount, surfSpeedFor, terrainSpec, towerSpec, townSpec, waterSpec, type FogLook } from "./materials";
 import {
   ROADSTER_FRONT_Z, ROADSTER_HALF_H, ROADSTER_HEIGHT, ROADSTER_HALF_L, ROADSTER_HALF_W, ROADSTER_REAR_Z, ROADSTER_TRACK_X, ROADSTER_WHEEL_RADIUS, ROADSTER_WHEEL_WIDTH,
   composeChassisEuler, computeWheelWorldPose, getRoadsterRigGeometries, type RoadsterMesh
@@ -1866,7 +1866,7 @@ export function buildWorld(
   }).runtime({ id: "plume-dust" }));
   builder.add(geometry.custom(plumeGeometry(160, 2), {
     name: "plume-sparks",
-    material: material.custom(plumeSpec({ color: [1, 0.62, 0.22], alpha: 1, life: [0.25, 0.6], size: [0.2, 0.06], width: 0.5, spread: 1.4, lift: 0.7, trail: 0.7, glow: 1, additive: true }))
+    material: material.custom(plumeSpec(SPARK_PLUME))
   }).runtime({ id: "plume-sparks" }));
   const flipbookSparksOn = row !== null && enabled("vfx");
   if (flipbookSparksOn) {

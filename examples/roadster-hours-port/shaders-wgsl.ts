@@ -16,7 +16,7 @@
  * remapped to zero-to-one unless the device sets `a3dZeroToOneProjection`).
  */
 
-import { WALL_CALM, WALL_GREY, WALL_KEEP } from "./shaders";
+import { PLUME_NEAR, WALL_CALM, WALL_GREY, WALL_KEEP } from "./shaders";
 
 const MARKER = "/* @aura3d-bindings */";
 /** Twin of the near-wall fade in shaders.ts. */
@@ -808,8 +808,9 @@ fn ph1(x: f32) -> f32 { return fract(sin(x * 91.3458) * 47453.5453); }
     + side * ((r.x - 0.5) * (aura.u_ptWidth + age * aura.u_ptSpread * 2.0))
     + vec3<f32>(0.0, age * aura.u_ptLift + r.z * 0.35, 0.0)
     + vec3<f32>(ph1(r.x * 5.0) - 0.5, 0.0, ph1(r.z * 7.0) - 0.5) * age * aura.u_ptSpread;
-  out.position = a3dRasterPosition(aura.u_projectionMatrix * aura.u_viewMatrix * vec4<f32>(wp, 1.0));
-  out.vAlpha = aura.u_ptAmount * a3dPow(clamp(1.0 - ph, 0.0, 1.0), 1.4) * smoothstep(0.0, 0.06, ph);
+  let clip = aura.u_projectionMatrix * aura.u_viewMatrix * vec4<f32>(wp, 1.0);
+  out.position = a3dRasterPosition(clip);
+  out.vAlpha = aura.u_ptAmount * a3dPow(clamp(1.0 - ph, 0.0, 1.0), 1.4) * smoothstep(0.0, 0.06, ph) * smoothstep(${PLUME_NEAR[0].toFixed(1)}, ${PLUME_NEAR[1].toFixed(1)}, clip.w);
   out.vHeat = 1.0 - ph;
   return out;
 }`);
