@@ -14,6 +14,33 @@ function wrapRadians(angle: number): number {
   return a - Math.PI;
 }
 
+/** Rotate a drone-local offset `[ox, oy, oz]` by `Ry(yaw) * Rx(pitch) * Rz(roll)` and add the centre, into `out`. */
+export function placeLocalOffset(
+  cx: number,
+  cy: number,
+  cz: number,
+  pitch: number,
+  yaw: number,
+  roll: number,
+  ox: number,
+  oy: number,
+  oz: number,
+  out: [number, number, number]
+): void {
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const cyw = Math.cos(yaw), syw = Math.sin(yaw);
+  const cr = Math.cos(roll), sr = Math.sin(roll);
+  const x1 = ox * cr - oy * sr;
+  const y1 = ox * sr + oy * cr;
+  const z1 = oz;
+  const x2 = x1;
+  const y2 = y1 * cp - z1 * sp;
+  const z2 = y1 * sp + z1 * cp;
+  out[0] = cx + x2 * cyw + z2 * syw;
+  out[1] = cy + y2;
+  out[2] = cz - x2 * syw + z2 * cyw;
+}
+
 /**
  * Converts natural hover-drone attitude `Ry(worldYaw) * Rx(pitch) * Rz(roll)` into `@aura3d/engine`'s `"ZYX"`
  * `setRotation(rx, ry, rz)` (`Rz(rz) * Ry(ry) * Rx(rx)`), selecting the continuous branch closest to `worldYaw`

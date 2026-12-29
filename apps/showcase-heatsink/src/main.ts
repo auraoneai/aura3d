@@ -22,7 +22,7 @@ import { createInputs } from "./input";
 import { createHud } from "./hud";
 import { CIRCUIT_LOOKS, circuitFromParam } from "./look";
 import { HeatHazeController, hazeQaCrops, type GameQaCrop } from "./heatHaze";
-import { createThermalSnapshotInterpolator, droneEulerZYX, InstanceWriter, slotRivals } from "./view";
+import { createThermalSnapshotInterpolator, droneEulerZYX, InstanceWriter, placeLocalOffset, slotRivals } from "./view";
 import { exhaustNodeId, fanSpinAngle, IDOL_FANS, IDOL_NOZZLES } from "./art/idolModels";
 import {
   anchorPosition,
@@ -91,7 +91,7 @@ import {
 import { loadRecord, saveRecord } from "./records";
 import { HoverWake, WAKE_IDS, WAKE_SLOTS, type WakeDrone } from "./wake";
 import { pageGroundFxTier } from "../../../examples/shared/ground-fx";
-import { MotionComfort } from "../../../examples/shared/motion-comfort";
+import { DroneComfort } from "./comfort";
 import { TrackView, sectorNameAt, type TrackPose } from "./track";
 import { createWorkerRendererWorker } from "@aura3d/engine/worker";
 
@@ -147,32 +147,6 @@ let race = newRace();
 
 let gameBeacon: ReturnType<typeof installGameBeacon> | undefined;
 
-/** Rotate a drone-local offset `[ox, oy, oz]` by `Ry(yaw) * Rx(pitch) * Rz(roll)` into `[out]`. */
-function placeLocalOffset(
-  cx: number,
-  cy: number,
-  cz: number,
-  pitch: number,
-  yaw: number,
-  roll: number,
-  ox: number,
-  oy: number,
-  oz: number,
-  out: [number, number, number]
-): void {
-  const cp = Math.cos(pitch), sp = Math.sin(pitch);
-  const cyw = Math.cos(yaw), syw = Math.sin(yaw);
-  const cr = Math.cos(roll), sr = Math.sin(roll);
-  const x1 = ox * cr - oy * sr;
-  const y1 = ox * sr + oy * cr;
-  const z1 = oz;
-  const x2 = x1;
-  const y2 = y1 * cp - z1 * sp;
-  const z2 = y1 * sp + z1 * cp;
-  out[0] = cx + x2 * cyw + z2 * syw;
-  out[1] = cy + y2;
-  out[2] = cz - x2 * syw + z2 * cyw;
-}
 
 async function boot(): Promise<void> {
   let sceneReducedMotion = reducedMotionQuery?.matches ?? false;
@@ -448,7 +422,7 @@ async function boot(): Promise<void> {
 
   // ------------------------------------------------------------------------------------------ heat haze (HS-11)
   /** Softens what rushes past the camera (flash safety, WCAG 2.3.1); always on. */
-  const comfort = new MotionComfort(auraApp);
+  const comfort = new DroneComfort(auraApp);
   auraApp.onRenderTermination?.((event) => { if (event.state === "disposed") comfort.dispose(); });
   const comfortTravel: [number, number, number] = [0, 0, 0];
   const haze = new HeatHazeController(auraApp, CIRCUIT_LOOKS[selectedCircuit].haze, !qaHazeOff, labHazeNormal);
@@ -1198,7 +1172,7 @@ async function boot(): Promise<void> {
     auraApp.camera?.setPose({ position: [...cam.position], target: [...cam.target], up: [...cam.up], roll: cam.roll, fov: cam.fov }, chase.cut ? { cut: true } : undefined);
     // The camera stands nearly still and the track runs towards +z, as if the camera flew along -z
     comfortTravel[2] = race.phase === "racing" ? -p.speedKmh / KMH_PER_MS : 0;
-    comfort.update(frameSeconds, aspect, p.respawn <= 0 ? { x: dronePos[0], y: dronePos[1], z: dronePos[2], halfWidth: 1.7, halfHeight: 0.9, halfDepth: 1.9 } : null, comfortTravel);
+    comfort.update(frameSeconds, aspect, cam, p.respawn <= 0 ? { id: race.drone, at: dronePos, pitch: pPitch, yaw: pWorldYaw, roll: pRoll } : null, comfortTravel);
     // Aura3D 6.4.2 `shadows.vsm` — snap track VSM clipmap origin to chase camera
     snapThermalVsm(cam.position);
 

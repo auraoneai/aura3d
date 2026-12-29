@@ -34,13 +34,13 @@ const smooth = (a: number, b: number, v: number): number => { const t = Math.max
 
 const TAIL = ROWS[ROWS.length - 1]!;
 /** Half width (m) between the crests `q` metres behind the drone. */
-export const wakeHalfWidth = (q: number): number => 0.7 + 0.5 * (1 - Math.exp(-q / 5));
+export const wakeHalfWidth = (q: number): number => 0.8 + 0.6 * (1 - Math.exp(-q / 5));
 /** Crest height (m) at full speed: ankle-high ripples that flatten out. */
-export const wakeCrest = (q: number): number => 0.13 * smooth(0, 2.4, q) * (1 - 0.75 * smooth(4, 12, q)) * (1 - smooth(12, TAIL, q));
+export const wakeCrest = (q: number): number => 0.18 * smooth(0, 2.4, q) * (1 - 0.75 * smooth(4, 12, q)) * (1 - smooth(12, TAIL, q));
 /** Fade at the drone and at the tail. */
-export const wakeEnds = (q: number): number => smooth(0.2, 2.2, q) * (1 - smooth(9, TAIL, q));
+export const wakeEnds = (q: number): number => smooth(0.2, 1.6, q) * (1 - smooth(9, TAIL, q));
 /** 1 at the player's drone and ahead of it, 0 well before the chase camera (8.2 m behind the drone; +z in the view frame). */
-export const clearOfCamera = (z: number): number => 1 - smooth(1.2, 3.4, z);
+export const clearOfCamera = (z: number): number => 1 - smooth(2, 3.7, z);
 /** 0 while parked, 1 from 34 m/s; fades as the drone climbs away from the deck. */
 export const wakePower = (speed: number, height: number): number => smooth(4, 34, speed) * (1 - 0.8 * smooth(2.6, 7, height));
 
@@ -71,13 +71,13 @@ void main() {
   float across = abs(vWkData.x);
   float streak = wkNoise(vec2(vWkData.x * 7.0 + 40.0, vWkData.y * 0.5)) * 0.6 + wkNoise(vec2(vWkData.x * 17.0 + 90.0, vWkData.y * 1.1)) * 0.4;
   float edge = across + (streak - 0.5) * 0.22;
-  float crest = smoothstep(0.55, 0.95, edge) * (1.0 - smoothstep(1.05, 1.6, edge));
-  float middle = 1.0 - smoothstep(0.35, 0.75, edge);
+  float crest = smoothstep(0.7, 0.94, edge) * (1.0 - smoothstep(1.04, 1.42, edge));
+  float middle = 1.0 - smoothstep(0.6, 0.86, edge);
   vec3 N = normalize(vWkNormal);
   float light = 0.42 + 0.58 * max(dot(N, u_sun), 0.0);
   vec3 thrown = u_tint * light * (0.86 + 0.28 * streak);
   float eye = length(cameraPosition - vWkWorld);
-  float alpha = max(crest * u_body, middle * u_clear) * min(vWkData.z, 1.0) * smoothstep(4.5, 7.5, eye) * (1.0 - smoothstep(110.0, 190.0, eye));
+  float alpha = max(crest * u_body, middle * u_clear) * min(vWkData.z, 1.0) * smoothstep(4.2, 6.0, eye) * (1.0 - smoothstep(110.0, 190.0, eye));
   if (alpha < 0.01) discard;
   outColor = vec4(mix(u_bed, thrown, crest / max(crest + middle, 0.001)), alpha);
 }`;
@@ -110,29 +110,29 @@ fn wkNoise(p: vec2<f32>) -> f32 {
   let across = abs(vWkData.x);
   let streak = wkNoise(vec2<f32>(vWkData.x * 7.0 + 40.0, vWkData.y * 0.5)) * 0.6 + wkNoise(vec2<f32>(vWkData.x * 17.0 + 90.0, vWkData.y * 1.1)) * 0.4;
   let edge = across + (streak - 0.5) * 0.22;
-  let crest = smoothstep(0.55, 0.95, edge) * (1.0 - smoothstep(1.05, 1.6, edge));
-  let middle = 1.0 - smoothstep(0.35, 0.75, edge);
+  let crest = smoothstep(0.7, 0.94, edge) * (1.0 - smoothstep(1.04, 1.42, edge));
+  let middle = 1.0 - smoothstep(0.6, 0.86, edge);
   let N = normalize(vWkNormal);
   let light = 0.42 + 0.58 * max(dot(N, aura.u_sun), 0.0);
   let thrown = aura.u_tint * light * (0.86 + 0.28 * streak);
   let eye = length(aura.u_cameraPosition - vWkWorld);
-  let alpha = max(crest * aura.u_body, middle * aura.u_clear) * min(vWkData.z, 1.0) * smoothstep(4.5, 7.5, eye) * (1.0 - smoothstep(110.0, 190.0, eye));
+  let alpha = max(crest * aura.u_body, middle * aura.u_clear) * min(vWkData.z, 1.0) * smoothstep(4.2, 6.0, eye) * (1.0 - smoothstep(110.0, 190.0, eye));
   if (alpha < 0.01) { discard; }
   return vec4<f32>(mix(aura.u_bed, thrown, vec3<f32>(crest / max(crest + middle, 0.001))), alpha);
 }`);
 
-/** Water over the wet road's own colour on the rain-wet and the dewy circuit, sand on Dustfall. */
+/** Pale foam lines round a dark parted middle on the wet circuits, so the wake shows on dark road and in the bright sheen; sand on Dustfall. */
 export function wakeMaterial(look: CircuitLook): AuraMaterialSpec {
   const sand = look.weather === "dust", sun = sunPosition(look.key.elevationDeg, look.key.azimuthDeg), l = Math.hypot(sun[0], sun[1], sun[2]) || 1;
   return material.custom({
     glsl: { vertex: WAKE_VERTEX_GLSL, fragment: WAKE_FRAGMENT_GLSL },
     wgsl: { vertex: WAKE_VERTEX_WGSL, fragment: WAKE_FRAGMENT_WGSL },
     uniforms: {
-      u_tint: { type: "vec3", value: linearRgb(sand ? "#a87a50" : "#7f95a8") },
-      u_bed: { type: "vec3", value: linearRgb(sand ? "#2c2422" : look.road.color) },
+      u_tint: { type: "vec3", value: linearRgb(sand ? "#c08d5e" : "#b3cadb") },
+      u_bed: { type: "vec3", value: linearRgb(sand ? "#2c2422" : "#0d1017") },
       u_sun: { type: "vec3", value: [sun[0] / l, sun[1] / l, sun[2] / l] },
-      u_body: { type: "f32", value: sand ? 0.6 : 0.42 },
-      u_clear: { type: "f32", value: sand ? 0.3 : 0.28 }
+      u_body: { type: "f32", value: sand ? 0.75 : 0.7 },
+      u_clear: { type: "f32", value: sand ? 0.45 : 0.55 }
     },
     side: "double",
     transparent: true,
@@ -292,7 +292,7 @@ export class HoverWake {
       if (D[o + 6]! === 0) this.dropCount++;
       D[o] = d.s - q; D[o + 1] = d.x + side * wakeHalfWidth(q); D[o + 2] = 0.06 + 0.06 * random();
       D[o + 3] = d.speed * (0.94 + 0.05 * random()); D[o + 4] = side * (0.6 + 1.6 * random()); D[o + 5] = 0.9 + 1.5 * random();
-      D[o + 6] = 0.018 + 0.026 * random();
+      D[o + 6] = 0.026 + 0.034 * random();
     }
   }
 

@@ -31,8 +31,8 @@ const strongest = (wake: HoverWake): number => { let most = 0; for (const v of w
 describe("Thermal Drift hover wake", () => {
   it("is a low, narrow film that fades at both ends, and needs speed and a low flight", () => {
     for (let q = 0; q <= 21; q += 0.5) {
-      expect(wakeCrest(q)).toBeLessThan(0.15);
-      expect(wakeHalfWidth(q)).toBeLessThan(1.3);
+      expect(wakeCrest(q)).toBeLessThan(0.2);
+      expect(wakeHalfWidth(q)).toBeLessThan(1.45);
     }
     expect(wakeEnds(0)).toBe(0);
     expect(wakeEnds(5)).toBe(1);
@@ -59,7 +59,7 @@ describe("Thermal Drift hover wake", () => {
     let near = 0, seen = 0;
     for (let v = 0; v < 16 * 8; v++) {
       const strength = Math.hypot(normals[v * 3]!, normals[v * 3 + 1]!, normals[v * 3 + 2]!);
-      if (positions[v * 3 + 2]! > 3.5) near = Math.max(near, strength); else seen = Math.max(seen, strength);
+      if (positions[v * 3 + 2]! > 3.8) near = Math.max(near, strength); else seen = Math.max(seen, strength);
     }
     expect(near).toBeLessThan(1e-6);
     expect(seen).toBeGreaterThan(0.5);
