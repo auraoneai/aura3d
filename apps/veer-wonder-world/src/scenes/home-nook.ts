@@ -41,6 +41,7 @@ import {
   warmPracticalGlowMat,
   woodMat
 } from "./diorama-terrain.js";
+import { softBox } from "./soft-box.js";
 import type { Vec3 } from "./motion.js";
 import type {
   WorldAnimatedNodeSpec,
@@ -663,8 +664,9 @@ export function homeNookScene(
       ]
     }),
     buildOutdoorWindowFlowerBox(),
-    primitives.box({
+    softBox({
       name: "nook honey oak window sill",
+      radius: 0.026,
       size: [2.42, 0.08, 0.34],
       position: [-1.2, 0.95, -4.2],
       material: woodMat("#C69360"),
@@ -679,16 +681,18 @@ export function homeNookScene(
       castShadow: false,
       receiveShadow: false
     }),
-    primitives.box({
+    softBox({
       name: "nook window vertical mullion",
+      radius: 0.014,
       size: [0.055, 1.96, 0.06],
       position: [-1.2, 1.95, -4.3],
       material: wainscotCream,
       castShadow: false,
       receiveShadow: false
     }),
-    primitives.box({
+    softBox({
       name: "nook window horizontal mullion",
+      radius: 0.014,
       size: [2.06, 0.055, 0.06],
       position: [-1.2, 1.96, -4.3],
       material: wainscotCream,
@@ -887,8 +891,9 @@ export function homeNookScene(
     dioramaGroup(
       "nook pastel relief frame 1",
       [
-        primitives.box({
+        softBox({
           name: "nook art frame 1 oak",
+          radius: 0.017,
           size: [0.92, 0.74, 0.05],
           material: woodMat("#CEA06E"),
           castShadow: true,
@@ -925,8 +930,9 @@ export function homeNookScene(
     dioramaGroup(
       "nook pastel relief frame 2",
       [
-        primitives.box({
+        softBox({
           name: "nook art frame 2 oak",
+          radius: 0.017,
           size: [0.72, 0.86, 0.05],
           material: woodMat("#CEA06E"),
           castShadow: true,

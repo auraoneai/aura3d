@@ -39,6 +39,7 @@ import {
   warmPracticalGlowMat,
   woodMat
 } from "./diorama-terrain.js";
+import { softBox } from "./soft-box.js";
 import type { Vec3 } from "./motion.js";
 import type {
   WorldAnimatedNodeSpec,
@@ -435,16 +436,18 @@ export function stationScene(ctx: WorldDioramaContext): WorldDioramaSlice {
     dioramaGroup(
       "station waiting bench and canopy",
       [
-        primitives.box({
+        softBox({
           name: "station bench seat",
+          radius: 0.022,
           size: [1.14, 0.07, 0.36],
           position: [0, 0.28, 0.04],
           material: woodMat("#C9925B"),
           castShadow: true,
           receiveShadow: true
         }),
-        primitives.box({
+        softBox({
           name: "station bench backrest",
+          radius: 0.02,
           size: [1.14, 0.32, 0.06],
           position: [0, 0.48, -0.12],
           material: woodMat("#C9925B"),
@@ -467,8 +470,9 @@ export function stationScene(ctx: WorldDioramaContext): WorldDioramaSlice {
           castShadow: true,
           receiveShadow: true
         }),
-        primitives.box({
+        softBox({
           name: "station canopy pitched roof",
+          radius: 0.03,
           size: [1.42, 0.1, 0.76],
           position: [0, 1.55, 0.02],
           rotation: [0.14, 0, 0],
@@ -547,8 +551,9 @@ export function stationScene(ctx: WorldDioramaContext): WorldDioramaSlice {
     dioramaGroup(
       "station-semaphore-arm",
       [
-        primitives.box({
+        softBox({
           name: "station semaphore paddle blade",
+          radius: 0.017,
           size: [0.58, 0.14, 0.05],
           position: [0.26, 0, 0.04],
           material: clearcoatPaintMat("#E86B58"),

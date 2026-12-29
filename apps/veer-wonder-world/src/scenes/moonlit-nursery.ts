@@ -41,6 +41,7 @@ import {
   warmPracticalGlowMat,
   woodMat
 } from "./diorama-terrain.js";
+import { softBox } from "./soft-box.js";
 import type { Vec3 } from "./motion.js";
 import type {
   WorldAnimatedNodeSpec,
@@ -919,8 +920,9 @@ export function buildMoonlitNurseryDiorama(
       sizeRange: [0.022, 0.055]
     }),
     buildWindowMoonAndStarsNode(),
-    primitives.box({
+    softBox({
       name: "nursery cedar window sill",
+      radius: 0.026,
       size: [2.42, 0.08, 0.34],
       position: [-1.15, 0.95, -4.2],
       material: woodMat("#9B6E4A"),
@@ -952,16 +954,18 @@ export function buildMoonlitNurseryDiorama(
       color: "#C4DCFF",
       intensity: 0.56
     }),
-    primitives.box({
+    softBox({
       name: "nursery window vertical mullion",
+      radius: 0.014,
       size: [0.052, 1.96, 0.06],
       position: [-1.15, 1.95, -4.3],
       material: cedarTrim,
       castShadow: false,
       receiveShadow: false
     }),
-    primitives.box({
+    softBox({
       name: "nursery window horizontal mullion",
+      radius: 0.014,
       size: [2.06, 0.052, 0.06],
       position: [-1.15, 1.96, -4.3],
       material: cedarTrim,
