@@ -8,16 +8,17 @@ import type { CueName } from "./audio";
 
 export interface Flash { color: string; strength: number }
 
-/** Pure mapping (unit-tested through the audio diff): one flash per cue, null for silent cues. */
+/** Pure mapping (unit-tested through the audio diff): one flash per cue, null for silent cues. Cues that can follow each other
+ * within a second stay at 0.12 or less: stronger ones change the whole screen by a flash's worth each time (WCAG 2.3.1). */
 export function eventFlash(cue: CueName, shapeColor: string): Flash | null {
   switch (cue) {
-    case "match": return { color: "#7de8c3", strength: 0.12 };
-    case "perfect": return { color: "#ffd76a", strength: 0.22 };
-    case "morph": return { color: shapeColor, strength: 0.3 };
+    case "match": return { color: "#7de8c3", strength: 0.08 };
+    case "perfect": return { color: "#ffd76a", strength: 0.12 };
+    case "morph": return { color: shapeColor, strength: 0.12 };
     case "hit": return { color: "#ff5a4e", strength: 0.34 };
-    case "shield": return { color: "#6fe8c9", strength: 0.18 };
-    case "wildcard": return { color: "#cf8ef2", strength: 0.24 };
-    case "x2": return { color: "#ffd76a", strength: 0.18 };
+    case "shield": return { color: "#6fe8c9", strength: 0.12 };
+    case "wildcard": return { color: "#cf8ef2", strength: 0.12 };
+    case "x2": return { color: "#ffd76a", strength: 0.12 };
     case "milestone": return { color: "#ffe9a8", strength: 0.3 };
     case "gameover": return null; // the burst uses the reveal, not a flash
   }

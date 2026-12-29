@@ -79,6 +79,8 @@ import {
   wallHoleExtents
 } from "./meshes";
 import { shakeOffset, type CameraPose, type Shown } from "./presentation";
+import { BREAKS_NODE, WallBreaks, breaksNode } from "./breaks";
+import { detectSplashTier } from "../../../examples/shared/liquid-splash";
 import {
   buildBridgeViaductStationNode,
   buildFloatingPrismClustersNode,
@@ -663,6 +665,9 @@ export function buildWorld(options: WorldOptions): World {
   const particles = new Batch(confettiMesh(), POOL.particles + TRAIL_MAX, [1, 1, 1], CORRIDOR_BOUNDS);
   addBatch("particles", particles, toyToonSpec([1, 1, 1], { tone: true, rim: 0.16, clearcoat: 0.45, fogStart: GAME_FOG_START }));
 
+  const breaksTier = detectSplashTier(false);
+  builder.add(breaksNode(breaksTier));
+
   const puff = mergeMeshes([sphereMesh(2.2, 12, 8), sphereMesh(1.5, 12, 8, -1.8, -0.4, 0), sphereMesh(1.3, 12, 8, 1.7, -0.6, 0.4)]);
   const clouds = new Batch(puff, CLOUD_MAX, null, CORRIDOR_BOUNDS);
   addBatch("clouds", clouds, toyToonSpec(hexToLinear(LOOK.cloud), { rim: 0.35, clearcoat: 0.18 }));
@@ -770,6 +775,8 @@ export function buildWorld(options: WorldOptions): World {
       const rimKey: number[] = Array.from({ length: POOL.rows * 3 }, () => -1);
       /** Wall cells knocked out by a hit (a non-fit row breaks where the runner struck it instead of ghosting through). */
       const smashed: boolean[] = Array.from({ length: POOL.rows * 3 }, () => false);
+      let calm = false;
+      const breaks = new WallBreaks(breaksTier, () => app.nodes.get?.(BREAKS_NODE), () => calm);
       const tokenKey: string[] = Array.from({ length: POOL.tokens }, () => "");
       const particleShown: boolean[] = Array.from({ length: POOL.particles + TRAIL_MAX }, () => false);
       const particleColor: string[] = Array.from({ length: POOL.particles + TRAIL_MAX }, () => "");
@@ -960,9 +967,11 @@ export function buildWorld(options: WorldOptions): World {
             const idx = slot * 3 + i;
             if (fresh) smashed[idx] = false;
             if (smashed[idx]) return;
-            if (row.resolved && row.matchedLane < 0 && nearestLaneIndex(row, p.x) === i) {
-              // Hit (mismatch, or the runner's centre was on solid wall): the struck cell breaks out of the row.
+            const passed = row.resolved && row.matchedLane === i && breaks.on && !reduced;
+            if (passed || (row.resolved && row.matchedLane < 0 && nearestLaneIndex(row, p.x) === i)) {
+              // Fitted through, or hit (mismatch, or the runner's centre was on solid wall): the cell breaks out of the row.
               smashed[idx] = true;
+              breaks.cell(hole.laneX, row.z, hole.shapeIndex, o.speed, passed);
               walls.collapse(idx);
               contact.collapse(idx);
               rims.collapse(idx);
@@ -998,6 +1007,8 @@ export function buildWorld(options: WorldOptions): World {
         walls.flush(node("walls"));
         contact.flush(node("wall-contact"), false);
         rims.flush(node("rims"));
+        calm = reduced;
+        breaks.pieces.step(dt, scroll);
 
         // Aura3D 6.4.2 glowing gate force-field accent on the nearest approaching gate + clean-pass shockwave.
         const resolvedMatched = simNow.rows.filter((r) => r.resolved && r.matchedLane >= 0).length;
@@ -1347,6 +1358,7 @@ export function buildWorld(options: WorldOptions): World {
         // Exercise both the camera and the shadow pass. The old parking spot
         // was outside the sun's fitted corridor, so the first gate compiled in play.
         const parkY = 0, parkZ = -14;
+        breaks.pieces.warm(on);
         for (const id of warmIds) {
           const h = node(id).setVisible(on);
           if (on) h.setPosition(0, parkY, parkZ);
