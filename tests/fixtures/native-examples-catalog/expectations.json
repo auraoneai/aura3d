@@ -2703,7 +2703,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-cross-hop/src/game/core.ts",
-          "sha256": "31162e6bffa34ce61459f55a62171f6edde5e9103f4d4cedec6a4c7069323631"
+          "sha256": "e7a1a7a5f5cb13b4823a35a6f2f813741749a5dbeeefb6425e2ee3cb2e0104c6"
         },
         {
           "path": "apps/showcase-cross-hop/src/game/world.ts",
@@ -3189,7 +3189,7 @@
       },
       "source": {
         "path": "apps/showcase-aura-links-3d/src/main.ts",
-        "sha256": "810498c54f0554a0e93683e602c7a81b8be2d40341010d4f9c876fb4531c45af"
+        "sha256": "bc892a3e1b5a79204b2855ac191a8c91f950db707bc832813602b8a9151dedf9"
       },
       "sourceDependencies": [
         {
@@ -7098,7 +7098,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-tidebound/src/game/art.ts",
-          "sha256": "61c50d0204f76e75e88e5fe15014b2a0a0a5aea725196386c81df38cf010d71c"
+          "sha256": "4500d58a6ba64104d0517cffebb22a035afb15d10c14a585503c783d00d3e534"
         },
         {
           "path": "apps/showcase-tidebound/src/game/contract.ts",
