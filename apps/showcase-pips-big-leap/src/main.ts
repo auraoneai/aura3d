@@ -29,6 +29,7 @@ import {
   type ImpactRig
 } from "@aura3d/engine/game";
 import { createLocomotionKit } from "@aura3d/animation";
+import { MotionComfort } from "../../../examples/shared/motion-comfort";
 
 /** ElevenLabs sample pack for this route; `{format}` is resolved by the sound engine's format probe. */
 const packUrl = (id: string): string => `/packs/pips-big-leap/${id}.{format}`;
@@ -277,6 +278,8 @@ const pipsGame = createGame({
 });
 
 const app = pipsGame.app;
+/** Softens scenery that sweeps across the screen while the follow camera runs and turns (flash safety, WCAG 2.3.1). */
+const comfort = new MotionComfort(app);
 const lifetime = new AbortController();
 const { signal } = lifetime;
 let viewportFrame = 0;
@@ -726,6 +729,7 @@ app.onRenderTermination?.(({ state }) => {
   window.clearTimeout(advanceTimer);
   window.clearTimeout(freezeTimer);
   qa?.uninstall();
+  comfort.dispose();
   nodeCache.clear();
 });
 
@@ -1409,6 +1413,7 @@ app.onFrame(() => {
   lastDisplayTimeMs = nowMs;
   // Tick impact hit-stop / trauma / FOV punch strictly on REAL frame dt (never frozen simDt).
   impactFrame = impactRig.step(realDt);
+  comfort.update(realDt, viewAspect(), { x: drawnPlayer.x, y: drawnPlayer.y + 0.62, z: drawnPlayer.z, halfWidth: 0.75, halfHeight: 0.95, halfDepth: 1 });
   // Sample input once per display frame. createGame mounts touch but doesn't
   // tick it per frame; `update` exists on the concrete mount but not the
   // public TouchControls contract.

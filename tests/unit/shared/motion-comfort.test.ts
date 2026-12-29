@@ -1,0 +1,103 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it, vi } from "vitest";
+import { customPassFragmentSource } from "../../../packages/rendering/src/post/v2Stages";
+import { COMFORT, MotionComfort, comfortPasses, contrastKept, screenSpeed, type ComfortPose } from "../../../examples/shared/motion-comfort";
+
+/** A camera host the tests drive: a pose, a pass registry and the engine's stage trace. */
+function host() {
+  let pose: ComfortPose = { position: [0, 2, 6], target: [0, 1, -4], fov: 50 };
+  const releases: ReturnType<typeof vi.fn>[] = [], setPassUniform = vi.fn(), stagesRan: string[] = [];
+  const app = {
+    camera: { presented: () => pose },
+    post: { addPostPass: () => { const release = vi.fn(); releases.push(release); return release; }, setPassUniform },
+    diagnostics: () => ({ post: { stagesRan } })
+  };
+  return { app, releases, setPassUniform, stagesRan, move: (next: ComfortPose) => { pose = next; } };
+}
+const STEP = 1 / 60, HERO = { x: 0, y: 1, z: 0, halfWidth: 0.6, halfHeight: 0.9, halfDepth: 1 };
+
+describe("motion comfort", () => {
+  it("leaves a still view and a slow pan sharp, and softens a fast turn and the near view of a run", () => {
+    const h = host(), comfort = new MotionComfort(h.app);
+    for (let i = 0; i < 30; i++) comfort.update(STEP, 16 / 9, HERO);
+    expect(contrastKept(screenSpeed(comfort.uniforms, 0.9, 0.5, 4))).toBe(1);
+    // A slow pan (0.3 rad/s) keeps its contrast: the picture must not look soft at normal speed.
+    for (let i = 0; i < 60; i++) { const a = i * STEP * 0.3; h.move({ position: [0, 2, 6], target: [Math.sin(a) * 10, 1, 6 - Math.cos(a) * 10], fov: 50 }); comfort.update(STEP, 16 / 9, HERO); }
+    expect(contrastKept(screenSpeed(comfort.uniforms, 0.9, 0.5, 4))).toBeGreaterThan(0.9);
+    // A fast turn (3 rad/s) fades everything that sweeps.
+    for (let i = 0; i < 30; i++) { const a = 0.3 + i * STEP * 3; h.move({ position: [0, 2, 6], target: [Math.sin(a) * 10, 1, 6 - Math.cos(a) * 10], fov: 50 }); comfort.update(STEP, 16 / 9, HERO); }
+    expect(contrastKept(screenSpeed(comfort.uniforms, 0.9, 0.5, 4))).toBeCloseTo(COMFORT.keep, 2);
+    // A run forward at 9 m/s: the near ground at the frame edge fades, the far view ahead stays sharp.
+    const run = host(), ahead = new MotionComfort(run.app);
+    for (let i = 0; i < 40; i++) { const z = 6 - i * STEP * 9; run.move({ position: [0, 2, z], target: [0, 1, z - 10], fov: 50 }); ahead.update(STEP, 16 / 9, HERO); }
+    expect(contrastKept(screenSpeed(ahead.uniforms, 0.95, 0.1, 2.5))).toBeLessThan(0.5);
+    expect(contrastKept(screenSpeed(ahead.uniforms, 0.55, 0.55, 60))).toBe(1);
+  });
+
+  it("finds the hero on screen, and treats a jump of the camera as a cut", () => {
+    const h = host(), comfort = new MotionComfort(h.app);
+    comfort.update(STEP, 16 / 9, HERO);
+    const [u, v, hw, hh] = comfort.uniforms.subject;
+    expect(u).toBeCloseTo(0.5, 2);
+    expect(v).toBeGreaterThan(0.4); expect(v).toBeLessThan(0.6);
+    expect(hw).toBeGreaterThan(0.02); expect(hh).toBeGreaterThan(0.05);
+    expect(comfort.uniforms.subjectReach[0]).toBeCloseTo(6, 0);
+    h.move({ position: [40, 2, 6], target: [40, 1, -4], fov: 50 });
+    comfort.update(STEP, 16 / 9, HERO);
+    expect(Math.hypot(...comfort.uniforms.move, ...comfort.uniforms.turn)).toBe(0);
+  });
+
+  it("registers its passes once, writes uniforms by name, reports whether they ran, and releases them once", () => {
+    const h = host(), comfort = new MotionComfort(h.app);
+    expect(h.releases).toHaveLength(4);
+    comfort.update(STEP, 16 / 9, null);
+    expect(h.setPassUniform).toHaveBeenCalledWith("motion-comfort", "u_move", expect.any(Array));
+    expect(comfort.status()).toBe("skipped");
+    h.stagesRan.push("custom:motion-comfort@before-tonemap");
+    expect(comfort.status()).toBe("running");
+    const page = globalThis as { __AURA_MOTION_COMFORT__?: () => string };
+    expect(page.__AURA_MOTION_COMFORT__?.()).toBe("running");
+    comfort.dispose(); comfort.dispose();
+    expect(page.__AURA_MOTION_COMFORT__).toBeUndefined();
+    for (const release of h.releases) expect(release).toHaveBeenCalledTimes(1);
+    expect(comfort.status()).toBe("absent");
+    h.setPassUniform.mockClear();
+    comfort.update(STEP, 16 / 9, null);
+    expect(h.setPassUniform).not.toHaveBeenCalled();
+    expect(new MotionComfort({}).status()).toBe("absent");
+  });
+
+  const passes = comfortPasses(new MotionComfort({}).uniforms);
+  it("keeps the WGSL uniform order in step with the GLSL uniforms", () => {
+    const mix = passes[3]!;
+    expect(Object.keys(mix.uniforms ?? {})).toEqual(["u_move", "u_turn", "u_lens", "u_subject", "u_subjectReach"]);
+    expect(mix.fragment.wgsl).toMatch(/header: vec4<f32>, travel: vec4<f32>, turn: vec4<f32>, lens: vec4<f32>, subject: vec4<f32>, reach: vec4<f32>/);
+    for (const pass of passes) expect(pass.fragment.wgsl).toContain("fs_main");
+  });
+
+  it.skipIf(spawnSync("glslangValidator", ["--version"]).status !== 0)("compiles as GLSL ES 3.00", () => {
+    const dir = mkdtempSync(join(tmpdir(), "motion-comfort-"));
+    try {
+      for (const [i, pass] of passes.entries()) {
+        writeFileSync(join(dir, `${i}.frag`), customPassFragmentSource(pass.fragment.glsl));
+        const { status, stdout } = spawnSync("glslangValidator", [join(dir, `${i}.frag`)], { encoding: "utf8" });
+        expect(status, stdout).toBe(0);
+      }
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  it.skipIf(spawnSync("naga", ["--version"]).status !== 0)("validates as WGSL with a fullscreen vertex stage", () => {
+    const dir = mkdtempSync(join(tmpdir(), "motion-comfort-wgsl-"));
+    try {
+      for (const [i, pass] of passes.entries()) {
+        const file = join(dir, `${i}.wgsl`);
+        writeFileSync(file, `@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> { return vec4<f32>(f32(i), 0.0, 0.0, 1.0); }\n${pass.fragment.wgsl}`);
+        const { status, stdout, stderr } = spawnSync("naga", [file], { encoding: "utf8" });
+        expect(status, `${pass.name}: ${stdout}${stderr}`).toBe(0);
+      }
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+});
