@@ -36,6 +36,7 @@ import {
 } from "@aura3d/engine/sculpt";
 import { assets } from "./aura-assets";
 import {
+  HERO_TINT,
   HUMANOID_TARGET_HEIGHT,
   driveBossIdol,
   driveElderSageIdol,
@@ -584,7 +585,7 @@ export function buildActScene(sim: EmberbowSim): { scene: AuraSceneBuilder; meta
   // 2. Hero prince archer (rigged Idol `rmHeroPrince` + live held Recurve Bow, or procedural fallback under ?idol=off)
   if (useIdol) {
     const heroScale = riggedScaleFor(assets.rmHeroPrince, HUMANOID_TARGET_HEIGHT.rmHeroPrince);
-    s.add(idolModelNode(assets.rmHeroPrince, "hero", { scale: heroScale }));
+    s.add(idolModelNode(assets.rmHeroPrince, "hero", { scale: heroScale, tint: HERO_TINT }));
     s.add(idolModelNode(assets.ebRecurveBow, "hero-bow", { scale: 0.92, castShadow: true, receiveShadow: false }));
   } else {
     s.add(buildArcherHeroNode("hero"));
@@ -1580,8 +1581,7 @@ export function syncWorldHandles(
       if (bowNode) {
         if (palms) {
           // ebRecurveBow is centered at its leather grip (y=0), so palm position ALWAYS anchors the grip!
-          const aimingOrDrawing = p.drawing || p.aiming;
-          if (aimingOrDrawing) {
+          if (palms.aiming) {
             bowNode.setPosition(palms.leftPalmWorld[0], palms.leftPalmWorld[1], palms.leftPalmWorld[2]);
             bowNode.setRotation(0.08, heroYaw + Math.PI * 0.5, 0.06);
           } else if (p.meleeTimer > 0) {

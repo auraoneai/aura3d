@@ -77,6 +77,8 @@ export function idolModelNode(
     readonly scale?: number;
     readonly castShadow?: boolean;
     readonly receiveShadow?: boolean;
+    /** Multiplies the model's own colours. */
+    readonly tint?: string;
   } = {}
 ) {
   const s = opts.scale ?? 1;
@@ -87,7 +89,8 @@ export function idolModelNode(
     rotation: opts.rotation ? [opts.rotation[0], opts.rotation[1], opts.rotation[2]] : [0, 0, 0],
     scale: [s, s, s],
     castShadow: opts.castShadow ?? true,
-    receiveShadow: opts.receiveShadow ?? true
+    receiveShadow: opts.receiveShadow ?? true,
+    ...(opts.tint ? { materialOverrides: [{ color: opts.tint, colorMode: "multiply" as const }] } : {})
   }).runtime({ id });
 }
 
@@ -167,6 +170,9 @@ interface ActorAnimSlot {
   lastX: number;
   lastZ: number;
   aimBlend: number;
+  /** Seconds the drawn aim outlasts the bow, and the pull of the string as drawn. */
+  aimHold: number;
+  charge: number;
   airborne: boolean;
   seeded: boolean;
 }
@@ -184,6 +190,8 @@ function getSlot(id: string, x: number, z: number, t: number): ActorAnimSlot {
       lastX: x,
       lastZ: z,
       aimBlend: 0,
+      aimHold: 0,
+      charge: 0,
       airborne: false,
       seeded: true
     };
@@ -211,7 +219,18 @@ export function drawnAirborne(before: boolean, p: Pick<PlayerState, "grounded" |
   return before || p.vy > 2 || p.y - terrainHeight(act as ActId, p.x, p.z) > 0.35;
 }
 
+/**
+ * How long the hero stays in his aiming stance after the bow is let go. Between two arrows the game stops aiming for a single
+ * step, and his arms, body and bow snapped out of the stance and back at every shot.
+ */
+export const AIM_HOLD_SECONDS = 0.25;
+
+/** Multiplies the hero's colours. At full brightness his saffron clothes and the dark grass behind him change places too strongly. */
+export const HERO_TINT = "#dcdcdc";
+
 export interface HeroDriveResult {
+  /** He is drawn in his aiming stance, so the bow belongs upright. */
+  readonly aiming: boolean;
   readonly leftPalmWorld: [number, number, number];
   readonly rightPalmWorld: [number, number, number];
 }
@@ -365,6 +384,13 @@ export function driveHeroIdol(
     req = { pose: nobleArcherIdlePose(t), key: "noble-idle", fade: 0.18 };
   }
 
+  // A strike or a roll takes his arms at once.
+  if (layerAim) slot.aimHold = AIM_HOLD_SECONDS;
+  else if (p.meleeTimer > 0 || p.dodgeTimer > 0) slot.aimHold = 0;
+  else slot.aimHold = Math.max(0, slot.aimHold - dt);
+  layerAim = slot.aimHold > 0;
+  slot.charge = Math.max(p.drawCharge, slot.charge * Math.exp(-12 * dt));
+
   // Smooth aim weight ramp (0 <-> 1 over ~0.13s) prevents any snap/arm-flare flash on draw or release!
   const aimTarget = layerAim ? 1 : 0;
   slot.aimBlend += (aimTarget - slot.aimBlend) * (1 - Math.exp(-16 * Math.max(0.001, dt)));
@@ -372,7 +398,7 @@ export function driveHeroIdol(
 
   let pose: HumanoidPoseInput = groundPose(slot.anim.update(dt, req), allowAir);
   if (slot.aimBlend > 0.005) {
-    const upper = archerDrawUpperPose(p.drawCharge, t);
+    const upper = archerDrawUpperPose(slot.charge, t);
     pose = blendUpperBody(pose, upper, slot.aimBlend);
   }
 
@@ -380,6 +406,7 @@ export function driveHeroIdol(
   handle.setAnimationPose?.(driver.pose(pose));
   const palms = driver.palmPoints(pose);
   return {
+    aiming: layerAim,
     leftPalmWorld: idolModelToWorld(palms.left, at, bodyYaw, s),
     rightPalmWorld: idolModelToWorld(palms.right, at, bodyYaw, s)
   };

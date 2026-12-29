@@ -30,7 +30,7 @@ export const GROUND_FX_BUDGETS: Readonly<Record<SplashTier, GroundFxBudget>> = {
 type Rgb = readonly [number, number, number];
 /** Linear colours: clods as the act's soil is painted, dust as it looks in the act's light. */
 const SOIL: Readonly<Record<Exclude<ActId, "flight">, { readonly clod: Rgb; readonly dust: Rgb }>> = {
-  valley: { clod: [0.27, 0.155, 0.066], dust: [0.5, 0.36, 0.2] },
+  valley: { clod: [0.2, 0.115, 0.05], dust: [0.5, 0.36, 0.2] },
   forest: { clod: [0.15, 0.105, 0.064], dust: [0.2, 0.19, 0.14] },
   crag: { clod: [0.3, 0.13, 0.13], dust: [0.5, 0.29, 0.27] }
 };
