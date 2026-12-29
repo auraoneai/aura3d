@@ -68,6 +68,12 @@ export function riverEdge(): readonly (readonly [number, number])[] {
   return points;
 }
 
+/** The node drawn after blended water, except the opaque drops. */
+function overWater(node: AuraNodeBuilder<AuraSceneNode>, order: number): AuraNodeBuilder<AuraSceneNode> | AuraSceneNode {
+  const spec = node.toJSON() as AuraSceneNode & { readonly runtime?: { readonly id?: string } };
+  return spec.runtime?.id?.endsWith("-beads") ? node : ({ ...spec, renderOrder: order } as AuraSceneNode);
+}
+
 export interface GroundFx {
   readonly nodes: readonly (AuraNodeBuilder<AuraSceneNode> | AuraSceneNode)[];
   readonly debris: SettlingDebris;
@@ -100,7 +106,7 @@ export function createGroundFx(act: ActId, tier: SplashTier = detectSplashTier(t
     heightAt: (x, z) => Math.max(SURFACE_Y, valleyHeight(x, z))
   }) : undefined;
   // The drops are opaque and sort themselves.
-  for (const node of river?.nodes ?? []) nodes.push(node.toJSON().runtime?.id?.endsWith("-beads") ? node : { ...node.toJSON(), renderOrder: OVER_WATER });
+  for (const node of river?.nodes ?? []) nodes.push(overWater(node, OVER_WATER));
   const edge = river && tier !== "minimal" ? riverEdge() : [];
 
   let seed = 1;
