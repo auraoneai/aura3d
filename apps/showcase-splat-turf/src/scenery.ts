@@ -118,8 +118,8 @@ const hash = (a: number, b: number): number => {
 };
 
 /** Lamp posts every LAMP_SPACING rows on both edges; pennants string between neighbours. */
-export const LAMP_SPACING = 8;
-const PENNANTS_PER_SPAN = 6;
+export const LAMP_SPACING = 16;
+const PENNANTS_PER_SPAN = 12;
 /** Islets host the paint pots, one every PROP_SPACING rows per side (world.ts). */
 const ISLET_SPACING = 10;
 /** Islet plan scale per unit prop scale, and the islet mesh's widest radius (turf cap) at plan scale 1. */
@@ -209,6 +209,8 @@ const HIGH_PUFFS = 12;
 
 export interface SceneryPrograms {
   readonly toonTone: CustomSpec;
+  /** `toonTone` that loses its contrast close to the camera: 12 to 18 pennants a second pass there on each side. */
+  readonly pennant: CustomSpec;
   readonly cloud: CustomSpec;
   readonly far: CustomSpec;
   readonly keel: CustomSpec;
@@ -269,7 +271,7 @@ export function addScenery(
     addBatch("posts", posts, programs.toonTone);
   }
   addBatch("bulbs", bulbs, programs.glow);
-  addBatch("pennants", pennants, programs.toonTone);
+  addBatch("pennants", pennants, programs.pennant);
   addBatch("islets", islets, programs.toonTone);
 
   // Idol street-sport arena sideline set pieces: one static instanced GLB node per kind spanning two 96 m belt tiles.
@@ -345,7 +347,7 @@ export function addScenery(
         bulbs.setTone(lamp, hexToLinear(LOOK.paintColors[(row / LAMP_SPACING + side) % LOOK.paintColors.length] as string));
         for (let k = 0; k < PENNANTS_PER_SPAN; k++) {
           const t = (k + 0.5) / PENNANTS_PER_SPAN;
-          const sag = 0.55 * 4 * t * (1 - t);
+          const sag = 0.7 * 4 * t * (1 - t);
           const pz = z - t * LAMP_SPACING;
           const pi = lamp * PENNANTS_PER_SPAN + k;
           pennants.place(pi, sx * (edgeX + 0.05), 2.45 - sag, pz, Math.PI / 2, 1, 1, 1);

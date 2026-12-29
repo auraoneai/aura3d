@@ -72,7 +72,7 @@ import {
   idolInstancedNode
 } from "./art/idol";
 import type { CameraPose, Shown } from "./presentation";
-import { glowSpec, hazed, sunShadowedDeck, sunsetSkyOptions, type Haze } from "./art/haze";
+import { fadedNear, glowSpec, hazed, sunShadowedDeck, sunsetSkyOptions, type Haze } from "./art/haze";
 import { RUN_FRAME_BOUNDS, addScenery } from "./scenery";
 import { ballSquash, contactShadowSpec, glossyBallSpec } from "./art/ball";
 import {
@@ -254,6 +254,8 @@ const FAR_HAZE: Haze = { color: linear(LOOK.haze), near: 120, far: 380, max: 0.4
 const PROGRAMS = {
   toon: (hex: string) => hazed(toonSpec(linear(hex)), NEAR_HAZE),
   toonTone: () => hazed(toonSpec([1, 1, 1], undefined, [0, 0, 0], true), NEAR_HAZE),
+  /** Towards the sunlit cloud behind them, from 32 m in. */
+  pennant: () => fadedNear(PROGRAMS.toonTone(), { color: linear("#eef2f6"), full: 15, none: 32, max: 0.85 }),
   cloud: () => hazed(toonSpec([1, 1, 1], undefined, linear("#7ba6cc"), true), CLOUD_HAZE),
   far: () => hazed(toonSpec([1, 1, 1], undefined, linear("#8bb4d8"), true), FAR_HAZE),
   glow: () => glowSpec(2.1),
@@ -267,6 +269,7 @@ export function allProgramSpecs(): readonly { readonly name: string; readonly sp
   return [
     { name: "toon", spec: PROGRAMS.toon(LOOK.road) },
     { name: "toon-tone", spec: PROGRAMS.toonTone() },
+    { name: "pennant", spec: PROGRAMS.pennant() },
     {
       name: "wet-ink-ribbon",
       spec: wetInkRibbonSpec({
@@ -507,6 +510,7 @@ export function buildWorld(options: WorldOptions): World {
     (id, batch, spec) => addBatch(id, batch, spec),
     {
       toonTone: PROGRAMS.toonTone(),
+      pennant: PROGRAMS.pennant(),
       cloud: PROGRAMS.cloud(),
       far: PROGRAMS.far(),
       keel: PROGRAMS.toon(LOOK.keel),
