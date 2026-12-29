@@ -8,7 +8,7 @@ import { createCameraShake, createImpactRig } from "@aura3d/engine/game";
 import { camera, cameras, defineAuraAssets, effects, environments, geometry, lights, material, prefabs, primitives, scene, sky, world, type AuraApp } from "@aura3d/engine";
 import { CFG } from "../../../examples/heatsink-port/config";
 import { buildArchEdgeStrips, buildArches, buildDividers, buildGantryBanners, buildMedianCliff, buildProps, buildRails, buildRoad, buildShards, buildShoulders, groundQuad, hexLinear, padQuad, veilQuad, type MeshData } from "../../../examples/heatsink-port/meshes";
-import { PLASMA_ATLAS, SPARKS_ATLAS, beaconSpec, blobSpec, flipbookBurstSpec, hologramBannerSpec, plasmaSparksSpec, pointsSpec, roadSpec, setShading, skySpec, solidSpec, streakSpec, terrainSpec, thermalHazeSpec, veilSpec, wakeSpec } from "./materials";
+import { NEAR_GLOW, PLASMA_ATLAS, SPARKS_ATLAS, beaconSpec, blobSpec, flipbookBurstSpec, hologramBannerSpec, plasmaSparksSpec, pointsSpec, roadSpec, setShading, skySpec, solidSpec, streakSpec, terrainSpec, thermalHazeSpec, veilSpec, wakeSpec } from "./materials";
 import { bankRoll, createIonWake, createSporeField, sporeField } from "../../../examples/heatsink-port/art/wake";
 import { districtFog, fogApproach } from "./art/look";
 import { afterburnerKick, directCamera, HEAT_STEPS, heatStep, ION_IDLE, SWEEP, VIGNETTE_PULSE, vignettePulse } from "../../../examples/heatsink-port/art/director";
@@ -247,12 +247,12 @@ export function buildWorld(track: Track, quality: "high" | "low" = "high", lookI
   /* 6.1.4 Industrial Sci-Fi Reactor: dark anodized rails with molten-amber thermal conduits & electric-cyan cooling pylons */
   const railSpec = look.wake.enabled ? solidSpec(hexLinear("#18151d"), hexLinear("#ff6214"), 3.4) : solidSpec(hexLinear("#aab6c0"), hexLinear("#324047"), 0.08);
   b.add(geometry.custom(dynamicFrom(rails.rails), { name: "rails", material: material.custom(railSpec) }).runtime({ id: fogTracked("rails", "rails") }));
-  b.add(geometry.custom(dynamicFrom(rails.posts), { name: "rail-posts", material: material.custom(solidSpec(hexLinear("#142836"), hexLinear("#38f0ff"), 4.2)) }).runtime({ id: fogTracked("rail-posts", "rail-posts") }));
+  b.add(geometry.custom(dynamicFrom(rails.posts), { name: "rail-posts", material: material.custom(solidSpec(hexLinear("#142836"), hexLinear("#38f0ff"), 4.2, { nearFade: NEAR_GLOW.posts })) }).runtime({ id: fogTracked("rail-posts", "rail-posts") }));
   const arches = buildArches(track);
   b.add(geometry.custom(dynamicFrom(arches.body), { name: "arches", material: material.custom(look.wake.enabled ? solidSpec(hexLinear("#242f42"), hexLinear("#1e3652"), 0.28) : solidSpec(hexLinear("#2a2a33"), hexLinear("#10141c"), 0.06)) }).runtime({ id: fogTracked("arches", "arches") }));
-  b.add(geometry.custom(dynamicFrom(arches.neon), { name: "arch-neon", material: material.custom(solidSpec(hexLinear("#c8fbff"), hexLinear("#36f0ff"), look.wake.enabled ? 4.2 : 2.2)) }).runtime({ id: fogTracked("arch-neon", "arch-neon") }));
+  b.add(geometry.custom(dynamicFrom(arches.neon), { name: "arch-neon", material: material.custom(solidSpec(hexLinear("#c8fbff"), hexLinear("#36f0ff"), look.wake.enabled ? 4.2 : 2.2, { nearFade: NEAR_GLOW.gantry })) }).runtime({ id: fogTracked("arch-neon", "arch-neon") }));
   if (look.wake.enabled) {
-    b.add(geometry.custom(dynamicFrom(buildArchEdgeStrips(track)), { name: "arch-edge-strips", material: material.custom(solidSpec(hexLinear("#ffd8a6"), hexLinear("#ff7820"), 3.8)), castShadow: false }).runtime({ id: "arch-edge-strips" }));
+    b.add(geometry.custom(dynamicFrom(buildArchEdgeStrips(track)), { name: "arch-edge-strips", material: material.custom(solidSpec(hexLinear("#ffd8a6"), hexLinear("#ff7820"), 3.8, { nearFade: NEAR_GLOW.gantry })), castShadow: false }).runtime({ id: "arch-edge-strips" }));
   }
   if (look.wake.enabled) {
     b.add(geometry.custom(dynamicFrom(buildGantryBanners(track)), { name: "gantry-banners", material: material.custom(hologramBannerSpec([0.22, 0.92, 1.0], 2.2)), castShadow: false }).runtime({ id: "gantry-banners" }));

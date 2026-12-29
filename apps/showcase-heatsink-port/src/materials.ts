@@ -7,8 +7,8 @@ import { createFlipbookAtlas, createGradingLut, type FlipbookAtlasSpec } from "@
 import { LOOKS, type HeatsinkLookRow } from "./art/look";
 import { VESPER } from "../../../examples/heatsink-port/map";
 import { POINT_QUAD_SHADERS } from "../../../examples/heatsink-port/point-quads";
-import { BLOB_FRAGMENT, BLOB_VERTEX, FLIPBOOK_FRAGMENT, HOLO_FRAGMENT, PLASMA_SPARKS_FRAGMENT, PLASMA_SPARKS_VERTEX, POINTS_FRAGMENT, POINTS_VERTEX, ROAD_FRAGMENT, ROAD_VERTEX, SKY_FRAGMENT, SKY_VERTEX, SOLID_FRAGMENT, SOLID_VERTEX, STREAK_FRAGMENT, STREAK_VERTEX, BEACON_FRAGMENT, BEACON_VERTEX, TERRAIN_FRAGMENT, THERMAL_HAZE_FRAGMENT, THERMAL_HAZE_VERTEX, VEIL_FRAGMENT, VEIL_VERTEX, WAKE_FRAGMENT, WAKE_VERTEX } from "./shaders";
-import { BEACON_FRAGMENT_WGSL, BEACON_VERTEX_WGSL, BLOB_FRAGMENT_WGSL, FLIPBOOK_FRAGMENT_WGSL, HOLO_FRAGMENT_WGSL, PLASMA_SPARKS_FRAGMENT_WGSL, PLASMA_SPARKS_VERTEX_WGSL, ROAD_FRAGMENT_WGSL, ROAD_VERTEX_WGSL, SKY_FRAGMENT_WGSL, SKY_VERTEX_WGSL, SOLID_FRAGMENT_WGSL, SOLID_VERTEX_WGSL, STREAK_FRAGMENT_WGSL, TERRAIN_FRAGMENT_WGSL, THERMAL_HAZE_FRAGMENT_WGSL, THERMAL_HAZE_VERTEX_WGSL, UV_VERTEX_WGSL, VEIL_FRAGMENT_WGSL, VEIL_VERTEX_WGSL, WAKE_FRAGMENT_WGSL, WAKE_VERTEX_WGSL } from "./shaders-wgsl";
+import { BLOB_FRAGMENT, BLOB_VERTEX, FLIPBOOK_FRAGMENT, HOLO_FRAGMENT, HOLO_VERTEX, PLASMA_SPARKS_FRAGMENT, PLASMA_SPARKS_VERTEX, POINTS_FRAGMENT, POINTS_VERTEX, ROAD_FRAGMENT, ROAD_VERTEX, SKY_FRAGMENT, SKY_VERTEX, SOLID_FRAGMENT, SOLID_VERTEX, STREAK_FRAGMENT, STREAK_VERTEX, BEACON_FRAGMENT, BEACON_VERTEX, TERRAIN_FRAGMENT, THERMAL_HAZE_FRAGMENT, THERMAL_HAZE_VERTEX, VEIL_FRAGMENT, VEIL_VERTEX, WAKE_FRAGMENT, WAKE_VERTEX } from "./shaders";
+import { BEACON_FRAGMENT_WGSL, BEACON_VERTEX_WGSL, BLOB_FRAGMENT_WGSL, FLIPBOOK_FRAGMENT_WGSL, HOLO_FRAGMENT_WGSL, HOLO_VERTEX_WGSL, PLASMA_SPARKS_FRAGMENT_WGSL, PLASMA_SPARKS_VERTEX_WGSL, ROAD_FRAGMENT_WGSL, ROAD_VERTEX_WGSL, SKY_FRAGMENT_WGSL, SKY_VERTEX_WGSL, SOLID_FRAGMENT_WGSL, SOLID_VERTEX_WGSL, STREAK_FRAGMENT_WGSL, TERRAIN_FRAGMENT_WGSL, THERMAL_HAZE_FRAGMENT_WGSL, THERMAL_HAZE_VERTEX_WGSL, UV_VERTEX_WGSL, VEIL_FRAGMENT_WGSL, VEIL_VERTEX_WGSL, WAKE_FRAGMENT_WGSL, WAKE_VERTEX_WGSL } from "./shaders-wgsl";
 
 export type CustomSpec = Parameters<typeof material.custom>[0];
 export type Rgb = readonly [number, number, number];
@@ -72,13 +72,23 @@ export const roadSpec = (): CustomSpec => ({
   side: "double"
 });
 
+/**
+ * Flash safety (WCAG 2.3.1). Every 240 m a gantry swept its glowing strips, the dark beam between them and a hologram
+ * banner across the upper screen in under half a second: up to six bright-dark changes over a third of a viewing window.
+ * The strips now dim and the banner clears as the gantry comes close, so it passes as one calm dark beam; from afar it
+ * glows as before. `[gone at, full at, share left]`, distances in metres from the camera.
+ */
+export const NEAR_GLOW = { gantry: [34, 100, 0.03], banner: [45, 120], posts: [9, 40, 0.3] } as const;
+
 export interface SolidExtra {
+  /** Dims the glow close to the camera, see `NEAR_GLOW`. Default: no dimming. */
+  readonly nearFade?: readonly [number, number, number];
   readonly transparent?: boolean;
   readonly blending?: "additive" | "normal";
   readonly depthWrite?: boolean;
 }
 
-export const solidSpec = (base: Rgb, glowColor: Rgb = [0, 0, 0], glowAmount = 0, extra: SolidExtra = {}): CustomSpec => ({
+export const solidSpec = (base: Rgb, glowColor: Rgb = [0, 0, 0], glowAmount = 0, { nearFade = [0, 1, 1], ...extra }: SolidExtra = {}): CustomSpec => ({
   receiveShadow: true,
   glsl: { vertex: SOLID_VERTEX, fragment: SOLID_FRAGMENT },
   wgsl: { vertex: SOLID_VERTEX_WGSL, fragment: SOLID_FRAGMENT_WGSL },
@@ -89,7 +99,8 @@ export const solidSpec = (base: Rgb, glowColor: Rgb = [0, 0, 0], glowAmount = 0,
     glow: { type: "f32", value: glowAmount },
     heat: { type: "f32", value: 0 },
     flash: { type: "f32", value: 0 },
-    chase: { type: "f32", value: 0 }
+    chase: { type: "f32", value: 0 },
+    nearFade: { type: "vec3", value: [...nearFade] }
   },
   side: "double",
   ...extra
@@ -208,12 +219,13 @@ export const SPARKS_ATLAS: FlipbookAtlasSpec = createFlipbookAtlas("sparks", [25
 
 /** Holographic race gantry banner graded through `CYBER_NEON_LUT`. */
 export const hologramBannerSpec = (color: Rgb = [0.25, 0.88, 1.0], gain = 1.65): CustomSpec => ({
-  glsl: { vertex: STREAK_VERTEX, fragment: HOLO_FRAGMENT },
-  wgsl: { vertex: UV_VERTEX_WGSL, fragment: HOLO_FRAGMENT_WGSL },
+  glsl: { vertex: HOLO_VERTEX, fragment: HOLO_FRAGMENT },
+  wgsl: { vertex: HOLO_VERTEX_WGSL, fragment: HOLO_FRAGMENT_WGSL },
   uniforms: {
     lutMap: { type: "texture2d", value: CYBER_NEON_LUT.texture },
     bannerColor: { type: "color3", value: [...color] },
-    bannerGain: { type: "f32", value: gain }
+    bannerGain: { type: "f32", value: gain },
+    bannerNear: { type: "vec2", value: [...NEAR_GLOW.banner] }
   },
   transparent: true,
   depthWrite: false,

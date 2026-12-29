@@ -161,6 +161,11 @@ void main() {
   float conduitLip = 1.0 - smoothstep(0.0, 0.014, abs(chDist - 0.028));
   float chevFlow = fract(s * 0.11 - chDist * 7.0 - u_time * 1.8 - ionSpeed * 0.04);
   float conduitChev = smoothstep(0.08, 0.22, chevFlow) * (1.0 - smoothstep(0.52, 0.68, chevFlow));
+  // Flash safety: close to the lens the chevrons pass about 5 and the plate seams 18 times a second at race speed, so
+  // there they settle to their average glow and a faint line; further down the road they keep their contrast.
+  float nearRoad = 1.0 - smoothstep(24.0, 70.0, camDist);
+  conduitChev = mix(conduitChev, 0.45, nearRoad);
+  seam *= 1.0 - 0.7 * nearRoad;
   // Outer molten-amber thermal core rails flanking the deck
   float hotDist = abs(abs(u) - 0.80);
   float hotSlot = 1.0 - smoothstep(0.006, 0.020, hotDist);
@@ -216,7 +221,9 @@ void main() {
   vec3 color = lit(mix(baseColor, hot * 0.8, heat * 0.55), N);
   // GU47 IC-21 arch light chase: a travelling bright band through the glow (chase = 0 keeps today's flicker)
   float chaseWave = 0.55 + 0.9 * pow(0.5 + 0.5 * sin(length(vWorld.xz) * 0.35 - u_time * 6.0), 3.0);
-  color += glowColor * glow * (0.85 + 0.15 * sin(u_time * 5.0)) * mix(1.0, chaseWave, chase);
+  // flash safety: strips that race past the lens (gantries, posts) dim to nearFade.z as they come close
+  float nearGlow = mix(nearFade.z, 1.0, smoothstep(nearFade.x, nearFade.y, length(vWorld - cameraPosition)));
+  color += glowColor * glow * (0.85 + 0.15 * sin(u_time * 5.0)) * mix(1.0, chaseWave, chase) * nearGlow;
   color += hot * heat * (0.35 + rim * 1.4);
   color += vec3(1.0, 0.9, 0.7) * flash;
   outColor = vec4(applyFog(color, vWorld), 1.0);
@@ -370,6 +377,10 @@ void main() {
   float bandMacro = 0.5 + 0.5 * sin(yStrata * 0.28 + sin(yStrata * 0.11) * 1.8);
   float bandShelf = 0.5 + 0.5 * sin(yStrata * 0.92 + h0 * 2.4);
   float bandFine = 0.5 + 0.5 * sin(yStrata * 2.75 + h0 * 4.2);
+  // Flash safety: the thin strata of a cliff beside the road race across the picture, so near ones soften to their average
+  float nearRock = 0.75 * (1.0 - smoothstep(70.0, 230.0, length(vWorld - cameraPosition)));
+  bandShelf = mix(bandShelf, 0.5, nearRock);
+  bandFine = mix(bandFine, 0.5, nearRock);
   float relief = h0 * 0.58 + bandShelf * 0.28 + bandFine * 0.14;
   // Bump mapping from screen-space derivatives of the triplanar strata heightfield (Mikkelsen).
   vec3 dpdx = dFdx(vWorld), dpdy = dFdy(vWorld);
@@ -535,9 +546,20 @@ void main() {
   outColor = vec4(applyFog(color, vWorld), 1.0);
 }`;
 
+/** Gantry banner: uv plus the distance to the camera, so the banner clears before it sweeps past the lens. */
+export const HOLO_VERTEX = /* glsl */ `
+out vec2 vUv;
+out float vCam;
+void main() {
+  vUv = uv;
+  vCam = length((modelMatrix * vec4(position, 1.0)).xyz - cameraPosition);
+  gl_Position = modelViewProjectionMatrix * vec4(position, 1.0);
+}`;
+
 /** Holographic race gantry banner graded through the 16^3 cyber-neon strip LUT (`createGradingLut("cyber-neon")`). */
 export const HOLO_FRAGMENT = /* glsl */ `
 in vec2 vUv;
+in float vCam;
 out vec4 outColor;
 vec3 applyLut16(vec3 c) {
   vec3 cl = clamp(c, 0.0, 1.0);
@@ -557,6 +579,7 @@ void main() {
   float scan = 0.80 + 0.20 * sin(vUv.y * 56.0 + u_time * 8.0);
   float a = (frame * 0.95 + chev * 0.65 + 0.14 * (1.0 - smoothstep(0.0, 0.94, edge))) * scan;
   vec3 raw = clamp(bannerColor * (0.65 + 0.75 * chev) + vec3(0.12, 0.36, 0.55) * frame, 0.0, 1.0);
+  a *= smoothstep(bannerNear.x, bannerNear.y, vCam);
   vec3 graded = applyLut16(raw) * bannerGain;
   outColor = vec4(graded * a, min(a, 1.0));
 }`;

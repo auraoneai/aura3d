@@ -200,7 +200,7 @@ export const ROAD_FRAGMENT_WGSL = stage(COMMON, SHADOW, /* wgsl */ `
   let hx = vec2<f32>(u * 8.0, s * 0.18);
   let hc = abs(fract(vec2<f32>(hx.x + 0.5 * floor(hx.y), hx.y)) - vec2<f32>(0.5));
   let seamFade = 1.0 - smoothstep(28.0, 150.0, camDist);
-  let seam = (1.0 - smoothstep(0.012, 0.048, 0.5 - max(hc.x, hc.y))) * (1.0 - smoothstep(0.72, 0.92, abs(u))) * seamFade;
+  var seam = (1.0 - smoothstep(0.012, 0.048, 0.5 - max(hc.x, hc.y))) * (1.0 - smoothstep(0.72, 0.92, abs(u))) * seamFade;
   let pulse = 0.5 + 0.5 * sin(s * 0.09 - aura.u_ionSpeed * 0.09);
   let glint = a3dPow(max(dot(Rv, normalize(aura.u_sunDir)), 0.0), 34.0);
   let brushedAlloy = 0.86 + 0.14 * sin(u * 210.0 + mottle * 3.0) * (0.65 + 0.35 * grain);
@@ -208,7 +208,9 @@ export const ROAD_FRAGMENT_WGSL = stage(COMMON, SHADOW, /* wgsl */ `
   let conduitSlot = 1.0 - smoothstep(0.008, 0.026, chDist);
   let conduitLip = 1.0 - smoothstep(0.0, 0.014, abs(chDist - 0.028));
   let chevFlow = fract(s * 0.11 - chDist * 7.0 - aura.u_time * 1.8 - aura.u_ionSpeed * 0.04);
-  let conduitChev = smoothstep(0.08, 0.22, chevFlow) * (1.0 - smoothstep(0.52, 0.68, chevFlow));
+  let nearRoad = 1.0 - smoothstep(24.0, 70.0, camDist);
+  let conduitChev = mix(smoothstep(0.08, 0.22, chevFlow) * (1.0 - smoothstep(0.52, 0.68, chevFlow)), 0.45, nearRoad);
+  seam = seam * (1.0 - 0.7 * nearRoad);
   let hotDist = abs(abs(u) - 0.80);
   let hotSlot = 1.0 - smoothstep(0.006, 0.020, hotDist);
   let hotWave = 0.55 + 0.45 * sin(s * 0.14 - aura.u_time * 3.2 - aura.u_ionSpeed * 0.03);
@@ -260,7 +262,8 @@ export const SOLID_FRAGMENT_WGSL = stage(COMMON, SHADOW, /* wgsl */ `
   gWorld = vWorld;
   var color = lit(mix(aura.u_baseColor, hot * 0.8, aura.u_heat * 0.55), N);
   let chaseWave = 0.55 + 0.9 * a3dPow(0.5 + 0.5 * sin(length(vWorld.xz) * 0.35 - aura.u_time * 6.0), 3.0);
-  color = color + aura.u_glowColor * aura.u_glow * (0.85 + 0.15 * sin(aura.u_time * 5.0)) * mix(1.0, chaseWave, aura.u_chase);
+  let nearGlow = mix(aura.u_nearFade.z, 1.0, smoothstep(aura.u_nearFade.x, aura.u_nearFade.y, length(vWorld - aura.u_cameraPosition)));
+  color = color + aura.u_glowColor * aura.u_glow * (0.85 + 0.15 * sin(aura.u_time * 5.0)) * mix(1.0, chaseWave, aura.u_chase) * nearGlow;
   color = color + hot * aura.u_heat * (0.35 + rim * 1.4);
   color = color + vec3<f32>(1.0, 0.9, 0.7) * aura.u_flash;
   return vec4<f32>(applyFog(color, vWorld), 1.0);
@@ -404,8 +407,9 @@ fn hexRock(p: vec2<f32>) -> f32 {
   let geoWarp = fbm3(vWorld * 0.014) * 16.0;
   let yStrata = vWorld.y + geoWarp;
   let bandMacro = 0.5 + 0.5 * sin(yStrata * 0.28 + sin(yStrata * 0.11) * 1.8);
-  let bandShelf = 0.5 + 0.5 * sin(yStrata * 0.92 + h0 * 2.4);
-  let bandFine = 0.5 + 0.5 * sin(yStrata * 2.75 + h0 * 4.2);
+  let nearRock = 0.75 * (1.0 - smoothstep(70.0, 230.0, length(vWorld - aura.u_cameraPosition)));
+  let bandShelf = mix(0.5 + 0.5 * sin(yStrata * 0.92 + h0 * 2.4), 0.5, nearRock);
+  let bandFine = mix(0.5 + 0.5 * sin(yStrata * 2.75 + h0 * 4.2), 0.5, nearRock);
   let relief = h0 * 0.58 + bandShelf * 0.28 + bandFine * 0.14;
   let dpdx0 = dpdx(vWorld);
   let dpdy0 = dpdy(vWorld);
@@ -530,6 +534,20 @@ export const BEACON_FRAGMENT_WGSL = stage(COMMON, /* wgsl */ `
   return vec4<f32>(applyFog(color, vWorld), 1.0);
 }`);
 
+export const HOLO_VERTEX_WGSL = stage(CLIP, /* wgsl */ `
+struct HoloVarying {
+  @builtin(position) position: vec4<f32>,
+  @location(0) uv: vec2<f32>,
+  @location(1) cam: f32,
+};
+@vertex fn vs_main(@location(0) a_position: vec3<f32>, @location(2) a_uv: vec2<f32>) -> HoloVarying {
+  var out: HoloVarying;
+  out.uv = a_uv;
+  out.cam = length((aura.u_modelMatrix * vec4<f32>(a_position, 1.0)).xyz - aura.u_cameraPosition);
+  out.position = a3dRasterPosition(aura.u_modelViewProjection * vec4<f32>(a_position, 1.0));
+  return out;
+}`);
+
 export const HOLO_FRAGMENT_WGSL = stage(/* wgsl */ `
 fn applyLut16(c: vec3<f32>) -> vec3<f32> {
   let cl = clamp(c, vec3<f32>(0.0), vec3<f32>(1.0));
@@ -544,15 +562,16 @@ fn applyLut16(c: vec3<f32>) -> vec3<f32> {
     fract(bSlice)
   );
 }
-@fragment fn fs_main(@location(0) vUv: vec2<f32>) -> @location(0) vec4<f32> {
+@fragment fn fs_main(@location(0) vUv: vec2<f32>, @location(1) vCam: f32) -> @location(0) vec4<f32> {
   let c = vUv * 2.0 - vec2<f32>(1.0);
   let edge = max(abs(c.x), abs(c.y));
   let frame = smoothstep(0.76, 0.90, edge) * (1.0 - smoothstep(0.92, 1.0, edge));
   let chevFlow = fract(vUv.x * 6.0 - abs(c.y) * 0.65 - aura.u_time * 1.4);
   let chev = smoothstep(0.18, 0.34, chevFlow) * (1.0 - smoothstep(0.54, 0.72, chevFlow)) * (1.0 - smoothstep(0.62, 0.88, abs(c.y)));
   let scan = 0.80 + 0.20 * sin(vUv.y * 56.0 + aura.u_time * 8.0);
-  let a = (frame * 0.95 + chev * 0.65 + 0.14 * (1.0 - smoothstep(0.0, 0.94, edge))) * scan;
+  var a = (frame * 0.95 + chev * 0.65 + 0.14 * (1.0 - smoothstep(0.0, 0.94, edge))) * scan;
   let raw = clamp(aura.u_bannerColor * (0.65 + 0.75 * chev) + vec3<f32>(0.12, 0.36, 0.55) * frame, vec3<f32>(0.0), vec3<f32>(1.0));
+  a = a * smoothstep(aura.u_bannerNear.x, aura.u_bannerNear.y, vCam);
   let graded = applyLut16(raw) * aura.u_bannerGain;
   return vec4<f32>(graded * a, min(a, 1.0));
 }`);
