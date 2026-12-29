@@ -1,11 +1,11 @@
 /**
- * Craterline GP's loose ground: worn wheel ruts with raised edges along the whole orbit, fresh ruts behind every rider, and
+ * Craterline GP's loose ground: two worn wheel ruts along the orbit, fresh ruts behind the player and the rider ahead, and
  * regolith thrown on low-gravity arcs. There is no air here, so nothing billows: grains fly, fall and lie still.
  *
- * Presentation only and not a solver: the ruts are extruded ribbons and the grains are ballistic, each falling along the "up"
- * of the piece of track it left (the course rolls over). The chase camera sees at most 1.5 m behind the player's wheel, so
- * the marks to look at are the worn ruts and those of the riders ahead. Ruts run along the direction of travel on purpose:
- * they slide under the camera without flashing.
+ * Presentation only and not a solver. A rut is a flat see-through ribbon that only shades the road under it (dark in the
+ * trough and on the slope away from the sun, a little lighter on the slope towards it), so the road's own paint shows
+ * through and nothing sticks out of it. Nothing on it repeats along the way: a pattern there would flash at speed. The
+ * grains are ballistic, each falling along the "up" of the piece of track it left (the course rolls over).
  */
 import { geometry, instances, material, type AuraApp } from "@aura3d/engine";
 import { seededRandom } from "@aura3d/engine/procedural";
@@ -15,47 +15,44 @@ import { lumpGeometry, pageGroundFxTier } from "../../../../examples/shared/grou
 import { regolithSpec } from "../materials";
 
 export const REGOLITH_BUDGETS = {
-  full: { lines: 4, step: 1.45, samples: 96, grains: 320 },
-  low: { lines: 2, step: 2.9, samples: 40, grains: 80 }
+  full: { lines: 2, step: 1.45, samples: 72, grains: 240 },
+  low: { lines: 2, step: 2.1, samples: 32, grains: 64 }
 } as const;
 export const MOON_GRAVITY = 1.62;
 export const RUT_RIDERS = 6;
-/** Rut cross-section: share of the half width, share of the ridge height, normal tilt. The rim dips under the road. */
-const PROFILE = [[-1, -0.25, -0.75], [-0.64, 1, -0.1], [-0.3, 0.16, 0.7], [0.3, 0.16, -0.7], [0.64, 1, 0.1], [1, -0.25, 0.75]] as const;
-export const RUT_COLUMNS = PROFILE.length;
-const HALF_WIDTH = 0.62, RIDGE = 0.15, SPACING = 1.5, TAPER = 6;
+/** Fresh ruts drawn at once: the player's and the nearest rider's ahead. */
+export const RUT_STRIPS = 2;
+const HALF_WIDTH = 0.95, LIFT = 0.06, SPACING = 1.5, TAIL = 6, HEAD = 1.8, LOG = 11;
 const smooth = (a: number, b: number, v: number): number => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 export interface Axis { readonly x: number; readonly y: number; readonly z: number }
 interface Ribbon { readonly positions: Float32Array; readonly normals: Float32Array; readonly uvs: Float32Array; readonly indices: Uint32Array }
 
 const ribbon = (strips: number, rows: number): Ribbon => {
-  const vertices = strips * rows * RUT_COLUMNS, indices = new Uint32Array(strips * (rows - 1) * (RUT_COLUMNS - 1) * 6);
-  for (let s = 0, k = 0; s < strips; s++) for (let r = 0; r < rows - 1; r++) for (let c = 0; c < RUT_COLUMNS - 1; c++) {
-    const a = (s * rows + r) * RUT_COLUMNS + c, b = a + RUT_COLUMNS;
-    for (const v of [a, a + 1, b, a + 1, b + 1, b]) indices[k++] = v;
+  const vertices = strips * rows * 2, indices = new Uint32Array(strips * (rows - 1) * 6);
+  for (let s = 0, k = 0; s < strips; s++) for (let r = 0; r < rows - 1; r++) {
+    const a = (s * rows + r) * 2;
+    for (const v of [a, a + 1, a + 2, a + 1, a + 3, a + 2]) indices[k++] = v;
   }
   return { positions: new Float32Array(vertices * 3), normals: new Float32Array(vertices * 3), uvs: new Float32Array(vertices * 2), indices };
 };
 
-/** Writes one cross-section; `size` 0 folds it into a point under the road. */
-function writeRow(out: Ribbon, row: number, p: Axis, up: Axis, side: Axis, along: number, size: number): void {
-  for (let c = 0; c < RUT_COLUMNS; c++) {
-    const [across, high, tilt] = PROFILE[c]!, v = row * RUT_COLUMNS + c, o = v * 3;
-    const uneven = high === 1 ? 0.72 + 0.28 * Math.sin(along * 0.83 + c * 2.1) + 0.2 * Math.sin(along * 2.9 + c) : 1;
-    const l = across * HALF_WIDTH * size, h = size > 0 ? high * uneven * RIDGE * size : -0.2, n = 1 / Math.hypot(1, tilt);
-    out.positions[o] = p.x + side.x * l + up.x * h; out.positions[o + 1] = p.y + side.y * l + up.y * h; out.positions[o + 2] = p.z + side.z * l + up.z * h;
-    out.normals[o] = (up.x + side.x * tilt) * n; out.normals[o + 1] = (up.y + side.y * tilt) * n; out.normals[o + 2] = (up.z + side.z * tilt) * n;
-    out.uvs[v * 2] = across; out.uvs[v * 2 + 1] = along;
+/** Writes one cross-section. The normal is the road's up times the rut's strength (0 = not there). */
+function writeRow(out: Ribbon, row: number, p: Axis, up: Axis, side: Axis, along: number, strength: number): void {
+  for (let c = 0; c < 2; c++) {
+    const v = row * 2 + c, o = v * 3, l = c === 0 ? -HALF_WIDTH : HALF_WIDTH;
+    out.positions[o] = p.x + side.x * l + up.x * LIFT; out.positions[o + 1] = p.y + side.y * l + up.y * LIFT; out.positions[o + 2] = p.z + side.z * l + up.z * LIFT;
+    out.normals[o] = up.x * strength; out.normals[o + 1] = up.y * strength; out.normals[o + 2] = up.z * strength;
+    out.uvs[v * 2] = c * 2 - 1; out.uvs[v * 2 + 1] = along;
   }
 }
 
 /** Lane (m) of worn line `i` at distance `s`: wanders between the centre stripe and the rails, narrows through the split. */
 export function wornLane(i: number, s: number): number {
-  const a = (s / COURSE_LENGTH) * Math.PI * 2, home = [-3.1, 3.4, -6.9, 7][i]!;
+  const a = (s / COURSE_LENGTH) * Math.PI * 2, home = [-3.4, 3.7][i]!;
   const open = home + 0.85 * Math.sin(a * 7 + i * 1.9) + 0.5 * Math.sin(a * 17 + i * 3.7);
   const split = smooth(SPLIT.start - 45, SPLIT.start - 5, s) * (1 - smooth(SPLIT.end + 5, SPLIT.end + 45, s));
-  return open * (1 - split) + Math.sign(home) * (i < 2 ? 1.2 : 2.9) * split;
+  return open * (1 - split) + Math.sign(home) * 1.5 * split;
 }
 /** Worn ruts end before the opal steps, where the main road is missing, and start again after them. */
 const wornSize = (s: number): number => Math.max(1 - smooth(OPAL.start - 26, OPAL.start - 6, s), smooth(OPAL.end + 6, OPAL.end + 26, s));
@@ -64,71 +61,78 @@ export function wornRuts(lines: number, step: number): Ribbon {
   const rows = Math.ceil(COURSE_LENGTH / step) + 1, out = ribbon(lines, rows);
   for (let r = 0; r < rows; r++) {
     const s = (COURSE_LENGTH * r) / (rows - 1), f = mainFrame(s), size = wornSize(s);
-    for (let i = 0; i < lines; i++) writeRow(out, i * rows + r, f.p.clone().addScaledVector(f.side, wornLane(i, s)), f.up, f.side, s + i * 211, size * 0.9);
+    for (let i = 0; i < lines; i++) writeRow(out, i * rows + r, f.p.clone().addScaledVector(f.side, wornLane(i, s)), f.up, f.side, s + i * 211, size);
   }
   return out;
 }
 
-/** The last `samples` cross-sections behind each rider, one ribbon per rider; a jump or a teleport starts a new piece. */
+/** The way every rider took lately; `draw` turns one of them into a strip that fades out at both ends. */
 export class LiveRuts {
   readonly mesh: Ribbon;
-  private readonly rows: number;
-  /** Per sample: point, up, side, distance, size. */
+  /** Per sample: point, up, side, distance, strength. */
   private readonly log: Float32Array;
   private readonly count = new Uint16Array(RUT_RIDERS);
-  private readonly last = new Float32Array(RUT_RIDERS * 3).fill(NaN);
   private readonly run = new Float32Array(RUT_RIDERS);
+  /** The rider's present cross-section, and whether it joins the last sample. */
+  private readonly now = new Float32Array(RUT_RIDERS * LOG);
+  private readonly joined = new Uint8Array(RUT_RIDERS);
   private readonly p = { x: 0, y: 0, z: 0 };
   private readonly u = { x: 0, y: 0, z: 0 };
   private readonly s = { x: 0, y: 0, z: 0 };
-  dirty = false;
 
   constructor(readonly samples: number) {
-    this.rows = samples;
-    this.mesh = ribbon(RUT_RIDERS, samples);
-    this.log = new Float32Array(RUT_RIDERS * samples * 11);
+    this.mesh = ribbon(RUT_STRIPS, samples + 1);
+    this.log = new Float32Array(RUT_RIDERS * samples * LOG);
   }
-  get active(): boolean { return this.count.some((n) => n > 1); }
 
-  /** The rider left the ground: the next sample does not join the last one. */
-  lift(rider: number): void { this.last[rider * 3] = NaN; }
+  /** The rider left the ground: the next piece does not join this one. */
+  lift(rider: number): void { this.joined[rider] = 0; }
 
-  add(rider: number, p: Axis, up: Axis, forward: Axis): void {
-    const o = rider * 3, d = Math.hypot(p.x - this.last[o]!, p.y - this.last[o + 1]!, p.z - this.last[o + 2]!), joined = d < 14;
-    if (joined && d < SPACING) return;
-    if (joined) this.run[rider] = this.run[rider]! + d;
-    else { this.push(rider, p, up, forward, 0); this.run[rider] = this.run[rider]! + SPACING; }
-    this.push(rider, p, up, forward, joined ? 1 : 0.4);
-    this.last[o] = p.x; this.last[o + 1] = p.y; this.last[o + 2] = p.z;
-    this.redraw(rider);
+  add(rider: number, p: Axis, up: Axis, f: Axis): void {
+    const N = this.now, o = rider * LOG, n = this.count[rider]!, l = (rider * this.samples + n - 1) * LOG, L = this.log;
+    let gap = n > 0 ? Math.hypot(p.x - L[l]!, p.y - L[l + 1]!, p.z - L[l + 2]!) : 0;
+    const fresh = this.joined[rider] === 0 || gap > 14;
+    if (fresh) {
+      // close the old piece where it ended, open the new one here; both sides at zero strength
+      if (n > 0) this.push(rider, l, 0);
+      gap = SPACING;
+      this.run[rider] = this.run[rider]! + SPACING;
+      this.joined[rider] = 1;
+    }
+    let x = f.y * up.z - f.z * up.y, y = f.z * up.x - f.x * up.z, z = f.x * up.y - f.y * up.x;
+    const k = 1 / (Math.hypot(x, y, z) || 1); x *= k; y *= k; z *= k;
+    N[o] = p.x; N[o + 1] = p.y; N[o + 2] = p.z; N[o + 3] = up.x; N[o + 4] = up.y; N[o + 5] = up.z; N[o + 6] = x; N[o + 7] = y; N[o + 8] = z;
+    N[o + 9] = this.run[rider]! + (fresh ? 0 : gap); N[o + 10] = fresh ? 0 : 1;
+    if (gap >= SPACING) { this.run[rider] = N[o + 9]!; this.push(rider, -1, N[o + 10]!); }
+  }
+
+  /** Rewrites strip `strip` from the way of `rider` (-1 empties it). */
+  draw(strip: number, rider: number, strength: number): void {
+    const rows = this.samples + 1, n = rider < 0 ? 0 : this.count[rider]!, { p, u, s } = this;
+    if (n < 2 || strength <= 0) { this.mesh.normals.fill(0, strip * rows * 6, (strip + 1) * rows * 6); return; }
+    const head = this.now[rider * LOG + 9]!;
+    for (let r = 0; r < rows; r++) {
+      const from = r < n ? this.log : this.now, o = r < n ? (rider * this.samples + r) * LOG : rider * LOG;
+      p.x = from[o]!; p.y = from[o + 1]!; p.z = from[o + 2]!; u.x = from[o + 3]!; u.y = from[o + 4]!; u.z = from[o + 5]!; s.x = from[o + 6]!; s.y = from[o + 7]!; s.z = from[o + 8]!;
+      const along = from[o + 9]!;
+      writeRow(this.mesh, strip * rows + r, p, u, s, along, strength * from[o + 10]! * smooth(0, TAIL, r) * smooth(0, HEAD, head - along));
+    }
   }
 
   clear(): void {
-    this.count.fill(0); this.run.fill(0); this.last.fill(NaN);
-    this.mesh.positions.fill(0);
-    this.dirty = true;
+    this.count.fill(0); this.run.fill(0); this.joined.fill(0);
+    this.mesh.normals.fill(0);
   }
 
-  private push(rider: number, p: Axis, up: Axis, f: Axis, size: number): void {
-    const from = rider * this.samples * 11, n = this.count[rider]!;
-    if (n === this.samples) this.log.copyWithin(from, from + 11, from + this.samples * 11);
-    else this.count[rider] = n + 1;
-    const o = from + (this.count[rider]! - 1) * 11, L = this.log;
-    let x = f.y * up.z - f.z * up.y, y = f.z * up.x - f.x * up.z, z = f.x * up.y - f.y * up.x;
-    const k = 1 / (Math.hypot(x, y, z) || 1); x *= k; y *= k; z *= k;
-    L[o] = p.x; L[o + 1] = p.y; L[o + 2] = p.z; L[o + 3] = up.x; L[o + 4] = up.y; L[o + 5] = up.z;
-    L[o + 6] = x; L[o + 7] = y; L[o + 8] = z; L[o + 9] = this.run[rider]!; L[o + 10] = size;
-  }
-
-  private redraw(rider: number): void {
-    const n = this.count[rider]!, L = this.log, { p, u, s } = this;
-    for (let r = 0; r < this.rows; r++) {
-      const i = Math.min(r, n - 1), o = (rider * this.samples + i) * 11;
-      p.x = L[o]!; p.y = L[o + 1]!; p.z = L[o + 2]!; u.x = L[o + 3]!; u.y = L[o + 4]!; u.z = L[o + 5]!; s.x = L[o + 6]!; s.y = L[o + 7]!; s.z = L[o + 8]!;
-      // the oldest metres sink back into the road instead of popping away
-      writeRow(this.mesh, rider * this.rows + r, p, u, s, L[o + 9]!, L[o + 10]! * Math.min(1, i / TAPER));
-    }
-    this.dirty = true;
+  /** Appends sample `from` of the log, or the present cross-section for -1. */
+  private push(rider: number, from: number, strength: number): void {
+    const first = rider * this.samples * LOG, L = this.log;
+    let n = this.count[rider]!;
+    if (n === this.samples) { L.copyWithin(first, first + LOG, first + n * LOG); if (from >= 0) from -= LOG; n--; }
+    const to = first + n * LOG;
+    if (from >= 0) L.copyWithin(to, from, from + LOG); else for (let i = 0; i < LOG; i++) L[to + i] = this.now[rider * LOG + i]!;
+    L[to + LOG - 1] = strength;
+    this.count[rider] = n + 1;
   }
 }
 
@@ -201,12 +205,12 @@ export function createRegolith(options: { readonly high: boolean; readonly reduc
     geometry.custom(geometry.dynamic(worn), { name: IDS.worn, material: material.custom(regolithSpec(0)), ...still }).runtime({ id: IDS.worn }),
     geometry.custom(geometry.dynamic(live.mesh), { name: IDS.live, material: material.custom(regolithSpec(1)), frustumCulled: false, ...still }).runtime({ id: IDS.live, mutable: true }),
     instances.custom(lumpGeometry(29), {
-      name: IDS.grains, material: material.pbr({ color: "#a8968c", roughness: 1 }), frustumCulled: false, ...still,
+      name: IDS.grains, material: material.pbr({ color: "#8d8088", roughness: 1 }), frustumCulled: false, ...still,
       transforms: Array.from({ length: budget.grains }, () => ({ position: [0, -500, 0] as [number, number, number], scale: 0.0001 }))
     }).runtime({ id: IDS.grains })
   ];
   let random = seededRandom(1969), share: number | undefined;
-  const owed = new Float32Array(RUT_RIDERS), shown = new Map<string, boolean>();
+  const owed = new Float32Array(RUT_RIDERS), picked = [-1, -1], level = [0, 0], shown = new Map<string, boolean>();
   const show = (app: AuraApp, id: string, on: boolean) => {
     const node = app.nodes.get?.(id);
     if (node && shown.get(id) !== on) { node.setVisible(on); shown.set(id, on); }
@@ -214,11 +218,21 @@ export function createRegolith(options: { readonly high: boolean; readonly reduc
   };
   const fling = (r: RegolithRider, out: number, rise: number, along: number, size: number): void => {
     const { forward: f, up: u } = r, sx = f.y * u.z - f.z * u.y, sy = f.z * u.x - f.x * u.z, sz = f.x * u.y - f.y * u.x;
-    grains.emit(r.at, u, f.x * along + sx * out + u.x * rise, f.y * along + sy * out + u.y * rise, f.z * along + sz * out + u.z * rise, size, 0.8 + random());
+    grains.emit(r.at, u, f.x * along + sx * out + u.x * rise, f.y * along + sy * out + u.y * rise, f.z * along + sz * out + u.z * rise, size * 0.7, 0.8 + random());
+  };
+  /** The nearest rider 4 to 70 m ahead of the player, or -1. */
+  const ahead = (riders: readonly RegolithRider[]): number => {
+    const me = riders[0];
+    let best = -1, near = 70;
+    for (let i = 1; me && i < riders.length && i < RUT_RIDERS; i++) {
+      const r = riders[i]!, d = (r.at.x - me.at.x) * me.forward.x + (r.at.y - me.at.y) * me.forward.y + (r.at.z - me.at.z) * me.forward.z;
+      if (r.speed >= 3 && d > 4 && d < near) { near = d; best = i; }
+    }
+    return best;
   };
   return {
     nodes, live, grains,
-    reset(): void { live.clear(); grains.clear(); owed.fill(0); random = seededRandom(1969); },
+    reset(): void { live.clear(); grains.clear(); owed.fill(0); picked.fill(-1); level.fill(0); random = seededRandom(1969); },
     /** A landing throws a ring of regolith outwards. */
     land(r: RegolithRider): void {
       const count = Math.round((options.high ? 46 : 16) * (share ?? 0));
@@ -241,9 +255,18 @@ export function createRegolith(options: { readonly high: boolean; readonly reduc
           fling(r, way * (0.9 + 2.2 * random() * (0.5 + turn)), 1 + 2 * random(), r.speed * (i === 0 ? 0.78 + 0.2 * random() : 0.35 + 0.35 * random()), 0.06 + 0.11 * random());
         }
       }
-      const liveNode = show(app, IDS.live, live.active && share !== 0), grainNode = show(app, IDS.grains, grains.active);
-      if (live.dirty && share !== 0) {
-        live.dirty = false;
+      let any = false;
+      if (racing && share !== 0) for (let strip = 0; strip < RUT_STRIPS; strip++) {
+        // another rider takes the strip over only after it has faded out
+        const want = strip === 0 ? 0 : ahead(riders), same = picked[strip] === want;
+        level[strip] = Math.max(0, Math.min(1, level[strip]! + (same && want >= 0 ? 2.5 : -2.5) * dt));
+        if (!same && level[strip] === 0) picked[strip] = want;
+        live.draw(strip, picked[strip]!, level[strip]!);
+        any ||= level[strip]! > 0;
+      }
+      const drawn = racing ? any : shown.get(IDS.live) === true && level.some((l) => l > 0);
+      const liveNode = show(app, IDS.live, drawn), grainNode = show(app, IDS.grains, grains.active);
+      if (racing && any) {
         liveNode?.updateAttribute?.("position", { array: live.mesh.positions, skipBoundsRefresh: true });
         liveNode?.updateAttribute?.("normal", { array: live.mesh.normals, skipBoundsRefresh: true });
         liveNode?.updateAttribute?.("uv", { array: live.mesh.uvs, skipBoundsRefresh: true });

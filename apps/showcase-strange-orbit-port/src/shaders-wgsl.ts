@@ -136,33 +136,43 @@ export const REGOLITH_VERTEX_WGSL = wgslStage([WGSL_CLIP], /* wgsl */ `
 struct RutVarying {
   @builtin(position) position: vec4<f32>,
   @location(0) world: vec3<f32>,
-  @location(1) normal: vec3<f32>,
+  @location(1) up: vec3<f32>,
   @location(2) uv: vec2<f32>,
 };
 @vertex fn vs_main(@location(0) a_position: vec3<f32>, @location(1) a_normal: vec3<f32>, @location(2) a_uv: vec2<f32>) -> RutVarying {
   var out: RutVarying;
   out.world = (aura.u_modelMatrix * vec4<f32>(a_position, 1.0)).xyz;
-  out.normal = normalize(a3dMat3Mul(aura.u_normalMatrix, a_normal));
+  out.up = a_normal;
   out.uv = a_uv;
   out.position = a3dRasterPosition(aura.u_modelViewProjection * vec4<f32>(a_position, 1.0));
   return out;
 }`);
 
 export const REGOLITH_FRAGMENT_WGSL = wgslStage([POW, NOISE, lighting(true)], /* wgsl */ `
-@fragment fn fs_main(@location(0) vWorld: vec3<f32>, @location(1) vNormal: vec3<f32>, @location(2) vUv: vec2<f32>) -> @location(0) vec4<f32> {
-  let across = abs(vUv.x);
-  let q = vec2<f32>(vUv.x * 0.62, vUv.y);
-  let grain = vnoise(q * 11.0);
-  let clump = vnoise(q * 3.1 + vec2<f32>(7.0));
-  let far = smoothstep(25.0, 90.0, length(aura.u_cameraPosition - vWorld));
-  if (across > 0.74 + 0.26 * mix(hash21(floor(q * 26.0)), 0.5, far)) { discard; }
-  let ridge = smoothstep(0.26, 0.5, across + (clump - 0.5) * 0.14);
-  let tread = 0.5 + 0.5 * sin(vUv.x * 42.0);
-  let bed = vec3<f32>(0.045, 0.045, 0.06) * (0.8 + 0.4 * mix(tread, 0.5, far));
-  let loose = mix(vec3<f32>(0.2, 0.165, 0.155), vec3<f32>(0.34, 0.285, 0.26), vec3<f32>(mix(grain, 0.5, far))) * (0.8 + 0.3 * aura.u_rutFresh);
-  var N = normalize(normalize(vNormal) + (vec3<f32>(grain, clump, hash21(floor(q * 18.0))) - vec3<f32>(0.5)) * 0.5 * ridge * (1.0 - far));
-  if (dot(N, aura.u_cameraPosition - vWorld) < 0.0) { N = -N; }
-  return vec4<f32>(haze(shadeRough(mix(bed, loose, vec3<f32>(ridge)), N, vec3<f32>(0.0), vWorld, 0.95), vWorld), 1.0);
+@fragment fn fs_main(@location(0) vWorld: vec3<f32>, @location(1) vUp: vec3<f32>, @location(2) vUv: vec2<f32>) -> @location(0) vec4<f32> {
+  let strength = length(vUp);
+  let N = vUp / max(strength, 0.0001);
+  let dpx = dpdx(vWorld);
+  let dpy = dpdy(vWorld);
+  let r1 = cross(dpy, N);
+  let r2 = cross(N, dpx);
+  let det = dot(dpx, r1);
+  var side = sign(det) * (dpdx(vUv.x) * r1 + dpdy(vUv.x) * r2);
+  side = side / max(length(side), 0.000001);
+  let across = vUv.x + 0.1 * (vnoise(vec2<f32>(vUv.y * 0.07, 3.7)) - 0.5);
+  let a = abs(across);
+  let wall = smoothstep(0.16, 0.36, a) * (1.0 - smoothstep(0.42, 0.62, a));
+  let back = smoothstep(0.6, 0.72, a) * (1.0 - smoothstep(0.8, 1.0, a));
+  let trough = 1.0 - smoothstep(0.24, 0.6, a);
+  let bent = normalize(N + side * sign(across) * (back * 0.4 - wall * 0.75));
+  let L = normalize(aura.u_a3dSunDirection);
+  let relief = (dot(bent, L) - dot(N, L)) * smoothstep(-0.05, 0.25, dot(N, L));
+  let dark = trough * 0.6 + max(-relief, 0.0) * 0.95 + wall * 0.1;
+  let light = max(relief, 0.0) * 0.5 * (1.0 - trough);
+  let edge = 1.0 - smoothstep(0.86, 1.0, abs(vUv.x));
+  let alpha = min(dark + light, 0.82) * strength * edge * (0.82 + 0.18 * aura.u_rutFresh) * (1.0 - smoothstep(90.0, 190.0, length(aura.u_cameraPosition - vWorld)));
+  if (alpha < 0.004) { discard; }
+  return vec4<f32>(mix(vec3<f32>(0.012, 0.013, 0.024), vec3<f32>(0.34, 0.3, 0.36), vec3<f32>(light / max(dark + light, 0.001))), alpha);
 }`);
 
 /** shaders.ts GIANT_COS (the gas giant's angular radius from the orbit ring). */
@@ -215,7 +225,9 @@ fn markNoise(p: vec2<f32>) -> f32 { return fbm(p + vec2<f32>(fbm(p * 0.35) * TRA
   let r2 = cross(N, dpx);
   let det = dot(dpx, r1);
   N = normalize(abs(det) * N - ${gouache ? "0.09" : "0.05"} * sign(det) * (dpdx(h) * r1 + dpdy(h) * r2));
-  let centerGuide = (1.0 - smoothstep(0.004, 0.016, abs(vUv.y - 0.5))) * smoothstep(0.45, 0.55, fract(vWorld.x * 0.04 + vWorld.z * 0.04));
+  let guideNear = 1.0 - smoothstep(14.0, 42.0, length(aura.u_cameraPosition - vWorld));
+  let guideDash = mix(smoothstep(0.45, 0.55, fract(vWorld.x * 0.04 + vWorld.z * 0.04)), 0.5, guideNear) * (1.0 - 0.7 * guideNear);
+  let centerGuide = (1.0 - smoothstep(0.004, 0.016, abs(vUv.y - 0.5))) * guideDash;
   let emissive = albedo * ${gouache ? "0.06" : "0.1"} + ${gouache ? "vec3<f32>(0.14, 0.84, 1.0)" : "vec3<f32>(0.18, 0.72, 0.66)"} * (1.0 - across) * 1.55 + ${gouache ? "vec3<f32>(1.0, 0.66, 0.24) * centerGuide * 1.15" : "vec3<f32>(0.0)"};${gouache ? `
   let trackRough = mix(0.68, 0.18, polish);
   var lit = shadeRough(albedo, N, emissive, vWorld, trackRough);

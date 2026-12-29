@@ -193,7 +193,10 @@ void main() {
   float det = dot(dpx, r1);
   N = normalize(abs(det) * N - ${gouache ? "0.09" : "0.05"} * sign(det) * (dFdx(h) * r1 + dFdy(h) * r2));
   // Glowing cyan orbital energy lane borders + subtle warm solar center trace triggering lush HDR bloom
-  float centerGuide = (1.0 - smoothstep(0.004, 0.016, abs(vUv.y - 0.5))) * smoothstep(0.45, 0.55, fract(vWorld.x * 0.04 + vWorld.z * 0.04));
+  // Near the camera the dashes turn into a dim steady line: at boost they passed the bike several times a second (WCAG 2.3.1).
+  float guideNear = 1.0 - smoothstep(14.0, 42.0, length(cameraPosition - vWorld));
+  float guideDash = mix(smoothstep(0.45, 0.55, fract(vWorld.x * 0.04 + vWorld.z * 0.04)), 0.5, guideNear) * (1.0 - 0.7 * guideNear);
+  float centerGuide = (1.0 - smoothstep(0.004, 0.016, abs(vUv.y - 0.5))) * guideDash;
   vec3 emissive = albedo * ${gouache ? "0.06" : "0.1"} + ${gouache ? "vec3(0.14, 0.84, 1.0)" : "vec3(0.18, 0.72, 0.66)"} * (1.0 - across) * 1.55 + ${gouache ? "vec3(1.0, 0.66, 0.24) * centerGuide * 1.15" : "vec3(0.0)"};${gouache ? `
   float trackRough = mix(0.68, 0.18, polish);
   vec3 lit = shadeRough(albedo, N, emissive, vWorld, trackRough);
@@ -226,40 +229,47 @@ void main() {
 export const TRACK_FRAGMENT = trackFragment(true);
 
 /**
- * Wheel ruts (art/regolith.ts). uv.x runs across the rut (-1..1), uv.y along it in metres. The bed is the road's own dark
- * basalt, packed; the ridges are loose grey-tan regolith. Opaque, and the rim breaks up into grains instead of blending.
+ * Wheel ruts (art/regolith.ts): shading only, laid over the road. uv.x runs across (-1..1), uv.y along in metres; the normal
+ * is the road's up times the rut's strength. The cross-section is a wide shallow trough between two low soft ridges.
  */
 export const REGOLITH_VERTEX = /* glsl */ `
 out vec3 vWorld;
-out vec3 vNormal;
+out vec3 vUp;
 out vec2 vUv;
 void main() {
   vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
-  vNormal = normalize(normalMatrix * normal);
+  vUp = normal;
   vUv = uv;
   gl_Position = modelViewProjectionMatrix * vec4(position, 1.0);
 }`;
 
 export const REGOLITH_FRAGMENT = /* glsl */ `
 in vec3 vWorld;
-in vec3 vNormal;
+in vec3 vUp;
 in vec2 vUv;
 out vec4 outColor;
 ${NOISE}
 ${lighting(true)}
 void main() {
-  float across = abs(vUv.x);
-  vec2 q = vec2(vUv.x * 0.62, vUv.y);
-  float grain = vnoise(q * 11.0), clump = vnoise(q * 3.1 + 7.0);
-  float far = smoothstep(25.0, 90.0, length(cameraPosition - vWorld));
-  if (across > 0.74 + 0.26 * mix(hash21(floor(q * 26.0)), 0.5, far)) discard;
-  float ridge = smoothstep(0.26, 0.5, across + (clump - 0.5) * 0.14);
-  float tread = 0.5 + 0.5 * sin(vUv.x * 42.0);
-  vec3 bed = vec3(0.045, 0.045, 0.06) * (0.8 + 0.4 * mix(tread, 0.5, far));
-  vec3 loose = mix(vec3(0.2, 0.165, 0.155), vec3(0.34, 0.285, 0.26), mix(grain, 0.5, far)) * (0.8 + 0.3 * rutFresh);
-  vec3 N = normalize(normalize(vNormal) + (vec3(grain, clump, hash21(floor(q * 18.0))) - 0.5) * 0.5 * ridge * (1.0 - far));
-  if (dot(N, cameraPosition - vWorld) < 0.0) N = -N;
-  outColor = vec4(haze(shadeRough(mix(bed, loose, ridge), N, vec3(0.0), vWorld, 0.95), vWorld), 1.0);
+  float strength = length(vUp);
+  vec3 N = vUp / max(strength, 0.0001);
+  vec3 dpx = dFdx(vWorld), dpy = dFdy(vWorld), r1 = cross(dpy, N), r2 = cross(N, dpx);
+  float det = dot(dpx, r1);
+  vec3 side = sign(det) * (dFdx(vUv.x) * r1 + dFdy(vUv.x) * r2);
+  side /= max(length(side), 0.000001);
+  float across = vUv.x + 0.1 * (vnoise(vec2(vUv.y * 0.07, 3.7)) - 0.5);
+  float a = abs(across), wall = smoothstep(0.16, 0.36, a) * (1.0 - smoothstep(0.42, 0.62, a)), back = smoothstep(0.6, 0.72, a) * (1.0 - smoothstep(0.8, 1.0, a));
+  float trough = 1.0 - smoothstep(0.24, 0.6, a);
+  // the walls rise outwards from the trough, the ridges fall away behind their crest
+  vec3 bent = normalize(N + side * sign(across) * (back * 0.4 - wall * 0.75));
+  vec3 L = normalize(u_a3dSunDirection);
+  float relief = (dot(bent, L) - dot(N, L)) * smoothstep(-0.05, 0.25, dot(N, L));
+  float dark = trough * 0.6 + max(-relief, 0.0) * 0.95 + wall * 0.1;
+  float light = max(relief, 0.0) * 0.5 * (1.0 - trough);
+  float edge = 1.0 - smoothstep(0.86, 1.0, abs(vUv.x));
+  float alpha = min(dark + light, 0.82) * strength * edge * (0.82 + 0.18 * rutFresh) * (1.0 - smoothstep(90.0, 190.0, length(cameraPosition - vWorld)));
+  if (alpha < 0.004) discard;
+  outColor = vec4(mix(vec3(0.012, 0.013, 0.024), vec3(0.34, 0.3, 0.36), light / max(dark + light, 0.001)), alpha);
 }`;
 
 /** Opal / mineral surfaces: lunar basalt & anorthosite height strata on cliffs, iridescent sheen on floating monoliths. */

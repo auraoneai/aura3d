@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AuraApp } from "@aura3d/engine";
-import { LiveRuts, MOON_GRAVITY, MoonGrains, REGOLITH_BUDGETS, RUT_COLUMNS, RUT_RIDERS, createRegolith, wornLane, wornRuts, type RegolithRider } from "../../../apps/showcase-strange-orbit-port/src/art/regolith";
+import { LiveRuts, MOON_GRAVITY, MoonGrains, REGOLITH_BUDGETS, RUT_RIDERS, RUT_STRIPS, createRegolith, wornLane, wornRuts, type RegolithRider } from "../../../apps/showcase-strange-orbit-port/src/art/regolith";
 import { COURSE_LENGTH, OPAL, SPLIT } from "../../../examples/strange-orbit-port/course";
 
 const up = { x: 0, y: 1, z: 0 }, forward = { x: 1, y: 0, z: 0 };
@@ -13,12 +13,12 @@ const fakeApp = (backend = "webgpu") => {
 
 describe("Craterline regolith", () => {
   it("keeps the worn ruts finite, inside the road and inside the split's narrow ribbon", () => {
-    const mesh = wornRuts(4, 1.45);
+    const mesh = wornRuts(2, 1.45);
     expect(mesh.positions.every(Number.isFinite)).toBe(true);
-    expect(mesh.indices.length / 3).toBeLessThan(45_000);
-    for (let s = 0; s <= COURSE_LENGTH; s += 2) for (let i = 0; i < 4; i++) {
-      expect(Math.abs(wornLane(i, s))).toBeLessThan(s > SPLIT.start && s < SPLIT.end ? 3.8 : 9.5);
-      expect(Math.abs(wornLane(i, s))).toBeGreaterThan(0.6);
+    expect(mesh.indices.length / 3).toBeLessThan(5_000);
+    for (let s = 0; s <= COURSE_LENGTH; s += 2) for (let i = 0; i < 2; i++) {
+      expect(Math.abs(wornLane(i, s))).toBeLessThan(s > SPLIT.start && s < SPLIT.end ? 2.8 : 6.5);
+      expect(Math.abs(wornLane(i, s))).toBeGreaterThan(1);
     }
   });
 
@@ -27,24 +27,33 @@ describe("Craterline regolith", () => {
     for (let r = 0; r < rows; r++) {
       const s = (COURSE_LENGTH * r) / (rows - 1);
       if (s < OPAL.start || s > OPAL.end) continue;
-      const a = r * RUT_COLUMNS * 3, b = a + (RUT_COLUMNS - 1) * 3;
-      expect(Math.hypot(mesh.positions[a]! - mesh.positions[b]!, mesh.positions[a + 2]! - mesh.positions[b + 2]!)).toBeLessThan(1e-3);
+      expect(Math.hypot(mesh.normals[r * 6]!, mesh.normals[r * 6 + 1]!, mesh.normals[r * 6 + 2]!)).toBe(0);
     }
   });
 
-  it("raises ridges above the bed and starts a new rut after a jump", () => {
-    const ruts = new LiveRuts(32);
-    for (let x = 0; x < 30; x += 2) ruts.add(0, { x, y: 0, z: 0 }, up, forward);
-    const mid = 12 * RUT_COLUMNS * 3;
-    expect(ruts.mesh.positions[mid + 4]!).toBeGreaterThan(0.06);
-    expect(ruts.mesh.positions[mid + 7]!).toBeLessThan(0.04);
+  it("fades a rut out at both ends and never bridges a jump", () => {
+    const ruts = new LiveRuts(32), strength = (r: number): number => ruts.mesh.normals[r * 6 + 1]!;
+    for (let x = 0; x <= 30; x += 0.5) ruts.add(0, { x, y: 0, z: 0 }, up, forward);
+    ruts.draw(0, 0, 1);
+    expect(strength(0)).toBe(0);
+    expect(strength(32)).toBe(0);
+    expect(strength(10)).toBeCloseTo(1, 5);
     ruts.lift(0);
-    ruts.add(0, { x: 36, y: 0, z: 0 }, up, forward);
-    const folded = Array.from({ length: 32 }, (_, r) => ruts.mesh.positions[r * RUT_COLUMNS * 3 + 1]!).filter((y) => Math.abs(y + 0.2) < 1e-6);
-    expect(folded.length).toBeGreaterThanOrEqual(1);
+    for (let x = 60; x <= 80; x += 0.5) ruts.add(0, { x, y: 0, z: 0 }, up, forward);
+    ruts.draw(0, 0, 1);
+    for (let r = 0; r < 32; r++) if (Math.abs(ruts.mesh.positions[(r + 1) * 6]! - ruts.mesh.positions[r * 6]!) > 3) expect(strength(r) + strength(r + 1)).toBe(0);
+    expect(ruts.mesh.positions.every(Number.isFinite)).toBe(true);
     ruts.clear();
-    expect(ruts.active).toBe(false);
-    expect(ruts.mesh.positions.every((v) => v === 0)).toBe(true);
+    ruts.draw(0, 0, 1);
+    expect(ruts.mesh.normals.every((v) => v === 0)).toBe(true);
+  });
+
+  it("lies flat: every vertex sits the same few centimetres over the road", () => {
+    const ruts = new LiveRuts(32);
+    for (let x = 0; x <= 40; x += 0.5) ruts.add(1, { x, y: 0, z: 0 }, up, forward);
+    ruts.draw(1, 1, 1);
+    for (let v = 33 * 2; v < 66 * 2; v++) expect(ruts.mesh.positions[v * 3 + 1]).toBeCloseTo(0.06, 5);
+    expect(RUT_STRIPS).toBe(2);
   });
 
   it("throws grains on moon-gravity arcs along the track's own up, and lets them rest", () => {
@@ -66,7 +75,7 @@ describe("Craterline regolith", () => {
       return { fx, app, calls, most };
     };
     const a = play(), b = play();
-    expect(a.most).toBeGreaterThan(60);
+    expect(a.most).toBeGreaterThan(40);
     expect(a.most).toBeLessThanOrEqual(REGOLITH_BUDGETS.full.grains);
     expect([...a.fx.grains.matrices]).toEqual([...b.fx.grains.matrices]);
     a.fx.reset();

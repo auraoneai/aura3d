@@ -1026,12 +1026,14 @@ export function buildWorld(options: WorldOptions): World {
   const boostShockwave = effects.shockwave({
     name: "orbital-boost-shockwave",
     origin: [0, -500, 0],
-    maxRadius: 9.5,
+    // It used to stay behind on the road and sweep past the lens at full brightness. Now it rides with the bike, inside the
+    // 4.5 m to the camera, and dimmer (WCAG 2.3.1).
+    maxRadius: 3.2,
     distortion: 0.42,
     duration: 0.65,
     ringWidth: 0.14,
     chromaticSplit: 0.22,
-    tint: "#58e8ff"
+    tint: "#2f7f8e"
   });
   boostShockwave.update(1.0);
   const boostShockNode = boostShockwave.toJSON();
@@ -1682,7 +1684,9 @@ function bindRuntime(app: AuraApp, input: BindInput): WorldRuntime {
     if (shockwaveActive) {
       const progress = input.boostShockwave.update(Math.max(0, Math.min(0.1, dt)));
       const sw = input.boostShockwave.shockwave;
-      boostShockwaveNode?.setUniform?.("u_shockOrigin", [sw.origin[0], sw.origin[1], sw.origin[2]]);
+      const at: [number, number, number] = [playerPose.position.x, playerPose.position.y + 0.35, playerPose.position.z];
+      boostShockwaveNode?.setPosition(at[0], at[1], at[2]);
+      boostShockwaveNode?.setUniform?.("u_shockOrigin", at);
       boostShockwaveNode?.setUniform?.("u_shockParams", [sw.getCurrentRadius(), progress, sw.getCurrentDistortion(), sw.ringWidth]);
       if (progress >= 1) shockwaveActive = false;
     }

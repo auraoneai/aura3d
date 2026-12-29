@@ -37,7 +37,9 @@ export const regolithSpec = (fresh: number): CustomSpec => ({
   glsl: { vertex: REGOLITH_VERTEX, fragment: REGOLITH_FRAGMENT },
   wgsl: { vertex: REGOLITH_VERTEX_WGSL, fragment: REGOLITH_FRAGMENT_WGSL },
   uniforms: { rutFresh: { type: "f32", value: fresh } },
-  side: "double"
+  side: "double",
+  transparent: true,
+  depthWrite: false
 });
 
 export interface SolidExtra {
