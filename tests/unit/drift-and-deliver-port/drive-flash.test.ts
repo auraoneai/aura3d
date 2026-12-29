@@ -3,9 +3,10 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ASPHALT_HALF, TILE_M } from "../../../examples/drift-and-deliver-port/textures";
 import { lookFrame } from "../../../examples/drift-and-deliver-port/daylight";
+import { FACADE_EVEN, SHIFT_WALLS, facadeEven, facadeMean } from "../../../examples/drift-and-deliver-port/look";
 import { PHASES } from "../../../examples/drift-and-deliver-port/phases";
 import { SHIFT_FAR_FRAGMENT, SHIFT_FAR_FRAGMENT_WGSL } from "../../../examples/drift-and-deliver-port/sky";
-import { H, MEASURED, W, city, drive, paintedRoad, scanDrive } from "./driveFilm";
+import { H, MEASURED, W, city, drive, paintedRoad, scanDrive, steady } from "./driveFilm";
 
 /** DRIVE_SECONDS=90 scans a longer drive, DRIVE_SCALE another brightness than the one matched to GPU frames. */
 const SECONDS = Number(process.env.DRIVE_SECONDS ?? 30), SCALE = Number(process.env.DRIVE_SCALE ?? MEASURED);
@@ -32,6 +33,43 @@ describe("Gridlock Courier on a hands-free drive (WCAG 2.3.1)", () => {
     expect(before.streaks.area).toBeGreaterThan(now.streaks.area + 0.05);
     expect(now.streaks.area).toBeLessThan(0.18);
   }, 180_000);
+
+  it("distant towers sweep past in the turn 78 s in without flashing, which they did while each kept its own brightness", async () => {
+    const turn = drive(80).slice(76.5 * 60), now = (await scanDrive(turn)).streaks, even = FACADE_EVEN as { share: number }, share = even.share;
+    even.share = 0;
+    try { expect((await scanDrive(turn)).streaks.violations.length).toBeGreaterThan(0); } finally { even.share = share; }
+    if (process.env.FILM_TRACE) console.log("78 s turn", now.area);
+    expect(now.violations).toEqual([]);
+    expect(now.area).toBeLessThan(0.18);
+  }, 180_000);
+
+  // 83 km/h is 23 m/s. The streaks are weaker below full speed, so every speed there has to pass by itself.
+  const SPEEDS = [9, 12, 16, 20, 23], routes = () => { const all = drive(80); return [["straight", all.slice(4 * 60, 9 * 60)], ["turn at 44 s", all.slice(44 * 60, 47.5 * 60)], ["turn at 76 s", all.slice(76.5 * 60)]] as const; };
+  it("steady driving below full streak strength does not flash, straight or in a turn", async () => {
+    for (const [name, route] of routes()) for (const speed of SPEEDS) {
+      const { area, violations } = (await scanDrive(steady(route, speed))).streaks;
+      if (process.env.FILM_TRACE) console.log("steady", name, speed, "m/s", area);
+      expect(violations, `${name}, ${speed} m/s`).toEqual([]);
+      expect(area, `${name}, ${speed} m/s`).toBeLessThan(0.18);
+    }
+  }, 600_000);
+
+  it("that check catches the old street at each of those speeds, on each route", async () => {
+    const road = paintedRoad("#5c626d", { white: "#8f9195", yellow: "#a98329" }), even = FACADE_EVEN as { share: number }, share = even.share;
+    even.share = 0;
+    try {
+      for (const [name, route] of routes()) for (const speed of SPEEDS) expect((await scanDrive(steady(route, speed), { bare: true, road, props: "old" })).none.violations.length, `${name}, ${speed} m/s`).toBeGreaterThan(0);
+    } finally { even.share = share; }
+  }, 600_000);
+
+  it("evens out distant facades only, by hue-keeping steps, the same in both languages", () => {
+    const pale = facadeMean("tower", SHIFT_WALLS.tower[0]!), brick = facadeMean("brick", SHIFT_WALLS.brick[0]!), light = (c: readonly number[], k: number): number => (0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!) * k;
+    expect([facadeEven(pale, 20), facadeEven(brick, FACADE_EVEN.from)]).toEqual([1, 1]);
+    const far = [pale, brick].map((c) => light(c, facadeEven(c, 160)));
+    expect(Math.abs(far[0]! - far[1]!)).toBeLessThan(0.4 * Math.abs(light(pale, 1) - light(brick, 1)));
+    const source = readFileSync(resolve("examples/drift-and-deliver-port/look.ts"), "utf8");
+    expect(source.match(/mix\(1\.0, evenLight, smoothstep\(FACADE_EVEN_FROM, FACADE_EVEN_FULL/g)).toHaveLength(2);
+  });
 
   it("keeps the asphalt dark slate, not black, crossings included", () => {
     const { data, w } = city().road.levels[0]!, light = (x: number, z: number): number => { const i = (Math.floor((z / TILE_M) * w) * w + Math.floor((x / TILE_M) * w)) * 3; return 0.2126 * data[i]! + 0.7152 * data[i + 1]! + 0.0722 * data[i + 2]!; };

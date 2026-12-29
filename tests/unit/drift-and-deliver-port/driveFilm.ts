@@ -7,7 +7,7 @@ import { FilmScanner } from "../../../packages/aura3d-cli/src/film-qa/scanner";
 import { createAutopilot } from "../../../examples/drift-and-deliver-port/autopilot";
 import { setChaseFraming, snapChase, stepChase } from "../../../examples/drift-and-deliver-port/chase";
 import { buildCity, buildFurniture, buildPosts, buildProps, farCity, furnitureSolids } from "../../../examples/drift-and-deliver-port/city";
-import { FACADE_CALM, SHIFT_WALLS, postWidth } from "../../../examples/drift-and-deliver-port/look";
+import { FACADE_CALM, SHIFT_WALLS, facadeEven, postWidth } from "../../../examples/drift-and-deliver-port/look";
 import { paintRoadMarkings } from "../../../examples/drift-and-deliver-port/roadPaint";
 import { createShift, stepShift } from "../../../examples/drift-and-deliver-port/shift";
 import { createCar, stepCar, type Solid } from "../../../examples/drift-and-deliver-port/sim";
@@ -65,6 +65,22 @@ function sample(m: Mips, u: number, v: number, texels: number, out: Rgb): void {
   const l = m.levels[Math.min(m.levels.length - 1, Math.max(0, Math.round(Math.log2(Math.max(1, texels)))))]!;
   const at = (Math.min(l.h - 1, Math.floor((v - Math.floor(v)) * l.h)) * l.w + Math.min(l.w - 1, Math.floor((u - Math.floor(u)) * l.w))) * 3;
   out[0] = l.data[at]!; out[1] = l.data[at + 1]!; out[2] = l.data[at + 2]!;
+}
+
+/** The route and camera of `shots`, driven at one steady speed (m/s), for at most `seconds`. */
+export function steady(shots: readonly Shot[], speed: number, seconds = 6): readonly Shot[] {
+  const run = [0], out: Shot[] = [], at = (a: Rgb, b: Rgb, t: number): Rgb => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
+  for (let i = 1; i < shots.length; i++) run.push(run[i - 1]! + Math.hypot(shots[i]!.car.x - shots[i - 1]!.car.x, shots[i]!.car.z - shots[i - 1]!.car.z));
+  for (let i = 0, k = 0; i < seconds * FPS && (i * speed) / FPS < run.at(-1)!; i++) {
+    const d = (i * speed) / FPS;
+    while (k + 2 < run.length && run[k + 1]! <= d) k++;
+    const a = shots[k]!, b = shots[k + 1]!, t = Math.min(1, Math.max(0, (d - run[k]!) / Math.max(1e-6, run[k + 1]! - run[k]!)));
+    out.push({
+      t: i / FPS, pose: { position: at(a.pose.position, b.pose.position, t), target: at(a.pose.target, b.pose.target, t), fov: mix(a.pose.fov, b.pose.fov, t) },
+      car: { x: mix(a.car.x, b.car.x, t), z: mix(a.car.z, b.car.z, t), heading: mix(a.car.heading, b.car.heading, t), speed }
+    });
+  }
+  return out;
 }
 
 /* ------------------------------------------------------------------ the city */
@@ -240,8 +256,8 @@ export function picture({ pose, car }: Shot, calm = true, road: Mips = city().ro
           const gx = u * 4, gy = vs[i]! * 4, qx = gx - Math.floor(gx), qy = gy - Math.floor(gy), em = Math.max(g[0], g[1], g[2]);
           const box = smooth(0.14, 0.2, qx) * (1 - smooth(0.8, 0.86, qx)) * smooth(0.16, 0.22, qy) * (1 - smooth(0.82, 0.88, qy)), pane = Math.min(1, Math.max(smooth(0.04, 0.16, em), box * (1 - smooth(0.14, 0.34, luma(s)))));
           const seed = Math.abs(Math.sin(Math.floor(gx) * 12.9898 + Math.floor(gy) * 78.233 + id * 0.01) * 43758.5453) % 1, lit = Math.max(smooth(0.05, 0.18, em), seed > 0.62 ? 1 : 0), fres = (0.1 + 0.68 * (1 - facing) ** 4) * mix(0.68, 0.36, lit);
-          const near = calm ? FACADE_CALM.share * (1 - smooth(FACADE_CALM.near, FACADE_CALM.far, dist)) : 0, base = m.mean.map((a, k) => a * L[k]!) as Rgb, grey = luma(base);
-          for (let k = 0; k < 3; k++) out[k] = mix(mix(s[k]! * L[k]!, mix(mix([0.03, 0.045, 0.07][k]!, ROOM[k]!, lit), [0.34, 0.48, 0.66][k]!, fres), pane), mix(base[k]!, grey, FACADE_CALM.desaturate), near);
+          const near = calm ? FACADE_CALM.share * (1 - smooth(FACADE_CALM.near, FACADE_CALM.far, dist)) : 0, base = m.mean.map((a, k) => a * L[k]!) as Rgb, grey = luma(base), even = facadeEven(m.mean, dist);
+          for (let k = 0; k < 3; k++) out[k] = mix(mix(s[k]! * L[k]!, mix(mix([0.03, 0.045, 0.07][k]!, ROOM[k]!, lit), [0.34, 0.48, 0.66][k]!, fres), pane), mix(base[k]!, grey, FACADE_CALM.desaturate), near) * even;
         }
       }
     }

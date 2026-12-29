@@ -15,9 +15,14 @@ import { effects, type AuraCustomPostPass } from "@aura3d/engine";
 export const SPEED_STREAK_PASS = "courier-speed-streaks";
 
 export const STREAKS = {
-  /** Speed (m/s) where the streaks start, and where they are full. Windows are 1.6 m apart: at 5 m/s three pass a second. */
+  /**
+   * Speed (m/s) where the streaks start, and where they are full. Up to 83 km/h (23 m/s) a building still reads as a building.
+   * They can come this late because the street itself is calm (look.ts FACADE_CALM and FACADE_EVEN, wet.ts, city.ts TRIM_CALM).
+   */
   from: 2.5,
-  full: 9,
+  full: 30,
+  /** Between `at` and `until` (m/s) the streaks hold this share of their strength, so that buildings keep their colour and outline. */
+  cruise: { share: 0.6, at: 9, until: 23 },
   /** Share of the picture the streaks replace. In the drive film (drive-flash.test.ts) 0.55 already passes; 0.7 leaves some margin. */
   mix: 0.7,
   /** Streak length as a share of the distance to the point the car drives towards. */
@@ -48,8 +53,9 @@ export interface StreakView {
 
 /** 0..1 for a speed in m/s, forwards or backwards. */
 export function streakAmount(speed: number): number {
-  const t = Math.min(1, Math.max(0, (Math.abs(speed) - STREAKS.from) / (STREAKS.full - STREAKS.from)));
-  return t * t * (3 - 2 * t);
+  const v = Math.abs(speed), { share, at, until } = STREAKS.cruise;
+  const ramp = (a: number, b: number): number => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  return v >= STREAKS.full ? 1 : share * ramp(STREAKS.from, at) + (1 - share) * ramp(until, STREAKS.full);
 }
 
 export interface StreakUniforms {

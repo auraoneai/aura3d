@@ -352,9 +352,21 @@ export const festoonMaterial = (strength: number) => material.emissive({ color: 
  * speed streaks (speedStreaks.ts) have to deal with; it is not safe without them. It reaches to 150 m because in a turn the
  * windows of the next block sweep past as well, and at a junction those of the blocks across it.
  */
-export const FACADE_CALM = { near: 30, far: 150, share: 0.78, desaturate: 0.3 } as const;
-const calmConstants = (wgsl: boolean): string => Object.entries(FACADE_CALM)
-  .map(([k, v]) => `const ${wgsl ? `FACADE_CALM_${k.toUpperCase()}: f32` : `float FACADE_CALM_${k.toUpperCase()}`} = ${v.toFixed(3)};`).join("\n");
+export const FACADE_CALM = { near: 30, far: 150, share: 0.78, desaturate: 0 } as const;
+/**
+ * Distant buildings (flash safety): from `from` to `full` metres each facade comes `share` of the way to one average brightness,
+ * `light`, with its own hue. In a turn a row of towers sweeps past, and pale and terracotta ones taking turns flashed 8 times a
+ * second even without any windows. Near walls keep their own brightness.
+ */
+export const FACADE_EVEN = { from: 40, full: 80, light: 0.33, share: 0.75 } as const;
+/** Factor on a facade of average colour `mean` at `metres` from the camera. The shaders below do the same. */
+export function facadeEven(mean: readonly [number, number, number], metres: number): number {
+  const t = Math.min(1, Math.max(0, (metres - FACADE_EVEN.from) / (FACADE_EVEN.full - FACADE_EVEN.from)));
+  const k = (FACADE_EVEN.light / Math.max(1e-3, 0.2126 * mean[0] + 0.7152 * mean[1] + 0.0722 * mean[2])) ** FACADE_EVEN.share;
+  return 1 + (k - 1) * t * t * (3 - 2 * t);
+}
+const calmConstants = (wgsl: boolean): string => Object.entries({ CALM: FACADE_CALM, EVEN: FACADE_EVEN }).flatMap(([group, values]) => Object.entries(values)
+  .map(([k, v]) => `const ${wgsl ? `FACADE_${group}_${k.toUpperCase()}: f32` : `float FACADE_${group}_${k.toUpperCase()}`} = ${v.toFixed(3)};`)).join("\n");
 
 /** How much of a painted facade does not follow the wall colour, and its average linear colour (measured; facade-flash.test.ts checks it). */
 export const FACADE_WINDOWS: Record<FacadeKind, { readonly share: number; readonly color: readonly [number, number, number] }> = {
@@ -455,6 +467,9 @@ void main() {
   vec3 calmCol = u_facadeMean * wallLight;
   calmCol = mix(calmCol, vec3(dot(calmCol, vec3(0.2126, 0.7152, 0.0722))), FACADE_CALM_DESATURATE);
   col = mix(col, calmCol, FACADE_CALM_SHARE * (1.0 - smoothstep(FACADE_CALM_NEAR, FACADE_CALM_FAR, length(cameraPosition - vWorld))));
+  // Distant buildings come to one brightness, see FACADE_EVEN
+  float evenLight = pow(FACADE_EVEN_LIGHT / max(dot(u_facadeMean, vec3(0.2126, 0.7152, 0.0722)), 0.001), FACADE_EVEN_SHARE);
+  col *= mix(1.0, evenLight, smoothstep(FACADE_EVEN_FROM, FACADE_EVEN_FULL, length(cameraPosition - vWorld)));
 
   float rough = mix(0.80, 0.10, isWindow);
   a3dWriteSsrMaterial(N, vWorld, rough);
@@ -542,6 +557,8 @@ const GC_FACADE_FRAGMENT_WGSL = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_COLOR, WG
   var calmCol = aura.u_facadeMean * wallLight;
   calmCol = mix(calmCol, vec3<f32>(dot(calmCol, vec3<f32>(0.2126, 0.7152, 0.0722))), vec3<f32>(FACADE_CALM_DESATURATE));
   col = mix(col, calmCol, vec3<f32>(FACADE_CALM_SHARE * (1.0 - smoothstep(FACADE_CALM_NEAR, FACADE_CALM_FAR, length(aura.u_cameraPosition - vWorld)))));
+  let evenLight = a3dPow(FACADE_EVEN_LIGHT / max(dot(aura.u_facadeMean, vec3<f32>(0.2126, 0.7152, 0.0722)), 0.001), FACADE_EVEN_SHARE);
+  col = col * mix(1.0, evenLight, smoothstep(FACADE_EVEN_FROM, FACADE_EVEN_FULL, length(aura.u_cameraPosition - vWorld)));
 
   let rough = mix(0.80, 0.10, isWindow);
   a3dWriteSsrMaterial(N, vWorld, rough);

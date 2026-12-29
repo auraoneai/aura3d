@@ -80,9 +80,9 @@ describe("Gridlock Courier speed streaks (WCAG 2.3.1)", () => {
     expect(violations(1)).toBe(0);
   }, 60_000);
 
-  it("needs no setting: full from 9 m/s in both directions, nothing when parked", () => {
+  it("needs no setting: full from STREAKS.full in both directions, nothing when parked", () => {
     expect(streakAmount(0)).toBe(0);
-    for (const speed of [9, 33, 58, -9]) expect(streakAmount(speed)).toBe(1);
+    for (const speed of [STREAKS.full, 33, 58, -STREAKS.full]) expect(streakAmount(speed)).toBe(1);
     expect(STREAKS.mix).toBeGreaterThanOrEqual(0.55);
   });
 
