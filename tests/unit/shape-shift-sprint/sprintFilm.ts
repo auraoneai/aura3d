@@ -11,8 +11,10 @@ import { GameFilm, type Paint } from "./roadGameFilm";
 
 const smooth = (a: number, b: number, v: number): number => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const flat = (r: number, g: number, b: number, a = 1): Paint => () => [r, g, b, a];
+/** The highlight limit of the game's shaders (`SHOULDER` in scenery.ts): a channel above 0.85 levels off below 1. */
+const shoulder = (c: number): number => Math.min(c, 0.85) + 0.15 * (1 - Math.exp(-Math.max(0, c - 0.85) / 0.15));
 /** Tones times what a surface of that kind reads on screen (sampled from GPU frames of build 233bd4067f). */
-const toned = (k: number): Paint => ({ tone, up }) => { const s = k * (0.75 + 0.25 * up); return [tone[0] * s, tone[1] * s, tone[2] * s, 1]; };
+const toned = (k: number): Paint => ({ tone, up }) => { const s = k * (0.75 + 0.25 * up); return [shoulder(tone[0] * s), shoulder(tone[1] * s), shoulder(tone[2] * s), 1]; };
 
 export const PAINTS: readonly (readonly [string, Paint])[] = [
   ["road-skirt", ({ x, z, localZ }) => { const near = 1 - smooth(16, 44, 9 - z), s = Math.floor(((z / 4) % 1 + 1) % 1 * 2) ? 1 : 0, k = s + (0.5 - s) * 0.92 * near; void x; void localZ; return [0.5 + 0.2 * k, 0.24 + 0.4 * k, 0.2 + 0.34 * k, 1]; }],
@@ -32,19 +34,20 @@ export const PAINTS: readonly (readonly [string, Paint])[] = [
 ];
 
 /** `oldBlocks` throws the first version of the break effect as well: the known bad case. */
-export function sprintFilm(options: { readonly oldBlocks?: boolean; readonly seconds: number; readonly seed?: number; readonly without?: readonly string[]; readonly kick?: boolean; readonly paints?: typeof PAINTS; readonly each?: (film: GameFilm, frame: number) => void }) {
+export function sprintFilm(options: { readonly oldBlocks?: boolean; readonly seconds: number; readonly seed?: number; readonly without?: readonly string[]; /** Everything drawn this much brighter. */ readonly bright?: number; readonly kick?: boolean; /** The hands-free run at its own speed from its first frame, instead of 10 s in at top speed. */ readonly ownPace?: boolean; readonly paints?: typeof PAINTS; readonly each?: (film: GameFilm, frame: number, sim: ShapeShiftSim) => void }) {
   const sim = new ShapeShiftSim(options.seed ?? 7), pilot = new Autopilot(AUTOPLAY_PILOT), rig = new ChaseCamera(), impact = createImpactRig({ reducedMotion: false });
   const world = buildWorld({ sim, aspect: 16 / 9 } as never);
-  const film = new GameFilm(world.scene.toJSON() as never, { paints: options.paints ?? PAINTS, background: () => [0.46, 0.58, 0.72], without: options.without, blockShadow: ["wall-breaks", -0.45, -0.68, 0.22] });
+  const film = new GameFilm(world.scene.toJSON() as never, { paints: (options.paints ?? PAINTS).map(([id, paint]) => [id, (at) => { const c = paint(at), k = options.bright ?? 1; return c && [c[0] * k, c[1] * k, c[2] * k, c[3]]; }] as const), background: () => [0.46, 0.58, 0.72], without: options.without, blockShadow: ["wall-breaks", -0.45, -0.68, 0.22] });
   const runtime = world.bind(film.app);
   runtime.update(sim, 16 / 9);
   runtime.warm(false);
   let perfects = 0, matches = 0, shape = 0, oldMatches = 0, speed = Infinity, spacing = Infinity;
   const old = options.oldBlocks ? new RoadDebris({ tier: "full", resolve: () => film.app.nodes.get(BREAKS_NODE), halfRoad: ROAD_DIMS.width / 2, seed: 9, reducedMotion: () => false }) : null;
   // The flash check starts recording about 10 s after the page is ready.
-  for (let f = 0; f < 600 + options.seconds * 60; f++) {
+  const lead = options.ownPace ? 0 : 600;
+  for (let f = 0; f < lead + options.seconds * 60; f++) {
     // Top speed, which also brings the rows to their closest spacing.
-    if (sim.o.phase === "playing") sim.o.speed = CONFIG.MAX_SPEED;
+    if (sim.o.phase === "playing" && !options.ownPace) sim.o.speed = CONFIG.MAX_SPEED;
     sim.advance(pilot.next(sim, f)); rig.step(sim); pilot.observe(sim);
     const o = sim.o, p = sim.player, trigger = o.shapeIndex !== shape ? "morph" : o.perfects > perfects ? "perfect" : null;
     if (options.kick !== false) {
@@ -60,11 +63,11 @@ export function sprintFilm(options: { readonly oldBlocks?: boolean; readonly sec
       oldMatches = o.matches;
       old.step(1 / 60, sim.scroll);
     }
-    if (f >= 600) {
+    if (f >= lead) {
       if (sim.rows.length > 1) spacing = Math.min(spacing, ...sim.rows.slice(1).map((row, i) => Math.abs(row.z - sim.rows[i]!.z)));
       speed = Math.min(speed, o.speed);
       film.shoot();
-      options.each?.(film, f - 600);
+      options.each?.(film, f - lead, sim);
     }
   }
   return { ...film.finish(), speed, spacing };

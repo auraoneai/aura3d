@@ -266,11 +266,18 @@ export function portalHeight(z: number): number {
 
 /**
  * The dark rims read best far off, where the runner picks a lane. Close by, three of them grow and sweep over the pale road at
- * every gate, so on the last metres they turn to a tint of the same hue as bright as the wall. In 16 steps, 0 to 1.
+ * every gate, so on the last metres they turn to a bright tone of their own hue. In 16 steps, 0 to 1.
  */
 export const RIM_FADE = { from: -13, full: -6 } as const;
 export const rimNear = (z: number): number => Math.round(16 * Math.min(1, Math.max(0, (z - RIM_FADE.from) / (RIM_FADE.full - RIM_FADE.from)))) / 16;
-const RIM_PALE = SHAPE_LINEAR.map((c) => roadBright(c as Rgb, 0.92));
+/**
+ * Bright enough not to flash against the wall, with as much of their hue as that leaves: red, gold and blue stay apart. Darker,
+ * wider or white-edged rims read better still, but each of them failed the film check (flash-film.test.ts).
+ */
+export const RIM_BRIGHT = 1.05;
+export const RIM_NEAR = SHAPE_LINEAR.map((c) => roadBright(c as Rgb, RIM_BRIGHT));
+/** The rim of the runner's own shape, the one to aim for, keeps a stronger colour: one of three, so it stays under the flash limit. */
+export const RIM_OWN = SHAPE_LINEAR.map((c) => roadBright(c as Rgb, 0.75));
 const mixRgb = (a: Rgb, b: Rgb, t: number): Rgb => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
 /** Downward offset (m, <= 0) of a wall row whose front face is `behind` metres past the runner (`row.z - player.z`). */
@@ -1029,9 +1036,10 @@ export function buildWorld(options: WorldOptions): World {
             const pulse = fits && !reduced ? 0.14 * (0.5 + 0.5 * Math.sin(elapsed * 7.5)) : 0;
             const glow = matched ? LOOK.rimGlowMatched : fits ? LOOK.rimGlow + proximityBoost + pulse : 0;
             const near = rimNear(row.z - p.z);
-            const key = (hole.shapeIndex * 200 + Math.round(glow * 50)) * 20 + near * 16;
+            const own = hole.shapeIndex === o.shapeIndex;
+            const key = (hole.shapeIndex * 200 + Math.round(glow * 50)) * 20 + near * 16 + (own ? 0.5 : 0);
             if (rimKey[idx] !== key) {
-              rims.setTone(idx, mixRgb(scaled(SHAPE_LINEAR[hole.shapeIndex] as Rgb, 1 + glow), RIM_PALE[hole.shapeIndex]!, near));
+              rims.setTone(idx, mixRgb(scaled(SHAPE_LINEAR[hole.shapeIndex] as Rgb, 1 + glow), (own ? RIM_OWN : RIM_NEAR)[hole.shapeIndex]!, near));
               rimKey[idx] = key;
             }
           });

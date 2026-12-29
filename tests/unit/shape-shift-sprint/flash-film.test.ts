@@ -20,6 +20,10 @@ describe("shape shift sprint through the film check", () => {
     }
   }, 120_000);
 
+  it("keeps a margin: still none with everything 10% brighter", () => {
+    for (const seed of [7, 11]) expect(verdict(sprintFilm({ seconds: 6, seed, bright: 1.1 })).spans).toEqual([]);
+  }, 120_000);
+
   it("the check catches the first version of the blocks", () => {
     expect(verdict(sprintFilm({ seconds: 4, oldBlocks: true })).spans.length).toBeGreaterThan(0);
   }, 120_000);
