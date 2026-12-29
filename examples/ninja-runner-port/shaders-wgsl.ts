@@ -474,6 +474,38 @@ export const SLASH_FRAGMENT_WGSL = stage([NOISE], /* wgsl */ `
   return vec4<f32>(col, alpha);
 }`);
 
+/** PUDDLE WGSL twin. */
+export const PUDDLE_VERTEX_WGSL = stage([CLIP], /* wgsl */ `
+struct PuddleVarying {
+  @builtin(position) position: vec4<f32>,
+  @location(0) vWorld: vec3<f32>,
+  @location(1) vDepth: f32,
+};
+@vertex fn vs_main(@location(0) a_position: vec3<f32>, @location(2) a_uv: vec2<f32>) -> PuddleVarying {
+  var out: PuddleVarying;
+  out.vWorld = (aura.u_modelMatrix * vec4<f32>(a_position, 1.0)).xyz;
+  out.vDepth = a_uv.x;
+  out.position = a3dRasterPosition(aura.u_projectionMatrix * aura.u_viewMatrix * vec4<f32>(out.vWorld, 1.0));
+  return out;
+}`);
+
+export const PUDDLE_FRAGMENT_WGSL = stage([POW, NOISE], /* wgsl */ `
+@fragment fn fs_main(@location(0) vWorld: vec3<f32>, @location(1) vDepth: f32) -> @location(0) vec4<f32> {
+  let p = vWorld.xz;
+  let q = p * 2.3 + vec2<f32>(aura.u_puddleTime * 0.35);
+  let h = vnoise(q);
+  let slope = vec2<f32>(vnoise(q + vec2<f32>(0.15, 0.0)) - h, vnoise(q + vec2<f32>(0.0, 0.15)) - h);
+  let N = normalize(vec3<f32>(-slope.x * 0.35, 1.0, -slope.y * 0.35));
+  let V = normalize(aura.u_cameraPosition - vWorld);
+  let facing = clamp(dot(N, V), 0.0, 1.0);
+  let up = clamp(reflect(-V, N).y, 0.0, 1.0);
+  let sky = mix(aura.u_puddleHorizon, aura.u_puddleZenith, smoothstep(0.05, 0.75, up));
+  let mirror = 0.2 + 0.7 * a3dPow(1.0 - facing, 4.0);
+  let edge = smoothstep(0.12, 0.5, vDepth + (fbm(p * 3.1) - 0.45) * 0.5);
+  if (edge < 0.01) { discard; }
+  return vec4<f32>(vec3<f32>(0.028, 0.026, 0.03) + sky * mirror, edge * 0.8);
+}`);
+
 export const THREAT_VERTEX_WGSL = stage([CLIP], /* wgsl */ `
 struct ThreatVarying {
   @builtin(position) position: vec4<f32>,

@@ -469,6 +469,36 @@ void main() {
 }`;
 
 /** Calligraphy seal targeting ring under the next lane rival (`threat-0`). */
+/** Rain puddles on the street: the evening sky mirrored in slow ripples. uv.x is 1 inside a puddle and 0 at its edge. */
+export const PUDDLE_VERTEX = /* glsl */ `
+out vec3 vWorld;
+out float vDepth;
+void main() {
+  vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
+  vDepth = uv.x;
+  gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+}`;
+
+export const PUDDLE_FRAGMENT = /* glsl */ `
+in vec3 vWorld;
+in float vDepth;
+out vec4 outColor;
+${NOISE}
+void main() {
+  vec2 p = vWorld.xz;
+  float h = vnoise(p * 2.3 + puddleTime * 0.35);
+  vec2 slope = vec2(vnoise(p * 2.3 + puddleTime * 0.35 + vec2(0.15, 0.0)) - h, vnoise(p * 2.3 + puddleTime * 0.35 + vec2(0.0, 0.15)) - h);
+  vec3 N = normalize(vec3(-slope.x * 0.35, 1.0, -slope.y * 0.35));
+  vec3 V = normalize(cameraPosition - vWorld);
+  float facing = clamp(dot(N, V), 0.0, 1.0);
+  float up = clamp(reflect(-V, N).y, 0.0, 1.0);
+  vec3 sky = mix(puddleHorizon, puddleZenith, smoothstep(0.05, 0.75, up));
+  float mirror = 0.2 + 0.7 * pow(1.0 - facing, 4.0);
+  float edge = smoothstep(0.12, 0.5, vDepth + (fbm(p * 3.1) - 0.45) * 0.5);
+  if (edge < 0.01) discard;
+  outColor = vec4(vec3(0.028, 0.026, 0.03) + sky * mirror, edge * 0.8);
+}`;
+
 export const THREAT_VERTEX = /* glsl */ `
 out vec2 vUv;
 void main() {

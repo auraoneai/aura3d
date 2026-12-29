@@ -43,6 +43,7 @@ import {
 import { ENVIRONMENT_GAIN, EVENING_FILL, EVENING_FOG_FAR, EVENING_FOG_NEAR, KEY_GAIN, EVENING_SURFACES, LANTERN_GLOW, LANTERN_POOL, WOODBLOCK_POST, DISTRICT_LOOKS, lanternGlowAt, linearToHex, lookAtDistance, nearestLanterns, type DistrictId, type LanternGlow, type LookMode } from "./districtLook";
 import { lanternPoolSize, lightRig, shadowTuneFromSearch } from "./lighting";
 import { warmRunnerPools } from "./warmPools";
+import { createStreetFx, type StreetFx } from "./streetFx";
 import { SCARF, registerNinjaVfx, type NinjaVfx, type NinjaVfxEvent } from "./vfx";
 import { DASH_KICK_DEG, DASH_KICK_HALFLIFE, ROLL_HALFLIFE, blendIntro, cinematicsOn, gateConeLanterns, laneRoll, winPose, type ShotPose } from "./cinematics";
 import { labCameraOptions, readLabFlags } from "../shared/lab-flags";
@@ -701,7 +702,10 @@ export function buildWorld(options: WorldOptions): World {
     // frame as a floating translucent rectangle over the falls (blind panel g20p3r4); -1 draw.
   }
 
-  return { scene: builder, bind: (app) => bindRuntime(app, options, pickups, lanternIndex, slashBatch, katanaRibbons, sliceSource) };
+  const street = evening ? createStreetFx({ low: !high, reducedMotion: options.reducedMotion === true }) : null;
+  for (const streetNode of street?.nodes ?? []) builder.add(streetNode);
+
+  return { scene: builder, bind: (app) => bindRuntime(app, options, pickups, lanternIndex, slashBatch, katanaRibbons, sliceSource, street) };
 }
 
 function buildSliceTargetGeometry() {
@@ -910,7 +914,8 @@ function bindRuntime(
   lanternSpots: readonly LanternSpot[],
   slashBatch: Batch,
   katanaRibbons: readonly ReturnType<typeof effects.bladeSlash>[],
-  sliceSource: ReturnType<typeof buildSliceTargetGeometry>
+  sliceSource: ReturnType<typeof buildSliceTargetGeometry>,
+  street: StreetFx | null
 ): WorldRuntime {
   const cameraController = app.camera;
   if (!cameraController) throw new Error("ninja-runner-port: the app exposes no camera controller");
@@ -1458,6 +1463,10 @@ function bindRuntime(
         } else node("hero-blade").setVisible(false);
       }
       if (evening) applyLook(s, state.x, state.y, dt, state.form);
+      if (street) {
+        const { skyZenith, skyHorizon } = lookAtDistance(s);
+        street.update(app.nodes, state, events, dt, time, skyZenith, skyHorizon);
+      }
 
       /* shadow clones (R23 render-only widened lateral shoulder offsets so spectral clones frame rather than occlude the hero) */
       CLONE_SLOTS.forEach((slot, k) => {
@@ -1817,6 +1826,7 @@ function bindRuntime(
       aliveFlags.fill(1);
       flamesDirty = true;
       pieces = [];
+      street?.reset();
       slotEntity.clear();
       for (const p of pool) p.life = 0;
       scarfTrail?.clear();

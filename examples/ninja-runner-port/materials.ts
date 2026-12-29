@@ -6,12 +6,12 @@
 import type { material, texture } from "@aura3d/engine";
 import {
   AURA_FRAGMENT, BALL_FRAGMENT, BALL_VERTEX, BLADE_CLASH_FRAGMENT, BLADE_CLASH_VERTEX, FALLS_FRAGMENT, FALLS_VERTEX, FLAME_FRAGMENT, FLAME_VERTEX, GROUND_FRAGMENT, GROUND_VERTEX, PARTICLE_FRAGMENT,
-  PARTICLE_VERTEX, SAKURA_PETALS_FRAGMENT, SAKURA_PETALS_VERTEX, SHOJI_WINDOW_FRAGMENT, SHOJI_WINDOW_VERTEX, SKY_FRAGMENT, SKY_VERTEX, SLASH_FRAGMENT, SLASH_VERTEX, SOLID_FRAGMENT, SOLID_VERTEX, SPARKS_FRAGMENT, SPARKS_VERTEX, THREAT_FRAGMENT,
+  PARTICLE_VERTEX, PUDDLE_FRAGMENT, PUDDLE_VERTEX, SAKURA_PETALS_FRAGMENT, SAKURA_PETALS_VERTEX, SHOJI_WINDOW_FRAGMENT, SHOJI_WINDOW_VERTEX, SKY_FRAGMENT, SKY_VERTEX, SLASH_FRAGMENT, SLASH_VERTEX, SOLID_FRAGMENT, SOLID_VERTEX, SPARKS_FRAGMENT, SPARKS_VERTEX, THREAT_FRAGMENT,
   THREAT_VERTEX, WATER_FRAGMENT, WATER_VERTEX
 } from "./shaders";
 import {
   AURA_FRAGMENT_WGSL, BALL_FRAGMENT_WGSL, BALL_VERTEX_WGSL, BLADE_CLASH_FRAGMENT_WGSL, BLADE_CLASH_VERTEX_WGSL, FALLS_FRAGMENT_WGSL, FALLS_VERTEX_WGSL, FLAME_FRAGMENT_WGSL, FLAME_VERTEX_WGSL, GROUND_FRAGMENT_WGSL,
-  GROUND_VERTEX_WGSL, PARTICLE_FRAGMENT_WGSL, PARTICLE_VERTEX_WGSL, SAKURA_PETALS_FRAGMENT_WGSL, SAKURA_PETALS_VERTEX_WGSL, SHOJI_WINDOW_FRAGMENT_WGSL, SHOJI_WINDOW_VERTEX_WGSL, SKY_FRAGMENT_WGSL, SKY_VERTEX_WGSL, SLASH_FRAGMENT_WGSL, SLASH_VERTEX_WGSL, SOLID_FRAGMENT_WGSL,
+  GROUND_VERTEX_WGSL, PARTICLE_FRAGMENT_WGSL, PARTICLE_VERTEX_WGSL, PUDDLE_FRAGMENT_WGSL, PUDDLE_VERTEX_WGSL, SAKURA_PETALS_FRAGMENT_WGSL, SAKURA_PETALS_VERTEX_WGSL, SHOJI_WINDOW_FRAGMENT_WGSL, SHOJI_WINDOW_VERTEX_WGSL, SKY_FRAGMENT_WGSL, SKY_VERTEX_WGSL, SLASH_FRAGMENT_WGSL, SLASH_VERTEX_WGSL, SOLID_FRAGMENT_WGSL,
   SOLID_VERTEX_WGSL, SPARKS_FRAGMENT_WGSL, SPARKS_VERTEX_WGSL, THREAT_FRAGMENT_WGSL, THREAT_VERTEX_WGSL, WATER_FRAGMENT_WGSL, WATER_VERTEX_WGSL
 } from "./shaders-wgsl";
 import type { Rgb } from "./palette";
@@ -157,6 +157,19 @@ export const threatRingSpec = (): CustomSpec => ({
   side: "double"
 });
 
+/** Rain puddles on the flat streets (streetFx.ts). */
+export const puddleSpec = (): CustomSpec => ({
+  glsl: { vertex: PUDDLE_VERTEX, fragment: PUDDLE_FRAGMENT },
+  wgsl: { vertex: PUDDLE_VERTEX_WGSL, fragment: PUDDLE_FRAGMENT_WGSL },
+  uniforms: {
+    puddleTime: { type: "f32", value: 0 },
+    puddleZenith: { type: "color3", value: [...ORIGINAL_SKY.skyZenith] },
+    puddleHorizon: { type: "color3", value: [...ORIGINAL_SKY.skyHorizon] }
+  },
+  transparent: true,
+  depthWrite: false
+});
+
 /** 6.4.2 Swirling pink sakura cherry-blossom petals drifting across the village & Japanese rooftops. */
 export const sakuraPetalsSpec = (): CustomSpec => ({
   glsl: { vertex: SAKURA_PETALS_VERTEX, fragment: SAKURA_PETALS_FRAGMENT },
@@ -212,6 +225,7 @@ export const allProgramSpecs = (flameMap: TextureHandle): readonly { readonly na
   { name: "particles", spec: particleSpec() },
   { name: "slash", spec: slashSpec() },
   { name: "threat-ring", spec: threatRingSpec() },
+  { name: "puddle", spec: puddleSpec() },
   { name: "sakura-petals", spec: sakuraPetalsSpec() },
   { name: "shoji-window", spec: shojiWindowSpec() },
   { name: "blade-clash", spec: bladeClashSpec() }
