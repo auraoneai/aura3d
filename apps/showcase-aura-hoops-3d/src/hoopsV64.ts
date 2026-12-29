@@ -23,6 +23,7 @@ import {
   type AuraRuntimeNodeHandle,
   type AuraVec3
 } from "@aura3d/engine";
+import { HOOP_GLOW } from "./diegetic";
 
 /* ========================================================================== */
 /* 1. Scene Nodes: `shadows.vsm`, `lights.area`, `text.gpu` Shot Clock        */
@@ -105,7 +106,7 @@ export function buildHoopsV64SceneNodes(venueId: string, boardZ: number, boardTo
     .box({
       name: "hoops-v64-shot-clock-trim",
       size: [1.44, 0.04, 0.18],
-      material: material.emissive({ color: "#3d1206", emissive: "#ff5a2a", emissiveIntensity: 1.15, practical: true }),
+      material: material.emissive({ color: "#3d1206", emissive: "#ff5a2a", emissiveIntensity: HOOP_GLOW.clockTrim, practical: true }),
       castShadow: false,
       receiveShadow: false
     })
@@ -137,7 +138,7 @@ export function buildHoopsV64SceneNodes(venueId: string, boardZ: number, boardTo
       name: "hoops-v64-shot-clock-mat",
       color: "#ff6b35",
       emissive: "#ff6b35",
-      emissiveIntensity: 1.35,
+      emissiveIntensity: HOOP_GLOW.readout,
       practical: true
     }),
     castShadow: false

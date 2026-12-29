@@ -92,6 +92,7 @@ import {
   dualSwishNetSpec,
   dualUrbanCourtSignSpec
 } from "../hoopsShaders";
+import { HOOP_GLOW } from "../diegetic";
 
 const sdfCapsule = (p: V3, a: V3, b: V3, r: number): number => sdfTaperedCapsule(p, a, b, r, r);
 const sdfSmoothUnion = sminPoly;
@@ -366,9 +367,9 @@ export function buildHoopStanchionNode(rigOverrides: readonly AuraModelMaterialO
     color: postTone,
     roughness: rigOverrides[0]?.roughness ?? 0.32,
     metallic: rigOverrides[0]?.metallic ?? 0.92,
-    envMapIntensity: lookOriginal ? 0.85 : 1.35
+    envMapIntensity: lookOriginal ? 0.85 : 0.6
   });
-  const hardwareColor = "#b9c2cc";
+  const hardwareColor = lookOriginal ? "#b9c2cc" : "#6f7680";
   const padColor = lookOriginal ? "#2b3038" : "#1d222b";
   const padSeamColor = "#ff7a1a";
   const padMat = material.fabric({ color: "#fffef9", roughness: 0.78, sheen: 0.28 });
@@ -453,18 +454,23 @@ export function buildTemperedBackboardNode(opts: BackboardBuildOptions): AuraNod
       transmission: opts.overrides[0]?.transmission ?? 0.92,
       thickness: 0.06,
       ior: 1.54,
-      clearcoat: 1,
+      // Faint reflections and a satin frame: a pale pane with white edges flashed against the night sky as the camera panned.
+      clearcoat: 0.35,
       clearcoatRoughness: 0.02,
-      envMapIntensity: 1.85
+      envMapIntensity: 0.5
     });
-  const frameMat = material.brushedMetal({ color: "#c4ccd6", roughness: 0.2, envMapIntensity: 1.65 });
-  const squareMat = material.lacquer({ color: "#ffffff", roughness: 0.14, clearcoat: 0.9, clearcoatRoughness: 0.06 });
+  const frameMat = opts.lookOriginal
+    ? material.brushedMetal({ color: "#c4ccd6", roughness: 0.2, envMapIntensity: 1.65 })
+    : material.brushedMetal({ color: "#5d646e", roughness: 0.42, envMapIntensity: 0.6 });
+  const squareMat = opts.lookOriginal
+    ? material.lacquer({ color: "#ffffff", roughness: 0.14, clearcoat: 0.9, clearcoatRoughness: 0.06 })
+    : material.lacquer({ color: "#8d939b", roughness: 0.5, clearcoat: 0.2, clearcoatRoughness: 0.3 });
   const padMat = material.sneakerRubber({ color: "#1a1f28", roughness: 0.84 });
   // Broadcast LED shot-clock housing & vibrant emissive LED strips (visible in hero view & reflected in the maple floor)
-  const ledBorderMat = material.emissive({ color: "#3b1008", emissive: "#ff4414", emissiveIntensity: 3.6, practical: true });
+  const ledBorderMat = material.emissive({ color: "#3b1008", emissive: "#ff4414", emissiveIntensity: HOOP_GLOW.boardFrame, practical: true });
   const shotClockHousingMat = material.studioMetal({ color: "#141820", roughness: 0.26, envMapIntensity: 1.2 });
-  const shotClockDigitsMat = material.emissive({ color: "#3a0906", emissive: "#ff331a", emissiveIntensity: 4.2, practical: true });
-  const shotClockAmberMat = material.emissive({ color: "#3a2206", emissive: "#ffbb38", emissiveIntensity: 3.4, practical: true });
+  const shotClockDigitsMat = material.emissive({ color: "#3a0906", emissive: "#ff331a", emissiveIntensity: HOOP_GLOW.clockDigits, practical: true });
+  const shotClockAmberMat = material.emissive({ color: "#3a2206", emissive: "#ffbb38", emissiveIntensity: HOOP_GLOW.clockBars, practical: true });
 
   const glassPane = place(box(w - 0.08, h - 0.08, 0.036, 0.008), [0, cy, 0.024]);
   const frameBars = combineRaw([
@@ -841,24 +847,24 @@ export function getStandingSpectatorSpec(variant: "B" | "C"): AuraCustomGeometry
   return cachedSpectatorC;
 }
 
-export function standingCrowdPbrMaterial(): AuraMaterialSpec {
-  return material.custom(dualCheeringSpectatorSpec(0.72, 0.14));
+export function standingCrowdPbrMaterial(light = 1): AuraMaterialSpec {
+  return material.custom(dualCheeringSpectatorSpec(0.72, 0.14, light));
 }
 
-export function standingCrowdTrimMaterial(): AuraMaterialSpec {
-  return material.custom(dualCheeringSpectatorSpec(0.62, 0.18));
+export function standingCrowdTrimMaterial(light = 1): AuraMaterialSpec {
+  return material.custom(dualCheeringSpectatorSpec(0.62, 0.18, light));
 }
 
-export function standingCrowdSkinMaterial(): AuraMaterialSpec {
-  return material.custom(dualCheeringSpectatorSpec(0.66, 0.10));
+export function standingCrowdSkinMaterial(light = 1): AuraMaterialSpec {
+  return material.custom(dualCheeringSpectatorSpec(0.66, 0.10, light));
 }
 
-export function standingCrowdHeadwearMaterial(): AuraMaterialSpec {
-  return material.custom(dualCheeringSpectatorSpec(0.74, 0.12));
+export function standingCrowdHeadwearMaterial(light = 1): AuraMaterialSpec {
+  return material.custom(dualCheeringSpectatorSpec(0.74, 0.12, light));
 }
 
-export function standingCrowdBottomsMaterial(): AuraMaterialSpec {
-  return material.custom(dualCheeringSpectatorSpec(0.84, 0.08));
+export function standingCrowdBottomsMaterial(light = 1): AuraMaterialSpec {
+  return material.custom(dualCheeringSpectatorSpec(0.84, 0.08, light));
 }
 
 /** Multi-material courtside tubular chrome ball cart cradling 6 composite-leather basketballs. */
@@ -1835,8 +1841,9 @@ export function buildProceduralEnclosureNodes(courtId: CourtId): AuraNodeBuilder
       castShadow: true,
       materialOptions: {
         sunDirection: [0.36, 0.72, 0.59],
-        sunColor: [1.22, 0.86, 0.54],
-        skyColor: [0.38, 0.54, 0.86],
+        // Half lit: the pale autumn crowns were the brightest large shape against the night sky.
+        sunColor: [0.61, 0.43, 0.27],
+        skyColor: [0.19, 0.27, 0.43],
         windDirection: [0.78, 0.62],
         windStrength: 0.32,
         translucency: 0.74,

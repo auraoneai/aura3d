@@ -1095,7 +1095,7 @@ void main() {
  * Anchors feet to the bleacher riser (`position.y <= 0.10`) while animating per-seat rhythmic bobbing,
  * side-to-side sway, wave progression, and amplified score-cheer jumps via `cheerStrength` uniform.
  */
-export function dualCheeringSpectatorSpec(roughness = 0.72, specStrength = 0.12): CustomMaterialSpec {
+export function dualCheeringSpectatorSpec(roughness = 0.72, specStrength = 0.12, light = 1): CustomMaterialSpec {
   const vertexGlsl = /* glsl */ `
 out vec3 vNormal;
 out vec3 vWorld;
@@ -1201,7 +1201,7 @@ void main() {
   vec3 lit = vInstColor * (hemi * 0.55 + vec3(1.0, 0.92, 0.82) * (0.78 * ndotl)) * ao
            + vec3(1.0, 0.94, 0.86) * spec
            + mix(vInstColor, vec3(0.95, 0.85, 0.72), 0.45) * rim;
-  outColor = vec4(lit, 1.0);
+  outColor = vec4(lit * crowdLight, 1.0);
 }`;
 
   const fragmentWgsl = wgslStage([WGSL_MATH, WGSL_ENVIRONMENT_FOG], /* wgsl */ `
@@ -1226,7 +1226,7 @@ void main() {
   let lit = vInstColor * (hemi * 0.55 + vec3<f32>(1.0, 0.92, 0.82) * (0.78 * ndotl)) * ao
           + vec3<f32>(1.0, 0.94, 0.86) * spec
           + mix(vInstColor, vec3<f32>(0.95, 0.85, 0.72), 0.45) * rim;
-  let fogged = a3dApplyEnvironmentFog(lit, vWorld, fragCoord.xy);
+  let fogged = a3dApplyEnvironmentFog(lit * aura.u_crowdLight, vWorld, fragCoord.xy);
   return vec4<f32>(fogged, 1.0);
 }`);
 
@@ -1235,6 +1235,7 @@ void main() {
     wgsl: { vertex: vertexWgsl, fragment: fragmentWgsl },
     uniforms: {
       cheerStrength: { type: "f32", value: 0.25 },
+      crowdLight: { type: "f32", value: light },
       matParams: { type: "vec2", value: [roughness, specStrength] }
     },
     fog: true

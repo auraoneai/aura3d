@@ -42,6 +42,7 @@ type SierraWaterOptions = AuraWaterOptions & {
 };
 import { buildManilaFestoonLampNodes, buildProceduralBleacherNodes } from "./art/proceduralModels";
 import { dualBrownstoneFacadeSpec, dualParallaxApartmentWindowSpec } from "./hoopsShaders";
+import { BEHIND_GLASS_LAMP } from "./diegetic";
 
 export type CourtId = "rucker" | "venice" | "athens" | "manila" | "shanghai" | "orbit";
 export const COURT_IDS: readonly CourtId[] = ["rucker", "venice", "athens", "manila", "shanghai", "orbit"];
@@ -638,7 +639,7 @@ export function courtLampNodes(rig: CourtRig): AuraNodeBuilder<AuraSceneNode>[] 
       rotation: [0, Math.atan2(-pos[0], COURT_CENTRE[2] - pos[2]), 0] as AuraVec3,
       scale: [0.95, 0.18, 0.28] as AuraVec3
     }));
-    return [instances.box({ name: "rucker-flood-heads", transforms: [...panels, ...stanchionLamps], castShadow: false, material: material.emissive({ color: "#3a2a12", emissive: SODIUM, emissiveIntensity: LAMP_EMISSIVE, bloom: 2, practical: true }) }) as AuraNodeBuilder<AuraSceneNode>];
+    return [instances.box({ name: "rucker-flood-heads", transforms: [...panels, ...stanchionLamps], colors: [...panels.map(() => "#ffffff"), ...RUCKER_STANCHION_LAMPS.map(([x]) => (x === 0 ? BEHIND_GLASS_LAMP : "#ffffff"))], instanceColorTarget: "both", castShadow: false, material: material.emissive({ color: "#3a2a12", emissive: SODIUM, emissiveIntensity: LAMP_EMISSIVE, bloom: 2, practical: true }) }) as AuraNodeBuilder<AuraSceneNode>];
   }
   if (rig.id === "manila") {
     return buildManilaFestoonLampNodes(MANILA_BULBS, LAMP_EMISSIVE);

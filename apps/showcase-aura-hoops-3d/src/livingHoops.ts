@@ -22,6 +22,7 @@ import {
   type AuraVec3
 } from "@aura3d/engine";
 import { BLEACHER_ROWS, BLEACHER_STANDS } from "./courtRigs";
+import { HOOP_GLOW, NIGHT_CROWD_TINT } from "./diegetic";
 
 export interface HoopsLivingRuntime {
   readonly nodes: readonly AuraNodeBuilder<AuraSceneNode>[];
@@ -115,7 +116,7 @@ export function createHoopsLivingArena(options: {
         name: crowdNodeId,
         transforms: crowdTransforms,
         colors: crowdColors,
-        material: material.pbr({ color: "#ffffff", roughness: 0.78 }),
+        material: material.pbr({ color: options.venueId === "rucker" ? NIGHT_CROWD_TINT : "#ffffff", roughness: 0.78 }),
         castShadow: false,
         receiveShadow: true
       })
@@ -127,8 +128,9 @@ export function createHoopsLivingArena(options: {
   const neonSign = prefabs.neonSign({
     text: "HOOPS",
     color: accent,
-    flicker: "buzz",
-    emissive: 4.0,
+    // Steady: the sign stands behind the backboard, where a buzzing tube adds flashes of its own.
+    flicker: "steady",
+    emissive: HOOP_GLOW.neon,
     tubeRadius: 0.024,
     letterHeight: 0.72,
     backingFrame: true,
@@ -169,7 +171,7 @@ export function createHoopsLivingArena(options: {
           material: material.pbr({
             color: accent,
             emissive: accent,
-            emissiveIntensity: 4.0,
+            emissiveIntensity: HOOP_GLOW.neon,
             roughness: 0.16
           }),
           castShadow: false,

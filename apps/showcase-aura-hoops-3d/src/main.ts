@@ -138,7 +138,7 @@ import {
   type RuntimePoseNodeLike
 } from "./art/proceduralModels";
 import { headLookAngles, headLookQuat, stepHeadLook, worldToActor, type HeadLookAngles } from "./headLook";
-import { BOARD_GLOW, RIM_SPARK_GLOW, SCOREBOARD_NODE_ID, courtNameNode, scoreboardNode, scoreboardText } from "./diegetic";
+import { BOARD_GLOW, NIGHT_CROWD_TINT, RIM_SPARK_GLOW, SCOREBOARD_NODE_ID, courtNameNode, scoreboardNode, scoreboardText } from "./diegetic";
 import { projectCrops, type QaCropSubject } from "./qaCrops";
 import { MarkerPool, parkedTransforms, type MarkerSlot } from "./markerPools";
 import { LIVE_CAM, MAKE_FOV_KICK, ReplayRing, createBroadcast, createLetterbox, frameCameraForAspect, railPose, replayPose, replaySourceTime, type V3 as BroadcastV3 } from "./broadcast";
@@ -1205,8 +1205,9 @@ function buildVenueDressing(v: VenueSpec): any[] {
       const target = i % 2 === 0 ? fanA : fanB;
       target.push({ position: [fx, 0, COURT_Z0 - 2.35], rotation: [0, 0, 0], scale: [0.95, 0.95, 0.95] });
     }
-    if (fanA.length) nodes.push(instances.model(MESHY_ASSETS.hoopsSpectatorA, { name: "meshy-hoops-fans-a", scaleMode: "world", role: "setDressing", castShadow: false, receiveShadow: true, transforms: fanA }));
-    if (fanB.length) nodes.push(instances.model(MESHY_ASSETS.hoopsSpectatorB, { name: "meshy-hoops-fans-b", scaleMode: "world", role: "setDressing", castShadow: false, receiveShadow: true, transforms: fanB }));
+    const fanTint = (fans: readonly unknown[]) => (v.id === "rucker" ? { colors: fans.map(() => NIGHT_CROWD_TINT) } : {});
+    if (fanA.length) nodes.push(instances.model(MESHY_ASSETS.hoopsSpectatorA, { name: "meshy-hoops-fans-a", scaleMode: "world", role: "setDressing", castShadow: false, receiveShadow: true, transforms: fanA, ...fanTint(fanA) }));
+    if (fanB.length) nodes.push(instances.model(MESHY_ASSETS.hoopsSpectatorB, { name: "meshy-hoops-fans-b", scaleMode: "world", role: "setDressing", castShadow: false, receiveShadow: true, transforms: fanB, ...fanTint(fanB) }));
     nodes.push(...courtSetPieceNodes(v.id));
   }
 
@@ -4536,6 +4537,12 @@ let broadcastWallMs = 0;
 function runBroadcast(dt: number): boolean {
   if (!broadcast.active && !broadcastRan) return false;
   const shot = broadcast.active ? broadcast.update(dt) : null;
+  if (shot?.kind === "replay" && !broadcastRan) {
+    // The sim is held, so the finish's spark and ring stood still at full strength through the replay of the run-up. The next
+    // live step shows them again and plays them out.
+    rimSparksCard?.setVisible(false);
+    hoopsLivingShockwaveHandle?.setVisible(false);
+  }
   broadcastRan = shot !== null;
   if (!shot) {
     letterbox?.show(false);

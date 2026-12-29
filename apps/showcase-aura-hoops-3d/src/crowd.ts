@@ -16,6 +16,7 @@ import {
   standingCrowdTrimMaterial
 } from "./art/proceduralModels";
 import { BLEACHER_ROWS, BLEACHER_STANDS } from "./courtRigs";
+import { NIGHT_CROWD_LIGHT } from "./diegetic";
 
 /** Fans per row across the 10 m riser (0.95 m apart), 3 stands x 5 rows = 150 slots. */
 export const CROWD_SLOTS_PER_ROW = 10;
@@ -161,6 +162,7 @@ export function courtCrowdNodes(
 ): AuraNodeBuilder<AuraSceneNode>[] {
   const seed = 0x6f4a ^ [...courtId].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
   const layout = crowdLayout(seat, seed);
+  const light = courtId === "rucker" ? NIGHT_CROWD_LIGHT : 1;
   const folk = getArticulatedSpectatorSlots();
   const trsB = layout.fanB.map((t) => ({ position: t.position, rotation: t.rotation, scale: t.scale }));
   const trsC = layout.fanC.map((t) => ({ position: t.position, rotation: t.rotation, scale: t.scale }));
@@ -202,11 +204,11 @@ export function courtCrowdNodes(
   );
 
   return [
-    batch(folk.coat, "crowd-folk-coat", trsAll, coatColorsAll, standingCrowdPbrMaterial()),
-    batch(folk.trim, "crowd-folk-trim", trsAll, pickPaletteColors(trsAll.length, TRIM_TONES, seed ^ 0x41c3), standingCrowdTrimMaterial()),
-    batch(folk.skin, "crowd-folk-skin", trsAll, pickPaletteColors(trsAll.length, SKIN_TONES, seed ^ 0x1357), standingCrowdSkinMaterial()),
-    batch(folk.headwear, "crowd-folk-headwear", trsAll, pickPaletteColors(trsAll.length, HEADWEAR_TONES, seed ^ 0x7b2d), standingCrowdHeadwearMaterial()),
-    batch(folk.trousers, "crowd-folk-trousers", trsAll, pickPaletteColors(trsAll.length, BOTTOM_TONES, seed ^ 0x9abc), standingCrowdBottomsMaterial()),
+    batch(folk.coat, "crowd-folk-coat", trsAll, coatColorsAll, standingCrowdPbrMaterial(light)),
+    batch(folk.trim, "crowd-folk-trim", trsAll, pickPaletteColors(trsAll.length, TRIM_TONES, seed ^ 0x41c3), standingCrowdTrimMaterial(light)),
+    batch(folk.skin, "crowd-folk-skin", trsAll, pickPaletteColors(trsAll.length, SKIN_TONES, seed ^ 0x1357), standingCrowdSkinMaterial(light)),
+    batch(folk.headwear, "crowd-folk-headwear", trsAll, pickPaletteColors(trsAll.length, HEADWEAR_TONES, seed ^ 0x7b2d), standingCrowdHeadwearMaterial(light)),
+    batch(folk.trousers, "crowd-folk-trousers", trsAll, pickPaletteColors(trsAll.length, BOTTOM_TONES, seed ^ 0x9abc), standingCrowdBottomsMaterial(light)),
     liveLower,
     ...live
   ];

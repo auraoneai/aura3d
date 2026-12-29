@@ -25,8 +25,8 @@ export const ORIGINAL_HOOP_MATERIALS: HoopMaterialSet = {
 export const HOOP_MATERIALS: HoopMaterialSet = {
   // Brushed galvanized steel stanchion: bright metallic spangle, zero camo texture noise
   rig: [{ color: HOOPS_PALETTE.chainLink, colorMode: "replace", replaceTextures: true, roughness: 0.24, metallic: 0.92, clearcoat: 0.35, clearcoatRoughness: 0.18, envMapIntensity: 1.4 }],
-  // Tempered polycarbonate backboard: high transmission, crisp studio clearcoat sheen
-  backboard: [{ color: "#edf7fc", colorMode: "replace", replaceTextures: true, roughness: 0.02, metallic: 0, opacity: 0.34, transmission: 0.92, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.8 }],
+  // Tempered polycarbonate backboard, lightly smoked: a near-white pane flashed against the night sky (WCAG 2.3.1)
+  backboard: [{ color: "#a9b8c2", colorMode: "replace", replaceTextures: true, roughness: 0.02, metallic: 0, opacity: 0.34, transmission: 0.92, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.8 }],
   // Breakaway orange lacquer over powder-coat dielectric base
   rim: [{ color: "#eb4c14", colorMode: "replace", replaceTextures: true, roughness: 0.44, metallic: 0.14, clearcoat: 0.94, clearcoatRoughness: 0.08, envMapIntensity: 1.25 }],
   // Pebbled composite leather basketball: rich contrast, tactile sheen + clearcoat highlights
