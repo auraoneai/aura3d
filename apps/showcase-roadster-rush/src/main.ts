@@ -120,6 +120,7 @@ import {
 } from "./render/dressing";
 import { TOWER_CAPACITY_PER_VARIANT, TOWER_CROWN_CAPACITY, TOWER_VARIANTS, bayRidgeTransforms, rushFor, towerCrownLayout, towerGlassSpec, towerLayout, type TowerVariant } from "./render/towers";
 import { createLandingFx, type LandingFx } from "./render/landingFx";
+import { RoadComfort } from "./render/roadComfort";
 import { detectSplashTier } from "../../../examples/shared/liquid-splash";
 import { SKY_DOME_SIZE, skyLook, skySpec } from "./art/sky";
 import { createCameraShake, createHitStop, createImpactRig, installGameBeacon, readAutoplayFlag, warmPrograms } from "@aura3d/engine/game";
@@ -898,10 +899,10 @@ function buildRoadsterRushScene(
     const idol = IDOL_TRAFFIC[vType];
     if (idol) {
       const nearNode = instances
-        .model(IDOL_TRAFFIC_NEAR[vType] ?? idol, { scaleMode: "world", name: `traffic-${vType}-near`, materialOverrides: idolTrafficPaint(), castShadow: true, receiveShadow: true, transforms: parked(NEAR_CAPACITY[vType]) })
+        .model(IDOL_TRAFFIC_NEAR[vType] ?? idol, { scaleMode: "world", name: `traffic-${vType}-near`, materialOverrides: idolTrafficPaint(vType), castShadow: true, receiveShadow: true, transforms: parked(NEAR_CAPACITY[vType]) })
         .runtime(game.runtimeNode(poolId(`traffic-${vType}-near`)));
       const farNode = instances
-        .model(idol, { scaleMode: "world", name: `traffic-${vType}-far`, materialOverrides: idolTrafficPaint(), castShadow: false, receiveShadow: false, transforms: parked(POOL_CAPACITY[vType]) })
+        .model(idol, { scaleMode: "world", name: `traffic-${vType}-far`, materialOverrides: idolTrafficPaint(vType), castShadow: false, receiveShadow: false, transforms: parked(POOL_CAPACITY[vType]) })
         .runtime(game.runtimeNode(poolId(`traffic-${vType}-far`)));
       if (deferTier1) {
         deferredTrafficNear.push(nearNode);
@@ -1475,6 +1476,7 @@ async function bootRoadsterRushAura3D(): Promise<void> {
   const impactRig = createImpactRig({ reducedMotion: REDUCED_MOTION });
   let hitStopHeld = false;
   let lastMode = "";
+  const comfort = new RoadComfort(auraApp);
   let chaseX = 0;
   let camDrop = 0;
   /** Vertical camera correction that keeps the chase camera out of gantry signs and vehicle bodies (render/cameraClearance.ts). */
@@ -1837,6 +1839,7 @@ async function bootRoadsterRushAura3D(): Promise<void> {
     const rx = (wx: number) => wx - camAnchorX;
     const ry = (wy: number) => wy - camAnchorY;
     const rz = (wz: number) => wz - pz;
+    comfort.frame(realDt, canvas.clientWidth > 0 && canvas.clientHeight > 0 ? canvas.clientWidth / canvas.clientHeight : 16 / 9, chaseX, Math.max(0, py * 0.85) - camDrop + camLift, pz, rx(px), ry(Math.max(0, py)) + 0.6);
     // Landing sparks and debris run on the run's own clock, so hit-stop and slow-mo hold them with the world
     const landingDt = clamp(simTime - landingClock, 0, 0.05), roadStep = landingZ - pz;
     if (Math.abs(roadStep) > 16) landingFx.clear();
@@ -2889,6 +2892,7 @@ async function bootRoadsterRushAura3D(): Promise<void> {
     if (state !== "disposed") return;
     roadsterV64.dispose();
     landingFx.dispose();
+    comfort.dispose();
   });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {

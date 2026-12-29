@@ -159,9 +159,17 @@ export function idolRivalPaint(): readonly AuraModelMaterialOverride[] {
   return [{ metallic: 0.18, roughness: 0.18, clearcoat: 1.0, clearcoatRoughness: 0.08, envMapIntensity: 0.92, rim: { color: "#ffd8b8", power: 4.5, intensity: 0.12 } }];
 }
 
-/** Traffic: photoreal clearcoat and restrained warm neutral rim; preserves baked texture detail while catching skyway reflections. */
-export function idolTrafficPaint(): readonly AuraModelMaterialOverride[] {
-  return [{ metallic: 0.08, roughness: 0.22, clearcoat: 1.0, clearcoatRoughness: 0.08, envMapIntensity: 0.65, rim: { color: "#ffd8b8", power: 4.4, intensity: 0.12 } }];
+/** Classes with a large flat roof or deck. */
+const FLAT_TOPPED: ReadonlySet<VehicleType> = new Set<VehicleType>(["van", "boxtruck", "bus", "carrier"]);
+
+/**
+ * Traffic: satin paint and a restrained warm neutral rim; preserves baked texture detail. Mirror clearcoat put the low sun's
+ * image on every roof that passed under the lens, a white patch several times a second (WCAG 2.3.1). Flat roofs and carrier
+ * decks are matte, curved car bodies keep a soft sheen.
+ */
+export function idolTrafficPaint(type: VehicleType): readonly AuraModelMaterialOverride[] {
+  const finish = FLAT_TOPPED.has(type) ? { roughness: 0.78, clearcoat: 0.08, clearcoatRoughness: 0.6 } : { roughness: 0.5, clearcoat: 0.4, clearcoatRoughness: 0.36 };
+  return [{ metallic: 0.08, ...finish, envMapIntensity: 0.65, rim: { color: "#ffd8b8", power: 4.4, intensity: 0.12 } }];
 }
 
 /**

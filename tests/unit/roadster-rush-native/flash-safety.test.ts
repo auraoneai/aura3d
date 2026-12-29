@@ -10,6 +10,10 @@ import { injectPortableBindings } from "../../../packages/rendering/src/WebGPUDe
 import { groundSpec } from "../../../apps/showcase-roadster-rush/src/art/ground";
 import { hexToUnit } from "../../../apps/showcase-roadster-rush/src/art/look";
 import { APEX_PLUME_SCROLL } from "../../../apps/showcase-roadster-rush/src/art/plume";
+import { idolTrafficPaint, IDOL_TRAFFIC } from "../../../apps/showcase-roadster-rush/src/render/idolFleet";
+import { SPARK_GLOW } from "../../../apps/showcase-roadster-rush/src/render/landingFx";
+import { RoadComfort } from "../../../apps/showcase-roadster-rush/src/render/roadComfort";
+import { SHORT_SMEAR, contrastKept, screenSpeed } from "../../../examples/shared/motion-comfort";
 import { rushFor, towerGlassSpec } from "../../../apps/showcase-roadster-rush/src/render/towers";
 import { APEX_PLAYER_WAKE, HERO_WAKE, PLAYER_WAKE_COLOR, TAIL_RIBBON_COLOR, WakeTrail, heroWakeIntensity, packEnds, wakeIntensity, wakeSpec, type WakeSegment } from "../../../apps/showcase-roadster-rush/src/render/wakes";
 
@@ -73,6 +77,44 @@ describe("Apex Overdrive flash safety (WCAG 2.3.1)", () => {
     expect(uniform(wakeSpec("#ff2a3c", 1, [140, 320]), "wakeNear")).toEqual([0, 0]);
     const [r, g, b] = linear(TAIL_RIBBON_COLOR) as [number, number, number], core = HERO_WAKE.core / heroWakeIntensity(1);
     expect((r + core) / (r + g + b + 3 * core)).toBeLessThan(0.8);
+  });
+
+  it("no roof mirrors the sun, and landing sparks glow well below white", () => {
+    for (const type of Object.keys(IDOL_TRAFFIC) as (keyof typeof IDOL_TRAFFIC)[]) {
+      const [paint] = idolTrafficPaint(type), flat = ["van", "boxtruck", "bus", "carrier"].includes(type);
+      expect(paint!.roughness, type).toBeGreaterThanOrEqual(flat ? 0.75 : 0.45);
+      expect(paint!.clearcoat, type).toBeLessThanOrEqual(flat ? 0.1 : 0.4);
+      expect(paint!.clearcoatRoughness, type).toBeGreaterThanOrEqual(0.35);
+    }
+    const [r, g, b] = linear(SPARK_GLOW.emissive) as [number, number, number];
+    expect((0.2126 * r + 0.7152 * g + 0.0722 * b) * SPARK_GLOW.emissiveIntensity).toBeLessThan(0.3);
+  });
+
+  it("smears what rushes past, keeps the car and the far road sharp, stops with the run and ignores a restart", () => {
+    const releases: (() => void)[] = [];
+    let released = 0;
+    const comfort = new RoadComfort({
+      camera: { presented: () => ({ position: [0, 3.6, 5.2], target: [0, 0.6, -6], fov: 55 }) },
+      post: { addPostPass: () => { const release = () => { released++; }; releases.push(release); return release; }, setPassUniform: () => undefined }
+    });
+    const kept = (u: number, v: number, depth: number) => contrastKept(screenSpeed(comfort.uniforms, u, v, depth), SHORT_SMEAR);
+    let z = 0;
+    const drive = (seconds: number, speed: number) => { for (let t = 0; t < seconds; t += 1 / 60) comfort.frame(1 / 60, 16 / 9, 0, 0, (z -= speed / 60), 0, 0.6); };
+    drive(0.5, 0);
+    expect(kept(0.9, 0.2, 5)).toBe(1);
+    drive(1, 50);
+    expect(kept(0.9, 0.2, 5)).toBeCloseTo(0.3, 2);
+    expect(kept(0.52, 0.6, 60)).toBe(1);
+    const { subject, subjectReach } = comfort.uniforms;
+    expect(subject[0]).toBeCloseTo(0.5, 2);
+    expect(subject[2]).toBeGreaterThan(0.1);
+    expect(subjectReach[0]).toBeGreaterThan(5);
+    drive(1.5, 0);
+    expect(kept(0.9, 0.2, 5)).toBeGreaterThan(0.99);
+    comfort.frame(1 / 60, 16 / 9, 0, 0, (z += 4000), 0, 0.6);
+    expect(Math.abs(comfort.uniforms.move[2])).toBeLessThan(0.1);
+    comfort.dispose();
+    expect(released).toBe(releases.length);
   });
 
   it("plumes breathe and scroll under three times a second", () => {

@@ -123,6 +123,8 @@ export interface LandingFx {
 }
 
 const CHIP = [0.3, 0.3, 0.33] as const;
+/** Ember orange, not white-hot: dozens of near-white streaks crossing dark road flash (WCAG 2.3.1). */
+export const SPARK_GLOW = { color: "#6e4526", emissive: "#ff9a3c", emissiveIntensity: 0.6 } as const;
 
 export function createLandingFx(tier: SplashTier, limit: () => number = () => 1, seed = 5309): LandingFx {
   const budget = LANDING_BUDGETS[tier], ids = { sparks: "apex-landing-sparks", chips: "apex-landing-chips", dust: "apex-landing-dust" } as const;
@@ -130,7 +132,7 @@ export function createLandingFx(tier: SplashTier, limit: () => number = () => 1,
   const nodes: AuraNodeBuilder<AuraSceneNode>[] = [];
   const parked = (n: number) => Array.from({ length: n }, () => ({ position: [0, -999, 0] as [number, number, number], scale: 1e-4 }));
   if (budget.sparks > 0) nodes.push(
-    instances.box({ name: ids.sparks, size: 1, material: material.emissive({ color: "#ffc27a", emissive: "#ff9a3c", emissiveIntensity: 3 }), castShadow: false, receiveShadow: false, frustumCulled: false, transforms: parked(budget.sparks) }).runtime({ id: ids.sparks, mutable: true }),
+    instances.box({ name: ids.sparks, size: 1, material: material.emissive(SPARK_GLOW), castShadow: false, receiveShadow: false, frustumCulled: false, transforms: parked(budget.sparks) }).runtime({ id: ids.sparks, mutable: true }),
     settlingDebrisNode(ids.chips, budget.chips, material.pbr({ color: "#ffffff", roughness: 0.92, metalness: 0 }), false).runtime({ id: ids.chips, mutable: true }),
     geometry.custom(puffGeometry(puffs), { name: ids.dust, material: material.custom(puffSpec([0.2, 0.2, 0.24])), castShadow: false, receiveShadow: false, frustumCulled: false }).runtime({ id: ids.dust, mutable: true })
   );
