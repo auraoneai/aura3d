@@ -85,6 +85,16 @@ describe("motion comfort", () => {
     for (const pass of passes) expect(pass.fragment.wgsl).toContain("fs_main");
   });
 
+  it("uses every binding it declares, or WebGPU rejects the pass and the average stays black", () => {
+    for (const pass of passes) {
+      const wgsl = pass.fragment.wgsl!.replace(/\/\/.*/g, "");
+      const declared = [...wgsl.matchAll(/@binding\((\d+)\) var(?:<[^>]*>)?\s+(\w+)/g)];
+      expect(declared.map(([, slot]) => Number(slot)), pass.name).toEqual(declared.map((_, i) => i));
+      const body = wgsl.slice(wgsl.indexOf("@fragment"));
+      for (const [, , name] of declared) expect(body, `${pass.name} never uses ${name}`).toMatch(new RegExp(`\\b${name}\\b`));
+    }
+  });
+
   it.skipIf(spawnSync("glslangValidator", ["--version"]).status !== 0)("compiles as GLSL ES 3.00", () => {
     const dir = mkdtempSync(join(tmpdir(), "motion-comfort-"));
     try {

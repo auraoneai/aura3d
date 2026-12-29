@@ -8,7 +8,7 @@
  *
  * The speed comes from the camera pose the engine presented, so rigs, cuts, shakes and kicks all count. Four post passes:
  * three at 1/16 size make the local average, one full-size pass mixes it in. Always on, for every player and tier; `status()` tells
- * whether the engine really drew it, because a skipped pass protects nobody.
+ * whether the engine recorded the draw, because a skipped pass protects nobody. It cannot see a draw the GPU rejected.
  */
 import { effects, type AuraCustomPostPass } from "@aura3d/engine";
 
@@ -71,6 +71,8 @@ void main() {
 }`;
 
 // WebGPU twins. Their uv runs top-down. Bindings: uniforms (a header, then one vec4 per uniform), sampler, colour, depth, saved buffers.
+// Every declared binding must be used: the engine derives the layout from the shader, so WebGPU drops an unused one, rejects the
+// bind group and draws nothing, while `status()` still reports the pass as run. The average then stays black and the fade darkens.
 const WGSL_INPUTS = /* wgsl */ `
 @group(0) @binding(1) var u_sampler: sampler;
 @group(0) @binding(2) var u_color: texture_2d<f32>;`;
@@ -93,7 +95,7 @@ const blurWgsl = (axis: "x" | "y"): string => /* wgsl */ `
 struct Frame { header: vec4<f32>, };
 @group(0) @binding(0) var<uniform> u_frame: Frame;${WGSL_INPUTS}
 @fragment fn fs_main(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
-  let reach = ${axis === "x" ? `vec2<f32>(${AVERAGE_REACH}, 0.0)` : `vec2<f32>(0.0, ${AVERAGE_REACH} * u_frame.header.y / max(u_frame.header.x, 1e-6))`};
+  let reach = vec2<f32>(${axis === "x" ? "1.0, 0.0" : "0.0, 1.0"}) * ${AVERAGE_REACH} * vec2<f32>(1.0, u_frame.header.y / max(u_frame.header.x, 1e-6));
   var sum = vec3<f32>(0.0);
   for (var i = -6; i <= 6; i = i + 1) { sum = sum + textureSampleLevel(u_color, u_sampler, uv + reach * (f32(i) / 6.0), 0.0).rgb; }
   return vec4<f32>(sum / 13.0, 1.0);
@@ -170,7 +172,7 @@ export function comfortPasses(uniforms: ComfortUniforms): readonly AuraCustomPos
   ];
 }
 
-/** `running`: drawn on the last frame. `skipped`: added, but the engine did not draw it. `absent`: this app has no post chain. */
+/** `running`: submitted on the last frame (not proof of a correct picture). `skipped`: added, but the engine did not draw it. `absent`: this app has no post chain. */
 export type ComfortStatus = "running" | "skipped" | "absent";
 
 export interface ComfortHost {
