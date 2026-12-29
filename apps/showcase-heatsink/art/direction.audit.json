@@ -340,7 +340,7 @@
         "practical": false
       },
       {
-        "name": "td batched foundry iron",
+        "name": "td soot-dull tunnel iron",
         "node": "batch-heatsinkTunnelFrame",
         "practical": false
       },
@@ -352,7 +352,7 @@
       {
         "name": "td batched holo frame",
         "node": "batch-heatsinkHoloBillboard",
-        "emissiveIntensity": 1.3,
+        "emissiveIntensity": 0.55,
         "practical": true
       },
       {

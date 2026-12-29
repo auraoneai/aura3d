@@ -9,7 +9,7 @@ import { globalShaderSource } from "../../../packages/rendering/src";
 import { injectPortableBindings } from "../../../packages/rendering/src/WebGPUDevice";
 import { CIRCUITS } from "../../../apps/showcase-heatsink/src/data";
 import { CIRCUIT_LOOKS } from "../../../apps/showcase-heatsink/src/look";
-import { ROAD_SPECULAR, SHOCK_RING_SCALE, WALL_SPACING, buildThermalDriftScene } from "../../../apps/showcase-heatsink/src/scene";
+import { LED_PANEL_GLOW, ROAD_SPECULAR, SHOCK_RING_SCALE, WALL_SPACING, buildThermalDriftScene } from "../../../apps/showcase-heatsink/src/scene";
 import { FACADE_SIDE, MOLTEN_NEAR, NEAR_GLOW, chevronHeatMaterial, linearRgb, moltenMaterial, nearColour } from "../../../apps/showcase-heatsink/src/shaders";
 
 type Rgb = readonly number[];
@@ -76,6 +76,20 @@ describe("Thermal Drift flash safety", () => {
     expect(passes(grey(0.45 * FACADE_SIDE.neon), grey(pillar))).toBe(true);
     expect(passes(grey(0.39 * FACADE_SIDE.windows), grey(pillar))).toBe(true);
     expect(FACADE_SIDE.from).toBeGreaterThan(0.1);
+  });
+
+  it("keeps the tunnel walls and trackside panels dull, so the dark gaps between them do not flash", () => {
+    // pale wall or panel against the gap beside it, read from the last failing real-GPU frames; the materials aim at under half
+    const grey = (v: number): Rgb => [v, v, v], gap = 0.01;
+    expect(passes(grey(0.2), grey(gap), 6)).toBe(false);
+    expect(passes(grey(0.1), grey(gap), 6)).toBe(true);
+    const nodes = flatten((buildThermalDriftScene({ circuit: CIRCUITS.grand }).toJSON() as unknown as { nodes: Node[] }).nodes);
+    const lit = (name: string) => nodes.find((n) => n.name === name)!.material as unknown as { roughness: number; envMapIntensity: number; emissiveIntensity: number };
+    const tunnel = lit("batch-heatsinkTunnelFrame"), arch = lit("batch-heatsink_thermalArchIron");
+    expect(tunnel.roughness).toBeGreaterThan(0.75);
+    expect(tunnel.envMapIntensity).toBeLessThan(arch.envMapIntensity * 0.4);
+    expect(lit("batch-heatsinkHoloBillboard").emissiveIntensity).toBeLessThan(0.7);
+    expect(LED_PANEL_GLOW).toBeLessThanOrEqual(0.4);
   });
 
   it("keeps the shockwave ring well ahead of the camera", () => {

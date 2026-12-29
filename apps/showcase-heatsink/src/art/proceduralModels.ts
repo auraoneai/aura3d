@@ -414,7 +414,7 @@ export const MAT_INSTANCED_FIN_ARRAY: AuraMaterialSpec = material.metal({
   metallic: 0.92,
   clearcoat: 0,
   sheen: 0,
-  envMapIntensity: 1.68
+  envMapIntensity: 1.0
 });
 
 export const MAT_BATCH_FOUNDRY_IRON: AuraMaterialSpec = material.metal({
@@ -425,6 +425,20 @@ export const MAT_BATCH_FOUNDRY_IRON: AuraMaterialSpec = material.metal({
   clearcoat: 0,
   sheen: 0,
   envMapIntensity: 1.45
+});
+
+/**
+ * The tunnel portals. Their 14 m side walls stand close to the camera and mirrored the sky and the tunnel lamp as one pale
+ * sheet that came and went several times a second against the dark gaps (WCAG 2.3.1), so they are soot-dull.
+ */
+export const MAT_BATCH_TUNNEL: AuraMaterialSpec = material.metal({
+  name: "td soot-dull tunnel iron",
+  color: "#ffffff",
+  roughness: 0.82,
+  metallic: 0.84,
+  clearcoat: 0,
+  sheen: 0,
+  envMapIntensity: 0.45
 });
 
 let cachedFoundryBillboardTexture: AuraTextureRef | null = null;
@@ -526,11 +540,11 @@ export const MAT_BATCH_HOLO_FRAME: AuraMaterialSpec = (() => {
   const telemetry = createFoundryBillboardTexture();
   return material.pbr({
     name: "td batched holo frame",
-    color: "#e6f8ff",
+    color: "#8d999e",
     texture: telemetry,
     emissive: "#8ae0ff",
     emissiveMap: telemetry,
-    emissiveIntensity: 1.3,
+    emissiveIntensity: 0.55,
     roughness: 0.24,
     metalness: 0.18,
     clearcoat: 0,
@@ -2326,7 +2340,8 @@ export function buildBatchedSceneryNode(batch: {
           ? buildTowerLBatchSpec(batch.baseMaxDim)
           : buildHoloBillboardBatchSpec(batch.baseMaxDim)
   );
-  const mat = batch.assetKey === "heatsinkHoloBillboard" ? MAT_BATCH_HOLO_FRAME : MAT_BATCH_FOUNDRY_IRON;
+  const mat = batch.assetKey === "heatsinkHoloBillboard" ? MAT_BATCH_HOLO_FRAME
+    : batch.assetKey === "heatsinkTunnelFrame" ? MAT_BATCH_TUNNEL : MAT_BATCH_FOUNDRY_IRON;
   const transforms: AuraTransformSpec[] = batch.anchors.map((anchor) => {
     const u = Math.max(0.01, anchor.maxDim / batch.baseMaxDim);
     return {

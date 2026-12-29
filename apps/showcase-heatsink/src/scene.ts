@@ -399,6 +399,9 @@ export function circuitSkyDome(look: CircuitLook): AuraNodeBuilder<AuraSceneNode
 /** Texture repeats across one road tile (22.4 x 13.1 m): about 5.6 m of asphalt per repeat. */
 export const ROAD_TEXTURE_REPEAT: readonly [number, number] = [4, 2.4];
 
+/** Brightness of the two trackside LED panels: they pass close by, between dark gaps. */
+export const LED_PANEL_GLOW = 0.3;
+
 /** Share of the wet deck's highlight that is drawn: the low key light ahead makes one large bright sheen on it. */
 export const ROAD_SPECULAR = 0.45;
 
@@ -733,7 +736,7 @@ export function buildThermalDriftScene(options: SceneOptions) {
           scanlines: 0.36,
           pixelPitch: 6.0,
           glitch: 0.16,
-          emissiveIntensity: 0.8,
+          emissiveIntensity: LED_PANEL_GLOW,
           accentColor: "#ff7a24",
           seed: 511
         }),
@@ -750,7 +753,7 @@ export function buildThermalDriftScene(options: SceneOptions) {
           scanlines: 0.36,
           pixelPitch: 6.0,
           glitch: 0.16,
-          emissiveIntensity: 0.8,
+          emissiveIntensity: LED_PANEL_GLOW,
           accentColor: "#38d9ff",
           seed: 523
         }),
