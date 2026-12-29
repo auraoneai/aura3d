@@ -2788,7 +2788,7 @@
       },
       "source": {
         "path": "apps/showcase-pips-big-leap/src/main.ts",
-        "sha256": "b0b758547c4c4d2394a689bfb7b3f8537ca09b89b055997bccb9a3e1684aa8f4"
+        "sha256": "dcb5ba2cec5ae1a805aefe0d60d4167534181f51f7648f475836f4c48f28af5c"
       },
       "sourceDependencies": [
         {
@@ -2821,7 +2821,7 @@
         },
         {
           "path": "apps/showcase-pips-big-leap/src/game/world.ts",
-          "sha256": "04701e875a7cec9b04a05d491aa68c72c4ed1364bae2455343d67768f0abf40b"
+          "sha256": "98647002558b8ecdfe2d59a5d9f12370bd6c1149a245cf841e20e8b69fe4f22c"
         },
         {
           "path": "apps/showcase-pips-big-leap/src/game/diorama.ts",
@@ -3423,7 +3423,7 @@
       },
       "source": {
         "path": "apps/showcase-iron-crown/src/main.ts",
-        "sha256": "0c037010f522fcab1f688ff186aaef72cf6e6aaae0237ff17bbbaf45e00f8782"
+        "sha256": "430e9efbcecc12f7afaf9c8490b4630519a4f3d5a1265dded19b8aaa1e2ab075"
       },
       "sourceDependencies": [
         {
@@ -3887,7 +3887,7 @@
       },
       "source": {
         "path": "examples/drift-and-deliver-port/main.ts",
-        "sha256": "948d589980cf85bf558b198e5a92da580943c3b05a5bb79cdc0bdfec483b857f"
+        "sha256": "61a7bdc518162588e89dfbddfba72841cffefc8b013c1f347d6a153bf6f595dd"
       },
       "sourceDependencies": [
         {
@@ -3988,7 +3988,7 @@
         },
         {
           "path": "examples/drift-and-deliver-port/main.ts",
-          "sha256": "948d589980cf85bf558b198e5a92da580943c3b05a5bb79cdc0bdfec483b857f"
+          "sha256": "61a7bdc518162588e89dfbddfba72841cffefc8b013c1f347d6a153bf6f595dd"
         },
         {
           "path": "examples/drift-and-deliver-port/chase.ts",
@@ -6584,7 +6584,7 @@
       },
       "source": {
         "path": "apps/showcase-shape-shift-sprint/src/main.ts",
-        "sha256": "fa4ec5480b98dff6f16a0c5f107319b67337cd0b932a78c7b63b99aa3d53915f"
+        "sha256": "34c4fda519f9f567e6d5ba707b6896ce198b4e77a6a19f26f4b274740b18ec65"
       },
       "sourceDependencies": [
         {
@@ -6593,7 +6593,7 @@
         },
         {
           "path": "apps/showcase-shape-shift-sprint/src/world.ts",
-          "sha256": "3249782a16afe59f76dbe624e6628e8db67f62506d41076f807b0d0fdc73017f"
+          "sha256": "fba0e5ea1ab7b170a362ba377c7850df3a095e5a863dc61416cf7bc49ff21ac5"
         },
         {
           "path": "apps/showcase-shape-shift-sprint/src/look.ts",
