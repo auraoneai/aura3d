@@ -27,7 +27,7 @@ export const WET_PAVING = "#bebfc1";
 const WET_KERB = "#e6e6e6";
 /** Width of the light kerb lip `paintRoadTile` paints, metres. */
 const KERB_LIP = 0.28;
-export const WET_PAINT: LanePaint = { white: "#a0a2a6", yellow: "#bd922f" };
+export const WET_PAINT: LanePaint = { white: "#8f9195", yellow: "#a98329" };
 
 const grey = (v: number): string => {
   const b = Math.round(Math.max(0, Math.min(1, v)) * 255);

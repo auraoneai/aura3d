@@ -36,6 +36,8 @@ export const FADE = {
   holdSeconds: 0.35,
   /** The last metres of the sightline at the courier are ignored (a prop beside the car is not "in front" of it). */
   nearCarMetres: 1.2,
+  /** A prop also fades within this many metres of the camera, level: a dark pole at the lens flashes as it sweeps by (WCAG 2.3.1). */
+  nearEyeMetres: 2.5,
   /** Ghost opacities per stage. */
   opacities: [0.5, 0.2] as const,
   /** Under-the-road parking spot for hidden instances. */
@@ -157,6 +159,10 @@ export function createOccluderFader(layers: readonly FadeLayer[]): OccluderFader
           const vols = layer.volumes[i]!;
           let hit = false;
           for (const v of vols) {
+            if (Math.hypot(v.x - eye[0], v.z - eye[2]) < v.r + FADE.nearEyeMetres && eye[1] >= v.yMin && eye[1] <= v.yMax) {
+              hit = true;
+              break;
+            }
             // coarse box reject first: the exact test runs only near the sightline
             if (v.x + v.r < minX || v.x - v.r > maxX || v.z + v.r < minZ || v.z - v.r > maxZ) continue;
             for (const t of targets) {

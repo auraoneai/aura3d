@@ -488,22 +488,27 @@ export interface PropSkip {
   readonly tree?: (x: number, z: number) => boolean;
   /** leave the people out (drawn as instanced models instead) */
   readonly pedestrians?: boolean;
+  /** leave every lamp and signal post out (drawn by `buildPosts` instead) */
+  readonly posts?: boolean;
 }
 
-export function buildProps(f: Furniture, skip: PropSkip = {}): MeshData {
-  const m = createMesh();
+/** `placed` is told each post's place and its first vertex. */
+function pushPosts(m: MeshData, f: Furniture, skip: PropSkip, placed?: (x: number, z: number, from: number) => void): void {
   const metal = hexRgb("#3a3d44");
   const lampHead = hexRgb("#f4efe0");
   const housing = hexRgb("#1c1d22");
   for (const p of f.lamps) {
     if (skip.lamp?.(p.x, p.z)) continue;
+    const from = m.positions.length / 3;
     box(m, p.x, 0, p.z, 0.08, 5.6, 0.08, { side: metal, top: metal });
     const [ox, oz] = [Math.sin(p.yaw) * 0.7, Math.cos(p.yaw) * 0.7];
     orientedBox(m, p.x + ox, 5.5, p.z + oz, p.yaw, 0.05, 0.1, 0.75, metal, metal);
     orientedBox(m, p.x + Math.sin(p.yaw) * 1.35, 5.44, p.z + Math.cos(p.yaw) * 1.35, p.yaw, 0.17, 0.12, 0.35, lampHead, lampHead);
+    placed?.(p.x, p.z, from);
   }
   for (const p of f.signals) {
     if (skip.signal?.(p.x, p.z)) continue;
+    const from = m.positions.length / 3;
     box(m, p.x, 0, p.z, 0.07, 4.2, 0.07, { side: metal, top: metal });
     orientedBox(m, p.x + Math.sin(p.yaw) * 0.9, 4.0, p.z + Math.cos(p.yaw) * 0.9, p.yaw, 0.05, 0.1, 0.9, metal, metal);
     const hx = p.x + Math.sin(p.yaw) * 1.7;
@@ -512,7 +517,24 @@ export function buildProps(f: Furniture, skip: PropSkip = {}): MeshData {
     const state = ((Math.round(p.seed) % 3) + 3) % 3;
     const lamp = SIGNAL_LAMP[state] as Rgb;
     orientedBox(m, p.x + Math.sin(p.yaw) * 1.86, 3.2 + (state === 0 ? 0.7 : state === 1 ? 0.4 : 0.1), p.z + Math.cos(p.yaw) * 1.86, p.yaw, 0.1, 0.2, 0.03, lamp, lamp);
+    placed?.(p.x, p.z, from);
   }
+}
+
+/**
+ * The low-poly lamp and signal posts away from the start, one mesh and one draw. The UVs hold the post's place (x, z), so its
+ * shader (look.ts `postMaterial`) can thin a post towards its own axis as it comes close to the camera.
+ */
+export function buildPosts(f: Furniture, skip: PropSkip = {}): MeshData {
+  const m = createMesh();
+  pushPosts(m, f, skip, (x, z, from) => { for (let i = from; i < m.positions.length / 3; i++) { m.uvs[i * 2] = x; m.uvs[i * 2 + 1] = z; } });
+  return m;
+}
+
+/** Street furniture as one static mesh, see `PropSkip`. */
+export function buildProps(f: Furniture, skip: PropSkip = {}): MeshData {
+  const m = createMesh();
+  if (!skip.posts) pushPosts(m, f, skip);
   const trunk = hexRgb("#7a5a3c");
   const pushRound = (x: number, z: number, h: number, seed: number): void => {
     prism(m, x, 0, z, 0.17, h * 0.62, 6, trunk, trunk);

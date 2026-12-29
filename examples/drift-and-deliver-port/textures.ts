@@ -376,6 +376,9 @@ export function paintFacade(kind: FacadeKind, albedo: Ctx2D, emissive: Ctx2D, px
   return { cells: CELLS * CELLS, lit, total: CELLS * CELLS };
 }
 
+/** Share of a shopfront that is its average colour, and that average (albedo and glow). */
+export const SHOP_CALM = { share: 0.4, tone: "#b8ad96", glow: "#1b1208" } as const;
+
 /** Shopfront strip: 4 cells wide (256 px each): stone base, dark glass with a warm glow in some bays, frames and a sign band. */
 export function paintShopfront(albedo: Ctx2D, emissive: Ctx2D, w: number, h: number, seed = 3): void {
   const r = rng(0x5b09 + seed);
@@ -419,6 +422,15 @@ export function paintShopfront(albedo: Ctx2D, emissive: Ctx2D, w: number, h: num
     albedo.fillStyle = shade(hue, 0.55);
     albedo.fillRect(x + cw * 0.06, h * 0.32, cw * 0.88, h * 0.025);
   }
+  // Flash safety: in a turn a whole row of bays sweeps past, so everything comes closer to the band's average tone
+  albedo.globalAlpha = SHOP_CALM.share;
+  albedo.fillStyle = SHOP_CALM.tone;
+  albedo.fillRect(0, 0, w, h);
+  albedo.globalAlpha = 1;
+  emissive.globalAlpha = SHOP_CALM.share;
+  emissive.fillStyle = SHOP_CALM.glow;
+  emissive.fillRect(0, 0, w, h);
+  emissive.globalAlpha = 1;
 }
 
 /** The palette strip: one 16 px block per slot. */

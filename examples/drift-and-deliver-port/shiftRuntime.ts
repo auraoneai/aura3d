@@ -14,7 +14,7 @@ import { effects, geometry, instances, lights, material, type AuraApp } from "@a
 import { createFlipbookAtlas } from "@aura3d/engine/game";
 import { dualEnergyFieldSpec } from "../../apps/showcase-port-shared/dual-shaders";
 import { createDaylight, followHeading, lookFrame, turnKey, type Daylight } from "./daylight";
-import { facadeMaterial, festoonMaterial, type LookRig } from "./look";
+import { POSTS_ID, facadeMaterial, festoonMaterial, type LookRig } from "./look";
 import { festoonIntensity } from "./festoons";
 import { phaseAt, phaseIdAt, todSeconds, type PhaseId, type PhaseRow } from "./phases";
 import { CITY_RAIN_COUNT, COURIER_TEAL, FX_KINDS, SMOKE_RATE, DRIZZLE, SPEED_LINES, SkidMarks, cityRainSpec, deliveryKind, drizzleAt, drizzleSpawn, fxScale, registerCourierFx, skidSpec, speedLineSpawn } from "./fx";
@@ -165,6 +165,7 @@ export function createShiftRuntime(app: AuraApp, look: LookRig, lamps: readonly 
     setPostEffect: (name, patch) => app.post?.setEffect(name, patch),
     setEnvironmentIntensity: (v) => app.lighting?.setEnvironmentIntensity(v),
     setWindows: (v) => {
+      node(POSTS_ID)?.setUniform?.("u_winGlow", v);
       for (const f of look.facadeNodes) {
         const h = node(f.id);
         if (h?.setUniform) h.setUniform("u_winGlow", v);

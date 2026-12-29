@@ -12,7 +12,7 @@ import { planProps, propNodes, type PropPlan } from "./props";
 import { buildIdolTrafficFleet, idolPedestrianNodes } from "./idol";
 import { MESHY_ASSETS } from "../../apps/showcase-drift-and-deliver-port/src/meshy-assets";
 import type { TrafficWheelRig } from "./wheels";
-import { GROUND_HALF, SIDEWALK_MID, WALLS, blockDecals, buildCity, buildFurniture, buildProps, facadeKey, farCity, roadPlane, type Furniture, type RoofInfo } from "./city";
+import { GROUND_HALF, SIDEWALK_MID, WALLS, blockDecals, buildCity, buildFurniture, buildPosts, buildProps, facadeKey, farCity, roadPlane, type Furniture, type RoofInfo } from "./city";
 import { daySkyOptions, farCitySpec, shiftFarSpec, shiftSkySpec } from "./sky";
 import { HDRI_URL, ORIGINAL, environmentRotationFor, lightDir, type LookMode, type PhaseRow } from "./phases";
 import { KEY_DISTANCE, lookFrame } from "./daylight";
@@ -349,10 +349,10 @@ export const festoonMaterial = (strength: number) => material.emissive({ color: 
 /**
  * Near-wall calm of the facades (flash safety): within `near` metres `share` of the wall is its own average colour, none
  * from `far`. `desaturate` takes part of the colour out of that average. This lowers the contrast the
- * speed streaks (speedStreaks.ts) have to deal with; it is not safe without them. It reaches to 70 m because in a turn the
- * windows of the next block sweep past as well.
+ * speed streaks (speedStreaks.ts) have to deal with; it is not safe without them. It reaches to 110 m because in a turn the
+ * windows of the next block sweep past as well, and at a junction those of the blocks across it.
  */
-export const FACADE_CALM = { near: 16, far: 70, share: 0.6, desaturate: 0.3 } as const;
+export const FACADE_CALM = { near: 20, far: 110, share: 0.68, desaturate: 0.3 } as const;
 const calmConstants = (wgsl: boolean): string => Object.entries(FACADE_CALM)
   .map(([k, v]) => `const ${wgsl ? `FACADE_CALM_${k.toUpperCase()}: f32` : `float FACADE_CALM_${k.toUpperCase()}`} = ${v.toFixed(3)};`).join("\n");
 
@@ -564,6 +564,97 @@ export function facadeMaterial(tex: Textures, key: string, windows: number) {
   });
 }
 
+/**
+ * Flash safety (WCAG 2.3.1): when the chase camera swings past a lamp or signal post, the dark pole crossed the bright street
+ * in front of the lens. By its distance from the camera a post is whole from `full` metres on and shrinks to its own axis at
+ * `gone`. The courier drives about 8 m ahead of the camera, so the posts beside and before it are whole.
+ */
+export const POST_THIN = { gone: 4.5, full: 8 } as const;
+/** Share of a post's width left at `metres` from the camera, measured level. The shaders below do the same. */
+export const postWidth = (metres: number): number => { const t = Math.min(1, Math.max(0, (metres - POST_THIN.gone) / (POST_THIN.full - POST_THIN.gone))); return t * t * (3 - 2 * t); };
+const POST_RANGE = `${POST_THIN.gone.toFixed(1)}, ${POST_THIN.full.toFixed(1)}`;
+
+const GC_POST_VERTEX_GLSL = /* glsl */ `
+in vec3 tone;
+out vec3 vTone;
+out vec3 vWorld;
+out vec3 vNormal;
+void main() {
+  vec3 p = position;
+  p.xz = mix(uv, p.xz, smoothstep(${POST_RANGE}, distance(uv, cameraPosition.xz)));
+  vec4 w = modelMatrix * vec4(p, 1.0);
+  vTone = tone;
+  vWorld = w.xyz;
+  vNormal = normal;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+
+const GC_POST_FRAGMENT_GLSL = /* glsl */ `
+#include <a3d_ssr>
+in vec3 vTone;
+in vec3 vWorld;
+in vec3 vNormal;
+out vec4 outColor;
+void main() {
+  vec3 N = normalize(vNormal);
+  // the light of the facades (GC_FACADE_FRAGMENT_GLSL)
+  float dayLit = mix(0.95, 0.38, clamp((u_winGlow - 0.15) / 1.25, 0.0, 1.0));
+  float ndl = max(dot(N, normalize(vec3(0.42, 0.66, 0.62))), 0.0);
+  vec3 light = mix(vec3(0.22, 0.24, 0.28), vec3(0.44, 0.52, 0.64), 0.5 + 0.5 * N.y) * dayLit + vec3(0.76, 0.74, 0.70) * ndl * dayLit + vec3(0.06, 0.08, 0.11);
+  a3dWriteSsrMaterial(N, vWorld, 0.82);
+  outColor = vec4(vTone * light, 1.0);
+}`;
+
+const GC_POST_VERTEX_WGSL = wgslStage([WGSL_CLIP], /* wgsl */ `
+struct GcPostVarying {
+  @builtin(position) position: vec4<f32>,
+  @location(0) tone: vec3<f32>,
+  @location(1) world: vec3<f32>,
+  @location(2) normal: vec3<f32>,
+};
+@vertex fn vs_main(@location(0) a_position: vec3<f32>, @location(1) a_normal: vec3<f32>, @location(2) a_uv: vec2<f32>, @location(3) tone: vec3<f32>) -> GcPostVarying {
+  var out: GcPostVarying;
+  let level = mix(a_uv, a_position.xz, vec2<f32>(smoothstep(${POST_RANGE}, distance(a_uv, aura.u_cameraPosition.xz))));
+  let w = aura.u_modelMatrix * vec4<f32>(level.x, a_position.y, level.y, 1.0);
+  out.tone = tone;
+  out.world = w.xyz;
+  out.normal = a_normal;
+  out.position = a3dRasterPosition(aura.u_projectionMatrix * aura.u_viewMatrix * w);
+  return out;
+}`);
+
+const GC_POST_FRAGMENT_WGSL = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_COLOR, WGSL_ENVIRONMENT_FOG, "#include <a3d_ssr>"], /* wgsl */ `
+@fragment fn fs_main(
+  @builtin(position) fragCoord: vec4<f32>,
+  @location(0) vTone: vec3<f32>,
+  @location(1) vWorld: vec3<f32>,
+  @location(2) vNormal: vec3<f32>
+) -> @location(0) vec4<f32> {
+  let N = normalize(vNormal);
+  let dayLit = mix(0.95, 0.38, clamp((aura.u_winGlow - 0.15) / 1.25, 0.0, 1.0));
+  let ndl = max(dot(N, normalize(vec3<f32>(0.42, 0.66, 0.62))), 0.0);
+  let light = mix(vec3<f32>(0.22, 0.24, 0.28), vec3<f32>(0.44, 0.52, 0.64), vec3<f32>(0.5 + 0.5 * N.y)) * dayLit + vec3<f32>(0.76, 0.74, 0.70) * ndl * dayLit + vec3<f32>(0.06, 0.08, 0.11);
+  a3dWriteSsrMaterial(N, vWorld, 0.82);
+  return vec4<f32>(a3dApplyEnvironmentFog(vTone * light, vWorld, fragCoord.xy), 1.0);
+}`);
+
+/** Runtime id of the merged posts; the day cycle writes their light (`shiftRuntime.ts` `setWindows`). */
+export const POSTS_ID = "street-posts";
+/** Lit like the facades beside them, and thinned near the camera (`POST_THIN`). For the mesh of city.ts `buildPosts`. */
+export function postMaterial(windows: number) {
+  return material.custom({
+    glsl: { vertex: GC_POST_VERTEX_GLSL, fragment: GC_POST_FRAGMENT_GLSL },
+    wgsl: { vertex: GC_POST_VERTEX_WGSL, fragment: GC_POST_FRAGMENT_WGSL },
+    uniforms: { u_winGlow: { type: "f32", value: windows } },
+    fog: true
+  });
+}
+export function postGeometry(m: MeshData) {
+  const a = toArrays(m), tone = new Float32Array(a.positions.length);
+  for (let i = 0; i < tone.length / 3; i++) for (let k = 0; k < 3; k++) tone[i * 3 + k] = a.colors[i * 4 + k]!;
+  return geometry.define({ positions: a.positions, normals: a.normals, uvs: a.uvs, indices: a.indices, attributes: { tone: { itemSize: 3, data: tone } } });
+}
+
 export function buildLook(world: { blocks: readonly Block[]; buildings: readonly Building[]; traffic: readonly TrafficCar[]; pickups: readonly Pickup[] }, opts: LookOptions): LookRig {
   const high = opts.quality === "high";
   const shift = (opts.look ?? "shift") === "shift" && opts.row !== undefined;
@@ -582,7 +673,8 @@ export function buildLook(world: { blocks: readonly Block[]; buildings: readonly
   bakePaletteUVs(far, palette);
   const propPlan: PropPlan | null = opts.models ? planProps(furniture, world.blocks, world.buildings, opts.start, city.roofs) : null;
   const idol = Boolean(opts.models && opts.idol);
-  const props = buildProps(furniture, { ...propPlan?.skip, pedestrians: idol });
+  const props = buildProps(furniture, { ...propPlan?.skip, pedestrians: idol, posts: true });
+  const posts = buildPosts(furniture, propPlan?.skip);
   bakePaletteUVs(props, palette);
   const paletteCanvas = canvas(PALETTE_SLOTS * 16, 16);
   paintPalette(paletteCanvas.g, palette.hexes, PALETTE_SLOTS);
@@ -791,7 +883,10 @@ export function buildLook(world: { blocks: readonly Block[]; buildings: readonly
     if (deferTier1) deferredPeds.push(...peds);
     else for (const n of peds) b.add(n);
   }
-  b.add(geometry.custom(geo(props, "props"), { name: "props", material: material.pbr({ color: "#ffffff", roughness: 0.82, texture: asRef(paletteTex) }), castShadow: false, receiveShadow: true }));
+  // with the models on, every tree may be one of them: then the posts were all that was left in this mesh
+  if (props.indices.length) b.add(geometry.custom(geo(props, "props"), { name: "props", material: material.pbr({ color: "#ffffff", roughness: 0.82, texture: asRef(paletteTex) }), castShadow: false, receiveShadow: true }));
+
+  if (posts.indices.length) b.add(geometry.custom(postGeometry(posts), { name: POSTS_ID, material: postMaterial(row && shift ? row.windows : 0.6), castShadow: false, receiveShadow: false }).runtime({ id: POSTS_ID }));
 
   // ---- procedural multi-material props: near-field lamps, signals, trees, hydrants, shelters, shopfronts & landmarks ----
   // GC-L2: in the shift look the near-field lamps, signals, shelters and landmarks cast into the raking sun
@@ -866,7 +961,7 @@ export function buildLook(world: { blocks: readonly Block[]; buildings: readonly
     shift,
     tier1Batches,
     ...(deferredEnv ? { deferredEnv } : {}),
-    stats: { cityTriangles: city.stats.triangles, chunks: city.stats.chunks, awnings: city.stats.awnings, tallest: city.stats.tallest, lamps: furniture.lamps.length, trees: furniture.streetTrees.length + furniture.parkTrees.length, pedestrians: furniture.pedestrians.length, propTriangles: props.indices.length / 3 }
+    stats: { cityTriangles: city.stats.triangles, chunks: city.stats.chunks, awnings: city.stats.awnings, tallest: city.stats.tallest, lamps: furniture.lamps.length, trees: furniture.streetTrees.length + furniture.parkTrees.length, pedestrians: furniture.pedestrians.length, propTriangles: (props.indices.length + posts.indices.length) / 3 }
   };
 }
 

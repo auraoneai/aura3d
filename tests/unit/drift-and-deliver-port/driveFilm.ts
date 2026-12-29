@@ -6,8 +6,8 @@
 import { FilmScanner } from "../../../packages/aura3d-cli/src/film-qa/scanner";
 import { createAutopilot } from "../../../examples/drift-and-deliver-port/autopilot";
 import { setChaseFraming, snapChase, stepChase } from "../../../examples/drift-and-deliver-port/chase";
-import { buildCity, buildFurniture, furnitureSolids } from "../../../examples/drift-and-deliver-port/city";
-import { FACADE_CALM, SHIFT_WALLS } from "../../../examples/drift-and-deliver-port/look";
+import { buildCity, buildFurniture, buildPosts, buildProps, furnitureSolids } from "../../../examples/drift-and-deliver-port/city";
+import { FACADE_CALM, SHIFT_WALLS, postWidth } from "../../../examples/drift-and-deliver-port/look";
 import { paintRoadMarkings } from "../../../examples/drift-and-deliver-port/roadPaint";
 import { createShift, stepShift } from "../../../examples/drift-and-deliver-port/shift";
 import { createCar, stepCar, type Solid } from "../../../examples/drift-and-deliver-port/sim";
@@ -71,6 +71,8 @@ interface City {
   readonly cells: ReadonlyMap<string, readonly number[]>;
   readonly materials: readonly { readonly map: Mips | null; readonly glow: Mips | null; readonly mean: Rgb | null }[];
   readonly road: Mips;
+  /** The merged far street furniture (city.ts `buildProps`): lamp and signal posts, trees and palms, without people. */
+  readonly props: { readonly pos: Float32Array; readonly tint: Float32Array; readonly cells: ReadonlyMap<string, readonly number[]>; /** Place of the post a triangle belongs to, NaN for a tree. */ readonly at: Float32Array };
 }
 let built: City | undefined;
 export function city(): City {
@@ -117,7 +119,18 @@ export function city(): City {
   paintRoadMarkings(road.ctx, 1024);
   wetRoad(road.ctx as never, 1024);
   paintLaneMarkings(road.ctx, 1024, WET_PAINT);
-  return built = { pos, uv, tint, mat, normal, cells, materials, road: mips(road.data, 1024, 1024) };
+  const furniture = buildFurniture(blocks), meshes = [buildPosts(furniture), buildProps(furniture, { pedestrians: true, posts: true })], n = meshes.reduce((a, m) => a + m.indices.length / 3, 0);
+  const ppos = new Float32Array(n * 9), ptint = new Float32Array(n * 3), at = new Float32Array(n * 2).fill(Number.NaN), pcells = new Map<string, number[]>();
+  let i = -1;
+  for (const [kind, p] of meshes.entries()) for (let q = 0; q < p.indices.length; q += 3) {
+    i++;
+    if (kind === 0) { at[i * 2] = p.uvs[p.indices[q]! * 2]!; at[i * 2 + 1] = p.uvs[p.indices[q]! * 2 + 1]!; }
+    for (let k = 0; k < 3; k++) for (let a = 0; a < 3; a++) ppos[i * 9 + k * 3 + a] = p.positions[p.indices[q + k]! * 3 + a]!;
+    for (let a = 0; a < 3; a++) ptint[i * 3 + a] = p.colors[p.indices[q]! * 4 + a]!;
+    const cell = `${Math.round(ppos[i * 9]! / 60)},${Math.round(ppos[i * 9 + 2]! / 60)}`;
+    (pcells.get(cell) ?? pcells.set(cell, []).get(cell)!).push(i);
+  }
+  return built = { pos, uv, tint, mat, normal, cells, materials, road: mips(road.data, 1024, 1024), props: { pos: ppos, tint: ptint, cells: pcells, at } };
 }
 
 /* ------------------------------------------------------------------ one picture */
@@ -128,9 +141,11 @@ const lightOf = (nx: number, ny: number, nz: number): Rgb => {
   const ndl = Math.max(0, (nx * 0.42 + ny * 0.66 + nz * 0.62)), hemi = 0.5 + 0.5 * ny;
   return [0, 1, 2].map((k) => mix([0.22, 0.24, 0.28][k]!, [0.44, 0.52, 0.64][k]!, hemi) * DAY + [0.76, 0.74, 0.7][k]! * ndl * DAY + [0.06, 0.08, 0.11][k]!) as Rgb;
 };
-const zbuf = new Float32Array(RW * RH), tri = new Int32Array(RW * RH), us = new Float32Array(RW * RH), vs = new Float32Array(RW * RH);
+const thin = new Float32Array(9), zbuf = new Float32Array(RW * RH), tri = new Int32Array(RW * RH), us = new Float32Array(RW * RH), vs = new Float32Array(RW * RH);
 
-export function picture({ pose, car }: Shot, calm = true, road: Mips = city().road): Picture {
+/** Street furniture: left out, as the game draws it, or with posts that do not thin near the camera (as they were). */
+export type Props = "none" | "game" | "old";
+export function picture({ pose, car }: Shot, calm = true, road: Mips = city().road, props: Props = "game"): Picture {
   const c = city(), [ex, ey, ez] = pose.position, tan = Math.tan((pose.fov * Math.PI) / 360), wide = W / H;
   let fx = pose.target[0]! - ex, fy = pose.target[1]! - ey, fz = pose.target[2]! - ez;
   const fl = Math.hypot(fx, fy, fz); fx /= fl; fy /= fl; fz /= fl;
@@ -166,6 +181,13 @@ export function picture({ pose, car }: Shot, calm = true, road: Mips = city().ro
   for (let i = ci - 4; i <= ci + 4; i++) for (let j = cj - 4; j <= cj + 4; j++) {
     if ((i * 60 - ex) * fx + (j * 60 - ez) * fz < -45) continue;
     for (const t of c.cells.get(`${i},${j}`) ?? []) draw(c.pos, t * 9, c.uv, t * 6, t);
+    if (props !== "none") for (const t of c.props.cells.get(`${i},${j}`) ?? []) {
+      const x = c.props.at[t * 2]!, z = c.props.at[t * 2 + 1]!, share = Number.isNaN(x) || props === "old" ? 1 : postWidth(Math.hypot(x - ex, z - ez));
+      if (share === 1) { draw(c.props.pos, t * 9, null, 0, -10 - t); continue; }
+      if (share <= 0) continue;
+      for (let k = 0; k < 9; k++) thin[k] = k % 3 === 1 ? c.props.pos[t * 9 + k]! : mix(k % 3 ? z : x, c.props.pos[t * 9 + k]!, share);
+      draw(thin, 0, null, 0, -10 - t);
+    }
   }
   // the courier: a box of its size, both windings so no face is lost
   const sn = Math.sin(car.heading), cs = Math.cos(car.heading), corner = (k: number): Rgb => { const a = (k & 1 ? 1 : -1) * FOOT.halfW, b = (k & 4 ? 1 : -1) * FOOT.halfD; return [car.x + a * cs + b * sn, k & 2 ? 1.75 : 0.1, car.z - a * sn + b * cs]; };
@@ -180,6 +202,7 @@ export function picture({ pose, car }: Shot, calm = true, road: Mips = city().ro
     if (ground < z && ground < 400) { z = ground; id = -3; }
     if (id === -1) { out[0] = SKY[0]; out[1] = SKY[1]; out[2] = SKY[2]; }
     else if (id === -2) { out[0] = 0.12; out[1] = 0.42; out[2] = 0.38; courier[o] = 1; }
+    else if (id <= -10) { const t = -10 - id, L = lightOf(0, 0.3, 0); for (let k = 0; k < 3; k++) out[k] = c.props.tint[t * 3 + k]! * L[k]!; }
     else if (id === -3) {
       const wx = ex + dx * z, wz = ez + dz * z, L = lightOf(0, 1, 0);
       sample(road, (wx + 30) / TILE_M, (wz + 30) / TILE_M, (z * pixel * 1024) / TILE_M / Math.max(0.12, Math.sqrt(-dy)), s);
@@ -236,7 +259,7 @@ export type PassName = "none" | "streaks";
 export interface DriveResult { readonly violations: readonly string[]; /** Share of the fine detail left in turns, 1 for the untouched picture. */ readonly turning: number }
 
 /** Scans the drive bare and with the pass. `scale` stands in for the tone mapping: 0.6 brings the old white road paint to the 0.45 measured on the GPU. */
-export async function scanDrive(shots: readonly Shot[], o: { readonly mixShare?: number; readonly scale?: number; readonly bare?: boolean; readonly onFrame?: (before: Picture, after: Float32Array) => void } = {}): Promise<Record<PassName, DriveResult>> {
+export async function scanDrive(shots: readonly Shot[], o: { readonly mixShare?: number; readonly scale?: number; readonly bare?: boolean; readonly props?: Props; readonly onFrame?: (before: Picture, after: Float32Array) => void } = {}): Promise<Record<PassName, DriveResult>> {
   const values = createStreakUniforms(), scale = o.scale ?? 0.6, bytes = new Uint8Array(W * H * 3), scanners = { none: new FilmScanner(W, H, FPS), streaks: new FilmScanner(W, H, FPS) };
   const edges = (c: Float32Array): number => { let e = 0; for (let y = 0; y < H; y++) for (let x = 1; x < W; x++) { const i = (y * W + x) * 3; e += Math.abs(c[i + 1]! - c[i - 2]!); } return e; };
   const push = (name: PassName, c: Float32Array): void => { for (let i = 0; i < bytes.length; i++) bytes[i] = encode(c[i]! * scale); scanners[name].push(bytes); };
@@ -244,7 +267,7 @@ export async function scanDrive(shots: readonly Shot[], o: { readonly mixShare?:
   for (const [n, shot] of shots.entries()) {
     if (n % 60 === 0) await new Promise((next) => setImmediate(next)); // the test worker has to answer its runner
     writeStreakUniforms({ eye: shot.pose.position, look: shot.pose.target, fovDeg: shot.pose.fov, aspect: W / H, car: shot.car }, values);
-    const before = picture(shot), after = streak(before, values, o.mixShare);
+    const before = picture(shot, true, city().road, o.props ?? "game"), after = streak(before, values, o.mixShare);
     if (n > 0 && Math.abs(shot.car.heading - shots[n - 1]!.car.heading) * FPS > 0.6) { left += edges(after); all += edges(before.color); }
     if (o.bare) push("none", before.color);
     push("streaks", after);
