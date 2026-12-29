@@ -112,6 +112,8 @@ void main() {
   float luma = dot(average, vec3(0.2126, 0.7152, 0.0722));
   float shoulder = luma > 0.1 ? (0.1 + 0.15 * (1.0 - exp(-(luma - 0.1) / 0.15))) / luma : 1.0;
   average *= mix(1.0, shoulder, ground);
+  // where nearly every read lands on the roadster there is no road to average: keep the pixel, or the car leaves a halo
+  amount *= smoothstep(0.02, 0.3, total / ${RUSH_TAPS}.0);
   outColor = vec4(rushDisplay(mix(rushLinear(c.rgb), average, amount)), c.a);
 }
 `;
@@ -165,7 +167,8 @@ fn rushCar(uv: vec2<f32>) -> f32 {
   let luma = dot(average, vec3<f32>(0.2126, 0.7152, 0.0722));
   let shoulder = select(1.0, (0.1 + 0.15 * (1.0 - exp(-(luma - 0.1) / 0.15))) / max(luma, 0.0001), luma > 0.1);
   average = average * mix(1.0, shoulder, ground);
-  return vec4<f32>(rushDisplay(mix(rushLinear(c.rgb), average, amount)), c.a);
+  let road = smoothstep(0.02, 0.3, total / ${RUSH_TAPS}.0);
+  return vec4<f32>(rushDisplay(mix(rushLinear(c.rgb), average, amount * road)), c.a);
 }
 `;
 

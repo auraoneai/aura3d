@@ -16,7 +16,12 @@
  * remapped to zero-to-one unless the device sets `a3dZeroToOneProjection`).
  */
 
+import { WALL_CALM, WALL_GREY, WALL_KEEP } from "./shaders";
+
 const MARKER = "/* @aura3d-bindings */";
+/** Twin of the near-wall fade in shaders.ts. */
+const wallCalmWgsl = `(1.0 - smoothstep(${WALL_CALM[0].toFixed(1)}, ${WALL_CALM[1].toFixed(1)}, length(aura.u_cameraPosition - vWorld)))`;
+const CALM = (1 - WALL_KEEP).toFixed(2);
 
 const CLIP = /* wgsl */ `
 override a3dZeroToOneProjection: bool = false;
@@ -578,24 +583,26 @@ export const TERRAIN_FRAGMENT_WGSL = stage([SSR, MATH, SHADOW, ATMOS, DETAIL, HE
   let layerCoord = vWorld.y * 0.30 + warp * 2.2 + blotch * 0.85;
   let within = fract(layerCoord);
   let strata = 0.5 + 0.5 * sin(layerCoord * 6.2831853);
-  let bands = smoothstep(0.22, 0.78, strata);
-  let seamMask = smoothstep(0.0, 0.09, within) * (1.0 - smoothstep(0.91, 1.0, within));
+  let calm = ${CALM} * ${wallCalmWgsl};
+  let bands = mix(smoothstep(0.22, 0.78, strata), 0.5, calm);
+  let seamMask = mix(smoothstep(0.0, 0.09, within) * (1.0 - smoothstep(0.91, 1.0, within)), 0.9, calm);
 
   let cliffProj = select(vec2<f32>(vWorld.x, vWorld.y * 1.15), vec2<f32>(vWorld.z, vWorld.y * 1.15), abs(N.x) > abs(N.z));
   let cliffWarp = vec2<f32>(rhNoise(cliffProj * 0.09), rhNoise(cliffProj * 0.09 + vec2<f32>(7.3))) - vec2<f32>(0.5);
   let hexMacro = rhHexCliff(cliffProj * 0.16 + cliffWarp * 0.55);
   let hexMicro = rhHexCliff(cliffProj * 0.48 + vec2<f32>(3.1, -5.4) + cliffWarp * 0.35);
-  let hexCrevice = mix(1.0, hexMacro.y * (0.72 + 0.28 * hexMicro.y), fade * 0.82);
+  let hexCrevice = mix(mix(1.0, hexMacro.y * (0.72 + 0.28 * hexMicro.y), fade * 0.82), 0.8, calm);
   let cliffSteep = 1.0 - smoothstep(0.48, 0.82, N.y);
   let rockBump = vec3<f32>(hexMacro.z * 0.22 + hexMicro.z * 0.14, (hexMicro.x - 0.5) * 0.18, hexMacro.z * 0.16);
-  N = normalize(N + rockBump * fade * cliffSteep);
+  N = normalize(N + rockBump * fade * cliffSteep * (1.0 - 0.7 * calm));
 
-  var rock = mix(aura.u_rockA, aura.u_rockB, clamp(bands * 0.54 + hexMacro.x * 0.26 + blotch * 0.28 - 0.04, 0.0, 1.0));
+  var rock = mix(aura.u_rockA, aura.u_rockB, clamp(bands * 0.54 + mix(hexMacro.x, 0.5, calm) * 0.26 + blotch * 0.28 - 0.04, 0.0, 1.0));
   rock = rock * mix(0.64, 1.0, mix(1.0, seamMask, fade * 0.78));
   rock = rock * mix(0.70, 1.08, hexCrevice) * (0.90 + 0.20 * hexMicro.x * fade);
   let fine = rhNoise(vec2<f32>((vWorld.x + vWorld.z) * 0.38, vWorld.y * 2.1));
   let fine2 = rhNoise(vec2<f32>((vWorld.x - vWorld.z) * 0.75, vWorld.y * 4.2));
   rock = rock * (1.0 + ((fine - 0.5) * 0.14 + (fine2 - 0.5) * 0.08) * fade);
+  rock = mix(rock, vec3<f32>(dot(rock, vec3<f32>(0.2126, 0.7152, 0.0722))), vec3<f32>(calm * ${WALL_GREY.toFixed(2)}));
   let flatness = smoothstep(0.55, 0.88, N.y);
   let high = smoothstep(3.0, 9.0, vWorld.y);
   let turf = aura.u_grass * (0.78 + 0.44 * blotch);
@@ -631,17 +638,19 @@ export const STRATA_FRAGMENT_WGSL = stage([MATH, SHADOW, ATMOS, HEX_CLIFF], /* w
   let f = (vWorld.y / max(aura.u_strataScale, 0.5)) + warp * 0.85;
   let layer = floor(f);
   let within = f - layer;
-  let jitter = rhHash(vec2<f32>(layer * 3.17, 11.3)) - 0.5;
+  let keep = 1.0 - ${CALM} * ${wallCalmWgsl};
+  let jitter = (rhHash(vec2<f32>(layer * 3.17, 11.3)) - 0.5) * keep;
   let cliffProj = select(vec2<f32>(vWorld.x, vWorld.y * 1.1), vec2<f32>(vWorld.z, vWorld.y * 1.1), abs(N.x) > abs(N.z));
   let hexMacro = rhHexCliff(cliffProj * 0.18 + vec2<f32>(warp * 0.4, layer * 0.23));
   let hexMicro = rhHexCliff(cliffProj * 0.52 + vec2<f32>(5.1, -2.7));
   let cliffSteep = 1.0 - smoothstep(0.52, 0.86, N.y);
   N = normalize(N + vec3<f32>(hexMacro.z * 0.22, (hexMicro.x - 0.5) * 0.14, hexMicro.z * 0.16) * fade * cliffSteep);
-  let toneMix = clamp(0.46 + 0.42 * sin(layer * 1.9 + warp) + jitter * 0.28 + (hexMacro.x - 0.5) * 0.26, 0.0, 1.0);
+  let toneMix = clamp(0.46 + (0.42 * sin(layer * 1.9 + warp) + (hexMacro.x - 0.5) * 0.26) * keep + jitter * 0.28, 0.0, 1.0);
   var albedo = mix(aura.u_rockA, aura.u_rockB, toneMix);
+  albedo = mix(albedo, vec3<f32>(dot(albedo, vec3<f32>(0.2126, 0.7152, 0.0722))), vec3<f32>((1.0 - keep) * ${WALL_GREY.toFixed(2)}));
   albedo = albedo * (1.0 + jitter * 0.24) * mix(1.0, 0.72 + 0.34 * hexMacro.y * (0.75 + 0.25 * hexMicro.y), fade * 0.85);
   let seam = smoothstep(0.0, 0.08, within) * (1.0 - smoothstep(0.92, 1.0, within));
-  albedo = albedo * mix(1.0, 0.55 + 0.45 * seam, aura.u_strataSeam * fade);
+  albedo = albedo * mix(1.0, 0.55 + 0.45 * seam, aura.u_strataSeam * fade * keep);
   let grain = rhNoise(vec2<f32>((vWorld.x + vWorld.z) * 0.55, vWorld.y * 2.6)) - 0.5;
   albedo = albedo * (1.0 + grain * 0.18 * fade);
   let capMix = smoothstep(0.62, 0.9, N.y);

@@ -500,6 +500,18 @@ vec3 rhHexCliff(vec2 p) {
 }
 `;
 
+/**
+ * Flash safety (WCAG 2.3.1): in the canyon both walls fill the sides of the screen, and their light and dark (and saturated
+ * red) rock bands swept over every spot 5 to 7 times a second. Walls lose most of their band contrast and some saturation
+ * up to `WALL_CALM[0]` metres from the camera and have all of it back at `WALL_CALM[1]`.
+ */
+export const WALL_CALM = [60, 180] as const;
+/** Share of the band contrast left on a near wall. */
+export const WALL_KEEP = 0.15;
+export const WALL_GREY = 0.35;
+const wallCalmGlsl = `(1.0 - smoothstep(${WALL_CALM[0].toFixed(1)}, ${WALL_CALM[1].toFixed(1)}, length(cameraPosition - vWorld)))`;
+const CALM = (1 - WALL_KEEP).toFixed(2);
+
 export const TERRAIN_FRAGMENT = /* glsl */ `
 #include <a3d_ssr>
 in vec3 vNormal;
@@ -526,26 +538,28 @@ void main() {
   float layerCoord = vWorld.y * 0.30 + warp * 2.2 + blotch * 0.85;
   float within = fract(layerCoord);
   float strata = 0.5 + 0.5 * sin(layerCoord * 6.2831853);
-  float bands = smoothstep(0.22, 0.78, strata);
-  float seamMask = smoothstep(0.0, 0.09, within) * (1.0 - smoothstep(0.91, 1.0, within));
+  float calm = ${CALM} * ${wallCalmGlsl};
+  float bands = mix(smoothstep(0.22, 0.78, strata), 0.5, calm);
+  float seamMask = mix(smoothstep(0.0, 0.09, within) * (1.0 - smoothstep(0.91, 1.0, within)), 0.9, calm);
 
   // Crisp 2-scale hexagonal rock-cleavage noise projected on steep cliff faces (zero grid repetition)
   vec2 cliffProj = abs(N.x) > abs(N.z) ? vec2(vWorld.z, vWorld.y * 1.15) : vec2(vWorld.x, vWorld.y * 1.15);
   vec2 cliffWarp = vec2(rhNoise(cliffProj * 0.09), rhNoise(cliffProj * 0.09 + 7.3)) - 0.5;
   vec3 hexMacro = rhHexCliff(cliffProj * 0.16 + cliffWarp * 0.55);
   vec3 hexMicro = rhHexCliff(cliffProj * 0.48 + vec2(3.1, -5.4) + cliffWarp * 0.35);
-  float hexCrevice = mix(1.0, hexMacro.y * (0.72 + 0.28 * hexMicro.y), fade * 0.82);
+  float hexCrevice = mix(mix(1.0, hexMacro.y * (0.72 + 0.28 * hexMicro.y), fade * 0.82), 0.8, calm);
   float cliffSteep = 1.0 - smoothstep(0.48, 0.82, N.y);
   // Crisp faceted rock normal perturbation on steep coastal cliffs
   vec3 rockBump = vec3(hexMacro.z * 0.22 + hexMicro.z * 0.14, (hexMicro.x - 0.5) * 0.18, hexMacro.z * 0.16);
-  N = normalize(N + rockBump * fade * cliffSteep);
+  N = normalize(N + rockBump * fade * cliffSteep * (1.0 - 0.7 * calm));
 
-  vec3 rock = mix(rockA, rockB, clamp(bands * 0.54 + hexMacro.x * 0.26 + blotch * 0.28 - 0.04, 0.0, 1.0));
+  vec3 rock = mix(rockA, rockB, clamp(bands * 0.54 + mix(hexMacro.x, 0.5, calm) * 0.26 + blotch * 0.28 - 0.04, 0.0, 1.0));
   rock *= mix(0.64, 1.0, mix(1.0, seamMask, fade * 0.78));
   rock *= mix(0.70, 1.08, hexCrevice) * (0.90 + 0.20 * hexMicro.x * fade);
   float fine = rhNoise(vec2((vWorld.x + vWorld.z) * 0.38, vWorld.y * 2.1));
   float fine2 = rhNoise(vec2((vWorld.x - vWorld.z) * 0.75, vWorld.y * 4.2));
   rock *= 1.0 + ((fine - 0.5) * 0.14 + (fine2 - 0.5) * 0.08) * fade;
+  rock = mix(rock, vec3(dot(rock, vec3(0.2126, 0.7152, 0.0722))), calm * ${WALL_GREY.toFixed(2)});
   float flat_ = smoothstep(0.55, 0.88, N.y);
   float high = smoothstep(3.0, 9.0, vWorld.y);
   vec3 turf = grass * (0.78 + 0.44 * blotch);
@@ -594,11 +608,14 @@ void main() {
   vec3 hexMicro = rhHexCliff(cliffProj * 0.52 + vec2(5.1, -2.7));
   float cliffSteep = 1.0 - smoothstep(0.52, 0.86, N.y);
   N = normalize(N + vec3(hexMacro.z * 0.22, (hexMicro.x - 0.5) * 0.14, hexMicro.z * 0.16) * fade * cliffSteep);
-  float toneMix = clamp(0.46 + 0.42 * sin(layer * 1.9 + warp) + jitter * 0.28 + (hexMacro.x - 0.5) * 0.26, 0.0, 1.0);
+  float keep = 1.0 - ${CALM} * ${wallCalmGlsl};
+  jitter *= keep;
+  float toneMix = clamp(0.46 + (0.42 * sin(layer * 1.9 + warp) + (hexMacro.x - 0.5) * 0.26) * keep + jitter * 0.28, 0.0, 1.0);
   vec3 albedo = mix(rockA, rockB, toneMix);
+  albedo = mix(albedo, vec3(dot(albedo, vec3(0.2126, 0.7152, 0.0722))), (1.0 - keep) * ${WALL_GREY.toFixed(2)});
   albedo *= (1.0 + jitter * 0.24) * mix(1.0, 0.72 + 0.34 * hexMacro.y * (0.75 + 0.25 * hexMicro.y), fade * 0.85);
   float seam = smoothstep(0.0, 0.08, within) * (1.0 - smoothstep(0.92, 1.0, within));
-  albedo *= mix(1.0, 0.55 + 0.45 * seam, strataSeam * fade);
+  albedo *= mix(1.0, 0.55 + 0.45 * seam, strataSeam * fade * keep);
   float grain = rhNoise(vec2((vWorld.x + vWorld.z) * 0.55, vWorld.y * 2.6)) - 0.5;
   albedo *= 1.0 + grain * 0.18 * fade;
   float capMix = smoothstep(0.62, 0.9, N.y);
