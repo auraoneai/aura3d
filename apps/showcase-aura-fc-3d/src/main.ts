@@ -29,6 +29,8 @@ import { buildFcScene, resolveWorld, applyVenue, tickWorld, impulseGoalClothNet,
 import { HYBRID_LAYERS, ORIGINAL_LOOKS, fcLookMode, usesOriginalBase } from "./game/look";
 import { mountFcTouch } from "./game/touch";
 import { fireFcVfx, registerFcVfxPack, type FcVfxEvent } from "./game/vfx";
+import { TurfScars } from "./game/turfScars";
+import { pageGroundFxTier } from "../../../examples/shared/ground-fx";
 import { fcQaCrops } from "./game/qaCrops";
 import { halfPitchWarmPose, warmStadiumMotion, type WarmHalf } from "./game/stadiumWarm";
 import { fitCameraToAspect, stadiumWarmPose, broadcastPose, originalBroadcastPose, hybridBroadcastPose, introRailPose, replayPose, fullTimeOrbitPose, INTRO_RAIL_S } from "./game/camera";
@@ -192,9 +194,24 @@ function boot(): void {
   // FC47-V1: the venue's runtime VFX pack (registerPreset), re-registered on every venue rebuild
   const vfxOpts = { reducedMotion, reducedFlash };
   registerFcVfxPack((app as any).effects, bootVenue, vfxOpts);
+  // Scars, sods and spray on the pitch (game/turfScars.ts), rebuilt with every venue; not on the 4.6.2 look.
+  const turfScars = new TurfScars(app as any);
+  const mountTurfScars = (): void => {
+    try {
+      const tier = fcLookMode(sceneVenue) === "original" ? "off" : pageGroundFxTier((app as any).diagnostics?.()?.backend);
+      turfScars.mount(sceneVenue, tier, reducedMotion);
+    } catch (error) {
+      turfScars.dispose();
+      console.warn("[fc3d] turf scars unavailable", error);
+    }
+  };
   let vfxFired = 0;
   const packFx = (event: FcVfxEvent, at: readonly [number, number, number]): void => {
-    vfxFired += fireFcVfx((app as any).effects, event, at, sceneVenue, vfxOpts).length;
+    vfxFired += fireFcVfx((app as any).effects, event, at, sceneVenue, { ...vfxOpts, scars: turfScars.mounted }).length;
+    if (event === "shot" || event === "pass" || event === "kick") {
+      const { vx, vz, lastKickPower } = sim.state.ball;
+      turfScars.kick(at[0], at[2], vx, vz, event === "shot" ? Math.max(0.6, lastKickPower ?? 0) : (lastKickPower ?? 0) * 0.6);
+    }
   };
   const canvas = app.canvas;
 
@@ -272,6 +289,7 @@ function boot(): void {
       }
       applyPostAccessibility(app, reducedMotion);
       registerFcVfxPack((app as any).effects, venue, vfxOpts);
+      mountTurfScars();
       world = resolveWorld(app);
       scoreReel = bindScoreboardText(app);
       gpuBanner = bindFcGpuBanner(app);
@@ -849,6 +867,7 @@ function boot(): void {
       const events: SimEvent[] = [];
       if (sim.state.phase !== lastSimPhase && (sim.state.phase === "kickoff" || sim.state.phase === "shootout" || sim.state.phase === "idle")) {
         presenter.reset();
+        if (sim.state.half === 1 && sim.state.clock === 0) turfScars.repair();
       }
       lastSimPhase = sim.state.phase;
       // the match holds while the venue transition card covers a rebuilding venue (no kickoff played under it)
@@ -926,6 +945,11 @@ function boot(): void {
           for (const h of Object.values(rig)) (h as any)?.setVisible?.(true);
           // team rings stay on for every athlete — poseAthlete scales/pulses them
         }
+      }
+
+      if (turfScars.mounted && !s.paused && !frozen) {
+        for (const p of s.players as PlayerState[]) turfScars.player(p);
+        turfScars.update(dt);
       }
 
       /* ---- ball: one admitted GLB at regulation size ---- */
@@ -1288,6 +1312,7 @@ function boot(): void {
       if (idolBodiesEnabled()) await preloadIdolDrivers();
       // Warm the whole venue first, then settle the actual opening shot before handing control to the player.
       warmingStadium = true;
+      mountTurfScars();
       try {
         frameStadium();
         app.cutCamera?.();

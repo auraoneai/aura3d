@@ -17,6 +17,8 @@ export type FcVfxKind = (typeof FC_VFX_KINDS)[number];
 export interface FcVfxOptions {
   readonly reducedMotion?: boolean;
   readonly reducedFlash?: boolean;
+  /** The pitch draws its own divots and sods (game/turfScars.ts): leave the flat scuff decal out. */
+  readonly scars?: boolean;
 }
 
 /** Pyro colours per venue (flame core, spark tail): the venue's own accent, never the lime game accent. */
@@ -155,7 +157,7 @@ export function fcVfxForEvent(event: FcVfxEvent, at: readonly [number, number, n
 
 /** Fire the bursts for an event on `app.effects` (best effort). Returns what was fired, for the QA evidence. */
 export function fireFcVfx(effects: FcEffectsLike | undefined, event: FcVfxEvent, at: readonly [number, number, number], venue: VenueId, opts: FcVfxOptions = {}): FcVfxBurst[] {
-  const bursts = fcVfxForEvent(event, at, venue, opts);
+  const bursts = fcVfxForEvent(event, at, venue, opts).filter((b) => opts.scars !== true || b.kind !== "fc-turf-divot");
   for (const b of bursts) {
     try { effects?.burst?.(b.kind, b.position, { ...(b.normal ? { normal: b.normal } : {}), camera: false }); } catch { /* stub */ }
   }
