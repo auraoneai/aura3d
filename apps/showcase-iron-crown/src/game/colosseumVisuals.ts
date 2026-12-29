@@ -22,6 +22,7 @@ import {
 } from "@aura3d/engine";
 import { WGSL_CLIP, WGSL_MATH, WGSL_NOISE, wgslStage } from "../../../showcase-port-shared/wgsl-twins";
 import type { IronStage } from "./stages";
+import { OXBLOOD } from "./flashSafety";
 
 export const BRAZIER_BOUNCE_ID = "ic-brazier-floor-bounce";
 export const PARRY_SHOCKWAVE_ID = "ic-parry-shockwave";
@@ -286,7 +287,7 @@ void main() {
   float goldMask = clamp(borderX * 0.92 + innerTrim * 0.85 + crestBand * 0.88, 0.0, 1.0);
   float weave = 0.92 + 0.08 * sin(vBannerUv.x * 72.0) * sin(vBannerUv.y * 120.0);
 
-  vec3 crimson = vec3(0.42, 0.028, 0.036) * weave;
+  vec3 crimson = vec3(${OXBLOOD.banner.join(", ")}) * weave;
   // Old gold: bright trim beside the black hall flashed with every camera shake (WCAG 2.3.1).
   vec3 gold = vec3(0.2, 0.138, 0.042) * weave;
   vec3 albedo = mix(crimson, gold, goldMask);
@@ -295,7 +296,7 @@ void main() {
   float flk = 0.82 + 0.18 * sin(uTime * 8.1 + bannerPhase);
   float lowerWarmth = (1.0 - smoothstep(0.0, 0.68, vBannerUv.y)) * flk;
   vec3 lit = albedo * (0.28 + 0.88 * ndl)
-    + mix(vec3(0.62, 0.12, 0.10), vec3(0.3, 0.24, 0.11), goldMask) * sheen * 0.34
+    + mix(vec3(${OXBLOOD.sheen.join(", ")}), vec3(0.3, 0.24, 0.11), goldMask) * sheen * 0.34
     + vec3(0.98, 0.56, 0.14) * lowerWarmth * (0.05 + 0.1 * sheen);
   outColor = vec4(max(lit, vec3(0.0)), 1.0);
 }`;
@@ -356,14 +357,14 @@ const BANNER_FRAGMENT_WGSL = wgslStage([WGSL_MATH], /* wgsl */ `
   let goldMask = clamp(borderX * 0.92 + innerTrim * 0.85 + crestBand * 0.88, 0.0, 1.0);
   let weave = 0.92 + 0.08 * sin(vBannerUv.x * 72.0) * sin(vBannerUv.y * 120.0);
 
-  let crimson = vec3<f32>(0.42, 0.028, 0.036) * weave;
+  let crimson = vec3<f32>(${OXBLOOD.banner.join(", ")}) * weave;
   let gold = vec3<f32>(0.2, 0.138, 0.042) * weave;
   let albedo = mix(crimson, gold, goldMask);
 
   let flk = 0.82 + 0.18 * sin(aura.u_time * 8.1 + aura.u_bannerPhase);
   let lowerWarmth = (1.0 - smoothstep(0.0, 0.68, vBannerUv.y)) * flk;
   let lit = albedo * (0.28 + 0.88 * ndl)
-    + mix(vec3<f32>(0.62, 0.12, 0.10), vec3<f32>(0.3, 0.24, 0.11), goldMask) * sheen * 0.34
+    + mix(vec3<f32>(${OXBLOOD.sheen.join(", ")}), vec3<f32>(0.3, 0.24, 0.11), goldMask) * sheen * 0.34
     + vec3<f32>(0.98, 0.56, 0.14) * lowerWarmth * (0.05 + 0.1 * sheen);
   return vec4<f32>(max(lit, vec3<f32>(0.0)), 1.0);
 }`);

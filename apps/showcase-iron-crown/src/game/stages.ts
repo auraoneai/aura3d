@@ -43,6 +43,7 @@ import { idolCranePiece, idolHvacPiece, idolRadarPiece, idolSetPiece, idolSetPie
 import { stageLook } from "./look";
 import { venueBackdrop } from "./backdrop";
 import { floorDetailFields } from "./surfaces";
+import { OXBLOOD } from "./flashSafety";
 import { CROWD_IDS } from "./ambientMotion";
 import { buildOriginalFloorDeck } from "./originalLook";
 
@@ -552,8 +553,8 @@ function buildThronePlinth(): readonly AuraSceneNode[] {
     envMapIntensity: 0.85
   });
   const velvet = material.velvet({
-    color: "#520a14",
-    sheenColor: "#9c2234",
+    color: OXBLOOD.velvet,
+    sheenColor: OXBLOOD.velvetSheen,
     fuzzRoughness: 0.44,
     subsurface: 0.16,
     sheenWeight: 0.85,

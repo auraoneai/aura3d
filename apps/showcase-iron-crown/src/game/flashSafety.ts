@@ -22,6 +22,13 @@ export class GlowPacer {
   reset(): void { this.last = Number.NEGATIVE_INFINITY; }
 }
 
+/**
+ * Red cloth of the Crown (linear for the banner shader, hex for the rest): oxblood, not signal red. The grade's contrast takes green
+ * and blue of any dim red to zero, so a clean crimson is fully saturated on screen, and a saturated red that shifts with every
+ * camera shake is the strictest flash there is (WCAG 2.3.1). These stay under the red step at the light the hall gives them.
+ */
+export const OXBLOOD = { banner: [0.13, 0.056, 0.052], sheen: [0.2, 0.1, 0.085], flag: "#5f3f3c", velvet: "#3a1d1b", velvetSheen: "#5e3c39" } as const;
+
 /** Linear luminance an inlay emits, and the most it reflects. */
 export const INLAY = { glow: 0.05, albedo: 0.05 } as const;
 const INLAY_NODE = /-(?:gold-trim-(?:combat|courses)|inlay-(?:combat-edge|courses)|stage-ring(?:-inner)?|stage-medallion-hub|stage-star|ring-lip-glow|approach-rails(?:-orig)?)$/;

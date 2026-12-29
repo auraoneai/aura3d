@@ -39,7 +39,7 @@ import { backRimPose, FOLLOW_SPOT_ID, followSpotPose, NEUTRAL_BLOOM_TINT, RIM_ID
 import { ORIGINAL_LOOKS, ORIGINAL_VIGNETTE, type VenueLookMode } from "./originalLook";
 import { groundDressing, markDeckPracticals, refinedLook, refinedLookOverrides, type RefinedVenueLook } from "./refinedLook";
 import type { IronStage } from "./stages";
-import { calmInlays } from "./flashSafety";
+import { calmInlays, OXBLOOD } from "./flashSafety";
 
 export type Vec3 = readonly [number, number, number];
 
@@ -109,8 +109,8 @@ function getFlipbooks() {
 
 const BRAZIER_FLAME_POINTS: Readonly<Partial<Record<IronStage["id"], readonly { readonly pos: Vec3; readonly scale: number; readonly color: AuraColor }[]>>> = {
   "crown-arena": [
-    { pos: [-3.45, 2.16, -1.65], scale: 1.32, color: "#ff6014" },
-    { pos: [3.45, 2.16, -1.65], scale: 1.32, color: "#ff6014" }
+    { pos: [-3.45, 2.16, -1.65], scale: 1.32, color: "#ff9a3c" },
+    { pos: [3.45, 2.16, -1.65], scale: 1.32, color: "#ff9a3c" }
   ],
   "bangkok-dock": [
     { pos: [-3.05, 1.96, -1.4], scale: 0.86, color: "#ff9234" },
@@ -204,7 +204,7 @@ export function arenaBannerClothNodes(stage: IronStage, reducedMotion: boolean):
       segmentsX: 8,
       segmentsY: 10,
       wind,
-      color: stage.palette.aura,
+      color: stage.id === "crown-arena" ? OXBLOOD.flag : stage.palette.aura,
       position: spot.pos
     });
     banners.push({ id: spot.id, cloth });

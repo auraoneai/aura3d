@@ -2,7 +2,9 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { AuraSceneNode } from "@aura3d/engine";
 import { arenaDriftingEmbersNodes, arenaSpectatorCrowdNodes, arenaStrikeShockwaveNodes, BOUNCE_INTENSITY, crimsonArenaBannerNodes, stepArenaDriftingEmbers, stepArenaSpectatorCrowd, STRIKE_RING, STRIKE_SHOCKWAVE_IDS, triggerArenaStrikeShockwave } from "../../../apps/showcase-iron-crown/src/game/colosseumVisuals";
-import { calmInlays, GLOW_GAP_SECONDS, GlowPacer, INLAY, linearLuminance } from "../../../apps/showcase-iron-crown/src/game/flashSafety";
+import { calmInlays, GLOW_GAP_SECONDS, GlowPacer, INLAY, linearLuminance, OXBLOOD } from "../../../apps/showcase-iron-crown/src/game/flashSafety";
+import { arenaBannerClothNodes } from "../../../apps/showcase-iron-crown/src/game/arena";
+import { acesFilmicToneMapping } from "../../../packages/rendering/src/post/ToneOperators";
 import { IRON_CROWN_FEEL } from "../../../apps/showcase-iron-crown/src/game/feelTuning";
 import { REFINED_LOOKS } from "../../../apps/showcase-iron-crown/src/game/refinedLook";
 import { COLONNADE_TINT, STAGES } from "../../../apps/showcase-iron-crown/src/game/stages";
@@ -82,6 +84,26 @@ describe("flash safety", () => {
       expect(0.2126 * r! + 0.7152 * g! + 0.0722 * b!).toBeLessThan(0.16);
     }
     expect(linearLuminance(COLONNADE_TINT)).toBeLessThan(0.35);
+  });
+
+  it("keeps the Crown's red cloth under the saturated-red step after the grade", () => {
+    const grade = REFINED_LOOKS["crown-arena"]!.overrides.grade as { contrast: number; saturation: number };
+    const encode = (v: number) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055), decode = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    const clamp = (v: number) => Math.min(1, Math.max(0, v));
+    /** The scanner's red value, (R - G - B) x 320, of a cloth colour under `light`; 20 is one red step. */
+    const red = (linear: readonly number[], light: number) => {
+      const shown = acesFilmicToneMapping(linear.map((v) => v * light) as unknown as readonly [number, number, number], 1).map((v) => clamp(encode(v) * grade.contrast + 0.5 - 0.5 * grade.contrast));
+      const luma = 0.2126 * shown[0]! + 0.7152 * shown[1]! + 0.0722 * shown[2]!;
+      const [r, g, b] = shown.map((v) => decode(clamp(luma + (v - luma) * grade.saturation)));
+      return (r! - g! - b!) * 320;
+    };
+    const linear = (hex: string) => [1, 3, 5].map((i) => decode(parseInt(hex.slice(i, i + 2), 16) / 255));
+    // The banner was recorded at about 0.6 of its albedo; the old crimson gave more than 100 there.
+    expect(red([0.42, 0.028, 0.036], 0.6)).toBeGreaterThan(100);
+    for (const cloth of [OXBLOOD.banner, linear(OXBLOOD.flag), linear(OXBLOOD.velvet)]) for (let light = 0.05; light <= 0.7; light += 0.05) expect(red(cloth, light)).toBeLessThan(16);
+    const { custom } = (crimsonArenaBannerNodes("crown-arena", false)[0] as unknown as { material: { custom: { glsl: { fragment: string }; wgsl: { fragment: string } } } }).material;
+    for (const source of [custom.glsl.fragment, custom.wgsl.fragment]) expect(source).toContain(`(${OXBLOOD.banner.join(", ")}) * weave`);
+    expect(JSON.stringify(arenaBannerClothNodes(STAGES.find(({ id }) => id === "crown-arena")!, false))).toContain(OXBLOOD.flag);
   });
 
   it("keeps the K.O. ring for the K.O.", () => {
