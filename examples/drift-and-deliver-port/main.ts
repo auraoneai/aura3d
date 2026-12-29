@@ -754,7 +754,7 @@ function render(dt: number, alpha = 1): void {
     }
     placeSpray(dt, shown, live);
     const aspect = canvas.clientWidth > 0 && canvas.clientHeight > 0 ? canvas.clientWidth / canvas.clientHeight : 16 / 9;
-    speedStreaks?.update({ eye: posedEye, look: posedLook, fovDeg: posedFov, aspect, car: { x: shown.car.x, z: shown.car.z, heading: shown.car.heading, speed: game.phase === "playing" || game.phase === "paused" ? shown.car.speed : 0 } });
+    speedStreaks?.update({ dt, eye: posedEye, look: posedLook, fovDeg: posedFov, aspect, car: { x: shown.car.x, z: shown.car.z, heading: shown.car.heading, speed: game.phase === "playing" || game.phase === "paused" ? shown.car.speed : 0 } });
     // Engine clock follows frame time: the Idol walkers' walk / idle clips run on the engine's pose mixer, which advances by
     // the step dt (`step(0)` froze them in their bind T-pose). QA / captures that render with dt 0 still draw a fixed frame.
     app.step(Math.max(0, Math.min(0.1, dt)));

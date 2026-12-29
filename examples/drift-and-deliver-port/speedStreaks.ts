@@ -42,8 +42,38 @@ export const STREAKS = {
   rim: 1.12
 } as const;
 
+/**
+ * Turns on an upright screen (flash safety). A phone sees about 31 degrees across, a third of a wide screen, so in a turn whole
+ * buildings, the sky and, where a wall pushes the camera in, the courier itself cross the picture 4 or more times a second. No
+ * streak along the road helps against that. While the view turns, light and dark come `share` of the way (in stops) to
+ * `light`, hue kept, and let go `hold` seconds after. Wide screens get none of this.
+ */
+export const TURN_CALM = { share: 0.5, light: 0.18, floor: 0.01, from: 0.15, full: 0.5, attack: 0.08, hold: 1.2 } as const;
+/** Factor on a scene luminance at a calm of `amount` (0 to `TURN_CALM.share`). The shaders below do the same. */
+export const turnCalmGain = (light: number, amount: number): number => (TURN_CALM.light / Math.max(light, TURN_CALM.floor)) ** amount;
+
+/** Follows how fast the view turns. One per camera. */
+export class TurnCalm {
+  private yaw = Number.NaN;
+  private level = 0;
+  /** Calm for the frame about to be drawn; `dt` in seconds since the last one. */
+  step(eye: Vec3, look: Vec3, aspect: number, dt: number): number {
+    const yaw = Math.atan2(look[0] - eye[0], look[2] - eye[2]), turned = Math.abs(Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)));
+    this.yaw = yaw;
+    if (aspect >= 1) return this.level = 0;
+    if (!(dt > 0)) return this.level * TURN_CALM.share;
+    // half a radian in one frame is a cut, not a turn
+    const t = turned < 0.5 ? Math.min(1, Math.max(0, (turned / dt - TURN_CALM.from) / (TURN_CALM.full - TURN_CALM.from))) : 0, want = t * t * (3 - 2 * t);
+    this.level += (want - this.level) * (1 - Math.exp(-dt / (want > this.level ? TURN_CALM.attack : TURN_CALM.hold)));
+    if (this.level < 0.002) this.level = 0;
+    return this.level * TURN_CALM.share;
+  }
+}
+
 export type Vec3 = readonly [number, number, number];
 export interface StreakView {
+  /** Seconds since the last frame; without it the turn calm stands still. */
+  readonly dt?: number;
   readonly eye: Vec3;
   readonly look: Vec3;
   readonly fovDeg: number;
@@ -63,7 +93,7 @@ export interface StreakUniforms {
   readonly u_travel: [number, number, number, number];
   /** Centre and half axes of the sharp zone round the courier, tangent units. */
   readonly u_hero: [number, number, number, number];
-  /** tan(fov / 2) and the frame aspect. */
+  /** tan(fov / 2), the frame aspect, and the turn calm (`TurnCalm`, always 0 on a wide screen). */
   readonly u_lens: [number, number, number, number];
 }
 
@@ -125,6 +155,7 @@ uniform vec4 u_travel;
 uniform vec4 u_hero;
 uniform vec4 u_lens;
 float heroGap(vec2 p) { vec2 d = (p - u_hero.xy) / u_hero.zw; return sqrt(length(d * d)); }
+vec3 calmed(vec3 c, float calm) { return c * pow(${TURN_CALM.light} / max(dot(c, vec3(0.2126, 0.7152, 0.0722)), ${TURN_CALM.floor}), calm); }
 void main() {
   vec4 c = texture(u_color, v_uv);
   vec2 lens = vec2(u_lens.x * u_lens.y, u_lens.x);
@@ -132,7 +163,8 @@ void main() {
   // where this point of the picture moves when the car drives on: away from the vanishing point, or sideways in a side view
   vec2 along = p * u_travel.z - u_travel.xy;
   float amount = u_travel.w * smoothstep(${STREAKS.inner}, ${STREAKS.outer}, length(along) / (2.0 * u_lens.x)) * smoothstep(${STREAKS.sharp}, ${STREAKS.rim}, heroGap(p));
-  if (amount <= 0.002) { outColor = c; return; }
+  float calm = u_lens.z;
+  if (amount <= 0.002) { outColor = calm > 0.0 ? vec4(calmed(c.rgb, calm), c.a) : c; return; }
   float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   vec4 sum = vec4(0.0);
   for (int i = 0; i < ${taps}; i++) {
@@ -144,7 +176,7 @@ void main() {
   float light = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
   float excess = max(0.0, rgb.r - ${STREAKS.redShare} * (rgb.r + rgb.g + rgb.b));
   rgb = mix(rgb, vec3(light), excess / (excess + ${RED_K} * light + 1e-5) * min(1.0, amount * 3.0));
-  outColor = vec4(rgb, c.a);
+  outColor = vec4(calm > 0.0 ? calmed(rgb, calm) : rgb, c.a);
 }`;
 
 /** Uniforms arrive packed after the engine's own first vector, in the order the pass declares them. */
@@ -153,6 +185,7 @@ const wgsl = (taps: number): string => /* wgsl */ `
 @group(0) @binding(1) var streakSampler: sampler;
 @group(0) @binding(2) var u_color: texture_2d<f32>;
 fn heroGap(p: vec2<f32>) -> f32 { let d = (p - streak[2].xy) / streak[2].zw; return sqrt(length(d * d)); }
+fn calmed(c: vec3<f32>, calm: f32) -> vec3<f32> { return c * pow(${TURN_CALM.light} / max(dot(c, vec3<f32>(0.2126, 0.7152, 0.0722)), ${TURN_CALM.floor}), calm); }
 @fragment fn fs_main(@builtin(position) at: vec4<f32>, @location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
   let c = textureSampleLevel(u_color, streakSampler, uv, 0.0);
   let travel = streak[1];
@@ -161,7 +194,11 @@ fn heroGap(p: vec2<f32>) -> f32 { let d = (p - streak[2].xy) / streak[2].zw; ret
   let p = vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0) * lens;
   let along = p * travel.z - travel.xy;
   let amount = travel.w * smoothstep(${STREAKS.inner}, ${STREAKS.outer}, length(along) / (2.0 * tanHalf)) * smoothstep(${STREAKS.sharp}, ${STREAKS.rim}, heroGap(p));
-  if (amount <= 0.002) { return c; }
+  let calm = streak[3].z;
+  if (amount <= 0.002) {
+    if (calm > 0.0) { return vec4<f32>(calmed(c.rgb, calm), c.a); }
+    return c;
+  }
   let grain = fract(52.9829189 * fract(dot(at.xy, vec2<f32>(0.06711056, 0.00583715))));
   var sum = vec4<f32>(0.0);
   for (var i = 0; i < ${taps}; i = i + 1) {
@@ -175,6 +212,7 @@ fn heroGap(p: vec2<f32>) -> f32 { let d = (p - streak[2].xy) / streak[2].zw; ret
   let light = dot(rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
   let excess = max(0.0, rgb.r - ${STREAKS.redShare} * (rgb.r + rgb.g + rgb.b));
   rgb = mix(rgb, vec3<f32>(light), excess / (excess + ${RED_K} * light + 1e-5) * min(1.0, amount * 3.0));
+  if (calm > 0.0) { rgb = calmed(rgb, calm); }
   return vec4<f32>(rgb, c.a);
 }`;
 
@@ -211,15 +249,16 @@ export function installSpeedStreaks(app: StreakHost, light: boolean): SpeedStrea
   // app.post first: on the app createAuraApp returns, app.setPassUniform exists but its values never reached the pass (measured)
   const set: SetPassUniform | undefined = app.post?.setPassUniform?.bind(app.post) ?? app.setPassUniform?.bind(app);
   let remove = add?.(speedStreakPass(light));
-  const values = createStreakUniforms();
+  const values = createStreakUniforms(), turn = new TurnCalm();
   let still = false;
   return {
     get active() { return remove !== undefined; },
     update(view) {
       if (!remove || !set) return;
       writeStreakUniforms(view, values);
+      values.u_lens[2] = turn.step(view.eye, view.look, view.aspect, view.dt ?? 0);
       // parked: one last write clears the streaks, then nothing until the car moves
-      const parked = values.u_travel[3] === 0;
+      const parked = values.u_travel[3] === 0 && values.u_lens[2] === 0;
       if (parked && still) return;
       still = parked;
       set(SPEED_STREAK_PASS, "u_travel", values.u_travel);

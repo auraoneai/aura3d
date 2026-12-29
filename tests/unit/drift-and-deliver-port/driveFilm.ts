@@ -3,6 +3,7 @@
  * own city mesh and painted textures, drawn by a small rasteriser, then the post pass with the uniforms the game would send.
  * Left out: traffic, people, leaves, spray, reflections and the engine's tone mapping. `MEASURED` stands in for that.
  */
+import { createCameraClearance } from "@aura3d/engine/game";
 import { FilmScanner } from "../../../packages/aura3d-cli/src/film-qa/scanner";
 import { createAutopilot } from "../../../examples/drift-and-deliver-port/autopilot";
 import { setChaseFraming, snapChase, stepChase } from "../../../examples/drift-and-deliver-port/chase";
@@ -11,7 +12,7 @@ import { FACADE_CALM, SHIFT_WALLS, facadeEven, postWidth } from "../../../exampl
 import { paintRoadMarkings } from "../../../examples/drift-and-deliver-port/roadPaint";
 import { createShift, stepShift } from "../../../examples/drift-and-deliver-port/shift";
 import { createCar, stepCar, type Solid } from "../../../examples/drift-and-deliver-port/sim";
-import { STREAKS, boxGap, createStreakUniforms, writeStreakUniforms } from "../../../examples/drift-and-deliver-port/speedStreaks";
+import { STREAKS, TurnCalm, boxGap, createStreakUniforms, turnCalmGain, writeStreakUniforms } from "../../../examples/drift-and-deliver-port/speedStreaks";
 import { TILE_M, paintLaneMarkings, paintFacade, paintRoadTile, paintShopfront, type FacadeKind, type LanePaint } from "../../../examples/drift-and-deliver-port/textures";
 import { WET_ASPHALT, WET_PAINT, wetRoad } from "../../../examples/drift-and-deliver-port/wet";
 import { lookFrame } from "../../../examples/drift-and-deliver-port/daylight";
@@ -20,14 +21,18 @@ import { PHASES } from "../../../examples/drift-and-deliver-port/phases";
 import { buildBlocks, buildBuildings, buildPickups, buildTraffic, buildingSolids, clearPickups, collectPickups, stepTraffic, trafficContact } from "../../../examples/drift-and-deliver-port/world";
 import { decode, encode, facadeAverage, luma, mix, raster, smooth, type Rgb } from "./facadeFilm";
 
-export const W = 128, H = 72;
+/** DRIVE_PORTRAIT=1, set before this module loads, films a 390 x 844 phone screen instead of 16:9. */
+const PORTRAIT = process.env.DRIVE_PORTRAIT === "1";
+export const W = PORTRAIT ? 66 : 128, H = PORTRAIT ? 143 : 72;
 /** Samples a pixel, each way (DRIVE_SAMPLES): distant windows are smaller than a pixel. */
 const SS = Number(process.env.DRIVE_SAMPLES ?? 2), RW = W * SS, RH = H * SS, FPS = 60, STEP = 1 / 60, FOOT = { halfW: 0.9954, halfD: 2.142 };
 export interface Shot { readonly t: number; readonly pose: { readonly position: Rgb; readonly target: Rgb; readonly fov: number }; readonly car: { readonly x: number; readonly z: number; readonly heading: number; readonly speed: number } }
 
 /** The drive: one shot per fixed step. */
 export function drive(seconds: number): readonly Shot[] {
-  const blocks = buildBlocks(), solids: Solid[] = [...buildingSolids(buildBuildings(blocks)), ...furnitureSolids(buildFurniture(blocks))];
+  const blocks = buildBlocks(), walls = buildBuildings(blocks), solids: Solid[] = [...buildingSolids(walls), ...furnitureSolids(buildFurniture(blocks))];
+  // main.ts pushes the eye in at a wall, which makes the courier fill a phone screen; the wide film has always gone without
+  const clearance = PORTRAIT ? createCameraClearance() : null, blocked = (x: number, y: number, z: number): boolean => y < 0.3 || walls.some((b) => y < b.height + 0.3 && Math.abs(x - b.x) < b.hw + 0.65 && Math.abs(z - b.z) < b.hd + 0.65);
   const pickups = buildPickups(), traffic = buildTraffic(), car = createCar(), shift = createShift(180), pilot = createAutopilot(), shots: Shot[] = [];
   clearPickups(pickups, solids, 1.5);
   const state = { collected: 0, score: 0, combo: 0, comboTimer: 0, boost: car.boost };
@@ -41,7 +46,7 @@ export function drive(seconds: number): readonly Shot[] {
     collectPickups(pickups, car, state);
     stepShift(shift, STEP, car, { combo: 0, collected: state.collected, total: pickups.length });
     stepChase(cam, view(), STEP);
-    shots.push({ t: i * STEP, pose: { position: [...cam.eye], target: [...cam.look], fov: cam.fov }, car: { x: car.x, z: car.z, heading: car.heading, speed: car.speed } });
+    shots.push({ t: i * STEP, pose: { position: clearance ? clearance.update(STEP, { focus: [car.x, 1.4, car.z], eye: cam.eye, blocked }) : [...cam.eye], target: [...cam.look], fov: cam.fov }, car: { x: car.x, z: car.z, heading: car.heading, speed: car.speed } });
   }
   setChaseFraming("original");
   return shots;
@@ -296,15 +301,17 @@ export type PassName = "none" | "streaks";
 export interface DriveResult { /** Largest share of a window that flashes too often; the limit is 0.25. */ readonly area: number; readonly violations: readonly string[]; /** Share of the fine detail left in turns, 1 for the untouched picture. */ readonly turning: number }
 
 /** Scans the drive bare and with the pass. `scale` stands in for the tone mapping. */
-export async function scanDrive(shots: readonly Shot[], o: { readonly mixShare?: number; readonly scale?: number; readonly bare?: boolean; readonly props?: Props; readonly road?: Mips; readonly onFrame?: (before: Picture, after: Float32Array) => void } = {}): Promise<Record<PassName, DriveResult>> {
+export async function scanDrive(shots: readonly Shot[], o: { readonly mixShare?: number; readonly scale?: number; readonly bare?: boolean; readonly props?: Props; readonly road?: Mips; /** false: without the calm in turns on an upright screen. */ readonly turnCalm?: boolean; readonly onFrame?: (before: Picture, after: Float32Array) => void } = {}): Promise<Record<PassName, DriveResult>> {
   const values = createStreakUniforms(), scale = o.scale ?? MEASURED, bytes = new Uint8Array(W * H * 3), scanners = { none: new FilmScanner(W, H, FPS), streaks: new FilmScanner(W, H, FPS) };
   const edges = (c: Float32Array): number => { let e = 0; for (let y = 0; y < H; y++) for (let x = 1; x < W; x++) { const i = (y * W + x) * 3; e += Math.abs(c[i + 1]! - c[i - 2]!); } return e; };
   const push = (name: PassName, c: Float32Array): void => { for (let i = 0; i < bytes.length; i++) bytes[i] = encode(c[i]! * scale); scanners[name].push(bytes); };
+  const turn = new TurnCalm();
   let left = 0, all = 0;
   for (const [n, shot] of shots.entries()) {
     if (n % 60 === 0) await new Promise((next) => setImmediate(next)); // the test worker has to answer its runner
     writeStreakUniforms({ eye: shot.pose.position, look: shot.pose.target, fovDeg: shot.pose.fov, aspect: W / H, car: shot.car }, values);
-    const before = picture(shot, true, o.road ?? city().road, o.props ?? "game"), after = streak(before, values, o.mixShare);
+    const before = picture(shot, true, o.road ?? city().road, o.props ?? "game"), after = streak(before, values, o.mixShare), calm = turn.step(shot.pose.position, shot.pose.target, W / H, 1 / FPS);
+    if (calm > 0 && o.turnCalm !== false) for (let i = 0; i < after.length; i += 3) { const gain = turnCalmGain(luma([after[i]!, after[i + 1]!, after[i + 2]!]), calm); for (let k = 0; k < 3; k++) after[i + k] = after[i + k]! * gain; }
     if (n > 0 && Math.abs(shot.car.heading - shots[n - 1]!.car.heading) * FPS > 0.6) { left += edges(after); all += edges(before.color); }
     if (o.bare) push("none", before.color);
     push("streaks", after);
