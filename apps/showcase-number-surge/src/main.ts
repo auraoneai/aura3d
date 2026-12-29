@@ -287,9 +287,7 @@ function render(live = false): void {
     const frameDt = lastRenderMs < 0 ? 0 : Math.min(0.1, Math.max(0, (nowMs - lastRenderMs) / 1000));
     lastRenderMs = nowMs;
     comfortTravel[2] = sim.o.phase === "playing" ? -sim.o.speed : 0;
-    comfort?.update(frameDt, canvas.clientWidth / Math.max(1, canvas.clientHeight), {
-      x: shown?.laneOffset ?? sim.o.laneOffset, y: 0.7, z: 0, halfWidth: 1.4, halfHeight: 1.3, halfDepth: 1.3
-    }, comfortTravel);
+    comfort?.update(frameDt, canvas.clientWidth / Math.max(1, canvas.clientHeight), runtime.sharp, comfortTravel);
     app.step(frameDt);
   } catch (error) {
     renderFailed = true;
@@ -422,7 +420,7 @@ async function boot(): Promise<void> {
   if (signal.aborted) return;
   loading.set(0.5);
   runtime = world.bind(app);
-  comfort = new MotionComfort(app);
+  comfort = new MotionComfort(app, { subjects: 2 });
   runtime.update(sim, canvas.clientWidth / Math.max(1, canvas.clientHeight));
   runtime.warm(true);
   loading.set(0.65);

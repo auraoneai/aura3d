@@ -574,11 +574,24 @@ const moteSpec = (): CustomSpec => ({
 /** Metres from the camera over which a gate fades: at full strength two bright panels covered and uncovered the lower half
  * of the screen at every row (WCAG 2.3.1). `floor` is what is left as the ball goes through, 9 m from the camera. */
 export const GATE_FADE = { from: 10, full: 20, floor: 0.18 } as const;
+/** Behind the ball plane the gate that was not chosen fades out over these metres from the camera instead of going out at once. */
+export const GATE_GONE = { from: 4.5, full: 7.5 } as const;
+const band = (a: number, b: number, v: number): number => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** Gate strength at view z `z`, for the parts drawn without the gate shaders (labels, caps, rings). */
 export const gateFade = (z: number): number => {
-  const t = Math.min(1, Math.max(0, (Math.hypot(LOOK.camera.back - z, LOOK.camera.height - 1.5) - GATE_FADE.from) / (GATE_FADE.full - GATE_FADE.from)));
-  return GATE_FADE.floor + (1 - GATE_FADE.floor) * t * t * (3 - 2 * t);
+  const d = Math.hypot(LOOK.camera.back - z, LOOK.camera.height - 1.5);
+  return (GATE_FADE.floor + (1 - GATE_FADE.floor) * band(GATE_FADE.from, GATE_FADE.full, d)) * band(GATE_GONE.from, GATE_GONE.full, d);
 };
+/** Digits of a gate number: a soft white, which kept more margin in the film check than pure white. */
+export const GATE_NUMBER_INK = "#d4dbe8";
+/**
+ * The number on a gate is what the player chooses by, so it never fades before the ball is through. Its white digits on a
+ * dark plate would flash if they grew with the gate (WCAG 2.3.1): nearer than `hold` metres from the camera it keeps the
+ * size it has on screen there. `gone`: metres behind the ball plane where the number not chosen has faded.
+ */
+export const GATE_NUMBER = { hold: 17, gone: 2.5 } as const;
+export const gateNumberScale = (z: number): number => Math.min(1, Math.hypot(LOOK.camera.back - z, LOOK.camera.height - 1.7) / GATE_NUMBER.hold);
+export const gateNumberAlpha = (z: number): number => 1 - band(0, GATE_NUMBER.gone, z);
 const GATE_FADE_GLSL = `mix(${GATE_FADE.floor.toFixed(2)}, 1.0, smoothstep(${GATE_FADE.from.toFixed(1)}, ${GATE_FADE.full.toFixed(1)}, length(vWorld - cameraPosition)))`;
 
 const FROSTED_GATE_FRAGMENT = /* glsl */ `
@@ -611,7 +624,8 @@ void main() {
   vec3 rimCol = mix(vTone, vec3(1.0), 0.28);
   vec3 col = core + rimCol * (fres * 1.45 + border * 1.65 + innerFrame * 0.85 + scanBand * 0.10 + grid * 0.12);
   col = nsFogMix(col, vWorld, nsDensity * 0.8);
-  float alpha = clamp(0.68 + fres * 0.28 + border * 0.32 + grid * 0.06, 0.62, 0.96) * ${GATE_FADE_GLSL};
+  float alpha = clamp(0.68 + fres * 0.28 + border * 0.32 + grid * 0.06, 0.62, 0.96) * ${GATE_FADE_GLSL}
+    * smoothstep(${GATE_GONE.from.toFixed(1)}, ${GATE_GONE.full.toFixed(1)}, length(vWorld - cameraPosition));
   outColor = vec4(col, alpha);
 }`;
 

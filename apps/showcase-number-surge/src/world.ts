@@ -78,6 +78,8 @@ import { BROADCAST_CRISP_LUT, LINEAR, LOOK, SKY_STOPS } from "./look";
 import type { Shown } from "./presentation";
 import { addRoadside } from "./roadside";
 import { BREAKS_NODE, SurgeBreaks, breaksNode } from "./breaks";
+import { sharpAreas } from "./sharpAreas";
+import type { ComfortSubject } from "../../../examples/shared/motion-comfort";
 import { detectSplashTier } from "../../../examples/shared/liquid-splash";
 import {
   addScenery,
@@ -89,7 +91,10 @@ import {
   sparksFlipbookSpec,
   stanchionSpec,
   dashSpec,
+  GATE_NUMBER_INK,
   gateFade,
+  gateNumberAlpha,
+  gateNumberScale,
   stripSpec,
   synthSkySpec
 } from "./scenery";
@@ -155,6 +160,10 @@ function applyIdolSlots(node: (id: string) => NodeHandle, prefix: string, scratc
  */
 /** Gate gantries keep only their outer stanchion (`highwayGateGantryFrameMeshData([-1])`); the +x gate is yawed by pi. */
 export const GATE_FRAME_SIDES: readonly (-1 | 1)[] = [-1];
+/** Metres behind the ball plane after which a gate that was not chosen has faded and is dropped (`GATE_GONE`). */
+const GATE_GONE_Z = 4.5;
+/** Height of a gate number's centre (`opLabelMesh`). */
+const OP_LABEL_Y = 1.7;
 export const gateFrameYaw = (gateX: number): number => (gateX > 0 ? Math.PI : 0);
 export const SHIELD_RADIUS = 0.96;
 /** Flank buzzsaws on the boss wall (`buildHazardBuzzsawSpec`, r 0.86, half depth 0.09). */
@@ -270,7 +279,7 @@ export function paintOpLabel(g: CanvasRenderingContext2D, text: string): void {
   const isMult = text.startsWith("×") || text.startsWith("x") || text.startsWith("*");
   const isNeg = text.startsWith("-") || text.startsWith("−") || text.startsWith("÷") || text.startsWith("/");
   const rimCol = isMult ? "#ffd84d" : isNeg ? "#ff4fd8" : "#3ef2ff";
-  const textCol = isMult ? "#fff3b8" : isNeg ? "#ffe0f6" : "#ffffff";
+  const textCol = isMult ? "#f2e3a6" : isNeg ? "#eccfe3" : GATE_NUMBER_INK;
   // Dark translucent obsidian plaque behind digits kills glare washout against the frosted gate
   if (typeof g.beginPath === "function" && typeof g.roundRect === "function") {
     g.save?.();
@@ -355,6 +364,8 @@ export interface WorldView {
 export interface WorldRuntime {
   update(sim: NumberSurgeSim, aspect: number, view?: WorldView): void;
   warm(on: boolean): void;
+  /** What the motion smear keeps sharp: the ball with the blocks of a fresh break, and the numbers of the next gates. */
+  readonly sharp: readonly ComfortSubject[];
   readonly nodeCount: number;
   readonly uploadedVertices: number;
 }
@@ -969,6 +980,7 @@ export function buildWorld(options: WorldOptions): World {
       const segmentJ = new Array<number>(CONFIG.SEGMENTS).fill(Number.NaN);
       let calm = false;
       const breaks = new SurgeBreaks(breaksTier, () => app.nodes.get?.(BREAKS_NODE), () => calm);
+      const sharp = sharpAreas();
       const hazardSawScratch = parkedTransforms(CONFIG.WALLS * 2);
       const bossGuardScratch = parkedTransforms(CONFIG.WALLS * 3);
       const goodCapScratch = parkedTransforms(CONFIG.GATES);
@@ -1091,7 +1103,8 @@ export function buildWorld(options: WorldOptions): World {
         }
 
         /* holographic gates + beveled chrome stanchions + dual-coded arch caps */
-        const liveGates = o.gates.filter((g) => g.active && !o.rows[g.row]?.resolved);
+        // The gate the ball went through breaks (breaks.ts); the other one stays and fades out behind the ball.
+        const liveGates = o.gates.filter((g, i) => g.active && (!o.rows[g.row]?.resolved || (breaks.chosenGate(g.row) !== i && g.z > -GATE_GONE_Z)));
         for (let i = 0; i < CONFIG.GATES; i += 1) {
           const gc = goodCapScratch[i]!;
           gc.position[0] = 0; gc.position[1] = -40; gc.position[2] = -60; gc.scale = 0.001;
@@ -1117,12 +1130,22 @@ export function buildWorld(options: WorldOptions): World {
             gateRunZ[slot] = runZ;
             const z = scrollFrameZ(runZ, roadAnchor);
             panels.place(slot, gate.x, 0, z, 0, 1, 1, 1);
-            frames.place(slot, gate.x, 0, z, gateFrameYaw(gate.x), 1, 1, 1);
+            if (gate.z > 0) frames.place(slot, gate.x, 0, z, gateFrameYaw(gate.x), 1, 1, 1);
             const bright: Rgb = negative ? LINEAR.gateBad : gate.kind === "mul2" ? [1.28, 0.86, 0.14] : LINEAR.gateGood;
             panels.setTone(slot, bright);
             frames.setTone(slot, bright);
           }
           const worldGateZ = -(gate.z + back);
+          const numberScale = gateNumberScale(worldGateZ);
+          node(`op-label-${slot}`)
+            .setVisible(true)
+            .setPosition(gate.x, OP_LABEL_Y * (1 - numberScale), worldGateZ)
+            .setScale(numberScale)
+            .setUniform?.("alpha", gateNumberAlpha(worldGateZ));
+          if (o.rows[gate.row]?.resolved) {
+            frames.collapse(slot);
+            continue;
+          }
           if (gate.kind === "mul2" && multRingIdx < MULT_GATE_RING_SLOTS) {
             const ringSpin = view.reducedMotion ? 0 : (time * 0.85 + multRingIdx) % (Math.PI * 2);
             node(`mult-gate-ring-${multRingIdx}`)
@@ -1153,7 +1176,6 @@ export function buildWorld(options: WorldOptions): World {
             paintOpLabel(opCanvases[slot]!.g, text);
             opTextures[slot]!.needsUpdate = true;
           }
-          node(`op-label-${slot}`).setVisible(true).setPosition(gate.x, 0, worldGateZ).setUniform?.("alpha", gateFade(worldGateZ));
         }
         for (let i = multRingIdx; i < MULT_GATE_RING_SLOTS; i += 1) {
           node(`mult-gate-ring-${i}`).setVisible(false);
@@ -1399,6 +1421,7 @@ export function buildWorld(options: WorldOptions): World {
 
         calm = view.reducedMotion === true;
         breaks.update(o, dtStep, travelled);
+        sharp.update(o, laneX, back, breaks.sinceBreak);
 
         /* particles + shards: per-frame movers in the player frame */
         for (let i = 0; i < CONFIG.PARTICLES; i++) {
@@ -1528,6 +1551,7 @@ export function buildWorld(options: WorldOptions): World {
       return {
         update,
         warm,
+        sharp: sharp.subjects,
         get nodeCount() {
           return handles.size;
         },

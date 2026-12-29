@@ -4,13 +4,20 @@ import { ChaseCamera, shownOf } from "../../../apps/showcase-number-surge/src/pr
 import { CONFIG, NumberSurgeSim } from "../../../apps/showcase-number-surge/src/sim";
 import { buildWorld } from "../../../apps/showcase-number-surge/src/world";
 import { LOOK } from "../../../apps/showcase-number-surge/src/look";
-import { gateFade } from "../../../apps/showcase-number-surge/src/scenery";
+import { gateFade, gateNumberAlpha, gateNumberScale } from "../../../apps/showcase-number-surge/src/scenery";
 import { BREAKS_NODE } from "../../../apps/showcase-number-surge/src/breaks";
 import { DIMS } from "../../../apps/showcase-number-surge/src/meshes";
 import { RoadDebris } from "../../../examples/shared/road-fx";
 import { GameFilm, type Paint } from "../shape-shift-sprint/roadGameFilm";
 
 const toned = (k: number, a = 1): Paint => ({ tone, up }) => { const s = k * (0.7 + 0.3 * up); return [tone[0] * s, tone[1] * s, tone[2] * s, a]; };
+/** A gate number as `paintOpLabel` draws it: light digits on a dark plate, all "8", the busiest digit. */
+const gateNumber: Paint = ({ x, y, z }) => {
+  const s = gateNumberScale(z), a = gateNumberAlpha(z), u = ((x - Math.sign(x) * 1.6) / DIMS.OP_LABEL_W / s) * 256, v = ((y - 1.7) / DIMS.OP_LABEL_H / s) * 160;
+  if (Math.abs(u) > 114 || Math.abs(v) > 62 || a <= 0) return null;
+  const g = Math.abs(u - Math.round(Math.max(-1, Math.min(1, u / 62))) * 62), h = Math.abs(v);
+  return g < 26 && h < 40 && (g > 12 || h < 7 || h > 26) ? [0.66, 0.7, 0.8, a] : [0.01, 0.008, 0.03, 0.82 * a];
+};
 /** Displayed colours sampled from GPU frames of build 233bd4067f. */
 export const SURGE_PAINTS: readonly (readonly [string, Paint])[] = [
   ["deck", () => [0.12, 0.13, 0.28, 1]],
@@ -18,6 +25,7 @@ export const SURGE_PAINTS: readonly (readonly [string, Paint])[] = [
   ["dashes", ({ localZ }) => (((localZ / 2) % 1 + 1) % 1 < 0.45 ? [0.3, 0.3, 0.5, 1] : null)],
   ["gate-panels", ({ tone, z }) => { const k = gateFade(z); return [0.2 + tone[0] * 0.35, 0.12 + tone[1] * 0.4, 0.25 + tone[2] * 0.3, 0.85 * k]; }],
   ["gate-frames", ({ tone, z }) => { const k = gateFade(z); return [tone[0] * 0.5 * k + 0.03, tone[1] * 0.5 * k + 0.03, tone[2] * 0.5 * k + 0.08, 1]; }],
+  ["op-label", gateNumber],
   ["walls", toned(0.3)],
   ["powerups", toned(0.6)],
   ["particles", toned(0.6)],
