@@ -60,6 +60,8 @@ import { createAmbientFx } from "./art/ambientFx";
 import { createVfxEventTracker } from "./art/vfxEvents";
 import { createCinePostDriver, type CinePostState } from "./art/cinePost";
 import { createShotDirector, type Shot } from "./art/shots";
+import { RoadRubble } from "./art/roadRubble";
+import { pageGroundFxTier } from "../shared/ground-fx";
 import { createThinning, finGrowth, flagGrowth, flowAmount, keepAmount, lanternGrowth, pickupGrowth, rushAmount } from "./art/flashSafety";
 import { BEND_PROBE, auraPulse, createRunnerAnimator, runnerLean, type MixerActorLike, type RunnerAnimator } from "./art/motion";
 import { labCameraOptions, readLabFlags } from "../shared/lab-flags";
@@ -920,6 +922,10 @@ export function buildWorld(options: WorldOptions = {}): World {
       /* photosensitive safety (art/flashSafety.ts): fewer gates and lanterns stand by the road while a surge lasts */
       const gateThinning = createThinning(VERGE_SPACING * GATE_EVERY);
       const lanternThinning = createThinning(58);
+      /* rubble along the kerbs, falling stones, dust and breaking barriers (art/roadRubble.ts), added before the warm-up */
+      const rubble = script ? new RoadRubble(app, samples) : null;
+      try { rubble?.mount(pageGroundFxTier((app.diagnostics?.() as { backend?: string } | undefined)?.backend), false); }
+      catch (error) { rubble?.dispose(); console.warn("serpentine-sky-run: road rubble unavailable", error); }
       const soulBuf = script ? new Float32Array(SOUL_COLUMN.count * 16) : null;
       const cloudBuf = script ? { data: new Float32Array(CLOUD_BILLOW_COUNT * 16), rgba: new Float32Array(CLOUD_BILLOW_COUNT * 4) } : null;
       const islandBufs = script && SPIRE_BANDS_SHOWN ? ISLAND_BANDS.map((b) => ({ band: b, data: new Float32Array(b.count * 16), rgba: new Float32Array(b.count * 4) })) : [];
@@ -1443,6 +1449,8 @@ export function buildWorld(options: WorldOptions = {}): World {
           }
         }
 
+        rubble?.update(S, dt);
+
         /* GU47 SSR-11: stage boards only while within BOARD_SHOW_AHEAD m ahead (and 20 m behind) */
         if (script) {
           const sOut = lookDistance(S.s, S.leg);
@@ -1794,7 +1802,7 @@ export function buildWorld(options: WorldOptions = {}): World {
         },
         resetCamera() { rig = null; prevS = null; introClock = 0; smoothedLean = 0; camClearance?.reset(); impactRig?.reset(); prevImpact.init = false; },
         setTitle(on: boolean) { title = on; },
-        setReducedMotion(on: boolean) { const changed = reducedMotion !== on; reducedMotion = on; if (changed && fx) { registerVfx(); rainKey = ""; } },
+        setReducedMotion(on: boolean) { const changed = reducedMotion !== on; reducedMotion = on; rubble?.setReducedMotion(on); if (changed && fx) { registerVfx(); rainKey = ""; } },
         get visibilityWrites() { return visibilityWrites; },
         setRunnerStyle(style: RunnerStyle) {
           const wrapHex = style.id === "verdant" ? 0xf5eedc : 0xf2eadc;
