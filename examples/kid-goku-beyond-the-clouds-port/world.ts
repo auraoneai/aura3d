@@ -889,10 +889,11 @@ function bindRuntime(app: AuraApp, ch: Chapter, fx: Fx, stats: WorldStats, culla
       else if (s.pole) { clip = "block"; rate = 0.35; }
       else if (s.jump > 0.12) { clip = "jump"; rate = 1.9; }
       else if (phase === "paused") { clip = animClip || "run"; rate = 0; }
-      // the 7 Hz hit blink is skipped under reduced motion (the hearts row still shows the hit)
+      // the hit blink runs at 2.5 Hz, under the three-flashes-a-second limit (WCAG 2.3.1), and is skipped under reduced
+      // motion (the hearts row still shows the hit)
       // the 1 s of start-of-run invincibility (sim createState) is not a hit: no blink then, so the kid reads from the first frame
       const hurtBlink = s.invincible > 0 && s.time > 1.05;
-      if (phase === "playing" && hurtBlink && !g.reducedMotion && Math.floor(clock * 14) % 2 === 0 && !riding) hero.setVisible(false); else hero.setVisible(true);
+      if (phase === "playing" && hurtBlink && !g.reducedMotion && Math.floor(clock * 5) % 2 === 0 && !riding) hero.setVisible(false); else hero.setVisible(true);
       const heroEuler = composeHeadingEulerZYX(yaw, pitch, roll);
       hero.setPosition(pos[0], pos[1], pos[2]);
       hero.setRotation(heroEuler[0], heroEuler[1], heroEuler[2]);
