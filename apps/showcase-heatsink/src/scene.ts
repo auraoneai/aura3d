@@ -62,6 +62,7 @@ import {
 } from "./shaders";
 import { LASER_BOLTS } from "./sim";
 import { skylineNodes } from "./skyline";
+import { WAKE_BUDGETS, wakeNodes } from "./wake";
 import { getPlasmaFlipbookAtlas, getSparksFlipbookAtlas } from "./vfx";
 import { labCameraOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
 
@@ -243,7 +244,8 @@ export const INSTANCE_COUNTS = {
   plasmaSparks: 28,
   carbonApron: ROAD_TILE_COUNT * 2,
   apexWearCurbs: ROAD_TILE_COUNT * 2,
-  thermalCrustStrips: WALL_SEGMENT_COUNT * 2
+  thermalCrustStrips: WALL_SEGMENT_COUNT * 2,
+  wakeSpray: WAKE_BUDGETS.full.spray
 } as const;
 
 /** Aura3D 6.4.2 `effects.tireTrails` — zero-allocation ring-buffer drift skidmarks ribbon on the thermal asphalt deck. */
@@ -643,6 +645,8 @@ export function buildThermalDriftScene(options: SceneOptions) {
       ...unshadowed
     }).runtime(game.runtimeNode(IDS.plasmaSparks))
   ]);
+
+  s.addMany(wakeNodes(look));
 
   // Repeated track-side arches, tunnels, iron towers, and holo billboards batched into GPU `instances.custom` pools (always visible -> stable UniformArena slots).
   // Batched arches, tunnel portals, L towers and holo billboards stay procedural (Idol batches would mount via `instances.model`).

@@ -330,6 +330,14 @@
         "practical": false
       },
       {
+        "node": "td-hover-wake",
+        "practical": false
+      },
+      {
+        "node": "td-hover-wake-spray",
+        "practical": false
+      },
+      {
         "name": "td batched foundry iron",
         "node": "batch-heatsink_thermalArchIron",
         "practical": false

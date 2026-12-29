@@ -87,6 +87,8 @@ import {
   type SimInput
 } from "./sim";
 import { loadRecord, saveRecord } from "./records";
+import { HoverWake, WAKE_IDS, WAKE_SLOTS, type WakeDrone } from "./wake";
+import { pageGroundFxTier } from "../../../examples/shared/ground-fx";
 import { TrackView, sectorNameAt, type TrackPose } from "./track";
 import { createWorkerRendererWorker } from "@aura3d/engine/worker";
 
@@ -225,6 +227,15 @@ async function boot(): Promise<void> {
     apexWearCurbs: new InstanceWriter(req(IDS.apexWearCurbs), INSTANCE_COUNTS.apexWearCurbs),
     thermalCrustStrips: new InstanceWriter(req(IDS.thermalCrustStrips), INSTANCE_COUNTS.thermalCrustStrips)
   });
+  const hoverWake = new HoverWake(pageGroundFxTier(auraApp.backend));
+  hoverWake.bind(req);
+  const wakeDrones: (WakeDrone | null)[] = Array.from({ length: WAKE_SLOTS }, () => null);
+  const wakeSlots = Array.from({ length: WAKE_SLOTS }, () => ({ owner: -1, s: 0, x: 0, height: 0, speed: 0, boosting: false }));
+  const setWake = (slot: number, owner: number, s: number, x: number, height: number, speed: number, boosting: boolean): void => {
+    const w = wakeSlots[slot]!;
+    w.owner = owner; w.s = s; w.x = x; w.height = height; w.speed = speed; w.boosting = boosting;
+    wakeDrones[slot] = w;
+  };
   const makeScenery = () => SINGLE_SCENERY_ANCHORS.map((anchor) => ({ anchor, handle: req(anchor.id) }));
   const makeSceneryBatches = () => SCENERY_BATCHES.map((batch) => ({ batch, writer: new InstanceWriter(req(batch.id), batch.anchors.length) }));
 
@@ -294,6 +305,7 @@ async function boot(): Promise<void> {
     visibleState = new WeakMap<AuraRuntimeNodeHandle, boolean>();
     droneHandles = makeDrones();
     writers = makeWriters();
+    hoverWake.bind(req);
     ringHandle = req(IDS.ring);
     missileHandle = req(IDS.missile);
     incomingHandle = req(IDS.incoming);
@@ -502,6 +514,7 @@ async function boot(): Promise<void> {
     plasmaBurst.active = false;
     sparksBurst.active = false;
     for (const sp of bouncingSparks) { sp.life = 0; sp.age = 1; sp.y = -60; }
+    hoverWake.reset();
     THERMAL_TIRE_TRAILS.handle.clear();
     lastTireTrailRev = -1;
     lastTireProgress = null;
@@ -809,14 +822,20 @@ async function boot(): Promise<void> {
     // Rivals: drawn set onto the six other drone models + their instanced plumes, rotors, and contact shadows
     const slots = slotRivals(race.drawn, rivalSlots, rivalModelsFor[race.drone], slotOut);
     hotRivalCount = 0;
+    const wakeOn = race.phase === "racing";
+    wakeDrones.fill(null);
+    if (wakeOn && p.respawn <= 0) setWake(0, 0, shown.player[0]! + 0.4, shown.player[1]!, shown.player[2]!, p.speedKmh / 3.6, isBoosting);
+    let wakeSlot = 1;
     for (const id of DRONE_ORDER) {
       if (id === race.drone) continue;
       const h = droneHandles[id];
+      const wakeAt = wakeSlot++;
       const rivalIndex = slots.get(id);
       if (rivalIndex === undefined) { setNodeVisible(h, false); continue; }
       const r = race.rivals[rivalIndex]!;
       const base = rivalIndex * 3;
       const d = shown.rivals[base]! - shown.player[0]!;
+      if (wakeOn && r.respawn <= 0) setWake(wakeAt, rivalIndex + 1, shown.rivals[base]! + 0.4, shown.rivals[base + 1]!, shown.rivals[base + 2]!, r.speedKmh / 3.6, false);
       track.place(d + 0.4, shown.rivals[base + 1]!, shown.rivals[base + 2]!, pose2);
       const lens = chase.pose.position;
       const nearLens = Math.hypot(pose2.x - lens[0], pose2.y - lens[1], pose2.z - lens[2]) < NEAR_LENS_METRES;
@@ -834,6 +853,7 @@ async function boot(): Promise<void> {
         writers.shadows.push(pose2.x, pose2.y, pose2.z, -pose2.heading, 1);
       }
     }
+    hoverWake.update(track, wakeDrones, frameSeconds, now / 1000, reduced);
     writers.shadows.end();
     writers.thrusters.end();
     writers.rotors.end();
@@ -1335,7 +1355,7 @@ async function boot(): Promise<void> {
   draw(STEP);
   await warmPrograms(auraApp, { environmentTimeoutMs: 10_000, textureTimeoutMs: 12_000, maxFrames: 6 });
   warmRaceGraphics(auraApp, chase.pose.target,
-    [ringHandle, missileHandle, incomingHandle, mineHandle, plasmaBurstHandle, sparksBurstHandle,
+    [req(WAKE_IDS.sheet), req(WAKE_IDS.spray), ringHandle, missileHandle, incomingHandle, mineHandle, plasmaBurstHandle, sparksBurstHandle,
       ...Object.values(droneHandles), ...sceneryHandles.map(({ handle }) => handle)],
     [missileTrail, incomingTrail], sceneReducedMotion,
     [writers.bolts, ...sceneryBatches.map(({ writer }) => writer)]);
