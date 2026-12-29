@@ -10,7 +10,7 @@
  * - The nearest puddle is not drawn out, so its edge stays crisp. Its brightness is limited like everything else.
  */
 import { effects, type AuraCustomPostPass } from "@aura3d/engine";
-import { MotionComfort, type ComfortHost, type ComfortPose, type ComfortStrength, type ComfortSubject } from "../shared/motion-comfort";
+import { MotionComfort, narrowFrom, narrowStrength, orNarrow, unitFrom, type ComfortHost, type ComfortPose, type ComfortStrength, type ComfortSubject } from "../shared/motion-comfort";
 import type { PuddleSpot } from "./streetFx";
 
 /**
@@ -28,7 +28,7 @@ export const CLONES = 3;
 const CLONE = { width: 0.5, height: 1.05, depth: 0.5 } as const;
 
 const f = (v: number): string => v.toFixed(3);
-const { from, full, smear, limit, gain, red } = RUN_SMEAR, TALL = f(CLONE.height / CLONE.width), DEEP = f(CLONE.depth);
+const { from, full, smear, limit, gain, red } = RUN_SMEAR, slim = narrowStrength(RUN_SMEAR), TALL = f(CLONE.height / CLONE.width), DEEP = f(CLONE.depth);
 
 /** The speed is the shared formula. A frame without depth reads 0 and is treated as 8 m away. */
 const MIX_GLSL = /* glsl */ `
@@ -76,12 +76,13 @@ void main() {
   float z = depthAt(v_uv);
   vec2 s = (v_uv * 2.0 - 1.0) * u_lens;
   vec2 v = (s * u_move.z - u_move.xy) / z - u_turn - s * dot(s, u_turn);
-  float speed = length(v) / (2.0 * u_lens.x);
-  float fade = smoothstep(${f(from)}, ${f(full)}, speed) * (1.0 - sharpAt(v_uv, z));
+  float narrow = ${narrowFrom("u_lens.x / u_lens.y")};
+  float speed = length(v) / (2.0 * ${unitFrom("u_lens")});
+  float fade = smoothstep(${orNarrow(from, slim.from)}, ${orNarrow(full, slim.full)}, speed) * (1.0 - sharpAt(v_uv, z));
   if (fade <= 0.001) return;
   float beside = u_subject.z > 0.0 ? 1.0 - smoothstep(${f(BESIDE.near)}, ${f(BESIDE.far)}, length((v_uv - u_subject.xy) * vec2(1.0, u_lens.y / u_lens.x))) : 0.0;
-  vec2 path = v / (2.0 * u_lens) * min(${f(smear.seconds)} * fade, ${f(smear.longest)} / speed) * (1.0 - ${f(1 - BESIDE.share)} * beside) * (1.0 - puddleOn(v_uv, z));
-  float taps = clamp(ceil(length(path / u_texelSize) / ${f(smear.spacing)}), 3.0, ${f(smear.taps)});
+  vec2 path = v / (2.0 * u_lens) * min(${orNarrow(smear.seconds, slim.smear.seconds)} * fade, ${orNarrow(smear.longest, slim.smear.longest)} / speed) * (1.0 - ${f(1 - BESIDE.share)} * beside) * (1.0 - puddleOn(v_uv, z));
+  float taps = clamp(ceil(length(path / u_texelSize) / ${f(smear.spacing)}), 3.0, ${orNarrow(smear.taps, Math.min(smear.taps, slim.smear.taps))});
   float jitter = fract(52.9829189 * fract(dot(floor(v_uv / u_texelSize), vec2(0.06711056, 0.00583715))));
   vec3 sum = pack(source.rgb);
   float total = 1.0;
@@ -97,10 +98,10 @@ void main() {
   vec3 mixed = sum / total;
   float light = dot(mixed, LUMA);
   float around = dot(textureLod(u_average, v_uv, 0.0).rgb, LUMA);
-  float room = (light > around ? ${f(limit.bright)} : ${f(limit.dark)}) - ${f(limit.knee)};
-  float over = max(abs(light - around) - ${f(limit.knee)}, 0.0);
+  float room = (light > around ? ${orNarrow(limit.bright, slim.limit.bright)} : ${orNarrow(limit.dark, slim.limit.dark)}) - ${orNarrow(limit.knee, slim.limit.knee)};
+  float over = max(abs(light - around) - ${orNarrow(limit.knee, slim.limit.knee)}, 0.0);
   float wanted = light - sign(light - around) * (over - room * (1.0 - exp(-over / room))) * fade;
-  mixed *= clamp(wanted / max(light, 1e-4), ${f(gain[0])}, ${f(gain[1])});
+  mixed *= clamp(wanted / max(light, 1e-4), ${orNarrow(gain[0], slim.gain[0])}, ${orNarrow(gain[1], slim.gain[1])});
   float red = smoothstep(0.45, 0.7, mixed.r / max(mixed.r + mixed.g + mixed.b, 1e-4));
   mixed = mix(mixed, vec3(dot(mixed, LUMA)), red * fade * ${f(red)});
   mixed *= min(1.0, 0.98 / max(max(mixed.r, max(mixed.g, mixed.b)), 1e-4));
@@ -152,13 +153,14 @@ fn puddleOn(at: vec2<f32>, z: f32) -> f32 {
   let lens = u_fade.lens.xy;
   let s = (here * 2.0 - vec2<f32>(1.0)) * lens;
   let v = (s * u_fade.travel.z - u_fade.travel.xy) / z - turn - s * dot(s, turn);
-  let speed = length(v) / (2.0 * lens.x);
-  let fade = smoothstep(${f(from)}, ${f(full)}, speed) * (1.0 - sharpAt(here, z));
+  let narrow = ${narrowFrom("lens.x / lens.y")};
+  let speed = length(v) / (2.0 * ${unitFrom("lens")});
+  let fade = smoothstep(${orNarrow(from, slim.from)}, ${orNarrow(full, slim.full)}, speed) * (1.0 - sharpAt(here, z));
   if (fade <= 0.001) { return source; }
   let beside = select(0.0, 1.0 - smoothstep(${f(BESIDE.near)}, ${f(BESIDE.far)}, length((here - u_fade.subject.xy) * vec2<f32>(1.0, lens.y / lens.x))), u_fade.subject.z > 0.0);
-  let path = v / (2.0 * lens) * min(${f(smear.seconds)} * fade, ${f(smear.longest)} / speed) * (1.0 - ${f(1 - BESIDE.share)} * beside) * (1.0 - puddleOn(here, z));
+  let path = v / (2.0 * lens) * min(${orNarrow(smear.seconds, slim.smear.seconds)} * fade, ${orNarrow(smear.longest, slim.smear.longest)} / speed) * (1.0 - ${f(1 - BESIDE.share)} * beside) * (1.0 - puddleOn(here, z));
   let texel = u_fade.header.xy;
-  let taps = clamp(ceil(length(path / texel) / ${f(smear.spacing)}), 3.0, ${f(smear.taps)});
+  let taps = clamp(ceil(length(path / texel) / ${f(smear.spacing)}), 3.0, ${orNarrow(smear.taps, Math.min(smear.taps, slim.smear.taps))});
   let jitter = fract(52.9829189 * fract(dot(floor(here / texel), vec2<f32>(0.06711056, 0.00583715))));
   var sum = packed(source.rgb);
   var total = 1.0;
@@ -174,10 +176,10 @@ fn puddleOn(at: vec2<f32>, z: f32) -> f32 {
   var mixed = sum / total;
   let light = dot(mixed, LUMA);
   let around = dot(textureSampleLevel(u_average, u_sampler, uv, 0.0).rgb, LUMA);
-  let room = select(${f(limit.dark)}, ${f(limit.bright)}, light > around) - ${f(limit.knee)};
-  let over = max(abs(light - around) - ${f(limit.knee)}, 0.0);
+  let room = select(${orNarrow(limit.dark, slim.limit.dark)}, ${orNarrow(limit.bright, slim.limit.bright)}, light > around) - ${orNarrow(limit.knee, slim.limit.knee)};
+  let over = max(abs(light - around) - ${orNarrow(limit.knee, slim.limit.knee)}, 0.0);
   let wanted = light - sign(light - around) * (over - room * (1.0 - exp(-over / room))) * fade;
-  mixed = mixed * clamp(wanted / max(light, 1e-4), ${f(gain[0])}, ${f(gain[1])});
+  mixed = mixed * clamp(wanted / max(light, 1e-4), ${orNarrow(gain[0], slim.gain[0])}, ${orNarrow(gain[1], slim.gain[1])});
   let red = smoothstep(0.45, 0.7, mixed.r / max(mixed.r + mixed.g + mixed.b, 1e-4));
   mixed = mix(mixed, vec3<f32>(dot(mixed, LUMA)), red * fade * ${f(red)});
   mixed = mixed * min(1.0, 0.98 / max(max(mixed.r, max(mixed.g, mixed.b)), 1e-4));

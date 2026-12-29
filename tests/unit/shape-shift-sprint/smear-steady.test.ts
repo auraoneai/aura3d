@@ -73,8 +73,8 @@ describe("shape shift sprint motion smear", () => {
     try {
       expect(passes).toHaveLength(4);
       const { glsl, wgsl } = passes[3]!.fragment, frag = join(dir, "mix.frag"), twin = join(dir, "mix.wgsl");
-      expect(glsl).toContain("smoothstep(-1.000, 0.500, speed)");
-      expect(wgsl).toContain("smoothstep(-1.000, 0.500, speed)");
+      // The first of each pair is the 16:9 value, the second the portrait one.
+      for (const source of [glsl, wgsl!]) expect(source).toContain("smoothstep(mix(-1.000, -1.000, narrow), mix(0.500, 0.500, narrow), speed)");
       writeFileSync(frag, customPassFragmentSource(glsl)); writeFileSync(twin, wgsl!);
       for (const [tool, file] of [["glslangValidator", frag], ["naga", twin]] as const) { const r = spawnSync(tool, [file], { encoding: "utf8" }); expect(r.status, r.stdout + r.stderr).toBe(0); }
     } finally { rmSync(dir, { recursive: true, force: true }); }

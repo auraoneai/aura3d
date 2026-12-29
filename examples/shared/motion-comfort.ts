@@ -41,6 +41,29 @@ export interface ComfortStrength {
   readonly gain: readonly [number, number];
   /** Share of the smear length left beside the first subject, back to all of it 0.3 frame widths away. 1: the same everywhere. */
   readonly centre: number;
+  /** What replaces these values in a portrait frame; `narrowStrength` tells what applies without it. */
+  readonly narrow?: NarrowStrength;
+}
+/** Speeds and lengths in widths of a 16:9 frame as high as this one. */
+export interface NarrowStrength extends Pick<ComfortStrength, "from" | "full" | "limit" | "gain"> {
+  readonly smear: { readonly seconds: number; readonly longest: number; readonly taps: number };
+}
+/**
+ * A portrait frame is about a quarter as wide as a 16:9 one of the same height. Measured in its own widths the same motion counted
+ * as four times as fast, so the smear was nearly always on and trees and houses were streaks. So a narrow frame measures in
+ * widths of a 16:9 frame of its height: fully up to the first of these aspects, not at all from the second on.
+ */
+export const NARROW = { full: 0.75, none: 1.5, wide: 16 / 9 } as const;
+/** The smear is short there, so scenery keeps its shape, and reads less. The brightness limit does the work instead. */
+export const NARROW_SMEAR: NarrowStrength = {
+  from: 0.1, full: 0.25, smear: { seconds: 0.02, longest: 0.008, taps: 6 }, limit: { knee: 0.004, bright: 0.014, dark: 0.022 }, gain: [0.2, 4]
+};
+/** A game whose smear is this short already keeps its own speeds and limit: it gives up no smear that the limit has to make good. */
+export function narrowStrength({ from, full, smear, limit, gain, narrow }: Omit<ComfortStrength, "centre">): NarrowStrength {
+  if (narrow) return narrow;
+  const { seconds, longest, taps } = NARROW_SMEAR.smear;
+  return smear.seconds > seconds ? NARROW_SMEAR
+    : { from, full, limit, gain, smear: { seconds: smear.seconds, longest: Math.min(smear.longest, longest), taps: Math.min(smear.taps, taps) } };
 }
 /** For runs and rides, where the way ahead stays sharp by itself. */
 export const LONG_SMEAR: ComfortStrength = { from: COMFORT.from, full: COMFORT.full, smear: SMEAR, limit: STEP_LIMIT, gain: [0.4, 1.8], centre: 1 };
@@ -72,18 +95,25 @@ void main() {
   outColor = vec4(sum / 16.0, 1.0);
 }`;
 
+const f = (value: number): string => value.toFixed(3);
+/** A value of the shaders and what it is in a narrow frame. `narrow` is exactly 0 from `NARROW.none` on, so 16:9 keeps the first. */
+export const orNarrow = (wide: number, narrow: number): string => `mix(${f(wide)}, ${f(narrow)}, narrow)`;
+/** 0 to 1 from the shape of the frame, width over height, as both shader languages write it. */
+export const narrowFrom = (aspect: string): string => `1.0 - smoothstep(${f(NARROW.full)}, ${f(NARROW.none)}, ${aspect})`;
+/** Half the width that speeds are measured in, as a tangent like `u_lens`. */
+export const unitFrom = (lens: string): string => `mix(${lens}.x, ${lens}.y * ${f(NARROW.wide)}, narrow)`;
+
 const blurGlsl = (axis: "x" | "y"): string => /* glsl */ `
 void main() {
-  vec2 reach = ${axis === "x" ? `vec2(${AVERAGE_REACH}, 0.0)` : `vec2(0.0, ${AVERAGE_REACH} * u_texelSize.y / max(u_texelSize.x, 1e-6))`};
+  float narrow = ${narrowFrom("u_texelSize.y / u_texelSize.x")};
+  vec2 reach = ${axis === "x" ? `vec2(${AVERAGE_REACH}, 0.0)` : `vec2(0.0, ${AVERAGE_REACH} * u_texelSize.y / max(u_texelSize.x, 1e-6))`} * mix(1.0, ${f(NARROW.wide)} * u_texelSize.x / u_texelSize.y, narrow);
   vec3 sum = vec3(0.0);
   for (int i = -6; i <= 6; i++) sum += texture(u_color, v_uv + reach * (float(i) / 6.0)).rgb;
   outColor = vec4(sum / 13.0, 1.0);
 }`;
 
-const f = (value: number): string => value.toFixed(3);
-
 /** `screenSpeed` below is the same formula. A frame without depth reads 0 and is treated as 8 m away. */
-const mixGlsl = (two: boolean, { from, full, smear, limit, gain, centre }: ComfortStrength): string => /* glsl */ `
+const mixGlsl = (two: boolean, { from, full, smear, limit, gain, centre }: ComfortStrength, slim: NarrowStrength): string => /* glsl */ `
 uniform sampler2D u_average;
 uniform vec3 u_move;
 uniform vec2 u_turn;
@@ -112,14 +142,15 @@ void main() {
   float z = depthAt(v_uv);
   vec2 s = (v_uv * 2.0 - 1.0) * u_lens;
   vec2 v = (s * u_move.z - u_move.xy) / z - u_turn - s * dot(s, u_turn);
-  float speed = length(v) / (2.0 * u_lens.x);
-  float fade = smoothstep(${f(from)}, ${f(full)}, speed) * (1.0 - sharpAt(v_uv, z));
+  float narrow = ${narrowFrom("u_lens.x / u_lens.y")};
+  float speed = length(v) / (2.0 * ${unitFrom("u_lens")});
+  float fade = smoothstep(${orNarrow(from, slim.from)}, ${orNarrow(full, slim.full)}, speed) * (1.0 - sharpAt(v_uv, z));
   if (fade <= 0.001) return;
-  float seconds = min(${f(smear.seconds)} * fade, ${f(smear.longest)} / speed);
+  float seconds = min(${orNarrow(smear.seconds, slim.smear.seconds)} * fade, ${orNarrow(smear.longest, slim.smear.longest)} / speed);
 ${centre < 1 ? `  float beside = u_subject.z > 0.0 ? 1.0 - smoothstep(0.14, 0.3, length((v_uv - u_subject.xy) * vec2(1.0, u_lens.y / u_lens.x))) : 0.0;
   seconds *= 1.0 - ${f(1 - centre)} * beside;
 ` : ""}  vec2 path = v / (2.0 * u_lens) * seconds;
-  float taps = clamp(ceil(length(path / u_texelSize) / ${f(smear.spacing)}), 3.0, ${f(smear.taps)});
+  float taps = clamp(ceil(length(path / u_texelSize) / ${f(smear.spacing)}), 3.0, ${orNarrow(smear.taps, slim.smear.taps)});
   float jitter = fract(52.9829189 * fract(dot(floor(v_uv / u_texelSize), vec2(0.06711056, 0.00583715))));
   vec3 sum = pack(source.rgb);
   float total = 1.0;
@@ -136,12 +167,12 @@ ${centre < 1 ? `  float beside = u_subject.z > 0.0 ? 1.0 - smoothstep(0.14, 0.3,
   vec3 mixed = sum / total;
   float light = dot(mixed, LUMA);
   float around = dot(textureLod(u_average, v_uv, 0.0).rgb, LUMA);
-  float most = light > around ? ${f(limit.bright)} : ${f(limit.dark)};
-  float over = max(abs(light - around) - ${f(limit.knee)}, 0.0);
-  float room = most - ${f(limit.knee)};
+  float most = light > around ? ${orNarrow(limit.bright, slim.limit.bright)} : ${orNarrow(limit.dark, slim.limit.dark)};
+  float over = max(abs(light - around) - ${orNarrow(limit.knee, slim.limit.knee)}, 0.0);
+  float room = most - ${orNarrow(limit.knee, slim.limit.knee)};
   float cut = over - room * (1.0 - exp(-over / room));
   float wanted = light - sign(light - around) * cut * fade;
-  mixed *= clamp(wanted / max(light, 1e-4), ${f(gain[0])}, ${f(gain[1])});
+  mixed *= clamp(wanted / max(light, 1e-4), ${orNarrow(gain[0], slim.gain[0])}, ${orNarrow(gain[1], slim.gain[1])});
   mixed *= min(1.0, 0.98 / max(max(mixed.r, max(mixed.g, mixed.b)), 1e-4));
   outColor = vec4(mixed / (1.0 - max(mixed.r, max(mixed.g, mixed.b))), source.a);
 }`;
@@ -171,13 +202,14 @@ const blurWgsl = (axis: "x" | "y"): string => /* wgsl */ `
 struct Frame { header: vec4<f32>, };
 @group(0) @binding(0) var<uniform> u_frame: Frame;${WGSL_INPUTS}
 @fragment fn fs_main(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
-  let reach = vec2<f32>(${axis === "x" ? "1.0, 0.0" : "0.0, 1.0"}) * ${AVERAGE_REACH} * vec2<f32>(1.0, u_frame.header.y / max(u_frame.header.x, 1e-6));
+  let narrow = ${narrowFrom("u_frame.header.y / u_frame.header.x")};
+  let reach = vec2<f32>(${axis === "x" ? "1.0, 0.0" : "0.0, 1.0"}) * ${AVERAGE_REACH} * vec2<f32>(1.0, u_frame.header.y / max(u_frame.header.x, 1e-6)) * mix(1.0, ${f(NARROW.wide)} * u_frame.header.x / u_frame.header.y, narrow);
   var sum = vec3<f32>(0.0);
   for (var i = -6; i <= 6; i = i + 1) { sum = sum + textureSampleLevel(u_color, u_sampler, uv + reach * (f32(i) / 6.0), 0.0).rgb; }
   return vec4<f32>(sum / 13.0, 1.0);
 }`;
 
-const mixWgsl = (two: boolean, { from, full, smear, limit, gain, centre }: ComfortStrength): string => /* wgsl */ `
+const mixWgsl = (two: boolean, { from, full, smear, limit, gain, centre }: ComfortStrength, slim: NarrowStrength): string => /* wgsl */ `
 struct Comfort { header: vec4<f32>, travel: vec4<f32>, turn: vec4<f32>, lens: vec4<f32>, subject: vec4<f32>, reach: vec4<f32>,${two ? " second: vec4<f32>, secondReach: vec4<f32>," : ""} };
 @group(0) @binding(0) var<uniform> u_comfort: Comfort;${WGSL_INPUTS}
 @group(0) @binding(3) var u_depthLinear: texture_2d<f32>;
@@ -208,15 +240,16 @@ fn sharpAt(at: vec2<f32>, z: f32) -> f32 {
   let lens = u_comfort.lens.xy;
   let s = (here * 2.0 - vec2<f32>(1.0)) * lens;
   let v = (s * u_comfort.travel.z - u_comfort.travel.xy) / z - turn - s * dot(s, turn);
-  let speed = length(v) / (2.0 * lens.x);
-  let fade = smoothstep(${f(from)}, ${f(full)}, speed) * (1.0 - sharpAt(here, z));
+  let narrow = ${narrowFrom("lens.x / lens.y")};
+  let speed = length(v) / (2.0 * ${unitFrom("lens")});
+  let fade = smoothstep(${orNarrow(from, slim.from)}, ${orNarrow(full, slim.full)}, speed) * (1.0 - sharpAt(here, z));
   if (fade <= 0.001) { return source; }
-  let length_seconds = min(${f(smear.seconds)} * fade, ${f(smear.longest)} / speed);
+  let length_seconds = min(${orNarrow(smear.seconds, slim.smear.seconds)} * fade, ${orNarrow(smear.longest, slim.smear.longest)} / speed);
 ${centre < 1 ? `  let beside = select(0.0, 1.0 - smoothstep(0.14, 0.3, length((here - u_comfort.subject.xy) * vec2<f32>(1.0, lens.y / lens.x))), u_comfort.subject.z > 0.0);
   let seconds = length_seconds * (1.0 - ${f(1 - centre)} * beside);
 ` : "  let seconds = length_seconds;\n"}  let path = v / (2.0 * lens) * seconds;
   let texel = u_comfort.header.xy;
-  let taps = clamp(ceil(length(path / texel) / ${f(smear.spacing)}), 3.0, ${f(smear.taps)});
+  let taps = clamp(ceil(length(path / texel) / ${f(smear.spacing)}), 3.0, ${orNarrow(smear.taps, slim.smear.taps)});
   let jitter = fract(52.9829189 * fract(dot(floor(here / texel), vec2<f32>(0.06711056, 0.00583715))));
   var sum = packed(source.rgb);
   var total = 1.0;
@@ -232,12 +265,12 @@ ${centre < 1 ? `  let beside = select(0.0, 1.0 - smoothstep(0.14, 0.3, length((h
   var mixed = sum / total;
   let light = dot(mixed, LUMA);
   let around = dot(textureSampleLevel(u_average, u_sampler, uv, 0.0).rgb, LUMA);
-  let most = select(${f(limit.dark)}, ${f(limit.bright)}, light > around);
-  let over = max(abs(light - around) - ${f(limit.knee)}, 0.0);
-  let room = most - ${f(limit.knee)};
+  let most = select(${orNarrow(limit.dark, slim.limit.dark)}, ${orNarrow(limit.bright, slim.limit.bright)}, light > around);
+  let over = max(abs(light - around) - ${orNarrow(limit.knee, slim.limit.knee)}, 0.0);
+  let room = most - ${orNarrow(limit.knee, slim.limit.knee)};
   let cut = over - room * (1.0 - exp(-over / room));
   let wanted = light - sign(light - around) * cut * fade;
-  mixed = mixed * clamp(wanted / max(light, 1e-4), ${f(gain[0])}, ${f(gain[1])});
+  mixed = mixed * clamp(wanted / max(light, 1e-4), ${orNarrow(gain[0], slim.gain[0])}, ${orNarrow(gain[1], slim.gain[1])});
   mixed = mixed * min(1.0, 0.98 / max(max(mixed.r, max(mixed.g, mixed.b)), 1e-4));
   return vec4<f32>(mixed / (1.0 - max(mixed.r, max(mixed.g, mixed.b))), source.a);
 }`;
@@ -263,10 +296,21 @@ export interface ComfortSubject { readonly x: number; readonly y: number; readon
 
 export interface ComfortPose { readonly position: readonly number[]; readonly target: readonly number[]; readonly fov: number }
 
-/** Speed across the screen, in frame widths a second, of a still point `depth` metres ahead at `u`, `v` (uv). */
+/** 1 in a portrait frame, 0 from `NARROW.none` on, as the shaders have it. */
+export function narrowShare(lens: readonly [number, number]): number {
+  const t = Math.min(1, Math.max(0, (lens[0] / lens[1] - NARROW.full) / (NARROW.none - NARROW.full)));
+  return 1 - t * t * (3 - 2 * t);
+}
+/** The width that speeds are measured in, as a tangent: the frame's own, or that of a 16:9 frame as high as a narrow one. */
+export function speedWidth(lens: readonly [number, number]): number {
+  const narrow = narrowShare(lens);
+  return 2 * (lens[0] * (1 - narrow) + lens[1] * NARROW.wide * narrow);
+}
+
+/** Speed across the screen, in frame widths a second (`speedWidth`), of a still point `depth` metres ahead at `u`, `v` (uv). */
 export function screenSpeed({ move, turn, lens }: ComfortUniforms, u: number, v: number, depth: number): number {
   const x = (u * 2 - 1) * lens[0], y = (v * 2 - 1) * lens[1], bend = x * turn[0] + y * turn[1];
-  return Math.hypot((x * move[2] - move[0]) / depth - turn[0] - x * bend, (y * move[2] - move[1]) / depth - turn[1] - y * bend) / (2 * lens[0]);
+  return Math.hypot((x * move[2] - move[0]) / depth - turn[0] - x * bend, (y * move[2] - move[1]) / depth - turn[1] - y * bend) / speedWidth(lens);
 }
 
 /** About the share of contrast left, at a screen speed, in detail finer than the smear. Wider shapes keep more, up to `STEP_LIMIT`. */
@@ -276,14 +320,14 @@ export function contrastKept(speed: number, { from, full }: ComfortStrength = LO
 }
 
 export function comfortPasses(uniforms: ComfortUniforms, strength: ComfortStrength = LONG_SMEAR): readonly AuraCustomPostPass[] {
-  const two = uniforms.second !== undefined && uniforms.secondReach !== undefined;
+  const two = uniforms.second !== undefined && uniforms.secondReach !== undefined, slim = narrowStrength(strength);
   const small = { insertAt: "before-tonemap", swap: false, scale: 1 / 16 } as const;
   return [
     effects.shaderPass({ ...small, name: PASS.average, saveAs: PASS.average, glsl: AVERAGE_GLSL, wgsl: AVERAGE_WGSL }),
     effects.shaderPass({ ...small, name: PASS.blurX, source: PASS.average, saveAs: PASS.blurX, glsl: blurGlsl("x"), wgsl: blurWgsl("x") }),
     effects.shaderPass({ ...small, name: PASS.blurY, source: PASS.blurX, saveAs: PASS.blurY, glsl: blurGlsl("y"), wgsl: blurWgsl("y") }),
     effects.shaderPass({
-      name: PASS.mix, insertAt: "before-tonemap", inputs: ["color", "depth"], reads: { u_average: PASS.blurY }, glsl: mixGlsl(two, strength), wgsl: mixWgsl(two, strength),
+      name: PASS.mix, insertAt: "before-tonemap", inputs: ["color", "depth"], reads: { u_average: PASS.blurY }, glsl: mixGlsl(two, strength, slim), wgsl: mixWgsl(two, strength, slim),
       // The WGSL twin reads these by position.
       uniforms: { u_move: uniforms.move, u_turn: uniforms.turn, u_lens: uniforms.lens, u_subject: uniforms.subject, u_subjectReach: uniforms.subjectReach,
         ...(two ? { u_second: uniforms.second!, u_secondReach: uniforms.secondReach! } : {}) }

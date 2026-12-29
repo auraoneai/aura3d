@@ -164,7 +164,7 @@ describe("scenery smears with its speed across the screen", () => {
 describe("comfort shaders", () => {
   it("still find their places in the shared pass, and bind what they declare", () => {
     const mix = game().passes.at(-1)!, { glsl, wgsl } = mix.fragment;
-    for (const source of [glsl, wgsl!]) { expect(source).toMatch(/smoothstep\([^,]+, [^,]+, steady\)/); expect(source).toContain("max(speed, 0.001)"); }
+    for (const source of [glsl, wgsl!]) { expect(source).toMatch(/smoothstep\(mix\([^)]+, narrow\), mix\([^)]+, narrow\), steady\)/); expect(source).toContain("max(speed, 0.001)"); }
     for (const source of [glsl, wgsl!]) { expect(source).toMatch(/row \* 0\.2, pan\)/); expect(source).toContain(`, ${PAN_LIMIT.most.toFixed(3)}, pan)`); expect(source).toContain("8.000, pan)"); }
     expect(Object.keys(mix.uniforms!)).toEqual(["u_move", "u_turn", "u_lens", "u_subject", "u_subjectReach", "u_bound", "u_pan"]);
     expect(/struct Comfort \{([^}]+)\}/.exec(wgsl!)![1]!.match(/\w+(?=:)/g)).toEqual(["header", "travel", "turn", "lens", "subject", "reach", "bound", "pan"]);

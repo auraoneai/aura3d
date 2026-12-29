@@ -13,7 +13,7 @@
  * fast, the brightness limit compares each pixel with its whole row instead of its neighbourhood, and holds it close.
  */
 import { effects, type AuraCustomPostPass } from "@aura3d/engine";
-import { MotionComfort, SHORT_SMEAR, type ComfortHost, type ComfortStrength, type ComfortSubject, type ComfortUniforms } from "../../../examples/shared/motion-comfort";
+import { MotionComfort, SHORT_SMEAR, speedWidth, unitFrom, type ComfortHost, type ComfortStrength, type ComfortSubject, type ComfortUniforms } from "../../../examples/shared/motion-comfort";
 import type { PresentedState } from "./presentation";
 
 /** `from` and `full` are read against the steady bound. The smear is short, so the player can see where he turns; the limit does the work. */
@@ -35,9 +35,11 @@ export type SteadyBound = [number, number, number];
 /** The bound for one place on the screen, in frame widths a second. The shaders hold the same formula. */
 export function steadySpeed(bound: SteadyBound, lens: readonly [number, number], u: number, v: number, depth: number): number {
   const r = Math.hypot((u * 2 - 1) * lens[0], (v * 2 - 1) * lens[1]);
-  return ((r * bound[0] + bound[1]) / depth + bound[2] * (1 + r * r)) / (2 * lens[0]);
+  return ((r * bound[0] + bound[1]) / depth + bound[2] * (1 + r * r)) / speedWidth(lens);
 }
 
+/** Both languages write the range of the brightness limit's factor alike. */
+const GAIN = /clamp\(wanted \/ max\(light, 1e-4\), (mix\([^)]+\)), (mix\([^)]+\))\)/;
 /** The shared mixing pass, acting on the steady bound. If its source no longer fits, the shared pass runs as it is. */
 export function steadyMixPass(shared: AuraCustomPostPass): AuraCustomPostPass {
   const { glsl, wgsl } = shared.fragment;
@@ -56,9 +58,9 @@ export function steadyMixPass(shared: AuraCustomPostPass): AuraCustomPostPass {
   float row = 0.0;
   for (int i = 0; i < 5; i++) row += dot(textureLod(u_average, vec2(0.1 + 0.2 * float(i), v_uv.y), 0.0).rgb, LUMA);
   float around = mix(dot(textureLod(u_average, v_uv, 0.0).rgb, LUMA), row * 0.2, pan);`],
-    [/float most = (light > around \? [\d.]+ : [\d.]+);/, `float most = mix(($1), ${n(most)}, pan);`],
-    [/clamp\(wanted \/ max\(light, 1e-4\), ([\d.]+), ([\d.]+)\)/, `clamp(wanted / max(light, 1e-4), $1, mix($2, ${n(gain)}, pan))`],
-    [/float fade = smoothstep\(([^,]+), ([^,]+), speed\)/, "float steady = ((length(s) * u_bound.x + u_bound.y) / z + u_bound.z * (1.0 + dot(s, s))) / (2.0 * u_lens.x);\n  float fade = smoothstep($1, $2, steady)"],
+    [/float most = (light > around \? [^:;]+ : [^:;]+);/, `float most = mix(($1), ${n(most)}, pan);`],
+    [GAIN, `clamp(wanted / max(light, 1e-4), $1, mix($2, ${n(gain)}, pan))`],
+    [/float fade = smoothstep\((mix\([^)]+\)), (mix\([^)]+\)), speed\)/, `float steady = ((length(s) * u_bound.x + u_bound.y) / z + u_bound.z * (1.0 + dot(s, s))) / (2.0 * ${unitFrom("u_lens")});\n  float fade = smoothstep($1, $2, steady)`],
     [/ \/ speed\);/, " / max(speed, 0.001));"]
   ]);
   const newWgsl = change(wgsl, [
@@ -68,8 +70,8 @@ export function steadyMixPass(shared: AuraCustomPostPass): AuraCustomPostPass {
   for (var i = 0; i < 5; i = i + 1) { row = row + dot(textureSampleLevel(u_average, u_sampler, vec2<f32>(0.1 + 0.2 * f32(i), uv.y), 0.0).rgb, LUMA); }
   let around = mix(dot(textureSampleLevel(u_average, u_sampler, uv, 0.0).rgb, LUMA), row * 0.2, pan);`],
     [/let most = (select\([^;]+\));/, `let most = mix($1, ${n(most)}, pan);`],
-    [/clamp\(wanted \/ max\(light, 1e-4\), ([\d.]+), ([\d.]+)\)/, `clamp(wanted / max(light, 1e-4), $1, mix($2, ${n(gain)}, pan))`],
-    [/let fade = smoothstep\(([^,]+), ([^,]+), speed\)/, "let steady = ((length(s) * u_comfort.bound.x + u_comfort.bound.y) / z + u_comfort.bound.z * (1.0 + dot(s, s))) / (2.0 * lens.x);\n  let fade = smoothstep($1, $2, steady)"],
+    [GAIN, `clamp(wanted / max(light, 1e-4), $1, mix($2, ${n(gain)}, pan))`],
+    [/let fade = smoothstep\((mix\([^)]+\)), (mix\([^)]+\)), speed\)/, `let steady = ((length(s) * u_comfort.bound.x + u_comfort.bound.y) / z + u_comfort.bound.z * (1.0 + dot(s, s))) / (2.0 * ${unitFrom("lens")});\n  let fade = smoothstep($1, $2, steady)`],
     [/ \/ speed\);/, " / max(speed, 0.001));"]
   ]);
   if (!newGlsl || !newWgsl) return shared;
@@ -125,7 +127,7 @@ export class ChaseComfort {
     for (let i = 0; i < 3; i++) this.offset[i] = offset[i]!;
     if (cut) { bound.fill(0); this.pan = 0; }
     else if (dt > 0) {
-      const swing = Math.abs(Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw))) / dt / (2 * lens * aspect);
+      const swing = Math.abs(Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw))) / dt / speedWidth([lens * aspect, lens]);
       this.pan = Math.max(swing, this.pan * Math.exp(-dt / PAN_LIMIT.releaseSeconds));
       const keep = Math.exp(-dt / HOLD_SECONDS), turned = Math.hypot(Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)), pitch - this.pitch);
       // A zoom is counted as it looks half way out from the middle.
