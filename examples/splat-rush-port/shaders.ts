@@ -194,6 +194,10 @@ void main() {
   gl_Position = modelViewProjectionMatrix * vec4(p, 1.0);
 }`;
 
+/** View z over which a passed gate fades out where it stands (ball at 0, camera at 9). Its bar used to drop down the whole
+ * near view at every row, a flashing hazard (WCAG 2.3.1). */
+export const GATE_GONE = { from: 0.2, gone: 2.0 } as const;
+
 /** Anti-aliased step: the cel edge stays one pixel wide at any distance. */
 const BAND = /* glsl */ `
 float band(float d, float edge) {
@@ -267,11 +271,11 @@ const MIRROR_APPLY = /* glsl */ `
  * Carnival toon (CR-L1 sun / sky fill / rose bounce, CR-L2 stepped warm rim, CR-M1 stepped wet-paint highlight that dries
  * with the splatter's age, CR-M2 painted-canvas weave and brush streaks, CR-S3 haze).
  * `crDry` = (ball z, road speed m/s, dry seconds); dry seconds 0 means "always wet" (the ball).
- * `crCanvas` = (weave, streak) amplitudes; 0 on every surface but the deck.
+ * `crCanvas` = (weave, streak) amplitudes; 0 on every surface but the deck. `passes` fades the surface out over `GATE_GONE`.
  * GU47 phase 3: `crSkyReflect` adds a stepped sky reflection, hue-neutral so gate colours keep reading: a pale sky
  * window where the reflected ray points up and a thin horizon-colour line at grazing angles, scaled by `crGloss`; `crContact` = (fade height m, strength) darkens props where they meet the deck (strength 0 = off).
  */
-export const carnivalToonFragment = (withMap: boolean, withTone = false, mirror = false): string => /* glsl */ `
+export const carnivalToonFragment = (withMap: boolean, withTone = false, mirror = false, passes = false): string => /* glsl */ `
 in vec3 vNormal;
 in vec3 vWorld;
 in vec3 vLocal;
@@ -379,6 +383,8 @@ ${mirror ? MIRROR_APPLY : ""}
   float inkMask = step(0.001, crInk.w) * (1.0 - splatMask) * (1.0 - smoothstep(crInk.w - inkFw, crInk.w + inkFw, ndv));
   c = mix(c, crInk.rgb, inkMask * 0.88);
   c = mix(c, crNear.rgb, crNear.w * (1.0 - smoothstep(16.0, 40.0, length(vWorld - cameraPosition))));
+${passes ? `  float gone = smoothstep(${GATE_GONE.from.toFixed(1)}, ${GATE_GONE.gone.toFixed(1)}, vWorld.z);
+  if (gone > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;` : ""}
   outColor = vec4(haze(shoulder(c), vWorld) + emissive, alpha);
 }`;
 
@@ -497,7 +503,7 @@ void main() {
   float scallop = 1.0 - smoothstep(0.93, 0.995, vUv.y + 0.028 * abs(sin(vUv.x * 15.70796)));
   vec3 sheen = mix(vTone, vec3(1.0), 0.30 * (dripMeniscus + postRim * 0.65) + 0.54 * mark);
   float a = alpha * clamp(0.05 + 0.05 * ripple + 0.24 * dripMeniscus + 0.24 * postRim + 0.35 * mark, 0.0, 0.56);
-  a *= smoothstep(0.0, 0.08, vUv.y) * (0.72 + 0.28 * scallop);
+  a *= smoothstep(0.0, 0.08, vUv.y) * (0.72 + 0.28 * scallop) * (1.0 - smoothstep(${GATE_GONE.from.toFixed(1)}, ${GATE_GONE.gone.toFixed(1)}, vWorld.z));
   outColor = vec4(haze(sheen, vWorld), a);
 }`;
 
@@ -567,91 +573,4 @@ void main() {
   float a = clamp((max(max(ringR, ringG), ringB) + echo * 0.6) * fade * crBurst.z * isLive, 0.0, 1.0);
   if (a < 0.004) discard;
   outColor = vec4(col * crBurst.z, a);
-}`;
-
-/**
- * 6.4.2 Single-draw GPU-animated bouncing glossy 3D paint droplets exploding radially from matched gates with
- * multi-bounce elastic gravity arcs off the deck plane + velocity squash-and-stretch + clearcoat wet specular.
- * `tone` attribute encodes `(azimuthRad, radialSpeed, launchVelY)` per droplet; `uv.x` = radius scale, `uv.y` = delay/seed.
- * `crDrop` = (ageSec, durationSec, gravity, activeFlag).
- */
-export const CARNIVAL_DROPLETS_VERTEX = /* glsl */ `
-in vec3 tone;
-out vec3 vNormal;
-out vec3 vWorld;
-out float vFade;
-void main() {
-  float isLive = step(0.5, crDrop.w);
-  float dur = max(crDrop.y, 0.1);
-  float t = max(0.0, crDrop.x - uv.y * 0.045);
-  float life = clamp(t / dur, 0.0, 1.0);
-  float az = tone.x;
-  float vRad = tone.y;
-  float vy0 = tone.z;
-  float g = max(crDrop.z, 1.0);
-  float yStart = 0.72;
-  float floorY = 0.095;
-  /* Exact 3-arc elastic bounce trajectory off y = floorY */
-  float hDrop = max(yStart - floorY, 0.01);
-  float vImp1 = sqrt(vy0 * vy0 + 2.0 * g * hDrop);
-  float t1 = (vy0 + vImp1) / g;
-  float vy1 = vImp1 * 0.56;
-  float t2 = t1 + (2.0 * vy1) / g;
-  float vy2 = vy1 * 0.50;
-  float yPos = floorY;
-  float curVy = 0.0;
-  float squash = 0.0;
-  if (t < t1) {
-    yPos = yStart + vy0 * t - 0.5 * g * t * t;
-    curVy = vy0 - g * t;
-  } else if (t < t2) {
-    float tb = t - t1;
-    yPos = floorY + vy1 * tb - 0.5 * g * tb * tb;
-    curVy = vy1 - g * tb;
-    squash = exp(-tb * 28.0) * 0.42;
-  } else {
-    float tb = t - t2;
-    yPos = floorY + max(0.0, vy2 * tb - 0.5 * g * tb * tb);
-    curVy = vy2 - g * tb;
-    squash = exp(-tb * 24.0) * 0.28;
-  }
-  yPos = max(yPos, floorY);
-  /* Radial travel with gentle ground-bounce drag */
-  float drag = 1.0 - exp(-t * 1.15);
-  float dist = vRad * (drag / 1.15);
-  vec3 center = vec3(cos(az) * dist, yPos, sin(az) * dist);
-  float popIn = smoothstep(0.0, 0.04, life);
-  float popOut = 1.0 - smoothstep(0.68, 1.0, life);
-  float rScale = uv.x * popIn * popOut * isLive;
-  float stretchY = (1.0 + clamp(abs(curVy) * 0.035, 0.0, 0.48)) * (1.0 - squash);
-  float stretchXZ = (1.0 / sqrt(max(stretchY, 0.45))) * (1.0 + squash * 0.45);
-  vec3 localP = vec3(position.x * stretchXZ, position.y * stretchY, position.z * stretchXZ) * rScale;
-  vec3 p = center + localP;
-  vWorld = (modelMatrix * vec4(p, 1.0)).xyz;
-  vNormal = normalize(normalMatrix * normalize(vec3(normal.x / max(stretchXZ, 0.2), normal.y / max(stretchY, 0.2), normal.z / max(stretchXZ, 0.2))));
-  vFade = popOut * isLive;
-  gl_Position = modelViewProjectionMatrix * vec4(p, 1.0);
-}`;
-
-export const CARNIVAL_DROPLETS_FRAGMENT = /* glsl */ `
-in vec3 vNormal;
-in vec3 vWorld;
-in float vFade;
-out vec4 outColor;
-void main() {
-  if (vFade < 0.01) discard;
-  vec3 N = normalize(vNormal);
-  vec3 V = normalize(cameraPosition - vWorld);
-  if (dot(N, V) < 0.0) N = -N;
-  float ndl = max(dot(N, crSunDir), 0.0);
-  float fres = 1.0 - max(dot(N, V), 0.0);
-  vec3 H = normalize(crSunDir + V);
-  float nh = max(dot(N, H), 0.0);
-  /* Glossy wet slime-paint droplet shading */
-  vec3 core = mix(crColor * 0.85, crColor * 1.38, 0.35 + 0.65 * smoothstep(0.05, 0.85, ndl));
-  float sss = pow(clamp(dot(V, normalize(-crSunDir + N * 0.4)), 0.0, 1.0), 2.5);
-  vec3 col = core + crColor * (sss * 0.55 + pow(fres, 2.2) * 0.45);
-  float spec = pow(nh, 64.0) * 0.95 + pow(nh, 200.0) * 1.65;
-  col += crSunColor * spec + vec3(0.95, 0.97, 1.0) * (0.08 + 0.55 * pow(fres, 4.0));
-  outColor = vec4(col, clamp(vFade * 0.96, 0.0, 1.0));
 }`;

@@ -27,15 +27,14 @@ import { gateSquash, gateMatched, type Shown } from "./presentation";
 import { BACKDROP_KEY_ID, BACKDROP_KEY_SCALE, PAINT_POT_PIECES, PIECES, addBackdrop, backdropPose, updateBackdrop } from "./backdrop";
 import { addPickups, hidePickups, pickupNodeIds, updatePickups } from "./pickups";
 import {
-  CARNIVAL_CLOUD_FRAGMENT, CARNIVAL_CURTAIN_FRAGMENT, CARNIVAL_DROPLETS_FRAGMENT, CARNIVAL_DROPLETS_VERTEX,
+  CARNIVAL_CLOUD_FRAGMENT, CARNIVAL_CURTAIN_FRAGMENT,
   CARNIVAL_GATE_VERTEX, CARNIVAL_INK_FRAGMENT, CARNIVAL_SEA_FRAGMENT, CARNIVAL_SHOCKWAVE_FRAGMENT,
   CARNIVAL_SHOCKWAVE_VERTEX, CARNIVAL_SKY_FRAGMENT, CARNIVAL_TONE_VERTEX, CARNIVAL_VERTEX, FLAT_FRAGMENT,
   FLAT_TONE_FRAGMENT, FLAT_TONE_VERTEX, FLAT_VERTEX, GATE_SHADOW_FRAGMENT, SHADOW_FRAGMENT, SHADOW_VERTEX,
   SKY_VERTEX, TOON_TONE_VERTEX, TOON_VERTEX, carnivalToonFragment, toonFragment
 } from "./shaders";
 import {
-  CARNIVAL_CLOUD_FRAGMENT_WGSL, CARNIVAL_CURTAIN_FRAGMENT_WGSL, CARNIVAL_DROPLETS_FRAGMENT_WGSL,
-  CARNIVAL_DROPLETS_VERTEX_WGSL, CARNIVAL_INK_FRAGMENT_WGSL, CARNIVAL_SEA_FRAGMENT_WGSL,
+  CARNIVAL_CLOUD_FRAGMENT_WGSL, CARNIVAL_CURTAIN_FRAGMENT_WGSL, CARNIVAL_INK_FRAGMENT_WGSL, CARNIVAL_SEA_FRAGMENT_WGSL,
   CARNIVAL_SHOCKWAVE_FRAGMENT_WGSL, CARNIVAL_SHOCKWAVE_VERTEX_WGSL, CARNIVAL_SKY_FRAGMENT_WGSL, FLAT_FRAGMENT_WGSL,
   FLAT_TONE_FRAGMENT_WGSL, FLAT_TONE_VERTEX_WGSL, FLAT_VERTEX_WGSL, GATE_SHADOW_FRAGMENT_WGSL, SHADOW_FRAGMENT_WGSL,
   SHADOW_VERTEX_WGSL, SKY_VERTEX_WGSL, carnivalToonFragmentWgsl, carnivalVertexWgsl, toonFragmentWgsl, toonVertexWgsl
@@ -205,8 +204,8 @@ export const carnivalToonSpec = (look: SplatLook, base: Rgb, surface: CarnivalSu
   const inkRgb = look.post ? hexToLinear(look.post.outline.color) : ([0, 0, 0] as Rgb);
   const vertex = wobble && tone ? CARNIVAL_GATE_VERTEX : tone ? CARNIVAL_TONE_VERTEX : CARNIVAL_VERTEX;
   return {
-    glsl: { vertex, fragment: carnivalToonFragment(map !== undefined, tone, withMirror) },
-    wgsl: { vertex: carnivalVertexWgsl(wobble && tone ? "gate" : tone ? "tone" : "plain"), fragment: carnivalToonFragmentWgsl(map !== undefined, tone, withMirror) },
+    glsl: { vertex, fragment: carnivalToonFragment(map !== undefined, tone, withMirror, wobble && tone) },
+    wgsl: { vertex: carnivalVertexWgsl(wobble && tone ? "gate" : tone ? "tone" : "plain"), fragment: carnivalToonFragmentWgsl(map !== undefined, tone, withMirror, wobble && tone) },
     uniforms: {
       baseColor: { type: "color3", value: [...base] },
       emissive: { type: "color3", value: [...emissive] },
@@ -334,23 +333,6 @@ export const carnivalShockwaveSpec = (): CustomSpec => ({
   side: "double"
 });
 
-/** 6.4.2 Single-draw GPU-animated bouncing 3D glossy paint droplets (paired GLSL + WGSL). */
-export const carnivalDropletsSpec = (look: SplatLook): CustomSpec => {
-  const tod = timeOfDay(look, 0) as TimeOfDay;
-  return {
-    glsl: { vertex: CARNIVAL_DROPLETS_VERTEX, fragment: CARNIVAL_DROPLETS_FRAGMENT },
-    wgsl: { vertex: CARNIVAL_DROPLETS_VERTEX_WGSL, fragment: CARNIVAL_DROPLETS_FRAGMENT_WGSL },
-    uniforms: {
-      crDrop: { type: "vec4", value: [0, 0.92, 18.5, 0] },
-      crColor: { type: "color3", value: [1, 0.45, 0.35] },
-      crSunDir: { type: "vec3", value: [...tod.sunDirection] },
-      crSunColor: { type: "color3", value: scale3(tod.sunColor, tod.sunIntensity) }
-    },
-    transparent: true,
-    side: "double"
-  };
-};
-
 /** Horizontal quad for the chromatic gate-burst shockwave ring (`[-1..1]` expanded in vertex shader). */
 function shockwaveDiscMesh(): MeshData {
   return {
@@ -359,38 +341,6 @@ function shockwaveDiscMesh(): MeshData {
     uvs: [0, 0, 1, 0, 1, 1, 0, 1],
     indices: [0, 2, 1, 0, 3, 2]
   };
-}
-
-/** Single-draw mesh of 48 glossy bouncing paint droplets (`tone` = `(azimuth, radialSpeed, launchVelY)`). */
-function bouncingDropletsMesh(): { readonly mesh: MeshData; readonly tones: number[] } {
-  const unit = sphereMesh(0.145, 8, 6);
-  const count = 48;
-  const positions: number[] = [];
-  const normals: number[] = [];
-  const uvs: number[] = [];
-  const tones: number[] = [];
-  const indices: number[] = [];
-  const vPer = unit.positions.length / 3;
-  const h = (n: number): number => {
-    const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-    return s - Math.floor(s);
-  };
-  for (let i = 0; i < count; i++) {
-    const baseV = i * vPer;
-    const az = (i / count) * Math.PI * 2 + (h(i * 3 + 1) - 0.5) * 0.28;
-    const radialSpeed = 2.4 + h(i * 3 + 2) * 4.6;
-    const launchVy = 3.8 + h(i * 3 + 3) * 4.8;
-    const radiusScale = 0.62 + h(i * 5 + 7) * 0.92;
-    const delaySeed = h(i * 7 + 13);
-    for (let v = 0; v < vPer; v++) {
-      positions.push(unit.positions[v * 3]!, unit.positions[v * 3 + 1]!, unit.positions[v * 3 + 2]!);
-      normals.push(unit.normals[v * 3]!, unit.normals[v * 3 + 1]!, unit.normals[v * 3 + 2]!);
-      uvs.push(radiusScale, delaySeed);
-      tones.push(az, radialSpeed, launchVy);
-    }
-    for (const idx of unit.indices) indices.push(baseV + idx);
-  }
-  return { mesh: { positions, normals, uvs, indices }, tones };
 }
 
 /** One of each distinct program, so a unit test can compile exactly what the app draws with. */
@@ -412,8 +362,7 @@ export const allProgramSpecs = (): readonly { readonly name: string; readonly sp
     { name: "carnival-sea", spec: carnivalSeaSpec(LOOKS.carnival) },
     { name: "carnival-curtain", spec: carnivalCurtainSpec(LOOKS.carnival) },
     { name: "carnival-ink", spec: carnivalInkSpec(unitTex) },
-    { name: "carnival-shockwave", spec: carnivalShockwaveSpec() },
-    { name: "carnival-droplets", spec: carnivalDropletsSpec(LOOKS.carnival) }
+    { name: "carnival-shockwave", spec: carnivalShockwaveSpec() }
   ];
 };
 
@@ -926,7 +875,9 @@ const PAINT_LINEAR: readonly Rgb[] = COLORS.map(hexLinear);
 export const SPLATTER_ON_RIBBON = 0.56;
 
 /** Additive strength of the gate shockwave. At 1.25 its rings lit the near deck to white at every gate (WCAG 2.3.1). */
-export const SHOCKWAVE_STRENGTH = 0.45;
+export const SHOCKWAVE_STRENGTH = 0.25;
+/** Ball sized, for the same reason (it was 5.4 m). */
+export const SHOCKWAVE_RADIUS = 2;
 
 /** CR-C2 title rail length (s) and game-over orbit rate (rad/s). */
 export const TITLE_RAIL_SECONDS = 3;
@@ -1115,17 +1066,19 @@ export function buildWorld(options: WorldOptions): World {
       };
   const splats = new Batch(splatMesh, POOL.splatters, hexLinear(COLORS[0] as string));
   splatVertexCount = splats.vertsPer;
+  /** The wet paint of the ribbon and the crown thrown out of it. */
+  const ribbonSpec = (): CustomSpec => toon([1, 1, 1], { tone: true, gloss: look.toon?.gloss.fresh ?? 0, drySeconds: look.toon?.gloss.drySeconds ?? 0, reflect: false });
   if (carnival) {
     const trail = paintTrailMesh();
     builder.add(geometry.custom(geometry.dynamic({
       positions: f32(trail.positions), normals: f32(trail.normals), uvs: f32(trail.uvs), indices: Uint32Array.from(trail.indices), bounds: OPEN_BOUNDS,
       attributes: { tone: { itemSize: 3, data: new Float32Array(trail.positions.length) } }
-    }), { name: "paint-trail", material: material.custom(toon([1, 1, 1], { tone: true, gloss: look.toon?.gloss.fresh ?? 0, drySeconds: look.toon?.gloss.drySeconds ?? 0, reflect: false })) }).runtime({ id: "paint-trail" }));
+    }), { name: "paint-trail", material: material.custom(ribbonSpec()) }).runtime({ id: "paint-trail" }));
   }
   addBatch("splats", splats, toon([1, 1, 1], { tone: true, gloss: look.toon?.gloss.fresh ?? 0, drySeconds: look.toon?.gloss.drySeconds ?? 0, reflect: false }));
 
   /* thick paint thrown at every matched gate */
-  const roadPaint = carnival ? createRoadPaint({ id: "gate-paint", tier: detectSplashTier(false), halfRoad: 4.1, floor: 0.05, seed: 0x5b1a }) : null;
+  const roadPaint = carnival ? createRoadPaint({ id: "gate-paint", tier: detectSplashTier(false), halfRoad: 4.1, floor: 0.05, seed: 0x5b1a, crownMaterial: material.custom(ribbonSpec()) }) : null;
   for (const paint of roadPaint?.nodes ?? []) builder.add(paint);
 
   /* particles (world space, rewritten while any is alive), clouds (drift frame), streaks (rewritten per frame), shield */
@@ -1194,16 +1147,11 @@ export function buildWorld(options: WorldOptions): World {
       loop: false,
       position: [0, -500, 0]
     }).runtime({ id: "ripple-burst" }));
-    /* 6.4.2 Chromatic gate-burst shockwave ring + bouncing 3D glossy paint droplets (carnival only, +2 draws) */
+    /* 6.4.2 Chromatic gate-burst shockwave ring (carnival only, +1 draw) */
     const swMesh = shockwaveDiscMesh();
     builder.add(geometry.custom(geometry.dynamic({
       positions: f32(swMesh.positions), normals: f32(swMesh.normals), uvs: f32(swMesh.uvs), indices: Uint32Array.from(swMesh.indices), bounds: OPEN_BOUNDS
     }), { name: "gate-shockwave", material: material.custom(carnivalShockwaveSpec()), castShadow: false, receiveShadow: false }).runtime({ id: "gate-shockwave" }));
-    const drops = bouncingDropletsMesh();
-    builder.add(geometry.custom(geometry.dynamic({
-      positions: f32(drops.mesh.positions), normals: f32(drops.mesh.normals), uvs: f32(drops.mesh.uvs), indices: Uint32Array.from(drops.mesh.indices), bounds: OPEN_BOUNDS,
-      attributes: { tone: { itemSize: 3, data: f32(drops.tones) } }
-    }), { name: "gate-droplets", material: material.custom(carnivalDropletsSpec(look)), castShadow: false, receiveShadow: false }).runtime({ id: "gate-droplets" }));
   }
 
   /* Post stack (carnival): warm cinematic bloom, grade, vignette, fused post-AA (4x MSAA <= 2.4 Mpx / FXAA on Retina > 2.4 Mpx),
@@ -1251,7 +1199,6 @@ export function buildWorld(options: WorldOptions): World {
         node("sparks-burst").setVisible(false);
         node("ripple-burst").setVisible(false);
         node("gate-shockwave").setVisible(false);
-        node("gate-droplets").setVisible(false);
       }
 
       const segSlots = new Slots<Segment>(MAX_SEG);
@@ -1300,6 +1247,7 @@ export function buildWorld(options: WorldOptions): World {
         for (const id of TOON_NODE_IDS) {
           writeUniforms(node(id), lightUniforms);
         }
+        if (roadPaint?.crownId) writeUniforms(node(roadPaint.crownId), lightUniforms);
         if (look.spires) node("spires").setUniform?.("emissive", [...spireHaze(tod)]);
         const clouds = node("clouds");
         clouds.setUniform?.("crSunDir", [...tod.sunDirection]);
@@ -1314,8 +1262,6 @@ export function buildWorld(options: WorldOptions): World {
           node("cloud-sea").setUniform?.("crFogColor", [...tod.horizon]);
         }
         const d = tod.sunDirection;
-        node("gate-droplets").setUniform?.("crSunDir", [...d]);
-        node("gate-droplets").setUniform?.("crSunColor", scale3(tod.sunColor, tod.sunIntensity));
         node(BACKDROP_KEY_ID).setLight?.({
           position: [d[0] * 100, d[1] * 100, d[2] * 100],
           intensity: BACKDROP_KEY_SCALE * tod.sunIntensity,
@@ -1677,6 +1623,7 @@ export function buildWorld(options: WorldOptions): World {
           const dry = [p.z, Math.max(1, o.speed), look.toon?.gloss.drySeconds ?? 0];
           node("splats").setUniform?.("crDry", dry);
           node("paint-trail").setUniform?.("crDry", dry);
+          if (roadPaint?.crownId) node(roadPaint.crownId).setUniform?.("crDry", dry);
           if (look.cloudSea) node("cloud-sea").setUniform?.("crScroll", -drift * 0.045 * look.cloudSea.scroll);
           const ink = node("ink-burst");
           const sparks = node("sparks-burst");
@@ -1685,7 +1632,8 @@ export function buildWorld(options: WorldOptions): World {
           const active = burst && burst.progress >= 0 && burst.progress < 1;
           if (active && burst) {
             const kind = burst.kind ?? "ink";
-            const expand = 0.72 + 1.05 * Math.pow(burst.progress, 0.55);
+            /* the ink sheet is cream white: small, so that it does not cover the ribbon at every match */
+            const expand = (kind === "ink" ? 0.45 : 1) * (0.72 + 1.05 * Math.pow(burst.progress, 0.55));
             const showInk = kind === "ink";
             const showSparks = kind === "sparks";
             const showRipple = kind === "ripple";
@@ -1699,27 +1647,18 @@ export function buildWorld(options: WorldOptions): World {
             sparks.setVisible(false);
             ripple.setVisible(false);
           }
-          /* 6.4.2 Chromatic gate-burst shockwave & bouncing 3D glossy paint droplets */
+          /* 6.4.2 Chromatic gate-burst shockwave. The thrown paint is `roadPaint`: the translucent droplets that used to lie
+             here streamed over the ribbon and the deck behind the ball (WCAG 2.3.1). */
           const swNode = node("gate-shockwave");
-          const drNode = node("gate-droplets");
           const burstAge = o.phase === "playing" && !view.reducedMotion ? elapsed - burstStart : 999;
           const swDur = 0.56;
-          const drDur = 0.92;
           if (burstAge >= 0 && burstAge < swDur) {
             swNode.setVisible(true).setPosition(burstX, 0.24, burstRoadZ + roadZ);
-            swNode.setUniform?.("crBurst", [burstAge / swDur, 5.4, SHOCKWAVE_STRENGTH, 1]);
+            swNode.setUniform?.("crBurst", [burstAge / swDur, SHOCKWAVE_RADIUS, SHOCKWAVE_STRENGTH, 1]);
             swNode.setUniform?.("crColor", [...burstColor]);
           } else {
             swNode.setVisible(false);
             swNode.setUniform?.("crBurst", [0, 5.4, 0, 0]);
-          }
-          if (burstAge >= 0 && burstAge < drDur) {
-            drNode.setVisible(true).setPosition(burstX, 0, burstRoadZ + roadZ);
-            drNode.setUniform?.("crDrop", [burstAge, drDur, 18.5, 1]);
-            drNode.setUniform?.("crColor", [...burstColor]);
-          } else {
-            drNode.setVisible(false);
-            drNode.setUniform?.("crDrop", [0, drDur, 18.5, 0]);
           }
         }
         /* camera */
@@ -1749,7 +1688,7 @@ export function buildWorld(options: WorldOptions): World {
         }
       }
       const batches = [deck, rails, dashes, gates, ...(gateCurtains ? [gateCurtains] : []), ...(gateShadows ? [gateShadows] : []), gateSymbols, ballSymbol, splats, particles, clouds, streaks];
-      const parked = [...pickupNodeIds(), "shield", "guide", "ball-symbol", ...(carnival ? ["ink-burst", "sparks-burst", "ripple-burst", "gate-shockwave", "gate-droplets"] : [])];
+      const parked = [...pickupNodeIds(), "shield", "guide", "ball-symbol", ...(carnival ? ["ink-burst", "sparks-burst", "ripple-burst", "gate-shockwave"] : [])];
       function warm(on: boolean): void {
         for (const id of parked) {
           const h = node(id).setVisible(on);

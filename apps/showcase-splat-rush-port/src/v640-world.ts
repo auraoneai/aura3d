@@ -204,7 +204,7 @@ export function buildWorld(options: WorldOptions): World {
   const splashShockwave = effects.shockwave({
     name: "splat-v64-shockwave",
     origin: [0, -500, 0],
-    maxRadius: 5.4,
+    maxRadius: 1.8,
     distortion: 0.38,
     duration: 0.46,
     ringWidth: 0.15,

@@ -11,6 +11,7 @@
  *   - The merged batches' `tone` attribute is the geometry's only custom attribute, so it sits at pool location 3.
  *   - `crGateP0/1` and `crGateT0/1` are `mat4` uniforms read by column, the same in both languages.
  */
+import { GATE_GONE } from "./shaders";
 
 const MARKER = "/* @aura3d-bindings */";
 
@@ -264,9 +265,9 @@ const MIRROR_APPLY = /* wgsl */ `
 `;
 
 /** `carnivalToonFragment(withMap, withTone, mirror)`. */
-export function carnivalToonFragmentWgsl(withMap: boolean, withTone = false, mirror = false): string {
+export function carnivalToonFragmentWgsl(withMap: boolean, withTone = false, mirror = false, passes = false): string {
   return stage([POW, SRGB, SHOULDER, BAND, HAZE, mirror ? MIRROR : ""], /* wgsl */ `
-@fragment fn fs_main(@location(0) vNormal: vec3<f32>, @location(1) vWorld: vec3<f32>, @location(2) vLocal: vec3<f32>, @location(3) vUv: vec2<f32>${withTone ? ", @location(4) vTone: vec3<f32>" : ""}) -> @location(0) vec4<f32> {
+@fragment fn fs_main(${passes ? "@builtin(position) fragCoord: vec4<f32>, " : ""}@location(0) vNormal: vec3<f32>, @location(1) vWorld: vec3<f32>, @location(2) vLocal: vec3<f32>, @location(3) vUv: vec2<f32>${withTone ? ", @location(4) vTone: vec3<f32>" : ""}) -> @location(0) vec4<f32> {
   var N = normalize(vNormal);
   let V = normalize(aura.u_cameraPosition - vWorld);
   if (dot(N, V) < 0.0) { N = -N; }
@@ -354,6 +355,8 @@ ${mirror ? MIRROR_APPLY : ""}
   let inkMask = step(0.001, aura.u_crInk.w) * (1.0 - splatMask) * (1.0 - smoothstep(aura.u_crInk.w - inkFw, aura.u_crInk.w + inkFw, ndv));
   c = mix(c, aura.u_crInk.rgb, inkMask * 0.88);
   c = mix(c, aura.u_crNear.rgb, aura.u_crNear.w * (1.0 - smoothstep(16.0, 40.0, length(vWorld - aura.u_cameraPosition))));
+${passes ? `  let gone = smoothstep(${GATE_GONE.from.toFixed(1)}, ${GATE_GONE.gone.toFixed(1)}, vWorld.z);
+  if (gone > fract(52.9829189 * fract(dot(fragCoord.xy, vec2<f32>(0.06711056, 0.00583715))))) { discard; }` : ""}
   return vec4<f32>(haze(shoulder(c), vWorld) + aura.u_emissive, aura.u_alpha);
 }`);
 }
@@ -435,7 +438,7 @@ export const CARNIVAL_CURTAIN_FRAGMENT_WGSL = stage([HAZE], /* wgsl */ `
   let scallop = 1.0 - smoothstep(0.93, 0.995, vUv.y + 0.028 * abs(sin(vUv.x * 15.70796)));
   let sheen = mix(vTone, vec3<f32>(1.0), 0.30 * (dripMeniscus + postRim * 0.65) + 0.54 * mark);
   var a = aura.u_alpha * clamp(0.05 + 0.05 * ripple + 0.24 * dripMeniscus + 0.24 * postRim + 0.35 * mark, 0.0, 0.56);
-  a = a * smoothstep(0.0, 0.08, vUv.y) * (0.72 + 0.28 * scallop);
+  a = a * smoothstep(0.0, 0.08, vUv.y) * (0.72 + 0.28 * scallop) * (1.0 - smoothstep(${GATE_GONE.from.toFixed(1)}, ${GATE_GONE.gone.toFixed(1)}, vWorld.z));
   return vec4<f32>(haze(sheen, vWorld), a);
 }`);
 
@@ -495,88 +498,4 @@ export const CARNIVAL_SHOCKWAVE_FRAGMENT_WGSL = stage([POW], /* wgsl */ `
   let a = clamp((max(max(ringR, ringG), ringB) + echo * 0.6) * fade * aura.u_crBurst.z * isLive, 0.0, 1.0);
   if (a < 0.004) { discard; }
   return vec4<f32>(col * aura.u_crBurst.z, a);
-}`);
-
-export const CARNIVAL_DROPLETS_VERTEX_WGSL = stage([CLIP], /* wgsl */ `
-struct DropletVarying {
-  @builtin(position) position: vec4<f32>,
-  @location(0) vNormal: vec3<f32>,
-  @location(1) vWorld: vec3<f32>,
-  @location(2) vFade: f32,
-};
-@vertex fn vs_main(
-  @location(0) a_position: vec3<f32>,
-  @location(1) a_normal: vec3<f32>,
-  @location(2) a_uv: vec2<f32>,
-  @location(3) tone: vec3<f32>
-) -> DropletVarying {
-  var out: DropletVarying;
-  let isLive = step(0.5, aura.u_crDrop.w);
-  let dur = max(aura.u_crDrop.y, 0.1);
-  let t = max(0.0, aura.u_crDrop.x - a_uv.y * 0.045);
-  let life = clamp(t / dur, 0.0, 1.0);
-  let az = tone.x;
-  let vRad = tone.y;
-  let vy0 = tone.z;
-  let g = max(aura.u_crDrop.z, 1.0);
-  let yStart = 0.72;
-  let floorY = 0.095;
-  let hDrop = max(yStart - floorY, 0.01);
-  let vImp1 = sqrt(vy0 * vy0 + 2.0 * g * hDrop);
-  let t1 = (vy0 + vImp1) / g;
-  let vy1 = vImp1 * 0.56;
-  let t2 = t1 + (2.0 * vy1) / g;
-  let vy2 = vy1 * 0.50;
-  var yPos = floorY;
-  var curVy = 0.0;
-  var squash = 0.0;
-  if (t < t1) {
-    yPos = yStart + vy0 * t - 0.5 * g * t * t;
-    curVy = vy0 - g * t;
-  } else if (t < t2) {
-    let tb = t - t1;
-    yPos = floorY + vy1 * tb - 0.5 * g * tb * tb;
-    curVy = vy1 - g * tb;
-    squash = exp(-tb * 28.0) * 0.42;
-  } else {
-    let tb = t - t2;
-    yPos = floorY + max(0.0, vy2 * tb - 0.5 * g * tb * tb);
-    curVy = vy2 - g * tb;
-    squash = exp(-tb * 24.0) * 0.28;
-  }
-  yPos = max(yPos, floorY);
-  let drag = 1.0 - exp(-t * 1.15);
-  let dist = vRad * (drag / 1.15);
-  let center = vec3<f32>(cos(az) * dist, yPos, sin(az) * dist);
-  let popIn = smoothstep(0.0, 0.04, life);
-  let popOut = 1.0 - smoothstep(0.68, 1.0, life);
-  let rScale = a_uv.x * popIn * popOut * isLive;
-  let stretchY = (1.0 + clamp(abs(curVy) * 0.035, 0.0, 0.48)) * (1.0 - squash);
-  let stretchXZ = (1.0 / sqrt(max(stretchY, 0.45))) * (1.0 + squash * 0.45);
-  let localP = vec3<f32>(a_position.x * stretchXZ, a_position.y * stretchY, a_position.z * stretchXZ) * rScale;
-  let p = center + localP;
-  out.vWorld = (aura.u_modelMatrix * vec4<f32>(p, 1.0)).xyz;
-  let nScaled = normalize(vec3<f32>(a_normal.x / max(stretchXZ, 0.2), a_normal.y / max(stretchY, 0.2), a_normal.z / max(stretchXZ, 0.2)));
-  out.vNormal = normalize(a3dMat3Mul(aura.u_normalMatrix, nScaled));
-  out.vFade = popOut * isLive;
-  out.position = a3dRasterPosition(aura.u_modelViewProjection * vec4<f32>(p, 1.0));
-  return out;
-}`);
-
-export const CARNIVAL_DROPLETS_FRAGMENT_WGSL = stage([POW], /* wgsl */ `
-@fragment fn fs_main(@location(0) vNormal: vec3<f32>, @location(1) vWorld: vec3<f32>, @location(2) vFade: f32) -> @location(0) vec4<f32> {
-  if (vFade < 0.01) { discard; }
-  var N = normalize(vNormal);
-  let V = normalize(aura.u_cameraPosition - vWorld);
-  if (dot(N, V) < 0.0) { N = -N; }
-  let ndl = max(dot(N, aura.u_crSunDir), 0.0);
-  let fres = 1.0 - max(dot(N, V), 0.0);
-  let H = normalize(aura.u_crSunDir + V);
-  let nh = max(dot(N, H), 0.0);
-  let core = mix(aura.u_crColor * 0.85, aura.u_crColor * 1.38, 0.35 + 0.65 * smoothstep(0.05, 0.85, ndl));
-  let sss = a3dPow(clamp(dot(V, normalize(-aura.u_crSunDir + N * 0.4)), 0.0, 1.0), 2.5);
-  var col = core + aura.u_crColor * (sss * 0.55 + a3dPow(fres, 2.2) * 0.45);
-  let spec = a3dPow(nh, 64.0) * 0.95 + a3dPow(nh, 200.0) * 1.65;
-  col = col + aura.u_crSunColor * spec + vec3<f32>(0.95, 0.97, 1.0) * (0.08 + 0.55 * a3dPow(fres, 4.0));
-  return vec4<f32>(col, clamp(vFade * 0.96, 0.0, 1.0));
 }`);

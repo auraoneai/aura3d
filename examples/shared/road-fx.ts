@@ -14,11 +14,11 @@
  * speed and stands still on screen, blobs land on the player's own trail, pieces are few and close to the road's
  * brightness, and both shrink away before the last metres in front of the camera. `road-flicker.test.ts` measures this.
  */
-import { instances, material, type AuraApp, type AuraNodeBuilder, type AuraSceneNode } from "@aura3d/engine";
+import { geometry, instances, material, type AuraApp, type AuraMaterialSpec, type AuraNodeBuilder, type AuraSceneNode } from "@aura3d/engine";
 import { seededRandom } from "@aura3d/engine/procedural";
 import { bakeBevelledBoxes } from "../../apps/showcase-port-shared/bevelledBoxes";
 import { SettlingDebris, type DebrisBurst, type DebrisHandle } from "../../apps/showcase-port-shared/settlingDebris";
-import { createSplashRuntime, type SplashField, type SplashTier } from "./liquid-splash";
+import { SPLASH_BUDGETS, SplashField, WATER_STYLE, type SplashTier } from "./liquid-splash";
 
 type Rgb = readonly [number, number, number];
 type Nodes = Pick<AuraApp["nodes"], "get">;
@@ -139,6 +139,8 @@ export interface RoadPaint {
   readonly nodes: readonly AuraNodeBuilder<AuraSceneNode>[];
   readonly blobs: PaintBlobs;
   readonly crown: SplashField;
+  /** The crown's node, or null on a tier that throws none. */
+  readonly crownId: string | null;
   hit(at: PaintHit, still: boolean): void;
   /** Moves the paint on for the road position `travelled` and writes it to the mounted nodes. */
   frame(nodes: Nodes, dt: number, travelled: number): void;
@@ -146,36 +148,78 @@ export interface RoadPaint {
   warm(nodes: Nodes, on: boolean): void;
 }
 
-export function createRoadPaint(options: { readonly id: string; readonly tier: SplashTier; readonly halfRoad: number; readonly floor: number; readonly seed?: number }): RoadPaint {
+export interface RoadPaintOptions {
+  readonly id: string;
+  readonly tier: SplashTier;
+  readonly halfRoad: number;
+  readonly floor: number;
+  readonly seed?: number;
+  /** Material of the crown, to match the game's own paint. It gets the hit's colour in a per-vertex `tone`. Default: satin paint. */
+  readonly crownMaterial?: AuraMaterialSpec;
+}
+
+/** One crown of paint: a single opaque sheet, so nothing pale shows through it while the road rushes past behind. */
+function crownNode(id: string, field: SplashField, paint: Float32Array, custom: AuraMaterialSpec | undefined): AuraNodeBuilder<AuraSceneNode> {
+  const { columns, rows } = field.budget, mesh = field.meshes[0]!, indices: number[] = [];
+  for (let c = 0; c < columns; c++) for (let r = 0; r + 1 < rows; r++) {
+    const a = c * rows + r, b = a + rows;
+    indices.push(a, b, a + 1, a + 1, b, b + 1);
+  }
+  return geometry.custom(geometry.dynamic({
+    positions: mesh.positions, normals: mesh.normals, uvs: new Float32Array((mesh.positions.length / 3) * 2), indices: Uint16Array.from(indices),
+    ...(custom ? { attributes: { tone: { itemSize: 3, data: paint } } } : { colors: paint })
+  }), {
+    name: id, castShadow: false, receiveShadow: false, frustumCulled: false,
+    material: custom ?? material.pbr({ name: `${id} paint`, color: "#ffffff", vertexColors: "on", roughness: 0.5, metalness: 0, doubleSided: true })
+  }).position(0, PARKED_Y, 0).runtime({ id, mutable: true });
+}
+
+export function createRoadPaint(options: RoadPaintOptions): RoadPaint {
   const { id, tier } = options, budget = PAINT_BUDGETS[tier], blobId = `${id}-blobs`;
   const blobs = new PaintBlobs(budget.blobs, options.halfRoad, options.floor, options.seed);
-  // The crown takes the colour of the latest hit: the splash reads these arrays at every step.
-  const sheet: [number, number, number] = [1, 1, 1], rim: [number, number, number] = [1, 1, 1];
-  const crown = createSplashRuntime({
-    id: `${id}-crown`, tier, budget: { drops: 0, rings: 0, foam: 0 },
-    style: { sheet, drop: [1, 1, 1], foam: rim, sheetAlpha: 0.96, roughness: 0.16, dropSize: [0.1, 0.2], gravity: GRAVITY, restSeconds: 0 }
-  });
+  const { columns, rows, sheets } = SPLASH_BUDGETS[tier], stride = options.crownMaterial ? 3 : 4;
+  const crown = new SplashField({ sheets: Math.min(1, sheets), columns, rows, drops: 0, rings: 0, foam: 0 }, { ...WATER_STYLE, gravity: GRAVITY });
+  const crownId = sheets > 0 ? `${id}-crown` : null, crownPaint = new Float32Array((columns + 1) * rows * stride).fill(1);
   const node = instances.sphere({
     name: `${id} blobs`, size: 1, params: { widthSegments: 16, heightSegments: 10 }, castShadow: tier === "full", receiveShadow: true, frustumCulled: false,
     material: material.pbr({ name: `${id} wet paint`, color: "#ffffff", roughness: 0.14, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.06 }),
     transforms: Array.from({ length: budget.blobs }, () => ({ position: [0, PARKED_Y, 0] as [number, number, number], scale: 1e-4 })),
     colors: Array.from({ length: budget.blobs }, () => "#ffffff")
   }).runtime({ id: blobId, mutable: true });
-  let shown = true, sinceCrown = CROWN_SECONDS;
+  let shown = true, crownShown = true, recolour = false, sinceCrown = CROWN_SECONDS;
+  const drawCrown = (nodes: Nodes, dt: number): void => {
+    if (!crownId) return;
+    crown.step(dt);
+    const on = crown.active;
+    if (!on && !crownShown) return;
+    const handle = nodes.get(crownId);
+    if (!handle) return;
+    if (on !== crownShown) handle.setVisible(crownShown = on);
+    if (!on) return;
+    const mesh = crown.meshes[0]!, at = crown.sheets;
+    handle.setPosition(at[0]!, at[1]!, at[2]!);
+    handle.updateAttribute?.("position", { array: mesh.positions, skipBoundsRefresh: true });
+    handle.updateAttribute?.("normal", { array: mesh.normals, skipBoundsRefresh: true });
+    if (recolour) handle.updateAttribute?.(stride === 3 ? "tone" : "color", { array: crownPaint, skipBoundsRefresh: true });
+    recolour = false;
+  };
   return {
-    nodes: [node, ...crown.nodes], blobs, crown: crown.field,
+    nodes: crownId ? [node, crownNode(crownId, crown, crownPaint, options.crownMaterial)] : [node], blobs, crown, crownId,
     hit(at, still) {
       const rested = sinceCrown >= CROWN_SECONDS;
       blobs.hit(at, budget.perHit, still || tier === "minimal", rested);
-      if (still || !rested) return;
+      if (still || !rested || !crownId) return;
       sinceCrown = 0;
-      for (let c = 0; c < 3; c++) { sheet[c] = at.rgb[c]!; rim[c] = Math.min(1, at.rgb[c]! * 1.12 + 0.05); }
-      // Wide enough to stand round the player instead of over it.
-      crown.field.throwUp({ x: at.x, y: options.floor, z: -0.6, strength: 0.75 * (at.strength ?? 1), radius: 1.05, pushZ: Math.min(4, at.speed * 0.16), surface: false });
+      recolour = true;
+      for (let v = 0; v < crownPaint.length; v += stride) for (let c = 0; c < 3; c++) crownPaint[v + c] = at.rgb[c]!;
+      // Low and round the player, travelling with it: pushed back towards the camera it streamed over the road.
+      crown.throwUp({ x: at.x, y: options.floor, z: -0.6, strength: 0.45 * (at.strength ?? 1), radius: 0.8, surface: false });
+      // The field counts its live parts while it steps, and steps only while something is alive: a sheet alone never started.
+      crown.liveSheets = 1;
     },
     frame(nodes, dt, travelled) {
       sinceCrown += dt;
-      crown.frame(nodes, dt);
+      drawCrown(nodes, dt);
       blobs.step(dt, travelled);
       const live = blobs.live > 0;
       if (!live && !shown) return;
@@ -184,8 +228,11 @@ export function createRoadPaint(options: { readonly id: string; readonly tier: S
       handle.setInstanceMatrices(blobs.matrices, blobs.capacity, blobs.rgba);
       if (live !== shown) handle.setVisible(shown = live);
     },
-    clear() { blobs.clear(); crown.field.clear(); sinceCrown = CROWN_SECONDS; },
-    warm(nodes, on) { nodes.get(blobId)?.setVisible(shown = on || blobs.live > 0); }
+    clear() { blobs.clear(); crown.clear(); sinceCrown = CROWN_SECONDS; },
+    warm(nodes, on) {
+      nodes.get(blobId)?.setVisible(shown = on || blobs.live > 0);
+      if (crownId) nodes.get(crownId)?.setVisible(crownShown = on || crown.active);
+    }
   };
 }
 

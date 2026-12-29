@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { PaintTrail, TRAIL_COLUMNS, TRAIL_HEIGHT, TRAIL_ROWS, TRAIL_STEP, paintTrailMesh, trailHalfWidth } from "../../../examples/splat-rush-port/paintTrail";
 import { buildCarnivalInkHazardMesh } from "../../../examples/splat-rush-port/art/proceduralModels";
+import { GATE_GONE, carnivalToonFragment } from "../../../examples/splat-rush-port/shaders";
+import { carnivalToonFragmentWgsl } from "../../../examples/splat-rush-port/shaders-wgsl";
 import { SHOCKWAVE_STRENGTH, SPLATTER_ON_RIBBON } from "../../../examples/splat-rush-port/world";
 
 const RED = [0.8, 0.05, 0.04] as const;
@@ -36,6 +38,15 @@ describe("splat rush paint ribbon", () => {
     for (let i = 0; i < positions.length; i += 3) reach = Math.max(reach, Math.hypot(positions[i]!, positions[i + 2]!));
     for (let road = 0; road < 400; road += 0.25) narrowest = Math.min(narrowest, trailHalfWidth(road));
     expect(reach * SPLATTER_ON_RIBBON).toBeLessThanOrEqual(narrowest);
+  });
+
+  it("passed gates fade out where they stand, over the same stretch on both backends", () => {
+    const range = `smoothstep(${GATE_GONE.from.toFixed(1)}, ${GATE_GONE.gone.toFixed(1)}, vWorld.z)`;
+    expect(GATE_GONE.from).toBeGreaterThanOrEqual(0); // solid until the ball is through
+    expect(GATE_GONE.gone).toBeLessThanOrEqual(2); // gone well before the camera at 9 m
+    expect(carnivalToonFragment(false, true, false, true)).toContain(range);
+    expect(carnivalToonFragmentWgsl(false, true, false, true)).toContain(range);
+    expect(carnivalToonFragment(false, true)).not.toContain("discard");
   });
 
   it("starts again after a restart and never allocates new buffers", () => {

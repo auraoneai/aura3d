@@ -46,7 +46,7 @@ export const paintFilm = (road: Rgb, paint: Rgb, speed: number, every: number) =
 };
 
 export const breakFilm = (road: Rgb, panels: readonly Omit<PanelBreak, "speed">[], speed: number, every: number) => {
-  let matrices = new Float32Array(0), rgba: Float32Array | undefined, travelled = 0, n = 0;
+  let matrices: Float32Array = new Float32Array(0), rgba: Float32Array | undefined, travelled = 0, n = 0;
   const node = { setInstanceMatrices: (m: Float32Array, _n: number, c?: Float32Array) => { matrices = m; rgba = c; }, setVisible: () => undefined };
   const debris = new RoadDebris({ tier: "full", resolve: () => node, halfRoad: 4, seed: 9, reducedMotion: () => false });
   return film(road, null, 6, (f, disc) => {

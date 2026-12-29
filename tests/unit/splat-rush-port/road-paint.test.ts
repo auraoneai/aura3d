@@ -69,6 +69,33 @@ describe("road paint", () => {
     expect(thrown).toBeLessThanOrEqual(3);
   });
 
+  it("the crown is one opaque sheet in the hit's colour, stays with the player and stays low", () => {
+    const paint = createRoadPaint({ id: "p", tier: "full", halfRoad: 4, floor: FLOOR });
+    const node = paint.nodes.map((n) => n.toJSON() as unknown as { runtime?: { id?: string }; material?: { alphaMode?: string; opacity?: number } }).find((n) => n.runtime?.id === paint.crownId)!;
+    expect(node.material?.alphaMode ?? "opaque").toBe("opaque");
+    const places: number[] = [], colours: number[][] = [];
+    const handle = {
+      setInstanceMatrices: () => undefined, setVisible: () => undefined,
+      setPosition: (_x: number, _y: number, z: number) => { places.push(z); },
+      updateAttribute: (name: string, u: { array: Float32Array }) => { if (name === "color") colours.push(Array.from(u.array.slice(0, 3))); }
+    };
+    const nodes = { get: () => handle } as unknown as Parameters<typeof paint.frame>[0];
+    paint.hit(HIT, false);
+    let top = 0, back = -Infinity;
+    for (let i = 0; i < 90; i++) {
+      paint.frame(nodes, 1 / 60, i / 3);
+      if (!paint.crown.active) break;
+      const mesh = paint.crown.meshes[0]!.positions;
+      for (let k = 0; k < mesh.length; k += 3) { top = Math.max(top, mesh[k + 1]!); back = Math.max(back, mesh[k + 2]! + places.at(-1)!); }
+    }
+    expect(paint.crown.active).toBe(false);
+    expect(colours).toHaveLength(1);
+    colours[0]!.forEach((v, c) => expect(v).toBeCloseTo(HIT.rgb[c]!, 5));
+    expect(top).toBeGreaterThan(0.3);
+    expect(top).toBeLessThan(1.3); // about the ball's height
+    expect(back).toBeLessThan(2.5); // never streams towards the camera at 9 m
+  });
+
   it("reduced motion lays blobs down without throwing anything", () => {
     const blobs = new PaintBlobs(6, 4, FLOOR);
     blobs.hit(HIT, 6, true);
