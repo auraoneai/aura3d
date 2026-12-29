@@ -11,11 +11,16 @@
 import { effects, type AuraCustomPostPass } from "@aura3d/engine";
 import { MotionComfort, type ComfortHost, type ComfortPose, type ComfortStrength, type ComfortSubject } from "../shared/motion-comfort";
 
-/** The fields are the shared pass's. `red` is the share of its colour a saturated red loses at full speed. */
+/**
+ * The fields are the shared pass's. `red` is the share of its colour a saturated red loses at full speed. The smear is short
+ * and the brightness limit does most of the work, so posts, cobbles, puddles and loose tiles keep their shape; `beside` is
+ * the share of the smear left next to the runner, so the ground under the runner and the clones stays readable.
+ */
 export const RUN_SMEAR: Omit<ComfortStrength, "centre"> & { readonly red: number } = {
-  from: 0.12, full: 0.32, smear: { seconds: 0.1, longest: 0.13, spacing: 8, taps: 12, behind: 0.15 },
-  limit: { knee: 0.02, bright: 0.045, dark: 0.07 }, gain: [0.35, 2.4], red: 0.3
+  from: 0.15, full: 0.4, smear: { seconds: 0.045, longest: 0.055, spacing: 8, taps: 8, behind: 0.15 },
+  limit: { knee: 0.012, bright: 0.03, dark: 0.045 }, gain: [0.3, 3], red: 0.3
 };
+export const BESIDE = { share: 0.35, near: 0.1, far: 0.3 } as const;
 export const CLONES = 3;
 /** Half extents of a clone, metres. */
 const CLONE = { width: 0.5, height: 1.05, depth: 0.5 } as const;
@@ -62,7 +67,8 @@ void main() {
   float speed = length(v) / (2.0 * u_lens.x);
   float fade = smoothstep(${f(from)}, ${f(full)}, speed) * (1.0 - sharpAt(v_uv, z));
   if (fade <= 0.001) return;
-  vec2 path = v / (2.0 * u_lens) * min(${f(smear.seconds)} * fade, ${f(smear.longest)} / speed);
+  float beside = u_subject.z > 0.0 ? 1.0 - smoothstep(${f(BESIDE.near)}, ${f(BESIDE.far)}, length((v_uv - u_subject.xy) * vec2(1.0, u_lens.y / u_lens.x))) : 0.0;
+  vec2 path = v / (2.0 * u_lens) * min(${f(smear.seconds)} * fade, ${f(smear.longest)} / speed) * (1.0 - ${f(1 - BESIDE.share)} * beside);
   float taps = clamp(ceil(length(path / u_texelSize) / ${f(smear.spacing)}), 3.0, ${f(smear.taps)});
   float jitter = fract(52.9829189 * fract(dot(floor(v_uv / u_texelSize), vec2(0.06711056, 0.00583715))));
   vec3 sum = pack(source.rgb);
@@ -131,7 +137,8 @@ fn sharpAt(at: vec2<f32>, z: f32) -> f32 {
   let speed = length(v) / (2.0 * lens.x);
   let fade = smoothstep(${f(from)}, ${f(full)}, speed) * (1.0 - sharpAt(here, z));
   if (fade <= 0.001) { return source; }
-  let path = v / (2.0 * lens) * min(${f(smear.seconds)} * fade, ${f(smear.longest)} / speed);
+  let beside = select(0.0, 1.0 - smoothstep(${f(BESIDE.near)}, ${f(BESIDE.far)}, length((here - u_fade.subject.xy) * vec2<f32>(1.0, lens.y / lens.x))), u_fade.subject.z > 0.0);
+  let path = v / (2.0 * lens) * min(${f(smear.seconds)} * fade, ${f(smear.longest)} / speed) * (1.0 - ${f(1 - BESIDE.share)} * beside);
   let texel = u_fade.header.xy;
   let taps = clamp(ceil(length(path / texel) / ${f(smear.spacing)}), 3.0, ${f(smear.taps)});
   let jitter = fract(52.9829189 * fract(dot(floor(here / texel), vec2<f32>(0.06711056, 0.00583715))));

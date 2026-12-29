@@ -39,14 +39,14 @@ describe("shadowstep motion fade", () => {
     expect(screenSpeed(run(0).fade.uniforms, 0.5, 0.1, 6)).toBeLessThan(0.01);
   });
 
-  it("draws out more than a row of cobbles where they pass fastest, and never more than an eighth of the view", () => {
+  it("draws out about two rows of cobbles where they pass fastest, and never more than a sixteenth of the view", () => {
     const { uniforms } = run(25).fade, { seconds, longest } = RUN_SMEAR.smear;
     for (const [v, depth] of [[0.03, 5.5], [0.1, 6.3], [0.18, 7.5]] as const) {
       const speed = screenSpeed(uniforms, 0.5, v, depth), covered = Math.min(seconds, longest / speed);
       // Metres of street under the smear; a row of stones is 0.57 m.
       expect(covered * 25).toBeGreaterThan(0.57);
     }
-    expect(longest).toBeLessThanOrEqual(0.13);
+    expect(longest).toBeLessThanOrEqual(0.06);
   });
 
   it("does not switch on and off while a hit shakes the camera", () => {
