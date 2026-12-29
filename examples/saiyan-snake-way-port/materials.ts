@@ -163,6 +163,8 @@ export const roadSpec = (): CustomSpec => ({
     roadSpine: { type: "color3", value: [...linearOf(STAGE_LOOK[0]!.road.spine)] },
     roadBelly: { type: "color3", value: [...linearOf(STAGE_LOOK[0]!.road.belly)] },
     roadTime: { type: "f32", value: 0 },
+    /** 0..1 surge blur (art/flashSafety.ts): flattens the paving and the gold wave that would strobe at surge speed. */
+    roadRush: { type: "f32", value: 0 },
     /**
      * GU47 phase 4: analytic sun shadows of the pilgrim gates (world.ts GATE_*), since their shadow-map casts do not land on
      * this custom road in software WebGL2. gateSun = (ground direction away from the sun along the road, across it, tan of

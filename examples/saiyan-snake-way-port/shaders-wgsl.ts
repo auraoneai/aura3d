@@ -291,7 +291,9 @@ export const FLAG_INSTANCED_FRAGMENT_WGSL = stage([MATH, ATMOSPHERE], /* wgsl */
   let back = a3dPow(max(dot(-V, L), 0.0), 2.0);
   let sheen = a3dPow(max(dot(N, normalize(L + V)), 0.0), 28.0);
   let col = vTint * (0.46 + 0.38 * max(N.y, 0.0) + 0.22 * max(dot(N, L), 0.0)) + vTint * aura.u_flagSunColor * back * 1.45 + aura.u_flagSunColor * sheen * 0.22;
-  return vec4<f32>(mix(col, aura.u_flagFogColor, fogAmount(camDist)), 1.0);
+  // Flags and posts pass the camera several times a second: near it they haze over so they cannot strobe (WCAG 2.3.1).
+  let nearHaze = 0.8 * (1.0 - smoothstep(14.0, 40.0, camDist));
+  return vec4<f32>(mix(col, aura.u_flagFogColor, max(fogAmount(camDist), nearHaze)), 1.0);
 }`);
 
 export const ISLAND_INSTANCED_VERTEX_WGSL = instancedVertex("island");
@@ -429,7 +431,7 @@ export const ROAD_FRAGMENT_WGSL = stage([MATH, NOISE, ATMOSPHERE_LIVE, SUN_SHADO
   let e = min(f, vec2<f32>(1.0) - f);
   let fw = fwidth(cell);
   let fwm = max(fw.x, fw.y);
-  let detail = 1.0 - smoothstep(mix(0.16, 0.07, aura.u_lookMode), mix(0.5, 0.28, aura.u_lookMode), fwm);
+  let detail = (1.0 - smoothstep(mix(0.16, 0.07, aura.u_lookMode), mix(0.5, 0.28, aura.u_lookMode), fwm)) * (1.0 - 0.8 * aura.u_roadRush);
   let bevel = mix(0.92, smoothstep(0.0, max(0.16, fwm * 1.5), min(e.x, e.y * 0.8)), detail);
   let joint = mix(0.9, smoothstep(0.0, max(0.05, fwm * 1.4), min(e.x, e.y)), detail);
   let tint = mix(0.5, fbm(floor(g) * 0.7 + vec2<f32>(3.1)), detail);
@@ -522,7 +524,7 @@ export const ROAD_FRAGMENT_WGSL = stage([MATH, NOISE, ATMOSPHERE_LIVE, SUN_SHADO
 
   let spineW = 0.22 + fwm * 0.4;
   let spine = (1.0 - smoothstep(spineW * 0.5, spineW, abs(vCross.x))) * top * aura.u_lookMode;
-  let wave = 0.55 + 0.45 * sin(s * 0.18 - aura.u_roadTime * 5.0);
+  let wave = 0.55 + 0.45 * sin(s * 0.18 - aura.u_roadTime * 5.0) * (1.0 - aura.u_roadRush);
   col = mix(col, aura.u_roadSpine * (1.2 + 0.9 * wave), spine * 0.9);
 
   let cracked = step(0.58, fbm(floor(g) * 0.37 + vec2<f32>(7.3))) * top * detail * aura.u_roadCrack * aura.u_lookMode;
@@ -538,7 +540,9 @@ export const ROAD_FRAGMENT_WGSL = stage([MATH, NOISE, ATMOSPHERE_LIVE, SUN_SHADO
   let rollZone = abs(aura.u_rollDir) * edge * step(-18.0, rollAhead) * (1.0 - smoothstep(0.0, 55.0, max(rollAhead, 0.0))) * aura.u_lookMode;
   let chevSign = select(-1.0, 1.0, vCross.x * aura.u_rollDir + 1e-4 >= 0.0);
   let chevPhase = fract((s * 0.28 - aura.u_roadTime * 2.2) + abs(vCross.x) * 0.35 * chevSign);
-  let chev = smoothstep(0.18, 0.42, chevPhase) * (1.0 - smoothstep(0.58, 0.82, chevPhase));
+  var chev = smoothstep(0.18, 0.42, chevPhase) * (1.0 - smoothstep(0.58, 0.82, chevPhase));
+  // The chevrons pass the runner about 9 times a second, so near the camera they melt into a steady glow (WCAG 2.3.1).
+  chev = mix(chev, 0.4, max(1.0 - smoothstep(14.0, 40.0, dist), aura.u_roadRush));
   let rollTint = mix(vec3<f32>(0.45, 0.94, 0.82), vec3<f32>(1.0, 0.78, 0.32), step(0.0, aura.u_rollDir));
   col = col + rollTint * rollZone * (0.35 + 0.95 * chev) * 1.1;
 

@@ -227,7 +227,9 @@ void main() {
   float back = pow(max(dot(-V, L), 0.0), 2.0);
   float sheen = pow(max(dot(N, normalize(L + V)), 0.0), 28.0);
   vec3 col = vTint * (0.46 + 0.38 * max(N.y, 0.0) + 0.22 * max(dot(N, L), 0.0)) + vTint * flagSunColor * back * 1.45 + flagSunColor * sheen * 0.22;
-  outColor = vec4(mix(col, flagFogColor, fogAmount(camDist)), 1.0);
+  // Flags and posts pass the camera several times a second: near it they haze over so they cannot strobe (WCAG 2.3.1).
+  float nearHaze = 0.8 * (1.0 - smoothstep(14.0, 40.0, camDist));
+  outColor = vec4(mix(col, flagFogColor, max(fogAmount(camDist), nearHaze)), 1.0);
 }`;
 
 /**
@@ -397,7 +399,7 @@ void main() {
   vec2 fw = fwidth(cell);
   float fwm = max(fw.x, fw.y);
   // GU47 SSR-08: the scale detail fades out earlier under the colour script (road tile moire past 30 m)
-  float detail = 1.0 - smoothstep(mix(0.16, 0.07, lookMode), mix(0.5, 0.28, lookMode), fwm);
+  float detail = (1.0 - smoothstep(mix(0.16, 0.07, lookMode), mix(0.5, 0.28, lookMode), fwm)) * (1.0 - 0.8 * roadRush);
   float bevel = mix(0.92, smoothstep(0.0, max(0.16, fwm * 1.5), min(e.x, e.y * 0.8)), detail);
   float joint = mix(0.9, smoothstep(0.0, max(0.05, fwm * 1.4), min(e.x, e.y)), detail);
   float tint = mix(0.5, fbm(floor(g) * 0.7 + 3.1), detail);
@@ -498,7 +500,7 @@ void main() {
   // GU47 SSR-08: the gold spine down the road's centre line, with a wave pulsing forward along the body
   float spineW = 0.22 + fwm * 0.4;
   float spine = (1.0 - smoothstep(spineW * 0.5, spineW, abs(vCross.x))) * top * lookMode;
-  float wave = 0.55 + 0.45 * sin(s * 0.18 - roadTime * 5.0);
+  float wave = 0.55 + 0.45 * sin(s * 0.18 - roadTime * 5.0) * (1.0 - roadRush);
   col = mix(col, roadSpine * (1.2 + 0.9 * wave), spine * 0.9);
 
   // GU47 SSR-17: THE BROKEN SPINE's cracked plates: thin coral-gold veins glowing through some of the top plates
@@ -517,6 +519,8 @@ void main() {
   float rollZone = abs(rollDir) * edge * step(-18.0, rollAhead) * (1.0 - smoothstep(0.0, 55.0, max(rollAhead, 0.0))) * lookMode;
   float chevPhase = fract((s * 0.28 - roadTime * 2.2) + abs(vCross.x) * 0.35 * sign(vCross.x * rollDir + 1e-4));
   float chev = smoothstep(0.18, 0.42, chevPhase) * (1.0 - smoothstep(0.58, 0.82, chevPhase));
+  // The chevrons pass the runner about 9 times a second, so near the camera they melt into a steady glow (WCAG 2.3.1).
+  chev = mix(chev, 0.4, max(1.0 - smoothstep(14.0, 40.0, dist), roadRush));
   vec3 rollTint = mix(vec3(0.45, 0.94, 0.82), vec3(1.0, 0.78, 0.32), step(0.0, rollDir));
   col += rollTint * rollZone * (0.35 + 0.95 * chev) * 1.1;
 

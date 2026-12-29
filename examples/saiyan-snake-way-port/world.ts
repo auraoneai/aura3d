@@ -60,6 +60,7 @@ import { createAmbientFx } from "./art/ambientFx";
 import { createVfxEventTracker } from "./art/vfxEvents";
 import { createCinePostDriver, type CinePostState } from "./art/cinePost";
 import { createShotDirector, type Shot } from "./art/shots";
+import { createThinning, finGrowth, keepAmount, lanternGrowth, rushAmount } from "./art/flashSafety";
 import { BEND_PROBE, auraPulse, createRunnerAnimator, runnerLean, type MixerActorLike, type RunnerAnimator } from "./art/motion";
 import { labCameraOptions, readLabFlags } from "../shared/lab-flags";
 
@@ -180,6 +181,8 @@ const CLOUD_BILLOW_SPACING = 3.8;
 export const DORSAL_SPINE_SPACING = 6;
 export const DORSAL_SPINE_PAIRS = 58;
 export const DORSAL_SPINE_SLOTS = DORSAL_SPINE_PAIRS * 2;
+/** How far (m) a thinned-out torii sinks into the serpent's body while a surge lasts (the gates are 16 m tall). */
+const GATE_SINK = 19;
 const VFX_PLASMA_SLOTS = 6;
 const VFX_DUST_SLOTS = 4;
 /** Vermilion shrine streamer silk tint hung beside each batched Japanese torii pillar. */
@@ -914,6 +917,9 @@ export function buildWorld(options: WorldOptions = {}): World {
       const toriiBuf = script ? new Float32Array(GATE_SLOTS * 16) : null;
       const toriiGirth = new Float32Array(GATE_SLOTS).fill(1);
       const spineBuf = script ? new Float32Array(DORSAL_SPINE_SLOTS * 16) : null;
+      /* photosensitive safety (art/flashSafety.ts): fewer gates and lanterns stand by the road while a surge lasts */
+      const gateThinning = createThinning(VERGE_SPACING * GATE_EVERY);
+      const lanternThinning = createThinning(58);
       const soulBuf = script ? new Float32Array(SOUL_COLUMN.count * 16) : null;
       const cloudBuf = script ? { data: new Float32Array(CLOUD_BILLOW_COUNT * 16), rgba: new Float32Array(CLOUD_BILLOW_COUNT * 4) } : null;
       const islandBufs = script && SPIRE_BANDS_SHOWN ? ISLAND_BANDS.map((b) => ({ band: b, data: new Float32Array(b.count * 16), rgba: new Float32Array(b.count * 4) })) : [];
@@ -970,6 +976,10 @@ export function buildWorld(options: WorldOptions = {}): World {
         const frame = frameAt(samples, Math.min(S.s, ROAD_LENGTH));
         node("sky").setPosition(frame.p[0], frame.p[1], frame.p[2]);
         node("sky").setUniform?.("skyTime", time);
+        const rush = rushAmount(S.speed);
+        const gateLevel = gateThinning.step(S.speed, dt), lanternLevel = lanternThinning.step(S.speed, dt);
+        node("road").setUniform?.("roadRush", rush);
+        node("road").setUniform?.("gateSpacing", VERGE_SPACING * GATE_EVERY * 2 ** Math.round(gateLevel));
 
         /* C12: warm road edges before the next missing plate + glowing edge chevrons ahead of inverted roll transitions */
         const gap = gapAhead(S);
@@ -1189,7 +1199,9 @@ export function buildWorld(options: WorldOptions = {}): World {
 
         /* roadside lanterns (pairs along the verge) and floating islands drifting past on both sides */
         for (let i = 0; i < LANTERN_COUNT; i++) {
-          const h = show(`lantern-${i}`, true);
+          const kept = keepAmount(Math.floor(i / 2), lanternLevel) > 0.5;
+          const h = show(`lantern-${i}`, kept);
+          if (!kept) continue;
           const side = i % 2 ? 1 : -1;
           const rel = mod(Math.floor(i / 2) * 58 - S.s, (LANTERN_COUNT / 2) * 58) - 26;
           const lf = frameAt(samples, Math.min(Math.max(S.s + rel, -40), ROAD_LENGTH));
@@ -1253,12 +1265,14 @@ export function buildWorld(options: WorldOptions = {}): World {
             for (let k = 0; k < DORSAL_SPINE_PAIRS; k++) {
               const ss = (sBase + k) * DORSAL_SPINE_SPACING;
               if (ss < -30 || ss > ROAD_LENGTH + 12) continue;
+              const grown = title ? 1 : finGrowth(ss - S.s);
+              if (grown <= 0) continue;
               const sf0 = frameAt(samples, ss);
               if (sf0.gap) continue;
               const sb = frameBasis(sf0);
               for (const bSide of [-1, 1] as const) {
                 const spAt = onRoad(sf0, bSide * 4.55 * sf0.girth, 0.76 * sf0.girth);
-                writeMatrix(spineBuf, si++ * 16, sb, spAt, sf0.girth);
+                writeMatrix(spineBuf, si++ * 16, sb, spAt, sf0.girth * grown);
               }
             }
             (node("viaduct-dorsal-spines") as Partial<ReturnType<typeof node>>).setInstanceMatrices?.(spineBuf, si);
@@ -1298,7 +1312,7 @@ export function buildWorld(options: WorldOptions = {}): World {
             for (const side of [-1, 1]) {
               const lf = frameAt(samples, Math.min(Math.max(s0, 0), ROAD_LENGTH));
               const lampAt = onRoad(lf, side * 9.6, 3.2);
-              writeMatrix(lampBuf, li++ * 16, frameBasis(lf), lampAt, 1);
+              writeMatrix(lampBuf, li++ * 16, frameBasis(lf), lampAt, title ? 1 : lanternGrowth(s0 - S.s));
               const pb = frameBasis(lf);
               writeMatrix(flagBuf.data, fi * 16, [pb[0] * 0.14, pb[1] * 0.14, pb[2] * 0.14, pb[3] * 4.9, pb[4] * 4.9, pb[5] * 4.9, pb[6] * 0.14, pb[7] * 0.14, pb[8] * 0.14], onRoad(lf, side * 9.6, 1.65), 1);
               flagBuf.rgba.set([...POST_TINT, 1], fi * 4); fi++;
@@ -1338,16 +1352,20 @@ export function buildWorld(options: WorldOptions = {}): World {
             // Idol torii feet scale with the body's girth: where the body is too slim (the tail) the inner posts would
             // stand in the outer lane, so no gate is raised there (pass-through QA)
             if (idol && !toriiClearsLanes(gf.girth)) continue;
+            const kept = keepAmount((first + k) / GATE_EVERY, gateLevel);
+            if (kept <= 0) continue;
+            const sink = -GATE_SINK * (1 - kept);
             const gb = frameBasis(gf);
             if (toriiBuf && gi < GATE_SLOTS) {
               // Idol torii: feet on the parapet and flank (girth-fitted), base under the lowest surface beneath them
               if (idol) toriiGirth[gi] = gf.girth;
-              writeMatrix(toriiBuf, gi++ * 16, gb, idol ? groundedBase(gf, (TORII_FEET[0] + TORII_FEET[1]) / 2 * TORII_FOOT_FIT * gf.girth, (TORII_FEET[1] - TORII_FEET[0]) / 2 * TORII_FOOT_FIT * gf.girth, 0, 0) : onRoad(gf, 0, -0.15), 1);
+              writeMatrix(toriiBuf, gi++ * 16, gb, addUp(idol ? groundedBase(gf, (TORII_FEET[0] + TORII_FEET[1]) / 2 * TORII_FOOT_FIT * gf.girth, (TORII_FEET[1] - TORII_FEET[0]) / 2 * TORII_FOOT_FIT * gf.girth, 0, 0) : onRoad(gf, 0, -0.15), gf.U, sink), 1);
             }
+            if (kept < 0.5) continue; // the streamers and the ring leave with a gate that is sinking
             const B = frameBasis(gf, Math.PI / 2);
             const sm: M3 = [B[0] * 0.48, B[1] * 0.48, B[2] * 0.48, B[3] * 2.9, B[4] * 2.9, B[5] * 2.9, B[6] * 0.02, B[7] * 0.02, B[8] * 0.02];
             for (const sSide of [-1, 1] as const) {
-              writeMatrix(flagBuf.data, fi * 16, sm, onRoad(gf, sSide * (GATE_HALF_SPAN + 0.55), 9.6), 1);
+              writeMatrix(flagBuf.data, fi * 16, sm, onRoad(gf, sSide * (GATE_HALF_SPAN + 0.55), 9.6 + sink), 1);
               flagBuf.rgba.set([...TORII_STREAMER_TINT, 1], fi * 4);
               fi++;
             }
@@ -1403,7 +1421,8 @@ export function buildWorld(options: WorldOptions = {}): World {
             const cb = frameBasis(sf, hash(6) * Math.PI * 2);
             const m: M3 = [cb[0] * sx, cb[1] * sx, cb[2] * sx, cb[3] * sy, cb[4] * sy, cb[5] * sy, cb[6] * sz, cb[7] * sz, cb[8] * sz];
             writeMatrix(cloudBuf.data, i * 16, m, onRoad(sf, side * lat, up), 1);
-            const fogFloor = tier === 3 ? 0.34 : tier === 2 ? 0.18 : tier === 1 ? 0.10 : 0.03;
+            // in a surge the banks stream by many times a second, so they haze over instead of strobing light and shade
+            const fogFloor = Math.max(tier === 3 ? 0.34 : tier === 2 ? 0.18 : tier === 1 ? 0.10 : 0.03, 1.35 * rush);
             cloudBuf.rgba[i * 4] = fogFloor; cloudBuf.rgba[i * 4 + 1] = 1; cloudBuf.rgba[i * 4 + 2] = 1; cloudBuf.rgba[i * 4 + 3] = 1;
           }
           const clouds = node("cloud-billows") as Partial<ReturnType<typeof node>>;
@@ -1573,7 +1592,7 @@ export function buildWorld(options: WorldOptions = {}): World {
             }
             if (gateIdx > prevImpact.gateIdx && S.s > 12 && ds > 0 && ds < 25) {
               const gs = gateIdx * gateSpan;
-              if (!STAGE_BOARDS.some((b) => Math.abs(b.s - gs) < GATE_BOARD_CLEAR)) {
+              if (keepAmount(gateIdx, gateLevel) > 0.5 && !STAGE_BOARDS.some((b) => Math.abs(b.s - gs) < GATE_BOARD_CLEAR)) {
                 const at = onRoad(frameAt(samples, Math.min(gs, ROAD_LENGTH)), S.laneX * 0.5, 2.2);
                 plasmaCursor = spawnFlipbook(plasmaBursts, plasmaCursor, at, 1.3, 0.48, [0.85, 1.15, 1.02]);
                 boostPlasmaLeft = 0.5;

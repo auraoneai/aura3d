@@ -30,6 +30,7 @@ import {
   type AuraVec3
 } from "@aura3d/engine";
 import { buildRoadSamples, frameAt, onRoad, type RoadSample } from "../../../examples/saiyan-snake-way-port/road";
+import { createThinning, keepAmount } from "../../../examples/saiyan-snake-way-port/art/flashSafety";
 import { ROAD_LENGTH, type RunState } from "../../../examples/saiyan-snake-way-port/sim";
 import { mountVsm } from "../../../examples/shared/vsm-node";
 
@@ -408,6 +409,9 @@ export function createSerpentLivingCanyon(): SerpentLivingCanyon {
   let releaseWakeListener: (() => void) | undefined;
   let lastRingCell = 0;
   let elapsed = 0;
+  // a surge thins the sky gates out (world.ts), so the crystals, bubbles and rings at the missing gates go too
+  const gateThinning = createThinning(GATE_RING_STEP_M);
+  const gateShown: boolean[] = new Array<boolean>(GATE_CRYSTAL_PAIRS).fill(true);
 
   return {
     nodes,
@@ -463,12 +467,14 @@ export function createSerpentLivingCanyon(): SerpentLivingCanyon {
         stylisedSkyHandle.setPosition(curF.p[0], curF.p[1], curF.p[2]);
       }
 
+      const gateLevel = gateThinning.step(state.speed, safeDt);
+
       // Detect passing a vermilion torii boost-gate ring (spaced every 54 m from s = 54)
       if (state.phase === "run" && state.s >= GATE_RING_STEP_M) {
         const ringCell = Math.floor(state.s / GATE_RING_STEP_M);
         if (ringCell > lastRingCell) {
           lastRingCell = ringCell;
-          if (!reducedMotion) {
+          if (!reducedMotion && keepAmount(ringCell, gateLevel) > 0.5) {
             const origin = runnerWorldPos(state);
             shockwave.trigger(origin);
             shockwaveHandle?.setPosition(origin[0], origin[1], origin[2]);
@@ -485,6 +491,12 @@ export function createSerpentLivingCanyon(): SerpentLivingCanyon {
         const gf = frameAt(samples, gateS);
         const leftH = crystalHandles[p * 2];
         const rightH = crystalHandles[p * 2 + 1];
+        const kept = keepAmount(firstGateIdx + p, gateLevel) > 0.5;
+        if (kept !== gateShown[p]) {
+          gateShown[p] = kept;
+          for (const h of [leftH, rightH, bubbleHandles[p * 2], bubbleHandles[p * 2 + 1]]) h?.setVisible(kept);
+        }
+        if (!kept) continue;
         if (leftH) {
           const lp = onRoad(gf, -5.35, -0.05);
           leftH.setPosition(lp[0], lp[1], lp[2]);

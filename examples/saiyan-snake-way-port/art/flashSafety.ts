@@ -1,0 +1,54 @@
+/**
+ * Keeps the scenery that streams past the chase camera under the WCAG 2.3.1 flash limit (no more than three opposing
+ * brightness changes a second over a quarter of the central view). The gilded kerb fins stand every 6 m, so at running
+ * speed 5 to 8 of them a second swept over the pale cloud bank beside the camera; flags, posts and, in a surge, the torii
+ * did the same. Far scenery keeps its full contrast; what is about to pass the camera folds away, hazes over or thins out.
+ * Pure presentation maths: nothing here reads or writes the simulation.
+ */
+
+export const smooth01 = (a: number, b: number, x: number): number => {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/** Metres ahead of the runner between which a kerb fin folds down into the kerb (full size beyond the second). */
+export const FIN_FOLD = [8, 22] as const;
+/** 0..1 height of the kerb fin `ahead` metres in front of the runner. */
+export const finGrowth = (ahead: number): number => smooth01(FIN_FOLD[0], FIN_FOLD[1], ahead);
+
+/** Size of the verge lantern `ahead` metres in front of the runner: near ones shrink so they cover less of the view. */
+export const lanternGrowth = (ahead: number): number => 0.45 + 0.55 * smooth01(8, 34, ahead);
+
+/** 0..1 surge blur: paving, clouds and waves lose their fine contrast once they stream by faster than the eye follows. */
+export const rushAmount = (speed: number): number => smooth01(60, 120, speed);
+
+/** Most gates (and lantern pairs) that may pass the camera in one second. */
+export const GATE_PASSES_PER_SECOND = 2;
+const MAX_LEVEL = 5;
+
+/**
+ * 0..1 presence of the roadside piece with world index `index` at thinning `level`: level 0 keeps all of them, 1 every
+ * second, 2 every fourth. The kept sets are nested, so a piece never comes back while the level rises.
+ */
+export function keepAmount(index: number, level: number): number {
+  if (level <= 0 || index === 0) return 1;
+  const twos = 31 - Math.clz32(index & -index);
+  return Math.max(0, Math.min(1, 1 + twos - level));
+}
+
+/** Eases the thinning level towards what `speed` needs for pieces standing every `spacing` metres. */
+export function createThinning(spacing: number): { step(speed: number, dt: number): number; readonly level: number } {
+  const limit = spacing * GATE_PASSES_PER_SECOND;
+  let target = 0;
+  let level = 0;
+  return {
+    get level() { return level; },
+    step(speed, dt) {
+      while (target < MAX_LEVEL && speed > limit * 2 ** target) target++;
+      while (target > 0 && speed < 0.85 * limit * 2 ** (target - 1)) target--;
+      level += (target - level) * (1 - Math.exp(-7 * Math.max(0, dt)));
+      if (Math.abs(target - level) < 0.02) level = target;
+      return level;
+    }
+  };
+}
