@@ -314,14 +314,16 @@ export const DUNE_SAND_FRAGMENT_WGSL = wgslStage(["#include <a3d_ssr>", "#includ
   let broadDune = fbm(vWorld.xz * 0.011 + vec2<f32>(9.2, 5.4));
   let fineGrain = vnoise(vWorld.xz * 14.0) * 0.6 + vnoise(vWorld.xz * 32.0 + vec2<f32>(7.1)) * 0.4;
 
-  let ripFade = 1.0 - smoothstep(55.0, 320.0, dist);
+  // Near the glider the ripples cross the screen 4 to 7 times a second, so they fade towards flat sand there (WCAG 2.3.1).
+  let ripNear = 0.55 * (1.0 - smoothstep(30.0, 90.0, dist));
+  let ripFade = (1.0 - smoothstep(55.0, 320.0, dist)) * (1.0 - ripNear);
   let dWave = cos(phaseA) * a3dPow(max(waveA, 0.0001), 0.55) * 0.34;
   let dCross = cos(phaseB) * 0.14;
   let N = normalize(vNormal + vec3<f32>(dWave + (fineGrain - 0.5) * 0.08, 0.0, dCross + (fineGrain - 0.5) * 0.08) * ripFade);
 
   let ndl = clamp(dot(N, L), 0.0, 1.0);
   let sunVis = a3dSunShadow(vWorld, N, L);
-  let crest = smoothstep(-0.32, 0.68, ripple);
+  let crest = mix(smoothstep(-0.32, 0.68, ripple), 0.42, ripNear);
   let litTone = mix(aura.u_sandSlope, aura.u_sandCrest, vec3<f32>(clamp(crest * 0.78 + broadDune * 0.32, 0.0, 1.0)));
   var sandBase = mix(aura.u_sandShadow, litTone, vec3<f32>(smoothstep(0.02, 0.80, ndl * (0.34 + 0.66 * sunVis) * 0.88 + 0.14)));
   sandBase = sandBase * mix(0.91, 1.09, fineGrain);

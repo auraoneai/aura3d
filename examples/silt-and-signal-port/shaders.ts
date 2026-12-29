@@ -348,14 +348,16 @@ void main() {
   float macroDune = fbm(vWorld.xz * 0.011 + vec2(9.2, 5.4));
   float fineGrain = vnoise(vWorld.xz * 14.0) * 0.6 + vnoise(vWorld.xz * 32.0 + 7.1) * 0.4;
 
-  float ripFade = 1.0 - smoothstep(55.0, 320.0, dist);
+  // Near the glider the ripples cross the screen 4 to 7 times a second, so they fade towards flat sand there (WCAG 2.3.1).
+  float ripNear = 0.55 * (1.0 - smoothstep(30.0, 90.0, dist));
+  float ripFade = (1.0 - smoothstep(55.0, 320.0, dist)) * (1.0 - ripNear);
   float dWave = cos(phaseA) * pow(max(waveA, 0.0001), 0.55) * 0.34;
   float dCross = cos(phaseB) * 0.14;
   vec3 N = normalize(vNormal + vec3(dWave + (fineGrain - 0.5) * 0.08, 0.0, dCross + (fineGrain - 0.5) * 0.08) * ripFade);
 
   float ndl = clamp(dot(N, L), 0.0, 1.0);
   float sunVis = a3dSunShadow(vWorld, N, L);
-  float crest = smoothstep(-0.32, 0.68, ripple);
+  float crest = mix(smoothstep(-0.32, 0.68, ripple), 0.42, ripNear);
   vec3 litTone = mix(sandSlope, sandCrest, clamp(crest * 0.78 + macroDune * 0.32, 0.0, 1.0));
   vec3 sandBase = mix(sandShadow, litTone, smoothstep(0.02, 0.80, ndl * (0.34 + 0.66 * sunVis) * 0.88 + 0.14));
   sandBase *= mix(0.91, 1.09, fineGrain);
