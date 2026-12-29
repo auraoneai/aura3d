@@ -13,7 +13,7 @@ import type { CustomSpec, Rgb } from "../../../examples/shared/runner-kit/index"
 import { createGradingLut, type FlipbookAtlasSpec } from "../../showcase-port-shared/vfx-pack";
 import {
   DECK_FRAGMENT_WGSL, FLIPBOOK_FRAGMENT_WGSL, FLOOR_FRAGMENT_WGSL, GAP_FRAGMENT_WGSL, GLOW_FRAGMENT_WGSL, GLOW_VERTEX_WGSL,
-  HERO_FRAGMENT_WGSL, LIT_FRAGMENT_WGSL, LIT_VERTEX_WGSL, RIDGE_FRAGMENT_WGSL, RING_FRAGMENT_WGSL,
+  HERO_FRAGMENT_WGSL, LIT_FRAGMENT_WGSL, LIT_VERTEX_WGSL, MARKING_FRAGMENT_WGSL, RIDGE_FRAGMENT_WGSL, RING_FRAGMENT_WGSL,
   SKY_FRAGMENT_WGSL, TONELESS_LIT_VERTEX_WGSL, WORLD_VERTEX_WGSL
 } from "./stage-shaders-wgsl";
 
@@ -284,22 +284,27 @@ void main() {
   float inLaneWell = (1.0 - smoothstep(0.72, 0.84, laneLocalX)) * step(abs(vWorld.x), 3.05) * topMask;
   float eqSeg = fract(scrollZ * 1.25);
   float eqCell = smoothstep(0.12, 0.20, eqSeg) * (1.0 - smoothstep(0.82, 0.90, eqSeg));
-  /* The bars pass the player 20 to 30 times a second, so near the camera they fade towards their average brightness: at
-     full contrast they are a flashing hazard (WCAG 2.3.1). Far bars keep their contrast. */
-  eqCell = mix(eqCell, 0.70, 0.85 * smoothstep(-36.0, -12.0, vWorld.z));
+  /* Everything on the deck passes the player many times a second, so at full contrast it is a flashing hazard (WCAG 2.3.1).
+     Towards the camera the bars, their width, the seams and the beat pulse settle to a steady, dimmer glow; the far
+     runway keeps dancing. */
+  float nearDeck = smoothstep(-36.0, -12.0, vWorld.z);
+  float deckPulse = uPulse * (1.0 - 0.8 * nearDeck);
+  eqCell = mix(eqCell, 0.70, nearDeck);
   float laneBand = laneIdx < -0.5 ? uFftBands.x : (laneIdx > 0.5 ? uFftBands.z : uFftBands.y);
   float eqWave = 0.5 + 0.5 * sin(scrollZ * 0.26 + uBeatPhase * 3.14159265 + laneIdx * 1.65);
-  float eqAmp = clamp(0.26 + 0.36 * eqWave + 0.56 * laneBand + 0.28 * uPulse, 0.0, 1.32);
+  float eqAmp = mix(clamp(0.26 + 0.36 * eqWave + 0.56 * laneBand + 0.28 * uPulse, 0.0, 1.32), 0.86, nearDeck);
   float eqWidth = 1.0 - smoothstep(0.54 * eqAmp, 0.72 * eqAmp, laneLocalX);
-  float peakCap = exp(-pow((laneLocalX - 0.64 * eqAmp) * 14.0, 2.0)) * inLaneWell * eqCell * (0.45 + 0.85 * uFftBands.w);
+  float peakCap = exp(-pow((laneLocalX - 0.64 * eqAmp) * 14.0, 2.0)) * inLaneWell * eqCell * mix(0.45 + 0.85 * uFftBands.w, 0.16, nearDeck);
   float edgeT = clamp(laneLocalX / 0.75, 0.0, 1.0);
   vec3 eqLeft = mix(vec3(0.02, 0.92, 1.24), vec3(0.42, 0.26, 1.18), edgeT);
   vec3 eqMid = mix(vec3(0.06, 0.98, 1.28), vec3(1.32, 0.78, 0.16), edgeT);
   vec3 eqRight = mix(vec3(1.24, 0.72, 0.16), vec3(1.18, 0.14, 0.48), edgeT);
   vec3 eqColor = mix(eqMid, eqLeft, clamp(-laneIdx, 0.0, 1.0));
   eqColor = mix(eqColor, eqRight, clamp(laneIdx, 0.0, 1.0));
-  vec3 subGlassEq = eqColor * inLaneWell * eqCell * eqWidth * (0.38 + 0.62 * laneBand + 0.38 * uPulse)
+  vec3 subGlassEq = eqColor * inLaneWell * eqCell * eqWidth * mix(0.38 + 0.62 * laneBand + 0.38 * uPulse, 0.28 + 0.05 * uPulse, nearDeck)
                   + vec3(1.65, 1.38, 0.68) * peakCap;
+  /* near the camera the lane dashes (laneDashSpec fades them out) become one steady line of their average colour */
+  float laneLine = (1.0 - smoothstep(0.05, 0.09, abs(abs(vWorld.x) - 1.0))) * topMask * nearDeck;
 
   /* z = 0 quarter-note beat-judgement threshold bar */
   float hitLine = exp(-pow(vWorld.z / 0.20, 2.0)) * topMask;
@@ -312,12 +317,13 @@ void main() {
   float fres = pow(1.0 - max(dot(N, V), 0.0), 3.6);
   float centerSheen = exp(-pow(vWorld.x / 2.6, 2.0)) * smoothstep(6.0, -90.0, vWorld.z) * topMask;
   vec3 c = tileBase * (0.76 + 0.24 * N.y);
-  c += vec3(0.08, 0.42, 0.72) * seam * (0.48 + 0.62 * uPulse);
+  c += vec3(0.08, 0.42, 0.72) * seam * (0.48 + 0.62 * deckPulse) * (1.0 - 0.75 * nearDeck);
   c += subGlassEq;
-  c += railCol * railReflect * (0.30 + 0.38 * uPulse);
+  c += vec3(0.110, 0.046, 0.392) * laneLine;
+  c += railCol * railReflect * (0.30 + 0.38 * deckPulse);
   c += vec3(0.18, 0.44, 0.78) * centerSheen * 0.24;
   c += vec3(0.26, 0.66, 1.15) * fres * 0.44;
-  c += hitCol * (hitLine * (1.15 + 1.10 * uPulse) + hitHalo * (0.20 + 0.32 * uPulse));
+  c += hitCol * (hitLine * (1.15 + 1.10 * uPulse) + hitHalo * (0.20 + 0.32 * deckPulse));
   c += emissive + vLocal * 0.0 + vec3(vUv, 0.0) * 0.0 + vTone * 0.0;
   c = gradeCyber(c, 0.18);
   a3dWriteSsrMaterial(N, vWorld, mix(0.08, 0.24, seam));
@@ -371,6 +377,8 @@ void main() {
   interior *= 0.45 + 0.55 * lipShadow;
   vec3 hazardRim = mix(vec3(0.04, 0.88, 1.20), vec3(1.28, 0.78, 0.18), 0.35 + 0.65 * uPulse) * (0.78 + 0.45 * uPulse);
   vec3 c = mix(interior, hazardRim, rimFrame) + (vNormal + vLocal + vTone) * 0.0;
+  /* judged and behind the player: the lit rims dim before they sweep past the camera (WCAG 2.3.1) */
+  c *= 1.0 - 0.8 * smoothstep(0.0, 1.6, vWorld.z);
   a3dWriteSsrMaterial(normalize(vNormal), vWorld, mix(0.45, 0.22, rimFrame));
   outColor = vec4(haze(c, vWorld), 1.0);
 }`;
@@ -490,6 +498,18 @@ void main() {
   vec3 hotRim = mix(vTone, vec3(1.55, 1.48, 1.35), outerWave * 0.48);
   vec3 c = baseColor * hotRim * profile * spokes * (1.05 + 0.45 * uFftBands.x) + (vWorld + vNormal) * 0.0;
   outColor = vec4(c, 1.0);
+}`;
+
+/** Flat runway marking (dashes, crate rims) whose colour and opacity ease down as it nears the camera, so it never strobes. */
+const MARKING_FRAGMENT = /* glsl */ `
+in vec3 vTone;
+in vec2 vUv;
+in vec3 vWorld;
+in vec3 vNormal;
+out vec4 outColor;
+void main() {
+  float passed = smoothstep(uFade.x, uFade.y, vWorld.z);
+  outColor = vec4(baseColor * vTone * mix(1.0, uFade.z, passed) + vec3(vUv, 0.0) * 0.0 + vNormal * 0.0, alpha * mix(1.0, uFade.w, passed));
 }`;
 
 const FLIPBOOK_FRAGMENT = /* glsl */ `
@@ -686,6 +706,23 @@ export const ringShockwaveSpec = (gain: Rgb = [1.4, 1.4, 1.4]): CustomSpec => ({
   depthWrite: false,
   side: "double"
 });
+
+/** `fade`: world z where the marking starts and ends easing, then the colour and opacity it keeps past that. */
+const markingSpec = (alpha: number, fade: readonly [number, number, number, number]): CustomSpec => ({
+  glsl: { vertex: GLOW_VERTEX, fragment: MARKING_FRAGMENT },
+  wgsl: { vertex: GLOW_VERTEX_WGSL, fragment: MARKING_FRAGMENT_WGSL },
+  uniforms: { baseColor: color3([1, 1, 1]), alpha: f32(alpha), uFade: vec4(fade), uWobble: f32(0), uClock: f32(0), uScrollZ: f32(0) },
+  transparent: true,
+  castShadow: false,
+  depthWrite: false,
+  side: "double"
+});
+
+/** Lane dashes pass 4 to 6 times a second: they hand over to the deck's steady lane line across the deck's near zone. */
+export const laneDashSpec = (): CustomSpec => markingSpec(0.94, [-36, -12, 1, 0]);
+
+/** Crate top rims: full neon up to the judgement line, dim once passed. */
+export const jumpRimSpec = (): CustomSpec => markingSpec(0.94, [0.2, 1.6, 0.18, 1]);
 
 export const flipbookBurstSpec = (atlas: FlipbookAtlasSpec, gain = 1.6): CustomSpec => ({
   glsl: { vertex: GLOW_VERTEX, fragment: FLIPBOOK_FRAGMENT },

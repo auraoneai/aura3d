@@ -27,7 +27,10 @@ export interface BeatLook {
   readonly gold: string;
   /** Whole-world beat pulse: emissive gain at the beat instant, decaying over the beat. */
   readonly pulseGain: number;
-  /** PERFECT ring: start radius, growth per second, life seconds. */
+  /**
+   * PERFECT ring: start radius, growth per second, life seconds. It ends inside about one and a half lanes: several rings
+   * a second sweeping the whole near runway flash (WCAG 2.3.1).
+   */
   readonly ring: { readonly radius: number; readonly growth: number; readonly life: number };
   readonly hudInk: string;
   readonly hudPaper: string;
@@ -61,7 +64,7 @@ export const LOOK: BeatLook = {
   miss: "#ff4d6d",
   gold: "#ffbe2e",
   pulseGain: 0.42,
-  ring: { radius: 0.7, growth: 5.2, life: 0.55 },
+  ring: { radius: 0.55, growth: 1.75, life: 0.55 },
   hudInk: "#f4f0ff",
   hudPaper: "#120926"
 };

@@ -197,7 +197,7 @@ function render(live = false): void {
     if (!config.manual) {
       const pulse = reducedMotion ? 0 : beatPulse(shown?.t ?? sim.o.t, CONFIG.BEAT);
       try {
-        app.post?.setEffect("bloom", { intensity: reducedMotion ? BLOOM_BASE : BLOOM_BASE + 0.3 * pulse });
+        app.post?.setEffect("bloom", { intensity: reducedMotion ? BLOOM_BASE : BLOOM_BASE + 0.14 * pulse });
       } catch {
         /* stub post surface */
       }

@@ -44,7 +44,7 @@ import {
   sculptBeatPadGlassMesh
 } from "./art/proceduralModels";
 import {
-  deckRunwaySpec, flipbookBurstSpec, gapChasmSpec, glowSpec, heroSpec, ringShockwaveSpec,
+  deckRunwaySpec, flipbookBurstSpec, gapChasmSpec, glowSpec, heroSpec, jumpRimSpec, laneDashSpec, ringShockwaveSpec,
   stageLitSpec, stageSkySpec, type Haze
 } from "./stage-shaders";
 
@@ -61,6 +61,9 @@ const EQ_PERIOD = 64;
 const PIECES = CONFIG.POOL_OBSTACLES * 3;
 const ORB_Y = 0.96;
 const SKY_RADIUS = 360;
+/** Beat stripes light the way to the judgement line and ease to the near deck's glow behind it (m past the line, tone). */
+export const STRIPE_PASS = { from: 0.1, to: 1.2, tone: 0.2 } as const;
+const SHOCK_TINT = 0.5;
 const POOL_RIPPLES = 10;
 const POOL_SPARK_CARDS = 16;
 
@@ -288,6 +291,8 @@ export function allProgramSpecs(): readonly { readonly name: string; readonly sp
     { name: "gap-chasm", spec: gapChasmSpec(HAZE) },
     { name: "obstacle-glow", spec: multiGlowBatchSpec() },
     { name: "ring-shockwave", spec: ringShockwaveSpec() },
+    { name: "lane-dash", spec: laneDashSpec() },
+    { name: "jump-rim", spec: jumpRimSpec() },
     { name: "flipbook-ripple", spec: flipbookBurstSpec(rippleAtlas(), 1.85) },
     { name: "flipbook-sparks", spec: flipbookBurstSpec(sparksAtlas(), 1.95) },
     { name: "hero", spec: heroSpec(linear(LOOK.player)) },
@@ -638,7 +643,7 @@ export function buildWorld(_options: WorldOptions): World {
     dashes.place(i, -CONFIG.LANE_WIDTH / 2, 0.013, z, 0, 1, 1, 1);
     dashes.place(DASHES + i, CONFIG.LANE_WIDTH / 2, 0.013, z, 0, 1, 1, 1);
   }
-  addBatchCustom("lane-dashes", dashes, flatSpec([1, 1, 1], 0.94, true));
+  addBatchCustom("lane-dashes", dashes, laneDashSpec());
 
   /* 132 BPM Cyber-DJ Street Hover-Skater Hero Rig (vertex `COLOR_0` + soft sculpted hero shading with controlled IBL + twin-hue neon emissives) */
   const bot = skaterBotMeshes();
@@ -865,7 +870,7 @@ export function buildWorld(_options: WorldOptions): World {
     linear("#00f2ff"),
     CORRIDOR_BOUNDS
   );
-  addBatchCustom("jump-rims", jumpRims, flatSpec([1, 1, 1], 0.94, true));
+  addBatchCustom("jump-rims", jumpRims, jumpRimSpec());
 
   addBatchCustom("gaps", gaps, gapChasmSpec(HAZE));
 
@@ -909,13 +914,13 @@ export function buildWorld(_options: WorldOptions): World {
 
   /* Concentric beat rings + `createFlipbookAtlas("ripple")` & `createFlipbookAtlas("sparks")` sprite-sheet bursts + 3D sparks */
   const rings = new Batch(ringMesh(0.76, 1.04, 36), CONFIG.POOL_RINGS, linear(LOOK.perfect), CORRIDOR_BOUNDS);
-  addBatchCustom("rings", rings, ringShockwaveSpec([1.45, 1.45, 1.45]));
+  addBatchCustom("rings", rings, ringShockwaveSpec([0.95, 0.95, 0.95]));
 
   const rippleCards = new Batch(flatQuadXZMesh(1), POOL_RIPPLES, [0, 0, 0], CORRIDOR_BOUNDS);
-  addBatchCustom("vfx-ripples", rippleCards, flipbookBurstSpec(rippleAtlas(), 1.85));
+  addBatchCustom("vfx-ripples", rippleCards, flipbookBurstSpec(rippleAtlas(), 0.9));
 
   const sparkCards = new Batch(uprightQuadXYMesh(1), POOL_SPARK_CARDS, [0, 0, 0], CORRIDOR_BOUNDS);
-  addBatchCustom("vfx-sparks", sparkCards, flipbookBurstSpec(sparksAtlas(), 1.95));
+  addBatchCustom("vfx-sparks", sparkCards, flipbookBurstSpec(sparksAtlas(), 1.3));
 
   // 5.7.0 live-texture `effects.flipbook({ texture })` emitters for PERFECT gold bursts & shockwave ripples.
   builder.add(
@@ -926,8 +931,8 @@ export function buildWorld(_options: WorldOptions): World {
       spriteRows: rippleAtlas().rows,
       frameRate: 30,
       loop: false,
-      size: 2.3,
-      color: "#ffbe2e",
+      size: 1.25,
+      color: "#a87a1c",
       blend: "additive"
     }).position(0, -50, -60).runtime({ id: "bh-perfect-ripple-fb" })
   );
@@ -939,8 +944,8 @@ export function buildWorld(_options: WorldOptions): World {
       spriteRows: sparksAtlas().rows,
       frameRate: 36,
       loop: false,
-      size: 1.9,
-      color: "#00f2ff",
+      size: 1.3,
+      color: "#00a6b0",
       blend: "additive"
     }).position(0, -50, -60).runtime({ id: "bh-perfect-sparks-fb" })
   );
@@ -948,11 +953,12 @@ export function buildWorld(_options: WorldOptions): World {
   const particles = new Batch(sphereMesh(0.09, 4, 3), CONFIG.POOL_PARTICLES, [1, 1, 1], CORRIDOR_BOUNDS);
   addBatchCustom("particles", particles, toonSpec([1, 1, 1], undefined, [0, 0, 0], true));
 
-  // Aura3D 6.4.2 refractive shockwave ring for rhythm hits, perfect clears & beat drops.
+  // Aura3D 6.4.2 refractive shockwave ring for rhythm hits, perfect clears & beat drops. Two or three fire a second, so the
+  // ring stays within a lane of the hopper and its tint is dimmed (`SHOCK_TINT`): a runway-wide one flashes (WCAG 2.3.1).
   const rhythmShockwave = effects.shockwave({
     name: "bh-rhythm-shockwave",
     origin: [0, -500, 0],
-    maxRadius: 5.8,
+    maxRadius: 2.1,
     distortion: 0.38,
     duration: 0.46,
     ringWidth: 0.15,
@@ -1058,7 +1064,7 @@ export function buildWorld(_options: WorldOptions): World {
       let lastComboSign = "132 BPM - 1X";
       const triggerRhythmShockwave = (ox: number, oy: number, hexColor: string, isReduced: boolean): void => {
         if (isReduced) return;
-        const [r, g, b] = linear(hexColor);
+        const [r, g, b] = linear(hexColor).map((c) => c * SHOCK_TINT) as [number, number, number];
         rhythmShockwave.trigger([ox, oy, 0]);
         bhShockActive = true;
         const h = app.nodes.get("bh-rhythm-shockwave");
@@ -1115,14 +1121,14 @@ export function buildWorld(_options: WorldOptions): World {
         slot.age = 0;
         slot.color = color;
       };
-      const spawnFlipRipple = (color: string, size1 = 4.9, life = 0.52): void => {
+      const spawnFlipRipple = (color: string, size1 = 2.6, life = 0.52): void => {
         const slot = ripplePool.find((r) => !r.alive) ?? ripplePool[0];
         if (!slot) return;
         slot.alive = true;
         slot.x = px; slot.y = 0.042; slot.z = 0;
         slot.vx = 0; slot.vy = 0; slot.vz = 0;
         slot.age = 0; slot.life = life;
-        slot.size0 = 1.15; slot.size1 = size1;
+        slot.size0 = 0.9; slot.size1 = size1;
         slot.rgb = normPeakRgb(color);
       };
       const spawnFlipSparks = (count: number, color: string, y: number, spread = 1.6): void => {
@@ -1142,7 +1148,7 @@ export function buildWorld(_options: WorldOptions): World {
           s.age = 0;
           s.life = 0.38 + jitter() * 0.14;
           s.size0 = 0.85;
-          s.size1 = 2.35;
+          s.size1 = 1.6;
           s.rgb = rgb;
           n++;
         }
@@ -1216,7 +1222,9 @@ export function buildWorld(_options: WorldOptions): World {
           if (b < 0) { stripes.collapse(i); continue; }
           const z = -(b * CONFIG.BEAT - t) * o.speed;
           stripes.place(i, 0, 0.011, z, 0, 1, 1, b % 4 === 0 ? 1.7 : 0.95);
-          const k = b % 4 === 0 ? 1.05 : 0.40 + 0.55 * pulse;
+          const passed = Math.min(1, Math.max(0, (z - STRIPE_PASS.from) / (STRIPE_PASS.to - STRIPE_PASS.from)));
+          const lit = b % 4 === 0 ? 1.05 : 0.40 + 0.55 * pulse;
+          const k = lit + (STRIPE_PASS.tone - lit) * passed;
           const c = linear(LOOK.roadLine);
           stripes.setTone(i, [c[0] * k, c[1] * k, c[2] * k]);
         }
@@ -1392,7 +1400,7 @@ export function buildWorld(_options: WorldOptions): World {
 
         if (!lastBigJump && isBigJump && o.phase === "playing") {
           spawnRing("#00f2ff", Math.max(0.055, y + 0.05));
-          spawnFlipRipple("#00f2ff", 5.2, 0.52);
+          spawnFlipRipple("#00f2ff", 2.8, 0.52);
           spawnFlipSparks(4, "#ffbe2e", 0.35 + y, 2.0);
           burst(12, "#00f2ff", 0.25 + y, 3.0);
           triggerRhythmShockwave(px, Math.max(0.12, y + 0.08), "#00f2ff", reduced);
@@ -1401,7 +1409,7 @@ export function buildWorld(_options: WorldOptions): World {
           const onBeat = pulse > 0.35;
           const landCol = lastBigJump || onBeat ? "#ffbe2e" : "#00f2ff";
           spawnRing(landCol, 0.055);
-          spawnFlipRipple(landCol, lastBigJump ? 5.1 : onBeat ? 4.4 : 3.4, 0.46);
+          spawnFlipRipple(landCol, lastBigJump ? 2.8 : onBeat ? 2.5 : 2.1, 0.46);
           if (!reduced && (lastBigJump || onBeat)) {
             spawnFlipSparks(3, landCol, 0.25, 1.5);
             burst(10, landCol, 0.18, 2.4);
@@ -1534,7 +1542,7 @@ export function buildWorld(_options: WorldOptions): World {
           lastJudgeAt = j.at;
           if (j.kind === "perfect") {
             spawnRing(LOOK.perfect, 0.055);
-            spawnFlipRipple(LOOK.perfect, 5.4, 0.56);
+            spawnFlipRipple(LOOK.perfect, 2.9, 0.56);
             spawnFlipSparks(4, LOOK.perfect, 0.9 + y, 1.9);
             burst(16, LOOK.perfect, 0.8 + y, 3.2);
             triggerRhythmShockwave(px, 0.14, LOOK.perfect, reduced);
@@ -1545,12 +1553,12 @@ export function buildWorld(_options: WorldOptions): World {
             }
           } else if (j.kind === "good") {
             spawnRing(LOOK.good, 0.055);
-            spawnFlipRipple(LOOK.good, 4.2, 0.48);
+            spawnFlipRipple(LOOK.good, 2.4, 0.48);
             spawnFlipSparks(2, LOOK.good, 0.8 + y, 1.4);
             burst(8, LOOK.good, 0.7 + y, 2.2);
             triggerRhythmShockwave(px, 0.14, LOOK.good, reduced);
           } else if (j.kind === "dodge") {
-            spawnFlipRipple(LOOK.laneLine, 3.8, 0.44);
+            spawnFlipRipple(LOOK.laneLine, 2.2, 0.44);
             spawnFlipSparks(2, LOOK.laneLine, 0.85 + y, 1.5);
             burst(8, LOOK.laneLine, 0.8 + y, 2.4);
           } else if (j.kind === "miss") {
@@ -1566,7 +1574,7 @@ export function buildWorld(_options: WorldOptions): World {
         if (o.orbs < lastOrbs) lastOrbs = o.orbs;
         if (o.milestones > lastMilestones) {
           lastMilestones = o.milestones;
-          spawnFlipRipple(LOOK.gold, 6.2, 0.62);
+          spawnFlipRipple(LOOK.gold, 3.2, 0.62);
           spawnFlipSparks(5, LOOK.gold, 1.25, 2.4);
           burst(20, LOOK.gold, 1.2, 4);
           spawnRing(LOOK.gold, 0.055);

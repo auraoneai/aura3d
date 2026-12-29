@@ -269,22 +269,27 @@ export const DECK_FRAGMENT_WGSL = wgslStage([SSR, WGSL_POW, HAZE, CYBER_LUT_WGSL
   let inLaneWell = (1.0 - smoothstep(0.72, 0.84, laneLocalX)) * step(abs(vWorld.x), 3.05) * topMask;
   let eqSeg = fract(scrollZ * 1.25);
   let eqBars = smoothstep(0.12, 0.20, eqSeg) * (1.0 - smoothstep(0.82, 0.90, eqSeg));
-  /* The bars pass the player 20 to 30 times a second, so near the camera they fade towards their average brightness: at
-     full contrast they are a flashing hazard (WCAG 2.3.1). Far bars keep their contrast. */
-  let eqCell = mix(eqBars, 0.70, 0.85 * smoothstep(-36.0, -12.0, vWorld.z));
+  /* Everything on the deck passes the player many times a second, so at full contrast it is a flashing hazard (WCAG 2.3.1).
+     Towards the camera the bars, their width, the seams and the beat pulse settle to a steady, dimmer glow; the far
+     runway keeps dancing. */
+  let nearDeck = smoothstep(-36.0, -12.0, vWorld.z);
+  let deckPulse = aura.u_uPulse * (1.0 - 0.8 * nearDeck);
+  let eqCell = mix(eqBars, 0.70, nearDeck);
   let laneBand = select(select(aura.u_uFftBands.y, aura.u_uFftBands.z, laneIdx > 0.5), aura.u_uFftBands.x, laneIdx < -0.5);
   let eqWave = 0.5 + 0.5 * sin(scrollZ * 0.26 + aura.u_uBeatPhase * 3.14159265 + laneIdx * 1.65);
-  let eqAmp = clamp(0.26 + 0.36 * eqWave + 0.56 * laneBand + 0.28 * aura.u_uPulse, 0.0, 1.32);
+  let eqAmp = mix(clamp(0.26 + 0.36 * eqWave + 0.56 * laneBand + 0.28 * aura.u_uPulse, 0.0, 1.32), 0.86, nearDeck);
   let eqWidth = 1.0 - smoothstep(0.54 * eqAmp, 0.72 * eqAmp, laneLocalX);
-  let peakCap = exp(-a3dPow((laneLocalX - 0.64 * eqAmp) * 14.0, 2.0)) * inLaneWell * eqCell * (0.45 + 0.85 * aura.u_uFftBands.w);
+  let peakCap = exp(-a3dPow((laneLocalX - 0.64 * eqAmp) * 14.0, 2.0)) * inLaneWell * eqCell * mix(0.45 + 0.85 * aura.u_uFftBands.w, 0.16, nearDeck);
   let edgeT = clamp(laneLocalX / 0.75, 0.0, 1.0);
   let eqLeft = mix(vec3<f32>(0.02, 0.92, 1.24), vec3<f32>(0.42, 0.26, 1.18), edgeT);
   let eqMid = mix(vec3<f32>(0.06, 0.98, 1.28), vec3<f32>(1.32, 0.78, 0.16), edgeT);
   let eqRight = mix(vec3<f32>(1.24, 0.72, 0.16), vec3<f32>(1.18, 0.14, 0.48), edgeT);
   var eqColor = mix(eqMid, eqLeft, clamp(-laneIdx, 0.0, 1.0));
   eqColor = mix(eqColor, eqRight, clamp(laneIdx, 0.0, 1.0));
-  let subGlassEq = eqColor * inLaneWell * eqCell * eqWidth * (0.38 + 0.62 * laneBand + 0.38 * aura.u_uPulse)
+  let subGlassEq = eqColor * inLaneWell * eqCell * eqWidth * mix(0.38 + 0.62 * laneBand + 0.38 * aura.u_uPulse, 0.28 + 0.05 * aura.u_uPulse, nearDeck)
                  + vec3<f32>(1.65, 1.38, 0.68) * peakCap;
+  /* near the camera the lane dashes (laneDashSpec fades them out) become one steady line of their average colour */
+  let laneLine = (1.0 - smoothstep(0.05, 0.09, abs(abs(vWorld.x) - 1.0))) * topMask * nearDeck;
 
   /* z = 0 quarter-note beat-judgement threshold bar + sub-beat guide ticks */
   let hitLine = exp(-a3dPow(vWorld.z / 0.20, 2.0)) * topMask;
@@ -297,12 +302,13 @@ export const DECK_FRAGMENT_WGSL = wgslStage([SSR, WGSL_POW, HAZE, CYBER_LUT_WGSL
   let fres = a3dPow(1.0 - max(dot(N, V), 0.0), 3.6);
   let centerSheen = exp(-a3dPow(vWorld.x / 2.6, 2.0)) * smoothstep(6.0, -90.0, vWorld.z) * topMask;
   var c = tileBase * (0.76 + 0.24 * N.y);
-  c = c + vec3<f32>(0.08, 0.42, 0.72) * seam * (0.48 + 0.62 * aura.u_uPulse);
+  c = c + vec3<f32>(0.08, 0.42, 0.72) * seam * (0.48 + 0.62 * deckPulse) * (1.0 - 0.75 * nearDeck);
   c = c + subGlassEq;
-  c = c + railCol * railReflect * (0.30 + 0.38 * aura.u_uPulse);
+  c = c + vec3<f32>(0.110, 0.046, 0.392) * laneLine;
+  c = c + railCol * railReflect * (0.30 + 0.38 * deckPulse);
   c = c + vec3<f32>(0.18, 0.44, 0.78) * centerSheen * 0.24;
   c = c + vec3<f32>(0.26, 0.66, 1.15) * fres * 0.44;
-  c = c + hitCol * (hitLine * (1.15 + 1.10 * aura.u_uPulse) + hitHalo * (0.20 + 0.32 * aura.u_uPulse));
+  c = c + hitCol * (hitLine * (1.15 + 1.10 * aura.u_uPulse) + hitHalo * (0.20 + 0.32 * deckPulse));
   c = c + aura.u_emissive;
   c = gradeCyber(c, 0.18);
   a3dWriteSsrMaterial(N, vWorld, mix(0.08, 0.24, seam));
@@ -354,7 +360,8 @@ export const GAP_FRAGMENT_WGSL = wgslStage([SSR, WGSL_POW, HAZE], /* wgsl */ `
   let lipShadow = smoothstep(0.08, 0.24, border);
   interior = interior * (0.45 + 0.55 * lipShadow);
   let hazardRim = mix(vec3<f32>(0.04, 0.88, 1.20), vec3<f32>(1.28, 0.78, 0.18), 0.35 + 0.65 * aura.u_uPulse) * (0.78 + 0.45 * aura.u_uPulse);
-  let c = mix(interior, hazardRim, rimFrame);
+  /* judged and behind the player: the lit rims dim before they sweep past the camera (WCAG 2.3.1) */
+  let c = mix(interior, hazardRim, rimFrame) * (1.0 - 0.8 * smoothstep(0.0, 1.6, vWorld.z));
   a3dWriteSsrMaterial(normalize(vNormal), vWorld, mix(0.45, 0.22, rimFrame));
   return vec4<f32>(haze(c, vWorld), 1.0);
 }`);
@@ -453,6 +460,15 @@ export const RING_FRAGMENT_WGSL = wgslStage([WGSL_POW], /* wgsl */ `
   let hotRim = mix(vTone, vec3<f32>(1.55, 1.48, 1.35), outerWave * 0.48);
   let c = aura.u_baseColor * hotRim * profile * spokes * (1.05 + 0.45 * aura.u_uFftBands.x);
   return vec4<f32>(c, 1.0);
+}`);
+
+/** Flat runway marking (dashes, crate rims) whose colour and opacity ease down as it nears the camera, so it never strobes. */
+export const MARKING_FRAGMENT_WGSL = wgslStage([], /* wgsl */ `
+@fragment fn fs_main(@location(0) vTone: vec3<f32>, @location(1) vUv: vec2<f32>, @location(2) vWorld: vec3<f32>, @location(3) vNormal: vec3<f32>) -> @location(0) vec4<f32> {
+  let _u = vUv;
+  let _n = vNormal;
+  let passed = smoothstep(aura.u_uFade.x, aura.u_uFade.y, vWorld.z);
+  return vec4<f32>(aura.u_baseColor * vTone * mix(1.0, aura.u_uFade.z, passed), aura.u_alpha * mix(1.0, aura.u_uFade.w, passed));
 }`);
 
 /** 8x4 sprite-sheet flipbook VFX (`createFlipbookAtlas("ripple" | "sparks")`): per-instance frame & RGB tint via `vTone`. */
