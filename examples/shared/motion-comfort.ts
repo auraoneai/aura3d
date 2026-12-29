@@ -31,6 +31,28 @@ export const SMEAR = { seconds: 0.1, longest: 0.13, spacing: 6, taps: 16, behind
  */
 export const STEP_LIMIT = { knee: 0.05, bright: 0.11, dark: 0.16 } as const;
 
+export interface ComfortStrength {
+  /** Screen speeds, frame widths a second, where the smear starts and where it is complete. */
+  readonly from: number;
+  readonly full: number;
+  readonly smear: { readonly seconds: number; readonly longest: number; readonly spacing: number; readonly taps: number; readonly behind: number };
+  readonly limit: { readonly knee: number; readonly bright: number; readonly dark: number };
+  /** Least and greatest factor the brightness limit may scale a pixel by. */
+  readonly gain: readonly [number, number];
+  /** Share of the smear length left beside the first subject, back to all of it 0.3 frame widths away. 1: the same everywhere. */
+  readonly centre: number;
+}
+/** For runs and rides, where the way ahead stays sharp by itself. */
+export const LONG_SMEAR: ComfortStrength = { from: COMFORT.from, full: COMFORT.full, smear: SMEAR, limit: STEP_LIMIT, gain: [0.4, 1.8], centre: 1 };
+/**
+ * For games where the player must read the ground while the camera turns: a little over half the smear, half of that again round
+ * the hero, and half the reads. The brightness limit does more of the work, so it is tighter and may scale further.
+ */
+export const SHORT_SMEAR: ComfortStrength = {
+  from: 0.25, full: 0.42, smear: { seconds: 0.06, longest: 0.07, spacing: 9, taps: 8, behind: 0.15 },
+  limit: { knee: 0.012, bright: 0.03, dark: 0.045 }, gain: [0.3, 3], centre: 0.5
+};
+
 const PASS = { average: "motion-comfort-average", blurX: "motion-comfort-blur-x", blurY: "motion-comfort-blur-y", mix: "motion-comfort" } as const;
 /** Half width of the average, as a share of the frame width. */
 const AVERAGE_REACH = 0.12;
@@ -61,7 +83,7 @@ void main() {
 const f = (value: number): string => value.toFixed(3);
 
 /** `screenSpeed` below is the same formula. A frame without depth reads 0 and is treated as 8 m away. */
-const mixGlsl = (two: boolean): string => /* glsl */ `
+const mixGlsl = (two: boolean, { from, full, smear, limit, gain, centre }: ComfortStrength): string => /* glsl */ `
 uniform sampler2D u_average;
 uniform vec3 u_move;
 uniform vec2 u_turn;
@@ -91,33 +113,35 @@ void main() {
   vec2 s = (v_uv * 2.0 - 1.0) * u_lens;
   vec2 v = (s * u_move.z - u_move.xy) / z - u_turn - s * dot(s, u_turn);
   float speed = length(v) / (2.0 * u_lens.x);
-  float fade = smoothstep(${f(COMFORT.from)}, ${f(COMFORT.full)}, speed) * (1.0 - sharpAt(v_uv, z));
+  float fade = smoothstep(${f(from)}, ${f(full)}, speed) * (1.0 - sharpAt(v_uv, z));
   if (fade <= 0.001) return;
-  float seconds = min(${f(SMEAR.seconds)} * fade, ${f(SMEAR.longest)} / speed);
-  vec2 path = v / (2.0 * u_lens) * seconds;
-  float taps = clamp(ceil(length(path / u_texelSize) / ${f(SMEAR.spacing)}), 3.0, ${f(SMEAR.taps)});
+  float seconds = min(${f(smear.seconds)} * fade, ${f(smear.longest)} / speed);
+${centre < 1 ? `  float beside = u_subject.z > 0.0 ? 1.0 - smoothstep(0.14, 0.3, length((v_uv - u_subject.xy) * vec2(1.0, u_lens.y / u_lens.x))) : 0.0;
+  seconds *= 1.0 - ${f(1 - centre)} * beside;
+` : ""}  vec2 path = v / (2.0 * u_lens) * seconds;
+  float taps = clamp(ceil(length(path / u_texelSize) / ${f(smear.spacing)}), 3.0, ${f(smear.taps)});
   float jitter = fract(52.9829189 * fract(dot(floor(v_uv / u_texelSize), vec2(0.06711056, 0.00583715))));
   vec3 sum = pack(source.rgb);
   float total = 1.0;
-  for (int i = 0; i < ${SMEAR.taps}; i++) {
+  for (int i = 0; i < ${smear.taps}; i++) {
     if (float(i) >= taps) break;
     vec2 tap = v_uv + path * ((float(i) + jitter) / taps - 0.5);
     if (tap.x < 0.0 || tap.y < 0.0 || tap.x > 1.0 || tap.y > 1.0) continue;
     float far = depthAt(tap);
     // What lies behind hardly smears over what is in front of it, and a sharp subject leaves no trail.
-    float w = mix(1.0, ${f(SMEAR.behind)}, smoothstep(1.3, 2.5, far / z)) * (1.0 - sharpAt(tap, far));
+    float w = mix(1.0, ${f(smear.behind)}, smoothstep(1.3, 2.5, far / z)) * (1.0 - sharpAt(tap, far));
     sum += pack(textureLod(u_color, tap, 0.0).rgb) * w;
     total += w;
   }
   vec3 mixed = sum / total;
   float light = dot(mixed, LUMA);
   float around = dot(textureLod(u_average, v_uv, 0.0).rgb, LUMA);
-  float most = light > around ? ${f(STEP_LIMIT.bright)} : ${f(STEP_LIMIT.dark)};
-  float over = max(abs(light - around) - ${f(STEP_LIMIT.knee)}, 0.0);
-  float room = most - ${f(STEP_LIMIT.knee)};
+  float most = light > around ? ${f(limit.bright)} : ${f(limit.dark)};
+  float over = max(abs(light - around) - ${f(limit.knee)}, 0.0);
+  float room = most - ${f(limit.knee)};
   float cut = over - room * (1.0 - exp(-over / room));
   float wanted = light - sign(light - around) * cut * fade;
-  mixed *= clamp(wanted / max(light, 1e-4), 0.4, 1.8);
+  mixed *= clamp(wanted / max(light, 1e-4), ${f(gain[0])}, ${f(gain[1])});
   mixed *= min(1.0, 0.98 / max(max(mixed.r, max(mixed.g, mixed.b)), 1e-4));
   outColor = vec4(mixed / (1.0 - max(mixed.r, max(mixed.g, mixed.b))), source.a);
 }`;
@@ -153,7 +177,7 @@ struct Frame { header: vec4<f32>, };
   return vec4<f32>(sum / 13.0, 1.0);
 }`;
 
-const mixWgsl = (two: boolean): string => /* wgsl */ `
+const mixWgsl = (two: boolean, { from, full, smear, limit, gain, centre }: ComfortStrength): string => /* wgsl */ `
 struct Comfort { header: vec4<f32>, travel: vec4<f32>, turn: vec4<f32>, lens: vec4<f32>, subject: vec4<f32>, reach: vec4<f32>,${two ? " second: vec4<f32>, secondReach: vec4<f32>," : ""} };
 @group(0) @binding(0) var<uniform> u_comfort: Comfort;${WGSL_INPUTS}
 @group(0) @binding(3) var u_depthLinear: texture_2d<f32>;
@@ -185,33 +209,35 @@ fn sharpAt(at: vec2<f32>, z: f32) -> f32 {
   let s = (here * 2.0 - vec2<f32>(1.0)) * lens;
   let v = (s * u_comfort.travel.z - u_comfort.travel.xy) / z - turn - s * dot(s, turn);
   let speed = length(v) / (2.0 * lens.x);
-  let fade = smoothstep(${f(COMFORT.from)}, ${f(COMFORT.full)}, speed) * (1.0 - sharpAt(here, z));
+  let fade = smoothstep(${f(from)}, ${f(full)}, speed) * (1.0 - sharpAt(here, z));
   if (fade <= 0.001) { return source; }
-  let seconds = min(${f(SMEAR.seconds)} * fade, ${f(SMEAR.longest)} / speed);
-  let path = v / (2.0 * lens) * seconds;
+  let length_seconds = min(${f(smear.seconds)} * fade, ${f(smear.longest)} / speed);
+${centre < 1 ? `  let beside = select(0.0, 1.0 - smoothstep(0.14, 0.3, length((here - u_comfort.subject.xy) * vec2<f32>(1.0, lens.y / lens.x))), u_comfort.subject.z > 0.0);
+  let seconds = length_seconds * (1.0 - ${f(1 - centre)} * beside);
+` : "  let seconds = length_seconds;\n"}  let path = v / (2.0 * lens) * seconds;
   let texel = u_comfort.header.xy;
-  let taps = clamp(ceil(length(path / texel) / ${f(SMEAR.spacing)}), 3.0, ${f(SMEAR.taps)});
+  let taps = clamp(ceil(length(path / texel) / ${f(smear.spacing)}), 3.0, ${f(smear.taps)});
   let jitter = fract(52.9829189 * fract(dot(floor(here / texel), vec2<f32>(0.06711056, 0.00583715))));
   var sum = packed(source.rgb);
   var total = 1.0;
-  for (var i = 0; i < ${SMEAR.taps}; i = i + 1) {
+  for (var i = 0; i < ${smear.taps}; i = i + 1) {
     if (f32(i) >= taps) { break; }
     let tap = here + path * ((f32(i) + jitter) / taps - 0.5);
     if (tap.x < 0.0 || tap.y < 0.0 || tap.x > 1.0 || tap.y > 1.0) { continue; }
     let far = depthAt(tap);
-    let w = mix(1.0, ${f(SMEAR.behind)}, smoothstep(1.3, 2.5, far / z)) * (1.0 - sharpAt(tap, far));
+    let w = mix(1.0, ${f(smear.behind)}, smoothstep(1.3, 2.5, far / z)) * (1.0 - sharpAt(tap, far));
     sum = sum + packed(textureSampleLevel(u_color, u_sampler, down(tap), 0.0).rgb) * w;
     total = total + w;
   }
   var mixed = sum / total;
   let light = dot(mixed, LUMA);
   let around = dot(textureSampleLevel(u_average, u_sampler, uv, 0.0).rgb, LUMA);
-  let most = select(${f(STEP_LIMIT.dark)}, ${f(STEP_LIMIT.bright)}, light > around);
-  let over = max(abs(light - around) - ${f(STEP_LIMIT.knee)}, 0.0);
-  let room = most - ${f(STEP_LIMIT.knee)};
+  let most = select(${f(limit.dark)}, ${f(limit.bright)}, light > around);
+  let over = max(abs(light - around) - ${f(limit.knee)}, 0.0);
+  let room = most - ${f(limit.knee)};
   let cut = over - room * (1.0 - exp(-over / room));
   let wanted = light - sign(light - around) * cut * fade;
-  mixed = mixed * clamp(wanted / max(light, 1e-4), 0.4, 1.8);
+  mixed = mixed * clamp(wanted / max(light, 1e-4), ${f(gain[0])}, ${f(gain[1])});
   mixed = mixed * min(1.0, 0.98 / max(max(mixed.r, max(mixed.g, mixed.b)), 1e-4));
   return vec4<f32>(mixed / (1.0 - max(mixed.r, max(mixed.g, mixed.b))), source.a);
 }`;
@@ -244,12 +270,12 @@ export function screenSpeed({ move, turn, lens }: ComfortUniforms, u: number, v:
 }
 
 /** About the share of contrast left, at a screen speed, in detail finer than the smear. Wider shapes keep more, up to `STEP_LIMIT`. */
-export function contrastKept(speed: number): number {
-  const t = Math.min(1, Math.max(0, (speed - COMFORT.from) / (COMFORT.full - COMFORT.from)));
+export function contrastKept(speed: number, { from, full }: ComfortStrength = LONG_SMEAR): number {
+  const t = Math.min(1, Math.max(0, (speed - from) / (full - from)));
   return 1 - (1 - COMFORT.keep) * t * t * (3 - 2 * t);
 }
 
-export function comfortPasses(uniforms: ComfortUniforms): readonly AuraCustomPostPass[] {
+export function comfortPasses(uniforms: ComfortUniforms, strength: ComfortStrength = LONG_SMEAR): readonly AuraCustomPostPass[] {
   const two = uniforms.second !== undefined && uniforms.secondReach !== undefined;
   const small = { insertAt: "before-tonemap", swap: false, scale: 1 / 16 } as const;
   return [
@@ -257,7 +283,7 @@ export function comfortPasses(uniforms: ComfortUniforms): readonly AuraCustomPos
     effects.shaderPass({ ...small, name: PASS.blurX, source: PASS.average, saveAs: PASS.blurX, glsl: blurGlsl("x"), wgsl: blurWgsl("x") }),
     effects.shaderPass({ ...small, name: PASS.blurY, source: PASS.blurX, saveAs: PASS.blurY, glsl: blurGlsl("y"), wgsl: blurWgsl("y") }),
     effects.shaderPass({
-      name: PASS.mix, insertAt: "before-tonemap", inputs: ["color", "depth"], reads: { u_average: PASS.blurY }, glsl: mixGlsl(two), wgsl: mixWgsl(two),
+      name: PASS.mix, insertAt: "before-tonemap", inputs: ["color", "depth"], reads: { u_average: PASS.blurY }, glsl: mixGlsl(two, strength), wgsl: mixWgsl(two, strength),
       // The WGSL twin reads these by position.
       uniforms: { u_move: uniforms.move, u_turn: uniforms.turn, u_lens: uniforms.lens, u_subject: uniforms.subject, u_subjectReach: uniforms.subjectReach,
         ...(two ? { u_second: uniforms.second!, u_secondReach: uniforms.secondReach! } : {}) }
@@ -296,14 +322,14 @@ export class MotionComfort {
   private seen = false;
   private readonly report = (): ComfortStatus => this.status();
 
-  /** `subjects: 2` keeps two things sharp; pass both to `update`. */
-  constructor(private readonly host: ComfortHost, options: { readonly subjects?: 1 | 2 } = {}) {
+  /** `subjects: 2` keeps two things sharp; pass both to `update`. `strength` is `LONG_SMEAR` unless the game asks for `SHORT_SMEAR`. */
+  constructor(private readonly host: ComfortHost, options: { readonly subjects?: 1 | 2; readonly strength?: ComfortStrength } = {}) {
     this.uniforms = {
       move: [0, 0, 0], turn: [0, 0], lens: [1, 1], subject: [0.5, 0.5, 0, 0], subjectReach: [4, 1],
       ...(options.subjects === 2 ? { second: [0.5, 0.5, 0, 0] as [number, number, number, number], secondReach: [4, 1] as [number, number] } : {})
     };
     const post = host.post;
-    if (post?.addPostPass) for (const pass of comfortPasses(this.uniforms)) this.releases.push(post.addPostPass(pass));
+    if (post?.addPostPass) for (const pass of comfortPasses(this.uniforms, options.strength)) this.releases.push(post.addPostPass(pass));
     probe.__AURA_MOTION_COMFORT__ = this.report;
   }
 

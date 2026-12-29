@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { customPassFragmentSource } from "../../../packages/rendering/src/post/v2Stages";
-import { COMFORT, MotionComfort, SMEAR, STEP_LIMIT, comfortPasses, contrastKept, screenSpeed, type ComfortPose } from "../../../examples/shared/motion-comfort";
+import { COMFORT, LONG_SMEAR, MotionComfort, SHORT_SMEAR, SMEAR, STEP_LIMIT, comfortPasses, contrastKept, screenSpeed, type ComfortPose } from "../../../examples/shared/motion-comfort";
 
 /** A camera host the tests drive: a pose, a pass registry and the engine's stage trace. */
 function host() {
@@ -77,7 +77,8 @@ describe("motion comfort", () => {
     expect(new MotionComfort({}).status()).toBe("absent");
   });
 
-  const passes = [...comfortPasses(new MotionComfort({}).uniforms), comfortPasses(new MotionComfort({}, { subjects: 2 }).uniforms)[3]!];
+  const passes = [...comfortPasses(new MotionComfort({}).uniforms), comfortPasses(new MotionComfort({}, { subjects: 2 }).uniforms)[3]!,
+    ...[1, 2].map((subjects) => comfortPasses(new MotionComfort({}, { subjects: subjects as 1 | 2 }).uniforms, SHORT_SMEAR)[3]!)];
   it("keeps the WGSL uniform order in step with the GLSL uniforms", () => {
     const mix = passes[3]!;
     expect(Object.keys(mix.uniforms ?? {})).toEqual(["u_move", "u_turn", "u_lens", "u_subject", "u_subjectReach"]);
@@ -116,6 +117,22 @@ describe("motion comfort", () => {
       // A still or slow pixel leaves before anything is read or changed.
       expect(main.search(/fade <= 0\.001/)).toBeLessThan(main.indexOf("for ("));
     }
+  });
+
+  it("offers a short smear that starts later, reads less and stays shorter still beside the hero, and leaves the default alone", () => {
+    expect(SHORT_SMEAR.smear.seconds).toBeLessThanOrEqual(LONG_SMEAR.smear.seconds * 0.6);
+    expect(SHORT_SMEAR.smear.longest).toBeLessThanOrEqual(0.07);
+    expect(SHORT_SMEAR.smear.taps).toBeLessThanOrEqual(LONG_SMEAR.smear.taps / 2);
+    expect(SHORT_SMEAR.from).toBeGreaterThan(LONG_SMEAR.from);
+    expect(contrastKept(0.25, SHORT_SMEAR)).toBe(1);
+    expect(contrastKept(0.25)).toBeLessThan(1);
+    // Less smear needs a tighter limit, or the flashes come back.
+    expect(SHORT_SMEAR.limit.bright).toBeLessThan(LONG_SMEAR.limit.bright / 2);
+    const added: { fragment: { glsl: string } }[] = [], app = { post: { addPostPass: (pass: never) => { added.push(pass); return () => undefined; } } };
+    new MotionComfort(app, { strength: SHORT_SMEAR }).dispose();
+    expect(added[3]!.fragment.glsl).toContain("beside");
+    expect(passes[3]!.fragment.glsl).not.toContain("beside");
+    expect(passes[3]!.fragment.wgsl).not.toContain("beside");
   });
 
   it("uses every binding it declares, or WebGPU rejects the pass and the average stays black", () => {
