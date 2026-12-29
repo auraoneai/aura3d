@@ -113,6 +113,17 @@ export function gateMatched(
   return Math.abs(o.laneOffset - g.laneX) < 1.2 && (o.isRainbowActive || g.colorIndex === o.playerColorIndex);
 }
 
+/**
+ * Size of a gate at view z `z` (ball at 0, camera at 9): it shrinks into the middle of its bar, in full colour. The motion smear
+ * turned a gate at full size into a grey ghost there, and a bar that drops down the near view flashes (WCAG 2.3.1). The gates
+ * of the other lanes go just before the ball arrives, the one it rolls through just after.
+ */
+export const GATE_FOLD = { others: [-4, -1], own: [0, 1.4] } as const;
+export function gateSize(z: number, own: boolean): number {
+  const [from, gone] = own ? GATE_FOLD.own : GATE_FOLD.others, t = Math.max(0, Math.min(1, (z - from) / (gone - from)));
+  return 1 - t * t * (3 - 2 * t);
+}
+
 /** CR-AN1 squash-and-splat of a matched gate: flattens and spreads over `seconds`, then `null` (the gate is gone). */
 export function gateSquash(t: number, seconds: number): { sx: number; sy: number; sz: number } | null {
   if (!(seconds > 0) || t >= seconds) return null;

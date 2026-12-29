@@ -26,6 +26,8 @@ export interface RushFilm {
   readonly area: number; readonly seconds: number; readonly at: readonly string[];
   /** Mean share of full sharpness over the pixels of flying paint, and of the trail up to 1.5 m behind the ball; hits seen. */
   readonly paint: number; readonly trail: number; readonly hits: number;
+  /** Share of the frames in which at least 40 pixels (0.3% of the picture) are sharp flying paint. */
+  readonly shown: number;
 }
 
 interface Mesh { positions: Float32Array; tones: Float32Array | null; indices: ArrayLike<number>; at: number[]; scale: number; shown: boolean }
@@ -63,7 +65,7 @@ function play(seed: number, from: number, to: number, sharp: Sharp): RushFilm {
   const sent: Record<string, readonly number[]> = {};
   const comfort = new PaintComfort({ camera: { presented: () => pose }, post: { addPostPass: () => () => undefined, setPassUniform: (_p, key, value) => { sent[key] = [...value as readonly number[]]; } } });
   const scanner = new FilmScanner(W, H, FPS), rgb = new Uint8Array(W * H * 3), light = new Float32Array(W * H * 3), depth = new Float32Array(W * H), what = new Uint8Array(W * H);
-  let paintSum = 0, paintN = 0, trailSum = 0, trailN = 0, hits = 0, up = false;
+  let paintSum = 0, paintN = 0, trailSum = 0, trailN = 0, hits = 0, up = false, shownFrames = 0, frames = 0;
 
   for (let i = 0; i < to * FPS && sim.o.phase !== "gameOver"; i++) {
     sim.advance(pilot.next(sim, i));
@@ -133,10 +135,13 @@ function play(seed: number, from: number, to: number, sharp: Sharp): RushFilm {
       }
       const keep = smear(light, depth, uniforms);
       const behind = eye[2]! - sim.player.z;
+      let clear = 0;
       for (let k = 0; k < W * H; k++) {
-        if (what[k] === 1) { paintSum += keep[k]!; paintN++; }
+        if (what[k] === 1) { paintSum += keep[k]!; paintN++; if (keep[k]! > 0.8) clear++; }
         else if (what[k] === 2 && depth[k]! > Math.hypot(behind - 1.5, eye[1]!) * 0.985) { trailSum += keep[k]!; trailN++; }
       }
+      frames++;
+      if (clear >= 40) shownFrames++;
     }
     for (let k = 0; k < W * H * 3; k++) rgb[k] = code(light[k]!);
     scanner.push(rgb);
@@ -145,7 +150,7 @@ function play(seed: number, from: number, to: number, sharp: Sharp): RushFilm {
   const spans = scanner.finish("splat rush").flash.spans, bad = spans.filter((s) => s.violation);
   return {
     area: Math.max(0, ...spans.map((s) => s.peakAreaFraction)), seconds: bad.reduce((sum, s) => sum + (s.endFrame - s.startFrame + 1) / FPS, 0), at: bad.map((s) => s.kind + "@" + (from + s.startFrame / FPS).toFixed(1)),
-    paint: paintN ? paintSum / paintN : 1, trail: trailN ? trailSum / trailN : 1, hits
+    paint: paintN ? paintSum / paintN : 1, trail: trailN ? trailSum / trailN : 1, hits, shown: frames ? shownFrames / frames : 0
   };
 }
 

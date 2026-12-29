@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Autopilot } from "../../../examples/splat-rush-port/autopilot";
 import { LOOKS, type SplatLook } from "../../../examples/splat-rush-port/look";
 import { GATE_DRIPS, capsuleMesh, carnivalGateFrameParts, gateDripMesh, mergeMeshes, transformMesh, type MeshData } from "../../../examples/splat-rush-port/meshes";
-import { gateMatched, gateSquash } from "../../../examples/splat-rush-port/presentation";
+import { gateMatched, gateSize, gateSquash } from "../../../examples/splat-rush-port/presentation";
 import { CARNIVAL_GATE_VERTEX, CARNIVAL_TONE_VERTEX } from "../../../examples/splat-rush-port/shaders";
 import { IDLE, POOL, SplatRushSim, type Gate } from "../../../examples/splat-rush-port/sim";
 import { buildWorld, gateVertexCount } from "../../../examples/splat-rush-port/world";
@@ -78,6 +78,12 @@ describe("GU47 CR-AN1 drip wobble and match squash", () => {
     expect(mid.sy).toBeLessThan(1); expect(mid.sx).toBeGreaterThan(1);
     expect(gateSquash(0.25, 0.25)).toBeNull();
     expect(gateSquash(0.1, 0)).toBeNull();
+  });
+
+  it("a gate shrinks away in full colour: the other lanes just before the ball, its own just after", () => {
+    expect([gateSize(-5, false), gateSize(-1, false)]).toEqual([1, 0]);
+    expect([gateSize(-1, true), gateSize(0, true), gateSize(1.4, true)]).toEqual([1, 1, 0]);
+    for (let z = -6; z < 4; z += 0.1) expect(gateSize(z + 0.1, false)).toBeLessThanOrEqual(gateSize(z, false));
   });
 
   it("matches mirror the sim's hit test", () => {

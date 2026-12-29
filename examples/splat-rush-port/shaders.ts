@@ -194,9 +194,10 @@ void main() {
   gl_Position = modelViewProjectionMatrix * vec4(p, 1.0);
 }`;
 
-/** View z over which a passed gate fades out where it stands (ball at 0, camera at 9). Its bar used to drop down the whole
- * near view at every row, a flashing hazard (WCAG 2.3.1). */
-export const GATE_GONE = { from: 0.2, gone: 2.0 } as const;
+/** View z over which anything left of a passed gate fades out where it stands (ball at 0, camera at 9). The gate itself has shrunk
+ * away by then (presentation.ts `gateSize`). Its bar used to drop down the whole near view at every row, a flashing hazard
+ * (WCAG 2.3.1). */
+export const GATE_GONE = { from: 1.4, gone: 2.0 } as const;
 
 /** Anti-aliased step: the cel edge stays one pixel wide at any distance. */
 const BAND = /* glsl */ `

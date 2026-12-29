@@ -7,9 +7,10 @@ describe("Splat Rush: the ball, its trail and the thrown paint stay sharp", () =
   // of its pixels sharp) and the trail (0.35); paint at every gate, 20 drops a hit, all sharp, flashed at 0.44.
   it("keeps the paint and the near trail readable and stays under the flash limit with a margin", () => {
     const film = rushFilm(20261023, 0, 34, "ball and paint");
-    expect(film.hits).toBeGreaterThan(15);
     expect(film.seconds).toBe(0);
-    expect(film.area).toBeLessThan(0.2);
+    expect(film.area).toBeLessThan(0.18);
+    // A still shows thrown paint more often than not; it was one in four.
+    expect(film.shown).toBeGreaterThan(0.5);
     expect(film.paint).toBeGreaterThan(0.5);
     expect(film.trail).toBeGreaterThan(0.95);
   }, 300_000);

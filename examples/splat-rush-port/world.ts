@@ -12,19 +12,19 @@
 import { camera, effects, geometry, material, scene, sky, texture, type AuraApp, type AuraSkyGradientOptions } from "@aura3d/engine";
 import { CORRIDOR_BOUNDS, gradientSkyOptions, type SkyStop } from "../shared/runner-kit";
 import { blobMesh, coneMesh, curbRailMesh, cylinderMesh, mergeMeshes, sphereMesh, trackChevronMesh, transformMesh, type MeshData } from "./meshes";
-import { BAR_Y, GATE_SCALE, gantryCurtainMesh, gantryGateMeshes, gantryShadowMesh, gantrySide, type GantrySide } from "./gateGantry";
+import { BAR_Y, GATE_SCALE, gantryCurtainMesh, gantryGateMeshes, gantryShadowMesh, gantrySide, SIM_PASS_WINDOW, type GantrySide } from "./gateGantry";
 import { buildCarnivalInkHazardMesh, buildPaintRollerCollarMesh } from "./art/proceduralModels";
 import { HERO_RUNNER_BODY_ID, HERO_RUNNER_ID, IdolPool, heroRunnerBodyNode, heroRunnerNode, idolInstancedNode, runnerPlant, runnerWorld } from "./idol";
 import { runnerPose } from "./runnerRig";
 import { loadIdolHumanoid, type HumanoidDriver } from "@aura3d/engine/animation";
 import { SPLAT_IDOL_ASSETS } from "../../apps/showcase-splat-rush-port/src/idol-assets";
 import { PaintTrail, paintTrailMesh } from "./paintTrail";
-import { PAINT_REST_SECONDS, paintBox, paintTier as throwTier, thrownPaint, type PaintBox } from "./paintComfort";
+import { PAINT_REST_SECONDS, PAINT_STRENGTH, paintBox, paintTier as throwTier, thrownPaint, type PaintBox } from "./paintComfort";
 import { createRoadPaint } from "../shared/road-fx";
 import { detectSplashTier } from "../shared/liquid-splash";
 import { SYMBOL_FOR_COLOR, symbolMesh, type SymbolKind } from "./symbols";
 import { COLORS, CONFIG, POOL, curve, type Gate, type Segment, type SplatRushSim, type Splatter } from "./sim";
-import { gateSquash, gateMatched, type Shown } from "./presentation";
+import { gateSize, gateSquash, gateMatched, type Shown } from "./presentation";
 import { BACKDROP_KEY_ID, BACKDROP_KEY_SCALE, PAINT_POT_PIECES, PIECES, addBackdrop, backdropPose, updateBackdrop } from "./backdrop";
 import { addPickups, hidePickups, pickupNodeIds, updatePickups } from "./pickups";
 import {
@@ -1219,6 +1219,8 @@ export function buildWorld(options: WorldOptions): World {
       const gatePassed: boolean[] = Array.from({ length: GATE_MAX }, () => false);
       const gateSquashAt: number[] = Array.from({ length: GATE_MAX }, () => Number.NaN);
       const gateGone: boolean[] = Array.from({ length: GATE_MAX }, () => false);
+      /** Drawn size of each gate (gateSize). */
+      const gateDrawn: number[] = Array.from({ length: GATE_MAX }, () => 1);
       const splatColor: number[] = Array.from({ length: POOL.splatters }, () => -1);
       const splatScale: number[] = Array.from({ length: POOL.splatters }, () => -1);
       /* `get`, not `require`: the crown asks for nodes its tier leaves out */
@@ -1414,7 +1416,7 @@ export function buildWorld(options: WorldOptions): World {
             gates.place(slot, x, 0, r, 0, 1, 1, 1, gantry.of(side));
             gateCurtains?.place(slot, x, 0, r, 0, 1, 1, 1);
             gateShadows?.place(slot, x, 0.012, r, 0, 1, 1, 1, gateShadowOf(side));
-            gatePassed[slot] = g.passed; gateSquashAt[slot] = Number.NaN; gateGone[slot] = false;
+            gatePassed[slot] = g.passed; gateSquashAt[slot] = Number.NaN; gateGone[slot] = false; gateDrawn[slot] = 1;
           }
           if (squashSeconds > 0 && !gatePassed[slot] && g.passed) {
             gatePassed[slot] = true;
@@ -1424,7 +1426,7 @@ export function buildWorld(options: WorldOptions): World {
               if (o.phase === "playing" && (elapsed < paintThrown || elapsed - paintThrown >= PAINT_REST_SECONDS)) {
                 paintThrown = elapsed;
                 roadPaint?.hit({
-                  x: p.x, y: p.y, road: p.z - (scroll - back), speed: o.speed,
+                  x: p.x, y: p.y, road: p.z - (scroll - back), speed: o.speed, strength: PAINT_STRENGTH,
                   rgb: PAINT_LINEAR[o.playerColorIndex] ?? PAINT_LINEAR[0]!
                 }, view.reducedMotion === true);
               }
@@ -1437,15 +1439,24 @@ export function buildWorld(options: WorldOptions): World {
             }
           }
           if (!gateGone[slot] && !Number.isNaN(gateSquashAt[slot])) {
-            const sq = gateSquash(elapsed - (gateSquashAt[slot] as number), squashSeconds);
-            if (sq) {
-              gates.place(slot, x, 0, r, 0, sq.sx, sq.sy, sq.sz, gantry.of(gantrySide(g.laneX)));
-              gateCurtains?.place(slot, x, 0, r, 0, sq.sx, sq.sy, sq.sz);
-            } else {
+            if (!gateSquash(elapsed - (gateSquashAt[slot] as number), squashSeconds)) {
               gates.collapse(slot); gateCurtains?.collapse(slot); gateSymbols.collapse(slot); gateShadows?.collapse(slot); gateGone[slot] = true;
             }
           }
           if (gateGone[slot]) { gateColor[slot] = g.colorIndex; continue; }
+          if (squashSeconds > 0) {
+            const viewZ = r + scroll - back - p.z, size = gateSize(viewZ, Math.abs(x - p.x) < SIM_PASS_WINDOW);
+            const sq = Number.isNaN(gateSquashAt[slot]) ? null : gateSquash(elapsed - (gateSquashAt[slot] as number), squashSeconds);
+            /* written only while it changes: a gate that is gone costs nothing */
+            if (sq || size !== gateDrawn[slot]) {
+              gateDrawn[slot] = size;
+              const wide = Math.max(0.001, size * (sq?.sx ?? 1)), high = Math.max(0.001, size * (sq?.sy ?? 1)), y = BAR_Y * GATE_SCALE * (1 - size);
+              gates.place(slot, x, y, r, 0, wide, high, wide, gantry.of(gantrySide(g.laneX)));
+              gateCurtains?.place(slot, x, y, r, 0, wide, high, wide);
+              gateShadows?.place(slot, x, 0.012, r, 0, wide, 1, wide, gateShadowOf(gantrySide(g.laneX)));
+              if (wantSymbols && gateColor[slot] === g.colorIndex) gateSymbols.place(slot, x, GATE_SYMBOL_Y, r, 0, Math.max(0.001, size), Math.max(0.001, size), 1, symbolMeshes[SYMBOL_FOR_COLOR[g.colorIndex] ?? "circle"]);
+            }
+          }
           if (fresh || gateColor[slot] !== g.colorIndex || (wantSymbols && !symbolsOn)) {
             if (gateColor[slot] !== g.colorIndex) {
               const gCol = hexLinear(COLORS[g.colorIndex] as string);

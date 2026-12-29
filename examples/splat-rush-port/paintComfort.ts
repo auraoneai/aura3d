@@ -19,10 +19,10 @@ const RIM = 1.35;
 export const PAINT_LANE_HALF = 2.4;
 
 /**
- * Shortest time (s) between two throws of paint. Sharp paint thrown at every gate of a fast run flashed (rush-film.test.ts); a
- * gate passed sooner leaves its colour on the trail without a throw.
+ * Shortest time (s) between two throws of paint, and their strength (1: a plain hit). Rows come 0.5 to 0.85 s apart, and one
+ * throw has to last until about the next, or a still shows none. rush-film.test.ts holds the flash limit.
  */
-export const PAINT_REST_SECONDS = 1;
+export const PAINT_REST_SECONDS = 0.6, PAINT_STRENGTH = 1.6;
 /** The throw at most the shared paint's `small` tier: the full tier's 20 sharp drops a hit flashed, ten do not. */
 export const paintTier = (tier: "full" | "small" | "minimal"): "small" | "minimal" => (tier === "minimal" ? "minimal" : "small");
 /** Paint lower than this (m) has landed: what lies on the trail is kept sharp by the ball's own area, the rest streams by. */
