@@ -41,6 +41,14 @@ describe("ramayan ground effects", () => {
     });
   });
 
+  it("draws foam, sheets and dust after the blended river", () => {
+    for (const node of createGroundFx("valley", "full")!.nodes) {
+      const spec = ("toJSON" in node ? node.toJSON() : node) as { runtime?: { id?: string }; renderOrder?: number };
+      const id = spec.runtime!.id!;
+      expect(spec.renderOrder ?? 0, id).toBe(id === CLODS_ID || id.endsWith("-beads") ? 0 : 2);
+    }
+  });
+
   it("does not change the game", () => {
     const { sim } = play("full", 20), plain = new EmberbowSim(7), pilot = new EmberbowAutopilot();
     for (let i = 0; i < 20 * 60; i++) plain.step(pilot.next(plain));
@@ -66,7 +74,7 @@ describe("ramayan ground effects", () => {
   it("has no nodes in flight, no flying pieces on the lowest tier, and foam only in shallow water", () => {
     expect(createGroundFx("flight", "full")).toBeUndefined();
     expect(createGroundFx("crag", "minimal")!.nodes).toHaveLength(0);
-    expect(JSON.stringify(createGroundFx("forest", "full")!.nodes.map((n) => n.toJSON()))).toContain(CLODS_ID);
+    expect(JSON.stringify(createGroundFx("forest", "full")!.nodes.map((n) => ("toJSON" in n ? n.toJSON() : n)))).toContain(CLODS_ID);
     const edge = riverEdge();
     expect(edge.length).toBeGreaterThan(40);
     for (const [x, z] of edge) { expect(riverDepth(x, z)).toBeGreaterThan(0); expect(riverDepth(x, z)).toBeLessThan(0.2); }

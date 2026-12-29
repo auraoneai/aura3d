@@ -36,6 +36,8 @@ const SOIL: Readonly<Record<Exclude<ActId, "flight">, { readonly clod: Rgb; read
 };
 const TURF: Rgb = [0.075, 0.2, 0.03];
 
+/** The river is a blended surface: foam and sheets must be drawn after it, whatever their distance. */
+const OVER_WATER = 2;
 /** Rides on the swell of the drawn river (at most 0.043 m high). */
 const SURFACE_Y = VALLEY_WATER_Y + 0.03;
 /** The river's drift, as its foam pattern moves. */
@@ -67,7 +69,7 @@ export function riverEdge(): readonly (readonly [number, number])[] {
 }
 
 export interface GroundFx {
-  readonly nodes: readonly AuraNodeBuilder<AuraSceneNode>[];
+  readonly nodes: readonly (AuraNodeBuilder<AuraSceneNode> | AuraSceneNode)[];
   readonly debris: SettlingDebris;
   readonly dust: PuffPool;
   readonly river: SplashRuntime | undefined;
@@ -88,16 +90,17 @@ export function createGroundFx(act: ActId, tier: SplashTier = detectSplashTier(t
   const debris = new SettlingDebris({ capacity: budget.clods, resolve: () => mounted?.nodes.get(CLODS_ID), groundAt, seed: 64105 });
   debris.gravity = 14;
   const dust = new PuffPool(budget.puffs, 0.35, 2.2);
-  const nodes: AuraNodeBuilder<AuraSceneNode>[] = [];
+  const nodes: (AuraNodeBuilder<AuraSceneNode> | AuraSceneNode)[] = [];
   if (budget.clods > 0) {
     nodes.push(settlingDebrisNode(CLODS_ID, budget.clods, material.pbr({ name: "thrown earth", color: "#ffffff", roughness: 0.95, metalness: 0 }), tier === "full").runtime({ id: CLODS_ID, mutable: true }));
-    nodes.push(geometry.custom(puffGeometry(dust), { name: "thrown dust", material: material.custom(puffSpec(soil.dust)), castShadow: false, receiveShadow: false, frustumCulled: false }).runtime({ id: DUST_ID, mutable: true }));
+    nodes.push(geometry.custom(puffGeometry(dust), { name: "thrown dust", material: material.custom(puffSpec(soil.dust)), castShadow: false, receiveShadow: false, frustumCulled: false, renderOrder: OVER_WATER }).runtime({ id: DUST_ID, mutable: true }));
   }
   const river = wet ? createSplashRuntime({
     id: RIVER_ID, tier, budget: budget.splash, style: { ...WATER_STYLE, sheetAlpha: 0.78, dropSize: [0.05, 0.13] },
     heightAt: (x, z) => Math.max(SURFACE_Y, valleyHeight(x, z))
   }) : undefined;
-  if (river) nodes.push(...river.nodes);
+  // The drops are opaque and sort themselves.
+  for (const node of river?.nodes ?? []) nodes.push(node.toJSON().runtime?.id?.endsWith("-beads") ? node : { ...node.toJSON(), renderOrder: OVER_WATER });
   const edge = river && tier !== "minimal" ? riverEdge() : [];
 
   let seed = 1;
