@@ -4,7 +4,7 @@
 
 /** Page script: starts logging and returns a stop function through window.__stopOverlayLog(). Times are ms since the start. */
 export const OVERLAY_SAMPLER = "(" + (() => {
-  const canvas = [...document.querySelectorAll("canvas")].filter((c) => c.width > 300).sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0];
+  const canvas = [...document.querySelectorAll("canvas")].filter((c) => c.clientWidth > 300).sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0];
   const log = [], t0 = performance.now(), screen = () => innerWidth * innerHeight;
   let layers = [], on = true, tick = 0, last = "";
   const z = (e) => { const v = Number(getComputedStyle(e).zIndex); return Number.isFinite(v) ? v : 0; };
