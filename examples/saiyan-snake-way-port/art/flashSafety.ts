@@ -19,6 +19,25 @@ export const finGrowth = (ahead: number): number => smooth01(FIN_FOLD[0], FIN_FO
 /** Size of the verge lantern `ahead` metres in front of the runner: near ones shrink so they cover less of the view. */
 export const lanternGrowth = (ahead: number): number => 0.45 + 0.55 * smooth01(8, 34, ahead);
 
+/**
+ * Size of the prayer flag `ahead` metres in front of the runner. Four hang in every 18 m span, so 7 to 8 a second pass the
+ * camera at running speed: they furl to nothing before they get there.
+ */
+export const flagGrowth = (ahead: number): number => smooth01(10, 30, ahead);
+
+/**
+ * Size of a road pickup `ahead` metres in front of the runner and `aside` metres to his side. Spark orbs hang every 5.2 m,
+ * so a row in the next lane sweeps past the camera six or seven times a second: those shrink as they come close. A pickup
+ * in his own lane, which he is about to take, keeps its size.
+ */
+export function pickupGrowth(ahead: number, aside: number): number {
+  const near = 0.12 + 0.88 * smooth01(4, 14, ahead);
+  return 1 + (near - 1) * smooth01(0.9, 1.9, Math.abs(aside));
+}
+
+/** 0..1 running blur: near paving and near cloud banks lose their fine contrast as soon as the runner is under way. */
+export const flowAmount = (speed: number): number => smooth01(6, 20, speed);
+
 /** 0..1 surge blur: paving, clouds and waves lose their fine contrast once they stream by faster than the eye follows. */
 export const rushAmount = (speed: number): number => smooth01(60, 120, speed);
 

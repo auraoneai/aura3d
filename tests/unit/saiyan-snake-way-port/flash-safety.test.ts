@@ -5,10 +5,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createCustomShaderMaterial } from "../../../packages/engine/src/agent-api/compiler/customMaterial";
 import { globalShaderSource } from "../../../packages/rendering/src/index";
-import { flagInstancedSpec, roadSpec } from "../../../examples/saiyan-snake-way-port/materials";
-import { GATE_PASSES_PER_SECOND, createThinning, finGrowth, keepAmount, lanternGrowth, rushAmount } from "../../../examples/saiyan-snake-way-port/art/flashSafety";
-import { ROAD_FRAGMENT, FLAG_INSTANCED_FRAGMENT } from "../../../examples/saiyan-snake-way-port/shaders";
-import { FLAG_INSTANCED_FRAGMENT_WGSL, ROAD_FRAGMENT_WGSL } from "../../../examples/saiyan-snake-way-port/shaders-wgsl";
+import { cloudBillowInstancedSpec, flagInstancedSpec, roadSpec } from "../../../examples/saiyan-snake-way-port/materials";
+import { GATE_PASSES_PER_SECOND, createThinning, finGrowth, flagGrowth, flowAmount, keepAmount, pickupGrowth, lanternGrowth, rushAmount } from "../../../examples/saiyan-snake-way-port/art/flashSafety";
+import { ROAD_FRAGMENT, FLAG_INSTANCED_FRAGMENT, ISLAND_INSTANCED_FRAGMENT } from "../../../examples/saiyan-snake-way-port/shaders";
+import { FLAG_INSTANCED_FRAGMENT_WGSL, ISLAND_INSTANCED_FRAGMENT_WGSL, ROAD_FRAGMENT_WGSL } from "../../../examples/saiyan-snake-way-port/shaders-wgsl";
 import { createRun } from "../../../examples/saiyan-snake-way-port/sim";
 import { DORSAL_SPINE_SPACING, buildWorld } from "../../../examples/saiyan-snake-way-port/world";
 
@@ -46,6 +46,22 @@ describe("serpentine scenery stays under three flashes a second", () => {
     for (let d = 0; d < 40; d++) expect(finGrowth(d + 1)).toBeGreaterThanOrEqual(finGrowth(d));
     expect(lanternGrowth(0)).toBeCloseTo(0.45, 5);
     expect(lanternGrowth(40)).toBe(1);
+  });
+
+  it("furls the flags before they pass and blurs the near paving only on the run", () => {
+    expect(flagGrowth(10)).toBe(0);
+    expect(flagGrowth(30)).toBe(1);
+    expect(flowAmount(0)).toBe(0);
+    expect(flowAmount(24)).toBe(1);
+  });
+
+  it("shrinks orbs that pass in another lane and leaves the runner's own lane alone", () => {
+    for (const lane of [2.3, 4.6, -2.3]) {
+      expect(pickupGrowth(3, lane)).toBeCloseTo(0.12, 5);
+      expect(pickupGrowth(-4, lane)).toBeCloseTo(0.12, 5);
+      expect(pickupGrowth(20, lane)).toBe(1);
+    }
+    for (const ahead of [-1, 0, 2, 8, 30]) expect(pickupGrowth(ahead, 0.4)).toBe(1);
   });
 
   it("draws no kerb fin beside or behind the runner", () => {
@@ -89,7 +105,7 @@ describe("serpentine scenery stays under three flashes a second", () => {
   });
 
   it.skipIf(!naga)("compiles the road and flag WGSL", () => {
-    for (const [name, spec] of [["road", roadSpec()], ["flags", flagInstancedSpec()]] as const) {
+    for (const [name, spec] of [["road", roadSpec()], ["flags", flagInstancedSpec()], ["clouds", cloudBillowInstancedSpec()]] as const) {
       const custom = createCustomShaderMaterial(spec, `ssr-flash-${name}`);
       const dir = mkdtempSync(join(tmpdir(), "ssr-wgsl-"));
       try {
@@ -115,6 +131,8 @@ describe("serpentine scenery stays under three flashes a second", () => {
       expect(source).toMatch(/1\.0 - 0\.8 \* (aura\.u_)?roadRush/);
       expect(source).toMatch(/chev = mix\(chev, 0\.4, max\(1\.0 - smoothstep\(14\.0, 40\.0, dist\), (aura\.u_)?roadRush\)\)/);
     }
+    for (const source of [ROAD_FRAGMENT, ROAD_FRAGMENT_WGSL]) expect(source).toMatch(/1\.0 - 0\.88 \* (aura\.u_)?roadFlow \* \(1\.0 - smoothstep\(13\.0, 30\.0, dist\)\)/);
+    for (const source of [ISLAND_INSTANCED_FRAGMENT, ISLAND_INSTANCED_FRAGMENT_WGSL]) expect(source).toMatch(/0\.75 \* (aura\.u_)?cloudCalm \* \(1\.0 - smoothstep\(35\.0, 110\.0, dist\)\)/);
     for (const source of [FLAG_INSTANCED_FRAGMENT, FLAG_INSTANCED_FRAGMENT_WGSL]) {
       expect(source).toMatch(/nearHaze = 0\.8 \* \(1\.0 - smoothstep\(14\.0, 40\.0, camDist\)\)/);
       expect(source).toMatch(/max\(fogAmount\(camDist\), nearHaze\)/);

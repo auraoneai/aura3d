@@ -60,7 +60,7 @@ import { createAmbientFx } from "./art/ambientFx";
 import { createVfxEventTracker } from "./art/vfxEvents";
 import { createCinePostDriver, type CinePostState } from "./art/cinePost";
 import { createShotDirector, type Shot } from "./art/shots";
-import { createThinning, finGrowth, keepAmount, lanternGrowth, rushAmount } from "./art/flashSafety";
+import { createThinning, finGrowth, flagGrowth, flowAmount, keepAmount, lanternGrowth, pickupGrowth, rushAmount } from "./art/flashSafety";
 import { BEND_PROBE, auraPulse, createRunnerAnimator, runnerLean, type MixerActorLike, type RunnerAnimator } from "./art/motion";
 import { labCameraOptions, readLabFlags } from "../shared/lab-flags";
 
@@ -979,6 +979,7 @@ export function buildWorld(options: WorldOptions = {}): World {
         const rush = rushAmount(S.speed);
         const gateLevel = gateThinning.step(S.speed, dt), lanternLevel = lanternThinning.step(S.speed, dt);
         node("road").setUniform?.("roadRush", rush);
+        node("road").setUniform?.("roadFlow", flowAmount(S.speed));
         node("road").setUniform?.("gateSpacing", VERGE_SPACING * GATE_EVERY * 2 ** Math.round(gateLevel));
 
         /* C12: warm road edges before the next missing plate + glowing edge chevrons ahead of inverted roll transitions */
@@ -1333,7 +1334,8 @@ export function buildWorld(options: WorldOptions = {}): World {
                 const at = onRoad(ff, side * 9.6, 3.6 - sag);
                 // cloth: 1.1 m long along the road, 0.7 m tall, 0.02 m thick; its local x runs along the road
                 const B = frameBasis(ff, Math.PI / 2);
-                const m: M3 = [B[0] * 1.1, B[1] * 1.1, B[2] * 1.1, B[3] * 0.7, B[4] * 0.7, B[5] * 0.7, B[6] * 0.02, B[7] * 0.02, B[8] * 0.02];
+                const furl = title ? 1 : flagGrowth(sq - S.s);
+                const m: M3 = [B[0] * 1.1 * furl, B[1] * 1.1 * furl, B[2] * 1.1 * furl, B[3] * 0.7 * furl, B[4] * 0.7 * furl, B[5] * 0.7 * furl, B[6] * 0.02, B[7] * 0.02, B[8] * 0.02];
                 writeMatrix(flagBuf.data, fi * 16, m, at, 1);
                 const c = FLAG_COLORS[mod(first + k + q + (side > 0 ? 2 : 0), FLAG_COLORS.length)]!;
                 flagBuf.rgba[fi * 4] = c[0]; flagBuf.rgba[fi * 4 + 1] = c[1]; flagBuf.rgba[fi * 4 + 2] = c[2]; flagBuf.rgba[fi * 4 + 3] = 1;
@@ -1428,6 +1430,7 @@ export function buildWorld(options: WorldOptions = {}): World {
           const clouds = node("cloud-billows") as Partial<ReturnType<typeof node>>;
           clouds.setInstanceMatrices?.(cloudBuf.data, CLOUD_BILLOW_COUNT, cloudBuf.rgba);
           clouds.setUniform?.("cloudTime", drift);
+          clouds.setUniform?.("cloudCalm", title ? 0 : flowAmount(S.speed));
           if (lookDriver) {
             clouds.setUniform?.("islandSunDir", [...lookDriver.sunDir]);
             if (lookShown) {
@@ -1528,7 +1531,7 @@ export function buildWorld(options: WorldOptions = {}): World {
           const groundW = idol && !ent.punt ? ENTITY_HALF_WIDTH[ent.type] : undefined;
           const base = groundW !== undefined ? addUp(groundedBase(f, lateral, groundW), f.U, ENTITY_MODELS[ent.type]!.baseY) : onRoad(f, lateral, h);
           const EB = frameBasis(f);
-          const pulse = ent.type === "orb" ? 1 + 0.08 * Math.sin(time * 6 + ent.spin) : 1;
+          const pulse = ent.type === "orb" ? (1 + 0.08 * Math.sin(time * 6 + ent.spin)) * pickupGrowth(s - S.s, lateral - S.laneX) : 1;
           const tumble = ent.punt ? eulerMatrix([ent.punt.t * 9, ent.punt.t * 5, 0]) : null;
           const style = ent.type === "power" ? POWER_STYLE[ent.kind ?? "surge"] : undefined;
           const instanced = script && INSTANCED_TYPES.has(ent.type);

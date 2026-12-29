@@ -338,7 +338,9 @@ export const ISLAND_INSTANCED_FRAGMENT_WGSL = stage([MATH, CLOUD_NOISE, ATMOSPHE
   let rim = a3dPow(1.0 - facing, 2.0);
   let silver = aura.u_islandSunColor * (min(hg, 2.4) * 0.30 + beerPowder * rim * 0.58) * (0.40 + 0.60 * sunWrap);
   let bounce = mix(aura.u_islandFogColor, aura.u_cloudMid, 0.45) * smoothstep(0.25, -0.75, Ns.y) * 0.28;
-  let col = body + silver + bounce;
+  var col = body + silver + bounce;
+  // The banks beside the runner stream by four or five a second: near the camera they fade to an even cloud tone.
+  col = mix(col, mix(aura.u_cloudMid, aura.u_islandLit, 0.35), 0.75 * aura.u_cloudCalm * (1.0 - smoothstep(35.0, 110.0, dist)));
   let fog = clamp(max(fogAmount(dist * 0.84), vTint.r * 0.60), 0.0, 0.92);
   return vec4<f32>(mix(col, aura.u_islandFogColor, fog), 1.0);
 }`);
@@ -431,7 +433,9 @@ export const ROAD_FRAGMENT_WGSL = stage([MATH, NOISE, ATMOSPHERE_LIVE, SUN_SHADO
   let e = min(f, vec2<f32>(1.0) - f);
   let fw = fwidth(cell);
   let fwm = max(fw.x, fw.y);
-  let detail = (1.0 - smoothstep(mix(0.16, 0.07, aura.u_lookMode), mix(0.5, 0.28, aura.u_lookMode), fwm)) * (1.0 - 0.8 * aura.u_roadRush);
+  var detail = (1.0 - smoothstep(mix(0.16, 0.07, aura.u_lookMode), mix(0.5, 0.28, aura.u_lookMode), fwm)) * (1.0 - 0.8 * aura.u_roadRush);
+  // 20 or more rows of paving a second pass the camera: near it they fade to their average brightness (WCAG 2.3.1).
+  detail = detail * (1.0 - 0.88 * aura.u_roadFlow * (1.0 - smoothstep(13.0, 30.0, dist)));
   let bevel = mix(0.92, smoothstep(0.0, max(0.16, fwm * 1.5), min(e.x, e.y * 0.8)), detail);
   let joint = mix(0.9, smoothstep(0.0, max(0.05, fwm * 1.4), min(e.x, e.y)), detail);
   let tint = mix(0.5, fbm(floor(g) * 0.7 + vec2<f32>(3.1)), detail);

@@ -120,7 +120,9 @@ export const islandInstancedSpec = (cloudMode = 0): CustomSpec => ({
     islandFogColor: { type: "color3", value: [0.8, 0.62, 0.8] },
     cloudMid: { type: "color3", value: [...hexLinear(PALETTE.cloud)] },
     cloudMode: { type: "f32", value: cloudMode },
-    cloudTime: { type: "f32", value: 0 }
+    cloudTime: { type: "f32", value: 0 },
+    /** 0..1: how far the near banks fade to an even tone while the runner streams past them (art/flashSafety.ts). */
+    cloudCalm: { type: "f32", value: 0 }
   }
 });
 
@@ -165,6 +167,8 @@ export const roadSpec = (): CustomSpec => ({
     roadTime: { type: "f32", value: 0 },
     /** 0..1 surge blur (art/flashSafety.ts): flattens the paving and the gold wave that would strobe at surge speed. */
     roadRush: { type: "f32", value: 0 },
+    /** 0..1 running blur: 20 or more rows of paving a second pass the camera, so near it they fade to their average. */
+    roadFlow: { type: "f32", value: 0 },
     /**
      * GU47 phase 4: analytic sun shadows of the pilgrim gates (world.ts GATE_*), since their shadow-map casts do not land on
      * this custom road in software WebGL2. gateSun = (ground direction away from the sun along the road, across it, tan of

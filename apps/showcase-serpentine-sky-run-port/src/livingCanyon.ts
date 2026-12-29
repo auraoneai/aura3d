@@ -363,8 +363,9 @@ export function createSerpentLivingCanyon(): SerpentLivingCanyon {
   const shockwave = effects.shockwave({
     name: SHOCKWAVE_ID,
     origin: [0, 1.5, 0],
-    maxRadius: 9.2,
-    distortion: 0.48,
+    // It ends short of the chase camera 5.75 m behind: a wider ring swept a bright veil over the whole view at every gate.
+    maxRadius: 4.4,
+    distortion: 0.32,
     duration: 0.56,
     ringWidth: 0.16,
     chromaticSplit: 0.2,

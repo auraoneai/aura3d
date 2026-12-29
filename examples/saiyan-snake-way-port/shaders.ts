@@ -299,6 +299,8 @@ void main() {
     vec3 silver = islandSunColor * (min(hg, 2.4) * 0.30 + beerPowder * rim * 0.58) * (0.40 + 0.60 * sunWrap);
     vec3 bounce = mix(islandFogColor, cloudMid, 0.45) * smoothstep(0.25, -0.75, Ns.y) * 0.28;
     vec3 col = body + silver + bounce;
+    // The banks beside the runner stream by four or five a second: near the camera they fade to an even cloud tone.
+    col = mix(col, mix(cloudMid, islandLit, 0.35), 0.75 * cloudCalm * (1.0 - smoothstep(35.0, 110.0, dist)));
     float fog = clamp(max(fogAmount(dist * 0.84), vTint.r * 0.60), 0.0, 0.92);
     outColor = vec4(mix(col, islandFogColor, fog), 1.0);
   }
@@ -400,6 +402,8 @@ void main() {
   float fwm = max(fw.x, fw.y);
   // GU47 SSR-08: the scale detail fades out earlier under the colour script (road tile moire past 30 m)
   float detail = (1.0 - smoothstep(mix(0.16, 0.07, lookMode), mix(0.5, 0.28, lookMode), fwm)) * (1.0 - 0.8 * roadRush);
+  // 20 or more rows of paving a second pass the camera: near it they fade to their average brightness (WCAG 2.3.1).
+  detail *= 1.0 - 0.88 * roadFlow * (1.0 - smoothstep(13.0, 30.0, dist));
   float bevel = mix(0.92, smoothstep(0.0, max(0.16, fwm * 1.5), min(e.x, e.y * 0.8)), detail);
   float joint = mix(0.9, smoothstep(0.0, max(0.05, fwm * 1.4), min(e.x, e.y)), detail);
   float tint = mix(0.5, fbm(floor(g) * 0.7 + 3.1), detail);
