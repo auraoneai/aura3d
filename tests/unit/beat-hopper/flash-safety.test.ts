@@ -103,7 +103,7 @@ describe("beat-hopper flash safety", () => {
 
   it("keeps the judgement bar from blinking on every beat", () => {
     for (const src of [spec("deck").glsl!.fragment, spec("deck").wgsl!.fragment]) {
-      const [, base, beat] = /hitLine \* \(([\d.]+) \+ ([\d.]+) \*/.exec(src)!;
+      const [, base, beat] = /hitLine \* \(([\d.]+) \+ ([\d.]+) \*/.exec(src!)!;
       expect(Number(base)).toBeLessThan(0.8);
       expect(Number(beat)).toBeLessThan(0.3);
     }
