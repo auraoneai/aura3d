@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -7,7 +7,9 @@ import { FilmScanner } from "../../../packages/aura3d-cli/src/film-qa/scanner";
 import { createCustomShaderMaterial } from "../../../packages/engine/src/agent-api/compiler/customMaterial";
 import { globalShaderSource } from "../../../packages/rendering/src";
 import { injectPortableBindings } from "../../../packages/rendering/src/WebGPUDevice";
+import { MAT_SHOCK_RING } from "../../../apps/showcase-heatsink/src/art/proceduralModels";
 import { CIRCUITS } from "../../../apps/showcase-heatsink/src/data";
+import { BURST_LIGHT, TD_VFX_PRESETS } from "../../../apps/showcase-heatsink/src/vfx";
 import { CIRCUIT_LOOKS } from "../../../apps/showcase-heatsink/src/look";
 import { LED_PANEL_GLOW, ROAD_SPECULAR, SHOCK_RING_SCALE, WALL_SPACING, buildThermalDriftScene } from "../../../apps/showcase-heatsink/src/scene";
 import { FACADE_SIDE, MOLTEN_NEAR, NEAR_GLOW, chevronHeatMaterial, linearRgb, moltenMaterial, nearColour } from "../../../apps/showcase-heatsink/src/shaders";
@@ -90,6 +92,26 @@ describe("Thermal Drift flash safety", () => {
     expect(tunnel.envMapIntensity).toBeLessThan(arch.envMapIntensity * 0.4);
     expect(lit("batch-heatsinkHoloBillboard").emissiveIntensity).toBeLessThan(0.7);
     expect(LED_PANEL_GLOW).toBeLessThanOrEqual(0.4);
+  });
+
+  it("never blinks the player's drone after a hit", () => {
+    // the lit drone against the deck behind it, read from the real-GPU frames that failed: off and on is a flash each time
+    expect(passes([0.3, 0.3, 0.3], [0.12, 0.12, 0.12], 5)).toBe(false);
+    const main = readFileSync(new URL("../../../apps/showcase-heatsink/src/main.ts", import.meta.url), "utf8");
+    expect(main).toMatch(/const playerVisible = p\.respawn <= 0;/);
+    expect(main).not.toContain("lastHitTime");
+  });
+
+  it("keeps the shockwave ring and the lights of repeated bursts within one step of the deck", () => {
+    const deck = [0.1, 0.1, 0.1], ring = (gain: number): Rgb => linearRgb(MAT_SHOCK_RING.emissive as string).map((v, i) => deck[i]! * 0.5 + v * gain);
+    expect(passes(ring(1.1), deck, 6)).toBe(false);
+    expect(passes(ring(MAT_SHOCK_RING.emissiveIntensity!), deck, 6)).toBe(true);
+    for (const kind of ["td-shock", "td-coolant-burst", "td-boost-flare"] as const) {
+      const lights = TD_VFX_PRESETS[kind].layers.filter((l) => l.type === "light");
+      expect(lights, kind).toHaveLength(1);
+      expect(lights[0]!.intensity, kind).toBeLessThanOrEqual(3);
+    }
+    expect(Math.max(...Object.values(BURST_LIGHT))).toBeLessThanOrEqual(3);
   });
 
   it("keeps the shockwave ring well ahead of the camera", () => {

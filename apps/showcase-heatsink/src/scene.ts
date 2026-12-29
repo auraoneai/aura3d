@@ -777,7 +777,7 @@ export function buildThermalDriftScene(options: SceneOptions) {
       spriteRows: plasmaAtlas.rows,
       size: 3.2,
       frameRate: 48,
-      intensity: 2.2,
+      intensity: 1,
       color: "#5ce0ff",
       blend: "additive",
       loop: true,

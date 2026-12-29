@@ -487,7 +487,7 @@
       {
         "name": "td shock ring",
         "node": "player-shockwave-ring",
-        "emissiveIntensity": 1.1,
+        "emissiveIntensity": 0.25,
         "practical": true
       },
       {

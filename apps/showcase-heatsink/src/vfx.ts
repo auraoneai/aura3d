@@ -28,6 +28,10 @@ const SLAG: readonly [number, number, number] = [4.2, 0.9, 0.35];
 const EMBER: readonly [number, number, number] = [4.5, 1.5, 0.35];
 const COOLANT: readonly [number, number, number] = [0.6, 2.6, 4.4];
 
+/** Lights of the bursts that come at the player's drone one after another (a shockwave and two pickups within a second): faint, so they
+ * tint the deck instead of flashing it (WCAG 2.3.1). */
+export const BURST_LIGHT = { coolant: 2.4, boost: 3, shock: 3 } as const;
+
 export const TD_VFX_PRESETS: Readonly<Record<TdVfxKind, AuraVfxEffectSpec>> = {
   // Barrels, takedowns and the player's own destruction: molten slag, iron debris and a short amber flash.
   "td-slag-burst": {
@@ -59,7 +63,7 @@ export const TD_VFX_PRESETS: Readonly<Record<TdVfxKind, AuraVfxEffectSpec>> = {
     layers: [
       { type: "emitter", preset: "pickup", count: 20, color: [...COOLANT], speed: [1.5, 3], life: [0.4, 0.8], size: [0.05, 0.11], gravity: 1.2 },
       { type: "emitter", preset: "smoke", count: 14, color: [0.85, 0.96, 1.12], speed: [1.2, 2.6], life: [0.35, 0.7], size: [0.16, 0.34], gravity: 0.45 },
-      { type: "light", color: PALETTE.coolantCyan, intensity: 6, range: 8, duration: 0.3 }
+      { type: "light", color: PALETTE.coolantCyan, intensity: BURST_LIGHT.coolant, range: 8, duration: 0.3 }
     ]
   },
   // Boost pads and boost onset: an amber flare behind the drone.
@@ -67,7 +71,7 @@ export const TD_VFX_PRESETS: Readonly<Record<TdVfxKind, AuraVfxEffectSpec>> = {
     name: "td-boost-flare",
     layers: [
       { type: "emitter", preset: "streak", count: 14, color: [...MOLTEN], speed: [6, 10], life: [0.12, 0.3], size: [0.05, 0.1], spread: 0.3, direction: [0, 0, 1] },
-      { type: "light", color: "#ffb070", intensity: 8, range: 8, duration: 0.25 }
+      { type: "light", color: "#ffb070", intensity: BURST_LIGHT.boost, range: 8, duration: 0.25 }
     ]
   },
   // Shockwave pulse: a hot ring of embers (the ring mesh itself is the scene torus).
@@ -75,7 +79,7 @@ export const TD_VFX_PRESETS: Readonly<Record<TdVfxKind, AuraVfxEffectSpec>> = {
     name: "td-shock",
     layers: [
       { type: "emitter", preset: "ring", count: 24, color: [...EMBER], speed: [5, 7], life: [0.25, 0.45], size: [0.05, 0.1] },
-      { type: "light", color: PALETTE.moltenAmber, intensity: 9, range: 14, duration: 0.3 }
+      { type: "light", color: PALETTE.moltenAmber, intensity: BURST_LIGHT.shock, range: 14, duration: 0.3 }
     ]
   }
 };

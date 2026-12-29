@@ -314,9 +314,10 @@ export const MAT_FURNACE_MOLTEN: AuraMaterialSpec = material.emissive({
 /** The shockwave ring spreads over a good part of the road, so it is dimmer than the small coolant cores. */
 export const MAT_SHOCK_RING: AuraMaterialSpec = material.emissive({
   name: "td shock ring",
-  color: "#1a8fb0",
+  // Close to the deck's own brightness: the ring sweeps over the road round the drone, twice in a second after a recharge pickup.
+  color: "#0c4252",
   emissive: "#16bef5",
-  emissiveIntensity: 1.1,
+  emissiveIntensity: 0.25,
   roughness: 0.3,
   clearcoat: 0,
   sheen: 0,

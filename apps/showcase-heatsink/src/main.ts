@@ -756,13 +756,14 @@ async function boot(): Promise<void> {
     // Player drone + instanced plumes, rotors, and contact shadows
     const playerHandle = droneHandles[race.drone];
     track.place(0.4, shown.player[1]!, shown.player[2]!, pose);
-    const blink = p.respawn <= 0 && race.time - p.lastHitTime < 0.6 && Math.floor(race.time * 5) % 2 === 0;
     boostPitch = stepBoostPitch(boostPitch, isBoosting, frameSeconds, reduced);
     const bobY = pose.y + droneBob(now / 1000, reduced);
     const pPitch = shown.player[4]! + boostPitch;
     const pWorldYaw = -pose.heading + shown.player[5]!;
     const pRoll = shown.player[3]! + (reduced ? 0 : rollAngle(race));
-    const playerVisible = p.respawn <= 0 && !blink;
+    // Never blinked after a hit: the lit hull and flames going off and on were flashes of their own on top of the shockwave and
+    // the bursts (WCAG 2.3.1). The shake, the damage glaze and the crosshair show the hit.
+    const playerVisible = p.respawn <= 0;
     playerHandle.setPosition(pose.x, bobY, pose.z);
     setNodeVisible(playerHandle, playerVisible);
     droneRotation(playerHandle, pose.heading, pPitch, shown.player[5]!, pRoll);
@@ -771,31 +772,26 @@ async function boot(): Promise<void> {
     writers.shadows.begin();
     writers.thrusters.begin();
     writers.rotors.begin();
-    if (p.respawn <= 0) {
+    if (playerVisible) {
       track.place(0.4, shown.player[1]!, CONTACT_SHADOW.y, pose2);
       writers.shadows.push(pose2.x, pose2.y, pose2.z, -pose2.heading, 1);
-      if (playerVisible) {
-        const playerPlumeScale = p.hyper > 0 ? 1.28 : isBoosting ? 1.12 : 0.82;
-        const playerPlumeRadial = p.hyper > 0 ? 1.05 : isBoosting ? 0.96 : 0.84;
-        writeDronePlumesAndRotors(race.drone, pose.x, bobY, pose.z, pPitch, pWorldYaw, pRoll, playerPlumeScale, playerPlumeRadial);
-        const nozzle = IDOL_NOZZLES[race.drone];
-        const jetVisible = !reduced;
-        const jetScaleY = playerPlumeScale * (0.9 + (p.heat / 100) * 0.35);
-        droneEulerZYX(pPitch + Math.PI / 2, pWorldYaw, pRoll, droneRotScratch);
-        for (let i = 0; i < 2; i += 1) {
-          const side = SIDES[i]!;
-          const jetHandle = thrusterJetHandles[i]!;
-          setNodeVisible(jetHandle, jetVisible);
-          if (jetVisible) {
-            placeLocalOffset(pose.x, bobY, pose.z, pPitch, pWorldYaw, pRoll, side * nozzle.lateral, nozzle.y, nozzle.back, attachPt);
-            jetHandle.setPosition(attachPt[0], attachPt[1], attachPt[2]);
-            jetHandle.setRotation(droneRotScratch[0], droneRotScratch[1], droneRotScratch[2]);
-            jetHandle.setScale([playerPlumeRadial, jetScaleY, playerPlumeRadial]);
-          }
+      const playerPlumeScale = p.hyper > 0 ? 1.28 : isBoosting ? 1.12 : 0.82;
+      const playerPlumeRadial = p.hyper > 0 ? 1.05 : isBoosting ? 0.96 : 0.84;
+      writeDronePlumesAndRotors(race.drone, pose.x, bobY, pose.z, pPitch, pWorldYaw, pRoll, playerPlumeScale, playerPlumeRadial);
+      const nozzle = IDOL_NOZZLES[race.drone];
+      const jetVisible = !reduced;
+      const jetScaleY = playerPlumeScale * (0.9 + (p.heat / 100) * 0.35);
+      droneEulerZYX(pPitch + Math.PI / 2, pWorldYaw, pRoll, droneRotScratch);
+      for (let i = 0; i < 2; i += 1) {
+        const side = SIDES[i]!;
+        const jetHandle = thrusterJetHandles[i]!;
+        setNodeVisible(jetHandle, jetVisible);
+        if (jetVisible) {
+          placeLocalOffset(pose.x, bobY, pose.z, pPitch, pWorldYaw, pRoll, side * nozzle.lateral, nozzle.y, nozzle.back, attachPt);
+          jetHandle.setPosition(attachPt[0], attachPt[1], attachPt[2]);
+          jetHandle.setRotation(droneRotScratch[0], droneRotScratch[1], droneRotScratch[2]);
+          jetHandle.setScale([playerPlumeRadial, jetScaleY, playerPlumeRadial]);
         }
-      } else {
-        setNodeVisible(thrusterJetHandles[0], false);
-        setNodeVisible(thrusterJetHandles[1], false);
       }
     } else {
       setNodeVisible(thrusterJetHandles[0], false);
@@ -845,7 +841,7 @@ async function boot(): Promise<void> {
     writers.plasmaSparks.begin();
     const sparkDt = Math.min(0.05, Math.max(0, frameSeconds));
     const heatNorm = Math.min(1, Math.max(0, p.heat / 100));
-    if (!reduced && p.respawn <= 0 && playerVisible && race.phase === "racing") {
+    if (!reduced && playerVisible && race.phase === "racing") {
       const rate = 20 + heatNorm * 36 + (isBoosting ? 34 : 0) + (p.hyper > 0 ? 22 : 0);
       sparkSpawnAccum += rate * sparkDt;
       const nozzle = IDOL_NOZZLES[race.drone];
