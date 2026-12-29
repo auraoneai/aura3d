@@ -60,6 +60,7 @@ import {
   type ValleyInteractiveGrassRuntime,
   type ValleyLivingWorldsRuntime
 } from "./art/wave3Nature";
+import { COVER_LIFT, FOREST_COVER_ID, FOREST_FLOOR, GroundCover, MOSS_AVERAGE } from "./art/groundCover";
 import { createGroundFx, type GroundFx } from "./art/groundFx";
 import { createRamayanV64Enhancements, type RamayanV64Runtime } from "./art/ramayanV64";
 import {
@@ -135,6 +136,7 @@ export interface ActWorldMeta {
   readonly livingWorlds?: ValleyLivingWorldsRuntime;
   readonly v64?: RamayanV64Runtime;
   readonly groundFx?: GroundFx;
+  readonly groundCover?: GroundCover;
 }
 
 function hashDet(n: number): number {
@@ -702,7 +704,8 @@ export function buildActScene(sim: EmberbowSim): { scene: AuraSceneBuilder; meta
       ...(interactiveGrass ? { interactiveGrass } : {}),
       ...(livingWorlds ? { livingWorlds } : {}),
       v64,
-      ...(groundFx ? { groundFx } : {})
+      ...(groundFx ? { groundFx } : {}),
+      ...(act === "forest" ? { groundCover: new GroundCover() } : {})
     }
   };
 }
@@ -1134,7 +1137,7 @@ function addForestWorld(s: AuraSceneBuilder, _sim: EmberbowSim, useIdol: boolean
   );
   s.add(
     geometry.custom(terrainSpec, {
-      name: "forest-terrain",
+      name: FOREST_FLOOR,
       material: material.pbr({
         color: "#ffffff",
         texture: assets.rmForestMoss,
@@ -1148,6 +1151,13 @@ function addForestWorld(s: AuraSceneBuilder, _sim: EmberbowSim, useIdol: boolean
       receiveShadow: true,
       castShadow: false
     })
+  );
+
+  s.add(
+    geometry
+      .custom(terrainSpec, { name: "forest floor cover", material: material.pbr({ color: MOSS_AVERAGE, roughness: 0.94, metallic: 0 }), receiveShadow: true, castShadow: false })
+      .position(0, COVER_LIFT, 0)
+      .runtime({ id: FOREST_COVER_ID })
   );
 
   // Colossal mossy rainforest canopy trees synced 1:1 with FOREST_TREE_SPOTS solid physics colliders!

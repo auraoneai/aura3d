@@ -26,7 +26,7 @@ import { warmValleyActors } from "./valleyWarmup";
 import { EmberbowSound } from "./audio";
 import { AUTOPLAY_RESULTS_SECONDS, EmberbowAutopilot, autoplayRequested } from "./autopilot";
 import { createHudController } from "./hud";
-import { MotionComfort, ScreenFlashLimiter } from "./motionComfort";
+import { ChaseComfort, ScreenFlashLimiter } from "./motionComfort";
 import { EmberbowCameraRig, createEmberbowPresenter, shownOf } from "./presentation";
 import { EmberbowSim, FIXED_DT, IDLE_INPUT, type ArrowKind, type GameInput, type SimEvent } from "./sim";
 import type { ActId } from "./terrain";
@@ -614,7 +614,7 @@ app = createAuraApp(canvas, {
   pixelRatio: qa.dpr > 0 ? qa.dpr : { max: 2 }
 });
 
-const comfort = new MotionComfort(app);
+const comfort = new ChaseComfort(app);
 
 const safetyNet = installSafetyNet({
   safety: new URLSearchParams(location.search).has("safety"),
@@ -651,6 +651,7 @@ const loop = createFixedStepLoop({
     const shown = presenter.present(loop, live);
     syncWorldHandles(app, sim, shown, worldMeta, imp.shakeOffset, imp.fovDeltaDeg);
     worldMeta.groundFx?.frame(app, sim, frameDt);
+    worldMeta.groundCover?.frame(app, frameDt);
     comfort.update(shown, imp.shakeOffset, imp.fovDeltaDeg, canvas.width / Math.max(1, canvas.height), frameDt);
     const snap = sim.snapshot();
     hud.update(snap, shown.camera, window.innerWidth, window.innerHeight);

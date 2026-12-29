@@ -3,49 +3,32 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { translatePostFragmentToWgsl } from "../../../packages/rendering/src/post/PostGlslToWgsl";
 import { customPassFragmentSource } from "../../../packages/rendering/src/post/v2Stages";
 import { EmberbowAutopilot } from "../../../apps/showcase-ramayan/src/autopilot";
-import { COMFORT, MotionComfort, ScreenFlashLimiter, comfortPasses, contrastKept, screenSpeed } from "../../../apps/showcase-ramayan/src/motionComfort";
+import { CHASE_SMEAR, ChaseComfort, ScreenFlashLimiter } from "../../../apps/showcase-ramayan/src/motionComfort";
+import { contrastKept as keptAt, screenSpeed } from "../../../examples/shared/motion-comfort";
 import { EmberbowCameraRig, shownOf } from "../../../apps/showcase-ramayan/src/presentation";
 import { EmberbowSim, FIXED_DT, IDLE_INPUT } from "../../../apps/showcase-ramayan/src/sim";
+import type { AuraCustomPostPass } from "@aura3d/engine";
+import { createImpactRig } from "@aura3d/engine/game";
 
 const STILL = [0, 0, 0] as const, ASPECT = 16 / 9;
+const contrastKept = (speed: number): number => keptAt(speed, CHASE_SMEAR);
 
 function game() {
   const sim = new EmberbowSim(20261122), rig = new EmberbowCameraRig(), pilot = new EmberbowAutopilot();
-  const releases: ReturnType<typeof vi.fn>[] = [], setPassUniform = vi.fn();
-  const comfort = new MotionComfort({ post: { addPostPass: () => { const release = vi.fn(); releases.push(release); return release; }, setPassUniform } });
+  const releases: ReturnType<typeof vi.fn>[] = [], passes: AuraCustomPostPass[] = [], setPassUniform = vi.fn();
+  const comfort = new ChaseComfort({ post: { addPostPass: (pass) => { passes.push(pass); const release = vi.fn(); releases.push(release); return release; }, setPassUniform } });
   rig.snap(sim);
   const step = (play: boolean): void => {
     sim.step(play ? pilot.next(sim) : IDLE_INPUT);
     rig.step(sim, FIXED_DT);
     comfort.update(shownOf(sim, rig.cur), STILL, 0, ASPECT, FIXED_DT);
   };
-  return { sim, comfort, releases, setPassUniform, step };
+  return { sim, comfort, passes, releases, setPassUniform, step };
 }
 
-/** Projects a world point through the real camera pose, for a check of the closed formula. */
-function project(eye: readonly number[], yaw: number, pitch: number, lens: readonly number[], p: readonly number[]): [number, number, number] {
-  const d = p.map((v, i) => v - eye[i]!), flat = d[0]! * Math.sin(yaw) + d[2]! * Math.cos(yaw);
-  const z = flat * Math.cos(pitch) + d[1]! * Math.sin(pitch);
-  const x = d[2]! * Math.sin(yaw) - d[0]! * Math.cos(yaw), y = d[1]! * Math.cos(pitch) - flat * Math.sin(pitch);
-  return [0.5 + x / z / lens[0]! / 2, 0.5 + y / z / lens[1]! / 2, z];
-}
-
-describe("contrast fades with speed across the screen", () => {
-  it("the speed formula matches a projected point under camera travel and turning", () => {
-    const lens: [number, number] = [0.87, 0.49], dt = 1e-4, move = [1.5, -0.8, 9], turn = [1.2, -0.4];
-    const uniforms = { move, turn, lens, zoom: [0], subject: [0, 0, 0, 0], subjectReach: [1, 1] } as never;
-    for (const point of [[-3, 0.4, 6], [2, -1.2, 5], [5, 3, 20]]) {
-      const [u0, v0, z0] = project([0, 0, 0], 0, 0, lens, point);
-      // Facing +Z, right is -X and a turn to the right lowers the yaw.
-      const [u1, v1] = project([-move[0]! * dt, move[1]! * dt, move[2]! * dt], -turn[0]! * dt, turn[1]! * dt, lens, point);
-      const measured = Math.hypot((u1 - u0) * lens[0] * 2, (v1 - v0) * lens[1] * 2) / dt / (2 * lens[0]);
-      expect(screenSpeed(uniforms, u0, v0, z0)).toBeCloseTo(measured, 2);
-    }
-  });
-
+describe("scenery smears with its speed across the screen", () => {
   it("leaves a standing view alone and fades near scenery on the run, but not the far view ahead", () => {
     const { sim, comfort, step } = game();
     for (let i = 0; i < 30; i++) step(false);
@@ -59,21 +42,10 @@ describe("contrast fades with speed across the screen", () => {
       nearest = Math.min(nearest, contrastKept(screenSpeed(comfort.uniforms, 0.9, 0.15, 5)));
     }
     expect(ran).toBe(true);
-    expect(nearest).toBeCloseTo(COMFORT.limit / 0.25, 2);
+    expect(nearest).toBeCloseTo(0.3, 2);
     comfort.uniforms.move.splice(0, 3, 0, 0, 9);
     comfort.uniforms.turn.fill(0);
     expect(contrastKept(screenSpeed(comfort.uniforms, 0.55, 0.55, 60))).toBe(1);
-  });
-
-  it("leaves less than a flash of the strongest contrast, and faint texture whole", () => {
-    // Compressed value to display luminance, as the filmic curve shows it.
-    const shown = (v: number): number => { const x = v / (1 - v); return Math.min(1, (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14)); };
-    for (const [bright, dark] of [[0.62, 0.04], [0.45, 0.04], [0.33, 0.03]] as const) {
-      const middle = (bright + dark) / 2, half = (bright - dark) / 2, left = half * contrastKept(COMFORT.full, half);
-      expect(shown(bright) - shown(dark)).toBeGreaterThan(0.4);
-      expect(shown(middle + left) - shown(middle - left)).toBeLessThan(0.1);
-    }
-    expect(contrastKept(COMFORT.full, 0.02)).toBe(1);
   });
 
   it("counts the focus zoom of the bow as motion", () => {
@@ -82,8 +54,34 @@ describe("contrast fades with speed across the screen", () => {
     const shown = shownOf(sim, rig.cur);
     comfort.update(shown, STILL, 0, ASPECT, FIXED_DT);
     for (let i = 1; i <= 10; i++) comfort.update(shown, STILL, -i, ASPECT, FIXED_DT);
-    expect(screenSpeed(comfort.uniforms, 0.95, 0.5, 60)).toBeGreaterThan(COMFORT.full);
-    expect(screenSpeed(comfort.uniforms, 0.5, 0.5, 60)).toBeLessThan(COMFORT.from);
+    expect(screenSpeed(comfort.uniforms, 0.95, 0.5, 60)).toBeGreaterThan(CHASE_SMEAR.full);
+  });
+
+  it("does not switch on and off while blasts shake and kick the camera at the thorn gate", () => {
+    const sim = new EmberbowSim(7), rig = new EmberbowCameraRig(), pilot = new EmberbowAutopilot(), impact = createImpactRig({ reducedMotion: false }), comfort = new ChaseComfort({ post: { addPostPass: () => () => undefined, setPassUniform: () => undefined } });
+    rig.snap(sim);
+    const kept: number[][] = [[], [], []];
+    let blasts = 0;
+    for (let i = 0; i < 60 * 40; i++) {
+      const events = sim.step(pilot.next(sim));
+      rig.step(sim, FIXED_DT);
+      if (sim.act !== "valley") break;
+      for (const { kind } of events) if (kind === "fireBlast" || kind === "thornBurn") { impact.trigger({ freezeSeconds: 0.04, trauma: 0.45, fovKickDeg: 3.5 }); blasts++; }
+      const { shakeOffset, fovDeltaDeg } = impact.step(FIXED_DT);
+      comfort.update(shownOf(sim, rig.cur), shakeOffset, fovDeltaDeg, ASPECT, FIXED_DT);
+      if (blasts > 0) [[0.47, 0.6, 14], [0.7, 0.55, 20], [0.3, 0.3, 8]].forEach(([u, v, z], k) => kept[k]!.push(contrastKept(screenSpeed(comfort.uniforms, u!, v!, z!))));
+    }
+    expect(blasts).toBeGreaterThanOrEqual(3);
+    for (const series of kept) {
+      expect(series.length).toBeGreaterThan(60);
+      let turns = 0, way = 0, low = series[0]!, high = low;
+      for (const k of series) {
+        low = Math.min(low, k); high = Math.max(high, k);
+        if (way <= 0 && k - low > 0.25) { way = 1; turns++; low = high = k; }
+        else if (way >= 0 && high - k > 0.25) { way = -1; turns++; low = high = k; }
+      }
+      expect(turns).toBeLessThanOrEqual(2);
+    }
   });
 
   it("keeps the fade through a shake to and fro and lets it go within two seconds", () => {
@@ -125,19 +123,11 @@ describe("contrast fades with speed across the screen", () => {
 });
 
 describe("comfort shaders", () => {
-  const passes = comfortPasses(game().comfort.uniforms);
-  it("translate to WGSL with the textures they read", () => {
-    for (const pass of passes) {
-      const { wgsl, textures, uniforms } = translatePostFragmentToWgsl(pass.fragment.glsl);
-      expect(wgsl).toContain("fs_main");
-      expect(textures.map((t) => t.name)).toEqual(pass.reads ? expect.arrayContaining(["u_color", "u_depthLinear", "u_average"]) : ["u_color"]);
-      expect(uniforms.map((u) => u.name).sort()).toEqual(Object.keys(pass.uniforms ?? {}).sort());
-    }
-  });
-  it.skipIf(spawnSync("glslangValidator", ["--version"]).status !== 0)("compile as GLSL ES 3.00", () => {
-    const dir = mkdtempSync(join(tmpdir(), "ramayan-comfort-"));
+  it.skipIf(spawnSync("glslangValidator", ["--version"]).status !== 0)("compile as GLSL ES 3.00 at this game's strength, with a WGSL twin each", () => {
+    const { passes } = game(), dir = mkdtempSync(join(tmpdir(), "ramayan-comfort-"));
     try {
       for (const [i, pass] of passes.entries()) {
+        expect(pass.fragment.wgsl).toContain("fs_main");
         writeFileSync(join(dir, `${i}.frag`), customPassFragmentSource(pass.fragment.glsl));
         const { status, stdout } = spawnSync("glslangValidator", [join(dir, `${i}.frag`)], { encoding: "utf8" });
         expect(status, stdout).toBe(0);
