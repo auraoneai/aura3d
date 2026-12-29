@@ -23,6 +23,10 @@ export const SPRAY_BUDGETS: Readonly<Record<SplashTier, { readonly puffs: number
 
 /** Speeds in m/s: mist starts at `mist`, a puddle is only thrown up from `splash`. */
 export const SPRAY_SPEED = { mist: 5, splash: 4 } as const;
+/** Share of the vehicle's speed built into a splash; anything above it (`splashCarry`) moves the thrown sheet as a whole. */
+const SPLASH_CARRY = 0.3;
+/** Where a sheet of `SplashField.sheets` keeps its origin, push and heading (liquid-splash.ts). */
+const SHEET = { x: 0, z: 2, pushX: 6, pushZ: 7, heading: 8 } as const;
 /** Puffs a second behind one vehicle at full mist. */
 const PUFFS_PER_SECOND = 34;
 /** A vehicle that moved further than this in a frame was placed, not driven. */
@@ -46,6 +50,8 @@ export interface RoadSprayOptions {
   readonly mistDensity?: number;
   readonly splashSize?: number;
   readonly puddleMist?: number;
+  /** Share of the vehicle's speed a splash keeps. Default 0.3. More keeps it beside the car instead of sweeping past the camera. */
+  readonly splashCarry?: number;
   readonly style?: Partial<SplashStyle>;
   readonly seed?: number;
 }
@@ -66,7 +72,7 @@ export interface RoadSpray {
 }
 
 export function createRoadSpray(options: RoadSprayOptions): RoadSpray {
-  const { id, tier, vehicles, inPuddle, mistSize = 1, mistDensity = 1, splashSize = 1, puddleMist = 1 } = options, budget = SPRAY_BUDGETS[tier];
+  const { id, tier, vehicles, inPuddle, mistSize = 1, mistDensity = 1, splashSize = 1, puddleMist = 1, splashCarry = SPLASH_CARRY } = options, budget = SPRAY_BUDGETS[tier];
   const splash = createSplashRuntime({ id: `${id}-splash`, tier, budget: budget.splash, style: { ...WATER_STYLE, sheetAlpha: 0.6, dropSize: [0.03, 0.085], ...options.style } });
   const puffs = new PuffPool(budget.puffs, 1.4, 2.1);
   const puffId = `${id}-mist`;
@@ -76,6 +82,8 @@ export function createRoadSpray(options: RoadSprayOptions): RoadSpray {
   let random = seededRandom(options.seed ?? 20261229);
   const lastX = new Float64Array(vehicles).fill(Number.NaN), lastZ = new Float64Array(vehicles);
   const wet = new Uint8Array(vehicles * 2), rearm = new Float32Array(vehicles), owed = new Float32Array(vehicles);
+  const { sheets, budget: pools } = splash.field, stride = pools.sheets > 0 ? sheets.length / pools.sheets : 0, drift = new Float32Array(pools.sheets * 2);
+  let nextSheet = 0;
   let splashes = 0, shownMist: Handle | undefined, mistVisible = true;
 
   // The splash pools live in world metres. A game that scrolls its street draws them shifted.
@@ -109,11 +117,19 @@ export function createRoadSpray(options: RoadSprayOptions): RoadSpray {
   const throwPuddle = (x: number, z: number, side: number, rx: number, rz: number, fx: number, fz: number, speed: number, amount: number): void => {
     const strength = Math.min(1.35, 0.35 + speed / 22) * amount * splashSize;
     // The tyre pushes the water out sideways and drags a share of it along.
-    splash.field.throwUp({
-      x, y: 0, z, strength, radius: 0.24, arc: 2.3,
-      pushX: rx * side * (1.6 + speed * 0.09) + fx * speed * 0.3,
-      pushZ: rz * side * (1.6 + speed * 0.09) + fz * speed * 0.3
-    });
+    const outX = rx * side * (1.6 + speed * 0.09), outZ = rz * side * (1.6 + speed * 0.09);
+    splash.field.throwUp({ x, y: 0, z, strength, radius: 0.24, arc: 2.3, pushX: outX + fx * speed * splashCarry, pushZ: outZ + fz * speed * splashCarry });
+    if (stride === 0) return;
+    const k = nextSheet, o = k * stride;
+    nextSheet = (nextSheet + 1) % pools.sheets;
+    drift[k * 2] = fx * speed * (splashCarry - SPLASH_CARRY);
+    drift[k * 2 + 1] = fz * speed * (splashCarry - SPLASH_CARRY);
+    if (splashCarry === SPLASH_CARRY) return;
+    // The rows of a sheet leave the road one after the other, so a fast push would pull it into long shards. It keeps the
+    // usual push and shape; its origin takes the rest of the speed (`frame`).
+    sheets[o + SHEET.pushX] = outX + fx * speed * SPLASH_CARRY;
+    sheets[o + SHEET.pushZ] = outZ + fz * speed * SPLASH_CARRY;
+    sheets[o + SHEET.heading] = Math.atan2(sheets[o + SHEET.pushZ]!, sheets[o + SHEET.pushX]!);
   };
 
   return {
@@ -156,6 +172,10 @@ export function createRoadSpray(options: RoadSprayOptions): RoadSpray {
     frame(target, dt, offsetX = 0, offsetY = 0, offsetZ = 0) {
       offset[0] = offsetX; offset[1] = offsetY; offset[2] = offsetZ;
       source = target;
+      if (splashCarry !== SPLASH_CARRY && splash.field.liveSheets > 0) for (let k = 0; k < pools.sheets; k++) {
+        sheets[k * stride + SHEET.x] = sheets[k * stride + SHEET.x]! + drift[k * 2]! * Math.min(0.05, Math.max(0, dt));
+        sheets[k * stride + SHEET.z] = sheets[k * stride + SHEET.z]! + drift[k * 2 + 1]! * Math.min(0.05, Math.max(0, dt));
+      }
       splash.frame(shifted, dt);
       if (budget.puffs === 0) return;
       const node = target.get(puffId);
@@ -174,7 +194,8 @@ export function createRoadSpray(options: RoadSprayOptions): RoadSpray {
       puffs.clear();
       lastX.fill(Number.NaN);
       wet.fill(0); rearm.fill(0); owed.fill(0);
-      splashes = 0;
+      splashes = nextSheet = 0;
+      drift.fill(0);
       random = seededRandom(options.seed ?? 20261229);
     }
   };

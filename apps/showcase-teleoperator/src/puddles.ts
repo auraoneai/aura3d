@@ -34,6 +34,14 @@ export function puddleDistance(x: number, z: number): number {
 /** True where a tyre throws water: a little inside the drawn rim. */
 export const inPuddle = (x: number, z: number): boolean => puddleDistance(x, z) < 0.92;
 
+/**
+ * The spray of this game (`createRoadSpray`), larger than the shared defaults so it reads from the chase camera. A splash keeps
+ * nearly all of the car's speed (`splashCarry`), so it rides beside the car. Left behind, the pale fan and drops swept down the
+ * dark road past the camera in under a second, which flashed on WebGPU (WCAG 2.3.1; sprayFilm.ts rebuilds that clip). The mist
+ * follows the car a little as well (`drag`), for the same reason.
+ */
+export const GRID_SPRAY = { mistSize: 1.5, mistDensity: 1.3, drag: 0.25, splashSize: 1.7, puddleMist: 2.5, rearm: 0.5, splashCarry: 0.95, style: { sheetAlpha: 0.8, dropSize: [0.05, 0.14] } } as const;
+
 export const PUDDLE_GLSL = /* glsl */ `
 float sfPuddleDistance(vec2 p) {
   float row = floor(p.y / ${ROW}.0);

@@ -9,7 +9,7 @@ import type { AuraCustomMaterialSpec } from "../../../packages/engine/src/agent-
 import { globalShaderSource } from "../../../packages/rendering/src/index";
 import { injectPortableBindings } from "../../../packages/rendering/src/WebGPUDevice";
 import { SKY_LOOKS } from "../../../apps/showcase-teleoperator/src/look";
-import { inPuddle } from "../../../apps/showcase-teleoperator/src/puddles";
+import { GRID_SPRAY, inPuddle } from "../../../apps/showcase-teleoperator/src/puddles";
 import { createRoadSpray } from "../../../apps/showcase-teleoperator/src/roadSpray";
 import { buildGridDispatchScene } from "../../../apps/showcase-teleoperator/src/scene";
 import { WATER_ID, drawOverWater, mirroredStreet, placeStandingWater, standingWaterMaterial } from "../../../apps/showcase-teleoperator/src/standingWater";
@@ -117,7 +117,7 @@ describe("Grid Dispatch tyre spray at normal distance", () => {
       for (let q = 0; q < mist.length; q += 12) { size = Math.max(size, Math.abs(mist[q]!) * 2); cover += mist[q + 2]! * mist[q]! ** 2; }
       return { size, cover, splashes: s.splashes };
     };
-    const shared = run({}), grid = run({ mistSize: 1.5, mistDensity: 1.6, splashSize: 1.7, puddleMist: 2.5, rearm: 0.5 });
+    const shared = run({}), grid = run(GRID_SPRAY);
     expect(grid.size).toBeGreaterThan(shared.size * 1.4);
     expect(grid.cover).toBeGreaterThan(shared.cover * 3);
     expect(grid.splashes).toBeGreaterThan(0);

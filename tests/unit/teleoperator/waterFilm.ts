@@ -19,11 +19,11 @@ const hash = (x: number, y: number): number => { let a = fract(x * 0.1031), b = 
 const noise = (x: number, y: number): number => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return mix(mix(hash(i, j), hash(i + 1, j), u), mix(hash(i, j + 1), hash(i + 1, j + 1), u), v); };
 
 export interface Spot { readonly t: number; readonly x: number; readonly z: number; readonly speed: number }
-export function drive(seconds: number): readonly Spot[] {
+export function drive(seconds: number, traffic?: { laneX: number; z: number; direction: number; speed: number; width: number; length: number }[][]): readonly Spot[] {
   const none = (): undefined => undefined;
   const contacts = createTrafficContacts(ROAD_USER_COUNT, { hitStop: { trigger: none, update: none, active: false }, shake: { add: none }, cue: none, cueName: "c", particles: none, fullSpeed: 20 } as never, { footprints: roadUserFootprints() });
   const sim = createSim(contacts as never, { level: "L5" } as never), out: Spot[] = [];
-  for (let i = 0; i < seconds * 60; i++) { const p = sim.state.player; out.push({ t: i / 60, x: p.x, z: p.z, speed: p.speed }); sim.step(1 / 60, NO_INPUT); }
+  for (let i = 0; i < seconds * 60; i++) { const p = sim.state.player; out.push({ t: i / 60, x: p.x, z: p.z, speed: p.speed }); traffic?.push(sim.state.users.map((u) => ({ laneX: u.laneX, z: u.z, direction: u.direction, speed: u.speed, width: u.width, length: u.length }))); sim.step(1 / 60, NO_INPUT); }
   return out;
 }
 

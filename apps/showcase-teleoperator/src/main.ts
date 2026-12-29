@@ -107,7 +107,7 @@ import { installSensorPass, scanPulseAt } from "./scanPulse";
 import { createGridVfxQueue, headlightMotesSpec, installGridVfx, manholeLayout, motesAnchor, type GridVfxShot } from "./vfx";
 import { mountTouchPads } from "./touch";
 import { detectSplashTier } from "../../../examples/shared/liquid-splash";
-import { inPuddle, wetStreet } from "./puddles";
+import { GRID_SPRAY, inPuddle, wetStreet } from "./puddles";
 import { createRoadSpray } from "./roadSpray";
 import { WATER_ID, WATER_Y, drawOverWater, placeStandingWater } from "./standingWater";
 import { bezelState } from "./bezel";
@@ -340,7 +340,7 @@ async function bootGridDispatch(): Promise<void> {
   // Tyre spray and puddle splashes on the wet skies. The same nodes go into every scene; slot 0 is the player.
   const SPRAY_MIST = { golden: [0.46, 0.45, 0.47], night: [0.17, 0.18, 0.22] } as const;
   const mistFor = (sky: WeatherPreset) => (sky === "night" ? SPRAY_MIST.night : SPRAY_MIST.golden);
-  const roadSpray = createRoadSpray({ id: "grid-spray", tier: detectSplashTier(!motionOk()), vehicles: 1 + ROAD_USER_COUNT, inPuddle, mist: mistFor(weather), mistSize: 1.5, mistDensity: 1.6, splashSize: 1.7, puddleMist: 2.5, rearm: 0.5, style: { sheetAlpha: 0.8, dropSize: [0.05, 0.14] } });
+  const roadSpray = createRoadSpray({ id: "grid-spray", tier: detectSplashTier(!motionOk()), vehicles: 1 + ROAD_USER_COUNT, inPuddle, mist: mistFor(weather), ...GRID_SPRAY });
   const OVER_WATER = [...roadSpray.ids, TAIL_TRAIL_ID, TELEOP_V64_IDS.tireTrails];
   let waterSeconds = 0;
   const auraApp = createAuraApp(canvas, {
