@@ -12,6 +12,20 @@
  * 0.031, maxFog 0.96) tinted by the district's fog colour; `fogMix()` below evaluates the same model.
  */
 
+/**
+ * Flash safety (WCAG 2.3.1): rock beside the road crosses the screen in a fraction of a second, and its light and dark strata,
+ * bumps and crevices then flash up to 9 times a second. Up to `near` metres from the camera its detail settles to its average
+ * by these shares; from `far` metres on it is untouched, so the canyon ahead keeps its layered look.
+ */
+export const ROCK_CALM = { near: 120, far: 320, noise: 0.8, macro: 0.75, fine: 0.94, bump: 0.88 } as const;
+/** Metres from the camera at which a checkpoint veil is gone, and from which it shows in full: it no longer sweeps over the lens. */
+export const VEIL_CLEAR = [35, 120] as const;
+/** Glow left on a deck that crosses overhead, by metres above the camera and metres away. */
+export const OVERPASS_CALM = { above: [4, 10], near: 70, far: 170, keep: 0.12 } as const;
+/** Lane beacons dim close to the camera: `[dimmed at, full at, share left]`. */
+export const BEACON_NEAR = [16, 70, 0.12] as const;
+export const f1 = (v: number): string => (Number.isInteger(v) ? v.toFixed(1) : String(v));
+
 const COMMON = /* glsl */ `
 #include <a3d_fog>
 float hash21(vec2 p) {
@@ -178,21 +192,24 @@ void main() {
   vec2 t2 = normalize(contactDir.xz + vec2(1e-4, 0.0));
   float cr = length(vec2(dot(dc.xz, t2) / 3.6, dot(dc.xz, vec2(-t2.y, t2.x)) / 2.7));
   color *= 1.0 - contact.w * pow(1.0 - smoothstep(0.0, 1.0, cr), 1.5) * step(abs(dc.y), 3.0);
+  // Flash safety: the glowing lines of a deck crossing overhead sweep down the screen one after the other, see OVERPASS_CALM
+  float overpass = smoothstep(${f1(OVERPASS_CALM.above[0])}, ${f1(OVERPASS_CALM.above[1])}, vWorld.y - cameraPosition.y) * (1.0 - smoothstep(${f1(OVERPASS_CALM.near)}, ${f1(OVERPASS_CALM.far)}, camDist));
+  float lines = 1.0 - ${f1(1 - OVERPASS_CALM.keep)} * overpass;
   // Crisp dark-alloy deck reflections of molten-amber outer thermal rails & cyan cooling vents
   float bs = s - (floor((s - 22.0) / 44.0 + 0.5) * 44.0 + 22.0);
   float beaconRefl = exp(-bs * bs / 20.0) * exp(-pow((abs(u) - 0.84) / 0.06, 2.0));
   float curbRefl = exp(-pow((abs(u) - 0.82) / 0.085, 2.0)) * (0.42 + 0.58 * fres);
   float cyanVentRefl = exp(-pow((abs(u) - 0.36) / 0.075, 2.0)) * (0.24 + 0.76 * fres);
-  color += (vec3(1.0, 0.42, 0.08) * (beaconRefl * 1.45 + curbRefl * 0.38) + vec3(0.06, 0.88, 1.0) * cyanVentRefl * 0.28) * neonReflect;
-  color += vec3(0.42, 0.78, 1.0) * conduitLip * (0.16 + 0.48 * glint) * glass;
-  color += vec3(0.06, 0.92, 1.0) * conduitSlot * (0.38 + 0.88 * conduitChev) * veinHdr * 0.72 * glass;
-  color += vec3(1.0, 0.42, 0.07) * hotSlot * hotWave * veinHdr * 0.92 * glass;
+  color += (vec3(1.0, 0.42, 0.08) * (beaconRefl * 1.45 + curbRefl * 0.38) + vec3(0.06, 0.88, 1.0) * cyanVentRefl * 0.28) * neonReflect * lines;
+  color += vec3(0.42, 0.78, 1.0) * conduitLip * (0.16 + 0.48 * glint) * glass * lines;
+  color += vec3(0.06, 0.92, 1.0) * conduitSlot * (0.38 + 0.88 * conduitChev) * veinHdr * 0.72 * glass * lines;
+  color += vec3(1.0, 0.42, 0.07) * hotSlot * hotWave * veinHdr * 0.92 * glass * lines;
   color += vec3(0.09, 0.24, 0.44) * seam * 0.14 * seams;
   // Keep anodized metal deck clean and industrial (no messy pale squiggle veins on glass mode)
   color += vec3(0.10, 0.85, 0.80) * clamp(vein, 0.0, 1.0) * 0.20 * (1.0 - glass);
   color += vec3(0.78, 0.88, 0.95) * edgeLine * 0.55 * (1.0 - glass);
   color += vec3(0.75, 0.9, 1.0) * dash * 0.28 * (1.0 - glass);
-  color += mix(vec3(1.0, 0.44, 0.08), neon, 0.25) * curb * (0.48 + 0.14 * sin(u_time * 2.4 + s * 0.06));
+  color += mix(vec3(1.0, 0.44, 0.08), neon, 0.25) * curb * (0.48 + 0.14 * sin(u_time * 2.4 + s * 0.06)) * lines;
   outColor = vec4(applyFog(color, vWorld), 1.0);
 }`;
 
@@ -222,8 +239,9 @@ void main() {
   // GU47 IC-21 arch light chase: a travelling bright band through the glow (chase = 0 keeps today's flicker)
   float chaseWave = 0.55 + 0.9 * pow(0.5 + 0.5 * sin(length(vWorld.xz) * 0.35 - u_time * 6.0), 3.0);
   // flash safety: strips that race past the lens (gantries, posts) dim to nearFade.z as they come close
+  float overheadGlow = 1.0 - ${f1(1 - OVERPASS_CALM.keep)} * smoothstep(${f1(OVERPASS_CALM.above[0])}, ${f1(OVERPASS_CALM.above[1])}, vWorld.y - cameraPosition.y) * (1.0 - smoothstep(${f1(OVERPASS_CALM.near)}, ${f1(OVERPASS_CALM.far)}, length(vWorld - cameraPosition)));
   float nearGlow = mix(nearFade.z, 1.0, smoothstep(nearFade.x, nearFade.y, length(vWorld - cameraPosition)));
-  color += glowColor * glow * (0.85 + 0.15 * sin(u_time * 5.0)) * mix(1.0, chaseWave, chase) * nearGlow;
+  color += glowColor * glow * (0.85 + 0.15 * sin(u_time * 5.0)) * mix(1.0, chaseWave, chase) * nearGlow * overheadGlow;
   color += hot * heat * (0.35 + rim * 1.4);
   color += vec3(1.0, 0.9, 0.7) * flash;
   outColor = vec4(applyFog(color, vWorld), 1.0);
@@ -258,6 +276,7 @@ void main() {
   float padBand = (padChev * 0.85 + padRail * 1.15 + (1.0 - smoothstep(0.0, 0.92, abs(c.x))) * 0.16) * padScan * padEnds;
   float band = veilMode > 0.5 ? gateBand : padBand;
   float a = band * (0.55 + veilPulse * 1.15);
+  a *= mix(1.0, smoothstep(${f1(VEIL_CLEAR[0])}, ${f1(VEIL_CLEAR[1])}, length(vWorld - cameraPosition)), veilMode);
   vec3 hotCore = mix(veilColor, vec3(0.92, 0.98, 1.0), clamp(padChev * 0.45 * (1.0 - veilMode), 0.0, 1.0));
   outColor = vec4(hotCore * a, min(a, 1.0));
 }`;
@@ -371,14 +390,16 @@ void main() {
   float triY = hexRock(vWorld.xz);
   float triZ = hexRock(vec2(vWorld.x, vWorld.y * 1.35));
   float h0 = bw.x * triX + bw.y * triY + bw.z * triZ;
+  // Flash safety: see ROCK_CALM
+  float calmRock = 1.0 - smoothstep(${f1(ROCK_CALM.near)}, ${f1(ROCK_CALM.far)}, length(vWorld - cameraPosition));
+  h0 = mix(h0, 0.55, ${ROCK_CALM.noise} * calmRock);
   // Geological 3D warp for non-repeating horizontal sedimentary red Vesper canyon strata.
   float geoWarp = fbm3(vWorld * 0.014) * 16.0;
   float yStrata = vWorld.y + geoWarp;
-  float bandMacro = 0.5 + 0.5 * sin(yStrata * 0.28 + sin(yStrata * 0.11) * 1.8);
+  float bandMacro = mix(0.5 + 0.5 * sin(yStrata * 0.28 + sin(yStrata * 0.11) * 1.8), 0.5, ${ROCK_CALM.macro} * calmRock);
   float bandShelf = 0.5 + 0.5 * sin(yStrata * 0.92 + h0 * 2.4);
   float bandFine = 0.5 + 0.5 * sin(yStrata * 2.75 + h0 * 4.2);
-  // Flash safety: the thin strata of a cliff beside the road race across the picture, so near ones soften to their average
-  float nearRock = 0.75 * (1.0 - smoothstep(70.0, 230.0, length(vWorld - cameraPosition)));
+  float nearRock = ${ROCK_CALM.fine} * calmRock;
   bandShelf = mix(bandShelf, 0.5, nearRock);
   bandFine = mix(bandFine, 0.5, nearRock);
   float relief = h0 * 0.58 + bandShelf * 0.28 + bandFine * 0.14;
@@ -388,7 +409,7 @@ void main() {
   vec3 r1 = cross(dpdy, N0), r2 = cross(N0, dpdx);
   float det = dot(dpdx, r1);
   vec3 grad = sign(det) * (dhx * r1 + dhy * r2);
-  float bumpK = 6.2 * (1.0 - smoothstep(55.0, 290.0, length(vWorld - cameraPosition)));
+  float bumpK = 6.2 * (1.0 - smoothstep(55.0, 290.0, length(vWorld - cameraPosition))) * (1.0 - ${ROCK_CALM.bump} * calmRock);
   vec3 N = normalize(abs(det) * N0 - bumpK * grad);
   float macroVar = fbm3(vWorld * 0.019 + vec3(4.1, 1.3, 8.7));
   // Rich Vesper red-rock canyon palette: deep basalt crevice -> iron terracotta -> burnt sienna -> sunlit ochre rim.
@@ -542,7 +563,8 @@ void main() {
   gWorld = vWorld;
   vec3 color = lit(vec3(0.08, 0.09, 0.12), N);
   float band = smoothstep(0.62, 0.7, vUv.y);
-  color += vBeacon * band * beaconGlow * (0.8 + 0.2 * sin(u_time * 3.0 + vWorld.x * 0.05));
+  float nearBeacon = mix(${BEACON_NEAR[2]}, 1.0, smoothstep(${f1(BEACON_NEAR[0])}, ${f1(BEACON_NEAR[1])}, length(vWorld - cameraPosition)));
+  color += vBeacon * band * beaconGlow * (0.8 + 0.2 * sin(u_time * 3.0 + vWorld.x * 0.05)) * nearBeacon;
   outColor = vec4(applyFog(color, vWorld), 1.0);
 }`;
 

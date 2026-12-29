@@ -33,7 +33,8 @@ const TARGET_CLEARCOAT_OVERRIDES = [
   { target: "*", metallic: 0.86, roughness: 0.22, clearcoat: 0.82, clearcoatRoughness: 0.06, envMapIntensity: 1.45, rim: { color: "#ff7a20", power: 2.2, intensity: 1.3 } }
 ] as const;
 const REACTOR_ALLOY_OVERRIDES = [
-  { target: "*", metallic: 0.72, roughness: 0.26, clearcoat: 0.56, clearcoatRoughness: 0.12, envMapIntensity: 1.35, rim: { color: "#ff9238", power: 3.0, intensity: 0.45 } }
+  // satin: as near mirrors the arches and towers beside the road flashed the sky at the player as they swept by (WCAG 2.3.1)
+  { target: "*", metallic: 0.72, roughness: 0.46, clearcoat: 0.25, clearcoatRoughness: 0.3, envMapIntensity: 0.75, rim: { color: "#ff9238", power: 3.0, intensity: 0.2 } }
 ] as const;
 const PROP_GLOSS_OVERRIDES = [
   { target: "*", metallic: 0.78, roughness: 0.24, clearcoat: 0.72, clearcoatRoughness: 0.08, envMapIntensity: 1.4 }

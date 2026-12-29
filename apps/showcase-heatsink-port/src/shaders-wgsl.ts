@@ -9,6 +9,7 @@
  * attributes in name order from the custom pool (3, 5, 6, ...): roadColor 3 / roadUv 5, beaconColor 3, wakeAlpha 3 /
  * wakeColor 5. The point sprites (gl_PointSize) have no WebGPU form; `point-quads.ts` draws them as quads instead.
  */
+import { BEACON_NEAR, OVERPASS_CALM, ROCK_CALM, VEIL_CLEAR, f1 } from "./shaders";
 
 const HEADER = /* wgsl */ `/* @aura3d-bindings */`;
 
@@ -222,19 +223,21 @@ export const ROAD_FRAGMENT_WGSL = stage(COMMON, SHADOW, /* wgsl */ `
   let t2 = normalize(aura.u_contactDir.xz + vec2<f32>(1e-4, 0.0));
   let cr = length(vec2<f32>(dot(dc.xz, t2) / 3.6, dot(dc.xz, vec2<f32>(-t2.y, t2.x)) / 2.7));
   color = color * (1.0 - aura.u_contact.w * a3dPow(1.0 - smoothstep(0.0, 1.0, cr), 1.5) * step(abs(dc.y), 3.0));
+  let overpass = smoothstep(${f1(OVERPASS_CALM.above[0])}, ${f1(OVERPASS_CALM.above[1])}, vWorld.y - aura.u_cameraPosition.y) * (1.0 - smoothstep(${f1(OVERPASS_CALM.near)}, ${f1(OVERPASS_CALM.far)}, camDist));
+  let lines = 1.0 - ${f1(1 - OVERPASS_CALM.keep)} * overpass;
   let bs = s - (floor((s - 22.0) / 44.0 + 0.5) * 44.0 + 22.0);
   let beaconRefl = exp(-bs * bs / 20.0) * exp(-a3dPow((abs(u) - 0.84) / 0.06, 2.0));
   let curbRefl = exp(-a3dPow((abs(u) - 0.82) / 0.085, 2.0)) * (0.42 + 0.58 * fres);
   let cyanVentRefl = exp(-a3dPow((abs(u) - 0.36) / 0.075, 2.0)) * (0.24 + 0.76 * fres);
-  color = color + (vec3<f32>(1.0, 0.42, 0.08) * (beaconRefl * 1.45 + curbRefl * 0.38) + vec3<f32>(0.06, 0.88, 1.0) * cyanVentRefl * 0.28) * aura.u_neonReflect;
-  color = color + vec3<f32>(0.42, 0.78, 1.0) * conduitLip * (0.16 + 0.48 * glint) * aura.u_glass;
-  color = color + vec3<f32>(0.06, 0.92, 1.0) * conduitSlot * (0.38 + 0.88 * conduitChev) * aura.u_veinHdr * 0.72 * aura.u_glass;
-  color = color + vec3<f32>(1.0, 0.42, 0.07) * hotSlot * hotWave * aura.u_veinHdr * 0.92 * aura.u_glass;
+  color = color + (vec3<f32>(1.0, 0.42, 0.08) * (beaconRefl * 1.45 + curbRefl * 0.38) + vec3<f32>(0.06, 0.88, 1.0) * cyanVentRefl * 0.28) * aura.u_neonReflect * lines;
+  color = color + vec3<f32>(0.42, 0.78, 1.0) * conduitLip * (0.16 + 0.48 * glint) * aura.u_glass * lines;
+  color = color + vec3<f32>(0.06, 0.92, 1.0) * conduitSlot * (0.38 + 0.88 * conduitChev) * aura.u_veinHdr * 0.72 * aura.u_glass * lines;
+  color = color + vec3<f32>(1.0, 0.42, 0.07) * hotSlot * hotWave * aura.u_veinHdr * 0.92 * aura.u_glass * lines;
   color = color + vec3<f32>(0.09, 0.24, 0.44) * seam * 0.14 * aura.u_seams;
   color = color + vec3<f32>(0.10, 0.85, 0.80) * clamp(vein, 0.0, 1.0) * 0.20 * (1.0 - aura.u_glass);
   color = color + vec3<f32>(0.78, 0.88, 0.95) * edgeLine * 0.55 * (1.0 - aura.u_glass);
   color = color + vec3<f32>(0.75, 0.9, 1.0) * dash * 0.28 * (1.0 - aura.u_glass);
-  color = color + mix(vec3<f32>(1.0, 0.44, 0.08), neon, 0.25) * curb * (0.48 + 0.14 * sin(aura.u_time * 2.4 + s * 0.06));
+  color = color + mix(vec3<f32>(1.0, 0.44, 0.08), neon, 0.25) * curb * (0.48 + 0.14 * sin(aura.u_time * 2.4 + s * 0.06)) * lines;
   return vec4<f32>(applyFog(color, vWorld), 1.0);
 }`);
 
@@ -262,8 +265,9 @@ export const SOLID_FRAGMENT_WGSL = stage(COMMON, SHADOW, /* wgsl */ `
   gWorld = vWorld;
   var color = lit(mix(aura.u_baseColor, hot * 0.8, aura.u_heat * 0.55), N);
   let chaseWave = 0.55 + 0.9 * a3dPow(0.5 + 0.5 * sin(length(vWorld.xz) * 0.35 - aura.u_time * 6.0), 3.0);
+  let overheadGlow = 1.0 - ${f1(1 - OVERPASS_CALM.keep)} * smoothstep(${f1(OVERPASS_CALM.above[0])}, ${f1(OVERPASS_CALM.above[1])}, vWorld.y - aura.u_cameraPosition.y) * (1.0 - smoothstep(${f1(OVERPASS_CALM.near)}, ${f1(OVERPASS_CALM.far)}, length(vWorld - aura.u_cameraPosition)));
   let nearGlow = mix(aura.u_nearFade.z, 1.0, smoothstep(aura.u_nearFade.x, aura.u_nearFade.y, length(vWorld - aura.u_cameraPosition)));
-  color = color + aura.u_glowColor * aura.u_glow * (0.85 + 0.15 * sin(aura.u_time * 5.0)) * mix(1.0, chaseWave, aura.u_chase) * nearGlow;
+  color = color + aura.u_glowColor * aura.u_glow * (0.85 + 0.15 * sin(aura.u_time * 5.0)) * mix(1.0, chaseWave, aura.u_chase) * nearGlow * overheadGlow;
   color = color + hot * aura.u_heat * (0.35 + rim * 1.4);
   color = color + vec3<f32>(1.0, 0.9, 0.7) * aura.u_flash;
   return vec4<f32>(applyFog(color, vWorld), 1.0);
@@ -298,7 +302,7 @@ export const VEIL_FRAGMENT_WGSL = stage(/* wgsl */ `
   let padEnds = 1.0 - smoothstep(0.86, 1.0, abs(c.y));
   let padBand = (padChev * 0.85 + padRail * 1.15 + (1.0 - smoothstep(0.0, 0.92, abs(c.x))) * 0.16) * padScan * padEnds;
   let band = select(padBand, gateBand, aura.u_veilMode > 0.5);
-  let a = band * (0.55 + aura.u_veilPulse * 1.15);
+  let a = band * (0.55 + aura.u_veilPulse * 1.15) * mix(1.0, smoothstep(${f1(VEIL_CLEAR[0])}, ${f1(VEIL_CLEAR[1])}, length(vWorld - aura.u_cameraPosition)), aura.u_veilMode);
   let hotCore = mix(aura.u_veilColor, vec3<f32>(0.92, 0.98, 1.0), clamp(padChev * 0.45 * (1.0 - aura.u_veilMode), 0.0, 1.0));
   return vec4<f32>(hotCore * a, min(a, 1.0));
 }`);
@@ -403,11 +407,12 @@ fn hexRock(p: vec2<f32>) -> f32 {
   let triX = hexRock(vec2<f32>(vWorld.z, vWorld.y * 1.35));
   let triY = hexRock(vWorld.xz);
   let triZ = hexRock(vec2<f32>(vWorld.x, vWorld.y * 1.35));
-  let h0 = bw.x * triX + bw.y * triY + bw.z * triZ;
+  let calmRock = 1.0 - smoothstep(${f1(ROCK_CALM.near)}, ${f1(ROCK_CALM.far)}, length(vWorld - aura.u_cameraPosition));
+  let h0 = mix(bw.x * triX + bw.y * triY + bw.z * triZ, 0.55, ${ROCK_CALM.noise} * calmRock);
   let geoWarp = fbm3(vWorld * 0.014) * 16.0;
   let yStrata = vWorld.y + geoWarp;
-  let bandMacro = 0.5 + 0.5 * sin(yStrata * 0.28 + sin(yStrata * 0.11) * 1.8);
-  let nearRock = 0.75 * (1.0 - smoothstep(70.0, 230.0, length(vWorld - aura.u_cameraPosition)));
+  let bandMacro = mix(0.5 + 0.5 * sin(yStrata * 0.28 + sin(yStrata * 0.11) * 1.8), 0.5, ${ROCK_CALM.macro} * calmRock);
+  let nearRock = ${ROCK_CALM.fine} * calmRock;
   let bandShelf = mix(0.5 + 0.5 * sin(yStrata * 0.92 + h0 * 2.4), 0.5, nearRock);
   let bandFine = mix(0.5 + 0.5 * sin(yStrata * 2.75 + h0 * 4.2), 0.5, nearRock);
   let relief = h0 * 0.58 + bandShelf * 0.28 + bandFine * 0.14;
@@ -419,7 +424,7 @@ fn hexRock(p: vec2<f32>) -> f32 {
   let r2 = cross(N0, dpdx0);
   let det = dot(dpdx0, r1);
   let grad = sign(det) * (dhx * r1 + dhy * r2);
-  let bumpK = 6.2 * (1.0 - smoothstep(55.0, 290.0, length(vWorld - aura.u_cameraPosition)));
+  let bumpK = 6.2 * (1.0 - smoothstep(55.0, 290.0, length(vWorld - aura.u_cameraPosition))) * (1.0 - ${ROCK_CALM.bump} * calmRock);
   let N = normalize(abs(det) * N0 - bumpK * grad);
   let macroVar = fbm3(vWorld * 0.019 + vec3<f32>(4.1, 1.3, 8.7));
   let darkBasalt = vec3<f32>(0.16, 0.08, 0.09);
@@ -530,7 +535,8 @@ export const BEACON_FRAGMENT_WGSL = stage(COMMON, /* wgsl */ `
   gWorld = vWorld;
   var color = lit(vec3<f32>(0.08, 0.09, 0.12), N);
   let band = smoothstep(0.62, 0.7, vUv.y);
-  color = color + vBeacon * band * aura.u_beaconGlow * (0.8 + 0.2 * sin(aura.u_time * 3.0 + vWorld.x * 0.05));
+  let nearBeacon = mix(${BEACON_NEAR[2]}, 1.0, smoothstep(${f1(BEACON_NEAR[0])}, ${f1(BEACON_NEAR[1])}, length(vWorld - aura.u_cameraPosition)));
+  color = color + vBeacon * band * aura.u_beaconGlow * (0.8 + 0.2 * sin(aura.u_time * 3.0 + vWorld.x * 0.05)) * nearBeacon;
   return vec4<f32>(applyFog(color, vWorld), 1.0);
 }`);
 

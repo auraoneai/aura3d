@@ -78,7 +78,7 @@ export const roadSpec = (): CustomSpec => ({
  * The strips now dim and the banner clears as the gantry comes close, so it passes as one calm dark beam; from afar it
  * glows as before. `[gone at, full at, share left]`, distances in metres from the camera.
  */
-export const NEAR_GLOW = { gantry: [34, 100, 0.03], banner: [45, 120], posts: [9, 40, 0.3] } as const;
+export const NEAR_GLOW = { gantry: [34, 100, 0.03], banner: [45, 120], posts: [16, 70, 0.05], crystals: [30, 110, 0.18] } as const;
 
 export interface SolidExtra {
   /** Dims the glow close to the camera, see `NEAR_GLOW`. Default: no dimming. */

@@ -261,7 +261,7 @@ export function buildWorld(track: Track, quality: "high" | "low" = "high", lookI
     b.add(geometry.custom(dynamicFrom(buildGantryBanners(track)), { name: "gantry-banners", material: material.custom(hologramBannerSpec([0.22, 0.92, 1.0], 2.2)), castShadow: false }).runtime({ id: "gantry-banners" }));
   }
   b.add(geometry.custom(dynamicFrom(buildShards(track)), { name: "shards", material: material.custom(look.wake.enabled ? solidSpec(hexLinear("#0a0e18"), hexLinear("#ff6a18"), 0.32) : solidSpec(hexLinear("#1a1c26"), hexLinear("#241a3a"), 0.12)) }).runtime({ id: fogTracked("shards", "shards") }));
-  b.add(geometry.custom(dynamicFrom(props.crystals), { name: "crystals", material: material.custom(solidSpec(hexLinear("#0e2536"), hexLinear("#18c8ff"), 1.05)) }).runtime({ id: fogTracked("crystals", "crystals") }));
+  b.add(geometry.custom(dynamicFrom(props.crystals), { name: "crystals", material: material.custom(solidSpec(hexLinear("#0e2536"), hexLinear("#18c8ff"), 1.05, { nearFade: NEAR_GLOW.crystals })) }).runtime({ id: fogTracked("crystals", "crystals") }));
   /* IC-24 lane beacons every 44 m on both edges, district-coloured, one merged draw (+1); twilight only */
   if (look.dressing.beacons) b.add(geometry.custom(dynamicFrom(buildBeacons(track)), { name: "beacons", material: material.custom(beaconSpec()), castShadow: false }).runtime({ id: fogTracked("beacons", "beacons") }));
   b.add(geometry.custom(dynamicFrom(groundQuad(5000, minY - 90)), { ...noCast, name: "abyss", material: material.custom(solidSpec(hexLinear("#2a3a40"), hexLinear("#0b1a26"), 0.05)) }).runtime({ id: fogTracked("abyss", "abyss") }));
@@ -660,6 +660,7 @@ function bindRuntime(
   let targetFanAngle = 0;
   let prevCrashes = 0;
   let railGrazeCooldown = 0;
+  let grazes = 0;
   let camHoverGap: number = CFG.vehicle.hover;
   let camDist: number = FRAMING.dist;
   let camLookSlope = 0;
@@ -881,7 +882,7 @@ function bindRuntime(
       }
       if (part.procedural) continue;
       h.setUniform?.("heat", heatGlow);
-      h.setUniform?.("flash", p.invuln > 0 ? 0.5 + 0.5 * Math.sin(time * 30) : 0);
+      h.setUniform?.("flash", p.invuln > 0 ? 0.5 + 0.5 * Math.sin(time * 12) : 0); // under 2 a second (WCAG 2.3.1; it was 5)
     }
 
     const speed01 = Math.min(1, p.v / CFG.vehicle.maxSpeed);
@@ -941,7 +942,8 @@ function bindRuntime(
         if (railGrazeCooldown <= 0) {
           railGrazeCooldown = 0.16;
           const side = p.x >= 0 ? 1 : -1;
-          spawnSparkCard(p.position.x + fr.rx * side * 1.45, p.position.y + 0.12, p.position.z + fr.rz * side * 1.45, -fr.tx * p.v * 0.18, 2.2, -fr.tz * p.v * 0.18, 1.75, 1.0, 0.78, 0.32);
+          // one flare in three: at every graze they flashed 6 times a second (WCAG 2.3.1)
+          if (grazes++ % 3 === 0) spawnSparkCard(p.position.x + fr.rx * side * 1.45, p.position.y + 0.12, p.position.z + fr.rz * side * 1.45, -fr.tx * p.v * 0.18, 2.2, -fr.tz * p.v * 0.18, 1.75, 1.0, 0.78, 0.32);
           if (!motion.reduced) impactRig.trigger({ trauma: 0.05, fovKickDeg: 0 });
         }
       } else {
@@ -1044,7 +1046,7 @@ function bindRuntime(
       streaksReady = true;
       const sn = node("streaks");
       sn.updateAttribute?.("position", { array: sGeo, offset: 0 });
-      sn.setUniform?.("streakAlpha", (0.1 + 1.05 * Math.min(1, Math.max(0, (p.v - 34) / 84))) * (motion.reduced ? 0.5 : 1));
+      sn.setUniform?.("streakAlpha", (0.1 + 0.65 * Math.min(1, Math.max(0, (p.v - 34) / 84))) * (motion.reduced ? 0.5 : 1));
     }
 
     /* checkpoint, pad pulses from the sim's events */
@@ -1457,6 +1459,7 @@ function bindRuntime(
     droneGlowHot = -1;
     prevCrashes = 0;
     railGrazeCooldown = 0;
+    grazes = 0;
     impactRig.reset();
     craftArticulation.rotorAngle = 0;
     craftArticulation.flapPitch = 0;

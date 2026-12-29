@@ -28,6 +28,7 @@ import { Track } from "../../../examples/heatsink-port/track";
 import { IDLE, type Input } from "../../../examples/heatsink-port/vehicle";
 import { DRONE_CROP, buildWorld, type WorldRuntime } from "./world";
 import { postToggles } from "./art/look";
+import { RaceComfort } from "./art/comfort";
 import { stepHeatsinkFrame } from "../../../examples/heatsink-port/art/vfx";
 import { WARM_SWEEP_COUNTDOWNS } from "../../../examples/heatsink-port/art/director";
 import { createTelemetry, stepTelemetry } from "../../../examples/heatsink-port/art/telemetry";
@@ -404,6 +405,9 @@ function applyTargetLockDom(lock: TargetLockHud | null): void {
   setText(el.targetLockDist, `${lock.distanceM} m`);
 }
 
+/** Smears what sweeps past at speed (flash safety, WCAG 2.3.1). */
+let comfort: RaceComfort | undefined;
+
 /** `live` draws the drone and bolts between the last two steps (smooth on 120 and 144 Hz displays); everything else draws the exact latest step. */
 function render(dt: number, live = false): void {
   if (!app || !runtime) return;
@@ -415,6 +419,7 @@ function render(dt: number, live = false): void {
   const liveLock = projectTargetLock(shownRace, runtime.cameraPose());
   v.targetLock = liveLock;
   applyTargetLockDom(liveLock);
+  comfort?.update(dt, canvas.clientWidth / Math.max(1, canvas.clientHeight), shownRace.player.position);
   stepHeatsinkFrame(app, dt);
   frames++;
 }
@@ -745,6 +750,8 @@ async function boot(): Promise<void> {
     ready = false;
     stopTick();
     runtime = undefined;
+    comfort?.dispose();
+    comfort = undefined;
     removeEventListener("resize", sizeCanvas);
     touchBinding?.dispose();
     touchBinding = null;
@@ -757,6 +764,7 @@ async function boot(): Promise<void> {
   if (disposed) return;
   loadingProgress.set(0.92);
   runtime = world.bind(app);
+  comfort = new RaceComfort(app);
   applyMotion();
   /* Idol wow pass: settle every program before the menu goes live. The Idol craft, targets and canyon pools stream in
      after the mount; their texture upgrades (and the twilight HDRI) switch materials to new program variants, and draws
