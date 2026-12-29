@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { RolledComfort } from "../../../apps/showcase-strange-orbit-port/src/art/comfort";
-import type { ComfortHost } from "../../../examples/shared/motion-comfort";
+import { RIDE_SMEAR, RolledComfort } from "../../../apps/showcase-strange-orbit-port/src/art/comfort";
+import { LONG_SMEAR, type ComfortHost } from "../../../examples/shared/motion-comfort";
 
 /** Drives the wrapper along +x at `speed` with the camera rolled by `roll` radians; returns the uniforms sent last. */
 function ride(roll: number, options: { speed?: number; drift?: number; bike?: { right: number; up: number; depth: number } } = {}) {
@@ -36,6 +36,14 @@ describe("Craterline motion fade on a rolling track", () => {
       expect(right).toBeCloseTo(6 * Math.sin(roll), 1);
       expect(up).toBeCloseTo(6 * Math.cos(roll), 1);
     }
+  });
+
+  it("reads half as often per pixel but smears as far and limits brightness as much", () => {
+    const { smear, ...rest } = RIDE_SMEAR, { smear: full, ...same } = LONG_SMEAR;
+    expect(rest).toEqual(same);
+    expect([smear.seconds, smear.longest]).toEqual([full.seconds, full.longest]);
+    expect(smear.taps).toBe(8);
+    expect(smear.taps * smear.spacing).toBe(full.taps * full.spacing);
   });
 
   it("releases every pass with the app", () => {

@@ -3,7 +3,10 @@
  * screen's up, but this track turns right over: upside down it would keep the wrong half of the screen sharp and lose the
  * bike. This wrapper turns the motion it sends to the passes, and the place of the bike, into the axes of the screen.
  */
-import { MotionComfort, type ComfortHost, type ComfortPose, type ComfortStatus } from "../../../../examples/shared/motion-comfort";
+import { LONG_SMEAR, MotionComfort, type ComfortHost, type ComfortPose, type ComfortStatus, type ComfortStrength } from "../../../../examples/shared/motion-comfort";
+
+/** The full smear and brightness limit with half the reads per pixel, twice as far apart: this scene is already heavy on the GPU. */
+export const RIDE_SMEAR: ComfortStrength = { ...LONG_SMEAR, smear: { ...LONG_SMEAR.smear, spacing: LONG_SMEAR.smear.spacing * 2, taps: LONG_SMEAR.smear.taps / 2 } };
 
 type V3 = readonly number[];
 type RolledPose = ComfortPose & { readonly up?: V3; readonly roll?: number };
@@ -35,7 +38,7 @@ export class RolledComfort {
           ...(post.setPassUniform ? { setPassUniform: (pass, key, value) => post.setPassUniform!(pass, key, this.level(key, value)) } : {})
         }
       } : {})
-    });
+    }, { strength: RIDE_SMEAR });
   }
 
   /** Once per drawn frame; `bike` null when there is none in view. */
