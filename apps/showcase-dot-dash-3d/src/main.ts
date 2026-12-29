@@ -5,14 +5,16 @@ import {
 } from "@aura3d/engine/game";
 import {
   buildScene, bindApp, syncVisuals, warmTunnelEchoes, wx, wz, cameraPose, setMotionPrefs, tileToScreen,
-  CYBER_NEON_LUT, spawnSparkBurst, createActorInterpolator
+  CYBER_NEON_LUT, spawnSparkBurst, createActorInterpolator, OX, OZ
 } from "./game/world";
 import { ARCADE } from "./game/look";
 import { registerVfxPack, VFX_KINDS, warmBoardEffects, type VfxPrefs } from "./game/vfx";
-import { st, frame, startRun, bootToTitle, evidenceExtra, GHOST_LABEL, AUTOPLAY_RESULTS_SECONDS } from "./game/sim";
+import { st, frame, startRun, bootToTitle, evidenceExtra, GHOST_LABEL, GHOST_TINT, AUTOPLAY_RESULTS_SECONDS } from "./game/sim";
 import { mountUI, tickUI, isPaused, autoPause } from "./game/hud";
 import { FRUIT_LABEL, MAZE_ORDER, type MazeId } from "./game/mazes";
-import type { FruitKind } from "./game/grid";
+import { createGlintShards, glintBurst, glintTier, GLINT_SHARDS_NODE, PELLET_SHARD, SURGE_SHARD, type GlintEvent } from "./game/glintShards";
+import type { DebrisHandle } from "../../showcase-port-shared/settlingDebris";
+import { idx, type FruitKind } from "./game/grid";
 import { createLoadingProgress } from "../../showcase-port-shared/loading-progress";
 import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
 import { publishBackendReport } from "../../showcase-port-shared/backend-report";
@@ -283,6 +285,18 @@ function fx(kind: string, x: number, y: number, h = 0.4): void {
   if (!vfxRegistered) return;
   try { app.effects?.burst(kind, [wx(x), h, wz(y)]); } catch { /* effects optional */ }
 }
+/** Crystal shards left on the board by pickups (glintShards.ts); emptied whenever a board is dealt again. */
+const shards = createGlintShards({
+  resolve: () => app.nodes?.get(GLINT_SHARDS_NODE) as unknown as DebrisHandle | undefined,
+  tier: () => glintTier({ webgpu: app.backend === "webgpu", coarse: isCoarsePointer, low: app.quality?.tier === "low" }),
+  reducedMotion: () => vfxPrefs.reducedMotion,
+  wallAt: (x, z) => {
+    const m = st.maze, tx = Math.round(x - OX), ty = Math.round(z - OZ);
+    return tx >= 0 && ty >= 0 && tx < m.width && ty < m.height && m.wall[idx(m.width, tx, ty)] === true;
+  }
+});
+let shardBoard = st.dots;
+const scatter = (kind: GlintEvent, x: number, y: number, color: string): void => { shards.burst(glintBurst(kind, [wx(x), 0.35, wz(y)], color)); };
 syncMotionPrefs();
 motionQuery?.addEventListener?.("change", syncMotionPrefs);
 try { (g.session as unknown as { on?(e: "settings", cb: () => void): void }).on?.("settings", syncMotionPrefs); } catch { /* optional */ }
@@ -380,6 +394,7 @@ app.onRenderTermination?.(({ state }) => {
   if (state !== "disposed") return;
   disposed = true;
   appReady = false;
+  shards.dispose();
   document.removeEventListener("pointerdown", tryHum);
   document.removeEventListener("keydown", tryHum);
   hooks.uninstall();
@@ -435,6 +450,7 @@ function handleStepEvents(): void {
   if (ev.dot) {
     cueDot();
     spawnSparkBurst(st.player.px, st.player.py, ARCADE.pellet, 0.68);
+    scatter("dot", st.player.px, st.player.py, PELLET_SHARD);
   }
   if (ev.orb) {
     triggerArcadeSynth(261.63, 3400, 0.78);
@@ -442,6 +458,7 @@ function handleStepEvents(): void {
     g.juice?.fire("orb");
     impactRig.trigger({ freezeSeconds: 0.042, trauma: 0.34, fovKickDeg: 2.8 });
     spawnSparkBurst(st.player.px, st.player.py, "#ffb23e", 1.25);
+    scatter("orb", st.player.px, st.player.py, SURGE_SHARD);
     fx(VFX_KINDS.surgeRing, st.player.px, st.player.py, 0.3);
   }
   if (ev.ghostEat) {
@@ -453,6 +470,7 @@ function handleStepEvents(): void {
     if (eaten) {
       fx(VFX_KINDS.shortCircuit, eaten.px, eaten.py, 0.45);
       spawnSparkBurst(eaten.px, eaten.py, "#5ff3ff", 1.35);
+      scatter("sentry", eaten.px, eaten.py, GHOST_TINT[eaten.id]);
     }
     eventLog.push({ type: "ghost-eat", label: `${GHOST_LABEL[ev.ghostEat.ghost]} +${ev.ghostEat.points}` });
   }
@@ -460,6 +478,7 @@ function handleStepEvents(): void {
     triggerArcadeSynth(987.77, 4400, 0.72);
     fx(VFX_KINDS.solderSpark, st.player.px, st.player.py);
     spawnSparkBurst(st.player.px, st.player.py, "#ffd27a", 1.15);
+    scatter("fruit", st.player.px, st.player.py, "#ff2e6e");
     impactRig.trigger({ freezeSeconds: 0.025, trauma: 0.2, fovKickDeg: 1.6 });
     g.sound?.cue("fruit");
     g.juice?.fire("fruit");
@@ -479,6 +498,7 @@ function handleStepEvents(): void {
   if (ev.death) {
     g.sound?.cue("death");
     g.juice?.fire("death");
+    scatter("death", st.player.px, st.player.py, ARCADE.courier);
     impactRig.trigger({ freezeSeconds: 0.085, trauma: 0.75, fovKickDeg: -2.2 });
     if (vfxRegistered) fx(VFX_KINDS.blownFuse, st.player.px, st.player.py, 0.5);
     else {
@@ -532,6 +552,11 @@ app.onFrame(({ dt }) => {
     autoplay.tick(d);
 
     const blended = presenter.present(simLoop, st.mode === "play" && !feel.frozen);
+    if (st.dots !== shardBoard) {
+      shardBoard = st.dots;
+      shards.clear();
+    }
+    shards.step(feel.frozen ? 0 : d);
     syncVisuals(d, blended, { shakeOffset: feel.shakeOffset, fovDeltaDeg: feel.fovDeltaDeg });
   }
   if (st.mode !== lastMode) syncMusic();

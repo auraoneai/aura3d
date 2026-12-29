@@ -6,6 +6,7 @@
 // layer, traces.ts); sentry disabled -> short-circuit; courier intercepted -> blown-fuse. Lamp-cone dust motes are an
 // authored emitter in the scene (dustMotesOptions).
 //
+// Every preset lights the board once: repeated light pulses strobed on top of the screen flash (WCAG 2.3.1).
 // Reduced flash (PRD §6.3): no light flicker; any light flash is one soft pulse at <= 0.3 of the full pack.
 // Reduced motion: particle counts halve and nothing shakes the camera.
 
@@ -63,8 +64,7 @@ export function vfxPack(prefs: VfxPrefs): Readonly<Record<DotDashVfxKind, AuraVf
       layers: [
         { type: "emitter", preset: "spark-electric", count: count(11, prefs), speed: [2, 4.4], life: [0.14, 0.3], gravity: -2, color: "#bfe8ff", intensity: 4.5, size: [0.03, 0.06], spread: 1, additive: true, sprite: "electric", maxScreen: 0.03 },
         { type: "emitter", preset: "dust", count: count(4, prefs), speed: [0.3, 0.7], life: [0.6, 0.9], gravity: 0.6, color: "#6e6a66", size: [0.12, 0.2], spread: 0.6, additive: false, sprite: "smoke-a" },
-        flash(prefs, "#bfe8ff", 3.2, 3, 0.08),
-        ...(prefs.reducedFlash ? [] : [flash(prefs, "#bfe8ff", 1.8, 2.6, 0.06, 0.11)])
+        flash(prefs, "#bfe8ff", 3.2, 3, 0.14)
       ]
     },
     // The courier's fuse blows: a red-orange pop, glass flakes and smoke; a single steady glow on reduced flash.
@@ -73,8 +73,7 @@ export function vfxPack(prefs: VfxPrefs): Readonly<Record<DotDashVfxKind, AuraVf
       layers: [
         { type: "emitter", preset: "spark-fire", count: count(16, prefs), speed: [1.8, 4.6], life: [0.25, 0.55], gravity: -6, color: "#ff6a3c", intensity: 3, size: [0.03, 0.07], spread: 1, additive: true, sprite: "spark-streak", maxScreen: 0.03 },
         { type: "emitter", preset: "debris", count: count(6, prefs), speed: [1.5, 3], life: [0.5, 0.8], gravity: -9.8, color: "#d8dde6", size: [0.04, 0.08], spread: 1, additive: false, sprite: "debris-chips" },
-        flash(prefs, "#ff5a3c", 3, 3.5, 0.18),
-        ...(prefs.reducedFlash ? [] : [flash(prefs, "#ff5a3c", 1.6, 3, 0.08, 0.22), flash(prefs, "#ff5a3c", 1, 2.5, 0.06, 0.36)])
+        flash(prefs, "#ff5a3c", 3, 3.5, 0.3)
       ]
     }
   };

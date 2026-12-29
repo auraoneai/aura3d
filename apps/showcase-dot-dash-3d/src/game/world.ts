@@ -24,6 +24,7 @@ import { fitArcadeRig, fitPlayRig, projectNdc, type CameraPose } from "./camera.
 import { hexToRgb } from "./palette.js";
 import { ARCADE, FRAME_PULL_BACK, LOOK_HDRI } from "./look.js";
 import { REDUCED_AMPLITUDE, stepCourierPose, type CourierPose } from "./motion.js";
+import { cabinetFrameNodes, glintShardNode } from "./glintShards.js";
 import { labCameraOptions, readLabFlags } from "../../../showcase-port-shared/lab-flags";
 import {
   allCourierShaderSpecs,
@@ -269,6 +270,8 @@ export function buildScene(): unknown {
       .scale([21.6, 1, 23.6])
       .runtime(game.runtimeNode("silicon-pcb-floor")),
     ...buildArcadePoolNodes(pad),
+    ...cabinetFrameNodes(),
+    glintShardNode(),
     // Meshy-6 3D hero courier drone + 4 distinct sentry drones + surge cores + bonus gem cache + mainframe perimeter
     model(MESHY_ASSETS.gcHeroDrone, { name: "meshy-courier", targetMaxDimension: 1.28, role: "primaryCharacter", castShadow: true, receiveShadow: true })
       .position(0, -999, 0)
@@ -290,7 +293,7 @@ export function buildScene(): unknown {
         size: 0.62,
         params: { widthSegments: 20, heightSegments: 14 },
         material: material.bioluminescent({
-          pulseHz: 2.8,
+          pulseHz: PULSE_HZ.powerCell,
           veinColor: "#00f6ff",
           baseColor: "#ffbe2e",
           translucency: 0.62,
@@ -757,12 +760,19 @@ export async function warmTunnelEchoes(draw: () => Promise<void>, disposed: () =
   }
 }
 
+/**
+ * Blink rates (Hz) of everything that pulses on the board. Overlapping pulses add up, and more than three flashes a second
+ * over a quarter of a small window is a seizure risk (WCAG 2.3.1), so each stays at 2 Hz or less and a sentry's body and
+ * halo share one rate and phase.
+ */
+export const PULSE_HZ = { boardClear: 1.25, surge: 1, surgeEnding: 2, powerCell: 1.1 } as const;
+
 /** Sentry body colour: its own colour, one dark blue while a surge runs, flashing white near the end. */
 export function sentryColor(id: GhostId, fright: number, active: boolean, t: number, reducedFlash: boolean): string {
   if (!(fright > 0) || !active) return SENTRY_ARCADE[id];
   if (fright < 1.8) {
     if (reducedFlash) return mixHex(ARCADE.frightened, ARCADE.frightenedFlash, 0.5 + 0.5 * Math.sin(t * Math.PI * 2));
-    return Math.sin(t * 18) > 0 ? ARCADE.frightenedFlash : ARCADE.frightened;
+    return Math.sin(t * PULSE_HZ.surgeEnding * Math.PI * 2) > 0 ? ARCADE.frightenedFlash : ARCADE.frightened;
   }
   return ARCADE.frightened;
 }
@@ -881,7 +891,7 @@ function syncActors(dt: number, blend: ActorBlendState | undefined, pp: { x: num
       }
       if (frightened) {
         // pulsing cyan/white halo separates deep indigo-violet frightened sentries from blue neon walls
-        const pulseRate = st.fright < 1.8 ? (calmFlash ? 4 : 16) : (calmFlash ? 2 : 7);
+        const pulseRate = Math.PI * 2 * (st.fright < 1.8 ? PULSE_HZ.surgeEnding : PULSE_HZ.surge) * (calmFlash ? 0.3 : 1);
         const hp = 0.5 + 0.5 * Math.sin(st.time * pulseRate);
         const haloCol = mixHex(ARCADE.frightenedHalo, ARCADE.frightenedFlash, hp);
         glowDisc(x, z, ACTOR.sentryGlow * k * (1.04 + 0.1 * hp * amp), haloCol, 0.65 + 0.35 * hp);
@@ -924,7 +934,7 @@ export function syncVisuals(dt: number, blend?: ActorBlendState, feel?: FrameFee
   const nodes = app.nodes;
   const m = st.maze;
   // arcade board-clear flash: the neon outline blinks white (steady pale on reduced flash)
-  const flash = st.mode === "cleared" && (calmFlash ? true : Math.sin(st.time * Math.PI * 5) > 0);
+  const flash = st.mode === "cleared" && (calmFlash ? true : Math.sin(st.time * PULSE_HZ.boardClear * Math.PI * 2) > 0);
   if (builtFor !== m.def.id || flash !== neonFlashOn) {
     paintMaze(m, flash);
     if (builtFor !== m.def.id) placeDoorAndPortals(m);
@@ -942,7 +952,7 @@ export function syncVisuals(dt: number, blend?: ActorBlendState, feel?: FrameFee
     if (!st.dots[i]) continue;
     inst("dot", wx(i % mw), 0.16, wz((i / mw) | 0), PELLET_SIZE, PELLET_SIZE, PELLET_SIZE, ARCADE.pellet);
   }
-  const pulse = 0.5 + 0.5 * Math.sin(st.time * (calmFlash ? 2.2 : 7));
+  const pulse = 0.5 + 0.5 * Math.sin(st.time * (calmFlash ? 2.2 : PULSE_HZ.powerCell * Math.PI * 2));
   const mazeChanged = prevOrbsMaze !== st.mazeId || prevOrbsState.length !== m.orbs.length;
   if (mazeChanged) {
     prevOrbsMaze = st.mazeId;

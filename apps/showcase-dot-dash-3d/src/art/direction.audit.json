@@ -230,6 +230,23 @@
         "practical": true
       },
       {
+        "name": "cabinet frame lacquer",
+        "node": "bevelled cabinet frame",
+        "practical": false
+      },
+      {
+        "name": "cabinet frame light",
+        "node": "cabinet frame lights",
+        "emissiveIntensity": 0.7,
+        "practical": true
+      },
+      {
+        "name": "glint shard crystal",
+        "node": "glint shards",
+        "emissiveIntensity": 0.8,
+        "practical": true
+      },
+      {
         "node": "bio-power-pellet-0",
         "practical": false
       },
