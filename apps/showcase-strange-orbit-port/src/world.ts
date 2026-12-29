@@ -33,6 +33,7 @@ import { EARTHRISE_RADIUS } from "./shaders";
 import { drawnSurfaceNoise, mainFrame, routeFrame } from "../../../examples/strange-orbit-port/track";
 import { Vec3 } from "../../../examples/strange-orbit-port/vec3";
 import { EARTHRISE_POSITION, GOUACHE_SKY_GRADIENT, LOOKS, SECTOR_LERP_SECONDS, type OrbitLook } from "./art/look";
+import type { InView } from "./art/comfort";
 import { createRegolith, type Regolith, type RegolithRider } from "./art/regolith";
 import { RIM, RIM_UNIT, buildCraterRim, rimScatter } from "../../../examples/strange-orbit-port/art/craterRim";
 import { GRID_PAN, countdownShot, createBoostCue, createCameraFeel, createPostDirector, createSectorDirector, RACING_MOTION_BLUR, resultsOrbitAngle, type PostFrame } from "./art/director";
@@ -403,6 +404,8 @@ export interface WorldRuntime {
   event(ev: { readonly type: string; readonly point?: readonly [number, number, number] }): void;
   /** QA: where the rider at `index` (6 = trial ghost) would land on screen with the last camera pose (x, y in 0..1 from top left). */
   projectRider(index: number, aspect: number): { x: number; y: number; depth: number } | null;
+  /** The player as this frame's camera sees it (metres right, up, ahead); null before the first frame. */
+  riderInView(): InView | null;
   readonly nodeCount: number;
 }
 
@@ -1935,6 +1938,12 @@ function bindRuntime(app: AuraApp, input: BindInput): WorldRuntime {
     warmRace,
     streamDeferredProps,
     resetCamera() { input.regolith?.reset(); rig = null; rebound.t = 0; camY = null; },
+    riderInView() {
+      const c = lastCamera;
+      if (!c) return null;
+      const f = c.look.clone().sub(c.eye).normalize(), r = new Vec3().crossVectors(f, c.up).normalize(), d = riderAt[0]!.clone().sub(c.eye);
+      return { right: d.dot(r), up: d.dot(new Vec3().crossVectors(r, f)), depth: d.dot(f) };
+    },
     projectRider(index, aspect) {
       const p = riderAt[index];
       return p ? projectPoint(p, aspect) : null;

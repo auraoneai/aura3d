@@ -6,12 +6,12 @@ import { describe, expect, it } from "vitest";
 import { createCustomShaderMaterial } from "../../../packages/engine/src/agent-api/compiler/customMaterial";
 import { globalShaderSource } from "../../../packages/rendering/src";
 import { injectPortableBindings } from "../../../packages/rendering/src/WebGPUDevice";
-import { boostWarpSpec, regolithSpec } from "../../../apps/showcase-strange-orbit-port/src/materials";
+import { boostWarpSpec, lunarDustSpec, regolithSpec, trackSpec } from "../../../apps/showcase-strange-orbit-port/src/materials";
 
 const has = (tool: string): boolean => spawnSync(tool, ["--version"]).status === 0;
 
 describe.skipIf(!has("glslangValidator") || !has("naga"))("Craterline's changed programs", () => {
-  for (const [name, spec] of [["regolith", regolithSpec(1)], ["speed-lines", boostWarpSpec()]] as const) {
+  for (const [name, spec] of [["regolith", regolithSpec(1)], ["speed-lines", boostWarpSpec()], ["dust", lunarDustSpec()], ["road", trackSpec("gouache")], ["road-original", trackSpec("original")]] as const) {
     it(name + " compiles as GLSL and as WGSL", () => {
       const material = createCustomShaderMaterial(spec, "so-live-" + name), dir = mkdtempSync(join(tmpdir(), "so-wgsl-"));
       try {

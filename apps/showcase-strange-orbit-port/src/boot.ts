@@ -44,6 +44,7 @@ import { setActiveCourse } from "../../../examples/strange-orbit-port/track";
 import { GOUACHE_LIVERIES, buildWorld, type WorldRuntime } from "./world";
 import { mountOrbitalV64Layer, type OrbitalV64Layer } from "./v640-orbital";
 import { lookExposure, lookFromSearch } from "./art/look";
+import { RolledComfort } from "./art/comfort";
 import { barsWanted } from "./art/director";
 import { mountOrbitHud } from "../../../examples/strange-orbit-port/art/hud";
 
@@ -84,6 +85,8 @@ let view: "chase" | "wide" = "chase";
 let app: AuraApp | undefined;
 let runtime: WorldRuntime | undefined;
 let orbitalV64: OrbitalV64Layer | undefined;
+/** Softens what rushes past the camera (flash safety, WCAG 2.3.1); always on. */
+let comfort: RolledComfort | undefined;
 let ready = false;
 const lifetime = new AbortController();
 const { signal } = lifetime;
@@ -418,6 +421,7 @@ function render(dt: number, live = false): void {
       : baseShake;
     runtime.update(shown, dt, renderTime, view, canvas.clientWidth / Math.max(1, canvas.clientHeight), combinedShake, ghostPose);
     orbitalV64?.update(shown, dt);
+    comfort?.update(dt, canvas.clientWidth / Math.max(1, canvas.clientHeight), runtime.riderInView());
     bars.sync();
     // Let the renderer retire checkpoint lights, exhaust and ribbon points.
     app.step(config.manual ? 0 : dt);
@@ -733,6 +737,8 @@ async function boot(): Promise<void> {
     ready = false;
     orbitalV64?.dispose();
     orbitalV64 = undefined;
+    comfort?.dispose();
+    comfort = undefined;
     runtime = undefined;
     app = undefined;
     hooks.uninstall();
@@ -748,6 +754,7 @@ async function boot(): Promise<void> {
   loadingBar.set(0.65, "Uploading the models");
   runtime = world.bind(app);
   orbitalV64 = mountOrbitalV64Layer(app);
+  comfort = new RolledComfort(app);
   render(0);
   // Settle the shader programs before the first visible frame (lesson R2).
   $("loading-status").textContent = "Warming the shaders";

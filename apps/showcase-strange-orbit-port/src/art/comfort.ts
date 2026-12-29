@@ -1,0 +1,79 @@
+/**
+ * The shared motion fade (examples/shared/motion-comfort.ts) for a camera that rolls. It takes the world's up for the
+ * screen's up, but this track turns right over: upside down it would keep the wrong half of the screen sharp and lose the
+ * bike. This wrapper turns the motion it sends to the passes, and the place of the bike, into the axes of the screen.
+ */
+import { MotionComfort, type ComfortHost, type ComfortPose, type ComfortStatus } from "../../../../examples/shared/motion-comfort";
+
+type V3 = readonly number[];
+type RolledPose = ComfortPose & { readonly up?: V3; readonly roll?: number };
+/** The bike as the camera sees it: metres to the right, up and ahead. */
+export interface InView { readonly right: number; readonly up: number; readonly depth: number }
+const BIKE = { halfWidth: 0.85, halfHeight: 1.25, halfDepth: 1.8 } as const;
+const dot = (a: V3, b: V3): number => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
+
+export class RolledComfort {
+  private readonly inner: MotionComfort;
+  /** Forward, and right and up as the shared pass takes them (right stays level). */
+  private readonly forward = [0, 0, -1];
+  private readonly right = [1, 0, 0];
+  private readonly up = [0, 1, 0];
+  private readonly move = [0, 0, 0];
+  private readonly turn = [0, 0];
+  private readonly bike = { x: 0, y: 0, z: 0, ...BIKE };
+  private cos = 1;
+  private sin = 0;
+
+  constructor(private readonly host: ComfortHost) {
+    const post = host.post;
+    this.inner = new MotionComfort({
+      ...(host.camera ? { camera: host.camera } : {}),
+      ...(host.diagnostics ? { diagnostics: () => host.diagnostics!() } : {}),
+      ...(post ? {
+        post: {
+          ...(post.addPostPass ? { addPostPass: (pass) => post.addPostPass!(pass) } : {}),
+          ...(post.setPassUniform ? { setPassUniform: (pass, key, value) => post.setPassUniform!(pass, key, this.level(key, value)) } : {})
+        }
+      } : {})
+    });
+  }
+
+  /** Once per drawn frame; `bike` null when there is none in view. */
+  update(dt: number, aspect: number, bike: InView | null): void {
+    const pose = this.host.camera?.presented() as RolledPose | undefined;
+    if (!pose) return;
+    this.readRoll(pose);
+    const { forward: f, right: r, up: u, bike: at } = this;
+    if (bike) {
+      // the point that lands on the bike once the shared pass has measured it along its level axes
+      const e = pose.position;
+      at.x = e[0]! + r[0]! * bike.right + u[0]! * bike.up + f[0]! * bike.depth;
+      at.y = e[1]! + r[1]! * bike.right + u[1]! * bike.up + f[1]! * bike.depth;
+      at.z = e[2]! + r[2]! * bike.right + u[2]! * bike.up + f[2]! * bike.depth;
+    }
+    this.inner.update(dt, aspect, bike ? at : null);
+  }
+
+  status(): ComfortStatus { return this.inner.status(); }
+  dispose(): void { this.inner.dispose(); }
+
+  private readRoll(pose: RolledPose): void {
+    const { forward: f, right: r, up: u } = this, p = pose.position, t = pose.target;
+    const x = t[0]! - p[0]!, y = t[1]! - p[1]!, z = t[2]! - p[2]!, l = Math.hypot(x, y, z) || 1;
+    f[0] = x / l; f[1] = y / l; f[2] = z / l;
+    const flat = Math.hypot(f[0], f[2]) || 1e-6;
+    r[0] = -f[2] / flat; r[2] = f[0] / flat;
+    u[0] = -f[1] * r[2]; u[1] = flat; u[2] = f[1] * r[0];
+    const hint = pose.up ?? [0, 1, 0], angle = Math.atan2(-dot(hint, r), dot(hint, u)) + (pose.roll ?? 0);
+    this.cos = Math.cos(angle); this.sin = Math.sin(angle);
+  }
+
+  private level(key: string, value: number | V3): number | V3 {
+    const out = key === "u_move" ? this.move : key === "u_turn" ? this.turn : null;
+    if (!out || typeof value === "number") return value;
+    out[0] = value[0]! * this.cos + value[1]! * this.sin;
+    out[1] = value[1]! * this.cos - value[0]! * this.sin;
+    if (out.length > 2) out[2] = value[2]!;
+    return out;
+  }
+}

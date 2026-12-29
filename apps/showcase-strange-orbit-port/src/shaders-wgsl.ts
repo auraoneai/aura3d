@@ -16,7 +16,7 @@
 import { WGSL_CLIP, wgslStage } from "../../../examples/shared/wgsl-twins";
 import { WGSL_A3D_IBL, WGSL_A3D_LIGHTS, WGSL_A3D_SCENE, WGSL_A3D_SHADOW } from "../../../examples/shared/wgsl-author-lights";
 import { EARTHRISE_POSITION, GIANT_POSITION, LOOKS } from "./art/look";
-import { EARTHRISE_COS, TRACK_GLAZE, TRACK_MARK_WARP } from "./shaders";
+import { EARTHRISE_COS, ROAD_GLARE, TRACK_GLAZE, TRACK_MARK_WARP } from "./shaders";
 
 const POW = /* wgsl */ `
 fn a3dPow(x: f32, y: f32) -> f32 { return pow(max(abs(x), 1e-30), y); }
@@ -216,8 +216,12 @@ fn markNoise(p: vec2<f32>) -> f32 { return fbm(p + vec2<f32>(fbm(p * 0.35) * TRA
   albedo = albedo * mix(0.45, 1.0, across);${gouache ? `
   let line = smoothstep(0.14, 0.34, vUv.y) * smoothstep(0.86, 0.66, vUv.y);
   let tireGroove = 0.86 + 0.14 * sin(vUv.y * 188.0 + fbm(wq.xz * 1.35) * 3.0);
-  let polish = line * mix(0.55, 1.0, smoothstep(0.36, 0.62, streak)) * tireGroove;
+  let worn = line * mix(0.55, 1.0, smoothstep(0.36, 0.62, streak)) * tireGroove;
   albedo = mix(albedo * 1.08, albedo * vec3<f32>(0.72, 0.78, 0.92), vec3<f32>(line * 0.72));` : ""}
+${gouache ? `
+  let roadN = N;
+  let glare = smoothstep(0.2, 0.75, dot(reflect(normalize(vWorld - aura.u_cameraPosition), N), normalize(aura.u_a3dSunDirection)));
+  let polish = mix(worn, line * 0.75, glare);` : ""}
   let h = bw.x * fbm(wq.yz * 2.2) + bw.y * fbm(wq.xz * 2.2) + bw.z * fbm(wq.xy * 2.2);
   let dpx = dpdx(vWorld);
   let dpy = dpdy(vWorld);
@@ -225,12 +229,14 @@ fn markNoise(p: vec2<f32>) -> f32 { return fbm(p + vec2<f32>(fbm(p * 0.35) * TRA
   let r2 = cross(N, dpx);
   let det = dot(dpx, r1);
   N = normalize(abs(det) * N - ${gouache ? "0.09" : "0.05"} * sign(det) * (dpdx(h) * r1 + dpdy(h) * r2));
+${gouache ? `
+  N = normalize(mix(N, roadN, vec3<f32>(glare)));` : ""}
   let guideNear = 1.0 - smoothstep(14.0, 42.0, length(aura.u_cameraPosition - vWorld));
   let guideDash = mix(smoothstep(0.45, 0.55, fract(vWorld.x * 0.04 + vWorld.z * 0.04)), 0.5, guideNear) * (1.0 - 0.7 * guideNear);
   let centerGuide = (1.0 - smoothstep(0.004, 0.016, abs(vUv.y - 0.5))) * guideDash;
   let emissive = albedo * ${gouache ? "0.06" : "0.1"} + ${gouache ? "vec3<f32>(0.14, 0.84, 1.0)" : "vec3<f32>(0.18, 0.72, 0.66)"} * (1.0 - across) * 1.55 + ${gouache ? "vec3<f32>(1.0, 0.66, 0.24) * centerGuide * 1.15" : "vec3<f32>(0.0)"};${gouache ? `
-  let trackRough = mix(0.68, 0.18, polish);
-  var lit = shadeRough(albedo, N, emissive, vWorld, trackRough);
+  let trackRough = mix(0.68, 0.36, polish);
+  var lit = shadeRough(albedo, N, vec3<f32>(0.0), vWorld, trackRough);
   let Vg = normalize(aura.u_cameraPosition - vWorld);
   let Rg = reflect(-Vg, N);
   let fres = 0.06 + 0.94 * a3dPow(1.0 - max(dot(N, Vg), 0.0), 4.2);
@@ -252,7 +258,10 @@ fn markNoise(p: vec2<f32>) -> f32 { return fbm(p + vec2<f32>(fbm(p * 0.35) * TRA
   let H = normalize(sunDir + Vg);
   let beadMask = smoothstep(0.84, 0.97, cell.y) * (1.0 - smoothstep(0.08, 0.42, cell.x));
   let sparkle = a3dPow(max(dot(nGrain, H), 0.0), 512.0) * beadMask * (1.0 - line * 0.72) * sunVis;
-  lit = lit + mix(vec3<f32>(1.0, 0.93, 0.82), vec3<f32>(0.76, 0.92, 1.0), vec3<f32>(cell.y)) * sparkle * 4.6;` : `
+  lit = lit + mix(vec3<f32>(1.0, 0.93, 0.82), vec3<f32>(0.76, 0.92, 1.0), vec3<f32>(cell.y)) * sparkle * 4.6;
+  let shine = dot(lit, vec3<f32>(0.2126, 0.7152, 0.0722));
+  lit = lit * select(1.0, (${ROAD_GLARE[0].toFixed(2)} + ${(ROAD_GLARE[1] - ROAD_GLARE[0]).toFixed(2)} * (1.0 - exp((${ROAD_GLARE[0].toFixed(2)} - shine) / ${(ROAD_GLARE[1] - ROAD_GLARE[0]).toFixed(2)}))) / max(shine, 0.0001), shine > ${ROAD_GLARE[0].toFixed(2)});
+  lit = lit + emissive;` : `
   let lit = shade(albedo, N, emissive, vWorld);`}
   return vec4<f32>(haze(lit, vWorld), 1.0);
 }`);
@@ -712,7 +721,7 @@ struct DustVarying {
   let size = mix(0.045, 0.115, seed) * (1.0 + clamp(aura.u_dustSpeed / 55.0, 0.0, 0.55));
   let worldPos = center + right * (a_normal.x * size) + up * (a_normal.y * size);
   out.uv = a_uv;
-  out.twinkle = 0.55 + 0.45 * sin(aura.u_dustTime * (2.6 + seed * 3.8) + seed * 41.0);
+  out.twinkle = (0.55 + 0.45 * sin(aura.u_dustTime * (2.6 + seed * 3.8) + seed * 41.0)) * smoothstep(6.0, 15.0, length(aura.u_cameraPosition - center));
   out.position = a3dRasterPosition(aura.u_modelViewProjection * vec4<f32>(worldPos, 1.0));
   return out;
 }`);

@@ -121,6 +121,8 @@ void main() {
 }`;
 
 /** GU47 phase 4: strength of the glazed racing line's sky / gas giant reflection (gouache; softened in 5.7.2 to cut specular glare). */
+/** Road light above the first value is compressed and never passes the second (scene-linear, before exposure; the glowing rails are not counted). */
+export const ROAD_GLARE = [0.45, 0.85] as const;
 export const TRACK_GLAZE = 0.72;
 export const EARTHRISE_RADIUS = 95;
 /** Cosine of the gas giant's angular radius seen from the orbit ring (520 m across, about 890 m out). */
@@ -187,19 +189,27 @@ void main() {
   float tireGroove = 0.86 + 0.14 * sin(vUv.y * 188.0 + fbm(wq.xz * 1.35) * 3.0);
   float polish = line * mix(0.55, 1.0, smoothstep(0.36, 0.62, streak)) * tireGroove;
   albedo = mix(albedo * 1.08, albedo * vec3(0.72, 0.78, 0.92), line * 0.72);` : ""}
+${gouache ? `
+  // Where the low sun mirrors in the road, bumps and uneven polish cut the glare into pieces that crossed the screen up to
+  // 15 times a second (WCAG 2.3.1). There the road is even, so the glare is one sheen that stands still with the camera.
+  vec3 roadN = N;
+  float glare = smoothstep(0.2, 0.75, dot(reflect(normalize(vWorld - cameraPosition), N), normalize(u_a3dSunDirection)));
+  polish = mix(polish, line * 0.75, glare);` : ""}
   float h = bw.x * fbm(wq.yz * 2.2) + bw.y * fbm(wq.xz * 2.2) + bw.z * fbm(wq.xy * 2.2);
   vec3 dpx = dFdx(vWorld), dpy = dFdy(vWorld);
   vec3 r1 = cross(dpy, N), r2 = cross(N, dpx);
   float det = dot(dpx, r1);
   N = normalize(abs(det) * N - ${gouache ? "0.09" : "0.05"} * sign(det) * (dFdx(h) * r1 + dFdy(h) * r2));
+${gouache ? `
+  N = normalize(mix(N, roadN, glare));` : ""}
   // Glowing cyan orbital energy lane borders + subtle warm solar center trace triggering lush HDR bloom
   // Near the camera the dashes turn into a dim steady line: at boost they passed the bike several times a second (WCAG 2.3.1).
   float guideNear = 1.0 - smoothstep(14.0, 42.0, length(cameraPosition - vWorld));
   float guideDash = mix(smoothstep(0.45, 0.55, fract(vWorld.x * 0.04 + vWorld.z * 0.04)), 0.5, guideNear) * (1.0 - 0.7 * guideNear);
   float centerGuide = (1.0 - smoothstep(0.004, 0.016, abs(vUv.y - 0.5))) * guideDash;
   vec3 emissive = albedo * ${gouache ? "0.06" : "0.1"} + ${gouache ? "vec3(0.14, 0.84, 1.0)" : "vec3(0.18, 0.72, 0.66)"} * (1.0 - across) * 1.55 + ${gouache ? "vec3(1.0, 0.66, 0.24) * centerGuide * 1.15" : "vec3(0.0)"};${gouache ? `
-  float trackRough = mix(0.68, 0.18, polish);
-  vec3 lit = shadeRough(albedo, N, emissive, vWorld, trackRough);
+  float trackRough = mix(0.68, 0.36, polish);
+  vec3 lit = shadeRough(albedo, N, vec3(0.0), vWorld, trackRough);
   vec3 Vg = normalize(cameraPosition - vWorld);
   vec3 Rg = reflect(-Vg, N);
   float fres = 0.06 + 0.94 * pow(1.0 - max(dot(N, Vg), 0.0), 4.2);
@@ -222,7 +232,10 @@ void main() {
   vec3 H = normalize(sunDir + Vg);
   float beadMask = smoothstep(0.84, 0.97, cell.y) * (1.0 - smoothstep(0.08, 0.42, cell.x));
   float sparkle = pow(max(dot(nGrain, H), 0.0), 512.0) * beadMask * (1.0 - line * 0.72) * sunVis;
-  lit += mix(vec3(1.0, 0.93, 0.82), vec3(0.76, 0.92, 1.0), cell.y) * sparkle * 4.6;` : `
+  lit += mix(vec3(1.0, 0.93, 0.82), vec3(0.76, 0.92, 1.0), cell.y) * sparkle * 4.6;
+  float shine = dot(lit, vec3(0.2126, 0.7152, 0.0722));
+  lit *= shine > ${ROAD_GLARE[0].toFixed(2)} ? (${ROAD_GLARE[0].toFixed(2)} + ${(ROAD_GLARE[1] - ROAD_GLARE[0]).toFixed(2)} * (1.0 - exp((${ROAD_GLARE[0].toFixed(2)} - shine) / ${(ROAD_GLARE[1] - ROAD_GLARE[0]).toFixed(2)}))) / shine : 1.0;
+  lit += emissive;` : `
   vec3 lit = shade(albedo, N, emissive, vWorld);`}
   outColor = vec4(haze(lit, vWorld), 1.0);
 }`;
@@ -778,7 +791,8 @@ void main() {
   float size = mix(0.045, 0.115, seed) * (1.0 + clamp(dustSpeed / 55.0, 0.0, 0.55));
   vec3 worldPos = center + right * (normal.x * size) + up * (normal.y * size);
   vUv = uv;
-  vTwinkle = 0.55 + 0.45 * sin(dustTime * (2.6 + seed * 3.8) + seed * 41.0);
+  // close to the lens a mote was a bright disc that shot across the screen
+  vTwinkle = (0.55 + 0.45 * sin(dustTime * (2.6 + seed * 3.8) + seed * 41.0)) * smoothstep(6.0, 15.0, length(cameraPosition - center));
   gl_Position = modelViewProjectionMatrix * vec4(worldPos, 1.0);
 }`;
 
