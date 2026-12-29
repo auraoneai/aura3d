@@ -209,6 +209,9 @@ export function toyToonSpec(base: Rgb, options: ToyToonOptions = {}): CustomSpec
   };
 }
 
+/** View z over which a passed wall fades out (the runner is at 0, the camera at 9). */
+export const WALL_FADE = { from: 0.1, gone: 1.7 } as const;
+
 const DICHROIC_GATE_FRAGMENT = /* glsl */ `
 #include <a3d_ssr>
 #include <a3d_shadow>
@@ -249,6 +252,9 @@ void main() {
   c = mix(c, min(c * 1.32, vec3(1.0)), 1.0 - smoothstep(24.0, 60.0, d));
   float f = clamp(1.0 - exp(-max(d - fogStart, 0.0) * fogDensity), 0.0, 1.0);
   vec3 fc = mix(fogColor, fogLow, clamp((-vWorld.y - 6.0) / 26.0, 0.0, 1.0));
+  // A passed wall fades out in place, pixel by pixel: dropping or sweeping down the screen it flashed the near road.
+  float wallGone = smoothstep(${WALL_FADE.from.toFixed(1)}, ${WALL_FADE.gone.toFixed(1)}, vWorld.z);
+  if (wallGone > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
   a3dWriteSsrMaterial(N, vWorld, 0.08);
   outColor = vec4(mix(c, fc, f), 1.0);
 }`;
@@ -342,8 +348,8 @@ void main() {
   vec3 col = mix(mercury, mix(irid, tintColor * 1.4, 0.55), 0.45) * (1.15 + 0.55 * mainRing);
 
   float mask = 1.0 - smoothstep(0.86, 1.0, r);
-  float alpha = clamp((mainRing * 1.1 + innerRipple) * life * mask, 0.0, 0.95);
-  outColor = vec4(col, alpha);
+  float alpha = clamp((mainRing * 1.1 + innerRipple) * life * mask, 0.0, 0.95) * 0.45;
+  outColor = vec4(min(col, vec3(1.0)), alpha);
 }`;
 
 /** Expanding liquid-metal chrome shockwave pulse on shape morph & gate perfection. */
@@ -592,7 +598,7 @@ export function morphPlasmaSpec(atlas: FlipbookAtlasSpec, tint: Rgb = [1, 1, 1])
       plasmaAtlas: { type: "texture2d", value: atlas.texture },
       tintColor: { type: "color3", value: [...tint] },
       progress: { type: "f32", value: 0 },
-      gain: { type: "f32", value: 1.85 }
+      gain: { type: "f32", value: 1.1 }
     },
     transparent: true,
     depthWrite: false,
@@ -1088,7 +1094,7 @@ export function mergedCloudSeaGeometry() {
   return tonedGeometry(mergeToned(parts));
 }
 
-export const PILLAR_SPACING = 26;
+export const PILLAR_SPACING = 52;
 export const PILLAR_COUNT = 9;
 export const SEA_TILE = { w: 360, d: 120, count: 3, y: -21 } as const;
 

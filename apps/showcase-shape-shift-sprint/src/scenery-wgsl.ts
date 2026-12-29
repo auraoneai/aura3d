@@ -95,7 +95,7 @@ ${runwayGloss ? `  let R = reflect(-V, N);
 
 /** Refractive iridescent dichroic architectural glass for morph cutout gate walls (preserves instant hole readability). */
 export const DICHROIC_GATE_FRAGMENT_WGSL = wgslStage([WGSL_POW, WGSL_SHOULDER, WGSL_A3D_SHADOW, "#include <a3d_ssr>"], /* wgsl */ `
-@fragment fn fs_main(@location(0) vNormal: vec3<f32>, @location(1) vWorld: vec3<f32>, @location(2) vUv: vec2<f32>) -> @location(0) vec4<f32> {
+@fragment fn fs_main(@builtin(position) fragCoord: vec4<f32>, @location(0) vNormal: vec3<f32>, @location(1) vWorld: vec3<f32>, @location(2) vUv: vec2<f32>) -> @location(0) vec4<f32> {
   var N = normalize(vNormal);
   let toCam = aura.u_cameraPosition - vWorld;
   if (dot(N, toCam) < 0.0) { N = -N; }
@@ -129,6 +129,8 @@ export const DICHROIC_GATE_FRAGMENT_WGSL = wgslStage([WGSL_POW, WGSL_SHOULDER, W
   c = mix(c, min(c * 1.32, vec3<f32>(1.0)), 1.0 - smoothstep(24.0, 60.0, d));
   let f = clamp(1.0 - exp(-max(d - aura.u_fogStart, 0.0) * aura.u_fogDensity), 0.0, 1.0);
   let fc = mix(aura.u_fogColor, aura.u_fogLow, clamp((-vWorld.y - 6.0) / 26.0, 0.0, 1.0));
+  let wallGone = smoothstep(0.1, 1.7, vWorld.z);
+  if (wallGone > fract(52.9829189 * fract(dot(fragCoord.xy, vec2<f32>(0.06711056, 0.00583715))))) { discard; }
   a3dWriteSsrMaterial(N, vWorld, 0.08);
   return vec4<f32>(mix(c, fc, f), 1.0);
 }`);
@@ -184,8 +186,8 @@ export const LIQUID_METAL_PULSE_WGSL = wgslStage([WGSL_POW], /* wgsl */ `
   let col = mix(mercury, mix(irid, aura.u_tintColor * 1.4, 0.55), 0.45) * (1.15 + 0.55 * mainRing);
 
   let mask = 1.0 - smoothstep(0.86, 1.0, r);
-  let alpha = clamp((mainRing * 1.1 + innerRipple) * life * mask, 0.0, 0.95);
-  return vec4<f32>(col, alpha);
+  let alpha = clamp((mainRing * 1.1 + innerRipple) * life * mask, 0.0, 0.95) * 0.45;
+  return vec4<f32>(min(col, vec3<f32>(1.0)), alpha);
 }`);
 
 export const SKY_VERTEX_WGSL = wgslStage([WGSL_CLIP], /* wgsl */ `

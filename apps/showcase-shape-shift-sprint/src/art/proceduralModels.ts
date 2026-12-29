@@ -138,6 +138,16 @@ export const SPRINT_MATERIALS = {
     clearcoatRoughness: 0.1,
     envMapIntensity: 0.95
   }),
+  // Gate pedestals: close to the brightness of the cloud sea they sweep across beside the camera (WCAG 2.3.1).
+  pedestalStone: material.ceramicTile({
+    name: "sss-pedestal-stone", color: "#c3b6bb", roughness: 0.5, clearcoat: 0.1, clearcoatRoughness: 0.4, envMapIntensity: 0.6
+  }),
+  pedestalBlush: material.clearcoatPaint({
+    name: "sss-pedestal-blush", color: "#c9aeb3", roughness: 0.42, metallic: 0, clearcoat: 0.2, clearcoatRoughness: 0.4, envMapIntensity: 0.6
+  }),
+  pedestalMist: material.clearcoatPaint({
+    name: "sss-pedestal-mist", color: "#afb6cd", roughness: 0.42, metallic: 0, clearcoat: 0.2, clearcoatRoughness: 0.4, envMapIntensity: 0.6
+  }),
   coralPaint: material.clearcoatPaint({
     name: "sss-coral-paint",
     color: "#ff7a6b",
@@ -2223,14 +2233,14 @@ export function buildRivalMorphPacerNode(id: string, variant: 0 | 1): GroupNodeB
 
 export function buildShapeGatePortalNode(id: string, variant = 0): GroupNodeBuilder {
   const vKey = ((variant % 2) + 2) % 2;
-  const accentPierMat = vKey === 0 ? SPRINT_MATERIALS.coralPaint : SPRINT_MATERIALS.ceruleanPaint;
+  const accentPierMat = vKey === 0 ? SPRINT_MATERIALS.pedestalBlush : SPRINT_MATERIALS.pedestalMist;
   // Deck lane-shape inlays use glossy clearcoat paints so `assembleMultiMaterialNode` coalesces them
   // into a single vertex-colored coat draw call while keeping 1 beacon emissive + 1 prism lunette!
   const mats: readonly AuraMaterialSpec[] = [
-    SPRINT_MATERIALS.creamCeramic,         // 0: stepped plinths & capital collars
+    SPRINT_MATERIALS.pedestalStone,        // 0: stepped plinths & capital collars
     accentPierMat,                         // 1: lacquered flank bollard casing
     SPRINT_MATERIALS.gantryBrushedMetal,   // 2: brushed-metal side channels & flush deck stencil frames
-    SPRINT_MATERIALS.brassStudioMetal,     // 3: Bezier urn finials & trim rings
+    accentPierMat,                         // 3: Bezier urn finials & trim rings
     SPRINT_MATERIALS.coralPaint,           // 4: Sphere lane deck inlay (-2.3)
     SPRINT_MATERIALS.solarPaint,           // 5: Cube lane deck inlay (0)
     SPRINT_MATERIALS.ceruleanPaint,        // 6: Cone/Pyramid lane deck inlay (+2.3)

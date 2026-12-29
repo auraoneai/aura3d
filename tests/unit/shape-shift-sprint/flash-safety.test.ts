@@ -3,6 +3,7 @@ import { Slots } from "../../../examples/shared/runner-kit/index";
 import { Autopilot } from "../../../apps/showcase-shape-shift-sprint/src/autopilot";
 import { ChaseCamera, shownOf, viewOf } from "../../../apps/showcase-shape-shift-sprint/src/presentation";
 import { roadTones } from "../../../apps/showcase-shape-shift-sprint/src/meshes";
+import { WALL_FADE, dichroicGateSpec } from "../../../apps/showcase-shape-shift-sprint/src/scenery";
 import { IDLE, ShapeShiftSim, type WallRow } from "../../../apps/showcase-shape-shift-sprint/src/sim";
 
 describe("shape shift sprint flash safety", () => {
@@ -29,6 +30,15 @@ describe("shape shift sprint flash safety", () => {
       }
     }
     expect(shared).toBeGreaterThan(1000);
+  });
+
+  it("a passed wall fades out behind the runner over the same stretch on both backends", () => {
+    const spec = dichroicGateSpec([1, 1, 1]), glsl = (spec.glsl as { fragment: string }).fragment;
+    const range = `smoothstep(${WALL_FADE.from.toFixed(1)}, ${WALL_FADE.gone.toFixed(1)}, vWorld.z)`;
+    expect(WALL_FADE.from).toBeGreaterThanOrEqual(0); // solid until the runner is through
+    expect(WALL_FADE.gone).toBeLessThan(3); // gone well before the camera at 9 m
+    expect(glsl).toContain(range);
+    expect(spec.wgsl?.fragment).toContain(range);
   });
 
   it("lane dashes stay within a tenth of the road's brightness", () => {

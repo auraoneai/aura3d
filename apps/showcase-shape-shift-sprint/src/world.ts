@@ -48,6 +48,7 @@ import {
   bubbleShieldSpec,
   contactSpec,
   crystalPickupSpec,
+  WALL_FADE,
   dichroicGateSpec,
   driftSpec,
   hydroGlowSpec,
@@ -246,8 +247,8 @@ export const GATE_FIT_MARGIN = 0.92;
 export const GATE_DIVE_RAMP = 1.6;
 
 /**
- * Passed-wall retract: once a row is behind the runner (between it and the raised chase camera), its cells sink into
- * the road at this many metres per metre travelled, so a just-cleared 3 m wall never hides the hero (real-GPU QA:
+ * Passed-wall retract: once a row is behind the runner (between it and the raised chase camera), its rims sink into
+ * the road while the wall fades out (`WALL_FADE`) at this many metres per metre travelled, so a just-cleared 3 m wall never hides the hero (real-GPU QA:
  * the cleared wall filled the lower half of the frame for ~0.4 s after every gate). Presentation only.
  */
 export const WALL_RETRACT_PER_M = 2;
@@ -464,7 +465,8 @@ export function buildWorld(options: WorldOptions): World {
   const gateForceField = material.forceField({
     pattern: "hex",
     color: "#38e8ff",
-    opacity: 0.52,
+    // Faint: it lights the whole wall and jumps to the next gate at every pass.
+    opacity: 0.14,
     fresnelPower: 2.1,
     patternScale: 16,
     depthIntersect: false,
@@ -486,7 +488,8 @@ export function buildWorld(options: WorldOptions): World {
   const gateShockwave = effects.shockwave({
     name: "sss-gate-shockwave",
     origin: [0, -500, 0],
-    maxRadius: 5.2,
+    // Hero sized: at 5.2 m it swept a bright ring over the whole near road at every gate (WCAG 2.3.1).
+    maxRadius: 1.3,
     distortion: 0.36,
     duration: 0.46,
     ringWidth: 0.14,
@@ -550,7 +553,7 @@ export function buildWorld(options: WorldOptions): World {
   addBatch("walls", walls, dichroicGateSpec(WALL_LINEAR, GAME_FOG_START), false, true);
 
   const contact = new Batch(wallContactMesh(WALL_DIMS.cellWidth, 1.15), POOL.rows * 3, null, SCROLL_BOUNDS);
-  addBatch("wall-contact", contact, contactSpec(0.32));
+  addBatch("wall-contact", contact, contactSpec(0.16));
 
   const rimMeshes = [rimMesh(0), rimMesh(1), rimMesh(2)] as const;
   const rims = new Batch(rimMeshes[0], POOL.rows * 3, [1, 1, 1], SCROLL_BOUNDS);
@@ -619,8 +622,8 @@ export function buildWorld(options: WorldOptions): World {
   add("hydro-glow", groundQuad(2.2, 2.5), hydroGlowSpec(hexToLinear("#38e8ff"), hexToLinear(LOOK.shapes[1]!), 0.62));
   add("shield", sphereMesh(1, 24, 16), bubbleShieldSpec(hexToLinear(LOOK.tokenColors.shield), 0.52));
   add("wildcard-ring", groundQuad(2.05, 2.05), ringSpec(hexToLinear(LOOK.tokenColors.wildcard), 0.88));
-  add("morph-liquid-ring", groundQuad(4.2, 4.2), liquidMetalPulseSpec(SHAPE_LINEAR[0] as Rgb));
-  add("morph-plasma", billboardQuad(2.7, 2.7), morphPlasmaSpec(MORPH_PLASMA_ATLAS));
+  add("morph-liquid-ring", groundQuad(1.7, 1.7), liquidMetalPulseSpec(SHAPE_LINEAR[0] as Rgb));
+  add("morph-plasma", billboardQuad(1.7, 1.7), morphPlasmaSpec(MORPH_PLASMA_ATLAS));
   builder.add(
     effects.flipbook({
       name: "morph-sparks-fb",
@@ -800,7 +803,7 @@ export function buildWorld(options: WorldOptions): World {
         const h = app.nodes.get("sss-gate-shockwave");
         const sw = gateShockwave.shockwave;
         h?.setPosition(ox, oy, oz);
-        h?.setUniform?.("u_shockTint", [tintRgb[0], tintRgb[1], tintRgb[2]]);
+        h?.setUniform?.("u_shockTint", [tintRgb[0] * 0.22, tintRgb[1] * 0.22, tintRgb[2] * 0.22]);
         h?.setUniform?.("u_shockOrigin", [ox, oy, oz]);
         h?.setUniform?.("u_shockParams", [Math.max(0.15, sw.getCurrentRadius()), sw.getProgress(), sw.getCurrentDistortion(), sw.ringWidth]);
         gateForceField.hit([ox, oy, oz], 1.4);
@@ -912,9 +915,10 @@ export function buildWorld(options: WorldOptions): World {
         }
         lastShapeIndex = o.shapeIndex;
         if (view.burstTrigger === "morph" || view.burstTrigger === "perfect") {
-          plasmaTimer = 0.42;
           plasmaTint = view.burstTrigger === "perfect" ? hexToLinear("#ffe066") : (SHAPE_LINEAR[o.shapeIndex] as Rgb);
+          // A perfect gate comes up to 2.2 times a second: it gets the small ring and the breaking wall, not the burst.
           if (view.burstTrigger === "morph") {
+            plasmaTimer = 0.42;
             morphPopTimer = 0.34;
             morphDissolveTimer = 0.48;
           }
@@ -978,9 +982,18 @@ export function buildWorld(options: WorldOptions): World {
               rimKey[idx] = -1;
               return;
             }
+            if (row.z - p.z > WALL_FADE.gone) {
+              smashed[idx] = true;
+              walls.collapse(idx);
+              contact.collapse(idx);
+              rims.collapse(idx);
+              rimKey[idx] = -1;
+              return;
+            }
+            // The wall itself fades out where it stands (dichroicGateSpec); its rims sink into the road.
             const sinkY = wallRetractY(row.z - p.z);
+            if (fresh) walls.place(idx, hole.laneX, 0, z, 0, 1, 1, 1, wallMeshes[hole.shapeIndex]);
             if (fresh || sinkY < 0) {
-              walls.place(idx, hole.laneX, sinkY, z, 0, 1, 1, 1, wallMeshes[hole.shapeIndex]);
               contact.place(idx, hole.laneX, 0.025 + sinkY, z + WALL_DIMS.thickness / 2, 0, 1, 1, 1);
               rims.place(idx, hole.laneX, WALL_DIMS.openingCenterY + sinkY, z + WALL_DIMS.thickness / 2 + 0.005, 0, 1, 1, 1, rimMeshes[hole.shapeIndex]);
             }
