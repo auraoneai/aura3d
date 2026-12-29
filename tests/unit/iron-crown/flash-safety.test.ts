@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { AuraSceneNode } from "@aura3d/engine";
-import { arenaStrikeShockwaveNodes, BOUNCE_INTENSITY, STRIKE_RING, STRIKE_SHOCKWAVE_IDS, triggerArenaStrikeShockwave } from "../../../apps/showcase-iron-crown/src/game/colosseumVisuals";
+import { arenaDriftingEmbersNodes, arenaSpectatorCrowdNodes, arenaStrikeShockwaveNodes, BOUNCE_INTENSITY, crimsonArenaBannerNodes, stepArenaDriftingEmbers, stepArenaSpectatorCrowd, STRIKE_RING, STRIKE_SHOCKWAVE_IDS, triggerArenaStrikeShockwave } from "../../../apps/showcase-iron-crown/src/game/colosseumVisuals";
 import { calmInlays, GLOW_GAP_SECONDS, GlowPacer, INLAY, linearLuminance } from "../../../apps/showcase-iron-crown/src/game/flashSafety";
 import { IRON_CROWN_FEEL } from "../../../apps/showcase-iron-crown/src/game/feelTuning";
 import { REFINED_LOOKS } from "../../../apps/showcase-iron-crown/src/game/refinedLook";
-import { STAGES } from "../../../apps/showcase-iron-crown/src/game/stages";
+import { COLONNADE_TINT, STAGES } from "../../../apps/showcase-iron-crown/src/game/stages";
 import { ironCrownVfxPresets } from "../../../apps/showcase-iron-crown/src/game/vfx";
 
 /** Hits shake the ring lines and trophy cases, and lit rings spread over the floor (5.3 of 15 s flagged on a real GPU). The pass itself is covered by tests/unit/shared/motion-comfort.test.ts. */
@@ -57,6 +57,31 @@ describe("flash safety", () => {
     expect(pacer.allow(last + 0.1)).toBe(false);
     expect(pacer.allow(last + 0.1, true)).toBe(true);
     expect(pacer.allow(last + 0.2)).toBe(false);
+  });
+
+  it("sends the crowd's and the embers' colours with every update, so they never turn pale", () => {
+    for (const id of ["crown-arena", "colosseum-ruins"] as const) {
+      const authored = [arenaSpectatorCrowdNodes(id)[0], arenaDriftingEmbersNodes(id)[0]] as unknown as { instanceColors: string[]; instances: unknown[] }[];
+      const sent: [unknown[], string[] | undefined][] = [];
+      const resolve = () => ({ setInstances: (transforms: unknown[], colors?: string[]) => { sent.push([transforms, colors]); } }) as never;
+      stepArenaSpectatorCrowd(resolve, 1 / 60, false);
+      stepArenaDriftingEmbers(resolve, 1 / 60, false);
+      expect(sent).toHaveLength(2);
+      sent.forEach(([transforms, colors], i) => {
+        expect(colors, id).toHaveLength(transforms.length);
+        expect(colors).toEqual(authored[i]!.instanceColors);
+      });
+      for (const color of sent[0]![1]!) expect(linearLuminance(color)).toBeLessThan(0.1);
+    }
+  });
+
+  it("keeps the banner gold and the colonnade dark against the black hall", () => {
+    const { custom } = (crimsonArenaBannerNodes("crown-arena", false)[0] as unknown as { material: { custom: { glsl: { fragment: string }; wgsl: { fragment: string } } } }).material;
+    for (const source of [custom.glsl.fragment, custom.wgsl.fragment]) {
+      const [r, g, b] = source.match(/gold = vec3(?:<f32>)?\(([\d.]+), ([\d.]+), ([\d.]+)\)/)!.slice(1).map(Number);
+      expect(0.2126 * r! + 0.7152 * g! + 0.0722 * b!).toBeLessThan(0.16);
+    }
+    expect(linearLuminance(COLONNADE_TINT)).toBeLessThan(0.35);
   });
 
   it("keeps the K.O. ring for the K.O.", () => {

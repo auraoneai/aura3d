@@ -287,15 +287,16 @@ void main() {
   float weave = 0.92 + 0.08 * sin(vBannerUv.x * 72.0) * sin(vBannerUv.y * 120.0);
 
   vec3 crimson = vec3(0.42, 0.028, 0.036) * weave;
-  vec3 gold = vec3(0.88, 0.64, 0.18) * weave;
+  // Old gold: bright trim beside the black hall flashed with every camera shake (WCAG 2.3.1).
+  vec3 gold = vec3(0.2, 0.138, 0.042) * weave;
   vec3 albedo = mix(crimson, gold, goldMask);
 
   // Subtle flickering golden brazier firelight rim along the lower banner folds
   float flk = 0.82 + 0.18 * sin(uTime * 8.1 + bannerPhase);
   float lowerWarmth = (1.0 - smoothstep(0.0, 0.68, vBannerUv.y)) * flk;
   vec3 lit = albedo * (0.28 + 0.88 * ndl)
-    + mix(vec3(0.62, 0.12, 0.10), vec3(1.0, 0.82, 0.38), goldMask) * sheen * 0.34
-    + vec3(0.98, 0.56, 0.14) * lowerWarmth * (0.14 + 0.28 * sheen);
+    + mix(vec3(0.62, 0.12, 0.10), vec3(0.3, 0.24, 0.11), goldMask) * sheen * 0.34
+    + vec3(0.98, 0.56, 0.14) * lowerWarmth * (0.05 + 0.1 * sheen);
   outColor = vec4(max(lit, vec3(0.0)), 1.0);
 }`;
 
@@ -356,14 +357,14 @@ const BANNER_FRAGMENT_WGSL = wgslStage([WGSL_MATH], /* wgsl */ `
   let weave = 0.92 + 0.08 * sin(vBannerUv.x * 72.0) * sin(vBannerUv.y * 120.0);
 
   let crimson = vec3<f32>(0.42, 0.028, 0.036) * weave;
-  let gold = vec3<f32>(0.88, 0.64, 0.18) * weave;
+  let gold = vec3<f32>(0.2, 0.138, 0.042) * weave;
   let albedo = mix(crimson, gold, goldMask);
 
   let flk = 0.82 + 0.18 * sin(aura.u_time * 8.1 + aura.u_bannerPhase);
   let lowerWarmth = (1.0 - smoothstep(0.0, 0.68, vBannerUv.y)) * flk;
   let lit = albedo * (0.28 + 0.88 * ndl)
-    + mix(vec3<f32>(0.62, 0.12, 0.10), vec3<f32>(1.0, 0.82, 0.38), goldMask) * sheen * 0.34
-    + vec3<f32>(0.98, 0.56, 0.14) * lowerWarmth * (0.14 + 0.28 * sheen);
+    + mix(vec3<f32>(0.62, 0.12, 0.10), vec3<f32>(0.3, 0.24, 0.11), goldMask) * sheen * 0.34
+    + vec3<f32>(0.98, 0.56, 0.14) * lowerWarmth * (0.05 + 0.1 * sheen);
   return vec4<f32>(max(lit, vec3<f32>(0.0)), 1.0);
 }`);
 
@@ -659,6 +660,8 @@ export const ARENA_CROWD_ID = "ic-living-crowd";
 interface ArenaCrowdRuntime {
   readonly crowd: ReturnType<typeof world.crowd>;
   readonly transforms: AuraTransformSpec[];
+  /** Passed with every update: `setInstances` without colours drops them, and the whole crowd turned pale. */
+  readonly colors: readonly AuraColor[];
   readonly baseY: Float32Array;
   elapsed: number;
   excitementTarget: number;
@@ -744,9 +747,6 @@ export function arenaSpectatorCrowdNodes(stageId: IronStage["id"]): AuraSceneNod
     rotation: [0, 0, 0] as [number, number, number],
     scale: [0.88, 0.88, 0.88] as [number, number, number]
   }));
-  activeArenaCrowd = { crowd, transforms, baseY, elapsed: 0, excitementTarget: 0.42 };
-  syncArenaCrowdTransforms(activeArenaCrowd);
-
   const palette: readonly AuraColor[] = [
     "#5c1d24",
     "#3a2634",
@@ -756,6 +756,8 @@ export function arenaSpectatorCrowdNodes(stageId: IronStage["id"]): AuraSceneNod
     "#473428"
   ];
   const colors: AuraColor[] = Array.from({ length: count }, (_, i) => palette[(i * 7 + (i % 5)) % palette.length]!);
+  activeArenaCrowd = { crowd, transforms, colors, baseY, elapsed: 0, excitementTarget: 0.42 };
+  syncArenaCrowdTransforms(activeArenaCrowd);
   const proxy = crowd.handle.proxyMesh;
   const spectatorGeo = geometry.define({
     positions: Array.from(proxy.positions),
@@ -811,7 +813,7 @@ export function stepArenaSpectatorCrowd(
   activeArenaCrowd.crowd.handle.setExcitement(activeArenaCrowd.excitementTarget);
   activeArenaCrowd.crowd.step(stepDt);
   syncArenaCrowdTransforms(activeArenaCrowd);
-  resolve(ARENA_CROWD_ID)?.setInstances?.(activeArenaCrowd.transforms);
+  resolve(ARENA_CROWD_ID)?.setInstances?.(activeArenaCrowd.transforms, activeArenaCrowd.colors);
 }
 
 /* ========================================================================== */
@@ -915,6 +917,7 @@ const ARENA_EMBER_COUNT = 56;
 interface ArenaEmberRuntime {
   readonly leaves: ReturnType<typeof world.leaves>;
   readonly transforms: AuraTransformSpec[];
+  readonly colors: readonly AuraColor[];
 }
 
 let activeArenaEmbers: ArenaEmberRuntime | null = null;
@@ -955,9 +958,6 @@ export function arenaDriftingEmbersNodes(stageId: IronStage["id"]): AuraSceneNod
     rotation: [0, 0, 0] as [number, number, number],
     scale: [0.05, 0.02, 0.04] as [number, number, number]
   }));
-  activeArenaEmbers = { leaves, transforms };
-  syncArenaEmberTransforms(activeArenaEmbers);
-
   // Tapered diamond ember/petal flake geometry
   const rawGeo = geometry.define({
     positions: [
@@ -979,6 +979,8 @@ export function arenaDriftingEmbersNodes(stageId: IronStage["id"]): AuraSceneNod
     ? ["#ffbe4f", "#ff8430", "#ffd97a", "#e85a20"]
     : ["#ffe6b3", "#e6c690", "#ffbd66", "#d9d0c0"];
   const colors: AuraColor[] = Array.from({ length: ARENA_EMBER_COUNT }, (_, i) => palette[i % palette.length]!);
+  activeArenaEmbers = { leaves, transforms, colors };
+  syncArenaEmberTransforms(activeArenaEmbers);
 
   return [
     instances
@@ -1012,5 +1014,5 @@ export function stepArenaDriftingEmbers(
   if (stepDt <= 0) return;
   activeArenaEmbers.leaves.step(stepDt);
   syncArenaEmberTransforms(activeArenaEmbers);
-  resolve(ARENA_EMBERS_ID)?.setInstances?.(activeArenaEmbers.transforms);
+  resolve(ARENA_EMBERS_ID)?.setInstances?.(activeArenaEmbers.transforms, activeArenaEmbers.colors);
 }

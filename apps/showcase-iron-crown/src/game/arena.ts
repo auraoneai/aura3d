@@ -131,7 +131,7 @@ export function brazierFlameNodes(stageId: IronStage["id"], reducedMotion: boole
   const points = BRAZIER_FLAME_POINTS[stageId];
   if (!points || points.length === 0) return [];
   const { flame, sparks } = getFlipbooks();
-  const rate = reducedMotion ? 8 : 18;
+  const rate = 8;
   const out: AuraSceneNode[] = [];
   points.forEach((p, index) => {
     out.push(
@@ -146,7 +146,7 @@ export function brazierFlameNodes(stageId: IronStage["id"], reducedMotion: boole
           prewarm: index * 0.43,
           color: p.color,
           // Localized warm flame core without flooding the grey marble dragon pillars orange.
-          intensity: 1.85,
+          intensity: 0.8,
           size: [p.scale * 0.78, p.scale * 1.08],
           blend: "additive"
         })
@@ -158,11 +158,11 @@ export function brazierFlameNodes(stageId: IronStage["id"], reducedMotion: boole
           texture: sparks.texture,
           spriteColumns: sparks.columns,
           spriteRows: sparks.rows,
-          frameRate: reducedMotion ? 6 : 14,
+          frameRate: 6,
           loop: true,
           prewarm: 0.25 + index * 0.37,
           color: "#ffe18e",
-          intensity: 1.2,
+          intensity: 0.45,
           size: [p.scale * 0.58, p.scale * 0.92],
           blend: "additive"
         })
@@ -285,7 +285,7 @@ function combatOverlayNodes(liveFlipbooks: boolean): AuraSceneNode[] {
     radius: 1.32,
     width: 0.38,
     duration: 0.28,
-    intensity: 0.9,
+    intensity: 0.55,
     progress: 1.0,
     position: [0, -40, 0]
   });
@@ -297,7 +297,7 @@ function combatOverlayNodes(liveFlipbooks: boolean): AuraSceneNode[] {
     radius: 1.32,
     width: 0.38,
     duration: 0.28,
-    intensity: 0.9,
+    intensity: 0.55,
     progress: 1.0,
     position: [0, -40, 0]
   });

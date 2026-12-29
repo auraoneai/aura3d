@@ -747,6 +747,9 @@ function buildCrownTheater(palette: StagePalette): readonly AuraSceneNode[] {
 /* ------------------------------------------------------------------ */
 const CROWN_PALETTE: StagePalette = { floor: "#0c0a10", lane: "#d9a441", aura: "#c92a2a", warning: "#d9a441", skyline: "#17141f", fog: "#08060a" };
 
+/** Aged marble: the cream shafts stood out against the black hall and flashed as the camera shook (WCAG 2.3.1). */
+export const COLONNADE_TINT = "#94918c";
+
 const CROWN = makeStage(
   "crown-arena",
   "Crown Arena",
@@ -760,8 +763,8 @@ const CROWN = makeStage(
     idolSetPiece("cr-throne-chair", "icCrThrone", [0, PLINTH_TOP, PLINTH_Z], 0) ?? buildSovereignThroneChair("cr-throne-chair", [0, PLINTH_TOP, PLINTH_Z], 0),
     // The Iron Crown itself — forged black-iron & gilded-gold regalia on a crimson velvet cushion atop the throne seat.
     idolSetPiece("cr-iron-crown", "icCrRelic", [0, PLINTH_TOP + 0.48, PLINTH_Z + 0.14], 0) ?? buildIronCrownRelic("cr-iron-crown", [0, PLINTH_TOP + 0.48, PLINTH_Z + 0.14], 0),
-    idolSetPiece("cr-colonnade-l", "icCrColonnade", [-2.95, 0, -4.25], 0.18, 0.65) ?? buildSanctumMarbleColonnade("cr-colonnade-l", [-2.95, 0, -4.25], 0.18),
-    idolSetPiece("cr-colonnade-r", "icCrColonnade", [2.95, 0, -4.25], -0.18, 0.65) ?? buildSanctumMarbleColonnade("cr-colonnade-r", [2.95, 0, -4.25], -0.18),
+    idolSetPiece("cr-colonnade-l", "icCrColonnade", [-2.95, 0, -4.25], 0.18, 0.65, 0, COLONNADE_TINT) ?? buildSanctumMarbleColonnade("cr-colonnade-l", [-2.95, 0, -4.25], 0.18),
+    idolSetPiece("cr-colonnade-r", "icCrColonnade", [2.95, 0, -4.25], -0.18, 0.65, 0, COLONNADE_TINT) ?? buildSanctumMarbleColonnade("cr-colonnade-r", [2.95, 0, -4.25], -0.18),
     // Coiled bronze / vermilion-lacquer / imperial-jade dragon-relief columns flanking the throne & facing the ring
     idolSetPiece("cr-dragon-l", "icMoDragonColumn", [-1.72, 0, -2.32], 0.36) ?? buildDragonReliefColumn("cr-dragon-l", [-1.72, 0, -2.32], 0.36, 1),
     idolSetPiece("cr-dragon-r", "icMoDragonColumn", [1.72, 0, -2.32], -0.36) ?? buildDragonReliefColumn("cr-dragon-r", [1.72, 0, -2.32], -0.36, -1),

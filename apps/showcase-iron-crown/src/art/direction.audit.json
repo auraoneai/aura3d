@@ -272,34 +272,22 @@
         "practical": false
       },
       {
-        "name": "ic-forged-black-iron",
         "node": "cr-brazier-l material 0",
         "practical": false
       },
       {
-        "name": "ic-gilded-crown-gold",
-        "node": "cr-brazier-l material 1",
-        "practical": false
-      },
-      {
         "name": "cr-brazier-l-embers",
-        "node": "cr-brazier-l material 2",
+        "node": "cr-brazier-l material 1",
         "emissiveIntensity": 2.1,
         "practical": true
       },
       {
-        "name": "ic-forged-black-iron",
         "node": "cr-brazier-r material 0",
         "practical": false
       },
       {
-        "name": "ic-gilded-crown-gold",
-        "node": "cr-brazier-r material 1",
-        "practical": false
-      },
-      {
         "name": "cr-brazier-r-embers",
-        "node": "cr-brazier-r material 2",
+        "node": "cr-brazier-r material 1",
         "emissiveIntensity": 2.1,
         "practical": true
       },

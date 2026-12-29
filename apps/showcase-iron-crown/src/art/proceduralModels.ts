@@ -431,6 +431,9 @@ function curvedPagodaRoofMesh(width: number, depth: number, rise: number, flare 
 }
 
 /** Ornate clawed-tripod gadrooned arena brazier (`latheMesh` cauldron + `sculptHumanoidLimbMesh` lion-paw legs + sculpted ember flames). */
+/** Smoked gilt: polished gold rims on the black bowls glinted with every camera shake. */
+const BRAZIER_GILT: AuraMaterialSpec = material.brushedMetal({ name: "ic-brazier-gilt", color: "#80622a", roughness: 0.48, clearcoat: 0, envMapIntensity: 0.6 });
+
 export function buildForgedBrazierNode(
   name: string,
   pos: V3,
@@ -571,7 +574,7 @@ export function buildForgedBrazierNode(
   return mountMultiMat(
     name,
     slots,
-    [metalMat, IC_MATERIALS.gildedCrownGold, practicalGlow(`${name}-embers`, emberColor, emberIntensity)],
+    [metalMat, BRAZIER_GILT, practicalGlow(`${name}-embers`, emberColor, emberIntensity)],
     pos,
     rotY,
     false

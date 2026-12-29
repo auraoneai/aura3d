@@ -14,12 +14,17 @@ export function idolSetPiece(
   rotY = 0,
   scale = 1,
   /** Extra yaw on the model inside the piece, for Idol models generated turned away from +Z. */
-  modelYaw = 0
+  modelYaw = 0,
+  /** Multiplies the model's own colours, to darken a piece that is too pale for its venue. */
+  tint?: string
 ): AuraSceneNode | undefined {
   if (typeof location !== "undefined" && new URLSearchParams(location.search).get("icstage") === "procedural") return undefined;
   const asset = idolModelAsset(key);
   if (!asset) return undefined;
-  const inner = model(asset, { name: `${name} idol`, scaleMode: "world", castShadow: true, receiveShadow: true });
+  const inner = model(asset, {
+    name: `${name} idol`, scaleMode: "world", castShadow: true, receiveShadow: true,
+    ...(tint ? { materialOverrides: [{ target: "*", color: tint, colorMode: "multiply" as const }] } : {})
+  });
   if (scale !== 1) inner.scale(scale);
   if (modelYaw !== 0) inner.rotate(0, modelYaw, 0);
   return group(name, [inner as unknown as AuraSceneNode])
