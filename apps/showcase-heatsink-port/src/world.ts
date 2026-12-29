@@ -28,6 +28,9 @@ import { Track, type Frame } from "../../../examples/heatsink-port/track";
 import type { CameraPoseInput, HudValues } from "../../../examples/heatsink-port/hud";
 import { lookFromSearch, lowTier, SHADER_SUN_DIR, type HeatsinkLookRow } from "./art/look";
 import { createHeatsinkV64Pack, type HeatsinkV64Pack } from "./v640-world";
+import { buildGantryFrames } from "./art/gantryFrames";
+import { createWreckage, type Wreckage } from "./art/wreckage";
+import { detectSplashTier } from "../../../examples/shared/liquid-splash";
 
 type Scene = ReturnType<typeof scene>;
 const f32 = (a: readonly number[]): Float32Array => Float32Array.from(a);
@@ -249,7 +252,7 @@ export function buildWorld(track: Track, quality: "high" | "low" = "high", lookI
   b.add(geometry.custom(dynamicFrom(rails.rails), { name: "rails", material: material.custom(railSpec) }).runtime({ id: fogTracked("rails", "rails") }));
   b.add(geometry.custom(dynamicFrom(rails.posts), { name: "rail-posts", material: material.custom(solidSpec(hexLinear("#142836"), hexLinear("#38f0ff"), 4.2, { nearFade: NEAR_GLOW.posts })) }).runtime({ id: fogTracked("rail-posts", "rail-posts") }));
   const arches = buildArches(track);
-  b.add(geometry.custom(dynamicFrom(arches.body), { name: "arches", material: material.custom(look.wake.enabled ? solidSpec(hexLinear("#242f42"), hexLinear("#1e3652"), 0.28) : solidSpec(hexLinear("#2a2a33"), hexLinear("#10141c"), 0.06)) }).runtime({ id: fogTracked("arches", "arches") }));
+  b.add(geometry.custom(look.wake.enabled && high ? buildGantryFrames(track) : dynamicFrom(arches.body), { name: "arches", material: material.custom(look.wake.enabled ? solidSpec(hexLinear("#242f42"), hexLinear("#1e3652"), 0.28) : solidSpec(hexLinear("#2a2a33"), hexLinear("#10141c"), 0.06)) }).runtime({ id: fogTracked("arches", "arches") }));
   b.add(geometry.custom(dynamicFrom(arches.neon), { name: "arch-neon", material: material.custom(solidSpec(hexLinear("#c8fbff"), hexLinear("#36f0ff"), look.wake.enabled ? 4.2 : 2.2, { nearFade: NEAR_GLOW.gantry })) }).runtime({ id: fogTracked("arch-neon", "arch-neon") }));
   if (look.wake.enabled) {
     b.add(geometry.custom(dynamicFrom(buildArchEdgeStrips(track)), { name: "arch-edge-strips", material: material.custom(solidSpec(hexLinear("#ffd8a6"), hexLinear("#ff7820"), 3.8, { nearFade: NEAR_GLOW.gantry })), castShadow: false }).runtime({ id: "arch-edge-strips" }));
@@ -596,7 +599,13 @@ export function buildWorld(track: Track, quality: "high" | "low" = "high", lookI
     ] }));
   }
 
-  return { scene: b, track, look, bind: (app) => bindRuntime(app, track, POINTS, look, quads, tier1Batches, deferTwilightEnv, v64Pack) };
+  /* wreckage of targets and barrels: falls onto the road and lies there (twilight look; nothing on Low) */
+  let mounted: AuraApp["nodes"] | undefined;
+  const calm = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const wreckage = createWreckage(track, look.wake.enabled && high ? detectSplashTier(calm) : "minimal", () => mounted);
+  b.addMany([...wreckage.nodes]);
+
+  return { scene: b, track, look, bind: (app) => { mounted = app.nodes; return bindRuntime(app, track, POINTS, look, quads, tier1Batches, deferTwilightEnv, v64Pack, wreckage); } };
 }
 
 /** IC-07: the flare source sits this far along the shader sun from the eye (inside the 4200 m far plane) */
@@ -620,7 +629,8 @@ function bindRuntime(
   quads = false,
   tier1Batches: readonly (readonly unknown[])[] = [],
   deferTwilightEnv = false,
-  v64Pack?: HeatsinkV64Pack
+  v64Pack?: HeatsinkV64Pack,
+  wreckage?: Wreckage
 ): WorldRuntime {
   const twilight = row.wake.enabled;
   if (twilight) { try { if (app.effects) registerHeatsinkVfx(app as { effects: NonNullable<AuraApp["effects"]> }); } catch { /* effects runtime unavailable: the game's own points still burst */ } }
@@ -706,6 +716,7 @@ function bindRuntime(
     if (state === "disposed") {
       tier1Disposed = true;
       v64Pack?.dispose();
+      wreckage?.dispose();
     }
   });
   const startTier1Streaming = (): void => {
@@ -1110,6 +1121,13 @@ function bindRuntime(
       const ops = race.ops;
       targetFanAngle = (targetFanAngle + rotorStep(TARGET_FAN_RPM, dt)) % (Math.PI * 200);
       if (opsSeen > ops.events.length) opsSeen = 0;
+      const dropWreck = (kind: "sentry" | "heavy" | "barrel", at: { x: number; y: number; z: number }, s: number): void => {
+        if (!motion.reduced) wreckage?.wreck(kind, at, s, [dirX, dirZ], p.v);
+      };
+      const dropTarget = (id: unknown, at: { x: number; y: number; z: number }): void => {
+        const t = ops.targets.find((q) => q.id === id);
+        if (t) dropWreck(t.kind, at, t.s);
+      };
       for (; opsSeen < ops.events.length; opsSeen++) {
         const ev = ops.events[opsSeen]!;
         if (ev.type === "fire" && !p.crashed) {
@@ -1131,6 +1149,7 @@ function bindRuntime(
           burst(ev.world.x, ev.world.y, ev.world.z, 36, 1, 0.45, 0.12, 22);
           engineBurst(HEATSINK_VFX.kill, ev.world.x, ev.world.y, ev.world.z);
           spawnSparkCard(ev.world.x, ev.world.y, ev.world.z, 0, 2.5, 0, 3.2, 1.0, 0.56, 0.18);
+          dropTarget(ev.detail, ev.world);
         } else if (ev.type === "ram") {
           /* the craft flew into a live target: it shatters around the craft (debris thrown forward with the drone) */
           if (!motion.reduced) { shake.add(0.7); if (twilight) impactRig.trigger({ trauma: 0.6, fovKickDeg: 3 }); }
@@ -1139,11 +1158,13 @@ function bindRuntime(
           engineBurst(HEATSINK_VFX.kill, ev.world.x, ev.world.y, ev.world.z, 1.2);
           spawnSparkCard(ev.world.x, ev.world.y, ev.world.z, dirX * p.v * 0.35, 2.8, dirZ * p.v * 0.35, 4.8, 1.0, 0.58, 0.2);
           spawnSparkCard(ev.world.x, ev.world.y + 0.6, ev.world.z, dirX * p.v * 0.6, 4, dirZ * p.v * 0.6, 3.4, 1.0, 0.8, 0.4);
+          dropTarget(ev.detail, ev.world);
         } else if (ev.type === "barrel") {
           if (!motion.reduced) { shake.add(0.8); if (twilight) impactRig.trigger({ trauma: 0.72, fovKickDeg: 3.6 }); }
           burst(ev.world.x, ev.world.y, ev.world.z, 60, 1, 0.6, 0.15, 30);
           engineBurst(HEATSINK_VFX.barrel, ev.world.x, ev.world.y, ev.world.z);
           spawnSparkCard(ev.world.x, ev.world.y, ev.world.z, 0, 3.2, 0, 4.4, 1.0, 0.64, 0.2);
+          dropWreck("barrel", ev.world, race.barrels[ev.detail as number]?.s ?? p.s);
         }
       }
       for (const t of ops.targets) {
@@ -1404,6 +1425,7 @@ function bindRuntime(
         sn.setUniform?.("flipGain", 2.3);
       }
     }
+    wreckage?.step(dt * race.timeScale);
     v64Pack?.update({
       dt,
       eye: dEye,
@@ -1416,6 +1438,7 @@ function bindRuntime(
   }
 
   function resetCamera(): void {
+    wreckage?.clear();
     rigReady = false;
     chase.reset();
     camHoverGap = CFG.vehicle.hover;
