@@ -265,9 +265,10 @@ float vnoise(vec2 p) {
 void main() {
   // Multi-octave cellular flame noise across the cleared row
   vec2 p = vec2(vUv.x * 16.0, vUv.y * 3.5);
-  float n = vnoise(p + vec2(uClock * 3.5, 0.0)) * 0.58
-          + vnoise(p * 2.4 - vec2(uClock * 5.2, 1.7)) * 0.29
-          + vnoise(p * 5.1 + vec2(0.0, uClock * 4.0)) * 0.13;
+  // The noise barely drifts: every point lights once and burns out once, so a clear is one pulse, never a flicker.
+  float n = vnoise(p + vec2(uClock * 0.35, 0.0)) * 0.58
+          + vnoise(p * 2.4 - vec2(uClock * 0.5, 1.7)) * 0.29
+          + vnoise(p * 5.1 + vec2(0.0, uClock * 0.4)) * 0.13;
 
   // Sweep dissolve outward from center + noisy flame front
   float centerBias = abs(vUv.x - 0.5) * 0.55;
@@ -277,9 +278,10 @@ void main() {
   float burnEdge = smoothstep(thresh - 0.20, thresh - 0.02, field) * (1.0 - smoothstep(thresh + 0.01, thresh + 0.16, field));
 
   // Crisp hot filament core + fiery orange-amber burn rim + cyan/gold quad accent
-  vec3 corePlasma = mix(vec3(0.55, 1.95, 2.45), vec3(2.5, 2.15, 1.05), uQuad);
-  vec3 flameHot   = vec3(2.45, 1.02, 0.16);
-  vec3 emberDeep  = vec3(1.15, 0.22, 0.04);
+  // Peaks stay near 1 so bloom does not turn the row into a white sheet over the stack.
+  vec3 corePlasma = mix(vec3(0.20, 0.72, 0.92), vec3(0.98, 0.76, 0.30), uQuad);
+  vec3 flameHot   = vec3(1.15, 0.46, 0.08);
+  vec3 emberDeep  = vec3(0.62, 0.12, 0.02);
 
   vec3 col = mix(emberDeep, corePlasma, body);
   col += flameHot * burnEdge * 1.75;
@@ -316,9 +318,9 @@ fn vnoise(p: vec2<f32>) -> f32 {
   let _w = vWorld;
   let _l = vLocal;
   let p = vec2<f32>(vUv.x * 16.0, vUv.y * 3.5);
-  let n = vnoise(p + vec2<f32>(aura.u_uClock * 3.5, 0.0)) * 0.58
-        + vnoise(p * 2.4 - vec2<f32>(aura.u_uClock * 5.2, 1.7)) * 0.29
-        + vnoise(p * 5.1 + vec2<f32>(0.0, aura.u_uClock * 4.0)) * 0.13;
+  let n = vnoise(p + vec2<f32>(aura.u_uClock * 0.35, 0.0)) * 0.58
+        + vnoise(p * 2.4 - vec2<f32>(aura.u_uClock * 0.5, 1.7)) * 0.29
+        + vnoise(p * 5.1 + vec2<f32>(0.0, aura.u_uClock * 0.4)) * 0.13;
 
   let centerBias = abs(vUv.x - 0.5) * 0.55;
   let field = n * 0.72 + (1.0 - centerBias) * 0.28;
@@ -326,9 +328,9 @@ fn vnoise(p: vec2<f32>) -> f32 {
   let body = smoothstep(thresh - 0.10, thresh + 0.05, field);
   let burnEdge = smoothstep(thresh - 0.20, thresh - 0.02, field) * (1.0 - smoothstep(thresh + 0.01, thresh + 0.16, field));
 
-  let corePlasma = mix(vec3<f32>(0.55, 1.95, 2.45), vec3<f32>(2.5, 2.15, 1.05), aura.u_uQuad);
-  let flameHot   = vec3<f32>(2.45, 1.02, 0.16);
-  let emberDeep  = vec3<f32>(1.15, 0.22, 0.04);
+  let corePlasma = mix(vec3<f32>(0.20, 0.72, 0.92), vec3<f32>(0.98, 0.76, 0.30), aura.u_uQuad);
+  let flameHot   = vec3<f32>(1.15, 0.46, 0.08);
+  let emberDeep  = vec3<f32>(0.62, 0.12, 0.02);
 
   var col = mix(emberDeep, corePlasma, body);
   col = col + flameHot * burnEdge * 1.75;
@@ -371,16 +373,17 @@ void main() {
 
   // Dual-band cyan leading plasma front + warm amber trailing discharge wave
   float leadR = 0.22 + t * 0.72;
-  float trailR = max(0.08, leadR - 0.13);
-  float arcRipple = 0.018 * sin(a * 14.0 + uClock * 18.0) + 0.010 * cos(a * 23.0 - uClock * 24.0);
+  float trailR = max(0.08, leadR - 0.075);
+  // The lobes ride outward with the ring. Spinning them swept bright beads across the same pixels several times a second.
+  float arcRipple = 0.018 * sin(a * 14.0 + uClock * 1.2) + 0.010 * cos(a * 23.0 - uClock * 1.6);
 
   float cyanWave  = exp(-pow((r - (leadR + arcRipple)) * 22.0, 2.0));
   float amberWave = exp(-pow((r - (trailR - arcRipple * 0.8)) * 16.0, 2.0));
-  float filaments = pow(max(abs(sin(a * 9.0 - uClock * 14.0)), 0.0001), 10.0)
+  float filaments = pow(max(abs(sin(a * 9.0 - uClock * 0.9)), 0.0001), 10.0)
                   * smoothstep(trailR - 0.05, leadR, r) * (1.0 - smoothstep(leadR, leadR + 0.08, r));
 
-  vec3 cyanCol  = vec3(0.45, 2.05, 2.65);
-  vec3 amberCol = mix(vec3(2.35, 1.18, 0.22), vec3(2.65, 1.98, 0.45), uQuad);
+  vec3 cyanCol  = vec3(0.17, 0.78, 1.02);
+  vec3 amberCol = mix(vec3(1.05, 0.50, 0.09), vec3(1.10, 0.80, 0.18), uQuad);
   vec3 col = cyanCol * cyanWave * 1.35 + amberCol * (amberWave * 1.25 + filaments * 1.45);
   float mask = 1.0 - smoothstep(0.88, 1.0, r);
   float alpha = clamp((cyanWave + amberWave * 0.9 + filaments) * fade * mask, 0.0, 1.0);
@@ -407,16 +410,16 @@ const PLASMA_SHOCK_WGSL_FRAG = [
   let fade = a3dPow(max(1.0 - t, 0.0001), 1.35);
 
   let leadR = 0.22 + t * 0.72;
-  let trailR = max(0.08, leadR - 0.13);
-  let arcRipple = 0.018 * sin(a * 14.0 + aura.u_uClock * 18.0) + 0.010 * cos(a * 23.0 - aura.u_uClock * 24.0);
+  let trailR = max(0.08, leadR - 0.075);
+  let arcRipple = 0.018 * sin(a * 14.0 + aura.u_uClock * 1.2) + 0.010 * cos(a * 23.0 - aura.u_uClock * 1.6);
 
   let cyanWave  = exp(-a3dPow((r - (leadR + arcRipple)) * 22.0, 2.0));
   let amberWave = exp(-a3dPow((r - (trailR - arcRipple * 0.8)) * 16.0, 2.0));
-  let filaments = a3dPow(max(abs(sin(a * 9.0 - aura.u_uClock * 14.0)), 0.0001), 10.0)
+  let filaments = a3dPow(max(abs(sin(a * 9.0 - aura.u_uClock * 0.9)), 0.0001), 10.0)
                 * smoothstep(trailR - 0.05, leadR, r) * (1.0 - smoothstep(leadR, leadR + 0.08, r));
 
-  let cyanCol  = vec3<f32>(0.45, 2.05, 2.65);
-  let amberCol = mix(vec3<f32>(2.35, 1.18, 0.22), vec3<f32>(2.65, 1.98, 0.45), aura.u_uQuad);
+  let cyanCol  = vec3<f32>(0.17, 0.78, 1.02);
+  let amberCol = mix(vec3<f32>(1.05, 0.50, 0.09), vec3<f32>(1.10, 0.80, 0.18), aura.u_uQuad);
   let col = cyanCol * cyanWave * 1.35 + amberCol * (amberWave * 1.25 + filaments * 1.45);
   let mask = 1.0 - smoothstep(0.88, 1.0, r);
   let alpha = clamp((cyanWave + amberWave * 0.9 + filaments) * fade * mask, 0.0, 1.0);

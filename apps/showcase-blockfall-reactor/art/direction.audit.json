@@ -46,12 +46,15 @@
     "models": [],
     "materials": [
       {
+        "node": "reactor-containment-meshlets:proxy",
+        "practical": false
+      },
+      {
         "name": "gunmetal",
         "node": "housing left plinth",
         "practical": false
       },
       {
-        "name": "obsidian powder coat",
         "node": "housing left body",
         "practical": false
       },
@@ -73,6 +76,10 @@
       {
         "name": "inset panel",
         "node": "housing left inset panel",
+        "practical": false
+      },
+      {
+        "node": "housing left nixie column",
         "practical": false
       },
       {
@@ -204,9 +211,25 @@
         "practical": false
       },
       {
+        "node": "housing left coolant conduit",
+        "practical": false
+      },
+      {
+        "name": "gunmetal",
+        "node": "cryo cell left pedestal",
+        "practical": false
+      },
+      {
+        "node": "cryo cell left crystal",
+        "practical": false
+      },
+      {
+        "node": "cryo cell left crown",
+        "practical": false
+      },
+      {
         "node": "coil left ion core",
-        "emissiveIntensity": 1.4,
-        "practical": true
+        "practical": false
       },
       {
         "name": "gunmetal",
@@ -214,7 +237,6 @@
         "practical": false
       },
       {
-        "name": "obsidian powder coat",
         "node": "housing right body",
         "practical": false
       },
@@ -236,6 +258,10 @@
       {
         "name": "inset panel",
         "node": "housing right inset panel",
+        "practical": false
+      },
+      {
+        "node": "housing right nixie column",
         "practical": false
       },
       {
@@ -367,9 +393,25 @@
         "practical": false
       },
       {
+        "node": "housing right coolant conduit",
+        "practical": false
+      },
+      {
+        "name": "gunmetal",
+        "node": "cryo cell right pedestal",
+        "practical": false
+      },
+      {
+        "node": "cryo cell right crystal",
+        "practical": false
+      },
+      {
+        "node": "cryo cell right crown",
+        "practical": false
+      },
+      {
         "node": "coil right ion core",
-        "emissiveIntensity": 1.4,
-        "practical": true
+        "practical": false
       },
       {
         "name": "gunmetal",
@@ -382,15 +424,20 @@
         "practical": false
       },
       {
-        "name": "ion trim",
         "node": "core conduit left",
-        "emissiveIntensity": 0.35,
-        "practical": true
+        "practical": false
       },
       {
-        "name": "ion trim",
         "node": "core conduit right",
-        "emissiveIntensity": 0.35,
+        "practical": false
+      },
+      {
+        "node": "core molten containment ring",
+        "practical": false
+      },
+      {
+        "node": "reactor-status-3d",
+        "emissiveIntensity": 0.85,
         "practical": true
       },
       {
@@ -632,6 +679,10 @@
         "practical": true
       },
       {
+        "node": "reactor containment field",
+        "practical": false
+      },
+      {
         "name": "gunmetal",
         "node": "well plinth",
         "practical": false
@@ -804,38 +855,37 @@
         "practical": true
       },
       {
-        "name": "discharge bar",
         "node": "discharge bar 0",
-        "emissiveIntensity": 1.1,
-        "practical": true
+        "practical": false
       },
       {
-        "name": "discharge bar",
         "node": "discharge bar 1",
-        "emissiveIntensity": 1.1,
-        "practical": true
+        "practical": false
       },
       {
-        "name": "discharge bar",
         "node": "discharge bar 2",
-        "emissiveIntensity": 1.1,
-        "practical": true
+        "practical": false
       },
       {
-        "name": "discharge bar",
         "node": "discharge bar 3",
-        "emissiveIntensity": 1.1,
-        "practical": true
+        "practical": false
+      },
+      {
+        "node": "reactor-dissolve-sweep",
+        "practical": false
       },
       {
         "node": "discharge sparks",
-        "emissiveIntensity": 1.6,
+        "emissiveIntensity": 2.1,
         "practical": true
       },
       {
         "node": "quad shockwave",
-        "emissiveIntensity": 1.8,
-        "practical": true
+        "practical": false
+      },
+      {
+        "node": "reactor-v64-shockwave",
+        "practical": false
       },
       {
         "name": "drop streak",

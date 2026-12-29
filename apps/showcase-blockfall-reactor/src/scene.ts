@@ -705,6 +705,11 @@ export function activeNodes(): AuraNodeInput[] {
 // ------------------------------------------------------------ effects --
 
 export const SPARK_POOL = 72;
+/**
+ * Shortest time between two plasma rings. One ring is one rise and one fall over the stack; restarting it on every
+ * clear of a fast run put four or more bright fronts a second over the same patch (flash check, WCAG 2.3.1).
+ */
+export const SHOCKWAVE_GAP_MS = 900;
 /** Hard-drop streak: a faint column in the piece hue that fades out (k = 1 at the drop, 0 when gone). */
 export function streakMaterial(color: AuraColor, k: number) {
   return material.neon({ name: "drop streak", color, emissive: color, emissiveIntensity: 0.25 * k, opacity: 0.14 * k });

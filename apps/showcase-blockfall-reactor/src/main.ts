@@ -101,9 +101,12 @@ import {
   cellSize,
   coreAmbient,
   ventMaterial,
+  SHOCKWAVE_GAP_MS,
   type ReactorFraming
 } from "./scene";
 import { PIECE_GLIDE_S, createPieceGlide } from "./present";
+import { CellRubble, RUBBLE_NODE, rubbleNode, rubbleTier } from "./rubble";
+import type { DebrisHandle } from "../../showcase-port-shared/settlingDebris";
 
 declare global {
   interface Window {
@@ -203,7 +206,7 @@ const blockfallGame = createGame({
   id: "blockfall-reactor",
   target: "#app",
   diagnostics: { overlay: false, performancePanel: false },
-  scene: () => buildScene(falling.snapshot().board),
+  scene: () => buildScene(falling.snapshot().board).add(rubbleNode()),
   input: inputOptions,
   hud: {
     theme: "arcade-neon",
@@ -365,7 +368,9 @@ function resetBlockfallRun(): void {
   ventGlow = 0;
   corePulse = 0;
   sparks.length = 0;
+  rubble.clear();
   shockwave = { t: 1, y: 0, quad: false };
+  lastShockwaveAt = Number.NEGATIVE_INFINITY;
   REACTOR_LINE_SHOCKWAVE.update(1.0);
   v64ShockwaveActive = false;
   h.v64Shockwave?.setUniform?.("u_shockParams", [0, 1, 0, REACTOR_LINE_SHOCKWAVE.shockwave.ringWidth]);
@@ -553,6 +558,16 @@ function emitSparks(rows: readonly number[], quad: boolean): void {
     }
   }
 }
+/** Cleared cells break into bevelled pieces that fall onto the deck (rubble.ts). */
+const coarsePointer = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+const rubble = new CellRubble({
+  resolve: () => app.nodes?.get(RUBBLE_NODE) as unknown as DebrisHandle | undefined,
+  tier: () => rubbleTier({ webgpu: app.backend === "webgpu", coarse: coarsePointer, low: app.quality?.tier === "low" }),
+  reducedMotion: () => reducedMotion
+});
+app.onRenderTermination?.(({ state }) => {
+  if (state === "disposed") rubble.dispose();
+});
 function emitDropSparks(cells: readonly { x: number; y: number }[], color: AuraColor): void {
   if (reducedMotion) return;
   for (const cell of cells) {
@@ -621,6 +636,7 @@ let shockwave = { t: 1, y: 0, quad: false };
 let v64ShockwaveActive = false;
 let corePulse = 0;
 const SHOCKWAVE_S = 0.62;
+let lastShockwaveAt = Number.NEGATIVE_INFINITY;
 function renderShockwave(dt: number): void {
   const step = paused ? 0 : Math.max(0, Math.min(0.1, dt));
   // Aura3D 6.4.2 reactor containment field ripple sync & refractive shockwave ring update.
@@ -755,6 +771,8 @@ function renderBoard(state: KitState, dt: number): void {
     }
   }
   renderSparks(dt);
+  // Until the game is ready the empty pool stays drawn (at no visible size), so its shader compiles behind the loading screen.
+  if (qaReady || rubble.debris.live > 0) rubble.step(paused ? 0 : dt);
   renderShockwave(dt);
   renderStreaks(now);
 
@@ -882,16 +900,23 @@ function recordKitEvents(state: KitState): void {
       lastDischargeLines = event.lines ?? cleared.length;
       requestedAudioEvents.add("line-clear");
       emitSparks(cleared, quad);
+      if (previousActive) rubble.shatter(placePiece(previousBoard, dropPosition(previousBoard, previousActive)), cleared);
       stepReactorDsp(coreHeat(state.board), quad ? 1.4 : 0.8);
       corePulse = quad ? 1 : 0.35 + 0.12 * (event.lines ?? 1);
       if (!reducedMotion) {
         const ys = cleared.map((row) => cellPosition(0, row)[1]);
         const clearY = ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : boardCenterY;
-        shockwave = { t: 0, y: clearY, quad };
+        // Back-to-back clears share one ring: restarting it every clear stacked bright fronts over the stack faster than
+        // three times a second. The row burn, sparks and vents still answer every clear.
+        const now = performance.now();
+        if (now - lastShockwaveAt >= SHOCKWAVE_GAP_MS) {
+          shockwave = { t: 0, y: clearY, quad };
+          lastShockwaveAt = now;
+          REACTOR_LINE_SHOCKWAVE.trigger([0, clearY, 0.36]);
+          v64ShockwaveActive = true;
+        }
         REACTOR_FORCE_FIELD.hit([0, clearY, -0.44], quad ? 2.2 : 1.25);
-        REACTOR_LINE_SHOCKWAVE.trigger([0, clearY, 0.36]);
-        v64ShockwaveActive = true;
-        if (h.v64Shockwave) {
+        if (h.v64Shockwave && lastShockwaveAt === now) {
           const sw = REACTOR_LINE_SHOCKWAVE.shockwave;
           h.v64Shockwave.setPosition(0, clearY, 0.36);
           h.v64Shockwave.setUniform?.("u_shockTint", quad ? [1.0, 0.8, 0.22] : [0.22, 0.78, 1.0]);
