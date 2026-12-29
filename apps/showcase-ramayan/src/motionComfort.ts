@@ -7,6 +7,10 @@
  * turn cancel each other in changing places: a tree trunk went from smeared to sharp and back up to 9 times a second, which
  * is a flash of its own. So the strength follows a steady bound, the speed a pixel would have if nothing cancelled, held for
  * about a second. Only the length and direction of the smear follow the real motion. The number of passes is the same.
+ *
+ * In the hard turns (the camera swings round at 4 to 5 frame widths a second, about once every ten seconds) a banner pole,
+ * tree trunks and the bright sky behind them still cross the left of the view 8 times a second. While the view pans that
+ * fast, the brightness limit compares each pixel with its whole row instead of its neighbourhood, and holds it close.
  */
 import { effects, type AuraCustomPostPass } from "@aura3d/engine";
 import { MotionComfort, SHORT_SMEAR, type ComfortHost, type ComfortStrength, type ComfortSubject, type ComfortUniforms } from "../../../examples/shared/motion-comfort";
@@ -17,6 +21,8 @@ export const CHASE_SMEAR: ComfortStrength = {
   ...SHORT_SMEAR, from: 0.15, full: 0.6, smear: { seconds: 0.08, longest: 0.1, spacing: 8, taps: 10, behind: 0.15 }, limit: { knee: 0.02, bright: 0.045, dark: 0.07 }
 };
 export const HOLD_SECONDS = 1;
+/** Pan speed (frame widths a second) where the row limit starts and where it is complete, its cap, and how slowly it lets go. */
+export const PAN_LIMIT = { from: 1, full: 2.2, most: 0.04, gain: 8, releaseSeconds: 0.3 } as const;
 /** A camera jump of more metres than this in a frame is a cut: a restart, another place. */
 const CUT_METRES = 4;
 /** The shake is counted as if everything were this near, metres. */
@@ -43,13 +49,26 @@ export function steadyMixPass(shared: AuraCustomPostPass): AuraCustomPostPass {
     }
     return source;
   };
+  const { from, full, most, gain } = PAN_LIMIT, n = (v: number): string => v.toFixed(3);
   const newGlsl = change(glsl, [
-    [/uniform vec2 u_subjectReach;/, "uniform vec2 u_subjectReach;\nuniform vec3 u_bound;"],
+    [/uniform vec2 u_subjectReach;/, "uniform vec2 u_subjectReach;\nuniform vec3 u_bound;\nuniform float u_pan;"],
+    [/float around = dot\(textureLod\(u_average, v_uv, 0\.0\)\.rgb, LUMA\);/, `float pan = smoothstep(${n(from)}, ${n(full)}, u_pan);
+  float row = 0.0;
+  for (int i = 0; i < 5; i++) row += dot(textureLod(u_average, vec2(0.1 + 0.2 * float(i), v_uv.y), 0.0).rgb, LUMA);
+  float around = mix(dot(textureLod(u_average, v_uv, 0.0).rgb, LUMA), row * 0.2, pan);`],
+    [/float most = (light > around \? [\d.]+ : [\d.]+);/, `float most = mix(($1), ${n(most)}, pan);`],
+    [/clamp\(wanted \/ max\(light, 1e-4\), ([\d.]+), ([\d.]+)\)/, `clamp(wanted / max(light, 1e-4), $1, mix($2, ${n(gain)}, pan))`],
     [/float fade = smoothstep\(([^,]+), ([^,]+), speed\)/, "float steady = ((length(s) * u_bound.x + u_bound.y) / z + u_bound.z * (1.0 + dot(s, s))) / (2.0 * u_lens.x);\n  float fade = smoothstep($1, $2, steady)"],
     [/ \/ speed\);/, " / max(speed, 0.001));"]
   ]);
   const newWgsl = change(wgsl, [
-    [/ reach: vec4<f32>,/, " reach: vec4<f32>, bound: vec4<f32>,"],
+    [/ reach: vec4<f32>,/, " reach: vec4<f32>, bound: vec4<f32>, pan: vec4<f32>,"],
+    [/let around = dot\(textureSampleLevel\(u_average, u_sampler, uv, 0\.0\)\.rgb, LUMA\);/, `let pan = smoothstep(${n(from)}, ${n(full)}, u_comfort.pan.x);
+  var row = 0.0;
+  for (var i = 0; i < 5; i = i + 1) { row = row + dot(textureSampleLevel(u_average, u_sampler, vec2<f32>(0.1 + 0.2 * f32(i), uv.y), 0.0).rgb, LUMA); }
+  let around = mix(dot(textureSampleLevel(u_average, u_sampler, uv, 0.0).rgb, LUMA), row * 0.2, pan);`],
+    [/let most = (select\([^;]+\));/, `let most = mix($1, ${n(most)}, pan);`],
+    [/clamp\(wanted \/ max\(light, 1e-4\), ([\d.]+), ([\d.]+)\)/, `clamp(wanted / max(light, 1e-4), $1, mix($2, ${n(gain)}, pan))`],
     [/let fade = smoothstep\(([^,]+), ([^,]+), speed\)/, "let steady = ((length(s) * u_comfort.bound.x + u_comfort.bound.y) / z + u_comfort.bound.z * (1.0 + dot(s, s))) / (2.0 * lens.x);\n  let fade = smoothstep($1, $2, steady)"],
     [/ \/ speed\);/, " / max(speed, 0.001));"]
   ]);
@@ -58,12 +77,14 @@ export function steadyMixPass(shared: AuraCustomPostPass): AuraCustomPostPass {
     name: MIX_PASS, insertAt: "before-tonemap", inputs: ["color", "depth"], glsl: newGlsl, wgsl: newWgsl,
     ...(shared.reads ? { reads: shared.reads } : {}),
     // The WGSL twin reads these by position.
-    uniforms: { ...shared.uniforms, u_bound: [0, 0, 0] }
+    uniforms: { ...shared.uniforms, u_bound: [0, 0, 0], u_pan: 0 }
   });
 }
 
 export class ChaseComfort {
   readonly bound: SteadyBound = [0, 0, 0];
+  /** Pan speed held with a slow release, frame widths a second (PAN_LIMIT). */
+  pan = 0;
   private readonly smear: MotionComfort;
   private readonly pose = { position: [0, 0, 0], target: [0, 0, 1], fov: 52 };
   private readonly subject = { x: 0, y: 0, z: 0, halfWidth: 0, halfHeight: 0, halfDepth: 0 };
@@ -102,8 +123,10 @@ export class ChaseComfort {
 
     const lens = Math.tan((pose.fov * Math.PI) / 360), shaken = Math.hypot(offset[0] - this.offset[0], offset[1] - this.offset[1], offset[2] - this.offset[2]);
     for (let i = 0; i < 3; i++) this.offset[i] = offset[i]!;
-    if (cut) bound.fill(0);
+    if (cut) { bound.fill(0); this.pan = 0; }
     else if (dt > 0) {
+      const swing = Math.abs(Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw))) / dt / (2 * lens * aspect);
+      this.pan = Math.max(swing, this.pan * Math.exp(-dt / PAN_LIMIT.releaseSeconds));
       const keep = Math.exp(-dt / HOLD_SECONDS), turned = Math.hypot(Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)), pitch - this.pitch);
       // A zoom is counted as it looks half way out from the middle.
       const zoomed = (Math.abs(Math.log(lens / this.lens)) * lens * aspect) / 2;
@@ -121,7 +144,9 @@ export class ChaseComfort {
     subject.z = flying ? shown.flightZ : shown.playerZ;
     subject.halfWidth = flying ? 5 : 0.75; subject.halfHeight = flying ? 3 : 1.15; subject.halfDepth = flying ? 4 : 0.7;
     this.smear.update(dt, aspect, subject satisfies ComfortSubject);
-    if (!this.disposed) this.host.post?.setPassUniform?.(MIX_PASS, "u_bound", bound);
+    if (this.disposed) return;
+    this.host.post?.setPassUniform?.(MIX_PASS, "u_bound", bound);
+    this.host.post?.setPassUniform?.(MIX_PASS, "u_pan", this.pan);
   }
 
   private disposed = false;

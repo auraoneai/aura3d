@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { customPassFragmentSource } from "../../../packages/rendering/src/post/v2Stages";
 import { EmberbowAutopilot } from "../../../apps/showcase-ramayan/src/autopilot";
-import { CHASE_SMEAR, ChaseComfort, ScreenFlashLimiter, steadyMixPass, steadySpeed } from "../../../apps/showcase-ramayan/src/motionComfort";
+import { CHASE_SMEAR, ChaseComfort, PAN_LIMIT, ScreenFlashLimiter, steadyMixPass, steadySpeed } from "../../../apps/showcase-ramayan/src/motionComfort";
 import { comfortPasses, contrastKept as keptAt } from "../../../examples/shared/motion-comfort";
 import { EmberbowCameraRig, shownOf } from "../../../apps/showcase-ramayan/src/presentation";
 import { EmberbowSim, FIXED_DT, IDLE_INPUT } from "../../../apps/showcase-ramayan/src/sim";
@@ -119,6 +119,21 @@ describe("scenery smears with its speed across the screen", () => {
     expect(worst).toBeLessThanOrEqual(4);
   });
 
+  it("holds the row limit through the hard turns of a real valley run, and lets go in level running", () => {
+    const sim = new EmberbowSim(7), rig = new EmberbowCameraRig(), pilot = new EmberbowAutopilot(), { comfort } = game();
+    rig.snap(sim);
+    let turning = 0, level = 0, longest = 0, run = 0;
+    for (let i = 0; i < 60 * 33 && sim.act === "valley"; i++) {
+      sim.step(pilot.next(sim)); rig.step(sim, FIXED_DT);
+      comfort.update(shownOf(sim, rig.cur), STILL, 0, ASPECT, FIXED_DT);
+      if (comfort.pan >= PAN_LIMIT.full) { turning++; run++; longest = Math.max(longest, run); } else run = 0;
+      if (comfort.pan < PAN_LIMIT.from) level++;
+    }
+    expect(turning).toBeGreaterThan(20);
+    expect(level / (60 * 33)).toBeGreaterThan(0.8);
+    expect(longest / 60).toBeLessThan(1.5);
+  });
+
   it("follows the hero and treats another act as a cut", () => {
     const { sim, comfort, step } = game();
     for (let i = 0; i < 200; i++) step(true);
@@ -150,8 +165,9 @@ describe("comfort shaders", () => {
   it("still find their places in the shared pass, and bind what they declare", () => {
     const mix = game().passes.at(-1)!, { glsl, wgsl } = mix.fragment;
     for (const source of [glsl, wgsl!]) { expect(source).toMatch(/smoothstep\([^,]+, [^,]+, steady\)/); expect(source).toContain("max(speed, 0.001)"); }
-    expect(Object.keys(mix.uniforms!)).toEqual(["u_move", "u_turn", "u_lens", "u_subject", "u_subjectReach", "u_bound"]);
-    expect(/struct Comfort \{([^}]+)\}/.exec(wgsl!)![1]!.match(/\w+(?=:)/g)).toEqual(["header", "travel", "turn", "lens", "subject", "reach", "bound"]);
+    for (const source of [glsl, wgsl!]) { expect(source).toMatch(/row \* 0\.2, pan\)/); expect(source).toMatch(/mix\(\(?[^;]*\)?, 0\.040, pan\)/); expect(source).toContain("8.000, pan)"); }
+    expect(Object.keys(mix.uniforms!)).toEqual(["u_move", "u_turn", "u_lens", "u_subject", "u_subjectReach", "u_bound", "u_pan"]);
+    expect(/struct Comfort \{([^}]+)\}/.exec(wgsl!)![1]!.match(/\w+(?=:)/g)).toEqual(["header", "travel", "turn", "lens", "subject", "reach", "bound", "pan"]);
     const other = { ...comfortPasses(game().comfort.uniforms).at(-1)!, fragment: { glsl: "void main() {}", wgsl: "x" } };
     expect(steadyMixPass(other)).toBe(other);
   });

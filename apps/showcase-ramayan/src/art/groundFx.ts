@@ -74,6 +74,40 @@ function overWater(node: AuraNodeBuilder<AuraSceneNode>, order: number): AuraNod
   return spec.runtime?.id?.endsWith("-beads") ? node : ({ ...spec, renderOrder: order } as AuraSceneNode);
 }
 
+/** Inside `clear` metres of the camera a clod shrinks, and at `gone` it is not drawn: a clod at the lens fills the view. */
+export const LENS_CLEAR = { clear: 6, gone: 1.5 } as const;
+type DebrisNode = { setInstanceMatrices(matrices: Float32Array, count: number, rgba?: Float32Array): unknown; setVisible(visible: boolean): unknown };
+
+/** Passes the debris matrices on with the pieces near the camera made smaller. One buffer, filled in place. */
+export class LensShrink implements DebrisNode {
+  readonly matrices: Float32Array;
+  private readonly eye: [number, number, number] = [0, 0, 0];
+  private node: DebrisNode | undefined;
+
+  constructor(capacity: number) { this.matrices = new Float32Array(capacity * 16); }
+
+  look(app: { readonly camera?: { presented?(): { readonly position: readonly number[] } } | null }): void {
+    const at = app.camera?.presented?.().position;
+    if (at) { this.eye[0] = at[0]!; this.eye[1] = at[1]!; this.eye[2] = at[2]!; }
+  }
+
+  wrap(node: DebrisNode | undefined): DebrisNode | undefined { this.node = node; return node ? this : undefined; }
+
+  setInstanceMatrices(source: Float32Array, count: number, rgba?: Float32Array): unknown {
+    const m = this.matrices, [ex, ey, ez] = this.eye;
+    m.set(source.subarray(0, count * 16));
+    for (let i = 0; i < count; i++) {
+      const o = i * 16, away = Math.hypot(m[o + 12]! - ex, m[o + 13]! - ey, m[o + 14]! - ez);
+      if (away >= LENS_CLEAR.clear) continue;
+      const k = Math.max(1e-4, (away - LENS_CLEAR.gone) / (LENS_CLEAR.clear - LENS_CLEAR.gone));
+      for (const j of [0, 1, 2, 4, 5, 6, 8, 9, 10]) m[o + j] = m[o + j]! * k;
+    }
+    return this.node?.setInstanceMatrices(m, count, rgba);
+  }
+
+  setVisible(visible: boolean): unknown { return this.node?.setVisible(visible); }
+}
+
 export interface GroundFx {
   readonly nodes: readonly (AuraNodeBuilder<AuraSceneNode> | AuraSceneNode)[];
   readonly debris: SettlingDebris;
@@ -93,7 +127,8 @@ export function createGroundFx(act: ActId, tier: SplashTier = detectSplashTier(t
   const groundAt = (x: number, z: number): number => terrainHeight(act, x, z);
   let mounted: AuraApp | undefined;
 
-  const debris = new SettlingDebris({ capacity: budget.clods, resolve: () => mounted?.nodes.get(CLODS_ID), groundAt, seed: 64105 });
+  const lens = new LensShrink(budget.clods);
+  const debris = new SettlingDebris({ capacity: budget.clods, resolve: () => lens.wrap(mounted?.nodes.get(CLODS_ID)), groundAt, seed: 64105 });
   debris.gravity = 14;
   const dust = new PuffPool(budget.puffs, 0.35, 2.2);
   const nodes: (AuraNodeBuilder<AuraSceneNode> | AuraSceneNode)[] = [];
@@ -209,6 +244,7 @@ export function createGroundFx(act: ActId, tier: SplashTier = detectSplashTier(t
     },
     frame(app, sim, dt) {
       mounted = app;
+      lens.look(app);
       if (dt > 0) { feet(sim, dt); riverbank(sim, dt); }
       debris.step(dt);
       river?.frame(app.nodes, dt);

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AuraApp } from "@aura3d/engine";
-import { CLODS_ID, GROUND_FX_BUDGETS, createGroundFx, riverDepth, riverEdge } from "../../../apps/showcase-ramayan/src/art/groundFx";
+import { CLODS_ID, GROUND_FX_BUDGETS, LENS_CLEAR, LensShrink, createGroundFx, riverDepth, riverEdge } from "../../../apps/showcase-ramayan/src/art/groundFx";
 import { EmberbowAutopilot } from "../../../apps/showcase-ramayan/src/autopilot";
 import { EmberbowSim, FIXED_DT } from "../../../apps/showcase-ramayan/src/sim";
 
@@ -23,6 +23,17 @@ function play(tier: "full" | "small" | "minimal", seconds: number, each?: (t: nu
 }
 
 describe("ramayan ground effects", () => {
+  it("draws clods near the camera smaller, in the buffer it passes on", () => {
+    const shrink = new LensShrink(3), got = vi.fn(), source = new Float32Array(48);
+    for (const [i, z] of [[0, 10], [1, 3], [2, 1]] as const) { source[i * 16] = source[i * 16 + 5] = source[i * 16 + 10] = 0.2; source[i * 16 + 14] = z; source[i * 16 + 15] = 1; }
+    shrink.look({ camera: { presented: () => ({ position: [0, 0, 0] }) } });
+    shrink.wrap({ setInstanceMatrices: got, setVisible: vi.fn() })!.setInstanceMatrices(source, 3);
+    const [m] = got.mock.calls[0]!;
+    expect([m[0], m[16], m[32]].map((v: number) => +v.toFixed(3))).toEqual([0.2, +(0.2 * (1.5 / 4.5)).toFixed(3), 0]);
+    expect(source[16]).toBeCloseTo(0.2, 5);
+    expect(LENS_CLEAR.clear).toBeGreaterThan(LENS_CLEAR.gone);
+  });
+
   it("throws water while the hero wades the river and earth where arrows land", () => {
     let sheets = 0, drops = 0, clods = 0;
     play("full", 16, (t, fx) => {
