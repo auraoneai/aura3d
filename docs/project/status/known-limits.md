@@ -70,6 +70,11 @@ Most features that earlier versions listed here as missing now draw on WebGL2 an
   through the engine's own frame readback, for four cases. This does not show general NVIDIA support. Windows GPUs, phones and headsets
   were not measured.
 
+- **Many showcase games do not run well on phones.** Measured on the live site on 2026-12-29, mostly one run per page, on a real iPhone 18 Pro
+  (iOS 27.2, WKWebView, with ten pages also opened in Safari) and a real Galaxy A54 5G (Android 16, Chrome 134). On the iPhone, 9 of 37 games
+  passed the 2 GB page limit and the page was ended. On the Galaxy, 11 of 37 crashed or showed no 3D scene, and most of the others ran at 1 to
+  9 fps. Aura Slam and Aura FC draw wrongly on the iPhone with WebGPU and correctly with WebGL2. No real iPad was available.
+
 - **In 6.7.0 and earlier, a `createGame` game can stay on "Recovering graphics" after the browser's GPU process restarts.** The player has
   to press Reload. Seen in Iron Crown on WebGPU (virtualised Apple M4 Mac, headless Chrome 159). Fixed after 6.7.0: the picture comes back
   and the screen offers Resume. Rarely, Chrome gives no new adapter after a loss; then the engine reports `RENDERER_MOUNT_FAILED` and the
