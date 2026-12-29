@@ -30,8 +30,8 @@ describe("beat-hopper flash safety", () => {
   });
 
   it("fades lane dashes across the same zone and dims passed crate rims", () => {
-    expect(laneDashSpec().uniforms!.uFade!.value).toEqual([-36, -12, 1, 0]);
-    expect(jumpRimSpec().uniforms!.uFade!.value).toEqual([0.2, 1.6, 0.18, 1]);
+    expect(laneDashSpec().uniforms!.uFade).toMatchObject({ value: [-36, -12, 1, 0] });
+    expect(jumpRimSpec().uniforms!.uFade).toMatchObject({ value: [0.2, 1.6, 0.18, 1] });
     expect(STRIPE_PASS.tone).toBeLessThanOrEqual(0.25);
   });
 
@@ -52,7 +52,7 @@ describe("beat-hopper flash safety", () => {
         try {
           for (const stage of ["vertex", "fragment"] as const) {
             const file = join(dir, `${name}-${stage}.wgsl`);
-            writeFileSync(file, injectPortableBindings(material.sources.wgsl![stage], material.bindings));
+            writeFileSync(file, injectPortableBindings(material.sources.wgsl![stage], (material as unknown as { readonly bindings: Parameters<typeof injectPortableBindings>[1] }).bindings));
             const r = spawnSync("naga", [file], { encoding: "utf8" });
             expect(r.status, `${name} ${stage}: ${r.stdout}${r.stderr}`).toBe(0);
           }

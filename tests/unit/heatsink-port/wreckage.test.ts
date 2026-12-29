@@ -115,7 +115,7 @@ describe("Ion Circuit wreckage", () => {
 
 describe("Ion Circuit gantry frames", () => {
   it("stay off the road and above the beam's old underside, with their faces outward", () => {
-    const frames = buildGantryFrames(track), p = frames.positions, slots = archSlots(track).map((s) => track.frame(s));
+    const frames = buildGantryFrames(track), p = frames.positions as readonly number[], slots = archSlots(track).map((s) => track.frame(s));
     let outward = 0, total = 0, lowest = Infinity;
     for (let i = 0; i < p.length; i += 3) {
       const x = p[i]!, y = p[i + 1]!, z = p[i + 2]!;
