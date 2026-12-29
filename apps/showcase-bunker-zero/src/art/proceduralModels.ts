@@ -4681,7 +4681,8 @@ export function buildMergedCorridorSteelNode(
   name: string,
   ribTransforms: readonly AuraTransformSpec[],
   drainTransforms: readonly AuraTransformSpec[],
-  lightTransforms: readonly AuraTransformSpec[]
+  lightTransforms: readonly AuraTransformSpec[],
+  cornerGuards: readonly AuraTransformSpec[] = []
 ): AuraNodeBuilder<AuraPrimitiveNode> {
   const ribUnit = bulkheadRibParts();
   const drainUnit = floorDrainParts();
@@ -4698,6 +4699,11 @@ export function buildMergedCorridorSteelNode(
   pushPlaced(ribUnit, ribTransforms);
   pushPlaced(drainUnit, drainTransforms);
   pushPlaced(lightUnit, lightTransforms);
+  // Bevelled at their real size: a scaled unit box would stretch the bevel along the post.
+  for (const { position, scale } of cornerGuards) {
+    const [w, h, d] = scale as readonly [number, number, number];
+    meshes.push(transformMesh(bevelBoxMesh(w, h, d, 0.035), { pos: position as [number, number, number] }));
+  }
   if (meshes.length === 0) meshes.push(transformMesh(bevelBoxMesh(0.02, 0.02, 0.02, 0.002), { pos: [0, -50, 0] }));
   return geometry.custom(mergeRawMeshes(meshes), {
     name,

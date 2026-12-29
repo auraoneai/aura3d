@@ -21,6 +21,7 @@ import {
   type AuraSceneNode,
   type AuraTransformSpec
 } from "@aura3d/engine";
+import { bakeBevelledBoxes, type BevelledBox } from "../../../showcase-port-shared/bevelledBoxes";
 import { WGSL_CLIP, WGSL_ENVIRONMENT_FOG, WGSL_MATH, wgslStage } from "../../../showcase-port-shared/wgsl-twins";
 import { CELL } from "../maps";
 
@@ -343,60 +344,35 @@ export function bunkerDampConcreteFloorMaterial(
 /* 2. Relief-Textured Riveted Bunker Masonry Wall Plates (1 Instanced Draw)   */
 /* ========================================================================== */
 
-function appendBoxMesh(
-  positions: number[],
-  indices: number[],
-  cx: number,
-  cy: number,
-  cz: number,
-  sx: number,
-  sy: number,
-  sz: number
-): void {
-  const hx = sx * 0.5;
-  const hy = sy * 0.5;
-  const hz = sz * 0.5;
-  const base = positions.length / 3;
-  const pts: readonly (readonly [number, number, number])[] = [
-    [cx - hx, cy - hy, cz + hz], [cx + hx, cy - hy, cz + hz], [cx + hx, cy + hy, cz + hz], [cx - hx, cy + hy, cz + hz],
-    [cx + hx, cy - hy, cz - hz], [cx - hx, cy - hy, cz - hz], [cx - hx, cy + hy, cz - hz], [cx + hx, cy + hy, cz - hz]
-  ];
-  for (const [x, y, z] of pts) positions.push(x, y, z);
-  const faces: readonly [number, number, number, number][] = [
-    [0, 1, 2, 3], [4, 5, 6, 7], [5, 0, 3, 6], [1, 4, 7, 2], [3, 2, 7, 6], [5, 4, 1, 0]
-  ];
-  for (const [a, b, c, d] of faces) {
-    indices.push(base + a, base + b, base + c, base + a, base + c, base + d);
-  }
-}
-
-let cachedWallRivetSpec: ReturnType<typeof geometry.define> | null = null;
-function rivetedWallSeamSpec() {
-  if (!cachedWallRivetSpec) {
-    const positions: number[] = [];
-    const indices: number[] = [];
-    // Unit-width (CELL = 3.0 m) steel blast-wall reinforcement panel facing +Z (local z = 0..0.06):
+const wallSeamSpecs = new Map<number, ReturnType<typeof bakeBevelledBoxes>>();
+/** Steel reinforcement of one 3 m wall panel facing +Z (local z = 0..0.066), for walls `height` metres tall. */
+function rivetedWallSeamSpec(height: number) {
+  let spec = wallSeamSpecs.get(height);
+  if (!spec) {
+    const boxes: BevelledBox[] = [];
+    const add = (cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, bevel?: number) =>
+      boxes.push({ position: [cx, cy * height, cz], size: [sx, sy * height, sz], ...(bevel === undefined ? {} : { bevel }) });
     // 1. Vertical riveted seam strap on left & right cell joints
-    appendBoxMesh(positions, indices, -1.42, 0.5, 0.024, 0.14, 1.0, 0.048);
-    appendBoxMesh(positions, indices, 1.42, 0.5, 0.024, 0.14, 1.0, 0.048);
+    add(-1.42, 0.5, 0.024, 0.14, 1.0, 0.048);
+    add(1.42, 0.5, 0.024, 0.14, 1.0, 0.048);
     // 2. Horizontal mid-wainscot bolted blast rail + upper cornice lintel band
-    appendBoxMesh(positions, indices, 0, 0.34, 0.022, 2.94, 0.055, 0.044);
-    appendBoxMesh(positions, indices, 0, 0.86, 0.020, 2.94, 0.048, 0.040);
-    // 3. Raised forged steel rivets along the wainscot rail and vertical seam straps
+    add(0, 0.34, 0.022, 2.94, 0.055, 0.044);
+    add(0, 0.86, 0.020, 2.94, 0.048, 0.040);
+    // 3. Raised forged steel rivets along the wainscot rail and vertical seam straps (too small to show a bevel)
     for (let i = 0; i < 6; i += 1) {
       const rx = -1.2 + i * 0.48;
-      appendBoxMesh(positions, indices, rx, 0.34, 0.050, 0.038, 0.038, 0.024);
-      appendBoxMesh(positions, indices, rx, 0.86, 0.046, 0.034, 0.034, 0.022);
+      add(rx, 0.34, 0.050, 0.038, 0.038, 0.024, 0);
+      add(rx, 0.86, 0.046, 0.034, 0.034, 0.022, 0);
     }
     for (let j = 0; j < 4; j += 1) {
       const ry = 0.14 + j * 0.24;
-      appendBoxMesh(positions, indices, -1.42, ry, 0.054, 0.036, 0.036, 0.024);
-      appendBoxMesh(positions, indices, 1.42, ry, 0.054, 0.036, 0.036, 0.024);
+      add(-1.42, ry, 0.054, 0.036, 0.036, 0.024, 0);
+      add(1.42, ry, 0.054, 0.036, 0.036, 0.024, 0);
     }
-    const base = geometry.define({ positions, indices });
-    cachedWallRivetSpec = geometry.define({ positions, indices, normals: geometry.computeNormals(base) });
+    spec = bakeBevelledBoxes(boxes, { width: 0.014 });
+    wallSeamSpecs.set(height, spec);
   }
-  return cachedWallRivetSpec;
+  return spec;
 }
 
 const RIVETED_WALL_STEEL = material.metal({
@@ -412,9 +388,11 @@ export function buildRivetedWallPlatesInstances(
   name: string,
   transforms: readonly AuraTransformSpec[]
 ): AuraNodeBuilder<AuraSceneNode> {
-  return instances.custom(rivetedWallSeamSpec(), {
+  // Every panel of a floor has that floor's wall height, given as its Y scale; the bevels must not stretch with it.
+  const height = (transforms[0]?.scale as readonly [number, number, number])[1];
+  return instances.custom(rivetedWallSeamSpec(height), {
     name,
-    transforms: [...transforms],
+    transforms: transforms.map(({ position, rotation }) => ({ position, rotation })),
     material: RIVETED_WALL_STEEL,
     castShadow: false,
     receiveShadow: true

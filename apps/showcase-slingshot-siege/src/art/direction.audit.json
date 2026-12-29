@@ -914,6 +914,10 @@
         "practical": false
       },
       {
+        "node": "siege ground debris",
+        "practical": false
+      },
+      {
         "name": "saddle leather pouch",
         "node": "sling-pouch",
         "practical": false

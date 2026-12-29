@@ -33,7 +33,8 @@ import {
   type PoolSlot
 } from "./game/layout";
 import { CHAPTERS, isLevelUnlocked, levelById, LEVELS, type LevelSpec } from "./game/levels";
-import { SiegeSim, linearSpeed2, onLand, type VisualUpdate } from "./game/sim";
+import { SiegeSim, groundTopAt, linearSpeed2, onLand, type VisualUpdate } from "./game/sim";
+import type { SiegeMaterialId } from "./game/materials";
 import { DECOR_COLLIDERS, FLAG_MAST } from "./game/decorLayout";
 import {
   PULL_MAX, SLING_REST, createAutopilot, launchVelocity, pouchAt, solveDraw, type AimSolution
@@ -48,6 +49,8 @@ import { BlockInstancePool, PropInstancePool } from "./game/blockInstances";
 import { islandSurface, warmIslandViews } from "./art/surfaces";
 import { coastalSeaSpec, elasticBandMaterial } from "./game/shaders";
 import { sanitizeRenderParams } from "./game/urlGuard";
+import { SettlingDebris } from "../../showcase-port-shared/settlingDebris";
+import { GROUND_DEBRIS_LIMIT, GROUND_DEBRIS_NODE_ID, GroundHitWatch, blastDebris, breakDebris, groundDebrisLimit } from "./game/groundDebris";
 import { AMMO_TRAIL_COLOR, FlipbookBurstController, SIEGE_VFX, abilityPreset, breakPreset, registerSiegeVfx } from "./game/vfx";
 import {
   SiegeImpactChunkPool,
@@ -194,6 +197,7 @@ const routeListeners = { signal: routeLifetime.signal };
 app.onRenderTermination?.((event) => {
   if (event.state !== "disposed") return;
   routeLifetime.abort();
+  groundDebris.dispose();
   window.clearInterval(loadingCreep);
 });
 document.addEventListener("visibilitychange", syncDocumentVisibility, routeListeners);
@@ -428,6 +432,24 @@ const flipbooks = new FlipbookBurstController(
   REDUCED
 );
 const impactChunks = new SiegeImpactChunkPool((id) => node(id), REDUCED);
+const groundDebris = new SettlingDebris({
+  capacity: GROUND_DEBRIS_LIMIT.full,
+  limit: () => groundDebrisLimit(params.get("tier") === "low" || app.quality?.tier === "low", app.backend === "webgpu" && !IS_TOUCH),
+  resolve: () => node(GROUND_DEBRIS_NODE_ID),
+  groundAt: groundTopAt,
+  lostBelow: SEA_LEVEL - 0.1,
+  reducedMotion: () => REDUCED,
+  seed: SEED
+});
+const groundHits = new GroundHitWatch();
+/** Read-only watcher over the live shots: one that slams into the turf or the beach throws clods. */
+function watchGroundHits(): void {
+  for (const shot of sim.projectileList()) {
+    if (shot.dead) continue;
+    const clods = groundHits.check(shot.body.id, shot.body.position, shot.body.velocity, AMMO[shot.ammo].radius);
+    if (clods) groundDebris.burst(clods);
+  }
+}
 const impactRig = createImpactRig({ reducedMotion: REDUCED });
 let lastImpactState = impactRig.step(0);
 let collapseSlowMoT = 0;
@@ -1414,6 +1436,9 @@ function clearRuntimeVfx(): void {
   stopShotTrail();
   lastHeights.clear();
   impactChunks.clear();
+  groundHits.clear();
+  groundDebris.clear();
+  groundDebris.gravity = -(level.gravity?.[1] ?? -9.81);
   collapseSlowMoT = 0;
   try { app.effects?.clear(); } catch { /* presentation only */ }
 }
@@ -1597,6 +1622,7 @@ function consumeEvents(): void {
         pulseNeighbours(ev.at);
         avbdDestructible.applyImpact(ev.at, ev.material === "stone" || ev.material === "obsidian" ? 1350 : 920, 3.1);
         burst(breakPreset(ev.material), ev.at);
+        groundDebris.burst(breakDebris(ev.material as SiegeMaterialId, ev.at, impactDirectionFor(ev.at)));
         flipbooks.spawnPlume(ev.at, ev.material === "stone" || ev.material === "obsidian" ? 1.4 : 1.15);
         impactChunks.spawnDirectional(
           ev.material === "stone" || ev.material === "obsidian" ? "stone" : "wood",
@@ -1663,7 +1689,11 @@ function consumeEvents(): void {
       }
       case "ability": {
         burst(abilityPreset(ev.ammo), ev.at);
-        if (ev.ammo === "ember") avbdDestructible.applyImpact(ev.at, 1950, 4.5);
+        if (ev.ammo === "ember") {
+          avbdDestructible.applyImpact(ev.at, 1950, 4.5);
+          const crater = blastDebris(ev.at);
+          if (crater) groundDebris.burst(crater);
+        }
         flipbooks.spawnBlast(ev.at, ev.ammo === "ember" ? 2.1 : 1.35);
         triggerImpactShockwave(ev.at, (id) => node(id));
         const sp = projectWorld(ev.at);
@@ -1677,6 +1707,7 @@ function consumeEvents(): void {
         flipbooks.spawnBlast(ev.at, 1.5);
         triggerImpactShockwave(ev.at, (id) => node(id));
         impactChunks.spawnDirectional("wood", ev.at, impactDirectionFor(ev.at), 9);
+        groundDebris.burst({ ...breakDebris("wood", ev.at, impactDirectionFor(ev.at)), count: 24 });
         trauma = Math.min(1.6, trauma + 0.45);
         audio.cue("windmill-snap");
         hud.toast("WINDMILL SMASHED +150");
@@ -1985,6 +2016,8 @@ gameApp.onFrame(({ dt }) => {
         trauma = Math.min(1.4, trauma + 0.08 * cap);
       }
       impactChunks.step(visualSimDt);
+      watchGroundHits();
+      groundDebris.step(visualSimDt);
       stepImpactShockwaves(dt, (id) => node(id));
       stepCoastalSeagullFlock(REDUCED ? dt * 0.25 : dt, (id) => node(id));
       node("siege-shore-foam")?.setUniform?.("foamClock", elapsed);

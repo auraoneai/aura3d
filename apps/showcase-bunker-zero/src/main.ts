@@ -11,6 +11,7 @@ import "../../showcase-port-shared/hud-tokens.css";
 import "../../showcase-port-shared/quickbar.css";
 import { labAppOptions, readLabFlags, labCameraOptions } from "../../showcase-port-shared/lab-flags";
 import { createLoadingProgress } from "../../showcase-port-shared/loading-progress";
+import { SettlingDebris, settlingDebrisNode } from "../../showcase-port-shared/settlingDebris";
 import { waitForBunkerStartup, type BunkerStartupState } from "./startup";
 import {
   camera, decals, defineAuraAssets, effects, environments, game, gameFeel, lights, material,
@@ -96,6 +97,8 @@ import {
 import { BZ_MOON, buildLightRig, createLightRigDriver, hatchCentre, type QualityTierName, type RigLightHandle } from "./art/lightRig";
 import { BZ_FLOOR_TEXTURES, bunkerTexture, compensatedBase } from "./art/textures";
 import { createFloorSurfaceLoader, nextSlotOf, placeholderId, withoutMaps } from "./art/floorLoad";
+import { cornerGuards } from "./art/cornerGuards";
+import { BZ_DEBRIS, BZ_DEBRIS_CAPACITY, bunkerDebrisGround, bunkerDebrisLimit } from "./art/debris";
 import { damageArcDeg, deathFade, deathRoll, descentSeconds, doorOffset, reloadDip, viewmodelSway } from "./art/motion";
 import { BZ_VFX_EVENTS, atmosphereEmitters, registerBunkerVfx, type BunkerVfxKind } from "./art/vfx";
 import {
@@ -789,7 +792,7 @@ function buildScene() {
     }
     if (bulkheadInst.length || drainInst.length || ceilInst.length) {
       nodes.push(
-        buildMergedCorridorSteelNode(`f${slot} corridor-steel`, bulkheadInst, drainInst, ceilInst)
+        buildMergedCorridorSteelNode(`f${slot} corridor-steel`, bulkheadInst, drainInst, ceilInst, cornerGuards(rows, wallH))
           .runtime(staticNode(slot, "corridor-steel"))
       );
     }
@@ -949,6 +952,10 @@ function buildScene() {
       size: 0.16, position: [0, -50, 0], normal: [0, 1, 0]
     }).runtime(game.runtimeNode(bulletHoleId(i), { tags: ["decal"] })) as unknown as AuraNodeBuilder<AuraSceneNode>);
   }
+  nodes.push(
+    settlingDebrisNode("bunker impact debris", BZ_DEBRIS_CAPACITY, material.pbr({ color: "#ffffff", roughness: 0.92, metalness: 0 }), false)
+      .runtime(game.runtimeNode("impact-debris", { tags: ["vfx"] })) as unknown as AuraNodeBuilder<AuraSceneNode>
+  );
   nodes.push(...buildImpactMarkNodes((id, opts) => game.runtimeNode(id, opts)));
   nodes.push(...buildBunkerBlastShockwaveNodes((id, opts) => game.runtimeNode(id, opts)));
   nodes.push(buildKillDissolveEchoNode((id, opts) => game.runtimeNode(id, opts)));
@@ -1053,6 +1060,8 @@ function syncPropPoolEntry(slot: number, kind: PropPoolKind, cx: number, cz: num
   writePropInstanceMatrix(ensurePropMatrices(bucket), e.index, e.wx, e.wz, alive);
   bucket.dirty = true;
 }
+/** Whether the prop is still drawn: true on the one frame where the sim has just destroyed it. */
+const propShown = (slot: number, kind: PropPoolKind, cx: number, cz: number): boolean => PROP_POOLS[kind][slot]!.byCell.get(`${cx}:${cz}`)?.shown === true;
 function flushPropPools(slot: number) {
   if (!appReady) return;
   for (const kind of ["barrel", "crate"] as const) {
@@ -1471,6 +1480,28 @@ function applyFloorLook(slot: number, transitionSeconds = 0) {
 const holeSpawnedAt: number[] = Array.from({ length: BZ_BULLET_HOLES }, () => -1e9);
 const impactMarks = new BunkerImpactMarkPool((id) => opt(id) ?? undefined);
 const blastShockwaves = new BunkerBlastShockwavePool((id) => opt(id) ?? undefined);
+/** Chips, splinters and shards that land and lie on the floor for a few seconds. Presentation only: the sim never reads them. */
+const COARSE_POINTER = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+const cellAt = (x: number, z: number): string => {
+  const st = sim.state, cx = Math.floor((x - st.ox) / CELL), cz = Math.floor(z / CELL);
+  return cx < 0 || cz < 0 || cx >= st.w || cz >= st.h ? "#" : st.grid[cz * st.w + cx] ?? "#";
+};
+const debris = new SettlingDebris({
+  capacity: BZ_DEBRIS_CAPACITY,
+  limit: () => bunkerDebrisLimit(qualityTier(), app.backend === "webgpu" && !COARSE_POINTER),
+  resolve: () => opt("impact-debris"),
+  groundAt: (x, z) => bunkerDebrisGround(cellAt(x, z)),
+  blocked: (x, z) => isSolid(cellAt(x, z)),
+  reducedMotion: () => reducedMotion(),
+  seed: 0xb2e1
+});
+app.onRenderTermination?.((event) => { if (event.state === "disposed") debris.dispose(); });
+/** A rocket stops inside the wall it hits: its rubble starts at the wall's face instead. */
+function blastDebris(x: number, z: number) {
+  const st = sim.state, wall = isSolid(cellAt(x + st.ox, z)) ? bulletHolePose(st.grid, st.w, st.h, x, z) : null;
+  if (wall) debris.burst({ ...BZ_DEBRIS.blast, at: [wall.position[0] + wall.normal[0] * 0.1 + st.ox, 0.9, wall.position[2] + wall.normal[2] * 0.1], direction: [wall.normal[0], 0.5, wall.normal[2]] });
+  else debris.burst({ ...BZ_DEBRIS.blast, at: [x + st.ox, 0.25, z] });
+}
 function placeFloorDecals(slot: number) {
   const poses = floorDecals(floorDefOf(slot));
   const { floor } = decalsForTier(qualityTier());
@@ -1490,6 +1521,7 @@ function placeFloorDecals(slot: number) {
   for (let i = 0; i < BZ_BULLET_HOLES; i++) { holeSpawnedAt[i] = -1e9; opt(bulletHoleId(i))?.setVisible(false); }
   impactMarks.clear();
   blastShockwaves.clear();
+  debris.clear();
 }
 /** BZ-10: a player shot that hit a wall leaves a hole on that face for 20 s (ring of 12, 6 on Low). */
 function addBulletHole(x: number, z: number) {
@@ -1504,6 +1536,8 @@ function addBulletHole(x: number, z: number) {
   holeSpawnedAt[i] = nowSec;
   node.setPosition(pose.position[0], pose.position[1], pose.position[2]).setRotation(pose.rotation[0], pose.rotation[1], pose.rotation[2]).setVisible(true);
   impactMarks.stampWall(pose.position, pose.normal, pose.rotation, nowSec);
+  const [nx, , nz] = pose.normal;
+  debris.burst({ ...BZ_DEBRIS.wallChips, at: [pose.position[0] + nx * 0.05, pose.position[1], pose.position[2] + nz * 0.05], direction: [nx, 0.5, nz] });
 }
 function expireBulletHoles(nowSeconds: number) {
   for (let i = 0; i < BZ_BULLET_HOLES; i++) {
@@ -2403,6 +2437,9 @@ function syncScenePose(inp: SimInput, renderAlpha = 1) {
   // ---- batched props (barrels & crates share per-floor instance pools; exploded barrels hide via dirty matrix update)
   for (const pr of sim.state.props) {
     if (pr.kind === "column") continue;
+    if (!pr.alive && propShown(slot, pr.kind, pr.cx, pr.cz)) {
+      debris.burst({ ...BZ_DEBRIS[pr.kind], at: [cellX(slot, pr.cx), 0.45, cellCenter(pr.cz)] });
+    }
     syncPropPoolEntry(slot, pr.kind, pr.cx, pr.cz, pr.alive);
     placeBlob(`f${slot}-prop-${pr.cx}-${pr.cz}`, cellX(slot, pr.cx), cellCenter(pr.cz), pr.alive);
   }
@@ -2468,6 +2505,7 @@ function syncScenePose(inp: SimInput, renderAlpha = 1) {
   // ---- BZ-03: blasts and impacts are one burst each + procedural flipbook ricochet spark cards
   for (const e of sim.state.explosions) if (e.t < 0.22 && firstSight(e)) {
     fireVfx("rocket-or-barrel-blast", [e.x + ox, 1.0, e.z]);
+    blastDebris(e.x, e.z);
     impactMarks.stampFloorBlast(e.x + ox, e.z, performance.now() / 1000);
     blastShockwaves.trigger(e.x + ox, 0.14, e.z);
   }
@@ -2639,6 +2677,7 @@ app.onFrame(({ dt }) => {
   tickCaPulse(now);
   expireBulletHoles(now / 1000);
   blastShockwaves.tick(realStepDt);
+  debris.step(realStepDt);
 });
 
 // ---------------------------------------------------------------------------
@@ -2725,7 +2764,13 @@ function eventVfx(event: "door-slide" | "push-wall" | "pickup") {
   };
   if (event === "pickup") { fireVfx("pickup", [p.x + ox, 0.9, p.z]); return; }
   const cell = event === "door-slide" ? near(st.doors, (d) => d.target !== d.open || d.open < 1) : near(st.pushWalls, (w) => w.state === "sliding");
-  if (cell) fireVfx(event, [cellCenter(cell.cx) + ox, event === "door-slide" ? 0.2 : 1.2, cellCenter(cell.cz)]);
+  if (!cell) return;
+  fireVfx(event, [cellCenter(cell.cx) + ox, event === "door-slide" ? 0.2 : 1.2, cellCenter(cell.cz)]);
+  if (event === "push-wall") {
+    // The rubble falls on the player's side of the block, where its face scraped along the frame.
+    const dx = p.x - cellCenter(cell.cx), dz = p.z - cellCenter(cell.cz), k = (CELL / 2 + 0.15) / (Math.max(Math.abs(dx), Math.abs(dz)) || 1);
+    debris.burst({ ...BZ_DEBRIS.pushWall, at: [cellCenter(cell.cx) + dx * k + ox, 1.9, cellCenter(cell.cz) + dz * k], direction: [dx, 0.4, dz] });
+  }
 }
 function positional(id: CueId, at: [number, number, number] | null) {
   if (!at || !mg.sound?.playPositional) { cue(id); return; }

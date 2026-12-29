@@ -127,6 +127,8 @@ import {
   buildWildflowerMeadowNode
 } from "./coastalVisuals";
 import { labCameraOptions, readLabFlags } from "../../../showcase-port-shared/lab-flags";
+import { settlingDebrisNode } from "../../../showcase-port-shared/settlingDebris";
+import { GROUND_DEBRIS_LIMIT, GROUND_DEBRIS_NODE_ID } from "./groundDebris";
 
 // ----------------------------------------------------------------- pools --
 
@@ -732,7 +734,8 @@ export function buildStage(chapter: ChapterDef, options: StageOptions): StageNod
     ...idolCoastalPinesNodes(pineTransforms),
     buildCoastalSeagullFlockNode(options.reducedMotion),
     ...buildImpactShockwaveNodes(),
-    ...buildImpactChunkNodes()
+    ...buildImpactChunkNodes(),
+    settlingDebrisNode("siege ground debris", GROUND_DEBRIS_LIMIT.full, material.pbr({ color: "#ffffff", roughness: 0.9, metalness: 0 }), true).runtime({ id: GROUND_DEBRIS_NODE_ID, tags: ["vfx-chunk"] })
   );
 
   // ------------------------------------------------------------- slingshot --
