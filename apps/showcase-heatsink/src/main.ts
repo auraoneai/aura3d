@@ -84,11 +84,13 @@ import {
   type GhostTrace,
   type RaceState,
   type SimEvent,
-  type SimInput
+  type SimInput,
+  KMH_PER_MS
 } from "./sim";
 import { loadRecord, saveRecord } from "./records";
 import { HoverWake, WAKE_IDS, WAKE_SLOTS, type WakeDrone } from "./wake";
 import { pageGroundFxTier } from "../../../examples/shared/ground-fx";
+import { MotionComfort } from "../../../examples/shared/motion-comfort";
 import { TrackView, sectorNameAt, type TrackPose } from "./track";
 import { createWorkerRendererWorker } from "@aura3d/engine/worker";
 
@@ -444,6 +446,10 @@ async function boot(): Promise<void> {
   }
 
   // ------------------------------------------------------------------------------------------ heat haze (HS-11)
+  /** Softens what rushes past the camera (flash safety, WCAG 2.3.1); always on. */
+  const comfort = new MotionComfort(auraApp);
+  auraApp.onRenderTermination?.((event) => { if (event.state === "disposed") comfort.dispose(); });
+  const comfortTravel: [number, number, number] = [0, 0, 0];
   const haze = new HeatHazeController(auraApp, CIRCUIT_LOOKS[selectedCircuit].haze, !qaHazeOff, labHazeNormal);
   const hotRivals: [number, number, number][] = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
   let hotRivalCount = 0;
@@ -773,7 +779,7 @@ async function boot(): Promise<void> {
     // Player drone + instanced plumes, rotors, and contact shadows
     const playerHandle = droneHandles[race.drone];
     track.place(0.4, shown.player[1]!, shown.player[2]!, pose);
-    const blink = p.respawn <= 0 && race.time - p.lastHitTime < 0.6 && Math.floor(race.time * 20) % 2 === 0;
+    const blink = p.respawn <= 0 && race.time - p.lastHitTime < 0.6 && Math.floor(race.time * 5) % 2 === 0;
     boostPitch = stepBoostPitch(boostPitch, isBoosting, frameSeconds, reduced);
     const bobY = pose.y + droneBob(now / 1000, reduced);
     const pPitch = shown.player[4]! + boostPitch;
@@ -824,7 +830,7 @@ async function boot(): Promise<void> {
     hotRivalCount = 0;
     const wakeOn = race.phase === "racing";
     wakeDrones.fill(null);
-    if (wakeOn && p.respawn <= 0) setWake(0, 0, shown.player[0]! + 0.4, shown.player[1]!, shown.player[2]!, p.speedKmh / 3.6, isBoosting);
+    if (wakeOn && p.respawn <= 0) setWake(0, 0, shown.player[0]! + 0.4, shown.player[1]!, shown.player[2]!, p.speedKmh / KMH_PER_MS, isBoosting);
     let wakeSlot = 1;
     for (const id of DRONE_ORDER) {
       if (id === race.drone) continue;
@@ -835,7 +841,7 @@ async function boot(): Promise<void> {
       const r = race.rivals[rivalIndex]!;
       const base = rivalIndex * 3;
       const d = shown.rivals[base]! - shown.player[0]!;
-      if (wakeOn && r.respawn <= 0) setWake(wakeAt, rivalIndex + 1, shown.rivals[base]! + 0.4, shown.rivals[base + 1]!, shown.rivals[base + 2]!, r.speedKmh / 3.6, false);
+      if (wakeOn && r.respawn <= 0) setWake(wakeAt, rivalIndex + 1, shown.rivals[base]! + 0.4, shown.rivals[base + 1]!, shown.rivals[base + 2]!, r.speedKmh / KMH_PER_MS, false);
       track.place(d + 0.4, shown.rivals[base + 1]!, shown.rivals[base + 2]!, pose2);
       const lens = chase.pose.position;
       const nearLens = Math.hypot(pose2.x - lens[0], pose2.y - lens[1], pose2.z - lens[2]) < NEAR_LENS_METRES;
@@ -1187,6 +1193,9 @@ async function boot(): Promise<void> {
       heatShudder
     });
     auraApp.camera?.setPose({ position: [...cam.position], target: [...cam.target], up: [...cam.up], roll: cam.roll, fov: cam.fov }, chase.cut ? { cut: true } : undefined);
+    // The camera stands nearly still and the track runs towards +z, as if the camera flew along -z
+    comfortTravel[2] = race.phase === "racing" ? -p.speedKmh / KMH_PER_MS : 0;
+    comfort.update(frameSeconds, aspect, p.respawn <= 0 ? { x: dronePos[0], y: dronePos[1], z: dronePos[2], halfWidth: 1.7, halfHeight: 0.9, halfDepth: 1.9 } : null, comfortTravel);
     // Aura3D 6.4.2 `shadows.vsm` — snap track VSM clipmap origin to chase camera
     snapThermalVsm(cam.position);
 

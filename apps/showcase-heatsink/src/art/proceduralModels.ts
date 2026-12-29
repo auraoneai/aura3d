@@ -2457,7 +2457,7 @@ export function buildTrackWallSpec(): AuraCustomGeometrySpec {
     for (const rz of [-4.8, -1.6, 1.6, 4.8]) {
       parts.push(
         tintRawMesh(transformMesh(bevelBoxMesh(0.92, 1.24, 0.34, 0.03), { pos: [0, -0.02, rz] }), "#252e40"),
-        tintRawMesh(transformMesh(bevelBoxMesh(0.56, 0.22, 0.42, 0.02), { pos: [0, 0.52, rz] }), "#b86232")
+        tintRawMesh(transformMesh(bevelBoxMesh(0.56, 0.22, 0.42, 0.02), { pos: [0, 0.52, rz] }), "#4a3a34")
       );
     }
     return mergeColoredMeshesToSpec(parts);
@@ -2482,7 +2482,7 @@ export function buildHeatsinkFinSpec(): AuraCustomGeometrySpec {
     ];
     for (let i = 0; i < 6; i += 1) {
       const fz = -0.85 + i * 0.34;
-      parts.push(tintRawMesh(transformMesh(bevelBoxMesh(0.58, 2.36, 0.085, 0.02), { pos: [0, 0.02, fz] }), "#c46834"));
+      parts.push(tintRawMesh(transformMesh(bevelBoxMesh(0.58, 2.36, 0.085, 0.02), { pos: [0, 0.02, fz] }), "#4e3c36"));
     }
     return mergeColoredMeshesToSpec(parts);
   });

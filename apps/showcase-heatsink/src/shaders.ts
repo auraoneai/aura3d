@@ -20,6 +20,14 @@ import { WGSL_CLIP, WGSL_ENVIRONMENT_FOG, WGSL_INSTANCE_INPUTS, WGSL_MATH, wgslS
 export const CHEVRON_HEAT_GAIN = 0.25;
 /** Core heat (0..1) where the chevron response starts and where it reaches its full gain. */
 export const CHEVRON_HEAT_RANGE: readonly [number, number] = [0.5, 0.9];
+/**
+ * Flash safety (WCAG 2.3.1): the lit strips, dashes, vents and slag stand every 12 to 13.5 m, so at race speed each one near
+ * the camera was a flash 4 to 9 times a second. Between `NEAR_GLOW[1]` and `NEAR_GLOW[0]` metres they fade to one steady dim colour.
+ */
+export const NEAR_GLOW: readonly [number, number] = [14, 46];
+/** Slag near the camera: this much of the hot colour, evenly, and this share of the bright veins. */
+export const MOLTEN_NEAR = { even: 0.12, veins: 0.03 } as const;
+const nearGlow = (camera: string): string => `(1.0 - smoothstep(${NEAR_GLOW[0].toFixed(1)}, ${NEAR_GLOW[1].toFixed(1)}, length(${camera} - vTdWorld)))`;
 /** Molten flow speed (pattern units per second) and its reduced-motion share. */
 export const MOLTEN_FLOW = 0.8;
 export const REDUCED_MOTION_FLOW_SHARE = 0.3;
@@ -69,6 +77,7 @@ void main() {
   float metalSheen = pow(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 3.0) * (1.0 - molten) * 0.24;
   vec3 color = mix(u_crust + vec3(0.10, 0.09, 0.11) * metalSheen, u_hot * u_glow * pulse, molten);
   color += u_hot * (rimSeam * 0.42 * u_glow * 0.25 + 0.08 * max(0.0, N.y));
+  color = mix(color, u_crust + mix(u_hot, vec3(dot(u_hot, vec3(0.2126, 0.7152, 0.0722))), 0.35) * ${MOLTEN_NEAR.even.toFixed(2)}, ${(1 - MOLTEN_NEAR.veins).toFixed(2)} * ${nearGlow("cameraPosition")});
   a3dWriteSsrMaterial(N, vTdWorld, mix(0.62, 0.18, molten));
   outColor = vec4(color, 1.0);
 }`;
@@ -84,7 +93,8 @@ void main() {
   float gain = 1.0 + ${CHEVRON_HEAT_GAIN.toFixed(2)} * response;
   float scan = 0.92 + 0.08 * sin(vTdLocal.z * 0.6 - mod(u_time, ${MOLTEN_TIME_WRAP.toFixed(1)}) * 3.0 * u_motion);
   a3dWriteSsrMaterial(normalize(vTdNormal), vTdWorld, 0.28);
-  outColor = vec4(u_color * u_intensity * gain * scan, 1.0);
+  float near = ${nearGlow("cameraPosition")};
+  outColor = vec4(mix(u_color * u_intensity * gain * scan, u_nearColor * u_intensity, near), 1.0);
 }`;
 
 /*
@@ -138,6 +148,7 @@ fn tdFbm(p0: vec2<f32>) -> f32 {
   let metalSheen = a3dPow(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 3.0) * (1.0 - molten) * 0.24;
   var color = mix(aura.u_crust + vec3<f32>(0.10, 0.09, 0.11) * metalSheen, aura.u_hot * aura.u_glow * pulse, vec3<f32>(molten));
   color = color + aura.u_hot * (rimSeam * 0.42 * aura.u_glow * 0.25 + 0.08 * max(0.0, N.y));
+  color = mix(color, aura.u_crust + mix(aura.u_hot, vec3<f32>(dot(aura.u_hot, vec3<f32>(0.2126, 0.7152, 0.0722))), vec3<f32>(0.35)) * ${MOLTEN_NEAR.even.toFixed(2)}, vec3<f32>(${(1 - MOLTEN_NEAR.veins).toFixed(2)} * ${nearGlow("aura.u_cameraPosition")}));
   a3dWriteSsrMaterial(N, vTdWorld, mix(0.62, 0.18, molten));
   return vec4<f32>(a3dApplyEnvironmentFog(color, vTdWorld, fragCoord.xy), 1.0);
 }`);
@@ -148,7 +159,7 @@ const CHEVRON_FRAGMENT_WGSL = wgslStage([WGSL_MATH, WGSL_ENVIRONMENT_FOG, "#incl
   let gain = 1.0 + ${CHEVRON_HEAT_GAIN.toFixed(2)} * response;
   let scan = 0.92 + 0.08 * sin(vTdLocal.z * 0.6 - a3dModF(aura.u_time, ${MOLTEN_TIME_WRAP.toFixed(1)}) * 3.0 * aura.u_motion);
   a3dWriteSsrMaterial(normalize(vTdNormal), vTdWorld, 0.28);
-  return vec4<f32>(a3dApplyEnvironmentFog(aura.u_color * aura.u_intensity * gain * scan, vTdWorld, fragCoord.xy), 1.0);
+  return vec4<f32>(a3dApplyEnvironmentFog(mix(aura.u_color * aura.u_intensity * gain * scan, aura.u_nearColor * aura.u_intensity, vec3<f32>(${nearGlow("aura.u_cameraPosition")})), vTdWorld, fragCoord.xy), 1.0);
 }`);
 
 /** Linear RGB of a "#rrggbb" colour. */
@@ -191,13 +202,27 @@ export function moltenMaterial(options: { readonly hot: string; readonly crust: 
 /** The chevron heat uniform (written every frame the quantised core heat changes). */
 export const CHEVRON_HEAT_UNIFORM = "u_heat";
 
-/** Wall chevron material: emissive colour times intensity, brightened by `u_heat`; the scan stops on reduced motion. */
-export function chevronHeatMaterial(color: string, intensity: number, reducedMotion = false): AuraMaterialSpec {
+/**
+ * What a row of lit strips in two colours fades to near the camera: the hue between them at relative luminance `luma`, a
+ * third greyer, because changes of a saturated red count as flashes at a much lower brightness.
+ */
+export const nearColour = (a: string, b: string, luma: number): [number, number, number] => {
+  const p = linearRgb(a), q = linearRgb(b), grey = (0.2126 * (p[0] + q[0]) + 0.7152 * (p[1] + q[1]) + 0.0722 * (p[2] + q[2])) / 2;
+  const channel = (i: 0 | 1 | 2): number => (((p[i] + q[i]) / 2) * 0.65 + grey * 0.35) * (luma / Math.max(grey, 1e-4));
+  return [channel(0), channel(1), channel(2)];
+};
+
+/**
+ * Lit strip material (wall chevrons, vents, lane dashes): emissive colour times intensity, brightened by `u_heat`, fading to
+ * `near` close to the camera; the scan stops on reduced motion.
+ */
+export function chevronHeatMaterial(color: string, intensity: number, reducedMotion = false, near = nearColour(color, color, 0.03)): AuraMaterialSpec {
   return material.custom({
     glsl: { vertex: INSTANCED_VERTEX_GLSL, fragment: CHEVRON_FRAGMENT_GLSL },
     wgsl: { vertex: INSTANCED_VERTEX_WGSL, fragment: CHEVRON_FRAGMENT_WGSL },
     uniforms: {
       u_color: { type: "vec3", value: linearRgb(color) },
+      u_nearColor: { type: "vec3", value: near },
       u_intensity: { type: "f32", value: intensity },
       [CHEVRON_HEAT_UNIFORM]: { type: "f32", value: 0 },
       u_motion: { type: "f32", value: reducedMotion ? 0 : 1 }

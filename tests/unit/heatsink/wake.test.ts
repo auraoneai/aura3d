@@ -10,7 +10,7 @@ import { injectPortableBindings } from "../../../packages/rendering/src/WebGPUDe
 import { CIRCUITS } from "../../../apps/showcase-heatsink/src/data";
 import { CIRCUIT_LOOKS } from "../../../apps/showcase-heatsink/src/look";
 import { TrackView } from "../../../apps/showcase-heatsink/src/track";
-import { HoverWake, WAKE_BUDGETS, WAKE_IDS, wakeCrest, wakeHalfWidth, wakeMaterial, wakePower, type WakeDrone } from "../../../apps/showcase-heatsink/src/wake";
+import { HoverWake, WAKE_BUDGETS, WAKE_IDS, wakeCrest, wakeEnds, wakeHalfWidth, wakeMaterial, wakePower, type WakeDrone } from "../../../apps/showcase-heatsink/src/wake";
 
 const has = (tool: string): boolean => spawnSync(tool, ["--version"]).status === 0;
 const drone = (s: number, extra: Partial<WakeDrone> = {}): WakeDrone => ({ owner: 0, s, x: 0, height: 1.55, speed: 70, boosting: false, ...extra });
@@ -29,10 +29,14 @@ function stage(tier: "full" | "mobile" | "minimal" | "off" = "full") {
 const strongest = (wake: HoverWake): number => { let most = 0; for (const v of wake.mesh.normals) most = Math.max(most, Math.abs(v)); return most; };
 
 describe("Thermal Drift hover wake", () => {
-  it("stands tallest a few metres behind the drone, widens, and needs speed and a low flight", () => {
-    expect(wakeCrest(4)).toBeGreaterThan(0.8);
-    expect(wakeCrest(20)).toBeLessThan(0.15);
-    expect(wakeHalfWidth(30)).toBeGreaterThan(wakeHalfWidth(3));
+  it("is a low, narrow film that fades at both ends, and needs speed and a low flight", () => {
+    for (let q = 0; q <= 21; q += 0.5) {
+      expect(wakeCrest(q)).toBeLessThan(0.15);
+      expect(wakeHalfWidth(q)).toBeLessThan(1.3);
+    }
+    expect(wakeEnds(0)).toBe(0);
+    expect(wakeEnds(5)).toBe(1);
+    expect(wakeEnds(21)).toBe(0);
     expect(wakePower(0, 1.5)).toBe(0);
     expect(wakePower(60, 1.5)).toBe(1);
     expect(wakePower(60, 8)).toBeLessThan(0.3);
@@ -46,6 +50,19 @@ describe("Thermal Drift hover wake", () => {
     expect(strongest(wake)).toBeGreaterThan(0.5);
     expect(wake.dropCount).toBeGreaterThan(5);
     expect(wake.dropCount).toBeLessThanOrEqual(WAKE_BUDGETS.full.spray);
+  });
+
+  it("is gone well before the chase camera, 8.2 m behind the player's drone", () => {
+    const { wake, run } = stage();
+    run(300, (f) => [drone(f * 1.2)]);
+    const { positions, normals } = wake.mesh;
+    let near = 0, seen = 0;
+    for (let v = 0; v < 16 * 8; v++) {
+      const strength = Math.hypot(normals[v * 3]!, normals[v * 3 + 1]!, normals[v * 3 + 2]!);
+      if (positions[v * 3 + 2]! > 3.5) near = Math.max(near, strength); else seen = Math.max(seen, strength);
+    }
+    expect(near).toBeLessThan(1e-6);
+    expect(seen).toBeGreaterThan(0.5);
   });
 
   it("does not stretch a wake across a respawn", () => {

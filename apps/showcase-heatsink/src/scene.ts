@@ -54,6 +54,7 @@ import { CIRCUIT_LOOKS, rimPosition, sunPosition, type CircuitLook } from "./loo
 import {
   backlitRainMaterial,
   chevronHeatMaterial,
+  nearColour,
   contactShadowMaterial,
   moltenMaterial,
   plasmaSparkMaterial,
@@ -283,7 +284,7 @@ export const THRUSTER_PLUME = { lateral: 0.44, y: -0.04, back: 1.32, radius: 0.1
 export const ROTOR_DISC = { lateral: 1.07, foreAft: 0.88, y: 0.17, size: 0.5 } as const;
 
 /** HS-15 slag gutter: a molten strip on the deck along the foot of each wall (inside the drone's lateral limit + body). */
-export const GUTTER = { lateral: 10.25, y: 0.02, size: [0.9, 0.06, 12.4] as [number, number, number] } as const;
+export const GUTTER = { lateral: 10.25, y: 0.02, size: [0.9, 0.06, WALL_SPACING - 0.1] as [number, number, number] } as const;
 /** HS-15 lava pool under the lava curtain (metres; drawn as the last gutter instance, scaled). */
 export const LAVA_POOL = { y: 0.05, size: [10, 0.3, 7] as [number, number, number] } as const;
 /** Per-axis scale of the gutter box that draws the lava pool. */
@@ -542,7 +543,7 @@ export function buildThermalDriftScene(options: SceneOptions) {
   activeThermalVsmController = activeThermalVsm.createController();
   s.add(activeThermalVsm);
 
-  // Aura3D 6.4.2 `material.hexTile`, `material.wearLayer`, `material.lavaCrust` — crisp dark carbon service shoulders,
+  // Aura3D 6.4.2 `material.hexTile`, `material.wearLayer` — crisp dark carbon service shoulders,
   // scuffed apex heat-wear curbing plates, and superheated thermal-vent edge strips (preserving clean asphalt & drone palette)
   const carbonApronMat = material.hexTile(
     material.pbr({ color: "#1d222b", roughness: 0.44, metalness: 0.34 }),
@@ -570,12 +571,9 @@ export function buildThermalDriftScene(options: SceneOptions) {
       baseMetallic: 0.28
     }
   );
-  const thermalCrustMat = material.lavaCrust({
-    flowSpeed: reducedMotion ? 0.18 : 0.62,
-    crustRatio: 0.48,
-    temperatureK: 1680,
-    scale: 3.4
-  });
+  // Near the camera both strip colours become the same steady glow, and dashes sink to about the wet deck's own brightness.
+  const stripNear = nearColour(look.accents.primary, look.accents.secondary, 0.04);
+  const dashNear = nearColour(look.accents.primary, look.accents.secondary, 0.03);
 
   // Abyssal foundry plain far below the elevated causeway.
   s.add(
@@ -592,11 +590,11 @@ export function buildThermalDriftScene(options: SceneOptions) {
       .runtime(game.runtimeNode(IDS.deckEven)),
     instances.box({ name: IDS.deckOdd, size: [22.4, 0.36, ROAD_TILE_LENGTH], material: roadMaterial(look, look.road.colorAlt), transforms: along(INSTANCE_COUNTS.deckOdd, 0, -0.186, ROAD_TILE_SPACING * 2), ...unshadowed })
       .runtime(game.runtimeNode(IDS.deckOdd)),
-    instances.box({ name: IDS.spineA, size: [0.42, 0.05, ROAD_TILE_SPACING * 0.58], material: spineMaterial(look.accents.secondary), transforms: along(INSTANCE_COUNTS.spineA, 0, 0.03, ROAD_TILE_SPACING * 3), ...unshadowed })
+    instances.box({ name: IDS.spineA, size: [0.42, 0.05, ROAD_TILE_SPACING * 0.58], material: chevronHeatMaterial(look.accents.secondary, 1.65, true, dashNear), transforms: along(INSTANCE_COUNTS.spineA, 0, 0.03, ROAD_TILE_SPACING * 3), ...unshadowed })
       .runtime(game.runtimeNode(IDS.spineA)),
-    instances.box({ name: IDS.spineB, size: [0.42, 0.05, ROAD_TILE_SPACING * 0.58], material: spineMaterial(look.accents.primary), transforms: along(INSTANCE_COUNTS.spineB, 0, 0.03, ROAD_TILE_SPACING), ...unshadowed })
+    instances.box({ name: IDS.spineB, size: [0.42, 0.05, ROAD_TILE_SPACING * 0.58], material: chevronHeatMaterial(look.accents.primary, 1.65, true, dashNear), transforms: along(INSTANCE_COUNTS.spineB, 0, 0.03, ROAD_TILE_SPACING), ...unshadowed })
       .runtime(game.runtimeNode(IDS.spineB)),
-    instances.box({ name: IDS.lanes, size: [0.18, 0.04, ROAD_TILE_SPACING * 0.45], material: emissive(look.accents.lanes, 0.45), transforms: along(INSTANCE_COUNTS.lanes, 5.2, 0.025, ROAD_TILE_SPACING / 2), ...unshadowed })
+    instances.box({ name: IDS.lanes, size: [0.18, 0.04, ROAD_TILE_SPACING * 0.45], material: chevronHeatMaterial(look.accents.lanes, 0.45, true, nearColour(look.accents.lanes, look.accents.lanes, 0.1)), transforms: along(INSTANCE_COUNTS.lanes, 5.2, 0.025, ROAD_TILE_SPACING / 2), ...unshadowed })
       .runtime(game.runtimeNode(IDS.lanes)),
     instances.custom(buildTrackWallSpec(), { name: IDS.walls, material: MAT_INSTANCED_WALL_ARMOR, transforms: along(INSTANCE_COUNTS.walls, 11.3, 0.55, WALL_SPACING / 2), ...unshadowed })
       .runtime(game.runtimeNode(IDS.walls)),
@@ -604,9 +602,9 @@ export function buildThermalDriftScene(options: SceneOptions) {
       .runtime(game.runtimeNode(IDS.fins)),
     instances.box({ name: IDS.vents, size: THERMAL_VENT.size, material: chevronHeatMaterial(look.accents.primary, 2.2, reducedMotion), transforms: along(INSTANCE_COUNTS.vents, THERMAL_VENT.lateral, THERMAL_VENT.y, WALL_SPACING / 2), ...unshadowed })
       .runtime(game.runtimeNode(IDS.vents)),
-    instances.box({ name: IDS.chevA, size: [0.22, 0.36, 9.6], material: chevronHeatMaterial(look.accents.primary, CHEVRON_INTENSITY, reducedMotion), transforms: along(INSTANCE_COUNTS.chevA, 10.72, 0.72, WALL_SPACING), ...unshadowed })
+    instances.box({ name: IDS.chevA, size: [0.22, 0.36, WALL_SPACING - 0.1], material: chevronHeatMaterial(look.accents.primary, CHEVRON_INTENSITY, reducedMotion, stripNear), transforms: along(INSTANCE_COUNTS.chevA, 10.72, 0.72, WALL_SPACING), ...unshadowed })
       .runtime(game.runtimeNode(IDS.chevA)),
-    instances.box({ name: IDS.chevB, size: [0.22, 0.36, 9.6], material: chevronHeatMaterial(look.accents.secondary, CHEVRON_INTENSITY, reducedMotion), transforms: along(INSTANCE_COUNTS.chevB, -10.72, 0.72, WALL_SPACING), ...unshadowed })
+    instances.box({ name: IDS.chevB, size: [0.22, 0.36, WALL_SPACING - 0.1], material: chevronHeatMaterial(look.accents.secondary, CHEVRON_INTENSITY, reducedMotion, stripNear), transforms: along(INSTANCE_COUNTS.chevB, -10.72, 0.72, WALL_SPACING), ...unshadowed })
       .runtime(game.runtimeNode(IDS.chevB)),
     instances.box({ name: IDS.gutters, size: GUTTER.size, material: moltenMaterial({ ...look.molten, reducedMotion }), transforms: along(INSTANCE_COUNTS.gutters, GUTTER.lateral, GUTTER.y, WALL_SPACING / 2), ...unshadowed })
       .runtime(game.runtimeNode(IDS.gutters)),
@@ -614,7 +612,7 @@ export function buildThermalDriftScene(options: SceneOptions) {
       .runtime(game.runtimeNode(IDS.carbonApron)),
     instances.box({ name: IDS.apexWearCurbs, size: [0.68, 0.08, ROAD_TILE_SPACING * 0.78], material: apexWearCurbMat, transforms: along(INSTANCE_COUNTS.apexWearCurbs, 8.65, 0.02, ROAD_TILE_SPACING / 2), ...unshadowed })
       .runtime(game.runtimeNode(IDS.apexWearCurbs)),
-    instances.box({ name: IDS.thermalCrustStrips, size: [0.46, 0.075, 5.2], material: thermalCrustMat, transforms: along(INSTANCE_COUNTS.thermalCrustStrips, 9.55, 0.04, WALL_SPACING / 2), ...unshadowed })
+    instances.box({ name: IDS.thermalCrustStrips, size: [0.46, 0.075, WALL_SPACING - 0.1], material: moltenMaterial({ ...look.molten, reducedMotion }), transforms: along(INSTANCE_COUNTS.thermalCrustStrips, 9.55, 0.04, WALL_SPACING / 2), ...unshadowed })
       .runtime(game.runtimeNode(IDS.thermalCrustStrips)),
     instances.box({ name: IDS.shadows, size: [CONTACT_SHADOW.size, 0.01, CONTACT_SHADOW.size], material: contactShadowMaterial(CONTACT_SHADOW.opacity, CONTACT_SHADOW.size / 2), transforms: along(INSTANCE_COUNTS.shadows, 0, -60, 4), ...unshadowed })
       .runtime(game.runtimeNode(IDS.shadows)),

@@ -1,10 +1,10 @@
 /**
- * Hover downwash: every drone parts what lies on the deck. On the wet circuits that is standing water (two spray walls that
- * fall into foam lines around a blown-dry middle), on Dustfall it is loose sand (two ploughed ridges).
+ * Hover downwash: every drone parts what lies on the deck. On the wet circuits that is a thin film of water (two low
+ * see-through ripples with fine spray along them), on Dustfall loose sand (two low ridges).
  *
- * Presentation only and not a solver: each wake is an extruded ribbon over the drone's own recent lateral path, and the
- * drops are ballistic. The shape stands still behind its drone instead of scrolling with the road, and the texture on it is
- * soft and stretched along the travel direction, so the wake adds no flashing at 300 km/h.
+ * Presentation only and not a solver: each wake is a ribbon over the drone's own recent lateral path, and the drops are
+ * ballistic. Shape and texture stay behind the drone instead of scrolling with the road, and everything fades out before it
+ * comes near the camera, so the wake adds no flashing and never covers the view.
  */
 import { geometry, instances, game, material, type AuraMaterialSpec, type AuraNodeBuilder, type AuraRuntimeNodeHandle, type AuraSceneNode } from "@aura3d/engine";
 import { seededRandom } from "@aura3d/engine/procedural";
@@ -24,20 +24,25 @@ export const WAKE_BUDGETS: Readonly<Record<GroundFxTier, { readonly wakes: numbe
   minimal: { wakes: 1, spray: 0 },
   off: { wakes: 0, spray: 0 }
 };
-/** Distances (m) behind the drone where the ribbon has a cross-section: dense where the spray walls stand. */
-const ROWS = [0, 0.5, 1, 1.6, 2.3, 3.1, 4, 5, 6.2, 7.6, 9.2, 11, 13, 15.5, 18.5, 22, 26, 30.5, 35.5, 41] as const;
+/** Distances (m) behind the drone where the ribbon has a cross-section: dense where the ripples are highest. */
+const ROWS = [0, 0.4, 0.9, 1.5, 2.2, 3, 3.9, 5, 6.3, 7.8, 9.5, 11.5, 13.7, 16, 18.5, 21] as const;
 /** Cross-section: side, position (0 middle, 1 crest, 2 outer foot). */
 const COLUMNS = [[-1, 2], [-1, 1], [-1, 0.5], [-1, 0], [1, 0], [1, 0.5], [1, 1], [1, 2]] as const;
 const VERTICES = WAKE_SLOTS * ROWS.length * COLUMNS.length;
 const PATH_STEP = 1.5, PATH = 40, LIFT = 0.07, JUMP = 24;
 const smooth = (a: number, b: number, v: number): number => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
+const TAIL = ROWS[ROWS.length - 1]!;
 /** Half width (m) between the crests `q` metres behind the drone. */
-export const wakeHalfWidth = (q: number): number => 1.05 + 1.5 * (1 - Math.exp(-q / 6)) + 0.03 * q;
-/** Crest height (m) at full speed: a spray wall between 1 and 13 m, then a low swell. */
-export const wakeCrest = (q: number): number => (0.08 + 0.95 * smooth(0.2, 3.4, q) * (1 - smooth(4.5, 14, q))) * (1 - smooth(22, 41, q));
-/** 0 while parked, 1 from 45 m/s; fades as the drone climbs away from the deck. */
-export const wakePower = (speed: number, height: number): number => smooth(6, 45, speed) * (1 - 0.8 * smooth(2.6, 7, height));
+export const wakeHalfWidth = (q: number): number => 0.7 + 0.5 * (1 - Math.exp(-q / 5));
+/** Crest height (m) at full speed: ankle-high ripples that flatten out. */
+export const wakeCrest = (q: number): number => 0.13 * smooth(0, 2.4, q) * (1 - 0.75 * smooth(4, 12, q)) * (1 - smooth(12, TAIL, q));
+/** Fade at the drone and at the tail. */
+export const wakeEnds = (q: number): number => smooth(0.2, 2.2, q) * (1 - smooth(9, TAIL, q));
+/** 1 at the player's drone and ahead of it, 0 well before the chase camera (8.2 m behind the drone; +z in the view frame). */
+export const clearOfCamera = (z: number): number => 1 - smooth(1.2, 3.4, z);
+/** 0 while parked, 1 from 34 m/s; fades as the drone climbs away from the deck. */
+export const wakePower = (speed: number, height: number): number => smooth(4, 34, speed) * (1 - 0.8 * smooth(2.6, 7, height));
 
 const NOISE_GLSL = `float wkHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float wkNoise(vec2 p) {
@@ -64,15 +69,15 @@ out vec4 outColor;
 ${NOISE_GLSL}
 void main() {
   float across = abs(vWkData.x);
-  float streak = wkNoise(vec2(vWkData.x * 7.0 + 40.0, vWkData.y * 0.14)) * 0.6 + wkNoise(vec2(vWkData.x * 17.0 + 90.0, vWkData.y * 0.3)) * 0.4;
-  float edge = across + (streak - 0.5) * 0.5;
-  float crest = smoothstep(0.3, 0.95, edge) * (1.0 - smoothstep(1.15, 1.95, edge));
+  float streak = wkNoise(vec2(vWkData.x * 7.0 + 40.0, vWkData.y * 0.5)) * 0.6 + wkNoise(vec2(vWkData.x * 17.0 + 90.0, vWkData.y * 1.1)) * 0.4;
+  float edge = across + (streak - 0.5) * 0.22;
+  float crest = smoothstep(0.55, 0.95, edge) * (1.0 - smoothstep(1.05, 1.6, edge));
   float middle = 1.0 - smoothstep(0.35, 0.75, edge);
   vec3 N = normalize(vWkNormal);
   float light = 0.42 + 0.58 * max(dot(N, u_sun), 0.0);
   vec3 thrown = u_tint * light * (0.86 + 0.28 * streak);
   float eye = length(cameraPosition - vWkWorld);
-  float alpha = max(crest * u_body, middle * u_clear) * smoothstep(0.0, 0.5, vWkData.z) * smoothstep(2.0, 5.0, eye) * (1.0 - smoothstep(110.0, 190.0, eye));
+  float alpha = max(crest * u_body, middle * u_clear) * min(vWkData.z, 1.0) * smoothstep(4.5, 7.5, eye) * (1.0 - smoothstep(110.0, 190.0, eye));
   if (alpha < 0.01) discard;
   outColor = vec4(mix(u_bed, thrown, crest / max(crest + middle, 0.001)), alpha);
 }`;
@@ -103,31 +108,31 @@ fn wkNoise(p: vec2<f32>) -> f32 {
 }
 @fragment fn fs_main(@location(0) vWkWorld: vec3<f32>, @location(1) vWkNormal: vec3<f32>, @location(2) vWkData: vec3<f32>) -> @location(0) vec4<f32> {
   let across = abs(vWkData.x);
-  let streak = wkNoise(vec2<f32>(vWkData.x * 7.0 + 40.0, vWkData.y * 0.14)) * 0.6 + wkNoise(vec2<f32>(vWkData.x * 17.0 + 90.0, vWkData.y * 0.3)) * 0.4;
-  let edge = across + (streak - 0.5) * 0.5;
-  let crest = smoothstep(0.3, 0.95, edge) * (1.0 - smoothstep(1.15, 1.95, edge));
+  let streak = wkNoise(vec2<f32>(vWkData.x * 7.0 + 40.0, vWkData.y * 0.5)) * 0.6 + wkNoise(vec2<f32>(vWkData.x * 17.0 + 90.0, vWkData.y * 1.1)) * 0.4;
+  let edge = across + (streak - 0.5) * 0.22;
+  let crest = smoothstep(0.55, 0.95, edge) * (1.0 - smoothstep(1.05, 1.6, edge));
   let middle = 1.0 - smoothstep(0.35, 0.75, edge);
   let N = normalize(vWkNormal);
   let light = 0.42 + 0.58 * max(dot(N, aura.u_sun), 0.0);
   let thrown = aura.u_tint * light * (0.86 + 0.28 * streak);
   let eye = length(aura.u_cameraPosition - vWkWorld);
-  let alpha = max(crest * aura.u_body, middle * aura.u_clear) * smoothstep(0.0, 0.5, vWkData.z) * smoothstep(2.0, 5.0, eye) * (1.0 - smoothstep(110.0, 190.0, eye));
+  let alpha = max(crest * aura.u_body, middle * aura.u_clear) * min(vWkData.z, 1.0) * smoothstep(4.5, 7.5, eye) * (1.0 - smoothstep(110.0, 190.0, eye));
   if (alpha < 0.01) { discard; }
   return vec4<f32>(mix(aura.u_bed, thrown, vec3<f32>(crest / max(crest + middle, 0.001))), alpha);
 }`);
 
-/** Water on the rain-wet and the dewy circuit, sand on Dustfall. */
+/** Water over the wet road's own colour on the rain-wet and the dewy circuit, sand on Dustfall. */
 export function wakeMaterial(look: CircuitLook): AuraMaterialSpec {
   const sand = look.weather === "dust", sun = sunPosition(look.key.elevationDeg, look.key.azimuthDeg), l = Math.hypot(sun[0], sun[1], sun[2]) || 1;
   return material.custom({
     glsl: { vertex: WAKE_VERTEX_GLSL, fragment: WAKE_FRAGMENT_GLSL },
     wgsl: { vertex: WAKE_VERTEX_WGSL, fragment: WAKE_FRAGMENT_WGSL },
     uniforms: {
-      u_tint: { type: "vec3", value: linearRgb(sand ? "#c98f5c" : "#bcd3e6") },
-      u_bed: { type: "vec3", value: linearRgb(sand ? "#2c2422" : "#12151b") },
+      u_tint: { type: "vec3", value: linearRgb(sand ? "#a87a50" : "#7f95a8") },
+      u_bed: { type: "vec3", value: linearRgb(sand ? "#2c2422" : look.road.color) },
       u_sun: { type: "vec3", value: [sun[0] / l, sun[1] / l, sun[2] / l] },
-      u_body: { type: "f32", value: sand ? 0.95 : 0.74 },
-      u_clear: { type: "f32", value: sand ? 0.5 : 0.6 }
+      u_body: { type: "f32", value: sand ? 0.6 : 0.42 },
+      u_clear: { type: "f32", value: sand ? 0.3 : 0.28 }
     },
     side: "double",
     transparent: true,
@@ -150,7 +155,7 @@ export function wakeNodes(look: CircuitLook): AuraNodeBuilder<AuraSceneNode>[] {
     geometry.custom(geometry.dynamic(wakeArrays()), { name: WAKE_IDS.sheet, material: wakeMaterial(look), ...flat }).runtime(game.runtimeNode(WAKE_IDS.sheet)),
     instances.custom(lumpGeometry(43), {
       name: WAKE_IDS.spray,
-      material: material.pbr({ color: sand ? "#b98252" : "#c4d6e4", roughness: sand ? 0.95 : 0.3, metalness: 0, clearcoat: 0, sheen: 0 }),
+      material: material.pbr({ color: sand ? "#a87a50" : "#9fb2c2", roughness: sand ? 0.95 : 0.3, metalness: 0, clearcoat: 0, sheen: 0 }),
       transforms: Array.from({ length: WAKE_BUDGETS.full.spray }, () => ({ position: [0, -60, 0] as [number, number, number], scale: 0.0001 })),
       ...flat
     }).runtime(game.runtimeNode(WAKE_IDS.spray))
@@ -210,7 +215,7 @@ export class HoverWake {
     if (this.sprayOn) { this.sprayOn = false; this.spray?.setVisible(false); }
   }
 
-  /** `drones[i]` null leaves slot i empty. Slot 0 is the player. `seconds` only moves the slow swell of the spray walls. */
+  /** `drones[i]` null leaves slot i empty. Slot 0 is the player. `seconds` only moves the slow swell and flow of the water. */
   update(track: TrackView, drones: readonly (WakeDrone | null)[], dt: number, seconds: number, reducedMotion: boolean): void {
     const budget = WAKE_BUDGETS[this.tier];
     if (budget.wakes === 0) return;
@@ -246,7 +251,7 @@ export class HoverWake {
   }
 
   private write(track: TrackView, i: number, d: WakeDrone, power: number, seconds: number, tall: number): void {
-    const { positions, normals, uvs } = this.mesh, w = COLUMNS.length, pose = this.pose, shift = Math.floor(d.s / 512) * 512;
+    const { positions, normals, uvs } = this.mesh, w = COLUMNS.length, pose = this.pose, flow = (seconds % 600) * 1.2 - i * 37;
     this.drawn |= 1 << i;
     let x = d.x, alive = true;
     for (let r = 0; r < ROWS.length; r++) {
@@ -256,17 +261,17 @@ export class HoverWake {
       // the drawn deck is made of level 12 m tiles: stay on top of the one under this row
       track.place(Math.floor(s / 12) * 12 + 6 - track.progress, x, 0, this.tile);
       const y = Math.max(pose.y, this.tile.y) + LIFT, c = Math.cos(pose.heading), n = Math.sin(pose.heading);
-      const half = wakeHalfWidth(q), wall = wakeCrest(q) * power * tall, strength = alive ? power * smooth(0, 1, q) * (1 - smooth(26, 41, q)) : 0;
+      const half = wakeHalfWidth(q), wall = wakeCrest(q) * power * tall, strength = alive ? power * wakeEnds(q) * clearOfCamera(pose.z) : 0;
       for (let v = 0; v < w; v++) {
         const [side, place] = COLUMNS[v]!, o = ((i * ROWS.length + r) * w + v) * 3;
         const swell = 1 + 0.16 * Math.sin(q * 1.15 - seconds * 2.1 + side * 1.3 + i * 2.2);
         const offset = side * half * (place <= 1 ? place : 1.12 + 0.35 * wall), rise = place === 1 ? wall * swell : place === 0.5 ? wall * 0.12 : 0;
         // inner faces look back at the middle, outer faces away from it
-        const tilt = place === 0 ? 0 : (place < 1 ? -side : side) * Math.min(1.4, wall * 1.6), l = strength / Math.hypot(1, tilt);
+        const tilt = place === 0 ? 0 : (place < 1 ? -side : side) * Math.min(1.1, wall * 6), l = strength / Math.hypot(1, tilt);
         positions[o] = pose.x + c * offset; positions[o + 1] = y + rise; positions[o + 2] = pose.z + n * offset;
         normals[o] = c * tilt * l; normals[o + 1] = l; normals[o + 2] = n * tilt * l;
         const u = (o / 3) * 2;
-        uvs[u] = side * place; uvs[u + 1] = s - shift;
+        uvs[u] = side * place; uvs[u + 1] = q - flow;
       }
     }
   }
@@ -279,15 +284,15 @@ export class HoverWake {
 
   private throwDrops(i: number, d: WakeDrone, power: number, dt: number, capacity: number): void {
     const random = this.random, D = this.drops;
-    this.owed[i] = Math.min(6, this.owed[i]! + dt * power * (i === 0 ? 95 : 26));
+    this.owed[i] = Math.min(6, this.owed[i]! + dt * power * (i === 0 ? 120 : 34));
     while (this.owed[i]! >= 1) {
       this.owed[i] = this.owed[i]! - 1;
-      const o = this.next * DROP, side = random() < 0.5 ? -1 : 1, q = 0.8 + 3 * random();
+      const o = this.next * DROP, side = random() < 0.5 ? -1 : 1, q = 0.6 + 2.2 * random();
       this.next = (this.next + 1) % capacity;
       if (D[o + 6]! === 0) this.dropCount++;
-      D[o] = d.s - q; D[o + 1] = d.x + side * wakeHalfWidth(q); D[o + 2] = 0.35 + 0.4 * random();
-      D[o + 3] = d.speed * (0.84 + 0.13 * random()); D[o + 4] = side * (1 + 2.6 * random()); D[o + 5] = 1.8 + 2.8 * random();
-      D[o + 6] = 0.05 + 0.08 * random();
+      D[o] = d.s - q; D[o + 1] = d.x + side * wakeHalfWidth(q); D[o + 2] = 0.06 + 0.06 * random();
+      D[o + 3] = d.speed * (0.94 + 0.05 * random()); D[o + 4] = side * (0.6 + 1.6 * random()); D[o + 5] = 0.9 + 1.5 * random();
+      D[o + 6] = 0.018 + 0.026 * random();
     }
   }
 
@@ -301,7 +306,7 @@ export class HoverWake {
         D[o] = D[o]! + D[o + 3]! * dt; D[o + 1] = D[o + 1]! + D[o + 4]! * dt; D[o + 2] = D[o + 2]! + D[o + 5]! * dt;
         if (D[o + 2]! < 0.05) { D[o + 6] = size = 0; this.dropCount--; }
       }
-      if (size > 0) track.place(D[o]! - track.progress, D[o + 1]!, D[o + 2]!, pose);
+      if (size > 0) { track.place(D[o]! - track.progress, D[o + 1]!, D[o + 2]!, pose); size *= clearOfCamera(pose.z); }
       const c = Math.cos(pose.heading) * size, n = Math.sin(pose.heading) * size;
       M[m] = c; M[m + 1] = 0; M[m + 2] = n; M[m + 3] = 0; M[m + 4] = 0; M[m + 5] = size; M[m + 6] = 0; M[m + 7] = 0;
       M[m + 8] = -n * 2; M[m + 9] = 0; M[m + 10] = c * 2; M[m + 11] = 0;
