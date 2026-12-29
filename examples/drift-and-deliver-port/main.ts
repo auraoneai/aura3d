@@ -45,6 +45,9 @@ import { snapChase, stepChase, type ChaseState } from "./chase";
 import { beamGeometry, beamSpec } from "./headlights";
 import { createAutopilot } from "./autopilot";
 import { installSpeedStreaks, type SpeedStreaks } from "./speedStreaks";
+import { createRoadSpray, type RoadSpray } from "../../apps/showcase-teleoperator/src/roadSpray";
+import { detectSplashTier } from "../shared/liquid-splash";
+import { puddleAt } from "./wet";
 import { courierSightTargets, createOccluderFader, takeFadeLayers, type OccluderFader } from "./occluderFade";
 import { CONFIG, NO_KEYS, createCar, stateVector, stepCar, teleport, type Footprint, type Keys, type Solid } from "./sim";
 import {
@@ -258,6 +261,12 @@ function buildScene() {
   Object.assign(camState, snapChase({ x: car.x, z: car.z, y: 0, heading: car.heading, speed: 0, boosting: false, shake: 0 }));
   const s = look.builder;
   if (look.shift) for (const n of shiftSceneNodes(skid, { reducedFlash: config.reducedFlash })) s.add(n);
+  // The shift look's streets are wet: tyres trail mist and throw the painted puddles up. Slot 0 is the courier.
+  if (look.shift && !config.manual) {
+    const calm = config.quality === "low" || document.body.classList.contains("reduced-motion");
+    roadSpray = createRoadSpray({ id: "courier-spray", tier: detectSplashTier(calm), vehicles: 1 + traffic.length, inPuddle: puddleAt, mist: SPRAY_MIST.day, drag: 0.3, rearm: 0.45 });
+    s.addMany([...roadSpray.nodes]);
+  }
   deferredWalkerBatches = [];
   deferredTextBatch = [];
   if (config.models && config.idol) {
@@ -367,6 +376,28 @@ let posedEye: [number, number, number] = [0, 0, 0];
 let posedLook: [number, number, number] = [0, 0, 1];
 let posedFov = 62;
 let speedStreaks: SpeedStreaks | null = null;
+let roadSpray: RoadSpray | null = null;
+/** Linear colour of the tyre mist by day and at blue hour, and the step between them that is shown. */
+const SPRAY_MIST = { day: [0.4, 0.42, 0.46], night: [0.12, 0.14, 0.2] } as const;
+let mistShown = 0;
+/** Traffic further from the courier than this throws nothing, metres. */
+const SPRAY_RANGE = 70;
+function placeSpray(dt: number, shown: Presented, live: boolean): void {
+  if (!app || !roadSpray) return;
+  if (live) {
+    const c = shown.car;
+    roadSpray.vehicle(0, dt, c.x, c.z, Math.sin(c.heading), Math.cos(c.heading), c.speed, 2 * FOOTPRINT.halfW, 2 * FOOTPRINT.halfD);
+    for (let i = 0; i < traffic.length; i++) {
+      const x = shown.traffic[3 * i]!, z = shown.traffic[3 * i + 1]!, yaw = shown.traffic[3 * i + 2]!;
+      roadSpray.vehicle(1 + i, dt, x, z, Math.sin(yaw), Math.cos(yaw), traffic[i]!.v, 2, 4.4, Math.max(0, 1 - Math.hypot(x - c.x, z - c.z) / SPRAY_RANGE));
+    }
+  }
+  roadSpray.frame(app.nodes, dt);
+  const dusk = Math.round(10 * Math.max(0, Math.min(1, (shiftRuntime?.row().windows ?? 0) - 0.45))) / 10;
+  if (dusk === mistShown) return;
+  mistShown = dusk;
+  app.nodes.get("courier-spray-mist")?.setUniform?.("puffTint", SPRAY_MIST.day.map((v, i) => v + (SPRAY_MIST.night[i]! - v) * dusk));
+}
 let wheelSpin = 0;
 
 function simulateStep(input: Keys): void {
@@ -721,6 +752,7 @@ function render(dt: number, alpha = 1): void {
       shiftRuntime.menu(game.phase === "splash" || game.phase === "results");
       shiftRuntime.frame(dt, shift, { x: shown.car.x, z: shown.car.z, heading: shown.car.heading, speed: shown.car.speed, drifting: car.drifting && live, boosting: car.boosting && live, braking: keys.s }, beamAmount(lampsOn));
     }
+    placeSpray(dt, shown, live);
     const aspect = canvas.clientWidth > 0 && canvas.clientHeight > 0 ? canvas.clientWidth / canvas.clientHeight : 16 / 9;
     speedStreaks?.update({ eye: posedEye, look: posedLook, fovDeg: posedFov, aspect, car: { x: shown.car.x, z: shown.car.z, heading: shown.car.heading, speed: game.phase === "playing" || game.phase === "paused" ? shown.car.speed : 0 } });
     // Engine clock follows frame time: the Idol walkers' walk / idle clips run on the engine's pose mixer, which advances by
@@ -1001,6 +1033,7 @@ function restart(): void {
   bank = 0;
   loop.resetAccumulator();
   shiftRuntime?.reset();
+  roadSpray?.clear();
   presenter.reset();
   placeDropoff();
   $("results").classList.add("hidden");
@@ -1214,6 +1247,7 @@ async function boot(): Promise<void> {
     handles.clear();
     shiftRuntime = null;
     speedStreaks = null;
+    roadSpray = null;
     hooks.uninstall();
     silence();
   });

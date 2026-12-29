@@ -49,6 +49,21 @@ export function puddles(seed = 0x7e7): readonly { x: number; z: number; rx: numb
   return out;
 }
 
+const TILE_PUDDLES = puddles();
+
+/**
+ * True where a point of the street (world metres) lies in a painted puddle. The tile repeats every 60 m with its corner at
+ * world -30; puddles that the painter clips at the tile border are clipped here as well.
+ */
+export function puddleAt(x: number, z: number): boolean {
+  const tx = x + 30 - TILE_M * Math.floor((x + 30) / TILE_M), tz = z + 30 - TILE_M * Math.floor((z + 30) / TILE_M);
+  for (const p of TILE_PUDDLES) {
+    const dx = tx - p.x, dz = tz - p.z, c = Math.cos(p.rot), s = Math.sin(p.rot);
+    if (((dx * c + dz * s) / p.rx) ** 2 + ((dz * c - dx * s) / p.rz) ** 2 < 1) return true;
+  }
+  return false;
+}
+
 function asphaltBands(g: WetCtx, m: (v: number) => number): void {
   for (const c of [0, TILE_M]) {
     g.fillRect(0, m(c - ASPHALT_HALF), m(TILE_M), m(2 * ASPHALT_HALF));
