@@ -449,7 +449,8 @@ function cameraObstaclesFor(d: DecorSpec): readonly CameraObstacle[] {
   switch (d.kind) {
     // Idol wow pass (GPU QA): radii/heights follow the Idol set pieces, which are chunkier than the old procedural ones.
     case "tree":
-      return [{ x: d.x, z: d.z, baseY: d.y, radius: 0.55 * s, height: 3.0 * s }];
+      // The pipOakTree trunk as measured for DECOR_BODIES: 0.55 m behind the canopy centre. A thinner one let the lens inside it.
+      return [{ x: d.x + Math.sin(yaw) * 0.55 * s, z: d.z + Math.cos(yaw) * 0.55 * s, baseY: d.y, radius: 1.2 * s, height: 4.99 * s }];
     case "conifer":
       return [{ x: d.x, z: d.z, baseY: d.y, radius: 0.45 * s, height: 3.2 * s }];
     case "rock":
