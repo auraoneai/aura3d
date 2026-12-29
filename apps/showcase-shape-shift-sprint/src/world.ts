@@ -164,6 +164,8 @@ export interface WorldRuntime {
   update(sim: ShapeShiftSim, aspect: number, view?: WorldView): void;
   warm(on: boolean): void;
   warmSingleLandmarks(): void;
+  /** Matrices of the flying wall blocks as last drawn, or null before the first upload. */
+  readonly blocks: ArrayLike<number> | null;
   readonly nodeCount: number;
   readonly uploadedVertices: number;
 }
@@ -1434,6 +1436,7 @@ export function buildWorld(options: WorldOptions): World {
         update,
         warm,
         warmSingleLandmarks,
+        get blocks() { return breaks.drawn; },
         get nodeCount() { return handles.size; },
         get uploadedVertices() { return batches.reduce((sum, b) => sum + b.uploadedVertices, 0); }
       };
