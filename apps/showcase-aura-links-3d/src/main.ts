@@ -112,7 +112,7 @@ import { COURSE_LOOKS, contactShadowIntensity, courseFill, flagFlutterAmplitude,
 import { buildCourseRig, courseLutPreset, renderSunElevationDeg } from "./game/lookRig";
 import { landingVfxFor, registerLinksVfx, type LinksVfxId } from "./game/vfx";
 import { BunkerSand, ballDish, ballFurrow, clubScoop, landingCrater, sandBudget, sandStyle, writeSand, type SandMark } from "./game/bunkerSand";
-import { createSplashRuntime, detectSplashTier, type SplashRuntime } from "../../showcase-cross-hop/src/game/liquidSplash";
+import { createSplashRuntime, detectSplashTier, type SplashRuntime } from "../../../examples/shared/liquid-splash";
 import { IMPACT_FOV_KICK_DEG, cupCamPose, flyoverAllowed, flyoverShots, holeOverview, tracerCamPose, wantsCupCam, wantsTracerCam } from "./game/broadcast";
 import { warmGreen } from "./game/greenWarm";
 import { applyBroadcastLens } from "./game/broadcastLens";

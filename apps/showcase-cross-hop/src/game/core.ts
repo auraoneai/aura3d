@@ -35,7 +35,7 @@ import {
 import { critterPartAngles, critterPartPose, type CritterMotionState } from "./critterRig";
 import { createCrossHopLiving, type CrossHopLivingRuntime } from "./livingCrossHop";
 import { createCrossHopV64Enhancements, type CrossHopV64Runtime } from "./crossHopV64";
-import { createSplashRuntime, detectSplashTier, type SplashRuntime } from "./liquidSplash";
+import { createSplashRuntime, detectSplashTier, type SplashRuntime } from "../../../../examples/shared/liquid-splash";
 
 let activeCrossHopLiving: CrossHopLivingRuntime | null = null;
 let activeCrossHopV64: CrossHopV64Runtime | null = null;
@@ -775,7 +775,7 @@ export function buildScene(): unknown {
   return lookMode === "original" ? buildOriginalScene() : buildDioramaScene();
 }
 
-/** The river's thrown water, rings and foam (liquidSplash.ts); one set of buffers, rebuilt only with the scene. */
+/** The river's thrown water, rings and foam (examples/shared/liquid-splash.ts); one set of buffers, rebuilt only with the scene. */
 function buildRiverSplashNodes(): never[] {
   riverSplash = createSplashRuntime({ id: "river-throw", tier: detectSplashTier(reducedMotion) });
   return riverSplash.nodes as never[];

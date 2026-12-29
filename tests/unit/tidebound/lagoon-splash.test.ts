@@ -4,7 +4,7 @@ import { buildScene, createArtRig } from "../../../apps/showcase-tidebound/src/g
 import { EMPTY_INPUT, WORLD, type SimState } from "../../../apps/showcase-tidebound/src/game/contract";
 import { LagoonWake, eventStrength, lagoonBudget, wetSurface } from "../../../apps/showcase-tidebound/src/game/lagoonSplash";
 import { createTideboundSim } from "../../../apps/showcase-tidebound/src/game/sim";
-import { SplashField } from "../../../apps/showcase-cross-hop/src/game/liquidSplash";
+import { SplashField } from "../../../examples/shared/liquid-splash";
 
 const STEP = 1 / 60, base = createTideboundSim(123).state();
 const run = (state: SimState, seconds = 1, tier: "full" | "minimal" = "full") => {

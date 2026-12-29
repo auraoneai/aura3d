@@ -1,9 +1,9 @@
 /**
  * What moving things do to the lagoon: thrown water where something lands, a foam wake behind the skiff and behind a
  * hooked fish, and kicked-up wash where the angler runs along the water's edge. Computed motion, not a fluid solver; see
- * liquidSplash.ts. Reads the state only.
+ * examples/shared/liquid-splash.ts. Reads the state only.
  */
-import { SPLASH_BUDGETS, WATER_STYLE, createSplashRuntime, type SplashBudget, type SplashField, type SplashRuntime, type SplashTier } from "../../../showcase-cross-hop/src/game/liquidSplash.js";
+import { SPLASH_BUDGETS, WATER_STYLE, createSplashRuntime, type SplashBudget, type SplashField, type SplashRuntime, type SplashTier } from "../../../../examples/shared/liquid-splash.js";
 import { DEFAULT_SEED, WORLD, type SimEvent, type SimState } from "./contract.js";
 
 export const LAGOON_SPLASH_ID = "lagoon-throw";

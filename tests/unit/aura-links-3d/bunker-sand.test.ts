@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { BunkerSand, SAND_LIFT, ballDish, ballFurrow, clubScoop, landingCrater, sandBudget, sandStyle, writeSand } from "../../../apps/showcase-aura-links-3d/src/game/bunkerSand";
 import { COURSES, buildHoleTerrain } from "../../../apps/showcase-aura-links-3d/src/game/courses";
-import { SplashField } from "../../../apps/showcase-cross-hop/src/game/liquidSplash";
+import { SplashField } from "../../../examples/shared/liquid-splash";
 
 const course = COURSES.stAuroras, hole = course.holes[0]!, terrain = buildHoleTerrain(course, hole), bunkers = hole.layout.bunkers;
 const [x, z] = bunkers[0]!.center;

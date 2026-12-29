@@ -5,7 +5,7 @@
  * `terrain.height`. (`physics.mpm` on the CPU cost 0.95 ms a step for 600 particles and 2.8 ms for 1,500, too few grains
  * and too much time for a bunker.)
  */
-import { SPLASH_BUDGETS, type SplashBudget, type SplashStyle, type SplashTier } from "../../../showcase-cross-hop/src/game/liquidSplash";
+import { SPLASH_BUDGETS, type SplashBudget, type SplashStyle, type SplashTier } from "../../../../examples/shared/liquid-splash";
 import type { HoleTerrain, Vec2 } from "./types";
 
 /** Height of the drawn sand above `terrain.height`, which is where the ball's underside rests. */

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { SPLASH_BUDGETS, SplashField, createSplashRuntime, splashTierFor, WATER_STYLE } from "../../../apps/showcase-cross-hop/src/game/liquidSplash";
+import { SPLASH_BUDGETS, SplashField, createSplashRuntime, splashTierFor, WATER_STYLE } from "../../../examples/shared/liquid-splash";
 import { bindApp, buildScene, deathEffect, setLookMode, sinkDepth, startRun, step, syncVisuals } from "../../../apps/showcase-cross-hop/src/game/core";
 
 const STEP = 1 / 60;

@@ -55,7 +55,7 @@ import {
   updateTropicalSeabirdFlock
 } from "./lagoonVisuals.js";
 import { createTideboundV64Enhancements, type TideboundV64Runtime } from "./tideboundV64.js";
-import { detectSplashTier, type SplashRuntime } from "../../../showcase-cross-hop/src/game/liquidSplash.js";
+import { detectSplashTier, type SplashRuntime } from "../../../../examples/shared/liquid-splash.js";
 import { LAGOON_SPLASH_ID, LagoonWake, createLagoonSplash, eventStrength, wetSurface } from "./lagoonSplash.js";
 
 let sceneTideboundV64: TideboundV64Runtime | undefined;
