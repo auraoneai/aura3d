@@ -19,16 +19,18 @@ export const CLOTH_BUDGETS: Readonly<Record<Exclude<GroundFxTier, "off">, ClothB
   minimal: { tracks: 240, smudges: 8, crumbs: 0, puffs: 0 }
 };
 
-/** Linear RGB: brushed nap, blue cue chalk on the cloth, chalk crumbs, chalk in the air. */
-const NAP: Rgb = [0.16, 0.36, 0.25];
-const CHALK: Rgb = [0.2, 0.42, 0.78];
+/** Linear RGB: brushed nap, blue cue chalk on the cloth, chalk crumbs, chalk in the air. Under the lamp anything paler turns white. */
+const NAP: Rgb = [0.09, 0.3, 0.15];
+const CHALK: Rgb = [0.09, 0.24, 0.5];
 const DUST: Rgb = [0.3, 0.42, 0.6];
 const TRACK_Y = 0.0012, SMUDGE_Y = 0.0018;
 const HALF_WIDTH = 0.021;
 /** Metres of roll per track segment, and the longest step that still counts as rolling. */
 const SEGMENT = 0.04, JUMP = 0.5;
-/** What is left of the marks at each new stroke. */
-const TRACK_KEEP = 0.8, SMUDGE_KEEP = 0.94;
+/** What is left of the marks at each new stroke: a break lays sixteen tracks at once, so they must be gone two or three shots later. */
+export const TRACK_KEEP = 0.4, SMUDGE_KEEP = 0.45;
+/** Cover of a fresh track, least and most: a hint of brushed nap, not a drawn line. */
+export const TRACK_COVER = [0.14, 0.2] as const;
 const COLUMNS = 4, PER_TRACK = COLUMNS * 2;
 const SPOKES = 18, RINGS = 3, PER_SMUDGE = 1 + SPOKES * RINGS;
 
@@ -244,7 +246,7 @@ export class ClothMarks {
     const fx = dx / moved, fz = dz / moved;
     // Straight on: join the last segment's edge. After a bounce: start a new one.
     const joined = trail.open && fx * trail.fx + fz * trail.fz > 0.8;
-    const ax = joined ? trail.fx : fx, az = joined ? trail.fz : fz, base = this.tracks!.open(), worn = 0.34 + 0.16 * this.random();
+    const ax = joined ? trail.fx : fx, az = joined ? trail.fz : fz, base = this.tracks!.open(), worn = TRACK_COVER[0] + (TRACK_COVER[1] - TRACK_COVER[0]) * this.random();
     const c: Rgb = [NAP[0] + (CHALK[0] - NAP[0]) * trail.chalk, NAP[1] + (CHALK[1] - NAP[1]) * trail.chalk, NAP[2] + (CHALK[2] - NAP[2]) * trail.chalk];
     for (let k = 0; k < COLUMNS; k++) {
       const w = ((k / (COLUMNS - 1)) * 2 - 1) * HALF_WIDTH, alpha = k === 0 || k === COLUMNS - 1 ? 0 : worn;
@@ -259,8 +261,10 @@ export class ClothMarks {
   private smudge(x: number, z: number, fx: number, fz: number, radius: number, c: Rgb, alpha: number): void {
     const { random } = this, mesh = this.smudges!, base = mesh.open();
     mesh.vertex(base, x, SMUDGE_Y, z, c, alpha);
+    const lean = random() * 6.28, lobe = random() * 6.28;
     for (let s = 0; s < SPOKES; s++) {
-      const a = (s / SPOKES) * Math.PI * 2, reach = radius * (0.65 + 0.7 * random());
+      // Two slow waves, so the outline is a lopsided blot and not a star.
+      const a = (s / SPOKES) * Math.PI * 2, reach = radius * (1 + 0.2 * Math.sin(2 * a + lean) + 0.12 * Math.sin(3 * a + lobe) + 0.08 * (random() - 0.5));
       for (let r = 0; r < RINGS; r++) {
         const d = reach * ((r + 1) / RINGS), u = Math.cos(a) * d * 1.5, v = Math.sin(a) * d;
         mesh.vertex(base + 1 + r * SPOKES + s, x + fx * u - fz * v, SMUDGE_Y, z + fz * u + fx * v, c, r === RINGS - 1 ? 0 : alpha * (r === 0 ? 0.55 + 0.45 * random() : 0.15 + 0.4 * random()));

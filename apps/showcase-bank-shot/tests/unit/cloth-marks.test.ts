@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { CLOTH_BUDGETS, CLOTH_NODE_IDS, ClothMarks, nearPuffSpec } from "../../src/clothMarks";
+import { CLOTH_BUDGETS, CLOTH_NODE_IDS, ClothMarks, SMUDGE_KEEP, TRACK_COVER, TRACK_KEEP, nearPuffSpec } from "../../src/clothMarks";
 import { createBankSession } from "../../src/gameplay/session";
 import { PLAY_HALF_X, PLAY_HALF_Z } from "../../src/gameplay/table";
 
@@ -42,7 +42,7 @@ describe("Bank Shot cloth marks", () => {
     expect(used).toBeGreaterThan(15);
     for (let s = 1; s < used; s++) for (let k = 0; k < 4; k++) expect(positions[(s * 8 + k) * 3]).toBeCloseTo(positions[((s - 1) * 8 + 4 + k) * 3]!, 5);
     expect([colors[3], colors[15]]).toEqual([0, 0]);
-    expect(colors[7]).toBeGreaterThan(0.3);
+    expect(colors[7]).toBeGreaterThanOrEqual(TRACK_COVER[0]);
     marks.update([{ number: 3, live: true, x: -0.9, z: -0.4 }], 1 / 60);
     expect(marks.tracks!.used).toBe(used);
   });
@@ -71,7 +71,7 @@ describe("Bank Shot cloth marks", () => {
     roll(marks, -0.5, 0.5);
     const before = marks.tracks!.colors[7]!;
     marks.strike(-0.65, 0, 0, 0.9);
-    expect(marks.tracks!.colors[7]).toBeCloseTo(before * 0.8, 5);
+    expect(marks.tracks!.colors[7]).toBeCloseTo(before * TRACK_KEEP, 5);
     expect(marks.smudges!.used).toBe(1);
     expect(marks.dust.count).toBeGreaterThan(4);
     expect(marks.crumbs.count).toBeGreaterThan(10);
@@ -81,6 +81,19 @@ describe("Bank Shot cloth marks", () => {
     const crumbs = app.live.get("cloth-crumbs")!, calls = crumbs.setInstanceMatrices.mock.calls.length;
     for (let i = 0; i < 10; i++) marks.update([], 1 / 60);
     expect(crumbs.setInstanceMatrices.mock.calls.length).toBe(calls);
+  });
+
+  it("stays a hint: tracks are faint, and three strokes later neither they nor an old smudge can be seen", () => {
+    const app = fakeApp(), marks = new ClothMarks(app as never);
+    marks.mount("full", false);
+    expect(TRACK_COVER[1]).toBeLessThanOrEqual(0.22);
+    expect(TRACK_COVER[1] * TRACK_KEEP ** 3).toBeLessThan(0.02);
+    marks.strike(-0.65, 0, 0, 1);
+    const fresh = marks.smudges!.colors[3]!;
+    expect(fresh).toBeGreaterThan(0.6);
+    for (let i = 0; i < 3; i++) marks.strike(0.3 * i, 0.3, 1, 1);
+    expect(marks.smudges!.colors[3]).toBeCloseTo(fresh * SMUDGE_KEEP ** 3, 5);
+    expect(marks.smudges!.colors[3]).toBeLessThan(0.08);
   });
 
   it("lets go of a replaced scene and removes its own nodes", () => {
