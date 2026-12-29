@@ -353,6 +353,7 @@ ${mirror ? MIRROR_APPLY : ""}
   c = c * (1.0 - aura.u_crContact.y * (1.0 - splatMask) * (1.0 - smoothstep(0.0, aura.u_crContact.x, vWorld.y)));
   let inkMask = step(0.001, aura.u_crInk.w) * (1.0 - splatMask) * (1.0 - smoothstep(aura.u_crInk.w - inkFw, aura.u_crInk.w + inkFw, ndv));
   c = mix(c, aura.u_crInk.rgb, inkMask * 0.88);
+  c = mix(c, aura.u_crNear.rgb, aura.u_crNear.w * (1.0 - smoothstep(11.0, 28.0, length(vWorld - aura.u_cameraPosition))));
   return vec4<f32>(haze(shoulder(c), vWorld) + aura.u_emissive, aura.u_alpha);
 }`);
 }

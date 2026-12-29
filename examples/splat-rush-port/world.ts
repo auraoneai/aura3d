@@ -18,6 +18,9 @@ import { HERO_RUNNER_BODY_ID, HERO_RUNNER_ID, IdolPool, heroRunnerBodyNode, hero
 import { runnerPose } from "./runnerRig";
 import { loadIdolHumanoid, type HumanoidDriver } from "@aura3d/engine/animation";
 import { SPLAT_IDOL_ASSETS } from "../../apps/showcase-splat-rush-port/src/idol-assets";
+import { PaintTrail, paintTrailMesh } from "./paintTrail";
+import { createRoadPaint } from "../shared/road-fx";
+import { detectSplashTier } from "../shared/liquid-splash";
 import { SYMBOL_FOR_COLOR, symbolMesh, type SymbolKind } from "./symbols";
 import { COLORS, CONFIG, POOL, curve, type Gate, type Segment, type SplatRushSim, type Splatter } from "./sim";
 import { gateSquash, gateMatched, type Shown } from "./presentation";
@@ -172,6 +175,9 @@ export interface CarnivalSurface {
   /** 5.7.1 clearcoat dielectric lacquer gloss (`clearcoat: 1.0, clearcoatRoughness: 0.06` on ball & gate arches). */
   readonly clearcoat?: number;
   readonly clearcoatRoughness?: number;
+  /** Close to the camera the surface fades towards this colour by this share: rows of small bright things pass there
+   *  several times a second, a flashing hazard at full contrast (WCAG 2.3.1). */
+  readonly near?: readonly [Rgb, number];
 }
 
 /** GU47 phase 4: initial (empty) planar-reflection uniforms of the deck; `update` writes the nearest gates and the ball. */
@@ -192,7 +198,8 @@ export const carnivalToonSpec = (look: SplatLook, base: Rgb, surface: CarnivalSu
   if (!tod || !look.toon) throw new Error("splat-rush-port: carnivalToonSpec needs the carnival look");
   const {
     map, emissive = [0, 0, 0], tone = false, gloss = 0, drySeconds = 0, canvas = [0, 0], wobble = false,
-    contact = false, reflect = true, env = 0, mirror = false, ink = 0, clearcoat = 0, clearcoatRoughness = 0.06
+    contact = false, reflect = true, env = 0, mirror = false, ink = 0, clearcoat = 0, clearcoatRoughness = 0.06,
+    near = [[0, 0, 0], 0]
   } = surface;
   const withMirror = mirror && look.toon.mirror !== null;
   const inkRgb = look.post ? hexToLinear(look.post.outline.color) : ([0, 0, 0] as Rgb);
@@ -215,6 +222,7 @@ export const carnivalToonSpec = (look: SplatLook, base: Rgb, surface: CarnivalSu
       crEnv: { type: "f32", value: env },
       crClearcoat: { type: "vec2", value: [clearcoat, clearcoatRoughness] },
       crInk: { type: "vec4" as const, value: [inkRgb[0], inkRgb[1], inkRgb[2], ink] },
+      crNear: { type: "vec4" as const, value: [near[0][0], near[0][1], near[0][2], near[1]] },
       ...(withMirror ? mirrorUniforms(look) : {}),
       ...(wobble && tone ? { crWobble: { type: "vec3" as const, value: [0, 0, 0] } } : {})
     },
@@ -863,7 +871,7 @@ export function gateShadowMesh(length: number, skew: number): MeshData {
 
 export const BATCH_IDS = ["deck", "rails", "dashes", "gates", "gate-symbols", "splats", "particles", "clouds", "streaks"] as const;
 /** Carnival toon nodes whose light uniforms follow the time of day. */
-export const TOON_NODE_IDS = ["ball", "ball-roller", "deck", "rails", "dashes", "gates", "splats", "particles", "bunting", "spires"] as const;
+export const TOON_NODE_IDS = ["ball", "ball-roller", "deck", "rails", "dashes", "gates", "splats", "paint-trail", "particles", "bunting", "spires"] as const;
 /** CR-M2 plum enamel rails (carnival). */
 export const RAIL_PLUM = "#8a5592";
 /** CR-S2 cloud-sea disc radius (inside the 120 m sky dome). */
@@ -905,6 +913,12 @@ export function rolledUp(position: readonly number[], target: readonly number[],
   const a = (rollDeg * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a);
   return [ux * ca + rx * sa, uy * ca, uz * ca + rz * sa];
 }
+
+/** Plan scale of a carnival splatter: its outermost drop then lies inside the paint ribbon's narrowest place. */
+export const SPLATTER_ON_RIBBON = 0.56;
+
+/** Additive strength of the gate shockwave. At 1.25 its rings lit the near deck to white at every gate (WCAG 2.3.1). */
+export const SHOCKWAVE_STRENGTH = 0.45;
 
 /** CR-C2 title rail length (s) and game-over orbit rate (rad/s). */
 export const TITLE_RAIL_SECONDS = 3;
@@ -1061,7 +1075,7 @@ export function buildWorld(options: WorldOptions): World {
 
   /* CR-W1 bunting poles every `spacing` segments on both deck edges (carnival only, +1 draw) */
   const bunting = carnival && look.bunting ? (() => { const b = buntingMesh(); return new Batch(b.mesh, BUNTING_MAX, b.tones); })() : null;
-  if (bunting) addBatch("bunting", bunting, toon([1, 1, 1], { tone: true, contact: true }));
+  if (bunting) addBatch("bunting", bunting, toon([1, 1, 1], { tone: true, contact: true, near: [hexLinear(look.background), 0.8] }));
 
   /* Carnival milestone finish arches & spinning roadside sweeper mascots: Idol GLBs, one instanced draw each (carnival only) */
   const FINISH_ARCH_MAX = 6;
@@ -1093,7 +1107,18 @@ export function buildWorld(options: WorldOptions): World {
       };
   const splats = new Batch(splatMesh, POOL.splatters, hexLinear(COLORS[0] as string));
   splatVertexCount = splats.vertsPer;
+  if (carnival) {
+    const trail = paintTrailMesh();
+    builder.add(geometry.custom(geometry.dynamic({
+      positions: f32(trail.positions), normals: f32(trail.normals), uvs: f32(trail.uvs), indices: Uint32Array.from(trail.indices), bounds: OPEN_BOUNDS,
+      attributes: { tone: { itemSize: 3, data: new Float32Array(trail.positions.length) } }
+    }), { name: "paint-trail", material: material.custom(toon([1, 1, 1], { tone: true, gloss: look.toon?.gloss.fresh ?? 0, drySeconds: look.toon?.gloss.drySeconds ?? 0, reflect: false })) }).runtime({ id: "paint-trail" }));
+  }
   addBatch("splats", splats, toon([1, 1, 1], { tone: true, gloss: look.toon?.gloss.fresh ?? 0, drySeconds: look.toon?.gloss.drySeconds ?? 0, reflect: false }));
+
+  /* thick paint thrown at every matched gate */
+  const roadPaint = carnival ? createRoadPaint({ id: "gate-paint", tier: detectSplashTier(false), halfRoad: 4.1, floor: 0.05, seed: 0x5b1a }) : null;
+  for (const paint of roadPaint?.nodes ?? []) builder.add(paint);
 
   /* particles (world space, rewritten while any is alive), clouds (drift frame), streaks (rewritten per frame), shield */
   // CR-V4: reserve a few visual-only paint-pot drops in the existing particle
@@ -1143,7 +1168,8 @@ export function buildWorld(options: WorldOptions): World {
       size: 2.0,
       blend: "additive",
       color: "#ffe084",
-      intensity: 1.35,
+      /* one per perfect gate, up to 1.9 a second, on top of the gate itself: kept too faint to count as a flash */
+      intensity: 0.5,
       loop: false,
       position: [0, -500, 0]
     }).runtime({ id: "sparks-burst" }));
@@ -1156,7 +1182,7 @@ export function buildWorld(options: WorldOptions): World {
       size: 2.25,
       blend: "additive",
       color: "#fff0d2",
-      intensity: 1.15,
+      intensity: 0.5,
       loop: false,
       position: [0, -500, 0]
     }).runtime({ id: "ripple-burst" }));
@@ -1235,6 +1261,11 @@ export function buildWorld(options: WorldOptions): World {
       const gateGone: boolean[] = Array.from({ length: GATE_MAX }, () => false);
       const splatColor: number[] = Array.from({ length: POOL.splatters }, () => -1);
       const splatScale: number[] = Array.from({ length: POOL.splatters }, () => -1);
+      /* `get`, not `require`: the crown asks for nodes its tier leaves out */
+      const paintNodes: Pick<AuraApp["nodes"], "get"> = { get: (id) => app.nodes.get?.(id) };
+      let paintClock = 0, paintDistance = 0;
+      const trail = carnival ? new PaintTrail() : null;
+      let trailShown = true;
       const particleColor: string[] = Array.from({ length: POOL.particles }, () => "");
       const particleShown: boolean[] = Array.from({ length: POOL.particles }, () => false);
       const dripShown: boolean[] = Array.from({ length: dripCount }, () => false);
@@ -1428,6 +1459,12 @@ export function buildWorld(options: WorldOptions): World {
             /* reduced motion: the matched gate goes at once, without the squash */
             if (gateMatched(o, g)) {
               gateSquashAt[slot] = view.reducedMotion ? -Infinity : elapsed;
+              if (o.phase === "playing") {
+                roadPaint?.hit({
+                  x: p.x, y: p.y, road: p.z - (scroll - back), speed: o.speed,
+                  rgb: o.isRainbowActive ? rainbow(elapsed) : hexLinear(COLORS[g.colorIndex] as string)
+                }, view.reducedMotion === true);
+              }
               if (carnival && !view.reducedMotion) {
                 burstStart = elapsed;
                 burstX = x;
@@ -1515,10 +1552,35 @@ export function buildWorld(options: WorldOptions): World {
           const { slot } = splatSlots.use(sp);
           if (slot < 0) continue;
           if (splatScale[slot] !== sp.scale) {
-            splats.place(slot, sp.laneX + curve(-o.distance + sp.z), sp.y, sp.z - scroll, sp.rotY, sp.scale, sp.scale, sp.scale);
+            /* carnival: raised blobs on the ribbon; even their outermost drops stay on paint of their own colour */
+            const wide = carnival ? SPLATTER_ON_RIBBON * Math.min(1, sp.scale) : sp.scale, high = carnival ? 2.4 * sp.scale : sp.scale;
+            splats.place(slot, sp.laneX + curve(-o.distance + sp.z), sp.y, sp.z - scroll, sp.rotY, wide, high, wide);
             splatScale[slot] = sp.scale;
           }
           if (splatColor[slot] !== sp.colorIndex) { splats.setTone(slot, hexLinear(COLORS[sp.colorIndex] as string)); splatColor[slot] = sp.colorIndex; }
+        }
+
+        if (roadPaint) {
+          if (o.distance < paintDistance - 5 || o.phase === "splash") roadPaint.clear();
+          roadPaint.frame(paintNodes, elapsed > paintClock ? elapsed - paintClock : 0, scroll - back);
+          paintClock = elapsed; paintDistance = o.distance;
+        }
+
+        if (trail) {
+          const road = scroll - back - p.z;
+          if (o.phase === "playing") trail.step(road, p.x, rgb);
+          else if (o.phase === "splash") trail.clear();
+          const h = node("paint-trail");
+          if (trail.active !== trailShown) h.setVisible(trailShown = trail.active);
+          if (trail.active) {
+            if (o.phase === "playing") {
+              trail.write();
+              h.updateAttribute?.("position", { array: trail.positions, skipBoundsRefresh: true });
+              h.updateAttribute?.("normal", { array: trail.normals, skipBoundsRefresh: true });
+              h.updateAttribute?.("tone", { array: trail.tones, skipBoundsRefresh: true });
+            }
+            h.setPosition(0, 0, scroll - back);
+          }
         }
 
         /* particles */
@@ -1602,7 +1664,9 @@ export function buildWorld(options: WorldOptions): World {
         if (carnival) {
           /* CR-M1: splatters dry with their age, read from their distance behind the ball at the road speed */
           if (look.gates) node("gates").setUniform?.("crWobble", [elapsed, view.reducedMotion ? 0 : look.gates.wobble, look.gates.wobbleHz]);
-          node("splats").setUniform?.("crDry", [p.z, Math.max(1, o.speed), look.toon?.gloss.drySeconds ?? 0]);
+          const dry = [p.z, Math.max(1, o.speed), look.toon?.gloss.drySeconds ?? 0];
+          node("splats").setUniform?.("crDry", dry);
+          node("paint-trail").setUniform?.("crDry", dry);
           if (look.cloudSea) node("cloud-sea").setUniform?.("crScroll", -drift * 0.045 * look.cloudSea.scroll);
           const ink = node("ink-burst");
           const sparks = node("sparks-burst");
@@ -1633,7 +1697,7 @@ export function buildWorld(options: WorldOptions): World {
           const drDur = 0.92;
           if (burstAge >= 0 && burstAge < swDur) {
             swNode.setVisible(true).setPosition(burstX, 0.24, burstRoadZ + roadZ);
-            swNode.setUniform?.("crBurst", [burstAge / swDur, 5.4, 1.25, 1]);
+            swNode.setUniform?.("crBurst", [burstAge / swDur, 5.4, SHOCKWAVE_STRENGTH, 1]);
             swNode.setUniform?.("crColor", [...burstColor]);
           } else {
             swNode.setVisible(false);
@@ -1682,6 +1746,7 @@ export function buildWorld(options: WorldOptions): World {
           if (on) h.setPosition(0, -50, -60);
         }
         node("gate-symbols").setVisible(on);
+        roadPaint?.warm(paintNodes, on);
         if (!on) { hidePickups(node); symbolsOn = false; }
       }
       return {

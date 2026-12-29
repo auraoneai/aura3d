@@ -378,6 +378,7 @@ ${mirror ? MIRROR_APPLY : ""}
   c *= 1.0 - crContact.y * (1.0 - splatMask) * (1.0 - smoothstep(0.0, crContact.x, vWorld.y));
   float inkMask = step(0.001, crInk.w) * (1.0 - splatMask) * (1.0 - smoothstep(crInk.w - inkFw, crInk.w + inkFw, ndv));
   c = mix(c, crInk.rgb, inkMask * 0.88);
+  c = mix(c, crNear.rgb, crNear.w * (1.0 - smoothstep(11.0, 28.0, length(vWorld - cameraPosition))));
   outColor = vec4(haze(shoulder(c), vWorld) + emissive, alpha);
 }`;
 

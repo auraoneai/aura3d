@@ -328,7 +328,8 @@ export function buildWorld(options: WorldOptions): World {
 
             const sw = splashShockwave.shockwave;
             shockHandle?.setPosition(bx, by, bz);
-            shockHandle?.setUniform?.("u_shockTint", [r, g, b]);
+            // Faint: a gate already crosses the view up to 1.9 times a second, so its extras must not add flashes (WCAG 2.3.1).
+            shockHandle?.setUniform?.("u_shockTint", [r * 0.3, g * 0.3, b * 0.3]);
             shockHandle?.setUniform?.("u_shockOrigin", [bx, by, bz]);
             shockHandle?.setUniform?.("u_shockParams", [Math.max(0.15, sw.getCurrentRadius()), sw.getProgress(), sw.getCurrentDistortion(), sw.ringWidth]);
           }
