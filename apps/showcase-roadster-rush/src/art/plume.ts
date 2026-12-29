@@ -30,8 +30,11 @@ export interface ApexPlumeOptions {
   readonly shimmer?: number;
 }
 
-/** Scroll speed (noise cells per second, nozzle to tip); 0 under reduced motion. */
-export const APEX_PLUME_SCROLL = 3.4;
+/**
+ * Scroll speed (noise cells per second, nozzle to tip); 0 under reduced motion. At 2 the noise passes twice and the
+ * Rocket Send heat bands 2.9 times a second: under three, so no plume flashes.
+ */
+export const APEX_PLUME_SCROLL = 2;
 
 export function plumeScroll(reducedMotion: boolean): number {
   return reducedMotion ? 0 : APEX_PLUME_SCROLL;

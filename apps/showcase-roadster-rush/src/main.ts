@@ -115,7 +115,7 @@ import {
   skywayDressingSpecs,
   spanLayout
 } from "./render/dressing";
-import { TOWER_CAPACITY_PER_VARIANT, TOWER_CROWN_CAPACITY, TOWER_VARIANTS, bayRidgeTransforms, towerCrownLayout, towerGlassSpec, towerLayout, type TowerVariant } from "./render/towers";
+import { TOWER_CAPACITY_PER_VARIANT, TOWER_CROWN_CAPACITY, TOWER_VARIANTS, bayRidgeTransforms, rushFor, towerCrownLayout, towerGlassSpec, towerLayout, type TowerVariant } from "./render/towers";
 import { SKY_DOME_SIZE, skyLook, skySpec } from "./art/sky";
 import { createCameraShake, createHitStop, createImpactRig, installGameBeacon, readAutoplayFlag, warmPrograms } from "@aura3d/engine/game";
 import {
@@ -140,7 +140,11 @@ import {
   APEX_WAKE_CAPACITY,
   PLAYER_WAKE_COLOR,
   RIVAL_WAKE_COLOR,
+  TAIL_RIBBON_COLOR,
+  WAKE_WIDTH_RANGE,
   WakeTrail,
+  heroWakeIntensity,
+  packEnds,
   playerWakeStrength,
   rivalWake,
   stripRotation,
@@ -982,16 +986,16 @@ function buildRoadsterRushScene(
     // AO-V1: wakes drawn game-side (render/wakes.ts): the cyan twin-thruster wake of the player (world-anchored points, so it
     // streams back past the camera and bends with lane changes) and one red streak behind each drawn rival. 2 draws.
     instances
-      .plane({ name: "apex-player-wake", material: material.custom(wakeSpec(PLAYER_WAKE_COLOR, 0.2, [40, 90])), castShadow: false, receiveShadow: false, transforms: parked(APEX_WAKE_CAPACITY) })
+      .plane({ name: "apex-player-wake", material: material.custom(wakeSpec(PLAYER_WAKE_COLOR, 0, [40, 90], true)), castShadow: false, receiveShadow: false, transforms: parked(APEX_WAKE_CAPACITY) })
       .runtime(game.runtimeNode(poolId("player-wake"))),
     instances
       .plane({ name: "apex-rival-wakes", material: material.custom(wakeSpec(RIVAL_WAKE_COLOR, 1, [140, 320])), castShadow: false, receiveShadow: false, transforms: parked(POOL_CAPACITY.skyCar) })
       .runtime(game.runtimeNode(poolId("rival-wakes"))),
     instances
-      .plane({ name: "tail-light-ribbons", material: material.custom(wakeSpec(APEX_PALETTE.tail, 0.075, [18, 46])), castShadow: false, receiveShadow: false, transforms: parked(APEX_WAKE_CAPACITY) })
+      .plane({ name: "tail-light-ribbons", material: material.custom(wakeSpec(TAIL_RIBBON_COLOR, 0, [18, 46], true)), castShadow: false, receiveShadow: false, transforms: parked(APEX_WAKE_CAPACITY) })
       .runtime(game.runtimeNode(poolId("tail-ribbons"))),
     instances
-      .plane({ name: "wingtip-vortex-ribbons", material: material.custom(wakeSpec("#bae6fd", 0.12, [34, 84])), castShadow: false, receiveShadow: false, transforms: parked(APEX_WAKE_CAPACITY) })
+      .plane({ name: "wingtip-vortex-ribbons", material: material.custom(wakeSpec("#bae6fd", 0, [34, 84], true)), castShadow: false, receiveShadow: false, transforms: parked(APEX_WAKE_CAPACITY) })
       .runtime(game.runtimeNode(poolId("wingtip-vortices"))),
     effects
       .flipbook({
@@ -1331,6 +1335,7 @@ async function bootRoadsterRushAura3D(): Promise<void> {
     auraApp.nodes.get("apex-wheel-rl-spin"),
     auraApp.nodes.get("apex-wheel-rr-spin")
   ];
+  let shownRush = -1;
   const towerHandles = {} as Record<TowerVariant, AuraRuntimeNodeHandle>;
   for (const variant of TOWER_VARIANTS) towerHandles[variant] = req(poolId(`tower-${variant}`));
   const pylonColumns = pool("pylon-columns", PYLON_ROWS * 2);
@@ -1392,6 +1397,7 @@ async function bootRoadsterRushAura3D(): Promise<void> {
   const sparkBurstHandle = req("vfx-spark-burst");
   const smokeBurstHandle = req("vfx-smoke-burst");
   const wakeHandles = [req(poolId("player-wake")), req(poolId("rival-wakes")), req(poolId("tail-ribbons")), req(poolId("wingtip-vortices"))];
+  const RIVAL_WAKE_HANDLE = 1;
   const playerWakeOptions = { life: wakeLife(APEX_PLAYER_WAKE.life, REDUCED_MOTION), headWidth: APEX_PLAYER_WAKE.headWidth, tailWidth: APEX_PLAYER_WAKE.tailWidth };
   const tailRibbonOptions = { life: wakeLife(0.085, REDUCED_MOTION), headWidth: 0.14, tailWidth: 0.04 };
   const wingtipVortexOptions = { life: wakeLife(0.3, REDUCED_MOTION), headWidth: 0.1, tailWidth: 0.02 };
@@ -1517,7 +1523,7 @@ async function bootRoadsterRushAura3D(): Promise<void> {
     lookFrame = frame;
     syncTodButtons(tod);
     // AO-V1: the wakes brighten toward night with the tail-light gain (the red rivers)
-    for (const handle of wakeHandles) handle.setUniform?.("wakeIntensity", wakeIntensity(frame.signature.tailGain) as never);
+    wakeHandles.forEach((handle, i) => handle.setUniform?.("wakeIntensity", (i === RIVAL_WAKE_HANDLE ? wakeIntensity : heroWakeIntensity)(frame.signature.tailGain) as never));
     // AO-L3: sodium pool and headlights scale with the row (sodium 0 / 0.35 / 1, headlights on from dusk); dark lights hide
     const sodium = frame.signature.sodium;
     for (const spot of sodiumSpots) {
@@ -1820,6 +1826,14 @@ async function bootRoadsterRushAura3D(): Promise<void> {
     const centerZ = -150;
     outerGroundHandle.setPosition(rx(0), ry(HAZE_FLOOR_Y), -300);
     outerGroundHandle.setUniform?.("scroll", [camAnchorX, pz] as never);
+    // Flash safety: near city lights and tower windows blend into their average with speed (written on a change only)
+    const rush = rushFor(Number(p.speed ?? 0));
+    if (rush !== shownRush) {
+      shownRush = rush;
+      outerGroundHandle.setUniform?.("rush", rush as never);
+      for (const variant of TOWER_VARIANTS) towerHandles[variant].setUniform?.("rush", rush as never);
+      towerCrownHandle.setUniform?.("rush", rush as never);
+    }
     asphaltDeckHandle.setPosition(rx(0), ry(-0.06), centerZ);
     wetRutsHandle.setPosition(rx(0), ry(0.005), centerZ);
     wetRutsHandle.setUniform?.("roadScrollZ", pz as never);
@@ -2037,7 +2051,7 @@ async function bootRoadsterRushAura3D(): Promise<void> {
       heroWheelBlurState.length = 0;
     }
 
-    // Cold-Gas Thruster Plumes (no 8.8 Hz flicker under reduced motion, audit RR-E4)
+    // Cold-Gas Thruster Plumes (a slow 2.4 Hz breath, under the three a second flash limit; still under reduced motion)
     const rearPlumeLevel = clamp(
       Math.max(
         Number(p._rearPlume ?? 0),
@@ -2048,7 +2062,7 @@ async function bootRoadsterRushAura3D(): Promise<void> {
       0,
       1.45
     );
-    const flicker = REDUCED_MOTION ? 1 : 0.92 + Math.sin(simTime * 55) * 0.08;
+    const flicker = REDUCED_MOTION ? 1 : 0.92 + Math.sin(simTime * 15) * 0.08;
     const [rearRotX, rearRotY, rearRotZ] = eulerZYXFromMat3(mulMat3(bodyMat, HERO_PLUME_LOCAL_MATS.rear), yaw);
     if (rearPlumeLevel > 0.04) {
       const rpL = rotateOffsetByMat3(pRoot, bodyMat, [-0.42, 0.46, 2.45 + rearPlumeLevel * 0.35]);
@@ -2138,7 +2152,7 @@ async function bootRoadsterRushAura3D(): Promise<void> {
       // Fades in over the first 0.25 s, then blinks over the last 1.5 s so the player can read it running out
       // (under reduced motion it dims steadily instead of blinking).
       const shieldFade = Math.min(1, (POWERUP_SECONDS.shield - shieldLeft) / 0.25 + 0.3);
-      const shieldBlink = shieldLeft < 1.5 ? (REDUCED_MOTION ? 0.4 + 0.4 * (shieldLeft / 1.5) : 0.55 + 0.45 * Math.sin(simTime * 22)) : 1;
+      const shieldBlink = shieldLeft < 1.5 ? (REDUCED_MOTION ? 0.4 + 0.4 * (shieldLeft / 1.5) : 0.55 + 0.45 * Math.sin(simTime * 16)) : 1;
       const [shRotX, shRotY, shRotZ] = eulerZYXFromMat3(bodyMatrixFromYXZ(pitch * 0.5, yaw, roll * 0.5), yaw);
       playerHandles.shieldSphere
         .setPosition(pRoot[0], pRoot[1] + 0.72, pRoot[2])
@@ -2245,7 +2259,7 @@ async function bootRoadsterRushAura3D(): Promise<void> {
       trail.segmentsFrom(nozzle, simTime, playerWakeOptions, wakeStrength, wakeScratch);
       for (const seg of wakeScratch) {
         const rot = stripRotation(seg.axis);
-        playerWakePool.add(rx(seg.center[0]), ry(seg.center[1]), rz(seg.center[2]), rot[0], rot[1], rot[2], seg.width, Math.max(0.001, seg.strength), seg.length);
+        playerWakePool.add(rx(seg.center[0]), ry(seg.center[1]), rz(seg.center[2]), rot[0], rot[1], rot[2], packEnds(seg.width, seg.endWidth, WAKE_WIDTH_RANGE), packEnds(seg.strength, seg.endStrength), seg.length);
       }
     }
     wakeDrawn.player = playerWakePool.count;
@@ -2269,7 +2283,7 @@ async function bootRoadsterRushAura3D(): Promise<void> {
       trail.segmentsFrom(nozzle, simTime, tailRibbonOptions, tailStrength, wakeScratch);
       for (const seg of wakeScratch) {
         const rot = stripRotation(seg.axis);
-        tailRibbonPool.add(rx(seg.center[0]), ry(seg.center[1]), rz(seg.center[2]), rot[0], rot[1], rot[2], seg.width, Math.max(0.001, seg.strength), seg.length);
+        tailRibbonPool.add(rx(seg.center[0]), ry(seg.center[1]), rz(seg.center[2]), rot[0], rot[1], rot[2], packEnds(seg.width, seg.endWidth, WAKE_WIDTH_RANGE), packEnds(seg.strength, seg.endStrength), seg.length);
       }
     }
     tailRibbonPool.commit();
@@ -2291,7 +2305,7 @@ async function bootRoadsterRushAura3D(): Promise<void> {
       trail.segmentsFrom(nozzle, simTime, wingtipVortexOptions, vortexStrength, wakeScratch);
       for (const seg of wakeScratch) {
         const rot = stripRotation(seg.axis);
-        wingtipVortexPool.add(rx(seg.center[0]), ry(seg.center[1]), rz(seg.center[2]), rot[0], rot[1], rot[2], seg.width, Math.max(0.001, seg.strength), seg.length);
+        wingtipVortexPool.add(rx(seg.center[0]), ry(seg.center[1]), rz(seg.center[2]), rot[0], rot[1], rot[2], packEnds(seg.width, seg.endWidth, WAKE_WIDTH_RANGE), packEnds(seg.strength, seg.endStrength), seg.length);
       }
     }
     wingtipVortexPool.commit();
@@ -2503,7 +2517,7 @@ async function bootRoadsterRushAura3D(): Promise<void> {
       if (wake) {
         const axis: Vec3 = [wake.jet[0] - wake.far[0], wake.jet[1] - wake.far[1], wake.jet[2] - wake.far[2]];
         const rot = stripRotation(axis);
-        rivalWakePool.add(rx((wake.jet[0] + wake.far[0]) / 2), ry((wake.jet[1] + wake.far[1]) / 2), rz((wake.jet[2] + wake.far[2]) / 2), rot[0], rot[1], rot[2], APEX_RIVAL_WAKE.width, 1, wake.length);
+        rivalWakePool.add(rx((wake.jet[0] + wake.far[0]) / 2), ry((wake.jet[1] + wake.far[1]) / 2), rz((wake.jet[2] + wake.far[2]) / 2), rot[0], rot[1], rot[2], packEnds(APEX_RIVAL_WAKE.width, APEX_RIVAL_WAKE.width, WAKE_WIDTH_RANGE), packEnds(1, 1), wake.length);
       }
     }
     skyCarPool.commit();

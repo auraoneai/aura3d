@@ -174,6 +174,10 @@ void main() {
   vec3 interiorDark = a3dSrgbToLinear(glassBody) * (0.28 + 0.22 * (1.0 - depth01));
   vec3 interior = mix(interiorDark, interiorLit, roomLit);
   interior = mix(interior, interior * 0.34 * slats + roomTint * roomLit * 0.12, blindMask);
+  // Lit and dark rooms of a near tower swap places about 20 times a second at speed, which flashes (WCAG 2.3.1): they
+  // blend towards the tower's average window light with speed and nearness. Far towers keep their pattern.
+  float blurNear = 0.8 * rush * (1.0 - smoothstep(90.0, 190.0, length(cameraPosition - vW)));
+  interior = mix(interior, mix(interiorDark, vec3(0.90, 0.80, 0.64) * 0.40 * (0.48 + 1.05 * windowsLit), litFrac), blurNear);
 
   // Pane tilt + outer glass sky dome & subtle sunset reflection
   vec3 tilt = vec3((h3 - 0.5) * 0.06, (fract(h3 * 13.7) - 0.5) * 0.09, 0.0);
@@ -319,6 +323,8 @@ const WGSL_FRAGMENT = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_COLOR, WGSL_SSR], /
   let interiorDark = body * (0.28 + 0.22 * (1.0 - depth01));
   var interior = mix(interiorDark, interiorLit, roomLit);
   interior = mix(interior, interior * 0.34 * slats + roomTint * roomLit * 0.12, blindMask);
+  let blurNear = 0.8 * aura.u_rush * (1.0 - smoothstep(90.0, 190.0, length(aura.u_cameraPosition - vW)));
+  interior = mix(interior, mix(interiorDark, vec3<f32>(0.90, 0.80, 0.64) * 0.40 * (0.48 + 1.05 * aura.u_windowsLit), litFrac), blurNear);
 
   let tilt = vec3<f32>((h3 - 0.5) * 0.06, (fract(h3 * 13.7) - 0.5) * 0.09, 0.0);
   let r = reflect(-v, normalize(n + tilt));
@@ -375,6 +381,7 @@ export function towerGlassSpec(variant: TowerVariant): CustomSpec {
       sunTint: { type: "vec3", value: [1, 0.6, 0.31] },
       sunGlint: { type: "f32", value: 1.2 },
       windowsLit: { type: "f32", value: 0.25 },
+      rush: { type: "f32", value: 0 },
       hazeColor: { type: "vec3", value: [0.44, 0.42, 0.53] },
       crownColor: { type: "vec3", value: [1, 0.54, 0.24] },
       crownGain: { type: "f32", value: 0.6 }
@@ -383,6 +390,12 @@ export function towerGlassSpec(variant: TowerVariant): CustomSpec {
     // facade does its own cooler aerial perspective toward the row's haze colour instead
     fog: false
   };
+}
+
+/** 0..1 for the run's speed (m/s): how far near windows blend into their average (`rush` of the towers and the city floor). */
+export function rushFor(speed: number): number {
+  const t = Math.min(1, Math.max(0, (Math.abs(speed) - 5) / 13));
+  return Math.round(t * t * (3 - 2 * t) * 20) / 20;
 }
 
 export const TOWER_CROWN_CAPACITY = TOWER_ROWS * 2 * TOWERS_PER_ROW_SIDE;

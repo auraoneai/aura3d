@@ -96,12 +96,15 @@ export class WakeTrail {
       const length = Math.hypot(dx, dy, dz);
       if (length > 1e-3) {
         const k = newerAge / options.life;
+        const end = Math.min(1, age / options.life);
         out.push({
           center: [(newer[0] + s.x) / 2, (newer[1] + s.y) / 2, (newer[2] + s.z) / 2],
           axis: [dx, dy, dz],
           length,
           width: options.headWidth + (options.tailWidth - options.headWidth) * k,
-          strength: strength * (1 - k) * (1 - k)
+          strength: strength * (1 - k) * (1 - k),
+          endWidth: options.headWidth + (options.tailWidth - options.headWidth) * end,
+          endStrength: strength * (1 - end) * (1 - end)
         });
       }
       newer = [s.x, s.y, s.z];
@@ -111,14 +114,28 @@ export class WakeTrail {
   }
 }
 
+/**
+ * Two values for the two ends of a segment in one instance scale: thousandths of the newer end's value, then the older
+ * end's share of `range`. With one value per segment the ribbon was a row of steps that ran past the camera about 35
+ * times a second, which flashed (WCAG 2.3.1); with both ends every point of the ribbon keeps a steady brightness and width.
+ */
+export function packEnds(newer: number, older: number, range = 1): number {
+  return Math.round(Math.max(0, newer) * 1000) + 0.1 + 0.8 * Math.min(1, Math.max(0, older / range));
+}
+/** Range of the older end's width in `packEnds` (m). */
+export const WAKE_WIDTH_RANGE = 1;
+
 export interface WakeSegment {
   readonly center: V3;
   /** From the older end to the newer end (world metres). */
   readonly axis: V3;
   readonly length: number;
   readonly width: number;
-  /** 0..1 strip strength (carried in the instance's y scale). */
+  /** 0..1 strip strength at the newer end (carried in the instance's y scale). */
   readonly strength: number;
+  /** Width and strength at the older end: what the next segment starts with. */
+  readonly endWidth: number;
+  readonly endStrength: number;
 }
 
 /** Player wake strength for the run's speed and mode: none off the run, fading in from 12 m/s. */
@@ -166,8 +183,11 @@ void main() {
   mat4 m = modelMatrix * instanceMatrix;
   vec3 center = (m * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
   vec3 axis = mat3(modelMatrix) * instanceMatrix[2].xyz;
-  float width = length(instanceMatrix[0].xyz);
-  vStrength = length(instanceMatrix[1].xyz);
+  // both ends of the segment (packEnds)
+  float ends = length(instanceMatrix[0].xyz);
+  float width = mix((fract(ends) - 0.1) / 0.8, floor(ends) * 0.001, position.z + 0.5);
+  ends = length(instanceMatrix[1].xyz);
+  vStrength = mix((fract(ends) - 0.1) / 0.8, floor(ends) * 0.001, position.z + 0.5);
   vec3 p = center + axis * position.z;
   vec3 side = cross(axis, cameraPosition - p);
   float sl = length(side);
@@ -193,6 +213,8 @@ void main() {
   float core = pow(edge, 10.0);
   float along = mix(1.0 - wakeTaper, 1.0, vAlong);
   float fade = 1.0 - smoothstep(wakeFade.x, wakeFade.y, vDist);
+  // the hero's own ribbons run under the lens: they fade out before they sweep the bottom of the picture
+  fade *= mix(1.0, smoothstep(wakeNear.x, wakeNear.y, vDist), step(0.001, wakeNear.y));
   float a = a3dSaturate(vStrength) * body * along * fade;
   vec3 col = a3dSrgbToLinear(wakeColor) * wakeIntensity + vec3(1.0) * core * wakeCore;
   outColor = vec4(a3dFinite(col), a);
@@ -218,8 +240,11 @@ struct WakeVarying {
   let m = aura.u_modelMatrix * mat4x4<f32>(a_instanceMatrix0, a_instanceMatrix1, a_instanceMatrix2, a_instanceMatrix3);
   let center = (m * vec4<f32>(0.0, 0.0, 0.0, 1.0)).xyz;
   let axis = a3dMat3Mul(aura.u_modelMatrix, a_instanceMatrix2.xyz);
-  let width = length(a_instanceMatrix0.xyz);
-  out.strength = length(a_instanceMatrix1.xyz);
+  // both ends of the segment (packEnds)
+  let widths = length(a_instanceMatrix0.xyz);
+  let width = mix((fract(widths) - 0.1) / 0.8, floor(widths) * 0.001, a_position.z + 0.5);
+  let strengths = length(a_instanceMatrix1.xyz);
+  out.strength = mix((fract(strengths) - 0.1) / 0.8, floor(strengths) * 0.001, a_position.z + 0.5);
   var p = center + axis * a_position.z;
   var side = cross(axis, aura.u_cameraPosition - p);
   let sl = length(side);
@@ -238,7 +263,8 @@ const WGSL_FRAGMENT = wgslStage([WGSL_MATH, WGSL_COLOR], /* wgsl */ `
   let body = edge * edge;
   let core = a3dPow(edge, 10.0);
   let along = mix(1.0 - aura.u_wakeTaper, 1.0, vAlong);
-  let fade = 1.0 - smoothstep(aura.u_wakeFade.x, aura.u_wakeFade.y, vDist);
+  let fade = (1.0 - smoothstep(aura.u_wakeFade.x, aura.u_wakeFade.y, vDist))
+    * mix(1.0, smoothstep(aura.u_wakeNear.x, max(aura.u_wakeNear.y, aura.u_wakeNear.x + 0.001), vDist), step(0.001, aura.u_wakeNear.y));
   let a = a3dSaturate(vStrength) * body * along * fade;
   let col = a3dSrgbToLinear(aura.u_wakeColor) * aura.u_wakeIntensity + vec3<f32>(1.0) * core * aura.u_wakeCore;
   return vec4<f32>(a3dFinite3(col), a);
@@ -246,16 +272,18 @@ const WGSL_FRAGMENT = wgslStage([WGSL_MATH, WGSL_COLOR], /* wgsl */ `
 
 /**
  * The additive strip material. `taper` fades each instance toward its older end (1 = to zero: a rival streak; small: the
- * player's segments, whose strength already falls per segment); `fade` is the camera distance band (m) it fades out over.
+ * player's segments, whose strength already falls along the ribbon); `fade` is the camera distance band (m) it fades out
+ * over. `hero` marks the ribbons that trail from the player's own car, see `HERO_WAKE`.
  */
-export function wakeSpec(color: string, taper: number, fade: readonly [number, number]): CustomSpec {
+export function wakeSpec(color: string, taper: number, fade: readonly [number, number], hero = false): CustomSpec {
   return {
     glsl: { vertex: VERTEX, fragment: FRAGMENT },
     wgsl: { vertex: WGSL_VERTEX, fragment: WGSL_FRAGMENT },
     uniforms: {
       wakeColor: { type: "vec3", value: hexToUnit(color) },
-      wakeIntensity: { type: "f32", value: 1.6 },
-      wakeCore: { type: "f32", value: 0.35 },
+      wakeIntensity: { type: "f32", value: hero ? heroWakeIntensity(1) : 1.6 },
+      wakeCore: { type: "f32", value: hero ? HERO_WAKE.core : 0.35 },
+      wakeNear: { type: "vec2", value: hero ? [...HERO_WAKE.near] : [0, 0] },
       wakeTaper: { type: "f32", value: taper },
       wakeFade: { type: "vec2", value: [fade[0], fade[1]] }
     },
@@ -265,6 +293,16 @@ export function wakeSpec(color: string, taper: number, fade: readonly [number, n
     side: "double"
   };
 }
+
+/**
+ * Ribbons from the hero car lie 2.5 to 4.6 m from the lens over dark asphalt, so at the old brightness (near white) every
+ * lane change and camera shake swung large parts of the lower screen between white and black. They glow softly instead and
+ * are gone by the time they pass under the camera. `near`: distance (m) where they are gone, and where they are full.
+ */
+export const HERO_WAKE = { gain: 0.32, core: 0.06, near: [2.3, 4.8] } as const;
+export const heroWakeIntensity = (tailGain: number): number => Math.round(wakeIntensity(1 + (Math.max(0.5, tailGain) - 1) * 0.4) * HERO_WAKE.gain * 1000) / 1000;
+/** The tail-light ribbons: a warm red below the saturated-red flash limit (red under 80% of the light). */
+export const TAIL_RIBBON_COLOR = "#ff7a56";
 
 export const PLAYER_WAKE_COLOR = APEX_PALETTE.cyan;
 export const RIVAL_WAKE_COLOR = APEX_PALETTE.rival;

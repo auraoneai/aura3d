@@ -100,11 +100,14 @@ void main() {
   float h = a3dHash31(vec3(cell, a3dHash31(vec3(block, 7.0)) * 31.0));
   float lit = step(1.0 - (0.14 + 0.36 * windowSpecks), h) * (1.0 - a3dSaturate(street));
   float speck = lit * step(0.26, f.x) * step(f.x, 0.74) * step(0.28, f.y) * step(f.y, 0.72);
+  // The near blocks slide past up to 25 windows a second: at speed they blend into their average glow so they never flash.
+  float blurNear = rush * (1.0 - smoothstep(85.0, 170.0, dist));
+  speck = mix(speck, (0.14 + 0.36 * windowSpecks) * 0.21 * (1.0 - a3dSaturate(street)), blurNear);
   speck *= 1.0 - smoothstep(110.0, 360.0, dist);
   vec3 warm = a3dSrgbToLinear(speckWarm);
   vec3 cool = vec3(0.58, 0.76, 0.96);
   vec3 windows = mix(warm, cool, step(0.76, fract(h * 13.7))) * speck * (0.55 + 1.85 * windowSpecks);
-  float lampDot = a3dSaturate(street) * (1.0 - smoothstep(0.18, 0.42, abs(fract(p.y * 0.08) - 0.5))) * (1.0 - smoothstep(80.0, 300.0, dist));
+  float lampDot = a3dSaturate(street) * mix(1.0 - smoothstep(0.18, 0.42, abs(fract(p.y * 0.08) - 0.5)), 0.6, blurNear) * (1.0 - smoothstep(80.0, 300.0, dist));
   vec3 streetGlow = warm * (a3dSaturate(street) * 0.08 + a3dSaturate(avenue) * 0.12 + lampDot * 0.26) * (0.45 + 0.85 * windowSpecks);
   vec3 baseCity = a3dSrgbToLinear(groundColor) * mix(0.65, 1.18 * blockTone, roofDeck);
   vec3 cityCol = baseCity + windows + streetGlow;
@@ -293,11 +296,13 @@ fn bayGgxD(ndh: f32, alpha: f32) -> f32 {
   let h = a3dHash31(vec3<f32>(cell, a3dHash31(vec3<f32>(block, 7.0)) * 31.0));
   let lit = step(1.0 - (0.14 + 0.36 * aura.u_windowSpecks), h) * (1.0 - a3dSaturate(street));
   var speck = lit * step(0.26, f.x) * step(f.x, 0.74) * step(0.28, f.y) * step(f.y, 0.72);
+  let blurNear = aura.u_rush * (1.0 - smoothstep(85.0, 170.0, dist));
+  speck = mix(speck, (0.14 + 0.36 * aura.u_windowSpecks) * 0.21 * (1.0 - a3dSaturate(street)), blurNear);
   speck = speck * (1.0 - smoothstep(110.0, 360.0, dist));
   let warm = a3dSrgbToLinear(aura.u_speckWarm);
   let cool = vec3<f32>(0.58, 0.76, 0.96);
   let windows = mix(warm, cool, step(0.76, fract(h * 13.7))) * speck * (0.55 + 1.85 * aura.u_windowSpecks);
-  let lampDot = a3dSaturate(street) * (1.0 - smoothstep(0.18, 0.42, abs(fract(p.y * 0.08) - 0.5))) * (1.0 - smoothstep(80.0, 300.0, dist));
+  let lampDot = a3dSaturate(street) * mix(1.0 - smoothstep(0.18, 0.42, abs(fract(p.y * 0.08) - 0.5)), 0.6, blurNear) * (1.0 - smoothstep(80.0, 300.0, dist));
   let streetGlow = warm * (a3dSaturate(street) * 0.08 + a3dSaturate(avenue) * 0.12 + lampDot * 0.26) * (0.45 + 0.85 * aura.u_windowSpecks);
   let baseCity = a3dSrgbToLinear(aura.u_groundColor) * mix(0.65, 1.18 * blockTone, roofDeck);
   var cityCol = baseCity + windows + streetGlow;
@@ -407,6 +412,7 @@ export function groundSpec(): CustomSpec {
       groundFogDensity: { type: "f32", value: 0.0042 },
       speckWarm: { type: "vec3", value: [1, 0.69, 0.29] },
       windowSpecks: { type: "f32", value: 0.25 },
+      rush: { type: "f32", value: 0 },
       scroll: { type: "vec2", value: [0, 0] },
       baySkyHorizon: { type: "vec3", value: [1.0, 0.541, 0.239] },
       baySkyTop: { type: "vec3", value: [0.122, 0.247, 0.659] },
