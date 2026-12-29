@@ -15,8 +15,8 @@ import { SEA_LEVEL, lehmer, streamInfo, streamRibbon, terrainHeight, type Stream
 export const PRINTS_ID = "keeper-prints", WATER_ID = "stream-throw";
 
 export const TRAIL_BUDGETS: Readonly<Record<SplashTier, { readonly splash: SplashBudget; readonly prints: number }>> = {
-  full: { splash: { ...SPLASH_BUDGETS.full, sheets: 3, drops: 140, foam: 170 }, prints: 40 },
-  small: { splash: { ...SPLASH_BUDGETS.small, foam: 70 }, prints: 24 },
+  full: { splash: { ...SPLASH_BUDGETS.full, sheets: 3, drops: 160, foam: 260 }, prints: 40 },
+  small: { splash: { ...SPLASH_BUDGETS.small, foam: 110 }, prints: 24 },
   minimal: { splash: SPLASH_BUDGETS.minimal, prints: 12 }
 };
 
@@ -28,7 +28,7 @@ const FLOW = 0.68;
 /** Water further than this from the keeper is out of the frame. */
 const REACH = 17;
 /** Foam patches a second and spray a second over all riffles in reach. */
-const FOAM_RATE = 24, SPRAY_RATE = 2.2;
+const FOAM_RATE = 60, SPRAY_RATE = 5;
 
 export interface StreamStone { readonly x: number; readonly z: number; readonly y: number; readonly r: number; readonly at: StreamSample }
 
@@ -92,7 +92,7 @@ const SOLE = Array.from({ length: RIM }, (_, i) => {
   const a = (i / RIM) * Math.PI * 2, along = Math.cos(a) * 0.5;
   return [along, Math.sin(a) * (0.2 + 0.05 * along - 0.045 * Math.exp(-((along + 0.1) ** 2) / 0.012))] as const;
 });
-const PRINT_LENGTH = 0.6;
+const PRINT_LENGTH = 0.8;
 
 /** The pressed prints of the last steps: a dark sole inside a pushed-up rim. */
 export class PrintTrail {
@@ -154,7 +154,7 @@ export class PrintTrail {
       this.normals[o] = g[1]! + ((sin * edge[0] + cos * edge[1]) / length) * lean * depth;
       this.normals[o + 1] = g[2]!;
       this.normals[o + 2] = g[3]! + ((cos * edge[0] - sin * edge[1]) / length) * lean * depth;
-      const shade = 1 + ((ring === 1 ? 1.22 : ring >= 2 ? 0.4 : 1) - 1) * depth;
+      const shade = 1 + ((ring === 1 ? 1.3 : ring >= 2 ? 0.26 : 1) - 1) * depth;
       for (let c = 0; c < 3; c++) this.tint[o + c] = g[4 + c]! * shade;
     }
   }
@@ -219,12 +219,12 @@ export function createWaterTrail(terrain: TerrainMesh, ground: AuraMaterialSpec,
       side = -side;
       const sin = Math.sin(heading), cos = Math.cos(heading), fx = x + cos * side * 0.17 + sin * 0.2, fz = z - sin * side * 0.17 + cos * 0.2;
       if (onBridge(fx, fz)) return;
-      if (wadeDepth(fx, fz) > 0) { splash(fx, fz, 0.6, sin * 1.1, cos * 1.1); return; }
+      if (wadeDepth(fx, fz) > 0) { splash(fx, fz, 1, sin * 1.1, cos * 1.1); return; }
       prints.press(fx, fz, heading);
       pressed = true;
     },
     land(x, z) {
-      if (!onBridge(x, z) && wadeDepth(x, z) > 0) splash(x, z, 1.2, 0, 0);
+      if (!onBridge(x, z) && wadeDepth(x, z) > 0) splash(x, z, 1.6, 0, 0);
     },
     frame(app, x, z, dt) {
       const { field } = water;
@@ -235,13 +235,13 @@ export function createWaterTrail(terrain: TerrainMesh, ground: AuraMaterialSpec,
           const stone = nearStone(x, z);
           if (!stone) continue;
           // Foam gathers on the upstream face and trails off behind both shoulders.
-          const { at, r } = stone, shoulder = (random() * 2 - 1) * r * 1.25, back = (random() - 0.35) * r * 1.6;
-          field.addFoam(stone.x - at.dz * shoulder + at.dx * back, at.y, stone.z + at.dx * shoulder + at.dz * back, 0, 0, 0.17 + 0.2 * random(), 1.7 + 1.5 * random(), at.dx * FLOW, at.dz * FLOW);
+          const { at, r } = stone, shoulder = (random() * 2 - 1) * r * 1.6, back = (random() - 0.35) * r * 3;
+          field.addFoam(stone.x - at.dz * shoulder + at.dx * back, at.y, stone.z + at.dx * shoulder + at.dz * back, 0, 0, 0.34 + 0.36 * random(), 2.6 + 1.8 * random(), at.dx * FLOW, at.dz * FLOW);
         }
         sprayClock = Math.min(sprayClock + dt * SPRAY_RATE * share, 2);
         for (; sprayClock >= 1; sprayClock--) {
           const stone = nearStone(x, z);
-          if (stone) field.throwUp({ x: stone.x - stone.at.dx * stone.r, y: stone.at.y, z: stone.z - stone.at.dz * stone.r, strength: 0.22 + 0.2 * random(), radius: 0.14, pushX: stone.at.dx * 0.7, pushZ: stone.at.dz * 0.7, arc: 3.4, sheet: false, surface: false });
+          if (stone) field.throwUp({ x: stone.x - stone.at.dx * stone.r, y: stone.at.y, z: stone.z - stone.at.dz * stone.r, strength: 0.45 + 0.35 * random(), radius: 0.22, pushX: stone.at.dx * 0.7, pushZ: stone.at.dz * 0.7, arc: 3.4, sheet: false, surface: false });
         }
         ringClock += dt;
         if (ringClock > 0.8) {
