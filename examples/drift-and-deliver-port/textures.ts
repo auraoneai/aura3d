@@ -384,7 +384,8 @@ export function paintShopfront(albedo: Ctx2D, emissive: Ctx2D, w: number, h: num
   emissive.fillRect(0, 0, w, h);
   const cw = w / 4;
   const signH = h * 0.2;
-  const frames = ["#2f5f4a", "#8f3030", "#2c466d", "#a37a28"];
+  // Mid tones, not navy and near black: at street level the bays pass the car five and more times a second (flash safety)
+  const frames = ["#7d9a8a", "#b98480", "#8093ad", "#c0a468"];
   for (let i = 0; i < 4; i++) {
     const x = i * cw;
     const hue = frames[Math.floor(r() * frames.length)] as string;
@@ -401,13 +402,13 @@ export function paintShopfront(albedo: Ctx2D, emissive: Ctx2D, w: number, h: num
     // glass
     const lit = r() < 0.45;
     const glass = albedo.createLinearGradient(0, h * 0.35, 0, h * 0.85);
-    glass.addColorStop(0, lit ? "#e9c27c" : "#4f6a73");
-    glass.addColorStop(1, lit ? "#b98846" : "#27363d");
+    glass.addColorStop(0, lit ? "#e9c27c" : "#93a6ab");
+    glass.addColorStop(1, lit ? "#c9a264" : "#75878d");
     albedo.fillStyle = glass;
     const door = r() > 0.45;
     albedo.fillRect(x + cw * 0.1, h * 0.36, cw * (door ? 0.5 : 0.8), h * 0.48);
     if (lit) {
-      emissive.fillStyle = "#7a5424";
+      emissive.fillStyle = "#5c4020";
       emissive.fillRect(x + cw * 0.1, h * 0.36, cw * (door ? 0.5 : 0.8), h * 0.48);
     }
     if (door) {

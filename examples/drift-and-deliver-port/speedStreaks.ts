@@ -178,7 +178,8 @@ export interface SpeedStreaks {
 
 export function installSpeedStreaks(app: StreakHost, light: boolean): SpeedStreaks {
   const add = app.addPostPass ? app.addPostPass.bind(app) : app.post?.addPostPass?.bind(app.post);
-  const set: SetPassUniform | undefined = app.setPassUniform?.bind(app) ?? app.post?.setPassUniform?.bind(app.post);
+  // app.post first: on the app createAuraApp returns, app.setPassUniform exists but its values never reached the pass (measured)
+  const set: SetPassUniform | undefined = app.post?.setPassUniform?.bind(app.post) ?? app.setPassUniform?.bind(app);
   let remove = add?.(speedStreakPass(light));
   const values = createStreakUniforms();
   let still = false;

@@ -21,7 +21,7 @@ import { paintWetRoughness, wetRoad } from "./wet";
 import { HALO_COLOR, haloCount } from "./brakes";
 import { FESTOON, festoonBulbs, festoonIntensity } from "./festoons";
 import { HEADLIGHT, SODIUM_COLOR, SODIUM_POOL, SODIUM_RANGE } from "./lamps";
-import { PALETTE_SLOTS, Palette, bakePaletteUVs, createMesh, quad, toArrays, type MeshData } from "./mesh";
+import { PALETTE_SLOTS, Palette, bakePaletteUVs, createMesh, hexRgb, quad, toArrays, type MeshData } from "./mesh";
 import { paintRoadMarkings } from "./roadPaint";
 import { paintFacade, paintLaneMarkings, paintPalette, paintPark, paintPlaza, paintRoadTile, paintShopfront, paintSky, type FacadeKind } from "./textures";
 import type { Block, Building, Pickup, TrafficCar } from "./world";
@@ -129,7 +129,7 @@ export interface Textures {
   plaza: TextureHandle;
   sky: TextureHandle;
   /** `normal` (GU47 WP-28 GC-M2): the relief map derived from the albedo, shift look only. */
-  facade: Record<string, { albedo: TextureHandle; emissive: TextureHandle; normal?: TextureHandle; orm?: TextureHandle }>;
+  facade: Record<string, { /** Average linear colour, for the near-wall calm. */ mean: [number, number, number]; albedo: TextureHandle; emissive: TextureHandle; normal?: TextureHandle; orm?: TextureHandle }>;
   shop: { albedo: TextureHandle; emissive: TextureHandle };
 }
 
@@ -162,7 +162,7 @@ export function paintTextures(quality: "high" | "low", look: LookMode = "origina
       const e = canvas(facadePx, facadePx);
       // 6.4.2 parallax facade shader (`facadeMaterial`) samples albedo + emissive directly; skip unused normal/ORM pixel passes.
       paintFacade(kind, a.g, e.g, facadePx, k * 7 + v + 1, wall);
-      facade[facadeKey(kind, v)] = { albedo: repeating(texture.canvas({ canvas: a.c, colorSpace: "srgb" })), emissive: repeating(texture.canvas({ canvas: e.c, colorSpace: "srgb" })) };
+      facade[facadeKey(kind, v)] = { mean: facadeMean(kind, wall), albedo: repeating(texture.canvas({ canvas: a.c, colorSpace: "srgb" })), emissive: repeating(texture.canvas({ canvas: e.c, colorSpace: "srgb" })) };
     });
   });
   const sa = canvas(1024, 256);
@@ -346,6 +346,27 @@ export const GOD_RAYS = { density: 0.012, color: "#f6f9ff", intensity: 0, godRay
 /** GC-V3: festoon bulb material at a festoon strength 0..1 (quantised). */
 export const festoonMaterial = (strength: number) => material.emissive({ color: FESTOON.color, emissive: FESTOON.color, emissiveIntensity: festoonIntensity(strength) });
 
+/**
+ * Near-wall calm of the facades (flash safety): within `near` metres `share` of the wall is its own average colour, none
+ * from `far`. `desaturate` takes part of the colour out of that average. This lowers the contrast the
+ * speed passes (speedStreaks.ts and the shared motion fade) have to deal with; it is not safe without them.
+ */
+export const FACADE_CALM = { near: 16, far: 42, share: 0.6, desaturate: 0.3 } as const;
+const calmConstants = (wgsl: boolean): string => Object.entries(FACADE_CALM)
+  .map(([k, v]) => `const ${wgsl ? `FACADE_CALM_${k.toUpperCase()}: f32` : `float FACADE_CALM_${k.toUpperCase()}`} = ${v.toFixed(3)};`).join("\n");
+
+/** How much of a painted facade does not follow the wall colour, and its average linear colour (measured; facade-flash.test.ts checks it). */
+export const FACADE_WINDOWS: Record<FacadeKind, { readonly share: number; readonly color: readonly [number, number, number] }> = {
+  tower: { share: 0.575, color: [0.261, 0.283, 0.299] },
+  apartment: { share: 0.486, color: [0.312, 0.299, 0.267] },
+  brick: { share: 0.557, color: [0.3, 0.284, 0.279] }
+};
+/** Average linear colour of a facade tile. */
+export function facadeMean(kind: FacadeKind, wallHex: string): [number, number, number] {
+  const wall = hexRgb(wallHex), { share, color } = FACADE_WINDOWS[kind];
+  return [0, 1, 2].map((k) => wall[k]! * (1 - share) + color[k]! * share) as [number, number, number];
+}
+
 const GC_FACADE_VERTEX_GLSL = /* glsl */ `
 out vec2 vUv;
 out vec3 vWorld;
@@ -363,6 +384,7 @@ const GC_FACADE_FRAGMENT_GLSL = /* glsl */ `
 #include <a3d_noise>
 #include <colorspace_decode>
 #include <a3d_ssr>
+${calmConstants(false)}
 in vec2 vUv;
 in vec3 vWorld;
 in vec3 vNormal;
@@ -371,8 +393,10 @@ void main() {
   vec3 N = normalize(vNormal);
   vec3 V = a3dSafeNormalize(cameraPosition - vWorld, vec3(0.0, 0.0, 1.0));
   vec2 tiledUv = fract(vUv);
-  vec3 alb = a3dSrgbToLinear(texture(facadeAlbedo, tiledUv).rgb);
-  vec3 emTex = a3dSrgbToLinear(texture(facadeEmissive, tiledUv).rgb);
+  // Both maps are sRGB textures, so the sampler already returns linear light. Decoding again turned terracotta into a
+  // saturated red that flashed as it passed, and dark enough to be drawn as window panes.
+  vec3 alb = texture(facadeAlbedo, tiledUv).rgb;
+  vec3 emTex = texture(facadeEmissive, tiledUv).rgb;
 
   // Detect painted window panes (either lit in emissive map or recessed cool-dark pane inside the 4x4 bay grid)
   vec2 cellGrid = vUv * 4.0;
@@ -418,12 +442,18 @@ void main() {
   float ndl = max(dot(N, sunDir), 0.0);
   float hemi = 0.5 + 0.5 * N.y;
   float dayLit = mix(0.95, 0.38, clamp((u_winGlow - 0.15) / 1.25, 0.0, 1.0));
-  vec3 stuccoLit = alb * (mix(vec3(0.22, 0.24, 0.28), vec3(0.44, 0.52, 0.64), hemi) * dayLit + vec3(0.76, 0.74, 0.70) * ndl * dayLit + vec3(0.06, 0.08, 0.11));
+  vec3 wallLight = mix(vec3(0.22, 0.24, 0.28), vec3(0.44, 0.52, 0.64), hemi) * dayLit + vec3(0.76, 0.74, 0.70) * ndl * dayLit + vec3(0.06, 0.08, 0.11);
+  vec3 stuccoLit = alb * wallLight;
 
   float fres = 0.10 + 0.68 * pow(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 4.0);
   vec3 skyRefl = mix(vec3(0.34, 0.48, 0.66), vec3(0.14, 0.22, 0.38), clamp((u_winGlow - 0.15) / 1.25, 0.0, 1.0));
   vec3 paneCol = mix(interior, skyRefl, fres * mix(0.68, 0.36, litRoom));
   vec3 col = mix(stuccoLit, paneCol, isWindow);
+  // Flash safety (WCAG 2.3.1): walls and panes within ~40 m cross the frame edge several times a second, so there they come
+  // closer to the wall's own average colour. Further away they keep their contrast.
+  vec3 calmCol = u_facadeMean * wallLight;
+  calmCol = mix(calmCol, vec3(dot(calmCol, vec3(0.2126, 0.7152, 0.0722))), FACADE_CALM_DESATURATE);
+  col = mix(col, calmCol, FACADE_CALM_SHARE * (1.0 - smoothstep(FACADE_CALM_NEAR, FACADE_CALM_FAR, length(cameraPosition - vWorld))));
 
   float rough = mix(0.80, 0.10, isWindow);
   a3dWriteSsrMaterial(N, vWorld, rough);
@@ -447,7 +477,7 @@ struct GcFacadeVarying {
   return out;
 }`);
 
-const GC_FACADE_FRAGMENT_WGSL = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_COLOR, WGSL_ENVIRONMENT_FOG, "#include <a3d_ssr>"], /* wgsl */ `
+const GC_FACADE_FRAGMENT_WGSL = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_COLOR, WGSL_ENVIRONMENT_FOG, "#include <a3d_ssr>", calmConstants(true)], /* wgsl */ `
 @fragment fn fs_main(
   @builtin(position) fragCoord: vec4<f32>,
   @location(0) vUv: vec2<f32>,
@@ -457,8 +487,8 @@ const GC_FACADE_FRAGMENT_WGSL = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_COLOR, WG
   let N = normalize(vNormal);
   let V = a3dSafeNormalize3(aura.u_cameraPosition - vWorld, vec3<f32>(0.0, 0.0, 1.0));
   let tiledUv = fract(vUv);
-  let alb = a3dSrgbToLinear(textureSample(u_facadeAlbedoTexture, u_facadeAlbedoSampler, tiledUv).rgb);
-  let emTex = a3dSrgbToLinear(textureSample(u_facadeEmissiveTexture, u_facadeEmissiveSampler, tiledUv).rgb);
+  let alb = textureSample(u_facadeAlbedoTexture, u_facadeAlbedoSampler, tiledUv).rgb;
+  let emTex = textureSample(u_facadeEmissiveTexture, u_facadeEmissiveSampler, tiledUv).rgb;
 
   let cellGrid = vUv * 4.0;
   let cellId = floor(cellGrid);
@@ -501,12 +531,16 @@ const GC_FACADE_FRAGMENT_WGSL = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_COLOR, WG
   let ndl = max(dot(N, sunDir), 0.0);
   let hemi = 0.5 + 0.5 * N.y;
   let dayLit = mix(0.95, 0.38, clamp((aura.u_winGlow - 0.15) / 1.25, 0.0, 1.0));
-  let stuccoLit = alb * (mix(vec3<f32>(0.22, 0.24, 0.28), vec3<f32>(0.44, 0.52, 0.64), vec3<f32>(hemi)) * dayLit + vec3<f32>(0.76, 0.74, 0.70) * ndl * dayLit + vec3<f32>(0.06, 0.08, 0.11));
+  let wallLight = mix(vec3<f32>(0.22, 0.24, 0.28), vec3<f32>(0.44, 0.52, 0.64), vec3<f32>(hemi)) * dayLit + vec3<f32>(0.76, 0.74, 0.70) * ndl * dayLit + vec3<f32>(0.06, 0.08, 0.11);
+  let stuccoLit = alb * wallLight;
 
   let fres = 0.10 + 0.68 * a3dPow(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 4.0);
   let skyRefl = mix(vec3<f32>(0.34, 0.48, 0.66), vec3<f32>(0.14, 0.22, 0.38), vec3<f32>(clamp((aura.u_winGlow - 0.15) / 1.25, 0.0, 1.0)));
   let paneCol = mix(interior, skyRefl, vec3<f32>(fres * mix(0.68, 0.36, litRoom)));
-  let col = mix(stuccoLit, paneCol, vec3<f32>(isWindow));
+  var col = mix(stuccoLit, paneCol, vec3<f32>(isWindow));
+  var calmCol = aura.u_facadeMean * wallLight;
+  calmCol = mix(calmCol, vec3<f32>(dot(calmCol, vec3<f32>(0.2126, 0.7152, 0.0722))), vec3<f32>(FACADE_CALM_DESATURATE));
+  col = mix(col, calmCol, vec3<f32>(FACADE_CALM_SHARE * (1.0 - smoothstep(FACADE_CALM_NEAR, FACADE_CALM_FAR, length(aura.u_cameraPosition - vWorld)))));
 
   let rough = mix(0.80, 0.10, isWindow);
   a3dWriteSsrMaterial(N, vWorld, rough);
@@ -522,7 +556,8 @@ export function facadeMaterial(tex: Textures, key: string, windows: number) {
     uniforms: {
       facadeAlbedo: { type: "texture2d", value: asRef(f.albedo) },
       facadeEmissive: { type: "texture2d", value: asRef(f.emissive) },
-      u_winGlow: { type: "f32", value: windows }
+      u_winGlow: { type: "f32", value: windows },
+      u_facadeMean: { type: "vec3", value: f.mean }
     },
     fog: true
   });
