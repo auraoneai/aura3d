@@ -37,6 +37,12 @@ export const IMPACT_BUDGETS: Readonly<Record<SplashTier, ImpactBudget>> = {
 };
 
 export const IMPACT_NODES = { wreck: "sea-wreckage", spray: "sea-spray", smoke: "sea-smoke", splash: "sea-splash" } as const;
+/**
+ * The blended nodes, drawn after the sea (one blended surface sorted by its centre). Never add an opaque one, such as the
+ * drops or the wreckage: with a later opaque draw the renderer would have to move the sea into the opaque phase, and it
+ * refuses to mount (RENDER_ORDER_PHASE_CONFLICT).
+ */
+const AFTER_SEA = [`${IMPACT_NODES.splash}-rings`, `${IMPACT_NODES.splash}-lace`, IMPACT_NODES.spray, IMPACT_NODES.smoke];
 /** Foam and pieces ride above the swell (its crests reach about 0.4 m). */
 const SEA_TOP = 0.35;
 const GRAVITY = 9.81;
@@ -280,8 +286,7 @@ export class SeaImpacts {
       this.mounted = wreck;
       this.dirty = true;
       this.shown = { wreck: true, spray: true, smoke: true };
-      // The sea is one blended surface sorted by its centre: draw foam, spray and smoke after it.
-      for (const id of [...this.splash.ids, IMPACT_NODES.spray, IMPACT_NODES.smoke]) { const node = nodes.get(id); if (node) node.renderOrder = 5; }
+      for (const id of AFTER_SEA) { const node = nodes.get(id); if (node) node.renderOrder = 5; }
     }
     if (!warming || this.splash.field.active) this.splash.frame(nodes as Parameters<SplashRuntime["frame"]>[0], dt);
     this.puffs(nodes, "spray", this.spray, dt, warming);

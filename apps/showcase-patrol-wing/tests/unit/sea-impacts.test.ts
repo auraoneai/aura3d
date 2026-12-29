@@ -56,6 +56,25 @@ describe("patrol wing sea impacts", () => {
     expect(width).toBeLessThan(0.01);
   });
 
+  it("orders only its blended nodes after the sea: an opaque one with a renderOrder stops the renderer from mounting", () => {
+    for (const tier of ["full", "small", "minimal"] as const) {
+      const fx = new SeaImpacts(tier, SEA), { lookup } = fakeNodes();
+      type Spec = { runtime: { id: string }; renderOrder?: number; material: { alphaMode?: string; custom?: { transparent?: boolean } } };
+      const specs = fx.nodes().map((node) => (node as unknown as { toJSON(): Spec }).toJSON());
+      fx.frame(lookup, 1 / 60, true);
+      let opaque = 0;
+      for (const { runtime, renderOrder, material } of specs) {
+        const blended = material.alphaMode === "blend" || material.custom?.transparent === true;
+        const drawn = (lookup.get as unknown as (id: string) => { renderOrder: number })(runtime.id).renderOrder;
+        if (!blended) opaque += 1;
+        expect(renderOrder ?? 0, runtime.id).toBe(0);
+        if (blended) expect(drawn, runtime.id).toBeGreaterThan(0);
+        else expect(drawn, runtime.id).toBe(0);
+      }
+      expect(opaque, tier).toBe(tier === "minimal" ? 1 : 2);
+    }
+  });
+
   it("empties for a new patrol and stays empty after disposal", () => {
     const fx = new SeaImpacts("full", SEA), { lookup } = fakeNodes();
     fx.wreck([0, 20, 0], [1, 0, 0], 28);
