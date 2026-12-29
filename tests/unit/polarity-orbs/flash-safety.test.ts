@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { contrastKept, screenSpeed } from "../../../examples/shared/motion-comfort";
-import { COLLECT_BURST_SECONDS, PYLON_BURST_HZ, RoadComfort, passedScale } from "../../../apps/showcase-polarity-orbs/src/comfort";
+import { COLLECT_BURST_SECONDS, PYLON_BURST_HZ, RoadComfort, SHARP, passedScale, sharpZone } from "../../../apps/showcase-polarity-orbs/src/comfort";
 import { CHASE_HEIGHT, chaseFov } from "../../../apps/showcase-polarity-orbs/src/presentation";
 import { deckSpec, fluxArcSpec, fluxRingSpec, reactiveHexShieldSpec } from "../../../apps/showcase-polarity-orbs/src/scenery";
 import { CONFIG, contactRadius } from "../../../apps/showcase-polarity-orbs/src/sim";
@@ -49,6 +49,21 @@ describe("Polarity Orbs flash safety", () => {
   it("shrinks an orb only after it can no longer touch the ball", () => {
     expect(passedScale(contactRadius(CONFIG.SCALE_CAP, CONFIG.ORB_RADIUS))).toBe(1);
     expect(passedScale(5.5)).toBeLessThan(0.01);
+  });
+
+  it("limits the pieces beside the ball in portrait too, and keeps the 16:9 zone as it was", () => {
+    for (const aspect of [1.5, ASPECT, 844 / 390]) expect(sharpZone(aspect)).toEqual(SHARP);
+    const zone = (aspect: number) => {
+      const pose = { position: [0, CHASE_HEIGHT, 9], target: [0, 0.9, -10], fov: chaseFov(CONFIG.MAX_SPEED, false) };
+      const comfort = new RoadComfort({ camera: { presented: () => pose }, post: { addPostPass: () => () => undefined, setPassUniform: () => undefined } });
+      comfort.frame(1, { x: 0, y: 0.5, z: 0, scale: 1 }, STEP, aspect);
+      return { halfWidth: comfort.uniforms.subject[2], lens: comfort.uniforms.lens[0], depth: comfort.uniforms.subjectReach[0] };
+    };
+    const phone = zone(390 / 844), ballHalf = CONFIG.BALL_RADIUS / phone.depth / phone.lens / 2;
+    // With the 16:9 zone this was more than 0.4, so most of the width went without the brightness limit.
+    expect(phone.halfWidth).toBeLessThan(0.25);
+    // The zone is fully sharp up to 0.75 of its radius: the ball stays inside that.
+    expect(phone.halfWidth * 0.75).toBeGreaterThan(ballHalf);
   });
 
   it("softens the near road and roadside at speed, keeps the way ahead and the ball sharp, and lets go when the road stops", () => {
