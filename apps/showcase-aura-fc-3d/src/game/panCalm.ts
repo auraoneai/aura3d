@@ -1,7 +1,18 @@
 // Aura FC 3D — the crowd softens while the camera pans. Rows of bright supporters on dark stands cross each point of the
 // view several times a second during a pan, which is a flashing hazard (WCAG 2.3.1). A still camera keeps full contrast.
 
+import { MotionComfort, type ComfortHost } from "../../../../examples/shared/motion-comfort";
+
 type Vec3 = readonly [number, number, number];
+
+/**
+ * The shared motion fade over the whole picture: after a long ball the camera swings across bright players, white lines and
+ * mown stripes faster than three changes a second. The ball and whoever is on it stay sharp.
+ */
+export function createPitchComfort(host: ComfortHost): { update(dt: number, aspect: number, ballX: number, ballZ: number): void } {
+  const pass = new MotionComfort(host), ball = { x: 0, y: 0.9, z: 0, halfWidth: 1.2, halfHeight: 1.3, halfDepth: 2 };
+  return { update(dt, aspect, ballX, ballZ) { ball.x = ballX; ball.z = ballZ; pass.update(dt, aspect, ball); } };
+}
 
 /**
  * Pan speed (degrees a second) at which the softening starts, and at which it is complete. Following the ball takes 8 at

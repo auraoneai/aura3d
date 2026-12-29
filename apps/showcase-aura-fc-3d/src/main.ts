@@ -30,7 +30,7 @@ import { HYBRID_LAYERS, ORIGINAL_LOOKS, fcLookMode, usesOriginalBase } from "./g
 import { mountFcTouch } from "./game/touch";
 import { fireFcVfx, registerFcVfxPack, type FcVfxEvent } from "./game/vfx";
 import { TurfScars } from "./game/turfScars";
-import { createPanCalm } from "./game/panCalm";
+import { createPanCalm, createPitchComfort } from "./game/panCalm";
 import { pageGroundFxTier } from "../../../examples/shared/ground-fx";
 import { fcQaCrops } from "./game/qaCrops";
 import { halfPitchWarmPose, warmStadiumMotion, type WarmHalf } from "./game/stadiumWarm";
@@ -423,7 +423,7 @@ function boot(): void {
   const JUICE_EVENTS: Record<string, any> = {
     kick:    { fx: { kind: "spark", count: 6, color: "#d8ff3e", speed: 3.0 }, cue: "kick", rumble: { ms: 22, weak: 0.3 } },
     shot:    { fx: { kind: "streak", count: 8, color: "#ffd76a", speed: 5.2 }, cue: "kick", rumble: { ms: 30, weak: 0.45 }, punch: { fovDeg: 0.6, ms: 120 } },
-    goal:    { fx: { kind: "ring", count: 16, color: "#d8ff3e", speed: 4.0 }, cue: "goal", hitStop: 0.09, shake: shakeOff ? 0 : 0.6, punch: { fovDeg: 2.0, dolly: -0.3, ms: 320 }, flash: { color: "#d8ff3e", peak: 0.2, ms: 220 }, rumble: { ms: 90, strong: 0.7, weak: 0.9 } },
+    goal:    { fx: { kind: "ring", count: 16, color: "#d8ff3e", speed: 4.0 }, cue: "goal", hitStop: 0.09, shake: shakeOff ? 0 : 0.6, punch: { fovDeg: 2.0, dolly: -0.3, ms: 320 }, flash: { color: "#d8ff3e", peak: 0.08, ms: 220 }, rumble: { ms: 90, strong: 0.7, weak: 0.9 } },
     save:    { fx: { kind: "spark", count: 10, color: "#7dfcff", speed: 3.6 }, cue: "save", punch: { fovDeg: 1.0, ms: 180 }, flash: { color: "#7dfcff", peak: 0.12, ms: 130 } },
     post:    { cue: "post", shake: shakeOff ? 0 : 0.25, flash: { color: "#ffb3ac", peak: 0.1, ms: 110 } },
     tackle:  { fx: { kind: "dust", count: 6, color: "#cfc8a8", speed: 1.6 }, hitStop: 0.05, shake: shakeOff ? 0 : 0.35, rumble: { ms: 50, strong: 0.5 } },
@@ -493,6 +493,7 @@ function boot(): void {
   let introStartMs = 0;
   let shownMode: CamMode = cam.mode;
   const panCalm = createPanCalm();
+  const pitchComfort = createPitchComfort(app as any);
   let camCuts = 0;
   const replayBuf = createReplayBuffer();
   let replay: { plan: ReplayPlayback; elapsed: number; side: number; frame: ReplayFrame | null } | null = null;
@@ -604,6 +605,8 @@ function boot(): void {
     const posedFov = qaFrozen ? fit.fov : clamp(fit.fov + impactFovDelta, 24, 78);
     (app as any).camera?.setPose?.({ position: posedEye, target: cam.target, fov: posedFov }, cut ? { cut: true } : undefined);
     setCrowdCalm(world, panCalm.step(posedEye, cam.target, dt, cut));
+    const shownBall = replay?.frame?.ball ?? b;
+    pitchComfort.update(dt, aspect, shownBall.x, shownBall.z);
     snapFcVsm(posedEye);
   }
   function hasUserInput(): boolean {
