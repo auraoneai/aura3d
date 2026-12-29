@@ -29,7 +29,8 @@ import {
   type ImpactRig
 } from "@aura3d/engine/game";
 import { createLocomotionKit } from "@aura3d/animation";
-import { MotionComfort, SHORT_SMEAR } from "../../../examples/shared/motion-comfort";
+import { MotionComfort } from "../../../examples/shared/motion-comfort";
+import { TURN_COMFORT } from "./game/turnComfort.js";
 
 /** ElevenLabs sample pack for this route; `{format}` is resolved by the sound engine's format probe. */
 const packUrl = (id: string): string => `/packs/pips-big-leap/${id}.{format}`;
@@ -279,7 +280,7 @@ const pipsGame = createGame({
 
 const app = pipsGame.app;
 /** Softens scenery that sweeps across the screen while the follow camera runs and turns (flash safety, WCAG 2.3.1). */
-const comfort = new MotionComfort(app, { strength: SHORT_SMEAR });
+const comfort = new MotionComfort(app, { strength: TURN_COMFORT });
 const lifetime = new AbortController();
 const { signal } = lifetime;
 let viewportFrame = 0;
