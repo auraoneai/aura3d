@@ -164,8 +164,9 @@ export function createCrossHopV64Enhancements(): CrossHopV64Runtime {
   // 4. material.study — curated procedural "roman-paving" stepping-stone crossing markers on meadow verges
   const steppingStoneMat = material.study("roman-paving", {
     scale: 2.8,
-    color: "#d4cbb8",
-    accentColor: "#7e7668",
+    // Mid-tone stone: pale slabs jumping a lane with every hop read as a flash.
+    color: "#948d7c",
+    accentColor: "#6e6759",
     roughness: 0.78,
     metallic: 0.04
   });

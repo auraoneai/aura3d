@@ -35,7 +35,8 @@ import {
 import { critterPartAngles, critterPartPose, type CritterMotionState } from "./critterRig";
 import { createCrossHopLiving, type CrossHopLivingRuntime } from "./livingCrossHop";
 import { createCrossHopV64Enhancements, type CrossHopV64Runtime } from "./crossHopV64";
-import { createSplashRuntime, detectSplashTier, type SplashRuntime } from "../../../../examples/shared/liquid-splash";
+import { createSplashRuntime, detectSplashTier, WATER_STYLE, type SplashRuntime } from "../../../../examples/shared/liquid-splash";
+import { groundLevel, luminance, moverTint, nearWeight, paintLevel, railLevel, settle } from "./laneContrast";
 
 let activeCrossHopLiving: CrossHopLivingRuntime | null = null;
 let activeCrossHopV64: CrossHopV64Runtime | null = null;
@@ -76,6 +77,8 @@ const CAP = {
   // used to go into the static "detail" pool, whose slots are only reset when the visible rows change, so each frame's
   // couplers piled up (up to ~220 dark slabs standing in a row along the rail lane).
   coupler: 6 * (TRAIN_CARS - 1),
+  // Unlit warning paint that comes and goes (tram rails, lava rims near the camera).
+  warn: 72,
   // GU47 CH47-07 + WP-14: one instanced pool per ground surface + distant horizon hills/skyline.
   felt: 44, asphalt: 44, water: 32, gravel: 26, lava: 26, horizon: 44,
   // GU47 phase 4: sun-cast shadow decals (vivid and 4.6 looks; empty in the diorama).
@@ -340,8 +343,10 @@ function instIdol(k: IdolPoolKey, x: number, y: number, z: number, ry = 0): void
  * Moving parts: draws a wheeled Idol vehicle body (raised by its wheel lift) and its separate wheels, which spin by the
  * distance travelled (`travel`, along the vehicle's forward axis) over the wheel radius (see vehicleWheelPoses).
  */
-function instIdolVehicle(k: IdolPoolKey, x: number, roadY: number, z: number, ry: number, travel: number): void {
+function instIdolVehicle(k: IdolPoolKey, x: number, roadY: number, z: number, ry: number, travel: number, tint: string): void {
   instIdol(k, x, roadY + idolBodyLift(k), z, ry);
+  const body = P(k);
+  if (body.n > 0) body.cols[body.n - 1] = tint;
   for (const w of vehicleWheelPoses(k, x, roadY, z, ry, travel)) {
     const p = P(w.pool);
     if (p.n >= CAP[w.pool]) return;
@@ -349,7 +354,7 @@ function instIdolVehicle(k: IdolPoolKey, x: number, roadY: number, z: number, ry
     sp.position[0] = w.position[0]; sp.position[1] = w.position[1]; sp.position[2] = w.position[2];
     sp.rotation[0] = w.rotation[0]; sp.rotation[1] = w.rotation[1]; sp.rotation[2] = w.rotation[2];
     sp.scale[0] = w.scale; sp.scale[1] = w.scale; sp.scale[2] = w.scale;
-    p.cols[p.n] = "#ffffff";
+    p.cols[p.n] = tint;
     p.n++;
   }
 }
@@ -775,9 +780,12 @@ export function buildScene(): unknown {
   return lookMode === "original" ? buildOriginalScene() : buildDioramaScene();
 }
 
+/** Every platform hop throws water: at full white, several splashes a second flash (WCAG 2.3.1). */
+export const RIVER_STYLE = { ...WATER_STYLE, sheet: [0.3, 0.5, 0.58], drop: [0.42, 0.6, 0.66], foam: [0.4, 0.52, 0.55] } as const;
+
 /** The river's thrown water, rings and foam (examples/shared/liquid-splash.ts); one set of buffers, rebuilt only with the scene. */
 function buildRiverSplashNodes(): never[] {
-  riverSplash = createSplashRuntime({ id: "river-throw", tier: detectSplashTier(reducedMotion) });
+  riverSplash = createSplashRuntime({ id: "river-throw", tier: detectSplashTier(reducedMotion), style: RIVER_STYLE });
   return riverSplash.nodes as never[];
 }
 
@@ -1193,6 +1201,7 @@ function poolNodes(diorama: boolean, flatFloor = diorama, floorColor?: string) {
     instances.box({ name: "lane-ground", size: [1, 1, 1], material: groundMat, transforms: pad(CAP.ground), receiveShadow: true, castShadow: false }).runtime(game.runtimeNode("pool-ground")),
     instances.box({ name: "lane-detail", size: [1, 1, 1], material: detailMat, transforms: pad(CAP.detail), castShadow: false, receiveShadow: true }).runtime(game.runtimeNode("pool-detail")),
     instances.box({ name: "train-coupler", size: [1, 1, 1], material: detailMat, transforms: pad(CAP.coupler), castShadow: false, receiveShadow: true }).runtime(game.runtimeNode("pool-coupler")),
+    instances.box({ name: "lane-warning", size: [1, 1, 1], material: detailMat, transforms: pad(CAP.warn), castShadow: false, receiveShadow: true }).runtime(game.runtimeNode("pool-warn")),
     instances.box({ name: "lane-glow", size: [1, 1, 1], material: glowMat, transforms: pad(CAP.glow), castShadow: false }).runtime(game.runtimeNode("pool-glow")),
     instances.box({ name: "scenery-glow", size: [1, 1, 1], material: glowMat, transforms: pad(CAP.glowS), castShadow: false }).runtime(game.runtimeNode("pool-glowS")),
     instances.custom(buildHorizonRidgeSpec(), { name: "horizon-ridge", material: material.pbr({ color: "#ffffff", roughness: 0.94, metalness: 0, clearcoat: 0, sheen: 0 }), transforms: pad(CAP.horizon), castShadow: false, receiveShadow: false }).runtime(game.runtimeNode("pool-horizon")),
@@ -2224,7 +2233,7 @@ export function syncVisuals(alpha = 1): void {
           for (let c = 0; c < TRAIN_CARS; c++) {
             const cx = x + (c - (TRAIN_CARS - 1) / 2) * TRAIN_CAR_LENGTH;
             // Idol pass: the lead car is the bullet-nose locomotive, the rest are matching coaches (every look).
-            instIdolVehicle(c !== leadIdx ? "coach" : "train", cx, roadTopY, z, ry + IDOL_ALONG_X, cx * l.dir);
+            instIdolVehicle(c !== leadIdx ? "coach" : "train", cx, roadTopY, z, ry + IDOL_ALONG_X, cx * l.dir, moverTint(r - st.playerRow));
             if (lookMode !== "original" && c < TRAIN_CARS - 1) {
               inst("coupler", cx + TRAIN_CAR_LENGTH * 0.5, roadTopY + 0.34, z, 0.16, 0.36, 0.52, "#1f2430");
             }
@@ -2232,7 +2241,7 @@ export function syncVisuals(alpha = 1): void {
           const [th, td] = SHADE_SIZE.train!;
           shade(x, roadTopY, z, TRAIN_CARS * TRAIN_CAR_LENGTH * 0.98, td, th);
         } else {
-          instIdolVehicle(pool, x, roadTopY + lift, z, ry + IDOL_ALONG_X, x * l.dir);
+          instIdolVehicle(pool, x, roadTopY + lift, z, ry + IDOL_ALONG_X, x * l.dir, moverTint(r - st.playerRow));
           const [sh, sd] = SHADE_SIZE[pool] ?? [0.8, 0.95];
           const lengths = MOVER_LENGTH as Record<string, number>;
           shade(x, roadTopY, z, (lengths[pool] ?? lengths[kind] ?? 2) * 0.96, sd, sh + lift);
@@ -2386,7 +2395,7 @@ export function syncVisuals(alpha = 1): void {
     if (petals) petals.setPosition(px * 0.4, 0, pz - 3);
   } catch { /* no-op */ }
 
-  // hawk + idle-hawk ground shadow circle + flashing red rail light cone
+  // hawk + idle-hawk ground shadow circle + red rail light cone
   const warn = st.mode === "run" ? Math.min(1, Math.max(0, st.idle - 1.4) / (HAWK_KILL - 1.4)) : 0;
   const hawkShadow = nodes.get("hawk-ground-shadow");
   if (hawkShadow) {
@@ -2410,8 +2419,8 @@ export function syncVisuals(alpha = 1): void {
       if (u < cyc.warn + cyc.cross) { alertZ = laneZ(r); break; }
     }
     if (alertZ !== null) {
-      const flashOn = reducedMotion || Math.sin(tr * 16) > 0;
-      railCone.setVisible?.(flashOn);
+      // Steady: a cone this wide must not strobe (WCAG 2.3.1); the crossing lamps carry the blink.
+      railCone.setVisible?.(true);
       railCone.setPosition(px, 0.88, alertZ);
       railCone.setRotation?.(Math.PI * 0.44, 0, 0);
     } else {
@@ -2506,12 +2515,13 @@ function paintDioramaGround(l: Lane, z: number): boolean {
   if (lookMode === "vivid") {
     const pal = THEMES[l.theme].palette;
     const S = THEME_LOOKS[l.theme]!.surfaces;
+    const near = nearWeight(l.row - st.playerRow), level = groundLevel(luminance(pal.meadow));
     switch (l.type) {
       case "meadow": inst("felt", 0, 0, z, STRIP_W, 0.24, LANE_D * 0.975, pal.meadow); return true;
-      case "road": inst("asphalt", 0, 0, z, STRIP_W, 0.24, LANE_D, pal.road); return true;
-      case "tram": inst("asphalt", 0, 0, z, STRIP_W, 0.24, LANE_D, S.gravel); return true;
+      case "road": inst("asphalt", 0, 0, z, STRIP_W, 0.24, LANE_D, settle(pal.road, level, near)); return true;
+      case "tram": inst("asphalt", 0, 0, z, STRIP_W, 0.24, LANE_D, settle(S.gravel, level, near)); return true;
       case "river": inst("water", 0, -0.08, z, STRIP_W, 0.16, LANE_D, pal.water); return true;
-      case "rail": inst("gravel", 0, -0.02, z, STRIP_W, 0.2, LANE_D, pal.railbed); return true;
+      case "rail": inst("gravel", 0, -0.02, z, STRIP_W, 0.2, LANE_D, settle(pal.railbed, level, near)); return true;
       case "lava": inst("lava", 0, -0.08, z, STRIP_W, 0.16, LANE_D, pal.lava); return true;
     }
     return false;
@@ -2544,6 +2554,9 @@ function paintLaneDetails(l: Lane, r: number, tr: number, statics: boolean, play
   const S = THEME_LOOKS[l.theme]!.surfaces;
   const th = THEMES[l.theme];
   const pal = th.palette;
+  // Paint and rails near the camera keep their hue at about the meadow's brightness (see laneContrast.ts).
+  const near = rich ? nearWeight(r - st.playerRow) : 0;
+  const paint = (hex: string): string => settle(hex, paintLevel(luminance(pal.meadow)), near);
   switch (l.type) {
     case "meadow":
       if (statics && withGround) inst("ground", 0, 0, z, STRIP_W, 0.24, LANE_D, pal.meadow);
@@ -2552,12 +2565,12 @@ function paintLaneDetails(l: Lane, r: number, tr: number, statics: boolean, play
       if (!statics) break;
       if (withGround) inst("ground", 0, 0, z, STRIP_W, 0.24, LANE_D, pal.road);
       // Crisp painted highway dashes + edge markings + crosswalk bars at meadow-to-road transitions (WP-14).
-      for (let x = -16; x < 17; x += 4) inst("detail", x, 0.121, z, 1.48, 0.008, 0.095, rich ? S.dash : "#cfd6de");
-      inst("detail", 0, 0.121, z - LANE_D * 0.44, STRIP_W, 0.008, 0.075, rich ? "#edf2f8" : pal.shoulder);
-      inst("detail", 0, 0.121, z + LANE_D * 0.44, STRIP_W, 0.008, 0.075, rich ? "#edf2f8" : pal.shoulder);
+      for (let x = -16; x < 17; x += 4) inst("detail", x, 0.121, z, 1.48, 0.008, 0.095, rich ? paint(S.dash) : "#cfd6de");
+      inst("detail", 0, 0.121, z - LANE_D * 0.44, STRIP_W, 0.008, 0.075, rich ? paint("#edf2f8") : pal.shoulder);
+      inst("detail", 0, 0.121, z + LANE_D * 0.44, STRIP_W, 0.008, 0.075, rich ? paint("#edf2f8") : pal.shoulder);
       if (rich && r > 0 && lane(r - 1).type === "meadow" && r % 3 === 1) {
         for (let zb = -0.32; zb <= 0.34; zb += 0.16) {
-          inst("detail", 0, 0.122, z + zb, 0.82, 0.008, 0.08, "#f4f7fc");
+          inst("detail", 0, 0.122, z + zb, 0.82, 0.008, 0.08, paint("#f4f7fc"));
         }
       }
       break;
@@ -2565,11 +2578,13 @@ function paintLaneDetails(l: Lane, r: number, tr: number, statics: boolean, play
     case "tram": {
       if (statics) {
         if (withGround) inst("ground", 0, 0, z, STRIP_W, 0.24, LANE_D, "#8b9099");
-        inst("detail", 0, 0.122, z - 0.32, STRIP_W, 0.016, 0.08, "#3a3d44");
-        inst("detail", 0, 0.122, z + 0.32, STRIP_W, 0.016, 0.08, "#3a3d44");
+        const rail = settle("#3a3d44", railLevel(luminance(pal.meadow)), near);
+        inst("detail", 0, 0.122, z - 0.32, STRIP_W, 0.016, 0.08, rail);
+        inst("detail", 0, 0.122, z + 0.32, STRIP_W, 0.016, 0.08, rail);
       }
-      // Lit when a tram will reach the player's column within a second (CH-4).
-      if (railWarning(l, tr, playerX)) inst("glow", 0, 0.128, z, STRIP_W, 0.016, 0.5, "#f2c94c");
+      // Both rails turn amber when a tram will reach the player's column within a second (CH-4). Rails only: the old
+      // glowing strip lit the whole lane white with every tram, a flash across the view (WCAG 2.3.1).
+      if (railWarning(l, tr, playerX)) for (const side of [-1, 1] as const) inst("warn", 0, 0.128, z + side * 0.32, STRIP_W, 0.018, 0.1, "#ffb52e");
       break;
     }
     case "river":
@@ -2587,7 +2602,7 @@ function paintLaneDetails(l: Lane, r: number, tr: number, statics: boolean, play
       if (statics) {
         if (withGround) inst("ground", 0, -0.02, z, STRIP_W, 0.2, LANE_D, pal.railbed);
         // Batched single-draw timber sleepers, steel tie plates & dual rails across STRIP_W (WP-13 >=60 FPS batching).
-        inst("railTrack", 0, 0.078, z, 1, 1, 1, rich ? "#ffffff" : "#dce2ea");
+        inst("railTrack", 0, 0.078, z, 1, 1, 1, rich ? settle("#ffffff", 0.42, near) : "#dce2ea");
         // Crossing posts, porcelain crossbuck X blades & brass signal bell crown at both signals (CH-E5, WP-13).
         for (const side of [-1, 1] as const) {
           const sz = z + side * LANE_D * 0.42;
@@ -2614,7 +2629,7 @@ function paintLaneDetails(l: Lane, r: number, tr: number, statics: boolean, play
         gate = 1 - t1 * t1 * (3 - 2 * t1);
       }
       const ang = (1 - gate) * 1.43; // 82 deg upright -> 0 deg lowered horizontal
-      const blink = Math.sin(tr * 16) > 0;
+      const blink = Math.sin(tr * 9) > 0; // 1.4 blinks a second
       for (const side of [-1, 1] as const) {
         const sz = z + side * LANE_D * 0.42;
         const sx = side * RAIL_SIGNAL_X;
@@ -2642,8 +2657,7 @@ function paintLaneDetails(l: Lane, r: number, tr: number, statics: boolean, play
         if (withGround) inst("ground", 0, -0.08, z, STRIP_W, 0.16, LANE_D, pal.lava);
         for (let x = -15; x < 16; x += 3.1) inst("detail", x, 0.01, z + (((r * 7 + x) % 3) - 1) * 0.3, 1.3, 0.06, 0.36, pal.crust);
       }
-      inst("glow", 0, 0.01, z - LANE_D * 0.46, STRIP_W, 0.03, 0.08, "#ff6a2a");
-      inst("glow", 0, 0.01, z + LANE_D * 0.46, STRIP_W, 0.03, 0.08, "#ff6a2a");
+      for (const side of [-1, 1] as const) inst(near > 0 ? "warn" : "glow", 0, 0.01, z + side * LANE_D * 0.46, STRIP_W, 0.03, 0.08, near > 0 ? "#c44a1c" : "#ff6a2a");
       break;
   }
 }

@@ -373,6 +373,10 @@
         "practical": false
       },
       {
+        "node": "lane-warning",
+        "practical": false
+      },
+      {
         "node": "lane-glow",
         "emissiveIntensity": 1.05,
         "practical": true

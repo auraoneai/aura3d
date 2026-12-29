@@ -1,5 +1,6 @@
 /** Cross Hop — endless lane-hopper showcase (PRD: docs/prd/cross-hop.md). */
 import { game, createFixedStepLoop, looks } from "@aura3d/engine";
+import { MotionComfort } from "../../showcase-pips-big-leap/src/game/motionComfort";
 import { createGame, createGradingLut, createImpactRig, createProceduralSfx, warmPrograms } from "@aura3d/engine/game";
 import { buildScene, probeScene, bindApp, step, syncVisuals, stageGameplayResources, st, startRun, evidenceExtra, setPaused, setReducedMotion, setLookMode, setP4Dress, getLookMode, deathEffect, dioramaView, mountSpectators, setCameraImpact, triggerCrossHopAudioGraph, SIM_STEP } from "./game/core";
 import { qaCrops } from "./game/qa";

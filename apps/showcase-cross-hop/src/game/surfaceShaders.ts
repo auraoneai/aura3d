@@ -464,6 +464,11 @@ void main() {
   float logLaneRibbon = (1.0 - smoothstep(0.06, 0.38, bankDist)) * smoothstep(0.48, 0.88, chNoise(vec2(p.x * 0.68 - t * 0.60, p.y * 2.5))) * bubbleLace * 0.32;
   float crestFoam = smoothstep(0.50, 0.88, crest) * bubbleLace * 0.30;
   float foam = clamp(bankFoam + logLaneRibbon + crestFoam, 0.0, 0.94);
+  // White lace and glints sweep past the camera with every hop: near it they stay close to the water's own brightness (WCAG 2.3.1).
+  float nearCam = 1.0 - smoothstep(8.0, 13.0, distance(cameraPosition, vWorld));
+  foam *= 1.0 - 0.72 * nearCam;
+  waterSparkle *= 1.0 - 0.85 * nearCam;
+  spec *= 1.0 - 0.7 * nearCam;
 
   vec3 skyRefl = mix(vec3(0.46, 0.72, 0.95), tint * 0.65 + vec3(0.32, 0.46, 0.60), 0.35);
   vec3 col = mix(body, skyRefl, clamp(F * 0.58, 0.02, 0.48)) + foamColor * (spec + waterSparkle);
@@ -556,10 +561,13 @@ ${SIERRA_WATER_HELPERS_WGSL}
   let bankFoam = bankBand * smoothstep(0.15, 0.72, bubbleLace * 0.88 + bankBand * 0.48) * 0.92;
   let logLaneRibbon = (1.0 - smoothstep(0.06, 0.38, bankDist)) * smoothstep(0.48, 0.88, a3dValueNoise2(vec2<f32>(p.x * 0.68 - t * 0.60, p.y * 2.5))) * bubbleLace * 0.32;
   let crestFoam = smoothstep(0.50, 0.88, crest) * bubbleLace * 0.30;
-  let foam = clamp(bankFoam + logLaneRibbon + crestFoam, 0.0, 0.94);
+  // White lace and glints sweep past the camera with every hop: near it they stay close to the water's own brightness (WCAG 2.3.1).
+  let nearCam = 1.0 - smoothstep(8.0, 13.0, distance(aura.u_cameraPosition, vWorld));
+  let foam = clamp(bankFoam + logLaneRibbon + crestFoam, 0.0, 0.94) * (1.0 - 0.72 * nearCam);
+  let glint = waterSparkle * (1.0 - 0.85 * nearCam) + spec * (1.0 - 0.7 * nearCam);
 
   let skyRefl = mix(vec3<f32>(0.46, 0.72, 0.95), tint * 0.65 + vec3<f32>(0.32, 0.46, 0.60), 0.35);
-  var col = mix(body, skyRefl, clamp(F * 0.58, 0.02, 0.48)) + aura.u_foamColor * (spec + waterSparkle);
+  var col = mix(body, skyRefl, clamp(F * 0.58, 0.02, 0.48)) + aura.u_foamColor * glint;
   col = mix(col, aura.u_foamColor, foam * 0.82);
   let fogged = a3dApplyEnvironmentFog(col, vWorld, fragCoord.xy);
   a3dWriteSsrMaterialPbr(N, vWorld, mix(clamp(sqrt(alphaEff), 0.06, 0.42), 0.52, foam), 0.0, vec3<f32>(0.02));
@@ -621,6 +629,8 @@ void main() {
   vec3 ember = max(vInstColor.rgb * 1.15, magmaColor);
   vec3 col = mix(basaltRope, ember, smoothstep(0.16, 0.64, heat));
   col = mix(col, hotCore, smoothstep(0.70, 0.96, heat));
+  // Near the camera the veins dim: whole lava lanes pass it with every hop (WCAG 2.3.1).
+  col = mix(col, ember * 0.42, 0.75 * (1.0 - smoothstep(8.0, 13.0, distance(cameraPosition, vWorld))));
   a3dWriteSsrMaterial(vec3(0.0, 1.0, 0.0), vWorld, mix(0.78, 0.18, smoothstep(0.28, 0.85, heat)));
   outColor = vec4(col, 1.0);
 }`;
@@ -653,6 +663,8 @@ void main() {
   let ember = max(vInstColor.rgb * 1.15, aura.u_magmaColor);
   var col = mix(basaltRope, ember, smoothstep(0.16, 0.64, heat));
   col = mix(col, hotCore, smoothstep(0.70, 0.96, heat));
+  // Near the camera the veins dim: whole lava lanes pass it with every hop (WCAG 2.3.1).
+  col = mix(col, ember * 0.42, 0.75 * (1.0 - smoothstep(8.0, 13.0, distance(aura.u_cameraPosition, vWorld))));
   let fogged = a3dApplyEnvironmentFog(col, vWorld, fragCoord.xy);
   a3dWriteSsrMaterial(vec3<f32>(0.0, 1.0, 0.0), vWorld, mix(0.78, 0.18, smoothstep(0.28, 0.85, heat)));
   return vec4<f32>(fogged, 1.0);
