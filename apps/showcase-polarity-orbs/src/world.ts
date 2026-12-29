@@ -68,6 +68,8 @@ import {
 } from "./art/proceduralModels";
 import { CAMERA_FAR, chaseFov, type Shown } from "./presentation";
 import { BACKDROP_GROUPS, addBackdrop, updateBackdrop } from "./backdrop";
+import { BREAKS_NODE, OrbBreaks, breaksNode } from "./breaks";
+import { detectSplashTier } from "../../../examples/shared/liquid-splash";
 
 type NodeHandle = ReturnType<AuraApp["nodes"]["require"]>;
 type SceneBuilder = ReturnType<typeof scene>;
@@ -676,6 +678,8 @@ export function buildWorld(_options: WorldOptions): World {
   addMaterialBatch("powerups", powerups, material.opal({ scale: 5.5, flash: 1.05, seed: 3, body: "#e8f4ff" }), true, false);
   const particles = new Batch(particleMesh(), CONFIG.POOL_PARTICLES, [1, 1, 1], CORRIDOR_BOUNDS);
   addBatch("particles", particles, toonSpec([1, 1, 1], undefined, [0, 0, 0], true), false, false);
+  const breaksTier = detectSplashTier(false);
+  builder.add(breaksNode(breaksTier));
   const plasmaBursts = new Batch(PLASMA_FRAMES[0]!, PLASMA_POOL, [1, 1, 1], CORRIDOR_BOUNDS);
   addBatch("plasma-bursts", plasmaBursts, plasmaBurstSpec(PLASMA_ATLAS.texture, CYBER_LUT.texture), false, false);
   // 5.7.0 live-texture plasma flipbook emitter (`effects.flipbook({ texture: PLASMA_ATLAS.texture })`)
@@ -852,6 +856,8 @@ export function buildWorld(_options: WorldOptions): World {
       let lastCollected = 0;
       let lastLives: number = CONFIG.MAX_LIVES;
       let lastShield = false;
+      let calm = false;
+      const breaks = new OrbBreaks(breaksTier, () => app.nodes.get?.(BREAKS_NODE), () => calm);
       let lastPylonPulse = -1;
       let ringT = Infinity;
       let spellT = Infinity;
@@ -908,8 +914,11 @@ export function buildWorld(_options: WorldOptions): World {
           ringT = Infinity;
           spellT = Infinity;
           for (const b of bursts) b.active = false;
+          breaks.reset();
         }
         lastTick = o.tick;
+        calm = reducedMotion;
+        breaks.update(simNow, dt, o.distance);
 
         /* Dual-tone world blend: sky + deck dominance shifts smoothly while hero orb flips crisp 180° gyroscope */
         const target = o.polarity === 1 ? 0 : 1;
@@ -1398,6 +1407,7 @@ export function buildWorld(_options: WorldOptions): World {
       }
 
       function warm(on: boolean): void {
+        breaks.pieces.warm(on);
         if (on) {
           for (let i = 0; i < CONFIG.POOL_ORBS; i++) {
             orbs.place(i, (i % 3) * 2.3 - 2.3, 0.9, -40 - Math.floor(i / 3), 0, 1, 1, 1);
