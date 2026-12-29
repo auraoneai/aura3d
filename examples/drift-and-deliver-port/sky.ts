@@ -210,7 +210,8 @@ in vec2 vUv;
 in vec3 vW;
 out vec4 outColor;
 void main() {
-  vec3 base = a3dSrgbToLinear(texture(farPalette, vUv).rgb) * farLight;
+  // An sRGB texture: the sampler already returns linear light. Decoded twice, the towers were navy and flashed between pale walls.
+  vec3 base = texture(farPalette, vUv).rgb * farLight;
   // windows: 6 m x 3.5 m cells on the tower walls, a seeded fraction lit
   vec2 cell = floor(vec2((vW.x + vW.z) / 6.0, vW.y / 3.5));
   float lit = step(1.0 - farLitFraction, a3dHash21(cell)) * step(6.0, vW.y);
@@ -239,7 +240,7 @@ struct ShiftFarVarying {
 
 export const SHIFT_FAR_FRAGMENT_WGSL = wgslStage([WGSL_COLOR, WGSL_NOISE, WGSL_FOG], /* wgsl */ `
 @fragment fn fs_main(@location(0) vUv: vec2<f32>, @location(1) vW: vec3<f32>) -> @location(0) vec4<f32> {
-  var base = a3dSrgbToLinear(textureSample(u_farPaletteTexture, u_farPaletteSampler, vUv).rgb) * aura.u_farLight;
+  var base = textureSample(u_farPaletteTexture, u_farPaletteSampler, vUv).rgb * aura.u_farLight;
   let cell = floor(vec2<f32>((vW.x + vW.z) / 6.0, vW.y / 3.5));
   let lit = step(1.0 - aura.u_farLitFraction, a3dHash21(cell)) * step(6.0, vW.y);
   let f = fract(vec2<f32>((vW.x + vW.z) / 6.0, vW.y / 3.5));

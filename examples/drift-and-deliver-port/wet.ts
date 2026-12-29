@@ -22,12 +22,16 @@ export const WET = { asphalt: 0.34, puddle: 0.04, pavement: 0.85, block: 0.8 } a
 /**
  * Flash safety (WCAG 2.3.1): in a turn the crosswalks, lines and kerbs sweep past the camera against near black asphalt. Wet
  * paving and worn, wet paint stay under 0.36 relative luminance, so what is left of that step after the motion fade is safe.
+ * The asphalt itself is dark slate, not black: on black the crossing's stripes flashed 7 times a second behind the car.
  */
+export const WET_ASPHALT = "#b8c0cc";
 export const WET_PAVING = "#bebfc1";
 const WET_KERB = "#e6e6e6";
 /** Width of the light kerb lip `paintRoadTile` paints, metres. */
 const KERB_LIP = 0.28;
-export const WET_PAINT: LanePaint = { white: "#8f9195", yellow: "#a98329" };
+export const WET_PAINT: LanePaint = { white: "#6b6d6f", yellow: "#7f621e" };
+/** Nothing on the asphalt is brighter than this per channel, whatever was painted under the wet look. */
+const WET_CAP = "#7d7b7c";
 
 const grey = (v: number): string => {
   const b = Math.round(Math.max(0, Math.min(1, v)) * 255);
@@ -77,18 +81,23 @@ export function puddleAt(x: number, z: number): boolean {
 function asphaltBands(g: WetCtx, m: (v: number) => number): void {
   for (const c of [0, TILE_M]) {
     g.fillRect(0, m(c - ASPHALT_HALF), m(TILE_M), m(2 * ASPHALT_HALF));
-    g.fillRect(m(c - ASPHALT_HALF), 0, m(2 * ASPHALT_HALF), m(TILE_M));
+    // between the crossings only: painted twice, they came out black
+    g.fillRect(m(c - ASPHALT_HALF), m(ASPHALT_HALF), m(2 * ASPHALT_HALF), m(TILE_M - 2 * ASPHALT_HALF));
   }
 }
 
 /** Darkens the painted asphalt toward wet charcoal and deepens the puddles (multiply pass over the albedo). */
-export function wetRoad(g: WetCtx, px: number): void {
+export function wetRoad(g: WetCtx, px: number, asphalt: string = WET_ASPHALT): void {
   const S = px / TILE_M;
   const m = (v: number): number => v * S;
   g.globalCompositeOperation = "multiply";
   g.globalAlpha = 1;
-  g.fillStyle = "#5c626d";
+  g.fillStyle = asphalt;
   asphaltBands(g, m);
+  g.globalCompositeOperation = "darken";
+  g.fillStyle = WET_CAP;
+  asphaltBands(g, m);
+  g.globalCompositeOperation = "multiply";
   // everything inside the kerbs: sidewalks and the paved block
   g.fillStyle = WET_PAVING;
   g.fillRect(m(ASPHALT_HALF), m(ASPHALT_HALF), m(TILE_M - 2 * ASPHALT_HALF), m(TILE_M - 2 * ASPHALT_HALF));

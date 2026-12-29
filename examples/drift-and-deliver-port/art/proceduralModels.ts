@@ -1536,7 +1536,8 @@ export interface PropPlacementInput {
 /** Shared street-prop surface palette (`clearcoat: 0, sheen: 0` on instanced city batches). */
 function propSurfaceMaterials() {
   return {
-    castIron: unnamed(material.metal({ color: "#272d34", roughness: 0.5, metallic: 0.68, clearcoat: 0, sheen: 0 })),
+    // weathered, like the far posts (city.ts pushPosts): near black poles flashed against the pale walls they passed
+    castIron: unnamed(material.metal({ color: "#858b94", roughness: 0.6, metallic: 0.2, clearcoat: 0, sheen: 0 })),
     brushedSteel: unnamed(material.metal({ color: "#b9c4cf", roughness: 0.34, metallic: 0.82, clearcoat: 0, sheen: 0 })),
     brass: unnamed(material.metal({ color: "#d5a449", roughness: 0.28, metallic: 0.88, clearcoat: 0, sheen: 0 })),
     vermilion: unnamed(material.pbr({ color: "#cf3f2e", roughness: 0.34, metallic: 0.08, clearcoat: 0, sheen: 0 })),

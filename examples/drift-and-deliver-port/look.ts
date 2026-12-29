@@ -349,10 +349,10 @@ export const festoonMaterial = (strength: number) => material.emissive({ color: 
 /**
  * Near-wall calm of the facades (flash safety): within `near` metres `share` of the wall is its own average colour, none
  * from `far`. `desaturate` takes part of the colour out of that average. This lowers the contrast the
- * speed streaks (speedStreaks.ts) have to deal with; it is not safe without them. It reaches to 110 m because in a turn the
+ * speed streaks (speedStreaks.ts) have to deal with; it is not safe without them. It reaches to 150 m because in a turn the
  * windows of the next block sweep past as well, and at a junction those of the blocks across it.
  */
-export const FACADE_CALM = { near: 20, far: 110, share: 0.68, desaturate: 0.3 } as const;
+export const FACADE_CALM = { near: 30, far: 150, share: 0.78, desaturate: 0.3 } as const;
 const calmConstants = (wgsl: boolean): string => Object.entries(FACADE_CALM)
   .map(([k, v]) => `const ${wgsl ? `FACADE_CALM_${k.toUpperCase()}: f32` : `float FACADE_CALM_${k.toUpperCase()}`} = ${v.toFixed(3)};`).join("\n");
 
@@ -567,9 +567,9 @@ export function facadeMaterial(tex: Textures, key: string, windows: number) {
 /**
  * Flash safety (WCAG 2.3.1): when the chase camera swings past a lamp or signal post, the dark pole crossed the bright street
  * in front of the lens. By its distance from the camera a post is whole from `full` metres on and shrinks to its own axis at
- * `gone`. The courier drives about 8 m ahead of the camera, so the posts beside and before it are whole.
+ * `gone`. The courier drives about 8 m ahead of the camera, so the posts before it are whole.
  */
-export const POST_THIN = { gone: 4.5, full: 8 } as const;
+export const POST_THIN = { gone: 5, full: 9 } as const;
 /** Share of a post's width left at `metres` from the camera, measured level. The shaders below do the same. */
 export const postWidth = (metres: number): number => { const t = Math.min(1, Math.max(0, (metres - POST_THIN.gone) / (POST_THIN.full - POST_THIN.gone))); return t * t * (3 - 2 * t); };
 const POST_RANGE = `${POST_THIN.gone.toFixed(1)}, ${POST_THIN.full.toFixed(1)}`;

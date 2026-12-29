@@ -168,12 +168,34 @@ interface BuildingOut {
   roof: RoofInfo;
 }
 
+/**
+ * Roofs, ledges, awnings and roof clutter keep their hue but come `share` of the way to one brightness: light and dark parts
+ * side by side flashed as the blocks swept past in a turn (WCAG 2.3.1).
+ */
+export const TRIM_CALM = { light: 0.22, share: 0.6 } as const;
+function calmTrim(m: MeshData): void {
+  for (let i = 0; i < m.colors.length; i += 4) {
+    const l = Math.max(1e-3, 0.2126 * m.colors[i]! + 0.7152 * m.colors[i + 1]! + 0.0722 * m.colors[i + 2]!), k = (TRIM_CALM.light / l) ** TRIM_CALM.share;
+    for (let c = 0; c < 3; c++) m.colors[i + c] = Math.min(1, m.colors[i + c]! * k);
+  }
+}
+
+/**
+ * Ledges, cornices and roof rims: the wall's own colour, no brighter than `LEDGE_LIGHT`. As near white bands between dark roofs
+ * and windows they flashed as the blocks swept past in a turn (WCAG 2.3.1).
+ */
+export const LEDGE_LIGHT = 0.34;
+function ledge(wall: Rgb): Rgb {
+  const k = Math.min(1, LEDGE_LIGHT / (0.2126 * wall[0] + 0.7152 * wall[1] + 0.0722 * wall[2]));
+  return [wall[0] * k, wall[1] * k, wall[2] * k];
+}
+
 function dressBuilding(chunk: CityChunk, b: Building, district: District, index: number): BuildingOut {
   const r = rng(0xc17 + index * 7919);
   const kind = facadeKindFor(district, r());
   const variant = (b.tone + Math.floor(r() * 3)) % WALLS[kind].length;
   const tint: Rgb = [1, 1, 1];
-  const lip = mixRgb(hexRgb(WALLS[kind][variant] as string), [1, 1, 1], 0.45);
+  const lip = ledge(hexRgb(WALLS[kind][variant] as string));
   const rof = hexRgb(ROOFS[Math.floor(r() * ROOFS.length)] as string);
   const shaftKey = facadeKey(kind, variant);
   const shaft = (chunk.meshes[shaftKey] ??= createMesh());
@@ -278,6 +300,7 @@ export function buildCity(blocks: readonly Block[], buildings: readonly Building
     roofs[index] = out.roof;
   });
   for (const c of chunks.values()) {
+    calmTrim(c.meshes.trim as MeshData);
     for (const [key, m] of Object.entries(c.meshes)) {
       const kind = key.split(":")[0] as FacadeKind;
       if (kind in stats.byKind) stats.byKind[kind] += triangleCount(m) > 0 ? 1 : 0;
@@ -494,9 +517,10 @@ export interface PropSkip {
 
 /** `placed` is told each post's place and its first vertex. */
 function pushPosts(m: MeshData, f: Furniture, skip: PropSkip, placed?: (x: number, z: number, from: number) => void): void {
-  const metal = hexRgb("#3a3d44");
+  // weathered steel: as near black bars the poles cut across every pale wall they passed
+  const metal = hexRgb("#858b94");
   const lampHead = hexRgb("#f4efe0");
-  const housing = hexRgb("#1c1d22");
+  const housing = hexRgb("#5a5f68");
   for (const p of f.lamps) {
     if (skip.lamp?.(p.x, p.z)) continue;
     const from = m.positions.length / 3;

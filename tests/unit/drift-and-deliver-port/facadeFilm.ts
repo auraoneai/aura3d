@@ -27,7 +27,7 @@ export function raster(width = PX, height = PX): { readonly data: Float32Array; 
   let at = [1, 0, 0, 1, 0, 0], path: [number, number][] = [];
   const put = (i: number, j: number, c: readonly [number, number, number, number]): void => {
     const a = c[3] * g.globalAlpha, o = (j * width + i) * 3;
-    for (let k = 0; k < 3; k++) data[o + k] = mix(data[o + k]!, g.globalCompositeOperation === "multiply" ? data[o + k]! * c[k]! : c[k]!, a);
+    for (let k = 0; k < 3; k++) data[o + k] = mix(data[o + k]!, g.globalCompositeOperation === "multiply" ? data[o + k]! * c[k]! : g.globalCompositeOperation === "darken" ? Math.min(data[o + k]!, c[k]!) : c[k]!, a);
   };
   const paint = (style: string | { paint: Paint }): Paint => { if (typeof style !== "string") return style.paint; const c = parse(style); return () => c; };
   const each = (x0: number, y0: number, x1: number, y1: number, hit: (x: number, y: number) => boolean, p: Paint): void => {
@@ -108,7 +108,8 @@ export function facadeAverage(kind: FacadeKind, wallHex: string): Rgb {
 export function facadeFilm(o: FilmOptions): { readonly general: number; readonly red: number; readonly area: number; readonly peak: number } {
   const albedo = raster(), emissive = raster(), shop = raster(512, 128), shopGlow = raster(512, 128);
   paintFacade(o.kind, albedo.ctx, emissive.ctx, PX, 5, SHIFT_WALLS[o.kind][o.variant]!);
-  paintShopfront(shop.ctx, shopGlow.ctx, 512, 128);
+  // without the near-wall calm the shopfronts are the uncalmed ones too, as they were then
+  paintShopfront(shop.ctx, shopGlow.ctx, 512, 128, 3, o.calm ? undefined : 0);
   const texel = (d: Float32Array, w: number, h: number, u: number, v: number, twice: boolean): Rgb => {
     const at = (Math.floor((v - Math.floor(v)) * h) * w + Math.floor((u - Math.floor(u)) * w)) * 3;
     return [0, 1, 2].map((k) => { const once = decode(d[at + k]!); return twice ? decode(once) : once; }) as Rgb;

@@ -1,19 +1,22 @@
 /**
  * The real hands-free drive on the CPU, for the flash scanner: the game's autopilot, sim and chase camera through the game's
  * own city mesh and painted textures, drawn by a small rasteriser, then the post pass with the uniforms the game would send.
- * Left out: traffic, trees, people, leaves, spray, reflections and the engine's tone mapping (a fixed scale stands in).
+ * Left out: traffic, people, leaves, spray, reflections and the engine's tone mapping. `MEASURED` stands in for that.
  */
 import { FilmScanner } from "../../../packages/aura3d-cli/src/film-qa/scanner";
 import { createAutopilot } from "../../../examples/drift-and-deliver-port/autopilot";
 import { setChaseFraming, snapChase, stepChase } from "../../../examples/drift-and-deliver-port/chase";
-import { buildCity, buildFurniture, buildPosts, buildProps, furnitureSolids } from "../../../examples/drift-and-deliver-port/city";
+import { buildCity, buildFurniture, buildPosts, buildProps, farCity, furnitureSolids } from "../../../examples/drift-and-deliver-port/city";
 import { FACADE_CALM, SHIFT_WALLS, postWidth } from "../../../examples/drift-and-deliver-port/look";
 import { paintRoadMarkings } from "../../../examples/drift-and-deliver-port/roadPaint";
 import { createShift, stepShift } from "../../../examples/drift-and-deliver-port/shift";
 import { createCar, stepCar, type Solid } from "../../../examples/drift-and-deliver-port/sim";
 import { STREAKS, boxGap, createStreakUniforms, writeStreakUniforms } from "../../../examples/drift-and-deliver-port/speedStreaks";
-import { TILE_M, paintLaneMarkings, paintFacade, paintRoadTile, paintShopfront, type FacadeKind } from "../../../examples/drift-and-deliver-port/textures";
-import { WET_PAINT, wetRoad } from "../../../examples/drift-and-deliver-port/wet";
+import { TILE_M, paintLaneMarkings, paintFacade, paintRoadTile, paintShopfront, type FacadeKind, type LanePaint } from "../../../examples/drift-and-deliver-port/textures";
+import { WET_ASPHALT, WET_PAINT, wetRoad } from "../../../examples/drift-and-deliver-port/wet";
+import { lookFrame } from "../../../examples/drift-and-deliver-port/daylight";
+import { hexRgb } from "../../../examples/drift-and-deliver-port/mesh";
+import { PHASES } from "../../../examples/drift-and-deliver-port/phases";
 import { buildBlocks, buildBuildings, buildPickups, buildTraffic, buildingSolids, clearPickups, collectPickups, stepTraffic, trafficContact } from "../../../examples/drift-and-deliver-port/world";
 import { decode, encode, facadeAverage, luma, mix, raster, smooth, type Rgb } from "./facadeFilm";
 
@@ -74,6 +77,16 @@ interface City {
   /** The merged far street furniture (city.ts `buildProps`): lamp and signal posts, trees and palms, without people. */
   readonly props: { readonly pos: Float32Array; readonly tint: Float32Array; readonly cells: ReadonlyMap<string, readonly number[]>; /** Place of the post a triangle belongs to, NaN for a tree. */ readonly at: Float32Array };
 }
+/** The wet road tile as the game paints it, or with another asphalt and lane paint. */
+export function paintedRoad(asphalt: string = WET_ASPHALT, paint: LanePaint = WET_PAINT): Mips {
+  const road = raster(1024, 1024);
+  paintRoadTile(road.ctx, 1024);
+  paintRoadMarkings(road.ctx, 1024);
+  wetRoad(road.ctx as never, 1024, asphalt);
+  paintLaneMarkings(road.ctx, 1024, paint);
+  return mips(road.data, 1024, 1024);
+}
+
 let built: City | undefined;
 export function city(): City {
   if (built) return built;
@@ -114,11 +127,6 @@ export function city(): City {
       (cells.get(cell) ?? cells.set(cell, []).get(cell)!).push(t);
     }
   }
-  const road = raster(1024, 1024);
-  paintRoadTile(road.ctx, 1024);
-  paintRoadMarkings(road.ctx, 1024);
-  wetRoad(road.ctx as never, 1024);
-  paintLaneMarkings(road.ctx, 1024, WET_PAINT);
   const furniture = buildFurniture(blocks), meshes = [buildPosts(furniture), buildProps(furniture, { pedestrians: true, posts: true })], n = meshes.reduce((a, m) => a + m.indices.length / 3, 0);
   const ppos = new Float32Array(n * 9), ptint = new Float32Array(n * 3), at = new Float32Array(n * 2).fill(Number.NaN), pcells = new Map<string, number[]>();
   let i = -1;
@@ -130,20 +138,31 @@ export function city(): City {
     const cell = `${Math.round(ppos[i * 9]! / 60)},${Math.round(ppos[i * 9 + 2]! / 60)}`;
     (pcells.get(cell) ?? pcells.set(cell, []).get(cell)!).push(i);
   }
-  return built = { pos, uv, tint, mat, normal, cells, materials, road: mips(road.data, 1024, 1024), props: { pos: ppos, tint: ptint, cells: pcells, at } };
+  return built = { pos, uv, tint, mat, normal, cells, materials, road: paintedRoad(), props: { pos: ppos, tint: ptint, cells: pcells, at } };
 }
 
 /* ------------------------------------------------------------------ one picture */
 
 export interface Picture { readonly color: Float32Array; readonly depth: Float32Array; /** 1 where the courier is. */ readonly courier: Uint8Array }
-const DAY = 0.8, SKY: Rgb = [0.07, 0.17, 0.46];
+/** Brings the wet road paint, the paving and the sky to the brightness read from GPU frames of build 67a155b49c (0.25, 0.27, 0.15). */
+export const MEASURED = 1.15;
+const DAY = 0.8, SKY: Rgb = [0.02, 0.13, 0.42];
+/** A lit room behind a pane by day, at the brightness read from the same frames. */
+const ROOM: Rgb = [0.27, 0.215, 0.14];
+const skyline = (() => { const m = farCity(), pos = new Float32Array(m.indices.length * 3); m.indices.forEach((v, i) => { for (let a = 0; a < 3; a++) pos[i * 3 + a] = m.positions[v * 3 + a]!; }); return pos; })();
+/** The skyline's middle tower tone in the light of the first hour. */
+const SKYLINE = hexRgb("#7c96b4").map((v) => v * lookFrame(PHASES[0]!).far.farLight) as unknown as Rgb;
+let far: Rgb = SKYLINE;
+/** Colour of the skyline ring, to film it as it was. */
+export const setSkyline = (c: Rgb = SKYLINE): void => { far = c; };
 const lightOf = (nx: number, ny: number, nz: number): Rgb => {
   const ndl = Math.max(0, (nx * 0.42 + ny * 0.66 + nz * 0.62)), hemi = 0.5 + 0.5 * ny;
   return [0, 1, 2].map((k) => mix([0.22, 0.24, 0.28][k]!, [0.44, 0.52, 0.64][k]!, hemi) * DAY + [0.76, 0.74, 0.7][k]! * ndl * DAY + [0.06, 0.08, 0.11][k]!) as Rgb;
 };
+const OLD_POST = hexRgb("#3a3d44");
 const thin = new Float32Array(9), zbuf = new Float32Array(RW * RH), tri = new Int32Array(RW * RH), us = new Float32Array(RW * RH), vs = new Float32Array(RW * RH);
 
-/** Street furniture: left out, as the game draws it, or with posts that do not thin near the camera (as they were). */
+/** Street furniture: left out, as the game draws it, or as it was: near black posts that do not thin near the camera. */
 export type Props = "none" | "game" | "old";
 export function picture({ pose, car }: Shot, calm = true, road: Mips = city().road, props: Props = "game"): Picture {
   const c = city(), [ex, ey, ez] = pose.position, tan = Math.tan((pose.fov * Math.PI) / 360), wide = W / H;
@@ -189,6 +208,7 @@ export function picture({ pose, car }: Shot, calm = true, road: Mips = city().ro
       draw(thin, 0, null, 0, -10 - t);
     }
   }
+  for (let t = 0; t < skyline.length; t += 9) draw(skyline, t, null, 0, -5);
   // the courier: a box of its size, both windings so no face is lost
   const sn = Math.sin(car.heading), cs = Math.cos(car.heading), corner = (k: number): Rgb => { const a = (k & 1 ? 1 : -1) * FOOT.halfW, b = (k & 4 ? 1 : -1) * FOOT.halfD; return [car.x + a * cs + b * sn, k & 2 ? 1.75 : 0.1, car.z - a * sn + b * cs]; };
   for (const [a, b, d, e] of [[0, 1, 3, 2], [4, 5, 7, 6], [0, 1, 5, 4], [2, 3, 7, 6], [0, 2, 6, 4], [1, 3, 7, 5]] as const) for (const f of [[a, b, d], [a, d, e], [b, a, d], [d, a, e]] as const) draw(f.flatMap((k) => corner(k)), 0, null, 0, -2);
@@ -201,8 +221,9 @@ export function picture({ pose, car }: Shot, calm = true, road: Mips = city().ro
     const ground = dy < -1e-4 ? ey / -dy : 1e9;
     if (ground < z && ground < 400) { z = ground; id = -3; }
     if (id === -1) { out[0] = SKY[0]; out[1] = SKY[1]; out[2] = SKY[2]; }
+    else if (id === -5) { out[0] = far[0]; out[1] = far[1]; out[2] = far[2]; }
     else if (id === -2) { out[0] = 0.12; out[1] = 0.42; out[2] = 0.38; courier[o] = 1; }
-    else if (id <= -10) { const t = -10 - id, L = lightOf(0, 0.3, 0); for (let k = 0; k < 3; k++) out[k] = c.props.tint[t * 3 + k]! * L[k]!; }
+    else if (id <= -10) { const t = -10 - id, L = lightOf(0, 0.3, 0), was = props === "old" && !Number.isNaN(c.props.at[t * 2]!) ? OLD_POST : null; for (let k = 0; k < 3; k++) out[k] = (was ? was[k]! : c.props.tint[t * 3 + k]!) * L[k]!; }
     else if (id === -3) {
       const wx = ex + dx * z, wz = ez + dz * z, L = lightOf(0, 1, 0);
       sample(road, (wx + 30) / TILE_M, (wz + 30) / TILE_M, (z * pixel * 1024) / TILE_M / Math.max(0.12, Math.sqrt(-dy)), s);
@@ -220,7 +241,7 @@ export function picture({ pose, car }: Shot, calm = true, road: Mips = city().ro
           const box = smooth(0.14, 0.2, qx) * (1 - smooth(0.8, 0.86, qx)) * smooth(0.16, 0.22, qy) * (1 - smooth(0.82, 0.88, qy)), pane = Math.min(1, Math.max(smooth(0.04, 0.16, em), box * (1 - smooth(0.14, 0.34, luma(s)))));
           const seed = Math.abs(Math.sin(Math.floor(gx) * 12.9898 + Math.floor(gy) * 78.233 + id * 0.01) * 43758.5453) % 1, lit = Math.max(smooth(0.05, 0.18, em), seed > 0.62 ? 1 : 0), fres = (0.1 + 0.68 * (1 - facing) ** 4) * mix(0.68, 0.36, lit);
           const near = calm ? FACADE_CALM.share * (1 - smooth(FACADE_CALM.near, FACADE_CALM.far, dist)) : 0, base = m.mean.map((a, k) => a * L[k]!) as Rgb, grey = luma(base);
-          for (let k = 0; k < 3; k++) out[k] = mix(mix(s[k]! * L[k]!, mix(mix([0.03, 0.045, 0.07][k]!, [0.45, 0.36, 0.23][k]!, lit), [0.34, 0.48, 0.66][k]!, fres), pane), mix(base[k]!, grey, FACADE_CALM.desaturate), near);
+          for (let k = 0; k < 3; k++) out[k] = mix(mix(s[k]! * L[k]!, mix(mix([0.03, 0.045, 0.07][k]!, ROOM[k]!, lit), [0.34, 0.48, 0.66][k]!, fres), pane), mix(base[k]!, grey, FACADE_CALM.desaturate), near);
         }
       }
     }
@@ -256,24 +277,27 @@ export function streak({ color }: Picture, u: ReturnType<typeof createStreakUnif
 }
 
 export type PassName = "none" | "streaks";
-export interface DriveResult { readonly violations: readonly string[]; /** Share of the fine detail left in turns, 1 for the untouched picture. */ readonly turning: number }
+export interface DriveResult { /** Largest share of a window that flashes too often; the limit is 0.25. */ readonly area: number; readonly violations: readonly string[]; /** Share of the fine detail left in turns, 1 for the untouched picture. */ readonly turning: number }
 
-/** Scans the drive bare and with the pass. `scale` stands in for the tone mapping: 0.6 brings the old white road paint to the 0.45 measured on the GPU. */
-export async function scanDrive(shots: readonly Shot[], o: { readonly mixShare?: number; readonly scale?: number; readonly bare?: boolean; readonly props?: Props; readonly onFrame?: (before: Picture, after: Float32Array) => void } = {}): Promise<Record<PassName, DriveResult>> {
-  const values = createStreakUniforms(), scale = o.scale ?? 0.6, bytes = new Uint8Array(W * H * 3), scanners = { none: new FilmScanner(W, H, FPS), streaks: new FilmScanner(W, H, FPS) };
+/** Scans the drive bare and with the pass. `scale` stands in for the tone mapping. */
+export async function scanDrive(shots: readonly Shot[], o: { readonly mixShare?: number; readonly scale?: number; readonly bare?: boolean; readonly props?: Props; readonly road?: Mips; readonly onFrame?: (before: Picture, after: Float32Array) => void } = {}): Promise<Record<PassName, DriveResult>> {
+  const values = createStreakUniforms(), scale = o.scale ?? MEASURED, bytes = new Uint8Array(W * H * 3), scanners = { none: new FilmScanner(W, H, FPS), streaks: new FilmScanner(W, H, FPS) };
   const edges = (c: Float32Array): number => { let e = 0; for (let y = 0; y < H; y++) for (let x = 1; x < W; x++) { const i = (y * W + x) * 3; e += Math.abs(c[i + 1]! - c[i - 2]!); } return e; };
   const push = (name: PassName, c: Float32Array): void => { for (let i = 0; i < bytes.length; i++) bytes[i] = encode(c[i]! * scale); scanners[name].push(bytes); };
   let left = 0, all = 0;
   for (const [n, shot] of shots.entries()) {
     if (n % 60 === 0) await new Promise((next) => setImmediate(next)); // the test worker has to answer its runner
     writeStreakUniforms({ eye: shot.pose.position, look: shot.pose.target, fovDeg: shot.pose.fov, aspect: W / H, car: shot.car }, values);
-    const before = picture(shot, true, city().road, o.props ?? "game"), after = streak(before, values, o.mixShare);
+    const before = picture(shot, true, o.road ?? city().road, o.props ?? "game"), after = streak(before, values, o.mixShare);
     if (n > 0 && Math.abs(shot.car.heading - shots[n - 1]!.car.heading) * FPS > 0.6) { left += edges(after); all += edges(before.color); }
     if (o.bare) push("none", before.color);
     push("streaks", after);
     o.onFrame?.(before, after);
   }
-  const result = (name: PassName, turning: number): DriveResult => ({ turning, violations: name === "none" && !o.bare ? [] : scanners[name].finish(name).flash.spans.filter((s) => s.violation)
-    .map((s) => `${s.kind} ${(s.startFrame / FPS).toFixed(1)}-${(s.endFrame / FPS).toFixed(1)} s, ${s.peakFlashesPerSecond}/s, area ${s.peakAreaFraction}`) });
+  const result = (name: PassName, turning: number): DriveResult => {
+    const spans = name === "none" && !o.bare ? [] : scanners[name].finish(name).flash.spans;
+    return { turning, area: Math.max(0, ...spans.map((s) => s.peakAreaFraction)), violations: spans.filter((s) => s.violation)
+      .map((s) => `${s.kind} ${(s.startFrame / FPS).toFixed(1)}-${(s.endFrame / FPS).toFixed(1)} s, ${s.peakFlashesPerSecond}/s, area ${s.peakAreaFraction}`) };
+  };
   return { none: result("none", 1), streaks: result("streaks", all ? left / all : 1) };
 }

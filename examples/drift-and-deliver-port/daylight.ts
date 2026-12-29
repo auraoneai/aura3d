@@ -58,7 +58,8 @@ export function lookFrame(row: PhaseRow): LookFrame {
     hemisphere: { color: row.hemisphere.sky, intensity: row.hemisphere.intensity },
     environmentIntensity: row.environmentIntensity,
     sky: { sunDirection: toSun, skyHorizon: horizon, skyMid: linear(row.sky.mid), skyTop: linear(row.sky.top), skyGlow: linear(row.sky.glow), skyClouds: row.sky.clouds, skyStars: row.sky.stars },
-    far: { farLight: 0.35 + 0.65 * Math.min(1, row.environmentIntensity), farFogColor: farFog, farFogDensity: row.fog.density * 0.5, farWindows: Math.min(1, row.windows / 1.4), farLitFraction: row.litFraction },
+    // hazy by day, about as bright as the sky behind it; a dark silhouette with lit windows at night
+    far: { farLight: 0.45 - 0.29 * Math.min(1, row.windows / 1.4), farFogColor: farFog, farFogDensity: row.fog.density * 0.5, farWindows: Math.min(1, row.windows / 1.4), farLitFraction: row.litFraction },
     water: {
       waterSun: toSun,
       waterDeep: linear("#164668"),

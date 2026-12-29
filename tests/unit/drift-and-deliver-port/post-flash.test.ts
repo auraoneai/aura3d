@@ -15,10 +15,12 @@ import { buildBlocks } from "../../../examples/drift-and-deliver-port/world";
 import { drive, scanDrive } from "./driveFilm";
 
 describe("Gridlock Courier posts beside the camera (WCAG 2.3.1)", () => {
-  it("a far lamp post flashed in the turn 22 s in; thinned near the camera it does not, at a third more brightness", async () => {
+  it("near black far posts flashed in the turn 22 s in; light and thinned near the camera they do not", async () => {
     const turn = drive(24.5).slice(20 * 60);
-    expect((await scanDrive(turn, { props: "old", scale: 0.8 })).streaks.violations.length).toBeGreaterThan(0);
-    expect((await scanDrive(turn, { scale: 0.8 })).streaks.violations).toEqual([]);
+    expect((await scanDrive(turn, { props: "old" })).streaks.violations.length).toBeGreaterThan(0);
+    const now = (await scanDrive(turn)).streaks;
+    expect(now.violations).toEqual([]);
+    expect(now.area).toBeLessThan(0.18);
   }, 180_000);
 
   it("posts are whole where the courier drives and gone at the lens, the same in both shader languages", () => {
