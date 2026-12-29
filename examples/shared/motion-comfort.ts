@@ -207,8 +207,11 @@ export class MotionComfort {
     probe.__AURA_MOTION_COMFORT__ = this.report;
   }
 
-  /** Once per drawn frame with the real frame time. Without a subject the whole view may soften. */
-  update(dt: number, aspect: number, subject: ComfortSubject | null): void {
+  /**
+   * Once per drawn frame with the real frame time. Without a subject the whole view may soften. `travel` is for games that keep the
+   * camera still and scroll the world past it: the velocity, in metres a second, the camera would have if the scenery stood still.
+   */
+  update(dt: number, aspect: number, subject: ComfortSubject | null, travel?: readonly [number, number, number]): void {
     const pose = this.host.camera?.presented();
     if (!pose || this.releases.length === 0) return;
     const { move, turn, lens } = this.uniforms, { eye, forward, right, up } = this;
@@ -230,8 +233,8 @@ export class MotionComfort {
     up[0] = -forward[1] * right[2]; up[1] = flat; up[2] = forward[1] * right[0];
     if (cut) { this.moved.reset(move); this.turned.reset(turn); }
     else if (dt > 1e-4) {
-      const step = Math.min(dt, 0.1);
-      this.moved.follow(move, step, (mx * right[0] + mz * right[2]) / step, (mx * up[0] + my * up[1] + mz * up[2]) / step, (mx * forward[0] + my * forward[1] + mz * forward[2]) / step);
+      const step = Math.min(dt, 0.1), vx = mx / step + (travel?.[0] ?? 0), vy = my / step + (travel?.[1] ?? 0), vz = mz / step + (travel?.[2] ?? 0);
+      this.moved.follow(move, step, vx * right[0] + vz * right[2], vx * up[0] + vy * up[1] + vz * up[2], vx * forward[0] + vy * forward[1] + vz * forward[2]);
       this.turned.follow(turn, step, toRight / step, toUp / step);
     }
     this.placeSubject(subject);
@@ -249,7 +252,7 @@ export class MotionComfort {
   status(): ComfortStatus {
     if (this.releases.length === 0) return "absent";
     const report = this.host.diagnostics?.() as { readonly post?: { readonly stagesRan?: readonly string[] } } | undefined;
-    return report?.post?.stagesRan?.includes(`custom:${PASS.mix}@before-tonemap`) ? "running" : "skipped";
+    return report?.post?.stagesRan?.includes(`custom:prd03.custom.${PASS.mix}@before-tonemap`) ? "running" : "skipped";
   }
 
   private placeSubject(at: ComfortSubject | null): void {

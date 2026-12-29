@@ -37,6 +37,13 @@ describe("motion comfort", () => {
     expect(contrastKept(screenSpeed(ahead.uniforms, 0.55, 0.55, 60))).toBe(1);
   });
 
+  it("treats a world that scrolls past a still camera like a camera that runs through it", () => {
+    const h = host(), comfort = new MotionComfort(h.app);
+    for (let i = 0; i < 40; i++) comfort.update(STEP, 16 / 9, HERO, [0, 0, -9]);
+    expect(contrastKept(screenSpeed(comfort.uniforms, 0.95, 0.1, 2.5))).toBeLessThan(0.5);
+    expect(contrastKept(screenSpeed(comfort.uniforms, 0.55, 0.55, 60))).toBe(1);
+  });
+
   it("finds the hero on screen, and treats a jump of the camera as a cut", () => {
     const h = host(), comfort = new MotionComfort(h.app);
     comfort.update(STEP, 16 / 9, HERO);
@@ -56,7 +63,7 @@ describe("motion comfort", () => {
     comfort.update(STEP, 16 / 9, null);
     expect(h.setPassUniform).toHaveBeenCalledWith("motion-comfort", "u_move", expect.any(Array));
     expect(comfort.status()).toBe("skipped");
-    h.stagesRan.push("custom:motion-comfort@before-tonemap");
+    h.stagesRan.push("custom:prd03.custom.motion-comfort@before-tonemap"); // the name the engine reports
     expect(comfort.status()).toBe("running");
     const page = globalThis as { __AURA_MOTION_COMFORT__?: () => string };
     expect(page.__AURA_MOTION_COMFORT__?.()).toBe("running");
