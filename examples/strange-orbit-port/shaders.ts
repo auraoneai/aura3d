@@ -696,7 +696,8 @@ void main() {
   if (core < 0.01) discard;
   vec3 col = mix(vec3(0.32, 0.86, 1.0), vec3(1.0, 0.86, 0.58), step(0.68, vSeed));
   col = mix(col, vec3(1.0), across * 0.55);
-  outColor = vec4(col * 1.65, core * 0.68);
+  // Up to 11 lines a second cross each part of the screen, so they stay faint streaks instead of white bars (WCAG 2.3.1).
+  outColor = vec4(col, core * 0.2);
 }`;
 
 /** 6.4.2 Low-gravity sunlit lunar regolith dust particles wrapping around the player bike. */

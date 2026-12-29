@@ -113,6 +113,36 @@ export function createPostDirector(row: LookRow, high: boolean, reducedMotion: b
   };
 }
 
+/** Shortest time (s) between two boost shockwave rings, and the ease rate (1/s) of the warp speed lines. */
+export const SHOCK_RING_GAP = 1.2;
+const WARP_EASE = 2.5;
+/** Seconds the grid shot of the countdown lasts, and how far (m) its camera slides: 2.5 m/s keeps edges below 3 a second. */
+export const GRID_PAN = { from: 9, slide: 3 } as const;
+
+/**
+ * Flash safety (WCAG 2.3.1): the boost cuts in and out up to four times a second when the energy runs low, and every cut
+ * drew a new bright ring and switched the speed lines on or off. Rings now keep their distance and the lines ease.
+ */
+export function createBoostCue(): {
+  update(dt: number, input: { readonly boosting: boolean; readonly sling: boolean; readonly gate: boolean; readonly racing: boolean; readonly warp: number }): { readonly ring: boolean; readonly warp: number };
+} {
+  const out = { ring: false, warp: 0 };
+  let wait = 0, wasBoosting = false, wasSling = false;
+  return {
+    update(dt, input) {
+      const step = Math.max(0, dt);
+      wait = Math.max(0, wait - step);
+      const wanted = input.racing && ((input.boosting && !wasBoosting) || (input.sling && !wasSling) || input.gate);
+      out.ring = wanted && wait === 0;
+      if (out.ring) wait = SHOCK_RING_GAP;
+      wasBoosting = input.boosting;
+      wasSling = input.sling;
+      out.warp = input.racing ? out.warp + (input.warp - out.warp) * (1 - Math.exp(-step * WARP_EASE)) : 0;
+      return out;
+    }
+  };
+}
+
 export type CountdownShot = "planet" | "grid" | "chase";
 
 /**

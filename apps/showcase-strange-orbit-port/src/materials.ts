@@ -5,10 +5,10 @@
 import type { material } from "@aura3d/engine";
 import {
   ATMOS_FRAGMENT, ATMOS_VERTEX, BOOST_WARP_FRAGMENT, BOOST_WARP_VERTEX, EARTHRISE_FRAGMENT, EARTHRISE_VERTEX, LUNAR_DUST_FRAGMENT, LUNAR_DUST_VERTEX, MINERAL_VERTEX, NEBULA_FRAGMENT, NEBULA_FRAGMENT_GOUACHE, NEBULA_VERTEX, PLANET_RING_FRAGMENT, PLANET_RING_VERTEX, POINTS_FRAGMENT, POINTS_VERTEX, SOLID_VERTEX,
-  RIDER_SHADOW_FRAGMENT, RIDER_SHADOW_VERTEX, TRACK_VERTEX, VEIL_FRAGMENT, VEIL_VERTEX, mineralFragment, solidFragment, trackFragment
+  REGOLITH_FRAGMENT, REGOLITH_VERTEX, RIDER_SHADOW_FRAGMENT, RIDER_SHADOW_VERTEX, TRACK_VERTEX, VEIL_FRAGMENT, VEIL_VERTEX, mineralFragment, solidFragment, trackFragment
 } from "./shaders";
 import {
-  ATMOS_FRAGMENT_WGSL, ATMOS_VERTEX_WGSL, BOOST_WARP_FRAGMENT_WGSL, BOOST_WARP_VERTEX_WGSL, EARTHRISE_FRAGMENT_WGSL, LUNAR_DUST_FRAGMENT_WGSL, LUNAR_DUST_VERTEX_WGSL, NEBULA_VERTEX_WGSL, OBJECT_VERTEX_WGSL, PLANET_RING_FRAGMENT_WGSL, PLANET_RING_VERTEX_WGSL, POINTS_FRAGMENT_WGSL, POINTS_VERTEX_WGSL, RIDER_SHADOW_FRAGMENT_WGSL,
+  ATMOS_FRAGMENT_WGSL, ATMOS_VERTEX_WGSL, BOOST_WARP_FRAGMENT_WGSL, BOOST_WARP_VERTEX_WGSL, EARTHRISE_FRAGMENT_WGSL, LUNAR_DUST_FRAGMENT_WGSL, LUNAR_DUST_VERTEX_WGSL, NEBULA_VERTEX_WGSL, OBJECT_VERTEX_WGSL, PLANET_RING_FRAGMENT_WGSL, PLANET_RING_VERTEX_WGSL, POINTS_FRAGMENT_WGSL, POINTS_VERTEX_WGSL, REGOLITH_FRAGMENT_WGSL, REGOLITH_VERTEX_WGSL, RIDER_SHADOW_FRAGMENT_WGSL,
   TRACK_VERTEX_WGSL, UV_VERTEX_WGSL, VEIL_FRAGMENT_WGSL, mineralFragmentWgsl, nebulaFragmentWgsl, solidFragmentWgsl, trackFragmentWgsl
 } from "./shaders-wgsl";
 import { POINT_QUAD_SHADERS } from "../../../examples/strange-orbit-port/point-quads";
@@ -30,6 +30,15 @@ const WGSL_FRAGMENTS = {
 } as const;
 
 export const trackSpec = (look: OrbitLook = "gouache"): CustomSpec => ({ receiveShadow: true, glsl: { vertex: TRACK_VERTEX, fragment: FRAGMENTS[look].track }, wgsl: { vertex: TRACK_VERTEX_WGSL, fragment: WGSL_FRAGMENTS[look].track }, side: "double" });
+
+/** Wheel ruts; `fresh` 1 for the ones the riders are cutting now, 0 for the worn ones. */
+export const regolithSpec = (fresh: number): CustomSpec => ({
+  receiveShadow: true,
+  glsl: { vertex: REGOLITH_VERTEX, fragment: REGOLITH_FRAGMENT },
+  wgsl: { vertex: REGOLITH_VERTEX_WGSL, fragment: REGOLITH_FRAGMENT_WGSL },
+  uniforms: { rutFresh: { type: "f32", value: fresh } },
+  side: "double"
+});
 
 export interface SolidExtra {
   readonly transparent?: boolean;
@@ -192,6 +201,7 @@ export const allProgramSpecs = (): readonly { readonly name: string; readonly sp
   { name: "point-quads-additive", spec: pointQuadSpec(true) },
   { name: "point-quads-normal", spec: pointQuadSpec(false) },
   { name: "veil", spec: veilSpec() },
+  { name: "regolith", spec: regolithSpec(1) },
   { name: "sky", spec: skySpec() },
   { name: "sky-gouache", spec: skySpec(0, "gouache") },
   { name: "atmosphere", spec: atmosphereSpec([1, 0.7, 0.55]) },

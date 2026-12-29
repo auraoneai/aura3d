@@ -636,7 +636,8 @@ export const BOOST_WARP_FRAGMENT_WGSL = wgslStage([POW], /* wgsl */ `
   if (core < 0.01) { discard; }
   var col = mix(vec3<f32>(0.32, 0.86, 1.0), vec3<f32>(1.0, 0.86, 0.58), vec3<f32>(step(0.68, vSeed)));
   col = mix(col, vec3<f32>(1.0), vec3<f32>(across * 0.55));
-  return vec4<f32>(col * 1.65, core * 0.68);
+  // Up to 11 lines a second cross each part of the screen, so they stay faint streaks instead of white bars (WCAG 2.3.1).
+  return vec4<f32>(col, core * 0.2);
 }`);
 
 /** 6.4.2 LUNAR_DUST WGSL twin. */

@@ -34,7 +34,7 @@ import { drawnSurfaceNoise, mainFrame, routeFrame } from "./track";
 import { Vec3 } from "./vec3";
 import { EARTHRISE_POSITION, GOUACHE_SKY_GRADIENT, LOOKS, SECTOR_LERP_SECONDS, type OrbitLook } from "./art/look";
 import { RIM, RIM_UNIT, buildCraterRim, rimScatter } from "./art/craterRim";
-import { countdownShot, createCameraFeel, createPostDirector, createSectorDirector, RACING_MOTION_BLUR, resultsOrbitAngle, type PostFrame } from "./art/director";
+import { GRID_PAN, countdownShot, createBoostCue, createCameraFeel, createPostDirector, createSectorDirector, RACING_MOTION_BLUR, resultsOrbitAngle, type PostFrame } from "./art/director";
 import {
   createBatchedCourseGatesNode,
   createBatchedResonanceCrystalsNode,
@@ -1118,6 +1118,7 @@ function bindRuntime(app: AuraApp, input: BindInput): WorldRuntime {
   const beaconLamps = app.nodes.get("beacon-lamps");
   const boostWarpNode = app.nodes.get("boost-warp-lines");
   const lunarDustNode = app.nodes.get("lunar-dust-field");
+  const boostCue = createBoostCue();
   let warpClock = 0;
   let lastWarpShown = false;
   let beaconStep = 0;
@@ -1494,7 +1495,7 @@ function bindRuntime(app: AuraApp, input: BindInput): WorldRuntime {
         look = origin.clone().lerp(new Vec3(...row.planet.position), 0.06).addScaledVector(up, 6);
         fov = 70;
       } else {
-        eye = frame.p.clone().addScaledVector(fwd, 8).addScaledVector(side, 9 - 18 * c.progress).addScaledVector(up, 2.4);
+        eye = frame.p.clone().addScaledVector(fwd, 8).addScaledVector(side, GRID_PAN.from - GRID_PAN.slide * c.progress).addScaledVector(up, 2.4);
         look = origin.clone().addScaledVector(fwd, 6).addScaledVector(up, 0.8);
         fov = 58;
       }
@@ -1623,10 +1624,9 @@ function bindRuntime(app: AuraApp, input: BindInput): WorldRuntime {
     /* 6.4.2 boost warp speed-lines & sunlit low-G lunar regolith dust */
     if (boostWarpNode) {
       const speedNorm = Math.max(0, Math.min(1, (state.speed - 24) / 34));
-      const rawStrength = menu || state.phase === "finished"
-        ? 0
-        : Math.min(1, speedNorm * 0.42 + (state.boosting ? 0.68 : 0) + (state.flight ? 0.35 : 0));
-      const strength = input.reducedMotion ? rawStrength * 0.25 : rawStrength;
+      const warpWanted = Math.min(1, speedNorm * 0.42 + (state.boosting ? 0.68 : 0) + (state.flight ? 0.35 : 0));
+      const cue = boostCue.update(dt, { boosting: Boolean(state.boosting), sling: false, gate: false, racing: !menu && state.phase !== "finished", warp: warpWanted });
+      const strength = input.reducedMotion ? cue.warp * 0.25 : cue.warp;
       const showWarp = strength > 0.03;
       if (showWarp !== lastWarpShown) {
         boostWarpNode.setVisible(showWarp);
@@ -1637,7 +1637,7 @@ function bindRuntime(app: AuraApp, input: BindInput): WorldRuntime {
         const fCam = look.clone().sub(eye).normalize();
         const rCam = new Vec3().crossVectors(fCam, cu).normalize();
         const uCam = new Vec3().crossVectors(rCam, fCam).normalize();
-        const we = euler(basisMatrix(rCam, uCam, fCam));
+        const we = euler(basisMatrix(rCam.negate(), uCam, fCam));
         boostWarpNode.setPosition(eye.x, eye.y, eye.z);
         boostWarpNode.setRotation(we[0], we[1], we[2]);
         boostWarpNode.setUniform?.("warpTime", warpClock);

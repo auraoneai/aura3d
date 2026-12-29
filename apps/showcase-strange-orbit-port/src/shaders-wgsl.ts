@@ -132,6 +132,39 @@ struct TrackVarying {
   return out;
 }`);
 
+export const REGOLITH_VERTEX_WGSL = wgslStage([WGSL_CLIP], /* wgsl */ `
+struct RutVarying {
+  @builtin(position) position: vec4<f32>,
+  @location(0) world: vec3<f32>,
+  @location(1) normal: vec3<f32>,
+  @location(2) uv: vec2<f32>,
+};
+@vertex fn vs_main(@location(0) a_position: vec3<f32>, @location(1) a_normal: vec3<f32>, @location(2) a_uv: vec2<f32>) -> RutVarying {
+  var out: RutVarying;
+  out.world = (aura.u_modelMatrix * vec4<f32>(a_position, 1.0)).xyz;
+  out.normal = normalize(a3dMat3Mul(aura.u_normalMatrix, a_normal));
+  out.uv = a_uv;
+  out.position = a3dRasterPosition(aura.u_modelViewProjection * vec4<f32>(a_position, 1.0));
+  return out;
+}`);
+
+export const REGOLITH_FRAGMENT_WGSL = wgslStage([POW, NOISE, lighting(true)], /* wgsl */ `
+@fragment fn fs_main(@location(0) vWorld: vec3<f32>, @location(1) vNormal: vec3<f32>, @location(2) vUv: vec2<f32>) -> @location(0) vec4<f32> {
+  let across = abs(vUv.x);
+  let q = vec2<f32>(vUv.x * 0.62, vUv.y);
+  let grain = vnoise(q * 11.0);
+  let clump = vnoise(q * 3.1 + vec2<f32>(7.0));
+  let far = smoothstep(25.0, 90.0, length(aura.u_cameraPosition - vWorld));
+  if (across > 0.74 + 0.26 * mix(hash21(floor(q * 26.0)), 0.5, far)) { discard; }
+  let ridge = smoothstep(0.26, 0.5, across + (clump - 0.5) * 0.14);
+  let tread = 0.5 + 0.5 * sin(vUv.x * 42.0);
+  let bed = vec3<f32>(0.045, 0.045, 0.06) * (0.8 + 0.4 * mix(tread, 0.5, far));
+  let loose = mix(vec3<f32>(0.2, 0.165, 0.155), vec3<f32>(0.34, 0.285, 0.26), vec3<f32>(mix(grain, 0.5, far))) * (0.8 + 0.3 * aura.u_rutFresh);
+  var N = normalize(normalize(vNormal) + (vec3<f32>(grain, clump, hash21(floor(q * 18.0))) - vec3<f32>(0.5)) * 0.5 * ridge * (1.0 - far));
+  if (dot(N, aura.u_cameraPosition - vWorld) < 0.0) { N = -N; }
+  return vec4<f32>(haze(shadeRough(mix(bed, loose, vec3<f32>(ridge)), N, vec3<f32>(0.0), vWorld, 0.95), vWorld), 1.0);
+}`);
+
 /** shaders.ts GIANT_COS (the gas giant's angular radius from the orbit ring). */
 const GIANT_COS = Math.cos(Math.atan(LOOKS.gouache.planet.size / 2 / Math.hypot(GIANT_POSITION[0], GIANT_POSITION[2])));
 
@@ -637,7 +670,8 @@ export const BOOST_WARP_FRAGMENT_WGSL = wgslStage([POW], /* wgsl */ `
   if (core < 0.01) { discard; }
   var col = mix(vec3<f32>(0.32, 0.86, 1.0), vec3<f32>(1.0, 0.86, 0.58), vec3<f32>(step(0.68, vSeed)));
   col = mix(col, vec3<f32>(1.0), vec3<f32>(across * 0.55));
-  return vec4<f32>(col * 1.65, core * 0.68);
+  // Up to 11 lines a second cross each part of the screen, so they stay faint streaks instead of white bars (WCAG 2.3.1).
+  return vec4<f32>(col, core * 0.2);
 }`);
 
 /** 6.4.2 LUNAR_DUST WGSL twin. */

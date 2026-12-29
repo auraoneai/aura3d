@@ -33,8 +33,9 @@ import { EARTHRISE_RADIUS } from "./shaders";
 import { drawnSurfaceNoise, mainFrame, routeFrame } from "../../../examples/strange-orbit-port/track";
 import { Vec3 } from "../../../examples/strange-orbit-port/vec3";
 import { EARTHRISE_POSITION, GOUACHE_SKY_GRADIENT, LOOKS, SECTOR_LERP_SECONDS, type OrbitLook } from "./art/look";
+import { createRegolith, type Regolith, type RegolithRider } from "./art/regolith";
 import { RIM, RIM_UNIT, buildCraterRim, rimScatter } from "../../../examples/strange-orbit-port/art/craterRim";
-import { countdownShot, createCameraFeel, createPostDirector, createSectorDirector, RACING_MOTION_BLUR, resultsOrbitAngle, type PostFrame } from "./art/director";
+import { GRID_PAN, countdownShot, createBoostCue, createCameraFeel, createPostDirector, createSectorDirector, RACING_MOTION_BLUR, resultsOrbitAngle, type PostFrame } from "./art/director";
 import {
   createBatchedCourseGatesNode,
   createBatchedResonanceCrystalsNode,
@@ -881,7 +882,10 @@ export function buildWorld(options: WorldOptions): World {
   }), { name: "stardust", material: spriteMaterial(true) }).runtime({ id: "stardust" }));
 
   /* ---- low-G regolith dust flipbook plume (5.7.0 live texture handle) ---- */
-  const dustPlumeEnabled = look === "gouache" && !off.has("dustplume");
+  const regolith = look === "gouache" && !off.has("regolith") ? createRegolith({ high, reducedMotion: Boolean(options.reducedMotion) }) : null;
+  if (regolith) for (const node of regolith.nodes) builder.add(node);
+  // dust cannot billow without air: the old plume only remains for `?off=regolith`
+  const dustPlumeEnabled = look === "gouache" && !regolith && !off.has("dustplume");
   if (dustPlumeEnabled) {
     const regolithDustAtlas = createFlipbookAtlas("dust", [219, 156, 114]);
     builder.add(flipbookWithVisibility({
@@ -1052,7 +1056,7 @@ export function buildWorld(options: WorldOptions): World {
   return {
     scene: builder,
     bind(app: AuraApp): WorldRuntime {
-      return bindRuntime(app, { vehicle, riders, idolRiders: idolBikes ? idolRiders : null, meteors, dustBase, dustUp, dustItems, exhaust: EXHAUST, quads: spriteQuads, ghost: Boolean(options.ghost), reducedMotion: Boolean(options.reducedMotion), motionBlur: false, look, high, headlight: look === "gouache" && !off.has("headlight") && !off.has("lights"), riderShadows, dustPlume: dustPlumeEnabled, boostShockwave, deferredNodes });
+      return bindRuntime(app, { vehicle, riders, idolRiders: idolBikes ? idolRiders : null, meteors, dustBase, dustUp, dustItems, exhaust: EXHAUST, quads: spriteQuads, ghost: Boolean(options.ghost), reducedMotion: Boolean(options.reducedMotion), motionBlur: false, look, high, headlight: look === "gouache" && !off.has("headlight") && !off.has("lights"), riderShadows, dustPlume: dustPlumeEnabled, regolith, boostShockwave, deferredNodes });
     }
   };
 }
@@ -1078,6 +1082,7 @@ interface BindInput {
   readonly headlight: boolean;
   readonly riderShadows: boolean;
   readonly dustPlume: boolean;
+  readonly regolith: Regolith | null;
   readonly boostShockwave: ReturnType<typeof effects.shockwave>;
   readonly deferredNodes: readonly unknown[];
 }
@@ -1174,6 +1179,17 @@ function bindRuntime(app: AuraApp, input: BindInput): WorldRuntime {
   /** SO47-N1 landing squash (vertical scale drop, decays in ~0.3 s; 30% amplitude on reduced motion). */
   let squash = 0;
   let dustPlumeTimer = 0;
+  /** What the regolith layer reads of each rider, rewritten every frame: the contact point sits 0.8 m under `riderAt`. */
+  const tracks = Array.from({ length: 6 }, (_, i) => ({ at: new Vec3(), up: riderUp[i]!, forward: riderFwd[i]!, grounded: false, speed: 0, lean: 0, boosting: false }));
+  const readTracks = (state: RaceState, scale: number): readonly RegolithRider[] => {
+    for (let i = 0; i < tracks.length; i++) {
+      const t = tracks[i]!, r = i === 0 ? state : state.rivals[i - 1];
+      t.at.copy(riderAt[i]!).addScaledVector(t.up, -0.8 * scale);
+      t.grounded = Boolean(r) && riderGrounded[i]! && (i === 0 || state.mode !== "trial");
+      t.speed = r?.speed ?? 0; t.lean = r?.lean ?? 0; t.boosting = Boolean(r?.boosting);
+    }
+    return tracks;
+  };
   /** SO47-E4 meteor streaks: next streak time and a presentation-only RNG (the sim RNG is untouched). */
   const skyRng = lehmer(5309);
   let nextMeteor = 4 + skyRng() * 4;
@@ -1190,8 +1206,7 @@ function bindRuntime(app: AuraApp, input: BindInput): WorldRuntime {
   const beaconLamps = app.nodes.get("beacon-lamps");
   const boostWarpNode = app.nodes.get("boost-warp-lines");
   const lunarDustNode = app.nodes.get("lunar-dust-field");
-  let wasBoosting = false;
-  let wasSling = false;
+  const boostCue = createBoostCue();
   let shockwaveActive = false;
   const triggerOrbitalShockwave = (ox: number, oy: number, oz: number): void => {
     if (input.reducedMotion) return;
@@ -1522,6 +1537,8 @@ function bindRuntime(app: AuraApp, input: BindInput): WorldRuntime {
       }
     }
 
+    input.regolith?.update(app, readTracks(state, scale), !menu && state.phase === "racing", dt);
+
     updateRiderLights(menu);
     updateRiderShadows(scale);
 
@@ -1578,7 +1595,7 @@ function bindRuntime(app: AuraApp, input: BindInput): WorldRuntime {
         look = origin.clone().lerp(new Vec3(...row.planet.position), 0.06).addScaledVector(up, 6);
         fov = 70;
       } else {
-        eye = frame.p.clone().addScaledVector(fwd, 8).addScaledVector(side, 9 - 18 * c.progress).addScaledVector(up, 2.4);
+        eye = frame.p.clone().addScaledVector(fwd, 8).addScaledVector(side, GRID_PAN.from - GRID_PAN.slide * c.progress).addScaledVector(up, 2.4);
         look = origin.clone().addScaledVector(fwd, 6).addScaledVector(up, 0.8);
         fov = 58;
       }
@@ -1659,11 +1676,9 @@ function bindRuntime(app: AuraApp, input: BindInput): WorldRuntime {
     });
     const isBoostingNow = !menu && Boolean(state.boosting);
     const isSlingNow = !menu && (state.gravityTime > 0 || state.flight?.mode === "sling");
-    if ((!wasBoosting && isBoostingNow) || (!wasSling && isSlingNow) || (!menu && gateTriggered)) {
-      triggerOrbitalShockwave(playerPose.position.x, playerPose.position.y + 0.35, playerPose.position.z);
-    }
-    wasBoosting = isBoostingNow;
-    wasSling = isSlingNow;
+    const warpWanted = Math.min(1, Math.max(0, Math.min(1, (state.speed - 24) / 34)) * 0.42 + (state.boosting ? 0.68 : 0) + (state.flight ? 0.35 : 0));
+    const cue = boostCue.update(dt, { boosting: isBoostingNow, sling: isSlingNow, gate: gateTriggered, racing: !menu && state.phase !== "finished", warp: warpWanted });
+    if (cue.ring) triggerOrbitalShockwave(playerPose.position.x, playerPose.position.y + 0.35, playerPose.position.z);
     if (shockwaveActive) {
       const progress = input.boostShockwave.update(Math.max(0, Math.min(0.1, dt)));
       const sw = input.boostShockwave.shockwave;
@@ -1723,11 +1738,7 @@ function bindRuntime(app: AuraApp, input: BindInput): WorldRuntime {
     if (input.look === "gouache") planetNode?.setRotation(0.1, 0.4 + time * PLANET_SPIN, 1.12);
     /* 6.4.2 boost warp speed-lines & sunlit low-G lunar regolith dust */
     if (boostWarpNode) {
-      const speedNorm = Math.max(0, Math.min(1, (state.speed - 24) / 34));
-      const rawStrength = menu || state.phase === "finished"
-        ? 0
-        : Math.min(1, speedNorm * 0.42 + (state.boosting ? 0.68 : 0) + (state.flight ? 0.35 : 0));
-      const strength = input.reducedMotion ? rawStrength * 0.25 : rawStrength;
+      const strength = input.reducedMotion ? cue.warp * 0.25 : cue.warp;
       const showWarp = strength > 0.03;
       if (showWarp !== lastWarpShown) {
         boostWarpNode.setVisible(showWarp);
@@ -1738,7 +1749,7 @@ function bindRuntime(app: AuraApp, input: BindInput): WorldRuntime {
         const fCam = look.clone().sub(eye).normalize();
         const rCam = new Vec3().crossVectors(fCam, cu).normalize();
         const uCam = new Vec3().crossVectors(rCam, fCam).normalize();
-        const we = euler(basisMatrix(rCam, uCam, fCam));
+        const we = euler(basisMatrix(rCam.negate(), uCam, fCam));
         boostWarpNode.setPosition(eye.x, eye.y, eye.z);
         boostWarpNode.setRotation(we[0], we[1], we[2]);
         boostWarpNode.setUniform?.("warpTime", warpClock);
@@ -1890,6 +1901,7 @@ function bindRuntime(app: AuraApp, input: BindInput): WorldRuntime {
         exhaustSeed = 0;
         playerTrail?.clear();
         for (const trail of rivalTrails) trail?.clear();
+        input.regolith?.reset();
         update(state, 0, 0, "chase", aspect);
         // The checkpoint's 350 ms light is separate from its ring emitter.
         for (let i = 0; i < 4; i++) app.step(0.1);
@@ -1918,7 +1930,7 @@ function bindRuntime(app: AuraApp, input: BindInput): WorldRuntime {
     update,
     warmRace,
     streamDeferredProps,
-    resetCamera() { rig = null; rebound.t = 0; camY = null; },
+    resetCamera() { input.regolith?.reset(); rig = null; rebound.t = 0; camY = null; },
     projectRider(index, aspect) {
       const p = riderAt[index];
       return p ? projectPoint(p, aspect) : null;
@@ -1931,6 +1943,7 @@ function bindRuntime(app: AuraApp, input: BindInput): WorldRuntime {
           dustPlumeTimer = input.reducedMotion ? 0.22 : 0.45;
           // SO47-V3: a tyre scuff on the road under the rider, fading over 6 s.
           landingScuff();
+          input.regolith?.land(tracks[0]!);
         }
       }
       if (input.look !== "gouache" || !app.effects) return;

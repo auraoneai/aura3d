@@ -225,6 +225,43 @@ void main() {
 }`;
 export const TRACK_FRAGMENT = trackFragment(true);
 
+/**
+ * Wheel ruts (art/regolith.ts). uv.x runs across the rut (-1..1), uv.y along it in metres. The bed is the road's own dark
+ * basalt, packed; the ridges are loose grey-tan regolith. Opaque, and the rim breaks up into grains instead of blending.
+ */
+export const REGOLITH_VERTEX = /* glsl */ `
+out vec3 vWorld;
+out vec3 vNormal;
+out vec2 vUv;
+void main() {
+  vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
+  vNormal = normalize(normalMatrix * normal);
+  vUv = uv;
+  gl_Position = modelViewProjectionMatrix * vec4(position, 1.0);
+}`;
+
+export const REGOLITH_FRAGMENT = /* glsl */ `
+in vec3 vWorld;
+in vec3 vNormal;
+in vec2 vUv;
+out vec4 outColor;
+${NOISE}
+${lighting(true)}
+void main() {
+  float across = abs(vUv.x);
+  vec2 q = vec2(vUv.x * 0.62, vUv.y);
+  float grain = vnoise(q * 11.0), clump = vnoise(q * 3.1 + 7.0);
+  float far = smoothstep(25.0, 90.0, length(cameraPosition - vWorld));
+  if (across > 0.74 + 0.26 * mix(hash21(floor(q * 26.0)), 0.5, far)) discard;
+  float ridge = smoothstep(0.26, 0.5, across + (clump - 0.5) * 0.14);
+  float tread = 0.5 + 0.5 * sin(vUv.x * 42.0);
+  vec3 bed = vec3(0.045, 0.045, 0.06) * (0.8 + 0.4 * mix(tread, 0.5, far));
+  vec3 loose = mix(vec3(0.2, 0.165, 0.155), vec3(0.34, 0.285, 0.26), mix(grain, 0.5, far)) * (0.8 + 0.3 * rutFresh);
+  vec3 N = normalize(normalize(vNormal) + (vec3(grain, clump, hash21(floor(q * 18.0))) - 0.5) * 0.5 * ridge * (1.0 - far));
+  if (dot(N, cameraPosition - vWorld) < 0.0) N = -N;
+  outColor = vec4(haze(shadeRough(mix(bed, loose, ridge), N, vec3(0.0), vWorld, 0.95), vWorld), 1.0);
+}`;
+
 /** Opal / mineral surfaces: lunar basalt & anorthosite height strata on cliffs, iridescent sheen on floating monoliths. */
 export const MINERAL_VERTEX = /* glsl */ `
 out vec3 vObject;
@@ -706,7 +743,8 @@ void main() {
   if (core < 0.01) discard;
   vec3 col = mix(vec3(0.32, 0.86, 1.0), vec3(1.0, 0.86, 0.58), step(0.68, vSeed));
   col = mix(col, vec3(1.0), across * 0.55);
-  outColor = vec4(col * 1.65, core * 0.68);
+  // Up to 11 lines a second cross each part of the screen, so they stay faint streaks instead of white bars (WCAG 2.3.1).
+  outColor = vec4(col, core * 0.2);
 }`;
 
 /** 6.4.2 Low-gravity sunlit lunar regolith dust particles wrapping around the player bike. */
