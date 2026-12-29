@@ -39,7 +39,7 @@ export function glintShardNode() {
   return instances.custom(shardGeometry(), {
     name: "glint shards",
     material: material.pbr({
-      name: "glint shard crystal", color: "#ffffff", emissive: "#ffffff", emissiveIntensity: 0.8, roughness: 0.14, metalness: 0, practical: true
+      name: "glint shard crystal", color: "#ffffff", emissive: "#ffffff", emissiveIntensity: 0.55, roughness: 0.14, metalness: 0, practical: true
     }),
     castShadow: false, receiveShadow: false, frustumCulled: false, instanceColorTarget: "both",
     transforms: Array.from({ length: capacity }, () => ({ scale: 1e-4 })),
@@ -49,11 +49,12 @@ export function glintShardNode() {
 
 export type GlintEvent = "dot" | "orb" | "sentry" | "fruit" | "death";
 const BURSTS: Readonly<Record<GlintEvent, Pick<DebrisBurst, "count" | "speed" | "size" | "seconds">>> = {
-  dot: { count: 3, speed: [1.4, 2.8], size: [0.16, 0.28], seconds: 3 },
-  orb: { count: 20, speed: [2.2, 4.4], size: [0.24, 0.42], seconds: 5 },
-  sentry: { count: 20, speed: [2.2, 4.6], size: [0.24, 0.44], seconds: 5 },
-  fruit: { count: 16, speed: [2, 4], size: [0.22, 0.4], seconds: 5 },
-  death: { count: 24, speed: [2.4, 5], size: [0.24, 0.44], seconds: 4 }
+  // About a third of a tile: smaller ones could not be picked out at normal size.
+  dot: { count: 3, speed: [1.4, 2.8], size: [0.26, 0.4], seconds: 3 },
+  orb: { count: 20, speed: [2.2, 4.4], size: [0.36, 0.58], seconds: 5 },
+  sentry: { count: 20, speed: [2.2, 4.6], size: [0.36, 0.6], seconds: 5 },
+  fruit: { count: 16, speed: [2, 4], size: [0.34, 0.56], seconds: 5 },
+  death: { count: 24, speed: [2.4, 5], size: [0.36, 0.6], seconds: 4 }
 };
 
 /** What one event scatters at a world point, in an sRGB hex colour. */
