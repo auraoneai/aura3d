@@ -103,6 +103,8 @@ import { hoopMaterials } from "./hoopMaterials";
 import { dualCourtSurfaceSpec, dualFlipbookBurstSpec } from "./hoopsShaders";
 import { mapleCourtMaps, stainedMapleColorMap } from "./art/courtTextures";
 import { SprayTags } from "./sprayTags";
+import { CourtMarks, type MarkNodes } from "./courtMarks";
+import { detectSplashTier } from "../../../examples/shared/liquid-splash";
 import { createSprayTagArt } from "./sprayTagArt";
 import { LIVE_FAN_IDLE, LIVE_FAN_IDS, courtCrowdNodes } from "./crowd";
 import { createHoopsLivingArena, type HoopsLivingRuntime } from "./livingHoops";
@@ -677,6 +679,8 @@ applyHudLook();
 /** H47-H1: the score text the in-world Rucker board shows (set at build, kept equal to the DOM score by syncHud). */
 let shownBoardScore = "";
 const BOOT_REDUCED_MOTION = initialParams.has("reducedMotion") || (typeof window !== "undefined" && (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false));
+/** Shoe prints, scuffs and dust on dry courts, splashes on the wet one (courtMarks.ts). */
+const courtMarks = new CourtMarks(detectSplashTier(BOOT_REDUCED_MOTION));
 
 const game_ = {
   mode: "quick" as ModeId,
@@ -1298,6 +1302,8 @@ function buildScene(v: VenueSpec): any {
     .addMany(buildAthlete("a2", "away"))
     .addMany(buildAthlete("a3", "away"))
     .addMany(buildAthlete("a4", "away"));
+  if (LOOK_ORIGINAL) courtMarks.unmount();
+  else s.addMany(courtMarks.mount({ wet: COURT_RIGS[v.id].weather.wetGround, floor: COURT_RIGS[v.id].surface.floor }));
   return s;
 }
 
@@ -2362,6 +2368,7 @@ function startMatch(mode: ModeId): void {
   jamDunkPending = false;
   replayRing.clear();
   sprayTags.clear();
+  courtMarks.clear();
   if (!game_.autopilot) broadcast.startIntro(venue.id);
   else broadcast.skip();
   game_.scoreHome = 0;
@@ -4613,6 +4620,10 @@ auraApp.onFrame(({ dt }) => {
     simLoop.tick(performance.now());
   });
   frameBoundary.run(flushMarkerPools);
+  frameBoundary.run(() => {
+    if (appReady) courtMarks.observe(athletes, ball, dt);
+    courtMarks.frame(auraApp.nodes as unknown as MarkNodes, dt, !appReady);
+  });
 });
 
 /* ------------------------------------------------------------------ *
@@ -4849,6 +4860,7 @@ auraApp.onRenderTermination?.(({ state }) => {
   if (state !== "disposed") return;
   routeLifetime.abort();
   hoopsV64.dispose();
+  courtMarks.dispose();
   gameBeacon?.dispose();
   appReady = false;
   window.clearTimeout(msgHideTimer);
