@@ -22,6 +22,18 @@ CHROME_PATH=/usr/bin/google-chrome-stable tools/real-gpu/run.sh all
 
 Check `report.json` -> `renderer` shows NVIDIA/ANGLE (Vulkan), not SwiftShader. Delete the VM and its disks when done.
 
+## Flash check
+
+`flash-check.mjs` records each live game with `?autoplay=1`, draws the page's full-screen HTML layers (screen flash, vignette, reveal) back over
+the canvas frames, and runs `aura3d film qa` (WCAG 2.3.1) on the result. It needs FFmpeg and the published CLI, and uses one browser at a time:
+
+```sh
+node tools/real-gpu/flash-check.mjs --base https://auraone.ai/aura3d --out /tmp/flash --games beat-hopper --clips 3
+```
+
+A software renderer, or a clip under 25 fps, is reported as "not measured", never as passed. HTML text, buttons and layers smaller than a fifth of
+the screen are not part of the check. A pass is evidence, not a safety certification.
+
 ## Scenarios
 
 `scenarios.json` holds the per-game steps (click text, hold keys, screenshot bursts, and `evaluate`: a page expression such as `__AURA_VFX_DEBUG__()` whose JSON result lands in `report.json` under the game's `evaluations`, after the step's shot). Add a game by adding an entry. `REAL_GPU_BASE=https://<preview>.aura3d.pages.dev` targets a Cloudflare Pages preview deployment instead of production.
