@@ -171,11 +171,6 @@
         "practical": false
       },
       {
-        "name": "vault polished gold",
-        "node": "cabinet-left-side-art-gold-outer",
-        "practical": false
-      },
-      {
         "name": "cabinet magenta pinstripe",
         "node": "cabinet-left-side-art-magenta",
         "emissiveIntensity": 0.8,
@@ -188,23 +183,8 @@
         "practical": true
       },
       {
-        "name": "cabinet sideboard plum satin",
-        "node": "cabinet-right-sideboard",
-        "practical": false
-      },
-      {
-        "name": "cabinet black lacquer",
-        "node": "cabinet-wall-right-body",
-        "practical": false
-      },
-      {
         "name": "vault polished gold",
         "node": "cabinet-right-rail",
-        "practical": false
-      },
-      {
-        "name": "vault antique gold",
-        "node": "cabinet-wall-right-trim-inner",
         "practical": false
       },
       {
@@ -212,11 +192,6 @@
         "node": "cabinet-wall-right-magenta",
         "emissiveIntensity": 0.8,
         "practical": true
-      },
-      {
-        "name": "vault polished gold",
-        "node": "cabinet-wall-right-trim-outer",
-        "practical": false
       },
       {
         "name": "cabinet wall bank-green inlay",
@@ -231,16 +206,6 @@
         "practical": true
       },
       {
-        "name": "vault polished gold",
-        "node": "cabinet-right-side-art-gold-inner",
-        "practical": false
-      },
-      {
-        "name": "vault polished gold",
-        "node": "cabinet-right-side-art-gold-outer",
-        "practical": false
-      },
-      {
         "name": "cabinet magenta pinstripe",
         "node": "cabinet-right-side-art-magenta",
         "emissiveIntensity": 0.8,
@@ -253,28 +218,8 @@
         "practical": true
       },
       {
-        "name": "cabinet black lacquer",
-        "node": "cabinet-wall-back-body",
-        "practical": false
-      },
-      {
         "name": "vault polished gold",
         "node": "cabinet-back-rail",
-        "practical": false
-      },
-      {
-        "name": "cabinet sideboard plum satin",
-        "node": "cabinet-back-board",
-        "practical": false
-      },
-      {
-        "name": "vault antique gold",
-        "node": "cabinet-wall-back-trim",
-        "practical": false
-      },
-      {
-        "name": "cabinet black lacquer",
-        "node": "backbox-body",
         "practical": false
       },
       {
@@ -286,21 +231,6 @@
       {
         "name": "vault polished gold",
         "node": "backbox-frame-bottom",
-        "practical": false
-      },
-      {
-        "name": "vault polished gold",
-        "node": "backbox-frame-left",
-        "practical": false
-      },
-      {
-        "name": "vault polished gold",
-        "node": "backbox-frame-right",
-        "practical": false
-      },
-      {
-        "name": "cabinet black lacquer",
-        "node": "cabinet-wall-front-body",
         "practical": false
       },
       {
@@ -339,6 +269,54 @@
         "practical": false
       },
       {
+        "node": "sconce-brass-0",
+        "practical": false
+      },
+      {
+        "name": "sconce amber glass",
+        "node": "sconce-lens-left-1",
+        "emissiveIntensity": 2.6,
+        "practical": true
+      },
+      {
+        "node": "sconce-brass-1",
+        "practical": false
+      },
+      {
+        "name": "sconce amber glass",
+        "node": "sconce-lens-left-2",
+        "emissiveIntensity": 2.6,
+        "practical": true
+      },
+      {
+        "node": "vault-beam-left",
+        "practical": false
+      },
+      {
+        "node": "sconce-brass-2",
+        "practical": false
+      },
+      {
+        "name": "sconce amber glass",
+        "node": "sconce-lens-right-3",
+        "emissiveIntensity": 2.6,
+        "practical": true
+      },
+      {
+        "node": "sconce-brass-3",
+        "practical": false
+      },
+      {
+        "name": "sconce amber glass",
+        "node": "sconce-lens-right-4",
+        "emissiveIntensity": 2.6,
+        "practical": true
+      },
+      {
+        "node": "vault-beam-right",
+        "practical": false
+      },
+      {
         "name": "bumper anodized titanium",
         "node": "bumper-skirt-left",
         "practical": false
@@ -360,13 +338,20 @@
         "practical": false
       },
       {
-        "name": "vault polished gold",
+        "node": "bumper-jewel-left",
+        "practical": false
+      },
+      {
         "node": "bumper-crown-left",
         "practical": false
       },
       {
         "name": "vault polished gold",
         "node": "bumper-cap-rim-left",
+        "practical": false
+      },
+      {
+        "node": "bumper-burst-left",
         "practical": false
       },
       {
@@ -391,13 +376,20 @@
         "practical": false
       },
       {
-        "name": "vault polished gold",
+        "node": "bumper-jewel-right",
+        "practical": false
+      },
+      {
         "node": "bumper-crown-right",
         "practical": false
       },
       {
         "name": "vault polished gold",
         "node": "bumper-cap-rim-right",
+        "practical": false
+      },
+      {
+        "node": "bumper-burst-right",
         "practical": false
       },
       {
@@ -422,13 +414,20 @@
         "practical": false
       },
       {
-        "name": "vault polished gold",
+        "node": "bumper-jewel-center",
+        "practical": false
+      },
+      {
         "node": "bumper-crown-center",
         "practical": false
       },
       {
         "name": "vault polished gold",
         "node": "bumper-cap-rim-center",
+        "practical": false
+      },
+      {
+        "node": "bumper-burst-center",
         "practical": false
       },
       {
@@ -554,18 +553,8 @@
         "practical": false
       },
       {
-        "name": "cabinet sideboard plum satin",
-        "node": "guide-inlane-left-base",
-        "practical": false
-      },
-      {
         "name": "lane guide chrome",
         "node": "guide-inlane-left-rail",
-        "practical": false
-      },
-      {
-        "name": "vault antique gold",
-        "node": "guide-inlane-left-stripe",
         "practical": false
       },
       {
@@ -599,18 +588,8 @@
         "practical": false
       },
       {
-        "name": "cabinet sideboard plum satin",
-        "node": "guide-inlane-right-base",
-        "practical": false
-      },
-      {
         "name": "lane guide chrome",
         "node": "guide-inlane-right-rail",
-        "practical": false
-      },
-      {
-        "name": "vault antique gold",
-        "node": "guide-inlane-right-stripe",
         "practical": false
       },
       {
@@ -644,18 +623,8 @@
         "practical": false
       },
       {
-        "name": "cabinet sideboard plum satin",
-        "node": "guide-orbit-left-base",
-        "practical": false
-      },
-      {
         "name": "lane guide chrome",
         "node": "guide-orbit-left-rail",
-        "practical": false
-      },
-      {
-        "name": "vault antique gold",
-        "node": "guide-orbit-left-stripe",
         "practical": false
       },
       {
@@ -689,18 +658,8 @@
         "practical": false
       },
       {
-        "name": "cabinet sideboard plum satin",
-        "node": "guide-habitrail-base",
-        "practical": false
-      },
-      {
         "name": "lane guide chrome",
         "node": "guide-habitrail-rail",
-        "practical": false
-      },
-      {
-        "name": "vault antique gold",
-        "node": "guide-habitrail-stripe",
         "practical": false
       },
       {
@@ -731,11 +690,6 @@
       {
         "name": "rubber ring white",
         "node": "guide-habitrail-b-rubber",
-        "practical": false
-      },
-      {
-        "name": "cabinet sideboard plum satin",
-        "node": "shooter-lane-wall",
         "practical": false
       },
       {
@@ -794,25 +748,10 @@
         "practical": false
       },
       {
-        "name": "vault polished gold",
-        "node": "target:bank-left-top:t0-frame",
-        "practical": false
-      },
-      {
         "name": "drop target housing lens",
         "node": "target:bank-left-top:t0-lens",
         "emissiveIntensity": 1.5,
         "practical": true
-      },
-      {
-        "name": "drop target black housing",
-        "node": "target:bank-left-top:t1-housing",
-        "practical": false
-      },
-      {
-        "name": "vault polished gold",
-        "node": "target:bank-left-top:t1-frame",
-        "practical": false
       },
       {
         "name": "drop target housing lens",
@@ -821,30 +760,10 @@
         "practical": true
       },
       {
-        "name": "drop target black housing",
-        "node": "target:bank-left-top:t2-housing",
-        "practical": false
-      },
-      {
-        "name": "vault polished gold",
-        "node": "target:bank-left-top:t2-frame",
-        "practical": false
-      },
-      {
         "name": "drop target housing lens",
         "node": "target:bank-left-top:t2-lens",
         "emissiveIntensity": 1.5,
         "practical": true
-      },
-      {
-        "name": "drop target black housing",
-        "node": "target:bank-left-mid:t0-housing",
-        "practical": false
-      },
-      {
-        "name": "vault polished gold",
-        "node": "target:bank-left-mid:t0-frame",
-        "practical": false
       },
       {
         "name": "drop target housing lens",
@@ -853,30 +772,10 @@
         "practical": true
       },
       {
-        "name": "drop target black housing",
-        "node": "target:bank-left-mid:t1-housing",
-        "practical": false
-      },
-      {
-        "name": "vault polished gold",
-        "node": "target:bank-left-mid:t1-frame",
-        "practical": false
-      },
-      {
         "name": "drop target housing lens",
         "node": "target:bank-left-mid:t1-lens",
         "emissiveIntensity": 1.5,
         "practical": true
-      },
-      {
-        "name": "drop target black housing",
-        "node": "target:bank-left-mid:t2-housing",
-        "practical": false
-      },
-      {
-        "name": "vault polished gold",
-        "node": "target:bank-left-mid:t2-frame",
-        "practical": false
       },
       {
         "name": "drop target housing lens",
@@ -885,30 +784,10 @@
         "practical": true
       },
       {
-        "name": "drop target black housing",
-        "node": "target:bank-center:t0-housing",
-        "practical": false
-      },
-      {
-        "name": "vault polished gold",
-        "node": "target:bank-center:t0-frame",
-        "practical": false
-      },
-      {
         "name": "drop target housing lens",
         "node": "target:bank-center:t0-lens",
         "emissiveIntensity": 1.5,
         "practical": true
-      },
-      {
-        "name": "drop target black housing",
-        "node": "target:bank-center:t1-housing",
-        "practical": false
-      },
-      {
-        "name": "vault polished gold",
-        "node": "target:bank-center:t1-frame",
-        "practical": false
       },
       {
         "name": "drop target housing lens",
@@ -917,30 +796,10 @@
         "practical": true
       },
       {
-        "name": "drop target black housing",
-        "node": "target:bank-center:t2-housing",
-        "practical": false
-      },
-      {
-        "name": "vault polished gold",
-        "node": "target:bank-center:t2-frame",
-        "practical": false
-      },
-      {
         "name": "drop target housing lens",
         "node": "target:bank-center:t2-lens",
         "emissiveIntensity": 1.5,
         "practical": true
-      },
-      {
-        "name": "drop target black housing",
-        "node": "target:bank-right-mid:t0-housing",
-        "practical": false
-      },
-      {
-        "name": "vault polished gold",
-        "node": "target:bank-right-mid:t0-frame",
-        "practical": false
       },
       {
         "name": "drop target housing lens",
@@ -949,30 +808,10 @@
         "practical": true
       },
       {
-        "name": "drop target black housing",
-        "node": "target:bank-right-mid:t1-housing",
-        "practical": false
-      },
-      {
-        "name": "vault polished gold",
-        "node": "target:bank-right-mid:t1-frame",
-        "practical": false
-      },
-      {
         "name": "drop target housing lens",
         "node": "target:bank-right-mid:t1-lens",
         "emissiveIntensity": 1.5,
         "practical": true
-      },
-      {
-        "name": "drop target black housing",
-        "node": "target:bank-right-mid:t2-housing",
-        "practical": false
-      },
-      {
-        "name": "vault polished gold",
-        "node": "target:bank-right-mid:t2-frame",
-        "practical": false
       },
       {
         "name": "drop target housing lens",
@@ -981,30 +820,10 @@
         "practical": true
       },
       {
-        "name": "drop target black housing",
-        "node": "target:bank-right-top:t0-housing",
-        "practical": false
-      },
-      {
-        "name": "vault polished gold",
-        "node": "target:bank-right-top:t0-frame",
-        "practical": false
-      },
-      {
         "name": "drop target housing lens",
         "node": "target:bank-right-top:t0-lens",
         "emissiveIntensity": 1.5,
         "practical": true
-      },
-      {
-        "name": "drop target black housing",
-        "node": "target:bank-right-top:t1-housing",
-        "practical": false
-      },
-      {
-        "name": "vault polished gold",
-        "node": "target:bank-right-top:t1-frame",
-        "practical": false
       },
       {
         "name": "drop target housing lens",
@@ -1013,34 +832,18 @@
         "practical": true
       },
       {
-        "name": "drop target black housing",
-        "node": "target:bank-right-top:t2-housing",
-        "practical": false
-      },
-      {
-        "name": "vault polished gold",
-        "node": "target:bank-right-top:t2-frame",
-        "practical": false
-      },
-      {
         "name": "drop target housing lens",
         "node": "target:bank-right-top:t2-lens",
         "emissiveIntensity": 1.5,
         "practical": true
       },
       {
-        "name": "vault frame dark steel",
         "node": "vault-jamb-left",
         "practical": false
       },
       {
         "name": "vault door steel",
         "node": "vault-jamb-left-plate",
-        "practical": false
-      },
-      {
-        "name": "vault polished gold",
-        "node": "vault-arch-left",
         "practical": false
       },
       {
@@ -1059,18 +862,7 @@
         "practical": false
       },
       {
-        "name": "vault frame dark steel",
         "node": "vault-jamb-right",
-        "practical": false
-      },
-      {
-        "name": "vault door steel",
-        "node": "vault-jamb-right-plate",
-        "practical": false
-      },
-      {
-        "name": "vault polished gold",
-        "node": "vault-arch-right",
         "practical": false
       },
       {
@@ -1089,14 +881,64 @@
         "practical": false
       },
       {
-        "name": "vault polished gold",
-        "node": "vault-arch-crown",
-        "practical": false
-      },
-      {
         "name": "vault portal neon",
         "node": "vault-portal-trim",
         "emissiveIntensity": 4.4,
+        "practical": true
+      },
+      {
+        "node": "vault-laser-barrier",
+        "practical": false
+      },
+      {
+        "node": "vault-security-dissolve-shield",
+        "practical": false
+      },
+      {
+        "node": "vault-thermal-lance-left",
+        "practical": false
+      },
+      {
+        "node": "vault-thermal-lance-right",
+        "practical": false
+      },
+      {
+        "node": "vault-thermal-lance-sill",
+        "practical": false
+      },
+      {
+        "node": "vault-heist-diamond-center",
+        "practical": false
+      },
+      {
+        "node": "vault-heist-ruby-left",
+        "practical": false
+      },
+      {
+        "node": "vault-heist-emerald-right",
+        "practical": false
+      },
+      {
+        "node": "vault-multiplier-3d",
+        "emissiveIntensity": 0.88,
+        "practical": true
+      },
+      {
+        "node": "vault-console-left",
+        "practical": false
+      },
+      {
+        "node": "vault-blueprint-schematic",
+        "practical": false
+      },
+      {
+        "node": "vault-console-right",
+        "practical": false
+      },
+      {
+        "name": "vault-sdf-diorama-voxel",
+        "node": "vault-sdf-diamond-diorama",
+        "emissiveIntensity": 0.38,
         "practical": true
       },
       {
@@ -1125,7 +967,6 @@
         "practical": false
       },
       {
-        "name": "vault frame dark steel",
         "node": "vault-door-face",
         "practical": false
       },
@@ -1506,6 +1347,10 @@
         "node": "ball-7-halo",
         "emissiveIntensity": 1.2,
         "practical": true
+      },
+      {
+        "node": "vault-breach-shockwave",
+        "practical": false
       },
       {
         "name": "bank lamp off",

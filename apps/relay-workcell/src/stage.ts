@@ -4,6 +4,7 @@
 // neuralPBR machined billet, blueprintWireframe CAD datum mat, and 3D GPU MSDF gantry signage.
 import {audio, camera, effects, environments, geometry, group, instances, lights, material, model, primitives, scene, shadows, text,
   type AuraNodeInput, type AuraVec3} from '@aura3d/engine';
+import {bakeBevelledBoxes, mergeBevelledBoxes} from '../../showcase-port-shared/bevelledBoxes';
 import {assets} from './aura-assets';
 import {above, home, mix, solve, type Point, pickDefault, dropDefault} from './kinematics';
 import {
@@ -140,15 +141,20 @@ function robot() {
   }
   return group('Relay six-axis manipulator',[mesh('base'),...children]);
 }
+// Machined parts have broken edges. Wide enough to read from the camera; thin plates get as much as they can hold.
+const machinedEdge={width:.007,segments:2,minWidth:.001};
+const frameEdge={width:.014,segments:2,minWidth:.003};
+const single=(name:string,position:Point,size:Point,mat=frame)=>geometry.custom(bakeBevelledBoxes([{size}],machinedEdge),
+  {name,position,material:mat,receiveShadow:true,castShadow:true});
 function nest(id:string,p:Point) {
   const mat=id==='pick'?teal:ink;
-  return group(id,[
+  return group(id,mergeBevelledBoxes([
     box('Fixture base',[0,.018,0],[.18,.036,.18],scuffedFixtureBase),
     box('Machined top',[0,.046,0],[.148,.020,.148],steel),
     box('Datum insert',[0,.059,0],[.082,.006,.09],slot),
     ...[-1,1].map(x=>box('Position strip',[x*.063,.057,0],[.01,.004,.096],mat)),
     box('Station marker',[0,.026,.091],[.125,.010,.002],mat)
-  ],{position:[p[0],0,p[2]]}).runtime(mut(id));
+  ],machinedEdge),{position:[p[0],0,p[2]]}).runtime(mut(id));
 }
 function buildGantryTelemetrySignage() {
   // Aura3D 6.4.1 1-draw GPU MSDF signage (`text.gpu`) mounted forward-facing (+Z) on the gantry header.
@@ -215,8 +221,7 @@ export function buildWorkcell(eye:Point, vsmNode = createWorkcellVsm()) {
     .add(vsmNode)
     .add(box('Architectural floor',[0,-.86,0],[14,.1,12],epoxyFloor))
     .add(box('Back wall',[0,1.7,-2.35],[10,5,.12],enamel))
-    .add(box('Ribbed bed casting',[0,-.115,.10],[2.72,.21,1.85],wornBedFrame))
-    .add(box('Machined fixture plate',[0,-.013,.1],[2.70,.026,1.83],plate))
+    .add(single('Machined fixture plate',[0,-.013,.1],[2.70,.026,1.83],plate))
     // Aura3D 6.4.1 blueprintWireframe CAD metrology datum grid flush on the fixture plate (toggleable via B key).
     .add(primitives.plane({
       name:'CAD blueprint metrology datum mat',
@@ -226,19 +231,23 @@ export function buildWorkcell(eye:Point, vsmNode = createWorkcellVsm()) {
       castShadow:false,
       receiveShadow:false
     }).runtime(mut('cad-blueprint-mat')))
-    .add(box('Front edge extrusion',[0,-.07,1.027],[2.72,.028,.022],steel))
-    .add(box('Lower cabinet',[0,-.50,.1],[2.57,.62,1.72],enamel));
+    .add(single('Front edge extrusion',[0,-.07,1.027],[2.72,.028,.022],steel));
+  const cellFrame:AuraNodeInput[]=[
+    box('Ribbed bed casting',[0,-.115,.10],[2.72,.21,1.85],wornBedFrame),
+    box('Lower cabinet',[0,-.50,.1],[2.57,.62,1.72],enamel)
+  ];
   for(const x of [-.87,0,.87]) {
-    world.add(box('Cabinet divider',[x-.42,-.49,.967],[.012,.56,.014],frame));
-    world.add(box('Recessed drawer pull',[x,-.31,.975],[.32,.027,.025],slot));
+    cellFrame.push(box('Cabinet divider',[x-.42,-.49,.967],[.012,.56,.014],frame));
+    cellFrame.push(box('Recessed drawer pull',[x,-.31,.975],[.32,.027,.025],slot));
   }
-  world.add(instances.box({name:'T-slot grooves',size:[2.7,.003,.008],
+  // The grooves stop where the plate's rounded ends begin.
+  world.add(instances.box({name:'T-slot grooves',size:[2.685,.003,.008],
     transforms:Array.from({length:17},(_,i)=>({position:[0,.001,-.72+i*.1] as AuraVec3})),material:slot}));
   world.add(instances.cylinder({name:'Fixture fasteners',size:[.016,.004,.016],material:frame,
     transforms:Array.from({length:54},(_,i)=>({position:[-1.2+(i%9)*.30,.002,-.56+Math.floor(i/9)*.30] as AuraVec3}))}));
   // Machined anodized brushed steel mullions (zero bloom bleed) framing the parallax depth-mapped cleanroom bays.
   for (const x of [-2.7,-1.35,0,1.35,2.7]) {
-    world.add(box('Anodized mullion',[x,.9,-1.52],[.048,2.7,.082],mullionSteel));
+    cellFrame.push(box('Anodized mullion',[x,.9,-1.52],[.048,2.7,.082],mullionSteel));
     world.add(primitives.box({
       name:'Glazed lab screen',
       position:[x+.68,.81,-1.56],
@@ -247,8 +256,8 @@ export function buildWorkcell(eye:Point, vsmNode = createWorkcellVsm()) {
       receiveShadow:false,
       castShadow:false
     }));
-    world.add(box('Glazing sill',[x+.68,.06,-1.52],[1.34,.045,.07],frame));
-    world.add(box('Glazing header',[x+.68,1.57,-1.52],[1.34,.06,.07],frame));
+    cellFrame.push(box('Glazing sill',[x+.68,.06,-1.52],[1.34,.045,.07],frame));
+    cellFrame.push(box('Glazing header',[x+.68,1.57,-1.52],[1.34,.06,.07],frame));
     world.add(box('Clerestory light',[x+.68,1.65,-1.70],[1.18,.035,.06],material.pbr({color:'#eaf2ee',emissive:'#cfe8e0',emissiveIntensity:1.42})));
   }
   // Safety: a stack light on the rear-left bed corner (green = running) and light-curtain posts at the front.
@@ -257,9 +266,10 @@ export function buildWorkcell(eye:Point, vsmNode = createWorkcellVsm()) {
   stack.forEach(([color,intensity],i)=>world.add(primitives.cylinder({name:'Stack light lens',position:[-1.24,.36+i*.07,-.72],
     size:[.07,.06,.07],material:safety(color,intensity),castShadow:false})));
   for(const x of [-1.3,1.3]) {
-    world.add(box('Light curtain post',[x,.2,.99],[.05,.42,.05],frame));
+    cellFrame.push(box('Light curtain post',[x,.2,.99],[.05,.42,.05],frame));
     world.add(box('Light curtain emitter',[x-Math.sign(x)*.027,.2,.99],[.006,.36,.022],safety('#ff4a1c',2.4)));
   }
+  world.addMany(mergeBevelledBoxes(cellFrame,frameEdge));
   world.add(robot()).add(nest('pick',pickDefault)).add(nest('drop',dropDefault));
   // Live multi-segment flexible robotic umbilical cable harness (corrugated EPDM conduit + knuckle joints + clamps).
   world.add(primitives.cylinder({
@@ -301,10 +311,10 @@ export function buildWorkcell(eye:Point, vsmNode = createWorkcellVsm()) {
     frustumCulled:false
   }).runtime(mut('umbilical-clamps')));
   world.add(buildGantryTelemetrySignage());
-  world.add(box('Calibration datum billet',[0.98,0.032,-0.52],[0.18,0.064,0.14],machinedNeuralMat));
+  world.add(single('Calibration datum billet',[0.98,0.032,-0.52],[0.18,0.064,0.14],machinedNeuralMat));
   world.add(group('Machined transfer blank',[
-    box('Aluminum body',[0,0,0],[.048,.066,.067],machinedNeuralMat),
-    box('Amber crown',[0,.027,0],[.050,.010,.069],ink),
+    single('Aluminum body',[0,0,0],[.048,.066,.067],machinedNeuralMat),
+    single('Amber crown',[0,.027,0],[.050,.010,.069],ink),
     box('Datum bore',[0,.0335,0],[.018,.002,.020],slot)
   ],{position:pickDefault}).runtime(mut('part')));
   pathPoints(pickDefault,dropDefault).forEach((position,i)=>world.add(primitives.sphere({

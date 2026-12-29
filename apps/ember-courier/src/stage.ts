@@ -2,6 +2,7 @@ import {
   ai, audio, camera, effects, environments, game, geometry, group, instances, lights, material, model, prefabs, primitives, scene, shadows, sky,
   type AuraTransformSpec, type AuraVec3
 } from "@aura3d/engine";
+import { bakeBevelledBoxes, type BevelledBox } from "../../showcase-port-shared/bevelledBoxes";
 import { assets } from "./aura-assets";
 import {
   buildTerminalNeonSign,
@@ -197,6 +198,15 @@ export function createFreightDeckNavMesh() {
     { cellSize: 0.5, walkableRadius: 0.30, walkableSlopeAngleDeg: 35 }
   );
 }
+
+/** Plates the courier runs past get rounded steel edges. Lamps have no edge to light, and the skyline is too far to show one. */
+const bevelledSurfaces: ReadonlySet<keyof typeof deckMaterials> = new Set(["floor", "frame", "black", "crane", "stripe"]);
+/** The deck plates lie 2 cm apart, so theirs is narrower than the one on posts, plinths and gates. Thin handrails stay plain: a bevel would notch every joint. */
+const deckBevel = (key: keyof typeof deckMaterials) => ({ width: key === "floor" ? 0.02 : 0.032, segments: 2, minWidth: 0.015 });
+const LANE_HALF_WIDTH = 5;
+const asBevelledBox = ({ position, scale, rotation }: AuraTransformSpec): BevelledBox => ({
+  size: scale as AuraVec3, position, rotation, ...(Math.abs(position![0]) > LANE_HALF_WIDTH ? { bevel: 0 } : {})
+});
 
 function hash01(seed: number): number {
   const s = Math.sin(seed * 127.1 + 311.7) * 43758.5453123;
@@ -725,10 +735,9 @@ export function buildStage(vsmNode = createHarborVsm()) {
     { position: [8.1, 1.12, -21.5], scale: [2.45, 2.52, 6.0], rotation: [0, 0.03, 0] },
     { position: [8.1, 3.64, -21.5], scale: [2.45, 2.52, 6.0], rotation: [0, 0.01, 0] }
   ];
-  stage.add(instances.box({
+  stage.add(geometry.custom(bakeBevelledBoxes(cargoTransforms.map(({ position, scale, rotation }) => ({ size: scale as AuraVec3, position, rotation })), { width: 0.07, segments: 2 }), {
     name: "weathered salt-spray cargo containers",
     material: weatheredCargoMat,
-    transforms: cargoTransforms,
     castShadow: true,
     receiveShadow: true
   }));
@@ -772,10 +781,8 @@ export function buildStage(vsmNode = createHarborVsm()) {
 
   // Aura3D 6.4.2 `ai.navMesh`-driven autonomous harbor patrol drone scouting the freight deck relay gates.
   const patrolDrone = group("harbor-patrol-drone", [
-    primitives.box({
+    geometry.custom(bakeBevelledBoxes([{ size: [0.46, 0.16, 0.62] }], { width: 0.04, segments: 2 }), {
       name: "patrol drone chassis",
-      position: [0, 0, 0],
-      size: [0.46, 0.16, 0.62],
       material: deckMaterials.frame,
       castShadow: true,
       receiveShadow: true
@@ -810,13 +817,14 @@ export function buildStage(vsmNode = createHarborVsm()) {
   stage.add(patrolDrone);
 
   for (const [key, transforms] of batches) {
-    stage.add(instances.box({
-      name: "terminal " + key,
-      material: deckMaterials[key],
-      transforms,
-      castShadow: key === "crane" || key === "frame",
-      receiveShadow: true
-    }));
+    const castShadow = key === "crane" || key === "frame";
+    if (bevelledSurfaces.has(key)) {
+      stage.add(geometry.custom(bakeBevelledBoxes(transforms.map(asBevelledBox), deckBevel(key)), {
+        name: "terminal " + key, material: deckMaterials[key], castShadow, receiveShadow: true
+      }));
+      continue;
+    }
+    stage.add(instances.box({ name: "terminal " + key, material: deckMaterials[key], transforms, castShadow, receiveShadow: true }));
   }
   return stage;
 }

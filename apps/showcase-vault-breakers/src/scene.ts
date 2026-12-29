@@ -27,6 +27,7 @@ import {
   type AuraNodeInput,
   type AuraTransformSpec
 } from "@aura3d/engine";
+import { mergeBevelledBoxes } from "../../showcase-port-shared/bevelledBoxes";
 import { assets } from "./aura-assets.route";
 import { BALL_RADIUS, quatToEuler, type Euler, type PropVisual, type TableSimulation } from "./gameplay/table";
 import { blendBallPosition, type VaultFrameClock } from "./gameplay/frame-clock";
@@ -1316,7 +1317,11 @@ export function buildVaultScene(sim: TableSimulation) {
       grade: { contrast: 1.08, saturation: 1.06, temperature: 0.03 },
       post: { bloom: { intensity: 0.86, threshold: 1.12, knee: 0.38, scatter: 0.66, clampLuminance: 8 } }
     }))
-    .addMany(nodes)
+    // Cabinet, vault frame, guides and housings: rounded edges, one mesh per lacquer or metal. Lamps and shader boxes stay flat.
+    .addMany(mergeBevelledBoxes(nodes, {
+      width: 0.04, segments: 2, minWidth: 0.004,
+      select: ({ name, material: mat }) => name !== "arcade-floor" && name !== "playfield-felt" && !mat.emissive && !mat.custom
+    }))
     .camera(camera.perspective({ position: CAMERA_POSITION, target: CAMERA_TARGET, fov: CAMERA_FOV }));
 }
 

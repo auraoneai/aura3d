@@ -13,17 +13,24 @@
  */
 import {
   animation,
+  geometry,
   group,
   material,
   net,
   primitives,
   shadows,
+  type AuraMaterialSpec,
   type AuraSceneNode
 } from "@aura3d/engine";
 import type { FighterClip } from "./fighters";
 import type { Intent } from "./ai";
 import type { IronStage } from "./stages";
+import { bakeBevelledBoxes, type BevelledBox } from "../../../showcase-port-shared/bevelledBoxes";
 import { vsmRequested } from "../../../../examples/shared/vsm-node";
+
+/** Static set boxes of one material with rounded edges, in one mesh. */
+const bevelledSet = (name: string, mat: AuraMaterialSpec, boxes: readonly BevelledBox[], width: number, castShadow: boolean): AuraSceneNode =>
+  geometry.custom(bakeBevelledBoxes(boxes, { width, segments: 2 }), { name, material: mat, castShadow, receiveShadow: true }).toJSON();
 
 /* ========================================================================== */
 /* 1. Scene Nodes: Sentinel Busts (Eye + Hair), Velvet Standards, Scuffed     */
@@ -72,23 +79,16 @@ function buildChampionSentinelBust(
 
   return group(id, [
     // Grounded stepped obsidian/scuffed-stone plinth (base flush at y = 0)
-    primitives.box({ name: `${id}-base`, material: scuffedPlinthMat, castShadow: true, receiveShadow: true })
-      .position(0, 0.08, 0)
-      .scale([0.66, 0.16, 0.66])
-      .toJSON(),
+    bevelledSet(`${id}-base`, scuffedPlinthMat, [{ position: [0, 0.08, 0], size: [0.66, 0.16, 0.66] }], 0.025, true),
     primitives.cylinder({ name: `${id}-shaft`, material: scuffedPlinthMat, castShadow: true, receiveShadow: true })
       .position(0, 0.52, 0)
       .scale([0.44, 0.72, 0.44])
       .toJSON(),
-    primitives.box({ name: `${id}-cap`, material: bronzeMat, castShadow: true, receiveShadow: true })
-      .position(0, 0.91, 0)
-      .scale([0.56, 0.06, 0.56])
-      .toJSON(),
-    // Armored champion torso & neck seated solidly on plinth cap
-    primitives.box({ name: `${id}-shoulders`, material: bronzeMat, castShadow: true, receiveShadow: true })
-      .position(0, 1.09, 0)
-      .scale([0.48, 0.28, 0.26])
-      .toJSON(),
+    // Plinth cap, with the armored champion torso seated solidly on it
+    bevelledSet(`${id}-cap-and-shoulders`, bronzeMat, [
+      { position: [0, 0.91, 0], size: [0.56, 0.06, 0.56] },
+      { position: [0, 1.09, 0], size: [0.48, 0.28, 0.26] }
+    ], 0.05, true),
     primitives.cylinder({ name: `${id}-neck`, material: marbleMat, castShadow: false, receiveShadow: true })
       .position(0, 1.28, 0)
       .scale([0.14, 0.14, 0.14])
@@ -234,18 +234,11 @@ export function buildIronCrownV64Nodes(stage: IronStage, lowTier: boolean): Aura
     buildRoyalVelvetStandard("ic-v64-velvet-std-l", [-1.36, 0, -3.28], 0.14, velvetColor, velvetSheen),
     buildRoyalVelvetStandard("ic-v64-velvet-std-r", [1.36, 0, -3.28], -0.14, velvetColor, velvetSheen),
     // Scuffed stone combat-ring rear boundary curbs (seated directly on y = 0)
-    primitives.box({ name: "ic-v64-ring-curb-back", material: scuffedRingCurbMat, castShadow: false, receiveShadow: true })
-      .position(0, 0.025, -1.26)
-      .scale([7.2, 0.05, 0.22])
-      .toJSON(),
-    primitives.box({ name: "ic-v64-ring-curb-l", material: scuffedRingCurbMat, castShadow: false, receiveShadow: true })
-      .position(-4.45, 0.025, -0.32)
-      .scale([0.24, 0.05, 1.9])
-      .toJSON(),
-    primitives.box({ name: "ic-v64-ring-curb-r", material: scuffedRingCurbMat, castShadow: false, receiveShadow: true })
-      .position(4.45, 0.025, -0.32)
-      .scale([0.24, 0.05, 1.9])
-      .toJSON()
+    bevelledSet("ic-v64-ring-curbs", scuffedRingCurbMat, [
+      { position: [0, 0.025, -1.26], size: [7.2, 0.05, 0.22] },
+      { position: [-4.45, 0.025, -0.32], size: [0.24, 0.05, 1.9] },
+      { position: [4.45, 0.025, -0.32], size: [0.24, 0.05, 1.9] }
+    ], 0.015, false)
   ];
 }
 

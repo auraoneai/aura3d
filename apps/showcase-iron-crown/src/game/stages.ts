@@ -38,6 +38,7 @@ import {
   crowdHeadSpec,
   trophyGobletSpec
 } from "../art/proceduralModels";
+import { bakeBevelledBoxes, type BevelledBox } from "../../../showcase-port-shared/bevelledBoxes";
 import { idolCranePiece, idolHvacPiece, idolRadarPiece, idolSetPiece, idolSetPieces, idolWindPiece } from "./idolStage";
 import { stageLook } from "./look";
 import { venueBackdrop } from "./backdrop";
@@ -117,10 +118,12 @@ function buildArenaFloorDeck(id: StageId, palette: StagePalette): readonly AuraS
   ];
 
   const plankZs = [-13.2, -11.0, -8.8, -6.6, -4.4, -2.2, 0.0, 2.2, 4.4, 6.6, 8.8, 11.0, 13.2];
-  const planks = (even: boolean) => plankZs.filter((_, idx) => (idx % 2 === 0) === even).map((z) => floorPart([0, -0.036, z], [38, 0.055, 2.06]));
+  const planks = (even: boolean) => plankZs.filter((_, idx) => (idx % 2 === 0) === even).map((z) => floorPart([0, -0.036, z], [1, 1, 1]));
+  // The slab joints run across the whole frame: rounded lips let the key light draw them.
+  const plank = bakeBevelledBoxes([{ size: [38, 0.055, 2.06] }], { width: 0.016, segments: 2 });
   nodes.push(
-    primitives
-      .box({
+    instances
+      .custom(plank, {
         name: `${id}-floor-planks-a`,
         material: material.pbr({
           color: finish.base,
@@ -130,13 +133,13 @@ function buildArenaFloorDeck(id: StageId, palette: StagePalette): readonly AuraS
           clearcoatRoughness: 0.18,
           ...floorDetailFields(id)
         }),
-        instances: planks(true),
+        transforms: planks(true),
         castShadow: false,
         receiveShadow: true
       })
       .toJSON(),
-    primitives
-      .box({
+    instances
+      .custom(plank, {
         name: `${id}-floor-planks-b`,
         material: material.pbr({
           color: finish.plank,
@@ -146,7 +149,7 @@ function buildArenaFloorDeck(id: StageId, palette: StagePalette): readonly AuraS
           clearcoatRoughness: 0.3,
           ...floorDetailFields(id)
         }),
-        instances: planks(false),
+        transforms: planks(false),
         castShadow: false,
         receiveShadow: true
       })
@@ -505,14 +508,19 @@ function buildTrophyCabinets(): readonly AuraSceneNode[] {
   }
   const box = (name: string, mat: AuraMaterialSpec, inst: Part[]) =>
     primitives.box({ name, material: mat, instances: inst, castShadow: false, receiveShadow: true }).toJSON();
+  // Both cabinets are the same joinery: bevel one at its real size, then place it twice.
+  const joinery = (name: string, mat: AuraMaterialSpec, inst: Part[], width: number) =>
+    instances.custom(bakeBevelledBoxes(inst.filter(({ position }) => position[0] < 0).map(({ position: [x, y, z], scale }) => ({ size: scale, position: [x - CABINET_X[0], y, z - CZ] as const })), { width, segments: 2 }), {
+      name, material: mat, transforms: CABINET_X.map((x) => ({ position: [x, 0, CZ] as const })), castShadow: false, receiveShadow: true
+    }).toJSON();
   const gobletSpec = trophyGobletSpec();
   const goldBatchMat = material.turnedMetal({ color: "#c99332", roughness: 0.28, clearcoat: 0, envMapIntensity: 0.82 });
   const silverBatchMat = material.damascusSteel({ color: "#bfc9d6", roughness: 0.3, clearcoat: 0, envMapIntensity: 0.8 });
   return [
-    box("cr-cabinet-frame", IC_MATERIALS.rosewoodLacquer, frame),
+    joinery("cr-cabinet-frame", IC_MATERIALS.rosewoodLacquer, frame, 0.03),
     box("cr-cabinet-back", material.fabric({ color: "#3b0a12", roughness: 0.9, sheen: 0.24, sheenColor: "#6e1320", sheenRoughness: 0.76, envMapIntensity: 0.24 }), back),
     box("cr-cabinet-shelves", material.physical({ color: "#4e2d1b", roughness: 0.42, metallic: 0.08, clearcoat: 0.2 }), shelves),
-    box("cr-cabinet-trim", goldBatchMat, gold),
+    joinery("cr-cabinet-trim", goldBatchMat, gold, 0.022),
     instances.custom(gobletSpec, { name: "cr-cabinet-cups", material: goldBatchMat, transforms: cups, castShadow: false, receiveShadow: true }).toJSON(),
     instances.custom(gobletSpec, { name: "cr-cabinet-silver", material: silverBatchMat, transforms: silver, castShadow: false, receiveShadow: true }).toJSON(),
     box("cr-cabinet-banner-border", IC_MATERIALS.gildedCrownGold, border),
@@ -551,11 +559,12 @@ function buildThronePlinth(): readonly AuraSceneNode[] {
     sheenWeight: 0.85,
     baseRoughness: 0.88
   });
+  const steps = (name: string, mat: AuraMaterialSpec, boxes: readonly BevelledBox[]) =>
+    geometry.custom(bakeBevelledBoxes(boxes, { width: 0.028, segments: 2 }), { name, material: mat, position: [0, 0, z], castShadow: false, receiveShadow: true }).toJSON();
   return [
-    primitives.box({ name: "cr-throne-plinth-base", material: obsidian, castShadow: false, receiveShadow: true }).position(0, 0.06, z).scale([2.55, 0.12, 1.88]).toJSON(),
-    primitives.box({ name: "cr-throne-plinth-column", material: obsidian, castShadow: false, receiveShadow: true }).position(0, 0.19, z).scale([2.06, 0.14, 1.54]).toJSON(),
-    primitives.box({ name: "cr-throne-plinth-band", material: brass, castShadow: false, receiveShadow: true }).position(0, 0.28, z).scale([2.14, 0.04, 1.62]).toJSON(),
-    primitives.box({ name: "cr-throne-plinth-cap", material: velvet, castShadow: false, receiveShadow: true }).position(0, PLINTH_TOP - 0.02, z).scale([1.92, 0.04, 1.44]).toJSON()
+    steps("cr-throne-plinth-steps", obsidian, [{ position: [0, 0.06, 0], size: [2.55, 0.12, 1.88] }, { position: [0, 0.19, 0], size: [2.06, 0.14, 1.54] }]),
+    steps("cr-throne-plinth-band", brass, [{ position: [0, 0.28, 0], size: [2.14, 0.04, 1.62] }]),
+    steps("cr-throne-plinth-cap", velvet, [{ position: [0, PLINTH_TOP - 0.02, 0], size: [1.92, 0.04, 1.44] }])
   ];
 }
 

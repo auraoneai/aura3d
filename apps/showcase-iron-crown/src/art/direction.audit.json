@@ -259,11 +259,7 @@
         "practical": false
       },
       {
-        "node": "cr-throne-plinth-base",
-        "practical": false
-      },
-      {
-        "node": "cr-throne-plinth-column",
+        "node": "cr-throne-plinth-steps",
         "practical": false
       },
       {
@@ -522,11 +518,7 @@
         "practical": false
       },
       {
-        "node": "ic-v64-sentinel-l-cap",
-        "practical": false
-      },
-      {
-        "node": "ic-v64-sentinel-l-shoulders",
+        "node": "ic-v64-sentinel-l-cap-and-shoulders",
         "practical": false
       },
       {
@@ -582,11 +574,7 @@
         "practical": false
       },
       {
-        "node": "ic-v64-sentinel-r-cap",
-        "practical": false
-      },
-      {
-        "node": "ic-v64-sentinel-r-shoulders",
+        "node": "ic-v64-sentinel-r-cap-and-shoulders",
         "practical": false
       },
       {
@@ -666,15 +654,7 @@
         "practical": false
       },
       {
-        "node": "ic-v64-ring-curb-back",
-        "practical": false
-      },
-      {
-        "node": "ic-v64-ring-curb-l",
-        "practical": false
-      },
-      {
-        "node": "ic-v64-ring-curb-r",
+        "node": "ic-v64-ring-curbs",
         "practical": false
       },
       {
