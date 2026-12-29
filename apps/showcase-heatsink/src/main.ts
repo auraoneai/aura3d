@@ -89,7 +89,7 @@ import {
   KMH_PER_MS
 } from "./sim";
 import { loadRecord, saveRecord } from "./records";
-import { HoverWake, WAKE_IDS, WAKE_SLOTS, type WakeDrone } from "./wake";
+import { HoverWake, WAKE_IDS, WAKE_SLOTS, clearOfCamera, type WakeDrone } from "./wake";
 import { pageGroundFxTier } from "../../../examples/shared/ground-fx";
 import { DroneComfort } from "./comfort";
 import { TrackView, sectorNameAt, type TrackPose } from "./track";
@@ -882,8 +882,11 @@ async function boot(): Promise<void> {
       const speedLen = Math.hypot(sp.vx, sp.vy, sp.vz);
       const yawSp = Math.atan2(sp.vx, sp.vz);
       const pitchSp = -Math.atan2(sp.vy, Math.hypot(sp.vx, sp.vz) || 1);
-      const stretch = Math.min(2.6, Math.max(0.45, speedLen * 0.09)) * (0.45 + 0.55 * lifeLeft);
-      const thick = 0.55 + 0.65 * lifeLeft;
+      // Gone before the camera: the sparks stay round the drone instead of streaking past the lens (flash safety).
+      const near = clearOfCamera(sp.z - pose.z);
+      if (near <= 0.01) { writers.plasmaSparks.park(); continue; }
+      const stretch = Math.min(2.6, Math.max(0.45, speedLen * 0.09)) * (0.45 + 0.55 * lifeLeft) * near;
+      const thick = (0.55 + 0.65 * lifeLeft) * near;
       writers.plasmaSparks.pushPose(sp.x, sp.y, sp.z, pitchSp, yawSp, 0, thick, thick, stretch);
     }
     writers.plasmaSparks.end();

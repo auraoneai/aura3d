@@ -879,6 +879,13 @@ export function backlitRainMaterial(alpha: number, reducedMotion = false): AuraM
 }
 
 /**
+ * Brightness of a thruster spark, cold and the extra at full heat. The sparks fly back towards the chase camera at 10 to 26 m/s,
+ * so main.ts also lets them shrink away before they reach it (wake.ts `clearOfCamera`): bright streaks rushing past the lens
+ * swept the lower half of the view several times a second (WCAG 2.3.1).
+ */
+export const SPARK_GLOW = { base: 1.1, heat: 0.45 } as const;
+
+/**
  * 6.4.2 Depth-bouncing plasma thruster sparks (paired GLSL ES 3.00 + WGSL): velocity-stretched hot ion/amber spark
  * bolts that bounce off the wet causeway deck behind the player drone and shift hotter as core thermal climbs.
  */
@@ -899,7 +906,7 @@ void main() {
   vec3 tint = mix(coolCol, hotCol, smoothstep(0.22, 0.82, hot));
   vec3 col = mix(tint, vec3(1.85, 1.78, 1.55), core * 0.65);
   float alpha = clamp((0.35 + 0.65 * core) * streak, 0.0, 1.0);
-  outColor = vec4(col * (1.8 + 0.9 * hot) * alpha, alpha);
+  outColor = vec4(col * (${SPARK_GLOW.base.toFixed(2)} + ${SPARK_GLOW.heat.toFixed(2)} * hot) * alpha, alpha);
 }`;
 
 const PLASMA_SPARK_VERTEX_WGSL = wgslStage([WGSL_CLIP], /* wgsl */ `
@@ -925,7 +932,7 @@ const PLASMA_SPARK_FRAGMENT_WGSL = wgslStage([], /* wgsl */ `
   let tint = mix(coolCol, hotCol, vec3<f32>(smoothstep(0.22, 0.82, hot)));
   let col = mix(tint, vec3<f32>(1.85, 1.78, 1.55), vec3<f32>(core * 0.65));
   let alpha = clamp((0.35 + 0.65 * core) * streak, 0.0, 1.0);
-  return vec4<f32>(col * (1.8 + 0.9 * hot) * alpha, alpha);
+  return vec4<f32>(col * (${SPARK_GLOW.base.toFixed(2)} + ${SPARK_GLOW.heat.toFixed(2)} * hot) * alpha, alpha);
 }`);
 
 export function plasmaSparkMaterial(): AuraMaterialSpec {

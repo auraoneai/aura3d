@@ -10,6 +10,9 @@ import { injectPortableBindings } from "../../../packages/rendering/src/WebGPUDe
 import { MAT_SHOCK_RING } from "../../../apps/showcase-heatsink/src/art/proceduralModels";
 import { CIRCUITS } from "../../../apps/showcase-heatsink/src/data";
 import { BURST_LIGHT, TD_VFX_PRESETS } from "../../../apps/showcase-heatsink/src/vfx";
+import { clearOfCamera } from "../../../apps/showcase-heatsink/src/wake";
+import { CHASE } from "../../../apps/showcase-heatsink/src/camera";
+import { SPARK_GLOW, plasmaSparkMaterial } from "../../../apps/showcase-heatsink/src/shaders";
 import { CIRCUIT_LOOKS } from "../../../apps/showcase-heatsink/src/look";
 import { LED_PANEL_GLOW, ROAD_SPECULAR, SHOCK_RING_SCALE, WALL_SPACING, buildThermalDriftScene } from "../../../apps/showcase-heatsink/src/scene";
 import { FACADE_SIDE, MOLTEN_NEAR, NEAR_GLOW, chevronHeatMaterial, linearRgb, moltenMaterial, nearColour } from "../../../apps/showcase-heatsink/src/shaders";
@@ -112,6 +115,19 @@ describe("Thermal Drift flash safety", () => {
       expect(lights[0]!.intensity, kind).toBeLessThanOrEqual(3);
     }
     expect(Math.max(...Object.values(BURST_LIGHT))).toBeLessThanOrEqual(3);
+  });
+
+  it("lets the thruster sparks shrink away long before the camera, and keeps them dim", () => {
+    const main = readFileSync(new URL("../../../apps/showcase-heatsink/src/main.ts", import.meta.url), "utf8");
+    const loop = main.slice(main.indexOf("writers.plasmaSparks.begin()"), main.indexOf("writers.plasmaSparks.end()"));
+    expect(loop).toMatch(/const near = clearOfCamera\(sp\.z - pose\.z\);/);
+    expect(loop).toMatch(/\* near;\s*const thick = \(0\.55 \+ 0\.65 \* lifeLeft\) \* near;/);
+    // gone more than 4 m in front of the lens
+    expect(clearOfCamera(CHASE.z - 4)).toBe(0);
+    expect(clearOfCamera(1)).toBe(1);
+    const { custom } = plasmaSparkMaterial() as unknown as { custom: { glsl: { fragment: string }; wgsl: { fragment: string } } };
+    for (const source of [custom.glsl.fragment, custom.wgsl.fragment]) expect(source).toContain(`(${SPARK_GLOW.base.toFixed(2)} + ${SPARK_GLOW.heat.toFixed(2)} * hot)`);
+    expect(SPARK_GLOW.base + SPARK_GLOW.heat).toBeLessThanOrEqual(1.6);
   });
 
   it("keeps the shockwave ring well ahead of the camera", () => {
