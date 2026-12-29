@@ -1,8 +1,9 @@
 // Supplies what a page cannot do for itself: real touches and screenshots. Files land in the test runner's Documents folder.
 import XCTest
 
-private struct Page: Codable { let id: String; let url: String }
+private struct Page: Codable { let id: String; let url: String; let shots: [Double]? }
 private var shootCount = 0
+private var photo: String?
 private var finished = false
 
 final class DeviceRun: XCTestCase {
@@ -29,11 +30,22 @@ final class DeviceRun: XCTestCase {
     let center = CFNotificationCenterGetDarwinNotifyCenter()
     CFNotificationCenterAddObserver(center, nil, { _, _, _, _, _ in shootCount += 1 }, "dev.aura3d.devices.shoot" as CFString, nil, .deliverImmediately)
     CFNotificationCenterAddObserver(center, nil, { _, _, _, _, _ in finished = true }, "dev.aura3d.devices.done" as CFString, nil, .deliverImmediately)
+    for (index, page) in pages.enumerated() {
+      for number in (page.shots ?? []).indices {
+        CFNotificationCenterAddObserver(center, nil, { _, _, name, _, _ in photo = name?.rawValue as String? }, "dev.aura3d.devices.photo.\(index).\(number)" as CFString, nil, .deliverImmediately)
+      }
+    }
+    let takePhoto = { [self] in
+      guard let parts = photo?.split(separator: ".").suffix(2).compactMap({ Int($0) }), parts.count == 2, let at = pages[parts[0]].shots?[parts[1]] else { return }
+      photo = nil
+      shot("\(pages[parts[0]].id)-at\(Int(at))")
+      CFNotificationCenterPostNotification(center, CFNotificationName("dev.aura3d.devices.taken" as CFString), nil, nil, true)
+    }
     let app = XCUIApplication()
     app.launchEnvironment["A3D_PAGES"] = pageList
     app.launch()
     for (index, page) in pages.enumerated() {
-      guard waitUntil(160, { shootCount > index || finished }), shootCount > index else { XCTFail("no measurement for \(page.id)"); break }
+      guard waitUntil(220, { takePhoto(); return shootCount > index || finished }), shootCount > index else { XCTFail("no measurement for \(page.id)"); break }
       shot("\(page.id)-play")
       app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
       _ = waitUntil(1.2) { false }

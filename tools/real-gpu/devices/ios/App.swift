@@ -4,7 +4,8 @@
 import UIKit
 import WebKit
 
-struct Page: Codable { let id: String; let url: String }
+/// `shots`: seconds after ready at which to photograph the page, before its speed is measured.
+struct Page: Codable { let id: String; let url: String; let shots: [Double]? }
 
 func postDarwin(_ name: String) {
   CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName("dev.aura3d.devices.\(name)" as CFString), nil, nil, true)
@@ -24,6 +25,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
 
 final class RunnerController: UIViewController, WKNavigationDelegate, WKScriptMessageHandler {
   private static var nextRequested = false
+  private static var photoTaken = false
   private var failure: String?
   private var memory: [String: Any]? // the last report from memory.js, kept when iOS ends the page
   private var memoryCurve: [[Any]] = []
@@ -37,6 +39,8 @@ final class RunnerController: UIViewController, WKNavigationDelegate, WKScriptMe
     super.viewDidAppear(animated)
     CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), nil, { _, _, _, _, _ in RunnerController.nextRequested = true },
       "dev.aura3d.devices.next" as CFString, nil, .deliverImmediately)
+    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), nil, { _, _, _, _, _ in RunnerController.photoTaken = true },
+      "dev.aura3d.devices.taken" as CFString, nil, .deliverImmediately)
     Task { await run() }
   }
 
@@ -45,8 +49,8 @@ final class RunnerController: UIViewController, WKNavigationDelegate, WKScriptMe
     let pages = (try? JSONDecoder().decode([Page].self, from: Data(list.utf8))) ?? []
     let probe = (try? String(contentsOf: Bundle.main.url(forResource: "probe", withExtension: "js")!, encoding: .utf8)) ?? ""
     save()
-    for page in pages {
-      results.append(await visit(page, probe: probe))
+    for (index, page) in pages.enumerated() {
+      results.append(await visit(page, index: index, probe: probe))
       save()
     }
     postDarwin("done")
@@ -65,7 +69,7 @@ final class RunnerController: UIViewController, WKNavigationDelegate, WKScriptMe
 
   private var thermal: String { ["nominal", "fair", "serious", "critical"][min(ProcessInfo.processInfo.thermalState.rawValue, 3)] }
 
-  private func visit(_ page: Page, probe: String) async -> [String: Any] {
+  private func visit(_ page: Page, index: Int, probe: String) async -> [String: Any] {
     failure = nil
     memory = nil
     memoryCurve = []
@@ -92,6 +96,7 @@ final class RunnerController: UIViewController, WKNavigationDelegate, WKScriptMe
       await sleep(0.25)
     }
     out["ready"] = await js(web, "return document.body.dataset.aura3dReady === 'true'") as? Bool ?? false
+    if let shots = page.shots { out["photos"] = await photograph(web, index, shots) }
     await sleep(3)
     out["fps"] = await js(web, "return await window.__a3dProbe.fps(8000)") ?? NSNull()
     out["thermalAfterMeasuring"] = thermal
@@ -110,6 +115,23 @@ final class RunnerController: UIViewController, WKNavigationDelegate, WKScriptMe
     if let memory { out["memory"] = memory; out["memoryCurve"] = memoryCurve }
     config.userContentController.removeAllScriptMessageHandlers()
     return out
+  }
+
+  /// Asks the UI test for a picture at each time and records the page's own clock when it was asked for and when it was taken.
+  private func photograph(_ web: WKWebView, _ index: Int, _ shots: [Double]) async -> [[String: Any]] {
+    let clock = "const s = window.__a3dProbe.state(); return s.readyMs === null ? null : (performance.now() - s.readyMs) / 1000"
+    var photos: [[String: Any]] = []
+    for (number, at) in shots.enumerated() {
+      guard failure == nil, let now = await js(web, clock) as? Double else { break }
+      await sleep(max(0, at - now))
+      let asked = await js(web, clock) ?? NSNull()
+      RunnerController.photoTaken = false
+      postDarwin("photo.\(index).\(number)")
+      let deadline = Date().addingTimeInterval(8)
+      while !RunnerController.photoTaken, Date() < deadline { await sleep(0.05) }
+      photos.append(["at": at, "asked": asked, "taken": await js(web, clock) ?? NSNull(), "ok": RunnerController.photoTaken])
+    }
+    return photos
   }
 
   // A hung page must not hang the run: every call gives up after 20 s.

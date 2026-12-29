@@ -21,6 +21,7 @@ import (
 	"net/url"
 	"os/exec"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -35,17 +36,25 @@ const agent = `
   const send = (path, body) => fetch("/__a3d/" + path, { method: "POST", body: JSON.stringify(body) });
   const start = performance.now();
   while (p.state().readyMs === null && performance.now() - start < 60000) await wait(250);
+  const photos = [], clock = () => (performance.now() - p.state().readyMs) / 1000;
+  if (p.state().readyMs !== null) for (const at of window.__a3dShots || []) {
+    await wait(Math.max(0, (at - clock()) * 1000));
+    const asked = clock();
+    await send("photo?at=" + at, {});
+    photos.push({ at, asked, taken: clock() });
+  }
   await wait(3000);
   const fps = await p.fps(8000);
   await p.gpu();
-  await send("measured", { fps, state: p.state() }); // answered after the runner has touched the screen
-  await send("final", { fps, state: p.state() });
+  await send("measured", { fps, photos, state: p.state() }); // answered after the runner has touched the screen
+  await send("final", { fps, photos, state: p.state() });
 })();
 `
 
 type measurement struct {
-	FPS   json.RawMessage `json:"fps"`
-	State json.RawMessage `json:"state"`
+	FPS    json.RawMessage `json:"fps"`
+	State  json.RawMessage `json:"state"`
+	Photos json.RawMessage `json:"photos"`
 }
 
 // proxy passes the live site through unchanged, except that HTML documents get the probe script first in <head>.
@@ -57,6 +66,8 @@ type proxy struct {
 	tapped   chan struct{}
 	mu       sync.Mutex
 	bad      []string
+	shots    []float64
+	shoot    func(name string)
 }
 
 func (p *proxy) note(text string) {
@@ -68,10 +79,10 @@ func (p *proxy) note(text string) {
 }
 
 // reset starts a new page: reports still on their way from the previous one are dropped.
-func (p *proxy) reset() {
+func (p *proxy) reset(shots []float64, shoot func(name string)) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.bad = []string{}
+	p.bad, p.shots, p.shoot = []string{}, shots, shoot
 	p.measured, p.final, p.tapped = make(chan measurement, 1), make(chan measurement, 1), make(chan struct{})
 }
 
@@ -81,13 +92,18 @@ func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p.mu.Lock()
-	measured, final, tapped := p.measured, p.final, p.tapped
+	measured, final, tapped, shots, shoot := p.measured, p.final, p.tapped, p.shots, p.shoot
 	p.mu.Unlock()
 	switch strings.TrimPrefix(r.URL.Path, "/__a3d/") {
 	case "probe.js":
 		w.Header().Set("Content-Type", "text/javascript")
 		w.Header().Set("Cache-Control", "no-store")
-		w.Write(p.probe)
+		list, _ := json.Marshal(shots)
+		fmt.Fprintf(w, "window.__a3dShots = %s;\n%s", list, p.probe)
+	case "photo":
+		if at, err := strconv.ParseFloat(r.URL.Query().Get("at"), 64); err == nil {
+			shoot(fmt.Sprintf("at%d", int(at)))
+		}
 	case "measured", "final":
 		var m measurement
 		if json.NewDecoder(r.Body).Decode(&m) != nil {
@@ -204,7 +220,7 @@ func startProxy(hosts []string, probe []byte) (*proxy, error) {
 	}
 	sum := sha256.Sum256(spki)
 	p := &proxy{spki: base64.StdEncoding.EncodeToString(sum[:]), probe: append(probe, agent...)}
-	p.reset()
+	p.reset(nil, nil)
 	listener, err := net.Listen("tcp", proxyAddr)
 	if err != nil {
 		return nil, err

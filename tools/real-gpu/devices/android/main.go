@@ -23,7 +23,11 @@ const (
 	flagsFile = "/data/local/tmp/chrome-command-line"
 )
 
-type page struct{ ID, URL string }
+// page.Shots: seconds after ready at which to photograph the page, before its speed is measured.
+type page struct {
+	ID, URL string
+	Shots   []float64
+}
 
 type result struct {
 	ID           string          `json:"id"`
@@ -39,6 +43,7 @@ type result struct {
 	BatteryTemp  string          `json:"batteryTempC"`
 	Failure      string          `json:"failure,omitempty"`
 	Shots        []string        `json:"screenshots"`
+	Photos       json.RawMessage `json:"photos,omitempty"`
 	PeakMB       map[string]int  `json:"peakMemoryMB,omitempty"`
 	System       []string        `json:"systemLog"`
 }
@@ -152,7 +157,11 @@ func visit(p page, proxy *proxy, out string, plain bool) *result {
 		r.System = strings.Split(sh("logcat -d -b main,system,crash -T '"+since+"' | grep -E 'chrome.*has died|Fatal signal|lowmemorykiller.*chrome|OutOfMemory|out of memory' | cut -c1-240 | tail -8; true"), "\n")
 	}()
 	r.ThermalStart = after(sh("dumpsys thermalservice"), "Thermal Status:")
-	proxy.reset()
+	last := 0.0
+	for _, at := range p.Shots {
+		last = max(last, at)
+	}
+	proxy.reset(p.Shots, shot)
 	sh("am start -W -a android.intent.action.VIEW --es com.android.browser.application_id a3d -d '" + p.URL + "' " + chrome)
 
 	var m measurement
@@ -162,7 +171,7 @@ func visit(p page, proxy *proxy, out string, plain bool) *result {
 	} else {
 		select {
 		case m = <-proxy.measured:
-		case <-time.After(95 * time.Second):
+		case <-time.After(95*time.Second + time.Duration(last)*time.Second):
 			r.Failure = "the page did not report within 95 s (blocked, frozen or crashed)"
 		}
 	}
@@ -180,7 +189,7 @@ func visit(p page, proxy *proxy, out string, plain bool) *result {
 			r.Failure = "the page stopped answering after the tap"
 		}
 	}
-	r.FPS, r.State = m.FPS, m.State
+	r.FPS, r.State, r.Photos = m.FPS, m.State, m.Photos
 	var state struct {
 		ReadyState string
 		ReadyMs    *float64
