@@ -35,6 +35,17 @@ export function pickupGrowth(ahead: number, aside: number): number {
   return 1 + (near - 1) * smooth01(0.9, 1.9, Math.abs(aside));
 }
 
+/**
+ * Size of a spirit `ahead` metres in front of the runner and `aside` metres to his side. Six of them walk with an ogre herd
+ * 2.4 m apart, so the pale shapes pass the camera up to sixteen times a second: they shrink in another lane over the last
+ * metres, and every one shrinks once it is behind him. They are a hazard, so they shrink later than the pickups do: one that
+ * is about to touch him is still drawn at nearly full size (passer-film.test.ts).
+ */
+export function spiritGrowth(ahead: number, aside: number): number {
+  const beside = 0.12 + 0.88 * smooth01(1, 7, ahead), behind = 0.12 + 0.88 * smooth01(-2.5, -0.5, ahead);
+  return (1 + (beside - 1) * smooth01(0.9, 1.9, Math.abs(aside))) * behind;
+}
+
 /** Size of the big stone lantern `ahead` metres in front of the runner: it sinks into the flank before it fills the view's edge. */
 export const stoneLanternGrowth = (ahead: number): number => smooth01(3, 18, ahead);
 
