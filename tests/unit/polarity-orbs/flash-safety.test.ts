@@ -30,6 +30,17 @@ describe("Polarity Orbs flash safety", () => {
     }
   });
 
+  it("keeps the near road readable: its pattern runs along the road, with one faint chevron every 16 m", () => {
+    for (const source of [deckSpec().glsl.fragment, deckSpec().wgsl!.fragment]) {
+      // Lengthwise lines stand still on screen; across the road only the far terraces and the chevrons remain.
+      expect(source).toContain("bisCell.y * across");
+      expect(source).toMatch(/isoCell\)\) \* up \* 0\.7;/);
+      const spacing = 1 / Number(source!.match(/fract\(vLocal\.z \* ([\d.]+) \+ abs\(vWorld\.x\)/)![1]);
+      expect(spacing).toBeCloseTo(16, 5);
+      expect(CONFIG.MAX_SPEED / spacing).toBeLessThan(2);
+    }
+  });
+
   it("paces the bursts the game sets off itself", () => {
     expect(1 / COLLECT_BURST_SECONDS).toBeLessThan(1.5);
     expect(PYLON_BURST_HZ).toBeLessThanOrEqual(1);

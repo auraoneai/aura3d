@@ -11,6 +11,9 @@ export const COLLECT_BURST_SECONDS = 0.9;
 /** Discharges a second at the trackside coils, both sides together. */
 export const PYLON_BURST_HZ = 0.8;
 
+/** What stays sharp round the ball, metres: broken orb pieces fly along with it, and the smear took them for passing scenery. */
+export const SHARP = { width: 2.3, height: 1.5, depth: 3 } as const;
+
 /** Size of an orb or gem that has passed the ball: it shrinks away before it fills the bottom of the frame. */
 export function passedScale(z: number): number {
   const t = Math.min(1, Math.max(0, (z - 2) / 3.5));
@@ -30,8 +33,8 @@ export class RoadComfort {
   frame(distance: number, ball: { readonly x: number; readonly y: number; readonly z: number; readonly scale: number }, dt: number, aspect: number): void {
     if (dt > 1e-4) this.travel[2] = -Math.min(CONFIG.MAX_SPEED * 1.5, Math.max(0, (distance - this.last) / dt));
     this.last = distance;
-    const half = CONFIG.BALL_RADIUS * ball.scale + 0.5;
-    this.fade.update(dt, aspect, { x: ball.x, y: ball.y + 0.1, z: ball.z, halfWidth: half, halfHeight: half, halfDepth: half }, this.travel);
+    const grown = CONFIG.BALL_RADIUS * (ball.scale - 1);
+    this.fade.update(dt, aspect, { x: ball.x, y: ball.y + 0.3, z: ball.z, halfWidth: SHARP.width + grown, halfHeight: SHARP.height + grown, halfDepth: SHARP.depth + grown }, this.travel);
   }
 
   dispose(): void { this.fade.dispose(); }

@@ -18,7 +18,7 @@ describe("polarity orbs breaking orbs", () => {
     orb.active = false;
     breaks.update(sim, 1 / 60, 0);
     const live = breaks.pieces.debris.live;
-    expect(live).toBeGreaterThan(8);
+    expect(live).toBeGreaterThan(12);
     expect(live).toBeLessThanOrEqual(DEBRIS_LIMIT.full);
     breaks.update(sim, 1 / 60, 0);
     expect(breaks.pieces.debris.live).toBe(live);

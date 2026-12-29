@@ -299,11 +299,15 @@ void main() {
   vec3 V = normalize(cameraPosition - vWorld);
   if (dot(N, V) < 0.0) N = -N;
   float up = step(0.5, N.y);
-  // Flash safety (WCAG 2.3.1): at speed the slate's cells and seams cross each part of the screen 6 to 9 times a second, so
-  // near the camera they fade towards their average, and the flowing lines are long enough to pass less than twice a second.
-  float calm = mix(0.3, 1.0, smoothstep(12.0, 34.0, length(cameraPosition - vWorld)));
+  // Flash safety (WCAG 2.3.1): at speed whatever lies across the road passes each part of the screen up to 9 times a second,
+  // and the speed smear turns it into haze. So near the camera the pattern runs along the road, where it stands still on
+  // screen and stays sharp: coloured terraces and flowing lines, with one wide, faint chevron every 16 m to show the speed.
+  float away = length(cameraPosition - vWorld);
+  float calm = mix(0.3, 1.0, smoothstep(12.0, 34.0, away));
+  float across = smoothstep(16.0, 36.0, away);
+  float chevron = smoothstep(0.3, 0.7, abs(fract(vLocal.z * 0.0625 + abs(vWorld.x) * 0.09) - 0.5) * 2.0);
   vec3 slateFloor = ${hexVec("#0d1020")};
-  vec3 base = mix(slateFloor, vTone, 0.72) * mix(0.68, 1.0, up);
+  vec3 base = mix(slateFloor, vTone, 0.72) * mix(0.68, 1.0, up) * mix(0.72, 1.3, chevron);
   float zc = vLocal.z * 0.25 + 0.25;
   float seamZ = abs(fract(zc) - 0.5) * 2.0;
   float fwz = fwidth(zc) * 2.0 + 1e-4;
@@ -323,19 +327,17 @@ void main() {
   float ndotv = clamp(dot(N, V), 0.0, 1.0);
   float fres = 0.04 + 0.96 * pow(1.0 - ndotv, 4.2);
   vec2 bisCell = abs(fract(vec2(vWorld.x * 0.72, vLocal.z * 0.36)) - vec2(0.5)) * 2.0;
-  float bisStep = max(bisCell.x, bisCell.y) * 5.0;
+  float bisStep = max(bisCell.x, bisCell.y * across) * 5.0;
   float bisTerrace = floor(bisStep) / 5.0;
   float bisEdge = 1.0 - smoothstep(0.06, 0.16, abs(fract(bisStep) - 0.5));
   vec3 bismuthIrid = vec3(0.5) + vec3(0.5) * cos(6.28318 * (vec3(bisTerrace * 0.78 + (1.0 - ndotv) * 1.45) + vec3(0.0, 0.33, 0.67)));
-  bismuthIrid = mix(vec3(0.5), bismuthIrid, calm);
-  bisEdge = mix(0.2, bisEdge, calm);
   vec3 bismuthSheen = bismuthIrid * (0.07 + 0.24 * fres + 0.14 * bisEdge) * up * (1.0 - seam * 0.65);
 
   float dipolePhase = vWorld.x * 2.15 + sin(vLocal.z * 0.2 - uDrift * 1.3) * 0.85;
   float field = dipolePhase + cos(vLocal.z * 0.12 + vWorld.x * 0.9 - uDrift * 0.9) * 0.65;
   float isoCell = abs(fract(field * 1.35) - 0.5) * 2.0;
   float isoFw = fwidth(field * 1.35) * 1.8 + 1e-4;
-  float isoLine = (1.0 - smoothstep(0.06, 0.06 + isoFw, isoCell)) * up * calm;
+  float isoLine = (1.0 - smoothstep(0.06, 0.06 + isoFw, isoCell)) * up * 0.7;
   float isRight = step(0.0, vWorld.x);
   float dominance = mix(1.0 - uMix, uMix, isRight);
   vec3 poleGlow = mix(${hexVec("#ff5468")}, ${hexVec("#38bdf8")}, isRight);
@@ -346,7 +348,7 @@ void main() {
   float veinFork = 1.0 - smoothstep(0.012, 0.085, abs(fract((vWorld.x * 1.45 - veinWarp * 1.3 + vLocal.z * 0.03) * 1.1) - 0.5));
   float veinPulse = 0.48 + 0.3 * sin(vLocal.z * 0.2 + uDrift * 1.5 - abs(vWorld.x) * 1.6);
   vec3 bioHue = mix(vec3(1.0, 0.34, 0.42), vec3(0.14, 0.94, 1.0), isRight);
-  vec3 bioVeins = bioHue * (veinMain * 0.36 + veinFork * 0.22) * veinPulse * (0.45 + 0.75 * dominance) * up * calm;
+  vec3 bioVeins = bioHue * (veinMain * 0.36 + veinFork * 0.22) * veinPulse * (0.45 + 0.75 * dominance) * up * 0.7;
 
   vec3 L = normalize(vec3(-0.35, 0.82, 0.45));
   vec3 H = normalize(L + V);
