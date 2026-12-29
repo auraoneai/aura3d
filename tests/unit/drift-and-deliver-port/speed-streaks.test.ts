@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FilmScanner } from "../../../packages/aura3d-cli/src/film-qa/scanner";
 import { customPassFragmentSource } from "../../../packages/rendering/src/post/v2Stages";
-import { STREAKS, createStreakUniforms, installSpeedStreaks, speedStreakPass, streakAmount, writeStreakUniforms, type StreakUniforms } from "../../../examples/drift-and-deliver-port/speedStreaks";
+import { STREAKS, boxGap, createStreakUniforms, installSpeedStreaks, speedStreakPass, streakAmount, writeStreakUniforms, type StreakUniforms } from "../../../examples/drift-and-deliver-port/speedStreaks";
 
 const has = (tool: string): boolean => spawnSync(tool, ["--version"]).status === 0;
 function compile(tool: string, files: Readonly<Record<string, string>>): void {
@@ -56,8 +56,8 @@ function violations(share: number): number {
     for (let i = 0; i < W * H; i++) {
       const x = i % W, y = (i - x) / W;
       const px = (((x + 0.5) / W) * 2 - 1) * tan * u.u_lens[1], py = (1 - ((y + 0.5) / H) * 2) * tan;
-      const gap = (qx: number, qy: number): number => Math.hypot((qx - u.u_hero[0]) / u.u_hero[2], (qy - u.u_hero[1]) / u.u_hero[3]);
-      const amount = share * u.u_travel[3] * smooth(STREAKS.inner, STREAKS.outer, Math.hypot(px, py) / (2 * tan)) * smooth(0.85, 1.5, gap(px, py));
+      const gap = (qx: number, qy: number): number => boxGap((qx - u.u_hero[0]) / u.u_hero[2], (qy - u.u_hero[1]) / u.u_hero[3]);
+      const amount = share * u.u_travel[3] * smooth(STREAKS.inner, STREAKS.outer, Math.hypot(px, py) / (2 * tan)) * smooth(STREAKS.sharp, STREAKS.rim, gap(px, py));
       const size = (2 * tan) / H, own = pixel(px, py, z, size), sum = [0, 0, 0];
       const grain = (52.9829189 * ((x * 0.06711056 + y * 0.00583715) % 1)) % 1;
       if (amount > 0) for (let k = 0; k < taps; k++) {
@@ -95,6 +95,19 @@ describe("Gridlock Courier speed streaks (WCAG 2.3.1)", () => {
     // looking along +z the camera's right is -x: a car turned towards +x travels left
     expect(writeStreakUniforms({ ...view, car: { x: 0, z: 0, heading: Math.PI / 2, speed: 30 } }, createStreakUniforms()).u_travel[0]).toBeCloseTo(-1, 6);
     expect(writeStreakUniforms({ ...view, car: { x: 0, z: 0, heading: 0, speed: -30 } }, createStreakUniforms()).u_travel[2]).toBeCloseTo(-1, 6);
+  });
+
+  it("the sharp zone holds the whole car, rear bumper and roof load included, at every angle of a drift", () => {
+    const { halfWidth, height, halfLength } = STREAKS.car;
+    for (const back of [5, 8.2, 11]) for (let heading = -Math.PI; heading < Math.PI; heading += 0.1) {
+      const eye = [0, 3.45, -back] as const, look = [0, 1.05, 6.2] as const, tilt = Math.atan2(eye[1] - look[1], look[2] - eye[2]);
+      const u = writeStreakUniforms({ eye, look, fovDeg: 62, aspect: 16 / 9, car: { x: 0, z: 0, heading, speed: 20 } }, createStreakUniforms());
+      for (let a = -1; a <= 1; a += 0.25) for (let b = -1; b <= 1; b += 0.25) for (const y of [0, height / 2, height]) {
+        const x = a * halfWidth * Math.cos(heading) + b * halfLength * Math.sin(heading), z = -a * halfWidth * Math.sin(heading) + b * halfLength * Math.cos(heading) + back, drop = y - eye[1];
+        const depth = z * Math.cos(tilt) - drop * Math.sin(tilt), px = -x / depth, py = (drop * Math.cos(tilt) + z * Math.sin(tilt)) / depth;
+        expect(boxGap((px - u.u_hero[0]) / u.u_hero[2], (py - u.u_hero[1]) / u.u_hero[3])).toBeLessThanOrEqual(STREAKS.sharp + 1e-6);
+      }
+    }
   });
 
   it("writes three uniforms a frame, one last time when the car stops, and removes its pass once", () => {

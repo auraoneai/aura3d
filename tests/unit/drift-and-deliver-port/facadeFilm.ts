@@ -3,18 +3,17 @@
  * 2D context, then lit and calmed with the maths of the facade shader. Used by facade-flash.test.ts.
  */
 import { FilmScanner } from "../../../packages/aura3d-cli/src/film-qa/scanner";
-import { COMFORT } from "../../../examples/shared/motion-comfort";
 import { STREAKS } from "../../../examples/drift-and-deliver-port/speedStreaks";
 import { SHIFT_WALLS } from "../../../examples/drift-and-deliver-port/look";
 import { CELLS, paintFacade, paintShopfront, type Ctx2D, type FacadeKind } from "../../../examples/drift-and-deliver-port/textures";
 
 export type Rgb = [number, number, number];
 const PX = 256;
-const decode = (v: number): number => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-const encode = (v: number): number => Math.round(255 * Math.min(1, v <= 0.0031308 ? Math.max(0, v) * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055));
+export const decode = (v: number): number => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+export const encode = (v: number): number => Math.round(255 * Math.min(1, v <= 0.0031308 ? Math.max(0, v) * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055));
 export const smooth = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
-const luma = (c: Rgb): number => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+export const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
+export const luma = (c: Rgb): number => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 
 type Paint = (x: number, y: number) => readonly [number, number, number, number];
 function parse(css: string): readonly [number, number, number, number] {
@@ -22,25 +21,61 @@ function parse(css: string): readonly [number, number, number, number] {
   const [r, g, b, a = 1] = css.match(/[\d.]+/g)!.map(Number) as [number, number, number, number?];
   return [r / 255, g / 255, b / 255, a];
 }
-/** The parts of a 2D context `paintFacade` uses: rectangles, alpha and linear gradients, in sRGB. */
-function raster(width = PX, height = PX): { readonly data: Float32Array; readonly ctx: Ctx2D } {
-  const data = new Float32Array(width * height * 3);
+/** The parts of a 2D context the painters use, in sRGB: rectangles, ellipses, paths, strokes, gradients, alpha and "multiply". */
+export function raster(width = PX, height = PX): { readonly data: Float32Array; readonly ctx: Ctx2D } {
+  const data = new Float32Array(width * height * 3), saved: number[][] = [];
+  let at = [1, 0, 0, 1, 0, 0], path: [number, number][] = [];
+  const put = (i: number, j: number, c: readonly [number, number, number, number]): void => {
+    const a = c[3] * g.globalAlpha, o = (j * width + i) * 3;
+    for (let k = 0; k < 3; k++) data[o + k] = mix(data[o + k]!, g.globalCompositeOperation === "multiply" ? data[o + k]! * c[k]! : c[k]!, a);
+  };
+  const paint = (style: string | { paint: Paint }): Paint => { if (typeof style !== "string") return style.paint; const c = parse(style); return () => c; };
+  const each = (x0: number, y0: number, x1: number, y1: number, hit: (x: number, y: number) => boolean, p: Paint): void => {
+    for (let j = Math.max(0, Math.floor(y0)); j < Math.min(height, Math.ceil(y1)); j++) for (let i = Math.max(0, Math.floor(x0)); i < Math.min(width, Math.ceil(x1)); i++) if (hit(i + 0.5, j + 0.5)) put(i, j, p(i, j));
+  };
+  const point = (x: number, y: number): [number, number] => [at[0]! * x + at[2]! * y + at[4]!, at[1]! * x + at[3]! * y + at[5]!];
+  let oval: ((x: number, y: number) => boolean) | null = null, ovalBox = [0, 0, 0, 0];
   const g = {
-    fillStyle: "#000000" as string | { paint: Paint }, globalAlpha: 1,
+    fillStyle: "#000000" as string | { paint: Paint }, strokeStyle: "#000000" as string | { paint: Paint }, globalAlpha: 1, globalCompositeOperation: "source-over", lineWidth: 1,
     createLinearGradient(x0: number, y0: number, x1: number, y1: number) {
       const stops: [number, readonly [number, number, number, number]][] = [], len = (x1 - x0) ** 2 + (y1 - y0) ** 2 || 1;
-      return { addColorStop: (at: number, css: string) => { stops.push([at, parse(css)]); }, paint: (x: number, y: number) => {
-        const t = Math.min(1, Math.max(0, ((x - x0) * (x1 - x0) + (y - y0) * (y1 - y0)) / len));
-        const k = Math.max(1, stops.findIndex(([at]) => at >= t)), [a, ca] = stops[k - 1]!, [b, cb] = stops[k]!, u = (t - a) / (b - a || 1);
+      return { addColorStop: (s: number, css: string) => { stops.push([s, parse(css)]); }, paint: (x: number, y: number) => {
+        const s = Math.min(1, Math.max(0, ((x - x0) * (x1 - x0) + (y - y0) * (y1 - y0)) / len));
+        const k = Math.max(1, stops.findIndex(([q]) => q >= s)), [a, ca] = stops[k - 1]!, [b, cb] = stops[k]!, u = (s - a) / (b - a || 1);
         return [0, 1, 2, 3].map((i) => mix(ca[i]!, cb[i]!, Math.min(1, Math.max(0, u)))) as unknown as readonly [number, number, number, number];
       } };
     },
     fillRect(x: number, y: number, w: number, h: number) {
-      const flat = typeof g.fillStyle === "string" ? parse(g.fillStyle) : undefined;
-      for (let j = Math.max(0, Math.round(y)); j < Math.min(height, Math.round(y + h)); j++) for (let i = Math.max(0, Math.round(x)); i < Math.min(width, Math.round(x + w)); i++) {
-        const c = flat ?? (g.fillStyle as { paint: Paint }).paint(i, j), a = c[3] * g.globalAlpha, o = (j * width + i) * 3;
-        for (let k = 0; k < 3; k++) data[o + k] = mix(data[o + k]!, c[k]!, a);
+      const p = paint(g.fillStyle);
+      for (let j = Math.max(0, Math.round(y)); j < Math.min(height, Math.round(y + h)); j++) for (let i = Math.max(0, Math.round(x)); i < Math.min(width, Math.round(x + w)); i++) put(i, j, p(i, j));
+    },
+    save() { saved.push(at); }, restore() { at = saved.pop() ?? at; },
+    translate(x: number, y: number) { const [e, f] = point(x, y); at = [at[0]!, at[1]!, at[2]!, at[3]!, e, f]; },
+    rotate(r: number) { const c = Math.cos(r), s = Math.sin(r), [m0, m1, m2, m3, e, f] = at as [number, number, number, number, number, number]; at = [m0 * c + m2 * s, m1 * c + m3 * s, m2 * c - m0 * s, m3 * c - m1 * s, e, f]; },
+    setLineDash() { /* solid is brighter, so stricter */ },
+    beginPath() { path = []; oval = null; },
+    moveTo(x: number, y: number) { path.push(point(x, y)); }, lineTo(x: number, y: number) { path.push(point(x, y)); }, closePath() { /* fills close by themselves */ },
+    ellipse(x: number, y: number, rx: number, ry: number, r: number) {
+      const c = Math.cos(r), s = Math.sin(r), m = Math.max(rx, ry);
+      oval = (px, py) => (((px - x) * c + (py - y) * s) / rx) ** 2 + (((py - y) * c - (px - x) * s) / ry) ** 2 < 1;
+      ovalBox = [x - m, y - m, x + m, y + m];
+    },
+    fill() {
+      if (oval) { each(ovalBox[0]!, ovalBox[1]!, ovalBox[2]!, ovalBox[3]!, oval, paint(g.fillStyle)); return; }
+      const xs = path.map((p) => p[0]), ys = path.map((p) => p[1]);
+      each(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), (x, y) => path.reduce((inside, [ax, ay], k) => { const [bx, by] = path[(k + 1) % path.length]!; return ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax ? !inside : inside; }, false), paint(g.fillStyle));
+    },
+    stroke() {
+      for (let k = 0; k + 1 < path.length; k += 2) {
+        const [ax, ay] = path[k]!, [bx, by] = path[k + 1]!, w = g.lineWidth / 2, len = (bx - ax) ** 2 + (by - ay) ** 2 || 1;
+        each(Math.min(ax, bx) - w, Math.min(ay, by) - w, Math.max(ax, bx) + w, Math.max(ay, by) + w, (x, y) => { const s = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / len)); return Math.hypot(x - ax - s * (bx - ax), y - ay - s * (by - ay)) < w; }, paint(g.strokeStyle));
       }
+    },
+    strokeRect(x: number, y: number, w: number, h: number) {
+      const fill = g.fillStyle, l = g.lineWidth;
+      g.fillStyle = g.strokeStyle;
+      for (const [a, b, c, d] of [[x - l / 2, y - l / 2, w + l, l], [x - l / 2, y + h - l / 2, w + l, l], [x - l / 2, y, l, h], [x + w - l / 2, y, l, h]] as const) g.fillRect(a, b, c, d);
+      g.fillStyle = fill;
     }
   };
   return { data, ctx: g as unknown as Ctx2D };
@@ -53,8 +88,8 @@ export interface FilmOptions {
   /** sRGB decodes after the GPU's own: 1 is the old shader, 0 the right one. */
   readonly extraDecode: 0 | 1;
   readonly calm: FacadeCalm | null;
-  /** Screen passes on top: none, the speed streaks, or the streaks and the shared motion fade as the game runs them. */
-  readonly passes?: "none" | "streaks" | "both";
+  /** The game's streak pass on top, or the bare picture. */
+  readonly passes?: "none" | "streaks";
 }
 
 const W = 128, H = 72, FPS = 40;
@@ -96,9 +131,8 @@ export function facadeFilm(o: FilmOptions): { readonly general: number; readonly
     return a.map((c, k) => c * light[k]! + 0.7 * e[k]!) as Rgb;
   };
   const scanner = new FilmScanner(W, H, FPS), bytes = new Uint8Array(W * H * 3), step = (2 * FILM.tan) / H, wide = W / H;
-  const base = new Float32Array(W * H * 3), streaked = new Float32Array(W * H * 3), sums = new Float64Array((W + 1) * (H + 1) * 3), passes = o.passes ?? "none";
+  const base = new Float32Array(W * H * 3), streaked = new Float32Array(W * H * 3), passes = o.passes ?? "none";
   const xOf = (x: number): number => (((x + 0.5) / W) * 2 - 1) * FILM.tan * wide, yOf = (y: number): number => (1 - ((y + 0.5) / H) * 2) * FILM.tan;
-  const depthOf = (px: number, py: number): number => Math.min(400, 8.5 / Math.max(1e-4, Math.abs(px)), py < 0 ? 3.45 / -py : 400);
   for (let f = 0; f < FPS * 1.6; f++) {
     const z = (f * FILM.speed) / FPS;
     for (let i = 0; i < W * H; i++) {
@@ -123,16 +157,7 @@ export function facadeFilm(o: FilmOptions): { readonly general: number; readonly
       const cap = (excess / (excess + (3 * STREAKS.redShare - 1) * grey + 1e-5)) * Math.min(1, amount * 3);
       streaked.set(out.map((c) => mix(c, grey, cap)), i * 3);
     }
-    if (passes === "both") {
-      for (let k = 0; k < 3; k++) for (let y = 0; y < H; y++) { let row = 0; for (let x = 0; x < W; x++) { const c = streaked[(y * W + x) * 3 + k]!; row += c / (1 + c); sums[((y + 1) * (W + 1) + x + 1) * 3 + k] = sums[(y * (W + 1) + x + 1) * 3 + k]! + row; } }
-      const reach = Math.round(0.12 * W);
-      for (let i = 0; i < W * H; i++) {
-        const x = i % W, y = (i - x) / W, px = xOf(x), py = yOf(y), speed = (Math.hypot(px, py) * FILM.speed) / depthOf(px, py) / (2 * FILM.tan * wide);
-        const fade = smooth(COMFORT.from, COMFORT.full, speed) * (1 - COMFORT.keep);
-        const x0 = Math.max(0, x - reach), x1 = Math.min(W, x + reach + 1), y0 = Math.max(0, y - reach), y1 = Math.min(H, y + reach + 1), at = (yy: number, xx: number, k: number): number => sums[(yy * (W + 1) + xx) * 3 + k]!;
-        for (let k = 0; k < 3; k++) { const c = streaked[i * 3 + k]!, m = mix(c / (1 + c), (at(y1, x1, k) - at(y0, x1, k) - at(y1, x0, k) + at(y0, x0, k)) / ((x1 - x0) * (y1 - y0)), fade); bytes[i * 3 + k] = encode(m / (1 - m)); }
-      }
-    } else for (let i = 0; i < bytes.length; i++) bytes[i] = encode(streaked[i]!);
+    for (let i = 0; i < bytes.length; i++) bytes[i] = encode(streaked[i]!);
     scanner.push(bytes);
   }
   const { spans, peakGeneral } = scanner.finish("facades").flash, bad = spans.filter((s) => s.violation);

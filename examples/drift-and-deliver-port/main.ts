@@ -45,7 +45,6 @@ import { snapChase, stepChase, type ChaseState } from "./chase";
 import { beamGeometry, beamSpec } from "./headlights";
 import { createAutopilot } from "./autopilot";
 import { installSpeedStreaks, type SpeedStreaks } from "./speedStreaks";
-import { MotionComfort } from "../shared/motion-comfort";
 import { createRoadSpray, type RoadSpray } from "../../apps/showcase-teleoperator/src/roadSpray";
 import { detectSplashTier } from "../shared/liquid-splash";
 import { puddleAt } from "./wet";
@@ -377,8 +376,6 @@ let posedEye: [number, number, number] = [0, 0, 0];
 let posedLook: [number, number, number] = [0, 0, 1];
 let posedFov = 62;
 let speedStreaks: SpeedStreaks | null = null;
-/** The shared motion fade (examples/shared/motion-comfort.ts): softens what crosses the screen fast; the courier stays sharp. */
-let motionComfort: MotionComfort | null = null;
 let roadSpray: RoadSpray | null = null;
 /** Linear colour of the tyre mist by day and at blue hour, and the step between them that is shown. */
 const SPRAY_MIST = { day: [0.4, 0.42, 0.46], night: [0.12, 0.14, 0.2] } as const;
@@ -757,7 +754,6 @@ function render(dt: number, alpha = 1): void {
     }
     placeSpray(dt, shown, live);
     const aspect = canvas.clientWidth > 0 && canvas.clientHeight > 0 ? canvas.clientWidth / canvas.clientHeight : 16 / 9;
-    motionComfort?.update(dt, aspect, { x: shown.car.x, y: 0.8, z: shown.car.z, halfWidth: 1.6, halfHeight: 1.1, halfDepth: 2.6 });
     speedStreaks?.update({ eye: posedEye, look: posedLook, fovDeg: posedFov, aspect, car: { x: shown.car.x, z: shown.car.z, heading: shown.car.heading, speed: game.phase === "playing" || game.phase === "paused" ? shown.car.speed : 0 } });
     // Engine clock follows frame time: the Idol walkers' walk / idle clips run on the engine's pose mixer, which advances by
     // the step dt (`step(0)` froze them in their bind T-pose). QA / captures that render with dt 0 still draw a fixed frame.
@@ -1251,8 +1247,6 @@ async function boot(): Promise<void> {
     handles.clear();
     shiftRuntime = null;
     speedStreaks = null;
-    motionComfort?.dispose();
-    motionComfort = null;
     roadSpray = null;
     hooks.uninstall();
     silence();
@@ -1294,7 +1288,6 @@ async function boot(): Promise<void> {
   clearInterval(progressTimer);
   if (look.shift) shiftRuntime = createShiftRuntime(app, look, look.furniture.lamps, skid, { reducedMotion: () => document.body.classList.contains("reduced-motion"), reducedFlash: () => config.reducedFlash || document.body.classList.contains("reduced-motion"), ...(config.at !== undefined ? { at: config.at } : {}), ...(config.ies ? { iesHeadlight: true } : {}) });
   speedStreaks = installSpeedStreaks(app, config.quality === "low" || mobileHandset || isCoarseMobile());
-  motionComfort = new MotionComfort(app);
   ready = true;
   blackWatch = createBlackFrameWatch(canvas, { enabled: config.heal, storageKey: HEAL_STORAGE_KEY, ...(config.healFrames ? { fastFrames: config.healFrames } : {}) });
   const start = $<HTMLButtonElement>("start");

@@ -4,7 +4,7 @@
  * roughness map: damp asphalt 0.42, standing puddles 0.04 along the gutters and in seeded dips, dry pavements 0.85.
  * Both follow the road tile layout of `textures.ts` (streets on the tile borders, `ASPHALT_HALF` either side).
  */
-import { ASPHALT_HALF, KERB_HALF, TILE_M, rng } from "./textures";
+import { ASPHALT_HALF, KERB_HALF, TILE_M, rng, type LanePaint } from "./textures";
 
 export interface WetCtx {
   fillStyle: string | CanvasGradient | CanvasPattern;
@@ -18,6 +18,16 @@ export interface WetCtx {
 
 /** Roughness values (0..1) the map encodes: richer wet tarmac drift sheen + glossy puddles. */
 export const WET = { asphalt: 0.34, puddle: 0.04, pavement: 0.85, block: 0.8 } as const;
+
+/**
+ * Flash safety (WCAG 2.3.1): in a turn the crosswalks, lines and kerbs sweep past the camera against near black asphalt. Wet
+ * paving and worn, wet paint stay under 0.36 relative luminance, so what is left of that step after the motion fade is safe.
+ */
+export const WET_PAVING = "#bebfc1";
+const WET_KERB = "#e6e6e6";
+/** Width of the light kerb lip `paintRoadTile` paints, metres. */
+const KERB_LIP = 0.28;
+export const WET_PAINT: LanePaint = { white: "#a0a2a6", yellow: "#bd922f" };
 
 const grey = (v: number): string => {
   const b = Math.round(Math.max(0, Math.min(1, v)) * 255);
@@ -79,6 +89,15 @@ export function wetRoad(g: WetCtx, px: number): void {
   g.globalAlpha = 1;
   g.fillStyle = "#5c626d";
   asphaltBands(g, m);
+  // everything inside the kerbs: sidewalks and the paved block
+  g.fillStyle = WET_PAVING;
+  g.fillRect(m(ASPHALT_HALF), m(ASPHALT_HALF), m(TILE_M - 2 * ASPHALT_HALF), m(TILE_M - 2 * ASPHALT_HALF));
+  // the kerb lip was painted lighter than the paving: down to the same level
+  g.fillStyle = WET_KERB;
+  for (const edge of [ASPHALT_HALF, TILE_M - ASPHALT_HALF - KERB_LIP]) {
+    g.fillRect(m(ASPHALT_HALF), m(edge), m(TILE_M - 2 * ASPHALT_HALF), m(KERB_LIP));
+    g.fillRect(m(edge), m(ASPHALT_HALF + KERB_LIP), m(KERB_LIP), m(TILE_M - 2 * (ASPHALT_HALF + KERB_LIP)));
+  }
   g.globalAlpha = 0.7;
   g.fillStyle = "#4b525e";
   for (const p of puddles()) {

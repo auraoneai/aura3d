@@ -39,6 +39,9 @@ export interface RoadTileLayout {
   readonly dashes: number;
 }
 
+export interface LanePaint { readonly white: string; readonly yellow: string }
+export const LANE_PAINT: LanePaint = { white: "#f2f5fa", yellow: "#e6b23a" };
+
 /** One city tile: streets on the borders (so four copies meet at an intersection), a paved block in the middle. */
 export function paintRoadTile(g: Ctx2D, px: number): RoadTileLayout {
   const S = px / TILE_M;
@@ -122,7 +125,7 @@ export function paintRoadTile(g: Ctx2D, px: number): RoadTileLayout {
  * `paintRoadTile` calls it last; the shift look calls it again after its wet multiply pass (GU47 phase 2: the wet
  * pass dimmed the white paint to 43% grey, so the street lost its lines against the 4.6.2 frame).
  */
-export function paintLaneMarkings(g: Ctx2D, px: number): RoadTileLayout {
+export function paintLaneMarkings(g: Ctx2D, px: number, { white, yellow }: LanePaint = LANE_PAINT): RoadTileLayout {
   const S = px / TILE_M;
   const m = (v: number): number => v * S;
   const rect = (x: number, y: number, w: number, h: number, color: string, alpha = 1): void => {
@@ -133,8 +136,6 @@ export function paintLaneMarkings(g: Ctx2D, px: number): RoadTileLayout {
   };
   let stripes = 0;
   let dashes = 0;
-  const white = "#f2f5fa";
-  const yellow = "#e6b23a";
   for (const c of [0, TILE_M]) {
     // centre dashes + edge lines between the stop lines
     for (let t = 14; t < TILE_M - 14; t += 6) {

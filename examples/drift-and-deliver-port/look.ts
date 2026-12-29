@@ -17,7 +17,7 @@ import { daySkyOptions, farCitySpec, shiftFarSpec, shiftSkySpec } from "./sky";
 import { HDRI_URL, ORIGINAL, environmentRotationFor, lightDir, type LookMode, type PhaseRow } from "./phases";
 import { KEY_DISTANCE, lookFrame } from "./daylight";
 import { waterSpec } from "./water";
-import { paintWetRoughness, wetRoad } from "./wet";
+import { WET_PAINT, paintWetRoughness, wetRoad } from "./wet";
 import { HALO_COLOR, haloCount } from "./brakes";
 import { FESTOON, festoonBulbs, festoonIntensity } from "./festoons";
 import { HEADLIGHT, SODIUM_COLOR, SODIUM_POOL, SODIUM_RANGE } from "./lamps";
@@ -142,7 +142,7 @@ export function paintTextures(quality: "high" | "low", look: LookMode = "origina
     paintRoadMarkings(road.g, roadPx);
     wetRoad(road.g, roadPx);
     // GU47 phase 2: lane paint sits on top of the wet asphalt (the multiply pass greyed it out)
-    paintLaneMarkings(road.g, roadPx);
+    paintLaneMarkings(road.g, roadPx, WET_PAINT);
     const rough = canvas(roadPx / 2, roadPx / 2);
     paintWetRoughness(rough.g, roadPx / 2);
     roadRoughness = repeating(texture.canvas({ canvas: rough.c, colorSpace: "linear" }));
@@ -349,9 +349,10 @@ export const festoonMaterial = (strength: number) => material.emissive({ color: 
 /**
  * Near-wall calm of the facades (flash safety): within `near` metres `share` of the wall is its own average colour, none
  * from `far`. `desaturate` takes part of the colour out of that average. This lowers the contrast the
- * speed passes (speedStreaks.ts and the shared motion fade) have to deal with; it is not safe without them.
+ * speed streaks (speedStreaks.ts) have to deal with; it is not safe without them. It reaches to 70 m because in a turn the
+ * windows of the next block sweep past as well.
  */
-export const FACADE_CALM = { near: 16, far: 42, share: 0.6, desaturate: 0.3 } as const;
+export const FACADE_CALM = { near: 16, far: 70, share: 0.6, desaturate: 0.3 } as const;
 const calmConstants = (wgsl: boolean): string => Object.entries(FACADE_CALM)
   .map(([k, v]) => `const ${wgsl ? `FACADE_CALM_${k.toUpperCase()}: f32` : `float FACADE_CALM_${k.toUpperCase()}`} = ${v.toFixed(3)};`).join("\n");
 
@@ -449,7 +450,7 @@ void main() {
   vec3 skyRefl = mix(vec3(0.34, 0.48, 0.66), vec3(0.14, 0.22, 0.38), clamp((u_winGlow - 0.15) / 1.25, 0.0, 1.0));
   vec3 paneCol = mix(interior, skyRefl, fres * mix(0.68, 0.36, litRoom));
   vec3 col = mix(stuccoLit, paneCol, isWindow);
-  // Flash safety (WCAG 2.3.1): walls and panes within ~40 m cross the frame edge several times a second, so there they come
+  // Flash safety (WCAG 2.3.1): near walls and panes cross the frame edge several times a second, so there they come
   // closer to the wall's own average colour. Further away they keep their contrast.
   vec3 calmCol = u_facadeMean * wallLight;
   calmCol = mix(calmCol, vec3(dot(calmCol, vec3(0.2126, 0.7152, 0.0722))), FACADE_CALM_DESATURATE);

@@ -5,6 +5,9 @@
  * pixel really travels, which averages wall and window: the contrast that flashes goes, the sharp picture stays readable
  * underneath. The road ahead, the horizon and the courier stay sharp, and a parked car has no streaks at all.
  *
+ * It is the game's only motion pass: with a second one on top, most of the street was unreadable in a turn. What it leaves in
+ * turns (crosswalks, lines, kerbs) is kept small by the wet paint and paving colours in wet.ts.
+ *
  * This is the default for every player and tier, not an accessibility option. Presentation only.
  */
 import { effects, type AuraCustomPostPass } from "@aura3d/engine";
@@ -15,7 +18,7 @@ export const STREAKS = {
   /** Speed (m/s) where the streaks start, and where they are full. Windows are 1.6 m apart: at 5 m/s three pass a second. */
   from: 2.5,
   full: 9,
-  /** Share of the picture the streaks replace. Measured on recorded play: 0.55 already passes, 0.7 leaves a margin. */
+  /** Share of the picture the streaks replace. In the drive film (drive-flash.test.ts) 0.55 already passes; 0.7 leaves some margin. */
   mix: 0.7,
   /** Streak length as a share of the distance to the point the car drives towards. */
   length: 0.5,
@@ -27,8 +30,11 @@ export const STREAKS = {
    * flash (its own, stricter limit) from a red share of 0.8 on screen, however soft the edges are.
    */
   redShare: 0.62,
-  /** Half size of the sharp zone around the courier, metres. */
-  car: [2.35, 2.2]
+  /** The courier with its roof load, metres (the model is 2.15 x 2.04 x 4.28): half width, height, half length. */
+  car: { halfWidth: 1.1, height: 2.1, halfLength: 2.2 },
+  /** Share of the sharp zone that is fully sharp (the whole car is fitted into it, and nothing in it leaves a trail), and where the streaks are full again. */
+  sharp: 0.9,
+  rim: 1.12
 } as const;
 
 export type Vec3 = readonly [number, number, number];
@@ -49,11 +55,16 @@ export function streakAmount(speed: number): number {
 export interface StreakUniforms {
   /** Travel direction seen by the camera: right, up, forward; then the streak share. */
   readonly u_travel: [number, number, number, number];
-  /** Courier centre in tangent units (x, y) and half size of its sharp zone. */
+  /** Centre and half axes of the sharp zone round the courier, tangent units. */
   readonly u_hero: [number, number, number, number];
   /** tan(fov / 2) and the frame aspect. */
   readonly u_lens: [number, number, number, number];
 }
+
+const across = new Float64Array(8), above = new Float64Array(8);
+
+/** Distance in a rounded box, 1 on its edge: hugs a car closer than an ellipse, so the road beside it keeps its streaks. */
+export const boxGap = (x: number, y: number): number => Math.sqrt(Math.hypot(x * x, y * y));
 
 export const createStreakUniforms = (): StreakUniforms => ({ u_travel: [0, 0, 1, 0], u_hero: [0, -10, 1, 1], u_lens: [0.6, 16 / 9, 0, 0] });
 
@@ -74,14 +85,27 @@ export function writeStreakUniforms(view: StreakView, out: StreakUniforms): Stre
   out.u_travel[1] = dx * ux + dz * uz;
   out.u_travel[2] = dx * fx + dz * fz;
   out.u_travel[3] = STREAKS.mix * streakAmount(car.speed);
-  const cx = car.x - eye[0], cy = 0.8 - eye[1], cz = car.z - eye[2];
-  const depth = cx * fx + cy * fy + cz * fz;
-  if (depth > 0.5) {
-    out.u_hero[0] = (cx * rx + cz * rz) / depth;
-    out.u_hero[1] = (cx * ux + cy * uy + cz * uz) / depth;
-    out.u_hero[2] = STREAKS.car[0] / depth;
-    out.u_hero[3] = STREAKS.car[1] / depth;
-  } else out.u_hero[1] = -10;
+  // The rear bumper is nearest to the chase camera, so it is larger on screen than its metres suggest, and in a drift the
+  // car shows its side: the zone is fitted round the eight projected corners instead of a fixed size.
+  const sin = Math.sin(car.heading), cos = Math.cos(car.heading), size = STREAKS.car;
+  let left = Infinity, right = -Infinity, low = Infinity, high = -Infinity;
+  for (let k = 0; k < 8; k++) {
+    const a = k & 1 ? size.halfWidth : -size.halfWidth, b = k & 4 ? size.halfLength : -size.halfLength;
+    const x = car.x + a * cos + b * sin - eye[0], y = (k & 2 ? size.height : 0) - eye[1], z = car.z - a * sin + b * cos - eye[2];
+    // a corner beside or behind the lens (a camera squeezed at a wall): treated as very close, so the zone only grows
+    const depth = Math.max(0.3, x * fx + y * fy + z * fz);
+    across[k] = (x * rx + z * rz) / depth;
+    above[k] = (x * ux + y * uy + z * uz) / depth;
+    left = Math.min(left, across[k]!); right = Math.max(right, across[k]!);
+    low = Math.min(low, above[k]!); high = Math.max(high, above[k]!);
+  }
+  const u = (left + right) / 2, v = (low + high) / 2, w = (right - left) / 2, h = (high - low) / 2;
+  let reach = 0;
+  for (let k = 0; k < 8; k++) reach = Math.max(reach, boxGap((across[k]! - u) / w, (above[k]! - v) / h));
+  out.u_hero[0] = u;
+  out.u_hero[1] = v;
+  out.u_hero[2] = (w * reach) / STREAKS.sharp;
+  out.u_hero[3] = (h * reach) / STREAKS.sharp;
   out.u_lens[0] = Math.tan((view.fovDeg * Math.PI) / 360);
   out.u_lens[1] = view.aspect > 0 ? view.aspect : 16 / 9;
   return out;
@@ -94,20 +118,20 @@ const glsl = (taps: number): string => /* glsl */ `
 uniform vec4 u_travel;
 uniform vec4 u_hero;
 uniform vec4 u_lens;
-float heroGap(vec2 p) { return length((p - u_hero.xy) / u_hero.zw); }
+float heroGap(vec2 p) { vec2 d = (p - u_hero.xy) / u_hero.zw; return sqrt(length(d * d)); }
 void main() {
   vec4 c = texture(u_color, v_uv);
   vec2 lens = vec2(u_lens.x * u_lens.y, u_lens.x);
   vec2 p = (v_uv * 2.0 - 1.0) * lens;
   // where this point of the picture moves when the car drives on: away from the vanishing point, or sideways in a side view
   vec2 along = p * u_travel.z - u_travel.xy;
-  float amount = u_travel.w * smoothstep(${STREAKS.inner}, ${STREAKS.outer}, length(along) / (2.0 * u_lens.x)) * smoothstep(0.85, 1.5, heroGap(p));
+  float amount = u_travel.w * smoothstep(${STREAKS.inner}, ${STREAKS.outer}, length(along) / (2.0 * u_lens.x)) * smoothstep(${STREAKS.sharp}, ${STREAKS.rim}, heroGap(p));
   if (amount <= 0.002) { outColor = c; return; }
   float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   vec4 sum = vec4(0.0);
   for (int i = 0; i < ${taps}; i++) {
     vec2 q = p + along * (((float(i) + grain) / ${taps}.0 - 0.5) * ${STREAKS.length});
-    float w = 0.02 + smoothstep(0.6, 1.0, heroGap(q));
+    float w = 0.02 + smoothstep(${STREAKS.sharp}, 1.02, heroGap(q));
     sum += vec4(min(texture(u_color, clamp(q / lens * 0.5 + 0.5, 0.0, 1.0)).rgb, vec3(2.0)), 1.0) * w;
   }
   vec3 rgb = mix(c.rgb, sum.rgb / sum.a, amount);
@@ -122,7 +146,7 @@ const wgsl = (taps: number): string => /* wgsl */ `
 @group(0) @binding(0) var<uniform> streak: array<vec4<f32>, 4>;
 @group(0) @binding(1) var streakSampler: sampler;
 @group(0) @binding(2) var u_color: texture_2d<f32>;
-fn heroGap(p: vec2<f32>) -> f32 { return length((p - streak[2].xy) / streak[2].zw); }
+fn heroGap(p: vec2<f32>) -> f32 { let d = (p - streak[2].xy) / streak[2].zw; return sqrt(length(d * d)); }
 @fragment fn fs_main(@builtin(position) at: vec4<f32>, @location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
   let c = textureSampleLevel(u_color, streakSampler, uv, 0.0);
   let travel = streak[1];
@@ -130,13 +154,13 @@ fn heroGap(p: vec2<f32>) -> f32 { return length((p - streak[2].xy) / streak[2].z
   let lens = vec2<f32>(tanHalf * streak[3].y, tanHalf);
   let p = vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0) * lens;
   let along = p * travel.z - travel.xy;
-  let amount = travel.w * smoothstep(${STREAKS.inner}, ${STREAKS.outer}, length(along) / (2.0 * tanHalf)) * smoothstep(0.85, 1.5, heroGap(p));
+  let amount = travel.w * smoothstep(${STREAKS.inner}, ${STREAKS.outer}, length(along) / (2.0 * tanHalf)) * smoothstep(${STREAKS.sharp}, ${STREAKS.rim}, heroGap(p));
   if (amount <= 0.002) { return c; }
   let grain = fract(52.9829189 * fract(dot(at.xy, vec2<f32>(0.06711056, 0.00583715))));
   var sum = vec4<f32>(0.0);
   for (var i = 0; i < ${taps}; i = i + 1) {
     let q = p + along * (((f32(i) + grain) / ${taps}.0 - 0.5) * ${STREAKS.length});
-    let w = 0.02 + smoothstep(0.6, 1.0, heroGap(q));
+    let w = 0.02 + smoothstep(${STREAKS.sharp}, 1.02, heroGap(q));
     let n = q / lens;
     let s = textureSampleLevel(u_color, streakSampler, clamp(vec2<f32>(n.x * 0.5 + 0.5, 0.5 - n.y * 0.5), vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb;
     sum = sum + vec4<f32>(min(s, vec3<f32>(2.0)), 1.0) * w;

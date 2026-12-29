@@ -24,13 +24,13 @@ function facadeSpec(): AuraCustomMaterialSpec {
 }
 
 describe("Gridlock Courier facades at speed (WCAG 2.3.1)", () => {
-  it("the painted walls flash bare, and pass with the near-wall calm and the speed passes", () => {
+  it("the painted walls flash bare, and pass with the near-wall calm and the speed streaks", () => {
     const old = facadeFilm({ kind: "brick", variant: 0, extraDecode: 1, calm: null });
     expect([old.general > 0, old.red > 0]).toEqual([true, true]);
-    for (const [kind, variant] of WALLS) for (const passes of ["streaks", "both"] as const) {
-      const r = facadeFilm({ kind, variant, extraDecode: 0, calm, passes });
-      if (process.env.FILM_TRACE) console.log("film", kind, variant, passes, JSON.stringify(r), "walls only", JSON.stringify(facadeFilm({ kind, variant, extraDecode: 0, calm })));
-      expect([kind, variant, passes, r.general, r.red]).toEqual([kind, variant, passes, 0, 0]);
+    for (const [kind, variant] of WALLS) {
+      const r = facadeFilm({ kind, variant, extraDecode: 0, calm, passes: "streaks" });
+      if (process.env.FILM_TRACE) console.log("film", kind, variant, JSON.stringify(r), "walls only", JSON.stringify(facadeFilm({ kind, variant, extraDecode: 0, calm })));
+      expect([kind, variant, r.general, r.red]).toEqual([kind, variant, 0, 0]);
     }
   }, 120_000);
 
