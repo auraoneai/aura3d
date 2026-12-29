@@ -15,6 +15,7 @@ import { createAutoplayHarness, createGame, readAutoplayFlag, sfxUrl } from "@au
 const packUrl = (id: string): string => `/packs/patrol-wing/${id}.{format}`;
 import { assets } from "./aura-assets.route";
 import { PAD_CENTER, RING_GATES, terrainSurface, worldHeight, type RingGate } from "./gameplay/course-data";
+import { DEBRIS_COLOR, SPARKS, SPARK_COLOR, SPARK_KIND, carried, clearOfLens, flashSize } from "./hitFx";
 import { SeaImpacts } from "./seaImpacts";
 import { detectSplashTier } from "../../../examples/shared/liquid-splash";
 import { FLIGHT_DT, type FlightInput } from "./gameplay/flight";
@@ -218,7 +219,8 @@ const patrolGame = createGame({
     }
   },
   juice: {
-    "ring-clear": { flash: { color: "#59d7ff", peak: 0.18, ms: 220 }, punch: { fovDeg: 1.4, ms: 200 } },
+    // Faint: a wave starts at a gate, so this full-screen flash comes together with the first hits.
+    "ring-clear": { flash: { color: "#59d7ff", peak: 0.06, ms: 320 }, punch: { fovDeg: 1.4, ms: 200 } },
     "drone-down": { shake: 0.2, rumble: { weak: 0.4, ms: 160 } },
     crashed: { flash: { color: "#ff5d4d", peak: 0.3, ms: 400 }, vignette: { amount: 0.6, ms: 900 } }
   },
@@ -311,7 +313,7 @@ function endRecording(): readonly number[] {
 
 /** Presentation for one sortie step's events: fx, juice, sound, objective text, event log. */
 function presentSortieEvents(events: readonly SortieEvent[]): void {
-  const p = sortie.flight.position;
+  const p = sortie.flight.position, ahead = carried(sortie.flight.forward, sortie.flight.speed);
   for (const event of events) {
     switch (event.type) {
       case "takeoff": {
@@ -361,15 +363,13 @@ function presentSortieEvents(events: readonly SortieEvent[]): void {
       case "fired": {
         const round = sortie.rounds.rounds[sortie.rounds.rounds.length - 1];
         if (round) impacts.round(round.position, round.velocity);
-        patrolGame.fx.burst("spark", [event.muzzle[0], event.muzzle[1], event.muzzle[2]], { count: 6, color: "#ffd166" });
+        patrolGame.fx.burst(SPARK_KIND, [event.muzzle[0], event.muzzle[1], event.muzzle[2]], { ...ahead, count: SPARKS.shot, color: SPARK_COLOR });
         cueDirectionEvent("gunfire");
         break;
       }
       case "cannon-hit":
-        if (event.at) {
-          patrolGame.fx.burst("spark", [event.at[0], event.at[1], event.at[2]], { count: 8, color: "#ffb14d" });
-          triggerPatrolShockwave(event.at, handle);
-        }
+        // No shockwave here: hits come up to 8 times a second. A downed drone gets one.
+        if (event.at) patrolGame.fx.burst(SPARK_KIND, clearOfLens(event.at, rig.eye, sortie.flight.forward), { ...ahead, count: SPARKS.hit, color: SPARK_COLOR });
         pushEvent("cannon-hit", `cannon-hit:${event.targetId}`);
         break;
       case "drone-down": {
@@ -377,8 +377,9 @@ function presentSortieEvents(events: readonly SortieEvent[]): void {
         impacts.wreck(event.at, [next[0] - event.at[0], 0, next[2] - event.at[2]], sortie.flight.speed);
         cueDirectionEvent("drone-destroyed");
         patrolGame.juice.fire("drone-down");
-        patrolGame.fx.burst("debris", [event.at[0], event.at[1], event.at[2]], { count: 18, speed: 5, color: "#ff6b4a" });
-        patrolGame.fx.burst("spark", [event.at[0], event.at[1], event.at[2]], { count: 16, color: "#ffd166" });
+        const burstAt = clearOfLens(event.at, rig.eye, sortie.flight.forward);
+        patrolGame.fx.burst("debris", burstAt, { ...ahead, count: 18, color: DEBRIS_COLOR });
+        patrolGame.fx.burst(SPARK_KIND, burstAt, { ...ahead, count: SPARKS.down, color: SPARK_COLOR });
         triggerPatrolShockwave(event.at, handle);
         pushEvent("drone-down", `drone-down:${event.id}`, "success");
         if (sortie.swarm.liveCount === 0 && sortie.rings.complete) objective = "Sky clear. Land on the pad to grade the patrol.";
@@ -702,7 +703,8 @@ function syncVisuals(alpha = 1): void {
   const muzzle = handle("muzzle-flash");
   if (muzzle) {
     if (sortie.muzzleTimer > 0) {
-      const s = 0.32 + (frame % 3) * 0.08;
+      // One size: a flash that changes every frame flickers at 20 a second.
+      const s = 0.34;
       muzzle.setVisible(true).setPosition(hubAhead[0] + nose[0] * 0.35, hubAhead[1] + nose[1] * 0.35, hubAhead[2] + nose[2] * 0.35).setScale([s, s, s]);
     } else {
       muzzle.setVisible(false).setPosition(0, -66, 0);
@@ -713,7 +715,8 @@ function syncVisuals(alpha = 1): void {
     if (!node) continue;
     const impact = sortie.impacts[index];
     if (impact) {
-      const k = 0.25 + (1 - impact.life / IMPACT_LIFE) * 0.55;
+      const { eye } = rig;
+      const k = flashSize(impact.life / IMPACT_LIFE, Math.hypot(impact.position[0] - eye[0], impact.position[1] - eye[1], impact.position[2] - eye[2]));
       node.setVisible(true).setPosition(impact.position[0], impact.position[1], impact.position[2]).setScale([k, k, k]);
     } else {
       node.setVisible(false).setPosition(0, -80 - index, 0);

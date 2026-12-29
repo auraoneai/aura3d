@@ -323,6 +323,11 @@ export function stepPatrolSeabirdFlock(
 /* 3. Aura3D 6.4.2 Explosion & Impact Shockwaves (`effects.shockwave`)        */
 /* ========================================================================== */
 
+/**
+ * A ring lies flat in the air and the plane flies over it, so it sweeps the whole lower view. Rings are therefore dim, small
+ * enough not to close round the camera, and at least this many seconds apart (WCAG 2.3.1 allows three flashes a second).
+ */
+export const PATROL_SHOCKWAVE_GAP = 0.7;
 const PATROL_SHOCKWAVE_SLOTS = 2;
 interface PatrolShockwaveSlot {
   readonly id: string;
@@ -331,22 +336,25 @@ interface PatrolShockwaveSlot {
 }
 const patrolShockwaves: PatrolShockwaveSlot[] = [];
 let patrolShockCursor = 0;
+let patrolShockRest = 0;
 
 export function buildPatrolShockwaveNodes(): AuraNodeInput[] {
   patrolShockwaves.length = 0;
   patrolShockCursor = 0;
+  patrolShockRest = 0;
   const nodes: AuraNodeInput[] = [];
   for (let i = 0; i < PATROL_SHOCKWAVE_SLOTS; i += 1) {
     const id = `patrol-shockwave-${i}`;
     const builder = effects.shockwave({
       name: id,
       origin: [0, -140, 0],
-      maxRadius: i === 0 ? 11.5 : 15.0,
-      distortion: 0.36,
+      maxRadius: i === 0 ? 5.5 : 6.5,
+      // The kit also brightens the ring by its distortion.
+      distortion: 0.1,
       duration: i === 0 ? 0.56 : 0.72,
       ringWidth: 0.16,
       chromaticSplit: 0.14,
-      tint: i === 0 ? "#ffd48a" : "#ff9b54"
+      tint: i === 0 ? "#503a22" : "#55351a"
     });
     builder.update(builder.shockwave.duration);
     patrolShockwaves.push({ id, builder, active: false });
@@ -364,7 +372,8 @@ export function triggerPatrolShockwave(
   at: readonly number[],
   resolve: (id: string) => AuraRuntimeNodeHandle | undefined
 ): void {
-  if (patrolShockwaves.length === 0) return;
+  if (patrolShockwaves.length === 0 || patrolShockRest > 0) return;
+  patrolShockRest = PATROL_SHOCKWAVE_GAP;
   const slot = patrolShockwaves[patrolShockCursor++ % patrolShockwaves.length]!;
   const origin: [number, number, number] = [at[0] ?? 0, Math.max(0.35, at[1] ?? 1.0), at[2] ?? 0];
   slot.builder.trigger(origin);
@@ -384,6 +393,7 @@ export function stepPatrolShockwaves(
   dt: number,
   resolve: (id: string) => AuraRuntimeNodeHandle | undefined
 ): void {
+  patrolShockRest = Math.max(0, patrolShockRest - dt);
   for (const slot of patrolShockwaves) {
     if (!slot.active) continue;
     slot.builder.update(Math.min(dt, 0.1));

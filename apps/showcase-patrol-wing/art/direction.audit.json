@@ -919,43 +919,43 @@
       {
         "name": "muzzle flash",
         "node": "muzzle-flash",
-        "emissiveIntensity": 2.6,
+        "emissiveIntensity": 1.2,
         "practical": true
       },
       {
         "name": "round impact flash",
         "node": "round-impact-0",
-        "emissiveIntensity": 2.4,
+        "emissiveIntensity": 0.9,
         "practical": true
       },
       {
         "name": "round impact flash",
         "node": "round-impact-1",
-        "emissiveIntensity": 2.4,
+        "emissiveIntensity": 0.9,
         "practical": true
       },
       {
         "name": "round impact flash",
         "node": "round-impact-2",
-        "emissiveIntensity": 2.4,
+        "emissiveIntensity": 0.9,
         "practical": true
       },
       {
         "name": "round impact flash",
         "node": "round-impact-3",
-        "emissiveIntensity": 2.4,
+        "emissiveIntensity": 0.9,
         "practical": true
       },
       {
         "name": "round impact flash",
         "node": "round-impact-4",
-        "emissiveIntensity": 2.4,
+        "emissiveIntensity": 0.9,
         "practical": true
       },
       {
         "name": "round impact flash",
         "node": "round-impact-5",
-        "emissiveIntensity": 2.4,
+        "emissiveIntensity": 0.9,
         "practical": true
       },
       {
