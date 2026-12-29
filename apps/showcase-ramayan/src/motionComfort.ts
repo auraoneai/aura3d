@@ -11,6 +11,9 @@
  * In the hard turns (the camera swings round at 4 to 5 frame widths a second, about once every ten seconds) a banner pole,
  * tree trunks and the bright sky behind them still cross the left of the view 8 times a second. While the view pans that
  * fast, the brightness limit compares each pixel with its whole row instead of its neighbourhood, and holds it close.
+ *
+ * The hero is left out of both. On a phone he fills a third of the picture, and his own running and swaying, saffron over
+ * grass or pale stone, flashed up to 11 times a second. In a portrait frame he gets part of the brightness limit (HERO_LIMIT).
  */
 import { effects, type AuraCustomPostPass } from "@aura3d/engine";
 import { MotionComfort, SHORT_SMEAR, speedWidth, unitFrom, type ComfortHost, type ComfortStrength, type ComfortSubject, type ComfortUniforms } from "../../../examples/shared/motion-comfort";
@@ -23,6 +26,8 @@ export const CHASE_SMEAR: ComfortStrength = {
 export const HOLD_SECONDS = 1;
 /** Pan speed (frame widths a second) where the row limit starts and where it is complete, its cap, and how slowly it lets go. */
 export const PAN_LIMIT = { from: 1, full: 2.2, most: 0.03, gain: 8, releaseSeconds: 0.3 } as const;
+/** Share of the brightness limit that reaches the hero in a portrait frame; none of the smear does. At 16:9 he gets neither. */
+export const HERO_LIMIT = 0.6;
 /** A camera jump of more metres than this in a frame is a cut: a restart, another place. */
 const CUT_METRES = 4;
 /** The shake is counted as if everything were this near, metres. */
@@ -52,6 +57,8 @@ export function steadyMixPass(shared: AuraCustomPostPass): AuraCustomPostPass {
     return source;
   };
   const { from, full, most, gain } = PAN_LIMIT, n = (v: number): string => v.toFixed(3);
+  // Both factors are exactly 1 at 16:9, where `narrow` is 0.
+  const heroLimit = ` * mix(1.0, ${n(1 - HERO_LIMIT)}, narrow)`, heroSmear = " * mix(1.0, 1.0 - sharp, narrow)";
   const newGlsl = change(glsl, [
     [/uniform vec2 u_subjectReach;/, "uniform vec2 u_subjectReach;\nuniform vec3 u_bound;\nuniform float u_pan;"],
     [/float around = dot\(textureLod\(u_average, v_uv, 0\.0\)\.rgb, LUMA\);/, `float pan = smoothstep(${n(from)}, ${n(full)}, u_pan);
@@ -61,7 +68,9 @@ export function steadyMixPass(shared: AuraCustomPostPass): AuraCustomPostPass {
     [/float most = (light > around \? [^:;]+ : [^:;]+);/, `float most = mix(($1), ${n(most)}, pan);`],
     [GAIN, `clamp(wanted / max(light, 1e-4), $1, mix($2, ${n(gain)}, pan))`],
     [/float fade = smoothstep\((mix\([^)]+\)), (mix\([^)]+\)), speed\)/, `float steady = ((length(s) * u_bound.x + u_bound.y) / z + u_bound.z * (1.0 + dot(s, s))) / (2.0 * ${unitFrom("u_lens")});\n  float fade = smoothstep($1, $2, steady)`],
-    [/ \/ speed\);/, " / max(speed, 0.001));"]
+    [/(float narrow = [^\n]+;)\n/, "$1 float sharp = sharpAt(v_uv, z);\n"],
+    [/\* \(1\.0 - sharpAt\(v_uv, z\)\);/, `* (1.0 - sharpAt(v_uv, z)${heroLimit});`],
+    [/ \/ speed\);/, ` / max(speed, 0.001))${heroSmear};`]
   ]);
   const newWgsl = change(wgsl, [
     [/ reach: vec4<f32>,/, " reach: vec4<f32>, bound: vec4<f32>, pan: vec4<f32>,"],
@@ -72,7 +81,9 @@ export function steadyMixPass(shared: AuraCustomPostPass): AuraCustomPostPass {
     [/let most = (select\([^;]+\));/, `let most = mix($1, ${n(most)}, pan);`],
     [GAIN, `clamp(wanted / max(light, 1e-4), $1, mix($2, ${n(gain)}, pan))`],
     [/let fade = smoothstep\((mix\([^)]+\)), (mix\([^)]+\)), speed\)/, `let steady = ((length(s) * u_comfort.bound.x + u_comfort.bound.y) / z + u_comfort.bound.z * (1.0 + dot(s, s))) / (2.0 * ${unitFrom("lens")});\n  let fade = smoothstep($1, $2, steady)`],
-    [/ \/ speed\);/, " / max(speed, 0.001));"]
+    [/(let narrow = [^\n]+;)\n/, "$1 let sharp = sharpAt(here, z);\n"],
+    [/\* \(1\.0 - sharpAt\(here, z\)\);/, `* (1.0 - sharpAt(here, z)${heroLimit});`],
+    [/ \/ speed\);/, ` / max(speed, 0.001))${heroSmear};`]
   ]);
   if (!newGlsl || !newWgsl) return shared;
   return effects.shaderPass({

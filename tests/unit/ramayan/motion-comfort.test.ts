@@ -172,6 +172,15 @@ describe("comfort shaders", () => {
     expect(steadyMixPass(other)).toBe(other);
   });
 
+  it("gives the hero part of the brightness limit in a portrait frame, and never the smear", () => {
+    const { glsl, wgsl } = game().passes.at(-1)!.fragment;
+    for (const source of [glsl, wgsl!]) {
+      expect(source).toMatch(/fade = smoothstep\(.+, steady\) \* \(1\.0 - sharpAt\(\w+, z\) \* mix\(1\.0, 0\.400, narrow\)\);/);
+      expect(source).toMatch(/econds = min\(.+ \/ max\(speed, 0\.001\)\) \* mix\(1\.0, 1\.0 - sharp, narrow\);/);
+      expect(source.indexOf(" sharp = sharpAt(")).toBeLessThan(source.indexOf("1.0 - sharp, narrow"));
+    }
+  });
+
   it.skipIf(spawnSync("glslangValidator", ["--version"]).status !== 0)("compile as GLSL ES 3.00 at this game's strength, with a WGSL twin each", () => {
     const { passes } = game(), dir = mkdtempSync(join(tmpdir(), "ramayan-comfort-"));
     try {
