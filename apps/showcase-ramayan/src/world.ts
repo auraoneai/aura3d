@@ -60,6 +60,7 @@ import {
   type ValleyInteractiveGrassRuntime,
   type ValleyLivingWorldsRuntime
 } from "./art/wave3Nature";
+import { createGroundFx, type GroundFx } from "./art/groundFx";
 import { createRamayanV64Enhancements, type RamayanV64Runtime } from "./art/ramayanV64";
 import {
   MAT_BARK,
@@ -133,6 +134,7 @@ export interface ActWorldMeta {
   readonly interactiveGrass?: ValleyInteractiveGrassRuntime;
   readonly livingWorlds?: ValleyLivingWorldsRuntime;
   readonly v64?: RamayanV64Runtime;
+  readonly groundFx?: GroundFx;
 }
 
 function hashDet(n: number): number {
@@ -685,6 +687,8 @@ export function buildActScene(sim: EmberbowSim): { scene: AuraSceneBuilder; meta
   for (const v64Node of v64.nodes) {
     s.add(v64Node);
   }
+  const groundFx = createGroundFx(act);
+  for (const node of groundFx?.nodes ?? []) s.add(node);
   return {
     scene: s,
     meta: {
@@ -697,7 +701,8 @@ export function buildActScene(sim: EmberbowSim): { scene: AuraSceneBuilder; meta
       wildlifeIds,
       ...(interactiveGrass ? { interactiveGrass } : {}),
       ...(livingWorlds ? { livingWorlds } : {}),
-      v64
+      v64,
+      ...(groundFx ? { groundFx } : {})
     }
   };
 }

@@ -1,0 +1,223 @@
+/**
+ * What the fight does to the ground: water thrown up by wading feet and by arrows that land in the river, foam that
+ * drifts along the river's edge, and clods and dust where shots, landings and the fiend's slams hit earth.
+ *
+ * Computed motion, not a simulation: free-fall arcs, rings and foam patches (examples/shared/liquid-splash.ts), and
+ * pieces that bounce and settle (settlingDebris.ts). Reads the game state and never writes it; its random numbers are
+ * its own. One instance belongs to one act's scene and is dropped with it.
+ */
+import { geometry, material, type AuraApp, type AuraNodeBuilder, type AuraSceneNode } from "@aura3d/engine";
+import { PuffPool, puffGeometry, puffSpec } from "../../../../examples/shared/ground-fx";
+import { SPLASH_BUDGETS, WATER_STYLE, createSplashRuntime, detectSplashTier, type SplashBudget, type SplashRuntime, type SplashTier } from "../../../../examples/shared/liquid-splash";
+import { SettlingDebris, settlingDebrisNode } from "../../../showcase-port-shared/settlingDebris";
+import type { EmberbowSim, SimEvent } from "../sim";
+import { VALLEY_WATER_Y, terrainHeight, valleyHeight, valleyRiverCenterX, valleyRiverHalfWidth, type ActId } from "../terrain";
+
+export const CLODS_ID = "ramayan-clods", DUST_ID = "ramayan-dust", RIVER_ID = "ramayan-river-throw";
+
+export interface GroundFxBudget {
+  readonly splash: SplashBudget;
+  readonly clods: number;
+  readonly puffs: number;
+}
+
+export const GROUND_FX_BUDGETS: Readonly<Record<SplashTier, GroundFxBudget>> = {
+  full: { splash: { ...SPLASH_BUDGETS.full, sheets: 4, drops: 160, foam: 140 }, clods: 120, puffs: 30 },
+  small: { splash: { ...SPLASH_BUDGETS.small, sheets: 2, foam: 56 }, clods: 48, puffs: 12 },
+  minimal: { splash: SPLASH_BUDGETS.minimal, clods: 0, puffs: 0 }
+};
+
+type Rgb = readonly [number, number, number];
+/** Linear colours: clods as the act's soil is painted, dust as it looks in the act's light. */
+const SOIL: Readonly<Record<Exclude<ActId, "flight">, { readonly clod: Rgb; readonly dust: Rgb }>> = {
+  valley: { clod: [0.27, 0.155, 0.066], dust: [0.5, 0.36, 0.2] },
+  forest: { clod: [0.15, 0.105, 0.064], dust: [0.2, 0.19, 0.14] },
+  crag: { clod: [0.3, 0.13, 0.13], dust: [0.5, 0.29, 0.27] }
+};
+const TURF: Rgb = [0.075, 0.2, 0.03];
+
+/** Rides on the swell of the drawn river (at most 0.043 m high). */
+const SURFACE_Y = VALLEY_WATER_Y + 0.03;
+/** The river's drift, as its foam pattern moves. */
+const FLOW_Z = 0.72;
+/** Metres between foam patches behind a wader, seconds between patches at the river's edge. */
+const WAKE_SPACING = 0.32, EDGE_SECONDS = 0.1, EDGE_RANGE = 24;
+/** Arrows, spears and boulders that can be in the air at once. */
+const TRACKED = 48;
+
+/** Water depth at a point of the valley; negative on land. */
+export const riverDepth = (x: number, z: number): number => VALLEY_WATER_Y - valleyHeight(x, z);
+
+/** Points in ankle-deep water along both banks, where foam gathers. */
+export function riverEdge(): readonly (readonly [number, number])[] {
+  const points: [number, number][] = [];
+  for (let z = -40; z <= 40; z += 0.9) {
+    const centre = valleyRiverCenterX(z), reach = valleyRiverHalfWidth(z) + 1;
+    for (const side of [-1, 1]) {
+      // From the bank inwards to the first wet spot.
+      for (let d = reach; d > 0.5; d -= 0.15) {
+        const depth = riverDepth(centre + side * d, z);
+        if (depth < 0.03) continue;
+        if (depth < 0.2) points.push([centre + side * d, z]);
+        break;
+      }
+    }
+  }
+  return points;
+}
+
+export interface GroundFx {
+  readonly nodes: readonly AuraNodeBuilder<AuraSceneNode>[];
+  readonly debris: SettlingDebris;
+  readonly dust: PuffPool;
+  readonly river: SplashRuntime | undefined;
+  /** Events of one simulation step, while this act is still the mounted one. */
+  events(app: AuraApp, sim: EmberbowSim, events: readonly SimEvent[]): void;
+  frame(app: AuraApp, sim: EmberbowSim, dt: number): void;
+  /** Clears the ground after a restart. */
+  reset(): void;
+}
+
+export function createGroundFx(act: ActId, tier: SplashTier = detectSplashTier(typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches)): GroundFx | undefined {
+  // Nothing in the canyon flight touches the ground.
+  if (act === "flight") return undefined;
+  const budget = GROUND_FX_BUDGETS[tier], soil = SOIL[act], wet = act === "valley";
+  const groundAt = (x: number, z: number): number => terrainHeight(act, x, z);
+  let mounted: AuraApp | undefined;
+
+  const debris = new SettlingDebris({ capacity: budget.clods, resolve: () => mounted?.nodes.get(CLODS_ID), groundAt, seed: 64105 });
+  debris.gravity = 14;
+  const dust = new PuffPool(budget.puffs, 0.35, 2.2);
+  const nodes: AuraNodeBuilder<AuraSceneNode>[] = [];
+  if (budget.clods > 0) {
+    nodes.push(settlingDebrisNode(CLODS_ID, budget.clods, material.pbr({ name: "thrown earth", color: "#ffffff", roughness: 0.95, metalness: 0 }), tier === "full").runtime({ id: CLODS_ID, mutable: true }));
+    nodes.push(geometry.custom(puffGeometry(dust), { name: "thrown dust", material: material.custom(puffSpec(soil.dust)), castShadow: false, receiveShadow: false, frustumCulled: false }).runtime({ id: DUST_ID, mutable: true }));
+  }
+  const river = wet ? createSplashRuntime({
+    id: RIVER_ID, tier, budget: budget.splash, style: { ...WATER_STYLE, sheetAlpha: 0.78, dropSize: [0.05, 0.13] },
+    heightAt: (x, z) => Math.max(SURFACE_Y, valleyHeight(x, z))
+  }) : undefined;
+  if (river) nodes.push(...river.nodes);
+  const edge = river && tier !== "minimal" ? riverEdge() : [];
+
+  let seed = 1;
+  const random = (): number => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  const flying = new Int32Array(TRACKED);
+  let airborne = 0, stride = 0, side = 1, wake = 0, edgeClock = 0, edgeNext = 0, fall = 0, grounded = true, dustShown = true;
+
+  /** `power` 1 is an arrow, 3 the fiend's club. */
+  const hitEarth = (x: number, z: number, power: number, dirX: number, dirZ: number): void => {
+    if (budget.clods === 0) return;
+    const y = groundAt(x, z) + 0.06, big = power > 1.5, count = Math.round((big ? 15 : 13) * power);
+    debris.burst({ at: [x, y, z], count, direction: [dirX * 0.35, 1, dirZ * 0.35], speed: [2.2 + power * 0.7, 3.6 + power * 1.3], spread: big ? 1 : 0.62, size: [0.07 + power * 0.02, 0.15 + power * 0.05], shape: [1, 0.62, 0.8], color: soil.clod, seconds: 7 });
+    if (wet) debris.burst({ at: [x, y, z], count: 4, direction: [dirX * 0.3, 1, dirZ * 0.3], speed: [2, 3.6], spread: 0.7, size: [0.1, 0.2], shape: [1, 0.3, 0.7], color: TURF, seconds: 7 });
+    for (let i = 0, n = Math.round(2 + power * 2); i < n; i++) {
+      const angle = (i / n) * Math.PI * 2 + random(), out = (0.5 + random()) * power * 0.8;
+      dust.emit(x + Math.cos(angle) * 0.15 * power, y + 0.15, z + Math.sin(angle) * 0.15 * power, Math.cos(angle) * out, 0.9 + random() * 0.7, Math.sin(angle) * out, 0.35 * power, 1.1 + power * 0.55, 0.9 + random() * 0.5, 0.5);
+    }
+  };
+  const hitWater = (x: number, z: number, strength: number, pushX = 0, pushZ = 0): void =>
+    river?.field.throwUp({ x, y: SURFACE_Y, z, strength, pushX, pushZ, flowZ: FLOW_Z });
+  const hit = (x: number, z: number, power: number, vx: number, vz: number): void => {
+    const speed = Math.hypot(vx, vz) || 1;
+    if (river && riverDepth(x, z) > 0) hitWater(x, z, 0.55 + 0.45 * power, (vx / speed) * 0.6, (vz / speed) * 0.6);
+    // Earth jumps back towards the shooter.
+    else hitEarth(x, z, power, -vx / speed, -vz / speed);
+  };
+
+  /** A projectile that stopped at ground height since the last frame has hit the ground. */
+  const landings = (sim: EmberbowSim): void => {
+    for (const shot of sim.projectiles) {
+      if (shot.active || airborne === 0) continue;
+      for (let i = 0; i < airborne; i++) {
+        if (flying[i] !== shot.id) continue;
+        // A fire arrow's blast comes as an event.
+        if (shot.kind !== "fire" && shot.y <= groundAt(shot.x, shot.z) + 0.05) hit(shot.x, shot.z, shot.kind === "boulder" ? 2 : 1, shot.vx, shot.vz);
+        break;
+      }
+    }
+    airborne = 0;
+    for (const shot of sim.projectiles) if (shot.active && airborne < TRACKED) flying[airborne++] = shot.id;
+  };
+
+  const feet = (sim: EmberbowSim, dt: number): void => {
+    const p = sim.player, speed = p.speedPlanar, depth = wet ? riverDepth(p.x, p.z) : -1;
+    const landed = p.grounded && !grounded && fall < -5;
+    if (landed) {
+      if (depth > 0) hitWater(p.x, p.z, 1.2, p.vx * 0.2, p.vz * 0.2);
+      else hitEarth(p.x + Math.sin(p.yaw) * 0.5, p.z + Math.cos(p.yaw) * 0.5, 0.7, 0, 0);
+    }
+    grounded = p.grounded;
+    fall = p.vy;
+    const step = Math.floor(p.stridePhase / Math.PI), stepped = step !== stride;
+    stride = step;
+    if (!p.grounded || speed < 1.2) { wake = 0; return; }
+    const dx = p.vx / speed, dz = p.vz / speed;
+    if (depth > -0.06 && river) {
+      const pace = Math.min(1, speed / 9);
+      if (stepped) {
+        side = -side;
+        // Ahead of the leading foot, where the chase camera sees it past the hero.
+        river.field.throwUp({
+          x: p.x + dx * 0.55 - dz * side * 0.3, y: SURFACE_Y, z: p.z + dz * 0.55 + dx * side * 0.3, strength: 0.4 + 0.45 * pace, radius: 0.18,
+          pushX: p.vx * 0.3 - dz * side * 0.9, pushZ: p.vz * 0.3 + dx * side * 0.9, arc: 3.6, flowZ: FLOW_Z
+        });
+      }
+      wake += speed * dt;
+      if (wake >= WAKE_SPACING) {
+        wake %= WAKE_SPACING;
+        for (let s = -1; s <= 1; s += 2) river.field.addFoam(p.x - dz * s * 0.35, SURFACE_Y, p.z + dx * s * 0.35, -dz * s * 1.1, dx * s * 1.1, 0.24 + 0.16 * random(), 2.6 + random(), 0, FLOW_Z);
+      }
+    } else if (stepped && speed > 6 && budget.puffs > 0) {
+      dust.emit(p.x, groundAt(p.x, p.z) + 0.1, p.z, dx * 1.2 + random() - 0.5, 0.5, dz * 1.2 + random() - 0.5, 0.25, 0.95, 0.75, 0.3);
+    }
+  };
+
+  const riverbank = ({ player }: EmberbowSim, dt: number): void => {
+    if (!river || edge.length === 0) return;
+    edgeClock += dt;
+    if (edgeClock < EDGE_SECONDS) return;
+    edgeClock = Math.min(edgeClock - EDGE_SECONDS, EDGE_SECONDS);
+    // One patch at the next point near the hero; far from the river the search ends without one.
+    for (let tries = 0; tries < edge.length; tries++) {
+      edgeNext = (edgeNext + 7) % edge.length;
+      const [x, z] = edge[edgeNext]!;
+      if (Math.hypot(x - player.x, z - player.z) > EDGE_RANGE) continue;
+      river.field.addFoam(x, SURFACE_Y, z, 0, 0, 0.26 + 0.24 * random(), 3 + 1.5 * random(), 0, FLOW_Z * 0.6);
+      return;
+    }
+  };
+
+  return {
+    nodes, debris, dust, river,
+    events(app, sim, events) {
+      mounted = app;
+      for (const event of events) {
+        if (event.kind === "bossSlam") hitEarth(event.x, event.z, 3, 0, 0);
+        else if (event.kind === "fireBlast" && event.y - groundAt(event.x, event.z) < 1.6) hit(event.x, event.z, 1.8, 0, 0);
+      }
+      landings(sim);
+    },
+    frame(app, sim, dt) {
+      mounted = app;
+      if (dt > 0) { feet(sim, dt); riverbank(sim, dt); }
+      debris.step(dt);
+      river?.frame(app.nodes, dt);
+      if (budget.puffs === 0) return;
+      const moved = dust.step(Math.min(dt, 0.05)), node = moved || dustShown !== dust.active ? app.nodes.get(DUST_ID) : undefined;
+      if (moved) {
+        node?.updateAttribute?.("position", { array: dust.positions, skipBoundsRefresh: true });
+        node?.updateAttribute?.("normal", { array: dust.normals, skipBoundsRefresh: true });
+      }
+      if (node && dustShown !== dust.active) node.setVisible(dustShown = dust.active);
+    },
+    reset() {
+      debris.clear();
+      dust.clear();
+      river?.field.clear();
+      airborne = stride = wake = edgeClock = edgeNext = fall = 0;
+      side = 1;
+      grounded = true;
+    }
+  };
+}

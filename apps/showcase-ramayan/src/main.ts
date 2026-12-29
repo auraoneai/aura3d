@@ -26,6 +26,7 @@ import { warmValleyActors } from "./valleyWarmup";
 import { EmberbowSound } from "./audio";
 import { AUTOPLAY_RESULTS_SECONDS, EmberbowAutopilot, autoplayRequested } from "./autopilot";
 import { createHudController } from "./hud";
+import { MotionComfort, ScreenFlashLimiter } from "./motionComfort";
 import { EmberbowCameraRig, createEmberbowPresenter, shownOf } from "./presentation";
 import { EmberbowSim, FIXED_DT, IDLE_INPUT, type ArrowKind, type GameInput, type SimEvent } from "./sim";
 import type { ActId } from "./terrain";
@@ -70,6 +71,8 @@ const presenter = createEmberbowPresenter(() => shownOf(sim, camRig.cur));
 const pilot = new EmberbowAutopilot();
 const sound = new EmberbowSound();
 const screenFx = new ScreenFx();
+const flashes = new ScreenFlashLimiter((color, strength) => screenFx.flash(color, strength));
+const flash = (color: string, strength: number): void => { flashes.flash(color, flashStrength(strength, reducedMotion), performance.now() / 1000); };
 const reducedMotion = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const impact = createImpactRig({ reducedMotion });
 
@@ -158,6 +161,7 @@ function restartGame(): void {
   sound.setAct(sim.act);
   impact.reset();
   syncMountedAct();
+  worldMeta?.groundFx?.reset();
   camRig.snap(sim);
   presenter.reset();
   updateTopBarActive();
@@ -303,22 +307,22 @@ function handleEvents(events: readonly SimEvent[]): void {
   for (const ev of events) {
     if (ev.kind === "fireBlast" || ev.kind === "thornBurn") {
       impact.trigger({ freezeSeconds: 0.04, trauma: 0.45, fovKickDeg: 3.5 });
-      screenFx.flash("#ff8a2b", flashStrength(0.26, reducedMotion));
+      flash("#ff8a2b", 0.26);
     } else if (ev.kind === "eagleAssault") {
       impact.trigger({ freezeSeconds: 0.055, trauma: 0.6, fovKickDeg: 6.0 });
-      screenFx.flash("#ffe380", flashStrength(0.32, reducedMotion));
+      flash("#ffe380", 0.32);
     } else if (ev.kind === "bossSlam") {
       impact.trigger({ freezeSeconds: 0.035, trauma: 0.55, fovKickDeg: -2.5 });
-      screenFx.flash("#ff5b2e", flashStrength(0.22, reducedMotion));
+      flash("#ff5b2e", 0.22);
     } else if (ev.kind === "headshot" || ev.kind === "stealthTakedown" || ev.kind === "bossStagger") {
       impact.trigger({ freezeSeconds: 0.035, trauma: 0.28, fovKickDeg: 2.0 });
-      screenFx.flash("#ffe799", flashStrength(0.16, reducedMotion));
+      flash("#ffe799", 0.16);
     } else if (ev.kind === "playerHurt") {
       impact.trigger({ freezeSeconds: 0.04, trauma: 0.5, fovKickDeg: -3.0 });
-      screenFx.flash("#ff3828", flashStrength(0.3, reducedMotion));
+      flash("#ff3828", 0.3);
     } else if (ev.kind === "ringPass" || ev.kind === "pray" || ev.kind === "hearthLit") {
       impact.trigger({ fovKickDeg: 2.2, trauma: 0.14 });
-      screenFx.flash(ev.kind === "pray" ? "#72dcff" : "#ffd66b", flashStrength(0.18, reducedMotion));
+      flash(ev.kind === "pray" ? "#72dcff" : "#ffd66b", 0.18);
     } else if (ev.kind === "victory") {
       hud.showResults(sim.snapshot());
     }
@@ -610,6 +614,8 @@ app = createAuraApp(canvas, {
   pixelRatio: qa.dpr > 0 ? qa.dpr : { max: 2 }
 });
 
+const comfort = new MotionComfort(app);
+
 const safetyNet = installSafetyNet({
   safety: new URLSearchParams(location.search).has("safety"),
   canvas,
@@ -631,6 +637,7 @@ const loop = createFixedStepLoop({
   step: () => {
     const input = readLiveInput();
     const events = sim.step(input);
+    if (app && sim.act === mountedAct) worldMeta?.groundFx?.events(app, sim, events);
     if (sim.act !== mountedAct) syncMountedAct();
     camRig.step(sim, FIXED_DT);
     presenter.afterStep();
@@ -643,6 +650,8 @@ const loop = createFixedStepLoop({
     const live = sim.phase === "playing" && !paused && !qa.manual;
     const shown = presenter.present(loop, live);
     syncWorldHandles(app, sim, shown, worldMeta, imp.shakeOffset, imp.fovDeltaDeg);
+    worldMeta.groundFx?.frame(app, sim, frameDt);
+    comfort.update(shown, imp.shakeOffset, imp.fovDeltaDeg, canvas.width / Math.max(1, canvas.height), frameDt);
     const snap = sim.snapshot();
     hud.update(snap, shown.camera, window.innerWidth, window.innerHeight);
 
@@ -671,6 +680,7 @@ const hooks = installQaHooks<ReturnType<typeof sim.snapshot>, Partial<GameInput>
     resetRamayanAnimators();
     resetWildlifeClipCache();
     syncMountedAct();
+    worldMeta?.groundFx?.reset();
     camRig.snap(sim);
     presenter.reset();
   },
@@ -688,6 +698,7 @@ app.onRenderTermination?.(({ state }) => {
   hooks.uninstall();
   beacon.dispose();
   safetyNet.dispose();
+  comfort.dispose();
   sound.dispose();
 });
 
