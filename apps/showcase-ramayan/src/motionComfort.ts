@@ -10,7 +10,10 @@
  *
  * In the hard turns (the camera swings round at 4 to 5 frame widths a second, about once every ten seconds) a banner pole,
  * tree trunks and the bright sky behind them still cross the left of the view 8 times a second. While the view pans that
- * fast, the brightness limit compares each pixel with its whole row instead of its neighbourhood, and holds it close.
+ * fast, the brightness limit compares each pixel with its whole row instead of its neighbourhood.
+ *
+ * The limit works downwards: it aims below the average (DEEPEN), takes bright detail down to it and hardly lifts shade.
+ * Lifted shade looks milky: trunks, grass and water lost their depth and colour.
  */
 import { effects, type AuraCustomPostPass } from "@aura3d/engine";
 import { MotionComfort, SHORT_SMEAR, type ComfortHost, type ComfortStrength, type ComfortSubject, type ComfortUniforms } from "../../../examples/shared/motion-comfort";
@@ -18,11 +21,14 @@ import type { PresentedState } from "./presentation";
 
 /** `from` and `full` are read against the steady bound. The smear is short, so the player can see where he turns; the limit does the work. */
 export const CHASE_SMEAR: ComfortStrength = {
-  ...SHORT_SMEAR, from: 0.15, full: 0.6, smear: { seconds: 0.03, longest: 0.035, spacing: 8, taps: 6, behind: 0.15 }
+  ...SHORT_SMEAR, from: 0.15, full: 0.6, smear: { seconds: 0.03, longest: 0.035, spacing: 8, taps: 6, behind: 0.15 },
+  limit: { knee: 0.012, bright: 0.03, dark: 0.06 }, gain: [0.3, 1.5]
 };
+/** The limit aims at this share of the average brightness where it acts fully. */
+export const DEEPEN = 0.8;
 export const HOLD_SECONDS = 1;
-/** Pan speed (frame widths a second) where the row limit starts and where it is complete, its cap, and how slowly it lets go. */
-export const PAN_LIMIT = { from: 1, full: 2.2, most: 0.03, gain: 8, releaseSeconds: 0.3 } as const;
+/** Pan speed (frame widths a second) where the row limit starts and where it is complete, and how slowly it lets go. */
+export const PAN_LIMIT = { from: 1, full: 2.2, releaseSeconds: 0.3 } as const;
 /** A camera jump of more metres than this in a frame is a cut: a restart, another place. */
 const CUT_METRES = 4;
 /** The shake is counted as if everything were this near, metres. */
@@ -49,15 +55,13 @@ export function steadyMixPass(shared: AuraCustomPostPass): AuraCustomPostPass {
     }
     return source;
   };
-  const { from, full, most, gain } = PAN_LIMIT, n = (v: number): string => v.toFixed(3);
+  const { from, full } = PAN_LIMIT, n = (v: number): string => v.toFixed(3), deepen = `(1.0 - ${n(1 - DEEPEN)} * fade)`;
   const newGlsl = change(glsl, [
     [/uniform vec2 u_subjectReach;/, "uniform vec2 u_subjectReach;\nuniform vec3 u_bound;\nuniform float u_pan;"],
     [/float around = dot\(textureLod\(u_average, v_uv, 0\.0\)\.rgb, LUMA\);/, `float pan = smoothstep(${n(from)}, ${n(full)}, u_pan);
   float row = 0.0;
   for (int i = 0; i < 5; i++) row += dot(textureLod(u_average, vec2(0.1 + 0.2 * float(i), v_uv.y), 0.0).rgb, LUMA);
-  float around = mix(dot(textureLod(u_average, v_uv, 0.0).rgb, LUMA), row * 0.2, pan);`],
-    [/float most = (light > around \? [\d.]+ : [\d.]+);/, `float most = mix(($1), ${n(most)}, pan);`],
-    [/clamp\(wanted \/ max\(light, 1e-4\), ([\d.]+), ([\d.]+)\)/, `clamp(wanted / max(light, 1e-4), $1, mix($2, ${n(gain)}, pan))`],
+  float around = mix(dot(textureLod(u_average, v_uv, 0.0).rgb, LUMA), row * 0.2, pan) * ${deepen};`],
     [/float fade = smoothstep\(([^,]+), ([^,]+), speed\)/, "float steady = ((length(s) * u_bound.x + u_bound.y) / z + u_bound.z * (1.0 + dot(s, s))) / (2.0 * u_lens.x);\n  float fade = smoothstep($1, $2, steady)"],
     [/ \/ speed\);/, " / max(speed, 0.001));"]
   ]);
@@ -66,9 +70,7 @@ export function steadyMixPass(shared: AuraCustomPostPass): AuraCustomPostPass {
     [/let around = dot\(textureSampleLevel\(u_average, u_sampler, uv, 0\.0\)\.rgb, LUMA\);/, `let pan = smoothstep(${n(from)}, ${n(full)}, u_comfort.pan.x);
   var row = 0.0;
   for (var i = 0; i < 5; i = i + 1) { row = row + dot(textureSampleLevel(u_average, u_sampler, vec2<f32>(0.1 + 0.2 * f32(i), uv.y), 0.0).rgb, LUMA); }
-  let around = mix(dot(textureSampleLevel(u_average, u_sampler, uv, 0.0).rgb, LUMA), row * 0.2, pan);`],
-    [/let most = (select\([^;]+\));/, `let most = mix($1, ${n(most)}, pan);`],
-    [/clamp\(wanted \/ max\(light, 1e-4\), ([\d.]+), ([\d.]+)\)/, `clamp(wanted / max(light, 1e-4), $1, mix($2, ${n(gain)}, pan))`],
+  let around = mix(dot(textureSampleLevel(u_average, u_sampler, uv, 0.0).rgb, LUMA), row * 0.2, pan) * ${deepen};`],
     [/let fade = smoothstep\(([^,]+), ([^,]+), speed\)/, "let steady = ((length(s) * u_comfort.bound.x + u_comfort.bound.y) / z + u_comfort.bound.z * (1.0 + dot(s, s))) / (2.0 * lens.x);\n  let fade = smoothstep($1, $2, steady)"],
     [/ \/ speed\);/, " / max(speed, 0.001));"]
   ]);

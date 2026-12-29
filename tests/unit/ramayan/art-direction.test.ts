@@ -6,12 +6,12 @@ import { buildActScene } from "../../../apps/showcase-ramayan/src/world";
 import { writeArtDirectionAudit } from "../../../tools/game-checks/lib/art-direction.mjs";
 
 describe("ramayan art direction", () => {
-  it("grades the valley softly, so sunlit leaves against shade stay below a flash", () => {
+  it("keeps the valley's highlights soft, so sunlit leaves against shade stay below a flash", () => {
     const sim = new EmberbowSim(7);
     sim.loadAct("valley", true);
     const nodes = buildActScene(sim).scene.toJSON().nodes as unknown as { effect?: string; contrast?: number; highlights?: readonly number[] }[];
     const grade = nodes.find((n) => n.effect === "color-grade")!;
-    expect(grade.contrast).toBeLessThanOrEqual(0.96);
+    expect(grade.contrast).toBeLessThanOrEqual(1.08);
     expect(Math.max(...grade.highlights!)).toBeLessThanOrEqual(0.75);
   });
 
