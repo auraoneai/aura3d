@@ -77,6 +77,8 @@ import {
 import { BROADCAST_CRISP_LUT, LINEAR, LOOK, SKY_STOPS } from "./look";
 import type { Shown } from "./presentation";
 import { addRoadside } from "./roadside";
+import { BREAKS_NODE, SurgeBreaks, breaksNode } from "./breaks";
+import { detectSplashTier } from "../../../examples/shared/liquid-splash";
 import {
   addScenery,
   crystalWallSpec,
@@ -744,6 +746,8 @@ export function buildWorld(options: WorldOptions): World {
   addBatch("particles", particles, flatSpec([1, 1, 1], 1, true));
   const shards = new Batch(shardMesh(), CONFIG.SHARDS, LINEAR.shard, CORRIDOR_BOUNDS);
   addBatch("shards", shards, toonSpec([1, 1, 1], undefined, [0.05, 0.02, 0.1], true));
+  const breaksTier = detectSplashTier(false);
+  builder.add(breaksNode(breaksTier));
   // 6.4.2: dramatic 28-piece Voronoi boss-wall shattering debris slabs erupting outward on breach!
   const VORONOI_DEBRIS_COUNT = 28;
   const voronoiDebris = new Batch(shardMesh(), VORONOI_DEBRIS_COUNT, LINEAR.wall, CORRIDOR_BOUNDS);
@@ -960,6 +964,8 @@ export function buildWorld(options: WorldOptions): World {
       const powerupRunZ = new Float64Array(CONFIG.POWERUPS).fill(Number.NaN);
       const powerupKind = new Array<string>(CONFIG.POWERUPS).fill("");
       const segmentJ = new Array<number>(CONFIG.SEGMENTS).fill(Number.NaN);
+      let calm = false;
+      const breaks = new SurgeBreaks(breaksTier, () => app.nodes.get?.(BREAKS_NODE), () => calm);
       const hazardSawScratch = parkedTransforms(CONFIG.WALLS * 2);
       const bossGuardScratch = parkedTransforms(CONFIG.WALLS * 3);
       const goodCapScratch = parkedTransforms(CONFIG.GATES);
@@ -1384,6 +1390,9 @@ export function buildWorld(options: WorldOptions): World {
           smashPlasmaFb.setVisible(false);
         }
 
+        calm = view.reducedMotion === true;
+        breaks.update(o, dtStep, travelled);
+
         /* particles + shards: per-frame movers in the player frame */
         for (let i = 0; i < CONFIG.PARTICLES; i++) {
           const p = o.particles[i]!;
@@ -1486,6 +1495,7 @@ export function buildWorld(options: WorldOptions): World {
           for (let i = 0; i < CONFIG.GATES; i++) node(`op-label-${i}`).setVisible(false);
           for (let i = 0; i < CONFIG.WALLS; i++) node(`wall-label-${i}`).setVisible(false);
           update(options.sim, options.aspect);
+          breaks.pieces.warm(false);
           return;
         }
 
@@ -1496,6 +1506,7 @@ export function buildWorld(options: WorldOptions): World {
         preview.begin();
         preview.o.walls[0] = { active: true, z: 10, hp: 10 };
         update(preview, options.aspect);
+        breaks.pieces.warm(true);
         node("shield").setVisible(true).setPosition(0, 1, 0);
         node("sparks-burst").setVisible(true).setPosition(0, 1.35, -0.35);
         node("smash-flipbook-sparks").setVisible(true).setPosition(0, 1.65, -0.5);

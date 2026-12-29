@@ -76,10 +76,10 @@ export const LOOK: NumberSurgeLook = {
   fog: { color: "#0d0820", near: 75, far: 280, density: 0.0032 },
   fx: {
     pickGoodFlash: { color: PALETTE.gateGood, strength: 0.12 },
-    pickBadFlash: { color: PALETTE.gateBad, strength: 0.16 },
+    pickBadFlash: { color: PALETTE.gateBad, strength: 0.12 },
     smashFlash: { color: PALETTE.geyser, strength: 0.3 },
     wallFailFlash: { color: PALETTE.danger, strength: 0.34 },
-    powerupFlash: { color: PALETTE.powerup, strength: 0.14 },
+    powerupFlash: { color: PALETTE.powerup, strength: 0.12 },
     milestoneFlash: { color: PALETTE.geyser, strength: 0.2 },
     shakeOnFail: 0.5,
     shakeOnSmash: 0.3,
