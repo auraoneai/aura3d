@@ -114,7 +114,8 @@ export function inkedPlaster(base: Rgb, wall: Wall, y: number, s: number, along:
   return scale(stained, ao * footAo * wash);
 }
 
-const WINDOW_DARK: Rgb = [0.10, 0.085, 0.075];
+/** Dusty rather than black: rows of black windows on pale walls passed the camera 6 to 7 times a second (WCAG 2.3.1). */
+const WINDOW_DARK: Rgb = [0.3, 0.26, 0.23];
 const FRAME: Rgb = [0.97, 0.92, 0.82];
 
 function weather(base: Rgb, wall: Wall, y: number, along: number, face: number): Rgb {

@@ -47,6 +47,7 @@ import {
   idolPylonBatch
 } from "./art/idolModels";
 import { createRiderAnimator, riderDriver } from "./art/idolRider";
+import { beaconLevel, beaconMaterials, tintedColor } from "./beaconCalm";
 import { createColumnOcclusionFade, createOcclusionFade } from "./occlusionFade";
 import {
   buildCanalOasisPalmNodes,
@@ -611,6 +612,8 @@ const WATER_PIN: number | undefined = (() => {
   const v = typeof location !== "undefined" ? new URLSearchParams(location.search).get("watert") : null;
   return v !== null && Number.isFinite(Number(v)) ? Number(v) : undefined;
 })();
+/** Base colour of `DESERT_INST_MAT.tamariskFoliage`. */
+const FOLIAGE_COLOR = String(DESERT_INST_MAT.tamariskFoliage.color);
 /** Transparent tree copies available to the line-of-sight fade (occlusionFade.ts). */
 const TREE_FADE_SLOTS = 4;
 const NO_BEACON = typeof location !== "undefined" && new URLSearchParams(location.search).has("nobeacon");
@@ -855,7 +858,7 @@ export function buildWorld(chapter: number, buildOptions: BuildOptions = {}): Wo
       spec: pbr({ color: cssHex(((Math.round(Math.min(1, arch.plasterHues[i]![0] ** (1 / 2.2)) * 255) << 16) | (Math.round(Math.min(1, arch.plasterHues[i]![1] ** (1 / 2.2)) * 255) << 8) | Math.round(Math.min(1, arch.plasterHues[i]![2] ** (1 / 2.2)) * 255))), texture: assets.plasterColor, normal: assets.plasterNormal, roughnessMap: assets.plasterRough, normalScale: 0.8, roughness: 1 })
     })),
     { name: "roof-tiles", mesh: arch.roofs, cast: true, spec: pbr({ color: white, texture: assets.bricksColor, normal: assets.bricksNormal, roughnessMap: assets.bricksRough, roughness: 0.85 }) },
-    { name: "window-dark", mesh: arch.dark, cast: false, spec: pbr({ color: "#1a1612", roughness: 0.6 }) }
+    { name: "window-dark", mesh: arch.dark, cast: false, spec: pbr({ color: "#8a7460", roughness: 0.8 }) }
   ];
   for (const g of archMeshes) {
     if (!g.mesh.indices.length) continue;
@@ -935,8 +938,8 @@ export function buildWorld(chapter: number, buildOptions: BuildOptions = {}): Wo
     // line-of-sight fade slots: a tree crossing the camera->courier sightline moves out of the opaque pools into one of
     // these transparent copies and fades to 25% (occlusionFade.ts); parked far away otherwise
     for (let k = 0; k < TREE_FADE_SLOTS; k++) {
-      builder.add(geometry.custom(desertTamariskCanopySpec(), { name: `tree-fade-${k}`, position: [...FAR], castShadow: false, receiveShadow: false, material: { ...DESERT_INST_MAT.tamariskFoliage, opacity: 0.999 } }).runtime({ id: `tree-fade-${k}` }));
-      builder.add(geometry.custom(desertTamariskTrunkSpec(), { name: `tree-fade-trunk-${k}`, position: [...FAR], castShadow: false, receiveShadow: false, material: { ...DESERT_INST_MAT.tamariskTrunk, opacity: 0.999 } }).runtime({ id: `tree-fade-trunk-${k}` }));
+      builder.add(geometry.custom(desertTamariskCanopySpec(), { name: `tree-fade-${k}`, position: [...FAR], castShadow: false, receiveShadow: true, material: { ...DESERT_INST_MAT.tamariskFoliage, opacity: 0.999, depthWrite: true } }).runtime({ id: `tree-fade-${k}` }));
+      builder.add(geometry.custom(desertTamariskTrunkSpec(), { name: `tree-fade-trunk-${k}`, position: [...FAR], castShadow: false, receiveShadow: true, material: { ...DESERT_INST_MAT.tamariskTrunk, opacity: 0.999, depthWrite: true } }).runtime({ id: `tree-fade-trunk-${k}` }));
     }
   }
   // WP-28 stratified canyon yardang outcrops & wind-abraded desert scree boulders
@@ -1060,9 +1063,18 @@ export function buildWorld(chapter: number, buildOptions: BuildOptions = {}): Wo
   // GU47 DG-M4/H1: the inked look reserves jade for the signal (no #19e6ff cyan); `?look=original` keeps the library colours
   // GU47 phase 4 (inked): the marker matches the 24 m capture radius (48 m, not the original 66 m)
   const beaconDiameter = inked ? INKED_BEACON.diameter : 66;
-  builder.addMany(prefabs.objectiveMarker({ id: "beacon", diameter: beaconDiameter, hiddenPosition: [...FAR], ...(inked ? SIGNAL_JADE : {}) }));
+  const beaconGlow = {
+    beacon: { rim: beaconMaterials("rim", inked ? SIGNAL_JADE.rimColor : "#19e6ff"), halo: beaconMaterials("halo", inked ? SIGNAL_JADE.haloColor : "#7df3ff") },
+    gate: { rim: beaconMaterials("rim", GATE_SHUT.rimColor), halo: beaconMaterials("halo", GATE_SHUT.haloColor) }
+  } as const;
+  // Rim and halo start with the full-glow material of beaconCalm.ts, which the runtime swaps by camera distance.
+  const calmMarker = (nodes: ReturnType<typeof prefabs.objectiveMarker>) => nodes.map((n) => {
+    const name = "name" in n ? String(n.name) : "", part = name.endsWith("-rim") ? "rim" : name.endsWith("-halo") ? "halo" : null;
+    return part ? { ...n, material: beaconGlow[name.startsWith("gate") ? "gate" : "beacon"][part].at(-1)! } as typeof n : n;
+  });
+  builder.addMany(calmMarker(prefabs.objectiveMarker({ id: "beacon", diameter: beaconDiameter, hiddenPosition: [...FAR], ...(inked ? SIGNAL_JADE : {}) })));
   // The same marker in red, shown instead while a timed gate is shut.
-  builder.addMany(prefabs.objectiveMarker({ id: "gate", diameter: beaconDiameter, hiddenPosition: [...FAR], ...GATE_SHUT }));
+  builder.addMany(calmMarker(prefabs.objectiveMarker({ id: "gate", diameter: beaconDiameter, hiddenPosition: [...FAR], ...GATE_SHUT })));
   // Sculpted ancient brass-and-ceramic resonance vessel towed behind the sand-skiff (parked until the rider latches on).
   // Idol wow pass: the Idol vessel replaces the lathed shell; the amber `tow-glow` core stays procedural.
   builder.add(createIdolTowShellNode(FAR));
@@ -1335,6 +1347,11 @@ export function buildWorld(chapter: number, buildOptions: BuildOptions = {}): Wo
             const transforms = treeBase.map((t, i) => (hidden.has(i) ? { ...t, scale: 1e-4 } : t));
             node("trees").setInstances(transforms, treeColors);
             node("trees-trunks").setInstances(transforms);
+            // the copy takes the tree's own tint: untinted it was paler, and the swap was a flash
+            if (treeColors) for (let k = 0; k < TREE_FADE_SLOTS; k++) {
+              const i = treeFade.faded[k];
+              if (i !== undefined) node(`tree-fade-${k}`).setColor?.(tintedColor(FOLIAGE_COLOR, treeColors[i]!));
+            }
           }
           for (let k = 0; k < TREE_FADE_SLOTS; k++) {
             const i = treeFade.faded[k];
@@ -1391,6 +1408,7 @@ export function buildWorld(chapter: number, buildOptions: BuildOptions = {}): Wo
       let lastGoodPose: GuardPose | null = null;
       let lastPoint = -1, lastObjective = -1;
       let ringsKey = "";
+      let glowLevel = -1;
       let shakeLeft = 0, shakeStrength = 0;
       let towX: number = FAR[0], towY: number = FAR[1], towZ: number = FAR[2], towing = false;
       // GU47 inked look: runtime VFX (wake, ribbons, signal, impact, motes) and the C2 camera feel (eased FOV kick, roll)
@@ -1676,6 +1694,12 @@ export function buildWorld(chapter: number, buildOptions: BuildOptions = {}): Wo
           const shut = target !== null && o.kind === "timed" && !gateOpen(sim.time, o);
           const open = prefabs.objectiveMarkerPoses(shut ? null : target, time, { diameter: beaconDiameter, hiddenPosition: [...FAR] });
           const closed = prefabs.objectiveMarkerPoses(shut ? target : null, time, { diameter: beaconDiameter, hiddenPosition: [...FAR] });
+          const calmFrom = lastGoodPose?.position;
+          const glow = target && calmFrom ? beaconLevel(Math.hypot(target[0] - calmFrom[0], target[1] - calmFrom[1], target[2] - calmFrom[2])) : glowLevel;
+          if (glow !== glowLevel) {
+            glowLevel = glow;
+            for (const id of ["beacon", "gate"] as const) for (const part of ["rim", "halo"] as const) node(`${id}-${part}`).setMaterial(beaconGlow[id][part][glow]!);
+          }
           for (const part of ["ring", "rim", "halo", "beam"] as const) {
             for (const [id, poses] of [["beacon", open], ["gate", closed]] as const) {
               const h = node(`${id}-${part}`);
