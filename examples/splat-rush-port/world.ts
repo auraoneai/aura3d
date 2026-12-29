@@ -19,6 +19,7 @@ import { runnerPose } from "./runnerRig";
 import { loadIdolHumanoid, type HumanoidDriver } from "@aura3d/engine/animation";
 import { SPLAT_IDOL_ASSETS } from "../../apps/showcase-splat-rush-port/src/idol-assets";
 import { PaintTrail, paintTrailMesh } from "./paintTrail";
+import { PAINT_REST_SECONDS, paintBox, paintTier as throwTier, thrownPaint, type PaintBox } from "./paintComfort";
 import { createRoadPaint } from "../shared/road-fx";
 import { detectSplashTier } from "../shared/liquid-splash";
 import { SYMBOL_FOR_COLOR, symbolMesh, type SymbolKind } from "./symbols";
@@ -789,6 +790,9 @@ export interface WorldRuntime {
   /** C14: show every pooled program (pickups, halos, shield, guide, symbols) at a parked spot so `warmPrograms` compiles
    * them before play; `false` hides them again (the next `update` places what is live). */
   warm(on: boolean): void;
+  /** The box round the paint in the air on the last drawn frame, or null (paintComfort.ts keeps it sharp). A method, because
+   * the app's wrapper copies this object and would freeze a getter. */
+  thrown(): Readonly<PaintBox> | null;
 }
 
 const MAX_SEG = POOL.segments;
@@ -1078,7 +1082,8 @@ export function buildWorld(options: WorldOptions): World {
   addBatch("splats", splats, toon([1, 1, 1], { tone: true, gloss: look.toon?.gloss.fresh ?? 0, drySeconds: look.toon?.gloss.drySeconds ?? 0, reflect: false }));
 
   /* thick paint thrown at every matched gate */
-  const roadPaint = carnival ? createRoadPaint({ id: "gate-paint", tier: detectSplashTier(false), halfRoad: 4.1, floor: 0.05, seed: 0x5b1a, crownMaterial: material.custom(ribbonSpec()) }) : null;
+  const paintTier = throwTier(detectSplashTier(false));
+  const roadPaint = carnival ? createRoadPaint({ id: "gate-paint", tier: paintTier, halfRoad: 4.1, floor: 0.05, seed: 0x5b1a, crownMaterial: material.custom(ribbonSpec()) }) : null;
   for (const paint of roadPaint?.nodes ?? []) builder.add(paint);
 
   /* particles (world space, rewritten while any is alive), clouds (drift frame), streaks (rewritten per frame), shield */
@@ -1218,7 +1223,9 @@ export function buildWorld(options: WorldOptions): World {
       const splatScale: number[] = Array.from({ length: POOL.splatters }, () => -1);
       /* `get`, not `require`: the crown asks for nodes its tier leaves out */
       const paintNodes: Pick<AuraApp["nodes"], "get"> = { get: (id) => app.nodes.get?.(id) };
-      let paintClock = 0, paintDistance = 0;
+      let paintClock = 0, paintDistance = 0, paintThrown = -Infinity;
+      const thrownBox = paintBox();
+      let paintUp = false;
       const trail = carnival ? new PaintTrail() : null;
       let trailShown = true;
       const particleColor: string[] = Array.from({ length: POOL.particles }, () => "");
@@ -1414,7 +1421,8 @@ export function buildWorld(options: WorldOptions): World {
             /* reduced motion: the matched gate goes at once, without the squash */
             if (gateMatched(o, g)) {
               gateSquashAt[slot] = view.reducedMotion ? -Infinity : elapsed;
-              if (o.phase === "playing") {
+              if (o.phase === "playing" && (elapsed < paintThrown || elapsed - paintThrown >= PAINT_REST_SECONDS)) {
+                paintThrown = elapsed;
                 roadPaint?.hit({
                   x: p.x, y: p.y, road: p.z - (scroll - back), speed: o.speed,
                   rgb: PAINT_LINEAR[o.playerColorIndex] ?? PAINT_LINEAR[0]!
@@ -1518,6 +1526,9 @@ export function buildWorld(options: WorldOptions): World {
         if (roadPaint) {
           if (o.distance < paintDistance - 5 || o.phase === "splash") roadPaint.clear();
           roadPaint.frame(paintNodes, elapsed > paintClock ? elapsed - paintClock : 0, scroll - back);
+          /* reduced motion and the lowest tier lay the paint on the road ahead: it scrolls, so it smears like the road */
+          paintUp = !view.reducedMotion && paintTier !== "minimal"
+            && thrownPaint(roadPaint.blobs.matrices, roadPaint.blobs.live > 0 ? roadPaint.blobs.capacity : 0, roadPaint.crown.active ? roadPaint.crown.sheets : null, thrownBox);
           paintClock = elapsed; paintDistance = o.distance;
         }
 
@@ -1701,6 +1712,7 @@ export function buildWorld(options: WorldOptions): World {
       return {
         update,
         warm,
+        thrown: () => (paintUp ? thrownBox : null),
         get timeOfDayKey() { return todKey; },
         get nodeCount() { return handles.size; },
         get uploadedVertices() { return batches.reduce((sum, b) => sum + b.uploadedVertices, 0); }

@@ -21,7 +21,7 @@ import { createAuraApp, createAuraRouteHealthSnapshot, createFixedStepLoop, inst
 import { createGradingLut, createImpactRig, readAutoplayFlag, warmPrograms } from "@aura3d/engine/game";
 import { createLoadingProgress } from "../../../examples/shared/loading-progress";
 import { labAppOptions, labRenderWorker, readLabFlags } from "../../../examples/shared/lab-flags";
-import { MotionComfort } from "../../../examples/shared/motion-comfort";
+import { PaintComfort } from "../../../examples/splat-rush-port/paintComfort";
 import { Autopilot } from "../../../examples/splat-rush-port/autopilot";
 import { AutoplayLoop } from "../../../examples/splat-rush-port/autoplay";
 import { SplatSound, diffSounds, type FrameState } from "../../../examples/splat-rush-port/audio";
@@ -69,16 +69,7 @@ let motesFired = 0;
 let lastMoteStep = -1;
 /** Softens what sweeps across the screen (flash safety, WCAG 2.3.1). The road scrolls past a camera that keeps its place on
  * it, so the road's own speed is passed on as the camera's travel. */
-let comfort: MotionComfort | undefined;
-let comfortRoadZ = 0;
-const comfortTravel: [number, number, number] = [0, 0, 0];
-function updateComfort(roadZ: number, player: { readonly x: number; readonly y: number; readonly z: number; readonly scale: number }, dt: number): void {
-  if (!comfort) return;
-  if (dt > 1e-4) comfortTravel[2] = -Math.min(45, Math.max(0, (roadZ - comfortRoadZ) / dt));
-  comfortRoadZ = roadZ;
-  const r = 0.55 * player.scale;
-  comfort.update(dt, canvas.clientWidth / Math.max(1, canvas.clientHeight), { x: player.x, y: player.y + 0.3, z: player.z, halfWidth: r + 0.6, halfHeight: r + 0.7, halfDepth: r + 0.6 }, comfortTravel);
-}
+let comfort: PaintComfort | undefined;
 /** CR-V2 ball ribbon (E-F trail on the "ball" node), translated with road scroll so it streams cleanly behind the ball; none on reduced motion. */
 let ribbon: {
   key: string;
@@ -382,7 +373,7 @@ function render(live = false, frameSeconds = 0): void {
     });
     const roadZ = sim.scroll - (shown?.back ?? 0);
     updateRibbon(roadZ);
-    updateComfort(roadZ, shown?.player ?? sim.player, frameSeconds);
+    comfort?.update(frameSeconds, canvas.clientWidth / Math.max(1, canvas.clientHeight), roadZ, shown?.player ?? sim.player, runtime.thrown());
     stepPaintFrame(app, frameSeconds);
   } catch (error) {
     renderFailed = true;
@@ -542,7 +533,7 @@ async function boot(): Promise<void> {
   loading.set(0.5);
   if (look.vfx && app.effects) registerPaintPresets(app.effects);
   runtime = world.bind(app);
-  comfort = new MotionComfort(app);
+  comfort = new PaintComfort(app);
   /* C14: compile every program, the pooled pickups and overlays included, before the first frame is shown */
   runtime.update(sim, canvas.clientWidth / Math.max(1, canvas.clientHeight), { symbols: true });
   runtime.warm(true);
