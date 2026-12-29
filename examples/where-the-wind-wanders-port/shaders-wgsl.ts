@@ -19,6 +19,7 @@
  *     pattern (same density, same distances).
  */
 
+import { WHITE_WATER_WGSL } from "./whiteWater";
 import { CLOUD_SCALE, CLOUD_SPEED, GUST_MAX, GUST_MIN, GUST_SPEED, GUST_WANDER, GUST_WAVENUMBER, WIND_DIR } from "./wind";
 
 const MARKER = "/* @aura3d-bindings */";
@@ -869,6 +870,7 @@ fn stJacobianCaustic(p: vec2<f32>, t: f32, depthM: f32) -> f32 {
   let voro = mix(0.52, stVoronoiEdge(vec2<f32>(vUv.x * 6.0, vUv.y * 2.2 - t * 0.85), t), foamLod);
   let foam = smoothstep(0.70, 0.97, across) * (0.40 + 0.60 * voro);
   col = mix(col, vec3<f32>(0.92, 0.96, 0.92), foam * 0.78);
+${WHITE_WATER_WGSL}
   let alpha = (1.0 - smoothstep(0.88, 1.0, across)) * 0.94;
   return vec4<f32>(applyFog(col, vWorld, 1.0), alpha);
 }`);

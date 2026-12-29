@@ -16,6 +16,7 @@
  *   BLOB_*      the traveller's contact shadow
  */
 
+import { WHITE_WATER_GLSL } from "./whiteWater";
 import { CLOUD_GLSL, WIND_GLSL } from "./wind";
 
 const PLAYER_FADE = /* glsl */ `
@@ -795,6 +796,7 @@ void main() {
   float voro = mix(0.52, stVoronoiEdge(vec2(vUv.x * 6.0, vUv.y * 2.2 - t * 0.85), t), foamLod);
   float foam = smoothstep(0.70, 0.97, across) * (0.40 + 0.60 * voro);
   col = mix(col, vec3(0.92, 0.96, 0.92), foam * 0.78);
+${WHITE_WATER_GLSL}
   float alpha = (1.0 - smoothstep(0.88, 1.0, across)) * 0.94;
   outColor = vec4(applyFog(col, vWorld, 1.0), alpha);
 }`;

@@ -207,11 +207,12 @@ export const hazeSpec = (phase: number): CustomSpec => ({
   depthWrite: false,
   side: "double"
 });
-export const streamSpec = (): CustomSpec => ({
+export const streamSpec = (whiteWater = 1): CustomSpec => ({
   glsl: { vertex: HAZE_VERTEX, fragment: STREAM_FRAGMENT },
   wgsl: { vertex: HAZE_VERTEX_WGSL, fragment: STREAM_FRAGMENT_WGSL },
   uniforms: {
     ...daylightUniforms(),
+    whiteWater: { type: "f32", value: whiteWater },
     windTime: { type: "f32", value: 0 },
     skyHorizon: { type: "vec3", value: [...ORIGINAL.skyHorizon] },
     skyMid: { type: "vec3", value: [...ORIGINAL.skyMid] },
@@ -681,7 +682,7 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
       uv.push(0, s.run, 1, s.run);
       if (i > 0) { const b = (i - 1) * 2; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
     });
-    builder.add(geometry.custom(geometry.dynamic({ positions: f32(pos), normals: f32(pos.map((_, i) => (i % 3 === 1 ? 1 : 0))), uvs: f32(uv), indices: new Uint32Array(idx) }), { name: "stream", material: material.custom(streamSpec()) }).runtime({ id: lit("stream") }));
+    builder.add(geometry.custom(geometry.dynamic({ positions: f32(pos), normals: f32(pos.map((_, i) => (i % 3 === 1 ? 1 : 0))), uvs: f32(uv), indices: new Uint32Array(idx) }), { name: "stream", material: material.custom(streamSpec(original ? 0 : 1)) }).runtime({ id: lit("stream") }));
   }
 
   /* ---- white water at the stream's stones, splashes and footprints ---- */

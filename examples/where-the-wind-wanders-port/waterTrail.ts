@@ -10,6 +10,7 @@ import { geometry, type AuraApp, type AuraMaterialSpec, type AuraNodeBuilder, ty
 import { SPLASH_BUDGETS, WATER_STYLE, createSplashRuntime, detectSplashTier, type SplashBudget, type SplashRuntime, type SplashTier } from "../shared/liquid-splash";
 import { BRIDGE_SPOT, JETTY_LANTERN } from "./decor-layout";
 import { KIND, addBlob, lin, type Mesh } from "./meshkit";
+import { RIFFLES } from "./whiteWater";
 import { SEA_LEVEL, lehmer, streamInfo, streamRibbon, terrainHeight, type StreamSample, type TerrainMesh } from "./terrain";
 
 export const PRINTS_ID = "keeper-prints", WATER_ID = "stream-throw";
@@ -20,8 +21,6 @@ export const TRAIL_BUDGETS: Readonly<Record<SplashTier, { readonly splash: Splas
   minimal: { splash: SPLASH_BUDGETS.minimal, prints: 12 }
 };
 
-/** Riffles, in metres down the stream from the lake; the one at the mill is the widest in view. */
-const RIFFLES = [8.6, 13.2, 20, 26.6, 36, 43, 52, 61] as const;
 const STONES_PER_RIFFLE = 5;
 /** As fast as the drawn pattern of the stream moves. */
 const FLOW = 0.68;
