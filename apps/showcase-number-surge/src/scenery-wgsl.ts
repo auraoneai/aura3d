@@ -167,10 +167,11 @@ export const DECK_FRAGMENT_WGSL = wgslStage([WGSL_POW, FOG, WGSL_A3D_SHADOW, "#i
   let g = vec2<f32>(vLocal.x / 1.85, vLocal.z / 2.0);
   let w = fwidth(g) * 1.1;
   let a = abs(fract(g - vec2<f32>(0.5)) - vec2<f32>(0.5)) / max(w, vec2<f32>(1e-4));
-  let line = 1.0 - min(min(a.x, a.y), 1.0);
+  let seamNear = 0.9 * (1.0 - smoothstep(12.0, 34.0, length(vWorld - aura.u_cameraPosition)));
+  let line = 1.0 - min(min(a.x, mix(a.y, 1.0, seamNear)), 1.0);
   let pf = fract(g);
   let detail = 1.0 - smoothstep(0.12, 0.4, max(w.x, w.y));
-  let bevelMask = smoothstep(0.0, 0.08, pf.x) * (1.0 - smoothstep(0.92, 1.0, pf.x)) * smoothstep(0.0, 0.08, pf.y) * (1.0 - smoothstep(0.92, 1.0, pf.y));
+  let bevelMask = smoothstep(0.0, 0.08, pf.x) * (1.0 - smoothstep(0.92, 1.0, pf.x)) * mix(smoothstep(0.0, 0.08, pf.y) * (1.0 - smoothstep(0.92, 1.0, pf.y)), 1.0, seamNear);
   let tileH = 0.032 * detail * bevelMask;
   let bdx = dpdx(vWorld);
   let bdy = dpdy(vWorld);
@@ -212,6 +213,29 @@ export const STRIP_FRAGMENT_WGSL = wgslStage([], /* wgsl */ `
   let d = length(vWorld - aura.u_cameraPosition);
   let fade = exp(-d * aura.u_nsDensity);
   return vec4<f32>(mix(aura.u_nsHorizon * 0.6, aura.u_baseColor, fade), aura.u_alpha * mix(0.35, 1.0, fade));
+}`);
+
+export const DASH_VERTEX_WGSL = wgslStage([WGSL_CLIP], /* wgsl */ `
+struct DashVarying {
+  @builtin(position) position: vec4<f32>,
+  @location(0) vWorld: vec3<f32>,
+  @location(1) vUv: vec2<f32>,
+};
+@vertex fn vs_main(@location(0) a_position: vec3<f32>, @location(2) a_uv: vec2<f32>) -> DashVarying {
+  var out: DashVarying;
+  out.vUv = a_uv;
+  out.vWorld = (aura.u_modelMatrix * vec4<f32>(a_position, 1.0)).xyz;
+  out.position = a3dRasterPosition(aura.u_modelViewProjection * vec4<f32>(a_position, 1.0));
+  return out;
+}`);
+
+export const DASH_FRAGMENT_WGSL = wgslStage([], /* wgsl */ `
+@fragment fn fs_main(@location(0) vWorld: vec3<f32>, @location(1) vUv: vec2<f32>) -> @location(0) vec4<f32> {
+  let d = length(vWorld - aura.u_cameraPosition);
+  let fade = exp(-d * aura.u_nsDensity);
+  var dash = 1.0 - step(aura.u_nsDash * 0.5, abs(vUv.y - 0.5));
+  dash = mix(dash, aura.u_nsDash, 1.0 - smoothstep(14.0, 38.0, d));
+  return vec4<f32>(mix(aura.u_nsHorizon * 0.6, aura.u_baseColor, fade), aura.u_alpha * mix(0.35, 1.0, fade) * dash);
 }`);
 
 export const ROCK_FRAGMENT_WGSL = wgslStage([WGSL_POW, FOG, "#include <a3d_ssr>"], /* wgsl */ `

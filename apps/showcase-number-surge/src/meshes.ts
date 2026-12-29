@@ -140,8 +140,8 @@ export const roadEdgeMesh = (): MeshData =>
     groundQuad(DIMS.EDGE_WIDTH, DIMS.SEGMENT_LENGTH, DIMS.EDGE_X)
   ]);
 
-/** Centre dash: 0.14 × 0.9 m. */
-export const roadDashMesh = (): MeshData => groundQuad(DIMS.DASH_WIDTH, DIMS.DASH_LENGTH);
+/** Centre strip of one segment, 0.14 m wide; `dashSpec` lights DASH_LENGTH of it. */
+export const roadDashMesh = (): MeshData => groundQuad(DIMS.DASH_WIDTH, DIMS.SEGMENT_LENGTH);
 
 /** Gate operation panel: 2.9 × 3.0 × 0.12 m box, base at y 0. */
 export const gatePanelMesh = (): MeshData => boxMesh(DIMS.GATE_PANEL_W, DIMS.GATE_PANEL_H, DIMS.GATE_PANEL_D, 0, DIMS.GATE_PANEL_H / 2);

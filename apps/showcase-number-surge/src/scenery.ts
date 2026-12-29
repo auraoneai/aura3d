@@ -24,7 +24,7 @@ import {
   CRYSTAL_WALL_FRAGMENT_WGSL, DECK_FRAGMENT_WGSL, EDGE_GLOW_FRAGMENT_WGSL, EDGE_GLOW_VERTEX_WGSL, FROSTED_GATE_FRAGMENT_WGSL,
   GLYPH_FRAGMENT_WGSL, GRID_FRAGMENT_WGSL, HALO_FRAGMENT_WGSL, HEX_SHIELD_FRAGMENT_WGSL, MOTE_FRAGMENT_WGSL,
   MOTE_VERTEX_WGSL, MOUNTAIN_FRAGMENT_WGSL, ROCK_FRAGMENT_WGSL, SKY_FRAGMENT_WGSL, SPARKS_FLIPBOOK_FRAGMENT_WGSL,
-  STANCHION_FRAGMENT_WGSL, STRIP_FRAGMENT_WGSL, TOWER_FRAGMENT_WGSL, UV_VERTEX_WGSL,
+  STANCHION_FRAGMENT_WGSL, STRIP_FRAGMENT_WGSL, DASH_FRAGMENT_WGSL, DASH_VERTEX_WGSL, TOWER_FRAGMENT_WGSL, UV_VERTEX_WGSL,
   WORLD_VERTEX_WGSL, litVertexWgsl
 } from "./scenery-wgsl";
 
@@ -323,10 +323,12 @@ void main() {
   vec2 g = vec2(vLocal.x / 1.85, vLocal.z / 2.0);
   vec2 w = fwidth(g) * 1.1;
   vec2 a = abs(fract(g - 0.5) - 0.5) / max(w, vec2(1e-4));
-  float line = 1.0 - min(min(a.x, a.y), 1.0);
+  // The seams across the road pass the camera up to 14 times a second: close to it they fade out (WCAG 2.3.1).
+  float seamNear = 0.9 * (1.0 - smoothstep(12.0, 34.0, length(vWorld - cameraPosition)));
+  float line = 1.0 - min(min(a.x, mix(a.y, 1.0, seamNear)), 1.0);
   vec2 pf = fract(g);
   float detail = 1.0 - smoothstep(0.12, 0.4, max(w.x, w.y));
-  float bevelMask = smoothstep(0.0, 0.08, pf.x) * (1.0 - smoothstep(0.92, 1.0, pf.x)) * smoothstep(0.0, 0.08, pf.y) * (1.0 - smoothstep(0.92, 1.0, pf.y));
+  float bevelMask = smoothstep(0.0, 0.08, pf.x) * (1.0 - smoothstep(0.92, 1.0, pf.x)) * mix(smoothstep(0.0, 0.08, pf.y) * (1.0 - smoothstep(0.92, 1.0, pf.y)), 1.0, seamNear);
   float tileH = 0.032 * detail * bevelMask;
   vec3 bdx = dFdx(vWorld), bdy = dFdy(vWorld);
   vec3 br1 = cross(bdy, N), br2 = cross(N, bdx);
@@ -406,6 +408,41 @@ export const stripSpec = (base: Rgb, glow: number, alpha: number): CustomSpec =>
   depthWrite: false,
   side: "double"
 });
+
+const DASH_VERTEX = /* glsl */ `
+out vec3 vWorld;
+out vec2 vUv;
+void main() {
+  vUv = uv;
+  vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
+  gl_Position = modelViewProjectionMatrix * vec4(position, 1.0);
+}`;
+
+const DASH_FRAGMENT = /* glsl */ `
+in vec3 vWorld;
+in vec2 vUv;
+out vec4 outColor;
+void main() {
+  float d = length(vWorld - cameraPosition);
+  float fade = exp(-d * nsDensity);
+  float dash = 1.0 - step(nsDash * 0.5, abs(vUv.y - 0.5));
+  dash = mix(dash, nsDash, 1.0 - smoothstep(14.0, 38.0, d));
+  outColor = vec4(mix(nsHorizon * 0.6, baseColor, fade), alpha * mix(0.35, 1.0, fade) * dash);
+}`;
+
+/**
+ * Centre dashes on one unbroken strip: `share` of every segment is lit. 8 to 14 dashes a second pass the camera, a
+ * flashing hazard at full contrast (WCAG 2.3.1), so close to it they run together into a line of their average brightness.
+ */
+export const dashSpec = (base: Rgb, glow: number, alpha: number, share: number): CustomSpec => {
+  const strip = stripSpec(base, glow, alpha);
+  return {
+    ...strip,
+    glsl: { vertex: DASH_VERTEX, fragment: DASH_FRAGMENT },
+    wgsl: { vertex: DASH_VERTEX_WGSL, fragment: DASH_FRAGMENT_WGSL },
+    uniforms: { ...strip.uniforms, nsDash: { type: "f32", value: share } }
+  };
+};
 
 /* ------------------------------------------------------------ floating islands with glyphs */
 
@@ -990,6 +1027,7 @@ export const sceneryProgramSpecs = (): readonly { readonly name: string; readonl
   { name: "tower", spec: towerSpec(1, 1, SCENERY.facade) },
   { name: "deck", spec: deckSpec([0.02, 0.015, 0.07], [0.2, 0.9, 1]) },
   { name: "strip", spec: stripSpec([1, 0.1, 0.7], 1.6, 0.9) },
+  { name: "dash", spec: dashSpec([1, 0.1, 0.7], 1.6, 0.9, 0.45) },
   { name: "rock", spec: rockSpec([0.2, 0.9, 1]) },
   { name: "glyph", spec: glyphSpec([1, 1, 1], 0) },
   { name: "halo", spec: haloSpec([1, 1, 1], 0.5) },

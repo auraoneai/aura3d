@@ -86,6 +86,7 @@ import {
   sceneryProgramSpecs,
   sparksFlipbookSpec,
   stanchionSpec,
+  dashSpec,
   stripSpec,
   synthSkySpec
 } from "./scenery";
@@ -453,7 +454,7 @@ export function buildWorld(options: WorldOptions): World {
   const dashes = new Batch(roadDashMesh(), CONFIG.SEGMENTS, null, CORRIDOR_BOUNDS);
   addBatch("deck", deck, deckSpec(LINEAR.road, LINEAR.roadStripe, KEY_SUN_DIR), true);
   addBatch("edges", edges, stripSpec(LINEAR.roadEdge, 1.95, 0.95));
-  addBatch("dashes", dashes, stripSpec(LINEAR.roadStripe, 1.65, 0.85));
+  addBatch("dashes", dashes, dashSpec(LINEAR.roadStripe, 1.65, 0.85, DIMS.DASH_LENGTH / DIMS.SEGMENT_LENGTH));
 
   // Wet-lane glossy specular reflection strips down the dusk corridor so cyan/magenta gates reflect along both lanes.
   const wetStripMat = material.clearcoatPaint({
