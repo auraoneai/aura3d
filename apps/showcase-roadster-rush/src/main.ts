@@ -39,7 +39,7 @@ import {
 } from "./art/look";
 import { apexFlash, apexFlashAlpha, apexPostPlan, applyApexPostPlan, type ApexFlashKind } from "./art/post";
 import { APEX_LUT_INTENSITY, apexGradePatch } from "./art/lut";
-import { APEX_PLUMES, plumeSpec } from "./art/plume";
+import { APEX_PLUMES, plumeSpec, rearPlumeGain } from "./art/plume";
 import { CONTACT_SIZE, DECAL_CAPACITY, DECAL_KIND_CODE, DECAL_SIZE, DECAL_Y, contactScaleY, decalLayout, decalSpec } from "./render/decals";
 import { createNativeRoadster, findDrawCalls } from "./native";
 import { FIXED_DT, POWERUP_SECONDS } from "./native/constants";
@@ -1477,6 +1477,7 @@ async function bootRoadsterRushAura3D(): Promise<void> {
   let hitStopHeld = false;
   let lastMode = "";
   const comfort = new RoadComfort(auraApp);
+  let shownPlumeGain = Number.NaN;
   let chaseX = 0;
   let camDrop = 0;
   /** Vertical camera correction that keeps the chase camera out of gantry signs and vehicle bodies (render/cameraClearance.ts). */
@@ -1839,7 +1840,6 @@ async function bootRoadsterRushAura3D(): Promise<void> {
     const rx = (wx: number) => wx - camAnchorX;
     const ry = (wy: number) => wy - camAnchorY;
     const rz = (wz: number) => wz - pz;
-    comfort.frame(realDt, canvas.clientWidth > 0 && canvas.clientHeight > 0 ? canvas.clientWidth / canvas.clientHeight : 16 / 9, chaseX, Math.max(0, py * 0.85) - camDrop + camLift, pz, rx(px), ry(Math.max(0, py)) + 0.6);
     // Landing sparks and debris run on the run's own clock, so hit-stop and slow-mo hold them with the world
     const landingDt = clamp(simTime - landingClock, 0, 0.05), roadStep = landingZ - pz;
     if (Math.abs(roadStep) > 16) landingFx.clear();
@@ -2022,6 +2022,7 @@ async function bootRoadsterRushAura3D(): Promise<void> {
     const pRoot: Vec3 = [rx(px), ry(py), -1.15];
     const bodyMat = bodyMatrixFromYXZ(pitch, yaw, roll);
     const [rotX, rotY, rotZ] = eulerZYXFromMat3(bodyMat, yaw);
+    comfort.frame(realDt, canvas.clientWidth > 0 && canvas.clientHeight > 0 ? canvas.clientWidth / canvas.clientHeight : 16 / 9, chaseX, Math.max(0, py * 0.85) - camDrop + camLift, pz, pRoot, bodyMat, ry(0));
 
     // Wave 2 wheel-split Meshy Apex Hypercar: player-roadster-car inner frame already rotates -X nose to -Z and lifts tyres to y=0.
     playerHandles.car
@@ -2094,7 +2095,13 @@ async function bootRoadsterRushAura3D(): Promise<void> {
       0,
       1.45
     );
-    const flicker = REDUCED_MOTION ? 1 : 0.92 + Math.sin(simTime * 15) * 0.08;
+    const flicker = REDUCED_MOTION ? 1 : 0.97 + Math.sin(simTime * 15) * 0.03;
+    const plumeGain = rearPlumeGain(rearPlumeLevel);
+    if (plumeGain !== shownPlumeGain) {
+      shownPlumeGain = plumeGain;
+      playerHandles.rearPlumeL.setUniform?.("plumeGain", plumeGain as never);
+      playerHandles.rearPlumeR.setUniform?.("plumeGain", plumeGain as never);
+    }
     const [rearRotX, rearRotY, rearRotZ] = eulerZYXFromMat3(mulMat3(bodyMat, HERO_PLUME_LOCAL_MATS.rear), yaw);
     if (rearPlumeLevel > 0.04) {
       const rpL = rotateOffsetByMat3(pRoot, bodyMat, [-0.42, 0.46, 2.45 + rearPlumeLevel * 0.35]);

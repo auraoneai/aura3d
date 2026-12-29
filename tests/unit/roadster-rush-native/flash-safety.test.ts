@@ -9,11 +9,12 @@ import { globalShaderSource } from "../../../packages/rendering/src/index";
 import { injectPortableBindings } from "../../../packages/rendering/src/WebGPUDevice";
 import { groundSpec } from "../../../apps/showcase-roadster-rush/src/art/ground";
 import { hexToUnit } from "../../../apps/showcase-roadster-rush/src/art/look";
-import { APEX_PLUME_SCROLL } from "../../../apps/showcase-roadster-rush/src/art/plume";
+import { APEX_PLUMES, APEX_PLUME_SCROLL, rearPlumeGain } from "../../../apps/showcase-roadster-rush/src/art/plume";
 import { idolTrafficPaint, IDOL_TRAFFIC } from "../../../apps/showcase-roadster-rush/src/render/idolFleet";
 import { SPARK_GLOW } from "../../../apps/showcase-roadster-rush/src/render/landingFx";
-import { RoadComfort } from "../../../apps/showcase-roadster-rush/src/render/roadComfort";
-import { SHORT_SMEAR, contrastKept, screenSpeed } from "../../../examples/shared/motion-comfort";
+import { bodyMatrixFromYXZ, rotateOffsetByMat3 } from "../../../apps/showcase-roadster-rush/src/native/presentation";
+import { CAR_BOX, FLAME_BOX, RoadComfort, TRAFFIC_COMFORT } from "../../../apps/showcase-roadster-rush/src/render/roadComfort";
+import { contrastKept, screenSpeed } from "../../../examples/shared/motion-comfort";
 import { rushFor, towerGlassSpec } from "../../../apps/showcase-roadster-rush/src/render/towers";
 import { APEX_PLAYER_WAKE, HERO_WAKE, PLAYER_WAKE_COLOR, TAIL_RIBBON_COLOR, WakeTrail, heroWakeIntensity, packEnds, wakeIntensity, wakeSpec, type WakeSegment } from "../../../apps/showcase-roadster-rush/src/render/wakes";
 
@@ -90,31 +91,72 @@ describe("Apex Overdrive flash safety (WCAG 2.3.1)", () => {
     expect((0.2126 * r + 0.7152 * g + 0.0722 * b) * SPARK_GLOW.emissiveIntensity).toBeLessThan(0.3);
   });
 
-  it("smears what rushes past, keeps the car and the far road sharp, stops with the run and ignores a restart", () => {
-    const releases: (() => void)[] = [];
-    let released = 0;
-    const comfort = new RoadComfort({
-      camera: { presented: () => ({ position: [0, 3.6, 5.2], target: [0, 0.6, -6], fov: 55 }) },
-      post: { addPostPass: () => { const release = () => { released++; }; releases.push(release); return release; }, setPassUniform: () => undefined }
-    });
-    const kept = (u: number, v: number, depth: number) => contrastKept(screenSpeed(comfort.uniforms, u, v, depth), SHORT_SMEAR);
+  const LOOK = { position: [0, 3.6, 5.2], target: [0, 0.6, -6], fov: 55 } as const, ASPECT = 16 / 9;
+  function road() {
+    let released = 0, added = 0;
+    const comfort = new RoadComfort({ camera: { presented: () => LOOK }, post: { addPostPass: () => { added++; return () => { released++; }; }, setPassUniform: () => undefined } });
     let z = 0;
-    const drive = (seconds: number, speed: number) => { for (let t = 0; t < seconds; t += 1 / 60) comfort.frame(1 / 60, 16 / 9, 0, 0, (z -= speed / 60), 0, 0.6); };
+    const flat = bodyMatrixFromYXZ(0, 0, 0);
+    return {
+      comfort, counts: () => [added, released], jump: () => { comfort.frame(1 / 60, ASPECT, 0, 0, (z += 4000), [0, 0, -1.15], flat, 0); },
+      drive: (seconds: number, speed: number, root: readonly [number, number, number] = [0, 0, -1.15], body = flat, roadY = 0) => { for (let s = 0; s < seconds; s += 1 / 60) comfort.frame(1 / 60, ASPECT, 0, 0, (z -= speed / 60), root, body, roadY); }
+    };
+  }
+  /** A drawn point as the pass sees it: uv from the bottom left, and depth. */
+  function project([x, y, z]: readonly [number, number, number]): [number, number, number] {
+    const h = Math.hypot(3, 11.2), dy = y - 3.6, dz = z - 5.2, depth = (-3 * dy - 11.2 * dz) / h, ly = Math.tan((27.5 * Math.PI) / 180);
+    return [0.5 + x / depth / (ly * ASPECT) / 2, 0.5 + (11.2 * dy - 3 * dz) / h / depth / ly / 2, depth];
+  }
+
+  it("evens out what rushes past, leaves the far road alone, stops with the run and ignores a restart", () => {
+    const { comfort, counts, jump, drive } = road();
+    const kept = (u: number, v: number, depth: number) => contrastKept(screenSpeed(comfort.uniforms, u, v, depth), TRAFFIC_COMFORT);
     drive(0.5, 0);
     expect(kept(0.9, 0.2, 5)).toBe(1);
     drive(1, 50);
     expect(kept(0.9, 0.2, 5)).toBeCloseTo(0.3, 2);
     expect(kept(0.52, 0.6, 60)).toBe(1);
-    const { subject, subjectReach } = comfort.uniforms;
-    expect(subject[0]).toBeCloseTo(0.5, 2);
-    expect(subject[2]).toBeGreaterThan(0.1);
-    expect(subjectReach[0]).toBeGreaterThan(5);
     drive(1.5, 0);
     expect(kept(0.9, 0.2, 5)).toBeGreaterThan(0.99);
-    comfort.frame(1 / 60, 16 / 9, 0, 0, (z += 4000), 0, 0.6);
+    jump();
     expect(Math.abs(comfort.uniforms.move[2])).toBeLessThan(0.1);
     comfort.dispose();
-    expect(released).toBe(releases.length);
+    expect(counts()).toEqual([4, 4]);
+  });
+
+  it("keeps the whole car and its flames sharp in every pose: cruising, dropped camera, lane change, hop, flight", () => {
+    const { comfort, drive } = road();
+    const poses = [[0, 0, 0, 0, 0, 0], [0.4, 0.9, 0, 0, 0, 0], [-1.2, 0.5, 0.03, 0.12, 0.1, 0.5], [1.4, 0.9, -0.05, -0.15, -0.1, 0.9], [0.3, 1.6, 0.12, 0, 0, 0.6], [0, 2.4, 0.1, 0.05, 0.3, -6]] as const;
+    for (const [x, y, pitch, yaw, roll, roadY] of poses) {
+      const root = [x, y, -1.15] as const, body = bodyMatrixFromYXZ(pitch, yaw, roll);
+      drive(0.05, 45, root, body, roadY);
+      const { subject, subjectReach, second, secondReach } = comfort.uniforms;
+      for (const [box, area, reach] of [[CAR_BOX, subject, subjectReach], [FLAME_BOX, second!, secondReach!]] as const)
+        for (const cx of [-box.x, box.x]) for (const cy of box.y) for (const cz of box.z) {
+          const [u, v, depth] = project(rotateOffsetByMat3(root, body, [cx, cy, cz]));
+          expect(Math.hypot((u - area[0]) / area[2], (v - area[1]) / area[3]), `${x},${y} outline`).toBeLessThanOrEqual(0.75);
+          expect(Math.abs(depth - reach[0]) / reach[1], `${x},${y} depth`).toBeLessThanOrEqual(0.7);
+        }
+    }
+  });
+
+  it("keeps the truck beside the player readable: its edges smear under 1.6% of the picture at any speed, about one frame at 100 km/h", () => {
+    const { comfort, drive } = road();
+    for (const speed of [28, 45, 80]) {
+      drive(1, speed);
+      for (const point of [[2.4, 0.5, -4], [2.4, 3.4, -4], [4.8, 3.4, -1], [2.4, 1, 0]] as const) {
+        const rate = screenSpeed(comfort.uniforms, ...project(point)), { seconds, longest } = TRAFFIC_COMFORT.smear;
+        expect(Math.min(seconds, longest / rate) * rate).toBeLessThanOrEqual(0.016 + 1e-9);
+      }
+    }
+    expect(TRAFFIC_COMFORT.smear.seconds).toBeLessThan(1 / 60);
+  });
+
+  it("burns the rear flames at full gain while cruising and at a steady, dimmer gain in a boost", () => {
+    expect(rearPlumeGain(0.28)).toBe(APEX_PLUMES.rear.intensity);
+    expect(rearPlumeGain(1)).toBeCloseTo(1.25, 6);
+    expect(rearPlumeGain(1.35)).toBe(rearPlumeGain(1));
+    expect(rearPlumeGain(1)).toBeGreaterThan(APEX_PLUMES.rear.intensity * 0.6);
   });
 
   it("plumes breathe and scroll under three times a second", () => {

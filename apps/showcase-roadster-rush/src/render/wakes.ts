@@ -299,7 +299,7 @@ export function wakeSpec(color: string, taper: number, fade: readonly [number, n
  * lane change and camera shake swung large parts of the lower screen between white and black. They glow softly instead and
  * are gone by the time they pass under the camera. `near`: distance (m) where they are gone, and where they are full.
  */
-export const HERO_WAKE = { gain: 0.14, core: 0.026, near: [2.3, 4.8] } as const;
+export const HERO_WAKE = { gain: 0.18, core: 0.034, near: [2.3, 4.8] } as const;
 export const heroWakeIntensity = (tailGain: number): number => Math.round(wakeIntensity(1 + (Math.max(0.5, tailGain) - 1) * 0.4) * HERO_WAKE.gain * 1000) / 1000;
 /** The tail-light ribbons: a warm red below the saturated-red flash limit (red under 80% of the light). */
 export const TAIL_RIBBON_COLOR = "#ff7a56";

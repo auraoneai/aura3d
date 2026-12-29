@@ -200,6 +200,16 @@ export function plumeSpec(options: ApexPlumeOptions, reducedMotion: boolean, ins
   };
 }
 
+/**
+ * Gain of the rear flames at a plume level (0.28 cruising, 1 boosting, 1.35 Rocket Send). The boost flames are several times
+ * larger and swing over dark road in every lane change, so they burn dimmer per pixel than the small cruising ones and never
+ * take turns between bright and black over a large area (WCAG 2.3.1).
+ */
+export function rearPlumeGain(level: number): number {
+  const t = Math.min(1, Math.max(0, (level - 0.35) / 0.65));
+  return Math.round((APEX_PLUMES.rear.intensity - 0.65 * t) * 20) / 20;
+}
+
 /** The game's plume set: cyan thrusters (identity cyan is the player's and the sky lane's), tangerine Rocket Send. */
 export const APEX_PLUMES = {
   rear: { color: "#4df0ff", intensity: 1.9 },
