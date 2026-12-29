@@ -14,7 +14,9 @@ import { createAutoplayHarness, createGame, readAutoplayFlag, sfxUrl } from "@au
 /** ElevenLabs sample pack for this route; `{format}` is resolved by the sound engine's format probe. */
 const packUrl = (id: string): string => `/packs/patrol-wing/${id}.{format}`;
 import { assets } from "./aura-assets.route";
-import { RING_GATES, terrainSurface, type RingGate } from "./gameplay/course-data";
+import { PAD_CENTER, RING_GATES, terrainSurface, worldHeight, type RingGate } from "./gameplay/course-data";
+import { SeaImpacts } from "./seaImpacts";
+import { detectSplashTier } from "../../../examples/shared/liquid-splash";
 import { FLIGHT_DT, type FlightInput } from "./gameplay/flight";
 import { GhostPlayer, GhostRecorder } from "./gameplay/ghost";
 import { gradeRank, PATROL_COUNT, type GradeBreakdown, type PatrolGrade } from "./gameplay/patrol";
@@ -121,6 +123,8 @@ const reducedMotion = new URL(location.href).searchParams.has("reducedMotion") |
 // Propeller and the landed roll-out/idle/camera swing (landed-motion.ts): keeps
 // drawing motion through the graded hold and landed results, where the sim stops.
 const landed = createLandedMotion(reducedMotion);
+/** Splashes, spray, smoke and floating wreckage where shot-down drones and spent rounds come down. */
+const impacts = new SeaImpacts(detectSplashTier(reducedMotion), worldHeight);
 const ghostRecorder = new GhostRecorder();
 let ghostPlayer: GhostPlayer | null = null;
 let bestRun: { readonly grade: PatrolGrade; readonly script: readonly number[] } | null = null;
@@ -150,7 +154,7 @@ const patrolGame = createGame({
   id: "showcase-patrol-wing",
   target: "#app",
   diagnostics: { overlay: false, performancePanel: false },
-  scene: () => buildPatrolScene(),
+  scene: () => buildPatrolScene().addMany(impacts.nodes()),
   input: {
     actions: {
       // Arcade mapping: W/Up climbs, S/Down dives, A/D or Left/Right bank,
@@ -354,10 +358,13 @@ function presentSortieEvents(events: readonly SortieEvent[]): void {
         objective = `Drones inbound — wave ${event.wave + 1}. Space to fire.`;
         pushEvent("wave", `wave:${event.wave + 1}`);
         break;
-      case "fired":
+      case "fired": {
+        const round = sortie.rounds.rounds[sortie.rounds.rounds.length - 1];
+        if (round) impacts.round(round.position, round.velocity);
         patrolGame.fx.burst("spark", [event.muzzle[0], event.muzzle[1], event.muzzle[2]], { count: 6, color: "#ffd166" });
         cueDirectionEvent("gunfire");
         break;
+      }
       case "cannon-hit":
         if (event.at) {
           patrolGame.fx.burst("spark", [event.at[0], event.at[1], event.at[2]], { count: 8, color: "#ffb14d" });
@@ -365,7 +372,9 @@ function presentSortieEvents(events: readonly SortieEvent[]): void {
         }
         pushEvent("cannon-hit", `cannon-hit:${event.targetId}`);
         break;
-      case "drone-down":
+      case "drone-down": {
+        const next = RING_GATES[sortie.rings.nextRing]?.position ?? PAD_CENTER;
+        impacts.wreck(event.at, [next[0] - event.at[0], 0, next[2] - event.at[2]], sortie.flight.speed);
         cueDirectionEvent("drone-destroyed");
         patrolGame.juice.fire("drone-down");
         patrolGame.fx.burst("debris", [event.at[0], event.at[1], event.at[2]], { count: 18, speed: 5, color: "#ff6b4a" });
@@ -374,6 +383,7 @@ function presentSortieEvents(events: readonly SortieEvent[]): void {
         pushEvent("drone-down", `drone-down:${event.id}`, "success");
         if (sortie.swarm.liveCount === 0 && sortie.rings.complete) objective = "Sky clear. Land on the pad to grade the patrol.";
         break;
+      }
       case "pad-bounce":
         objective = "Hard bounce off the pad — slow down, wings level, try again.";
         pushEvent("pad-bounce", "pad-bounce", "warning");
@@ -401,6 +411,7 @@ function presentSortieEvents(events: readonly SortieEvent[]): void {
         void patrolGame.sound?.cue("patrol-failed");
         patrolGame.juice.fire("crashed");
         patrolGame.fx.burst("spark", [p[0], p[1], p[2]], { count: 16, color: "#ff5d4d" });
+        impacts.hit(p[0], p[2], 12);
         triggerPatrolShockwave(p, handle);
         break;
     }
@@ -424,6 +435,7 @@ function resetToPad(nextPatrol: number, snapCamera = true): void {
   gradeTimer = 0;
   objective = `Patrol ${sortie.patrol} of ${PATROL_COUNT}. ${takeoffObjective()}`;
   ghostRecorder.end();
+  impacts.clear();
   ghostPlayer = null;
   rigState.position = [SPAWN.position[0], SPAWN.position[1], SPAWN.position[2]];
   rigState.forward = [-1, 0, 0];
@@ -564,6 +576,7 @@ app.onFrame(({ dt }) => {
   }
   stepPatrolSeabirdFlock(reducedMotion ? frameDt * 0.25 : frameDt, handle);
   stepPatrolShockwaves(frameDt, handle);
+  impacts.frame(app.nodes, frameDt, !qaReady, rig.eye);
   advanceLanded(Math.min(dt, 0.1));
   if (advanceAutoplayTerminal(dt)) {
     syncVisuals();
@@ -924,6 +937,7 @@ app.onRenderTermination?.(({ state }) => {
   veil?.remove();
   safetyNet.dispose();
   a11yHud.dispose();
+  impacts.dispose();
   handles.clear();
   hooks.uninstall();
   if (window.__gameEvidence === latestSnapshot) delete window.__gameEvidence;

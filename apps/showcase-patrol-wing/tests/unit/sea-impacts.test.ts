@@ -1,0 +1,107 @@
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { PatrolSortie } from "../../src/gameplay/sortie";
+import { FLIGHT_DT } from "../../src/gameplay/flight";
+import { PAD_CENTER, RING_GATES, worldHeight } from "../../src/gameplay/course-data";
+import { patrolPoseFor, pointInRigFrame } from "../../src/scene";
+import { IMPACT_BUDGETS, IMPACT_NODES, LENS_HIDE, SeaImpacts, WRECK_SECONDS } from "../../src/seaImpacts";
+
+const SEA = (): number => -20, LAND = (): number => 5;
+function fakeNodes() {
+  const nodes = new Map<string, Record<string, unknown>>();
+  const make = (id: string) => {
+    let node = nodes.get(id);
+    if (!node) nodes.set(id, node = { setVisible: vi.fn(), setInstanceMatrices: vi.fn(), updateAttribute: vi.fn(), setPosition: vi.fn(), renderOrder: 0 });
+    return node;
+  };
+  return { nodes, lookup: { get: make as never } };
+}
+const run = (fx: SeaImpacts, lookup: { get: never }, seconds: number) => { for (let i = 0; i < seconds * 60; i += 1) fx.frame(lookup, 1 / 60); };
+
+describe("patrol wing sea impacts", () => {
+  it("keeps every tier within its budget, with nothing thrown on minimal", () => {
+    for (const tier of ["full", "small", "minimal"] as const) {
+      const fx = new SeaImpacts(tier, SEA), { lookup } = fakeNodes(), budget = IMPACT_BUDGETS[tier];
+      for (let i = 0; i < 14; i += 1) { fx.wreck([0, 20, 0], [1, 0, 0], 28); run(fx, lookup, 0.3); }
+      expect(fx.livePieces, tier).toBe(budget.pieces);
+      expect(fx.spray.count).toBeLessThanOrEqual(budget.spray);
+      expect(fx.smoke.count).toBeLessThanOrEqual(budget.smoke);
+      expect(fx.nodes().length).toBeLessThanOrEqual(6);
+    }
+    expect([IMPACT_BUDGETS.minimal.spray, IMPACT_BUDGETS.minimal.smoke, IMPACT_BUDGETS.minimal.drops]).toEqual([0, 0, 0]);
+  });
+
+  it("a wreck splashes and floats at sea, settles on land, then is gone and costs nothing", () => {
+    for (const [ground, height] of [[SEA, 0.35], [LAND, 5]] as const) {
+      const fx = new SeaImpacts("full", ground), { nodes, lookup } = fakeNodes();
+      fx.wreck([0, 20, 0], [1, 0, 0], 28);
+      run(fx, lookup, 6);
+      expect(fx.splashes).toBeGreaterThanOrEqual(3);
+      expect(fx.splash.field.liveFoam > 0).toBe(ground === SEA);
+      for (let i = 0; i < 7; i += 1) expect(Math.abs(fx.matrices[i * 16 + 13]! - height)).toBeLessThan(0.5);
+      run(fx, lookup, WRECK_SECONDS + 6);
+      expect(fx.active).toBe(false);
+      const wreck = nodes.get(IMPACT_NODES.wreck)!, uploads = (wreck.setInstanceMatrices as ReturnType<typeof vi.fn>).mock.calls.length;
+      expect(wreck.setVisible).toHaveBeenLastCalledWith(false);
+      run(fx, lookup, 1);
+      expect(wreck.setInstanceMatrices).toHaveBeenCalledTimes(uploads);
+    }
+  });
+
+  it("shrinks a piece away before it can fill the camera", () => {
+    const fx = new SeaImpacts("full", SEA), { lookup } = fakeNodes();
+    fx.wreck([0, 20, 0], [1, 0, 0], 0);
+    fx.frame(lookup, 1 / 60, false, [0.5, 20, 0]);
+    const m = fx.matrices, width = Math.hypot(m[0]!, m[1]!, m[2]!);
+    expect(Math.hypot(m[12]! - 0.5, m[13]! - 20, m[14]!)).toBeLessThan(LENS_HIDE);
+    expect(width).toBeLessThan(0.01);
+  });
+
+  it("empties for a new patrol and stays empty after disposal", () => {
+    const fx = new SeaImpacts("full", SEA), { lookup } = fakeNodes();
+    fx.wreck([0, 20, 0], [1, 0, 0], 28);
+    fx.round([0, 20, 0], [140, 0, 0]);
+    run(fx, lookup, 2.5);
+    fx.clear();
+    expect(fx.active).toBe(false);
+    fx.dispose();
+    fx.wreck([0, 20, 0], [1, 0, 0], 28);
+    fx.hit(0, 0, 12);
+    expect(fx.active).toBe(false);
+  });
+
+  describe("on a real autoplay patrol", () => {
+    const seen: number[] = [];
+    let atSea = 0, flown = "", plain = "";
+    beforeAll(async () => {
+      const none = {} as never;
+      for (const watch of [true, false]) {
+        const sortie = await PatrolSortie.createAsync(1), fx = new SeaImpacts("full", worldHeight), marks: { x: number; z: number; frames: number }[] = [];
+        if (watch) {
+          const hit = fx.hit.bind(fx);
+          fx.hit = (x, z, height) => { hit(x, z, height); if (height > 6) { marks.push({ x, z, frames: 0 }); if (worldHeight(x, z) < 0) atSea += 1; } };
+        }
+        for (let i = 0; i < 7200 && sortie.active; i += 1) {
+          for (const event of sortie.step(none, false, true).events) {
+            if (!watch || event.type !== "drone-down") continue;
+            const gate = RING_GATES[sortie.rings.nextRing]?.position ?? PAD_CENTER;
+            fx.wreck(event.at, [gate[0] - event.at[0], 0, gate[2] - event.at[2]], sortie.flight.speed);
+          }
+          if (!watch) continue;
+          fx.step(FLIGHT_DT);
+          const pose = patrolPoseFor({ position: sortie.flight.position, forward: sortie.flight.forward, up: sortie.flight.up });
+          for (const mark of marks) if (pointInRigFrame(pose, [mark.x, Math.max(0, worldHeight(mark.x, mark.z)) + 5, mark.z])) mark.frames += 1;
+        }
+        seen.push(...marks.map((mark) => mark.frames));
+        if (watch) flown = sortie.flight.trajectoryHash(); else plain = sortie.flight.trajectoryHash();
+      }
+    }, 60_000);
+
+    it("every wreck comes down in front of the chase camera, most of them at sea", () => {
+      expect(seen).toHaveLength(9);
+      for (const frames of seen) expect(frames).toBeGreaterThan(45);
+      expect(atSea).toBeGreaterThanOrEqual(5);
+    });
+
+    it("leaves the flight untouched", () => { expect(flown).toBe(plain); });
+  });
+});

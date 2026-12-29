@@ -30,7 +30,7 @@
       {
         "type": "directional",
         "shadow": false,
-        "intensity": 1.1
+        "intensity": 0.22
       },
       {
         "type": "directional",
@@ -455,6 +455,39 @@
       },
       {
         "node": "sea-stack-6",
+        "practical": false
+      },
+      {
+        "node": "distant coastal waterspout funnel",
+        "practical": false
+      },
+      {
+        "name": "coastal seabird plumage",
+        "node": "soaring coastal seabirds",
+        "practical": false
+      },
+      {
+        "node": "patrol-shockwave-0",
+        "practical": false
+      },
+      {
+        "node": "patrol-shockwave-1",
+        "practical": false
+      },
+      {
+        "node": "maritime-pine-a-bark",
+        "practical": false
+      },
+      {
+        "node": "maritime-pine-a-leaves",
+        "practical": false
+      },
+      {
+        "node": "maritime-pine-b-bark",
+        "practical": false
+      },
+      {
+        "node": "maritime-pine-b-leaves",
         "practical": false
       },
       {
@@ -1378,6 +1411,27 @@
         "node": "orb-7",
         "emissiveIntensity": 1.8,
         "practical": true
+      },
+      {
+        "name": "alpine snow-capped ridge crag",
+        "node": "patrol-alpine-ridge-meshlets:proxy",
+        "practical": false
+      },
+      {
+        "node": "apron-wing-trestle-l",
+        "practical": false
+      },
+      {
+        "node": "apron-wing-trestle-r",
+        "practical": false
+      },
+      {
+        "node": "apron-weathered-wing-panel",
+        "practical": false
+      },
+      {
+        "node": "apron-weathered-fuselage-cowling",
+        "practical": false
       }
     ],
     "drawCalls": 0
