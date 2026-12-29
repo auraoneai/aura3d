@@ -44,6 +44,7 @@ import { toArrays } from "./mesh";
 import { snapChase, stepChase, type ChaseState } from "./chase";
 import { beamGeometry, beamSpec } from "./headlights";
 import { createAutopilot } from "./autopilot";
+import { installSpeedStreaks, type SpeedStreaks } from "./speedStreaks";
 import { courierSightTargets, createOccluderFader, takeFadeLayers, type OccluderFader } from "./occluderFade";
 import { CONFIG, NO_KEYS, createCar, stateVector, stepCar, teleport, type Footprint, type Keys, type Solid } from "./sim";
 import {
@@ -362,6 +363,10 @@ const IDOL_COURIER_WHEELS = idolCourierWheelPoses();
 /** The occluder fade (occluderFade.ts) and the eye the camera was last posed at this frame. */
 let occluderFader: OccluderFader | null = null;
 let posedEye: [number, number, number] = [0, 0, 0];
+/** Where the camera was last aimed and its lens, for the speed streaks (speedStreaks.ts: they keep fast streets from flashing). */
+let posedLook: [number, number, number] = [0, 0, 1];
+let posedFov = 62;
+let speedStreaks: SpeedStreaks | null = null;
 let wheelSpin = 0;
 
 function simulateStep(input: Keys): void {
@@ -638,6 +643,8 @@ function placeNodes(dt: number, shown: Presented): void {
   const up: [number, number, number] = [Math.sin(totalBank) * hc, Math.cos(totalBank), -Math.sin(totalBank) * hs];
   if (look.shift) placeBoard(finalEye);
   posedEye = finalEye;
+  posedLook = [...camState.look];
+  posedFov = camState.fov + impact.fovDeltaDeg;
   app!.camera!.setPose({ position: finalEye, target: [...camState.look], up, fov: camState.fov + impact.fovDeltaDeg }, { cut: false });
 }
 
@@ -650,6 +657,8 @@ function placeCinema(dt: number, shown: Presented): void {
   let pose = game.phase === "intro" ? introPose(cinemaTime, carPose, chase) : orbitPose(cinemaTime, carPose, reduced, cameraBlocked);
   if (cameraBlocked(...pose.position)) pose = chase;
   posedEye = [...pose.position];
+  posedLook = [...pose.target];
+  posedFov = pose.fov;
   app!.camera!.setPose({ position: pose.position, target: pose.target, fov: pose.fov }, { cut: false });
   if (game.phase === "results") placeFlare(pose.position, carPose);
   if (game.phase === "intro" && cinemaTime >= INTRO.seconds) endIntro();
@@ -667,6 +676,8 @@ function placeSideShot(dt: number, shown: Presented): void {
   const pose = sideShotPose(sideShotTime, { x: shown.car.x, z: shown.car.z, heading: shown.car.heading }, cameraBlocked, aspect);
   if (pose) {
     posedEye = [...pose.position];
+    posedLook = [...pose.target];
+    posedFov = pose.fov;
     app!.camera!.setPose({ position: pose.position, target: pose.target, fov: pose.fov }, { cut: false });
   }
 }
@@ -710,6 +721,8 @@ function render(dt: number, alpha = 1): void {
       shiftRuntime.menu(game.phase === "splash" || game.phase === "results");
       shiftRuntime.frame(dt, shift, { x: shown.car.x, z: shown.car.z, heading: shown.car.heading, speed: shown.car.speed, drifting: car.drifting && live, boosting: car.boosting && live, braking: keys.s }, beamAmount(lampsOn));
     }
+    const aspect = canvas.clientWidth > 0 && canvas.clientHeight > 0 ? canvas.clientWidth / canvas.clientHeight : 16 / 9;
+    speedStreaks?.update({ eye: posedEye, look: posedLook, fovDeg: posedFov, aspect, car: { x: shown.car.x, z: shown.car.z, heading: shown.car.heading, speed: game.phase === "playing" || game.phase === "paused" ? shown.car.speed : 0 } });
     // Engine clock follows frame time: the Idol walkers' walk / idle clips run on the engine's pose mixer, which advances by
     // the step dt (`step(0)` froze them in their bind T-pose). QA / captures that render with dt 0 still draw a fixed frame.
     app.step(Math.max(0, Math.min(0.1, dt)));
@@ -1200,6 +1213,7 @@ async function boot(): Promise<void> {
     clearInterval(progressTimer);
     handles.clear();
     shiftRuntime = null;
+    speedStreaks = null;
     hooks.uninstall();
     silence();
   });
@@ -1239,6 +1253,7 @@ async function boot(): Promise<void> {
   mark("programsSettled");
   clearInterval(progressTimer);
   if (look.shift) shiftRuntime = createShiftRuntime(app, look, look.furniture.lamps, skid, { reducedMotion: () => document.body.classList.contains("reduced-motion"), reducedFlash: () => config.reducedFlash || document.body.classList.contains("reduced-motion"), ...(config.at !== undefined ? { at: config.at } : {}), ...(config.ies ? { iesHeadlight: true } : {}) });
+  speedStreaks = installSpeedStreaks(app, config.quality === "low" || mobileHandset || isCoarseMobile());
   ready = true;
   blackWatch = createBlackFrameWatch(canvas, { enabled: config.heal, storageKey: HEAL_STORAGE_KEY, ...(config.healFrames ? { fastFrames: config.healFrames } : {}) });
   const start = $<HTMLButtonElement>("start");

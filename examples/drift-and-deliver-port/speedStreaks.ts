@@ -1,0 +1,203 @@
+/**
+ * Flash safety at speed (WCAG 2.3.1). At 30 to 58 m/s the near facades, shopfronts and palms cross the sides of the frame so
+ * fast that bright walls and dark windows alternate up to 8 times a second over half of a viewing window, a general
+ * flash, and on brick streets a saturated-red one. One colour pass mixes the picture with streaks along the line each
+ * pixel really travels, which averages wall and window: the contrast that flashes goes, the sharp picture stays readable
+ * underneath. The road ahead, the horizon and the courier stay sharp, and a parked car has no streaks at all.
+ *
+ * This is the default for every player and tier, not an accessibility option. Presentation only.
+ */
+import { effects, type AuraCustomPostPass } from "@aura3d/engine";
+
+export const SPEED_STREAK_PASS = "courier-speed-streaks";
+
+export const STREAKS = {
+  /** Speed (m/s) where the streaks start, and where they are full. Windows are 1.6 m apart: at 5 m/s three pass a second. */
+  from: 2.5,
+  full: 9,
+  /** Share of the picture the streaks replace. Measured on recorded play: 0.55 already passes, 0.7 leaves a margin. */
+  mix: 0.7,
+  /** Streak length as a share of the distance to the point the car drives towards. */
+  length: 0.5,
+  /** Distance from that point (in frame heights) where the streaks start, and where they are full. */
+  inner: 0.18,
+  outer: 0.42,
+  /**
+   * Most of the light red may hold where the streaks are, before tone mapping. Brick against glass is a saturated-red
+   * flash (its own, stricter limit) from a red share of 0.8 on screen, however soft the edges are.
+   */
+  redShare: 0.62,
+  /** Half size of the sharp zone around the courier, metres. */
+  car: [2.35, 2.2]
+} as const;
+
+export type Vec3 = readonly [number, number, number];
+export interface StreakView {
+  readonly eye: Vec3;
+  readonly look: Vec3;
+  readonly fovDeg: number;
+  readonly aspect: number;
+  readonly car: { readonly x: number; readonly z: number; readonly heading: number; readonly speed: number };
+}
+
+/** 0..1 for a speed in m/s, forwards or backwards. */
+export function streakAmount(speed: number): number {
+  const t = Math.min(1, Math.max(0, (Math.abs(speed) - STREAKS.from) / (STREAKS.full - STREAKS.from)));
+  return t * t * (3 - 2 * t);
+}
+
+export interface StreakUniforms {
+  /** Travel direction seen by the camera: right, up, forward; then the streak share. */
+  readonly u_travel: [number, number, number, number];
+  /** Courier centre in tangent units (x, y) and half size of its sharp zone. */
+  readonly u_hero: [number, number, number, number];
+  /** tan(fov / 2) and the frame aspect. */
+  readonly u_lens: [number, number, number, number];
+}
+
+export const createStreakUniforms = (): StreakUniforms => ({ u_travel: [0, 0, 1, 0], u_hero: [0, -10, 1, 1], u_lens: [0.6, 16 / 9, 0, 0] });
+
+/** Writes one frame's values into `out` (no allocation). */
+export function writeStreakUniforms(view: StreakView, out: StreakUniforms): StreakUniforms {
+  const { eye, look, car } = view;
+  let fx = look[0] - eye[0], fy = look[1] - eye[1], fz = look[2] - eye[2];
+  const fl = Math.hypot(fx, fy, fz) || 1;
+  fx /= fl; fy /= fl; fz /= fl;
+  // camera right = forward x up, camera up = right x forward
+  let rx = -fz, rz = fx;
+  const rl = Math.hypot(rx, rz) || 1;
+  rx /= rl; rz /= rl;
+  const ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;
+  const way = car.speed < 0 ? -1 : 1;
+  const dx = Math.sin(car.heading) * way, dz = Math.cos(car.heading) * way;
+  out.u_travel[0] = dx * rx + dz * rz;
+  out.u_travel[1] = dx * ux + dz * uz;
+  out.u_travel[2] = dx * fx + dz * fz;
+  out.u_travel[3] = STREAKS.mix * streakAmount(car.speed);
+  const cx = car.x - eye[0], cy = 0.8 - eye[1], cz = car.z - eye[2];
+  const depth = cx * fx + cy * fy + cz * fz;
+  if (depth > 0.5) {
+    out.u_hero[0] = (cx * rx + cz * rz) / depth;
+    out.u_hero[1] = (cx * ux + cy * uy + cz * uz) / depth;
+    out.u_hero[2] = STREAKS.car[0] / depth;
+    out.u_hero[3] = STREAKS.car[1] / depth;
+  } else out.u_hero[1] = -10;
+  out.u_lens[0] = Math.tan((view.fovDeg * Math.PI) / 360);
+  out.u_lens[1] = view.aspect > 0 ? view.aspect : 16 / 9;
+  return out;
+}
+
+/** Weight of luminance in the red cap: keeps the brightness and takes the share down to exactly `redShare`. */
+const RED_K = (3 * STREAKS.redShare - 1).toFixed(4);
+
+const glsl = (taps: number): string => /* glsl */ `
+uniform vec4 u_travel;
+uniform vec4 u_hero;
+uniform vec4 u_lens;
+float heroGap(vec2 p) { return length((p - u_hero.xy) / u_hero.zw); }
+void main() {
+  vec4 c = texture(u_color, v_uv);
+  vec2 lens = vec2(u_lens.x * u_lens.y, u_lens.x);
+  vec2 p = (v_uv * 2.0 - 1.0) * lens;
+  // where this point of the picture moves when the car drives on: away from the vanishing point, or sideways in a side view
+  vec2 along = p * u_travel.z - u_travel.xy;
+  float amount = u_travel.w * smoothstep(${STREAKS.inner}, ${STREAKS.outer}, length(along) / (2.0 * u_lens.x)) * smoothstep(0.85, 1.5, heroGap(p));
+  if (amount <= 0.002) { outColor = c; return; }
+  float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  vec4 sum = vec4(0.0);
+  for (int i = 0; i < ${taps}; i++) {
+    vec2 q = p + along * (((float(i) + grain) / ${taps}.0 - 0.5) * ${STREAKS.length});
+    float w = 0.02 + smoothstep(0.6, 1.0, heroGap(q));
+    sum += vec4(min(texture(u_color, clamp(q / lens * 0.5 + 0.5, 0.0, 1.0)).rgb, vec3(2.0)), 1.0) * w;
+  }
+  vec3 rgb = mix(c.rgb, sum.rgb / sum.a, amount);
+  float light = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
+  float excess = max(0.0, rgb.r - ${STREAKS.redShare} * (rgb.r + rgb.g + rgb.b));
+  rgb = mix(rgb, vec3(light), excess / (excess + ${RED_K} * light + 1e-5) * min(1.0, amount * 3.0));
+  outColor = vec4(rgb, c.a);
+}`;
+
+/** Uniforms arrive packed after the engine's own first vector, in the order the pass declares them. */
+const wgsl = (taps: number): string => /* wgsl */ `
+@group(0) @binding(0) var<uniform> streak: array<vec4<f32>, 4>;
+@group(0) @binding(1) var streakSampler: sampler;
+@group(0) @binding(2) var u_color: texture_2d<f32>;
+fn heroGap(p: vec2<f32>) -> f32 { return length((p - streak[2].xy) / streak[2].zw); }
+@fragment fn fs_main(@builtin(position) at: vec4<f32>, @location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
+  let c = textureSampleLevel(u_color, streakSampler, uv, 0.0);
+  let travel = streak[1];
+  let tanHalf = streak[3].x;
+  let lens = vec2<f32>(tanHalf * streak[3].y, tanHalf);
+  let p = vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0) * lens;
+  let along = p * travel.z - travel.xy;
+  let amount = travel.w * smoothstep(${STREAKS.inner}, ${STREAKS.outer}, length(along) / (2.0 * tanHalf)) * smoothstep(0.85, 1.5, heroGap(p));
+  if (amount <= 0.002) { return c; }
+  let grain = fract(52.9829189 * fract(dot(at.xy, vec2<f32>(0.06711056, 0.00583715))));
+  var sum = vec4<f32>(0.0);
+  for (var i = 0; i < ${taps}; i = i + 1) {
+    let q = p + along * (((f32(i) + grain) / ${taps}.0 - 0.5) * ${STREAKS.length});
+    let w = 0.02 + smoothstep(0.6, 1.0, heroGap(q));
+    let n = q / lens;
+    let s = textureSampleLevel(u_color, streakSampler, clamp(vec2<f32>(n.x * 0.5 + 0.5, 0.5 - n.y * 0.5), vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb;
+    sum = sum + vec4<f32>(min(s, vec3<f32>(2.0)), 1.0) * w;
+  }
+  var rgb = mix(c.rgb, sum.rgb / sum.a, amount);
+  let light = dot(rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
+  let excess = max(0.0, rgb.r - ${STREAKS.redShare} * (rgb.r + rgb.g + rgb.b));
+  rgb = mix(rgb, vec3<f32>(light), excess / (excess + ${RED_K} * light + 1e-5) * min(1.0, amount * 3.0));
+  return vec4<f32>(rgb, c.a);
+}`;
+
+/** 12 samples on a desktop, 8 on phones and Low (the same safety, slightly coarser streaks). */
+export const streakTaps = (light: boolean): number => (light ? 8 : 12);
+
+export function speedStreakPass(light: boolean): AuraCustomPostPass {
+  const taps = streakTaps(light);
+  return effects.shaderPass({
+    name: SPEED_STREAK_PASS,
+    glsl: glsl(taps),
+    wgsl: wgsl(taps),
+    insertAt: "before-tonemap",
+    inputs: ["color"],
+    uniforms: { ...createStreakUniforms() }
+  });
+}
+
+type SetPassUniform = (pass: string, key: string, value: number | readonly number[]) => void;
+interface StreakHost {
+  addPostPass?(pass: AuraCustomPostPass): () => void;
+  setPassUniform?: SetPassUniform;
+  readonly post?: { addPostPass?(pass: AuraCustomPostPass): () => void; setPassUniform?: SetPassUniform } | undefined;
+}
+
+export interface SpeedStreaks {
+  readonly active: boolean;
+  update(view: StreakView): void;
+  dispose(): void;
+}
+
+export function installSpeedStreaks(app: StreakHost, light: boolean): SpeedStreaks {
+  const add = app.addPostPass ? app.addPostPass.bind(app) : app.post?.addPostPass?.bind(app.post);
+  const set: SetPassUniform | undefined = app.setPassUniform?.bind(app) ?? app.post?.setPassUniform?.bind(app.post);
+  let remove = add?.(speedStreakPass(light));
+  const values = createStreakUniforms();
+  let still = false;
+  return {
+    get active() { return remove !== undefined; },
+    update(view) {
+      if (!remove || !set) return;
+      writeStreakUniforms(view, values);
+      // parked: one last write clears the streaks, then nothing until the car moves
+      const parked = values.u_travel[3] === 0;
+      if (parked && still) return;
+      still = parked;
+      set(SPEED_STREAK_PASS, "u_travel", values.u_travel);
+      set(SPEED_STREAK_PASS, "u_hero", values.u_hero);
+      set(SPEED_STREAK_PASS, "u_lens", values.u_lens);
+    },
+    dispose() {
+      remove?.();
+      remove = undefined;
+    }
+  };
+}
