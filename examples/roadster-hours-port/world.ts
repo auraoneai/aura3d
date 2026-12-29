@@ -2446,8 +2446,7 @@ export function buildWorld(
           }
           if (roadside === undefined) {
             const tier = row && look.style !== "skyway" && enabled("roadside") && typeof app.nodes.add === "function" ? pageGroundFxTier((app.diagnostics() as { backend?: string } | undefined)?.backend) : "off";
-            const k = 1.25;
-            roadside = tier === "off" ? null : new Roadside(app.nodes, level, tier, { sand: [look.sand[0] * k, look.sand[1] * k, look.sand[2] * k], sites: waveSites(level, look) });
+            roadside = tier === "off" ? null : new Roadside(app.nodes, level, tier, { sand: [look.sand[0] * 1.05, look.sand[1] * 0.93, look.sand[2] * 0.76], sites: waveSites(level, look) });
             if (roadside) roadside.reducedMotion = reducedMotionOn;
           }
           roadside?.update(run, time);

@@ -1599,7 +1599,7 @@ function throwRiverWater(l: Lane, x: number, z: number, plunge: boolean): void {
   const flowX = l.dir * l.speed * CURRENT_SHARE, { field } = riverSplash;
   if (plunge) field.throwUp({ x, y: RIVER_Y, z, strength: 1.35, radius: 0.34, pushZ: -0.25, flowX });
   else if (l.moverKind === "log") {
-    for (const side of [-1, 1]) field.throwUp({ x, y: RIVER_Y, z: z + side * RAFT_SIDE, strength: 0.42, radius: 0.2, pushZ: side * 0.5, arc: Math.PI * 0.95, flowX });
+    for (const side of [-1, 1]) field.throwUp({ x, y: RIVER_Y, z: z + side * RAFT_SIDE, strength: 0.42, radius: 0.2, pushZ: side * 0.5, sheet: false, flowX });
   } else field.throwUp({ x, y: RIVER_Y, z, strength: 0.5, radius: MOVER_LENGTH.pad / 2, flowX });
 }
 

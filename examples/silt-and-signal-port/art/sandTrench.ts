@@ -14,10 +14,10 @@ import { OUTER_TERRAIN_STEPS, TERRAIN_X0, TERRAIN_X1, roadX, usesOriginalTerrain
 import { chapterLook, keyDirection, linearOf } from "./look";
 
 export const TRENCH_BUDGETS = {
-  full: { span: 48, field: 256, divs: 96, lumps: 360, puffs: 110 },
+  full: { span: 48, field: 256, divs: 96, lumps: 360, puffs: 160 },
   low: { span: 48, field: 128, divs: 48, lumps: 90, puffs: 36 }
 } as const;
-const BERM = 0.85, LIFT = 0.15, RUT = 5;
+const BERM = 1.25, LIFT = 0.15, RUT = 4.4;
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 const smooth = (a: number, b: number, v: number): number => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 
@@ -135,9 +135,9 @@ export function sandTrenchSpec(chapter: number, trail: Trail = makeTrail(chapter
     uniforms: {
       trailMap: { type: "texture2d", value: trail.handle.trailTexture },
       trench: { type: "vec4", value: [field.span, BERM, LIFT, field.span / field.resolution] },
-      sandCrest: { type: "color3", value: [...tone("#f8cf86", "#9b91b8")] },
-      sandSlope: { type: "color3", value: [...tone("#e0994f", "#665d86")] },
-      sandShadow: { type: "color3", value: [...tone("#7f4628", "#242148")] },
+      sandCrest: { type: "color3", value: [...tone("#f0b673", "#9b91b8")] },
+      sandSlope: { type: "color3", value: [...tone("#c4743c", "#665d86")] },
+      sandShadow: { type: "color3", value: [...tone("#6b321c", "#242148")] },
       sunDir: { type: "vec3", value: [...keyDirection(look)] },
       sunColor: { type: "color3", value: [...linearOf(look.key.color)] }
     },
@@ -198,7 +198,7 @@ export function createSandTrench(chapter: number, terrain: Terrain, options: { r
   };
   const toss = (x: number, y: number, z: number, vx: number, vy: number, vz: number, k: number): void => {
     lumps.emit(x, y, z, vx, vy, vz, 0.1 + 0.2 * random() * k, 0.7 + random());
-    if (random() < 0.3) puffs.emit(x, y + 0.2, z, vx * 0.55, vy * 0.45, vz * 0.55, 0.7, 2.6 + 1.6 * k, 0.8 + 0.5 * random(), 0.5);
+    if (random() < 0.45) puffs.emit(x, y + 0.3, z, vx * 0.6, vy * 0.6, vz * 0.6, 1.2, 4.2 + 2 * k, 1 + 0.6 * random(), 0.6);
   };
   return {
     nodes, trail, lumps, puffs,
@@ -220,7 +220,7 @@ export function createSandTrench(chapter: number, terrain: Terrain, options: { r
       } else { lastX = lastZ = NaN; quiet += dt; }
       // Sand leaves the outer side in a turn and both sides under boost.
       const y = ground(hx, hz) + 0.25, rx = -f.fz, rz = f.fx, turn = smooth(0.25, 0.6, Math.abs(f.bank)), boost = f.boosting ? 1 : 0;
-      owed = Math.min(30, owed + dt * power * share * (40 + turn * 260 + boost * 240));
+      owed = Math.min(30, owed + dt * power * share * (90 + turn * 260 + boost * 240));
       while (owed >= 1) {
         owed--;
         const turning = random() * (turn + boost + 0.2) < turn, side = turning ? Math.sign(f.bank) : random() < 0.5 ? -1 : 1;

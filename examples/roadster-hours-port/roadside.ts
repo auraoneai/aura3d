@@ -82,7 +82,7 @@ export class SandShoulder {
     for (const [a, b] of level.ramps) cover = Math.min(cover, smooth(0, 8, Math.max(a - s, s - b)));
     for (const { kicker: k } of level.lineups) if (s > k.s - 3 && s < k.s + k.len + 3 && al < k.w + 0.5) return -0.5;
     if (cover <= 0) return -0.5;
-    const side = Math.sign(l) * 37, tongue = smooth(-0.05, 0.5, this.drift(s, side)), g = this.grain(s, l), blown = this.blown(s, side), inner = Math.max(edge + INNER + 0.35, edge - 0.9 - 2 * tongue - 4.4 * blown);
+    const side = Math.sign(l) * 37, tongue = smooth(-0.05, 0.5, this.drift(s, side)), g = this.grain(s, l), blown = this.blown(s, side), inner = Math.max(edge + INNER + 0.35, edge - 0.9 - 1.1 * tongue - 4.4 * blown + 0.35 * g);
     const ripple = 0.016 * Math.sin(s * 2.7 + al * 1.5 + 3 * this.drift(s * 2, side));
     // Thin in the lane, so a tyre never looks buried; deep at the edge.
     const body = 0.052 + 0.075 * smooth(edge - 3, edge - 1, al) + 0.02 * g + ripple;
@@ -90,10 +90,10 @@ export class SandShoulder {
     return mix(BARE, body + bank, smooth(inner - 0.3, inner + 0.45, al) * cover);
   }
 
-  /** Where the wind has carried sand into the outer lane: about 95 m of every 140 m, staggered between the two sides. */
+  /** Where the wind has carried sand into the outer lane: about 60 m of every 140 m, staggered between the two sides and placed where the racing line runs wide. */
   private blown(s: number, side: number): number {
-    const at = ((s + (side > 0 ? 70 : 0) + 24 * this.drift(s * 0.25, side + 90)) % 140 + 140) % 140;
-    return smooth(0, 16, 50 - Math.abs(at - 70));
+    const at = ((s + 120 + (side > 0 ? 70 : 0) + 24 * this.drift(s * 0.25, side + 90)) % 140 + 140) % 140;
+    return smooth(0, 20, 36 - Math.abs(at - 70));
   }
 
   /** Moves pieces the car has left behind to the front. Calls `changed(offset, count)` with the vertices to upload. */

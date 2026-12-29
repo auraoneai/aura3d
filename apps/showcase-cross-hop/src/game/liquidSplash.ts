@@ -330,7 +330,8 @@ export class SplashField {
         // The seam repeats the first column of a closed sheet.
         const u = c / columns, angle = s[o + 8]! + (u - 0.5) * s[o + 9]!, cos = Math.cos(angle), sin = Math.sin(angle);
         const around = (closed && c === columns ? 0 : u) * TAU, phase = s[o + 11]!;
-        const finger = 0.5 + 0.5 * Math.cos(around * 11 + phase) * Math.cos(around * 4 + phase * 2.1);
+        // Few, wide lobes: more of them than the mesh has columns for turn into sharp shards.
+        const finger = 0.5 + 0.5 * Math.cos(around * 5 + phase) * Math.cos(around * 2 + phase * 2.1);
         // A partial sheet is lower at its two ends.
         const edge = closed ? 1 : Math.sin(Math.PI * Math.min(1, Math.max(0, 0.08 + 0.84 * u)));
         for (let row = 0; row < rows; row++) {
