@@ -165,8 +165,8 @@ export function createCrossHopV64Enhancements(): CrossHopV64Runtime {
   const steppingStoneMat = material.study("roman-paving", {
     scale: 2.8,
     // Mid-tone stone: pale slabs jumping a lane with every hop read as a flash.
-    color: "#948d7c",
-    accentColor: "#6e6759",
+    color: "#6b665a",
+    accentColor: "#565145",
     roughness: 0.78,
     metallic: 0.04
   });

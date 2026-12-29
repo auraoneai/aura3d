@@ -629,8 +629,9 @@ void main() {
   vec3 ember = max(vInstColor.rgb * 1.15, magmaColor);
   vec3 col = mix(basaltRope, ember, smoothstep(0.16, 0.64, heat));
   col = mix(col, hotCore, smoothstep(0.70, 0.96, heat));
-  // Near the camera the veins dim: whole lava lanes pass it with every hop (WCAG 2.3.1).
-  col = mix(col, ember * 0.42, 0.75 * (1.0 - smoothstep(8.0, 13.0, distance(cameraPosition, vWorld))));
+  // Near the camera the lane is a cooled crust in its instance colour, close to the ground beside it (laneContrast.ts):
+  // whole lava lanes pass the camera with every hop (WCAG 2.3.1). Farther away it glows.
+  col = mix(col, vInstColor.rgb * (0.84 + 0.32 * heat), 1.0 - smoothstep(10.5, 15.0, distance(cameraPosition, vWorld)));
   a3dWriteSsrMaterial(vec3(0.0, 1.0, 0.0), vWorld, mix(0.78, 0.18, smoothstep(0.28, 0.85, heat)));
   outColor = vec4(col, 1.0);
 }`;
@@ -663,8 +664,9 @@ void main() {
   let ember = max(vInstColor.rgb * 1.15, aura.u_magmaColor);
   var col = mix(basaltRope, ember, smoothstep(0.16, 0.64, heat));
   col = mix(col, hotCore, smoothstep(0.70, 0.96, heat));
-  // Near the camera the veins dim: whole lava lanes pass it with every hop (WCAG 2.3.1).
-  col = mix(col, ember * 0.42, 0.75 * (1.0 - smoothstep(8.0, 13.0, distance(aura.u_cameraPosition, vWorld))));
+  // Near the camera the lane is a cooled crust in its instance colour, close to the ground beside it (laneContrast.ts):
+  // whole lava lanes pass the camera with every hop (WCAG 2.3.1). Farther away it glows.
+  col = mix(col, vInstColor.rgb * (0.84 + 0.32 * heat), 1.0 - smoothstep(10.5, 15.0, distance(aura.u_cameraPosition, vWorld)));
   let fogged = a3dApplyEnvironmentFog(col, vWorld, fragCoord.xy);
   a3dWriteSsrMaterial(vec3<f32>(0.0, 1.0, 0.0), vWorld, mix(0.78, 0.18, smoothstep(0.28, 0.85, heat)));
   return vec4<f32>(fogged, 1.0);

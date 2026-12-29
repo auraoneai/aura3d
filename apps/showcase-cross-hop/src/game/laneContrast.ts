@@ -8,6 +8,8 @@
 
 /** Rows ahead of the player that are fully settled, and the row where lanes are back at full contrast. */
 export const NEAR_ROWS = 3, FAR_ROWS = 6;
+/** Night themes: near lanes rise to this much, so black ground does not alternate with everything lit. */
+export const nearMeadow = (meadow: number): number => Math.max(0.115, meadow);
 /** Settled brightness against the theme's meadow: a share of it, but never a flash step (0.1) away on the bright themes. */
 export const groundLevel = (meadow: number): number => meadow - Math.min(0.05, meadow * 0.1);
 export const railLevel = (meadow: number): number => meadow - Math.min(0.07, meadow * 0.28);
@@ -51,7 +53,32 @@ export function settle(hex: string, target: number, amount: number): string {
   return out;
 }
 
-/** Tint of a vehicle: white roofs and black windows sweep the bottom of the view, so passed lanes sit in half shade. */
+/** `a` moved `t` of the way to `b`, in linear light. */
+function blend(a: string, b: string, t: number): string {
+  if (t <= 0) return a;
+  const key = `${a}>${b}|${t.toFixed(3)}`;
+  let out = cache.get(key);
+  if (!out) {
+    const from = channels(a), to = channels(b);
+    out = "#" + from.map((c, i) => toHex(c + (to[i]! - c) * t)).join("");
+    cache.set(key, out);
+  }
+  return out;
+}
+
+/** Cooled lava: warm, but well short of a saturated red, which has a flash limit of its own. */
+const EMBER = "#8f7468";
+/** A glowing colour (lava, its rims) far away; near the camera a cooled crust at the brightness of the lanes beside it. */
+export function coolLava(glow: string, meadow: number, near: number): string {
+  return blend(glow, settle(EMBER, groundLevel(nearMeadow(meadow)) * 1.15, 1), near);
+}
+
+/** Tint of a vehicle: white bodies and black windows sweep the bottom of the view, so near lanes sit in shade. */
 export function moverTint(rowsAhead: number): string {
-  return rowsAhead < 0 ? "#a8a8a8" : rowsAhead < NEAR_ROWS ? "#d6d6d6" : "#ffffff";
+  return settle("#ffffff", rowsAhead < 0 ? 0.3 : 0.38, nearWeight(rowsAhead));
+}
+
+/** Tint of a log or raft: near the camera the red bark turns brown, below the saturated-red flash limit. */
+export function barkTint(rowsAhead: number): string {
+  return blend("#ffffff", "#b3ffff", nearWeight(rowsAhead));
 }

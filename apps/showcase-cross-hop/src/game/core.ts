@@ -36,7 +36,7 @@ import { critterPartAngles, critterPartPose, type CritterMotionState } from "./c
 import { createCrossHopLiving, type CrossHopLivingRuntime } from "./livingCrossHop";
 import { createCrossHopV64Enhancements, type CrossHopV64Runtime } from "./crossHopV64";
 import { createSplashRuntime, detectSplashTier, WATER_STYLE, type SplashRuntime } from "../../../../examples/shared/liquid-splash";
-import { groundLevel, luminance, moverTint, nearWeight, paintLevel, railLevel, settle } from "./laneContrast";
+import { barkTint, coolLava, groundLevel, luminance, moverTint, nearMeadow, nearWeight, paintLevel, railLevel, settle } from "./laneContrast";
 
 let activeCrossHopLiving: CrossHopLivingRuntime | null = null;
 let activeCrossHopV64: CrossHopV64Runtime | null = null;
@@ -339,14 +339,18 @@ function instIdol(k: IdolPoolKey, x: number, y: number, z: number, ry = 0): void
   const [sx, sy, sz] = IDOL_SCALE[k];
   inst(k, x, y, z, sx, sy, sz, "#ffffff", ry);
 }
+/** Recolours the instance `instIdol` just placed. */
+function tintLast(k: IdolPoolKey, tint: string): void {
+  const pool = P(k);
+  if (pool.n > 0) pool.cols[pool.n - 1] = tint;
+}
 /**
  * Moving parts: draws a wheeled Idol vehicle body (raised by its wheel lift) and its separate wheels, which spin by the
  * distance travelled (`travel`, along the vehicle's forward axis) over the wheel radius (see vehicleWheelPoses).
  */
 function instIdolVehicle(k: IdolPoolKey, x: number, roadY: number, z: number, ry: number, travel: number, tint: string): void {
   instIdol(k, x, roadY + idolBodyLift(k), z, ry);
-  const body = P(k);
-  if (body.n > 0) body.cols[body.n - 1] = tint;
+  tintLast(k, tint);
   for (const w of vehicleWheelPoses(k, x, roadY, z, ry, travel)) {
     const p = P(w.pool);
     if (p.n >= CAP[w.pool]) return;
@@ -2207,11 +2211,13 @@ export function syncVisuals(alpha = 1): void {
           const candy = candyRaftFor(lookMode, p4Dress, THEMES[appliedLook]?.id ?? "");
           const raftKey = candy ? "raftCandy" : "raft";
           instIdol(raftKey, x, IDOL_TOP.raft - idolDrawnHeight(raftKey), z, IDOL_ALONG_X);
+          tintLast(raftKey, barkTint(r - st.playerRow));
           shade(x, 0.0, z, MOVER_LENGTH.log * 0.96, 0.7, 0.22);
           continue;
         }
         // Idol pass: one round bark log along X, top at 0.22, riding half sunk in the water.
         instIdol("log", x, IDOL_TOP.raft - idolDrawnHeight("log"), z, IDOL_ALONG_X);
+        tintLast("log", barkTint(r - st.playerRow));
       }
       // Lilypads: single-draw merged notched leaf + vein star + lotus bud with top surface at PAD_TOP (CH-16, WP-13).
       else if (l.moverKind === "pad") {
@@ -2515,14 +2521,14 @@ function paintDioramaGround(l: Lane, z: number): boolean {
   if (lookMode === "vivid") {
     const pal = THEMES[l.theme].palette;
     const S = THEME_LOOKS[l.theme]!.surfaces;
-    const near = nearWeight(l.row - st.playerRow), level = groundLevel(luminance(pal.meadow));
+    const near = nearWeight(l.row - st.playerRow), meadow = luminance(pal.meadow), level = groundLevel(nearMeadow(meadow));
     switch (l.type) {
-      case "meadow": inst("felt", 0, 0, z, STRIP_W, 0.24, LANE_D * 0.975, pal.meadow); return true;
+      case "meadow": inst("felt", 0, 0, z, STRIP_W, 0.24, LANE_D * 0.975, settle(pal.meadow, nearMeadow(meadow), near)); return true;
       case "road": inst("asphalt", 0, 0, z, STRIP_W, 0.24, LANE_D, settle(pal.road, level, near)); return true;
       case "tram": inst("asphalt", 0, 0, z, STRIP_W, 0.24, LANE_D, settle(S.gravel, level, near)); return true;
       case "river": inst("water", 0, -0.08, z, STRIP_W, 0.16, LANE_D, pal.water); return true;
       case "rail": inst("gravel", 0, -0.02, z, STRIP_W, 0.2, LANE_D, settle(pal.railbed, level, near)); return true;
-      case "lava": inst("lava", 0, -0.08, z, STRIP_W, 0.16, LANE_D, pal.lava); return true;
+      case "lava": inst("lava", 0, -0.08, z, STRIP_W, 0.16, LANE_D, coolLava(pal.lava, meadow, near)); return true;
     }
     return false;
   }
@@ -2556,7 +2562,8 @@ function paintLaneDetails(l: Lane, r: number, tr: number, statics: boolean, play
   const pal = th.palette;
   // Paint and rails near the camera keep their hue at about the meadow's brightness (see laneContrast.ts).
   const near = rich ? nearWeight(r - st.playerRow) : 0;
-  const paint = (hex: string): string => settle(hex, paintLevel(luminance(pal.meadow)), near);
+  const meadow = nearMeadow(luminance(pal.meadow));
+  const paint = (hex: string): string => settle(hex, paintLevel(meadow), near);
   switch (l.type) {
     case "meadow":
       if (statics && withGround) inst("ground", 0, 0, z, STRIP_W, 0.24, LANE_D, pal.meadow);
@@ -2578,7 +2585,7 @@ function paintLaneDetails(l: Lane, r: number, tr: number, statics: boolean, play
     case "tram": {
       if (statics) {
         if (withGround) inst("ground", 0, 0, z, STRIP_W, 0.24, LANE_D, "#8b9099");
-        const rail = settle("#3a3d44", railLevel(luminance(pal.meadow)), near);
+        const rail = settle("#3a3d44", railLevel(meadow), near);
         inst("detail", 0, 0.122, z - 0.32, STRIP_W, 0.016, 0.08, rail);
         inst("detail", 0, 0.122, z + 0.32, STRIP_W, 0.016, 0.08, rail);
       }
@@ -2655,9 +2662,9 @@ function paintLaneDetails(l: Lane, r: number, tr: number, statics: boolean, play
     case "lava":
       if (statics) {
         if (withGround) inst("ground", 0, -0.08, z, STRIP_W, 0.16, LANE_D, pal.lava);
-        for (let x = -15; x < 16; x += 3.1) inst("detail", x, 0.01, z + (((r * 7 + x) % 3) - 1) * 0.3, 1.3, 0.06, 0.36, pal.crust);
+        for (let x = -15; x < 16; x += 3.1) inst("detail", x, 0.01, z + (((r * 7 + x) % 3) - 1) * 0.3, 1.3, 0.06, 0.36, settle(pal.crust, railLevel(meadow), near));
       }
-      for (const side of [-1, 1] as const) inst(near > 0 ? "warn" : "glow", 0, 0.01, z + side * LANE_D * 0.46, STRIP_W, 0.03, 0.08, near > 0 ? "#c44a1c" : "#ff6a2a");
+      for (const side of [-1, 1] as const) inst(near > 0 ? "warn" : "glow", 0, 0.01, z + side * LANE_D * 0.46, STRIP_W, 0.03, 0.08, coolLava("#ff6a2a", luminance(pal.meadow), near));
       break;
   }
 }
