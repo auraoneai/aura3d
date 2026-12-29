@@ -157,6 +157,8 @@ import {
   type WonderFlipbookChannel,
   type WonderVfxEmitter
 } from "./vfx-presets.js";
+import { SoftFootprints, buildFootprintNodes, footprintTier, hasSoftFloor } from "./soft-footprints.js";
+import { WaterSplash, buildSplashNodes, splashTier, storyHasWater } from "./water-splash.js";
 import { buildWorldNodes, worldGroundElevation, worldStaticObstacles, type BuiltWorld } from "./worlds.js";
 
 // ---------------------------------------------------------------- public types
@@ -500,6 +502,10 @@ interface BuiltStory {
   readonly nodes: readonly StageNode[];
   readonly reflections: readonly Reflection[];
   readonly world: BuiltWorld;
+  /** Washing water, in the stories that have a sink. */
+  readonly splash: WaterSplash | null;
+  /** Footprints, in the worlds with a soft cloud floor. */
+  readonly footprints: SoftFootprints | null;
 }
 
 interface WrittenTransform {
@@ -1039,6 +1045,15 @@ function buildStory(
   for (const id of RING_IDS) builder.add(ringNode(id));
   for (const id of HALO_IDS) builder.add(haloNode(id));
   builder.addMany(buildWonderFlipbookNodes(reducedMotion));
+  const waterTier = splashTier({ reducedMotion, mobile });
+  const splash = storyHasWater(story) && waterTier !== "off" ? new WaterSplash(waterTier) : null;
+  if (splash) builder.addMany(buildSplashNodes(waterTier));
+  const printTier = footprintTier({ reducedMotion, mobile });
+  const footprints = hasSoftFloor(story.world) && printTier !== "off" ? new SoftFootprints(printTier, story.world) : null;
+  if (footprints) {
+    for (const n of nodes) footprints.addWalker(n.id, n.pieces, n.heightM);
+    builder.addMany(buildFootprintNodes(printTier));
+  }
   builder.camera(camera.perspective({
     position: cameraPose.position,
     target: cameraPose.target,
@@ -1046,7 +1061,7 @@ function buildStory(
     near: cameraPose.near,
     far: cameraPose.far
   }));
-  return { story, builder, nodes, reflections, world };
+  return { story, builder, nodes, reflections, world, splash, footprints };
 }
 
 /** A reflection a story's scene draws (QA and tests). */
@@ -1594,6 +1609,8 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
   let nodes = new Map<string, StageNode>();
   let order: StageNode[] = [];
   let reflections: Reflection[] = [];
+  let splash: WaterSplash | null = null;
+  let footprints: SoftFootprints | null = null;
   let songRun: SongRun | null = null;
   let activeTargets: string[] = [];
   let time = 0;
@@ -2240,9 +2257,13 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
         if (n.asset === "sponge" || holdingSponge) {
           applyCarWashState("foamy");
           vfx?.fire("soapFoam", burstPos);
+          if (carNode && !reducedMotion) splash?.soapCar(carNode.drawn, carNode.heightM);
         } else {
           applyCarWashState("wet");
           vfx?.fire("waterDroplets", burstPos);
+          const sinkNode = nodes.get("sink");
+          if (sinkNode && !reducedMotion) splash?.runTap(sinkNode.drawn, sinkNode.heightM);
+          if (carNode && n.id === carNode.id && !reducedMotion) splash?.wetCar(carNode.drawn, carNode.heightM);
         }
         if (washer && isShown(washer) && holdingSponge) {
           startPropAction(washer.id, "scrubTarget", 2.8, "car");
@@ -2250,6 +2271,7 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
       } else {
         vfx?.fire("waterDroplets", fxAt);
         if (n.asset === "sink") {
+          if (!reducedMotion) splash?.runTap(n.drawn, n.heightM);
           const washer = nodes.get("momo") ?? nearestShownHostActor(position);
           if (washer && isShown(washer)) {
             startPropAction(washer.id, "washHands", 2.8, n.id);
@@ -2262,6 +2284,7 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
         const carNode = nodes.get("car");
         const carAt = carNode ? currentPosition(carNode) : fxAt;
         applyCarWashState("gleaming");
+        splash?.dryCar();
         vfx?.fire("starDust", [carAt[0], carAt[1] + 0.5, carAt[2]]);
         const dryer = n.carriedBy ? nodes.get(n.carriedBy) : nodes.get("momo") ?? nearestShownHostActor(carAt);
         if (dryer && isShown(dryer)) {
@@ -3795,9 +3818,12 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
         lastPartsByNode.set(n.id, parts);
         const { pose, visible } = poseOf(n);
         render(n, pose, visible, parts);
+        if (footprints && visible && !reducedMotion && !n.carriedBy) footprints.track(n.id, pose, n.move?.style === "hop");
       }
     }
     for (const r of reflections) renderReflection(r);
+    footprints?.frame(handle, dt);
+    splash?.frame(handle, dt, nodes.get("sink")?.drawn, nodes.get("car")?.drawn);
     renderHighlights(dt);
     if (cameraElapsed < cameraDuration) cameraElapsed = Math.min(cameraDuration, cameraElapsed + dt);
     updateFitDolly(dt);
@@ -3850,6 +3876,8 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
     nodes = new Map(built.nodes.map((n) => [n.id, n]));
     order = [...built.nodes];
     reflections = [...built.reflections];
+    splash = built.splash;
+    footprints = built.footprints;
     songRun = null;
     activeTargets = [];
     proceduralNodeCount = built.nodes.length;
@@ -4257,6 +4285,8 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
       director.setReducedMotion(on);
       syncEffectsRuntime();
       if (on) {
+        splash?.clear();
+        footprints?.clear();
         if (!isAppDisposed()) {
           try {
             app.effects?.clear();
@@ -4282,6 +4312,8 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
       speechVisemeOpenness = null;
       rawSpeechEnergy = null;
       currentWorld = null;
+      splash = null;
+      footprints = null;
       director.clear();
       nodes.clear();
       order = [];

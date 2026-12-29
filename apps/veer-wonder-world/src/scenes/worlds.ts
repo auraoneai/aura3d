@@ -123,6 +123,8 @@ export interface WorldAnimatedNodeSpec {
 export interface WorldDioramaContext {
   readonly reducedMotion: boolean;
   readonly available: (key: ModelKey) => boolean;
+  /** Handheld profile: effects use their smaller budgets. */
+  readonly mobile?: boolean;
 }
 
 /** Any node or builder accepted by `AuraSceneBuilder.add(...)` (including `world.*` builders). */
@@ -309,7 +311,7 @@ export function buildWorldNodes(
   const world = WORLDS[id];
   const reducedMotion = options.reducedMotion ?? false;
   const diorama = world.buildDiorama
-    ? world.buildDiorama({ reducedMotion, available: () => true })
+    ? world.buildDiorama({ reducedMotion, available: () => true, mobile: options.mobile === true })
     : { nodes: [], animated: [], replaceDefaultGround: false };
 
   const nodes: WorldSceneNode[] = [];

@@ -438,6 +438,10 @@
             "practical": false
           },
           {
+            "node": "music-garden-lotus-pond-ripples",
+            "practical": false
+          },
+          {
             "node": "music garden ivory piano keys",
             "practical": false
           },
@@ -900,6 +904,10 @@
           {
             "name": "matte clay",
             "node": "barn duck pond sandy basin",
+            "practical": false
+          },
+          {
+            "node": "barn-duck-pond-ripples",
             "practical": false
           },
           {
@@ -2169,6 +2177,10 @@
             "node": "__halo-1",
             "emissiveIntensity": 0.35,
             "practical": true
+          },
+          {
+            "node": "ww-soft-footprints",
+            "practical": false
           }
         ],
         "drawCalls": 0
@@ -3820,6 +3832,10 @@
             "node": "__halo-1",
             "emissiveIntensity": 0.35,
             "practical": true
+          },
+          {
+            "node": "ww-soft-footprints",
+            "practical": false
           }
         ],
         "drawCalls": 0

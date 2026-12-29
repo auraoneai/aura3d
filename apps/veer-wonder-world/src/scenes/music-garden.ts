@@ -48,6 +48,7 @@ import {
   type AuraInstanceInput
 } from "./diorama-terrain.js";
 import type { Vec3 } from "./motion.js";
+import { buildPondRipples } from "./pond-ripples.js";
 import type {
   WorldAnimatedNodeSpec,
   WorldDefinition,
@@ -326,6 +327,16 @@ export function musicGardenScene(ctx: WorldDioramaContext): WorldDioramaSlice {
     })
   );
 
+  const ripples = buildPondRipples({
+    id: "music-garden-lotus-pond-ripples",
+    center: LOTUS_POND_CENTER,
+    radius: LOTUS_POND_RADIUS,
+    height: 0.014,
+    reducedMotion: ctx.reducedMotion,
+    mobile: ctx.mobile
+  });
+  animated.push(...ripples.animated);
+
   // 4. Animated lotus pond with paired GLSL+WGSL water, cobble rim & 3D lotus blossoms
   const pondCobbleSpec = cachedDioramaSpec("music-garden-pond-cobble", () =>
     ellipsoidSpec(0.13, 0.075, 0.11, 14, 10)
@@ -368,7 +379,8 @@ export function musicGardenScene(ctx: WorldDioramaContext): WorldDioramaSlice {
       castShadow: false,
       receiveShadow: true
     }),
-    buildLilyPadAndLotusNodes()
+    buildLilyPadAndLotusNodes(),
+    ...ripples.nodes
   );
 
   // 5. 18 Bevelled Lacquered Piano Keys curved along the amphitheater apron

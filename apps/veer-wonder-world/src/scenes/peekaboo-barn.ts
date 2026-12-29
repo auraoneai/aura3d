@@ -49,6 +49,7 @@ import {
   type AuraInstanceInput
 } from "./diorama-terrain.js";
 import type { Vec3 } from "./motion.js";
+import { buildPondRipples } from "./pond-ripples.js";
 import type {
   WorldAnimatedNodeSpec,
   WorldDefinition,
@@ -493,6 +494,17 @@ export function peekabooBarnScene(ctx: WorldDioramaContext): WorldDioramaSlice {
       reducedMotion: ctx.reducedMotion
     })
   );
+
+  const ripples = buildPondRipples({
+    id: "barn-duck-pond-ripples",
+    center: POND_CENTER,
+    radius: POND_RADIUS,
+    height: 0.026,
+    reducedMotion: ctx.reducedMotion,
+    mobile: ctx.mobile
+  });
+  nodes.push(...ripples.nodes);
+  animated.push(...ripples.animated);
 
   const stoneSpec = cachedDioramaSpec("barn-pond-cobble", () =>
     ellipsoidSpec(0.14, 0.08, 0.11, 14, 10)
