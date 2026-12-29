@@ -184,6 +184,14 @@
         "practical": false
       },
       {
+        "node": "dune-sand-lumps",
+        "practical": false
+      },
+      {
+        "node": "dune-sand-puffs",
+        "practical": false
+      },
+      {
         "node": "oasis-palms-trunk-0",
         "practical": false
       },

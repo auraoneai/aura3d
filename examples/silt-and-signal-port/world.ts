@@ -52,8 +52,7 @@ import {
   buildCanalOasisPalmNodes,
   buildDesertBirdsNode,
   buildDesertDustDevilNode,
-  buildDesertHorizonShimmerNode,
-  createDuneSandTrail
+  buildDesertHorizonShimmerNode
 } from "./art/wave3Dunes";
 import { SILT_PALETTE, chapterHdri, chapterLook, keyDirection, linearOf, type SiltLookMode } from "./art/look";
 import {
@@ -81,6 +80,7 @@ import {
   windCarvedMonolithSpec
 } from "./art/proceduralModels";
 import { buildArchitecture, farDuneRings, farDunes, orchardTerrainColors, plazaColors, terrainColors, type ColoredMesh } from "./architecture";
+import { createSandTrench } from "./art/sandTrench";
 import { createTerrain, usesOriginalTerrain, type Column, type MeshData, type Placement, type Terrain } from "./terrain";
 import { labCameraOptions, readLabFlags } from "../shared/lab-flags";
 import { guardPose, limitLookLag, type GuardPose } from "../shared/camera-guard";
@@ -787,8 +787,8 @@ export function buildWorld(chapter: number, buildOptions: BuildOptions = {}): Wo
     }).runtime({ id: "dune-mica-veil" }));
   }
   // Wave-3 dunes: deformable toroidal sand wake + botanical oasis palms + swirling dust devil + warm horizon shimmer + soaring desert birds
-  const sandTrail = !orchard && !buildOptions.low ? createDuneSandTrail(chapter, terrain) : null;
-  if (sandTrail) builder.add(sandTrail.node);
+  const sandTrail = inked && !orchard ? createSandTrench(chapter, terrain, { low: !!buildOptions.low, reducedMotion: !!buildOptions.reducedMotion }) : null;
+  if (sandTrail) for (const sandNode of sandTrail.nodes) builder.add(sandNode);
   for (const palmNode of buildCanalOasisPalmNodes(chapter, terrain, !!buildOptions.reducedMotion)) {
     builder.add(palmNode);
   }
@@ -1529,7 +1529,8 @@ export function buildWorld(chapter: number, buildOptions: BuildOptions = {}): Wo
             siltFx.update({ position: [state.x, state.y - BOARD_DROP, state.z], forward: [fx0(state.yaw), fz0(state.yaw)], speed: flight.speed, altitude: boardAlt, overCanal: isOverCanal }, dt);
           }
           if (sandTrail) {
-            sandTrail.update(app, state.x, state.z, boardAlt, flight.speed, isOverCanal, dt, (wx, wz) => terrain.heightAt(wx, wz));
+            const raised = floorUnder > Math.max(0.6, terrain.heightAt(state.x, state.z)) + 0.5;
+            sandTrail.update(app, { x: state.x, z: state.z, fx, fz, alt: boardAlt, speed: flight.speed, bank: flight.bank, vertical: flight.vertical, boosting: flight.boosting, raised }, dt);
           }
           if (flipbooksOn) {
             const plume = node("wake-plume");
@@ -1540,7 +1541,11 @@ export function buildWorld(chapter: number, buildOptions: BuildOptions = {}): Wo
             const px = state.x - fx * 2.1, py = floorUnder + 0.42, pz = state.z - fz * 2.1;
             const refEye = lastEye?.eye;
             const nearCamera = refEye ? Math.hypot(px - refEye[0], py - refEye[1], pz - refEye[2]) < 5.4 : false;
-            if (wakeK > 0.08 && !nearCamera) {
+            const plumeOn = wakeK > 0.08 && !nearCamera;
+            // Parked out of sight it still counted as a visible effect that drew nothing (EFFECT_ZERO_PIXELS).
+            plume.setVisible(plumeOn);
+            plumeSheet.setVisible(plumeOn);
+            if (plumeOn) {
               plume.setPosition(px, py, pz);
               plume.setScale(0.48 + wakeK * 0.62);
               plumeSheet.setPosition(state.x - fx * 2.5, floorUnder + 0.32, state.z - fz * 2.5);
@@ -1767,6 +1772,7 @@ export function buildWorld(chapter: number, buildOptions: BuildOptions = {}): Wo
         riderAnimation: () => animation,
         resetFx() {
           siltFx?.reset();
+          sandTrail?.reset();
           rippleLeft = 0;
           punchLeft = 0;
           shakeLeft = 0;
