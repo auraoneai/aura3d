@@ -106,6 +106,9 @@ const USER_WHEEL_LAYOUTS = [...TRAFFIC_SPECS.map((t, i) => idolWheelLayout(traff
 import { installSensorPass, scanPulseAt } from "./scanPulse";
 import { createGridVfxQueue, headlightMotesSpec, installGridVfx, manholeLayout, motesAnchor, type GridVfxShot } from "./vfx";
 import { mountTouchPads } from "./touch";
+import { detectSplashTier } from "../../../examples/shared/liquid-splash";
+import { inPuddle, wetStreet } from "./puddles";
+import { createRoadSpray } from "./roadSpray";
 import { bezelState } from "./bezel";
 import { HULL_TAIL_MOUNT, SIGNAL_COLORS, SIGNAL_FADE_S, carBodyEulerZYX, conformalRearLampTransforms, createPitchSpring, roofSensorCrownPose, signalFadeColor } from "./carMotion";
 import { INTRO_SHOT_S, introEnabled, introShots, resultsDof } from "./intro";
@@ -333,9 +336,13 @@ async function bootGridDispatch(): Promise<void> {
   let sceneGen = 0;
   const mountedTier1Nodes = new WeakSet<object>();
   let teleopV64 = createTeleopV64Controller();
+  // Tyre spray and puddle splashes on the wet skies. The same nodes go into every scene; slot 0 is the player.
+  const SPRAY_MIST = { golden: [0.3, 0.31, 0.35], night: [0.1, 0.12, 0.16] } as const;
+  const mistFor = (sky: WeatherPreset) => (sky === "night" ? SPRAY_MIST.night : SPRAY_MIST.golden);
+  const roadSpray = createRoadSpray({ id: "grid-spray", tier: detectSplashTier(!motionOk()), vehicles: 1 + ROAD_USER_COUNT, inPuddle, mist: mistFor(weather) });
   const auraApp = createAuraApp(canvas, {
     ...(coarseMobileDpr !== undefined ? { pixelRatio: coarseMobileDpr } : {}),
-    scene: buildGridDispatchScene(weather, { motionOk: motionOk(), deferTier1Out: activeTier1 }),
+    scene: buildGridDispatchScene(weather, { motionOk: motionOk(), deferTier1Out: activeTier1 }).addMany([...roadSpray.nodes]),
     renderer: { ...GRID_DISPATCH_RENDERER, ...(labOpts.renderer ?? {}) },
     qualityRebuild: { flags: GRID_DISPATCH_FLAGS },
     ...(labOpts.output ? { output: labOpts.output } : {}),
@@ -574,6 +581,7 @@ async function bootGridDispatch(): Promise<void> {
     setResultsDof(false);
     sim.restart();
     presenter.reset();
+    roadSpray.clear();
     hud.hideResults();
     hud.toast("New shift", `${5} fares · ${formatClock(420)} on the clock`);
   }
@@ -766,7 +774,9 @@ async function bootGridDispatch(): Promise<void> {
     teleopV64 = createTeleopV64Controller();
     const nextTier1: GridDispatchTier1Out = { batches: [], fleetCars: {} };
     activeTier1 = nextTier1;
-    auraApp.setScene(buildGridDispatchScene(next, { motionOk: motionOk(), activeCar: S.car, deferTier1Out: nextTier1 }));
+    auraApp.setScene(buildGridDispatchScene(next, { motionOk: motionOk(), activeCar: S.car, deferTier1Out: nextTier1 }).addMany([...roadSpray.nodes]));
+    roadSpray.clear();
+    auraApp.nodes.get("grid-spray-mist")?.setUniform?.("puffTint", [...mistFor(next)]);
     syncSodiumFlare(next);
     applySkyOutput();
     N = bindNodes(auraApp, next);
@@ -1247,6 +1257,7 @@ async function bootGridDispatch(): Promise<void> {
 
     // Traffic and rivals (with near-camera lens clearance on chase views so adjacent cars never slice the foreground)
     const wheelInstances: AuraTransformSpec[] = [];
+    const sprayOn = wetStreet(skyLook) && !lowTier && motionOk() && S.phase === "driving";
     S.users.forEach((u, i) => {
       const vz = rz(pose.uz[i] ?? u.z);
       const baseX = rx(u.laneX);
@@ -1256,6 +1267,7 @@ async function bootGridDispatch(): Promise<void> {
       N.users[i]!.setPosition(clear.x, baseY, vz).setRotation(0, (u.direction === 1 ? 0 : Math.PI) + qaYawAdd, 0).setScale(visible ? [1, 1, 1] : HIDDEN_SCALE).setVisible(visible);
       // Idol wow pass: road wheels roll with the distance each road user covers (presentation only)
       userWheelDistance[i] = shownWheelDistance(userWheelDistance[i] ?? 0, u.speed, frameSeconds, USER_WHEEL_LAYOUTS[i]!.radius);
+      if (sprayOn) roadSpray.vehicle(1 + i, frameSeconds, u.laneX + clear.x - baseX, pose.uz[i] ?? u.z, 0, -u.direction, u.speed, u.width, u.length, visible ? clamp(1 + vz / 60, 0, 1) : 0);
       if (visible) {
         const layout = USER_WHEEL_LAYOUTS[i]!;
         wheelInstances.push(...vehicleWheels(layout, { x: clear.x, y: baseY, z: vz, pitch: 0, yaw: (u.direction === 1 ? 0 : Math.PI) + qaYawAdd, roll: 0 }, userWheelDistance[i]!, 0));
@@ -1341,11 +1353,14 @@ async function bootGridDispatch(): Promise<void> {
 
     // GD-14 runtime VFX: queued impact and objective shots, plus damp/wet tyre mist behind the rear wheels.
     const dampRoad = skyLook.street.drizzle || skyLook.street.asphalt.roughness <= 0.32;
-    vfx.tyres({ dt: frameSeconds, wet: dampRoad && S.phase === "driving", speed: S.player.speed, x: pose.px, z: pose.pz, width: size.width, length: size.length });
+    vfx.tyres({ dt: frameSeconds, wet: dampRoad && !sprayOn && S.phase === "driving", speed: S.player.speed, x: pose.px, z: pose.pz, width: size.width, length: size.length });
     const fire = (shot: GridVfxShot): void => {
       auraApp.effects?.burst(shot.kind, [rx(shot.at[0]), ry(shot.at[1]), rz(shot.at[2])], shot.options);
     };
     vfx.drain({ motionOk: motionOk(), lowTier }, fire);
+    // The on-car cameras sit in front of the player's own tyres.
+    if (sprayOn) roadSpray.vehicle(0, frameSeconds, pose.px, pose.pz, Math.sin(-pose.yaw), -Math.cos(pose.yaw), S.player.speed, size.width, size.length, camMode < 2 ? 1 : 0);
+    roadSpray.frame(auraApp.nodes, frameSeconds, rx(0), ry(0), rz(0));
 
     // Rival tags (C15): the two nearest rivals get a full tag, the rest a small chip on desktop (hidden on narrow mobile).
     const vw = window.innerWidth || 1280;
