@@ -38,8 +38,19 @@ export const ISLAND_GROUND_PALETTE: IslandGroundPalette = {
 };
 
 /** Relief heights (metres) of the derivative bump: rolling turf swells, tussock micro-relief, stratified cliff ledges. */
-export const TERRAIN_BUMP = { meso: 1.35, micro: 0.42, strata: 1.85 } as const;
+export const TERRAIN_BUMP = { meso: 1.35, micro: 0.42, strata: 0.95 } as const;
+/**
+ * Contrast of the cliff bedding: share of light rock in the darkest layer, what the wide and the fine layers add, and the
+ * brightness in and beside a ledge crack. In a hard turn these stripes cross every part of the view up to 9 times a second,
+ * so near-black cracks in pale rock are a flashing hazard (WCAG 2.3.1).
+ */
+export const CLIFF_BEDDING = { base: 0.5, wide: 0.34, fine: 0.1, crack: 0.74, face: 1.06 } as const;
 const bumpDefines = (src: string): string => src
+  .replaceAll("CLIFF_BASE", CLIFF_BEDDING.base.toFixed(2))
+  .replaceAll("CLIFF_WIDE", CLIFF_BEDDING.wide.toFixed(2))
+  .replaceAll("CLIFF_FINE", CLIFF_BEDDING.fine.toFixed(2))
+  .replaceAll("CLIFF_CRACK", CLIFF_BEDDING.crack.toFixed(2))
+  .replaceAll("CLIFF_FACE", CLIFF_BEDDING.face.toFixed(2))
   .replaceAll("TERRAIN_BUMP_MESO", TERRAIN_BUMP.meso.toFixed(2))
   .replaceAll("TERRAIN_BUMP_MICRO", TERRAIN_BUMP.micro.toFixed(2))
   .replaceAll("TERRAIN_BUMP_STRATA", TERRAIN_BUMP.strata.toFixed(2));
@@ -132,10 +143,10 @@ vec4 pwCliffPlane(vec2 uv, float worldY) {
 
   vec3 cliffLight = groundRock * vec3(1.12, 1.09, 1.04);
   vec3 cliffWarm = groundRock * vec3(1.18, 0.98, 0.80);
-  vec3 col = mix(groundRockDark, cliffLight, 0.28 + 0.54 * bandA + 0.18 * bandB);
+  vec3 col = mix(groundRockDark, cliffLight, CLIFF_BASE + CLIFF_WIDE * bandA + CLIFF_FINE * bandB);
   col = mix(col, cliffWarm, chalkVein * 0.36 * grain);
   float crevice = min(ledgeCrack, mix(0.42, 1.0, vertCrack));
-  col *= mix(0.42, 1.10, crevice) * (0.86 + 0.28 * grain);
+  col *= mix(CLIFF_CRACK, CLIFF_FACE, crevice) * (0.86 + 0.28 * grain);
   float h = clamp((bandA * 0.44 + bandB * 0.22 + grain * 0.34) * crevice, 0.0, 1.0);
   return vec4(col, h);
 }
@@ -288,10 +299,10 @@ fn pwCliffPlane(uv: vec2<f32>, worldY: f32, rockCol: vec3<f32>, rockDark: vec3<f
 
   let cliffLight = rockCol * vec3<f32>(1.12, 1.09, 1.04);
   let cliffWarm = rockCol * vec3<f32>(1.18, 0.98, 0.80);
-  var col = mix(rockDark, cliffLight, 0.28 + 0.54 * bandA + 0.18 * bandB);
+  var col = mix(rockDark, cliffLight, CLIFF_BASE + CLIFF_WIDE * bandA + CLIFF_FINE * bandB);
   col = mix(col, cliffWarm, chalkVein * 0.36 * grain);
   let crevice = min(ledgeCrack, mix(0.42, 1.0, vertCrack));
-  col = col * mix(0.42, 1.10, crevice) * (0.86 + 0.28 * grain);
+  col = col * mix(CLIFF_CRACK, CLIFF_FACE, crevice) * (0.86 + 0.28 * grain);
   let h = clamp((bandA * 0.44 + bandB * 0.22 + grain * 0.34) * crevice, 0.0, 1.0);
   return vec4<f32>(col, h);
 }

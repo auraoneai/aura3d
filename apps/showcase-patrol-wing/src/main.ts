@@ -17,6 +17,7 @@ import { assets } from "./aura-assets.route";
 import { PAD_CENTER, RING_GATES, terrainSurface, worldHeight, type RingGate } from "./gameplay/course-data";
 import { DEBRIS_COLOR, SPARKS, SPARK_COLOR, SPARK_KIND, carried, clearOfLens, flashSize } from "./hitFx";
 import { SeaImpacts } from "./seaImpacts";
+import { TurnComfort } from "./turnComfort";
 import { detectSplashTier } from "../../../examples/shared/liquid-splash";
 import { FLIGHT_DT, type FlightInput } from "./gameplay/flight";
 import { GhostPlayer, GhostRecorder } from "./gameplay/ghost";
@@ -606,6 +607,11 @@ app.onFrame(({ dt }) => {
   publishEvidence();
 });
 
+const turnComfort = new TurnComfort(app);
+app.onFrame(({ dt }) => {
+  turnComfort.update(dt, window.innerWidth / Math.max(1, window.innerHeight), rigState.position, sortie.swarm.liveDrones());
+});
+
 let presentedFrames = 0;
 // Black-frame watch reads the canvas right after the engine draws it (onRender); sampling in onFrame runs before the
 // draw and reads a cleared buffer, which walks the self-heal ladder down on a healthy frame.
@@ -941,6 +947,7 @@ app.onRenderTermination?.(({ state }) => {
   safetyNet.dispose();
   a11yHud.dispose();
   impacts.dispose();
+  turnComfort.dispose();
   handles.clear();
   hooks.uninstall();
   if (window.__gameEvidence === latestSnapshot) delete window.__gameEvidence;
