@@ -31,7 +31,7 @@ function hitVariant<T extends keyof typeof CUE_VARIANTS>(cue: T): T | `${T}-${2 
 import { warmCombat } from "./game/combatWarmup";
 import { MotionComfort } from "../../../examples/shared/motion-comfort";
 import { HALL_COMFORT, GlowPacer } from "./game/flashSafety";
-import { createFreezeFrame, leaseSafeWarmApp, swapVenue } from "./game/venueSwap";
+import { createFreezeFrame, leaseSafeWarmApp, RESTORE_CAMERA_MAX_ASPECT, swapVenue } from "./game/venueSwap";
 import { applyIronCrownFeel } from "./game/feelTuning";
 import { publishBackendReport } from "../../showcase-port-shared/backend-report";
 import { publishQaHostStopped } from "../../showcase-port-shared/qa-host";
@@ -795,7 +795,7 @@ function frameSubject(f: FighterRuntime): FrameSubject {
   return { position: [f.body.position[0], f.body.position[1], f.body.position[2]], height: FIGHTER_FRAME_HEIGHT * f.def.scale };
 }
 
-app.camera?.use({
+const fightRig: typeof baseFightingRig = {
   ...baseFightingRig,
   update(ctx) {
     const pose = baseFightingRig.update(ctx);
@@ -885,7 +885,8 @@ app.camera?.use({
     portraitDolly = Number.NaN;
     return { ...pose, position, target, fov: framed.fov };
   }
-});
+};
+app.camera?.use(fightRig);
 const feel = gameFeel.create({ app, time: app.time });
 app.feel?.preset("fighting");
 applyIronCrownFeel(app.feel);
@@ -1166,6 +1167,9 @@ async function configureBout(config: BoutConfig, postPhase?: Phase): Promise<voi
         if (signal.aborted) return;
         app.post?.setEffectEnabled("depthOfField", false);
       },
+      // Without this every venue after the first was drawn from the scene's own still camera: on a phone one fighter filled
+      // the frame, the other stood outside it, and his bright body flashed (WCAG 2.3.1).
+      restoreCamera: () => { if (!signal.aborted && viewAspect() < RESTORE_CAMERA_MAX_ASPECT) app.camera?.use(fightRig); },
       warm: async () => {
         if (signal.aborted || !warmEnabled) return;
         await warmPrograms(leaseSafeWarmApp(app), IC_WARM);

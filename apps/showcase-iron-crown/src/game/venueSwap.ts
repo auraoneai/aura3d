@@ -52,9 +52,17 @@ export interface VenueSwapSteps {
   pauseLoop(): void;
   resumeLoop(): void;
   setScene(): Promise<void>;
+  /** Puts the fight camera back: a new scene brings its own camera, and the engine switches to it. */
+  restoreCamera(): void;
   /** Settle programs and textures of the mounted scene (warmPrograms on leaseSafeWarmApp). */
   warm(): Promise<unknown>;
 }
+
+/**
+ * Widest frame (width over height) whose fight camera is put back after a swap: every frame. `PORTRAIT_FIT_MAX_ASPECT`
+ * (cinematics.ts) here limits it to portrait.
+ */
+export const RESTORE_CAMERA_MAX_ASPECT = Infinity;
 
 /** Freeze the old venue, mount and warm the new one under it, then reveal it. */
 export async function swapVenue(steps: VenueSwapSteps): Promise<{ readonly froze: boolean }> {
@@ -68,6 +76,7 @@ export async function swapVenue(steps: VenueSwapSteps): Promise<{ readonly froze
   if (url) steps.showFreeze(url);
   try {
     await steps.setScene();
+    steps.restoreCamera();
     steps.pauseLoop();
     try {
       await steps.warm();
