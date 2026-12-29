@@ -103,6 +103,19 @@ export const narrowFrom = (aspect: string): string => `1.0 - smoothstep(${f(NARR
 /** Half the width that speeds are measured in, as a tangent like `u_lens`. */
 export const unitFrom = (lens: string): string => `mix(${lens}.x, ${lens}.y * ${f(NARROW.wide)}, narrow)`;
 
+const PEAK = "max(mixed.r, max(mixed.g, mixed.b))";
+/**
+ * Both languages, before and after the brightness limit scales `mixed`. A saturated colour is dark for its strongest channel, so
+ * lifting orange to the brightness of a pale road drove its red far past white and the paint glowed. In a portrait frame no channel
+ * is lifted above the surroundings, or above what it was. The brightness still missing then comes from grey, so the colour gets
+ * paler but keeps its hue. Without the grey the step would stay, and Splat flashes.
+ */
+export const OWN_PEAK = `peak = max(${PEAK}, around);`;
+export const keepHue = (vector: string, scalar: string): string => `
+  ${vector} held = mixed * min(1.0, peak / max(${PEAK}, 1e-4));
+  ${scalar} grey = (dot(mixed, LUMA) - dot(held, LUMA)) / max(peak - dot(held, LUMA), 1e-4);
+  mixed = mix(mixed, held + (peak - held) * grey, narrow);`;
+
 const blurGlsl = (axis: "x" | "y"): string => /* glsl */ `
 void main() {
   float narrow = ${narrowFrom("u_texelSize.y / u_texelSize.x")};
@@ -172,7 +185,8 @@ ${centre < 1 ? `  float beside = u_subject.z > 0.0 ? 1.0 - smoothstep(0.14, 0.3,
   float room = most - ${orNarrow(limit.knee, slim.limit.knee)};
   float cut = over - room * (1.0 - exp(-over / room));
   float wanted = light - sign(light - around) * cut * fade;
-  mixed *= clamp(wanted / max(light, 1e-4), ${orNarrow(gain[0], slim.gain[0])}, ${orNarrow(gain[1], slim.gain[1])});
+  float ${OWN_PEAK}
+  mixed *= clamp(wanted / max(light, 1e-4), ${orNarrow(gain[0], slim.gain[0])}, ${orNarrow(gain[1], slim.gain[1])});${keepHue("vec3", "float")}
   mixed *= min(1.0, 0.98 / max(max(mixed.r, max(mixed.g, mixed.b)), 1e-4));
   outColor = vec4(mixed / (1.0 - max(mixed.r, max(mixed.g, mixed.b))), source.a);
 }`;
@@ -270,7 +284,8 @@ ${centre < 1 ? `  let beside = select(0.0, 1.0 - smoothstep(0.14, 0.3, length((h
   let room = most - ${orNarrow(limit.knee, slim.limit.knee)};
   let cut = over - room * (1.0 - exp(-over / room));
   let wanted = light - sign(light - around) * cut * fade;
-  mixed = mixed * clamp(wanted / max(light, 1e-4), ${orNarrow(gain[0], slim.gain[0])}, ${orNarrow(gain[1], slim.gain[1])});
+  let ${OWN_PEAK}
+  mixed = mixed * clamp(wanted / max(light, 1e-4), ${orNarrow(gain[0], slim.gain[0])}, ${orNarrow(gain[1], slim.gain[1])});${keepHue("let", "let")}
   mixed = mixed * min(1.0, 0.98 / max(max(mixed.r, max(mixed.g, mixed.b)), 1e-4));
   return vec4<f32>(mixed / (1.0 - max(mixed.r, max(mixed.g, mixed.b))), source.a);
 }`;

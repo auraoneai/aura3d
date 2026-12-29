@@ -10,7 +10,7 @@
  * - The nearest puddle is not drawn out, so its edge stays crisp. Its brightness is limited like everything else.
  */
 import { effects, type AuraCustomPostPass } from "@aura3d/engine";
-import { MotionComfort, narrowFrom, narrowStrength, orNarrow, unitFrom, type ComfortHost, type ComfortPose, type ComfortStrength, type ComfortSubject } from "../shared/motion-comfort";
+import { MotionComfort, OWN_PEAK, keepHue, narrowFrom, narrowStrength, orNarrow, unitFrom, type ComfortHost, type ComfortPose, type ComfortStrength, type ComfortSubject } from "../shared/motion-comfort";
 import type { PuddleSpot } from "./streetFx";
 
 /**
@@ -101,7 +101,8 @@ void main() {
   float room = (light > around ? ${orNarrow(limit.bright, slim.limit.bright)} : ${orNarrow(limit.dark, slim.limit.dark)}) - ${orNarrow(limit.knee, slim.limit.knee)};
   float over = max(abs(light - around) - ${orNarrow(limit.knee, slim.limit.knee)}, 0.0);
   float wanted = light - sign(light - around) * (over - room * (1.0 - exp(-over / room))) * fade;
-  mixed *= clamp(wanted / max(light, 1e-4), ${orNarrow(gain[0], slim.gain[0])}, ${orNarrow(gain[1], slim.gain[1])});
+  float ${OWN_PEAK}
+  mixed *= clamp(wanted / max(light, 1e-4), ${orNarrow(gain[0], slim.gain[0])}, ${orNarrow(gain[1], slim.gain[1])});${keepHue("vec3", "float")}
   float red = smoothstep(0.45, 0.7, mixed.r / max(mixed.r + mixed.g + mixed.b, 1e-4));
   mixed = mix(mixed, vec3(dot(mixed, LUMA)), red * fade * ${f(red)});
   mixed *= min(1.0, 0.98 / max(max(mixed.r, max(mixed.g, mixed.b)), 1e-4));
@@ -179,7 +180,8 @@ fn puddleOn(at: vec2<f32>, z: f32) -> f32 {
   let room = select(${orNarrow(limit.dark, slim.limit.dark)}, ${orNarrow(limit.bright, slim.limit.bright)}, light > around) - ${orNarrow(limit.knee, slim.limit.knee)};
   let over = max(abs(light - around) - ${orNarrow(limit.knee, slim.limit.knee)}, 0.0);
   let wanted = light - sign(light - around) * (over - room * (1.0 - exp(-over / room))) * fade;
-  mixed = mixed * clamp(wanted / max(light, 1e-4), ${orNarrow(gain[0], slim.gain[0])}, ${orNarrow(gain[1], slim.gain[1])});
+  let ${OWN_PEAK}
+  mixed = mixed * clamp(wanted / max(light, 1e-4), ${orNarrow(gain[0], slim.gain[0])}, ${orNarrow(gain[1], slim.gain[1])});${keepHue("let", "let")}
   let red = smoothstep(0.45, 0.7, mixed.r / max(mixed.r + mixed.g + mixed.b, 1e-4));
   mixed = mix(mixed, vec3<f32>(dot(mixed, LUMA)), red * fade * ${f(red)});
   mixed = mixed * min(1.0, 0.98 / max(max(mixed.r, max(mixed.g, mixed.b)), 1e-4));
