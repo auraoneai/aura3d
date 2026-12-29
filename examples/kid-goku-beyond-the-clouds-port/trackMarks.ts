@@ -23,6 +23,8 @@ export const TRACK_BUDGETS: Readonly<Record<Exclude<GroundFxTier, "off">, TrackB
 /** Metres of road between two rows of a groove, and texture repeats per metre (terrain.ts `buildGround`). */
 const ROW = 0.45, TILE = 1 / 5.5;
 const LOG_HALF = 3.1, BOULDER_HALF = 0.8;
+/** Half length and half width (m) of a footprint. */
+export const PRINT_SIZE = [0.46, 0.27] as const;
 const COLUMNS = 15, PRINT = { nu: 7, nv: 5 } as const, CRATER = { rings: 6, spokes: 18 } as const;
 /** The road's centre is up to 3 cm higher than its edges; marks sit just above that. */
 const deck = (lat: number): number => (1 - Math.min(1, Math.abs(lat) / ROAD_HALF)) * 0.028;
@@ -107,11 +109,13 @@ function craterIndices(): number[] {
 
 /** Cross-section of a groove at `x` (-1..1 over its half width plus banks): height (m), shade and cover. */
 export function grooveProfile(x: number, rough: number): { readonly lift: number; readonly shade: number; readonly alpha: number } {
-  const a = Math.abs(x), bank = Math.exp(-(((a - 0.84) / 0.075) ** 2));
+  // Pressed, darker earth in the bed, a shadowed foot under each bank, and a pale sunlit crest: on the sand the earlier, even
+  // shading read as the same ground from the chase camera.
+  const a = Math.abs(x), bank = Math.exp(-(((a - 0.82) / 0.09) ** 2)), foot = Math.exp(-(((a - 0.66) / 0.07) ** 2));
   return {
-    lift: 0.012 + bank * (0.13 + 0.11 * rough),
-    shade: 0.62 + 0.1 * rough + bank * 0.62,
-    alpha: 1 - smooth(0.9, 1, a)
+    lift: 0.012 + bank * (0.2 + 0.12 * rough),
+    shade: 0.44 + 0.08 * rough - 0.16 * foot + bank * 0.9,
+    alpha: 1 - smooth(0.92, 1, a)
   };
 }
 
@@ -197,9 +201,11 @@ export class TrackMarks {
   step(s: number, lat: number, speed: number): void {
     if (!this.mounted || !this.solid(s, lat)) return;
     const mesh = this.prints!, base = mesh.open(), { nu, nv } = PRINT, up = frameAt(s).up, tilt = (this.random() - 0.5) * 0.3;
+    // A scuffed print about twice the boot (the chase camera sees it 3 to 8 m away): a dark pressed hollow and a pale lip of
+    // earth pushed up behind it.
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
       const u = (i / (nu - 1)) * 2 - 1, v = (j / (nv - 1)) * 2 - 1, d = Math.hypot(u, v), lip = Math.exp(-(((d - 0.78) / 0.16) ** 2)) * (u < 0 ? 1 : 0.55);
-      mesh.put(base + j * nu + i, s + u * 0.3 - v * 0.17 * tilt, lat + v * 0.17 + u * 0.3 * tilt, 0.014 + 0.045 * lip, up, 0.45 + 0.75 * lip, 1 - smooth(0.86, 1, d));
+      mesh.put(base + j * nu + i, s + u * PRINT_SIZE[0] - v * PRINT_SIZE[1] * tilt, lat + v * PRINT_SIZE[1] + u * PRINT_SIZE[0] * tilt, 0.014 + 0.07 * lip, up, 0.3 + 1.05 * lip, 1 - smooth(0.86, 1, d));
     }
     this.throwEarth(s, lat, -1, 0, 1.3 + speed * 0.07, 1.9, 5, 0.3, 1.1);
   }
