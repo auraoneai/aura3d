@@ -19,6 +19,7 @@ import { buildWorld, type WorldRuntime } from "./world";
 import { LOOK, QA_CROPS } from "./look";
 import { HudWriter, TANK_LOW_PERCENT, coveragePercent, tankPercent } from "./hud";
 import { ScreenFx, flashFor, flashStrength } from "./fx";
+import { TurfComfort } from "./comfort";
 import { createTurfSound, diffSounds, type FrameState } from "./audio";
 import { AutoplayDriver, RESULTS_HOLD_SECONDS, TurfAutopilot } from "./autopilot";
 import { HOWTO_SEEN_KEY, createHowto } from "./howto";
@@ -46,6 +47,8 @@ const presenter = createTurfPresenter(() => sim);
 const steady = new ChaseCamera(sim);
 let app: AuraApp | undefined;
 let runtime: WorldRuntime | undefined;
+/** Softens what streams past beside and behind the kart (flash safety, comfort.ts). */
+let comfort: TurfComfort | undefined;
 let ready = false;
 let disposed = false;
 let steps = 0;
@@ -215,7 +218,7 @@ function reactToFrame(): void {
 
 /* ------------------------------------------------------------------ frame */
 
-function render(live = false): void {
+function render(live = false, frameSeconds = 0): void {
   if (!app || !runtime || renderFailed || isPageHidden()) return;
   try {
     const shown = live ? presenter.present(loop, true) : undefined;
@@ -228,6 +231,7 @@ function render(live = false): void {
       impactRoll: impactFrame.shakeRoll,
       impactFov: impactFrame.fovDeltaDeg
     });
+    comfort?.update(frameSeconds, canvas.clientWidth / Math.max(1, canvas.clientHeight), shown ? shown.distance - shown.back : sim.o.distance, shown?.laneOffset ?? sim.o.laneOffset);
     app.step(0);
   } catch (error) {
     renderFailed = true;
@@ -270,7 +274,7 @@ const loop = createFixedStepLoop({
     impactFrame = config.manual
       ? { simDt: 0, frozen: false, shakeOffset: [0, 0, 0], shakeRoll: 0, fovDeltaDeg: 0 }
       : impact.step(frameSeconds);
-    render(!config.manual && sim.o.phase === "playing");
+    render(!config.manual && sim.o.phase === "playing", frameSeconds);
     updateHud();
   }
 });
@@ -314,6 +318,8 @@ async function boot(): Promise<void> {
     ready = false;
     loop.stop();
     runtime = undefined;
+    comfort?.dispose();
+    comfort = undefined;
     qa.uninstall();
     sound.dispose();
   });
@@ -324,6 +330,7 @@ async function boot(): Promise<void> {
   if (disposed) return;
   loading.set(0.5);
   runtime = world.bind(app);
+  comfort = new TurfComfort(app);
   runtime.update(sim, canvas.clientWidth / Math.max(1, canvas.clientHeight), { camera: steady.at(1), reducedMotion });
   runtime.warm(true);
   loading.set(0.65);

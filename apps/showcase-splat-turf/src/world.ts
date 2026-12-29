@@ -258,6 +258,8 @@ const PROGRAMS = {
   toonTone: () => hazed(toonSpec([1, 1, 1], undefined, [0, 0, 0], true), NEAR_HAZE),
   /** Towards the sunlit cloud behind them, from 32 m in. */
   pennant: () => fadedNear(PROGRAMS.toonTone(), { color: linear("#eef2f6"), full: 15, none: 32, max: 0.85 }),
+  /** The can islands: two or three a second pass on each side, and their dark undersides flashed against the clouds. */
+  islet: () => fadedNear(PROGRAMS.toonTone(), { color: linear("#eef2f6"), full: 14, none: 34, max: 0.72 }),
   cloud: () => hazed(toonSpec([1, 1, 1], undefined, linear("#7ba6cc"), true), CLOUD_HAZE),
   far: () => hazed(toonSpec([1, 1, 1], undefined, linear("#8bb4d8"), true), FAR_HAZE),
   glow: () => glowSpec(2.1),
@@ -272,6 +274,7 @@ export function allProgramSpecs(): readonly { readonly name: string; readonly sp
     { name: "toon", spec: PROGRAMS.toon(LOOK.road) },
     { name: "toon-tone", spec: PROGRAMS.toonTone() },
     { name: "pennant", spec: PROGRAMS.pennant() },
+    { name: "islet", spec: PROGRAMS.islet() },
     {
       name: "wet-ink-ribbon",
       spec: wetInkRibbonSpec({
@@ -517,6 +520,7 @@ export function buildWorld(options: WorldOptions): World {
     {
       toonTone: PROGRAMS.toonTone(),
       pennant: PROGRAMS.pennant(),
+      islet: PROGRAMS.islet(),
       cloud: PROGRAMS.cloud(),
       far: PROGRAMS.far(),
       keel: PROGRAMS.toon(LOOK.keel),

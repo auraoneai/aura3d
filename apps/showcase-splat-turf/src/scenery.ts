@@ -211,6 +211,8 @@ export interface SceneryPrograms {
   readonly toonTone: CustomSpec;
   /** `toonTone` that loses its contrast close to the camera: 12 to 18 pennants a second pass there on each side. */
   readonly pennant: CustomSpec;
+  /** `toonTone` that fades towards the clouds close to the camera, for the islands under the paint cans. */
+  readonly islet: CustomSpec;
   readonly cloud: CustomSpec;
   readonly far: CustomSpec;
   readonly keel: CustomSpec;
@@ -272,7 +274,7 @@ export function addScenery(
   }
   addBatch("bulbs", bulbs, programs.glow);
   addBatch("pennants", pennants, programs.pennant);
-  addBatch("islets", islets, programs.toonTone);
+  addBatch("islets", islets, programs.islet);
 
   // Idol street-sport arena sideline set pieces: one static instanced GLB node per kind spanning two 96 m belt tiles.
   const arenaBelts = createArenaBeltNodes();
