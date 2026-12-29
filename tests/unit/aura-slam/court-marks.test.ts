@@ -48,7 +48,31 @@ describe("Aura Slam court marks", () => {
     const s = stage("hard");
     dash(s, 66);
     expect(s.marks.slides).toBe(1);
-    expect(s.marks.count).toBeGreaterThan(3);
+    expect(s.marks.count).toBe(1);
+  });
+
+  it("keeps the hard court tidy: a few short thin scuffs that never pile up, and no footprints", () => {
+    const { long, wide, apart } = MARK_LOOKS.hard!.scuff!;
+    // the dark part covers about 0.62 of the mark: no longer than a shoe and a little drag, and about a hand's width at most
+    expect(long * 2 * 0.62).toBeLessThanOrEqual(0.36);
+    expect(wide * 2 * 0.62).toBeLessThanOrEqual(0.11);
+    const engine = (createMatchEngine as unknown as (o: object) => { state: MarkState; step(dt: number): void })({ difficulty: "beginner", venue: "hard" });
+    const rng = mulberry32(7), s = stage("hard"), scuffs = new Map<string, readonly [number, number]>();
+    for (let t = 0; t < 60 * 60; t++) { humanPolicy(engine as never, rng, t); engine.step(1 / 60); s.marks.update(s.app, engine.state, 1 / 60); }
+    let balls = 0;
+    for (let i = 0; i < MARK_BUDGETS.full.marks; i++) {
+      if (!(s.marks.normals[i * 12 + 1]! > 0)) continue;
+      const kind = Math.floor(s.marks.uvs[i * 8 + 1]!), P = s.marks.positions, o = i * 12;
+      if (kind === 0) balls++;
+      else scuffs.set(String(i), [(P[o]! + P[o + 6]!) / 2, (P[o + 2]! + P[o + 8]!) / 2]);
+      expect(kind).toBeLessThan(2);
+    }
+    const at = [...scuffs.values()];
+    for (let a = 0; a < at.length; a++) for (let b = 0; b < a; b++) expect(Math.hypot(at[a]![0] - at[b]![0], at[a]![1] - at[b]![1])).toBeGreaterThan(apart - 1e-3);
+    console.log("one minute of hard court:", at.length, "scuffs,", balls, "ball marks");
+    expect(at.length).toBeGreaterThan(2);
+    expect(at.length).toBeLessThan(30);
+    expect(balls).toBeGreaterThan(5);
   });
 
   it("marks one ball skid per bounce, along the ball's flight", () => {

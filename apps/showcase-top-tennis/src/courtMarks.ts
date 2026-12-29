@@ -33,8 +33,11 @@ export interface MarkLook {
   readonly ball?: string;
   /** Metres between shoe marks while running; 0 for none. */
   readonly stride: number;
-  /** Length and width of a slide against one on clay (1 when absent): rubber leaves thin streaks. */
-  readonly streak?: readonly [number, number];
+  /**
+   * Hard courts: a slide leaves one short rubber scuff instead of a long furrow. Half length and half width (m), strength, the
+   * running speed (m/s) and the pause (s) it takes, and how far (m) scuffs keep from each other, so they never pile up.
+   */
+  readonly scuff?: { readonly long: number; readonly wide: number; readonly alpha: number; readonly from: number; readonly pause: number; readonly apart: number };
   /** Seconds a mark stays; Infinity keeps it until the match ends or the pool is full. */
   readonly seconds: number;
 }
@@ -45,7 +48,7 @@ export const MARK_LOOKS: Readonly<Record<string, MarkLook>> = {
   desert: { cut: "#cfa677", lip: "#eccb9c", cutAlpha: 0.55, lipAlpha: 0.85, bits: "#d3ab7c", thrown: 0.8, stride: 0.95, seconds: 45 },
   moon: { cut: "#8f949b", lip: "#c9ced5", cutAlpha: 0.5, lipAlpha: 0.8, bits: "#a4a9b0", thrown: 0.7, stride: 0.95, seconds: 60 },
   // New York is what a first visitor sees: black rubber from the shoes, pale felt from the ball
-  hard: { cut: "#081019", lip: "#a9c6d8", ball: "#e6f0cf", cutAlpha: 0.84, lipAlpha: 0.1, bits: "#d5e2ea", thrown: 0.4, stride: 1.9, streak: [0.62, 0.5], seconds: 90 }
+  hard: { cut: "#081019", lip: "#a9c6d8", ball: "#e6f0cf", cutAlpha: 0.84, lipAlpha: 0.1, bits: "#d5e2ea", thrown: 0.25, stride: 0, scuff: { long: 0.28, wide: 0.085, alpha: 0.72, from: 3.2, pause: 1.2, apart: 0.9 }, seconds: 60 }
 };
 export const markLook = (venue: string): MarkLook => MARK_LOOKS[venue] ?? MARK_LOOKS.hard!;
 
@@ -297,9 +300,10 @@ export class CourtMarks {
     if (!(now < TELEPORT)) { f[2] = f[3] = 0; return; }
     const before = Math.hypot(f[2]!, f[3]!), kept = before > 0.01 ? (vx * f[2]! + vz * f[3]!) / before : 0;
     // The foot plants when the run loses a third of its speed, or turns, within the smoothing time of about 0.1 s.
-    if (before > BRAKE_FROM && kept < before * 0.62 && f[4] === 0) {
+    const scuff = this.look.scuff;
+    if (before > (scuff?.from ?? BRAKE_FROM) && kept < before * 0.62 && f[4] === 0) {
       this.slide(x, z, f[2]! / before, f[3]! / before, before);
-      f[4] = 0.45;
+      f[4] = scuff?.pause ?? 0.45;
     }
     const k = 1 - Math.exp(-dt / 0.1);
     f[2] = f[2]! + (vx - f[2]!) * k; f[3] = f[3]! + (vz - f[3]!) * k;
@@ -313,11 +317,29 @@ export class CourtMarks {
   }
 
   private slide(x: number, z: number, dx: number, dz: number, speed: number): void {
-    const [length, width] = this.look.streak ?? [1, 1], long = Math.min(1.25, 0.42 + speed * 0.13) * length, side = this.random() < 0.5 ? -1 : 1;
+    const scuff = this.look.scuff, long = Math.min(1.25, 0.42 + speed * 0.13), side = this.random() < 0.5 ? -1 : 1;
+    if (scuff) {
+      const sx = x - dz * 0.2 * side, sz = z + dx * 0.2 * side;
+      if (this.scuffNear(sx, sz, scuff.apart)) return;
+      this.slides++;
+      this.stamp(sx, sz, dx, dz, scuff.long, scuff.wide, SLIDE, scuff.alpha);
+      this.toss(sx, sz, dx, dz, 9, 14, 1.2 + speed * 0.3);
+      return;
+    }
     this.slides++;
-    this.stamp(x + dx * long * 0.35 - dz * 0.2 * side, z + dz * long * 0.35 + dx * 0.2 * side, dx, dz, long, 0.25 * width, SLIDE, 1);
-    this.stamp(x - dx * long * 0.2 + dz * 0.24 * side, z - dz * long * 0.2 - dx * 0.24 * side, dx, dz, long * 0.55, 0.17 * width, SLIDE, 0.85);
+    this.stamp(x + dx * long * 0.35 - dz * 0.2 * side, z + dz * long * 0.35 + dx * 0.2 * side, dx, dz, long, 0.25, SLIDE, 1);
+    this.stamp(x - dx * long * 0.2 + dz * 0.24 * side, z - dz * long * 0.2 - dx * 0.24 * side, dx, dz, long * 0.55, 0.17, SLIDE, 0.85);
     this.toss(x + dx * long * 0.9, z + dz * long * 0.9, dx, dz, 9, 14, 1.2 + speed * 0.3);
+  }
+
+  /** Whether a scuff that is still there lies closer than `apart` metres. */
+  private scuffNear(x: number, z: number, apart: number): boolean {
+    for (let i = 0; i < this.capacity; i++) {
+      if (this.born[i]! < 0 || Math.floor(this.uvs[i * 8 + 1]!) !== SLIDE) continue;
+      const o = i * 12;
+      if (Math.hypot((this.positions[o]! + this.positions[o + 6]!) / 2 - x, (this.positions[o + 2]! + this.positions[o + 8]!) / 2 - z) < apart) return true;
+    }
+    return false;
   }
 
   private bounce(state: MarkState): void {
