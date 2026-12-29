@@ -39,14 +39,16 @@ describe("shadowstep motion fade", () => {
     expect(screenSpeed(run(0).fade.uniforms, 0.5, 0.1, 6)).toBeLessThan(0.01);
   });
 
-  it("draws out about two rows of cobbles where they pass fastest, and never more than a sixteenth of the view", () => {
-    const { uniforms } = run(25).fade, { seconds, longest } = RUN_SMEAR.smear;
-    for (const [v, depth] of [[0.03, 5.5], [0.1, 6.3], [0.18, 7.5]] as const) {
-      const speed = screenSpeed(uniforms, 0.5, v, depth), covered = Math.min(seconds, longest / speed);
-      // Metres of street under the smear; a row of stones is 0.57 m.
-      expect(covered * 25).toBeGreaterThan(0.57);
-    }
-    expect(longest).toBeLessThanOrEqual(0.06);
+  it("leaves less than a flash between the brightest and the darkest detail, and never smears more than 3.5% of the view", () => {
+    // Compressed value to display brightness: AgX and the game's contrast.
+    const shown = (v: number): number => {
+      const x = Math.min(1, Math.max(0, (Math.log2(Math.max(v / (1 - v), 1e-10)) + 12.47393) / 16.499999));
+      const y = 15.5 * x ** 6 - 40.14 * x ** 5 + 31.96 * x ** 4 - 6.868 * x ** 3 + 0.4298 * x * x + 0.1191 * x - 0.00232;
+      return Math.min(1, Math.max(0, (Math.max(0, y) - 0.5) * 1.26 + 0.5)) ** 2.2;
+    };
+    const { bright, dark } = RUN_SMEAR.limit;
+    for (let around = 0.05; around < 0.45; around += 0.005) expect(shown(around + bright) - shown(Math.max(0.001, around - dark))).toBeLessThan(0.1);
+    expect(RUN_SMEAR.smear.longest).toBeLessThanOrEqual(0.035);
   });
 
   it("does not switch on and off while a hit shakes the camera", () => {

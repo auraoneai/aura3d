@@ -17,8 +17,8 @@ import { MotionComfort, type ComfortHost, type ComfortPose, type ComfortStrength
  * the share of the smear left next to the runner, so the ground under the runner and the clones stays readable.
  */
 export const RUN_SMEAR: Omit<ComfortStrength, "centre"> & { readonly red: number } = {
-  from: 0.15, full: 0.4, smear: { seconds: 0.045, longest: 0.055, spacing: 8, taps: 8, behind: 0.15 },
-  limit: { knee: 0.012, bright: 0.03, dark: 0.045 }, gain: [0.3, 3], red: 0.3
+  from: 0.15, full: 0.4, smear: { seconds: 0.025, longest: 0.03, spacing: 8, taps: 5, behind: 0.15 },
+  limit: { knee: 0.01, bright: 0.024, dark: 0.034 }, gain: [0.3, 3], red: 0.3
 };
 export const BESIDE = { share: 0.35, near: 0.1, far: 0.3 } as const;
 export const CLONES = 3;

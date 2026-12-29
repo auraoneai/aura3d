@@ -501,7 +501,8 @@ void main() {
   float facing = clamp(dot(N, V), 0.0, 1.0);
   vec3 d = reflect(-V, N);
   float up = clamp(d.y, 0.0, 1.0);
-  vec3 sky = mix(puddleHorizon, puddleZenith, smoothstep(0.16, 0.62, up));
+  // The blue is lifted and starts far out: in orange alone a puddle looks like dry stone.
+  vec3 sky = mix(puddleHorizon, puddleZenith * 2.4, smoothstep(0.02, 0.4, up));
   vec2 q = d.xz / max(0.08, d.y) * 1.2;
   float cl = vnoise(q * 0.6) + vnoise(q * 1.3) * 0.7;
   sky = mix(sky, puddleCloud, smoothstep(0.85, 1.2, cl) * 0.35);
@@ -510,7 +511,7 @@ void main() {
   float inward = abs(vSide) + slope.x * 0.35 + slope.y * 0.2;
   float houses = smoothstep(-0.03, 0.05, inward - (0.42 + 0.22 * gable));
   sky = mix(sky, vec3(0.15, 0.1, 0.09), houses * 0.9);
-  vec3 water = vec3(0.012, 0.011, 0.015) + sky * (0.42 + 0.4 * pow(1.0 - facing, 4.0));
+  vec3 water = vec3(0.012, 0.011, 0.015) + sky * (0.7 + 0.2 * pow(1.0 - facing, 4.0));
   water *= min(1.0, 0.26 / max(dot(water, vec3(0.2126, 0.7152, 0.0722)), 1e-4));
   float shore = vDepth + (fbm(p * 1.7) - 0.45) * 0.35;
   float edge = smoothstep(0.22, 0.62, shore);

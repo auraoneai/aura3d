@@ -28,7 +28,8 @@ export function groundKind(s: number): Ground {
   return biome === "rooftops" ? "roof" : biome.startsWith("forest") ? "forest" : "street";
 }
 
-const ROOF: readonly Rgb[] = [hexLinear("#46598a"), hexLinear("#5a6ea2"), hexLinear("#b56a48")];
+/** Terracotta undersides and a pale glaze: tiles as blue as the roof could not be seen on it. */
+const ROOF: readonly Rgb[] = [hexLinear("#b9704c"), hexLinear("#c99468"), hexLinear("#93a3c6")];
 const BARK: readonly Rgb[] = [hexLinear("#5b4430"), hexLinear("#7a5a38"), hexLinear("#6f7a3a")];
 const DUST: Readonly<Record<Ground, Rgb>> = { roof: [0.36, 0.27, 0.26], forest: [0.2, 0.17, 0.1], street: [0.33, 0.27, 0.22] };
 
@@ -65,7 +66,7 @@ export const PUDDLES: readonly Puddle[] = (() => {
   for (let s = 24, i = 0; s < COURSE_LENGTH - 60; i++) {
     const width = pathWidth(s), level = Math.abs(groundHeight(s + 3) - groundHeight(s - 3)) < 0.12;
     if (groundKind(s) === "street" && biomeAt(s) !== "bridge" && level) {
-      list.push({ s, lat: (i % 2 ? 1 : -1) * width * (0.08 + 0.08 * noise(i)), along: 1.5 + 1.1 * noise(i + 40), across: width * (0.27 + 0.05 * noise(i + 80)), turn: noise(i + 120) * 6.28 });
+      list.push({ s, lat: (i % 2 ? 1 : -1) * width * (0.08 + 0.08 * noise(i)), along: 2.1 + 1.4 * noise(i + 40), across: width * (0.27 + 0.05 * noise(i + 80)), turn: noise(i + 120) * 6.28 });
     }
     s += 13 + 9 * noise(i + 160);
   }
@@ -75,7 +76,7 @@ export const PUDDLES: readonly Puddle[] = (() => {
 /** The puddle under a point of the street, or -1. */
 export function puddleAt(s: number, lat: number): number {
   let lo = 0, hi = PUDDLES.length - 1;
-  while (lo < hi) { const mid = (lo + hi) >> 1; if (PUDDLES[mid]!.s + 3 < s) lo = mid + 1; else hi = mid; }
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (PUDDLES[mid]!.s + 4 < s) lo = mid + 1; else hi = mid; }
   const p = PUDDLES[lo];
   return p && Math.hypot((s - p.s) / p.along, (lat - p.lat) / p.across) < 0.85 ? lo : -1;
 }
@@ -261,7 +262,7 @@ export function createStreetFx(options: { readonly low: boolean; readonly reduce
       for (let i = 0; i < Math.round((count * budget.pieces) / STREET_BUDGETS.full.pieces + 0.3); i++) {
         const out = random() < 0.5 ? -1 : 1, s = state.s + 0.6 + random() * 1.4, lat = Math.max(-half, Math.min(half, state.x + out * (0.2 + random() * 0.5)));
         pieces.throw(s, lat, pathY(s, lat) + 0.12, state.speed * (0.72 + 0.32 * random()), out * (0.8 + 2.6 * random()) * force, (2.2 + 2.6 * random()) * force,
-          random() * 6.28, (random() - 0.5) * 22, kind === "roof" ? 0.26 + 0.16 * random() : 0.12 + 0.12 * random(), 1.5 + 0.9 * random(), colors[Math.floor(random() * colors.length)]!);
+          random() * 6.28, (random() - 0.5) * 22, kind === "roof" ? 0.4 + 0.2 * random() : 0.12 + 0.12 * random(), 1.5 + 0.9 * random(), colors[Math.floor(random() * colors.length)]!);
       }
     }
     routeInto(f, state.s + 0.5);

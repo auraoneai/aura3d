@@ -34,6 +34,9 @@ describe("shadowstep street effects", () => {
       expect(Math.abs(p.lat)).toBeLessThan(pathWidth(p.s) / 2);
       expect(Math.abs(groundHeight(p.s + 1) - groundHeight(p.s - 1))).toBeLessThan(0.1);
       expect(puddleAt(p.s, p.lat)).toBe(i);
+      // Both ends count as wet, and the sheet lies on the street between its corners.
+      for (const end of [-0.8, 0.8]) expect(puddleAt(p.s + end * p.along, p.lat)).toBe(i);
+      for (const half of [-1, 1]) expect(Math.abs(groundHeight(p.s + half * p.along * 0.25) - (groundHeight(p.s) + groundHeight(p.s + half * p.along * 0.5)) / 2)).toBeLessThan(0.015);
       if (i) expect(p.s - PUDDLES[i - 1]!.s).toBeGreaterThanOrEqual(13);
     });
   });
