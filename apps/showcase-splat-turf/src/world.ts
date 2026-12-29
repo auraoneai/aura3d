@@ -74,6 +74,8 @@ import {
 import type { CameraPose, Shown } from "./presentation";
 import { fadedNear, glowSpec, hazed, sunShadowedDeck, sunsetSkyOptions, type Haze } from "./art/haze";
 import { RUN_FRAME_BOUNDS, addScenery } from "./scenery";
+import { createRoadPaint } from "../../../examples/shared/road-fx";
+import { detectSplashTier } from "../../../examples/shared/liquid-splash";
 import { ballSquash, contactShadowSpec, glossyBallSpec } from "./art/ball";
 import {
   createTurfSplatSurface,
@@ -505,6 +507,10 @@ export function buildWorld(options: WorldOptions): World {
     max: [16, 16, 16]
   });
 
+  // Thick paint thrown on every can, solvent, rival and stretch hit.
+  const roadPaint = createRoadPaint({ id: "turf-paint", tier: detectSplashTier(false), halfRoad: 3.2, floor: CELL_Y + 0.02, seed: 0x70f1 });
+  for (const paint of roadPaint.nodes) builder.add(paint);
+
   const scenery = addScenery(
     builder,
     (id, batch, spec) => addBatch(id, batch, spec),
@@ -867,6 +873,8 @@ export function buildWorld(options: WorldOptions): World {
           slot.rgb = rgb;
         }
 
+        roadPaint.hit({ x: laneX, y: 0.4, road: -lastRoadZ, rgb, speed: lastSpeed, strength: kind === "eraser" || kind === "finish" ? 1.3 : 1 }, lastReduced);
+
         // Erupt glossy 3D bouncing wet-paint droplets that arc upward and rebound elastically off the turf deck.
         const dropCount = kind === "finish" ? 18 : kind === "eraser" ? 16 : kind === "solvent" ? 13 : 10;
         const altRgb = linear(kind === "eraser" ? LOOK.ball : kind === "solvent" ? "#ffffff" : paintColorFor(Math.floor(lastDistance)));
@@ -905,6 +913,9 @@ export function buildWorld(options: WorldOptions): World {
 
       let stShockActive = false;
       let lastReduced = false;
+      let lastRoadZ = 0;
+      let lastSpeed = 0;
+      const paintNodes: Pick<AuraApp["nodes"], "get"> = { get: (id) => app.nodes.get?.(id) };
 
       function updateInkBursts(dt: number, reduced: boolean): void {
         lastReduced = reduced;
@@ -1060,6 +1071,9 @@ export function buildWorld(options: WorldOptions): World {
         }
 
         const paintDt = time >= lastTime && time - lastTime < 0.25 ? time - lastTime : 0;
+        if (roadZ < lastRoadZ - 5 || o.phase === "splash") roadPaint.clear();
+        lastRoadZ = roadZ; lastSpeed = o.speed;
+        roadPaint.frame(paintNodes, paintDt, roadZ);
         updatePaint(sim, distance, laneOffset, time, paintDt, reduced);
 
         // Solvent strips and pressurized aerosol cans: written when they spawn / recycle.
@@ -1373,6 +1387,7 @@ export function buildWorld(options: WorldOptions): World {
         particles.flush(node("particles"));
         splashDroplets.flush(node("splash-droplets"), false);
         inkBursts.flush(node("ink-bursts"), false);
+        roadPaint.warm(paintNodes, on);
       }
 
       return {
