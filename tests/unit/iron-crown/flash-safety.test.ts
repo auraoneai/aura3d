@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { AuraSceneNode } from "@aura3d/engine";
 import { arenaDriftingEmbersNodes, arenaSpectatorCrowdNodes, arenaStrikeShockwaveNodes, BOUNCE_INTENSITY, crimsonArenaBannerNodes, stepArenaDriftingEmbers, stepArenaSpectatorCrowd, STRIKE_RING, STRIKE_SHOCKWAVE_IDS, triggerArenaStrikeShockwave } from "../../../apps/showcase-iron-crown/src/game/colosseumVisuals";
-import { calmInlays, GLOW_GAP_SECONDS, GlowPacer, INLAY, linearLuminance, OXBLOOD } from "../../../apps/showcase-iron-crown/src/game/flashSafety";
+import { calmInlays, GLOW_GAP_SECONDS, GlowPacer, HALL_COMFORT, INLAY, linearLuminance, OXBLOOD } from "../../../apps/showcase-iron-crown/src/game/flashSafety";
 import { arenaBannerClothNodes } from "../../../apps/showcase-iron-crown/src/game/arena";
 import { acesFilmicToneMapping } from "../../../packages/rendering/src/post/ToneOperators";
 import { IRON_CROWN_FEEL } from "../../../apps/showcase-iron-crown/src/game/feelTuning";
@@ -16,7 +16,10 @@ describe("flash safety", () => {
     const main = readFileSync(new URL("../../../apps/showcase-iron-crown/src/main.ts", import.meta.url), "utf8");
     expect(main.match(/new MotionComfort\(/g)).toHaveLength(1);
     // Both fighters stay sharp, each with an ellipse of its own.
-    expect(main).toMatch(/^const comfort = new MotionComfort\(app, \{ subjects: 2 \}\);$/m);
+    expect(main).toMatch(/^const comfort = new MotionComfort\(app, \{ subjects: 2, strength: HALL_COMFORT \}\);$/m);
+    // A hit must not turn the hall into streaks: less than one frame of smear.
+    expect(HALL_COMFORT.smear.seconds).toBeLessThan(1 / 60);
+    expect(HALL_COMFORT.smear.longest).toBeLessThanOrEqual(0.016);
     expect(main.match(/comfort\.update\(/g)).toHaveLength(1);
     expect(main.slice(main.indexOf("onRenderTermination"))).toContain("comfort.dispose();");
   });

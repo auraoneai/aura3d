@@ -30,7 +30,7 @@ function hitVariant<T extends keyof typeof CUE_VARIANTS>(cue: T): T | `${T}-${2 
 }
 import { warmCombat } from "./game/combatWarmup";
 import { MotionComfort } from "../../../examples/shared/motion-comfort";
-import { GlowPacer } from "./game/flashSafety";
+import { HALL_COMFORT, GlowPacer } from "./game/flashSafety";
 import { createFreezeFrame, leaseSafeWarmApp, swapVenue } from "./game/venueSwap";
 import { applyIronCrownFeel } from "./game/feelTuning";
 import { publishBackendReport } from "../../showcase-port-shared/backend-report";
@@ -2777,7 +2777,7 @@ hud.setFighterButtons(initialConfig.p1.id);
 hud.setAutopilotButton(autoDemo);
 
 /** Softens the ring lines and trophy cases that shake and sweep across the screen with every hit (flash safety, WCAG 2.3.1). */
-const comfort = new MotionComfort(app, { subjects: 2 });
+const comfort = new MotionComfort(app, { subjects: 2, strength: HALL_COMFORT });
 const comfortFighters = [0, 1].map(() => ({ x: 0, y: 0, z: 0, halfWidth: 1.1, halfHeight: 1.35, halfDepth: 0.9 }));
 let comfortAt = -1;
 app.onFrame(() => {

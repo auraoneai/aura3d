@@ -5,6 +5,16 @@
  * small spark streaks, sound, hit-stop and shake still answer every hit. Presentation only.
  */
 import type { AuraSceneNode } from "@aura3d/engine";
+import type { ComfortStrength } from "../../../../examples/shared/motion-comfort";
+
+/**
+ * How the shared motion pass (examples/shared/motion-comfort.ts) treats the hall while a hit shakes the camera. Mostly a
+ * brightness limit: the smear covers less than one frame at 60 Hz, so the hall stays a hall behind the fighters.
+ */
+export const HALL_COMFORT: ComfortStrength = {
+  from: 0.3, full: 0.7, smear: { seconds: 0.012, longest: 0.016, spacing: 5, taps: 5, behind: 0.15 },
+  limit: { knee: 0.02, bright: 0.05, dark: 0.08 }, gain: [0.4, 1.8], centre: 1
+};
 
 /** Shortest time between two big glows, both fighters together. */
 export const GLOW_GAP_SECONDS = 0.5;
