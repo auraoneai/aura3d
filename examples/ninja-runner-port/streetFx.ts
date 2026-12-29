@@ -90,7 +90,7 @@ function puddleGeometry() {
         const s = p.s + Math.cos(a) * p.along * r, edge = pathWidth(s) / 2 - 0.1, lat = Math.max(-edge, Math.min(edge, p.lat + Math.sin(a) * p.across * r));
         routeInto(f, s);
         positions.push(f[0]! - f[3]! * lat, pathY(s, lat) + 0.025, f[1]! + f[2]! * lat);
-        uvs.push(ring === 2 ? 0 : 1, 0);
+        uvs.push(ring === 2 ? 0 : 1, (Math.sin(a) * ring) / 2);
       }
     }
     for (let i = 0; i < RIM; i++) {
@@ -215,8 +215,8 @@ export interface StreetFx {
   readonly pieces: LoosePieces;
   readonly dust: PuffPool;
   readonly water: SplashRuntime;
-  /** `zenith` and `horizon` are the district's sky, which the puddles mirror. */
-  update(nodes: Pick<AuraApp["nodes"], "get">, state: SimState, events: readonly SimEvent[], dt: number, time: number, zenith: Rgb, horizon: Rgb): void;
+  /** `zenith`, `horizon` and `cloud` are the district's sky, which the puddles mirror. */
+  update(nodes: Pick<AuraApp["nodes"], "get">, state: SimState, events: readonly SimEvent[], dt: number, time: number, zenith: Rgb, horizon: Rgb, cloud: Rgb): void;
   reset(): void;
 }
 
@@ -226,7 +226,11 @@ const STRIDE = 2.4;
 export function createStreetFx(options: { readonly low: boolean; readonly reducedMotion: boolean; readonly tier?: SplashTier }): StreetFx {
   const tier = options.tier ?? (options.low ? "minimal" : detectSplashTier(options.reducedMotion)), budget = STREET_BUDGETS[tier];
   const pieces = new LoosePieces(budget.pieces), dust = new PuffPool(budget.puffs, 0.4, 1.6);
-  const water = createSplashRuntime({ id: SPLASH_ID, tier, budget: budget.splash, style: { ...WATER_STYLE, sheet: [0.62, 0.66, 0.76], foam: [0.8, 0.8, 0.84], drop: [0.76, 0.8, 0.88], sheetAlpha: 0.62 } });
+  const water = createSplashRuntime({
+    id: SPLASH_ID, tier, budget: budget.splash,
+    // As bright as the stones behind them, not white: a splash lands in the lower middle of the view.
+    style: { ...WATER_STYLE, sheet: [0.36, 0.32, 0.36], foam: [0.46, 0.4, 0.42], drop: [0.5, 0.44, 0.48], sheetAlpha: 0.42 }
+  });
   const plain = { castShadow: false, frustumCulled: false } as const;
   const nodes: (AuraNodeBuilder<AuraSceneNode> | AuraSceneNode)[] = [
     geometry.custom(puddleGeometry(), { ...plain, name: "street puddles", material: material.custom(puddleSpec()) }).runtime({ id: PUDDLES_ID }),
@@ -248,7 +252,7 @@ export function createStreetFx(options: { readonly low: boolean; readonly reduce
   let warm = 3;
   let seed = 11, travelled = 0, lastS = NaN, side = 1, piecesShown = true, dustShown = true, tinted: Ground = "street";
   const random = (): number => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
-  const f = new Float32Array(4);
+  const f = new Float32Array(4), street: [number, number] = [0, -1];
 
   /** `count` pieces and `puffs` puffs from the ground at the runner's feet, thrown on ahead. */
   const kick = (state: SimState, kind: Ground, count: number, puffs: number, force: number): void => {
@@ -266,22 +270,23 @@ export function createStreetFx(options: { readonly low: boolean; readonly reduce
       dust.emit(f[0]! - f[3]! * lat, pathY(state.s, lat) + 0.2, f[1]! + f[2]! * lat, f[2]! * along - f[3]! * across, 0.5 + random() * 0.8 * force, f[3]! * along + f[2]! * across, 0.35, 0.9 + 0.7 * force, 0.5 + 0.3 * random(), 0.34);
     }
   };
-  const splash = (state: SimState, lat: number, strength: number): void => {
+  /** A footfall throws drops and a ring; only a landing throws a sheet, which would otherwise stand in front of the runner. */
+  const splash = (state: SimState, lat: number, strength: number, sheet: boolean): void => {
     routeInto(f, state.s + 0.7);
     const along = state.speed * 0.72;
     water.field.throwUp({
-      x: f[0]! - f[3]! * lat, y: pathY(state.s, lat) + 0.03, z: f[1]! + f[2]! * lat, strength, radius: 0.24, pushX: f[2]! * along, pushZ: f[3]! * along, arc: 4.4
+      x: f[0]! - f[3]! * lat, y: pathY(state.s, lat) + 0.03, z: f[1]! + f[2]! * lat, strength, radius: 0.24, pushX: f[2]! * along, pushZ: f[3]! * along, arc: 4.4, sheet
     });
   };
 
   return {
     nodes, pieces, dust, water,
-    update(app, state, events, dt, time, zenith, horizon) {
+    update(app, state, events, dt, time, zenith, horizon, cloud) {
       const kind = groundKind(state.s), h = Math.min(0.05, Math.max(0, dt)), running = state.phase === "running";
       if (running && !state.falling && dt > 0) {
         for (const event of events) {
           if (event.type === "land") {
-            if (puddleAt(state.s, state.x) >= 0) splash(state, state.x, 1.3);
+            if (puddleAt(state.s, state.x) >= 0) splash(state, state.x, 1.1, true);
             else kick(state, kind, kind === "roof" ? 18 : 14, 6, 1.35);
           } else if (event.type === "jump") kick(state, kind, 7, 2, 1);
         }
@@ -292,7 +297,7 @@ export function createStreetFx(options: { readonly low: boolean; readonly reduce
             travelled %= STRIDE;
             side = -side;
             const lat = state.x + side * 0.16;
-            if (puddleAt(state.s + 0.7, lat) >= 0) splash(state, lat, 0.85);
+            if (puddleAt(state.s + 0.7, lat) >= 0) splash(state, lat, 0.75, false);
             else kick(state, kind, 2, kind === "street" ? (side > 0 ? 1 : 0) : 1, 0.75);
           }
         } else travelled = STRIDE;
@@ -302,6 +307,10 @@ export function createStreetFx(options: { readonly low: boolean; readonly reduce
       puddles?.setUniform?.("puddleTime", time);
       puddles?.setUniform?.("puddleZenith", zenith);
       puddles?.setUniform?.("puddleHorizon", horizon);
+      puddles?.setUniform?.("puddleCloud", cloud);
+      routeInto(f, state.s + 8);
+      street[0] = f[2]!; street[1] = f[3]!;
+      puddles?.setUniform?.("puddleStreet", street);
       water.frame(app, h);
       if (budget.pieces === 0) return;
       if (warm > 0) { warm--; return; }

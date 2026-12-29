@@ -468,37 +468,59 @@ void main() {
   outColor = vec4(col, alpha);
 }`;
 
-/** Calligraphy seal targeting ring under the next lane rival (`threat-0`). */
-/** Rain puddles on the street: the evening sky mirrored in slow ripples. uv.x is 1 inside a puddle and 0 at its edge. */
+/**
+ * Rain puddles on the street: the same clouds as the sky above, the dark line of the roofs, slow ripples, and wet stone
+ * around a soft shore. The brightness stays near that of the cobbles: a pale puddle among dark joints is a flashing hazard
+ * at this speed. A true mirror at this camera height would show only the violet upper sky, a flat patch, so the
+ * reflection is composed: horizon glow at the far side, blue nearer, gables hanging in from both sides of the street.
+ * uv.x is 1 inside a puddle and 0 at its edge; uv.y runs from -1 to 1 across it.
+ */
 export const PUDDLE_VERTEX = /* glsl */ `
 out vec3 vWorld;
 out float vDepth;
+out float vSide;
 void main() {
   vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
   vDepth = uv.x;
+  vSide = uv.y;
   gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
 }`;
 
 export const PUDDLE_FRAGMENT = /* glsl */ `
 in vec3 vWorld;
 in float vDepth;
+in float vSide;
 out vec4 outColor;
 ${NOISE}
 void main() {
   vec2 p = vWorld.xz;
   float h = vnoise(p * 2.3 + puddleTime * 0.35);
   vec2 slope = vec2(vnoise(p * 2.3 + puddleTime * 0.35 + vec2(0.15, 0.0)) - h, vnoise(p * 2.3 + puddleTime * 0.35 + vec2(0.0, 0.15)) - h);
-  vec3 N = normalize(vec3(-slope.x * 0.35, 1.0, -slope.y * 0.35));
+  vec3 N = normalize(vec3(-slope.x * 0.14, 1.0, -slope.y * 0.14));
   vec3 V = normalize(cameraPosition - vWorld);
   float facing = clamp(dot(N, V), 0.0, 1.0);
-  float up = clamp(reflect(-V, N).y, 0.0, 1.0);
-  vec3 sky = mix(puddleHorizon, puddleZenith, smoothstep(0.05, 0.75, up));
-  float mirror = 0.2 + 0.7 * pow(1.0 - facing, 4.0);
-  float edge = smoothstep(0.12, 0.5, vDepth + (fbm(p * 3.1) - 0.45) * 0.5);
-  if (edge < 0.01) discard;
-  outColor = vec4(vec3(0.028, 0.026, 0.03) + sky * mirror, edge * 0.8);
+  vec3 d = reflect(-V, N);
+  float up = clamp(d.y, 0.0, 1.0);
+  vec3 sky = mix(puddleHorizon, puddleZenith, smoothstep(0.16, 0.62, up));
+  vec2 q = d.xz / max(0.08, d.y) * 1.2;
+  float cl = vnoise(q * 0.6) + vnoise(q * 1.3) * 0.7;
+  sky = mix(sky, puddleCloud, smoothstep(0.85, 1.2, cl) * 0.35);
+  float along = dot(p, puddleStreet) * 0.62 + sign(vSide) * 0.31;
+  float gable = abs(fract(along) - 0.5) * 2.0;
+  float inward = abs(vSide) + slope.x * 0.35 + slope.y * 0.2;
+  float houses = smoothstep(-0.03, 0.05, inward - (0.42 + 0.22 * gable));
+  sky = mix(sky, vec3(0.15, 0.1, 0.09), houses * 0.9);
+  vec3 water = vec3(0.012, 0.011, 0.015) + sky * (0.42 + 0.4 * pow(1.0 - facing, 4.0));
+  water *= min(1.0, 0.26 / max(dot(water, vec3(0.2126, 0.7152, 0.0722)), 1e-4));
+  float shore = vDepth + (fbm(p * 1.7) - 0.45) * 0.35;
+  float edge = smoothstep(0.22, 0.62, shore);
+  float wet = smoothstep(0.0, 0.34, shore) * 0.34;
+  float alpha = max(edge * 0.95, wet);
+  if (alpha < 0.01) discard;
+  outColor = vec4(mix(vec3(0.03, 0.024, 0.022), water, edge), alpha);
 }`;
 
+/** Calligraphy seal targeting ring under the next lane rival (`threat-0`). */
 export const THREAT_VERTEX = /* glsl */ `
 out vec2 vUv;
 void main() {
@@ -528,6 +550,7 @@ export const SAKURA_PETALS_VERTEX = /* glsl */ `
 out vec2 vUv;
 out float vSeed;
 out float vBacklit;
+out float vNear;
 void main() {
   float seed = normal.z;
   vec3 span = vec3(34.0, 12.5, 34.0);
@@ -547,6 +570,9 @@ void main() {
   vec3 right = vec3(cos(yaw), sin(pitch) * 0.65, sin(yaw));
   vec3 up = normalize(cross(right, vec3(-sin(yaw) * 0.4, cos(pitch), cos(yaw) * 0.4)));
   float sz = mix(0.085, 0.165, fract(seed * 13.7));
+  // A white petal right at the lens is a flash across half the sky, so petals fade out before they get there.
+  vNear = smoothstep(5.0, 10.0, distance(cameraPosition, center));
+  sz *= step(0.001, vNear);
   vec3 worldPos = center + right * (normal.x * sz * 1.28) + up * (normal.y * sz);
   vUv = uv;
   vSeed = seed;
@@ -560,6 +586,7 @@ export const SAKURA_PETALS_FRAGMENT = /* glsl */ `
 in vec2 vUv;
 in float vSeed;
 in float vBacklit;
+in float vNear;
 out vec4 outColor;
 void main() {
   // Organic notched cherry-blossom petal SDF (tapered base at v=0, soft heart notch at v=1).
@@ -576,7 +603,7 @@ void main() {
   col = mix(col, tipRose, smoothstep(0.35, 0.95, p.y) * 0.52);
   // Warm sunlit evening rim translucency so pink sakura petals pop against indigo kawara rooftops.
   col *= (0.95 + 0.55 * vBacklit);
-  outColor = vec4(col, edge * sakuraStrength * 0.92);
+  outColor = vec4(col, edge * sakuraStrength * 0.92 * vNear);
 }`;
 
 /** 6.4.2 Glowing backlit 3D parallax shoji lantern windows mounted on village machiya & rooftop pavilions. */

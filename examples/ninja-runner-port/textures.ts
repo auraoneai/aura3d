@@ -62,8 +62,12 @@ export function normalFromHeight(r: Raster, strength: number): Uint8ClampedArray
   return out;
 }
 
-const STONES = ["#bfa582", "#ab906e", "#ccb492", "#997f60", "#c4ac8c", "#a38b6d"].map(hexRgb);
-const MORTAR = hexRgb("#3a3022");
+/**
+ * Stones and joints stay close in brightness and differ in colour. The runner takes 10 to 17 rows of them a second under
+ * the camera, where pale stones with near-black joints are a flashing hazard (WCAG 2.3.1).
+ */
+const STONES = ["#aa9272", "#a28a6c", "#af9878", "#9c8568", "#ac967a", "#a08b70"].map(hexRgb);
+const MORTAR = hexRgb("#7a6850"), MORTAR_GRIT = hexRgb("#87755c");
 
 /** Irregular rounded cobblestones in staggered courses, mortar between. */
 export function paintCobble(size = 512, seed = 1): Raster {
@@ -78,7 +82,7 @@ export function paintCobble(size = 512, seed = 1): Raster {
     const widths = Array.from({ length: n }, () => 0.7 + rand() * 0.6);
     const sum = widths.reduce((a, b) => a + b, 0);
     let wa = 0;
-    const stones = widths.map((w) => { const x0 = (wa / sum) * size; wa += w; return { x0, x1: (wa / sum) * size, tone: STONES[Math.floor(rand() * STONES.length)]!, k: 0.86 + rand() * 0.26, dome: 0.6 + rand() * 0.6 }; });
+    const stones = widths.map((w) => { const x0 = (wa / sum) * size; wa += w; return { x0, x1: (wa / sum) * size, tone: STONES[Math.floor(rand() * STONES.length)]!, k: 0.95 + rand() * 0.1, dome: 0.6 + rand() * 0.6 }; });
     return { y0, y1, shift: rand() * size, stones };
   });
   return raster(size, size, (x, y, set) => {
@@ -90,11 +94,11 @@ export function paintCobble(size = 512, seed = 1): Raster {
     const radius = Math.min(w, h) * 0.3;
     const dx = Math.max(Math.abs(u) - (w / 2 - radius), 0), dy = Math.max(Math.abs(v) - (h / 2 - radius), 0);
     const dist = radius - Math.hypot(dx, dy);
-    if (dist < 2.2) { const g = hash(x, y, seed); set(mix(MORTAR, [90, 82, 66], g), 0); return; }
+    if (dist < 2.2) { const g = hash(x, y, seed); set(mix(MORTAR, MORTAR_GRIT, g), 0); return; }
     const bevel = smoothstep(2.2, 12, dist);
-    const grain = 0.92 + hash(x, y, seed + 5) * 0.12 + (fbm(x / size, y / size, 16, 2, seed) - 0.5) * 0.18;
+    const grain = 0.95 + hash(x, y, seed + 5) * 0.1 + (fbm(x / size, y / size, 16, 2, seed) - 0.5) * 0.12;
     const tone = mix(stone.tone, [255, 250, 240], (1 - bevel) * 0.06);
-    const shade = (0.68 + 0.32 * bevel) * stone.k * grain;
+    const shade = (0.88 + 0.12 * bevel) * stone.k * grain;
     set([tone[0] * shade, tone[1] * shade, tone[2] * shade], bevel * stone.dome * 3 + (hash(x, y, seed + 9) - 0.5) * 0.2);
   });
 }

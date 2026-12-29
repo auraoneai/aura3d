@@ -18,7 +18,7 @@ function run(fx: StreetFx, each: (s: number) => void) {
     for (const action of policyActions(state, DEFAULT_POLICY)) applyAction(state, action);
     stepSim(state, SIM_STEP);
     const before = JSON.stringify([state.s, state.x, state.y, state.score]);
-    fx.update(nodes, state, drainEvents(state), SIM_STEP, t, SKY, SKY);
+    fx.update(nodes, state, drainEvents(state), SIM_STEP, t, SKY, SKY, SKY);
     if (JSON.stringify([state.s, state.x, state.y, state.score]) !== before) throw new Error("the effects changed the run");
     each(state.s);
   }
@@ -54,6 +54,16 @@ describe("shadowstep street effects", () => {
     if (tier === "minimal") expect(roof + forest).toBe(0);
   }, 60_000);
 
+  it("throws a sheet of water on a landing only, never on a footfall", () => {
+    const fx = createStreetFx({ low: false, reducedMotion: false, tier: "full" }), { nodes } = stage(), puddle = PUDDLES[3]!;
+    const state = { ...createState(), phase: "running" as const, x: puddle.lat, speed: 25 };
+    for (let s = puddle.s - 6; s < puddle.s + 3; s += 0.4) fx.update(nodes, { ...state, s }, [], 1 / 60, 0, SKY, SKY, SKY);
+    expect(fx.water.field.liveDrops).toBeGreaterThan(0);
+    expect(fx.water.field.liveSheets).toBe(0);
+    fx.update(nodes, { ...state, s: puddle.s }, [{ type: "land" }], 1 / 60, 0, SKY, SKY, SKY);
+    expect(fx.water.field.liveSheets).toBe(1);
+  });
+
   it("a loose tile slides down the roof and drops off the eaves", () => {
     const pieces = new LoosePieces(1), s = 730, half = pathWidth(s) / 2;
     pieces.throw(s, 1, groundHeight(s) + 0.4, 2, 1.5, 1, 0.4, 3, 0.3, 4, [1, 1, 1]);
@@ -69,10 +79,10 @@ describe("shadowstep street effects", () => {
     fx.pieces.throw(700, 0, groundHeight(700) + 1, 1, 1, 1, 0, 1, 0.3, 2, [1, 1, 1]);
     fx.reset();
     expect(fx.pieces.live + fx.dust.count).toBe(0);
-    for (let i = 0; i < 8; i++) fx.update(nodes, state, [], 1 / 60, 0, SKY, SKY);
+    for (let i = 0; i < 8; i++) fx.update(nodes, state, [], 1 / 60, 0, SKY, SKY, SKY);
     node.setInstanceMatrices.mockClear();
     node.updateAttribute.mockClear();
-    for (let i = 0; i < 20; i++) fx.update(nodes, state, [], 1 / 60, 0, SKY, SKY);
+    for (let i = 0; i < 20; i++) fx.update(nodes, state, [], 1 / 60, 0, SKY, SKY, SKY);
     expect(node.setInstanceMatrices).not.toHaveBeenCalled();
     expect(node.updateAttribute).not.toHaveBeenCalled();
 

@@ -164,7 +164,10 @@ export const puddleSpec = (): CustomSpec => ({
   uniforms: {
     puddleTime: { type: "f32", value: 0 },
     puddleZenith: { type: "color3", value: [...ORIGINAL_SKY.skyZenith] },
-    puddleHorizon: { type: "color3", value: [...ORIGINAL_SKY.skyHorizon] }
+    puddleHorizon: { type: "color3", value: [...ORIGINAL_SKY.skyHorizon] },
+    puddleCloud: { type: "color3", value: [...ORIGINAL_SKY.skyCloud] },
+    /** Direction of the street at the runner (x, z), along which the mirrored gables stand. */
+    puddleStreet: { type: "vec2", value: [0, -1] }
   },
   transparent: true,
   depthWrite: false

@@ -43,6 +43,7 @@ import {
 import { ENVIRONMENT_GAIN, EVENING_FILL, EVENING_FOG_FAR, EVENING_FOG_NEAR, KEY_GAIN, EVENING_SURFACES, LANTERN_GLOW, LANTERN_POOL, WOODBLOCK_POST, DISTRICT_LOOKS, lanternGlowAt, linearToHex, lookAtDistance, nearestLanterns, type DistrictId, type LanternGlow, type LookMode } from "./districtLook";
 import { lanternPoolSize, lightRig, shadowTuneFromSearch } from "./lighting";
 import { warmRunnerPools } from "./warmPools";
+import { CLONES, RunFade } from "./runFade";
 import { createStreetFx, type StreetFx } from "./streetFx";
 import { SCARF, registerNinjaVfx, type NinjaVfx, type NinjaVfxEvent } from "./vfx";
 import { DASH_KICK_DEG, DASH_KICK_HALFLIFE, ROLL_HALFLIFE, blendIntro, cinematicsOn, gateConeLanterns, laneRoll, winPose, type ShotPose } from "./cinematics";
@@ -143,9 +144,10 @@ const EVENING_ROOF_TILE = "#46598a";
 
 function paintSurfaces(evening = false) {
   return {
-    // 6.0 uplift: the painted height fields drive stronger normal maps, so each cobble, plank and tile catches the low
+    // The cobbles take a shallow relief: under the low sun a steep one lights one edge of every joint and blackens the other.
+    // 6.0 uplift: the painted height fields drive stronger normal maps, so each plank and tile catches the low
     // sun and the contact-hardened shadows break over real relief instead of a flat decal.
-    cobble: surface(paintCobble(512, 1), 4.2), dirt: surface(paintDirt(256, 2), 2.8), tiles: surface(paintTiles(256, 3, evening ? EVENING_ROOF_TILE : "#527c70"), 3, [0.5, 0.5]),
+    cobble: surface(paintCobble(512, 1), 1.5), dirt: surface(paintDirt(256, 2), 2.8), tiles: surface(paintTiles(256, 3, evening ? EVENING_ROOF_TILE : "#527c70"), 3, [0.5, 0.5]),
     planks: surface(paintPlanks(256, 4), 2.6), grass: surface(paintGrass(256, 5), 1.6)
   } as const;
 }
@@ -315,7 +317,7 @@ const LOOK_AB = (() => {
 const IBL_HDRI = typeof location !== "undefined" && new URLSearchParams(location.search).get("ibl") === "hdri";
 
 /** GU47 phase 4: the evening's worn path stones take a soft sheen of the sky (IBL) at grazing angles; 4.6.2 keeps 0.92. */
-const EVENING_PATH_ROUGHNESS = 0.68;
+const EVENING_PATH_ROUGHNESS = 0.82;
 
 /**
  * Rock behind the evening valley falls: rounded cliffB boulders (manifest size 1.778 x 1.393 x 1.896, centred origin),
@@ -951,6 +953,7 @@ function bindRuntime(
   const mixerClip = new Array<string>(actors.length).fill("");
   let introBlend: number | null = null, wonAt = -1, lastX = 0, lastRoll = 0, barsShown = false, kicking = false;
   const shake = options.shake;
+  const runFade = new RunFade(app), cloneAt: (ReturnType<typeof groundFrame> | null)[] = Array.from({ length: CLONES }, () => null);
   const POOL_CAP: Record<Piece["kind"], number> = { plank: PLANK_POOL, strap: STRAP_POOL, beam: BEAM_PIECE_POOL };
   const addPieces = (list: Piece[]): void => { pieces = pieces.concat(list); for (const k of ["plank", "strap", "beam"] as const) { let over = pieces.filter((q) => q.kind === k).length - POOL_CAP[k]; if (over > 0) pieces = pieces.filter((q) => (q.kind === k && over > 0 ? (over--, false) : true)); } };
   /** Enemies in the render window this frame, by id, taken from the state passed to `update` (never the boot state). */
@@ -1372,7 +1375,7 @@ function bindRuntime(
         }
         else if (ev.type === "land") {
           const p = groundFrame(s, state.x, 0.1);
-          emit(p.x, p.y, p.z, 10, [0.8, 0.75, 0.6], 2.4, 0.3, 0.55, 1);
+          emit(p.x, p.y, p.z, 10, [0.34, 0.31, 0.25], 2.4, 0.3, 0.55, 1);
           fireSmokeFlipbook(p.x, p.y + 0.35, p.z);
         }
         else if (ev.type === "damage") { lastDamage = time; shake.add(0.3); const p = groundFrame(s, state.x, 1.2); emit(p.x, p.y, p.z, 22, [1, 0.25, 0.2], 5, 0.28, 0.65, 3); }
@@ -1464,8 +1467,8 @@ function bindRuntime(
       }
       if (evening) applyLook(s, state.x, state.y, dt, state.form);
       if (street) {
-        const { skyZenith, skyHorizon } = lookAtDistance(s);
-        street.update(app.nodes, state, events, dt, time, skyZenith, skyHorizon);
+        const { skyZenith, skyHorizon, skyCloud } = lookAtDistance(s);
+        street.update(app.nodes, state, events, dt, time, skyZenith, skyHorizon, skyCloud);
       }
 
       /* shadow clones (R23 render-only widened lateral shoulder offsets so spectral clones frame rather than occlude the hero) */
@@ -1474,6 +1477,7 @@ function bindRuntime(
         const lateral = [-2.05, 2.05, -1.05][k]!;
         const behind = [1.05, 1.05, 2.85][k]!;
         setTint(slot, "clone", CLONE_TINT);
+        cloneAt[k] = show ? groundFrame(s - behind, state.x + lateral, state.y + 0.9) : null;
         place(slot, { s: s - behind, x: state.x + lateral, y: state.y }, 0, 0.92, state.attack > 0 ? anim : { clip: grounded ? CLIPS.run : CLIPS.jump, rate: 1.15 * (1 + k * 0.07), vy: state.vy }, animDt, show);
       });
 
@@ -1762,7 +1766,7 @@ function bindRuntime(
           dustClock -= 1;
           const f = groundFrame(s, state.x + (rng() - 0.5) * 0.5, 0.08);
           const tone = hexLinear(state.s > 1500 && state.s < 2260 ? "#7a6a3a" : "#c9b693");
-          emit(f.x, f.y, f.z, 1, [Math.min(1, tone[0] * 1.5), Math.min(1, tone[1] * 1.5), Math.min(1, tone[2] * 1.5)], 1.1, 0.34, 0.5, -0.3);
+          emit(f.x, f.y, f.z, 1, [tone[0] * 0.6, tone[1] * 0.6, tone[2] * 0.6], 1.1, 0.34, 0.5, -0.3);
         }
       }
 
@@ -1819,6 +1823,8 @@ function bindRuntime(
       // NR-10: the dash kicks the FOV through the controller's fovKick layer (only while dashing; never with reduced motion).
       const kick = cinematic && state.phase === "running" && state.dash > 0;
       if (kick !== kicking) { kicking = kick; cameraController.fovKick.set("dash", kick ? DASH_KICK_DEG : 0, DASH_KICK_HALFLIFE); }
+      const body = groundFrame(s, state.x, state.y + 0.95), { clientWidth, clientHeight } = options.canvas;
+      runFade.update(dt, clientWidth / Math.max(1, clientHeight), { x: body.x, y: body.y, z: body.z, halfWidth: 0.65, halfHeight: 1.15, halfDepth: 0.6 }, cloneAt);
     },
     setIntro(k) { introBlend = k === null ? null : Math.max(0, Math.min(1, k)); },
     resetCamera() { chase.reset(); },
@@ -1861,6 +1867,6 @@ function bindRuntime(
     },
     look: () => ({ mode: evening ? "evening" : "original", district, scarf: scarfTrail ? { length: scarfTrail.length, points: scarfTrail.pointCount } : null, lights: { amber: lightPool.amber, cyan: lightPool.cyan } }),
     stats: () => ({ visibleActors: visible.filter(Boolean).length, actors: actors.length, pickups: pickups.length, particles: pool.filter((p) => p.life > 0).length, debris: pieces.length, threat: threatShown }),
-    dispose() { detach(); }
+    dispose() { runFade.dispose(); detach(); }
   };
 }

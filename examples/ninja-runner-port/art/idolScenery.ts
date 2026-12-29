@@ -40,6 +40,14 @@ const boundsOf = (key: string): readonly [number, number, number] => {
   return b && b.length >= 3 ? [b[0]!, b[1]!, b[2]!] : [1, 1, 1];
 };
 
+/**
+ * Maple tints for the Idol tree, whose texture is orange-red already. The scenery's red and pink tints on top of it made
+ * crowns of pure red, and those pass the camera several times a second: a red flash hazard (WCAG 2.3.1). These hold the
+ * red back, so the crowns read russet and amber. The green trees keep their tint.
+ */
+const CALM_MAPLE: Readonly<Record<string, string>> = { "#d92b24": "#98f0ff", "#f05c28": "#a8ffe8", "#ff7ea8": "#94f4f4", "#ffb5cf": "#a8ffff" };
+export const mapleTint = (tint?: string): string => (tint === undefined ? "#a0ffff" : CALM_MAPLE[tint] ?? tint);
+
 export const IDOL_PROP_SINK = 0.06;
 /** Idol props that are buildings (their proportions are held tight; see `idolPropTransform`). */
 export const BUILDING_IDS: ReadonlySet<IdolPropId> = new Set(["houseA", "houseB", "houseC", "houseD", "teahouse", "tower", "marketStall"]);
@@ -84,7 +92,7 @@ export function buildIdolDistrictProps(
       name: `idol-${pid}`,
       scaleMode: "world",
       transforms: all.map((p) => idolPropTransform(pid, p)),
-      ...(hasTint ? { colors: all.map((p) => p.tint ?? "#ffffff") } : {}),
+      ...(pid === "oak" ? { colors: all.map((p) => mapleTint(p.tint)) } : hasTint ? { colors: all.map((p) => p.tint ?? "#ffffff") } : {}),
       castShadow: options.castShadow && SHADOW_IDS.has(pid),
       receiveShadow: true
     }) as unknown as AuraNodeBuilder<AuraSceneNode>);
@@ -95,6 +103,7 @@ export function buildIdolDistrictProps(
       name: "idol-oak",
       scaleMode: "world",
       transforms: extraMaples.map((p) => idolPropTransform("oak", p)),
+      colors: extraMaples.map((p) => mapleTint(p.tint)),
       castShadow: false,
       receiveShadow: true
     }) as unknown as AuraNodeBuilder<AuraSceneNode>);

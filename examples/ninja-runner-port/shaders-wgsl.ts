@@ -480,30 +480,45 @@ struct PuddleVarying {
   @builtin(position) position: vec4<f32>,
   @location(0) vWorld: vec3<f32>,
   @location(1) vDepth: f32,
+  @location(2) vSide: f32,
 };
 @vertex fn vs_main(@location(0) a_position: vec3<f32>, @location(2) a_uv: vec2<f32>) -> PuddleVarying {
   var out: PuddleVarying;
   out.vWorld = (aura.u_modelMatrix * vec4<f32>(a_position, 1.0)).xyz;
   out.vDepth = a_uv.x;
+  out.vSide = a_uv.y;
   out.position = a3dRasterPosition(aura.u_projectionMatrix * aura.u_viewMatrix * vec4<f32>(out.vWorld, 1.0));
   return out;
 }`);
 
 export const PUDDLE_FRAGMENT_WGSL = stage([POW, NOISE], /* wgsl */ `
-@fragment fn fs_main(@location(0) vWorld: vec3<f32>, @location(1) vDepth: f32) -> @location(0) vec4<f32> {
+@fragment fn fs_main(@location(0) vWorld: vec3<f32>, @location(1) vDepth: f32, @location(2) vSide: f32) -> @location(0) vec4<f32> {
   let p = vWorld.xz;
   let q = p * 2.3 + vec2<f32>(aura.u_puddleTime * 0.35);
   let h = vnoise(q);
   let slope = vec2<f32>(vnoise(q + vec2<f32>(0.15, 0.0)) - h, vnoise(q + vec2<f32>(0.0, 0.15)) - h);
-  let N = normalize(vec3<f32>(-slope.x * 0.35, 1.0, -slope.y * 0.35));
+  let N = normalize(vec3<f32>(-slope.x * 0.14, 1.0, -slope.y * 0.14));
   let V = normalize(aura.u_cameraPosition - vWorld);
   let facing = clamp(dot(N, V), 0.0, 1.0);
-  let up = clamp(reflect(-V, N).y, 0.0, 1.0);
-  let sky = mix(aura.u_puddleHorizon, aura.u_puddleZenith, smoothstep(0.05, 0.75, up));
-  let mirror = 0.2 + 0.7 * a3dPow(1.0 - facing, 4.0);
-  let edge = smoothstep(0.12, 0.5, vDepth + (fbm(p * 3.1) - 0.45) * 0.5);
-  if (edge < 0.01) { discard; }
-  return vec4<f32>(vec3<f32>(0.028, 0.026, 0.03) + sky * mirror, edge * 0.8);
+  let d = reflect(-V, N);
+  let up = clamp(d.y, 0.0, 1.0);
+  var sky = mix(aura.u_puddleHorizon, aura.u_puddleZenith, smoothstep(0.16, 0.62, up));
+  let k = d.xz / max(0.08, d.y) * 1.2;
+  let cl = vnoise(k * 0.6) + vnoise(k * 1.3) * 0.7;
+  sky = mix(sky, aura.u_puddleCloud, smoothstep(0.85, 1.2, cl) * 0.35);
+  let along = dot(p, aura.u_puddleStreet) * 0.62 + sign(vSide) * 0.31;
+  let gable = abs(fract(along) - 0.5) * 2.0;
+  let inward = abs(vSide) + slope.x * 0.35 + slope.y * 0.2;
+  let houses = smoothstep(-0.03, 0.05, inward - (0.42 + 0.22 * gable));
+  sky = mix(sky, vec3<f32>(0.15, 0.1, 0.09), houses * 0.9);
+  var water = vec3<f32>(0.012, 0.011, 0.015) + sky * (0.42 + 0.4 * a3dPow(1.0 - facing, 4.0));
+  water = water * min(1.0, 0.26 / max(dot(water, vec3<f32>(0.2126, 0.7152, 0.0722)), 1e-4));
+  let shore = vDepth + (fbm(p * 1.7) - 0.45) * 0.35;
+  let edge = smoothstep(0.22, 0.62, shore);
+  let wet = smoothstep(0.0, 0.34, shore) * 0.34;
+  let alpha = max(edge * 0.95, wet);
+  if (alpha < 0.01) { discard; }
+  return vec4<f32>(mix(vec3<f32>(0.03, 0.024, 0.022), water, edge), alpha);
 }`);
 
 export const THREAT_VERTEX_WGSL = stage([CLIP], /* wgsl */ `
@@ -540,6 +555,7 @@ struct SakuraVarying {
   @location(0) vUv: vec2<f32>,
   @location(1) vSeed: f32,
   @location(2) vBacklit: f32,
+  @location(3) vNear: f32,
 };
 @vertex fn vs_main(@location(0) a_position: vec3<f32>, @location(1) a_normal: vec3<f32>, @location(2) a_uv: vec2<f32>) -> SakuraVarying {
   var out: SakuraVarying;
@@ -559,7 +575,8 @@ struct SakuraVarying {
   let pitch = sin(aura.u_sakuraTime * (2.6 + seed * 2.1) + seed * 9.3) * 1.15;
   let right = vec3<f32>(cos(yaw), sin(pitch) * 0.65, sin(yaw));
   let up = normalize(cross(right, vec3<f32>(-sin(yaw) * 0.4, cos(pitch), cos(yaw) * 0.4)));
-  let sz = mix(0.085, 0.165, fract(seed * 13.7));
+  out.vNear = smoothstep(5.0, 10.0, distance(aura.u_cameraPosition, center));
+  let sz = mix(0.085, 0.165, fract(seed * 13.7)) * step(0.001, out.vNear);
   let worldPos = center + right * (a_normal.x * sz * 1.28) + up * (a_normal.y * sz);
   out.vUv = a_uv;
   out.vSeed = seed;
@@ -571,7 +588,7 @@ struct SakuraVarying {
 }`);
 
 export const SAKURA_PETALS_FRAGMENT_WGSL = stage([POW], /* wgsl */ `
-@fragment fn fs_main(@location(0) vUv: vec2<f32>, @location(1) vSeed: f32, @location(2) vBacklit: f32) -> @location(0) vec4<f32> {
+@fragment fn fs_main(@location(0) vUv: vec2<f32>, @location(1) vSeed: f32, @location(2) vBacklit: f32, @location(3) vNear: f32) -> @location(0) vec4<f32> {
   let p = vUv * 2.0 - vec2<f32>(1.0);
   let widthProfile = mix(0.32, 0.92, smoothstep(-1.0, 0.25, p.y)) * (1.0 - smoothstep(0.55, 1.0, p.y) * 0.45);
   let notch = smoothstep(0.42, 0.95, p.y) * exp(-a3dPow(p.x * 4.2, 2.0)) * 0.36;
@@ -584,7 +601,7 @@ export const SAKURA_PETALS_FRAGMENT_WGSL = stage([POW], /* wgsl */ `
   var col = mix(baseBlush, midSakura, smoothstep(-0.7, 0.35, p.y));
   col = mix(col, tipRose, smoothstep(0.35, 0.95, p.y) * 0.52);
   col = col * (0.95 + 0.55 * vBacklit);
-  return vec4<f32>(col, edge * aura.u_sakuraStrength * 0.92);
+  return vec4<f32>(col, edge * aura.u_sakuraStrength * 0.92 * vNear);
 }`);
 
 /** 6.4.2 SHOJI_WINDOW WGSL twin. */

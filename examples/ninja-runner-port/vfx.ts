@@ -39,7 +39,7 @@ export const NINJA_PRESETS: Readonly<Record<NinjaVfxEvent, AuraVfxEffectSpec>> =
     { type: "decal", size: 1.3, lifetime: 6, opacity: 0.7, color: PALETTE.ink }
   ] },
   pickup: { name: "ninja-pickup", layers: [emitter({ preset: "pickup-power", count: 12, speed: 3, life: 0.55, color: PALETTE.spiritCyan, additive: true, intensity: 3 })] },
-  land: { name: "ninja-land", layers: [emitter({ preset: "dust", count: 8, speed: 2.2, life: 0.55, color: "#c9b693", size: 0.35 })] },
+  land: { name: "ninja-land", layers: [emitter({ preset: "dust", count: 6, speed: 2.2, life: 0.55, color: "#6e6252", size: 0.2 })] },
   damage: { name: "ninja-damage", layers: [emitter({ preset: "spark", count: 16, speed: 5, life: 0.5, color: PALETTE.persimmon, additive: true, intensity: 3 })] },
   form: { name: "ninja-form", layers: [
     emitter({ preset: "aura-burst", count: 30, speed: 6, life: 0.85, color: PALETTE.lanternAmber, additive: true, intensity: 3 }),
