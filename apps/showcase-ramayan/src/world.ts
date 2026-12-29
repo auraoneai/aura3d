@@ -405,9 +405,9 @@ export function buildActScene(sim: EmberbowSim): { scene: AuraSceneBuilder; meta
         effects.colorGrade({
           name: "valley-polarized-grade",
           exposure: 1.02,
-          // Soft highlights, a little more colour: sunlit leaves, bark and grass pass dark shade all over the view while he
-          // runs, and at full highlights they flashed (WCAG 2.3.1). Shade stays dark; motionComfort.ts limits the rest.
-          contrast: 1.08,
+          // Soft contrast and highlights, a little more colour: sunlit leaves, bark and grass pass dark shade all over the
+          // view while he runs, and at 1.08 and full highlights they flashed (WCAG 2.3.1).
+          contrast: 0.96,
           saturation: 1.14,
           vibrance: 0.14,
           shadows: [0.92, 0.96, 1.06],
