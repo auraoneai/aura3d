@@ -67,7 +67,10 @@ import {
   buildHeroTaillightBarNode,
   buildHeroTaillightHousingNode,
   buildPowerupEmblemSpec,
+  BARRIER_BLOCK,
+  STANCHION_PITCH,
   buildRoadsideBarrierPairSpec,
+  scrollAnchor,
   buildRoadsideCorridorNode,
   buildTrafficClassGeometries
 } from "./art/proceduralModels";
@@ -116,6 +119,8 @@ import {
   spanLayout
 } from "./render/dressing";
 import { TOWER_CAPACITY_PER_VARIANT, TOWER_CROWN_CAPACITY, TOWER_VARIANTS, bayRidgeTransforms, rushFor, towerCrownLayout, towerGlassSpec, towerLayout, type TowerVariant } from "./render/towers";
+import { createLandingFx, type LandingFx } from "./render/landingFx";
+import { detectSplashTier } from "../../../examples/shared/liquid-splash";
 import { SKY_DOME_SIZE, skyLook, skySpec } from "./art/sky";
 import { createCameraShake, createHitStop, createImpactRig, installGameBeacon, readAutoplayFlag, warmPrograms } from "@aura3d/engine/game";
 import {
@@ -1110,6 +1115,14 @@ async function bootRoadsterRushAura3D(): Promise<void> {
   const heroTireTrails = effects.tireTrails({ maxSegments: 240, width: 0.34, fadeSeconds: 5.5 });
   const tier1Batches: unknown[][] = [];
   const builtScene = buildRoadsterRushScene(heroTireTrails, tier1Batches);
+  // Sparks, road chips and dust of a hard landing; the Low tier throws nothing
+  let landingShare = 1;
+  const landingFx: LandingFx = createLandingFx(detectSplashTier(REDUCED_MOTION), () => landingShare);
+  builtScene.addMany([...landingFx.nodes]);
+  let landed: { air: number; wreck: boolean } | null = null;
+  let landingClock = 0;
+  let landingZ = 0;
+  let roadSpeed = 0;
   const roadsterV64 = createRoadsterV64Controller();
   tier1Batches.push(roadsterV64.buildTier1Nodes());
   // Aura3D 6.4.2: post-upload static GPU buffer residency tracker & impact crumple controller
@@ -1228,7 +1241,9 @@ async function bootRoadsterRushAura3D(): Promise<void> {
     postStates = applyApexPostPlan(auraApp.post, apexPostPlan({ tier: auraApp.quality?.tier, reducedMotion: REDUCED_MOTION, coarsePointer: COARSE_POINTER }));
   };
   applyPost();
-  auraApp.quality?.onChange?.(() => applyPost());
+  const applyLandingShare = (): void => { landingShare = auraApp.quality?.tier === "low" ? 0 : 1; };
+  applyLandingShare();
+  auraApp.quality?.onChange?.(() => { applyPost(); applyLandingShare(); });
 
   // AO-P4: warm crash / cyan rocket output-overlay flash, peak <= 0.3 for <= 180 ms; skipped under reduced flash.
   let flash: { kind: ApexFlashKind; startMs: number } | null = null;
@@ -1648,6 +1663,7 @@ async function bootRoadsterRushAura3D(): Promise<void> {
     // effects spawn where the car is drawn: the chase anchor keeps it near x = px * 0.35, y ~ 0, z = -1.15
     const carAt: Vec3 = [pos.x - chaseX, Math.max(0, pos.y * 0.15) + 0.4 + camDrop - camLift, -1.15];
     for (const kind of apexVfxEvents(vfxPrev, frame)) {
+      if (kind === "apex-land" || kind === "apex-crash") landed = { air: vfxPrev?.airSeconds ?? 0, wreck: kind === "apex-crash" };
       if (kind === "apex-land") {
         fireVfx(kind, [carAt[0], 0.05, carAt[2]]);
         sparkBurstAge = 0;
@@ -1821,6 +1837,18 @@ async function bootRoadsterRushAura3D(): Promise<void> {
     const rx = (wx: number) => wx - camAnchorX;
     const ry = (wy: number) => wy - camAnchorY;
     const rz = (wz: number) => wz - pz;
+    // Landing sparks and debris run on the run's own clock, so hit-stop and slow-mo hold them with the world
+    const landingDt = clamp(simTime - landingClock, 0, 0.05), roadStep = landingZ - pz;
+    if (Math.abs(roadStep) > 16) landingFx.clear();
+    else if (landingDt > 0 && !landed?.wreck) roadSpeed = Math.max(0, roadStep / landingDt);
+    landingZ = pz;
+    if (landed) {
+      if (landed.wreck) landingFx.wreck(px, Math.max(0, py), pz - 1.15, Math.min(70, roadSpeed));
+      else landingFx.land(px, Math.max(0, py), pz - 1.15, Math.max(0, Number(p.speed ?? 0)), landed.air);
+      landed = null;
+    }
+    landingFx.frame(auraApp.nodes, { dt: landingDt, speed: roadSpeed, offset: [rx(0), ry(0), rz(0)], lensZ: 5.2 });
+    landingClock = simTime;
 
     // 1. Freeway deck, wet wheel ruts, and batched bilateral Jersey barriers + roadside corridor
     const centerZ = -150;
@@ -1839,8 +1867,9 @@ async function bootRoadsterRushAura3D(): Promise<void> {
     wetRutsHandle.setUniform?.("roadScrollZ", pz as never);
     wetRutsHandle.setUniform?.("heroRoadPos", [rx(px), Math.max(0, py), -1.15] as never);
     wetRutsHandle.setUniform?.("heroTailBoost", (g.mode === "playing" ? ((p._brake ?? 0) > 0.15 || (p.boostVisual ?? p.boosting) ? 1.15 : 0.72) : 0.42) as never);
-    freewayBarriersHandle.setPosition(rx(0), ry(0), centerZ);
-    freewayCorridorHandle.setPosition(rx(0), ry(0), centerZ);
+    // barrier blocks and parapet stanchions stand still in the world: they stream past with the road
+    freewayBarriersHandle.setPosition(rx(0), ry(0), scrollAnchor(centerZ, BARRIER_BLOCK, pz));
+    freewayCorridorHandle.setPosition(rx(0), ry(0), scrollAnchor(centerZ, STANCHION_PITCH, pz));
 
     // AO-E2: deck pylons, world-anchored rows (2 instanced nodes)
     pylonColumns.begin();
@@ -2857,7 +2886,9 @@ async function bootRoadsterRushAura3D(): Promise<void> {
     })();
   }
   auraApp.onRenderTermination?.(({ state }) => {
-    if (state === "disposed") roadsterV64.dispose();
+    if (state !== "disposed") return;
+    roadsterV64.dispose();
+    landingFx.dispose();
   });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {

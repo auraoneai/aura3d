@@ -3362,6 +3362,14 @@ export function buildLightLampSpec(): AuraCustomGeometrySpec {
   ]);
 }
 
+/** Length of a precast barrier block: one repeat of the concrete texture (`CONCRETE_REPEAT`), so scrolling by a block shows no seam. */
+export const BARRIER_BLOCK = 4;
+/** Open joint between two blocks, and how far the bevel reaches into each end, metres. */
+const BARRIER_JOINT = 0.05;
+const BARRIER_BEVEL = 0.07;
+/** Spacing of the parapet stanchions in `buildRoadsideCorridorNode`. */
+export const STANCHION_PITCH = 19;
+
 /**
  * Batched bilateral sloped-toe New Jersey concrete barriers (`x = +-10.6`, `y = 0..1.05`, `length = 380 m`),
  * merging left and right barriers into a single static `AuraCustomGeometrySpec` with Z-aligned concrete UVs.
@@ -3388,9 +3396,25 @@ export function buildRoadsideBarrierPairSpec(lengthZ = 380, barrierX = 10.6): Au
     }
     return { ...m, uvs };
   };
-  const left = remapZPlanarUvs(loftSectionsMesh([profile(-barrierX)(-hz), profile(-barrierX)(hz)], true, true));
-  const right = remapZPlanarUvs(loftSectionsMesh([profile(barrierX)(-hz), profile(barrierX)(hz)], true, true));
-  return mergeRawMeshes([left, right]);
+  // Precast blocks with bevelled ends instead of one endless extrusion; a slimmer core behind the joints keeps them closed
+  const inset = (ring: V3[], cx: number, across: number, up: number): V3[] => ring.map(([x, y, z]) => [cx + (x - cx) * across, y * up, z]);
+  const blocks = Math.floor(lengthZ / BARRIER_BLOCK), parts: RawMesh[] = [];
+  for (const cx of [-barrierX, barrierX]) {
+    const at = profile(cx);
+    parts.push(remapZPlanarUvs(loftSectionsMesh([inset(at(-hz), cx, 0.7, 0.93), inset(at(hz), cx, 0.7, 0.93)], true, true)));
+    for (let i = 0; i < blocks; i += 1) {
+      const from = -hz + i * BARRIER_BLOCK + BARRIER_JOINT / 2, to = from + BARRIER_BLOCK - BARRIER_JOINT;
+      parts.push(remapZPlanarUvs(loftSectionsMesh([
+        inset(at(from), cx, 0.78, 0.95), at(from + BARRIER_BEVEL), at(to - BARRIER_BEVEL), inset(at(to), cx, 0.78, 0.95)
+      ], true, true)));
+    }
+  }
+  return mergeRawMeshes(parts);
+}
+
+/** Drawn z of a node made of equal parts `pitch` metres long, so that the parts stay put in the world as the car passes. */
+export function scrollAnchor(centerZ: number, pitch: number, pz: number): number {
+  return centerZ - (pz - pitch * Math.floor(pz / pitch));
 }
 
 /**
@@ -3419,7 +3443,7 @@ export function buildRoadsideCorridorNode(options: {
     { mesh: transformMesh(bevelBoxMesh(0.11, 0.11, lengthZ, 0.018), { pos: [trimX, trimY, 0] }), materialIndex: 4 }
   ];
   for (let s = -9; s <= 9; s += 1) {
-    const sz = s * 19;
+    const sz = s * STANCHION_PITCH;
     for (const side of [-1, 1] as const) {
       slots.push({
         mesh: transformMesh(bevelBoxMesh(0.09, 0.12, 0.12, 0.012), { pos: [side * parapetX, parapetY - 0.08, sz] }),
