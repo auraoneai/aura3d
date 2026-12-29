@@ -24,8 +24,11 @@ export const TRACK_BUDGETS: Readonly<Record<Exclude<GroundFxTier, "off">, TrackB
 const ROW = 0.45, TILE = 1 / 5.5;
 const LOG_HALF = 3.1, BOULDER_HALF = 0.8;
 /** Half length and half width (m) of a footprint. */
-export const PRINT_SIZE = [0.46, 0.27] as const;
-const COLUMNS = 15, PRINT = { nu: 7, nv: 5 } as const, CRATER = { rings: 6, spokes: 18 } as const;
+export const PRINT_SIZE = [0.6, 0.35] as const;
+/** Where a groove's columns stand across it (-1..1): close together on the banks, whose crest fell between two even columns. */
+const HALF_COLUMNS = [0.4, 0.62, 0.72, 0.79, 0.86, 0.94, 1] as const;
+const ACROSS = [...[...HALF_COLUMNS].reverse().map((x) => -x), 0, ...HALF_COLUMNS];
+const COLUMNS = ACROSS.length, PRINT = { nu: 7, nv: 5 } as const, CRATER = { rings: 6, spokes: 18 } as const;
 /** The road's centre is up to 3 cm higher than its edges; marks sit just above that. */
 const deck = (lat: number): number => (1 - Math.min(1, Math.abs(lat) / ROAD_HALF)) * 0.028;
 const smooth = (a: number, b: number, x: number): number => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -74,7 +77,9 @@ export class MarkMesh {
     this.positions.set(p, v * 3);
     this.normals.set(normal, v * 3);
     this.uvs[v * 2] = lat * TILE; this.uvs[v * 2 + 1] = s * TILE;
-    this.colors[v * 4] = this.colors[v * 4 + 1] = this.colors[v * 4 + 2] = shade; this.colors[v * 4 + 3] = alpha;
+    // Pressed earth is damp: the darker, the browner.
+    const damp = Math.max(0, 1 - shade);
+    this.colors[v * 4] = shade; this.colors[v * 4 + 1] = shade * (1 - 0.1 * damp); this.colors[v * 4 + 2] = shade * (1 - 0.24 * damp); this.colors[v * 4 + 3] = alpha;
   }
 
   flush(send: (first: number, end: number) => void): void {
@@ -111,11 +116,12 @@ function craterIndices(): number[] {
 export function grooveProfile(x: number, rough: number): { readonly lift: number; readonly shade: number; readonly alpha: number } {
   // Pressed, darker earth in the bed, a shadowed foot under each bank, and a pale sunlit crest: on the sand the earlier, even
   // shading read as the same ground from the chase camera.
-  const a = Math.abs(x), bank = Math.exp(-(((a - 0.82) / 0.09) ** 2)), foot = Math.exp(-(((a - 0.66) / 0.07) ** 2));
+  const a = Math.abs(x), bank = Math.exp(-(((a - 0.83) / 0.09) ** 2)), foot = Math.exp(-(((a - 0.64) / 0.08) ** 2));
   return {
     lift: 0.012 + bank * (0.2 + 0.12 * rough),
-    shade: 0.44 + 0.08 * rough - 0.16 * foot + bank * 0.9,
-    alpha: 1 - smooth(0.92, 1, a)
+    // Lengthwise light and dark stand still on screen while the road runs under the camera, so this contrast does not flash.
+    shade: 0.27 + 0.05 * rough - 0.13 * foot + bank * 1.4,
+    alpha: 1 - smooth(0.94, 1, a)
   };
 }
 
@@ -205,7 +211,7 @@ export class TrackMarks {
     // earth pushed up behind it.
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
       const u = (i / (nu - 1)) * 2 - 1, v = (j / (nv - 1)) * 2 - 1, d = Math.hypot(u, v), lip = Math.exp(-(((d - 0.78) / 0.16) ** 2)) * (u < 0 ? 1 : 0.55);
-      mesh.put(base + j * nu + i, s + u * PRINT_SIZE[0] - v * PRINT_SIZE[1] * tilt, lat + v * PRINT_SIZE[1] + u * PRINT_SIZE[0] * tilt, 0.014 + 0.07 * lip, up, 0.3 + 1.05 * lip, 1 - smooth(0.86, 1, d));
+      mesh.put(base + j * nu + i, s + u * PRINT_SIZE[0] - v * PRINT_SIZE[1] * tilt, lat + v * PRINT_SIZE[1] + u * PRINT_SIZE[0] * tilt, 0.014 + 0.07 * lip, up, 0.16 + 1.4 * lip, 1 - smooth(0.88, 1, d));
     }
     this.throwEarth(s, lat, -1, 0, 1.3 + speed * 0.07, 1.9, 5, 0.3, 1.1);
   }
@@ -274,7 +280,7 @@ export class TrackMarks {
   private piece(from: { s: number; lat: number; seed: number }, to: { s: number; lat: number; seed: number }, half: number, along: boolean, seed: number): void {
     const mesh = this.grooves!, base = mesh.open(), frame = frameAt(to.s), side: V3 = along ? frame.right : frame.forward, width = half * 1.2;
     for (const [row, edge] of [[0, from], [1, to]] as const) for (let i = 0; i < COLUMNS; i++) {
-      const x = (i / (COLUMNS - 1)) * 2 - 1, rough = 0.5 + 0.5 * Math.sin(edge.seed * 40 + i * 2.3 + seed), g = grooveProfile(x, rough);
+      const x = ACROSS[i]!, rough = 0.5 + 0.5 * Math.sin(edge.seed * 40 + i * 2.3 + seed), g = grooveProfile(x, rough);
       const e = 0.02, slope = (grooveProfile(x + e, rough).lift - grooveProfile(x - e, rough).lift) / (2 * e * width), l = Math.hypot(1, slope);
       const normal: V3 = [(frame.up[0] - side[0] * slope) / l, (frame.up[1] - side[1] * slope) / l, (frame.up[2] - side[2] * slope) / l];
       const s = along ? edge.s : edge.s + x * width, lat = along ? edge.lat + x * width : edge.lat;

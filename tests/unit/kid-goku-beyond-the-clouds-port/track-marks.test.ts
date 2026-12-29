@@ -64,6 +64,21 @@ describe("Cumulus Dash track marks", () => {
     expect(grooveProfile(1, 0.5).alpha).toBe(0);
   });
 
+  it("shows from the chase camera: a dark bed between pale banks, and prints over a metre long", () => {
+    const { marks } = make();
+    for (let s = 10; s < 30; s += 0.24) marks.log(s, 0);
+    marks.step(30, 1, 14);
+    const { grooves, prints } = marks, columns = grooves!.perSlot / 2;
+    const shade = (i: number): number => grooves!.colors[i * 4]!;
+    const row = Array.from({ length: columns }, (_, i) => shade(i));
+    expect(row[(columns - 1) / 2]!).toBeLessThan(0.35);
+    expect(Math.max(...row)).toBeGreaterThan(1.5);
+    // The crest is on a column of its own: with even columns it fell between two and came out flat.
+    expect(Math.max(...lifts(grooves!))).toBeGreaterThan(0.2);
+    const ss = Array.from({ length: prints!.perSlot }, (_, v) => prints!.uvs[v * 2 + 1]! * 5.5);
+    expect(Math.max(...ss) - Math.min(...ss)).toBeGreaterThan(1.1);
+  });
+
   it("samples the road texture where the road does", () => {
     const { marks } = make();
     marks.step(30, 1.1, 14);
