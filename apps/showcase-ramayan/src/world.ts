@@ -405,12 +405,14 @@ export function buildActScene(sim: EmberbowSim): { scene: AuraSceneBuilder; meta
         effects.colorGrade({
           name: "valley-polarized-grade",
           exposure: 1.02,
-          contrast: 1.08,
-          saturation: 1.10,
+          // Soft contrast and highlights, a little more colour: sunlit leaves, bark and grass pass dark shade all over the
+          // view while he runs, and at 1.08 and full highlights they flashed (WCAG 2.3.1).
+          contrast: 0.96,
+          saturation: 1.14,
           vibrance: 0.14,
           shadows: [0.92, 0.96, 1.06],
           midtones: [1.01, 1.0, 0.99],
-          highlights: [1.05, 1.01, 0.94]
+          highlights: [0.735, 0.707, 0.658]
         })
       )
       .addMany([...actAtmosphere({ color: "#9cbfe8", near: 82, far: 215, maxOpacity: 0.36 }, { threshold: 1.12, intensity: 0.20, radius: 0.48 })]);
