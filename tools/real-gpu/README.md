@@ -31,7 +31,8 @@ the canvas frames, and runs `aura3d film qa` (WCAG 2.3.1) on the result. It need
 node tools/real-gpu/flash-check.mjs --base https://auraone.ai/aura3d --out /tmp/flash --games beat-hopper --clips 3
 ```
 
-A software renderer, or a clip under 25 fps, is reported as "not measured", never as passed. HTML text, buttons and layers smaller than a fifth of
+A software renderer, or a clip under 25 fps, is reported as "not measured", never as passed. A run with
+WebGPU validation errors is reported as "GPU errors": a rejected draw leaves a wrong picture, and the engine does not log it. HTML text, buttons and layers smaller than a fifth of
 the screen are not part of the check. A pass is evidence, not a safety certification.
 
 ## Scenarios

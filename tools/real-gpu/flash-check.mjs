@@ -25,6 +25,8 @@ const games = JSON.parse(readFileSync(join(root, "docs/workflows/game-inventory.
   .filter((g) => g.kind === "game" && g.status === "live" && (!wanted.length || wanted.includes(g.slug)));
 
 const START = "(async()=>{const c=[...document.querySelectorAll('canvas')].filter(c=>c.width>300).sort((a,b)=>b.clientWidth*b.clientHeight-a.clientWidth*a.clientHeight)[0];if(!c)throw new Error('no canvas');const type=['video/mp4;codecs=avc1.640028','video/webm;codecs=vp9','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));const parts=[],r=new MediaRecorder(c.captureStream(),{mimeType:type,videoBitsPerSecond:8000000});r.ondataavailable=e=>e.data.size&&parts.push(e.data);r.start(1000);" + OVERLAY_SAMPLER + ";await new Promise(s=>setTimeout(s," + seconds * 1000 + "));const log=window.__stopOverlayLog();await new Promise(s=>{r.onstop=s;r.stop()});window.__clip=new Uint8Array(await new Blob(parts).arrayBuffer());return JSON.stringify({type,bytes:window.__clip.length,log})})()";
+// The engine catches WebGPU validation errors without logging them, and a rejected draw leaves a wrong picture, so count them here.
+const GPU_ERRORS = "(()=>{if(!globalThis.GPUAdapter)return;const m=globalThis.__gpuErrors=new Map(),add=e=>{const t=String(e&&e.message).slice(0,400);m.set(t,(m.get(t)||0)+1)};const r=GPUAdapter.prototype.requestDevice;GPUAdapter.prototype.requestDevice=async function(...a){const d=await r.apply(this,a);d.addEventListener('uncapturederror',e=>add(e.error));return d};const p=GPUDevice.prototype.popErrorScope;GPUDevice.prototype.popErrorScope=function(){return p.call(this).then(e=>{if(e)add(e);return e})}})()";
 const CHUNK = 3 * 1024 * 1024;
 const part = (o) => "(()=>{const s=window.__clip.subarray(" + o + "," + (o + CHUNK) + ");let t='';for(let i=0;i<s.length;i+=32768)t+=String.fromCharCode.apply(null,s.subarray(i,i+32768));return btoa(t)})()";
 
@@ -88,6 +90,7 @@ async function record(game, backend, [w, h]) {
     row.renderer = await tab.evalJs(RENDERER_PROBE);
     if (!row.renderer || /swiftshader|llvmpipe|software|basic render/i.test(row.renderer)) throw new Error("software renderer: " + row.renderer);
     if (backend === "webgl2") await tab.cmd("Page.addScriptToEvaluateOnNewDocument", { source: "try{Object.defineProperty(Navigator.prototype,'gpu',{get:()=>undefined,configurable:true});}catch{}" });
+    else await tab.cmd("Page.addScriptToEvaluateOnNewDocument", { source: GPU_ERRORS });
     const t0 = Date.now(); await tab.cmd("Page.navigate", { url: base + game.url + "?autoplay=1&seed=" + opt("seed", "7") });
     while (Date.now() - t0 < 110000) { await sleep(1000); row.ready = await tab.evalJs("document.body?.dataset?.aura3dReady??null").catch(() => null); if (row.ready === "true" || row.ready === "error") break; }
     row.readySeconds = Math.round((Date.now() - t0) / 1000); await sleep(settle * 1000);
@@ -105,6 +108,7 @@ async function record(game, backend, [w, h]) {
       row.clips.push({ video, log: info.log, dir });
       if (h > sizes.at(-1)[1] && (row.clips.at(-1).probe = probeClip(video)).fps < minFps) break; // too slow at this size
     }
+    row.gpuErrors = JSON.parse(await tab.evalJs("JSON.stringify([...(globalThis.__gpuErrors||[])].sort((a,b)=>b[1]-a[1]).slice(0,4))"));
     row.errors = pageDiagnostics(cdp, tab.sessionId).consoleAll.filter((m) => m.type === "error").map((m) => m.text.slice(0, 180)).slice(0, 4);
   } catch (error) { row.fatal = String(error.message).slice(0, 220); } finally { chrome.kill(); }
   for (const clip of row.clips) clip.probe ??= probeClip(clip.video);
@@ -115,7 +119,7 @@ async function record(game, backend, [w, h]) {
 /** Scans a run's clips, with the browser closed so that the scan does not slow the recording. */
 async function judge({ fast, ...row }) {
   const scanned = await Promise.all(row.clips.map(scan));
-  return { ...row, clips: scanned, measured: scanned.length === clips && scanned.every((c) => c.measured), passed: scanned.length === clips && scanned.every((c) => c.measured && c.passed) };
+  return { ...row, clips: scanned, measured: scanned.length === clips && scanned.every((c) => c.measured), passed: !row.gpuErrors?.length && scanned.length === clips && scanned.every((c) => c.measured && c.passed) };
 }
 
 mkdirSync(out, { recursive: true });
@@ -125,7 +129,7 @@ for (const game of games) for (const backend of list("backends", "webgpu,webgl2"
   for (const size of sizes) { taken = await record(game, backend, size); if (taken.fast || taken.fatal?.startsWith("software")) break; slower.push({ size: taken.size, fps: taken.clips.map((c) => c.probe.fps), fatal: taken.fatal }); }
   const row = { ...await judge(taken), ...(slower.length ? { slower } : {}) };
   rows.push(row); writeFileSync(join(out, "summary.json"), JSON.stringify({ base, generatedAt: new Date().toISOString(), rows }, null, 1));
-  console.log([row.game, row.backend, row.size, row.passed ? "PASS" : row.measured ? "FLASHES" : "NOT_MEASURED", "fps " + row.clips.map((c) => c.fps ?? "-").join("/"), "violations " + row.clips.map((c) => c.violations ?? "-").join("/"), "flagged s " + row.clips.map((c) => c.flaggedSeconds ?? "-").join("/"), row.fatal ?? "", row.errors?.length ? "errors " + row.errors.length : ""].join(" | "));
+  console.log([row.game, row.backend, row.size, row.passed ? "PASS" : row.gpuErrors?.length ? "GPU_ERRORS" : row.measured ? "FLASHES" : "NOT_MEASURED", "fps " + row.clips.map((c) => c.fps ?? "-").join("/"), "violations " + row.clips.map((c) => c.violations ?? "-").join("/"), "flagged s " + row.clips.map((c) => c.flaggedSeconds ?? "-").join("/"), row.fatal ?? "", row.errors?.length ? "errors " + row.errors.length : ""].join(" | "));
 }
 const failed = rows.filter((r) => !r.passed);
 console.log("FLASH_CHECK_DONE", rows.length, "runs,", failed.length, "not passed");
