@@ -39,6 +39,18 @@ describe("Aura Slam court marks", () => {
     expect(s.marks.positions.every(Number.isFinite)).toBe(true);
   });
 
+  it("reads clearly on the default hard court: dark rubber, pale felt, both far from the court's own brightness", () => {
+    const luma = (hex: string): number => { const n = Number.parseInt(hex.slice(1), 16), l = (s: number): number => { const c = ((n >> s) & 255) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }; return 0.2126 * l(16) + 0.7152 * l(8) + 0.0722 * l(0); };
+    const look = MARK_LOOKS.hard!, court = luma("#2b678e"), over = (hex: string): number => court + (luma(hex) - court) * look.cutAlpha;
+    const contrast = (a: number, b: number): number => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    expect(contrast(over(look.cut), court)).toBeGreaterThan(2);
+    expect(contrast(over(look.ball!), court)).toBeGreaterThan(2);
+    const s = stage("hard");
+    dash(s, 66);
+    expect(s.marks.slides).toBe(1);
+    expect(s.marks.count).toBeGreaterThan(3);
+  });
+
   it("marks one ball skid per bounce, along the ball's flight", () => {
     const s = stage("grass"), state = { mode: "playing", ball: { vx: 1, vy: 0 }, marks: [{ x: 0.2, y: 0.4, life: 4 }] } as MarkState;
     for (let f = 0; f < 5; f++) s.marks.update(s.app, state, 1 / 60);

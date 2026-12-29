@@ -29,17 +29,23 @@ export interface MarkLook {
   /** Colour of the thrown bits and puffs; `thrown` 0..1 is how much flies. */
   readonly bits: string;
   readonly thrown: number;
-  readonly footprints: boolean;
+  /** Colour of a ball mark where it differs from a scuff (felt on acrylic). */
+  readonly ball?: string;
+  /** Metres between shoe marks while running; 0 for none. */
+  readonly stride: number;
+  /** Length and width of a slide against one on clay (1 when absent): rubber leaves thin streaks. */
+  readonly streak?: readonly [number, number];
   /** Seconds a mark stays; Infinity keeps it until the match ends or the pool is full. */
   readonly seconds: number;
 }
 export const MARK_LOOKS: Readonly<Record<string, MarkLook>> = {
-  clay: { cut: "#84381d", lip: "#eaa678", cutAlpha: 0.78, lipAlpha: 0.9, bits: "#c9764c", thrown: 1, footprints: true, seconds: Infinity },
-  grass: { cut: "#8d7443", lip: "#b9c98a", cutAlpha: 0.72, lipAlpha: 0.6, bits: "#6f8a45", thrown: 0.8, footprints: false, seconds: Infinity },
-  beach: { cut: "#d8c398", lip: "#f3e4c2", cutAlpha: 0.6, lipAlpha: 0.9, bits: "#e2cda2", thrown: 0.9, footprints: true, seconds: 45 },
-  desert: { cut: "#cfa677", lip: "#eccb9c", cutAlpha: 0.55, lipAlpha: 0.85, bits: "#d3ab7c", thrown: 0.8, footprints: true, seconds: 45 },
-  moon: { cut: "#8f949b", lip: "#c9ced5", cutAlpha: 0.5, lipAlpha: 0.8, bits: "#a4a9b0", thrown: 0.7, footprints: true, seconds: 60 },
-  hard: { cut: "#163049", lip: "#7fa3bd", cutAlpha: 0.5, lipAlpha: 0.25, bits: "#c9d6e3", thrown: 0.15, footprints: false, seconds: 30 }
+  clay: { cut: "#84381d", lip: "#eaa678", cutAlpha: 0.78, lipAlpha: 0.9, bits: "#c9764c", thrown: 1, stride: 0.95, seconds: Infinity },
+  grass: { cut: "#8d7443", lip: "#b9c98a", cutAlpha: 0.72, lipAlpha: 0.6, bits: "#6f8a45", thrown: 0.8, stride: 0, seconds: Infinity },
+  beach: { cut: "#d8c398", lip: "#f3e4c2", cutAlpha: 0.6, lipAlpha: 0.9, bits: "#e2cda2", thrown: 0.9, stride: 0.95, seconds: 45 },
+  desert: { cut: "#cfa677", lip: "#eccb9c", cutAlpha: 0.55, lipAlpha: 0.85, bits: "#d3ab7c", thrown: 0.8, stride: 0.95, seconds: 45 },
+  moon: { cut: "#8f949b", lip: "#c9ced5", cutAlpha: 0.5, lipAlpha: 0.8, bits: "#a4a9b0", thrown: 0.7, stride: 0.95, seconds: 60 },
+  // New York is what a first visitor sees: black rubber from the shoes, pale felt from the ball
+  hard: { cut: "#081019", lip: "#a9c6d8", ball: "#e6f0cf", cutAlpha: 0.84, lipAlpha: 0.1, bits: "#d5e2ea", thrown: 0.4, stride: 1.9, streak: [0.62, 0.5], seconds: 90 }
 };
 export const markLook = (venue: string): MarkLook => MARK_LOOKS[venue] ?? MARK_LOOKS.hard!;
 
@@ -90,7 +96,7 @@ void main() {
   float shadow = a3dSunShadowAuto(vWorld, vec3(0.0, 1.0, 0.0));
   float alpha = max(cut * markAlpha.x, lip * markAlpha.y) * vAxis.y;
   if (alpha < 0.01) discard;
-  vec3 albedo = mix(cutColor, lipColor, lip / max(cut + lip, 0.001)) * (0.9 + 0.3 * rough);
+  vec3 albedo = mix(mix(ballColor, cutColor, step(0.5, id.y)), lipColor, lip / max(cut + lip, 0.001)) * (0.9 + 0.3 * rough);
   vec3 ambientFill = markAlpha.z > 0.5 ? vec3(0.24, 0.30, 0.42) : vec3(0.32, 0.37, 0.45);
   vec3 direct = sunColor * (markAlpha.z > 0.5 ? 0.94 : 1.08) * (0.34 + 0.66 * max(dot(N, L), 0.0)) * shadow;
   outColor = vec4(albedo * (ambientFill * 0.58 + direct), alpha);
@@ -131,7 +137,7 @@ const FRAGMENT_WGSL = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_ENVIRONMENT_FOG, "#
   let shadow = a3dSunShadowPx(vWorld, vec3<f32>(0.0, 1.0, 0.0), L, fragCoord.xy);
   let alpha = max(cut * aura.u_markAlpha.x, lip * aura.u_markAlpha.y) * vAxis.y;
   if (alpha < 0.01) { discard; }
-  let albedo = mix(aura.u_cutColor, aura.u_lipColor, vec3<f32>(lip / max(cut + lip, 0.001))) * (0.9 + 0.3 * rough);
+  let albedo = mix(mix(aura.u_ballColor, aura.u_cutColor, vec3<f32>(step(0.5, id.y))), aura.u_lipColor, vec3<f32>(lip / max(cut + lip, 0.001))) * (0.9 + 0.3 * rough);
   let ambientFill = select(vec3<f32>(0.32, 0.37, 0.45), vec3<f32>(0.24, 0.30, 0.42), aura.u_markAlpha.z > 0.5);
   let direct = aura.u_sunColor * select(1.08, 0.94, aura.u_markAlpha.z > 0.5) * (0.34 + 0.66 * max(dot(N, L), 0.0)) * shadow;
   return vec4<f32>(a3dApplyEnvironmentFog(albedo * (ambientFill * 0.58 + direct), vWorld, fragCoord.xy), alpha);
@@ -145,6 +151,7 @@ export const courtMarksSpec = (venue: string, light: MarkLight): CustomMaterialS
     wgsl: { vertex: VERTEX_WGSL, fragment: FRAGMENT_WGSL },
     uniforms: {
       cutColor: { type: "color3", value: hexToLinearRgb(look.cut) },
+      ballColor: { type: "color3", value: hexToLinearRgb(look.ball ?? look.cut) },
       lipColor: { type: "color3", value: hexToLinearRgb(look.lip) },
       sunDir: { type: "vec3", value: [...light.sunDir] },
       sunColor: { type: "color3", value: hexToLinearRgb(light.sunHex) },
@@ -296,9 +303,9 @@ export class CourtMarks {
     }
     const k = 1 - Math.exp(-dt / 0.1);
     f[2] = f[2]! + (vx - f[2]!) * k; f[3] = f[3]! + (vz - f[3]!) * k;
-    if (!this.look.footprints || now < 1) return;
+    if (this.look.stride === 0 || now < 1) return;
     f[5] = f[5]! + now * dt;
-    if (f[5]! > 0.95) {
+    if (f[5]! > this.look.stride) {
       f[5] = 0; f[6] = 1 - f[6]!;
       const side = f[6]! > 0 ? 0.17 : -0.17, dx = vx / now, dz = vz / now;
       this.stamp(x - dz * side, z + dx * side, dx, dz, 0.24, 0.13, FOOT, 0.62);
@@ -306,10 +313,10 @@ export class CourtMarks {
   }
 
   private slide(x: number, z: number, dx: number, dz: number, speed: number): void {
-    const long = Math.min(1.25, 0.42 + speed * 0.13), side = this.random() < 0.5 ? -1 : 1;
+    const [length, width] = this.look.streak ?? [1, 1], long = Math.min(1.25, 0.42 + speed * 0.13) * length, side = this.random() < 0.5 ? -1 : 1;
     this.slides++;
-    this.stamp(x + dx * long * 0.35 - dz * 0.2 * side, z + dz * long * 0.35 + dx * 0.2 * side, dx, dz, long, 0.25, SLIDE, 1);
-    this.stamp(x - dx * long * 0.2 + dz * 0.24 * side, z - dz * long * 0.2 - dx * 0.24 * side, dx, dz, long * 0.55, 0.17, SLIDE, 0.85);
+    this.stamp(x + dx * long * 0.35 - dz * 0.2 * side, z + dz * long * 0.35 + dx * 0.2 * side, dx, dz, long, 0.25 * width, SLIDE, 1);
+    this.stamp(x - dx * long * 0.2 + dz * 0.24 * side, z - dz * long * 0.2 - dx * 0.24 * side, dx, dz, long * 0.55, 0.17 * width, SLIDE, 0.85);
     this.toss(x + dx * long * 0.9, z + dz * long * 0.9, dx, dz, 9, 14, 1.2 + speed * 0.3);
   }
 
