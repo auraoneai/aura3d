@@ -1,0 +1,110 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { createAuraApp } from "@aura3d/engine";
+import { createCustomShaderMaterial } from "../../../packages/engine/src/agent-api/compiler/customMaterial";
+import type { AuraCustomMaterialSpec } from "../../../packages/engine/src/agent-api/nodes/types";
+import { globalShaderSource } from "../../../packages/rendering/src/index";
+import { injectPortableBindings } from "../../../packages/rendering/src/WebGPUDevice";
+import { SKY_LOOKS } from "../../../apps/showcase-teleoperator/src/look";
+import { inPuddle } from "../../../apps/showcase-teleoperator/src/puddles";
+import { createRoadSpray } from "../../../apps/showcase-teleoperator/src/roadSpray";
+import { buildGridDispatchScene } from "../../../apps/showcase-teleoperator/src/scene";
+import { WATER_ID, drawOverWater, mirroredStreet, placeStandingWater, standingWaterMaterial } from "../../../apps/showcase-teleoperator/src/standingWater";
+import { drive, flashes, wetPicture } from "./waterFilm";
+
+const luma = (c: readonly number[]): number => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
+
+describe("Grid Dispatch standing water", () => {
+  const spots = drive(30);
+
+  it("is in the chase view through the first 30 s of a hands-free shift", () => {
+    const seen = spots.filter((_, i) => i % 15 === 0).map((s) => ({ t: s.t, water: wetPicture("golden", s, 96, 54).clear }));
+    if (process.env.WATER_TRACE) console.log("water in view", seen.map((s) => s.t.toFixed(1) + ":" + (100 * s.water).toFixed(1)).join(" "));
+    const big = seen.filter((s) => s.water > 0.05);
+    expect(big.length).toBeGreaterThan(10);
+    for (const [from, to] of [[0, 6], [10, 15], [18, 23], [27, 30]] as const) expect(big.some((s) => s.t >= from && s.t < to)).toBe(true);
+  }, 120_000);
+
+  it("reads as sky on the road: at dusk half of the water in view is at least twice as bright as the asphalt", () => {
+    const linear = (v: number): number => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+    const light = (p: Uint8Array, i: number): number => luma([linear(p[i]!), linear(p[i + 1]!), linear(p[i + 2]!)]);
+    const ratios: number[] = [];
+    for (const t of [2.5, 5, 11, 14, 18.3, 29]) {
+      const spot = spots[Math.round(t * 60)]!, wet = wetPicture("golden", spot, 192, 108).bytes, dry = wetPicture("golden", spot, 192, 108, 1, false).bytes;
+      for (let i = 0; i < wet.length; i += 3) if (Math.abs(wet[i]! - dry[i]!) > 20) ratios.push(light(wet, i) / light(dry, i));
+    }
+    ratios.sort((x, y) => x - y);
+    expect(ratios.length).toBeGreaterThan(1000);
+    expect(ratios[ratios.length >> 1]).toBeGreaterThan(2);
+    const { lamp, horizon } = mirroredStreet(SKY_LOOKS.golden);
+    expect(luma(lamp)).toBeGreaterThan(luma(horizon));
+    expect(luma(mirroredStreet(SKY_LOOKS.night).horizon)).toBeLessThan(luma(horizon));
+  });
+
+  it("adds no flashing at the matched brightness or 25% above it, dusk and night", async () => {
+    for (const sky of ["golden", "night"] as const) for (const scale of [1, 1.25]) expect([sky, scale, ...(await flashes(sky, spots, scale))]).toEqual([sky, scale]);
+  }, 300_000);
+
+  it("is on the wet skies only and moves with the street", () => {
+    for (const id of ["golden", "night", "noon", "fog"] as const) {
+      const app = createAuraApp(undefined, { scene: buildGridDispatchScene(id), autoStart: false });
+      expect([id, app.nodes.has(WATER_ID)]).toEqual([id, id === "golden" || id === "night"]);
+      app.dispose?.();
+    }
+    const calls: unknown[][] = [];
+    placeStandingWater({ setPosition: (...a: number[]) => calls.push(["at", ...a]), setUniform: (n: string, v: number) => calls.push([n, v]) }, -240, 1.5, 0.2, -0.3, 4);
+    expect(calls).toEqual([["at", 1.5, 0.2 + 0.036, -55.3], ["u_streetZ", -295], ["u_waterTime", 4]]);
+    expect(() => placeStandingWater(undefined, 0, 0, 0, 0, 0)).not.toThrow();
+  });
+
+  it("is drawn before the spray, whatever the distance of their origins", () => {
+    const spray = createRoadSpray({ id: "grid-spray", tier: "full", vehicles: 1, inPuddle, mist: [0.4, 0.4, 0.4] });
+    const app = createAuraApp(undefined, { scene: buildGridDispatchScene("golden").addMany([...spray.nodes]), autoStart: false });
+    try {
+      drawOverWater(app.nodes as never, [...spray.ids, "not-mounted"]);
+      for (const id of spray.ids) expect(app.nodes.get(id)!.renderOrder).toBe(2);
+      expect(app.nodes.get(WATER_ID)!.renderOrder ?? 0).toBe(0);
+    } finally {
+      app.dispose?.();
+    }
+  });
+
+  const tools = ["glslangValidator", "naga"].every((tool) => spawnSync(tool, ["--version"]).status === 0);
+  it.skipIf(!tools)("compiles as GLSL and WGSL", () => {
+    const authored = standingWaterMaterial(SKY_LOOKS.golden) as unknown as { readonly customMaterial?: AuraCustomMaterialSpec; readonly custom?: AuraCustomMaterialSpec };
+    const compiled = createCustomShaderMaterial(authored.customMaterial ?? authored.custom ?? (authored as unknown as AuraCustomMaterialSpec), "water"), dir = mkdtempSync(join(tmpdir(), "water-"));
+    try {
+      const pair = globalShaderSource(compiled.shaderKey)!, wgsl = compiled.sources.wgsl!, bind = (code: string) => injectPortableBindings(code, pair.portableBindings ?? []);
+      for (const [name, code] of Object.entries({ "a.vert": pair.vertex, "a.frag": pair.fragment, "v.wgsl": bind(wgsl.vertex), "f.wgsl": bind(wgsl.fragment) })) {
+        writeFileSync(join(dir, name), code);
+        const r = spawnSync(name.endsWith("wgsl") ? "naga" : "glslangValidator", [join(dir, name)], { encoding: "utf8" });
+        expect(r.status, r.stdout + r.stderr).toBe(0);
+      }
+    } finally {
+      compiled.dispose();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("Grid Dispatch tyre spray at normal distance", () => {
+  it("throws larger, denser mist than the shared defaults, and more of it in a puddle", () => {
+    const run = (o: object) => {
+      const s = createRoadSpray({ id: "s", tier: "full", vehicles: 1, inPuddle, mist: [0.4, 0.4, 0.4], ...o });
+      let mist = new Float32Array(0), z = 0;
+      const nodes = { get: (id: string) => ({ setVisible() {}, setPosition() {}, setInstanceMatrices() {}, updateAttribute: (name: string, u: { array: Float32Array }) => { if (id === "s-mist" && name === "normal") mist = u.array.slice(); } }) } as never;
+      for (let i = 0; i < 240; i++) { z -= 15 / 60; s.vehicle(0, 1 / 60, 4.9, z, 0, -1, 15, 1.83, 3.9); s.frame(nodes, 1 / 60); }
+      let size = 0, cover = 0;
+      for (let q = 0; q < mist.length; q += 12) { size = Math.max(size, Math.abs(mist[q]!) * 2); cover += mist[q + 2]! * mist[q]! ** 2; }
+      return { size, cover, splashes: s.splashes };
+    };
+    const shared = run({}), grid = run({ mistSize: 1.5, mistDensity: 1.6, splashSize: 1.7, puddleMist: 2.5, rearm: 0.5 });
+    expect(grid.size).toBeGreaterThan(shared.size * 1.4);
+    expect(grid.cover).toBeGreaterThan(shared.cover * 3);
+    expect(grid.splashes).toBeGreaterThan(0);
+    expect(grid.splashes / 4).toBeLessThan(2.1);
+  });
+});

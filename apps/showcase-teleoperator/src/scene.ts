@@ -30,7 +30,8 @@ import { MANHOLES, createBeaconRippleAtlas, createBeaconRippleTexture } from "./
 import { TAIL_TRAIL_CAPACITY, TAIL_TRAIL_ID, tailTrailMaterial } from "./tailTrails";
 import { CATENARY, CURB_BOLLARD_OFFSETS, DISTRICTS, PARKED, SIGN, SIGN_SLOTS, TREE_CROWN_LOBES, crossStreetName, signNodeId } from "./dressing";
 import { CAR_DRAW_Z, CURB_BEACON_X, PLAYABLE_FLEET, PLAYABLE_IDS, SCENE_CAM_FOV_DEG, SCENE_CAM_POS, SCENE_CAM_TARGET, type PlayableCarId, type Vec3, type WeatherPreset } from "./rules";
-import { PUDDLE_GLSL, PUDDLE_WGSL, wetStreet } from "./puddles";
+import { wetStreet } from "./puddles";
+import { standingWaterNode } from "./standingWater";
 import { labCameraOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
 import { dualEnergyFieldSpec } from "../../showcase-port-shared/dual-shaders";
 import { WGSL_CLIP, WGSL_ENVIRONMENT_FOG, WGSL_INSTANCE_INPUTS, WGSL_MATH, WGSL_NOISE, wgslStage } from "../../showcase-port-shared/wgsl-twins";
@@ -565,7 +566,6 @@ in vec3 vSfWorld;
 in vec3 vSfNormal;
 in vec3 vSfLocal;
 out vec4 outColor;
-${PUDDLE_GLSL}
 void main() {
   vec3 N = normalize(vSfNormal);
   vec3 V = a3dSafeNormalize(cameraPosition - vSfWorld, vec3(0.0, 0.3, 1.0));
@@ -596,13 +596,9 @@ void main() {
   // Neutral SF sky fill + subtle sun diffuse (zero orange sunlight wash!)
   float rough = clamp(mix(u_baseRough, 0.16, dampPatch * u_damp * 0.68 + wear * 0.24), 0.16, 0.90);
   float fres = 0.04 + 0.96 * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 5.0);
-  // Standing water: dark, flat and mirror-smooth, with a ragged rim. The strip's centre lies 160 m down the road.
-  float puddle = u_puddles * (1.0 - smoothstep(0.78, 1.0, sfPuddleDistance(vec2(roadX, worldZ - 160.0)) + (grainMid - 0.5) * 0.34));
-  rough = mix(rough, 0.05, puddle);
   float sheen = fres * (1.0 - rough * 0.82) * (0.28 + 0.72 * dampPatch * u_damp) * curbShadow;
   float distFade = 1.0 - smoothstep(45.0, 260.0, length(cameraPosition - vSfWorld));
   vec3 col = tarmac * (0.42 + u_sunLift * 0.68) + u_skyRefl * sheen * (0.55 + 0.45 * distFade);
-  col = mix(col, tarmac * 0.3 + u_skyRefl * (0.09 + 0.6 * fres) * curbShadow, puddle);
   a3dWriteSsrMaterial(N, vSfWorld, rough);
   outColor = vec4(a3dFinite(col), 1.0);
 }`;
@@ -622,7 +618,7 @@ struct SfAsphaltVarying {
   out.position = a3dRasterPosition(aura.u_projectionMatrix * aura.u_viewMatrix * w);
   return out;
 }`);
-  const wgslFragment = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_ENVIRONMENT_FOG, "#include <a3d_ssr>", PUDDLE_WGSL], /* wgsl */ `
+  const wgslFragment = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_ENVIRONMENT_FOG, "#include <a3d_ssr>"], /* wgsl */ `
 @fragment fn fs_main(
   @builtin(position) fragCoord: vec4<f32>,
   @location(0) vSfWorld: vec3<f32>,
@@ -656,13 +652,11 @@ struct SfAsphaltVarying {
   var tarmac = aura.u_asphaltBase * (0.76 + 0.42 * porous) * mix(1.0, 0.82, wear * 0.45 + dampPatch * aura.u_damp * 0.35);
   tarmac = tarmac * (curbShadow * railGroove);
 
-  let puddle = aura.u_puddles * (1.0 - smoothstep(0.78, 1.0, sfPuddleDistance(vec2<f32>(roadX, worldZ - 160.0)) + (grainMid - 0.5) * 0.34));
-  let rough = mix(clamp(mix(aura.u_baseRough, 0.16, dampPatch * aura.u_damp * 0.68 + wear * 0.24), 0.16, 0.90), 0.05, puddle);
+  let rough = clamp(mix(aura.u_baseRough, 0.16, dampPatch * aura.u_damp * 0.68 + wear * 0.24), 0.16, 0.90);
   let fres = 0.04 + 0.96 * a3dPow(1.0 - clamp(dot(N, V), 0.0, 1.0), 5.0);
   let sheen = fres * (1.0 - rough * 0.82) * (0.28 + 0.72 * dampPatch * aura.u_damp) * curbShadow;
   let distFade = 1.0 - smoothstep(45.0, 260.0, length(aura.u_cameraPosition - vSfWorld));
-  var col = tarmac * (0.42 + aura.u_sunLift * 0.68) + aura.u_skyRefl * sheen * (0.55 + 0.45 * distFade);
-  col = mix(col, tarmac * 0.3 + aura.u_skyRefl * (0.09 + 0.6 * fres) * curbShadow, puddle);
+  let col = tarmac * (0.42 + aura.u_sunLift * 0.68) + aura.u_skyRefl * sheen * (0.55 + 0.45 * distFade);
   a3dWriteSsrMaterial(N, vSfWorld, rough);
   return vec4<f32>(a3dApplyEnvironmentFog(a3dFinite3(col), vSfWorld, fragCoord.xy), 1.0);
 }`);
@@ -674,7 +668,6 @@ struct SfAsphaltVarying {
       u_skyRefl: { type: "vec3", value: skyTint },
       u_baseRough: { type: "f32", value: Math.max(0.22, look.street.asphalt.roughness) },
       u_damp: { type: "f32", value: damp },
-      u_puddles: { type: "f32", value: wetStreet(look) ? 1 : 0 },
       u_sunLift: { type: "f32", value: sunLift },
       u_roadScrollZ: { type: "f32", value: 0 }
     },
@@ -983,6 +976,7 @@ export function buildGridDispatchScene(
     ...ROAD_STRIPS.map((strip) =>
       primitives.box({ name: strip.id, size: stripSize[strip.id] ?? [0.09, 0.025, 420], material: stripMat(strip.id), castShadow: false, receiveShadow: true }).position(strip.x, strip.y, -160).runtime(game.runtimeNode(strip.id))
     ),
+    ...(wetStreet(look) ? [standingWaterNode(look)] : []),
     // GD-04: the emissive box sky and the sun sphere are gone; the sky node below draws the sky and the sun disc.
     skyNode(look)
   ]);

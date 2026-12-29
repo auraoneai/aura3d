@@ -109,6 +109,7 @@ import { mountTouchPads } from "./touch";
 import { detectSplashTier } from "../../../examples/shared/liquid-splash";
 import { inPuddle, wetStreet } from "./puddles";
 import { createRoadSpray } from "./roadSpray";
+import { WATER_ID, WATER_Y, drawOverWater, placeStandingWater } from "./standingWater";
 import { bezelState } from "./bezel";
 import { HULL_TAIL_MOUNT, SIGNAL_COLORS, SIGNAL_FADE_S, carBodyEulerZYX, conformalRearLampTransforms, createPitchSpring, roofSensorCrownPose, signalFadeColor } from "./carMotion";
 import { INTRO_SHOT_S, introEnabled, introShots, resultsDof } from "./intro";
@@ -116,7 +117,7 @@ import { CATENARY, CURB_BOLLARD_OFFSETS, DISTRICTS, PARKED, SIGN, SIGN_SLOTS, di
 import { STATIC_CROPS, carCrop, type QaCrop } from "./qaCrops";
 import { FOV_KICK_HALFLIFE_S, FOV_KICK_MAX_DEG, ROLL_HALFLIFE_S, cameraFeel, nearTrafficClearance } from "./cameraFeel";
 import { createTailTrails, TAIL_TRAIL_ID } from "./tailTrails";
-import { createTeleopV64Controller } from "./teleopV64";
+import { TELEOP_V64_IDS, createTeleopV64Controller } from "./teleopV64";
 import { createWorkerRendererWorker } from "@aura3d/engine/worker";
 
 export type { AutopilotLevel, PlayableCarId, WeatherPreset } from "./rules";
@@ -337,9 +338,11 @@ async function bootGridDispatch(): Promise<void> {
   const mountedTier1Nodes = new WeakSet<object>();
   let teleopV64 = createTeleopV64Controller();
   // Tyre spray and puddle splashes on the wet skies. The same nodes go into every scene; slot 0 is the player.
-  const SPRAY_MIST = { golden: [0.3, 0.31, 0.35], night: [0.1, 0.12, 0.16] } as const;
+  const SPRAY_MIST = { golden: [0.46, 0.45, 0.47], night: [0.17, 0.18, 0.22] } as const;
   const mistFor = (sky: WeatherPreset) => (sky === "night" ? SPRAY_MIST.night : SPRAY_MIST.golden);
-  const roadSpray = createRoadSpray({ id: "grid-spray", tier: detectSplashTier(!motionOk()), vehicles: 1 + ROAD_USER_COUNT, inPuddle, mist: mistFor(weather) });
+  const roadSpray = createRoadSpray({ id: "grid-spray", tier: detectSplashTier(!motionOk()), vehicles: 1 + ROAD_USER_COUNT, inPuddle, mist: mistFor(weather), mistSize: 1.5, mistDensity: 1.6, splashSize: 1.7, puddleMist: 2.5, rearm: 0.5, style: { sheetAlpha: 0.8, dropSize: [0.05, 0.14] } });
+  const OVER_WATER = [...roadSpray.ids, TAIL_TRAIL_ID, TELEOP_V64_IDS.tireTrails];
+  let waterSeconds = 0;
   const auraApp = createAuraApp(canvas, {
     ...(coarseMobileDpr !== undefined ? { pixelRatio: coarseMobileDpr } : {}),
     scene: buildGridDispatchScene(weather, { motionOk: motionOk(), deferTier1Out: activeTier1 }).addMany([...roadSpray.nodes]),
@@ -1053,6 +1056,11 @@ async function bootGridDispatch(): Promise<void> {
       strip.h.setPosition(rx(strip.x), ry(strip.y), -160 + camOff.z);
       if (strip.id === "sf-avenue-asphalt") strip.h.setUniform?.("u_roadScrollZ", pose.pz);
     }
+    if (wetStreet(SKY_LOOKS[weather])) {
+      if (motionOk()) waterSeconds += frameSeconds;
+      placeStandingWater(auraApp.nodes.get(WATER_ID), pose.pz, rx(0), ry(0), camOff.z, waterSeconds);
+      drawOverWater(auraApp.nodes, OVER_WATER);
+    }
 
     const dashBaseZ = Math.floor(pose.pz / DASH_STRIDE_Z) * DASH_STRIDE_Z + DASH_STRIDE_Z;
     N.dashes.setInstances(DASH_LINES_X.flatMap((lx) => Array.from({ length: DASH_ROWS }, (_, i) => pos(rx(lx), ry(0.018), rz(dashBaseZ - i * DASH_STRIDE_Z)))));
@@ -1359,8 +1367,8 @@ async function bootGridDispatch(): Promise<void> {
     };
     vfx.drain({ motionOk: motionOk(), lowTier }, fire);
     // The on-car cameras sit in front of the player's own tyres.
-    if (sprayOn) roadSpray.vehicle(0, frameSeconds, pose.px, pose.pz, Math.sin(-pose.yaw), -Math.cos(pose.yaw), S.player.speed, size.width, size.length, camMode < 2 ? 1 : 0);
-    roadSpray.frame(auraApp.nodes, frameSeconds, rx(0), ry(0), rz(0));
+    if (sprayOn) roadSpray.vehicle(0, frameSeconds, pose.px, pose.pz + CAR_DRAW_Z, Math.sin(-pose.yaw), -Math.cos(pose.yaw), S.player.speed, size.width, size.length, camMode < 2 ? 1 : 0);
+    roadSpray.frame(auraApp.nodes, frameSeconds, rx(0), ry(WATER_Y), rz(0));
 
     // Rival tags (C15): the two nearest rivals get a full tag, the rest a small chip on desktop (hidden on narrow mobile).
     const vw = window.innerWidth || 1280;

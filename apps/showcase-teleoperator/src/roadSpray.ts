@@ -41,6 +41,11 @@ export interface RoadSprayOptions {
   readonly drag?: number;
   /** Seconds before the same vehicle can throw another puddle. Default 0.3. */
   readonly rearm?: number;
+  /** Size and density of the mist, height of a splash, and how much more mist rises while a tyre is in a puddle. Default 1 each. */
+  readonly mistSize?: number;
+  readonly mistDensity?: number;
+  readonly splashSize?: number;
+  readonly puddleMist?: number;
   readonly style?: Partial<SplashStyle>;
   readonly seed?: number;
 }
@@ -61,7 +66,7 @@ export interface RoadSpray {
 }
 
 export function createRoadSpray(options: RoadSprayOptions): RoadSpray {
-  const { id, tier, vehicles, inPuddle } = options, budget = SPRAY_BUDGETS[tier];
+  const { id, tier, vehicles, inPuddle, mistSize = 1, mistDensity = 1, splashSize = 1, puddleMist = 1 } = options, budget = SPRAY_BUDGETS[tier];
   const splash = createSplashRuntime({ id: `${id}-splash`, tier, budget: budget.splash, style: { ...WATER_STYLE, sheetAlpha: 0.6, dropSize: [0.03, 0.085], ...options.style } });
   const puffs = new PuffPool(budget.puffs, 1.4, 2.1);
   const puffId = `${id}-mist`;
@@ -102,7 +107,7 @@ export function createRoadSpray(options: RoadSprayOptions): RoadSpray {
   } as Nodes;
 
   const throwPuddle = (x: number, z: number, side: number, rx: number, rz: number, fx: number, fz: number, speed: number, amount: number): void => {
-    const strength = Math.min(1.35, 0.35 + speed / 22) * amount;
+    const strength = Math.min(1.35, 0.35 + speed / 22) * amount * splashSize;
     // The tyre pushes the water out sideways and drags a share of it along.
     splash.field.throwUp({
       x, y: 0, z, strength, radius: 0.24, arc: 2.3,
@@ -136,7 +141,7 @@ export function createRoadSpray(options: RoadSprayOptions): RoadSpray {
       if (threw) { rearm[slot] = options.rearm ?? 0.3; splashes++; }
       if (budget.puffs === 0 || pace < SPRAY_SPEED.mist) { owed[slot] = 0; return; }
       const mist = Math.min(1, (pace - SPRAY_SPEED.mist) / 12) * amount;
-      owed[slot] = Math.min(4, owed[slot]! + PUFFS_PER_SECOND * (budget.puffs / SPRAY_BUDGETS.full.puffs) * mist * Math.min(dt, 0.05));
+      owed[slot] = Math.min(4, owed[slot]! + PUFFS_PER_SECOND * (budget.puffs / SPRAY_BUDGETS.full.puffs) * mist * (wet[slot * 2] || wet[slot * 2 + 1] ? puddleMist : 1) * Math.min(dt, 0.05));
       while (owed[slot]! >= 1) {
         owed[slot] = owed[slot]! - 1;
         const side = random() < 0.5 ? -1 : 1, back = length * 0.36 * way + random() * pace * dt * way;
@@ -144,7 +149,7 @@ export function createRoadSpray(options: RoadSprayOptions): RoadSpray {
         puffs.emit(
           x - fx * back + rx * half * side, 0.16 + 0.1 * random(), z - fz * back + rz * half * side,
           fx * speed * carry + rx * side * (0.5 + 0.9 * random()), 1.1 + 1.3 * random(), fz * speed * carry + rz * side * (0.5 + 0.9 * random()),
-          0.3, 1.25 + 0.75 * random(), 0.55 + 0.35 * random(), (0.2 + 0.2 * mist) * (0.7 + 0.3 * random())
+          0.3 * mistSize, (1.25 + 0.75 * random()) * mistSize, 0.55 + 0.35 * random(), Math.min(0.85, (0.2 + 0.2 * mist) * (0.7 + 0.3 * random()) * mistDensity)
         );
       }
     },
