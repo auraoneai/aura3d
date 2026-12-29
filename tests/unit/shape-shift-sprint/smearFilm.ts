@@ -1,6 +1,7 @@
 import { FilmScanner } from "../../../packages/aura3d-cli/src/film-qa/scanner";
-import { LONG_SMEAR, MotionComfort, type ComfortPose, type ComfortSubject } from "../../../examples/shared/motion-comfort";
+import { MotionComfort, type ComfortPose, type ComfortSubject } from "../../../examples/shared/motion-comfort";
 import { BACKDROP_PIECES } from "../../../apps/showcase-shape-shift-sprint/src/scenery";
+import { SPRINT_SMEAR } from "../../../apps/showcase-shape-shift-sprint/src/smear";
 import type { GameFilm, Paint } from "./roadGameFilm";
 import { sprintFilm } from "./sprintFilm";
 
@@ -43,7 +44,7 @@ const code = (v: number): number => Math.round(255 * Math.min(1, v <= 0.0031308 
 export interface SmearVerdict { readonly area: number; readonly seconds: number; readonly at: readonly string[] }
 
 export function smearFilm(area: AreaOf, options: { readonly seconds: number; readonly seed: number; readonly frame?: (f: number, bytes: Uint8Array) => void }): SmearVerdict {
-  const W = 320, H = 180, scanner = new FilmScanner(W, H, 60), bytes = new Uint8Array(W * H * 3), packed = new Float32Array(W * H * 3), { from, full, smear, limit, gain } = LONG_SMEAR;
+  const W = 320, H = 180, scanner = new FilmScanner(W, H, 60), bytes = new Uint8Array(W * H * 3), packed = new Float32Array(W * H * 3), { from, full, smear, limit, gain } = SPRINT_SMEAR;
   let pose: ComfortPose | null = null;
   const comfort = new MotionComfort({ camera: { presented: () => pose! }, post: { addPostPass: () => () => undefined, setPassUniform: () => undefined } });
   sprintFilm({ seconds: options.seconds, seed: options.seed, each: (film, f, sim) => {

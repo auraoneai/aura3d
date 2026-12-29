@@ -12,6 +12,7 @@ import { createGradingLut, createImpactRig, createProceduralSfx, warmPrograms } 
 import { createLoadingProgress, followAppLoading } from "../../../examples/shared/loading-progress";
 import { labAppOptions, readLabFlags } from "../../../examples/shared/lab-flags";
 import { MotionComfort } from "../../../examples/shared/motion-comfort";
+import { SPRINT_SMEAR, sharpSubject } from "./smear";
 import { createWorkerRendererWorker } from "@aura3d/engine/worker";
 import { IDLE, PHASE_CODE, ShapeShiftSim, TRACE_COLUMNS, replay, type Input } from "./sim";
 import { AUTOPLAY_PILOT, Autopilot } from "./autopilot";
@@ -191,9 +192,7 @@ function render(live = false, frameSeconds = 0): void {
     });
     const hero = viewSim.player;
     comfortTravel[2] = sim.o.phase === "playing" ? -sim.o.speed : 0;
-    comfort?.update(frameSeconds, canvas.clientWidth / Math.max(1, canvas.clientHeight), {
-      x: hero.x, y: 0.6 * hero.scale, z: hero.z, halfWidth: 0.6 + 0.6 * hero.scale, halfHeight: 0.6 + 0.6 * hero.scale, halfDepth: 0.6 + 0.6 * hero.scale
-    }, comfortTravel);
+    comfort?.update(frameSeconds, canvas.clientWidth / Math.max(1, canvas.clientHeight), sharpSubject(hero, sim.o.phase === "splash"), comfortTravel);
     app.step(0);
   } catch (error) {
     renderFailed = true;
@@ -408,7 +407,7 @@ async function boot(): Promise<void> {
   if (disposed) return;
   loading.set(0.5);
   runtime = world.bind(app);
-  comfort = new MotionComfort(app);
+  comfort = new MotionComfort(app, { strength: SPRINT_SMEAR });
   // Warm before assigning live batch slots: warm(false) collapses the temporary
   // slot zero, and the first update must still write the real road and gates there.
   // Keep the overlapping warm-up models behind the splash until the first real draw.

@@ -16,7 +16,7 @@ describe("shape shift sprint with the motion smear, only the runner sharp", () =
     const film = smearFilm((_pose, runner) => runner, { seconds: 5, seed });
     console.log("SMEARED seed", seed, "area", film.area.toFixed(3));
     expect(film.seconds).toBe(0);
-    expect(film.area).toBeLessThan(0.11);
+    expect(film.area).toBeLessThan(0.08);
   }, 120_000);
 
   it.each([7, 11])("has room: with no smear anywhere the film stays under 0.18 of the window (seed %d)", (seed) => {
