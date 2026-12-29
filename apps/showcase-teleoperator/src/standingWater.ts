@@ -162,14 +162,22 @@ export const standingWaterNode = (look: SkyLook) =>
 /**
  * Everything see-through over the street is drawn after the water. The engine sorts blended nodes by the distance of their
  * origin, and a node that scrolls with the street has its origin far away: the water would have covered the spray.
+ *
+ * Only see-through nodes take the order. An opaque one (the spray's drops) drawn after the blended water would pull the water
+ * into the opaque phase, and the renderer then refuses the frame on WebGPU (RENDER_ORDER_PHASE_CONFLICT). Opaque drops need no
+ * order: they write depth and the water never covers them.
  */
 export function drawOverWater(nodes: { get(id: string): { renderOrder?: number } | undefined }, ids: readonly string[]): void {
   if (!nodes.get(WATER_ID)) return;
   for (const id of ids) {
+    if (isOpaqueSplash(id)) continue;
     const node = nodes.get(id);
     if (node && node.renderOrder !== 2) node.renderOrder = 2;
   }
 }
+
+/** The one opaque node of a splash runtime (examples/shared/liquid-splash.ts): its falling drops. */
+export const isOpaqueSplash = (id: string): boolean => id.endsWith("-beads");
 
 interface WaterNode { setPosition(x: number, y: number, z: number): unknown; setUniform?(name: string, value: number): unknown }
 /** `streetZ`: world z at the view's z = 0. The offsets are those of every road strip. */

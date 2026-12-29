@@ -13,6 +13,8 @@ import { inPuddle } from "../../../apps/showcase-teleoperator/src/puddles";
 import { createRoadSpray } from "../../../apps/showcase-teleoperator/src/roadSpray";
 import { buildGridDispatchScene } from "../../../apps/showcase-teleoperator/src/scene";
 import { WATER_ID, drawOverWater, mirroredStreet, placeStandingWater, standingWaterMaterial } from "../../../apps/showcase-teleoperator/src/standingWater";
+import { TAIL_TRAIL_ID } from "../../../apps/showcase-teleoperator/src/tailTrails";
+import { TELEOP_V64_IDS } from "../../../apps/showcase-teleoperator/src/teleopV64";
 import { drive, flashes, wetPicture } from "./waterFilm";
 
 const luma = (c: readonly number[]): number => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
@@ -60,15 +62,29 @@ describe("Grid Dispatch standing water", () => {
     expect(() => placeStandingWater(undefined, 0, 0, 0, 0, 0)).not.toThrow();
   });
 
-  it("is drawn before the spray, whatever the distance of their origins", () => {
-    const spray = createRoadSpray({ id: "grid-spray", tier: "full", vehicles: 1, inPuddle, mist: [0.4, 0.4, 0.4] });
-    const app = createAuraApp(undefined, { scene: buildGridDispatchScene("golden").addMany([...spray.nodes]), autoStart: false });
-    try {
-      drawOverWater(app.nodes as never, [...spray.ids, "not-mounted"]);
-      for (const id of spray.ids) expect(app.nodes.get(id)!.renderOrder).toBe(2);
-      expect(app.nodes.get(WATER_ID)!.renderOrder ?? 0).toBe(0);
-    } finally {
-      app.dispose?.();
+  it("draws the see-through spray after the water and orders no opaque node, on every tier and both wet skies", () => {
+    // An opaque node with a renderOrder above the blended water stops WebGPU drawing (RENDER_ORDER_PHASE_CONFLICT).
+    type Spec = { kind?: string; runtime?: { id?: string }; material?: { alphaMode?: string; transparent?: boolean; opacity?: number; custom?: { transparent?: boolean } }; children?: Spec[] };
+    const blended = (m: Spec["material"]): boolean => m?.alphaMode === "blend" || m?.transparent === true || m?.custom?.transparent === true || (m?.opacity ?? 1) < 1;
+    const flatten = (nodes: readonly Spec[]): Spec[] => nodes.flatMap((n) => [n, ...flatten(n.children ?? [])]);
+    for (const sky of ["golden", "night"] as const) for (const tier of ["full", "small", "minimal"] as const) {
+      const spray = createRoadSpray({ id: "grid-spray", tier, vehicles: 1, inPuddle, mist: [0.4, 0.4, 0.4] }), scene = buildGridDispatchScene(sky).addMany([...spray.nodes]);
+      const app = createAuraApp(undefined, { scene, autoStart: false });
+      try {
+        // the list main.ts passes
+        drawOverWater(app.nodes as never, [...spray.ids, TAIL_TRAIL_ID, TELEOP_V64_IDS.tireTrails, "not-mounted"]);
+        let ordered = 0, opaque = 0;
+        for (const spec of flatten((scene.toJSON() as unknown as { nodes: Spec[] }).nodes)) {
+          const id = spec.runtime?.id, order = id ? app.nodes.get(id)?.renderOrder ?? 0 : 0;
+          if (!id || !app.nodes.get(id)) continue;
+          if (!blended(spec.material)) { if (spray.ids.includes(id)) opaque++; expect(order, `${sky} ${tier} ${id} is opaque`).toBe(0); }
+          else if (spray.ids.includes(id)) { ordered++; expect(order, `${sky} ${tier} ${id}`).toBe(2); }
+        }
+        expect([sky, tier, ordered > 0, opaque]).toEqual([sky, tier, true, tier === "minimal" ? 0 : 1]);
+        expect(app.nodes.get(WATER_ID)!.renderOrder ?? 0).toBe(0);
+      } finally {
+        app.dispose?.();
+      }
     }
   });
 
