@@ -11,10 +11,10 @@ import type { PolarityOrbsSim } from "./sim";
 export const BREAKS_NODE = "orb-breaks";
 type Rgb = readonly [number, number, number];
 const dim = ([r, g, b]: Rgb, k: number): Rgb => [r * k, g * k, b * k];
-/** Darker than the lit orbs, so pieces passing by do not flicker against the slate. */
-const RED = dim(LINEAR.red, 0.55), BLUE = dim(LINEAR.blue, 0.5), CORE: Rgb = [0.2, 0.21, 0.27];
+/** Darker than the lit orbs, and few: orbs break up to three times a second, and the pieces then pass the camera. */
+const RED = dim(LINEAR.red, 0.38), BLUE = dim(LINEAR.blue, 0.32), CORE: Rgb = [0.09, 0.095, 0.13];
 
-export const breaksNode = (tier: SplashTier = detectSplashTier(false)) => roadDebrisNode(BREAKS_NODE, tier, { roughness: 0.2, glow: 0.25 });
+export const breaksNode = (tier: SplashTier = detectSplashTier(false)) => roadDebrisNode(BREAKS_NODE, tier, { roughness: 0.4, glow: 0.12 });
 
 /** An orb that vanishes in this stretch was hit; one that was missed goes on past the ball first. */
 const HIT_FROM = -4.5, HIT_TO = 0.6;
@@ -34,7 +34,7 @@ export class OrbBreaks {
       const orb = sim.orbs[i]!, was = this.seen[i] ??= { active: false, row: -1, x: 0, z: 0 };
       const gone = was.active && (!orb.active || orb.row !== was.row);
       if (gone && share > 0 && was.z > HIT_FROM && was.z < HIT_TO) this.pieces.breakPanel({
-        at: [was.x, 0.95, -0.7], width: 1.3, height: 1.3, count: 25 * share, speed: sim.o.speed, size: [0.24, 0.46],
+        at: [was.x, 0.95, -0.7], width: 1.3, height: 1.3, count: 12 * share, speed: sim.o.speed, size: [0.24, 0.46],
         color: this.polarity[i] === 1 ? RED : BLUE, accent: CORE
       });
       was.active = orb.active; was.row = orb.row; was.x = orb.x; was.z = orb.z;

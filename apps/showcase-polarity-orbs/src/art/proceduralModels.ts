@@ -1355,13 +1355,17 @@ export const CORRIDOR_HARDWARE = {
 /** Satin anodized titanium for overhead flux-gate arches (thin-film oxide iridescence without moiré). */
 const MAT_GATE_TITANIUM: AuraMaterialSpec = material.anodizedTitanium({
   name: "po gate satin titanium",
-  color: "#b8c7dc",
-  roughness: 0.34,
+  color: "#5f6d85",
+  roughness: 0.42,
   metalness: 0.78,
   clearcoat: 0.22,
   clearcoatRoughness: 0.28,
-  envMapIntensity: 1.3
+  envMapIntensity: 0.7
 });
+/** The gates sweep over the whole frame, so their lamps and glazes stay near the brightness of what is behind them. */
+const MAT_GATE_CERAMIC: AuraMaterialSpec = material.ceramicTile({ name: "po gate ceramic", color: "#76839b", roughness: 0.34, clearcoat: 0.4, envMapIntensity: 0.7 });
+const MAT_GATE_LAMP_WARM: AuraMaterialSpec = material.emissive({ name: "po gate crimson lamp", color: "#b0485a", emissive: "#ff3b5c", emissiveIntensity: 0.55, roughness: 0.3, practical: true });
+const MAT_GATE_LAMP_COOL: AuraMaterialSpec = material.emissive({ name: "po gate cyan lamp", color: "#3f8199", emissive: "#28c4ff", emissiveIntensity: 0.4, roughness: 0.3, practical: true });
 
 function buildCorridorArchedFluxGatesNode(groupId: string): AuraNodeBuilder<AuraSceneNode> {
   const built = memoizeGeometry("po:corridor-arched-flux-gates", () => {
@@ -1369,11 +1373,11 @@ function buildCorridorArchedFluxGatesNode(groupId: string): AuraNodeBuilder<Aura
       MAT_LAMINATED_STEEL,         // 0: pedestal plinths
       MAT_GATE_TITANIUM,           // 1: smooth satin parabolic arch girder (anti-moiré)
       MAT_WOUND_COPPER,            // 2: copper exciter collars
-      MAT_HV_CERAMIC_WHITE,        // 3: HV porcelain standoffs
+      MAT_GATE_CERAMIC,            // 3: HV porcelain standoffs
       MAT_NORTH_CRIMSON_LACQUER,   // 4: left (+ warm) flux conduit trim
       MAT_SOUTH_CYAN_LACQUER,      // 5: right (- cool) flux conduit trim
-      MAT_CRIMSON_PLASMA_EMISSIVE, // 6: left crimson inner plasma arc (practical: true)
-      MAT_CYAN_PLASMA_EMISSIVE,    // 7: right cyan inner plasma arc (practical: true)
+      MAT_GATE_LAMP_WARM,          // 6: left crimson inner plasma arc (practical: true)
+      MAT_GATE_LAMP_COOL,          // 7: right cyan inner plasma arc (practical: true)
       MAT_GOLD_LACQUER             // 8: crown dipole keystone capacitor
     ];
 

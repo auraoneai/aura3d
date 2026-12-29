@@ -202,12 +202,17 @@ export const IDOL_BACKDROP_ASSETS = {
   poCrystalIsland: assets.poIslandCool
 } as const satisfies Record<AssetKind, unknown>;
 
+/** Tints for the palest bodies: at full white they flashed against the dark sea as they passed (WCAG 2.3.1). */
+const BODY_TINT: Partial<Record<AssetKind, string>> = { poCrystalBlue: "#8d98ab", poCrystalRed: "#b39aa2", poMagnet: "#a4a6b0", poChargeCoil: "#ab9c9c" };
+
 export function addBackdrop(builder: AuraSceneBuilder): void {
   for (const g of BACKDROP_GROUPS) {
+    const tint = BODY_TINT[g.kind];
     const body = instances.model(IDOL_BACKDROP_ASSETS[g.kind], {
       name: `${g.id}-idol`,
       scaleMode: "world",
       transforms: g.transforms.map((t) => ({ position: [...t.position], rotation: [...t.rotation], scale: t.scale })),
+      ...(tint ? { colors: g.transforms.map(() => tint) } : {}),
       castShadow: false,
       receiveShadow: false
     });

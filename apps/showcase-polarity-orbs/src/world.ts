@@ -70,6 +70,7 @@ import { CAMERA_FAR, chaseFov, type Shown } from "./presentation";
 import { BACKDROP_GROUPS, addBackdrop, updateBackdrop } from "./backdrop";
 import { BREAKS_NODE, OrbBreaks, breaksNode } from "./breaks";
 import { detectSplashTier } from "../../../examples/shared/liquid-splash";
+import { COLLECT_BURST_SECONDS, PYLON_BURST_HZ, passedScale } from "./comfort";
 
 type NodeHandle = ReturnType<AuraApp["nodes"]["require"]>;
 type SceneBuilder = ReturnType<typeof scene>;
@@ -491,14 +492,14 @@ export function buildWorld(_options: WorldOptions): World {
 
   // Aura3D 6.4.2 material.bioluminescent — pulsing dual-polarity magnetic conduits running along both track rails.
   const conduitWarmMat = material.bioluminescent({
-    pulseHz: 2.2,
+    pulseHz: 0.5,
     veinColor: "#ff4f7a",
     baseColor: "#260b1d",
     translucency: 0.58,
     scale: 2.8
   });
   const conduitCoolMat = material.bioluminescent({
-    pulseHz: 2.2,
+    pulseHz: 0.5,
     veinColor: "#2ce8ff",
     baseColor: "#0a1f36",
     translucency: 0.58,
@@ -859,6 +860,7 @@ export function buildWorld(_options: WorldOptions): World {
       let calm = false;
       const breaks = new OrbBreaks(breaksTier, () => app.nodes.get?.(BREAKS_NODE), () => calm);
       let lastPylonPulse = -1;
+      let lastCollectBurst = -Infinity;
       let ringT = Infinity;
       let spellT = Infinity;
       let spellPolarity = 1;
@@ -907,6 +909,7 @@ export function buildWorld(_options: WorldOptions): World {
           lastLives = o.lives;
           lastShield = o.shieldActive;
           lastPylonPulse = -1;
+          lastCollectBurst = -Infinity;
           flipTargetAngle = o.polarity === 1 ? 0 : Math.PI;
           flipStartAngle = flipTargetAngle;
           flipAngle = flipTargetAngle;
@@ -1052,7 +1055,7 @@ export function buildWorld(_options: WorldOptions): World {
         const ballY = p.y + hopY;
         const alive = o.phase !== "gameOver";
         const tau = Math.PI * 2;
-        const ballSpinY = (-p.rotX * 0.35) % tau;
+        const ballSpinY = (-p.rotX * 0.08) % tau;
         const gimbalSpinY = (-elapsed * 1.35) % tau;
         const collarSpinY = (elapsed * 0.95) % tau;
         const ball = node("ball");
@@ -1178,10 +1181,10 @@ export function buildWorld(_options: WorldOptions): World {
             orbToneKey[i] = "";
             continue;
           }
-          const pulse = 1 + 0.05 * Math.sin(elapsed * 4 + i);
+          const passed = passedScale(orb.z), pulse = (1 + 0.05 * Math.sin(elapsed * 4 + i)) * passed;
           const spin = elapsed * 1.5 + i;
           orbs.place(i, orb.x, 0.9, orb.z, spin, pulse, pulse, pulse);
-          orbShadows.place(i, orb.x, 0.025, orb.z, 0, 0.88, 1, 0.88);
+          orbShadows.place(i, orb.x, 0.025, orb.z, 0, 0.88 * passed, 1, 0.88 * passed);
           if (orbBubbleUsed < ORB_BUBBLE_SLOTS && orb.z < 1.5 && orb.z > -38) {
             node(`po-orb-bubble-${orbBubbleUsed}`)
               .setVisible(true)
@@ -1225,7 +1228,8 @@ export function buildWorld(_options: WorldOptions): World {
             powerupToneKey[i] = "";
             continue;
           }
-          powerups.place(i, pu.x, 1 + 0.12 * Math.sin(elapsed * 3 + i), pu.z, elapsed * 2 + i, 1, 1, 1);
+          const passed = passedScale(pu.z);
+          powerups.place(i, pu.x, 1 + 0.12 * Math.sin(elapsed * 3 + i), pu.z, elapsed * 2 + i, passed, passed, passed);
           if (pu.kind !== powerupToneKey[i]) {
             powerups.setTone(i, POWERUP_TONES[pu.kind]);
             powerupToneKey[i] = pu.kind;
@@ -1251,9 +1255,12 @@ export function buildWorld(_options: WorldOptions): World {
 
         /* Trigger `createFlipbookAtlas("plasma")` polarity-discharge bursts on absorption, shield block, wrong hit & trackside coils */
         if (o.orbsCollected > lastCollected) {
-          snapArcTimer = Math.max(snapArcTimer, 0.24);
-          shieldPulse = Math.max(shieldPulse, 0.72);
-          if (!reducedMotion) {
+          if (elapsed - lastCollectBurst >= COLLECT_BURST_SECONDS) {
+            lastCollectBurst = elapsed;
+            snapArcTimer = Math.max(snapArcTimer, 0.24);
+            shieldPulse = Math.max(shieldPulse, 0.5);
+          }
+          if (!reducedMotion && lastCollectBurst === elapsed) {
             const burstTone = o.rainbowTimer > 0 ? LINEAR.gold : o.polarity === 1 ? LINEAR.red : LINEAR.blue;
             spawnBurst(p.x, ballY + 0.15, p.z - 0.55, 1.55 + Math.min(0.8, o.mult * 0.12), 0.36, burstTone);
           }
@@ -1270,7 +1277,7 @@ export function buildWorld(_options: WorldOptions): World {
         }
         lastShield = o.shieldActive;
 
-        const pylonPulse = Math.floor(elapsed * 2.2);
+        const pylonPulse = Math.floor(elapsed * PYLON_BURST_HZ);
         if (!reducedMotion && o.phase === "playing" && pylonPulse !== lastPylonPulse) {
           lastPylonPulse = pylonPulse;
           const side = pylonPulse % 2 === 0 ? -1 : 1;

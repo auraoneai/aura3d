@@ -14,8 +14,9 @@ import { createLoadingProgress, followAppLoading } from "../../../examples/share
 import { labAppOptions, readLabFlags } from "../../../examples/shared/lab-flags";
 import { createWorkerRendererWorker } from "@aura3d/engine/worker";
 import { IDLE, PolarityOrbsSim, TRACE_COLUMNS, replay, type Input, type Phase } from "./sim";
-import { CameraRig, createPolarityPresenter, viewOf } from "./presentation";
+import { CameraRig, createPolarityPresenter, playerOf, viewOf } from "./presentation";
 import { buildWorld, type WorldRuntime } from "./world";
+import { RoadComfort } from "./comfort";
 import { LOOK } from "./look";
 import { Hud } from "./hud";
 import { ScreenFx, flashFor, flashStrength } from "./fx";
@@ -49,6 +50,8 @@ const rig = new CameraRig(sim);
 const presenter = createPolarityPresenter(() => sim, rig);
 let app: AuraApp | undefined;
 let runtime: WorldRuntime | undefined;
+/** Softens what rushes past the camera (flash safety); always on. */
+let comfort: RoadComfort | undefined;
 let ready = false;
 let disposed = false;
 let steps = 0;
@@ -185,7 +188,7 @@ function reactToFrame(): void {
 
 /* ------------------------------------------------------------------ frame */
 
-function render(live = false): void {
+function render(live = false, frameSeconds = 0): void {
   if (!app || !runtime || renderFailed) return;
   if (live && isPageHidden()) return;
   try {
@@ -200,6 +203,8 @@ function render(live = false): void {
       shakeRoll: live ? impactState.shakeRoll : 0,
       fovDeltaDeg: live ? impactState.fovDeltaDeg : 0
     });
+    const seen = shown?.player ?? playerOf(sim);
+    comfort?.frame(viewSim.o.distance, seen, frameSeconds, canvas.clientWidth / Math.max(1, canvas.clientHeight));
     app.step(0);
   } catch (error) {
     renderFailed = true;
@@ -249,7 +254,7 @@ const loop = createFixedStepLoop({
       return;
     }
     impactState = impactRig.step(frameSeconds);
-    render(!config.manual && sim.o.phase === "playing");
+    render(!config.manual && sim.o.phase === "playing", frameSeconds);
     updateHud();
     sampleQuality(frameSeconds);
   }
@@ -302,6 +307,8 @@ async function boot(): Promise<void> {
     ready = false;
     loop.stop();
     runtime = undefined;
+    comfort?.dispose();
+    comfort = undefined;
     qa.uninstall();
     sound.dispose();
   });
@@ -313,6 +320,7 @@ async function boot(): Promise<void> {
   try {
     app.post?.addPostPass(effects.anamorphicFlare({ intensity: 0.24, threshold: 1.3 }));
   } catch { /* post runtime without custom pass support */ }
+  comfort = new RoadComfort(app);
   loading.set(0.5);
   runtime = world.bind(app);
   runtime.update(sim, canvas.clientWidth / Math.max(1, canvas.clientHeight), { camera: rig.at(1), reducedMotion, symbols: true });

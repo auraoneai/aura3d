@@ -299,6 +299,9 @@ void main() {
   vec3 V = normalize(cameraPosition - vWorld);
   if (dot(N, V) < 0.0) N = -N;
   float up = step(0.5, N.y);
+  // Flash safety (WCAG 2.3.1): at speed the slate's cells and seams cross each part of the screen 6 to 9 times a second, so
+  // near the camera they fade towards their average, and the flowing lines are long enough to pass less than twice a second.
+  float calm = mix(0.3, 1.0, smoothstep(12.0, 34.0, length(cameraPosition - vWorld)));
   vec3 slateFloor = ${hexVec("#0d1020")};
   vec3 base = mix(slateFloor, vTone, 0.72) * mix(0.68, 1.0, up);
   float zc = vLocal.z * 0.25 + 0.25;
@@ -308,9 +311,9 @@ void main() {
   float xl = abs(abs(vWorld.x) - 1.15);
   float fwx = fwidth(vWorld.x) + 1e-4;
   float laneLine = 1.0 - smoothstep(0.022, 0.022 + fwx * 1.5, xl);
-  float seam = max(acrossLine, laneLine * 0.85) * up;
+  float seam = max(acrossLine * calm, laneLine * 0.85) * up;
   base *= 1.0 - 0.34 * seam;
-  float slateH = 0.03 * up * (1.0 - smoothstep(0.86, 1.0, seamZ)) * smoothstep(0.0, 0.1, xl) * (1.0 - smoothstep(0.15, 0.5, fwz));
+  float slateH = 0.03 * calm * up * (1.0 - smoothstep(0.86, 1.0, seamZ)) * smoothstep(0.0, 0.1, xl) * (1.0 - smoothstep(0.15, 0.5, fwz));
   vec3 bdx = dFdx(vWorld), bdy = dFdy(vWorld);
   vec3 br1 = cross(bdy, N), br2 = cross(N, bdx);
   float bdet = dot(bdx, br1);
@@ -324,24 +327,26 @@ void main() {
   float bisTerrace = floor(bisStep) / 5.0;
   float bisEdge = 1.0 - smoothstep(0.06, 0.16, abs(fract(bisStep) - 0.5));
   vec3 bismuthIrid = vec3(0.5) + vec3(0.5) * cos(6.28318 * (vec3(bisTerrace * 0.78 + (1.0 - ndotv) * 1.45) + vec3(0.0, 0.33, 0.67)));
+  bismuthIrid = mix(vec3(0.5), bismuthIrid, calm);
+  bisEdge = mix(0.2, bisEdge, calm);
   vec3 bismuthSheen = bismuthIrid * (0.07 + 0.24 * fres + 0.14 * bisEdge) * up * (1.0 - seam * 0.65);
 
-  float dipolePhase = vWorld.x * 2.15 + sin(vLocal.z * 0.42 - uDrift * 2.6) * 0.85;
-  float field = dipolePhase + cos(vLocal.z * 0.28 + vWorld.x * 0.9 - uDrift * 1.9) * 0.65;
+  float dipolePhase = vWorld.x * 2.15 + sin(vLocal.z * 0.2 - uDrift * 1.3) * 0.85;
+  float field = dipolePhase + cos(vLocal.z * 0.12 + vWorld.x * 0.9 - uDrift * 0.9) * 0.65;
   float isoCell = abs(fract(field * 1.35) - 0.5) * 2.0;
   float isoFw = fwidth(field * 1.35) * 1.8 + 1e-4;
-  float isoLine = (1.0 - smoothstep(0.06, 0.06 + isoFw, isoCell)) * up;
+  float isoLine = (1.0 - smoothstep(0.06, 0.06 + isoFw, isoCell)) * up * calm;
   float isRight = step(0.0, vWorld.x);
   float dominance = mix(1.0 - uMix, uMix, isRight);
   vec3 poleGlow = mix(${hexVec("#ff5468")}, ${hexVec("#38bdf8")}, isRight);
   vec3 conduitGlow = poleGlow * (isoLine * (0.14 + 0.34 * dominance) + laneLine * up * (0.12 + 0.24 * dominance));
 
-  float veinWarp = sin(vLocal.z * 0.58 - uDrift * 2.2) * 0.42 + cos(vLocal.z * 1.32 + vWorld.x * 1.7 - uDrift * 1.4) * 0.18;
+  float veinWarp = sin(vLocal.z * 0.2 - uDrift * 1.1) * 0.42 + cos(vLocal.z * 0.3 + vWorld.x * 1.7 - uDrift * 0.7) * 0.18;
   float veinMain = 1.0 - smoothstep(0.015, 0.11, abs(fract((vWorld.x * 0.88 + veinWarp) * 1.15) - 0.5));
-  float veinFork = 1.0 - smoothstep(0.012, 0.085, abs(fract((vWorld.x * 1.45 - veinWarp * 1.3 + vLocal.z * 0.14) * 1.1) - 0.5));
-  float veinPulse = 0.48 + 0.52 * sin(vLocal.z * 0.85 + uDrift * 5.8 - abs(vWorld.x) * 1.6);
+  float veinFork = 1.0 - smoothstep(0.012, 0.085, abs(fract((vWorld.x * 1.45 - veinWarp * 1.3 + vLocal.z * 0.03) * 1.1) - 0.5));
+  float veinPulse = 0.48 + 0.3 * sin(vLocal.z * 0.2 + uDrift * 1.5 - abs(vWorld.x) * 1.6);
   vec3 bioHue = mix(vec3(1.0, 0.34, 0.42), vec3(0.14, 0.94, 1.0), isRight);
-  vec3 bioVeins = bioHue * (veinMain * 0.36 + veinFork * 0.22) * veinPulse * (0.45 + 0.75 * dominance) * up;
+  vec3 bioVeins = bioHue * (veinMain * 0.36 + veinFork * 0.22) * veinPulse * (0.45 + 0.75 * dominance) * up * calm;
 
   vec3 L = normalize(vec3(-0.35, 0.82, 0.45));
   vec3 H = normalize(L + V);
@@ -461,7 +466,7 @@ void main() {
   vec3 V = normalize(cameraPosition - vWorld);
   float r = clamp(vUv.y, 0.0, 1.0);
   float feather = smoothstep(0.0, 0.24, r) * (1.0 - smoothstep(0.68, 1.0, r));
-  float waves = 0.52 + 0.48 * cos((r * uRingCount - uTime * 3.4) * 6.2831853);
+  float waves = 0.52 + 0.48 * cos((r * uRingCount - uTime * 0.8) * 6.2831853);
   float ticks = smoothstep(0.76, 0.97, cos((vUv.x * 8.0 + uSpin) * 6.2831853));
   float crest = smoothstep(0.42, 0.78, r) * (1.0 - smoothstep(0.78, 0.98, r));
   float fres = pow(1.0 - abs(dot(N, V)), 1.8);
@@ -480,20 +485,20 @@ void main() {
   float x = clamp(vUv.x, 0.0, 1.0);
   float y = vUv.y * 2.0 - 1.0;
   float ends = sin(x * 3.14159265);
-  float jitter = (sin(x * 23.0 - uTime * 32.0) * 0.22 + sin(x * 59.0 + uTime * 47.0) * 0.11 + sin(x * 113.0 - uTime * 68.0) * 0.05) * ends;
+  float jitter = (sin(x * 23.0 - uTime * 8.0) * 0.22 + sin(x * 59.0 + uTime * 11.0) * 0.11 + sin(x * 113.0 - uTime * 13.0) * 0.05) * ends;
   float mainDist = abs(y - jitter);
   float coreBolt = exp(-mainDist * 16.0);
   float outerGlow = exp(-mainDist * 4.4);
-  float forkSide = sin(floor(uTime * 16.0) * 7.13) >= 0.0 ? 1.0 : -1.0;
+  float forkSide = sin(floor(uTime * 2.0) * 7.13) >= 0.0 ? 1.0 : -1.0;
   float forkT = clamp((x - 0.24) / 0.58, 0.0, 1.0);
   float forkMask = smoothstep(0.22, 0.30, x) * (1.0 - smoothstep(0.76, 0.90, x));
-  float forkPath = jitter + forkSide * (0.48 * forkT + sin(x * 67.0 + uTime * 54.0) * 0.09);
+  float forkPath = jitter + forkSide * (0.48 * forkT + sin(x * 67.0 + uTime * 11.0) * 0.09);
   float forkBolt = exp(-abs(y - forkPath) * 20.0) * forkMask * 0.85;
   float fork2T = clamp((x - 0.46) / 0.44, 0.0, 1.0);
   float fork2Mask = smoothstep(0.46, 0.54, x) * (1.0 - smoothstep(0.84, 0.96, x));
-  float fork2Path = jitter - forkSide * (0.42 * fork2T + sin(x * 83.0 - uTime * 61.0) * 0.07);
+  float fork2Path = jitter - forkSide * (0.42 * fork2T + sin(x * 83.0 - uTime * 12.0) * 0.07);
   float fork2Bolt = exp(-abs(y - fork2Path) * 22.0) * fork2Mask * 0.72;
-  float crackle = 0.72 + 0.28 * sin(uTime * 52.0 + x * 31.0);
+  float crackle = 0.72 + 0.28 * sin(uTime * 9.0 + x * 31.0);
   float energy = clamp((coreBolt * 1.45 + forkBolt + fork2Bolt + outerGlow * 0.52) * crackle, 0.0, 2.0);
   float hotCore = clamp(coreBolt + forkBolt * 0.75 + fork2Bolt * 0.65, 0.0, 1.0);
   vec3 col = mix(coreColor, edgeColor, clamp(hotCore * 0.78 + 0.22, 0.0, 1.0)) * (1.25 + hotCore * 1.15)
@@ -544,7 +549,7 @@ void main() {
   float hexLine = 1.0 - smoothstep(0.035, 0.095, hx.x);
   float hexGlow = 1.0 - smoothstep(0.0, 0.24, hx.x);
   float sweep = 0.5 + 0.5 * sin(d.y * 8.0 - uTime * 5.2 + hx.y * 6.28318);
-  float impactWave = uImpactPulse * (0.45 + 0.55 * sin(d.y * 14.0 - uTime * 16.0));
+  float impactWave = uImpactPulse * (0.45 + 0.55 * sin(d.y * 14.0 - uTime * 7.0));
   float cellFlash = smoothstep(0.68, 0.98, sweep) * (0.35 + 0.65 * uImpactPulse);
   float energy = hexLine * (0.85 + 0.65 * sweep + impactWave) + fres * (0.95 + 0.55 * uImpactPulse) + hexGlow * cellFlash * 0.45;
   vec3 col = mix(coreColor, edgeColor, clamp(fres * 0.72 + hexLine * 0.48 + impactWave * 0.35, 0.0, 1.0)) * (1.2 + energy * 0.65);
@@ -922,15 +927,16 @@ function arch(g: Geo, z: number): void {
   }
   const place = (p: V3): V3 => [p[0], p[1], p[2] + z];
   const archTone = (t: number): Rgb =>
-    Math.abs(t - 0.16) < 0.07 || Math.abs(t - 0.84) < 0.07 ? C.copper : C.metal;
+    Math.abs(t - 0.16) < 0.07 || Math.abs(t - 0.84) < 0.07 ? shade(C.copper, 0.55) : shade(C.metal, 0.6);
   tube(g, outer, 0.34, archTone, () => 0, place);
-  tube(g, inner, 0.1, (t) => (t < 0.5 ? C.red : C.blue), () => 1, place);
+  tube(g, inner, 0.1, (t) => (t < 0.5 ? C.red : C.blue), () => 0.35, place);
   // Stepped light brushed steel pedestal + glazed ceramic insulator + warm copper secondary winding + glowing crown
-  pillar(g, -R, z, -1.6, -0.58, 0.78, 0.68, C.metal, C.metalLight, 0);
-  pillar(g, -R, z, -0.58, -0.06, 0.58, 0.54, C.ceramicWhite, C.ceramicWhite, 0);
+  // (dark glazes: pale pedestals flashed against the dark sea as they passed)
+  pillar(g, -R, z, -1.6, -0.58, 0.78, 0.68, shade(C.metal, 0.5), shade(C.metalLight, 0.3), 0);
+  pillar(g, -R, z, -0.58, -0.06, 0.58, 0.54, shade(C.ceramicWhite, 0.2), shade(C.ceramicWhite, 0.2), 0);
   pillar(g, -R, z, -0.06, 0.52, 0.52, 0.48, C.copper, C.red, 1);
-  pillar(g, R, z, -1.6, -0.58, 0.78, 0.68, C.metal, C.metalLight, 0);
-  pillar(g, R, z, -0.58, -0.06, 0.58, 0.54, C.ceramicCyan, C.ceramicCyan, 0);
+  pillar(g, R, z, -1.6, -0.58, 0.78, 0.68, shade(C.metal, 0.5), shade(C.metalLight, 0.3), 0);
+  pillar(g, R, z, -0.58, -0.06, 0.58, 0.54, shade(C.ceramicCyan, 0.2), shade(C.ceramicCyan, 0.2), 0);
   pillar(g, R, z, -0.06, 0.52, 0.52, 0.48, C.copper, C.blue, 1);
 }
 
