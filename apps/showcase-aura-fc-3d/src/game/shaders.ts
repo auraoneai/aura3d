@@ -454,7 +454,8 @@ void main() {
   float bezel = smoothstep(0.08, 0.14, vUv.y) * smoothstep(0.92, 0.86, vUv.y) * isSide;
 
   float along = vWorld.x + vWorld.z;
-  float scroll = along * 0.42 - uTime * (1.35 + goalFlash * 4.5);
+  // Constant speed: a scroll rate times the clock jumped by many chevrons a frame while goalFlash decayed, which strobed.
+  float scroll = along * 0.42 - uTime * 1.35;
   float chevron = abs(fract(scroll * 0.25 + (vUv.y - 0.5) * 0.55) - 0.5) * 2.0;
   float ribbonA = smoothstep(0.68, 0.92, chevron);
   float ribbonB = smoothstep(0.78, 0.96, 0.5 + 0.5 * sin(along * 0.28 + uTime * 2.2));
@@ -466,7 +467,7 @@ void main() {
   vec2 cell = fract(ledCoord) - 0.5;
   float dotMask = mix(1.0 - smoothstep(0.28, 0.46, length(cell)), 0.88, clamp(ledFw * 0.85, 0.0, 1.0));
 
-  float goalWave = goalFlash * (0.55 + 0.45 * sin(along * 0.8 - uTime * 16.0));
+  float goalWave = goalFlash * (0.55 + 0.45 * sin(along * 0.8 - uTime * 9.0));
   float energy = clamp((ribbonA * 0.72 + ribbonB * 0.34 + goalWave) * segDivider, 0.0, 1.4);
   vec3 panel = mix(baseColor * 0.55, accentColor * (2.4 + goalFlash * 0.9), clamp(energy, 0.0, 1.0)) * dotMask;
   vec3 housing = vec3(0.03, 0.045, 0.06);
@@ -486,7 +487,7 @@ void main() {
   let bezel = smoothstep(0.08, 0.14, vUv.y) * smoothstep(0.92, 0.86, vUv.y) * isSide;
 
   let along = vWorld.x + vWorld.z;
-  let scroll = along * 0.42 - aura.u_time * (1.35 + aura.u_goalFlash * 4.5);
+  let scroll = along * 0.42 - aura.u_time * 1.35;
   let chevron = abs(fract(scroll * 0.25 + (vUv.y - 0.5) * 0.55) - 0.5) * 2.0;
   let ribbonA = smoothstep(0.68, 0.92, chevron);
   let ribbonB = smoothstep(0.78, 0.96, 0.5 + 0.5 * sin(along * 0.28 + aura.u_time * 2.2));
@@ -497,7 +498,7 @@ void main() {
   let cell = fract(ledCoord) - vec2<f32>(0.5);
   let dotMask = mix(1.0 - smoothstep(0.28, 0.46, length(cell)), 0.88, clamp(ledFw * 0.85, 0.0, 1.0));
 
-  let goalWave = aura.u_goalFlash * (0.55 + 0.45 * sin(along * 0.8 - aura.u_time * 16.0));
+  let goalWave = aura.u_goalFlash * (0.55 + 0.45 * sin(along * 0.8 - aura.u_time * 9.0));
   let energy = clamp((ribbonA * 0.72 + ribbonB * 0.34 + goalWave) * segDivider, 0.0, 1.4);
   let panel = mix(aura.u_baseColor * 0.55, aura.u_accentColor * (2.4 + aura.u_goalFlash * 0.9), clamp(energy, 0.0, 1.0)) * dotMask;
   let housing = vec3<f32>(0.03, 0.045, 0.06);
