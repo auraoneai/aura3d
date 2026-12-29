@@ -14,6 +14,7 @@
  *   - Derivatives stay in uniform control flow: the sky's star `fwidth(sp)` is taken before its branches.
  *   - `gl_FragCoord` is `@builtin(position)`; its y runs top-down on WebGPU, which only reshuffles the sky's dither hash.
  */
+import { PAVING_WGSL } from "./art/paving";
 
 const MARKER = "/* @aura3d-bindings */";
 
@@ -415,7 +416,7 @@ struct RoadVarying {
   return out;
 }`);
 
-export const ROAD_FRAGMENT_WGSL = stage([MATH, NOISE, ATMOSPHERE_LIVE, SUN_SHADOW, TOON_LIVE], /* wgsl */ `
+export const ROAD_FRAGMENT_WGSL = stage([MATH, NOISE, ATMOSPHERE_LIVE, SUN_SHADOW, TOON_LIVE, PAVING_WGSL], /* wgsl */ `
 @fragment fn fs_main(@location(0) vNormal: vec3<f32>, @location(1) vWorld: vec3<f32>, @location(2) vUv: vec2<f32>, @location(3) vCross: vec2<f32>) -> @location(0) vec4<f32> {
   let SUN_DIR = aura.u_lookSunDir;
   var N = normalize(vNormal);
@@ -433,6 +434,7 @@ export const ROAD_FRAGMENT_WGSL = stage([MATH, NOISE, ATMOSPHERE_LIVE, SUN_SHADO
   let e = min(f, vec2<f32>(1.0) - f);
   let fw = fwidth(cell);
   let fwm = max(fw.x, fw.y);
+  let pathPx = fwidth(vec2<f32>(vCross.x, s));
   var detail = (1.0 - smoothstep(mix(0.16, 0.07, aura.u_lookMode), mix(0.5, 0.28, aura.u_lookMode), fwm)) * (1.0 - 0.8 * aura.u_roadRush);
   // 20 or more rows of paving a second pass the camera: near it they fade to their average brightness (WCAG 2.3.1).
   detail = detail * (1.0 - 0.88 * aura.u_roadFlow * (1.0 - smoothstep(13.0, 30.0, dist)));
@@ -526,6 +528,8 @@ export const ROAD_FRAGMENT_WGSL = stage([MATH, NOISE, ATMOSPHERE_LIVE, SUN_SHADO
   col = mix(col, max(col, cloudGlow), underBounce * 0.76);
   let shadeTint = mix(aura.u_lookHemiSky * 0.55, vec3<f32>(0.30, 0.26, 0.46), 0.5);
   col = mix(col, col * shadeTint, gateShade * 0.7 * aura.u_lookMode);
+
+  col = mix(col, calmStone(col, vec2<f32>(vCross.x, s), vCross.y, pathPx, aura.u_roadFlow * (1.0 - smoothstep(13.0, 30.0, dist)), top, aura.u_roadRush, aura.u_roadJade, aura.u_roadSpine), vec3<f32>(aura.u_lookMode));
 
   let spineW = 0.22 + fwm * 0.4;
   let spine = (1.0 - smoothstep(spineW * 0.5, spineW, abs(vCross.x))) * top * aura.u_lookMode;

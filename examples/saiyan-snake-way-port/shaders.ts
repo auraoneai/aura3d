@@ -5,6 +5,7 @@
  * pink horizon, a three-band toon ramp under a warm hemisphere, a violet sky over a cloud deck).
  * Uniform names avoid the engine's built-ins (`time` would lower to the reserved `u_time`).
  */
+import { PAVING_GLSL } from "./art/paving";
 
 const NOISE = /* glsl */ `
 float hsh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -383,6 +384,7 @@ out vec4 outColor;
 ${NOISE}
 ${ATMOSPHERE_LIVE}
 ${TOON_LIVE}
+${PAVING_GLSL}
 void main() {
   vec3 N = normalize(vNormal);
   vec3 V = normalize(cameraPosition - vWorld);
@@ -400,6 +402,7 @@ void main() {
   vec2 e = min(f, 1.0 - f);
   vec2 fw = fwidth(cell);
   float fwm = max(fw.x, fw.y);
+  vec2 pathPx = fwidth(vec2(vCross.x, s));
   // GU47 SSR-08: the scale detail fades out earlier under the colour script (road tile moire past 30 m)
   float detail = (1.0 - smoothstep(mix(0.16, 0.07, lookMode), mix(0.5, 0.28, lookMode), fwm)) * (1.0 - 0.8 * roadRush);
   // 20 or more rows of paving a second pass the camera: near it they fade to their average brightness (WCAG 2.3.1).
@@ -501,6 +504,9 @@ void main() {
   col = mix(col, max(col, cloudGlow), underBounce * 0.76);
   vec3 shadeTint = mix(lookHemiSky * 0.55, vec3(0.30, 0.26, 0.46), 0.5);
   col = mix(col, col * shadeTint, gateShade * 0.7 * lookMode);
+
+  // the stonework that stays beside the runner, and the kerbs (art/paving.ts)
+  col = mix(col, calmStone(col, vec2(vCross.x, s), vCross.y, pathPx, roadFlow * (1.0 - smoothstep(13.0, 30.0, dist)), top, roadRush, roadJade, roadSpine), lookMode);
 
   // GU47 SSR-08: the gold spine down the road's centre line, with a wave pulsing forward along the body
   float spineW = 0.22 + fwm * 0.4;
