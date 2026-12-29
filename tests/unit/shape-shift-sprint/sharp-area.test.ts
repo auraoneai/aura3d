@@ -22,7 +22,7 @@ describe("shape shift sprint sharp area", () => {
   it("keeps the runner and the blocks flying ahead of him sharp through real breaks, in at most a third of the picture", () => {
     const area = new SharpArea();
     let frames = 0, blocks = 0, least = 1, runnerLeast = 1, share = 0;
-    sprintFilm({ seconds: 5, ownPace: true, each: (film, _f, sim) => {
+    sprintFilm({ seconds: 9, ownPace: true, each: (film, _f, sim) => {
       const pose = (film as unknown as { pose: ComfortPose }).pose, m = film.nodes.get("wall-breaks")!.matrices!, h = sim.player, reach = 0.6 + 0.6 * h.scale;
       const runner = { x: h.x, y: 0.6 * h.scale, z: h.z, halfWidth: reach, halfHeight: reach, halfDepth: reach }, now = { ...area.update(pose, runner, m) };
       let any = false;

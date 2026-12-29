@@ -3,7 +3,7 @@ import { DEBRIS_LIMIT } from "../../../examples/shared/road-fx";
 import { BLOCKS_PER_BREAK, BLOCK_LUMINANCE, BLOCK_SIZE, WallBreaks, breaksNode, roadBright } from "../../../apps/showcase-shape-shift-sprint/src/breaks";
 import { SHAPE_LINEAR } from "../../../apps/showcase-shape-shift-sprint/src/look";
 import { ROAD_DIMS, WALL_DIMS } from "../../../apps/showcase-shape-shift-sprint/src/meshes";
-import { RIM_NEAR, RIM_OWN, portalHeight, rimNear } from "../../../apps/showcase-shape-shift-sprint/src/world";
+import { RIM_NEAR, RIM_NEAR_PASS, RIM_OWN, portalHeight, rimNear, rimPassing } from "../../../apps/showcase-shape-shift-sprint/src/world";
 
 const make = (tier: "full" | "small" | "minimal") => {
   let latest = new Float32Array(0);
@@ -59,6 +59,17 @@ describe("shape shift sprint breaking walls", () => {
   it("blocks are large enough to notice from the chase camera", () => {
     expect(BLOCK_SIZE[0]).toBeGreaterThanOrEqual(0.4);
     expect(BLOCK_SIZE[1]).toBeLessThan(WALL_DIMS.cellWidth / 3);
+  });
+
+  it("every shape keeps its outline until it is too late to change lanes, not only the runner's own", () => {
+    // 5.5 m is under 0.2 s at top speed
+    for (const z of [-20, -13, -9, -5.5]) expect(rimPassing(z)).toBe(0);
+    expect(rimPassing(-3.5)).toBe(1);
+    const light = (c: readonly number[]): number => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!, blue = (c: readonly number[]): number => c[2]! / (c[0]! + c[1]! + c[2]!);
+    // the triangle that vanished: a third darker than it was, and plainly blue
+    expect(light(RIM_NEAR[2]!)).toBeLessThan(light(RIM_NEAR_PASS[2]!) * 0.7);
+    expect(blue(RIM_NEAR[2]!)).toBeGreaterThan(0.5);
+    expect(blue(RIM_NEAR_PASS[2]!)).toBeLessThan(0.46);
   });
 
   it("rims are dark while the runner picks a lane and pale before they sweep by; pedestals are flat by then", () => {
