@@ -3189,7 +3189,7 @@
       },
       "source": {
         "path": "apps/showcase-aura-links-3d/src/main.ts",
-        "sha256": "60135e400717376be1cbdd67ab34a03fdaa8aa92368a00f79a96678692baecf0"
+        "sha256": "fd092326b2dab691344432e53064e27c3668894a9c15588bff9cd4877af3ccd2"
       },
       "sourceDependencies": [
         {
@@ -5172,7 +5172,7 @@
       },
       "source": {
         "path": "apps/showcase-serpentine-sky-run-port/src/main.ts",
-        "sha256": "f695e62e3ef3c99a934def7a6f69546befdaaa9499230911db5e4d35d76cd3a0"
+        "sha256": "1e801f307446652692617ab2afbb974c426a846ffb3236bedfbbf989c2727da8"
       },
       "sourceDependencies": [
         {
@@ -5189,7 +5189,7 @@
         },
         {
           "path": "examples/saiyan-snake-way-port/world.ts",
-          "sha256": "22c9ae6df06425a26814156c9d35e32f687a155d8a01ab4c6eef5bddec90cfb8"
+          "sha256": "6f6d3c4bab37d1316ca034760cf455587426a81a00b8ccea2bd840de9281b035"
         },
         {
           "path": "examples/saiyan-snake-way-port/sim.ts",
@@ -5826,7 +5826,7 @@
         },
         {
           "path": "examples/saiyan-snake-way-port/world.ts",
-          "sha256": "22c9ae6df06425a26814156c9d35e32f687a155d8a01ab4c6eef5bddec90cfb8"
+          "sha256": "6f6d3c4bab37d1316ca034760cf455587426a81a00b8ccea2bd840de9281b035"
         },
         {
           "path": "examples/saiyan-snake-way-port/sim.ts",
