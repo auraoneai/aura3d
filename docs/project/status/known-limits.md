@@ -74,9 +74,15 @@ Most features that earlier versions listed here as missing now draw on WebGL2 an
   (iOS 27.2, WKWebView, with ten pages also opened in Safari) and a real Galaxy A54 5G (Android 16, Chrome 134). On the iPhone, 9 of 37 games
   passed the 2 GB page limit and the page was ended. On the Galaxy, 11 of 37 crashed or showed no 3D scene, and most of the others ran at 1 to
   9 fps. Aura Slam and Aura FC draw wrongly on the iPhone with WebGPU and correctly with WebGL2. No real iPad was available.
-- **Flash checks cover the first part of a hands-free run at 16:9.** Each game was recorded for three 15 s clips. At phone size (390x844) some
-  games can still flash briefly although they pass at 16:9; Pip's Big Leap and Shape Shift Sprint did in one or two of three clips. A pass is
-  evidence, not a safety certification.
+- **Flash checks cover the first part of a hands-free run.** Each run records three 15 s clips. At 16:9 all 37 games have passed on WebGPU, but
+  Pip's Big Leap is borderline: one of its last three runs had two single flagged frames. On WebGL2, Aura Links and the current Pip's Big Leap
+  ran below the 25 fps the check needs, so they have no result. Some passes predate later changes made for portrait screens.
+- **At phone size (390x844, WebGPU) some games still flash briefly, and not every game was checked.** Flagged for up to 1.3 s in a 15 s clip:
+  Pip's Big Leap, Splat Turf, Ramayan, Apex Overdrive, Craterline GP, Saltwind Highway, Shape Shift Sprint, Duneglide and Ion Circuit. Results per
+  game are in `evidence/gpu-verify/game-visuals/summary.json`. A pass is evidence, not a safety certification.
+- **The flash protection makes some games harder to read on phones while they move.** On a real iPhone 18 Pro, Pip's Big Leap turns pale and
+  smeared, Splat Turf's paint trail is pale, and Gridlock Courier is hazy. Iron Crown ran slower there than before (49, 57, 50 fps against 30, 51,
+  34 in three pairs); the cause is not known.
 - **The games' motion pass can over-brighten saturated colours at 16:9.** Its brightness limit can lift strong red or blue on a pale surface
   towards white. This is calculated from the formula and was not seen in a frame. Portrait screens have a cap that prevents it.
 
