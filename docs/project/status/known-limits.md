@@ -83,6 +83,10 @@ Most features that earlier versions listed here as missing now draw on WebGL2 an
 - **The flash protection makes some games harder to read on phones while they move.** On a real iPhone 18 Pro, Pip's Big Leap turns pale and
   smeared, Splat Turf's paint trail is pale, and Gridlock Courier is hazy. Iron Crown ran slower there than before (49, 57, 50 fps against 30, 51,
   34 in three pairs); the cause is not known.
+- **Pip's Big Leap can throw the player sideways on a jump.** On some platforms a rounding error in `moveAxis`
+  (`apps/showcase-pips-big-leap/src/game/player.ts`) treats the platform he stands on as a wall and moves him up to 5.9 m in one frame. In a
+  scripted test it hit 240 of 747 jumps. Not fixed: skipping the platform he stands on stops it in that test, but the autopilot then falls far
+  more often in world 4.
 - **The games' motion pass can over-brighten saturated colours at 16:9.** Its brightness limit can lift strong red or blue on a pale surface
   towards white. This is calculated from the formula and was not seen in a frame. Portrait screens have a cap that prevents it.
 
