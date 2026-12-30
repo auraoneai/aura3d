@@ -1,6 +1,7 @@
 /**
  * What falls out of the sky: a drone that is shot down breaks up, trails smoke and drops ahead of the plane. Over the sea
- * it throws up a column of spray and its pieces float in a patch of foam; over land it throws dust and the pieces settle.
+ * it throws up a tall column of spray and its pieces float in a wide patch of white water; over land it throws dust and the
+ * pieces settle.
  * Either way the hull burns on for a while under a dark plume that stays below the plane's height.
  * Spent cannon rounds leave a line of small splashes. Presentation only: it reads the sortie, never changes it, and has
  * its own random numbers. The paths are ballistic with drag, not a fluid or rigid-body solver.
@@ -14,6 +15,7 @@ import { PuffPool, puffGeometry, puffSpec } from "../../../examples/shared/groun
 import { WATER_STYLE, createSplashRuntime, type SplashRuntime, type SplashTier } from "../../../examples/shared/liquid-splash";
 import { bakeBevelledBoxes } from "../../showcase-port-shared/bevelledBoxes";
 import { linearRgb } from "../../showcase-port-shared/settlingDebris";
+import { WhiteWater, whiteWaterGeometry, whiteWaterSpec } from "./whiteWater";
 
 type Point = readonly [number, number, number];
 export type NodeLookup = { get(id: string): AuraRuntimeNodeHandle | undefined };
@@ -25,29 +27,31 @@ export interface ImpactBudget {
   readonly spray: number;
   readonly smoke: number;
   readonly drops: number;
-  readonly rings: number;
+  /** Patches of white water at once. */
+  readonly patches: number;
   readonly foam: number;
   /** Spent rounds tracked at once. */
   readonly rounds: number;
 }
 export const IMPACT_BUDGETS: Readonly<Record<SplashTier, ImpactBudget>> = {
-  full: { pieces: 48, perWreck: 7, spray: 260, smoke: 180, drops: 90, rings: 14, foam: 130, rounds: 16 },
-  small: { pieces: 24, perWreck: 5, spray: 100, smoke: 64, drops: 40, rings: 8, foam: 52, rounds: 8 },
-  // Low quality and reduced motion: no spray or smoke; a ring, a little foam and two pieces mark the spot.
-  minimal: { pieces: 10, perWreck: 2, spray: 0, smoke: 0, drops: 0, rings: 4, foam: 12, rounds: 0 }
+  full: { pieces: 48, perWreck: 7, spray: 340, smoke: 180, drops: 90, patches: 20, foam: 130, rounds: 16 },
+  small: { pieces: 24, perWreck: 5, spray: 130, smoke: 64, drops: 40, patches: 10, foam: 52, rounds: 8 },
+  // Low quality and reduced motion: no spray or smoke; white water, a little foam and two pieces mark the spot.
+  minimal: { pieces: 10, perWreck: 2, spray: 0, smoke: 0, drops: 0, patches: 4, foam: 12, rounds: 0 }
 };
 
-export const IMPACT_NODES = { wreck: "sea-wreckage", spray: "sea-spray", smoke: "sea-smoke", splash: "sea-splash" } as const;
+export const IMPACT_NODES = { wreck: "sea-wreckage", spray: "sea-spray", smoke: "sea-smoke", splash: "sea-splash", white: "sea-white-water" } as const;
 /**
- * The blended nodes, drawn after the sea (one blended surface sorted by its centre). Never add an opaque one, such as the
+ * The blended nodes in drawing order, after the sea (one blended surface sorted by its centre). Never add an opaque one, such as the
  * drops or the wreckage: with a later opaque draw the renderer would have to move the sea into the opaque phase, and it
  * refuses to mount (RENDER_ORDER_PHASE_CONFLICT).
  */
-const AFTER_SEA = [`${IMPACT_NODES.splash}-rings`, `${IMPACT_NODES.splash}-lace`, IMPACT_NODES.spray, IMPACT_NODES.smoke];
+const AFTER_SEA = [IMPACT_NODES.white, `${IMPACT_NODES.splash}-lace`, IMPACT_NODES.spray, IMPACT_NODES.smoke];
 /** Foam and pieces ride above the swell (its crests reach about 0.4 m). */
 const SEA_TOP = 0.35;
 const GRAVITY = 9.81;
-const SPRAY_GRAVITY = 9;
+/** Heavier than air drag would leave it: a tall column is down again before the plane flies past it. */
+const SPRAY_GRAVITY = 14;
 /** Seconds a piece floats or lies before it sinks away, and how long that takes. */
 export const WRECK_SECONDS = 16;
 const SINK_SECONDS = 2;
@@ -57,18 +61,22 @@ const THROW_AHEAD = 25;
 /** Inside LENS_CLEAR metres of the camera a piece shrinks, and inside LENS_HIDE it is gone. */
 export const LENS_CLEAR = 14, LENS_HIDE = 5;
 /** Height (m) of the splash of a hull and of a panel. */
-export const HULL_SPLASH = 16, PANEL_SPLASH = 6;
+export const HULL_SPLASH = 24, PANEL_SPLASH = 6;
+/** Over land the dust stays at the height it had: those wrecks come down right in front of the camera. */
+const HIGHEST_DUST = 16;
+/** Radius (m) of the white water per metre of splash height, and its height over the swell. */
+const WHITE_REACH = 0.72, WHITE_TOP = 0.45;
 /** Seconds the fallen hull goes on smoking, and between two puffs of it. */
 const BURN_SECONDS = 11, BURN_GAP = 0.2;
 
 /**
- * Size (m) and colour of a wreck's pieces, biggest first: the hull trails smoke and makes the big splash. About twice the size of
- * the drone's own parts: they are seen from 60 to 110 m away, where true ones are a few pixels.
+ * Size (m) and colour of a wreck's pieces, biggest first: the hull trails smoke and makes the big splash. About three times the size
+ * of the drone's own parts: they are seen from 40 to 110 m away, where true ones are a few pixels.
  */
 const HULL = linearRgb("#2c2e33"), PANEL = linearRgb("#e2611c"), METAL = linearRgb("#8b8f94");
 const PARTS: readonly { readonly size: Point; readonly color: Point }[] = [
-  { size: [4.4, 1.15, 3], color: HULL }, { size: [5, 0.4, 2], color: PANEL }, { size: [4.2, 0.36, 1.8], color: PANEL },
-  { size: [3.4, 0.5, 1], color: METAL }, { size: [2.9, 0.4, 2], color: HULL }, { size: [2.8, 0.34, 1.6], color: PANEL }, { size: [2.1, 0.55, 1.4], color: METAL }
+  { size: [6.2, 1.7, 3.8], color: HULL }, { size: [7.4, 0.7, 2.7], color: PANEL }, { size: [6.2, 0.65, 2.5], color: PANEL },
+  { size: [4.8, 0.8, 1.4], color: METAL }, { size: [4, 0.7, 2.7], color: HULL }, { size: [4, 0.6, 2.2], color: PANEL }, { size: [3, 0.9, 2], color: METAL }
 ];
 
 const FREE = 0, FALLING = 1, FLOATING = 2, LYING = 3;
@@ -78,6 +86,7 @@ export class SeaImpacts {
   readonly splash: SplashRuntime;
   readonly spray: PuffPool;
   readonly smoke: PuffPool;
+  readonly white: WhiteWater;
   readonly matrices: Float32Array;
   readonly rgba: Float32Array;
   readonly state: Uint8Array;
@@ -97,7 +106,7 @@ export class SeaImpacts {
   private smokeClock = 0;
   private burnClock = 0;
   private dirty = false;
-  private shown = { wreck: true, spray: true, smoke: true };
+  private shown = { wreck: true, spray: true, smoke: true, white: true };
   private mounted: unknown;
   /** Camera position: a piece that passes close to the lens shrinks away instead of filling the frame. */
   private eye: Point | null = null;
@@ -106,11 +115,12 @@ export class SeaImpacts {
   constructor(readonly tier: SplashTier, private readonly groundAt: (x: number, z: number) => number) {
     const b = this.budget = IMPACT_BUDGETS[tier];
     this.splash = createSplashRuntime({
-      id: IMPACT_NODES.splash, tier, budget: { sheets: 0, drops: b.drops, rings: b.rings, foam: b.foam },
+      id: IMPACT_NODES.splash, tier, budget: { sheets: 0, drops: b.drops, rings: 0, foam: b.foam },
       style: { ...WATER_STYLE, foam: [0.7, 0.75, 0.78], drop: [0.66, 0.74, 0.78] }, heightAt: () => SEA_TOP
     });
     this.spray = new PuffPool(b.spray, SPRAY_GRAVITY, 0.1);
     this.smoke = new PuffPool(b.smoke, -0.8, 1.2);
+    this.white = new WhiteWater(b.patches, WHITE_TOP);
     this.matrices = new Float32Array(b.pieces * 16);
     this.rgba = new Float32Array(b.pieces * 4).fill(1);
     this.state = new Uint8Array(b.pieces);
@@ -123,11 +133,12 @@ export class SeaImpacts {
   }
 
   get livePieces(): number { return this.live; }
-  get active(): boolean { return this.live + this.liveRounds > 0 || this.spray.active || this.smoke.active || this.splash.field.active; }
+  get active(): boolean { return this.live + this.liveRounds > 0 || this.spray.active || this.smoke.active || this.white.active || this.splash.field.active; }
 
   nodes(): AuraNodeInput[] {
     const loose = { castShadow: false, receiveShadow: false, frustumCulled: false } as const;
     const out: AuraNodeInput[] = [
+      geometry.custom(whiteWaterGeometry(this.white), { ...loose, name: "white water", material: material.custom(whiteWaterSpec()) }).runtime({ id: IMPACT_NODES.white, mutable: true }),
       ...this.splash.nodes,
       instances.custom(bakeBevelledBoxes([{ size: [1, 1, 1] }], { width: 0.12 }), {
         ...loose, castShadow: true, receiveShadow: true, name: "drone wreckage", material: material.pbr({ name: "drone wreckage", color: "#ffffff", roughness: 0.5, metalness: 0.15 }),
@@ -171,10 +182,10 @@ export class SeaImpacts {
     this.rounds[o + 6] = 5;
   }
 
-  /** Something meets the surface: a spray column `height` metres tall over water, dust over land. */
-  hit(x: number, z: number, height: number): void {
+  /** Something meets the surface: a spray column `tall` metres high over water, dust over land. */
+  hit(x: number, z: number, tall: number): void {
     if (this.disposed) return;
-    const ground = this.groundAt(x, z), { random } = this;
+    const ground = this.groundAt(x, z), { random } = this, height = ground >= 0 ? Math.min(HIGHEST_DUST, tall) : tall;
     this.splashes++;
     if (ground >= 0) {
       const count = Math.min(this.budget.smoke, Math.round(2 + height));
@@ -189,15 +200,14 @@ export class SeaImpacts {
     for (let k = 0; k < puffs; k++) {
       // A narrow jet in the middle and a lower, wider crown round it.
       const jet = k % 5 < 2, a = random() * Math.PI * 2, v = up * (jet ? 0.72 + 0.32 * random() : 0.35 + 0.35 * random()), out = height * (jet ? 0.05 : 0.2 + 0.14 * random());
-      this.spray.emit(x, SEA_TOP, z, Math.cos(a) * out, v, Math.sin(a) * out, height * 0.05, height * (jet ? 0.13 : 0.19) * (0.8 + 0.5 * random()), (2 * v) / SPRAY_GRAVITY + 0.5, 0.85);
+      this.spray.emit(x, SEA_TOP, z, Math.cos(a) * out, v, Math.sin(a) * out, height * 0.05, height * (jet ? 0.17 : 0.25) * (0.8 + 0.5 * random()), (2 * v) / SPRAY_GRAVITY + 0.5, 0.85);
     }
     const drops = Math.round(Math.min(this.budget.drops * 0.3, height * 2.2));
     for (let k = 0; k < drops; k++) {
       const a = random() * Math.PI * 2, out = height * (0.2 + 0.3 * random());
       field.addDrop(x, SEA_TOP + 0.1, z, Math.cos(a) * out, up * (0.6 + 0.5 * random()), Math.sin(a) * out, height * (0.02 + 0.02 * random()), 0, SEA_TOP);
     }
-    field.addRing(x, SEA_TOP, z, height * 0.12, height * 1.1, 3.4);
-    if (height > 6) field.addRing(x, SEA_TOP, z, height * 0.1, height * 0.7, 3.8, 0, 0, -0.5);
+    this.white.add(x, z, height * WHITE_REACH);
     const patches = Math.max(1, Math.round(this.budget.foam * Math.min(0.26, height * 0.02)));
     for (let k = 0; k < patches; k++) {
       const a = (k / patches) * Math.PI * 2 + random(), push = height * (0.25 + 0.95 * random());
@@ -244,7 +254,7 @@ export class SeaImpacts {
         const x = this.at[p]!, z = this.at[p + 2]!, ground = this.groundAt(x, z);
         if (puff && this.part[i] === 0) this.smoke.emit(x, this.at[p + 1]!, z, this.v[p]! * 0.35, 1, this.v[p + 2]! * 0.35, 0.9, 3, 1.4, 0.62);
         if (this.at[p + 1]! <= Math.max(0, ground)) {
-          this.at[p + 1] = ground < 0 ? SEA_TOP : ground + PARTS[this.part[i]!]!.size[1] * 0.4;
+          this.at[p + 1] = ground < 0 ? SEA_TOP : ground + PARTS[this.part[i]!]!.size[1] * 0.28;
           this.state[i] = ground < 0 ? FLOATING : LYING;
           // It keeps a little way on the water and stops dead on land.
           for (let c = 0; c < 3; c++) this.v[p + c] = ground < 0 ? this.v[p + c]! * 0.14 : 0;
@@ -298,12 +308,18 @@ export class SeaImpacts {
       // A remounted scene brings new, visible nodes.
       this.mounted = wreck;
       this.dirty = true;
-      this.shown = { wreck: true, spray: true, smoke: true };
-      for (const id of AFTER_SEA) { const node = nodes.get(id); if (node) node.renderOrder = 5; }
+      this.shown = { wreck: true, spray: true, smoke: true, white: true };
+      AFTER_SEA.forEach((id, k) => { const node = nodes.get(id); if (node) node.renderOrder = 5 + k; });
     }
     if (!warming || this.splash.field.active) this.splash.frame(nodes as Parameters<SplashRuntime["frame"]>[0], dt);
     this.puffs(nodes, "spray", this.spray, dt, warming);
     this.puffs(nodes, "smoke", this.smoke, dt, warming);
+    const white = nodes.get(IMPACT_NODES.white);
+    if (this.white.step(Math.min(0.05, Math.max(0, dt)))) {
+      white?.updateAttribute?.("position", { array: this.white.positions, skipBoundsRefresh: true });
+      white?.updateAttribute?.("normal", { array: this.white.normals, skipBoundsRefresh: true });
+    }
+    this.show(white, "white", warming || this.white.active);
     if (wreck && this.dirty) { this.dirty = false; wreck.setInstanceMatrices(this.matrices, this.budget.pieces, this.rgba); }
     this.show(wreck, "wreck", warming || this.live > 0);
   }
@@ -331,6 +347,7 @@ export class SeaImpacts {
     for (let i = 0; i < this.state.length; i++) this.write(i, 0);
     this.spray.clear();
     this.smoke.clear();
+    this.white.clear();
     this.splash.field.clear();
   }
 

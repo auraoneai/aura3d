@@ -3,6 +3,8 @@ import { PatrolSortie } from "../../src/gameplay/sortie";
 import { FLIGHT_DT } from "../../src/gameplay/flight";
 import { PAD_CENTER, RING_GATES, worldHeight } from "../../src/gameplay/course-data";
 import { patrolPoseFor, pointInRigFrame } from "../../src/scene";
+import { FOAM_NEAR, WhiteWater, whiteWaterSpec } from "../../src/whiteWater";
+import { seaFilm } from "./seaFilm";
 import { HULL_SPLASH, IMPACT_BUDGETS, IMPACT_NODES, LENS_HIDE, SeaImpacts, WRECK_SECONDS } from "../../src/seaImpacts";
 
 const SEA = (): number => -20, LAND = (): number => 5;
@@ -65,6 +67,23 @@ describe("patrol wing sea impacts", () => {
     expect(top).toBeLessThan(14);
   });
 
+  it("spreads white water, fades it, and reuses the patch nearest its end when all are taken", () => {
+    const white = new WhiteWater(2, 0.45), half = (i: number): number => (white.positions[i * 12 + 3]! - white.positions[i * 12]!) / 2;
+    white.add(0, 0, 17); white.step(0.05);
+    const small = half(0);
+    for (let i = 0; i < 40; i++) white.step(0.05);
+    expect(half(0)).toBeGreaterThan(small * 2);
+    expect(half(0)).toBeLessThanOrEqual(17);
+    white.add(50, 0, 4); white.add(90, 0, 17);
+    expect(white.live).toBe(2);
+    for (let i = 0; i < 20 * 20; i++) white.step(0.05);
+    expect(white.active).toBe(false);
+    expect(Math.max(...white.normals.filter((_, i) => i % 3 === 0))).toBe(0);
+    // Both shader languages thin it near the lens by the same numbers.
+    const { glsl, wgsl } = whiteWaterSpec() as { glsl: { fragment: string }; wgsl: { fragment: string } }, near = `smoothstep(${FOAM_NEAR.thin.toFixed(1)}, ${FOAM_NEAR.full.toFixed(1)}, vAhead)`;
+    for (const source of [glsl.fragment, wgsl.fragment]) expect(source).toContain(near);
+  });
+
   it("shrinks a piece away before it can fill the camera", () => {
     const fx = new SeaImpacts("full", SEA), { lookup } = fakeNodes();
     fx.wreck([0, 20, 0], [1, 0, 0], 0);
@@ -105,6 +124,12 @@ describe("patrol wing sea impacts", () => {
     fx.hit(0, 0, 12);
     expect(fx.active).toBe(false);
   });
+
+  it("the second wave's splash fills a clear share of the picture, and no wave flashes", async () => {
+    const second = await seaFilm(42, 51), third = await seaFilm(66, 74), at = second.frames.filter((frame) => frame.second > 47.4 && frame.second < 48.6);
+    for (const frame of at) { expect(frame.width).toBeGreaterThan(0.25); expect(frame.cover).toBeGreaterThan(0.035); }
+    for (const film of [second, third]) { expect(film.spans).toEqual([]); expect(film.area).toBeLessThan(0.16); }
+  }, 120_000);
 
   describe("on a real autoplay patrol", () => {
     const seen: number[] = [];
