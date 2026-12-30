@@ -164,6 +164,7 @@ import {
   BELT_ATTACH_POS,
   FIELDER_SPOTS,
   buildParkScene,
+  clayFinish,
   type DiamondSceneContext
 } from "./scene";
 import { PARK_LOOKS, TURF_NORMAL_SCALE, hudAccent, lookPlan, parkLookVariant, resolveDiamondTier, resolveSkyMode } from "../art/look";
@@ -422,12 +423,14 @@ function boot(): void {
   // GU47 phase 2: the look variant follows the park (Lunar Park plays in its 4.6.2 look; an explicit `?look=` wins), and
   // is re-resolved on every park switch (setPark), so every `sceneCtx.variant` read sees the current park's look.
   const isCoarsePointer = window.matchMedia?.("(pointer: coarse)")?.matches ?? false;
+  const isPortrait = (): boolean => window.innerHeight > window.innerWidth;
   let sceneCtx: DiamondSceneContext = {
     variant: parkLookVariant(bootPark, bootSearch),
     tier: resolveDiamondTier(bootSearch, isCoarsePointer, window.innerWidth),
     skyMode: resolveSkyMode(bootSearch),
     reducedMotion: new URLSearchParams(bootSearch).has("reducedMotion") || (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false),
     coarsePointer: isCoarsePointer,
+    portrait: isPortrait(),
     sierraWater: new URLSearchParams(bootSearch).get("water") !== "plane"
   };
   const DIAMOND_LUTS = {
@@ -942,7 +945,8 @@ function boot(): void {
       const surface = {
         roughness: turf.clayRoughness ?? 0.88, metallic: 0, clearcoat: G.park === "skyline" ? 0.24 : 0.06, clearcoatRoughness: 0.62,
         ...(maps ? { texture: maps.clayColor as any } : {}),
-        ...(maps && normalScale > 0 ? { normal: maps.clayNormal as any, normalScale, roughnessMap: maps.clayRoughness as any } : {})
+        ...(maps && normalScale > 0 ? { normal: maps.clayNormal as any, normalScale, roughnessMap: maps.clayRoughness as any } : {}),
+        ...clayFinish(G.park, sceneCtx)
       };
       dirt.mount({ clay: turf.clay, chalk: turf.chalk, night: park().night, gravity: park().gravity, surface }, gu47Fx ? low : "off", reducedMotion);
     } catch (err) {
@@ -1700,7 +1704,7 @@ function boot(): void {
     G.park = id;
     try {
       // GU47 phase 2: the park's own look variant (Lunar Park in its 4.6.2 look), then the effects that follow it.
-      sceneCtx = { ...sceneCtx, variant: parkLookVariant(id, bootSearch) };
+      sceneCtx = { ...sceneCtx, variant: parkLookVariant(id, bootSearch), portrait: isPortrait() };
       gu47Fx = sceneCtx.variant === "gu47";
       JUICE_EVENTS.crack.fx = crackFx(id);
       JUICE_EVENTS.homer.fx = homerFx();

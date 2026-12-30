@@ -131,6 +131,8 @@ export interface DiamondSceneContext {
   readonly reducedMotion?: boolean;
   /** Coarse pointer (mobile/tablet) skips expensive screen-space reflections. */
   readonly coarsePointer?: boolean;
+  /** The canvas is taller than wide: Harbor's clay is drawn matte (`clayFinish`). */
+  readonly portrait?: boolean;
   /** Render Harbor's bay with Sierra physical `world.water` optics in live runtime. */
   readonly sierraWater?: boolean;
 }
@@ -201,6 +203,16 @@ function pitcherMoundGeometry(): AuraCustomGeometrySpec {
 /** Lens-flare strength of the flared practical banks (Midtown corners); 0.8 washed the walk-up shot white. */
 export const PRACTICAL_FLARE_INTENSITY = 0.25;
 
+/**
+ * Material fields that take the sun's reflection off the clay (flash safety, WCAG 2.3.1), empty where the clay keeps it. In Harbor
+ * the sun stands 17 degrees high, and the walk-up shot swings down to look towards it: base path and infield went from brown to
+ * white and back within a second. In a portrait frame they fill the picture. Every clay surface takes the same fields, or the
+ * plate's loose dirt (infieldDirt.ts) would stand out as a patch.
+ */
+export function clayFinish(park: ParkId, ctx: Pick<DiamondSceneContext, "portrait" | "variant">): { readonly specularIntensity?: number; readonly clearcoat?: number } {
+  return park === "sandlot" && ctx.portrait === true && ctx.variant === "gu47" ? { specularIntensity: 0, clearcoat: 0 } : {};
+}
+
 export function buildFieldNodes(park: ParkSpec, ctx: DiamondSceneContext = DEFAULT_SCENE_CONTEXT): any[] {
   const nodes: any[] = [];
   const gu47 = ctx.variant === "gu47";
@@ -251,7 +263,8 @@ export function buildFieldNodes(park: ParkSpec, ctx: DiamondSceneContext = DEFAU
         ...(tex ? { texture: tex.clayColor as any } : {}),
         ...(tex && (turf.normalScale?.clay ?? TURF_NORMAL_SCALE.clay) > 0
           ? { normal: tex.clayNormal as any, normalScale: turf.normalScale?.clay ?? TURF_NORMAL_SCALE.clay, roughnessMap: tex.clayRoughness as any }
-          : {})
+          : {}),
+        ...clayFinish(park.id, ctx)
       })
     : material.pbr({ color: park.dirt, roughness: 0.96 });
   const moundDirt = gu47
@@ -264,7 +277,8 @@ export function buildFieldNodes(park: ParkSpec, ctx: DiamondSceneContext = DEFAU
         ...(tex ? { texture: tex.clayColor as any } : {}),
         ...(tex && (turf.normalScale?.clay ?? TURF_NORMAL_SCALE.clay) > 0
           ? { normal: tex.clayNormal as any, normalScale: (turf.normalScale?.clay ?? TURF_NORMAL_SCALE.clay) * 1.15, roughnessMap: tex.clayRoughness as any }
-          : {})
+          : {}),
+        ...clayFinish(park.id, ctx)
       })
     : dirt;
   const ivyBrick = gu47 && park.id === "ivy" ? ivyBrickTexture() : null;

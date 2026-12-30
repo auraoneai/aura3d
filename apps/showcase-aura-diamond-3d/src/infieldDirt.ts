@@ -359,9 +359,11 @@ export class InfieldDirt {
     this.gouges = new GougeField(budget.gouges, clay);
     this.clods = new GrainPool(budget.grains, park.gravity, park.gravity < 3 ? 0 : 0.35);
     this.dust = new PuffPool(budget.puffs, park.gravity * 0.05);
-    const surface = material.pbr({ color: "#ffffff", vertexColors: "on", roughness: 0.93, normal: material.proceduralTextures.soil({ scale: 5, strength: 0.5 }) });
+    // Gouges and clods are as matte as the clay around them.
+    const matte = park.surface?.specularIntensity === undefined ? {} : { specularIntensity: park.surface.specularIntensity };
+    const surface = material.pbr({ ...matte, color: "#ffffff", vertexColors: "on", roughness: 0.93, normal: material.proceduralTextures.soil({ scale: 5, strength: 0.5 }) });
     const bedSurface = park.surface ? material.physical({ ...park.surface, color: "#ffffff", vertexColors: "on" }) : surface;
-    const lump = material.pbr({ color: park.clay, roughness: 0.95 });
+    const lump = material.pbr({ ...matte, color: park.clay, roughness: 0.95 });
     const light = park.night ? 0.75 : 1.3, still = (n: number) => Array.from({ length: n }, () => ({ position: [0, -60, 0] as const, scale: 0.0001 }));
     const put = (id: DirtNode, node: { runtime(o: { id: string; mutable?: boolean }): unknown }): Handle => {
       if (this.app.nodes.has(id)) this.app.nodes.remove?.(id);
