@@ -9,19 +9,27 @@ import type { AuraApp } from "@aura3d/engine";
  */
 export const REPLAY_CONTRAST = 0.65, REPLAY_SATURATION = 1.25, REPLAY_LIGHT = 0.5;
 
+/**
+ * Live play on an upright screen. At Rucker Park the camera slides with the ball through a finish, and white lines, red paint and players
+ * pass each spot up to seven times a second: two recorded runs flashed over 0.37 and 0.32 of the window, and over 0.27 and 0.31 in
+ * saturated red. With this contrast both are estimated at 0.16 and no red. Held for the whole of play, so nothing switches at a finish.
+ */
+export const LIVE_CONTRAST = 0.75, LIVE_SATURATION = 1.1;
+const LIVE_COURTS: ReadonlySet<string> = new Set(["rucker"]);
+
 export interface CourtGrade { readonly contrast: number; readonly saturation: number }
 /** `gain` scales the light before tone mapping. No court sets one, so 1 is every court's own. */
 export interface DrawnGrade extends CourtGrade { readonly gain: number }
 
-/** The court's grade, softened while the replay draws on an upright screen. A wide screen passes and keeps its grade. */
-export function replayGrade({ contrast, saturation }: CourtGrade, view: { readonly replay: boolean; readonly aspect: number }): DrawnGrade {
-  return view.replay && view.aspect < 1
-    ? { contrast: contrast * REPLAY_CONTRAST, saturation: saturation * REPLAY_SATURATION, gain: REPLAY_LIGHT }
-    : { contrast, saturation, gain: 1 };
+/** The court's grade, softened on an upright screen: in the replay on every court, in live play at Rucker Park. A wide screen keeps its own. */
+export function replayGrade({ contrast, saturation }: CourtGrade, view: { readonly replay: boolean; readonly aspect: number; readonly court: string }): DrawnGrade {
+  if (view.aspect < 1 && view.replay) return { contrast: contrast * REPLAY_CONTRAST, saturation: saturation * REPLAY_SATURATION, gain: REPLAY_LIGHT };
+  if (view.aspect < 1 && LIVE_COURTS.has(view.court)) return { contrast: contrast * LIVE_CONTRAST, saturation: saturation * LIVE_SATURATION, gain: 1 };
+  return { contrast, saturation, gain: 1 };
 }
 
 /**
- * Sends the grade to the colour-grade stage that already runs, only when it changes and never before a replay first softened it. Call it
+ * Sends the grade to the colour-grade stage that already runs, only when it changes and never on a screen that stays wide. Call it
  * for every drawn frame: the values sent stay until the next ones, also on another court.
  */
 export function createReplayGrade(): (post: Pick<NonNullable<AuraApp["post"]>, "setEffect"> | undefined, court: CourtGrade, view: Parameters<typeof replayGrade>[1]) => void {

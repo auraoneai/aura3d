@@ -3995,7 +3995,7 @@ function drawCameraPose(eye: readonly number[], target: readonly number[], fov: 
   drawnPose.target = [target[0]! + sx * 0.35, target[1]! + sy * 0.35, target[2]!];
   drawnPose.fov = fov + df;
   const appEl = document.getElementById("app");
-  replayGradeOf(auraApp?.post, COURT_RIGS[venue.id].grade, { replay: replayShown && broadcast.active, aspect: appEl && appEl.clientHeight > 0 ? appEl.clientWidth / appEl.clientHeight : 16 / 9 });
+  if (!LOOK_ORIGINAL) replayGradeOf(auraApp?.post, COURT_RIGS[venue.id].grade, { court: venue.id, replay: replayShown && broadcast.active, aspect: appEl && appEl.clientHeight > 0 ? appEl.clientWidth / appEl.clientHeight : 16 / 9 });
   try { (auraApp as any).camera?.setPose?.({ position: drawnPose.eye, target: drawnPose.target, fov: drawnPose.fov }); } catch { /* camera ext optional */ }
   snapHoopsVsm(drawnPose.eye);
 }
