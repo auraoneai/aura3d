@@ -208,9 +208,12 @@ export const PRACTICAL_FLARE_INTENSITY = 0.25;
  * the sun stands 17 degrees high, and the walk-up shot swings down to look towards it: base path and infield went from brown to
  * white and back within a second. In a portrait frame they fill the picture. Every clay surface takes the same fields, or the
  * plate's loose dirt (infieldDirt.ts) would stand out as a patch.
+ *
+ * The reflected sky also greyed the clay in the batting view; without it `turf.clay` turned orange. `color` replaces it: the old
+ * hue, and no more light than `turf.clay` gives back, so the walk-up shot gets no brighter.
  */
-export function clayFinish(park: ParkId, ctx: Pick<DiamondSceneContext, "portrait" | "variant">): { readonly specularIntensity?: number; readonly clearcoat?: number } {
-  return park === "sandlot" && ctx.portrait === true && ctx.variant === "gu47" ? { specularIntensity: 0, clearcoat: 0 } : {};
+export function clayFinish(park: ParkId, ctx: Pick<DiamondSceneContext, "portrait" | "variant">): { readonly color?: string; readonly specularIntensity?: number; readonly clearcoat?: number } {
+  return park === "sandlot" && ctx.portrait === true && ctx.variant === "gu47" ? { color: "#8b7260", specularIntensity: 0, clearcoat: 0 } : {};
 }
 
 export function buildFieldNodes(park: ParkSpec, ctx: DiamondSceneContext = DEFAULT_SCENE_CONTEXT): any[] {

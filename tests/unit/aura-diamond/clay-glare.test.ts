@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { shotPose, walkupShot } from "../../../apps/showcase-aura-diamond-3d/art/cameraDirector";
 import { PARK_LOOKS } from "../../../apps/showcase-aura-diamond-3d/art/look";
@@ -42,6 +43,42 @@ describe("sun glare on Harbor's clay", () => {
     }
     // The shot really looks into the reflection: without the change the clay is many times brighter than from above.
     expect(glare(clayOf("sandlot", LANDSCAPE)["field-basepaths"]!)).toBeGreaterThan(5);
+  });
+
+  it("keeps the clay a muted brown-red without the reflection, and no brighter than before", () => {
+    const { clay } = PARK_LOOKS.sandlot.turf, before = linear(clay), spread = (c: Vec3): number => Math.max(...c) / Math.min(...c);
+    const colours = new Set(Object.values(clayOf("sandlot", PORTRAIT)).map((m) => m.color));
+    // One colour on base paths, circles, mound and batter's box.
+    expect(colours.size).toBe(1);
+    const now = linear([...colours][0]!);
+    // Measured on phones: green and blue were too low by about a third and two thirds, red was right.
+    expect(spread(now)).toBeLessThan(spread(before) * 0.6);
+    expect(now[0]).toBeGreaterThan(now[1]);
+    expect(now[1]).toBeGreaterThan(now[2]);
+    expect(pbrReferenceLuminance(now)).toBeLessThanOrEqual(pbrReferenceLuminance(before));
+    expect(pbrReferenceLuminance(now)).toBeGreaterThan(pbrReferenceLuminance(before) * 0.95);
+  });
+
+  it("colours the loose dirt, the gouges and the clods like the clay round them", () => {
+    const seen: Record<string, Clay> = {}, handle = { setVisible: () => handle, setInstanceMatrices: () => handle, updateAttribute: () => handle, setGeometry: () => handle };
+    const nodes = { has: () => false, remove: () => undefined, add: (node: { toJSON(): { runtime?: { id?: string }; material?: Clay } }) => { const { runtime, material } = node.toJSON(); if (runtime?.id && material) seen[runtime.id] = material; return handle; } };
+    const { color: clay = "", ...finish } = clayFinish("sandlot", PORTRAIT), dirt = new InfieldDirt({ nodes, scene: {} } as unknown as ConstructorParameters<typeof InfieldDirt>[0]);
+    dirt.mount({ clay, chalk: PARK_LOOKS.sandlot.turf.chalk, night: false, gravity: 9.8, surface: { roughness: 0.88, ...finish } }, "mobile", false);
+    expect(clayOf("sandlot", PORTRAIT)["field-clay"]!.color).toBe(clay);
+    expect(seen["diamond-dirt-clods"]!.color).toBe(clay);
+    // Bed and gouges are drawn white times their vertex colours, which are the clay in lighter and darker shades.
+    const want = linear(clay);
+    dirt.gouges.cut(0, -14, 1, 0, 1.4, 0.8, 0.09);
+    for (const [name, colors] of [["bed", dirt.bed.colors], ["gouge", dirt.gouges.colors.subarray(0, dirt.gouges.perSlot * 4)]] as const) {
+      expect(seen[name === "bed" ? "diamond-dirt-bed" : "diamond-dirt-gouges"]!.color).toBe("#ffffff");
+      const at = colors.length - 4;
+      expect(colors[at]! / colors[at + 1]!, name).toBeCloseTo(want[0] / want[1], 4);
+      expect(colors[at + 1]! / colors[at + 2]!, name).toBeCloseTo(want[1] / want[2], 4);
+    }
+    // The game passes this colour on, not the park's.
+    const main = readFileSync(new URL("../../../apps/showcase-aura-diamond-3d/src/main.ts", import.meta.url), "utf8");
+    expect(main).toMatch(/const \{ color: clay = turf\.clay, \.\.\.finish \} = clayFinish\(G\.park, sceneCtx\);/);
+    expect(main).toMatch(/dirt\.mount\(\{ clay, chalk/);
   });
 
   it("changes nothing in landscape, in the other parks or in the original look", () => {

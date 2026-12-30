@@ -942,13 +942,14 @@ function boot(): void {
       const tier = pageGroundFxTier((app as any).diagnostics?.()?.backend);
       const low = sceneCtx.tier === "low" && tier !== "off" ? "minimal" : tier;
       const maps = turfTextures(), normalScale = turf.normalScale?.clay ?? TURF_NORMAL_SCALE.clay;
+      const { color: clay = turf.clay, ...finish } = clayFinish(G.park, sceneCtx);
       const surface = {
         roughness: turf.clayRoughness ?? 0.88, metallic: 0, clearcoat: G.park === "skyline" ? 0.24 : 0.06, clearcoatRoughness: 0.62,
         ...(maps ? { texture: maps.clayColor as any } : {}),
         ...(maps && normalScale > 0 ? { normal: maps.clayNormal as any, normalScale, roughnessMap: maps.clayRoughness as any } : {}),
-        ...clayFinish(G.park, sceneCtx)
+        ...finish
       };
-      dirt.mount({ clay: turf.clay, chalk: turf.chalk, night: park().night, gravity: park().gravity, surface }, gu47Fx ? low : "off", reducedMotion);
+      dirt.mount({ clay, chalk: turf.chalk, night: park().night, gravity: park().gravity, surface }, gu47Fx ? low : "off", reducedMotion);
     } catch (err) {
       console.warn("[diamond] infield dirt unavailable", err);
     }
