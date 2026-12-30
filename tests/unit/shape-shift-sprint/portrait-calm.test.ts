@@ -5,9 +5,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createCustomShaderMaterial } from "../../../packages/engine/src/agent-api/compiler/customMaterial";
 import { injectPortableBindings } from "../../../packages/rendering/src/WebGPUDevice";
-import { WALL_LINEAR } from "../../../apps/showcase-shape-shift-sprint/src/look";
+import { AUTOPLAY_PILOT, Autopilot } from "../../../apps/showcase-shape-shift-sprint/src/autopilot";
+import { WALL_LINEAR, hexToLinear } from "../../../apps/showcase-shape-shift-sprint/src/look";
 import { RIM_OUTER, WALL_DIMS, outlinePoint, playerMesh } from "../../../apps/showcase-shape-shift-sprint/src/meshes";
-import { BACKDROP_PIECES, PORTRAIT_CALM, driftSpec } from "../../../apps/showcase-shape-shift-sprint/src/scenery";
+import { BACKDROP_PIECES, BROWN_BELOW, PORTRAIT_CALM, SCENERY, driftSpec } from "../../../apps/showcase-shape-shift-sprint/src/scenery";
 import { ShapeShiftSim } from "../../../apps/showcase-shape-shift-sprint/src/sim";
 import { WALL_SHARP, wallSubject } from "../../../apps/showcase-shape-shift-sprint/src/smear";
 import { PLAYER_IDS, buildWorld } from "../../../apps/showcase-shape-shift-sprint/src/world";
@@ -63,6 +64,24 @@ describe("calmer scenery in a portrait frame", () => {
     }
   }, 60_000);
 
+  it("in a wide frame lifts only the browns of the islands, never a toy, a crown, grass or a cloud", () => {
+    const brown = (hex: string): boolean => { const [r, g, b] = hexToLinear(hex); return r >= g && r >= b && r < BROWN_BELOW; }, { rockTop, rockMid, rockBottom, trunk } = SCENERY;
+    for (const hex of [rockTop, rockMid, rockBottom, trunk]) expect(brown(hex), hex).toBe(true);
+    for (const hex of [...SCENERY.toys, ...SCENERY.crowns, ...SCENERY.grass, ...SCENERY.pastels, SCENERY.cream, SCENERY.cloudTop, SCENERY.cloudShade]) expect(brown(hex), hex).toBe(false);
+  });
+
+  it("shows the ice pylons in portrait only, also after the phone is turned", () => {
+    const sim = new ShapeShiftSim(7), world = buildWorld({ sim, aspect: 390 / 844 } as never), film = new GameFilm(world.scene.toJSON() as never, { paints: [], background: () => [0, 0, 0] }), runtime = world.bind(film.app);
+    const pilot = new Autopilot(AUTOPLAY_PILOT);
+    let frame = 0;
+    const pylons = [...film.nodes.keys()].filter((id) => id.startsWith("sss-ice-runway-") || id.startsWith("sss-gate-ice-pylon-"));
+    const shown = (aspect: number): string[] => { const seen = new Set<string>(); for (let f = 0; f < 240; f++) { sim.advance(pilot.next(sim, frame++)); pilot.observe(sim); runtime.update(sim, aspect); for (const id of pylons) if (film.nodes.get(id)!.visible) seen.add(id); } return [...seen].sort(); };
+    expect(pylons).toHaveLength(6);
+    expect(shown(390 / 844)).toEqual([...pylons].sort());
+    expect(shown(16 / 9)).toEqual([]);
+    expect(shown(390 / 844)).toEqual([...pylons].sort());
+  }, 60_000);
+
   it("keeps the strip of road at the foot of the wall out of the sharp area, and every outline fully in it", () => {
     // Share of sharpness as the pass works it out (`inside` in motion-comfort.ts), from the game's camera.
     const smooth = (from: number, to: number, v: number): number => { const t = Math.max(0, Math.min(1, (v - from) / (to - from))); return t * t * (3 - 2 * t); };
@@ -82,12 +101,13 @@ describe("calmer scenery in a portrait frame", () => {
     expect(wallSubject([{ z: -6, resolved: false }], 0)).toMatchObject({ halfWidth: 4.6, halfHeight: 3, halfDepth: 1.6 });
   });
 
-  it("changes the islands by the same amounts in both shader languages, and only where the frame is higher than wide", () => {
+  it("changes the islands by the same amounts in both shader languages: browns in every frame, the rest only where it is higher than wide", () => {
     const { glsl, wgsl } = driftSpec(0.2) as unknown as { glsl: { vertex: string }; wgsl: { vertex: string } };
     for (const source of [glsl.vertex, wgsl.vertex]) {
-      expect(/wanted = mix\(light, 1\.0, mix\(([\d.]+), ([\d.]+), rock\)\)/.exec(source)?.slice(1).map(Number)).toEqual([PORTRAIT_CALM.paler, PORTRAIT_CALM.rockPaler]);
+      expect(/wanted = mix\(light, 1\.0, mix\(([\d.]+), ([\d.]+), rock \* portrait\)\)/.exec(source)?.slice(1).map(Number)).toEqual([PORTRAIT_CALM.paler, PORTRAIT_CALM.rockPaler]);
       expect(Number(/mix\(1\.0, ([\d.]+), under \* portrait\)/.exec(source)?.[1])).toBe(PORTRAIT_CALM.depth);
-      expect(source).toMatch(/white\), portrait\);/);
+      expect(source).toMatch(/white\), max\(portrait, brown\)\);/);
+      expect(Number(/brown = reddest \* \(1\.0 - step\(([\d.]+), tone\.r\)\)/.exec(source)?.[1])).toBe(BROWN_BELOW);
       expect(source).toMatch(/portrait = .*abs\((?:aura\.u_)?projectionMatrix\[0\]\[0\]\) > abs\((?:aura\.u_)?projectionMatrix\[1\]\[1\]\)/);
     }
   });

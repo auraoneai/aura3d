@@ -422,7 +422,7 @@ export function buildWorld(options: WorldOptions): World {
           castShadow: false,
           receiveShadow: false
         })
-      ]).position(sp[0], sp[1], sp[2])
+      ]).position(sp[0], sp[1], sp[2]).runtime({ id: `sss-ice-runway-${i}` })
     );
   }
   for (const side of ["l", "r"] as const) {
@@ -933,8 +933,17 @@ export function buildWorld(options: WorldOptions): World {
         node("walls").setUniform?.("baseColor", [WALL_LINEAR[0] * wall, WALL_LINEAR[1] * wall, WALL_LINEAR[2] * wall]);
       }
 
+      let runwayPylons = true;
+      /** The ice pylons stand in a portrait frame only: in a wide one they flashed beside the islands at every change of lane (WCAG 2.3.1). */
+      function showRunwayPylons(portrait: boolean): void {
+        if (portrait === runwayPylons) return;
+        runwayPylons = portrait;
+        for (let i = 0; i < 4; i++) node(`sss-ice-runway-${i}`).setVisible(portrait);
+      }
+
       function update(simNow: ShapeShiftSim, aspect: number, view: WorldView = {}): void {
         calmWalls(aspect < 1);
+        showRunwayPylons(aspect < 1);
         const o = simNow.o;
         const elapsed = simNow.elapsed;
         const scroll = simNow.scroll;
@@ -1094,8 +1103,8 @@ export function buildWorld(options: WorldOptions): World {
         const iceRightNode = app.nodes.get("sss-gate-ice-pylon-r");
         const approachingGate = Boolean(nearestRow && !nearestRow.resolved && nearestRow.z > -44 && nearestRow.z < p.z + 0.5 && o.phase === "playing");
         if (iceLeftNode && iceRightNode) {
-          iceLeftNode.setVisible(approachingGate);
-          iceRightNode.setVisible(approachingGate);
+          iceLeftNode.setVisible(approachingGate && calmPortrait);
+          iceRightNode.setVisible(approachingGate && calmPortrait);
           if (approachingGate && nearestRow) {
             const tall = portalHeight(nearestRow.z - p.z);
             iceLeftNode.setScale([1, tall, 1]);

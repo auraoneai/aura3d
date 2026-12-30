@@ -1003,6 +1003,11 @@ export function backdropPose(p: BackdropPiece, t: number, reduced: boolean) {
  * lifted by `rockPaler` instead.
  */
 export const PORTRAIT_CALM = { paler: 0.4, rockPaler: 0.7, depth: 0.4, wall: 0.85 } as const;
+/**
+ * Other frames lift only the browns, rock and trunks, by `paler`: tones whose strongest channel is a red below this (linear). Dark
+ * brown against the pale sky flashed at the side of the picture with every change of lane. Toys, crowns, grass and clouds keep theirs.
+ */
+export const BROWN_BELOW = 0.75;
 
 /**
  * Drift vertex program: every piece of a layer lives in one static mesh (no runtime node, so nothing is snapshotted or
@@ -1022,14 +1027,16 @@ void main() {
   vec3 local = position - vec3(anchor.xy, 0.0);
   float under = step(local.y, 0.0);
   // red is the strongest channel of rock, not of grass or cloud
-  float rock = under * step(tone.g, tone.r) * step(tone.b, tone.r);
-  // PORTRAIT_CALM: first the colour itself up to a full channel, then the rest from white. Only where the frame is higher than wide.
+  float reddest = step(tone.g, tone.r) * step(tone.b, tone.r);
+  float rock = under * reddest;
+  float brown = reddest * (1.0 - step(${BROWN_BELOW.toFixed(2)}, tone.r));
+  // PORTRAIT_CALM: first the colour itself up to a full channel, then the rest from white. Browns everywhere, the rest only where the frame is higher than wide.
   float light = max(dot(tone, vec3(0.2126, 0.7152, 0.0722)), 0.0001);
-  float wanted = mix(light, 1.0, mix(${PORTRAIT_CALM.paler.toFixed(1)}, ${PORTRAIT_CALM.rockPaler.toFixed(1)}, rock));
+  float wanted = mix(light, 1.0, mix(${PORTRAIT_CALM.paler.toFixed(1)}, ${PORTRAIT_CALM.rockPaler.toFixed(1)}, rock * portrait));
   vec3 strong = tone * min(wanted / light, max(1.0, 1.0 / max(max(tone.r, max(tone.g, tone.b)), 0.0001)));
   float strongLight = dot(strong, vec3(0.2126, 0.7152, 0.0722));
   float white = clamp((wanted - strongLight) / max(1.0 - strongLight, 0.001), 0.0, 1.0);
-  vTone = mix(tone, mix(strong, vec3(1.0), white), portrait);
+  vTone = mix(tone, mix(strong, vec3(1.0), white), max(portrait, brown));
   local.y *= mix(1.0, ${PORTRAIT_CALM.depth.toFixed(1)}, under * portrait);
   float z = mod(drift.x + uTime * drift.y, drift.z) + drift.w;
   float grow = smoothstep(drift.w, drift.w + 24.0, z);
