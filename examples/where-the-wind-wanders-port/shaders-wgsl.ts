@@ -19,6 +19,7 @@
  *     pattern (same density, same distances).
  */
 
+import { TURF_AO, TURF_CALM_WGSL } from "./phoneView";
 import { WHITE_WATER_WGSL } from "./whiteWater";
 import { CLOUD_SCALE, CLOUD_SPEED, GUST_MAX, GUST_MIN, GUST_SPEED, GUST_WANDER, GUST_WAVENUMBER, WIND_DIR } from "./wind";
 
@@ -440,7 +441,9 @@ fn seg(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>, r0: f32, r1: f32) -> f32 {
   let view = normalize(aura.u_cameraPosition - vWorld);
   let n = normalize(vec3<f32>(0.0, 1.0, 0.0) + vec3<f32>((uv.x - 0.5) * 0.5, 0.0, 0.0));
   col = mix(col, col * vec3<f32>(1.24, 1.20, 0.96) + vec3<f32>(0.035, 0.038, 0.012), vGust * uv.y * 0.9);
-  var lit = lightSurface(col, n, 0.38 + 0.62 * uv.y, 0.64, 0.72, view, vWorld);
+  let calm = select(1.0, 0.0, k == 1);
+  ${TURF_CALM_WGSL("calm")}
+  var lit = lightSurface(col, n, mix(0.38 + 0.62 * uv.y, ${TURF_AO}, aura.u_turfCalm * calm), 0.64, 0.72, view, vWorld);
 ${receive ? "  lit = lit * (1.0 - heroContact(vWorld));" : ""}
   return vec4<f32>(applyFog(lit, vWorld, 1.0), 1.0);
 }`);

@@ -16,6 +16,7 @@
  *   BLOB_*      the traveller's contact shadow
  */
 
+import { TURF_AO, TURF_CALM_GLSL } from "./phoneView";
 import { WHITE_WATER_GLSL } from "./whiteWater";
 import { CLOUD_GLSL, WIND_GLSL } from "./wind";
 
@@ -351,7 +352,9 @@ void main() {
   vec3 n = normalize(vec3(0.0, 1.0, 0.0) + vec3((uv.x - 0.5) * 0.5, 0.0, 0.0));
   // a passing gust bends the blades over and shows their golden sunlit undersides: a luminous sheen travelling downwind
   col = mix(col, col * vec3(1.24, 1.20, 0.96) + vec3(0.035, 0.038, 0.012), vGust * uv.y * 0.9);
-  vec3 lit = lightSurface(col, n, 0.38 + 0.62 * uv.y, 0.64, 0.72, view, vWorld);
+  float calm = k == 1 ? 0.0 : 1.0;
+  ${TURF_CALM_GLSL("calm")}
+  vec3 lit = lightSurface(col, n, mix(0.38 + 0.62 * uv.y, ${TURF_AO}, turfCalm * calm), 0.64, 0.72, view, vWorld);
 #ifdef WIND_HERO_SHADOW
   lit *= 1.0 - heroContact(vWorld);
 #endif

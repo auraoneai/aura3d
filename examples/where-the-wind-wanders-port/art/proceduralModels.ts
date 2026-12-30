@@ -67,6 +67,7 @@ import type { Scenery } from "../scenery";
 import { JETTY_LANTERN, PATH_LANTERNS, SHRINE_SPOT, VILLAGER_SPOTS } from "../decor-layout";
 import { IDOL_FIT, IDOL_MODELS, createIdolBellkeeperNode, idolBellNode, idolBoatNode, idolCottageNode, idolLanternPosts, idolStaticNode, idolVillagerNode, idolWindmillNode } from "./idolModels";
 import { cachedBotanicalTree } from "./wave3Meadow";
+import { clearingTree } from "../phoneView";
 import { MESHY_ASSETS } from "../../../apps/showcase-where-the-wind-wanders-port/src/meshy-assets";
 
 type SceneBuilder = ReturnType<typeof scene>;
@@ -1279,7 +1280,7 @@ export function addProceduralFloraBatches(
     builder.add(
       instances.custom(tpl.trunk, {
         name: trunkId,
-        material: tpl.barkMaterial,
+        material: clearingTree(tpl.barkMaterial),
         transforms: xfs,
         castShadow: cast,
         receiveShadow
@@ -1288,7 +1289,7 @@ export function addProceduralFloraBatches(
     builder.add(
       instances.custom(tpl.leaves, {
         name: leavesId,
-        material: tpl.leavesMaterial,
+        material: clearingTree(tpl.leavesMaterial),
         transforms: xfs,
         castShadow: cast,
         receiveShadow

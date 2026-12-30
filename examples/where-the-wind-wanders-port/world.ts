@@ -38,6 +38,7 @@ import {
 import { SEA_LEVEL, STREAM_POINTS, blobOcclusion, buildTerrain, lehmer, pathZ, streamInfo, streamRibbon, terrainHeight } from "./terrain";
 import { PRINTS_ID, addStreamStones, createWaterTrail } from "./waterTrail";
 import { MeadowKick } from "./meadowKick";
+import { PORTRAIT_SAIL_SCALE, TREE_CLEAR_REACH, TURF_CALM, isPortrait } from "./phoneView";
 import { createValleyV64Enhancements } from "./valleyV64";
 import { labCameraOptions, readLabFlags } from "../shared/lab-flags";
 
@@ -109,7 +110,7 @@ export const windSpec = (receive = true): CustomSpec => ({
   glsl: { vertex: WIND_VERTEX, fragment: WIND_FRAGMENT },
   wgsl: { vertex: WIND_VERTEX_WGSL, fragment: windFragmentWgsl(receive) },
   ...(receive ? { defines: RECEIVE_DEFINES } : {}),
-  uniforms: { ...daylightUniforms(), windTime: { type: "f32", value: 0 }, windStrength: { type: "f32", value: 1 }, playerPos: { type: "vec3", value: [1e4, 0, 1e4] }, gustAmt: { type: "f32", value: 0 }, heroShadowAmt: { type: "f32", value: 0 } },
+  uniforms: { ...daylightUniforms(), turfCalm: { type: "f32", value: 0 }, windTime: { type: "f32", value: 0 }, windStrength: { type: "f32", value: 1 }, playerPos: { type: "vec3", value: [1e4, 0, 1e4] }, gustAmt: { type: "f32", value: 0 }, heroShadowAmt: { type: "f32", value: 0 } },
   side: "double"
 });
 export const paintSpec = (receive = true): CustomSpec => ({
@@ -958,6 +959,10 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
       let seqComplete = false;
       let vfxFound = 0, vfxComplete = false, vfxHop = "idle", vfxTime = -1, vfxLantern = 1, sailAngle = 0;
       let feelFound = 0, feelComplete = false;
+      // Portrait only (phoneView.ts): shorter sails, calmer grass, and no tree between the lens and the keeper.
+      let phoneShown = false;
+      const pathTrees = botanicalIds.filter((id) => id.startsWith("flora-botanical-"));
+      const clearTrees = (toKeeper: number): void => { for (const id of pathTrees) app.nodes.get(id)?.setUniform?.("u_nearClear", toKeeper); };
       let trailHop: WindState["hop"]["phase"] = "idle";
       let shownDaylight: DaylightFrame | null = null;
       // phase 3: dusk-ness of the shown light (post table and storybook framing), and the eased framing amount
@@ -1158,6 +1163,12 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
           if (original) sailAngle = time * 0.38;
           else sailAngle += Math.max(0, Math.min(0.25, dt)) * 0.38 * gustAt(sc.windmillHub.x, sc.windmillHub.z, time) * motion();
           node("sails").setPosition(sc.windmillHub.x, sc.windmillHub.y, sc.windmillHub.z).setRotation(0, 0, sailAngle);
+          if (!original && phoneShown !== isPortrait(aspect)) {
+            phoneShown = isPortrait(aspect);
+            if (set.cottage && IDOL_MODELS) node("sails").setScale(phoneShown ? PORTRAIT_SAIL_SCALE : 1);
+            for (const id of ["foliage", "meadow-interactive-grass"]) app.nodes.get(id)?.setUniform?.("turfCalm", phoneShown ? TURF_CALM : 0);
+            if (!phoneShown) clearTrees(0);
+          }
           // Visual-only harmonic resonance feel on real frame dt (sim state is untouched)
           if (!original) {
             if (state.found.length > feelFound) impactRig.trigger({ trauma: 0.045, fovKickDeg: 0.45 });
@@ -1240,6 +1251,7 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
             const e = epilogue;
             const b = boatPose(e);
             const vf = voyageFraming(b, e, aspect, motion());
+            if (phoneShown) clearTrees(0);
             const [tx, ty, tz] = vf.target;
             look.x += (tx - look.x) * (1 - Math.exp(-1.5 * dt));
             look.y += (ty - look.y) * (1 - Math.exp(-1.5 * dt));
@@ -1317,6 +1329,7 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
             ? [shown.position[0] + impact.shakeOffset[0] * 0.35, shown.position[1] + impact.shakeOffset[1] * 0.35, shown.position[2] + impact.shakeOffset[2] * 0.35]
             : shown.position;
           const eyeFov = impact && !CAPTURE_CAMVIEW ? shown.fov + impact.fovDeltaDeg : shown.fov;
+          if (phoneShown) clearTrees(Math.min(TREE_CLEAR_REACH, Math.hypot(eyePos[0] - x, eyePos[1] - y - hop - CLEARANCE_CHEST, eyePos[2] - z)));
           node("sky").setPosition(eyePos[0], eyePos[1], eyePos[2]);
           valleyV64?.update(app, eyePos, time);
           cam.setPose({

@@ -38,6 +38,7 @@ import {
   WIND_GLSL
 } from "../wind";
 import type { DaylightFrame } from "../daylight";
+import { TURF_AO, TURF_CALM_GLSL, TURF_CALM_WGSL } from "../phoneView";
 
 const fNum = (n: number): string => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 
@@ -160,8 +161,10 @@ void main() {
   col = mix(col, tipCol, smoothstep(0.45, 1.0, t));
 
   // Abundant highland wildflowers: heather lilac, buttercup gold, wild rose, and meadow cream
+  float bloom = 0.0;
   if (h > 0.79 && t > 0.50) {
     float petal = smoothstep(0.50, 0.80, t);
+    bloom = petal;
     float pick = fract(h * 43.7);
     vec3 flowerCol = pick < 0.34
       ? vec3(0.98, 0.82, 0.20)
@@ -171,6 +174,7 @@ void main() {
 
   // Rolling gust wave illuminates bent golden blade undersides
   col = mix(col, col * vec3(1.24, 1.20, 0.92) + vec3(0.04, 0.04, 0.01), vMeadowGust * t * 0.55);
+  ${TURF_CALM_GLSL("(1.0 - bloom)")}
 
   vec3 N = normalize(vMeadowNormal);
   vec3 L = normalize(sunDir);
@@ -178,7 +182,7 @@ void main() {
   float cloudVis = 1.0 - cloudShadowAmt * cloudCover(vMeadowWorld.xz, grassTime);
   float ndotl = clamp((abs(dot(N, L)) * 0.6 + 0.4), 0.0, 1.0);
   float backlit = pow(max(dot(-L, V), 0.0), 2.8) * t * 0.58 * cloudVis;
-  float ao = mix(0.34, 1.0, smoothstep(0.0, 0.72, t)) * mix(1.0, 0.68, vMeadowTrample);
+  float ao = mix(mix(0.34, 1.0, smoothstep(0.0, 0.72, t)) * mix(1.0, 0.68, vMeadowTrample), ${TURF_AO}, turfCalm);
   vec3 shadowPocket = mix(vec3(0.84, 0.88, 1.12), vec3(1.0), cloudVis);
   vec3 hemi = mix(gndCol, skyCol, 0.45 + 0.55 * t) * 0.68 * shadowPocket;
   vec3 lit = col * (hemi + sunCol * sunGain * (0.86 * ndotl * cloudVis + backlit)) * ao;
@@ -278,8 +282,10 @@ fn fs_main(
   var col = mix(rootCol, midCol, smoothstep(0.0, 0.55, t));
   col = mix(col, tipCol, smoothstep(0.45, 1.0, t));
 
+  var bloom = 0.0;
   if (h > 0.79 && t > 0.50) {
     let petal = smoothstep(0.50, 0.80, t);
+    bloom = petal;
     let pick = fract(h * 43.7);
     let flowerCol = select(
       select(
@@ -294,6 +300,7 @@ fn fs_main(
   }
 
   col = mix(col, col * vec3<f32>(1.24, 1.20, 0.92) + vec3<f32>(0.04, 0.04, 0.01), vMeadowGust * t * 0.55);
+  ${TURF_CALM_WGSL("(1.0 - bloom)")}
 
   let N = normalize(vMeadowNormal);
   let L = normalize(aura.u_sunDir);
@@ -301,7 +308,7 @@ fn fs_main(
   let cloudVis = 1.0 - aura.u_cloudShadowAmt * cloudCover(vMeadowWorld.xz, aura.u_grassTime);
   let ndotl = clamp(abs(dot(N, L)) * 0.6 + 0.4, 0.0, 1.0);
   let backlit = pow(max(dot(-L, V), 1e-30), 2.8) * t * 0.58 * cloudVis;
-  let ao = mix(0.34, 1.0, smoothstep(0.0, 0.72, t)) * mix(1.0, 0.68, vMeadowTrample);
+  let ao = mix(mix(0.34, 1.0, smoothstep(0.0, 0.72, t)) * mix(1.0, 0.68, vMeadowTrample), ${TURF_AO}, aura.u_turfCalm);
   let shadowPocket = mix(vec3<f32>(0.84, 0.88, 1.12), vec3<f32>(1.0), cloudVis);
   let hemi = mix(aura.u_gndCol, aura.u_skyCol, 0.45 + 0.55 * t) * 0.68 * shadowPocket;
   var lit = col * (hemi + aura.u_sunCol * aura.u_sunGain * (0.86 * ndotl * cloudVis + backlit)) * ao;
@@ -840,6 +847,7 @@ export function createMeadowInteractiveGrass(density = 1): MeadowInteractiveGras
           stateExtent: { type: "vec4", value: [...grass.handle.state.packUniforms()] },
           windParams: { type: "vec4", value: [WIND_DIR[0], WIND_DIR[1], 0.72, 0.14] },
           grassTime: { type: "f32", value: 0 },
+          turfCalm: { type: "f32", value: 0 },
           sunDir: { type: "vec3", value: [-0.73, 0.56, 0.39] },
           sunCol: { type: "vec3", value: [1.0, 0.78, 0.45] },
           sunGain: { type: "f32", value: 1.42 },
