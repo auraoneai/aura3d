@@ -11,6 +11,20 @@
     <uri>https://auraone.ai</uri>
   </author>
   <entry>
+    <title>Beat Hopper | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/beat-hopper/</id>
+    <link href="https://auraone.ai/aura3d/games/beat-hopper/" rel="alternate" type="text/html" />
+    <updated>2026-12-30T00:00:00Z</updated>
+    <summary>Jump, duck and change lanes to a 132 BPM pulse. Clear the next crate on the beat. A free platformers and runners browser game built with Aura3D.</summary>
+  </entry>
+  <entry>
+    <title>Saltwind Highway | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/saltwind-highway/</id>
+    <link href="https://auraone.ai/aura3d/games/saltwind-highway/" rel="alternate" type="text/html" />
+    <updated>2026-12-30T00:00:00Z</updated>
+    <summary>Follow a coastal highway over jumps, around traffic and through relay gates. A racing and driving game built with Aura3D: play free and read how it works.</summary>
+  </entry>
+  <entry>
     <title>Aura Links 3D | Making the Aura3D game</title>
     <id>https://auraone.ai/aura3d/games/aura-links-3d/</id>
     <link href="https://auraone.ai/aura3d/games/aura-links-3d/" rel="alternate" type="text/html" />
@@ -137,13 +151,6 @@
     <summary>Play five-a-side from a neighborhood cage to an ice-lit arena. Curl a finisher past the keeper. A free sports browser game built with Aura3D.</summary>
   </entry>
   <entry>
-    <title>Beat Hopper | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/beat-hopper/</id>
-    <link href="https://auraone.ai/aura3d/games/beat-hopper/" rel="alternate" type="text/html" />
-    <updated>2026-12-29T00:00:00Z</updated>
-    <summary>Jump, duck and change lanes to a 132 BPM pulse. Clear the next crate on the beat. A free platformers and runners browser game built with Aura3D.</summary>
-  </entry>
-  <entry>
     <title>Bunker Zero | Making the Aura3D game</title>
     <id>https://auraone.ai/aura3d/games/bunker-zero/</id>
     <link href="https://auraone.ai/aura3d/games/bunker-zero/" rel="alternate" type="text/html" />
@@ -198,13 +205,6 @@
     <link href="https://auraone.ai/aura3d/games/ramayan/" rel="alternate" type="text/html" />
     <updated>2026-12-29T00:00:00Z</updated>
     <summary>Wield your bow across a sunlit valley, shadow wood, sunset crag and canyon sky-flight. A free action and combat browser game built with Aura3D.</summary>
-  </entry>
-  <entry>
-    <title>Saltwind Highway | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/saltwind-highway/</id>
-    <link href="https://auraone.ai/aura3d/games/saltwind-highway/" rel="alternate" type="text/html" />
-    <updated>2026-12-29T00:00:00Z</updated>
-    <summary>Follow a coastal highway over jumps, around traffic and through relay gates. A racing and driving game built with Aura3D: play free and read how it works.</summary>
   </entry>
   <entry>
     <title>Shadowstep Gauntlet | Making the Aura3D game</title>
