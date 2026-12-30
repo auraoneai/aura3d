@@ -983,7 +983,8 @@ function watchLiveApp(): void {
     }
     ticks += 1;
     if (ticks < 120) requestAnimationFrame(step);
-    else window.setInterval(step, 500);
+    // Once: the timer runs this function too, and one more timer per run doubled their number every half second.
+    else if (ticks === 120) window.setInterval(step, 500);
   };
   requestAnimationFrame(step);
 }
