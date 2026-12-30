@@ -2703,7 +2703,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-cross-hop/src/game/core.ts",
-          "sha256": "5b0d6bc26d3a0386d09689ed0208637a4fd2f7f5253ec007cb984dfa5255e9f3"
+          "sha256": "6ac490cd7702d6ee5243ec6874ab06503aed613925763982eab7b2d1ed04a9d5"
         },
         {
           "path": "apps/showcase-cross-hop/src/game/world.ts",
@@ -4075,7 +4075,7 @@
       },
       "source": {
         "path": "examples/last-train-port/main.ts",
-        "sha256": "b583807d1d20de46c81a641a588249b0c2c06d40c683ed653891840d340f2e93"
+        "sha256": "f685014de2ac022970ad7f227f3daa2e2df22e02af068161c0c6d0cba1c23e76"
       },
       "sourceDependencies": [
         {
@@ -4084,7 +4084,7 @@
         },
         {
           "path": "examples/last-train-port/world.ts",
-          "sha256": "e47417753dc66920f38e46998156d53f0ceed908555dca101e200454c8dc928b"
+          "sha256": "5c1c33a9e5ebb005b5c906cd756210f99da1910f9da5275df4a1a22a36c0a386"
         },
         {
           "path": "examples/last-train-port/sim.ts",
@@ -4180,11 +4180,11 @@
         },
         {
           "path": "examples/last-train-port/main.ts",
-          "sha256": "b583807d1d20de46c81a641a588249b0c2c06d40c683ed653891840d340f2e93"
+          "sha256": "f685014de2ac022970ad7f227f3daa2e2df22e02af068161c0c6d0cba1c23e76"
         },
         {
           "path": "examples/last-train-port/world.ts",
-          "sha256": "e47417753dc66920f38e46998156d53f0ceed908555dca101e200454c8dc928b"
+          "sha256": "5c1c33a9e5ebb005b5c906cd756210f99da1910f9da5275df4a1a22a36c0a386"
         },
         {
           "path": "examples/last-train-port/sim.ts",
@@ -5643,7 +5643,7 @@
         },
         {
           "path": "examples/where-the-wind-wanders-port/world.ts",
-          "sha256": "57d9ec876ee538c03ea69a600aaae6d6c512b71594930e1ca97114d2e3415db1"
+          "sha256": "0d6cdf41ed0fa1c95c5873d9cb0f9299eeea87e82b5d4c484ee813f13963544f"
         },
         {
           "path": "examples/where-the-wind-wanders-port/models.ts",
@@ -5733,7 +5733,7 @@
         },
         {
           "path": "examples/where-the-wind-wanders-port/world.ts",
-          "sha256": "57d9ec876ee538c03ea69a600aaae6d6c512b71594930e1ca97114d2e3415db1"
+          "sha256": "0d6cdf41ed0fa1c95c5873d9cb0f9299eeea87e82b5d4c484ee813f13963544f"
         },
         {
           "path": "examples/where-the-wind-wanders-port/models.ts",
