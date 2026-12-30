@@ -421,7 +421,7 @@ function render(dt: number, live = false): void {
       : baseShake;
     runtime.update(shown, dt, renderTime, view, canvas.clientWidth / Math.max(1, canvas.clientHeight), combinedShake, ghostPose);
     orbitalV64?.update(shown, dt);
-    comfort?.update(dt, canvas.clientWidth / Math.max(1, canvas.clientHeight), runtime.riderInView());
+    comfort?.update(dt, canvas.clientWidth / Math.max(1, canvas.clientHeight), runtime.riderInView(), shown.phase === "racing");
     bars.sync();
     // Let the renderer retire checkpoint lights, exhaust and ribbon points.
     app.step(config.manual ? 0 : dt);

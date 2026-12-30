@@ -2,11 +2,48 @@
  * The shared motion fade (examples/shared/motion-comfort.ts) for a camera that rolls. It takes the world's up for the
  * screen's up, but this track turns right over: upside down it would keep the wrong half of the screen sharp and lose the
  * bike. This wrapper turns the motion it sends to the passes, and the place of the bike, into the axes of the screen.
+ *
+ * On a phone it also keeps the brightness limit on while riding. The shared pass turns it on with the speed of each pixel, and
+ * the sky, the gantry and the gate's light only move on the screen in a turn. So their contrast went from full to almost none
+ * and back several times a second, which flashed more than anything drawn there (WCAG 2.3.1).
  */
-import { LONG_SMEAR, MotionComfort, type ComfortHost, type ComfortPose, type ComfortStatus, type ComfortStrength } from "../../../../examples/shared/motion-comfort";
+import { effects, type AuraCustomPostPass } from "@aura3d/engine";
+import { LONG_SMEAR, MotionComfort, NARROW_SMEAR, type ComfortHost, type ComfortPose, type ComfortStatus, type ComfortStrength } from "../../../../examples/shared/motion-comfort";
 
 /** The full smear and brightness limit with half the reads per pixel, twice as far apart: this scene is already heavy on the GPU. */
 export const RIDE_SMEAR: ComfortStrength = { ...LONG_SMEAR, smear: { ...LONG_SMEAR.smear, spacing: LONG_SMEAR.smear.spacing * 2, taps: LONG_SMEAR.smear.taps / 2 } };
+
+/** In portrait the limit is always partly on, so it can be gentler than the shared one where it is fully on. The smear is the shared one. */
+export const PHONE_RIDE: ComfortStrength = { ...RIDE_SMEAR, narrow: { ...NARROW_SMEAR, limit: { knee: 0.01, bright: 0.02, dark: 0.03 } } };
+/** Share of the brightness limit that stays on while riding in portrait, and the seconds it takes to come and go. */
+export const PHONE_HOLD = { share: 0.6, seconds: 0.4 } as const;
+const MIX_PASS = "motion-comfort";
+
+/**
+ * The shared mixing pass with a least share of its brightness limit, `u_hold`. The smear still follows the speed alone, the bike
+ * stays out of both, and `narrow` is 0 at 16:9. If the shared source no longer fits, the shared pass runs as it is.
+ */
+export function holdingPass(shared: AuraCustomPostPass): AuraCustomPostPass {
+  const change = (source: string | undefined, steps: readonly (readonly [RegExp, string])[]): string | undefined =>
+    steps.reduce<string | undefined>((text, [find, put]) => (text !== undefined && find.test(text) ? text.replace(find, put) : undefined), source);
+  const glsl = change(shared.fragment.glsl, [
+    [/uniform vec2 u_subjectReach;/, "uniform vec2 u_subjectReach;\nuniform float u_hold;"],
+    [/float fade = (smoothstep\(.+, speed\)) \* \(1\.0 - sharpAt\(v_uv, z\)\);/, "float open = 1.0 - sharpAt(v_uv, z);\n  float moving = $1 * open;\n  float fade = max(moving, u_hold * narrow * open);"],
+    [/(float seconds = min\(.+\)) \* fade, (.+) \/ speed\);/, "$1 * moving, $2 / max(speed, 0.001));"]
+  ]);
+  const wgsl = change(shared.fragment.wgsl, [
+    [/ reach: vec4<f32>,/, " reach: vec4<f32>, hold: vec4<f32>,"],
+    [/let fade = (smoothstep\(.+, speed\)) \* \(1\.0 - sharpAt\(here, z\)\);/, "let open = 1.0 - sharpAt(here, z);\n  let moving = $1 * open;\n  let fade = max(moving, u_comfort.hold.x * narrow * open);"],
+    [/(let length_seconds = min\(.+\)) \* fade, (.+) \/ speed\);/, "$1 * moving, $2 / max(speed, 0.001));"]
+  ]);
+  if (!glsl || !wgsl) return shared;
+  return effects.shaderPass({
+    name: MIX_PASS, insertAt: "before-tonemap", inputs: ["color", "depth"], glsl, wgsl,
+    ...(shared.reads ? { reads: shared.reads } : {}),
+    // The WGSL twin reads these by position.
+    uniforms: { ...shared.uniforms, u_hold: 0 }
+  });
+}
 
 type V3 = readonly number[];
 type RolledPose = ComfortPose & { readonly up?: V3; readonly roll?: number };
@@ -26,6 +63,7 @@ export class RolledComfort {
   private readonly bike = { x: 0, y: 0, z: 0, ...BIKE };
   private cos = 1;
   private sin = 0;
+  private hold = 0;
 
   constructor(private readonly host: ComfortHost) {
     const post = host.post;
@@ -34,15 +72,15 @@ export class RolledComfort {
       ...(host.diagnostics ? { diagnostics: () => host.diagnostics!() } : {}),
       ...(post ? {
         post: {
-          ...(post.addPostPass ? { addPostPass: (pass) => post.addPostPass!(pass) } : {}),
+          ...(post.addPostPass ? { addPostPass: (pass) => post.addPostPass!(pass.name === MIX_PASS ? holdingPass(pass) : pass) } : {}),
           ...(post.setPassUniform ? { setPassUniform: (pass, key, value) => post.setPassUniform!(pass, key, this.level(key, value)) } : {})
         }
       } : {})
-    }, { strength: RIDE_SMEAR });
+    }, { strength: PHONE_RIDE });
   }
 
-  /** Once per drawn frame; `bike` null when there is none in view. */
-  update(dt: number, aspect: number, bike: InView | null): void {
+  /** Once per drawn frame; `bike` null when there is none in view, `riding` from the start of a race to its end. */
+  update(dt: number, aspect: number, bike: InView | null, riding = false): void {
     const pose = this.host.camera?.presented() as RolledPose | undefined;
     if (!pose) return;
     this.readRoll(pose);
@@ -55,6 +93,9 @@ export class RolledComfort {
       at.z = e[2]! + r[2]! * bike.right + u[2]! * bike.up + f[2]! * bike.depth;
     }
     this.inner.update(dt, aspect, bike ? at : null);
+    const step = (PHONE_HOLD.share * Math.max(0, dt)) / PHONE_HOLD.seconds;
+    this.hold = riding ? Math.min(PHONE_HOLD.share, this.hold + step) : Math.max(0, this.hold - step);
+    this.host.post?.setPassUniform?.(MIX_PASS, "u_hold", this.hold);
   }
 
   status(): ComfortStatus { return this.inner.status(); }
