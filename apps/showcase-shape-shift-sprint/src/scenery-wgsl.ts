@@ -353,16 +353,20 @@ export const DRIFT_VERTEX_WGSL = wgslStage([WGSL_CLIP, VARYING(true)], /* wgsl *
 @vertex fn vs_main(@location(0) a_position: vec3<f32>, @location(1) a_normal: vec3<f32>, @location(2) a_uv: vec2<f32>, @location(3) anchor: vec4<f32>, @location(5) drift: vec4<f32>, @location(6) tone: vec3<f32>) -> ToyVarying {
   var out: ToyVarying;
   out.vUv = a_uv;
+  let portrait = select(0.0, 1.0, abs(aura.u_projectionMatrix[0][0]) > abs(aura.u_projectionMatrix[1][1]));
+  var lp = a_position - vec3<f32>(anchor.xy, 0.0);
+  let under = step(lp.y, 0.0);
+  let rock = under * step(tone.g, tone.r) * step(tone.b, tone.r);
   let light = max(dot(tone, vec3<f32>(0.2126, 0.7152, 0.0722)), 0.0001);
-  let wanted = mix(light, 1.0, 0.4);
+  let wanted = mix(light, 1.0, mix(0.4, 0.7, rock));
   let strong = tone * min(wanted / light, max(1.0, 1.0 / max(max(tone.r, max(tone.g, tone.b)), 0.0001)));
   let strongLight = dot(strong, vec3<f32>(0.2126, 0.7152, 0.0722));
   let white = clamp((wanted - strongLight) / max(1.0 - strongLight, 0.001), 0.0, 1.0);
-  out.vTone = mix(tone, mix(strong, vec3<f32>(1.0), white), select(0.0, 1.0, abs(aura.u_projectionMatrix[0][0]) > abs(aura.u_projectionMatrix[1][1])));
+  out.vTone = mix(tone, mix(strong, vec3<f32>(1.0), white), portrait);
+  lp.y = lp.y * mix(1.0, 0.4, under * portrait);
   let zx = drift.x + aura.u_time * drift.y;
   let z = zx - drift.z * floor(zx / drift.z) + drift.w;
   let grow = smoothstep(drift.w, drift.w + 24.0, z);
-  let lp = a_position - vec3<f32>(anchor.xy, 0.0);
   var p = vec3<f32>(anchor.xy, 0.0) + lp * max(grow, 0.001);
   p.z = p.z + z;
   p.y = p.y + sin(aura.u_time * 0.7 + anchor.z) * anchor.w;

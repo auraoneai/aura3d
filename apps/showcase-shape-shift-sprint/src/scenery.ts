@@ -999,8 +999,10 @@ export function backdropPose(p: BackdropPiece, t: number, reduced: boolean) {
  * right beside the walls. With every change of lane they swept dark across the pale sky, and the bright walls followed them.
  * `paler`: how far the islands are lifted towards white; they keep their hue. `wall`: factor on the colour of the walls, about 0.91
  * of their brightness on screen. Darker walls (0.75) would be calmer still, but the red and blue outlines then stood out too little.
+ * The brown rock under the islands hung down beside the walls and still flashed: there it keeps `depth` of its length and is
+ * lifted by `rockPaler` instead.
  */
-export const PORTRAIT_CALM = { paler: 0.4, wall: 0.85 } as const;
+export const PORTRAIT_CALM = { paler: 0.4, rockPaler: 0.7, depth: 0.4, wall: 0.85 } as const;
 
 /**
  * Drift vertex program: every piece of a layer lives in one static mesh (no runtime node, so nothing is snapshotted or
@@ -1016,16 +1018,21 @@ out vec2 vUv;
 out vec3 vTone;
 void main() {
   vUv = uv;
-  // PORTRAIT_CALM.paler: first the colour itself up to a full channel, then the rest from white. Only where the frame is higher than wide.
+  float portrait = abs(projectionMatrix[0][0]) > abs(projectionMatrix[1][1]) ? 1.0 : 0.0;
+  vec3 local = position - vec3(anchor.xy, 0.0);
+  float under = step(local.y, 0.0);
+  // red is the strongest channel of rock, not of grass or cloud
+  float rock = under * step(tone.g, tone.r) * step(tone.b, tone.r);
+  // PORTRAIT_CALM: first the colour itself up to a full channel, then the rest from white. Only where the frame is higher than wide.
   float light = max(dot(tone, vec3(0.2126, 0.7152, 0.0722)), 0.0001);
-  float wanted = mix(light, 1.0, ${PORTRAIT_CALM.paler.toFixed(1)});
+  float wanted = mix(light, 1.0, mix(${PORTRAIT_CALM.paler.toFixed(1)}, ${PORTRAIT_CALM.rockPaler.toFixed(1)}, rock));
   vec3 strong = tone * min(wanted / light, max(1.0, 1.0 / max(max(tone.r, max(tone.g, tone.b)), 0.0001)));
   float strongLight = dot(strong, vec3(0.2126, 0.7152, 0.0722));
   float white = clamp((wanted - strongLight) / max(1.0 - strongLight, 0.001), 0.0, 1.0);
-  vTone = mix(tone, mix(strong, vec3(1.0), white), abs(projectionMatrix[0][0]) > abs(projectionMatrix[1][1]) ? 1.0 : 0.0);
+  vTone = mix(tone, mix(strong, vec3(1.0), white), portrait);
+  local.y *= mix(1.0, ${PORTRAIT_CALM.depth.toFixed(1)}, under * portrait);
   float z = mod(drift.x + uTime * drift.y, drift.z) + drift.w;
   float grow = smoothstep(drift.w, drift.w + 24.0, z);
-  vec3 local = position - vec3(anchor.xy, 0.0);
   vec3 p = vec3(anchor.xy, 0.0) + local * max(grow, 0.001);
   p.z += z;
   p.y += sin(uTime * 0.7 + anchor.z) * anchor.w;

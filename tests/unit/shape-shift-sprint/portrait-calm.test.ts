@@ -6,9 +6,10 @@ import { describe, expect, it } from "vitest";
 import { createCustomShaderMaterial } from "../../../packages/engine/src/agent-api/compiler/customMaterial";
 import { injectPortableBindings } from "../../../packages/rendering/src/WebGPUDevice";
 import { WALL_LINEAR } from "../../../apps/showcase-shape-shift-sprint/src/look";
+import { RIM_OUTER, WALL_DIMS, outlinePoint } from "../../../apps/showcase-shape-shift-sprint/src/meshes";
 import { PORTRAIT_CALM, driftSpec } from "../../../apps/showcase-shape-shift-sprint/src/scenery";
 import { ShapeShiftSim } from "../../../apps/showcase-shape-shift-sprint/src/sim";
-import { wallSubject } from "../../../apps/showcase-shape-shift-sprint/src/smear";
+import { WALL_SHARP, wallSubject } from "../../../apps/showcase-shape-shift-sprint/src/smear";
 import { buildWorld } from "../../../apps/showcase-shape-shift-sprint/src/world";
 import { GameFilm } from "./roadGameFilm";
 
@@ -25,19 +26,32 @@ describe("calmer scenery in a portrait frame", () => {
     expect(colour()).toEqual([...WALL_LINEAR]);
   });
 
-  it("keeps the strip of road at the foot of the wall out of the sharp area, but not the outlines", () => {
-    const rows = [{ z: -6, resolved: false }], wide = wallSubject(rows, 0)!, slim = wallSubject(rows, 0, true)!;
-    expect(wide.halfDepth).toBe(1.6);
-    expect(slim).toEqual({ ...wide, halfDepth: 0.8 });
-    // the outlines stand 0.01 m in front of the wall: well inside the fully sharp 0.7 of the depth
-    expect(slim.halfDepth * 0.7).toBeGreaterThan(0.1);
+  it("keeps the strip of road at the foot of the wall out of the sharp area, and every outline fully in it", () => {
+    // Share of sharpness as the pass works it out (`inside` in motion-comfort.ts), from the game's camera.
+    const smooth = (from: number, to: number, v: number): number => { const t = Math.max(0, Math.min(1, (v - from) / (to - from))); return t * t * (3 - 2 * t); };
+    const n = Math.hypot(5, 19), seen = (x: number, y: number, z: number): readonly [number, number, number] => { const up = y - 5.6, on = 9 - z, d = (on * 19 - up * 5) / n; return [x / d, (up * 19 + on * 5) / n / d, d]; };
+    const sharp = (wallZ: number, portrait: boolean, x: number, y: number, ahead: number): number => {
+      const s = wallSubject([{ z: wallZ, resolved: false }], 0, portrait)!, c = seen(s.x, s.y, s.z), p = seen(x, y, wallZ + WALL_DIMS.thickness / 2 + ahead);
+      return (1 - smooth(0.75, 1, Math.hypot((p[0] - c[0]) * c[2] / s.halfWidth, (p[1] - c[1]) * c[2] / s.halfHeight))) * (1 - smooth(0.7, 1, Math.abs(p[2] - c[2]) / s.halfDepth));
+    };
+    for (let z = WALL_SHARP[1]; z <= WALL_SHARP[2]; z += 0.25) {
+      for (const lane of [-1, 0, 1]) for (const shape of [0, 1, 2]) for (let i = 0; i < 32; i++) {
+        const [x, y] = outlinePoint(shape, i / 32, RIM_OUTER);
+        expect(sharp(z, true, lane * WALL_DIMS.cellWidth + x, WALL_DIMS.openingCenterY + y, 0.005), `shape ${shape} lane ${lane} at ${z}`).toBeGreaterThan(0.99);
+      }
+      expect(sharp(z, true, 1.15, 0, 0.6)).toBeLessThan(0.45);
+      expect(sharp(z, false, 1.15, 0, 0.6)).toBeGreaterThan(0.99);
+    }
+    expect(wallSubject([{ z: -6, resolved: false }], 0)).toMatchObject({ halfWidth: 4.6, halfHeight: 3, halfDepth: 1.6 });
   });
 
-  it("lifts the islands by the same amount in both shader languages, and only where the frame is higher than wide", () => {
+  it("changes the islands by the same amounts in both shader languages, and only where the frame is higher than wide", () => {
     const { glsl, wgsl } = driftSpec(0.2) as unknown as { glsl: { vertex: string }; wgsl: { vertex: string } };
     for (const source of [glsl.vertex, wgsl.vertex]) {
-      expect(Number(/wanted = mix\(light, 1\.0, ([\d.]+)\)/.exec(source)?.[1])).toBe(PORTRAIT_CALM.paler);
-      expect(source).toMatch(/abs\((?:aura\.u_)?projectionMatrix\[0\]\[0\]\) > abs\((?:aura\.u_)?projectionMatrix\[1\]\[1\]\)/);
+      expect(/wanted = mix\(light, 1\.0, mix\(([\d.]+), ([\d.]+), rock\)\)/.exec(source)?.slice(1).map(Number)).toEqual([PORTRAIT_CALM.paler, PORTRAIT_CALM.rockPaler]);
+      expect(Number(/mix\(1\.0, ([\d.]+), under \* portrait\)/.exec(source)?.[1])).toBe(PORTRAIT_CALM.depth);
+      expect(source).toMatch(/white\), portrait\);/);
+      expect(source).toMatch(/portrait = .*abs\((?:aura\.u_)?projectionMatrix\[0\]\[0\]\) > abs\((?:aura\.u_)?projectionMatrix\[1\]\[1\]\)/);
     }
   });
 
