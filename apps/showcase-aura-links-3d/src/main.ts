@@ -25,6 +25,7 @@ import {
   effects,
   game,
   geometry,
+  group,
   installQaHooks,
   instances,
   lights,
@@ -214,6 +215,7 @@ import { clubhouseSpot, courseTreeSpots, treeColliders } from "./game/treeSpots"
 import { presentedBallPos } from "./game/ballView";
 import { holeCardTransition, holeCardVisible, holeMap, holeMapSvg, holeSubtitle, holeTitle, shotStatsLabel } from "./game/holeCard";
 import { HIDDEN_SCALE, hideMarker } from "./game/hiddenMarker";
+import { HOLE_NODE_ID, HoleSwap } from "./game/holeSwap";
 import { clubForShot, planShot, puttRange, type ShotPlan } from "./game/autopilot";
 import {
   bracketRows,
@@ -1090,7 +1092,8 @@ function buildHoleScene(course: CourseSpec, hole: HoleSpec, terrain: HoleTerrain
   }
 
   // --- Golfer ---
-  nodes.push(...buildGolferNodes(state.fit, turfOn));
+  const golfer = buildGolferNodes(state.fit, turfOn);
+  if (lookMode === "original") nodes.push(...golfer);
 
   // --- Course dressing ---
   nodes.push(...buildDressingNodes(course, hole, terrain, rng));
@@ -1102,17 +1105,23 @@ function buildHoleScene(course: CourseSpec, hole: HoleSpec, terrain: HoleTerrain
   const rig = buildCourseRig(course, hole, terrain, { tier: presentationTier, reducedMotion: state.reducedMotion });
   // LINKS-12: the broadcast depth of field, High only (the engine drops DOF below High); toggled at run time so it is on
   // only in the flyover and the cup cam (setBroadcastDof)
-  if (presentationTier === "high") {
-    nodes.push(effects.depthOfField({ name: "broadcast depth of field", focusDistance: 70, fStop: 11, maxBlur: 0 }));
-  }
-  return scene()
+  const fixed = presentationTier === "high" ? [...golfer, effects.depthOfField({ name: "broadcast depth of field", focusDistance: 70, fStop: 11, maxBlur: 0 })] : golfer;
+  const plain = (list: readonly any[]) => list.map((node) => (typeof node?.toJSON === "function" ? node.toJSON() : node));
+  const grass = activeCourseGrass;
+  const holeNodes = group(HOLE_NODE_ID, nodes).runtime(game.runtimeNode(HOLE_NODE_ID));
+  const built = scene()
     .addMany(rig.before)
     .add(rig.look)
-    .addMany(nodes)
+    .addMany(fixed)
+    .add(holeNodes)
     .addMany(rig.nodes)
     .camera(holeOpeningCamera(terrain))
     .background(rig.background);
+  return holeSwap.record(built, { fixed: JSON.stringify([course.id, lab?.mode ?? null, plain(rig.before), plain([rig.look]), plain(fixed), plain(rig.nodes), rig.background]), hole: holeNodes, release: () => grass?.dispose() });
 }
+
+/** The next hole goes into the mounted scene where it can (game/holeSwap.ts). */
+const holeSwap = new HoleSwap();
 
 /** Camera clip range: engine defaults to `far: 100`, which clipped Hole 1's far fairway, clubhouse, coastal headlands & sea! */
 const LINKS_CAMERA_NEAR = 0.15;
@@ -1334,12 +1343,13 @@ function rewarmIdolModels(force = false): void {
 let inEngineFrame = false;
 /** ?qa=1 hold: game logic advances only through the QA hook */
 let qaHold = false;
-let pendingHoleScene: unknown = null;
+let pendingHoleScene: object | null = null;
 function flushPendingHoleScene(): void {
   const next = pendingHoleScene;
   if (!next) return;
   pendingHoleScene = null;
   (auraApp as any)?.setScene(next);
+  holeSwap.mount(next, auraApp?.ready());
   resolveHoleHandles();
   rewarmIdolModels(pendingForce);
   pendingForce = false;
@@ -1358,6 +1368,7 @@ function remountForGolferFit(): void {
     pendingForce = true;
   } else {
     (auraApp as any)?.setScene(next);
+    holeSwap.mount(next, auraApp?.ready());
     resolveHoleHandles();
     rewarmIdolModels(true);
   }
@@ -2458,9 +2469,12 @@ function startHole(idx: number): void {
     // setScene disposes the mounted scene's GPU resources. Called from inside the engine's frame callback, the
     // rest of that frame then draws disposed materials ("Material a3d-production-sdf-text-label is disposed"),
     // so the swap waits until the frame has been submitted.
-    if (inEngineFrame) pendingHoleScene = next;
-    else {
+    // A hole of the same course goes into the mounted scene at once: this callback runs before the frame is drawn.
+    if (inEngineFrame) {
+      if (!auraApp || !holeSwap.swap(auraApp, next)) pendingHoleScene = next;
+    } else {
       (auraApp as any)?.setScene(next);
+      holeSwap.mount(next, auraApp?.ready());
       rewarmIdolModels();
     }
   } else if (bunkerSand?.marked) {
@@ -3856,13 +3870,15 @@ function boot(): void {
     };
   }
   mountedHoleSig = `${state.course.id}|${state.hole.number}|round|${idolGolferKey(state.fit)}`;
+  const firstScene = buildHoleScene(state.course, state.hole, state.terrain, null);
   auraApp = createAuraApp("#app", {
-    scene: buildHoleScene(state.course, state.hole, state.terrain, null),
+    scene: firstScene,
     ...baseAppOpts,
     ...labOptions,
     ...(labFragment.worker ? { worker: labFragment.worker } : {}),
     qualityRebuild: { flags: ["game"] }
   } as any);
+  holeSwap.mount(firstScene, auraApp.ready());
   applyCourseOutput(state.course);
   // GU47 LINKS-11: runtime VFX are on again (E-F root-caused and fixed the floating dots in the engine; `?vfx=off` still
   // turns them off). The Links preset pack registers on the app's effects surface.

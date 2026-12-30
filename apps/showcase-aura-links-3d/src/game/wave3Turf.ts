@@ -664,6 +664,8 @@ export interface CourseInteractiveGrassRuntime {
   readonly grass: ReturnType<typeof world.interactiveGrass>;
   stampBall(x: number, z: number, vx: number, vz: number, heightAboveGround: number): void;
   update(dt: number, focusX: number, focusZ: number, timeSec: number, handle: { setUniform?(name: string, value: number | readonly number[]): unknown } | null): void;
+  /** Frees the state texture. Call it once the node is out of the scene. */
+  dispose(): void;
 }
 
 /**
@@ -913,7 +915,8 @@ export function createCourseInteractiveGrass(
       }
       handle?.setUniform?.("grassTime", timeSec);
       handle?.setUniform?.("stateExtent", [...grass.handle.state.packUniforms()]);
-    }
+    },
+    dispose() { stateTex.dispose(); }
   };
 }
 
