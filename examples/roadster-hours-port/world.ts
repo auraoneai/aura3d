@@ -30,7 +30,7 @@ import {
 import { createBodyLean } from "./art/lean";
 import {
   HERO_IDOL_TRACK_X, HERO_RIM_PITCH, IDOL_TRAFFIC_HUBS, TRAFFIC_SPOKES, TREAD_PITCH, blurAmount, buildAlloyRimMesh, buildBlurDiscMesh,
-  buildTreadTyreMesh, drawnStep, overlayWheelTransforms, rollStep, steerStep, type WheelHub, type WheelInstance
+  buildTreadTyreMesh, drawnStep, overlayWheelTransforms, rollStep, steerStep, type WheelHub, type WheelInstance, writeWheelMatrices
 } from "./art/wheels";
 import {
   IDOL_DINER, IDOL_HERO_BODY, IDOL_HERO_BODY_SCALE, IDOL_HERO_BODY_Y, IDOL_HERO_BODY_Z, IDOL_HERO_WHEEL_SCALE, IDOL_LIGHTHOUSE, IDOL_LIGHTHOUSE_LANTERN, IDOL_TOWNHOUSES, IDOL_VIADUCT, IDOL_VILLAS, idolAsset, idolBounds, idolEnabled, idolVehicleKey, type IdolModelRef
@@ -2207,6 +2207,7 @@ export function buildWorld(
       };
       const idolHandles = [...idolPools.values()].map((pool) => ({ pool, handle: node(pool.id) }));
       const wheelHandles = wheelOverlayIds ? wheelOverlayIds.map((id) => node(id)) : null;
+      const wheelMatrices = new Float32Array(wheelSpecs2.length * 16), blurMatrices = new Float32Array(wheelBlurSpecs.length * 16);
       let wheelsDirty = false;
       const wheelScratch: WheelInstance[] = [];
       const writeIdol = (slot: IdolSlot, s: number, l: number, yaw: number, dt = 0): void => {
@@ -2248,9 +2249,10 @@ export function buildWorld(
         }
         if (wheelHandles && wheelsDirty) {
           wheelsDirty = false;
-          wheelHandles[0]!.setInstances(wheelSpecs2 as AuraTransformSpec[]);
-          wheelHandles[1]!.setInstances(wheelSpecs2 as AuraTransformSpec[]);
-          wheelHandles[2]!.setInstances(wheelBlurSpecs as AuraTransformSpec[]);
+          writeWheelMatrices(wheelSpecs2, wheelMatrices);
+          wheelHandles[0]!.setInstanceMatrices(wheelMatrices, wheelSpecs2.length);
+          wheelHandles[1]!.setInstanceMatrices(wheelMatrices, wheelSpecs2.length);
+          wheelHandles[2]!.setInstanceMatrices(writeWheelMatrices(wheelBlurSpecs, blurMatrices), wheelBlurSpecs.length);
         }
       };
       const placeLineup = (): void => {

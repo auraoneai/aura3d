@@ -234,6 +234,23 @@ export interface WheelInstance {
 }
 
 /**
+ * Packs wheel instances as column-major matrices for `setInstanceMatrices`, exactly as the engine composes a transform spec
+ * (turn about Y after roll about X; these wheels never turn about Z). `setInstances` must not run every frame here: with more
+ * than 16 instances the engine takes each call for a new static batch, and on WebGL2 the GPU buffers of the old ones were never
+ * freed (about 100 buffers a second).
+ */
+export function writeWheelMatrices(wheels: readonly WheelInstance[], out: Float32Array): Float32Array {
+  for (let i = 0; i < wheels.length; i++) {
+    const { position: p, rotation: r, scale: k } = wheels[i]!, o = i * 16, ca = Math.cos(r[0]), sa = Math.sin(r[0]), cy = Math.cos(r[1]), sy = Math.sin(r[1]);
+    out[o] = cy * k[0]; out[o + 1] = 0; out[o + 2] = -sy * k[0]; out[o + 3] = 0;
+    out[o + 4] = sy * sa * k[1]; out[o + 5] = ca * k[1]; out[o + 6] = cy * sa * k[1]; out[o + 7] = 0;
+    out[o + 8] = sy * ca * k[2]; out[o + 9] = -sa * k[2]; out[o + 10] = cy * ca * k[2]; out[o + 11] = 0;
+    out[o + 12] = p[0]; out[o + 13] = p[1]; out[o + 14] = p[2]; out[o + 15] = 1;
+  }
+  return out;
+}
+
+/**
  * Overlay wheel transforms for one Idol vehicle instance (`base`, `yaw`, per-axis `scale` exactly as its GLB instance is
  * placed; the GLB faces +Z). Wheel meshes are built at unit radius and unit width. `angle` is the drawn roll angle.
  * Right-side wheels face +X; left-side wheels turn half a circle (rim out) and roll with the opposite local angle.
