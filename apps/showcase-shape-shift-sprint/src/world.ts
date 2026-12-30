@@ -243,6 +243,9 @@ function idolRival(asset: typeof assets.sssRivalDrillBoat | typeof assets.sssRiv
     .position(0, -halfHeight, 0).rotation(0, Math.PI, 0);
 }
 
+/** Metres at scale 1 that the ball of a shape change stands behind the runner in a portrait frame. */
+export const MORPH_SHELL_BACK = 1.2;
+
 /** Visual margin of the morph body inside its opening while it passes a wall row. */
 export const GATE_FIT_MARGIN = 0.92;
 /** Approach distance (m) over which the body eases from its running pose into the opening. */
@@ -895,6 +898,7 @@ export function buildWorld(options: WorldOptions): World {
         cloudsPlaced = true;
       }
 
+      let calmPortrait = false;
       function updateScenery(scrollNow: number, elapsedNow: number, reducedNow: boolean): void {
         const pillarSpan = PILLAR_SPACING * PILLAR_COUNT;
         for (let i = 0; i < PILLAR_COUNT; i++) {
@@ -903,9 +907,10 @@ export function buildWorld(options: WorldOptions): World {
           const h = node(`pillar-${i}`).setVisible(visible);
           if (visible) h.setPosition(0, 0, z);
         }
-        for (const piece of BACKDROP_PIECES) {
+        for (const [i, piece] of BACKDROP_PIECES.entries()) {
           const pose = backdropPose(piece, elapsedNow, reducedNow);
-          const visible = pose.scale > 0.04 && pose.z > -205 && pose.z < 26;
+          // The candy islands (every other piece, all on the left) are dark red models: beside the walls of a portrait frame they flashed.
+          const visible = !(calmPortrait && i % 2 === 0) && pose.scale > 0.04 && pose.z > -205 && pose.z < 26;
           const h = node(piece.id).setVisible(visible);
           if (visible) h.setPosition(pose.x, pose.y, pose.z).setRotation(0, pose.yaw, 0).setScale(pose.scale);
         }
@@ -920,7 +925,6 @@ export function buildWorld(options: WorldOptions): World {
         particleShown[i] = true;
       }
 
-      let calmPortrait = false;
       /** `PORTRAIT_CALM.wall` on a phone held upright, uploaded only when the frame turns. The islands' shader sees the shape itself. */
       function calmWalls(portrait: boolean): void {
         if (portrait === calmPortrait) return;
@@ -1319,7 +1323,8 @@ export function buildWorld(options: WorldOptions): World {
             const dProg = Math.min(0.99, Math.max(0.01, 1 - morphDissolveTimer / 0.48));
             const shapeCol = SHAPE_LINEAR[o.shapeIndex] as Rgb;
             dissolveNode
-              .setPosition(p.x, playerCenterY, p.z)
+              // In a portrait frame it hid the runner: there it opens behind him.
+              .setPosition(p.x, playerCenterY, p.z - (calmPortrait ? MORPH_SHELL_BACK * p.scale : 0))
               .setRotation(0, elapsed * 3.2, 0)
               .setScale(p.scale * (1.02 + 0.34 * dProg));
             dissolveNode.setUniform?.("u_disParams0", [dProg, 0, 0.12, 5.2]);
