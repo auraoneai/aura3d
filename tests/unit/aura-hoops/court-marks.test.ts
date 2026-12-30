@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { BALL_GAP_SECONDS, COURT_MARK_BUDGETS, COURT_MARK_NODES, CourtMarks, PRINT_SECONDS } from "../../../apps/showcase-aura-hoops-3d/src/courtMarks";
+import type { AuraCustomMaterialSpec } from "../../../packages/engine/src/agent-api/nodes/types.js";
+import { checkWgslTwin } from "../apps/wgslTwinChecks.js";
+import { BALL_GAP_SECONDS, COURT_MARK_BUDGETS, COURT_MARK_NODES, CourtMarks, PRINT_SECONDS, SCUFF_STREAKS, markSpec, scuffColor, streakGeometry } from "../../../apps/showcase-aura-hoops-3d/src/courtMarks";
 
 const DRY = { wet: false, floor: "#c4843d" }, WET = { wet: true, floor: "#1d222c" }, DT = 1 / 60;
 const still = Object.freeze({ x: 0, y: 1, z: 0 });
@@ -43,6 +45,36 @@ describe("Aura Hoops court marks", () => {
     expect(dry.dust.count).toBeGreaterThan(10);
     expect([wet.events, wet.scuffs.live, wet.dust.count]).toEqual([1, 0, 0]);
     expect(wet.splash!.field.active).toBe(true);
+  });
+
+  it("scuffs the floor and throws dust at a hard stop, along the run", () => {
+    const m = new CourtMarks("full");
+    m.mount(DRY);
+    for (let i = 0; i < 90; i++) m.observe([body(i * 4 * DT, 0, 4)], still, DT);
+    expect([m.scuffs.live, m.dust.count]).toEqual([0, 0]);
+    m.observe([body(6, 0, 0)], still, DT);
+    expect(m.scuffs.live).toBe(1);
+    expect(m.dust.count).toBeGreaterThan(5);
+    // The streaks' long axis (the matrix's z column) lies along x, the way the player ran.
+    expect(Math.abs(m.scuffs.matrices[8]!)).toBeGreaterThan(0.95);
+  });
+
+  it("draws a scuff as unbroken streaks with soft edges in both shader languages", () => {
+    const g = streakGeometry(SCUFF_STREAKS) as unknown as { indices: ArrayLike<number>; uvs: ArrayLike<number> };
+    for (const { line, half } of SCUFF_STREAKS) {
+      expect(half * 2).toBeGreaterThan(0.2);
+      for (let k = 1; k < line.length; k++) expect(Math.hypot(line[k]![0] - line[k - 1]![0], line[k]![1] - line[k - 1]![1])).toBeLessThan(0.35);
+    }
+    expect(g.indices.length).toBe(SCUFF_STREAKS.reduce((sum, s) => sum + (s.line.length - 1) * 6, 0));
+    const spec = markSpec();
+    for (const source of [spec.glsl!.fragment!, spec.wgsl!.fragment!]) expect(source).toMatch(/1\.0 - across \* across[\s\S]*smoothstep\(0\.0, 0\.3[\s\S]*smoothstep\(0\.7, 1\.0/);
+  });
+
+  it("has a WGSL twin that matches the GLSL program", () => checkWgslTwin("hoops-shoe-marks", markSpec() as AuraCustomMaterialSpec, true));
+
+  it("is dark rubber on a bright floor and pale on a dark one", () => {
+    expect(Math.max(...scuffColor([0.55, 0.23, 0.05]))).toBeLessThan(0.05);
+    expect(Math.min(...scuffColor([0.008, 0.011, 0.027]))).toBeGreaterThan(0.2);
   });
 
   it("does not take a new check for a step, and marks a fast dribble at most twice a second", () => {
