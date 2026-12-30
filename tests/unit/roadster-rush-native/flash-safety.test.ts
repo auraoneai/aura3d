@@ -18,6 +18,8 @@ import { contrastKept, screenSpeed } from "../../../examples/shared/motion-comfo
 import { apexRampDeckMaterial, apexRampRailMaterial } from "../../../apps/showcase-roadster-rush/src/art/paint";
 import { APEX_PROCEDURAL_MATERIALS } from "../../../apps/showcase-roadster-rush/src/art/proceduralModels";
 import { heroFilm } from "./heroFilm";
+import { shown, trafficFilm } from "./trafficFilm";
+import { NEAR_BRAKE_BAR, NEAR_COIN, NEAR_DIM, isUpright, lightShare, metresAhead, nearTint } from "../../../apps/showcase-roadster-rush/src/render/nearDim";
 import { rushFor, TOWER_RUSH_LIGHT, towerGlassSpec } from "../../../apps/showcase-roadster-rush/src/render/towers";
 import { APEX_PLAYER_WAKE, HERO_WAKE, PLAYER_WAKE_COLOR, TAIL_RIBBON_COLOR, WakeTrail, heroWakeIntensity, packEnds, wakeIntensity, wakeSpec, type WakeSegment } from "../../../apps/showcase-roadster-rush/src/render/wakes";
 
@@ -176,6 +178,32 @@ describe("Apex Overdrive flash safety (WCAG 2.3.1)", () => {
     expect(now!.seconds).toBe(0);
     expect(now!.area).toBeLessThan(0.2);
   }, 240_000);
+
+  it("coin rows and brake bars pass the film check on a phone in the runs where they failed at full light", async () => {
+    // The live game was flagged for 2.1 of 15 s at 390 x 844, mostly by coins crossing one spot after the other.
+    const near = { coin: (m: number) => lightShare(NEAR_COIN, m), bar: (m: number) => lightShare(NEAR_BRAKE_BAR, m) };
+    for (const seed of [11, 5]) {
+      const [now, before] = await trafficFilm(seed, 30, [near, {}], 4);
+      expect(before!.seconds, `seed ${seed}`).toBeGreaterThan(0.5);
+      expect(now!.seconds, `seed ${seed}`).toBe(0);
+      expect(now!.area, `seed ${seed}`).toBeLessThan(0.15);
+    }
+  }, 240_000);
+
+  it("near coins stay gold and brake bars red, both well above the road, and far ones keep all their light", () => {
+    const light = (c: readonly number[]): number => { const [r, g, b] = c.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)) as [number, number, number]; return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const lit = (scene: readonly number[], share: readonly number[], fade: number) => shown(scene.map((v, i) => v * share[i]!), fade);
+    for (const fade of [0, 1]) {
+      const coin = lit([1, 0.45, 0.03], NEAR_COIN, fade), bar = lit([4.4, 0.12, 0.13], NEAR_BRAKE_BAR, fade);
+      expect(coin[0]).toBeGreaterThan(coin[1] * 1.3); expect(coin[1]).toBeGreaterThan(coin[2] * 3);
+      expect(bar[0]).toBeGreaterThan(180); expect(bar[0]).toBeGreaterThan(Math.max(bar[1], bar[2]) * 2);
+      for (const c of [coin, bar]) expect((light(c) + 0.05) / (0.006 + 0.05)).toBeGreaterThan(2);
+    }
+    expect(lightShare(NEAR_COIN, NEAR_DIM[1])).toEqual([1, 1, 1]);
+    expect(nearTint(NEAR_COIN)(0.7, -80)).toBe("#ffffff");
+    expect(metresAhead(3.6, 5.2)).toBeCloseTo(0, 6);
+    expect([[390, 844], [844, 390], [1280, 720], [0, 0]].map(([w, h]) => isUpright(w!, h!))).toEqual([true, false, false, false]);
+  });
 
   it("coins glow gold instead of white, and the carrier beside the lens has no mirror rails and a darker deck", () => {
     const coin = APEX_PROCEDURAL_MATERIALS.boltCrystalHardwarePbr() as { emissive?: string; emissiveIntensity?: number }, [r, g, b] = linear(coin.emissive!) as [number, number, number];

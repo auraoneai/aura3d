@@ -25,6 +25,19 @@ it("draws only one parked vehicle while warming and leaves live traffic alone", 
   expect(active.handle.setVisible).not.toHaveBeenCalled();
 });
 
+it("submits colours only while a tint is set, one per drawn instance", () => {
+  const { pool, handle } = makePool();
+  pool.add(0, 1, -3); pool.add(0, 1, -90);
+  pool.commit();
+  expect(handle.setInstances.mock.lastCall).toHaveLength(1);
+  pool.tint = (y, z) => `${y}|${z}`;
+  pool.commit();
+  expect(handle.setInstances.mock.lastCall![1]).toEqual(["1|-3", "1|-90"]);
+  pool.tint = undefined;
+  pool.commit();
+  expect(handle.setInstances.mock.lastCall).toHaveLength(1);
+});
+
 it("releases every staged slot if a shader fails to compile", async () => {
   const pools = [makePool(), makePool()];
   await expect(warmEmptyPools(pools.map(p => p.pool), async () => { throw new Error("compile failed"); })).rejects.toThrow("compile failed");

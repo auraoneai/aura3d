@@ -121,6 +121,7 @@ import {
 import { TOWER_CAPACITY_PER_VARIANT, TOWER_CROWN_CAPACITY, TOWER_VARIANTS, bayRidgeTransforms, rushFor, towerCrownLayout, towerGlassSpec, towerLayout, type TowerVariant } from "./render/towers";
 import { createLandingFx, type LandingFx } from "./render/landingFx";
 import { RoadComfort } from "./render/roadComfort";
+import { NEAR_BRAKE_BAR, NEAR_COIN, isUpright, nearTint } from "./render/nearDim";
 import { detectSplashTier } from "../../../examples/shared/liquid-splash";
 import { SKY_DOME_SIZE, skyLook, skySpec } from "./art/sky";
 import { createCameraShake, createHitStop, createImpactRig, installGameBeacon, readAutoplayFlag, warmPrograms } from "@aura3d/engine/game";
@@ -945,7 +946,7 @@ function buildRoadsterRushScene(
       .plane({ name: "traffic-contact", material: material.custom(decalSpec()), castShadow: false, receiveShadow: false, transforms: parked(TRAFFIC_CONTACT_CAPACITY) })
       .runtime(game.runtimeNode(poolId("traffic-contact"))),
     instances
-      .box({ name: "traffic-brake-lights", size: [1.58, 0.16, 0.09], material: material.emissive({ color: "#ff1e27", emissive: "#ff1e27", emissiveIntensity: 4.4, practical: true }), castShadow: false, transforms: parked(BRAKE_BAR_CAPACITY) })
+      .box({ name: "traffic-brake-lights", size: [1.58, 0.16, 0.09], material: material.emissive({ color: "#ff1e27", emissive: "#ff1e27", emissiveIntensity: 4.4, practical: true }), instanceColorTarget: "both", castShadow: false, transforms: parked(BRAKE_BAR_CAPACITY) })
       .runtime(game.runtimeNode(poolId("brake-lights"))),
     instances
       .sphere({ name: "traffic-blinkers", size: [0.28, 0.2, 0.34], material: material.emissive({ color: "#ffaa1d", emissive: "#ff9900", emissiveIntensity: 3.8, practical: true }), castShadow: false, transforms: parked(BLINKER_CAPACITY) })
@@ -1039,7 +1040,7 @@ function buildRoadsterRushScene(
   // 6. Pickups: hardware-instanced faceted crystal bolts (clearcoat: 0) and sculpted multi-tone power-up emblems
   s.add(
     instances
-      .custom(buildBoltCrystalSpec(), { name: "pickup-bolts", material: APEX_PROCEDURAL_MATERIALS.boltCrystalHardwarePbr(), castShadow: false, transforms: parked(POOL_CAPACITY.bolt) })
+      .custom(buildBoltCrystalSpec(), { name: "pickup-bolts", material: APEX_PROCEDURAL_MATERIALS.boltCrystalHardwarePbr(), instanceColorTarget: "both", castShadow: false, transforms: parked(POOL_CAPACITY.bolt) })
       .runtime(game.runtimeNode(poolId("bolts")))
   );
   for (const kind of POWERUP_KINDS) {
@@ -1425,6 +1426,14 @@ async function bootRoadsterRushAura3D(): Promise<void> {
   const wakeScratch: WakeSegment[] = [];
   const wakeDrawn = { player: 0, rivals: 0 };
   const boltPool = pool("bolts", POOL_CAPACITY.bolt);
+  const coinTint = nearTint(NEAR_COIN), brakeTint = nearTint(NEAR_BRAKE_BAR);
+  /** Follows the shape of the screen, also when a phone is turned. */
+  const dimNearLights = (): void => {
+    const upright = isUpright(canvas.clientWidth, canvas.clientHeight);
+    boltPool.tint = upright ? coinTint : undefined;
+    brakePool.tint = upright ? brakeTint : undefined;
+  };
+  dimNearLights();
   const powerPools = {} as Record<PowerupKind, InstancePool>;
   for (const kind of POWERUP_KINDS) powerPools[kind] = pool(`power-${kind}`, POOL_CAPACITY.powerup[kind]);
 
@@ -2385,6 +2394,7 @@ async function bootRoadsterRushAura3D(): Promise<void> {
     // 4. Ground traffic: every vehicle in the window, in its own type's pool (audit RR-1), facing its travel direction (RR-3)
     const rawVehicles: any[] = Array.isArray(g.traffic?.vehicles) ? g.traffic.vehicles : [];
     assignGroundSlots(rawVehicles, pz, groundSlots);
+    dimNearLights();
     rampPool.begin();
     rampRailPool.begin();
     rampChevronPool.begin();

@@ -23,8 +23,11 @@ export function parked(capacity: number): AuraTransformSpec[] {
 export class InstancePool {
   readonly capacity: number;
   count = 0;
+  /** Colour of an instance by its drawn height and z; the node needs `instanceColorTarget`. Unset: no colours are submitted. */
+  tint: ((y: number, z: number) => string) | undefined;
   private readonly specs: Spec[];
   private readonly view: Spec[] = [];
+  private readonly colors: string[] = [];
   private shown = true;
 
   constructor(private readonly handle: AuraRuntimeNodeHandle, capacity: number) {
@@ -56,7 +59,11 @@ export class InstancePool {
     }
     this.view.length = this.count;
     for (let i = 0; i < this.count; i++) this.view[i] = this.specs[i]!;
-    this.handle.setInstances(this.view);
+    if (this.tint) {
+      this.colors.length = this.count;
+      for (let i = 0; i < this.count; i++) this.colors[i] = this.tint(this.view[i]!.position[1], this.view[i]!.position[2]);
+      this.handle.setInstances(this.view, this.colors);
+    } else this.handle.setInstances(this.view);
     if (!this.shown) {
       this.handle.setVisible(true);
       this.shown = true;
