@@ -11,6 +11,13 @@
     <uri>https://auraone.ai</uri>
   </author>
   <entry>
+    <title>Duneglide | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/duneglide/</id>
+    <link href="https://auraone.ai/aura3d/games/duneglide/" rel="alternate" type="text/html" />
+    <updated>2026-12-29T00:00:00Z</updated>
+    <summary>Bank a glider over the dunes and pick a line between ring beacons and ruins. A free arcade and exploration browser game built with Aura3D.</summary>
+  </entry>
+  <entry>
     <title>Shape Shift Sprint | Making the Aura3D game</title>
     <id>https://auraone.ai/aura3d/games/shape-shift-sprint/</id>
     <link href="https://auraone.ai/aura3d/games/shape-shift-sprint/" rel="alternate" type="text/html" />
@@ -93,13 +100,6 @@
     <link href="https://auraone.ai/aura3d/games/cumulus-dash/" rel="alternate" type="text/html" />
     <updated>2026-12-29T00:00:00Z</updated>
     <summary>Ride a cloud through a sky course of creatures and boulders, then face the duel ahead. A free platformers and runners browser game built with Aura3D.</summary>
-  </entry>
-  <entry>
-    <title>Duneglide | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/duneglide/</id>
-    <link href="https://auraone.ai/aura3d/games/duneglide/" rel="alternate" type="text/html" />
-    <updated>2026-12-29T00:00:00Z</updated>
-    <summary>Bank a glider over the dunes and pick a line between ring beacons and ruins. A free arcade and exploration browser game built with Aura3D.</summary>
   </entry>
   <entry>
     <title>Gridlock Courier | Making the Aura3D game</title>
