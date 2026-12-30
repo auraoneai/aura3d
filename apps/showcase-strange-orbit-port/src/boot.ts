@@ -753,9 +753,10 @@ async function boot(): Promise<void> {
   if (signal.aborted) return;
   loadingBar.set(0.65, "Uploading the models");
   runtime = world.bind(app);
-  orbitalV64 = mountOrbitalV64Layer(app);
   comfort = new RolledComfort(app);
   render(0);
+  // After the first frame, and before the async warm-up frames below: they fail if nodes are added while they are drawn.
+  orbitalV64 = mountOrbitalV64Layer(app);
   // Settle the shader programs before the first visible frame (lesson R2).
   $("loading-status").textContent = "Warming the shaders";
   loadingBar.set(0.8, "Warming the shaders");

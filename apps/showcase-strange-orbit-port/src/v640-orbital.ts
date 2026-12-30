@@ -265,7 +265,6 @@ export function mountOrbitalV64Layer(app: AuraApp): OrbitalV64Layer {
 
   let mounted = false;
   let disposed = false;
-  let deferredRaf = 0;
   let primaryAsteroidLod: ReturnType<typeof lod.meshlets> | null = null;
   let holoRingHandle: AuraRuntimeNodeHandle | undefined;
   let telemetryTextHandle: AuraRuntimeNodeHandle | undefined;
@@ -540,13 +539,9 @@ export function mountOrbitalV64Layer(app: AuraApp): OrbitalV64Layer {
     asteroidHandles = asteroidIds.map((id) => app.nodes.get(id));
   };
 
-  if (typeof requestAnimationFrame === "function") {
-    deferredRaf = requestAnimationFrame(() => {
-      deferredRaf = requestAnimationFrame(streamSecondaryOrbitalProps);
-    });
-  } else {
-    streamSecondaryOrbitalProps();
-  }
+  // At once, never from a later animation frame: a node added while the boot's async warm-up frames are being drawn makes the
+  // engine drop that frame (PRD07_ATMOSPHERE_SNAPSHOT_STALE), and the course did not load.
+  streamSecondaryOrbitalProps();
 
   return {
     update(state: RaceState, dt: number, aspect: number): void {
@@ -609,9 +604,6 @@ export function mountOrbitalV64Layer(app: AuraApp): OrbitalV64Layer {
     },
     dispose(): void {
       disposed = true;
-      if (deferredRaf && typeof cancelAnimationFrame === "function") {
-        cancelAnimationFrame(deferredRaf);
-      }
       holoRingHandle = undefined;
       telemetryTextHandle = undefined;
       crystalHandles = [];
