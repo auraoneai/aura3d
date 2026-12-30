@@ -420,7 +420,7 @@ function render(dt: number, live = false): void {
       ? { x: baseShake.x + lastFeelStep.shakeOffset[0], y: baseShake.y + lastFeelStep.shakeOffset[1], roll: baseShake.roll + lastFeelStep.shakeRoll, fovDelta: lastFeelStep.fovDeltaDeg }
       : baseShake;
     runtime.update(shown, dt, renderTime, view, canvas.clientWidth / Math.max(1, canvas.clientHeight), combinedShake, ghostPose);
-    orbitalV64?.update(shown, dt);
+    orbitalV64?.update(shown, dt, canvas.clientWidth / Math.max(1, canvas.clientHeight));
     comfort?.update(dt, canvas.clientWidth / Math.max(1, canvas.clientHeight), runtime.riderInView(), shown.phase === "racing");
     bars.sync();
     // Let the renderer retire checkpoint lights, exhaust and ribbon points.

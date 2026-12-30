@@ -21,11 +21,38 @@ import {
   text3D,
   type AuraApp,
   type AuraCustomGeometrySpec,
-  type AuraRuntimeNodeHandle
+  type AuraMaterialSpec,
+  type AuraRuntimeNodeHandle,
+  type AuraSceneNode
 } from "@aura3d/engine";
 import { COURSE_LENGTH } from "../../../examples/strange-orbit-port/course";
 import type { RaceState } from "../../../examples/strange-orbit-port/race";
 import { mainFrame } from "../../../examples/strange-orbit-port/track";
+
+/**
+ * Light of the ice rocks in a wide frame, 1 as the engine draws it. The ice shader paints them almost flat white whatever the sun
+ * does, and beside the start straight they passed dark hills, lamps and rocks at the edge of the view as a flash (WCAG 2.3.1).
+ * A portrait frame keeps 1: its picture is measured with them as they are.
+ */
+export const WIDE_ICE_LIGHT = 0.6;
+export const iceLightFor = (aspect: number): number => (aspect < 1 ? 1 : WIDE_ICE_LIGHT);
+
+/** The engine's ice with one more uniform, `u_iceLight`. If its source no longer fits, it is used as it is (ice-rocks.test.ts notices). */
+export function dimmableIce(source: AuraMaterialSpec): AuraMaterialSpec {
+  type Stages = { readonly vertex: string; readonly fragment: string };
+  const { custom } = source as { readonly custom?: { readonly glsl?: Stages; readonly wgsl?: Stages; readonly uniforms?: object } }, glsl = custom?.glsl, wgsl = custom?.wgsl;
+  const out = /outColor = vec4\(max\(col, vec3\(0\.0\)\), 1\.0\);/, end = /return vec4<f32>\(max\(col, vec3<f32>\(0\.0\)\), 1\.0\);/;
+  if (!glsl || !wgsl || !out.test(glsl.fragment) || !end.test(wgsl.fragment)) return source;
+  return {
+    ...source,
+    custom: {
+      ...custom,
+      glsl: { ...glsl, fragment: glsl.fragment.replace(out, "outColor = vec4(max(col, vec3(0.0)) * u_iceLight, 1.0);") },
+      wgsl: { ...wgsl, fragment: wgsl.fragment.replace(end, "return vec4<f32>(max(col, vec3<f32>(0.0)) * aura.u_iceLight, 1.0);") },
+      uniforms: { ...custom.uniforms, u_iceLight: { type: "f32", value: 1 } }
+    }
+  } as AuraMaterialSpec;
+}
 
 /** Sculpted faceted cryo-asteroid boulder geometry for `lod.meshlets` DAG partitioning. */
 function buildCryoAsteroidGeometry(): AuraCustomGeometrySpec {
@@ -206,7 +233,7 @@ function buildBlueprintOrbitalRingGeometry(majorRadius = 11.4, tubeRadius = 0.56
 }
 
 export interface OrbitalV64Layer {
-  update(state: RaceState, dt: number): void;
+  update(state: RaceState, dt: number, aspect: number): void;
   dispose(): void;
 }
 
@@ -245,6 +272,8 @@ export function mountOrbitalV64Layer(app: AuraApp): OrbitalV64Layer {
   let crystalHandles: (AuraRuntimeNodeHandle | undefined)[] = [];
   let coreHandles: (AuraRuntimeNodeHandle | undefined)[] = [];
   let shardHandles: (AuraRuntimeNodeHandle | undefined)[] = [];
+  let asteroidHandles: (AuraRuntimeNodeHandle | undefined)[] = [];
+  let iceLight = 1;
   let elapsed = 0;
   let telemetryClock = 0;
   let lastReadout = initialReadout;
@@ -262,13 +291,14 @@ export function mountOrbitalV64Layer(app: AuraApp): OrbitalV64Layer {
       bubbles: 0.45,
       ior: 1.31
     });
-    const asteroidGeo = buildCryoAsteroidGeometry();
+    const asteroidGeo = buildCryoAsteroidGeometry(), asteroidMat = dimmableIce(iceCrystalMat);
     const asteroidPlacements = [
       { s: 32, side: -18.5, up: 4.5, scale: 1.25 },
       { s: 78, side: 20.0, up: 6.2, scale: 1.45 },
       { s: 145, side: -21.5, up: 5.0, scale: 1.35 }
     ] as const;
 
+    const asteroidIds: string[] = [];
     for (let i = 0; i < asteroidPlacements.length; i++) {
       const cfg = asteroidPlacements[i]!;
       const f = mainFrame(cfg.s);
@@ -281,14 +311,17 @@ export function mountOrbitalV64Layer(app: AuraApp): OrbitalV64Layer {
         maxTriangles: 128,
         maxLodLevels: 4,
         errorThresholdPx: 1.25,
-        material: iceCrystalMat,
+        material: asteroidMat,
         position: [ax, ay, az],
         scale: [cfg.scale, cfg.scale, cfg.scale],
         castShadow: false,
         receiveShadow: true
       });
       if (i === 0) primaryAsteroidLod = node;
-      add(node);
+      // The rock is a mesh inside a group; the mesh needs an id of its own for its light to be set.
+      const rock = node.toJSON() as Extract<AuraSceneNode, { readonly kind: "group" }>, id = `${rock.name}-mesh`;
+      asteroidIds.push(id);
+      add({ ...rock, children: rock.children.map((child) => ({ ...child, runtime: { id } }) as AuraSceneNode) });
     }
 
     // Orbiting cryo-comet fragments (`material.iceCrystal`) flanking the launch vista.
@@ -504,6 +537,7 @@ export function mountOrbitalV64Layer(app: AuraApp): OrbitalV64Layer {
     crystalHandles = crystalIds.map((id) => app.nodes.get(id));
     coreHandles = coreIds.map((id) => app.nodes.get(id));
     shardHandles = shardIds.map((id) => app.nodes.get(id));
+    asteroidHandles = asteroidIds.map((id) => app.nodes.get(id));
   };
 
   if (typeof requestAnimationFrame === "function") {
@@ -515,9 +549,13 @@ export function mountOrbitalV64Layer(app: AuraApp): OrbitalV64Layer {
   }
 
   return {
-    update(state: RaceState, dt: number): void {
+    update(state: RaceState, dt: number, aspect: number): void {
       const safeDt = Math.max(0, Math.min(0.05, dt));
       elapsed += safeDt;
+      if (asteroidHandles.length > 0 && iceLight !== iceLightFor(aspect)) {
+        iceLight = iceLightFor(aspect);
+        for (const rock of asteroidHandles) rock?.setUniform?.("u_iceLight", iceLight);
+      }
 
       // Spin mineral crystal pickups & tumble cryo-comet shards smoothly
       for (let i = 0; i < crystalHandles.length; i++) {
@@ -579,6 +617,7 @@ export function mountOrbitalV64Layer(app: AuraApp): OrbitalV64Layer {
       crystalHandles = [];
       coreHandles = [];
       shardHandles = [];
+      asteroidHandles = [];
       primaryAsteroidLod = null;
     }
   };
