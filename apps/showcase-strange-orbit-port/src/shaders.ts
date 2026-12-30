@@ -709,11 +709,13 @@ void main() {
   float u = clamp((r - ringMetrics.y) / max(ringMetrics.z - ringMetrics.y, 1.0), 0.0, 1.0);
   float edgeFade = smoothstep(0.0, 0.07, u) * (1.0 - smoothstep(0.92, 1.0, u));
   // Concentric multi-frequency icy ringlets + Cassini Division & Encke Gap.
-  // On a phone the stripes sweep across the narrow view up to 7 times a second in a turn (WCAG 2.3.1): ringCalm evens them out.
+  // On a phone the stripes and the two dark gaps sweep across the narrow view up to 7 times a second in a turn (WCAG 2.3.1):
+  // ringCalm evens out the stripes and makes the gaps shallower. They stay the darkest lines of the ring.
   float bandA = mix(0.5 + 0.5 * sin(u * 88.0 + sin(u * 23.0) * 1.4), 0.5, ringCalm);
   float bandB = mix(0.5 + 0.5 * sin(u * 210.0 + 1.7), 0.5, ringCalm);
-  float cassini = 1.0 - 0.88 * exp(-pow((u - 0.65) / 0.042, 2.0));
-  float encke = 1.0 - 0.68 * exp(-pow((u - 0.86) / 0.014, 2.0));
+  float gap = 1.0 - 0.85 * ringCalm;
+  float cassini = 1.0 - 0.88 * gap * exp(-pow((u - 0.65) / 0.042, 2.0));
+  float encke = 1.0 - 0.68 * gap * exp(-pow((u - 0.86) / 0.014, 2.0));
   float cRing = mix(0.38, 1.0, smoothstep(0.06, 0.24, u));
   float density = (0.55 + 0.30 * bandA + 0.15 * bandB) * cassini * encke * cRing * edgeFade;
   // Analytic ray-sphere shadow cast by the gas giant onto its own rings.

@@ -64,6 +64,10 @@ import {
   createIdolBikeWheelNode,
   createIdolRiderNode,
   createWheelBlurNode,
+  IDOL_BIKE_CLEARCOAT_OVERRIDES,
+  IDOL_RIDER_OVERRIDES,
+  PORTRAIT_BIKE_OVERRIDES,
+  PORTRAIT_RIDER_OVERRIDES,
   riderKeyFor,
   riderScale,
   riderUrl,
@@ -1209,7 +1213,15 @@ function bindRuntime(app: AuraApp, input: BindInput): WorldRuntime {
   const boostShockwaveNode = app.nodes.get("orbital-boost-shockwave");
   const planetNode = app.nodes.get("planet");
   const ringNode = input.look === "gouache" ? app.nodes.get("planet-ring") : undefined;
-  let ringCalm = 0;
+  let ringCalm = 0, satinShown = false;
+  /** The player's finish for the frame's shape. False while the models are still loading: they take it only once they are there. */
+  const finishPlayer = (satin: boolean): boolean => {
+    const parts = input.riders[0]!.parts, bike = app.nodes.get(`${parts[0]!.id}-idol`)?.materials, suit = app.nodes.get(parts.find((p) => p.kind === "rider")?.id ?? "")?.materials;
+    if (!bike || !suit || bike.inspectMaterials().length === 0 || suit.inspectMaterials().length === 0) return false;
+    bike.setMaterialOverrides(satin ? PORTRAIT_BIKE_OVERRIDES : IDOL_BIKE_CLEARCOAT_OVERRIDES);
+    suit.setMaterialOverrides(satin ? PORTRAIT_RIDER_OVERRIDES : IDOL_RIDER_OVERRIDES);
+    return true;
+  };
   const beaconLamps = app.nodes.get("beacon-lamps");
   const boostWarpNode = app.nodes.get("boost-warp-lines");
   const lunarDustNode = app.nodes.get("lunar-dust-field");
@@ -1746,6 +1758,7 @@ function bindRuntime(app: AuraApp, input: BindInput): WorldRuntime {
     }
     if (input.look === "gouache") planetNode?.setRotation(0.1, 0.4 + time * PLANET_SPIN, 1.12);
     if (ringNode && ringCalm !== ringCalmFor(aspect)) ringNode.setUniform?.("ringCalm", ringCalm = ringCalmFor(aspect));
+    if (input.idolRiders && satinShown !== aspect < 1 && finishPlayer(aspect < 1)) satinShown = aspect < 1;
     /* 6.4.2 boost warp speed-lines & sunlit low-G lunar regolith dust */
     if (boostWarpNode) {
       const strength = input.reducedMotion ? cue.warp * 0.25 : cue.warp;

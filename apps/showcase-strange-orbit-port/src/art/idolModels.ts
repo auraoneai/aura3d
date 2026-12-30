@@ -134,6 +134,18 @@ export const IDOL_BIKE_CLEARCOAT_OVERRIDES = [
   { target: "*", metallic: 0.82, roughness: 0.18, clearcoat: 0.92, clearcoatRoughness: 0.04, envMapIntensity: 1.85, rim: { color: "#a4dcff", power: 2.8, intensity: 0.72 } }
 ] as const;
 
+/**
+ * The player's bike and suit in a portrait frame. They fill far more of a phone's picture and sway from side to side, and the
+ * mirror finish threw a glint and a pale edge glow over them up to 6 times a second (WCAG 2.3.1). A satin finish: the paint
+ * keeps its own colours, only the shine on it is softer.
+ */
+export const PORTRAIT_BIKE_OVERRIDES = [
+  { target: "*", metallic: 0.82, roughness: 0.6, clearcoat: 0.15, clearcoatRoughness: 0.35, envMapIntensity: 1.4, rim: { color: "#a4dcff", power: 2.8, intensity: 0.3 } }
+] as const;
+export const PORTRAIT_RIDER_OVERRIDES = [
+  { target: "*", metallic: 0.34, roughness: 0.6, clearcoat: 0.15, clearcoatRoughness: 0.35, envMapIntensity: 1.2, rim: { color: "#9ad8ff", power: 2.8, intensity: 0.3 } }
+] as const;
+
 export const STATION_HULL_OVERRIDES = [
   { target: "*", metallic: 0.78, roughness: 0.22, clearcoat: 0.88, clearcoatRoughness: 0.06, envMapIntensity: 1.65, rim: { color: "#68c2ff", power: 2.6, intensity: 0.72 } }
 ] as const;
@@ -162,7 +174,7 @@ function bikeLampsNode(key: IdolBikeKey, name: string) {
 }
 
 function bikeBodyModel(key: IdolBikeKey, name: string, opts: { readonly castShadow: boolean; readonly receiveShadow: boolean; readonly material?: AuraMaterialSpec }) {
-  return model(assets[key], {
+  const body = model(assets[key], {
     name,
     scaleMode: "world",
     ...bikeBodyTransform(key),
@@ -170,6 +182,8 @@ function bikeBodyModel(key: IdolBikeKey, name: string, opts: { readonly castShad
     receiveShadow: opts.receiveShadow,
     ...(opts.material ? { material: opts.material } : { materialOverrides: IDOL_BIKE_CLEARCOAT_OVERRIDES })
   });
+  // With an id its finish can be changed at runtime.
+  return opts.material ? body : body.runtime({ id: name });
 }
 
 /** `rider-i-model`: the Idol bike body with its tucked rider (the wheels stay the separate spinning procedural parts). */

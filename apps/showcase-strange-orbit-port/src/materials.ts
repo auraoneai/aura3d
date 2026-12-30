@@ -138,7 +138,7 @@ export const riderShadowSpec = (strength = 0.7): CustomSpec => ({
   blending: "normal"
 });
 
-/** How far the planet ring's fine stripes are evened out: in portrait frames only. The ring's shape, tone and gaps stay. */
+/** How far the planet ring's stripes and gaps are evened out: in portrait frames only. The ring's shape and tone stay. */
 export const RING_CALM = 0.7;
 export const ringCalmFor = (aspect: number): number => (aspect < 1 ? RING_CALM : 0);
 
