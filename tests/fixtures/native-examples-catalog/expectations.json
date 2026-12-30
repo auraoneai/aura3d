@@ -3189,7 +3189,7 @@
       },
       "source": {
         "path": "apps/showcase-aura-links-3d/src/main.ts",
-        "sha256": "bc892a3e1b5a79204b2855ac191a8c91f950db707bc832813602b8a9151dedf9"
+        "sha256": "60135e400717376be1cbdd67ab34a03fdaa8aa92368a00f79a96678692baecf0"
       },
       "sourceDependencies": [
         {
@@ -5643,7 +5643,7 @@
         },
         {
           "path": "examples/where-the-wind-wanders-port/world.ts",
-          "sha256": "b11c767e4d0aba2d59a40afdcfefa63f9b3d6f8f62807074c189200bdab1fa6a"
+          "sha256": "57d9ec876ee538c03ea69a600aaae6d6c512b71594930e1ca97114d2e3415db1"
         },
         {
           "path": "examples/where-the-wind-wanders-port/models.ts",
@@ -5733,7 +5733,7 @@
         },
         {
           "path": "examples/where-the-wind-wanders-port/world.ts",
-          "sha256": "b11c767e4d0aba2d59a40afdcfefa63f9b3d6f8f62807074c189200bdab1fa6a"
+          "sha256": "57d9ec876ee538c03ea69a600aaae6d6c512b71594930e1ca97114d2e3415db1"
         },
         {
           "path": "examples/where-the-wind-wanders-port/models.ts",
@@ -6134,12 +6134,12 @@
       },
       "source": {
         "path": "apps/showcase-aura-diamond-3d/src/main.ts",
-        "sha256": "0cb5b687cc86a50ca1f27aa97de67c150cb76ae44a94d53e1c0b9a24826a4467"
+        "sha256": "4cf6c602a01e51bc5ca7600db503b839e8bd82ade2076f7382a5ac236a513f5e"
       },
       "sourceDependencies": [
         {
           "path": "apps/showcase-aura-diamond-3d/src/scene.ts",
-          "sha256": "e06c969916c1ff40ee4091e52d07e08d09a62de3eedc36db8cd199ce7237e6ec"
+          "sha256": "24112a4974f480e89b616ff70d3960bd6b5dc0b2305af3eefa14b228692fc888"
         },
         {
           "path": "apps/showcase-aura-diamond-3d/src/rules.ts",
