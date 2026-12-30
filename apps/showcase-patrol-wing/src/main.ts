@@ -578,7 +578,7 @@ app.onFrame(({ dt }) => {
   }
   stepPatrolSeabirdFlock(reducedMotion ? frameDt * 0.25 : frameDt, handle);
   stepPatrolShockwaves(frameDt, handle);
-  impacts.frame(app.nodes, frameDt, !qaReady, rig.eye);
+  impacts.frame(app.nodes, frameDt, !qaReady, rig.eye, app.camera?.presented());
   advanceLanded(Math.min(dt, 0.1));
   if (advanceAutoplayTerminal(dt)) {
     syncVisuals();

@@ -60,6 +60,8 @@ const ROUND_DRAG = 0.9;
 const THROW_AHEAD = 25;
 /** Inside LENS_CLEAR metres of the camera a piece shrinks, and inside LENS_HIDE it is gone. */
 export const LENS_CLEAR = 14, LENS_HIDE = 5;
+/** Metres behind the camera from which nothing of a piece or puff can show, and the length of a shadow per metre of height (sun 14 degrees up). */
+export const BEHIND = 12, SHADOW_REACH = 4.1;
 /** The same for a drop of water, much earlier: close by, a drop is a smooth grey plate and not water. */
 export const DROP_CLEAR = 40, DROP_HIDE = 18;
 /** A taller splash throws its drops higher, but above this splash height (m) not bigger. */
@@ -114,6 +116,8 @@ export class SeaImpacts {
   private mounted: unknown;
   /** Camera position: a piece that passes close to the lens shrinks away instead of filling the frame. */
   private eye: Point | null = null;
+  /** Where the camera looks (unit length), or null: then everything alive is drawn. */
+  private look: Point | null = null;
   private disposed = false;
 
   constructor(readonly tier: SplashTier, private readonly groundAt: (x: number, z: number) => number) {
@@ -318,10 +322,37 @@ export class SeaImpacts {
     if (near) beads.setInstanceMatrices(m, this.budget.drops);
   }
 
-  /** Draws one display frame. While `warming` the empty nodes stay drawn, so their shaders compile behind the loading veil. */
-  frame(nodes: NodeLookup, dt: number, warming = false, eye?: Point): void {
+  /** True when no piece, nor the shadow it throws, can reach the picture. */
+  private wreckBehind(): boolean {
+    const { eye, look, at, state } = this;
+    if (!eye || !look) return false;
+    for (let i = 0; i < state.length; i++) {
+      if (state[i] === FREE) continue;
+      const p = i * 3, y = at[p + 1]!;
+      if ((at[p]! - eye[0]) * look[0] + (y - eye[1]) * look[1] + (at[p + 2]! - eye[2]) * look[2] > -BEHIND - SHADOW_REACH * Math.max(0, y)) return false;
+    }
+    return true;
+  }
+
+  /** True when every live puff is behind the camera. Puffs throw no shadow. */
+  private puffsBehind({ positions, normals, capacity }: PuffPool): boolean {
+    const { eye, look } = this;
+    if (!eye || !look) return false;
+    for (let o = 0; o < capacity * 12; o += 12) {
+      if (normals[o + 2]! > 0 && (positions[o]! - eye[0]) * look[0] + (positions[o + 1]! - eye[1]) * look[1] + (positions[o + 2]! - eye[2]) * look[2] > -BEHIND) return false;
+    }
+    return true;
+  }
+
+  /**
+   * Draws one display frame. While `warming` the empty nodes stay drawn, so their shaders compile behind the loading veil. With
+   * `view`, the camera's pose, wreckage and puffs behind the camera are neither uploaded nor drawn.
+   */
+  frame(nodes: NodeLookup, dt: number, warming = false, eye?: Point, view?: { readonly position: ArrayLike<number>; readonly target: ArrayLike<number> }): void {
     if (this.disposed) return;
     this.eye = eye ?? null;
+    const [lx, ly, lz] = view ? [0, 1, 2].map((k) => view.target[k]! - view.position[k]!) as [number, number, number] : [0, 0, 0], reach = Math.hypot(lx, ly, lz);
+    this.look = reach > 0 ? [lx / reach, ly / reach, lz / reach] : null;
     this.step(dt);
     const wreck = nodes.get(IMPACT_NODES.wreck);
     if (wreck && wreck !== this.mounted) {
@@ -343,18 +374,22 @@ export class SeaImpacts {
       white?.updateAttribute?.("normal", { array: this.white.normals, skipBoundsRefresh: true });
     }
     this.show(white, "white", warming || this.white.active);
-    if (wreck && this.dirty) { this.dirty = false; wreck.setInstanceMatrices(this.matrices, this.budget.pieces, this.rgba); }
-    this.show(wreck, "wreck", warming || this.live > 0);
+    const drawn = warming || (this.live > 0 && !this.wreckBehind());
+    // Still dirty while hidden, so the frame that shows it again uploads it.
+    if (wreck && this.dirty && (drawn || this.live === 0)) { this.dirty = false; wreck.setInstanceMatrices(this.matrices, this.budget.pieces, this.rgba); }
+    this.show(wreck, "wreck", drawn);
   }
 
   private puffs(nodes: NodeLookup, key: "spray" | "smoke", pool: PuffPool, dt: number, warming: boolean): void {
     if (pool.capacity === 0) return;
     const node = nodes.get(IMPACT_NODES[key]);
-    if (pool.step(Math.min(0.05, Math.max(0, dt)))) {
+    const changed = pool.step(Math.min(0.05, Math.max(0, dt))), hidden = !warming && pool.active && this.puffsBehind(pool);
+    // A live pool changes every frame, so the frame that shows it again uploads it.
+    if (changed && !hidden) {
       node?.updateAttribute?.("position", { array: pool.positions, skipBoundsRefresh: true });
       node?.updateAttribute?.("normal", { array: pool.normals, skipBoundsRefresh: true });
     }
-    this.show(node, key, warming || pool.active);
+    this.show(node, key, warming || (pool.active && !hidden));
   }
 
   private show(node: AuraRuntimeNodeHandle | undefined, key: keyof SeaImpacts["shown"], on: boolean): void {

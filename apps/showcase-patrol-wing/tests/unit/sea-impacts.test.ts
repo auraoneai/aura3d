@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { PatrolSortie } from "../../src/gameplay/sortie";
 import { FLIGHT_DT } from "../../src/gameplay/flight";
 import { PAD_CENTER, RING_GATES, worldHeight } from "../../src/gameplay/course-data";
-import { patrolPoseFor, pointInRigFrame } from "../../src/scene";
+import { SUN, createPatrolRig, patrolPoseFor, pointInRigFrame } from "../../src/scene";
 import { FOAM_NEAR, WhiteWater, whiteWaterSpec } from "../../src/whiteWater";
 import { dropView } from "./dropView";
 import { seaFilm } from "./seaFilm";
@@ -174,6 +174,52 @@ describe("patrol wing sea impacts", () => {
       for (const frames of seen) expect(frames).toBeGreaterThan(45);
       expect(atSea).toBeGreaterThanOrEqual(5);
     });
+
+    it("neither uploads nor draws wreckage and smoke behind the camera, and shows them complete again", async () => {
+      type V = [number, number, number];
+      const sortie = await PatrolSortie.createAsync(1), fx = new SeaImpacts("full", worldHeight), flight = sortie.flight;
+      const state = { position: [...flight.position] as V, forward: [...flight.forward] as V, up: [...flight.up] as V }, rig = createPatrolRig(state);
+      let view = rig.update!({ dt: FLIGHT_DT } as never), sent = 0, hiddenFrames = 0, wrong = 0, stale = 0, back = 0, idleSent = 0;
+      const shown: Record<string, boolean> = {}, last: Record<string, Float32Array> = {};
+      const node = (id: string) => ({
+        renderOrder: 0, setPosition: () => undefined, setVisible: (on: boolean) => { if (on && shown[id] === false) back++; shown[id] = on; },
+        setInstanceMatrices: (m: Float32Array) => { sent++; last[id] = m.slice(); }, updateAttribute: (name: string, { array }: { array: Float32Array }) => { sent++; if (name === "position") last[id] = array.slice(); }
+      });
+      const nodes = new Map<string, ReturnType<typeof node>>(), get = (id: string) => { let found = nodes.get(id); if (!found) nodes.set(id, found = node(id)); return found; };
+      const reach = 1 / Math.tan((SUN.elevationDeg * Math.PI) / 180);
+      for (let i = 0; i * FLIGHT_DT < 85 && sortie.active; i++) {
+        for (const event of sortie.step({} as never, false, true).events) {
+          if (event.type !== "drone-down") continue;
+          const gate = RING_GATES[sortie.rings.nextRing]?.position ?? PAD_CENTER;
+          fx.wreck(event.at, [gate[0] - event.at[0], 0, gate[2] - event.at[2]], flight.speed);
+        }
+        state.position = [...flight.position]; state.forward = [...flight.forward]; state.up = [...flight.up];
+        const before = sent, second = i * FLIGHT_DT;
+        // As in the game: the pose presented by the frame before.
+        const pose = view;
+        view = rig.update!({ dt: FLIGHT_DT } as never);
+        fx.frame({ get } as never, FLIGHT_DT, false, rig.eye as never, pose);
+        if (second > 20 && second < 28) idleSent += sent - before;
+        const f = [0, 1, 2].map((k) => view.target[k]! - view.position[k]!), l = Math.hypot(...f);
+        const ahead = (x: number, y: number, z: number): number => ((x - view.position[0]!) * f[0]! + (y - view.position[1]!) * f[1]! + (z - view.position[2]!) * f[2]!) / l;
+        if (fx.livePieces > 0) {
+          if (shown[IMPACT_NODES.wreck] === false) {
+            hiddenFrames++;
+            // Neither a piece (up to 5 m of it) nor the end of its shadow, whichever way the sun stands, is in front of the camera.
+            for (let q = 0; q < fx.state.length; q++) if (fx.state[q] !== 0) { const [x, y, z] = [12, 13, 14].map((k) => fx.matrices[q * 16 + k]!) as V; if (ahead(x, y, z) + 5 + reach * Math.max(0, y) > 0) wrong++; }
+          } else if (fx.matrices.some((v, k) => v !== last[IMPACT_NODES.wreck]![k])) stale++;
+        }
+        if (fx.smoke.active) {
+          if (shown[IMPACT_NODES.smoke] === false) { for (let o = 0; o < fx.smoke.capacity * 12; o += 12) if (fx.smoke.normals[o + 2]! > 0 && ahead(fx.smoke.positions[o]!, fx.smoke.positions[o + 1]!, fx.smoke.positions[o + 2]!) + 5 > 0) wrong++; }
+          else if (fx.smoke.positions.some((v, k) => v !== last[IMPACT_NODES.smoke]![k])) stale++;
+        }
+      }
+      expect(hiddenFrames).toBeGreaterThan(1200);
+      expect([wrong, stale]).toEqual([0, 0]);
+      expect(back).toBeGreaterThanOrEqual(2);
+      // Only what empties the nodes when the last puff and the last piece go: the pool asks twice for its two arrays.
+      expect(idleSent).toBeLessThanOrEqual(5);
+    }, 60_000);
 
     it("leaves the flight untouched", () => { expect(flown).toBe(plain); });
   });
