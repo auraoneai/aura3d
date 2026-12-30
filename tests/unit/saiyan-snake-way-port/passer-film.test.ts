@@ -52,6 +52,13 @@ describe("ogres that pass the runner in a wide frame", () => {
     expect(film.area).toBeLessThan(0.05);
   }, 60_000);
 
+  it("nothing but hazards passes in the last barrel roll: a gate there swept over the whole view", () => {
+    const film = passerFilm(111.5, 114.5, /./, true);
+    expect(film.seconds).toBe(0);
+    // 0.14 with the gates standing
+    expect(film.area).toBeLessThan(0.06);
+  }, 60_000);
+
   it("keep their full size ahead of him and wherever they can touch him, and sink beside him", () => {
     for (const aside of [0, 1.2, 1.5, 2.3, 4.6]) expect(ogreGrowth(1.5, aside)).toBe(1);
     for (const ahead of [1.5, 0, -1.7, -4]) for (const aside of [0, 1.2, 1.5]) expect(ogreGrowth(ahead, aside)).toBe(1);

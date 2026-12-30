@@ -30,7 +30,7 @@ import {
   type AuraVec3
 } from "@aura3d/engine";
 import { buildRoadSamples, frameAt, onRoad, type RoadSample } from "../../../examples/saiyan-snake-way-port/road";
-import { PORTRAIT_ASPECT, createThinning, gateStands, keepAmount } from "../../../examples/saiyan-snake-way-port/art/flashSafety";
+import { createThinning, gateStands, keepAmount } from "../../../examples/saiyan-snake-way-port/art/flashSafety";
 import { ROAD_LENGTH, ROLL_SECTIONS, type RunState } from "../../../examples/saiyan-snake-way-port/sim";
 import { mountVsm } from "../../../examples/shared/vsm-node";
 
@@ -146,8 +146,7 @@ export interface SerpentLivingCanyon {
   reset(): void;
   triggerShockwave(origin: AuraVec3): void;
   runnerWorldPos(state: Pick<RunState, "s" | "laneX" | "y" | "puff" | "flyX" | "flyY">): AuraVec3;
-  /** `aspect`: width of the frame over its height. */
-  step(dt: number, state: RunState, reducedMotion: boolean, aspect: number): void;
+  step(dt: number, state: RunState, reducedMotion: boolean): void;
 }
 
 export function createSerpentLivingCanyon(): SerpentLivingCanyon {
@@ -460,8 +459,8 @@ export function createSerpentLivingCanyon(): SerpentLivingCanyon {
       }
     },
     runnerWorldPos,
-    step(dt: number, state: RunState, reducedMotion: boolean, aspect: number): void {
-      const stands = (cell: number): boolean => gateStands(cell * GATE_RING_STEP_M, aspect < PORTRAIT_ASPECT, ROLL_SECTIONS);
+    step(dt: number, state: RunState, reducedMotion: boolean): void {
+      const stands = (cell: number): boolean => gateStands(cell * GATE_RING_STEP_M, ROLL_SECTIONS);
       const safeDt = Math.min(0.05, Math.max(0, dt));
       const motionScale = reducedMotion ? 0.3 : 1;
       elapsed += safeDt * motionScale;

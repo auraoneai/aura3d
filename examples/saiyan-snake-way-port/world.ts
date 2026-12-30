@@ -1362,7 +1362,7 @@ export function buildWorld(options: WorldOptions = {}): World {
             // Idol torii feet scale with the body's girth: where the body is too slim (the tail) the inner posts would
             // stand in the outer lane, so no gate is raised there (pass-through QA)
             if (idol && !toriiClearsLanes(gf.girth)) continue;
-            if (!gateStands(s0, portrait, ROLL_SECTIONS)) continue;
+            if (!gateStands(s0, ROLL_SECTIONS)) continue;
             const kept = keepAmount((first + k) / GATE_EVERY, gateLevel);
             if (kept <= 0) continue;
             const sink = -GATE_SINK * (1 - kept);
@@ -1609,7 +1609,7 @@ export function buildWorld(options: WorldOptions = {}): World {
             }
             if (gateIdx > prevImpact.gateIdx && S.s > 12 && ds > 0 && ds < 25) {
               const gs = gateIdx * gateSpan;
-              if (keepAmount(gateIdx, gateLevel) > 0.5 && !STAGE_BOARDS.some((b) => Math.abs(b.s - gs) < GATE_BOARD_CLEAR)) {
+              if (keepAmount(gateIdx, gateLevel) > 0.5 && gateStands(gs, ROLL_SECTIONS) && !STAGE_BOARDS.some((b) => Math.abs(b.s - gs) < GATE_BOARD_CLEAR)) {
                 const at = onRoad(frameAt(samples, Math.min(gs, ROAD_LENGTH)), S.laneX * 0.5, 2.2);
                 plasmaCursor = spawnFlipbook(plasmaBursts, plasmaCursor, at, 1.3, 0.48, [0.85, 1.15, 1.02]);
                 boostPlasmaLeft = 0.5;

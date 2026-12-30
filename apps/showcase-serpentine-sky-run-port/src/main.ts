@@ -372,7 +372,7 @@ function render(dt: number, blend = false): void {
     const sampled = blend && alpha < 1 ? presenter.present({ alpha }, true) : undefined;
     runtime.setTitle?.(!started);
     runtime.update(state, dt, renderTime + (alpha < 1 ? loop.accumulator : 0), canvas.clientWidth / Math.max(1, canvas.clientHeight), outroT, sampled);
-    livingCanyon?.step(dt, state, Boolean(reducedMotion?.matches), canvas.clientWidth / Math.max(1, canvas.clientHeight));
+    livingCanyon?.step(dt, state, Boolean(reducedMotion?.matches));
     const bars = Math.round((runtime.shot?.bars ?? 0) * 100) / 100;
     if (bars !== barsShown) { document.getElementById("cinebars")?.style.setProperty("--bars", String(bars)); barsShown = bars; }
     stepSerpentFrame(app, dt);

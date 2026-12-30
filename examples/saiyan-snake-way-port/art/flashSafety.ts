@@ -48,15 +48,16 @@ export function spiritGrowth(ahead: number, aside: number): number {
 
 /**
  * Frames narrower than this (width over height) are a phone held upright. The picture is a quarter as wide there, so one thing
- * close to the camera covers most of it; the three rules below apply only then.
+ * close to the camera covers most of it: there no glow burst is drawn (world.ts) and an ogre leaves early (`PORTRAIT_OGRE_CUTOFF`).
  */
 export const PORTRAIT_ASPECT = 0.85;
 /**
- * False for a gate that is not raised in portrait: deep inside a barrel roll the road turns the gate across the view, and its
- * dark posts swept over the sky and the pale clouds. Decided by the place alone, so no gate comes or goes while in sight.
+ * False for a gate that is not raised: deep inside a barrel roll the road turns the gate across the view, and its dark posts and
+ * beam swept over the sky and the pale clouds, in a phone's frame and in a wide one. Decided by the place alone, so no gate comes
+ * or goes while in sight.
  */
-export const gateStands = (s: number, portrait: boolean, rolls: readonly { readonly from: number; readonly len: number }[]): boolean =>
-  !portrait || !rolls.some((roll) => s > roll.from + 20 && s < roll.from + roll.len);
+export const gateStands = (s: number, rolls: readonly { readonly from: number; readonly len: number }[]): boolean =>
+  !rolls.some((roll) => s > roll.from + 20 && s < roll.from + roll.len);
 /**
  * Portrait: metres behind the runner at which an ogre stops being drawn. It can touch him until 1.7 m plus one step (sim.ts), and
  * keeps its full size until here; any later it covers him and half the road on its way past the camera.

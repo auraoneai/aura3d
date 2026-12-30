@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import { GATE_STEP, watch } from "./portraitRun";
 import { PORTRAIT_OGRE_CUTOFF, gateStands } from "../../../examples/saiyan-snake-way-port/art/flashSafety";
 import { ROLL_SECTIONS } from "../../../examples/saiyan-snake-way-port/sim";
+import { STAGE_BOARDS } from "../../../examples/saiyan-snake-way-port/world";
 
 const PHONE = 390 / 844, WIDE = 16 / 9;
 
-/** What a real-GPU clip at 390 x 844 failed on. In 16:9 nothing changes: that is the control in every test. */
+/** What real-GPU clips at 390 x 844 failed on, and the gates in the barrel rolls, which failed at 960 x 540 too. */
 describe("Serpentine on a phone held upright (flash safety)", () => {
   const phone = watch(PHONE, 100), wide = watch(WIDE, 100);
 
@@ -14,15 +15,14 @@ describe("Serpentine on a phone held upright (flash safety)", () => {
     expect(phone.glowFrames).toBe(0);
   });
 
-  it("raises no gate inside a barrel roll, and keeps every other gate", () => {
-    const inRoll = (s: number): boolean => !gateStands(s, true, ROLL_SECTIONS);
-    const lost = [...wide.gates].filter((s) => !phone.gates.has(s));
-    expect([...wide.gates].filter(inRoll).length).toBeGreaterThan(3);
-    expect([...phone.gates].filter(inRoll)).toEqual([]);
-    expect(lost.length).toBeGreaterThan(3);
-    expect(lost.every(inRoll)).toBe(true);
-    // the three gates of the recorded clip
-    for (const s of [1188, 1242, 1296]) { expect(s % GATE_STEP).toBe(0); expect(gateStands(s, true, ROLL_SECTIONS)).toBe(false); expect(gateStands(s, false, ROLL_SECTIONS)).toBe(true); }
+  it.each([["phone", phone], ["wide", wide]] as const)("raises no gate deep inside a barrel roll, and every other gate (%s)", (_name, run) => {
+    const last = Math.max(...run.gates), places = Array.from({ length: last / GATE_STEP }, (_, i) => (i + 1) * GATE_STEP).filter((s) => !STAGE_BOARDS.some((board) => Math.abs(board.s - s) < 30));
+    const inRoll = places.filter((s) => ROLL_SECTIONS.some((roll) => s > roll.from + 20 && s < roll.from + roll.len));
+    // the three gates of the first roll, which both the phone's and the wide clip failed on
+    expect(inRoll).toEqual(expect.arrayContaining([1188, 1242, 1296]));
+    expect([...run.gates].sort((x, y) => x - y)).toEqual(places.filter((s) => !inRoll.includes(s)));
+    expect(run.gates.size).toBeGreaterThan(40);
+    for (const s of places) expect(gateStands(s, ROLL_SECTIONS)).toBe(!inRoll.includes(s));
   });
 
   it("shows an ogre at full size for as long as it can touch the runner, and drops it before it covers him", () => {
