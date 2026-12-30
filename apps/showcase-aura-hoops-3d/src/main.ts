@@ -80,6 +80,7 @@ import {
   courtBackdropNodes,
   COURT_FLOOR_FINISH
 } from "./courtRigs";
+import { createReplayGrade } from "./replayGrade";
 import { createLumaProbe } from "./lumaProbe";
 import { JUICE_FX, ballTrailOptions, ballTrailWanted, hoopsBurstOptions, hoopsFxKindFor, registerHoopsFx, type HoopsFxKind } from "./fxPack";
 import "../../showcase-port-shared/hud-tokens.css";
@@ -670,6 +671,9 @@ let replayClip: ReplayRing | null = null;
 let jamDunkPending = false;
 let letterbox: { show(on: boolean): void } | null = null;
 let broadcastPostOn = false;
+/** The replay (not the intro) is the running broadcast shot. */
+let replayShown = false;
+const replayGradeOf = createReplayGrade();
 /** H47-V3: the Jam-dunk spray tags (new look). */
 const sprayTags = new SprayTags();
 // H47-H1: the tour HUD skin (spray-stencil score bug, spray-can Jam meter) styles off body[data-look="tour"].
@@ -3990,6 +3994,8 @@ function drawCameraPose(eye: readonly number[], target: readonly number[], fov: 
   drawnPose.eye = [eye[0]! + sx, eye[1]! + sy, eye[2]!];
   drawnPose.target = [target[0]! + sx * 0.35, target[1]! + sy * 0.35, target[2]!];
   drawnPose.fov = fov + df;
+  const appEl = document.getElementById("app");
+  replayGradeOf(auraApp?.post, COURT_RIGS[venue.id].grade, { replay: replayShown && broadcast.active, aspect: appEl && appEl.clientHeight > 0 ? appEl.clientWidth / appEl.clientHeight : 16 / 9 });
   try { (auraApp as any).camera?.setPose?.({ position: drawnPose.eye, target: drawnPose.target, fov: drawnPose.fov }); } catch { /* camera ext optional */ }
   snapHoopsVsm(drawnPose.eye);
 }
@@ -4537,6 +4543,7 @@ let broadcastWallMs = 0;
 function runBroadcast(dt: number): boolean {
   if (!broadcast.active && !broadcastRan) return false;
   const shot = broadcast.active ? broadcast.update(dt) : null;
+  replayShown = shot?.kind === "replay";
   if (shot?.kind === "replay" && !broadcastRan) {
     // The sim is held, so the finish's spark and ring stood still at full strength through the replay of the run-up. The next
     // live step shows them again and plays them out.
