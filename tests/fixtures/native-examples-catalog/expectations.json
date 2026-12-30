@@ -4985,7 +4985,7 @@
       "sourceDependencies": [
         {
           "path": "examples/silt-and-signal-port/world.ts",
-          "sha256": "044b6088803354c6f12049f5b1e869ca3c5988585f82c32eb1b56cd3beb03cb9"
+          "sha256": "1715542049e5b2d9dc0d71e203292a94cde2ea60f1eb8060d51da9dcff71cbcf"
         },
         {
           "path": "examples/silt-and-signal-port/camera.ts",
@@ -5084,7 +5084,7 @@
         },
         {
           "path": "examples/silt-and-signal-port/world.ts",
-          "sha256": "044b6088803354c6f12049f5b1e869ca3c5988585f82c32eb1b56cd3beb03cb9"
+          "sha256": "1715542049e5b2d9dc0d71e203292a94cde2ea60f1eb8060d51da9dcff71cbcf"
         },
         {
           "path": "examples/silt-and-signal-port/camera.ts",
