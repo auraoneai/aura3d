@@ -337,6 +337,11 @@ export interface WorldRuntime {
 
 /** DG-C2 constants: boost FOV kick (deg), roll as a fraction of the board bank, gentle roll cap (deg, <= 0.08 rad). */
 export const BOOST_FOV_KICK = 8;
+/**
+ * Seconds without boost before the next boost shakes the camera again. The boost can cut out for a frame or two many times a
+ * second, and every return added a shake: they piled up to full strength, and the shaking picture flashed (WCAG 2.3.1).
+ */
+export const BOOST_REST = 0.5;
 export const ROLL_OF_BANK = 0.12;
 export const MAX_ROLL_DEG = 4.4;
 /** DG-C2 ring-pass punch: a short extra FOV kick (deg) for this many seconds after a ring is passed. */
@@ -1426,7 +1431,7 @@ export function buildWorld(chapter: number, buildOptions: BuildOptions = {}): Wo
         : undefined;
       let fovKick = 0, roll = 0, punchLeft = 0;
       const impactRig = createImpactRig({ reducedMotion: options.reducedMotion });
-      let wasBoosting = false;
+      let boostRest = 0;
       let rippleLeft = 0;
       let rippleAt: AuraVec3 = [...FAR];
       let jadePulseLeft = 0;
@@ -1457,10 +1462,11 @@ export function buildWorld(chapter: number, buildOptions: BuildOptions = {}): Wo
         update(sim, dt, time, aspect, cut = false) {
           const { state, flight } = sim;
           if (cut) impactRig.reset();
-          if (flight.boosting && !wasBoosting && inked && !cut) {
+          const boostHeld = !cut && boostRest > 0;
+          boostRest = flight.boosting ? BOOST_REST : cut ? 0 : Math.max(0, boostRest - dt);
+          if (flight.boosting && !boostHeld && inked && !cut) {
             impactRig.trigger({ freezeSeconds: 0, trauma: 0.18, fovKickDeg: 2.8 });
           }
-          wasBoosting = flight.boosting;
           const feelStep = impactRig.step(dt);
           const fx = -Math.sin(state.yaw), fz = -Math.cos(state.yaw);
           const speed01 = Math.max(0, Math.min(1, Math.abs(flight.speed) / 62));

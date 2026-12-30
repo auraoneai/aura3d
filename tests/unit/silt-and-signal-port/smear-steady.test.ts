@@ -22,6 +22,8 @@ function switches(dt: number) {
   let apart = 0;
   for (; clock < 45 && !sim.state.completed && sim.state.pendingChapter === null; clock += dt) {
     for (owed += dt; owed >= STEP - 1e-9; owed -= STEP) { sim.state.scene = null; stepSim(sim, autoplayPilot(sim), STEP); presenter.afterStep(); }
+    // hard knocks for two seconds: the boost no longer shakes the camera enough to test this
+    if (clock >= 37 && clock < 39 && Math.floor(clock / 0.2) !== Math.floor((clock - dt) / 0.2)) runtime.shake(1);
     runtime.update(viewOf(sim, presenter.present(Math.min(1, Math.max(0, owed / STEP)), true)), dt, clock, 16 / 9);
     steady = runtime.steadyPose!();
     apart = Math.max(apart, Math.hypot(...shaken!.position.map((v, i) => v - steady!.position[i]!)));
@@ -46,7 +48,7 @@ describe("Duneglide motion smear under camera shake (flash safety)", () => {
   it.each([1 / 60, 1 / 53.3])("does not switch on and off with the shake (frame time %d s)", (dt) => {
     const most = switches(dt);
     console.log("SMEAR switches of one spot in a second: shaken pose", most.shaken, "steady pose", most.steady, "largest shake", most.apart.toFixed(2), "m");
-    // the control: this flight does shake hard enough to flip a smear that follows it
+    // the control: the knocks do shake hard enough to flip a smear that follows them
     expect(most.shaken).toBeGreaterThan(6);
     expect(most.steady).toBeLessThanOrEqual(3);
   }, 120_000);
