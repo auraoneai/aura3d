@@ -16,14 +16,6 @@ export function parked(capacity: number): AuraTransformSpec[] {
 }
 
 /**
- * Whether a streamed model node has its GLB: until then the engine draws nothing for it, whatever its instances are. A handle
- * without material controls cannot tell and counts as loaded, so nothing stays hidden for good.
- */
-export function modelLoaded(handle: Pick<AuraRuntimeNodeHandle, "materials"> | undefined): boolean {
-  return handle !== undefined && (handle.materials === undefined || handle.materials.inspectMaterials().length > 0);
-}
-
-/**
  * One instanced node (`instances.*`) driven as a per-frame pool: `begin`, `add` each drawn entity, `commit`. Only the slots in
  * use are submitted, so empty capacity costs no vertex work in the colour or shadow passes; an empty pool hides the node.
  * Spec objects are preallocated and reused (the engine copies them on `setInstances`).
