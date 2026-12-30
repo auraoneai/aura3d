@@ -11,6 +11,13 @@
     <uri>https://auraone.ai</uri>
   </author>
   <entry>
+    <title>Pip's Big Leap | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/pips-big-leap/</id>
+    <link href="https://auraone.ai/aura3d/games/pips-big-leap/" rel="alternate" type="text/html" />
+    <updated>2026-12-29T00:00:00Z</updated>
+    <summary>Double-jump, dive and glide across six worlds in search of sun-seeds. A platformers and runners game built with Aura3D: play free and read how it works.</summary>
+  </entry>
+  <entry>
     <title>Duneglide | Making the Aura3D game</title>
     <id>https://auraone.ai/aura3d/games/duneglide/</id>
     <link href="https://auraone.ai/aura3d/games/duneglide/" rel="alternate" type="text/html" />
@@ -149,13 +156,6 @@
     <link href="https://auraone.ai/aura3d/games/patrol-wing/" rel="alternate" type="text/html" />
     <updated>2026-12-29T00:00:00Z</updated>
     <summary>Hold the ring line, then flare onto the pad. A free racing and driving browser game built with Aura3D: play it, then read how it works.</summary>
-  </entry>
-  <entry>
-    <title>Pip's Big Leap | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/pips-big-leap/</id>
-    <link href="https://auraone.ai/aura3d/games/pips-big-leap/" rel="alternate" type="text/html" />
-    <updated>2026-12-29T00:00:00Z</updated>
-    <summary>Double-jump, dive and glide across six worlds in search of sun-seeds. A platformers and runners game built with Aura3D: play free and read how it works.</summary>
   </entry>
   <entry>
     <title>Polarity Orbs | Making the Aura3D game</title>
