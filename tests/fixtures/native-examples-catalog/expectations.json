@@ -3522,7 +3522,7 @@
       },
       "source": {
         "path": "apps/showcase-roadster-rush/src/main.ts",
-        "sha256": "7213a4bdda887db0c258bb225c96ca1e37768443e20d2ae166715138607877ba"
+        "sha256": "2d7063e416ce6d4d8aa0fab4974853ab5d5c09b7421a794e984042134caf9472"
       },
       "sourceDependencies": [
         {
@@ -6593,7 +6593,7 @@
         },
         {
           "path": "apps/showcase-shape-shift-sprint/src/world.ts",
-          "sha256": "dfc300de82d8f5cd718e6082003c9bf8b5e358916a17c1f67f6ae18af373c5da"
+          "sha256": "1b9d8d5d4c26b03521decdbcd1e572d60b582acb1e26d39e05c541ab6c0e9dce"
         },
         {
           "path": "apps/showcase-shape-shift-sprint/src/look.ts",
