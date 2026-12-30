@@ -991,7 +991,7 @@ void main() {
     float crownRim = smoothstep(0.445, 0.485, edgeDist) * isNeon;
     roofCol += neonPrimary * crownRim * 0.95;
     a3dWriteSsrMaterial(N, vWorld, 0.72);
-    outColor = vec4(roofCol, 1.0);
+    outColor = vec4(mix(vec3(towerMid), roofCol, towerShare), 1.0);
     return;
   }
 
@@ -1088,7 +1088,7 @@ void main() {
   col += neonSecondary * cornerEdge * isNeon * 0.95 * cornerPulse;
 
   a3dWriteSsrMaterial(N, vWorld, rough);
-  outColor = vec4(max(col, vec3(0.0)), 1.0);
+  outColor = vec4(mix(vec3(towerMid), max(col, vec3(0.0)), towerShare), 1.0);
 }`;
 
 const BUILDING_FRAGMENT_WGSL = wgslStage(["#include <a3d_ssr>", WGSL_MATH, WGSL_ENVIRONMENT_FOG], /* wgsl */ `
@@ -1144,7 +1144,7 @@ fn bHash21(p: vec2<f32>) -> f32 {
     roofCol = mix(roofCol, facadeBase * 0.45, hvac * 0.55);
     let crownRim = smoothstep(0.445, 0.485, edgeDist) * isNeon;
     roofCol = roofCol + neonPrimary * crownRim * 0.95;
-    let foggedRoof = a3dApplyEnvironmentFog(roofCol, vWorld, fragCoord.xy);
+    let foggedRoof = a3dApplyEnvironmentFog(mix(vec3<f32>(aura.u_towerMid), roofCol, aura.u_towerShare), vWorld, fragCoord.xy);
     a3dWriteSsrMaterial(N, vWorld, 0.72);
     return vec4<f32>(foggedRoof, 1.0);
   }
@@ -1230,7 +1230,7 @@ fn bHash21(p: vec2<f32>) -> f32 {
   let cornerPulse = 0.82 + 0.18 * sin(aura.u_time * 4.5 + vInstSeed.x);
   col = col + neonSecondary * cornerEdge * isNeon * 0.95 * cornerPulse;
 
-  let fogged = a3dApplyEnvironmentFog(max(col, vec3<f32>(0.0)), vWorld, fragCoord.xy);
+  let fogged = a3dApplyEnvironmentFog(mix(vec3<f32>(aura.u_towerMid), max(col, vec3<f32>(0.0)), aura.u_towerShare), vWorld, fragCoord.xy);
   a3dWriteSsrMaterial(N, vWorld, rough);
   return vec4<f32>(fogged, 1.0);
 }`);
@@ -1238,11 +1238,13 @@ fn bHash21(p: vec2<f32>) -> f32 {
 /**
  * Paired GLSL + WGSL 3D parallax lit window & neon storefront signage shader for Cross Hop's
  * Neon District & Downtown towers (eliminates flat solid pink & cyan untextured blocks!).
+ * `calm`: contrast kept, and the brightness it is kept around (upright screens, portraitCalm.ts).
  */
-export function neonBuildingParallaxMaterial(): AuraMaterialSpec {
+export function neonBuildingParallaxMaterial(calm: { readonly share: number; readonly mid: number } = { share: 1, mid: 0 }): AuraMaterialSpec {
   return material.custom({
     glsl: { vertex: BUILDING_VERTEX_GLSL, fragment: BUILDING_FRAGMENT_GLSL },
     wgsl: { vertex: BUILDING_VERTEX_WGSL, fragment: BUILDING_FRAGMENT_WGSL },
+    uniforms: { towerShare: { type: "f32", value: calm.share }, towerMid: { type: "f32", value: calm.mid } },
     fog: true
   });
 }

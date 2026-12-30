@@ -36,7 +36,7 @@ import { critterPartAngles, critterPartPose, type CritterMotionState } from "./c
 import { createCrossHopLiving, type CrossHopLivingRuntime } from "./livingCrossHop";
 import { GHOST_ID, createCrossHopV64Enhancements, type CrossHopV64Runtime } from "./crossHopV64";
 import { createSplashRuntime, detectSplashTier, WATER_STYLE, type SplashRuntime } from "../../../../examples/shared/liquid-splash";
-import { CritterCalm, FAR_GLOW, PAD_TINT, SPLASH_SHARE, farGlow, farMoverTint, farPaint, ghostMaterial, hopRingMaterial, isPortrait } from "./portraitCalm";
+import { CritterCalm, FAR_GLOW, PAD_TINT, SPLASH_SHARE, farGlow, farMoverTint, farPaint, ghostMaterial, hopRingMaterial, isPortrait, towerCalm } from "./portraitCalm";
 import { barkTint, coolLava, groundLevel, luminance, moverTint, nearMeadow, nearWeight, paintLevel, railLevel, settle } from "./laneContrast";
 
 let activeCrossHopLiving: CrossHopLivingRuntime | null = null;
@@ -788,6 +788,7 @@ const SPECTATOR_CRITTERS: readonly CritterAssetId[] = [
 
 export function buildScene(): unknown {
   critterCalmer.reset();
+  towersFor = "";
   if (lookMode === "vivid") return buildVividScene();
   return lookMode === "original" ? buildOriginalScene() : buildDioramaScene();
 }
@@ -1256,7 +1257,7 @@ function poolNodes(diorama: boolean, flatFloor = diorama, floorColor?: string) {
     idolPool("treeB", "d-trees-blossom", "pool-treeB", pad(CAP.treeB), { castShadow: rich }),
     idolPool("bush", "d-bushes", "pool-bush", pad(CAP.bush), { castShadow: false }),
     instances.custom(buildRailTrackStripSpec(STRIP_W), { name: "m-rail-tracks", material: material.pbr({ color: "#ffffff", roughness: 0.42, metalness: 0.34, clearcoat: 0, sheen: 0 }), transforms: pad(CAP.railTrack), castShadow: false, receiveShadow: true }).runtime(game.runtimeNode("pool-railTrack")),
-    instances.custom(buildVergeArchitectureSpec(), { name: "d-b", material: rich ? neonBuildingParallaxMaterial() : detailMat, transforms: pad(CAP.dressB), castShadow: rich, receiveShadow: true }).runtime(game.runtimeNode("pool-dressb")),
+    instances.custom(buildVergeArchitectureSpec(), { name: "d-b", material: rich ? neonBuildingParallaxMaterial(towersNow(uprightNow())) : detailMat, transforms: pad(CAP.dressB), castShadow: rich, receiveShadow: true }).runtime(game.runtimeNode("pool-dressb")),
     createCrossHopPetalsNode(reducedMotion ? 0.3 : 1),
     buildIdolCritterNode("hop", { name: "player", targetHeight: 1.05, castShadow: true })
       .position(0, 0.12, 0)
@@ -2197,6 +2198,18 @@ function applyOrientation(upright: boolean): void {
   (app!.nodes.get("pool-lava") as { setUniform?(name: string, value: number): void } | undefined)?.setUniform?.("glowShare", upright ? FAR_GLOW : 1);
 }
 
+const towersNow = (upright: boolean) => towerCalm(upright, THEMES[st.themeIdx]!.palette.meadow);
+/** Theme the towers are calmed for; "" on a wide screen, which never writes. */
+let towersFor = "";
+function syncTowers(): void {
+  const want = portrait ? THEMES[st.themeIdx]!.id : "";
+  if (want === towersFor) return;
+  const towers = app!.nodes.get("pool-dressb") as { setUniform?(name: string, value: number): void } | undefined, calm = towersNow(portrait);
+  towers?.setUniform?.("towerShare", calm.share);
+  towers?.setUniform?.("towerMid", calm.mid);
+  towersFor = want;
+}
+
 export function syncVisuals(alpha = 1): void {
   if (!app) return;
   const nodes = app.nodes;
@@ -2208,6 +2221,7 @@ export function syncVisuals(alpha = 1): void {
   const lo = Math.max(0, st.playerRow - ROW_BEHIND), hi = st.playerRow + ROW_AHEAD;
   const upright = uprightNow();
   if (upright !== portrait) applyOrientation(upright);
+  syncTowers();
   const key = `${st.runId}|${lo}|${hi}|${st.themeIdx}${portrait ? "|portrait" : ""}`;
   const rebuildStatic = key !== staticKey;
   for (const k of rebuildStatic ? (Object.keys(CAP) as (keyof typeof CAP)[]) : DYNAMIC_POOLS) P(k).n = 0;

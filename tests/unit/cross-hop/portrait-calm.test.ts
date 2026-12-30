@@ -1,7 +1,16 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createCustomShaderMaterial } from "../../../packages/engine/src/agent-api/compiler/customMaterial";
+import type { AuraCustomMaterialSpec } from "../../../packages/engine/src/agent-api/nodes/types";
+import { globalShaderSource } from "../../../packages/rendering/src/index";
+import { injectPortableBindings } from "../../../packages/rendering/src/WebGPUDevice";
+import { lavaMagmaMaterial, neonBuildingParallaxMaterial } from "../../../apps/showcase-cross-hop/src/game/surfaceShaders";
 import { bindApp, buildScene, lane, setLookMode, startRun, st, syncVisuals } from "../../../apps/showcase-cross-hop/src/game/core";
 import { luminance, moverTint } from "../../../apps/showcase-cross-hop/src/game/laneContrast";
-import { CRITTER_ALBEDO, CRITTER_CALM, CritterCalm, FAR_GLOW, FAR_PAINT, SPLASH_SHARE, critterCalm, farGlow, farMoverTint, farPaint, isPortrait } from "../../../apps/showcase-cross-hop/src/game/portraitCalm";
+import { CRITTER_ALBEDO, CRITTER_CALM, CritterCalm, FAR_GLOW, FAR_PAINT, SPLASH_SHARE, critterCalm, farGlow, farMoverTint, farPaint, isPortrait, towerCalm } from "../../../apps/showcase-cross-hop/src/game/portraitCalm";
 import { LANE_D, THEMES } from "../../../apps/showcase-cross-hop/src/game/themes";
 
 /**
@@ -45,6 +54,52 @@ describe("cross-hop on an upright screen", () => {
     }
     const night = critterCalm("hop", 0.09) as readonly { emissive: string }[], day = critterCalm("hop", 0.33) as readonly { emissive: string }[];
     expect(luminance(day[0]!.emissive)).toBeGreaterThan(luminance(night[0]!.emissive) * 1.3);
+  });
+
+  it("keeps the frog within a flash step of the lava theme's dark ground, and brighter by day", () => {
+    // Measured on the GPU with a glow of 0.11 and a third of the texture: frog 0.125 on screen over ground at 0.035.
+    const of = (id: string) => (critterCalm("hop", luminance(THEMES.find((t) => t.id === id)!.palette.meadow)) as readonly { color: string; emissive: string }[])[0]!;
+    const night = of("emberline"), day = of("downtown");
+    expect(luminance(night.emissive)).toBeLessThan(0.066);
+    expect(luminance(night.color)).toBeLessThan(0.26);
+    expect(luminance(day.emissive)).toBeGreaterThan(luminance(night.emissive) * 1.9);
+    expect(luminance(day.color)).toBeGreaterThan(luminance(night.color));
+  });
+
+  it("calms the city towers on upright screens only, once per theme", () => {
+    expect(towerCalm(false, THEMES[1]!.palette.meadow)).toEqual({ share: 1, mid: 0 });
+    expect(towerCalm(true, THEMES[1]!.palette.meadow).mid).toBeGreaterThan(towerCalm(true, THEMES[4]!.palette.meadow).mid * 2);
+    setLookMode("vivid");
+    const app = mount(1280, 720), towers = () => app.uniforms.filter(([id]) => id === "pool-dressb").map(([, name, value]) => [name, value]);
+    startRun("quick", null, 7, 1);
+    for (let i = 0; i < 3; i++) syncVisuals(1);
+    expect(towers()).toEqual([]);
+    app.turn(390, 844);
+    for (let i = 0; i < 3; i++) syncVisuals(1);
+    const calm = towerCalm(true, THEMES[1]!.palette.meadow);
+    expect(towers()).toEqual([["towerShare", calm.share], ["towerMid", calm.mid]]);
+    app.turn(1280, 720);
+    for (let i = 0; i < 3; i++) syncVisuals(1);
+    expect(towers().slice(2)).toEqual([["towerShare", 1], ["towerMid", 0]]);
+  });
+
+  const tools = ["glslangValidator", "naga"].every((tool) => spawnSync(tool, ["--version"]).status === 0);
+  it.skipIf(!tools)("the dimmable tower and lava shaders compile as GLSL and WGSL", () => {
+    for (const [name, spec] of [["towers", neonBuildingParallaxMaterial(towerCalm(true, "#7ba05b"))], ["lava", lavaMagmaMaterial(FAR_GLOW)]] as const) {
+      const compiled = createCustomShaderMaterial((spec as unknown as { custom: AuraCustomMaterialSpec }).custom, name), dir = mkdtempSync(join(tmpdir(), "cross-hop-"));
+      try {
+        const pair = globalShaderSource(compiled.shaderKey)!, wgsl = compiled.sources.wgsl!, bind = (code: string) => injectPortableBindings(code, pair.portableBindings ?? []);
+        const files = { "a.vert": pair.vertex, "a.frag": pair.fragment, "v.wgsl": bind(wgsl.vertex), "f.wgsl": bind(wgsl.fragment) };
+        for (const [file, code] of Object.entries(files)) {
+          writeFileSync(join(dir, file), code);
+          const r = spawnSync(file.endsWith("wgsl") ? "naga" : "glslangValidator", [join(dir, file)], { encoding: "utf8" });
+          expect(r.status, `${name} ${file}: ${r.stdout}${r.stderr}`).toBe(0);
+        }
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+        compiled.dispose();
+      }
+    }
   });
 
   it("dresses the model once, again for a new theme, and gives the authored look back on a wide screen", () => {

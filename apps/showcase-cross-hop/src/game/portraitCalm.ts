@@ -18,11 +18,11 @@ export const CRITTER_ALBEDO: Readonly<Record<string, number>> = {
   roboFrog: 0.122, toastCat: 0.334, mushroomKid: 0.316, knightToad: 0.213, astroFrog: 0.41, goldenHop: 0.533
 };
 /**
- * Share of the texture left, and the even glow (linear) that carries the rest of the brightness. Chosen through the game's tone
- * curve and contrast grade, which darken low values: on screen the frog then spans about 0.07 to 0.12 at night, 0.11 to 0.17 by
- * day, instead of 0.05 to 0.22.
+ * Share of the texture left, and the even glow (linear) that carries the rest of the brightness. Calibrated on GPU frames, where
+ * the frog is lit more than his texture and glow alone suggest: on the lava theme he stood at 0.125 over ground at 0.035, a
+ * flash step with every hop. Night values keep him within a step of that dark ground, day values near the bright meadow.
  */
-export const CRITTER_CALM = { keep: 0.32, tint: [0.8, 1, 1], glow: [0.1, 0.11, 0.073], dayLift: 0.4 } as const;
+export const CRITTER_CALM = { keep: 0.32, nightKeep: 0.25, tint: [0.8, 1, 1], glow: [0.057, 0.063, 0.042], dayLift: 1.09 } as const;
 
 const toHex = (c: number): string => Math.round(255 * Math.min(1, c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055)).toString(16).padStart(2, "0");
 const hex = (rgb: readonly number[]): string => "#" + rgb.map(toHex).join("");
@@ -31,8 +31,9 @@ const hex = (rgb: readonly number[]): string => "#" + rgb.map(toHex).join("");
 export const dayShare = (meadow: number): number => Math.max(0, Math.min(1, (meadow - 0.12) / 0.18));
 
 export function critterCalm(assetKey: string, meadow: number): readonly AuraModelMaterialOverride[] {
-  const { keep, tint, glow, dayLift } = CRITTER_CALM, k = Math.min(0.6, (keep * CRITTER_ALBEDO.hop!) / (CRITTER_ALBEDO[assetKey] ?? CRITTER_ALBEDO.hop!));
-  const lift = 1 + dayLift * dayShare(meadow);
+  const { keep, nightKeep, tint, glow, dayLift } = CRITTER_CALM, day = dayShare(meadow);
+  const k = Math.min(0.6, ((nightKeep + (keep - nightKeep) * day) * CRITTER_ALBEDO.hop!) / (CRITTER_ALBEDO[assetKey] ?? CRITTER_ALBEDO.hop!));
+  const lift = 1 + dayLift * day;
   return [{ color: hex(tint.map((t) => t * k)), emissive: hex(glow.map((g) => g * lift)), emissiveIntensity: 1 }];
 }
 
@@ -62,9 +63,9 @@ export class CritterCalm {
   }
 }
 
-/** The hop ring: gold and see-through either way, less than half as bright on an upright screen. */
+/** The hop ring: gold and see-through either way, about a fifth as bright on an upright screen. */
 export const hopRingMaterial = (portrait: boolean) => material.emissive({
-  color: portrait ? "#a5934f" : "#ffe47a", emissive: "#ffd24a", emissiveIntensity: portrait ? 0.38 : 1.05,
+  color: portrait ? "#786b37" : "#ffe47a", emissive: "#ffd24a", emissiveIntensity: portrait ? 0.19 : 1.05,
   practical: true, alphaMode: "blend", opacity: 0.64, depthWrite: false
 });
 
@@ -80,6 +81,14 @@ export const ghostMaterial = (portrait: boolean) => material.pbr({
   metalness: 0.05,
   opacity: 0.56
 });
+
+/**
+ * City towers: lit windows on black walls slide past each other with every hop. On an upright screen they keep `share` of their
+ * contrast around the brightness `mid` (linear), which is darker under a night sky.
+ */
+export interface TowerCalm { readonly share: number; readonly mid: number }
+export const TOWER_AUTHORED: TowerCalm = { share: 1, mid: 0 };
+export const towerCalm = (portrait: boolean, meadow: string): TowerCalm => (portrait ? { share: 0.4, mid: 0.1 + 0.16 * dayShare(luminance(meadow)) } : TOWER_AUTHORED);
 
 /** Thrown river water: share of its brightness left. */
 export const SPLASH_SHARE = 0.45;
