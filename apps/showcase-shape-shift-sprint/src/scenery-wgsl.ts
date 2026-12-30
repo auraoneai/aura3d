@@ -45,9 +45,19 @@ const RELIEF_WGSL = /* wgsl */ `
   let rdet = dot(rdx, rr1);
   N = normalize(abs(rdet) * N - sign(rdet) * (dpdx(rH) * rr1 + dpdy(rH) * rr2) + N * 1e-7);`;
 
-/** `FRAGMENT(tone, stripes, shadow, relief, runwayGloss)` with dual-lobe clearcoat highlight + glossy skyway reflection. */
-export function toyFragmentWgsl(tone: boolean, stripes = false, shadow = false, relief = false, runwayGloss = false): string {
-  return wgslStage(shadow ? [WGSL_POW, WGSL_SHOULDER, WGSL_A3D_SHADOW, "#include <a3d_ssr>"] : [WGSL_POW, WGSL_SHOULDER, "#include <a3d_ssr>"], /* wgsl */ `
+/** `GAP_GLSL` of scenery.ts. */
+const WGSL_RUNNER_GAP = /* wgsl */ `
+fn runnerGap(p: vec3<f32>) -> f32 {
+  let eye = aura.u_cameraPosition;
+  if (p.z <= aura.u_runner.z || p.z >= eye.z - 0.1) { return 0.0; }
+  let q = eye + (p - eye) * ((aura.u_runner.z - eye.z) / (p.z - eye.z));
+  let d = length(vec2<f32>(q.x - aura.u_runner.x, q.y - clamp(q.y, -0.30, aura.u_runner.y)));
+  return 1.0 - smoothstep(aura.u_runner.w, aura.u_runner.w * 1.15, d);
+}`;
+
+/** `FRAGMENT(tone, stripes, shadow, relief, runwayGloss, gap)` with dual-lobe clearcoat highlight + glossy skyway reflection. */
+export function toyFragmentWgsl(tone: boolean, stripes = false, shadow = false, relief = false, runwayGloss = false, gap = false): string {
+  return wgslStage(shadow ? [WGSL_POW, WGSL_SHOULDER, WGSL_A3D_SHADOW, "#include <a3d_ssr>"] : [WGSL_POW, WGSL_SHOULDER, "#include <a3d_ssr>"], /* wgsl */ `${gap ? WGSL_RUNNER_GAP : ""}
 fn ramp(d: f32) -> f32 {
   let c = d * 0.5 + 0.5;
   let fw = fwidth(c) * 0.5;
@@ -89,12 +99,12 @@ ${runwayGloss ? `  let R = reflect(-V, N);
   let fc = mix(aura.u_fogColor, aura.u_fogLow, low);
   f = clamp(max(f, low * 0.08), 0.0, 1.0);
   a3dWriteSsrMaterial(N, vWorld, ${runwayGloss ? "0.06" : "mix(0.68, 0.14, clamp(aura.u_clearcoat, 0.0, 1.0))"});
-  return vec4<f32>(mix(c, fc, f), aura.u_alpha);
+${gap ? "  if (runnerGap(vWorld) > 0.5) { discard; }\n" : ""}  return vec4<f32>(mix(c, fc, f), aura.u_alpha);
 }`);
 }
 
 /** Refractive iridescent dichroic architectural glass for morph cutout gate walls (preserves instant hole readability). */
-export const DICHROIC_GATE_FRAGMENT_WGSL = wgslStage([WGSL_POW, WGSL_SHOULDER, WGSL_A3D_SHADOW, "#include <a3d_ssr>"], /* wgsl */ `
+export const DICHROIC_GATE_FRAGMENT_WGSL = wgslStage([WGSL_POW, WGSL_SHOULDER, WGSL_A3D_SHADOW, "#include <a3d_ssr>"], /* wgsl */ `${WGSL_RUNNER_GAP}
 @fragment fn fs_main(@builtin(position) fragCoord: vec4<f32>, @location(0) vNormal: vec3<f32>, @location(1) vWorld: vec3<f32>, @location(2) vUv: vec2<f32>) -> @location(0) vec4<f32> {
   var N = normalize(vNormal);
   let toCam = aura.u_cameraPosition - vWorld;
@@ -130,7 +140,7 @@ export const DICHROIC_GATE_FRAGMENT_WGSL = wgslStage([WGSL_POW, WGSL_SHOULDER, W
   let f = clamp(1.0 - exp(-max(d - aura.u_fogStart, 0.0) * aura.u_fogDensity), 0.0, 1.0);
   let fc = mix(aura.u_fogColor, aura.u_fogLow, clamp((-vWorld.y - 6.0) / 26.0, 0.0, 1.0));
   let wallGone = smoothstep(0.1, 1.7, vWorld.z);
-  if (wallGone > fract(52.9829189 * fract(dot(fragCoord.xy, vec2<f32>(0.06711056, 0.00583715))))) { discard; }
+  if (max(wallGone, runnerGap(vWorld)) > fract(52.9829189 * fract(dot(fragCoord.xy, vec2<f32>(0.06711056, 0.00583715))))) { discard; }
   a3dWriteSsrMaterial(N, vWorld, 0.08);
   return vec4<f32>(mix(c, fc, f), 1.0);
 }`);

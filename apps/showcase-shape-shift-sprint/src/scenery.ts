@@ -89,7 +89,7 @@ void main() {
  * tinted by the active Toybox World's `sunTint`, subtle surface micro-grain, warm Fresnel vinyl rim, and
  * height-aware cloud-sea distance fog.
  */
-const FRAGMENT = (tone: boolean, stripes = false, shadow = false, relief = false, runwayGloss = false): string => /* glsl */ `
+const FRAGMENT = (tone: boolean, stripes = false, shadow = false, relief = false, runwayGloss = false, gap = false): string => /* glsl */ `
 #include <a3d_ssr>
 ${shadow ? "#include <a3d_shadow>" : ""}
 in vec3 vNormal;
@@ -97,7 +97,7 @@ in vec3 vWorld;
 in vec2 vUv;
 ${tone ? "in vec3 vTone;" : ""}
 out vec4 outColor;
-${SHOULDER}
+${SHOULDER}${gap ? GAP_GLSL : ""}
 float ramp(float d) {
   float c = d * 0.5 + 0.5;
   float fw = fwidth(c) * 0.5;
@@ -140,7 +140,7 @@ ${runwayGloss ? `  vec3 R = reflect(-V, N);
   vec3 fc = mix(fogColor, fogLow, low);
   f = clamp(max(f, low * 0.08), 0.0, 1.0);
   a3dWriteSsrMaterial(N, vWorld, ${runwayGloss ? "0.06" : "mix(0.68, 0.14, clamp(clearcoat, 0.0, 1.0))"});
-  outColor = vec4(mix(c, fc, f), alpha);
+${gap ? "  if (runnerGap(vWorld) > 0.5) discard;\n" : ""}  outColor = vec4(mix(c, fc, f), alpha);
 }`;
 
 /**
@@ -175,6 +175,8 @@ export interface ToyToonOptions {
   readonly fogStart?: number;
   /** Glossy clearcoat reflective runway mode with sky Fresnel reflection & crisp mirror specular. */
   readonly runwayGloss?: boolean;
+  /** Leaves the runner in view (`RUNNER_GAP`). */
+  readonly runnerGap?: boolean;
 }
 
 /** The game's lit lacquer/toon surface program (road, walls, rims, tokens, particles and backdrop scenery). */
@@ -182,9 +184,10 @@ export function toyToonSpec(base: Rgb, options: ToyToonOptions = {}): CustomSpec
   const tone = options.tone ?? false;
   return {
     ...(options.receiveShadow ? { receiveShadow: true } : {}),
-    glsl: { vertex: VERTEX(tone), fragment: FRAGMENT(tone, options.stripes !== undefined, options.receiveShadow === true, options.relief !== undefined, options.runwayGloss === true) },
-    wgsl: { vertex: toyVertexWgsl(tone), fragment: toyFragmentWgsl(tone, options.stripes !== undefined, options.receiveShadow === true, options.relief !== undefined, options.runwayGloss === true) },
+    glsl: { vertex: VERTEX(tone), fragment: FRAGMENT(tone, options.stripes !== undefined, options.receiveShadow === true, options.relief !== undefined, options.runwayGloss === true, options.runnerGap === true) },
+    wgsl: { vertex: toyVertexWgsl(tone), fragment: toyFragmentWgsl(tone, options.stripes !== undefined, options.receiveShadow === true, options.relief !== undefined, options.runwayGloss === true, options.runnerGap === true) },
     uniforms: {
+      ...(options.runnerGap ? NO_RUNNER : {}),
       ...(options.relief ? {
         reliefCells: { type: "vec2" as const, value: [...options.relief] },
         reliefHeight: { type: "f32" as const, value: options.reliefHeight ?? 0.03 }
@@ -212,6 +215,31 @@ export function toyToonSpec(base: Rgb, options: ToyToonOptions = {}): CustomSpec
 /** View z over which a passed wall fades out (the runner is at 0, the camera at 9). */
 export const WALL_FADE = { from: 0.1, gone: 1.7 } as const;
 
+/**
+ * A passed wall stands between the camera and the runner for a few frames, and its fade dissolved him into dots. So walls and rims
+ * leave a gap wherever they would cover him or his shadow: `radius` metres (times his size) round the line from his middle down to
+ * `foot`, fully open there and closed from `soft` times that on. The models reach 0.7 m; a wider gap shows more bright road at every
+ * gate, which counts as flashing (WCAG 2.3.1). Both shader languages use these numbers.
+ */
+export const RUNNER_GAP = { radius: 0.78, soft: 1.15, foot: -0.3 } as const;
+/** Openness of the gap, 0 to 1, at a point `p` seen from `eye`; `runner` is x, height of his middle, z and radius. `GAP_GLSL` on the CPU. */
+export function runnerGap(p: readonly number[], eye: readonly number[], runner: readonly number[]): number {
+  if (p[2]! <= runner[2]! || p[2]! >= eye[2]! - 0.1) return 0;
+  const k = (runner[2]! - eye[2]!) / (p[2]! - eye[2]!), x = eye[0]! + (p[0]! - eye[0]!) * k, y = eye[1]! + (p[1]! - eye[1]!) * k;
+  const d = Math.hypot(x - runner[0]!, y - Math.max(RUNNER_GAP.foot, Math.min(runner[1]!, y)));
+  const t = Math.min(1, Math.max(0, (d - runner[3]!) / (runner[3]! * (RUNNER_GAP.soft - 1))));
+  return 1 - t * t * (3 - 2 * t);
+}
+const GAP_GLSL = /* glsl */ `
+float runnerGap(vec3 p) {
+  if (p.z <= runner.z || p.z >= cameraPosition.z - 0.1) return 0.0;
+  vec3 q = cameraPosition + (p - cameraPosition) * ((runner.z - cameraPosition.z) / (p.z - cameraPosition.z));
+  float d = length(vec2(q.x - runner.x, q.y - clamp(q.y, ${RUNNER_GAP.foot.toFixed(2)}, runner.y)));
+  return 1.0 - smoothstep(runner.w, runner.w * ${RUNNER_GAP.soft.toFixed(2)}, d);
+}`;
+/** Nobody there until the world places him. */
+const NO_RUNNER = { runner: { type: "vec4" as const, value: [0, -100, 0, 0.01] } };
+
 const DICHROIC_GATE_FRAGMENT = /* glsl */ `
 #include <a3d_ssr>
 #include <a3d_shadow>
@@ -219,7 +247,7 @@ in vec3 vNormal;
 in vec3 vWorld;
 in vec2 vUv;
 out vec4 outColor;
-${SHOULDER}
+${SHOULDER}${GAP_GLSL}
 void main() {
   vec3 N = normalize(vNormal);
   vec3 toCam = cameraPosition - vWorld;
@@ -254,7 +282,7 @@ void main() {
   vec3 fc = mix(fogColor, fogLow, clamp((-vWorld.y - 6.0) / 26.0, 0.0, 1.0));
   // A passed wall fades out in place, pixel by pixel: dropping or sweeping down the screen it flashed the near road.
   float wallGone = smoothstep(${WALL_FADE.from.toFixed(1)}, ${WALL_FADE.gone.toFixed(1)}, vWorld.z);
-  if (wallGone > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
+  if (max(wallGone, runnerGap(vWorld)) > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
   a3dWriteSsrMaterial(N, vWorld, 0.08);
   outColor = vec4(mix(c, fc, f), 1.0);
 }`;
@@ -266,6 +294,7 @@ export function dichroicGateSpec(base: Rgb, fogStart = 115): CustomSpec {
     glsl: { vertex: VERTEX(false), fragment: DICHROIC_GATE_FRAGMENT },
     wgsl: { vertex: toyVertexWgsl(false), fragment: DICHROIC_GATE_FRAGMENT_WGSL },
     uniforms: {
+      ...NO_RUNNER,
       baseColor: { type: "color3", value: [...base] },
       sunTint: { type: "color3", value: [...WORLD_0.sunTint] },
       fogColor: { type: "color3", value: [...WORLD_0.fog] },

@@ -4,7 +4,7 @@ import { ChaseCamera, shownOf, viewOf } from "../../../apps/showcase-shape-shift
 import { CONFIG, ShapeShiftSim } from "../../../apps/showcase-shape-shift-sprint/src/sim";
 import { buildWorld } from "../../../apps/showcase-shape-shift-sprint/src/world";
 import { WALL_LINEAR } from "../../../apps/showcase-shape-shift-sprint/src/look";
-import { WALL_FADE } from "../../../apps/showcase-shape-shift-sprint/src/scenery";
+import { WALL_FADE, runnerGap } from "../../../apps/showcase-shape-shift-sprint/src/scenery";
 import { BREAKS_NODE } from "../../../apps/showcase-shape-shift-sprint/src/breaks";
 import { ROAD_DIMS, WALL_DIMS, WALL_HOLE_RADIUS } from "../../../apps/showcase-shape-shift-sprint/src/meshes";
 import { RoadDebris } from "../../../examples/shared/road-fx";
@@ -44,7 +44,9 @@ export function sprintFilm(options: { readonly size?: readonly [number, number];
   const world = buildWorld({ sim, aspect } as never);
   // The wall's shader mixes its colour with frost and sheen: a colour of 0.85 shows as 0.91 of the brightness.
   const dimmed = (): number => { const base = film.nodes.get("walls")?.uniforms["baseColor"] as readonly number[] | undefined; return base ? 1 - 0.6 * (1 - base[0]! / WALL_LINEAR[0]) : 1; };
-  const film: GameFilm = new GameFilm(world.scene.toJSON() as never, { paints: (options.paints ?? PAINTS).map(([id, paint]) => [id, (at) => { const c = paint(at), k = (options.bright ?? 1) * (id === "walls" ? dimmed() : 1); return c && [c[0] * k, c[1] * k, c[2] * k, c[3]]; }] as const), background: () => [0.46, 0.58, 0.72], without: options.without, size: [width, height], blockShadow: ["wall-breaks", -0.45, -0.68, 0.22] });
+  // Walls and rims leave the runner in view, as their shaders do (`RUNNER_GAP`).
+  const open = (id: string, at: Parameters<Paint>[0]): number => { const runner = film.nodes.get(id)?.uniforms["runner"] as readonly number[] | undefined, g = runner ? runnerGap([at.x, at.y, at.z], (film as unknown as { pose: { position: number[] } }).pose.position, runner) : 0; return id === "rims" ? (g > 0.5 ? 1 : 0) : g; };
+  const film: GameFilm = new GameFilm(world.scene.toJSON() as never, { paints: (options.paints ?? PAINTS).map(([id, paint]) => [id, (at) => { const p = paint(at), c = p && (id === "walls" || id === "rims") ? [p[0], p[1], p[2], Math.min(p[3], 1 - open(id, at))] as const : p, k = (options.bright ?? 1) * (id === "walls" ? dimmed() : 1); return c && [c[0] * k, c[1] * k, c[2] * k, c[3]]; }] as const), background: () => [0.46, 0.58, 0.72], without: options.without, size: [width, height], blockShadow: ["wall-breaks", -0.45, -0.68, 0.22] });
   const runtime = world.bind(film.app);
   runtime.update(sim, aspect);
   runtime.warm(false);

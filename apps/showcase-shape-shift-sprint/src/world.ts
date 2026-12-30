@@ -45,6 +45,7 @@ import {
   PILLAR_SPACING,
   PILLAR_STEP,
   PORTRAIT_CALM,
+  RUNNER_GAP,
   SCENERY,
   SKIRT_DIMS,
   bubbleShieldSpec,
@@ -187,6 +188,7 @@ const TOKEN_VARIANT_INDEX: Record<Token["type"], number> = { morph: 0, wildcard:
 export function allProgramSpecs(): readonly { readonly name: string; readonly spec: CustomSpec }[] {
   return [
     ...sceneryProgramSpecs(),
+    { name: "rims", spec: toyToonSpec([1, 1, 1], { tone: true, rim: 0.34, clearcoat: 0.92, fogStart: GAME_FOG_START, runnerGap: true }) },
     { name: "bubble-shield", spec: bubbleShieldSpec(hexToLinear(LOOK.tokenColors.shield), 0.52) },
     { name: "hydro-glow", spec: hydroGlowSpec(hexToLinear("#38e8ff"), hexToLinear(LOOK.shapes[1]!), 0.62) },
     { name: "morph-plasma", spec: morphPlasmaSpec(MORPH_PLASMA_ATLAS) },
@@ -599,7 +601,7 @@ export function buildWorld(options: WorldOptions): World {
 
   const rimMeshes = [rimMesh(0), rimMesh(1), rimMesh(2)] as const;
   const rims = new Batch(rimMeshes[0], POOL.rows * 3, [1, 1, 1], SCROLL_BOUNDS);
-  addBatch("rims", rims, toyToonSpec([1, 1, 1], { tone: true, rim: 0.34, clearcoat: 0.92, fogStart: GAME_FOG_START }), false, false);
+  addBatch("rims", rims, toyToonSpec([1, 1, 1], { tone: true, rim: 0.34, clearcoat: 0.92, fogStart: GAME_FOG_START, runnerGap: true }), false, false);
 
   const tokenMeshes = [tokenMesh(0), tokenMesh(1), tokenMesh(2), tokenMesh(3)] as const;
   const tokens = new Batch(tokenMeshes[0], POOL.tokens, [1, 1, 1], SCROLL_BOUNDS);
@@ -1211,6 +1213,9 @@ export function buildWorld(options: WorldOptions): World {
         const playerCenterY = runY + (dive.centerY - runY) * diveW;
         const bodySx = p.scale * sxzFactor + (dive.scale - p.scale * sxzFactor) * diveW;
         const bodySy = p.scale * syFactor + (dive.scale - p.scale * syFactor) * diveW;
+        const gap = [p.x, playerCenterY, p.z, RUNNER_GAP.radius * Math.max(p.scale, bodySx, bodySy)];
+        node("walls").setUniform?.("runner", gap);
+        node("rims").setUniform?.("runner", gap);
 
         for (let i = 0; i < 3; i++) {
           const h = node(`player-${i}`);
