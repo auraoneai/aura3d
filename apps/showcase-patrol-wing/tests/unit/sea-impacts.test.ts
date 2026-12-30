@@ -4,8 +4,9 @@ import { FLIGHT_DT } from "../../src/gameplay/flight";
 import { PAD_CENTER, RING_GATES, worldHeight } from "../../src/gameplay/course-data";
 import { patrolPoseFor, pointInRigFrame } from "../../src/scene";
 import { FOAM_NEAR, WhiteWater, whiteWaterSpec } from "../../src/whiteWater";
+import { dropView } from "./dropView";
 import { seaFilm } from "./seaFilm";
-import { HULL_SPLASH, IMPACT_BUDGETS, IMPACT_NODES, LENS_HIDE, SeaImpacts, WRECK_SECONDS } from "../../src/seaImpacts";
+import { DROP_HIDE, HULL_SPLASH, IMPACT_BUDGETS, IMPACT_NODES, LENS_HIDE, SeaImpacts, WRECK_SECONDS } from "../../src/seaImpacts";
 
 const SEA = (): number => -20, LAND = (): number => 5;
 function fakeNodes() {
@@ -92,6 +93,16 @@ describe("patrol wing sea impacts", () => {
     expect(Math.hypot(m[12]! - 0.5, m[13]! - 20, m[14]!)).toBeLessThan(LENS_HIDE);
     expect(width).toBeLessThan(0.01);
   });
+
+  it("throws drops that read as water: a few pixels, no higher than the spray, and gone before the camera reaches them", async () => {
+    const drops = await dropView();
+    expect(drops.pixels).toBeLessThan(12);
+    expect(drops.nearest).toBeGreaterThan(DROP_HIDE);
+    expect(drops.highest).toBeLessThan(HULL_SPLASH * 1.3);
+    expect(drops.airborne).toBeLessThan(4.5);
+    // They are still there.
+    expect(drops.most).toBeGreaterThan(20);
+  }, 60_000);
 
   it("orders only its blended nodes after the sea: an opaque one with a renderOrder stops the renderer from mounting", () => {
     for (const tier of ["full", "small", "minimal"] as const) {

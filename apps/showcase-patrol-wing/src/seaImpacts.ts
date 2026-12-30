@@ -60,6 +60,10 @@ const ROUND_DRAG = 0.9;
 const THROW_AHEAD = 25;
 /** Inside LENS_CLEAR metres of the camera a piece shrinks, and inside LENS_HIDE it is gone. */
 export const LENS_CLEAR = 14, LENS_HIDE = 5;
+/** The same for a drop of water, much earlier: close by, a drop is a smooth grey plate and not water. */
+export const DROP_CLEAR = 40, DROP_HIDE = 18;
+/** A taller splash throws its drops higher, but above this splash height (m) not bigger. */
+const DROP_GROWS_TO = 6;
 /** Height (m) of the splash of a hull and of a panel. */
 export const HULL_SPLASH = 24, PANEL_SPLASH = 6;
 /** Over land the dust stays at the height it had: those wrecks come down right in front of the camera. */
@@ -116,7 +120,7 @@ export class SeaImpacts {
     const b = this.budget = IMPACT_BUDGETS[tier];
     this.splash = createSplashRuntime({
       id: IMPACT_NODES.splash, tier, budget: { sheets: 0, drops: b.drops, rings: 0, foam: b.foam },
-      style: { ...WATER_STYLE, foam: [0.7, 0.75, 0.78], drop: [0.66, 0.74, 0.78] }, heightAt: () => SEA_TOP
+      style: { ...WATER_STYLE, foam: [0.7, 0.75, 0.78], drop: [0.66, 0.74, 0.78], gravity: SPRAY_GRAVITY }, heightAt: () => SEA_TOP
     });
     this.spray = new PuffPool(b.spray, SPRAY_GRAVITY, 0.1);
     this.smoke = new PuffPool(b.smoke, -0.8, 1.2);
@@ -205,7 +209,7 @@ export class SeaImpacts {
     const drops = Math.round(Math.min(this.budget.drops * 0.3, height * 2.2));
     for (let k = 0; k < drops; k++) {
       const a = random() * Math.PI * 2, out = height * (0.2 + 0.3 * random());
-      field.addDrop(x, SEA_TOP + 0.1, z, Math.cos(a) * out, up * (0.6 + 0.5 * random()), Math.sin(a) * out, height * (0.02 + 0.02 * random()), 0, SEA_TOP);
+      field.addDrop(x, SEA_TOP + 0.1, z, Math.cos(a) * out, up * (0.6 + 0.5 * random()), Math.sin(a) * out, Math.min(height, DROP_GROWS_TO) * (0.02 + 0.02 * random()), 0, SEA_TOP);
     }
     this.white.add(x, z, height * WHITE_REACH);
     const patches = Math.max(1, Math.round(this.budget.foam * Math.min(0.26, height * 0.02)));
@@ -298,6 +302,22 @@ export class SeaImpacts {
     this.dirty = true;
   }
 
+  /** Shrinks the drops near the camera. The splash has just written this frame's matrices, so this starts from full size every time. */
+  private clearDrops(nodes: NodeLookup): void {
+    const { eye, splash: { field } } = this, beads = nodes.get(`${IMPACT_NODES.splash}-beads`);
+    if (!eye || !beads || field.liveDrops === 0) return;
+    const m = field.dropMatrices;
+    let near = false;
+    for (let o = 0; o < m.length; o += 16) {
+      const away = Math.hypot(m[o + 12]! - eye[0], m[o + 13]! - eye[1], m[o + 14]! - eye[2]);
+      if (away >= DROP_CLEAR) continue;
+      near = true;
+      const keep = Math.max(1e-4, (away - DROP_HIDE) / (DROP_CLEAR - DROP_HIDE));
+      for (let k = 0; k < 11; k++) m[o + k] = m[o + k]! * keep;
+    }
+    if (near) beads.setInstanceMatrices(m, this.budget.drops);
+  }
+
   /** Draws one display frame. While `warming` the empty nodes stay drawn, so their shaders compile behind the loading veil. */
   frame(nodes: NodeLookup, dt: number, warming = false, eye?: Point): void {
     if (this.disposed) return;
@@ -311,7 +331,10 @@ export class SeaImpacts {
       this.shown = { wreck: true, spray: true, smoke: true, white: true };
       AFTER_SEA.forEach((id, k) => { const node = nodes.get(id); if (node) node.renderOrder = 5 + k; });
     }
-    if (!warming || this.splash.field.active) this.splash.frame(nodes as Parameters<SplashRuntime["frame"]>[0], dt);
+    if (!warming || this.splash.field.active) {
+      this.splash.frame(nodes as Parameters<SplashRuntime["frame"]>[0], dt);
+      this.clearDrops(nodes);
+    }
     this.puffs(nodes, "spray", this.spray, dt, warming);
     this.puffs(nodes, "smoke", this.smoke, dt, warming);
     const white = nodes.get(IMPACT_NODES.white);
