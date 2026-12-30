@@ -63,6 +63,15 @@ export const gateStands = (s: number, portrait: boolean, rolls: readonly { reado
  */
 export const PORTRAIT_OGRE_CUTOFF = 2.8;
 
+/**
+ * Wide frame: size of an ogre `ahead` metres in front of the runner and `aside` metres to his side. One that passes in another lane
+ * filled the middle of the picture for a few frames, and with a barrier and a gate post right behind it the same spot went dark
+ * three times in a second. It sinks into the road as it draws level. Up to 1.5 m aside it is always full size: it can touch him
+ * up to 1.2 m (sim.ts).
+ */
+export const ogreGrowth = (ahead: number, aside: number): number =>
+  1 - 0.98 * (1 - smooth01(-1.5, 1.5, ahead)) * smooth01(1.5, 2.1, Math.abs(aside));
+
 /** Size of the big stone lantern `ahead` metres in front of the runner: it sinks into the flank before it fills the view's edge. */
 export const stoneLanternGrowth = (ahead: number): number => smooth01(3, 18, ahead);
 

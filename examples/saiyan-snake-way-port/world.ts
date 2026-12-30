@@ -62,7 +62,7 @@ import { createCinePostDriver, type CinePostState } from "./art/cinePost";
 import { createShotDirector, type Shot } from "./art/shots";
 import { RoadRubble } from "./art/roadRubble";
 import { pageGroundFxTier } from "../shared/ground-fx";
-import { PORTRAIT_ASPECT, PORTRAIT_OGRE_CUTOFF, createThinning, finGrowth, flagGrowth, flowAmount, gateShadeAmount, gateStands, keepAmount, lanternGrowth, pickupGrowth, rushAmount, spiritGrowth, stoneLanternGrowth } from "./art/flashSafety";
+import { PORTRAIT_ASPECT, PORTRAIT_OGRE_CUTOFF, createThinning, finGrowth, flagGrowth, flowAmount, gateShadeAmount, gateStands, keepAmount, lanternGrowth, ogreGrowth, pickupGrowth, rushAmount, spiritGrowth, stoneLanternGrowth } from "./art/flashSafety";
 import { BEND_PROBE, auraPulse, createRunnerAnimator, runnerLean, type MixerActorLike, type RunnerAnimator } from "./art/motion";
 import { labCameraOptions, readLabFlags } from "../shared/lab-flags";
 
@@ -1544,7 +1544,8 @@ export function buildWorld(options: WorldOptions = {}): World {
           const base = groundW !== undefined ? addUp(groundedBase(f, lateral, groundW), f.U, ENTITY_MODELS[ent.type]!.baseY) : onRoad(f, lateral, h);
           const EB = frameBasis(f);
           const pulse = ent.type === "orb" ? (1 + 0.08 * Math.sin(time * 6 + ent.spin)) * pickupGrowth(s - S.s, lateral - S.laneX)
-            : ent.type === "soul" ? spiritGrowth(s - S.s, lateral - S.laneX) : 1;
+            : ent.type === "soul" ? spiritGrowth(s - S.s, lateral - S.laneX)
+              : ent.type === "oni" && !portrait && !ent.punt ? ogreGrowth(s - S.s, lateral - S.laneX) : 1;
           const tumble = ent.punt ? eulerMatrix([ent.punt.t * 9, ent.punt.t * 5, 0]) : null;
           const style = ent.type === "power" ? POWER_STYLE[ent.kind ?? "surge"] : undefined;
           const instanced = script && INSTANCED_TYPES.has(ent.type);

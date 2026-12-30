@@ -17,13 +17,18 @@ const GLOWS: Readonly<Record<string, readonly [number, number, number]>> = { "in
 interface Camera { position: number[]; target: number[]; up: number[]; fov: number }
 export interface PasserFilm { readonly area: number; readonly seconds: number; readonly at: readonly string[] }
 
-export function passerFilm(from: number, to: number, only: RegExp = /./): PasserFilm {
-  const at = new Map<string, number[]>(), shown = new Map<string, boolean>(), size = new Map<string, number>(), many = new Map<string, { data: Float32Array; count: number }>(), handles = new Map<string, unknown>();
+/** Centre, half width and height (m) of a gate's posts, and their brightness. */
+const POST = [6.4, 0.9, 14, 0.05] as const;
+
+/** `gates`: also draw the posts of the torii gates, the ogre's club beside his body and the pale panel of a barrier. */
+export function passerFilm(from: number, to: number, only: RegExp = /./, gates = false): PasserFilm {
+  const at = new Map<string, number[]>(), turned = new Map<string, number[]>(), shown = new Map<string, boolean>(), size = new Map<string, number>(), many = new Map<string, { data: Float32Array; count: number }>(), handles = new Map<string, unknown>();
   let camera: Camera = { position: [0, 0, 0], target: [0, 0, -1], up: [0, 1, 0], fov: 62 };
   const handle = (id: string): unknown => {
     let h = handles.get(id);
     if (h) return h;
     h = new Proxy({}, { get: (_t, key) => key === "setPosition" ? (x: number, y: number, z: number) => { at.set(id, [x, y, z]); return h; }
+      : key === "setRotation" ? (x: number, y: number, z: number) => { turned.set(id, [x, y, z]); return h; }
       : key === "setVisible" ? (on: boolean) => { shown.set(id, on); return h; }
         : key === "setScale" ? (s: number | number[]) => { size.set(id, typeof s === "number" ? s : s[0]!); return h; }
           : key === "setInstanceMatrices" ? (data: Float32Array, count: number) => { many.set(id, { data, count }); return h; }
@@ -53,7 +58,16 @@ export function passerFilm(from: number, to: number, only: RegExp = /./): Passer
     }
     for (const [id, p] of at) {
       const shape = /^ent-(\w+)-\d+-0$/.exec(id), s = size.get(id) ?? 1;
-      if (shape && only.test(id) && shown.get(id) !== false && SHAPES[shape[1]!]) put(p, SHAPES[shape[1]!]![0] * s, (SHAPES[shape[1]!]![1] * s) / 2, SHAPES[shape[1]!]![2], false);
+      if (shape && only.test(id) && shown.get(id) !== false && SHAPES[shape[1]!]) put(p, SHAPES[shape[1]!]![0] * s * (gates && shape[1] === "oni" ? 0.6 : 1), (SHAPES[shape[1]!]![1] * s) / 2, SHAPES[shape[1]!]![2], false);
+      if (gates && shape && shown.get(id) !== false && (shape[1] === "oni" || shape[1] === "barrier")) {
+        const club = shape[1] === "oni", dx = club ? -1.55 * s : 0;
+        put(p.map((v, k) => v + r[k]! * dx + u[k]! * (club ? 0.6 * s : 0) - z[k]! * 0.05), club ? 0.32 * s : 1.05, club ? 1.5 * s : 0.5, club ? 0.05 : 0.2, false);
+      }
+    }
+    if (gates) for (const [id, p] of at) if (/^torii-\d+$/.test(id) && shown.get(id) !== false) {
+      const [rx, ry, rz] = (turned.get(id) ?? [0, 0, 0]) as [number, number, number], cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry), cz = Math.cos(rz), sz = Math.sin(rz);
+      const right = [cz * cy, sz * cy, -sy], above = [cz * sy * sx - sz * cx, sz * sy * sx + cz * cx, cy * sx];
+      for (const side of [-1, 1]) put(p.map((v, k) => v + right[k]! * side * POST[0] + above[k]! * (POST[2] / 2)), POST[1], POST[2] / 2, POST[3], false);
     }
     for (const s of shapes.sort((a, b) => b.depth - a.depth)) for (let y = Math.max(0, Math.round(s.y - s.h)); y < Math.min(H, s.y + s.h); y++) for (let x = Math.max(0, Math.round(s.x - s.w)); x < Math.min(W, s.x + s.w); x++) {
       if (!s.round || ((x + 0.5 - s.x) / s.w) ** 2 + ((y + 0.5 - s.y) / s.h) ** 2 <= 1) light[y * W + x] = s.light;
