@@ -37,6 +37,7 @@ import {
 } from "./art/wave3Meadow";
 import { SEA_LEVEL, STREAM_POINTS, blobOcclusion, buildTerrain, lehmer, pathZ, streamInfo, streamRibbon, terrainHeight } from "./terrain";
 import { PRINTS_ID, addStreamStones, createWaterTrail } from "./waterTrail";
+import { MeadowKick } from "./meadowKick";
 import { createValleyV64Enhancements } from "./valleyV64";
 import { labCameraOptions, readLabFlags } from "../shared/lab-flags";
 
@@ -692,6 +693,9 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
     lit(PRINTS_ID);
     for (const trailNode of trail.nodes) builder.add(trailNode);
   }
+  /* ---- petals and grass thrown up by her steps ---- */
+  const kick = trail ? new MeadowKick(trail.water.tier) : null;
+  if (kick) builder.add(kick.node());
 
   /* ---- merged scenery ---- */
   builder.add(geometry.custom(dynamic(sc.props), { name: "scenery", material: material.custom(propSpec(false, phase4)) }).runtime({ id: lit("props") }));
@@ -1038,6 +1042,7 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
           }
           interactiveGrass?.reset();
           trail?.reset();
+          kick?.reset();
           sequencer.skip(); seqComplete = false;
           vfxFound = 0; vfxComplete = false; vfxHop = "idle"; vfxTime = -1;
           feelFound = 0; feelComplete = false; bellRingAt = -1; wasBellComplete = false;
@@ -1096,7 +1101,7 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
             // a foot plants: a few grass specks at the heel (same footfall cell as the footstep sound)
             const cell = footstepCell(state.stride);
             if (vfx && heroAnim && !original && state.moved && state.hop.phase === "idle" && cell !== footCell && footCell >= 0) vfx.footfall([x, y + 0.05, z], streamInfo(x, z).dist < 1.6 || y < SEA_LEVEL + 0.15);
-            if (trail && state.moved && state.hop.phase === "idle" && cell !== footCell && footCell >= 0) trail.step(x, z, targetYaw);
+            if (trail && state.moved && state.hop.phase === "idle" && cell !== footCell && footCell >= 0) { trail.step(x, z, targetYaw); kick?.kick(x, z, targetYaw); }
             footCell = cell;
             if (!original) node("traveller-fill").setPosition(x, y + hop + TRAVELLER_FILL.up, z + TRAVELLER_FILL.toward);
           }
@@ -1162,11 +1167,12 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
           }
           const impact = !original ? impactRig.step(Math.max(0, Math.min(0.25, dt))) : null;
           if (trail) {
-            if (state.hop.phase === "landing" && trailHop !== "landing") trail.land(x, z);
+            if (state.hop.phase === "landing" && trailHop !== "landing") { trail.land(x, z); kick?.kick(x, z, targetYaw, 2); }
             trailHop = state.hop.phase;
             node(PRINTS_ID).setUniform?.("playerPos", [x, y, z]);
             node(PRINTS_ID).setUniform?.("heroShadowAmt", heroShadow);
             trail.frame(app.nodes, x, z, Math.max(0, Math.min(0.1, dt)));
+            kick?.frame(app.nodes, Math.max(0, Math.min(0.1, dt)));
           }
           if (vfx) {
             if (state.found.length > vfxFound) { const l = LETTERS[state.found[state.found.length - 1]!]; if (l) vfx.letterFound([l.x, terrainHeight(l.x, l.z) + 1.3, l.z]); }
