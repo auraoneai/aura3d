@@ -11,6 +11,20 @@
     <uri>https://auraone.ai</uri>
   </author>
   <entry>
+    <title>Aura Hoops 3D | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/aura-hoops-3d/</id>
+    <link href="https://auraone.ai/aura3d/games/aura-hoops-3d/" rel="alternate" type="text/html" />
+    <updated>2026-12-30T00:00:00Z</updated>
+    <summary>Call for the ball, cross over a defender and release your shot on a street court. A sports game built with Aura3D: play free and read how it works.</summary>
+  </entry>
+  <entry>
+    <title>Shape Shift Sprint | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/shape-shift-sprint/</id>
+    <link href="https://auraone.ai/aura3d/games/shape-shift-sprint/" rel="alternate" type="text/html" />
+    <updated>2026-12-30T00:00:00Z</updated>
+    <summary>Thread a sphere, cube or cone through its matching cutout. A morph pickup changes the next decision. A free browser game built with Aura3D.</summary>
+  </entry>
+  <entry>
     <title>Craterline GP | Making the Aura3D game</title>
     <id>https://auraone.ai/aura3d/games/craterline-gp/</id>
     <link href="https://auraone.ai/aura3d/games/craterline-gp/" rel="alternate" type="text/html" />
@@ -51,13 +65,6 @@
     <link href="https://auraone.ai/aura3d/games/roadster-rush/" rel="alternate" type="text/html" />
     <updated>2026-12-30T00:00:00Z</updated>
     <summary>Thread sunset traffic, hit a ramp and take the race above the freeway. A racing and driving game built with Aura3D: play free and read how it works.</summary>
-  </entry>
-  <entry>
-    <title>Shape Shift Sprint | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/shape-shift-sprint/</id>
-    <link href="https://auraone.ai/aura3d/games/shape-shift-sprint/" rel="alternate" type="text/html" />
-    <updated>2026-12-30T00:00:00Z</updated>
-    <summary>Thread a sphere, cube or cone through its matching cutout. A morph pickup changes the next decision. A free browser game built with Aura3D.</summary>
   </entry>
   <entry>
     <title>Vault Breakers | Making the Aura3D game</title>
@@ -121,13 +128,6 @@
     <link href="https://auraone.ai/aura3d/games/lamplight-line/" rel="alternate" type="text/html" />
     <updated>2026-12-29T00:00:00Z</updated>
     <summary>Drive a tram through a changing day, picking up passengers and bringing them home. A free racing and driving browser game built with Aura3D.</summary>
-  </entry>
-  <entry>
-    <title>Aura Hoops 3D | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/aura-hoops-3d/</id>
-    <link href="https://auraone.ai/aura3d/games/aura-hoops-3d/" rel="alternate" type="text/html" />
-    <updated>2026-12-29T00:00:00Z</updated>
-    <summary>Call for the ball, cross over a defender and release your shot on a street court. A sports game built with Aura3D: play free and read how it works.</summary>
   </entry>
   <entry>
     <title>Pip's Big Leap | Making the Aura3D game</title>
