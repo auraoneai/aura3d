@@ -13,6 +13,9 @@ Public claims and release wording are governed by `docs/project/product-studio-c
 - **Less flashing in the games:** passing scenery, lane marks, gates, hit effects and full-screen colour flashes are calmer, and fast camera
   moves smear or soften what rushes past. This is always on. `tools/real-gpu/flash-check.mjs` records a game with its full-screen HTML
   layers and runs `aura3d film qa` on it. A pass is evidence, not a safety certification.
+- **Games, loading and memory:** Saltwind Highway and Lamplight Line no longer start more and more timers while the page is open; Saltwind Highway's
+  page used to grow from 2 to 14 GB in three minutes. Craterline GP no longer stops at its loading screen on an iPhone. Aura Links changes holes
+  without a two-second freeze on WebGL2.
 - **New effects in 23 games:** for example wheel ruts, puddles and tyre spray, turf scars, chalk marks, paint blobs, stream foam, wreckage and
   blocks that break. They are height fields and thrown pieces, not physics simulations.
 

@@ -73,16 +73,19 @@ Most features that earlier versions listed here as missing now draw on WebGL2 an
 - **Many showcase games do not run well on phones.** Measured on the live site on 2026-12-29, mostly one run per page, on a real iPhone 18 Pro
   (iOS 27.2, WKWebView, with ten pages also opened in Safari) and a real Galaxy A54 5G (Android 16, Chrome 134). On the iPhone, 9 of 37 games
   passed the 2 GB page limit and the page was ended. On the Galaxy, 11 of 37 crashed or showed no 3D scene, and most of the others ran at 1 to
-  9 fps. Aura Slam and Aura FC draw wrongly on the iPhone with WebGPU and correctly with WebGL2. No real iPad was available.
-- **Flash checks cover the first part of a hands-free run.** Each run records three 15 s clips. At 16:9 all 37 games pass on WebGPU and 36 on
-  WebGL2. Aura Links on WebGL2 ran below the 25 fps the check needs in every run, so it has no result there; those clips showed no violation.
+  9 fps. Aura Slam and Aura FC draw wrongly on the iPhone with WebGPU and correctly with WebGL2. No real iPad was available. On 2026-12-30
+  Lamplight Line and Serpentine Sky Run still ended that way on the iPhone, and Saltwind Highway in one of two loads. Beat Hopper's picture is
+  almost white there on WebGPU, in the build from before this work too, and correct on WebGL2.
+- **Flash checks cover the first part of a hands-free run.** Each run records three 15 s clips. At 16:9 all 37 games pass on WebGPU and WebGL2.
+  Runs differ: on 2026-12-30 six games that had passed before were flagged for a few frames in a repeat run, and were calmed further.
 - **Pip's Big Leap looks soft while he moves.** The flash protection blurs and pales the scenery around him, also at 16:9. Offline estimates found
   no clearer setting that stays safely under the flash limit.
-- **At phone size (390x844, WebGPU) 16 of 37 games still flash briefly.** Flagged for up to 1.5 s in a 15 s clip, some for a single frame: Apex
-  Overdrive, Aura Hoops, Bank Shot, Beat Hopper, The Bellkeeper's Walk, Craterline GP, Cross Hop, Cumulus Dash, Ion Circuit, Pip's Big Leap,
-  Ramayan, Saltwind Highway, Serpentine Sky Run, Shape Shift Sprint, Splat Turf and Vault Breakers. In Aura Hoops it is the slow-motion replay
-  camera. In Cross Hop it is the hopping frog: a calmer version passed the check, but he looked see-through on real phones. WebGL2 was not
-  checked at this size. Results per game are in `evidence/gpu-verify/game-visuals/summary.json`. A pass is evidence, not a safety certification.
+- **At phone size (390x844, WebGPU) 6 of 37 games still flash briefly in some runs.** Seconds flagged in a 15 s clip, worst run: Cross Hop 1.5,
+  Pip's Big Leap 0.4, Apex Overdrive 0.4, Splat Turf 0.3, Ramayan 0.2 and The Bellkeeper's Walk 0.1. In Cross Hop it is the hopping
+  frog: a calmer version passed the check, but he looked see-through on real phones. WebGL2 was not checked at this size. Results per game are in
+  `evidence/gpu-verify/game-visuals/summary.json`. A pass is evidence, not a safety certification.
+- **Apex Overdrive can show traffic as loose wheels and shadows for the first seconds.** The car bodies load after the wheels. The build from before
+  2026-12-28 does it too. Hiding the wheels until then was tried and undone: the cars could still be hit while nothing showed where they were.
 - **The flash protection makes some games harder to read on phones while they move.** On a real iPhone 18 Pro, Pip's Big Leap turned pale and
   smeared, Splat Turf's paint trail was pale, and Gridlock Courier was hazy. Iron Crown ran slower there than before (49, 57, 50 fps against 30,
   51, 34 in three pairs); the cause is not known. A last run on
