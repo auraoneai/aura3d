@@ -863,11 +863,11 @@ export function buildMeadowStylisedSkyNode(worldId: WorldId): AuraNodeBuilder<Au
     coverage: 0.42
   });
   const look = dome.toJSON().material;
-  if (look.kind !== "custom") return dome;
+  if (look?.kind !== "custom" || !look.custom) return dome;
   const uniforms = { ...look.custom.uniforms };
   for (const name of MEADOW_SKY_LIGHT) {
     const light = uniforms[name];
-    if (light?.type !== "vec4") continue;
+    if (typeof light !== "object" || light.type !== "vec4") continue;
     const [r, g, b, w] = light.value as readonly [number, number, number, number];
     uniforms[name] = { type: "vec4", value: [r * MEADOW_SKY_SHARE, g * MEADOW_SKY_SHARE, b * MEADOW_SKY_SHARE, w] };
   }
