@@ -116,6 +116,7 @@ import { createSplashRuntime, detectSplashTier, type SplashRuntime } from "../..
 import { IMPACT_FOV_KICK_DEG, cupCamPose, flyoverAllowed, flyoverShots, holeOverview, tracerCamPose, wantsCupCam, wantsTracerCam } from "./game/broadcast";
 import { warmGreen } from "./game/greenWarm";
 import { applyBroadcastLens } from "./game/broadcastLens";
+import { createOrbitGrade } from "./game/orbitGrade";
 import { linksQaCrops } from "./game/qaCrops";
 import { discOnTerrain, flatPad, ribbonAlongPath, terrainToMeshSpec, type SurfaceUvMode } from "./game/terrainMesh";
 import { MASK_COLOR_LIFT, TURF_SURFACES, type LinksSurfaceSlot } from "./game/turf";
@@ -1666,10 +1667,18 @@ function skipFlyover(): void {
   camApply();
 }
 
+const orbitGrade = createOrbitGrade();
+
 function updateCamera(dt: number): void {
   const t = state.terrain;
   const r = state.round;
   cam.t += dt;
+  // before the flyover returns, so that the next hole's flyover has the course grade back
+  if (lookMode !== "original") {
+    orbitGrade(auraApp?.post, COURSE_LOOKS[state.courseId].grade.contrast, {
+      course: state.courseId, mode: t && r ? cam.mode : "menu", aspect: (window.innerWidth || 16) / (window.innerHeight || 9), reducedMotion: state.reducedMotion
+    });
+  }
   // the flyover sequence owns the camera until it ends or is skipped
   if (flyover) return;
   if (qaPondView) {
