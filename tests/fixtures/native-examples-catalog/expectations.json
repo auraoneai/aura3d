@@ -2703,7 +2703,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-cross-hop/src/game/core.ts",
-          "sha256": "37be192bdddaa13352a39f9d7c4d3169115039b5c94cb857f0263f96dff16518"
+          "sha256": "85f719118ae155ac22c90fa23b6bc47392cdd597027ecbae6aade1286123ce7b"
         },
         {
           "path": "apps/showcase-cross-hop/src/game/world.ts",
