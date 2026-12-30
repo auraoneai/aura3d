@@ -841,18 +841,37 @@ function hashDet(n: number): number {
 }
 
 /**
+ * Share of its light the painted dome keeps (flash safety, WCAG 2.3.1). In turns and jumps the pale sky and the dark trees swap
+ * places several times a second all over the view; a calmer sky makes each of those steps smaller. The light on the scene comes
+ * from the HDRI and the sun, so nothing else gets darker.
+ */
+export const MEADOW_SKY_SHARE = 0.65;
+/** The dome's uniforms that carry light in rgb; their fourth value is something else. */
+export const MEADOW_SKY_LIGHT = ["skyZenith", "skyHorizon", "skySunColor", "skyLightColor", "skyAmbSky", "skyAmbGround", "skyWispB"] as const;
+
+/**
  * Additive zero-asset painted cumulus sky dome (`sky.stylised({ hour: 15.5, weather: "fair", coverage: 0.42 })`).
  * Emits a `kind: "primitive"` dome (never `kind: "sky"`), keeping world swaps & PBL-E4 100% safe.
  */
 export function buildMeadowStylisedSkyNode(worldId: WorldId): AuraNodeBuilder<AuraSceneNode> | null {
   if (!MEADOW_WORLDS.has(worldId)) return null;
   const hour = worldId === "w2" ? 16.4 : 15.5;
-  return sky.stylised({
+  const dome = sky.stylised({
     name: "pbl-stylised-sky",
     hour,
     weather: "fair",
     coverage: 0.42
   });
+  const look = dome.toJSON().material;
+  if (look.kind !== "custom") return dome;
+  const uniforms = { ...look.custom.uniforms };
+  for (const name of MEADOW_SKY_LIGHT) {
+    const light = uniforms[name];
+    if (light?.type !== "vec4") continue;
+    const [r, g, b, w] = light.value as readonly [number, number, number, number];
+    uniforms[name] = { type: "vec4", value: [r * MEADOW_SKY_SHARE, g * MEADOW_SKY_SHARE, b * MEADOW_SKY_SHARE, w] };
+  }
+  return dome.material({ ...look, custom: { ...look.custom, uniforms } });
 }
 
 export interface PblInteractiveGrassRuntime {
