@@ -4749,7 +4749,7 @@
       "sourceDependencies": [
         {
           "path": "examples/roadster-hours-port/world.ts",
-          "sha256": "496a8d1c0cd2cdf56f8c9b4552755a516be6b3573ad42aa437849c49ee63567f"
+          "sha256": "b331b3742d67c1a4658b61126f6025414ae135a1f5071bbc58d88307c2eded29"
         },
         {
           "path": "examples/roadster-hours-port/camera.ts",
@@ -4873,7 +4873,7 @@
         },
         {
           "path": "examples/roadster-hours-port/world.ts",
-          "sha256": "496a8d1c0cd2cdf56f8c9b4552755a516be6b3573ad42aa437849c49ee63567f"
+          "sha256": "b331b3742d67c1a4658b61126f6025414ae135a1f5071bbc58d88307c2eded29"
         },
         {
           "path": "examples/roadster-hours-port/camera.ts",
@@ -6942,7 +6942,7 @@
         },
         {
           "path": "apps/showcase-beat-hopper/src/world.ts",
-          "sha256": "7a5b615e04c4c1ef418d7e72afcbbbdaf12518c9d8ed45b22449bf80def62086"
+          "sha256": "29c0efb4e9056c364fb095e2117158c1ca26e6bdc9669ce2dad3bac94d2d042f"
         },
         {
           "path": "apps/showcase-beat-hopper/src/look.ts",
