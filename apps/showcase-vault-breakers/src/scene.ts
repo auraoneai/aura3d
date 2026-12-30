@@ -90,6 +90,19 @@ export const VISUAL_Y_OFFSET = 0.28;
 export const VAULT_PRACTICAL_ID = "vault chamber practical";
 export const DECK_PRACTICAL_ID = "flipper deck practical";
 export const GI_RIGHT_PRACTICAL_ID = "right rail practical";
+/** Where the two GI lamps under the side rails hang (x is mirrored for the left one). */
+export const GI_LAMP_POSITION: readonly [number, number, number] = [2.78, VISUAL_Y_OFFSET + 0.22, 0.4];
+/**
+ * Upright screens (WCAG 2.3.1): the glare of each GI lamp, on the side board 6 cm from it and mirrored in the clearcoat bed, lay on
+ * the very edge of a phone screen. Once the vault-open punch had widened the view it came in, and its bloom flooded the table for
+ * single frames, 8 times a second. There the lamps hang further out, behind the board's inner face and with their mirror image
+ * beside the bed; `gain` keeps the middle of the table as lit.
+ */
+export const GI_LAMP_UPRIGHT = { x: 3.2, gain: 2 } as const;
+/** Lamp distance from the centre line and factor on its intensity for a viewport aspect (width / height). */
+export function giLampPlacement(aspect: number): { readonly x: number; readonly gain: number } {
+  return aspect < 1 ? GI_LAMP_UPRIGHT : { x: GI_LAMP_POSITION[0], gain: 1 };
+}
 
 /** Ball dressing heights above the felt top, and the halo torus scale (unit torus major radius 0.43 -> ~1.4 ball radii). */
 const BALL_SHADOW_LIFT = 0.004;
@@ -1289,7 +1302,7 @@ export function buildVaultScene(sim: TableSimulation) {
       name: DECK_PRACTICAL_ID,
       color: "#ffcf7a",
       intensity: 22,
-      position: [-2.78, VISUAL_Y_OFFSET + 0.22, 0.4],
+      position: [-GI_LAMP_POSITION[0], GI_LAMP_POSITION[1], GI_LAMP_POSITION[2]],
       distance: 4.5,
       decay: 1.5,
       shadow: false
@@ -1298,7 +1311,7 @@ export function buildVaultScene(sim: TableSimulation) {
       name: GI_RIGHT_PRACTICAL_ID,
       color: "#ffcf7a",
       intensity: 22,
-      position: [2.78, VISUAL_Y_OFFSET + 0.22, 0.4],
+      position: GI_LAMP_POSITION,
       distance: 4.5,
       decay: 1.5,
       shadow: false

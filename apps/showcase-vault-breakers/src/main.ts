@@ -32,8 +32,11 @@ import {
   BUMPER_COORDS,
   buildVaultScene,
   CABINET_LACQUER,
+  DECK_PRACTICAL_ID,
   FLIPPER_CAR_PAINT,
   FLIPPER_TIP_RUBBER,
+  GI_LAMP_POSITION,
+  GI_RIGHT_PRACTICAL_ID,
   GUIDE_RAMP_GLASS,
   LOOK_ID,
   PINBALL_CHROME,
@@ -54,6 +57,7 @@ import {
   VAULT_SDF_DIORAMA_NODE,
   LAMP_MATERIALS,
   advanceVaultDoor,
+  giLampPlacement,
   lowestBallZ,
   tableCameraPose,
   tableLamps,
@@ -603,7 +607,8 @@ function syncVisuals(clock?: VaultFrameClock, cameraDt = 1 / 60): void {
     setLampMaterial(`target:${id}`, { ...TARGET_ON, emissiveIntensity: level });
   }
   for (const [id, intensity] of Object.entries(lamps.practicals)) {
-    const quantised = Math.round(intensity * 4) / 4;
+    const gain = id === DECK_PRACTICAL_ID || id === GI_RIGHT_PRACTICAL_ID ? giLamps.gain : 1;
+    const quantised = (Math.round(intensity * 4) / 4) * gain;
     if (lampSent.get(id) === quantised) continue;
     lampSent.set(id, quantised);
     const node = handle(id);
@@ -697,6 +702,20 @@ function syncVisuals(clock?: VaultFrameClock, cameraDt = 1 / 60): void {
  * comes from the drawn (frame-clock alpha blended) pose, so the follow is as smooth as the ball; a 0.35 s
  * exponential ease on top keeps a serve or drain from jerking the view. Portrait viewports get the top-down pose.
  */
+/** Where the GI lamps hang now; the scene starts with the wide-screen place. */
+let giLamps = giLampPlacement(16 / 9);
+function placeGiLamps(aspect: number): void {
+  const next = giLampPlacement(aspect);
+  if (next.x === giLamps.x) return;
+  giLamps = next;
+  try {
+    handle(DECK_PRACTICAL_ID)?.setLight?.({ position: [-next.x, GI_LAMP_POSITION[1], GI_LAMP_POSITION[2]] });
+    handle(GI_RIGHT_PRACTICAL_ID)?.setLight?.({ position: [next.x, GI_LAMP_POSITION[1], GI_LAMP_POSITION[2]] });
+  } catch {
+    // Runtime light control off for this build: the lamps keep their authored place.
+  }
+}
+
 let cameraFollowZ = 0;
 let lastCameraKey = "";
 function followLowestBall(ballZ: number | undefined, dt: number): void {
@@ -707,6 +726,7 @@ function followLowestBall(ballZ: number | undefined, dt: number): void {
   const w = host?.clientWidth || window.innerWidth;
   const h = host?.clientHeight || window.innerHeight;
   const aspect = h > 0 ? w / h : 16 / 9;
+  placeGiLamps(aspect);
   const pose = tableCameraPose(aspect, cameraFollowZ);
   const key = `${pose.position.map((v) => v.toFixed(4)).join(",")}|${pose.fov}`;
   if (key === lastCameraKey) return;
