@@ -59,7 +59,7 @@ import { buildPuddles } from "./puddles";
 import { buildWaterfall, waterfallLip, waterfallPath } from "./waterfall";
 import { spritePoolGeometry, spritePoolHandle, spriteQuads } from "./sprites";
 import { buildWaymarks } from "./waymarks";
-import { PORTRAIT_SOFTNESS, TrackMarks } from "./trackMarks";
+import { PORTRAIT_COVER, TrackMarks } from "./trackMarks";
 import { pageGroundFxTier } from "../shared/ground-fx";
 import { ROAD_HALF, buildGround, buildScatter, buildValleyForest, groundHeight } from "./terrain";
 
@@ -857,7 +857,7 @@ function bindRuntime(app: AuraApp, ch: Chapter, fx: Fx, stats: WorldStats, culla
       else if (phase === "menu") titleT = Math.max(titleT + dt, wall - titleWall0);
       if (events.includes("launch") || events.includes("power-launch")) sinceLaunch = 0; else sinceLaunch += dt;
       if (!marksReady) { marksReady = true; mountMarks(g.reducedMotion); }
-      marks.softness = aspect < 1 ? PORTRAIT_SOFTNESS : 0;
+      marks.cover = aspect < 1 ? PORTRAIT_COVER : 1;
       // a new run, a respawn or a jump along the course starts on clean ground
       if (marks.mounted && (s.s < marksS - 3 || s.s > marksS + 12)) marks.clear();
       marksS = s.s;

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { flyerPose } from "../../../examples/kid-goku-beyond-the-clouds-port/art/flyerPath";
 import { CUMULUS_RIDGE } from "../../../examples/kid-goku-beyond-the-clouds-port/chapter";
-import { PORTRAIT_SOFTNESS, TrackMarks } from "../../../examples/kid-goku-beyond-the-clouds-port/trackMarks";
+import { PORTRAIT_COVER, TrackMarks } from "../../../examples/kid-goku-beyond-the-clouds-port/trackMarks";
 import { leftLogSize } from "../../../examples/kid-goku-beyond-the-clouds-port/world";
 import { material } from "../../../packages/engine/src/index";
 import { phoneFilm } from "./portraitFilm";
@@ -14,32 +14,37 @@ describe("Cumulus Dash on a phone held upright (flash safety)", () => {
     const film = phoneFilm(from, to);
     console.log("PHONE area:", name, film.area.toFixed(3));
     expect(film.seconds).toBe(0);
-    expect(film.area).toBeLessThan(0.16);
+    expect(film.area).toBeLessThan(0.12);
   }, 120_000);
 
-  it("the film catches the full-strength marks that failed", () => {
-    // the control: the same run with the marks as a wide frame has them
-    vi.spyOn(TrackMarks.prototype as unknown as { soft(shade: number): number }, "soft").mockImplementation((shade) => shade);
-    const film = phoneFilm(1.5, 20);
-    expect(film.seconds).toBeGreaterThan(0.2);
+  it("the film catches the marks that failed on a GPU twice", () => {
+    // the control: the same run with the marks covering the road as in a wide frame
+    vi.spyOn(TrackMarks.prototype as unknown as { faint(alpha: number): number }, "faint").mockImplementation((alpha) => alpha);
+    const film = phoneFilm(1.5, 39);
+    console.log("PHONE control:", film.area.toFixed(3), film.seconds.toFixed(2));
+    expect(film.seconds).toBeGreaterThan(0);
     expect(film.area).toBeGreaterThan(0.25);
   }, 120_000);
 
-  it("softens prints and craters towards the road, still darker than it, and leaves the wide frame's marks alone", () => {
-    const shades = (softness: number): number[] => {
+  it("lets a print, a crater and a boulder's rut cover 0.3 of the road; a wide frame and the log's groove are unchanged", () => {
+    const covers = (cover?: number): number[] => {
       const handle = { updateAttribute: () => undefined, setInstanceMatrices: () => undefined }, app = { scene: {}, nodes: { has: () => false, add: () => handle, remove: () => undefined } };
-      const marks = new TrackMarks(app as never, CUMULUS_RIDGE);
-      marks.mount({ surface: material.pbr({ color: "#d9c4b4" }), clod: "#b98a63", dust: [0.5, 0.3, 0.2] }, "full", false);
-      marks.softness = softness;
+      const make = (): TrackMarks => {
+        const marks = new TrackMarks(app as never, CUMULUS_RIDGE);
+        marks.mount({ surface: material.pbr({ color: "#d9c4b4" }), clod: "#b98a63", dust: [0.5, 0.3, 0.2] }, "full", false);
+        if (cover !== undefined) marks.cover = cover;
+        return marks;
+      };
+      const marks = make(), log = make();
       marks.step(30, 1, 14); marks.land(34, 0, 9);
-      return [marks.prints!, marks.craters!].map((mesh) => Math.min(...Array.from({ length: mesh.perSlot }, (_, v) => mesh.colors[v * 4]!)));
+      for (let lat = -4; lat < 4; lat += 0.12) marks.boulder(0, 60, lat);
+      for (let s = 24; s < 30; s += 0.24) log.log(s, 0);
+      return [marks.prints!, marks.craters!, marks.grooves!, log.grooves!].map((mesh) => Math.max(...mesh.colors.filter((_, i) => i % 4 === 3)));
     };
-    const [print, crater] = shades(0) as [number, number], [softPrint, softCrater] = shades(PORTRAIT_SOFTNESS) as [number, number];
-    expect(print).toBeLessThan(0.2);
-    expect(crater).toBeCloseTo(0.5, 5);
-    expect(softPrint).toBeGreaterThan(0.6);
-    // 1 is the road itself
-    for (const shade of [softPrint, softCrater]) expect(shade).toBeLessThan(0.9);
+    for (const alpha of covers()) expect(alpha).toBeCloseTo(1, 5);
+    const [print, crater, rut, groove] = covers(PORTRAIT_COVER) as [number, number, number, number];
+    for (const alpha of [print, crater, rut]) expect(alpha).toBeCloseTo(0.3, 5);
+    expect(groove).toBeCloseTo(1, 5);
   });
 
   it("keeps the log whole while he stands on it, and takes it away before the camera is over it", () => {

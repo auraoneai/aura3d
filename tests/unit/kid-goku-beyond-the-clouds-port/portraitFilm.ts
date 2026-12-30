@@ -73,8 +73,8 @@ export function phoneFilm(from: number, to: number, only: RegExp = /./): PhoneFi
       if (m.position[a * 3 + 1]! < -800 || m.color[a * 4 + 3]! + m.color[b * 4 + 3]! + m.color[c * 4 + 3]! === 0) continue;
       const [p, q, s] = [a, b, c].map((v) => see(m.position.subarray(v * 3, v * 3 + 3) as unknown as V)) as [V, V, V];
       if (Math.min(p[2]!, q[2]!, s[2]!) > 40) continue;
-      // a crater of shade 0.5 is 0.3 times as bright as the road in a GPU frame
-      fill(p, q, s, (w0, w1, w2) => [Math.min(0.6, ROAD * Math.max(0.05, w0 * m.color[a * 4]! + w1 * m.color[b * 4]! + w2 * m.color[c * 4]!) ** 1.75), w0 * m.color[a * 4 + 3]! + w1 * m.color[b * 4 + 3]! + w2 * m.color[c * 4 + 3]!]);
+      // prints and craters had 0.2 to 0.35 of the road's light in GPU frames, whatever their shade
+      fill(p, q, s, (w0, w1, w2) => [id === "track-grooves" ? Math.min(0.6, ROAD * Math.max(0.05, w0 * m.color[a * 4]! + w1 * m.color[b * 4]! + w2 * m.color[c * 4]!) ** 1.75) : ROAD * 0.27, w0 * m.color[a * 4 + 3]! + w1 * m.color[b * 4 + 3]! + w2 * m.color[c * 4 + 3]!]);
     }
     const solid = (points: readonly V[], v: number): void => { const p = points.map(see); for (let k = 1; k + 1 < p.length; k++) fill(p[0]!, p[k]!, p[k + 1]!, () => [v, 1]); };
     const log = at.get("ride-log");
