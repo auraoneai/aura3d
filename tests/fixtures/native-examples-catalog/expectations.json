@@ -5189,7 +5189,7 @@
         },
         {
           "path": "examples/saiyan-snake-way-port/world.ts",
-          "sha256": "6f6d3c4bab37d1316ca034760cf455587426a81a00b8ccea2bd840de9281b035"
+          "sha256": "ba20a8774378ea27a832f5cffcc7bdf92ddd4a99748af1148f7327287f7174dd"
         },
         {
           "path": "examples/saiyan-snake-way-port/sim.ts",
@@ -5826,7 +5826,7 @@
         },
         {
           "path": "examples/saiyan-snake-way-port/world.ts",
-          "sha256": "6f6d3c4bab37d1316ca034760cf455587426a81a00b8ccea2bd840de9281b035"
+          "sha256": "ba20a8774378ea27a832f5cffcc7bdf92ddd4a99748af1148f7327287f7174dd"
         },
         {
           "path": "examples/saiyan-snake-way-port/sim.ts",
