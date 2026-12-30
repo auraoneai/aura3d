@@ -419,7 +419,7 @@ function render(dt: number, live = false): void {
   const liveLock = projectTargetLock(shownRace, runtime.cameraPose());
   v.targetLock = liveLock;
   applyTargetLockDom(liveLock);
-  comfort?.update(dt, canvas.clientWidth / Math.max(1, canvas.clientHeight), shownRace.player.position);
+  comfort?.update(dt, canvas.clientWidth / Math.max(1, canvas.clientHeight), shownRace.player.position, runtime.craftOffset());
   stepHeatsinkFrame(app, dt);
   frames++;
 }

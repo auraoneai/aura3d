@@ -5,6 +5,7 @@
  * plasma flipbooks, chase camera, SSR, contact shadows, AgX bloom and vignette.
  */
 import { createCameraShake, createImpactRig } from "@aura3d/engine/game";
+import { steadyCraft } from "./art/comfort";
 import { camera, cameras, defineAuraAssets, effects, environments, geometry, lights, material, prefabs, primitives, scene, sky, world, type AuraApp } from "@aura3d/engine";
 import { CFG } from "../../../examples/heatsink-port/config";
 import { buildArchEdgeStrips, buildArches, buildDividers, buildGantryBanners, buildMedianCliff, buildProps, buildRails, buildRoad, buildShards, buildShoulders, groundQuad, hexLinear, padQuad, veilQuad, type MeshData } from "../../../examples/heatsink-port/meshes";
@@ -163,6 +164,8 @@ export interface WorldRuntime {
   setMotion(motion: MotionSettings): void;
   /** Latest rendered camera pose for 2D HUD target-lock projection */
   cameraPose(): CameraPoseInput;
+  /** Offset the craft is drawn at on an upright screen while the camera shakes (`steadyCraft`); zeros otherwise. */
+  craftOffset(): readonly number[];
   /**
    * boot warm-up only: fire one engine VFX burst (its flash point light included) at the camera's look point, so the
    * light-count program variants it needs compile before play instead of on the first hit or kill (engine: transient
@@ -657,6 +660,15 @@ function bindRuntime(
   const shake = createCameraShake({ maxOffset: 0.45, maxRoll: 0.016 });
   const impactRig = createImpactRig({ reducedMotion: false });
   const craftArticulation: CraftArticulationState = { rotorAngle: 0, flapPitch: 0, flapRoll: 0 };
+  /* parts of the craft placed before the camera of the frame is known: their node and place, to be moved by craftOffset */
+  const craftParts: { node: ReturnType<typeof node> | null; x: number; y: number; z: number }[] = [];
+  let craftPlaced = 0;
+  const craftOffset = [0, 0, 0], camShake = [0, 0, 0];
+  const placeCraft = (h: ReturnType<typeof node>, x: number, y: number, z: number): void => {
+    h.setPosition(x, y, z);
+    const part = craftParts[craftPlaced++] ??= { node: null, x: 0, y: 0, z: 0 };
+    part.node = h; part.x = x; part.y = y; part.z = z;
+  };
   /* shared spin of the strike targets' duct fans (per-target phase offsets in the update) */
   let targetFanAngle = 0;
   let prevCrashes = 0;
@@ -854,12 +866,14 @@ function bindRuntime(
     const euler = droneEuler(fr, p.theta, p.pitch, p.lean);
     const R = rotationOf(euler);
     const heatGlow = Math.min(1, p.heat);
+    craftPlaced = 0;
     for (const part of DRONE_PARTS) {
       const h = node(part.id);
       h.setVisible(!p.crashed);
       if (p.crashed) continue;
       const [ox, oy, oz] = part.offset;
-      h.setPosition(
+      placeCraft(
+        h,
         p.position.x + R[0] * ox + R[1] * oy + R[2] * oz,
         p.position.y + R[3] * ox + R[4] * oy + R[5] * oz,
         p.position.z + R[6] * ox + R[7] * oy + R[8] * oz
@@ -905,7 +919,7 @@ function bindRuntime(
         fh?.setVisible(!p.crashed);
         if (fh && !p.crashed) {
           const [ox, oy, oz] = FLAP_OFFSETS[i]!;
-          fh.setPosition(p.position.x + R[0] * ox + R[1] * oy + R[2] * oz, p.position.y + R[3] * ox + R[4] * oy + R[5] * oz, p.position.z + R[6] * ox + R[7] * oy + R[8] * oz);
+          placeCraft(fh, p.position.x + R[0] * ox + R[1] * oy + R[2] * oz, p.position.y + R[3] * ox + R[4] * oy + R[5] * oz, p.position.z + R[6] * ox + R[7] * oy + R[8] * oz);
           const pitch = art.flapPitch + (i === 0 ? -art.flapRoll : art.flapRoll);
           const bank = (i === 0 ? -0.14 : 0.14) - p.steerVal * 0.16;
           const fe = matrixToEulerZYX(multiplyMat3(R, multiplyMat3(axisRotation("z", pitch), axisRotation("x", bank))));
@@ -915,7 +929,7 @@ function bindRuntime(
         nh?.setVisible(!p.crashed);
         if (nh && !p.crashed) {
           const [nx, ny, nz] = NOZZLE_OFFSETS[i]!;
-          nh.setPosition(p.position.x + R[0] * nx + R[1] * ny + R[2] * nz, p.position.y + R[3] * nx + R[4] * ny + R[5] * nz, p.position.z + R[6] * nx + R[7] * ny + R[8] * nz);
+          placeCraft(nh, p.position.x + R[0] * nx + R[1] * ny + R[2] * nz, p.position.y + R[3] * nx + R[4] * ny + R[5] * nz, p.position.z + R[6] * nx + R[7] * ny + R[8] * nz);
           const ne = matrixToEulerZYX(multiplyMat3(R, axisRotation("z", Math.PI / 2)));
           nh.setRotation(ne[0], ne[1], ne[2]);
           nh.setScale(art.nozzleScale);
@@ -926,7 +940,7 @@ function bindRuntime(
         rh.setVisible(!p.crashed);
         if (!p.crashed) {
           const [rx0, ry0, rz0] = ROTOR_OFFSETS[i]!;
-          rh.setPosition(p.position.x + R[0] * rx0 + R[1] * ry0 + R[2] * rz0, p.position.y + R[3] * rx0 + R[4] * ry0 + R[5] * rz0, p.position.z + R[6] * rx0 + R[7] * ry0 + R[8] * rz0);
+          placeCraft(rh, p.position.x + R[0] * rx0 + R[1] * ry0 + R[2] * rz0, p.position.y + R[3] * rx0 + R[4] * ry0 + R[5] * rz0, p.position.z + R[6] * rx0 + R[7] * ry0 + R[8] * rz0);
           const re = matrixToEulerZYX(multiplyMat3(R, axisRotation("y", craftArticulation.rotorAngle * ROTOR_DIRS[i]! + i * 0.785)));
           rh.setRotation(re[0], re[1], re[2]);
           rh.setScale(ROTOR_SCALE);
@@ -998,6 +1012,10 @@ function bindRuntime(
     const directorState = race.state === "countdown" && race.countdown >= SWEEP.seconds ? "menu" : race.state;
     directCamera(row, !motion.reduced && motion.cinematic !== false, { state: directorState, countdown: race.countdown, finishedFor, target: [p.position.x, anchorY, p.position.z], eye: pose.eye, look: pose.look }, dEye, dLook);
     const camEyeFinal: [number, number, number] = [dEye[0] + fz * shx, dEye[1] + shy, dEye[2] - fx * shx];
+    camShake[0] = fz * shx; camShake[1] = shy; camShake[2] = -fx * shx;
+    steadyCraft(craftOffset, aspect, camShake, dEye, dLook, p.position);
+    const [steadyX, steadyY, steadyZ] = craftOffset as [number, number, number];
+    if (steadyX !== 0 || steadyY !== 0 || steadyZ !== 0) for (let i = 0; i < craftPlaced; i++) { const part = craftParts[i]!; part.node!.setPosition(part.x + steadyX, part.y + steadyY, part.z + steadyZ); }
     lastCamPose.eye[0] = camEyeFinal[0]; lastCamPose.eye[1] = camEyeFinal[1]; lastCamPose.eye[2] = camEyeFinal[2];
     lastCamPose.look[0] = dLook[0]; lastCamPose.look[1] = dLook[1]; lastCamPose.look[2] = dLook[2];
     lastCamPose.up[0] = up[0]; lastCamPose.up[1] = up[1]; lastCamPose.up[2] = up[2];
@@ -1390,9 +1408,9 @@ function bindRuntime(
         if (!p.crashed) {
           const [nx0, ny0, nz0] = NOZZLE_OFFSETS[i]!;
           cn.setPosition(
-            p.position.x + R[0] * nx0 + R[1] * ny0 + R[2] * nz0,
-            p.position.y + R[3] * nx0 + R[4] * ny0 + R[5] * nz0,
-            p.position.z + R[6] * nx0 + R[7] * ny0 + R[8] * nz0
+            p.position.x + R[0] * nx0 + R[1] * ny0 + R[2] * nz0 + steadyX,
+            p.position.y + R[3] * nx0 + R[4] * ny0 + R[5] * nz0 + steadyY,
+            p.position.z + R[6] * nx0 + R[7] * ny0 + R[8] * nz0 + steadyZ
           );
           const coreScale = 0.88 + 0.34 * speed01 + 0.28 * hotBoostMix;
           cn.setScale(coreScale);
@@ -1401,9 +1419,9 @@ function bindRuntime(
         pn.setVisible(plumeVisible);
         if (!plumeVisible) continue;
         const [px0, py0, pz0] = PLUME_OFFSETS[i]!;
-        const wx = p.position.x + R[0] * px0 + R[1] * py0 + R[2] * pz0;
-        const wy = p.position.y + R[3] * px0 + R[4] * py0 + R[5] * pz0;
-        const wz = p.position.z + R[6] * px0 + R[7] * py0 + R[8] * pz0;
+        const wx = p.position.x + R[0] * px0 + R[1] * py0 + R[2] * pz0 + steadyX;
+        const wy = p.position.y + R[3] * px0 + R[4] * py0 + R[5] * pz0 + steadyY;
+        const wz = p.position.z + R[6] * px0 + R[7] * py0 + R[8] * pz0 + steadyZ;
         writeBillboardQuad(plumeGeo[i]!, wx, wy, wz, crx, 0, crz, cux, cuy, cuz, plumeHalf, plumeHalf * 0.86);
         pn.updateAttribute?.("position", { array: plumeGeo[i]!, offset: 0 });
         pn.setUniform?.("flipProgress", (plumePhase + i * 0.5) % 0.999);
@@ -1493,6 +1511,7 @@ function bindRuntime(
     resetCamera,
     setMotion(m) { motion = m; },
     cameraPose: () => lastCamPose,
+    craftOffset: () => craftOffset,
     warmBurst(kind) {
       if (!twilight || !app.effects) return false;
       engineBurst(HEATSINK_VFX[kind], lastCamPose.look[0], lastCamPose.look[1], lastCamPose.look[2]);
