@@ -26,6 +26,8 @@ export interface FlyerInput {
   /** Bonked / duelled out of the sky, and the kid's s when that happened. */
   readonly ko: { readonly at: number } | null;
   readonly clock: number; readonly index: number; readonly scale: number;
+  /** Portrait: a beaten flyer sails off on one tilt. Its somersault swept both wings over half of a phone's frame, again and again (flash safety, WCAG 2.3.1). */
+  readonly portrait?: boolean;
 }
 export interface FlyerPose { readonly sp: number; readonly lat: number; readonly hgt: number; readonly bank: number; readonly flap: number; readonly pitch: number }
 
@@ -39,7 +41,7 @@ export function flyerPose(f: FlyerInput): FlyerPose {
   const lead = f.kidS + FLYER_BOX.toward * f.scale + FLYER_LEAD_CLEAR;
   if (f.ko) {
     const dk = Math.max(0, f.kidS - f.ko.at);
-    return { sp: lead + dk * 0.8, lat: target + side * dk * 0.5, hgt: 3 + dk * 0.5, bank: f.clock * 6, flap: 0.9, pitch: 0 };
+    return { sp: lead + dk * 0.8, lat: target + side * dk * 0.5, hgt: 3 + dk * 0.5, bank: f.portrait ? side * 0.5 : f.clock * 6, flap: 0.9, pitch: 0 };
   }
   const k2 = smooth(-40, 0, d);
   const flap = Math.sin(f.clock * 11 + f.index) * 0.55;

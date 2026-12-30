@@ -59,7 +59,7 @@ import { buildPuddles } from "./puddles";
 import { buildWaterfall, waterfallLip, waterfallPath } from "./waterfall";
 import { spritePoolGeometry, spritePoolHandle, spriteQuads } from "./sprites";
 import { buildWaymarks } from "./waymarks";
-import { TrackMarks } from "./trackMarks";
+import { PORTRAIT_SOFTNESS, TrackMarks } from "./trackMarks";
 import { pageGroundFxTier } from "../shared/ground-fx";
 import { ROAD_HALF, buildGround, buildScatter, buildValleyForest, groundHeight } from "./terrain";
 
@@ -332,6 +332,12 @@ const STORM_TOWER_B: readonly { s: number; lat: number; height: number; yaw: num
 const STORM_TOWER_SINK = 0.34;
 
 const ROAD_SAMPLING = { wrap: "repeat" as const, anisotropy: 8 };
+/**
+ * Portrait: size of the ride log once the kid is `ahead` metres past it. He has left it for good and cannot touch it again; it sinks
+ * into the road before the camera passes over it, because there its bark and moss filled half of a phone's frame (WCAG 2.3.1).
+ */
+export const leftLogSize = (ahead: number): number => Math.max(0.02, 1 - smooth(1, 4, ahead));
+
 /** The road deck's surface; the marks on it (trackMarks.ts) are drawn with the same one. */
 const roadSurface = (color: string) => material.pbr({ color, roughness: ACTIVE_LOOK.road.roughness, metallic: 0, specularIntensity: 0.1, texture: ASSETS.pathColor, normal: ASSETS.pathNormal, normalScale: 1.9, sampling: ROAD_SAMPLING });
 
@@ -717,7 +723,7 @@ function bindRuntime(app: AuraApp, ch: Chapter, fx: Fx, stats: WorldStats, culla
       console.warn("cumulus-dash: track marks unavailable", error);
     }
   };
-  let marksReady = false, marksS = 0, fallSpeed = 0;
+  let marksReady = false, marksS = 0, fallSpeed = 0, shownLogSize = 1;
   /* finale camera: the hut and its mound are solid, and the eye stays above the ground around the home frame */
   const finaleClear = createCameraClearance();
   const homeFrame = ch.home ? frameAt(ch.home.s) : null;
@@ -851,6 +857,7 @@ function bindRuntime(app: AuraApp, ch: Chapter, fx: Fx, stats: WorldStats, culla
       else if (phase === "menu") titleT = Math.max(titleT + dt, wall - titleWall0);
       if (events.includes("launch") || events.includes("power-launch")) sinceLaunch = 0; else sinceLaunch += dt;
       if (!marksReady) { marksReady = true; mountMarks(g.reducedMotion); }
+      marks.softness = aspect < 1 ? PORTRAIT_SOFTNESS : 0;
       // a new run, a respawn or a jump along the course starts on clean ground
       if (marks.mounted && (s.s < marksS - 3 || s.s > marksS + 12)) marks.clear();
       marksS = s.s;
@@ -953,13 +960,15 @@ function bindRuntime(app: AuraApp, ch: Chapter, fx: Fx, stats: WorldStats, culla
         const show = sLog - s.s > -30 && phase !== "falling";
         lg.setVisible(show);
         if (show) {
-          const lp = at(sLog, s.s < ch.log ? s.lane : 0, 1.0);
+          const logSize = aspect < 1 ? leftLogSize(s.s - sLog) : 1;
+          const lp = at(sLog, s.s < ch.log ? s.lane : 0, logSize);
           lg.setPosition(lp[0], lp[1], lp[2]);
+          if (logSize !== shownLogSize) { shownLogSize = logSize; lg.setScale(logSize); }
           lg.setRotation(-(sLog * 1.0), yawOf(frameAt(sLog).forward), 0);
           view.log = lp;
-          if (phase === "playing") marks.log(sLog, s.s < ch.log ? s.lane : 0);
+          if (phase === "playing" && logSize === 1) marks.log(sLog, s.s < ch.log ? s.lane : 0);
           // Rolling-log ground dust trail & flipbook telegraph ahead of the spinning trunk
-          if (phase === "playing" && !g.reducedMotion && s.s < ch.log + 6) {
+          if (phase === "playing" && !g.reducedMotion && s.s < ch.log + 6 && logSize === 1) {
             const lf = frameAt(sLog);
             if (logDustFlipbook) {
               logDustFlipbook.setVisible(true);
@@ -1126,7 +1135,7 @@ function bindRuntime(app: AuraApp, ch: Chapter, fx: Fx, stats: WorldStats, culla
         if (show && dv) {
           // the flight path keeps the flyer's whole drawn extent ahead of the kid, out of the camera's sight line (art/flyerPath.ts)
           const fsc = IDOL ? IDOL_FLYER_SCALE : 2.6;
-          const fp = flyerPose({ kidS: s.s, diveS: c.s, target: dv.target, lane: s.lane, ko: dv.hit && dv.ko ? dv.ko : null, clock, index: i, scale: fsc });
+          const fp = flyerPose({ kidS: s.s, diveS: c.s, target: dv.target, lane: s.lane, ko: dv.hit && dv.ko ? dv.ko : null, clock, index: i, scale: fsc, portrait: aspect < 1 });
           const bp = at(fp.sp, fp.lat, fp.hgt);
           const bf = frameAt(fp.sp);
           body.setPosition(bp[0], bp[1] + Math.sin(clock * 11 + i) * 0.12, bp[2]); body.setRotation(fp.pitch, yawOf(bf.forward) + Math.PI, fp.bank + fp.flap * 0.22); body.setScale([fsc, fsc * (1 - Math.abs(fp.flap) * 0.1), fsc]);

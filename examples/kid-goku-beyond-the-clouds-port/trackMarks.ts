@@ -133,7 +133,15 @@ interface Groove { s: number; lat: number; /** Previous edge of the groove, or n
 
 export interface TrackLook { readonly surface: AuraMaterialSpec; readonly clod: string; readonly dust: readonly [number, number, number] }
 
+/**
+ * How far the dark of a print, a crater and a boulder's rut is lifted towards the road in portrait, 0..1. A phone's frame is so
+ * narrow that each one passing under the camera darkens most of its foot, several times a second (flash safety, WCAG 2.3.1).
+ */
+export const PORTRAIT_SOFTNESS = 0.75;
+
 export class TrackMarks {
+  /** Set every frame: `PORTRAIT_SOFTNESS` in portrait, 0 otherwise. Marks keep the look they were made with. */
+  softness = 0;
   grooves: MarkMesh | null = null;
   prints: MarkMesh | null = null;
   craters: MarkMesh | null = null;
@@ -197,6 +205,8 @@ export class TrackMarks {
     for (const mesh of [this.grooves!, this.prints!, this.craters!]) if (mesh.used > 0) mesh.clear();
   }
 
+  private soft(shade: number): number { return shade < 1 ? shade + (1 - shade) * this.softness : shade; }
+
   /** The ride log rolls along the road; its centre is at (s, lat). */
   log(s: number, lat: number): void { this.roll("log", s, lat, LOG_HALF, true); }
 
@@ -211,7 +221,7 @@ export class TrackMarks {
     // earth pushed up behind it.
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
       const u = (i / (nu - 1)) * 2 - 1, v = (j / (nv - 1)) * 2 - 1, d = Math.hypot(u, v), lip = Math.exp(-(((d - 0.78) / 0.16) ** 2)) * (u < 0 ? 1 : 0.55);
-      mesh.put(base + j * nu + i, s + u * PRINT_SIZE[0] - v * PRINT_SIZE[1] * tilt, lat + v * PRINT_SIZE[1] + u * PRINT_SIZE[0] * tilt, 0.014 + 0.07 * lip, up, 0.16 + 1.4 * lip, 1 - smooth(0.88, 1, d));
+      mesh.put(base + j * nu + i, s + u * PRINT_SIZE[0] - v * PRINT_SIZE[1] * tilt, lat + v * PRINT_SIZE[1] + u * PRINT_SIZE[0] * tilt, 0.014 + 0.07 * lip, up, this.soft(0.16 + 1.4 * lip), 1 - smooth(0.88, 1, d));
     }
     this.throwEarth(s, lat, -1, 0, 1.3 + speed * 0.07, 1.9, 5, 0.3, 1.1);
   }
@@ -220,12 +230,12 @@ export class TrackMarks {
   land(s: number, lat: number, fall: number): void {
     if (!this.mounted || !this.solid(s, lat)) return;
     const hard = Math.max(0.35, Math.min(1, fall / 14)), radius = 0.75 + 0.6 * hard, { rings, spokes } = CRATER, mesh = this.craters!, base = mesh.open(), up = frameAt(s).up, { random } = this;
-    mesh.put(base, s, lat, 0.013, up, 0.5, 1);
+    mesh.put(base, s, lat, 0.013, up, this.soft(0.5), 1);
     for (let k = 0; k < spokes; k++) {
       const a = (k / spokes) * Math.PI * 2, reach = radius * (0.8 + 0.45 * random());
       for (let r = 0; r < rings; r++) {
         const d = (r + 1) / rings, rim = Math.exp(-(((d - 0.66) / 0.14) ** 2));
-        mesh.put(base + 1 + r * spokes + k, s + Math.cos(a) * reach * d, lat + Math.sin(a) * reach * d, 0.013 + 0.1 * hard * rim * (0.6 + 0.6 * random()), up, 0.5 + 0.7 * rim, 1 - smooth(0.82, 1, d));
+        mesh.put(base + 1 + r * spokes + k, s + Math.cos(a) * reach * d, lat + Math.sin(a) * reach * d, 0.013 + 0.1 * hard * rim * (0.6 + 0.6 * random()), up, this.soft(0.5 + 0.7 * rim), 1 - smooth(0.82, 1, d));
       }
     }
     for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; this.throwEarth(s, lat, Math.cos(a), Math.sin(a), 2.2 + 1.6 * hard, 2.4 + 1.6 * hard, 4, 0.5, 1.5); }
@@ -284,7 +294,7 @@ export class TrackMarks {
       const e = 0.02, slope = (grooveProfile(x + e, rough).lift - grooveProfile(x - e, rough).lift) / (2 * e * width), l = Math.hypot(1, slope);
       const normal: V3 = [(frame.up[0] - side[0] * slope) / l, (frame.up[1] - side[1] * slope) / l, (frame.up[2] - side[2] * slope) / l];
       const s = along ? edge.s : edge.s + x * width, lat = along ? edge.lat + x * width : edge.lat;
-      mesh.put(base + row * COLUMNS + i, s, lat, g.lift, normal, g.shade, Math.abs(lat) > ROAD_HALF ? 0 : g.alpha);
+      mesh.put(base + row * COLUMNS + i, s, lat, g.lift, normal, along ? g.shade : this.soft(g.shade), Math.abs(lat) > ROAD_HALF ? 0 : g.alpha);
     }
   }
 
