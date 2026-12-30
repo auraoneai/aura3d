@@ -17,7 +17,7 @@ Aura3D is a TypeScript 3D engine for browser games and apps: lighting, physics, 
 - Showcase gallery: https://auraone.ai/aura3d/apps/showcase-index/ (37 playable games; add `?autoplay=1` to any game URL and the computer plays it)
 - Sitemap: https://auraone.ai/aura3d/sitemap.xml
 - Crawl policy: https://auraone.ai/aura3d/robots.txt (public content allow-all; build internals and source maps disallowed)
-- Last updated: 2026-12-29
+- Last updated: 2026-12-30
 
 ## Pages
 

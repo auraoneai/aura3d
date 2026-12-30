@@ -5,7 +5,7 @@
   <id>https://auraone.ai/aura3d/feed.xml</id>
   <link href="https://auraone.ai/aura3d/feed.xml" rel="self" type="application/atom+xml" />
   <link href="https://auraone.ai/aura3d/" rel="alternate" type="text/html" />
-  <updated>2026-12-29T00:00:00Z</updated>
+  <updated>2026-12-30T00:00:00Z</updated>
   <author>
     <name>Aura3D by AuraOne, Inc.</name>
     <uri>https://auraone.ai</uri>
@@ -16,6 +16,13 @@
     <link href="https://auraone.ai/aura3d/games/cross-hop/" rel="alternate" type="text/html" />
     <updated>2026-12-29T00:00:00Z</updated>
     <summary>Time a hop between cars, balance on a river log and keep moving before the hawk arrives. A free platformers and runners browser game built with Aura3D.</summary>
+  </entry>
+  <entry>
+    <title>The Bellkeeper's Walk | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/the-bellkeepers-walk/</id>
+    <link href="https://auraone.ai/aura3d/games/the-bellkeepers-walk/" rel="alternate" type="text/html" />
+    <updated>2026-12-29T00:00:00Z</updated>
+    <summary>Walk the meadow, collect three letters and ring the bell above the valley. A free arcade and exploration browser game built with Aura3D.</summary>
   </entry>
   <entry>
     <title>Lamplight Line | Making the Aura3D game</title>
@@ -30,13 +37,6 @@
     <link href="https://auraone.ai/aura3d/games/patrol-wing/" rel="alternate" type="text/html" />
     <updated>2026-12-29T00:00:00Z</updated>
     <summary>Hold the ring line, then flare onto the pad. A free racing and driving browser game built with Aura3D: play it, then read how it works.</summary>
-  </entry>
-  <entry>
-    <title>The Bellkeeper's Walk | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/the-bellkeepers-walk/</id>
-    <link href="https://auraone.ai/aura3d/games/the-bellkeepers-walk/" rel="alternate" type="text/html" />
-    <updated>2026-12-29T00:00:00Z</updated>
-    <summary>Walk the meadow, collect three letters and ring the bell above the valley. A free arcade and exploration browser game built with Aura3D.</summary>
   </entry>
   <entry>
     <title>Aura Diamond 3D | Making the Aura3D game</title>
