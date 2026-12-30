@@ -11,13 +11,14 @@ import { APEX_CHASE_POSE, chaseCameraOffsets } from "../../../apps/showcase-road
 import { TRAFFIC_COMFORT, TRAFFIC_SHARE } from "../../../apps/showcase-roadster-rush/src/render/roadComfort";
 
 /**
- * Films coins and brake bars on a phone (390 x 844) without a GPU: the autopilot drives the real rules, the camera moves as
+ * Films coins and brake bars without a GPU, on a phone (390 x 844) unless another `size` is given: the autopilot drives the real rules, the camera moves as
  * main.ts moves it, and light goes through the motion pass's brightness limit, the tone curve and the grade. Cars are plain dark
  * boxes that hide what is behind them; no towers, trails, smear or bloom, so a pass here is not a pass of the game.
  */
 export type Tint = (metres: number) => readonly [number, number, number];
 export interface TrafficLook { readonly coin?: Tint; readonly bar?: Tint; readonly gain?: number }
-const W = 130, H = 281, FOCAL = H / 2 / Math.tan((APEX_CHASE_POSE.fov * Math.PI) / 360);
+/** A third of a phone's 390 x 844, and of 960 x 540. */
+export const PHONE = [130, 281] as const, WIDE = [320, 180] as const;
 /** Scene light of a coin and of a brake bar, fitted to GPU frames of the live game at this size. */
 const COIN = [1, 0.45, 0.03], BAR = [4.4, 0.12, 0.13], ROAD = 0.006, DASH = 0.12;
 const PAINT: Readonly<Record<string, number>> = { taxi: 0.14, boxtruck: 0.1, van: 0.08, bus: 0.09, carrier: 0.1 };
@@ -38,7 +39,8 @@ export function shown(light: readonly number[], fade: number): [number, number, 
 
 interface Quad { depth: number; x0: number; x1: number; y0: number; y1: number; round: boolean; rgb: readonly number[] }
 
-export async function trafficFilm(seed: number, seconds: number, looks: readonly TrafficLook[], from = 0, frame?: (look: number, n: number, rgb: Uint8Array, w: number, h: number) => void) {
+export async function trafficFilm(seed: number, seconds: number, looks: readonly TrafficLook[], from = 0, frame?: (look: number, n: number, rgb: Uint8Array, w: number, h: number) => void, [W, H]: readonly [number, number] = PHONE) {
+  const FOCAL = H / 2 / Math.tan((APEX_CHASE_POSE.fov * Math.PI) / 360);
   const game = new RoadsterGame({ player: new Player(), traffic: new Traffic(), world: new FreewayWorld(), params: new URLSearchParams(`seed=${seed}`), storage: null }) as any;
   game.boot();
   const tick = createFreewayAutopilot();

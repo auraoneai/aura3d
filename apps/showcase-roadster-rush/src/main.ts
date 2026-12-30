@@ -121,7 +121,7 @@ import {
 import { TOWER_CAPACITY_PER_VARIANT, TOWER_CROWN_CAPACITY, TOWER_VARIANTS, bayRidgeTransforms, rushFor, towerCrownLayout, towerGlassSpec, towerLayout, type TowerVariant } from "./render/towers";
 import { createLandingFx, type LandingFx } from "./render/landingFx";
 import { RoadComfort } from "./render/roadComfort";
-import { NEAR_BRAKE_BAR, NEAR_COIN, isUpright, nearTint } from "./render/nearDim";
+import { NEAR_BRAKE_BAR, NEAR_COIN, WIDE_BRAKE_BAR, WIDE_COIN, isUpright, nearTint } from "./render/nearDim";
 import { detectSplashTier } from "../../../examples/shared/liquid-splash";
 import { SKY_DOME_SIZE, skyLook, skySpec } from "./art/sky";
 import { createCameraShake, createHitStop, createImpactRig, installGameBeacon, readAutoplayFlag, warmPrograms } from "@aura3d/engine/game";
@@ -1426,12 +1426,12 @@ async function bootRoadsterRushAura3D(): Promise<void> {
   const wakeScratch: WakeSegment[] = [];
   const wakeDrawn = { player: 0, rivals: 0 };
   const boltPool = pool("bolts", POOL_CAPACITY.bolt);
-  const coinTint = nearTint(NEAR_COIN), brakeTint = nearTint(NEAR_BRAKE_BAR);
+  const coinTint = nearTint(NEAR_COIN), brakeTint = nearTint(NEAR_BRAKE_BAR), wideCoinTint = nearTint(WIDE_COIN), wideBrakeTint = nearTint(WIDE_BRAKE_BAR);
   /** Follows the shape of the screen, also when a phone is turned. */
   const dimNearLights = (): void => {
     const upright = isUpright(canvas.clientWidth, canvas.clientHeight);
-    boltPool.tint = upright ? coinTint : undefined;
-    brakePool.tint = upright ? brakeTint : undefined;
+    boltPool.tint = upright ? coinTint : wideCoinTint;
+    brakePool.tint = upright ? brakeTint : wideBrakeTint;
   };
   dimNearLights();
   const powerPools = {} as Record<PowerupKind, InstancePool>;

@@ -18,8 +18,8 @@ import { contrastKept, screenSpeed } from "../../../examples/shared/motion-comfo
 import { apexRampDeckMaterial, apexRampRailMaterial } from "../../../apps/showcase-roadster-rush/src/art/paint";
 import { APEX_PROCEDURAL_MATERIALS } from "../../../apps/showcase-roadster-rush/src/art/proceduralModels";
 import { heroFilm } from "./heroFilm";
-import { shown, trafficFilm } from "./trafficFilm";
-import { NEAR_BRAKE_BAR, NEAR_COIN, NEAR_DIM, isUpright, lightShare, metresAhead, nearTint } from "../../../apps/showcase-roadster-rush/src/render/nearDim";
+import { WIDE, shown, trafficFilm } from "./trafficFilm";
+import { NEAR_BRAKE_BAR, NEAR_COIN, NEAR_DIM, WIDE_BRAKE_BAR, WIDE_COIN, isUpright, lightShare, metresAhead, nearTint } from "../../../apps/showcase-roadster-rush/src/render/nearDim";
 import { rushFor, TOWER_RUSH_LIGHT, towerGlassSpec } from "../../../apps/showcase-roadster-rush/src/render/towers";
 import { APEX_PLAYER_WAKE, HERO_WAKE, PLAYER_WAKE_COLOR, TAIL_RIBBON_COLOR, WakeTrail, heroWakeIntensity, packEnds, wakeIntensity, wakeSpec, type WakeSegment } from "../../../apps/showcase-roadster-rush/src/render/wakes";
 
@@ -188,6 +188,20 @@ describe("Apex Overdrive flash safety (WCAG 2.3.1)", () => {
       expect(now!.seconds, `seed ${seed}`).toBe(0);
       expect(now!.area, `seed ${seed}`).toBeLessThan(0.15);
     }
+  }, 240_000);
+
+  it("coin rows pass the film check on a wide screen too, dimmed less there, in the runs where they failed at full light", async () => {
+    // The live game was flagged for 0.3 of 15 s at 960 x 540: a row of coins past pale truck roofs.
+    const near = { coin: (m: number) => lightShare(WIDE_COIN, m), bar: (m: number) => lightShare(WIDE_BRAKE_BAR, m) };
+    for (const seed of [8, 7]) {
+      const [now, before] = await trafficFilm(seed, 40, [near, {}], 4, undefined, WIDE);
+      expect(before!.seconds, `seed ${seed}`).toBeGreaterThan(0.3);
+      expect(now!.seconds, `seed ${seed}`).toBe(0);
+      expect(now!.area, `seed ${seed}`).toBeLessThan(0.15);
+    }
+    for (const [wide, phone] of [[WIDE_COIN, NEAR_COIN], [WIDE_BRAKE_BAR, NEAR_BRAKE_BAR]] as const) wide.forEach((v, i) => expect(v).toBeGreaterThan(phone[i]!));
+    const [r, g, b] = shown([1, 0.45, 0.03].map((v, i) => v * WIDE_COIN[i]!), 0);
+    expect(r).toBeGreaterThan(145); expect(r).toBeGreaterThan(g * 1.3); expect(g).toBeGreaterThan(b * 2.5);
   }, 240_000);
 
   it("near coins stay gold and brake bars red, both well above the road, and far ones keep all their light", () => {

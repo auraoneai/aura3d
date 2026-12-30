@@ -1,14 +1,17 @@
 /**
- * Coins and brake bars on an upright screen (WCAG 2.3.1). On a phone a row of coins fills most of a viewing window, and every coin
- * crosses the same spot on black road: up to eight flashes a second. So close to the lens both glow less there, in their own
- * colour and with hard edges; farther up the road, where they show the way, they keep all their light. Wide screens are not touched.
+ * Coins and brake bars close to the lens (WCAG 2.3.1). Every coin of a row crosses the same spot, on black road or between pale
+ * roofs: up to nine flashes a second. So close to the lens both glow less, in their own colour and with hard edges; farther up the
+ * road, where they show the way, they keep all their light. On a phone a row fills most of a viewing window, so there they lose more.
  */
 import { APEX_CHASE_POSE } from "./cinematics";
 
 export type LightShare = readonly [number, number, number];
-/** Share of their light left close to the lens (linear red, green, blue): deep gold, and a red that stays red. */
+/** Share of their light left close to the lens on an upright screen (linear red, green, blue): deep gold, and a red that stays red. */
 export const NEAR_COIN: LightShare = [0.15, 0.173, 0.21];
 export const NEAR_BRAKE_BAR: LightShare = [0.25, 0.35, 0.35];
+/** The same on a wide screen: milder. */
+export const WIDE_COIN: LightShare = [0.3, 0.345, 0.42];
+export const WIDE_BRAKE_BAR: LightShare = [0.35, 0.45, 0.45];
 /** Metres from the lens: the near share up to the first, all of the light from the second on. */
 export const NEAR_DIM = [20, 50] as const;
 
